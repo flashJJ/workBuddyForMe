@@ -669,6 +669,7 @@ v1.3 知识层封版后的能力版本，主题：**会分工——规划/执行
 | v4.26 | 会排班：一流程多定时（≤5，独立时区）与 Webhook Secret 轮换 | ✅ 已发布（2026-11-24，`v4.26.0`） | [选题](../plan/v4.26/README.md) · [规格](../plan/v4.26/spec.md) · [契约](../plan/v4.26/contracts.md) · [任务](../plan/v4.26/tasks.md) · [总结](../plan/v4.26/version-summary.md) | [发行说明](./v4.26.0-release-notes.md) | [blog/v4.26](../../blog/v4.26/) 7 篇 | [`v4.26.0`](https://github.com/flashJJ/workBuddyForMe/releases/tag/v4.26.0) |
 | v5.0 | 会兜底：可靠与安全的本地自动化（失败补偿/批量重放、运行快照/跨版本续跑、运行治理/触发器健康、Agent 门控、Webhook HMAC） | ✅ 已发布（2026-11-24，`v5.0.0`） | [选题](../plan/v5.0/README.md) · [规格](../plan/v5.0/spec.md) · [契约](../plan/v5.0/contracts.md) · [任务](../plan/v5.0/tasks.md) · [总结](../plan/v5.0/version-summary.md) | [发行说明](./v5.0.0-release-notes.md) | [blog/v5.0](../../blog/v5.0/) 7 篇 | [`v5.0.0`](https://github.com/flashJJ/workBuddyForMe/releases/tag/v5.0.0) |
 | v5.0.1 | 兜底修正：补偿重启恢复、无人值守语义与运行中心回归修复 | ✅ 已发布（2026-11-24，`v5.0.1`） | [v5.0 方案](../plan/v5.0/README.md) · [总结](../plan/v5.0/version-summary.md) | [补丁说明](./v5.0.1-release-notes.md) | — | [`v5.0.1`](https://github.com/flashJJ/workBuddyForMe/releases/tag/v5.0.1) |
+| v5.1 | 会设防：应用层目录边界、危险动作快照与按运行回滚 | ✅ 已发布（2026-11-24，`v5.1.0`，推工蜂） | [选题](../plan/v5.1/README.md) · [规格](../plan/v5.1/spec.md) · [契约](../plan/v5.1/contracts.md) · [任务](../plan/v5.1/tasks.md) · [总结](../plan/v5.1/version-summary.md) | [发行说明](./v5.1.0-release-notes.md) | [blog/v5.1](../../blog/v5.1/) 2 篇 | — |
 
 ## 远期版本展望（粗颗粒，每个版本启动前再细化）
 

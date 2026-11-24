@@ -1,8 +1,8 @@
 # v5.1 选题：会设防（草案）
 
-> 状态：📐 方案草案（M0 文档完成，待评审；隔离强度已定：应用层白名单）
+> 状态：✅ 已发布（5.1.0，2026-11-24；tag `v5.1.0`，按小版本策略只推工蜂）
 > 主题：**会设防**——应用层目录边界、危险动作快照与一键回滚
-> 规格：[spec.md](./spec.md) · 契约：[contracts.md](./contracts.md) · 任务：[tasks.md](./tasks.md)
+> 规格：[spec.md](./spec.md) · 契约：[contracts.md](./contracts.md) · 任务：[tasks.md](./tasks.md) · 总结：[version-summary.md](./version-summary.md)
 > 来源：v5.0 明确退出项（[v5.0 README §3/§4](../v5.0/README.md)、[spec §12](../v5.0/spec.md)）
 > 配套：[质量工程专项](../quality-engineering/README.md)（本版收口剩余项）
 

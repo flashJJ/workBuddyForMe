@@ -63,11 +63,12 @@
 
 ## M6 发布收口
 
-- [ ] 版本号与 `sync-version` 一致
-- [ ] `version-summary.md`、发行说明、博客
-- [ ] 更新 `docs/plan/README.md` 状态为已发布
-- [ ] CI：`ci.yml` 全绿；安装包由 Release workflow 构建
-- [ ] tag `v5.1.0` 与 Release 发布
+- [x] 版本号与 `sync-version` 一致（5.1.0）
+- [x] `version-summary.md`、发行说明
+- [x] blog/v5.1 两篇
+- [x] 更新 `docs/plan/README.md` 与 roadmap 索引为已发布
+- [x] 按小版本策略：不构建/归档安装包、不推 GitHub
+- [x] tag `v5.1.0` 并推工蜂
 
 验收：Release 产物可安装；升级后旧运行无快照时展示兼容提示。
 
