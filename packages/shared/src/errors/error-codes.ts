@@ -69,6 +69,14 @@ export const ERROR_CODES = {
   FILE_ROLLBACK_CONFLICT: 409,
   /** v5.1：回滚写盘失败 */
   FILE_ROLLBACK_FAILED: 500,
+  /** v5.2：请求沙箱但只能降级且无人值守 */
+  SANDBOX_UNAVAILABLE: 503,
+  /** v5.2：任务路径越界或协议拒绝 */
+  SANDBOX_DENIED: 403,
+  /** v5.2：沙箱任务超时 */
+  SANDBOX_TASK_TIMEOUT: 504,
+  /** v5.2：非法消息、版本不匹配或宿主提前退出 */
+  SANDBOX_PROTOCOL_ERROR: 500,
   INTERNAL_ERROR: 500,
 } as const;
 
