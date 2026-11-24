@@ -155,7 +155,8 @@ SAC 开启时，electron-builder 重打包产生的未签名 exe（hash 每次�
 ## 提交与远端
 
 - **日常开发**：每个提交推送到工蜂 `tencent`（`git push tencent main`）。`main` 的上游已设为 `tencent/main`，直接 `git push` 即走工蜂。
-- **GitHub `origin`**：只在大版本发布时推送，与 tag / Release 同步；日常不推。
+- **小版本/补丁收口**：只做打 tag、blog/发行说明与安装包归档，完成后推 `tencent`；**不推 `origin`、不触发 GitHub CI/Release**。
+- **GitHub `origin`**：只在大版本发布时推送，走 Actions CI / Release 与安装包产出；日常与小版本不推。
 - 大版本发布前先确认工蜂与 GitHub 的 `main` 指向同一提交，再打 tag 并推送 `origin`。
 
 
