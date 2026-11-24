@@ -1,7 +1,7 @@
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   capabilityManifestSchema,
@@ -10,6 +10,7 @@ import {
 } from '@wbfm/shared/schemas';
 import {
   createDatabase,
+  createFileSnapshotRepository,
   createFlowRunCompensationRepository,
   createSettingsRepository,
   createWorkflowRepository,
@@ -17,13 +18,19 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import { verifyCapabilitySignature, assertCapabilitySignatureAllowed } from '../../../capabilities/signature';
+import {
+  createFileGuard,
+  createRollbackService,
+  createSnapshotService,
+  sha256OfBuffer,
+} from '../../../workspace';
 import { createFlowCompensationService } from '../compensation-service';
 import { createFlowRetentionService } from '../retention-service';
 import type { FlowRunReplayService } from '../run-replay-service';
 
 /**
  * `pnpm selftest` 最小版（质量工程专项 F）：
- * 三个跨层场景，全部用真实文件库，由 scripts/selftest.mjs 逐个汇总 PASS/FAIL。
+ * 五个跨层场景，全部用真实文件库，由 scripts/selftest.mjs 逐个汇总 PASS/FAIL。
  * 标题必须保持 `[场景名]` 前缀，脚本按前缀匹配。
  */
 
@@ -188,5 +195,69 @@ describe('selftest 核心场景', () => {
       expect(runs.getRun(expired.id)).toBeNull();
       expect(runs.getRun(fresh.id)).not.toBeNull();
     });
+  });
+
+  it('[路径越界拒绝] 工作区外与盘根被 FileGuard 拒绝，默认工作区放行', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wbfm-selftest-guard-'));
+    const db = createDatabase(':memory:');
+    try {
+      const dataRoot = join(dir, 'data');
+      const guard = createFileGuard({
+        dataRoot,
+        settings: createSettingsRepository(db),
+      });
+      expect(() => guard.assertAllowed(join(dir, 'outside.txt'))).toThrow(/path-denied/);
+      expect(() => guard.assertAllowed(parse(dataRoot).root)).toThrow(/path-denied/);
+      expect(guard.assertAllowed(join(guard.defaultRoot, 'ok.txt'))).toContain('ok.txt');
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('[回滚 dry-run] 快照后覆盖写，dry-run 不改文件，正式回滚恢复旧内容', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wbfm-selftest-rollback-'));
+    const db = createDatabase(':memory:');
+    try {
+      const dataRoot = join(dir, 'data');
+      const settings = createSettingsRepository(db);
+      const guard = createFileGuard({ dataRoot, settings });
+      const snapshots = createFileSnapshotRepository(db);
+      const snapshotService = createSnapshotService({ dataRoot, guard, snapshots, settings });
+      const rollback = createRollbackService({
+        guard,
+        snapshots,
+        blobDir: join(dataRoot, 'snapshots', 'blobs'),
+      });
+      const workflows = createWorkflowRepository(db);
+      const runs = createWorkflowRunRepository(db);
+      const wf = workflows.createWorkflow({ name: '自测回滚' });
+      const run = runs.createRun({ workflowId: wf.id, version: 1 });
+
+      const file = join(guard.defaultRoot, 'a.txt');
+      writeFileSync(file, 'old');
+      const snapshot = snapshotService.beforeWrite({
+        runId: run.id,
+        workflowId: wf.id,
+        toolName: 'write_file',
+        path: file,
+      })!;
+      writeFileSync(file, 'new');
+      snapshotService.afterWrite({
+        snapshotId: snapshot.id,
+        writtenSha256: sha256OfBuffer(Buffer.from('new')),
+      });
+
+      expect(rollback.rollback({ runId: run.id, dryRun: true })).toMatchObject({
+        totals: { restored: 1 },
+      });
+      expect(readFileSync(file, 'utf8')).toBe('new');
+
+      expect(rollback.rollback({ runId: run.id, dryRun: false }).totals.restored).toBe(1);
+      expect(readFileSync(file, 'utf8')).toBe('old');
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
