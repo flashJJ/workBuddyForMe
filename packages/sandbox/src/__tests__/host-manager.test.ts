@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,14 +9,42 @@ import { createSandboxHostManager, type SandboxHostManager } from '../host';
 
 const HOST_PATH = fileURLToPath(new URL('../host-entry.mjs', import.meta.url));
 
-function manager(options: { idleMs?: number; taskTimeoutMs?: number } = {}): SandboxHostManager {
+function manager(
+  options: {
+    idleMs?: number;
+    taskTimeoutMs?: number;
+    hostPath?: string;
+    restartLimit?: number;
+    restartWindowMs?: number;
+  } = {},
+): SandboxHostManager {
   return createSandboxHostManager({
-    hostPath: HOST_PATH,
+    hostPath: options.hostPath ?? HOST_PATH,
     nodePath: process.execPath,
     mode: 'app_layer',
     idleMs: options.idleMs ?? 60_000,
     taskTimeoutMs: options.taskTimeoutMs ?? 5_000,
+    ...(options.restartLimit === undefined ? {} : { restartLimit: options.restartLimit }),
+    ...(options.restartWindowMs === undefined ? {} : { restartWindowMs: options.restartWindowMs }),
   });
+}
+
+/** 收到 hello 后上报 ready，收到任务帧（第 2 个数据帧）即崩溃退出 */
+function crashHostScript(dir: string): string {
+  const file = join(dir, 'crash-host.mjs');
+  writeFileSync(
+    file,
+    [
+      'let lines = 0;',
+      'process.stdin.on("data", (chunk) => {',
+      '  for (const line of chunk.toString().split("\\n")) {',
+      '    if (line.trim() && ++lines >= 2) process.exit(3);',
+      '  }',
+      '});',
+      'process.stdout.write(JSON.stringify({ type: "ready", hostId: "crash", pid: process.pid, mode: "app_layer" }) + "\\n");',
+    ].join('\n'),
+  );
+  return file;
 }
 
 describe('v5.2 沙箱宿主管理器', () => {
@@ -77,6 +105,49 @@ describe('v5.2 沙箱宿主管理器', () => {
       ).rejects.toMatchObject({ code: 'SANDBOX_TASK_TIMEOUT' });
     } finally {
       await slow.shutdown('reset');
+    }
+  });
+
+  it('宿主崩溃时任务失败并记录重启次数', async () => {
+    const crash = manager({ hostPath: crashHostScript(cwd) });
+    try {
+      await expect(
+        crash.runTask({
+          kind: 'cli',
+          command: process.execPath,
+          args: ['-e', 'process.exit(0)'],
+          cwd,
+        }),
+      ).rejects.toMatchObject({ code: 'SANDBOX_PROTOCOL_ERROR' });
+      expect(crash.status().restarts).toBe(1);
+      expect(crash.status().state).toBe('stopped');
+    } finally {
+      await crash.shutdown('quit');
+    }
+  });
+
+  it('窗口内连续崩溃超过上限后标记不可用', async () => {
+    const crash = manager({
+      hostPath: crashHostScript(cwd),
+      restartLimit: 2,
+      restartWindowMs: 60_000,
+    });
+    try {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await expect(
+          crash.runTask({
+            kind: 'cli',
+            command: process.execPath,
+            args: ['-e', 'process.exit(0)'],
+            cwd,
+          }),
+        ).rejects.toMatchObject({ code: 'SANDBOX_PROTOCOL_ERROR' });
+      }
+      expect(crash.status().restarts).toBe(2);
+      expect(crash.status().state).toBe('unavailable');
+      await expect(crash.ensureStarted()).rejects.toMatchObject({ code: 'SANDBOX_UNAVAILABLE' });
+    } finally {
+      await crash.shutdown('quit');
     }
   });
 
