@@ -30,6 +30,7 @@ import {
 import { createChatOrchestrator, createContextCompactionService } from '@wbfm/core/chat';
 import { createCapabilityServiceForApp } from './capability-wiring';
 import { createSubagentRunsForApp } from './subagent-wiring';
+import { createSandboxRuntime } from './sandbox';
 import { createMilestoneService } from '@wbfm/core/emotion';
 import { createAgentRunService, createSubagentProviderRegistry } from '@wbfm/core/agents';
 import { createMeetingClosureService, createMeetingService } from '@wbfm/core/meeting';
@@ -109,6 +110,8 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   deps.audit = audit;
   deps.closeBrowserSession = closeBrowserSession;
   const settingsService = createSettingsService(deps);
+  // v5.2 M5：沙箱运行时（策略/健康/审计），供外部代理与状态 API 复用
+  const sandbox = createSandboxRuntime({ db, audit, settings: settingsService });
   deps.agentPolicy = () => settingsService.get().agentPolicy!;
   const sessionLog = createSessionLogService(deps);
   deps.events = sessionLog;
@@ -228,7 +231,8 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     runGraph: createRunGraphService(deps),
     capabilities,
     subagentProviders,
-    subagentRuns: createSubagentRunsForApp({ deps, providers: subagentProviders, approvals, workSignals, sessionLog, completions }),
+    subagentRuns: createSubagentRunsForApp({ deps, providers: subagentProviders, approvals, workSignals, sessionLog, completions, sandbox }),
+    sandbox,
     skills,
     breakers,
     taskGrants,

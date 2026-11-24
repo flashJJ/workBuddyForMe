@@ -11,7 +11,10 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { QUERY_KEYS } from '@/lib/api/endpoints';
 import { useSettings, useUpdateSettings } from '@/lib/hooks/provider';
 import { SubagentRunList } from './subagent-run-list';
+import { SandboxPanel } from './sandbox-panel';
+import { SubagentRunForm, type SubagentRunDraft } from './subagent-run-form';
 import {
+  useSandboxStatus,
   useStartSubagentRun,
   useSubagentProviders,
   useSubagentRuns,
@@ -55,19 +58,13 @@ export function SubagentPanel({ highlightRunId }: { highlightRunId?: string }) {
   const update = useUpdateSettings();
   const providers = useSubagentProviders();
   const runs = useSubagentRuns(true);
+  const sandbox = useSandboxStatus();
   const start = useStartSubagentRun();
   const [draft, setDraft] = React.useState<Draft | null>(null);
-  const [goal, setGoal] = React.useState('');
-  const [cwd, setCwd] = React.useState('');
-  const [canPickDirectory, setCanPickDirectory] = React.useState(false);
 
   React.useEffect(() => {
     if (settings) setDraft(draftOf(settings));
   }, [settings]);
-
-  React.useEffect(() => {
-    setCanPickDirectory(Boolean(window.wbfm?.dialog));
-  }, []);
 
   React.useEffect(() => {
     if (!highlightRunId) return;
@@ -96,17 +93,23 @@ export function SubagentPanel({ highlightRunId }: { highlightRunId?: string }) {
     }
   };
 
-  const startRun = async () => {
+  const startRun = async (draftInput: SubagentRunDraft) => {
     try {
-      await start.mutateAsync({ goal: goal.trim(), cwd: cwd.trim() });
+      await start.mutateAsync({
+        goal: draftInput.goal,
+        cwd: draftInput.cwd,
+        ...(draftInput.allowDegraded ? { sandboxDegradedConfirmed: true } : {}),
+      });
       toast.success(t('subagent.runStarted'));
-      setGoal('');
     } catch (error) {
       toast.error(errorText(error, t, { fallback: 'subagent.runError', withDetail: true }));
+      throw error;
     }
   };
 
   const providerList = providers.data?.providers ?? [];
+  const needsDegradeConfirm =
+    sandbox.data?.settings.mode === 'sandbox' && sandbox.data.status.mode === 'app_layer';
 
   return (
     <section className="space-y-4 rounded-lg border bg-ui-card p-4" data-testid="subagent-panel">
@@ -114,6 +117,8 @@ export function SubagentPanel({ highlightRunId }: { highlightRunId?: string }) {
         <h3 className="font-medium">{t('subagent.title')}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{t('subagent.description')}</p>
       </div>
+
+      <SandboxPanel />
 
       <label className="flex cursor-pointer items-start gap-2.5">
         <input
@@ -206,61 +211,11 @@ export function SubagentPanel({ highlightRunId }: { highlightRunId?: string }) {
         )}
       </div>
 
-      <div className="space-y-2 border-t pt-3">
-        <h4 className="text-sm font-medium">{t('subagent.runTitle')}</h4>
-        <div className="space-y-1">
-          <label className="text-sm" htmlFor="subagent-goal">
-            {t('subagent.goal')}
-          </label>
-          <input
-            id="subagent-goal"
-            className={INPUT}
-            placeholder={t('subagent.goalPlaceholder')}
-            value={goal}
-            onChange={(event) => setGoal(event.target.value)}
-            data-testid="subagent-goal"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="text-sm" htmlFor="subagent-cwd">
-            {t('subagent.cwd')}
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="subagent-cwd"
-              className={INPUT}
-              value={cwd}
-              onChange={(event) => setCwd(event.target.value)}
-              data-testid="subagent-cwd"
-            />
-            {canPickDirectory && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  void window.wbfm?.dialog?.pickDirectory().then((picked) => {
-                    if (picked) setCwd(picked);
-                  });
-                }}
-              >
-                {t('subagent.pickDirectory')}
-              </Button>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            size="sm"
-            disabled={start.isPending || !goal.trim() || !cwd.trim()}
-            onClick={() => void startRun()}
-          >
-            {t('subagent.run')}
-          </Button>
-          <span className="text-xs text-muted-foreground">{t('subagent.approvalHint')}</span>
-        </div>
-      </div>
+      <SubagentRunForm
+        startPending={start.isPending}
+        needsDegradeConfirm={needsDegradeConfirm}
+        onStart={startRun}
+      />
 
       <div className="space-y-2 border-t pt-3">
         <div className="flex items-center justify-between">

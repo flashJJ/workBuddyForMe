@@ -232,10 +232,7 @@ export interface AppSettings
   emotionEnabled?: boolean;
   /** v2.0：关系等级养成开关（缺省 true）；关闭后等级演算/检查点/展示与解锁冻结，不影响 intimacy/trust 原始分 */
   relationshipEnabled?: boolean;
-  /**
-   * v1.6 M5：互动本地短句开关（缺省视为 true）。
-   * 关闭后摸头/久别迎接不再说话（零文案气泡）；摸头表情与弹性等无音效动作反馈保留。
-   */
+  /** v1.6 M5：互动本地短句开关（缺省 true；关闭后摸头/久别迎接不再说话） */
   interactionLinesEnabled?: boolean;
   /** v2.2：勿扰时段开关（缺省视为 true，即 23:00–06:00 内不响应桌宠交互） */
   doNotDisturbEnabled?: boolean;
@@ -277,7 +274,8 @@ export interface AppSettings
   workReduceMotion?: boolean;
   /** v2.7：待机节奏（缺省 standard；quiet/lively 调整桌宠休息间隔） */
   workIdlePacing?: 'quiet' | 'standard' | 'lively';
-  /** v2.17：联网搜索（缺省关闭；仅影响 web_search 工具） */ searchSettings?: SearchSettings;
+  /** v5.2：工具宿主沙箱策略（缺省 sandbox；服务端读取时钳制） */
+  sandboxSettings?: import('../schemas/flow/sandbox').SandboxSettings;  /** v2.17：联网搜索（缺省关闭；仅影响 web_search 工具） */ searchSettings?: SearchSettings;
   /** v2.28：记忆审计保留期（30/90/180；0=永久；缺省 90） */ memoryEventRetentionDays?: number;
   /** v4.4 M1：背景与壁纸（main/stage/pet 三作用域；主窗口含聊天/整屏互斥模式） */ background?: import('../schemas/media/background').BackgroundSettingsUpdate;
 }

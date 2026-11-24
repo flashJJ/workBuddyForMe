@@ -11,6 +11,8 @@ export interface SubagentProviderInput {
   budget?: { maxRounds?: number; maxTotalTokens?: number };
   /** v2.11：显式工作目录（宿主已校验存在/非系统/非数据目录） */
   cwd?: string;
+  /** v5.2：沙箱降级到应用层的人工确认（无人值守恒为 false） */
+  sandboxDegradedConfirmed?: boolean;
   /** v2.11：子进程 permission 帧的宿主审批回调；缺省一律拒绝（fail-closed） */
   requestPermission?: (
     request: { id: string; title: string; detail?: string },

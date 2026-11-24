@@ -4,6 +4,7 @@ import {
   interactionGraphEntrySchema,
   INTERACTION_GRAPH_OVERRIDES_MAX,
   isBuiltinEntryId,
+  sandboxSettingsSchema,
   SUBAGENT_CLI_ARG_MAX,
   SUBAGENT_CLI_ARGS_MAX,
   SUBAGENT_CLI_OUTPUT_DEFAULT_BYTES,
@@ -15,7 +16,6 @@ import {
   CAPABILITY_SIGNATURE_POLICIES,
   CAPABILITY_TRUSTED_KEYS_MAX,
   capabilityTrustedKeySchema,
-  DEFAULT_AGENT_POLICY,
   resolveAgentPolicy,
   type CapabilitySignaturePolicy,
   type CapabilityTrustedKey,
@@ -24,7 +24,7 @@ import {
 } from '@wbfm/shared/schemas';
 import { assertTrustedKeysImportable } from '../../capabilities/signature';
 import { agentPolicyHash } from '../../governance/policy';
-import { DEFAULT_SEARCH_SETTINGS, resolveSearchSettings } from '../search';
+import { resolveSearchSettings } from '../search';
 import {
   createModelRepository,
   createSettingsRepository,
@@ -32,10 +32,7 @@ import {
 import type { ServiceDeps } from '../base/deps';
 import { disableDemoMode, enableDemoMode } from '../provider/demo-provider';
 import { recordMilestone } from '../base/milestones';
-import {
-  DEFAULT_CONTEXT_MESSAGES,
-  MEMORY_EVENT_RETENTION_DEFAULT_DAYS,
-} from '@wbfm/shared/constants';
+import { SANDBOX_DEFAULTS } from '@wbfm/shared/constants';
 import {
   resolveContextMessageCount,
   resolveMemoryEventRetentionDays,
@@ -43,61 +40,9 @@ import {
 
 const SETTINGS_KEY = 'app-settings';
 
-export const DEFAULT_SETTINGS: AppSettings = {
-  defaultChatModelId: null,
-  defaultEmbeddingModelId: null,
-  theme: 'light',
-  // v1.8：品牌默认主题（亮/暗仍由 theme 三态决定）
-  themeId: 'stellar',
-  language: 'zh-CN',
-  // 全新装机默认未引导；老用户由 v016 迁移显式回填 true
-  hasOnboarded: false,
-  // v1.3 M4：自动编译默认开；LLM 增强默认关（规则通道零模型调用）
-  autoCompile: true,
-  compileWithLlm: false,
-  compileModelId: null,
-  // v1.8 M3：上下文条数（2–50）与全局追加提示词默认
-  contextMessageCount: DEFAULT_CONTEXT_MESSAGES,
-  globalAppendPrompt: '',
-  globalAppendPromptEnabled: false,
-  // v4.8：装配前预判压缩默认开（仅历史超 85% 水位触发）
-  contextPreflightCompactEnabled: true,
-  // v4.8：小模型意图识别默认关（纯规则零额外调用；用户显式开启后绑定模型）
-  intentClassifierEnabled: false,
-  intentClassifierModelId: null,
-  // v2.4 M1：演示模式默认关（用户可一键开启；开启即内置 demo 供应商与 mock 模型）
-  demoModeEnabled: false,
-  // v2.4 M1 T7：TTFV 里程碑缺省为空（首次启动/模型就绪/首答时由 recordMilestone 首写）
-  firstLaunchAt: null,
-  firstModelReadyAt: null,
-  firstAnswerAt: null,
-  ttfvMs: null,
-  // v2.7：桌宠工作汇报默认全开、气泡自动、标准节奏
-  workSignalEnabled: true,
-  workBubbleMode: 'auto',
-  workSoundDone: true,
-  workSoundError: true,
-  workSoundApproval: true,
-  workReduceMotion: false,
-  workIdlePacing: 'standard',
-  // v2.11：外部代理默认关；命令空 = 未配置（注册表保持空）
-  subagentCliEnabled: false,
-  subagentCliCommand: '',
-  subagentCliArgs: [],
-  subagentCliTimeoutMs: SUBAGENT_CLI_TIMEOUT_DEFAULT_MS,
-  subagentCliMaxOutputBytes: SUBAGENT_CLI_OUTPUT_DEFAULT_BYTES,
-  // v2.12：默认只提醒不阻断；信任库初始为空（全部包显示「未签名/未知密钥」）
-  capabilitySignaturePolicy: 'warn',
-  capabilityTrustedKeys: [],
-  // v2.13：默认每次确认；无人值守白名单不含 full_access
-  agentPolicy: DEFAULT_AGENT_POLICY,
-  // v4.7 P1：复杂任务默认先出只读计划预览
-  agentPlanReviewEnabled: true,
-  // v2.17：联网搜索默认关闭（P0 无 Key，用户显式选择 SearXNG 后启用）
-  searchSettings: DEFAULT_SEARCH_SETTINGS,
-  // v2.28：记忆审计默认保留 90 天（0=永久，需用户显式选择）
-  memoryEventRetentionDays: MEMORY_EVENT_RETENTION_DEFAULT_DAYS,
-};
+import { DEFAULT_SETTINGS } from './settings-defaults';
+export { DEFAULT_SETTINGS } from './settings-defaults';
+
 
 /** 服务端钳制签名策略：手改 settings_kv 的非法值一律回落 warn */
 export function resolveCapabilitySignaturePolicy(value: unknown): CapabilitySignaturePolicy {
@@ -227,6 +172,9 @@ export function createSettingsService({ db, audit }: ServiceDeps) {
       merged.capabilityTrustedKeys = resolveCapabilityTrustedKeys(merged.capabilityTrustedKeys);
       merged.agentPolicy = resolveAgentPolicy(merged.agentPolicy);
       merged.searchSettings = resolveSearchSettings(merged.searchSettings);
+      merged.sandboxSettings = sandboxSettingsSchema.safeParse(merged.sandboxSettings).success
+        ? sandboxSettingsSchema.parse(merged.sandboxSettings)
+        : { ...SANDBOX_DEFAULTS };
       merged.memoryEventRetentionDays = resolveMemoryEventRetentionDays(
         merged.memoryEventRetentionDays,
       );

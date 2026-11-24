@@ -93,6 +93,7 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
       args,
       settings.subagentCliTimeoutMs,
       settings.subagentCliMaxOutputBytes,
+      settings.sandboxSettings ?? null,
     ]);
     if (signature === registeredSignature) return;
     unregister?.();
@@ -199,6 +200,9 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
           conversationId: input.conversationId,
           budget: input.budget,
           cwd,
+          ...(input.sandboxDegradedConfirmed === true
+            ? { sandboxDegradedConfirmed: true }
+            : {}),
           requestPermission: (frame, signal) =>
             requestSubagentPermission(deps.approvals, started, frame, signal, approvalTimeoutMs, {
               onRequested: (frameId) => recordSubagentPermissionRequested(deps.audit, started, frameId),

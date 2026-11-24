@@ -102,6 +102,8 @@ export interface ServiceContainer {
   capabilities: ReturnType<typeof createCapabilityService>;
   subagentProviders: ReturnType<typeof createSubagentProviderRegistry>;
   subagentRuns: ReturnType<typeof createSubagentRunService>;
+  /** v5.2 M5：沙箱策略与健康状态 */
+  sandbox: import('./sandbox').SandboxRuntime;
   skills: ReturnType<typeof createSkillService>;
   breakers: ReturnType<typeof createToolBreaker>;
   taskGrants: ReturnType<typeof createTaskGrantRegistry>;
