@@ -62,6 +62,8 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
   // v0.9：MCP stdio bin 与内置 Node 路径（注入给 web 进程，供系统信息/UI 生成 spawn 命令行）
   const nodeRuntime = resolveNodeRuntimePath(serverPath);
   const mcpBinPath = path.join(path.dirname(serverPath), '..', '..', 'mcp-server', 'mcp-server.cjs');
+  // v5.2 M3：沙箱宿主脚本（prepare-server 归集到 resources/sandbox/host.mjs）
+  const sandboxHostPath = path.join(path.dirname(serverPath), '..', '..', 'sandbox', 'host.mjs');
 
   const child = doFork(serverPath, [], {
     // 优先用打包内置的真实 Node（与归集 node_modules 的原生模块同 ABI）；
@@ -80,6 +82,7 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
       APP_VERSION: options.appVersion ?? process.env.npm_package_version ?? '0.0.0-dev',
       ...(nodeRuntime ? { WBFM_MCP_NODE: nodeRuntime } : {}),
       ...(fs.existsSync(mcpBinPath) ? { WBFM_MCP_BIN: mcpBinPath } : {}),
+      ...(fs.existsSync(sandboxHostPath) ? { WBFM_SANDBOX_HOST: sandboxHostPath } : {}),
     },
     // Electron 环境下 fork 强制要求 stdio 含 'ipc'（ERR_CHILD_PROCESS_IPC_REQUIRED）
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],

@@ -23,6 +23,10 @@ export const sandboxMessageSchema = z.discriminatedUnion('type', [
     args: z.array(z.string()),
     cwd: z.string(),
     timeoutMs: z.number().int().positive(),
+    /** 子进程环境；缺省继承宿主 */
+    env: z.record(z.string()).optional(),
+    /** 启动后写入子进程 stdin 的初始内容（CLI run 帧） */
+    stdin: z.string().optional(),
   }),
   z.object({ type: z.literal('stdout'), id: z.string(), chunk: z.string() }),
   z.object({ type: z.literal('stderr'), id: z.string(), chunk: z.string() }),

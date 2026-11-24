@@ -67,6 +67,8 @@ function startNextServer() {
   const nextEnv = {
     ...process.env,
     NODE_OPTIONS: process.env.NODE_OPTIONS ?? `--max-old-space-size=${heapMb}`,
+    // v5.2 M3：dev 态沙箱宿主脚本（打包态由 prepare-server 归集到 resources/sandbox）
+    WBFM_SANDBOX_HOST: path.join(repoRoot, 'packages', 'sandbox', 'src', 'host-entry.mjs'),
   };
   nextChild = spawnManaged(
     `pnpm --filter @wbfm/web exec next dev -H 127.0.0.1 -p ${devPort}`,

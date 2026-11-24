@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createSandboxHostManager, type SandboxHostManager } from '../host-manager';
+import { createSandboxHostManager, type SandboxHostManager } from '../host';
 
 /** v5.2 M1：宿主生命周期与任务（M1 用普通 spawn，不启用 AppContainer） */
 
@@ -13,6 +13,7 @@ function manager(options: { idleMs?: number; taskTimeoutMs?: number } = {}): San
   return createSandboxHostManager({
     hostPath: HOST_PATH,
     nodePath: process.execPath,
+    mode: 'app_layer',
     idleMs: options.idleMs ?? 60_000,
     taskTimeoutMs: options.taskTimeoutMs ?? 5_000,
   });

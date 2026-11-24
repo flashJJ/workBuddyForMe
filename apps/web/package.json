@@ -30,6 +30,7 @@
     "@wbfm/core": "workspace:*",
     "@wbfm/database": "workspace:*",
     "@wbfm/motion": "workspace:*",
+    "@wbfm/sandbox": "workspace:*",
     "@wbfm/shared": "workspace:*",
     "@wbfm/voice": "workspace:*",
     "@xyflow/react": "^12.12.0",

@@ -25,7 +25,7 @@ const nextConfig = {
     NEXT_PUBLIC_WBFM_PET_SCRIPT: process.env.WBFM_PET_SCRIPT ?? '',
   },
   // 工作区 TS 源码包在 Next 编译管线中转译
-  transpilePackages: ['@wbfm/shared', '@wbfm/config', '@wbfm/database', '@wbfm/ai', '@wbfm/core', '@wbfm/motion'],
+  transpilePackages: ['@wbfm/shared', '@wbfm/config', '@wbfm/database', '@wbfm/ai', '@wbfm/core', '@wbfm/motion', '@wbfm/sandbox'],
   // 三席 VRM 各 25MB 左右：允许浏览器缓存，二次进入剧场不再重新下载
   async headers() {
     return [
@@ -58,6 +58,8 @@ const nextConfig = {
     'sherpa-onnx-node',
     // v4.19：微软在线朗读走 ws（含可选原生加速依赖），保持外部 require
     'ws',
+    // v5.2 M3：沙箱 FFI 原生绑定（AppContainer / Low IL）
+    'koffi',
   ],
   // 运行时数据根（~/.workbuddy-for-me：语音模型/espeak 数据/附件）绝不能被追踪进
   // standalone：nft 会把模型清单里的字面量路径与 homedir() 静态求值误解析到磁盘上已下载的
@@ -92,6 +94,9 @@ const nextConfig = {
       './node_modules/sherpa-onnx-win-x64/**/*',
       './node_modules/.pnpm/sherpa-onnx-node@*/node_modules/sherpa-onnx-node/**/*',
       './node_modules/.pnpm/sherpa-onnx-win-x64@*/node_modules/sherpa-onnx-win-x64/**/*',
+      // v5.2 M3：沙箱 FFI 原生绑定（包含 win32 x64 .node）
+      './node_modules/koffi/**/*',
+      './node_modules/.pnpm/koffi@*/node_modules/koffi/**/*',
     ],
   },
 
@@ -124,6 +129,8 @@ const nextConfig = {
         /^tesseract\.js$/,
         // v1.0：sherpa-onnx Node 绑定（含 require(./win-x64) 的平台包解析）
         /^sherpa-onnx-node$/,
+        // v5.2：沙箱 FFI 原生绑定
+        /^koffi$/,
       ];
     }
     return config;
