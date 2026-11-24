@@ -20,8 +20,43 @@ export const SANDBOX_APP_CONTAINER_NAME = 'WBFM.Sandbox';
 
 const PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = 0x00020009;
 const EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
+const SE_GROUP_ENABLED = 0x4;
 
 const profiles = new Map<string, AppContainerProfile | null>();
+const capabilityCache = new Map<string, { buffer: Buffer; array: Buffer; sids: bigint[] }>();
+
+/**
+ * 构造 SECURITY_CAPABILITIES：profile SID + 能力 SID（默认 internetClient）。
+ * 返回的 Buffer 与内部 SID 指针都会缓存，避免 GC 后 UpdateProcThreadAttribute 拿到悬空指针。
+ */
+export function buildSecurityCapabilities(
+  profile: AppContainerProfile,
+  capabilitySids: string[] = [],
+): Buffer | null {
+  const api = getWin32();
+  if (!api) return null;
+  const key = `${profile.name}|${capabilitySids.join(',')}`;
+  const cached = capabilityCache.get(key);
+  if (cached) return cached.buffer;
+  const array = Buffer.alloc(16 * capabilitySids.length);
+  const sids: bigint[] = [];
+  for (let index = 0; index < capabilitySids.length; index += 1) {
+    const out: [bigint | null] = [null];
+    const name = capabilitySids[index]!;
+    if (!api.ConvertStringSidToSidW(name, out) || !out[0]) return null;
+    array.writeBigUInt64LE(BigInt(out[0]), index * 16);
+    array.writeUInt32LE(SE_GROUP_ENABLED, index * 16 + 8);
+    sids.push(out[0]);
+  }
+  const buffer = Buffer.alloc(api.sizes.securityCapabilities);
+  buffer.writeBigUInt64LE(BigInt(profile.sidPtr), 0);
+  if (capabilitySids.length > 0) {
+    buffer.writeBigUInt64LE(koffi.address(array), 8);
+    buffer.writeUInt32LE(capabilitySids.length, 16);
+  }
+  capabilityCache.set(key, { buffer, array, sids });
+  return buffer;
+}
 
 function readSid(api: NonNullable<ReturnType<typeof getWin32>>, sidPtr: bigint): string | null {
   const str: [bigint | null] = [null];

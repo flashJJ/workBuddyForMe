@@ -59,6 +59,17 @@ if (fs.existsSync(mcpBinFile)) {
   missing.push(`MCP stdio server（${path.relative(repoRoot, mcpBinFile)}）`);
 }
 
+// v5.2 M3：沙箱宿主脚本（AppContainer 内由内置 Node 运行）
+const sandboxHostFrom = path.join(repoRoot, 'packages', 'sandbox', 'src', 'host-entry.mjs');
+const sandboxHostTo = path.join(target, 'sandbox', 'host.mjs');
+if (fs.existsSync(sandboxHostFrom)) {
+  fs.mkdirSync(path.dirname(sandboxHostTo), { recursive: true });
+  fs.copyFileSync(sandboxHostFrom, sandboxHostTo);
+  console.log('已归集沙箱宿主脚本 → resources/sandbox/host.mjs');
+} else {
+  missing.push(`沙箱宿主脚本（${path.relative(repoRoot, sandboxHostFrom)}）`);
+}
+
 // 内置真实 Node 运行时：Electron fork 默认用 Electron 内置 Node（ABI 125），
 // 与归集进来的 node_modules（Node 24 / ABI 137 编译的 better-sqlite3）不匹配，
 // dlopen 直接失败。托管服务改用与构建同版本的真实 Node 启动，ABI 天然一致。
@@ -110,6 +121,8 @@ const FALLBACK_PACKAGES = [
   // v1.2 真机装包验收：sqlite-vec 运行时按平台 require vec0.dll 所在的
   // 平台子包，tracing 只收了主包；缺它 health 即 500、宿主 30s 超时退出
   'sqlite-vec-windows-x64',
+  // v5.2 M3：沙箱 FFI（AppContainer / Low IL），standalone trace 可能漏原生 .node
+  'koffi',
 ];
 for (const pkg of FALLBACK_PACKAGES) {
   const from = path.join(rootModules, pkg);

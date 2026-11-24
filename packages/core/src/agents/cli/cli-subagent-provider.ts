@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import type { SandboxTaskRunner } from '@wbfm/shared/schemas';
 import type {
   SubagentProvider,
   SubagentProviderInput,
@@ -13,6 +14,8 @@ import {
   isFatalParseFailure,
   parseCliLine,
 } from './cli-protocol';
+import { runCliInSandbox } from './cli-sandbox-run';
+import { minimalSubagentEnv } from './cli-env';
 
 /**
  * v2.11 本地 CLI 外部代理：
@@ -20,29 +23,6 @@ import {
  * - 超时 / 输出上限 / 协议错误 / 取消 → 杀进程树并收敛终态；
  * - permission 帧经宿主审批回调，缺省一律拒绝（fail-closed）。
  */
-
-const MINIMAL_ENV_KEYS = [
-  'PATH',
-  'PATHEXT',
-  'SystemRoot',
-  'TEMP',
-  'TMP',
-  'HOME',
-  'USERPROFILE',
-  'LANG',
-  'LC_ALL',
-] as const;
-
-export function minimalSubagentEnv(
-  base: Record<string, string | undefined> = process.env,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const key of MINIMAL_ENV_KEYS) {
-    const value = base[key];
-    if (value !== undefined) out[key] = value;
-  }
-  return out;
-}
 
 export interface CliSubagentProviderOptions {
   id: string;
@@ -55,6 +35,10 @@ export interface CliSubagentProviderOptions {
   env?: Record<string, string | undefined>;
   pathEnv?: string;
   pathExt?: string;
+  /** v5.2：有可用宿主时经沙箱执行；缺省沿用直连 spawn */
+  sandbox?: SandboxTaskRunner;
+  /** v5.2：沙箱执行前的 cwd 边界校验（FileGuard） */
+  assertCwdAllowed?: (cwd: string) => void;
 }
 
 function killProcessTree(child: ChildProcess, platform: NodeJS.Platform, exited: boolean): void {
@@ -105,6 +89,24 @@ function runCli(
       errorCode: 'cwd_missing',
       outputBytes: 0,
     });
+  }
+
+  const env = minimalSubagentEnv(options.env);
+  if (options.sandbox?.available()) {
+    return runCliInSandbox(
+      options.sandbox,
+      {
+        executable,
+        args: options.args,
+        cwd: input.cwd,
+        env,
+        timeoutMs: options.timeoutMs,
+        maxOutputBytes: options.maxOutputBytes,
+        ...(options.assertCwdAllowed ? { assertCwdAllowed: options.assertCwdAllowed } : {}),
+      },
+      input,
+      signal,
+    );
   }
 
   let child: ChildProcess;

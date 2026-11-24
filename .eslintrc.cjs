@@ -11,7 +11,7 @@
  * - glob 分支的 except 不会被 path.resolve，故 internal zone 的 except 必须给绝对 glob；
  * - 路径相对本配置文件所在目录（仓库根）。
  */
-const PACKAGES = ['shared', 'config', 'database', 'ai', 'voice', 'core'];
+const PACKAGES = ['shared', 'config', 'database', 'ai', 'voice', 'core', 'sandbox'];
 /** 依赖白名单（下游包）；未列入者即该包禁止的来源，逐目录生成 zone */
 const ALLOWED_IMPORTS = {
   shared: [],
@@ -20,6 +20,7 @@ const ALLOWED_IMPORTS = {
   ai: ['shared', 'config'],
   voice: ['shared', 'config'],
   core: ['shared', 'config', 'database', 'ai', 'voice'],
+  sandbox: ['shared'],
 };
 
 /** 方向 zones：每个包对每个「非白名单且非自身」包一条目录禁入 zone */
