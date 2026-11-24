@@ -33,6 +33,11 @@ export const AUDIT_EVENT_KINDS = [
   'file_snapshot_created',
   'file_rollback_applied',
   'file_snapshot_cleanup',
+  'sandbox_host_started',
+  'sandbox_host_stopped',
+  'sandbox_degraded',
+  'sandbox_denied',
+  'sandbox_task_finished',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

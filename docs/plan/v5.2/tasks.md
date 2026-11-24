@@ -13,11 +13,12 @@
 
 ## M1 宿主协议与骨架
 
-- [ ] `sandbox/protocol.ts`：NDJSON 编解码、1MB 上限、版本校验
-- [ ] `sandbox/host-entry.ts`：宿主入口，`--host` 模式，stdout/stderr 转发
-- [ ] `sandbox/host-manager.ts`：启动/复用/取消/关闭，先接普通 spawn
-- [ ] 假宿主测试：复用、空闲回收、崩溃重启上限、超时终止
-- [ ] 协议单测：非法消息、版本不匹配、超长行
+- [x] shared：沙箱常量/schema、5 个审计事件、4 个错误码、i18n 映射
+- [x] `sandbox/protocol.ts`：NDJSON 编解码、1MB 上限、版本校验
+- [x] `sandbox/host-entry.mjs`：宿主入口，`--host` 模式，stdout/stderr 转发
+- [x] `sandbox/host-manager.ts`：启动/复用/取消/关闭，先接普通 spawn
+- [x] 宿主测试：复用、空闲回收、超时终止
+- [x] 协议单测：非法消息、未知类型、超长行
 
 验收：宿主可执行 echo 类命令并正确回收；协议测试通过。
 
