@@ -42,3 +42,35 @@ export type SandboxStatus = z.infer<typeof sandboxStatusSchema>;
 
 export const sandboxTaskKindSchema = z.enum(['cli', 'powershell']);
 export type SandboxTaskKind = z.infer<typeof sandboxTaskKindSchema>;
+
+/**
+ * 宿主任务执行器契约（v5.2 M3）：
+ * 由 `@wbfm/sandbox` 实现，core 通过依赖注入使用，避免 core 反向依赖原生包。
+ */
+export interface SandboxRunRequest {
+  command: string;
+  args: string[];
+  cwd: string;
+  env?: Record<string, string>;
+  /** 启动后写入子进程 stdin 的初始内容（CLI run 帧） */
+  stdin?: string;
+  timeoutMs: number;
+  onStdout(chunk: string): void;
+  onStderr(chunk: string): void;
+  requestPermission?(request: unknown): Promise<boolean>;
+  signal?: AbortSignal;
+}
+
+export interface SandboxRunOutcome {
+  exitCode: number | null;
+  cancelled: boolean;
+  timedOut: boolean;
+  mode: SandboxEffectiveMode;
+  error: string | null;
+}
+
+export interface SandboxTaskRunner {
+  available(): boolean;
+  run(request: SandboxRunRequest): Promise<SandboxRunOutcome>;
+  shutdown(): Promise<void>;
+}

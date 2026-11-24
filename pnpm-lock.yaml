@@ -132,6 +132,9 @@ importers:
       '@wbfm/motion':
         specifier: workspace:*
         version: link:../../packages/motion
+      '@wbfm/sandbox':
+        specifier: workspace:*
+        version: link:../../packages/sandbox
       '@wbfm/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -339,6 +342,18 @@ importers:
       '@wbfm/shared':
         specifier: workspace:*
         version: link:../shared
+      zod:
+        specifier: ^3.25.0
+        version: 3.25.76
+
+  packages/sandbox:
+    dependencies:
+      '@wbfm/shared':
+        specifier: workspace:*
+        version: link:../shared
+      koffi:
+        specifier: ^3.3.7
+        version: 3.3.7
       zod:
         specifier: ^3.25.0
         version: 3.25.76

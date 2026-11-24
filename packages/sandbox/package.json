@@ -1,0 +1,35 @@
+{
+  "name": "@wbfm/sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "v5.2 工具宿主沙箱运行时（AppContainer / Low IL / 宿主管理）",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@wbfm/shared": "workspace:*",
+    "koffi": "^3.3.7",
+    "zod": "^3.25.0"
+  }
+}

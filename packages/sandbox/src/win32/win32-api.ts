@@ -1,17 +1,8 @@
 /**
- * Win32 沙箱原语（v5.2 M2）。
- *
- * 仅 Windows + koffi 可用时返回 API；其余情况 `getWin32()` 返回 null，
- * 上层据此降级到 Low IL 或普通 spawn，绝不静默越过沙箱。
- * 指针类参数统一用 `[null]` 数组接收，koffi 会回填 BigInt 指针。
+ * Win32 沙箱 FFI 声明与加载（v5.2）。仅 Windows + koffi 可用时返回 API，
+ * 否则 `getWin32()` 返回 null，上层据此降级，绝不静默越过沙箱。
  */
 import koffi from 'koffi';
-
-export interface SandboxLaunchResult {
-  exitCode: number | null;
-  timedOut: boolean;
-  error: string | null;
-}
 
 /** CreateProcess 的 STARTUPINFO（普通）或 STARTUPINFOEX（含属性列表） */
 export type StartupInfoArgs = Record<string, unknown>;
@@ -21,13 +12,6 @@ export interface SandboxProcessInfo {
   hThread?: bigint;
   dwProcessId?: number;
   dwThreadId?: number;
-}
-
-export interface SandboxCommand {
-  /** 已拼好的命令行；CreateProcess 会解析可执行文件 */
-  commandLine: string;
-  cwd: string;
-  timeoutMs?: number;
 }
 
 type OutPointer = [bigint | null];
@@ -54,7 +38,7 @@ export interface Win32SandboxApi {
     ta: null,
     inherit: boolean,
     flags: number,
-    env: null,
+    env: Buffer | null,
     cwd: string,
     si: StartupInfoArgs,
     pi: SandboxProcessInfo,
@@ -67,7 +51,7 @@ export interface Win32SandboxApi {
     ta: null,
     inherit: boolean,
     flags: number,
-    env: null,
+    env: Buffer | null,
     cwd: string,
     si: StartupInfoArgs,
     pi: SandboxProcessInfo,
@@ -88,6 +72,17 @@ export interface Win32SandboxApi {
     ret: null,
   ) => boolean;
   DeleteProcThreadAttributeList: (list: unknown) => void;
+  /** 创建可继承的匿名管道（父端需再调用 setHandleNonInheritable） */
+  createInheritablePipe: () => { read: bigint; write: bigint } | null;
+  setHandleNonInheritable: (handle: bigint) => boolean;
+  readFileAsync: (handle: bigint, buffer: Buffer, length: number, read: [number]) => Promise<boolean>;
+  writeFileAsync: (
+    handle: bigint,
+    buffer: Buffer,
+    length: number,
+    written: [number],
+  ) => Promise<boolean>;
+  waitForExitAsync: (handle: bigint) => Promise<number>;
   OpenProcessToken: (process: bigint, access: number, token: OutPointer) => boolean;
   CreateRestrictedToken: (
     token: bigint,
@@ -115,9 +110,27 @@ export interface Win32SandboxApi {
   };
 }
 
-export const WAIT_TIMEOUT = 258;
+const HANDLE_FLAG_INHERIT = 0x1;
 
-let apiCache: Win32SandboxApi | null | undefined;
+type AsyncNativeFn = { async: (...args: unknown[]) => unknown };
+
+function promisifyBool(fn: AsyncNativeFn, ...args: unknown[]): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    fn.async(...args, (error: unknown, result: unknown) => {
+      if (error) reject(error instanceof Error ? error : new Error(String(error)));
+      else resolve(Boolean(result));
+    });
+  });
+}
+
+function promisifyNumber(fn: AsyncNativeFn, ...args: unknown[]): Promise<number> {
+  return new Promise((resolve, reject) => {
+    fn.async(...args, (error: unknown, result: unknown) => {
+      if (error) reject(error instanceof Error ? error : new Error(String(error)));
+      else resolve(Number(result));
+    });
+  });
+}
 
 function loadApi(): Win32SandboxApi {
   const kernel32 = koffi.load('kernel32.dll');
@@ -159,6 +172,26 @@ function loadApi(): Win32SandboxApi {
     dwProcessId: 'uint32',
     dwThreadId: 'uint32',
   });
+  const SECURITY_ATTRIBUTES = koffi.struct('WBFM_SECURITY_ATTRIBUTES', {
+    nLength: 'uint32',
+    lpSecurityDescriptor: 'void *',
+    bInheritHandle: 'int',
+  });
+  const CreatePipe = kernel32.func(
+    'bool __stdcall CreatePipe(_Out_ void **hRead, _Out_ void **hWrite, _Inout_ WBFM_SECURITY_ATTRIBUTES *sa, uint32 size)',
+  );
+  const SetHandleInformation = kernel32.func(
+    'bool __stdcall SetHandleInformation(void *h, uint32 mask, uint32 flags)',
+  );
+  const ReadFile = kernel32.func(
+    'bool __stdcall ReadFile(void *file, void *buf, uint32 toRead, _Out_ uint32 *read, void *ov)',
+  ) as unknown as AsyncNativeFn;
+  const WriteFile = kernel32.func(
+    'bool __stdcall WriteFile(void *file, void *buf, uint32 toWrite, _Out_ uint32 *written, void *ov)',
+  ) as unknown as AsyncNativeFn;
+  const WaitAsync = kernel32.func(
+    'uint32 __stdcall WaitForSingleObject(void *handle, uint32 ms)',
+  ) as unknown as AsyncNativeFn;
 
   return {
     CreateAppContainerProfile: userenv.func(
@@ -194,6 +227,24 @@ function loadApi(): Win32SandboxApi {
     DeleteProcThreadAttributeList: kernel32.func(
       'void __stdcall DeleteProcThreadAttributeList(void *list)',
     ) as unknown as Win32SandboxApi['DeleteProcThreadAttributeList'],
+    createInheritablePipe: () => {
+      const read: [bigint | null] = [null];
+      const write: [bigint | null] = [null];
+      const sa = {
+        nLength: koffi.sizeof(SECURITY_ATTRIBUTES),
+        lpSecurityDescriptor: null,
+        bInheritHandle: 1,
+      };
+      if (!CreatePipe(read, write, sa, 0) || !read[0] || !write[0]) return null;
+      return { read: read[0], write: write[0] };
+    },
+    setHandleNonInheritable: (handle) =>
+      Boolean(SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0)),
+    readFileAsync: (handle, buffer, length, read) =>
+      promisifyBool(ReadFile, handle, buffer, length, read, null),
+    writeFileAsync: (handle, buffer, length, written) =>
+      promisifyBool(WriteFile, handle, buffer, length, written, null),
+    waitForExitAsync: (handle) => promisifyNumber(WaitAsync, handle, 0xffffffff),
     OpenProcessToken: advapi32.func(
       'bool __stdcall OpenProcessToken(void *process, uint32 access, _Out_ void **token)',
     ) as unknown as Win32SandboxApi['OpenProcessToken'],
@@ -230,6 +281,8 @@ function loadApi(): Win32SandboxApi {
   };
 }
 
+let apiCache: Win32SandboxApi | null | undefined;
+
 /** 非 Windows 或 FFI 加载失败返回 null（结果按进程缓存） */
 export function getWin32(): Win32SandboxApi | null {
   if (apiCache !== undefined) return apiCache;
@@ -244,35 +297,4 @@ export function getWin32(): Win32SandboxApi | null {
     apiCache = null;
   }
   return apiCache;
-}
-
-export function launchFailure(
-  api: Win32SandboxApi | null,
-  action: string,
-): SandboxLaunchResult {
-  const code = api ? Number(api.GetLastError()) : -1;
-  return { exitCode: null, timedOut: false, error: `${action}（Win32 错误码 ${code}）` };
-}
-
-/** 等待进程退出；超时强制终止并标记 timedOut */
-export function waitForProcess(
-  api: Win32SandboxApi,
-  pi: SandboxProcessInfo,
-  timeoutMs: number,
-): SandboxLaunchResult {
-  const handle = pi.hProcess;
-  if (!handle) {
-    return { exitCode: null, timedOut: false, error: 'CreateProcess 未返回进程句柄' };
-  }
-  const wait = Number(api.WaitForSingleObject(handle, timeoutMs));
-  let timedOut = false;
-  if (wait === WAIT_TIMEOUT) {
-    api.TerminateProcess(handle, 1);
-    timedOut = true;
-  }
-  const code: [number] = [0];
-  const ok = Boolean(api.GetExitCodeProcess(handle, code));
-  if (pi.hThread) api.CloseHandle(pi.hThread);
-  api.CloseHandle(handle);
-  return { exitCode: ok ? code[0] : null, timedOut, error: null };
 }

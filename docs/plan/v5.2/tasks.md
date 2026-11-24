@@ -1,6 +1,6 @@
 # v5.2 任务：会隔离
 
-> 状态：🚧 M2 完成（AppContainer/Low IL 真机 PoC 通过），M3 进行中
+> 状态：🚧 M3 完成（CLI 已接入 AppContainer/Low IL 沙箱），M4 进行中
 > 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md)
 > 约定：每个里程碑结束跑定向测试；构建与安装包只在真正大版本时交给 CI。
 
@@ -38,13 +38,18 @@
 
 ## M3 CLI 子代理接入
 
-- [ ] CLI 子代理改为经 `SandboxHostManager.runTask`
-- [ ] 权限帧透传：`permission` / `permissionResult` 保持缺省拒绝
-- [ ] `cwd` 先过 FileGuard，再下发宿主
-- [ ] 任务取消与进程树回收
-- [ ] 测试：只读任务、写授权根、写工作区外拒绝、取消
+- [x] CLI 子代理改为经 `SandboxHostManager.runTask`
+- [x] 权限帧透传：`permission` / `permissionResult` 保持缺省拒绝
+- [x] `cwd` 先过 FileGuard，再下发宿主
+- [x] 任务取消与进程树回收
+- [x] 测试：只读任务、写授权根、写工作区外拒绝、取消
 
 验收：CLI 在宿主内完成一次只读与一次受限写入；越界被拒并审计。
+
+> 实现说明（2026-11-25）：沙箱运行时抽为 `@wbfm/sandbox`，由托管服务进程（CLI 实际执行处）
+> 直接以 AppContainer / Low IL 启动任务进程。原因：AppContainer 内的 Node 创建带管道子进程
+> 会被 Windows 命名管道隔离阻塞（`spawn` 同步卡死），直执行边界等价且 stdio 稳定；
+> `host-entry.mjs` 保留给 app_layer 宿主路径。桌面端 M4 复用同一包。
 
 ## M4 PowerShell / 桌面控制接入
 

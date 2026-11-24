@@ -25,17 +25,19 @@
 
 ```mermaid
 flowchart LR
-  A[Electron 主进程] --> B[SandboxHostManager]
-  B --> C[Sandbox Host 进程]
-  C --> D[CLI 子进程]
-  C --> E[PowerShell 子进程]
-  B --> F[FileGuard 授权根]
-  B --> G[Audit / Health]
+  A[托管服务 / Electron 主进程] --> B[SandboxHostManager]
+  B --> C[CLI / PowerShell 子进程]
+  B --> D[FileGuard 授权根]
+  B --> E[Audit / Health]
 ```
 
-- **主进程**：可信，负责策略、ACL 同步、宿主生命周期、审计；不把 Electron/DB 暴露给宿主；
-- **宿主**：独立 Node 进程（打包内置 `resources/server/node/node.exe`），只负责进程编排与 stdio 转发；
-- **子进程**：CLI 命令与 PowerShell 由宿主创建，继承宿主令牌与文件边界。
+- **宿主管理器**：运行在任务实际执行进程（CLI 在托管服务，桌面控制在主进程），负责策略、
+  ACL 同步、任务生命周期与审计；不向任务暴露 Electron/DB；
+- **任务进程**：由管理器直接以 AppContainer / Low IL 令牌 CreateProcess 启动，继承文件边界；
+- **app_layer 降级**：仍可经 `host-entry.mjs` 独立宿主进程执行（M1 路径）。
+
+> M3 实测：AppContainer 内的 Node 创建带管道子进程会被 Windows 命名管道隔离阻塞，
+> 因此沙箱任务改为管理器直执行；边界由令牌保证，不依赖嵌套宿主。
 
 宿主脚本随包放在 `resources/sandbox/host.mjs`，以 `--host` 参数启动，标准输入输出走 NDJSON 协议。
 
