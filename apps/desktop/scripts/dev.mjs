@@ -51,7 +51,14 @@ async function main() {
     cwd: desktopDir,
     shell: true,
     stdio: 'inherit',
-    env: { ...process.env, WBFM_DEV: '1', WBFM_DEV_SERVER_URL: devUrl, WBFM_DEBUG_PORT: debugPort },
+    env: {
+      ...process.env,
+      WBFM_DEV: '1',
+      WBFM_DEV_SERVER_URL: devUrl,
+      WBFM_DEBUG_PORT: debugPort,
+      // v5.2 M4：桌面控制 PowerShell 的沙箱宿主脚本
+      WBFM_SANDBOX_HOST: path.join(repoRoot, 'packages', 'sandbox', 'src', 'host-entry.mjs'),
+    },
   });
 
   electron.on('exit', (code) => shutdown(code ?? 0));

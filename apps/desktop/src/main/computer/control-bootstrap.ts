@@ -16,6 +16,8 @@ import { captureScreenSnapshot } from './screen';
 import { createNutInputBackend } from './input';
 import { listUiaElements } from './uia';
 import { focusWindow, launchApp, listWindows } from './windows';
+import { createSandboxPowerShellRunner } from './powershell/ps-sandbox';
+import { createPowerShellRunner } from './ps';
 import { createClickOverlay, type ClickOverlay } from './overlay';
 import { createBrowserSessionManager } from '../browser/browser-session';
 
@@ -55,6 +57,9 @@ export async function startComputerControl(deps: {
       },
     });
     overlay = createClickOverlay();
+    // v5.2 M4：桌面控制 PowerShell 优先走沙箱；宿主不可用时回落直连（M5 策略收紧）
+    const psRunner =
+      createSandboxPowerShellRunner({ isPackaged: deps.isPackaged }) ?? createPowerShellRunner();
     const handlers: ComputerChannelHandlers = {
       // 截图前最小化主窗口，避免把 WorkBuddyForMe 自身截进画面干扰模型定位
       snapshot: async (args) => {
@@ -85,10 +90,10 @@ export async function startComputerControl(deps: {
       mousePosition: () => input.getMousePosition(),
       keyboardType: async ({ text }) => (await input.typeText(text), { ok: true as const }),
       keyboardPress: async ({ keys }) => (await input.pressKeys(keys), { ok: true as const }),
-      windowList: () => listWindows(),
-      windowFocus: async (a) => (await focusWindow(a), { ok: true as const }),
+      windowList: () => listWindows({ runner: psRunner }),
+      windowFocus: async (a) => (await focusWindow(a, { runner: psRunner }), { ok: true as const }),
       appLaunch: async (a) => (await launchApp(a), { ok: true as const }),
-      uiaList: (a) => listUiaElements(a),
+      uiaList: (a) => listUiaElements(a, { runner: psRunner }),
       // v2.13 M5：隔离网页（每个 runId 独立临时 session；closeAll 由 shutdownSync 回收）
       browserOpen: (a) => browserSessions.open(a),
       browserRead: (a) => browserSessions.read(a),
