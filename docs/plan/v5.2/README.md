@@ -1,8 +1,8 @@
 # v5.2 选题：会隔离（草案）
 
-> 状态：🚧 M5 完成（策略/降级/审计/健康面板），M6 进行中
+> 状态：✅ 已发布 5.2.0（2026-11-25，tag `v5.2.0`，推工蜂）
 > 主题：**会隔离**——把 CLI 子代理与 PowerShell 关进受限工具宿主
-> 规格：[spec.md](./spec.md) · 契约：[contracts.md](./contracts.md) · 任务：[tasks.md](./tasks.md)
+> 规格：[spec.md](./spec.md) · 契约：[contracts.md](./contracts.md) · 任务：[tasks.md](./tasks.md) · 总结：[version-summary.md](./version-summary.md)
 > 来源：v5.1 明确 Non-Goal（CLI/子进程不受白名单约束）· [v5.1 §9](../v5.1/README.md#9-与既有版本的关系)
 > 配套：[质量工程专项](../quality-engineering/README.md)
 

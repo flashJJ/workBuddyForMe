@@ -1,6 +1,6 @@
 # v5.2 任务：会隔离
 
-> 状态：🚧 M5 完成（策略/降级/审计/健康面板），M6 进行中
+> 状态：✅ M6 收口完成（变异阈值仍待观察），v5.2.0 已发布
 > 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md)
 > 约定：每个里程碑结束跑定向测试；构建与安装包只在真正大版本时交给 CI。
 
@@ -84,13 +84,18 @@
 
 ## M6 质量收口与发布
 
-- [ ] `pnpm selftest` 增加「沙箱越界拒绝 + 降级」场景
-- [ ] 崩溃/超时/重启演练用例
-- [ ] Nightly 变异连续 2 次 ≥ 60%，`break` 上调到 60
-- [ ] `pnpm check` 全绿
-- [ ] 版本文档、发行说明、blog、tag（小版本：只推工蜂，不构建/归档安装包）
+- [x] `pnpm selftest` 增加「沙箱越界拒绝 + 降级」场景
+- [x] 崩溃/超时/重启演练用例
+- [ ] Nightly 变异连续 2 次 ≥ 60%，`break` 上调到 60（待观察：需连续两次 Nightly 数据）
+- [x] `pnpm check` 全绿
+- [x] 版本文档、发行说明、blog、tag（小版本：只推工蜂，不构建/归档安装包）
 
 验收：`pnpm check`、`pnpm selftest` 全绿；Windows 真机手工验收通过。
+
+> 实现说明（2026-11-25）：`scripts/selftest.mjs` 改为多目标汇总并支持 SKIP；
+> 新增 `packages/sandbox/src/__tests__/sandbox-selftest.test.ts`（越界拒绝在非
+> AppContainer 环境自动跳过，降级场景跨平台可跑）；`host-manager.test.ts` 增加
+> 宿主崩溃与重启上限演练。变异阈值保持 `break: 40`，连续两次 ≥60 后再上调。
 
 ## 依赖与顺序
 
