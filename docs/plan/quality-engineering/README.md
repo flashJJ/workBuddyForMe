@@ -149,10 +149,11 @@
 | 2026-11-24 | C | 新增 `compensation-service.failpoint.test.ts`（2 用例）：claim 后崩溃由 `recover()` 回到 pending；`markRetrying` 写库失败收敛为 exhausted，不残留 retrying | 2/2 通过 |
 | 2026-11-24 | F | bug-registry 补 v5.0.1 九条（B-72…B-80）并引用回归文件 | 引用覆盖 14/71 → 23/80，`check:bug-regression` 通过 |
 | 2026-11-24 | E | 首份 Nightly 变异报告：611 变异体、击杀 434、得分 71.0%（compensation 77.2 / snapshot 82.8 / retention 59.4）；据此把 `break` 从 `null` 调到 40 | Nightly run `45378061165` 两个 job 均成功，变异耗时约 3 分钟 |
+| 2026-11-24 | B | 状态机属性测试：固定种子 50 组 × 20 步随机事件，校验 attempt 边界、pending⟺nextRetryAt、终态稳定、同 root 唯一、重复 sweep 幂等（不引入 fast-check） | 1 用例 / 1000 步通过 |
+| 2026-11-24 | D | 真库矩阵补齐：快照查询 `EXPLAIN` 走索引、v057→v058 迁移保留运行数据、selftest 五场景 | migration 162 / repo 6 / selftest 5 全通过 |
 
 **下一步**：
 
 1. 连续观察 2–3 次 Nightly，稳定后把 `break` 从 40 上调到 60；
-2. 状态机底座剩余：`transition(state,event)` 纯函数 + fast-check 属性测试；
-3. 真库矩阵扩展：`EXPLAIN QUERY PLAN` 断言、迁移兼容矩阵、统一临时文件库 helper；
-4. M5 流程收口：验收清单/发布流程加入「`pnpm selftest` 通过」。
+2. M5 流程收口：验收清单/发布流程加入「`pnpm selftest` 通过」；
+3. 下一版本再评估 `transition(state,event)` 纯函数化与 fast-check。

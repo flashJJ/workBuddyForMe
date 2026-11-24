@@ -53,10 +53,10 @@
 
 ## M5 质量收口
 
-- [ ] `pnpm selftest` 增加「越界拒绝 + 回滚 dry-run」场景并保持 ≤5 分钟
-- [ ] `transition(state,event)` 纯函数 + fast-check 属性测试（补偿状态机）
-- [ ] 真库矩阵：`EXPLAIN QUERY PLAN`、迁移兼容、临时文件库 helper
-- [ ] bug-registry 新增本版条目并引用回归用例
+- [x] `pnpm selftest` 增加「越界拒绝 + 回滚 dry-run」场景并保持 ≤5 分钟
+- [x] 状态机属性测试：固定种子 50 组随机序列（1000 步）校验 attempt/nextRetryAt/终态/唯一性/幂等（不引入 fast-check）
+- [x] 真库矩阵：`EXPLAIN QUERY PLAN`、v057→v058 迁移兼容、selftest 真实文件库
+- [x] bug-registry 新增 v5.1 条目（B-81…B-85）并引用回归用例
 - [ ] Nightly 变异连续 2 次 ≥ 60%，把 `break` 上调到 60
 
 验收：`pnpm check`、`pnpm selftest` 全绿；Nightly 变异达标。

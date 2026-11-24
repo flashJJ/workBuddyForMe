@@ -137,6 +137,16 @@
 | B-79 | P2 | 运行中心 | 触发器筛选缺 `schedule/webhook/file`；Webhook HMAC 配置无法切回 | UI 枚举与策略选项未覆盖全量触发方式 | 筛选选项对齐 `FLOW_TRIGGERS`，策略可逆 | `repo-invariants.test.ts`、`trigger-service.test.ts` | `3769e68d`、`37552523` |
 | B-80 | P1 | 运行详情 | 多个失败节点时取第一个，版本差异与续跑定位错误 | 失败节点选择未取最后一个 | `failedNodeId` 取最后一个 failed 节点 | `route.test.ts` | `3769e68d`、`5583447e` |
 
+## 十一、v5.1 文件安全与回滚
+
+| ID | 级别 | 领域 | 现象 | 根因 | 修复 | 回归 | 提交 |
+|---|---|---|---|---|---|---|---|
+| B-81 | P1 | 文件边界 | 内置文件工具与产物写入可落到任意路径（含系统目录） | 无统一路径守卫，各工具自行拼路径 | FileGuard：默认工作区 + 用户根 + 系统目录/盘根/UNC 拒绝 + realpath 防链接逃逸 | `file-guard.test.ts` | `9a818b4e` |
+| B-82 | P2 | 快照配额 | 超大文件或配额耗尽时快照失败或占满磁盘 | 快照无单文件上限、无总配额与过期清理 | 20MB 单文件上限、512MB 配额、30 天清理、内容寻址去重 | `snapshot-service.test.ts` | `9a818b4e` |
+| B-83 | P1 | 回滚 | 回滚覆盖用户新改动，或单个文件失败阻断其余文件 | 无冲突检测与逐文件结果 | 写入后哈希比对、force 确认、部分失败不阻断 | `rollback-service.test.ts` | `9a818b4e` |
+| B-84 | P2 | 回滚 API | 冲突时先写一半再报错，状态不可预期 | 缺少执行前预览 | 非 dry-run 先跑预览，冲突返回 409 + 预览 details | `route.test.ts` | `9a818b4e` |
+| B-85 | P3 | 质量门禁 | 状态机与文件安全只有主线用例 | 缺少随机序列与跨层自测 | 1000 步固定种子属性测试 + selftest 5 场景 | `compensation-service.property.test.ts`、`selftest-scenarios.test.ts` | 本批 |
+
 ## 排查方法
 
 - **CI 侧**：从失败步骤日志与 Playwright 归档（`playwright-artifacts` 的 `error-context.md`）反推真实断言与页面快照。
