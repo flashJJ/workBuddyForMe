@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeSandboxMessage, encodeSandboxMessage } from './protocol';
+import { decodeSandboxMessage, encodeSandboxMessage } from '../protocol';
 
 /** v5.2 M1：NDJSON 协议边界 */
 

@@ -13,7 +13,6 @@ import { decodeSandboxMessage, encodeSandboxMessage, type SandboxMessage } from 
 import type {
   SandboxHostManager,
   SandboxHostManagerOptions,
-  SandboxTaskInput,
   SandboxTaskResult,
 } from './host-manager-types';
 
