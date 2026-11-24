@@ -1,15 +1,13 @@
 import { getDataRoot } from '@wbfm/config';
-import { createSettingsRepository } from '@wbfm/database';
+import { createCliSubagentProvider } from '@wbfm/core/agents';
 import {
-  createCliSubagentProvider,
   createSubagentRunService,
   type CliSubagentProviderOptions,
   type SubagentProvider,
   type SubagentRunServiceDeps,
 } from '@wbfm/core/agents';
-import { createFileGuard } from '@wbfm/core/workspace';
 import { createSettingsService, type ServiceDeps } from '@wbfm/core/services';
-import { createSandboxTaskRunner } from '@wbfm/sandbox';
+import type { SandboxRuntime } from './sandbox';
 
 interface SubagentWiringInput {
   deps: ServiceDeps;
@@ -18,34 +16,27 @@ interface SubagentWiringInput {
   workSignals: SubagentRunServiceDeps['workSignals'];
   sessionLog: SubagentRunServiceDeps['sessionLog'];
   completions: SubagentRunServiceDeps['completions'];
+  sandbox: SandboxRuntime;
 }
 
 /**
  * v2.11：外部代理运行服务装配。
- * v5.2 M3：有沙箱宿主时 CLI 经 SandboxTaskRunner 执行，cwd 先过 FileGuard；
- * 无宿主（纯 Web/dev）沿用直连 spawn，策略收紧留给 M5。
+ * v5.2 M5：按沙箱策略每轮解析 runner；cwd 先过 FileGuard，再下发沙箱。
  */
 export function createSubagentRunsForApp(input: SubagentWiringInput) {
   const dataRoot = getDataRoot();
-  const guard = createFileGuard({
-    dataRoot,
-    settings: createSettingsRepository(input.deps.db),
-  });
-  const hostPath = process.env.WBFM_SANDBOX_HOST;
-  const sandbox = hostPath
-    ? createSandboxTaskRunner({
-        hostPath,
-        ...(process.env.WBFM_MCP_NODE ? { nodePath: process.env.WBFM_MCP_NODE } : {}),
-        authorizedRoots: () => guard.listRoots(),
-      })
-    : null;
-  const providerFactory = (options: CliSubagentProviderOptions): SubagentProvider =>
-    createCliSubagentProvider({
+  const providerFactory = (options: CliSubagentProviderOptions): SubagentProvider => {
+    const sandbox = input.sandbox.runnerOrNull();
+    return createCliSubagentProvider({
       ...options,
       ...(sandbox
-        ? { sandbox, assertCwdAllowed: (cwd: string) => void guard.assertAllowed(cwd) }
+        ? {
+            sandbox,
+            assertCwdAllowed: (cwd: string) => input.sandbox.assertCwdAllowed(cwd),
+          }
         : {}),
     });
+  };
 
   return createSubagentRunService({
     db: input.deps.db,

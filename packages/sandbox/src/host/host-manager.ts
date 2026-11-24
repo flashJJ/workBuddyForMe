@@ -16,6 +16,7 @@ import { prepareHostAccess, type HostAccess } from './host-access';
 import { startHostProcess, type HostProcess } from './host-process';
 import { createHostTaskRegistry } from './host-tasks';
 import { createDirectRunner } from './direct-runner';
+import { createRestartGuard } from './restart-guard';
 import { createInitialSandboxStatus } from './host-manager-types';
 import type {
   SandboxHostManager,
@@ -47,7 +48,7 @@ export function createSandboxHostManager(
   let child: HostProcess | null = null;
   let buffer = '';
   let intentionalClose = false;
-  let restartTimestamps: number[] = [];
+  const restarts = createRestartGuard(restartLimit, restartWindowMs);
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let resolvedMode: SandboxEffectiveMode | null = null;
   let access: HostAccess | null = null;
@@ -101,6 +102,7 @@ export function createSandboxHostManager(
         degradedReason:
           message.mode === 'appcontainer' ? null : (status.degradedReason ?? message.mode),
       });
+      options.onAudit?.({ kind: 'sandbox_host_started', detail: { mode: message.mode, hostId: message.hostId, pid: message.pid } });
       return;
     }
     tasks.handleMessage(message);
@@ -115,19 +117,16 @@ export function createSandboxHostManager(
       update({ state: 'stopped', hostId: null, pid: null });
       return;
     }
-    const now = Date.now();
-    restartTimestamps = restartTimestamps.filter((ts) => now - ts < restartWindowMs);
-    restartTimestamps.push(now);
-    const restarts = restartTimestamps.length;
-    if (restarts >= restartLimit) {
+    const { restarts: count, exhausted } = restarts.record();
+    if (exhausted) {
       update({
         state: 'unavailable',
-        restarts,
-        lastError: `宿主在 ${restartWindowMs}ms 内退出 ${restarts} 次`,
+        restarts: count,
+        lastError: `宿主在 ${restartWindowMs}ms 内退出 ${count} 次`,
       });
       return;
     }
-    update({ state: 'stopped', restarts, hostId: null, pid: null });
+    update({ state: 'stopped', restarts: count, hostId: null, pid: null });
   }
 
   /** AppContainer 资源授权；失败返回不可用原因 */
@@ -186,9 +185,9 @@ export function createSandboxHostManager(
         degradedReason:
           resolvedMode === 'appcontainer' ? null : (status.degradedReason ?? resolvedMode),
       });
+      options.onAudit?.({ kind: 'sandbox_host_started', detail: { mode: resolvedMode, direct: true } });
       return status;
     }
-
     const launched = startHostProcess(
       {
         nodePath,
@@ -254,6 +253,7 @@ export function createSandboxHostManager(
     }
     tasks.failAll(new ApiError('SANDBOX_PROTOCOL_ERROR', `沙箱宿主已关闭：${reason}`));
     direct.cancelAll();
+    options.onAudit?.({ kind: 'sandbox_host_stopped', detail: { reason } });
     update({ state: 'stopped', hostId: null, pid: null });
   }
 

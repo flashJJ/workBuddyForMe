@@ -58,6 +58,8 @@ export const subagentRunInputSchema = z.object({
   goal: z.string().trim().min(1).max(500),
   cwd: z.string().trim().min(1).max(500),
   conversationId: z.string().trim().min(1).max(80).optional(),
+  /** v5.2：沙箱只能降级到应用层时，本次运行需显式确认 */
+  sandboxDegradedConfirmed: z.boolean().optional(),
   budget: z
     .object({
       maxRounds: z.number().int().min(1).max(20).optional(),

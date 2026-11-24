@@ -36,6 +36,28 @@ export const zhSubagent = {
   statusFailed: '失败',
   statusCancelled: '已取消',
   statusBudgetExceeded: '超出预算',
+  // v5.2 工具沙箱
+  sandboxTitle: '工具沙箱',
+  sandboxDescription:
+    'CLI 与桌面控制 PowerShell 在受限宿主中执行；沙箱不可用时默认拒绝，允许人工确认后降级为应用层约束。',
+  sandboxMode: '策略',
+  sandboxModeSandbox: '沙箱（推荐）',
+  sandboxModeAppLayer: '应用层约束',
+  sandboxModeOff: '关闭',
+  sandboxNetwork: '允许宿主出网（internetClient）',
+  sandboxIdle: '宿主空闲回收（分钟）',
+  sandboxSave: '保存沙箱策略',
+  sandboxSaved: '沙箱策略已保存',
+  sandboxLoading: '读取沙箱状态…',
+  sandboxOffHint: '关闭沙箱后只保留审批与应用层路径约束，进程可写任意用户目录。',
+  sandboxEffective: '实际模式',
+  sandboxState: '状态',
+  sandboxRestarts: '重启次数',
+  sandboxLastTask: '最近任务',
+  sandboxReason: '降级原因',
+  sandboxLastError: '最近错误',
+  sandboxAllowDegraded: '允许本次降级为应用层',
+  sandboxAllowDegradedHint: '仅在沙箱不可用时出现；无人值守运行永远不允许降级。',
 };
 
 export const enSubagent = {
@@ -77,4 +99,28 @@ export const enSubagent = {
   statusFailed: 'Failed',
   statusCancelled: 'Cancelled',
   statusBudgetExceeded: 'Budget exceeded',
+  // v5.2 sandbox
+  sandboxTitle: 'Tool sandbox',
+  sandboxDescription:
+    'CLI and desktop PowerShell run inside a restricted host. When the sandbox is unavailable, runs are denied unless you explicitly confirm an application-layer fallback.',
+  sandboxMode: 'Policy',
+  sandboxModeSandbox: 'Sandbox (recommended)',
+  sandboxModeAppLayer: 'Application-layer guard',
+  sandboxModeOff: 'Off',
+  sandboxNetwork: 'Allow host network access (internetClient)',
+  sandboxIdle: 'Host idle recycle (minutes)',
+  sandboxSave: 'Save sandbox policy',
+  sandboxSaved: 'Sandbox policy saved',
+  sandboxLoading: 'Loading sandbox status…',
+  sandboxOffHint:
+    'With the sandbox off, only approval and application-layer path checks remain; processes can write any user directory.',
+  sandboxEffective: 'Effective mode',
+  sandboxState: 'State',
+  sandboxRestarts: 'Restarts',
+  sandboxLastTask: 'Last task',
+  sandboxReason: 'Degrade reason',
+  sandboxLastError: 'Last error',
+  sandboxAllowDegraded: 'Allow application-layer fallback for this run',
+  sandboxAllowDegradedHint:
+    'Only shown when the sandbox is unavailable; unattended runs can never degrade.',
 };

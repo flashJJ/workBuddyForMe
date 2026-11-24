@@ -109,6 +109,7 @@ export function runCliInSandbox(
         env: options.env,
         stdin: `${buildRunLine(input)}\n`,
         timeoutMs: options.timeoutMs,
+        ...(input.sandboxDegradedConfirmed === true ? { allowDegraded: true } : {}),
         onStdout(chunk) {
           outputBytes += Buffer.byteLength(chunk, 'utf8');
           if (outputBytes > options.maxOutputBytes) {
@@ -149,7 +150,12 @@ export function runCliInSandbox(
           return;
         }
         if (outcome.error) {
-          finish(failed('sandbox', outcome.error));
+          finish(
+            failed(
+              outcome.errorCode ?? 'sandbox',
+              outcome.error,
+            ),
+          );
           return;
         }
         if (outcome.exitCode === 0) {

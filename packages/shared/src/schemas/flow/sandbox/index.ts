@@ -59,6 +59,8 @@ export interface SandboxRunRequest {
   onStderr(chunk: string): void;
   requestPermission?(request: unknown): Promise<boolean>;
   signal?: AbortSignal;
+  /** v5.2 M5：显式确认降级到 app_layer 后才允许执行 */
+  allowDegraded?: boolean;
 }
 
 export interface SandboxRunOutcome {
@@ -67,10 +69,68 @@ export interface SandboxRunOutcome {
   timedOut: boolean;
   mode: SandboxEffectiveMode;
   error: string | null;
+  /** 策略/沙箱失败码（sandbox_unavailable / sandbox_unconfirmed…） */
+  errorCode?: string;
 }
 
 export interface SandboxTaskRunner {
   available(): boolean;
   run(request: SandboxRunRequest): Promise<SandboxRunOutcome>;
   shutdown(): Promise<void>;
+  /** 健康状态（M5；可选，测试桩可不实现） */
+  status?(): SandboxStatus;
+}
+
+/** v5.2 M5：宿主审计事件（由管理器回调，web 侧写入审计账本） */
+export type SandboxAuditKind =
+  | 'sandbox_host_started'
+  | 'sandbox_host_stopped'
+  | 'sandbox_degraded'
+  | 'sandbox_denied'
+  | 'sandbox_task_finished';
+
+export interface SandboxAuditEvent {
+  kind: SandboxAuditKind;
+  detail: Record<string, unknown>;
+}
+
+/** 模式策略判定（纯函数，供 core/web 与测试复用） */
+export type SandboxPolicyDecision =
+  | {
+      action: 'allow';
+      effective: SandboxEffectiveMode;
+      /** 是否属于降级运行（需审计） */
+      degraded: boolean;
+    }
+  | { action: 'deny'; code: 'sandbox_unavailable' | 'sandbox_unconfirmed'; message: string };
+
+export function decideSandboxPolicy(input: {
+  requested: SandboxMode;
+  effective: SandboxEffectiveMode;
+  /** 是否人工态（无人值守一律禁止降级） */
+  interactive: boolean;
+  /** 本次运行是否显式确认降级 */
+  degradedConfirmed: boolean;
+}): SandboxPolicyDecision {
+  if (input.requested === 'off' || input.requested === 'app_layer') {
+    return { action: 'allow', effective: 'app_layer', degraded: false };
+  }
+  if (input.effective !== 'app_layer') {
+    return { action: 'allow', effective: input.effective, degraded: input.effective !== 'appcontainer' };
+  }
+  if (!input.interactive) {
+    return {
+      action: 'deny',
+      code: 'sandbox_unavailable',
+      message: '无人值守禁止降级为应用层约束',
+    };
+  }
+  if (!input.degradedConfirmed) {
+    return {
+      action: 'deny',
+      code: 'sandbox_unconfirmed',
+      message: '沙箱不可用，需显式确认后才能降级运行',
+    };
+  }
+  return { action: 'allow', effective: 'app_layer', degraded: true };
 }

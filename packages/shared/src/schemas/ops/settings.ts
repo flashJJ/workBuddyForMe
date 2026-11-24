@@ -29,6 +29,7 @@ import {
 } from '../capability/capability';
 import { RELATIONSHIP_LEVEL_NAMES } from '../chat/relationship-level';
 import { agentPolicySchema } from '../agent/agent-policy';
+import { sandboxSettingsSchema } from '../flow/sandbox';
 import {
   SUBAGENT_CLI_ARG_MAX,
   SUBAGENT_CLI_ARGS_MAX,
@@ -188,6 +189,8 @@ export const settingsUpdateSchema = z.object({
   background: backgroundSettingsUpdateSchema.optional(),
   // v2.11 外部代理（本地 CLI；默认关，命令为空时不注册提供方）
   subagentCliEnabled: z.boolean().optional(),
+  // v5.2 工具宿主沙箱策略（缺省 sandbox；网络默认允许）
+  sandboxSettings: sandboxSettingsSchema.optional(),
   subagentCliCommand: z.string().trim().max(500).optional(),
   subagentCliArgs: z
     .array(z.string().max(SUBAGENT_CLI_ARG_MAX))
