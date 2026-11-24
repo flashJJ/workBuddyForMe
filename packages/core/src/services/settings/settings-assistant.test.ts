@@ -102,6 +102,8 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       agentPolicy: expect.objectContaining({ version: 1, defaultMode: 'confirm_each' }),
       // v4.7 P1：复杂任务默认先确认计划
       agentPlanReviewEnabled: true,
+      // v5.2：沙箱默认请求、允许出网、空闲 10 分钟
+      sandboxSettings: { mode: 'sandbox', network: true, hostIdleMs: 600_000 },
       // v2.17：联网搜索默认关闭
       searchSettings: {
         provider: 'none',

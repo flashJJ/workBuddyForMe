@@ -1,4 +1,9 @@
-import type { SandboxEffectiveMode, SandboxStatus, SandboxTaskKind } from '@wbfm/shared/schemas';
+import type {
+  SandboxAuditEvent,
+  SandboxEffectiveMode,
+  SandboxStatus,
+  SandboxTaskKind,
+} from '@wbfm/shared/schemas';
 
 /** v5.2 工具宿主管理器的公开契约（拆出以控文件行数） */
 
@@ -45,6 +50,8 @@ export interface SandboxHostManagerOptions {
   hostCwd?: string;
   /** FileGuard 授权根（AppContainer 授予修改权限） */
   authorizedRoots?: () => string[];
+  /** v5.2 M5：宿主生命周期审计回调 */
+  onAudit?: (event: SandboxAuditEvent) => void;
 }
 
 export interface SandboxHostManager {

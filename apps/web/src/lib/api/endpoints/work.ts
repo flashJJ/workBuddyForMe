@@ -6,6 +6,8 @@ export const workApi = {
   subagentProviders: '/api/subagents/providers',
   subagentRuns: '/api/subagents/runs',
   subagentRunCancel: (id: string) => `/api/subagents/runs/${encodeURIComponent(id)}/cancel`,
+  /** v5.2：沙箱策略与宿主健康状态 */
+  sandboxStatus: '/api/sandbox/status',
   // v2.7 工作信号 / 审批中心
   workSignals: '/api/work-signals',
   approvals: '/api/approvals',

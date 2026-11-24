@@ -2,7 +2,13 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
-import type { SubagentProviderInfo, SubagentRunInput, SubagentRunView } from '@wbfm/shared/schemas';
+import type {
+  SandboxSettings,
+  SandboxStatus,
+  SubagentProviderInfo,
+  SubagentRunInput,
+  SubagentRunView,
+} from '@wbfm/shared/schemas';
 import { apiGet, apiPost } from '@/lib/api/client';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
 
@@ -22,6 +28,16 @@ export function useSubagentRuns(enabled: boolean) {
     enabled,
     // 运行状态由服务端异步推进（审批 → spawn → 终态），面板打开时短轮询
     refetchInterval: 3_000,
+  });
+}
+
+/** v5.2 M5：沙箱策略与宿主健康状态（面板打开时 5s 轮询） */
+export function useSandboxStatus() {
+  return useVisibleQuery({
+    queryKey: ['sandbox-status'],
+    queryFn: () =>
+      apiGet<{ settings: SandboxSettings; status: SandboxStatus }>(API.sandboxStatus),
+    refetchInterval: 5_000,
   });
 }
 
