@@ -1,6 +1,6 @@
 # v5.2 任务：会隔离
 
-> 状态：📐 M0 文档完成（待评审）
+> 状态：🚧 M2 完成（AppContainer/Low IL 真机 PoC 通过），M3 进行中
 > 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md)
 > 约定：每个里程碑结束跑定向测试；构建与安装包只在真正大版本时交给 CI。
 
@@ -24,13 +24,17 @@
 
 ## M2 AppContainer 与 ACL
 
-- [ ] koffi Win32 封装：`CreateAppContainerProfile`、`DeriveAppContainerSidFromAppContainerName`、`CreateProcess`（含安全能力属性）
-- [ ] ACL：资源只读执行、授权根修改、宿主临时目录；授权根变更时同步
-- [ ] Low 完整性降级路径：受限令牌 + Low IL
-- [ ] 探测与缓存：AppContainer → Low IL → app_layer
-- [ ] PoC 测试：宿主内写系统目录/数据根失败，写授权根成功（不可用环境跳过）
+- [x] koffi Win32 封装：`CreateAppContainerProfile`、`DeriveAppContainerSidFromAppContainerName`、`CreateProcess`（含安全能力属性）
+- [x] ACL：资源只读执行、授权根修改、宿主临时目录；授权根变更时同步
+- [x] Low 完整性降级路径：受限令牌 + Low IL
+- [x] 探测与缓存：AppContainer → Low IL → app_layer
+- [x] PoC 测试：宿主内写系统目录/数据根失败，写授权根成功（不可用环境跳过）
 
 验收：Windows 上真实 AppContainer 边界成立；不可用环境能明确降级。
+
+> 本机实测（2026-11-24）：AppContainer 授权根可写、非授权目录与 System32 被拒；
+> Low IL 进程带 `S-1-16-4096`，Medium 完整性目录写入被拒。D/E 盘不支持
+> `setintegritylevel`，Low IL 写入测试自动跳过。
 
 ## M3 CLI 子代理接入
 
