@@ -6,5 +6,6 @@ export * from './flow-serving';
 export * from './policy';
 export * from './schedule';
 export * from './run-reliability';
+export * from './sandbox';
 export * from './timezone';
 export * from './trigger';

@@ -226,3 +226,24 @@ export const FILE_SNAPSHOT_DEFAULTS = {
   quotaBytes: FILE_SNAPSHOT_QUOTA_BYTES,
   retentionDays: FILE_SNAPSHOT_RETENTION_DAYS,
 } as const;
+
+/* ---------------- v5.2 工具宿主沙箱 ---------------- */
+
+export const SANDBOX_PROTOCOL_VERSION = 1;
+export const SANDBOX_HOST_IDLE_MS = 600_000;
+export const SANDBOX_TASK_TIMEOUT_MS = 900_000;
+export const SANDBOX_SHUTDOWN_GRACE_MS = 5_000;
+export const SANDBOX_RESTART_LIMIT = 3;
+export const SANDBOX_RESTART_WINDOW_MS = 60_000;
+export const SANDBOX_MAX_MESSAGE_BYTES = 1_048_576;
+export const SANDBOX_MODES = ['sandbox', 'app_layer', 'off'] as const;
+export const SANDBOX_EFFECTIVE_MODES = [
+  'appcontainer',
+  'low_integrity',
+  'app_layer',
+] as const;
+export const SANDBOX_DEFAULTS = {
+  mode: 'sandbox',
+  network: true,
+  hostIdleMs: SANDBOX_HOST_IDLE_MS,
+} as const;

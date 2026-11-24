@@ -27,4 +27,9 @@ export const AUDIT_KIND_KEYS: Record<AuditEventKind, MessageKey> = {
   file_snapshot_created: 'audit.kinds.file_snapshot_created',
   file_rollback_applied: 'audit.kinds.file_rollback_applied',
   file_snapshot_cleanup: 'audit.kinds.file_snapshot_cleanup',
+  sandbox_host_started: 'audit.kinds.sandbox_host_started',
+  sandbox_host_stopped: 'audit.kinds.sandbox_host_stopped',
+  sandbox_degraded: 'audit.kinds.sandbox_degraded',
+  sandbox_denied: 'audit.kinds.sandbox_denied',
+  sandbox_task_finished: 'audit.kinds.sandbox_task_finished',
 };

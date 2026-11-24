@@ -76,6 +76,11 @@ export const zhAudit = {
     file_snapshot_created: '文件快照生成',
     file_rollback_applied: '文件回滚',
     file_snapshot_cleanup: '快照清理',
+    sandbox_host_started: '沙箱宿主启动',
+    sandbox_host_stopped: '沙箱宿主停止',
+    sandbox_degraded: '沙箱降级',
+    sandbox_denied: '沙箱拒绝',
+    sandbox_task_finished: '沙箱任务结束',
   },
   actors: {
     user: '用户',
@@ -166,6 +171,11 @@ export const enAudit = {
     file_snapshot_created: 'File snapshot created',
     file_rollback_applied: 'File rollback applied',
     file_snapshot_cleanup: 'Snapshot cleanup',
+    sandbox_host_started: 'Sandbox host started',
+    sandbox_host_stopped: 'Sandbox host stopped',
+    sandbox_degraded: 'Sandbox degraded',
+    sandbox_denied: 'Sandbox denied',
+    sandbox_task_finished: 'Sandbox task finished',
   },
   actors: {
     user: 'User',
