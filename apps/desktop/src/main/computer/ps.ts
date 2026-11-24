@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import type { SandboxTaskRunner } from '@wbfm/shared/schemas';
 
 /**
  * PowerShell 桥：desktop 主进程借 PowerShell 5.1（系统自带）调用
@@ -12,28 +13,80 @@ export interface PowerShellRunnerOptions {
   timeoutMs?: number;
   /** 测试注入：替换 execFile（断言脚本内容 / 返回夹具） */
   execFileImpl?: typeof execFile;
+  /** v5.2 M4：有沙箱时经宿主执行（AppContainer / Low IL） */
+  sandbox?: SandboxTaskRunner;
+  /** 沙箱任务工作目录（需为授权根） */
+  sandboxCwd?: string;
+}
+
+const MAX_OUTPUT_CHARS = 8 * 1024 * 1024;
+const MAX_STDERR_CHARS = 64 * 1024;
+
+function powershellPath(): string {
+  return `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
+}
+
+async function runInSandbox(
+  sandbox: SandboxTaskRunner,
+  args: string[],
+  timeoutMs: number,
+  cwd: string,
+): Promise<string> {
+  let stdout = '';
+  let stderr = '';
+  let overflow = false;
+  const outcome = await sandbox.run({
+    command: powershellPath(),
+    args,
+    cwd,
+    timeoutMs,
+    onStdout(chunk) {
+      if (stdout.length + chunk.length > MAX_OUTPUT_CHARS) {
+        overflow = true;
+        return;
+      }
+      stdout += chunk;
+    },
+    onStderr(chunk) {
+      if (stderr.length >= MAX_STDERR_CHARS) return;
+      stderr += chunk.slice(0, MAX_STDERR_CHARS - stderr.length);
+    },
+  });
+  if (outcome.timedOut) throw new Error(`PowerShell 执行失败：超时（${timeoutMs}ms）`);
+  if (outcome.cancelled) throw new Error('PowerShell 执行失败：已取消');
+  if (outcome.error) throw new Error(`PowerShell 执行失败：${outcome.error.slice(0, 300)}`);
+  if (overflow) throw new Error(`PowerShell 执行失败：输出超过上限（${MAX_OUTPUT_CHARS} 字符）`);
+  if (outcome.exitCode !== 0) {
+    const detail = stderr.trim() || `退出码 ${outcome.exitCode ?? 'null'}`;
+    throw new Error(`PowerShell 执行失败：${detail.slice(0, 300)}`);
+  }
+  return stdout;
 }
 
 export function createPowerShellRunner(options: PowerShellRunnerOptions = {}): PowerShellRunner {
   const timeoutMs = options.timeoutMs ?? 15_000;
   const exec = options.execFileImpl ?? execFile;
-  return (script, args = []) =>
-    new Promise((resolve, reject) => {
-      // -EncodedCommand 之后不允许再跟位置参数（PS 5.1 直接报错），
-      // 参数以 base64(JSON) 编入脚本首行，脚本内照旧用 $args[i]。
-      // 注意必须 [object[]] 强转：@(...) 会把 ConvertFrom-Json 的数组再包一层
-      // （$args[0] 变成整个数组 join 后的字符串）。
-      const fullScript =
-        args.length > 0
-          ? `$args = [object[]]([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${Buffer.from(
-              JSON.stringify(args),
-              'utf8',
-            ).toString('base64')}')) | ConvertFrom-Json)\n${script}`
-          : script;
-      const encoded = Buffer.from(fullScript, 'utf16le').toString('base64');
+  return (script, args = []) => {
+    // -EncodedCommand 之后不允许再跟位置参数（PS 5.1 直接报错），
+    // 参数以 base64(JSON) 编入脚本首行，脚本内照旧用 $args[i]。
+    // 注意必须 [object[]] 强转：@(...) 会把 ConvertFrom-Json 的数组再包一层
+    // （$args[0] 变成整个数组 join 后的字符串）。
+    const fullScript =
+      args.length > 0
+        ? `$args = [object[]]([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${Buffer.from(
+            JSON.stringify(args),
+            'utf8',
+          ).toString('base64')}')) | ConvertFrom-Json)\n${script}`
+        : script;
+    const encoded = Buffer.from(fullScript, 'utf16le').toString('base64');
+    const argv = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded];
+    if (options.sandbox?.available()) {
+      return runInSandbox(options.sandbox, argv, timeoutMs, options.sandboxCwd ?? process.cwd());
+    }
+    return new Promise((resolve, reject) => {
       exec(
         'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+        argv,
         { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8' },
         (error, stdout, stderr) => {
           if (error) {
@@ -45,6 +98,7 @@ export function createPowerShellRunner(options: PowerShellRunnerOptions = {}): P
         },
       );
     });
+  };
 }
 
 /**

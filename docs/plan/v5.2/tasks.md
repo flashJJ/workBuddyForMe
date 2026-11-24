@@ -1,6 +1,6 @@
 # v5.2 任务：会隔离
 
-> 状态：🚧 M3 完成（CLI 已接入 AppContainer/Low IL 沙箱），M4 进行中
+> 状态：🚧 M4 完成（CLI 与桌面控制 PowerShell 均接入沙箱），M5 进行中
 > 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md)
 > 约定：每个里程碑结束跑定向测试；构建与安装包只在真正大版本时交给 CI。
 
@@ -53,12 +53,18 @@
 
 ## M4 PowerShell / 桌面控制接入
 
-- [ ] PowerShell 执行改走宿主
-- [ ] 无人值守仍永久禁单；人工态逐次审批
-- [ ] 脚本参数编码与 UTF-8 输出不变
-- [ ] 测试：人工态执行、越界拒绝、无人值守拒绝
+- [x] PowerShell 执行改走宿主
+- [x] 无人值守仍永久禁单；人工态逐次审批
+- [x] 脚本参数编码与 UTF-8 输出不变
+- [x] 测试：人工态执行、越界拒绝、无人值守拒绝
 
 验收：桌面控制可用性与 v5.1 一致，边界由宿主兜底。
+
+> 实现说明（2026-11-25）：`createPowerShellRunner` 支持注入 `SandboxTaskRunner`，
+> 桌面控制共用同一沙箱（`network:false`，cwd 固定宿主临时目录）；AppContainer 内
+> 窗口枚举 / UIA / 焦点脚本均实测可用。无人值守禁单由 core 流程策略兜底
+> （`engine-agent` T3.5 与 schedule 用例），桌面层无旁路。
+> 已知差异：AppContainer 查询不到其他进程名，`window_list.processName` 为空。
 
 ## M5 策略、降级与可观测
 

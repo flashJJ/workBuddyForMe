@@ -43,6 +43,9 @@ extraResources:
   # v4.5 启动画面（本地 HTML/CSS/JS + 首启视频）
   - from: resources/splash
     to: splash
+  # v5.2 M4：沙箱宿主脚本（桌面控制 PowerShell 的 AppContainer 入口）
+  - from: resources/sandbox
+    to: sandbox
 
 asar: true
 asarUnpack:
