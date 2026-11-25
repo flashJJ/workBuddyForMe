@@ -16,7 +16,7 @@ import { ToolBreakerPanel } from '../tools/tool-breaker-panel';
 import { ToolDebugPanel } from '../tools/tool-debug-panel';
 import { SearchSettingsPanel } from '../tools/search-settings-panel';
 import { SkillsPanel } from '../skills/skills-panel';
-import { MemoryPanel } from '@/features/memory';
+import { MemoryPanel, WorkspacePanel } from '@/features/memory';
 import { BackupPanel } from '../storage/backup';
 import { ArtifactPackPanel } from '../storage/artifact-pack-panel';
 import { StorageCleanupPanel } from '../storage/storage-cleanup-panel';
@@ -91,6 +91,7 @@ const PANEL_RENDERERS: Record<SettingsPanelId, PanelRenderer> = {
   'knowledge-retrieval': () => <KnowledgeRetrievalPanel />,
   'mod-pack': () => <ModPackPanel />,
   memory: () => <MemoryPanel />,
+  'memory-workspace': () => <WorkspacePanel />,
   'workspace-roots': () => <WorkspaceRootsPanel />,
   backup: () => <BackupPanel />,
   'artifact-pack': () => <ArtifactPackPanel />,

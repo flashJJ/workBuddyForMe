@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+﻿import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from '../client';
 import { createWorkflowRepository } from '../repositories/workflow/workflow-repo';
@@ -6,10 +6,10 @@ import { createWorkflowRunRepository } from '../repositories/workflow/workflow-r
 import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runner';
 
 describe('v058 文件快照', () => {
-  it('迁移后版本 58，快照表与三个索引存在', () => {
+  it('迁移后版本 59，快照表与三个索引存在', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(58);
-    expect(getSchemaVersion(db)).toBe(58);
+    expect(LATEST_SCHEMA_VERSION).toBe(59);
+    expect(getSchemaVersion(db)).toBe(59);
 
     const columns = db
       .prepare('PRAGMA table_info(file_snapshots)')
@@ -53,7 +53,7 @@ describe('v058 文件快照', () => {
     const run = runs.createRun({ workflowId: wf.id, version: 1 });
 
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(58);
+    expect(getSchemaVersion(db)).toBe(59);
     expect(runs.getRun(run.id)?.id).toBe(run.id);
     expect(
       (db.prepare('SELECT COUNT(*) AS n FROM file_snapshots').get() as { n: number }).n,

@@ -13,6 +13,7 @@ export type OrchestratorEventName =
   | 'delta'
   | 'citations'
   | 'memories'
+  | 'workspaceMemories'
   | 'tool'
   | 'tool_confirmation_required'
   | 'search_local_start_required'
@@ -27,6 +28,7 @@ export const ORCHESTRATOR_EVENT_NAMES = [
   'delta',
   'citations',
   'memories',
+  'workspaceMemories',
   'tool',
   'tool_confirmation_required',
   'search_local_start_required',

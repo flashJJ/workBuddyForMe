@@ -57,6 +57,7 @@ import { migrateV055 } from './v055-flow-triggers';
 import { migrateV056 } from './v056-multi-schedules';
 import { migrateV057 } from './v057-run-reliability';
 import { migrateV058 } from './v058-file-snapshots';
+import { migrateV059 } from './v059-memory-workspace';
 
 interface Migration {
   version: number;
@@ -313,6 +314,11 @@ const MIGRATIONS: Migration[] = [
     version: 58,
     description: 'v5.1: 文件快照元数据表（纯加法）',
     up: migrateV058,
+  },
+  {
+    version: 59,
+    description: 'v5.3: 虚拟记忆工作区 nodes/revisions/links/fts/events/reviews（纯加法）',
+    up: migrateV059,
   },
 ];
 

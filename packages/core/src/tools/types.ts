@@ -27,6 +27,39 @@ export interface CachedWebPage {
   fetchedAt: number;
 }
 
+/** v5.3 工作区工具桥：工具不直接访问数据库，由运行时绑定当前助手。 */
+export interface MemoryWorkspaceToolBridge {
+  list(prefix?: string): Array<{
+    path: string;
+    title: string;
+    sizeBytes: number;
+    version: number;
+    updatedAt: string;
+  }>;
+  read(
+    path: string,
+    offset?: number,
+    limitBytes?: number,
+  ): { content: string; version: number; sizeBytes: number; truncated: boolean };
+  search(
+    query: string,
+    limit?: number,
+  ): Array<{ path: string; title: string; snippet: string; score: number }>;
+  write(
+    path: string,
+    content: string,
+    expectedVersion?: number,
+  ): { path: string; version: number };
+  append(path: string, content: string): { path: string; version: number };
+  link(fromPath: string, toPath: string): { ok: boolean };
+  history(
+    path: string,
+    limit?: number,
+  ): Array<{ version: number; actor: string; createdAt: string }>;
+  delete(path: string): { ok: boolean };
+  restore(path: string, version: number): { path: string; version: number };
+}
+
 /** 工具执行时可使用的能力（由编排器按本轮对话注入） */
 export interface ToolContext {
   signal?: AbortSignal;
@@ -92,6 +125,8 @@ export interface ToolContext {
     done: number;
     total: number;
   };
+  /** v5.3：当前助手工作区桥（未提供时 memory_* 工具明确返回不可用） */
+  memoryWorkspace?: MemoryWorkspaceToolBridge;
 }
 
 /** 工具结果携带的图片（如屏幕截图），由编排器落盘为附件并注入视觉消息 */

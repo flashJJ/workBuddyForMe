@@ -24,6 +24,7 @@ import {
 } from '@wbfm/database';
 import type { BackupManifest } from '@wbfm/shared/backup';
 import { computeNextRunMs } from '../../scheduler/next-run';
+import { serializeWorkspaceTrack } from './export-workspace';
 
 export type EventsTrackManifest = NonNullable<BackupManifest['tracks']['events']>;
 
@@ -116,6 +117,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const milestones = milestoneRepo.listAll();
   const modInstalls = modInstallRepo.listAll();
   const vrmAvatars = readVrmAvatarRefs(db);
+  const workspace = serializeWorkspaceTrack(db);
 
   const files: Record<string, string> = {
     'events.json': JSON.stringify(
@@ -131,6 +133,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     'modInstalls.json': JSON.stringify(modInstalls, null, 2),
     'vrmAvatars.json': JSON.stringify(vrmAvatars, null, 2),
     'memories.json': JSON.stringify(memories, null, 2),
+    'memoryWorkspace.json': workspace.json,
     'meetingConclusions.json': JSON.stringify(meetingConclusions, null, 2),
     'meetingActionItems.json': JSON.stringify(meetingActionItems, null, 2),
   };
@@ -151,6 +154,9 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     memoryCount: memories.length,
     meetingConclusionCount: meetingConclusions.length,
     meetingActionItemCount: meetingActionItems.length,
+    workspaceFileCount: workspace.fileCount,
+    workspaceRevisionCount: workspace.revisionCount,
+    workspaceBytes: workspace.bytes,
   };
 
   const total =
@@ -167,7 +173,8 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     vrmAvatars.length +
     memories.length +
     meetingConclusions.length +
-    meetingActionItems.length;
+    meetingActionItems.length +
+    workspace.fileCount;
 
   return { files, manifest, total };
 }

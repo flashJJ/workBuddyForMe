@@ -25,6 +25,8 @@ function exhaustiveDispatch(event: OrchestratorEvent): string {
       return String(event.data.citations.length);
     case 'memories':
       return String(event.data.memories.length);
+    case 'workspaceMemories':
+      return String(event.data.memories.length);
     case 'tool':
       return event.data.callId;
     case 'tool_confirmation_required':
@@ -58,8 +60,8 @@ const _taskExcluded: TaskIsNotOrchestrator = true;
 void _taskExcluded;
 
 describe('编排器事件契约', () => {
-  it('ORCHESTRATOR_EVENT_NAMES 恰好 11 个且全部注册在 SSE_EVENT', () => {
-    expect(ORCHESTRATOR_EVENT_NAMES).toHaveLength(11);
+  it('ORCHESTRATOR_EVENT_NAMES 恰好 12 个且全部注册在 SSE_EVENT', () => {
+    expect(ORCHESTRATOR_EVENT_NAMES).toHaveLength(12);
     for (const name of ORCHESTRATOR_EVENT_NAMES) {
       expect(Object.values(SSE_EVENT)).toContain(name);
     }

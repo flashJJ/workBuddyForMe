@@ -77,6 +77,22 @@ export const ERROR_CODES = {
   SANDBOX_TASK_TIMEOUT: 504,
   /** v5.2：非法消息、版本不匹配或宿主提前退出 */
   SANDBOX_PROTOCOL_ERROR: 500,
+  /** v5.3：工作区未启用 */
+  WORKSPACE_DISABLED: 409,
+  /** v5.3：工作区路径非法或占用保留路径 */
+  WORKSPACE_PATH_INVALID: 422,
+  /** v5.3：单文件/总量/文件数超限 */
+  WORKSPACE_LIMIT_EXCEEDED: 413,
+  /** v5.3：工作区页面或版本不存在 */
+  WORKSPACE_NOT_FOUND: 404,
+  /** v5.3：expectedVersion 不一致 */
+  WORKSPACE_CONFLICT: 409,
+  /** v5.3：T2 动作未确认 */
+  WORKSPACE_APPROVAL_REQUIRED: 409,
+  /** v5.3：跨助手访问工作区 */
+  WORKSPACE_CROSS_ASSISTANT: 403,
+  /** v5.3：工作区 dreaming 正在运行 */
+  WORKSPACE_DREAM_BUSY: 409,
   INTERNAL_ERROR: 500,
 } as const;
 

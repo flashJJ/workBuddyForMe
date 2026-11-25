@@ -36,6 +36,7 @@ import type {
 } from '@wbfm/core/knowledge';
 import type { createMcpOAuthService, createMcpRegistry } from '@wbfm/core/mcp';
 import type { createMemoryService } from '@wbfm/core/memory';
+import type { createMemoryWorkspaceService } from '@wbfm/core/workspace';
 import type { createSchedulesService } from '@wbfm/core/scheduler';
 import type { createEventTriggersService, createEventUsageService } from '@wbfm/core/event';
 import type { createToolBreaker, createToolRuntime } from '@wbfm/core/tools';
@@ -83,6 +84,8 @@ export interface ServiceContainer {
   contentPacks: ReturnType<typeof createContentPackService>;
   attachments: ReturnType<typeof createAttachmentService>;
   memories: ReturnType<typeof createMemoryService>;
+  /** v5.3：虚拟记忆工作区 */
+  memoryWorkspace: ReturnType<typeof createMemoryWorkspaceService>;
   schedules: ReturnType<typeof createSchedulesService>;
   eventUsage: ReturnType<typeof createEventUsageService>;
   eventTriggers: ReturnType<typeof createEventTriggersService>;

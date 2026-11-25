@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+import * as React from 'react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '@/test/render';
+import { WorkspacePanel } from './workspace-panel';
+
+const TREE = [
+  {
+    path: '/memory/global.md',
+    title: '仪表盘',
+    kind: 'dashboard',
+    sizeBytes: 10,
+    version: 1,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    path: '/memory/topics/deploy.md',
+    title: '部署',
+    kind: 'page',
+    sizeBytes: 8,
+    version: 1,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
+const PAGE = {
+  id: '1',
+  assistantId: 'a1',
+  path: '/memory/topics/deploy.md',
+  title: '部署',
+  kind: 'page',
+  content: '# 部署',
+  contentHash: 'h1',
+  version: 1,
+  status: 'active',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  lastIndexedAt: null,
+};
+
+const REVIEW = {
+  id: '9',
+  assistantId: 'a1',
+  action: 'correct',
+  path: '/memory/topics/deploy.md',
+  payload: { confidence: 0.5 },
+  status: 'pending',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  expiresAt: '2026-01-02T00:00:00.000Z',
+  resolvedAt: null,
+  resolvedBy: null,
+};
+
+const STATS = {
+  total: 0,
+  active: 0,
+  archived: 0,
+  superseded: 0,
+  supersededRatio: 0,
+  recallTotal: 0,
+  zeroRecallRate: 0,
+  userCorrections: 0,
+  workspaceFiles: 2,
+  workspacePendingReviews: 1,
+};
+
+const state = vi.hoisted(() => ({
+  putBody: null as unknown,
+  reviewBody: null as unknown,
+}));
+
+/** 网络层走 API client 桩：门禁禁止新增 fetch stub，相对路径在 Node fetch 下也无法直连 */
+vi.mock('@/lib/api/client', () => ({
+  ApiClientError: class extends Error {},
+  withManagedHeaders: () => ({}),
+  apiGet: vi.fn(async (path: string) => {
+    if (path.startsWith('/api/assistants')) return [{ id: 'a1', name: '小助手' }];
+    if (path.startsWith('/api/settings')) {
+      return {
+        memoryWorkspaceEnabled: true,
+        memoryWorkspaceDreamingEnabled: true,
+        memoryWorkspaceAutoApproveT1: true,
+        memoryWorkspaceT1ReviewHours: 24,
+      };
+    }
+    if (path.startsWith('/api/memories/stats')) return STATS;
+    if (path.startsWith('/api/memories/workspace/tree')) return TREE;
+    if (path.startsWith('/api/memories/workspace/page')) return PAGE;
+    if (path.startsWith('/api/memories/workspace/history')) {
+      return [
+        {
+          id: 'r1',
+          nodeId: '1',
+          version: 1,
+          content: '# 部署',
+          contentHash: 'h1',
+          actor: 'dream',
+          runId: null,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ];
+    }
+    if (path.startsWith('/api/memories/workspace/reviews')) return [REVIEW];
+    if (path.startsWith('/api/memories/workspace/digest')) {
+      return {
+        assistantId: 'a1',
+        since: '2026-01-01T00:00:00.000Z',
+        counts: { workspace_update: 1 },
+        pendingReviews: [REVIEW],
+        lastDream: null,
+      };
+    }
+    if (path.startsWith('/api/memories/workspace/events')) {
+      return [
+        {
+          id: 'e1',
+          assistantId: 'a1',
+          nodeId: '1',
+          path: '/memory/topics/deploy.md',
+          action: 'workspace_update',
+          actor: 'dream',
+          runId: null,
+          before: { version: 1 },
+          after: { version: 2 },
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ];
+    }
+    return null;
+  }),
+  apiPut: vi.fn(async (_path: string, body: unknown) => {
+    state.putBody = body;
+    return { ...PAGE, content: '# 部署 v2', version: 2 };
+  }),
+  apiPost: vi.fn(async (path: string, body: unknown) => {
+    if (path.includes('/reviews/')) state.reviewBody = body;
+    return { ...REVIEW, status: 'approved' };
+  }),
+  apiDelete: vi.fn(async () => ({})),
+}));
+
+describe('记忆工作区面板（v5.3 M5）', () => {
+  it('目录、复核与摘要可见，批准复核发送 approved', async () => {
+    renderWithProviders(<WorkspacePanel />);
+
+    expect(await screen.findByText('记忆工作区')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '仪表盘' })).toBeInTheDocument();
+    expect(await screen.findByText('待复核 1')).toBeInTheDocument();
+    expect(await screen.findByText(/更新 1/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '通过' }));
+    await waitFor(() => {
+      expect(state.reviewBody).toEqual({ status: 'approved' });
+    });
+  });
+
+  it('选择页面后可编辑并保存，PUT 携带 expectedVersion', async () => {
+    renderWithProviders(<WorkspacePanel />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '部署' }));
+    const editor = await screen.findByLabelText('编辑');
+    expect((editor as HTMLTextAreaElement).value).toBe('# 部署');
+
+    await userEvent.clear(editor);
+    await userEvent.type(editor, '# 部署 v2');
+    await userEvent.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => {
+      expect(state.putBody).toEqual({
+        path: '/memory/topics/deploy.md',
+        content: '# 部署 v2',
+        expectedVersion: 1,
+      });
+    });
+  });
+});

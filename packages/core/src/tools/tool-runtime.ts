@@ -25,6 +25,8 @@ import { createWindowTools } from './computer/window-tools';
 import { createBrowserTools } from './computer/browser-tools';
 import { createComputerChannelClient } from '../computer/channel-client';
 import { describeMcpTool, describeTool } from './descriptor';
+import { memoryTools, createMemoryWorkspaceBridge } from './memory';
+import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
 
 /** 全部内置工具（默认全部关闭，由助手白名单开启） */
 const ALL_TOOLS: Record<string, Tool> = {
@@ -95,6 +97,7 @@ export interface ToolRuntime {
  */
 export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
   const retrieval = createRetrievalService(deps);
+  const workspace = createMemoryWorkspaceService(deps);
 
   /** 解析白名单项：内置查表，MCP 限定名走注册表，flow 限定名走工作流解析器 */
   function resolveTool(name: string): ResolvedTool | null {
@@ -162,6 +165,12 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
       if (map.has('fetch_webpage') && !map.has('read_fetched')) {
         map.set('read_fetched', readFetchedTool);
       }
+      // v5.3：工作区工具随助手记忆开关自动注入，不要求用户逐项勾选
+      if (assistant.memoryEnabled && isMemoryWorkspaceEnabled(deps)) {
+        for (const tool of memoryTools) {
+          if (!map.has(tool.name)) map.set(tool.name, tool);
+        }
+      }
       return map;
     },
 
@@ -214,6 +223,10 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
             return { added, skipped };
           }
         : undefined;
+      const memoryWorkspace =
+        assistant.memoryEnabled && isMemoryWorkspaceEnabled(deps)
+          ? createMemoryWorkspaceBridge(workspace, assistant.id)
+          : undefined;
       return {
         signal,
         knowledgeBaseIds: assistant.knowledgeBaseIds,
@@ -261,6 +274,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
               },
             }
           : {}),
+        ...(memoryWorkspace ? { memoryWorkspace } : {}),
         retrieve: (query, topK, retrieveSignal) =>
           retrieval.retrieveMany({
             knowledgeBaseIds: assistant.knowledgeBaseIds,

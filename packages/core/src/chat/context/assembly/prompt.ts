@@ -7,6 +7,7 @@ import type { ServiceDeps } from '../../../services/base/deps';
 import type { ConversationService } from '../../../services/assistant/conversation-service';
 import type { RecalledMemory } from '../../../memory/memory-service-types';
 import { formatConstraintBlock, formatMemoryBlock } from '../../../memory/turn-memory';
+import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../../../workspace/memory';
 import { buildConversationFactsBlock } from '../conversation-facts-block';
 import { isLeanTurn } from '../context-plan';
 import {
@@ -39,6 +40,7 @@ export interface AssemblePromptBlocksParams {
 export interface AssembledPromptBlocks {
   memoryBlock: string | null;
   constraintBlock: string | null;
+  workspaceBlock: string | null;
   factsBlock: string | null;
   /** v2.8：目标/计划/待办折叠块（技能裁剪回退时单独重装） */
   planBlock: string;
@@ -75,6 +77,11 @@ export function assemblePromptBlocks(
   );
   // v2.26 P1：硬约束与结构化事实独立成块（事实先于摘要注入）
   const constraintBlock = formatConstraintBlock(recalledMemories);
+  // v5.3：工作区 dashboard/目录；片段由回合装配在召回后注入
+  const workspaceBlock =
+    assistant.memoryEnabled && isMemoryWorkspaceEnabled(deps)
+      ? createMemoryWorkspaceService(deps).buildPromptBlock(assistant.id).block
+      : null;
   const checkpoint = deps.workPlans?.activeCheckpoint(conversationId) ?? null;
   const checkpointBlock = checkpoint ? buildCheckpointPromptBlock(checkpoint) : null;
   const factsBlock =
@@ -123,6 +130,7 @@ export function assemblePromptBlocks(
   return {
     memoryBlock,
     constraintBlock,
+    workspaceBlock,
     factsBlock,
     planBlock,
     skillBlock,
