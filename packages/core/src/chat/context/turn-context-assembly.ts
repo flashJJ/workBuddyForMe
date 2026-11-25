@@ -7,6 +7,7 @@ import type { AttachmentService } from '../../services/assistant/attachment-serv
 import type { ConversationService } from '../../services/assistant/conversation-service';
 import type { MemoryService } from '../../memory/memory-service';
 import { safeRecallEvent } from '../../memory/turn-memory';
+import { createMemoryWorkspaceService } from '../../workspace/memory';
 import { resolveEffectiveContextWindow } from './window/effective-window';
 import { buildContextPlan, isChitchatFastPath } from './context-plan';
 import { resolveToolMessageBudget } from './context-budget';
@@ -143,6 +144,35 @@ export async function* prepareTurnContext(
       })
     : [];
 
+  // v5.3：工作区笔记片段召回；失败静默，不影响结构化记忆与回答
+  let workspaceSnippetsBlock: string | null = null;
+  if (assistant.memoryEnabled && !fastChitchat) {
+    try {
+      const workspace = createMemoryWorkspaceService(deps);
+      const workspaceRecall = workspace.recall(assistant.id, userContent);
+      workspaceSnippetsBlock = workspaceRecall.block;
+      if (workspaceRecall.items.length > 0) {
+        yield {
+          event: 'workspaceMemories',
+          data: {
+            memories: workspaceRecall.items.map((item) => ({
+              path: item.path,
+              title: item.title,
+              snippet: item.snippet,
+              score: item.score,
+            })),
+          },
+        };
+      }
+    } catch (error) {
+      console.warn(
+        `[wbfm] 工作区片段召回失败，本轮不注入：${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
+
   const blocks = assemblePromptBlocks({
     deps,
     assistant,
@@ -179,6 +209,8 @@ export async function* prepareTurnContext(
     conversation: activeConversation,
     memoryBlock: blocks.memoryBlock,
     constraintBlock: blocks.constraintBlock,
+    workspaceBlock: blocks.workspaceBlock,
+    workspaceSnippetsBlock,
     factsBlock: blocks.factsBlock,
     skillBlock: blocks.combinedBlock,
     emotionBlock,

@@ -43,4 +43,17 @@ export const knowledgeApi = {
   memoryExplain: '/api/memories/explain',
   /** v2.31：手动触发记忆空闲整理 */
   memoryConsolidate: '/api/memories/consolidate',
+  /** v5.3：虚拟记忆工作区（只按助手隔离的 Markdown 页面） */
+  memoryDream: '/api/memories/dream',
+  memoryWorkspaceTree: '/api/memories/workspace/tree',
+  memoryWorkspacePage: '/api/memories/workspace/page',
+  memoryWorkspaceHistory: '/api/memories/workspace/history',
+  memoryWorkspaceRestore: '/api/memories/workspace/restore',
+  memoryWorkspaceSearch: '/api/memories/workspace/search',
+  memoryWorkspaceDigest: '/api/memories/workspace/digest',
+  memoryWorkspaceReviews: '/api/memories/workspace/reviews',
+  memoryWorkspaceEvents: '/api/memories/workspace/events',
+  memoryWorkspaceReview: (id: string) => `/api/memories/workspace/reviews/${id}`,
+  memoryWorkspaceUndo: '/api/memories/workspace/undo',
+  memoryWorkspaceExport: '/api/memories/workspace/export',
 } as const;

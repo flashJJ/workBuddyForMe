@@ -36,12 +36,22 @@ export interface RecalledMemoryPayload {
   neighborOf?: string;
 }
 
+/** v5.3：工作区笔记片段（与结构化记忆分开，前端可标注「笔记」）。 */
+export interface WorkspaceMemoryPayload {
+  path: string;
+  title: string;
+  snippet: string;
+  score: number;
+}
+
 /** SSE 事件类型（POST /api/chat/stream） */
 export const SSE_EVENT = {
   META: 'meta',
   DELTA: 'delta',
   CITATIONS: 'citations',
   MEMORIES: 'memories',
+  /** v5.3：工作区笔记片段召回 */
+  WORKSPACE_MEMORIES: 'workspaceMemories',
   TOOL: 'tool',
   /** v0.6 M2：write/danger 工具执行前需用户授权（HITL） */
   TOOL_CONFIRMATION_REQUIRED: 'tool_confirmation_required',
@@ -119,6 +129,8 @@ export type SsePayloadMap = {
   delta: { content: string };
   citations: { citations: Citation[] };
   memories: { memories: RecalledMemoryPayload[] };
+  /** v5.3：工作区笔记片段（最多 2 条） */
+  workspaceMemories: { memories: WorkspaceMemoryPayload[] };
   tool: ToolEventPayload;
   /** write/danger 工具执行前需用户授权 */
   tool_confirmation_required: {

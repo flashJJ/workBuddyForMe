@@ -14,6 +14,31 @@ export type {
   MemoryScope,
   MemorySource,
 } from './memory';
+export {
+  MEMORY_WORKSPACE_ACTORS,
+  MEMORY_WORKSPACE_NODE_KINDS,
+  MEMORY_WORKSPACE_NODE_STATUSES,
+  MEMORY_WORKSPACE_REVIEW_STATUSES,
+  MEMORY_WORKSPACE_ACTIONS,
+} from './memory-workspace';
+export type {
+  MemoryWorkspaceActor,
+  MemoryWorkspaceNodeKind,
+  MemoryWorkspaceNodeStatus,
+  MemoryWorkspaceReviewStatus,
+  MemoryWorkspaceAction,
+  MemoryWorkspaceReviewAction,
+  MemoryWorkspaceNode,
+  MemoryWorkspaceRevision,
+  MemoryWorkspaceLink,
+  MemoryWorkspaceEvent,
+  MemoryWorkspaceReview,
+  MemoryWorkspaceSearchHit,
+  MemoryWorkspaceTreeEntry,
+  MemoryWorkspaceWriteInput,
+  MemoryWorkspaceAppendInput,
+  MemoryDreamSummary,
+} from './memory-workspace';
 export type {
   Provider,
   ProviderModel,

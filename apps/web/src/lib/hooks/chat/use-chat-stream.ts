@@ -12,6 +12,8 @@ export interface ChatStreamHandlers {
   onDelta?: (data: SsePayloadMap['delta']) => void;
   onCitations?: (data: SsePayloadMap['citations']) => void;
   onMemories?: (data: SsePayloadMap['memories']) => void;
+  /** v5.3：工作区笔记片段 */
+  onWorkspaceMemories?: (data: SsePayloadMap['workspaceMemories']) => void;
   onTool?: (data: SsePayloadMap['tool']) => void;
   /** v0.6 M2：write/danger 工具执行前需用户授权（HITL 弹窗） */
   onToolConfirmationRequired?: (data: SsePayloadMap['tool_confirmation_required']) => void;
@@ -121,6 +123,9 @@ export function useChatStream() {
                 break;
               case 'memories':
                 handlers.onMemories?.(event.data);
+                break;
+              case 'workspaceMemories':
+                handlers.onWorkspaceMemories?.(event.data);
                 break;
               case 'tool':
                 handlers.onTool?.(event.data);

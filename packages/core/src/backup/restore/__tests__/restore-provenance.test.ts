@@ -145,6 +145,7 @@ describe('v2.6 备份恢复（events 轨：记忆 + 会议结论 + 行动项）'
         },
       ],
       meetingActionItems: [],
+      workspace: { nodes: [], revisions: [], links: [], reviews: [], events: [] },
     });
     expect(counts.memories.skipped).toBe(1);
     expect(counts.meetingConclusions.skipped).toBe(1);

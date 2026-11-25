@@ -33,6 +33,7 @@ const PAYLOAD_KEY_TABLE = {
   delta: 1,
   citations: 1,
   memories: 1,
+  workspaceMemories: 1,
   tool: 1,
   tool_confirmation_required: 1,
   search_local_start_required: 1,
@@ -74,8 +75,8 @@ describe('SSE 契约一致性', () => {
   });
 
   it('SseEvent<> 覆盖全部线上事件名（数量对账）', () => {
-    // 与 PAYLOAD_KEY_TABLE/常量同源；显式数量锁住 29 个事件，新增必须显式更新
-    expect(Object.keys(PAYLOAD_KEY_TABLE)).toHaveLength(29);
-    expect(Object.values(SSE_EVENT)).toHaveLength(29);
+    // 与 PAYLOAD_KEY_TABLE/常量同源；显式数量锁住 30 个事件，新增必须显式更新
+    expect(Object.keys(PAYLOAD_KEY_TABLE)).toHaveLength(30);
+    expect(Object.values(SSE_EVENT)).toHaveLength(30);
   });
 });

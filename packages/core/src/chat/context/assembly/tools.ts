@@ -28,6 +28,8 @@ export interface AssembleTurnMessagesParams {
   conversation: Conversation;
   memoryBlock: string | null;
   constraintBlock: string | null;
+  workspaceBlock: string | null;
+  workspaceSnippetsBlock: string | null;
   factsBlock: string | null;
   /** 已合并计划块的技能提示词块 */
   skillBlock: string | null;
@@ -64,6 +66,8 @@ export function assembleTurnMessages(
       summary: params.conversation.summary,
       memoryBlock: params.memoryBlock,
       constraintBlock: params.constraintBlock,
+      workspaceBlock: params.workspaceBlock,
+      workspaceSnippetsBlock: params.workspaceSnippetsBlock,
       factsBlock: params.factsBlock,
       skillBlock: skillPrompt,
       emotionBlock: params.emotionBlock,

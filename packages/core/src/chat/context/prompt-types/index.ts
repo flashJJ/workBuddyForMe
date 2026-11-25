@@ -1,0 +1,44 @@
+import type { ParsedCharacterCard } from '@wbfm/shared/character-card';
+import type { ContextPlan } from '@wbfm/shared/schemas';
+
+/** v5.3：从 prompt.ts 拆出的系统提示词/预算选项，避免主文件超行。 */
+
+export interface BuildPromptOptions {
+  /** 助手当前选用卡；null/缺省 = 回落 assistant.systemPrompt（默认卡/旧数据） */
+  card?: ParsedCharacterCard | null;
+  /** 固定位于身份卡之后、情绪段之前 */
+  globalAppendPrompt?: string | null;
+  /** v4.11：高置信意图的行为倾向，位于全局追加之后、情绪段之前（只加引导） */
+  intentHintBlock?: string | null;
+  /** v2.0：当前关系等级已解锁的用户称呼（由组装侧经闸门计算后传入） */
+  cardNickname?: string | null;
+  /** v2.0 M2：共同经历关系记忆软引用段 */
+  relationshipMemoryBlock?: string | null;
+  /** v2.26 P1：硬约束块，位于人设/情绪之后、事实之前 */
+  constraintBlock?: string | null;
+  /** v5.3：工作区 dashboard + 目录，位于硬约束之后、事实之前 */
+  workspaceBlock?: string | null;
+  /** v5.3：工作区召回片段，位于长期记忆之后 */
+  workspaceSnippetsBlock?: string | null;
+  /** v2.26 P1：结构化事实块，位于摘要之前 */
+  factsBlock?: string | null;
+}
+
+export interface ChatBudgetOptions {
+  contextWindow: number;
+  toolsTokens: number;
+  lastCompletionTokens: number | null;
+  summary?: string | null;
+  memoryBlock?: string | null;
+  constraintBlock?: string | null;
+  workspaceBlock?: string | null;
+  workspaceSnippetsBlock?: string | null;
+  factsBlock?: string | null;
+  skillBlock?: string | null;
+  emotionBlock?: string | null;
+  card?: ParsedCharacterCard | null;
+  globalAppendPrompt?: string | null;
+  intentHintBlock?: string | null;
+  cardNickname?: string | null;
+  plan?: ContextPlan | null;
+}

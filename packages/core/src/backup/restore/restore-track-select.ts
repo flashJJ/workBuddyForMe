@@ -29,6 +29,8 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
       (manifest.tracks.events?.modInstallCount ?? 0) > 0 ||
       (manifest.tracks.events?.vrmAvatarCount ?? 0) > 0 ||
       (manifest.tracks.events?.memoryCount ?? 0) > 0 ||
+      // v5.3：只有工作区页面的归档也要恢复 events 轨
+      (manifest.tracks.events?.workspaceFileCount ?? 0) > 0 ||
       (manifest.tracks.events?.meetingConclusionCount ?? 0) > 0 ||
       (manifest.tracks.events?.meetingActionItemCount ?? 0) > 0)
   ) {

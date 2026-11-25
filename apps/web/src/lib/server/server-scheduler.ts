@@ -1,5 +1,12 @@
 import { runSchedulerTick } from '@wbfm/core/scheduler';
-import { MEMORY_EVENT_RETENTION_DEFAULT_DAYS, MEMORY_CONSOLIDATE_INTERVAL_MS } from '@wbfm/shared/constants';
+import { runMemoryWorkspaceDream } from '@wbfm/core/workspace';
+import { getMeta } from '@wbfm/database';
+import {
+  MEMORY_EVENT_RETENTION_DEFAULT_DAYS,
+  MEMORY_CONSOLIDATE_INTERVAL_MS,
+  MEMORY_WORKSPACE_DREAM_INTERVAL_MS,
+  MEMORY_WORKSPACE_DREAM_LAST_AT_META_KEY,
+} from '@wbfm/shared/constants';
 import { isScheduledAgentTask } from '@wbfm/shared/schemas';
 import type { ServiceContainer } from './container';
 import { startScheduledAgentTask } from './scheduled-agent';
@@ -16,11 +23,16 @@ const HOLDER_KEY = '__WBFM_SERVER_SCHEDULER__';
 const ROLLUP_HOLDER_KEY = '__WBFM_MEMORY_EVENT_ROLLUP__';
 const ROLLUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const CONSOLIDATE_HOLDER_KEY = '__WBFM_MEMORY_CONSOLIDATE__';
+const DREAM_HOLDER_KEY = '__WBFM_MEMORY_WORKSPACE_DREAM__';
+const REVIEW_HOLDER_KEY = '__WBFM_MEMORY_WORKSPACE_REVIEWS__';
+const REVIEW_INTERVAL_MS = 60 * 60 * 1000;
 
 interface SchedulerHolder {
   [HOLDER_KEY]?: ReturnType<typeof setInterval>;
   [ROLLUP_HOLDER_KEY]?: ReturnType<typeof setInterval>;
   [CONSOLIDATE_HOLDER_KEY]?: ReturnType<typeof setInterval>;
+  [DREAM_HOLDER_KEY]?: ReturnType<typeof setInterval>;
+  [REVIEW_HOLDER_KEY]?: ReturnType<typeof setInterval>;
 }
 
 /**
@@ -74,6 +86,62 @@ function ensureMemoryConsolidate(services: ServiceContainer, holder: SchedulerHo
   holder[CONSOLIDATE_HOLDER_KEY] = timer;
 }
 
+/**
+ * v5.3：工作区 dreaming（启动后异步一次 + 每 24h，单飞）。
+ * 关闭开关或距上次不足 24h 时跳过；失败只告警。
+ */
+function runMemoryWorkspaceDreamTick(services: ServiceContainer): void {
+  try {
+    if (services.settings.get().memoryWorkspaceDreamingEnabled === false) return;
+    const last = getMeta(services.db, MEMORY_WORKSPACE_DREAM_LAST_AT_META_KEY);
+    if (last && Date.now() - Date.parse(last) < MEMORY_WORKSPACE_DREAM_INTERVAL_MS) return;
+    void runMemoryWorkspaceDream({ db: services.db, cipher: services.cipher }).catch((error) =>
+      console.warn('[memory] 工作区整理失败', error),
+    );
+  } catch (error) {
+    console.warn('[memory] 工作区整理调度失败', error);
+  }
+}
+
+function ensureMemoryWorkspaceDream(services: ServiceContainer, holder: SchedulerHolder): void {
+  if (holder[DREAM_HOLDER_KEY]) return;
+  const boot = setTimeout(() => runMemoryWorkspaceDreamTick(services), 0);
+  (boot as { unref?: () => void }).unref?.();
+  const timer = setInterval(
+    () => runMemoryWorkspaceDreamTick(services),
+    MEMORY_WORKSPACE_DREAM_INTERVAL_MS,
+  );
+  (timer as { unref?: () => void }).unref?.();
+  holder[DREAM_HOLDER_KEY] = timer;
+}
+
+/**
+ * v5.3：工作区复核到期处理（启动后异步一次 + 每小时，单飞）。
+ * 到期的 correct/promote 按置信度自动通过，其余标记 expired；失败只告警。
+ */
+function ensureMemoryWorkspaceReviews(services: ServiceContainer, holder: SchedulerHolder): void {
+  if (holder[REVIEW_HOLDER_KEY]) return;
+  let running = false;
+  const tick = () => {
+    if (running) return;
+    running = true;
+    void (async () => {
+      for (const assistant of services.assistants.list()) {
+        await services.memoryWorkspace.expireReviews(assistant.id);
+      }
+    })()
+      .catch((error: unknown) => console.warn('[memory] 工作区复核到期处理失败', error))
+      .finally(() => {
+        running = false;
+      });
+  };
+  const boot = setTimeout(tick, 0);
+  (boot as { unref?: () => void }).unref?.();
+  const timer = setInterval(tick, REVIEW_INTERVAL_MS);
+  (timer as { unref?: () => void }).unref?.();
+  holder[REVIEW_HOLDER_KEY] = timer;
+}
+
 export async function runServerSchedulerTick(services: ServiceContainer): Promise<number> {
   services.orchestrator.runRelationshipCheckpoint();
   services.relationshipMilestones.evaluateAll();
@@ -112,6 +180,8 @@ export function ensureServerScheduler(services: ServiceContainer): void {
   holder[HOLDER_KEY] = timer;
   ensureMemoryEventRollup(services, holder);
   ensureMemoryConsolidate(services, holder);
+  ensureMemoryWorkspaceDream(services, holder);
+  ensureMemoryWorkspaceReviews(services, holder);
 }
 
 /**
@@ -121,7 +191,13 @@ export function ensureServerScheduler(services: ServiceContainer): void {
  */
 export function stopServerScheduler(): void {
   const holder = globalThis as SchedulerHolder;
-  for (const key of [HOLDER_KEY, ROLLUP_HOLDER_KEY, CONSOLIDATE_HOLDER_KEY] as const) {
+  for (const key of [
+    HOLDER_KEY,
+    ROLLUP_HOLDER_KEY,
+    CONSOLIDATE_HOLDER_KEY,
+    DREAM_HOLDER_KEY,
+    REVIEW_HOLDER_KEY,
+  ] as const) {
     const timer = holder[key];
     if (timer) clearInterval(timer);
     delete holder[key];

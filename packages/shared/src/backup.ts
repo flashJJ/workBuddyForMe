@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { eventsTrackManifestSchema } from './backup-schema/events';
 
 /**
  * WorkBuddyForMe 备份归档格式（.wbfm-backup，实际是 tar.gz）。
@@ -130,35 +131,7 @@ export const backupManifestSchema = z.object({
     /** v1.6 新增：助手情绪/关系状态；v1 旧归档无此键 */
     emotion: z.object({ files: z.string(), entryCount: z.number().int().min(0) }).optional(),
     /** v1.7 新增：自定义助手+提醒+演出流水；v2 及更早归档无此键 */
-    events: z
-      .object({
-        files: z.string(),
-        scheduleCount: z.number().int().min(0),
-        usageCount: z.number().int().min(0),
-        assistantCount: z.number().int().min(0),
-        /** v1.7 M5：自定义短语触发器（同轨加法字段；v3 早期归档缺省 0） */
-        triggerCount: z.number().int().min(0).optional(),
-        /** v1.8：角色卡条数（负载文件 characterCards.json；v3 归档缺省 0） */
-        cardCount: z.number().int().min(0).optional(),
-        /** v1.9 M1：舞台场景条数（stageScenes.json；v4 及更早归档缺省 0） */
-        stageSceneCount: z.number().int().min(0).optional(),
-        /** v1.9 M3：会议与会议消息条数（meetings.json/meetingMessages.json；缺省 0） */
-        meetingCount: z.number().int().min(0).optional(),
-        meetingMessageCount: z.number().int().min(0).optional(),
-        /** v2.0 M2：共同里程碑条数（relationshipMilestones.json；v5 及更早缺省 0） */
-        relationshipMilestoneCount: z.number().int().min(0).optional(),
-        /** v2.0 M5：mod 包安装记录条数（modInstalls.json；v5 及更早缺省 0） */
-        modInstallCount: z.number().int().min(0).optional(),
-        /** v2.0 M5：VRM 形象引用条数（vrmAvatars.json，仅元数据不带二进制；缺省 0） */
-        vrmAvatarCount: z.number().int().min(0).optional(),
-        /** v2.6：长期记忆条数（memories.json；v6 及更早缺省 0） */
-        memoryCount: z.number().int().min(0).optional(),
-        /** v2.6：会议结论条数（meetingConclusions.json；v6 及更早缺省 0） */
-        meetingConclusionCount: z.number().int().min(0).optional(),
-        /** v2.6：会议行动项条数（meetingActionItems.json；v6 及更早缺省 0） */
-        meetingActionItemCount: z.number().int().min(0).optional(),
-      })
-      .optional(),
+    events: eventsTrackManifestSchema.optional(),
   }),
   /** 归档整体 SHA-256 摘要（可选，快速校验用） */
   archiveSha256: z.string().optional(),

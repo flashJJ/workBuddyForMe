@@ -25,6 +25,7 @@ import {
 } from '@wbfm/shared/schemas';
 import { ApiError } from '@wbfm/shared/errors';
 import { upsertMemoryFts, type DatabaseInstance } from '@wbfm/database';
+import { restoreWorkspace, type WorkspaceBackupPayload } from './restore-workspace';
 
 const memorySchema = z.object({
   id: z.string().regex(/^\d+$/),
@@ -83,12 +84,14 @@ export interface ProvenanceTrackPayloads {
   memories: unknown[];
   meetingConclusions: unknown[];
   meetingActionItems: unknown[];
+  workspace: WorkspaceBackupPayload;
 }
 
 export interface ProvenanceRestoreCounts {
   memories: { imported: number; skipped: number };
   meetingConclusions: { imported: number; skipped: number };
   meetingActionItems: { imported: number; skipped: number };
+  workspace: { imported: number; skipped: number };
 }
 
 function readArray(buf: Buffer | undefined, filename: string): unknown[] {
@@ -106,7 +109,31 @@ export function readProvenancePayloads(files: ReadonlyMap<string, Buffer>): Prov
     memories: readArray(files.get('memories.json'), 'memories.json'),
     meetingConclusions: readArray(files.get('meetingConclusions.json'), 'meetingConclusions.json'),
     meetingActionItems: readArray(files.get('meetingActionItems.json'), 'meetingActionItems.json'),
+    workspace: readWorkspace(files.get('memoryWorkspace.json')),
   };
+}
+
+function readWorkspace(buf: Buffer | undefined): WorkspaceBackupPayload {
+  const empty: WorkspaceBackupPayload = {
+    nodes: [],
+    revisions: [],
+    links: [],
+    reviews: [],
+    events: [],
+  };
+  if (!buf) return empty;
+  try {
+    const parsed = JSON.parse(buf.toString('utf-8')) as Partial<WorkspaceBackupPayload>;
+    return {
+      nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
+      revisions: Array.isArray(parsed.revisions) ? parsed.revisions : [],
+      links: Array.isArray(parsed.links) ? parsed.links : [],
+      reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [],
+      events: Array.isArray(parsed.events) ? parsed.events : [],
+    };
+  } catch {
+    throw new ApiError('VALIDATION_ERROR', 'memoryWorkspace.json 解析失败，归档可能已损坏');
+  }
 }
 
 /** 恢复 v2.6 负载（须在会议恢复之后、同事务内调用） */
@@ -118,6 +145,7 @@ export function restoreProvenance(
     memories: { imported: 0, skipped: 0 },
     meetingConclusions: { imported: 0, skipped: 0 },
     meetingActionItems: { imported: 0, skipped: 0 },
+    workspace: { imported: 0, skipped: 0 },
   };
   const meetingExists = db.prepare(`SELECT 1 FROM meetings WHERE id = ?`);
   const insertMemory = db.prepare(
@@ -249,14 +277,20 @@ export function restoreProvenance(
     }
   }
 
+  // 4. 记忆工作区：节点/版本/链接/复核/事件；旧档缺文件按空工作区
+  const workspace = restoreWorkspace(db, payloads.workspace);
+  counts.workspace.imported = workspace.imported;
+  counts.workspace.skipped = workspace.skipped;
+
   return counts;
 }
 
-/** events 轨进度分子：v2.6 三类负载的导入+跳过总数 */
+/** events 轨进度分子：v2.6 三类负载 + v5.3 工作区的导入+跳过总数 */
 export function provenanceTotal(counts: ProvenanceRestoreCounts): number {
   return (
     counts.memories.imported + counts.memories.skipped +
     counts.meetingConclusions.imported + counts.meetingConclusions.skipped +
-    counts.meetingActionItems.imported + counts.meetingActionItems.skipped
+    counts.meetingActionItems.imported + counts.meetingActionItems.skipped +
+    counts.workspace.imported + counts.workspace.skipped
   );
 }
