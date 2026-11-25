@@ -1,4 +1,5 @@
 import type { Timestamped } from './domain';
+import type { MemoryDreamSummary } from './memory-workspace';
 
 /**
  * v0.5 长期记忆类别：事实 / 偏好 / 事件；v2.0 新增 relationship（共同经历）；
@@ -41,7 +42,7 @@ export interface MemoryNotice {
 }
 
 /** v2.26：写入来源——手工 / 回合后抽取 / 实时硬约束 / 摘要 / 旧数据 */
-export const MEMORY_SOURCES = ['manual', 'extract', 'realtime', 'summary', 'legacy'] as const;
+export const MEMORY_SOURCES = ['manual', 'extract', 'realtime', 'summary', 'legacy', 'dream'] as const;
 export type MemorySource = (typeof MEMORY_SOURCES)[number];
 
 /** v2.26：长期记忆条目（含版本链与生命周期字段） */
@@ -179,4 +180,21 @@ export interface MemoryLifecycleStats {
   downweightedTotal?: number;
   /** v4.21：用户合并动作累计（在线 + 轮转聚合） */
   mergedTotal?: number;
+  /** v5.3：工作区文件数 */
+  workspaceFiles?: number;
+  /** v5.3：工作区当前正文总体积 */
+  workspaceBytes?: number;
+  /** v5.3：工作区版本总数 */
+  workspaceRevisions?: number;
+  /** v5.3：待复核条数 */
+  workspacePendingReviews?: number;
+  /** v5.3：自动通过次数 */
+  workspaceAutoApproved?: number;
+  /** v5.3：撤销次数 */
+  workspaceRolledBack?: number;
+  /** v5.3：工作区召回总轮次 / 命中轮次 */
+  workspaceRecallTotal?: number;
+  workspaceRecallHit?: number;
+  /** v5.3：最近一次 dreaming 汇总 */
+  lastDream?: MemoryDreamSummary | null;
 }

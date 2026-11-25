@@ -24,6 +24,10 @@ import {
 } from './context-budget';
 import { toAiContent } from './multimodal';
 import { splitMiddleQuota } from './context-plan';
+import { applyWorkspaceBudget } from './workspace-budget';
+import type { BuildPromptOptions, ChatBudgetOptions } from './prompt-types';
+export type { BuildPromptOptions, ChatBudgetOptions } from './prompt-types';
+
 
 /**
  * v1.0 M3：表情指令片段（仅助手开启 expressionEnabled 时注入）。
@@ -41,32 +45,6 @@ export const EXPRESSION_DIRECTIVE_BLOCK = [
 /** RAG 资料块的引导语（装配预算时需计入） */
 export const RAG_INTRO =
   '请优先参考以下检索到的资料回答；资料不足时再使用你的常识，并在回答中给出引用。\n\n【参考资料】\n';
-
-/**
- * v1.8 组装可选段：角色卡（已解析结构）与全局追加提示词（M3 设置域接线，M2 预埋）。
- */
-export interface BuildPromptOptions {
-  /** 助手当前选用卡；null/缺省 = 回落 assistant.systemPrompt（默认卡/旧数据） */
-  card?: ParsedCharacterCard | null;
-  /** 固定位于身份卡之后、情绪段之前 */
-  globalAppendPrompt?: string | null;
-  /** v4.11：高置信意图的行为倾向，位于全局追加之后、情绪段之前（只加引导） */
-  intentHintBlock?: string | null;
-  /**
-   * v2.0：当前关系等级已解锁的用户称呼（由组装侧经闸门计算后传入）。
-   * 仅在 card 存在时随身份卡段落注入；未解锁/无卡为 null，不产生任何称呼文本。
-   */
-  cardNickname?: string | null;
-  /**
-   * v2.0 M2：共同经历关系记忆软引用段（主动搭话用；正常回合走 RRF 记忆块）。
-   * 组装侧负责只传 relationship 类记忆并做完删除一致性；null=不注入。
-   */
-  relationshipMemoryBlock?: string | null;
-  /** v2.26 P1：硬约束块（置顶 constraint 记忆），位于人设/情绪之后、事实之前 */
-  constraintBlock?: string | null;
-  /** v2.26 P1：结构化事实块（conversation_facts），位于摘要之前 */
-  factsBlock?: string | null;
-}
 
 /**
  * 组装系统提示词，固定段落顺序（v2.26 P1 契约）：
@@ -106,6 +84,8 @@ export function buildSystemPrompt(
   if (emotionBlock?.trim()) parts.push(emotionBlock.trim());
   // v2.26 P1：硬约束先于结构化事实，事实先于摘要（注入顺序契约）
   if (options.constraintBlock?.trim()) parts.push(options.constraintBlock.trim());
+  // v5.3：工作区 dashboard/目录在硬约束之后、事实之前；片段在长期记忆之后
+  if (options.workspaceBlock?.trim()) parts.push(options.workspaceBlock.trim());
   if (options.factsBlock?.trim()) parts.push(options.factsBlock.trim());
   if (summary?.trim()) {
     parts.push('以下是本次对话早期内容的摘要，其中的事实与约定仍然有效：\n\n【对话摘要】\n' + summary.trim());
@@ -117,6 +97,9 @@ export function buildSystemPrompt(
         memoryBlock.trim(),
     );
   }
+  if (options.workspaceSnippetsBlock?.trim()) {
+    parts.push(options.workspaceSnippetsBlock.trim());
+  }
   if (skillBlock?.trim()) {
     parts.push(skillBlock.trim());
   }
@@ -124,38 +107,6 @@ export function buildSystemPrompt(
     parts.push(RAG_INTRO + rag.contextBlock);
   }
   return parts.filter(Boolean).join('\n\n');
-}
-
-/** v0.5 预算装配参数：模型上下文长度 + 工具声明占用 + 上次真实 completion 校准 */
-export interface ChatBudgetOptions {
-  /** 模型上下文长度（tokens）；兜底默认值由调用方应用 */
-  contextWindow: number;
-  /** 工具声明占用的 token 估算（无工具传 0） */
-  toolsTokens: number;
-  /** 上一轮助手响应的真实 completion tokens（无则 null） */
-  lastCompletionTokens: number | null;
-  /** 已持久化的对话递归摘要（注入 system，占用预算） */
-  summary?: string | null;
-  /** 回合前召回的长期记忆块（注入 system，占用预算） */
-  memoryBlock?: string | null;
-  /** v2.26 P1：硬约束块（占记忆配额，优先于普通记忆注入） */
-  constraintBlock?: string | null;
-  /** v2.26 P1：结构化事实块（占事实配额 10%） */
-  factsBlock?: string | null;
-  /** v0.6 M3：启用技能的提示词模板块（注入 system，占用预算） */
-  skillBlock?: string | null;
-  /** v1.6：情绪状态段 + 尾块协议（仅情绪功能开启时由调用方组装） */
-  emotionBlock?: string | null;
-  /** v1.8：当前选用角色卡（解析结构）；缺省回落助手 systemPrompt */
-  card?: ParsedCharacterCard | null;
-  /** v1.8 M3 预埋：全局追加提示词 */
-  globalAppendPrompt?: string | null;
-  /** v4.11：高置信意图的行为倾向（system 固定段，计入预算） */
-  intentHintBlock?: string | null;
-  /** v2.0：关系等级已解锁的用户称呼（未解锁不传，组装闸门在调用侧） */
-  cardNickname?: string | null;
-  /** v4.8：按意图分配的上下文块配额；缺省保持旧 50/25/10 分层 */
-  plan?: ContextPlan | null;
 }
 
 /**
@@ -195,13 +146,18 @@ export function buildChatMessages(
   const factsCap = Math.floor(usableWindow * (middle?.facts ?? CONTEXT_QUOTA_FACTS));
   const memoryCap = Math.floor(usableWindow * (plan?.quotas.memory ?? CONTEXT_QUOTA_MEMORY));
   const historyCap = Math.floor(usableWindow * (plan?.quotas.tail ?? CONTEXT_QUOTA_HISTORY));
-  const constraintBlock = truncateToTokens(
-    budget.constraintBlock ?? '',
-    Math.floor(memoryCap / 2),
-  );
-  const memoryLeft = Math.max(0, memoryCap - estimateTokens(constraintBlock));
+  const budgeted = applyWorkspaceBudget({
+    memoryCap,
+    constraintBlock: budget.constraintBlock,
+    memoryBlock: budget.memoryBlock,
+    workspaceBlock: budget.workspaceBlock,
+    workspaceSnippetsBlock: budget.workspaceSnippetsBlock,
+  });
+  const constraintBlock = budgeted.constraintBlock;
+  const memoryBlock = budgeted.memoryBlock;
+  const workspaceBlock = budgeted.workspaceBlock;
+  const workspaceSnippetsBlock = budgeted.workspaceSnippetsBlock;
   const summary = budget.summary ? truncateToTokens(budget.summary, summaryCap) : null;
-  const memoryBlock = budget.memoryBlock ? truncateToTokens(budget.memoryBlock, memoryLeft) : null;
   const factsBlock = budget.factsBlock ? truncateToTokens(budget.factsBlock, factsCap) : null;
   const skillBlock = budget.skillBlock ?? null;
   const emotionBlock = budget.emotionBlock ?? null;
@@ -211,6 +167,8 @@ export function buildChatMessages(
     intentHintBlock: budget.intentHintBlock ?? null,
     cardNickname: budget.cardNickname ?? null,
     constraintBlock: constraintBlock || null,
+    workspaceBlock: workspaceBlock || null,
+    workspaceSnippetsBlock: workspaceSnippetsBlock || null,
     factsBlock: factsBlock || null,
   };
 

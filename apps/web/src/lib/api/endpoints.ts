@@ -35,6 +35,18 @@ export const QUERY_KEYS = {
   memories: ['memories'] as const,
   memoryStats: ['memories', 'stats'] as const,
   memoryExplain: ['memories', 'explain'] as const,
+  memoryWorkspaceTree: (assistantId: string) =>
+    ['memories', 'workspace', 'tree', assistantId] as const,
+  memoryWorkspacePage: (assistantId: string, path: string) =>
+    ['memories', 'workspace', 'page', assistantId, path] as const,
+  memoryWorkspaceHistory: (assistantId: string, path: string) =>
+    ['memories', 'workspace', 'history', assistantId, path] as const,
+  memoryWorkspaceReviews: (assistantId: string) =>
+    ['memories', 'workspace', 'reviews', assistantId] as const,
+  memoryWorkspaceDigest: (assistantId: string) =>
+    ['memories', 'workspace', 'digest', assistantId] as const,
+  memoryWorkspaceEvents: (assistantId: string) =>
+    ['memories', 'workspace', 'events', assistantId] as const,
   mcpServers: ['mcp-servers'] as const,
   mcpTools: ['mcp-tools'] as const,
   mcpRuntime: ['mcp-runtime'] as const,

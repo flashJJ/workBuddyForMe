@@ -44,7 +44,7 @@ import { seedFlowDefaults } from './flows/seed-flow-defaults';
 import { createIngestionPipeline } from '@wbfm/core/ingestion';
 import { createCompileRunnerService, createKnowledgeGovernanceService } from '@wbfm/core/knowledge';
 import { createMcpOAuthService, createMcpRegistry } from '@wbfm/core/mcp';
-import { createMemoryService } from '@wbfm/core/memory';
+import { createMemoryService } from '@wbfm/core/memory'; import { createMemoryWorkspaceService } from '@wbfm/core/workspace';
 import { createSchedulesService } from '@wbfm/core/scheduler';
 import {
   createEventUsageService,
@@ -263,7 +263,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     knowledgeCompile: createCompileRunnerService(deps),
     documents: createDocumentService(deps), contentPacks: createContentPackService(deps),
     attachments,
-    memories: createMemoryService(deps),
+    memories: createMemoryService(deps), memoryWorkspace: createMemoryWorkspaceService(deps),
     schedules,
     eventUsage: createEventUsageService(deps),
     eventTriggers: createEventTriggersService(deps),

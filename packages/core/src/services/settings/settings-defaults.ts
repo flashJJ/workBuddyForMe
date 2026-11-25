@@ -8,6 +8,10 @@ import { DEFAULT_SEARCH_SETTINGS } from '../search';
 import {
   DEFAULT_CONTEXT_MESSAGES,
   MEMORY_EVENT_RETENTION_DEFAULT_DAYS,
+  MEMORY_WORKSPACE_DASHBOARD_MAX_TOKENS,
+  MEMORY_WORKSPACE_DAILY_TOKEN_BUDGET,
+  MEMORY_WORKSPACE_RECALL_MAX_TOKENS,
+  MEMORY_WORKSPACE_T1_REVIEW_HOURS,
   SANDBOX_DEFAULTS,
 } from '@wbfm/shared/constants';
 
@@ -52,4 +56,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   searchSettings: DEFAULT_SEARCH_SETTINGS,
   sandboxSettings: SANDBOX_DEFAULTS,
   memoryEventRetentionDays: MEMORY_EVENT_RETENTION_DEFAULT_DAYS,
+  memoryWorkspaceEnabled: true,
+  memoryWorkspaceDreamingEnabled: true,
+  memoryWorkspaceAutoApproveT1: true,
+  memoryWorkspaceT1ReviewHours: MEMORY_WORKSPACE_T1_REVIEW_HOURS,
+  memoryWorkspaceDailyTokenBudget: MEMORY_WORKSPACE_DAILY_TOKEN_BUDGET,
+  memoryWorkspaceDashboardMaxTokens: MEMORY_WORKSPACE_DASHBOARD_MAX_TOKENS,
+  memoryWorkspaceRecallMaxTokens: MEMORY_WORKSPACE_RECALL_MAX_TOKENS,
 };

@@ -51,6 +51,7 @@ export const zhSettingsRegistry = {
       knowledgeRetrieval: { label: '知识检索', description: '混合检索与引用片段设置' },
       modPack: { label: '模组包', description: '导入与管理模组包' },
       memory: { label: '记忆', description: '长期记忆与召回设置' },
+      memoryWorkspace: { label: '记忆工作区', description: '助手维护的 Markdown 记忆页、复核与导出' },
       workspaceRoots: { label: '工作区与快照', description: '授权根、文件快照占用与回滚清理' },
       backup: { label: '备份与恢复', description: '本地备份、恢复与导出' },
       artifactPack: { label: '产出打包', description: '把产出整理为可分享的包' },
@@ -113,6 +114,7 @@ export const enSettingsRegistry = {
       knowledgeRetrieval: { label: 'Knowledge retrieval', description: 'Hybrid retrieval and snippet limits' },
       modPack: { label: 'Mod packs', description: 'Import and manage mod packs' },
       memory: { label: 'Memory', description: 'Long-term memory and recall settings' },
+      memoryWorkspace: { label: 'Memory workspace', description: 'Assistant-maintained Markdown memory pages, review and export' },
       workspaceRoots: {
         label: 'Workspace and snapshots',
         description: 'Allowed roots, snapshot usage and rollback cleanup',

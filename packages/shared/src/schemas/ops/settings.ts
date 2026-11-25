@@ -228,6 +228,14 @@ export const settingsUpdateSchema = z.object({
   memoryEventRetentionDays: z
     .union([z.literal(0), z.literal(30), z.literal(90), z.literal(180)])
     .optional(),
+  // v5.3 记忆工作区：开关、dreaming、信任与预算（缺省由 core 读常量）
+  memoryWorkspaceEnabled: z.boolean().optional(),
+  memoryWorkspaceDreamingEnabled: z.boolean().optional(),
+  memoryWorkspaceAutoApproveT1: z.boolean().optional(),
+  memoryWorkspaceT1ReviewHours: z.number().int().min(0).max(168).optional(),
+  memoryWorkspaceDailyTokenBudget: z.number().int().min(1000).max(200_000).optional(),
+  memoryWorkspaceDashboardMaxTokens: z.number().int().min(100).max(1000).optional(),
+  memoryWorkspaceRecallMaxTokens: z.number().int().min(100).max(1000).optional(),
   // v2.21 分支四项上限（缺省由 core 读 BRANCH_LIMITS；范围见 BRANCH_LIMIT_RANGES）
   branchMaxConcurrent: z
     .number()
