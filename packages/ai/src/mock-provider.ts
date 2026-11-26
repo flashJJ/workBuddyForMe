@@ -12,7 +12,7 @@ import { mockAgentProtocol } from './mock-agent-protocol';
 import { mockMeetingConclusion } from './mock-meeting-conclusion';
 import { mockMeetingProtocol } from './mock-meeting-protocol';
 import { createScenarioRuntime, type MockScenarioFile } from './mock-scenario';
-import { runEvalToolProbe, runFaultProbe, runReplayProbe } from './mock/eval-probes';
+import { runEvalToolProbe, runFaultProbe, runReplayProbe, runTaskMemoryProbe } from './mock/eval-probes';
 import { extractToolResult, messageText } from './mock/message-utils';
 
 /** mock 向量维度：64 维多热编码，共享 token 的文本相似度高，足以驱动真实 top-k 检索 */
@@ -175,6 +175,12 @@ export function createMockProvider(options: { scenario?: MockScenarioFile } = {}
       }
 
       // v1.1 M5 / v4.18 M5：eval 探针（工具触发、A/B 回放标记回报）
+      // v5.4：任务级记忆评测探针优先
+      const taskProbe = runTaskMemoryProbe(params.messages, userText);
+      if (taskProbe) {
+        for (const chunk of taskProbe) yield chunk;
+        return;
+      }
       const evalProbe =
         runEvalToolProbe({
           messages: params.messages,

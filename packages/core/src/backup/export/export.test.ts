@@ -17,6 +17,7 @@ import {
   createSettingsRepository,
   createAttachmentRepository,
   createAssistantRepository,
+  createMemoryRepository,
   createSkillStateRepository,
   createTaskRunRepository,
 } from '@wbfm/database';
@@ -238,6 +239,29 @@ describe('备份导出（M1）', () => {
     expect(payload[0].steps[0].kind).toBe('observe');
     expect(payload[0].steps[1].toolName).toBe('app_launch');
     expect(payload[0].steps[1].argsJson).toBe('{"name":"notepad"}');
+  });
+
+  it('v5.4 新备份 memories.json 携带验证三列', async () => {
+    const deps = { db, cipher: createWebCipher() };
+    const repo = createMemoryRepository(db);
+    repo.add({
+      kind: 'rule',
+      content: '部署前先跑迁移',
+      importance: 0.8,
+      verificationStatus: 'confirmed',
+      evidence: [{ type: 'message', refId: 'm1' }],
+      verifiedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const { archive } = await exportBackup(deps, { tracks: ['events'] });
+    const files = await collectTarEntries(archive);
+    const memories = JSON.parse(files['memories.json']!) as Array<Record<string, unknown>>;
+    expect(memories).toHaveLength(1);
+    expect(memories[0]).toMatchObject({
+      kind: 'rule',
+      verificationStatus: 'confirmed',
+      evidence: [{ type: 'message', refId: 'm1' }],
+      verifiedAt: '2026-01-01T00:00:00.000Z',
+    });
   });
 });
 

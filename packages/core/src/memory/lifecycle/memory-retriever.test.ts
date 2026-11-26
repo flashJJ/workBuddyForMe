@@ -38,6 +38,9 @@ function memory(overrides: Partial<Memory> = {}): Memory {
     validTo: null,
     ttlAt: null,
     lastConfirmedAt: null,
+    verificationStatus: 'unverified',
+    evidence: null,
+    verifiedAt: null,
     ...overrides,
   };
 }

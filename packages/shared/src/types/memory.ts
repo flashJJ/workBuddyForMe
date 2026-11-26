@@ -3,10 +3,21 @@ import type { MemoryDreamSummary } from './memory-workspace';
 
 /**
  * v0.5 长期记忆类别：事实 / 偏好 / 事件；v2.0 新增 relationship（共同经历）；
- * v2.26 新增 constraint（过敏/忌口/明确禁止等硬约束）。
+ * v2.26 新增 constraint（过敏/忌口/明确禁止等硬约束）；v5.4 新增 rule（可复用规则/策略）。
  */
-export const MEMORY_KINDS = ['fact', 'preference', 'event', 'relationship', 'constraint'] as const;
+export const MEMORY_KINDS = [
+  'fact',
+  'preference',
+  'event',
+  'relationship',
+  'constraint',
+  'rule',
+] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
+
+/** v5.4：记忆验证状态——规则默认未验证，确认后才进入系统提示 */
+export const MEMORY_VERIFICATION_STATUSES = ['unverified', 'confirmed', 'refuted'] as const;
+export type MemoryVerificationStatus = (typeof MEMORY_VERIFICATION_STATUSES)[number];
 
 /** active=参与召回；archived=软遗忘；superseded=被新版本取代（保留历史，不参与召回） */
 export const MEMORY_STATUSES = ['active', 'archived', 'superseded'] as const;
@@ -44,6 +55,13 @@ export interface MemoryNotice {
 /** v2.26：写入来源——手工 / 回合后抽取 / 实时硬约束 / 摘要 / 旧数据 */
 export const MEMORY_SOURCES = ['manual', 'extract', 'realtime', 'summary', 'legacy', 'dream'] as const;
 export type MemorySource = (typeof MEMORY_SOURCES)[number];
+
+/** v5.4：规则证据（消息 / 文档 / 工作区笔记） */
+export interface MemoryEvidence {
+  type: 'message' | 'document' | 'note';
+  refId: string;
+  excerpt?: string;
+}
 
 /** v2.26：长期记忆条目（含版本链与生命周期字段） */
 export interface Memory extends Timestamped {
@@ -84,6 +102,12 @@ export interface Memory extends Timestamped {
   ttlAt: string | null;
   /** v2.26：最近一次被确认/再次提及的时间（recency 基准） */
   lastConfirmedAt: string | null;
+  /** v5.4：验证状态（规则默认 unverified；其他类型仅记录） */
+  verificationStatus: MemoryVerificationStatus;
+  /** v5.4：规则证据 */
+  evidence: MemoryEvidence[] | null;
+  /** v5.4：最近一次确认/反驳时间 */
+  verifiedAt: string | null;
 }
 
 /**
@@ -197,4 +221,8 @@ export interface MemoryLifecycleStats {
   workspaceRecallHit?: number;
   /** v5.3：最近一次 dreaming 汇总 */
   lastDream?: MemoryDreamSummary | null;
+  /** v5.4：规则总数 / 已验证数 / 验证率 */
+  ruleTotal?: number;
+  ruleVerified?: number;
+  ruleVerificationRate?: number;
 }

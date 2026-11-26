@@ -1,8 +1,10 @@
 import type {
+  MemoryEvidence,
   MemoryKind,
   MemoryScope,
   MemorySource,
   MemoryStatus,
+  MemoryVerificationStatus,
 } from '@wbfm/shared/types';
 
 /** v2.26 记忆写入字段（新增生命周期字段均可选，默认兼容旧调用） */
@@ -25,6 +27,10 @@ export interface MemoryAddFields {
   validFrom?: string | null;
   ttlAt?: string | null;
   lastConfirmedAt?: string | null;
+  /** v5.4：验证状态与证据（缺省 unverified / null） */
+  verificationStatus?: MemoryVerificationStatus;
+  evidence?: MemoryEvidence[] | null;
+  verifiedAt?: string | null;
 }
 
 export interface MemoryUpdateFields {
@@ -39,6 +45,9 @@ export interface MemoryUpdateFields {
   supersededBy?: string | null;
   validTo?: string | null;
   lastConfirmedAt?: string | null;
+  verificationStatus?: MemoryVerificationStatus;
+  evidence?: MemoryEvidence[] | null;
+  verifiedAt?: string | null;
 }
 
 /** 召回作用域过滤：global 全员可见；assistant 按助手；conversation 按来源会话 */
@@ -57,6 +66,8 @@ export interface MemoryExactScope {
 export interface MemoryListFilter {
   status?: MemoryStatus;
   kind?: MemoryKind;
+  /** v5.4：按验证状态过滤 */
+  verificationStatus?: MemoryVerificationStatus;
   /** 列表/管理页搜索（content LIKE） */
   search?: string;
   /** 创建时间下界（ISO 或 YYYY-MM-DD，含当日） */

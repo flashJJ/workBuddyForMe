@@ -29,6 +29,10 @@ export async function createManualMemory(
     scope: 'global',
     source: 'manual',
     subjectKey: input.subjectKey ?? null,
+    // 用户手工创建的规则视为已确认；其他类型保持默认（不参与验证门控）
+    verificationStatus: input.kind === 'rule' ? 'confirmed' : 'unverified',
+    evidence: input.evidence ?? null,
+    verifiedAt: input.kind === 'rule' ? new Date().toISOString() : null,
   });
   upsertMemoryFts(deps.db, { id: Number(memory.id), content: memory.content });
   repo.recordEvent(Number(memory.id), 'create', null, memory, 'user');

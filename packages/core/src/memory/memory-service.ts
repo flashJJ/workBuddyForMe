@@ -3,10 +3,14 @@ import {
   type MemoryConsolidateSummary,
   type MemoryLifecycleStats,
   type MemoryStatus,
-} from '@wbfm/shared/types';import {
+  type MemoryVerificationStatus,
+} from '@wbfm/shared/types';
+import { ApiError } from '@wbfm/shared/errors';
+import {
   createMemoryEdgeRepository,
   createMemoryRepository,
   getMemoryVectorDimension,
+  nowIso,
   type MemoryListFilter,
   type MemoryRepository,
 } from '@wbfm/database';
@@ -173,6 +177,9 @@ export function createMemoryService(deps: ServiceDeps) {
           durationMs: Math.max(0, Date.now() - startedAt),
           candidates: result.candidates,
           selected: result.memories.length,
+          verifiedRules: result.memories.filter(
+            (memory) => memory.kind === 'rule' && memory.verificationStatus === 'confirmed',
+          ).length,
           dropped: {
             byScore: result.droppedByScore,
             byBudget: result.droppedByBudget,
@@ -203,6 +210,34 @@ export function createMemoryService(deps: ServiceDeps) {
 
   const list = (filter: MemoryListFilter = {}): Memory[] => repo.list(filter);
   const get = (id: string): Memory | null => repo.findById(id);
+
+  /** v5.4：规则确认/反驳（其他类型拒绝；确认后才进入系统提示） */
+  function verify(
+    id: string,
+    status: Exclude<MemoryVerificationStatus, 'unverified'>,
+    actor: 'user' | 'system' = 'user',
+  ): Memory | null {
+    const existing = repo.findById(id);
+    if (!existing) return null;
+    if (existing.kind !== 'rule') {
+      throw new ApiError('MEMORY_VERIFICATION_UNSUPPORTED', '只有规则记忆支持确认或反驳');
+    }
+    if (existing.verificationStatus === status) return existing;
+    const updated = repo.update(id, {
+      verificationStatus: status,
+      verifiedAt: nowIso(),
+    });
+    if (updated) {
+      repo.recordEvent(
+        Number(id),
+        status === 'confirmed' ? 'confirm' : 'refute',
+        existing,
+        updated,
+        actor,
+      );
+    }
+    return updated;
+  }
 
   function remove(id: string): boolean {
     return removeMemory({ deps, repo, edgeRepo }, id);
@@ -243,6 +278,7 @@ export function createMemoryService(deps: ServiceDeps) {
     recall,
     createManual,
     update,
+    verify,
     remove,
     clearAll,
     clearByStatus,

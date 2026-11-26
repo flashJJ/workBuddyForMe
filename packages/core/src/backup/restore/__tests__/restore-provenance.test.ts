@@ -151,4 +151,42 @@ describe('v2.6 备份恢复（events 轨：记忆 + 会议结论 + 行动项）'
     expect(counts.meetingConclusions.skipped).toBe(1);
     expect(createMemoryRepository(dstDb).list()).toHaveLength(0);
   });
+
+  it('v5.4 旧档缺验证三列默认 unverified；新档保留确认与证据', () => {
+    const empty = {
+      meetingConclusions: [],
+      meetingActionItems: [],
+      workspace: { nodes: [], revisions: [], links: [], reviews: [], events: [] },
+    };
+    const base = {
+      kind: 'rule' as const,
+      content: '部署前先跑迁移',
+      importance: 0.8,
+      createdAt: 't',
+      updatedAt: 't',
+    };
+    restoreProvenance(dstDb, { memories: [{ id: '101', ...base }], ...empty });
+    const legacy = createMemoryRepository(dstDb).findById('101')!;
+    expect(legacy.verificationStatus).toBe('unverified');
+    expect(legacy.evidence).toBeNull();
+    expect(legacy.verifiedAt).toBeNull();
+
+    const counts = restoreProvenance(dstDb, {
+      memories: [
+        {
+          id: '102',
+          ...base,
+          verificationStatus: 'confirmed',
+          evidence: [{ type: 'message', refId: 'm1', excerpt: '先迁移' }],
+          verifiedAt: 't2',
+        },
+      ],
+      ...empty,
+    });
+    expect(counts.memories.imported).toBe(1);
+    const restored = createMemoryRepository(dstDb).findById('102')!;
+    expect(restored.verificationStatus).toBe('confirmed');
+    expect(restored.evidence).toEqual([{ type: 'message', refId: 'm1', excerpt: '先迁移' }]);
+    expect(restored.verifiedAt).toBe('t2');
+  });
 });

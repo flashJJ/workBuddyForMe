@@ -61,19 +61,33 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
       : [];
     const decision = decideWrite({ candidate, nearest, sameSubject });
 
+    // v5.4：规则必须有证据；只有来源消息可用时自动补一条，完全没有证据则降级为 fact
+    let kind = candidate.kind;
+    let evidence = candidate.evidence ?? null;
+    if (kind === 'rule') {
+      if (!evidence || evidence.length === 0) {
+        evidence = ctx.sourceMessageId
+          ? [{ type: 'message', refId: ctx.sourceMessageId }]
+          : null;
+      }
+      if (!evidence || evidence.length === 0) kind = 'fact';
+    }
+
     const fields: MemoryAddFields = {
-      kind: candidate.kind,
+      kind,
       content: candidate.content.slice(0, 500),
       importance: candidate.importance,
       sourceConversationId: ctx.sourceConversationId,
       sourceMessageId: ctx.sourceMessageId,
       scope: ctx.scope,
       assistantId: ctx.assistantId,
-      source: candidate.kind === 'constraint' ? 'realtime' : ctx.source,
+      source: kind === 'constraint' ? 'realtime' : ctx.source,
       pinned: candidate.pinned ?? false,
       confidence: candidate.confidence ?? 1,
       subjectKey: candidate.subjectKey ?? null,
       ttlAt: ctx.ttlAt ?? null,
+      verificationStatus: 'unverified',
+      evidence,
     };
 
     if (decision.action === 'merge' && decision.targetId) {

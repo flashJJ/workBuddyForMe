@@ -44,6 +44,30 @@ export const workspaceReviewResolveSchema = z.object({
   status: z.enum(['approved', 'rejected']),
 });
 
+/** v5.4 T2：批量合并（至少 3 页）与跨助手导入，提交只建复核项、不落盘 */
+export const workspaceBulkMergeSchema = z.object({
+  paths: z.array(workspacePathSchema).min(3).max(20),
+  targetPath: workspacePathSchema,
+});
+
+export const workspaceCrossImportSchema = z.object({
+  sourceAssistantId: z.string().trim().min(1),
+  paths: z.array(workspacePathSchema).min(1).max(50),
+});
+
+/** v5.4：版本 diff 与 Markdown 导入 */
+export const workspaceDiffQuerySchema = z.object({
+  path: workspacePathSchema,
+  from: z.coerce.number().int().positive(),
+  to: z.coerce.number().int().positive().optional(),
+});
+
+export const workspaceImportOptionsSchema = z.object({
+  target: z.enum(['topics', 'wiki']).default('topics'),
+  conflict: z.enum(['new', 'overwrite']).default('new'),
+  confirmOverwrite: z.boolean().default(false),
+});
+
 export const workspaceUndoSchema = z.object({
   eventId: z.string().trim().min(1),
 });

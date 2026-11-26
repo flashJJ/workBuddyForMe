@@ -1,9 +1,11 @@
 import type {
   Memory,
+  MemoryEvidence,
   MemoryKind,
   MemoryScope,
   MemorySource,
   MemoryStatus,
+  MemoryVerificationStatus,
 } from '@wbfm/shared/types';
 
 export interface MemoryRow {
@@ -30,6 +32,19 @@ export interface MemoryRow {
   valid_to: string | null;
   ttl_at: string | null;
   last_confirmed_at: string | null;
+  verification_status?: MemoryVerificationStatus | null;
+  evidence_json?: string | null;
+  verified_at?: string | null;
+}
+
+function parseEvidence(raw: string | null | undefined): MemoryEvidence[] | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as MemoryEvidence[]) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function mapMemory(row: MemoryRow): Memory {
@@ -57,5 +72,8 @@ export function mapMemory(row: MemoryRow): Memory {
     validTo: row.valid_to,
     ttlAt: row.ttl_at,
     lastConfirmedAt: row.last_confirmed_at,
+    verificationStatus: row.verification_status ?? 'unverified',
+    evidence: parseEvidence(row.evidence_json),
+    verifiedAt: row.verified_at ?? null,
   };
 }

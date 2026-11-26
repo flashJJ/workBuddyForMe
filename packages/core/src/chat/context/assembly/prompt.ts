@@ -6,7 +6,11 @@ import { createCharacterCardRepository } from '@wbfm/database';
 import type { ServiceDeps } from '../../../services/base/deps';
 import type { ConversationService } from '../../../services/assistant/conversation-service';
 import type { RecalledMemory } from '../../../memory/memory-service-types';
-import { formatConstraintBlock, formatMemoryBlock } from '../../../memory/turn-memory';
+import {
+  formatConstraintBlock,
+  formatMemoryBlock,
+  formatVerifiedRulesBlock,
+} from '../../../memory/turn-memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../../../workspace/memory';
 import { buildConversationFactsBlock } from '../conversation-facts-block';
 import { isLeanTurn } from '../context-plan';
@@ -40,6 +44,8 @@ export interface AssemblePromptBlocksParams {
 export interface AssembledPromptBlocks {
   memoryBlock: string | null;
   constraintBlock: string | null;
+  /** v5.4：用户已确认的规则，位于硬约束之后、工作区与事实之前 */
+  rulesBlock: string | null;
   workspaceBlock: string | null;
   factsBlock: string | null;
   /** v2.8：目标/计划/待办折叠块（技能裁剪回退时单独重装） */
@@ -73,10 +79,12 @@ export function assemblePromptBlocks(
   } = params;
 
   const memoryBlock = formatMemoryBlock(
-    recalledMemories.filter((item) => item.kind !== 'constraint'),
+    recalledMemories.filter((item) => item.kind !== 'constraint' && item.kind !== 'rule'),
   );
   // v2.26 P1：硬约束与结构化事实独立成块（事实先于摘要注入）
   const constraintBlock = formatConstraintBlock(recalledMemories);
+  // v5.4：未验证规则已被召回门控排除；这里只把 confirmed 规则单独成段
+  const rulesBlock = formatVerifiedRulesBlock(recalledMemories);
   // v5.3：工作区 dashboard/目录；片段由回合装配在召回后注入
   const workspaceBlock =
     assistant.memoryEnabled && isMemoryWorkspaceEnabled(deps)
@@ -130,6 +138,7 @@ export function assemblePromptBlocks(
   return {
     memoryBlock,
     constraintBlock,
+    rulesBlock,
     workspaceBlock,
     factsBlock,
     planBlock,

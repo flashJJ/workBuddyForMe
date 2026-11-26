@@ -1,6 +1,7 @@
 import type { TraceHandle } from '@wbfm/ai';
 import type {
   Memory,
+  MemoryEvidence,
   MemoryKind,
   MemoryRecallReason,
   MemoryScope,
@@ -73,6 +74,8 @@ export interface MemoryRecallTrace {
   durationMs: number;
   candidates: number;
   selected: number;
+  /** v5.4：本次召回中已确认规则条数（验证门控后） */
+  verifiedRules: number;
   dropped: {
     byScore: number;
     byBudget: number;
@@ -95,6 +98,8 @@ export interface ManualMemoryInput {
   content: string;
   importance: number;
   subjectKey?: string | null;
+  /** v5.4：规则证据（可选） */
+  evidence?: MemoryEvidence[] | null;
 }
 
 /** P1-1 单条情景记忆入库（如会话压缩摘要），复用去重/向量管线 */

@@ -17,6 +17,7 @@ export const POST = defineRoute(async ({ request, services }) => {
     kind: input.kind,
     content: input.content,
     importance: input.importance,
+    subjectKey: input.subjectKey ?? null,
   });
   return jsonOk(memory, 201);
 });
