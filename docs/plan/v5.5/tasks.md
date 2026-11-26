@@ -7,7 +7,7 @@
 
 - [x] M0 评审与定稿
 - [x] M1 对话内确认
-- [ ] M2 变更追溯
+- [x] M2 变更追溯
 - [ ] M3 T2 扩展：constraint / pinned
 - [ ] M4 冲突链
 - [ ] M5 评测报表
@@ -36,12 +36,32 @@
 
 ## M2 变更追溯
 
-- [ ] shared：`MemoryChangeEntry` 与查询 schema
-- [ ] database：memory / workspace 事件 `listSince`
-- [ ] core：changes 聚合服务
-- [ ] web API：`GET /api/memories/changes`
-- [ ] web：最近变更列表 + 来源跳转
-- [ ] tests：排序、过滤、limit、空结果
+- [x] shared：
+  - [x] `packages/shared/src/types/memory.ts` 追加 `MemoryChangeEntry`（字段同 contracts §2）
+  - [x] `packages/shared/src/schemas/chat/memory.ts` 新增 `memoryChangesQuerySchema`（since/limit/source；assistantId 由路由读取，不进 schema）
+- [x] database：
+  - [x] `memory-event-repo.ts` 新增 `listChangesSince(assistantId, sinceIso, limit)`：JOIN `memories`，可见范围 `m.scope='global' OR m.assistant_id=@assistantId`；返回 id/memoryId/action/actor/createdAt/kind/content/sourceConversationId/sourceMessageId/version
+  - [x] `workspace-event-repo.ts` 新增 `listSince(assistantId, sinceIso, limit)`：`created_at >= ?`，按 `created_at DESC, id DESC`，复用 `mapWorkspaceEvent`
+- [x] core：
+  - [x] 新增 `packages/core/src/memory/lifecycle/ops/changes.ts`：`listMemoryChanges({ memory, workspace }, limit)` 归一化 + 排序 + 截断
+  - [x] `memory-service.ts` 增加 `changes(assistantId, { since?, limit?, source? })`，内部直连 `createMemoryEventRepository` / `createMemoryWorkspaceEventRepository`
+  - [x] `lifecycle/ops/index.ts` 导出 changes
+- [x] web API：`apps/web/src/app/api/memories/changes/route.ts`（`defineRoute` + `jsonOk` + `parseSearch` + `requireAssistantId`）
+- [x] web：
+  - [x] `lib/api/endpoints/knowledge.ts` 增 `memoryChanges`；`endpoints.ts` 增 `QUERY_KEYS.memoryChanges(assistantId, since, limit, source)`
+  - [x] `lib/hooks/assistant/use-memory-workspace.ts` 增 `useMemoryChanges`（`useVisibleQuery`）
+  - [x] 新增 `features/memory/workspace/memory-changes-list.tsx`，挂到 `workspace-panel.tsx` 树/编辑器之后
+  - [x] 记忆条目跳 `/chat?conversation=…&message=…`；工作区条目点击 `onOpenPath(path)` 打开编辑器
+  - [x] 抽出 `features/memory/workspace/workspace-labels.ts`，`workspace-digest.tsx` 与变更列表共用动作/角色文案
+- [x] i18n：
+  - [x] `memory.changes.title/empty/sourceMemory/sourceWorkspace/openMessage/openPage`
+  - [x] `memory.stats.action.confirm/refute`
+  - [x] 中英文同步（`packages/shared/src/i18n/messages/memory.ts`）
+- [x] tests：
+  - [x] `memory-event-repo.test.ts`：global/本助手可见、其他助手排除、since、limit、倒序
+  - [x] `workspace-event-repo.test.ts`：`listSince` 隔离、since、limit、倒序
+  - [x] `packages/core/src/memory/__tests__/memory-changes.test.ts`：跨来源排序、source 过滤、limit、空结果
+  - [x] `apps/web/src/app/api/memories/memories.test.ts` 追加 `/api/memories/changes` 用例
 
 ## M3 T2 扩展
 

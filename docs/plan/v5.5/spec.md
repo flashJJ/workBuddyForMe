@@ -59,6 +59,19 @@
   - 规则/事实行增加「来源」操作：有 `sourceMessageId` 时跳转会话消息；证据列表可展开。
 - 边界：只读；不做跨助手聚合；不改变导出格式。
 
+### 4.1 落地设计（M2）
+
+- 可见范围：`memory_events` 无 `assistant_id`，通过 `JOIN memories` 过滤 `scope='global' OR assistant_id=当前助手`；会话级记忆（无助手列）本版不进聚合，避免跨助手泄露，来源查看仍走规则/事实行的来源跳转。
+- 缺省值：`since` 省略视为 `1970-01-01T00:00:00.000Z`；`limit` 默认 50，最大 200；`source` 默认 `all`。
+- 排序：`at` 倒序；同一时刻先 `memory` 后 `workspace`，再按各自事件 id 倒序，保证结果稳定。
+- 摘要：memory 条目取内容前 80 字符；workspace 条目取 `path`，无路径时取动作名。
+- 片上文件：
+  - db：`memory-event-repo.listChangesSince`、`workspace-event-repo.listSince`
+  - core：`memory/lifecycle/ops/changes.ts`、`memory-service.changes`
+  - api：`app/api/memories/changes/route.ts`
+  - ui：`memory-changes-list.tsx` + `workspace-labels.ts`
+- 零迁移：只读查询，无索引/表变更。
+
 ## 5. T2 扩展（S3）
 
 - 新增复核动作 `constraint`（新增/修改硬约束）与 `pinned`（置顶/取消置顶）；

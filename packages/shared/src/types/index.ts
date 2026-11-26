@@ -19,6 +19,7 @@ export type {
   MemoryRuleSuggestion,
   MemoryReviewNotice,
   PendingMemoryConfirmations,
+  MemoryChangeEntry,
 } from './memory';
 export {
   MEMORY_WORKSPACE_ACTORS,

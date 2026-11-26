@@ -9,6 +9,7 @@ import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/con
 import { GET as listMemories, POST as createMemory } from './route';
 import { GET as getOne, PATCH, DELETE } from './[id]/route';
 import { POST as clearAll } from './clear/route';
+import { GET as listChanges } from './changes/route';
 
 const jsonRequest = (body: unknown, method = 'POST') =>
   new Request('http://127.0.0.1/x', {
@@ -108,6 +109,46 @@ describe('记忆库管理路由（M4）', () => {
 
     const empty = await listMemories(new Request('http://x'));
     expect((await empty.json()).data).toEqual([]);
+  });
+
+  it('v5.5：变更追溯聚合 memory 与 workspace，支持过滤与校验', async () => {
+    await createMemory(jsonRequest({ kind: 'fact', content: '记忆变更来源' }));
+    db.prepare(
+      `INSERT INTO memory_workspace_events
+         (assistant_id, path, action, actor, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run(
+      'a1',
+      '/memory/topics/v55-changes-probe.md',
+      'workspace_update',
+      'agent',
+      '2099-01-01T00:00:00.000Z',
+    );
+
+    const all = await listChanges(new Request('http://x?assistantId=a1'));
+    expect(all.status).toBe(200);
+    const entries = (await all.json()).data as Array<{
+      source: string;
+      path?: string;
+      summary: string;
+    }>;
+    // 容器可能有种子事件，只校验本次写入的两条相对顺序
+    const ours = entries.filter(
+      (entry) =>
+        entry.summary === '记忆变更来源' ||
+        entry.path === '/memory/topics/v55-changes-probe.md',
+    );
+    expect(ours.map((entry) => entry.source)).toEqual(['workspace', 'memory']);
+
+    const memoryOnly = await listChanges(new Request('http://x?assistantId=a1&source=memory'));
+    const memoryEntries = (await memoryOnly.json()).data as Array<{ source: string; summary: string }>;
+    expect(memoryEntries.every((entry) => entry.source === 'memory')).toBe(true);
+    expect(memoryEntries.some((entry) => entry.summary === '记忆变更来源')).toBe(true);
+
+    const badLimit = await listChanges(new Request('http://x?assistantId=a1&limit=0'));
+    expect(badLimit.status).toBe(422);
+    const missingAssistant = await listChanges(new Request('http://x'));
+    expect(missingAssistant.status).toBe(422);
   });
 
   it('v4.12：按状态清空只删除 archived', async () => {

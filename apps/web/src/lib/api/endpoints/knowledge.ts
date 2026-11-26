@@ -44,6 +44,7 @@ export const knowledgeApi = {
   memoryStats: '/api/memories/stats',
   /** v5.5：对话级待确认规则与 T1 复核 */
   memoryPending: '/api/memories/pending',
+  memoryChanges: '/api/memories/changes',
   memoryExplain: '/api/memories/explain',
   /** v2.31：手动触发记忆空闲整理 */
   memoryConsolidate: '/api/memories/consolidate',

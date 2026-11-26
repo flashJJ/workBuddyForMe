@@ -99,8 +99,8 @@ export const workspaceT2ChangeSchema = z.discriminatedUnion('kind', [
 `packages/shared/src/schemas/chat/memory.ts`：
 
 ```ts
+// assistantId 与 pending 一致，由路由 requireAssistantId 读取，不进入 schema
 export const memoryChangesQuerySchema = z.object({
-  assistantId: z.string().min(1),
   since: z.string().datetime().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   source: z.enum(['all', 'memory', 'workspace']).default('all'),
@@ -118,7 +118,7 @@ export const memoryPendingQuerySchema = z.object({
   - `listUnverifiedRulesByConversation(conversationId, limit)`：`kind='rule' AND verification_status='unverified' AND status='active' AND source_conversation_id=?`；
   - `listChainBySubjectKey(subjectKey)`：按 `version` 升序；
   - `setPinned(id, pinned)`：写审计由服务层负责。
-- `memory-event-repo`：`listSince(assistantId, sinceIso, limit)`，按 `created_at` 倒序。
+- `memory-event-repo`：`listChangesSince(assistantId, sinceIso, limit)`，JOIN `memories` 过滤 `scope='global' OR assistant_id=?`，按 `created_at DESC, id DESC`。
 - `workspace-event-repo`：`listSince(assistantId, sinceIso, limit)`，复用现有事件表；单助手保留 1000 条，无需新索引。
 - 复核仓储：无需改动，动作与新负载直接复用。
 
@@ -130,6 +130,10 @@ export const memoryPendingQuerySchema = z.object({
 pendingRules(conversationId: string, limit = 3): MemoryRuleSuggestion[];
 chain(id: string): MemoryChainEntry[];
 setPinned(id: string, pinned: boolean, actor: 'user' | 'dream' | 'system'): Memory | null;
+changes(
+  assistantId: string,
+  options?: { since?: string; limit?: number; source?: 'all' | 'memory' | 'workspace' },
+): MemoryChangeEntry[];
 ```
 
 - `pendingRules` 只读，不改变验证状态；
