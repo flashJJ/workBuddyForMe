@@ -35,6 +35,8 @@ export const QUERY_KEYS = {
   memories: ['memories'] as const,
   memoryStats: ['memories', 'stats'] as const,
   memoryExplain: ['memories', 'explain'] as const,
+  memoryPending: (conversationId: string) =>
+    ['memories', 'pending', conversationId] as const,
   memoryWorkspaceTree: (assistantId: string) =>
     ['memories', 'workspace', 'tree', assistantId] as const,
   memoryWorkspacePage: (assistantId: string, path: string) =>
