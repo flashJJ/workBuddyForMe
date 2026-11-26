@@ -35,6 +35,17 @@ export function createMemorySearchRepository(db: DatabaseInstance) {
       return rows.map(mapMemory);
     },
 
+    /** v5.5：同 subjectKey 的完整版本链（旧版本在前，含 superseded） */
+    listChainBySubjectKey(subjectKey: string): Memory[] {
+      const rows = db
+        .prepare(
+          `SELECT * FROM memories WHERE subject_key = ?
+            ORDER BY version ASC, id ASC LIMIT 50`,
+        )
+        .all(subjectKey) as MemoryRow[];
+      return rows.map(mapMemory);
+    },
+
     /** 同主体键、同精确作用域的 active 记忆（新版本在前），用于冲突判定 */
     findActiveBySubject(subjectKey: string, scope: MemoryExactScope): Memory[] {
       const where = ['subject_key = @subjectKey', `status = 'active'`, 'scope = @scope'];

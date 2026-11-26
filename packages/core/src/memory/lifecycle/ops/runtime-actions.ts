@@ -1,5 +1,6 @@
 import type { MemoryRepository } from '@wbfm/database';
 import type { ServiceDeps } from '../../../services/base/deps';
+import { readMemoryChain } from './chain';
 import { createMemoryChangesReader } from './changes';
 import { setMemoryPinned } from './pin';
 
@@ -10,5 +11,7 @@ export function createMemoryReadActions(deps: ServiceDeps, repo: MemoryRepositor
     setPinned: (id: string, pinned: boolean) => setMemoryPinned({ deps, repo }, id, pinned),
     /** 记忆 + 工作区变更追溯 */
     changes: createMemoryChangesReader(deps.db),
+    /** subjectKey 版本链 */
+    chain: (id: string) => readMemoryChain(repo, id),
   };
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import Link from 'next/link';
 import type { Memory } from '@wbfm/shared/types';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +15,7 @@ import {
   formatMemoryDate,
   memorySourceHref,
 } from './memory-labels';
+import { MemoryChain } from './memory-chain';
 
 /** v4.12：从面板外迁的单条记忆行（控制面板行数，行为不变） */
 export function MemoryRow({
@@ -41,6 +43,7 @@ export function MemoryRow({
   const { t, locale } = useI18n();
   const sourceHref = memorySourceHref(memory);
   const unpinBlocked = memory.kind === 'constraint' && memory.pinned;
+  const [chainOpen, setChainOpen] = React.useState(false);
   return (
     <div
       data-testid="memory-item"
@@ -144,6 +147,17 @@ export function MemoryRow({
           >
             {t('memory.merge')}
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            data-testid="memory-chain-toggle"
+            aria-expanded={chainOpen}
+            onClick={() => setChainOpen((open) => !open)}
+          >
+            {t('memory.chain.toggle')}
+          </Button>
           {/* v5.4：规则验证——确认后进入系统提示，反驳后停止召回 */}
           {memory.kind === 'rule' && memory.verificationStatus !== 'confirmed' && (
             <Button
@@ -172,6 +186,7 @@ export function MemoryRow({
             </Button>
           )}
         </div>
+        {chainOpen && <MemoryChain memoryId={memory.id} />}
       </div>
       <div className="flex shrink-0 gap-1">
         <Button type="button" variant="ghost" size="sm" onClick={onEdit}>

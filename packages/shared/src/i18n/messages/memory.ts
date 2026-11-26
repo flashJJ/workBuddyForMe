@@ -32,6 +32,14 @@ export const zhMemory = {
     reject: '拒绝',
     failed: '操作失败，请重试',
   },
+  chain: {
+    toggle: '版本链',
+    title: '版本链',
+    active: '当前生效',
+    supersededBy: '已被 #{id} 取代',
+    loadFailed: '版本链加载失败',
+    empty: '暂无版本',
+  },
   changes: {
     title: '最近变更',
     empty: '暂无记忆或工作区变更',
@@ -398,6 +406,14 @@ export const enMemory = {
     approve: 'Approve',
     reject: 'Reject',
     failed: 'Action failed. Please retry',
+  },
+  chain: {
+    toggle: 'Version chain',
+    title: 'Version chain',
+    active: 'Currently active',
+    supersededBy: 'Superseded by #{id}',
+    loadFailed: 'Failed to load version chain',
+    empty: 'No versions yet',
   },
   changes: {
     title: 'Recent changes',

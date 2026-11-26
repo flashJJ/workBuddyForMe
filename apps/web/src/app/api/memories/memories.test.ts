@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type DatabaseInstance } from '@wbfm/database';
+import { createDatabase, createMemoryRepository, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher } from '@wbfm/core/secrets';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
@@ -10,6 +10,7 @@ import { GET as listMemories, POST as createMemory } from './route';
 import { GET as getOne, PATCH, DELETE } from './[id]/route';
 import { POST as clearAll } from './clear/route';
 import { GET as listChanges } from './changes/route';
+import { GET as getChain } from './[id]/chain/route';
 
 const jsonRequest = (body: unknown, method = 'POST') =>
   new Request('http://127.0.0.1/x', {
@@ -109,6 +110,37 @@ describe('记忆库管理路由（M4）', () => {
 
     const empty = await listMemories(new Request('http://x'));
     expect((await empty.json()).data).toEqual([]);
+  });
+
+  it('v5.5：版本链按 subjectKey 返回全部版本，缺失记忆 404', async () => {
+    const repo = createMemoryRepository(db);
+    const first = repo.add({
+      kind: 'preference',
+      content: '用户住在北京',
+      importance: 0.5,
+      scope: 'assistant',
+      assistantId: 'a1',
+      subjectKey: 'residence:city',
+    });
+    const second = repo.add({
+      kind: 'preference',
+      content: '用户住在上海',
+      importance: 0.5,
+      scope: 'assistant',
+      assistantId: 'a1',
+      subjectKey: 'residence:city',
+      version: 2,
+    });
+    repo.update(first.id, { status: 'superseded', supersededBy: second.id });
+
+    const res = await getChain(new Request('http://x'), idParams(second.id));
+    expect(res.status).toBe(200);
+    const chain = (await res.json()).data as Array<{ version: number; status: string }>;
+    expect(chain.map((entry) => entry.version)).toEqual([1, 2]);
+    expect(chain[0]!.status).toBe('superseded');
+
+    const missing = await getChain(new Request('http://x'), idParams('9999'));
+    expect(missing.status).toBe(404);
   });
 
   it('v5.5：变更追溯聚合 memory 与 workspace，支持过滤与校验', async () => {
