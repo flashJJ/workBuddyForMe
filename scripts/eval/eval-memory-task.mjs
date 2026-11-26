@@ -10,6 +10,7 @@
  *   node scripts/eval/eval-memory-task.mjs
  *     --base-url=URL   默认 http://127.0.0.1:42337
  *     --out=PATH       额外写 JSON 报告
+ *     --report=PREFIX  输出 PREFIX.json 与 PREFIX.md（--real 建议指定）
  *     --reset          先清空数据根重建（仅 mock）
  *     --real           不准备 mock 栈，对真实模型抽样（不作为 CI 阻断）
  *
@@ -21,11 +22,14 @@ import { dirname, join } from 'node:path';
 import { api } from './lib/http.mjs';
 import { eventsOf, streamChat } from './lib/sse-client.mjs';
 import { ensureMockStack } from './lib/mock-seed.mjs';
+import { writeReportPair } from './lib/report-files.mjs';
 import {
   aggregateScenarios,
   aggregateSessions,
+  buildMarkdownReport,
   buildReport,
   evaluateBaseline,
+  summarizeRun,
 } from './lib/memory-task-report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +40,7 @@ function parseArgs(argv) {
   const args = {
     baseUrl: process.env.WBFM_BASE_URL ?? 'http://127.0.0.1:42337',
     out: null,
+    report: null,
     real: false,
     reset: false,
   };
@@ -44,9 +49,30 @@ function parseArgs(argv) {
     else if (arg === '--reset') args.reset = true;
     else if (arg.startsWith('--base-url=')) args.baseUrl = arg.slice('--base-url='.length);
     else if (arg.startsWith('--out=')) args.out = arg.slice('--out='.length);
+    else if (arg.startsWith('--report=')) args.report = arg.slice('--report='.length);
   }
   return args;
 }
+
+/** 解析实际使用的模型名：助手绑定 → 系统默认 → provider/modelId 展示 */
+async function resolveModelName(baseUrl, assistant) {
+  try {
+    const settings = await api(baseUrl, '/api/settings');
+    const targetId = assistant.modelId ?? settings?.defaultChatModelId ?? null;
+    if (!targetId) return 'system-default';
+    const providers = await api(baseUrl, '/api/providers');
+    for (const provider of providers) {
+      const models = await api(baseUrl, `/api/providers/${provider.id}/models`);
+      const match = models.find((item) => item.id === targetId);
+      if (match) return `${provider.name}/${match.modelId}`;
+    }
+    return targetId;
+  } catch {
+    return 'unknown';
+  }
+}
+
+
 
 async function selectAssistant(baseUrl) {
   const assistants = await api(baseUrl, '/api/assistants');
@@ -192,18 +218,31 @@ async function main() {
     console.log(`  ${check.pass ? 'PASS' : 'FAIL'}  ${check.name.padEnd(12)} 实际 ${actual}（要求 ${check.expected}）`);
   }
 
+  const model = await resolveModelName(args.baseUrl, assistant);
+  const safeMemory = summarizeRun(memoryRun);
+  const safeControl = summarizeRun(controlRun);
   const report = buildReport({
     mock: !args.real,
+    mode: args.real ? 'real' : 'mock',
+    model,
+    assistant: { id: assistant.id, name: assistant.name },
+    scenarioCount: safeMemory.scenarios.length,
+    sampleCount: safeMemory.scenarios.reduce((sum, item) => sum + item.sessions.length, 0),
     baseline: golden.baseline,
-    scenarios: memoryRun.scenarios,
+    scenarios: safeMemory.scenarios,
     summary: memoryRun.summary,
     checks: baseline.checks,
     passed: baseline.passed,
-    control: { scenarios: controlRun.scenarios, summary: controlRun.summary },
+    control: safeControl,
   });
   if (args.out) {
     await writeFile(args.out, JSON.stringify(report, null, 2), 'utf-8');
     console.log(`\n结果已写入 ${args.out}`);
+  }
+  if (args.report) {
+    const paths = await writeReportPair(args.report, report, buildMarkdownReport);
+    console.log(`\n报告已写入 ${paths.json}`);
+    console.log(`报告已写入 ${paths.md}`);
   }
   process.exit(baseline.passed ? 0 : 1);
 }
