@@ -8,8 +8,10 @@
 > 读完后你应当能独立完成：改一条内置行为、在设置里覆盖行为、增加一种新的触发源，并知道该改哪些文件、跑哪些测试。
 >
 > v3.0 增量：剧本引擎（Scene / `ScriptDirector`）、Utility 决策、小剧场 `/stage?stage=play` 与分享卡复用本文描述的窗口、渲染与行为配置链路，不改变命中测试、拖拽与动画调度；新增内容见 [v3.0 方案](../plan/archive/v3/v3.0/README.md) 与 [14-utility-decision](../plan/archive/v3/v3.0/pet-engine/14-utility-decision.md)。
+>
+> ⚠️ 本文是 **v3.0 快照**，动作系统此后已换成数据驱动分层动效。当前实现见 [v5.2 版](./desktop-pet-implementation-v5.2.md)，改动原因与新旧对照见 [演进对照](./desktop-pet-evolution-v3.0-to-v5.2.md)。
 
----
+***
 
 ## 目录
 
@@ -31,7 +33,7 @@
 - [附录 A：常量速查](#附录-a常量速查)
 - [附录 B：文件索引](#附录-b文件索引)
 
----
+***
 
 ## 0. 一分钟速览
 
@@ -61,93 +63,93 @@ Electron 透明置顶窗（壳）
 
 **配置分三层**：
 
-| 层 | 位置 | 能改什么 | 是否要改代码 |
-|---|---|---|---|
-| 动作内容 | `packages/shared/src/schemas/interaction/interaction-chains.ts` | 一个 chain 里有哪些动作、参数、表情 | 是 |
-| 事件 → 动作 | `interaction-graph.ts` 的 `DEFAULT_INTERACTION_GRAPH` | 哪个触发键走哪个 chain、条件是什么 | 是 |
-| 用户覆盖 | 设置里的 `interactionGraphOverrides` / `interactionGraphDisabledEntryIds` | 覆盖/停用内置条目 | 否 |
+| 层       | 位置                                                                    | 能改什么                  | 是否要改代码 |
+| ------- | --------------------------------------------------------------------- | --------------------- | ------ |
+| 动作内容    | `packages/shared/src/schemas/interaction/interaction-chains.ts`       | 一个 chain 里有哪些动作、参数、表情 | 是      |
+| 事件 → 动作 | `interaction-graph.ts` 的 `DEFAULT_INTERACTION_GRAPH`                  | 哪个触发键走哪个 chain、条件是什么  | 是      |
+| 用户覆盖    | 设置里的 `interactionGraphOverrides` / `interactionGraphDisabledEntryIds` | 覆盖/停用内置条目             | 否      |
 
 关键认知：**设置只能「换路由」，不能「换动作内容」**。用户可以把「摸头」改成播放 `cheer` 动作条目，但不能通过设置凭空定义一套新动作；新动作必须写进 `ACTION_CHAINS`。
 
----
+***
 
 ## 1. 代码地图
 
 ### 1.1 桌面壳（主进程）
 
-| 文件 | 职责 |
-|---|---|
-| [`pet-bootstrap.ts`](../../apps/desktop/src/main/pet/pet-bootstrap.ts) | 创建 `PetManager` 并注册 `pet:*` IPC，`index.ts` 一行接线 |
-| [`pet-manager.ts`](../../apps/desktop/src/main/pet/pet-manager.ts) | 单窗生命周期、原位换模型、状态持久化、拖拽/抛掷/坐立的编排 |
-| [`pet-window.ts`](../../apps/desktop/src/main/pet/pet-window.ts) | 透明/无边框/置顶窗口参数、定位、加载 `/pet`、模型 URL |
-| [`pet-penetration.ts`](../../apps/desktop/src/main/pet/pet-penetration.ts) | 鼠标穿透滞回控制器（进入立即可交互，离开 180ms 后穿透） |
-| [`pet-hover-poller.ts`](../../apps/desktop/src/main/pet/pet-hover-poller.ts) | 16ms 轮询全局光标，判定是否落在命中区 |
-| [`pet-drag-controller.ts`](../../apps/desktop/src/main/pet/pet-drag-controller.ts) | 手动拖拽：只读全局 DIP 光标，`setBounds` 移动窗口 |
-| [`pet-throw-physics.ts`](../../apps/desktop/src/main/pet/pet-throw-physics.ts) | 抛掷阻尼、速度限幅、贴边吸附的纯函数 |
-| [`pet-throw-controller.ts`](../../apps/desktop/src/main/pet/pet-throw-controller.ts) | 抛掷的定时器驱动与收尾 |
-| [`pet-sit/pet-sit-controller.ts`](../../apps/desktop/src/main/pet-sit/pet-sit-controller.ts) | 拖拽 ≥1s 后松手，吸附到可见窗口顶边 / 任务栏并跟随 |
-| [`pet-sit/win32-windows.ts`](../../apps/desktop/src/main/pet-sit/win32-windows.ts) | 用 `koffi` 调 `user32/dwmapi` 枚举顶层窗口 |
-| [`pet-ipc.ts`](../../apps/desktop/src/main/pet/pet-ipc.ts) | `pet:*` 通道注册与参数形状 |
-| [`pet-state.ts`](../../apps/desktop/src/main/pet/pet-state.ts) | `pet-state.json` 持久化、多屏 clamp |
-| [`pet-menu.ts`](../../apps/desktop/src/main/pet/pet-menu.ts) | 右键菜单（回主窗 / 鼠标穿透 / 隐藏） |
+| 文件                                                                                           | 职责                                              |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| [`pet-bootstrap.ts`](../../apps/desktop/src/main/pet/pet-bootstrap.ts)                       | 创建 `PetManager` 并注册 `pet:*` IPC，`index.ts` 一行接线 |
+| [`pet-manager.ts`](../../apps/desktop/src/main/pet/pet-manager.ts)                           | 单窗生命周期、原位换模型、状态持久化、拖拽/抛掷/坐立的编排                  |
+| [`pet-window.ts`](../../apps/desktop/src/main/pet/pet-window.ts)                             | 透明/无边框/置顶窗口参数、定位、加载 `/pet`、模型 URL               |
+| [`pet-penetration.ts`](../../apps/desktop/src/main/pet/pet-penetration.ts)                   | 鼠标穿透滞回控制器（进入立即可交互，离开 180ms 后穿透）                 |
+| [`pet-hover-poller.ts`](../../apps/desktop/src/main/pet/pet-hover-poller.ts)                 | 16ms 轮询全局光标，判定是否落在命中区                           |
+| [`pet-drag-controller.ts`](../../apps/desktop/src/main/pet/pet-drag-controller.ts)           | 手动拖拽：只读全局 DIP 光标，`setBounds` 移动窗口               |
+| [`pet-throw-physics.ts`](../../apps/desktop/src/main/pet/pet-throw-physics.ts)               | 抛掷阻尼、速度限幅、贴边吸附的纯函数                              |
+| [`pet-throw-controller.ts`](../../apps/desktop/src/main/pet/pet-throw-controller.ts)         | 抛掷的定时器驱动与收尾                                     |
+| [`pet-sit/pet-sit-controller.ts`](../../apps/desktop/src/main/pet-sit/pet-sit-controller.ts) | 拖拽 ≥1s 后松手，吸附到可见窗口顶边 / 任务栏并跟随                   |
+| [`pet-sit/win32-windows.ts`](../../apps/desktop/src/main/pet-sit/win32-windows.ts)           | 用 `koffi` 调 `user32/dwmapi` 枚举顶层窗口              |
+| [`pet-ipc.ts`](../../apps/desktop/src/main/pet/pet-ipc.ts)                                   | `pet:*` 通道注册与参数形状                               |
+| [`pet-state.ts`](../../apps/desktop/src/main/pet/pet-state.ts)                               | `pet-state.json` 持久化、多屏 clamp                   |
+| [`pet-menu.ts`](../../apps/desktop/src/main/pet/pet-menu.ts)                                 | 右键菜单（回主窗 / 鼠标穿透 / 隐藏）                           |
 
 ### 1.2 渲染层（`/pet` 页面）
 
-| 文件 | 职责 |
-|---|---|
-| [`app/pet/page.tsx`](../../apps/web/src/app/pet/page.tsx) | `/pet` 独立路由（无侧栏、透明背景） |
-| [`features/pet/pet-stage.tsx`](../../apps/web/src/features/pet/pet-stage.tsx) | 舞台合成：渲染器 + 两个命中盒 + 字幕 + 工作气泡 + 行为分发 |
-| [`features/pet/pet-hit-regions.tsx`](../../apps/web/src/features/pet/pet-hit-regions.tsx) | 头部/身体命中盒，手势判定（tap / longpress / double / drag） |
-| [`features/pet/pet-bridge.ts`](../../apps/web/src/features/pet/pet-bridge.ts) | 访问 `window.wbfm.pet`，命中区常量与命中纯函数 |
-| [`features/pet/use-pet-bridge.ts`](../../apps/web/src/features/pet/use-pet-bridge.ts) | 订阅表现事件、维护语音状态/字幕/表情/关系等级 |
-| [`features/pet/stage/*`](../../apps/web/src/features/pet/stage) | 睡眠、帧率档位、背对、低语、视线、命中轮廓等状态 Hook |
-| [`features/interaction/action-executor.ts`](../../apps/web/src/features/interaction/action-executor.ts) | 把 `ActionChain` 路由到控制器方法 |
-| [`features/avatar/script/*`](../../apps/web/src/features/avatar/script) | v3.0 剧本引擎（默认关闭，见 8.5） |
+| 文件                                                                                                      | 职责                                             |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [`app/pet/page.tsx`](../../apps/web/src/app/pet/page.tsx)                                               | `/pet` 独立路由（无侧栏、透明背景）                          |
+| [`features/pet/pet-stage.tsx`](../../apps/web/src/features/pet/pet-stage.tsx)                           | 舞台合成：渲染器 + 两个命中盒 + 字幕 + 工作气泡 + 行为分发            |
+| [`features/pet/pet-hit-regions.tsx`](../../apps/web/src/features/pet/pet-hit-regions.tsx)               | 头部/身体命中盒，手势判定（tap / longpress / double / drag） |
+| [`features/pet/pet-bridge.ts`](../../apps/web/src/features/pet/pet-bridge.ts)                           | 访问 `window.wbfm.pet`，命中区常量与命中纯函数               |
+| [`features/pet/use-pet-bridge.ts`](../../apps/web/src/features/pet/use-pet-bridge.ts)                   | 订阅表现事件、维护语音状态/字幕/表情/关系等级                       |
+| [`features/pet/stage/*`](../../apps/web/src/features/pet/stage)                                         | 睡眠、帧率档位、背对、低语、视线、命中轮廓等状态 Hook                  |
+| [`features/interaction/action-executor.ts`](../../apps/web/src/features/interaction/action-executor.ts) | 把 `ActionChain` 路由到控制器方法                       |
+| [`features/avatar/script/*`](../../apps/web/src/features/avatar/script)                                 | v3.0 剧本引擎（默认关闭，见 8.5）                          |
 
 ### 1.3 共享领域层（配置真源）
 
-| 文件 | 职责 |
-|---|---|
-| [`interaction-events.ts`](../../packages/shared/src/schemas/interaction/interaction-events.ts) | 事件类型与运行时枚举、触发键 |
-| [`interaction-graph.ts`](../../packages/shared/src/schemas/interaction/interaction-graph.ts) | 动画图条目、条件、匹配算法、默认图 |
-| [`interaction-chains.ts`](../../packages/shared/src/schemas/interaction/interaction-chains.ts) | 动作条目目录（id → chain 工厂）、区域冷却 |
-| [`interaction-actions.ts`](../../packages/shared/src/schemas/interaction/interaction-actions.ts) | `ActionChain` / `InteractionAction` 类型 |
-| [`interaction-resolvers.ts`](../../packages/shared/src/schemas/interaction/interaction-resolvers.ts) | 勿扰 + 冷却 + 动画图匹配的纯函数 Resolver |
-| [`pet-lines.ts`](../../packages/shared/src/schemas/interaction/pet-lines.ts) | 本地台词池 |
-| [`pet.ts`](../../packages/shared/src/pet.ts) | 主进程 ↔ 渲染进程契约、IPC 载荷净化、命中多边形 |
+| 文件                                                                                                   | 职责                                     |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| [`interaction-events.ts`](../../packages/shared/src/schemas/interaction/interaction-events.ts)       | 事件类型与运行时枚举、触发键                         |
+| [`interaction-graph.ts`](../../packages/shared/src/schemas/interaction/interaction-graph.ts)         | 动画图条目、条件、匹配算法、默认图                      |
+| [`interaction-chains.ts`](../../packages/shared/src/schemas/interaction/interaction-chains.ts)       | 动作条目目录（id → chain 工厂）、区域冷却             |
+| [`interaction-actions.ts`](../../packages/shared/src/schemas/interaction/interaction-actions.ts)     | `ActionChain` / `InteractionAction` 类型 |
+| [`interaction-resolvers.ts`](../../packages/shared/src/schemas/interaction/interaction-resolvers.ts) | 勿扰 + 冷却 + 动画图匹配的纯函数 Resolver           |
+| [`pet-lines.ts`](../../packages/shared/src/schemas/interaction/pet-lines.ts)                         | 本地台词池                                  |
+| [`pet.ts`](../../packages/shared/src/pet.ts)                                                         | 主进程 ↔ 渲染进程契约、IPC 载荷净化、命中多边形            |
 
----
+***
 
 ## 2. 依赖库清单
 
 ### 2.1 真正参与桌宠的库
 
-| 层 | 库 | 版本 | 作用 |
-|---|---|---|---|
-| 桌面壳 | `electron` | 45.0.0 | 透明/置顶/穿透窗口、`screen` API、IPC |
-| Win32 桥 | `koffi` | ^3.3.7 | FFI 调 `user32.dll` / `dwmapi.dll`，枚举可见顶层窗口供「坐窗口」 |
-| Web 框架 | `next` | ^15.5.28 | `/pet` 路由、`next/dynamic` 代码分割 |
-| UI | `react` / `react-dom` | ^19.3.1 | 舞台与命中盒组件 |
-| 2D 渲染 | `pixi.js` | ^6.5.10 | Live2D 的 WebGL 渲染底座 |
-| Live2D | `pixi-live2d-display` | 0.4.0 | Cubism 4 模型加载、表情、动作、口型参数 |
-| Live2D 运行时 | Cubism Core | 随包脚本 | `public/live2d/core/live2dcubismcore.min.js`，必须先于 pld 求值 |
-| 3D 渲染 | `three` | ^0.186.1 | VRM 场景、相机、骨骼、动画混合 |
-| VRM | `@pixiv/three-vrm` | ^3.5.5 | VRM 加载、表情、Humanoid、SpringBone、lookAt |
-| VRM 动画 | `@pixiv/three-vrm-animation` | ^3.5.5 | `VRMAnimation` 加载与重定向 |
-| 数据校验 | `zod` | ^3.25 | 设置项与动画图条目校验 |
-| 设置缓存 | `@tanstack/react-query` | ^5.59 | 设置读取/更新缓存 |
-| 样式 | `tailwindcss` | ^3.4 | 气泡、字幕、面板 |
-| 弹窗 | `@radix-ui/*` | 1.x | 设置对话框等 |
-| 国际化 | 自研 `@wbfm/shared/i18n` | - | 台词、面板文案的 key |
+| 层          | 库                            | 版本       | 作用                                                       |
+| ---------- | ---------------------------- | -------- | -------------------------------------------------------- |
+| 桌面壳        | `electron`                   | 45.0.0   | 透明/置顶/穿透窗口、`screen` API、IPC                              |
+| Win32 桥    | `koffi`                      | ^3.3.7   | FFI 调 `user32.dll` / `dwmapi.dll`，枚举可见顶层窗口供「坐窗口」         |
+| Web 框架     | `next`                       | ^15.5.28 | `/pet` 路由、`next/dynamic` 代码分割                            |
+| UI         | `react` / `react-dom`        | ^19.3.1  | 舞台与命中盒组件                                                 |
+| 2D 渲染      | `pixi.js`                    | ^6.5.10  | Live2D 的 WebGL 渲染底座                                      |
+| Live2D     | `pixi-live2d-display`        | 0.4.0    | Cubism 4 模型加载、表情、动作、口型参数                                 |
+| Live2D 运行时 | Cubism Core                  | 随包脚本     | `public/live2d/core/live2dcubismcore.min.js`，必须先于 pld 求值 |
+| 3D 渲染      | `three`                      | ^0.186.1 | VRM 场景、相机、骨骼、动画混合                                        |
+| VRM        | `@pixiv/three-vrm`           | ^3.5.5   | VRM 加载、表情、Humanoid、SpringBone、lookAt                     |
+| VRM 动画     | `@pixiv/three-vrm-animation` | ^3.5.5   | `VRMAnimation` 加载与重定向                                    |
+| 数据校验       | `zod`                        | ^3.25    | 设置项与动画图条目校验                                              |
+| 设置缓存       | `@tanstack/react-query`      | ^5.59    | 设置读取/更新缓存                                                |
+| 样式         | `tailwindcss`                | ^3.4     | 气泡、字幕、面板                                                 |
+| 弹窗         | `@radix-ui/*`                | 1.x      | 设置对话框等                                                   |
+| 国际化        | 自研 `@wbfm/shared/i18n`       | -        | 台词、面板文案的 key                                             |
 
 ### 2.2 容易被误认的依赖
 
-| 依赖 | 实际用途 | 与桌宠的关系 |
-|---|---|---|
-| `@nut-tree-fork/nut-js` | v0.7 的键鼠自动化（computer control） | **无关**，不要拿它解释桌宠拖拽 |
-| `@xyflow/react` | 流程图编辑器 | 无关 |
-| `electron-updater` | 自动更新 | 无关 |
-| `zod` | 设置校验 | 间接相关：用户覆盖条目会被 schema 校验 |
+| 依赖                      | 实际用途                          | 与桌宠的关系                  |
+| ----------------------- | ----------------------------- | ----------------------- |
+| `@nut-tree-fork/nut-js` | v0.7 的键鼠自动化（computer control） | **无关**，不要拿它解释桌宠拖拽       |
+| `@xyflow/react`         | 流程图编辑器                        | 无关                      |
+| `electron-updater`      | 自动更新                          | 无关                      |
+| `zod`                   | 设置校验                          | 间接相关：用户覆盖条目会被 schema 校验 |
 
 ### 2.3 没有使用的方案
 
@@ -169,7 +171,7 @@ Electron 透明置顶窗（壳）
 
 所以升级 pixi 之前，先确认 pld 是否已支持新主版本，否则会同时踩类型和运行时两个坑。
 
----
+***
 
 ## 3. 进程与窗口架构
 
@@ -232,22 +234,22 @@ flowchart LR
 
 [`buildPetWindowOptions()`](../../apps/desktop/src/main/pet/pet-window.ts) 返回的关键参数：
 
-| 参数 | 值 | 为什么 |
-|---|---|---|
-| `width` / `height` | 260 × 340 DIP | 紧贴角色，尽量少挡桌面；不可缩放 |
-| `frame` | `false` | 无标题栏 |
-| `transparent` | `true` | 透明窗，角色之外的像素透出桌面 |
-| `backgroundColor` | `#00000000` | 全透明底色 |
-| `alwaysOnTop` | `true` | 初始置顶 |
-| `skipTaskbar` | `true` | 不在任务栏占一个条目 |
-| `focusable` | `true` | 双击/右键需要能聚焦；显示用 `showInactive()` 不抢焦点 |
-| `resizable` / `minimizable` / `maximizable` / `fullscreenable` | `false` | 固定尺寸的桌宠 |
-| `show` | `false` | 先隐藏，`ready-to-show` 后再 `showInactive()` |
-| `webPreferences.preload` | 与主窗同一个 preload | 复用白名单桥 |
-| `contextIsolation` | `true` | 安全三件套 |
-| `nodeIntegration` | `false` | 同上 |
-| `sandbox` | `true` | 同上 |
-| `backgroundThrottling` | `false` | 防止窗口被判定后台后 rAF/定时器降到 1Hz，导致待机动作卡顿 |
+| 参数                                                             | 值              | 为什么                                     |
+| -------------------------------------------------------------- | -------------- | --------------------------------------- |
+| `width` / `height`                                             | 260 × 340 DIP  | 紧贴角色，尽量少挡桌面；不可缩放                        |
+| `frame`                                                        | `false`        | 无标题栏                                    |
+| `transparent`                                                  | `true`         | 透明窗，角色之外的像素透出桌面                         |
+| `backgroundColor`                                              | `#00000000`    | 全透明底色                                   |
+| `alwaysOnTop`                                                  | `true`         | 初始置顶                                    |
+| `skipTaskbar`                                                  | `true`         | 不在任务栏占一个条目                              |
+| `focusable`                                                    | `true`         | 双击/右键需要能聚焦；显示用 `showInactive()` 不抢焦点    |
+| `resizable` / `minimizable` / `maximizable` / `fullscreenable` | `false`        | 固定尺寸的桌宠                                 |
+| `show`                                                         | `false`        | 先隐藏，`ready-to-show` 后再 `showInactive()` |
+| `webPreferences.preload`                                       | 与主窗同一个 preload | 复用白名单桥                                  |
+| `contextIsolation`                                             | `true`         | 安全三件套                                   |
+| `nodeIntegration`                                              | `false`        | 同上                                      |
+| `sandbox`                                                      | `true`         | 同上                                      |
+| `backgroundThrottling`                                         | `false`        | 防止窗口被判定后台后 rAF/定时器降到 1Hz，导致待机动作卡顿       |
 
 创建后还有三个细节：
 
@@ -297,7 +299,7 @@ stateDiagram-v2
 - 坐标不在任何屏幕内（拔掉副屏、改分辨率）→ 回落到主屏右下角，留 24 DIP；
 - 没有任何屏幕信息 → 原样返回，由调用方兜底。
 
----
+***
 
 ## 4. 命中测试与鼠标穿透
 
@@ -320,11 +322,11 @@ win.setIgnoreMouseEvents(true, { forward: true });
 
 ### 4.2 三层命中
 
-| 层 | 实现 | 精度 | 何时使用 |
-|---|---|---|---|
-| 固定矩形 | `PET_HIT_DIP`：左 15%、右 85%、顶 11% | 低 | 模型轮廓尚未上报 |
-| 模型轮廓 | `PetHitProxy` 归一化多边形（12 点） | 高 | 模型加载后上报 |
-| 射线法 | `pointInPolygon()` | - | 判断点是否在多边形内 |
+| 层    | 实现                              | 精度 | 何时使用       |
+| ---- | ------------------------------- | -- | ---------- |
+| 固定矩形 | `PET_HIT_DIP`：左 15%、右 85%、顶 11% | 低  | 模型轮廓尚未上报   |
+| 模型轮廓 | `PetHitProxy` 归一化多边形（12 点）      | 高  | 模型加载后上报    |
+| 射线法  | `pointInPolygon()`              | -  | 判断点是否在多边形内 |
 
 渲染层生成轮廓的代码在 [`stage/hit-proxy.ts`](../../apps/web/src/features/pet/stage/hit-proxy.ts)：
 
@@ -379,7 +381,7 @@ sequenceDiagram
 
 为什么还要渲染层上报？因为主进程只负责「能不能点」，渲染层还需要知道「指针在不在角色上」来驱动视线、悬停态等表现。
 
----
+***
 
 ## 5. 拖拽、抛掷与「坐窗口」
 
@@ -423,13 +425,13 @@ win.setBounds({ x, y, width: fixedWidth, height: fixedHeight });
 
 ### 5.4 手势判定
 
-| 手势 | 判定 | 结果 |
-|---|---|---|
-| 单击 | `pointerdown → pointerup`，位移 < 6px，未触发长按 | `tap` 事件 |
-| 长按 | 按住 500ms 未移动 | `longpress` 事件 |
-| 双击 | 浏览器 `dblclick`，且不是拖拽后补发 | `double` 事件（身体）或回主窗（头部） |
-| 拖拽 | 任一轴位移 ≥ 6px | `dragBegin`，进入窗口移动 |
-| 提起 | 向上拖超过 24px | `raised` 事件 + `setRaised(true)` |
+| 手势 | 判定                                       | 结果                              |
+| -- | ---------------------------------------- | ------------------------------- |
+| 单击 | `pointerdown → pointerup`，位移 < 6px，未触发长按 | `tap` 事件                        |
+| 长按 | 按住 500ms 未移动                             | `longpress` 事件                  |
+| 双击 | 浏览器 `dblclick`，且不是拖拽后补发                  | `double` 事件（身体）或回主窗（头部）         |
+| 拖拽 | 任一轴位移 ≥ 6px                              | `dragBegin`，进入窗口移动              |
+| 提起 | 向上拖超过 24px                               | `raised` 事件 + `setRaised(true)` |
 
 两个健壮性细节非常值得学：
 
@@ -475,7 +477,7 @@ if (!sitting) this.thrower.start(win, velocity, distance);
 
 贴边使用双层阈值（参考 VPet 的 Trigger / Check）：只有窗口边进入 12 DIP 才「起意」贴边；起意后超过 72 DIP 才放弃，避免临界抖动。
 
----
+***
 
 ## 6. 角色渲染：Live2D 与 VRM 双后端
 
@@ -524,13 +526,13 @@ new PIXI.Application({
 
 内置 5 套模型（[`avatar-models.ts`](../../apps/web/src/features/avatar/ui/avatar-models.ts)）：
 
-| id | 来源 | 待机组 | 点击组 | 口型参数 |
-|---|---|---|---|---|
-| `haru` | Cubism Web Samples | `Idle` | `Tap` | `ParamMouthOpenY` |
-| `hiyori` | Cubism Web Samples | `Idle` | `TapBody` | `ParamMouthOpenY` |
-| `mark` | Cubism Web Samples | `Idle` | `Idle`（无 TapBody） | `ParamMouthOpenY` |
-| `mao` | Cubism Web Samples | `Idle` | `TapBody` | `ParamA` |
-| `wanko` | Cubism Web Samples | `Idle` | `TapBody` | `PARAM_MOUTH_OPEN_Y` |
+| id       | 来源                 | 待机组    | 点击组               | 口型参数                 |
+| -------- | ------------------ | ------ | ----------------- | -------------------- |
+| `haru`   | Cubism Web Samples | `Idle` | `Tap`             | `ParamMouthOpenY`    |
+| `hiyori` | Cubism Web Samples | `Idle` | `TapBody`         | `ParamMouthOpenY`    |
+| `mark`   | Cubism Web Samples | `Idle` | `Idle`（无 TapBody） | `ParamMouthOpenY`    |
+| `mao`    | Cubism Web Samples | `Idle` | `TapBody`         | `ParamA`             |
+| `wanko`  | Cubism Web Samples | `Idle` | `TapBody`         | `PARAM_MOUTH_OPEN_Y` |
 
 > 注意：表情名不能只看参数名猜。`haru` 的 `f04` 才是笑眼 `joy`，`f05` 是瞪眼 `surprise`；这些映射是逐表情真机比对后写死的。
 
@@ -557,14 +559,14 @@ Live2D 的表现层：
 
 VRM 比 Live2D 多出来的能力：
 
-| 能力 | Live2D | VRM |
-|---|---|---|
-| 表情 | 模型自带表情名映射 | VRM Expression |
-| 动作 | Cubism motion group | VRMAnimation / 动作池 |
-| 视线 | 参数驱动 | lookAt + 骨骼 |
-| 被提起姿势 | 有限 | 骨骼姿势层 |
-| SpringBone（头发/尾巴） | 模型物理 | 内置 |
-| 剧本引擎 | 暂未接入 | 已接入（默认关闭） |
+| 能力                | Live2D              | VRM                |
+| ----------------- | ------------------- | ------------------ |
+| 表情                | 模型自带表情名映射           | VRM Expression     |
+| 动作                | Cubism motion group | VRMAnimation / 动作池 |
+| 视线                | 参数驱动                | lookAt + 骨骼        |
+| 被提起姿势             | 有限                  | 骨骼姿势层              |
+| SpringBone（头发/尾巴） | 模型物理                | 内置                 |
+| 剧本引擎              | 暂未接入                | 已接入（默认关闭）          |
 
 ### 6.5 控制器能力是「可选」的
 
@@ -585,7 +587,7 @@ setExpression?(tag): void;
 - 不会因为 Live2D 缺 VRM 的能力而报错；
 - 新动作类型只要在 Executor 里加一个 `case`，两个后端按需实现。
 
----
+***
 
 ## 7. 行为配置系统（核心）
 
@@ -604,13 +606,13 @@ type InteractionEvent =
   | ChatEvent;        // 对话（本版未接）
 ```
 
-| 类型 | 字段 | 枚举 |
-|---|---|---|
-| `touch` | `region`, `gesture` | region: `head` / `body` / `raised` / `pinch` / `unknown`；gesture: `tap` / `longpress` / `double` / `swipe` / `release` |
-| `context` | `trigger` | `lateNight` / `longNoChat` / `workStreak` |
-| `system` | `signal` | `idle` / `locked` / `wake` / `voice-start` / `voice-end` |
-| `relationship` | `level`, `delta` | `delta > 0` 升级，`delta < 0` 降级 |
-| `chat` | `subtype`, `assistantId` | 本版不建触发键 |
+| 类型             | 字段                       | 枚举                                                                                                                     |
+| -------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `touch`        | `region`, `gesture`      | region: `head` / `body` / `raised` / `pinch` / `unknown`；gesture: `tap` / `longpress` / `double` / `swipe` / `release` |
+| `context`      | `trigger`                | `lateNight` / `longNoChat` / `workStreak`                                                                              |
+| `system`       | `signal`                 | `idle` / `locked` / `wake` / `voice-start` / `voice-end`                                                               |
+| `relationship` | `level`, `delta`         | `delta > 0` 升级，`delta < 0` 降级                                                                                          |
+| `chat`         | `subtype`, `assistantId` | 本版不建触发键                                                                                                                |
 
 ### 7.2 触发键：把事件变成可配置的字符串
 
@@ -663,16 +665,16 @@ interface InteractionGraphEntry {
 
 [`interaction-chains.ts`](../../packages/shared/src/schemas/interaction/interaction-chains.ts) 定义了 8 个内置动作条目：
 
-| chainId | 动作序列 | priority | cooldownMs |
-|---|---|---|---|
-| `head-tap` | start(head-touch) → playSquash → tap → flash(joy, 2600) → subtitle.pick(head-tap) | normal | 500 |
-| `head-longpress` | start(head-touch) → playSquash(1.06/0.96) → flash(surprise, 4200) → subtitle.pick(head-longpress) | high | 1000 |
-| `body-tap` | start(body-touch) → playSquash(1.02/0.98) → tap → flash(smirk, 1800) → subtitle.pick(body-tap) | normal | 800 |
-| `body-longpress` | start(body-touch) → playSquash(1.03/0.97) → flash(joy, 2400) → subtitle.pick(body-longpress) | normal | 1600 |
-| `body-double` | start(body-touch) → setExpression(smirk) → tap → flash(joy, 1400) → subtitle.pick(body-double) | normal | 1600 |
-| `raised-tap` | start(raised) → playSquash(0.94/1.08) → flash(surprise, 2000) → subtitle.pick(raised) | high | 1500 |
-| `notice` | flash(surprise, 1600) | normal | 4000 |
-| `cheer` | tap → flash(joy, 2600) → subtitle.pick(cheer) | normal | 5000 |
+| chainId          | 动作序列                                                                                              | priority | cooldownMs |
+| ---------------- | ------------------------------------------------------------------------------------------------- | -------- | ---------- |
+| `head-tap`       | start(head-touch) → playSquash → tap → flash(joy, 2600) → subtitle.pick(head-tap)                 | normal   | 500        |
+| `head-longpress` | start(head-touch) → playSquash(1.06/0.96) → flash(surprise, 4200) → subtitle.pick(head-longpress) | high     | 1000       |
+| `body-tap`       | start(body-touch) → playSquash(1.02/0.98) → tap → flash(smirk, 1800) → subtitle.pick(body-tap)    | normal   | 800        |
+| `body-longpress` | start(body-touch) → playSquash(1.03/0.97) → flash(joy, 2400) → subtitle.pick(body-longpress)      | normal   | 1600       |
+| `body-double`    | start(body-touch) → setExpression(smirk) → tap → flash(joy, 1400) → subtitle.pick(body-double)    | normal   | 1600       |
+| `raised-tap`     | start(raised) → playSquash(0.94/1.08) → flash(surprise, 2000) → subtitle.pick(raised)             | high     | 1500       |
+| `notice`         | flash(surprise, 1600)                                                                             | normal   | 4000       |
+| `cheer`          | tap → flash(joy, 2600) → subtitle.pick(cheer)                                                     | normal   | 5000       |
 
 `ActionChain` 的结构：
 
@@ -688,28 +690,28 @@ interface ActionChain {
 
 [`DEFAULT_INTERACTION_GRAPH`](../../packages/shared/src/schemas/interaction/interaction-graph.ts) 共 10 条：
 
-| id | 触发键 | 条件 | chainId |
-|---|---|---|---|
-| `builtin:head-tap` | `touch::head::tap` | 无 | `head-tap` |
-| `builtin:head-longpress` | `touch::head::longpress` | `minLevel: acquaintance` | `head-longpress` |
-| `builtin:body-tap` | `touch::body::tap` | 无 | `body-tap` |
-| `builtin:body-longpress` | `touch::body::longpress` | 无 | `body-longpress` |
-| `builtin:raised-tap` | `touch::raised::tap` | `minLevel: partner` | `raised-tap` |
-| `builtin:body-double` | `touch::body::double` | 无 | `body-double` |
-| `builtin:context-longnochat` | `context::longNoChat` | 无 | `notice` |
-| `builtin:context-workstreak` | `context::workStreak` | 无 | `notice` |
-| `builtin:system-wake` | `system::wake` | 无 | `cheer` |
-| `builtin:relationship-up` | `relationship::up` | 无 | `cheer` |
+| id                           | 触发键                      | 条件                       | chainId          |
+| ---------------------------- | ------------------------ | ------------------------ | ---------------- |
+| `builtin:head-tap`           | `touch::head::tap`       | 无                        | `head-tap`       |
+| `builtin:head-longpress`     | `touch::head::longpress` | `minLevel: acquaintance` | `head-longpress` |
+| `builtin:body-tap`           | `touch::body::tap`       | 无                        | `body-tap`       |
+| `builtin:body-longpress`     | `touch::body::longpress` | 无                        | `body-longpress` |
+| `builtin:raised-tap`         | `touch::raised::tap`     | `minLevel: partner`      | `raised-tap`     |
+| `builtin:body-double`        | `touch::body::double`    | 无                        | `body-double`    |
+| `builtin:context-longnochat` | `context::longNoChat`    | 无                        | `notice`         |
+| `builtin:context-workstreak` | `context::workStreak`    | 无                        | `notice`         |
+| `builtin:system-wake`        | `system::wake`           | 无                        | `cheer`          |
+| `builtin:relationship-up`    | `relationship::up`       | 无                        | `cheer`          |
 
 刻意留空的触发键（注释里写明了原因）：
 
-| 触发键 | 为什么没有默认动作 |
-|---|---|
-| `context::lateNight` | 落在默认勿扰时段 23:00–06:00 内，配了也会被门控挡住 |
-| `system::voice-start` | 说话期已有说话表情与口型，再叠动作会打架 |
-| `system::voice-end` | 每句都触发，加动作会变成噪音 |
-| `system::idle` / `system::locked` | 发生时用户看不见屏幕，没有观感收益 |
-| `relationship::down` | 关系契约明确「降级不推送、不制造愧疚」 |
+| 触发键                               | 为什么没有默认动作                        |
+| --------------------------------- | -------------------------------- |
+| `context::lateNight`              | 落在默认勿扰时段 23:00–06:00 内，配了也会被门控挡住 |
+| `system::voice-start`             | 说话期已有说话表情与口型，再叠动作会打架             |
+| `system::voice-end`               | 每句都触发，加动作会变成噪音                   |
+| `system::idle` / `system::locked` | 发生时用户看不见屏幕，没有观感收益                |
+| `relationship::down`              | 关系契约明确「降级不推送、不制造愧疚」              |
 
 ### 7.6 门控：不是所有事件都会表演
 
@@ -761,19 +763,19 @@ interactionGraphDisabledEntryIds?: string[];              // 最多 50 条
 
 这是读代码时最容易踩的坑，必须单独说明：
 
-| 字段 | 是否生效 | 说明 |
-|---|---|---|
-| `key` | 生效 | 触发键匹配 |
-| `condition.minLevel` | 生效 | 硬门槛 |
-| `condition.hours` | 生效 | 支持跨零点 |
-| `condition.mood` | 部分生效 | 是排序提示，会按兼容顺序回退 |
-| `chainId` | 生效 | 必须存在于 `ACTION_CHAINS` |
-| `actions` | 生效 | 按数组顺序同步执行 |
-| `ActionChain.priority` | 不生效 | 旧链路未做仲裁，字段是声明式预留 |
-| `ActionChain.cooldownMs` | 不生效 | 旧链路实际冷却由 Resolver 的 `DEFAULT_COOLDOWN` / 2000ms 决定 |
-| `event.fire` | 不生效 | Executor 只打 warning，未接 EventDirector |
-| `chat.request` | 不生效 | Executor 直接跳过 |
-| `controller.*` 可选方法 | 部分生效 | 控制器没实现就静默跳过 |
+| 字段                       | 是否生效 | 说明                                                 |
+| ------------------------ | ---- | -------------------------------------------------- |
+| `key`                    | 生效   | 触发键匹配                                              |
+| `condition.minLevel`     | 生效   | 硬门槛                                                |
+| `condition.hours`        | 生效   | 支持跨零点                                              |
+| `condition.mood`         | 部分生效 | 是排序提示，会按兼容顺序回退                                     |
+| `chainId`                | 生效   | 必须存在于 `ACTION_CHAINS`                              |
+| `actions`                | 生效   | 按数组顺序同步执行                                          |
+| `ActionChain.priority`   | 不生效  | 旧链路未做仲裁，字段是声明式预留                                   |
+| `ActionChain.cooldownMs` | 不生效  | 旧链路实际冷却由 Resolver 的 `DEFAULT_COOLDOWN` / 2000ms 决定 |
+| `event.fire`             | 不生效  | Executor 只打 warning，未接 EventDirector               |
+| `chat.request`           | 不生效  | Executor 直接跳过                                      |
+| `controller.*` 可选方法      | 部分生效 | 控制器没实现就静默跳过                                        |
 
 所以：
 
@@ -803,7 +805,7 @@ interactionGraphDisabledEntryIds?: string[];              // 最多 50 条
 - 其他时段 / 关系不够时，覆盖条目不匹配，回落到内置 `head-tap`；
 - 注意 `mood: good` 的回退语义：如果当前是 `normal` / `low`，且同键没有更贴近档位的条目，这条覆盖仍可能被选中。
 
----
+***
 
 ## 8. 调用链全景
 
@@ -853,27 +855,27 @@ sequenceDiagram
 
 ### 8.2 「用户动作 → 默认行为」对照表
 
-| 用户动作 | 事件 | 触发键 | 默认 chain | 最终调用 |
-|---|---|---|---|---|
-| 单击头 | `touch/head/tap` | `touch::head::tap` | `head-tap` | `startInteraction('head-touch')` → `playSquash()` → `tap()` → `flashExpression('joy',2600)` → 台词 |
-| 长按头（认识以上） | `touch/head/longpress` | `touch::head::longpress` | `head-longpress` | `startInteraction` → `playSquash(1.06/0.96,400)` → `flashExpression('surprise',4200)` → 台词 |
-| 单击身体 | `touch/body/tap` | `touch::body::tap` | `body-tap` | `startInteraction('body-touch')` → `playSquash(1.02/0.98,160)` → `tap()` → `flashExpression('smirk',1800)` → 台词 |
-| 长按身体 | `touch/body/longpress` | `touch::body::longpress` | `body-longpress` | `startInteraction` → `playSquash(1.03/0.97,200)` → `flashExpression('joy',2400)` → 台词 |
-| 双击身体 | `touch/body/double` | `touch::body::double` | `body-double` | `startInteraction` → `setExpression('smirk')` → `tap()` → `flashExpression('joy',1400)` → 台词 |
-| 向上提起（搭档以上） | `touch/raised/tap` | `touch::raised::tap` | `raised-tap` | `startInteraction('raised')` → `playSquash(0.94/1.08,300)` → `flashExpression('surprise',2000)` → 台词 |
-| 双击头 | 无事件 | - | - | `bridge.focusMain(path)`：还原并聚焦主窗，可带站内深链 |
-| 右键头 | 无事件 | - | - | `bridge.showMenu()` → 主进程弹菜单 |
-| 右键身体 | 无事件 | - | - | Electron `system-context-menu` → 同一菜单 |
-| 拖拽 | 无事件 | - | - | `dragBegin/dragTo/dragEnd` → 主进程 `setBounds` |
-| 松手 | 无事件 | - | - | 先 `trySit()`，未命中则 `thrower.start()` |
-| 语音开始 | `system/voice-start` | `system::voice-start` | 无（刻意留空） | - |
-| 语音结束 | `system/voice-end` | `system::voice-end` | 无（勿扰期唯一放行，但无默认动作） | - |
-| 锁屏 | `system/locked` | `system::locked` | 无 | - |
-| 唤醒 / 解锁 | `system/wake` | `system::wake` | `cheer` | `tap()` → `flashExpression('joy',2600)` → 招呼台词 |
-| 久未对话 | `context/longNoChat` | `context::longNoChat` | `notice` | `flashExpression('surprise',1600)` |
-| 连续工作 | `context/workStreak` | `context::workStreak` | `notice` | 同上 |
-| 关系升级 | `relationship/up` | `relationship::up` | `cheer` | 同 cheer |
-| 深夜 | `context/lateNight` | `context::lateNight` | 无（勿扰挡住） | - |
+| 用户动作       | 事件                     | 触发键                      | 默认 chain          | 最终调用                                                                                                            |
+| ---------- | ---------------------- | ------------------------ | ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| 单击头        | `touch/head/tap`       | `touch::head::tap`       | `head-tap`        | `startInteraction('head-touch')` → `playSquash()` → `tap()` → `flashExpression('joy',2600)` → 台词                |
+| 长按头（认识以上）  | `touch/head/longpress` | `touch::head::longpress` | `head-longpress`  | `startInteraction` → `playSquash(1.06/0.96,400)` → `flashExpression('surprise',4200)` → 台词                      |
+| 单击身体       | `touch/body/tap`       | `touch::body::tap`       | `body-tap`        | `startInteraction('body-touch')` → `playSquash(1.02/0.98,160)` → `tap()` → `flashExpression('smirk',1800)` → 台词 |
+| 长按身体       | `touch/body/longpress` | `touch::body::longpress` | `body-longpress`  | `startInteraction` → `playSquash(1.03/0.97,200)` → `flashExpression('joy',2400)` → 台词                           |
+| 双击身体       | `touch/body/double`    | `touch::body::double`    | `body-double`     | `startInteraction` → `setExpression('smirk')` → `tap()` → `flashExpression('joy',1400)` → 台词                    |
+| 向上提起（搭档以上） | `touch/raised/tap`     | `touch::raised::tap`     | `raised-tap`      | `startInteraction('raised')` → `playSquash(0.94/1.08,300)` → `flashExpression('surprise',2000)` → 台词            |
+| 双击头        | 无事件                    | -                        | -                 | `bridge.focusMain(path)`：还原并聚焦主窗，可带站内深链                                                                         |
+| 右键头        | 无事件                    | -                        | -                 | `bridge.showMenu()` → 主进程弹菜单                                                                                    |
+| 右键身体       | 无事件                    | -                        | -                 | Electron `system-context-menu` → 同一菜单                                                                           |
+| 拖拽         | 无事件                    | -                        | -                 | `dragBegin/dragTo/dragEnd` → 主进程 `setBounds`                                                                    |
+| 松手         | 无事件                    | -                        | -                 | 先 `trySit()`，未命中则 `thrower.start()`                                                                             |
+| 语音开始       | `system/voice-start`   | `system::voice-start`    | 无（刻意留空）           | -                                                                                                               |
+| 语音结束       | `system/voice-end`     | `system::voice-end`      | 无（勿扰期唯一放行，但无默认动作） | -                                                                                                               |
+| 锁屏         | `system/locked`        | `system::locked`         | 无                 | -                                                                                                               |
+| 唤醒 / 解锁    | `system/wake`          | `system::wake`           | `cheer`           | `tap()` → `flashExpression('joy',2600)` → 招呼台词                                                                  |
+| 久未对话       | `context/longNoChat`   | `context::longNoChat`    | `notice`          | `flashExpression('surprise',1600)`                                                                              |
+| 连续工作       | `context/workStreak`   | `context::workStreak`    | `notice`          | 同上                                                                                                              |
+| 关系升级       | `relationship/up`      | `relationship::up`       | `cheer`           | 同 cheer                                                                                                         |
+| 深夜         | `context/lateNight`    | `context::lateNight`     | 无（勿扰挡住）           | -                                                                                                               |
 
 ### 8.3 主窗 → 桌宠的表现中继
 
@@ -946,22 +948,22 @@ ScriptDirector 的特点（[`director.ts`](../../apps/web/src/features/avatar/sc
 - 默认关闭，旧图仍是生产默认路径；
 - 场景内容在 [`scenes/`](../../apps/web/src/features/avatar/script/scenes)（touch / ambient / state 三组）。
 
----
+***
 
 ## 9. 状态型行为
 
 除了「事件驱动」的一次性动作，还有一类「持续状态」行为，它们不走动画图。
 
-| 行为 | 触发 | 表现 | 实现 |
-|---|---|---|---|
-| 睡眠 | 连续 10min 无指针/语音交互 | 闭眼、低头、慢呼吸；帧率降低 | [`use-pet-sleep.ts`](../../apps/web/src/features/pet/stage/use-pet-sleep.ts) |
-| 唤醒 | 指针移动/按下、语音非 idle | 立即恢复 | 同上 |
-| 帧率档位 | 交互 1.5s 内 / 语音非 idle → 60fps；否则 30fps；页面隐藏 → 0 | 省电 + 待机不卡 | [`use-pet-frame-mode.ts`](../../apps/web/src/features/pet/stage/use-pet-frame-mode.ts) |
-| 背对 | 长时间无交互 | 转身背对；点击/说话转回 | [`use-pet-face-away.ts`](../../apps/web/src/features/pet/stage/use-pet-face-away.ts) |
-| 自主低语 | 静默、未睡眠、非勿扰、台词开关开 | 低频本地短句 | [`use-pet-ambient-talk.ts`](../../apps/web/src/features/pet/stage/use-pet-ambient-talk.ts) |
-| 全域视线 | 指针在窗内移动 | 头/眼跟随；交互时淡出 | [`use-pet-pointer-gaze.ts`](../../apps/web/src/features/pet/stage/use-pet-pointer-gaze.ts) |
-| 被提起 | 向上拖 ≥24px | 悬空姿势；松手 squash | [`use-pet-raised.ts`](../../apps/web/src/features/pet/stage/use-pet-raised.ts) |
-| 工作汇报 | 工作信号 SSE | 气泡展示任务/审批；双击头带深链回主窗 | [`use-work-signals.ts`](../../apps/web/src/features/pet/use-work-signals.ts) / [`pet-work-bubble.tsx`](../../apps/web/src/features/pet/pet-work-bubble.tsx) |
+| 行为   | 触发                                             | 表现                  | 实现                                                                                                                                                          |
+| ---- | ---------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 睡眠   | 连续 10min 无指针/语音交互                              | 闭眼、低头、慢呼吸；帧率降低      | [`use-pet-sleep.ts`](../../apps/web/src/features/pet/stage/use-pet-sleep.ts)                                                                                |
+| 唤醒   | 指针移动/按下、语音非 idle                               | 立即恢复                | 同上                                                                                                                                                          |
+| 帧率档位 | 交互 1.5s 内 / 语音非 idle → 60fps；否则 30fps；页面隐藏 → 0 | 省电 + 待机不卡           | [`use-pet-frame-mode.ts`](../../apps/web/src/features/pet/stage/use-pet-frame-mode.ts)                                                                      |
+| 背对   | 长时间无交互                                         | 转身背对；点击/说话转回        | [`use-pet-face-away.ts`](../../apps/web/src/features/pet/stage/use-pet-face-away.ts)                                                                        |
+| 自主低语 | 静默、未睡眠、非勿扰、台词开关开                               | 低频本地短句              | [`use-pet-ambient-talk.ts`](../../apps/web/src/features/pet/stage/use-pet-ambient-talk.ts)                                                                  |
+| 全域视线 | 指针在窗内移动                                        | 头/眼跟随；交互时淡出         | [`use-pet-pointer-gaze.ts`](../../apps/web/src/features/pet/stage/use-pet-pointer-gaze.ts)                                                                  |
+| 被提起  | 向上拖 ≥24px                                      | 悬空姿势；松手 squash      | [`use-pet-raised.ts`](../../apps/web/src/features/pet/stage/use-pet-raised.ts)                                                                              |
+| 工作汇报 | 工作信号 SSE                                       | 气泡展示任务/审批；双击头带深链回主窗 | [`use-work-signals.ts`](../../apps/web/src/features/pet/use-work-signals.ts) / [`pet-work-bubble.tsx`](../../apps/web/src/features/pet/pet-work-bubble.tsx) |
 
 这些 Hook 的共同设计：
 
@@ -969,7 +971,7 @@ ScriptDirector 的特点（[`director.ts`](../../apps/web/src/features/avatar/sc
 - **通过 props 下发给渲染器**（`frameMode`、`sleeping`、`faceAway`），渲染器只负责表现；
 - **状态切换不重建窗口**，避免闪烁与丢焦点。
 
----
+***
 
 ## 10. 扩展实战
 
@@ -1098,7 +1100,7 @@ getPetBridge()?.relayPerformance({
 - 任何「用户可配」的字段都要有上限（当前覆盖条目上限 50）；
 - 渲染层安全边界一律 `sanitize*`，不要直接信任 IPC 载荷。
 
----
+***
 
 ## 11. 安全边界
 
@@ -1137,7 +1139,7 @@ sandbox: true,
 webSecurity: true,
 ```
 
----
+***
 
 ## 12. 调试与测试
 
@@ -1151,33 +1153,33 @@ WBFM_PET_DEVTOOLS=1
 
 ### 12.2 控制台日志前缀
 
-| 前缀 | 来源 |
-|---|---|
-| `[pet-window]` | 窗口创建/销毁 |
+| 前缀                               | 来源              |
+| -------------------------------- | --------------- |
+| `[pet-window]`                   | 窗口创建/销毁         |
 | `[pet-renderer:INFO/WARN/ERROR]` | 渲染进程 console 转发 |
-| `[pet-renderer:CRASH]` | 渲染进程崩溃 |
-| `[pet-renderer:FAIL]` | 页面加载失败 |
-| `[pet-drag]` | 拖拽开始/结束、速度、是否坐下 |
-| `[pet-throw]` | 抛掷轨迹与贴边 |
-| `[pet-sit]` | 坐窗口/任务栏 |
+| `[pet-renderer:CRASH]`           | 渲染进程崩溃          |
+| `[pet-renderer:FAIL]`            | 页面加载失败          |
+| `[pet-drag]`                     | 拖拽开始/结束、速度、是否坐下 |
+| `[pet-throw]`                    | 抛掷轨迹与贴边         |
+| `[pet-sit]`                      | 坐窗口/任务栏         |
 
 渲染进程日志必须在 `loadURL` **之前**绑定 `console-message`，否则 VRM 早期日志会丢。
 
 ### 12.3 单测覆盖点
 
-| 测试 | 验证什么 |
-|---|---|
-| [`pet-window.test.ts`](../../apps/desktop/src/main/pet/pet-window.test.ts) | 透明/安全参数、定位 clamp、命中矩形 |
-| [`pet-penetration.test.ts`](../../apps/desktop/src/main/pet/pet-penetration.test.ts) | 滞回：进入立即、离开延迟、计时取消 |
-| [`pet-hover-poller.test.ts`](../../apps/desktop/src/main/pet/pet-hover-poller.test.ts) | 16ms 轮询、拖动宽限、抖动过滤 |
-| [`pet-drag-controller.test.ts`](../../apps/desktop/src/main/pet/pet-drag-controller.test.ts) | 阈值、速度采样、尺寸钉住 |
-| [`pet-throw-physics.test.ts`](../../apps/desktop/src/main/pet/pet-throw-physics.test.ts) | 阻尼、限幅、贴边滞回 |
-| [`pet-sit-controller.test.ts`](../../apps/desktop/src/main/pet-sit/pet-sit-controller.test.ts) | 坐下时长、探测距离、跟随 |
-| [`interaction-graph.test.ts`](../../packages/shared/src/schemas/interaction/interaction-graph.test.ts) | 触发键、条件、覆盖/停用 |
-| [`interaction-resolvers.test.ts`](../../packages/shared/src/schemas/interaction/interaction-resolvers.test.ts) | 勿扰、冷却、匹配 |
-| [`use-pet-sleep.test.ts`](../../apps/web/src/features/pet/stage/use-pet-sleep.test.ts) | 10min 入睡/唤醒 |
-| [`use-pet-ambient-talk.test.ts`](../../apps/web/src/features/pet/stage/use-pet-ambient-talk.test.ts) | 低语门控 |
-| [`hit-proxy.test.ts`](../../apps/web/src/features/pet/stage/hit-proxy.test.ts) | 轮廓生成与回落 |
+| 测试                                                                                                             | 验证什么                  |
+| -------------------------------------------------------------------------------------------------------------- | --------------------- |
+| [`pet-window.test.ts`](../../apps/desktop/src/main/pet/pet-window.test.ts)                                     | 透明/安全参数、定位 clamp、命中矩形 |
+| [`pet-penetration.test.ts`](../../apps/desktop/src/main/pet/pet-penetration.test.ts)                           | 滞回：进入立即、离开延迟、计时取消     |
+| [`pet-hover-poller.test.ts`](../../apps/desktop/src/main/pet/pet-hover-poller.test.ts)                         | 16ms 轮询、拖动宽限、抖动过滤     |
+| [`pet-drag-controller.test.ts`](../../apps/desktop/src/main/pet/pet-drag-controller.test.ts)                   | 阈值、速度采样、尺寸钉住          |
+| [`pet-throw-physics.test.ts`](../../apps/desktop/src/main/pet/pet-throw-physics.test.ts)                       | 阻尼、限幅、贴边滞回            |
+| [`pet-sit-controller.test.ts`](../../apps/desktop/src/main/pet-sit/pet-sit-controller.test.ts)                 | 坐下时长、探测距离、跟随          |
+| [`interaction-graph.test.ts`](../../packages/shared/src/schemas/interaction/interaction-graph.test.ts)         | 触发键、条件、覆盖/停用          |
+| [`interaction-resolvers.test.ts`](../../packages/shared/src/schemas/interaction/interaction-resolvers.test.ts) | 勿扰、冷却、匹配              |
+| [`use-pet-sleep.test.ts`](../../apps/web/src/features/pet/stage/use-pet-sleep.test.ts)                         | 10min 入睡/唤醒           |
+| [`use-pet-ambient-talk.test.ts`](../../apps/web/src/features/pet/stage/use-pet-ambient-talk.test.ts)           | 低语门控                  |
+| [`hit-proxy.test.ts`](../../apps/web/src/features/pet/stage/hit-proxy.test.ts)                                 | 轮廓生成与回落               |
 
 ### 12.4 剧本引擎调试
 
@@ -1194,42 +1196,42 @@ NEXT_PUBLIC_WBFM_PET_SCRIPT=1
 - 活跃场景；
 - cue 日志。
 
----
+***
 
 ## 13. 常见坑与设计取舍
 
 ### 13.1 坑清单
 
-| 现象 | 根因 | 解法 |
-|---|---|---|
-| 鼠标一靠近桌宠就被「追着走」 | 穿透态 `forward` 的 `pointermove` 没有 `pointerdown`，被误判为拖拽；或丢 `pointerup` 留下幽灵按下 | `pointerDownRef` + `e.buttons === 0` 自愈 |
-| 拖拽后窗口越拖越大 | 跨 DPI 时 `setPosition` 触发物理像素取整 | 用固定尺寸 `setBounds` |
-| 待机动作卡成 1fps | Chromium 后台节流把 rAF 压到 1Hz | `backgroundThrottling: false` |
-| 透明窗首帧有主题底色 | Windows 透明窗首帧残留 | 显示后强制透明重绘 + 120ms 重试 |
-| 右键菜单在身体区没反应 | `-webkit-app-region: drag` 吞掉 `contextmenu` | 手动拖拽 + `system-context-menu` 兜底 |
-| 角色没显示，控制台报 `Live2DCubismCore` 缺失 | Cubism Core 未在 pld 之前加载 | `loadCubismCore()` 幂等注入，且先于模块求值 |
-| 表情和预期不一致 | 模型表情名与语义不是一一对应 | 按 `avatar-models.ts` 的真机映射表，不要按文件名猜 |
-| 同一动作连点不触发 | Resolver 按 `region::gesture` 冷却，且 `lastTriggerAt` 在门控前就更新 | 调 `DEFAULT_COOLDOWN`，或理解「每次点击都会续冷却」 |
-| 配置了 `mood: good` 却在 normal 也生效 | `moodFallbackOrder` 是兼容回退，不是硬过滤 | 同键补 `normal` / `low` 条目，或接受回退 |
-| 改了 chain 的 `cooldownMs` 没效果 | 旧链路不消费该字段 | 改 `DEFAULT_COOLDOWN` |
-| `event.fire` / `chat.request` 没反应 | Executor 明确未实现 | 走剧本引擎或自己实现 |
-| 关掉桌宠后残留透明窗 | 渲染进程崩溃未回收 | `render-process-gone` → `close()` |
-| 主窗关闭后应用没退出 | 桌宠存活时主窗关闭被改为隐藏 | 托盘退出，或先关桌宠 |
-| IPC 事件被丢弃 | 发送方身份不符 / 载荷未通过净化 | 检查 `fromMain` / `fromPet` 与枚举 |
+| 现象                                | 根因                                                                          | 解法                                      |
+| --------------------------------- | --------------------------------------------------------------------------- | --------------------------------------- |
+| 鼠标一靠近桌宠就被「追着走」                    | 穿透态 `forward` 的 `pointermove` 没有 `pointerdown`，被误判为拖拽；或丢 `pointerup` 留下幽灵按下 | `pointerDownRef` + `e.buttons === 0` 自愈 |
+| 拖拽后窗口越拖越大                         | 跨 DPI 时 `setPosition` 触发物理像素取整                                              | 用固定尺寸 `setBounds`                       |
+| 待机动作卡成 1fps                       | Chromium 后台节流把 rAF 压到 1Hz                                                   | `backgroundThrottling: false`           |
+| 透明窗首帧有主题底色                        | Windows 透明窗首帧残留                                                             | 显示后强制透明重绘 + 120ms 重试                    |
+| 右键菜单在身体区没反应                       | `-webkit-app-region: drag` 吞掉 `contextmenu`                                 | 手动拖拽 + `system-context-menu` 兜底         |
+| 角色没显示，控制台报 `Live2DCubismCore` 缺失  | Cubism Core 未在 pld 之前加载                                                     | `loadCubismCore()` 幂等注入，且先于模块求值         |
+| 表情和预期不一致                          | 模型表情名与语义不是一一对应                                                              | 按 `avatar-models.ts` 的真机映射表，不要按文件名猜     |
+| 同一动作连点不触发                         | Resolver 按 `region::gesture` 冷却，且 `lastTriggerAt` 在门控前就更新                   | 调 `DEFAULT_COOLDOWN`，或理解「每次点击都会续冷却」     |
+| 配置了 `mood: good` 却在 normal 也生效    | `moodFallbackOrder` 是兼容回退，不是硬过滤                                             | 同键补 `normal` / `low` 条目，或接受回退           |
+| 改了 chain 的 `cooldownMs` 没效果       | 旧链路不消费该字段                                                                   | 改 `DEFAULT_COOLDOWN`                    |
+| `event.fire` / `chat.request` 没反应 | Executor 明确未实现                                                              | 走剧本引擎或自己实现                              |
+| 关掉桌宠后残留透明窗                        | 渲染进程崩溃未回收                                                                   | `render-process-gone` → `close()`       |
+| 主窗关闭后应用没退出                        | 桌宠存活时主窗关闭被改为隐藏                                                              | 托盘退出，或先关桌宠                              |
+| IPC 事件被丢弃                         | 发送方身份不符 / 载荷未通过净化                                                           | 检查 `fromMain` / `fromPet` 与枚举           |
 
 ### 13.2 设计取舍
 
-| 取舍 | 选择 | 理由 |
-|---|---|---|
-| 主窗 vs 桌宠谁持有语音 | 主窗 | 唯一 AudioContext、唯一聊天流，避免双份资源 |
-| 悬停判定放哪 | 主进程轮询 + 渲染层轮廓 | Windows 穿透转发不可靠 |
-| 拖拽用系统还是手动 | 手动 | 系统拖拽吞右键/双击 |
-| 坐标用 DIP 还是设备像素 | DIP | 跨缩放一致 |
-| 行为硬编码还是数据化 | 动画图数据化 | 用户可覆盖、可停用、可测试 |
-| 双渲染后端还是单后端 | Live2D + VRM | Live2D 资源轻、VRM 表现力强 |
-| 剧本引擎是否默认开 | 默认关 | 先保证旧链路稳定，逐步迁移 |
+| 取舍             | 选择            | 理由                           |
+| -------------- | ------------- | ---------------------------- |
+| 主窗 vs 桌宠谁持有语音  | 主窗            | 唯一 AudioContext、唯一聊天流，避免双份资源 |
+| 悬停判定放哪         | 主进程轮询 + 渲染层轮廓 | Windows 穿透转发不可靠              |
+| 拖拽用系统还是手动      | 手动            | 系统拖拽吞右键/双击                   |
+| 坐标用 DIP 还是设备像素 | DIP           | 跨缩放一致                        |
+| 行为硬编码还是数据化     | 动画图数据化        | 用户可覆盖、可停用、可测试                |
+| 双渲染后端还是单后端     | Live2D + VRM  | Live2D 资源轻、VRM 表现力强          |
+| 剧本引擎是否默认开      | 默认关           | 先保证旧链路稳定，逐步迁移                |
 
----
+***
 
 ## 14. 自测题
 
@@ -1237,105 +1239,113 @@ NEXT_PUBLIC_WBFM_PET_SCRIPT=1
 <summary>1. 为什么桌宠窗的悬停判定不能只依赖渲染层的 mousemove？</summary>
 
 因为 Windows 上透明穿透窗在指针位于下层窗口时，`setIgnoreMouseEvents(true, { forward: true })` 转发的 `mousemove` 不可靠。主进程用 `screen.getCursorScreenPoint()` 轮询是唯一可信来源，渲染层轮廓只是提高精度。
+
 </details>
 
 <details>
 <summary>2. 用户点击头部后，从事件到控制器方法经过哪些函数？</summary>
 
 `PetHitHead` 手势判定 → `resolveAndDispatch` → （可选）`ScriptDirector.playEvent` → `resolveInteraction` → `resolveInteractionEntry` → `chainOf` → `ActionExecutor.dispatch` → `exec` → `controller.startInteraction / playSquash / tap / flashExpression` → `showSubtitle`。
+
 </details>
 
 <details>
 <summary>3. 设置里的 `interactionGraphOverrides` 能定义新的动作内容吗？</summary>
 
 不能。它只能把「触发键」路由到已有的 `ActionChainId`。动作内容在 `ACTION_CHAINS` 里，必须改代码。
+
 </details>
 
 <details>
 <summary>4. 为什么 `condition.mood` 不是硬过滤？</summary>
 
 因为 `resolveInteractionEntry` 按 `moodFallbackOrder` 回退：精确档位 → 更差 → 更好。一个 `mood: good` 的条目在 `normal` / `low` 时仍可能作为兜底被选中。
+
 </details>
 
 <details>
 <summary>5. 拖拽时为什么不能把渲染层的 screenX/screenY 传给主进程？</summary>
 
 那是设备像素；Windows 在 125%/150% 缩放下与 Electron 的 DIP 坐标不一致，会导致窗口追光标越拖越快、视觉上变大闪烁。
+
 </details>
 
 <details>
 <summary>6. `ActionChain.priority` 和 `cooldownMs` 当前生效吗？</summary>
 
 旧链路不生效：`ActionExecutor` 只按顺序执行，不做仲裁；冷却由 Resolver 的 `DEFAULT_COOLDOWN` / `DEFAULT_NON_TOUCH_COOLDOWN_MS` 决定。只有剧本引擎有真正的优先级抢占。
+
 </details>
 
 <details>
 <summary>7. 新增一个触摸区域需要同步哪些地方？</summary>
 
 `TOUCH_REGIONS` 枚举、`DEFAULT_COOLDOWN` 记录、`ACTION_CHAIN_IDS` + `ACTION_CHAINS`、`DEFAULT_INTERACTION_GRAPH`、命中盒组件、台词池（可选）、测试。
+
 </details>
 
 <details>
 <summary>8. 桌宠窗的 `backgroundThrottling` 为什么要关？</summary>
 
 否则窗口被 Chromium 判定为后台后，rAF/定时器会被压到 1Hz，待机动作和口型会明显卡顿。
+
 </details>
 
----
+***
 
 ## 附录 A：常量速查
 
 ### 窗口与命中
 
-| 常量 | 值 | 位置 |
-|---|---|---|
-| 窗口尺寸 | 260 × 340 DIP | `pet-window.ts` |
-| 命中矩形 | 左 15% / 右 85% / 顶 11% | `pet-window.ts`、`pet-bridge.ts` |
-| 头部盒 | top 11%，height 27% | `pet-hit-regions.tsx` |
-| 身体盒 | top 38%，bottom 0 | `pet-hit-regions.tsx` |
-| 悬停轮询 | 16ms | `pet-hover-poller.ts` |
-| 穿透离开延迟 | 180ms | `pet-penetration.ts` |
-| 系统拖拽宽限 | 200ms | `pet-hover-poller.ts` |
-| move 抖动过滤 | 50ms | `pet-hover-poller.ts` |
+| 常量        | 值                     | 位置                              |
+| --------- | --------------------- | ------------------------------- |
+| 窗口尺寸      | 260 × 340 DIP         | `pet-window.ts`                 |
+| 命中矩形      | 左 15% / 右 85% / 顶 11% | `pet-window.ts`、`pet-bridge.ts` |
+| 头部盒       | top 11%，height 27%    | `pet-hit-regions.tsx`           |
+| 身体盒       | top 38%，bottom 0      | `pet-hit-regions.tsx`           |
+| 悬停轮询      | 16ms                  | `pet-hover-poller.ts`           |
+| 穿透离开延迟    | 180ms                 | `pet-penetration.ts`            |
+| 系统拖拽宽限    | 200ms                 | `pet-hover-poller.ts`           |
+| move 抖动过滤 | 50ms                  | `pet-hover-poller.ts`           |
 
 ### 手势与拖拽
 
-| 常量 | 值 |
-|---|---|
-| 拖拽阈值 | 6 DIP |
-| 长按阈值 | 500ms |
-| 提起阈值 | 24px |
-| 速度采样窗口 | 100ms |
-| 采样陈旧阈值 | 80ms |
-| 速度上限 | 3200 DIP/s |
-| 停止阈值 | 90 DIP/s |
-| 阻尼 | 每秒保留 10% |
-| 误触最小位移 | 28 DIP |
+| 常量        | 值           |
+| --------- | ----------- |
+| 拖拽阈值      | 6 DIP       |
+| 长按阈值      | 500ms       |
+| 提起阈值      | 24px        |
+| 速度采样窗口    | 100ms       |
+| 采样陈旧阈值    | 80ms        |
+| 速度上限      | 3200 DIP/s  |
+| 停止阈值      | 90 DIP/s    |
+| 阻尼        | 每秒保留 10%    |
+| 误触最小位移    | 28 DIP      |
 | 贴边进入 / 维持 | 12 / 72 DIP |
 
 ### 坐窗口
 
-| 常量 | 值 |
-|---|---|
+| 常量     | 值      |
+| ------ | ------ |
 | 最小拖拽时长 | 1000ms |
-| 探测距离 | 24 DIP |
-| 跟随间隔 | 125ms |
-| 解除冷却 | 300ms |
-| 吸附平滑 | 120ms |
+| 探测距离   | 24 DIP |
+| 跟随间隔   | 125ms  |
+| 解除冷却   | 300ms  |
+| 吸附平滑   | 120ms  |
 
 ### 行为
 
-| 常量 | 值 |
-|---|---|
-| 默认勿扰 | 23:00–06:00 |
-| 触摸冷却 | head 500 / body 800 / raised 1500 / pinch 2000 |
-| 非触摸冷却 | 2000ms |
-| 睡眠阈值 | 10min |
-| 睡眠检查间隔 | 30s |
-| 交互后 60fps 尾巴 | 1.5s |
-| 覆盖条目上限 | 50 |
+| 常量           | 值                                              |
+| ------------ | ---------------------------------------------- |
+| 默认勿扰         | 23:00–06:00                                    |
+| 触摸冷却         | head 500 / body 800 / raised 1500 / pinch 2000 |
+| 非触摸冷却        | 2000ms                                         |
+| 睡眠阈值         | 10min                                          |
+| 睡眠检查间隔       | 30s                                            |
+| 交互后 60fps 尾巴 | 1.5s                                           |
+| 覆盖条目上限       | 50                                             |
 
----
+***
 
 ## 附录 B：文件索引
 

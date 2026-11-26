@@ -3,7 +3,7 @@
 > 类型：跨版本专题（不占用版本号，与 v5.1 并行推进）
 > 状态：📐 计划草案（待评审）
 > 目标：把「靠人工排查才发现」的缺陷，前移为「门禁与工具自动发现」
-> 配套：[缺陷预防手册](../wiki/bug-prevention-playbook.md) · [Bug 记录表](../wiki/bug-registry.md) · [验收清单](../wiki/acceptance-checklist.md)
+> 配套：[缺陷预防手册](../../wiki/bug-prevention-playbook.md) · [Bug 记录表](../../wiki/bug-registry.md) · [验收清单](../../wiki/acceptance-checklist.md)
 
 ## 1. 先回答一个问题
 

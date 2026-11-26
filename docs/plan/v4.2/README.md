@@ -3,8 +3,8 @@
 > 主题：把四套各自播放的音频收成一个可预测的调度器。
 > 分支：`feat/v4.2-audio-director`
 > 口径：只做浏览器侧 AudioDirector；不迁 WebAudio 全图、不改曲库许可、不做设备选择。
-> 来源：[候选 10 统一音频导演](../roadmap/scheduled/v4.2-10-audio-director.md) 的方案 B。
-> 状态：🚧 方案落盘，开发中。
+> 来源：[候选 10 统一音频导演](../../roadmap/scheduled/v4.2-10-audio-director.md) 的方案 B。
+> 状态：✅ 已发布 `v4.2.0`（2026-11-16，源码发布，不含 exe）。
 
 ## 1. 背景
 

@@ -3,8 +3,8 @@
 > 主题：把 v3.0 的 Utility 决策与桌面宠物长跑从「人工观察」变成「可回放、可对比、可门禁」。
 > 分支：`feat/v4.1-quality-gates`
 > 口径：只做开发期评测与本地门禁；不改决策链路、不新增运行时计数、不接在线 A/B、不设绝对帧率。
-> 来源：[候选 07 陪伴质量评测](../roadmap/scheduled/v4.1-07-companion-eval-harness.md) 的方案 A+B、[候选 11 性能预算与长跑门禁](../roadmap/scheduled/v4.1-11-perf-budget-and-longrun-gate.md) 的方案 A+B。
-> 状态：✅ M0–M4 完成（2026-11-15），开发完成待发布；进度见 [progress-log.md](./progress-log.md)。
+> 来源：[候选 07 陪伴质量评测](../../roadmap/scheduled/v4.1-07-companion-eval-harness.md) 的方案 A+B、[候选 11 性能预算与长跑门禁](../../roadmap/scheduled/v4.1-11-perf-budget-and-longrun-gate.md) 的方案 A+B。
+> 状态：✅ 已发布 `v4.1.0`（2026-11-16）；进度见 [progress-log.md](./progress-log.md)。
 
 ## 1. 背景
 

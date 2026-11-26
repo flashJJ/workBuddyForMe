@@ -65,7 +65,7 @@
 | P1-7 | `TtsSynthOptions` 增加 `speed`；worker/inline 引擎逐句使用 `opts.speed ?? defaultSpeed` |
 | P1-8 | `ttsConfigKey` 移除 `ttsSpeed`；设置页改语速不再 `invalidateTts` 重建 |
 | P1-9 | `prewarmTts` 支持失效/重试：模型下载完成、切换模型、`invalidateTts` 后清空预热结果并按需重新预热 |
-| P1-10 | 短句 LRU：key = `model|sid|speed|text`，默认 64 条、单条 ≤80 字；不缓存长文；提供清空入口或随引擎重建清理 |
+| P1-10 | 短句 LRU：key = `model\|sid\|speed\|text`，默认 64 条、单条 ≤80 字；不缓存长文；提供清空入口或随引擎重建清理 |
 
 ### P2 留白
 
