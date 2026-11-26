@@ -39,7 +39,9 @@ export type MemoryWorkspaceReviewAction =
   | 'correct'
   | 'bulk'
   | 'import'
-  | 'refute';
+  | 'refute'
+  | 'constraint'
+  | 'pinned';
 
 export interface MemoryWorkspaceNode {
   id: string;

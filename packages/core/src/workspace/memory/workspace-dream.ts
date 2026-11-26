@@ -229,7 +229,7 @@ function emptySummary(now: Date, startedAt: number): MemoryDreamSummary {
 
 const DREAM_SYSTEM_PROMPT = [
   '你是记忆整理助手。阅读最近对话和现有工作区，输出要执行的 JSON 动作数组。',
-  '只允许七类动作：',
+  '只允许八类动作：',
   '- update_dashboard：重写 /memory/global.md（目标/活跃项目/偏好/关键事实/规则入口/最近变更）',
   '- upsert_page：创建或覆盖主题页/wiki 页',
   '- merge_pages：合并重复页到 targetPath，再归档来源',
@@ -239,5 +239,7 @@ const DREAM_SYSTEM_PROMPT = [
     'kind=rule 只用于可复用的步骤/禁忌/失败教训，产出后为未验证规则，等待用户确认',
   '- refute_rule：现有规则与最近对话证据冲突时提出反驳复核（必须给 ruleId、evidenceMessageIds、confidence）；' +
     '反驳不会自动生效，只会进入待复核',
+  '- propose_constraint：发现长期稳定偏好或明确禁止时提出硬约束复核（content 必填，subjectKey 可选）；' +
+    '确认前不生效，永不自动',
   '规则：最多 10 个动作；不要生成无依据内容；不要删除仪表盘与 wiki 目录；只输出 JSON。',
 ].join('\n');

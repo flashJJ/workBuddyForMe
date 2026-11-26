@@ -23,7 +23,7 @@ import {
   clearAllMemories,
   clearMemoriesByStatus,
   createManualMemory,
-  createMemoryChangesReader,
+  createMemoryReadActions,
   readLifecycleStats,
   removeMemory,
   runLifecycleEventRollup,
@@ -282,8 +282,8 @@ export function createMemoryService(deps: ServiceDeps) {
     update,
     verify,
     pendingRules: createPendingRuleReader(repo),
-    /** v5.5：记忆与工作区变更追溯 */
-    changes: createMemoryChangesReader(deps.db),
+    /** v5.5：固定项与变更追溯 */
+    ...createMemoryReadActions(deps, repo),
     remove,
     clearAll,
     clearByStatus,

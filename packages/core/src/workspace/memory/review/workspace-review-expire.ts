@@ -4,7 +4,7 @@ import {
   MEMORY_WORKSPACE_CORRECT_MIN_CONFIDENCE,
   MEMORY_WORKSPACE_PROMOTE_MIN_CONFIDENCE,
 } from '@wbfm/shared/constants';
-import type { WorkspaceT2Reviews } from './workspace-t2-review';
+import type { WorkspaceT2Coordinator } from './workspace-t2-review';
 import { reviewPayloadSchema, type ReviewActionInput } from './workspace-review-payload';
 
 type PromotionInput = ReviewActionInput & { kind?: 'fact' | 'preference' | 'rule' };
@@ -15,7 +15,7 @@ type PromotionInput = ReviewActionInput & { kind?: 'fact' | 'preference' | 'rule
  */
 export function createReviewExpirer(
   repo: MemoryWorkspaceRepository,
-  t2: WorkspaceT2Reviews,
+  t2: WorkspaceT2Coordinator,
   write: (input: MemoryWorkspaceWriteInput) => unknown,
   applyPromotion: (input: PromotionInput) => Promise<void>,
 ) {

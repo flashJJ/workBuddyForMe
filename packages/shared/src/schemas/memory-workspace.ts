@@ -55,6 +55,28 @@ export const workspaceCrossImportSchema = z.object({
   paths: z.array(workspacePathSchema).min(1).max(50),
 });
 
+/** v5.5 T2：硬约束新增/修改与固定项切换，永不自动 */
+export const workspaceConstraintReviewSchema = z.object({
+  kind: z.literal('constraint'),
+  content: z.string().trim().min(1).max(500),
+  subjectKey: z.string().trim().min(1).max(120).optional(),
+  reason: z.string().max(300).optional(),
+});
+
+export const workspacePinnedReviewSchema = z.object({
+  kind: z.literal('pinned'),
+  memoryId: z.string().min(1),
+  pinned: z.boolean(),
+  reason: z.string().max(300).optional(),
+});
+
+export const workspaceT2ChangeSchema = z.discriminatedUnion('kind', [
+  workspaceConstraintReviewSchema,
+  workspacePinnedReviewSchema,
+]);
+
+export type WorkspaceT2ChangeInput = z.infer<typeof workspaceT2ChangeSchema>;
+
 /** v5.4：版本 diff 与 Markdown 导入 */
 export const workspaceDiffQuerySchema = z.object({
   path: workspacePathSchema,

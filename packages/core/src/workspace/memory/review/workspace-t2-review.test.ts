@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase } from '@wbfm/database';
+import { createDatabase, createMemoryRepository } from '@wbfm/database';
 import { createWebCipher } from '../../../secrets/cipher';
+import { createMemoryService } from '../../../memory/memory-service';
 import { createMemoryWorkspaceService } from '../workspace-service';
 
 function makeService() {
@@ -119,6 +120,104 @@ describe('v5.4 T2 确认链路', () => {
       .listEvents('b1')
       .find((item) => item.action === 'workspace_import_cross');
     expect(event?.after).toMatchObject({ sourceAssistantId: 'a1', imported: 1 });
+    db.close();
+  });
+
+  it('v5.5 硬约束：提交只建 T2 复核，确认后才写入并 pinned', async () => {
+    const { db, service } = makeService();
+    const memories = createMemoryService({ db, cipher: createWebCipher() });
+    const review = service.requestConstraintChange({
+      assistantId: 'a1',
+      content: '用户对花生过敏',
+      subjectKey: 'allergy:peanut',
+    });
+    expect(review.action).toBe('constraint');
+    expect(review.status).toBe('pending');
+    expect(review.path).toBeNull();
+    expect(memories.list({ kind: 'constraint' })).toHaveLength(0);
+
+    const approved = await service.approveReview(review.id);
+    expect(approved.status).toBe('approved');
+    const created = memories.list({ kind: 'constraint' });
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      content: '用户对花生过敏',
+      pinned: true,
+      status: 'active',
+      scope: 'assistant',
+      assistantId: 'a1',
+      subjectKey: 'allergy:peanut',
+    });
+    db.close();
+  });
+
+  it('v5.5 固定项：只允许当前助手的 active 记忆，确认后切换 pinned', async () => {
+    const { db, service } = makeService();
+    const repo = createMemoryRepository(db);
+    const target = repo.add({
+      kind: 'fact',
+      content: '偏好中文回复',
+      importance: 0.6,
+      scope: 'assistant',
+      assistantId: 'a1',
+    });
+    const other = repo.add({
+      kind: 'fact',
+      content: '其他助手的记忆',
+      importance: 0.6,
+      scope: 'assistant',
+      assistantId: 'a2',
+    });
+    const global = repo.add({ kind: 'fact', content: '全局记忆', importance: 0.5 });
+    expect(() =>
+      service.requestPinnedChange({ assistantId: 'a1', memoryId: other.id, pinned: true }),
+    ).toThrow(/作用域/);
+    expect(() =>
+      service.requestPinnedChange({ assistantId: 'a1', memoryId: global.id, pinned: true }),
+    ).toThrow(/作用域/);
+
+    const review = service.requestPinnedChange({
+      assistantId: 'a1',
+      memoryId: target.id,
+      pinned: true,
+    });
+    expect(review.status).toBe('pending');
+    expect(repo.findById(target.id)?.pinned).toBe(false);
+
+    await service.approveReview(review.id);
+    expect(repo.findById(target.id)?.pinned).toBe(true);
+    expect(repo.list({ kind: 'fact' }).find((item) => item.id === target.id)).toBeTruthy();
+
+    const unpin = service.requestPinnedChange({
+      assistantId: 'a1',
+      memoryId: target.id,
+      pinned: false,
+    });
+    await service.approveReview(unpin.id);
+    expect(repo.findById(target.id)?.pinned).toBe(false);
+    db.close();
+  });
+
+  it('v5.5 T2 拒绝与到期只写审计，不写记忆', async () => {
+    const { db, service } = makeService();
+    const memories = createMemoryService({ db, cipher: createWebCipher() });
+    const rejectedReview = service.requestConstraintChange({
+      assistantId: 'a1',
+      content: '用户不吃香菜',
+    });
+    await service.rejectReview(rejectedReview.id);
+    const expiring = service.requestConstraintChange({
+      assistantId: 'a1',
+      content: '用户以后不用 npm',
+    });
+    const resolved = await service.expireReviews('a1', new Date(Date.now() + 169 * 3600_000));
+    expect(resolved).toBeGreaterThanOrEqual(1);
+    expect(memories.list({ kind: 'constraint' })).toHaveLength(0);
+    const rejected = service
+      .listEvents('a1')
+      .filter((event) => event.action === 'workspace_review_rejected');
+    expect(rejected.length).toBeGreaterThanOrEqual(2);
+    expect(rejected.some((event) => event.after?.kind === 't2-expired')).toBe(true);
     db.close();
   });
 
