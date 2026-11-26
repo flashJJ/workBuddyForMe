@@ -43,6 +43,14 @@ describe('v5.5 memory-service.chain', () => {
       assistantId: 'a1',
       version: 2,
     });
+    repo.add({
+      kind: 'preference',
+      content: '其他助手住在广州',
+      importance: 0.5,
+      subjectKey: 'residence:city',
+      scope: 'assistant',
+      assistantId: 'a2',
+    });
     repo.update(first.id, { status: 'superseded', supersededBy: second.id });
 
     const chain = service.chain(second.id);

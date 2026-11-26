@@ -82,6 +82,10 @@ const MEMORY_AUDIT_ACTIONS: Record<string, MessageKey> = {
   delete: 'memory.stats.action.delete',
   confirm: 'memory.stats.action.confirm',
   refute: 'memory.stats.action.refute',
+  pin: 'memory.pin',
+  unpin: 'memory.unpin',
+  upweight: 'memory.upweight',
+  downweight: 'memory.downweight',
 };
 
 export function memoryAuditActionKey(action: string): MessageKey {

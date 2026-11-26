@@ -57,8 +57,9 @@ export interface MemoryChainEntry {
   createdAt: string;
 }
 
-/** v5.5：对话级待确认候选（只读） */
+/** v5.5：对话级待确认候选（只读；assistantId 由会话归属推导） */
 export interface PendingMemoryConfirmations {
+  assistantId: string;
   rules: MemoryRuleSuggestion[];
   reviews: MemoryReviewNotice[];
 }

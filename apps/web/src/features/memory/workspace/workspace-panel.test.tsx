@@ -68,7 +68,9 @@ const STATS = {
 
 const state = vi.hoisted(() => ({
   putBody: null as unknown,
+  putPath: '',
   reviewBody: null as unknown,
+  reviewPath: '',
 }));
 
 const reviewState: { reviews: unknown[] } = { reviews: [] };
@@ -134,12 +136,16 @@ vi.mock('@/lib/api/client', () => ({
     }
     return null;
   }),
-  apiPut: vi.fn(async (_path: string, body: unknown) => {
+  apiPut: vi.fn(async (path: string, body: unknown) => {
     state.putBody = body;
+    state.putPath = path;
     return { ...PAGE, content: '# 部署 v2', version: 2 };
   }),
   apiPost: vi.fn(async (path: string, body: unknown) => {
-    if (path.includes('/reviews/')) state.reviewBody = body;
+    if (path.includes('/reviews/')) {
+      state.reviewBody = body;
+      state.reviewPath = path;
+    }
     return { ...REVIEW, status: 'approved' };
   }),
   apiDelete: vi.fn(async () => ({})),
@@ -149,7 +155,9 @@ describe('记忆工作区面板（v5.3 M5）', () => {
   beforeEach(() => {
     reviewState.reviews = [REVIEW];
     state.reviewBody = null;
+    state.reviewPath = '';
     state.putBody = null;
+    state.putPath = '';
   });
 
   it('目录、复核与摘要可见，批准复核发送 approved', async () => {
@@ -164,6 +172,8 @@ describe('记忆工作区面板（v5.3 M5）', () => {
     await waitFor(() => {
       expect(state.reviewBody).toEqual({ status: 'approved' });
     });
+    // 复核路由要求显式 assistantId，缺失会 422
+    expect(state.reviewPath).toContain('assistantId=a1');
   });
 
   it('T2 复核展示标识，通过前必须二次确认', async () => {
@@ -238,5 +248,6 @@ describe('记忆工作区面板（v5.3 M5）', () => {
         expectedVersion: 1,
       });
     });
+    expect(state.putPath).toContain('assistantId=a1');
   });
 });
