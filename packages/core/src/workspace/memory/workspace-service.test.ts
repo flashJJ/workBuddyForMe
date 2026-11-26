@@ -127,6 +127,48 @@ describe('memory workspace service', () => {
     db.close();
   });
 
+  it('v5.5：待确认复核按来源会话返回，T2 与其他会话不返回', () => {
+    const { db, service } = makeService();
+    service.correctNote({
+      assistantId: 'a1',
+      path: '/memory/topics/deploy.md',
+      content: '# 部署\n先跑迁移',
+      evidenceMessageIds: ['m1'],
+      confidence: 0.5,
+      sourceConversationId: 'c1',
+    });
+    service.correctNote({
+      assistantId: 'a1',
+      path: '/memory/topics/other.md',
+      content: '# 其他\n内容',
+      evidenceMessageIds: ['m2'],
+      confidence: 0.5,
+      sourceConversationId: 'c2',
+    });
+    for (const name of ['a', 'b', 'c']) {
+      service.write({
+        assistantId: 'a1',
+        path: `/memory/topics/${name}.md`,
+        content: `# ${name}`,
+        actor: 'agent',
+      });
+    }
+    service.requestBulkMerge(
+      'a1',
+      ['/memory/topics/a.md', '/memory/topics/b.md', '/memory/topics/c.md'],
+      '/memory/topics/merged.md',
+    );
+
+    const pending = service.pendingReviewsForConversation('a1', 'c1');
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.action).toBe('correct');
+    expect(pending[0]?.path).toBe('/memory/topics/deploy.md');
+    expect(pending[0]?.summary).toContain('先跑迁移');
+    expect(service.pendingReviewsForConversation('a1', 'c2')).toHaveLength(1);
+    expect(service.pendingReviewsForConversation('a1', 'c3')).toHaveLength(0);
+    db.close();
+  });
+
   it('等待期到期的纠正按置信度自动通过，低置信标记 expired', async () => {
     const { db, service } = makeService();
     createSettingsRepository(db).setJson('app-settings', {
