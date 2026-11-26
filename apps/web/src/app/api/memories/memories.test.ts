@@ -11,6 +11,8 @@ import { GET as getOne, PATCH, DELETE } from './[id]/route';
 import { POST as clearAll } from './clear/route';
 import { GET as listChanges } from './changes/route';
 import { GET as getChain } from './[id]/chain/route';
+import { POST as requestT2 } from './workspace/reviews/route';
+import { POST as resolveReview } from './workspace/reviews/[id]/route';
 
 const jsonRequest = (body: unknown, method = 'POST') =>
   new Request('http://127.0.0.1/x', {
@@ -141,6 +143,68 @@ describe('记忆库管理路由（M4）', () => {
 
     const missing = await getChain(new Request('http://x'), idParams('9999'));
     expect(missing.status).toBe(404);
+  });
+
+  it('v5.5：T2 约束与固定项只建复核，确认后才应用', async () => {
+    const postT2 = (body: unknown) =>
+      requestT2(
+        new Request('http://x?assistantId=a1', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+    const created = await postT2({
+      kind: 'constraint',
+      content: '用户对花生过敏',
+      subjectKey: 'allergy:peanut',
+    });
+    expect(created.status).toBe(201);
+    const review = (await created.json()).data as { id: string; action: string; status: string };
+    expect(review).toMatchObject({ action: 'constraint', status: 'pending' });
+    expect(
+      ((await (await listMemories(new Request('http://x?kind=constraint'))).json()).data as unknown[])
+        .length,
+    ).toBe(0);
+
+    const resolve = (id: string) =>
+      resolveReview(
+        new Request('http://x?assistantId=a1', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ status: 'approved' }),
+        }),
+        idParams(id),
+      );
+    const approved = await resolve(review.id);
+    expect(approved.status).toBe(200);
+    const constraints = (await (
+      await listMemories(new Request('http://x?kind=constraint'))
+    ).json()).data as Array<{ pinned: boolean; subjectKey: string | null }>;
+    expect(constraints).toHaveLength(1);
+    expect(constraints[0]).toMatchObject({ pinned: true, subjectKey: 'allergy:peanut' });
+
+    const repo = createMemoryRepository(db);
+    const target = repo.add({
+      kind: 'fact',
+      content: '偏好中文回复',
+      importance: 0.6,
+      scope: 'assistant',
+      assistantId: 'a1',
+    });
+    const pinnedReview = await postT2({
+      kind: 'pinned',
+      memoryId: target.id,
+      pinned: true,
+    });
+    expect(pinnedReview.status).toBe(201);
+    const pinnedData = (await pinnedReview.json()).data as { id: string };
+    await resolve(pinnedData.id);
+    expect(repo.findById(target.id)?.pinned).toBe(true);
+
+    const globalTarget = repo.add({ kind: 'fact', content: '全局记忆', importance: 0.5 });
+    const rejected = await postT2({ kind: 'pinned', memoryId: globalTarget.id, pinned: true });
+    expect(rejected.status).toBe(422);
   });
 
   it('v5.5：变更追溯聚合 memory 与 workspace，支持过滤与校验', async () => {
