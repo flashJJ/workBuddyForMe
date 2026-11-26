@@ -22,13 +22,27 @@ describe('memory chain repository · v5.5', () => {
       subjectKey: 'residence:city',
       version: 2,
     });
+    repo.add({
+      kind: 'preference',
+      content: '其他助手住在广州',
+      importance: 0.5,
+      scope: 'assistant',
+      assistantId: 'a2',
+      subjectKey: 'residence:city',
+    });
     repo.update(first.id, { status: 'superseded', supersededBy: second.id });
 
-    const chain = repo.listChainBySubjectKey('residence:city');
+    const chain = repo.listChainBySubjectKey('residence:city', {
+      scope: 'assistant',
+      assistantId: 'a1',
+    });
     expect(chain.map((memory) => memory.version)).toEqual([1, 2]);
     expect(chain.map((memory) => memory.status)).toEqual(['superseded', 'active']);
     expect(chain[0]?.supersededBy).toBe(second.id);
-    expect(repo.listChainBySubjectKey('residence:unknown')).toEqual([]);
+    expect(chain.every((memory) => memory.assistantId === 'a1')).toBe(true);
+    expect(
+      repo.listChainBySubjectKey('residence:unknown', { scope: 'assistant', assistantId: 'a1' }),
+    ).toEqual([]);
     db.close();
   });
 });

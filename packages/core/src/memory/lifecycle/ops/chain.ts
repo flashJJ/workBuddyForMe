@@ -8,7 +8,13 @@ export function readMemoryChain(
 ): MemoryChainEntry[] {
   const memory = repo.findById(id);
   if (!memory) return [];
-  const rows = memory.subjectKey ? repo.listChainBySubjectKey(memory.subjectKey) : [memory];
+  const rows = memory.subjectKey
+    ? repo.listChainBySubjectKey(memory.subjectKey, {
+        scope: memory.scope,
+        assistantId: memory.assistantId,
+        conversationId: memory.sourceConversationId,
+      })
+    : [memory];
   return (rows.length > 0 ? rows : [memory]).map(toEntry);
 }
 

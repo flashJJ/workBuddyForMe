@@ -31,7 +31,7 @@ export function MemoryConfirmBar({
 }) {
   const { t } = useI18n();
   const toast = useToast();
-  const [open, setOpen] = React.useState(true);
+  const [open, setOpen] = React.useState(false);
   const { data, refetch } = usePendingMemory(conversationId, streaming);
   const memory = useMemoryMutations();
   const workspace = useWorkspaceMutations();
@@ -55,7 +55,7 @@ export function MemoryConfirmBar({
 
   const resolveReview = async (id: string, status: 'approved' | 'rejected') => {
     try {
-      await workspace.resolveReview.mutateAsync({ id, status });
+      await workspace.resolveReview.mutateAsync({ assistantId: data!.assistantId, id, status });
       await refetch();
     } catch {
       failed();

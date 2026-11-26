@@ -53,9 +53,7 @@ test.describe.serial('v5.5 信得过', () => {
       }),
     );
     const pending = await readData<{ rules: unknown[]; reviews: unknown[] }>(
-      await request.get(
-        `/api/memories/pending?assistantId=${assistantId}&conversationId=${conversation.id}`,
-      ),
+      await request.get(`/api/memories/pending?conversationId=${conversation.id}`),
     );
     expect(pending.rules).toEqual([]);
     expect(pending.reviews).toEqual([]);
@@ -68,9 +66,7 @@ test.describe.serial('v5.5 信得过', () => {
     expect(review).toMatchObject({ action: 'constraint', status: 'pending' });
 
     const after = await readData<{ reviews: unknown[] }>(
-      await request.get(
-        `/api/memories/pending?assistantId=${assistantId}&conversationId=${conversation.id}`,
-      ),
+      await request.get(`/api/memories/pending?conversationId=${conversation.id}`),
     );
     expect(after.reviews).toEqual([]);
   });

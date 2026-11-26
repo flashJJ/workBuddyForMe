@@ -153,7 +153,7 @@ export function useWorkspaceMutations() {
         content: string;
         expectedVersion?: number;
       }) =>
-        apiPut<MemoryWorkspaceNode>(API.memoryWorkspacePage, {
+        apiPut<MemoryWorkspaceNode>(withAssistant(API.memoryWorkspacePage, input.assistantId), {
           path: input.path,
           content: input.content,
           ...(input.expectedVersion ? { expectedVersion: input.expectedVersion } : {}),
@@ -162,22 +162,26 @@ export function useWorkspaceMutations() {
     }),
     restorePage: useMutation({
       mutationFn: (input: { assistantId: string; path: string; version: number }) =>
-        apiPost<MemoryWorkspaceNode>(API.memoryWorkspaceRestore, {
+        apiPost<MemoryWorkspaceNode>(withAssistant(API.memoryWorkspaceRestore, input.assistantId), {
           path: input.path,
           version: input.version,
         }),
       onSuccess: invalidate,
     }),
     resolveReview: useMutation({
-      mutationFn: (input: { id: string; status: 'approved' | 'rejected' }) =>
-        apiPost<MemoryWorkspaceReview>(API.memoryWorkspaceReview(input.id), {
-          status: input.status,
-        }),
+      mutationFn: (input: { assistantId: string; id: string; status: 'approved' | 'rejected' }) =>
+        apiPost<MemoryWorkspaceReview>(
+          withAssistant(API.memoryWorkspaceReview(input.id), input.assistantId),
+          { status: input.status },
+        ),
       onSuccess: invalidate,
     }),
     undo: useMutation({
-      mutationFn: (input: { eventId: string }) =>
-        apiPost<{ ok: boolean; path: string | null }>(API.memoryWorkspaceUndo, input),
+      mutationFn: (input: { assistantId: string; eventId: string }) =>
+        apiPost<{ ok: boolean; path: string | null }>(
+          withAssistant(API.memoryWorkspaceUndo, input.assistantId),
+          { eventId: input.eventId },
+        ),
       onSuccess: invalidate,
     }),
     dream: useMutation({

@@ -29,7 +29,7 @@ export function WorkspaceDigest({ assistantId }: { assistantId: string }) {
 
   const undo = async (event: MemoryWorkspaceEvent) => {
     try {
-      await mutations.undo.mutateAsync({ eventId: event.id });
+      await mutations.undo.mutateAsync({ assistantId, eventId: event.id });
       toast.success(t('memory.workspace.undone'));
     } catch {
       toast.error(t('memory.workspace.undoFailed'));
