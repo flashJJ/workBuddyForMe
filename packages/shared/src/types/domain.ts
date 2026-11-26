@@ -124,8 +124,8 @@ export interface Citation {
   tableCell?: string;
 }
 // v2.6：长期记忆类型迁至 ./memory（domain 重新导出保持公开面不变）
-export { MEMORY_KINDS, MEMORY_STATUSES, MEMORY_RECALL_REASONS } from './memory';
-export type { Memory, MemoryKind, MemoryStatus, MemoryRecallReason, MemoryNotice } from './memory';
+export { MEMORY_KINDS, MEMORY_STATUSES, MEMORY_RECALL_REASONS, MEMORY_VERIFICATION_STATUSES } from './memory';
+export type { Memory, MemoryKind, MemoryStatus, MemoryRecallReason, MemoryNotice, MemoryVerificationStatus, MemoryEvidence } from './memory';
 export interface Message {
   id: string;
   conversationId: string;
@@ -277,7 +277,7 @@ export interface AppSettings
   /** v5.2：工具宿主沙箱策略（缺省 sandbox；服务端读取时钳制） */
   sandboxSettings?: import('../schemas/flow/sandbox').SandboxSettings;  /** v2.17：联网搜索（缺省关闭；仅影响 web_search 工具） */ searchSettings?: SearchSettings;
   /** v2.28：记忆审计保留期（30/90/180；0=永久；缺省 90） */ memoryEventRetentionDays?: number;
-  /** v5.3：记忆工作区开关/dreaming/信任/预算（缺省由 core 读常量） */ memoryWorkspaceEnabled?: boolean; memoryWorkspaceDreamingEnabled?: boolean; memoryWorkspaceAutoApproveT1?: boolean; memoryWorkspaceT1ReviewHours?: number; memoryWorkspaceDailyTokenBudget?: number; memoryWorkspaceDashboardMaxTokens?: number; memoryWorkspaceRecallMaxTokens?: number;
+  /** v5.3：记忆工作区开关/dreaming/信任/预算（缺省由 core 读常量） */ memoryWorkspaceEnabled?: boolean; memoryWorkspaceDreamingEnabled?: boolean; memoryWorkspaceAutoApproveT1?: boolean; memoryWorkspaceT1ReviewHours?: number; memoryWorkspaceDailyTokenBudget?: number; memoryWorkspaceDashboardMaxTokens?: number; memoryWorkspaceRecallMaxTokens?: number; memoryWorkspaceMaxFileBytes?: number; memoryWorkspaceMaxTotalBytes?: number; memoryWorkspaceMaxFiles?: number; memoryWorkspaceRevisionRetention?: number;
   /** v4.4 M1：背景与壁纸（main/stage/pet 三作用域；主窗口含聊天/整屏互斥模式） */ background?: import('../schemas/media/background').BackgroundSettingsUpdate;
 }
 /** v1.8 M4：音色收藏条目（形状随 settings 持久化） */

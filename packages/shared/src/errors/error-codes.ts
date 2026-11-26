@@ -93,6 +93,8 @@ export const ERROR_CODES = {
   WORKSPACE_CROSS_ASSISTANT: 403,
   /** v5.3：工作区 dreaming 正在运行 */
   WORKSPACE_DREAM_BUSY: 409,
+  /** v5.4：对非规则记忆调用验证接口 */
+  MEMORY_VERIFICATION_UNSUPPORTED: 422,
   INTERNAL_ERROR: 500,
 } as const;
 

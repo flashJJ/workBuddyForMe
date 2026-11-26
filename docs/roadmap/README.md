@@ -24,9 +24,10 @@
 
 ## 当前状态
 
-- 最新发布：v5.2.0「会隔离」（2026-11-25，tag `v5.2.0`，只推工蜂、不构建安装包）。
-- 当前版本：v5.3「会记事」（✅ 已发布，2026-11-26）——受控自由记忆工作区；方案见 [docs/plan/v5.3](../plan/v5.3/README.md)，来源方案见 [`scheduled/v5.3-01`](./scheduled/v5.3-01-memory-workspace.md)。
-- 数据库：`LATEST_SCHEMA_VERSION = 58`（v5.1 迁移 v058）；v5.2 零迁移，旧库直接可用。
+- 最新发布：v5.4.0「记得准」（2026-11-26，tag `v5.4.0`，只推工蜂、不构建安装包）。
+- 当前版本：v5.4「记得准」（✅ 已发布，2026-11-26）——规则与证据、任务级记忆评测、工作区收口；方案见 [docs/plan/v5.4](../plan/v5.4/README.md)，来源方案见 [`scheduled/v5.4-01`](./scheduled/v5.4-01-memory-polish.md)。
+- 下一版本：待定。
+- 数据库：`LATEST_SCHEMA_VERSION = 60`（v5.4 迁移 v060）；旧库自动升级，旧备份恢复补默认值。
 - 发布节奏：v4.24 起小版本密集发布，安装包只在里程碑大版本归档，普通小版本只推工蜂。
 
 ## 版本索引
@@ -122,8 +123,16 @@
 | v5.1 | 会设防：目录边界、危险动作快照与按运行回滚 | ✅ 已发布 | 2026-11-24 | [选题](../plan/v5.1/README.md) · [规格](../plan/v5.1/spec.md) · [契约](../plan/v5.1/contracts.md) · [任务](../plan/v5.1/tasks.md) · [总结](../plan/v5.1/version-summary.md) | [发行说明](./v5.1.0-release-notes.md) | [博客](../../blog/v5.1/) | `v5.1.0` |
 | v5.2 | 会隔离：CLI 子代理与 PowerShell 的工具宿主沙箱 | ✅ 已发布 | 2026-11-25 | [选题](../plan/v5.2/README.md) · [规格](../plan/v5.2/spec.md) · [契约](../plan/v5.2/contracts.md) · [任务](../plan/v5.2/tasks.md) · [总结](../plan/v5.2/version-summary.md) | [发行说明](./v5.2.0-release-notes.md) | [博客](../../blog/v5.2/) | `v5.2.0` |
 | v5.3 | 会记事：受控自由记忆工作区 | ✅ 已发布 | 2026-11-26 | [选题](../plan/v5.3/README.md) · [规格](../plan/v5.3/spec.md) · [契约](../plan/v5.3/contracts.md) · [任务](../plan/v5.3/tasks.md) · [总结](../plan/v5.3/version-summary.md) | [发行说明](./v5.3.0-release-notes.md) | [博客](../../blog/v5.3/) | `v5.3.0` |
+| v5.4 | 记得准：规则与证据、任务级记忆评测、工作区收口 | ✅ 已发布 | 2026-11-26 | [选题](../plan/v5.4/README.md) · [规格](../plan/v5.4/spec.md) · [契约](../plan/v5.4/contracts.md) · [任务](../plan/v5.4/tasks.md) · [总结](../plan/v5.4/version-summary.md) | [发行说明](./v5.4.0-release-notes.md) | [博客](../../blog/v5.4/) | `v5.4.0` |
 
 ## 已发布记录（按版本倒序）
+
+### v5.4 记得准：规则与证据、任务级记忆评测、工作区收口
+
+- 交付：`rule` 记忆与验证三列（迁移 v060，`LATEST_SCHEMA_VERSION` 59 → 60）；未验证规则不进入系统提示；T2 批量合并/跨助手导入（永不自动、到期拒绝）；工作区逐行 diff、四档可配限额、版本/事件真实裁剪、Markdown 单文件/zip 导入；任务级记忆评测脚本与 mock 基线。
+- 变更：召回只注入 confirmed 规则并记录 trace；`MemoryWorkspaceReviewAction` 增加 `import`；`memories.json` 携带验证三列；手工创建接口支持可选 `subjectKey`。
+- 验证：`pnpm check` 全绿、`pnpm selftest` 全绿、定向 E2E 4/4；迁移/备份回归通过；任务级评测对照 0% / 基线 100%，PASS。
+- 链接：[方案](../plan/v5.4/README.md) · [总结](../plan/v5.4/version-summary.md) · [发行说明](./v5.4.0-release-notes.md) · [博客](../../blog/v5.4/) 4 篇
 
 ### v5.3 会记事：受控自由记忆工作区
 

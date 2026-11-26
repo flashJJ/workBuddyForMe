@@ -10,79 +10,14 @@ import {
   useAssistants,
   useWorkspaceMutations,
 } from '@/lib/hooks/assistant';
-import { useSettings, useUpdateSettings } from '@/lib/hooks/provider';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { WorkspaceTree } from './workspace-tree';
+import { WorkspaceSettingsCard } from './workspace-settings-card';
 import { WorkspaceEditor } from './workspace-editor';
 import { WorkspaceReviews } from './workspace-reviews';
 import { WorkspaceDigest } from './workspace-digest';
-
-/** v5.3：工作区开关与信任分级设置 */
-function WorkspaceSettingsCard() {
-  const { t } = useI18n();
-  const toast = useToast();
-  const { data: settings } = useSettings();
-  const update = useUpdateSettings();
-  const save = async (body: Record<string, boolean | number>) => {
-    try {
-      await update.mutateAsync(body);
-    } catch {
-      toast.error(t('memory.workspace.settingsSaveFailed'));
-    }
-  };
-  if (!settings) return null;
-  return (
-    <div className="space-y-2 rounded-lg border bg-muted/20 p-3" data-testid="workspace-settings">
-      <h3 className="text-sm font-medium">{t('memory.workspace.settingsTitle')}</h3>
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={settings.memoryWorkspaceEnabled !== false}
-          onChange={(event) =>
-            void save({ memoryWorkspaceEnabled: event.target.checked })
-          }
-        />
-        {t('memory.workspace.settingsEnabled')}
-      </label>
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={settings.memoryWorkspaceDreamingEnabled !== false}
-          onChange={(event) =>
-            void save({ memoryWorkspaceDreamingEnabled: event.target.checked })
-          }
-        />
-        {t('memory.workspace.settingsDreaming')}
-      </label>
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={settings.memoryWorkspaceAutoApproveT1 !== false}
-          onChange={(event) =>
-            void save({ memoryWorkspaceAutoApproveT1: event.target.checked })
-          }
-        />
-        {t('memory.workspace.settingsAutoApprove')}
-      </label>
-      <label className="flex items-center gap-2 text-xs">
-        <span>{t('memory.workspace.settingsReviewHours')}</span>
-        <input
-          type="number"
-          min={0}
-          max={168}
-          className="h-7 w-20 rounded border bg-ui-control px-1"
-          value={settings.memoryWorkspaceT1ReviewHours ?? 24}
-          onChange={(event) => {
-            const hours = Number.parseInt(event.target.value, 10);
-            if (Number.isFinite(hours) && hours >= 0 && hours <= 168) {
-              void save({ memoryWorkspaceT1ReviewHours: hours });
-            }
-          }}
-        />
-      </label>
-    </div>
-  );
-}
+import { WorkspaceT2Dialog } from './workspace-t2-dialog';
+import { WorkspaceImportDialog } from './workspace-import-dialog';
 
 /** v5.3 设置页：虚拟记忆工作区（目录/编辑/复核/摘要/撤销/导出） */
 export function WorkspacePanel() {
@@ -92,6 +27,8 @@ export function WorkspacePanel() {
   const mutations = useWorkspaceMutations();
   const [assistantId, setAssistantId] = React.useState<string | null>(null);
   const [path, setPath] = React.useState<string | null>(null);
+  const [t2Mode, setT2Mode] = React.useState<'bulk' | 'import' | null>(null);
+  const [importOpen, setImportOpen] = React.useState(false);
   // 查询态在 SSR 与客户端首帧不一致，据此切结构会水合失配
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
@@ -153,9 +90,36 @@ export function WorkspacePanel() {
             size="sm"
             variant="outline"
             disabled={!assistantId}
+            onClick={() => setImportOpen(true)}
+          >
+            {t('memory.workspace.import')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!assistantId}
             onClick={() => void runExport()}
           >
             {t('memory.workspace.export')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!assistantId}
+            onClick={() => setT2Mode('bulk')}
+          >
+            {t('memory.workspace.bulkMerge')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!assistantId || (assistants?.length ?? 0) < 2}
+            onClick={() => setT2Mode('import')}
+          >
+            {t('memory.workspace.crossImport')}
           </Button>
         </div>
       </div>
@@ -199,6 +163,20 @@ export function WorkspacePanel() {
             <WorkspaceReviews assistantId={assistantId} />
             <WorkspaceDigest assistantId={assistantId} />
           </div>
+          <WorkspaceT2Dialog
+            mode={t2Mode ?? 'bulk'}
+            open={t2Mode !== null}
+            onOpenChange={(open) => {
+              if (!open) setT2Mode(null);
+            }}
+            assistantId={assistantId}
+            assistants={assistants ?? []}
+          />
+          <WorkspaceImportDialog
+            assistantId={assistantId}
+            open={importOpen}
+            onOpenChange={setImportOpen}
+          />
         </>
       )}
     </section>

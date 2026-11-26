@@ -8,3 +8,5 @@ export * from './workspace-settings';
 export * from './workspace-dream';
 export * from './workspace-review-actions';
 export * from './workspace-ops-actions';
+export * from './io/workspace-import';
+export * from './io/workspace-diff';

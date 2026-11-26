@@ -182,6 +182,17 @@ export function ensureServerScheduler(services: ServiceContainer): void {
   ensureMemoryConsolidate(services, holder);
   ensureMemoryWorkspaceDream(services, holder);
   ensureMemoryWorkspaceReviews(services, holder);
+  // v5.4：启动时裁剪工作区版本与事件；失败只告警
+  const retentionBoot = setTimeout(() => {
+    try {
+      for (const assistant of services.assistants.list()) {
+        services.memoryWorkspace.pruneRetention(assistant.id);
+      }
+    } catch (error) {
+      console.warn('[memory] 工作区保留裁剪失败', error);
+    }
+  }, 0);
+  (retentionBoot as { unref?: () => void }).unref?.();
 }
 
 /**

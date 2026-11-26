@@ -37,6 +37,8 @@ export const knowledgeApi = {
   storageTrashPurge: '/api/storage/trash/purge',
   memories: '/api/memories',
   memory: (id: string) => `/api/memories/${id}`,
+  /** v5.4：规则确认/反驳 */
+  memoryVerify: (id: string) => `/api/memories/${id}/verify`,
   memoryClear: '/api/memories/clear',
   /** v2.28：记忆线上计数（设置页统计卡） */
   memoryStats: '/api/memories/stats',
@@ -54,6 +56,12 @@ export const knowledgeApi = {
   memoryWorkspaceReviews: '/api/memories/workspace/reviews',
   memoryWorkspaceEvents: '/api/memories/workspace/events',
   memoryWorkspaceReview: (id: string) => `/api/memories/workspace/reviews/${id}`,
+  /** v5.4 T2：批量合并与跨助手导入（只建复核项） */
+  memoryWorkspaceBulkMerge: '/api/memories/workspace/bulk-merge',
+  memoryWorkspaceImportCross: '/api/memories/workspace/import-cross',
+  /** v5.4：版本 diff 与 Markdown 导入 */
+  memoryWorkspaceDiff: '/api/memories/workspace/diff',
+  memoryWorkspaceImport: '/api/memories/workspace/import',
   memoryWorkspaceUndo: '/api/memories/workspace/undo',
   memoryWorkspaceExport: '/api/memories/workspace/export',
 } as const;

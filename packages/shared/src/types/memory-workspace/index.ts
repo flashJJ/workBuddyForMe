@@ -33,7 +33,13 @@ export const MEMORY_WORKSPACE_ACTIONS = [
 ] as const;
 export type MemoryWorkspaceAction = (typeof MEMORY_WORKSPACE_ACTIONS)[number];
 
-export type MemoryWorkspaceReviewAction = 'delete' | 'promote' | 'correct' | 'bulk';
+export type MemoryWorkspaceReviewAction =
+  | 'delete'
+  | 'promote'
+  | 'correct'
+  | 'bulk'
+  | 'import'
+  | 'refute';
 
 export interface MemoryWorkspaceNode {
   id: string;
@@ -101,6 +107,20 @@ export interface MemoryWorkspaceSearchHit {
   snippet: string;
   score: number;
   updatedAt: string;
+}
+
+/** v5.4：单页版本 diff（后端计算，前端只渲染） */
+export interface MemoryWorkspaceDiffLine {
+  type: 'add' | 'del' | 'context';
+  text: string;
+}
+
+export interface MemoryWorkspaceDiff {
+  path: string;
+  fromVersion: number;
+  toVersion: number;
+  lines: MemoryWorkspaceDiffLine[];
+  truncated: boolean;
 }
 
 export interface MemoryWorkspaceTreeEntry {

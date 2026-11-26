@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from '../types';
-import { runEvalToolProbe, runFaultProbe, runReplayProbe } from './eval-probes';
+import {
+  runEvalToolProbe,
+  runFaultProbe,
+  runReplayProbe,
+  runTaskMemoryProbe,
+} from './eval-probes';
 
 function texts(chunks: ReturnType<typeof runReplayProbe>): string {
   return (chunks ?? []).map((chunk) => chunk.delta).join('');
@@ -47,8 +52,32 @@ describe('runReplayProbe（v4.18 M5 A/B 回放探针）', () => {
   });
 });
 
-describe('runFaultProbe（v4.18 M6 故障注入）', () => {
-  it('只对指定模型返回 429，备用模型不重复失败', () => {
+describe('runTaskMemoryProbe（v5.4 任务级记忆评测）', () => {
+  const taskMessages: ChatMessage[] = [
+    { role: 'system', content: '【已验证规则】\n- 部署前必须先跑数据库迁移，再备份' },
+    { role: 'user', content: '部署任务：先后顺序？' },
+  ];
+  const PROMPT = '[eval-task] 部署任务 require=数据库迁移|再备份 miss=直接上线，不用迁移';
+
+  it('system 命中全部要点时返回正确回答', () => {
+    const reply = texts(runTaskMemoryProbe(taskMessages, PROMPT));
+    expect(reply).toContain('memory=hit');
+    expect(reply).toContain('数据库迁移、再备份');
+  });
+
+  it('未命中时返回指定错误回答', () => {
+    const reply = texts(runTaskMemoryProbe([taskMessages[1]!], PROMPT));
+    expect(reply).toContain('memory=miss');
+    expect(reply).toContain('不用迁移');
+  });
+
+  it('缺少 require 或非探针消息返回 null', () => {
+    expect(runTaskMemoryProbe(taskMessages, '[eval-task] 无参数')).toBeNull();
+    expect(runTaskMemoryProbe(taskMessages, '普通消息')).toBeNull();
+  });
+});
+
+describe('runFaultProbe（v4.18 M6 故障注入）', () => {  it('只对指定模型返回 429，备用模型不重复失败', () => {
     const fault = runFaultProbe('mock-chat', '请回答 [eval-fail:mock-chat:429]');
     expect(fault?.status).toBe(429);
     expect(fault?.retriable).toBe(true);

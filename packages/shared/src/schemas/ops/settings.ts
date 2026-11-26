@@ -236,6 +236,11 @@ export const settingsUpdateSchema = z.object({
   memoryWorkspaceDailyTokenBudget: z.number().int().min(1000).max(200_000).optional(),
   memoryWorkspaceDashboardMaxTokens: z.number().int().min(100).max(1000).optional(),
   memoryWorkspaceRecallMaxTokens: z.number().int().min(100).max(1000).optional(),
+  // v5.4：工作区限额与版本保留（缺省由 core 读常量）
+  memoryWorkspaceMaxFileBytes: z.number().int().min(4096).max(262144).optional(),
+  memoryWorkspaceMaxTotalBytes: z.number().int().min(65536).max(8388608).optional(),
+  memoryWorkspaceMaxFiles: z.number().int().min(20).max(1000).optional(),
+  memoryWorkspaceRevisionRetention: z.number().int().min(10).max(200).optional(),
   // v2.21 分支四项上限（缺省由 core 读 BRANCH_LIMITS；范围见 BRANCH_LIMIT_RANGES）
   branchMaxConcurrent: z
     .number()

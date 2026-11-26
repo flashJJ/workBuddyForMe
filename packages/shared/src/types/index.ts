@@ -5,6 +5,7 @@ export {
   MEMORY_RECALL_REASONS,
   MEMORY_SCOPES,
   MEMORY_SOURCES,
+  MEMORY_VERIFICATION_STATUSES,
 } from './memory';
 export type {
   Memory,
@@ -13,6 +14,8 @@ export type {
   MemoryRecallReason,
   MemoryScope,
   MemorySource,
+  MemoryVerificationStatus,
+  MemoryEvidence,
 } from './memory';
 export {
   MEMORY_WORKSPACE_ACTORS,
@@ -34,6 +37,8 @@ export type {
   MemoryWorkspaceEvent,
   MemoryWorkspaceReview,
   MemoryWorkspaceSearchHit,
+  MemoryWorkspaceDiffLine,
+  MemoryWorkspaceDiff,
   MemoryWorkspaceTreeEntry,
   MemoryWorkspaceWriteInput,
   MemoryWorkspaceAppendInput,

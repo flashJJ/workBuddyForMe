@@ -8,9 +8,7 @@ import type {
   MemoryWorkspaceAppendInput,
 } from '@wbfm/shared/types';
 import {
-  MEMORY_WORKSPACE_MAX_FILE_BYTES,
-  MEMORY_WORKSPACE_MAX_FILES,
-  MEMORY_WORKSPACE_MAX_TOTAL_BYTES,
+  MEMORY_WORKSPACE_EVENT_RETENTION,
   MEMORY_WORKSPACE_RECALL_MAX_ITEMS,
 } from '@wbfm/shared/constants';
 import { createMemoryWorkspaceRepository, type MemoryWorkspaceRepository } from '@wbfm/database';
@@ -25,6 +23,10 @@ import {
 } from './workspace-path';
 import { buildDashboardBlock, buildRecallBlock } from './workspace-render';
 import { createWorkspaceReviewActions } from './workspace-review-actions';
+import { createWorkspaceT2Reviews } from './review/workspace-t2-review';
+import { createWorkspaceIoActions } from './io/workspace-io-actions';
+import { pruneNodeRevisions } from './io/workspace-retention';
+import { assertWorkspaceLimits } from './io/workspace-write-limits';
 import { createWorkspaceOpsActions } from './workspace-ops-actions';
 import { readMemoryWorkspaceSettings } from './workspace-settings';
 
@@ -77,45 +79,38 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
   function write(input: MemoryWorkspaceWriteInput): MemoryWorkspaceNode {
     const path = parseWorkspacePath(input.path);
     ensureWorkspace(input.assistantId);
-    const bytes = Buffer.byteLength(input.content, 'utf8');
-    if (bytes > MEMORY_WORKSPACE_MAX_FILE_BYTES) {
-      throw new ApiError('WORKSPACE_LIMIT_EXCEEDED', '单个工作区文件超过 64KB 上限');
-    }
-    const existing = repo.findNode(input.assistantId, path);
-    if (!existing) {
-      const count = repo.countNodes(input.assistantId);
-      if (count >= MEMORY_WORKSPACE_MAX_FILES) {
-        throw new ApiError('WORKSPACE_LIMIT_EXCEEDED', '工作区文件数已达上限');
-      }
-      if (repo.totalBytes(input.assistantId) + bytes > MEMORY_WORKSPACE_MAX_TOTAL_BYTES) {
-        throw new ApiError('WORKSPACE_LIMIT_EXCEEDED', '工作区总体积已达上限');
-      }
-      return repo.createNode({
-        assistantId: input.assistantId,
-        path,
-        title: deriveWorkspaceTitle(input.content, path),
-        kind: deriveWorkspaceKind(path),
-        content: input.content,
-        contentHash: hashWorkspaceContent(input.content),
-        actor: input.actor,
-        runId: input.runId,
-      });
-    }
-    const delta = bytes - Buffer.byteLength(existing.content, 'utf8');
-    if (repo.totalBytes(input.assistantId) + delta > MEMORY_WORKSPACE_MAX_TOTAL_BYTES) {
-      throw new ApiError('WORKSPACE_LIMIT_EXCEEDED', '工作区总体积已达上限');
-    }
-    const updated = repo.updateNode({
-      assistantId: input.assistantId,
-      path,
-      content: input.content,
-      contentHash: hashWorkspaceContent(input.content),
-      expectedVersion: input.expectedVersion,
-      actor: input.actor,
-      runId: input.runId,
+    // v5.4：限额每次读取设置，修改后立即生效
+    const settings = readMemoryWorkspaceSettings(deps);
+    const existing = assertWorkspaceLimits(repo, input.assistantId, path, input.content, {
+      maxFileBytes: settings.maxFileBytes,
+      maxTotalBytes: settings.maxTotalBytes,
+      maxFiles: settings.maxFiles,
     });
-    if (!updated) throw new ApiError('WORKSPACE_NOT_FOUND', `工作区页面不存在：${path}`);
-    return updated;
+    const node = existing
+      ? repo.updateNode({
+          assistantId: input.assistantId,
+          path,
+          content: input.content,
+          contentHash: hashWorkspaceContent(input.content),
+          expectedVersion: input.expectedVersion,
+          actor: input.actor,
+          runId: input.runId,
+        })
+      : repo.createNode({
+          assistantId: input.assistantId,
+          path,
+          title: deriveWorkspaceTitle(input.content, path),
+          kind: deriveWorkspaceKind(path),
+          content: input.content,
+          contentHash: hashWorkspaceContent(input.content),
+          actor: input.actor,
+          runId: input.runId,
+        });
+    if (!node) throw new ApiError('WORKSPACE_NOT_FOUND', `工作区页面不存在：${path}`);
+    // v5.4：写入触发版本保留与事件保留裁剪
+    pruneNodeRevisions(repo, String(node.id), settings.revisionRetention);
+    repo.pruneEvents(input.assistantId, MEMORY_WORKSPACE_EVENT_RETENTION);
+    return node;
   }
 
   function append(input: MemoryWorkspaceAppendInput): MemoryWorkspaceNode {
@@ -146,7 +141,9 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
     if (isReservedWorkspacePath(path)) {
       throw new ApiError('WORKSPACE_PATH_INVALID', '仪表盘与 wiki 目录不可删除');
     }
-    return repo.archiveNode(assistantId, path, actor);
+    const deleted = repo.archiveNode(assistantId, path, actor);
+    if (deleted) repo.pruneEvents(assistantId, MEMORY_WORKSPACE_EVENT_RETENTION);
+    return deleted;
   }
 
   function restore(
@@ -206,13 +203,38 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
     return { items, ...rendered };
   }
 
+  /** v5.4：跨助手复制页面（走 write，路径/版本/审计全部生效） */
+  function copyPages(
+    sourceAssistantId: string,
+    targetAssistantId: string,
+    paths: string[],
+  ): number {
+    let copied = 0;
+    for (const path of paths) {
+      const node = read(sourceAssistantId, path);
+      if (!node) continue;
+      write({ assistantId: targetAssistantId, path, content: node.content, actor: 'user' });
+      copied += 1;
+    }
+    return copied;
+  }
+
+  function t2Actions() {
+    return createWorkspaceT2Reviews(repo, {
+      read,
+      write,
+      deletePage: (assistantId, path) => deletePage(assistantId, path, 'user'),
+      copyPages,
+    });
+  }
+
   // 复核动作按调用读取设置，避免容器单例把设置快照固化到进程生命周期
   function reviewActions(): ReviewActions {
     const settings = readMemoryWorkspaceSettings(deps);
     return createWorkspaceReviewActions(deps, repo, { write }, {
       autoApproveT1: settings.autoApproveT1,
       t1ReviewHours: settings.t1ReviewHours,
-    });
+    }, t2Actions());
   }
 
   const reviewApi = {
@@ -220,6 +242,13 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
       reviewActions().correctNote(input),
     promoteFact: (input: Parameters<ReviewActions['promoteFact']>[0]) =>
       reviewActions().promoteFact(input),
+    requestRuleRefute: (input: Parameters<ReviewActions['requestRuleRefute']>[0]) =>
+      reviewActions().requestRuleRefute(input),
+    /** v5.4 T2：只创建复核项，不落盘 */
+    requestBulkMerge: (assistantId: string, paths: string[], targetPath: string) =>
+      t2Actions().requestBulkMerge(assistantId, paths, targetPath),
+    requestCrossImport: (assistantId: string, sourceAssistantId: string, paths: string[]) =>
+      t2Actions().requestCrossImport(assistantId, sourceAssistantId, paths),
     listReviews: (assistantId: string) => reviewActions().listReviews(assistantId),
     approveReview: (id: string, actor?: MemoryWorkspaceActor) =>
       reviewActions().approveReview(id, actor),
@@ -232,6 +261,7 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
   };
 
   const ops = createWorkspaceOpsActions(deps, repo, { write });
+  const io = createWorkspaceIoActions(deps, repo, { write });
 
   return {
     ensureWorkspace,
@@ -248,6 +278,7 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
     recall,
     ...reviewApi,
     ...ops,
+    ...io,
   };
 }
 

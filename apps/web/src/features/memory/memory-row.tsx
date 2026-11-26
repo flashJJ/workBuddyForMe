@@ -9,6 +9,8 @@ import {
   MEMORY_KIND_BADGE,
   MEMORY_KIND_LABELS,
   MEMORY_STATUS_LABELS,
+  MEMORY_VERIFICATION_BADGE,
+  MEMORY_VERIFICATION_LABELS,
   formatMemoryDate,
   memorySourceHref,
 } from './memory-labels';
@@ -21,6 +23,7 @@ export function MemoryRow({
   onPin,
   onWeight,
   onMerge,
+  onVerify,
   deleting,
   busy,
 }: {
@@ -30,6 +33,8 @@ export function MemoryRow({
   onPin: () => void;
   onWeight: (direction: 'up' | 'down') => void;
   onMerge: () => void;
+  /** v5.4：规则确认/反驳 */
+  onVerify: (status: 'confirmed' | 'refuted') => void;
   deleting: boolean;
   busy: boolean;
 }) {
@@ -48,6 +53,14 @@ export function MemoryRow({
           </Badge>
           {memory.status !== 'active' && (
             <Badge variant="outline">{t(MEMORY_STATUS_LABELS[memory.status])}</Badge>
+          )}
+          {memory.kind === 'rule' && (
+            <Badge
+              variant={MEMORY_VERIFICATION_BADGE[memory.verificationStatus]}
+              data-testid="memory-verification-badge"
+            >
+              {t(MEMORY_VERIFICATION_LABELS[memory.verificationStatus])}
+            </Badge>
           )}
           {memory.pinned && <Badge variant="warning">{t('memory.pinned')}</Badge>}
           <span className="text-xs text-muted-foreground">
@@ -131,6 +144,33 @@ export function MemoryRow({
           >
             {t('memory.merge')}
           </Button>
+          {/* v5.4：规则验证——确认后进入系统提示，反驳后停止召回 */}
+          {memory.kind === 'rule' && memory.verificationStatus !== 'confirmed' && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              data-testid="memory-confirm"
+              disabled={busy}
+              onClick={() => onVerify('confirmed')}
+            >
+              {t('memory.verifyConfirm')}
+            </Button>
+          )}
+          {memory.kind === 'rule' && memory.verificationStatus !== 'refuted' && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              data-testid="memory-refute"
+              disabled={busy}
+              onClick={() => onVerify('refuted')}
+            >
+              {t('memory.verifyRefute')}
+            </Button>
+          )}
         </div>
       </div>
       <div className="flex shrink-0 gap-1">

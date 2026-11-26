@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/test/render';
 import { WorkspacePanel } from './workspace-panel';
 
@@ -71,6 +71,8 @@ const state = vi.hoisted(() => ({
   reviewBody: null as unknown,
 }));
 
+const reviewState: { reviews: unknown[] } = { reviews: [] };
+
 /** 网络层走 API client 桩：门禁禁止新增 fetch stub，相对路径在 Node fetch 下也无法直连 */
 vi.mock('@/lib/api/client', () => ({
   ApiClientError: class extends Error {},
@@ -102,7 +104,9 @@ vi.mock('@/lib/api/client', () => ({
         },
       ];
     }
-    if (path.startsWith('/api/memories/workspace/reviews')) return [REVIEW];
+    if (path.startsWith('/api/memories/workspace/reviews')) {
+      return reviewState.reviews.length > 0 ? reviewState.reviews : [REVIEW];
+    }
     if (path.startsWith('/api/memories/workspace/digest')) {
       return {
         assistantId: 'a1',
@@ -142,6 +146,12 @@ vi.mock('@/lib/api/client', () => ({
 }));
 
 describe('记忆工作区面板（v5.3 M5）', () => {
+  beforeEach(() => {
+    reviewState.reviews = [REVIEW];
+    state.reviewBody = null;
+    state.putBody = null;
+  });
+
   it('目录、复核与摘要可见，批准复核发送 approved', async () => {
     renderWithProviders(<WorkspacePanel />);
 
@@ -154,6 +164,38 @@ describe('记忆工作区面板（v5.3 M5）', () => {
     await waitFor(() => {
       expect(state.reviewBody).toEqual({ status: 'approved' });
     });
+  });
+
+  it('T2 复核展示标识，通过前必须二次确认', async () => {
+    reviewState.reviews = [
+      {
+        ...REVIEW,
+        action: 'bulk',
+        path: '/memory/topics/merged.md',
+        payload: {
+          paths: ['/memory/topics/a.md', '/memory/topics/b.md', '/memory/topics/c.md'],
+          targetPath: '/memory/topics/merged.md',
+        },
+      },
+    ];
+    renderWithProviders(<WorkspacePanel />);
+
+    expect(await screen.findByTestId('workspace-review-t2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '通过' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('确认高风险操作');
+    expect(state.reviewBody).toBeNull();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '通过' }));
+    await waitFor(() => expect(state.reviewBody).toEqual({ status: 'approved' }));
+  });
+
+  it('批量合并入口打开对话框并提示至少 3 页', async () => {
+    renderWithProviders(<WorkspacePanel />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '批量合并' }));
+    expect(await screen.findByText('批量合并页面')).toBeInTheDocument();
+    expect(screen.getByText('至少选择 3 个页面')).toBeInTheDocument();
   });
 
   it('选择页面后可编辑并保存，PUT 携带 expectedVersion', async () => {

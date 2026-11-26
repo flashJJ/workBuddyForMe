@@ -44,8 +44,15 @@ export const dreamActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('promote_fact'),
     content: z.string().min(1).max(500),
-    kind: z.enum(['fact', 'preference']).default('fact'),
+    kind: z.enum(['fact', 'preference', 'rule']).default('fact'),
     ...evidenceSchema,
+    reason: z.string().max(200).default(''),
+  }),
+  z.object({
+    action: z.literal('refute_rule'),
+    ruleId: z.string().min(1).max(64),
+    evidenceMessageIds: z.array(z.string()).min(1).max(5),
+    confidence: z.number().min(0).max(1),
     reason: z.string().max(200).default(''),
   }),
 ]);
@@ -124,6 +131,17 @@ export async function applyDreamAction(
     });
     if (result.applied) summary.factsPromoted += 1;
     else summary.pendingReviews += 1;
+    return;
+  }
+  if (action.action === 'refute_rule') {
+    // v5.4：规则反驳永不自动生效，只创建 T1 复核项
+    workspace.requestRuleRefute({
+      assistantId,
+      memoryId: action.ruleId,
+      evidenceMessageIds: action.evidenceMessageIds,
+      confidence: action.confidence,
+    });
+    summary.pendingReviews += 1;
     return;
   }
   // merge_pages：合并正文到目标，再归档来源（保留版本，不物理删除）

@@ -141,6 +141,21 @@ function StatsBody({
     { key: 'active', label: t('memory.stats.active'), value: formatNumber(stats.active, locale) },
     { key: 'archived', label: t('memory.stats.archived'), value: formatNumber(stats.archived, locale) },
     {
+      key: 'ruleTotal',
+      label: t('memory.stats.ruleTotal'),
+      value: formatNumber(stats.ruleTotal ?? 0, locale),
+    },
+    {
+      key: 'ruleVerified',
+      label: t('memory.stats.ruleVerified'),
+      value: formatNumber(stats.ruleVerified ?? 0, locale),
+    },
+    {
+      key: 'ruleVerificationRate',
+      label: t('memory.stats.ruleVerificationRate'),
+      value: formatStatsPercent(stats.ruleVerificationRate ?? 0, locale),
+    },
+    {
       key: 'supersededRatio',
       label: t('memory.stats.supersededRatio'),
       value: formatStatsPercent(stats.supersededRatio, locale),

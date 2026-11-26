@@ -1,3 +1,4 @@
+import type { Memory } from '@wbfm/shared/types';
 import type { MemoryRecallBudget, RecalledMemory } from '../memory-service-types';
 import {
   MEMORY_HYBRID_CANDIDATES,
@@ -55,6 +56,11 @@ export interface RecallCollectInput {
   now?: Date;
 }
 
+/** v5.4：未验证/已反驳的规则不参与自动召回（显式搜索与面板列表不受影响） */
+function isInjectable(memory: Memory): boolean {
+  return memory.kind !== 'rule' || memory.verificationStatus === 'confirmed';
+}
+
 export function createMemoryRecall(
   db: DatabaseInstance,
   repo: MemoryRepository,
@@ -95,6 +101,7 @@ export function createMemoryRecall(
     const weights = resolveRecallWeights(vector !== null);
     const scoredAll = repo
       .findActiveByIds(ids, input.scope, nowIso)
+      .filter(isInjectable)
       .map((memory) => {
         const semantic = semanticScores.get(memory.id) ?? 0;
         const lexical = lexicalScores.get(memory.id) ?? 0;
@@ -139,6 +146,7 @@ export function createMemoryRecall(
     const neighborIds = [...neighborScores.keys()].filter((id) => !known.has(id));
     const neighbors = repo
       .findActiveByIds(neighborIds, input.scope, nowIso)
+      .filter(isInjectable)
       .map((memory) => {
         const hit = neighborScores.get(memory.id)!;
         return {
@@ -154,23 +162,25 @@ export function createMemoryRecall(
       (a, b) => b.score - a.score || b.importance - a.importance,
     );
 
-    const pinned = repo.listPinned(input.scope, MEMORY_PINNED_LIMIT, nowIso).map((memory) => ({
-      ...memory,
-      score: Math.max(
-        MEMORY_PINNED_MIN_SCORE,
-        fuseMemoryScore(
-          {
-            semantic: 0,
-            lexical: 0,
-            importance: memory.importance,
-            recency: recencyScore(memory, now),
-            pinned: true,
-          },
-          weights,
+    const pinned = repo.listPinned(input.scope, MEMORY_PINNED_LIMIT, nowIso)
+      .filter(isInjectable)
+      .map((memory) => ({
+        ...memory,
+        score: Math.max(
+          MEMORY_PINNED_MIN_SCORE,
+          fuseMemoryScore(
+            {
+              semantic: 0,
+              lexical: 0,
+              importance: memory.importance,
+              recency: recencyScore(memory, now),
+              pinned: true,
+            },
+            weights,
+          ),
         ),
-      ),
-      reason: 'pinned' as const,
-    }));
+        reason: 'pinned' as const,
+      }));
 
     const final: RecalledMemory[] = [];
     const seen = new Set<string>();

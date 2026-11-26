@@ -4,10 +4,10 @@ import { createDatabase } from '../client';
 import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runner';
 
 describe('v059 虚拟记忆工作区', () => {
-  it('迁移后版本 59，六张表与索引存在', () => {
+  it('迁移后 v060 为最新，v059 六张表与索引存在', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(59);
-    expect(getSchemaVersion(db)).toBe(59);
+    expect(LATEST_SCHEMA_VERSION).toBe(60);
+    expect(getSchemaVersion(db)).toBe(60);
 
     const tables = db
       .prepare(
@@ -43,7 +43,7 @@ describe('v059 虚拟记忆工作区', () => {
     expect(getSchemaVersion(db)).toBe(58);
 
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(59);
+    expect(getSchemaVersion(db)).toBe(60);
     expect(
       (db.prepare('SELECT COUNT(*) AS n FROM memory_workspace_nodes').get() as { n: number }).n,
     ).toBe(0);

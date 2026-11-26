@@ -12,6 +12,8 @@ import { extractToolResult, messageText } from './message-utils';
 
 const EVAL_TOOL_TRIGGER = /^\[eval-tool:([^\s\]]+)](?:\s+(\{[\s\S]*\}))?\s*$/;
 const EVAL_REPLAY_TRIGGER = /^\[eval-replay]\s*(.+)$/;
+/** v5.4：任务级记忆评测探针，形如 `[eval-task] … require=要点A|要点B miss=错误说法` */
+const EVAL_TASK_TRIGGER = /^\[eval-task]\s*(.+)$/;
 /** v4.18 M6：E2E 故障注入，形如 `[eval-fail:mock-chat:429]`，仅对指定 modelId 生效 */
 const EVAL_FAIL_TRIGGER = /\[eval-fail:([^:\]\s]+):(\d{3})]/;
 
@@ -103,6 +105,36 @@ export function runFaultProbe(model: string, userText: string): ProviderError | 
 interface ReplayGroup {
   group: string;
   markers: string[];
+}
+
+/**
+ * `[eval-task]`（v5.4）：按 system 里是否出现 require 要点，返回确定性正确/错误回答。
+ * 只读 system，避免探针自身自证；require 缺失时返回 null 走常规 mock。
+ */
+export function runTaskMemoryProbe(
+  messages: ChatMessage[],
+  userText: string,
+): ChatChunk[] | null {
+  const match = userText.match(EVAL_TASK_TRIGGER);
+  if (!match) return null;
+  const spec = match[1] ?? '';
+  const requirePart = spec.match(/(?:^|\s)require=([^\s]+)/)?.[1];
+  if (!requirePart) return null;
+  const required = requirePart.split('|').filter(Boolean);
+  if (required.length === 0) return null;
+  const miss = spec.match(/(?:^|\s)miss=([^\s]+)/)?.[1] ?? '未命中记忆，按默认流程执行';
+  const systemText = messages
+    .filter((message) => message.role === 'system')
+    .map((message) => messageText(message.content))
+    .join('\n');
+  const hit = required.every((marker) => systemText.includes(marker));
+  const reply = hit
+    ? `memory=hit|eval-task 按记忆执行：${required.join('、')}`
+    : `memory=miss|eval-task ${miss}`;
+  return [
+    { delta: reply },
+    { delta: '', usage: { promptTokens: 20, completionTokens: 8, totalTokens: 28 } },
+  ];
 }
 
 /** 解析 `group=标记|标记;group=…`；格式不完整的分组直接丢弃 */

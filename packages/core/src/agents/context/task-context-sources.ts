@@ -2,7 +2,7 @@ import type { Conversation } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { createConversationService } from '../../services/assistant/conversation-service';
 import { createMemoryService } from '../../memory/memory-service';
-import { formatConstraintBlock, formatMemoryBlock } from '../../memory/turn-memory';
+import { formatConstraintBlock, formatMemoryBlock, formatVerifiedRulesBlock } from '../../memory/turn-memory';
 import { buildConversationFactsBlock } from '../../chat/context/conversation-facts-block';
 import { buildPlanPromptBlock } from '../../work-plan/plan-prompt';
 import { buildCheckpointPromptBlock } from '../../work-plan/task-checkpoint';
@@ -116,9 +116,15 @@ export function createTaskContextSources(
           conversationId,
           ...(params.signal ? { signal: params.signal } : {}),
         });
-        const memoryBlock = formatMemoryBlock(recalled.filter((item) => item.kind !== 'constraint'));
+        const memoryBlock = formatMemoryBlock(
+          recalled.filter((item) => item.kind !== 'constraint' && item.kind !== 'rule'),
+        );
         const constraintBlock = formatConstraintBlock(recalled);
-        const merged = [constraintBlock, memoryBlock].filter((item) => item?.trim()).join('\n\n');
+        // v5.4：规则单独成段（只含已确认规则，未验证规则已被召回门控排除）
+        const rulesBlock = formatVerifiedRulesBlock(recalled);
+        const merged = [constraintBlock, rulesBlock, memoryBlock]
+          .filter((item) => item?.trim())
+          .join('\n\n');
         if (!merged) return [];
         return [fragment('long-term-memory', 'memory', `【相关长期记忆】\n${merged}`)];
       },

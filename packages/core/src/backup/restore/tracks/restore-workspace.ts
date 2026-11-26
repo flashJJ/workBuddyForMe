@@ -66,7 +66,7 @@ const linkSchema = z.object({
 const reviewSchema = z.object({
   id: idSchema,
   assistantId: z.string().min(1),
-  action: z.enum(['delete', 'promote', 'correct', 'bulk']),
+  action: z.enum(['delete', 'promote', 'correct', 'bulk', 'import', 'refute']),
   path: z.string().nullable().optional(),
   payload: z.record(z.string(), z.unknown()).optional(),
   status: z.enum([...MEMORY_WORKSPACE_REVIEW_STATUSES] as [

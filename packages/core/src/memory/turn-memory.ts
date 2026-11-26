@@ -17,6 +17,7 @@ const KIND_LABELS: Record<Memory['kind'], string> = {
   event: '事件',
   relationship: '共同经历',
   constraint: '硬约束',
+  rule: '规则',
 };
 
 /** 召回记忆格式化为 system 区块正文（按预算硬截断）；无记忆返回 null */
@@ -43,6 +44,22 @@ export function formatConstraintBlock(memories: Memory[]): string | null {
   const body = constraints.map((m) => `- ${m.content}`).join('\n');
   return [
     '【硬约束】以下约束必须始终遵守，优先级高于其他记忆与临时要求：',
+    truncateToTokens(body, MEMORY_BLOCK_RESERVE_TOKENS),
+  ].join('\n');
+}
+
+/**
+ * v5.4 已验证规则块：只收录用户确认过的 rule；未验证/已反驳规则不进入系统提示。
+ * 注入顺序位于硬约束之后、结构化事实之前。
+ */
+export function formatVerifiedRulesBlock(memories: Memory[]): string | null {
+  const rules = memories.filter(
+    (m) => m.kind === 'rule' && m.verificationStatus === 'confirmed',
+  );
+  if (rules.length === 0) return null;
+  const body = rules.map((m) => `- ${m.content}`).join('\n');
+  return [
+    '【已验证规则】以下规则由用户确认，涉及相同场景时按步骤与禁忌执行：',
     truncateToTokens(body, MEMORY_BLOCK_RESERVE_TOKENS),
   ].join('\n');
 }

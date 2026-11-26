@@ -38,6 +38,9 @@ function makeMemory(partial: Partial<Memory> & { id: string; content: string }):
     validTo: null,
     ttlAt: null,
     lastConfirmedAt: null,
+    verificationStatus: 'unverified',
+    evidence: null,
+    verifiedAt: null,
     ...partial,
   };
 }
@@ -241,5 +244,54 @@ describe('长期记忆管理面板（M4）', () => {
     expect(link).toHaveTextContent('来源消息');
     expect(within(items[1]!).getByTestId('memory-source-unknown')).toHaveTextContent('来源未知');
     expect(items[1]!).toHaveTextContent('尚未召回');
+  });
+
+  it('v5.4 规则：展示验证徽标，确认后 POST verify', async () => {
+    mockFetch(async (url, init) => {
+      if (url === '/api/memories/1/verify' && init?.method === 'POST') {
+        return ok(
+          makeMemory({
+            id: '1',
+            kind: 'rule',
+            content: '部署前先跑数据库迁移',
+            verificationStatus: 'confirmed',
+          }),
+        );
+      }
+      return ok([makeMemory({ id: '1', kind: 'rule', content: '部署前先跑数据库迁移' })]);
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<MemoryPanel />);
+
+    const item = (await screen.findAllByTestId('memory-item'))[0]!;
+    expect(within(item).getByTestId('memory-verification-badge')).toHaveTextContent('未验证');
+
+    await user.click(within(item).getByTestId('memory-confirm'));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/memories/1/verify',
+        expect.anything(),
+      ),
+    );
+    const call = fetchMock.mock.calls.find((c) => c[0] === '/api/memories/1/verify');
+    expect(JSON.parse((call![1] as RequestInit).body as string)).toEqual({
+      status: 'confirmed',
+    });
+  });
+
+  it('v5.4 规则：选择验证状态后以 verificationStatus 查询参数重新拉取', async () => {
+    mockFetch(() => ok([]));
+    const user = userEvent.setup();
+    renderWithProviders(<MemoryPanel />);
+    await screen.findByText('还没有记忆');
+
+    await user.click(screen.getByLabelText('按验证状态筛选'));
+    await user.click(await screen.findByRole('option', { name: '未验证' }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('verificationStatus=unverified'),
+        expect.anything(),
+      ),
+    );
   });
 });

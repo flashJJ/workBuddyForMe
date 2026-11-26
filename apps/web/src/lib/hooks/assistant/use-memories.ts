@@ -8,6 +8,7 @@ import type {
   MemoryKind,
   MemoryLifecycleStats,
   MemoryStatus,
+  MemoryVerificationStatus,
 } from '@wbfm/shared/types';
 import type { MemoryRecallTrace } from '@wbfm/core';
 import type { MemoryListQuery } from '@wbfm/shared/schemas';
@@ -33,6 +34,7 @@ export type MemoryUpdateBody = Partial<{
 function toQueryString(filter: MemoryListQuery): string {
   const params = new URLSearchParams();
   if (filter.kind) params.set('kind', filter.kind);
+  if (filter.verificationStatus) params.set('verificationStatus', filter.verificationStatus);
   if (filter.status) params.set('status', filter.status);
   if (filter.search) params.set('search', filter.search);
   if (filter.from) params.set('from', filter.from);
@@ -94,6 +96,12 @@ export function useMemoryMutations() {
     }),
     remove: useMutation({
       mutationFn: (id: string) => apiDelete<{ id: string; deleted: boolean }>(API.memory(id)),
+      onSuccess: invalidate,
+    }),
+    /** v5.4：规则确认/反驳 */
+    verify: useMutation({
+      mutationFn: ({ id, status }: { id: string; status: MemoryVerificationStatus }) =>
+        apiPost<Memory>(API.memoryVerify(id), { status }),
       onSuccess: invalidate,
     }),
     clear: useMutation({

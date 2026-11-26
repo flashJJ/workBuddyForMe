@@ -43,6 +43,8 @@ export interface TurnMessageParams {
   memoryBlock: string | null;
   /** v2.26 P1：硬约束块（置顶 constraint 记忆） */
   constraintBlock?: string | null;
+  /** v5.4：已验证规则块（confirmed rule） */
+  rulesBlock?: string | null;
   /** v5.3：工作区 dashboard + 目录 */
   workspaceBlock?: string | null;
   /** v5.3：工作区召回片段 */
@@ -89,7 +91,7 @@ export function buildTurnMessages(params: TurnMessageParams): {
   stats: HistoryBudgetStats | null;
 } {
   const { assistant, history, rag, images, contextWindow, toolDefs, lastCompletionTokens,
-    summary, memoryBlock, constraintBlock, workspaceBlock, workspaceSnippetsBlock, factsBlock, skillBlock, emotionBlock, card,
+    summary, memoryBlock, constraintBlock, rulesBlock, workspaceBlock, workspaceSnippetsBlock, factsBlock, skillBlock, emotionBlock, card,
     globalAppendPrompt, cardNickname } = params;
   const plan = params.plan ?? null;
   // v4.11：高置信意图 → 主智能体行为提示（显式覆盖优先，否则从 ContextPlan 推导）
@@ -102,6 +104,7 @@ export function buildTurnMessages(params: TurnMessageParams): {
     summary,
     memoryBlock,
     constraintBlock: constraintBlock ?? null,
+    rulesBlock: rulesBlock ?? null,
     workspaceBlock: workspaceBlock ?? null,
     workspaceSnippetsBlock: workspaceSnippetsBlock ?? null,
     factsBlock: factsBlock ?? null,

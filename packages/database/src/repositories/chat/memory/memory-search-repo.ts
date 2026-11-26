@@ -90,6 +90,10 @@ export function createMemorySearchRepository(db: DatabaseInstance) {
         where.push('kind = @kind');
         params.kind = filter.kind;
       }
+      if (filter.verificationStatus) {
+        where.push('verification_status = @verificationStatus');
+        params.verificationStatus = filter.verificationStatus;
+      }
       if (filter.search?.trim()) {
         where.push('content LIKE @search');
         params.search = `%${filter.search.trim()}%`;

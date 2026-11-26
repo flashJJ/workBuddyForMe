@@ -58,6 +58,7 @@ import { migrateV056 } from './v056-multi-schedules';
 import { migrateV057 } from './v057-run-reliability';
 import { migrateV058 } from './v058-file-snapshots';
 import { migrateV059 } from './v059-memory-workspace';
+import { migrateV060 } from './v060-memory-verification';
 
 interface Migration {
   version: number;
@@ -319,6 +320,11 @@ const MIGRATIONS: Migration[] = [
     version: 59,
     description: 'v5.3: 虚拟记忆工作区 nodes/revisions/links/fts/events/reviews（纯加法）',
     up: migrateV059,
+  },
+  {
+    version: 60,
+    description: 'v5.4: 记忆验证三列 verification_status/evidence_json/verified_at（纯加法）',
+    up: migrateV060,
   },
 ];
 

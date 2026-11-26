@@ -1,18 +1,16 @@
 'use client';
 
 import * as React from 'react';
-import type { Memory, MemoryKind, MemoryStatus } from '@wbfm/shared/types';
+import type { Memory, MemoryKind, MemoryVerificationStatus } from '@wbfm/shared/types';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { SimpleSelect } from '@/components/ui/simple-select';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
 import { useToast } from '@/components/common/toast';
 import { useConfirm } from '@/components/common/confirm-dialog';
 import { useMemories, useMemoryMutations, useMemoryStats } from '@/lib/hooks/assistant';
 import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { MEMORY_KIND_OPTIONS, MEMORY_STATUS_LABELS } from './memory-labels';
+import { MemoryFilters, type MemoryStatusFilter } from './memory-filters';
 import { MemoryFormDialog } from './memory-form-dialog';
 import { MemoryMergeDialog } from './memory-merge-dialog';
 import { MemoryStatsCard } from './memory-stats-card';
@@ -20,14 +18,13 @@ import { MemoryRow } from './memory-row';
 import { MemoryExportMenu } from './tools/memory-export-menu';
 import { MemoryRecallTrace } from './tools/memory-recall-trace';
 
-type StatusFilter = '' | MemoryStatus;
-
 /** 设置页：长期记忆库管理（搜索/筛选/增改删/清空） */
 export function MemoryPanel() {
   const { t } = useI18n();
   const [search, setSearch] = React.useState('');
   const [kind, setKind] = React.useState<'' | MemoryKind>('');
-  const [status, setStatus] = React.useState<StatusFilter>('');
+  const [status, setStatus] = React.useState<MemoryStatusFilter>('');
+  const [verification, setVerification] = React.useState<'' | MemoryVerificationStatus>('');
   const [from, setFrom] = React.useState('');
   const [to, setTo] = React.useState('');
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -40,6 +37,7 @@ export function MemoryPanel() {
     ...(search.trim() ? { search: search.trim() } : {}),
     ...(kind ? { kind } : {}),
     ...(status ? { status } : {}),
+    ...(verification ? { verificationStatus: verification } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
   };
@@ -89,6 +87,18 @@ export function MemoryPanel() {
       t('memory.merged', { count: ids.length }),
     );
     if (ok) setMergeTarget(null);
+  };
+  // v5.4：规则确认/反驳（确认后才进入系统提示与召回）
+  const verifyRule = async (memory: Memory, status: 'confirmed' | 'refuted') => {
+    setActionError(null);
+    try {
+      await mutations.verify.mutateAsync({ id: memory.id, status });
+      toast.success(t(status === 'confirmed' ? 'memory.verified' : 'memory.refuted'));
+    } catch (error) {
+      setActionError(
+        errorText(error, t, { fallback: 'memory.verifyFailed', withDetail: true }),
+      );
+    }
   };
   const remove = async (memory: Memory) => {
     if (
@@ -185,54 +195,20 @@ export function MemoryPanel() {
       <MemoryStatsCard />
       <MemoryRecallTrace />
 
-      <div className="flex flex-wrap gap-2">
-        <Input
-          aria-label={t('memory.searchAria')}
-          placeholder={t('memory.searchPlaceholder')}
-          value={search}
-          className="h-9 max-w-xs"
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <SimpleSelect
-          aria-label={t('memory.kindFilterAria')}
-          className="h-9 w-28"
-          value={kind}
-          onValueChange={(v) => setKind(v as '' | MemoryKind)}
-        >
-          <option value="">{t('memory.kindFilterAll')}</option>
-          {MEMORY_KIND_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {t(option.labelKey)}
-            </option>
-          ))}
-        </SimpleSelect>
-        <SimpleSelect
-          aria-label={t('memory.statusFilterAria')}
-          className="h-9 w-28"
-          value={status}
-          onValueChange={(v) => setStatus(v as StatusFilter)}
-        >
-          <option value="">{t('memory.statusFilterAll')}</option>
-          <option value="active">{t(MEMORY_STATUS_LABELS.active)}</option>
-          <option value="archived">{t(MEMORY_STATUS_LABELS.archived)}</option>
-        </SimpleSelect>
-        <Input
-          aria-label={t('memory.fromAria')}
-          type="date"
-          className="h-9 w-40"
-          value={from}
-          max={to || undefined}
-          onChange={(e) => setFrom(e.target.value)}
-        />
-        <Input
-          aria-label={t('memory.toAria')}
-          type="date"
-          className="h-9 w-40"
-          value={to}
-          min={from || undefined}
-          onChange={(e) => setTo(e.target.value)}
-        />
-      </div>
+      <MemoryFilters
+        search={search}
+        onSearch={setSearch}
+        kind={kind}
+        onKind={setKind}
+        status={status}
+        onStatus={setStatus}
+        verification={verification}
+        onVerification={setVerification}
+        from={from}
+        onFrom={setFrom}
+        to={to}
+        onTo={setTo}
+      />
 
       {actionError ? (
         <p className="text-xs text-destructive" role="alert" data-testid="memory-action-error">
@@ -275,8 +251,9 @@ export function MemoryPanel() {
                   )
                 }
                 onMerge={() => setMergeTarget(memory)}
+                onVerify={(status) => void verifyRule(memory, status)}
                 deleting={mutations.remove.isPending}
-                busy={mutations.update.isPending}
+                busy={mutations.update.isPending || mutations.verify.isPending}
               />
             ))
           )}

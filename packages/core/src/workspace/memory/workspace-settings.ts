@@ -2,7 +2,11 @@ import { createSettingsRepository } from '@wbfm/database';
 import {
   MEMORY_WORKSPACE_DAILY_TOKEN_BUDGET,
   MEMORY_WORKSPACE_DASHBOARD_MAX_TOKENS,
+  MEMORY_WORKSPACE_MAX_FILE_BYTES,
+  MEMORY_WORKSPACE_MAX_FILES,
+  MEMORY_WORKSPACE_MAX_TOTAL_BYTES,
   MEMORY_WORKSPACE_RECALL_MAX_TOKENS,
+  MEMORY_WORKSPACE_REVISION_RETENTION,
   MEMORY_WORKSPACE_T1_REVIEW_HOURS,
 } from '@wbfm/shared/constants';
 import type { AppSettings } from '@wbfm/shared/types';
@@ -18,6 +22,11 @@ export interface MemoryWorkspaceSettings {
   dailyTokenBudget: number;
   dashboardMaxTokens: number;
   recallMaxTokens: number;
+  /** v5.4：可配限额与版本保留 */
+  maxFileBytes: number;
+  maxTotalBytes: number;
+  maxFiles: number;
+  revisionRetention: number;
 }
 
 /** v5.3：工作区设置（缺省开启；只读 settings JSON，避免构造完整设置服务）。 */
@@ -39,6 +48,11 @@ export function readMemoryWorkspaceSettings(
     dashboardMaxTokens:
       raw.memoryWorkspaceDashboardMaxTokens ?? MEMORY_WORKSPACE_DASHBOARD_MAX_TOKENS,
     recallMaxTokens: raw.memoryWorkspaceRecallMaxTokens ?? MEMORY_WORKSPACE_RECALL_MAX_TOKENS,
+    maxFileBytes: raw.memoryWorkspaceMaxFileBytes ?? MEMORY_WORKSPACE_MAX_FILE_BYTES,
+    maxTotalBytes: raw.memoryWorkspaceMaxTotalBytes ?? MEMORY_WORKSPACE_MAX_TOTAL_BYTES,
+    maxFiles: raw.memoryWorkspaceMaxFiles ?? MEMORY_WORKSPACE_MAX_FILES,
+    revisionRetention:
+      raw.memoryWorkspaceRevisionRetention ?? MEMORY_WORKSPACE_REVISION_RETENTION,
   };
 }
 

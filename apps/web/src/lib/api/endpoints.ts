@@ -41,6 +41,8 @@ export const QUERY_KEYS = {
     ['memories', 'workspace', 'page', assistantId, path] as const,
   memoryWorkspaceHistory: (assistantId: string, path: string) =>
     ['memories', 'workspace', 'history', assistantId, path] as const,
+  memoryWorkspaceDiff: (assistantId: string, path: string, from: number, to: number) =>
+    ['memories', 'workspace', 'diff', assistantId, path, from, to] as const,
   memoryWorkspaceReviews: (assistantId: string) =>
     ['memories', 'workspace', 'reviews', assistantId] as const,
   memoryWorkspaceDigest: (assistantId: string) =>

@@ -209,6 +209,7 @@ export async function* prepareTurnContext(
     conversation: activeConversation,
     memoryBlock: blocks.memoryBlock,
     constraintBlock: blocks.constraintBlock,
+    rulesBlock: blocks.rulesBlock,
     workspaceBlock: blocks.workspaceBlock,
     workspaceSnippetsBlock,
     factsBlock: blocks.factsBlock,

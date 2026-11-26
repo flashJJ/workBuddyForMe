@@ -49,7 +49,7 @@ export const RAG_INTRO =
 /**
  * 组装系统提示词，固定段落顺序（v2.26 P1 契约）：
  * 系统层（表情指令）→ 身份卡/旧人设 → 全局追加 → 意图倾向 → 情绪
- * → 硬约束 → 结构化事实 → 摘要 → 长效记忆 → 技能 → RAG。
+ * → 硬约束 → 已验证规则 → 工作区 → 结构化事实 → 摘要 → 长效记忆 → 技能 → RAG。
  */
 export function buildSystemPrompt(
   assistant: Assistant,
@@ -84,6 +84,8 @@ export function buildSystemPrompt(
   if (emotionBlock?.trim()) parts.push(emotionBlock.trim());
   // v2.26 P1：硬约束先于结构化事实，事实先于摘要（注入顺序契约）
   if (options.constraintBlock?.trim()) parts.push(options.constraintBlock.trim());
+  // v5.4：已验证规则紧随硬约束之后、工作区与事实之前
+  if (options.rulesBlock?.trim()) parts.push(options.rulesBlock.trim());
   // v5.3：工作区 dashboard/目录在硬约束之后、事实之前；片段在长期记忆之后
   if (options.workspaceBlock?.trim()) parts.push(options.workspaceBlock.trim());
   if (options.factsBlock?.trim()) parts.push(options.factsBlock.trim());
@@ -149,11 +151,13 @@ export function buildChatMessages(
   const budgeted = applyWorkspaceBudget({
     memoryCap,
     constraintBlock: budget.constraintBlock,
+    rulesBlock: budget.rulesBlock,
     memoryBlock: budget.memoryBlock,
     workspaceBlock: budget.workspaceBlock,
     workspaceSnippetsBlock: budget.workspaceSnippetsBlock,
   });
   const constraintBlock = budgeted.constraintBlock;
+  const rulesBlock = budgeted.rulesBlock;
   const memoryBlock = budgeted.memoryBlock;
   const workspaceBlock = budgeted.workspaceBlock;
   const workspaceSnippetsBlock = budgeted.workspaceSnippetsBlock;
@@ -167,6 +171,7 @@ export function buildChatMessages(
     intentHintBlock: budget.intentHintBlock ?? null,
     cardNickname: budget.cardNickname ?? null,
     constraintBlock: constraintBlock || null,
+    rulesBlock: rulesBlock || null,
     workspaceBlock: workspaceBlock || null,
     workspaceSnippetsBlock: workspaceSnippetsBlock || null,
     factsBlock: factsBlock || null,

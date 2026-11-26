@@ -16,6 +16,8 @@ export interface BuildPromptOptions {
   relationshipMemoryBlock?: string | null;
   /** v2.26 P1：硬约束块，位于人设/情绪之后、事实之前 */
   constraintBlock?: string | null;
+  /** v5.4：已验证规则块，位于硬约束之后、工作区与事实之前 */
+  rulesBlock?: string | null;
   /** v5.3：工作区 dashboard + 目录，位于硬约束之后、事实之前 */
   workspaceBlock?: string | null;
   /** v5.3：工作区召回片段，位于长期记忆之后 */
@@ -31,6 +33,7 @@ export interface ChatBudgetOptions {
   summary?: string | null;
   memoryBlock?: string | null;
   constraintBlock?: string | null;
+  rulesBlock?: string | null;
   workspaceBlock?: string | null;
   workspaceSnippetsBlock?: string | null;
   factsBlock?: string | null;

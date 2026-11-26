@@ -127,6 +127,32 @@ describe('v2.26 P1 上下文注入顺序与配额', () => {
     expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
   });
 
+  it('已验证规则块位于硬约束之后、工作区与事实之前', () => {
+    const prompt = buildSystemPrompt(
+      makeAssistant(),
+      null,
+      null,
+      '长期记忆',
+      null,
+      null,
+      {
+        constraintBlock: '【硬约束】\n- 对花生过敏',
+        rulesBlock: '【已验证规则】\n- 部署前先跑数据库迁移',
+        workspaceBlock: '【记忆工作区】\n<workspace_dashboard>目标</workspace_dashboard>',
+        factsBlock: '【对话事实】\n- 预算 5000元',
+      },
+    );
+    const indexes = [
+      prompt.indexOf('【硬约束】'),
+      prompt.indexOf('【已验证规则】'),
+      prompt.indexOf('【记忆工作区】'),
+      prompt.indexOf('【对话事实】'),
+      prompt.indexOf('【长期记忆】'),
+    ];
+    expect(indexes.every((index) => index >= 0)).toBe(true);
+    expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
+  });
+
   it('空白区块不注入', () => {
     const prompt = buildSystemPrompt(makeAssistant(), null, null, null, null, null, {
       constraintBlock: '   ',
