@@ -26,7 +26,7 @@
 
 - 最新发布：v5.4.0「记得准」（2026-11-26，tag `v5.4.0`，只推工蜂、不构建安装包）。
 - 当前版本：v5.4「记得准」（✅ 已发布，2026-11-26）——规则与证据、任务级记忆评测、工作区收口；方案见 [docs/plan/v5.4](../plan/v5.4/README.md)，来源方案见 [`scheduled/v5.4-01`](./scheduled/v5.4-01-memory-polish.md)。
-- 下一版本：待定。
+- 下一版本：v5.5「信得过」（规划中，2026-11-27）——对话内确认、变更可追溯、T2 扩展与冲突可见；方案见 [docs/plan/v5.5](../plan/v5.5/README.md)，来源方案见 [scheduled/v5.5-13](./scheduled/v5.5-13-memory-trust-and-explainability.md)。
 - 数据库：`LATEST_SCHEMA_VERSION = 60`（v5.4 迁移 v060）；旧库自动升级，旧备份恢复补默认值。
 - 发布节奏：v4.24 起小版本密集发布，安装包只在里程碑大版本归档，普通小版本只推工蜂。
 
@@ -124,6 +124,7 @@
 | v5.2 | 会隔离：CLI 子代理与 PowerShell 的工具宿主沙箱 | ✅ 已发布 | 2026-11-25 | [选题](../plan/v5.2/README.md) · [规格](../plan/v5.2/spec.md) · [契约](../plan/v5.2/contracts.md) · [任务](../plan/v5.2/tasks.md) · [总结](../plan/v5.2/version-summary.md) | [发行说明](./v5.2.0-release-notes.md) | [博客](../../blog/v5.2/) | `v5.2.0` |
 | v5.3 | 会记事：受控自由记忆工作区 | ✅ 已发布 | 2026-11-26 | [选题](../plan/v5.3/README.md) · [规格](../plan/v5.3/spec.md) · [契约](../plan/v5.3/contracts.md) · [任务](../plan/v5.3/tasks.md) · [总结](../plan/v5.3/version-summary.md) | [发行说明](./v5.3.0-release-notes.md) | [博客](../../blog/v5.3/) | `v5.3.0` |
 | v5.4 | 记得准：规则与证据、任务级记忆评测、工作区收口 | ✅ 已发布 | 2026-11-26 | [选题](../plan/v5.4/README.md) · [规格](../plan/v5.4/spec.md) · [契约](../plan/v5.4/contracts.md) · [任务](../plan/v5.4/tasks.md) · [总结](../plan/v5.4/version-summary.md) | [发行说明](./v5.4.0-release-notes.md) | [博客](../../blog/v5.4/) | `v5.4.0` |
+| v5.5 | 信得过：对话内确认、变更可追溯与 T2 扩展 | 🚧 实施中（M1 完成） | — | [选题](../plan/v5.5/README.md) · [规格](../plan/v5.5/spec.md) · [契约](../plan/v5.5/contracts.md) · [任务](../plan/v5.5/tasks.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
 
