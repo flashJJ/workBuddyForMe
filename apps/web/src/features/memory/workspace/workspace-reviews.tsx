@@ -53,7 +53,7 @@ export function WorkspaceReviews({ assistantId }: { assistantId: string }) {
 
   const resolve = async (id: string, status: 'approved' | 'rejected') => {
     try {
-      await mutations.resolveReview.mutateAsync({ id, status });
+      await mutations.resolveReview.mutateAsync({ assistantId, id, status });
       toast.success(
         t(status === 'approved' ? 'memory.workspace.reviewApproved' : 'memory.workspace.reviewRejected'),
       );

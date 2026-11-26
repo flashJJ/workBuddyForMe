@@ -126,8 +126,9 @@ export interface MemoryReviewNotice {
   summary: string;
 }
 
-/** v5.5：对话级待确认候选集合 */
+/** v5.5：对话级待确认候选集合（assistantId 由会话归属推导） */
 export interface PendingMemoryConfirmations {
+  assistantId: string;
   rules: MemoryRuleSuggestion[];
   reviews: MemoryReviewNotice[];
 }

@@ -12,31 +12,32 @@ import { API, QUERY_KEYS } from '@/lib/api/endpoints';
  * 回合结束后延迟刷新（2s / 8s）三种时机拉取。
  */
 export function usePendingMemory(conversationId: string | null, streaming: boolean) {
+  const enabled = Boolean(conversationId);
   const query = useQuery({
     queryKey: QUERY_KEYS.memoryPending(conversationId ?? ''),
     queryFn: () =>
       apiGet<PendingMemoryConfirmations>(
         `${API.memoryPending}?conversationId=${encodeURIComponent(conversationId!)}`,
       ),
-    enabled: Boolean(conversationId),
+    enabled,
   });
   const { refetch } = query;
 
   React.useEffect(() => {
-    if (!conversationId) return;
+    if (!enabled) return;
     const onFocus = () => void refetch();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [conversationId, refetch]);
+  }, [enabled, refetch]);
 
   React.useEffect(() => {
-    if (!conversationId || streaming) return;
+    if (!enabled || streaming) return;
     const timers = [
       window.setTimeout(() => void refetch(), 2_000),
       window.setTimeout(() => void refetch(), 8_000),
     ];
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [conversationId, streaming, refetch]);
+  }, [enabled, streaming, refetch]);
 
   return query;
 }

@@ -35,14 +35,23 @@ export function createMemorySearchRepository(db: DatabaseInstance) {
       return rows.map(mapMemory);
     },
 
-    /** v5.5：同 subjectKey 的完整版本链（旧版本在前，含 superseded） */
-    listChainBySubjectKey(subjectKey: string): Memory[] {
+    /** v5.5：同 subjectKey、同精确作用域的完整版本链（旧版本在前，含 superseded） */
+    listChainBySubjectKey(subjectKey: string, scope: MemoryExactScope): Memory[] {
+      const where = ['subject_key = @subjectKey', 'scope = @scope'];
+      const params: Record<string, unknown> = { subjectKey, scope: scope.scope };
+      if (scope.scope === 'assistant') {
+        where.push('assistant_id = @assistantId');
+        params.assistantId = scope.assistantId ?? null;
+      } else if (scope.scope === 'conversation') {
+        where.push('source_conversation_id = @conversationId');
+        params.conversationId = scope.conversationId ?? null;
+      }
       const rows = db
         .prepare(
-          `SELECT * FROM memories WHERE subject_key = ?
+          `SELECT * FROM memories WHERE ${where.join(' AND ')}
             ORDER BY version ASC, id ASC LIMIT 50`,
         )
-        .all(subjectKey) as MemoryRow[];
+        .all(params) as MemoryRow[];
       return rows.map(mapMemory);
     },
 
