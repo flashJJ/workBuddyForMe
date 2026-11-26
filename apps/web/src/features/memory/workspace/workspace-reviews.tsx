@@ -21,9 +21,16 @@ function pathCount(payload: Record<string, unknown>): number {
   return Array.isArray(paths) ? paths.length : 0;
 }
 
-/** v5.4：T2 动作永不自动，审批前必须二次确认 */
+/** v5.4：T2 动作永不自动，审批前必须二次确认；v5.5 扩展 constraint/pinned */
+const T2_ACTIONS = new Set<MemoryWorkspaceReviewAction>([
+  'bulk',
+  'import',
+  'constraint',
+  'pinned',
+]);
+
 function isT2(review: MemoryWorkspaceReview): boolean {
-  return review.action === 'bulk' || review.action === 'import';
+  return T2_ACTIONS.has(review.action);
 }
 
 const REVIEW_LABELS: Partial<Record<MemoryWorkspaceReviewAction, MessageKey>> = {
@@ -32,6 +39,8 @@ const REVIEW_LABELS: Partial<Record<MemoryWorkspaceReviewAction, MessageKey>> = 
   refute: 'memory.workspace.reviewActionRefute',
   bulk: 'memory.workspace.reviewActionBulk',
   import: 'memory.workspace.reviewActionImport',
+  constraint: 'memory.workspace.reviewActionConstraint',
+  pinned: 'memory.workspace.reviewActionPinned',
 };
 
 /** v5.3 复核队列：T1 低置信与 T2 动作由用户通过/拒绝 */
@@ -53,18 +62,33 @@ export function WorkspaceReviews({ assistantId }: { assistantId: string }) {
     }
   };
 
+  const t2Description = (review: MemoryWorkspaceReview): string => {
+    const count = pathCount(review.payload);
+    if (review.action === 'bulk') {
+      return t('memory.workspace.t2ConfirmBulk', { count, target: review.path ?? '' });
+    }
+    if (review.action === 'import') {
+      return t('memory.workspace.t2ConfirmImport', { count });
+    }
+    if (review.action === 'constraint') {
+      const content =
+        typeof review.payload.content === 'string' ? review.payload.content : '';
+      return t('memory.workspace.t2ConfirmConstraint', { content });
+    }
+    const id = typeof review.payload.memoryId === 'string' ? review.payload.memoryId : '';
+    return t(
+      review.payload.pinned === true
+        ? 'memory.workspace.t2ConfirmPinnedOn'
+        : 'memory.workspace.t2ConfirmPinnedOff',
+      { id },
+    );
+  };
+
   const approve = async (review: MemoryWorkspaceReview) => {
     if (isT2(review)) {
-      const count = pathCount(review.payload);
       const confirmed = await confirm({
         title: t('memory.workspace.t2ConfirmTitle'),
-        description:
-          review.action === 'bulk'
-            ? t('memory.workspace.t2ConfirmBulk', {
-                count,
-                target: review.path ?? '',
-              })
-            : t('memory.workspace.t2ConfirmImport', { count }),
+        description: t2Description(review),
         confirmText: t('memory.workspace.reviewApprove'),
         danger: true,
       });
@@ -106,6 +130,16 @@ export function WorkspaceReviews({ assistantId }: { assistantId: string }) {
               </div>
               {review.path ? (
                 <p className="truncate text-[11px] text-muted-foreground">{review.path}</p>
+              ) : null}
+              {review.action === 'constraint' && typeof review.payload.content === 'string' ? (
+                <p className="break-words text-[11px]">{review.payload.content}</p>
+              ) : null}
+              {review.action === 'pinned' ? (
+                <p className="text-[11px] text-muted-foreground">
+                  {t(review.payload.pinned === true ? 'memory.workspace.pinOn' : 'memory.workspace.pinOff')}
+                  {' · '}
+                  {typeof review.payload.memoryId === 'string' ? review.payload.memoryId : ''}
+                </p>
               ) : null}
               <div className="flex gap-1">
                 <Button

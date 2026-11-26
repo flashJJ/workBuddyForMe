@@ -2,5 +2,7 @@
 export * from './changes';
 export * from './clear';
 export * from './create';
+export * from './pin';
+export * from './runtime-actions';
 export * from './stats';
 export * from './update';

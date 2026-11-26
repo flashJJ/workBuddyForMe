@@ -55,6 +55,12 @@ export const dreamActionSchema = z.discriminatedUnion('action', [
     confidence: z.number().min(0).max(1),
     reason: z.string().max(200).default(''),
   }),
+  z.object({
+    action: z.literal('propose_constraint'),
+    content: z.string().min(1).max(500),
+    subjectKey: z.string().min(1).max(120).optional(),
+    reason: z.string().max(200).default(''),
+  }),
 ]);
 
 export const dreamResponseSchema = z.array(dreamActionSchema).max(MEMORY_WORKSPACE_DREAM_MAX_ACTIONS);
@@ -140,6 +146,17 @@ export async function applyDreamAction(
       memoryId: action.ruleId,
       evidenceMessageIds: action.evidenceMessageIds,
       confidence: action.confidence,
+    });
+    summary.pendingReviews += 1;
+    return;
+  }
+  if (action.action === 'propose_constraint') {
+    // v5.5：硬约束永不自动，只创建 T2 复核项
+    workspace.requestConstraintChange({
+      assistantId,
+      content: action.content,
+      subjectKey: action.subjectKey,
+      reason: action.reason,
     });
     summary.pendingReviews += 1;
     return;

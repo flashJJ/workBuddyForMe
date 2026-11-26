@@ -54,5 +54,12 @@ export function createMemoryWorkspaceBridge(
       const node = workspace.restore(assistantId, path, version, 'agent');
       return { path: node.path, version: node.version };
     },
+    proposeChange: (input) => {
+      const review =
+        input.kind === 'constraint'
+          ? workspace.requestConstraintChange({ assistantId, ...input })
+          : workspace.requestPinnedChange({ assistantId, ...input });
+      return { reviewId: review.id, expiresAt: review.expiresAt };
+    },
   };
 }

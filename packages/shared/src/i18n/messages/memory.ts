@@ -262,12 +262,20 @@ export const zhMemory = {
     reviewActionRefute: '反驳规则',
     reviewActionBulk: '批量合并',
     reviewActionImport: '跨助手导入',
+    reviewActionConstraint: '硬约束变更',
+    reviewActionPinned: '固定项变更',
     reviewT2: 'T2',
     t2ConfirmTitle: '确认高风险操作',
     t2ConfirmBulk:
       '批量合并会把 {count} 个页面合并到 {target}，其余页面归档。确认后才会写入。',
     t2ConfirmImport:
       '跨助手导入会把 {count} 个页面从源助手复制到当前助手，同名页面将被覆盖并保留旧版本。确认后才会写入。',
+    t2ConfirmConstraint:
+      '确认把「{content}」写入硬约束？确认后立即生效并参与召回。',
+    t2ConfirmPinnedOn: '确认固定记忆 {id}？固定后召回不受相似度限制。',
+    t2ConfirmPinnedOff: '确认取消固定记忆 {id}？',
+    pinOn: '固定',
+    pinOff: '取消固定',
     bulkMerge: '批量合并',
     bulkMergeTitle: '批量合并页面',
     bulkMergeHint:
@@ -624,12 +632,21 @@ export const enMemory = {
     reviewActionRefute: 'Refute rule',
     reviewActionBulk: 'Bulk merge',
     reviewActionImport: 'Cross-assistant import',
+    reviewActionConstraint: 'Hard constraint change',
+    reviewActionPinned: 'Pinned change',
     reviewT2: 'T2',
     t2ConfirmTitle: 'Confirm high-risk action',
     t2ConfirmBulk:
       'Bulk merge will merge {count} pages into {target} and archive the others. Nothing is written until you confirm.',
     t2ConfirmImport:
       'Cross-assistant import will copy {count} pages into this assistant. Pages with the same path are overwritten with the old version kept. Nothing is written until you confirm.',
+    t2ConfirmConstraint:
+      'Add "{content}" as a hard constraint? It takes effect and joins recall immediately after confirmation.',
+    t2ConfirmPinnedOn:
+      'Pin memory {id}? Pinned memories are recalled without the similarity cutoff.',
+    t2ConfirmPinnedOff: 'Unpin memory {id}?',
+    pinOn: 'Pin',
+    pinOff: 'Unpin',
     bulkMerge: 'Bulk merge',
     bulkMergeTitle: 'Bulk merge pages',
     bulkMergeHint:
