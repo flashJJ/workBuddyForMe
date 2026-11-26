@@ -80,6 +80,8 @@ const MEMORY_AUDIT_ACTIONS: Record<string, MessageKey> = {
   archive: 'memory.stats.action.archive',
   restore: 'memory.stats.action.restore',
   delete: 'memory.stats.action.delete',
+  confirm: 'memory.stats.action.confirm',
+  refute: 'memory.stats.action.refute',
 };
 
 export function memoryAuditActionKey(action: string): MessageKey {

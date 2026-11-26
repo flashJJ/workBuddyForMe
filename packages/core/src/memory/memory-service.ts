@@ -17,12 +17,13 @@ import {
 import { traceAsync } from '@wbfm/ai';
 import type { ServiceDeps } from '../services/base/deps';
 import type { ExtractedMemory } from './extractor';
-import { listPendingRuleSuggestions } from './lifecycle/ops/pending';
+import { createPendingRuleReader } from './lifecycle/ops/pending';
 import { createMemoryPersister, createMemoryRecall, resolveRecallBudget } from './lifecycle';
 import {
   clearAllMemories,
   clearMemoriesByStatus,
   createManualMemory,
+  createMemoryChangesReader,
   readLifecycleStats,
   removeMemory,
   runLifecycleEventRollup,
@@ -280,9 +281,9 @@ export function createMemoryService(deps: ServiceDeps) {
     createManual,
     update,
     verify,
-    /** v5.5：对话内待确认规则（只读） */
-    pendingRules: (conversationId: string, limit = 3) =>
-      listPendingRuleSuggestions(repo, conversationId, limit),
+    pendingRules: createPendingRuleReader(repo),
+    /** v5.5：记忆与工作区变更追溯 */
+    changes: createMemoryChangesReader(deps.db),
     remove,
     clearAll,
     clearByStatus,

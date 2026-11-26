@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import type {
+  MemoryChangeEntry,
   MemoryDreamSummary,
   MemoryLifecycleStats,
   MemoryWorkspaceDiff,
@@ -110,6 +111,29 @@ export function useWorkspaceEvents(assistantId: string | null, limit = 20) {
       apiGet<MemoryWorkspaceEvent[]>(
         `${withAssistant(API.memoryWorkspaceEvents, assistantId!)}&limit=${limit}`,
       ),
+    enabled: Boolean(assistantId),
+  });
+}
+
+/** v5.5：记忆 + 工作区变更追溯（时间倒序，按助手隔离） */
+export function useMemoryChanges(
+  assistantId: string | null,
+  options: { since?: string; limit?: number; source?: 'all' | 'memory' | 'workspace' } = {},
+) {
+  const since = options.since ?? '';
+  const limit = options.limit ?? 50;
+  const source = options.source ?? 'all';
+  return useVisibleQuery({
+    queryKey: QUERY_KEYS.memoryChanges(assistantId ?? '', since, limit, source),
+    queryFn: () => {
+      const params = new URLSearchParams({
+        assistantId: assistantId!,
+        limit: String(limit),
+        source,
+      });
+      if (since) params.set('since', since);
+      return apiGet<MemoryChangeEntry[]>(`${API.memoryChanges}?${params.toString()}`);
+    },
     enabled: Boolean(assistantId),
   });
 }

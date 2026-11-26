@@ -1,3 +1,4 @@
+import type { MemoryKind } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '../../../client';
 import { nowIso } from '../../ops/mappers';
 
@@ -6,6 +7,20 @@ export interface MemoryEventRow {
   action: string;
   actor: string;
   createdAt: string;
+}
+
+/** v5.5：变更追溯用的记忆事件（带记忆可见性与来源字段） */
+export interface MemoryChangeEventRow {
+  id: number;
+  memoryId: string;
+  action: string;
+  actor: string;
+  createdAt: string;
+  kind: MemoryKind;
+  content: string;
+  sourceConversationId: string | null;
+  sourceMessageId: string | null;
+  version: number;
 }
 
 /**
@@ -51,6 +66,46 @@ export function createMemoryEventRepository(db: DatabaseInstance) {
            ORDER BY created_at DESC, id DESC LIMIT ?`,
         )
         .all(limit) as MemoryEventRow[];
+    },
+
+    /**
+     * v5.5：单助手的记忆变更流水（只读）。
+     * memory_events 无 assistant_id，通过 JOIN memories 限定 global 或本助手，
+     * 会话级记忆不在本版聚合内，避免跨助手泄露。
+     */
+    listChangesSince(assistantId: string, sinceIso: string, limit = 50): MemoryChangeEventRow[] {
+      return db
+        .prepare(
+          `SELECT e.id AS id, e.memory_id AS memoryId, e.action AS action,
+                  e.actor AS actor, e.created_at AS createdAt, m.kind AS kind,
+                  m.content AS content,
+                  m.source_conversation_id AS sourceConversationId,
+                  m.source_message_id AS sourceMessageId, m.version AS version
+             FROM memory_events e
+             JOIN memories m ON m.id = e.memory_id
+            WHERE e.created_at >= ?
+              AND (m.scope = 'global' OR m.assistant_id = ?)
+            ORDER BY e.created_at DESC, e.id DESC
+            LIMIT ?`,
+        )
+        .all(sinceIso, assistantId, limit)
+        .map((row) => {
+          const value = row as Record<string, unknown>;
+          return {
+            id: Number(value.id),
+            memoryId: String(value.memoryId),
+            action: String(value.action),
+            actor: String(value.actor),
+            createdAt: String(value.createdAt),
+            kind: value.kind as MemoryKind,
+            content: String(value.content),
+            sourceConversationId:
+              value.sourceConversationId === null ? null : String(value.sourceConversationId),
+            sourceMessageId:
+              value.sourceMessageId === null ? null : String(value.sourceMessageId),
+            version: Number(value.version),
+          };
+        });
     },
 
     /** v2.26 P2 线上计数：用户主动纠正（编辑/归档/恢复/删除）的审计条数 */

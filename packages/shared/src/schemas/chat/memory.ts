@@ -67,6 +67,14 @@ export const memoryVerifySchema = z.object({
 });
 export type MemoryVerifyInput = z.infer<typeof memoryVerifySchema>;
 
+/** v5.5：变更追溯聚合查询（assistantId 由路由读取） */
+export const memoryChangesQuerySchema = z.object({
+  since: z.string().datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  source: z.enum(['all', 'memory', 'workspace']).default('all'),
+});
+export type MemoryChangesQuery = z.infer<typeof memoryChangesQuerySchema>;
+
 /** v5.5：对话级待确认候选查询 */
 export const memoryPendingQuerySchema = z.object({
   conversationId: z.string().trim().min(1),

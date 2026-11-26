@@ -132,6 +132,21 @@ export interface PendingMemoryConfirmations {
   reviews: MemoryReviewNotice[];
 }
 
+/** v5.5：变更追溯条目（记忆审计 + 工作区审计归一化） */
+export interface MemoryChangeEntry {
+  source: 'memory' | 'workspace';
+  at: string;
+  actor: string;
+  action: string;
+  summary: string;
+  memoryId?: string;
+  path?: string;
+  conversationId?: string;
+  messageId?: string;
+  reviewId?: string;
+  version?: number;
+}
+
 /**
  * v2.26 P1 上下文分层压缩的领域类型：
  * - ConversationFact：从已折叠对话抽取的结构化事实/决策/未决问题；

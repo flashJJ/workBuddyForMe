@@ -40,6 +40,18 @@ export function createMemoryWorkspaceEventRepository(db: DatabaseInstance) {
     return rows.map(mapWorkspaceEvent);
   }
 
+  /** v5.5：单助手的变更追溯（时间倒序，可限定起点） */
+  function listSince(assistantId: string, sinceIso: string, limit = 50): MemoryWorkspaceEvent[] {
+    const rows = db
+      .prepare(
+        `SELECT * FROM memory_workspace_events
+          WHERE assistant_id = ? AND created_at >= ?
+          ORDER BY created_at DESC, id DESC LIMIT ?`,
+      )
+      .all(assistantId, sinceIso, limit) as WorkspaceEventRow[];
+    return rows.map(mapWorkspaceEvent);
+  }
+
   function countEvents(assistantId: string, action: string): number {
     const row = db
       .prepare(
@@ -62,7 +74,7 @@ export function createMemoryWorkspaceEventRepository(db: DatabaseInstance) {
       .run({ assistantId, retention }).changes;
   }
 
-  return { recordEvent, findEvent, listEvents, countEvents, pruneEvents };
+  return { recordEvent, findEvent, listEvents, listSince, countEvents, pruneEvents };
 }
 
 export type MemoryWorkspaceEventRepository = ReturnType<

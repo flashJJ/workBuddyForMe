@@ -18,6 +18,7 @@ import { WorkspaceReviews } from './workspace-reviews';
 import { WorkspaceDigest } from './workspace-digest';
 import { WorkspaceT2Dialog } from './workspace-t2-dialog';
 import { WorkspaceImportDialog } from './workspace-import-dialog';
+import { MemoryChangesList } from './memory-changes-list';
 
 /** v5.3 设置页：虚拟记忆工作区（目录/编辑/复核/摘要/撤销/导出） */
 export function WorkspacePanel() {
@@ -163,6 +164,7 @@ export function WorkspacePanel() {
             <WorkspaceReviews assistantId={assistantId} />
             <WorkspaceDigest assistantId={assistantId} />
           </div>
+          <MemoryChangesList assistantId={assistantId} onOpenPath={setPath} />
           <WorkspaceT2Dialog
             mode={t2Mode ?? 'bulk'}
             open={t2Mode !== null}
