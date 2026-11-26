@@ -1,0 +1,96 @@
+# v5.5 任务：信得过
+
+> 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md)
+> 原则：先让用户在对话里能确认，再补追溯与 T2 扩展；不重做工作区地基。
+
+## 实施进度（2026-11-27）
+
+- [x] M0 评审与定稿
+- [x] M1 对话内确认
+- [ ] M2 变更追溯
+- [ ] M3 T2 扩展：constraint / pinned
+- [ ] M4 冲突链
+- [ ] M5 评测报表
+- [ ] M6 质量收口与发布
+
+## M0 方案与决策
+
+- [x] 评审范围、Non-Goals 与里程碑
+- [x] 确认 D1：对话级待确认区 + 查询接口（抽取是 done 后旁路任务，不扩展 SSE）
+- [x] 确认 D2：dreaming 为 P0，`memory_propose_change` 工具为 P1
+- [x] 确认 D3：聚合 `memory_events` + `memory_workspace_events`，不新增事件表
+- [x] 确认 D4：`--real` 只出报告，不进 CI
+- [x] 定稿 spec / contracts / tasks
+
+## M1 对话内确认
+
+- [x] shared：`MemoryRuleSuggestion` / `MemoryReviewNotice` / `PendingMemoryConfirmations`，查询 schema
+- [x] database：`listUnverifiedRulesByConversation`
+- [x] core：`memory-service.pendingRules(conversationId)`
+- [x] core：`pendingReviewsForConversation`（payload sourceConversationId 过滤，只取 T1）
+- [x] web API：`GET /api/memories/pending`
+- [x] web：`memory-confirm-card` 组件、拉取时机（打开会话/done 后延迟/聚焦）
+- [x] web：操作后即时移除、失败保留提示
+- [x] i18n：卡片文案（中英）
+- [x] tests：只带 T1、不带 T2；各最多 3 条；操作后状态
+
+## M2 变更追溯
+
+- [ ] shared：`MemoryChangeEntry` 与查询 schema
+- [ ] database：memory / workspace 事件 `listSince`
+- [ ] core：changes 聚合服务
+- [ ] web API：`GET /api/memories/changes`
+- [ ] web：最近变更列表 + 来源跳转
+- [ ] tests：排序、过滤、limit、空结果
+
+## M3 T2 扩展
+
+- [ ] shared：动作 `constraint` / `pinned`，两个负载 schema
+- [ ] core：`requestConstraintChange` / `requestPinnedChange`
+- [ ] core：`applyReview` 分支、审计、到期拒绝
+- [ ] core：dreaming 产出 constraint 复核项
+- [ ] core（P1）：`memory_propose_change` 工具与描述符注册
+- [ ] web：复核队列 constraint/pinned 展示与确认
+- [ ] tests：永不自动、到期拒绝、应用与回滚语义
+
+## M4 冲突链
+
+- [ ] database：`listChainBySubjectKey`
+- [ ] core：`memory-service.chain`
+- [ ] web API：`GET /api/memories/[id]/chain`
+- [ ] web：版本链视图与 active 高亮
+- [ ] tests：无 subjectKey、多版本、superseded 链
+
+## M5 评测报表
+
+- [ ] eval：`--report` 输出 md/json
+- [ ] eval：mock 与 real 对照模板
+- [ ] docs/development.md 使用说明
+- [ ] tests：报告结构
+
+## M6 质量收口与发布
+
+- [ ] `pnpm check` 全绿
+- [ ] `pnpm selftest` 全绿
+- [ ] 定向 E2E：对话内确认、追溯、T2、chain
+- [ ] 零迁移回归：旧库 / 旧备份
+- [ ] 版本文档、发行说明、博客、索引
+- [ ] tag `v5.5.0`（小版本只推工蜂）
+
+## 依赖与顺序
+
+1. M1 只依赖现有 verify / reviews 接口，可先落；
+2. M2 与 M3 可并行，但 M3 的复核卡片仍不进对话；
+3. M4 依赖 M2 的仓储改动；
+4. M5 独立，最后统一跑；
+5. M6 统一门禁与文档。
+
+## 风险闸门
+
+| 闸门 | 触发 | 处理 |
+|---|---|---|
+| 卡片噪声 | 单轮候选 >3 条 | 只展示前 3 条，其余引导到面板 |
+| T2 越权 | 工具被要求直接写约束 | 只建复核项，拒绝直接写 |
+| 追溯性能 | 事件量增长 | limit 默认 50、最大 200；沿用 1000 条保留 |
+| 零迁移破裂 | 确需索引 | 只允许纯加法 v061，并补迁移测试 |
+| 评测偏差 | 真实模型抽样不稳 | 报告记录模型与样本数，不作为 CI 阻断 |
