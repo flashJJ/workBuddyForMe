@@ -226,12 +226,20 @@ describe('API 集成测试全集（TR-33.1）', () => {
       jsonRequest({ assistantId: builtinAssistantId, content: '现在几点了' }),
     );
     const events = parseSseChunks(await readAll(response));
-    expect(events.map((e) => e.event)).toEqual(['meta', 'tool', 'tool', 'delta', 'done']);
-    expect(events[1]).toMatchObject({
+    // v5.3 起回合开始会下发 workspaceMemories（工作区召回）事件
+    expect(events.map((e) => e.event)).toEqual([
+      'meta',
+      'workspaceMemories',
+      'tool',
+      'tool',
+      'delta',
+      'done',
+    ]);
+    expect(events[2]).toMatchObject({
       event: 'tool',
       data: { phase: 'start', callId: 'call-t1', tool: 'current_time' },
     });
-    expect(events[2]!.data).toMatchObject({ phase: 'end', status: 'ok' });
+    expect(events[3]!.data).toMatchObject({ phase: 'end', status: 'ok' });
 
     const conversationId = (events[0]!.data as { conversationId: string }).conversationId;
     const [, assistantMessage] = createMessageRepository(db).listByConversation(conversationId);
