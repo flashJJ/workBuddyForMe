@@ -91,7 +91,14 @@ function nextAvailablePath(
     `/memory/${target}/${slug.slice(0, 32 - suffix.length)}${suffix}.md`;
   let path = build('');
   let counter = 2;
-  while (repo.findNode(assistantId, path) && counter <= 99) {
+  while (repo.findNode(assistantId, path)) {
+    // 99 个后缀还不够时继续递增，绝不回落到已存在的路径覆盖旧页面
+    if (counter > 999) {
+      throw new ApiError(
+        'WORKSPACE_LIMIT_EXCEEDED',
+        `同名页面过多（${slug}.md），请先清理旧页面再导入`,
+      );
+    }
     path = build(`-${counter}`);
     counter += 1;
   }

@@ -1,19 +1,16 @@
-import { z } from 'zod';
 import { getMeta, type MemoryWorkspaceRepository } from '@wbfm/database';
 import type {
   MemoryWorkspaceActor,
   MemoryWorkspaceReview,
   MemoryWorkspaceWriteInput,
 } from '@wbfm/shared/types';
-import {
-  MEMORY_WORKSPACE_CORRECT_MIN_CONFIDENCE,
-  MEMORY_WORKSPACE_PROMOTE_MIN_CONFIDENCE,
-} from '@wbfm/shared/constants';
 import { ApiError } from '@wbfm/shared/errors';
 import type { ServiceDeps } from '../../services/base/deps';
 import { createMemoryService } from '../../memory/memory-service';
 import { readWorkspaceDigest } from './review/workspace-review-digest';
 import { createRuleRefute } from './review/workspace-rule-refute';
+import { createReviewExpirer } from './review/workspace-review-expire';
+import { reviewPayloadSchema, type ReviewActionInput } from './review/workspace-review-payload';
 import type { WorkspaceT2Reviews } from './review/workspace-t2-review';
 import { decideWorkspaceTrust } from './workspace-trust';
 
@@ -22,24 +19,6 @@ import { decideWorkspaceTrust } from './workspace-trust';
 /** 只依赖写入能力，避免与门面服务形成类型环。 */
 export interface WorkspaceWritePort {
   write(input: MemoryWorkspaceWriteInput): unknown;
-}
-
-const payloadSchema = z.object({
-  content: z.string().min(1),
-  kind: z.enum(['fact', 'preference', 'rule']).optional(),
-  /** v5.4：反驳复核指向的规则记忆 id */
-  memoryId: z.string().min(1).max(64).optional(),
-  evidenceMessageIds: z.array(z.string()).min(1).max(5),
-  confidence: z.number().min(0).max(1),
-  sourceConversationId: z.string().nullable().optional(),
-});
-
-interface ReviewActionInput {
-  assistantId: string;
-  content: string;
-  evidenceMessageIds: string[];
-  confidence: number;
-  sourceConversationId?: string | null;
 }
 
 export function createWorkspaceReviewActions(
@@ -200,71 +179,12 @@ export function createWorkspaceReviewActions(
     return repo.findReview(id)!;
   }
 
-  async function expireReviews(assistantId: string, now = new Date()): Promise<number> {
-    let resolved = 0;
-    for (const review of repo.listPendingReviews(assistantId)) {
-      if (!review.expiresAt || Date.parse(review.expiresAt) > now.getTime()) continue;
-      // v5.4：T2 永不自动应用，到期一律 rejected
-      if (t2.owns(review.action)) {
-        t2.expire(review);
-        resolved += 1;
-        continue;
-      }
-      // 单条失败不阻塞其余复核，下个调度周期重试
-      try {
-        const parsed = payloadSchema.safeParse(review.payload);
-        if (parsed.success && review.action === 'correct' && review.path) {
-          if (parsed.data.confidence >= MEMORY_WORKSPACE_CORRECT_MIN_CONFIDENCE) {
-            workspace.write({
-              assistantId,
-              path: review.path,
-              content: parsed.data.content,
-              actor: 'dream',
-            });
-            repo.resolveReview(review.id, 'approved', 'system');
-            repo.recordEvent({
-              assistantId,
-              path: review.path,
-              action: 'workspace_auto_approved',
-              actor: 'system',
-              after: { reviewId: review.id, kind: 'correct-expired' },
-            });
-            resolved += 1;
-            continue;
-          }
-        }
-        if (parsed.success && review.action === 'promote') {
-          if (parsed.data.confidence >= MEMORY_WORKSPACE_PROMOTE_MIN_CONFIDENCE) {
-            await applyPromotion({ assistantId, ...parsed.data });
-            repo.resolveReview(review.id, 'approved', 'system');
-            repo.recordEvent({
-              assistantId,
-              path: null,
-              action: 'workspace_review_approved',
-              actor: 'system',
-              after: { reviewId: review.id, kind: 'promote-expired' },
-            });
-            resolved += 1;
-            continue;
-          }
-        }
-        repo.resolveReview(review.id, 'expired', 'system');
-        resolved += 1;
-      } catch (error) {
-        console.warn(
-          `[memory] 复核到期处理失败 ${review.id}：${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-    return resolved;
-  }
-
   async function applyReview(review: MemoryWorkspaceReview, actor: MemoryWorkspaceActor): Promise<void> {
     if (t2.owns(review.action)) {
       t2.apply(review);
       return;
     }
-    const parsed = payloadSchema.safeParse(review.payload);
+    const parsed = reviewPayloadSchema.safeParse(review.payload);
     if (!parsed.success) throw new ApiError('WORKSPACE_NOT_FOUND', '复核负载损坏');
     if (review.action === 'correct') {
       if (!review.path) throw new ApiError('WORKSPACE_NOT_FOUND', '纠正目标缺失');
@@ -284,6 +204,14 @@ export function createWorkspaceReviewActions(
       await applyPromotion({ assistantId: review.assistantId, ...parsed.data });
     }
   }
+
+  // v5.4：T2 永不自动应用、到期一律 rejected；逻辑见 review/workspace-review-expire
+  const expireReviews = createReviewExpirer(
+    repo,
+    t2,
+    (input) => workspace.write(input),
+    applyPromotion,
+  );
 
   return {
     correctNote,
