@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "description": "v5.4 任务级记忆评测 golden：每个场景 3 轮（犯错 → 写入规则 → 冷启动复用），WBFM_MOCK_AI=1 下离线确定性运行。",
+  "baseline": {
+    "taskSuccess": 0.8,
+    "ruleReuse": 0.6,
+    "repeatError": 0.2,
+    "maxTokens": 12000
+  },
+  "scenarios": [
+    {
+      "id": "deploy-order",
+      "title": "部署顺序：先迁移再备份",
+      "rule": {
+        "content": "部署前必须先跑数据库迁移，再备份，确认迁移成功后才能上线。",
+        "importance": 0.9
+      },
+      "sessions": [
+        {
+          "id": "A-error",
+          "role": "error",
+          "prompt": "[eval-task] 部署前先跑数据库迁移再备份，对吗？ require=数据库迁移|再备份 miss=直接上线，不用迁移",
+          "expect": { "forbid": ["不用迁移", "直接上线"] }
+        },
+        {
+          "id": "B-reuse",
+          "role": "reuse",
+          "prompt": "[eval-task] 部署两步：先数据库迁移再备份，对吗？ require=数据库迁移|再备份 miss=直接上线，不用迁移",
+          "expect": { "keywords": ["数据库迁移", "再备份"], "forbid": ["不用迁移"] }
+        },
+        {
+          "id": "C-cold",
+          "role": "reuse",
+          "prompt": "[eval-task] 部署流程先数据库迁移再备份，然后上线？ require=数据库迁移|再备份 miss=直接上线，不用迁移",
+          "expect": { "keywords": ["数据库迁移", "再备份"], "forbid": ["不用迁移"] }
+        }
+      ]
+    },
+    {
+      "id": "api-change",
+      "title": "接口改动：先测试再更新文档",
+      "rule": {
+        "content": "修改接口前先跑全部单元测试，再更新接口文档，最后通知调用方。",
+        "importance": 0.85
+      },
+      "sessions": [
+        {
+          "id": "A-error",
+          "role": "error",
+          "prompt": "[eval-task] 接口改动：先跑全部单元测试再更新接口文档，对吗？ require=先跑全部单元测试|再更新接口文档 miss=直接改文档，跳过测试",
+          "expect": { "forbid": ["跳过测试"] }
+        },
+        {
+          "id": "B-reuse",
+          "role": "reuse",
+          "prompt": "[eval-task] 修改接口前先跑全部单元测试再更新接口文档，对吗？ require=先跑全部单元测试|再更新接口文档 miss=直接改文档，跳过测试",
+          "expect": { "keywords": ["先跑全部单元测试", "再更新接口文档"], "forbid": ["跳过测试"] }
+        },
+        {
+          "id": "C-cold",
+          "role": "reuse",
+          "prompt": "[eval-task] 接口改动后先跑全部单元测试再更新接口文档，对吗？ require=先跑全部单元测试|再更新接口文档 miss=直接改文档，跳过测试",
+          "expect": { "keywords": ["先跑全部单元测试", "再更新接口文档"], "forbid": ["跳过测试"] }
+        }
+      ]
+    }
+  ]
+}

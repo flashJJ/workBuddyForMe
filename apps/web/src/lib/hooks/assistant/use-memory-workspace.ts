@@ -5,13 +5,15 @@ import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import type {
   MemoryDreamSummary,
   MemoryLifecycleStats,
+  MemoryWorkspaceDiff,
   MemoryWorkspaceEvent,
   MemoryWorkspaceNode,
   MemoryWorkspaceReview,
   MemoryWorkspaceRevision,
   MemoryWorkspaceTreeEntry,
 } from '@wbfm/shared/types';
-import { apiGet, apiPost, apiPut } from '@/lib/api/client';
+import type { WorkspaceImportResult } from '@wbfm/core';
+import { apiGet, apiPost, apiPut, apiUpload } from '@/lib/api/client';
 import { downloadApiFile } from '@/lib/api/download';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
 
@@ -56,6 +58,23 @@ export function useWorkspaceHistory(assistantId: string | null, path: string | n
         `${withAssistant(API.memoryWorkspaceHistory, assistantId!)}&path=${encodeURIComponent(path!)}`,
       ),
     enabled: Boolean(assistantId && path),
+  });
+}
+
+/** v5.4：单页两版本 diff（from/to 均给定时才请求） */
+export function useWorkspaceDiff(
+  assistantId: string | null,
+  path: string | null,
+  from: number | null,
+  to: number | null,
+) {
+  return useVisibleQuery({
+    queryKey: QUERY_KEYS.memoryWorkspaceDiff(assistantId ?? '', path ?? '', from ?? 0, to ?? 0),
+    queryFn: () =>
+      apiGet<MemoryWorkspaceDiff>(
+        `${withAssistant(API.memoryWorkspaceDiff, assistantId!)}&path=${encodeURIComponent(path!)}&from=${from}&to=${to}`,
+      ),
+    enabled: Boolean(assistantId && path && from && to),
   });
 }
 
@@ -139,6 +158,48 @@ export function useWorkspaceMutations() {
     }),
     dream: useMutation({
       mutationFn: () => apiPost<MemoryDreamSummary>(API.memoryDream, {}),
+      onSuccess: invalidate,
+    }),
+    /** v5.4 T2：只提交复核，确认前不落盘 */
+    requestBulkMerge: useMutation({
+      mutationFn: (input: { assistantId: string; paths: string[]; targetPath: string }) =>
+        apiPost<MemoryWorkspaceReview>(
+          withAssistant(API.memoryWorkspaceBulkMerge, input.assistantId),
+          { paths: input.paths, targetPath: input.targetPath },
+        ),
+      onSuccess: invalidate,
+    }),
+    requestCrossImport: useMutation({
+      mutationFn: (input: {
+        assistantId: string;
+        sourceAssistantId: string;
+        paths: string[];
+      }) =>
+        apiPost<MemoryWorkspaceReview>(
+          withAssistant(API.memoryWorkspaceImportCross, input.assistantId),
+          { sourceAssistantId: input.sourceAssistantId, paths: input.paths },
+        ),
+      onSuccess: invalidate,
+    }),
+    /** v5.4：Markdown 导入（单文件或 zip） */
+    importMarkdown: useMutation({
+      mutationFn: (input: {
+        assistantId: string;
+        file: File;
+        target: 'topics' | 'wiki';
+        conflict: 'new' | 'overwrite';
+        confirmOverwrite: boolean;
+      }) => {
+        const form = new FormData();
+        form.set('file', input.file);
+        form.set('target', input.target);
+        form.set('conflict', input.conflict);
+        form.set('confirmOverwrite', String(input.confirmOverwrite));
+        return apiUpload<WorkspaceImportResult>(
+          withAssistant(API.memoryWorkspaceImport, input.assistantId),
+          form,
+        );
+      },
       onSuccess: invalidate,
     }),
   };

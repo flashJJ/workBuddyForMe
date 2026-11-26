@@ -26,12 +26,14 @@ export function createMemoryRepository(db: DatabaseInstance) {
              (kind, content, importance, source_conversation_id, source_message_id,
               status, created_at, updated_at, last_accessed_at, recall_count,
               scope, assistant_id, source, pinned, confidence, subject_key, version,
-              valid_from, last_confirmed_at, ttl_at)
+              valid_from, last_confirmed_at, ttl_at,
+              verification_status, evidence_json, verified_at)
            VALUES
              (@kind, @content, @importance, @sourceConversationId, @sourceMessageId,
               @status, @ts, @ts, NULL, 0,
               @scope, @assistantId, @source, @pinned, @confidence, @subjectKey, @version,
-              @validFrom, @lastConfirmedAt, @ttlAt)`,
+              @validFrom, @lastConfirmedAt, @ttlAt,
+              @verificationStatus, @evidence, @verifiedAt)`,
         )
         .run({
           kind: fields.kind,
@@ -51,6 +53,9 @@ export function createMemoryRepository(db: DatabaseInstance) {
           validFrom: fields.validFrom ?? ts,
           lastConfirmedAt: fields.lastConfirmedAt ?? ts,
           ttlAt: fields.ttlAt ?? null,
+          verificationStatus: fields.verificationStatus ?? 'unverified',
+          evidence: fields.evidence ? JSON.stringify(fields.evidence) : null,
+          verifiedAt: fields.verifiedAt ?? null,
         });
       return this.findById(String(result.lastInsertRowid))!;
     },
@@ -70,6 +75,9 @@ export function createMemoryRepository(db: DatabaseInstance) {
         supersededBy: 'superseded_by',
         validTo: 'valid_to',
         lastConfirmedAt: 'last_confirmed_at',
+        verificationStatus: 'verification_status',
+        evidence: 'evidence_json',
+        verifiedAt: 'verified_at',
       };
       const assignments = entries
         .map(([key]) => `${columnMap[key as keyof MemoryUpdateFields]} = @${key}`)
@@ -78,7 +86,9 @@ export function createMemoryRepository(db: DatabaseInstance) {
       for (const [key, value] of entries) {
         if (key === 'pinned') payload.pinned = value ? 1 : 0;
         else if (key === 'supersededBy') payload.supersededBy = toNumberOrNull(value as string | null);
-        else payload[key] = value;
+        else if (key === 'evidence') {
+          payload.evidence = value ? JSON.stringify(value) : null;
+        } else payload[key] = value;
       }
       db.prepare(
         `UPDATE memories SET ${assignments}, updated_at = @updatedAt WHERE id = @id`,
@@ -143,6 +153,18 @@ export function createMemoryRepository(db: DatabaseInstance) {
         .prepare(`SELECT COUNT(*) AS n FROM memories WHERE status = 'active' AND pinned = 1`)
         .get() as { n: number };
       return row.n;
+    },
+
+    /** v5.4：规则总数与已验证数（统计卡） */
+    countRules(): { total: number; confirmed: number } {
+      const row = db
+        .prepare(
+          `SELECT COUNT(*) AS total,
+                  SUM(CASE WHEN verification_status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed
+             FROM memories WHERE kind = 'rule'`,
+        )
+        .get() as { total: number; confirmed: number | null };
+      return { total: row.total, confirmed: row.confirmed ?? 0 };
     },
 
     /** v4.21：治理动作次数（在线事件 + 已轮转聚合） */

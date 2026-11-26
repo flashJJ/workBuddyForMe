@@ -29,12 +29,15 @@ describe('M3 记忆提取器', () => {
 
   it('golden：system 引导含 relationship 与 constraint 类别及「共同经历」口径（弱模型回归锁）', () => {
     const system = buildExtractMessages('x', 'y')[0]!.content;
-    expect(system).toContain('只提取以下五类');
+    expect(system).toContain('只提取以下六类');
     expect(system).toContain('relationship');
     // 口径关键约束：只属于助手与用户之间、普通事件不归此类
     expect(system).toContain('共同经历');
     expect(system).toContain('与助手无关的普通事件归 event');
     expect(system).toContain('constraint');
+    // v5.4：可复用经验单列为 rule，避免滑入单次偏好
+    expect(system).toContain('- rule：');
+    expect(system).toContain('可复用的步骤');
   });
 
   it('relationship 类候选可解析入库；未知类别仍拒绝', () => {

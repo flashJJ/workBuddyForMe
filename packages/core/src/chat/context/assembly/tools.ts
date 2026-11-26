@@ -28,6 +28,8 @@ export interface AssembleTurnMessagesParams {
   conversation: Conversation;
   memoryBlock: string | null;
   constraintBlock: string | null;
+  /** v5.4：已验证规则块 */
+  rulesBlock: string | null;
   workspaceBlock: string | null;
   workspaceSnippetsBlock: string | null;
   factsBlock: string | null;
@@ -66,6 +68,7 @@ export function assembleTurnMessages(
       summary: params.conversation.summary,
       memoryBlock: params.memoryBlock,
       constraintBlock: params.constraintBlock,
+      rulesBlock: params.rulesBlock,
       workspaceBlock: params.workspaceBlock,
       workspaceSnippetsBlock: params.workspaceSnippetsBlock,
       factsBlock: params.factsBlock,

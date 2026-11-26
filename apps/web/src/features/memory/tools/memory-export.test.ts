@@ -48,6 +48,9 @@ const memory: Memory = {
   validTo: null,
   ttlAt: null,
   lastConfirmedAt: '2026-02-01T00:00:00.000Z',
+  verificationStatus: 'unverified',
+  evidence: null,
+  verifiedAt: null,
 };
 
 describe('v4.21 记忆导出', () => {

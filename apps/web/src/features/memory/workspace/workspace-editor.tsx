@@ -14,6 +14,7 @@ import {
 } from '@/lib/hooks/assistant';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { formatMemoryDate } from '../memory-labels';
+import { WorkspaceDiffDialog } from './workspace-diff-dialog';
 
 /** v5.3 工作区编辑器：Markdown 编辑/预览、保存、版本历史与恢复 */
 export function WorkspaceEditor({
@@ -31,6 +32,7 @@ export function WorkspaceEditor({
   const mutations = useWorkspaceMutations();
   const [draft, setDraft] = React.useState('');
   const [mode, setMode] = React.useState<'edit' | 'preview'>('edit');
+  const [diffFrom, setDiffFrom] = React.useState<number | null>(null);
 
   React.useEffect(() => {
     setDraft(page?.content ?? '');
@@ -164,20 +166,43 @@ export function WorkspaceEditor({
                   {t('memory.workspace.version', { version: revision.version })} ·{' '}
                   {formatMemoryDate(revision.createdAt, locale)} · {revision.actor}
                 </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={mutations.restorePage.isPending}
-                  onClick={() => void restore(revision.version)}
-                >
-                  {t('memory.workspace.restore')}
-                </Button>
+                <span className="flex shrink-0 gap-1">
+                  {revision.version !== page.version && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      data-testid="workspace-diff-open"
+                      onClick={() => setDiffFrom(revision.version)}
+                    >
+                      {t('memory.workspace.diff')}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={mutations.restorePage.isPending}
+                    onClick={() => void restore(revision.version)}
+                  >
+                    {t('memory.workspace.restore')}
+                  </Button>
+                </span>
               </li>
             ))}
           </ul>
         )}
       </div>
+      <WorkspaceDiffDialog
+        assistantId={assistantId}
+        path={path}
+        fromVersion={diffFrom ?? page.version}
+        toVersion={page.version}
+        open={diffFrom !== null}
+        onOpenChange={(open) => {
+          if (!open) setDiffFrom(null);
+        }}
+      />
     </section>
   );
 }

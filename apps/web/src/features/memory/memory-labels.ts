@@ -1,5 +1,5 @@
 import type { Language } from '@wbfm/shared/constants';
-import type { MemoryKind, MemoryRecallReason, MemoryStatus } from '@wbfm/shared/types';
+import type { MemoryKind, MemoryRecallReason, MemoryStatus, MemoryVerificationStatus } from '@wbfm/shared/types';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { formatDateTime, formatPercent } from '@/lib/i18n/intl';
 
@@ -11,6 +11,7 @@ export const MEMORY_KIND_OPTIONS: Array<{ value: MemoryKind; labelKey: MessageKe
   { value: 'event', labelKey: 'memory.kind.event' },
   { value: 'relationship', labelKey: 'memory.kind.relationship' },
   { value: 'constraint', labelKey: 'memory.kind.constraint' },
+  { value: 'rule', labelKey: 'memory.kind.rule' },
 ];
 
 export const MEMORY_KIND_LABELS: Record<MemoryKind, MessageKey> = {
@@ -19,6 +20,7 @@ export const MEMORY_KIND_LABELS: Record<MemoryKind, MessageKey> = {
   event: 'memory.kind.event',
   relationship: 'memory.kind.relationship',
   constraint: 'memory.kind.constraint',
+  rule: 'memory.kind.rule',
 };
 
 export const MEMORY_STATUS_LABELS: Record<MemoryStatus, MessageKey> = {
@@ -27,12 +29,38 @@ export const MEMORY_STATUS_LABELS: Record<MemoryStatus, MessageKey> = {
   superseded: 'memory.status.superseded',
 };
 
+/** v5.4：规则验证徽标（只有 rule 展示） */
+export const MEMORY_VERIFICATION_OPTIONS: Array<{
+  value: MemoryVerificationStatus;
+  labelKey: MessageKey;
+}> = [
+  { value: 'unverified', labelKey: 'memory.verification.unverified' },
+  { value: 'confirmed', labelKey: 'memory.verification.confirmed' },
+  { value: 'refuted', labelKey: 'memory.verification.refuted' },
+];
+
+export const MEMORY_VERIFICATION_LABELS: Record<MemoryVerificationStatus, MessageKey> = {
+  unverified: 'memory.verification.unverified',
+  confirmed: 'memory.verification.confirmed',
+  refuted: 'memory.verification.refuted',
+};
+
+export const MEMORY_VERIFICATION_BADGE: Record<
+  MemoryVerificationStatus,
+  'success' | 'outline' | 'danger'
+> = {
+  unverified: 'outline',
+  confirmed: 'success',
+  refuted: 'danger',
+};
+
 export const MEMORY_KIND_BADGE: Record<MemoryKind, 'default' | 'success' | 'warning'> = {
   fact: 'default',
   preference: 'success',
   event: 'warning',
   relationship: 'success',
   constraint: 'warning',
+  rule: 'success',
 };
 
 export const MEMORY_RECALL_REASON_LABELS: Record<MemoryRecallReason, MessageKey> = {

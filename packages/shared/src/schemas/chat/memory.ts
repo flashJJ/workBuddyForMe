@@ -1,8 +1,18 @@
 import { z } from 'zod';
-import { MEMORY_KINDS, MEMORY_STATUSES, type MemoryKind, type MemoryStatus } from '../../types/domain';
+import {
+  MEMORY_KINDS,
+  MEMORY_STATUSES,
+  MEMORY_VERIFICATION_STATUSES,
+  type MemoryKind,
+  type MemoryStatus,
+  type MemoryVerificationStatus,
+} from '../../types/domain';
 
 const kindSchema = z.enum([...MEMORY_KINDS] as [MemoryKind, ...MemoryKind[]]);
 const statusSchema = z.enum([...MEMORY_STATUSES] as [MemoryStatus, ...MemoryStatus[]]);
+const verificationSchema = z.enum(
+  [...MEMORY_VERIFICATION_STATUSES] as [MemoryVerificationStatus, ...MemoryVerificationStatus[]],
+);
 const contentSchema = z.string().trim().min(1, '记忆内容不能为空').max(500, '记忆内容最长 500 字符');
 const importanceSchema = z.number().min(0).max(1).default(0.5);
 
@@ -11,6 +21,8 @@ export const memoryCreateSchema = z.object({
   kind: kindSchema,
   content: contentSchema,
   importance: importanceSchema,
+  /** v5.4：可选稳定主体键（评测/脚本用于识别与清理自己写入的记忆） */
+  subjectKey: z.string().trim().min(3).max(80).optional(),
   sourceConversationId: z.string().trim().min(1).nullable().optional(),
 });
 export type MemoryCreateInput = z.infer<typeof memoryCreateSchema>;
@@ -40,12 +52,20 @@ const queryDateSchema = z
 export const memoryListQuerySchema = z.object({
   kind: kindSchema.optional(),
   status: statusSchema.optional(),
+  /** v5.4：按验证状态过滤（规则面板） */
+  verificationStatus: verificationSchema.optional(),
   search: z.string().trim().min(1).max(100).optional(),
   from: queryDateSchema.optional(),
   to: queryDateSchema.optional(),
   limit: z.coerce.number().int().min(1).max(200).default(200),
 });
 export type MemoryListQuery = z.infer<typeof memoryListQuerySchema>;
+
+/** v5.4：规则确认/反驳 */
+export const memoryVerifySchema = z.object({
+  status: z.enum(['confirmed', 'refuted']),
+});
+export type MemoryVerifyInput = z.infer<typeof memoryVerifySchema>;
 
 /** 清空记忆库请求体（预留分类/状态范围；当前仅支持全量） */
 export const memoryClearSchema = z.object({

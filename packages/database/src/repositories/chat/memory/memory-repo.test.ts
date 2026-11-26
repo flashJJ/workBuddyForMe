@@ -186,4 +186,25 @@ describe('memory 仓储与 memories_vec 向量管线', () => {
     expect(repo.findById(live.id)!.status).toBe('archived');
     expect(repo.findById(pinned.id)!.status).toBe('active');
   });
+
+  it('v5.4 验证三列：默认 unverified、按状态过滤、证据可更新', () => {
+    const repo = createMemoryRepository(db);
+    const rule = repo.add({ kind: 'rule', content: '部署前先跑迁移', importance: 0.8 });
+    expect(rule.verificationStatus).toBe('unverified');
+    expect(rule.evidence).toBeNull();
+    expect(rule.verifiedAt).toBeNull();
+
+    const confirmed = repo.update(rule.id, {
+      verificationStatus: 'confirmed',
+      evidence: [{ type: 'message', refId: 'm1', excerpt: '先迁移' }],
+      verifiedAt: '2026-01-01T00:00:00.000Z',
+    })!;
+    expect(confirmed.verificationStatus).toBe('confirmed');
+    expect(confirmed.evidence).toEqual([{ type: 'message', refId: 'm1', excerpt: '先迁移' }]);
+    expect(confirmed.verifiedAt).toBe('2026-01-01T00:00:00.000Z');
+
+    expect(repo.list({ kind: 'rule', verificationStatus: 'confirmed' })).toHaveLength(1);
+    expect(repo.list({ verificationStatus: 'unverified' })).toHaveLength(0);
+    expect(repo.countRules()).toEqual({ total: 1, confirmed: 1 });
+  });
 });

@@ -61,6 +61,7 @@ export function createMemoryStats(db: DatabaseInstance, repo: MemoryRepository) 
     const total = repo.count();
     const superseded = repo.count('superseded');
     const recallTotal = readCounter(MEMORY_RECALL_TOTAL_META_KEY);
+    const rules = repo.countRules();
     return {
       total,
       active: repo.count('active'),
@@ -78,6 +79,9 @@ export function createMemoryStats(db: DatabaseInstance, repo: MemoryRepository) 
       pinnedActive: repo.countPinned(),
       downweightedTotal: repo.countGovernance('downweight'),
       mergedTotal: repo.countGovernance('merge'),
+      ruleTotal: rules.total,
+      ruleVerified: rules.confirmed,
+      ruleVerificationRate: ratio(rules.confirmed, rules.total),
     };
   }
 

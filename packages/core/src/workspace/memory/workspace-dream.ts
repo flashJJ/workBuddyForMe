@@ -17,6 +17,7 @@ import type { MemoryDreamSummary } from '@wbfm/shared/types';
 import { ApiError } from '@wbfm/shared/errors';
 import { resolveChatTarget } from '../../chat/context/model-resolver';
 import type { ServiceDeps } from '../../services/base/deps';
+import { createMemoryService } from '../../memory/memory-service';
 import { applyDreamAction, parseDreamActions } from './workspace-dream-actions';
 import { createMemoryWorkspaceService } from './workspace-service';
 import { isMemoryWorkspaceEnabled } from './workspace-settings';
@@ -77,6 +78,14 @@ async function runForAssistant(
   if (messages.length === 0) return { tokens: 0 };
   const tree = workspace.tree(assistantId);
   const dashboard = workspace.read(assistantId, '/memory/global.md')?.content ?? '';
+  // v5.4：把现存规则交给整理模型，供其产出规则候选/反驳复核项
+  const rules = createMemoryService(deps)
+    .list({ kind: 'rule', scope: { assistantId }, limit: 20 })
+    .map((memory) => ({
+      id: memory.id,
+      verificationStatus: memory.verificationStatus,
+      content: memory.content,
+    }));
   let target;
   try {
     target = resolveChatTarget(deps, assistant);
@@ -86,7 +95,7 @@ async function runForAssistant(
     );
     return { tokens: 0 };
   }
-  const prompt = buildDreamPrompt(messages, dashboard, tree);
+  const prompt = buildDreamPrompt(messages, dashboard, tree, rules);
   const inputTokens = estimateTokens(prompt);
   if (inputTokens > MEMORY_WORKSPACE_DREAM_MAX_INPUT_TOKENS) return { tokens: 0 };
   const controller = new AbortController();
@@ -148,6 +157,7 @@ function buildDreamPrompt(
   messages: DreamMessageRow[],
   dashboard: string,
   tree: Array<{ path: string; title: string }>,
+  rules: Array<{ id: string; verificationStatus: string; content: string }> = [],
 ): string {
   const transcript = messages
     .slice()
@@ -155,6 +165,9 @@ function buildDreamPrompt(
     .map((message) => `${message.role}: ${message.content.slice(0, 500)}`)
     .join('\n');
   const files = tree.map((item) => `- ${item.path} — ${item.title}`).join('\n');
+  const ruleLines = rules
+    .map((rule) => `- ${rule.id}｜${rule.verificationStatus}｜${rule.content.slice(0, 200)}`)
+    .join('\n');
   return [
     '【最近对话】',
     transcript,
@@ -164,6 +177,9 @@ function buildDreamPrompt(
     '',
     '【当前仪表盘】',
     dashboard.slice(0, 2000),
+    '',
+    '【现有规则】',
+    ruleLines || '（空）',
     '',
     '请输出 JSON 动作数组。',
   ].join('\n');
@@ -213,12 +229,15 @@ function emptySummary(now: Date, startedAt: number): MemoryDreamSummary {
 
 const DREAM_SYSTEM_PROMPT = [
   '你是记忆整理助手。阅读最近对话和现有工作区，输出要执行的 JSON 动作数组。',
-  '只允许六类动作：',
+  '只允许七类动作：',
   '- update_dashboard：重写 /memory/global.md（目标/活跃项目/偏好/关键事实/规则入口/最近变更）',
   '- upsert_page：创建或覆盖主题页/wiki 页',
   '- merge_pages：合并重复页到 targetPath，再归档来源',
   '- fix_links：建立 wiki 链接',
   '- correct_note：按对话证据改写某一页（必须给 evidenceMessageIds 与 confidence 0~1）',
-  '- promote_fact：把有证据的稳定事实提升为结构化记忆（必须给 evidenceMessageIds 与 confidence）',
+  '- promote_fact：把有证据的稳定事实提升为结构化记忆（必须给 evidenceMessageIds 与 confidence）；' +
+    'kind=rule 只用于可复用的步骤/禁忌/失败教训，产出后为未验证规则，等待用户确认',
+  '- refute_rule：现有规则与最近对话证据冲突时提出反驳复核（必须给 ruleId、evidenceMessageIds、confidence）；' +
+    '反驳不会自动生效，只会进入待复核',
   '规则：最多 10 个动作；不要生成无依据内容；不要删除仪表盘与 wiki 目录；只输出 JSON。',
 ].join('\n');

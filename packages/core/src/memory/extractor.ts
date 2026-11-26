@@ -1,5 +1,5 @@
 import { MEMORY_EXTRACT_MAX_ITEMS } from '@wbfm/shared/constants';
-import { MEMORY_KINDS, type MemoryKind } from '@wbfm/shared/types';
+import { MEMORY_KINDS, type MemoryEvidence, type MemoryKind } from '@wbfm/shared/types';
 import { traceAsync, type ChatMessage, type TraceHandle } from '@wbfm/ai';
 import { z } from 'zod';
 import type { ResolvedChatTarget } from '../chat/context/model-resolver';
@@ -8,13 +8,15 @@ import type { ResolvedChatTarget } from '../chat/context/model-resolver';
 
 const EXTRACT_SYSTEM_INSTRUCTION =
   '你是长期记忆提取助手。阅读用户与 AI 助手的一轮对话，从中提取【值得长期保留】的信息。\n' +
-  '只提取以下五类：\n' +
+  '只提取以下六类：\n' +
   '- fact：用户的身份、背景、长期事实（职业、项目、所在地、关系等）；\n' +
   '- preference：明确表达的偏好、习惯、约定（语言风格、工具选择、忌口等）；\n' +
   '- event：已发生且日后可能被提及的重要事件（考试、决定、计划）；\n' +
   '- relationship：只属于「你（AI 助手）和这个用户」之间的共同经历——一起完成或熬过的事、' +
   '共同度过的重要/低谷时刻、两人之间的专属约定或称呼由来；与助手无关的普通事件归 event，不归此类；\n' +
   '- constraint：用户明确提出的硬约束（过敏、忌口、禁止事项、必须遵守的规则）。\n' +
+  '- rule：可复用的步骤、操作顺序、禁忌或失败教训（如「部署前先跑迁移」「连续失败三次先换节奏」）；' +
+  '只在对话明确形成可复用经验时输出，不要从单次偏好推导规则；证据必须能追溯到本轮对话，否则不要输出 rule。\n' +
   '要求：\n' +
   '1. 只提取跨对话仍有价值的信息；寒暄、一次性问题、临时计算一律不提取；\n' +
   '2. 每条 content 是一句自包含的客观陈述（中文，1-500 字），不写“用户提到”这类前缀；\n' +
@@ -52,6 +54,8 @@ export interface ExtractedMemory {
   pinned?: boolean;
   /** v2.26：写入置信度 0~1 */
   confidence?: number;
+  /** v5.4：规则证据（缺省时由写入管线用来源消息补齐） */
+  evidence?: MemoryEvidence[] | null;
 }
 
 export function buildExtractMessages(userContent: string, assistantContent: string): ChatMessage[] {

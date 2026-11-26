@@ -30,6 +30,7 @@
 | `pnpm eval:acceptance` | 离线全链路自动验收（Fake Web + 场景化 mock） |
 | `pnpm eval:tools` | 工具链路评测（promptfoo；mock 自动起服务，real 需指定 base-url/assistant-id） |
 | `pnpm eval:agent:server` | 多智能体协作回归（自动起 mock 服务） |
+| `pnpm eval:memory:task` | 任务级记忆评测（mock 离线剧本：犯错 → 写规则 → 冷启动复用；低于基线退出码 1） |
 
 > 端口约定：Web dev **42337**、Electron CDP **42338**；可分别用 `WBFM_DEV_PORT` / `WBFM_DEBUG_PORT` 覆盖。
 > 测试类固定端口一律取 **32xxx**（E2E 32339、验收 32341、工具评测 32342、eval 包装器 32340、夹具 32101–32104），刻意低于 Linux 临时端口段（32768–60999）：该段内的固定端口会被出站连接随机占用，导致 CI 上 `bind EADDRINUSE`（B-54）。新增测试端口须遵守同一约定。
@@ -125,6 +126,7 @@ packages/shared, config → 不依赖任何业务包
 - **Electron 冒烟**（`apps/desktop/e2e/smoke.spec.ts`，`pnpm test:e2e:desktop`）：`run-e2e.mjs` 串行执行 web build → desktop build → prepare-server（归集 standalone）→ electron-builder --dir → Playwright `_electron.launch`；断言窗口渲染、四模块导航、webPreferences 安全基线（contextIsolation/sandbox/no nodeIntegration）、托管令牌 401/200。
 - **契约快照**（`pnpm test:contracts`）：`packages/core/src/tools/contract/tool-contracts.test.ts` 序列化每个内置工具的 `permission / alwaysConfirm / required`，并守护 `DEFAULT_AGENT_POLICY` 与 `RESEARCH_DEPTH_PRESETS`；权限或预算常量变更必须显式更新快照。
 - **离线自动验收**（`pnpm eval:acceptance`）：`scripts/acceptance/run.mjs` 起 Fake Web（`scripts/fixtures/web/server.mjs`）+ 真实 Next 服务（`WBFM_MOCK_AI=1` + `WBFM_MOCK_SCENARIO` + `WBFM_FETCH_ALLOW_PRIVATE=1`），按 `tests/scenarios/*.json` 剧本逐案跑真实对话链路；断言人工确认次数、工具并发、缓存命中、旧结果折叠、溢出重试，以及 8K / 128K / 1M 三档窗口的预算与硬保险丝。
+- **任务级记忆评测**（`pnpm eval:memory:task`）：对 `WBFM_MOCK_AI=1` 服务跑 `scripts/eval/memory-task-golden.json` 的 2 个场景（部署顺序、接口改动，各 3 轮）；默认幂等准备 eval-mock 栈，先关记忆跑对照，再开记忆按「犯错 → 写规则 → 冷启动复用」跑基线。指标为任务成功率、规则复用率、重复错误率与 token，低于基线退出码 1；`--out` 写 JSON，`--reset` 重建 mock 数据根，`--real` 仅抽样不作为 CI 阻断。实现依赖 mock 的 `[eval-task]` 探针，无需真实模型与网络。
 - **trace 回放**（v4.11 P2-1）：`node scripts/acceptance/trace-to-scenario.mjs --base-url=<url> --conversation-id=<id>` 把真实回合的工具轨迹还原为场景与可判定预期，再用 `node scripts/acceptance/run.mjs --replay=<file>` 回放；断言工具顺序、失败工具、探针条数与零确认。
 - **包导出冒烟**（v4.13）：`pnpm check:exports` 在 build 后按 `exports.import` 加载真实产物，断言 `@wbfm/core/context` 等子路径的关键符号存在，防止根 barrel 漏聚合在 next start/standalone 中变成运行期 undefined。
 
@@ -138,7 +140,7 @@ packages/shared, config → 不依赖任何业务包
 
 测试与无真实模型环境统一使用 `packages/ai/src/mock-provider.ts`（`WBFM_MOCK_AI=1` 注入）：
 
-- `mock-chat`：流式回显；system 含【参考资料】时基于检索片段作答；消息命中「长回答/详细说说」输出约 3.5 秒长文本，供「中途停止」场景操作。
+- `mock-chat`：流式回显；system 含【参考资料】时基于检索片段作答；消息命中「长回答/详细说说」输出约 3.5 秒长文本，供「中途停止」场景操作；`[eval-task] … require=要点A|要点B miss=错误说法` 按 system 是否包含全部要点返回确定性正确/错误回答，供任务级记忆评测。
 - `mock-embed`：64 维多热编码（FNV-1a hash + 中文 2-gram），L2 归一化，共享 token 文本相似——驱动真实 top-k 检索链路。
 
 ### 网络 mock（MSW，v4.11 P1-1）
