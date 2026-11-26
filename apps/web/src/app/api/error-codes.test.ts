@@ -35,10 +35,32 @@ describe('API 错误码一致性（TR-33.1）', () => {
       ['BACKUP_CHAIN_INCOMPLETE', 422],
       ['BACKUP_CHAIN_MISMATCH', 422],
       ['TOKEN_BUDGET_EXCEEDED', 422],
+      ['EMBEDDING_NOT_CONFIGURED', 422],
+      ['UNSUPPORTED_PROVIDER', 501],
+      ['NOT_IMPLEMENTED', 501],
+      ['FILE_PATH_OUTSIDE_WORKSPACE', 422],
+      ['FILE_PATH_INVALID', 422],
+      ['FILE_SNAPSHOT_TOO_LARGE', 422],
+      ['FILE_SNAPSHOT_QUOTA_EXCEEDED', 422],
+      ['FILE_SNAPSHOT_UNAVAILABLE', 503],
+      ['FILE_ROLLBACK_CONFLICT', 409],
+      ['FILE_ROLLBACK_FAILED', 500],
+      ['SANDBOX_UNAVAILABLE', 503],
+      ['SANDBOX_DENIED', 403],
+      ['SANDBOX_TASK_TIMEOUT', 504],
+      ['SANDBOX_PROTOCOL_ERROR', 500],
+      ['WORKSPACE_DISABLED', 409],
+      ['WORKSPACE_PATH_INVALID', 422],
+      ['WORKSPACE_LIMIT_EXCEEDED', 413],
+      ['WORKSPACE_NOT_FOUND', 404],
+      ['WORKSPACE_CONFLICT', 409],
+      ['WORKSPACE_APPROVAL_REQUIRED', 409],
+      ['WORKSPACE_CROSS_ASSISTANT', 403],
+      ['WORKSPACE_DREAM_BUSY', 409],
+      ['MEMORY_VERIFICATION_UNSUPPORTED', 422],
       ['INTERNAL_ERROR', 500],
     ];
-    // 另含 422/501×2 三个补充码
-    expect(Object.keys(ERROR_CODES)).toHaveLength(expectations.length + 3);
+    expect(Object.keys(ERROR_CODES)).toHaveLength(expectations.length);
 
     for (const [code, status] of expectations) {
       const response = toErrorResponse(new ApiError(code, `示例错误：${code}`));
