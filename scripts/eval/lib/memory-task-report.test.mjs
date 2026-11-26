@@ -3,8 +3,11 @@ import { describe, it } from 'node:test';
 import {
   aggregateScenarios,
   aggregateSessions,
+  buildMarkdownReport,
   buildReport,
   evaluateBaseline,
+  summarizeAnswer,
+  summarizeRun,
 } from './memory-task-report.mjs';
 
 const BASELINE = { taskSuccess: 0.8, ruleReuse: 0.6, repeatError: 0.2, maxTokens: 1000 };
@@ -78,6 +81,85 @@ describe('memory-task-report 基线判定', () => {
         .passed,
       true,
     );
+  });
+});
+
+describe('memory-task-report 报表（v5.5）', () => {
+  it('回答摘要压缩空白并截断，不保留完整回答', () => {
+    const summary = summarizeAnswer(`第一行\n\n第二行 ${'x'.repeat(200)}`);
+    assert.ok(summary.startsWith('第一行 第二行'));
+    assert.ok(summary.length <= 161);
+    assert.ok(summary.endsWith('…'));
+  });
+
+  it('summarizeRun 去掉完整 answer 与提示词，只留摘要字段', () => {
+    const safe = summarizeRun({
+      summary: { taskSuccess: 1, ruleReuse: 1, repeatError: 0, tokens: 10 },
+      scenarios: [
+        {
+          id: 's1',
+          title: '场景一',
+          metrics: { taskSuccess: 1, ruleReuse: 1, repeatError: 0, tokens: 10 },
+          errorReproduced: true,
+          sessions: [
+            {
+              id: 'B-reuse',
+              role: 'reuse',
+              answer: '长回答内容',
+              keywordsPass: true,
+              ruleRecalled: true,
+              forbidHit: false,
+              tokens: 5,
+            },
+          ],
+        },
+      ],
+    });
+    const session = safe.scenarios[0].sessions[0];
+    assert.equal(session.answer, undefined);
+    assert.equal(session.answerSummary, '长回答内容');
+  });
+
+  it('Markdown 报告包含指标对照、失败用例与模型，且不含完整回答', () => {
+    const report = buildReport({
+      mock: false,
+      mode: 'real',
+      model: 'openai/gpt-test',
+      assistant: { id: 'a1', name: '小助手' },
+      scenarioCount: 1,
+      sampleCount: 1,
+      baseline: BASELINE,
+      scenarios: [
+        {
+          id: 'deploy-order',
+          title: '部署顺序',
+          metrics: { taskSuccess: 0, ruleReuse: 0, repeatError: 1, tokens: 10 },
+          errorReproduced: false,
+          sessions: [
+            {
+              id: 'B-reuse',
+              role: 'reuse',
+              keywordsPass: false,
+              ruleRecalled: false,
+              forbidHit: true,
+              tokens: 10,
+              answerSummary: '回答摘要',
+            },
+          ],
+        },
+      ],
+      summary: { taskSuccess: 0, ruleReuse: 0, repeatError: 1, tokens: 10 },
+      checks: [{ name: 'taskSuccess', pass: false, actual: 0, expected: '>= 0.8' }],
+      passed: false,
+      control: null,
+    });
+    const markdown = buildMarkdownReport(report);
+    assert.ok(markdown.includes('# 记忆任务评测报告'));
+    assert.ok(markdown.includes('openai/gpt-test'));
+    assert.ok(markdown.includes('| 任务成功率 |'));
+    assert.ok(markdown.includes('关键词未命中'));
+    assert.ok(markdown.includes('回答摘要'));
+    assert.ok(markdown.includes('不含密钥与完整提示词'));
   });
 });
 
