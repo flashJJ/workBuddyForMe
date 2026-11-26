@@ -47,6 +47,8 @@ apps/web/assets-src/vrm/*.vrm
 .tmp/
 # 根目录临时截图/探针脚本
 /.tmp-*
+# 宣传/参赛材料（本地保留，不入库）
+deliverables/
 
 # OCR 调试/真机实测临时产物
 .tmp-ocr/
