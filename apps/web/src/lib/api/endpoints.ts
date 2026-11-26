@@ -35,6 +35,7 @@ export const QUERY_KEYS = {
   memories: ['memories'] as const,
   memoryStats: ['memories', 'stats'] as const,
   memoryExplain: ['memories', 'explain'] as const,
+  memoryChain: (id: string) => ['memories', 'chain', id] as const,
   memoryPending: (conversationId: string) =>
     ['memories', 'pending', conversationId] as const,
   memoryChanges: (assistantId: string, since: string, limit: number, source: string) =>

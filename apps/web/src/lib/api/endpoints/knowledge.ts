@@ -39,6 +39,7 @@ export const knowledgeApi = {
   memory: (id: string) => `/api/memories/${id}`,
   /** v5.4：规则确认/反驳 */
   memoryVerify: (id: string) => `/api/memories/${id}/verify`,
+  memoryChain: (id: string) => `/api/memories/${id}/chain`,
   memoryClear: '/api/memories/clear',
   /** v2.28：记忆线上计数（设置页统计卡） */
   memoryStats: '/api/memories/stats',

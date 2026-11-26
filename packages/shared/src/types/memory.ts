@@ -132,6 +132,18 @@ export interface PendingMemoryConfirmations {
   reviews: MemoryReviewNotice[];
 }
 
+/** v5.5：同 subjectKey 的版本链条目（只读） */
+export interface MemoryChainEntry {
+  id: string;
+  version: number;
+  content: string;
+  status: MemoryStatus;
+  validFrom: string | null;
+  validTo: string | null;
+  supersededBy: string | null;
+  createdAt: string;
+}
+
 /** v5.5：变更追溯条目（记忆审计 + 工作区审计归一化） */
 export interface MemoryChangeEntry {
   source: 'memory' | 'workspace';

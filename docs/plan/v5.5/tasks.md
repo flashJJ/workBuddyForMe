@@ -9,7 +9,7 @@
 - [x] M1 对话内确认
 - [x] M2 变更追溯
 - [x] M3 T2 扩展：constraint / pinned
-- [ ] M4 冲突链
+- [x] M4 冲突链
 - [ ] M5 评测报表
 - [ ] M6 质量收口与发布
 
@@ -75,11 +75,12 @@
 
 ## M4 冲突链
 
-- [ ] database：`listChainBySubjectKey`
-- [ ] core：`memory-service.chain`
-- [ ] web API：`GET /api/memories/[id]/chain`
-- [ ] web：版本链视图与 active 高亮
-- [ ] tests：无 subjectKey、多版本、superseded 链
+- [x] shared：`MemoryChainEntry`
+- [x] database：`listChainBySubjectKey`（版本升序，含 superseded）
+- [x] core：`memory-service.chain`（无 subjectKey 返回单条；未知 id 返回空）
+- [x] web API：`GET /api/memories/[id]/chain`（不存在 404）
+- [x] web：记忆行「版本链」展开，active 高亮、superseded 标注被谁取代
+- [x] tests：无 subjectKey、多版本、superseded 链、路由 404、active 高亮
 
 ## M5 评测报表
 

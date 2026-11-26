@@ -78,4 +78,5 @@ v5.4 让记忆「记得准」，但用户仍然看不清它改了什么，也没
 - ✅ M1（2026-11-27）：`GET /api/memories/pending`、规则候选与 T1 复核查询、对话级折叠卡片、中英文案与定向测试；`pnpm check` 与 core/web 全量测试通过。
 - ✅ M2（2026-11-27）：`GET /api/memories/changes` 聚合记忆与工作区审计、记忆工作区「最近变更」列表、来源消息/页面跳转、中英文案与定向测试。
 - ✅ M3（2026-11-27）：T2 新增 `constraint` / `pinned`；dreaming 与 `memory_propose_change` 只建复核项；统一 T2 协调口、确认后应用与到期拒绝；复核队列展示与二次确认。
-- ⏭ 下一步：M4 冲突链（`GET /api/memories/[id]/chain`）。
+- ✅ M4（2026-11-27）：`GET /api/memories/[id]/chain` 返回 subjectKey 版本链；记忆行展开显示 active 高亮与 superseded 取代关系；无 subjectKey 返回单条。
+- ⏭ 下一步：M5 评测报表（`--real --report`）。
