@@ -40,7 +40,7 @@ export function createMemoryWorkspaceSearchRepository(db: DatabaseInstance) {
   function totalBytes(assistantId: string): number {
     const row = db
       .prepare(
-        `SELECT COALESCE(SUM(LENGTH(content)), 0) AS n FROM memory_workspace_nodes
+        `SELECT COALESCE(SUM(LENGTH(CAST(content AS BLOB))), 0) AS n FROM memory_workspace_nodes
          WHERE assistant_id = ? AND status = 'active'`,
       )
       .get(assistantId) as { n: number };

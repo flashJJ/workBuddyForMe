@@ -104,4 +104,31 @@ describe('v5.4 Markdown 导入', () => {
     ).toThrow(/无法解析/);
     db.close();
   });
+
+  it('new 冲突超过 99 个后缀后继续递增，不覆盖已有页面', () => {
+    const { db, service } = makeService();
+    service.write({
+      assistantId: 'a1',
+      path: '/memory/topics/note.md',
+      content: '原始',
+      actor: 'agent',
+    });
+    for (let index = 2; index <= 99; index += 1) {
+      service.write({
+        assistantId: 'a1',
+        path: `/memory/topics/note-${index}.md`,
+        content: `副本${index}`,
+        actor: 'agent',
+      });
+    }
+    const result = service.importMarkdown(
+      'a1',
+      [{ name: 'note.md', bytes: strToU8('新导入') }],
+      OPTIONS,
+    );
+    expect(result.pages[0]?.path).toBe('/memory/topics/note-100.md');
+    expect(service.read('a1', '/memory/topics/note.md')?.content).toBe('原始');
+    expect(service.read('a1', '/memory/topics/note-99.md')?.content).toBe('副本99');
+    db.close();
+  });
 });

@@ -11,17 +11,20 @@ function seed() {
 describe('memory workspace repository', () => {
   it('创建、更新、版本、搜索、归档与恢复', () => {
     const { db, repo } = seed();
+    const content = '# 目标\n部署前先跑迁移';
     const created = repo.createNode({
       assistantId: 'a1',
       path: '/memory/global.md',
       title: '仪表盘',
       kind: 'dashboard',
-      content: '# 目标\n部署前先跑迁移',
+      content,
       contentHash: 'h1',
       actor: 'agent',
     });
     expect(created.version).toBe(1);
     expect(repo.findNode('a1', '/memory/global.md')?.content).toContain('部署');
+    // v5.4：总量按 UTF-8 字节统计，中文不能按字符少算
+    expect(repo.totalBytes('a1')).toBe(Buffer.byteLength(content, 'utf8'));
 
     const updated = repo.updateNode({
       assistantId: 'a1',

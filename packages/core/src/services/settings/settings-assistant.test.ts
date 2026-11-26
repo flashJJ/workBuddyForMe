@@ -118,6 +118,19 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       },
       // v2.28：审计事件默认保留 90 天
       memoryEventRetentionDays: 90,
+      // v5.3：记忆工作区默认开启、T1 24h、自动通过开、每日 dreaming 预算
+      memoryWorkspaceEnabled: true,
+      memoryWorkspaceAutoApproveT1: true,
+      memoryWorkspaceT1ReviewHours: 24,
+      memoryWorkspaceDreamingEnabled: true,
+      memoryWorkspaceDailyTokenBudget: 20_000,
+      memoryWorkspaceDashboardMaxTokens: 400,
+      memoryWorkspaceRecallMaxTokens: 400,
+      // v5.4：工作区四档限额与版本保留
+      memoryWorkspaceMaxFileBytes: 65_536,
+      memoryWorkspaceMaxTotalBytes: 2_097_152,
+      memoryWorkspaceMaxFiles: 200,
+      memoryWorkspaceRevisionRetention: 50,
     });
     const updated = settings.update({ theme: 'dark' });
     expect(updated.theme).toBe('dark');
