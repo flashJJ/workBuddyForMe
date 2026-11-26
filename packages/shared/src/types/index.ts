@@ -16,6 +16,9 @@ export type {
   MemorySource,
   MemoryVerificationStatus,
   MemoryEvidence,
+  MemoryRuleSuggestion,
+  MemoryReviewNotice,
+  PendingMemoryConfirmations,
 } from './memory';
 export {
   MEMORY_WORKSPACE_ACTORS,

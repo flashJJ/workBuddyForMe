@@ -24,6 +24,7 @@ import {
 import { buildDashboardBlock, buildRecallBlock } from './workspace-render';
 import { createWorkspaceReviewActions } from './workspace-review-actions';
 import { createWorkspaceT2Reviews } from './review/workspace-t2-review';
+import { listPendingReviewsForConversation } from './review/workspace-review-pending';
 import { createWorkspaceIoActions } from './io/workspace-io-actions';
 import { pruneNodeRevisions } from './io/workspace-retention';
 import { assertWorkspaceLimits } from './io/workspace-write-limits';
@@ -250,6 +251,9 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
     requestCrossImport: (assistantId: string, sourceAssistantId: string, paths: string[]) =>
       t2Actions().requestCrossImport(assistantId, sourceAssistantId, paths),
     listReviews: (assistantId: string) => reviewActions().listReviews(assistantId),
+    /** v5.5：对话级待确认 T1 复核（按来源会话过滤） */
+    pendingReviewsForConversation: (assistantId: string, conversationId: string, limit?: number) =>
+      listPendingReviewsForConversation(repo, assistantId, conversationId, limit),
     approveReview: (id: string, actor?: MemoryWorkspaceActor) =>
       reviewActions().approveReview(id, actor),
     rejectReview: (id: string, actor?: MemoryWorkspaceActor) =>

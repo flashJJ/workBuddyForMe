@@ -3,4 +3,5 @@ export * from './use-assistants';
 export * from './use-character-cards';
 export * from './use-memories';
 export * from './use-memory-workspace';
+export * from './use-pending-memory';
 export * from './use-relationship-milestones';

@@ -42,6 +42,8 @@ export const knowledgeApi = {
   memoryClear: '/api/memories/clear',
   /** v2.28：记忆线上计数（设置页统计卡） */
   memoryStats: '/api/memories/stats',
+  /** v5.5：对话级待确认规则与 T1 复核 */
+  memoryPending: '/api/memories/pending',
   memoryExplain: '/api/memories/explain',
   /** v2.31：手动触发记忆空闲整理 */
   memoryConsolidate: '/api/memories/consolidate',

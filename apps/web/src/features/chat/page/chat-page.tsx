@@ -29,6 +29,7 @@ import { useChatEvents } from '../hooks/use-chat-events';
 import { useFirstAsk } from '../hooks/use-first-ask';
 import { ChatSetupGuide } from './chat-setup-guide';
 import { RecalledMemoriesBar } from '../overlay/recalled-memories-bar';
+import { MemoryConfirmBar } from '../overlay/confirm/memory-confirm-bar';
 import { BudgetWarningBar } from '../overlay/budget';
 import { useChatDeepLink } from '../hooks/use-chat-deep-link';
 import { useTtfv } from './use-ttfv';
@@ -37,7 +38,6 @@ import { FirstTokenBudgetHost } from '../perf/first-token-budget-host';
 import { useFirstTokenBudget } from '../perf/use-first-token-budget';
 import { getPetBridge } from '@/features/pet/bridge';
 import { LazyChatAvatarRail } from './chat-avatar-rail-lazy';
-
 /** v4.15：桌宠「聊两句」语义键 → 草稿文案（只预填，不发送） */
 const PET_CHAT_PROMPT_MESSAGE: Record<PetChatPromptKey, MessageKey> = {
   greet: 'pet.chat.greet',
@@ -253,6 +253,7 @@ export function ChatPage({
               onStop={session.stop}
               onReduceContext={() => setBudgetOpen(true)}
             />
+            <MemoryConfirmBar conversationId={conversationId} streaming={session.streaming} />
             <Composer
               streaming={session.streaming}
               visionEnabled={visionEnabled && !taskMode}

@@ -62,6 +62,42 @@ describe('v5.4 规则验证', () => {
     expect(memory.list({ kind: 'rule', verificationStatus: 'refuted' })).toHaveLength(1);
   });
 
+  it('v5.5：待确认规则只返回本会话未验证规则，确认后消失', async () => {
+    const memory = createMemoryService({ db, cipher });
+    const rule = await memory.rememberOne({
+      kind: 'rule',
+      content: '回复先给结论',
+      importance: 0.7,
+      source: 'extract',
+      sourceConversationId: 'c1',
+      sourceMessageId: 'm1',
+    });
+    await memory.rememberOne({
+      kind: 'rule',
+      content: '其他会话的规则',
+      importance: 0.7,
+      source: 'extract',
+      sourceConversationId: 'c2',
+      sourceMessageId: 'm2',
+    });
+    await memory.rememberOne({
+      kind: 'fact',
+      content: '用户在杭州',
+      importance: 0.5,
+      source: 'extract',
+      sourceConversationId: 'c1',
+      sourceMessageId: 'm3',
+    });
+
+    const pending = memory.pendingRules('c1');
+    expect(pending.map((item) => item.id)).toEqual([rule.id]);
+    expect(pending[0]?.content).toBe('回复先给结论');
+    expect(pending[0]?.evidence.length).toBeGreaterThan(0);
+
+    memory.verify(rule.id, 'confirmed');
+    expect(memory.pendingRules('c1')).toHaveLength(0);
+  });
+
   it('非规则记忆拒绝验证；不存在的 id 返回 null', async () => {
     const memory = createMemoryService({ db, cipher });
     const fact = await memory.createManual({

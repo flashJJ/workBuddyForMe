@@ -1,5 +1,5 @@
 import type { Timestamped } from './domain';
-import type { MemoryDreamSummary } from './memory-workspace';
+import type { MemoryDreamSummary, MemoryWorkspaceReviewAction } from './memory-workspace';
 
 /**
  * v0.5 长期记忆类别：事实 / 偏好 / 事件；v2.0 新增 relationship（共同经历）；
@@ -108,6 +108,28 @@ export interface Memory extends Timestamped {
   evidence: MemoryEvidence[] | null;
   /** v5.4：最近一次确认/反驳时间 */
   verifiedAt: string | null;
+}
+
+/** v5.5：对话级待确认规则（只读候选，不改变验证状态） */
+export interface MemoryRuleSuggestion {
+  id: string;
+  content: string;
+  confidence: number;
+  evidence: MemoryEvidence[];
+}
+
+/** v5.5：对话级待处理复核（只含 T1；T2 不进对话卡片） */
+export interface MemoryReviewNotice {
+  id: string;
+  action: MemoryWorkspaceReviewAction;
+  path: string | null;
+  summary: string;
+}
+
+/** v5.5：对话级待确认候选集合 */
+export interface PendingMemoryConfirmations {
+  rules: MemoryRuleSuggestion[];
+  reviews: MemoryReviewNotice[];
 }
 
 /**

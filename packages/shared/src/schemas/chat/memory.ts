@@ -67,6 +67,13 @@ export const memoryVerifySchema = z.object({
 });
 export type MemoryVerifyInput = z.infer<typeof memoryVerifySchema>;
 
+/** v5.5：对话级待确认候选查询 */
+export const memoryPendingQuerySchema = z.object({
+  conversationId: z.string().trim().min(1),
+  limit: z.coerce.number().int().min(1).max(5).default(3),
+});
+export type MemoryPendingQuery = z.infer<typeof memoryPendingQuerySchema>;
+
 /** 清空记忆库请求体（预留分类/状态范围；当前仅支持全量） */
 export const memoryClearSchema = z.object({
   status: statusSchema.optional(),

@@ -125,7 +125,7 @@ export interface Citation {
 }
 // v2.6：长期记忆类型迁至 ./memory（domain 重新导出保持公开面不变）
 export { MEMORY_KINDS, MEMORY_STATUSES, MEMORY_RECALL_REASONS, MEMORY_VERIFICATION_STATUSES } from './memory';
-export type { Memory, MemoryKind, MemoryStatus, MemoryRecallReason, MemoryNotice, MemoryVerificationStatus, MemoryEvidence } from './memory';
+export type { Memory, MemoryKind, MemoryStatus, MemoryRecallReason, MemoryNotice, MemoryVerificationStatus, MemoryEvidence, MemoryRuleSuggestion, MemoryReviewNotice, PendingMemoryConfirmations } from './memory';
 export interface Message {
   id: string;
   conversationId: string;

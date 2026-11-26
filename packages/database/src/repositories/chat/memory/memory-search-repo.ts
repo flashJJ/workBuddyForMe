@@ -22,6 +22,19 @@ export function createMemorySearchRepository(db: DatabaseInstance) {
       return row ? mapMemory(row) : null;
     },
 
+    /** v5.5：对话内待确认规则——本会话未验证、仍生效的规则（新写入在前） */
+    listUnverifiedRulesByConversation(conversationId: string, limit = 3): Memory[] {
+      const rows = db
+        .prepare(
+          `SELECT * FROM memories
+            WHERE kind = 'rule' AND verification_status = 'unverified' AND status = 'active'
+              AND source_conversation_id = @conversationId
+            ORDER BY created_at DESC, id DESC LIMIT @limit`,
+        )
+        .all({ conversationId, limit }) as MemoryRow[];
+      return rows.map(mapMemory);
+    },
+
     /** 同主体键、同精确作用域的 active 记忆（新版本在前），用于冲突判定 */
     findActiveBySubject(subjectKey: string, scope: MemoryExactScope): Memory[] {
       const where = ['subject_key = @subjectKey', `status = 'active'`, 'scope = @scope'];

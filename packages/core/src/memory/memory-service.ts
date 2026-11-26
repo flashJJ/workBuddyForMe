@@ -17,6 +17,7 @@ import {
 import { traceAsync } from '@wbfm/ai';
 import type { ServiceDeps } from '../services/base/deps';
 import type { ExtractedMemory } from './extractor';
+import { listPendingRuleSuggestions } from './lifecycle/ops/pending';
 import { createMemoryPersister, createMemoryRecall, resolveRecallBudget } from './lifecycle';
 import {
   clearAllMemories,
@@ -279,6 +280,9 @@ export function createMemoryService(deps: ServiceDeps) {
     createManual,
     update,
     verify,
+    /** v5.5：对话内待确认规则（只读） */
+    pendingRules: (conversationId: string, limit = 3) =>
+      listPendingRuleSuggestions(repo, conversationId, limit),
     remove,
     clearAll,
     clearByStatus,
