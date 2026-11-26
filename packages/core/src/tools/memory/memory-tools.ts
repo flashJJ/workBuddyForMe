@@ -1,6 +1,7 @@
 import { MEMORY_WORKSPACE_MAX_TOOL_OUTPUT_BYTES } from '@wbfm/shared/constants';
 import { wrapNoteData } from '../../workspace/memory/workspace-render';
 import { ToolArgError, type Tool, type ToolContext, type ToolResult } from '../types';
+import { memoryProposeChangeTool } from './memory-propose-tool';
 
 /** v5.3 工作区工具：只写笔记/wiki，不碰结构化事实、约束与权限。 */
 
@@ -276,4 +277,5 @@ export const memoryTools: Tool[] = [
   memoryHistoryTool,
   memoryDeleteTool,
   memoryRestoreTool,
+  memoryProposeChangeTool,
 ];

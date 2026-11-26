@@ -11,7 +11,7 @@ import { readWorkspaceDigest } from './review/workspace-review-digest';
 import { createRuleRefute } from './review/workspace-rule-refute';
 import { createReviewExpirer } from './review/workspace-review-expire';
 import { reviewPayloadSchema, type ReviewActionInput } from './review/workspace-review-payload';
-import type { WorkspaceT2Reviews } from './review/workspace-t2-review';
+import type { WorkspaceT2Coordinator } from './review/workspace-t2-review';
 import { decideWorkspaceTrust } from './workspace-trust';
 
 /** v5.3 复核/事实提升/摘要：T1 低置信度与 T2 动作的审批闭环。 */
@@ -26,7 +26,7 @@ export function createWorkspaceReviewActions(
   repo: MemoryWorkspaceRepository,
   workspace: WorkspaceWritePort,
   options: { autoApproveT1: boolean; t1ReviewHours: number },
-  t2: WorkspaceT2Reviews,
+  t2: WorkspaceT2Coordinator,
 ) {
   const ruleRefute = createRuleRefute(deps, repo, options.t1ReviewHours);
 
@@ -181,7 +181,7 @@ export function createWorkspaceReviewActions(
 
   async function applyReview(review: MemoryWorkspaceReview, actor: MemoryWorkspaceActor): Promise<void> {
     if (t2.owns(review.action)) {
-      t2.apply(review);
+      await t2.apply(review);
       return;
     }
     const parsed = reviewPayloadSchema.safeParse(review.payload);

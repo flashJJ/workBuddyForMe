@@ -1,6 +1,5 @@
 import { ApiError } from '@wbfm/shared/errors';
 import type {
-  MemoryWorkspaceActor,
   MemoryWorkspaceNode,
   MemoryWorkspaceSearchHit,
   MemoryWorkspaceTreeEntry,
@@ -24,7 +23,8 @@ import {
 import { buildDashboardBlock, buildRecallBlock } from './workspace-render';
 import { createWorkspaceReviewActions } from './workspace-review-actions';
 import { createWorkspaceT2Reviews } from './review/workspace-t2-review';
-import { listPendingReviewsForConversation } from './review/workspace-review-pending';
+import { createMemoryT2Reviews } from './review/workspace-t2-memory';
+import { createWorkspaceReviewApi } from './review/workspace-review-api';
 import { createWorkspaceIoActions } from './io/workspace-io-actions';
 import { pruneNodeRevisions } from './io/workspace-retention';
 import { assertWorkspaceLimits } from './io/workspace-write-limits';
@@ -221,12 +221,21 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
   }
 
   function t2Actions() {
-    return createWorkspaceT2Reviews(repo, {
+    const workspaceT2 = createWorkspaceT2Reviews(repo, {
       read,
       write,
       deletePage: (assistantId, path) => deletePage(assistantId, path, 'user'),
       copyPages,
     });
+    const memoryT2 = createMemoryT2Reviews(deps, repo);
+    return {
+      ...workspaceT2,
+      requestConstraintChange: memoryT2.requestConstraintChange,
+      requestPinnedChange: memoryT2.requestPinnedChange,
+      owns: (action: string) => workspaceT2.owns(action) || memoryT2.owns(action),
+      apply: (review: Parameters<typeof workspaceT2.apply>[0]) =>
+        memoryT2.owns(review.action) ? memoryT2.apply(review) : workspaceT2.apply(review),
+    };
   }
 
   // 复核动作按调用读取设置，避免容器单例把设置快照固化到进程生命周期
@@ -238,31 +247,7 @@ export function createMemoryWorkspaceService(deps: ServiceDeps) {
     }, t2Actions());
   }
 
-  const reviewApi = {
-    correctNote: (input: Parameters<ReviewActions['correctNote']>[0]) =>
-      reviewActions().correctNote(input),
-    promoteFact: (input: Parameters<ReviewActions['promoteFact']>[0]) =>
-      reviewActions().promoteFact(input),
-    requestRuleRefute: (input: Parameters<ReviewActions['requestRuleRefute']>[0]) =>
-      reviewActions().requestRuleRefute(input),
-    /** v5.4 T2：只创建复核项，不落盘 */
-    requestBulkMerge: (assistantId: string, paths: string[], targetPath: string) =>
-      t2Actions().requestBulkMerge(assistantId, paths, targetPath),
-    requestCrossImport: (assistantId: string, sourceAssistantId: string, paths: string[]) =>
-      t2Actions().requestCrossImport(assistantId, sourceAssistantId, paths),
-    listReviews: (assistantId: string) => reviewActions().listReviews(assistantId),
-    /** v5.5：对话级待确认 T1 复核（按来源会话过滤） */
-    pendingReviewsForConversation: (assistantId: string, conversationId: string, limit?: number) =>
-      listPendingReviewsForConversation(repo, assistantId, conversationId, limit),
-    approveReview: (id: string, actor?: MemoryWorkspaceActor) =>
-      reviewActions().approveReview(id, actor),
-    rejectReview: (id: string, actor?: MemoryWorkspaceActor) =>
-      reviewActions().rejectReview(id, actor),
-    expireReviews: (assistantId: string, now?: Date) =>
-      reviewActions().expireReviews(assistantId, now),
-    getDigest: (assistantId: string, sinceIso: string) =>
-      reviewActions().getDigest(assistantId, sinceIso),
-  };
+  const reviewApi = createWorkspaceReviewApi(repo, reviewActions, t2Actions);
 
   const ops = createWorkspaceOpsActions(deps, repo, { write });
   const io = createWorkspaceIoActions(deps, repo, { write });

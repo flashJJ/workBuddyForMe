@@ -77,4 +77,5 @@ v5.4 让记忆「记得准」，但用户仍然看不清它改了什么，也没
 - ✅ M0（2026-11-27）：范围冻结；D1 修正为「对话级待确认区 + 查询接口」，不扩展 SSE。
 - ✅ M1（2026-11-27）：`GET /api/memories/pending`、规则候选与 T1 复核查询、对话级折叠卡片、中英文案与定向测试；`pnpm check` 与 core/web 全量测试通过。
 - ✅ M2（2026-11-27）：`GET /api/memories/changes` 聚合记忆与工作区审计、记忆工作区「最近变更」列表、来源消息/页面跳转、中英文案与定向测试。
-- ⏭ 下一步：M3 T2 扩展（constraint / pinned）。
+- ✅ M3（2026-11-27）：T2 新增 `constraint` / `pinned`；dreaming 与 `memory_propose_change` 只建复核项；统一 T2 协调口、确认后应用与到期拒绝；复核队列展示与二次确认。
+- ⏭ 下一步：M4 冲突链（`GET /api/memories/[id]/chain`）。

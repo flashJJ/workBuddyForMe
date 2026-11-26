@@ -8,7 +8,7 @@
 - [x] M0 评审与定稿
 - [x] M1 对话内确认
 - [x] M2 变更追溯
-- [ ] M3 T2 扩展：constraint / pinned
+- [x] M3 T2 扩展：constraint / pinned
 - [ ] M4 冲突链
 - [ ] M5 评测报表
 - [ ] M6 质量收口与发布
@@ -65,13 +65,13 @@
 
 ## M3 T2 扩展
 
-- [ ] shared：动作 `constraint` / `pinned`，两个负载 schema
-- [ ] core：`requestConstraintChange` / `requestPinnedChange`
-- [ ] core：`applyReview` 分支、审计、到期拒绝
-- [ ] core：dreaming 产出 constraint 复核项
-- [ ] core（P1）：`memory_propose_change` 工具与描述符注册
-- [ ] web：复核队列 constraint/pinned 展示与确认
-- [ ] tests：永不自动、到期拒绝、应用与回滚语义
+- [x] shared：动作 `constraint` / `pinned`，两个负载 schema（`workspaceConstraintReviewSchema` / `workspacePinnedReviewSchema`）
+- [x] core：`requestConstraintChange` / `requestPinnedChange`（`review/workspace-t2-memory.ts`，只建复核项）
+- [x] core：`applyReview` 统一协调 T2、审计、到期拒绝（`WorkspaceT2Coordinator`）
+- [x] core：dreaming 产出 `propose_constraint` T2 复核项，不直接写记忆
+- [x] core（P1）：`memory_propose_change` 工具与桥接注册（只返回 reviewId）
+- [x] web：复核队列 constraint/pinned 展示、T2 二次确认与固定项确认文案
+- [x] tests：永不自动、到期拒绝、约束落库 pinned、固定项切换、非本助手记忆拒绝、工具提议
 
 ## M4 冲突链
 

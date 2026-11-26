@@ -190,6 +190,28 @@ describe('记忆工作区面板（v5.3 M5）', () => {
     await waitFor(() => expect(state.reviewBody).toEqual({ status: 'approved' }));
   });
 
+  it('v5.5 约束复核展示正文，T2 二次确认后提交 approved', async () => {
+    reviewState.reviews = [
+      {
+        ...REVIEW,
+        action: 'constraint',
+        path: null,
+        payload: { kind: 'constraint', content: '用户对花生过敏' },
+      },
+    ];
+    renderWithProviders(<WorkspacePanel />);
+
+    expect(await screen.findByText('用户对花生过敏')).toBeInTheDocument();
+    expect(await screen.findByTestId('workspace-review-t2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '通过' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('用户对花生过敏');
+    expect(state.reviewBody).toBeNull();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '通过' }));
+    await waitFor(() => expect(state.reviewBody).toEqual({ status: 'approved' }));
+  });
+
   it('批量合并入口打开对话框并提示至少 3 页', async () => {
     renderWithProviders(<WorkspacePanel />);
 

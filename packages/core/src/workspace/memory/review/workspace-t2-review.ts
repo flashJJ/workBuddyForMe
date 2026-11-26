@@ -13,6 +13,13 @@ import { isReservedWorkspacePath } from '../workspace-path';
  * 提交只创建复核项，永不自动通过、到期一律 rejected；确认后才落盘并留审计。
  */
 
+/** v5.5：工作区 T2 与记忆 T2 的统一协调口 */
+export interface WorkspaceT2Coordinator {
+  owns(action: string): boolean;
+  expire(review: MemoryWorkspaceReview): void;
+  apply(review: MemoryWorkspaceReview): void | Promise<void>;
+}
+
 export interface WorkspaceT2Port {
   read(assistantId: string, path: string): MemoryWorkspaceNode | null;
   write(input: MemoryWorkspaceWriteInput): MemoryWorkspaceNode;

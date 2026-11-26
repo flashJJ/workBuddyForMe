@@ -58,6 +58,12 @@ export interface MemoryWorkspaceToolBridge {
   ): Array<{ version: number; actor: string; createdAt: string }>;
   delete(path: string): { ok: boolean };
   restore(path: string, version: number): { path: string; version: number };
+  /** v5.5：只创建 T2 复核项，不直接写记忆或固定项 */
+  proposeChange(
+    input:
+      | { kind: 'constraint'; content: string; subjectKey?: string; reason?: string }
+      | { kind: 'pinned'; memoryId: string; pinned: boolean; reason?: string },
+  ): { reviewId: string; expiresAt: string | null };
 }
 
 /** 工具执行时可使用的能力（由编排器按本轮对话注入） */

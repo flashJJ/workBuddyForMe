@@ -129,7 +129,7 @@ export const memoryPendingQuerySchema = z.object({
 ```ts
 pendingRules(conversationId: string, limit = 3): MemoryRuleSuggestion[];
 chain(id: string): MemoryChainEntry[];
-setPinned(id: string, pinned: boolean, actor: 'user' | 'dream' | 'system'): Memory | null;
+setPinned(id: string, pinned: boolean): Promise<Memory | null>;
 changes(
   assistantId: string,
   options?: { since?: string; limit?: number; source?: 'all' | 'memory' | 'workspace' },
