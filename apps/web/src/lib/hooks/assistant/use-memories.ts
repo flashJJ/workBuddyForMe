@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import type {
   Memory,
+  MemoryChainEntry,
   MemoryConsolidateSummary,
   MemoryKind,
   MemoryLifecycleStats,
@@ -55,6 +56,15 @@ export function useMemoryStats() {
   return useVisibleQuery({
     queryKey: QUERY_KEYS.memoryStats,
     queryFn: () => apiGet<MemoryLifecycleStats>(API.memoryStats),
+  });
+}
+
+/** v5.5：同 subjectKey 版本链（只读） */
+export function useMemoryChain(memoryId: string | null) {
+  return useVisibleQuery({
+    queryKey: QUERY_KEYS.memoryChain(memoryId ?? ''),
+    queryFn: () => apiGet<MemoryChainEntry[]>(API.memoryChain(memoryId!)),
+    enabled: Boolean(memoryId),
   });
 }
 

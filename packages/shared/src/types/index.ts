@@ -20,6 +20,7 @@ export type {
   MemoryReviewNotice,
   PendingMemoryConfirmations,
   MemoryChangeEntry,
+  MemoryChainEntry,
 } from './memory';
 export {
   MEMORY_WORKSPACE_ACTORS,
