@@ -1,6 +1,5 @@
 'use client';
 
-import type { MessageKey } from '@wbfm/shared/i18n';
 import type { MemoryWorkspaceEvent } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
 import { EmptyState, Spinner } from '@/components/common/state';
@@ -13,33 +12,11 @@ import {
 } from '@/lib/hooks/assistant';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { formatMemoryDate } from '../memory-labels';
-
-const ACTION_KEYS: Record<string, MessageKey> = {
-  workspace_create: 'memory.workspace.action.create',
-  workspace_update: 'memory.workspace.action.update',
-  workspace_delete: 'memory.workspace.action.delete',
-  workspace_restore: 'memory.workspace.action.restore',
-  workspace_dream_update: 'memory.workspace.action.dreamUpdate',
-  workspace_promote_fact: 'memory.workspace.action.promoteFact',
-  workspace_review_required: 'memory.workspace.action.reviewRequired',
-  workspace_review_approved: 'memory.workspace.action.reviewApproved',
-  workspace_review_rejected: 'memory.workspace.action.reviewRejected',
-  workspace_auto_approved: 'memory.workspace.action.autoApproved',
-  workspace_rolled_back: 'memory.workspace.action.rolledBack',
-};
-
-const UNDOABLE = new Set(['workspace_create', 'workspace_update', 'workspace_delete']);
-
-const ACTOR_KEYS: Record<string, MessageKey> = {
-  agent: 'memory.workspace.actor.agent',
-  dream: 'memory.workspace.actor.dream',
-  user: 'memory.workspace.actor.user',
-  system: 'memory.workspace.actor.system',
-};
-
-function actionLabel(action: string): MessageKey {
-  return ACTION_KEYS[action] ?? 'memory.workspace.action.other';
-}
+import {
+  UNDOABLE_WORKSPACE_ACTIONS,
+  workspaceActionLabel,
+  workspaceActorLabel,
+} from './workspace-labels';
 
 /** v5.3 摘要与活动：最近 24h 计数、最近整理、可撤销变更 */
 export function WorkspaceDigest({ assistantId }: { assistantId: string }) {
@@ -74,7 +51,7 @@ export function WorkspaceDigest({ assistantId }: { assistantId: string }) {
             <p className="flex flex-wrap gap-1">
               {counts.map(([action, count]) => (
                 <span key={action} className="rounded bg-muted px-1.5 py-0.5">
-                  {t(actionLabel(action))} {count}
+                  {t(workspaceActionLabel(action))} {count}
                 </span>
               ))}
             </p>
@@ -115,12 +92,12 @@ export function WorkspaceDigest({ assistantId }: { assistantId: string }) {
               className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
             >
               <span className="min-w-0 truncate">
-                {t(actionLabel(event.action))} ·{' '}
-                {t(ACTOR_KEYS[event.actor] ?? 'memory.workspace.actor.system')} ·{' '}
+                {t(workspaceActionLabel(event.action))} ·{' '}
+                {t(workspaceActorLabel(event.actor))} ·{' '}
                 {formatMemoryDate(event.createdAt, locale)}
                 {event.path ? ` · ${event.path}` : ''}
               </span>
-              {UNDOABLE.has(event.action) ? (
+              {UNDOABLE_WORKSPACE_ACTIONS.has(event.action) ? (
                 <Button
                   type="button"
                   size="sm"
