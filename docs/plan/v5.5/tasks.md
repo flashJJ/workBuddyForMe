@@ -10,7 +10,7 @@
 - [x] M2 变更追溯
 - [x] M3 T2 扩展：constraint / pinned
 - [x] M4 冲突链
-- [ ] M5 评测报表
+- [x] M5 评测报表
 - [ ] M6 质量收口与发布
 
 ## M0 方案与决策
@@ -84,10 +84,11 @@
 
 ## M5 评测报表
 
-- [ ] eval：`--report` 输出 md/json
-- [ ] eval：mock 与 real 对照模板
-- [ ] docs/development.md 使用说明
-- [ ] tests：报告结构
+- [x] eval：`--report=PREFIX` 双写 `PREFIX.json` / `PREFIX.md`（保留 `--out`）
+- [x] eval：mock 与 real 共用对照模板，报告含模式/模型/样本数/失败用例/回答摘要
+- [x] eval：回答只留 160 字摘要，不落完整回答与提示词
+- [x] docs/development.md 使用说明
+- [x] tests：Markdown 结构、摘要脱敏、双写路径与后缀处理
 
 ## M6 质量收口与发布
 

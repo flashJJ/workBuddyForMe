@@ -73,3 +73,124 @@ export function evaluateBaseline(summary, baseline) {
 export function buildReport(input) {
   return { suite: 'memory-task', at: new Date().toISOString(), ...input };
 }
+
+const ANSWER_SUMMARY_MAX = 160;
+
+/** 回答摘要：只保留截断文本，报告不落完整回答与提示词 */
+export function summarizeAnswer(answer, max = ANSWER_SUMMARY_MAX) {
+  const text = String(answer ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+/** 会话脱敏：去掉完整 answer，只留摘要（报告可用） */
+export function summarizeSessions(sessions) {
+  return sessions.map(({ answer, ...rest }) => ({
+    ...rest,
+    answerSummary: summarizeAnswer(answer),
+  }));
+}
+
+/** 运行结果脱敏（对照与基线两轮都走这里） */
+export function summarizeRun(run) {
+  return {
+    summary: run.summary,
+    scenarios: run.scenarios.map((scenario) => ({
+      id: scenario.id,
+      title: scenario.title,
+      metrics: scenario.metrics,
+      errorReproduced: scenario.errorReproduced,
+      sessions: summarizeSessions(scenario.sessions),
+    })),
+  };
+}
+
+function pct(value) {
+  return `${Math.round(value * 100)}%`;
+}
+
+function mdCell(value) {
+  return String(value ?? '—').replace(/\|/g, '\\|').replace(/\s+/g, ' ');
+}
+
+/** v5.5：Markdown 报告（mock/real 同模板；不含密钥与完整提示词） */
+export function buildMarkdownReport(report) {
+  const mode = report.mock ? 'mock（离线）' : 'real（真实模型）';
+  const control = report.control?.summary ?? null;
+  const baseline = report.baseline ?? {};
+  const lines = [
+    '# 记忆任务评测报告',
+    '',
+    `- 时间：${report.at}`,
+    `- 模式：${mode}`,
+    `- 模型：${report.model ?? 'unknown'}`,
+    `- 助手：${report.assistant?.name ?? '—'}（${report.assistant?.id ?? '—'}）`,
+    `- 样本：${report.scenarioCount ?? report.scenarios?.length ?? 0} 个场景 / ${
+      report.sampleCount ?? 0
+    } 轮`,
+    `- 基线判定：${report.passed ? 'PASS' : 'FAIL'}`,
+    '',
+    '## 指标对照',
+    '',
+    '| 指标 | 关闭记忆 | 开启记忆 | mock 基线 | 判定 |',
+    '|---|---|---|---|---|',
+  ];
+  const rows = [
+    ['任务成功率', 'taskSuccess', pct, `≥ ${pct(baseline.taskSuccess ?? 0)}`],
+    ['规则复用率', 'ruleReuse', pct, `≥ ${pct(baseline.ruleReuse ?? 0)}`],
+    ['重复错误率', 'repeatError', pct, `≤ ${pct(baseline.repeatError ?? 0)}`],
+    ['token', 'tokens', (v) => String(v ?? 0), `≤ ${baseline.maxTokens ?? 0}`],
+  ];
+  for (const [label, key, format, expected] of rows) {
+    const check = (report.checks ?? []).find((item) => item.name === key);
+    lines.push(
+      `| ${label} | ${control ? format(control[key]) : '—'} | ${format(
+        report.summary?.[key],
+      )} | ${expected} | ${check ? (check.pass ? 'PASS' : 'FAIL') : '—'} |`,
+    );
+  }
+
+  lines.push('', '## 场景结果', '');
+  lines.push('| 场景 | 任务成功率 | 规则复用率 | 重复错误率 | token | 阶段A复现 |');
+  lines.push('|---|---|---|---|---|---|');
+  for (const scenario of report.scenarios ?? []) {
+    const metrics = scenario.metrics;
+    lines.push(
+      `| ${mdCell(scenario.id)} | ${pct(metrics.taskSuccess)} | ${pct(
+        metrics.ruleReuse,
+      )} | ${pct(metrics.repeatError)} | ${metrics.tokens} | ${
+        scenario.errorReproduced ? 'yes' : 'no'
+      } |`,
+    );
+  }
+
+  const failures = [];
+  for (const scenario of report.scenarios ?? []) {
+    for (const session of scenario.sessions ?? []) {
+      if (session.role !== 'reuse') continue;
+      const reasons = [];
+      if (!session.keywordsPass) reasons.push('关键词未命中');
+      if (!session.ruleRecalled) reasons.push('规则未复用');
+      if (session.forbidHit) reasons.push('命中禁令');
+      if (reasons.length === 0) continue;
+      failures.push(
+        `- [${scenario.id}/${session.id}] ${reasons.join('、')}；回答摘要：${
+          session.answerSummary || '（空）'
+        }`,
+      );
+    }
+  }
+  lines.push('', '## 失败用例', '');
+  lines.push(...(failures.length > 0 ? failures : ['无']));
+
+  lines.push(
+    '',
+    '## 说明',
+    '',
+    '- 报告不含密钥与完整提示词；回答仅保留摘要。',
+    '- mock 基线是 CI 阻断项；`--real` 报告仅作对照，不改变退出码判定。',
+    '',
+  );
+  return lines.join('\n');
+}

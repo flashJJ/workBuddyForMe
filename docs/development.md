@@ -30,7 +30,7 @@
 | `pnpm eval:acceptance` | 离线全链路自动验收（Fake Web + 场景化 mock） |
 | `pnpm eval:tools` | 工具链路评测（promptfoo；mock 自动起服务，real 需指定 base-url/assistant-id） |
 | `pnpm eval:agent:server` | 多智能体协作回归（自动起 mock 服务） |
-| `pnpm eval:memory:task` | 任务级记忆评测（mock 离线剧本：犯错 → 写规则 → 冷启动复用；低于基线退出码 1） |
+| `pnpm eval:memory:task` | 任务级记忆评测（mock 离线剧本：犯错 → 写规则 → 冷启动复用；低于基线退出码 1）；`--report=PREFIX` 双写 `PREFIX.json`/`PREFIX.md`，`--real` 出真实模型对照报告（不进 CI） |
 
 > 端口约定：Web dev **42337**、Electron CDP **42338**；可分别用 `WBFM_DEV_PORT` / `WBFM_DEBUG_PORT` 覆盖。
 > 测试类固定端口一律取 **32xxx**（E2E 32339、验收 32341、工具评测 32342、eval 包装器 32340、夹具 32101–32104），刻意低于 Linux 临时端口段（32768–60999）：该段内的固定端口会被出站连接随机占用，导致 CI 上 `bind EADDRINUSE`（B-54）。新增测试端口须遵守同一约定。
