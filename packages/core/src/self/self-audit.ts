@@ -12,10 +12,13 @@ export function recordSelfEvent(
     targetKind?: string;
     targetId?: string | null;
     summary?: string | null;
+    /** 指定事件时间（测试/回填用；缺省当前时间） */
+    at?: string;
   },
 ): void {
   try {
-    createSelfRepository(deps.db).events.record(fields);
+    const { at, ...rest } = fields;
+    createSelfRepository(deps.db).events.record({ ...rest, createdAt: at });
   } catch (error) {
     // 审计失败不影响主流程（与记忆审计同口径）
     console.warn(

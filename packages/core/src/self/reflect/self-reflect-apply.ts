@@ -1,9 +1,9 @@
 import { createSelfRepository } from '@wbfm/database';
 import type { SelfDesireStatus, SelfReflection } from '@wbfm/shared/types';
 import { SELF_DESIRE_TTL_DAYS, SELF_STRATEGY_MAX_ACTIVE } from '@wbfm/shared/constants';
-import type { ServiceDeps } from '../services/base/deps';
-import { recordSelfEvent } from './self-audit';
-import { setSelfNarrative } from './self-profile';
+import type { ServiceDeps } from '../../services/base/deps';
+import { recordSelfEvent } from '../self-audit';
+import { setSelfNarrative } from '../self-profile';
 import type { ReflectionOutput } from './self-reflect-prompt';
 
 /** v5.8 反思落库与叙事版本操作（从 self-reflect.ts 拆出）。 */

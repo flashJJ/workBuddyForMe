@@ -48,7 +48,7 @@ import { usePetFaceAway } from './stage/use-pet-face-away';
 import { usePetPointerGaze } from './stage/use-pet-pointer-gaze';
 import { usePetCompanion } from './stage/companion';
 import { usePetPropDebug } from './stage/debug/use-pet-prop-debug';
-import { usePetStageRuntime, usePetComfort, usePetTypingReaction } from './stage/presence';
+import { usePetStageRuntime, usePetComfort, usePetTypingReaction, usePetSelfExpression } from './stage/presence';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
 const TYPING_LINE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -221,6 +221,15 @@ export function PetStage({
     decisionExtrasRef.current = { work: decisionWork, recentProps: generated.story?.recentProps ?? [], recentThemes: generated.story?.recentThemes ?? [], usedTags: generated.story?.usedTags ?? [], recentSceneIds: generated.story?.recentSceneIds ?? [], sceneMeta: generated.sceneMeta };
   }, [decisionWork, generated.story, generated.sceneMeta]);
   usePetAmbientTalk({ enabled: linesEnabled && !inDnd, sleeping, voiceState, t, speak: showLine, work: decisionWork });
+  // v5.8：待机时按她的心愿做一个动作 + 一句台词（服务端限流，安静/勿扰/睡眠/剧本时静默）
+  usePetSelfExpression({
+    enabled: linesEnabled && !inDnd && !quiet,
+    sleeping,
+    voiceState,
+    controllerRef,
+    isScriptPlaying: () => script.isPlaying(),
+    speak: showLine,
+  });
 
   // M1: lastTriggerAt 同时用于 Resolver 冷却闸门 + 生产环境影子兜底（键为 region::gesture）
   const lastTriggerAtRef = React.useRef<Record<string, number>>({});

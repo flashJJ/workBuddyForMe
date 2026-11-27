@@ -1,8 +1,8 @@
 import { createSelfRepository } from '@wbfm/database';
 import { SELF_CANDIDATE_TTL_DAYS, SELF_DESIRE_TTL_DAYS } from '@wbfm/shared/constants';
 import type { SelfMemoryKind } from '@wbfm/shared/types';
-import type { ServiceDeps } from '../services/base/deps';
-import { recordSelfEvent } from './self-audit';
+import type { ServiceDeps } from '../../services/base/deps';
+import { recordSelfEvent } from '../self-audit';
 import type { SelfExtraction } from './self-extract';
 import {
   isAcceptableSelfMemory,

@@ -11,6 +11,8 @@ export interface SelfEventRecordFields {
   targetKind?: string | null;
   targetId?: string | null;
   summary?: string | null;
+  /** 指定事件时间（测试/回填用；缺省当前时间） */
+  createdAt?: string;
 }
 
 /** v5.8 自我审计仓储：只记摘要，不记消息正文；每 selfKey 保留最近 1000 条。 */
@@ -30,7 +32,7 @@ export function createSelfEventRepository(db: DatabaseInstance) {
           targetKind: fields.targetKind ?? null,
           targetId: fields.targetId ?? null,
           summary: fields.summary ? fields.summary.slice(0, 120) : null,
-          ts: nowIso(),
+          ts: fields.createdAt ?? nowIso(),
         });
       this.prune(fields.selfKey, SELF_EVENT_RETENTION);
       return this.findById(String(result.lastInsertRowid))!;

@@ -21,7 +21,7 @@ import { createMemoryService } from '../../memory/memory-service';
 import { applyDreamAction, parseDreamActions } from './workspace-dream-actions';
 import { createMemoryWorkspaceService } from './workspace-service';
 import { isMemoryWorkspaceEnabled } from './workspace-settings';
-import { runSelfReflection } from '../../self/self-reflect';
+import { runSelfReflection } from '../../self/reflect/self-reflect';
 
 /** v5.3 dreaming：对照最近对话维护工作区（首版只做 T0 动作）。 */
 

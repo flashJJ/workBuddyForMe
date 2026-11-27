@@ -13,7 +13,7 @@ import {
 } from '@wbfm/shared/constants';
 import { traceAsync, type ChatMessage, type TraceHandle } from '@wbfm/ai';
 import { z } from 'zod';
-import type { ResolvedChatTarget } from '../chat/context/model-resolver';
+import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
 
 /**
  * v5.8 自传体记忆抽取：

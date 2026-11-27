@@ -10,7 +10,7 @@ import {
   resetSelfExtractThrottle,
   runPostTurnSelfMemory,
   shouldCallSelfExtractor,
-} from '../self-post-turn';
+} from '../extract/self-post-turn';
 
 const KEY = 'vrm:builtin:xuetuan';
 const MESSAGES = [
