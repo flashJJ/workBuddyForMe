@@ -168,6 +168,9 @@ export const enVoice = {
     petPresenceSensitivityLow: 'Low (quieter)',
     petPresenceSensitivityBalanced: 'Balanced',
     petPresenceSensitivityHigh: 'High (more sensitive)',
+    petTypingLabel: 'Typing rhythm (experimental)',
+    petTypingHint:
+      'Counts keystrokes and continuous typing duration only — never key values or content. Requires presence signal',
     petPrivacyLabel: 'Privacy mode',
     petPrivacyHint:
       'Manual protection hides bubbles/subtitles and stops proactive speech; password-field auto detection is still experimental, so only the manual switch ships',

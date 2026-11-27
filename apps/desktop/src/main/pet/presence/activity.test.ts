@@ -10,6 +10,7 @@ function harness(options: {
   now?: number[];
   idleSeconds?: number;
   locked?: boolean;
+  typing?: { keysPerMin: number; typing: boolean };
 }) {
   let tick: () => void = () => undefined;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -25,6 +26,7 @@ function harness(options: {
     getCursor: () => cursors[Math.min(index, cursors.length - 1)] ?? { x: 0, y: 0 },
     getIdleSeconds: () => options.idleSeconds ?? 0,
     isLocked: () => options.locked ?? false,
+    getTyping: () => options.typing ?? { keysPerMin: 0, typing: false },
     now: () => nowValues[Math.min(nowIndex++, nowValues.length - 1)] ?? 0,
     setInterval: (cb: () => void) => {
       tick = cb;
@@ -62,6 +64,8 @@ describe('PetActivitySampler（v5.6 Tier 1）', () => {
     expect(Number(h.samples[1]?.mousePxPerSec)).toBeCloseTo(133.33, 1);
     expect(h.samples[1]?.idleSeconds).toBe(0);
     expect(h.samples[1]?.locked).toBe(false);
+    expect(h.samples[1]?.keysPerMin).toBe(0);
+    expect(h.samples[1]?.typing).toBe(false);
   });
 
   it('速率封顶、锁屏透传、stop 后不再采样', () => {
@@ -90,5 +94,17 @@ describe('PetActivitySampler（v5.6 Tier 1）', () => {
     h.sampler.start();
     h.sampler.start();
     expect(h.isRunning()).toBe(true);
+  });
+
+  it('v5.7：键入快照并入样本并夹紧上限', () => {
+    const h = harness({
+      cursors: [{ x: 0, y: 0 }],
+      now: [0, 250],
+      typing: { keysPerMin: 9999, typing: true },
+    });
+    h.sampler.start();
+    h.firstTick();
+    expect(h.samples[0]?.keysPerMin).toBe(600);
+    expect(h.samples[0]?.typing).toBe(true);
   });
 });

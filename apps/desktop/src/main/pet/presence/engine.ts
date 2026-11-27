@@ -47,7 +47,9 @@ export function rawPresenceState(
 function intensityOf(sample: PetActivitySample, state: PetPresenceState): number {
   if (state === 'away') return 0;
   if (state === 'idle') return 0.2;
-  return Math.min(1, Math.max(0.15, sample.mousePxPerSec / 600));
+  // v5.7：键入速率与鼠标速率取较大值；240 键/分视为满强度
+  const typingIntensity = Math.min(1, Math.max(0, sample.keysPerMin) / 240);
+  return Math.min(1, Math.max(0.15, sample.mousePxPerSec / 600, typingIntensity));
 }
 
 export class PetPresenceEngine {
@@ -82,7 +84,7 @@ export class PetPresenceEngine {
     this.state = raw;
     this.since = sample.at;
     this.pending = null;
-    return { state: raw, since: sample.at, intensity: intensityOf(sample, raw) };
+    return { state: raw, since: sample.at, intensity: intensityOf(sample, raw), typing: sample.typing };
   }
 
   reset(at: number = this.now()): void {

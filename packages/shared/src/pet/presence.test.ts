@@ -11,7 +11,10 @@ describe('pet presence sanitize（v5.6 IPC 边界）', () => {
   it('合法 presence 事件通过，非法枚举/越界强度丢弃', () => {
     expect(
       sanitizePetPresenceEvent({ state: 'working', since: 123.4, intensity: 2 }),
-    ).toEqual({ state: 'working', since: 123, intensity: 1 });
+    ).toEqual({ state: 'working', since: 123, intensity: 1, typing: false });
+    expect(
+      sanitizePetPresenceEvent({ state: 'active', since: 1, intensity: 0.5, typing: true }),
+    ).toEqual({ state: 'active', since: 1, intensity: 0.5, typing: true });
     expect(sanitizePetPresenceEvent({ state: 'busy', since: 1, intensity: 0.5 })).toBeNull();
     expect(sanitizePetPresenceEvent({ state: 'active', since: -1, intensity: 0.5 })).toBeNull();
     expect(sanitizePetPresenceEvent(null)).toBeNull();
@@ -21,7 +24,11 @@ describe('pet presence sanitize（v5.6 IPC 边界）', () => {
     expect(sanitizePetPresenceSettings({ enabled: true, sensitivity: 'high' })).toEqual({
       enabled: true,
       sensitivity: 'high',
+      typingEnabled: false,
     });
+    expect(
+      sanitizePetPresenceSettings({ enabled: true, sensitivity: 'high', typingEnabled: true }),
+    ).toEqual({ enabled: true, sensitivity: 'high', typingEnabled: true });
     expect(sanitizePetPresenceSettings({ enabled: 'yes', sensitivity: 'high' })).toBeNull();
     expect(sanitizePetPresenceSettings({ enabled: true, sensitivity: 'turbo' })).toBeNull();
   });

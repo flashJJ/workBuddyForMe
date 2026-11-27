@@ -14,6 +14,15 @@ export {
 export { PetRuntime } from './runtime';
 export type { PetRuntimeDeps } from './runtime';
 export {
+  PET_TYPING_MAX_EVENTS,
+  PET_TYPING_STREAK_GAP_MS,
+  PET_TYPING_WINDOW_MS,
+  PetTypingAggregator,
+} from './typing';
+export type { PetTypingSnapshot } from './typing';
+export { loadPetNativeInput } from './native-input';
+export type { PetNativeInput } from './native-input';
+export {
   loadPetFirstRun,
   markPetFirstInteraction,
   markPetFirstRunClosedByUser,

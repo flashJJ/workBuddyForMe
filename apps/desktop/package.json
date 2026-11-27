@@ -31,5 +31,8 @@
     "electron-updater": "^6.8.11",
     "koffi": "^3.3.7",
     "zod": "^3.25.0"
+  },
+  "optionalDependencies": {
+    "uiohook-napi": "1.5.5"
   }
 }
