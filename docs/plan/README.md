@@ -6,7 +6,7 @@
 
 ## 怎么读
 
-- 当前版本：[v5.8 有自己（进行中，M5 心愿与表达完成）](./v5.8/README.md) → [规格](./v5.8/spec.md) → [契约](./v5.8/contracts.md) → [任务](./v5.8/tasks.md)。
+- 当前版本：[v5.8 有自己（进行中，M6 主动发起完成）](./v5.8/README.md) → [规格](./v5.8/spec.md) → [契约](./v5.8/contracts.md) → [任务](./v5.8/tasks.md)。
 - 上一版：[v5.7 被看见（已发布 v5.7.0，合并 v5.6）](./v5.7/README.md) → [总结](./v5.7/version-summary.md) → [规格](./v5.7/spec.md) → [契约](./v5.7/contracts.md) → [任务](./v5.7/tasks.md)。
 - 第一次进入：先看 [v5.5 信得过（已发布）](./v5.5/README.md) → [v5.4 记得准（已发布）](./v5.4/README.md) → [v5.3 会记事（已发布）](./v5.3/README.md) → [v5.2 工具宿主沙箱](./v5.2/README.md) → [v5.1 目录边界与回滚](./v5.1/README.md) → [v5.0 可靠与安全](./v5.0/README.md) → [架构设计](../architecture.md) → [开发与测试指南](../development.md)。
 - 追溯历史：按下面的大版本分组进入对应目录；跨期专题单列在文末。
@@ -64,7 +64,7 @@
 | [v5.5](./v5.5/) | **信得过**（对话内确认、变更追溯、T2 扩展与冲突链，已发布）· [选题](./v5.5/README.md) · [规格](./v5.5/spec.md) · [契约](./v5.5/contracts.md) · [任务](./v5.5/tasks.md) · [总结](./v5.5/version-summary.md) |
 | [v5.6](./v5.6/) | **在身边**（在场基线、首启 60 秒、工作态身体化、舒适控制；随 v5.7.0 发布）· [选题](./v5.6/README.md) · [规格](./v5.6/spec.md) · [契约](./v5.6/contracts.md) · [任务](./v5.6/tasks.md) · [总结](./v5.6/version-summary.md) |
 | [v5.7](./v5.7/) | **被看见**（键入增强 spike、Pet MCP、OBS 透明只读源；✅ 已发布 v5.7.0）· [选题](./v5.7/README.md) · [规格](./v5.7/spec.md) · [契约](./v5.7/contracts.md) · [任务](./v5.7/tasks.md) · [总结](./v5.7/version-summary.md) |
-| [v5.8](./v5.8/) | **有自己**（桌宠视角的自我档案、自传体记忆、心愿、反思与自学习；进行中，M5 完成，迁移 v061）· [选题](./v5.8/README.md) · [规格](./v5.8/spec.md) · [契约](./v5.8/contracts.md) · [任务](./v5.8/tasks.md) |
+| [v5.8](./v5.8/) | **有自己**（桌宠视角的自我档案、自传体记忆、心愿、反思与自学习；进行中，M6 完成，迁移 v061）· [选题](./v5.8/README.md) · [规格](./v5.8/spec.md) · [契约](./v5.8/contracts.md) · [任务](./v5.8/tasks.md) |
 
 ## 跨版本专题
 

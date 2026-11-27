@@ -160,7 +160,7 @@ export const SELF_EVENT_ACTIONS = [
   'desire.create', 'desire.update', 'desire.satisfy', 'desire.drop', 'desire.express',
   'reflect.run', 'reflect.failed', 'reflect.apply', 'reflect.reject',
   'strategy.create', 'strategy.update', 'strategy.retire',
-  'initiative.send', 'initiative.blocked', 'initiative.ignored',
+  'initiative.send', 'initiative.blocked', 'initiative.replied', 'initiative.ignored',
   'export', 'import', 'pause', 'resume',
 ] as const;
 export type SelfEventAction = (typeof SELF_EVENT_ACTIONS)[number];
@@ -246,6 +246,18 @@ export interface SelfEvent { /* 对应 avatar_self_events */ }
 | `selfInitiativeMinGapMinutes` | int 30–1440 | `180` | 两次主动发起最小间隔 |
 
 默认值同步写入 `packages/core/src/services/settings/settings-defaults.ts`；`selfInitiativeEnabled=true` 仍要求 `proactiveEnabled=true`。
+
+## 3.1 主动发起请求扩展
+
+`POST /api/chat/proactive` 保持原契约，新增可选 `selfContext`：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `selfContext.quiet` | boolean | 安静模式；true 时不发起 |
+| `selfContext.focus` | boolean | 工作专注；true 时不发起 |
+| `selfContext.sleeping` | boolean | 睡眠；true 时不发起 |
+
+`selfInitiativeEnabled=true` 时服务端先领取心愿；被挡住时返回只含 `done` 的空轮（前端无气泡），不退回通用问候。
 
 ## 4. HTTP 契约
 

@@ -354,6 +354,7 @@ confidence' = clamp(0.05, 0.95, confidence + 0.2 * (outcome - confidence))
 - 开关：`settings.selfInitiativeEnabled`（默认 `false`）；开启仍需 `proactiveEnabled` 为真（沿用现有主动搭话授权）；
 - 选择：`pickInitiativeDesire()` 取 `status='open'`、`intensity` 最高、冷却结束、未过期的一条；
 - 生成：复用 `/api/chat/proactive` → `proactive-turn`，额外注入 `selfBlock` 与一条「此刻你想做的事」提示；输出 1~2 句、≤60 字；
+- 被挡住（关闭/勿扰/静默/额度/间隔/冷却/无心愿）：返回只含 `done` 的空轮，前端不产生气泡，也不退回通用问候；
 - 配额：每日 ≤`selfInitiativeDailyLimit`（默认 3）；两次间隔 ≥`selfInitiativeMinGapMinutes`（默认 180）；
 - 静默：安静模式/睡眠/勿扰/工作专注/连续 3 次无回应（自动冷却 24h）；
 - 审计：`initiative.send`（含 desireId 与耗时）、`initiative.blocked`（含原因：quota/gap/quiet/sleep/focus/disabled）；

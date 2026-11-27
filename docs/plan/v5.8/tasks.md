@@ -74,13 +74,13 @@
 
 ## M6 主动发起
 
-- [ ] `packages/core/src/self/self-initiative.ts`：挑选心愿、配额/间隔/静默闸门
-- [ ] `/api/chat/proactive` 接入 `selfBlock` 与心愿提示；`proactive-turn` 增可选参数
-- [ ] 结果回收：10 分钟回复=成功；连续 3 次无回应=失败 + 24h 冷却
-- [ ] 审计：`initiative.send` / `initiative.blocked` / `initiative.ignored`
-- [ ] 提议任务：只生成一句询问，用户确认后走既有计划/审批
-- [ ] 测试：关闭 0 次、配额、间隔、静默、降级
-- [ ] 验收：开关关闭时零发起；开启后 24h 内不超过上限
+- [x] `packages/core/src/self/self-initiative.ts`：挑选心愿、开关/勿扰/静默/额度/间隔/冷却闸门
+- [x] `/api/chat/proactive` 接入：开启时改用心愿驱动；被挡住返回空轮（不退回通用问候）；`proactive-turn` 增 `initiativePrompt` 与自我块
+- [x] 结果回收：发送 10 分钟后检查用户消息；连续 3 次无回应进入 24 小时冷却；同步回写 initiative 策略
+- [x] 审计：`initiative.send` / `initiative.blocked` / `initiative.replied` / `initiative.ignored`
+- [x] 提议任务只生成一句询问（提示词约束「要不要我……」），用户确认后走既有计划/审批，不自动执行
+- [x] 测试：关闭、proactive 未开、安静/专注/睡眠/勿扰、额度、间隔、冷却、结果回收（7 例）
+- [x] 验收：开关关闭 0 发起；开启后 24h 内不超过每日上限；被挡住时前端无气泡
 
 ## M7 面板、评测与收口
 
