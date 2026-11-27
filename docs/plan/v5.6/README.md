@@ -101,7 +101,7 @@ v5.7 的 M7–M10 见 [tasks.md](./tasks.md#v57-被看见)。
 
 - [x] M0 评审（2026-11-27）：两版拆分、默认关闭、首启强制打开一次、设置放现有形象面板已确认。
 - [x] M1 在场基线：`presence/activity.ts` 4Hz 采样、`presence/engine.ts` 四态滞回、`pet:presence` IPC、`usePetPresence`。
-- [x] M2 隐私门：`presence/runtime.ts` 统一净化/暂停/锁屏 away；设置页陪伴开关、灵敏度、隐私模式；右键菜单「暂停陪伴信号」已落地，托盘入口待收口。
+- [x] M2 隐私门：`presence/runtime.ts` 统一净化/暂停/锁屏 away；设置页陪伴开关、灵敏度、隐私模式；右键菜单与托盘均已提供「暂停陪伴信号」。
 - [x] M3 首启 60 秒：`openFirstRunPet` 在服务就绪后先开桌宠，再建主窗；`pet-first-run.json` 记录 openedAt/closedByUser/firstInteraction。
 - [x] M4 工作态身体化：thinking→chin-rest、working→work-focus、waiting→hands-on-hips、error→scold-fat、success→bow；剧本播放期间不抢占。
 - [x] M5 舒适控制：`petScale` 0.6–1.5、`petOpacity` 0.2–1、安静模式（隐藏气泡/字幕、暂停自动朗读与主动搭话）。
