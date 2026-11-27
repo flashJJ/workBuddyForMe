@@ -9,7 +9,7 @@ import type { SessionLogService } from '../../session-log/session-log-service';
 import type { ResolvedChatTarget } from '../context/model-resolver';
 import { runPostTurnCompaction } from '../context/turn-context';
 import { runPostTurnMemory } from '../../memory/turn-memory';
-import { runPostTurnSelfMemory } from '../../self/self-post-turn';
+import { runPostTurnSelfMemory } from '../../self/extract/self-post-turn';
 import type { ServiceDeps } from '../../services/base/deps';
 
 /** v0.5：回合成功后的后台任务统一入口——递归摘要压缩 + 长期记忆提取/衰减，均失败静默。 */

@@ -260,6 +260,7 @@ export interface SelfEvent { /* 对应 avatar_self_events */ }
 | `PATCH /api/self/memories/[id]` | `{ action: 'confirm' \| 'archive' \| 'promote' }` | `{ memory }` |
 | `DELETE /api/self/memories/[id]` | — | `{ deleted: true }` |
 | `GET /api/self/desires` | `?status=open` | `{ desires }` |
+| `POST /api/self/desires/next` | — | `{ desire: SelfDesire \| null }`（领取一次自发表达；服务端限流与审计） |
 | `POST /api/self/desires` | `{ kind, content, intensity? }` | `{ desire }` |
 | `PATCH /api/self/desires/[id]` | `{ status: 'pursuing' \| 'satisfied' \| 'dropped', intensity? }` | `{ desire }` |
 | `GET /api/self/reflections` | `?limit=20` | `{ reflections }` |

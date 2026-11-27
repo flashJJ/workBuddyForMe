@@ -5,7 +5,7 @@ import {
   isFirstPersonSelfMemory,
   isSimilarSelfContent,
   normalizeSelfContent,
-} from '../self-extract-filter';
+} from '../extract/self-extract-filter';
 
 describe('v5.8 自我记忆内容红线', () => {
   it('只接受第一人称「我」的经历', () => {

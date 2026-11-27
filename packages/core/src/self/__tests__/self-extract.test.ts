@@ -5,7 +5,7 @@ import {
   buildSelfExtractMessages,
   extractSelfTurn,
   parseSelfExtraction,
-} from '../self-extract';
+} from '../extract/self-extract';
 
 const PROFILE = {
   displayName: '雪团',

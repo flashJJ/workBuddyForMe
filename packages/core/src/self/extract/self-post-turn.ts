@@ -1,12 +1,12 @@
 import { createSelfRepository } from '@wbfm/database';
 import type { TraceHandle } from '@wbfm/ai';
-import type { ResolvedChatTarget } from '../chat/context/model-resolver';
-import type { ServiceDeps } from '../services/base/deps';
-import { createSettingsService } from '../services/settings/settings-service';
-import { recordSelfEvent } from './self-audit';
+import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
+import type { ServiceDeps } from '../../services/base/deps';
+import { createSettingsService } from '../../services/settings/settings-service';
+import { recordSelfEvent } from '../self-audit';
 import { extractSelfTurn, type SelfExtractMessage } from './self-extract';
 import { applySelfExtraction, type ApplySelfExtractionResult } from './self-extract-apply';
-import { resolveSelfKey } from './self-key';
+import { resolveSelfKey } from '../self-key';
 
 /**
  * v5.8 回合后自我抽取（旁路任务）：
