@@ -5,3 +5,5 @@ export { usePetPresence } from './use-pet-presence';
 export type { PetPresenceOptions } from './use-pet-presence';
 export { usePetStageRuntime } from './use-pet-stage-runtime';
 export type { PetStageRuntime } from './use-pet-stage-runtime';
+export { usePetTypingReaction } from './use-pet-typing-reaction';
+export type { PetTypingReactionOptions } from './use-pet-typing-reaction';

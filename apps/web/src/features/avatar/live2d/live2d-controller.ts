@@ -273,6 +273,12 @@ export class Live2dController {
     void this.model.motion(this.spec.tapGroup);
   }
 
+  /** 外在活动触发（打字等）：播一次待机组动作，让 Live2D 也有身体反馈 */
+  playIdleMotion(): void {
+    if (!this.model || this.sleeping || this.disposed) return;
+    void this.model.motion(this.spec.idleGroup);
+  }
+
   dispose(): void {
     this.disposed = true;
     this.idle.stop();

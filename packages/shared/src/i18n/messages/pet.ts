@@ -54,6 +54,12 @@ export const zhPet = {
     playTimes: '播放 {count} 次',
     noTheme: '未记录主题',
   },
+  /** v5.7：连续输入时的轻声陪伴（长冷却，避免打断） */
+  typing: {
+    line0: '敲得真认真，我在旁边陪着你。',
+    line1: '写了这么多，记得歇一下手腕。',
+    line2: '你忙你的，我安静看着。',
+  },
 };
 
 export const enPet = {
@@ -110,5 +116,10 @@ export const enPet = {
     neverPlayed: 'Not played yet',
     playTimes: 'Played {count} times',
     noTheme: 'No theme recorded',
+  },
+  typing: {
+    line0: "You're typing so earnestly. I'm right here with you.",
+    line1: 'That is a lot of writing. Remember to rest your wrists.',
+    line2: "You do your thing. I'll watch quietly.",
   },
 };

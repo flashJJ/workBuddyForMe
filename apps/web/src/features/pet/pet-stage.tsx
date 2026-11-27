@@ -48,7 +48,15 @@ import { usePetFaceAway } from './stage/use-pet-face-away';
 import { usePetPointerGaze } from './stage/use-pet-pointer-gaze';
 import { usePetCompanion } from './stage/companion';
 import { usePetPropDebug } from './stage/debug/use-pet-prop-debug';
-import { usePetStageRuntime, usePetComfort } from './stage/presence';
+import { usePetStageRuntime, usePetComfort, usePetTypingReaction } from './stage/presence';
+
+/** 连续输入触发陪伴短句后的冷却（避免反复打断） */
+const TYPING_LINE_COOLDOWN_MS = 10 * 60 * 1000;
+const TYPING_LINES = [
+  'pet.typing.line0',
+  'pet.typing.line1',
+  'pet.typing.line2',
+] as const satisfies readonly MessageKey[];
 
 interface Props {
   modelId: string;
@@ -92,10 +100,10 @@ export function PetStage({
   const bridge = getPetBridge(); usePetBackgroundHit(bridge);
   const controllerRef = React.useRef<Live2dController | null>(null); usePetPropDebug(controllerRef);
   // v3.0 P0：帧率档位 + 模型命中轮廓上报；P1：10min 无交互入睡
+  // v5.7：打字期间保持清醒（睡眠/背对都让位给「用户在场」）
+  const typingActiveRef = React.useRef(false);
   const frameMode = usePetFrameMode(voiceState);
-  const sleep = usePetSleep(voiceState); const sleeping = sleep.sleeping;
-  // v3.5：久无交互背对 / 点击或说话转回
-  const faceAway = usePetFaceAway(voiceState);
+  const sleep = usePetSleep(voiceState, typingActiveRef); const sleeping = sleep.sleeping;
   const onModelRect = usePetHitProxy(bridge); const generated = useGeneratedScripts(PET_SCRIPT_ENABLED && isVrmAvatarId(modelId)); const scenePacks = useSceneContent(PET_SCRIPT_ENABLED && isVrmAvatarId(modelId)); const propContent = usePropContent();
   const onScriptPanelRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('script-panel', rect, bridge), [bridge]); const onMotionMenuRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('motion-menu', rect, bridge), [bridge]);
   const [line, setLine] = React.useState<string>(''); const lineTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -170,11 +178,36 @@ export function PetStage({
   // v5.6：在场/舒适/首次互动运行时；working 由工作信号 + 主进程活动派生
   const { presenceState, typing, reportFirstTouch } = usePetStageRuntime({
     workState: workView.base,
-    canPlay: voiceState === 'idle' && !sleeping && !inDnd,
+    // 勿扰只压主动搭话与演出：打字/工作态是非语言反馈，用户在场时应保留
+    canPlay: voiceState === 'idle' && !sleeping,
     quiet,
     isScriptPlaying: () => script.isPlaying(),
     controllerRef,
   });
+  typingActiveRef.current = typing;
+  React.useEffect(() => {
+    if (typing) sleep.wake();
+  }, [typing, sleep.wake]);
+  // v5.7：打字反应——表情/Live2D 待机动作；连续输入满 60s 后低频说一句
+  const typingLineAtRef = React.useRef(0);
+  const typingLineIndexRef = React.useRef(0);
+  usePetTypingReaction({
+    typing,
+    enabled: emotionEnabled && voiceState === 'idle' && !quiet,
+    controllerRef,
+    isScriptPlaying: () => script.isPlaying(),
+    onLongTyping: () => {
+      if (!linesEnabled || inDnd) return;
+      const now = Date.now();
+      if (now - typingLineAtRef.current < TYPING_LINE_COOLDOWN_MS) return;
+      typingLineAtRef.current = now;
+      const key = TYPING_LINES[typingLineIndexRef.current % TYPING_LINES.length]!;
+      typingLineIndexRef.current += 1;
+      showLine(t(key), 3200);
+    },
+  });
+  // v3.5：久无交互背对 / 点击或说话转回；v5.7 打字期间保持面向用户
+  const faceAway = usePetFaceAway(voiceState, typing);
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';
   const markActivity = usePetProactivePlayback({
