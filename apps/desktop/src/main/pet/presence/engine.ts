@@ -56,6 +56,8 @@ export class PetPresenceEngine {
   private state: PetPresenceState = 'away';
   private since: number;
   private pending: { state: PetPresenceState; at: number } | null = null;
+  /** v5.7：上一次已发送的连续输入状态（用于打字开始/结束的同态事件） */
+  private lastTyping = false;
 
   constructor(private readonly now: () => number = Date.now) {
     this.since = now();
@@ -73,6 +75,16 @@ export class PetPresenceEngine {
     const raw = rawPresenceState(sample, sensitivity);
     if (raw === this.state) {
       this.pending = null;
+      // 状态不变但打字开始/结束：发同态事件，渲染层据此切换行为
+      if (sample.typing !== this.lastTyping) {
+        this.lastTyping = sample.typing;
+        return {
+          state: this.state,
+          since: this.since,
+          intensity: intensityOf(sample, this.state),
+          typing: sample.typing,
+        };
+      }
       return null;
     }
     if (!this.pending || this.pending.state !== raw) {
@@ -84,6 +96,7 @@ export class PetPresenceEngine {
     this.state = raw;
     this.since = sample.at;
     this.pending = null;
+    this.lastTyping = sample.typing;
     return { state: raw, since: sample.at, intensity: intensityOf(sample, raw), typing: sample.typing };
   }
 
@@ -91,5 +104,6 @@ export class PetPresenceEngine {
     this.state = 'away';
     this.since = at;
     this.pending = null;
+    this.lastTyping = false;
   }
 }
