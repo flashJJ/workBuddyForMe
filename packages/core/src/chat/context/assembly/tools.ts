@@ -38,6 +38,7 @@ export interface AssembleTurnMessagesParams {
   emotionBlock: string | null;
   card: ParsedCharacterCard | null;
   globalAppendPrompt: string | null;
+  selfBlock: string | null;
   cardNickname: string | null;
 }
 
@@ -76,6 +77,7 @@ export function assembleTurnMessages(
       emotionBlock: params.emotionBlock,
       card: params.card,
       globalAppendPrompt: params.globalAppendPrompt,
+      selfBlock: params.selfBlock,
       cardNickname: params.cardNickname,
       plan: params.plan,
     });

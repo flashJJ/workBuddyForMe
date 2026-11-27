@@ -47,8 +47,8 @@ export const RAG_INTRO =
   '请优先参考以下检索到的资料回答；资料不足时再使用你的常识，并在回答中给出引用。\n\n【参考资料】\n';
 
 /**
- * 组装系统提示词，固定段落顺序（v2.26 P1 契约）：
- * 系统层（表情指令）→ 身份卡/旧人设 → 全局追加 → 意图倾向 → 情绪
+ * 组装系统提示词，固定段落顺序（v5.8 契约）：
+ * 系统层（表情指令）→ 身份卡/旧人设 → 全局追加 → 她的自我 → 意图倾向 → 情绪
  * → 硬约束 → 已验证规则 → 工作区 → 结构化事实 → 摘要 → 长效记忆 → 技能 → RAG。
  */
 export function buildSystemPrompt(
@@ -74,6 +74,8 @@ export function buildSystemPrompt(
   if (options.globalAppendPrompt?.trim()) {
     parts.push(`【全局追加】\n${options.globalAppendPrompt.trim()}`);
   }
+  // v5.8：她的自我（第一人称记忆/心愿/做法）紧跟全局追加，不挤占后续硬约束
+  if (options.selfBlock?.trim()) parts.push(options.selfBlock.trim());
   // v4.11：高置信意图的行为倾向（只加引导，不删工具/检索）
   if (options.intentHintBlock?.trim()) parts.push(options.intentHintBlock.trim());
   // v2.0 M2：共同经历软引用（主动搭话；无把握不提的纪律在区块文案内约束）
@@ -168,6 +170,7 @@ export function buildChatMessages(
   const promptOptions: BuildPromptOptions = {
     card: budget.card ?? null,
     globalAppendPrompt: budget.globalAppendPrompt ?? null,
+    selfBlock: budget.selfBlock ?? null,
     intentHintBlock: budget.intentHintBlock ?? null,
     cardNickname: budget.cardNickname ?? null,
     constraintBlock: constraintBlock || null,

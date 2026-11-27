@@ -1,5 +1,7 @@
 import type { Timestamped } from '../domain';
 
+export type { SelfSettingsFields } from './settings';
+
 /**
  * v5.8 桌宠自我体系（「有自己」）领域类型。
  *

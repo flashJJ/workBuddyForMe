@@ -33,16 +33,16 @@
 
 ## M2 自我档案与注入
 
-- [ ] `packages/core/src/self/self-profile.ts`：`ensureSelfProfile` / `getProfile` / `updateProfile` / `resetProfile`
-- [ ] `packages/core/src/self/self-prompt.ts`：`buildSelfBlock`（预算裁剪、关闭零输出）
-- [ ] `packages/core/src/self/self-awakening.ts`：首次自述生成 + 模板兜底 + 气泡事件
-- [ ] `packages/core/src/chat/context/prompt-types/index.ts`：`selfBlock` 字段
-- [ ] `packages/core/src/chat/context/prompt.ts`：全局追加后插入 `【她的自我】`
-- [ ] `packages/core/src/chat/context/assembly/prompt.ts`：产出 `selfBlock`（读设置与 `avatarModelId`）
-- [ ] `packages/core/src/chat/context/turn-context.ts` + `assembly/tools.ts` + `turn-context-assembly.ts`：透传
-- [ ] 设置字段与默认值：`selfMemoryEnabled` / `selfReflectEnabled` / `selfIdleExpressionEnabled` / `selfInitiativeEnabled` / 上限与间隔
-- [ ] 测试：段顺序、预算裁剪、关闭时不出现、换形象隔离
-- [ ] 验收：`pnpm --filter @wbfm/core test`；prompt 相关断言全绿
+- [x] `packages/core/src/self/self-profile.ts`：`ensureSelfProfile` / `getSelfProfile` / `updateSelfProfile` / `resetSelfProfile`
+- [x] `packages/core/src/self/self-prompt.ts`：`buildSelfBlock`（预算裁剪、关闭零输出）
+- [x] `packages/core/src/self/self-awakening.ts`：首次自述生成 + 模板兜底（展示由 M7 面板/桌宠接入）
+- [x] `packages/core/src/chat/context/prompt-types/index.ts`：`selfBlock` 字段
+- [x] `packages/core/src/chat/context/prompt.ts`：全局追加后插入 `【她的自我】`
+- [x] `packages/core/src/chat/context/assembly/prompt.ts`：产出 `selfBlock`（读设置与 `avatarModelId`）
+- [x] `packages/core/src/chat/context/turn-context.ts` + `assembly/tools.ts` + `turn-context-assembly.ts`：透传
+- [x] 设置字段与默认值：`selfMemoryEnabled` / `selfReflectEnabled` / `selfIdleExpressionEnabled` / `selfInitiativeEnabled` / 上限与间隔（`SelfSettingsFields` 交叉引入，避免 domain.ts 超行）
+- [x] 测试：段顺序、预算裁剪、关闭时不出现、首次自述兜底、换形象隔离（14 例）
+- [x] 验收：`pnpm --filter @wbfm/core test` 370 文件 2148 例全绿；`pnpm typecheck` / 结构 / 行数 / ESLint 通过
 
 ## M3 自传体记忆
 

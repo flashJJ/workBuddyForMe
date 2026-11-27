@@ -20,6 +20,7 @@ import type { SubagentCliSettingsFields } from './subagent-settings';
 import type { CapabilitySignatureSettingsFields } from './capability-settings';
 import type { AgentGovernanceSettingsFields } from './agent-settings';
 import type { ChatContextSettingsFields } from './chat-context-settings';
+import type { SelfSettingsFields } from './self/settings';
 import type { InteractionGraphEntry } from '../schemas/interaction/interaction-graph';
 import type { ToolTraceEntry } from './tool';
 import type { StagePlan } from './stage-plan';
@@ -202,7 +203,7 @@ export interface AppSettings
     LocalModeSettingsFields,
     SubagentCliSettingsFields,
     CapabilitySignatureSettingsFields,
-    AgentGovernanceSettingsFields, ChatContextSettingsFields {
+    AgentGovernanceSettingsFields, ChatContextSettingsFields, SelfSettingsFields {
   defaultChatModelId: string | null;
   defaultEmbeddingModelId: string | null;
   theme: Theme;
