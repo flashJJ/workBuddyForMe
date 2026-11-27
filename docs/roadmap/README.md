@@ -25,8 +25,9 @@
 ## 当前状态
 
 - 最新发布：v5.7.0「在身边，被看见」（2026-11-28，合并 v5.6 + v5.7；源码发布，安装包在发布步骤构建）。
-- 当前版本：v5.7「被看见」（✅ v5.7.0 已发布）——在场基线、首启、工作态、打字节奏、Pet MCP 与 OBS；方案见 [docs/plan/v5.7](../plan/v5.7/README.md)，总结见 [version-summary](../plan/v5.7/version-summary.md)，来源方案见 [scheduled/v5.6-14](./scheduled/v5.6-14-pet-presence.md)。
-- 数据库：`LATEST_SCHEMA_VERSION = 60`（v5.5 零迁移）；旧库直接使用，旧备份恢复行为不变。
+- 当前版本：v5.8「有自己」（规划中）——桌宠视角的自我档案、自传体记忆、心愿、反思与自学习；方案见 [docs/plan/v5.8](../plan/v5.8/README.md)，规格见 [spec](../plan/v5.8/spec.md)。
+- 上一版：v5.7「被看见」（✅ v5.7.0 已发布）——在场基线、首启、工作态、打字节奏、Pet MCP 与 OBS；方案见 [docs/plan/v5.7](../plan/v5.7/README.md)，总结见 [version-summary](../plan/v5.7/version-summary.md)，来源方案见 [scheduled/v5.6-14](./scheduled/v5.6-14-pet-presence.md)。
+- 数据库：`LATEST_SCHEMA_VERSION = 60`（v5.5 零迁移）；v5.8 计划迁移 `v061`（纯加法，6 张自我表），旧库直接使用，旧备份恢复行为不变。
 - 发布节奏：v4.24 起小版本密集发布，安装包只在里程碑大版本归档，普通小版本只推工蜂。
 
 ## 版本索引
@@ -126,6 +127,7 @@
 | v5.5 | 信得过：对话内确认、变更可追溯、T2 扩展与冲突链 | ✅ 已发布 | 2026-11-27 | [选题](../plan/v5.5/README.md) · [规格](../plan/v5.5/spec.md) · [契约](../plan/v5.5/contracts.md) · [任务](../plan/v5.5/tasks.md) · [总结](../plan/v5.5/version-summary.md) | [发行说明](./v5.5.0-release-notes.md) | [博客](../../blog/v5.5/) | `v5.5.0` |
 | v5.6 | 在身边：在场基线、首启 60 秒、工作态身体化与舒适控制 | 随 v5.7.0 发布 | 2026-11-28 | [选题](../plan/v5.6/README.md) · [规格](../plan/v5.6/spec.md) · [契约](../plan/v5.6/contracts.md) · [任务](../plan/v5.6/tasks.md) · [总结](../plan/v5.6/version-summary.md) | [v5.7.0](./v5.7.0-release-notes.md) | — | 随 `v5.7.0` |
 | v5.7 | 被看见：键入增强 spike、Pet MCP 与 OBS 透明源 | ✅ 已发布 v5.7.0 | 2026-11-28 | [选题](../plan/v5.7/README.md) · [规格](../plan/v5.7/spec.md) · [契约](../plan/v5.7/contracts.md) · [任务](../plan/v5.7/tasks.md) · [总结](../plan/v5.7/version-summary.md) | [发行说明](./v5.7.0-release-notes.md) | [博客](../../blog/v5.7/) 10 篇 | `v5.7.0` |
+| v5.8 | 有自己：自我档案、自传体记忆、心愿、反思与自学习 | 🟡 规划中 | 2026-11-28 | [选题](../plan/v5.8/README.md) · [规格](../plan/v5.8/spec.md) · [契约](../plan/v5.8/contracts.md) · [任务](../plan/v5.8/tasks.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
 
