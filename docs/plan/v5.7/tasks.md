@@ -36,7 +36,8 @@
 - [x] `apps/desktop/tsup.config.ts`：external 增加 `uiohook-napi`
 - [x] `apps/desktop/electron-builder.yml`：`asarUnpack` 增加 `**/node_modules/uiohook-napi/**`（既有 `**/*.node` 已覆盖，未重复添加）
 - [x] `apps/desktop/scripts/pet-input-spike.mjs`：加载 + 5s 采样 + CPU
-- [ ] 人工清单：打包态加载 / 4h CPU / Defender / 反作弊暂停 / 卸载残留（结果写 README 进度）
+- [x] 打包态加载（安装包 win-unpacked + CDP 验收 A2 通过）
+- [ ] 4h CPU / Defender / 反作弊暂停 / 卸载残留（真机人工）
 
 ### 渲染层与文案
 
@@ -147,4 +148,6 @@
 - [x] `docs/roadmap/v5.7.0-release-notes.md`
 - [x] `blog/v5.7/`（按 tech-blog-polish 规范，10 篇）
 - [x] 更新 `docs/roadmap/README.md`、`docs/plan/README.md`
-- [ ] 4h 长跑 / 安装包（留给发布步骤）
+- [x] 安装包重打（`WorkBuddyForMe-Setup-5.7.0.exe`，SHA256 见发行说明）
+- [x] 打包态 CDP 验收 A0–A4（24 项 PASS；A5 隔离环境跳过）
+- [ ] 4h 长跑 / Defender / 反作弊 / 卸载残留（真机人工）
