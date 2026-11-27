@@ -15,6 +15,7 @@ export const zhOnboarding = {
     bulletLocal: '本地优先：数据保存在本机数据目录，不上传云端。',
     bulletPrivate: '密钥仅加密存储于本机，自行选择模型供应商。',
     bulletFree: '可全程使用本地模型（如 Ollama）离线工作。',
+    bulletPet: '首次启动时桌宠会先出现在桌面右下角；先摸摸它，稍后再配置 AI 也可以。',
   },
   provider: {
     heading: '连接一个模型供应商',
@@ -136,6 +137,7 @@ export const enOnboarding = {
     bulletLocal: 'Local-first: your data stays in a local data directory, never uploaded.',
     bulletPrivate: 'API keys are encrypted on this machine; you choose the model providers.',
     bulletFree: 'You can work fully offline with local models such as Ollama.',
+    bulletPet: 'On first launch the pet appears in the bottom-right corner first — say hi before configuring AI.',
   },
   provider: {
     heading: 'Connect a model provider',
