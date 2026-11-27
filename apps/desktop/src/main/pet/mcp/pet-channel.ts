@@ -1,0 +1,122 @@
+/**
+ * v5.7 Pet MCP 桌面侧命令处理：白名单动作 → PetManager。
+ *
+ * 只允许开关桌宠、说话、播动作、舒适参数与换模型；presence/隐私/键入开关
+ * 不在协议内（schema 已拒绝）。桌宠未开时说话/播动作返回 409。
+ */
+import {
+  type PetCommandRequest,
+  type PetCommandResponse,
+  type PetStatusResponse,
+} from '@wbfm/shared/schemas';
+import { PET_QUICK_ACTIONS, type PetQuickAction } from '@wbfm/shared/pet';
+import { appendPetAudit, type PetAuditEntry } from './pet-audit';
+
+export interface PetCommandTarget {
+  isOpen(): boolean;
+  readonly modelId: string;
+  open(modelId?: string): Promise<boolean>;
+  close(): Promise<void>;
+  /** 外部关闭：不抢主窗焦点、不记为「用户主动关闭」 */
+  closeExternal(): Promise<void>;
+  showSubtitle(text: string): void;
+  sendQuickAction(action: PetQuickAction): void;
+  reportComfort(raw: unknown): void;
+  getStatus(): PetStatusResponse;
+}
+
+export interface PetChannelHandlers {
+  petStatus(): Promise<PetStatusResponse>;
+  petCommand(args: PetCommandRequest): Promise<PetCommandResponse>;
+}
+
+export class PetChannelError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'PetChannelError';
+  }
+}
+
+function closeError(): never {
+  throw new PetChannelError(409, 'pet_closed', '桌宠当前未打开');
+}
+
+export function createPetChannelHandlers(deps: {
+  getManager: () => PetCommandTarget | null;
+  auditDir: string;
+  now?: () => number;
+  audit?: (logDir: string, entry: PetAuditEntry) => void;
+}): PetChannelHandlers {
+  const now = deps.now ?? Date.now;
+  const audit = deps.audit ?? appendPetAudit;
+
+  function manager(): PetCommandTarget {
+    const target = deps.getManager();
+    if (!target) throw new PetChannelError(503, 'pet_unavailable', '桌宠管理器未就绪');
+    return target;
+  }
+
+  async function run(action: PetCommandRequest): Promise<PetCommandResponse> {
+    const started = now();
+    const tool = `pet_${action.action}`;
+    try {
+      const target = manager();
+      switch (action.action) {
+        case 'open':
+          await target.open(action.modelId);
+          break;
+        case 'close':
+          await target.closeExternal();
+          break;
+        case 'say':
+          if (!target.isOpen()) closeError();
+          target.showSubtitle(action.text);
+          break;
+        case 'play':
+          if (!target.isOpen()) closeError();
+          if (!(PET_QUICK_ACTIONS as readonly string[]).includes(action.quickAction)) {
+            throw new PetChannelError(422, 'invalid_args', '动作不在白名单内');
+          }
+          target.sendQuickAction(action.quickAction);
+          break;
+        case 'comfort':
+          target.reportComfort({
+            ...(action.scale !== undefined ? { scale: action.scale } : {}),
+            ...(action.opacity !== undefined ? { opacity: action.opacity } : {}),
+            ...(action.quiet !== undefined ? { quiet: action.quiet } : {}),
+          });
+          break;
+        case 'model':
+          await target.open(action.modelId);
+          break;
+      }
+      const status = target.getStatus();
+      audit(deps.auditDir, {
+        at: new Date(started).toISOString(),
+        tool,
+        ok: true,
+        durationMs: Math.max(0, now() - started),
+      });
+      return { ok: true, open: status.open, modelId: status.modelId };
+    } catch (error) {
+      audit(deps.auditDir, {
+        at: new Date(started).toISOString(),
+        tool,
+        ok: false,
+        durationMs: Math.max(0, now() - started),
+      });
+      throw error;
+    }
+  }
+
+  return {
+    async petStatus() {
+      return manager().getStatus();
+    },
+    petCommand: run,
+  };
+}

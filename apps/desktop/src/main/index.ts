@@ -201,6 +201,7 @@ async function start(): Promise<void> {
     userDataDir: app.getPath('userData'),
     isPackaged: app.isPackaged,
     getMainWindow: () => mainWindow,
+    getPetManager: () => petManager,
   });
 }
 

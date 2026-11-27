@@ -4,6 +4,7 @@
  * 不可用），不阻断应用启动；返回的句柄负责退出期回收（指示圈/发现文件/通道服务）。
  */
 import { clipboard, type BrowserWindow } from 'electron';
+import path from 'node:path';
 import { resolveComputerChannelFile } from '../config';
 import {
   removeChannelDiscovery,
@@ -20,6 +21,8 @@ import { createSandboxPowerShellRunner } from './powershell/ps-sandbox';
 import { createPowerShellRunner } from './ps';
 import { createClickOverlay, type ClickOverlay } from './overlay';
 import { createBrowserSessionManager } from '../browser/browser-session';
+import { createPetChannelHandlers, type PetCommandTarget } from '../pet/mcp/pet-channel';
+import { createPetEndpointAuth, resolvePetEndpointsFile } from '../pet/mcp/pet-token';
 
 export interface ComputerControl {
   /** 通道服务；启动失败降级时为 null（决定退出期是否需要异步回收） */
@@ -34,6 +37,8 @@ export async function startComputerControl(deps: {
   userDataDir: string;
   isPackaged: boolean;
   getMainWindow: () => BrowserWindow | null;
+  /** v5.7 Pet MCP：桌面端命令入口；未注入时 /pet/* 仍可鉴权但返回不可用 */
+  getPetManager?: () => PetCommandTarget | null;
 }): Promise<ComputerControl> {
   let overlay: ClickOverlay | null = null;
   let channel: ComputerChannel | null = null;
@@ -60,6 +65,13 @@ export async function startComputerControl(deps: {
     // v5.2 M4：桌面控制 PowerShell 优先走沙箱；宿主不可用时回落直连（M5 策略收紧）
     const psRunner =
       createSandboxPowerShellRunner({ isPackaged: deps.isPackaged }) ?? createPowerShellRunner();
+    // v5.7 Pet MCP：独立 Bearer + 审计目录（与端点文件同根）
+    const petEndpointsFile = resolvePetEndpointsFile(deps.userDataDir, deps.isPackaged);
+    const petAuth = createPetEndpointAuth({ filePath: petEndpointsFile });
+    const petHandlers = createPetChannelHandlers({
+      getManager: () => deps.getPetManager?.() ?? null,
+      auditDir: path.join(path.dirname(petEndpointsFile), 'logs'),
+    });
     const handlers: ComputerChannelHandlers = {
       // 截图前最小化主窗口，避免把 WorkBuddyForMe 自身截进画面干扰模型定位
       snapshot: async (args) => {
@@ -101,8 +113,10 @@ export async function startComputerControl(deps: {
       browserClick: (a) => browserSessions.click(a),
       browserType: (a) => browserSessions.type(a),
       browserClose: (a) => browserSessions.close(a.runId),
+      petStatus: petHandlers.petStatus,
+      petCommand: petHandlers.petCommand,
     };
-    channel = await startComputerChannel({ handlers });
+    channel = await startComputerChannel({ handlers, pet: petAuth });
     discoveryFile = resolveComputerChannelFile(deps.userDataDir, deps.isPackaged);
     writeChannelDiscovery(discoveryFile, {
       version: 1,

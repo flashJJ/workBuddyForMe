@@ -62,3 +62,14 @@ export {
   type McpFlowContextDeps,
 } from './server/mcp-flow-context';
 export { runMcpStdio, type McpStdioOptions, type McpStdioHandle } from './server/stdio-adapter';
+// v5.7 Pet MCP：固定 7 工具，经本机控制通道 /pet/*
+export {
+  PET_MCP_TOOLS,
+  createPetToolHandlers,
+  type PetToolHandler,
+} from './server/pet-tools';
+export {
+  PET_MCP_SERVER_INFO,
+  createPetMcpContext,
+  type PetMcpContextDeps,
+} from './server/pet-context';
