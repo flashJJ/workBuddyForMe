@@ -38,6 +38,8 @@ export const SELF_REFLECT_MIN_NEW_MEMORIES = 3;
 export const SELF_REFLECT_MIN_HOURS = 20;
 export const SELF_REFLECT_MANUAL_COOLDOWN_MINUTES = 60;
 export const SELF_REFLECTION_RETENTION = 20;
+/** 反思模型调用超时 */
+export const SELF_REFLECT_TIMEOUT_MS = 60_000;
 
 /** 自发小动作：待机门槛、最小间隔、每日上限 */
 export const SELF_IDLE_SECONDS = 600;
