@@ -11,6 +11,7 @@ export function WelcomeStep() {
     t('onboarding.welcome.bulletLocal'),
     t('onboarding.welcome.bulletPrivate'),
     t('onboarding.welcome.bulletFree'),
+    t('onboarding.welcome.bulletPet'),
   ];
 
   return (
