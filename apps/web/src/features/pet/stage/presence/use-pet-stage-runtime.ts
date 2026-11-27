@@ -8,6 +8,8 @@ import { usePetPresence } from './use-pet-presence';
 
 export interface PetStageRuntime {
   presenceState: PetPresenceState;
+  /** v5.7：连续输入中（驱动行为切换与 data-typing） */
+  typing: boolean;
   quiet: boolean;
   /** 首次摸头只上报一次；主进程落 pet-first-run.json */
   reportFirstTouch: () => void;
@@ -30,7 +32,7 @@ export function usePetStageRuntime(options: {
     },
     [options.controllerRef],
   );
-  const presenceState = usePetPresence({
+  const presence = usePetPresence({
     workState: options.workState,
     canPlay: options.canPlay,
     isScriptPlaying: options.isScriptPlaying,
@@ -42,5 +44,10 @@ export function usePetStageRuntime(options: {
     fired.current = true;
     getPetBridge()?.reportFirstInteraction('touch');
   }, []);
-  return { presenceState, quiet: options.quiet, reportFirstTouch };
+  return {
+    presenceState: presence.state,
+    typing: presence.typing,
+    quiet: options.quiet,
+    reportFirstTouch,
+  };
 }

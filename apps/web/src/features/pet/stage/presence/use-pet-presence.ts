@@ -17,8 +17,10 @@ export interface PetPresenceOptions {
   playBehavior: (id: string) => void;
 }
 
-function behaviorFor(workState: PetWorkBase, state: PetPresenceState): string {
+function behaviorFor(workState: PetWorkBase, state: PetPresenceState, typing: boolean): string {
   if (state === 'away') return 'behavior.idle';
+  // v5.7：连续输入时用伏案行为，让「打字节奏」有可见反馈
+  if (typing && workState === 'idle') return 'behavior.work-focus';
   switch (workState) {
     case 'thinking':
       return 'behavior.chin-rest';
@@ -35,6 +37,12 @@ function behaviorFor(workState: PetWorkBase, state: PetPresenceState): string {
   }
 }
 
+export interface PetPresenceResult {
+  state: PetPresenceState;
+  /** v5.7：连续输入中（用于行为切换与 E2E 观测） */
+  typing: boolean;
+}
+
 /**
  * v5.6 在场 hook：
  * - 订阅主进程 `pet:presence`；
@@ -42,7 +50,7 @@ function behaviorFor(workState: PetWorkBase, state: PetPresenceState): string {
  * - 按工作基础态播放内置行为（思考/伏案/等待/炸毛/鞠躬）；
  * - 不打断剧本/语音/坐姿：由 canPlay 与动效优先级共同约束。
  */
-export function usePetPresence(options: PetPresenceOptions): PetPresenceState {
+export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
   const bridge = React.useMemo(() => getPetBridge(), []);
   const { settings } = useVoiceSettings();
   const enabled = settings?.petPresenceEnabled === true;
@@ -51,6 +59,7 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceState {
   const privacyMode = settings?.petPrivacyMode ?? 'off';
   const privacyOff = privacyMode === 'off';
   const [state, setState] = React.useState<PetPresenceState>('away');
+  const [typing, setTyping] = React.useState(false);
   const lastBehaviorRef = React.useRef<string | null>(null);
   const scriptPlayingRef = React.useRef(options.isScriptPlaying);
   scriptPlayingRef.current = options.isScriptPlaying;
@@ -60,6 +69,7 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceState {
     if (!bridge) return;
     return bridge.onPresence((event) => {
       if (event?.state) setState(event.state);
+      setTyping(event?.typing === true);
     });
   }, [bridge]);
 
@@ -87,11 +97,11 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceState {
       }
       return;
     }
-    const nextBehavior = behaviorFor(workState, effective);
+    const nextBehavior = behaviorFor(workState, effective, typing);
     if (nextBehavior === lastBehaviorRef.current) return;
     playBehavior(nextBehavior);
     lastBehaviorRef.current = nextBehavior;
-  }, [effective, enabled, canPlay, playBehavior, privacyOff, workState]);
+  }, [effective, enabled, canPlay, playBehavior, privacyOff, workState, typing]);
 
-  return effective;
+  return { state: effective, typing };
 }

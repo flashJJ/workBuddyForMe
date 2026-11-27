@@ -75,4 +75,17 @@ describe('PetPresenceEngine（v5.6 滞回）', () => {
     expect(event?.state).toBe('active');
     expect(engine.update(sample({ at: 13_000, idleSeconds: 0 }), 'balanced')).toBeNull();
   });
+
+  it('v5.7：active 内打字开始/结束产生同态事件，且不重复', () => {
+    const engine = new PetPresenceEngine(() => 0);
+    const active = sample({ at: 0 });
+    engine.update(active, 'balanced');
+    engine.update({ ...active, at: 5_000 }, 'balanced');
+
+    const start = engine.update({ ...active, at: 6_000, typing: true }, 'balanced');
+    expect(start).toMatchObject({ state: 'active', typing: true });
+    expect(engine.update({ ...active, at: 6_500, typing: true }, 'balanced')).toBeNull();
+    const stop = engine.update({ ...active, at: 7_000, typing: false }, 'balanced');
+    expect(stop).toMatchObject({ state: 'active', typing: false });
+  });
 });

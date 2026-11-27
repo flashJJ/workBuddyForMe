@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import path from 'node:path';
 import type { SearxngDeployResult } from '@wbfm/shared/search';
 import {
   defaultProbeEngine,
@@ -71,11 +72,16 @@ const defaultRun: RunCommand = (file, args, timeoutMs) =>
   });
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 /** 只认带 results 数组的 JSON：403/HTML 落地页都算未就绪 */
 async function defaultProbe(endpoint: string): Promise<boolean> {
   try {
-    const response = await fetch(`${endpoint}/search?q=ping&format=json`, {
+    // 先看 /healthz（毫秒级），避免搜索引擎超时把就绪判断拖到 20s+
+    const health = await fetch(`${endpoint}/healthz`, {
+      signal: AbortSignal.timeout(3_000),
+    });
+    if (!health.ok) return false;
+    // 再用单个快引擎确认 json 格式已开启；baidu 在本机通常百毫秒级返回
+    const response = await fetch(`${endpoint}/search?q=ping&format=json&engines=baidu`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(5_000),
     });
@@ -155,13 +161,21 @@ export async function deploySearxng(deps: SearxngDeployDeps): Promise<SearxngDep
 
   // 2) 复用已有容器，或新建
   let port: number | null = null;
+  /** 需要重建时优先复用的端口（挂载目录不匹配时保持原端口） */
+  let recreatePort: number | null = null;
   const inspect = await run(
     'docker',
-    ['inspect', '-f', '{{.State.Running}}', SEARXNG_CONTAINER],
+    [
+      'inspect',
+      '-f',
+      '{{.State.Running}}|{{range .Mounts}}{{if eq .Destination "/etc/searxng"}}{{.Source}}{{end}}{{end}}',
+      SEARXNG_CONTAINER,
+    ],
     20_000,
   );
   if (inspect.code === 0) {
-    let running = inspect.stdout.trim() === 'true';
+    const [runningRaw = '', mountRaw = ''] = inspect.stdout.trim().split('|');
+    let running = runningRaw === 'true';
     if (!running) {
       const started = await run('docker', ['start', SEARXNG_CONTAINER], 60_000);
       running = started.code === 0;
@@ -179,17 +193,25 @@ export async function deploySearxng(deps: SearxngDeployDeps): Promise<SearxngDep
           requestedPort,
         );
       }
-      if (requestedPort !== undefined && published !== requestedPort) {
-        // 用户显式指定了新端口：重建容器，避免旧映射继续占用旧端口
+      // 容器可能来自别的 userData（开发态切换/旧版本）：挂载目录不匹配时必须重建，
+      // 否则新配置写不进容器，表现为「一键启动」一直等到超时。
+      const expectedMount = path.resolve(dataDir).toLowerCase();
+      const mountSource = mountRaw.trim();
+      const mountMatches =
+        mountSource.length === 0 || path.resolve(mountSource).toLowerCase() === expectedMount;
+      const portMismatch = requestedPort !== undefined && published !== requestedPort;
+
+      if (!mountMatches || portMismatch) {
         const removed = await run('docker', ['rm', '-f', SEARXNG_CONTAINER], 60_000);
         if (removed.code !== 0) {
           return fail(
             'start_failed',
-            `无法重建容器以切换端口：${(removed.stderr || removed.stdout).trim().slice(0, 200)}`,
+            `无法重建容器以切换配置/端口：${(removed.stderr || removed.stdout).trim().slice(0, 200)}`,
             dataDir,
             requestedPort,
           );
         }
+        recreatePort = requestedPort ?? published;
       } else {
         port = published;
       }
@@ -197,13 +219,16 @@ export async function deploySearxng(deps: SearxngDeployDeps): Promise<SearxngDep
   }
 
   if (port === null) {
-    const chosen = requestedPort ?? (await pickPort());
-    if (requestedPort !== undefined && !(await isPortAvailable(requestedPort))) {
+    const chosen = recreatePort ?? requestedPort ?? (await pickPort());
+    if (
+      (recreatePort !== null || requestedPort !== undefined) &&
+      !(await isPortAvailable(chosen))
+    ) {
       return fail(
         'start_failed',
-        `端口 ${requestedPort} 已被占用，请换一个 1024..65535 的空闲端口`,
+        `端口 ${chosen} 已被占用，请换一个 1024..65535 的空闲端口`,
         dataDir,
-        requestedPort,
+        chosen,
       );
     }
     const created = await run(

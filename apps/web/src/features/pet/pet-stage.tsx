@@ -168,7 +168,7 @@ export function PetStage({
   useWorkAlerts(work.snapshot, settings);
   const workVisible = isWorkBubbleVisible(workView, workMode, workEnabled, workConnected);
   // v5.6：在场/舒适/首次互动运行时；working 由工作信号 + 主进程活动派生
-  const { presenceState, reportFirstTouch } = usePetStageRuntime({
+  const { presenceState, typing, reportFirstTouch } = usePetStageRuntime({
     workState: workView.base,
     canPlay: voiceState === 'idle' && !sleeping && !inDnd,
     quiet,
@@ -274,7 +274,7 @@ export function PetStage({
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
   usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled });
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-transparent" data-presence={presenceState}>
+    <div className="relative h-screen w-screen overflow-hidden bg-transparent" data-presence={presenceState} data-typing={typing ? '1' : '0'}>
       <div className="absolute inset-0"><PetBackground />
         <AvatarCanvasRouter
           modelId={modelId}
@@ -308,6 +308,22 @@ export function PetStage({
       )}
       {/* 字幕气泡：本地短句（摸头/久别）优先于语音中继字幕；安静模式隐藏 */}
       <PetSubtitleBubble text={quiet ? '' : line || subtitle} voiceState={voiceState} shifted={workVisible} />
+      {/* v5.7：连续输入指示（Live2D/VRM 都可见；安静模式隐藏） */}
+      {typing && !quiet && (
+        <div
+          className="pointer-events-none absolute left-1/2 top-24 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-background/85 px-2.5 py-1 shadow-sm"
+          data-testid="pet-typing-indicator"
+          aria-hidden="true"
+        >
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="h-1 w-1 animate-bounce rounded-full bg-foreground/70 motion-reduce:animate-none"
+              style={{ animationDelay: `${i * 120}ms` }}
+            />
+          ))}
+        </div>
+      )}
       <PetMotionMenu controllerRef={controllerRef} onRectChange={onMotionMenuRect} />{process.env.NEXT_PUBLIC_WBFM_MOTION_PREVIEW === '1' && <MotionPreviewOverlay controllerRef={controllerRef} />}
       {PET_SCRIPT_ENABLED && <ScriptDebugPanel onRectChange={onScriptPanelRect} onGenerate={generated.generate} generating={generated.loading} generationMessage={generated.message} usage={generated.usage} story={generated.story} schedule={generated.schedule} onToggleSchedule={generated.toggleSchedule} />}
     </div>
