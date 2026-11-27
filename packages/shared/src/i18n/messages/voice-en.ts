@@ -162,8 +162,7 @@ export const enVoice = {
     petSizeLg: 'Large',
     petPresenceTitle: 'Presence & privacy',
     petPresenceLabel: 'Presence signal (experimental)',
-    petPresenceHint:
-      'Reads only mouse activity, system idle time and lock state — never key values, window titles or screen content. Off by default; pause anytime',
+    petPresenceHint: 'Reads only mouse activity, system idle time and lock state — never key values, window titles or screen content. Off by default; pause anytime',
     petPresenceSensitivityLabel: 'Sensitivity',
     petPresenceSensitivityLow: 'Low (quieter)',
     petPresenceSensitivityBalanced: 'Balanced',
@@ -190,6 +189,7 @@ export const enVoice = {
     petObsLabel: 'OBS transparent source',
     petObsHint: 'Read-only visuals without bubbles, subtitles or menus',
     petEndpointCopy: 'Copy URL',
+    petEndpointCopyToken: 'Copy token',
     petEndpointCopied: 'Copied',
     petEndpointRotate: 'Rotate token',
     petEndpointSaveModel: 'Save model',

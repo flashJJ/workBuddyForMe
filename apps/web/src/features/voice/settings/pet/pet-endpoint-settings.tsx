@@ -27,7 +27,7 @@ export function PetEndpointSettings() {
   const { t } = useI18n();
   const [view, setView] = React.useState<EndpointsView | null>(null);
   const [busy, setBusy] = React.useState(false);
-  const [copied, setCopied] = React.useState<'mcp' | 'obs' | null>(null);
+  const [copied, setCopied] = React.useState<'mcp' | 'obs' | 'mcp-token' | null>(null);
   const [model, setModel] = React.useState('haru');
 
   const refresh = React.useCallback(async () => {
@@ -56,7 +56,7 @@ export function PetEndpointSettings() {
     [],
   );
 
-  const copy = React.useCallback(async (url: string, target: 'mcp' | 'obs') => {
+  const copy = React.useCallback(async (url: string, target: 'mcp' | 'obs' | 'mcp-token') => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(target);
@@ -117,9 +117,21 @@ export function PetEndpointSettings() {
             {t('voice.avatar.petEndpointRotate')}
           </button>
         </div>
-        <p className="text-xs text-muted-foreground" data-testid="pet-mcp-token">
-          {mask(view.mcp.token)}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-muted-foreground" data-testid="pet-mcp-token">
+            {mask(view.mcp.token)}
+          </p>
+          <button
+            type="button"
+            className="rounded border px-2 py-1 text-xs"
+            data-testid="pet-mcp-token-copy"
+            onClick={() => void copy(view.mcp.token, 'mcp-token')}
+          >
+            {copied === 'mcp-token'
+              ? t('voice.avatar.petEndpointCopied')
+              : t('voice.avatar.petEndpointCopyToken')}
+          </button>
+        </div>
       </div>
 
       <div className="space-y-2 border-t pt-3" data-testid="pet-obs-section">
