@@ -162,8 +162,7 @@ export const zhVoice = {
     petSizeLg: '大',
     petPresenceTitle: '陪伴与隐私',
     petPresenceLabel: '陪伴信号（实验）',
-    petPresenceHint:
-      '只读取鼠标活动、系统空闲与锁屏，不读取键值、窗口标题或屏幕内容；默认关闭，可随时暂停',
+    petPresenceHint: '只读取鼠标活动、系统空闲与锁屏，不读取键值、窗口标题或屏幕内容；默认关闭，可随时暂停',
     petPresenceSensitivityLabel: '灵敏度',
     petPresenceSensitivityLow: '低（更安静）',
     petPresenceSensitivityBalanced: '均衡',
@@ -190,6 +189,7 @@ export const zhVoice = {
     petObsLabel: 'OBS 透明源',
     petObsHint: '只读画面，无气泡/字幕/菜单',
     petEndpointCopy: '复制地址',
+    petEndpointCopyToken: '复制 token',
     petEndpointCopied: '已复制',
     petEndpointRotate: '轮换 token',
     petEndpointSaveModel: '保存模型',
