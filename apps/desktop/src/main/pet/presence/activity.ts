@@ -24,6 +24,31 @@ export interface PetActivityDeps {
   onSample: (sample: PetActivitySample) => void;
 }
 
+/** 采样依赖运行在定时器里：任何 Electron API 异常都必须降级，不能冒泡到主进程 */
+function readIdleSeconds(deps: PetActivityDeps): number {
+  try {
+    return Math.max(0, deps.getIdleSeconds());
+  } catch {
+    return 0;
+  }
+}
+
+function readLocked(deps: PetActivityDeps): boolean {
+  try {
+    return deps.isLocked?.() ?? false;
+  } catch {
+    return false;
+  }
+}
+
+function readTyping(deps: PetActivityDeps): { keysPerMin: number; typing: boolean } {
+  try {
+    return deps.getTyping?.() ?? { keysPerMin: 0, typing: false };
+  } catch {
+    return { keysPerMin: 0, typing: false };
+  }
+}
+
 export class PetActivitySampler {
   private timer: ReturnType<typeof setInterval> | null = null;
   private lastCursor: CursorPoint | null = null;
@@ -65,12 +90,12 @@ export class PetActivitySampler {
     const mousePxPerSec = Math.min(PET_ACTIVITY_MAX_RATE, distance / elapsedSeconds);
     this.lastCursor = cursor;
     this.lastAt = at;
-    const typing = this.deps.getTyping?.() ?? { keysPerMin: 0, typing: false };
+    const typing = readTyping(this.deps);
     this.deps.onSample({
       at,
       mousePxPerSec,
-      idleSeconds: Math.max(0, this.deps.getIdleSeconds()),
-      locked: this.deps.isLocked?.() ?? false,
+      idleSeconds: readIdleSeconds(this.deps),
+      locked: readLocked(this.deps),
       keysPerMin: Math.max(0, Math.min(600, typing.keysPerMin)),
       typing: typing.typing === true,
     });

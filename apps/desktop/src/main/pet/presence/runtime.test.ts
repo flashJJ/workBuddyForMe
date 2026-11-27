@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
+  idleState: vi.fn(() => 'active'),
 }));
 
 vi.mock('electron', () => ({
   powerMonitor: {
     getSystemIdleTime: () => 0,
-    getSystemIdleState: () => 'active',
+    getSystemIdleState: mocks.idleState,
   },
   screen: {
     getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }),
@@ -30,6 +31,7 @@ import { createFakePetWindow } from '../pet-test-fixtures';
 
 function createRuntime(isOpen = true) {
   const { win } = createFakePetWindow();
+  let tick: (() => void) | null = null;
   const runtime = new PetRuntime({
     userDataDir: 'C:/tmp/wbfm-test',
     getWindow: () => win,
@@ -38,16 +40,45 @@ function createRuntime(isOpen = true) {
     getCursor: () => ({ x: 0, y: 0 }),
     getIdleSeconds: () => 0,
     isLocked: () => false,
-    setInterval: () => 1 as unknown as ReturnType<typeof setInterval>,
+    setInterval: (cb: () => void) => {
+      tick = cb;
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    },
     clearInterval: () => undefined,
   });
-  return { runtime, win };
+  return { runtime, win, tick: () => tick?.() };
+}
+
+function createDefaultRuntime() {
+  const { win } = createFakePetWindow();
+  let tick: (() => void) | null = null;
+  const runtime = new PetRuntime({
+    userDataDir: 'C:/tmp/wbfm-test',
+    getWindow: () => win,
+    getMainWindow: () => null,
+    isOpen: () => true,
+    getCursor: () => ({ x: 0, y: 0 }),
+    setInterval: (cb: () => void) => {
+      tick = cb;
+      return 1 as unknown as ReturnType<typeof setInterval>;
+    },
+    clearInterval: () => undefined,
+  });
+  return { runtime, win, tick: () => tick?.() };
 }
 
 describe('PetRuntime（v5.7 键入钩子启停）', () => {
   beforeEach(() => {
     mocks.start.mockClear();
     mocks.stop.mockClear();
+    mocks.idleState.mockClear();
+  });
+
+  it('默认锁屏检测使用 1s 阈值（Electron 45 的 0 会抛 Invalid time value）', () => {
+    const { runtime, tick } = createDefaultRuntime();
+    runtime.reportPresenceConfig({ enabled: true, sensitivity: 'balanced', typingEnabled: false });
+    tick();
+    expect(mocks.idleState).toHaveBeenCalledWith(1);
   });
 
   it('默认与 typingEnabled=false 时不启动原生钩子', () => {
