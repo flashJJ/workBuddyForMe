@@ -112,7 +112,7 @@ v5.7 的 M7–M10 见 [tasks.md](./tasks.md#v57-被看见)。
 - 子域：`apps/desktop/src/main/pet/presence/`（activity/engine/runtime/first-run）、`apps/web/src/features/pet/stage/presence/`（comfort/presence/runtime）、`apps/web/src/features/voice/settings/pet/`（设置组件）。
 - 契约：`packages/shared/src/pet/presence.ts`、`pet/types.ts`、`pet/bridge.ts`、`schemas/media/voice/pet.ts`。
 - 行数门禁：`pet-manager.ts` 与 `pet-stage.tsx` 已登记临时白名单（到期 v5.6.1），其余新增文件均 ≤ 300 行。
-- 验证：`pnpm check` 全绿；定向单测 44 项（shared/desktop）+ 18 项（web）通过；未本地构建安装包。
+- 验证：`pnpm check` 全绿；定向单测覆盖 presence 引擎/采样、首启打开与失败降级、托盘/右键暂停、设置 UI、onboarding；未本地构建安装包，E2E 与 4h 长跑留待 M6/CI。
 
 ## 9. 关联
 
