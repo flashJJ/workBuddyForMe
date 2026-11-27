@@ -17,7 +17,7 @@ import {
   restoreNarrative,
   runSelfReflection,
   type ReflectionOutput,
-} from '../self-reflect';
+} from '../reflect/self-reflect';
 
 const KEY = 'vrm:builtin:xuetuan';
 const NOW = new Date('2026-11-28T12:00:00.000Z');

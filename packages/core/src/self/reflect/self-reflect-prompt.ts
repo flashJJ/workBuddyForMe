@@ -15,7 +15,7 @@ import {
 } from '@wbfm/shared/constants';
 import { traceAsync, type ChatMessage, type TraceHandle } from '@wbfm/ai';
 import { z } from 'zod';
-import type { ResolvedChatTarget } from '../chat/context/model-resolver';
+import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
 
 /** v5.8 反思提示词与输出解析（从 self-reflect.ts 拆出，避免单文件超行）。 */
 

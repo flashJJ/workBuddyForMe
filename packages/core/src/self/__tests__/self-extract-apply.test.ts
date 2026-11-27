@@ -4,8 +4,8 @@ import type { DatabaseInstance } from '@wbfm/database';
 import { createWebCipher } from '../../secrets/cipher';
 import type { ServiceDeps } from '../../services/base/deps';
 import { ensureSelfProfile } from '../self-profile';
-import type { SelfExtractedMemory } from '../self-extract';
-import { applySelfExtraction, archiveStaleSelfCandidates } from '../self-extract-apply';
+import type { SelfExtractedMemory } from '../extract/self-extract';
+import { applySelfExtraction, archiveStaleSelfCandidates } from '../extract/self-extract-apply';
 
 const KEY = 'vrm:builtin:xuetuan';
 const NOW = new Date('2026-11-28T10:00:00.000Z');

@@ -5,12 +5,12 @@ import {
   SELF_REFLECT_MIN_HOURS,
   SELF_REFLECT_MIN_NEW_MEMORIES,
 } from '@wbfm/shared/constants';
-import type { ResolvedChatTarget } from '../chat/context/model-resolver';
-import { resolveChatTarget } from '../chat/context/model-resolver';
-import type { ServiceDeps } from '../services/base/deps';
-import { createSettingsService } from '../services/settings/settings-service';
-import { recordSelfEvent } from './self-audit';
-import { resolveSelfKey } from './self-key';
+import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
+import { resolveChatTarget } from '../../chat/context/model-resolver';
+import type { ServiceDeps } from '../../services/base/deps';
+import { createSettingsService } from '../../services/settings/settings-service';
+import { recordSelfEvent } from '../self-audit';
+import { resolveSelfKey } from '../self-key';
 import { applyReflection, type AppliedReflection } from './self-reflect-apply';
 import { generateReflection } from './self-reflect-prompt';
 

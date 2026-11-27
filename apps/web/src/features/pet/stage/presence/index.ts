@@ -7,3 +7,5 @@ export { usePetStageRuntime } from './use-pet-stage-runtime';
 export type { PetStageRuntime } from './use-pet-stage-runtime';
 export { usePetTypingReaction } from './use-pet-typing-reaction';
 export type { PetTypingReactionOptions } from './use-pet-typing-reaction';
+export { usePetSelfExpression } from './use-pet-self-expression';
+export type { PetSelfExpressionOptions } from './use-pet-self-expression';
