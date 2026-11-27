@@ -6,6 +6,7 @@ export * from './keyboard-shortcuts';
 export * from './chat';
 export * from './context-scenes';
 export * from './memory';
+export * from './self';
 export * from './tools';
 export * from './task';
 export * from './flow';

@@ -13,4 +13,5 @@ export * from './trigger';
 export * from './provider';
 export * from './emotion';
 export * from './ops';
+export * from './pet';
 export { mapScheduledTask, type ScheduledTaskRow } from './mapper/scheduled-task';
