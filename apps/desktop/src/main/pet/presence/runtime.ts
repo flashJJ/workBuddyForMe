@@ -41,6 +41,26 @@ export interface PetRuntimeDeps {
     | null;
 }
 
+/**
+ * Electron 45 打包态对 idleThreshold=0 会抛 `Invalid time value`（实测主进程弹错）；
+ * 锁定检测改用 1s 阈值，并兜底为未锁屏。
+ */
+function readSystemIdleSeconds(): number {
+  try {
+    return Math.max(0, powerMonitor.getSystemIdleTime());
+  } catch {
+    return 0;
+  }
+}
+
+function readSystemLocked(): boolean {
+  try {
+    return powerMonitor.getSystemIdleState(1) === 'locked';
+  } catch {
+    return false;
+  }
+}
+
 export class PetRuntime {
   private readonly activity: PetActivitySampler;
   private readonly presence = new PetPresenceEngine();
@@ -60,8 +80,8 @@ export class PetRuntime {
   constructor(private readonly deps: PetRuntimeDeps) {
     this.activity = new PetActivitySampler({
       getCursor: () => this.deps.getCursor(),
-      getIdleSeconds: deps.getIdleSeconds ?? (() => powerMonitor.getSystemIdleTime()),
-      isLocked: deps.isLocked ?? (() => powerMonitor.getSystemIdleState(0) === 'locked'),
+      getIdleSeconds: deps.getIdleSeconds ?? readSystemIdleSeconds,
+      isLocked: deps.isLocked ?? readSystemLocked,
       getTyping: () => this.typing.snapshot(this.now()),
       now: deps.now,
       setInterval: deps.setInterval,

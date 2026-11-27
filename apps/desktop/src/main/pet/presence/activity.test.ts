@@ -11,6 +11,7 @@ function harness(options: {
   idleSeconds?: number;
   locked?: boolean;
   typing?: { keysPerMin: number; typing: boolean };
+  throwDeps?: boolean;
 }) {
   let tick: () => void = () => undefined;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -24,9 +25,18 @@ function harness(options: {
   let nowIndex = 0;
   const sampler = new PetActivitySampler({
     getCursor: () => cursors[Math.min(index, cursors.length - 1)] ?? { x: 0, y: 0 },
-    getIdleSeconds: () => options.idleSeconds ?? 0,
-    isLocked: () => options.locked ?? false,
-    getTyping: () => options.typing ?? { keysPerMin: 0, typing: false },
+    getIdleSeconds: () => {
+      if (options.throwDeps) throw new Error('Invalid time value');
+      return options.idleSeconds ?? 0;
+    },
+    isLocked: () => {
+      if (options.throwDeps) throw new Error('Invalid time value');
+      return options.locked ?? false;
+    },
+    getTyping: () => {
+      if (options.throwDeps) throw new Error('Invalid time value');
+      return options.typing ?? { keysPerMin: 0, typing: false };
+    },
     now: () => nowValues[Math.min(nowIndex++, nowValues.length - 1)] ?? 0,
     setInterval: (cb: () => void) => {
       tick = cb;
@@ -106,5 +116,21 @@ describe('PetActivitySampler（v5.6 Tier 1）', () => {
     h.firstTick();
     expect(h.samples[0]?.keysPerMin).toBe(600);
     expect(h.samples[0]?.typing).toBe(true);
+  });
+
+  it('v5.7：Electron 空闲/锁屏 API 抛错时降级，不冒泡到定时器', () => {
+    const h = harness({
+      cursors: [{ x: 0, y: 0 }],
+      now: [0, 250],
+      throwDeps: true,
+    });
+    h.sampler.start();
+    expect(() => h.firstTick()).not.toThrow();
+    expect(h.samples[0]).toMatchObject({
+      idleSeconds: 0,
+      locked: false,
+      keysPerMin: 0,
+      typing: false,
+    });
   });
 });
