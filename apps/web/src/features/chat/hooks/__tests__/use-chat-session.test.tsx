@@ -87,6 +87,35 @@ describe('useChatSession（TR-27.1）', () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ assistantId: 'a1', content: '在吗' });
   });
 
+  it('新一轮发送取消上一轮朗读，避免旧音频队列阻塞本轮语音', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        new Response(sseStream(init?.signal ?? null), {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+      ),
+    );
+    const cancelPlayback = vi.fn();
+    const voice = { ttsEnabled: true, cancelPlayback };
+    const { result } = renderHook(
+      () => useChatSession('a1', null, vi.fn(), voice),
+      { wrapper: createWrapper() },
+    );
+
+    await act(async () => {
+      result.current.send('第一句');
+    });
+    await waitFor(() => expect(result.current.streaming).toBe(false));
+    await act(async () => {
+      result.current.send('第二句');
+    });
+    await waitFor(() => expect(result.current.streaming).toBe(false));
+
+    expect(cancelPlayback).toHaveBeenCalledTimes(2);
+  });
+
   it('任务模式失败后 retry：重新发起协作，不追加重复用户消息、不走普通 chat/stream', async () => {
     const runSeq = { n: 0 };
     const jsonOk = (obj: unknown) =>
