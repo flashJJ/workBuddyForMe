@@ -17,6 +17,9 @@ export interface TrayState {
   mainVisible: boolean;
   petOpen: boolean;
   hasStage: boolean;
+  /** v5.6：陪伴信号是否在设置中开启（关闭时不显示暂停项） */
+  presenceAvailable?: boolean;
+  presencePaused?: boolean;
 }
 
 export interface TrayStageTarget {
@@ -31,6 +34,7 @@ export interface TrayActions {
   hideMain: () => void;
   togglePet: () => void;
   openStage: (target?: TrayStageTarget) => void;
+  togglePresencePause?: () => void;
   quit: () => void;
 }
 
@@ -50,6 +54,14 @@ export function buildTrayMenuTemplate(
       click: () => actions.togglePet(),
     },
   ];
+  if (state.presenceAvailable && actions.togglePresencePause) {
+    items.push({
+      label: '暂停陪伴信号',
+      type: 'checkbox',
+      checked: state.presencePaused === true,
+      click: () => actions.togglePresencePause?.(),
+    });
+  }
   if (state.hasStage) {
     items.push({
       label: '全屏舞台',
@@ -81,6 +93,9 @@ export interface TrayDeps {
   openPet: () => void;
   closePet: () => void;
   openStage?: (target?: TrayStageTarget) => void;
+  isPresenceAvailable?: () => boolean;
+  isPresencePaused?: () => boolean;
+  togglePresencePause?: () => void;
   quit: () => void;
   /** 测试注入托盘工厂；默认 Electron Tray */
   createTray?: (icon: string) => TrayLike;
@@ -151,6 +166,8 @@ export class AppTray {
       mainVisible,
       petOpen: this.deps.isPetOpen(),
       hasStage: Boolean(this.deps.openStage),
+      presenceAvailable: this.deps.isPresenceAvailable?.() === true,
+      presencePaused: this.deps.isPresencePaused?.() === true,
     };
   }
 
@@ -164,6 +181,7 @@ export class AppTray {
         this.refreshTooltip();
       },
       openStage: (target) => this.deps.openStage?.(target),
+      togglePresencePause: () => this.deps.togglePresencePause?.(),
       quit: () => this.deps.quit(),
     };
   }

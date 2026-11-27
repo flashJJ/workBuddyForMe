@@ -70,6 +70,31 @@ describe('桌面常驻托盘菜单', () => {
     expect(actions.togglePet).toHaveBeenCalledTimes(1);
   });
 
+  it('陪伴信号开启时出现暂停项，勾选态与点击同步；关闭时不出现', () => {
+    const actions = { ...createActions(), togglePresencePause: vi.fn() };
+    const items = buildTrayMenuTemplate(
+      {
+        mainVisible: true,
+        petOpen: true,
+        hasStage: false,
+        presenceAvailable: true,
+        presencePaused: true,
+      },
+      actions,
+    );
+    const pause = find(items, '暂停陪伴信号');
+    expect(pause.type).toBe('checkbox');
+    expect(pause.checked).toBe(true);
+    click(pause);
+    expect(actions.togglePresencePause).toHaveBeenCalledTimes(1);
+
+    const without = buildTrayMenuTemplate(
+      { mainVisible: true, petOpen: true, hasStage: false, presenceAvailable: false },
+      actions,
+    );
+    expect(without.some((item) => item.label === '暂停陪伴信号')).toBe(false);
+  });
+
   it('舞台入口按可用性出现，子菜单区分自由舞台与小剧场', () => {
     const actions = createActions();
     const withoutStage = buildTrayMenuTemplate(
