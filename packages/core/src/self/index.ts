@@ -8,3 +8,5 @@ export * from './self-extract-filter';
 export * from './self-extract';
 export * from './self-extract-apply';
 export * from './self-post-turn';
+export * from './self-reflect';
+export * from './self-strategy';

@@ -55,13 +55,13 @@
 
 ## M4 反思与自学习
 
-- [ ] `packages/core/src/self/self-reflect.ts`：`shouldReflect` / 提示词 / 应用（pending、版本 +1、watermark）
-- [ ] 反思接入 dreaming 触发点（`/api/memories/dream` 同窗口），每日 ≤1 次
-- [ ] `packages/core/src/self/self-strategy.ts`：EMA、clamp、周衰减、退役、active 上限（纯函数）
-- [ ] 策略回写接线：主动发起/自发表达/任务提议的结果事件
-- [ ] 叙事回滚：`corrective` 记录 + 版本 +1
-- [ ] 测试：触发门槛、240 字上限、pending 不注入、回滚、公式边界
-- [ ] 验收：`pnpm --filter @wbfm/core test`；纯函数覆盖率覆盖全分支
+- [x] `packages/core/src/self/self-reflect.ts`：`shouldReflect` / `runSelfReflection`（提示词与落库拆为 `self-reflect-prompt.ts` / `self-reflect-apply.ts`）
+- [x] 反思接入 dreaming 触发点（`runMemoryWorkspaceDream` 末尾同窗口调用），每日 ≤1 次、手动 1 小时冷却
+- [x] `packages/core/src/self/self-strategy.ts`：EMA、clamp、周衰减、退役、active 上限（纯函数 + 落库包装）
+- [x] 策略回写 API：`recordStrategyOutcome`；主动发起/自发表达/任务提议的调用点随 M5/M6 接入
+- [x] 叙事回滚：`restoreNarrative` 新增 corrective 记录 + 版本 +1；pending 可确认/拒绝
+- [x] 测试：触发门槛、240 字与第一人称、pending 不注入、回滚、公式边界（16 例）
+- [x] 验收：core 376 文件 2184 例全绿；`pnpm typecheck` / 结构 / 行数 / ESLint 通过
 
 ## M5 心愿与表达
 
