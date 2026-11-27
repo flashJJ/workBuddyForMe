@@ -13,7 +13,15 @@ export function useMotionContent(): { content: MotionContent; ready: boolean } {
     const fallback = setTimeout(() => {
       if (!cancelled) setContent(DEFAULT_MOTION_CONTENT);
     }, 3_000);
-    apiGet<MotionContent>('/api/motion-content')
+    // v5.7：OBS 只读页无应用 token，用 URL 里的独立 token 取内容
+    const queryToken =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('token')
+        : null;
+    const path = queryToken
+      ? `/api/motion-content?token=${encodeURIComponent(queryToken)}`
+      : '/api/motion-content';
+    apiGet<MotionContent>(path)
       .then((value) => {
         if (!cancelled) setContent(isMotionContent(value) ? value : DEFAULT_MOTION_CONTENT);
       })
