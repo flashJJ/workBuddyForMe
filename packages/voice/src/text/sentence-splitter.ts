@@ -3,17 +3,21 @@
  *
  * LLM 以 delta 流式吐字，TTS 若等整段结束才合成，首句延迟很差。规则：
  * - 遇句末标点（。！？!?；; 换行、省略号）立即成句；
- * - 本句首个「句末标点」出现之前，第一次遇到逗号且可见字数 ≥ MIN_FIRST_CLAUSE
- *   时提前出一段（faster first response）；之后逗号不再提前切，等待句末标点；
+ * - 首句在第一次遇到逗号/冒号且可见字数 ≥ MIN_FIRST_CLAUSE 时提前出一段；
+ * - 首句之后，长句内仍按逗号/冒号切块，但阈值提高到 MIN_CLAUSE：
+ *   长段落不必等句末标点，语音能跟着模型输出持续出声；
  * - 纯函数、不感知表情标签（[joy] 等由 TTS 文本预处理器负责）。
  */
 
 const TERMINAL_PUNCT = new Set(['。', '！', '？', '!', '?', '；', ';', '\n']);
-const CLAUSE_PUNCT = new Set(['，', ',', '、']);
+const CLAUSE_PUNCT = new Set(['，', ',', '、', '：', ':']);
 const ELLIPSIS = new Set(['…', '.']);
 
 /** 首次按逗号提前切分所需的最少可见字符数（避免一个「嗯，」就触发合成） */
 export const MIN_FIRST_CLAUSE = 3;
+/** 首句之后，长句内再按逗号/冒号切分所需的最少可见字符数：
+ *  模型流式输出长段落时不必等句末标点，语音可以跟着文字持续出声 */
+export const MIN_CLAUSE = 28;
 
 /** 单块 TTS 合成目标长度（字）：超长句二次切块，压低单句合成尖峰与首音延迟 */
 export const MAX_TTS_CHUNK = 40;
@@ -114,19 +118,22 @@ function visibleLength(text: string): number {
 
 export interface SplitterOptions {
   minFirstClause?: number;
+  /** 首句之后长句内再切块的可见字数阈值 */
+  minClause?: number;
 }
 
-/**
- * 有状态流式切分器：每个对话轮次 new 一个或调用 reset()。
+/** 有状态流式切分器：每个对话轮次 new 一个或调用 reset()。
  * push/flush 返回的都是「已完成切分点」的片段（原文，未做 strip）。
  */
 export class StreamingSentenceSplitter {
   private buffer = '';
   private firstClauseDone = false;
   private readonly minFirstClause: number;
+  private readonly minClause: number;
 
   constructor(options: SplitterOptions = {}) {
     this.minFirstClause = options.minFirstClause ?? MIN_FIRST_CLAUSE;
+    this.minClause = options.minClause ?? MIN_CLAUSE;
   }
 
   reset(): void {
@@ -158,16 +165,15 @@ export class StreamingSentenceSplitter {
         this.buffer = this.buffer.slice(sliceStart);
         sliceStart = 0;
         i = -1; // 重新扫描剩余 buffer
-      } else if (
-        !this.firstClauseDone &&
-        CLAUSE_PUNCT.has(ch) &&
-        visibleLength(this.buffer.slice(0, i + 1)) >= this.minFirstClause
-      ) {
-        cutAt(i + 1);
-        this.firstClauseDone = true;
-        this.buffer = this.buffer.slice(sliceStart);
-        sliceStart = 0;
-        i = -1;
+      } else if (CLAUSE_PUNCT.has(ch)) {
+        const threshold = this.firstClauseDone ? this.minClause : this.minFirstClause;
+        if (visibleLength(this.buffer.slice(0, i + 1)) >= threshold) {
+          cutAt(i + 1);
+          this.firstClauseDone = true;
+          this.buffer = this.buffer.slice(sliceStart);
+          sliceStart = 0;
+          i = -1;
+        }
       }
     }
 
