@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useMotionContent } from './use-motion-content';
+import { motionContentLabel } from './motion-content-labels';
 
 export type MotionContentKind = 'behavior' | 'motion' | 'pose';
 
@@ -35,7 +36,7 @@ export function MotionContentMenu({
   target,
   onTargetChange,
 }: MotionContentMenuProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { content, ready } = useMotionContent();
   const [kind, setKind] = React.useState<MotionContentKind>('behavior');
   const [selected, setSelected] = React.useState('');
@@ -98,8 +99,8 @@ export function MotionContentMenu({
             onChange={(event) => setSelected(event.target.value)}
           >
             {items.map((id) => (
-              <option key={id} value={id}>
-                {id}
+              <option key={id} value={id} title={id}>
+                {motionContentLabel(id, locale)}
               </option>
             ))}
           </select>

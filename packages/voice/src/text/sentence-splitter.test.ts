@@ -21,9 +21,20 @@ describe('splitSentences 一次性切分', () => {
     ]);
   });
 
-  it('首句遇逗号提前切，后续逗号不再提前', () => {
+  it('首句遇逗号提前切，后续短句逗号不提前', () => {
     const parts = splitSentences('你好呀，今天天气不错，出去玩吧。');
     expect(parts).toEqual(['你好呀，', '今天天气不错，出去玩吧。']);
+  });
+
+  it('首句之后长句达到阈值仍在逗号处切块', () => {
+    const parts = splitSentences(
+      '我先说一句，这段后面还有很长的补充说明需要继续拆开，否则语音要等很久才能接上，最后才是结尾。',
+    );
+    expect(parts).toEqual([
+      '我先说一句，',
+      '这段后面还有很长的补充说明需要继续拆开，否则语音要等很久才能接上，',
+      '最后才是结尾。',
+    ]);
   });
 
   it('短前缀不因逗号提前（避免“嗯，”触发合成）', () => {
@@ -50,6 +61,15 @@ describe('StreamingSentenceSplitter 流式行为', () => {
       '第二句，',
       '又开始了。',
     ]);
+    expect(s.flush()).toEqual([]);
+  });
+
+  it('长句在流式推送中按阈值持续切块，不必等句末标点', () => {
+    const s = new StreamingSentenceSplitter();
+    expect(s.push('我先说一句，')).toEqual(['我先说一句，']);
+    expect(
+      s.push('这段后面还有很长的补充说明需要继续拆开，否则语音要等很久才能接上，'),
+    ).toEqual(['这段后面还有很长的补充说明需要继续拆开，否则语音要等很久才能接上，']);
     expect(s.flush()).toEqual([]);
   });
 
