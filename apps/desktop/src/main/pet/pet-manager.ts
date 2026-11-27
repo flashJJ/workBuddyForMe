@@ -212,6 +212,9 @@ export class PetManager {
   reportPrivacy(raw: unknown): void { this.runtime.reportPrivacy(raw); }
   reportFirstInteraction(raw: unknown): void { this.runtime.reportFirstInteraction(raw); }
   reportComfort(raw: unknown): void { this.runtime.reportComfort(raw); }
+  isPresenceAvailable(): boolean { return this.runtime.isPresenceAvailable(); }
+  isPresencePaused(): boolean { return this.runtime.isPresencePaused(); }
+  togglePresencePause(): boolean { return this.runtime.togglePresencePause(); }
 
   /** 渲染层右键：发送方校验后弹菜单；弹前强制可交互（穿透态菜单收不到点击） */
   requestMenu(): void {

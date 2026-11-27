@@ -73,6 +73,10 @@ export class PetRuntime {
     this.presence.reset();
   }
 
+  isPresenceAvailable(): boolean {
+    return this.presenceSettings.enabled;
+  }
+
   isPresencePaused(): boolean {
     return this.paused;
   }

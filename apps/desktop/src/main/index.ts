@@ -189,6 +189,9 @@ async function start(): Promise<void> {
     openPet: () => void petManager?.open(),
     closePet: () => void petManager?.close(),
     openStage: (target) => void stageManager?.open(target),
+    isPresenceAvailable: () => petManager?.isPresenceAvailable() ?? false,
+    isPresencePaused: () => petManager?.isPresencePaused() ?? false,
+    togglePresencePause: () => void petManager?.togglePresencePause(),
     quit: () => app.quit(),
   });
   appTray.start();
