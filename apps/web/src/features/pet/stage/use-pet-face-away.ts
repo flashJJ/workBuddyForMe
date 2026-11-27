@@ -12,12 +12,15 @@ const CHECK_MS = 5_000;
  * v3.5 桌宠「背对」状态：
  * - 指针在桌宠窗内移动/按下、或开始说话 → 立即转回并重置计时；
  * - 连续 75s 无上述互动 → 背对（由姿态层平滑转 180°）；
- * - 点击时指针事件先唤醒，随后 Resolver 的 tap 台词在同一拍播出。
+ * - 点击时指针事件先唤醒，随后 Resolver 的 tap 台词在同一拍播出；
+ * - v5.7：用户持续打字期间视为在场活动，保持面向用户，不背对。
  */
-export function usePetFaceAway(voiceState: PetVoiceState): boolean {
+export function usePetFaceAway(voiceState: PetVoiceState, typing = false): boolean {
   const [away, setAway] = React.useState(false);
   const awayRef = React.useRef(false);
   const lastActiveRef = React.useRef(Date.now());
+  const typingRef = React.useRef(typing);
+  typingRef.current = typing;
 
   const wake = React.useCallback(() => {
     lastActiveRef.current = Date.now();
@@ -30,6 +33,10 @@ export function usePetFaceAway(voiceState: PetVoiceState): boolean {
     window.addEventListener('pointermove', wake, { passive: true });
     window.addEventListener('pointerdown', wake, { passive: true });
     const timer = window.setInterval(() => {
+      if (typingRef.current) {
+        lastActiveRef.current = Date.now();
+        return;
+      }
       if (awayRef.current) return;
       if (Date.now() - lastActiveRef.current < PET_AWAY_AFTER_MS) return;
       awayRef.current = true;
@@ -45,6 +52,10 @@ export function usePetFaceAway(voiceState: PetVoiceState): boolean {
   React.useEffect(() => {
     if (voiceState !== 'idle') wake();
   }, [voiceState, wake]);
+
+  React.useEffect(() => {
+    if (typing) wake();
+  }, [typing, wake]);
 
   return away;
 }
