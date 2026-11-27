@@ -5,11 +5,13 @@
 import { screen } from 'electron';
 import {
   normalizeAvatarModelId,
+  PET_QUICK_ACTIONS,
   sanitizePetEvent,
   type PetCloseReason,
   type PetPerformanceEvent,
   type PetQuickAction,
 } from '@wbfm/shared/pet';
+import type { PetStatusResponse } from '@wbfm/shared/schemas';
 import { PetClickThroughController } from './pet-penetration';
 import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
@@ -48,6 +50,8 @@ export class PetManager {
   private pendingCloseReason: PetCloseReason | null = null;
   /** 当前桌宠展示的模型（归一后） */
   private currentModelId = DEFAULT_MODEL;
+  /** v5.7：外部 MCP 关闭时不抢主窗焦点（一次性标记） */
+  private suppressFocusOnce = false;
   private readonly hoverPoller: PetHoverPoller;
   private readonly drag: PetDragController;
   private readonly thrower: PetThrowController;
@@ -204,6 +208,13 @@ export class PetManager {
     win.close();
   }
 
+  /** v5.7 Pet MCP：关闭桌宠但不抢主窗焦点，也不记为「用户主动关闭」 */
+  async closeExternal(): Promise<void> {
+    this.suppressFocusOnce = true;
+    await this.close('unknown');
+    if (!this.isOpen()) this.suppressFocusOnce = false;
+  }
+
   /** 桌宠命中盒悬停结果 → 滞回控制器（高频，内部状态去重；取消穿透后不再翻转） */
   reportHover(hovering: boolean): void { if (this.state.clickThrough) this.controller?.update(hovering); }
 
@@ -215,6 +226,32 @@ export class PetManager {
   isPresenceAvailable(): boolean { return this.runtime.isPresenceAvailable(); }
   isPresencePaused(): boolean { return this.runtime.isPresencePaused(); }
   togglePresencePause(): boolean { return this.runtime.togglePresencePause(); }
+
+  /** v5.7 Pet MCP：显示一句气泡台词（不触发 TTS，限长由 sanitizePetEvent 兜底） */
+  showSubtitle(text: string): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    const event = sanitizePetEvent({ kind: 'subtitle', text });
+    if (event) win.webContents.send(PERFORMANCE_CHANNEL, event);
+  }
+
+  /** v5.7 Pet MCP：播放白名单快捷动作 */
+  sendQuickAction(action: PetQuickAction): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    if (!(PET_QUICK_ACTIONS as readonly string[]).includes(action)) return;
+    win.webContents.send(QUICK_ACTION_CHANNEL, action);
+  }
+
+  /** v5.7 Pet MCP：只读状态（不含 token/隐私细节） */
+  getStatus(): PetStatusResponse {
+    return {
+      open: this.isOpen(),
+      modelId: this.currentModelId,
+      presenceEnabled: this.runtime.isPresenceAvailable(),
+      presencePaused: this.runtime.isPresencePaused(),
+    };
+  }
 
   /** 渲染层右键：发送方校验后弹菜单；弹前强制可交互（穿透态菜单收不到点击） */
   requestMenu(): void {
@@ -315,7 +352,8 @@ export class PetManager {
   private handleClosed(win: PetWindowLike): void {
     // 身份判定替代「换模型时间窗」：旧窗迟到的 closed（异步 destroy）不得回收新窗
     if (this.win !== win) return;
-    const shouldFocusMain = !this.quitting; // prepareQuit 的 destroy 不唤主窗
+    const shouldFocusMain = !this.quitting && !this.suppressFocusOnce;
+    this.suppressFocusOnce = false;
     const reason = this.pendingCloseReason ?? 'user';
     this.pendingCloseReason = null;
     this.resetAfterClose(reason);

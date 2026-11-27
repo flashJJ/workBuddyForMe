@@ -20,3 +20,4 @@ export * from './ops';
 export * from './branch';
 export * from './search';
 export * from './memory-workspace';
+export * from './pet-mcp';

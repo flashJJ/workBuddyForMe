@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { PetStatusResponse } from '@wbfm/shared/schemas';
+import { createPetChannelHandlers, PetChannelError, type PetCommandTarget } from './pet-channel';
+import type { PetAuditEntry } from './pet-audit';
+
+function target(open: boolean): PetCommandTarget {
+  const status = (): PetStatusResponse => ({
+    open,
+    modelId: 'haru',
+    presenceEnabled: true,
+    presencePaused: false,
+  });
+  return {
+    isOpen: () => open,
+    modelId: 'haru',
+    open: vi.fn(async () => true),
+    close: vi.fn(async () => undefined),
+    closeExternal: vi.fn(async () => undefined),
+    showSubtitle: vi.fn(),
+    sendQuickAction: vi.fn(),
+    reportComfort: vi.fn(),
+    getStatus: status,
+  };
+}
+
+function setup(open = true) {
+  const manager = target(open);
+  const audit = vi.fn<(dir: string, entry: PetAuditEntry) => void>();
+  const handlers = createPetChannelHandlers({
+    getManager: () => manager,
+    auditDir: 'C:/tmp/logs',
+    now: () => 1_000,
+    audit,
+  });
+  return { manager, audit, handlers };
+}
+
+describe('Pet MCP 桌面命令（v5.7）', () => {
+  it('open/model 走 manager.open；close 走 manager.closeExternal', async () => {
+    const { manager, handlers } = setup();
+    await expect(handlers.petCommand({ action: 'open', modelId: 'mao' })).resolves.toMatchObject({
+      ok: true,
+      open: true,
+      modelId: 'haru',
+    });
+    expect(manager.open).toHaveBeenCalledWith('mao');
+    await handlers.petCommand({ action: 'model', modelId: 'mao' });
+    expect(manager.open).toHaveBeenCalledTimes(2);
+    await handlers.petCommand({ action: 'close' });
+    expect(manager.closeExternal).toHaveBeenCalledTimes(1);
+  });
+
+  it('say/play 在桌宠关闭时返回 409，并记失败审计', async () => {
+    const { handlers, audit } = setup(false);
+    await expect(handlers.petCommand({ action: 'say', text: 'hi' })).rejects.toMatchObject({
+      status: 409,
+      code: 'pet_closed',
+    });
+    expect(audit).toHaveBeenCalledWith(
+      'C:/tmp/logs',
+      expect.objectContaining({ tool: 'pet_say', ok: false }),
+    );
+  });
+
+  it('comfort 只透传视觉字段；play 走白名单', async () => {
+    const { manager, handlers } = setup();
+    await handlers.petCommand({ action: 'comfort', scale: 1.2, quiet: true });
+    expect(manager.reportComfort).toHaveBeenCalledWith({ scale: 1.2, quiet: true });
+    await handlers.petCommand({ action: 'play', quickAction: 'toggle-mute' });
+    expect(manager.sendQuickAction).toHaveBeenCalledWith('toggle-mute');
+  });
+
+  it('运行时非法动作被拒绝（绕过类型时的兜底）', async () => {
+    const { handlers } = setup();
+    await expect(
+      handlers.petCommand({ action: 'play', quickAction: 'rm-rf' as never }),
+    ).rejects.toBeInstanceOf(PetChannelError);
+  });
+});
