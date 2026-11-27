@@ -59,6 +59,7 @@ import { migrateV057 } from './v057-run-reliability';
 import { migrateV058 } from './v058-file-snapshots';
 import { migrateV059 } from './v059-memory-workspace';
 import { migrateV060 } from './v060-memory-verification';
+import { migrateV061 } from './v061-avatar-self';
 
 interface Migration {
   version: number;
@@ -325,6 +326,11 @@ const MIGRATIONS: Migration[] = [
     version: 60,
     description: 'v5.4: 记忆验证三列 verification_status/evidence_json/verified_at（纯加法）',
     up: migrateV060,
+  },
+  {
+    version: 61,
+    description: 'v5.8: 桌宠自我档案/自传体记忆/心愿/反思/策略/审计（纯加法）',
+    up: migrateV061,
   },
 ];
 
