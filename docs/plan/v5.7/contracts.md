@@ -77,7 +77,8 @@ export interface PetEndpointsState {
 
 export function createDefaultPetEndpoints(): PetEndpointsState;
 export function sanitizePetEndpointsState(input: unknown): PetEndpointsState;
-export function createPetEndpointToken(): string;
+// token 生成在 @wbfm/core/pet（node:crypto），shared 保持浏览器可导入：
+// export function createPetEndpointToken(): string;
 ```
 
 缺省/损坏行为：返回 `createDefaultPetEndpoints()`（两项 disabled、token 空），不抛错。
@@ -112,7 +113,7 @@ export type PetCommandRequest =
   | { action: 'open'; modelId?: string }
   | { action: 'close' }
   | { action: 'say'; text: string; durationMs?: number }
-  | { action: 'play'; action: PetQuickAction }
+  | { action: 'play'; quickAction: PetQuickAction }
   | { action: 'comfort'; scale?: number; opacity?: number; quiet?: boolean }
   | { action: 'model'; modelId: string };
 
@@ -126,11 +127,12 @@ export interface PetCommandResponse {
 约束：
 
 - `say.text`：1–120 字；`durationMs` 1000–15000，缺省 4000。
-- `play.action`：`toggle-mute | toggle-proactive | play-eat-rice | play-called-fat`。
+- `play.quickAction`：`toggle-mute | toggle-proactive | play-eat-rice | play-called-fat`。
 - `comfort`：至少一个字段；`scale` 0.6–1.5，`opacity` 0.2–1。
 - `model` / `open.modelId`：走 `normalizeAvatarModelId`，非法回落默认。
 - 含 `presence`/`privacy`/`typing` 字段 → 422 `{ error: 'presence_not_allowed' }`。
 - 桌宠未打开时 `say`/`play` 返回 409 `{ error: 'pet_closed' }`。
+- `close` 走外部关闭：不抢主窗焦点，也不记为「用户主动关闭」。
 
 ### 4.4 审计
 

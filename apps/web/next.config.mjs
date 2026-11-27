@@ -38,6 +38,8 @@ const nextConfig = {
     ];
   },
   experimental: {
+    // v5.7：/pet/obs 服务端 token 校验需要 forbidden() → 403
+    authInterrupts: true,
     // Windows 页面文件有限时降低构建 worker 并发，避免 spawn UNKNOWN / OOM
     cpus: 2,
     // 本项目路由/共享模块多，dev 期 webpack 缓存会持续膨胀（实测可达数 GB）；

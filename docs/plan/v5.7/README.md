@@ -96,8 +96,8 @@ v5.6 让桌宠在用户安静工作时也在场；v5.7 让桌宠能被外部看�
 
 - [x] M0 决策（2026-11-27）：顺序、钩子选型、MCP 拓扑、OBS token 已确认。
 - [x] M7 键入 spike（代码与单测完成；打包态/Defender/反作弊/卸载残留待人工验收）
-- [ ] M8 Pet MCP
-- [ ] M9 OBS
+- [x] M8 Pet MCP（7 工具、独立 token、默认关闭、限流与审计）
+- [x] M9 OBS（`/pet/obs` 403/404 校验、只读舞台、motion-content token、设置页地址）
 - [ ] M10 收口
 
 ## 9. 关联
@@ -105,7 +105,9 @@ v5.6 让桌宠在用户安静工作时也在场；v5.7 让桌宠能被外部看�
 ### 实施记录
 
 - M7（2026-11-27）：`uiohook-napi@1.5.5` 作为 optionalDependency；`presence/typing.ts` 聚合 + `presence/native-input.ts` 惰性加载；样本/事件/设置增加 typing 字段；spike 脚本 2s 冒烟通过（加载成功、CPU 0.00%）；shared 488 / desktop 282 测试通过。
-- 待人工验收：打包态加载、4h CPU、Defender、反作弊暂停、卸载残留。
+- M8（2026-11-27）：`pet-endpoints.json`（0600 原子写）承载 MCP/OBS 开关与 token；桌面 control channel 增 `/pet/status`、`/pet/command` 与独立 Bearer；core 7 工具 + Web `/api/pet/mcp`；设置页端点小节；关闭 404/无效 401/超限 429/关宠 409；审计 `logs/pet-mcp.jsonl`。
+- M9（2026-11-27）：`/pet/obs` 服务端校验（未启用 404 / token 无效 403），只读舞台不挂命中盒/气泡/字幕/菜单/SSE；`use-motion-content` 支持 URL token；设置页展示/复制/轮换 OBS 地址；`pnpm --filter @wbfm/web build` 通过（`/pet/obs` 动态路由）。
+- 待人工验收：打包态加载、4h CPU、Defender、反作弊暂停、卸载残留；OBS 浏览器源 Alpha。
 
 - 来源方案：[v5.6-14-pet-presence](../../roadmap/scheduled/v5.6-14-pet-presence.md)
 - 前序版本：[v5.6 在身边](../v5.6/README.md)

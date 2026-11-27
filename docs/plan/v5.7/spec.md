@@ -98,7 +98,7 @@
   - `PetEndpointsState { version: 1; updatedAt: string; mcp: PetEndpointToken; obs: PetEndpointToken & { modelId?: string } }`；
   - `createDefaultPetEndpoints()`：两项 disabled、token 空；
   - `sanitizePetEndpointsState(input)`：未知/损坏回落默认值；
-  - `createPetEndpointToken()`：`randomBytes(24).toString('hex')`。
+  - `createPetEndpointToken()`：`randomBytes(24).toString('hex')`（放 core，shared 不引入 node:crypto）。
 - 由 `packages/shared/src/pet/index.ts` 导出。
 
 新增 `packages/core/src/pet/endpoints-store.ts`：
@@ -124,7 +124,7 @@
     - `open` → `manager.open(modelId?)`；
     - `close` → `manager.close('user')`；
     - `say` → `manager.showSubtitle(text)`（新增，限 120 字）；
-    - `play` → `manager.sendQuickAction(action)`（新增，白名单 `PET_QUICK_ACTIONS`）；
+    - `play` → `manager.sendQuickAction(quickAction)`（新增，白名单 `PET_QUICK_ACTIONS`）；
     - `comfort` → `manager.reportComfort({ scale, opacity, quiet })`；
     - `model` → `manager.open(modelId)`（原位换模型）；
   - 任何 presence/privacy/typing 字段 → 422 `presence_not_allowed`；
@@ -172,7 +172,7 @@
 
 - 导出 `createPetMcpContext` / `createPetChannelClient`。
 
-新增 `apps/web/src/lib/server/pet-endpoint-auth.ts`：
+新增 `apps/web/src/lib/server/pet/endpoint-auth.ts`（`lib/server/pet` 子域 barrel 导出）：
 
 - `assertLoopbackHost(request)`（与 public-route 同规则，避免依赖私有函数）；
 - `authenticatePetEndpoint(request, 'mcp' | 'obs')`：读 endpoints，返回 `{ ok, status }`；
@@ -231,14 +231,13 @@
 
 新增 `apps/web/src/features/pet/obs/pet-obs-stage.tsx`（`'use client'`）：
 
-- 只挂 `AvatarCanvasRouter`（或等价角色渲染器）与 `useObsMotionContent(token)`；
+- 只挂 `AvatarCanvasRouter`（或等价角色渲染器）；
 - 不挂：命中盒、拖拽、右键菜单、气泡、字幕、工作信号、语音、SSE、设置同步、bridge 上报；
 - `data-testid="pet-obs-stage"`。
 
-新增 `apps/web/src/features/pet/obs/use-obs-motion-content.ts`：
+修改 `apps/web/src/features/avatar/animation/content/use-motion-content.ts`：
 
-- `fetch('/api/motion-content?token=' + encodeURIComponent(token))`；
-- 返回 `MotionContent | null`，失败回落默认空内容。
+- 存在 URL `token` query 时，请求 `/api/motion-content?token=...`（OBS 无应用 token）。
 
 ### 4.2 motion-content token
 

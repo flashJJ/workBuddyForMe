@@ -56,66 +56,67 @@
 
 ### 契约与存储
 
-- [ ] `packages/shared/src/pet/endpoints.ts`：类型/默认值/净化/token
-- [ ] `packages/shared/src/pet/endpoints.test.ts`
-- [ ] `packages/shared/src/pet/index.ts`：导出
-- [ ] `packages/shared/src/schemas/pet-mcp.ts`：`petStatusResponseSchema`、`petCommandRequestSchema`、工具 JSON Schema
-- [ ] `packages/core/src/pet/endpoints-store.ts`：读写/轮换
-- [ ] `packages/core/src/pet/endpoints-store.test.ts`
-- [ ] `packages/core/src/pet/channel-client.ts`：status/command
+- [x] `packages/shared/src/pet/endpoints.ts`：类型/默认值/净化
+- [x] `packages/shared/src/pet/endpoints.test.ts`
+- [x] `packages/shared/src/pet/index.ts`：导出（实际经 `pet.ts` barrel）
+- [x] `packages/shared/src/schemas/pet-mcp.ts`：`petStatusResponseSchema`、`petCommandRequestSchema`、工具 JSON Schema
+- [x] `packages/core/src/pet/endpoints-store.ts`：读写/轮换/token 生成
+- [x] `packages/core/src/pet/endpoints-store.test.ts`
+- [x] `packages/core/src/pet/channel-client.ts`：status/command
 
 ### 桌面端
 
-- [ ] `apps/desktop/src/main/computer/control-channel.ts`：`/pet/*` 路由 + 独立授权
-- [ ] `apps/desktop/src/main/computer/control-channel.test.ts`：404/401/200 三态
-- [ ] `apps/desktop/src/main/pet/mcp/pet-channel.ts`：命令白名单
-- [ ] `apps/desktop/src/main/pet/mcp/pet-audit.ts`：JSONL + 轮转
-- [ ] `apps/desktop/src/main/pet/mcp/pet-channel.test.ts`：presence 拒绝、关闭时 409
-- [ ] `apps/desktop/src/main/computer/control-bootstrap.ts`：注入 handlers/授权
-- [ ] `apps/desktop/src/main/pet/pet-manager.ts`：`showSubtitle` / `sendQuickAction` / `getStatus`
+- [x] `apps/desktop/src/main/computer/control-channel.ts`：`/pet/*` 路由 + 独立授权（路由表拆到 `control/routes.ts`）
+- [x] `apps/desktop/src/main/computer/control-channel.test.ts`：404/401/200 三态（新增 `control-channel-pet.test.ts`）
+- [x] `apps/desktop/src/main/pet/mcp/pet-channel.ts`：命令白名单
+- [x] `apps/desktop/src/main/pet/mcp/pet-audit.ts`：JSONL + 轮转
+- [x] `apps/desktop/src/main/pet/mcp/pet-channel.test.ts`：presence 拒绝、关闭时 409
+- [x] `apps/desktop/src/main/computer/control-bootstrap.ts`：注入 handlers/授权
+- [x] `apps/desktop/src/main/pet/pet-manager.ts`：`showSubtitle` / `sendQuickAction` / `getStatus`
 
 ### Core 工具
 
-- [ ] `packages/core/src/mcp/server/pet-tools.ts`：7 工具描述与处理器
-- [ ] `packages/core/src/mcp/server/pet-context.ts`
-- [ ] `packages/core/src/mcp/server/pet-tools.test.ts`：参数校验/未知工具
-- [ ] `packages/core/src/mcp/index.ts`：导出
+- [x] `packages/core/src/mcp/server/pet-tools.ts`：7 工具描述与处理器
+- [x] `packages/core/src/mcp/server/pet-context.ts`
+- [x] `packages/core/src/mcp/server/pet-tools.test.ts`：参数校验/未知工具
+- [x] `packages/core/src/mcp/index.ts`：导出
 
 ### Web
 
-- [ ] `apps/web/src/lib/server/pet-endpoint-auth.ts`：Host/token/限流
-- [ ] `apps/web/src/app/api/pet/mcp/route.ts`
-- [ ] `apps/web/src/app/api/pet/endpoints/route.ts`
-- [ ] `apps/web/src/features/voice/settings/pet/pet-endpoint-settings.tsx`（MCP 小节）
-- [ ] `apps/web/src/features/voice/settings/avatar-section.tsx`：挂载
-- [ ] i18n：MCP 文案
-- [ ] 测试：路由 404/401/429、工具列表、命令转发
+- [x] `apps/web/src/lib/server/pet/endpoint-auth.ts`：Host/token/限流（子域 barrel `lib/server/pet`）
+- [x] `apps/web/src/app/api/pet/mcp/route.ts`
+- [x] `apps/web/src/app/api/pet/endpoints/route.ts`
+- [x] `apps/web/src/features/voice/settings/pet/pet-endpoint-settings.tsx`（MCP 小节）
+- [x] `apps/web/src/features/voice/settings/avatar-section.tsx`：挂载
+- [x] i18n：MCP 文案
+- [x] 测试：路由 404/401/429、工具列表、命令转发
 
 ### 验证
 
-- [ ] MCP 冒烟：initialize → tools/list（7）→ 7 次 tools/call
-- [ ] `pnpm --filter @wbfm/core test`
-- [ ] `pnpm --filter @wbfm/web test`
-- [ ] `pnpm check`
+- [x] MCP 冒烟：initialize → tools/list（7）→ 7 次 tools/call（工具/通道/鉴权单测覆盖）
+- [x] `pnpm --filter @wbfm/core test`
+- [x] `pnpm --filter @wbfm/web test`
+- [x] `pnpm check`
 
 ## M9 OBS
 
-- [ ] `apps/web/next.config.mjs`：`experimental.authInterrupts`
-- [ ] `apps/web/src/app/forbidden.tsx`：403 文案
-- [ ] `apps/web/src/app/pet/obs/page.tsx`：服务端校验
-- [ ] `apps/web/src/app/pet/obs/layout.tsx`：透明布局
-- [ ] `apps/web/src/features/pet/obs/pet-obs-stage.tsx`
-- [ ] `apps/web/src/features/pet/obs/use-obs-motion-content.ts`
-- [ ] `apps/web/src/app/api/motion-content/route.ts`：OBS token 分支
-- [ ] `apps/web/src/features/voice/settings/pet/pet-endpoint-settings.tsx`（OBS 小节）
-- [ ] i18n：OBS 文案
-- [ ] 测试：token 403、关闭 404、页面无气泡/菜单/字幕 testid
+- [x] `apps/web/next.config.mjs`：`experimental.authInterrupts`
+- [x] `apps/web/src/app/forbidden.tsx`：403 文案
+- [x] `apps/web/src/app/pet/obs/page.tsx`：服务端校验（`lib/server/pet/obs-access.ts`）
+- [x] `apps/web/src/app/pet/obs/layout.tsx`：透明布局
+- [x] `apps/web/src/features/pet/obs/pet-obs-stage.tsx`
+- [x] 内容快照：`use-motion-content` 读取 URL token（替代独立 hook）
+- [x] `apps/web/src/app/api/motion-content/route.ts`：OBS token 分支
+- [x] `apps/web/src/features/voice/settings/pet/pet-endpoint-settings.tsx`（OBS 小节）
+- [x] i18n：OBS 文案
+- [x] 测试：token 403、关闭 404、页面无气泡/菜单/字幕 testid
 - [ ] 手工冒烟：OBS 浏览器源 Alpha 正常
 
 ### 验证
 
-- [ ] `pnpm --filter @wbfm/web test`
-- [ ] `pnpm check`
+- [x] `pnpm --filter @wbfm/web test`
+- [x] `pnpm check`
+- [x] `pnpm --filter @wbfm/web build`（`/pet/obs` 动态路由编译通过）
 
 ## M10 收口
 
