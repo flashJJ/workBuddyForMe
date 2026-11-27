@@ -26,6 +26,10 @@ export interface PetActivitySample {
   idleSeconds: number;
   /** 锁屏/休眠期间为 true */
   locked: boolean;
+  /** v5.7：最近 60s 按键次数（只计数，不含键值） */
+  keysPerMin: number;
+  /** v5.7：最近 3s 内有按键 */
+  typing: boolean;
 }
 
 export interface PetPresenceEvent {
@@ -34,11 +38,15 @@ export interface PetPresenceEvent {
   since: number;
   /** 0..1，仅用于呼吸/摆动幅度 */
   intensity: number;
+  /** v5.7：事件产生时是否处于连续输入（缺省 false） */
+  typing?: boolean;
 }
 
 export interface PetPresenceSettings {
   enabled: boolean;
   sensitivity: PetPresenceSensitivity;
+  /** v5.7：键入增强开关（默认关闭，仅 presence 开启时生效） */
+  typingEnabled: boolean;
 }
 
 export interface PetFirstInteraction {
@@ -80,6 +88,7 @@ export function sanitizePetPresenceEvent(input: unknown): PetPresenceEvent | nul
     state: record.state as PetPresenceState,
     since: Math.round(since),
     intensity: Math.min(1, Math.max(0, intensity)),
+    typing: record.typing === true,
   };
 }
 
@@ -96,6 +105,7 @@ export function sanitizePetPresenceSettings(input: unknown): PetPresenceSettings
   return {
     enabled: record.enabled,
     sensitivity: record.sensitivity as PetPresenceSensitivity,
+    typingEnabled: record.typingEnabled === true,
   };
 }
 

@@ -16,6 +16,8 @@ export interface PetActivityDeps {
   getCursor: () => CursorPoint;
   getIdleSeconds: () => number;
   isLocked?: () => boolean;
+  /** v5.7：键入聚合快照；缺省视为无键入 */
+  getTyping?: () => { keysPerMin: number; typing: boolean };
   now?: () => number;
   setInterval?: typeof setInterval;
   clearInterval?: typeof clearInterval;
@@ -63,11 +65,14 @@ export class PetActivitySampler {
     const mousePxPerSec = Math.min(PET_ACTIVITY_MAX_RATE, distance / elapsedSeconds);
     this.lastCursor = cursor;
     this.lastAt = at;
+    const typing = this.deps.getTyping?.() ?? { keysPerMin: 0, typing: false };
     this.deps.onSample({
       at,
       mousePxPerSec,
       idleSeconds: Math.max(0, this.deps.getIdleSeconds()),
       locked: this.deps.isLocked?.() ?? false,
+      keysPerMin: Math.max(0, Math.min(600, typing.keysPerMin)),
+      typing: typing.typing === true,
     });
   }
 }

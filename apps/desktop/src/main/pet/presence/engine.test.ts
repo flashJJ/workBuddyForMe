@@ -13,6 +13,8 @@ function sample(overrides: Partial<PetActivitySample> = {}): PetActivitySample {
     mousePxPerSec: 0,
     idleSeconds: 0,
     locked: false,
+    keysPerMin: 0,
+    typing: false,
     ...overrides,
   };
 }

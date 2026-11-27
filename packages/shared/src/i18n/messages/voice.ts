@@ -168,6 +168,9 @@ export const zhVoice = {
     petPresenceSensitivityLow: '低（更安静）',
     petPresenceSensitivityBalanced: '均衡',
     petPresenceSensitivityHigh: '高（更敏感）',
+    petTypingLabel: '打字节奏（实验）',
+    petTypingHint:
+      '只统计按键次数与连续输入时长，不读取键值或内容；需先开启陪伴信号',
     petPrivacyLabel: '隐私模式',
     petPrivacyHint:
       '手动保护时隐藏气泡/字幕并停止主动说话；密码框自动识别仍在实验，默认只提供手动开关',

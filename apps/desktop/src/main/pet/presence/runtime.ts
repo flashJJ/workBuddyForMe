@@ -17,6 +17,8 @@ import {
 } from '@wbfm/shared/pet';
 import { PetActivitySampler } from './activity';
 import { PetPresenceEngine } from './engine';
+import { loadPetNativeInput } from './native-input';
+import { PetTypingAggregator } from './typing';
 import { markPetFirstInteraction } from './first-run';
 import { FIRST_INTERACTION_CHANNEL, PRESENCE_CHANNEL } from '../pet-constants';
 import { clampIntoDisplay } from '../pet-state';
@@ -42,7 +44,14 @@ export interface PetRuntimeDeps {
 export class PetRuntime {
   private readonly activity: PetActivitySampler;
   private readonly presence = new PetPresenceEngine();
-  private presenceSettings: PetPresenceSettings = { enabled: false, sensitivity: 'balanced' };
+  /** v5.7：键入聚合与可选原生钩子（默认不启动） */
+  private readonly typing = new PetTypingAggregator();
+  private readonly nativeInput = loadPetNativeInput();
+  private presenceSettings: PetPresenceSettings = {
+    enabled: false,
+    sensitivity: 'balanced',
+    typingEnabled: false,
+  };
   private privacyMode: PetPrivacyMode = 'off';
   private comfort: PetComfortSettings = { scale: 1, opacity: 1, quiet: false };
   /** 右键菜单「暂停陪伴信号」：会话级暂停，不改变用户设置 */
@@ -53,6 +62,7 @@ export class PetRuntime {
       getCursor: () => this.deps.getCursor(),
       getIdleSeconds: deps.getIdleSeconds ?? (() => powerMonitor.getSystemIdleTime()),
       isLocked: deps.isLocked ?? (() => powerMonitor.getSystemIdleState(0) === 'locked'),
+      getTyping: () => this.typing.snapshot(this.now()),
       now: deps.now,
       setInterval: deps.setInterval,
       clearInterval: deps.clearInterval,
@@ -66,10 +76,13 @@ export class PetRuntime {
     if (this.presenceSettings.enabled && this.privacyMode === 'off' && !this.paused) {
       this.activity.start();
     }
+    this.syncNativeInput();
   }
 
   reset(): void {
     this.activity.stop();
+    this.nativeInput?.stop();
+    this.typing.reset();
     this.presence.reset();
   }
 
@@ -85,13 +98,13 @@ export class PetRuntime {
   togglePresencePause(): boolean {
     this.paused = !this.paused;
     if (this.paused) {
-      this.activity.stop();
-      this.presence.reset();
+      this.reset();
       return this.paused;
     }
     if (this.presenceSettings.enabled && this.privacyMode === 'off' && this.deps.isOpen()) {
       this.activity.start();
     }
+    this.syncNativeInput();
     return this.paused;
   }
 
@@ -106,6 +119,7 @@ export class PetRuntime {
     }
     if (!wasEnabled) this.presence.reset();
     if (this.deps.isOpen() && this.privacyMode === 'off' && !this.paused) this.activity.start();
+    this.syncNativeInput();
   }
 
   reportPrivacy(raw: unknown): void {
@@ -117,6 +131,7 @@ export class PetRuntime {
       return;
     }
     if (this.presenceSettings.enabled && this.deps.isOpen() && !this.paused) this.activity.start();
+    this.syncNativeInput();
   }
 
   reportFirstInteraction(raw: unknown): void {
@@ -137,8 +152,29 @@ export class PetRuntime {
     if (!this.presenceSettings.enabled || this.privacyMode !== 'off') return;
     const event = this.presence.update(sample, this.presenceSettings.sensitivity);
     if (!event) return;
+    event.typing = sample.typing;
     const win = this.deps.getWindow();
     if (win && !win.isDestroyed()) win.webContents.send(PRESENCE_CHANNEL, event);
+  }
+
+  /** 键入钩子只在 presence + 打字开关都开启、未暂停/隐私/关窗时运行 */
+  private syncNativeInput(): void {
+    if (!this.nativeInput) return;
+    const active =
+      this.presenceSettings.enabled &&
+      this.presenceSettings.typingEnabled &&
+      this.privacyMode === 'off' &&
+      !this.paused &&
+      this.deps.isOpen();
+    if (active) {
+      this.nativeInput.start(() => this.typing.recordKey(this.now()));
+    } else {
+      this.nativeInput.stop();
+    }
+  }
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
   }
 
   private applyComfort(win: PetWindowLike | null = this.deps.getWindow()): void {
