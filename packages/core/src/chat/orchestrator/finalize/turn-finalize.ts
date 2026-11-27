@@ -117,6 +117,7 @@ export async function* finalizeSuccessfulTurn(
     schedule,
     aborted: Boolean(signal?.aborted),
     jobs: {
+      deps,
       conversations,
       attachments,
       conversation,
