@@ -47,6 +47,7 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceState {
   const { settings } = useVoiceSettings();
   const enabled = settings?.petPresenceEnabled === true;
   const sensitivity = settings?.petPresenceSensitivity ?? 'balanced';
+  const typingEnabled = settings?.petTypingEnabled === true;
   const privacyMode = settings?.petPrivacyMode ?? 'off';
   const privacyOff = privacyMode === 'off';
   const [state, setState] = React.useState<PetPresenceState>('away');
@@ -64,8 +65,8 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceState {
 
   React.useEffect(() => {
     if (!bridge) return;
-    bridge.reportPresenceConfig({ enabled, sensitivity });
-  }, [bridge, enabled, sensitivity]);
+    bridge.reportPresenceConfig({ enabled, sensitivity, typingEnabled });
+  }, [bridge, enabled, sensitivity, typingEnabled]);
 
   React.useEffect(() => {
     if (!bridge) return;
