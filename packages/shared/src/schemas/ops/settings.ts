@@ -241,6 +241,13 @@ export const settingsUpdateSchema = z.object({
   memoryWorkspaceMaxTotalBytes: z.number().int().min(65536).max(8388608).optional(),
   memoryWorkspaceMaxFiles: z.number().int().min(20).max(1000).optional(),
   memoryWorkspaceRevisionRetention: z.number().int().min(10).max(200).optional(),
+  // v5.8 桌宠自我：记忆/反思/自发小动作/主动发起（缺省由 core 常量兜底）
+  selfMemoryEnabled: z.boolean().optional(),
+  selfReflectEnabled: z.boolean().optional(),
+  selfIdleExpressionEnabled: z.boolean().optional(),
+  selfInitiativeEnabled: z.boolean().optional(),
+  selfInitiativeDailyLimit: z.number().int().min(1).max(10).optional(),
+  selfInitiativeMinGapMinutes: z.number().int().min(30).max(1440).optional(),
   // v2.21 分支四项上限（缺省由 core 读 BRANCH_LIMITS；范围见 BRANCH_LIMIT_RANGES）
   branchMaxConcurrent: z
     .number()

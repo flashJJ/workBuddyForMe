@@ -198,6 +198,17 @@ export function createSelfMemoryRepository(db: DatabaseInstance) {
         .run(nowIso(), selfKey, beforeIso).changes;
     },
 
+    /** 重置：归档该形象的全部记忆（保留行，便于审计与导出） */
+    archiveAll(selfKey: string): number {
+      return db
+        .prepare(
+          `UPDATE avatar_self_memories
+              SET status = 'archived', updated_at = ?
+            WHERE self_key = ? AND status IN ('active', 'candidate')`,
+        )
+        .run(nowIso(), selfKey).changes;
+    },
+
     maxId(selfKey: string): number | null {
       const row = db
         .prepare(`SELECT MAX(id) AS maxId FROM avatar_self_memories WHERE self_key = ?`)

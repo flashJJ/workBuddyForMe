@@ -164,5 +164,16 @@ export function createSelfDesireRepository(db: DatabaseInstance) {
       ).run(at, at, Number(id));
       return this.findById(id);
     },
+
+    /** 重置：过期该形象的全部待办心愿 */
+    expireAll(selfKey: string): number {
+      return db
+        .prepare(
+          `UPDATE avatar_self_desires
+              SET status = 'expired', updated_at = ?
+            WHERE self_key = ? AND status IN ('open', 'pursuing')`,
+        )
+        .run(nowIso(), selfKey).changes;
+    },
   };
 }

@@ -131,6 +131,13 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       memoryWorkspaceMaxTotalBytes: 2_097_152,
       memoryWorkspaceMaxFiles: 200,
       memoryWorkspaceRevisionRetention: 50,
+      // v5.8：自我记忆/反思/自发小动作默认开启；主动发起默认关闭
+      selfMemoryEnabled: true,
+      selfReflectEnabled: true,
+      selfIdleExpressionEnabled: true,
+      selfInitiativeEnabled: false,
+      selfInitiativeDailyLimit: 3,
+      selfInitiativeMinGapMinutes: 180,
     });
     const updated = settings.update({ theme: 'dark' });
     expect(updated.theme).toBe('dark');

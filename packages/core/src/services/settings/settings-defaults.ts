@@ -71,4 +71,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   memoryWorkspaceMaxTotalBytes: MEMORY_WORKSPACE_MAX_TOTAL_BYTES,
   memoryWorkspaceMaxFiles: MEMORY_WORKSPACE_MAX_FILES,
   memoryWorkspaceRevisionRetention: MEMORY_WORKSPACE_REVISION_RETENTION,
+  selfMemoryEnabled: true,
+  selfReflectEnabled: true,
+  selfIdleExpressionEnabled: true,
+  selfInitiativeEnabled: false,
+  selfInitiativeDailyLimit: 3,
+  selfInitiativeMinGapMinutes: 180,
 };
