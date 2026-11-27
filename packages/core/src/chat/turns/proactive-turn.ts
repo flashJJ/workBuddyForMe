@@ -9,6 +9,7 @@ import { createConversationService } from '../../services/assistant/conversation
 import { resolveChatTarget } from '../context/model-resolver';
 import { buildSystemPrompt } from '../context/prompt';
 import { buildRelationshipMemoryBlock } from '../../memory/turn-memory';
+import { buildSelfBlock } from '../../self/self-prompt';
 import { runProviderTurn } from '../tools/tool-runner';
 import { normalizeFailure } from '../orchestrator/orchestrator-helpers';
 import type { OrchestratorEvent } from '../base/types';
@@ -18,6 +19,8 @@ export interface StreamProactiveInput {
   assistantId: string;
   conversationId?: string;
   signal?: AbortSignal;
+  /** v5.8：心愿驱动时的「此刻你想做」提示；缺省走原主动搭话指令 */
+  initiativePrompt?: string;
 }
 
 /** 主动轮携带的最近历史条数：够承接话题即可，轻量优先 */
@@ -49,6 +52,11 @@ export function createProactiveMessageId(): string {
   return `${PROACTIVE_MESSAGE_PREFIX}${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 8)}`;
+}
+
+/** v5.8：主动发起被配额/静默/冷却挡住时的空轮；前端不会产生气泡 */
+export async function* emptyProactiveStream(): AsyncGenerator<OrchestratorEvent> {
+  yield { event: 'done', data: { content: '', usage: null } };
 }
 
 /**
@@ -109,6 +117,10 @@ export function createProactiveTurn(deps: ServiceDeps) {
       ? createCharacterCardRepository(deps.db).findById(assistant.cardId)?.parsed ?? null
       : null;
     const appSettings = createSettingsService(deps).get();
+    // v5.8：她的自我随主动轮一起注入（助手记忆关闭时保持旧行为）
+    const selfBlock = assistant.memoryEnabled
+      ? buildSelfBlock(deps, { contextWindow: target.model.contextWindow ?? undefined })
+      : null;
     // v1.8 M3：全局追加与正常回合保持同一注入位置
     const globalAppendPrompt = resolveGlobalAppendPrompt(appSettings);
     // v2.0 M2：主动搭话软引用共同经历——助手记忆开关与关系等级开关同时开启才注入；
@@ -133,11 +145,17 @@ export function createProactiveTurn(deps: ServiceDeps) {
         content: buildSystemPrompt(assistant, null, null, null, null, null, {
           card,
           globalAppendPrompt,
+          selfBlock,
           relationshipMemoryBlock,
         }),
       },
       ...history,
-      { role: 'user', content: PROACTIVE_TRIGGER_PROMPT },
+      {
+        role: 'user',
+        content: input.initiativePrompt
+          ? `${PROACTIVE_TRIGGER_PROMPT}\n\n${input.initiativePrompt}`
+          : PROACTIVE_TRIGGER_PROMPT,
+      },
     ];
 
     const trace: TraceHandle | null = await startRun({
