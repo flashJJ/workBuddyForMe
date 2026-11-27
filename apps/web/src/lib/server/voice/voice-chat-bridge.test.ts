@@ -179,6 +179,36 @@ describe('withVoice 语音桥', () => {
     }
   });
 
+  it('尾部合成期间按帧就绪即时下发，不整段压到合成链结束', async () => {
+    const long = '甲'.repeat(45); // 无标点：done 时 flush，被切成 40 + 5 两块
+    async function* source(): AsyncGenerator<OrchestratorEvent> {
+      yield { event: 'delta', data: { content: long } };
+      yield { event: 'done', data: { content: long, usage: null } };
+    }
+    const frames: Array<{ t: number; spoken: string }> = [];
+    const t0 = Date.now();
+    const tts = {
+      // 第一块 30ms、第二块 200ms：旧实现要等第二块合成完才把两帧一起吐出
+      synthesize: (text: string) =>
+        new Promise<{ samples: Float32Array; sampleRate: number }>((resolve) =>
+          setTimeout(
+            () => resolve({ samples: new Float32Array([0.1]), sampleRate: 16000 }),
+            text.length > 10 ? 30 : 200,
+          ),
+        ),
+    };
+    for await (const e of withVoice(source(), { tts })) {
+      if (e.event !== 'voice_audio') continue;
+      const data = e.data as { spoken: string; audio: string | null };
+      if (data.audio) frames.push({ t: Date.now() - t0, spoken: data.spoken });
+    }
+
+    expect(frames).toHaveLength(2);
+    expect(frames[0]!.spoken).toBe('甲'.repeat(40));
+    expect(frames[0]!.t).toBeLessThan(150);
+    expect(frames[1]!.t - frames[0]!.t).toBeGreaterThan(100);
+  });
+
   it('超长无标点片段按块合成：多帧音频保序，仅首块携带原字幕片段', async () => {
     const long = `${'甲'.repeat(45)}。`;
     async function* source(): AsyncGenerator<OrchestratorEvent> {
