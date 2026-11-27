@@ -1,0 +1,71 @@
+/**
+ * 桌宠 preload 桥契约（v1.0 起；v5.6 增 presence/privacy/first-interaction/comfort）。
+ * 只含类型，无运行时依赖；preload 侧按通道名内联实现。
+ */
+import type { PetOpenChange } from './close-reason';
+import type { PetChatPromptKey, PetQuickAction } from '../schemas/pet';
+import type { PetCompanionSettings, PetHitProxy, PetPerformanceEvent } from './types';
+import type {
+  PetComfortSettings,
+  PetFirstInteraction,
+  PetFirstInteractionKind,
+  PetPresenceEvent,
+  PetPresenceSettings,
+  PetPrivacyMode,
+} from './presence';
+
+export interface WbfmPetBridge {
+  /** 主窗：打开桌宠（幂等）；modelId 非法/缺省回落 haru；返回当前是否打开 */
+  open(modelId?: string): Promise<boolean>;
+  /** 主窗：关闭桌宠（幂等） */
+  close(): Promise<void>;
+  isOpen(): Promise<boolean>;
+  /** 桌宠窗：命中盒悬停结果（穿透滞回输入；高频，主进程节流） */
+  reportHover(hovering: boolean): void;
+  /** 桌宠窗：上报模型命中轮廓（模型加载/尺寸变化时；null 回落固定矩形） */
+  reportHitProxy(proxy: PetHitProxy | null): void;
+  /** 桌宠窗：双击回主窗（主窗显示并聚焦）；可选站内路径用于工作/审批深链 */
+  focusMain(path?: string): void;
+  /**
+   * 桌宠窗：手动拖拽（替代 -webkit-app-region:drag，避免系统拖拽层吞右键/双击）。
+   * 位置完全由主进程读全局 DIP 光标决定，渲染端不发坐标（避免缩放像素错位）。
+   * dragTo 是移动心跳（按住期间 mousemove 触发即可，无需参数）。
+   */
+  dragBegin(): void;
+  dragTo(): void;
+  dragEnd(): void;
+  /** 桌宠窗：右键角色 → 请求主进程弹出菜单（渲染层显式上报） */
+  showMenu(): void;
+  /** 桌宠窗：上报当前静音/主动说话状态，供右键菜单显示勾选态 */
+  reportCompanionSettings(settings: PetCompanionSettings): void;
+  /** v5.6：桌宠窗订阅主进程的在场状态（按状态变化发送，不逐样本刷屏） */
+  onPresence(cb: (event: PetPresenceEvent) => void): () => void;
+  /** v5.6：桌宠窗读取 settings 后上报 presence 开关/灵敏度（主进程不直读数据库） */
+  reportPresenceConfig(settings: PetPresenceSettings): void;
+  /** v5.6：桌宠窗上报手动隐私模式（off/manual/auto） */
+  reportPrivacy(mode: PetPrivacyMode): void;
+  /** v5.6：首次摸头/首次聊天，本地激活计数；不上传 */
+  reportFirstInteraction(kind: PetFirstInteractionKind): void;
+  /** v5.6：主窗订阅首次互动（仅用于 onboarding 文案/本地计数） */
+  onFirstInteraction(cb: (event: PetFirstInteraction) => void): () => void;
+  /** v5.6：桌宠窗上报连续缩放/不透明度/安静模式 */
+  reportComfort(settings: PetComfortSettings): void;
+  /** 主窗：中继语音表现事件（单窗转发；桌宠未开时主进程直接丢弃） */
+  relayPerformance(event: PetPerformanceEvent): void;
+  /**
+   * 桌宠窗：订阅主进程的换模型通知（原位热替换，不重建窗口）。
+   * 渲染层应用后必须 `confirmModel` 回执；主进程超时未收到回执会回退为重建窗口。
+   */
+  onModelChange(cb: (modelId: string) => void): () => void;
+  /** 桌宠窗：换模型已应用回执（仅回执主进程最近一次通知的 modelId 有效） */
+  confirmModel(modelId: string): void;
+  /** 桌宠窗：订阅右键菜单快捷动作（静音 / 主动说话 / 场戏），返回取消订阅 */
+  onQuickAction(cb: (action: PetQuickAction) => void): () => void;
+  /** 桌宠窗：订阅表现事件，返回取消订阅 */
+  onPerformance(cb: (event: PetPerformanceEvent) => void): () => void;
+  /** 主窗：订阅桌宠开关状态（用于主窗形象栏让位/偏好落库），返回取消订阅 */
+  onOpenChange(cb: (change: PetOpenChange) => void): () => void;
+  /** 主窗：订阅桌宠「聊两句」语义键（只预填草稿，不自动发送），返回取消订阅 */
+  onChatRequest(cb: (key: PetChatPromptKey) => void): () => void;
+}
+

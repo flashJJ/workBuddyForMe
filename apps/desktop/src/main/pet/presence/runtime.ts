@@ -1,0 +1,166 @@
+/**
+ * v5.6 桌宠在场/隐私/舒适运行时。
+ *
+ * 从 PetManager 抽出的可测试边界：采样、四态、隐私门、首次互动与窗口舒适参数。
+ * 只读取聚合活动，不接触业务数据；所有 IPC 载荷在此净化。
+ */
+import { powerMonitor, screen } from 'electron';
+import {
+  sanitizePetComfortSettings,
+  sanitizePetFirstInteraction,
+  sanitizePetPresenceSettings,
+  sanitizePetPrivacyMode,
+  type PetActivitySample,
+  type PetComfortSettings,
+  type PetPresenceSettings,
+  type PetPrivacyMode,
+} from '@wbfm/shared/pet';
+import { PetActivitySampler } from './activity';
+import { PetPresenceEngine } from './engine';
+import { markPetFirstInteraction } from './first-run';
+import { FIRST_INTERACTION_CHANNEL, PRESENCE_CHANNEL } from '../pet-constants';
+import { clampIntoDisplay } from '../pet-state';
+import { PET_WINDOW_HEIGHT, PET_WINDOW_WIDTH, type CursorPoint } from '../pet-window';
+import type { MainWindowLike, PetWindowLike } from '../pet-types';
+
+export interface PetRuntimeDeps {
+  userDataDir: string;
+  getWindow: () => PetWindowLike | null;
+  getMainWindow: () => MainWindowLike | null;
+  isOpen: () => boolean;
+  getCursor: () => CursorPoint;
+  getIdleSeconds?: () => number;
+  isLocked?: () => boolean;
+  now?: () => number;
+  setInterval?: typeof setInterval;
+  clearInterval?: typeof clearInterval;
+  getWorkArea?: (bounds: { x: number; y: number; width: number; height: number }) =>
+    | { x: number; y: number; width: number; height: number }
+    | null;
+}
+
+export class PetRuntime {
+  private readonly activity: PetActivitySampler;
+  private readonly presence = new PetPresenceEngine();
+  private presenceSettings: PetPresenceSettings = { enabled: false, sensitivity: 'balanced' };
+  private privacyMode: PetPrivacyMode = 'off';
+  private comfort: PetComfortSettings = { scale: 1, opacity: 1, quiet: false };
+  /** 右键菜单「暂停陪伴信号」：会话级暂停，不改变用户设置 */
+  private paused = false;
+
+  constructor(private readonly deps: PetRuntimeDeps) {
+    this.activity = new PetActivitySampler({
+      getCursor: () => this.deps.getCursor(),
+      getIdleSeconds: deps.getIdleSeconds ?? (() => powerMonitor.getSystemIdleTime()),
+      isLocked: deps.isLocked ?? (() => powerMonitor.getSystemIdleState(0) === 'locked'),
+      now: deps.now,
+      setInterval: deps.setInterval,
+      clearInterval: deps.clearInterval,
+      onSample: (sample) => this.onActivitySample(sample),
+    });
+  }
+
+  /** 窗口新建/换模型后调用：应用舒适参数并按需启动采样 */
+  onWindowAttached(win: PetWindowLike): void {
+    this.applyComfort(win);
+    if (this.presenceSettings.enabled && this.privacyMode === 'off' && !this.paused) {
+      this.activity.start();
+    }
+  }
+
+  reset(): void {
+    this.activity.stop();
+    this.presence.reset();
+  }
+
+  isPresencePaused(): boolean {
+    return this.paused;
+  }
+
+  /** 右键菜单切换：暂停时立即停采；恢复时仅在已启用且非隐私模式下重启 */
+  togglePresencePause(): boolean {
+    this.paused = !this.paused;
+    if (this.paused) {
+      this.activity.stop();
+      this.presence.reset();
+      return this.paused;
+    }
+    if (this.presenceSettings.enabled && this.privacyMode === 'off' && this.deps.isOpen()) {
+      this.activity.start();
+    }
+    return this.paused;
+  }
+
+  reportPresenceConfig(raw: unknown): void {
+    const next = sanitizePetPresenceSettings(raw);
+    if (!next) return;
+    const wasEnabled = this.presenceSettings.enabled;
+    this.presenceSettings = next;
+    if (!next.enabled) {
+      this.reset();
+      return;
+    }
+    if (!wasEnabled) this.presence.reset();
+    if (this.deps.isOpen() && this.privacyMode === 'off' && !this.paused) this.activity.start();
+  }
+
+  reportPrivacy(raw: unknown): void {
+    const mode = sanitizePetPrivacyMode(raw);
+    if (!mode) return;
+    this.privacyMode = mode;
+    if (mode !== 'off') {
+      this.reset();
+      return;
+    }
+    if (this.presenceSettings.enabled && this.deps.isOpen() && !this.paused) this.activity.start();
+  }
+
+  reportFirstInteraction(raw: unknown): void {
+    const event = sanitizePetFirstInteraction(raw);
+    if (!event) return;
+    markPetFirstInteraction(this.deps.userDataDir, event.kind, new Date(event.at));
+    this.deps.getMainWindow()?.webContents.send(FIRST_INTERACTION_CHANNEL, event);
+  }
+
+  reportComfort(raw: unknown): void {
+    const next = sanitizePetComfortSettings(raw);
+    if (!next) return;
+    this.comfort = next;
+    this.applyComfort();
+  }
+
+  private onActivitySample(sample: PetActivitySample): void {
+    if (!this.presenceSettings.enabled || this.privacyMode !== 'off') return;
+    const event = this.presence.update(sample, this.presenceSettings.sensitivity);
+    if (!event) return;
+    const win = this.deps.getWindow();
+    if (win && !win.isDestroyed()) win.webContents.send(PRESENCE_CHANNEL, event);
+  }
+
+  private applyComfort(win: PetWindowLike | null = this.deps.getWindow()): void {
+    if (!win || win.isDestroyed()) return;
+    try {
+      win.setOpacity?.(this.comfort.opacity);
+    } catch {
+      /* 平台不支持透明度：静默 no-op */
+    }
+    if (!win.setBounds) return;
+    const width = Math.round(PET_WINDOW_WIDTH * this.comfort.scale);
+    const height = Math.round(PET_WINDOW_HEIGHT * this.comfort.scale);
+    const bounds = win.getBounds();
+    if (bounds.width === width && bounds.height === height) return;
+    const next = {
+      x: bounds.x + bounds.width - width,
+      y: bounds.y + bounds.height - height,
+      width,
+      height,
+    };
+    const workArea = this.deps.getWorkArea?.(bounds) ?? screen.getDisplayMatching(bounds).workArea;
+    const clamped = clampIntoDisplay(next, { width, height }, [workArea], workArea);
+    try {
+      win.setBounds({ ...clamped, width, height });
+    } catch {
+      /* 窗口正在销毁等竞态：忽略 */
+    }
+  }
+}
