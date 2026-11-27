@@ -1,3 +1,4 @@
+import { claimSelfInitiative } from '@wbfm/core';
 import { proactiveRequestSchema } from '@wbfm/shared/schemas';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { parseBody, readJsonBody } from '@/lib/server/validation';
@@ -7,19 +8,38 @@ import { withVoice } from '@/lib/server/voice/voice-chat-bridge';
 
 export const dynamic = 'force-dynamic';
 
+/** v5.8：主动发起被配额/静默/冷却挡住时返回空轮，前端不会产生气泡 */
+async function* silentProactiveStream() {
+  yield { event: 'done' as const, data: { content: '', usage: null } };
+}
+
 /**
  * F8 主动说话：空闲触发的 skip-history 轻量轮。
- * 与 /api/chat/stream 共用事件协议与语音旁路，但编排器不创建/写入任何消息，
- * meta 帧带 proactive:true，前端以临时气泡+语音呈现且不进历史。
+ * v5.8：selfInitiativeEnabled 开启时改用心愿驱动；被挡住则返回空轮（不退回通用问候）。
  */
 export const POST = defineRoute(async ({ request, services }) => {
   const input = parseBody(proactiveRequestSchema, await readJsonBody(request));
   // 助手存在性校验，使 404 走统一 JSON 错误
   services.assistants.get(input.assistantId);
 
+  let initiativePrompt: string | undefined;
+  if (services.settings.get().selfInitiativeEnabled === true) {
+    const claim = claimSelfInitiative(
+      { db: services.db, cipher: services.cipher },
+      {
+        quiet: input.selfContext?.quiet,
+        focus: input.selfContext?.focus,
+        sleeping: input.selfContext?.sleeping,
+      },
+    );
+    if (!claim.ok) return sseResponse(silentProactiveStream());
+    initiativePrompt = claim.prompt;
+  }
+
   const events = services.orchestrator.streamProactive({
     assistantId: input.assistantId,
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+    ...(initiativePrompt ? { initiativePrompt } : {}),
     signal: request.signal,
   });
 

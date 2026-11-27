@@ -84,6 +84,7 @@ export const SELF_EVENT_ACTIONS = [
   'strategy.retire',
   'initiative.send',
   'initiative.blocked',
+  'initiative.replied',
   'initiative.ignored',
   'export',
   'import',

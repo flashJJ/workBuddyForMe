@@ -1,0 +1,173 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createDatabase, createAssistantRepository, createSelfRepository } from '@wbfm/database';
+import type { DatabaseInstance } from '@wbfm/database';
+import { createWebCipher } from '../../secrets/cipher';
+import type { ServiceDeps } from '../../services/base/deps';
+import { ensureSeedData } from '../../services/base/seed';
+import { createSettingsService } from '../../services/settings/settings-service';
+import { createSettingsRepository } from '@wbfm/database';
+import { patchVoiceSettings } from '../../voice/voice-settings';
+import { ensureSelfProfile } from '../self-profile';
+import {
+  INITIATIVE_IGNORE_STREAK,
+  INITIATIVE_REPLY_WINDOW_MS,
+  canInitiate,
+  claimSelfInitiative,
+  evaluateInitiativeOutcomes,
+} from '../self-initiative';
+
+const KEY = 'vrm:builtin:xuetuan';
+const NOW = new Date('2026-11-28T12:00:00.000Z');
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
+describe('v5.8 心愿驱动主动发起', () => {
+  let db: DatabaseInstance;
+  let deps: ServiceDeps;
+  let repo: ReturnType<typeof createSelfRepository>;
+
+  beforeEach(() => {
+    db = createDatabase(':memory:');
+    deps = { db, cipher: createWebCipher() };
+    repo = createSelfRepository(db);
+    ensureSeedData(db);
+    ensureSelfProfile(deps, { selfKey: KEY });
+    const assistantId = createAssistantRepository(db).list()[0]!.id;
+    db.prepare(
+      `INSERT INTO conversations(id, assistant_id, created_at, updated_at)
+       VALUES('c1', ?, 't', 't')`,
+    ).run(assistantId);
+  });
+
+  function enable(): void {
+    createSettingsService(deps).update({
+      selfInitiativeEnabled: true,
+      selfInitiativeDailyLimit: 3,
+      selfInitiativeMinGapMinutes: 180,
+    });
+    patchVoiceSettings(createSettingsRepository(db), { proactiveEnabled: true });
+    repo.desires.add({
+      selfKey: KEY,
+      kind: 'care',
+      content: '我想问他昨晚睡够没有。',
+      intensity: 0.8,
+      source: 'extract',
+      expiresAt: new Date(NOW.getTime() + 7 * 24 * HOUR).toISOString(),
+    });
+  }
+
+  function recordEvent(action: 'initiative.send' | 'initiative.ignored', at: Date): void {
+    repo.events.record({
+      selfKey: KEY,
+      actor: 'system',
+      action,
+      targetKind: 'desire',
+      targetId: '1',
+      summary: '测试',
+      createdAt: at.toISOString(),
+    });
+  }
+
+  it('默认关闭；开启后仍需 proactiveEnabled', () => {
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({
+      ok: false,
+      reason: 'disabled',
+    });
+    createSettingsService(deps).update({ selfInitiativeEnabled: true });
+    patchVoiceSettings(createSettingsRepository(db), { proactiveEnabled: false });
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({
+      ok: false,
+      reason: 'proactive-disabled',
+    });
+  });
+
+  it('安静/专注/睡眠/勿扰时不发起', () => {
+    enable();
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW, quiet: true })).toEqual({
+      ok: false,
+      reason: 'quiet',
+    });
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW, focus: true })).toEqual({
+      ok: false,
+      reason: 'focus',
+    });
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW, sleeping: true })).toEqual({
+      ok: false,
+      reason: 'sleeping',
+    });
+    createSettingsService(deps).update({
+      doNotDisturbEnabled: true,
+      doNotDisturbStartHour: 0,
+      doNotDisturbEndHour: 23,
+    });
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({
+      ok: false,
+      reason: 'do-not-disturb',
+    });
+  });
+
+  it('成功发起：返回心愿与提示、写审计、设置同一心愿冷却', () => {
+    enable();
+    const result = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.desire.content).toContain('睡够');
+    expect(result.prompt).toContain('此刻你想做');
+    expect(result.prompt).toContain('要不要我');
+    const actions = repo.events.list(KEY, 20).map((event) => event.action);
+    expect(actions).toContain('initiative.send');
+    expect(repo.desires.findById(result.desire.id)!.cooldownUntil).toBeTruthy();
+  });
+
+  it('每日上限与间隔闸门', () => {
+    enable();
+    for (let i = 0; i < 3; i += 1) recordEvent('initiative.send', new Date(NOW.getTime() - i * HOUR));
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({
+      ok: false,
+      reason: 'quota',
+    });
+
+    db.prepare(`DELETE FROM avatar_self_events WHERE action = 'initiative.send'`).run();
+    recordEvent('initiative.send', new Date(NOW.getTime() - 60 * MINUTE));
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({
+      ok: false,
+      reason: 'gap',
+    });
+    expect(canInitiate(deps, { selfKey: KEY, now: NOW })).toEqual({ allowed: false, reason: 'gap' });
+  });
+
+  it('连续 3 次无回应进入 24 小时冷却', () => {
+    enable();
+    for (let i = 0; i < INITIATIVE_IGNORE_STREAK; i += 1) {
+      recordEvent('initiative.ignored', new Date(NOW.getTime() - (i + 1) * MINUTE));
+    }
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({
+      ok: false,
+      reason: 'cooldown',
+    });
+  });
+
+  it('结果回收：10 分钟内无用户消息记 ignored，有消息记 replied', () => {
+    enable();
+    recordEvent('initiative.send', new Date(NOW.getTime() - 11 * MINUTE));
+    const ignored = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
+    expect(ignored.ignored).toBe(1);
+    expect(repo.events.list(KEY, 50).map((event) => event.action)).toContain('initiative.ignored');
+
+    // 新一轮：发送后 5 分钟用户发消息 → replied
+    db.prepare(`DELETE FROM avatar_self_events`).run();
+    recordEvent('initiative.send', new Date(NOW.getTime() - 11 * MINUTE));
+    db.prepare(
+      `INSERT INTO messages(id, conversation_id, role, content, created_at)
+       VALUES('m1', 'c1', 'user', '在呢', ?)`,
+    ).run(new Date(NOW.getTime() - 5 * MINUTE).toISOString());
+    const replied = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
+    expect(replied.replied).toBe(1);
+    expect(repo.events.list(KEY, 50).map((event) => event.action)).toContain('initiative.replied');
+  });
+
+  it('回复窗口常量与忽略阈值稳定', () => {
+    expect(INITIATIVE_REPLY_WINDOW_MS).toBe(10 * MINUTE);
+    expect(INITIATIVE_IGNORE_STREAK).toBe(3);
+  });
+});

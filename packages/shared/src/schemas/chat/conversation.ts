@@ -73,5 +73,13 @@ export const proactiveRequestSchema = z.object({
       speakerId: z.number().int().min(0).max(102).optional(),
     })
     .optional(),
+  /** v5.8：客户端已知的静默上下文（安静/专注/睡眠）；服务端仍以开关与配额为准 */
+  selfContext: z
+    .object({
+      quiet: z.boolean().optional(),
+      focus: z.boolean().optional(),
+      sleeping: z.boolean().optional(),
+    })
+    .optional(),
 });
 export type ProactiveRequest = z.infer<typeof proactiveRequestSchema>;
