@@ -171,7 +171,6 @@ async function start(): Promise<void> {
       }
     },
   });
-  // M4 伴身：pet:* IPC 注册；主窗 close 在桌宠存活时被改为隐藏（v5.6 起管理器在首启前已创建）
   // v1.9：舞台窗（stage:* IPC + 菜单入口；与桌宠互斥、几何持久化）
   stageManager = new StageManager({
     boot,
@@ -180,9 +179,7 @@ async function start(): Promise<void> {
     petManager,
   });
   stageManager.registerIpc(ipcMain);
-  // 舞台入口就绪后重建菜单（首装菜单无舞台项）
   installAppMenu(isDev, (target) => void stageManager?.open(target));
-  // v2.23：桌面常驻托盘（桌宠存活时关主窗只是隐藏，托盘让「是否还在跑」可见）
   appTray = createAppTray({
     getMainWindow: () => mainWindow,
     isPetOpen: () => petManager?.isOpen() ?? false,
