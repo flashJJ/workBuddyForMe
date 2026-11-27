@@ -77,8 +77,12 @@ function startNextServer() {
     // v5.2 M3：dev 态沙箱宿主脚本（打包态由 prepare-server 归集到 resources/sandbox）
     WBFM_SANDBOX_HOST: path.join(repoRoot, 'packages', 'sandbox', 'src', 'host-entry.mjs'),
   };
+  // dev 默认走 Turbopack：webpack dev 在本项目（路由与共享包多）下切页要重编译，
+  // 实测单页 10s+；Turbopack 增量缓存命中后 <1s。生产构建仍走 webpack。
+  // 遇到 Turbopack 兼容问题可 WBFM_DEV_BUNDLER=webpack 回退。
+  const bundler = process.env.WBFM_DEV_BUNDLER === 'webpack' ? '' : ' --turbopack';
   nextChild = spawnManaged(
-    `pnpm --filter @wbfm/web exec next dev -H 127.0.0.1 -p ${devPort}`,
+    `pnpm --filter @wbfm/web exec next dev -H 127.0.0.1 -p ${devPort}${bundler}`,
     repoRoot,
     nextEnv,
   );

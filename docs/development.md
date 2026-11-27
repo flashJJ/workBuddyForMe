@@ -33,6 +33,7 @@
 | `pnpm eval:memory:task` | 任务级记忆评测（mock 离线剧本：犯错 → 写规则 → 冷启动复用；低于基线退出码 1）；`--report=PREFIX` 双写 `PREFIX.json`/`PREFIX.md`，`--real` 出真实模型对照报告（不进 CI） |
 
 > 端口约定：Web dev **42337**、Electron CDP **42338**；可分别用 `WBFM_DEV_PORT` / `WBFM_DEBUG_PORT` 覆盖。
+> dev 默认走 **Turbopack**（`pnpm dev:web` / `pnpm dev:desktop`）：webpack dev 下切页会反复重编译（本项目路由与共享包多，实测单页 10s+），生产构建仍走 webpack；`pnpm dev:desktop` 遇 Turbopack 兼容问题可 `WBFM_DEV_BUNDLER=webpack` 回退。
 > 测试类固定端口一律取 **32xxx**（E2E 32339、验收 32341、工具评测 32342、eval 包装器 32340、夹具 32101–32104），刻意低于 Linux 临时端口段（32768–60999）：该段内的固定端口会被出站连接随机占用，导致 CI 上 `bind EADDRINUSE`（B-54）。新增测试端口须遵守同一约定。
 > 剧本引擎（Director / 行为场戏 / `__petDebug`）需要构建期开关：`$env:WBFM_PET_SCRIPT='1'; pnpm dev:desktop`。
 > 舞台深链：`/stage?run=`（协作）、`/stage?meeting=`（会议）、`/stage?stage=play&ep=late-tea-break`（小剧场，M4）。
