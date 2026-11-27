@@ -1,0 +1,93 @@
+# v5.8 任务：有自己
+
+> 勾选即代表完成并有测试/验收证据；M0 未评审前不动代码。
+> 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md)
+
+## M0 决策与契约冻结
+
+- [x] D1 首版范围：完整自学习（自我策略、偏好演进、可主动发起）
+- [x] D2 存储：新增 6 表 + `v061`，`LATEST_SCHEMA_VERSION = 61`
+- [x] D3 身份归属：`selfKey = settings.avatarModelId`，换形象即另一个「她」
+- [x] D4 控制边界：可见可改可删；自我记忆/反思默认开启；主动发起默认关闭
+- [ ] D5 抽取分级：经历/感受/偏好 T0；承诺/边界/信念 T1 待确认（7 天归档）
+- [ ] D6 反思节奏：dreaming 触发、每日 ≤1 次、新增记忆 ≥3；手动 1 次/小时
+- [ ] D7 主动发起：独立开关、每日 ≤3、间隔 ≥180 分钟、静默规则、只提议不执行
+- [ ] D8 自学习口径：行为信号、EMA 0.2、周衰减 0.9、active ≤12
+- [ ] 冻结 `spec.md` / `contracts.md` / 本文；确认 Non-Goals 不变
+
+## M1 数据层
+
+- [ ] `packages/database/src/migrations/v061-avatar-self.ts`：6 表 + 5 索引（纯加法）
+- [ ] `packages/database/src/migrations/runner.ts`：注册 61，更新 `LATEST_SCHEMA_VERSION`
+- [ ] `packages/database/src/migrations/v061-avatar-self.test.ts`：建表、幂等、旧库升级
+- [ ] `packages/shared/src/types/self.ts` + `types/index.ts` 导出
+- [ ] `packages/shared/src/constants/self.ts` + `constants/index.ts` 导出
+- [ ] `packages/database/src/repositories/pet/self/self-profile-repo.ts`
+- [ ] `packages/database/src/repositories/pet/self/self-memory-repo.ts`（列表/候选/去重/取代/上限）
+- [ ] `packages/database/src/repositories/pet/self/self-desire-repo.ts`（open 上限、过期、挑选）
+- [ ] `packages/database/src/repositories/pet/self/self-strategy-repo.ts`
+- [ ] `packages/database/src/repositories/pet/self/self-event-repo.ts`（写入 + 保留 1000）
+- [ ] 仓储单测：状态机、去重、上限、审计保留
+- [ ] 验收：`pnpm --filter @wbfm/database test`；旧库升级后 6 表为空
+
+## M2 自我档案与注入
+
+- [ ] `packages/core/src/self/self-profile.ts`：`ensureSelfProfile` / `getProfile` / `updateProfile` / `resetProfile`
+- [ ] `packages/core/src/self/self-prompt.ts`：`buildSelfBlock`（预算裁剪、关闭零输出）
+- [ ] `packages/core/src/self/self-awakening.ts`：首次自述生成 + 模板兜底 + 气泡事件
+- [ ] `packages/core/src/chat/context/prompt-types/index.ts`：`selfBlock` 字段
+- [ ] `packages/core/src/chat/context/prompt.ts`：全局追加后插入 `【她的自我】`
+- [ ] `packages/core/src/chat/context/assembly/prompt.ts`：产出 `selfBlock`（读设置与 `avatarModelId`）
+- [ ] `packages/core/src/chat/context/turn-context.ts` + `assembly/tools.ts` + `turn-context-assembly.ts`：透传
+- [ ] 设置字段与默认值：`selfMemoryEnabled` / `selfReflectEnabled` / `selfIdleExpressionEnabled` / `selfInitiativeEnabled` / 上限与间隔
+- [ ] 测试：段顺序、预算裁剪、关闭时不出现、换形象隔离
+- [ ] 验收：`pnpm --filter @wbfm/core test`；prompt 相关断言全绿
+
+## M3 自传体记忆
+
+- [ ] `packages/core/src/self/self-extract.ts`：提示词（5 条红线）、JSON 解析、T0/T1 分级
+- [ ] 回合后旁路接线：沿用 `memory/turn-memory.ts` 的 done 后任务，独立失败
+- [ ] 每回合 ≤3 条、subjectKey 去重/取代、7 天候选归档（复用手动/定时任务）
+- [ ] 审计：`memory.extract` / `memory.extract_failed` / `memory.supersede`
+- [ ] 测试：第一人称、拒绝用户事实、分级、去重、上限
+- [ ] 验收：脚本对话 10 轮，自传记忆全部以「我」为主语
+
+## M4 反思与自学习
+
+- [ ] `packages/core/src/self/self-reflect.ts`：`shouldReflect` / 提示词 / 应用（pending、版本 +1、watermark）
+- [ ] 反思接入 dreaming 触发点（`/api/memories/dream` 同窗口），每日 ≤1 次
+- [ ] `packages/core/src/self/self-strategy.ts`：EMA、clamp、周衰减、退役、active 上限（纯函数）
+- [ ] 策略回写接线：主动发起/自发表达/任务提议的结果事件
+- [ ] 叙事回滚：`corrective` 记录 + 版本 +1
+- [ ] 测试：触发门槛、240 字上限、pending 不注入、回滚、公式边界
+- [ ] 验收：`pnpm --filter @wbfm/core test`；纯函数覆盖率覆盖全分支
+
+## M5 心愿与表达
+
+- [ ] `packages/core/src/self/self-desire.ts`：创建、更新、满足/放弃、open 上限、过期
+- [ ] 抽取输出接入心愿（≤2 条/回合）
+- [ ] 桌宠表达：`use-pet-self-expression.ts`（待机 ≥600s、intensity ≥0.6、动作池映射）
+- [ ] 频次：20 分钟/次、6 次/天；安静/睡眠/专注零输出
+- [ ] 测试：挑选逻辑、频次、静默、审计节流
+- [ ] 验收：桌宠待机可看到心愿台词；安静模式下 0 输出
+
+## M6 主动发起
+
+- [ ] `packages/core/src/self/self-initiative.ts`：挑选心愿、配额/间隔/静默闸门
+- [ ] `/api/chat/proactive` 接入 `selfBlock` 与心愿提示；`proactive-turn` 增可选参数
+- [ ] 结果回收：10 分钟回复=成功；连续 3 次无回应=失败 + 24h 冷却
+- [ ] 审计：`initiative.send` / `initiative.blocked` / `initiative.ignored`
+- [ ] 提议任务：只生成一句询问，用户确认后走既有计划/审批
+- [ ] 测试：关闭 0 次、配额、间隔、静默、降级
+- [ ] 验收：开关关闭时零发起；开启后 24h 内不超过上限
+
+## M7 面板、评测与收口
+
+- [ ] `apps/web/src/app/api/self/*` 全部端点 + `self-routes.test.ts`
+- [ ] `apps/web/src/features/self/`：`self-panel` / `self-profile-card` / `self-narrative-card` / `self-memory-list` / `self-desire-list` / `self-strategy-list` / `self-audit-list`
+- [ ] 设置页入口与中英文案；危险区二次确认（暂停/重置/导出）
+- [ ] `scripts/eval/eval-self.mjs` + `scripts/eval/fixtures/self/*.json` + `pnpm eval:self`
+- [ ] 定向 E2E：档案编辑、候选确认、叙事回滚、主动发起开关
+- [ ] 门禁：`pnpm check`、`pnpm selftest`、`pnpm eval:self`、core/web/database 测试
+- [ ] 文档：版本总结、发行说明、blog、路线图与 plan 索引更新
+- [ ] 发布：`v5.8.0` tag（只推工蜂）
