@@ -21,6 +21,7 @@ import { createMemoryService } from '../../memory/memory-service';
 import { applyDreamAction, parseDreamActions } from './workspace-dream-actions';
 import { createMemoryWorkspaceService } from './workspace-service';
 import { isMemoryWorkspaceEnabled } from './workspace-settings';
+import { runSelfReflection } from '../../self/self-reflect';
 
 /** v5.3 dreaming：对照最近对话维护工作区（首版只做 T0 动作）。 */
 
@@ -61,6 +62,14 @@ export async function runMemoryWorkspaceDream(
     writeDailyBudget(deps.db, now, budget.tokens + summary.tokens);
     setMeta(deps.db, MEMORY_WORKSPACE_DREAM_LAST_AT_META_KEY, now.toISOString());
     setMeta(deps.db, MEMORY_WORKSPACE_DREAM_SUMMARY_META_KEY, JSON.stringify(summary));
+    // v5.8：自我反思与工作区整理同窗口；独立失败，不改变 dreaming 汇总
+    try {
+      await runSelfReflection(deps, { now });
+    } catch (error) {
+      console.warn(
+        `[memory] 自我反思跳过：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     return summary;
   } finally {
     running = false;
