@@ -108,6 +108,8 @@ v5.6 让桌宠在用户安静工作时也在场；v5.7 让桌宠能被外部看�
 - M8（2026-11-27）：`pet-endpoints.json`（0600 原子写）承载 MCP/OBS 开关与 token；桌面 control channel 增 `/pet/status`、`/pet/command` 与独立 Bearer；core 7 工具 + Web `/api/pet/mcp`；设置页端点小节；关闭 404/无效 401/超限 429/关宠 409；审计 `logs/pet-mcp.jsonl`。
 - M9（2026-11-27）：`/pet/obs` 服务端校验（未启用 404 / token 无效 403），只读舞台不挂命中盒/气泡/字幕/菜单/SSE；`use-motion-content` 支持 URL token；设置页展示/复制/轮换 OBS 地址；`pnpm --filter @wbfm/web build` 通过（`/pet/obs` 动态路由）。
 - 真机修复（2026-11-28）：Electron 45 对 `getSystemIdleState(0)` 抛 `Invalid time value`，锁屏检测改用 1s 阈值；采样器对空闲/锁屏/键入依赖异常统一降级，避免主进程 uncaught。
+- 可见性修复（2026-11-28）：键入开始/结束补发同态事件，桌宠在连续输入时切 `behavior.work-focus`；舞台增加 `data-typing` 供验收。
+- 自动化验收（2026-11-28）：CDP/Playwright 驱动 dev 应用，A0–A5 共 22 项 PASS；同时修复 SearXNG 一键启动的旧容器挂载复用与慢引擎探针问题。
 - 待人工验收：打包态加载、4h CPU、Defender、反作弊暂停、卸载残留；OBS 浏览器源 Alpha。
 
 - 来源方案：[v5.6-14-pet-presence](../../roadmap/scheduled/v5.6-14-pet-presence.md)

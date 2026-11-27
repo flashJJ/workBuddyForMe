@@ -49,6 +49,35 @@ describe('deploySearxng', () => {
     if (!result.ok) expect(result.message).toContain('docker_engine');
   });
 
+  it('已有容器挂载目录不匹配：重建并挂到当前 dataDir（避免一键启动卡超时）', async () => {
+    const calls: string[][] = [];
+    const base = makeRun({
+      'version --format': ok('27.0.0\n'),
+      'inspect -f': ok('true|/old/userdata/searxng'),
+      'port wbfm-searxng': ok('127.0.0.1:4444\n'),
+      'rm -f': ok('wbfm-searxng\n'),
+      'run -d': ok('new-container-id\n'),
+    });
+    const run: RunCommand = async (file, args, timeoutMs) => {
+      calls.push(args);
+      return base(file, args, timeoutMs);
+    };
+
+    const result = await deploySearxng({
+      dataDir,
+      run,
+      probe: probeOk,
+      probeEngine: enginesOk,
+      sleep: noSleep,
+      isPortAvailable: async () => true,
+    });
+
+    expect(result).toMatchObject({ ok: true, endpoint: 'http://127.0.0.1:4444' });
+    expect(calls.some((args) => args[0] === 'rm' && args.includes('-f'))).toBe(true);
+    const runCall = calls.find((args) => args[0] === 'run');
+    expect(runCall).toContain(`${dataDir}:/etc/searxng`);
+  });
+
   it('新建容器：写入 json 配置，映射端口并等到探活成功', async () => {
     const run = makeRun({
       'version --format': ok('27.0.0\n'),

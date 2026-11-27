@@ -118,6 +118,27 @@
 - [x] `pnpm check`
 - [x] `pnpm --filter @wbfm/web build`（`/pet/obs` 动态路由编译通过）
 
+## 自动化验收方案（CDP / Playwright，2026-11-28）
+
+> 背景：dev 页面切换 10s+，人工点击成本高。改用 Playwright `connectOverCDP` 操控已启动的 dev Electron（`--remote-debugging-port=42338`），按本方案逐步验收并截图留证。
+> 原则：不触碰安装版与用户数据；每步失败即停止依赖步骤并记录控制台/DOM；验证脚本放 `scripts/verify/v5.7-acceptance.mjs`。
+
+| 步骤 | 操作 | 通过标准 | 证据 |
+|---|---|---|---|
+| A0 | 连接 42338，列出主窗与桌宠窗 target | 主窗 `/chat`、桌宠 `/pet` 均可见 | target 列表 |
+| A1 | 打开 `/settings`，开启「陪伴信号」与「打字节奏」 | 两个开关落库；桌宠窗收到 presence 配置 | 截图 + `/api/settings` |
+| A2 | 聚焦聊天输入框连续输入 5s，停止 5s | 桌宠切到伏案行为后回待机；主进程无 `Invalid time value` | before/after 截图 + dev 日志 |
+| A3 | 开启 Pet MCP，复制 token，调用 `initialize`/`tools/list`/7 工具 | 7 个工具名一致；`pet_status/open/say/...` 成功；关闭后 404、错 token 401、关宠 speaking 409 | HTTP 状态 + 响应 JSON |
+| A4 | 开启 OBS，打开 `/pet/obs?token=...` | `pet-obs-stage` 存在；无命中盒/气泡/字幕/菜单；错 token 403、关闭 404 | DOM 断言 + 截图 |
+| A5 | 触发一次联网搜索的「一键启动」 | SearXNG 容器健康、`format=json` 200；启动后续跑原搜索 | curl + 对话截图 |
+| A6 | 汇总 | 输出 PASS/FAIL 清单、截图路径与失败原因 | `test-results/v5.7-acceptance/` |
+
+决策点：若设置项定位不到、开关不持久化、或 OBS 403 与 Next `forbidden()` 实际行为不一致，停止并记录现状后再决定是否改代码。
+
+**执行结果（2026-11-28）**：A0–A5 共 22 项全部 PASS；报告 `test-results/v5.7-acceptance/report.md`，截图同目录。发现并修复：
+- 打字节奏只发状态变化事件，渲染层看不到 typing：引擎补同态 typing 边沿事件，桌宠切 `behavior.work-focus`，舞台暴露 `data-typing`。
+- 一键启动 SearXNG 卡超时：旧容器挂载目录可能来自另一 userData；部署前校验 `/etc/searxng` 挂载，不匹配则重建。就绪探针改为 `/healthz` + 单引擎 JSON（baidu），避免多引擎超时拖过 5s。
+
 ## M10 收口
 
 - [ ] `pnpm check` 全绿
