@@ -1,0 +1,93 @@
+/**
+ * v5.6 在场状态机（Tier 1）。
+ *
+ * 主进程只根据鼠标/空闲/锁屏判定 active / idle / away；`working` 由渲染层
+ * 结合工作信号派生，主进程不读取业务状态。状态变化带滞回，避免阈值抖动。
+ */
+import type {
+  PetActivitySample,
+  PetPresenceEvent,
+  PetPresenceSensitivity,
+  PetPresenceState,
+} from '@wbfm/shared/pet';
+
+/** 提醒：Tier 1 采样频率；Tier 2 键入增强在 v5.7 单独 spike */
+export const PRESENCE_SAMPLE_HZ = 4;
+export const PRESENCE_BUFFER_SAMPLES = 60;
+export const PRESENCE_ACTIVE_WINDOW_MS = 15_000;
+export const PRESENCE_IDLE_AFTER_MS = 60_000;
+export const PRESENCE_AWAY_AFTER_MS = 120_000;
+export const PRESENCE_ENTER_DEBOUNCE_MS = 5_000;
+export const PRESENCE_EXIT_DEBOUNCE_MS = 15_000;
+
+export interface PresenceThresholds {
+  activeWindowMs: number;
+  idleAfterMs: number;
+  awayAfterMs: number;
+}
+
+export const PRESENCE_THRESHOLDS: Record<PetPresenceSensitivity, PresenceThresholds> = {
+  low: { activeWindowMs: 30_000, idleAfterMs: 120_000, awayAfterMs: 300_000 },
+  balanced: { activeWindowMs: 15_000, idleAfterMs: 60_000, awayAfterMs: 120_000 },
+  high: { activeWindowMs: 8_000, idleAfterMs: 30_000, awayAfterMs: 90_000 },
+};
+
+/** 不含 working：working 是渲染层结合工作信号派生，不在主进程产生 */
+export function rawPresenceState(
+  sample: PetActivitySample,
+  sensitivity: PetPresenceSensitivity,
+): PetPresenceState {
+  const thresholds = PRESENCE_THRESHOLDS[sensitivity];
+  const idleMs = Math.max(0, sample.idleSeconds) * 1000;
+  if (sample.locked || idleMs >= thresholds.awayAfterMs) return 'away';
+  if (idleMs >= thresholds.idleAfterMs) return 'idle';
+  return 'active';
+}
+
+function intensityOf(sample: PetActivitySample, state: PetPresenceState): number {
+  if (state === 'away') return 0;
+  if (state === 'idle') return 0.2;
+  return Math.min(1, Math.max(0.15, sample.mousePxPerSec / 600));
+}
+
+export class PetPresenceEngine {
+  private state: PetPresenceState = 'away';
+  private since: number;
+  private pending: { state: PetPresenceState; at: number } | null = null;
+
+  constructor(private readonly now: () => number = Date.now) {
+    this.since = now();
+  }
+
+  current(): PetPresenceEvent {
+    return { state: this.state, since: this.since, intensity: 0 };
+  }
+
+  /**
+   * 输入一个样本；返回状态变化事件（含首次从 away 进入 active），否则 null。
+   * 进入 active/away 用 5s 滞回，进入 idle 用 15s 滞回；离开由目标态决定。
+   */
+  update(sample: PetActivitySample, sensitivity: PetPresenceSensitivity): PetPresenceEvent | null {
+    const raw = rawPresenceState(sample, sensitivity);
+    if (raw === this.state) {
+      this.pending = null;
+      return null;
+    }
+    if (!this.pending || this.pending.state !== raw) {
+      this.pending = { state: raw, at: sample.at };
+      return null;
+    }
+    const debounce = raw === 'idle' ? PRESENCE_EXIT_DEBOUNCE_MS : PRESENCE_ENTER_DEBOUNCE_MS;
+    if (sample.at - this.pending.at < debounce) return null;
+    this.state = raw;
+    this.since = sample.at;
+    this.pending = null;
+    return { state: raw, since: sample.at, intensity: intensityOf(sample, raw) };
+  }
+
+  reset(at: number = this.now()): void {
+    this.state = 'away';
+    this.since = at;
+    this.pending = null;
+  }
+}

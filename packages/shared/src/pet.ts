@@ -8,7 +8,6 @@
  *
  * 仅类型 + 一个纯函数，无运行时依赖（模型白名单为 voice schema 的 const 数组）。
  */
-import type { PetOpenChange } from './pet/close-reason';
 import { EXPRESSION_TAGS, type ExpressionTag } from './schemas/emotion/expression';
 import { MOTION_MOODS, type MotionMood } from './schemas/media/motion-asset';
 import {
@@ -24,7 +23,6 @@ import {
 } from './schemas/interaction/interaction-events';
 import { RELATIONSHIP_LEVEL_NAMES, type RelationshipLevel } from './schemas/chat/relationship-level';
 import { RELATIONSHIP_LEVEL_MAX } from './constants/relationship';
-import type { PetChatPromptKey, PetQuickAction } from './schemas/pet';
 
 export {
   PET_CHAT_PROMPT_KEYS,
@@ -34,54 +32,51 @@ export {
   normalizeAvatarModelId,
 } from './schemas/pet';
 export type { PetChatPromptKey, PetQuickAction } from './schemas/pet';
+export {
+  PET_FIRST_INTERACTION_KINDS,
+  PET_OPACITY_MAX,
+  PET_OPACITY_MIN,
+  PET_PRESENCE_SENSITIVITIES,
+  PET_PRESENCE_STATES,
+  PET_PRIVACY_MODES,
+  PET_SCALE_MAX,
+  PET_SCALE_MIN,
+  sanitizePetComfortSettings,
+  sanitizePetFirstInteraction,
+  sanitizePetPresenceEvent,
+  sanitizePetPresenceSettings,
+  sanitizePetPrivacyMode,
+} from './pet/presence';
+export type {
+  PetActivitySample,
+  PetComfortSettings,
+  PetFirstInteraction,
+  PetFirstInteractionKind,
+  PetPresenceEvent,
+  PetPresenceSettings,
+  PetPresenceSensitivity,
+  PetPresenceState,
+  PetPrivacyMode,
+} from './pet/presence';
 
-/** 桌宠表现状态机（与语音状态机取值对齐） */
-export type PetVoiceState = 'idle' | 'listening' | 'thinking' | 'speaking';
-
-/**
- * 主窗 → 桌宠的表现事件（经主进程 pet-manager 单窗转发）。
- * - level：TTS 播放电平 0~1，仅播放期由音频线程回调驱动（约 30Hz），idle 不发；
- * - subtitle：当前朗读句（已剥表情标签、调用方限长）；
- * - expression：8 个规范表情标签之一；
- * - relationship：v2.2 状态快照（展示关系等级 0–3 + 情绪档位），驱动桌宠交互门控与待机动作挑选；
- * - interaction：v2.3 P2-2 归一化交互事件（感知/系统信号/关系变化）中继，由桌宠侧 Resolver
- *   按动画图配置决定是否表演（缺省无内置条目 → 不表演）；
- * - conversation：切换会话/重置，桌宠清空字幕与表情。
- */
-export type PetPerformanceEvent =
-  | { kind: 'level'; value: number }
-  | { kind: 'state'; state: PetVoiceState }
-  | { kind: 'subtitle'; text: string }
-  | { kind: 'expression'; tag: string }
-  | { kind: 'relationship'; level: number; mood: MotionMood }
-  | { kind: 'interaction'; event: InteractionEvent }
-  | { kind: 'conversation' };
-
-/** 命中轮廓多边形（归一化窗口坐标 0..1，原点左上，顺时针；ui = dev 面板等非模型交互区） */
-export interface PetHitPolygon {
-  id: 'head' | 'body' | 'tail' | 'ui';
-  points: Array<[number, number]>;
-}
-
-/**
- * v3.0 P0：渲染层上报的模型命中轮廓。
- *
- * 主进程把归一化点乘当前窗口 bounds 后做射线法判定，替代固定比例矩形，
- * 让角色两侧/头顶的透明区不再「空气可点」。上报时机：模型加载、窗口尺寸变化、换模型。
- */
-export interface PetHitProxy {
-  version: 1;
-  polygons: PetHitPolygon[];
-}
-
-/** 单次上报的多边形数量/点数上限（IPC 安全边界） */
-export const PET_HIT_PROXY_MAX_POLYGONS = 4;
-export const PET_HIT_PROXY_MAX_POINTS = 32;
+/** 桌宠共享类型与 IPC 上限（v5.6 抽到 pet/types.ts，避免 bridge 反向导入 barrel） */
+import {
+  PET_HIT_PROXY_MAX_POINTS,
+  PET_HIT_PROXY_MAX_POLYGONS,
+  type PetHitPolygon,
+  type PetHitProxy,
+  type PetPerformanceEvent,
+} from './pet/types';
+export type {
+  PetCompanionSettings,
+  PetHitPolygon,
+  PetHitProxy,
+  PetPerformanceEvent,
+  PetVoiceState,
+} from './pet/types';
+export { PET_HIT_PROXY_MAX_POINTS, PET_HIT_PROXY_MAX_POLYGONS } from './pet/types';
 
 const HIT_POLYGON_IDS = new Set<string>(['head', 'body', 'tail', 'ui']);
-
-/** 桌宠窗上报的伴身设置（右键菜单勾选态；主进程只缓存） */
-export interface PetCompanionSettings { muted: boolean; proactive: boolean }
 
 export type { PetCloseReason, PetOpenChange } from './pet/close-reason';
 export { isPetCloseReason } from './pet/close-reason';
@@ -91,49 +86,7 @@ export { isPetCloseReason } from './pet/close-reason';
  * 桌宠窗调用 reportHover/focusMain/onPerformance。
  * 不开放任何文件系统/壳能力。
  */
-export interface WbfmPetBridge {
-  /** 主窗：打开桌宠（幂等）；modelId 非法/缺省回落 haru；返回当前是否打开 */
-  open(modelId?: string): Promise<boolean>;
-  /** 主窗：关闭桌宠（幂等） */
-  close(): Promise<void>;
-  isOpen(): Promise<boolean>;
-  /** 桌宠窗：命中盒悬停结果（穿透滞回输入；高频，主进程节流） */
-  reportHover(hovering: boolean): void;
-  /** 桌宠窗：上报模型命中轮廓（模型加载/尺寸变化时；null 回落固定矩形） */
-  reportHitProxy(proxy: PetHitProxy | null): void;
-  /** 桌宠窗：双击回主窗（主窗显示并聚焦）；可选站内路径用于工作/审批深链 */
-  focusMain(path?: string): void;
-  /**
-   * 桌宠窗：手动拖拽（替代 -webkit-app-region:drag，避免系统拖拽层吞右键/双击）。
-   * 位置完全由主进程读全局 DIP 光标决定，渲染端不发坐标（避免缩放像素错位）。
-   * dragTo 是移动心跳（按住期间 mousemove 触发即可，无需参数）。
-   */
-  dragBegin(): void;
-  dragTo(): void;
-  dragEnd(): void;
-  /** 桌宠窗：右键角色 → 请求主进程弹出菜单（渲染层显式上报） */
-  showMenu(): void;
-  /** 桌宠窗：上报当前静音/主动说话状态，供右键菜单显示勾选态 */
-  reportCompanionSettings(settings: PetCompanionSettings): void;
-  /** 主窗：中继语音表现事件（单窗转发；桌宠未开时主进程直接丢弃） */
-  relayPerformance(event: PetPerformanceEvent): void;
-  /**
-   * 桌宠窗：订阅主进程的换模型通知（原位热替换，不重建窗口）。
-   * 渲染层应用后必须 `confirmModel` 回执；主进程超时未收到回执会回退为重建窗口。
-   */
-  onModelChange(cb: (modelId: string) => void): () => void;
-  /** 桌宠窗：换模型已应用回执（仅回执主进程最近一次通知的 modelId 有效） */
-  confirmModel(modelId: string): void;
-  /** 桌宠窗：订阅右键菜单快捷动作（静音 / 主动说话 / 场戏），返回取消订阅 */
-  onQuickAction(cb: (action: PetQuickAction) => void): () => void;
-  /** 桌宠窗：订阅表现事件，返回取消订阅 */
-  onPerformance(cb: (event: PetPerformanceEvent) => void): () => void;
-  /** 主窗：订阅桌宠开关状态（用于主窗形象栏让位/偏好落库），返回取消订阅 */
-  onOpenChange(cb: (change: PetOpenChange) => void): () => void;
-  /** 主窗：订阅桌宠「聊两句」语义键（只预填草稿，不自动发送），返回取消订阅 */
-  onChatRequest(cb: (key: PetChatPromptKey) => void): () => void;
-}
-
+export type { WbfmPetBridge } from './pet/bridge';
 const PET_VOICE_STATES = ['idle', 'listening', 'thinking', 'speaking'] as const;
 /** 中继字幕限长（调用方也会限；主进程兜底防异常长文本刷 IPC） */
 export const PET_SUBTITLE_MAX = 120;

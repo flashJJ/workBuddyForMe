@@ -8,6 +8,12 @@ export const MODEL_APPLIED_CHANNEL = 'pet:model-applied';
 export const QUICK_ACTION_CHANNEL = 'pet:quick-action';
 /** v3.0：桌宠窗上报静音/主动说话状态（右键菜单勾选态） */
 export const COMPANION_SETTINGS_CHANNEL = 'pet:companion-settings';
+/** v5.6：在场状态（主进程 → 桌宠窗）与配置/隐私/首次互动（桌宠窗 → 主进程） */
+export const PRESENCE_CHANNEL = 'pet:presence';
+export const PRESENCE_CONFIG_CHANNEL = 'pet:presence-config';
+export const PRIVACY_CHANNEL = 'pet:privacy';
+export const FIRST_INTERACTION_CHANNEL = 'pet:first-interaction';
+export const COMFORT_CHANNEL = 'pet:comfort';
 /** 换模型回执等待上限：超时回退为「销毁重建窗口」旧路径 */
 export const MODEL_CHANGE_TIMEOUT_MS = 1500;
 /** 默认角色（与 web/voice schema 默认值一致） */

@@ -23,6 +23,9 @@ export interface PetWindowLike extends PetHoverWindow, PetDragWindow {
   webContents: PetWebContentsLike;
   setIgnoreMouseEvents(ignore: boolean, options?: { forward?: boolean }): void;
   setPosition(x: number, y: number): void;
+  /** v5.6：连续缩放/透明度（真实 BrowserWindow 可用；测试可缺省） */
+  setBounds?(bounds: { x: number; y: number; width: number; height: number }): void;
+  setOpacity?(opacity: number): void;
   /**
    * - closed/move：生命周期与系统拖拽移动；
    * - system-context-menu：在非客户区（-webkit-app-region:drag 身体盒）右键时触发，
@@ -70,6 +73,10 @@ export interface PetManagerDeps {
   /** 测试注入：轮询定时器（默认 setInterval/clearInterval） */
   setInterval?: typeof setInterval;
   clearInterval?: typeof clearInterval;
+  /** v5.6：在场采样注入（默认 powerMonitor）；测试用 */
+  getIdleSeconds?: () => number;
+  isLocked?: () => boolean;
+  now?: () => number;
   /** 测试注入：换模型回执超时（默认全局 setTimeout/clearTimeout） */
   setTimeout?: typeof setTimeout;
   clearTimeout?: typeof clearTimeout;

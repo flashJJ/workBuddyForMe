@@ -1,0 +1,96 @@
+'use client';
+
+import * as React from 'react';
+import type { PetWorkBase } from '@wbfm/shared';
+import type { PetPresenceState } from '@wbfm/shared/pet';
+import { useVoiceSettings } from '@/features/voice';
+import { getPetBridge } from '../../pet-bridge';
+
+export interface PetPresenceOptions {
+  /** 工作信号基础态；thinking/working/waiting 会驱动对应行为 */
+  workState: PetWorkBase;
+  /** 是否允许 presence 表演（语音空闲、未睡、非勿扰） */
+  canPlay: boolean;
+  /** 剧本/场戏是否正在播放；播放期间 presence 不得抢占 */
+  isScriptPlaying?: () => boolean;
+  /** 播放内置行为；Live2D 无 playBehavior 时静默跳过 */
+  playBehavior: (id: string) => void;
+}
+
+function behaviorFor(workState: PetWorkBase, state: PetPresenceState): string {
+  if (state === 'away') return 'behavior.idle';
+  switch (workState) {
+    case 'thinking':
+      return 'behavior.chin-rest';
+    case 'working':
+      return 'behavior.work-focus';
+    case 'waiting':
+      return 'behavior.hands-on-hips';
+    case 'error':
+      return 'behavior.scold-fat';
+    case 'success':
+      return 'behavior.bow';
+    default:
+      return 'behavior.idle';
+  }
+}
+
+/**
+ * v5.6 在场 hook：
+ * - 订阅主进程 `pet:presence`；
+ * - 将 settings 中的开关/灵敏度上报主进程；
+ * - 按工作基础态播放内置行为（思考/伏案/等待/炸毛/鞠躬）；
+ * - 不打断剧本/语音/坐姿：由 canPlay 与动效优先级共同约束。
+ */
+export function usePetPresence(options: PetPresenceOptions): PetPresenceState {
+  const bridge = React.useMemo(() => getPetBridge(), []);
+  const { settings } = useVoiceSettings();
+  const enabled = settings?.petPresenceEnabled === true;
+  const sensitivity = settings?.petPresenceSensitivity ?? 'balanced';
+  const privacyMode = settings?.petPrivacyMode ?? 'off';
+  const privacyOff = privacyMode === 'off';
+  const [state, setState] = React.useState<PetPresenceState>('away');
+  const lastBehaviorRef = React.useRef<string | null>(null);
+  const scriptPlayingRef = React.useRef(options.isScriptPlaying);
+  scriptPlayingRef.current = options.isScriptPlaying;
+  const { workState, canPlay, playBehavior } = options;
+
+  React.useEffect(() => {
+    if (!bridge) return;
+    return bridge.onPresence((event) => {
+      if (event?.state) setState(event.state);
+    });
+  }, [bridge]);
+
+  React.useEffect(() => {
+    if (!bridge) return;
+    bridge.reportPresenceConfig({ enabled, sensitivity });
+  }, [bridge, enabled, sensitivity]);
+
+  React.useEffect(() => {
+    if (!bridge) return;
+    bridge.reportPrivacy(privacyMode);
+  }, [bridge, privacyMode]);
+
+  const workBusy =
+    workState === 'thinking' || workState === 'working' || workState === 'waiting';
+  const effective: PetPresenceState = workBusy && state === 'active' ? 'working' : state;
+
+  React.useEffect(() => {
+    const scriptPlaying = scriptPlayingRef.current?.() === true;
+    if (!enabled || !canPlay || !privacyOff || scriptPlaying) {
+      // 剧本/语音/睡眠/勿扰期间不得用 idle 抢占；只有确实由 presence 接管过才回 idle
+      if (lastBehaviorRef.current && !scriptPlaying) {
+        playBehavior('behavior.idle');
+        lastBehaviorRef.current = null;
+      }
+      return;
+    }
+    const nextBehavior = behaviorFor(workState, effective);
+    if (nextBehavior === lastBehaviorRef.current) return;
+    playBehavior(nextBehavior);
+    lastBehaviorRef.current = nextBehavior;
+  }, [effective, enabled, canPlay, playBehavior, privacyOff, workState]);
+
+  return effective;
+}

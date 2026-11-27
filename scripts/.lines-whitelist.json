@@ -11,6 +11,14 @@
     {
       "path": "packages/shared/src/i18n/messages/memory.ts",
       "reason": "中英文记忆文案字典（纯数据，每种语言一份），随治理与解释功能键增长；拆分会破坏 messages 聚合与 en-coverage 单文件对照。v4.21 登记，v4.22 复核按 namespace 拆分"
+    },
+    {
+      "path": "apps/desktop/src/main/pet/pet-manager.ts",
+      "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v5.6 已拆出 PetRuntime，剩余 332 行以时序与竞态处理为主，继续拆分需跨文件共享私有窗口状态，回归风险高于收益。v5.6.1 复核抽 window/recreate 子模块"
+    },
+    {
+      "path": "apps/web/src/features/pet/pet-stage.tsx",
+      "reason": "桌宠舞台 hooks 顺序与交互分发强耦合；v5.6 已拆出 usePetStageRuntime/usePetPresence/usePetComfort，剩余 315 行主要为既有脚本/工作信号接线。v5.6.1 复核抽 resolveAndDispatch"
     }
   ]
 }

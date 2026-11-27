@@ -33,6 +33,14 @@ export interface PetIpcActions {
   requestMenu(): void;
   /** v3.0：渲染层上报静音/主动说话状态（未净化，由 manager 收口） */
   reportCompanionSettings(raw: unknown): void;
+  /** v5.6：渲染层上报 presence 开关/灵敏度（未净化，由 manager 收口） */
+  reportPresenceConfig(raw: unknown): void;
+  /** v5.6：渲染层上报手动隐私模式（未净化，由 manager 收口） */
+  reportPrivacy(raw: unknown): void;
+  /** v5.6：首次摸头/首次聊天（未净化，由 manager 收口） */
+  reportFirstInteraction(raw: unknown): void;
+  /** v5.6：缩放/透明度/安静模式（未净化，由 manager 收口） */
+  reportComfort(raw: unknown): void;
   relayPerformance(raw: unknown): void;
   /** v3.0 P4：渲染层确认换模型已应用（等待回执的 swapModel 据此走原位路径） */
   confirmModel(modelId: string): void;
@@ -87,6 +95,18 @@ export function registerPetIpc(
   });
   ipc.on('pet:companion-settings', (event, raw) => {
     if (guards.fromPet(event.sender)) actions.reportCompanionSettings(raw);
+  });
+  ipc.on('pet:presence-config', (event, raw) => {
+    if (guards.fromPet(event.sender)) actions.reportPresenceConfig(raw);
+  });
+  ipc.on('pet:privacy', (event, raw) => {
+    if (guards.fromPet(event.sender)) actions.reportPrivacy(raw);
+  });
+  ipc.on('pet:first-interaction', (event, raw) => {
+    if (guards.fromPet(event.sender)) actions.reportFirstInteraction(raw);
+  });
+  ipc.on('pet:comfort', (event, raw) => {
+    if (guards.fromPet(event.sender)) actions.reportComfort(raw);
   });
   ipc.on('pet:relay', (event, raw) => {
     if (guards.fromMain(event.sender)) actions.relayPerformance(raw);

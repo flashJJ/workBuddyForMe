@@ -31,7 +31,7 @@ import { startManagedServer, type ManagedServer } from './server-manager';
 import { captureWindowState, createMainWindow, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
 import { PetManager } from './pet/pet-manager';
-import { createAppPetManager } from './pet/pet-bootstrap';
+import { createAppPetManager, openFirstRunPet } from './pet/pet-bootstrap';
 import { StageManager } from './stage/stage-manager';
 import { createAppTray, type AppTray } from './tray/app-tray';
 import { installUpdater } from './updater-bootstrap';
@@ -145,6 +145,10 @@ async function start(): Promise<void> {
 
   const boot = await startManagedStack();
 
+  // v5.6 M3：首启先见到桌宠，再创建主窗/onboarding；无 Key 也能摸、能看。
+  petManager = createAppPetManager(boot, () => mainWindow);
+  await openFirstRunPet(petManager, app.getPath('userData'));
+
   await createWindow(boot);
   // v1.7：系统通知兜底（角色化提醒到点但无演出出口时）
   registerNotifyIpc(ipcMain);
@@ -167,8 +171,7 @@ async function start(): Promise<void> {
       }
     },
   });
-  // M4 伴身：pet:* IPC 注册；主窗 close 在桌宠存活时被改为隐藏
-  petManager = createAppPetManager(boot, () => mainWindow);
+  // M4 伴身：pet:* IPC 注册；主窗 close 在桌宠存活时被改为隐藏（v5.6 起管理器在首启前已创建）
   // v1.9：舞台窗（stage:* IPC + 菜单入口；与桌宠互斥、几何持久化）
   stageManager = new StageManager({
     boot,

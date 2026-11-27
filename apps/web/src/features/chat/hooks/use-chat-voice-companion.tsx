@@ -57,11 +57,14 @@ export function useChatVoiceCompanion({
 
   // 桌宠音频帧中继回调用 ref 持有最新引用，供稳定的 voiceBridge 闭包读取
   const petRelayRef = React.useRef<(frame: VoiceAudioFrame) => void>(() => {});
+  // v5.6：桌宠安静模式临时抑制自动朗读与主动搭话，不改变用户的 ttsEnabled 偏好
+  const quiet = voiceSettings?.petQuietMode === true;
+  const effectiveTtsEnabled = ttsEnabled && !quiet;
   // 依赖只取稳定的 useCallback 引用（playback 对象每渲染新建，不能整体进 deps，
   // 否则流式 delta 每帧重建 voiceBridge → session/handsfree 回调链全部失效重订阅）
   const voiceBridge = React.useMemo(
     () => ({
-      ttsEnabled,
+      ttsEnabled: effectiveTtsEnabled,
       onAudio: (frame: VoiceAudioFrame) => {
         playback.enqueue(frame);
         petRelayRef.current(frame);
@@ -69,7 +72,7 @@ export function useChatVoiceCompanion({
       cancelPlayback: playback.cancel,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ttsEnabled, playback.enqueue, playback.cancel],
+    [effectiveTtsEnabled, playback.enqueue, playback.cancel],
   );
 
   const session = useChatSession(assistantId, conversationId, onConversationCreated, voiceBridge);
@@ -89,7 +92,8 @@ export function useChatVoiceCompanion({
     conversationId,
     voiceSettings,
     ttsReady: !!voiceModelStatus?.ttsReady,
-    hasVisualOutlet: !!voiceSettings?.avatarEnabled || !!voiceSettings?.petEnabled,
+    hasVisualOutlet:
+      (!!voiceSettings?.avatarEnabled || !!voiceSettings?.petEnabled) && !quiet,
     hasChatModel,
     // speaking 不放进 busy：主动轮的 TTS 自己也会进入 speaking，不能因此自我中断
     busy:
