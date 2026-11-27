@@ -240,7 +240,7 @@ export interface SelfEvent { /* 对应 avatar_self_events */ }
 |---|---|---|---|
 | `selfMemoryEnabled` | boolean | `true` | 自我档案 + 自传体记忆 + 注入总开关 |
 | `selfReflectEnabled` | boolean | `true` | 离线反思开关 |
-| `selfIdleExpressionEnabled` | boolean | `false` | 自发小动作开关 |
+| `selfIdleExpressionEnabled` | boolean | `true` | 自发小动作开关（低频，可关） |
 | `selfInitiativeEnabled` | boolean | `false` | 心愿驱动主动发起开关 |
 | `selfInitiativeDailyLimit` | int 1–10 | `3` | 每日主动发起上限 |
 | `selfInitiativeMinGapMinutes` | int 30–1440 | `180` | 两次主动发起最小间隔 |

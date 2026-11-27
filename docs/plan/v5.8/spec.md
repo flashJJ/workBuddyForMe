@@ -346,7 +346,7 @@ confidence' = clamp(0.05, 0.95, confidence + 0.2 * (outcome - confidence))
 - 气泡来源优先级：心愿驱动主动发起 > 工作提醒 > 自发小动作台词 > 现有环境闲聊；
 - 自发小动作：待机 ≥`selfIdleSeconds`（默认 600s，常量）且舒适度允许时，从 `open` 心愿里挑 `intensity ≥ 0.6` 的一条，映射到一个已有动作（`idleMotionId` 池）+ 一句 ≤30 字第一人称台词；
 - 频次：1 次/20 分钟，≤6 次/天；`petQuietMode`、睡眠、工作专注、勿扰时零输出；
-- 开关：`settings.selfIdleExpressionEnabled`（默认 `false`，需显式开启）；
+- 开关：`settings.selfIdleExpressionEnabled`（默认 `true`，低频；用户可关）；
 - 输出只走桌宠本地气泡，不写入对话历史；写审计 `desire.express`（节流：每天 1 条汇总）。
 
 ## 10. 主动发起（S8）

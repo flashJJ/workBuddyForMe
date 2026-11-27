@@ -9,26 +9,27 @@
 - [x] D2 存储：新增 6 表 + `v061`，`LATEST_SCHEMA_VERSION = 61`
 - [x] D3 身份归属：`selfKey = settings.avatarModelId`，换形象即另一个「她」
 - [x] D4 控制边界：可见可改可删；自我记忆/反思默认开启；主动发起默认关闭
-- [ ] D5 抽取分级：经历/感受/偏好 T0；承诺/边界/信念 T1 待确认（7 天归档）
-- [ ] D6 反思节奏：dreaming 触发、每日 ≤1 次、新增记忆 ≥3；手动 1 次/小时
-- [ ] D7 主动发起：独立开关、每日 ≤3、间隔 ≥180 分钟、静默规则、只提议不执行
-- [ ] D8 自学习口径：行为信号、EMA 0.2、周衰减 0.9、active ≤12
-- [ ] 冻结 `spec.md` / `contracts.md` / 本文；确认 Non-Goals 不变
+- [x] D5 抽取分级：经历/感受/偏好 T0；承诺/边界/信念 T1 待确认（7 天归档）
+- [x] D6 反思节奏：dreaming 触发、每日 ≤1 次、新增记忆 ≥3；手动 1 次/小时
+- [x] D7 主动发起：独立开关、每日 ≤3、间隔 ≥180 分钟、静默规则、只提议不执行
+- [x] D8 自学习口径：行为信号、EMA 0.2、周衰减 0.9、active ≤12
+- [x] D9 自发小动作：默认开启但低频（20 分钟/次、每日 ≤6、静默规则）
+- [x] 冻结 `spec.md` / `contracts.md` / 本文；确认 Non-Goals 不变
 
 ## M1 数据层
 
-- [ ] `packages/database/src/migrations/v061-avatar-self.ts`：6 表 + 5 索引（纯加法）
-- [ ] `packages/database/src/migrations/runner.ts`：注册 61，更新 `LATEST_SCHEMA_VERSION`
-- [ ] `packages/database/src/migrations/v061-avatar-self.test.ts`：建表、幂等、旧库升级
-- [ ] `packages/shared/src/types/self.ts` + `types/index.ts` 导出
-- [ ] `packages/shared/src/constants/self.ts` + `constants/index.ts` 导出
-- [ ] `packages/database/src/repositories/pet/self/self-profile-repo.ts`
-- [ ] `packages/database/src/repositories/pet/self/self-memory-repo.ts`（列表/候选/去重/取代/上限）
-- [ ] `packages/database/src/repositories/pet/self/self-desire-repo.ts`（open 上限、过期、挑选）
-- [ ] `packages/database/src/repositories/pet/self/self-strategy-repo.ts`
-- [ ] `packages/database/src/repositories/pet/self/self-event-repo.ts`（写入 + 保留 1000）
-- [ ] 仓储单测：状态机、去重、上限、审计保留
-- [ ] 验收：`pnpm --filter @wbfm/database test`；旧库升级后 6 表为空
+- [x] `packages/database/src/migrations/v061-avatar-self.ts`：6 表 + 7 索引（纯加法）
+- [x] `packages/database/src/migrations/runner.ts`：注册 61，更新 `LATEST_SCHEMA_VERSION`
+- [x] `packages/database/src/migrations/v061-avatar-self.test.ts`：建表、幂等、旧库升级
+- [x] `packages/shared/src/types/self/index.ts` + `types/index.ts` 导出
+- [x] `packages/shared/src/constants/self/index.ts` + `constants/index.ts` 导出
+- [x] `packages/database/src/repositories/pet/self/self-profile-repo.ts`
+- [x] `packages/database/src/repositories/pet/self/self-memory-repo.ts`（列表/候选/去重/取代/上限）
+- [x] `packages/database/src/repositories/pet/self/self-desire-repo.ts`（open 上限、过期、挑选）
+- [x] `packages/database/src/repositories/pet/self/self-strategy-repo.ts`
+- [x] `packages/database/src/repositories/pet/self/self-event-repo.ts`（写入 + 保留 1000）
+- [x] 仓储单测：状态机、去重、上限、审计保留（9 例）
+- [x] 验收：`pnpm --filter @wbfm/database test` 96 文件 353 例全绿；旧库升级后 6 表为空；`pnpm typecheck` / 结构 / 行数 / 导出 / ESLint 通过
 
 ## M2 自我档案与注入
 

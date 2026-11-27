@@ -1,0 +1,57 @@
+/** v5.8 桌宠自我体系（「有自己」）常量：注入预算、抽取上限、反思节奏、表达频次。 */
+
+/** self 块占可用窗口比例上限 */
+export const CONTEXT_QUOTA_SELF = 0.05;
+/** self 块 token 硬上限 */
+export const SELF_BLOCK_MAX_TOKENS = 320;
+/** 注入叙事摘要字符上限（预算裁剪时保留的最小档案） */
+export const SELF_NARRATIVE_PROMPT_MAX_CHARS = 120;
+
+/** 来历 / 叙事 / 单条记忆与心愿的字符上限 */
+export const SELF_ORIGIN_MAX_CHARS = 300;
+export const SELF_NARRATIVE_MAX_CHARS = 240;
+export const SELF_REFLECTION_SUMMARY_MAX_CHARS = 200;
+export const SELF_MEMORY_MAX_CHARS = 80;
+export const SELF_DESIRE_MAX_CHARS = 60;
+
+/** 每回合抽取上限 */
+export const SELF_MEMORY_MAX_PER_TURN = 3;
+export const SELF_DESIRE_MAX_PER_TURN = 2;
+/** T1 候选有效期（天） */
+export const SELF_CANDIDATE_TTL_DAYS = 7;
+
+/** 心愿：同时 open 上限与默认过期天数 */
+export const SELF_DESIRE_MAX_OPEN = 20;
+export const SELF_DESIRE_TTL_DAYS = 14;
+
+/** 自学习：策略上限、EMA 系数、周衰减、置信度边界与退役阈值 */
+export const SELF_STRATEGY_MAX_ACTIVE = 12;
+export const SELF_STRATEGY_EMA_ALPHA = 0.2;
+export const SELF_STRATEGY_WEEKLY_DECAY = 0.9;
+export const SELF_STRATEGY_MIN_CONFIDENCE = 0.05;
+export const SELF_STRATEGY_MAX_CONFIDENCE = 0.95;
+export const SELF_STRATEGY_RETIRE_CONFIDENCE = 0.35;
+export const SELF_STRATEGY_RETIRE_TRIALS = 5;
+
+/** 反思：触发门槛、节流、手动手动间隔与版本保留 */
+export const SELF_REFLECT_MIN_NEW_MEMORIES = 3;
+export const SELF_REFLECT_MIN_HOURS = 20;
+export const SELF_REFLECT_MANUAL_COOLDOWN_MINUTES = 60;
+export const SELF_REFLECTION_RETENTION = 20;
+
+/** 自发小动作：待机门槛、最小间隔、每日上限 */
+export const SELF_IDLE_SECONDS = 600;
+export const SELF_EXPRESSION_MIN_GAP_MINUTES = 20;
+export const SELF_EXPRESSION_DAILY_MAX = 6;
+export const SELF_EXPRESSION_MIN_INTENSITY = 0.6;
+
+/** 主动发起：忽略后的冷却小时数 */
+export const SELF_INITIATIVE_IGNORE_COOLDOWN_HOURS = 24;
+export const SELF_INITIATIVE_IGNORE_THRESHOLD = 3;
+
+/** 审计：每 selfKey 保留条数 */
+export const SELF_EVENT_RETENTION = 1000;
+
+/** 导出格式标识与版本 */
+export const SELF_EXPORT_FORMAT = 'wbfm-self-export';
+export const SELF_EXPORT_VERSION = 1;

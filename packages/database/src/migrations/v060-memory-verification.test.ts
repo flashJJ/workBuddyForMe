@@ -15,8 +15,8 @@ function columns(db: Database.Database, table: string): Set<string> {
 describe('v060 记忆验证三列', () => {
   it('新库版本 60，三列与索引就位', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(60);
-    expect(getSchemaVersion(db)).toBe(60);
+    expect(LATEST_SCHEMA_VERSION).toBe(61);
+    expect(getSchemaVersion(db)).toBe(61);
 
     const cols = columns(db, 'memories');
     expect(cols.has('verification_status')).toBe(true);
@@ -43,7 +43,7 @@ describe('v060 记忆验证三列', () => {
     ).run();
 
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(60);
+    expect(getSchemaVersion(db)).toBe(61);
     const row = db
       .prepare(
         `SELECT verification_status AS status, evidence_json AS evidence, verified_at AS verifiedAt
@@ -72,7 +72,7 @@ describe('v060 记忆验证三列', () => {
     const db = createDatabase(':memory:');
     expect(() => migrateV060(db)).not.toThrow();
     expect(() => migrateV060(db)).not.toThrow();
-    expect(getSchemaVersion(db)).toBe(60);
+    expect(getSchemaVersion(db)).toBe(61);
     db.close();
   });
 });
