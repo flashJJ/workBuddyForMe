@@ -88,6 +88,9 @@ export function useChatTurn(params: UseChatTurnParams) {
     (options: { content: string; regenerate: boolean; attachments?: string[]; forceFallback?: boolean }) => {
       const { content, regenerate, attachments = [], forceFallback = false } = options;
       startTiming();
+      // v5.8：新一轮发送视为打断上一轮朗读。否则上一轮已入播放队列的音频
+      // （长回答可达数分钟）会继续播完，本轮语音被顶到很久之后才出声。
+      voice?.cancelPlayback?.();
       setRecalledMemories([]);
       setPendingConfirmation(null);
       setPendingLocalSearch(null);

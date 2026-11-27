@@ -202,8 +202,25 @@ export async function* withVoice(
 
       if (value.event === 'done' || value.event === 'error') {
         for (const fragment of splitter.flush()) enqueue(fragment);
-        // 等待尾部片段合成完毕（SSE 保活；文本 done 已下发，前端已落账）
-        await chain;
+        // 等待尾部片段合成完毕（SSE 保活；文本 done 已下发，前端已落账）。
+        // v5.8：等待期间仍按帧就绪即时下发——旧实现直接 await chain 再一次性
+        // drain，长回答的尾巴会先静默数分钟、随后突然涌出大量音频帧，前端
+        // 队列随之积压，下一轮朗读被顶到几分钟后才出声。
+        const chainDone = chain.then(() => 'chain' as const);
+        for (;;) {
+          yield* drain();
+          if (ready.length > 0) continue;
+          const winner = await Promise.race([
+            chainDone,
+            new Promise<'wake'>((resolve) => {
+              wake = () => resolve('wake');
+            }),
+          ]);
+          if (winner === 'chain') {
+            wake = null;
+            break;
+          }
+        }
         yield* drain();
         if (!deps.signal?.aborted) {
           yield finalAudioEvent();
