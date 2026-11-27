@@ -65,4 +65,12 @@ describe('usePetFaceAway（背对剧本）', () => {
     });
     expect(result.current).toBe(false);
   });
+
+  it('持续打字期间保持面向用户', () => {
+    const { result } = renderHook(() => usePetFaceAway('idle', true));
+    act(() => {
+      vi.advanceTimersByTime(PET_AWAY_AFTER_MS * 3);
+    });
+    expect(result.current).toBe(false);
+  });
 });
