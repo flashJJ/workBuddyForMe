@@ -46,12 +46,12 @@
 
 ## M3 自传体记忆
 
-- [ ] `packages/core/src/self/self-extract.ts`：提示词（5 条红线）、JSON 解析、T0/T1 分级
-- [ ] 回合后旁路接线：沿用 `memory/turn-memory.ts` 的 done 后任务，独立失败
-- [ ] 每回合 ≤3 条、subjectKey 去重/取代、7 天候选归档（复用手动/定时任务）
-- [ ] 审计：`memory.extract` / `memory.extract_failed` / `memory.supersede`
-- [ ] 测试：第一人称、拒绝用户事实、分级、去重、上限
-- [ ] 验收：脚本对话 10 轮，自传记忆全部以「我」为主语
+- [x] `packages/core/src/self/self-extract.ts`：提示词（5 条红线）、JSON 解析、T0/T1 分级
+- [x] 回合后旁路接线：沿用 `memory/turn-memory.ts` 的 done 后任务，独立失败
+- [x] 每回合 ≤3 条、subjectKey 去重/取代、7 天候选归档（抽取前自愈，不新增定时任务）
+- [x] 审计：`memory.extract` / `memory.extract_failed` / `memory.supersede` / `memory.archive` / `desire.create`
+- [x] 测试：第一人称、拒绝用户事实、分级、去重、上限、连续空结果节流（20 例）
+- [x] 验收：core 374 文件 2168 例全绿；`pnpm typecheck` / 结构 / 行数 / ESLint 通过
 
 ## M4 反思与自学习
 

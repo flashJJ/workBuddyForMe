@@ -9,10 +9,14 @@ import type { SessionLogService } from '../../session-log/session-log-service';
 import type { ResolvedChatTarget } from '../context/model-resolver';
 import { runPostTurnCompaction } from '../context/turn-context';
 import { runPostTurnMemory } from '../../memory/turn-memory';
+import { runPostTurnSelfMemory } from '../../self/self-post-turn';
+import type { ServiceDeps } from '../../services/base/deps';
 
 /** v0.5：回合成功后的后台任务统一入口——递归摘要压缩 + 长期记忆提取/衰减，均失败静默。 */
 
 export interface PostTurnJobsParams {
+  /** v5.8：自我体系沿用同一依赖（数据库/密钥），不额外构造服务 */
+  deps: ServiceDeps;
   conversations: ConversationService;
   attachments: AttachmentService;
   conversation: Conversation;
@@ -107,6 +111,23 @@ export async function runPostTurnJobs(params: PostTurnJobsParams): Promise<void>
       conversationId: params.conversation.id,
       assistantId: params.assistant.id,
       sourceMessageId: params.sourceMessageId,
+      signal: params.signal,
+      traceParent: params.traceParent,
+    });
+    // v5.8：自我记忆跟在操作者记忆之后，独立失败；只取 user/assistant 消息
+    const recent = params.conversations
+      .recentMessages(params.conversation.id, 6)
+      .filter((message) => message.role === 'user' || message.role === 'assistant')
+      .map((message) => ({
+        id: message.id,
+        role: message.role as 'user' | 'assistant',
+        content: message.content,
+      }));
+    await runPostTurnSelfMemory(params.deps, {
+      target: params.target,
+      conversationId: params.conversation.id,
+      sourceMessageId: params.sourceMessageId,
+      messages: recent,
       signal: params.signal,
       traceParent: params.traceParent,
     });
