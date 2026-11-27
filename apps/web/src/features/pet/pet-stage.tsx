@@ -48,6 +48,7 @@ import { usePetFaceAway } from './stage/use-pet-face-away';
 import { usePetPointerGaze } from './stage/use-pet-pointer-gaze';
 import { usePetCompanion } from './stage/companion';
 import { usePetPropDebug } from './stage/debug/use-pet-prop-debug';
+import { usePetStageRuntime, usePetComfort } from './stage/presence';
 
 interface Props {
   modelId: string;
@@ -86,6 +87,8 @@ export function PetStage({
   const chibi = useAvatarChibi();
   // 主窗保存设置后立即拉取新值：勿扰/互动短句等开关不再需要重开桌宠才生效
   useSettingsSync();
+  const comfort = usePetComfort();
+  const quiet = comfort.quiet;
   const bridge = getPetBridge(); usePetBackgroundHit(bridge);
   const controllerRef = React.useRef<Live2dController | null>(null); usePetPropDebug(controllerRef);
   // v3.0 P0：帧率档位 + 模型命中轮廓上报；P1：10min 无交互入睡
@@ -105,7 +108,7 @@ export function PetStage({
   React.useEffect(() => () => { if (lineTimerRef.current) clearTimeout(lineTimerRef.current); }, []);
 
   // 互动短句开关（缺省开）；关闭后摸头只保留弹性/表情，久别不迎接
-  const linesEnabled = settings?.interactionLinesEnabled !== false;
+  const linesEnabled = settings?.interactionLinesEnabled !== false && !quiet;
   const emotionEnabled = settings?.emotionEnabled !== false;
   // v2.2 勿扰时段（缺省开、23:00–06:00）；关闭后任何时段都可交互
   const dndEnabled = settings?.doNotDisturbEnabled !== false;
@@ -164,6 +167,14 @@ export function PetStage({
   }, [work.snapshot, work.connected, workEnabled]);
   useWorkAlerts(work.snapshot, settings);
   const workVisible = isWorkBubbleVisible(workView, workMode, workEnabled, workConnected);
+  // v5.6：在场/舒适/首次互动运行时；working 由工作信号 + 主进程活动派生
+  const { presenceState, reportFirstTouch } = usePetStageRuntime({
+    workState: workView.base,
+    canPlay: voiceState === 'idle' && !sleeping && !inDnd,
+    quiet,
+    isScriptPlaying: () => script.isPlaying(),
+    controllerRef,
+  });
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';
   const markActivity = usePetProactivePlayback({
@@ -185,6 +196,7 @@ export function PetStage({
   const resolveAndDispatch = React.useCallback(
     (event: InteractionEvent) => {
       markActivity();
+      if (event.kind === 'touch') reportFirstTouch();
       const ctx = {
         hour: new Date().getHours(),
         capabilities: {
@@ -243,6 +255,7 @@ export function PetStage({
       faceAway,
       linesEnabled,
       markActivity,
+      reportFirstTouch,
     ],
   );
 
@@ -261,7 +274,7 @@ export function PetStage({
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
   usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled });
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-transparent">
+    <div className="relative h-screen w-screen overflow-hidden bg-transparent" data-presence={presenceState}>
       <div className="absolute inset-0"><PetBackground />
         <AvatarCanvasRouter
           modelId={modelId}
@@ -284,15 +297,17 @@ export function PetStage({
       <PetFrameOverlay />
       <PetHitBody bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} />
       <PetHitHead bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} focusPath={workView.primary?.deepLink} />
-      <PetWorkBubble
-        view={workView}
-        mode={workMode}
-        enabled={workEnabled}
-        connected={workConnected}
-        reduceMotion={settings?.workReduceMotion === true}
-      />
-      {/* 字幕气泡：本地短句（摸头/久别）优先于语音中继字幕 */}
-      <PetSubtitleBubble text={line || subtitle} voiceState={voiceState} shifted={workVisible} />
+      {!quiet && (
+        <PetWorkBubble
+          view={workView}
+          mode={workMode}
+          enabled={workEnabled}
+          connected={workConnected}
+          reduceMotion={settings?.workReduceMotion === true}
+        />
+      )}
+      {/* 字幕气泡：本地短句（摸头/久别）优先于语音中继字幕；安静模式隐藏 */}
+      <PetSubtitleBubble text={quiet ? '' : line || subtitle} voiceState={voiceState} shifted={workVisible} />
       <PetMotionMenu controllerRef={controllerRef} onRectChange={onMotionMenuRect} />{process.env.NEXT_PUBLIC_WBFM_MOTION_PREVIEW === '1' && <MotionPreviewOverlay controllerRef={controllerRef} />}
       {PET_SCRIPT_ENABLED && <ScriptDebugPanel onRectChange={onScriptPanelRect} onGenerate={generated.generate} generating={generated.loading} generationMessage={generated.message} usage={generated.usage} story={generated.story} schedule={generated.schedule} onToggleSchedule={generated.toggleSchedule} />}
     </div>

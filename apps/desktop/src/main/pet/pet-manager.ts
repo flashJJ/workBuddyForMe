@@ -12,10 +12,7 @@ import {
 } from '@wbfm/shared/pet';
 import { PetClickThroughController } from './pet-penetration';
 import { loadPetState, savePetState, type PetState } from './pet-state';
-import {
-  createPetWindow,
-  type CursorPoint,
-} from './pet-window';
+import { createPetWindow, type CursorPoint } from './pet-window';
 import { PetDragController } from './pet-drag-controller';
 import { PetThrowController } from './pet-throw-controller';
 import { PetSitController } from '../pet-sit/pet-sit-controller';
@@ -23,7 +20,14 @@ import { PetHoverPoller } from './pet-hover-poller';
 import { PetCompanionSettingsStore, showDefaultPetContextMenu } from './pet-menu';
 import { registerPetIpc, type IpcMainLike } from './pet-ipc';
 import type { PetManagerDeps, PetWindowLike } from './pet-types';
-import { PERFORMANCE_CHANNEL, DEFAULT_MODEL, MODEL_CHANGED_CHANNEL, QUICK_ACTION_CHANNEL } from './pet-constants';
+import {
+  PERFORMANCE_CHANNEL,
+  DEFAULT_MODEL,
+  MODEL_CHANGED_CHANNEL,
+  QUICK_ACTION_CHANNEL,
+} from './pet-constants';
+import { PetRuntime } from './presence';
+import { markPetFirstRunClosedByUser } from './presence';
 import { requestPetChat } from './chat';
 import { PetModelSwitcher } from './switch/pet-model-switch';
 import { createPetMotionControllers } from './motion/pet-motion';
@@ -52,6 +56,8 @@ export class PetManager {
   private readonly modelSwitch: PetModelSwitcher;
   /** 右键菜单勾选态：由桌宠窗上报 */
   private readonly companion = new PetCompanionSettingsStore();
+  /** v5.6：在场/隐私/舒适运行时（presence 默认关闭，由渲染层上报后启动） */
+  private readonly runtime: PetRuntime;
 
   constructor(private readonly deps: PetManagerDeps) {
     this.state = loadPetState(deps.userDataDir);
@@ -73,6 +79,19 @@ export class PetManager {
     this.drag = motion.drag;
     this.thrower = motion.thrower;
     this.sit = motion.sit;
+    this.runtime = new PetRuntime({
+      userDataDir: deps.userDataDir,
+      getWindow: () => this.win,
+      getMainWindow: () => deps.getMainWindow(),
+      isOpen: () => this.isOpen(),
+      getCursor: () => this.readCursor(),
+      getIdleSeconds: deps.getIdleSeconds,
+      isLocked: deps.isLocked,
+      now: deps.now,
+      setInterval: deps.setInterval,
+      clearInterval: deps.clearInterval,
+      getWorkArea: deps.getWorkArea,
+    });
   }
 
   isOpen(): boolean { return Boolean(this.win && !this.win.isDestroyed()); }
@@ -168,10 +187,12 @@ export class PetManager {
     });
     win.on('closed', () => this.handleClosed(win));
     this.hoverPoller.start(win);
+    this.runtime.onWindowAttached(win);
   }
 
   /** 用户/UI 关闭：持久化位置后关窗；'closed' 事件里回收并唤回主窗 */
   async close(reason: PetCloseReason = 'user'): Promise<void> {
+    if (reason === 'user') markPetFirstRunClosedByUser(this.deps.userDataDir);
     const win = this.win;
     if (!win || win.isDestroyed()) {
       this.resetAfterClose();
@@ -185,6 +206,12 @@ export class PetManager {
 
   /** 桌宠命中盒悬停结果 → 滞回控制器（高频，内部状态去重；取消穿透后不再翻转） */
   reportHover(hovering: boolean): void { if (this.state.clickThrough) this.controller?.update(hovering); }
+
+  /** v5.6：在场/隐私/首次互动/舒适参数统一交给 PetRuntime（净化在其内部完成） */
+  reportPresenceConfig(raw: unknown): void { this.runtime.reportPresenceConfig(raw); }
+  reportPrivacy(raw: unknown): void { this.runtime.reportPrivacy(raw); }
+  reportFirstInteraction(raw: unknown): void { this.runtime.reportFirstInteraction(raw); }
+  reportComfort(raw: unknown): void { this.runtime.reportComfort(raw); }
 
   /** 渲染层右键：发送方校验后弹菜单；弹前强制可交互（穿透态菜单收不到点击） */
   requestMenu(): void {
@@ -246,6 +273,10 @@ export class PetManager {
         endDrag: () => this.drag.end(this.win),
         requestMenu: () => this.requestMenu(),
         reportCompanionSettings: (raw) => this.companion.update(raw),
+        reportPresenceConfig: (raw) => this.reportPresenceConfig(raw),
+        reportPrivacy: (raw) => this.reportPrivacy(raw),
+        reportFirstInteraction: (raw) => this.reportFirstInteraction(raw),
+        reportComfort: (raw) => this.reportComfort(raw),
         relayPerformance: (raw) => this.relayPerformance(raw),
         confirmModel: (modelId) => this.confirmModel(modelId),
       },
@@ -262,8 +293,10 @@ export class PetManager {
     show(win, {
       isClickThrough: this.state.clickThrough,
       companion: this.companion.get(),
+      presencePaused: this.runtime.isPresencePaused(),
       focusMain: (path) => this.focusMain(path),
       toggleClickThrough: () => this.setClickThrough(!this.state.clickThrough),
+      togglePresencePause: () => this.runtime.togglePresencePause(),
       quickAction: (action: PetQuickAction) => win.webContents.send(QUICK_ACTION_CHANNEL, action),
       requestChat: (key) => requestPetChat(key, () => this.focusMain('/chat'), () => this.deps.getMainWindow()),
       hide: () => void this.close(),
@@ -288,6 +321,7 @@ export class PetManager {
 
   private resetAfterClose(reason: PetCloseReason | null = null): void {
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
+    this.runtime.reset();
     this.hoverPoller.stop();
     this.thrower.stop();
     this.sit.stop();

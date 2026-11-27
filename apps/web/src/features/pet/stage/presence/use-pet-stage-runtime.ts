@@ -1,0 +1,46 @@
+'use client';
+
+import * as React from 'react';
+import type { PetWorkBase } from '@wbfm/shared';
+import type { PetPresenceState } from '@wbfm/shared/pet';
+import { getPetBridge } from '../../pet-bridge';
+import { usePetPresence } from './use-pet-presence';
+
+export interface PetStageRuntime {
+  presenceState: PetPresenceState;
+  quiet: boolean;
+  /** 首次摸头只上报一次；主进程落 pet-first-run.json */
+  reportFirstTouch: () => void;
+}
+
+/** v5.6：把在场/首次互动从 PetStage 编排中抽出，减少舞台组件体积 */
+export function usePetStageRuntime(options: {
+  workState: PetWorkBase;
+  canPlay: boolean;
+  quiet: boolean;
+  isScriptPlaying?: () => boolean;
+  controllerRef: React.RefObject<unknown>;
+}): PetStageRuntime {
+  const playBehavior = React.useCallback(
+    (id: string) => {
+      const controller = options.controllerRef.current as {
+        playBehavior?: (behavior: string) => boolean;
+      } | null;
+      controller?.playBehavior?.(id);
+    },
+    [options.controllerRef],
+  );
+  const presenceState = usePetPresence({
+    workState: options.workState,
+    canPlay: options.canPlay,
+    isScriptPlaying: options.isScriptPlaying,
+    playBehavior,
+  });
+  const fired = React.useRef(false);
+  const reportFirstTouch = React.useCallback(() => {
+    if (fired.current) return;
+    fired.current = true;
+    getPetBridge()?.reportFirstInteraction('touch');
+  }, []);
+  return { presenceState, quiet: options.quiet, reportFirstTouch };
+}

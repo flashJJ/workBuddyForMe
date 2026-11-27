@@ -124,6 +124,15 @@ const pet: WbfmPetBridge = {
   dragEnd: () => ipcRenderer.send('pet:drag-end'),
   showMenu: () => ipcRenderer.send('pet:show-menu'),
   reportCompanionSettings: (settings) => ipcRenderer.send('pet:companion-settings', settings),
+  onPresence: (cb) =>
+    subscribe('pet:presence', (payload) => cb(payload as Parameters<typeof cb>[0])),
+  reportPresenceConfig: (settings) => ipcRenderer.send('pet:presence-config', settings),
+  reportPrivacy: (mode) => ipcRenderer.send('pet:privacy', mode),
+  reportFirstInteraction: (kind) =>
+    ipcRenderer.send('pet:first-interaction', { at: Date.now(), kind }),
+  onFirstInteraction: (cb) =>
+    subscribe('pet:first-interaction', (payload) => cb(payload as Parameters<typeof cb>[0])),
+  reportComfort: (settings) => ipcRenderer.send('pet:comfort', settings),
   relayPerformance: (event) => ipcRenderer.send('pet:relay', event),
   onModelChange: (cb) => subscribe('pet:model-changed', (payload) => cb(String(payload))),
   confirmModel: (modelId) => ipcRenderer.send('pet:model-applied', modelId),

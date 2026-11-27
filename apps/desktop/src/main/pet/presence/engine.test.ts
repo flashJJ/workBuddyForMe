@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import type { PetActivitySample } from '@wbfm/shared/pet';
+import {
+  PetPresenceEngine,
+  PRESENCE_AWAY_AFTER_MS,
+  PRESENCE_IDLE_AFTER_MS,
+  rawPresenceState,
+} from './engine';
+
+function sample(overrides: Partial<PetActivitySample> = {}): PetActivitySample {
+  return {
+    at: 0,
+    mousePxPerSec: 0,
+    idleSeconds: 0,
+    locked: false,
+    ...overrides,
+  };
+}
+
+describe('rawPresenceState（v5.6 在场阈值）', () => {
+  it('active / idle / away 按灵敏度分档', () => {
+    expect(rawPresenceState(sample({ idleSeconds: 0 }), 'balanced')).toBe('active');
+    expect(rawPresenceState(sample({ idleSeconds: PRESENCE_IDLE_AFTER_MS / 1000 }), 'balanced')).toBe('idle');
+    expect(rawPresenceState(sample({ idleSeconds: PRESENCE_AWAY_AFTER_MS / 1000 }), 'balanced')).toBe('away');
+    expect(rawPresenceState(sample({ idleSeconds: 30 }), 'high')).toBe('idle');
+    expect(rawPresenceState(sample({ idleSeconds: 30 }), 'low')).toBe('active');
+  });
+
+  it('锁屏直接 away', () => {
+    expect(rawPresenceState(sample({ locked: true, idleSeconds: 0 }), 'balanced')).toBe('away');
+  });
+});
+
+describe('PetPresenceEngine（v5.6 滞回）', () => {
+  it('away → active 需 5s 滞回；active → idle 需 15s 滞回', () => {
+    const engine = new PetPresenceEngine(() => 0);
+    const active = sample({ at: 0, mousePxPerSec: 120 });
+    expect(engine.update(active, 'balanced')).toBeNull();
+    const activated = engine.update({ ...active, at: 5_000 }, 'balanced');
+    expect(activated).toMatchObject({ state: 'active', since: 5_000 });
+    expect(activated!.intensity).toBeGreaterThan(0);
+
+    const idle = sample({ at: 6_000, idleSeconds: 60 });
+    expect(engine.update(idle, 'balanced')).toBeNull();
+    expect(engine.update({ ...idle, at: 20_999 }, 'balanced')).toBeNull();
+    const idled = engine.update({ ...idle, at: 21_000 }, 'balanced');
+    expect(idled).toMatchObject({ state: 'idle', since: 21_000 });
+  });
+
+  it('idle → away 需 5s 滞回；reset 回到 away', () => {
+    const engine = new PetPresenceEngine(() => 0);
+    const idle = sample({ at: 0, idleSeconds: 60 });
+    engine.update(idle, 'balanced');
+    engine.update({ ...idle, at: 15_000 }, 'balanced');
+
+    const away = sample({ at: 16_000, idleSeconds: 120 });
+    expect(engine.update(away, 'balanced')).toBeNull();
+    const awayEvent = engine.update({ ...away, at: 21_000 }, 'balanced');
+    expect(awayEvent).toMatchObject({ state: 'away', since: 21_000 });
+
+    engine.reset(30_000);
+    expect(engine.current()).toMatchObject({ state: 'away', since: 30_000 });
+  });
+
+  it('同态样本不重复发事件，pending 会被新目标态覆盖', () => {
+    const engine = new PetPresenceEngine(() => 0);
+    const active = sample({ at: 0 });
+    engine.update(active, 'balanced');
+    // 中途回到 idle，active pending 被覆盖
+    engine.update(sample({ at: 1_000, idleSeconds: 60 }), 'balanced');
+    expect(engine.update(sample({ at: 7_000, idleSeconds: 0 }), 'balanced')).toBeNull();
+    const event = engine.update(sample({ at: 12_000, idleSeconds: 0 }), 'balanced');
+    expect(event?.state).toBe('active');
+    expect(engine.update(sample({ at: 13_000, idleSeconds: 0 }), 'balanced')).toBeNull();
+  });
+});

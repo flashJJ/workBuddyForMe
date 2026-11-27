@@ -6,6 +6,11 @@ import {
   MOTION_ROTATION_SECONDS_MIN,
 } from '../../constants/index';
 import { DEFAULT_EDGE_VOICE } from './voice/edge';
+import {
+  PET_VOICE_SETTINGS_DEFAULTS,
+  PET_VOICE_SETTINGS_REQUIRED,
+  petVoiceSettingsShape,
+} from './voice/pet';
 
 /**
  * v1.0 语音/形象/桌宠契约（zod）。
@@ -92,6 +97,7 @@ export const voiceSettingsUpdateSchema = z
     /** 桌宠默认鼠标穿透 */
     petClickThrough: z.boolean().optional(),
     petSize: z.enum(['sm', 'md', 'lg']).optional(),
+    ...petVoiceSettingsShape,
     /** v3.0 P4：Q 版（头身比放大 + 腿缩短；仅 VRM） */
     avatarChibi: z.boolean().optional(),
     /** AI 主动说话（P1） */
@@ -141,6 +147,7 @@ export const voiceSettingsSchema = voiceSettingsUpdateSchema.required({
   petEnabled: true,
   petClickThrough: true,
   petSize: true,
+  ...PET_VOICE_SETTINGS_REQUIRED,
   avatarChibi: true,
   proactiveEnabled: true,
   proactiveIdleSeconds: true,
@@ -201,6 +208,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   petEnabled: false,
   petClickThrough: false,
   petSize: 'md',
+  ...PET_VOICE_SETTINGS_DEFAULTS,
   avatarChibi: false,
   proactiveEnabled: false,
   proactiveIdleSeconds: 300,
