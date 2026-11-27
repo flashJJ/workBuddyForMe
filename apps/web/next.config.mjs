@@ -42,8 +42,9 @@ const nextConfig = {
     authInterrupts: true,
     // Windows 页面文件有限时降低构建 worker 并发，避免 spawn UNKNOWN / OOM
     cpus: 2,
-    // 本项目路由/共享模块多，dev 期 webpack 缓存会持续膨胀（实测可达数 GB）；
-    // 该开关用更保守的缓存策略换取更低内存，仅影响 dev，不影响产物。
+    // 本项目路由/共享模块多，webpack 缓存会持续膨胀（实测可达数 GB）；
+    // 该开关用更保守的缓存策略换取更低内存，仅影响 webpack 流水线；
+    // dev 已默认切 Turbopack（WBFM_DEV_BUNDLER=webpack 可回退），主要作用于生产构建。
     webpackMemoryOptimizations: true,
   },
   // Next 15：服务端原生/带二进制资源/自带 worker 的包保持外部 require，
