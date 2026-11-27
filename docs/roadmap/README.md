@@ -27,7 +27,7 @@
 - 最新发布：v5.5.0「信得过」（2026-11-27，tag `v5.5.0`，只推工蜂、不构建安装包）。
 - 当前版本：v5.5「信得过」（✅ 已发布，2026-11-27）——对话内确认、变更可追溯、T2 扩展、冲突链与评测报表；方案见 [docs/plan/v5.5](../plan/v5.5/README.md)，来源方案见 [scheduled/v5.5-13](./scheduled/v5.5-13-memory-trust-and-explainability.md)。
 - 开发中：v5.6「在身边」（代码完成，M6 E2E/4h 与发布待执行）——在场基线、首启 60 秒、工作态身体化与舒适控制；方案见 [docs/plan/v5.6](../plan/v5.6/README.md)，总结见 [version-summary](../plan/v5.6/version-summary.md)，来源方案见 [scheduled/v5.6-14](./scheduled/v5.6-14-pet-presence.md)。
-- 开发中：v5.7「被看见」——键入增强 spike、Pet MCP 与 OBS 透明只读源；方案见 [docs/plan/v5.7](../plan/v5.7/README.md)，来源同上。
+- 开发中：v5.7「被看见」（M7–M9 代码完成，M10 人工验收/发布待执行）——键入增强 spike、Pet MCP 与 OBS 透明只读源；方案见 [docs/plan/v5.7](../plan/v5.7/README.md)，来源同上。
 - 数据库：`LATEST_SCHEMA_VERSION = 60`（v5.5 零迁移）；旧库直接使用，旧备份恢复行为不变。
 - 发布节奏：v4.24 起小版本密集发布，安装包只在里程碑大版本归档，普通小版本只推工蜂。
 
@@ -127,7 +127,7 @@
 | v5.4 | 记得准：规则与证据、任务级记忆评测、工作区收口 | ✅ 已发布 | 2026-11-26 | [选题](../plan/v5.4/README.md) · [规格](../plan/v5.4/spec.md) · [契约](../plan/v5.4/contracts.md) · [任务](../plan/v5.4/tasks.md) · [总结](../plan/v5.4/version-summary.md) | [发行说明](./v5.4.0-release-notes.md) | [博客](../../blog/v5.4/) | `v5.4.0` |
 | v5.5 | 信得过：对话内确认、变更可追溯、T2 扩展与冲突链 | ✅ 已发布 | 2026-11-27 | [选题](../plan/v5.5/README.md) · [规格](../plan/v5.5/spec.md) · [契约](../plan/v5.5/contracts.md) · [任务](../plan/v5.5/tasks.md) · [总结](../plan/v5.5/version-summary.md) | [发行说明](./v5.5.0-release-notes.md) | [博客](../../blog/v5.5/) | `v5.5.0` |
 | v5.6 | 在身边：在场基线、首启 60 秒、工作态身体化与舒适控制 | 代码完成 | 2026-11-27 | [选题](../plan/v5.6/README.md) · [规格](../plan/v5.6/spec.md) · [契约](../plan/v5.6/contracts.md) · [任务](../plan/v5.6/tasks.md) · [总结](../plan/v5.6/version-summary.md) | — | — | — |
-| v5.7 | 被看见：键入增强 spike、Pet MCP 与 OBS 透明源 | 开发中 | 2026-11-27 | [选题](../plan/v5.7/README.md) · [规格](../plan/v5.7/spec.md) · [契约](../plan/v5.7/contracts.md) · [任务](../plan/v5.7/tasks.md) | — | — | — |
+| v5.7 | 被看见：键入增强 spike、Pet MCP 与 OBS 透明源 | 代码完成 | 2026-11-27 | [选题](../plan/v5.7/README.md) · [规格](../plan/v5.7/spec.md) · [契约](../plan/v5.7/contracts.md) · [任务](../plan/v5.7/tasks.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
 
