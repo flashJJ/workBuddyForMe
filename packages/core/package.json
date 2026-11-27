@@ -169,6 +169,12 @@
             "import": "./dist/index.mjs",
             "require": "./dist/index.cjs"
         },
+        "./pet": {
+            "types": "./src/pet/index.ts",
+            "development": "./src/pet/index.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.cjs"
+        },
         "./mcp": {
             "types": "./src/mcp/index.ts",
             "development": "./src/mcp/index.ts",

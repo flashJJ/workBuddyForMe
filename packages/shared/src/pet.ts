@@ -58,6 +58,19 @@ export type {
   PetPresenceState,
   PetPrivacyMode,
 } from './pet/presence';
+export {
+  PET_ENDPOINTS_FILE,
+  PET_ENDPOINT_TOKEN_BYTES,
+  PET_ENDPOINT_TOKEN_MIN_LENGTH,
+  createDefaultPetEndpoints,
+  isValidPetEndpointToken,
+  sanitizePetEndpointsState,
+} from './pet/endpoints';
+export type {
+  PetEndpointToken,
+  PetEndpointsState,
+  PetObsEndpoint,
+} from './pet/endpoints';
 
 /** 桌宠共享类型与 IPC 上限（v5.6 抽到 pet/types.ts，避免 bridge 反向导入 barrel） */
 import {

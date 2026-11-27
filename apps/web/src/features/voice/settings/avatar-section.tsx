@@ -20,6 +20,7 @@ import type { VrmAvatarListResponse } from '@wbfm/shared/schemas';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { AvatarVoicePreview } from './avatar-voice-preview';
 import { PetPresenceSettings } from './pet/presence-settings';
+import { PetEndpointSettings } from './pet/pet-endpoint-settings';
 
 interface Props {
   settings: VoiceSettings;
@@ -249,6 +250,7 @@ export function AvatarSection({ settings, ttsReady, onPatch }: Props) {
             <p className="text-xs text-muted-foreground">{t('voice.avatar.petSizeHint')}</p>
           </div>
           <PetPresenceSettings settings={settings} onPatch={onPatch} />
+          <PetEndpointSettings />
         </div>
       )}
     </div>
