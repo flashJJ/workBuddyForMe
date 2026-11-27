@@ -61,7 +61,7 @@
 | [v5.3](./v5.3/) | **会记事**（受控自由记忆工作区，已发布）· [选题](./v5.3/README.md) · [规格](./v5.3/spec.md) · [契约](./v5.3/contracts.md) · [任务](./v5.3/tasks.md) · [总结](./v5.3/version-summary.md) |
 | [v5.4](./v5.4/) | **记得准**（规则与证据、任务级记忆评测、工作区收口，已发布）· [选题](./v5.4/README.md) · [规格](./v5.4/spec.md) · [契约](./v5.4/contracts.md) · [任务](./v5.4/tasks.md) · [总结](./v5.4/version-summary.md) |
 | [v5.5](./v5.5/) | **信得过**（对话内确认、变更追溯、T2 扩展与冲突链，已发布）· [选题](./v5.5/README.md) · [规格](./v5.5/spec.md) · [契约](./v5.5/contracts.md) · [任务](./v5.5/tasks.md) · [总结](./v5.5/version-summary.md) |
-| [v5.6](./v5.6/) | **在身边**（在场基线、首启 60 秒、工作态身体化、舒适控制；规划中）· [选题](./v5.6/README.md) · [规格](./v5.6/spec.md) · [契约](./v5.6/contracts.md) · [任务](./v5.6/tasks.md) |
+| [v5.6](./v5.6/) | **在身边**（在场基线、首启 60 秒、工作态身体化、舒适控制；代码完成，待发布）· [选题](./v5.6/README.md) · [规格](./v5.6/spec.md) · [契约](./v5.6/contracts.md) · [任务](./v5.6/tasks.md) · [总结](./v5.6/version-summary.md) |
 
 ## 跨版本专题
 
