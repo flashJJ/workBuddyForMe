@@ -23,6 +23,8 @@ import { resolveUnlockedNickname } from '../persona-prompt';
 import { buildPlanPromptBlock } from '../../../work-plan/plan-prompt';
 import { buildCheckpointPromptBlock } from '../../../work-plan/task-checkpoint';
 import { displayLevelOf, type EmotionService } from '../../../emotion/index';
+import { createSettingsService } from '../../../services/settings/settings-service';
+import { buildSelfBlock } from '../../../self/self-prompt';
 
 /** 情绪状态快照（EmotionState 未从 emotion barrel 导出，用服务读侧签名推导） */
 type EmotionStateSnapshot = ReturnType<EmotionService['view']>;
@@ -55,6 +57,8 @@ export interface AssembledPromptBlocks {
   combinedBlock: string | null;
   lean: boolean;
   effectiveAssistant: Assistant;
+  /** v5.8：她的自我块（全局追加之后、意图倾向之前） */
+  selfBlock: string | null;
   card: ParsedCharacterCard | null;
   cardNickname: string | null;
 }
@@ -135,12 +139,20 @@ export function assemblePromptBlocks(
         )
       : null;
 
+  // v5.8：她的自我——助手记忆关闭或全局自我开关关闭时不注入
+  const appSettings = createSettingsService(deps).get();
+  const selfBlock =
+    assistant.memoryEnabled && appSettings.selfMemoryEnabled !== false
+      ? buildSelfBlock(deps, { contextWindow, settings: appSettings })
+      : null;
+
   return {
     memoryBlock,
     constraintBlock,
     rulesBlock,
     workspaceBlock,
     factsBlock,
+    selfBlock,
     planBlock,
     skillBlock,
     combinedBlock,

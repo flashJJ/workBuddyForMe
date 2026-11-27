@@ -128,5 +128,16 @@ export function createSelfStrategyRepository(db: DatabaseInstance) {
       this.update(String(row.id), { status: 'retired' });
       return this.findById(String(row.id));
     },
+
+    /** 重置：退役该形象的全部策略 */
+    retireAll(selfKey: string): number {
+      return db
+        .prepare(
+          `UPDATE avatar_self_strategies
+              SET status = 'retired', updated_at = ?
+            WHERE self_key = ? AND status = 'active'`,
+        )
+        .run(nowIso(), selfKey).changes;
+    },
   };
 }

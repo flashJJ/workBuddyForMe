@@ -217,6 +217,7 @@ export async function* prepareTurnContext(
     emotionBlock,
     card: blocks.card,
     globalAppendPrompt,
+    selfBlock: blocks.selfBlock,
     cardNickname: blocks.cardNickname,
   });
   const { outgoing, budgetStats } = assembled;
