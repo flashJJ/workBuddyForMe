@@ -141,10 +141,10 @@
 
 ## M10 收口
 
-- [ ] `pnpm check` 全绿
-- [ ] 定向单测全绿
-- [ ] `docs/plan/v5.7/version-summary.md`
-- [ ] `docs/roadmap/v5.7.0-release-notes.md`
+- [x] `pnpm check` 全绿
+- [x] 定向单测全绿
+- [x] `docs/plan/v5.7/version-summary.md`
+- [x] `docs/roadmap/v5.7.0-release-notes.md`
 - [ ] `blog/v5.7/`（按 tech-blog-polish 规范）
-- [ ] 更新 `docs/roadmap/README.md`、`docs/plan/README.md`
+- [x] 更新 `docs/roadmap/README.md`、`docs/plan/README.md`
 - [ ] 4h 长跑 / 安装包（留给发布步骤）
