@@ -129,6 +129,48 @@ export function filterEventsFiles(
   }
 
   filterWorkspaceFile(files, manifest, since);
+  filterSelfFile(files, manifest, since);
+}
+
+interface SelfBackupRows {
+  selves?: Array<{ updatedAt?: string }>;
+  memories?: Array<{ createdAt?: string }>;
+  desires?: Array<{ createdAt?: string }>;
+  reflections?: Array<{ createdAt?: string }>;
+  strategies?: Array<{ createdAt?: string }>;
+  dates?: Array<{ createdAt?: string }>;
+}
+
+/** v5.11：自我轨按档案 updatedAt / 其余 createdAt 过滤，并重算计数 */
+function filterSelfFile(
+  files: Record<string, string>,
+  manifest: EventsManifest,
+  since: string,
+): void {
+  const raw = files['self.json'];
+  if (!raw) return;
+  try {
+    const parsed = JSON.parse(raw) as SelfBackupRows;
+    const selves = (parsed.selves ?? []).filter((row) => isAfter(row.updatedAt, since));
+    const memories = (parsed.memories ?? []).filter((row) => isAfter(row.createdAt, since));
+    const desires = (parsed.desires ?? []).filter((row) => isAfter(row.createdAt, since));
+    const reflections = (parsed.reflections ?? []).filter((row) => isAfter(row.createdAt, since));
+    const strategies = (parsed.strategies ?? []).filter((row) => isAfter(row.createdAt, since));
+    const dates = (parsed.dates ?? []).filter((row) => isAfter(row.createdAt, since));
+    files['self.json'] = JSON.stringify(
+      { selves, memories, desires, reflections, strategies, dates },
+      null,
+      2,
+    );
+    manifest.selfProfileCount = selves.length;
+    manifest.selfMemoryCount = memories.length;
+    manifest.selfDesireCount = desires.length;
+    manifest.selfReflectionCount = reflections.length;
+    manifest.selfStrategyCount = strategies.length;
+    manifest.selfDateCount = dates.length;
+  } catch {
+    /* 保留原负载 */
+  }
 }
 
 interface WorkspaceBackupRows {
@@ -184,7 +226,13 @@ export function eventsTotal(manifest: EventsManifest): number {
     (manifest.memoryCount ?? 0) +
     (manifest.meetingConclusionCount ?? 0) +
     (manifest.meetingActionItemCount ?? 0) +
-    (manifest.workspaceFileCount ?? 0)
+    (manifest.workspaceFileCount ?? 0) +
+    (manifest.selfProfileCount ?? 0) +
+    (manifest.selfMemoryCount ?? 0) +
+    (manifest.selfDesireCount ?? 0) +
+    (manifest.selfReflectionCount ?? 0) +
+    (manifest.selfStrategyCount ?? 0) +
+    (manifest.selfDateCount ?? 0)
   );
 }
 

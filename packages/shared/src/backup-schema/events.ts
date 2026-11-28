@@ -31,6 +31,13 @@ export const eventsTrackManifestSchema = z.object({
   workspaceFileCount: z.number().int().min(0).optional(),
   workspaceRevisionCount: z.number().int().min(0).optional(),
   workspaceBytes: z.number().int().min(0).optional(),
+  /** v5.11：她的自我（self.json；v5.10 及更早归档缺省 0） */
+  selfProfileCount: z.number().int().min(0).optional(),
+  selfMemoryCount: z.number().int().min(0).optional(),
+  selfDesireCount: z.number().int().min(0).optional(),
+  selfReflectionCount: z.number().int().min(0).optional(),
+  selfStrategyCount: z.number().int().min(0).optional(),
+  selfDateCount: z.number().int().min(0).optional(),
 });
 
 export type EventsTrackManifest = z.infer<typeof eventsTrackManifestSchema>;

@@ -24,27 +24,18 @@ import {
 import { emptyCounts, type BackupRestoreResult } from '../export-types';
 import { restoreEmotionStates, readEmotionTrackPayload } from './tracks/restore-emotion';
 import { restoreEventsTrack, readEventsTrackPayload } from './tracks/restore-events';
-import { readV19TrackPayloads, restoreV19TrackData, v19TrackTotal } from './tracks/restore-meetings';
+import { restoreV19TrackData, v19TrackTotal } from './tracks/restore-meetings';
+import { restoreProvenance, provenanceTotal } from './tracks/restore-provenance';
+import { restoreRelationshipMilestones } from './tracks/restore-milestones';
+import { restoreModInstalls, restoreVrmAvatars } from './tracks/restore-mod-installs';
+import { nullifyDanglingCardRefs, restoreCharacterCards } from './tracks/restore-cards';
+import { readEventsOptionalPayloads } from './tracks/restore-events-payloads';
 import {
-  readProvenancePayloads,
-  restoreProvenance,
-  provenanceTotal,
-} from './tracks/restore-provenance';
-import {
-  readRelationshipMilestonesPayload,
-  restoreRelationshipMilestones,
-} from './tracks/restore-milestones';
-import {
-  readModInstallsPayload,
-  readVrmAvatarsPayload,
-  restoreModInstalls,
-  restoreVrmAvatars,
-} from './tracks/restore-mod-installs';
-import {
-  nullifyDanglingCardRefs,
-  readCardsTrackPayload,
-  restoreCharacterCards,
-} from './tracks/restore-cards';
+  restoreSelfTrack,
+  restoredSelfKeys,
+  selfTrackImported,
+  selfTrackTotal,
+} from './tracks/self';
 import {
   readAttachmentRefsPayload,
   restoreAttachmentRefs,
@@ -98,34 +89,16 @@ export async function restoreBackup(
     }
   }
 
-  // v1.8：角色卡负载（随 events 轨；v3 旧档无此文件视为空）
-  let cardRows: unknown[] = [];
-  if (tracksToRestore.includes('events') && files.has('characterCards.json')) {
-    cardRows = readCardsTrackPayload(files.get('characterCards.json')!);
-  }
-
-  // v1.9：舞台场景 + 多助手会议/转录（同 events 轨；缺文件视为空，v4 及更早归档兼容）
-  const v19Payloads = tracksToRestore.includes('events')
-    ? readV19TrackPayloads(files)
-    : null;
-  // v2.6：记忆/会议结论/行动项（同 events 轨；旧档缺文件为空数组）
-  const provenancePayloads = tracksToRestore.includes('events') ? readProvenancePayloads(files) : null;
-
-  // v2.0 M2：共同里程碑（同 events 轨；v5 及更早归档缺文件视为空数组）
-  const milestoneEntries =
-    tracksToRestore.includes('events') && files.has('relationshipMilestones.json')
-      ? readRelationshipMilestonesPayload(files.get('relationshipMilestones.json')!)
-      : [];
-
-  // v2.0 M5：mod 安装登记 + VRM 形象引用（同 events 轨；旧档缺文件视为空数组）
-  const modInstallEntries =
-    tracksToRestore.includes('events') && files.has('modInstalls.json')
-      ? readModInstallsPayload(files.get('modInstalls.json')!)
-      : [];
-  const vrmAvatarEntries =
-    tracksToRestore.includes('events') && files.has('vrmAvatars.json')
-      ? readVrmAvatarsPayload(files.get('vrmAvatars.json')!)
-      : [];
+  // v1.8–v5.11：events 轨可选负载（角色卡/舞台会议/来源记忆/里程碑/mod/VRM/自我）；
+  // 旧归档缺文件时对应字段为空，不报错
+  const optional = readEventsOptionalPayloads(files, tracksToRestore.includes('events'));
+  const cardRows = optional.cardRows;
+  const v19Payloads = optional.v19Payloads;
+  const provenancePayloads = optional.provenancePayloads;
+  const milestoneEntries = optional.milestoneEntries;
+  const modInstallEntries = optional.modInstallEntries;
+  const vrmAvatarEntries = optional.vrmAvatarEntries;
+  const selfPayload = optional.selfPayload;
 
   // VRM 引用恢复后在事务外拼 warning（模型文件不在备份中，引用预期悬空）
   let restoredVrmRefs: string[] = [];
@@ -243,6 +216,12 @@ export async function restoreBackup(
       const modInstallCounts = restoreModInstalls(deps.db, modInstallEntries);
       const vrmCounts = restoreVrmAvatars(deps.db, vrmAvatarEntries);
       restoredVrmRefs = vrmCounts.importedRefs;
+      // v5.11：她的自我（无外键依赖；档案按 self_key 幂等，其余保留 id）
+      const selfCounts = selfPayload ? restoreSelfTrack(deps.db, selfPayload) : null;
+      if (selfCounts) {
+        result.imported.events += selfTrackImported(selfCounts);
+        result.skipped.events += selfTrackTotal(selfCounts) - selfTrackImported(selfCounts);
+      }
       const eventsTotal =
         counts.assistants.imported + counts.assistants.skipped +
         counts.schedules.imported + counts.schedules.skipped +
@@ -253,7 +232,8 @@ export async function restoreBackup(
         (provenanceCounts ? provenanceTotal(provenanceCounts) : 0) +
         milestoneCounts.imported + milestoneCounts.skipped +
         modInstallCounts.imported + modInstallCounts.skipped +
-        vrmCounts.imported + vrmCounts.skipped;
+        vrmCounts.imported + vrmCounts.skipped +
+        (selfCounts ? selfTrackTotal(selfCounts) : 0);
       onProgress?.({
         track: 'events',
         processed: eventsTotal,
@@ -271,12 +251,26 @@ export async function restoreBackup(
           (manifest.tracks.events?.vrmAvatarCount ?? 0) +
           (manifest.tracks.events?.memoryCount ?? 0) +
           (manifest.tracks.events?.meetingConclusionCount ?? 0) +
-          (manifest.tracks.events?.meetingActionItemCount ?? 0),
+          (manifest.tracks.events?.meetingActionItemCount ?? 0) +
+          (manifest.tracks.events?.selfProfileCount ?? 0) +
+          (manifest.tracks.events?.selfMemoryCount ?? 0) +
+          (manifest.tracks.events?.selfDesireCount ?? 0) +
+          (manifest.tracks.events?.selfReflectionCount ?? 0) +
+          (manifest.tracks.events?.selfStrategyCount ?? 0) +
+          (manifest.tracks.events?.selfDateCount ?? 0),
       });
     }
 
     return result;
   }).immediate();
+
+  // v5.11：备份含自我档案时提示需要选中对应形象，否则按当前形象读取不到
+  const selfKeys = selfPayload ? restoredSelfKeys(selfPayload) : [];
+  if (selfKeys.length > 0) {
+    warnings.push(
+      `备份含 ${selfKeys.length} 份她的自我（记忆/心愿/日子）；恢复后需在设置中选择对应形象，她的自我才会生效`,
+    );
+  }
 
   // v2.33/v2.34：事务外收尾 + 只读核对 + 链登记（差异只告警不阻断）
   const finished = finishRestore({

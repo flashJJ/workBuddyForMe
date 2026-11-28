@@ -89,6 +89,7 @@ describe('v5.10 自测：时间感与纪念日', () => {
     }
     const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
     expect(first.ok && first.source).toBe('date');
+    if (first.ok && first.source === 'date') first.commit();
     const second = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
     expect(second.ok && second.source).toBe('desire');
     expect(
@@ -166,6 +167,29 @@ describe('v5.10 自测：时间感与纪念日', () => {
       ok: false,
       reason: 'cooldown',
     });
+  });
+
+  it('[日期提交] 未产出不落标记，提交后同一天不再重复', () => {
+    enable();
+    const date = repo.dates.add({
+      selfKey: KEY,
+      kind: 'custom',
+      title: '一起看雪',
+      month: 11,
+      day: 28,
+      leadDays: 0,
+    });
+    const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(first.ok && first.source).toBe('date');
+    // 未提交（流被 abort/模型失败）：标记与审计都没写，下一次仍能补发
+    expect(repo.dates.findById(date.id)?.lastAnnouncedOn).toBeNull();
+    const retry = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(retry.ok && retry.source).toBe('date');
+    if (retry.ok && retry.source === 'date') retry.commit();
+    // 提交后：年度标记与当天额度同时生效，回落心愿
+    expect(repo.dates.findById(date.id)?.lastAnnouncedOn).toBe('2026-11-28');
+    const next = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(next.ok && next.source).toBe('desire');
   });
 
   it('[回应归属] 其他助手的用户消息不算她这次发起被回应', () => {

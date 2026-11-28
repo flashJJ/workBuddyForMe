@@ -165,11 +165,17 @@ describe('v5.8 心愿驱动主动发起', () => {
     expect(first.source).toBe('date');
     expect(first.source === 'date' ? first.date.id : '').toBe(date.id);
     expect(first.prompt).toContain('今天是');
+    // v5.11：claim 不落标记与审计，流成功后才提交
+    expect(repo.dates.findById(date.id)?.lastAnnouncedOn).toBeNull();
+    expect(
+      repo.events.list(KEY, 50).find((event) => event.action === 'date.remind'),
+    ).toBeUndefined();
+    if (first.source !== 'date') return;
+    first.commit();
     const remind = repo.events
       .list(KEY, 50)
       .find((event) => event.action === 'date.remind');
     expect(remind?.summary).toContain('通知');
-
     expect(repo.dates.findById(date.id)?.lastAnnouncedOn).toBe('2026-11-28');
 
     const second = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
@@ -192,12 +198,33 @@ describe('v5.8 心愿驱动主动发起', () => {
     }
     const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
     expect(first.ok && first.source).toBe('date');
+    if (first.ok && first.source === 'date') first.commit();
     const second = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
     expect(second.ok && second.source).toBe('desire');
     const dateReminds = repo.events
       .list(KEY, 50)
       .filter((event) => event.action === 'date.remind');
     expect(dateReminds).toHaveLength(1);
+  });
+
+  it('日期提醒未提交（被打断）：额度保留，下一次心跳仍可提起', () => {
+    enable();
+    repo.dates.add({
+      selfKey: KEY,
+      kind: 'custom',
+      title: '一起看雪',
+      month: 11,
+      day: 28,
+      leadDays: 0,
+    });
+    const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(first.ok && first.source).toBe('date');
+    // 不调用 commit，模拟流被 abort / 模型失败
+    const retry = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(retry.ok && retry.source).toBe('date');
+    expect(
+      repo.events.list(KEY, 50).filter((event) => event.action === 'date.remind'),
+    ).toHaveLength(0);
   });
 
   it('周一回顾：每周一次并占心愿额度与间隔', () => {

@@ -25,6 +25,7 @@ import {
 import type { BackupManifest } from '@wbfm/shared/backup';
 import { computeNextRunMs } from '../../scheduler/next-run';
 import { serializeWorkspaceTrack } from './export-workspace';
+import { serializeSelfTrack } from './export-self-track';
 
 export type EventsTrackManifest = NonNullable<BackupManifest['tracks']['events']>;
 
@@ -118,6 +119,8 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const modInstalls = modInstallRepo.listAll();
   const vrmAvatars = readVrmAvatarRefs(db);
   const workspace = serializeWorkspaceTrack(db);
+  // v5.11：她的自我（档案/记忆/心愿/反思/策略/纪念日）；审计流水不入档
+  const self = serializeSelfTrack(db);
 
   const files: Record<string, string> = {
     'events.json': JSON.stringify(
@@ -136,6 +139,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     'memoryWorkspace.json': workspace.json,
     'meetingConclusions.json': JSON.stringify(meetingConclusions, null, 2),
     'meetingActionItems.json': JSON.stringify(meetingActionItems, null, 2),
+    'self.json': self.json,
   };
 
   const manifest: EventsTrackManifest = {
@@ -157,6 +161,12 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     workspaceFileCount: workspace.fileCount,
     workspaceRevisionCount: workspace.revisionCount,
     workspaceBytes: workspace.bytes,
+    selfProfileCount: self.counts.profiles,
+    selfMemoryCount: self.counts.memories,
+    selfDesireCount: self.counts.desires,
+    selfReflectionCount: self.counts.reflections,
+    selfStrategyCount: self.counts.strategies,
+    selfDateCount: self.counts.dates,
   };
 
   const total =
@@ -174,7 +184,13 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     memories.length +
     meetingConclusions.length +
     meetingActionItems.length +
-    workspace.fileCount;
+    workspace.fileCount +
+    self.counts.profiles +
+    self.counts.memories +
+    self.counts.desires +
+    self.counts.reflections +
+    self.counts.strategies +
+    self.counts.dates;
 
   return { files, manifest, total };
 }

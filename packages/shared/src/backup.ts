@@ -263,6 +263,13 @@ export const backupPrecheckSchema = z.object({
     /** v2.32：协作运行/交接条数（随 tasks 轨；v7 及更早为 0） */
     agentRuns: z.number().int().min(0),
     agentHandoffs: z.number().int().min(0),
+    /** v5.11：她的自我（随 events 轨；v5.10 及更早为 0） */
+    selfProfiles: z.number().int().min(0).optional(),
+    selfMemories: z.number().int().min(0).optional(),
+    selfDesires: z.number().int().min(0).optional(),
+    selfReflections: z.number().int().min(0).optional(),
+    selfStrategies: z.number().int().min(0).optional(),
+    selfDates: z.number().int().min(0).optional(),
   }),
   warnings: z.array(z.string()),
   /** v2.33：只读核对（预检阶段写入/跳过均为 0，附件缺失已可提示） */

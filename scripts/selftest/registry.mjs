@@ -42,6 +42,7 @@ export const SELFTEST_TARGETS = [
       时间线只读: '检查 buildSelfTimeline 是否直接聚合源表、删除来源后条目是否消失',
       冷却口径: '检查 evaluateInitiativeOutcomes 是否按动作取事件、block 是否有去重窗口',
       回应归属: '检查 hasUserReply 是否按当前助手 join conversations 过滤',
+      日期提交: '检查 claimDateReminder 是否延迟标记、route 是否在非空 delta 后才 commit',
     },
   },
 ];

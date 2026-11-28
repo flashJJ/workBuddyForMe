@@ -11,7 +11,7 @@
  * · skills：技能文件夹
  * · tasks：任务 + 协作运行 + 角色交接
  * · emotion：情绪状态
- * · events：提醒 + 触发器 + 角色卡（助手/流水/舞台等附属数据不单列）
+ * · events：提醒 + 触发器 + 角色卡 + 她的自我（助手/流水/舞台等附属数据不单列）
  */
 import type { DatabaseInstance } from '@wbfm/database';
 import { ARTIFACT_MIME_BY_FORMAT } from '@wbfm/shared/constants';
@@ -57,7 +57,14 @@ export function declaredTrackCounts(manifest: BackupManifest): Record<BackupTrac
     events:
       (t.events?.scheduleCount ?? 0) +
       (t.events?.triggerCount ?? 0) +
-      (t.events?.cardCount ?? 0),
+      (t.events?.cardCount ?? 0) +
+      // v5.11：自我档案/记忆/心愿/反思/策略/日子并入 events 轨核对口径
+      (t.events?.selfProfileCount ?? 0) +
+      (t.events?.selfMemoryCount ?? 0) +
+      (t.events?.selfDesireCount ?? 0) +
+      (t.events?.selfReflectionCount ?? 0) +
+      (t.events?.selfStrategyCount ?? 0) +
+      (t.events?.selfDateCount ?? 0),
   };
 }
 
