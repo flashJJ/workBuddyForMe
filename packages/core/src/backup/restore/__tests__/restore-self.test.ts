@@ -107,6 +107,13 @@ describe('v5.11 备份恢复（events 轨：她的自我）', () => {
 
     const result = await restoreBackup({ db: dstDb, cipher: createWebCipher() }, archive);
     expect(result.warnings.some((item) => item.includes('她的自我'))).toBe(true);
+    // 恢复结果单列自我条数（1 档案 + 1 记忆 + 1 心愿 + 1 反思 + 1 策略 + 1 日期）
+    expect(result.imported.self).toBe(6);
+    // 自我并入 events 轨核对口径：写入 + 跳过必须等于声明（种子提醒也会计入声明）
+    const eventsDeclared = result.verification.declared.find((row) => row.track === 'events');
+    expect(result.verification.written.events + result.verification.skipped.events).toBe(
+      eventsDeclared?.entries,
+    );
     const repo = createSelfRepository(dstDb);
     expect(repo.profile.find(KEY)?.displayName).toBe('雪团');
     expect(repo.memories.list(KEY).map((row) => row.content)).toEqual(['我陪他跑过一次自测。']);

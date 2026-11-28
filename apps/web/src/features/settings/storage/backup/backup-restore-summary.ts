@@ -35,11 +35,25 @@ export function trackCount(precheck: BackupPrecheck, track: BackupTrack): number
         c.vrmAvatars +
         c.memories +
         c.meetingConclusions +
-        c.meetingActionItems
+        c.meetingActionItems +
+        selfCount(precheck)
       );
     default:
       return 0;
   }
+}
+
+/** v5.11：备份内她的自我条数（档案/记忆/心愿/反思/策略/日子） */
+export function selfCount(precheck: BackupPrecheck): number {
+  const c = precheck.tracks;
+  return (
+    (c.selfProfiles ?? 0) +
+    (c.selfMemories ?? 0) +
+    (c.selfDesires ?? 0) +
+    (c.selfReflections ?? 0) +
+    (c.selfStrategies ?? 0) +
+    (c.selfDates ?? 0)
+  );
 }
 
 /** 默认勾选：有数据的轨道 + settings（无计数但恢复为 upsert） */
@@ -67,6 +81,7 @@ export function precheckCountRows(precheck: BackupPrecheck): CountRow[] {
     { label: 'settingsBackup.imported.branches', count: c.branches },
     { label: 'settingsBackup.imported.agentRuns', count: c.agentRuns },
     { label: 'settingsBackup.imported.agentHandoffs', count: c.agentHandoffs },
+    { label: 'settingsBackup.imported.self', count: selfCount(precheck) },
   ];
   return rows.filter((row) => row.count > 0);
 }
@@ -91,6 +106,7 @@ export function summarizeRestore(result: BackupRestoreResult, t: Translate): str
   add('settingsBackup.imported.branchEvents', result.imported.branchEvents);
   add('settingsBackup.imported.agentRuns', result.imported.agentRuns);
   add('settingsBackup.imported.agentHandoffs', result.imported.agentHandoffs);
+  add('settingsBackup.imported.self', result.imported.self);
 
   const skipped: string[] = [];
   const addSkipped = (key: MessageKey, count: number) => {
@@ -106,6 +122,7 @@ export function summarizeRestore(result: BackupRestoreResult, t: Translate): str
   addSkipped('settingsBackup.skipped.branchEvents', result.skipped.branchEvents);
   addSkipped('settingsBackup.skipped.agentRuns', result.skipped.agentRuns);
   addSkipped('settingsBackup.skipped.agentHandoffs', result.skipped.agentHandoffs);
+  addSkipped('settingsBackup.skipped.self', result.skipped.self);
 
   let message = t('settingsBackup.restoreDone', {
     items: parts.join('、') || t('common.words.none'),

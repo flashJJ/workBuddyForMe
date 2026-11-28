@@ -219,8 +219,8 @@ export async function restoreBackup(
       // v5.11：她的自我（无外键依赖；档案按 self_key 幂等，其余保留 id）
       const selfCounts = selfPayload ? restoreSelfTrack(deps.db, selfPayload) : null;
       if (selfCounts) {
-        result.imported.events += selfTrackImported(selfCounts);
-        result.skipped.events += selfTrackTotal(selfCounts) - selfTrackImported(selfCounts);
+        result.imported.self = selfTrackImported(selfCounts);
+        result.skipped.self = selfTrackTotal(selfCounts) - selfTrackImported(selfCounts);
       }
       const eventsTotal =
         counts.assistants.imported + counts.assistants.skipped +
