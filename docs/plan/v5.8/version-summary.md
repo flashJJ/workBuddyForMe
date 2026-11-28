@@ -1,6 +1,6 @@
 # v5.8 版本总结：有自己
 
-> 状态：M0–M7 完成并收口（2026-11-28）；待打 `v5.8.0` tag
+> 状态：已发布 v5.8.0（2026-11-28，tag 已推工蜂；仅源码）
 > 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md) · [任务](./tasks.md) · [发行说明](../../roadmap/v5.8.0-release-notes.md)
 > 基线：v5.7.0；迁移 `v061`（纯加法，新增 6 表），`LATEST_SCHEMA_VERSION = 61`
 

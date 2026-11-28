@@ -91,4 +91,4 @@
 - [x] 定向 E2E：`with-server` 起真实 Next + mock AI，10/10 通过（建档→编辑→心愿→领取额度→反思失败静默→导出→审计→重置）
 - [x] 门禁：`pnpm check`、`pnpm selftest`（7/7）、`pnpm eval:self`（10/10）、core 379/2204、database 96/353、web 343/1652 全绿
 - [x] 文档：版本总结（`version-summary.md`）、发行说明（`docs/roadmap/v5.8.0-release-notes.md`）、blog 3 篇、路线图与 plan 索引更新
-- [ ] 发布：`v5.8.0` tag（只推工蜂）
+- [x] 发布：`v5.8.0` tag（2026-11-28 已打并推工蜂 `tencent`，仅源码）
