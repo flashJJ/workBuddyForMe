@@ -57,7 +57,7 @@ export interface ClaimSelfInitiativeOptions {
 
 export type ClaimSelfInitiativeResult =
   | { ok: true; source: 'desire'; desire: SelfDesire; prompt: string }
-  | { ok: true; source: 'date'; date: SelfDateView; prompt: string }
+  | { ok: true; source: 'date'; date: SelfDateView; prompt: string; commit: () => void }
   | { ok: true; source: 'review'; weekly: SelfWeeklyReview; prompt: string }
   | { ok: false; reason: InitiativeBlockedReason };
 

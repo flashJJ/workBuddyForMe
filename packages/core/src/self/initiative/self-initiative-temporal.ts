@@ -29,6 +29,11 @@ export interface DateReminderClaim {
   source: 'date';
   date: SelfDateView;
   prompt: string;
+  /**
+   * v5.11：产出后提交。流式轮真正说出口才标记「今年已提醒」并写审计；
+   * 被用户打断或模型失败时保留额度，下一次心跳可以补发。
+   */
+  commit: () => void;
 }
 
 export interface WeeklyReviewClaim {
@@ -59,25 +64,33 @@ function channelSuffix(channel: TemporalClaimOptions['channel']): string {
   return `（${channel === 'notification' ? '通知' : '气泡'}）`;
 }
 
-/** 命中提醒窗口且本年未提醒的纪念日 */
+/** 命中提醒窗口且本年未提醒的纪念日；标记与审计延迟到 commit */
 export function claimDateReminder(
   deps: ServiceDeps,
   options: TemporalClaimOptions,
 ): DateReminderClaim | null {
   if (!canRemindDateToday(deps, options.selfKey, options.now)) return null;
   const due = findDueSelfDate(deps, { selfKey: options.selfKey, now: options.now });
-  if (!due?.nextOn) return null;
-  markSelfDateAnnounced(deps, due.id, due.nextOn);
-  recordSelfEvent(deps, {
-    selfKey: options.selfKey,
-    actor: 'self',
-    action: 'date.remind',
-    targetKind: 'date',
-    targetId: due.id,
-    summary: `${due.title}（${due.daysUntil === 0 ? '当天' : `提前 ${due.daysUntil} 天`}）${channelSuffix(options.channel)}`,
-    at: options.now.toISOString(),
-  });
-  return { source: 'date', date: due, prompt: buildSelfDatePrompt(due, options.now) };
+  const nextOn = due?.nextOn;
+  if (!due || !nextOn) return null;
+  const summary = `${due.title}（${due.daysUntil === 0 ? '当天' : `提前 ${due.daysUntil} 天`}）${channelSuffix(options.channel)}`;
+  return {
+    source: 'date',
+    date: due,
+    prompt: buildSelfDatePrompt(due, options.now),
+    commit: () => {
+      markSelfDateAnnounced(deps, due.id, nextOn);
+      recordSelfEvent(deps, {
+        selfKey: options.selfKey,
+        actor: 'self',
+        action: 'date.remind',
+        targetKind: 'date',
+        targetId: due.id,
+        summary,
+        at: options.now.toISOString(),
+      });
+    },
+  };
 }
 
 function weeklyReviewSignal(weekly: SelfWeeklyReview): number {
