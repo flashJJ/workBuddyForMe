@@ -13,7 +13,11 @@ import { createSettingsService } from '../../../services/settings/settings-servi
 import { createSettingsRepository } from '@wbfm/database';
 import { patchVoiceSettings } from '../../../voice/voice-settings';
 import { ensureSelfProfile } from '../../self-profile';
-import { claimSelfInitiative } from '../../self-initiative';
+import {
+  INITIATIVE_IGNORE_STREAK,
+  claimSelfInitiative,
+  evaluateInitiativeOutcomes,
+} from '../../self-initiative';
 import { buildSelfTimeline } from '../../temporal/self-timeline';
 import { buildTimeLines, daysTogether, resolveCompanionStartIso } from '../../temporal/self-time';
 import { startOfLocalDayIso } from '../../temporal/self-date-math';
@@ -135,5 +139,80 @@ describe('v5.10 自测：时间感与纪念日', () => {
     expect(
       after.entries.some((entry) => entry.kind === 'date' && entry.refId === date.id),
     ).toBe(false);
+  });
+
+  it('[冷却口径] 高频阻塞审计不挤占发起与结果窗口', () => {
+    enable();
+    for (let i = 0; i < INITIATIVE_IGNORE_STREAK; i += 1) {
+      repo.events.record({
+        selfKey: KEY,
+        actor: 'system',
+        action: 'initiative.ignored',
+        summary: '无回应',
+        createdAt: new Date(NOW.getTime() - (i + 1) * 60_000).toISOString(),
+      });
+    }
+    // 冷却期心跳会写大量 blocked：旧口径按最近 200 条读取会把上面三条挤空
+    for (let i = 0; i < 200; i += 1) {
+      repo.events.record({
+        selfKey: KEY,
+        actor: 'system',
+        action: 'initiative.blocked',
+        summary: 'gap',
+        createdAt: new Date(NOW.getTime() - (i + 45) * 60_000).toISOString(),
+      });
+    }
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({
+      ok: false,
+      reason: 'cooldown',
+    });
+  });
+
+  it('[回应归属] 其他助手的用户消息不算她这次发起被回应', () => {
+    enable();
+    const assistantId = createAssistantRepository(db).list()[0]!.id;
+    db.prepare(
+      `INSERT INTO conversations(id, assistant_id, created_at, updated_at)
+       VALUES('c-self', ?, 't', 't')`,
+    ).run(assistantId);
+    createAssistantRepository(db).create({
+      id: 'a-other',
+      name: '另一个她',
+      emoji: null,
+      color: null,
+      systemPrompt: '',
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: null,
+      modelId: null,
+      knowledgeBaseIds: [],
+      enabledTools: [],
+      retrieveAlways: false,
+      memoryEnabled: false,
+      isBuiltin: false,
+      sortOrder: 99,
+    });
+    db.prepare(
+      `INSERT INTO conversations(id, assistant_id, created_at, updated_at)
+       VALUES('c-other', 'a-other', 't', 't')`,
+    ).run();
+    repo.events.record({
+      selfKey: KEY,
+      actor: 'self',
+      action: 'initiative.send',
+      targetKind: 'desire',
+      targetId: '1',
+      summary: '测试',
+      createdAt: new Date(NOW.getTime() - 11 * 60_000).toISOString(),
+    });
+    // 回应发生在另一个助手的会话里：不能算作对她的回应
+    db.prepare(
+      `INSERT INTO messages(id, conversation_id, role, content, created_at)
+       VALUES('m-other', 'c-other', 'user', '在呢', ?)`,
+    ).run(new Date(NOW.getTime() - 5 * 60_000).toISOString());
+
+    const outcome = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
+    expect(outcome.ignored).toBe(1);
+    expect(outcome.replied).toBe(0);
   });
 });
