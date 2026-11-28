@@ -1,0 +1,21 @@
+/** v5.8 桌宠自我体系 API 路径（面板与桌宠共用） */
+export const selfApi = {
+  self: '/api/self',
+  selfReset: '/api/self/reset',
+  /** 首次自述（觉醒）：每个形象只生成一次 */
+  selfAwaken: '/api/self/awaken',
+  selfMemories: '/api/self/memories',
+  selfMemory: (id: string) => `/api/self/memories/${id}`,
+  selfDesires: '/api/self/desires',
+  selfDesire: (id: string) => `/api/self/desires/${id}`,
+  /** 桌宠自发表达领取（服务端限流） */
+  selfDesireNext: '/api/self/desires/next',
+  selfReflect: '/api/self/reflect',
+  selfReflections: '/api/self/reflections',
+  selfReflectionApply: (id: string) => `/api/self/reflections/${id}/apply`,
+  selfReflectionReject: (id: string) => `/api/self/reflections/${id}/reject`,
+  selfStrategies: '/api/self/strategies',
+  selfStrategy: (id: string) => `/api/self/strategies/${id}`,
+  selfEvents: '/api/self/events',
+  selfExport: '/api/self/export',
+};

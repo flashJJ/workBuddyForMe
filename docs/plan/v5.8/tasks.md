@@ -84,11 +84,11 @@
 
 ## M7 面板、评测与收口
 
-- [ ] `apps/web/src/app/api/self/*` 全部端点 + `self-routes.test.ts`
-- [ ] `apps/web/src/features/self/`：`self-panel` / `self-profile-card` / `self-narrative-card` / `self-memory-list` / `self-desire-list` / `self-strategy-list` / `self-audit-list`
-- [ ] 设置页入口与中英文案；危险区二次确认（暂停/重置/导出）
-- [ ] `scripts/eval/eval-self.mjs` + `scripts/eval/fixtures/self/*.json` + `pnpm eval:self`
-- [ ] 定向 E2E：档案编辑、候选确认、叙事回滚、主动发起开关
-- [ ] 门禁：`pnpm check`、`pnpm selftest`、`pnpm eval:self`、core/web/database 测试
-- [ ] 文档：版本总结、发行说明、blog、路线图与 plan 索引更新
+- [x] `apps/web/src/app/api/self/*` 全部端点 + `self-routes.test.ts`（15 路由：概览/档案/重置/觉醒/记忆/心愿/反思/策略/审计/导出；9 例路由测试全绿）
+- [x] `apps/web/src/features/self/`：`self-panel` / `self-switches` / `self-profile-card` / `self-narrative-card` / `self-memory-list` / `self-desire-list` / `self-strategy-list` / `self-audit-list` + `use-self.ts`
+- [x] 设置页入口（情绪与关系分组）与中英文案；危险区二次确认（暂停/重置）；导出 JSON / Markdown
+- [x] `scripts/eval/eval-self.mjs` + `scripts/eval/fixtures/self/*.json` + `pnpm eval:self`（fixtures 3 例 + API 全链路 7 例）
+- [x] 定向 E2E：`with-server` 起真实 Next + mock AI，10/10 通过（建档→编辑→心愿→领取额度→反思失败静默→导出→审计→重置）
+- [x] 门禁：`pnpm check`、`pnpm selftest`（7/7）、`pnpm eval:self`（10/10）、core 379/2204、database 96/353、web 343/1652 全绿
+- [x] 文档：版本总结（`version-summary.md`）、发行说明（`docs/roadmap/v5.8.0-release-notes.md`）、blog 3 篇、路线图与 plan 索引更新
 - [ ] 发布：`v5.8.0` tag（只推工蜂）

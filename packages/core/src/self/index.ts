@@ -6,6 +6,8 @@ export * from './self-awakening';
 export * from './self-prompt';
 export * from './self-strategy';
 export * from './self-desire';
+export * from './self-memory';
+export * from './self-panel';
 export * from './self-initiative';
 export * from './extract';
 export * from './reflect';

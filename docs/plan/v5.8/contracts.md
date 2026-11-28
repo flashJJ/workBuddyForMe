@@ -266,8 +266,9 @@ export interface SelfEvent { /* 对应 avatar_self_events */ }
 | 方法/路径 | 入参 | 出参 |
 |---|---|---|
 | `GET /api/self` | — | `{ profile, counts: { memories, candidates, desires, strategies }, settings }` |
-| `PATCH /api/self` | `{ displayName?, selfReference?, origin?, traits?, likes?, dislikes?, boundaries? }` | `{ profile }` |
+| `PATCH /api/self` | `{ displayName?, selfReference?, origin?, traits?, likes?, dislikes?, boundaries?, status? }` | `{ profile }`（`status` 仅 `active`/`paused`） |
 | `POST /api/self/reset` | `{ confirm: true }` | `{ archivedMemories, archivedDesires, resetNarrative: true }` |
+| `POST /api/self/awaken` | — | `{ profile, created, say }`（首次自述，每个 selfKey 一次；失败走模板兜底） |
 | `GET /api/self/memories` | `?status=&kind=&limit=50` | `{ memories, total }` |
 | `PATCH /api/self/memories/[id]` | `{ action: 'confirm' \| 'archive' \| 'promote' }` | `{ memory }` |
 | `DELETE /api/self/memories/[id]` | — | `{ deleted: true }` |
@@ -276,8 +277,8 @@ export interface SelfEvent { /* 对应 avatar_self_events */ }
 | `POST /api/self/desires` | `{ kind, content, intensity? }` | `{ desire }` |
 | `PATCH /api/self/desires/[id]` | `{ status: 'pursuing' \| 'satisfied' \| 'dropped', intensity? }` | `{ desire }` |
 | `GET /api/self/reflections` | `?limit=20` | `{ reflections }` |
-| `POST /api/self/reflect` | `{ force?: boolean }` | `{ reflection, applied: boolean }` |
-| `POST /api/self/reflections/[id]/apply` | — | `{ profile }` |
+| `POST /api/self/reflect` | `{ force?: boolean }` | `{ reflection, applied, reason }`（被挡住/失败时 200 + reason，不报错） |
+| `POST /api/self/reflections/[id]/apply` | — | `{ reflection, profile }`（pending=确认生效；applied=回滚到该版本） |
 | `POST /api/self/reflections/[id]/reject` | — | `{ rejected: true }` |
 | `GET /api/self/strategies` | `?status=active` | `{ strategies }` |
 | `PATCH /api/self/strategies/[id]` | `{ status: 'retired' }` | `{ strategy }` |
