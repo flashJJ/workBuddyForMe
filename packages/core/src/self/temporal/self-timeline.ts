@@ -8,7 +8,6 @@ import {
 import type { SelfTimelineEntry } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { SELF_MILESTONE_LABELS } from './self-milestone-labels';
-import { resolveSelfAssistant } from './self-assistant';
 
 /**
  * v5.10 时间线：只读聚合档案、关系里程碑、纪念日与高重要度记忆。
@@ -46,22 +45,25 @@ export function buildSelfTimeline(
     },
   ];
 
-  const assistant = resolveSelfAssistant(deps);
-  if (assistant) {
-    for (const milestone of createRelationshipMilestoneRepository(deps.db).findByAssistant(
-      assistant.id,
-    )) {
-      const label = SELF_MILESTONE_LABELS[milestone.milestoneKey];
-      if (!label) continue;
-      entries.push({
-        id: `milestone:${milestone.milestoneKey}`,
-        kind: 'milestone',
-        at: milestone.achievedAt,
-        title: label,
-        refKind: 'milestone',
-        refId: milestone.milestoneKey,
-      });
+  // v5.12：里程碑跨所有助手，按 key 取最早一次，避免多助手重复条目
+  const achievedByKey = new Map<string, string>();
+  for (const milestone of createRelationshipMilestoneRepository(deps.db).listAll()) {
+    const current = achievedByKey.get(milestone.milestoneKey);
+    if (!current || milestone.achievedAt < current) {
+      achievedByKey.set(milestone.milestoneKey, milestone.achievedAt);
     }
+  }
+  for (const [milestoneKey, achievedAt] of achievedByKey) {
+    const label = SELF_MILESTONE_LABELS[milestoneKey];
+    if (!label) continue;
+    entries.push({
+      id: `milestone:${milestoneKey}`,
+      kind: 'milestone',
+      at: achievedAt,
+      title: label,
+      refKind: 'milestone',
+      refId: milestoneKey,
+    });
   }
 
   for (const date of repo.dates.list(options.selfKey)) {

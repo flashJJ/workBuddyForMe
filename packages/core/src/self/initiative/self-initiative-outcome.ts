@@ -2,7 +2,6 @@ import { createSelfRepository } from '@wbfm/database';
 import type { ServiceDeps } from '../../services/base/deps';
 import { recordSelfEvent } from '../self-audit';
 import { recordStrategyOutcome } from '../self-strategy';
-import { resolveSelfAssistant } from '../temporal/self-assistant';
 
 /**
  * v5.8 主动发起的结果回收：发送 10 分钟后看用户是否回应，
@@ -28,32 +27,16 @@ export interface InitiativeOutcome {
 
 /**
  * 用户是否在窗口内回应过。
- * 按当前助手过滤，避免 A 的主动发起被 B 的对话误判为「有回应」；
- * 助手不可判定时退回全局口径。
+ * v5.12：她可以穿梭在不同助手的对话里——任意会话的用户消息都算回应。
  */
-function hasUserReply(
-  deps: ServiceDeps,
-  fromIso: string,
-  toIso: string,
-  assistantId: string | null,
-): boolean {
-  const row = assistantId
-    ? (deps.db
-        .prepare(
-          `SELECT 1 AS hit FROM messages m
-             JOIN conversations c ON c.id = m.conversation_id
-            WHERE m.role = 'user' AND m.created_at >= ? AND m.created_at <= ?
-              AND c.assistant_id = ?
-            LIMIT 1`,
-        )
-        .get(fromIso, toIso, assistantId) as { hit: number } | undefined)
-    : (deps.db
-        .prepare(
-          `SELECT 1 AS hit FROM messages
-            WHERE role = 'user' AND created_at >= ? AND created_at <= ?
-            LIMIT 1`,
-        )
-        .get(fromIso, toIso) as { hit: number } | undefined);
+function hasUserReply(deps: ServiceDeps, fromIso: string, toIso: string): boolean {
+  const row = deps.db
+    .prepare(
+      `SELECT 1 AS hit FROM messages
+        WHERE role = 'user' AND created_at >= ? AND created_at <= ?
+        LIMIT 1`,
+    )
+    .get(fromIso, toIso) as { hit: number } | undefined;
   return Boolean(row);
 }
 
@@ -79,7 +62,6 @@ export function evaluateInitiativeOutcomes(
   const outcomes = events.filter(
     (event) => event.action === 'initiative.replied' || event.action === 'initiative.ignored',
   );
-  const assistantId = resolveSelfAssistant(deps)?.id ?? null;
   const next = sends[outcomes.length];
   if (next) {
     const sentAt = Date.parse(next.createdAt);
@@ -88,7 +70,6 @@ export function evaluateInitiativeOutcomes(
         deps,
         next.createdAt,
         new Date(sentAt + INITIATIVE_REPLY_WINDOW_MS).toISOString(),
-        assistantId,
       );
       recordSelfEvent(deps, {
         selfKey: options.selfKey,

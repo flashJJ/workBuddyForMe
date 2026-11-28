@@ -78,6 +78,43 @@ describe('v5.10 时间线', () => {
     expect(page.nextOffset).toBeNull();
   });
 
+  it('v5.12 多助手的同一里程碑只出现一次，取最早达成时间', () => {
+    const assistants = createAssistantRepository(db);
+    const firstId = assistants.list()[0]!.id;
+    const second = assistants.create({
+      id: 'a-other',
+      name: '工作助理',
+      emoji: null,
+      color: null,
+      systemPrompt: '',
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: null,
+      modelId: null,
+      knowledgeBaseIds: [],
+      enabledTools: [],
+      retrieveAlways: false,
+      isBuiltin: false,
+      sortOrder: 99,
+    });
+    const milestones = createRelationshipMilestoneRepository(db);
+    milestones.achieve({
+      assistantId: firstId,
+      milestoneKey: 'day_1',
+      achievedAt: '2026-10-01T00:00:00.000Z',
+    });
+    milestones.achieve({
+      assistantId: second.id,
+      milestoneKey: 'day_1',
+      achievedAt: '2026-10-05T00:00:00.000Z',
+    });
+
+    const page = buildSelfTimeline(deps, { selfKey: KEY });
+    const rows = page.entries.filter((entry) => entry.kind === 'milestone');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.at).toBe('2026-10-01T00:00:00.000Z');
+  });
+
   it('分页：limit/offset 与 nextOffset', () => {
     for (let i = 0; i < 3; i += 1) {
       repo.dates.add({

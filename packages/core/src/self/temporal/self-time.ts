@@ -7,7 +7,6 @@ import { SELF_TIME_BLOCK_MAX_CHARS, SELF_TIME_UPCOMING_DAYS } from '@wbfm/shared
 import type { SelfProfile } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { listSelfDateViews } from './self-date';
-import { resolveSelfAssistant } from './self-assistant';
 import {
   daysBetween,
   formatLocalDateLabel,
@@ -30,18 +29,18 @@ export interface SelfTimeOptions {
   profile?: SelfProfile | null;
 }
 
-/** 相处起点：关系里程碑 day_1 优先，缺省自我档案创建时间 */
+/** 相处起点：全局最早的 day_1 里程碑优先，缺省自我档案创建时间 */
 export function resolveCompanionStartIso(
   deps: ServiceDeps,
   selfKey: string,
   profile: SelfProfile | null,
 ): string | null {
-  const assistant = resolveSelfAssistant(deps);
-  if (assistant) {
-    const milestones = createRelationshipMilestoneRepository(deps.db).findByAssistant(assistant.id);
-    const dayOne = milestones.find((item) => item.milestoneKey === 'day_1');
-    if (dayOne?.achievedAt) return dayOne.achievedAt;
-  }
+  // v5.12：她站在操作者这一层——关系起点跨所有助手取最早，不再只看某一个助手
+  const dayOne = createRelationshipMilestoneRepository(deps.db)
+    .listAll()
+    .filter((item) => item.milestoneKey === 'day_1' && item.achievedAt)
+    .sort((left, right) => left.achievedAt.localeCompare(right.achievedAt))[0];
+  if (dayOne?.achievedAt) return dayOne.achievedAt;
   if (profile?.selfKey === selfKey && profile.createdAt) return profile.createdAt;
   return null;
 }
@@ -53,18 +52,14 @@ export function daysTogether(startIso: string | null, now: Date): number {
   return Math.max(1, daysBetween(start, now) + 1);
 }
 
-/** 上次聊天：排除当前会话后最近一次发消息的自然日差 */
+/** 上次聊天：排除当前会话后最近一次发消息的自然日差（跨所有助手） */
 export function describeLastChat(
   deps: ServiceDeps,
   conversationId: string | undefined,
   now: Date,
 ): string | null {
   if (!conversationId) return null;
-  const assistant = resolveSelfAssistant(deps);
-  const latest = createConversationRepository(deps.db).latestMessageAtExcept(
-    conversationId,
-    assistant?.id,
-  );
+  const latest = createConversationRepository(deps.db).latestMessageAtExcept(conversationId);
   const day = localDayOf(latest);
   if (!day) return null;
   const diff = daysBetween(day, now);
