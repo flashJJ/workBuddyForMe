@@ -11,10 +11,10 @@ import { ensureSelfProfile } from '../self-profile';
 import {
   INITIATIVE_IGNORE_STREAK,
   INITIATIVE_REPLY_WINDOW_MS,
-  canInitiate,
   claimSelfInitiative,
   evaluateInitiativeOutcomes,
 } from '../self-initiative';
+import { canInitiate } from '../initiative';
 
 const KEY = 'vrm:builtin:xuetuan';
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -110,7 +110,7 @@ describe('v5.8 心愿驱动主动发起', () => {
     enable();
     const result = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok || result.source !== 'desire') return;
     expect(result.desire.content).toContain('睡够');
     expect(result.prompt).toContain('此刻你想做');
     expect(result.prompt).toContain('要不要我');
@@ -164,6 +164,93 @@ describe('v5.8 心愿驱动主动发起', () => {
     const replied = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
     expect(replied.replied).toBe(1);
     expect(repo.events.list(KEY, 50).map((event) => event.action)).toContain('initiative.replied');
+  });
+
+  it('纪念日提醒：优先心愿、独立日额度、不占心愿额度', () => {
+    enable();
+    const date = repo.dates.add({
+      selfKey: KEY,
+      kind: 'custom',
+      title: '一起看雪',
+      month: 11,
+      day: 28,
+      leadDays: 0,
+    });
+    const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.source).toBe('date');
+    expect(first.source === 'date' ? first.date.id : '').toBe(date.id);
+    expect(first.prompt).toContain('今天是');
+
+    expect(repo.dates.findById(date.id)?.lastAnnouncedOn).toBe('2026-11-28');
+
+    const second = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.source).toBe('desire');
+  });
+
+  it('纪念日同日最多一条；第二个日期不再占用当天', () => {
+    enable();
+    for (const title of ['第一个', '第二个']) {
+      repo.dates.add({
+        selfKey: KEY,
+        kind: 'custom',
+        title,
+        month: 11,
+        day: 28,
+        leadDays: 0,
+      });
+    }
+    const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(first.ok && first.source).toBe('date');
+    const second = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(second.ok && second.source).toBe('desire');
+    const dateReminds = repo.events
+      .list(KEY, 50)
+      .filter((event) => event.action === 'date.remind');
+    expect(dateReminds).toHaveLength(1);
+  });
+
+  it('周一回顾：每周一次并占心愿额度与间隔', () => {
+    enable();
+    const monday = new Date(2026, 10, 30, 10, 0, 0);
+    repo.events.record({
+      selfKey: KEY,
+      actor: 'system',
+      action: 'initiative.replied',
+      summary: '上周回应',
+      createdAt: new Date(2026, 10, 29, 10).toISOString(),
+    });
+
+    const first = claimSelfInitiative(deps, { selfKey: KEY, now: monday });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.source).toBe('review');
+    expect(first.prompt).toContain('过去七天');
+    const remind = repo.events
+      .list(KEY, 50)
+      .find((event) => event.action === 'review.remind');
+    expect(remind?.summary).toContain('2026-11-30');
+
+    expect(claimSelfInitiative(deps, { selfKey: KEY, now: monday })).toEqual({
+      ok: false,
+      reason: 'gap',
+    });
+    expect(canInitiate(deps, { selfKey: KEY, now: monday })).toEqual({
+      allowed: false,
+      reason: 'gap',
+    });
+  });
+
+  it('周二不触发周回顾，回落到心愿', () => {
+    enable();
+    const tuesday = new Date(2026, 11, 1, 10, 0, 0);
+    const result = claimSelfInitiative(deps, { selfKey: KEY, now: tuesday });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.source).toBe('desire');
   });
 
   it('回复窗口常量与忽略阈值稳定', () => {

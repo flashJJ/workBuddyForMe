@@ -30,6 +30,12 @@ function makeProfile(): SelfProfile {
 const OVERVIEW = {
   profile: makeProfile(),
   counts: { memories: 1, candidates: 0, desires: 0, strategies: 1 },
+  temporal: {
+    daysTogether: 12,
+    lastChatAt: null,
+    nextDate: null,
+    weekly: { memories: 0, milestones: 0, initiatives: 0, replies: 0 },
+  },
   settings: {
     selfMemoryEnabled: true,
     selfReflectEnabled: true,
@@ -100,6 +106,8 @@ describe('她的自我面板 v5.9（导入、搜索、策略编辑）', () => {
       if (url === '/api/self') return ok(OVERVIEW);
       if (url.startsWith('/api/self/memories')) return ok({ memories: [], total: 0, nextOffset: null });
       if (url.startsWith('/api/self/desires')) return ok({ desires: [] });
+      if (url === '/api/self/dates') return ok({ dates: [] });
+      if (url.startsWith('/api/self/timeline')) return ok({ entries: [], total: 0, nextOffset: null });
       if (url === '/api/self/reflections') return ok({ reflections: [] });
       if (url.startsWith('/api/self/strategies')) return ok({ strategies: [] });
       if (url === '/api/self/events') return ok({ events: [] });
@@ -131,8 +139,8 @@ describe('她的自我面板 v5.9（导入、搜索、策略编辑）', () => {
         return ok({
           result: {
             sourceSelfKey: 'vrm:builtin:old',
-            imported: { memories: 1, desires: 1, strategies: 0 },
-            skipped: { memories: 0, desires: 0, strategies: 0 },
+            imported: { memories: 1, desires: 1, strategies: 0, dates: 1 },
+            skipped: { memories: 0, desires: 0, strategies: 0, dates: 0 },
             profileUpdated: false,
           },
         });
