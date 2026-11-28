@@ -32,10 +32,12 @@ export function SelfReviewCard({ temporal }: { temporal: SelfTemporalOverview })
       </div>
       <p className="text-xs text-muted-foreground">
         {next
-          ? t('self.review.next', {
-              title: next.title,
-              days: next.daysUntil ?? 0,
-            })
+          ? next.daysUntil === 0
+            ? t('self.review.nextToday', { title: next.title })
+            : t('self.review.next', {
+                title: next.title,
+                days: next.daysUntil ?? 0,
+              })
           : t('self.review.noNext')}
       </p>
     </div>
