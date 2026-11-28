@@ -43,6 +43,7 @@ export const SELFTEST_TARGETS = [
       冷却口径: '检查 evaluateInitiativeOutcomes 是否按动作取事件、block 是否有去重窗口',
       回应归属: '检查 hasUserReply 是否跨助手统计用户消息（她可以穿梭对话）',
       日期提交: '检查 claimDateReminder 是否延迟标记、route 是否在非空 delta 后才 commit',
+      全局视野: '检查 buildOperatorSnapshot / buildOperatorSearchBlock 的跨助手口径与关闭闸门',
     },
   },
 ];

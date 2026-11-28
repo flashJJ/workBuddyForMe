@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createAssistantRepository,
+  createConversationRepository,
   createDatabase,
   createRelationshipMilestoneRepository,
   createSelfRepository,
@@ -21,6 +22,7 @@ import {
 import { buildSelfTimeline } from '../../temporal/self-timeline';
 import { buildTimeLines, daysTogether, resolveCompanionStartIso } from '../../temporal/self-time';
 import { startOfLocalDayIso } from '../../temporal/self-date-math';
+import { buildOperatorSearchBlock, buildOperatorSnapshot } from '../../operator';
 
 const KEY = 'vrm:builtin:xuetuan';
 const NOW = new Date(2026, 10, 28, 12, 0, 0);
@@ -190,6 +192,55 @@ describe('v5.10 自测：时间感与纪念日', () => {
     expect(repo.dates.findById(date.id)?.lastAnnouncedOn).toBe('2026-11-28');
     const next = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
     expect(next.ok && next.source).toBe('desire');
+  });
+
+  it('[全局视野] 跨助手近况与检索；关闭自我记忆时不注入', () => {
+    const assistants = createAssistantRepository(db);
+    const firstId = assistants.list()[0]!.id;
+    const other = assistants.create({
+      id: 'a-other',
+      name: '工作助理',
+      emoji: null,
+      color: null,
+      systemPrompt: '',
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: null,
+      modelId: null,
+      knowledgeBaseIds: [],
+      enabledTools: [],
+      retrieveAlways: false,
+      isBuiltin: false,
+      sortOrder: 99,
+    });
+    const conversations = createConversationRepository(db);
+    const current = conversations.create({ assistantId: firstId, title: '当前会话' });
+    conversations.touch(current.id, NOW.toISOString());
+    const old = conversations.create({ assistantId: other.id, title: '登录问题' });
+    conversations.touch(old.id, new Date(NOW.getTime() - 60_000).toISOString());
+    db.prepare(
+      `INSERT INTO messages(id, conversation_id, role, content, created_at)
+       VALUES('m-global', ?, 'user', '登录报错是因为 token 过期，重新登录就好。', ?)`,
+    ).run(old.id, new Date(NOW.getTime() - 120_000).toISOString());
+
+    const snapshot = buildOperatorSnapshot(deps, { now: NOW, conversationId: current.id });
+    expect(snapshot.items).toHaveLength(1);
+    expect(snapshot.items[0]!.assistantName).toBe('工作助理');
+    expect(snapshot.items[0]!.title).toBe('登录问题');
+
+    const block = buildOperatorSearchBlock(deps, {
+      query: '上次那个登录报错是怎么修的',
+      now: NOW,
+      conversationId: current.id,
+    });
+    expect(block).toContain('【你想起的片段】');
+    expect(block).toContain('登录报错');
+
+    createSettingsService(deps).update({ selfMemoryEnabled: false });
+    expect(buildOperatorSnapshot(deps, { now: NOW }).items).toHaveLength(0);
+    expect(
+      buildOperatorSearchBlock(deps, { query: '登录报错怎么修', now: NOW }),
+    ).toBeNull();
   });
 
   it('[回应归属] 任意助手的用户消息都算她这次发起被回应', () => {
