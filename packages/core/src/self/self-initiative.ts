@@ -6,10 +6,17 @@ import { createSettingsService } from '../services/settings/settings-service';
 import { readVoiceSettings } from '../voice/voice-settings';
 import { recordSelfEvent } from './self-audit';
 import { resolveSelfKey } from './self-key';
-import { recordStrategyOutcome } from './self-strategy';
 import { startOfLocalDayIso } from './temporal/self-date-math';
 import { claimDateReminder, claimWeeklyReview } from './initiative/self-initiative-temporal';
+import {
+  evaluateInitiativeOutcomes,
+  INITIATIVE_COOLDOWN_HOURS,
+  INITIATIVE_IGNORE_STREAK,
+  INITIATIVE_REPLY_WINDOW_MS,
+} from './initiative/self-initiative-outcome';
 import type { SelfWeeklyReview } from './temporal/self-review';
+
+export * from './initiative/self-initiative-outcome';
 
 /**
  * v5.8 心愿驱动的主动发起：
@@ -22,12 +29,6 @@ import type { SelfWeeklyReview } from './temporal/self-review';
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
-/** 发送后多久内算「用户有回应」 */
-export const INITIATIVE_REPLY_WINDOW_MS = 10 * MINUTE_MS;
-/** 连续无回应达到该次数进入冷却 */
-export const INITIATIVE_IGNORE_STREAK = 3;
-/** 忽略冷却时长 */
-export const INITIATIVE_COOLDOWN_HOURS = 24;
 /** 同一心愿表达后的冷却，避免反复提同一件事 */
 const DESIRE_REUSE_COOLDOWN_HOURS = 6;
 
@@ -84,96 +85,8 @@ export function inDoNotDisturb(settings: AppSettings, now: Date): boolean {
   return start < end ? hour >= start && hour < end : hour >= start || hour < end;
 }
 
-function hasUserReply(deps: ServiceDeps, fromIso: string, toIso: string): boolean {
-  const row = deps.db
-    .prepare(
-      `SELECT 1 AS hit FROM messages
-        WHERE role = 'user' AND created_at >= ? AND created_at <= ?
-        LIMIT 1`,
-    )
-    .get(fromIso, toIso) as { hit: number } | undefined;
-  return Boolean(row);
-}
-
-interface InitiativeOutcome {
-  replied: number;
-  ignored: number;
-  cooldownUntil: Date | null;
-}
-
-/**
- * 回收上一条已成熟的主动发起：发送 10 分钟后检查是否有用户消息。
- * 每次只评估最早一条未评估记录，幂等；连续 3 次忽略则进入 24h 冷却。
- */
-export function evaluateInitiativeOutcomes(
-  deps: ServiceDeps,
-  options: { selfKey: string; now?: Date },
-): InitiativeOutcome {
-  const now = options.now ?? new Date();
-  const repo = createSelfRepository(deps.db);
-  const events = repo.events.list(options.selfKey, 200);
-  const sends = events
-    .filter((event) => event.action === 'initiative.send')
-    .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
-  const outcomes = events.filter(
-    (event) => event.action === 'initiative.replied' || event.action === 'initiative.ignored',
-  );
-  const next = sends[outcomes.length];
-  if (next) {
-    const sentAt = Date.parse(next.createdAt);
-    if (Number.isFinite(sentAt) && now.getTime() - sentAt >= INITIATIVE_REPLY_WINDOW_MS) {
-      const replied = hasUserReply(
-        deps,
-        next.createdAt,
-        new Date(sentAt + INITIATIVE_REPLY_WINDOW_MS).toISOString(),
-      );
-      recordSelfEvent(deps, {
-        selfKey: options.selfKey,
-        actor: 'system',
-        action: replied ? 'initiative.replied' : 'initiative.ignored',
-        targetKind: 'desire',
-        targetId: next.targetId,
-        summary: replied ? '用户有回应' : '10 分钟内无回应',
-        at: now.toISOString(),
-      });
-      recordStrategyOutcome(deps, {
-        selfKey: options.selfKey,
-        domain: 'initiative',
-        key: 'initiative:desire-driven',
-        statement: '在他空闲时，用一件我在意的小事开口。',
-        success: replied,
-        now,
-      });
-    }
-  }
-
-  const fresh = repo.events.list(options.selfKey, 200);
-  const outcomeEvents = fresh.filter(
-    (event) => event.action === 'initiative.replied' || event.action === 'initiative.ignored',
-  );
-  let streak = 0;
-  let latestIgnored: number | null = null;
-  for (const event of outcomeEvents) {
-    if (event.action === 'initiative.ignored') {
-      streak += 1;
-      latestIgnored ??= Date.parse(event.createdAt);
-    } else {
-      break;
-    }
-  }
-  const cooldownUntil =
-    streak >= INITIATIVE_IGNORE_STREAK && latestIgnored !== null
-      ? new Date(latestIgnored + INITIATIVE_COOLDOWN_HOURS * HOUR_MS)
-      : null;
-  const repliedCount = outcomeEvents.filter(
-    (event) => event.action === 'initiative.replied',
-  ).length;
-  return {
-    replied: repliedCount,
-    ignored: outcomeEvents.length - repliedCount,
-    cooldownUntil,
-  };
-}
+/** 阻塞原因去重窗口：同一原因短时间内只留一条，避免刷屏挤占审计保留窗口 */
+const BLOCKED_DEDUPE_MS = 30 * MINUTE_MS;
 
 function block(
   deps: ServiceDeps,
@@ -181,13 +94,25 @@ function block(
   reason: InitiativeBlockedReason,
   now: Date,
 ): ClaimSelfInitiativeResult {
-  recordSelfEvent(deps, {
+  // 同一原因 30 分钟内只记一条：空闲心跳会反复询问，逐条记录会挤掉真正的发起/结果
+  const latest = createSelfRepository(deps.db).events.listByActions(
     selfKey,
-    actor: 'system',
-    action: 'initiative.blocked',
-    summary: reason,
-    at: now.toISOString(),
-  });
+    ['initiative.blocked'],
+    1,
+  )[0];
+  const duplicated =
+    latest?.summary === reason &&
+    Number.isFinite(Date.parse(latest.createdAt)) &&
+    now.getTime() - Date.parse(latest.createdAt) < BLOCKED_DEDUPE_MS;
+  if (!duplicated) {
+    recordSelfEvent(deps, {
+      selfKey,
+      actor: 'system',
+      action: 'initiative.blocked',
+      summary: reason,
+      at: now.toISOString(),
+    });
+  }
   return { ok: false, reason };
 }
 

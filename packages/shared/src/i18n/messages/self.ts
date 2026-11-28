@@ -21,6 +21,7 @@ export const zhSelf = {
     initiative: '主动发起',
     initiativeHint: '用心愿驱动主动找你，只提议不执行；需要先开启「主动搭话」。',
     proactiveOff: '「主动搭话」当前关闭，开启后这里的主动发起才会生效。',
+    memoryOff: '「自我记忆」当前关闭，主动发起与纪念日提醒都不会生效。',
     dailyLimit: '每日上限',
     minGap: '最小间隔（分钟）',
     saved: '已保存',
@@ -194,7 +195,7 @@ export const zhSelf = {
     when: '{month} 月 {day} 日',
     invalid: '日期不合法，请检查月、日与名称',
     failed: '保存失败，请稍后重试',
-    reminderOff: '日子会记下来；开启「自我记忆」与「主动发起」后才会在当天或提前提醒。',
+    reminderOff: '日子会记下来；开启「自我记忆」「主动发起」与「主动搭话」后才会在当天或提前提醒。',
     kinds: { birthday: '生日', anniversary: '纪念日', custom: '自定义' },
   },
   timeline: {

@@ -18,6 +18,14 @@ export function useSelfDates() {
   });
 }
 
+export interface SelfTimelinePage {
+  entries: SelfTimelineEntry[];
+  total: number;
+  nextOffset: number | null;
+  /** 回显本次请求的偏移：分页切换时旧数据仍在缓存，组件据此拒绝错位合并 */
+  offset: number;
+}
+
 export function useSelfTimeline(limit: number, offset: number) {
   const params = { limit, offset };
   const qs = new URLSearchParams({
@@ -26,10 +34,12 @@ export function useSelfTimeline(limit: number, offset: number) {
   }).toString();
   return useVisibleQuery({
     queryKey: QUERY_KEYS.selfTimeline(params),
-    queryFn: () =>
-      apiGet<{ entries: SelfTimelineEntry[]; total: number; nextOffset: number | null }>(
+    queryFn: async (): Promise<SelfTimelinePage> => {
+      const page = await apiGet<Omit<SelfTimelinePage, 'offset'>>(
         `${API.selfTimeline}?${qs}`,
-      ),
+      );
+      return { ...page, offset };
+    },
   });
 }
 

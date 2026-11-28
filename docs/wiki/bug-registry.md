@@ -160,6 +160,10 @@
 | B-92 | P3 | 自我时间 | 多助手场景下「上次聊天」可能取到另一个助手的会话 | 会话查询只排除当前会话，未按当前助手过滤 | `latestMessageAtExcept` 增加助手参数；时间块与概览统一按当前助手查询 | `self-time.test.ts` | 本批 |
 | B-93 | P3 | 审计 | 日期提醒与周回顾走通知通道后，审计摘要无法区分气泡/通知 | v5.9 只给心愿发送补了通道后缀，v5.10 新增来源没有接上 | `claimDateReminder` / `claimWeeklyReview` 接收 `channel` 并写入摘要 | `self-initiative.test.ts` | 本批 |
 | B-94 | P3 | 重置说明 | 重置她的自我后纪念日仍保留，确认文案没有交代 | v5.9 重置契约早于 v5.10 日期表，文案未同步 | 重置提示明确「档案与记下的日子保留」 | `self-panel-v510.test.tsx`（人工核对文案） | 本批 |
+| B-95 | P1 | 主动发起 | 忽略冷却可能失效：高频 `initiative.blocked` 审计挤占最近 200 条窗口，`send`/`ignored` 被挤出后连击归零 | v5.8 结果回收与冷却评估共用 `events.list(200)`，而空闲心跳每 5 分钟写一条阻塞记录 | `evaluateInitiativeOutcomes` 改用 `listByActions` 只取三类事件；`block` 同原因 30 分钟去重 | `self-initiative.test.ts`（塞 200 条阻塞记录后仍判冷却） | 本批 |
+| B-96 | P2 | 多助手接缝 | A 助手主动发起后，用户在 B 助手回话也被判定为「有回应」，忽略连击不累积 | `hasUserReply` 直接查 `messages` 未按助手过滤 | 按当前助手 join `conversations` 过滤；助手不可判定时退回全局口径 | `self-initiative.test.ts` | 本批 |
+| B-97 | P2 | 配置接缝 | 关闭「自我记忆」但开着「主动发起」时，开关区无提示、通知通道仍武装并周期性请求空轮 | `claimSelfInitiative` 以记忆开关为前提，前端只检查主动发起；日期列表只判断两个 self 开关 | 开关区增加记忆关闭提示；通知通道与日期列表统一要求三开关（含主动搭话） | `self-panel-v510.test.tsx` | 本批 |
+| B-98 | P3 | 自我面板 | 时间线停留在第二页后重新展开，面板期间新增的纪念日/记忆看不到；分页切换瞬间还会把旧页数据当新页合并 | 展开只翻转布尔值，`offset` 与已合并列表一直保留；effect 未校验数据属于哪个偏移 | 展开回到第一页；返回页回显 `offset`，组件只在偏移匹配时合并 | `self-panel-v510.test.tsx` | 本批 |
 
 ## 排查方法
 

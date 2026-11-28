@@ -1,20 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, createAssistantRepository, createSelfRepository } from '@wbfm/database';
 import type { DatabaseInstance } from '@wbfm/database';
-import { createWebCipher } from '../../secrets/cipher';
-import type { ServiceDeps } from '../../services/base/deps';
-import { ensureSeedData } from '../../services/base/seed';
-import { createSettingsService } from '../../services/settings/settings-service';
+import { createWebCipher } from '../../../secrets/cipher';
+import type { ServiceDeps } from '../../../services/base/deps';
+import { ensureSeedData } from '../../../services/base/seed';
+import { createSettingsService } from '../../../services/settings/settings-service';
 import { createSettingsRepository } from '@wbfm/database';
-import { patchVoiceSettings } from '../../voice/voice-settings';
-import { ensureSelfProfile } from '../self-profile';
+import { patchVoiceSettings } from '../../../voice/voice-settings';
+import { ensureSelfProfile } from '../../self-profile';
 import {
   INITIATIVE_IGNORE_STREAK,
-  INITIATIVE_REPLY_WINDOW_MS,
   claimSelfInitiative,
-  evaluateInitiativeOutcomes,
-} from '../self-initiative';
-import { canInitiate } from '../initiative';
+} from '../../self-initiative';
+import { canInitiate } from '../../initiative';
 
 const KEY = 'vrm:builtin:xuetuan';
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -147,25 +145,6 @@ describe('v5.8 心愿驱动主动发起', () => {
     });
   });
 
-  it('结果回收：10 分钟内无用户消息记 ignored，有消息记 replied', () => {
-    enable();
-    recordEvent('initiative.send', new Date(NOW.getTime() - 11 * MINUTE));
-    const ignored = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
-    expect(ignored.ignored).toBe(1);
-    expect(repo.events.list(KEY, 50).map((event) => event.action)).toContain('initiative.ignored');
-
-    // 新一轮：发送后 5 分钟用户发消息 → replied
-    db.prepare(`DELETE FROM avatar_self_events`).run();
-    recordEvent('initiative.send', new Date(NOW.getTime() - 11 * MINUTE));
-    db.prepare(
-      `INSERT INTO messages(id, conversation_id, role, content, created_at)
-       VALUES('m1', 'c1', 'user', '在呢', ?)`,
-    ).run(new Date(NOW.getTime() - 5 * MINUTE).toISOString());
-    const replied = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
-    expect(replied.replied).toBe(1);
-    expect(repo.events.list(KEY, 50).map((event) => event.action)).toContain('initiative.replied');
-  });
-
   it('纪念日提醒：优先心愿、独立日额度、不占心愿额度', () => {
     enable();
     const date = repo.dates.add({
@@ -266,8 +245,21 @@ describe('v5.8 心愿驱动主动发起', () => {
     expect(result.source).toBe('desire');
   });
 
-  it('回复窗口常量与忽略阈值稳定', () => {
-    expect(INITIATIVE_REPLY_WINDOW_MS).toBe(10 * MINUTE);
-    expect(INITIATIVE_IGNORE_STREAK).toBe(3);
+  it('同一阻塞原因 30 分钟内只记一条审计', () => {
+    enable();
+    const blocked = () =>
+      repo.events
+        .list(KEY, 50)
+        .filter((event) => event.action === 'initiative.blocked' && event.summary === 'gap');
+    recordEvent('initiative.send', new Date(NOW.getTime() - 60 * MINUTE));
+    claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    claimSelfInitiative(deps, {
+      selfKey: KEY,
+      now: new Date(NOW.getTime() + 5 * MINUTE),
+    });
+    expect(blocked()).toHaveLength(1);
+    // 超过去重窗口后恢复记录
+    claimSelfInitiative(deps, { selfKey: KEY, now: new Date(NOW.getTime() + 31 * MINUTE) });
+    expect(blocked()).toHaveLength(2);
   });
 });

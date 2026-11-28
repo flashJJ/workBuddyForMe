@@ -45,8 +45,10 @@ export function useChatVoiceCompanion({
   const { settings: voiceSettings, modelStatus: voiceModelStatus, update: updateVoiceSettings } =
     useVoiceSettings();
   // v5.9：主动发起接系统通知（默认关闭；跟随 selfInitiativeEnabled）
+  // v5.10 接缝：自我记忆关闭时后端 claim 恒为 disabled，通知通道不必武装
   const { data: appSettings } = useSettings();
-  const notifyEnabled = appSettings?.selfInitiativeEnabled === true;
+  const notifyEnabled =
+    appSettings?.selfInitiativeEnabled === true && appSettings?.selfMemoryEnabled !== false;
   const { data: selfOverview } = useSelfOverview({ enabled: notifyEnabled });
   const notifyBridge = React.useMemo<WbfmNotifyBridge | null>(() => {
     if (typeof window === 'undefined') return null;

@@ -6,6 +6,7 @@ import { ErrorState, Spinner } from '@/components/common/state';
 import { useToast } from '@/components/common/toast';
 import { useConfirm } from '@/components/common/confirm-dialog';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { useVoiceSettings } from '@/features/voice';
 import { downloadSelfExport, useSelfMutations, useSelfOverview } from './use-self';
 import { SelfSwitches } from './self-switches';
 import { SelfProfileCard } from './self-profile-card';
@@ -24,7 +25,13 @@ export function SelfPanel() {
   const toast = useToast();
   const confirm = useConfirm();
   const { data, isLoading, isError, refetch } = useSelfOverview();
+  const { settings: voiceSettings } = useVoiceSettings();
   const { reset } = useSelfMutations();
+  // 提醒真正生效需要三个开关同时打开：自我记忆、主动发起、主动搭话
+  const reminderActive =
+    data?.settings.selfMemoryEnabled === true &&
+    data?.settings.selfInitiativeEnabled === true &&
+    voiceSettings?.proactiveEnabled === true;
   // 水合门控：查询态在 SSR 与客户端首帧不一致，直接据此切结构会水合失配
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
@@ -120,7 +127,7 @@ export function SelfPanel() {
             version={data.profile.narrativeVersion}
           />
 
-          <SelfDateList initiativeEnabled={data.settings.selfInitiativeEnabled} />
+          <SelfDateList initiativeEnabled={reminderActive} />
           <div className="grid gap-4 xl:grid-cols-2">
             <SelfMemoryList />
             <SelfDesireList />
