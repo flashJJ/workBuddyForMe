@@ -8,6 +8,14 @@ import { useSelfTimeline } from './use-self-temporal';
 
 const PAGE_SIZE = 20;
 
+/** 审计时间是 ISO UTC，展示必须回到本地日，否则东八区凌晨会显示前一天 */
+function localDayLabel(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /** v5.10 时间线：档案 / 里程碑 / 纪念日 / 高重要度记忆，默认折叠 */
 export function SelfTimeline() {
   const { t } = useI18n();
@@ -42,7 +50,7 @@ export function SelfTimeline() {
               {items.map((entry) => (
                 <li key={entry.id} className="space-y-0.5" data-testid="self-timeline-item">
                   <p className="text-xs text-muted-foreground">
-                    {entry.at.slice(0, 10)} · {t(`self.timeline.kinds.${entry.kind}`)}
+                    {localDayLabel(entry.at)} · {t(`self.timeline.kinds.${entry.kind}`)}
                   </p>
                   <p className="text-sm">{entry.title}</p>
                 </li>

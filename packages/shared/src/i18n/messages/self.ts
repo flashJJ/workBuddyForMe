@@ -163,6 +163,7 @@ export const zhSelf = {
     initiatives: '主动开口',
     replies: '收到回应',
     next: '下一个日子：{title}，还有 {days} 天',
+    nextToday: '今天就是：{title}',
     noNext: '最近 30 天没有记下的日子。',
   },
   dates: {

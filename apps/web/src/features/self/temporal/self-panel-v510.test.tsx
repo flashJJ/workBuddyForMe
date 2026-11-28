@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import type { SelfDateView, SelfProfile } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
 import { SelfPanel } from '../self-panel';
+import { SelfReviewCard } from './self-review-card';
 
 function makeProfile(): SelfProfile {
   return {
@@ -126,6 +127,16 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
     expect(card.textContent).toContain('新增记忆');
     expect(card.textContent).toContain('她的生日');
     expect(card.textContent).toContain('还有 3 天');
+  });
+
+  it('今天就是纪念日：不再显示「还有 0 天」', () => {
+    renderWithProviders(
+      <SelfReviewCard
+        temporal={{ ...OVERVIEW.temporal, nextDate: { ...DATE, daysUntil: 0 } }}
+      />,
+    );
+    expect(screen.getByText('今天就是：她的生日')).toBeTruthy();
+    expect(screen.queryByText(/还有 0 天/)).toBeNull();
   });
 
   it('添加纪念日：POST 正确载荷', async () => {

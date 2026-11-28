@@ -163,6 +163,7 @@ export const enSelf = {
     initiatives: 'Reached out',
     replies: 'Replies',
     next: 'Next date: {title}, in {days} days',
+    nextToday: 'Today is: {title}',
     noNext: 'No saved dates in the next 30 days.',
   },
   dates: {
