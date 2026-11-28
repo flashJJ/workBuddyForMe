@@ -77,4 +77,4 @@
 - [x] fixtures 更新：`relation-samples.json`
 - [x] 门禁：`pnpm check`、`pnpm selftest`（7/7）、`pnpm eval:self`（12/12）、core 381/2220、database 97/358、web 346/1662、desktop 通过
 - [x] 文档：版本总结、发行说明、blog 3 篇、路线图与 plan 索引更新
-- [ ] 提交与推送（不打 tag，tag 由用户确认）
+- [x] 提交与推送：`477ef6b5`，只推工蜂 `tencent`（不打 tag，tag 由用户确认）
