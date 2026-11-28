@@ -57,3 +57,17 @@ export const SELF_EVENT_RETENTION = 1000;
 /** 导出格式标识与版本 */
 export const SELF_EXPORT_FORMAT = 'wbfm-self-export';
 export const SELF_EXPORT_VERSION = 1;
+
+/** v5.9 导入上限与分页 */
+export const SELF_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
+export const SELF_IMPORT_MAX_MEMORIES = 500;
+export const SELF_IMPORT_MAX_DESIRES = 100;
+export const SELF_MEMORY_PAGE_SIZE = 50;
+
+/** v5.9 关系/情绪写入自我记忆 */
+export const SELF_RELATION_DAILY_MAX = 1;
+export const SELF_RELATION_MIN_INTENSITY = 0.6;
+export const SELF_RELATION_IMPORTANCE = 0.7;
+
+/** v5.9 用户可编辑的策略文案上限 */
+export const SELF_STRATEGY_STATEMENT_MAX_CHARS = 60;

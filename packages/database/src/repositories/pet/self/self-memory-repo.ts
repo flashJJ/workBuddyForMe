@@ -38,6 +38,24 @@ export interface SelfMemoryListOptions {
   limit?: number;
 }
 
+/** v5.9 面板分页：搜索 + 排序 + 偏移 */
+export interface SelfMemoryPageOptions extends SelfMemoryListOptions {
+  search?: string;
+  sort?: 'recent' | 'importance';
+  offset?: number;
+}
+
+export interface SelfMemoryPage {
+  memories: SelfMemory[];
+  total: number;
+  nextOffset: number | null;
+}
+
+/** LIKE 通配符转义（配合 ESCAPE '\'） */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
 /** v5.8 自传体记忆仓储：第一人称记忆；与操作者 memories 表完全隔离。 */
 export function createSelfMemoryRepository(db: DatabaseInstance) {
   return {
@@ -102,8 +120,43 @@ export function createSelfMemoryRepository(db: DatabaseInstance) {
       return rows.map(mapSelfMemory);
     },
 
-    listRecentActive(selfKey: string, limit = 20): SelfMemory[] {
+    /** v5.9 面板分页：按状态/类别过滤，支持关键词搜索与两种排序 */
+    listPage(selfKey: string, options: SelfMemoryPageOptions = {}): SelfMemoryPage {
+      const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+      const offset = Math.max(options.offset ?? 0, 0);
+      const conditions = ['self_key = @selfKey'];
+      const payload: Record<string, unknown> = { selfKey, limit, offset };
+      if (options.status) {
+        conditions.push('status = @status');
+        payload.status = options.status;
+      }
+      if (options.kind) {
+        conditions.push('kind = @kind');
+        payload.kind = options.kind;
+      }
+      const search = options.search?.trim();
+      if (search) {
+        conditions.push(`content LIKE @search ESCAPE '\\'`);
+        payload.search = `%${escapeLike(search)}%`;
+      }
+      const where = conditions.join(' AND ');
+      const order = options.sort === 'importance' ? 'importance DESC, id DESC' : 'id DESC';
+      const totalRow = db
+        .prepare(`SELECT COUNT(*) AS n FROM avatar_self_memories WHERE ${where}`)
+        .get(payload) as { n: number };
       const rows = db
+        .prepare(
+          `SELECT * FROM avatar_self_memories
+            WHERE ${where}
+            ORDER BY ${order}
+            LIMIT @limit OFFSET @offset`,
+        )
+        .all(payload) as SelfMemoryRow[];
+      const nextOffset = offset + rows.length < totalRow.n ? offset + rows.length : null;
+      return { memories: rows.map(mapSelfMemory), total: totalRow.n, nextOffset };
+    },
+
+    listRecentActive(selfKey: string, limit = 20): SelfMemory[] {      const rows = db
         .prepare(
           `SELECT * FROM avatar_self_memories
             WHERE self_key = ? AND status = 'active'
@@ -113,8 +166,19 @@ export function createSelfMemoryRepository(db: DatabaseInstance) {
       return rows.map(mapSelfMemory);
     },
 
-    findActiveBySubject(selfKey: string, subjectKey: string): SelfMemory | null {
+    /** v5.9 关系写入去重：同主体键任意状态只存在一条（归档/被取代也不复活） */
+    findBySubject(selfKey: string, subjectKey: string): SelfMemory | null {
       const row = db
+        .prepare(
+          `SELECT * FROM avatar_self_memories
+            WHERE self_key = ? AND subject_key = ?
+            ORDER BY id DESC LIMIT 1`,
+        )
+        .get(selfKey, subjectKey) as SelfMemoryRow | undefined;
+      return row ? mapSelfMemory(row) : null;
+    },
+
+    findActiveBySubject(selfKey: string, subjectKey: string): SelfMemory | null {      const row = db
         .prepare(
           `SELECT * FROM avatar_self_memories
             WHERE self_key = ? AND subject_key = ? AND status = 'active'

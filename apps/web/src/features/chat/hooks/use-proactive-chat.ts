@@ -33,6 +33,12 @@ interface UseProactiveChatArgs {
   onAudio: (frame: VoiceAudioFrame) => void;
   /** 中断主动轮时同步停掉未播完的 TTS */
   onCancelPlayback: () => void;
+  /** v5.9：主窗隐藏或无视觉出口时改走系统通知（需 selfInitiativeEnabled） */
+  notifyEnabled?: boolean;
+  /** 通知标题（她的名字；缺省「她」） */
+  notifyTitle?: string;
+  /** 系统通知出口（Electron 桥）；浏览器无桥时由调用方省略 */
+  onNotify?: (payload: { title: string; body: string }) => void;
 }
 
 interface UseProactiveChatResult {
@@ -102,7 +108,10 @@ export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatRe
 
   // 武装条件（与计时器一致）：仅此时挂全局活动监听，日常浏览零开销
   const armed =
-    Boolean(voiceSettings?.proactiveEnabled) && hasVisualOutlet && hasChatModel && Boolean(assistantId);
+    Boolean(voiceSettings?.proactiveEnabled) &&
+    Boolean(assistantId) &&
+    hasChatModel &&
+    (hasVisualOutlet || Boolean(args.notifyEnabled));
 
   // 全局离散活动：重置计时；活动期间收起已完成的主动气泡
   React.useEffect(() => {
@@ -145,11 +154,13 @@ export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatRe
       a.busy ||
       a.speaking ||
       !a.hasChatModel ||
-      !a.hasVisualOutlet ||
+      (!a.hasVisualOutlet && !a.notifyEnabled) ||
       !a.voiceSettings?.proactiveEnabled
     ) {
       return;
     }
+    const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const useNotification = Boolean(a.notifyEnabled) && (hidden || !a.hasVisualOutlet);
     inFlightRef.current = true;
     setActive(true);
     const controller = new AbortController();
@@ -166,6 +177,15 @@ export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatRe
         const now = Date.now();
         spokenAtRef.current = spokenAtRef.current.filter((at) => now - at < HOUR_MS);
         spokenAtRef.current.push(now);
+        if (useNotification) {
+          // v5.9：隐藏态只发一条系统通知，不保留气泡（恢复窗口不重复展示）
+          a.onNotify?.({
+            title: a.notifyTitle || '她',
+            body: holder.bubble.content.trim().slice(0, 200),
+          });
+          setBubble(null);
+          return;
+        }
       }
       if (status === 'error') {
         // 主动搭话失败不打扰用户：静默收起
@@ -187,6 +207,7 @@ export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatRe
             assistantId: a.assistantId,
             ...(a.conversationId ? { conversationId: a.conversationId } : {}),
             ...(useTts ? { voice: { tts: true } } : {}),
+            selfContext: { channel: useNotification ? 'notification' : 'bubble' },
           }),
           signal: controller.signal,
         }),

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "note": "关系写入基线：里程碑优先；仅 praise/comfort 且强度 ≥0.6，level_up 不受强度门槛；负面与未知来源跳过",
+  "minIntensity": 0.6,
+  "milestones": [
+    { "key": "day_1", "expectedAccept": true },
+    { "key": "day_30", "expectedAccept": true },
+    { "key": "day_100", "expectedAccept": true },
+    { "key": "day_365", "expectedAccept": true },
+    { "key": "collab_10", "expectedAccept": true },
+    { "key": "collab_50", "expectedAccept": true },
+    { "key": "unknown_celebrate", "expectedAccept": false }
+  ],
+  "events": [
+    { "type": "praise", "intensity": 0.9, "expectedAccept": true },
+    { "type": "praise", "intensity": 0.59, "expectedAccept": false },
+    { "type": "comfort", "intensity": 0.6, "expectedAccept": true },
+    { "type": "level_up", "intensity": 2, "expectedAccept": true, "bypassIntensity": true },
+    { "type": "belittle", "intensity": 0.9, "expectedAccept": false },
+    { "type": "chat", "intensity": 0.9, "expectedAccept": false },
+    { "type": "level_down", "intensity": 1, "expectedAccept": false }
+  ]
+}

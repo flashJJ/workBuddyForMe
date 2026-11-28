@@ -150,8 +150,8 @@ async function start(): Promise<void> {
   await openFirstRunPet(petManager, app.getPath('userData'));
 
   await createWindow(boot);
-  // v1.7：系统通知兜底（角色化提醒到点但无演出出口时）
-  registerNotifyIpc(ipcMain);
+  // v1.7：系统通知兜底；v5.9 点击通知聚焦主窗
+  registerNotifyIpc(ipcMain, undefined, { onClick: () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } } });
   // v2.11：外部代理工作目录选择（单通道）
   registerDialogIpc(ipcMain);
   // v4.4 M2：背景图片/视频选择与受控副本（与托管服务共用 dataRoot）

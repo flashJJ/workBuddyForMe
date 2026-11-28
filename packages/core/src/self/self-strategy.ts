@@ -7,6 +7,7 @@ import {
   SELF_STRATEGY_MIN_CONFIDENCE,
   SELF_STRATEGY_RETIRE_CONFIDENCE,
   SELF_STRATEGY_RETIRE_TRIALS,
+  SELF_STRATEGY_STATEMENT_MAX_CHARS,
   SELF_STRATEGY_WEEKLY_DECAY,
 } from '@wbfm/shared/constants';
 import type { ServiceDeps } from '../services/base/deps';
@@ -129,27 +130,76 @@ export function recordStrategyOutcome(
   return updated;
 }
 
+export interface UpdateSelfStrategyInput {
+  statement?: string;
+  locked?: boolean;
+  status?: 'active' | 'retired';
+}
+
+export interface UpdateSelfStrategyOptions {
+  selfKey?: string;
+  now?: Date;
+}
+
+/**
+ * v5.9 用户编辑策略：
+ * - 改文案即锁定（locked=1 + edited_at），反思 hints 之后不再覆盖文案；
+ * - 解锁只放开文案覆盖，不改置信度；
+ * - 退役/恢复与置信度解耦，随时可逆。
+ */
+export function updateSelfStrategy(
+  deps: ServiceDeps,
+  id: string,
+  input: UpdateSelfStrategyInput,
+  options: UpdateSelfStrategyOptions = {},
+): SelfStrategy | null {
+  const selfKey = options.selfKey ?? resolveSelfKey(deps);
+  const repo = createSelfRepository(deps.db);
+  const existing = repo.strategies.findById(id);
+  if (!existing || existing.selfKey !== selfKey) return null;
+
+  const now = (options.now ?? new Date()).toISOString();
+  const fields: Parameters<typeof repo.strategies.update>[1] = {};
+  if (input.status) fields.status = input.status;
+  if (input.locked !== undefined) fields.locked = input.locked;
+  if (input.statement !== undefined) {
+    const statement = input.statement.trim().slice(0, SELF_STRATEGY_STATEMENT_MAX_CHARS);
+    if (!statement) return null;
+    fields.statement = statement;
+    fields.locked = true;
+    fields.editedAt = now;
+  }
+
+  const updated = repo.strategies.update(id, fields);
+  if (!updated) return null;
+  const summary =
+    input.statement !== undefined
+      ? `更新：${updated.statement}`
+      : input.locked === false
+        ? '解锁'
+        : input.locked === true
+          ? '锁定'
+          : updated.status === 'retired'
+            ? '退役'
+            : '恢复';
+  recordSelfEvent(deps, {
+    selfKey,
+    actor: 'user',
+    action: input.status === 'retired' ? 'strategy.retire' : 'strategy.update',
+    targetKind: 'strategy',
+    targetId: id,
+    summary: `${summary}：${updated.statement}`.slice(0, 120),
+  });
+  return updated;
+}
+
 /** 面板：用户手动退役一条策略（不改写置信度，保留历史） */
 export function retireSelfStrategy(
   deps: ServiceDeps,
   id: string,
   options: { selfKey?: string } = {},
 ): SelfStrategy | null {
-  const selfKey = options.selfKey ?? resolveSelfKey(deps);
-  const repo = createSelfRepository(deps.db);
-  const existing = repo.strategies.findById(id);
-  if (!existing || existing.selfKey !== selfKey) return null;
-  const updated = repo.strategies.update(id, { status: 'retired' });
-  if (!updated) return null;
-  recordSelfEvent(deps, {
-    selfKey,
-    actor: 'user',
-    action: 'strategy.retire',
-    targetKind: 'strategy',
-    targetId: id,
-    summary: existing.statement,
-  });
-  return updated;
+  return updateSelfStrategy(deps, id, { status: 'retired' }, { selfKey: options.selfKey });
 }
 
 /** 每周维护：全部 active 策略向 0.5 衰减，触阈值的退役 */

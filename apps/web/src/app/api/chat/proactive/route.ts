@@ -30,6 +30,7 @@ export const POST = defineRoute(async ({ request, services }) => {
         quiet: input.selfContext?.quiet,
         focus: input.selfContext?.focus,
         sleeping: input.selfContext?.sleeping,
+        channel: input.selfContext?.channel,
       },
     );
     if (!claim.ok) return sseResponse(silentProactiveStream());

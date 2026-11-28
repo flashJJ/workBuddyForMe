@@ -267,5 +267,7 @@ export type {
   SelfReflection,
   SelfStrategy,
   SelfEvent,
+  SelfImportPayload,
+  SelfImportResult,
   SelfSettingsFields,
 } from './self';

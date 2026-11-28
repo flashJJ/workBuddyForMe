@@ -6,8 +6,8 @@ import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runn
 describe('v059 虚拟记忆工作区', () => {
   it('迁移后 v060 为最新，v059 六张表与索引存在', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(61);
-    expect(getSchemaVersion(db)).toBe(61);
+    expect(LATEST_SCHEMA_VERSION).toBe(62);
+    expect(getSchemaVersion(db)).toBe(62);
 
     const tables = db
       .prepare(
@@ -43,7 +43,7 @@ describe('v059 虚拟记忆工作区', () => {
     expect(getSchemaVersion(db)).toBe(58);
 
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(61);
+    expect(getSchemaVersion(db)).toBe(62);
     expect(
       (db.prepare('SELECT COUNT(*) AS n FROM memory_workspace_nodes').get() as { n: number }).n,
     ).toBe(0);

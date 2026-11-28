@@ -47,6 +47,8 @@ export interface ClaimSelfInitiativeOptions {
   quiet?: boolean;
   focus?: boolean;
   sleeping?: boolean;
+  /** v5.9：呈现通道，只写审计摘要 */
+  channel?: 'bubble' | 'notification';
 }
 
 export type ClaimSelfInitiativeResult =
@@ -238,7 +240,9 @@ export function claimSelfInitiative(
     action: 'initiative.send',
     targetKind: 'desire',
     targetId: desire.id,
-    summary: desire.content,
+    summary: options.channel
+      ? `${desire.content}（${options.channel === 'notification' ? '通知' : '气泡'}）`
+      : desire.content,
     at: now.toISOString(),
   });
   return { ok: true, desire, prompt: buildInitiativePrompt(desire) };

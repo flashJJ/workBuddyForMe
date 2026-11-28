@@ -17,8 +17,7 @@ describe('notify-ipc（v1.7 通知兜底）', () => {
     expect(long?.body).toHaveLength(200);
   });
 
-  it('registerNotifyIpc：注册 notify:show，合法负载弹通知，非法/异常静默', async () => {
-    const handlers = new Map<string, (...args: unknown[]) => unknown>();
+  it('registerNotifyIpc：注册 notify:show，合法负载弹通知，非法/异常静默', async () => {    const handlers = new Map<string, (...args: unknown[]) => unknown>();
     const ipc: IpcMainLike = {
       handle: (channel, listener) => handlers.set(channel, listener),
     };
@@ -39,5 +38,37 @@ describe('notify-ipc（v1.7 通知兜底）', () => {
     registerNotifyIpc({ handle: (c, l) => handlers.set(c, l) }, boom);
     expect(() => handlers.get('notify:show')?.(null, { title: 't', body: 'b' })).not.toThrow();
     expect(boom).toHaveBeenCalledTimes(1);
+  });
+
+  it('v5.9 onClick：点击通知触发聚焦；替身不支持事件时静默降级', () => {
+    const handlers = new Map<string, (...args: unknown[]) => unknown>();
+    const ipc: IpcMainLike = { handle: (channel, listener) => handlers.set(channel, listener) };
+    const listeners: Array<() => void> = [];
+    const onClick = vi.fn();
+    registerNotifyIpc(
+      ipc,
+      () => ({ show: vi.fn(), on: (_event, listener) => listeners.push(listener) }),
+      { onClick },
+    );
+    handlers.get('notify:show')?.(null, { title: '她在想你', body: '要不要一起把日志翻一遍？' });
+    expect(listeners).toHaveLength(1);
+    listeners[0]!();
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    // 无 on 的替身：仍弹通知，不因缺少点击能力抛错
+    const plain = new Map<string, (...args: unknown[]) => unknown>();
+    const show = vi.fn();
+    expect(() =>
+      registerNotifyIpc(
+        { handle: (channel, listener) => plain.set(channel, listener) },
+        () => ({ show }),
+        { onClick },
+      ),
+    ).not.toThrow();
+    expect(() =>
+      plain.get('notify:show')?.(null, { title: 't', body: 'b' }),
+    ).not.toThrow();
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

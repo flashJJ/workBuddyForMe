@@ -10,6 +10,7 @@ import type { ResolvedChatTarget } from '../context/model-resolver';
 import { runPostTurnCompaction } from '../context/turn-context';
 import { runPostTurnMemory } from '../../memory/turn-memory';
 import { runPostTurnSelfMemory } from '../../self/extract/self-post-turn';
+import { runSelfRelationWrite } from '../../self/relation/self-relation';
 import type { ServiceDeps } from '../../services/base/deps';
 
 /** v0.5：回合成功后的后台任务统一入口——递归摘要压缩 + 长期记忆提取/衰减，均失败静默。 */
@@ -131,6 +132,12 @@ export async function runPostTurnJobs(params: PostTurnJobsParams): Promise<void>
       signal: params.signal,
       traceParent: params.traceParent,
     });
+    // v5.9：关系/情绪写入跟在自我抽取之后，每日 ≤1 条，独立失败
+    try {
+      runSelfRelationWrite(params.deps);
+    } catch (error) {
+      warn('关系记忆写入失败', error);
+    }
   }
   runDecaySafely(params);
 }

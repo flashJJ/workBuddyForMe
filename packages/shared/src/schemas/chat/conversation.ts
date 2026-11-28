@@ -79,6 +79,8 @@ export const proactiveRequestSchema = z.object({
       quiet: z.boolean().optional(),
       focus: z.boolean().optional(),
       sleeping: z.boolean().optional(),
+      /** v5.9：本次发起的呈现通道，仅用于审计（不影响配额） */
+      channel: z.enum(['bubble', 'notification']).optional(),
     })
     .optional(),
 });

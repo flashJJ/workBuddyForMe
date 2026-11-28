@@ -132,6 +132,29 @@ function checkStrategyFixture(fixture) {
   return allChecks(checks);
 }
 
+/** 关系写入基线：里程碑白名单 + 正向事件强度门槛 */
+function checkRelationFixture(fixture) {
+  const checks = [];
+  const knownMilestones = new Set(fixture.milestones.filter((m) => m.expectedAccept).map((m) => m.key));
+  for (const milestone of fixture.milestones) {
+    checks.push({
+      pass: knownMilestones.has(milestone.key) === milestone.expectedAccept,
+      reason: `里程碑 ${milestone.key} 的白名单判定不一致`,
+    });
+  }
+  const positive = new Set(['praise', 'comfort', 'level_up']);
+  for (const event of fixture.events) {
+    const accepted = positive.has(event.type)
+      ? event.bypassIntensity === true || event.intensity >= fixture.minIntensity
+      : false;
+    checks.push({
+      pass: accepted === event.expectedAccept,
+      reason: `${event.type}@${event.intensity} 门槛判定不一致`,
+    });
+  }
+  return allChecks(checks);
+}
+
 async function rawFetch(baseUrl, path) {
   const response = await fetch(`${baseUrl}${path}`);
   return { response, text: await response.text() };
@@ -146,10 +169,11 @@ async function main() {
   };
 
   // 1) fixtures 基线（不需要服务）
-  const [extractFixture, reflectFixture, strategyFixture] = await Promise.all([
+  const [extractFixture, reflectFixture, strategyFixture, relationFixture] = await Promise.all([
     loadFixture('extract-samples.json'),
     loadFixture('reflect-samples.json'),
     loadFixture('strategy-cases.json'),
+    loadFixture('relation-samples.json'),
   ]);
   push('fixtures-extract', checkExtractFixture(extractFixture), {
     samples: extractFixture.samples.length,
@@ -159,6 +183,10 @@ async function main() {
   });
   push('fixtures-strategy', checkStrategyFixture(strategyFixture), {
     cases: strategyFixture.cases.length,
+  });
+  push('fixtures-relation', checkRelationFixture(relationFixture), {
+    milestones: relationFixture.milestones.length,
+    events: relationFixture.events.length,
   });
 
   if (args.fixturesOnly) {
@@ -273,6 +301,67 @@ async function main() {
       { pass: actions.has('export'), reason: '缺少 export 审计' },
     ]),
     { actions: [...actions].slice(0, 12) },
+  );
+
+  const importPayload = {
+    format: 'wbfm-self-export',
+    version: 1,
+    self: {
+      selfKey: 'eval:self:old',
+      displayName: '评测旧她',
+      profile: {
+        displayName: '评测旧她',
+        origin: '我是从一张设定卡里醒过来的。',
+        narrative: '我记得一起做自我评测的那些时候。',
+        narrativeVersion: 2,
+        traits: ['慢热'],
+        likes: [],
+        dislikes: [],
+        boundaries: [],
+      },
+    },
+    memories: [
+      {
+        kind: 'experience',
+        content: '我陪他跑过一次自我评测。',
+        status: 'active',
+        source: 'extract',
+        subjectKey: 'experience:eval-self',
+      },
+    ],
+    desires: [],
+    strategies: [],
+  };
+  const imported = await api(args.baseUrl, '/api/self/import', {
+    method: 'POST',
+    body: JSON.stringify(importPayload),
+  });
+  const reimported = await api(args.baseUrl, '/api/self/import', {
+    method: 'POST',
+    body: JSON.stringify(importPayload),
+  });
+  const searched = await api(
+    args.baseUrl,
+    '/api/self/memories?search=自我评测&limit=1&offset=0',
+  );
+  push(
+    'api-import-and-search',
+    allChecks([
+      { pass: typeof imported.result?.imported?.memories === 'number', reason: '导入缺少计数' },
+      { pass: reimported.result?.imported?.memories === 0, reason: '重复导入应为 0（幂等）' },
+      {
+        pass: reimported.result?.skipped?.memories >= imported.result?.imported?.memories,
+        reason: '重复导入跳过数应覆盖首次导入数',
+      },
+      { pass: searched.total >= 1, reason: '搜索不到导入的记忆' },
+      { pass: searched.memories?.length === 1, reason: 'limit=1 应只返回一条' },
+    ]),
+    {
+      imported: imported.result?.imported,
+      reimported: reimported.result?.imported,
+      total: searched.total,
+      nextOffset: searched.nextOffset,
+    },
   );
 
   const reset = await api(args.baseUrl, '/api/self/reset', {

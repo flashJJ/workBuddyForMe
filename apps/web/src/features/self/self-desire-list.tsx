@@ -32,6 +32,7 @@ export function SelfDesireList() {
   const { addDesire, patchDesire } = useSelfMutations();
   const [content, setContent] = React.useState('');
   const [kind, setKind] = React.useState<SelfDesireKind>('want');
+  const [expanded, setExpanded] = React.useState(false);
 
   const add = async () => {
     const text = content.trim();
@@ -54,6 +55,7 @@ export function SelfDesireList() {
   };
 
   const desires = data?.desires ?? [];
+  const visible = expanded ? desires : desires.slice(0, 3);
 
   return (
     <div className="space-y-3 rounded-lg border bg-ui-control/40 p-3" data-testid="self-desire-list">
@@ -97,7 +99,7 @@ export function SelfDesireList() {
         <EmptyState title={t('self.desires.empty')} description={t('self.desires.placeholder')} />
       ) : (
         <ul className="max-h-72 space-y-2 overflow-y-auto">
-          {desires.map((desire) => (
+          {visible.map((desire) => (
             <li
               key={desire.id}
               className="space-y-1 rounded-lg border bg-ui-card p-2 text-sm"
@@ -148,6 +150,19 @@ export function SelfDesireList() {
             </li>
           ))}
         </ul>
+      )}
+      {desires.length > 3 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          data-testid="self-desire-expand"
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded
+            ? t('self.desires.collapse')
+            : t('self.desires.expand', { count: desires.length })}
+        </Button>
       )}
     </div>
   );
