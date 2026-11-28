@@ -54,6 +54,7 @@
     "check:bug-regression": "node scripts/check-bug-regression.mjs",
     "audit:patterns": "node scripts/check-patterns.mjs",
     "selftest": "node scripts/selftest.mjs",
+    "selftest:list": "node scripts/selftest.mjs --list",
     "test:impact": "node scripts/test-impact.mjs",
     "mutate:reliability": "stryker run",
     "mutate:reliability:dry": "stryker run --dryRunOnly",
