@@ -64,7 +64,7 @@ export async function runCli(argv) {
           since: target.since,
           filter: target.filter,
           file: target.file,
-          status,
+          status: status === 0 ? 'passed' : 'failed',
         })),
         scenarios: scenarios.map(({ failureMessages, hint, ...rest }) => ({
           ...rest,
