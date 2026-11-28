@@ -43,6 +43,14 @@ export async function precheckBackup(
     );
   }
 
+  // v5.11：自我数据按形象归属，恢复后需要选中对应形象才会生效
+  const selfProfileCount = manifest.tracks.events?.selfProfileCount ?? 0;
+  if (selfProfileCount > 0) {
+    warnings.push(
+      `备份含 ${selfProfileCount} 份她的自我（记忆/心愿/日子）；恢复后需在设置中选择对应形象，她的自我才会生效`,
+    );
+  }
+
   const m: BackupManifest = manifest;
   return backupPrecheckSchema.parse({
     compatible: m.backupSchemaVersion <= CURRENT_BACKUP_SCHEMA_VERSION,
@@ -71,6 +79,12 @@ export async function precheckBackup(
       branchEvents: m.tracks.conversations.branchEventCount ?? 0,
       agentRuns: m.tracks.tasks?.agentRunCount ?? 0,
       agentHandoffs: m.tracks.tasks?.agentHandoffCount ?? 0,
+      selfProfiles: m.tracks.events?.selfProfileCount ?? 0,
+      selfMemories: m.tracks.events?.selfMemoryCount ?? 0,
+      selfDesires: m.tracks.events?.selfDesireCount ?? 0,
+      selfReflections: m.tracks.events?.selfReflectionCount ?? 0,
+      selfStrategies: m.tracks.events?.selfStrategyCount ?? 0,
+      selfDates: m.tracks.events?.selfDateCount ?? 0,
     },
     warnings,
     // v2.33：预检为只读——写入/跳过为 0，但可提前提示归档内缺失的附件

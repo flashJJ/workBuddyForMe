@@ -5,6 +5,7 @@ import { parseBody, readJsonBody } from '@/lib/server/validation';
 import { sseResponse } from '@/lib/server/sse-stream';
 import { getVoiceRuntime } from '@/lib/server/voice/voice-runtime-singleton';
 import { withVoice } from '@/lib/server/voice/voice-chat-bridge';
+import { commitAfterSuccess } from './commit-after-success';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,8 @@ export const POST = defineRoute(async ({ request, services }) => {
   services.assistants.get(input.assistantId);
 
   let initiativePrompt: string | undefined;
+  // v5.11：纪念日提醒在流成功产出后才提交（年度标记 + 审计）
+  let commitDate: (() => void) | null = null;
   if (services.settings.get().selfInitiativeEnabled === true) {
     const claim = claimSelfInitiative(
       { db: services.db, cipher: services.cipher },
@@ -35,14 +38,16 @@ export const POST = defineRoute(async ({ request, services }) => {
     );
     if (!claim.ok) return sseResponse(silentProactiveStream());
     initiativePrompt = claim.prompt;
+    if (claim.source === 'date') commitDate = claim.commit;
   }
 
-  const events = services.orchestrator.streamProactive({
+  const baseEvents = services.orchestrator.streamProactive({
     assistantId: input.assistantId,
     ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     ...(initiativePrompt ? { initiativePrompt } : {}),
     signal: request.signal,
   });
+  const events = commitDate ? commitAfterSuccess(baseEvents, commitDate) : baseEvents;
 
   if (input.voice?.tts) {
     const runtime = getVoiceRuntime();
