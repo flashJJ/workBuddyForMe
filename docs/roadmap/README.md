@@ -24,11 +24,11 @@
 
 ## 当前状态
 
-- 最新发布：v5.8.0「有自己」（2026-11-28，tag 已推工蜂；源码发布，安装包在发布步骤构建）。
-- 当前版本：v5.9「陪得久」（✅ 已发布 v5.9.0，tag 已推工蜂 `tencent`）——自我二期：导入与迁移、关系写入自我记忆、策略可解释可编辑、主动发起接系统通知；方案见 [docs/plan/v5.9](../plan/v5.9/README.md)，总结见 [version-summary](../plan/v5.9/version-summary.md)，迁移 `v062`。
+- 最新发布：v5.9.0「陪得久」（2026-11-28，tag 已推工蜂；源码发布，安装包在发布步骤构建）。
+- 当前版本：v5.10「记得住日子」（🚧 规划中，M0 待评审）——时间感与纪念：时间块注入、纪念日管理、纪念日提醒、时间线、每周回顾；方案见 [docs/plan/v5.10](../plan/v5.10/README.md)，计划迁移 `v063`。
+- 上一版：v5.9「陪得久」（✅ 已发布 v5.9.0）——自我二期：导入与迁移、关系写入自我记忆、策略可解释可编辑、主动发起接系统通知；方案见 [docs/plan/v5.9](../plan/v5.9/README.md)，总结见 [version-summary](../plan/v5.9/version-summary.md)，发行说明见 [v5.9.0](./v5.9.0-release-notes.md)。
 - 上一版：v5.8「有自己」（✅ v5.8.0 已发布）——自我档案、自传体记忆、心愿、反思与自学习；方案见 [docs/plan/v5.8](../plan/v5.8/README.md)，总结见 [version-summary](../plan/v5.8/version-summary.md)，发行说明见 [v5.8.0](./v5.8.0-release-notes.md)。
-- 上一版：v5.7「被看见」（✅ v5.7.0 已发布）——在场基线、首启、工作态、打字节奏、Pet MCP 与 OBS；方案见 [docs/plan/v5.7](../plan/v5.7/README.md)，总结见 [version-summary](../plan/v5.7/version-summary.md)，来源方案见 [scheduled/v5.6-14](./scheduled/v5.6-14-pet-presence.md)。
-- 数据库：`LATEST_SCHEMA_VERSION = 61`（v5.8 迁移 `v061` 已落地，纯加法，新增 6 张自我表）；旧库直接使用，旧备份恢复行为不变。
+- 数据库：`LATEST_SCHEMA_VERSION = 62`（v5.9 迁移 `v062` 已落地，纯加法，仅策略两列）；v5.10 计划新增 `v063`（纪念日表）；旧库直接使用，旧备份恢复行为不变。
 - 发布节奏：v4.24 起小版本密集发布，安装包只在里程碑大版本归档，普通小版本只推工蜂。
 
 ## 版本索引
@@ -130,6 +130,7 @@
 | v5.7 | 被看见：键入增强 spike、Pet MCP 与 OBS 透明源 | ✅ 已发布 v5.7.0 | 2026-11-28 | [选题](../plan/v5.7/README.md) · [规格](../plan/v5.7/spec.md) · [契约](../plan/v5.7/contracts.md) · [任务](../plan/v5.7/tasks.md) · [总结](../plan/v5.7/version-summary.md) | [发行说明](./v5.7.0-release-notes.md) | [博客](../../blog/v5.7/) 10 篇 | `v5.7.0` |
 | v5.8 | 有自己：自我档案、自传体记忆、心愿、反思与自学习 | ✅ 已发布 v5.8.0 | 2026-11-28 | [选题](../plan/v5.8/README.md) · [规格](../plan/v5.8/spec.md) · [契约](../plan/v5.8/contracts.md) · [任务](../plan/v5.8/tasks.md) · [总结](../plan/v5.8/version-summary.md) | [发行说明](./v5.8.0-release-notes.md) | [博客](../../blog/v5.8/) | `v5.8.0` |
 | v5.9 | 陪得久：自我导入与迁移、关系写入、策略可解释可编辑、主动发起接系统通知 | ✅ 已发布 v5.9.0 | 2026-11-28 | [选题](../plan/v5.9/README.md) · [规格](../plan/v5.9/spec.md) · [契约](../plan/v5.9/contracts.md) · [任务](../plan/v5.9/tasks.md) · [总结](../plan/v5.9/version-summary.md) | [发行说明](./v5.9.0-release-notes.md) | [博客](../../blog/v5.9/) | `v5.9.0` |
+| v5.10 | 记得住日子：时间感注入、纪念日管理、纪念日提醒、时间线、每周回顾 | 🚧 规划中（M0 待评审） | 2026-11-28 | [选题](../plan/v5.10/README.md) · [规格](../plan/v5.10/spec.md) · [契约](../plan/v5.10/contracts.md) · [任务](../plan/v5.10/tasks.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
 
