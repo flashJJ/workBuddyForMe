@@ -139,6 +139,11 @@ export function SelfSwitches({ settings }: Props) {
           {t('self.switches.proactiveOff')}
         </p>
       )}
+      {!flags.selfMemoryEnabled && flags.selfInitiativeEnabled && (
+        <p className="text-xs text-amber-600" data-testid="self-memory-off">
+          {t('self.switches.memoryOff')}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1">
           <span className="block text-xs text-muted-foreground">

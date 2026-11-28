@@ -55,6 +55,27 @@ export function createSelfEventRepository(db: DatabaseInstance) {
       return rows.map(mapSelfEvent);
     },
 
+    /**
+     * 按动作精确取最近若干条（新→旧）。
+     * 冷却评估等逻辑不能被高频 blocked 记录挤出窗口，故不共用 list 的通用上限。
+     */
+    listByActions(
+      selfKey: string,
+      actions: readonly SelfEventAction[],
+      limit = 200,
+    ): SelfEvent[] {
+      if (actions.length === 0) return [];
+      const placeholders = actions.map(() => '?').join(', ');
+      const rows = db
+        .prepare(
+          `SELECT * FROM avatar_self_events
+            WHERE self_key = ? AND action IN (${placeholders})
+            ORDER BY id DESC LIMIT ?`,
+        )
+        .all(selfKey, ...actions, Math.min(Math.max(limit, 1), 500)) as SelfEventRow[];
+      return rows.map(mapSelfEvent);
+    },
+
     /** v5.10：按动作与时间窗计数（额度/去重不再依赖最近 200 条） */
     countSince(selfKey: string, actions: readonly SelfEventAction[], sinceIso: string): number {
       if (actions.length === 0) return 0;

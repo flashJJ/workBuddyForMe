@@ -25,19 +25,27 @@ export function SelfTimeline() {
   const { data } = useSelfTimeline(PAGE_SIZE, offset);
 
   React.useEffect(() => {
-    if (!data) return;
+    // 分页切换期间旧页数据仍在缓存：偏移不匹配时丢弃，避免把第二页当第一页覆盖
+    if (!data || data.offset !== offset) return;
     setItems((prev) => {
-      if (offset === 0) return data.entries;
+      if (data.offset === 0) return data.entries;
       const seen = new Set(prev.map((entry) => entry.id));
       return [...prev, ...data.entries.filter((entry) => !seen.has(entry.id))];
     });
   }, [data, offset]);
 
+  // 重新展开时回到第一页：面板停留期间新增的纪念日/记忆才能出现在列表里
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next) setOffset(0);
+  };
+
   return (
     <div className="space-y-2 rounded-lg border bg-ui-control/40 p-3" data-testid="self-timeline">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">{t('self.timeline.title')}</p>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen((prev) => !prev)}>
+        <Button type="button" size="sm" variant="ghost" onClick={toggle}>
           {open ? t('self.timeline.collapse') : t('self.timeline.expand')}
         </Button>
       </div>
