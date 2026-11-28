@@ -6,6 +6,7 @@ import {
   createDatabase,
   createModelRepository,
   createProviderRepository,
+  createSettingsRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
@@ -13,6 +14,8 @@ import { createWebCipher, type SecretCipher } from '../../secrets/cipher';
 import { createAssistantsService } from '../../services/assistant/assistant-service';
 import { createConversationService } from '../../services/assistant/conversation-service';
 import { createSettingsService } from '../../services/settings/settings-service';
+import { patchVoiceSettings } from '../../voice/voice-settings';
+import { ensureSelfProfile } from '../../self/self-profile';
 import { createChatOrchestrator } from '../orchestrator/chat-orchestrator';
 import {
   PROACTIVE_EMPTY_FALLBACK,
@@ -204,6 +207,24 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
     const done = events.at(-1)!.data as { content: string };
     expect(done.content).toBe(PROACTIVE_EMPTY_FALLBACK);
     expect(done.content).not.toContain('工具调用');
+  });
+
+  it('v5.12 助手记忆关闭时，主动轮仍注入她的自我', async () => {
+    const assistant = seed();
+    const deps = { db, cipher };
+    patchVoiceSettings(createSettingsRepository(db), { avatarModelId: 'vrm:builtin:xuetuan' });
+    ensureSelfProfile(deps, { selfKey: 'vrm:builtin:xuetuan' });
+    createAssistantsService(deps).update(assistant.id, { memoryEnabled: false });
+    fetchMock.mockResolvedValue(
+      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    );
+
+    await drain(
+      createChatOrchestrator(deps).streamProactive({ assistantId: assistant.id }),
+    );
+
+    const body = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
+    expect(body.messages[0].content).toContain('【她的自我】');
   });
 
   it('abort：中止后以 done 收尾且不抛错', async () => {

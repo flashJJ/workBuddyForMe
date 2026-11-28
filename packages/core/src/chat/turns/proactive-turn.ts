@@ -117,10 +117,14 @@ export function createProactiveTurn(deps: ServiceDeps) {
       ? createCharacterCardRepository(deps.db).findById(assistant.cardId)?.parsed ?? null
       : null;
     const appSettings = createSettingsService(deps).get();
-    // v5.8：她的自我随主动轮一起注入（助手记忆关闭时保持旧行为）
-    const selfBlock = assistant.memoryEnabled
-      ? buildSelfBlock(deps, { contextWindow: target.model.contextWindow ?? undefined })
-      : null;
+    // v5.12：她是独立角色——主动轮只由全局自我开关决定是否带自我块
+    const selfBlock =
+      appSettings.selfMemoryEnabled !== false
+        ? buildSelfBlock(deps, {
+            contextWindow: target.model.contextWindow ?? undefined,
+            settings: appSettings,
+          })
+        : null;
     // v1.8 M3：全局追加与正常回合保持同一注入位置
     const globalAppendPrompt = resolveGlobalAppendPrompt(appSettings);
     // v2.0 M2：主动搭话软引用共同经历——助手记忆开关与关系等级开关同时开启才注入；
