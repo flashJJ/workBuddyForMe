@@ -104,4 +104,19 @@ describe('useProactiveChat v5.9（通知通道）', () => {
     });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('安静模式：即使通知可用也不武装、不发起', async () => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    renderHook(() =>
+      useProactiveChat(
+        makeArgs({ quiet: true, notifyEnabled: true, onNotify: vi.fn(), hasVisualOutlet: false }),
+      ),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(600_000);
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

@@ -194,6 +194,7 @@ export const zhSelf = {
     when: '{month} 月 {day} 日',
     invalid: '日期不合法，请检查月、日与名称',
     failed: '保存失败，请稍后重试',
+    reminderOff: '日子会记下来；开启「自我记忆」与「主动发起」后才会在当天或提前提醒。',
     kinds: { birthday: '生日', anniversary: '纪念日', custom: '自定义' },
   },
   timeline: {
@@ -221,10 +222,10 @@ export const zhSelf = {
   },
   danger: {
     title: '危险区',
-    hint: '重置会归档全部自我记忆、过期心愿并退役策略，操作会留下审计记录。',
+    hint: '重置会归档全部自我记忆、过期心愿并退役策略，操作会留下审计记录；你替她记下的日子会保留。',
     reset: '重置她的自我',
     resetTitle: '重置她的自我？',
-    resetConfirm: '记忆会被归档、心愿过期、叙事归零；档案本身保留。',
+    resetConfirm: '记忆会被归档、心愿过期、叙事归零；档案与记下的日子保留。',
     resetDone: '已重置：归档 {memories} 条记忆、{desires} 条心愿',
     exportJson: '导出 JSON',
     exportMd: '导出 Markdown',

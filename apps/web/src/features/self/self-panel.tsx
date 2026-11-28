@@ -120,7 +120,7 @@ export function SelfPanel() {
             version={data.profile.narrativeVersion}
           />
 
-          <SelfDateList />
+          <SelfDateList initiativeEnabled={data.settings.selfInitiativeEnabled} />
           <div className="grid gap-4 xl:grid-cols-2">
             <SelfMemoryList />
             <SelfDesireList />
