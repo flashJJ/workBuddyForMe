@@ -139,10 +139,10 @@ export function assemblePromptBlocks(
         )
       : null;
 
-  // v5.8：她的自我——助手记忆关闭或全局自我开关关闭时不注入
+  // v5.12：她是独立角色——只由全局自我开关决定是否出场，不看助手记忆开关
   const appSettings = createSettingsService(deps).get();
   const selfBlock =
-    assistant.memoryEnabled && appSettings.selfMemoryEnabled !== false
+    appSettings.selfMemoryEnabled !== false
       ? buildSelfBlock(deps, {
           contextWindow,
           settings: appSettings,
