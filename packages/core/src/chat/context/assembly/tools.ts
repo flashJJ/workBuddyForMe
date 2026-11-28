@@ -39,6 +39,8 @@ export interface AssembleTurnMessagesParams {
   card: ParsedCharacterCard | null;
   globalAppendPrompt: string | null;
   selfBlock: string | null;
+  /** v5.12：操作者近况块 */
+  operatorBlock: string | null;
   cardNickname: string | null;
 }
 
@@ -78,6 +80,7 @@ export function assembleTurnMessages(
       card: params.card,
       globalAppendPrompt: params.globalAppendPrompt,
       selfBlock: params.selfBlock,
+      operatorBlock: params.operatorBlock,
       cardNickname: params.cardNickname,
       plan: params.plan,
     });

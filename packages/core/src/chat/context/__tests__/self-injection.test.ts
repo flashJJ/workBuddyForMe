@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createAssistantRepository,
+  createConversationRepository,
   createDatabase,
   createSettingsRepository,
   type DatabaseInstance,
@@ -59,5 +60,25 @@ describe('v5.12 她与助手独立：自我块出场条件', () => {
     createSettingsService(deps).update({ selfMemoryEnabled: false });
     const blocks = assemble(true);
     expect(blocks.selfBlock).toBeNull();
+    expect(blocks.operatorBlock).toBeNull();
+  });
+
+  it('v5.12 跨助手近况块随她一起注入', () => {
+    const assistant = createAssistantRepository(db).list()[0]!;
+    const conversation = createConversationRepository(db).create({
+      assistantId: assistant.id,
+      title: '学 Python',
+    });
+    createConversationRepository(db).touch(conversation.id, new Date().toISOString());
+    db.prepare(
+      `INSERT INTO messages(id, conversation_id, role, content, created_at)
+       VALUES('m-overview', ?, 'user', '帮我把这周的会议整理一下。', ?)`,
+    ).run(conversation.id, new Date().toISOString());
+
+    const blocks = assemble(false);
+    expect(blocks.operatorBlock).toContain('【操作者的近况】');
+    expect(blocks.operatorBlock).toContain('学 Python');
+    // 她在助手记忆关闭时依然能拿到全局近况
+    expect(blocks.selfBlock).toContain('【她的自我】');
   });
 });

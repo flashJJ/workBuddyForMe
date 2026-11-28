@@ -10,6 +10,7 @@ import { resolveChatTarget } from '../context/model-resolver';
 import { buildSystemPrompt } from '../context/prompt';
 import { buildRelationshipMemoryBlock } from '../../memory/turn-memory';
 import { buildSelfBlock } from '../../self/self-prompt';
+import { buildOperatorOverview } from '../../self/operator';
 import { runProviderTurn } from '../tools/tool-runner';
 import { normalizeFailure } from '../orchestrator/orchestrator-helpers';
 import type { OrchestratorEvent } from '../base/types';
@@ -125,6 +126,14 @@ export function createProactiveTurn(deps: ServiceDeps) {
             settings: appSettings,
           })
         : null;
+    // v5.12：她的全局视野——跨助手最近会话概况
+    const operatorBlock =
+      appSettings.selfMemoryEnabled !== false
+        ? buildOperatorOverview(deps, {
+            ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+            settings: appSettings,
+          })
+        : null;
     // v1.8 M3：全局追加与正常回合保持同一注入位置
     const globalAppendPrompt = resolveGlobalAppendPrompt(appSettings);
     // v2.0 M2：主动搭话软引用共同经历——助手记忆开关与关系等级开关同时开启才注入；
@@ -150,6 +159,7 @@ export function createProactiveTurn(deps: ServiceDeps) {
           card,
           globalAppendPrompt,
           selfBlock,
+          operatorBlock,
           relationshipMemoryBlock,
         }),
       },

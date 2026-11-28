@@ -25,6 +25,7 @@ import { buildCheckpointPromptBlock } from '../../../work-plan/task-checkpoint';
 import { displayLevelOf, type EmotionService } from '../../../emotion/index';
 import { createSettingsService } from '../../../services/settings/settings-service';
 import { buildSelfBlock } from '../../../self/self-prompt';
+import { buildOperatorOverview } from '../../../self/operator';
 
 /** 情绪状态快照（EmotionState 未从 emotion barrel 导出，用服务读侧签名推导） */
 type EmotionStateSnapshot = ReturnType<EmotionService['view']>;
@@ -59,6 +60,8 @@ export interface AssembledPromptBlocks {
   effectiveAssistant: Assistant;
   /** v5.8：她的自我块（全局追加之后、意图倾向之前） */
   selfBlock: string | null;
+  /** v5.12：操作者近况块（她的自我之后、意图倾向之前） */
+  operatorBlock: string | null;
   card: ParsedCharacterCard | null;
   cardNickname: string | null;
 }
@@ -149,6 +152,11 @@ export function assemblePromptBlocks(
           conversationId,
         })
       : null;
+  // v5.12：她站在操作者这一层——跨助手最近会话概况（独立块，可单独裁剪）
+  const operatorBlock =
+    appSettings.selfMemoryEnabled !== false
+      ? buildOperatorOverview(deps, { conversationId, settings: appSettings })
+      : null;
 
   return {
     memoryBlock,
@@ -157,6 +165,7 @@ export function assemblePromptBlocks(
     workspaceBlock,
     factsBlock,
     selfBlock,
+    operatorBlock,
     planBlock,
     skillBlock,
     combinedBlock,
