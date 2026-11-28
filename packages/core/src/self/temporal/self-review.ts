@@ -9,7 +9,6 @@ import type { ServiceDeps } from '../../services/base/deps';
 import { listSelfDateViews } from './self-date';
 import { formatLocalDay, makeLocalDate } from './self-date-math';
 import { daysTogether, resolveCompanionStartIso } from './self-time';
-import { resolveSelfAssistant } from './self-assistant';
 
 /**
  * v5.10 每周回顾与面板时间信息：全部本地统计，不调用模型。
@@ -44,12 +43,14 @@ export function buildWeeklyReview(
   const memories = repo.memories
     .list(options.selfKey, { limit: 200 })
     .filter((memory) => memory.createdAt >= from).length;
-  const assistant = resolveSelfAssistant(deps);
-  const milestones = assistant
-    ? createRelationshipMilestoneRepository(deps.db)
-        .findByAssistant(assistant.id)
-        .filter((item) => item.achievedAt >= from).length
-    : 0;
+  // v5.12：里程碑跨所有助手取，同一 key 只算一次（多个助手各记一次不重复计数）
+  const milestoneKeys = new Set(
+    createRelationshipMilestoneRepository(deps.db)
+      .listAll()
+      .filter((item) => item.achievedAt >= from)
+      .map((item) => item.milestoneKey),
+  );
+  const milestones = milestoneKeys.size;
   const events = repo.events;
   return {
     memories,
@@ -71,13 +72,9 @@ export function buildSelfTemporal(
     listSelfDateViews(deps, { selfKey: options.selfKey, now }).find(
       (date) => date.daysUntil !== null && date.daysUntil <= REVIEW_UPCOMING_DAYS,
     ) ?? null;
-  const assistant = resolveSelfAssistant(deps);
   return {
     daysTogether: daysTogether(start, now),
-    lastChatAt: createConversationRepository(deps.db).latestMessageAtExcept(
-      null,
-      assistant?.id,
-    ),
+    lastChatAt: createConversationRepository(deps.db).latestMessageAtExcept(null),
     nextDate,
     weekly: buildWeeklyReview(deps, { selfKey: options.selfKey, now }),
   };

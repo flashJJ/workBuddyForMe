@@ -192,7 +192,7 @@ describe('v5.10 自测：时间感与纪念日', () => {
     expect(next.ok && next.source).toBe('desire');
   });
 
-  it('[回应归属] 其他助手的用户消息不算她这次发起被回应', () => {
+  it('[回应归属] 任意助手的用户消息都算她这次发起被回应', () => {
     enable();
     const assistantId = createAssistantRepository(db).list()[0]!.id;
     db.prepare(
@@ -229,14 +229,14 @@ describe('v5.10 自测：时间感与纪念日', () => {
       summary: '测试',
       createdAt: new Date(NOW.getTime() - 11 * 60_000).toISOString(),
     });
-    // 回应发生在另一个助手的会话里：不能算作对她的回应
+    // 回应发生在另一个助手的会话里：她可以穿梭对话，仍算作对她的回应
     db.prepare(
       `INSERT INTO messages(id, conversation_id, role, content, created_at)
        VALUES('m-other', 'c-other', 'user', '在呢', ?)`,
     ).run(new Date(NOW.getTime() - 5 * 60_000).toISOString());
 
     const outcome = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
-    expect(outcome.ignored).toBe(1);
-    expect(outcome.replied).toBe(0);
+    expect(outcome.replied).toBe(1);
+    expect(outcome.ignored).toBe(0);
   });
 });

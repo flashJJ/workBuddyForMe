@@ -89,7 +89,7 @@ describe('v5.8 主动发起结果回收', () => {
     expect(repo.events.list(KEY, 50).map((event) => event.action)).toContain('initiative.replied');
   });
 
-  it('其他助手的用户消息不算「有回应」', () => {
+  it('任意助手的用户消息都算「有回应」（她可以穿梭对话）', () => {
     enable();
     createAssistantRepository(db).create({
       id: 'a-other',
@@ -113,15 +113,15 @@ describe('v5.8 主动发起结果回收', () => {
        VALUES('c2', 'a-other', 't', 't')`,
     ).run();
     recordSend(new Date(NOW.getTime() - 11 * MINUTE));
-    // 只有另一个助手的会话里有用户消息
+    // 回应发生在另一个助手的会话里：v5.12 起仍算作对她的回应
     db.prepare(
       `INSERT INTO messages(id, conversation_id, role, content, created_at)
        VALUES('m2', 'c2', 'user', '在呢', ?)`,
     ).run(new Date(NOW.getTime() - 5 * MINUTE).toISOString());
 
     const result = evaluateInitiativeOutcomes(deps, { selfKey: KEY, now: NOW });
-    expect(result.ignored).toBe(1);
-    expect(result.replied).toBe(0);
+    expect(result.replied).toBe(1);
+    expect(result.ignored).toBe(0);
   });
 
   it('高频 blocked 不再挤占发起/结果的评估窗口', () => {

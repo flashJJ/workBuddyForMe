@@ -71,6 +71,33 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
     expect(createSelfRepository(db).memories.list(KEY, { limit: 10 })).toHaveLength(1);
   });
 
+  it('v5.12 多助手的同一里程碑只写一条关系记忆', () => {
+    achieve('day_1');
+    const other = createAssistantRepository(db).create({
+      id: 'a-other',
+      name: '工作助理',
+      emoji: null,
+      color: null,
+      systemPrompt: '',
+      temperature: 0.7,
+      topP: 1,
+      maxTokens: null,
+      modelId: null,
+      knowledgeBaseIds: [],
+      enabledTools: [],
+      retrieveAlways: false,
+      isBuiltin: false,
+      sortOrder: 99,
+    });
+    createRelationshipMilestoneRepository(db).achieve({
+      assistantId: other.id,
+      milestoneKey: 'day_1',
+      achievedAt: T1.toISOString(),
+    });
+    expect(runSelfRelationWrite(deps, { selfKey: KEY, now: T0 }).reason).toBe('ok');
+    expect(runSelfRelationWrite(deps, { selfKey: KEY, now: T1 }).reason).toBe('duplicate');
+  });
+
   it('无里程碑时回退到正向情绪事件；低强度与负面事件跳过', () => {
     const emotions = createEmotionEventRepository(db);
     emotions.add(assistantId, {

@@ -42,7 +42,7 @@ describe('v5.10 时间感', () => {
     expect(daysTogether(new Date(2026, 10, 28, 23).toISOString(), NOW)).toBe(1);
   });
 
-  it('无里程碑时回落档案创建日；上次聊天排除当前会话', () => {
+  it('无里程碑时回落档案创建日；上次聊天跨所有助手', () => {
     db.prepare(`UPDATE avatar_selves SET created_at = ? WHERE self_key = ?`).run(
       new Date(2026, 10, 20, 9).toISOString(),
       KEY,
@@ -62,7 +62,7 @@ describe('v5.10 时间感', () => {
                '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
     ).run();
     const unrelated = repo.create({ assistantId: 'a-other', title: '其他助手' });
-    repo.touch(unrelated.id, new Date(2026, 10, 28, 11).toISOString());
+    repo.touch(unrelated.id, new Date(2026, 10, 27, 9).toISOString());
 
     const line = buildTimeLines(deps, {
       selfKey: KEY,
@@ -70,7 +70,8 @@ describe('v5.10 时间感', () => {
       conversationId: current.id,
     })[0];
     expect(line).toContain('第 9 天');
-    expect(line).toContain('上次聊天在 2 天前');
+    // v5.12：其他助手的会话也计入「上次聊天」，取全局最近的那一条（昨天）
+    expect(line).toContain('上次聊天在昨天');
     expect(describeLastChat(deps, undefined, NOW)).toBeNull();
   });
 
