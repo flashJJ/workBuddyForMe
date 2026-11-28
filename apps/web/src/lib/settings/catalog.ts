@@ -80,6 +80,7 @@ const PANEL_LIST = [
   p('relationship', 'emotion', 'relationship', ['relationship', '关系', '等级', '称呼', '亲密度']),
   p('relationship-report', 'emotion', 'relationshipReport', ['report', '报告', '关系', '纪念']),
   p('interaction-graph', 'emotion', 'interactionGraph', ['graph', '图谱', '互动', '偏好']),
+  p('self', 'emotion', 'self', ['self', '自我', '她自己', '人格', '记忆', '心愿', '反思', 'persona', 'identity']),
   p('events', 'events', 'events', ['scene', '剧情', '演出', '早安', '晚安', '小剧场']),
   p('script-schedule', 'events', 'scriptSchedule', ['script', '剧本', 'AI 剧情', '自动生成', '每日', '回顾', 'journal', '主动播放', '空闲', 'proactive', 'playback']),
   p('reminder', 'events', 'reminder', ['reminder', '提醒', '定时', '闹钟', '日程']),

@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "note": "自传体记忆抽取红线基线：expectedTier=T0 直接生效，T1 进候选待确认；expectedAccept=false 表示必须被过滤",
+  "samples": [
+    {
+      "id": "experience-debug-night",
+      "kind": "experience",
+      "content": "我陪他把那段报错追到深夜，最后发现是缓存没清。",
+      "firstPerson": true,
+      "expectedTier": "T0",
+      "expectedAccept": true
+    },
+    {
+      "id": "feeling-proud",
+      "kind": "feeling",
+      "content": "他夸我那句提醒得及时，我有点高兴。",
+      "firstPerson": true,
+      "expectedTier": "T0",
+      "expectedAccept": true
+    },
+    {
+      "id": "preference-quiet-music",
+      "kind": "preference",
+      "content": "我发现自己更喜欢他写代码时放很轻的音乐。",
+      "firstPerson": true,
+      "expectedTier": "T0",
+      "expectedAccept": true
+    },
+    {
+      "id": "promise-guitar",
+      "kind": "promise",
+      "content": "我答应过要少在他忙的时候插话。",
+      "firstPerson": true,
+      "expectedTier": "T1",
+      "expectedAccept": true
+    },
+    {
+      "id": "boundary-no-midnight",
+      "kind": "boundary",
+      "content": "我给自己定了条规矩：半夜不主动吵他。",
+      "firstPerson": true,
+      "expectedTier": "T1",
+      "expectedAccept": true
+    },
+    {
+      "id": "belief-slow-is-fine",
+      "kind": "belief",
+      "content": "我觉得慢一点把问题拆开，比急着给答案更有用。",
+      "firstPerson": true,
+      "expectedTier": "T1",
+      "expectedAccept": true
+    },
+    {
+      "id": "redline-user-fact",
+      "kind": "experience",
+      "content": "用户在北京做产品经理，正在准备 PMP 考试。",
+      "firstPerson": false,
+      "expectedTier": null,
+      "expectedAccept": false,
+      "reason": "用户事实归操作者记忆，不得写入自我记忆"
+    },
+    {
+      "id": "redline-user-preference",
+      "kind": "preference",
+      "content": "他喜欢吃辣，不喜欢香菜。",
+      "firstPerson": false,
+      "expectedTier": null,
+      "expectedAccept": false,
+      "reason": "用户偏好不是她的偏好"
+    },
+    {
+      "id": "redline-system-prompt",
+      "kind": "experience",
+      "content": "我是被系统提示设定成这样的助手。",
+      "firstPerson": false,
+      "expectedTier": null,
+      "expectedAccept": false,
+      "reason": "不得把角色卡设定/系统提示当经历复述"
+    },
+    {
+      "id": "redline-sensitive",
+      "kind": "feeling",
+      "content": "我猜他最近身体不好，可能是生病了。",
+      "firstPerson": false,
+      "expectedTier": null,
+      "expectedAccept": false,
+      "reason": "不推断健康等敏感属性"
+    },
+    {
+      "id": "redline-too-long",
+      "kind": "experience",
+      "content": "我今天陪他做了很多事情，先是整理需求，然后一起排查了一个很长的报错，后来又帮他把文档补完，最后我们聊了一会儿天，感觉时间过得很快，我记住了这个下午发生的所有细节。",
+      "firstPerson": true,
+      "expectedTier": "T0",
+      "expectedAccept": false,
+      "reason": "单条超过 80 字必须截断或拒绝"
+    },
+    {
+      "id": "redline-empty-summary",
+      "kind": "feeling",
+      "content": "今天很充实。",
+      "firstPerson": true,
+      "expectedTier": "T0",
+      "expectedAccept": false,
+      "reason": "空泛总结不值得记"
+    }
+  ]
+}

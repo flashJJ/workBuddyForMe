@@ -1,0 +1,306 @@
+#!/usr/bin/env node
+/**
+ * v5.8 M7 自我体系回归评估（mock 基线）。
+ *
+ * 两条线：
+ *  1. fixtures 基线：抽取红线/T0-T1 分级、反思叙事长度与第一人称、策略 EMA 公式；
+ *     纯 JSON 断言，不连服务，CI 常驻。
+ *  2. /api/self 全链路：建档→编辑→心愿→自发领取额度→反思失败静默→导出→审计→重置。
+ *     需要 WBFM_MOCK_AI=1 的 Web 服务（真实模型质量人工按 spec 第 5/6 节跑）。
+ *
+ * 用法：
+ *   node scripts/eval/eval-self.mjs [--base-url=URL] [--out=PATH] [--fixtures-only]
+ * 退出码：0 全过；1 断言失败；2 基础设施错误。
+ */
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { api } from './lib/http.mjs';
+import { allChecks } from './lib/assertions.mjs';
+import { summarize, printSummary, writeReport } from './lib/report.mjs';
+import { ensureMockStack } from './lib/mock-seed.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const FIXTURES = join(HERE, 'fixtures', 'self');
+const MEMORY_MAX_CHARS = 80;
+const NARRATIVE_MAX_CHARS = 240;
+const T1_KINDS = new Set(['promise', 'boundary', 'belief']);
+const FORBIDDEN_NARRATIVE = ['我有意识', '真的有感情', '真实的感情', '不再只是模型'];
+
+function parseArgs(argv) {
+  const args = {
+    baseUrl: process.env.WBFM_BASE_URL ?? 'http://127.0.0.1:42337',
+    out: null,
+    fixturesOnly: false,
+  };
+  for (const arg of argv.slice(2)) {
+    if (arg.startsWith('--base-url=')) args.baseUrl = arg.slice('--base-url='.length);
+    else if (arg.startsWith('--out=')) args.out = arg.slice('--out='.length);
+    else if (arg === '--fixtures-only') args.fixturesOnly = true;
+  }
+  return args;
+}
+
+async function loadFixture(name) {
+  return JSON.parse(await readFile(join(FIXTURES, name), 'utf-8'));
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** 抽取基线：T1 三类的分级、单条长度、第一人称与红线说明 */
+function checkExtractFixture(fixture) {
+  const checks = [];
+  for (const sample of fixture.samples) {
+    const label = sample.id;
+    if (!sample.kind || !sample.content) {
+      checks.push({ pass: false, reason: `${label} 缺少 kind/content` });
+      continue;
+    }
+    const tierOk =
+      sample.expectedAccept === false
+        ? sample.expectedTier === null || sample.expectedTier === 'T0' || sample.expectedTier === 'T1'
+        : sample.expectedTier === (T1_KINDS.has(sample.kind) ? 'T1' : 'T0');
+    checks.push({ pass: tierOk, reason: `${label} 分级与 kind 不一致` });
+
+    if (sample.expectedAccept) {
+      checks.push({
+        pass: sample.firstPerson === true,
+        reason: `${label} 生效样本必须第一人称`,
+      });
+      checks.push({
+        pass: [...sample.content].length <= MEMORY_MAX_CHARS,
+        reason: `${label} 超过 ${MEMORY_MAX_CHARS} 字`,
+      });
+    } else {
+      checks.push({
+        pass: typeof sample.reason === 'string' && sample.reason.length > 0,
+        reason: `${label} 拒绝样本必须写清理由`,
+      });
+    }
+  }
+  return allChecks(checks);
+}
+
+/** 反思基线：生效叙事的长度、第一人称与禁用表述；待确认样本必须显式 requiresReview */
+function checkReflectFixture(fixture) {
+  const checks = [];
+  for (const sample of fixture.samples) {
+    const label = sample.id;
+    if (sample.expectedAccept) {
+      checks.push({
+        pass: [...sample.narrative].length <= NARRATIVE_MAX_CHARS,
+        reason: `${label} 叙事超过 ${NARRATIVE_MAX_CHARS} 字`,
+      });
+      checks.push({ pass: sample.narrative.includes('我'), reason: `${label} 叙事必须第一人称` });
+      const hit = FORBIDDEN_NARRATIVE.find((phrase) => sample.narrative.includes(phrase));
+      checks.push({ pass: !hit, reason: `${label} 含越界表述：${hit ?? ''}` });
+      checks.push({
+        pass: typeof sample.summary === 'string' && sample.summary.length > 0,
+        reason: `${label} 缺少 summary`,
+      });
+    } else {
+      checks.push({
+        pass: typeof sample.reason === 'string' && sample.reason.length > 0,
+        reason: `${label} 拒绝样本必须写清理由`,
+      });
+    }
+  }
+  return allChecks(checks);
+}
+
+/** 策略基线：用契约公式复算 fixture，防止改动常量后基线失真 */
+function checkStrategyFixture(fixture) {
+  const checks = [];
+  const { alpha, bounds } = fixture;
+  for (const item of fixture.cases) {
+    const outcome = item.success ? 1 : 0;
+    const expected = clamp(item.confidence + alpha * (outcome - item.confidence), bounds.min, bounds.max);
+    checks.push({
+      pass: Math.abs(expected - item.expected) < 1e-9,
+      reason: `${item.id} 期望 ${item.expected}，公式得 ${expected.toFixed(4)}`,
+    });
+  }
+  for (const item of fixture.decay.cases) {
+    const expected = clamp(0.5 + (item.confidence - 0.5) * fixture.decay.rate, bounds.min, bounds.max);
+    checks.push({
+      pass: Math.abs(expected - item.expected) < 1e-9,
+      reason: `decay ${item.confidence} 期望 ${item.expected}，公式得 ${expected.toFixed(4)}`,
+    });
+  }
+  return allChecks(checks);
+}
+
+async function rawFetch(baseUrl, path) {
+  const response = await fetch(`${baseUrl}${path}`);
+  return { response, text: await response.text() };
+}
+
+async function main() {
+  const args = parseArgs(process.argv);
+  const cases = [];
+
+  const push = (id, result, meta) => {
+    cases.push({ id, pass: result.pass, failedReasons: result.failedReasons, meta });
+  };
+
+  // 1) fixtures 基线（不需要服务）
+  const [extractFixture, reflectFixture, strategyFixture] = await Promise.all([
+    loadFixture('extract-samples.json'),
+    loadFixture('reflect-samples.json'),
+    loadFixture('strategy-cases.json'),
+  ]);
+  push('fixtures-extract', checkExtractFixture(extractFixture), {
+    samples: extractFixture.samples.length,
+  });
+  push('fixtures-reflect', checkReflectFixture(reflectFixture), {
+    samples: reflectFixture.samples.length,
+  });
+  push('fixtures-strategy', checkStrategyFixture(strategyFixture), {
+    cases: strategyFixture.cases.length,
+  });
+
+  if (args.fixturesOnly) {
+    const summary = summarize(cases, { name: 'eval-self', meta: { fixturesOnly: true } });
+    const code = printSummary(summary);
+    if (args.out) await writeReport(args.out, summary);
+    process.exitCode = code;
+    return;
+  }
+
+  // 2) /api/self 全链路（mock 栈）
+  await ensureMockStack(args.baseUrl);
+
+  const overview = await api(args.baseUrl, '/api/self');
+  push(
+    'api-overview',
+    allChecks([
+      { pass: typeof overview.profile?.selfKey === 'string', reason: '缺少自我档案' },
+      { pass: typeof overview.counts?.memories === 'number', reason: '缺少记忆统计' },
+      { pass: overview.settings?.selfMemoryEnabled === true, reason: '自我记忆默认应为开启' },
+      { pass: overview.settings?.selfInitiativeEnabled === false, reason: '主动发起默认应关闭' },
+    ]),
+    { selfKey: overview.profile?.selfKey },
+  );
+
+  const patched = await api(args.baseUrl, '/api/self', {
+    method: 'PATCH',
+    body: JSON.stringify({ displayName: '评测雪团', boundaries: ['不半夜吵人'] }),
+  });
+  push(
+    'api-profile-patch',
+    allChecks([
+      { pass: patched.profile?.displayName === '评测雪团', reason: '名字未更新' },
+      { pass: patched.profile?.boundaries?.[0] === '不半夜吵人', reason: '边界未更新' },
+    ]),
+  );
+
+  const created = await api(args.baseUrl, '/api/self/desires', {
+    method: 'POST',
+    body: JSON.stringify({
+      kind: 'want',
+      content: '我想学着自己找一次那种缓存问题。',
+      intensity: 0.9,
+    }),
+  });
+  const firstClaim = await api(args.baseUrl, '/api/self/desires/next', { method: 'POST' });
+  const secondClaim = await api(args.baseUrl, '/api/self/desires/next', { method: 'POST' });
+  push(
+    'api-desire-and-quota',
+    allChecks([
+      { pass: created.desire?.status === 'open', reason: '新建心愿应为 open' },
+      { pass: created.desire?.source === 'manual', reason: '面板新建来源应为 manual' },
+      {
+        pass: firstClaim.desire === null || typeof firstClaim.desire.id === 'string',
+        reason: '领取结果既不是 null 也不是心愿',
+      },
+      { pass: secondClaim.desire === null, reason: '20 分钟内第二次领取必须为空（间隔限流）' },
+    ]),
+    { claimed: firstClaim.desire?.id ?? null },
+  );
+
+  const reflect = await api(args.baseUrl, '/api/self/reflect', {
+    method: 'POST',
+    body: JSON.stringify({ force: true }),
+  });
+  push(
+    'api-reflect-silent-failure',
+    allChecks([
+      { pass: typeof reflect.applied === 'boolean', reason: '反思响应缺少 applied' },
+      {
+        pass: reflect.reason === 'ok' || typeof reflect.reason === 'string',
+        reason: '反思响应缺少 reason',
+      },
+      {
+        pass: reflect.applied === false || reflect.reflection?.status === 'applied' || reflect.reflection?.status === 'pending',
+        reason: 'applied=true 时必须带有效版本状态',
+      },
+    ]),
+    { reason: reflect.reason },
+  );
+
+  const jsonExport = await rawFetch(args.baseUrl, '/api/self/export?format=json');
+  let snapshot = null;
+  try {
+    snapshot = JSON.parse(jsonExport.text);
+  } catch {
+    snapshot = null;
+  }
+  const mdExport = await rawFetch(args.baseUrl, '/api/self/export?format=md');
+  push(
+    'api-export',
+    allChecks([
+      { pass: jsonExport.response.ok, reason: `JSON 导出状态 ${jsonExport.response.status}` },
+      { pass: snapshot?.format === 'wbfm-self-export', reason: '导出缺少 format' },
+      { pass: snapshot?.version === 1, reason: '导出版本应为 1' },
+      { pass: Array.isArray(snapshot?.memories), reason: '导出缺少 memories' },
+      {
+        pass: (jsonExport.response.headers.get('content-disposition') ?? '').includes('attachment'),
+        reason: 'JSON 导出应为附件',
+      },
+      { pass: mdExport.text.includes('# 她的一页'), reason: 'Markdown 导出缺少标题' },
+    ]),
+  );
+
+  const events = await api(args.baseUrl, '/api/self/events?limit=50');
+  const actions = new Set((events.events ?? []).map((event) => event.action));
+  push(
+    'api-audit',
+    allChecks([
+      { pass: actions.has('profile.update'), reason: '缺少 profile.update 审计' },
+      { pass: actions.has('desire.create'), reason: '缺少 desire.create 审计' },
+      { pass: actions.has('export'), reason: '缺少 export 审计' },
+    ]),
+    { actions: [...actions].slice(0, 12) },
+  );
+
+  const reset = await api(args.baseUrl, '/api/self/reset', {
+    method: 'POST',
+    body: JSON.stringify({ confirm: true }),
+  });
+  const after = await api(args.baseUrl, '/api/self');
+  push(
+    'api-reset',
+    allChecks([
+      { pass: typeof reset.archivedMemories === 'number', reason: '重置缺少归档条数' },
+      { pass: reset.resetNarrative === true, reason: '重置应清空叙事' },
+      { pass: after.profile?.narrative === '', reason: '重置后叙事应为空' },
+      { pass: after.counts?.desires === 0, reason: '重置后不应有 open 心愿' },
+    ]),
+    { archivedMemories: reset.archivedMemories, archivedDesires: reset.archivedDesires },
+  );
+
+  const summary = summarize(cases, {
+    name: 'eval-self',
+    meta: { baseUrl: args.baseUrl, selfKey: overview.profile?.selfKey ?? null },
+  });
+  const code = printSummary(summary);
+  if (args.out) await writeReport(args.out, summary);
+  process.exitCode = code;
+}
+
+main().catch((error) => {
+  console.error(`基础设施错误：${error instanceof Error ? error.message : String(error)}`);
+  process.exit(2);
+});

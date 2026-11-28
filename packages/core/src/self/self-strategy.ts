@@ -11,6 +11,7 @@ import {
 } from '@wbfm/shared/constants';
 import type { ServiceDeps } from '../services/base/deps';
 import { recordSelfEvent } from './self-audit';
+import { resolveSelfKey } from './self-key';
 
 /**
  * v5.8 自学习策略（纯函数 + 落库包装）：
@@ -125,6 +126,29 @@ export function recordStrategyOutcome(
       summary: weakest.statement,
     });
   }
+  return updated;
+}
+
+/** 面板：用户手动退役一条策略（不改写置信度，保留历史） */
+export function retireSelfStrategy(
+  deps: ServiceDeps,
+  id: string,
+  options: { selfKey?: string } = {},
+): SelfStrategy | null {
+  const selfKey = options.selfKey ?? resolveSelfKey(deps);
+  const repo = createSelfRepository(deps.db);
+  const existing = repo.strategies.findById(id);
+  if (!existing || existing.selfKey !== selfKey) return null;
+  const updated = repo.strategies.update(id, { status: 'retired' });
+  if (!updated) return null;
+  recordSelfEvent(deps, {
+    selfKey,
+    actor: 'user',
+    action: 'strategy.retire',
+    targetKind: 'strategy',
+    targetId: id,
+    summary: existing.statement,
+  });
   return updated;
 }
 

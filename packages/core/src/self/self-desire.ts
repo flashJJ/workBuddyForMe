@@ -79,13 +79,17 @@ export function setSelfDesireStatus(
   deps: ServiceDeps,
   id: string,
   status: SelfDesireStatus,
-  options: { selfKey?: string; actor?: 'self' | 'user' | 'system' } = {},
+  options: { selfKey?: string; actor?: 'self' | 'user' | 'system'; intensity?: number } = {},
 ): SelfDesire | null {
   const selfKey = options.selfKey ?? resolveSelfKey(deps);
   const repo = createSelfRepository(deps.db);
   const existing = repo.desires.findById(id);
   if (!existing || existing.selfKey !== selfKey) return null;
-  const updated = repo.desires.update(id, { status });
+  const intensity =
+    options.intensity === undefined
+      ? undefined
+      : Math.min(1, Math.max(0, options.intensity));
+  const updated = repo.desires.update(id, { status, intensity });
   if (!updated) return null;
   const action =
     status === 'satisfied' ? 'desire.satisfy' : status === 'dropped' ? 'desire.drop' : 'desire.update';

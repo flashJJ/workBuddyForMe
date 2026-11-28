@@ -1,5 +1,6 @@
 import { chatApi } from './endpoints/chat';
 import { knowledgeApi } from './endpoints/knowledge';
+import { selfApi } from './endpoints/self';
 import { systemApi } from './endpoints/system';
 import { workApi } from './endpoints/work';
 
@@ -7,6 +8,7 @@ import { workApi } from './endpoints/work';
 export const API = {
   ...chatApi,
   ...knowledgeApi,
+  ...selfApi,
   ...systemApi,
   ...workApi,
 } as const;
@@ -33,9 +35,16 @@ export const QUERY_KEYS = {
   kbReparseBatch: (kbId: string) => ['kb-reparse-batch', kbId] as const,
   attachment: (id: string) => ['attachment', id] as const,
   memories: ['memories'] as const,
-  memoryStats: ['memories', 'stats'] as const,
-  memoryExplain: ['memories', 'explain'] as const,
+  memoryStats: ['memories', 'stats'] as const,  memoryExplain: ['memories', 'explain'] as const,
   memoryChain: (id: string) => ['memories', 'chain', id] as const,
+  /** v5.8 桌宠自我体系：overview 用 ['self']，其余为其子键，统一按前缀失效 */
+  self: ['self'] as const,
+  selfMemories: (filter: Record<string, string | number | undefined>) =>
+    ['self', 'memories', filter] as const,
+  selfDesires: (status: string) => ['self', 'desires', status] as const,
+  selfReflections: ['self', 'reflections'] as const,
+  selfStrategies: (status: string) => ['self', 'strategies', status] as const,
+  selfEvents: ['self', 'events'] as const,
   memoryPending: (conversationId: string) =>
     ['memories', 'pending', conversationId] as const,
   memoryChanges: (assistantId: string, since: string, limit: number, source: string) =>
