@@ -22,9 +22,16 @@ export interface IpcMainLike {
 
 export interface NotificationLike {
   show(): void;
+  /** Electron Notification 支持事件；测试替身可省略 */
+  on?(event: 'click', listener: () => void): void;
 }
 
 export type NotificationCtor = (init: { title: string; body: string }) => NotificationLike;
+
+export interface NotifyIpcOptions {
+  /** v5.9：点击通知时聚焦主窗（由主进程注入，渲染端不感知） */
+  onClick?: () => void;
+}
 
 const defaultCtor: NotificationCtor = (init) => new Notification(init);
 
@@ -46,12 +53,21 @@ export function normalizeNotifyPayload(raw: unknown): NotifyPayload | null {
 export function registerNotifyIpc(
   ipc: IpcMainLike,
   ctor: NotificationCtor = defaultCtor,
+  options: NotifyIpcOptions = {},
 ): void {
   ipc.handle('notify:show', (_event, raw) => {
     const payload = normalizeNotifyPayload(raw);
     if (!payload) return;
     try {
-      ctor(payload).show();
+      const notification = ctor(payload);
+      if (options.onClick && typeof notification.on === 'function') {
+        try {
+          notification.on('click', options.onClick);
+        } catch {
+          // 某些平台/替身不支持事件：点击聚焦降级为无操作
+        }
+      }
+      notification.show();
     } catch {
       // 系统通知不可用（勿扰/精简系统）：提醒已标记触发，静默降级
     }

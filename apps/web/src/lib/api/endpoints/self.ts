@@ -18,4 +18,6 @@ export const selfApi = {
   selfStrategy: (id: string) => `/api/self/strategies/${id}`,
   selfEvents: '/api/self/events',
   selfExport: '/api/self/export',
+  /** v5.9 从旧形象导入 */
+  selfImport: '/api/self/import',
 };

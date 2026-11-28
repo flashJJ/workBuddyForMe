@@ -10,8 +10,11 @@ import {
   decayedStrategyConfidence,
   nextStrategyConfidence,
   recordStrategyOutcome,
+  retireSelfStrategy,
   shouldRetireStrategy,
+  updateSelfStrategy,
 } from '../self-strategy';
+import { applyReflection } from '../reflect';
 
 const KEY = 'vrm:builtin:xuetuan';
 
@@ -35,8 +38,7 @@ describe('v5.8 自学习策略公式', () => {
     expect(shouldRetireStrategy(0.4, 10)).toBe(false);
   });
 
-  it('单次结果字段：试次/成功数/状态/时间', () => {
-    const now = new Date('2026-11-28T12:00:00.000Z');
+  it('单次结果字段：试次/成功数/状态/时间', () => {    const now = new Date('2026-11-28T12:00:00.000Z');
     const fields = computeStrategyOutcome(
       { confidence: 0.3, trials: 4, successes: 2, status: 'active' },
       true,
@@ -162,5 +164,101 @@ describe('v5.8 自学习策略落库', () => {
     expect(decaySelfStrategies(deps, KEY)).toBe(2);
     expect(repo.strategies.findByKey(KEY, 'tone', 'tone:soft')!.confidence).toBeCloseTo(0.86, 5);
     expect(repo.strategies.findByKey(KEY, 'tone', 'tone:weak')!.status).toBe('retired');
+  });
+});
+
+describe('v5.9 策略可解释可编辑', () => {
+  let db: DatabaseInstance;
+  let deps: ServiceDeps;
+  let repo: ReturnType<typeof createSelfRepository>;
+  const NOW = new Date('2026-11-28T12:00:00.000Z');
+
+  beforeEach(() => {
+    db = createDatabase(':memory:');
+    deps = { db, cipher: createWebCipher() };
+    repo = createSelfRepository(db);
+    ensureSelfProfile(deps, { selfKey: KEY });
+  });
+
+  function seed() {
+    return repo.strategies.upsert({
+      selfKey: KEY,
+      domain: 'timing',
+      key: 'timing:quiet',
+      statement: '他忙时我先安静。',
+    });
+  }
+
+  function reflectHint(statement: string) {
+    return applyReflection(deps, {
+      selfKey: KEY,
+      output: {
+        summary: '一次反思',
+        narrative: '我是雪团。我记得那些晚上。',
+        requiresReview: false,
+        desires: [],
+        desireUpdates: [],
+        strategyHints: [{ domain: 'timing', key: 'timing:quiet', statement }],
+      },
+      watermarkMemoryId: null,
+      memoryCount: 0,
+      now: NOW,
+    })!;
+  }
+
+  it('改文案自动锁定并写 editedAt/审计', () => {
+    const strategy = seed();
+    const updated = updateSelfStrategy(
+      deps,
+      strategy.id,
+      { statement: '他专注时，我就在旁边待着。' },
+      { now: NOW },
+    )!;
+    expect(updated.statement).toBe('他专注时，我就在旁边待着。');
+    expect(updated.locked).toBe(true);
+    expect(updated.editedAt).toBe(NOW.toISOString());
+    expect(repo.events.list(KEY, 5)[0]).toMatchObject({
+      action: 'strategy.update',
+      actor: 'user',
+    });
+  });
+
+  it('锁定后反思 hints 不覆盖文案，但行为结果仍能更新置信度', () => {
+    const strategy = seed();
+    updateSelfStrategy(deps, strategy.id, { statement: '用户版本。' });
+    reflectHint('反思版本。');
+    expect(repo.strategies.findById(strategy.id)!.statement).toBe('用户版本。');
+
+    const outcome = recordStrategyOutcome(deps, {
+      selfKey: KEY,
+      domain: 'timing',
+      key: 'timing:quiet',
+      statement: '反思版本。',
+      success: true,
+    });
+    expect(outcome.statement).toBe('用户版本。');
+    expect(outcome.confidence).toBeCloseTo(0.6, 5);
+  });
+
+  it('解锁后反思可再次覆盖文案', () => {
+    const strategy = seed();
+    updateSelfStrategy(deps, strategy.id, { statement: '用户版本。' });
+    updateSelfStrategy(deps, strategy.id, { locked: false });
+    reflectHint('解锁后的反思版本。');
+    const current = repo.strategies.findById(strategy.id)!;
+    expect(current.statement).toBe('解锁后的反思版本。');
+    expect(current.locked).toBe(false);
+  });
+
+  it('退役与恢复可逆，置信度不变', () => {
+    const strategy = seed();
+    const retired = retireSelfStrategy(deps, strategy.id)!;
+    expect(retired.status).toBe('retired');
+    expect(retired.confidence).toBe(strategy.confidence);
+    expect(repo.events.list(KEY, 5)[0]!.action).toBe('strategy.retire');
+
+    const resumed = updateSelfStrategy(deps, strategy.id, { status: 'active' })!;
+    expect(resumed.status).toBe('active');
+    expect(resumed.confidence).toBe(strategy.confidence);
   });
 });
