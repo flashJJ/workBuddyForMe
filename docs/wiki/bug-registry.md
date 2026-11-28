@@ -156,6 +156,10 @@
 | B-88 | P2 | 纪念日表单 | 导入的纪念日 `leadDays=4/6` 在编辑时下拉没有对应项，保存会被静默改成 0 | 下拉选项写死为 0/1/2/3/5/7，未覆盖 0–7 全量 | 选项改为 0–7；预检补齐年份与提前天数范围 | `self-date-form.test.ts` | 本批 |
 | B-89 | P2 | 主动发起 | 审计事件超过 200 条后，纪念日额度与周回顾去重会误判为已用 | 额度/去重从最近 200 条审计列表里过滤，窗口会漏事件 | 新增 `countSince` / `latestSince`，按动作与时间窗直查 | `self-date-repo.test.ts`、`selftest-temporal.test.ts` | 本批 |
 | B-90 | P2 | 主动发起预检 | `canInitiate` 在没有纪念日时也返回可用，面板/测试与实际领取结果不一致 | 预检只判断「当天还有日期额度」，没有判断「是否真有日期命中」 | 预检同时要求 `findDueSelfDate` 命中；日期分支独立额度保持不变 | `self-initiative.test.ts` | 本批 |
+| B-91 | P2 | 跨版本接缝 | 桌宠安静模式开启后，主窗隐藏时仍可能收到主动发起系统通知 | v5.6 的 `quiet` 只用于 TTS/视觉出口，没有传给 v5.8/v5.9 主动发起；通知通道绕过了本地抑制 | `useProactiveChat` 增加 `quiet`：不武装、不触发；companion 传入安静状态 | `use-proactive-chat-notify.test.tsx` | 本批 |
+| B-92 | P3 | 自我时间 | 多助手场景下「上次聊天」可能取到另一个助手的会话 | 会话查询只排除当前会话，未按当前助手过滤 | `latestMessageAtExcept` 增加助手参数；时间块与概览统一按当前助手查询 | `self-time.test.ts` | 本批 |
+| B-93 | P3 | 审计 | 日期提醒与周回顾走通知通道后，审计摘要无法区分气泡/通知 | v5.9 只给心愿发送补了通道后缀，v5.10 新增来源没有接上 | `claimDateReminder` / `claimWeeklyReview` 接收 `channel` 并写入摘要 | `self-initiative.test.ts` | 本批 |
+| B-94 | P3 | 重置说明 | 重置她的自我后纪念日仍保留，确认文案没有交代 | v5.9 重置契约早于 v5.10 日期表，文案未同步 | 重置提示明确「档案与记下的日子保留」 | `self-panel-v510.test.tsx`（人工核对文案） | 本批 |
 
 ## 排查方法
 
