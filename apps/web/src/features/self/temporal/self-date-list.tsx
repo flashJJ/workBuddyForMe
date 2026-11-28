@@ -18,7 +18,7 @@ import {
 } from './self-date-form';
 
 /** v5.10「她记得的日子」：添加、启停、编辑与删除 */
-export function SelfDateList() {
+export function SelfDateList({ initiativeEnabled }: { initiativeEnabled: boolean }) {
   const { t } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
@@ -91,6 +91,9 @@ export function SelfDateList() {
   return (
     <div className="space-y-3 rounded-lg border bg-ui-control/40 p-3" data-testid="self-date-list">
       <p className="text-sm font-medium">{t('self.dates.title')}</p>
+      {!initiativeEnabled ? (
+        <p className="text-xs text-muted-foreground">{t('self.dates.reminderOff')}</p>
+      ) : null}
       <div data-testid="self-date-add">
         <SelfDateFields value={draft} onChange={setDraft} />
       </div>

@@ -47,14 +47,21 @@ export function createConversationRepository(db: DatabaseInstance) {
       return rows.map(mapConversation);
     },
 
-    /** v5.10：除当前会话外最近一次发消息时间；无其他会话返回 null */
-    latestMessageAtExcept(conversationId: string | null): string | null {
-      const row = db
-        .prepare(
-          `SELECT MAX(last_message_at) AS at FROM conversations
-            WHERE last_message_at IS NOT NULL AND id <> ?`,
-        )
-        .get(conversationId ?? '') as { at: string | null };
+    /** v5.10：除当前会话外最近一次发消息时间；可按助手过滤，无匹配返回 null */
+    latestMessageAtExcept(conversationId: string | null, assistantId?: string): string | null {
+      const row = assistantId
+        ? (db
+            .prepare(
+              `SELECT MAX(last_message_at) AS at FROM conversations
+                WHERE last_message_at IS NOT NULL AND id <> ? AND assistant_id = ?`,
+            )
+            .get(conversationId ?? '', assistantId) as { at: string | null })
+        : (db
+            .prepare(
+              `SELECT MAX(last_message_at) AS at FROM conversations
+                WHERE last_message_at IS NOT NULL AND id <> ?`,
+            )
+            .get(conversationId ?? '') as { at: string | null });
       return row.at;
     },
 

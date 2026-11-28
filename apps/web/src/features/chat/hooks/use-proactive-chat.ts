@@ -35,6 +35,8 @@ interface UseProactiveChatArgs {
   onCancelPlayback: () => void;
   /** v5.9：主窗隐藏或无视觉出口时改走系统通知（需 selfInitiativeEnabled） */
   notifyEnabled?: boolean;
+  /** v5.6 安静模式：临时抑制主动搭话（含通知通道） */
+  quiet?: boolean;
   /** 通知标题（她的名字；缺省「她」） */
   notifyTitle?: string;
   /** 系统通知出口（Electron 桥）；浏览器无桥时由调用方省略 */
@@ -111,6 +113,7 @@ export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatRe
     Boolean(voiceSettings?.proactiveEnabled) &&
     Boolean(assistantId) &&
     hasChatModel &&
+    !args.quiet &&
     (hasVisualOutlet || Boolean(args.notifyEnabled));
 
   // 全局离散活动：重置计时；活动期间收起已完成的主动气泡
@@ -153,6 +156,7 @@ export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatRe
       inFlightRef.current ||
       a.busy ||
       a.speaking ||
+      a.quiet ||
       !a.hasChatModel ||
       (!a.hasVisualOutlet && !a.notifyEnabled) ||
       !a.voiceSettings?.proactiveEnabled

@@ -8,7 +8,7 @@ import {
 import type { SelfTimelineEntry } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { SELF_MILESTONE_LABELS } from './self-milestone-labels';
-import { resolveSelfAssistant } from './self-review';
+import { resolveSelfAssistant } from './self-assistant';
 
 /**
  * v5.10 时间线：只读聚合档案、关系里程碑、纪念日与高重要度记忆。

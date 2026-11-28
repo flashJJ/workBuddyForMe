@@ -21,6 +21,8 @@ import {
 export interface TemporalClaimOptions {
   selfKey: string;
   now: Date;
+  /** v5.9 通道审计：气泡 / 通知 */
+  channel?: 'bubble' | 'notification';
 }
 
 export interface DateReminderClaim {
@@ -52,6 +54,11 @@ export function canRemindDateToday(
   return dateRemindedToday(deps, selfKey, now) < SELF_DATE_REMIND_DAILY_MAX;
 }
 
+function channelSuffix(channel: TemporalClaimOptions['channel']): string {
+  if (!channel) return '';
+  return `（${channel === 'notification' ? '通知' : '气泡'}）`;
+}
+
 /** 命中提醒窗口且本年未提醒的纪念日 */
 export function claimDateReminder(
   deps: ServiceDeps,
@@ -67,7 +74,7 @@ export function claimDateReminder(
     action: 'date.remind',
     targetKind: 'date',
     targetId: due.id,
-    summary: `${due.title}（${due.daysUntil === 0 ? '当天' : `提前 ${due.daysUntil} 天`}）`,
+    summary: `${due.title}（${due.daysUntil === 0 ? '当天' : `提前 ${due.daysUntil} 天`}）${channelSuffix(options.channel)}`,
     at: options.now.toISOString(),
   });
   return { source: 'date', date: due, prompt: buildSelfDatePrompt(due, options.now) };
@@ -107,7 +114,7 @@ export function claimWeeklyReview(
     action: 'review.remind',
     targetKind: 'review',
     targetId: weekKey,
-    summary: `周回顾（${weekKey}）`,
+    summary: `周回顾（${weekKey}）${channelSuffix(options.channel)}`,
     at: options.now.toISOString(),
   });
   return { source: 'review', weekly, prompt: buildWeeklyReviewPrompt({ weekly }) };
