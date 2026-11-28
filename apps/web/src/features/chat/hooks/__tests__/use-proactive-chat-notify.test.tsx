@@ -119,4 +119,80 @@ describe('useProactiveChat v5.9（通知通道）', () => {
     });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('后端空轮：不产生气泡、不发通知，且不计入低频闸门', async () => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    const emptySse = ['event: done\ndata: {"content":"","usage":null}\n\n'];
+    const fetchSpy = vi.fn().mockResolvedValue(sseResponse(emptySse));
+    vi.stubGlobal('fetch', fetchSpy);
+    const onNotify = vi.fn();
+    const { result } = renderHook(() =>
+      useProactiveChat(
+        makeArgs({ notifyEnabled: true, notifyTitle: '雪团', onNotify, hasVisualOutlet: false }),
+      ),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(305_000);
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.bubble).toBeNull();
+    expect(result.current.active).toBe(false);
+    expect(onNotify).not.toHaveBeenCalled();
+    // 空轮不算「说出口」：再等一个完整阈值会重新请求，而不是被低频闸门锁住
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(305_000);
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('进行中被打断：不发通知，气泡立即收起', async () => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const fetchSpy = vi.fn().mockImplementation((_url: string, init: { signal: AbortSignal }) => {
+      init.signal.addEventListener('abort', () =>
+        controller.error(new DOMException('Aborted', 'AbortError')),
+      );
+      return Promise.resolve(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(streamController) {
+              controller = streamController;
+              streamController.enqueue(
+                encoder.encode(
+                  'event: meta\ndata: {"messageId":"proactive-x","conversationId":"","proactive":true}\n\n',
+                ),
+              );
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const onNotify = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ busy }) =>
+        useProactiveChat(
+          makeArgs({ notifyEnabled: true, notifyTitle: '雪团', onNotify, hasVisualOutlet: false, busy }),
+        ),
+      { initialProps: { busy: false } },
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(305_000);
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.bubble?.status).toBe('streaming');
+
+    rerender({ busy: true });
+    expect(fetchSpy.mock.calls[0]![1].signal.aborted).toBe(true);
+    expect(result.current.bubble).toBeNull();
+    expect(onNotify).not.toHaveBeenCalled();
+  });
 });
