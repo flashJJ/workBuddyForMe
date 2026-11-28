@@ -21,6 +21,7 @@ export const enSelf = {
     initiative: 'Self-initiated',
     initiativeHint: 'Reaches out from her desires, proposing only. Requires proactive chat.',
     proactiveOff: 'Proactive chat is off, so self-initiated turns stay inactive.',
+    memoryOff: 'Self memory is off, so initiatives and date reminders stay inactive.',
     dailyLimit: 'Daily limit',
     minGap: 'Minimum gap (minutes)',
     saved: 'Saved',
@@ -195,7 +196,7 @@ export const enSelf = {
     invalid: 'Invalid date. Check the month, day and title.',
     failed: 'Save failed, please try again',
     reminderOff:
-      'Dates are saved; reminders start after you enable "Self memory" and "Proactive reach-out".',
+      'Dates are saved; reminders start after "Self memory", "Proactive reach-out" and "Proactive chat" are all on.',
     kinds: { birthday: 'Birthday', anniversary: 'Anniversary', custom: 'Custom' },
   },
   timeline: {

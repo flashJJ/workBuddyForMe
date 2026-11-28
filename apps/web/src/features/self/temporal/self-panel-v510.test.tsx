@@ -76,14 +76,19 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
   let fetchMock: ReturnType<typeof vi.fn>;
   let posted: unknown = null;
   let patched: unknown = null;
+  let overviewOverride: unknown = null;
+  let timelineHandler: ((url: string) => unknown) | null = null;
 
   beforeEach(() => {
     posted = null;
     patched = null;
+    overviewOverride = null;
+    timelineHandler = null;
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (url === '/api/self') return ok(OVERVIEW);
+      if (url === '/api/self') return ok(overviewOverride ?? OVERVIEW);
+      if (url === '/api/voice/settings') return ok({ proactiveEnabled: true });
       if (url.startsWith('/api/self/memories')) return ok({ memories: [], total: 0, nextOffset: null });
       if (url.startsWith('/api/self/desires')) return ok({ desires: [] });
       if (url === '/api/self/reflections') return ok({ reflections: [] });
@@ -99,6 +104,7 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
         return ok({ date: { ...DATE, enabled: false } });
       }
       if (url.startsWith('/api/self/timeline')) {
+        if (timelineHandler) return ok(timelineHandler(url));
         return ok({
           entries: [
             {
@@ -168,6 +174,69 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
     await user.click(withinCard(timeline, '展开'));
     expect(await screen.findByTestId('self-timeline-item')).toBeTruthy();
     expect(timeline.textContent).toContain('记下了「她的生日」');
+  });
+
+  it('自我记忆关闭时：提示主动发起失效，日期列表标注提醒关闭', async () => {
+    overviewOverride = {
+      ...OVERVIEW,
+      settings: {
+        ...OVERVIEW.settings,
+        selfMemoryEnabled: false,
+        selfInitiativeEnabled: true,
+      },
+    };
+    renderWithProviders(<SelfPanel />);
+    expect(await screen.findByTestId('self-memory-off')).toBeTruthy();
+    // 主动搭话是开着的：提示必须归因到自我记忆，而不是语音域开关
+    expect(screen.queryByTestId('self-proactive-off')).toBeNull();
+    const card = await screen.findByTestId('self-date-list');
+    expect(card.textContent).toContain('开启「自我记忆」');
+  });
+
+  it('时间线重新展开回到第一页：面板停留期间的新条目不会丢', async () => {
+    timelineHandler = (url) => {
+      const offset = Number(new URL(url, 'http://localhost').searchParams.get('offset'));
+      return offset === 0
+        ? {
+            entries: [
+              {
+                id: 'date:9',
+                kind: 'date',
+                at: '2026-11-20T00:00:00.000Z',
+                title: '第一页',
+                refKind: 'date',
+                refId: '9',
+              },
+            ],
+            total: 2,
+            nextOffset: 1,
+          }
+        : {
+            entries: [
+              {
+                id: 'memory:2',
+                kind: 'memory',
+                at: '2026-11-10T00:00:00.000Z',
+                title: '第二页',
+                refKind: 'memory',
+                refId: '2',
+              },
+            ],
+            total: 2,
+            nextOffset: null,
+          };
+    };
+    const user = userEvent.setup();
+    renderWithProviders(<SelfPanel />);
+    const timeline = await screen.findByTestId('self-timeline');
+    await user.click(withinCard(timeline, '展开'));
+    expect(await screen.findByText('第一页')).toBeTruthy();
+    await user.click(await screen.findByTestId('self-timeline-more'));
+    expect(await screen.findByText('第二页')).toBeTruthy();
+    await user.click(withinCard(timeline, '收起'));
+    await user.click(withinCard(timeline, '展开'));
+    await waitFor(() => expect(screen.queryByText('第二页')).toBeNull());
+    expect(screen.getByText('第一页')).toBeTruthy();
   });
 });
 
