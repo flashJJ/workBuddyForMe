@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import type { BackupPrecheck } from '@wbfm/shared/backup';
+import { precheckCountRows, selfCount, trackCount } from '../backup-restore-summary';
+
+const ZERO_TRACK = {
+  conversations: 0,
+  knowledge: 0,
+  settings: 0,
+  attachments: 0,
+  skills: 0,
+  tasks: 0,
+  emotion: 0,
+  events: 0,
+};
+
+function makePrecheck(overrides: Partial<BackupPrecheck['tracks']> = {}): BackupPrecheck {
+  return {
+    compatible: true,
+    sourceVersion: '5.11.0',
+    tracks: {
+      conversations: 0,
+      knowledgeBases: 0,
+      documents: 0,
+      attachments: 0,
+      skills: 0,
+      tasks: 0,
+      emotion: 0,
+      schedules: 0,
+      eventUsage: 0,
+      cards: 0,
+      stageScenes: 0,
+      meetings: 0,
+      meetingMessages: 0,
+      relationshipMilestones: 0,
+      modInstalls: 0,
+      vrmAvatars: 0,
+      memories: 0,
+      meetingConclusions: 0,
+      meetingActionItems: 0,
+      branches: 0,
+      branchEvents: 0,
+      agentRuns: 0,
+      agentHandoffs: 0,
+      ...overrides,
+    },
+    warnings: [],
+    verification: {
+      declared: [],
+      written: { ...ZERO_TRACK },
+      skipped: { ...ZERO_TRACK },
+      missingAttachments: [],
+      unreferencedAttachments: 0,
+    },
+    chain: {
+      archiveId: 'a1',
+      kind: 'full',
+      chainId: 'c1',
+      sequence: 0,
+      parentArchiveId: null,
+      startedAt: null,
+    },
+  };
+}
+
+describe('v5.11 备份预检：她的自我展示', () => {
+  it('自我条数汇总六类数据', () => {
+    const precheck = makePrecheck({
+      selfProfiles: 1,
+      selfMemories: 8,
+      selfDesires: 2,
+      selfReflections: 3,
+      selfStrategies: 4,
+      selfDates: 5,
+    });
+    expect(selfCount(precheck)).toBe(23);
+  });
+
+  it('events 轨总数包含自我，默认勾选据此生效', () => {
+    const precheck = makePrecheck({ schedules: 2, selfDates: 3 });
+    expect(trackCount(precheck, 'events')).toBe(5);
+  });
+
+  it('分项计数出现「她的自我」一行；旧归档（无字段）不显示', () => {
+    const withSelf = makePrecheck({ selfProfiles: 1, selfMemories: 2 });
+    const rows = precheckCountRows(withSelf);
+    expect(rows.find((row) => row.label === 'settingsBackup.imported.self')?.count).toBe(3);
+
+    const legacy = makePrecheck();
+    expect(precheckCountRows(legacy).some((row) => row.label === 'settingsBackup.imported.self')).toBe(
+      false,
+    );
+  });
+});

@@ -85,7 +85,8 @@ export function trackCountsFromResult(
     skills: counts.skills,
     tasks: counts.tasks + counts.agentRuns + counts.agentHandoffs,
     emotion: counts.emotion,
-    events: counts.events + counts.cards,
+    // v5.11：自我并入 events 轨核对（declared 侧同样把 6 项计入 events）
+    events: counts.events + counts.cards + counts.self,
   };
 }
 
