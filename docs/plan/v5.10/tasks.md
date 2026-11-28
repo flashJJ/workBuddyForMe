@@ -84,8 +84,7 @@
 
 - [x] 门禁：`pnpm check`、`pnpm selftest`（7/7）、`pnpm eval:self`（14/14）全绿
 - [x] 定向：core 385/2243、database 99/363、web 348/1671
-- [x] 文档：版本总结 [version-summary.md](./version-summary.md)
-- [ ] 文档：发行说明、blog、plan 与 roadmap 索引发布状态
-- [ ] 版本号：`5.10.0` 同步并通过 `sync-version:check`
-- [ ] 提交与推送：只推工蜂 `tencent`
-- [ ] 发布：`v5.10.0` tag
+- [x] 文档：版本总结 [version-summary.md](./version-summary.md)、发行说明、blog 3 篇、plan 与 roadmap 索引
+- [x] 版本号：`5.10.0` 同步并通过 `sync-version:check`
+- [x] 提交与推送：只推工蜂 `tencent`
+- [x] 发布：`v5.10.0` tag（2026-11-28 已打并推工蜂 `tencent`）
