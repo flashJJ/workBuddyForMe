@@ -40,6 +40,8 @@ export const SELFTEST_TARGETS = [
       纪念日额度: '检查 claimDateReminder 的独立日额度与 date.remind 审计计数',
       周一回顾: '检查 claimWeeklyReview 的周一判定、每周去重与占用心愿额度',
       时间线只读: '检查 buildSelfTimeline 是否直接聚合源表、删除来源后条目是否消失',
+      冷却口径: '检查 evaluateInitiativeOutcomes 是否按动作取事件、block 是否有去重窗口',
+      回应归属: '检查 hasUserReply 是否按当前助手 join conversations 过滤',
     },
   },
 ];

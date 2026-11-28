@@ -17,7 +17,7 @@
   "apps/web/src/features/chat/composer/composer.test.tsx": 3,
   "apps/web/src/features/chat/composer/read-aloud-button.test.tsx": 1,
   "apps/web/src/features/chat/hooks/__tests__/use-chat-session.test.tsx": 3,
-  "apps/web/src/features/chat/hooks/__tests__/use-proactive-chat-notify.test.tsx": 4,
+  "apps/web/src/features/chat/hooks/__tests__/use-proactive-chat-notify.test.tsx": 6,
   "apps/web/src/features/chat/hooks/__tests__/use-proactive-chat.test.tsx": 10,
   "apps/web/src/features/chat/message/citations-list.test.tsx": 1,
   "apps/web/src/features/chat/message/memory-notice/memory-notice-inline.test.tsx": 1,
