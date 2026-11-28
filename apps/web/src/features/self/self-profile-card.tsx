@@ -29,6 +29,7 @@ function summarizeImport(raw: unknown): {
   memories: number;
   desires: number;
   strategies: number;
+  dates: number;
 } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const data = raw as {
@@ -38,6 +39,7 @@ function summarizeImport(raw: unknown): {
     memories?: unknown;
     desires?: unknown;
     strategies?: unknown;
+    dates?: unknown;
   };
   if (data.format !== 'wbfm-self-export' || data.version !== 1) return null;
   if (typeof data.self?.selfKey !== 'string' || !data.self.selfKey.trim()) return null;
@@ -50,6 +52,7 @@ function summarizeImport(raw: unknown): {
     memories: count(data.memories),
     desires: count(data.desires),
     strategies: count(data.strategies),
+    dates: count(data.dates),
   };
 }
 
@@ -129,6 +132,7 @@ export function SelfProfileCard({ profile, enabled }: Props) {
           memories: result.imported.memories,
           desires: result.imported.desires,
           strategies: result.imported.strategies,
+          dates: result.imported.dates,
         }),
       );
     } catch {

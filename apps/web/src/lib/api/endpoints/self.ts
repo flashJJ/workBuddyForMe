@@ -20,4 +20,8 @@ export const selfApi = {
   selfExport: '/api/self/export',
   /** v5.9 从旧形象导入 */
   selfImport: '/api/self/import',
+  /** v5.10 纪念日与时间线 */
+  selfDates: '/api/self/dates',
+  selfDate: (id: string) => `/api/self/dates/${id}`,
+  selfTimeline: '/api/self/timeline',
 };

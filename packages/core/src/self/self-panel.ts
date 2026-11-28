@@ -1,18 +1,21 @@
 import { createSelfRepository } from '@wbfm/database';
 import { SELF_DESIRE_MAX_OPEN } from '@wbfm/shared/constants';
 import type {
+  SelfDate,
   SelfDesire,
   SelfEvent,
   SelfMemory,
   SelfProfile,
   SelfReflection,
   SelfStrategy,
+  SelfTemporalOverview,
 } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../services/base/deps';
 import { createSettingsService } from '../services/settings/settings-service';
 import { recordSelfEvent } from './self-audit';
 import { ensureSelfProfile } from './self-profile';
 import { resolveSelfKey } from './self-key';
+import { buildSelfTemporal } from './temporal/self-review';
 
 /**
  * v5.8 面板聚合与导出（M7）：
@@ -36,6 +39,8 @@ export interface SelfOverview {
     selfInitiativeDailyLimit: number;
     selfInitiativeMinGapMinutes: number;
   };
+  /** v5.10：相处天数、上次聊天、下一个日子与本周统计 */
+  temporal: SelfTemporalOverview;
 }
 
 /** 面板进入即确保档案存在（不生成自述，生成由 /api/self/awaken 负责） */
@@ -64,6 +69,7 @@ export function getSelfOverview(
       selfInitiativeDailyLimit: settings.selfInitiativeDailyLimit ?? 3,
       selfInitiativeMinGapMinutes: settings.selfInitiativeMinGapMinutes ?? 180,
     },
+    temporal: buildSelfTemporal(deps, { selfKey }),
   };
 }
 
@@ -109,6 +115,7 @@ export interface SelfExportSnapshot {  format: 'wbfm-self-export';
   reflections: SelfReflection[];
   strategies: SelfStrategy[];
   events: SelfEvent[];
+  dates: SelfDate[];
 }
 
 /** 全量导出：只含自我域数据，不含聊天原文、密钥与设置全文 */
@@ -128,12 +135,13 @@ export function exportSelfSnapshot(
     reflections: repo.reflections.list(selfKey, 100),
     strategies: repo.strategies.list(selfKey, { limit: 200 }),
     events: repo.events.list(selfKey, 200),
+    dates: repo.dates.list(selfKey, 200),
   };
   recordSelfEvent(deps, {
     selfKey,
     actor: 'user',
     action: 'export',
-    summary: `导出自我数据：${snapshot.memories.length} 条记忆、${snapshot.desires.length} 条心愿`,
+    summary: `导出自我数据：${snapshot.memories.length} 条记忆、${snapshot.desires.length} 条心愿、${snapshot.dates.length} 条纪念日`,
   });
   return snapshot;
 }
@@ -201,6 +209,15 @@ export function selfSnapshotToMarkdown(snapshot: SelfExportSnapshot): string {
       lines.push(
         `- ${strategy.statement}（置信度 ${strategy.confidence.toFixed(2)}，${strategy.successes}/${strategy.trials}）`,
       );
+    }
+    lines.push('');
+  }
+  if (snapshot.dates.length > 0) {
+    lines.push('## 她记得的日子', '');
+    for (const date of snapshot.dates) {
+      const ordinal = date.year === null ? '' : `（${date.year} 年起）`;
+      const state = date.enabled ? '' : '（已停用）';
+      lines.push(`- ${date.month} 月 ${date.day} 日 ${date.title}${ordinal}${state}`);
     }
     lines.push('');
   }

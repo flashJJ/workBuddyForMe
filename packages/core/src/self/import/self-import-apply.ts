@@ -1,5 +1,5 @@
 import { createSelfRepository } from '@wbfm/database';
-import { SELF_STRATEGY_MAX_ACTIVE } from '@wbfm/shared/constants';
+import { SELF_DATE_MAX_TOTAL, SELF_STRATEGY_MAX_ACTIVE } from '@wbfm/shared/constants';
 import type { SelfImportResult } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { recordSelfEvent } from '../self-audit';
@@ -93,8 +93,8 @@ export function applySelfImport(
     }
   }
 
-  const imported = { memories: 0, desires: 0, strategies: 0 };
-  const skipped = { memories: 0, desires: 0, strategies: 0 };
+  const imported = { memories: 0, desires: 0, strategies: 0, dates: 0 };
+  const skipped = { memories: 0, desires: 0, strategies: 0, dates: 0 };
 
   const seenSubjects = new Set<string>();
   const seenContents = new Set<string>();
@@ -167,6 +167,32 @@ export function applySelfImport(
     if (!repo.strategies.retireWeakest(selfKey)) break;
   }
 
+  const existingDates = repo.dates.list(selfKey);
+  const dateKeys = new Set(
+    existingDates.map((date) => `${date.title}|${date.month}|${date.day}`),
+  );
+  let dateTotal = existingDates.length;
+  for (const date of envelope.dates) {
+    const key = `${date.title}|${date.month}|${date.day}`;
+    if (dateKeys.has(key) || dateTotal >= SELF_DATE_MAX_TOTAL) {
+      skipped.dates += 1;
+      continue;
+    }
+    repo.dates.add({
+      selfKey,
+      kind: date.kind,
+      title: date.title,
+      month: date.month,
+      day: date.day,
+      year: date.year,
+      leadDays: date.leadDays,
+      enabled: date.enabled,
+    });
+    dateKeys.add(key);
+    dateTotal += 1;
+    imported.dates += 1;
+  }
+
   recordSelfEvent(deps, {
     selfKey,
     actor: 'user',
@@ -175,7 +201,9 @@ export function applySelfImport(
     targetId: profile.id,
     summary:
       `导入自我数据：记忆 ${imported.memories}、心愿 ${imported.desires}、` +
-      `策略 ${imported.strategies}（跳过 ${skipped.memories + skipped.desires + skipped.strategies}）`,
+      `策略 ${imported.strategies}、纪念日 ${imported.dates}（跳过 ${
+        skipped.memories + skipped.desires + skipped.strategies + skipped.dates
+      }）`,
   });
 
   return {

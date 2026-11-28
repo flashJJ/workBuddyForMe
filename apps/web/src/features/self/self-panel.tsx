@@ -14,6 +14,9 @@ import { SelfMemoryList } from './self-memory-list';
 import { SelfDesireList } from './self-desire-list';
 import { SelfStrategyList } from './self-strategy-list';
 import { SelfAuditList } from './self-audit-list';
+import { SelfReviewCard } from './temporal/self-review-card';
+import { SelfDateList } from './temporal/self-date-list';
+import { SelfTimeline } from './temporal/self-timeline';
 
 /** 设置页「她的自我」：开关、档案、叙事、记忆、心愿、策略、审计与危险区 */
 export function SelfPanel() {
@@ -111,17 +114,20 @@ export function SelfPanel() {
 
           <SelfSwitches settings={data.settings} />
           <SelfProfileCard profile={data.profile} enabled={data.settings.selfMemoryEnabled} />
+          <SelfReviewCard temporal={data.temporal} />
           <SelfNarrativeCard
             narrative={data.profile.narrative}
             version={data.profile.narrativeVersion}
           />
 
+          <SelfDateList />
           <div className="grid gap-4 xl:grid-cols-2">
             <SelfMemoryList />
             <SelfDesireList />
             <SelfStrategyList />
             <SelfAuditList />
           </div>
+          <SelfTimeline />
 
           <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
             <p className="text-sm font-medium">{t('self.danger.title')}</p>

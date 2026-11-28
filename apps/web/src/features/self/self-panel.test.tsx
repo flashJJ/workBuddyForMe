@@ -31,6 +31,12 @@ function makeProfile(partial: Partial<SelfProfile> = {}): SelfProfile {
 const OVERVIEW = {
   profile: makeProfile(),
   counts: { memories: 3, candidates: 1, desires: 2, strategies: 1 },
+  temporal: {
+    daysTogether: 30,
+    lastChatAt: null,
+    nextDate: null,
+    weekly: { memories: 1, milestones: 0, initiatives: 0, replies: 0 },
+  },
   settings: {
     selfMemoryEnabled: true,
     selfReflectEnabled: true,
@@ -81,6 +87,8 @@ describe('她的自我面板（M7）', () => {
       if (url === '/api/self') return ok(OVERVIEW);
       if (url.startsWith('/api/self/memories')) return ok({ memories: [], total: 0 });
       if (url.startsWith('/api/self/desires')) return ok({ desires: [] });
+      if (url === '/api/self/dates') return ok({ dates: [] });
+      if (url.startsWith('/api/self/timeline')) return ok({ entries: [], total: 0, nextOffset: null });
       if (url === '/api/self/reflections') return ok({ reflections: [] });
       if (url.startsWith('/api/self/strategies')) return ok({ strategies: [] });
       if (url === '/api/self/events') return ok({ events: [] });
@@ -151,6 +159,8 @@ describe('她的自我面板（M7）', () => {
       }
       if (url.startsWith('/api/self/memories')) return ok({ memories: [makeMemory()], total: 1 });
       if (url.startsWith('/api/self/desires')) return ok({ desires: [] });
+      if (url === '/api/self/dates') return ok({ dates: [] });
+      if (url.startsWith('/api/self/timeline')) return ok({ entries: [], total: 0, nextOffset: null });
       if (url === '/api/self/reflections') return ok({ reflections: [] });
       if (url.startsWith('/api/self/strategies')) return ok({ strategies: [] });
       if (url === '/api/self/events') return ok({ events: [] });

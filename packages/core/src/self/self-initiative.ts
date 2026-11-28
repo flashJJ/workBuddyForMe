@@ -1,5 +1,5 @@
 import { createSettingsRepository, createSelfRepository } from '@wbfm/database';
-import type { SelfDesire } from '@wbfm/shared/types';
+import type { SelfDateView, SelfDesire } from '@wbfm/shared/types';
 import type { AppSettings } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../services/base/deps';
 import { createSettingsService } from '../services/settings/settings-service';
@@ -7,6 +7,9 @@ import { readVoiceSettings } from '../voice/voice-settings';
 import { recordSelfEvent } from './self-audit';
 import { resolveSelfKey } from './self-key';
 import { recordStrategyOutcome } from './self-strategy';
+import { startOfLocalDayIso } from './temporal/self-date-math';
+import { claimDateReminder, claimWeeklyReview } from './initiative/self-initiative-temporal';
+import type { SelfWeeklyReview } from './temporal/self-review';
 
 /**
  * v5.8 心愿驱动的主动发起：
@@ -52,7 +55,9 @@ export interface ClaimSelfInitiativeOptions {
 }
 
 export type ClaimSelfInitiativeResult =
-  | { ok: true; desire: SelfDesire; prompt: string }
+  | { ok: true; source: 'desire'; desire: SelfDesire; prompt: string }
+  | { ok: true; source: 'date'; date: SelfDateView; prompt: string }
+  | { ok: true; source: 'review'; weekly: SelfWeeklyReview; prompt: string }
   | { ok: false; reason: InitiativeBlockedReason };
 
 export const INITIATIVE_PROMPT_PREFIX =
@@ -62,12 +67,15 @@ export function buildInitiativePrompt(desire: SelfDesire): string {
   return `${INITIATIVE_PROMPT_PREFIX}\n- ${desire.content}`;
 }
 
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+export function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
-function inDoNotDisturb(settings: AppSettings, now: Date): boolean {
+/** 距今足够远的起点：用于「最近一条」查询 */
+const EPOCH_ISO = '1970-01-01T00:00:00.000Z';
+
+export function inDoNotDisturb(settings: AppSettings, now: Date): boolean {
   if (settings.doNotDisturbEnabled === false) return false;
   const start = clampInt(settings.doNotDisturbStartHour, 0, 23, 23);
   const end = clampInt(settings.doNotDisturbEndHour, 0, 23, 6);
@@ -207,22 +215,31 @@ export function claimSelfInitiative(
   if (inDoNotDisturb(settings, now)) return block(deps, selfKey, 'do-not-disturb', now);
 
   const outcome = evaluateInitiativeOutcomes(deps, { selfKey, now });
+  const dayStart = startOfLocalDayIso(now);
+
+  // v5.10：纪念日独立日额度，不占心愿额度/间隔/忽略冷却
+  const dateClaim = claimDateReminder(deps, { selfKey, now });
+  if (dateClaim) return { ok: true, ...dateClaim };
+
   if (outcome.cooldownUntil && now < outcome.cooldownUntil) {
     return block(deps, selfKey, 'cooldown', now);
   }
 
-  const sends = repo.events.list(selfKey, 200).filter((event) => event.action === 'initiative.send');
+  const sendActions = ['initiative.send', 'review.remind'] as const;
   const dailyLimit = clampInt(settings.selfInitiativeDailyLimit, 1, 10, 3);
-  const day = now.toISOString().slice(0, 10);
-  if (sends.filter((event) => event.createdAt.startsWith(day)).length >= dailyLimit) {
+  if (repo.events.countSince(selfKey, sendActions, dayStart) >= dailyLimit) {
     return block(deps, selfKey, 'quota', now);
   }
   const minGapMinutes = clampInt(settings.selfInitiativeMinGapMinutes, 30, 1440, 180);
-  const latestSend = sends[0];
+  const latestSend = repo.events.latestSince(selfKey, sendActions, EPOCH_ISO);
   if (latestSend) {
-    const elapsed = (now.getTime() - Date.parse(latestSend.createdAt)) / MINUTE_MS;
+    const elapsed = (now.getTime() - Date.parse(latestSend)) / MINUTE_MS;
     if (elapsed < minGapMinutes) return block(deps, selfKey, 'gap', now);
   }
+
+  // v5.10：周一回顾，占心愿日额度与间隔
+  const reviewClaim = claimWeeklyReview(deps, { selfKey, now });
+  if (reviewClaim) return { ok: true, ...reviewClaim };
 
   repo.desires.expireOverdue(selfKey, now.toISOString());
   const desire = repo.desires.pickActionable(selfKey, now.toISOString());
@@ -245,47 +262,7 @@ export function claimSelfInitiative(
       : desire.content,
     at: now.toISOString(),
   });
-  return { ok: true, desire, prompt: buildInitiativePrompt(desire) };
-}
-
-/** 面板/测试：当前是否允许下一次主动发起（会顺带回收上一条成熟发起的回应） */
-export function canInitiate(
-  deps: ServiceDeps,
-  options: ClaimSelfInitiativeOptions = {},
-): { allowed: boolean; reason: InitiativeBlockedReason | 'ok' } {
-  const settings = createSettingsService(deps).get();
-  if (settings.selfMemoryEnabled === false || settings.selfInitiativeEnabled !== true) {
-    return { allowed: false, reason: 'disabled' };
-  }
-  const voice = readVoiceSettings(createSettingsRepository(deps.db));
-  if (voice.proactiveEnabled !== true) return { allowed: false, reason: 'proactive-disabled' };
-  const selfKey = options.selfKey ?? resolveSelfKey(deps);
-  const now = options.now ?? new Date();
-  const repo = createSelfRepository(deps.db);
-  const profile = repo.profile.find(selfKey);
-  if (!profile || profile.status !== 'active') return { allowed: false, reason: 'no-profile' };
-  if (options.quiet) return { allowed: false, reason: 'quiet' };
-  if (options.focus) return { allowed: false, reason: 'focus' };
-  if (options.sleeping) return { allowed: false, reason: 'sleeping' };
-  if (inDoNotDisturb(settings, now)) return { allowed: false, reason: 'do-not-disturb' };
-  const outcome = evaluateInitiativeOutcomes(deps, { selfKey, now });
-  if (outcome.cooldownUntil && now < outcome.cooldownUntil) {
-    return { allowed: false, reason: 'cooldown' };
-  }
-  const sends = repo.events.list(selfKey, 200).filter((event) => event.action === 'initiative.send');
-  const dailyLimit = clampInt(settings.selfInitiativeDailyLimit, 1, 10, 3);
-  const day = now.toISOString().slice(0, 10);
-  if (sends.filter((event) => event.createdAt.startsWith(day)).length >= dailyLimit) {
-    return { allowed: false, reason: 'quota' };
-  }
-  const minGapMinutes = clampInt(settings.selfInitiativeMinGapMinutes, 30, 1440, 180);
-  if (sends[0]) {
-    const elapsed = (now.getTime() - Date.parse(sends[0].createdAt)) / MINUTE_MS;
-    if (elapsed < minGapMinutes) return { allowed: false, reason: 'gap' };
-  }
-  const desire = repo.desires.list(selfKey, { status: 'open', limit: 1 });
-  if (desire.length === 0) return { allowed: false, reason: 'no-desire' };
-  return { allowed: true, reason: 'ok' };
+  return { ok: true, source: 'desire', desire, prompt: buildInitiativePrompt(desire) };
 }
 
 export const INITIATIVE_LIMITS = {

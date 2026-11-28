@@ -13,10 +13,10 @@ function columns(db: Database.Database, table: string): Set<string> {
 }
 
 describe('v062 自我策略锁定两列', () => {
-  it('新库版本 62，locked/edited_at 就位且默认关闭', () => {
+  it('新库版本 63，locked/edited_at 就位且默认关闭', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(62);
-    expect(getSchemaVersion(db)).toBe(62);
+    expect(LATEST_SCHEMA_VERSION).toBe(63);
+    expect(getSchemaVersion(db)).toBe(63);
 
     const cols = columns(db, 'avatar_self_strategies');
     expect(cols.has('locked')).toBe(true);
@@ -54,7 +54,7 @@ describe('v062 自我策略锁定两列', () => {
 
     applyMigrations(db);
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
-    expect(getSchemaVersion(db)).toBe(62);
+    expect(getSchemaVersion(db)).toBe(63);
     db.prepare(
       `UPDATE avatar_self_strategies SET locked = 1, edited_at = '2026-11-28T00:00:00.000Z'
         WHERE self_key = 'k'`,

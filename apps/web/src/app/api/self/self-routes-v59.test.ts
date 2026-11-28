@@ -115,8 +115,8 @@ describe('/api/self v5.9（导入、策略编辑、记忆分页）', () => {
 
     const second = await importSelf(jsonRequest(exportPayload()));
     const secondResult = (await second.json()).data.result;
-    expect(secondResult.imported).toEqual({ memories: 0, desires: 0, strategies: 0 });
-    expect(secondResult.skipped).toEqual({ memories: 1, desires: 1, strategies: 1 });
+    expect(secondResult.imported).toEqual({ memories: 0, desires: 0, strategies: 0, dates: 0 });
+    expect(secondResult.skipped).toEqual({ memories: 1, desires: 1, strategies: 1, dates: 0 });
   });
 
   it('策略编辑：改文案自动锁定，解锁与退役可逆，空 body 422', async () => {

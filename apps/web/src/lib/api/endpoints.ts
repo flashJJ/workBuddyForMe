@@ -45,6 +45,9 @@ export const QUERY_KEYS = {
   selfReflections: ['self', 'reflections'] as const,
   selfStrategies: (status: string) => ['self', 'strategies', status] as const,
   selfEvents: ['self', 'events'] as const,
+  selfDates: ['self', 'dates'] as const,
+  selfTimeline: (filter: Record<string, string | number | undefined>) =>
+    ['self', 'timeline', filter] as const,
   memoryPending: (conversationId: string) =>
     ['memories', 'pending', conversationId] as const,
   memoryChanges: (assistantId: string, since: string, limit: number, source: string) =>

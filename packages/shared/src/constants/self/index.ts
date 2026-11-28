@@ -71,3 +71,28 @@ export const SELF_RELATION_IMPORTANCE = 0.7;
 
 /** v5.9 用户可编辑的策略文案上限 */
 export const SELF_STRATEGY_STATEMENT_MAX_CHARS = 60;
+
+/** v5.10 纪念日：每个 selfKey 上限（含停用）、标题长度、提前天数 */
+export const SELF_DATE_MAX_TOTAL = 20;
+export const SELF_DATE_TITLE_MAX_CHARS = 40;
+export const SELF_DATE_LEAD_DAYS_MAX = 7;
+/** 纪念日提醒独立日额度 */
+export const SELF_DATE_REMIND_DAILY_MAX = 1;
+/** 导入上限（防御异常文件） */
+export const SELF_IMPORT_MAX_DATES = 500;
+
+/** v5.10 时间块：最多两行，字符上限（超出截断标题） */
+export const SELF_TIME_BLOCK_MAX_LINES = 2;
+export const SELF_TIME_BLOCK_MAX_CHARS = 80;
+/** 时间块提示「临近的日子」的窗口（天） */
+export const SELF_TIME_UPCOMING_DAYS = 7;
+
+/** v5.10 时间线：默认/最大分页与记忆重要度门槛 */
+export const SELF_TIMELINE_PAGE_SIZE = 20;
+export const SELF_TIMELINE_MAX_LIMIT = 100;
+export const SELF_TIMELINE_MEMORY_MIN_IMPORTANCE = 0.6;
+export const SELF_TIMELINE_MEMORY_SCAN = 200;
+
+/** v5.10 每周回顾：统计窗口与每周上限 */
+export const SELF_REVIEW_WINDOW_DAYS = 7;
+export const SELF_REVIEW_WEEKLY_MAX = 1;

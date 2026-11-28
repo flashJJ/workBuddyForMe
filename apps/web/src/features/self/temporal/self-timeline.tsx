@@ -1,0 +1,67 @@
+'use client';
+
+import * as React from 'react';
+import type { SelfTimelineEntry } from '@wbfm/shared/types';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/use-i18n';
+import { useSelfTimeline } from './use-self-temporal';
+
+const PAGE_SIZE = 20;
+
+/** v5.10 时间线：档案 / 里程碑 / 纪念日 / 高重要度记忆，默认折叠 */
+export function SelfTimeline() {
+  const { t } = useI18n();
+  const [open, setOpen] = React.useState(false);
+  const [offset, setOffset] = React.useState(0);
+  const [items, setItems] = React.useState<SelfTimelineEntry[]>([]);
+  const { data } = useSelfTimeline(PAGE_SIZE, offset);
+
+  React.useEffect(() => {
+    if (!data) return;
+    setItems((prev) => {
+      if (offset === 0) return data.entries;
+      const seen = new Set(prev.map((entry) => entry.id));
+      return [...prev, ...data.entries.filter((entry) => !seen.has(entry.id))];
+    });
+  }, [data, offset]);
+
+  return (
+    <div className="space-y-2 rounded-lg border bg-ui-control/40 p-3" data-testid="self-timeline">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">{t('self.timeline.title')}</p>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen((prev) => !prev)}>
+          {open ? t('self.timeline.collapse') : t('self.timeline.expand')}
+        </Button>
+      </div>
+      {open ? (
+        items.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t('self.timeline.empty')}</p>
+        ) : (
+          <>
+            <ol className="space-y-2 border-l pl-3">
+              {items.map((entry) => (
+                <li key={entry.id} className="space-y-0.5" data-testid="self-timeline-item">
+                  <p className="text-xs text-muted-foreground">
+                    {entry.at.slice(0, 10)} · {t(`self.timeline.kinds.${entry.kind}`)}
+                  </p>
+                  <p className="text-sm">{entry.title}</p>
+                </li>
+              ))}
+            </ol>
+            {data?.nextOffset !== null && data?.nextOffset !== undefined ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                data-testid="self-timeline-more"
+                onClick={() => setOffset(data.nextOffset ?? 0)}
+              >
+                {t('self.timeline.loadMore')}
+              </Button>
+            ) : null}
+          </>
+        )
+      ) : null}
+    </div>
+  );
+}

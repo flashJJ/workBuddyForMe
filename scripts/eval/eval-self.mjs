@@ -155,6 +155,33 @@ function checkRelationFixture(fixture) {
   return allChecks(checks);
 }
 
+/** 纪念日基线：月日合法性（2 月 29 允许）与第 N 个口径 */
+function checkDateFixture(fixture) {
+  const checks = [];
+  for (const item of fixture.cases) {
+    const valid =
+      Number.isInteger(item.month) &&
+      Number.isInteger(item.day) &&
+      item.month >= 1 &&
+      item.month <= 12 &&
+      item.day >= 1 &&
+      item.day <= 31 &&
+      new Date(2024, item.month - 1, item.day).getDate() === item.day;
+    checks.push({
+      pass: valid === item.expectedValid,
+      reason: `${item.id} 月日合法性判定不一致`,
+    });
+    if (item.expectedValid && item.year !== null) {
+      const ordinal = item.nowYear - item.year + 1;
+      checks.push({
+        pass: ordinal === item.expectedOrdinal,
+        reason: `${item.id} 第 N 个应为 ${item.expectedOrdinal}，实际 ${ordinal}`,
+      });
+    }
+  }
+  return allChecks(checks);
+}
+
 async function rawFetch(baseUrl, path) {
   const response = await fetch(`${baseUrl}${path}`);
   return { response, text: await response.text() };
@@ -169,12 +196,14 @@ async function main() {
   };
 
   // 1) fixtures 基线（不需要服务）
-  const [extractFixture, reflectFixture, strategyFixture, relationFixture] = await Promise.all([
-    loadFixture('extract-samples.json'),
-    loadFixture('reflect-samples.json'),
-    loadFixture('strategy-cases.json'),
-    loadFixture('relation-samples.json'),
-  ]);
+  const [extractFixture, reflectFixture, strategyFixture, relationFixture, dateFixture] =
+    await Promise.all([
+      loadFixture('extract-samples.json'),
+      loadFixture('reflect-samples.json'),
+      loadFixture('strategy-cases.json'),
+      loadFixture('relation-samples.json'),
+      loadFixture('date-samples.json'),
+    ]);
   push('fixtures-extract', checkExtractFixture(extractFixture), {
     samples: extractFixture.samples.length,
   });
@@ -187,6 +216,9 @@ async function main() {
   push('fixtures-relation', checkRelationFixture(relationFixture), {
     milestones: relationFixture.milestones.length,
     events: relationFixture.events.length,
+  });
+  push('fixtures-dates', checkDateFixture(dateFixture), {
+    cases: dateFixture.cases.length,
   });
 
   if (args.fixturesOnly) {
@@ -331,6 +363,10 @@ async function main() {
     ],
     desires: [],
     strategies: [],
+    dates: [
+      { kind: 'birthday', title: '评测生日', month: 12, day: 1, year: 2024, leadDays: 1 },
+      { kind: 'custom', title: '非法月日', month: 2, day: 30 },
+    ],
   };
   const imported = await api(args.baseUrl, '/api/self/import', {
     method: 'POST',
@@ -355,12 +391,58 @@ async function main() {
       },
       { pass: searched.total >= 1, reason: '搜索不到导入的记忆' },
       { pass: searched.memories?.length === 1, reason: 'limit=1 应只返回一条' },
+      {
+        pass: imported.result?.imported?.dates === 1,
+        reason: '应导入 1 条合法纪念日（非法月日被丢弃）',
+      },
+      { pass: reimported.result?.imported?.dates === 0, reason: '重复导入纪念日应为 0' },
     ]),
     {
       imported: imported.result?.imported,
       reimported: reimported.result?.imported,
       total: searched.total,
       nextOffset: searched.nextOffset,
+    },
+  );
+
+  const dateCreated = await api(args.baseUrl, '/api/self/dates', {
+    method: 'POST',
+    body: JSON.stringify({
+      kind: 'custom',
+      title: '评测看雪',
+      month: 11,
+      day: 29,
+      leadDays: 1,
+    }),
+  });
+  const dateList = await api(args.baseUrl, '/api/self/dates');
+  const timeline = await api(args.baseUrl, '/api/self/timeline?limit=5&offset=0');
+  const temporalOverview = await api(args.baseUrl, '/api/self');
+  push(
+    'api-dates-and-timeline',
+    allChecks([
+      { pass: typeof dateCreated.date?.id === 'string', reason: '创建纪念日缺少 id' },
+      { pass: dateCreated.date?.daysUntil >= 0, reason: '缺少 daysUntil' },
+      {
+        pass: (dateList.dates ?? []).some((date) => date.title === '评测看雪'),
+        reason: '纪念日列表缺少新建项',
+      },
+      { pass: Array.isArray(timeline.entries), reason: '时间线缺少 entries' },
+      { pass: timeline.entries.length <= 5, reason: 'limit=5 返回超过 5 条' },
+      { pass: typeof timeline.total === 'number', reason: '时间线缺少 total' },
+      {
+        pass: typeof temporalOverview.temporal?.daysTogether === 'number',
+        reason: '概览缺少相处天数',
+      },
+      {
+        pass: typeof temporalOverview.temporal?.weekly?.memories === 'number',
+        reason: '概览缺少本周统计',
+      },
+    ]),
+    {
+      dates: dateList.dates?.length ?? 0,
+      timeline: timeline.total ?? 0,
+      daysTogether: temporalOverview.temporal?.daysTogether ?? 0,
     },
   );
 

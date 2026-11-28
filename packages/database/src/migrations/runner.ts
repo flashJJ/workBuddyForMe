@@ -61,6 +61,7 @@ import { migrateV059 } from './v059-memory-workspace';
 import { migrateV060 } from './v060-memory-verification';
 import { migrateV061 } from './v061-avatar-self';
 import { migrateV062 } from './v062-self-strategy-lock';
+import { migrateV063 } from './v063-self-dates';
 
 interface Migration {
   version: number;
@@ -337,6 +338,11 @@ const MIGRATIONS: Migration[] = [
     version: 62,
     description: 'v5.9: 自我策略锁定与用户编辑时间（纯加法）',
     up: migrateV062,
+  },
+  {
+    version: 63,
+    description: 'v5.10: 自我纪念日（纯加法）',
+    up: migrateV063,
   },
 ];
 

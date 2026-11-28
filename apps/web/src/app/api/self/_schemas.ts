@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  SELF_DATE_KINDS,
   SELF_DESIRE_KINDS,
   SELF_DESIRE_STATUSES,
   SELF_MEMORY_KINDS,
@@ -100,4 +101,47 @@ export const selfStrategyPatchSchema = z
 export const selfExportQuerySchema = z.object({
   selfKey,
   format: z.enum(['json', 'md']).optional(),
+});
+
+/** v5.10 纪念日：月日合法性由 core 统一校验（含 2 月 29 / 大小月） */
+export const selfDateQuerySchema = z.object({ selfKey });
+
+export const selfDateCreateSchema = z.object({
+  selfKey,
+  kind: z.enum(SELF_DATE_KINDS).optional(),
+  title: z.string().trim().min(1).max(40),
+  month: z.coerce.number().int().min(1).max(12),
+  day: z.coerce.number().int().min(1).max(31),
+  year: z.number().int().min(1900).max(2100).nullable().optional(),
+  leadDays: z.number().int().min(0).max(7).optional(),
+  enabled: z.boolean().optional(),
+});
+
+export const selfDatePatchSchema = z
+  .object({
+    selfKey,
+    kind: z.enum(SELF_DATE_KINDS).optional(),
+    title: z.string().trim().min(1).max(40).optional(),
+    month: z.coerce.number().int().min(1).max(12).optional(),
+    day: z.coerce.number().int().min(1).max(31).optional(),
+    year: z.number().int().min(1900).max(2100).nullable().optional(),
+    leadDays: z.number().int().min(0).max(7).optional(),
+    enabled: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.kind !== undefined ||
+      value.title !== undefined ||
+      value.month !== undefined ||
+      value.day !== undefined ||
+      value.year !== undefined ||
+      value.leadDays !== undefined ||
+      value.enabled !== undefined,
+    { message: '至少提供一个要修改的字段' },
+  );
+
+export const selfTimelineQuerySchema = z.object({
+  selfKey,
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });

@@ -62,6 +62,17 @@ function payload(overrides: Record<string, unknown> = {}) {
         confidence: 0.6,
       },
     ],
+    dates: [
+      {
+        kind: 'birthday',
+        title: '她的生日',
+        month: 12,
+        day: 1,
+        year: 2024,
+        leadDays: 1,
+        enabled: true,
+      },
+    ],
     ...overrides,
   };
 }
@@ -100,13 +111,13 @@ describe('v5.9 自我导入', () => {
     });
   });
 
-  it('空白档案：整份导入名字/来历/叙事与三类数据', () => {
+  it('空白档案：整份导入名字/来历/叙事与四类数据', () => {
     ensureSelfProfile(deps, { selfKey: KEY });
     const result = applySelfImport(deps, validate(payload()));
     expect(result).toMatchObject({
       sourceSelfKey: SOURCE,
-      imported: { memories: 2, desires: 1, strategies: 1 },
-      skipped: { memories: 0, desires: 0, strategies: 0 },
+      imported: { memories: 2, desires: 1, strategies: 1, dates: 1 },
+      skipped: { memories: 0, desires: 0, strategies: 0, dates: 0 },
       profileUpdated: true,
     });
 
@@ -124,6 +135,9 @@ describe('v5.9 自我导入', () => {
     expect(candidate.reviewRequired).toBe(true);
     expect(repo.desires.list(KEY, { status: 'open' })).toHaveLength(1);
     expect(repo.strategies.list(KEY, { status: 'active' })).toHaveLength(1);
+    const dates = repo.dates.list(KEY);
+    expect(dates).toHaveLength(1);
+    expect(dates[0]).toMatchObject({ title: '她的生日', month: 12, day: 1, year: 2024 });
   });
 
   it('非空档案：不覆盖名字与叙事，只补空缺与清单并集', () => {
@@ -149,11 +163,29 @@ describe('v5.9 自我导入', () => {
     expect(first.imported.memories).toBe(2);
 
     const second = applySelfImport(deps, validate(payload()));
-    expect(second.imported).toEqual({ memories: 0, desires: 0, strategies: 0 });
-    expect(second.skipped).toEqual({ memories: 2, desires: 1, strategies: 1 });
+    expect(second.imported).toEqual({ memories: 0, desires: 0, strategies: 0, dates: 0 });
+    expect(second.skipped).toEqual({ memories: 2, desires: 1, strategies: 1, dates: 1 });
 
     const all = createSelfRepository(db).memories.list(KEY, { limit: 20 });
     expect(all).toHaveLength(2);
+  });
+
+  it('纪念日脏数据丢弃：非法月日、超长标题、未来起始年', () => {
+    ensureSelfProfile(deps, { selfKey: KEY });
+    const result = applySelfImport(
+      deps,
+      validate(
+        payload({
+          dates: [
+            { kind: 'custom', title: '不存在', month: 2, day: 30 },
+            { kind: 'custom', title: 'x'.repeat(50), month: 1, day: 1 },
+            { kind: 'birthday', title: '有效', month: 1, day: 1, year: null, leadDays: 3 },
+          ],
+        }),
+      ),
+    );
+    expect(result.imported.dates).toBe(1);
+    expect(createSelfRepository(db).dates.list(KEY)[0]?.leadDays).toBe(3);
   });
 
   it('脏数据逐条丢弃：未知 kind、超长、非 open 心愿、非 active 策略', () => {
