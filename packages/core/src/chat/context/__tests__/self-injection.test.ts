@@ -28,7 +28,7 @@ describe('v5.12 她与助手独立：自我块出场条件', () => {
     ensureSelfProfile(deps, { selfKey: SELF_KEY });
   });
 
-  function assemble(memoryEnabled: boolean) {
+  function assemble(memoryEnabled: boolean, userQuery?: string) {
     const assistant = createAssistantRepository(db).update(
       createAssistantRepository(db).list()[0]!.id,
       { memoryEnabled },
@@ -43,6 +43,7 @@ describe('v5.12 她与助手独立：自我块出场条件', () => {
       conversationId: 'c1',
       intent: { kind: 'follow_up', confidence: 0.9 } as never,
       relationshipEnabled: false,
+      ...(userQuery ? { userQuery } : {}),
     });
   }
 
@@ -80,5 +81,22 @@ describe('v5.12 她与助手独立：自我块出场条件', () => {
     expect(blocks.operatorBlock).toContain('学 Python');
     // 她在助手记忆关闭时依然能拿到全局近况
     expect(blocks.selfBlock).toContain('【她的自我】');
+  });
+
+  it('v5.12 命中旧对话时注入跨会话相关片段', () => {
+    const assistant = createAssistantRepository(db).list()[0]!;
+    const conversation = createConversationRepository(db).create({
+      assistantId: assistant.id,
+      title: '登录问题',
+    });
+    createConversationRepository(db).touch(conversation.id, new Date().toISOString());
+    db.prepare(
+      `INSERT INTO messages(id, conversation_id, role, content, created_at)
+       VALUES('m-rel', ?, 'user', '登录报错是因为 token 过期，重新登录就好。', ?)`,
+    ).run(conversation.id, new Date().toISOString());
+
+    const blocks = assemble(true, '上次那个登录报错是怎么修的');
+    expect(blocks.operatorSearchBlock).toContain('【你想起的片段】');
+    expect(blocks.operatorSearchBlock).toContain('登录报错');
   });
 });

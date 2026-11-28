@@ -71,6 +71,23 @@ export function useSelfOverview(options: { enabled?: boolean } = {}) {
   });
 }
 
+/** v5.12：她了解到的跨助手近况（只读，不含对话正文） */
+export interface SelfOperatorItem {
+  assistantId: string;
+  assistantName: string;
+  conversationId: string;
+  title: string;
+  at: string;
+  detail: string;
+}
+
+export function useSelfOperator() {
+  return useVisibleQuery({
+    queryKey: QUERY_KEYS.selfOperator,
+    queryFn: () => apiGet<{ items: SelfOperatorItem[] }>(API.selfOperator),
+  });
+}
+
 export function useSelfMemories(filter: SelfMemoryFilter = {}) {
   const params = memoryQueryString(filter);
   const qs = new URLSearchParams(

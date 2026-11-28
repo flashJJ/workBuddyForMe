@@ -89,6 +89,20 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === '/api/self') return ok(overviewOverride ?? OVERVIEW);
       if (url === '/api/voice/settings') return ok({ proactiveEnabled: true });
+      if (url === '/api/self/operator') {
+        return ok({
+          items: [
+            {
+              assistantId: 'a1',
+              assistantName: '雪团',
+              conversationId: 'c9',
+              title: '学 Python',
+              at: '2026-11-28T09:00:00.000Z',
+              detail: '已过基础语法，开始看函数。',
+            },
+          ],
+        });
+      }
       if (url.startsWith('/api/self/memories')) return ok({ memories: [], total: 0, nextOffset: null });
       if (url.startsWith('/api/self/desires')) return ok({ desires: [] });
       if (url === '/api/self/reflections') return ok({ reflections: [] });
@@ -174,6 +188,14 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
     await user.click(withinCard(timeline, '展开'));
     expect(await screen.findByTestId('self-timeline-item')).toBeTruthy();
     expect(timeline.textContent).toContain('记下了「她的生日」');
+  });
+
+  it('她了解到的近况：跨助手会话以只读卡片展示', async () => {
+    renderWithProviders(<SelfPanel />);
+    const card = await screen.findByTestId('self-operator-card');
+    expect(card.textContent).toContain('雪团');
+    expect(card.textContent).toContain('学 Python');
+    expect(card.textContent).toContain('已过基础语法');
   });
 
   it('自我记忆关闭时：提示主动发起失效，日期列表标注提醒关闭', async () => {

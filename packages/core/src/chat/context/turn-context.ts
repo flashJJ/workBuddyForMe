@@ -63,6 +63,8 @@ export interface TurnMessageParams {
   selfBlock?: string | null;
   /** v5.12：操作者近况块（她的自我之后、意图倾向之前） */
   operatorBlock?: string | null;
+  /** v5.12：跨会话相关片段（近况之后） */
+  operatorSearchBlock?: string | null;
   /** v4.11：高置信意图的行为倾向（只加引导，不删工具/检索） */
   intentHintBlock?: string | null;
   /** v2.0：关系等级已解锁的用户称呼（未解锁不传） */
@@ -118,6 +120,7 @@ export function buildTurnMessages(params: TurnMessageParams): {
     globalAppendPrompt: globalAppendPrompt ?? null,
     selfBlock: params.selfBlock ?? null,
     operatorBlock: params.operatorBlock ?? null,
+    operatorSearchBlock: params.operatorSearchBlock ?? null,
     intentHintBlock,
     cardNickname: cardNickname ?? null,
     plan,

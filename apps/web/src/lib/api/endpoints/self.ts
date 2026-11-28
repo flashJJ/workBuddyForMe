@@ -24,4 +24,6 @@ export const selfApi = {
   selfDates: '/api/self/dates',
   selfDate: (id: string) => `/api/self/dates/${id}`,
   selfTimeline: '/api/self/timeline',
+  /** v5.12 她了解到的全局近况（跨助手最近会话） */
+  selfOperator: '/api/self/operator',
 };

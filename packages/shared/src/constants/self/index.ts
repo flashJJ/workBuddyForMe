@@ -103,3 +103,12 @@ export const OPERATOR_OVERVIEW_MAX_CHARS = 300;
 export const OPERATOR_OVERVIEW_ITEM_MAX_CHARS = 48;
 /** 近况只回看最近多少天内有消息的会话 */
 export const OPERATOR_OVERVIEW_WINDOW_DAYS = 30;
+
+/** v5.12 按需细看：扫描条数、命中条数、重合度门槛与字符上限 */
+export const OPERATOR_SEARCH_SCAN_LIMIT = 600;
+export const OPERATOR_SEARCH_MAX_ITEMS = 3;
+export const OPERATOR_SEARCH_MIN_OVERLAP = 2;
+export const OPERATOR_SEARCH_ITEM_MAX_CHARS = 60;
+export const OPERATOR_SEARCH_MAX_CHARS = 220;
+/** 检索回看窗口（天） */
+export const OPERATOR_SEARCH_WINDOW_DAYS = 90;

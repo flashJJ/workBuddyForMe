@@ -206,6 +206,12 @@ export const zhSelf = {
     loadMore: '加载更多',
     kinds: { profile: '相遇', milestone: '里程碑', memory: '记忆', date: '日子' },
   },
+  operator: {
+    title: '她了解到的近况',
+    description: '她站在你这一层，能看到所有助手的最近会话（只显示标题与摘要）。',
+    empty: '最近还没有别的会话。',
+    item: '「{title}」：{detail}',
+  },
   audit: {
     title: '最近发生',
     empty: '还没有记录。',

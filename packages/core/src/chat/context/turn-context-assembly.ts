@@ -173,6 +173,8 @@ export async function* prepareTurnContext(
     }
   }
 
+  // v5.12：本轮最后一条用户消息，供跨会话片段检索
+  const userQuery = [...loaded.history].reverse().find((item) => item.role === 'user')?.content;
   const blocks = assemblePromptBlocks({
     deps,
     assistant,
@@ -183,6 +185,7 @@ export async function* prepareTurnContext(
     conversationId,
     intent,
     relationshipEnabled,
+    ...(userQuery ? { userQuery } : {}),
   });
 
   // v4.8：意图 → 块配额（低置信度回落默认，保持旧行为）
@@ -219,6 +222,7 @@ export async function* prepareTurnContext(
     globalAppendPrompt,
     selfBlock: blocks.selfBlock,
     operatorBlock: blocks.operatorBlock,
+    operatorSearchBlock: blocks.operatorSearchBlock,
     cardNickname: blocks.cardNickname,
   });  const { outgoing, budgetStats } = assembled;
   if (budgetStats) {
