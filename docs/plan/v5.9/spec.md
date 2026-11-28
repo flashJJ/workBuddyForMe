@@ -56,7 +56,7 @@ ALTER TABLE avatar_self_strategies ADD COLUMN edited_at TEXT;
 
 - 写审计 `import`：`用户导入自我数据：记忆 x、心愿 y、策略 z（跳过 w）`；
 - 导入不改变 `selfKey`，源 selfKey 只用于展示；
-- 失败：格式/版本不符 422；文件超过 2MB 413；解析失败 422；
+- 失败：格式/版本不符 422；文件超过 2MB 422（`details.reason='too_large'`）；解析失败 422；
 - 幂等：同一文件重复导入返回 `imported` 全 0 与相同 `skipped`。
 
 ### 3.3 导出兼容
@@ -154,7 +154,7 @@ ALTER TABLE avatar_self_strategies ADD COLUMN edited_at TEXT;
 | core | `self/__tests__/self-import.test.ts` | 格式校验、去重、空档案整份导入、非空只补空缺、幂等 |
 | core | `self/__tests__/self-relation.test.ts` | 每日 1 条、subjectKey 去重、不写用户事实、未知 key 跳过 |
 | core | `self/__tests__/self-strategy.test.ts` | 锁定后反思不覆盖文案、解锁后可覆盖、置信度仍更新 |
-| web | `app/api/self/self-routes.test.ts` | 导入 200/422/413、导入幂等、策略 PATCH、记忆搜索/排序/游标 |
+| web | `app/api/self/self-routes.test.ts` | 导入 200/422（含 too_large）、导入幂等、策略 PATCH、记忆搜索/排序/偏移翻页 |
 | web | `features/self/self-panel.test.tsx` | 导入确认、搜索、加载更多、策略编辑/退役 |
 | desktop | `notify-ipc.test.ts` | 点击回调、负载裁剪、构造器异常静默 |
 | web | `features/chat/hooks/use-proactive-chat.test.tsx` | 可见走气泡、隐藏走通知、只走一条、失败静默 |

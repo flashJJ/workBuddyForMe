@@ -92,7 +92,7 @@ export interface SelfImportResult {
 | `format !== 'wbfm-self-export'` | 422 | `VALIDATION_ERROR` |
 | `version !== 1` | 422 | `VALIDATION_ERROR` |
 | 缺少 `self.selfKey` | 422 | `VALIDATION_ERROR` |
-| 请求体超过 2MB | 413 | `PAYLOAD_TOO_LARGE` |
+| 请求体超过 2MB | 422 | `VALIDATION_ERROR`（`details.reason='too_large'`） |
 | 非 JSON | 422 | `VALIDATION_ERROR` |
 
 ### 3.2 修改
@@ -138,11 +138,11 @@ interface NotifyPayload { title: string; body: string } // title ≤60，body �
 | 层 | 文件 | 断言 |
 |---|---|---|
 | database | `migrations/v062-self-strategy-lock.test.ts` | 列存在、默认 0/NULL、重复执行幂等、v61 旧库升级 |
-| database | `repositories/pet/self/self-repo.test.ts` | locked/editedAt 读写、搜索与游标查询 |
+| database | `repositories/pet/self/self-repo.test.ts` | locked/editedAt 读写、搜索与偏移分页查询 |
 | core | `self/__tests__/self-import.test.ts` | 格式/版本校验、去重、空档案整份导入、非空只补空缺、幂等、上限 |
 | core | `self/__tests__/self-relation.test.ts` | 每日 1 条、subjectKey 去重、强度门槛、未知里程碑跳过、不改情绪数值 |
 | core | `self/__tests__/self-strategy.test.ts` | locked 后 hints 不覆盖 statement、解锁恢复覆盖、置信度仍更新 |
-| web | `app/api/self/self-routes.test.ts` | 导入 200/422/413、幂等、策略 PATCH、记忆 search/sort/offset |
+| web | `app/api/self/self-routes.test.ts` | 导入 200/422（含 too_large）、幂等、策略 PATCH、记忆 search/sort/offset |
 | web | `features/self/self-panel.test.tsx` | 导入确认与摘要、搜索、加载更多、策略编辑/退役 |
 | desktop | `notify-ipc.test.ts` | click 回调、非法负载 no-op、构造器抛错静默 |
 | web | `features/chat/hooks/use-proactive-chat.test.tsx` | 可见气泡、隐藏通知、只走一条、通知失败静默 |

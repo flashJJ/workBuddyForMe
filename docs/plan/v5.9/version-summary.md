@@ -1,6 +1,6 @@
 # v5.9 版本总结：陪得久（自我二期）
 
-> 状态：M0–M7 完成并收口（2026-11-28）；已提交与推送，tag 由用户确认
+> 状态：M0–M7 完成并收口（2026-11-28）；✅ 已发布 `v5.9.0`（tag 已推工蜂 `tencent`）
 > 关联：[选题](./README.md) · [规格](./spec.md) · [契约](./contracts.md) · [任务](./tasks.md) · [发行说明](../../roadmap/v5.9.0-release-notes.md)
 > 基线：v5.8.0；迁移 `v062`（纯加法，仅 2 列），`LATEST_SCHEMA_VERSION = 62`
 

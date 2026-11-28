@@ -12,7 +12,7 @@
 - [x] D5 关系写入：里程碑 + 高置信正向事件；每日 ≤1；不改写情绪/关系
 - [x] D6 策略编辑：锁定保护文案、不保护置信度；可解锁
 - [x] D7 通知通道：主窗隐藏/无视觉出口时发通知；同配额与静默；一次一条通道
-- [x] D8 面板可用性：搜索、排序、游标加载更多、默认折叠
+- [x] D8 面板可用性：搜索、排序、偏移翻页加载更多、默认折叠
 - [x] D9 质量口径：`eval:self` 扩展导入/关系/通知；真实模型人工
 - [x] 冻结 `spec.md` / `contracts.md` / 本文
 
@@ -23,7 +23,7 @@
 - [x] `v062` 迁移测试：列存在、默认值、重复执行、v61 旧库升级
 - [x] shared：`SelfMemorySource` 加 `relation`；`SelfStrategy.locked/editedAt`；`SelfImportPayload/Result`；`memory.relation`
 - [x] shared 常量：导入上限、分页、关系门槛、策略文案上限
-- [x] 仓储：策略 locked/editedAt 读写；记忆搜索/排序/游标查询
+- [x] 仓储：策略 locked/editedAt 读写；记忆搜索/排序/偏移分页查询
 - [x] 仓储测试：锁定、搜索分页、导入去重查询
 - [x] 验收：database typecheck + 定向测试通过；48 个迁移测试版本断言同步到 62
 
@@ -77,4 +77,5 @@
 - [x] fixtures 更新：`relation-samples.json`
 - [x] 门禁：`pnpm check`、`pnpm selftest`（7/7）、`pnpm eval:self`（12/12）、core 381/2220、database 97/358、web 346/1662、desktop 通过
 - [x] 文档：版本总结、发行说明、blog 3 篇、路线图与 plan 索引更新
-- [x] 提交与推送：`477ef6b5`，只推工蜂 `tencent`（不打 tag，tag 由用户确认）
+- [x] 提交与推送：`477ef6b5`、版本号同步 `36695f94`，只推工蜂 `tencent`
+- [x] 发布：`v5.9.0` tag（2026-11-28 已打并推工蜂 `tencent`）
