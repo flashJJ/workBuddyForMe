@@ -25,7 +25,7 @@ import { buildCheckpointPromptBlock } from '../../../work-plan/task-checkpoint';
 import { displayLevelOf, type EmotionService } from '../../../emotion/index';
 import { createSettingsService } from '../../../services/settings/settings-service';
 import { buildSelfBlock } from '../../../self/self-prompt';
-import { buildOperatorOverview } from '../../../self/operator';
+import { buildOperatorOverview, buildOperatorSearchBlock } from '../../../self/operator';
 
 /** 情绪状态快照（EmotionState 未从 emotion barrel 导出，用服务读侧签名推导） */
 type EmotionStateSnapshot = ReturnType<EmotionService['view']>;
@@ -42,6 +42,8 @@ export interface AssemblePromptBlocksParams {
   intent: TurnIntent;
   /** v2.0：关系功能是否开启（关闭时不注入等级称呼） */
   relationshipEnabled: boolean;
+  /** v5.12：本轮用户消息，用于跨会话片段检索 */
+  userQuery?: string;
 }
 
 export interface AssembledPromptBlocks {
@@ -62,6 +64,8 @@ export interface AssembledPromptBlocks {
   selfBlock: string | null;
   /** v5.12：操作者近况块（她的自我之后、意图倾向之前） */
   operatorBlock: string | null;
+  /** v5.12：跨会话相关片段（近况之后） */
+  operatorSearchBlock: string | null;
   card: ParsedCharacterCard | null;
   cardNickname: string | null;
 }
@@ -157,6 +161,15 @@ export function assemblePromptBlocks(
     appSettings.selfMemoryEnabled !== false
       ? buildOperatorOverview(deps, { conversationId, settings: appSettings })
       : null;
+  // v5.12：按本轮用户消息，跨会话翻出相关旧片段（命中才注入）
+  const operatorSearchBlock =
+    appSettings.selfMemoryEnabled !== false && params.userQuery?.trim()
+      ? buildOperatorSearchBlock(deps, {
+          query: params.userQuery,
+          conversationId,
+          settings: appSettings,
+        })
+      : null;
 
   return {
     memoryBlock,
@@ -166,6 +179,7 @@ export function assemblePromptBlocks(
     factsBlock,
     selfBlock,
     operatorBlock,
+    operatorSearchBlock,
     planBlock,
     skillBlock,
     combinedBlock,

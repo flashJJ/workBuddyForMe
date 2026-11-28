@@ -48,6 +48,8 @@ export const QUERY_KEYS = {
   selfDates: ['self', 'dates'] as const,
   selfTimeline: (filter: Record<string, string | number | undefined>) =>
     ['self', 'timeline', filter] as const,
+  /** v5.12 她了解到的全局近况 */
+  selfOperator: ['self', 'operator'] as const,
   memoryPending: (conversationId: string) =>
     ['memories', 'pending', conversationId] as const,
   memoryChanges: (assistantId: string, since: string, limit: number, source: string) =>

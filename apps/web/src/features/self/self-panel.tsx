@@ -18,6 +18,7 @@ import { SelfAuditList } from './self-audit-list';
 import { SelfReviewCard } from './temporal/self-review-card';
 import { SelfDateList } from './temporal/self-date-list';
 import { SelfTimeline } from './temporal/self-timeline';
+import { SelfOperatorCard } from './operator';
 
 /** 设置页「她的自我」：开关、档案、叙事、记忆、心愿、策略、审计与危险区 */
 export function SelfPanel() {
@@ -122,6 +123,7 @@ export function SelfPanel() {
           <SelfSwitches settings={data.settings} />
           <SelfProfileCard profile={data.profile} enabled={data.settings.selfMemoryEnabled} />
           <SelfReviewCard temporal={data.temporal} />
+          <SelfOperatorCard />
           <SelfNarrativeCard
             narrative={data.profile.narrative}
             version={data.profile.narrativeVersion}

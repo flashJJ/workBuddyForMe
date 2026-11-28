@@ -12,6 +12,8 @@ export interface BuildPromptOptions {
   selfBlock?: string | null;
   /** v5.12：操作者近况块（位于她的自我之后、意图倾向之前） */
   operatorBlock?: string | null;
+  /** v5.12：跨会话相关片段（位于近况之后） */
+  operatorSearchBlock?: string | null;
   /** v4.11：高置信意图的行为倾向，位于全局追加之后、情绪段之前（只加引导） */
   intentHintBlock?: string | null;
   /** v2.0：当前关系等级已解锁的用户称呼（由组装侧经闸门计算后传入） */
@@ -48,6 +50,8 @@ export interface ChatBudgetOptions {
   selfBlock?: string | null;
   /** v5.12：操作者近况块（跨助手最近会话概况） */
   operatorBlock?: string | null;
+  /** v5.12：跨会话相关片段（按当前用户消息检索） */
+  operatorSearchBlock?: string | null;
   intentHintBlock?: string | null;
   cardNickname?: string | null;
   plan?: ContextPlan | null;

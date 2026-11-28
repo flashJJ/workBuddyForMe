@@ -12,13 +12,13 @@ import {
 import type { AppSettings } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { createSettingsService } from '../../services/settings/settings-service';
-import { daysBetween, localDayOf } from '../temporal/self-date-math';
+import { clip, firstSentence, relativeLabel } from './operator-shared';
 
 /**
  * v5.12 操作者近况：她站在操作者这一层，能看到所有助手的最近会话。
  *
  * 只做概况：助手名 + 会话标题 + 相对时间 + 摘要（或最近一条用户消息）。
- * 不读整段对话，不调用模型；任何异常返回 null，不阻断对话装配。
+ * 不读整段对话，不调用模型；任何异常返回空快照，不阻断对话装配。
  */
 
 export interface OperatorOverviewOptions {
@@ -30,47 +30,22 @@ export interface OperatorOverviewOptions {
   settings?: AppSettings;
 }
 
-interface Candidate {
+export interface OperatorOverviewItem {
+  assistantId: string;
+  assistantName: string;
+  conversationId: string;
+  title: string;
   at: string;
-  line: string;
+  detail: string;
+}
+
+export interface OperatorSnapshot {
+  items: OperatorOverviewItem[];
+  /** 渲染后的提示词块；无内容时为 null */
+  overview: string | null;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
-
-function clip(text: string, max: number): string {
-  const value = text.trim();
-  return value.length > max ? `${value.slice(0, max)}…` : value;
-}
-
-/** 摘要正文可能带【对话摘要】等小标题，取第一句纯文本 */
-export function firstSentence(raw: string): string {
-  const cleaned = raw
-    .replace(/【[^】]*】/g, ' ')
-    .replace(/[#*`>]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const cut = cleaned.search(/[。！？\n]/);
-  return cut >= 0 ? cleaned.slice(0, cut) : cleaned;
-}
-
-function relativeLabel(iso: string | null, now: Date): string {
-  if (!iso) return '';
-  const day = localDayOf(iso);
-  if (!day) return '';
-  const diff = daysBetween(day, now);
-  if (diff <= 0) {
-    const ms = now.getTime() - Date.parse(iso);
-    if (Number.isFinite(ms) && ms >= HOUR_MS) {
-      return `${Math.floor(ms / HOUR_MS)} 小时前`;
-    }
-    if (Number.isFinite(ms) && ms > 0) {
-      return `${Math.max(1, Math.floor(ms / 60_000))} 分钟前`;
-    }
-    return '刚刚';
-  }
-  if (diff === 1) return '昨天';
-  return `${diff} 天前`;
-}
 
 /** 最近一条用户消息（没有摘要时的兜底） */
 function latestUserMessage(db: DatabaseInstance, conversationId: string): string | null {
@@ -85,14 +60,14 @@ function latestUserMessage(db: DatabaseInstance, conversationId: string): string
   return content ? clip(firstSentence(content), OPERATOR_OVERVIEW_ITEM_MAX_CHARS) : null;
 }
 
-/** 生成【操作者的近况】块；关闭、无其他会话或全部无内容时返回 null */
-export function buildOperatorOverview(
+/** 采集跨助手最近会话；关闭或无内容时 items 为空 */
+export function buildOperatorSnapshot(
   deps: ServiceDeps,
   options: OperatorOverviewOptions = {},
-): string | null {
+): OperatorSnapshot {
   try {
     const settings = options.settings ?? createSettingsService(deps).get();
-    if (settings.selfMemoryEnabled === false) return null;
+    if (settings.selfMemoryEnabled === false) return { items: [], overview: null };
 
     const now = options.now ?? new Date();
     const limit = Math.min(
@@ -106,7 +81,7 @@ export function buildOperatorOverview(
         .map((assistant) => [assistant.id, assistant.name] as const),
     );
     const conversations = createConversationRepository(deps.db).list(undefined, limit + 1);
-    const candidates: Candidate[] = [];
+    const items: OperatorOverviewItem[] = [];
 
     for (const conversation of conversations) {
       if (conversation.id === options.conversationId) continue;
@@ -117,33 +92,47 @@ export function buildOperatorOverview(
           ? clip(firstSentence(conversation.summary), OPERATOR_OVERVIEW_ITEM_MAX_CHARS)
           : latestUserMessage(deps.db, conversation.id)) ?? '';
       if (!detail) continue;
-      const name = assistantNames.get(conversation.assistantId) ?? '助手';
-      const time = relativeLabel(at, now);
-      const title = clip(conversation.title || '未命名会话', 18);
-      candidates.push({
+      items.push({
+        assistantId: conversation.assistantId,
+        assistantName: assistantNames.get(conversation.assistantId) ?? '助手',
+        conversationId: conversation.id,
+        title: clip(conversation.title || '未命名会话', 18),
         at,
-        line: `- ${name} · 「${title}」${time ? ` · ${time}` : ''}：${detail}`,
+        detail,
       });
-      if (candidates.length >= limit) break;
+      if (items.length >= limit) break;
     }
 
-    if (candidates.length === 0) return null;
-
-    const header = '【操作者的近况】以下是你了解到的全局动态，不必复述，只在自然时用。';
-    const lines = [header];
-    let used = header.length;
-    for (const candidate of candidates) {
-      if (used + candidate.line.length + 1 > OPERATOR_OVERVIEW_MAX_CHARS) break;
-      lines.push(candidate.line);
-      used += candidate.line.length + 1;
-    }
-    return lines.length > 1 ? lines.join('\n') : null;
+    return { items, overview: renderOverview(items, now) };
   } catch (error) {
     console.warn(
       `[wbfm] 操作者近况生成失败，本轮不注入：${
         error instanceof Error ? error.message : String(error)
       }`,
     );
-    return null;
+    return { items: [], overview: null };
   }
+}
+
+function renderOverview(items: OperatorOverviewItem[], now: Date): string | null {
+  if (items.length === 0) return null;
+  const header = '【操作者的近况】以下是你了解到的全局动态，不必复述，只在自然时用。';
+  const lines = [header];
+  let used = header.length;
+  for (const item of items) {
+    const time = relativeLabel(item.at, now);
+    const line = `- ${item.assistantName} · 「${item.title}」${time ? ` · ${time}` : ''}：${item.detail}`;
+    if (used + line.length + 1 > OPERATOR_OVERVIEW_MAX_CHARS) break;
+    lines.push(line);
+    used += line.length + 1;
+  }
+  return lines.length > 1 ? lines.join('\n') : null;
+}
+
+/** 生成【操作者的近况】块；关闭、无其他会话或全部无内容时返回 null */
+export function buildOperatorOverview(
+  deps: ServiceDeps,
+  options: OperatorOverviewOptions = {},
+): string | null {
+  return buildOperatorSnapshot(deps, options).overview;
 }
