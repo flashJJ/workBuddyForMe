@@ -23,12 +23,43 @@ const splitList = (value: string): string[] =>
 
 const joinList = (value: string[]): string => value.join('\n');
 
+/** 客户端预检：只接受本应用导出格式，并给出摘要供确认 */
+function summarizeImport(raw: unknown): {
+  source: string;
+  memories: number;
+  desires: number;
+  strategies: number;
+} | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const data = raw as {
+    format?: unknown;
+    version?: unknown;
+    self?: { selfKey?: unknown; displayName?: unknown };
+    memories?: unknown;
+    desires?: unknown;
+    strategies?: unknown;
+  };
+  if (data.format !== 'wbfm-self-export' || data.version !== 1) return null;
+  if (typeof data.self?.selfKey !== 'string' || !data.self.selfKey.trim()) return null;
+  const count = (value: unknown) => (Array.isArray(value) ? value.length : 0);
+  return {
+    source:
+      typeof data.self.displayName === 'string' && data.self.displayName.trim()
+        ? data.self.displayName.trim()
+        : data.self.selfKey,
+    memories: count(data.memories),
+    desires: count(data.desires),
+    strategies: count(data.strategies),
+  };
+}
+
 /** 自我档案：名字、自称、来历与四组清单；首次进入自动触发一次「觉醒」 */
 export function SelfProfileCard({ profile, enabled }: Props) {
   const { t } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
-  const { updateProfile, awaken } = useSelfMutations();
+  const { updateProfile, awaken, importSelf } = useSelfMutations();
+  const fileRef = React.useRef<HTMLInputElement>(null);
   const [displayName, setDisplayName] = React.useState(profile.displayName);
   const [selfReference, setSelfReference] = React.useState(profile.selfReference ?? '');
   const [origin, setOrigin] = React.useState(profile.origin ?? '');
@@ -69,6 +100,39 @@ export function SelfProfileCard({ profile, enabled }: Props) {
       toast.success(t('self.profile.saved'));
     } catch {
       toast.error(t('self.profile.saveFailed'));
+    }
+  };
+
+  const importFile = async (file: File) => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await file.text()) as unknown;
+    } catch {
+      toast.error(t('self.import.invalid'));
+      return;
+    }
+    const summary = summarizeImport(parsed);
+    if (!summary) {
+      toast.error(t('self.import.invalid'));
+      return;
+    }
+    const ok = await confirm({
+      title: t('self.import.title'),
+      description: t('self.import.summary', summary),
+      confirmText: t('self.import.confirm'),
+    });
+    if (!ok) return;
+    try {
+      const { result } = await importSelf.mutateAsync(parsed);
+      toast.success(
+        t('self.import.done', {
+          memories: result.imported.memories,
+          desires: result.imported.desires,
+          strategies: result.imported.strategies,
+        }),
+      );
+    } catch {
+      toast.error(t('self.import.failed'));
     }
   };
 
@@ -200,6 +264,28 @@ export function SelfProfileCard({ profile, enabled }: Props) {
         >
           {paused ? t('self.profile.resume') : t('self.profile.pause')}
         </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          data-testid="self-import"
+          disabled={importSelf.isPending}
+          onClick={() => fileRef.current?.click()}
+        >
+          {t('self.import.button')}
+        </Button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          data-testid="self-import-file"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void importFile(file);
+          }}
+        />
         {awaken.isError && <span className="text-xs text-destructive">{t('self.profile.awakenFailed')}</span>}
       </div>
     </div>

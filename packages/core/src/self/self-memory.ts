@@ -14,27 +14,35 @@ export interface ListSelfMemoriesOptions {
   status?: SelfMemoryStatus;
   kind?: SelfMemoryKind;
   limit?: number;
+  /** v5.9：关键词搜索（内容 LIKE） */
+  search?: string;
+  /** v5.9：排序，默认最近 */
+  sort?: 'recent' | 'importance';
+  /** v5.9：偏移分页 */
+  offset?: number;
 }
 
 export interface ListSelfMemoriesResult {
   memories: SelfMemory[];
   total: number;
+  nextOffset: number | null;
 }
 
-/** 列表：`total` 为过滤后的总量（仓储最多取 200 条），`memories` 按 limit 截断 */
+/** 列表：`total` 为过滤后的总量；分页统一用 offset，返回下一页偏移 */
 export function listSelfMemories(
   deps: ServiceDeps,
   options: ListSelfMemoriesOptions = {},
 ): ListSelfMemoriesResult {
   const selfKey = options.selfKey ?? resolveSelfKey(deps);
   const repo = createSelfRepository(deps.db);
-  const all = repo.memories.list(selfKey, {
+  return repo.memories.listPage(selfKey, {
     status: options.status,
     kind: options.kind,
-    limit: 200,
+    search: options.search,
+    sort: options.sort,
+    limit: options.limit ?? 50,
+    offset: options.offset ?? 0,
   });
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
-  return { memories: all.slice(0, limit), total: all.length };
 }
 
 export type SelfMemoryAction = 'confirm' | 'archive' | 'promote';

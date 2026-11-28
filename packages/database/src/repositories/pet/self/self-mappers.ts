@@ -180,6 +180,8 @@ export interface SelfStrategyRow {
   status: string;
   last_used_at: string | null;
   last_outcome_at: string | null;
+  locked?: number | null;
+  edited_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -197,6 +199,8 @@ export function mapSelfStrategy(row: SelfStrategyRow): SelfStrategy {
     status: row.status as SelfStrategy['status'],
     lastUsedAt: row.last_used_at,
     lastOutcomeAt: row.last_outcome_at,
+    locked: row.locked === 1,
+    editedAt: row.edited_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

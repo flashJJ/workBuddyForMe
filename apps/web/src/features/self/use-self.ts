@@ -6,6 +6,7 @@ import type {
   SelfDesireKind,
   SelfDesireStatus,
   SelfEvent,
+  SelfImportResult,
   SelfMemory,
   SelfMemoryKind,
   SelfMemoryStatus,
@@ -43,20 +44,27 @@ export type SelfMemoryFilter = {
   status?: SelfMemoryStatus | '';
   kind?: SelfMemoryKind | '';
   limit?: number;
+  search?: string;
+  sort?: 'recent' | 'importance';
+  offset?: number;
 };
 
 function memoryQueryString(filter: SelfMemoryFilter): Record<string, string | number> {
   const params: Record<string, string | number> = {};
   if (filter.status) params.status = filter.status;
   if (filter.kind) params.kind = filter.kind;
+  if (filter.search?.trim()) params.search = filter.search.trim();
+  if (filter.sort) params.sort = filter.sort;
   params.limit = filter.limit ?? 50;
+  if (filter.offset) params.offset = filter.offset;
   return params;
 }
 
-export function useSelfOverview() {
+export function useSelfOverview(options: { enabled?: boolean } = {}) {
   return useVisibleQuery({
     queryKey: QUERY_KEYS.self,
     queryFn: () => apiGet<SelfOverviewData>(API.self),
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -68,7 +76,9 @@ export function useSelfMemories(filter: SelfMemoryFilter = {}) {
   return useVisibleQuery({
     queryKey: QUERY_KEYS.selfMemories(params),
     queryFn: () =>
-      apiGet<{ memories: SelfMemory[]; total: number }>(`${API.selfMemories}?${qs}`),
+      apiGet<{ memories: SelfMemory[]; total: number; nextOffset: number | null }>(
+        `${API.selfMemories}?${qs}`,
+      ),
   });
 }
 
@@ -136,6 +146,11 @@ export function useSelfMutations() {
         ),
       onSuccess: invalidate,
     }),
+    importSelf: useMutation({
+      mutationFn: (payload: unknown) =>
+        apiPost<{ result: SelfImportResult }>(API.selfImport, payload),
+      onSuccess: invalidate,
+    }),
     awaken: useMutation({
       mutationFn: () =>
         apiPost<{ profile: SelfProfile; created: boolean; say: string | null }>(API.selfAwaken),
@@ -186,6 +201,18 @@ export function useSelfMutations() {
     retireStrategy: useMutation({
       mutationFn: (id: string) =>
         apiPatch<{ strategy: SelfStrategy }>(API.selfStrategy(id), { status: 'retired' }),
+      onSuccess: invalidate,
+    }),
+    updateStrategy: useMutation({
+      mutationFn: ({
+        id,
+        ...body
+      }: {
+        id: string;
+        statement?: string;
+        locked?: boolean;
+        status?: 'active' | 'retired';
+      }) => apiPatch<{ strategy: SelfStrategy }>(API.selfStrategy(id), body),
       onSuccess: invalidate,
     }),
   };

@@ -3,6 +3,9 @@
 import * as React from 'react';
 import { useHandsfreeVoice, useVoicePlayback, useVoiceSettings } from '@/features/voice/runtime';
 import type { VoiceAudioFrame } from '@/features/voice/runtime';
+import { useSettings } from '@/lib/hooks/provider';
+import { useSelfOverview } from '@/features/self';
+import type { NotifyPayload, WbfmNotifyBridge } from '@wbfm/shared/notify';
 import { useProactiveChat, type ProactiveBubble } from './use-proactive-chat';
 import { useChatSession, type ChatSession } from './use-chat-session';
 import { useChatPetRelay } from '@/features/pet/bridge';
@@ -41,6 +44,20 @@ export function useChatVoiceCompanion({
 }: CompanionArgs): VoiceCompanion {
   const { settings: voiceSettings, modelStatus: voiceModelStatus, update: updateVoiceSettings } =
     useVoiceSettings();
+  // v5.9：主动发起接系统通知（默认关闭；跟随 selfInitiativeEnabled）
+  const { data: appSettings } = useSettings();
+  const notifyEnabled = appSettings?.selfInitiativeEnabled === true;
+  const { data: selfOverview } = useSelfOverview({ enabled: notifyEnabled });
+  const notifyBridge = React.useMemo<WbfmNotifyBridge | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return (window as { wbfm?: { notify?: WbfmNotifyBridge } }).wbfm?.notify ?? null;
+  }, []);
+  const notify = React.useCallback(
+    (payload: NotifyPayload) => {
+      void notifyBridge?.show(payload)?.catch?.(() => {});
+    },
+    [notifyBridge],
+  );
   const playback = useVoicePlayback();
   const [ttsEnabled, setTtsEnabled] = React.useState(false);
   React.useEffect(() => {
@@ -103,6 +120,9 @@ export function useChatVoiceCompanion({
     speaking: handsfree.voiceState === 'speaking',
     onAudio: voiceBridge.onAudio,
     onCancelPlayback: voiceBridge.cancelPlayback,
+    notifyEnabled: notifyEnabled && Boolean(notifyBridge),
+    notifyTitle: selfOverview?.profile.displayName ?? '她',
+    onNotify: notify,
   });
 
   const { petOpen, onAudioFrame: relayPetAudio } = useChatPetRelay({

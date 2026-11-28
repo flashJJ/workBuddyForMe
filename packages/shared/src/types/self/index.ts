@@ -25,7 +25,7 @@ export type SelfMemoryKind = (typeof SELF_MEMORY_KINDS)[number];
 export const SELF_MEMORY_STATUSES = ['candidate', 'active', 'archived', 'superseded'] as const;
 export type SelfMemoryStatus = (typeof SELF_MEMORY_STATUSES)[number];
 
-export const SELF_MEMORY_SOURCES = ['extract', 'reflect', 'manual'] as const;
+export const SELF_MEMORY_SOURCES = ['extract', 'reflect', 'relation', 'manual'] as const;
 export type SelfMemorySource = (typeof SELF_MEMORY_SOURCES)[number];
 
 /** 自我档案状态：active=启用；paused=暂停（不注入、不抽取、不发起）；archived=归档 */
@@ -66,6 +66,7 @@ export const SELF_EVENT_ACTIONS = [
   'profile.reset',
   'memory.extract',
   'memory.extract_failed',
+  'memory.relation',
   'memory.confirm',
   'memory.archive',
   'memory.delete',
@@ -176,6 +177,10 @@ export interface SelfStrategy extends Timestamped {
   status: SelfStrategyStatus;
   lastUsedAt: string | null;
   lastOutcomeAt: string | null;
+  /** 用户编辑过文案：反思 hints 不再覆盖 statement */
+  locked: boolean;
+  /** 最后一次用户编辑时间 */
+  editedAt: string | null;
 }
 
 /** 审计事件 */
@@ -188,4 +193,28 @@ export interface SelfEvent {
   targetId: string | null;
   summary: string | null;
   createdAt: string;
+}
+
+/** v5.9 导入：请求体即导出文件（反思/审计接受但忽略） */
+export interface SelfImportPayload {
+  format: 'wbfm-self-export';
+  version: 1;
+  exportedAt?: string;
+  self: {
+    selfKey: string;
+    displayName?: string;
+    profile?: Partial<SelfProfile> | null;
+  };
+  memories?: SelfMemory[];
+  desires?: SelfDesire[];
+  strategies?: SelfStrategy[];
+  reflections?: unknown[];
+  events?: unknown[];
+}
+
+export interface SelfImportResult {
+  sourceSelfKey: string;
+  imported: { memories: number; desires: number; strategies: number };
+  skipped: { memories: number; desires: number; strategies: number };
+  profileUpdated: boolean;
 }

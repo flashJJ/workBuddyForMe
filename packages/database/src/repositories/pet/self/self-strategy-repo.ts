@@ -23,6 +23,8 @@ export interface SelfStrategyUpdateFields {
   status?: SelfStrategyStatus;
   lastUsedAt?: string | null;
   lastOutcomeAt?: string | null;
+  locked?: boolean;
+  editedAt?: string | null;
 }
 
 /** v5.8 自学习策略仓储：置信度更新由 core 纯函数计算，这里只负责落库。 */
@@ -33,11 +35,15 @@ export function createSelfStrategyRepository(db: DatabaseInstance) {
       db.prepare(
         `INSERT INTO avatar_self_strategies
            (self_key, domain, key, statement, confidence, trials, successes, status,
-            last_used_at, last_outcome_at, created_at, updated_at)
+            last_used_at, last_outcome_at, locked, edited_at, created_at, updated_at)
          VALUES (@selfKey, @domain, @key, @statement, @confidence, 0, 0, 'active',
-            NULL, NULL, @ts, @ts)
+            NULL, NULL, 0, NULL, @ts, @ts)
          ON CONFLICT(self_key, domain, key) DO UPDATE SET
-           statement = excluded.statement,
+           -- v5.9：用户编辑（locked=1）后不再覆盖文案，置信度仍可更新
+           statement = CASE
+             WHEN avatar_self_strategies.locked = 1 THEN avatar_self_strategies.statement
+             ELSE excluded.statement
+           END,
            updated_at = excluded.updated_at`,
       ).run({
         selfKey: fields.selfKey,
@@ -92,12 +98,16 @@ export function createSelfStrategyRepository(db: DatabaseInstance) {
         status: 'status',
         lastUsedAt: 'last_used_at',
         lastOutcomeAt: 'last_outcome_at',
+        locked: 'locked',
+        editedAt: 'edited_at',
       };
       const entries = Object.entries(fields).filter(([, value]) => value !== undefined);
       if (entries.length === 0) return this.findById(id);
       const assignments = entries.map(([key]) => `${columnMap[key as keyof SelfStrategyUpdateFields]} = @${key}`);
       const payload: Record<string, unknown> = { id: Number(id), updatedAt: nowIso() };
-      for (const [key, value] of entries) payload[key] = value;
+      for (const [key, value] of entries) {
+        payload[key] = key === 'locked' ? (value ? 1 : 0) : value;
+      }
       db.prepare(
         `UPDATE avatar_self_strategies SET ${assignments.join(', ')}, updated_at = @updatedAt
            WHERE id = @id`,

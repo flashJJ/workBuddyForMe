@@ -38,7 +38,10 @@ export const selfMemoryQuerySchema = z.object({
   selfKey,
   status: z.enum(SELF_MEMORY_STATUSES).optional(),
   kind: z.enum(SELF_MEMORY_KINDS).optional(),
+  search: z.string().trim().max(80).optional(),
+  sort: z.enum(['recent', 'importance']).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });
 
 export const selfMemoryActionSchema = z.object({
@@ -81,10 +84,18 @@ export const selfStrategyQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 
-export const selfStrategyPatchSchema = z.object({
-  selfKey,
-  status: z.literal('retired'),
-});
+export const selfStrategyPatchSchema = z
+  .object({
+    selfKey,
+    status: z.enum(['active', 'retired']).optional(),
+    statement: z.string().trim().min(1).max(60).optional(),
+    locked: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.status !== undefined || value.statement !== undefined || value.locked !== undefined,
+    { message: '至少提供 status、statement 或 locked 之一' },
+  );
 
 export const selfExportQuerySchema = z.object({
   selfKey,
