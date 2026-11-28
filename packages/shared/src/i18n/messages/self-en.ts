@@ -207,6 +207,12 @@ export const enSelf = {
     loadMore: 'Load more',
     kinds: { profile: 'First meeting', milestone: 'Milestone', memory: 'Memory', date: 'Date' },
   },
+  operator: {
+    title: 'What she has noticed',
+    description: 'She sits at your level and sees recent conversations across all assistants (titles and summaries only).',
+    empty: 'No other conversations recently.',
+    item: '"{title}": {detail}',
+  },
   audit: {
     title: 'Recent activity',
     empty: 'No records yet.',

@@ -78,6 +78,8 @@ export function buildSystemPrompt(
   if (options.selfBlock?.trim()) parts.push(options.selfBlock.trim());
   // v5.12：操作者近况（跨助手最近会话）紧跟她的自我，让她先有全局视野
   if (options.operatorBlock?.trim()) parts.push(options.operatorBlock.trim());
+  // v5.12：按当前消息检索到的旧对话片段，放在近况之后
+  if (options.operatorSearchBlock?.trim()) parts.push(options.operatorSearchBlock.trim());
   // v4.11：高置信意图的行为倾向（只加引导，不删工具/检索）
   if (options.intentHintBlock?.trim()) parts.push(options.intentHintBlock.trim());
   // v2.0 M2：共同经历软引用（主动搭话；无把握不提的纪律在区块文案内约束）
@@ -174,6 +176,7 @@ export function buildChatMessages(
     globalAppendPrompt: budget.globalAppendPrompt ?? null,
     selfBlock: budget.selfBlock ?? null,
     operatorBlock: budget.operatorBlock ?? null,
+    operatorSearchBlock: budget.operatorSearchBlock ?? null,
     intentHintBlock: budget.intentHintBlock ?? null,
     cardNickname: budget.cardNickname ?? null,
     constraintBlock: constraintBlock || null,

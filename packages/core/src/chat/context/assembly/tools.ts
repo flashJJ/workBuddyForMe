@@ -41,6 +41,8 @@ export interface AssembleTurnMessagesParams {
   selfBlock: string | null;
   /** v5.12：操作者近况块 */
   operatorBlock: string | null;
+  /** v5.12：跨会话相关片段 */
+  operatorSearchBlock: string | null;
   cardNickname: string | null;
 }
 
@@ -81,6 +83,7 @@ export function assembleTurnMessages(
       globalAppendPrompt: params.globalAppendPrompt,
       selfBlock: params.selfBlock,
       operatorBlock: params.operatorBlock,
+      operatorSearchBlock: params.operatorSearchBlock,
       cardNickname: params.cardNickname,
       plan: params.plan,
     });
