@@ -1,5 +1,4 @@
 import {
-  createAssistantRepository,
   createConversationRepository,
   createRelationshipMilestoneRepository,
   createSelfRepository,
@@ -8,6 +7,7 @@ import { SELF_TIME_BLOCK_MAX_CHARS, SELF_TIME_UPCOMING_DAYS } from '@wbfm/shared
 import type { SelfProfile } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { listSelfDateViews } from './self-date';
+import { resolveSelfAssistant } from './self-assistant';
 import {
   daysBetween,
   formatLocalDateLabel,
@@ -36,8 +36,7 @@ export function resolveCompanionStartIso(
   selfKey: string,
   profile: SelfProfile | null,
 ): string | null {
-  const assistants = createAssistantRepository(deps.db).list();
-  const assistant = assistants.find((item) => item.memoryEnabled) ?? assistants[0];
+  const assistant = resolveSelfAssistant(deps);
   if (assistant) {
     const milestones = createRelationshipMilestoneRepository(deps.db).findByAssistant(assistant.id);
     const dayOne = milestones.find((item) => item.milestoneKey === 'day_1');
@@ -61,7 +60,11 @@ export function describeLastChat(
   now: Date,
 ): string | null {
   if (!conversationId) return null;
-  const latest = createConversationRepository(deps.db).latestMessageAtExcept(conversationId);
+  const assistant = resolveSelfAssistant(deps);
+  const latest = createConversationRepository(deps.db).latestMessageAtExcept(
+    conversationId,
+    assistant?.id,
+  );
   const day = localDayOf(latest);
   if (!day) return null;
   const diff = daysBetween(day, now);

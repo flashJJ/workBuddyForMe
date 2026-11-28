@@ -176,12 +176,20 @@ describe('v5.8 心愿驱动主动发起', () => {
       day: 28,
       leadDays: 0,
     });
-    const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    const first = claimSelfInitiative(deps, {
+      selfKey: KEY,
+      now: NOW,
+      channel: 'notification',
+    });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
     expect(first.source).toBe('date');
     expect(first.source === 'date' ? first.date.id : '').toBe(date.id);
     expect(first.prompt).toContain('今天是');
+    const remind = repo.events
+      .list(KEY, 50)
+      .find((event) => event.action === 'date.remind');
+    expect(remind?.summary).toContain('通知');
 
     expect(repo.dates.findById(date.id)?.lastAnnouncedOn).toBe('2026-11-28');
 
@@ -224,7 +232,11 @@ describe('v5.8 心愿驱动主动发起', () => {
       createdAt: new Date(2026, 10, 29, 10).toISOString(),
     });
 
-    const first = claimSelfInitiative(deps, { selfKey: KEY, now: monday });
+    const first = claimSelfInitiative(deps, {
+      selfKey: KEY,
+      now: monday,
+      channel: 'bubble',
+    });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
     expect(first.source).toBe('review');
@@ -233,6 +245,7 @@ describe('v5.8 心愿驱动主动发起', () => {
       .list(KEY, 50)
       .find((event) => event.action === 'review.remind');
     expect(remind?.summary).toContain('2026-11-30');
+    expect(remind?.summary).toContain('气泡');
 
     expect(claimSelfInitiative(deps, { selfKey: KEY, now: monday })).toEqual({
       ok: false,

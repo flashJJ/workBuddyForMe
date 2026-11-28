@@ -1,5 +1,4 @@
 import {
-  createAssistantRepository,
   createConversationRepository,
   createRelationshipMilestoneRepository,
   createSelfRepository,
@@ -10,6 +9,7 @@ import type { ServiceDeps } from '../../services/base/deps';
 import { listSelfDateViews } from './self-date';
 import { formatLocalDay, makeLocalDate } from './self-date-math';
 import { daysTogether, resolveCompanionStartIso } from './self-time';
+import { resolveSelfAssistant } from './self-assistant';
 
 /**
  * v5.10 每周回顾与面板时间信息：全部本地统计，不调用模型。
@@ -32,12 +32,6 @@ export interface SelfTemporalOptions {
 
 function reviewStartIso(now: Date): string {
   return new Date(now.getTime() - SELF_REVIEW_WINDOW_DAYS * DAY_MS).toISOString();
-}
-
-/** 关系里程碑归属的助手：与关系写入同口径（优先开启记忆的助手） */
-export function resolveSelfAssistant(deps: ServiceDeps) {
-  const assistants = createAssistantRepository(deps.db).list();
-  return assistants.find((item) => item.memoryEnabled) ?? assistants[0] ?? null;
 }
 
 export function buildWeeklyReview(
@@ -77,9 +71,13 @@ export function buildSelfTemporal(
     listSelfDateViews(deps, { selfKey: options.selfKey, now }).find(
       (date) => date.daysUntil !== null && date.daysUntil <= REVIEW_UPCOMING_DAYS,
     ) ?? null;
+  const assistant = resolveSelfAssistant(deps);
   return {
     daysTogether: daysTogether(start, now),
-    lastChatAt: createConversationRepository(deps.db).latestMessageAtExcept(null),
+    lastChatAt: createConversationRepository(deps.db).latestMessageAtExcept(
+      null,
+      assistant?.id,
+    ),
     nextDate,
     weekly: buildWeeklyReview(deps, { selfKey: options.selfKey, now }),
   };

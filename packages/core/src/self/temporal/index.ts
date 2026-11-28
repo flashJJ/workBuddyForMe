@@ -2,6 +2,7 @@
 export * from './self-date-math';
 export * from './self-date-occurrence';
 export * from './self-date';
+export * from './self-assistant';
 export * from './self-time';
 export * from './self-milestone-labels';
 export * from './self-timeline';

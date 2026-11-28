@@ -53,6 +53,17 @@ describe('v5.10 时间感', () => {
     repo.touch(current.id, new Date(2026, 10, 28, 10).toISOString());
     repo.touch(other.id, new Date(2026, 10, 26, 20).toISOString());
 
+    db.prepare(
+      `INSERT INTO assistants
+         (id, name, system_prompt, temperature, top_p, max_tokens, model_id,
+          knowledge_base_id, enabled_tools, retrieve_always, is_builtin, sort_order,
+          created_at, updated_at)
+       VALUES ('a-other', '另一个助手', '', 0.7, 1, NULL, NULL, NULL, '[]', 0, 0, 99,
+               '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    ).run();
+    const unrelated = repo.create({ assistantId: 'a-other', title: '其他助手' });
+    repo.touch(unrelated.id, new Date(2026, 10, 28, 11).toISOString());
+
     const line = buildTimeLines(deps, {
       selfKey: KEY,
       now: NOW,

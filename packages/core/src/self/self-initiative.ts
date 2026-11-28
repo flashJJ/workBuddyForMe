@@ -218,7 +218,7 @@ export function claimSelfInitiative(
   const dayStart = startOfLocalDayIso(now);
 
   // v5.10：纪念日独立日额度，不占心愿额度/间隔/忽略冷却
-  const dateClaim = claimDateReminder(deps, { selfKey, now });
+  const dateClaim = claimDateReminder(deps, { selfKey, now, channel: options.channel });
   if (dateClaim) return { ok: true, ...dateClaim };
 
   if (outcome.cooldownUntil && now < outcome.cooldownUntil) {
@@ -238,7 +238,7 @@ export function claimSelfInitiative(
   }
 
   // v5.10：周一回顾，占心愿日额度与间隔
-  const reviewClaim = claimWeeklyReview(deps, { selfKey, now });
+  const reviewClaim = claimWeeklyReview(deps, { selfKey, now, channel: options.channel });
   if (reviewClaim) return { ok: true, ...reviewClaim };
 
   repo.desires.expireOverdue(selfKey, now.toISOString());

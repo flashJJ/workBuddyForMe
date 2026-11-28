@@ -143,6 +143,7 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
     const user = userEvent.setup();
     renderWithProviders(<SelfPanel />);
     const card = await screen.findByTestId('self-date-list');
+    expect(card.textContent).toContain('主动发起');
     await user.type(withinCard(card, '例如：她的生日'), '看雪');
     fireEvent.change(withinCard(card, '月'), { target: { value: '12' } });
     fireEvent.change(withinCard(card, '日'), { target: { value: '1' } });

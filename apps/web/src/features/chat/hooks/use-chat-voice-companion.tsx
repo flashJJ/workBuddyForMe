@@ -121,6 +121,7 @@ export function useChatVoiceCompanion({
     onAudio: voiceBridge.onAudio,
     onCancelPlayback: voiceBridge.cancelPlayback,
     notifyEnabled: notifyEnabled && Boolean(notifyBridge),
+    quiet,
     notifyTitle: selfOverview?.profile.displayName ?? '她',
     onNotify: notify,
   });

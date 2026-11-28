@@ -194,6 +194,8 @@ export const enSelf = {
     when: '{month}/{day}',
     invalid: 'Invalid date. Check the month, day and title.',
     failed: 'Save failed, please try again',
+    reminderOff:
+      'Dates are saved; reminders start after you enable "Self memory" and "Proactive reach-out".',
     kinds: { birthday: 'Birthday', anniversary: 'Anniversary', custom: 'Custom' },
   },
   timeline: {
@@ -221,10 +223,11 @@ export const enSelf = {
   },
   danger: {
     title: 'Danger zone',
-    hint: 'Reset archives all self memories, expires desires and retires strategies; audit stays.',
+    hint: 'Reset archives all self memories, expires desires and retires strategies; audit stays. Dates you saved for her are kept.',
     reset: 'Reset her self',
     resetTitle: 'Reset her self?',
-    resetConfirm: 'Memories are archived, desires expired, narrative cleared; the profile stays.',
+    resetConfirm:
+      'Memories are archived, desires expired, narrative cleared; the profile and saved dates stay.',
     resetDone: 'Reset: {memories} memories archived, {desires} desires expired',
     exportJson: 'Export JSON',
     exportMd: 'Export Markdown',
