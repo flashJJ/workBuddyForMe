@@ -4,7 +4,7 @@ import type { SelfDateKind, SelfDateView } from '@wbfm/shared/types';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 const KINDS: SelfDateKind[] = ['birthday', 'anniversary', 'custom'];
-const LEAD_OPTIONS = [0, 1, 2, 3, 5, 7];
+const LEAD_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export interface DateDraft {
   kind: SelfDateKind;
@@ -56,14 +56,19 @@ export function toDateBody(draft: DateDraft): SelfDateBody {
 }
 
 export function isValidDateBody(body: SelfDateBody): boolean {
+  const maxYear = new Date().getFullYear() + 1;
   return (
-    Boolean(body.title) &&
+    Boolean(body.title.trim()) &&
     Number.isInteger(body.month) &&
     body.month >= 1 &&
     body.month <= 12 &&
     Number.isInteger(body.day) &&
     body.day >= 1 &&
-    body.day <= 31
+    body.day <= 31 &&
+    Number.isInteger(body.leadDays) &&
+    body.leadDays >= 0 &&
+    body.leadDays <= 7 &&
+    (body.year === null || (Number.isInteger(body.year) && body.year >= 1900 && body.year <= maxYear))
   );
 }
 
