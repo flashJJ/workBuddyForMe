@@ -147,6 +147,16 @@
 | B-84 | P2 | 回滚 API | 冲突时先写一半再报错，状态不可预期 | 缺少执行前预览 | 非 dry-run 先跑预览，冲突返回 409 + 预览 details | `route.test.ts` | `9a818b4e` |
 | B-85 | P3 | 质量门禁 | 状态机与文件安全只有主线用例 | 缺少随机序列与跨层自测 | 1000 步固定种子属性测试 + selftest 5 场景 | `compensation-service.property.test.ts`、`selftest-scenarios.test.ts` | 本批 |
 
+## 十二、v5.10 自我时间与测试子系统
+
+| ID | 级别 | 领域 | 现象 | 根因 | 修复 | 回归 | 提交 |
+|---|---|---|---|---|---|---|---|
+| B-86 | P2 | 自我时间线 | 东八区凌晨创建的条目在时间线上显示为前一天 | 数据库存 ISO UTC，UI 直接 `iso.slice(0, 10)` 截断，没有回到本地日 | 抽出 `localDayLabel`，按本地年月日格式化 | `self-panel-v510.test.tsx`（面板）+ 人工本地日期核对 | 本批 |
+| B-87 | P3 | 周回顾 | 纪念日就是今天时，卡片显示「还有 0 天」 | 文案只覆盖「还有 N 天」，没有 0 天分支 | 增加 `nextToday` 文案与分支 | `self-panel-v510.test.tsx` | 本批 |
+| B-88 | P2 | 纪念日表单 | 导入的纪念日 `leadDays=4/6` 在编辑时下拉没有对应项，保存会被静默改成 0 | 下拉选项写死为 0/1/2/3/5/7，未覆盖 0–7 全量 | 选项改为 0–7；预检补齐年份与提前天数范围 | `self-date-form.test.ts` | 本批 |
+| B-89 | P2 | 主动发起 | 审计事件超过 200 条后，纪念日额度与周回顾去重会误判为已用 | 额度/去重从最近 200 条审计列表里过滤，窗口会漏事件 | 新增 `countSince` / `latestSince`，按动作与时间窗直查 | `self-date-repo.test.ts`、`selftest-temporal.test.ts` | 本批 |
+| B-90 | P2 | 主动发起预检 | `canInitiate` 在没有纪念日时也返回可用，面板/测试与实际领取结果不一致 | 预检只判断「当天还有日期额度」，没有判断「是否真有日期命中」 | 预检同时要求 `findDueSelfDate` 命中；日期分支独立额度保持不变 | `self-initiative.test.ts` | 本批 |
+
 ## 排查方法
 
 - **CI 侧**：从失败步骤日志与 Playwright 归档（`playwright-artifacts` 的 `error-context.md`）反推真实断言与页面快照。
