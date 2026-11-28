@@ -96,3 +96,10 @@ export const SELF_TIMELINE_MEMORY_SCAN = 200;
 /** v5.10 每周回顾：统计窗口与每周上限 */
 export const SELF_REVIEW_WINDOW_DAYS = 7;
 export const SELF_REVIEW_WEEKLY_MAX = 1;
+
+/** v5.12 操作者近况：最多列出的会话数、整块字符上限、单条摘要字符上限 */
+export const OPERATOR_OVERVIEW_MAX_ITEMS = 5;
+export const OPERATOR_OVERVIEW_MAX_CHARS = 300;
+export const OPERATOR_OVERVIEW_ITEM_MAX_CHARS = 48;
+/** 近况只回看最近多少天内有消息的会话 */
+export const OPERATOR_OVERVIEW_WINDOW_DAYS = 30;
