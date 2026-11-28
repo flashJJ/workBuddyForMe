@@ -218,9 +218,9 @@ export async function* prepareTurnContext(
     card: blocks.card,
     globalAppendPrompt,
     selfBlock: blocks.selfBlock,
+    operatorBlock: blocks.operatorBlock,
     cardNickname: blocks.cardNickname,
-  });
-  const { outgoing, budgetStats } = assembled;
+  });  const { outgoing, budgetStats } = assembled;
   if (budgetStats) {
     await recordBudgetSpan(budgetStats, traceParent);
     // v4.8：本地上下文快照（只存 token 统计，不存正文）
