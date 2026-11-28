@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "note": "自学习策略公式基线：confidence' = clamp(0.05, 0.95, confidence + 0.2 * (outcome - confidence))",
+  "alpha": 0.2,
+  "bounds": { "min": 0.05, "max": 0.95 },
+  "cases": [
+    { "id": "success-from-neutral", "confidence": 0.5, "success": true, "expected": 0.6 },
+    { "id": "failure-from-neutral", "confidence": 0.5, "success": false, "expected": 0.4 },
+    { "id": "success-near-ceiling", "confidence": 0.94, "success": true, "expected": 0.95 },
+    { "id": "failure-near-floor", "confidence": 0.06, "success": false, "expected": 0.05 },
+    { "id": "success-high", "confidence": 0.8, "success": true, "expected": 0.84 },
+    { "id": "failure-low", "confidence": 0.2, "success": false, "expected": 0.16 }
+  ],
+  "decay": { "rate": 0.9, "cases": [{ "confidence": 0.9, "expected": 0.86 }, { "confidence": 0.1, "expected": 0.14 }] }
+}

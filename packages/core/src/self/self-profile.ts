@@ -77,8 +77,28 @@ export function getSelfProfile(deps: ServiceDeps, selfKey?: string): SelfProfile
   return createSelfRepository(deps.db).profile.find(selfKey ?? resolveSelfKey(deps));
 }
 
-/** 用户编辑：只接受面板字段，列表做长度与条数钳制。 */
-export function updateSelfProfile(
+/** 暂停 / 恢复：暂停后不注入、不抽取、不发起，档案与记忆保留 */
+export function setSelfProfileStatus(
+  deps: ServiceDeps,
+  status: 'active' | 'paused',
+  options: { selfKey?: string } = {},
+): SelfProfile | null {
+  const selfKey = options.selfKey ?? resolveSelfKey(deps);
+  const repo = createSelfRepository(deps.db);
+  const profile = repo.profile.update(selfKey, { status });
+  if (!profile) return null;
+  recordSelfEvent(deps, {
+    selfKey,
+    actor: 'user',
+    action: status === 'paused' ? 'pause' : 'resume',
+    targetKind: 'profile',
+    targetId: profile.id,
+    summary: status === 'paused' ? '用户暂停她的自我' : '用户恢复她的自我',
+  });
+  return profile;
+}
+
+/** 用户编辑：只接受面板字段，列表做长度与条数钳制。 */export function updateSelfProfile(
   deps: ServiceDeps,
   selfKey: string,
   input: SelfProfileUpdateInput,
@@ -117,11 +137,18 @@ export function updateSelfProfile(
   return profile;
 }
 
+export interface ResetSelfResult {
+  profile: SelfProfile;
+  archivedMemories: number;
+  expiredDesires: number;
+  retiredStrategies: number;
+}
+
 /**
  * 重置：归档全部自传体记忆、过期全部心愿、退役全部策略，叙事与来历归零。
  * 档案行保留（selfKey 不变），审计保号。
  */
-export function resetSelfProfile(deps: ServiceDeps, selfKey?: string): SelfProfile | null {
+export function resetSelfProfile(deps: ServiceDeps, selfKey?: string): ResetSelfResult | null {
   const key = selfKey ?? resolveSelfKey(deps);
   const repo = createSelfRepository(deps.db);
   const profile = repo.profile.reset(key);
@@ -137,7 +164,7 @@ export function resetSelfProfile(deps: ServiceDeps, selfKey?: string): SelfProfi
     targetId: profile.id,
     summary: `重置自我：归档 ${archivedMemories} 条记忆、${expiredDesires} 条心愿、${retiredStrategies} 条策略`,
   });
-  return profile;
+  return { profile, archivedMemories, expiredDesires, retiredStrategies };
 }
 
 /** 反思应用时写入叙事；版本号由调用方控制（M4）。 */

@@ -46,6 +46,7 @@ import { SubagentPanel } from '../subagent/subagent-panel';
 import { CapabilityTrustSection } from '../tools/capability-trust-section';
 import { AgentGovernanceSection } from '../tools/agent-governance-section';
 import { BranchLimitsPanel } from '../branch/limits-panel';
+import { SelfPanel } from '@/features/self';
 
 interface PanelRenderOptions {
   autoCreateCard: boolean;
@@ -73,6 +74,7 @@ const PANEL_RENDERERS: Record<SettingsPanelId, PanelRenderer> = {
   relationship: () => <RelationshipPanel />,
   'relationship-report': () => <RelationshipReportPanel />,
   'interaction-graph': () => <InteractionGraphPanel />,
+  self: () => <SelfPanel />,
   events: () => <EventPanel />,
   'script-schedule': () => <ScriptSchedulePanel />,
   reminder: () => <ReminderPanel />,

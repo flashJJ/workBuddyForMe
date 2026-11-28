@@ -72,7 +72,8 @@ export function shouldReflect(
   return { ok: true, selfKey, reason: 'ok', freshMemories };
 }
 
-function resolveReflectTarget(deps: ServiceDeps): ResolvedChatTarget | null {
+/** 反思/觉醒共用的模型目标解析：优先记忆已启用的助手，失败返回 null（调用方降级） */
+export function resolveSelfChatTarget(deps: ServiceDeps): ResolvedChatTarget | null {
   const assistants = createAssistantRepository(deps.db).list();
   const assistant = assistants.find((item) => item.memoryEnabled) ?? assistants[0];
   if (!assistant) return null;
@@ -103,7 +104,7 @@ export async function runSelfReflection(
     const memories = repo.memories.listRecentActive(check.selfKey, 20);
     const desires = repo.desires.list(check.selfKey, { status: 'open', limit: 5 });
     const strategies = repo.strategies.list(check.selfKey, { status: 'active', limit: 8 });
-    const target = resolveReflectTarget(deps);
+    const target = resolveSelfChatTarget(deps);
     if (!target) return null;
     const output = await generateReflection({
       target,
