@@ -39,6 +39,7 @@
   "apps/web/src/features/reports/run-report-page.test.tsx": 1,
   "apps/web/src/features/self/self-panel-v59.test.tsx": 1,
   "apps/web/src/features/self/self-panel.test.tsx": 1,
+  "apps/web/src/features/self/temporal/self-panel-v510.test.tsx": 1,
   "apps/web/src/features/settings/appearance/background-settings-panel.test.tsx": 1,
   "apps/web/src/features/settings/base/settings.test.tsx": 1,
   "apps/web/src/features/settings/events/event-panel.test.tsx": 1,

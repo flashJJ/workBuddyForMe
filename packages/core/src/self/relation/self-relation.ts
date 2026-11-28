@@ -15,6 +15,7 @@ import type { ServiceDeps } from '../../services/base/deps';
 import { createSettingsService } from '../../services/settings/settings-service';
 import { recordSelfEvent } from '../self-audit';
 import { resolveSelfKey } from '../self-key';
+import { SELF_MILESTONE_LABELS } from '../temporal/self-milestone-labels';
 
 /**
  * v5.9 关系/情绪写入自我记忆：
@@ -22,15 +23,6 @@ import { resolveSelfKey } from '../self-key';
  * - 每日最多 1 条，subjectKey 永久去重；
  * - 来源不可识别（未知 key、强度不足）时静默跳过。
  */
-
-const MILESTONE_LABELS: Record<string, string> = {
-  day_1: '我们认识的第一天',
-  day_30: '我们一起走过了三十天',
-  day_100: '我们一起走过了一百天',
-  day_365: '我们一起走过了一年',
-  collab_10: '我们一起完成了十件事',
-  collab_50: '我们一起完成了五十件事',
-};
 
 const EVENT_LABELS: Record<string, string> = {
   praise: '他夸我的那一刻',
@@ -94,7 +86,7 @@ export function runSelfRelationWrite(
     .sort((a, b) => b.achievedAt.localeCompare(a.achievedAt));
   let duplicate = false;
   for (const milestone of milestones) {
-    const label = MILESTONE_LABELS[milestone.milestoneKey];
+    const label = SELF_MILESTONE_LABELS[milestone.milestoneKey];
     if (!label) continue;
     const subjectKey = `relation:milestone:${milestone.milestoneKey}`;
     if (repo.memories.findBySubject(selfKey, subjectKey)) {

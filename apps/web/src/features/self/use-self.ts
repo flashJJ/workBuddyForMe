@@ -13,6 +13,7 @@ import type {
   SelfProfile,
   SelfReflection,
   SelfStrategy,
+  SelfTemporalOverview,
 } from '@wbfm/shared/types';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { apiDelete, apiGet, apiPatch, apiPost, withManagedHeaders } from '@/lib/api/client';
@@ -38,6 +39,8 @@ export interface SelfOverviewData {
     strategies: number;
   };
   settings: SelfOverviewSettings;
+  /** v5.10：相处天数、上次聊天、下一个日子与本周统计 */
+  temporal: SelfTemporalOverview;
 }
 
 export type SelfMemoryFilter = {

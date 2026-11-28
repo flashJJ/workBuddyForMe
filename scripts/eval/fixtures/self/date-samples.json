@@ -1,0 +1,11 @@
+{
+  "note": "v5.10 纪念日基线：月日合法性 + 第 N 个口径",
+  "cases": [
+    { "id": "christmas", "month": 12, "day": 1, "year": 2024, "nowYear": 2026, "expectedValid": true, "expectedOrdinal": 3 },
+    { "id": "leap-day", "month": 2, "day": 29, "year": null, "nowYear": 2026, "expectedValid": true, "expectedOrdinal": null },
+    { "id": "invalid-feb-30", "month": 2, "day": 30, "year": null, "nowYear": 2026, "expectedValid": false, "expectedOrdinal": null },
+    { "id": "invalid-april-31", "month": 4, "day": 31, "year": null, "nowYear": 2026, "expectedValid": false, "expectedOrdinal": null },
+    { "id": "invalid-month", "month": 13, "day": 1, "year": null, "nowYear": 2026, "expectedValid": false, "expectedOrdinal": null },
+    { "id": "first-year", "month": 6, "day": 1, "year": 2026, "nowYear": 2026, "expectedValid": true, "expectedOrdinal": 1 }
+  ]
+}

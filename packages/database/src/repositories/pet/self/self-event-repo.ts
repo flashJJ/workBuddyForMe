@@ -55,6 +55,32 @@ export function createSelfEventRepository(db: DatabaseInstance) {
       return rows.map(mapSelfEvent);
     },
 
+    /** v5.10：按动作与时间窗计数（额度/去重不再依赖最近 200 条） */
+    countSince(selfKey: string, actions: readonly SelfEventAction[], sinceIso: string): number {
+      if (actions.length === 0) return 0;
+      const placeholders = actions.map(() => '?').join(', ');
+      const row = db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM avatar_self_events
+            WHERE self_key = ? AND created_at >= ? AND action IN (${placeholders})`,
+        )
+        .get(selfKey, sinceIso, ...actions) as { n: number };
+      return row.n;
+    },
+
+    /** v5.10：一组动作在时间窗内的最近一条时间 */
+    latestSince(selfKey: string, actions: readonly SelfEventAction[], sinceIso: string): string | null {
+      if (actions.length === 0) return null;
+      const placeholders = actions.map(() => '?').join(', ');
+      const row = db
+        .prepare(
+          `SELECT MAX(created_at) AS at FROM avatar_self_events
+            WHERE self_key = ? AND created_at >= ? AND action IN (${placeholders})`,
+        )
+        .get(selfKey, sinceIso, ...actions) as { at: string | null };
+      return row.at;
+    },
+
     prune(selfKey: string, keep = SELF_EVENT_RETENTION): number {
       return db
         .prepare(

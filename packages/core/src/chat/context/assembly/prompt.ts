@@ -143,7 +143,11 @@ export function assemblePromptBlocks(
   const appSettings = createSettingsService(deps).get();
   const selfBlock =
     assistant.memoryEnabled && appSettings.selfMemoryEnabled !== false
-      ? buildSelfBlock(deps, { contextWindow, settings: appSettings })
+      ? buildSelfBlock(deps, {
+          contextWindow,
+          settings: appSettings,
+          conversationId,
+        })
       : null;
 
   return {

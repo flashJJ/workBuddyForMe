@@ -1,5 +1,8 @@
 import {
+  SELF_DATE_LEAD_DAYS_MAX,
+  SELF_DATE_TITLE_MAX_CHARS,
   SELF_DESIRE_MAX_CHARS,
+  SELF_IMPORT_MAX_DATES,
   SELF_IMPORT_MAX_DESIRES,
   SELF_IMPORT_MAX_MEMORIES,
   SELF_MEMORY_MAX_CHARS,
@@ -10,16 +13,19 @@ import {
   SELF_STRATEGY_STATEMENT_MAX_CHARS,
 } from '@wbfm/shared/constants';
 import {
+  SELF_DATE_KINDS,
   SELF_DESIRE_KINDS,
   SELF_MEMORY_KINDS,
   SELF_MEMORY_SOURCES,
   SELF_STRATEGY_DOMAINS,
+  type SelfDateKind,
   type SelfDesireKind,
   type SelfImportPayload,
   type SelfMemoryKind,
   type SelfMemorySource,
   type SelfStrategyDomain,
 } from '@wbfm/shared/types';
+import { isValidMonthDay } from '../temporal/self-date-math';
 
 /**
  * v5.9 导入校验与逐条裁剪：只接受本应用导出格式；
@@ -65,6 +71,16 @@ export interface SelfImportStrategyInput {
   confidence: number;
 }
 
+export interface SelfImportDateInput {
+  kind: SelfDateKind;
+  title: string;
+  month: number;
+  day: number;
+  year: number | null;
+  leadDays: number;
+  enabled: boolean;
+}
+
 export interface SelfImportEnvelope {
   sourceSelfKey: string;
   sourceDisplayName: string | null;
@@ -72,6 +88,7 @@ export interface SelfImportEnvelope {
   memories: SelfImportMemoryInput[];
   desires: SelfImportDesireInput[];
   strategies: SelfImportStrategyInput[];
+  dates: SelfImportDateInput[];
 }
 
 export type SelfImportValidation =
@@ -189,6 +206,37 @@ function sanitizeStrategy(raw: unknown): SelfImportStrategyInput | null {
   };
 }
 
+function sanitizeDate(raw: unknown): SelfImportDateInput | null {
+  if (!isRecord(raw)) return null;
+  const kind = raw.kind === undefined ? 'custom' : (raw.kind as SelfDateKind);
+  if (!(SELF_DATE_KINDS as readonly string[]).includes(kind)) return null;
+  const title = boundedText(raw.title, SELF_DATE_TITLE_MAX_CHARS);
+  const month = Number(raw.month);
+  const day = Number(raw.day);
+  if (!title || !isValidMonthDay(month, day)) return null;
+  const maxYear = new Date().getFullYear() + 1;
+  const year =
+    typeof raw.year === 'number' &&
+    Number.isInteger(raw.year) &&
+    raw.year >= 1900 &&
+    raw.year <= maxYear
+      ? raw.year
+      : null;
+  const leadDays =
+    typeof raw.leadDays === 'number' && Number.isInteger(raw.leadDays)
+      ? Math.min(SELF_DATE_LEAD_DAYS_MAX, Math.max(0, raw.leadDays))
+      : 1;
+  return {
+    kind,
+    title,
+    month,
+    day,
+    year,
+    leadDays,
+    enabled: raw.enabled !== false,
+  };
+}
+
 /**
  * 校验导出文件并裁剪为可安全落库的输入。
  * `bytes` 为请求体字节数；超过 2MB 直接拒绝。
@@ -226,6 +274,12 @@ export function validateSelfImport(
         .map(sanitizeStrategy)
         .filter((item): item is SelfImportStrategyInput => item !== null)
     : [];
+  const dates = Array.isArray(raw.dates)
+    ? raw.dates
+        .slice(0, SELF_IMPORT_MAX_DATES)
+        .map(sanitizeDate)
+        .filter((item): item is SelfImportDateInput => item !== null)
+    : [];
 
   return {
     ok: true,
@@ -236,6 +290,7 @@ export function validateSelfImport(
       memories,
       desires,
       strategies,
+      dates,
     },
   };
 }

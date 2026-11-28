@@ -9,6 +9,7 @@ import type { ServiceDeps } from '../services/base/deps';
 import { createSettingsService } from '../services/settings/settings-service';
 import { estimateTokens } from '../chat/context/context-budget';
 import { resolveSelfKey } from './self-key';
+import { buildTimeLines } from './temporal/self-time';
 
 /**
  * v5.8「她的自我」提示词块：
@@ -32,6 +33,8 @@ export interface BuildSelfBlockParams {
   contextWindow?: number;
   /** 已读取的 AppSettings；缺省内部读取 */
   settings?: AppSettings;
+  /** v5.10：当前会话，用于计算「上次聊天」 */
+  conversationId?: string;
 }
 
 /** 预算：min(320, 窗口 5%)，并保底 120 token，避免极小窗口把块挤成半句 */
@@ -60,12 +63,16 @@ interface SelfBlockParts {
   strategies: SelfStrategy[];
 }
 
-function renderSelfBlock(parts: SelfBlockParts, limits: {
-  memories: number;
-  desires: number;
-  strategies: number;
-}): string {
-  const lines = [SELF_BLOCK_HEADER, `- 你是谁：${parts.identity}`];
+function renderSelfBlock(
+  parts: SelfBlockParts,
+  limits: {
+    memories: number;
+    desires: number;
+    strategies: number;
+  },
+  timeLines: string[] = [],
+): string {
+  const lines = [SELF_BLOCK_HEADER, ...timeLines, `- 你是谁：${parts.identity}`];
   const memoryLine = formatLine(
     '你最近记得',
     parts.memories.slice(0, limits.memories).map((item) => clip(item.content, 80)),
@@ -117,7 +124,13 @@ export function buildSelfBlock(
       desires: parts.desires.length,
       strategies: parts.strategies.length,
     };
-    let block = renderSelfBlock(parts, limits);
+    // v5.10：时间感只作为背景；生成失败不影响自我块
+    const timeLines = buildTimeLines(deps, {
+      selfKey,
+      profile,
+      conversationId: params.conversationId,
+    });
+    let block = renderSelfBlock(parts, limits, timeLines);
     const budget = resolveSelfBlockBudget(params.contextWindow);
 
     while (estimateTokens(block) > budget) {
@@ -125,7 +138,7 @@ export function buildSelfBlock(
       else if (limits.desires > 1) limits.desires -= 1;
       else if (limits.memories > 1) limits.memories -= 1;
       else break;
-      block = renderSelfBlock(parts, limits);
+      block = renderSelfBlock(parts, limits, timeLines);
     }
     return block;
   } catch (error) {
