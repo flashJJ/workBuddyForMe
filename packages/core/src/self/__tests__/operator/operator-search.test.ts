@@ -173,4 +173,50 @@ describe('v5.12 按需细看：跨会话片段检索', () => {
     });
     expect(snippets.map((item) => item.title)).toContain('短会话');
   });
+
+  it('分轮 FTS 召回能翻出被长会话挤出候选、又超出扫描窗口的旧会话', () => {
+    const target = conversations.create({ assistantId, title: '旧目标' });
+    conversations.touch(target.id, new Date(NOW.getTime() - 30 * 86_400_000).toISOString());
+    db.prepare(
+      `INSERT INTO messages(id, conversation_id, role, content, created_at)
+       VALUES(?, ?, 'user', ?, ?)`,
+    ).run(
+      'm-target',
+      target.id,
+      '部署失败要回滚，这是一条很旧的记录',
+      new Date(NOW.getTime() - 30 * 86_400_000).toISOString(),
+    );
+
+    const long = conversations.create({ assistantId, title: '长会话' });
+    for (let index = 0; index < 120; index += 1) {
+      db.prepare(
+        `INSERT INTO messages(id, conversation_id, role, content, created_at)
+         VALUES(?, ?, 'user', '部署失败要回滚', ?)`,
+      ).run(
+        `m-long-${index}`,
+        long.id,
+        new Date(NOW.getTime() - 20 * 86_400_000 + index * 1000).toISOString(),
+      );
+    }
+
+    const filler = conversations.create({ assistantId, title: '近期填充' });
+    for (let index = 0; index < 601; index += 1) {
+      db.prepare(
+        `INSERT INTO messages(id, conversation_id, role, content, created_at)
+         VALUES(?, ?, 'user', '日常闲聊填充消息', ?)`,
+      ).run(
+        `m-filler-${index}`,
+        filler.id,
+        new Date(NOW.getTime() - 86_400_000 + index * 1000).toISOString(),
+      );
+    }
+
+    const snippets = searchOperatorSnippets(deps, {
+      query: '部署失败要回滚',
+      now: NOW,
+      conversationId: 'current',
+    });
+    // 扫描只覆盖最近 600 条（全是填充），旧目标只能靠 FTS 第二轮召回
+    expect(snippets.map((item) => item.title)).toContain('旧目标');
+  });
 });
