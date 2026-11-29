@@ -12,6 +12,7 @@ describe('道具 manifest（S2/S4）', () => {
       'flower',
       'pen',
       'guitar',
+      'microphone',
       'cushion',
       'lamp',
       'stool',
@@ -20,6 +21,7 @@ describe('道具 manifest（S2/S4）', () => {
     expect(PROPS.book?.animation).toBe('flip');
     expect(PROPS.pen?.animation).toBe('write');
     expect(PROPS.guitar?.animation).toBe('strum');
+    expect(PROPS.microphone?.animation).toBe('raise');
     expect(PROPS.table?.animation).toBeUndefined();
     expect(PROPS.phone?.kind).toBe('hand');
     expect(PROPS.lamp?.kind).toBe('stage');

@@ -71,13 +71,17 @@ flowchart LR
 
 ## 6. M4：演出类型模板
 
+> 状态：✅ 已完成（2026-11-30）。四个模板为 shared 纯函数（参数 → Scene v2），
+> 样例注册为内置场景 `show.dialogue/song/dance/skit.sample`，dev 通过 `__petDebug.playScene` 真机播放；
+> 三席同台合成、BGM 实际发声与镜头/灯光渲染、生成器按 ShowType 开放 cue 子集随 M5 舞台验收。
+
 | 任务 | 内容 | 验收 |
 |---|---|---|
-| T4.1 | `dialogue` 模板：台词 + 表情 + 手势 + 走位 | 1 个真机样例 |
-| T4.2 | `song` 模板：BGM + 节拍口型 + 手势 + 麦克风道具 | 1 个真机样例；口型与节拍对齐 |
-| T4.3 | `dance` 模板：动作序列 + 走位 + 灯光 | 1 个真机样例；≥8 个动作不重复 |
-| T4.4 | `skit` 模板：2–3 人对手戏 + 道具 + 递接 | 1 个真机样例；对视与递接正确 |
-| T4.5 | 模板参数化：角色/主题/时长/道具由外部传入 | 模板渲染单测 |
+| T4.1 | `dialogue` 模板：台词 + 表情 + 手势 + 走位 | ✅ 单测覆盖台词/表情/手势/走位/镜头与时长（[templates.test.ts](../../../packages/shared/src/schemas/script/performance/templates/templates.test.ts)）；样例 `show.dialogue.sample` |
+| T4.2 | `song` 模板：BGM + 节拍口型 + 手势 + 麦克风道具 | ✅ `songBeatPlan` 口型对齐强拍；麦克风 hold/use/put-away；样例 `show.song.sample` |
+| T4.3 | `dance` 模板：动作序列 + 走位 + 灯光 | ✅ 4×8 步序列、8 个不重复动作、cool 灯光（[templates-stage.test.ts](../../../packages/shared/src/schemas/script/performance/templates/templates-stage.test.ts)）；样例 `show.dance.sample` |
+| T4.4 | `skit` 模板：2–3 人对手戏 + 道具 + 递接 | ✅ pair/give/facing 目标均在 cast 内；样例 `show.skit.sample` |
+| T4.5 | 模板参数化：角色/主题/时长/道具由外部传入 | ✅ 参数校验 + 同参数稳定/异参数差异单测 |
 
 ## 7. M5：每日剧场闭环
 
