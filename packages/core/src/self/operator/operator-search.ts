@@ -103,9 +103,25 @@ function searchByFts(
   deps: ServiceDeps,
   options: OperatorSearchOptions,
   sinceIso: string,
+  excludedConversations: string[] = [],
 ): RawMessageRow[] {
   const match = buildTrigramQuery(options.query, OPERATOR_SEARCH_FTS_MAX_TERMS);
   if (!match) return [];
+  // 上一轮已覆盖的会话不再参与，避免单个长会话占满 top-N 后把其他会话挤出候选
+  const exclusion = excludedConversations.length
+    ? `AND m.conversation_id NOT IN (${excludedConversations
+        .map((_, index) => `@c${index}`)
+        .join(',')})`
+    : '';
+  const params: Record<string, unknown> = {
+    match,
+    since: sinceIso,
+    exclude: options.conversationId ?? '',
+    limit: OPERATOR_SEARCH_FTS_LIMIT,
+  };
+  excludedConversations.forEach((id, index) => {
+    params[`c${index}`] = id;
+  });
   try {
     return deps.db
       .prepare(
@@ -117,16 +133,12 @@ function searchByFts(
             AND m.role IN ('user', 'assistant')
             AND m.created_at >= @since
             AND m.conversation_id <> @exclude
+            ${exclusion}
             AND length(m.content) BETWEEN 4 AND 2000
           ORDER BY bm25(messages_fts)
           LIMIT @limit`,
       )
-      .all({
-        match,
-        since: sinceIso,
-        exclude: options.conversationId ?? '',
-        limit: OPERATOR_SEARCH_FTS_LIMIT,
-      }) as RawMessageRow[];
+      .all(params) as RawMessageRow[];
   } catch (error) {
     console.warn(
       `[wbfm] 消息 FTS 检索失败，回退 2-gram 扫描：${
@@ -135,6 +147,28 @@ function searchByFts(
     );
     return [];
   }
+}
+
+/**
+ * 分轮召回：bm25 偏爱短文档，单个长会话可能占满 80 条候选。
+ * 每轮把已出现的会话排除后再取下一批，直到凑够目标条数、结果不足一页或达到轮数上限。
+ */
+function searchFtsRounds(
+  deps: ServiceDeps,
+  options: OperatorSearchOptions,
+  sinceIso: string,
+): RawMessageRow[] {
+  const rows: RawMessageRow[] = [];
+  const conversations = new Set<string>();
+  for (let round = 0; round < 3; round += 1) {
+    const batch = searchByFts(deps, options, sinceIso, [...conversations]);
+    if (batch.length === 0) break;
+    rows.push(...batch);
+    for (const row of batch) conversations.add(row.conversation_id);
+    if (batch.length < OPERATOR_SEARCH_FTS_LIMIT) break;
+    if (conversations.size >= OPERATOR_SEARCH_MAX_ITEMS) break;
+  }
+  return rows;
 }
 
 /** 2-gram 保底：最近 90 天最多 600 条消息 */
@@ -209,7 +243,7 @@ export function searchOperatorSnippets(
     // 只走一路会在 FTS 有局部命中时吞掉扫描结果，造成静默漏召回。
     const merged = new Map<string, OperatorSnippet & { score: number }>();
     for (const item of [
-      ...scoreRows(searchByFts(deps, options, sinceIso), queryGrams, assistantNames),
+      ...scoreRows(searchFtsRounds(deps, options, sinceIso), queryGrams, assistantNames),
       ...scoreRows(searchByScan(deps, options, sinceIso), queryGrams, assistantNames),
     ]) {
       const existing = merged.get(item.messageId);
