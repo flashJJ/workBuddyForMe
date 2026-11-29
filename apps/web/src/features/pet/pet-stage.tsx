@@ -104,7 +104,7 @@ export function PetStage({
   const typingActiveRef = React.useRef(false);
   const frameMode = usePetFrameMode(voiceState);
   const sleep = usePetSleep(voiceState, typingActiveRef); const sleeping = sleep.sleeping;
-  const onModelRect = usePetHitProxy(bridge); const generated = useGeneratedScripts(PET_SCRIPT_ENABLED && isVrmAvatarId(modelId)); const scenePacks = useSceneContent(PET_SCRIPT_ENABLED && isVrmAvatarId(modelId)); const propContent = usePropContent();
+  const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
   const onScriptPanelRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('script-panel', rect, bridge), [bridge]); const onMotionMenuRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('motion-menu', rect, bridge), [bridge]);
   const [line, setLine] = React.useState<string>(''); const lineTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const showLine = React.useCallback((text: string, durationMs: number) => {
@@ -211,7 +211,7 @@ export function PetStage({
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';
   const markActivity = usePetProactivePlayback({
-    enabled: PET_SCRIPT_ENABLED && isVrmAvatarId(modelId), canPlay: voiceState === 'idle' && !inDnd,
+    enabled: scriptReady, canPlay: voiceState === 'idle' && !inDnd,
     voiceState, scenes: generated.scenes, script, wake: sleep.wake,
     relationshipLevel, mood, work: decisionWork, recentProps: generated.story?.recentProps ?? [],
     recentThemes: generated.story?.recentThemes ?? [], usedTags: generated.story?.usedTags ?? [],
