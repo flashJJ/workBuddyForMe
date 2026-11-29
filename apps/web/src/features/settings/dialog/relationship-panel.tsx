@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { useAssistants } from '@/lib/hooks/assistant';
 import { useSettings, useUpdateSettings } from '@/lib/hooks/provider';
 import { RelationshipLevelView } from './relationship-level-view';
+import { RelationshipAvatarsList } from './relationship-avatars-list';
 
 /**
  * v2.0 关系等级面板：
@@ -75,7 +76,7 @@ export function RelationshipPanel() {
         <div className="space-y-3 border-t pt-3">
           <div className="space-y-1.5">
             <Label htmlFor="relationship-assistant-select">
-              {t('settings.emotion.assistant')}
+              {t('settings.relationship.viewLabel')}
             </Label>
             {hydrated && assistants && assistants.length > 0 ? (
               <SimpleSelect
@@ -94,9 +95,13 @@ export function RelationshipPanel() {
             ) : (
               <p className="text-xs text-muted-foreground">{t('settings.emotion.noAssistant')}</p>
             )}
+            <p className="text-xs text-muted-foreground">
+              {t('settings.relationship.avatarHint')}
+            </p>
           </div>
 
           {selectedId && <RelationshipLevelView key={selectedId} assistantId={selectedId} />}
+          <RelationshipAvatarsList />
         </div>
       )}
 

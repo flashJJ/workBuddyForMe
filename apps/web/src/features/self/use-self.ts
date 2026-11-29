@@ -88,6 +88,30 @@ export function useSelfOperator() {
   });
 }
 
+/** v5.18：她会翻到的旧对话片段（只读预览） */
+export interface SelfOperatorSnippet {
+  assistantName: string;
+  conversationId: string;
+  /** v5.20：命中消息 id，用于精确跳转 */
+  messageId: string;
+  title: string;
+  at: string;
+  content: string;
+}
+
+/** v5.21：检索预览结果；disabled 表示「自我记忆」开关关闭，不代表没有命中 */
+export interface SelfOperatorSearchResult {
+  snippets: SelfOperatorSnippet[];
+  disabled: boolean;
+}
+
+export function useSelfOperatorSearch() {
+  return useMutation({
+    mutationFn: (query: string) =>
+      apiPost<SelfOperatorSearchResult>(API.selfOperatorSearch, { query }),
+  });
+}
+
 export function useSelfMemories(filter: SelfMemoryFilter = {}) {
   const params = memoryQueryString(filter);
   const qs = new URLSearchParams(

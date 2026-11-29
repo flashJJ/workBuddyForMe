@@ -1,8 +1,11 @@
 import {
+  buildTrigramQuery,
   createAssistantRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
 import {
+  OPERATOR_SEARCH_FTS_LIMIT,
+  OPERATOR_SEARCH_FTS_MAX_TERMS,
   OPERATOR_SEARCH_ITEM_MAX_CHARS,
   OPERATOR_SEARCH_MAX_CHARS,
   OPERATOR_SEARCH_MAX_ITEMS,
@@ -17,9 +20,8 @@ import { clip, firstSentence, relativeLabel } from './operator-shared';
 
 /**
  * v5.12 按需细看：按当前用户消息，在最近 90 天的跨会话消息里找相似片段。
- *
- * 中文没有空格，整句 LIKE 命中率很低；这里用 2-gram 重合度做轻量相似度，
- * 取重合度最高的 2–3 条，每个会话最多一条。纯本地计算，不调用模型。
+ * v5.14：先走 messages_fts（trigram）召回，再用 2-gram 重排；查询过短
+ * （不足 2 个 2-gram）直接返回空，FTS 无有效结果时回退最近消息扫描。
  */
 
 export interface OperatorSearchOptions {
@@ -34,12 +36,15 @@ export interface OperatorSearchOptions {
 export interface OperatorSnippet {
   assistantName: string;
   conversationId: string;
+  /** v5.20：命中消息 id，供前端精确跳到那段话 */
+  messageId: string;
   title: string;
   at: string;
   content: string;
 }
 
 interface RawMessageRow {
+  id: string;
   conversation_id: string;
   assistant_id: string;
   title: string;
@@ -85,6 +90,104 @@ function excerptOf(content: string, grams: Set<string>): string {
   return clip(`${prefix}${normalized.slice(start, end)}${suffix}`, OPERATOR_SEARCH_ITEM_MAX_CHARS);
 }
 
+function assistantNamesOf(deps: ServiceDeps): Map<string, string> {
+  return new Map(
+    createAssistantRepository(deps.db)
+      .list()
+      .map((assistant) => [assistant.id, assistant.name] as const),
+  );
+}
+
+/** FTS 召回：查询 ≥3 字时用 trigram 候选；表缺失或查询构造失败时返回空 */
+function searchByFts(
+  deps: ServiceDeps,
+  options: OperatorSearchOptions,
+  sinceIso: string,
+): RawMessageRow[] {
+  const match = buildTrigramQuery(options.query, OPERATOR_SEARCH_FTS_MAX_TERMS);
+  if (!match) return [];
+  try {
+    return deps.db
+      .prepare(
+        `SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
+           FROM messages_fts
+           JOIN messages m ON m.id = messages_fts.message_id
+           JOIN conversations c ON c.id = m.conversation_id
+          WHERE messages_fts MATCH @match
+            AND m.role IN ('user', 'assistant')
+            AND m.created_at >= @since
+            AND m.conversation_id <> @exclude
+            AND length(m.content) BETWEEN 4 AND 2000
+          ORDER BY bm25(messages_fts)
+          LIMIT @limit`,
+      )
+      .all({
+        match,
+        since: sinceIso,
+        exclude: options.conversationId ?? '',
+        limit: OPERATOR_SEARCH_FTS_LIMIT,
+      }) as RawMessageRow[];
+  } catch (error) {
+    console.warn(
+      `[wbfm] 消息 FTS 检索失败，回退 2-gram 扫描：${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+    return [];
+  }
+}
+
+/** 2-gram 保底：最近 90 天最多 600 条消息 */
+function searchByScan(
+  deps: ServiceDeps,
+  options: OperatorSearchOptions,
+  sinceIso: string,
+): RawMessageRow[] {
+  return deps.db
+    .prepare(
+      `SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
+         FROM messages m
+         JOIN conversations c ON c.id = m.conversation_id
+        WHERE m.role IN ('user', 'assistant')
+          AND m.created_at >= ?
+          AND m.conversation_id <> ?
+          AND length(m.content) BETWEEN 4 AND 2000
+        ORDER BY m.created_at DESC
+        LIMIT ?`,
+    )
+    .all(
+      sinceIso,
+      options.conversationId ?? '',
+      OPERATOR_SEARCH_SCAN_LIMIT,
+    ) as RawMessageRow[];
+}
+
+function scoreRows(
+  rows: RawMessageRow[],
+  queryGrams: Set<string>,
+  assistantNames: Map<string, string>,
+): Array<OperatorSnippet & { score: number }> {
+  const scored: Array<OperatorSnippet & { score: number }> = [];
+  for (const row of rows) {
+    const contentGrams = bigramsOf(row.content, true);
+    let overlap = 0;
+    for (const gram of queryGrams) {
+      if (contentGrams.has(gram)) overlap += 1;
+    }
+    if (overlap < OPERATOR_SEARCH_MIN_OVERLAP) continue;
+    scored.push({
+      assistantName: assistantNames.get(row.assistant_id) ?? '助手',
+      conversationId: row.conversation_id,
+      messageId: row.id,
+      title: clip(row.title || '未命名会话', 18),
+      at: row.created_at,
+      content: excerptOf(row.content, queryGrams),
+      score: overlap,
+    });
+  }
+  return scored;
+}
+
 /** 检索相似片段；关闭、查询太短或无命中时返回空数组 */
 export function searchOperatorSnippets(
   deps: ServiceDeps,
@@ -100,42 +203,19 @@ export function searchOperatorSnippets(
     const sinceIso = new Date(
       now.getTime() - OPERATOR_SEARCH_WINDOW_DAYS * DAY_MS,
     ).toISOString();
-    const rows = deps.db
-      .prepare(
-        `SELECT m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
-           FROM messages m
-           JOIN conversations c ON c.id = m.conversation_id
-          WHERE m.role IN ('user', 'assistant')
-            AND m.created_at >= ?
-            AND m.conversation_id <> ?
-            AND length(m.content) BETWEEN 4 AND 2000
-          ORDER BY m.created_at DESC
-          LIMIT ?`,
-      )
-      .all(sinceIso, options.conversationId ?? '', OPERATOR_SEARCH_SCAN_LIMIT) as RawMessageRow[];
+    const assistantNames = assistantNamesOf(deps);
 
-    const assistantNames = new Map(
-      createAssistantRepository(deps.db)
-        .list()
-        .map((assistant) => [assistant.id, assistant.name] as const),
-    );
-    const scored: Array<OperatorSnippet & { score: number }> = [];
-    for (const row of rows) {
-      const contentGrams = bigramsOf(row.content, true);
-      let overlap = 0;
-      for (const gram of queryGrams) {
-        if (contentGrams.has(gram)) overlap += 1;
-      }
-      if (overlap < OPERATOR_SEARCH_MIN_OVERLAP) continue;
-      scored.push({
-        assistantName: assistantNames.get(row.assistant_id) ?? '助手',
-        conversationId: row.conversation_id,
-        title: clip(row.title || '未命名会话', 18),
-        at: row.created_at,
-        content: excerptOf(row.content, queryGrams),
-        score: overlap,
-      });
+    // 两路取并集：FTS 覆盖更早的消息，扫描覆盖 FTS 因标点/短查询漏掉的消息；
+    // 只走一路会在 FTS 有局部命中时吞掉扫描结果，造成静默漏召回。
+    const merged = new Map<string, OperatorSnippet & { score: number }>();
+    for (const item of [
+      ...scoreRows(searchByFts(deps, options, sinceIso), queryGrams, assistantNames),
+      ...scoreRows(searchByScan(deps, options, sinceIso), queryGrams, assistantNames),
+    ]) {
+      const existing = merged.get(item.messageId);
+      if (!existing || item.score > existing.score) merged.set(item.messageId, item);
     }
+    const scored = [...merged.values()];
 
     scored.sort((left, right) => right.score - left.score || right.at.localeCompare(left.at));
     const limit = Math.min(

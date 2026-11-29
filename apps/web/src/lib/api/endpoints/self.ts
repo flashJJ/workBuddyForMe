@@ -26,4 +26,6 @@ export const selfApi = {
   selfTimeline: '/api/self/timeline',
   /** v5.12 她了解到的全局近况（跨助手最近会话） */
   selfOperator: '/api/self/operator',
+  /** v5.18 按一句查询预览她会翻到的旧对话片段 */
+  selfOperatorSearch: '/api/self/operator/search',
 };
