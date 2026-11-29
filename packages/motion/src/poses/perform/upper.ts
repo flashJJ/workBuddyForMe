@@ -159,6 +159,37 @@ export const WATCH: PoseDefinition = {
   },
 };
 
+/** 写字：右手持笔落在身前，低头看纸 */
+export const WRITE: PoseDefinition = {
+  id: 'pose.write',
+  mask: UPPER_BODY,
+  bones: {
+    spine: { x: 0.1 },
+    neck: { x: 0.08 },
+    head: { x: 0.15, y: -0.05 },
+    ...HANG_LEFT,
+    rightUpperArm: { x: 0.7, y: 0.1, z: -0.6 },
+    rightLowerArm: { z: -1.1 },
+    rightHand: { z: -0.2 },
+  },
+};
+
+/** 弹奏：左手扶琴颈、右手在琴身扫弦 */
+export const STRUM: PoseDefinition = {
+  id: 'pose.strum',
+  mask: UPPER_BODY,
+  bones: {
+    spine: { x: 0.03 },
+    head: { x: 0.06, z: 0.04 },
+    leftUpperArm: { x: 0.55, z: 0.65 },
+    leftLowerArm: { z: 1.5 },
+    leftHand: { z: 0.2 },
+    rightUpperArm: { x: 0.75, z: -0.35 },
+    rightLowerArm: { z: -0.95 },
+    rightHand: { z: -0.1 },
+  },
+};
+
 /** 整理衣角：双手落在腰前，低头看衣摆 */
 export const TIDY_HEM: PoseDefinition = {
   id: 'pose.tidy-hem',

@@ -33,7 +33,21 @@ export interface PropSpec {
   rotationY?: number;
   /** S5：道具自身动画（白名单，运行时按 id 采样） */
   animation?: PropAnimationId;
+  /** v6.0 M3：use 时触发的手臂/手指姿势 */
+  usePose?: string;
 }
+
+/** v6.0 M3：允许成对出现的道具（base 为场景承托，on 为手持道具） */
+export interface PropPairSpec {
+  base: string;
+  on: string;
+}
+
+export const PROP_PAIRS: readonly PropPairSpec[] = [
+  { base: 'stool', on: 'guitar' },
+  { base: 'table', on: 'teacup' },
+  { base: 'cushion', on: 'book' },
+];
 
 const PROP_HOLD = 'pose.prop-hold';
 const CC0 = 'CC0-1.0' as const;
@@ -51,6 +65,7 @@ export const PROPS: PropRegistry = {
     lateral: 0.022,
     handPose: PROP_HOLD,
     animation: 'pour',
+    usePose: PROP_HOLD,
   },
   bowl: {
     id: 'bowl',
@@ -60,6 +75,8 @@ export const PROPS: PropRegistry = {
     contact: 0.03,
     lateral: 0.012,
     handPose: PROP_HOLD,
+    animation: 'wipe',
+    usePose: PROP_HOLD,
   },
   book: {
     id: 'book',
@@ -70,6 +87,7 @@ export const PROPS: PropRegistry = {
     lateral: 0.014,
     handPose: PROP_HOLD,
     animation: 'flip',
+    usePose: PROP_HOLD,
   },
   table: {
     id: 'table',
@@ -88,6 +106,8 @@ export const PROPS: PropRegistry = {
     contact: 0.022,
     lateral: 0.008,
     handPose: PROP_HOLD,
+    animation: 'raise',
+    usePose: PROP_HOLD,
     yaw: 0.45,
   },
   flower: {
@@ -99,6 +119,30 @@ export const PROPS: PropRegistry = {
     lateral: 0.006,
     handPose: PROP_HOLD,
     yaw: 0.3,
+  },
+  pen: {
+    id: 'pen',
+    url: '/props/pen.glb',
+    kind: 'hand',
+    license: CC0,
+    contact: 0.02,
+    lateral: 0.004,
+    handPose: PROP_HOLD,
+    animation: 'write',
+    usePose: 'pose.write',
+    yaw: 0.2,
+  },
+  guitar: {
+    id: 'guitar',
+    url: '/props/guitar.glb',
+    kind: 'hand',
+    license: CC0,
+    contact: 0.04,
+    lateral: 0.01,
+    handPose: PROP_HOLD,
+    animation: 'strum',
+    usePose: 'pose.strum',
+    yaw: 0.35,
   },
   cushion: {
     id: 'cushion',
@@ -115,6 +159,15 @@ export const PROPS: PropRegistry = {
     license: CC0,
     position: [-0.42, 0, -0.2],
     rotationY: 0.4,
+  },
+  stool: {
+    id: 'stool',
+    url: '/props/stool.glb',
+    kind: 'stage',
+    license: CC0,
+    position: [0.3, 0, 0.08],
+    rotationY: 0.2,
+    scale: 0.9,
   },
 };
 

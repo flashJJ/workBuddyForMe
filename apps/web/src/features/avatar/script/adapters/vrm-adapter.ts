@@ -13,17 +13,17 @@ import {
   type PetLinePoolId,
   type ScriptGesture,
   type ScriptLookTarget,
-  type ScriptPropAction,
 } from '@wbfm/shared/schemas';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { LOOK_DIRECTIONS } from '../../animation';
-import { PROPS, type PropRegistry } from '../../vrm/props/prop-manifest';
+import type { PropRegistry } from '../../vrm/props/prop-manifest';
 import type { CueLogEntry, CueSink, SceneEndReason } from '../director';
 import {
   BUILTIN_POSE_PRESETS,
   type PosePresetActions,
   type VrmCueTarget,
 } from './contracts';
+import { PropCueDriver } from './prop-cues';
 import { StageCueDriver } from './stage-cues';
 
 export { BUILTIN_POSE_PRESETS };
@@ -32,14 +32,7 @@ export type { PosePresetActions, VrmCueTarget };
 export const DEFAULT_EXPRESSION_HOLD_MS = 2000;
 export const DEFAULT_LINE_MS = 3200;
 
-/** v6.0 新增道具交互动作：M3 之前只接受契约，不执行 */
-const V6_PROP_ACTIONS: ReadonlySet<ScriptPropAction> = new Set([
-  'hold',
-  'use',
-  'give',
-  'place',
-  'put-away',
-]);
+
 
 export interface VrmCueAdapterOptions {
   controller: VrmCueTarget;
@@ -60,8 +53,8 @@ export class VrmCueAdapter implements CueSink {
   private readonly behaviorByScene = new Map<string, string>();
   /** 坐姿场景：结束/被打断时恢复站立，避免停在半空坐姿 */
   private readonly seatScenes = new Set<string>();
-  /** S3：场景 → 已挂载道具；场景结束/被打断时按本场景清理 */
-  private readonly propScenes = new Map<string, Set<string>>();
+  /** v6.0 M3：道具状态机与挂载回收 */
+  private readonly propCues: PropCueDriver;
   /** P8：场景 → 最近一次剧本动作；场景结束/被打断时停循环动作 */
   private readonly motionByScene = new Map<string, string>();
   /** v6.0 M2：走位/镜头执行器（按场景回收） */
@@ -73,23 +66,17 @@ export class VrmCueAdapter implements CueSink {
       getPointer: options.getPointer,
       warn: (message, ...args) => console.warn(message, ...args),
     });
+    this.propCues = new PropCueDriver({
+      controller: options.controller,
+      getProps: options.getProps,
+      warn: (message, ...args) => console.warn(message, ...args),
+    });
   }
 
   /** 场景结束（complete/preempt/cancel）：停掉本场景启动的行为与道具 */
   end(sceneId: string, _reason: SceneEndReason): void {
     if (this.seatScenes.delete(sceneId)) this.options.controller.setSeat?.(null);
-    const props = this.propScenes.get(sceneId);
-    if (props) {
-      this.propScenes.delete(sceneId);
-      const registry = this.options.getProps?.() ?? PROPS;
-      for (const id of props) {
-        // 另一个场景仍在使用同一道具时不抢卸
-        if ([...this.propScenes.values()].some((set) => set.has(id))) continue;
-        const spec = registry[id];
-        if (spec?.kind === 'stage') void this.options.controller.showProp?.(id, false);
-        else void this.options.controller.attachProp?.(id, false);
-      }
-    }
+    this.propCues.end(sceneId);
     const motion = this.motionByScene.get(sceneId);
     if (motion) {
       this.motionByScene.delete(sceneId);
@@ -123,7 +110,7 @@ export class VrmCueAdapter implements CueSink {
         this.behavior(cue.behavior, entry.sceneId);
         break;
       case 'prop':
-        this.prop(cue.prop, cue.action, entry.sceneId, cue.pair !== undefined);
+        this.propCues.apply(cue, entry.sceneId);
         break;
       case 'expression':
         this.expression(cue.tag, cue.holdMs);
@@ -202,43 +189,6 @@ export class VrmCueAdapter implements CueSink {
       return;
     }
     this.behaviorByScene.set(sceneId, behavior);
-  }
-
-  /** S3/S4：手持道具 attach/detach，场景道具 show/hide；动作与 kind 必须匹配 */
-  private prop(
-    id: string,
-    action: ScriptPropAction,
-    sceneId: string,
-    hasPair = false,
-  ): void {
-    // v6.0 M0：交互动作与组合道具先冻结契约，M3 接线前整体跳过（避免误 attach）
-    if (V6_PROP_ACTIONS.has(action) || hasPair) {
-      console.warn('[VrmCueAdapter] 道具交互待 M3 接线，跳过:', id, action);
-      return;
-    }
-    const spec = (this.options.getProps?.() ?? PROPS)[id];
-    if (!spec) {
-      console.warn('[VrmCueAdapter] 未登记道具，跳过:', id);
-      return;
-    }
-    const stage = action === 'show' || action === 'hide';
-    if (stage !== (spec.kind === 'stage')) {
-      console.warn('[VrmCueAdapter] 道具动作与类型不匹配，跳过:', id, action);
-      return;
-    }
-    const controller = this.options.controller;
-    const apply = spec.kind === 'stage' ? controller.showProp : controller.attachProp;
-    if (!apply) {
-      console.warn('[VrmCueAdapter] 控制器无对应道具能力，跳过:', id, action);
-      return;
-    }
-    const on = action === 'attach' || action === 'show';
-    void apply.call(controller, id, on);
-    const props = this.propScenes.get(sceneId) ?? new Set<string>();
-    if (on) props.add(id);
-    else props.delete(id);
-    if (props.size > 0) this.propScenes.set(sceneId, props);
-    else this.propScenes.delete(sceneId);
   }
 
   private look(target: ScriptLookTarget, weight = 1): void {

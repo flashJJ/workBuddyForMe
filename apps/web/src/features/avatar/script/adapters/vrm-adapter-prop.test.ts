@@ -110,22 +110,50 @@ describe('VrmCueAdapter prop cue（S3/S4）', () => {
     director.dispose();
   });
 
-  it('v6.0 M0：交互动作与 pair 在 M3 前只留在契约层，不操作控制器', () => {
+  it('v6.0 M3：hold → use → place 走状态机并触发使用姿势', () => {
+    const uses: string[] = [];
+    const poses: string[] = [];
+    const controller = Object.assign(new PropController(), {
+      useProp: (id: string) => {
+        uses.push(id);
+        return true;
+      },
+      playPose: (id: string) => {
+        poses.push(id);
+        return true;
+      },
+    });
+    const adapter = new VrmCueAdapter({ controller });
+
+    adapter.execute(entry({ kind: 'prop', prop: 'guitar', action: 'hold' }), () => 0);
+    adapter.execute(entry({ kind: 'prop', prop: 'guitar', action: 'use' }), () => 0);
+    adapter.execute(entry({ kind: 'prop', prop: 'guitar', action: 'place' }), () => 0);
+
+    expect(controller.hand).toEqual([
+      { id: 'guitar', on: true },
+      { id: 'guitar', on: false },
+    ]);
+    expect(uses).toEqual(['guitar']);
+    expect(poses).toEqual(['pose.strum']);
+  });
+
+  it('v6.0 M3：use 必须先 hold；pair 同时挂场景与手持道具', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { controller, adapter } = setup();
-    adapter.execute(entry({ kind: 'prop', prop: 'teacup', action: 'hold' }), () => 0);
-    adapter.execute(entry({ kind: 'prop', prop: 'teacup', action: 'use' }), () => 0);
+    const controller = Object.assign(new PropController(), {
+      useProp: () => true,
+      playPose: () => true,
+    });
+    const adapter = new VrmCueAdapter({ controller });
+
+    adapter.execute(entry({ kind: 'prop', prop: 'guitar', action: 'use' }), () => 0);
+    expect(warn).toHaveBeenCalled();
+
     adapter.execute(
-      entry({ kind: 'prop', prop: 'teacup', action: 'give', target: 'actor:ranka' }),
+      entry({ kind: 'prop', prop: 'guitar', action: 'hold', pair: { base: 'stool', on: 'guitar' } }),
       () => 0,
     );
-    adapter.execute(
-      entry({ kind: 'prop', prop: 'teacup', action: 'attach', pair: { base: 'teacup', on: 'book' } }),
-      () => 0,
-    );
-    expect(controller.hand).toEqual([]);
-    expect(controller.stage).toEqual([]);
-    expect(warn).toHaveBeenCalledTimes(4);
+    expect(controller.stage).toEqual([{ id: 'stool', on: true }]);
+    expect(controller.hand).toContainEqual({ id: 'guitar', on: true });
     warn.mockRestore();
   });
 

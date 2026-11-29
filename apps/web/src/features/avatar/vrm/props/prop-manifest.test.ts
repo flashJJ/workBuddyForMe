@@ -10,14 +10,32 @@ describe('道具 manifest（S2/S4）', () => {
       'table',
       'phone',
       'flower',
+      'pen',
+      'guitar',
       'cushion',
       'lamp',
+      'stool',
     ]);
     expect(PROPS.teacup?.animation).toBe('pour');
     expect(PROPS.book?.animation).toBe('flip');
+    expect(PROPS.pen?.animation).toBe('write');
+    expect(PROPS.guitar?.animation).toBe('strum');
     expect(PROPS.table?.animation).toBeUndefined();
     expect(PROPS.phone?.kind).toBe('hand');
     expect(PROPS.lamp?.kind).toBe('stage');
+    expect(PROPS.guitar?.usePose).toBe('pose.strum');
+  });
+
+  it('v6.0 M3：成对道具均为场景承托 + 手持', () => {
+    const pairs = [
+      ['stool', 'guitar'],
+      ['table', 'teacup'],
+      ['cushion', 'book'],
+    ] as const;
+    for (const [base, on] of pairs) {
+      expect(PROPS[base]?.kind).toBe('stage');
+      expect(PROPS[on]?.kind).toBe('hand');
+    }
   });
 
   it('id、路径、许可与握持/摆放参数合法', () => {

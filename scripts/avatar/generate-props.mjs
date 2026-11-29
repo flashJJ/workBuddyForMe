@@ -1,7 +1,7 @@
 /**
  * 生成桌宠道具资产（项目自建，CC0-1.0）。
  *
- * 产物：apps/web/public/props/{teacup,bowl,book,table,phone,flower,cushion,lamp}.glb
+ * 产物：apps/web/public/props/{teacup,bowl,book,table,phone,flower,cushion,lamp,pen,guitar,stool}.glb
  * 约定：Y 轴向上、单位米；茶杯原点在杯心，碗原点在碗底中心，书原点在书心；
  * 手持道具（phone/flower）原点在握持中心，场景道具（table/cushion/lamp）原点在底部中心。
  * 后续替换为外部 CC0 GLB 时只需覆盖同名文件并更新 manifest，不影响运行时。
@@ -307,6 +307,77 @@ function lamp() {
   return group;
 }
 
+function pen() {
+  const group = new THREE.Group();
+  group.name = 'prop-pen';
+  const body = material(0x2f4f7a, { roughness: 0.3, metalness: 0.35 });
+  const tip = material(0xd8c07a, { roughness: 0.25, metalness: 0.6 });
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.13, 12), body);
+  barrel.rotation.z = Math.PI / 2;
+  group.add(barrel);
+  const nib = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.022, 12), tip);
+  nib.rotation.z = -Math.PI / 2;
+  nib.position.x = 0.076;
+  group.add(nib);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.014, 12), tip);
+  cap.rotation.z = Math.PI / 2;
+  cap.position.x = -0.065;
+  group.add(cap);
+  return group;
+}
+
+function guitar() {
+  const group = new THREE.Group();
+  group.name = 'prop-guitar';
+  const wood = material(0xb07a45, { roughness: 0.45 });
+  const dark = material(0x5c3a22, { roughness: 0.5 });
+  const string = material(0xd8d8d8, { roughness: 0.2, metalness: 0.7 });
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 16), wood);
+  body.scale.set(1, 1.25, 0.35);
+  body.position.set(0, -0.1, 0);
+  group.add(body);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.035, 20), dark);
+  hole.position.set(0, -0.08, 0.046);
+  group.add(hole);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.34, 12), dark);
+  neck.position.set(0, 0.17, 0);
+  group.add(neck);
+  const head = roundedBox(0.05, 0.07, 0.018, 0.006, wood);
+  head.position.set(0, 0.36, 0);
+  group.add(head);
+
+  for (let i = 0; i < 4; i += 1) {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.44, 6), string);
+    wire.position.set(-0.012 + i * 0.008, 0.12, 0.047);
+    group.add(wire);
+  }
+  return group;
+}
+
+function stool() {
+  const group = new THREE.Group();
+  group.name = 'prop-stool';
+  const wood = material(0x9a6f47, { roughness: 0.5 });
+  const darkWood = material(0x6f4c30, { roughness: 0.55 });
+  const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.035, 24), wood);
+  seat.position.y = 0.38;
+  group.add(seat);
+  const legGeometry = new THREE.CylinderGeometry(0.012, 0.015, 0.38, 10);
+  for (const [x, z] of [
+    [-0.1, -0.06],
+    [0.1, -0.06],
+    [-0.1, 0.06],
+    [0.1, 0.06],
+  ]) {
+    const leg = new THREE.Mesh(legGeometry, darkWood);
+    leg.position.set(x, 0.19, z);
+    group.add(leg);
+  }
+  return group;
+}
+
 async function exportGlb(name, object) {
   const exporter = new GLTFExporter();
   const result = await exporter.parseAsync(object, { binary: true });
@@ -324,3 +395,6 @@ await exportGlb('phone', phone());
 await exportGlb('flower', flower());
 await exportGlb('cushion', cushion());
 await exportGlb('lamp', lamp());
+await exportGlb('pen', pen());
+await exportGlb('guitar', guitar());
+await exportGlb('stool', stool());

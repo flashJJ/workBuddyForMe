@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { applyPropAnimation } from './prop-animation-apply';
+import { applyPropAnimation, ensurePourStream } from './prop-animation-apply';
 import type { PropAnimationId } from './prop-animation';
 import { PROPS, type PropRegistry, type PropSpec } from './prop-manifest';
 
@@ -150,6 +150,14 @@ export class VrmPropLayer {
     return this.release(id) || cancelled;
   }
 
+  /** v6.0 M3：使用一次——重置道具动画进度；未挂载/无动画返回 false */
+  use(id: string): boolean {
+    const prop = this.attached.get(id);
+    if (!prop?.animation) return false;
+    prop.elapsedMs = 0;
+    return true;
+  }
+
   /** 与角色共用同一 dt；在 vrm.update 之后、render 之前调用 */
   update(dtMs: number): void {
     for (const prop of this.attached.values()) {
@@ -249,7 +257,7 @@ export class VrmPropLayer {
     );
     object.scale.setScalar(spec.scale ?? 1);
     object.name = `wbfm-prop-${id}`;
-    if (spec.animation === 'pour') this.ensurePourStream(object);
+    if (spec.animation === 'pour') ensurePourStream(object);
     hand.add(object);
     this.attached.set(id, {
       id,
@@ -261,24 +269,6 @@ export class VrmPropLayer {
       baseQuaternion: object.quaternion.clone(),
     });
     return true;
-  }
-
-  private ensurePourStream(object: THREE.Object3D): void {
-    if (object.getObjectByName('wbfm-pour-stream')) return;
-    const material = new THREE.MeshBasicMaterial({
-      color: 0x7fc8ff,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    });
-    const stream = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.004, 0.0015, 0.16, 8, 1, true),
-      material,
-    );
-    stream.name = 'wbfm-pour-stream';
-    stream.position.set(-0.04, -0.04, 0);
-    stream.visible = false;
-    object.add(stream);
   }
 
   private mountStage(id: string, spec: PropSpec, object: THREE.Object3D): void {

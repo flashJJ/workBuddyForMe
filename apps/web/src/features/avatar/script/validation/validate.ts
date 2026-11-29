@@ -20,8 +20,9 @@ import {
   type Scene,
   type SequenceStep,
 } from '@wbfm/shared/schemas';
+import { MAX_PROPS_PER_SCENE } from '@wbfm/shared/schemas';
 import type { MotionContent } from '../../animation';
-import type { PropRegistry } from '../../vrm/props/prop-manifest';
+import { PROP_PAIRS, type PropRegistry } from '../../vrm/props/prop-manifest';
 import { createScriptPrimitiveSets, type ScriptPrimitiveSets } from './registry';
 
 const DEFAULT_PRIMITIVES = createScriptPrimitiveSets();
@@ -107,8 +108,33 @@ function propIssue(
     if (!base) return `未登记道具 ${cue.pair.base}`;
     if (!on) return `未登记道具 ${cue.pair.on}`;
     if (cue.pair.base === cue.pair.on) return 'pair 不能引用同一道具';
+    if (base !== 'stage') return `pair base 必须是场景道具 ${cue.pair.base}`;
+    if (on !== 'hand') return `pair on 必须是手持道具 ${cue.pair.on}`;
+    if (!PROP_PAIRS.some((pair) => pair.base === cue.pair?.base && pair.on === cue.pair?.on)) {
+      return `不允许的道具组合 ${cue.pair.base}+${cue.pair.on}`;
+    }
   }
   return null;
+}
+
+/** T3.5：单场最多 4 件道具；超出的道具 cue 被剔除（branch 内不计） */
+function applyPropBudget(
+  beats: Scene['beats'],
+  sceneId: string,
+  dropped: string[],
+): Scene['beats'] {
+  const allowed = new Set<string>();
+  return beats.filter((beat, index) => {
+    if (beat.cue.kind !== 'prop') return true;
+    const ids = [beat.cue.prop, ...(beat.cue.pair ? [beat.cue.pair.base, beat.cue.pair.on] : [])];
+    const fresh = ids.filter((id) => !allowed.has(id));
+    if (allowed.size + fresh.length > MAX_PROPS_PER_SCENE) {
+      dropped.push(`${sceneId}#${index}: 单场道具超过 ${MAX_PROPS_PER_SCENE} 件`);
+      return false;
+    }
+    for (const id of fresh) allowed.add(id);
+    return true;
+  });
 }
 
 function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
@@ -250,8 +276,9 @@ export function validateScene(
     const cue = sanitizeCue(beat.cue, `${scene.id}#${index}`, dropped, primitives);
     if (cue) beats.push({ ...beat, cue });
   }
-  if (beats.length === 0) dropped.push(`${scene.id}: 无合法 beat`);
-  return { scene: { ...scene, beats }, dropped };
+  const budgeted = applyPropBudget(beats, scene.id, dropped);
+  if (budgeted.length === 0) dropped.push(`${scene.id}: 无合法 beat`);
+  return { scene: { ...scene, beats: budgeted }, dropped };
 }
 
 /** 批量清洗；dropped 汇总所有场景 */

@@ -2,6 +2,7 @@
 export * from './compile';
 export * from './degrade';
 export * from './motion-pack';
+export * from './props';
 export * from './score';
 export * from './sequence';
 export * from './stage';
