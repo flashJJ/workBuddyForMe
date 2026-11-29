@@ -62,6 +62,14 @@ export function defaultRestoreTracks(precheck: BackupPrecheck): BackupTrack[] {
     .filter((track) => track === 'settings' || trackCount(precheck, track) > 0);
 }
 
+/**
+ * v5.15：预检提醒里是否包含情绪/关系归属信息。
+ * 只用「形象」判断会误伤 VRM 引用与她的自我提示，这里收敛到归属文案独有的「情绪」。
+ */
+export function hasAvatarOwnershipWarning(warnings: string[]): boolean {
+  return warnings.some((warning) => warning.includes('情绪'));
+}
+
 interface CountRow {
   label: MessageKey;
   count: number;

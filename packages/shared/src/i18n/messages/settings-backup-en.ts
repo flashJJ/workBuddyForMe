@@ -102,6 +102,8 @@ export const enSettingsBackup = {
   restoreFailed: 'Restore failed',
   reindexHint: '{count} documents need vector re-indexing (rebuild manually in Knowledge)',
   redactedHint: 'Sensitive credentials were redacted. Re-enter them in Settings.',
+  avatarHint:
+    'Emotions and relationships are stored per avatar; if you do not see them, switch to the avatar from the archive in Settings.',
   tracks: {
     conversationsLabel: 'Conversations',
     conversationsDesc: 'All conversations and message history',

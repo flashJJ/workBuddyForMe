@@ -7,7 +7,7 @@ describe('v040 迁移：能力包 effect 支撑', () => {
     const db = new Database(':memory:');
     applyMigrations(db);
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
-    expect(LATEST_SCHEMA_VERSION).toBe(64);
+    expect(LATEST_SCHEMA_VERSION).toBe(65);
 
     const tables = db
       .prepare(`SELECT name FROM sqlite_master WHERE type='table'`)
@@ -37,8 +37,8 @@ describe('v040 迁移：能力包 effect 支撑', () => {
     ).run();
 
     const result = applyMigrations(db);
-    expect(result.applied).toEqual([40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64]);
-    expect(getSchemaVersion(db)).toBe(64);
+    expect(result.applied).toEqual([40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65]);
+    expect(getSchemaVersion(db)).toBe(65);
 
     const workflow = db
       .prepare('SELECT id, name, origin_capability_id FROM workflows WHERE id = ?')

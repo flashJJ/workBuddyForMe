@@ -3,6 +3,7 @@ import { enCapabilityTrust, enSettingsWork, zhCapabilityTrust, zhSettingsWork } 
 import { enSettingsSearch, zhSettingsSearch } from './settings-search';
 import { enSettingsScript, zhSettingsScript } from './settings-script';
 import { enSettingsRegistry, zhSettingsRegistry } from './settings-registry';
+import { enSettingsRelationship, zhSettingsRelationship } from './settings-relationship';
 export const zhSettings = {
   title: '设置',
   description: '管理模型供应商、默认模型与本地偏好，所有数据仅保存在本机。',
@@ -79,13 +80,7 @@ export const zhSettings = {
     loadFailed: '情绪状态加载失败',
     hint: '情绪会随时间自然平复；关系（亲密度/信任度）只增不减，重置才会清零。',
   },
-  relationship: {
-    title: '关系等级',
-    description: '相处会沉淀为陌生、认识、搭档、挚友四个等级，解锁专属称呼与纪念演出。数据仅保存在本机。',
-    enable: '启用关系等级（等级成长、回落保底与解锁内容）',
-    enableHint: '关闭后冻结等级变化与解锁内容，进入纯工具模式；不影响情绪识别与亲密度、信任度的积累。',
-    current: '当前关系',
-  },
+  relationship: zhSettingsRelationship,
   // v1.7 剧情事件
   events: {
     title: '剧情演出',
@@ -227,15 +222,7 @@ export const enSettings = {
     hint: 'Mood settles over time; relationship (intimacy/trust) only grows and is cleared only by reset.',
   },
   // v2.0 relationship levels (independent of the emotion engine switch)
-  relationship: {
-    title: 'Relationship levels',
-    description:
-      'Time together settles into four levels — Stranger, Acquainted, Partner, Confidant — unlocking exclusive nicknames and keepsake scenes. All data stays on this device.',
-    enable: 'Enable relationship levels (growth, gentle fallback and unlockables)',
-    enableHint:
-      'When off, level changes and unlockables are frozen in a tool-only mode; emotion detection and intimacy/trust growth are unaffected.',
-    current: 'Current relationship',
-  },
+  relationship: enSettingsRelationship,
   // v1.7 staged events
   events: {
     title: 'Staged scenes',

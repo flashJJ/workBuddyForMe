@@ -106,6 +106,9 @@ export const OPERATOR_OVERVIEW_WINDOW_DAYS = 30;
 
 /** v5.12 按需细看：扫描条数、命中条数、重合度门槛与字符上限 */
 export const OPERATOR_SEARCH_SCAN_LIMIT = 600;
+/** v5.14：FTS 候选上限与查询 3-gram 上限（召回从宽，2-gram 重排收窄） */
+export const OPERATOR_SEARCH_FTS_LIMIT = 80;
+export const OPERATOR_SEARCH_FTS_MAX_TERMS = 24;
 export const OPERATOR_SEARCH_MAX_ITEMS = 3;
 export const OPERATOR_SEARCH_MIN_OVERLAP = 2;
 export const OPERATOR_SEARCH_ITEM_MAX_CHARS = 60;

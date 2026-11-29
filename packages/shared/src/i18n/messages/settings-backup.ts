@@ -100,6 +100,7 @@ export const zhSettingsBackup = {
   restoreFailed: '恢复失败',
   reindexHint: '{count} 个文档需重新索引向量（打开知识库手动重建）',
   redactedHint: '敏感凭证已被脱敏，请在设置中重新填写',
+  avatarHint: '情绪与关系按形象保存；若未看到，请在设置中切换到归档对应的形象',
   tracks: {
     conversationsLabel: '对话记录',
     conversationsDesc: '全部对话与消息历史',

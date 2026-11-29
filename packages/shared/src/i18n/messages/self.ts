@@ -212,6 +212,18 @@ export const zhSelf = {
     empty: '最近还没有别的会话。',
     item: '「{title}」：{detail}',
   },
+  operatorSearch: {
+    title: '她想起的片段',
+    description: '输入一句关键词，看看她能从旧对话里翻到什么。只读预览，不会写进任何对话。',
+    placeholder: '比如：部署失败、缓存问题',
+    action: '翻一翻',
+    searching: '翻找中…',
+    empty: '这次没翻到相关片段。',
+    disabled: '「自我记忆」已关闭，她暂时翻不了旧对话。',
+    tooShort: '至少输入 3 个字才能翻找。',
+    failed: '翻找失败，稍后再试。',
+    open: '回到这段话',
+  },
   audit: {
     title: '最近发生',
     empty: '还没有记录。',

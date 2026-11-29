@@ -213,6 +213,18 @@ export const enSelf = {
     empty: 'No other conversations recently.',
     item: '"{title}": {detail}',
   },
+  operatorSearch: {
+    title: 'Fragments she recalls',
+    description: 'Enter a keyword to see what she can dig up from past conversations. Read-only preview, never written into any conversation.',
+    placeholder: 'e.g. deploy failure, cache issue',
+    action: 'Dig in',
+    searching: 'Digging...',
+    empty: 'Nothing relevant this time.',
+    disabled: 'Self memory is off, so she cannot search past conversations right now.',
+    tooShort: 'Type at least 3 characters to search.',
+    failed: 'Search failed. Try again later.',
+    open: 'Open message',
+  },
   audit: {
     title: 'Recent activity',
     empty: 'No records yet.',

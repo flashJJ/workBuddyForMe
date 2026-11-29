@@ -52,7 +52,7 @@ describe('v5.12 按需细看：跨会话片段检索', () => {
   }
 
   it('命中旧对话：返回包含关键词的片段与来源', () => {
-    seedConversation('登录问题', [
+    const conversationId = seedConversation('登录问题', [
       '上次那个登录报错是怎么修的？',
       '是因为 token 过期，重新登录就好了。',
     ]);
@@ -66,6 +66,8 @@ describe('v5.12 按需细看：跨会话片段检索', () => {
     expect(snippets.length).toBeGreaterThan(0);
     expect(snippets[0]!.content).toContain('登录报错');
     expect(snippets[0]!.title).toBe('登录问题');
+    // v5.20：带命中消息 id，供前端精确高亮
+    expect(snippets[0]!.messageId).toBe(`m-${conversationId}-0`);
   });
 
   it('无命中或查询太短：返回空，不注入', () => {
@@ -115,5 +117,60 @@ describe('v5.12 按需细看：跨会话片段检索', () => {
         conversationId: 'current',
       }),
     ).toBeNull();
+  });
+
+  it('v5.14：超过扫描上限的旧消息由 FTS 召回', () => {
+    const contents = ['登录报错是因为 token 过期，重新登录就好。'];
+    for (let i = 1; i < 650; i += 1) contents.push('今天天气不错，出去走走。');
+    seedConversation('旧登录', contents);
+
+    const snippets = searchOperatorSnippets(deps, {
+      query: '登录报错怎么修',
+      now: NOW,
+      conversationId: 'current',
+    });
+    expect(snippets[0]?.title).toBe('旧登录');
+    expect(snippets[0]?.content).toContain('登录报错');
+  });
+
+  it('v5.14：FTS 表缺失时回退 2-gram 扫描', () => {
+    db.exec('DROP TRIGGER IF EXISTS messages_fts_ai');
+    db.exec('DROP TRIGGER IF EXISTS messages_fts_au');
+    db.exec('DROP TRIGGER IF EXISTS messages_fts_ad');
+    db.exec('DROP TABLE IF EXISTS messages_fts');
+    seedConversation('登录问题', ['登录报错是因为 token 过期，重新登录就好。']);
+
+    const snippets = searchOperatorSnippets(deps, {
+      query: '登录报错怎么修',
+      now: NOW,
+      conversationId: 'current',
+    });
+    expect(snippets[0]?.title).toBe('登录问题');
+  });
+
+  it('查询与原文标点不同也能命中（FTS 与扫描取并集）', () => {
+    seedConversation('标点差异', ['登录，报错是因为 token 过期。']);
+
+    const snippets = searchOperatorSnippets(deps, {
+      query: '登录报错怎么修',
+      now: NOW,
+      conversationId: 'current',
+    });
+    expect(snippets[0]?.content).toContain('登录，报错');
+  });
+
+  it('FTS 候选被单个长会话占满时，扫描仍补回其他会话', () => {
+    seedConversation(
+      '长会话',
+      Array.from({ length: 120 }, () => '部署失败要回滚'),
+    );
+    seedConversation('短会话', ['部署失败后我先回滚了服务。']);
+
+    const snippets = searchOperatorSnippets(deps, {
+      query: '部署失败要回滚',
+      now: NOW,
+      conversationId: 'current',
+    });
+    expect(snippets.map((item) => item.title)).toContain('短会话');
   });
 });

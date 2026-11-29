@@ -6,6 +6,11 @@ import type { SelfMemory, SelfProfile, SelfStrategy } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
 import { SelfPanel } from './self-panel';
 
+// v5.19：自我面板内嵌「回到原对话」入口，需要 Next 路由上下文
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 function makeProfile(): SelfProfile {
   return {
     id: '1',

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { BackupPrecheck } from '@wbfm/shared/backup';
-import { precheckCountRows, selfCount, trackCount } from '../backup-restore-summary';
+import {
+  hasAvatarOwnershipWarning,
+  precheckCountRows,
+  selfCount,
+  trackCount,
+} from '../backup-restore-summary';
 
 const ZERO_TRACK = {
   conversations: 0,
@@ -89,5 +94,20 @@ describe('v5.11 备份预检：她的自我展示', () => {
     expect(precheckCountRows(legacy).some((row) => row.label === 'settingsBackup.imported.self')).toBe(
       false,
     );
+  });
+
+  it('只有情绪/关系归属提醒才触发展示形象提示，VRM 与自我提醒不误报', () => {
+    expect(
+      hasAvatarOwnershipWarning(['备份含 2 个 VRM 形象引用；恢复后需重新导入对应模型文件']),
+    ).toBe(false);
+    expect(
+      hasAvatarOwnershipWarning(['备份含 1 份她的自我；恢复后需在设置中选择对应形象']),
+    ).toBe(false);
+    expect(hasAvatarOwnershipWarning(['旧档的情绪/关系按助手保存，恢复时会归入当前形象'])).toBe(
+      true,
+    );
+    expect(
+      hasAvatarOwnershipWarning(['备份含 2 个形象的情绪/关系记录；恢复后需切换到对应形象查看']),
+    ).toBe(true);
   });
 });

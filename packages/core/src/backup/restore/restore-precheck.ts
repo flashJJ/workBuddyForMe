@@ -13,6 +13,42 @@ import { hasRedactedPlaceholder } from './restore-track-select';
 import { buildPrecheckVerification } from '../portability/restore-verification';
 import { chainInfoFromManifest } from '../portability/chain/chain-info';
 
+function readJsonArray(
+  files: ReadonlyMap<string, Buffer>,
+  name: string,
+): unknown[] | null {
+  const buffer = files.get(name);
+  if (!buffer) return null;
+  try {
+    const parsed: unknown = JSON.parse(buffer.toString('utf-8'));
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * v5.15：情绪/里程碑归档条目的形象归属。
+ * - 新档（schema 10）条目带 selfKey；
+ * - 旧档条目只有 assistantId，恢复时会归入当前形象。
+ */
+function collectOwnership(files: ReadonlyMap<string, Buffer>): {
+  selfKeys: string[];
+  legacy: boolean;
+} {
+  const selfKeys = new Set<string>();
+  let legacy = false;
+  for (const name of ['emotion.json', 'relationshipMilestones.json']) {
+    for (const raw of readJsonArray(files, name) ?? []) {
+      if (!raw || typeof raw !== 'object') continue;
+      const selfKey = (raw as Record<string, unknown>).selfKey;
+      if (typeof selfKey === 'string' && selfKey.trim()) selfKeys.add(selfKey);
+      else legacy = true;
+    }
+  }
+  return { selfKeys: [...selfKeys], legacy };
+}
+
 /**
  * 预检查：先于正式恢复调用，告知兼容性与将导入多少条目。
  * 版本不兼容时 compatible=false；settings 有 [REDACTED] 值或备份含 VRM 引用时给 warnings。
@@ -48,6 +84,17 @@ export async function precheckBackup(
   if (selfProfileCount > 0) {
     warnings.push(
       `备份含 ${selfProfileCount} 份她的自我（记忆/心愿/日子）；恢复后需在设置中选择对应形象，她的自我才会生效`,
+    );
+  }
+
+  // v5.15：情绪/关系也按形象归属；旧档条目恢复时归入当前形象
+  const ownership = collectOwnership(files);
+  if (ownership.legacy && manifest.backupSchemaVersion <= 9) {
+    warnings.push('旧档的情绪/关系按助手保存，恢复时会归入当前形象');
+  }
+  if (ownership.selfKeys.length > 0) {
+    warnings.push(
+      `备份含 ${ownership.selfKeys.length} 个形象的情绪/关系记录；恢复后需切换到对应形象查看`,
     );
   }
 

@@ -15,8 +15,8 @@ function columns(db: Database.Database, table: string): Set<string> {
 describe('v063 自我纪念日', () => {
   it('新库版本 63，avatar_self_dates 列与索引就位', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(64);
-    expect(getSchemaVersion(db)).toBe(64);
+    expect(LATEST_SCHEMA_VERSION).toBe(65);
+    expect(getSchemaVersion(db)).toBe(65);
 
     const cols = columns(db, 'avatar_self_dates');
     expect([...cols].sort()).toEqual([
@@ -73,8 +73,8 @@ describe('v063 自我纪念日', () => {
     const old = new Database(':memory:');
     applyMigrations(old, 62);
     expect(getSchemaVersion(old)).toBe(62);
-    expect(applyMigrations(old).applied).toEqual([63, 64]);
-    expect(getSchemaVersion(old)).toBe(64);
+    expect(applyMigrations(old).applied).toEqual([63, 64, 65]);
+    expect(getSchemaVersion(old)).toBe(65);
     const count = old
       .prepare(`SELECT COUNT(*) AS n FROM avatar_self_dates`)
       .get() as { n: number };

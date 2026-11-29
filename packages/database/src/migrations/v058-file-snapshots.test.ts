@@ -8,8 +8,8 @@ import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runn
 describe('v058 文件快照', () => {
   it('迁移后版本 59，快照表与三个索引存在', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(64);
-    expect(getSchemaVersion(db)).toBe(64);
+    expect(LATEST_SCHEMA_VERSION).toBe(65);
+    expect(getSchemaVersion(db)).toBe(65);
 
     const columns = db
       .prepare('PRAGMA table_info(file_snapshots)')
@@ -53,7 +53,7 @@ describe('v058 文件快照', () => {
     const run = runs.createRun({ workflowId: wf.id, version: 1 });
 
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(64);
+    expect(getSchemaVersion(db)).toBe(65);
     expect(runs.getRun(run.id)?.id).toBe(run.id);
     expect(
       (db.prepare('SELECT COUNT(*) AS n FROM file_snapshots').get() as { n: number }).n,

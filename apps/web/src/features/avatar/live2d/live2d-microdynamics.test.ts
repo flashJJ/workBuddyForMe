@@ -18,6 +18,7 @@ describe('Live2dMicrodynamics（v1.6 A 档微动作）', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('呼吸参数随时间正弦振荡（950ms 峰值、2850ms 谷值）', () => {
@@ -34,6 +35,8 @@ describe('Live2dMicrodynamics（v1.6 A 档微动作）', () => {
   });
 
   it('指针新鲜时眼球跟随；超时无移动回正', () => {
+    // 固定随机数在偷看阈值之上，避免超时回正后偶发偷看把眼球带偏
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     let now = 20_000;
     const micro = new Live2dMicrodynamics(() => now);
     const core = fakeCore();

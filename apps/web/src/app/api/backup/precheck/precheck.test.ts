@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createDatabase,
+  createEmotionStateRepository,
   createKnowledgeRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
@@ -17,6 +18,7 @@ import {
   CURRENT_BACKUP_SCHEMA_VERSION,
   type BackupManifest,
 } from '@wbfm/shared/backup';
+import { createDefaultEmotionState } from '@wbfm/shared/schemas';
 import { exportBackup, packTarGz } from '@wbfm/core/backup';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
 import { POST as precheckRoute } from './route';
@@ -112,5 +114,50 @@ describe('POST /api/backup/precheck（v2.32 M1）', () => {
     };
     expect(payload.data.compatible).toBe(false);
     expect(payload.data.warnings[0]).toContain('高于当前支持');
+  });
+
+  it('v5.15：情绪/关系跨形象归档提示切换形象', async () => {
+    const now = Date.now();
+    const repo = createEmotionStateRepository(db);
+    repo.upsert('vrm:builtin:xuetuan', createDefaultEmotionState(now));
+    repo.upsert('vrm:user:other', createDefaultEmotionState(now));
+    const { archive } = await exportBackup({ db, cipher: createWebCipher() }, {
+      tracks: ['emotion'],
+    });
+
+    const response = await precheckRoute(uploadRequest(archive));
+    const payload = (await response.json()) as { data: { warnings: string[] } };
+    expect(
+      payload.data.warnings.some((warning) => warning.includes('2 个形象的情绪/关系')),
+    ).toBe(true);
+  });
+
+  it('v5.15：旧档情绪条目提示归入当前形象', async () => {
+    const { manifest } = await exportBackup({ db, cipher: createWebCipher() }, {
+      tracks: ['settings'],
+    });
+    const oldManifest: BackupManifest = {
+      ...manifest,
+      backupSchemaVersion: 9,
+      tracks: {
+        ...manifest.tracks,
+        emotion: { files: 'emotion.json', entryCount: 1 },
+      },
+    };
+    const archive = await packTarGz(
+      {
+        'emotion.json': JSON.stringify([
+          { assistantId: 'a1', state: createDefaultEmotionState(Date.now()) },
+        ]),
+      },
+      [],
+      oldManifest,
+    );
+
+    const response = await precheckRoute(uploadRequest(archive));
+    const payload = (await response.json()) as { data: { warnings: string[] } };
+    expect(
+      payload.data.warnings.some((warning) => warning.includes('归入当前形象')),
+    ).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildFtsQuery,
+  buildTrigramQuery,
   isCjkChar,
   normalizeForFtsIndex,
   tokenizeForFts,
@@ -64,5 +65,20 @@ describe('FTS5 中英混合分词纯函数（v1.3 M0）', () => {
     expect(buildFtsQuery('混合 AND 检索')).toBe('"混" OR "合" OR "and" OR "检" OR "索"');
     // 星号/冒号不匹配 token，直接丢弃，不污染表达式
     expect(buildFtsQuery('qwen*')).toBe('"qwen"');
+  });
+
+  it('buildTrigramQuery：≥3 字生成 3-gram OR，2 字及以下返回 null', () => {
+    expect(buildTrigramQuery('登录报错')).toBe('"登录报" OR "录报错"');
+    // 同时保留原始标点串的 gram，原文保留标点时也能命中
+    expect(buildTrigramQuery('登录，报错！')).toBe(
+      '"登录报" OR "录报错" OR "登录，" OR "录，报" OR "，报错" OR "报错！"',
+    );
+    expect(buildTrigramQuery('登录')).toBeNull();
+    expect(buildTrigramQuery('///')).toBeNull();
+  });
+
+  it('buildTrigramQuery：去重并受 maxTerms 限制', () => {
+    expect(buildTrigramQuery('abcabc', 2)).toBe('"abc" OR "bca"');
+    expect(buildTrigramQuery('abcdef', 2)).toBe('"abc" OR "bcd"');
   });
 });
