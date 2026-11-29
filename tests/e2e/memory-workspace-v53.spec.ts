@@ -178,7 +178,8 @@ test.describe.serial('v5.3 记忆工作区', () => {
     await waitForHydrated(page);
     const panel = page.getByTestId('workspace-panel');
     await expect(panel).toBeVisible();
-    await chooseOption(page, page.getByLabel('选择助手'), ASSISTANT_NAME);
+    // 「选择助手」在设置里不止一处（记忆工作区 + 打扰率统计），先限定到本面板
+    await chooseOption(page, panel.getByLabel('选择助手'), ASSISTANT_NAME);
     await expect(page.getByTestId('workspace-tree')).toContainText('E2E 部署', {
       timeout: 120_000,
     });

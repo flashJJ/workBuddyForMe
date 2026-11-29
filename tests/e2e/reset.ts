@@ -12,10 +12,12 @@ import type { APIRequestContext } from '@playwright/test';
 export async function resetE2eData(
   request: APIRequestContext,
   options: { onboarded?: boolean } = {},
-): Promise<void> {
+): Promise<{ schemaVersion: number }> {
   const query = options.onboarded === false ? '?onboarded=0' : '';
   const response = await request.post(`/api/testing/reset${query}`);
   if (!response.ok()) {
     throw new Error(`E2E 数据重置失败：${response.status()} ${await response.text()}`);
   }
+  const body = (await response.json()) as { data: { schemaVersion: number } };
+  return body.data;
 }
