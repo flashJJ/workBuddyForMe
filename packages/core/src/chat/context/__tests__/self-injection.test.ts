@@ -99,4 +99,21 @@ describe('v5.12 她与助手独立：自我块出场条件', () => {
     expect(blocks.operatorSearchBlock).toContain('【你想起的片段】');
     expect(blocks.operatorSearchBlock).toContain('登录报错');
   });
+
+  it('跨会话片段只引用用户侧原话，助手旧回答不进 system', () => {
+    const assistant = createAssistantRepository(db).list()[0]!;
+    const conversation = createConversationRepository(db).create({
+      assistantId: assistant.id,
+      title: '部署检查',
+    });
+    createConversationRepository(db).touch(conversation.id, new Date().toISOString());
+    // 命中词只出现在助手侧：规则被反驳后，她自己的旧回答不能把关键词带回 system
+    db.prepare(
+      `INSERT INTO messages(id, conversation_id, role, content, created_at)
+       VALUES('m-her-answer', ?, 'assistant', '部署前必须先跑数据库迁移，再备份，确认迁移成功后才能上线。', ?)`,
+    ).run(conversation.id, new Date().toISOString());
+
+    const blocks = assemble(true, '部署前要跑数据库迁移吗');
+    expect(blocks.operatorSearchBlock).toBeNull();
+  });
 });
