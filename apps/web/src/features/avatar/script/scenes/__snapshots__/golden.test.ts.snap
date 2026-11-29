@@ -536,6 +536,766 @@ exports[`内置场景 golden（M5） > cue 时间线快照 1`] = `
     ],
     "id": "pool.desk-stretch",
   },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "camera",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "line",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 300,
+        "kind": "gesture",
+      },
+      {
+        "at": 10750,
+        "kind": "line",
+      },
+      {
+        "at": 10750,
+        "kind": "expression",
+      },
+      {
+        "at": 11050,
+        "kind": "gesture",
+      },
+      {
+        "at": 11450,
+        "kind": "motion",
+      },
+      {
+        "at": 21500,
+        "kind": "line",
+      },
+      {
+        "at": 21500,
+        "kind": "expression",
+      },
+      {
+        "at": 21800,
+        "kind": "gesture",
+      },
+      {
+        "at": 32250,
+        "kind": "line",
+      },
+      {
+        "at": 32250,
+        "kind": "expression",
+      },
+      {
+        "at": 32550,
+        "kind": "gesture",
+      },
+      {
+        "at": 43000,
+        "kind": "line",
+      },
+      {
+        "at": 43000,
+        "kind": "expression",
+      },
+      {
+        "at": 43000,
+        "kind": "move",
+      },
+      {
+        "at": 43200,
+        "kind": "camera",
+      },
+      {
+        "at": 43300,
+        "kind": "gesture",
+      },
+      {
+        "at": 43700,
+        "kind": "motion",
+      },
+      {
+        "at": 53750,
+        "kind": "line",
+      },
+      {
+        "at": 53750,
+        "kind": "expression",
+      },
+      {
+        "at": 54050,
+        "kind": "gesture",
+      },
+      {
+        "at": 64500,
+        "kind": "line",
+      },
+      {
+        "at": 64500,
+        "kind": "expression",
+      },
+      {
+        "at": 64800,
+        "kind": "gesture",
+      },
+      {
+        "at": 75250,
+        "kind": "line",
+      },
+      {
+        "at": 75250,
+        "kind": "expression",
+      },
+      {
+        "at": 75450,
+        "kind": "camera",
+      },
+      {
+        "at": 75550,
+        "kind": "gesture",
+      },
+      {
+        "at": 75750,
+        "kind": "look",
+      },
+      {
+        "at": 75950,
+        "kind": "motion",
+      },
+    ],
+    "id": "show.dialogue.sample",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "sound",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 0,
+        "kind": "prop",
+      },
+      {
+        "at": 0,
+        "kind": "camera",
+      },
+      {
+        "at": 2500,
+        "kind": "line",
+      },
+      {
+        "at": 2500,
+        "kind": "gesture",
+      },
+      {
+        "at": 2500,
+        "kind": "prop",
+      },
+      {
+        "at": 5000,
+        "kind": "line",
+      },
+      {
+        "at": 5000,
+        "kind": "gesture",
+      },
+      {
+        "at": 5313,
+        "kind": "motion",
+      },
+      {
+        "at": 7500,
+        "kind": "line",
+      },
+      {
+        "at": 7500,
+        "kind": "gesture",
+      },
+      {
+        "at": 10000,
+        "kind": "line",
+      },
+      {
+        "at": 10000,
+        "kind": "gesture",
+      },
+      {
+        "at": 10313,
+        "kind": "motion",
+      },
+      {
+        "at": 12500,
+        "kind": "line",
+      },
+      {
+        "at": 12500,
+        "kind": "gesture",
+      },
+      {
+        "at": 15000,
+        "kind": "line",
+      },
+      {
+        "at": 15000,
+        "kind": "gesture",
+      },
+      {
+        "at": 15313,
+        "kind": "motion",
+      },
+      {
+        "at": 17500,
+        "kind": "line",
+      },
+      {
+        "at": 17500,
+        "kind": "gesture",
+      },
+      {
+        "at": 20000,
+        "kind": "line",
+      },
+      {
+        "at": 20000,
+        "kind": "gesture",
+      },
+      {
+        "at": 20313,
+        "kind": "motion",
+      },
+      {
+        "at": 22500,
+        "kind": "line",
+      },
+      {
+        "at": 22500,
+        "kind": "gesture",
+      },
+      {
+        "at": 25000,
+        "kind": "line",
+      },
+      {
+        "at": 25000,
+        "kind": "gesture",
+      },
+      {
+        "at": 25313,
+        "kind": "motion",
+      },
+      {
+        "at": 27500,
+        "kind": "line",
+      },
+      {
+        "at": 27500,
+        "kind": "gesture",
+      },
+      {
+        "at": 30000,
+        "kind": "line",
+      },
+      {
+        "at": 30000,
+        "kind": "gesture",
+      },
+      {
+        "at": 30313,
+        "kind": "motion",
+      },
+      {
+        "at": 32500,
+        "kind": "line",
+      },
+      {
+        "at": 32500,
+        "kind": "gesture",
+      },
+      {
+        "at": 35000,
+        "kind": "line",
+      },
+      {
+        "at": 35000,
+        "kind": "gesture",
+      },
+      {
+        "at": 35313,
+        "kind": "motion",
+      },
+      {
+        "at": 35313,
+        "kind": "camera",
+      },
+      {
+        "at": 37500,
+        "kind": "line",
+      },
+      {
+        "at": 37500,
+        "kind": "gesture",
+      },
+      {
+        "at": 40000,
+        "kind": "line",
+      },
+      {
+        "at": 40000,
+        "kind": "gesture",
+      },
+      {
+        "at": 40313,
+        "kind": "motion",
+      },
+      {
+        "at": 42500,
+        "kind": "line",
+      },
+      {
+        "at": 42500,
+        "kind": "gesture",
+      },
+      {
+        "at": 45000,
+        "kind": "line",
+      },
+      {
+        "at": 45000,
+        "kind": "gesture",
+      },
+      {
+        "at": 45313,
+        "kind": "motion",
+      },
+      {
+        "at": 47500,
+        "kind": "line",
+      },
+      {
+        "at": 47500,
+        "kind": "gesture",
+      },
+      {
+        "at": 50000,
+        "kind": "line",
+      },
+      {
+        "at": 50000,
+        "kind": "gesture",
+      },
+      {
+        "at": 50313,
+        "kind": "motion",
+      },
+      {
+        "at": 52500,
+        "kind": "line",
+      },
+      {
+        "at": 52500,
+        "kind": "gesture",
+      },
+      {
+        "at": 55000,
+        "kind": "line",
+      },
+      {
+        "at": 55000,
+        "kind": "gesture",
+      },
+      {
+        "at": 55313,
+        "kind": "motion",
+      },
+      {
+        "at": 57500,
+        "kind": "line",
+      },
+      {
+        "at": 57500,
+        "kind": "gesture",
+      },
+      {
+        "at": 60000,
+        "kind": "line",
+      },
+      {
+        "at": 60000,
+        "kind": "gesture",
+      },
+      {
+        "at": 60313,
+        "kind": "motion",
+      },
+      {
+        "at": 62500,
+        "kind": "line",
+      },
+      {
+        "at": 62500,
+        "kind": "gesture",
+      },
+      {
+        "at": 65000,
+        "kind": "line",
+      },
+      {
+        "at": 65000,
+        "kind": "gesture",
+      },
+      {
+        "at": 65313,
+        "kind": "motion",
+      },
+      {
+        "at": 67500,
+        "kind": "line",
+      },
+      {
+        "at": 67500,
+        "kind": "gesture",
+      },
+      {
+        "at": 67500,
+        "kind": "camera",
+      },
+      {
+        "at": 70000,
+        "kind": "line",
+      },
+      {
+        "at": 70000,
+        "kind": "gesture",
+      },
+      {
+        "at": 70313,
+        "kind": "motion",
+      },
+      {
+        "at": 70750,
+        "kind": "prop",
+      },
+    ],
+    "id": "show.song.sample",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "camera",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 0,
+        "kind": "move",
+      },
+      {
+        "at": 2000,
+        "kind": "sequence",
+      },
+      {
+        "at": 2000,
+        "kind": "expression",
+      },
+      {
+        "at": 2000,
+        "kind": "move",
+      },
+      {
+        "at": 24000,
+        "kind": "sequence",
+      },
+      {
+        "at": 24000,
+        "kind": "expression",
+      },
+      {
+        "at": 24000,
+        "kind": "move",
+      },
+      {
+        "at": 24000,
+        "kind": "camera",
+      },
+      {
+        "at": 46000,
+        "kind": "sequence",
+      },
+      {
+        "at": 46000,
+        "kind": "expression",
+      },
+      {
+        "at": 46000,
+        "kind": "move",
+      },
+      {
+        "at": 46000,
+        "kind": "camera",
+      },
+      {
+        "at": 68000,
+        "kind": "sequence",
+      },
+      {
+        "at": 68000,
+        "kind": "expression",
+      },
+      {
+        "at": 68000,
+        "kind": "move",
+      },
+      {
+        "at": 68000,
+        "kind": "camera",
+      },
+      {
+        "at": 80800,
+        "kind": "look",
+      },
+    ],
+    "id": "show.dance.sample",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "camera",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 0,
+        "kind": "line",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 400,
+        "kind": "gesture",
+      },
+      {
+        "at": 500,
+        "kind": "look",
+      },
+      {
+        "at": 1800,
+        "kind": "move",
+      },
+      {
+        "at": 5400,
+        "kind": "prop",
+      },
+      {
+        "at": 7200,
+        "kind": "prop",
+      },
+      {
+        "at": 10800,
+        "kind": "prop",
+      },
+      {
+        "at": 16200,
+        "kind": "line",
+      },
+      {
+        "at": 16200,
+        "kind": "expression",
+      },
+      {
+        "at": 16600,
+        "kind": "gesture",
+      },
+      {
+        "at": 16700,
+        "kind": "look",
+      },
+      {
+        "at": 21600,
+        "kind": "move",
+      },
+      {
+        "at": 28800,
+        "kind": "line",
+      },
+      {
+        "at": 28800,
+        "kind": "expression",
+      },
+      {
+        "at": 29200,
+        "kind": "gesture",
+      },
+      {
+        "at": 29300,
+        "kind": "look",
+      },
+      {
+        "at": 34200,
+        "kind": "prop",
+      },
+      {
+        "at": 37800,
+        "kind": "line",
+      },
+      {
+        "at": 37800,
+        "kind": "expression",
+      },
+      {
+        "at": 38200,
+        "kind": "gesture",
+      },
+      {
+        "at": 38300,
+        "kind": "look",
+      },
+      {
+        "at": 41400,
+        "kind": "line",
+      },
+      {
+        "at": 41400,
+        "kind": "expression",
+      },
+      {
+        "at": 41400,
+        "kind": "move",
+      },
+      {
+        "at": 41800,
+        "kind": "gesture",
+      },
+      {
+        "at": 41900,
+        "kind": "look",
+      },
+      {
+        "at": 45000,
+        "kind": "camera",
+      },
+      {
+        "at": 50400,
+        "kind": "move",
+      },
+      {
+        "at": 55800,
+        "kind": "line",
+      },
+      {
+        "at": 55800,
+        "kind": "expression",
+      },
+      {
+        "at": 56200,
+        "kind": "gesture",
+      },
+      {
+        "at": 56300,
+        "kind": "look",
+      },
+      {
+        "at": 61200,
+        "kind": "line",
+      },
+      {
+        "at": 61200,
+        "kind": "expression",
+      },
+      {
+        "at": 61600,
+        "kind": "gesture",
+      },
+      {
+        "at": 61700,
+        "kind": "look",
+      },
+      {
+        "at": 63000,
+        "kind": "camera",
+      },
+      {
+        "at": 68400,
+        "kind": "line",
+      },
+      {
+        "at": 68400,
+        "kind": "expression",
+      },
+      {
+        "at": 68800,
+        "kind": "gesture",
+      },
+      {
+        "at": 68900,
+        "kind": "look",
+      },
+      {
+        "at": 75600,
+        "kind": "move",
+      },
+      {
+        "at": 81000,
+        "kind": "line",
+      },
+      {
+        "at": 81000,
+        "kind": "expression",
+      },
+      {
+        "at": 81400,
+        "kind": "gesture",
+      },
+      {
+        "at": 81500,
+        "kind": "look",
+      },
+      {
+        "at": 84600,
+        "kind": "line",
+      },
+      {
+        "at": 84600,
+        "kind": "expression",
+      },
+      {
+        "at": 84600,
+        "kind": "prop",
+      },
+      {
+        "at": 85000,
+        "kind": "gesture",
+      },
+      {
+        "at": 85100,
+        "kind": "look",
+      },
+    ],
+    "id": "show.skit.sample",
+  },
 ]
 `;
 
@@ -567,5 +1327,9 @@ exports[`内置场景 golden（M5） > 场景 id 顺序稳定（新增场景需�
   "pool.morning-tea",
   "pool.reading-break",
   "pool.desk-stretch",
+  "show.dialogue.sample",
+  "show.song.sample",
+  "show.dance.sample",
+  "show.skit.sample",
 ]
 `;

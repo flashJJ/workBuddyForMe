@@ -6,4 +6,5 @@ export * from './props';
 export * from './score';
 export * from './sequence';
 export * from './stage';
+export * from './templates';
 export * from './transitions';
