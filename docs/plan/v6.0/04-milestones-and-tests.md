@@ -6,14 +6,15 @@
 ## 1. 里程碑依赖
 
 ```mermaid
+%%{init: {"themeVariables": {"fontSize": "14px"}, "flowchart": {"wrappingWidth": 600, "htmlLabels": false, "nodeSpacing": 30, "rankSpacing": 30}}}%%
 flowchart LR
-  M0[M0 契约冻结] --> M1[M1 动作段落]
-  M0 --> M2[M2 走位镜头]
-  M0 --> M3[M3 道具交互]
-  M1 --> M4[M4 演出类型]
+  M0["M0 契约冻结"] --> M1["M1 动作段落"]
+  M0 --> M2["M2 走位镜头"]
+  M0 --> M3["M3 道具交互"]
+  M1 --> M4["M4 演出类型"]
   M2 --> M4
   M3 --> M4
-  M4 --> M5[M5 每日剧场]
+  M4 --> M5["M5 每日剧场"]
 ```
 
 ## 2. M0：契约冻结

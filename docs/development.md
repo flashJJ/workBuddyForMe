@@ -67,7 +67,7 @@ Windows 下另有带环境自检的一键脚本：`./scripts/dev-web.ps1`、`./s
 - 错误码：唯一事实源 `packages/shared/src/errors/error-codes.ts`；路由层经 `toErrorResponse` 归一（业务错误 / ProviderError / Zod 422 / 兜底 500）。
 - 数据迁移：「读兼容、写收敛」——读取允许旧字段别名兜底，新写入只落规范字段。
 - 外部请求：统一 ai 包 HTTP 底座（超时/退避/认证注入/错误归一化，5xx 重试耗尽→PROVIDER_ERROR，超时→PROVIDER_TIMEOUT，SSE 不重试），禁止前端直连供应商。
-- 文档框图：架构/拓扑/流程/状态机一律用 Mermaid；含中文的 ASCII 图只允许「右侧开放框」（无右边框、标题独立成行）；提交前跑 `node scripts/check-ascii-width.mjs`，规范见 `.trae/skills/ascii-diagram-alignment/SKILL.md`。
+- 文档图表：**统一用 Mermaid**（架构/拓扑/流程/状态机/时序/依赖/里程碑/UI 草图），不再新增 ASCII 框图；含中文的代码块禁止闭合框，纯文本清单也只允许「右侧开放框」（无右边框、标题独立成行）。Mermaid 块首行加统一 init 指令（`fontSize 14px`、`wrappingWidth 600`、`htmlLabels false`）。提交前跑 `node scripts/check-ascii-width.mjs`，完整规范见 `.trae/skills/ascii-diagram-alignment/SKILL.md`。
 
 ## 对话意图与主智能体策略
 
