@@ -62,6 +62,7 @@ import { migrateV060 } from './v060-memory-verification';
 import { migrateV061 } from './v061-avatar-self';
 import { migrateV062 } from './v062-self-strategy-lock';
 import { migrateV063 } from './v063-self-dates';
+import { migrateV064 } from './v064-self-emotion-ownership';
 
 interface Migration {
   version: number;
@@ -343,6 +344,11 @@ const MIGRATIONS: Migration[] = [
     version: 63,
     description: 'v5.10: 自我纪念日（纯加法）',
     up: migrateV063,
+  },
+  {
+    version: 64,
+    description: 'v5.13: 情绪/关系/里程碑归属改为 selfKey（重建三表）',
+    up: migrateV064,
   },
 ];
 

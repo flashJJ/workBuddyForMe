@@ -34,6 +34,7 @@ describe('v5.10 时间线', () => {
   it('合并四类来源、过滤低重要度记忆并按时间倒序', () => {
     const assistantId = createAssistantRepository(db).list()[0]!.id;
     createRelationshipMilestoneRepository(db).achieve({
+      selfKey: KEY,
       assistantId,
       milestoneKey: 'day_30',
       achievedAt: '2026-10-31T00:00:00.000Z',
@@ -99,11 +100,13 @@ describe('v5.10 时间线', () => {
     });
     const milestones = createRelationshipMilestoneRepository(db);
     milestones.achieve({
+      selfKey: KEY,
       assistantId: firstId,
       milestoneKey: 'day_1',
       achievedAt: '2026-10-01T00:00:00.000Z',
     });
     milestones.achieve({
+      selfKey: KEY,
       assistantId: second.id,
       milestoneKey: 'day_1',
       achievedAt: '2026-10-05T00:00:00.000Z',

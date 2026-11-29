@@ -9,6 +9,9 @@
  * 等级变迁写 source='system' 的 level_up/down 流水；每日检查点由 v1.7
  * scheduler 心跳驱动 runRelationshipCheckpoint，进程内按本地日去重，
  * relationshipEnabled=false 时全部冻结（intimacy/trust 原始分仍照走）。
+ *
+ * v5.13：归属从助手改为形象（selfKey = settings.avatarModelId）。助手只是
+ * 情绪事件的来源，切换助手不再切换关系；换形象才是另一个「她」。
  */
 import {
   createEmotionStateRepository,
@@ -19,6 +22,7 @@ import {
 import { EMOTION_EVENT_DELTAS } from '@wbfm/shared/constants';
 import type { ServiceDeps } from '../services/base/deps';
 import { createSettingsService } from '../services/settings/settings-service';
+import { resolveSelfKey } from '../self/self-key';
 import {
   applyEmotionEvent,
   createEmotionEvent,
@@ -58,19 +62,19 @@ export interface EmotionView {
 }
 
 export interface EmotionService {
-  /** 读侧当前状态（已衰减）；无行返回默认状态，不写库 */
-  view(assistantId: string, now?: number): EmotionState;
+  /** 读侧当前形象状态（已衰减）；无行返回默认状态，不写库 */
+  view(now?: number): EmotionState;
   /** 状态 + 近期事件（面板用） */
-  viewWithEvents(assistantId: string, eventLimit?: number, now?: number): EmotionView;
-  /** 施加一个情绪事件：更新快照状态并追加流水，返回最新状态 */
+  viewWithEvents(eventLimit?: number, now?: number): EmotionView;
+  /** 施加一个情绪事件：assistantId 只作来源；返回最新状态 */
   record(assistantId: string, input: RecordEmotionInput, now?: number): EmotionState;
   /** 显式设置当前需求（剧情/手动），持久化 */
-  setNeed(assistantId: string, need: EmotionNeed, now?: number): EmotionState;
-  /** 清除该助手的全部情绪/关系数据与事件流水，返回默认状态 */
-  reset(assistantId: string, now?: number): EmotionState;
+  setNeed(need: EmotionNeed, now?: number): EmotionState;
+  /** 清除当前形象的全部情绪/关系数据与事件流水，返回默认状态 */
+  reset(now?: number): EmotionState;
   /**
    * v2.0 每日关系检查点（scheduler 心跳驱动）：
-   * 评估全部助手的地板降档；进程内按本地自然日去重，开关关闭时空转。
+   * 评估当前形象的状态；进程内按本地自然日去重，开关关闭时空转。
    */
   runRelationshipCheckpoint(now?: number): void;
 }
@@ -90,27 +94,28 @@ export function createEmotionService(deps: ServiceDeps): EmotionService {
   /** 进程内检查点去重（重启后重跑由 kernel 当日幂等兜底） */
   let checkpointDay: string | null = null;
 
-  const view = (assistantId: string, now = Date.now()): EmotionState => {
-    const record = stateRepo.get(assistantId);
+  const view = (now = Date.now()): EmotionState => {
+    const record = stateRepo.get(resolveSelfKey(deps));
     if (!record) return createDefaultEmotionState(now);
     // decay 内部对存量状态做归一化（坏数据回落），updatedAt=0 也安全
     return decayEmotionState(record.state, now - record.state.updatedAt, now);
   };
 
-  const persist = (assistantId: string, next: EmotionState): EmotionState => {
-    stateRepo.upsert(assistantId, next);
+  const persist = (selfKey: string, next: EmotionState): EmotionState => {
+    stateRepo.upsert(selfKey, next);
     return next;
   };
 
   /** 等级变迁落 system 流水（任何失败只告警，不影响已完成的状态演算） */
   const addLevelEvents = (
-    assistantId: string,
+    selfKey: string,
+    assistantId: string | null,
     levelEvents: RelationshipLevelEvent[],
     now: number,
   ): void => {
     for (const levelEvent of levelEvents) {
       try {
-        eventRepo.add(assistantId, {
+        eventRepo.add(selfKey, assistantId, {
           id: createSystemEventId(),
           type: levelEvent.type,
           source: 'system',
@@ -135,7 +140,8 @@ export function createEmotionService(deps: ServiceDeps): EmotionService {
     input: RecordEmotionInput,
     now = Date.now(),
   ): EmotionState => {
-    const current = view(assistantId, now);
+    const selfKey = resolveSelfKey(deps);
+    const current = view(now);
     const event = createEmotionEvent({
       type: input.type,
       source: input.source,
@@ -156,13 +162,13 @@ export function createEmotionService(deps: ServiceDeps): EmotionService {
       );
       next.relation = relationResult.relation;
       next.relationship = relationResult.block;
-      addLevelEvents(assistantId, relationResult.events, now);
+      addLevelEvents(selfKey, assistantId, relationResult.events, now);
     }
 
-    persist(assistantId, next);
+    persist(selfKey, next);
     // 流水独立于快照：记录本轮表情/强度与消息外键（任何失败不影响已完成的状态）
     try {
-      eventRepo.add(assistantId, {
+      eventRepo.add(selfKey, assistantId, {
         id: event.id,
         type: event.type,
         source: event.source,
@@ -182,19 +188,16 @@ export function createEmotionService(deps: ServiceDeps): EmotionService {
     return next;
   };
 
-  const setNeed = (
-    assistantId: string,
-    need: EmotionNeed,
-    now = Date.now(),
-  ): EmotionState => {
-    const current = view(assistantId, now);
-    return persist(assistantId, { ...current, currentNeed: need, updatedAt: now });
+  const setNeed = (need: EmotionNeed, now = Date.now()): EmotionState => {
+    const current = view(now);
+    return persist(resolveSelfKey(deps), { ...current, currentNeed: need, updatedAt: now });
   };
 
-  const reset = (assistantId: string, now = Date.now()): EmotionState => {
-    eventRepo.deleteByAssistant(assistantId);
-    milestoneRepo.deleteByAssistant(assistantId);
-    stateRepo.delete(assistantId);
+  const reset = (now = Date.now()): EmotionState => {
+    const selfKey = resolveSelfKey(deps);
+    eventRepo.deleteBySelf(selfKey);
+    milestoneRepo.deleteBySelf(selfKey);
+    stateRepo.delete(selfKey);
     return createDefaultEmotionState(now);
   };
 
@@ -212,12 +215,12 @@ export function createEmotionService(deps: ServiceDeps): EmotionService {
         );
         if (!levelEvent) continue;
         // 只换关系块；updatedAt 不动（检查点不是互动，不能重置 mood 衰减基线）
-        stateRepo.upsert(row.assistantId, { ...row.state, relationship: block });
-        addLevelEvents(row.assistantId, [levelEvent], now);
+        stateRepo.upsert(row.selfKey, { ...row.state, relationship: block });
+        addLevelEvents(row.selfKey, null, [levelEvent], now);
       } catch (error) {
         // eslint-disable-next-line no-console
         console.warn(
-          `[wbfm] 关系检查点处理失败（助手 ${row.assistantId}）：${
+          `[wbfm] 关系检查点处理失败（形象 ${row.selfKey}）：${
             error instanceof Error ? error.message : String(error)
           }`,
         );
@@ -227,8 +230,11 @@ export function createEmotionService(deps: ServiceDeps): EmotionService {
 
   return {
     view,
-    viewWithEvents(assistantId, eventLimit = 10, now = Date.now()): EmotionView {
-      return { state: view(assistantId, now), events: eventRepo.listByAssistant(assistantId, eventLimit) };
+    viewWithEvents(eventLimit = 10, now = Date.now()): EmotionView {
+      return {
+        state: view(now),
+        events: eventRepo.listBySelf(resolveSelfKey(deps), eventLimit),
+      };
     },
     record,
     setNeed,

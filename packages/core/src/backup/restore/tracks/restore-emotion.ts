@@ -1,6 +1,10 @@
 /**
  * v1.6 情绪轨恢复（从 restore-ops 拆出，守 300 行门禁）。
- * 条目：每助手一行 { assistantId, state, events[] }（v1 归档无 events 字段也兼容）。
+ *
+ * v5.13：条目按 selfKey 归属。
+ * - 新档：{ selfKey, state, events[] }；
+ * - 旧档（schema ≤9）：每助手一条 { assistantId, state, events[] }，归入当前形象；
+ *   多助手条目按「复合分最高、同分最近更新」收敛为一份，事件全部保留。
  */
 import {
   emotionStateSchema,
@@ -10,11 +14,19 @@ import {
   EXPRESSION_TAGS,
   type EmotionState,
 } from '@wbfm/shared/schemas';
+import {
+  RECENT_EMOTION_EVENTS_LIMIT,
+  RELATIONSHIP_INTIMACY_WEIGHT,
+  RELATIONSHIP_TRUST_WEIGHT,
+} from '@wbfm/shared/constants';
 import { ApiError } from '@wbfm/shared/errors';
+import type { DatabaseInstance } from '@wbfm/database';
 
 /** 事件流水负载（与 EmotionEventRecord 同构，宽容 unknown 逐项校验） */
 interface EmotionEventEntry {
   id: unknown;
+  /** v5.13 新档：来源助手；旧档事件无此字段，归入条目助手 */
+  assistantId?: unknown;
   type: unknown;
   source: unknown;
   emotion: unknown;
@@ -23,9 +35,12 @@ interface EmotionEventEntry {
   createdAt: unknown;
 }
 
-/** 情绪轨归档负载条目（与 database 的 EmotionStateRecord 同构，state 宽容 unknown 再校验） */
+/** 情绪轨归档负载条目（state 宽容 unknown 再校验） */
 export interface EmotionTrackEntry {
-  assistantId: string;
+  /** v5.13 新档 */
+  selfKey?: string;
+  /** v1–v9 旧档 */
+  assistantId?: string;
   state: unknown;
   updatedAt?: string;
   events?: EmotionEventEntry[];
@@ -74,66 +89,130 @@ function validEvent(event: EmotionEventEntry): boolean {
   return true;
 }
 
+function relationScore(state: EmotionState): number {
+  return (
+    RELATIONSHIP_INTIMACY_WEIGHT * state.relation.intimacy +
+    RELATIONSHIP_TRUST_WEIGHT * state.relation.trust
+  );
+}
+
+interface GroupedEntry {
+  selfKey: string;
+  states: EmotionState[];
+  events: EmotionEventEntry[];
+}
+
+function groupEntries(entries: EmotionTrackEntry[], currentSelfKey: string): GroupedEntry[] {
+  const groups = new Map<string, GroupedEntry>();
+  for (const entry of entries) {
+    const selfKey =
+      typeof entry.selfKey === 'string' && entry.selfKey.trim()
+        ? entry.selfKey
+        : currentSelfKey;
+    const group = groups.get(selfKey) ?? { selfKey, states: [], events: [] };
+    const parsed = emotionStateSchema.safeParse(entry.state);
+    if (parsed.success) group.states.push(parsed.data);
+    for (const event of entry.events ?? []) {
+      group.events.push({
+        ...event,
+        assistantId: event.assistantId ?? entry.assistantId,
+      });
+    }
+    groups.set(selfKey, group);
+  }
+  return [...groups.values()];
+}
+
+/** 多助手旧状态合并：高分优先，同分最近更新；地板/最高纪录取最大 */
+function mergeStates(states: EmotionState[]): EmotionState | null {
+  if (states.length === 0) return null;
+  const sorted = [...states].sort((a, b) => {
+    const scoreDiff = relationScore(b) - relationScore(a);
+    return scoreDiff !== 0 ? scoreDiff : b.updatedAt - a.updatedAt;
+  });
+  const primary = sorted[0]!;
+  const recentById = new Map<string, EmotionState['recentEvents'][number]>();
+  for (const state of states) {
+    for (const event of state.recentEvents) {
+      if (!recentById.has(event.id)) recentById.set(event.id, event);
+    }
+  }
+  return {
+    ...primary,
+    relationship: {
+      ...primary.relationship,
+      highestLevelEver: Math.max(...states.map((s) => s.relationship.highestLevelEver)),
+      levelFloor: Math.max(...states.map((s) => s.relationship.levelFloor)),
+    },
+    recentEvents: [...recentById.values()]
+      .sort((a, b) => b.timestamp - a.timestamp)
+      .slice(0, RECENT_EMOTION_EVENTS_LIMIT),
+    updatedAt: Math.max(...states.map((s) => s.updatedAt)),
+  };
+}
+
 /**
  * 恢复状态（INSERT OR IGNORE 不覆盖本机关系）+ 事件流水（逐条幂等，
- * 消息外键不存在时由 SQLite 拒绝该事件——跳过计数，不影响状态恢复）。
+ * 助手/消息外键不存在时置空——历史仍属于她，不因来源缺失丢弃）。
  */
-export function restoreEmotionStates(db: any, entries: EmotionTrackEntry[]): {
-  imported: number;
-  skipped: number;
-} {
+export function restoreEmotionStates(
+  db: DatabaseInstance,
+  entries: EmotionTrackEntry[],
+  currentSelfKey: string,
+): { imported: number; skipped: number } {
   const assistantExists = db.prepare(`SELECT 1 FROM assistants WHERE id = ?`);
-  const rowExists = db.prepare(
-    `SELECT 1 FROM assistant_emotion_states WHERE assistant_id = ?`,
-  );
+  const messageExists = db.prepare(`SELECT 1 FROM messages WHERE id = ?`);
   const insertState = db.prepare(
-    `INSERT OR IGNORE INTO assistant_emotion_states(assistant_id, state_json, updated_at)
+    `INSERT OR IGNORE INTO self_emotion_states(self_key, state_json, updated_at)
      VALUES (?, ?, ?)`,
   );
   const insertEvent = db.prepare(
     `INSERT OR IGNORE INTO emotion_events(
-       id, assistant_id, type, source, emotion, intensity, message_id, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       id, self_key, assistant_id, type, source, emotion, intensity, message_id, created_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   let imported = 0;
   let skipped = 0;
-  for (const entry of entries) {
-    const parsed = emotionStateSchema.safeParse(entry.state);
-    const assistantOk =
-      typeof entry.assistantId === 'string' && Boolean(assistantExists.get(entry.assistantId));
-    if (!parsed.success || !assistantOk) {
+
+  for (const group of groupEntries(entries, currentSelfKey)) {
+    const state = mergeStates(group.states);
+    if (!state) {
       skipped++;
       continue;
     }
-    const state: EmotionState = parsed.data;
-    const stateExisted = Boolean(rowExists.get(entry.assistantId));
-    if (!stateExisted) {
-      insertState.run(
-        entry.assistantId,
-        JSON.stringify(state),
-        new Date(state.updatedAt).toISOString(),
-      );
-      imported++;
-    } else {
-      skipped++;
-    }
+    const result = insertState.run(
+      group.selfKey,
+      JSON.stringify(state),
+      new Date(state.updatedAt).toISOString(),
+    );
+    if (result.changes > 0) imported++;
+    else skipped++;
 
-    // 事件：即使状态行已存在也尝试补录（INSERT OR IGNORE，已存在/消息缺失跳过）
-    for (const event of entry.events ?? []) {
+    for (const event of group.events) {
       if (!validEvent(event)) continue;
       try {
+        const rawAssistantId = event.assistantId;
+        const assistant =
+          typeof rawAssistantId === 'string' && assistantExists.get(rawAssistantId)
+            ? rawAssistantId
+            : null;
+        const messageId =
+          typeof event.messageId === 'string' && messageExists.get(event.messageId)
+            ? event.messageId
+            : null;
         insertEvent.run(
           event.id,
-          entry.assistantId,
+          group.selfKey,
+          assistant,
           event.type,
           event.source,
           event.emotion ?? null,
           event.intensity ?? null,
-          event.messageId ?? null,
+          messageId,
           event.createdAt,
         );
       } catch {
-        /* 外键（消息不存在）等约束失败：跳过该事件 */
+        /* 其他约束失败：跳过该事件 */
       }
     }
   }

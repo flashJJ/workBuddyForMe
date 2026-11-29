@@ -54,7 +54,7 @@ export function useChatPetRelay({
 
   // v2.2：真实状态快照——展示关系等级 = displayLevelOf(relationship, relation)，档位由情绪派生。
   // 拉取失败/无助手时回落 0 / normal（保守口径：不熟不做亲昵动作）。
-  const { state: emotionState } = useEmotionState(assistantId, messages, proactiveContent);
+  const { state: emotionState } = useEmotionState(messages, proactiveContent);
   const relationshipLevel = React.useMemo(
     () =>
       emotionState

@@ -45,24 +45,19 @@ export function buildSelfTimeline(
     },
   ];
 
-  // v5.12：里程碑跨所有助手，按 key 取最早一次，避免多助手重复条目
-  const achievedByKey = new Map<string, string>();
-  for (const milestone of createRelationshipMilestoneRepository(deps.db).listAll()) {
-    const current = achievedByKey.get(milestone.milestoneKey);
-    if (!current || milestone.achievedAt < current) {
-      achievedByKey.set(milestone.milestoneKey, milestone.achievedAt);
-    }
-  }
-  for (const [milestoneKey, achievedAt] of achievedByKey) {
-    const label = SELF_MILESTONE_LABELS[milestoneKey];
+  // v5.13：里程碑归属当前形象，按 selfKey 读取（唯一索引保证同 key 一条）
+  for (const milestone of createRelationshipMilestoneRepository(deps.db).findBySelf(
+    options.selfKey,
+  )) {
+    const label = SELF_MILESTONE_LABELS[milestone.milestoneKey];
     if (!label) continue;
     entries.push({
-      id: `milestone:${milestoneKey}`,
+      id: `milestone:${milestone.milestoneKey}`,
       kind: 'milestone',
-      at: achievedAt,
+      at: milestone.achievedAt,
       title: label,
       refKind: 'milestone',
-      refId: milestoneKey,
+      refId: milestone.milestoneKey,
     });
   }
 

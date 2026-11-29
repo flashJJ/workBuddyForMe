@@ -16,7 +16,10 @@ import { restoreBackup, precheckBackup } from '../restore';
 import { createWebCipher } from '../../../secrets/cipher';
 import { ensureSeedData } from '../../../services/base/seed';
 
-describe('备份恢复 · emotion 轨（v1.6）', () => {
+const SELF = 'vrm:builtin:xuetuan';
+const OTHER = 'vrm:user:custom';
+
+describe('备份恢复 · emotion 轨（v5.13 selfKey 归属）', () => {
   let srcDb: DatabaseInstance;
   let dstDb: DatabaseInstance;
   let tempRoot: string;
@@ -35,10 +38,9 @@ describe('备份恢复 · emotion 轨（v1.6）', () => {
     rmSync(tempRoot, { recursive: true, force: true });
   });
 
-  it('roundtrip：内置助手导入、缺失助手跳过、幂等不覆盖、归档版本当前', async () => {
+  it('roundtrip：按 selfKey 导入两份状态、幂等不覆盖、归档版本当前', async () => {
     ensureSeedData(srcDb);
     const NOW = Date.UTC(2026, 9, 12, 8, 0, 0);
-    // 内置助手有真实关系状态；自定义助手仅存在于源库（目标库缺失→跳过）
     const emotionRepo = createEmotionStateRepository(srcDb);
     const builtinState = createDefaultEmotionState(NOW);
     builtinState.mood.happiness = 63;
@@ -46,38 +48,34 @@ describe('备份恢复 · emotion 轨（v1.6）', () => {
     builtinState.recentEvents = [
       { id: 'e1', type: 'praise', source: 'model', timestamp: NOW },
     ];
-    emotionRepo.upsert('builtin-general', builtinState);
+    emotionRepo.upsert(SELF, builtinState);
 
-    srcDb
-      .prepare(
-        `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('custom-a','自定义','t','t')`,
-      )
-      .run();
-    const customState = createDefaultEmotionState(NOW);
-    customState.relation.intimacy = 40;
-    emotionRepo.upsert('custom-a', customState);
+    const otherState = createDefaultEmotionState(NOW);
+    otherState.relation.intimacy = 40;
+    emotionRepo.upsert(OTHER, otherState);
 
     const { archive, manifest } = await exportBackup(
       { db: srcDb, cipher: createWebCipher() },
       { tracks: ['emotion'] },
     );
-    expect(manifest.backupSchemaVersion).toBe(9);
+    expect(manifest.backupSchemaVersion).toBe(10);
     expect(manifest.tracks.emotion?.entryCount).toBe(2);
 
     const pre = await precheckBackup(archive);
     expect(pre.tracks.emotion).toBe(2);
 
-    // 首次恢复：内置 1 导入、自定义 1 跳过（助手不存在）
+    // 首次恢复：两份 selfKey 状态都导入（新档保留 selfKey，不代表当前形象）
     const r1 = await restoreBackup({ db: dstDb, cipher: createWebCipher() }, archive);
-    expect(r1.imported.emotion).toBe(1);
-    expect(r1.skipped.emotion).toBe(1);
+    expect(r1.imported.emotion).toBe(2);
+    expect(r1.skipped.emotion).toBe(0);
 
     const dstRepo = createEmotionStateRepository(dstDb);
-    const restored = dstRepo.get('builtin-general');
+    const restored = dstRepo.get(SELF);
     expect(restored).not.toBeNull();
     expect(restored?.state.mood.happiness).toBe(63);
     expect(restored?.state.relation).toEqual({ intimacy: 71, trust: 66 });
     expect(restored?.state.recentEvents).toHaveLength(1);
+    expect(dstRepo.get(OTHER)?.state.relation.intimacy).toBe(40);
 
     // 幂等：第二次恢复全部跳过（不覆盖本机关系）
     const r2 = await restoreBackup({ db: dstDb, cipher: createWebCipher() }, archive);
@@ -85,13 +83,50 @@ describe('备份恢复 · emotion 轨（v1.6）', () => {
     expect(r2.skipped.emotion).toBe(2);
   });
 
-  it('M4：事件流水随状态一起导出/恢复（消息外键缺失事件跳过）', async () => {
+  it('旧档（只有 assistantId）归入当前形象，多助手收敛为一份', async () => {
+    ensureSeedData(dstDb);
+    const NOW = Date.UTC(2026, 9, 12, 8, 0, 0);
+    const { packTarGz } = await import('../../export/export-archive');
+    const { backupManifestSchema, CURRENT_BACKUP_SCHEMA_VERSION } = await import(
+      '@wbfm/shared/backup'
+    );
+    const low = createDefaultEmotionState(NOW);
+    low.relation = { intimacy: 10, trust: 10 };
+    const high = createDefaultEmotionState(NOW + 1000);
+    high.relation = { intimacy: 70, trust: 60 };
+    const manifest = backupManifestSchema.parse({
+      backupSchemaVersion: CURRENT_BACKUP_SCHEMA_VERSION,
+      appVersion: '5.12.0',
+      createdAt: new Date().toISOString(),
+      tracks: {
+        conversations: { files: 'conversations.json', entryCount: 0 },
+        knowledge: { files: 'knowledge.json', knowledgeBaseCount: 0, documentCount: 0 },
+        settings: { files: 'settings.json' },
+        attachments: { files: 'attachments/', entryCount: 0, totalBytes: 0 },
+        emotion: { files: 'emotion.json', entryCount: 2 },
+      },
+    });
+    const emotionJson = JSON.stringify([
+      { assistantId: 'builtin-general', state: low, updatedAt: new Date(NOW).toISOString() },
+      { assistantId: 'builtin-other', state: high, updatedAt: new Date(NOW + 1000).toISOString() },
+    ]);
+    const archive = await packTarGz({ 'emotion.json': emotionJson }, [], manifest);
+
+    const result = await restoreBackup({ db: dstDb, cipher: createWebCipher() }, archive);
+    expect(result.imported.emotion).toBe(1);
+    expect(result.skipped.emotion).toBe(0);
+    const states = createEmotionStateRepository(dstDb).list();
+    expect(states).toHaveLength(1);
+    expect(states[0]!.state.relation).toEqual({ intimacy: 70, trust: 60 });
+  });
+
+  it('M4：事件流水随状态一起导出/恢复；消息外键缺失时置空而非丢弃', async () => {
     ensureSeedData(srcDb);
     const NOW = Date.UTC(2026, 9, 12, 8, 0, 0);
     const stateRepo = createEmotionStateRepository(srcDb);
     const state = createDefaultEmotionState(NOW);
     state.mood.happiness = 50;
-    stateRepo.upsert('builtin-general', state);
+    stateRepo.upsert(SELF, state);
 
     // 直接写事件表（一条有合法消息外键，一条消息不存在）
     const convRepo = createConversationRepository(srcDb);
@@ -104,16 +139,16 @@ describe('备份恢复 · emotion 轨（v1.6）', () => {
     }).id;
     srcDb
       .prepare(
-        `INSERT INTO emotion_events(id,assistant_id,type,source,emotion,intensity,message_id,created_at)
-         VALUES ('ev1','builtin-general','praise','model','joy',0.7,?,?)`,
+        `INSERT INTO emotion_events(id,self_key,assistant_id,type,source,emotion,intensity,message_id,created_at)
+         VALUES ('ev1',?,'builtin-general','praise','model','joy',0.7,?,?)`,
       )
-      .run(msgId, new Date(NOW).toISOString());
+      .run(SELF, msgId, new Date(NOW).toISOString());
     srcDb
       .prepare(
-        `INSERT INTO emotion_events(id,assistant_id,type,source,created_at)
-         VALUES ('ev2','builtin-general','chat','rule',?)`,
+        `INSERT INTO emotion_events(id,self_key,assistant_id,type,source,created_at)
+         VALUES ('ev2',?,'builtin-general','chat','rule',?)`,
       )
-      .run(new Date(NOW + 1000).toISOString());
+      .run(SELF, new Date(NOW + 1000).toISOString());
 
     const { archive } = await exportBackup(
       { db: srcDb, cipher: createWebCipher() },
@@ -122,10 +157,11 @@ describe('备份恢复 · emotion 轨（v1.6）', () => {
     await restoreBackup({ db: dstDb, cipher: createWebCipher() }, archive);
 
     const rows = dstDb
-      .prepare(`SELECT id, type, message_id AS mid FROM emotion_events ORDER BY id`)
-      .all() as Array<{ id: string; type: string; mid: string | null }>;
-    // 消息未随备份（未选 conversations 轨）→ ev1 外键缺失被跳过；ev2 无外键正常导入
-    expect(rows.map((r) => r.id)).toEqual(['ev2']);
+      .prepare(`SELECT id, self_key, message_id AS mid FROM emotion_events ORDER BY id`)
+      .all() as Array<{ id: string; self_key: string; mid: string | null }>;
+    // 消息未随备份（未选 conversations 轨）→ ev1 的 message_id 置空；事件本身保留
+    expect(rows.map((r) => r.id)).toEqual(['ev1', 'ev2']);
+    expect(rows[0]).toMatchObject({ self_key: SELF, mid: null });
   });
 
   it('损坏 JSON：恢复抛出 VALIDATION_ERROR', async () => {
@@ -136,7 +172,7 @@ describe('备份恢复 · emotion 轨（v1.6）', () => {
     );
     const manifest = backupManifestSchema.parse({
       backupSchemaVersion: CURRENT_BACKUP_SCHEMA_VERSION,
-      appVersion: '1.6.0',
+      appVersion: '5.13.0',
       createdAt: new Date().toISOString(),
       tracks: {
         conversations: { files: 'conversations.json', entryCount: 0 },

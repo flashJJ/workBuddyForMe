@@ -1,21 +1,19 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runner';
+import { applyMigrations, getSchemaVersion } from './runner';
 
 /** 停在 v22 的库：结构只差 emotion_events */
 function createV22Database(): Database.Database {
   const db = new Database(':memory:');
-  applyMigrations(db);
-  db.pragma('user_version = 22');
+  applyMigrations(db, 22);
   return db;
 }
 
 describe('v023 迁移：emotion_events 情绪事件流水', () => {
-  it('全新空库：user_version=23，表与索引就位', () => {
+  it('v22 空库升级：user_version=23，表与索引就位', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
-    expect(LATEST_SCHEMA_VERSION).toBe(63);
+    applyMigrations(db, 23);
+    expect(getSchemaVersion(db)).toBe(23);
 
     const tables = db
       .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='emotion_events'`)
@@ -34,8 +32,8 @@ describe('v023 迁移：emotion_events 情绪事件流水', () => {
     db.prepare(
       `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a1','助手','t','t')`,
     ).run();
-    applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
+    applyMigrations(db, 23);
+    expect(getSchemaVersion(db)).toBe(23);
 
     const now = '2026-10-12T08:00:00.000Z';
     db.prepare(
@@ -67,7 +65,7 @@ describe('v023 迁移：emotion_events 情绪事件流水', () => {
     };
     expect(e2.mid).toBeNull();
 
-    // 助手级联删除
+    // 助手级联删除（v23 语义；v64 起改为保留事件、来源置空）
     db.prepare(`DELETE FROM assistants WHERE id='a1'`).run();
     const remaining = db.prepare(`SELECT COUNT(*) AS n FROM emotion_events`).get() as { n: number };
     expect(remaining.n).toBe(0);
@@ -76,8 +74,8 @@ describe('v023 迁移：emotion_events 情绪事件流水', () => {
 
   it('迁移幂等：重复执行 v023 不报错', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
-    expect(() => applyMigrations(db)).not.toThrow();
+    applyMigrations(db, 23);
+    expect(() => applyMigrations(db, 23)).not.toThrow();
     db.close();
   });
 });

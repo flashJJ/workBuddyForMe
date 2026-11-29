@@ -7,7 +7,7 @@ import {
 /**
  * v2.0 关系等级块（M0 冻结稿，见 docs/plan/v2.0/03 §5）。
  *
- * 挂在 assistant_emotion_states.state_json.relationship（schemaVersion 2）；
+ * 挂在 self_emotion_states.state_json.relationship（schemaVersion 2）；
  * v1 行无此块，读侧补 defaultRelationshipBlock()。等级是 relation 分数的
  * 派生展示层 + 慢速地板，原始 intimacy/trust 仍由 v1.6 emotion 内核维护。
  */
@@ -87,7 +87,10 @@ export const relationshipMilestonePayloadSchema = z
 
 export const relationshipMilestoneRecordSchema = z.object({
   id: z.string().min(1),
-  assistantId: z.string().min(1),
+  /** v5.13：里程碑归属的形象键；助手只是达成来源 */
+  selfKey: z.string().min(1),
+  /** 来源助手；助手删除后置空，里程碑本身仍保留 */
+  assistantId: z.string().min(1).nullable().default(null),
   milestoneKey: relationshipMilestoneKeySchema,
   achievedAt: z.string().datetime(),
   /** 轻量上下文（默认 {}；恢复与展示均宽容未知键） */

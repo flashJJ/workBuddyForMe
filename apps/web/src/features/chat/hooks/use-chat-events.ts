@@ -39,7 +39,6 @@ export interface ChatEventState {
  */
 export function useChatEvents(args: UseChatEventsArgs): ChatEventState {
   const { state: emotionState, expression } = useEmotionState(
-    args.assistantId,
     args.messages,
     args.proactiveContent,
   );

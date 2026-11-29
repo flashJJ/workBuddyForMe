@@ -64,9 +64,10 @@ export function aggregateRelationshipReport(
   const seriesDays = Math.max(1, Math.min(365, input.options?.seriesDays ?? REPORT_DEFAULT_SERIES_DAYS));
 
   const states = input.states.filter((s) => !excludedAssistants.has(s.assistantId));
-  const events = input.events.filter((e) => !excludedAssistants.has(e.assistantId));
+  // v5.13：事件/里程碑归属形象（selfKey）；assistantId 只是来源，不参与分桶
+  const events = input.events.filter((e) => !excludedAssistants.has(e.selfKey));
   const milestones = input.milestones.filter(
-    (m) => !excludedAssistants.has(m.assistantId) && !excludedMilestones.has(m.id),
+    (m) => !excludedAssistants.has(m.selfKey) && !excludedMilestones.has(m.id),
   );
 
   const nameOf = new Map(states.map((s) => [s.assistantId, s.name?.trim() || s.assistantId]));
@@ -88,7 +89,7 @@ export function aggregateRelationshipReport(
   const levelDistribution: [number, number, number, number] = [0, 0, 0, 0];
   const milestoneCountByAssistant = new Map<string, number>();
   for (const m of milestones) {
-    milestoneCountByAssistant.set(m.assistantId, (milestoneCountByAssistant.get(m.assistantId) ?? 0) + 1);
+    milestoneCountByAssistant.set(m.selfKey, (milestoneCountByAssistant.get(m.selfKey) ?? 0) + 1);
   }
   const assistants: ReportAssistantRow[] = states.map((row) => {
     const level = displayLevelOf(row.state.relationship, row.state.relation);
@@ -109,9 +110,9 @@ export function aggregateRelationshipReport(
   const upEventsByAssistant = new Map<string, EmotionEventView[]>();
   for (const e of events) {
     if (e.type !== 'level_up' || e.intensity === null) continue;
-    const list = upEventsByAssistant.get(e.assistantId) ?? [];
+    const list = upEventsByAssistant.get(e.selfKey) ?? [];
     list.push(e);
-    upEventsByAssistant.set(e.assistantId, list);
+    upEventsByAssistant.set(e.selfKey, list);
   }
   const unlockSets: [Set<string>, Set<string>, Set<string>] = [new Set(), new Set(), new Set()];
   const intervals: number[] = [];
@@ -206,8 +207,8 @@ export function aggregateRelationshipReport(
     milestones: milestones
       .map((m) => ({
         id: m.id,
-        assistantId: m.assistantId,
-        assistantName: nameOf.get(m.assistantId) ?? m.assistantId,
+        assistantId: m.selfKey,
+        assistantName: nameOf.get(m.selfKey) ?? m.selfKey,
         key: m.milestoneKey,
         achievedAt: m.achievedAt,
         dayKey: dayKeyOfIso(m.achievedAt),
