@@ -2,8 +2,8 @@
 /**
  * v5.17 操作者检索质量与性能评测（本地、离线、无模型）。
  *
- * 在内存 SQLite 上复现 v5.14 的混合检索：5,000 条近期消息 + 3 条超过扫描上限的
- * 目标消息 + 1 条 2 字查询目标；断言命中率、负例与 p95 延迟。
+ * 在内存 SQLite 上复现 v5.14 的混合检索：5,000 条近期消息 + 4 条超过扫描上限的
+ * 目标消息 + 1 条 2 字查询目标 + 1 条助手侧负例；断言命中率、负例与 p95 延迟。
  *
  * 用法：
  *   pnpm eval:search
@@ -50,7 +50,18 @@ function seed(db) {
   insertMessage(db, 'm-login', 'c-login', 'user', '上次那个登录报错是 token 过期，重新登录就好了', oldAt);
 
   insertConversation(db, 'c-deploy', '部署回滚', oldAt);
-  insertMessage(db, 'm-deploy', 'c-deploy', 'assistant', '部署失败后先回滚到上一个版本，再看构建日志', oldAt);
+  insertMessage(db, 'm-deploy', 'c-deploy', 'user', '部署失败后先回滚到上一个版本，再看构建日志', oldAt);
+
+  // 负例：命中词只出现在助手旧回答里（v5.21 起只召回用户侧原话）
+  insertConversation(db, 'c-her-answer', '她的旧回答', oldAt);
+  insertMessage(
+    db,
+    'm-her-answer',
+    'c-her-answer',
+    'assistant',
+    '迁移前先跑一遍快照校验，再回滚到稳定版本',
+    oldAt,
+  );
 
   insertConversation(db, 'c-weekend', '周末展览', oldAt);
   insertMessage(db, 'm-weekend', 'c-weekend', 'user', '周末去的那个展览叫「光的形状」，在美术馆三层', oldAt);
@@ -126,6 +137,7 @@ try {
     { query: '部署失败后有没有回滚', expect: '部署回滚' },
     { query: '周末那个展览叫什么名字', expect: '周末展览' },
     { query: '缓存报错', expect: '缓存排查' },
+    { query: '快照校验要怎么做', expect: null },
     { query: '量子纠缠通信', expect: null },
   ];
   const results = cases.map((item) => runCase(db, item));
