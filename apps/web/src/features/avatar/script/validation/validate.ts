@@ -13,7 +13,13 @@
  * cue 自带时长（wait/holdMs/ms）与权重（intensity/weight）超出范围即丢弃。
  * branch 递归清洗；清洗后为空的 branch 整条丢弃。
  */
-import { BEAT_MAX_MS, type Cue, type Scene, type SequenceStep } from '@wbfm/shared/schemas';
+import {
+  BEAT_MAX_MS,
+  isWithinWalkable,
+  type Cue,
+  type Scene,
+  type SequenceStep,
+} from '@wbfm/shared/schemas';
 import type { MotionContent } from '../../animation';
 import type { PropRegistry } from '../../vrm/props/prop-manifest';
 import { createScriptPrimitiveSets, type ScriptPrimitiveSets } from './registry';
@@ -154,11 +160,15 @@ function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
       return null;
     case 'camera':
       return null;
+    case 'move':
+      // v6.0 M2：米制目标必须落在可行走区域内（槽位/靠近目标在运行时解析）
+      return cue.to && 'x' in cue.to && !isWithinWalkable(cue.to)
+        ? `走位目标越界 (${cue.to.x}, ${cue.to.z})`
+        : null;
     case 'sound':
     case 'effect':
-    case 'move':
     case 'emit':
-      // M0 保留 cue：允许存在，运行时忽略并 warn
+      // 仍为保留 cue：允许存在，运行时忽略并 warn
       return null;
     default:
       return `未知 cue ${(cue as Cue).kind}`;

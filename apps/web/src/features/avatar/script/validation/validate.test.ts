@@ -219,6 +219,18 @@ describe('剧本白名单校验（P8.1 前置）', () => {
     expect(reasons).toContain('道具动作与类型不匹配 table/hold');
   });
 
+  it('M2：move 坐标超出可行走区域被剔除，槽位与镜头保留', () => {
+    const result = validateScene(
+      scene('move.scene', [
+        { at: 0, cue: cue({ kind: 'move', to: { slot: 'left' } }) },
+        { at: 1, cue: cue({ kind: 'move', to: { x: 3.2, z: 0 } }) },
+        { at: 2, cue: cue({ kind: 'camera', preset: 'wide' }) },
+      ]),
+    );
+    expect(result.scene.beats).toHaveLength(2);
+    expect(result.dropped.join('\n')).toContain('走位目标越界');
+  });
+
   it('T1.5：sequence 个别步骤缺失时降级为剩余首步并记录原因', () => {
     const result = validateScene(
       scene('recover.scene', [
