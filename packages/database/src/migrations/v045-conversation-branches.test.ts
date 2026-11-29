@@ -14,8 +14,8 @@ describe('v045 迁移：分支会话表', () => {
   it('全新库：版本 45、conversation_branches 与索引就位', () => {
     const db = new Database(':memory:');
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(65);
-    expect(LATEST_SCHEMA_VERSION).toBe(65);
+    expect(getSchemaVersion(db)).toBe(66);
+    expect(LATEST_SCHEMA_VERSION).toBe(66);
     expect(tables(db).has('conversation_branches')).toBe(true);
 
     const indexes = new Set(
@@ -41,8 +41,8 @@ describe('v045 迁移：分支会话表', () => {
     ).run();
 
     const result = applyMigrations(db);
-    expect(result.applied).toEqual([45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65]);
-    expect(getSchemaVersion(db)).toBe(65);
+    expect(result.applied).toEqual([45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66]);
+    expect(getSchemaVersion(db)).toBe(66);
     expect(tables(db).has('conversation_branches')).toBe(true);
     db.close();
   });
