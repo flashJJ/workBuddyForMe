@@ -45,13 +45,16 @@ flowchart LR
 
 ## 4. M2：走位、朝向与镜头
 
+> 状态：✅ 已完成（2026-11-30）。引擎、适配器与桌宠画布走位已接线；
+> 三席小剧场的镜头/灯光渲染消费放在 M5 舞台合成时接入，真机录屏与 E2E 同步在 M5 验收。
+
 | 任务 | 内容 | 验收 |
 |---|---|---|
-| T2.1 | 3D 舞台坐标系：米制、可行走区域、与 2D 槽位映射 | 坐标转换单测；越界拒绝 |
-| T2.2 | `move` cue：走/跑/挪，朝向目标（相机/角色/角度） | 真机：走到台前 → 转身 → 回位 |
-| T2.3 | 镜头预设：wide/medium/close/over-shoulder/follow，最短停留与次数限制 | 镜头切换单测 + 真机录屏 |
-| T2.4 | 灯光情绪预设（2–3 套），随 ShowType 切换 | 演出中切换无闪烁 |
-| T2.5 | 2D 舞台降级：忽略 move/camera，保留槽位 | 既有舞台 E2E 零回归 |
+| T2.1 | 3D 舞台坐标系：米制、可行走区域、与 2D 槽位映射 | ✅ 坐标转换/越界用例（[stage-space.test.ts](../../../packages/shared/src/schemas/script/performance/stage/stage-space.test.ts)） |
+| T2.2 | `move` cue：走/跑/挪，朝向目标（相机/角色/角度） | ✅ 适配器与桌宠画布走位单测（[vrm-adapter-stage.test.ts](../../../apps/web/src/features/avatar/script/adapters/vrm-adapter-stage.test.ts)、[vrm-pose-layer.test.ts](../../../apps/web/src/features/avatar/vrm/__tests__/vrm-pose-layer.test.ts)）；真机录屏留 M5 |
+| T2.3 | 镜头预设：wide/medium/close/over-shoulder/follow，最短停留与次数限制 | ✅ 预设矩阵与节流单测（[camera-plan.test.ts](../../../packages/shared/src/schemas/script/performance/stage/camera-plan.test.ts)）；渲染消费留 M5 |
+| T2.4 | 灯光情绪预设（2–3 套），随 ShowType 切换 | ✅ 三套灯光 + ShowType 派生（[lighting.test.ts](../../../packages/shared/src/schemas/script/performance/stage/lighting.test.ts)），并写入演出谱 `lighting` |
+| T2.5 | 2D 舞台降级：忽略 move/camera，保留槽位 | ✅ 后端降级矩阵用例 + 控制器缺能力时告警跳过；既有 2D 舞台 E2E 随 M5 全量回归 |
 
 ## 5. M3：道具交互
 

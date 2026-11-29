@@ -58,12 +58,13 @@ describe('cueSchema（Cue 契约）', () => {
     const reserved: Cue[] = [
       cueOf({ kind: 'sound', sound: 'chime', volume: 0.5 }),
       cueOf({ kind: 'effect', effect: 'sparkle', params: { count: 3 } }),
-      cueOf({ kind: 'move', target: 'random', durationMs: 800 }),
       cueOf({ kind: 'emit', event: 'script.done', payload: { ok: true } }),
-      cueOf({ kind: 'camera', preset: 'wide' }),
     ];
     for (const cue of reserved) expect(isM0IgnoredCue(cue)).toBe(true);
     expect(isM0IgnoredCue(cueOf({ kind: 'wait', ms: 10 }))).toBe(false);
+    // v6.0 M2：move / camera 已接线，不再进忽略列表
+    expect(isM0IgnoredCue(cueOf({ kind: 'move', target: 'random' }))).toBe(false);
+    expect(isM0IgnoredCue(cueOf({ kind: 'camera', preset: 'wide' }))).toBe(false);
     // v6.0 M1：sequence 已接线，不再进忽略列表
     expect(
       isM0IgnoredCue(cueOf({ kind: 'sequence', steps: [{ at: 0, pose: 'pose.wave' }], totalMs: 1000 })),

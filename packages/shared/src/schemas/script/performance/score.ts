@@ -20,7 +20,7 @@ import type {
   SoundCue,
   SpeakCue,
 } from '../cues';
-import type { ShowType } from '../show';
+import type { ShowType, StageLightingPreset } from '../show';
 
 export interface ScoreStep<T> {
   /** 相对场景起点的毫秒 */
@@ -53,6 +53,8 @@ export interface PerformanceScore {
   sceneId: string;
   schemaVersion: number;
   showType: ShowType;
+  /** v6.0 M2：灯光情绪（显式 stage.lighting 优先，否则按 ShowType 派生） */
+  lighting: StageLightingPreset;
   /** 场景总时长：所有 cue 的最晚结束时间 */
   durationMs: number;
   tracks: PerformanceTracks;

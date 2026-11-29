@@ -24,6 +24,7 @@ import {
   type PosePresetActions,
   type VrmCueTarget,
 } from './contracts';
+import { StageCueDriver } from './stage-cues';
 
 export { BUILTIN_POSE_PRESETS };
 export type { PosePresetActions, VrmCueTarget };
@@ -63,8 +64,16 @@ export class VrmCueAdapter implements CueSink {
   private readonly propScenes = new Map<string, Set<string>>();
   /** P8：场景 → 最近一次剧本动作；场景结束/被打断时停循环动作 */
   private readonly motionByScene = new Map<string, string>();
+  /** v6.0 M2：走位/镜头执行器（按场景回收） */
+  private readonly stageCues: StageCueDriver;
 
-  constructor(private readonly options: VrmCueAdapterOptions) {}
+  constructor(private readonly options: VrmCueAdapterOptions) {
+    this.stageCues = new StageCueDriver({
+      controller: options.controller,
+      getPointer: options.getPointer,
+      warn: (message, ...args) => console.warn(message, ...args),
+    });
+  }
 
   /** 场景结束（complete/preempt/cancel）：停掉本场景启动的行为与道具 */
   end(sceneId: string, _reason: SceneEndReason): void {
@@ -89,6 +98,7 @@ export class VrmCueAdapter implements CueSink {
         this.options.controller.stopScriptMotion?.(motion);
       }
     }
+    this.stageCues.end(sceneId);
     const behavior = this.behaviorByScene.get(sceneId);
     if (!behavior) return;
     this.behaviorByScene.delete(sceneId);
@@ -127,8 +137,14 @@ export class VrmCueAdapter implements CueSink {
       case 'speak':
         this.speak(cue.text, cue.pool, cue.tts, random);
         break;
+      case 'move':
+        this.stageCues.move(cue, entry.sceneId, random);
+        break;
+      case 'camera':
+        this.stageCues.camera(cue, entry);
+        break;
       default:
-        // wait/branch 由 Director 展开；sound/effect/move/emit 在 M0 被 Director 过滤
+        // wait/branch 由 Director 展开；sound/effect/emit 仍由 Director 过滤
         console.warn('[VrmCueAdapter] 未实现的 cue:', cue.kind);
     }
   }

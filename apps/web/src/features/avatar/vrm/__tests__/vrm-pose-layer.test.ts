@@ -229,6 +229,20 @@ describe('VrmPoseLayer.applyBodyIdle', () => {
     expect(scene.rotation.y).toBe(Math.PI);
   });
 
+  it('v6.0 M2：走位在基准 x 上平滑偏移，结束后停在目标', () => {
+    const { vrm, scene } = makeVrm();
+    const layer = new VrmPoseLayer(vrm, new Map());
+    layer.captureBase();
+    layer.stageMove.moveTo({ x: 1.2, z: 0 }, 1000);
+    for (let i = 0; i < 30; i += 1) layer.applyBodyIdle(1 + i / 30, 1 / 30, false, false);
+    expect(scene.position.x).toBeCloseTo(1.2, 2);
+    expect(layer.stageMove.point.x).toBeCloseTo(1.2, 2);
+
+    layer.stageMove.stop();
+    layer.applyBodyIdle(3, 1 / 30, false, false);
+    expect(scene.position.x).toBeCloseTo(1.2, 2);
+  });
+
   it('背对转到基准 + π，转回后回到基准', () => {
     const { vrm, scene } = makeVrm();
     const layer = new VrmPoseLayer(vrm, new Map());
