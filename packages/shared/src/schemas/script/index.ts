@@ -3,6 +3,8 @@ export * from './conditions';
 export * from './cues';
 export * from './decision';
 export * from './generated';
+export * from './performance';
 export * from './presets';
 export * from './scene';
 export * from './scene-pack';
+export * from './show';

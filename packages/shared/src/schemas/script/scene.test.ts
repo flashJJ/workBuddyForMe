@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { presetSchema, resolvePreset } from './presets';
-import { BEAT_MAX_MS, sceneSchema } from './scene';
+import {
+  BEAT_MAX_MS,
+  LEGACY_SCRIPT_SCHEMA_VERSION,
+  SCRIPT_SCHEMA_VERSION,
+  sceneSchema,
+  sceneSchemaVersion,
+} from './scene';
 
 const minimalScene = {
   id: 'ambient.whisper',
@@ -15,6 +21,11 @@ describe('sceneSchema（Scene / Beat 契约）', () => {
     expect(scene.interrupt).toBe('all');
     expect(scene.triggers).toEqual([]);
     expect(scene.gating).toBeUndefined();
+    // 旧剧本零回归：缺省不带 schemaVersion / showType 等 v2 字段
+    expect(scene.schemaVersion).toBeUndefined();
+    expect(scene.showType).toBeUndefined();
+    expect(scene.cast).toBeUndefined();
+    expect(scene.stage).toBeUndefined();
   });
 
   it('完整场景解析：触发键 / 门控 / 抢占 / 多 beat', () => {
@@ -65,6 +76,82 @@ describe('sceneSchema（Scene / Beat 契约）', () => {
     });
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error.issues[0]?.path).toEqual(['beats', 1, 'at']);
+  });
+
+  it('版本辅助函数：缺失按 v1，显式声明按声明值', () => {
+    expect(sceneSchemaVersion({})).toBe(LEGACY_SCRIPT_SCHEMA_VERSION);
+    expect(sceneSchemaVersion({ schemaVersion: 2 })).toBe(2);
+  });
+
+  it('v2 场景可声明演出类型 / 角色 / 舞台与新 cue', () => {
+    const scene = sceneSchema.parse({
+      id: 'show.tea',
+      schemaVersion: SCRIPT_SCHEMA_VERSION,
+      showType: 'dialogue',
+      cast: ['actor:ranka', 'actor:feibi'],
+      stage: {
+        lighting: 'warm',
+        positions: { 'actor:ranka': { x: 0, z: 1 } },
+      },
+      beats: [
+        { at: 0, cue: { kind: 'camera', preset: 'wide' } },
+        {
+          at: 500,
+          cue: { kind: 'sequence', steps: [{ at: 0, gesture: 'nod' }], totalMs: 1200 },
+        },
+      ],
+    });
+    expect(scene.schemaVersion).toBe(2);
+    expect(scene.showType).toBe('dialogue');
+    expect(scene.cast).toEqual(['actor:ranka', 'actor:feibi']);
+    expect(scene.stage?.lighting).toBe('warm');
+  });
+
+  it('版本缺失按 v1：v2 能力被拒绝并指向 schemaVersion', () => {
+    const result = sceneSchema.safeParse({
+      id: 'show.legacy',
+      showType: 'dance',
+      beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient' } }],
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0]?.path).toEqual(['schemaVersion']);
+
+    const nested = sceneSchema.safeParse({
+      id: 'show.nested',
+      beats: [
+        {
+          at: 0,
+          cue: {
+            kind: 'branch',
+            if: { flag: 'busy' },
+            then: [{ kind: 'prop', prop: 'teacup', action: 'use' }],
+          },
+        },
+      ],
+    });
+    expect(nested.success).toBe(false);
+  });
+
+  it('schemaVersion 不能超过当前版本', () => {
+    expect(
+      sceneSchema.safeParse({
+        id: 'show.future',
+        schemaVersion: SCRIPT_SCHEMA_VERSION + 1,
+        beats: [{ at: 0, cue: { kind: 'wait', ms: 0 } }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('v1 兼容：旧 move / 旧道具动作不要求版本升级', () => {
+    const scene = sceneSchema.parse({
+      id: 'legacy.compat',
+      beats: [
+        { at: 0, cue: { kind: 'move', target: 'center', durationMs: 800 } },
+        { at: 100, cue: { kind: 'prop', prop: 'teacup', action: 'attach' } },
+        { at: 200, cue: { kind: 'prop', prop: 'table', action: 'show' } },
+      ],
+    });
+    expect(scene.beats).toHaveLength(3);
   });
 });
 

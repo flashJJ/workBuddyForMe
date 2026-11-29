@@ -13,7 +13,7 @@
  * cue 自带时长（wait/holdMs/ms）与权重（intensity/weight）超出范围即丢弃。
  * branch 递归清洗；清洗后为空的 branch 整条丢弃。
  */
-import { BEAT_MAX_MS, type Cue, type Scene } from '@wbfm/shared/schemas';
+import { BEAT_MAX_MS, type Cue, type Scene, type SequenceStep } from '@wbfm/shared/schemas';
 import type { MotionContent } from '../../animation';
 import type { PropRegistry } from '../../vrm/props/prop-manifest';
 import { createScriptPrimitiveSets, type ScriptPrimitiveSets } from './registry';
@@ -59,6 +59,52 @@ function textIssue(value: string | undefined, label: string): string | null {
   return text.length <= MAX_TEXT_LENGTH ? null : `${label} 超过 ${MAX_TEXT_LENGTH} 字`;
 }
 
+/** v6.0：sequence 步骤与单条 body cue 用同一套白名单 */
+function sequenceStepIssue(step: SequenceStep, primitives: ScriptPrimitiveSets): string | null {
+  if (step.motion !== undefined) {
+    if (!step.motion.startsWith('motion:')) {
+      if (!primitives.motions.has(step.motion)) return `未登记 motion ${step.motion}`;
+    } else {
+      const fileRef = step.motion.slice('motion:'.length).trim();
+      if (!fileRef || fileRef.length > MAX_ID_LENGTH) return `VRMA motion fileRef 非法 ${step.motion}`;
+    }
+  }
+  if (
+    step.pose !== undefined &&
+    !primitives.presets.has(step.pose) &&
+    !primitives.poses.has(step.pose)
+  ) {
+    return `未知 pose 预设 ${step.pose}`;
+  }
+  if (step.gesture !== undefined && !primitives.gestures.has(step.gesture)) {
+    return `未知手势 ${step.gesture}`;
+  }
+  if (step.behavior !== undefined && !primitives.behaviors.has(step.behavior)) {
+    return `未登记 behavior ${step.behavior}`;
+  }
+  return null;
+}
+
+function propIssue(
+  cue: Extract<Cue, { kind: 'prop' }>,
+  primitives: ScriptPrimitiveSets,
+): string | null {
+  const kind = primitives.props.get(cue.prop);
+  if (!kind) return `未登记道具 ${cue.prop}`;
+  const stageAction = cue.action === 'show' || cue.action === 'hide';
+  if (stageAction !== (kind === 'stage')) {
+    return `道具动作与类型不匹配 ${cue.prop}/${cue.action}`;
+  }
+  if (cue.pair) {
+    const base = primitives.props.get(cue.pair.base);
+    const on = primitives.props.get(cue.pair.on);
+    if (!base) return `未登记道具 ${cue.pair.base}`;
+    if (!on) return `未登记道具 ${cue.pair.on}`;
+    if (cue.pair.base === cue.pair.on) return 'pair 不能引用同一道具';
+  }
+  return null;
+}
+
 function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
   switch (cue.kind) {
     case 'pose':
@@ -79,14 +125,8 @@ function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
     }
     case 'behavior':
       return primitives.behaviors.has(cue.behavior) ? null : `未登记 behavior ${cue.behavior}`;
-    case 'prop': {
-      const kind = primitives.props.get(cue.prop);
-      if (!kind) return `未登记道具 ${cue.prop}`;
-      const stageAction = cue.action === 'show' || cue.action === 'hide';
-      return stageAction === (kind === 'stage')
-        ? null
-        : `道具动作与类型不匹配 ${cue.prop}/${cue.action}`;
-    }
+    case 'prop':
+      return propIssue(cue, primitives);
     case 'expression':
       if (!primitives.expressions.has(cue.tag)) return `未知表情 ${cue.tag}`;
       return rangeIssue(cue.holdMs, MAX_HOLD_MS, 'expression holdMs');
@@ -108,6 +148,15 @@ function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
     case 'wait':
       return rangeIssue(cue.ms, MAX_WAIT_MS, 'wait ms');
     case 'branch':
+      return null;
+    case 'sequence': {
+      for (const [index, step] of cue.steps.entries()) {
+        const issue = sequenceStepIssue(step, primitives);
+        if (issue) return `steps[${index}]: ${issue}`;
+      }
+      return null;
+    }
+    case 'camera':
       return null;
     case 'sound':
     case 'effect':

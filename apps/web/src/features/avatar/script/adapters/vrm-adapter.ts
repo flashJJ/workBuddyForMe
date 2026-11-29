@@ -71,6 +71,15 @@ export const BUILTIN_POSE_PRESETS: Readonly<Record<string, PosePresetActions>> =
 export const DEFAULT_EXPRESSION_HOLD_MS = 2000;
 export const DEFAULT_LINE_MS = 3200;
 
+/** v6.0 新增道具交互动作：M3 之前只接受契约，不执行 */
+const V6_PROP_ACTIONS: ReadonlySet<ScriptPropAction> = new Set([
+  'hold',
+  'use',
+  'give',
+  'place',
+  'put-away',
+]);
+
 export interface VrmCueAdapterOptions {
   controller: VrmCueTarget;
   /** 字幕气泡（i18n key，与旧 executor 的 showSubtitle 同口径） */
@@ -144,7 +153,7 @@ export class VrmCueAdapter implements CueSink {
         this.behavior(cue.behavior, entry.sceneId);
         break;
       case 'prop':
-        this.prop(cue.prop, cue.action, entry.sceneId);
+        this.prop(cue.prop, cue.action, entry.sceneId, cue.pair !== undefined);
         break;
       case 'expression':
         this.expression(cue.tag, cue.holdMs);
@@ -214,7 +223,17 @@ export class VrmCueAdapter implements CueSink {
   }
 
   /** S3/S4：手持道具 attach/detach，场景道具 show/hide；动作与 kind 必须匹配 */
-  private prop(id: string, action: ScriptPropAction, sceneId: string): void {
+  private prop(
+    id: string,
+    action: ScriptPropAction,
+    sceneId: string,
+    hasPair = false,
+  ): void {
+    // v6.0 M0：交互动作与组合道具先冻结契约，M3 接线前整体跳过（避免误 attach）
+    if (V6_PROP_ACTIONS.has(action) || hasPair) {
+      console.warn('[VrmCueAdapter] 道具交互待 M3 接线，跳过:', id, action);
+      return;
+    }
     const spec = (this.options.getProps?.() ?? PROPS)[id];
     if (!spec) {
       console.warn('[VrmCueAdapter] 未登记道具，跳过:', id);

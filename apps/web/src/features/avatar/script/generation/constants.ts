@@ -45,4 +45,9 @@ export const GENERATED_BLOCKED_CUES = new Set([
   'effect',
   'move',
   'emit',
+  'sequence',
+  'camera',
 ]);
+
+/** 生成场景仍只允许 v1 道具动作；v2 交互动作在 M4 按 ShowType 再放开 */
+export const GENERATED_PROP_ACTIONS = new Set(['attach', 'detach', 'show', 'hide']);

@@ -177,6 +177,48 @@ describe('剧本白名单校验（P8.1 前置）', () => {
     expect(reasons).toContain('wait ms');
   });
 
+  it('v6.0：sequence 步骤走同一套白名单，v2 道具动作按类型校验', () => {
+    const result = validateScene(
+      scene('v2.scene', [
+        {
+          at: 0,
+          cue: cue({
+            kind: 'sequence',
+            steps: [
+              { at: 0, pose: 'stand' },
+              { at: 100, motion: 'motion.wave' },
+              { at: 200, gesture: 'nod' },
+            ],
+            totalMs: 1000,
+          }),
+        },
+        {
+          at: 1,
+          cue: cue({ kind: 'sequence', steps: [{ at: 0, pose: 'missing-pose' }], totalMs: 500 }),
+        },
+        { at: 2, cue: cue({ kind: 'prop', prop: 'teacup', action: 'use' }) },
+        {
+          at: 3,
+          cue: cue({
+            kind: 'prop',
+            prop: 'teacup',
+            action: 'hold',
+            pair: { base: 'teacup', on: 'missing-prop' },
+          }),
+        },
+        { at: 4, cue: cue({ kind: 'prop', prop: 'table', action: 'hold' }) },
+        { at: 5, cue: cue({ kind: 'camera', preset: 'wide' }) },
+      ]),
+    );
+
+    // 合法：sequence、手持 use、camera
+    expect(result.scene.beats).toHaveLength(3);
+    const reasons = result.dropped.join('\n');
+    expect(reasons).toContain('steps[0]');
+    expect(reasons).toContain('missing-prop');
+    expect(reasons).toContain('道具动作与类型不匹配 table/hold');
+  });
+
   it('清洗后没有合法 beat 时记录原因', () => {
     const result = validateScene(
       scene('empty.scene', [
