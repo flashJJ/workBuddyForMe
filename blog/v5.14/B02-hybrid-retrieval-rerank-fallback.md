@@ -32,10 +32,10 @@ export function buildTrigramQuery(query: string, maxTerms = 24): string | null {
 ## 第一路：bm25 取前 80 条
 
 ```sql
-SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
-  FROM messages_fts
-  JOIN messages m ON m.id = messages_fts.message_id
-  JOIN conversations c ON c.id = m.conversation_id
+ SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
+   FROM messages_fts
+   JOIN messages m ON m.rowid = messages_fts.rowid
+   JOIN conversations c ON c.id = m.conversation_id
  WHERE messages_fts MATCH @match
    AND m.role IN ('user', 'assistant')
    AND m.created_at >= @since
@@ -44,6 +44,8 @@ SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
  ORDER BY bm25(messages_fts)
  LIMIT 80
 ```
+
+后来索引改成 external content，关联键从 `message_id` 换成 `m.rowid = messages_fts.rowid`，召回逻辑不变。
 
 几个过滤条件都不是随手加的：
 

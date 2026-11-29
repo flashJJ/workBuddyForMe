@@ -21,13 +21,13 @@
 
 ```sql
 CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages BEGIN
-  INSERT INTO messages_fts(content, message_id) VALUES (new.content, new.id);
+  INSERT INTO messages_fts(rowid, content) VALUES (new.rowid, new.content);
 END;
 ```
 
-另外两个管更新和删除：内容更新时先删后插，删除时删掉索引行。
+另外两个管更新和删除：内容更新时先按 rowid 发 `'delete'` 再插入，删除时按 rowid 清理索引行。
 
-关联用消息 id，不用 rowid——数据库执行整理之后 rowid 会变，id 不会。
+关联用消息 rowid（external content）；索引不复制正文，查询按 `m.rowid = messages_fts.rowid` 回读。第一版曾用消息 id 关联以避免 VACUUM 漂移，后来为了删除性能换成了 rowid，并明确应用不做 VACUUM。
 
 关键在于「隐式」：恢复代码里没有任何一行提到索引。只要触发器在写入时已经存在，索引就自动跟上；反过来，如果为了提速临时关掉触发器做批量插入，索引就会静默地空掉。
 
@@ -52,7 +52,12 @@ const result = await restoreBackup(dst, archive);
 expect(result.imported.messages).toBe(1);
 
 const rows = dstDb
-  .prepare(`SELECT message_id FROM messages_fts WHERE messages_fts MATCH ?`)
+  .prepare(
+    `SELECT m.id
+       FROM messages_fts
+       JOIN messages m ON m.rowid = messages_fts.rowid
+      WHERE messages_fts MATCH ?`,
+  )
   .all('"部署失败"');
 expect(rows).toHaveLength(1);
 ```

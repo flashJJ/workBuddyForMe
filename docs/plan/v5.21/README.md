@@ -61,20 +61,29 @@ bm25 偏爱短文档，单个长会话可能占满 80 条候选；扫描并集�
 
 修复：FTS 召回改为分轮查询。每轮把已出现的会话排除后再取下一批，最多 3 轮，直到凑够目标会话数或结果不足一页。新增「旧会话超出扫描窗口、又被长会话挤出候选」的回归用例。
 
-## 3. 暂不修复的边界
+### 2.7 删除/更新触发器按 message_id 全表扫描
 
-### 3.1 删除/更新触发器按 UNINDEXED 的 message_id 全表扫描
+原 FTS 用 `message_id UNINDEXED` 列定位索引行；FTS5 无法给该列建索引，删除/更新只能全表扫描，删长会话会阻塞写事务。
 
-`DELETE FROM messages_fts WHERE message_id = old.id` 在 FTS5 上只能全扫；批量删除 500 条消息实测约 833ms，随索引线性增长，删长会话会阻塞写事务。
+修复：迁移到 schema 66，FTS 改为 external content + rowid：
 
-彻底修复需要改成 external content FTS + 稳定 rowid，或额外维护 message_id → rowid 映射，并处理 VACUUM 后 rowid 变化；属于迁移级改动，本轮不动，记为已知边界，后续单独评估。
+- 索引不复制正文，查询按 `m.rowid = messages_fts.rowid` 回读 `messages.content`；
+- 删除/更新触发器用 FTS5 `'delete'` 命令按 rowid 精确删除，单条 O(1)；
+- 存量消息回填，启动自愈也改为重跑 v066。
+
+注意：external content 依赖 `messages.rowid` 稳定。应用不对 `messages` 执行 VACUUM；若未来引入 VACUUM，需要先重建索引。
+
+## 3. 注意事项
+
+- FTS 是派生索引，仍不入备份；恢复消息时由触发器重建。
+- `messages` 表保持 TEXT 主键；后续若改成 INTEGER 主键或引入 VACUUM，需要同步评估本索引。
 
 ## 4. 验证
 
 - `pnpm check` 通过；
 - `pnpm --filter @wbfm/web test` 全绿；
-- `pnpm --filter @wbfm/core test`、`pnpm --filter @wbfm/database test` 全绿；
-- `pnpm eval:search` 命中 5/5，p95 13.5ms（预算 300ms；并集扫描后仍远低于预算）。
+- `pnpm --filter @wbfm/core test`、`pnpm --filter @wbfm/database test` 全绿（database 102 文件 / 373 用例）；
+- `pnpm eval:search` 命中 5/5，p95 16.4ms（预算 300ms）。
 
 ## 5. 博客交付
 
@@ -84,8 +93,9 @@ bm25 偏爱短文档，单个长会话可能占满 80 条候选；扫描并集�
 
 ## 6. 实施状态（2026-11-29）
 
-- 2.1–2.6 已修复并补用例。
-- 3.1 记为已知边界，未改迁移。
+- 2.1–2.7 已修复并补用例。
+- 无遗留已知边界；schema 66 为最新版本。
+- 迁移 v065 → v066 的存量回填、增删改触发器与批量删除均有用例；片段检索 E2E 在 schema 66 下复跑通过。
 - 已提交：`c6f21ea2 feat(search): 消息 FTS 检索与片段回看 (v5.14-v5.21)`、`9573ecbe fix(search): FTS 分轮召回补齐旧会话 (v5.21)`。
 - 版本号未改；v5.14–v5.21 均未打 tag。
 

@@ -85,6 +85,7 @@ CREATE VIRTUAL TABLE messages_fts USING fts5(
 - 已通过：`pnpm check`、`@wbfm/database test`（370 项）、`@wbfm/core test`、`pnpm selftest`（15/15）、`pnpm eval:self`（14/14）。
 - 版本号仍为 5.13.0，未打 tag；等确认收口后再升 5.14.0 并写发行说明。
 - v5.21 集成排查补记：FTS 局部命中曾会跳过扫描，导致跨标点消息静默漏召回；现已改为两路并集并补回归用例，详见 [v5.21](../v5.21/README.md)。
+- v5.21 另将索引迁移到 schema 66：external content + rowid，删除/更新不再按 message_id 全表扫描；`LATEST_SCHEMA_VERSION` 现为 66。
 
 ## 7. 非目标
 

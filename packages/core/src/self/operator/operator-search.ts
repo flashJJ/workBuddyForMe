@@ -127,7 +127,7 @@ function searchByFts(
       .prepare(
         `SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
            FROM messages_fts
-           JOIN messages m ON m.id = messages_fts.message_id
+           JOIN messages m ON m.rowid = messages_fts.rowid
            JOIN conversations c ON c.id = m.conversation_id
           WHERE messages_fts MATCH @match
             AND m.role IN ('user', 'assistant')

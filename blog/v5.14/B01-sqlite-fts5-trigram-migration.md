@@ -32,9 +32,9 @@ CREATE VIRTUAL TABLE messages_fts USING fts5(
 );
 ```
 
-只有 `content` 参与索引，`message_id` 标成 `UNINDEXED`：它只是回表用的关联键，让它进索引既浪费空间，又会被用户的搜索词误匹配到。
+第一版只有 `content` 参与索引，`message_id` 标成 `UNINDEXED`：它只是回表用的关联键，让它进索引既浪费空间，又会被用户的搜索词误匹配到。
 
-为什么不直接用 FTS 表的 `rowid`？因为 `rowid` 不是稳定标识。数据库执行一次 `VACUUM` 整理碎片，行就可能被重排，`rowid` 跟着变，索引于是指回别的消息。用 `message_id` 存真实主键，再 `JOIN messages m ON m.id = messages_fts.message_id`，行怎么挪都对得上。
+第一版为什么不直接用 FTS 表的 `rowid`？因为 `rowid` 不是稳定标识。数据库执行一次 `VACUUM` 整理碎片，行就可能被重排，`rowid` 跟着变，索引于是指回别的消息。用 `message_id` 存真实主键，再 `JOIN messages m ON m.id = messages_fts.message_id`，行怎么挪都对得上。
 
 ## 回填放在迁移里
 
@@ -71,6 +71,30 @@ END;
 **更新是「先删再插」。** 写成 `UPDATE messages_fts SET content = new.content WHERE message_id = old.id` 同样能跑，但删掉再插入不依赖 FTS5 对单列更新的内部行为，结果最可预测；顺带让三个触发器的形态统一——都只用 `INSERT` 和 `DELETE`，读的人不需要额外确认某个语句在虚表上是否被支持。
 
 **删除按 `message_id` 删。** 这就是 `UNINDEXED` 列的价值：不用知道 `rowid`，也不用担心 `rowid` 已经漂移。
+
+## 后来：external content + rowid
+
+第一版上线后，真正的瓶颈出现在删除：FTS5 不能给 `UNINDEXED` 列建索引，`DELETE ... WHERE message_id = old.id` 只能全表扫描；删一个长会话会逐行扫索引，把写事务阻塞到秒级。
+
+后续迁移换成了 external content：
+
+```sql
+CREATE VIRTUAL TABLE messages_fts USING fts5(
+  content,
+  content = 'messages',
+  content_rowid = 'rowid',
+  tokenize = 'trigram'
+);
+
+CREATE TRIGGER messages_fts_ad AFTER DELETE ON messages BEGIN
+  INSERT INTO messages_fts(messages_fts, rowid, content)
+  VALUES ('delete', old.rowid, old.content);
+END;
+```
+
+索引不再复制正文，查询按 `m.rowid = messages_fts.rowid` 回读 `messages.content`；删除和更新按 rowid 定位，单条 O(1)。
+
+代价是重新依赖 rowid 稳定。应用不对 `messages` 执行 VACUUM；如果未来引入 VACUUM，必须先重建索引。这是一个明确的取舍：**先用安全的关联键跑通，等性能证据出现，再换成 rowid，并把约束写进迁移注释。**
 
 ## 迁移要能重跑
 
