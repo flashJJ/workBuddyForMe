@@ -96,7 +96,8 @@ v5.21 真机验证发现的产品边界：未配置对话模型时，聊天页�
 - `useGeneratedScripts` / `usePetProactivePlayback` 改为按「是否 VRM 形象」启用，不再依赖构建开关；
 - `WBFM_PET_SCRIPT` 只保留控制普通交互触发（`triggersEnabled`）与调试面板；
 - 新增服务端心跳 `generation/schedule/server-tick.ts`：启动 1 分钟后首查、之后每 15 分钟一次，桌宠窗口关闭也能按期生成；
-- 设置页说明改为「服务端每 15 分钟检查」并注明需要先配置对话模型。
+- 设置页说明改为「服务端每 15 分钟检查」并注明需要先配置对话模型；
+- 新增构建期开关门禁 `pnpm check:env-flags`：未登记的 `NEXT_PUBLIC_*` 直接失败（见 04 §10）。
 
 验收：服务端心跳单测 2 条（首查/周期/重复注册不叠加、失败不产生未处理拒绝）；`pnpm check` 全绿。
 

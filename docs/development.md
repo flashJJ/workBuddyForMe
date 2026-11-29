@@ -68,6 +68,7 @@ Windows 下另有带环境自检的一键脚本：`./scripts/dev-web.ps1`、`./s
 - 数据迁移：「读兼容、写收敛」——读取允许旧字段别名兜底，新写入只落规范字段。
 - 外部请求：统一 ai 包 HTTP 底座（超时/退避/认证注入/错误归一化，5xx 重试耗尽→PROVIDER_ERROR，超时→PROVIDER_TIMEOUT，SSE 不重试），禁止前端直连供应商。
 - 文档图表：**统一用 Mermaid**（架构/拓扑/流程/状态机/时序/依赖/里程碑/UI 草图），不再新增 ASCII 框图；含中文的代码块禁止闭合框，纯文本清单也只允许「右侧开放框」（无右边框、标题独立成行）。Mermaid 块首行加统一 init 指令（`fontSize 14px`、`wrappingWidth 600`、`htmlLabels false`）。提交前跑 `node scripts/check-ascii-width.mjs`，完整规范见 `.trae/skills/ascii-diagram-alignment/SKILL.md`。
+- 构建期开关：产品功能禁止用 `NEXT_PUBLIC_*` 控制——正式构建不注入环境变量时会静默失效，而设置页入口仍然可见；只有调试/构建元信息可进白名单（理由写在 `scripts/check-env-flags.mjs`）。每日任务的心跳放服务端（如 `generation/schedule/server-tick.ts`），不要依赖某个窗口挂载。
 
 ## 对话意图与主智能体策略
 

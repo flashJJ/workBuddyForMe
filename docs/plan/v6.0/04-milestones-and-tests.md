@@ -105,6 +105,7 @@ flowchart LR
 - 单文件 ≤300 行；新增模块优先拆文件，不改「上帝组件」；
 - 不新增运行时依赖；three 与 VRM 生态沿用现有版本；
 - 新 cue 必须有 zod 校验 + 单测 + 降级用例；
+- **构建期开关门禁**：`pnpm check:env-flags` 只允许调试/元信息类 `NEXT_PUBLIC_*`；产品功能必须走运行时设置或服务端心跳（白名单与理由在 `scripts/check-env-flags.mjs`）。
 - 数据库：剧场日记优先存 JSON（设置存储）；确需落库再评估迁移（`LATEST_SCHEMA_VERSION` 66 → 67）；
 - `pnpm check`、`pnpm test:unit`、定向 E2E 全绿才允许合并。
 
