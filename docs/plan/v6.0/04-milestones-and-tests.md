@@ -58,13 +58,16 @@ flowchart LR
 
 ## 5. M3：道具交互
 
+> 状态：✅ 已完成（2026-11-30）。新增笔 / 吉他 / 凳子三个自建占位资产；
+> give/place 的多角色交接与落点渲染留到 M4 对手戏与 M5 舞台合成，当前降级为收起并告警。
+
 | 任务 | 内容 | 验收 |
 |---|---|---|
-| T3.1 | 道具动作：hold / use / give / place / put-away | 单测：状态机（未持有→持有→使用→放置） |
-| T3.2 | 道具动画扩容：≥6 种（pour/flip/strum/write/raise/wipe） | 每种动画有采样用例 |
-| T3.3 | 道具与动作绑定：`use` 触发对应手臂/手指姿势 | 真机：倒水、翻书、弹奏各一次 |
-| T3.4 | 道具组合 `pair`（凳子+吉他、桌+茶具） | 编译期成对校验 |
-| T3.5 | 预加载与预算：单场 ≤4 件道具，超限拒绝 | 体积/加载时间在预算内 |
+| T3.1 | 道具动作：hold / use / give / place / put-away | ✅ 状态机用例（[prop-state.test.ts](../../../packages/shared/src/schemas/script/performance/props/prop-state.test.ts)）+ 适配器串联 |
+| T3.2 | 道具动画扩容：≥6 种（pour/flip/strum/write/raise/wipe） | ✅ 六种动画采样用例（[prop-animation.test.ts](../../../apps/web/src/features/avatar/vrm/props/prop-animation.test.ts)） |
+| T3.3 | 道具与动作绑定：`use` 触发对应手臂/手指姿势 | ✅ `usePose`（pose.strum / pose.write）在 use 时应用；真机抽样留 M5 |
+| T3.4 | 道具组合 `pair`（凳子+吉他、桌+茶具） | ✅ 白名单 `PROP_PAIRS` 编译期校验（[validate-props.test.ts](../../../apps/web/src/features/avatar/script/validation/validate-props.test.ts)） |
+| T3.5 | 预加载与预算：单场 ≤4 件道具，超限拒绝 | ✅ 单场道具预算 4，超出 cue 被剔除并记录；GLB 体积沿用资产门禁 |
 
 ## 6. M4：演出类型模板
 

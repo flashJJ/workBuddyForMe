@@ -191,9 +191,9 @@ export class VrmController implements VrmControllerLike {
 
   /** 帧台账：区域 → 写者/优先级/意图（dev 排查越改越乱用） */
   get frameDebug() { return this.frames.snapshot; }
-  /** S1 道具原型：attach/detach 程序化茶杯（dev 入口） */
   attachProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.attach(id) : Promise.resolve(this.props.detach(id)); }
   showProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.show(id) : Promise.resolve(this.props.hide(id)); }
+  useProp(id: string): boolean { return !this.disposed && this.props.use(id); }
   /** 点击触发：先播触摸反应；无 VRMA 手势时用内部 MOTION 兜底 */
   tap(): void {
     if (this.disposed) return;

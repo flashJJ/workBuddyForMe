@@ -14,4 +14,17 @@ describe('道具自身动画采样（S5）', () => {
     expect(samplePropAnimation('flip', PROP_ANIMATION_MS * 0.35).coverY).toBeLessThan(-1);
     expect(samplePropAnimation('flip', PROP_ANIMATION_MS).coverY).toBeCloseTo(0, 6);
   });
+
+  it('strum / write / raise / wipe：各自动作有采样且首尾收敛', () => {
+    for (const id of ['strum', 'write', 'raise', 'wipe'] as const) {
+      const start = samplePropAnimation(id, 0);
+      const mid = samplePropAnimation(id, PROP_ANIMATION_MS / 2);
+      const end = samplePropAnimation(id, PROP_ANIMATION_MS);
+      expect(Math.abs(mid.rootX) + Math.abs(mid.rootZ), id).toBeGreaterThan(0);
+      expect(Math.abs(end.rootX - start.rootX), id).toBeLessThan(1e-6);
+      expect(Math.abs(end.rootZ - start.rootZ), id).toBeLessThan(1e-6);
+    }
+    expect(samplePropAnimation('raise', PROP_ANIMATION_MS / 2).rootX).toBeLessThan(-0.3);
+    expect(Math.abs(samplePropAnimation('wipe', PROP_ANIMATION_MS / 8).rootZ)).toBeGreaterThan(0.2);
+  });
 });
