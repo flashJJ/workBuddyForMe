@@ -149,13 +149,9 @@ function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
       return rangeIssue(cue.ms, MAX_WAIT_MS, 'wait ms');
     case 'branch':
       return null;
-    case 'sequence': {
-      for (const [index, step] of cue.steps.entries()) {
-        const issue = sequenceStepIssue(step, primitives);
-        if (issue) return `steps[${index}]: ${issue}`;
-      }
+    case 'sequence':
+      // 步骤级失败在 sanitizeCue 里逐条剔除（T1.5），不整段丢弃
       return null;
-    }
     case 'camera':
       return null;
     case 'sound':
@@ -175,6 +171,20 @@ function sanitizeCue(
   dropped: string[],
   primitives: ScriptPrimitiveSets,
 ): Cue | null {
+  // T1.5：sequence 中个别步骤资源缺失时只剔除该步，保留可播的首个合法步骤
+  if (cue.kind === 'sequence') {
+    const steps: typeof cue.steps = [];
+    cue.steps.forEach((step, index) => {
+      const issue = sequenceStepIssue(step, primitives);
+      if (issue) dropped.push(`${path}.steps[${index}]: ${issue}`);
+      else steps.push(step);
+    });
+    if (steps.length === 0) {
+      dropped.push(`${path}: sequence 无合法步骤`);
+      return null;
+    }
+    return { ...cue, steps };
+  }
   if (cue.kind === 'branch') {
     const then = sanitizeCues(cue.then, `${path}.then`, dropped, primitives);
     const otherwise = cue.else

@@ -9,6 +9,7 @@
 import {
   pickPetLine,
   type ExpressionTag,
+  type MotionDirection,
   type PetLinePoolId,
   type ScriptGesture,
   type ScriptLookTarget,
@@ -18,55 +19,14 @@ import type { MessageKey } from '@wbfm/shared/i18n';
 import { LOOK_DIRECTIONS } from '../../animation';
 import { PROPS, type PropRegistry } from '../../vrm/props/prop-manifest';
 import type { CueLogEntry, CueSink, SceneEndReason } from '../director';
+import {
+  BUILTIN_POSE_PRESETS,
+  type PosePresetActions,
+  type VrmCueTarget,
+} from './contracts';
 
-/** 适配器实际用到的最小控制器能力（VrmController 结构兼容） */
-export interface VrmCueTarget {
-  playSquash?(): void;
-  tap?(): void;
-  flashExpression(tag: ExpressionTag, durationMs: number): void;
-  setExpression?(tag: ExpressionTag): void;
-  setGaze?(nx: number, ny: number): void;
-  setSleeping?(sleeping: boolean): void;
-  setFaceAway?(away: boolean): void;
-  playGesture?(gesture: ScriptGesture, intensity?: number): boolean;
-  playMotion?(motion: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
-  /** P8：停止剧本动作专用槽（按 id 匹配，避免抢停其他场景的循环动作） */
-  stopScriptMotion?(motion?: string): boolean;
-  /** M0c：L3 分层行为（behavior.*），由动效库推进 enter/loop/exit */
-  playBehavior?(behavior: string): boolean;
-  /** 场景 cue：强制接管并清空队列，避免连续点击/场景拥塞 */
-  playBehaviorNow?(behavior: string): boolean;
-  /** P3：场景结束时停行为，让 loop 阶段进入 exit 回待机 */
-  stopBehavior?(behavior?: string, clearQueue?: boolean): boolean;
-  /** S3：手持道具 attach/detach（id 由 prop-manifest 白名单校验） */
-  attachProp?(id: string, on?: boolean): Promise<boolean>;
-  /** S4：场景道具 show/hide */
-  showProp?(id: string, on?: boolean): Promise<boolean>;
-  /** T2.5：坐姿锚点（null 恢复站立）；缺失时跳过 */
-  setSeat?(mode: 'sill' | 'desk' | null): void;
-}
-
-/** pose 预设 → 现有控制器调用（T0.5 的场景常量引用这些 id） */
-export interface PosePresetActions {
-  squash?: boolean;
-  tap?: boolean;
-  sleeping?: boolean;
-  faceAway?: boolean;
-  /** 坐窗沿 / 坐桌沿 / 站起 */
-  seat?: 'sill' | 'desk' | null;
-}
-
-export const BUILTIN_POSE_PRESETS: Readonly<Record<string, PosePresetActions>> = {
-  squash: { squash: true },
-  tap: { tap: true },
-  sleep: { sleeping: true },
-  wake: { sleeping: false },
-  'face-away': { faceAway: true },
-  'face-front': { faceAway: false },
-  'sit-sill': { seat: 'sill' },
-  'sit-desk': { seat: 'desk' },
-  stand: { seat: null },
-};
+export { BUILTIN_POSE_PRESETS };
+export type { PosePresetActions, VrmCueTarget };
 
 export const DEFAULT_EXPRESSION_HOLD_MS = 2000;
 export const DEFAULT_LINE_MS = 3200;
@@ -147,7 +107,7 @@ export class VrmCueAdapter implements CueSink {
         this.gesture(cue.gesture, cue.intensity);
         break;
       case 'motion':
-        this.motion(cue.motion, cue.loop, cue.fadeMs, entry.sceneId);
+        this.motion(cue.motion, cue.loop, cue.fadeMs, entry.sceneId, cue.direction);
         break;
       case 'behavior':
         this.behavior(cue.behavior, entry.sceneId);
@@ -205,9 +165,15 @@ export class VrmCueAdapter implements CueSink {
     console.warn('[VrmCueAdapter] 控制器无程序化手势能力，跳过:', gesture);
   }
 
-  private motion(motion: string, loop: boolean | undefined, fadeMs: number | undefined, sceneId: string): void {
-    if (!this.options.controller.playMotion?.(motion, { loop, fadeMs })) {
-      console.warn('[VrmCueAdapter] 控制器无指定动作能力，跳过:', motion);
+  private motion(
+    motion: string,
+    loop: boolean | undefined,
+    fadeMs: number | undefined,
+    sceneId: string,
+    direction?: MotionDirection,
+  ): void {
+    if (!this.options.controller.playMotion?.(motion, { loop, fadeMs, direction })) {
+      console.warn('[VrmCueAdapter] 控制器无指定动作能力，跳过:', motion, direction);
       return;
     }
     this.motionByScene.set(sceneId, motion);

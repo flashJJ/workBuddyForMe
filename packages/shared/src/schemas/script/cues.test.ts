@@ -60,11 +60,30 @@ describe('cueSchema（Cue 契约）', () => {
       cueOf({ kind: 'effect', effect: 'sparkle', params: { count: 3 } }),
       cueOf({ kind: 'move', target: 'random', durationMs: 800 }),
       cueOf({ kind: 'emit', event: 'script.done', payload: { ok: true } }),
-      cueOf({ kind: 'sequence', steps: [{ at: 0, pose: 'pose.wave' }], totalMs: 1000 }),
       cueOf({ kind: 'camera', preset: 'wide' }),
     ];
     for (const cue of reserved) expect(isM0IgnoredCue(cue)).toBe(true);
     expect(isM0IgnoredCue(cueOf({ kind: 'wait', ms: 10 }))).toBe(false);
+    // v6.0 M1：sequence 已接线，不再进忽略列表
+    expect(
+      isM0IgnoredCue(cueOf({ kind: 'sequence', steps: [{ at: 0, pose: 'pose.wave' }], totalMs: 1000 })),
+    ).toBe(false);
+  });
+
+  it('v6.0 M1：动作方向变体可解析，非法方向被拒绝', () => {
+    const cue = cueOf({ kind: 'motion', motion: 'motion.point', direction: 'left' });
+    expect(cue.kind).toBe('motion');
+    if (cue.kind === 'motion') expect(cue.direction).toBe('left');
+    expect(cueSchema.safeParse({ kind: 'motion', motion: 'motion.point', direction: 'back' }).success).toBe(
+      false,
+    );
+    const sequence = cueOf({
+      kind: 'sequence',
+      steps: [{ at: 0, motion: 'motion.point', direction: 'right' }],
+      totalMs: 1000,
+    });
+    expect(sequence.kind).toBe('sequence');
+    if (sequence.kind === 'sequence') expect(sequence.steps[0]?.direction).toBe('right');
   });
 
   it('branch 递归嵌套（含条件与 else）', () => {

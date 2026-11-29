@@ -5,7 +5,11 @@
  * poses / motions / behaviors 只引用这里的类型与 id，不持有运行时状态。
  */
 
-import type { ExpressionTag, ScriptLookTarget } from '@wbfm/shared/schemas';
+import type {
+  ExpressionTag,
+  MotionDirection,
+  ScriptLookTarget,
+} from '@wbfm/shared/schemas';
 
 /** 骨骼组：mask 的最小单位；左右分开，便于相位错开 */
 export type BoneGroup =
@@ -62,6 +66,8 @@ export interface MotionDefinition {
   durationMs: number;
   loop?: boolean;
   keys: MotionKey[];
+  /** v6.0：方向变体（left / right / front）→ 变体 motion id；缺向回退基础动作 */
+  directions?: Partial<Record<MotionDirection, string>>;
 }
 
 /** L3 行为：阶段化组合，不直接写骨骼 */

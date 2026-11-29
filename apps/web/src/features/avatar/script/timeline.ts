@@ -8,6 +8,7 @@
 import {
   cueTrack,
   evaluateCondition,
+  expandSequence,
   type ConditionContext,
   type Cue,
   type DoNotDisturbConfig,
@@ -59,6 +60,11 @@ export function flattenTimeline(beats: Scene['beats'], ctx: ScriptContext): Reso
     if (cue.kind === 'branch') {
       const branch = evaluateCondition(cue.if, toConditionContext(ctx)) ? cue.then : cue.else;
       if (branch) appendList(at, branch);
+      return;
+    }
+    // v6.0 M1：sequence 展开为按 at 排列的身体 cue，复用 Director 单时钟
+    if (cue.kind === 'sequence') {
+      for (const step of expandSequence(cue, at)) out.push(step);
       return;
     }
     out.push({ at, cue });

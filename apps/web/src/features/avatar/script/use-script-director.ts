@@ -11,14 +11,16 @@
 import * as React from 'react';
 import {
   eventTriggerKey,
-  type ExpressionTag,
   type InteractionEvent,
   type PetScriptDecisionReport,
   type Scene,
-  type ScriptGesture,
 } from '@wbfm/shared/schemas';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { apiPost } from '@/lib/api/client';
+import {
+  createScriptControllerTarget,
+  type ScriptControllerHandle,
+} from './adapters/controller-target';
 import { VrmCueAdapter } from './adapters/vrm-adapter';
 import {
   decisionReportContext,
@@ -45,35 +47,7 @@ function reportScriptPlay(sceneId: string): void {
   void apiPost('/api/pet/script/journal', { sceneId }).catch(() => {});
 }
 
-/** PetStage 控制器的最小结构（VRM/Live2D 均结构兼容；缺失能力静默降级） */
-export interface ScriptControllerHandle {
-  playSquash?(): void;
-  tap?(): void;
-  flashExpression(tag: ExpressionTag, durationMs: number): void;
-  setExpression?(tag: ExpressionTag): void;
-  setGaze?(nx: number, ny: number): void;
-  setSleeping?(sleeping: boolean): void;
-  setFaceAway?(away: boolean): void;
-  playGesture?(gesture: ScriptGesture, intensity?: number): boolean;
-  playMotion?(motion: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
-  /** P8：剧本动作专用槽（全身 + fade/loop，不占触摸反应）；缺失时回退 playMotion */
-  playScriptMotion?(motion: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
-  stopScriptMotion?(motion?: string): boolean;
-  /** M0c：L3 分层行为（behavior.*） */
-  playBehavior?(behavior: string): boolean;
-  /** P3：场景 cue 强制接管并清空行为队列 */
-  playBehaviorNow?(behavior: string): boolean;
-  /** P3：场景结束停行为（按 id 匹配；clearQueue 清空排队） */
-  stopBehavior?(behavior?: string, clearQueue?: boolean): boolean;
-  /** S3：手持道具 attach/detach */
-  attachProp?(id: string, on?: boolean): Promise<boolean>;
-  /** S4：场景道具 show/hide */
-  showProp?(id: string, on?: boolean): Promise<boolean>;
-  /** P8：剧本场次门控（抑制待机余兴/点击兜底） */
-  setScriptBusy?(busy: boolean): void;
-  /** T2.5：坐姿锚点（null 恢复站立） */
-  setSeat?(mode: 'sill' | 'desk' | null): void;
-}
+export type { ScriptControllerHandle } from './adapters/controller-target';
 
 export interface UseScriptDirectorOptions {
   /** 是否创建导演：开启后可在生产包手动播放内置场戏（右键菜单） */
@@ -117,38 +91,7 @@ export function useScriptDirector(options: UseScriptDirectorOptions): ScriptDire
   const { content } = useMotionContent();
 
   const adapter = React.useMemo(() => {
-    const target = {
-      playSquash: () => optionsRef.current.getController()?.playSquash?.(),
-      tap: () => optionsRef.current.getController()?.tap?.(),
-      flashExpression: (tag: ExpressionTag, durationMs: number) => {
-        optionsRef.current.getController()?.flashExpression(tag, durationMs);
-      },
-      setExpression: (tag: ExpressionTag) =>
-        optionsRef.current.getController()?.setExpression?.(tag),
-      setGaze: (nx: number, ny: number) => optionsRef.current.getController()?.setGaze?.(nx, ny),
-      setSleeping: (sleeping: boolean) =>
-        optionsRef.current.getController()?.setSleeping?.(sleeping),
-      setFaceAway: (away: boolean) => optionsRef.current.getController()?.setFaceAway?.(away),
-      playGesture: (gesture: ScriptGesture, intensity?: number) =>
-        optionsRef.current.getController()?.playGesture?.(gesture, intensity) ?? false,
-      playMotion: (motion: string, opts?: { loop?: boolean; fadeMs?: number }) =>
-        optionsRef.current.getController()?.playScriptMotion?.(motion, opts) ??
-        optionsRef.current.getController()?.playMotion?.(motion, opts) ?? false,
-      stopScriptMotion: (motion?: string) =>
-        optionsRef.current.getController()?.stopScriptMotion?.(motion) ?? false,
-      playBehavior: (behavior: string) =>
-        optionsRef.current.getController()?.playBehavior?.(behavior) ?? false,
-      playBehaviorNow: (behavior: string) =>
-        optionsRef.current.getController()?.playBehaviorNow?.(behavior) ?? false,
-      stopBehavior: (behavior?: string, clearQueue?: boolean) =>
-        optionsRef.current.getController()?.stopBehavior?.(behavior, clearQueue) ?? false,
-      attachProp: (id: string, on?: boolean) =>
-        optionsRef.current.getController()?.attachProp?.(id, on) ?? Promise.resolve(false),
-      showProp: (id: string, on?: boolean) =>
-        optionsRef.current.getController()?.showProp?.(id, on) ?? Promise.resolve(false),
-      setSeat: (mode: 'sill' | 'desk' | null) =>
-        optionsRef.current.getController()?.setSeat?.(mode),
-    };
+    const target = createScriptControllerTarget(() => optionsRef.current.getController());
     return new VrmCueAdapter({
       controller: target,
       showSubtitle: (key, ms) => optionsRef.current.showSubtitle(key, ms),

@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import { EXPRESSION_TAGS } from '../../emotion/expression';
 import { PET_LINE_POOLS, type PetLinePoolId } from '../../interaction/pet-lines';
+import { MOTION_DIRECTIONS } from '../../media/motion-asset';
 import { conditionSchema } from '../conditions';
 import { stagePositionSchema } from '../show';
 import {
@@ -50,6 +51,7 @@ const sequenceStepSchema = z
     pose: idSchema.optional(),
     gesture: z.enum(SCRIPT_GESTURES).optional(),
     behavior: idSchema.optional(),
+    direction: z.enum(MOTION_DIRECTIONS).optional(),
     intensity: z.number().min(0).max(1).optional(),
     fadeMs: fadeMsSchema,
   })
@@ -99,6 +101,7 @@ export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
       motion: idSchema,
       loop: z.boolean().optional(),
       fadeMs: fadeMsSchema,
+      direction: z.enum(MOTION_DIRECTIONS).optional(),
     }),
     z.object({ kind: z.literal('behavior'), behavior: idSchema }),
     z.object({

@@ -11,6 +11,7 @@
 
 import type { ExpressionTag } from '../../emotion/expression';
 import type { PetLinePoolId } from '../../interaction/pet-lines';
+import type { MotionDirection } from '../../media/motion-asset';
 import type { Condition } from '../conditions';
 
 /** 程序化手势（仅 VRM；Live2D 静默忽略） */
@@ -38,15 +39,8 @@ export const SCRIPT_PROP_ACTIONS = [
 ] as const;
 export type ScriptPropAction = (typeof SCRIPT_PROP_ACTIONS)[number];
 
-/** 运行时忽略的 cue：M0 保留类型；v6.0 的 sequence / camera 待 M1 / M2 接线 */
-export const M0_IGNORED_CUE_KINDS = [
-  'sound',
-  'effect',
-  'move',
-  'emit',
-  'sequence',
-  'camera',
-] as const;
+/** 运行时忽略的 cue：M0 保留类型；v6.0 的 camera / move 待 M2 接线 */
+export const M0_IGNORED_CUE_KINDS = ['sound', 'effect', 'move', 'emit', 'camera'] as const;
 export type M0IgnoredCueKind = (typeof M0_IGNORED_CUE_KINDS)[number];
 
 /** v6.0：动作段落上限（超过 8 步建议拆成多条 sequence） */
@@ -81,6 +75,8 @@ export interface MotionCue {
   motion: string;
   loop?: boolean;
   fadeMs?: number;
+  /** v6.0：方向变体；缺省/缺向回退基础动作 */
+  direction?: MotionDirection;
 }
 /** M0c：L3 分层行为（behaviors/ 注册表，如 behavior.lifted） */
 export interface BehaviorCue {
@@ -112,6 +108,8 @@ export interface SequenceStep {
   pose?: string;
   gesture?: ScriptGesture;
   behavior?: string;
+  /** v6.0：步骤内动作的方向变体 */
+  direction?: MotionDirection;
   /** 0..1，配合 gesture */
   intensity?: number;
   fadeMs?: number;

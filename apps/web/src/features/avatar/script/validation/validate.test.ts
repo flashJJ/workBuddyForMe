@@ -219,6 +219,32 @@ describe('剧本白名单校验（P8.1 前置）', () => {
     expect(reasons).toContain('道具动作与类型不匹配 table/hold');
   });
 
+  it('T1.5：sequence 个别步骤缺失时降级为剩余首步并记录原因', () => {
+    const result = validateScene(
+      scene('recover.scene', [
+        {
+          at: 0,
+          cue: cue({
+            kind: 'sequence',
+            steps: [
+              { at: 0, motion: 'motion.missing' },
+              { at: 100, gesture: 'nod' },
+              { at: 200, pose: 'stand' },
+            ],
+            totalMs: 800,
+          }),
+        },
+      ]),
+    );
+    const sequence = result.scene.beats[0]?.cue;
+    expect(sequence?.kind).toBe('sequence');
+    if (sequence?.kind === 'sequence') {
+      expect(sequence.steps.map((step) => step.gesture ?? step.pose)).toEqual(['nod', 'stand']);
+    }
+    expect(result.dropped.join('\n')).toContain('steps[0]');
+    expect(result.dropped.join('\n')).toContain('motion.missing');
+  });
+
   it('清洗后没有合法 beat 时记录原因', () => {
     const result = validateScene(
       scene('empty.scene', [

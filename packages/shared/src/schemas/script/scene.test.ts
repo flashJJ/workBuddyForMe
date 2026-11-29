@@ -130,6 +130,14 @@ describe('sceneSchema（Scene / Beat 契约）', () => {
       ],
     });
     expect(nested.success).toBe(false);
+
+    // v6.0 M1：方向变体也是 v2 能力
+    expect(
+      sceneSchema.safeParse({
+        id: 'show.direction',
+        beats: [{ at: 0, cue: { kind: 'motion', motion: 'motion.point', direction: 'left' } }],
+      }).success,
+    ).toBe(false);
   });
 
   it('schemaVersion 不能超过当前版本', () => {

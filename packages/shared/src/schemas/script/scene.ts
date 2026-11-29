@@ -30,6 +30,8 @@ export function cueRequiresV2(cue: Cue): boolean {
     case 'sequence':
     case 'camera':
       return true;
+    case 'motion':
+      return cue.direction !== undefined;
     case 'move':
       return cue.to !== undefined || cue.facing !== undefined || cue.speed !== undefined;
     case 'prop':
