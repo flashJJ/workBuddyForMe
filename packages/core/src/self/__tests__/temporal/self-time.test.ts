@@ -32,6 +32,7 @@ describe('v5.10 时间感', () => {
 
   it('相处天数：关系 day_1 优先，起点当天算第 1 天', () => {
     createRelationshipMilestoneRepository(db).achieve({
+      selfKey: KEY,
       assistantId,
       milestoneKey: 'day_1',
       achievedAt: new Date(2026, 10, 1, 9).toISOString(),

@@ -8,12 +8,12 @@ import type { EmotionState } from '@wbfm/shared/schemas';
 import type { EmotionEventRecord } from '@wbfm/database';
 
 export interface OrchestratorEmotionGate {
-  viewEmotion(assistantId: string): EmotionState;
-  viewEmotionDetail(assistantId: string, eventLimit?: number): {
+  viewEmotion(): EmotionState;
+  viewEmotionDetail(eventLimit?: number): {
     state: EmotionState;
     events: EmotionEventRecord[];
   };
-  resetEmotion(assistantId: string): EmotionState;
+  resetEmotion(): EmotionState;
   recordEventEmotion(
     assistantId: string,
     input: { type: 'praise' | 'comfort'; description?: string },
@@ -24,14 +24,14 @@ export interface OrchestratorEmotionGate {
 
 export function createEmotionGate(emotion: EmotionService): OrchestratorEmotionGate {
   return {
-    viewEmotion(assistantId) {
-      return emotion.view(assistantId);
+    viewEmotion() {
+      return emotion.view();
     },
-    viewEmotionDetail(assistantId, eventLimit) {
-      return emotion.viewWithEvents(assistantId, eventLimit);
+    viewEmotionDetail(eventLimit) {
+      return emotion.viewWithEvents(eventLimit);
     },
-    resetEmotion(assistantId) {
-      return emotion.reset(assistantId);
+    resetEmotion() {
+      return emotion.reset();
     },
     recordEventEmotion(assistantId, input) {
       return emotion.record(assistantId, {

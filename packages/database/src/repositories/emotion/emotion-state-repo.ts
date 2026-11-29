@@ -3,19 +3,19 @@ import { emotionStateSchema, type EmotionState } from '@wbfm/shared/schemas';
 
 /** 情绪状态表行（state_json 为完整 EmotionState JSON） */
 export interface EmotionStateRow {
-  assistant_id: string;
+  self_key: string;
   state_json: string;
   updated_at: string;
 }
 
-/** repo 领域对象：助手 id + 结构化状态 + ISO 更新时间列 */
+/** repo 领域对象：形象键 + 结构化状态 + ISO 更新时间列 */
 export interface EmotionStateRecord {
-  assistantId: string;
+  selfKey: string;
   state: EmotionState;
   updatedAt: string;
 }
 
-/** 备份轨条目形态（assistantId + state；updatedAt 随 JSON 与列双写） */
+/** 备份轨条目形态（selfKey + state；updatedAt 随 JSON 与列双写） */
 export type EmotionStateEntry = EmotionStateRecord;
 
 function mapRow(row: EmotionStateRow): EmotionStateRecord | null {
@@ -24,7 +24,7 @@ function mapRow(row: EmotionStateRow): EmotionStateRecord | null {
     // 只接受契约合法的状态；损坏行不向上抛出，按「无状态」回落（服务层给默认值）
     const result = emotionStateSchema.safeParse(parsed);
     if (!result.success) return null;
-    return { assistantId: row.assistant_id, state: result.data, updatedAt: row.updated_at };
+    return { selfKey: row.self_key, state: result.data, updatedAt: row.updated_at };
   } catch {
     return null;
   }
@@ -32,21 +32,21 @@ function mapRow(row: EmotionStateRow): EmotionStateRecord | null {
 
 export function createEmotionStateRepository(db: DatabaseInstance) {
   return {
-    get(assistantId: string): EmotionStateRecord | null {
+    get(selfKey: string): EmotionStateRecord | null {
       const row = db
         .prepare(
-          `SELECT assistant_id, state_json, updated_at
-             FROM assistant_emotion_states WHERE assistant_id = ?`,
+          `SELECT self_key, state_json, updated_at
+             FROM self_emotion_states WHERE self_key = ?`,
         )
-        .get(assistantId) as EmotionStateRow | undefined;
+        .get(selfKey) as EmotionStateRow | undefined;
       return row ? mapRow(row) : null;
     },
 
     list(): EmotionStateRecord[] {
       const rows = db
         .prepare(
-          `SELECT assistant_id, state_json, updated_at
-             FROM assistant_emotion_states ORDER BY assistant_id ASC`,
+          `SELECT self_key, state_json, updated_at
+             FROM self_emotion_states ORDER BY self_key ASC`,
         )
         .all() as EmotionStateRow[];
       const records: EmotionStateRecord[] = [];
@@ -59,23 +59,22 @@ export function createEmotionStateRepository(db: DatabaseInstance) {
 
     /**
      * upsert：state.updatedAt（毫秒真值）同步为 ISO 列，保证列与 JSON 不漂移；
-     * 助手不存在时由外键约束拒绝。
+     * selfKey 不依赖助手是否存在（换形象后旧数据仍保留）。
      */
-    upsert(assistantId: string, state: EmotionState): EmotionStateRecord {
+    upsert(selfKey: string, state: EmotionState): EmotionStateRecord {
       const iso = new Date(state.updatedAt).toISOString();
       db.prepare(
-        `INSERT INTO assistant_emotion_states(assistant_id, state_json, updated_at)
-         VALUES (@assistantId, @stateJson, @iso)
-         ON CONFLICT(assistant_id) DO UPDATE
+        `INSERT INTO self_emotion_states(self_key, state_json, updated_at)
+         VALUES (@selfKey, @stateJson, @iso)
+         ON CONFLICT(self_key) DO UPDATE
            SET state_json = excluded.state_json, updated_at = excluded.updated_at`,
-      ).run({ assistantId, stateJson: JSON.stringify(state), iso });
-      return { assistantId, state, updatedAt: iso };
+      ).run({ selfKey, stateJson: JSON.stringify(state), iso });
+      return { selfKey, state, updatedAt: iso };
     },
 
-    delete(assistantId: string): boolean {
-      return db.prepare(`DELETE FROM assistant_emotion_states WHERE assistant_id = ?`).run(
-        assistantId,
-      ).changes > 0;
+    delete(selfKey: string): boolean {
+      return db.prepare(`DELETE FROM self_emotion_states WHERE self_key = ?`).run(selfKey)
+        .changes > 0;
     },
   };
 }

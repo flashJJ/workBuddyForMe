@@ -16,6 +16,7 @@ import { apiDelete, apiGet } from '@/lib/api/client';
 import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { usePanelVisible } from '@/lib/ui/panel-visibility';
+import { useAssistants } from '@/lib/hooks/assistant';
 
 interface EmotionDetail {
   state: EmotionState;
@@ -40,11 +41,12 @@ function StateRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** 助手情绪状态快照 + 近期事件流水 + 重置（M4）；从 emotion-panel 拆出守行数门禁 */
-export function EmotionDetailView({ assistantId }: { assistantId: string }) {
+/** 她的情绪状态快照 + 近期事件流水 + 重置；从 emotion-panel 拆出守行数门禁 */
+export function EmotionDetailView() {
   const { t, locale } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
+  const { data: assistants } = useAssistants();
   const [detail, setDetail] = React.useState<EmotionDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
   const visible = usePanelVisible();
@@ -52,15 +54,18 @@ export function EmotionDetailView({ assistantId }: { assistantId: string }) {
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
-      setDetail(await apiGet<EmotionDetail>(`/api/assistants/${assistantId}/emotion?events=10`));
+      const value = await apiGet<EmotionDetail>('/api/self/emotion?events=10');
+      // 契约校验：缺 state/mood/relation 的异常响应不进入渲染（旧档/错误页）
+      setDetail(value?.state?.mood && value.state.relation ? value : null);
     } catch (error) {
+      setDetail(null);
       toast.error(errorText(error, t, { fallback: 'settings.emotion.loadFailed' }));
     } finally {
       setLoading(false);
     }
     // toast 在回调内读取，t 随语言变化时也应重载
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assistantId, locale]);
+  }, [locale]);
 
   React.useEffect(() => {
     if (!visible) return;
@@ -79,7 +84,7 @@ export function EmotionDetailView({ assistantId }: { assistantId: string }) {
       return;
     }
     try {
-      const fresh = await apiDelete<EmotionState>(`/api/assistants/${assistantId}/emotion`);
+      const fresh = await apiDelete<EmotionState>('/api/self/emotion');
       setDetail({ state: fresh, events: [] });
       toast.success(t('settings.emotion.resetDone'));
     } catch (error) {
@@ -87,7 +92,7 @@ export function EmotionDetailView({ assistantId }: { assistantId: string }) {
     }
   };
 
-  if (loading || !detail) {
+  if (loading) {
     return (
       <div className="flex justify-center py-4">
         <Spinner />
@@ -95,7 +100,16 @@ export function EmotionDetailView({ assistantId }: { assistantId: string }) {
     );
   }
 
+  if (!detail) {
+    return (
+      <p className="rounded-md bg-ui-row px-3 py-2 text-xs text-muted-foreground">
+        {t('settings.emotion.loadFailed')}
+      </p>
+    );
+  }
+
   const { state, events } = detail;
+  const assistantNames = new Map((assistants ?? []).map((item) => [item.id, item.name]));
   const timeFmt = new Intl.DateTimeFormat(locale, {
     month: '2-digit',
     day: '2-digit',
@@ -144,6 +158,11 @@ export function EmotionDetailView({ assistantId }: { assistantId: string }) {
                   <span className="text-muted-foreground">
                     {t(`emotion.source.${event.source}` as MessageKey)}
                   </span>
+                  {event.assistantId && assistantNames.get(event.assistantId) ? (
+                    <span className="text-muted-foreground">
+                      {assistantNames.get(event.assistantId)}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="shrink-0 text-muted-foreground">
                   {timeFmt.format(new Date(event.createdAt))}

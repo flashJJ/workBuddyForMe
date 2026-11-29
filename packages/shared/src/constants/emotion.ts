@@ -7,7 +7,7 @@
  */
 
 /**
- * 状态 JSON 结构版本（assistant_emotion_states.state_json）
+ * 状态 JSON 结构版本（self_emotion_states.state_json）
  * v1（v1.6）：mood/relation/need/counters/recentEvents
  * v2（v2.0）：追加 relationship 等级地板块（见 schemas/relationship.ts），
  *   v1 行经读侧 preprocess 迁移补默认块，无需 SQL 迁移。

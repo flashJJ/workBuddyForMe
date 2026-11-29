@@ -75,15 +75,21 @@ async function gotoSettings(page: Page): Promise<void> {
   await expect(page.getByTestId('relationship-panel')).toBeVisible();
   // v2.3：Radix 下拉无原生 value 可选，按助手名选择（API 建的助手无 emoji，选项文案即助手名）
   await chooseOption(page, page.locator('#relationship-assistant-select'), ASSISTANT_NAME);
-  await expect(page.getByTestId('relationship-level-view')).toBeVisible();
+  // v5.13：Next dev（Webpack）首次编译新 API 路由可能超过默认 15s，放宽到 60s；
+  // CI 用 next start 预构建，实际会立即返回。
+  await expect(page.getByTestId('relationship-level-view')).toBeVisible({ timeout: 60_000 });
 }
 
 test.describe.serial('v2.0 关系等级与共同里程碑', () => {
   let assistantId = '';
 
   test.beforeAll(async ({ request }) => {
+    test.setTimeout(300_000);
     const modelId = await ensureMockChatModelId(request);
     assistantId = await seedAssistant(request, modelId);
+    // v5.13：先在断言窗口外冷编译两个新路由（Next dev Webpack 首访可能 50s+）
+    await request.get('/api/self/emotion', { timeout: 120_000 });
+    await request.get('/api/self/milestones', { timeout: 120_000 });
   });
 
   test.afterAll(async ({ browser, request }) => {
@@ -121,25 +127,25 @@ test.describe.serial('v2.0 关系等级与共同里程碑', () => {
   });
 
   test('一次真实对话后：day_1 里程碑达成并在面板显示达成日期', async ({ page, request }) => {
+    test.setTimeout(180_000);
     // 驱动一轮真实 mock 对话（emotion record → emotion_events 最早正向事件 → 懒评估）
     await page.goto('/chat');
     await waitForHydrated(page);
     await chooseOption(page, page.getByLabel('切换助手'), ASSISTANT_NAME);
     await page.getByLabel('消息输入框').fill('今天辛苦啦，谢谢你帮我');
     await page.getByRole('button', { name: '发送消息' }).click();
-    await expect(page.getByText(/mock 模型/).first()).toBeVisible({ timeout: 30_000 });
+    // 冷编译下首轮对话可能超过 30s；CI 预构建后立即返回
+    await expect(page.getByText(/mock 模型/).first()).toBeVisible({ timeout: 60_000 });
 
     // 气泡可见时回合后情绪/里程碑落库可能仍在进行：轮询服务端直到达成，避免抢跑
     await expect
       .poll(
         async () => {
-          const res = await request.get(
-            `/api/assistants/${assistantId}/relationship/milestones`,
-          );
+          const res = await request.get('/api/self/milestones');
           const data = (await res.json()).data as Array<{ milestoneKey: string }>;
           return data.some((m) => m.milestoneKey === 'day_1');
         },
-        { timeout: 30_000, intervals: [1_000] },
+        { timeout: 90_000, intervals: [1_000] },
       )
       .toBeTruthy();
 

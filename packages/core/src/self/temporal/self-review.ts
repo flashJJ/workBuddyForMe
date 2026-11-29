@@ -43,10 +43,10 @@ export function buildWeeklyReview(
   const memories = repo.memories
     .list(options.selfKey, { limit: 200 })
     .filter((memory) => memory.createdAt >= from).length;
-  // v5.12：里程碑跨所有助手取，同一 key 只算一次（多个助手各记一次不重复计数）
+  // v5.13：里程碑归属当前形象，按 selfKey 读取（唯一索引保证同 key 一条）
   const milestoneKeys = new Set(
     createRelationshipMilestoneRepository(deps.db)
-      .listAll()
+      .findBySelf(options.selfKey)
       .filter((item) => item.achievedAt >= from)
       .map((item) => item.milestoneKey),
   );

@@ -1,13 +1,12 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runner';
+import { applyMigrations, getSchemaVersion } from './runner';
 
 describe('v029 迁移：relationship_milestones 共同里程碑表', () => {
-  it('全新空库：user_version=29，新表与唯一索引就位', () => {
+  it('v28 空库升级：user_version=29，新表与唯一索引就位', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
-    expect(LATEST_SCHEMA_VERSION).toBe(63);
+    applyMigrations(db, 29);
+    expect(getSchemaVersion(db)).toBe(29);
     const tables = db
       .prepare(
         `SELECT name FROM sqlite_master WHERE type='table' AND name='relationship_milestones'`,
@@ -23,7 +22,7 @@ describe('v029 迁移：relationship_milestones 共同里程碑表', () => {
 
   it('(assistant_id, milestone_key) 唯一：重复达成第二次写入被拒绝', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
+    applyMigrations(db, 29);
     db.prepare(
       `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a1','助手','t','t')`,
     ).run();
@@ -44,9 +43,9 @@ describe('v029 迁移：relationship_milestones 共同里程碑表', () => {
     db.close();
   });
 
-  it('外键级联：删助手时里程碑一并删除', () => {
+  it('外键级联：v29 语义下删助手时里程碑一并删除', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
+    applyMigrations(db, 29);
     db.prepare(
       `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a1','助手','t','t')`,
     ).run();
@@ -64,9 +63,9 @@ describe('v029 迁移：relationship_milestones 共同里程碑表', () => {
 
   it('迁移幂等：重复执行不报错', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
-    expect(() => applyMigrations(db)).not.toThrow();
-    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
+    applyMigrations(db, 29);
+    expect(() => applyMigrations(db, 29)).not.toThrow();
+    expect(getSchemaVersion(db)).toBe(29);
     db.close();
   });
 });

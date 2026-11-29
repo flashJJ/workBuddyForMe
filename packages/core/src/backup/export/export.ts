@@ -183,16 +183,16 @@ export async function exportBackup(
   }
 
   if (tracks.includes('emotion')) {
-    // v1.6：情绪/关系轨——每助手一行状态快照 + 其事件流水（均不含对话原文）
-    const eventsByAssistant = new Map<string, unknown[]>();
+    // v5.13：情绪/关系轨——每形象一行状态快照 + 其事件流水（均不含对话原文）
+    const eventsBySelf = new Map<string, unknown[]>();
     for (const event of emotionEventRepo.listAll()) {
-      const list = eventsByAssistant.get(event.assistantId) ?? [];
+      const list = eventsBySelf.get(event.selfKey) ?? [];
       list.push(event);
-      eventsByAssistant.set(event.assistantId, list);
+      eventsBySelf.set(event.selfKey, list);
     }
     const records = emotionStateRepo.list().map((record) => ({
       ...record,
-      events: eventsByAssistant.get(record.assistantId) ?? [],
+      events: eventsBySelf.get(record.selfKey) ?? [],
     }));
     files['emotion.json'] = JSON.stringify(records, null, 2);
     const filtered = since ? filterEmotionFile(files, since) : null;

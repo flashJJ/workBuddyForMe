@@ -107,7 +107,7 @@ export async function* prepareTurnContext(
     appSettings.emotionEnabled !== false;
   // v2.0：关系等级独立于情绪协议开关——情绪关而养成开时，等级与称呼仍可读
   const relationshipEnabled = appSettings.relationshipEnabled !== false;
-  const emotionState = emotion ? emotion.view(assistant.id) : null;
+  const emotionState = emotion ? emotion.view() : null;
   const emotionBlock =
     emotionEnabled && emotionState
       ? `${buildEmotionStateBlock(emotionState)}\n\n${EMOTION_DIRECTIVE_BLOCK}`
