@@ -67,6 +67,7 @@ test.beforeAll(async ({ request }) => {
 
 test.describe.serial('她想起的片段：从预览回到命中的那段话', () => {
   test.setTimeout(240_000);
+  let deepLinkUrl = '';
 
   test('发送消息后可在设置中检索并跳回高亮', async ({ page }) => {
     await page.goto('/chat');
@@ -93,8 +94,31 @@ test.describe.serial('她想起的片段：从预览回到命中的那段话', (
 
     await open.click();
     await expect(page).toHaveURL(/\/chat\?conversation=[^&]+&message=/);
+    deepLinkUrl = page.url();
     const highlighted = page.locator('[data-highlighted="true"]');
     await expect(highlighted).toBeVisible({ timeout: 60_000 });
     await expect(highlighted).toContainText(MESSAGE);
+  });
+
+  test('v6.0：未配置对话模型时，深链仍可只读回看历史消息', async ({ page, request }) => {
+    // 删掉全部供应商：模型列表为空 → hasChatModel=false，但消息仍在
+    const providers = (await request.get('/api/providers').then((r) => r.json())).data as Array<{
+      id: string;
+    }>;
+    for (const provider of providers) {
+      const res = await request.delete(`/api/providers/${provider.id}`);
+      expect(res.ok()).toBeTruthy();
+    }
+
+    await page.goto(deepLinkUrl);
+    await waitForHydrated(page);
+    await skipOnboardingIfShown(page);
+
+    // 消息区照常渲染并保留高亮，输入区降级为配置条
+    const highlighted = page.locator('[data-highlighted="true"]');
+    await expect(highlighted).toBeVisible({ timeout: 60_000 });
+    await expect(highlighted).toContainText(MESSAGE);
+    await expect(page.getByTestId('chat-setup-banner')).toBeVisible();
+    await expect(page.getByLabel('消息输入框')).toHaveCount(0);
   });
 });

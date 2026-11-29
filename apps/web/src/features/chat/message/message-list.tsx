@@ -30,14 +30,14 @@ interface Props {
   streaming: boolean;
   /** v1.4 任务模式：助手消息 id → 协作泳道卡 */
   agentCards?: Record<string, AgentCardEntry>;
-  /** 重新生成最后一条助手回复 */
-  onRetry: () => void;
+  /** 重新生成最后一条助手回复（无模型时由调用方省略） */
+  onRetry?: () => void;
   /** v4.18：换备用模型重试最后一条助手回复 */
   onRetryWithFallback?: () => void;
   /** v4.18：把本轮用户输入恢复到输入框 */
   onRestoreInput?: (content: string) => void;
-  /** 用户消息编辑后重新发送 */
-  onResend: (content: string) => void;
+  /** 用户消息编辑后重新发送（无模型时由调用方省略） */
+  onResend?: (content: string) => void;
   /** v0.5 P1-2：消息反馈同步本地视图 */
   onFeedback?: (messageId: string, feedback: Message['feedback'], feedbackAt: string | null) => void;
   /** v2.4 M5：当前轮首字/落定计时（仅末条助手消息展示） */
