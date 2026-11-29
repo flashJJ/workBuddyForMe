@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -49,7 +49,12 @@ describe('v5.1 授权根 API', () => {
     const updated = await put([userRoot]);
     expect(updated.status).toBe(200);
     const body = (await updated.json()) as { data: { roots: string[] } };
-    expect(body.data.roots).toEqual([initialBody.data.defaultRoot, userRoot]);
+    // 授权根回显的是 realpath 归一化后的路径；Windows CI 的 TEMP 可能是
+    // 8.3 短路径（C:\Users\RUNNER~1\...），期望值同样走 realpath。
+    expect(body.data.roots).toEqual([
+      initialBody.data.defaultRoot,
+      realpathSync.native(userRoot),
+    ]);
   });
 
   it('不存在的根与超限返回 422', async () => {
