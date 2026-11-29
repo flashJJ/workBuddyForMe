@@ -32,6 +32,7 @@ function ev(
 ): EmotionEventView {
   return {
     id: `${assistantId}-${type}-${iso}-${Math.random().toString(36).slice(2, 7)}`,
+    selfKey: assistantId,
     assistantId,
     type,
     source: type === 'level_up' || type === 'level_down' ? 'system' : 'model',
@@ -48,7 +49,7 @@ function milestone(
   key: string,
   iso: string,
 ): RelationshipMilestoneRecord {
-  return { id, assistantId, milestoneKey: key, achievedAt: iso, payload: {} };
+  return { id, selfKey: assistantId, assistantId, milestoneKey: key, achievedAt: iso, payload: {} };
 }
 
 function baseInput(): RelationshipReportInput {

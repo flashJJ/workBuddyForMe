@@ -46,8 +46,8 @@ function indexNames(db: Database.Database): Set<string> {
 describe('v061 桌宠自我体系 6 表', () => {
   it('新库版本 61，6 表与索引就位', () => {
     const db = createDatabase(':memory:');
-    expect(LATEST_SCHEMA_VERSION).toBe(63);
-    expect(getSchemaVersion(db)).toBe(63);
+    expect(LATEST_SCHEMA_VERSION).toBe(64);
+    expect(getSchemaVersion(db)).toBe(64);
 
     const tables = tableNames(db);
     for (const table of TABLES) expect(tables.has(table)).toBe(true);
@@ -70,7 +70,7 @@ describe('v061 桌宠自我体系 6 表', () => {
     ).run();
 
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(63);
+    expect(getSchemaVersion(db)).toBe(64);
     const count = db.prepare(`SELECT COUNT(*) AS n FROM memories`).get() as { n: number };
     expect(count.n).toBe(1);
     const selfCount = db.prepare(`SELECT COUNT(*) AS n FROM avatar_selves`).get() as { n: number };
@@ -82,7 +82,7 @@ describe('v061 桌宠自我体系 6 表', () => {
     const db = createDatabase(':memory:');
     expect(() => migrateV061(db)).not.toThrow();
     expect(() => migrateV061(db)).not.toThrow();
-    expect(getSchemaVersion(db)).toBe(63);
+    expect(getSchemaVersion(db)).toBe(64);
     db.close();
   });
 });

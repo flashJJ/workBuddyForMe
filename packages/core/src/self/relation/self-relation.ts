@@ -75,17 +75,10 @@ export function runSelfRelationWrite(
     return { memory: null, reason: 'daily-limit' };
   }
 
-  // v5.12：关系跨所有助手；同一里程碑 key 取最早一次，避免多助手各写一条重复记忆
-  const milestoneByKey = new Map<string, { milestoneKey: string; achievedAt: string }>();
-  for (const item of createRelationshipMilestoneRepository(deps.db).listAll()) {
-    const current = milestoneByKey.get(item.milestoneKey);
-    if (!current || item.achievedAt < current.achievedAt) {
-      milestoneByKey.set(item.milestoneKey, item);
-    }
-  }
-  const milestones = [...milestoneByKey.values()].sort((a, b) =>
-    b.achievedAt.localeCompare(a.achievedAt),
-  );
+  // v5.13：关系归属当前形象，直接读 selfKey 的里程碑（唯一索引保证同 key 一条）
+  const milestones = createRelationshipMilestoneRepository(deps.db)
+    .findBySelf(selfKey)
+    .sort((a, b) => b.achievedAt.localeCompare(a.achievedAt));
   let duplicate = false;
   for (const milestone of milestones) {
     const label = SELF_MILESTONE_LABELS[milestone.milestoneKey];
@@ -116,11 +109,7 @@ export function runSelfRelationWrite(
     return { memory, reason: 'ok' };
   }
 
-  const events = createEmotionEventRepository(deps.db)
-    .listAll()
-    .slice()
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 20);
+  const events = createEmotionEventRepository(deps.db).listBySelf(selfKey, 20);
   for (const event of events) {
     const label = EVENT_LABELS[event.type];
     if (!label) continue;

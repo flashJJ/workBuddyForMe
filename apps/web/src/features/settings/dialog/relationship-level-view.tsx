@@ -33,14 +33,14 @@ export function RelationshipLevelView({ assistantId }: { assistantId: string }) 
   const { data: assistants } = useAssistants();
   const { data: cards } = useCharacterCards();
   // 注意：该 hook 必须在 loading 提前返回之前调用（React hooks 顺序约束）
-  const { data: milestones } = useRelationshipMilestones(assistantId, true);
+  const { data: milestones } = useRelationshipMilestones(true);
   const visible = usePanelVisible();
 
   React.useEffect(() => {
     if (!visible) return;
     let cancelled = false;
     setLoading(true);
-    apiGet<EmotionState>(`/api/assistants/${assistantId}/emotion`)
+    apiGet<EmotionState>('/api/self/emotion')
       .then((value) => {
         if (!cancelled && value?.relationship && value.relation) setState(value);
       })

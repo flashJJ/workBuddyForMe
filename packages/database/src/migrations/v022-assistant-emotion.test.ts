@@ -1,21 +1,19 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runner';
+import { applyMigrations, getSchemaVersion } from './runner';
 
 /** 停在 v21 的库：结构只差 v022 */
 function createV21Database(): Database.Database {
   const db = new Database(':memory:');
-  applyMigrations(db);
-  db.pragma('user_version = 21');
+  applyMigrations(db, 21);
   return db;
 }
 
 describe('v022 迁移：assistant_emotion_states 情绪状态表', () => {
-  it('全新空库：user_version=22，新表就位', () => {
-    const db = new Database(':memory:');
-    applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
-    expect(LATEST_SCHEMA_VERSION).toBe(63);
+  it('v21 空库升级：user_version=22，新表就位', () => {
+    const db = createV21Database();
+    applyMigrations(db, 22);
+    expect(getSchemaVersion(db)).toBe(22);
     const tables = db
       .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='assistant_emotion_states'`)
       .all() as Array<{ name: string }>;
@@ -24,7 +22,7 @@ describe('v022 迁移：assistant_emotion_states 情绪状态表', () => {
 
   it('列结构：assistant_id 主键 + state_json + updated_at', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
+    applyMigrations(db, 22);
     const cols = db
       .prepare(`PRAGMA table_info(assistant_emotion_states)`)
       .all() as Array<{ name: string; pk: number; notnull: number }>;
@@ -40,8 +38,8 @@ describe('v022 迁移：assistant_emotion_states 情绪状态表', () => {
     db.prepare(
       `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a1','助手','t','t')`,
     ).run();
-    applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
+    applyMigrations(db, 22);
+    expect(getSchemaVersion(db)).toBe(22);
     const count = db
       .prepare(`SELECT COUNT(*) AS n FROM assistant_emotion_states`)
       .get() as { n: number };
@@ -60,7 +58,7 @@ describe('v022 迁移：assistant_emotion_states 情绪状态表', () => {
 
   it('外键级联：删除 assistants 行时情绪行一并删除', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
+    applyMigrations(db, 22);
     db.prepare(
       `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a1','助手','t','t')`,
     ).run();
@@ -78,9 +76,9 @@ describe('v022 迁移：assistant_emotion_states 情绪状态表', () => {
 
   it('迁移幂等：重复执行不报错不丢数据', () => {
     const db = createV21Database();
-    applyMigrations(db);
-    applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
+    applyMigrations(db, 22);
+    expect(() => applyMigrations(db, 22)).not.toThrow();
+    expect(getSchemaVersion(db)).toBe(22);
     db.close();
   });
 });

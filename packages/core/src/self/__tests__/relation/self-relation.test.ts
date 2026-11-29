@@ -34,6 +34,7 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
 
   function achieve(milestoneKey: string, at = T0.toISOString()) {
     createRelationshipMilestoneRepository(db).achieve({
+      selfKey: KEY,
       assistantId,
       milestoneKey,
       achievedAt: at,
@@ -90,6 +91,7 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
       sortOrder: 99,
     });
     createRelationshipMilestoneRepository(db).achieve({
+      selfKey: KEY,
       assistantId: other.id,
       milestoneKey: 'day_1',
       achievedAt: T1.toISOString(),
@@ -100,14 +102,14 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
 
   it('无里程碑时回退到正向情绪事件；低强度与负面事件跳过', () => {
     const emotions = createEmotionEventRepository(db);
-    emotions.add(assistantId, {
+    emotions.add(KEY, assistantId, {
       id: 'e-low',
       type: 'praise',
       source: 'default',
       intensity: 0.3,
       timestampMs: Date.parse('2026-11-28T09:00:00.000Z'),
     });
-    emotions.add(assistantId, {
+    emotions.add(KEY, assistantId, {
       id: 'e-bad',
       type: 'belittle',
       source: 'default',
@@ -116,7 +118,7 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
     });
     expect(runSelfRelationWrite(deps, { selfKey: KEY, now: T0 }).reason).toBe('no-source');
 
-    emotions.add(assistantId, {
+    emotions.add(KEY, assistantId, {
       id: 'e-good',
       type: 'praise',
       source: 'default',
@@ -141,15 +143,15 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
 
   it('只读取事件，不改写情绪事件条数', () => {
     const emotions = createEmotionEventRepository(db);
-    emotions.add(assistantId, {
+    emotions.add(KEY, assistantId, {
       id: 'e1',
       type: 'comfort',
       source: 'default',
       intensity: 0.8,
       timestampMs: Date.parse(T0.toISOString()),
     });
-    const before = emotions.listByAssistant(assistantId, 20).length;
+    const before = emotions.listBySelf(KEY, 20).length;
     runSelfRelationWrite(deps, { selfKey: KEY, now: T0 });
-    expect(emotions.listByAssistant(assistantId, 20).length).toBe(before);
+    expect(emotions.listBySelf(KEY, 20).length).toBe(before);
   });
 });

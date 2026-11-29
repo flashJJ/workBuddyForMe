@@ -6,7 +6,9 @@ import { eventsTrackManifestSchema } from './backup-schema/events';
  * 归档根目录包含 manifest.json（下述 schema） + 四轨道 JSON 文件 + 可选附件二进制。
  *
  * 版本演进：backup_schema_version 单调递增；恢复端按版本探测走迁移适配器链。
- * 当前版本：9（v2.34 备份可续：archiveId/kind/chainId/sequence/parentArchiveId/startedAt
+ * 当前版本：10（v5.13 情绪/关系/里程碑按 selfKey 归属；事件与里程碑的
+ * assistantId 降为可空来源。v9 及更早归档只有 assistantId，恢复时归入当前形象）。
+ * 版本 9（v2.34 备份可续：archiveId/kind/chainId/sequence/parentArchiveId/startedAt
  * 与 conversations.messageCount；v8 旧归档缺字段按「单段全量」兼容）。
  * v8（v2.32）：tasks 轨加法负载：agentRuns.json 协作运行、agentHandoffs.json
  * 角色交接；manifest.tasks 对应两个 optional 计数；v7 及更早归档缺文件按 0 降级。
@@ -23,7 +25,7 @@ import { eventsTrackManifestSchema } from './backup-schema/events';
  * v1–v4 旧归档仍可恢复，缺文件/缺键按 0 处理。
  */
 
-export const CURRENT_BACKUP_SCHEMA_VERSION = 9 as const;
+export const CURRENT_BACKUP_SCHEMA_VERSION = 10 as const;
 
 export const backupTrackSchema = z.enum([
   'conversations',

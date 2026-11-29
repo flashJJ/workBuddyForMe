@@ -6,18 +6,16 @@ import { apiGet } from '@/lib/api/client';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 
 /**
- * v2.0 M2 助手共同里程碑查询：
+ * v5.13 她的共同里程碑查询（全局归属）：
  * GET 端会先懒评估（协作次数变化/自然日跨天即写达成），故 30s 轮询即可让
- * 面板与纪念演出在聊天页存活期间近实时刷新；切助手随 queryKey 重新拉取。
+ * 面板与纪念演出在聊天页存活期间近实时刷新。
  */
-export function useRelationshipMilestones(assistantId: string | null, enabled: boolean) {
+export function useRelationshipMilestones(enabled: boolean) {
   return useVisibleQuery({
-    queryKey: ['relationship-milestones', assistantId],
+    queryKey: ['relationship-milestones'],
     queryFn: () =>
-      apiGet<RelationshipMilestoneRecord[]>(
-        `/api/assistants/${assistantId}/relationship/milestones`,
-      ),
-    enabled: enabled && Boolean(assistantId),
+      apiGet<RelationshipMilestoneRecord[]>('/api/self/milestones'),
+    enabled,
     refetchInterval: 30_000,
     staleTime: 15_000,
   });

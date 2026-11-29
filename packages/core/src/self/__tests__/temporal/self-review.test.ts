@@ -59,11 +59,13 @@ describe('v5.10 每周回顾', () => {
     const assistantId = createAssistantRepository(db).list()[0]!.id;
     const milestones = createRelationshipMilestoneRepository(db);
     milestones.achieve({
+      selfKey: KEY,
       assistantId,
       milestoneKey: 'day_30',
       achievedAt: new Date(now.getTime() - 2 * DAY).toISOString(),
     });
     milestones.achieve({
+      selfKey: KEY,
       assistantId,
       milestoneKey: 'day_1',
       achievedAt: new Date(now.getTime() - 60 * DAY).toISOString(),
@@ -103,6 +105,7 @@ describe('v5.10 每周回顾', () => {
     const now = new Date();
     const assistantId = createAssistantRepository(db).list()[0]!.id;
     createRelationshipMilestoneRepository(db).achieve({
+      selfKey: KEY,
       assistantId,
       milestoneKey: 'day_1',
       achievedAt: new Date(now.getTime() - 9 * DAY).toISOString(),

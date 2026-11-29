@@ -12,7 +12,8 @@ import {
 /** 情绪事件流水行（不含对话原文） */
 export interface EmotionEventRow {
   id: string;
-  assistant_id: string;
+  self_key: string;
+  assistant_id: string | null;
   type: string;
   source: string;
   emotion: string | null;
@@ -66,6 +67,7 @@ function mapRow(row: EmotionEventRow): EmotionEventRecord | null {
   }
   return {
     id: row.id,
+    selfKey: row.self_key,
     assistantId: row.assistant_id,
     type: row.type as EmotionPersistedEventType,
     source: row.source as EmotionEventSource,
@@ -78,15 +80,17 @@ function mapRow(row: EmotionEventRow): EmotionEventRecord | null {
 
 export function createEmotionEventRepository(db: DatabaseInstance) {
   return {
-    add(assistantId: string, input: AddEmotionEventInput): void {
+    /** assistantId 只作来源；助手删除后由外键置空，事件仍归属于 selfKey */
+    add(selfKey: string, assistantId: string | null, input: AddEmotionEventInput): void {
       db.prepare(
         `INSERT INTO emotion_events(
-           id, assistant_id, type, source, emotion, intensity, message_id, created_at
+           id, self_key, assistant_id, type, source, emotion, intensity, message_id, created_at
          ) VALUES (
-           @id, @assistantId, @type, @source, @emotion, @intensity, @messageId, @createdAt
+           @id, @selfKey, @assistantId, @type, @source, @emotion, @intensity, @messageId, @createdAt
          )`,
       ).run({
         id: input.id,
+        selfKey,
         assistantId,
         type: input.type,
         source: input.source,
@@ -97,15 +101,15 @@ export function createEmotionEventRepository(db: DatabaseInstance) {
       });
     },
 
-    /** 最近事件（按时间倒序，默认 20 条） */
-    listByAssistant(assistantId: string, limit = 20): EmotionEventRecord[] {
+    /** 当前形象的最近事件（按时间倒序，默认 20 条） */
+    listBySelf(selfKey: string, limit = 20): EmotionEventRecord[] {
       const rows = db
         .prepare(
-          `SELECT id, assistant_id, type, source, emotion, intensity, message_id, created_at
-             FROM emotion_events WHERE assistant_id = ?
+          `SELECT id, self_key, assistant_id, type, source, emotion, intensity, message_id, created_at
+             FROM emotion_events WHERE self_key = ?
              ORDER BY created_at DESC, id DESC LIMIT ?`,
         )
-        .all(assistantId, limit) as EmotionEventRow[];
+        .all(selfKey, limit) as EmotionEventRow[];
       const records: EmotionEventRecord[] = [];
       for (const row of rows) {
         const record = mapRow(row);
@@ -114,11 +118,11 @@ export function createEmotionEventRepository(db: DatabaseInstance) {
       return records;
     },
 
-    /** 备份用：全表按助手分组导出（表小，一次读取） */
+    /** 备份用：全表导出（表小，一次读取） */
     listAll(): EmotionEventRecord[] {
       const rows = db
         .prepare(
-          `SELECT id, assistant_id, type, source, emotion, intensity, message_id, created_at
+          `SELECT id, self_key, assistant_id, type, source, emotion, intensity, message_id, created_at
              FROM emotion_events ORDER BY created_at ASC, id ASC`,
         )
         .all() as EmotionEventRow[];
@@ -130,14 +134,19 @@ export function createEmotionEventRepository(db: DatabaseInstance) {
       return records;
     },
 
-    /** 备份恢复：幂等插入（已存在的 id 跳过）；助手/消息不存在由外键处理 */
-    restoreOne(assistantId: string, record: Omit<EmotionEventRecord, 'assistantId'>): void {
+    /** 备份恢复：幂等插入（已存在的 id 跳过）；助手/消息不存在由调用方置空 */
+    restoreOne(
+      selfKey: string,
+      assistantId: string | null,
+      record: Omit<EmotionEventRecord, 'selfKey' | 'assistantId'>,
+    ): void {
       db.prepare(
         `INSERT OR IGNORE INTO emotion_events(
-           id, assistant_id, type, source, emotion, intensity, message_id, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           id, self_key, assistant_id, type, source, emotion, intensity, message_id, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         record.id,
+        selfKey,
         assistantId,
         record.type,
         record.source,
@@ -148,9 +157,8 @@ export function createEmotionEventRepository(db: DatabaseInstance) {
       );
     },
 
-    deleteByAssistant(assistantId: string): number {
-      return db.prepare(`DELETE FROM emotion_events WHERE assistant_id = ?`).run(assistantId)
-        .changes;
+    deleteBySelf(selfKey: string): number {
+      return db.prepare(`DELETE FROM emotion_events WHERE self_key = ?`).run(selfKey).changes;
     },
   };
 }

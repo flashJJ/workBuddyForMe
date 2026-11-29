@@ -60,6 +60,7 @@ describe('v5.10 自测：时间感与纪念日', () => {
   it('[时间感口径] day_1 优先，缺里程碑时回落档案创建日', () => {
     const assistantId = createAssistantRepository(db).list()[0]!.id;
     createRelationshipMilestoneRepository(db).achieve({
+      selfKey: KEY,
       assistantId,
       milestoneKey: 'day_1',
       achievedAt: new Date(2026, 10, 1, 9).toISOString(),

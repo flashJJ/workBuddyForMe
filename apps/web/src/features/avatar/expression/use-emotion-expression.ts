@@ -17,9 +17,9 @@ import { DEFAULT_EXPRESSION, latestExpression } from './expression-parser';
  *    回复结束后表情由跨轮情绪状态承接「余韵」。
  * v1.7：同时返回原始 EmotionState，供事件条件上下文（mood/relation/counters）复用，
  * 全页只发一次 GET。
+ * v5.13：情绪归属形象（她），不再按助手拉取；助手只是事件来源。
  */
 export function useEmotionState(
-  assistantId: string,
   messages: Message[],
   proactiveContent?: string | null,
 ): { state: EmotionState | null; expression: ExpressionTag } {
@@ -31,9 +31,8 @@ export function useEmotionState(
   );
 
   React.useEffect(() => {
-    if (!assistantId) return;
     let cancelled = false;
-    apiGet<EmotionState>(`/api/assistants/${assistantId}/emotion`)
+    apiGet<EmotionState>('/api/self/emotion')
       .then((value) => {
         // 缺字段的异常/旧快照不入库（baselineExpression 假定 mood/relation 存在）
         if (!cancelled && value?.mood && value.relation) setState(value);
@@ -44,7 +43,7 @@ export function useEmotionState(
     return () => {
       cancelled = true;
     };
-  }, [assistantId, assistantMessageCount]);
+  }, [assistantMessageCount]);
 
   const expression = React.useMemo(() => {
     if (proactiveContent) {
@@ -65,9 +64,8 @@ export function useEmotionState(
 
 /** 兼容旧调用方：只要表情标签 */
 export function useEmotionExpression(
-  assistantId: string,
   messages: Message[],
   proactiveContent?: string | null,
 ): ExpressionTag {
-  return useEmotionState(assistantId, messages, proactiveContent).expression;
+  return useEmotionState(messages, proactiveContent).expression;
 }

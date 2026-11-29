@@ -15,6 +15,7 @@ vi.mock('@/lib/hooks/assistant', () => ({
 function record(key: string): RelationshipMilestoneRecord {
   return {
     id: `milestone:a1:${key}`,
+    selfKey: 'vrm:builtin:xuetuan',
     assistantId: 'a1',
     milestoneKey: key,
     achievedAt: '2026-10-15T08:00:00.000Z',

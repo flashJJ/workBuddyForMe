@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from '@wbfm/database';
 import type { ServiceDeps } from '../services/base/deps';
+import { resolveSelfKey } from '../self/self-key';
 import { createEmotionService } from './emotion-service';
 
 const T0 = Date.UTC(2026, 9, 12, 8, 0, 0);
@@ -11,18 +12,21 @@ function setup(): { deps: ServiceDeps; close: () => void } {
   db.prepare(
     `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a1','助手','t','t')`,
   ).run();
+  db.prepare(
+    `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a2','助手二','t','t')`,
+  ).run();
   return { deps: { db } as ServiceDeps, close: () => db.close() };
 }
 
-describe('createEmotionService（v1.6）', () => {
+describe('createEmotionService（v5.13 selfKey 归属）', () => {
   it('view 无行返回默认状态且不写库', () => {
     const { deps, close } = setup();
     const service = createEmotionService(deps);
-    const state = service.view('a1', T0);
+    const state = service.view(T0);
     expect(state.mood.happiness).toBe(10);
     expect(state.relation).toEqual({ intimacy: 20, trust: 30 });
     const row = deps.db
-      .prepare(`SELECT COUNT(*) AS n FROM assistant_emotion_states`)
+      .prepare(`SELECT COUNT(*) AS n FROM self_emotion_states`)
       .get() as { n: number };
     expect(row.n).toBe(0);
     close();
@@ -39,9 +43,24 @@ describe('createEmotionService（v1.6）', () => {
     expect(next.mood.happiness).toBe(18);
     expect(next.recentEvents).toHaveLength(1);
 
-    const reloaded = service.view('a1', T0);
+    const reloaded = service.view(T0);
     expect(reloaded.mood.happiness).toBe(18);
     expect(reloaded.relation.intimacy).toBe(22);
+    close();
+  });
+
+  it('跨助手同一份状态：A 记录后 B 读到相同结果，事件保留来源', () => {
+    const { deps, close } = setup();
+    const service = createEmotionService(deps);
+    service.record('a1', { type: 'praise', source: 'model' }, T0);
+    const fromA = service.view(T0);
+    service.record('a2', { type: 'chat', source: 'model' }, T0 + 1000);
+    const fromB = service.view(T0 + 1000);
+    expect(fromB.relation.intimacy).toBeGreaterThan(fromA.relation.intimacy);
+    expect(fromB.recentEvents.map((event) => event.type)).toEqual(['praise', 'chat']);
+
+    const detail = service.viewWithEvents(10, T0 + 1000);
+    expect(detail.events.map((event) => event.assistantId)).toEqual(['a2', 'a1', 'a1']);
     close();
   });
 
@@ -67,7 +86,7 @@ describe('createEmotionService（v1.6）', () => {
     );
     service.record('a1', { type: 'chat', source: 'rule' }, T0 + 1000);
 
-    const detail = service.viewWithEvents('a1', 10, T0 + 1000);
+    const detail = service.viewWithEvents(10, T0 + 1000);
     // v2.0：初始 24 分，首次 praise（+2/+1）即跨过 25 升「认识」，多一条 system 流水
     expect(detail.events).toHaveLength(3);
     const chatEvent = detail.events.find((e) => e.type === 'chat');
@@ -110,37 +129,37 @@ describe('createEmotionService（v1.6）', () => {
     const { deps, close } = setup();
     const service = createEmotionService(deps);
     service.record('a1', { type: 'praise', source: 'model' }, T0);
-    service.view('a1', T0 + 10 * MINUTE);
+    service.view(T0 + 10 * MINUTE);
     // 立刻再 view：若上次衰减被写回，happiness 会按更短时长计算；
     // 从 T0 起算两次结果应一致
-    const a = service.view('a1', T0 + 10 * MINUTE).mood.happiness;
-    const b = service.view('a1', T0 + 10 * MINUTE).mood.happiness;
+    const a = service.view(T0 + 10 * MINUTE).mood.happiness;
+    const b = service.view(T0 + 10 * MINUTE).mood.happiness;
     expect(a).toBeCloseTo(b, 6);
     expect(a).toBeCloseTo(18 * 0.98 ** 10, 2);
     close();
   });
 
-  it('setNeed 持久化需求；reset 删除状态行与事件流水并回默认', () => {
+  it('setNeed 持久化需求；reset 清空当前形象状态、流水与里程碑', () => {
     const { deps, close } = setup();
     const service = createEmotionService(deps);
-    const withNeed = service.setNeed('a1', 'comfort', T0);
+    const withNeed = service.setNeed('comfort', T0);
     expect(withNeed.currentNeed).toBe('comfort');
-    expect(service.view('a1', T0).currentNeed).toBe('comfort');
+    expect(service.view(T0).currentNeed).toBe('comfort');
 
     service.record('a1', { type: 'praise', source: 'model' }, T0 + 500);
     // praise 本身 1 条 + v2.0 首次 praise 触发的 level_up 1 条
-    const beforeReset = service.viewWithEvents('a1').events;
+    const beforeReset = service.viewWithEvents().events;
     expect(beforeReset.filter((e) => e.type === 'praise')).toHaveLength(1);
     expect(beforeReset.filter((e) => e.type === 'level_up')).toHaveLength(1);
 
-    const reset = service.reset('a1', T0 + 1000);
+    const reset = service.reset(T0 + 1000);
     expect(reset.mood.happiness).toBe(10);
     expect(reset.currentNeed).toBe('none');
-    expect(service.view('a1', T0 + 1000).relation.intimacy).toBe(20);
-    expect(service.viewWithEvents('a1').events).toHaveLength(0);
+    expect(service.view(T0 + 1000).relation.intimacy).toBe(20);
+    expect(service.viewWithEvents().events).toHaveLength(0);
     const stateCount = deps.db
-      .prepare(`SELECT COUNT(*) AS n FROM assistant_emotion_states`)
-      .get() as { n: number };
+      .prepare(`SELECT COUNT(*) AS n FROM self_emotion_states WHERE self_key = ?`)
+      .get(resolveSelfKey(deps)) as { n: number };
     const eventCount = deps.db
       .prepare(`SELECT COUNT(*) AS n FROM emotion_events`)
       .get() as { n: number };

@@ -45,10 +45,7 @@ export interface UseMilestoneScenesArgs {
  * - 首次见到该助手（或全部已见）只立基线；降档/删除等服务端状态变化不演。
  */
 export function useMilestoneScenes(args: UseMilestoneScenesArgs): void {
-  const { data: milestones } = useRelationshipMilestones(
-    args.relationshipEnabled ? args.assistantId : null,
-    args.relationshipEnabled,
-  );
+  const { data: milestones } = useRelationshipMilestones(args.relationshipEnabled);
   const argsRef = React.useRef(args);
   argsRef.current = args;
   const baselineRef = React.useRef<{ assistantId: string; inited: boolean } | null>(null);

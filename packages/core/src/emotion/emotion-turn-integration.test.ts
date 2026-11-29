@@ -16,6 +16,7 @@ import { createConversationService } from '../services/assistant/conversation-se
 import { createSettingsService } from '../services/settings/settings-service';
 import { createChatOrchestrator } from '../chat/orchestrator/chat-orchestrator';
 import type { OrchestratorEvent } from '../chat/base/types';
+import { resolveSelfKey } from '../self/self-key';
 
 function sse(delta: string): string {
   return (
@@ -36,6 +37,7 @@ describe('v1.6 M2 情绪协议四态（chat orchestrator 集成）', () => {
   let cipher: SecretCipher;
   let tempRoot: string;
   let assistantId: string;
+  let selfKey: string;
   let conversationId: string;
   let fetchMock: ReturnType<typeof vi.fn>;
   let orchestrator: ReturnType<typeof createChatOrchestrator>;
@@ -45,6 +47,7 @@ describe('v1.6 M2 情绪协议四态（chat orchestrator 集成）', () => {
     setDataRootForTest(tempRoot);
     db = createDatabase(':memory:');
     cipher = createWebCipher();
+    selfKey = resolveSelfKey({ db, cipher });
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
@@ -97,7 +100,7 @@ describe('v1.6 M2 情绪协议四态（chat orchestrator 集成）', () => {
     expect(messages.at(-1)!.content).toBe('没问题，马上好。');
 
     // 状态按 praise 增量更新，事件来源 model
-    const record = createEmotionStateRepository(db).get(assistantId);
+    const record = createEmotionStateRepository(db).get(selfKey);
     expect(record?.state.mood.happiness).toBe(18);
     expect(record?.state.relation.intimacy).toBe(22);
     expect(record?.state.recentEvents[0]?.source).toBe('model');
@@ -123,7 +126,7 @@ describe('v1.6 M2 情绪协议四态（chat orchestrator 集成）', () => {
       emotion: { emotion: 'neutral', soulEvent: 'praise' },
     });
 
-    const record = createEmotionStateRepository(db).get(assistantId);
+    const record = createEmotionStateRepository(db).get(selfKey);
     expect(record?.state.recentEvents[0]?.source).toBe('rule');
     expect(record?.state.relation.intimacy).toBe(22);
   });
@@ -142,7 +145,7 @@ describe('v1.6 M2 情绪协议四态（chat orchestrator 集成）', () => {
       content: '回答正文。',
       emotion: { emotion: 'neutral', intensity: 0.6, soulEvent: 'chat' },
     });
-    const record = createEmotionStateRepository(db).get(assistantId);
+    const record = createEmotionStateRepository(db).get(selfKey);
     expect(record?.state.recentEvents[0]?.source).toBe('model');
     expect(record?.state.recentEvents[0]?.type).toBe('chat');
   });
@@ -161,7 +164,7 @@ describe('v1.6 M2 情绪协议四态（chat orchestrator 集成）', () => {
     expect(done.data.content).toBe(reply);
     expect('emotion' in done.data).toBe(false);
 
-    expect(createEmotionStateRepository(db).get(assistantId)).toBeNull();
+    expect(createEmotionStateRepository(db).get(selfKey)).toBeNull();
     const body = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
     expect(String(body.messages[0].content)).not.toContain('情绪信号协议');
     expect(String(body.messages[0].content)).not.toContain('当前情绪状态');

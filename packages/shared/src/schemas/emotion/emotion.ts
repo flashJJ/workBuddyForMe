@@ -82,7 +82,10 @@ export type EmotionPersistedEventType =
  */
 export interface EmotionEventView {
   id: string;
-  assistantId: string;
+  /** v5.13：事件归属的形象键；助手只是来源 */
+  selfKey: string;
+  /** 来源助手；助手删除后置空，事件本身仍保留 */
+  assistantId: string | null;
   /** soulEvent 四类或 v2.0 等级变迁（level_up/down 时 intensity=新等级） */
   type: EmotionPersistedEventType;
   source: EmotionEventSource;

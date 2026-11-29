@@ -35,9 +35,9 @@ export function resolveCompanionStartIso(
   selfKey: string,
   profile: SelfProfile | null,
 ): string | null {
-  // v5.12：她站在操作者这一层——关系起点跨所有助手取最早，不再只看某一个助手
+  // v5.13：关系归属当前形象，助手不再参与；里程碑按 selfKey 唯一
   const dayOne = createRelationshipMilestoneRepository(deps.db)
-    .listAll()
+    .findBySelf(selfKey)
     .filter((item) => item.milestoneKey === 'day_1' && item.achievedAt)
     .sort((left, right) => left.achievedAt.localeCompare(right.achievedAt))[0];
   if (dayOne?.achievedAt) return dayOne.achievedAt;

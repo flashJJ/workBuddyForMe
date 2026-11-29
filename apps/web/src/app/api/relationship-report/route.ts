@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { LANGUAGES, type Language } from '@wbfm/shared/constants';
 import {
-  createAssistantRepository,
   createEmotionEventRepository,
   createEmotionStateRepository,
   createEventUsageRepository,
   createRelationshipMilestoneRepository,
+  createSelfRepository,
 } from '@wbfm/database';
 import { aggregateRelationshipReport, renderRelationshipReportHtml, REPORT_SECTION_KEYS, type ReportSectionKey } from '@wbfm/core/emotion';
+import { resolveSelfKey } from '@wbfm/core';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { readJsonBody, parseBody } from '@/lib/server/validation';
 
@@ -35,27 +36,33 @@ export const POST = defineRoute(async ({ request, services }) => {
   const db = services.db;
   const nowMs = Date.now();
 
-  const states = createEmotionStateRepository(db).list();
-  const events = createEmotionEventRepository(db).listAll();
-  const milestones = createRelationshipMilestoneRepository(db).listAll();
+  const selfKey = resolveSelfKey(services);
+  const selfProfile = createSelfRepository(db).profile.find(selfKey);
+  const selfName = selfProfile?.displayName?.trim() || selfKey;
+
+  // v5.13：关系报告只聚合当前形象的一份关系；助手只是事件来源，不再分桶
+  const states = createEmotionStateRepository(db)
+    .list()
+    .filter((s) => s.selfKey === selfKey);
+  const events = createEmotionEventRepository(db)
+    .listAll()
+    .filter((e) => e.selfKey === selfKey);
+  const milestones = createRelationshipMilestoneRepository(db)
+    .listAll()
+    .filter((m) => m.selfKey === selfKey);
   const usage = createEventUsageRepository(db).listAll({
     sinceMs: nowMs - 90 * 24 * 3600_000,
   });
-  const names = new Map(
-    createAssistantRepository(db)
-      .list()
-      .map((a) => [a.id, a.name]),
-  );
 
   const data = aggregateRelationshipReport({
     nowMs,
     states: states.map((s) => ({
-      assistantId: s.assistantId,
-      name: names.get(s.assistantId) ?? s.assistantId,
+      assistantId: selfKey,
+      name: selfName,
       state: s.state,
     })),
-    events,
-    milestones,
+    events: events.map((event) => ({ ...event, assistantId: selfKey })),
+    milestones: milestones.map((milestone) => ({ ...milestone, assistantId: selfKey })),
     eventUsage: usage.map((u) => ({ outcome: u.outcome, reason: u.reason, playedAt: u.playedAt })),
     options: {
       excludeAssistantIds: input.excludeAssistantIds,

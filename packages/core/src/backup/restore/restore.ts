@@ -23,6 +23,7 @@ import {
 } from '../portability/restore-agent-runs';
 import { emptyCounts, type BackupRestoreResult } from '../export-types';
 import { restoreEmotionStates, readEmotionTrackPayload } from './tracks/restore-emotion';
+import { resolveSelfKey } from '../../self/self-key';
 import { restoreEventsTrack, readEventsTrackPayload } from './tracks/restore-events';
 import { restoreV19TrackData, v19TrackTotal } from './tracks/restore-meetings';
 import { restoreProvenance, provenanceTotal } from './tracks/restore-provenance';
@@ -189,7 +190,7 @@ export async function restoreBackup(
 
     if (tracksToRestore.includes('emotion') && files.has('emotion.json')) {
       const emotionPayload = readEmotionTrackPayload(files.get('emotion.json')!);
-      const { imported, skipped } = restoreEmotionStates(deps.db, emotionPayload);
+      const { imported, skipped } = restoreEmotionStates(deps.db, emotionPayload, resolveSelfKey(deps));
       result.imported.emotion = imported;
       result.skipped.emotion = skipped;
       onProgress?.({ track: 'emotion', processed: imported + skipped, total: manifest.tracks.emotion?.entryCount ?? emotionPayload.length });
@@ -211,7 +212,11 @@ export async function restoreBackup(
         ? restoreProvenance(deps.db, provenancePayloads)
         : null;
       // v2.0 M2：共同里程碑最后恢复（外键依赖助手；在会议之后）
-      const milestoneCounts = restoreRelationshipMilestones(deps.db, milestoneEntries);
+      const milestoneCounts = restoreRelationshipMilestones(
+        deps.db,
+        milestoneEntries,
+        resolveSelfKey(deps),
+      );
       // v2.0 M5：mod 安装登记（无外键）与 VRM 形象引用（悬空由调用方提示）
       const modInstallCounts = restoreModInstalls(deps.db, modInstallEntries);
       const vrmCounts = restoreVrmAvatars(deps.db, vrmAvatarEntries);
