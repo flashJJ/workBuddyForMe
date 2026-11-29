@@ -27,6 +27,25 @@ describe('cueSchema（Cue 契约）', () => {
         'branch',
         null,
       ],
+      [
+        {
+          kind: 'sequence',
+          steps: [
+            { at: 0, motion: 'motion.bow' },
+            { at: 1200, wait: 400 },
+            { at: 1600, pose: 'pose.chin-rest', fadeMs: 200 },
+            { at: 2800, gesture: 'nod', intensity: 0.8 },
+          ],
+          totalMs: 3600,
+          interrupt: 'all',
+        },
+        'sequence',
+        'body',
+      ],
+      [{ kind: 'move', to: { slot: 'center' }, facing: 'camera', durationMs: 1200 }, 'move', 'world'],
+      [{ kind: 'camera', preset: 'wide', durationMs: 600 }, 'camera', 'camera'],
+      [{ kind: 'prop', prop: 'teacup', action: 'hold' }, 'prop', 'world'],
+      [{ kind: 'prop', prop: 'teacup', action: 'give', target: 'actor:ranka' }, 'prop', 'world'],
     ];
     for (const [input, kind, track] of cues) {
       const cue = cueOf(input);
@@ -41,6 +60,8 @@ describe('cueSchema（Cue 契约）', () => {
       cueOf({ kind: 'effect', effect: 'sparkle', params: { count: 3 } }),
       cueOf({ kind: 'move', target: 'random', durationMs: 800 }),
       cueOf({ kind: 'emit', event: 'script.done', payload: { ok: true } }),
+      cueOf({ kind: 'sequence', steps: [{ at: 0, pose: 'pose.wave' }], totalMs: 1000 }),
+      cueOf({ kind: 'camera', preset: 'wide' }),
     ];
     for (const cue of reserved) expect(isM0IgnoredCue(cue)).toBe(true);
     expect(isM0IgnoredCue(cueOf({ kind: 'wait', ms: 10 }))).toBe(false);
@@ -84,6 +105,47 @@ describe('cueSchema（Cue 契约）', () => {
     expect(cueSchema.safeParse({ kind: 'gesture', gesture: 'tilt', intensity: 2 }).success).toBe(
       false,
     );
+    // v6.0 M0：sequence / move / camera / 道具交互的边界
+    expect(
+      cueSchema.safeParse({
+        kind: 'sequence',
+        steps: [
+          { at: 100, pose: 'pose.wave' },
+          { at: 100, gesture: 'nod' },
+        ],
+        totalMs: 1000,
+      }).success,
+    ).toBe(false);
+    expect(
+      cueSchema.safeParse({ kind: 'sequence', steps: [{ at: 500, pose: 'pose.wave' }], totalMs: 400 })
+        .success,
+    ).toBe(false);
+    expect(
+      cueSchema.safeParse({
+        kind: 'sequence',
+        steps: [{ at: 0, motion: 'motion.bow', pose: 'pose.wave' }],
+        totalMs: 1000,
+      }).success,
+    ).toBe(false);
+    expect(
+      cueSchema.safeParse({ kind: 'sequence', steps: [{ at: 0 }], totalMs: 1000 }).success,
+    ).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'move' }).success).toBe(false);
+    expect(
+      cueSchema.safeParse({ kind: 'move', target: 'center', to: { slot: 'center' } }).success,
+    ).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'move', to: { x: 0, z: 6 } }).success).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'camera', preset: 'dolly' }).success).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'camera', preset: 'close' }).success).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'prop', prop: 'teacup', action: 'give' }).success).toBe(false);
+    expect(
+      cueSchema.safeParse({
+        kind: 'prop',
+        prop: 'stool',
+        action: 'hold',
+        pair: { base: 'stool', on: 'stool' },
+      }).success,
+    ).toBe(false);
 
     const nested = cueSchema.safeParse({
       kind: 'branch',
