@@ -17,12 +17,11 @@ import { ConversationBudgetHost } from '../sidebar/conversation-budget-host';
 import { ConversationSidebar } from '../sidebar/conversation-sidebar';
 import { ChatHeader } from './chat-header';
 import { MessageList } from '../message/message-list';
-import { Composer } from '../composer/composer';
+import { ChatComposerArea } from './setup/chat-composer-area';
 import { ToolConfirmHost } from '../overlay/tool-confirm';
 import { LocalSearchStartHost } from '../overlay/local-search/local-search-start-host';
 import { useChatVoiceCompanion } from '../hooks/use-chat-voice-companion';
 import { useConversationActions } from './use-conversation-actions';
-import { ChatVoiceControls } from '../composer/chat-voice-controls';
 import { ProactiveBubbleBar } from '../overlay/proactive-bubble';
 import { useVoiceDraft } from '@/features/voice/draft';
 import { useChatEvents } from '../hooks/use-chat-events';
@@ -198,7 +197,8 @@ export function ChatPage({
           onShowBudget={() => setBudgetOpen(true)}
         />
 
-        {hasChatModel ? (
+        {/* v6.0：无模型但有历史（或深链）时保留消息区只读回看，输入区降级为配置条 */}
+        {hasChatModel || session.messages.length > 0 || Boolean(deepLinkConversationId) ? (
           <>
             {conversationId && (
               <ChatStageBar
@@ -225,7 +225,7 @@ export function ChatPage({
               assistantName={currentAssistant?.name ?? t('chat.defaultAssistantName')}
               streaming={session.streaming}
               agentCards={session.agentCards}
-              onRetry={session.retry}
+              onRetry={hasChatModel ? session.retry : undefined}
               onRetryWithFallback={
                 currentAssistant?.fallbackModelId ? session.retryWithFallback : undefined
               }
@@ -233,7 +233,7 @@ export function ChatPage({
                 setDraft(text);
                 setComposerFocus((value) => value + 1);
               }}
-              onResend={session.send}
+              onResend={hasChatModel ? session.send : undefined}
               onFeedback={session.applyFeedback}
               streamTiming={session.streamTiming}
               highlightMessageId={deepLinkMessageId}
@@ -254,26 +254,20 @@ export function ChatPage({
               onReduceContext={() => setBudgetOpen(true)}
             />
             <MemoryConfirmBar conversationId={conversationId} streaming={session.streaming} />
-            <Composer
-              streaming={session.streaming}
+            <ChatComposerArea
+              hasChatModel={hasChatModel}
+              session={session}
+              playback={companion.playback}
+              voiceSettings={voiceSettings}
+              ttsEnabled={ttsEnabled}
+              onTtsToggle={handleTtsToggle}
+              handsfree={handsfree}
+              voiceDraft={voiceDraft}
+              conversationId={conversationId}
               visionEnabled={visionEnabled && !taskMode}
               taskMode={taskMode}
               onTaskModeChange={setTaskMode}
-              leading={
-                <ChatVoiceControls
-                  ttsEnabled={ttsEnabled}
-                  onTtsToggle={handleTtsToggle}
-                  asrEnabled={Boolean(voiceSettings?.asrEnabled)}
-                  inputMode={voiceSettings?.inputMode}
-                  handsfree={handsfree}
-                  streaming={session.streaming}
-                  messages={session.messages}
-                  playback={companion.playback}
-                  conversationId={conversationId}
-                  voiceDraft={voiceDraft}
-                />
-              }
-              draftValue={draft}
+              draft={draft}
               onDraftChange={setDraft}
               focusToken={composerFocus}
               onSend={(content, attachmentIds) =>
