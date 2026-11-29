@@ -1,10 +1,12 @@
 /**
  * 生成桌宠道具资产（项目自建，CC0-1.0）。
  *
- * 产物：apps/web/public/props/{teacup,bowl,book,table,phone,flower,cushion,lamp,pen,guitar,stool}.glb
+ * 产物：apps/web/public/props/{teacup,bowl,book,table,phone,flower,cushion,lamp,pen,guitar,stool,microphone}.glb
  * 约定：Y 轴向上、单位米；茶杯原点在杯心，碗原点在碗底中心，书原点在书心；
- * 手持道具（phone/flower）原点在握持中心，场景道具（table/cushion/lamp）原点在底部中心。
+ * 手持道具（phone/flower/pen/guitar/microphone）原点在握持中心，场景道具（table/cushion/lamp/stool）原点在底部中心。
  * 后续替换为外部 CC0 GLB 时只需覆盖同名文件并更新 manifest，不影响运行时。
+ *
+ * 用法：node scripts/avatar/generate-props.mjs [--only=microphone]
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -378,6 +380,49 @@ function stool() {
   return group;
 }
 
+/** v6.0 M4：手持麦克风；原点在握持中心，头朝 +Y */
+function microphone() {
+  const group = new THREE.Group();
+  group.name = 'prop-microphone';
+  const body = material(0x2b3038, { roughness: 0.35, metalness: 0.25 });
+  const grille = material(0xc9ccd2, { roughness: 0.3, metalness: 0.65 });
+  const accent = material(0x9fd8ff, { roughness: 0.25, metalness: 0.1 });
+
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.085, 18), body);
+  handle.position.y = -0.012;
+  group.add(handle);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 10, 24), accent);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.032;
+  group.add(ring);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.026, 20, 16), grille);
+  head.scale.y = 1.15;
+  head.position.y = 0.058;
+  group.add(head);
+
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.012, 18), body);
+  cap.position.y = 0.086;
+  group.add(cap);
+  return group;
+}
+
+const PROP_FACTORIES = {
+  teacup,
+  bowl,
+  book,
+  table,
+  phone,
+  flower,
+  cushion,
+  lamp,
+  pen,
+  guitar,
+  stool,
+  microphone,
+};
+
 async function exportGlb(name, object) {
   const exporter = new GLTFExporter();
   const result = await exporter.parseAsync(object, { binary: true });
@@ -387,14 +432,9 @@ async function exportGlb(name, object) {
 }
 
 await mkdir(outDir, { recursive: true });
-await exportGlb('teacup', teacup());
-await exportGlb('bowl', bowl());
-await exportGlb('book', book());
-await exportGlb('table', table());
-await exportGlb('phone', phone());
-await exportGlb('flower', flower());
-await exportGlb('cushion', cushion());
-await exportGlb('lamp', lamp());
-await exportGlb('pen', pen());
-await exportGlb('guitar', guitar());
-await exportGlb('stool', stool());
+const onlyArg = process.argv.find((arg) => arg.startsWith('--only='));
+const only = onlyArg ? new Set(onlyArg.slice('--only='.length).split(',').filter(Boolean)) : null;
+for (const [name, factory] of Object.entries(PROP_FACTORIES)) {
+  if (only && !only.has(name)) continue;
+  await exportGlb(name, factory());
+}

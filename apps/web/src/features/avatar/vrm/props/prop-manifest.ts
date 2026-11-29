@@ -144,6 +144,18 @@ export const PROPS: PropRegistry = {
     usePose: 'pose.strum',
     yaw: 0.35,
   },
+  microphone: {
+    id: 'microphone',
+    url: '/props/microphone.glb',
+    kind: 'hand',
+    license: CC0,
+    contact: 0.022,
+    lateral: 0.006,
+    handPose: PROP_HOLD,
+    animation: 'raise',
+    usePose: PROP_HOLD,
+    yaw: 0.2,
+  },
   cushion: {
     id: 'cushion',
     url: '/props/cushion.glb',

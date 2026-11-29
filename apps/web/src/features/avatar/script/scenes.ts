@@ -6,6 +6,7 @@ import { AMBIENT_SCENES } from './scenes/ambient';
 import { MOMENT_SCENES } from './scenes/moments';
 import { POOL_SCENES } from './scenes/pool';
 import { STATE_SCENES } from './scenes/state';
+import { SHOW_TEMPLATE_SAMPLES } from './scenes/templates';
 import { TOUCH_SCENES } from './scenes/touch';
 
 export const BUILT_IN_SCENES: readonly Scene[] = [
@@ -14,6 +15,7 @@ export const BUILT_IN_SCENES: readonly Scene[] = [
   ...AMBIENT_SCENES,
   ...STATE_SCENES,
   ...POOL_SCENES,
+  ...SHOW_TEMPLATE_SAMPLES,
 ];
 
 export const BUILT_IN_SCENE_REGISTRY = createSceneRegistry(BUILT_IN_SCENES);
