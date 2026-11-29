@@ -58,7 +58,12 @@ describe('备份恢复 · 消息 FTS 索引', () => {
     expect(result.imported.messages).toBe(1);
 
     const rows = dstDb
-      .prepare(`SELECT message_id AS id FROM messages_fts WHERE messages_fts MATCH ?`)
+      .prepare(
+        `SELECT m.id AS id
+           FROM messages_fts
+           JOIN messages m ON m.rowid = messages_fts.rowid
+          WHERE messages_fts MATCH ?`,
+      )
       .all('"部署失败"') as Array<{ id: string }>;
     expect(rows).toHaveLength(1);
   });

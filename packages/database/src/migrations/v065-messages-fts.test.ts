@@ -21,7 +21,13 @@ function createV64Database(): Database.Database {
 
 function matchIds(db: Database.Database, query: string): string[] {
   const rows = db
-    .prepare(`SELECT message_id AS id FROM messages_fts WHERE messages_fts MATCH ? ORDER BY id`)
+    .prepare(
+      `SELECT m.id AS id
+         FROM messages_fts
+         JOIN messages m ON m.rowid = messages_fts.rowid
+        WHERE messages_fts MATCH ?
+        ORDER BY id`,
+    )
     .all(query) as Array<{ id: string }>;
   return rows.map((row) => row.id);
 }
@@ -30,7 +36,7 @@ describe('v065 消息 FTS5 trigram 索引', () => {
   it('存量回填可查；插入/更新/删除由触发器同步', () => {
     const db = createV64Database();
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(65);
+    expect(getSchemaVersion(db)).toBe(66);
 
     // 存量回填：3 字以上中文子串可命中
     expect(matchIds(db, '"登录报错"')).toEqual(['m1']);

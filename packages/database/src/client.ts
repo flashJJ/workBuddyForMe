@@ -3,13 +3,13 @@ import type { Database as DatabaseInstance } from 'better-sqlite3';
 import * as sqliteVec from 'sqlite-vec';
 import { ensureDataDirs, getDatabasePath } from '@wbfm/config';
 import { applyMigrations } from './migrations/runner';
-import { migrateV065 } from './migrations/v065-messages-fts';
+import { migrateV066 } from './migrations/v066-messages-fts-rowid';
 
 export type { DatabaseInstance };
 
 /**
  * 消息 FTS 派生索引自愈：迁移只跑一次，索引表或触发器被误删后不会自动补。
- * 这里在启动时检查，缺失就重跑 v065（drop + 重建 + 回填，本身幂等）。
+ * 这里在启动时检查，缺失就重跑 v066（drop + 重建 + 回填，本身幂等）。
  * 不修的话，触发器仍在而表缺失会让消息写入直接失败。
  */
 export function ensureMessagesFts(db: DatabaseInstance): void {
@@ -21,7 +21,7 @@ export function ensureMessagesFts(db: DatabaseInstance): void {
     )
     .get() as { has_table: number; has_trigger: number };
   if (row.has_table > 0 && row.has_trigger > 0) return;
-  migrateV065(db);
+  migrateV066(db);
 }
 
 /** 创建一个已配置 pragma、向量扩展与迁移的数据库实例（测试可用 :memory:） */
