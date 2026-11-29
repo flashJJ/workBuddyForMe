@@ -40,6 +40,9 @@ export interface ScriptControllerHandle {
   attachProp?(id: string, on?: boolean): Promise<boolean>;
   /** S4：场景道具 show/hide */
   showProp?(id: string, on?: boolean): Promise<boolean>;
+  /** v6.0 M3：使用道具 / 使用姿势 */
+  useProp?(id: string): boolean;
+  playPose?(id: string, holdMs?: number): boolean;
   /** P8：剧本场次门控（抑制待机余兴/点击兜底） */
   setScriptBusy?(busy: boolean): void;
   /** T2.5：坐姿锚点（null 恢复站立） */
@@ -83,6 +86,8 @@ export function createScriptControllerTarget(
       getController()?.attachProp?.(id, on) ?? Promise.resolve(false),
     showProp: (id: string, on?: boolean) =>
       getController()?.showProp?.(id, on) ?? Promise.resolve(false),
+    useProp: (id: string) => getController()?.useProp?.(id) ?? false,
+    playPose: (id: string, holdMs?: number) => getController()?.playPose?.(id, holdMs) ?? false,
     setSeat: (mode: 'sill' | 'desk' | null) => getController()?.setSeat?.(mode),
     moveStageTo: (target: StagePoint, options?: { durationMs?: number }) =>
       getController()?.moveStageTo?.(target, options),
