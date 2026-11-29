@@ -1,7 +1,7 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { getDataRoot } from '@wbfm/config';
-import { closeDatabase } from '@wbfm/database';
+import { closeDatabase, getSchemaVersion } from '@wbfm/database';
 import { resetCompileQueueServiceForTest } from '@wbfm/core/knowledge';
 import { ApiError } from '@wbfm/shared/errors';
 import { defineRoute } from '@/lib/server/with-api-handler';
@@ -71,5 +71,6 @@ export const POST = defineRoute(({ request, services }) => {
   const rebuilt = getServices();
   const onboarded = new URL(request.url).searchParams.get('onboarded') !== '0';
   if (onboarded) rebuilt.settings.update({ hasOnboarded: true });
-  return jsonOk({ reset: true, onboarded });
+  // schemaVersion 供归档类 E2E 与「运行中库」对齐，避免测试里写死迁移号
+  return jsonOk({ reset: true, onboarded, schemaVersion: getSchemaVersion(rebuilt.db) });
 });
