@@ -99,6 +99,21 @@ describe('v5.12 按需细看：跨会话片段检索', () => {
     expect(snippets[0]!.title).toBe('旧会话');
   });
 
+  it('只召回用户侧原话：助手旧回答不参与检索', () => {
+    seedConversation('旧回答', [
+      '那个部署问题先放一放。',
+      '部署前必须先跑数据库迁移，再备份，确认迁移成功后才能上线。',
+    ]);
+
+    // 命中关键词只出现在助手消息里：不召回，避免已反驳的规则经由旧回答回流 system
+    const snippets = searchOperatorSnippets(deps, {
+      query: '部署前要先跑数据库迁移吗',
+      now: NOW,
+      conversationId: 'current',
+    });
+    expect(snippets).toEqual([]);
+  });
+
   it('渲染【你想起的片段】块；关闭开关时不检索', () => {
     seedConversation('登录问题', ['登录报错是因为 token 过期，重新登录就好。']);
     const block = buildOperatorSearchBlock(deps, {

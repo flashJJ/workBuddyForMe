@@ -19,9 +19,11 @@ import { createSettingsService } from '../../services/settings/settings-service'
 import { clip, firstSentence, relativeLabel } from './operator-shared';
 
 /**
- * v5.12 按需细看：按当前用户消息，在最近 90 天的跨会话消息里找相似片段。
+ * v5.12 按需细看：按当前用户消息，在最近 90 天的跨会话用户消息里找相似片段。
  * v5.14：先走 messages_fts（trigram）召回，再用 2-gram 重排；查询过短
  * （不足 2 个 2-gram）直接返回空，FTS 无有效结果时回退最近消息扫描。
+ * v5.21：只召回用户侧原话——若把助手旧回答也召回，已被用户反驳的规则会经由
+ * 她自己的上一轮回答再次进入 system，让「已反驳但仍被引用」看起来像没生效。
  */
 
 export interface OperatorSearchOptions {
@@ -130,7 +132,7 @@ function searchByFts(
            JOIN messages m ON m.rowid = messages_fts.rowid
            JOIN conversations c ON c.id = m.conversation_id
           WHERE messages_fts MATCH @match
-            AND m.role IN ('user', 'assistant')
+            AND m.role = 'user'
             AND m.created_at >= @since
             AND m.conversation_id <> @exclude
             ${exclusion}
@@ -171,7 +173,7 @@ function searchFtsRounds(
   return rows;
 }
 
-/** 2-gram 保底：最近 90 天最多 600 条消息 */
+/** 2-gram 保底：最近 90 天最多 600 条用户消息 */
 function searchByScan(
   deps: ServiceDeps,
   options: OperatorSearchOptions,
@@ -182,7 +184,7 @@ function searchByScan(
       `SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
          FROM messages m
          JOIN conversations c ON c.id = m.conversation_id
-        WHERE m.role IN ('user', 'assistant')
+        WHERE m.role = 'user'
           AND m.created_at >= ?
           AND m.conversation_id <> ?
           AND length(m.content) BETWEEN 4 AND 2000
