@@ -118,5 +118,6 @@ bm25 偏爱短文档，单个长会话可能占满 80 条候选；扫描并集�
 
 - 新增 [self-operator-search-v518.spec.ts](../../../tests/e2e/self-operator-search-v518.spec.ts)：真实发送消息 → 设置检索 → 消息级深链 → `data-highlighted` 断言，覆盖 v5.18–v5.20 的跨层链路。
 - 新增 [relationship-avatars-list.test.tsx](../../../apps/web/src/features/settings/dialog/relationship-avatars-list.test.tsx)：当前高亮、名称回退与空列表。
-- 仍需补的自动化：备份恢复后的形象提示 toast（v5.15）、恢复预检 UI 场景（v5.11/v5.15）。
+- 新增 [backup-restore-section.test.tsx](../../../apps/web/src/features/settings/storage/backup/__tests__/backup-restore-section.test.tsx)：预检计数/警告展示、恢复后形象提示 toast、非归属提醒不误弹、不兼容禁用、加密归档密码补全。
+- 列出的自动化缺口已全部补齐。
 - 新增 E2E 已单独通过（`pnpm --filter @wbfm/web exec playwright test self-operator-search-v518.spec.ts`）；`pnpm check` 全绿。
