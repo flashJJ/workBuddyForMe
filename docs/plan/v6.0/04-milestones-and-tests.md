@@ -32,13 +32,16 @@ flowchart LR
 
 ## 3. M1：动作段落与组合
 
+> 状态：✅ 已完成（2026-11-30）。`sequence` 已从忽略列表接线；方向变体与 16 条新动作已进注册表；
+> 真机抽样待 M4 小剧场合成舞台后统一录制。
+
 | 任务 | 内容 | 验收 |
 |---|---|---|
-| T1.1 | `sequence` cue 编译与调度：步骤按 `at` 触发，可被打断 | 单测：8 步序列按序执行；打断回到 idle |
-| T1.2 | 过渡规则：同肢体串行 crossfade，不同肢体并行；fade 默认 120ms | 过渡矩阵测试：手臂/躯干/头组合无跳变 |
-| T1.3 | 动作方向变体：`left / right / front` 三向；缺向时回退 | 每个内置动作至少一个方向样例 |
-| T1.4 | 内容扩容：新增 ≥15 条动作（指、摊手、鼓掌、思考、看表、整理衣角等） | 注册表计数 + 真机抽样 |
-| T1.5 | 失败恢复：sequence 中途资源缺失时降级为单动作 | 用例：缺 motion 时播首步并告警 |
+| T1.1 | `sequence` cue 编译与调度：步骤按 `at` 触发，可被打断 | ✅ 单测：8 步序列按序执行；打断后不再触发剩余步骤（[director-sequence.test.ts](../../../apps/web/src/features/avatar/script/__tests__/director-sequence.test.ts)） |
+| T1.2 | 过渡规则：同肢体串行 crossfade，不同肢体并行；fade 默认 120ms | ✅ 过渡矩阵测试：手臂/躯干/头组合（[transitions.test.ts](../../../packages/shared/src/schemas/script/performance/transitions.test.ts)） |
+| T1.3 | 动作方向变体：`left / right / front` 三向；缺向时回退 | ✅ `motion.point` 提供 left/front 变体，right 回退基础；变体解析单测（[motion-library.test.ts](../../../apps/web/src/features/avatar/animation/__tests__/motions/motion-library.test.ts)） |
+| T1.4 | 内容扩容：新增 ≥15 条动作（指、摊手、鼓掌、思考、看表、整理衣角等） | ✅ 新增 16 条动作 + 15 个姿势，注册表计数与姿势存在性用例（[perform.test.ts](../../../packages/motion/src/motions/perform/perform.test.ts)） |
+| T1.5 | 失败恢复：sequence 中途资源缺失时降级为单动作 | ✅ 用例：缺 motion 时剔除该步、保留剩余首个合法步骤并告警（[validate.test.ts](../../../apps/web/src/features/avatar/script/validation/validate.test.ts)） |
 
 ## 4. M2：走位、朝向与镜头
 

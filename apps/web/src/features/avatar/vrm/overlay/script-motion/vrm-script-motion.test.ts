@@ -17,10 +17,12 @@ function fakeRuntime(ids: string[] = ['motion.wave']): {
   applied: Applied[];
 } {
   const applied: Applied[] = [];
+  const get = (id: string) =>
+    ids.includes(id) ? { id, durationMs: DURATION_MS, keys: [] } : undefined;
   const runtime = {
     motions: {
-      get: (id: string) =>
-        ids.includes(id) ? { id, durationMs: DURATION_MS, keys: [] } : undefined,
+      get,
+      resolve: (id: string) => get(id),
     },
     applyMotion: (id: string, elapsedMs: number, weight: number, _offset: number, mask: BoneMask) => {
       applied.push({ id, elapsedMs, weight, mask });
@@ -74,6 +76,31 @@ describe('VrmScriptMotionOverlay 剧本动作层', () => {
     const count = applied.length;
     overlay.update(100);
     expect(applied).toHaveLength(count);
+  });
+
+  it('v6.0：按方向解析变体，缺向回退基础动作；stop 接受请求 id', () => {
+    const base = { id: 'motion.point', durationMs: DURATION_MS, keys: [], directions: { right: 'motion.point-right' } };
+    const variant = { id: 'motion.point-right', durationMs: DURATION_MS, keys: [] };
+    const runtime = {
+      motions: {
+        get: (id: string) => (id === 'motion.point' ? base : id === 'motion.point-right' ? variant : undefined),
+        resolve: (id: string, direction?: string) => {
+          if (id === 'motion.point-right') return variant;
+          if (id !== 'motion.point') return undefined;
+          return direction === 'right' ? variant : base;
+        },
+      },
+      applyMotion: () => 1,
+    } as unknown as VrmAnimationRuntime;
+
+    const overlay = new VrmScriptMotionOverlay(runtime);
+    expect(overlay.play('motion.point', { direction: 'right' })).toBe(true);
+    expect(overlay.motionId).toBe('motion.point-right');
+    expect(overlay.motionId).not.toBe('motion.point');
+    expect(overlay.stop('motion.point')).toBe(true);
+
+    expect(overlay.play('motion.point', { direction: 'left' })).toBe(true);
+    expect(overlay.motionId).toBe('motion.point');
   });
 
   it('循环动作不自动释放；stop 只停当前匹配的动作', () => {

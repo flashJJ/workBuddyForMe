@@ -64,6 +64,15 @@ const motionSchema = z
       )
       .min(1)
       .max(64),
+    /** v6.0：方向变体 → 变体 motion id */
+    directions: z
+      .object({
+        left: z.string().trim().min(1).max(80).optional(),
+        right: z.string().trim().min(1).max(80).optional(),
+        front: z.string().trim().min(1).max(80).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
