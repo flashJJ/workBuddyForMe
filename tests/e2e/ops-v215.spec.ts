@@ -7,8 +7,10 @@ import { waitForHydrated } from './utils';
 import { resetE2eData } from './reset';
 
 // 文件级隔离：任何 spec 单独/乱序运行都从「刚安装」状态开始（见 reset.ts）
+/** 重建后的库迁移版本，供归档契约断言对齐（避免写死迁移号随版本漂移） */
+let dbSchemaVersion = 0;
 test.beforeAll(async ({ request }) => {
-  await resetE2eData(request);
+  dbSchemaVersion = (await resetE2eData(request)).schemaVersion;
 });
 
 /**
@@ -227,7 +229,7 @@ test.describe.serial('v2.15 可运营运维链路', () => {
       ledger: { lastSeq: number | null; lastHash: string | null };
     };
     expect(parsed.formatVersion).toBe(1);
-    expect(parsed.schemaVersion).toBe(57);
+    expect(parsed.schemaVersion).toBe(dbSchemaVersion);
     expect(parsed.range.count).toBe(lines.length);
     expect(parsed.ledger.lastSeq).not.toBeNull();
     expect(parsed.range.chain.ok).toBe(true);

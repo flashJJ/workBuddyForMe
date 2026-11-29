@@ -95,7 +95,13 @@ test.describe.serial('v5.4 记得准', () => {
     modelRecordId = model.modelId;
     const embedModelId = await ensureEmbeddingModel(request, model.providerId);
     await request.put('/api/settings', {
-      data: { defaultChatModelId: modelRecordId, defaultEmbeddingModelId: embedModelId },
+      data: {
+        defaultChatModelId: modelRecordId,
+        defaultEmbeddingModelId: embedModelId,
+        // v5.12 跨会话片段会把上一轮回答（含 require 标记）再注入 system，
+        // 与「本轮是否召回记忆」的判定冲突；本 spec 只验证记忆链路，关闭自我检索。
+        selfMemoryEnabled: false,
+      },
     });
     assistantId = (
       await readData<{ id: string }>(
