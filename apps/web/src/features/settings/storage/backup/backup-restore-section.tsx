@@ -14,6 +14,7 @@ import { BackupPrecheckPanel } from './backup-precheck-panel';
 import {
   archiveChainCompatible,
   defaultRestoreTracks,
+  hasAvatarOwnershipWarning,
   sortArchiveEntries,
   summarizeRestore,
   validateArchiveChain,
@@ -123,6 +124,10 @@ export function BackupRestoreSection() {
         }
         if (response.precheck.warnings.some((w) => w.includes('脱敏'))) {
           toast.info(t('settingsBackup.redactedHint'));
+        }
+        // v5.15：情绪/关系按形象归属，恢复后提示切换形象
+        if (hasAvatarOwnershipWarning(response.precheck.warnings)) {
+          toast.info(t('settingsBackup.avatarHint'));
         }
       }
       if (last) setVerification(last);

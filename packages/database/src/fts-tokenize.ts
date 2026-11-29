@@ -56,3 +56,27 @@ export function buildFtsQuery(query: string): string | null {
   if (tokens.length === 0) return null;
   return tokens.map(quoteTerm).join(' OR ');
 }
+
+/**
+ * v5.14：查询串 → FTS5 trigram MATCH 表达式。
+ *
+ * messages_fts 使用 trigram 分词，查询必须是 ≥3 字符的子串；这里同时从
+ * 「去标点/空白后的串」与「原始串」滑窗生成 3-gram，去重并限制数量，逐个加引号后 OR。
+ * - 去标点串覆盖原文无标点、查询带标点的写法；
+ * - 原始串覆盖原文保留标点/空格的写法，避免跨标点 gram 全部失效。
+ * 纯 2 字查询（两种串都不足 3 字）返回 null，由调用方回落 2-gram 扫描。
+ */
+export function buildTrigramQuery(query: string, maxTerms = 24): string | null {
+  const raw = query.toLowerCase();
+  const cleaned = raw.replace(/[\s\p{P}\p{S}]/gu, '');
+  // 去标点后不足 3 字：与上层 2-gram 的最短查询限制一致，直接交给扫描路径
+  if (cleaned.length < 3) return null;
+  const terms = new Set<string>();
+  for (const text of [cleaned, raw]) {
+    for (let i = 0; i + 3 <= text.length && terms.size < maxTerms; i += 1) {
+      terms.add(text.slice(i, i + 3));
+    }
+  }
+  if (terms.size === 0) return null;
+  return [...terms].map(quoteTerm).join(' OR ');
+}

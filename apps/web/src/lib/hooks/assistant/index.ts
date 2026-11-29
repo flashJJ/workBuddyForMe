@@ -5,3 +5,4 @@ export * from './use-memories';
 export * from './use-memory-workspace';
 export * from './use-pending-memory';
 export * from './use-relationship-milestones';
+export * from './use-self-relationship-avatars';

@@ -3,6 +3,7 @@ export {
   initDatabase,
   getDatabase,
   closeDatabase,
+  ensureMessagesFts,
   __setDatabaseForTest,
   type DatabaseInstance,
 } from './client';
@@ -41,6 +42,7 @@ export { getMeta, setMeta } from './meta';
 export { nowIso, timestamps } from './utils/time';
 export {
   buildFtsQuery,
+  buildTrigramQuery,
   isCjkChar,
   normalizeForFtsIndex,
   tokenizeForFts,

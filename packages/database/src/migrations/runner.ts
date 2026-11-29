@@ -63,6 +63,7 @@ import { migrateV061 } from './v061-avatar-self';
 import { migrateV062 } from './v062-self-strategy-lock';
 import { migrateV063 } from './v063-self-dates';
 import { migrateV064 } from './v064-self-emotion-ownership';
+import { migrateV065 } from './v065-messages-fts';
 
 interface Migration {
   version: number;
@@ -349,6 +350,11 @@ const MIGRATIONS: Migration[] = [
     version: 64,
     description: 'v5.13: 情绪/关系/里程碑归属改为 selfKey（重建三表）',
     up: migrateV064,
+  },
+  {
+    version: 65,
+    description: 'v5.14: 消息 FTS5 trigram 索引（派生表 + 触发器）',
+    up: migrateV065,
   },
 ];
 
