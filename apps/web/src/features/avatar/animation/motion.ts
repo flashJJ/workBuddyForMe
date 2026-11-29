@@ -5,8 +5,23 @@
  * 不决定何时播放。loop 取模、offsetMs 用于左右相位错开。
  */
 
+import type { MotionDirection } from '@wbfm/shared/schemas';
 import type { MotionDefinition } from './contracts';
 import { clamp01, ease } from './math';
+
+/**
+ * 方向变体解析：有对应变体就返回变体，否则回退基础动作（缺向不报错）。
+ * 独立成纯函数，便于 MotionLibrary 与单测共用。
+ */
+export function resolveMotionDirection(
+  motion: MotionDefinition,
+  direction: MotionDirection | undefined,
+  lookup: (id: string) => MotionDefinition | undefined,
+): MotionDefinition {
+  if (!direction) return motion;
+  const variantId = motion.directions?.[direction];
+  return (variantId ? lookup(variantId) : undefined) ?? motion;
+}
 
 export class MotionLibrary {
   private readonly motions = new Map<string, MotionDefinition>();
@@ -17,6 +32,13 @@ export class MotionLibrary {
 
   get(id: string): MotionDefinition | undefined {
     return this.motions.get(id);
+  }
+
+  /** 按方向取动作；变体缺失时回退基础动作 */
+  resolve(id: string, direction?: MotionDirection): MotionDefinition | undefined {
+    const motion = this.motions.get(id);
+    if (!motion) return undefined;
+    return resolveMotionDirection(motion, direction, (key) => this.motions.get(key));
   }
 
   has(id: string): boolean {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOTIONS } from '../../motions';
 import { POSES } from '../../poses';
+import { MotionLibrary } from '../../motion';
 import { resolveTransitionExecutor } from '../../adapters/vrm-executors';
 
 const poseIds = new Set(POSES.map((pose) => pose.id));
@@ -24,6 +25,33 @@ describe('动效库：动作定义校验', () => {
       expect(motion.keys[0]?.pose, motion.id).not.toBe('pose.stance-neutral');
       expect(motion.keys.at(-1)?.pose, motion.id).not.toBe('pose.stance-neutral');
     }
+  });
+});
+
+describe('v6.0 M1：动作方向变体', () => {
+  const library = new MotionLibrary(MOTIONS);
+
+  it('left / front 解析到变体，right 缺向回退基础动作', () => {
+    expect(library.resolve('motion.point', 'left')?.id).toBe('motion.point-left');
+    expect(library.resolve('motion.point', 'front')?.id).toBe('motion.point-front');
+    expect(library.resolve('motion.point', 'right')?.id).toBe('motion.point');
+    expect(library.resolve('motion.point')?.id).toBe('motion.point');
+    expect(library.resolve('motion.missing', 'left')).toBeUndefined();
+  });
+
+  it('每个方向都有内置样例，且变体 id 均已登记', () => {
+    const ids = new Set(MOTIONS.map((motion) => motion.id));
+    const declared = new Set<string>();
+    for (const motion of MOTIONS) {
+      for (const [direction, variant] of Object.entries(motion.directions ?? {})) {
+        declared.add(direction);
+        expect(ids.has(variant), `${motion.id} -> ${variant}`).toBe(true);
+      }
+    }
+    expect(declared.has('left')).toBe(true);
+    expect(declared.has('front')).toBe(true);
+    // right 由基础动作承担；三向都至少有一个样例
+    expect(library.resolve('motion.point', 'right')?.durationMs).toBeGreaterThan(0);
   });
 });
 

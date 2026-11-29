@@ -52,7 +52,7 @@ describe('compilePerformanceScore（beats → tracks）', () => {
     expect(score.tracks.space.map((step) => step.at)).toEqual([700]);
   });
 
-  it('sequence 只占 body 轨道，duration 计入 totalMs', () => {
+  it('sequence 按步骤展开到 body 轨道，duration 计入 totalMs', () => {
     const score = compilePerformanceScore(
       sceneOf({
         id: 'test.sequence',
@@ -73,8 +73,9 @@ describe('compilePerformanceScore（beats → tracks）', () => {
         ],
       }),
     );
-    expect(score.tracks.body).toHaveLength(1);
-    expect(score.tracks.body[0]?.at).toBe(2000);
+    expect(score.tracks.body.map((step) => step.at)).toEqual([2000, 3600]);
+    expect(score.tracks.body[0]?.cue).toMatchObject({ kind: 'motion', motion: 'motion.bow' });
+    expect(score.tracks.body[1]?.cue).toMatchObject({ kind: 'pose', preset: 'pose.chin-rest' });
     expect(score.durationMs).toBe(5600);
   });
 
@@ -144,7 +145,7 @@ describe('compilePerformanceScore（beats → tracks）', () => {
 
     const stage2d = compilePerformanceScore(scene, { backend: 'stage2d' });
     expect(stage2d.tracks.space).toHaveLength(0);
-    expect(stage2d.tracks.body.map((step) => step.at)).toEqual([100, 200]);
+    expect(stage2d.tracks.body.map((step) => step.at)).toEqual([100, 200, 300]);
     expect(stage2d.ignored.some((item) => item.kind === 'move')).toBe(true);
 
     const live2d = compilePerformanceScore(scene, { backend: 'live2d' });

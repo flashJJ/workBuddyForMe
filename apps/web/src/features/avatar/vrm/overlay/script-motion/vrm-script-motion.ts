@@ -1,3 +1,4 @@
+import { DEFAULT_CROSSFADE_MS, type MotionDirection } from '@wbfm/shared/schemas';
 import type { VrmAnimationRuntime } from '../../../animation/adapters/vrm';
 import type { BoneMask } from '../../../animation/contracts';
 
@@ -13,15 +14,20 @@ import type { BoneMask } from '../../../animation/contracts';
 const SCRIPT_MOTION_MASK: BoneMask = {
   include: ['spine', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'],
 };
-/** 淡入/淡出默认时长；cue.fadeMs 可覆盖 */
-const DEFAULT_FADE_MS = 160;
+/** 淡入/淡出默认时长；与 M1 过渡矩阵同口径，cue.fadeMs 可覆盖 */
+const DEFAULT_FADE_MS = DEFAULT_CROSSFADE_MS;
 
 export interface ScriptMotionOptions {
   loop?: boolean;
   fadeMs?: number;
+  /** v6.0：方向变体；变体缺失时回退基础动作 */
+  direction?: MotionDirection;
 }
 
 interface ScriptMotionState {
+  /** 请求的 motion id（用于按场景停用） */
+  requestedId: string;
+  /** 实际解析到的动作 id（方向变体） */
   id: string;
   elapsedMs: number;
   durationMs: number;
@@ -36,12 +42,13 @@ export class VrmScriptMotionOverlay {
 
   /** 播放内部 MOTION；返回 false = 动作未注册 */
   play(id: string, options: ScriptMotionOptions = {}): boolean {
-    const durationMs = this.anim.motions.get(id)?.durationMs ?? 0;
-    if (!(durationMs > 0)) return false;
+    const motion = this.anim.motions.resolve(id, options.direction);
+    if (!(motion && motion.durationMs > 0)) return false;
     this.current = {
-      id,
+      requestedId: id,
+      id: motion.id,
       elapsedMs: 0,
-      durationMs,
+      durationMs: motion.durationMs,
       loop: options.loop ?? false,
       fadeMs: Math.max(0, options.fadeMs ?? DEFAULT_FADE_MS),
     };
@@ -50,7 +57,8 @@ export class VrmScriptMotionOverlay {
 
   /** 停止；传 id 时只在当前动作匹配时停止（多场景共用时不抢停） */
   stop(id?: string): boolean {
-    if (!this.current || (id !== undefined && this.current.id !== id)) return false;
+    if (!this.current) return false;
+    if (id !== undefined && id !== this.current.id && id !== this.current.requestedId) return false;
     this.current = null;
     return true;
   }

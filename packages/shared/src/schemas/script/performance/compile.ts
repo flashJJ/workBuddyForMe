@@ -12,6 +12,7 @@ import type { Cue } from '../cues';
 import { sceneSchemaVersion, type Scene } from '../scene';
 import { degradeCue, type PerformanceBackend } from './degrade';
 import type { PerformanceScore } from './score';
+import { expandSequence } from './sequence';
 
 export interface CompilePerformanceOptions {
   /** 缺省按 VRM 小剧场（最完整能力） */
@@ -102,6 +103,20 @@ export function compilePerformanceScore(
   const appendCue = (at: number, cue: Cue): void => {
     score.durationMs = Math.max(score.durationMs, at + durationOf(cue));
     if (cue.kind === 'wait') return;
+    if (cue.kind === 'sequence') {
+      const result = degradeCue(cue, backend);
+      if (!result.cue) {
+        ignored(at, cue.kind, result.reason ?? `${backend} 忽略 sequence`);
+        return;
+      }
+      if (result.cue !== cue) {
+        ignored(at, cue.kind, result.reason ?? 'sequence 已降级');
+        appendToTracks(at, result.cue);
+        return;
+      }
+      for (const step of expandSequence(cue, at)) appendCue(step.at, step.cue);
+      return;
+    }
     if (cue.kind === 'branch') {
       if (!options.condition) {
         ignored(at, cue.kind, '缺少条件上下文，未展开 branch');

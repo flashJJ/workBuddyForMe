@@ -90,6 +90,7 @@ export { Composer, type ComposeTrack } from './composer';
 export {
   MotionLibrary,
   emptySample,
+  resolveMotionDirection,
   sampleMotion,
   type MotionSample,
 } from './motion';

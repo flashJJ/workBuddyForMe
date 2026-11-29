@@ -40,6 +40,16 @@ export const motionMoodSchema = z.enum(MOTION_MOODS);
 export type MotionMood = z.infer<typeof motionMoodSchema>;
 export const DEFAULT_MOTION_MOOD: MotionMood = 'normal';
 
+// ── v6.0 动作方向变体 ─────────────────────────────────────
+
+/**
+ * 动作方向：left / right / front 三向。
+ * 动作条目通过 `directions` 指向对应变体 id；缺向时回退基础动作本身。
+ */
+export const MOTION_DIRECTIONS = ['left', 'right', 'front'] as const;
+export const motionDirectionSchema = z.enum(MOTION_DIRECTIONS);
+export type MotionDirection = z.infer<typeof motionDirectionSchema>;
+
 /** 动作条目键长度上限 */
 export const MOTION_ENTRY_KEY_MAX = 80;
 
