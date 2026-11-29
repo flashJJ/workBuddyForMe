@@ -71,6 +71,35 @@ describe('对话页（TR-27.1）', () => {
     expect(await screen.findByRole('button', { name: '打开配置向导' })).toBeInTheDocument();
   });
 
+  it('v6.0：无对话模型但有历史消息时，消息区只读可回看并给出配置条', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      let data: unknown = [];
+      if (url === '/api/assistants') data = [ASSISTANT];
+      else if (url === '/api/settings')
+        data = { defaultChatModelId: null, defaultEmbeddingModelId: null, theme: 'light', language: 'zh-CN' };
+      else if (url === '/api/conversations/c1') data = COMPACTED_CONVERSATION;
+      else if (url === '/api/conversations/c1/messages') data = [SOURCE_MESSAGE];
+      else if (url.startsWith('/api/conversations?')) data = [COMPACTED_CONVERSATION];
+      return new Response(JSON.stringify({ success: true, data }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    renderWithProviders(
+      <ChatPage deepLinkConversationId="c1" deepLinkMessageId="m9" />,
+    );
+
+    // 历史消息与高亮保留，不再被整块配置引导替换
+    expect(await screen.findByText('这条回答来自记忆溯源深链')).toBeInTheDocument();
+    expect(screen.getByTestId('message-m9')).toHaveAttribute('data-highlighted', 'true');
+    expect(screen.getByTestId('chat-setup-banner')).toBeInTheDocument();
+    expect(screen.queryByText('还没有可用的对话模型')).not.toBeInTheDocument();
+    // 只读：没有输入框，也没有可点的重试
+    expect(screen.queryByLabelText('消息输入框')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '重新生成' })).not.toBeInTheDocument();
+  });
+
   it('端到端：发送消息后渲染用户气泡与流式回复，并自动归入新会话', async () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = String(input);

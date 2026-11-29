@@ -24,6 +24,8 @@ export const zhChat = {
     description: '还没连上模型。用向导最快：演示模式、本地模型、云端 API，三种搞法任选。',
     openWizard: '打开配置向导',
     hint: '三种搞法，最快 30 秒。',
+    /** v6.0：无模型但有历史消息时，消息区只读回看，底部只留配置入口 */
+    readonlyHint: '还没有可用的对话模型，历史消息只可回看。',
   },
   sidebar: {
     emptyTitle: '暂无对话',
@@ -162,6 +164,8 @@ export const enChat = {
       'No model is connected yet. The wizard is the fastest way: demo mode, a local model, or a cloud API — pick any.',
     openWizard: 'Open setup wizard',
     hint: 'Three paths, as fast as 30 seconds.',
+    /** v6.0: without a model, history stays readable and only a setup entry remains */
+    readonlyHint: 'No chat model connected yet — history is read-only for now.',
   },
   sidebar: {
     emptyTitle: 'No conversations yet',
