@@ -10,6 +10,7 @@ import {
   GENERATED_BLOCKED_BEHAVIORS,
   GENERATED_BLOCKED_CUES,
   GENERATED_BLOCKED_POSES,
+  GENERATED_PROP_ACTIONS,
   GENERATED_SCENE_TRIGGERS,
 } from './constants';
 import { validateScene } from '../validation/validate';
@@ -124,6 +125,9 @@ function sceneRules(scene: Scene): string[] {
     }
     if (cue.kind === 'motion' && cue.motion.startsWith('motion:')) {
       issues.push('生成场景暂不支持 VRMA motion:<file>');
+    }
+    if (cue.kind === 'prop' && !GENERATED_PROP_ACTIONS.has(cue.action)) {
+      issues.push(`生成场景暂不支持道具动作: ${cue.action}`);
     }
   }
   issues.push(...propPairingIssues(scene));

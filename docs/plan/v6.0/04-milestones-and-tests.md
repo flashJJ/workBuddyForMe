@@ -19,13 +19,16 @@ flowchart LR
 
 ## 2. M0：契约冻结
 
+> 状态：✅ 已完成（2026-11-30）。新增 cue 只进契约，运行期仍按 M0 忽略列表跳过；
+> 待 M1（sequence）、M2（move/camera）、M3（道具交互）逐个接线。
+
 | 任务 | 内容 | 验收 |
 |---|---|---|
-| T0.1 | 剧本 schema v2：`sequence` / `move` / `camera` / 道具新动作 / `showType` / `cast` / `stage` | zod 校验用例通过；旧剧本解析结果不变 |
-| T0.2 | 演出谱（PerformanceScore）类型与编译器骨架（beats → tracks） | 编译器单测：轨道顺序、时长对齐 |
-| T0.3 | 降级规则：Live2D、2D 舞台、无模型三条路径 | 降级用例：忽略新 cue 且不中断 |
-| T0.4 | 动作包格式（MotionPack）与许可字段 | manifest 校验用例；非法 license 拒绝 |
-| T0.5 | 剧本 schema 版本号与兼容校验：旧剧本零回归；不新增功能开关 | 旧/新剧本解析用例；版本缺失按 v1 处理 |
+| T0.1 | 剧本 schema v2：`sequence` / `move` / `camera` / 道具新动作 / `showType` / `cast` / `stage` | ✅ zod 校验用例通过；旧剧本解析结果不变（[cues.test.ts](../../../packages/shared/src/schemas/script/cues.test.ts)） |
+| T0.2 | 演出谱（PerformanceScore）类型与编译器骨架（beats → tracks） | ✅ 编译器单测：轨道顺序、时长对齐（[compile.test.ts](../../../packages/shared/src/schemas/script/performance/compile.test.ts)） |
+| T0.3 | 降级规则：Live2D、2D 舞台、无模型三条路径 | ✅ 降级用例：忽略新 cue 且不中断（[degrade.test.ts](../../../packages/shared/src/schemas/script/performance/degrade.test.ts)） |
+| T0.4 | 动作包格式（MotionPack）与许可字段 | ✅ manifest 校验用例；非法 license 拒绝（[motion-pack.test.ts](../../../packages/shared/src/schemas/script/performance/motion-pack.test.ts)） |
+| T0.5 | 剧本 schema 版本号与兼容校验：旧剧本零回归；不新增功能开关 | ✅ 旧/新剧本解析用例；版本缺失按 v1 处理（[scene.test.ts](../../../packages/shared/src/schemas/script/scene.test.ts)） |
 
 ## 3. M1：动作段落与组合
 

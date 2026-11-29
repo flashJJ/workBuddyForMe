@@ -9,10 +9,46 @@
 import { z } from 'zod';
 import { cueSchema, type Cue } from './cues';
 import { conditionSchema } from './conditions';
+import { showTypeSchema, stagePresetSchema } from './show';
 
-/** 轨道：body / world 独占，其余可并行（09 文档 §2） */
-export const SCRIPT_TRACKS = ['body', 'face', 'look', 'voice', 'ui', 'world'] as const;
+/** 轨道：body / world 独占，其余可并行（09 文档 §2）；camera 为 v6.0 新增 */
+export const SCRIPT_TRACKS = ['body', 'face', 'look', 'voice', 'ui', 'world', 'camera'] as const;
 export type ScriptTrack = (typeof SCRIPT_TRACKS)[number];
+
+/** v6.0：剧本 schema 版本；缺失按 v1 处理，旧剧本零回归 */
+export const SCRIPT_SCHEMA_VERSION = 2;
+export const LEGACY_SCRIPT_SCHEMA_VERSION = 1;
+
+/** 读取场景版本（缺省 v1） */
+export function sceneSchemaVersion(scene: { schemaVersion?: number }): number {
+  return scene.schemaVersion ?? LEGACY_SCRIPT_SCHEMA_VERSION;
+}
+
+/** 该 cue 是否使用了 v2 才有的能力（用于 schema 版本门禁） */
+export function cueRequiresV2(cue: Cue): boolean {
+  switch (cue.kind) {
+    case 'sequence':
+    case 'camera':
+      return true;
+    case 'move':
+      return cue.to !== undefined || cue.facing !== undefined || cue.speed !== undefined;
+    case 'prop':
+      return (
+        cue.pair !== undefined ||
+        (cue.action !== 'attach' &&
+          cue.action !== 'detach' &&
+          cue.action !== 'show' &&
+          cue.action !== 'hide')
+      );
+    case 'branch':
+      return (
+        cue.then.some((child) => cueRequiresV2(child)) ||
+        (cue.else?.some((child) => cueRequiresV2(child)) ?? false)
+      );
+    default:
+      return false;
+  }
+}
 
 export const EXCLUSIVE_TRACKS: ReadonlySet<ScriptTrack> = new Set(['body', 'world']);
 
@@ -23,6 +59,7 @@ export function cueTrack(cue: Cue): ScriptTrack | null {
     case 'gesture':
     case 'motion':
     case 'behavior':
+    case 'sequence':
       return 'body';
     case 'expression':
       return 'face';
@@ -38,6 +75,8 @@ export function cueTrack(cue: Cue): ScriptTrack | null {
     case 'emit':
     case 'prop':
       return 'world';
+    case 'camera':
+      return 'camera';
     case 'wait':
     case 'branch':
       return null;
@@ -55,6 +94,9 @@ export type SceneInterruptPolicy = (typeof SCENE_INTERRUPT_POLICIES)[number];
 
 /** 单场最长 10 分钟（超时视为配置错误，防止 at 写错把场景挂死） */
 export const BEAT_MAX_MS = 10 * 60 * 1000;
+
+/** v6.0：单场最多角色数（三席 + 预留客串） */
+export const SCENE_MAX_CAST = 8;
 
 export interface Beat {
   /** 相对场景开始的毫秒 */
@@ -82,18 +124,53 @@ export const beatsSchema = z
     });
   });
 
-export const sceneSchema = z.object({
-  id: idSchema,
-  /** 触发键（口径同 interaction 的 eventTriggerKey；空 = 仅手动播放） */
-  triggers: z.array(z.string().trim().min(1).max(80)).default([]),
-  priority: z
-    .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
-    .default(DEFAULT_SCENE_PRIORITY),
-  cooldownMs: z.number().int().min(0).max(3_600_000).default(0),
-  interrupt: z.enum(SCENE_INTERRUPT_POLICIES).default('all'),
-  /** 播放前门控（满足才可入场；冷却与优先级由 Director 另算） */
-  gating: conditionSchema.optional(),
-  beats: beatsSchema,
-});
+/** 场景级 v2 能力（用于 schema 版本门禁） */
+function sceneRequiresV2(scene: {
+  showType?: unknown;
+  cast?: unknown;
+  stage?: unknown;
+  beats: Scene['beats'];
+}): string | null {
+  if (scene.showType !== undefined) return 'showType';
+  if (scene.cast !== undefined) return 'cast';
+  if (scene.stage !== undefined) return 'stage';
+  for (const beat of scene.beats) {
+    if (cueRequiresV2(beat.cue)) return beat.cue.kind;
+  }
+  return null;
+}
+
+export const sceneSchema = z
+  .object({
+    id: idSchema,
+    /** v6.0：schema 版本；缺失按 v1 处理（旧剧本零回归） */
+    schemaVersion: z.number().int().min(1).max(SCRIPT_SCHEMA_VERSION).optional(),
+    /** 触发键（口径同 interaction 的 eventTriggerKey；空 = 仅手动播放） */
+    triggers: z.array(z.string().trim().min(1).max(80)).default([]),
+    priority: z
+      .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
+      .default(DEFAULT_SCENE_PRIORITY),
+    cooldownMs: z.number().int().min(0).max(3_600_000).default(0),
+    interrupt: z.enum(SCENE_INTERRUPT_POLICIES).default('all'),
+    /** 播放前门控（满足才可入场；冷却与优先级由 Director 另算） */
+    gating: conditionSchema.optional(),
+    /** v6.0：演出类型（缺省按对话剧） */
+    showType: showTypeSchema.optional(),
+    /** v6.0：本场角色（actor:<id>）；缺省按场景默认角色 */
+    cast: z.array(idSchema).max(SCENE_MAX_CAST).optional(),
+    /** v6.0：舞台站位 / 背景 / 灯光 */
+    stage: stagePresetSchema.optional(),
+    beats: beatsSchema,
+  })
+  .superRefine((scene, ctx) => {
+    if (sceneSchemaVersion(scene) >= SCRIPT_SCHEMA_VERSION) return;
+    const feature = sceneRequiresV2(scene);
+    if (!feature) return;
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['schemaVersion'],
+      message: `使用 v2 能力（${feature}）需要 schemaVersion: ${SCRIPT_SCHEMA_VERSION}`,
+    });
+  });
 
 export type Scene = z.infer<typeof sceneSchema>;

@@ -64,6 +64,22 @@ describe('生成场景解析（P8.3）', () => {
     expect(
       parseGeneratedScene(JSON.stringify(withBeat({ cue: { kind: 'speak', text: 'hi' } }))).scene,
     ).toBeNull();
+    // v6.0：sequence / camera / 道具交互仍只对手写剧本开放
+    expect(
+      parseGeneratedScene(
+        JSON.stringify(withBeat({ cue: { kind: 'camera', preset: 'wide' } })),
+      ).scene,
+    ).toBeNull();
+    expect(
+      parseGeneratedScene(
+        JSON.stringify(withBeat({ cue: { kind: 'sequence', steps: [{ at: 0, gesture: 'nod' }], totalMs: 500 } })),
+      ).scene,
+    ).toBeNull();
+    expect(
+      parseGeneratedScene(
+        JSON.stringify(withBeat({ cue: { kind: 'prop', prop: 'teacup', action: 'hold' } })),
+      ).scene,
+    ).toBeNull();
   });
 
   it('道具必须成对，且至少一句台词', () => {

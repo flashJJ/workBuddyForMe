@@ -110,6 +110,25 @@ describe('VrmCueAdapter prop cue（S3/S4）', () => {
     director.dispose();
   });
 
+  it('v6.0 M0：交互动作与 pair 在 M3 前只留在契约层，不操作控制器', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { controller, adapter } = setup();
+    adapter.execute(entry({ kind: 'prop', prop: 'teacup', action: 'hold' }), () => 0);
+    adapter.execute(entry({ kind: 'prop', prop: 'teacup', action: 'use' }), () => 0);
+    adapter.execute(
+      entry({ kind: 'prop', prop: 'teacup', action: 'give', target: 'actor:ranka' }),
+      () => 0,
+    );
+    adapter.execute(
+      entry({ kind: 'prop', prop: 'teacup', action: 'attach', pair: { base: 'teacup', on: 'book' } }),
+      () => 0,
+    );
+    expect(controller.hand).toEqual([]);
+    expect(controller.stage).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(4);
+    warn.mockRestore();
+  });
+
   it('v4.3：动态注册表道具可 attach，场景结束自动清理', () => {
     const controller = new PropController();
     const adapter = new VrmCueAdapter({
