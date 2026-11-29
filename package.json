@@ -47,6 +47,7 @@
     "check:perf": "node scripts/perf/perf-budget.mjs",
     "perf:baseline": "node scripts/perf/perf-budget.mjs --write-baseline",
     "check:ascii": "node scripts/check-ascii-width.mjs",
+    "check:env-flags": "node scripts/check-env-flags.mjs",
     "check:assets": "node scripts/assets/check-assets.mjs",
     "check:surfaces": "node scripts/check-surfaces.mjs --check",
     "check:exports": "node scripts/check-package-exports.mjs",
@@ -74,7 +75,7 @@
     "eval:replay": "node scripts/eval/with-server.mjs --script=scripts/eval/eval-replay.mjs",
     "eval:rag": "promptfoo eval -c tests/eval/promptfoo/rag.yaml",
     "eval:tools": "node scripts/eval/tool-eval.mjs",
-    "check": "pnpm typecheck && pnpm lint && pnpm check:lines && pnpm check:structure && pnpm check:cycles && pnpm check:msw && pnpm check:ascii && pnpm check:assets && pnpm check:surfaces && pnpm check:e2e-isolation && pnpm check:bug-regression && pnpm audit:patterns",
+    "check": "pnpm typecheck && pnpm lint && pnpm check:lines && pnpm check:structure && pnpm check:cycles && pnpm check:msw && pnpm check:ascii && pnpm check:env-flags && pnpm check:assets && pnpm check:surfaces && pnpm check:e2e-isolation && pnpm check:bug-regression && pnpm audit:patterns",
     "verify:local": "pnpm check && pnpm test:eval && pnpm test:perf && pnpm test:unit && pnpm test:integration && pnpm build:web"
   },
   "devDependencies": {
