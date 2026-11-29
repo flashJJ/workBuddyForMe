@@ -39,8 +39,8 @@ export const SCRIPT_PROP_ACTIONS = [
 ] as const;
 export type ScriptPropAction = (typeof SCRIPT_PROP_ACTIONS)[number];
 
-/** 运行时忽略的 cue：M0 保留类型；v6.0 的 camera / move 待 M2 接线 */
-export const M0_IGNORED_CUE_KINDS = ['sound', 'effect', 'move', 'emit', 'camera'] as const;
+/** 运行时忽略的 cue：v6.0 M2 已接线 move / camera，剩余类型待后续里程碑 */
+export const M0_IGNORED_CUE_KINDS = ['sound', 'effect', 'emit'] as const;
 export type M0IgnoredCueKind = (typeof M0_IGNORED_CUE_KINDS)[number];
 
 /** v6.0：动作段落上限（超过 8 步建议拆成多条 sequence） */

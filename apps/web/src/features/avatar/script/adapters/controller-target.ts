@@ -1,6 +1,13 @@
 /** v3.0 T0.7：PetStage 控制器 → VrmCueTarget 的桥接。 */
 
-import type { ExpressionTag, MotionDirection, ScriptGesture } from '@wbfm/shared/schemas';
+import type {
+  CameraPreset,
+  ExpressionTag,
+  MotionDirection,
+  ScriptGesture,
+  StageLightingPreset,
+  StagePoint,
+} from '@wbfm/shared/schemas';
 import type { VrmCueTarget } from './contracts';
 
 /** PetStage 控制器的最小结构（VRM/Live2D 均结构兼容；缺失能力静默降级） */
@@ -37,6 +44,14 @@ export interface ScriptControllerHandle {
   setScriptBusy?(busy: boolean): void;
   /** T2.5：坐姿锚点（null 恢复站立） */
   setSeat?(mode: 'sill' | 'desk' | null): void;
+  /** v6.0 M2：画布内走位 */
+  moveStageTo?(target: StagePoint, options?: { durationMs?: number }): void;
+  stopStageMove?(): void;
+  /** v6.0 M2：朝向 / 镜头 / 灯光 */
+  setStageFacing?(yaw: number): void;
+  setCamera?(preset: CameraPreset, options?: { target?: string; durationMs?: number }): void;
+  resetCamera?(): void;
+  setLighting?(preset: StageLightingPreset): void;
 }
 
 /** 把可空控制器包装成适配器需要的同步接口；方法缺失时静默降级 */
@@ -69,5 +84,13 @@ export function createScriptControllerTarget(
     showProp: (id: string, on?: boolean) =>
       getController()?.showProp?.(id, on) ?? Promise.resolve(false),
     setSeat: (mode: 'sill' | 'desk' | null) => getController()?.setSeat?.(mode),
+    moveStageTo: (target: StagePoint, options?: { durationMs?: number }) =>
+      getController()?.moveStageTo?.(target, options),
+    stopStageMove: () => getController()?.stopStageMove?.(),
+    setStageFacing: (yaw: number) => getController()?.setStageFacing?.(yaw),
+    setCamera: (preset: CameraPreset, options?: { target?: string; durationMs?: number }) =>
+      getController()?.setCamera?.(preset, options),
+    resetCamera: () => getController()?.resetCamera?.(),
+    setLighting: (preset: StageLightingPreset) => getController()?.setLighting?.(preset),
   };
 }

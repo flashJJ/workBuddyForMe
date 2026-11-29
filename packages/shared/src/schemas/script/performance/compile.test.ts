@@ -42,6 +42,8 @@ describe('compilePerformanceScore（beats → tracks）', () => {
     expect(score.sceneId).toBe('test.score');
     expect(score.schemaVersion).toBe(2);
     expect(score.showType).toBe('dance');
+    // M2：灯光随 ShowType 派生（dance → cool）
+    expect(score.lighting).toBe('cool');
     expect(score.durationMs).toBe(1500);
     expect(score.tracks.body.map((step) => step.at)).toEqual([0]);
     expect(score.tracks.face.map((step) => step.at)).toEqual([100, 900]);

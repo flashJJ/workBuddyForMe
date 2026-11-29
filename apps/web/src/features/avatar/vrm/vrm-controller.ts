@@ -168,7 +168,8 @@ export class VrmController implements VrmControllerLike {
   setFaceAway(away: boolean): void { if (this.disposed) return; this.faceAway = away; this.pose.setFaceAway(away); } setScriptBusy(busy: boolean): void { if (!this.disposed) this.pose.setScriptBusy(busy); }  setStageStance(on: boolean): void { if (!this.disposed) this.pose.setStageStance(on); }
   /** 舞台相对位置朝向：左右角色向内微转（弧度，0 = 正向） */
   setStageFacing(yaw: number): void { if (!this.disposed) this.pose.setFacing(yaw); }
-  /** 被拎起：向上拖拽时进入悬空姿态，松手回弹 */
+  moveStageTo(target: { x: number; z: number }, options?: { durationMs?: number }): void { if (!this.disposed) this.pose.stageMove.moveTo(target, options?.durationMs); }
+  stopStageMove(): void { if (!this.disposed) this.pose.stageMove.stop(); } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; }
   setRaised(raised: boolean): void { if (!this.disposed) this.pose.setRaised(raised); }
 
   /** M0c：播放/停止 L3 分层行为（behavior.*），enter/loop/exit 由动效库单时钟推进 */
@@ -176,7 +177,6 @@ export class VrmController implements VrmControllerLike {
   /** 场景 cue：强制接管，清空排队行为，避免连续点击拥塞 */
   playBehaviorNow(id: string): boolean { return !this.disposed && this.pose.playBehaviorNow(id); }
   stopBehavior(id?: string, clearQueue = false): boolean { return !this.disposed && this.pose.stopBehavior(id, clearQueue); }
-
   /** 坐窗沿/坐桌沿：高度锚点 + 腿部端点 IK；null 恢复站立 */
   setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) this.pose.setSeat(mode ? { mode } : null); }
 

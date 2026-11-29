@@ -11,6 +11,7 @@ import { evaluateCondition, type ConditionContext } from '../conditions';
 import type { Cue } from '../cues';
 import { sceneSchemaVersion, type Scene } from '../scene';
 import { degradeCue, type PerformanceBackend } from './degrade';
+import { resolveSceneLighting } from './stage/lighting';
 import type { PerformanceScore } from './score';
 import { expandSequence } from './sequence';
 
@@ -46,10 +47,12 @@ export function compilePerformanceScore(
   options: CompilePerformanceOptions = {},
 ): PerformanceScore {
   const backend = options.backend ?? 'vrm';
+  const showType = scene.showType ?? 'dialogue';
   const score: PerformanceScore = {
     sceneId: scene.id,
     schemaVersion: sceneSchemaVersion(scene),
-    showType: scene.showType ?? 'dialogue',
+    showType,
+    lighting: resolveSceneLighting(showType, scene.stage?.lighting),
     durationMs: 0,
     tracks: { body: [], space: [], props: [], camera: [], audio: [], face: [], lines: [] },
     ignored: [],

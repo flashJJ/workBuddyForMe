@@ -1,9 +1,12 @@
 /** v3.0 T0.4：VRM 适配器使用的最小控制器能力与 pose 预设。 */
 
 import type {
+  CameraPreset,
   ExpressionTag,
   MotionDirection,
   ScriptGesture,
+  StageLightingPreset,
+  StagePoint,
 } from '@wbfm/shared/schemas';
 
 /** 适配器实际用到的最小控制器能力（VrmController 结构兼容） */
@@ -34,6 +37,16 @@ export interface VrmCueTarget {
   showProp?(id: string, on?: boolean): Promise<boolean>;
   /** T2.5：坐姿锚点（null 恢复站立）；缺失时跳过 */
   setSeat?(mode: 'sill' | 'desk' | null): void;
+  /** v6.0 M2：画布内走位（米制偏移）；缺失时跳过 */
+  moveStageTo?(target: StagePoint, options?: { durationMs?: number }): void;
+  stopStageMove?(): void;
+  /** v6.0 M2：朝向（弧度，0 = 面向观众） */
+  setStageFacing?(yaw: number): void;
+  /** v6.0 M2：镜头预设；缺失时跳过（2D/Live2D 降级） */
+  setCamera?(preset: CameraPreset, options?: { target?: string; durationMs?: number }): void;
+  resetCamera?(): void;
+  /** v6.0 M2：灯光情绪 */
+  setLighting?(preset: StageLightingPreset): void;
 }
 
 /** pose 预设 → 现有控制器调用（T0.5 的场景常量引用这些 id） */

@@ -23,7 +23,7 @@ import { VrmLiveliness } from './overlay/vrm-liveliness';
 import { VrmHandClearance } from './overlay/vrm-hand-clearance';
 import { VrmStageStance } from './overlay/vrm-stage-stance';
 import { VrmSquash } from './overlay/vrm-squash';
-import { VrmSeating } from './overlay/vrm-seating';
+import { VrmSeating } from './overlay/vrm-seating'; import { VrmStageMove } from './overlay/stage';
 import { VrmPreviewPose } from './overlay/preview/vrm-preview-pose';
 import type { SeatAnchor } from '../animation/seating';
 import { DEFAULT_LIVELINESS, type LivelinessParams } from '../animation/liveliness';
@@ -42,8 +42,8 @@ const OVERLAY_BONES = ['head', 'spine', 'neck'] as const;
 export class VrmPoseLayer {
   private readonly vrm: VRM;
   private readonly normBones: Map<string, NormalizedBoneRef>;
-
   private baseSceneY = 0;
+  readonly stageMove = new VrmStageMove();
   /** 基准朝向：VRM0 经 rotateVRM0 后为 π，微摆必须在其上叠加 */
   private baseSceneRotationY = 0;
   private gazeNx = 0;
@@ -108,6 +108,7 @@ export class VrmPoseLayer {
   captureBase(): void {
     this.squash.captureBase();
     this.baseSceneY = this.vrm.scene.position.y;
+    this.stageMove.captureBasePosition(this.vrm.scene.position.x);
     this.anim.captureBase();
   }
   playSquash(): void { this.squash.play(); } setFacing(yaw: number): void { this.facingYaw = Number.isFinite(yaw) ? yaw : 0; }
@@ -257,6 +258,7 @@ export class VrmPoseLayer {
     this.breathePhase += dt * speed;
     const breatheAmp = this.sleeping ? 0.006 : breatheDeep ? 0.026 : 0.016;
     const root = this.anim.root;
+    this.stageMove.apply(this.vrm.scene, dt * 1000);
     this.vrm.scene.position.y =
       this.baseSceneY + Math.sin(this.breathePhase * 1.2) * breatheAmp + root.y - this.seating.depth;
     const sway = this.sleeping ? 0 : Math.sin(t * 0.25) * (procedural ? 0.018 : 0.012);

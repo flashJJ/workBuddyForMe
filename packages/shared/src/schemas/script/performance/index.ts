@@ -4,4 +4,5 @@ export * from './degrade';
 export * from './motion-pack';
 export * from './score';
 export * from './sequence';
+export * from './stage';
 export * from './transitions';
