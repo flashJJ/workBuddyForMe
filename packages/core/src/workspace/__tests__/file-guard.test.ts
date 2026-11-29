@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, parse } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -76,9 +76,14 @@ describe('v5.1 文件路径守卫', () => {
   });
 
   it('用户追加根生效，数量与存在性受限', () => {
+    // Windows 的 os.tmpdir() 可能是 8.3 短路径（CI 为 C:\Users\RUNNER~1\...），
+    // 守卫按 realpath 归一化为长名；期望值同样走 realpath，避免平台差异误判。
+    const canonicalUserRoot = realpathSync.native(userRoot);
     const roots = guard.setRoots([userRoot]);
-    expect(roots).toEqual([guard.defaultRoot, userRoot]);
-    expect(guard.assertAllowed(join(userRoot, 'doc.txt'))).toBe(join(userRoot, 'doc.txt'));
+    expect(roots).toEqual([guard.defaultRoot, canonicalUserRoot]);
+    expect(guard.assertAllowed(join(userRoot, 'doc.txt'))).toBe(
+      join(canonicalUserRoot, 'doc.txt'),
+    );
 
     expect(() => guard.setRoots([join(tempRoot, 'missing')])).toThrow(/授权根不存在/);
     const tooMany = Array.from({ length: 9 }, (_, index) => join(userRoot, `sub-${index}`));
