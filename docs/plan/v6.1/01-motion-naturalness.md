@@ -149,3 +149,19 @@ if (!from || !to) return;
 | 过渡段仍出现中间态 | 首尾锚点统一 `pose.arms-hang`；过渡按方向插值 |
 | 新动作遗漏意图 | 降级计数 + CI 校验：表演姿势必须有意图或显式白名单 |
 | 资产/道具工作量大 | 先修动作，再按 L1–L4 并行推进 |
+
+## 7. 验证记录（2026-11-30，plan/v6.1）
+
+| 项 | 结果 |
+|---|---|
+| `pnpm check` | 通过（typecheck / lint / 行数 / 结构 / 循环 / 资产等门禁全绿） |
+| `pnpm test:unit` | 17/17 任务通过；web 367 文件、1774 用例 |
+| 定向 E2E | `stage-script-v60` + `pet-journal-v60` + `stage-v19` 共 11 条通过 |
+| 真机舞台截图 | `motion.tidy-hem` 双手落在髋前/大腿侧（此前抬到肩侧）；`motion.think` 手在脸侧、肘朝下 |
+
+![整理衣角：双手落在髋前](./assets/stage-tidy-hem-2026-11-30.png)
+
+![托腮：手在脸侧、肘朝下](./assets/stage-think-2026-11-30.png)
+
+> 截图来自 `show.dialogue.sample` 三席舞台（雪团 / 冉卡露丽），headless Chrome 软件渲染。
+> 待补：`scripts/avatar/audit-arms.mjs` 自动输出三模型 PASS/FAIL 表（T0.1/T0.2）。
