@@ -273,6 +273,12 @@ async function main() {
       console.error(`--- Fake Web 日志（尾部）---\n${fixture.log()}`);
     }
     process.exitCode = code;
+  } catch (error) {
+    // 启动阶段失败（如等待 Next 超时）也要带出子进程日志，否则 CI 只剩一句超时
+    console.error(`\n验收中断：${error instanceof Error ? error.message : String(error)}`);
+    console.error(`--- Next 日志（尾部）---\n${server?.log() ?? '（未启动）'}`);
+    console.error(`--- Fake Web 日志（尾部）---\n${fixture?.log() ?? '（未启动）'}`);
+    process.exitCode = 2;
   } finally {
     await stopLogged(server);
     await stopLogged(fixture);
