@@ -1,0 +1,58 @@
+/**
+ * v6.1 L1：剧本道具 cue → 各槽的 3D 道具指令。
+ *
+ * 只有 VRM 有道具层；Live2D 仍只更新 HUD 文本。这里做纯映射，
+ * 加载/挂接交给各角色自己的 VrmController，不在这里碰渲染。
+ */
+
+import type { PropCue, StageSlot } from '@wbfm/shared/schemas';
+import { actorSlot, type ScriptCast } from './script-cast';
+
+/** 舞台道具动作：show/attach 只触发一次，use 在道具就绪后重试 */
+export type StagePropAction = 'show' | 'hide' | 'attach' | 'detach' | 'use';
+
+export interface StagePropCue {
+  action: StagePropAction;
+  prop: string;
+  /** 成对道具的承托件（桌/凳/垫）；先出承托件再挂手持件 */
+  base?: string;
+}
+
+export interface StagePropOp {
+  slot: StageSlot;
+  cue: StagePropCue;
+}
+
+/**
+ * 把 cue 拆成「哪个槽做什么」：give 拆成施予者 detach + 接收者 attach。
+ * place 退化为 show——落点由 manifest 决定，模板暂不产生 place。
+ */
+export function resolvePropCue(cue: PropCue, cast: ScriptCast): StagePropOp[] {
+  const slot = actorSlot(cast, cue.actor);
+  const base = cue.pair?.base;
+  switch (cue.action) {
+    case 'give': {
+      const target = actorSlot(cast, cue.target);
+      if (target === slot) return [{ slot, cue: { action: 'attach', prop: cue.prop } }];
+      return [
+        { slot, cue: { action: 'detach', prop: cue.prop } },
+        { slot: target, cue: { action: 'attach', prop: cue.prop } },
+      ];
+    }
+    case 'hold':
+    case 'attach':
+      return [{ slot, cue: { action: 'attach', prop: cue.prop, base } }];
+    case 'use':
+      return [{ slot, cue: { action: 'use', prop: cue.prop, base } }];
+    case 'show':
+    case 'place':
+      return [{ slot, cue: { action: 'show', prop: cue.prop } }];
+    case 'hide':
+      return [{ slot, cue: { action: 'hide', prop: cue.prop } }];
+    case 'detach':
+    case 'put-away':
+      return [{ slot, cue: { action: 'detach', prop: cue.prop } }];
+    default:
+      return [];
+  }
+}
