@@ -275,4 +275,17 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0, 0.1, 1],
     },
   },
+  /** 侧伸展：左臂上举、右臂下垂，一上一下拉开侧腰 */
+  'pose.side-stretch': {
+    left: {
+      upper: [0.75, 0.62, 0.15],
+      lower: [0.8, 0.55, 0.1],
+      palm: [0.3, 0.4, 0.86],
+    },
+    right: {
+      upper: [-0.3, -0.95, 0.12],
+      lower: [-0.3, -0.95, 0.12],
+      palm: [0.85, -0.2, 0.3],
+    },
+  },
 };

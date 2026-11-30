@@ -17,12 +17,6 @@ const ARM_BONES = new Set([
   'rightUpperArm', 'rightLowerArm',
 ]);
 
-/** 显式白名单：已登记待办，不参与舞台，先保留欧拉路径 */
-const EULER_WHITELIST = new Set([
-  /** M2 待补：侧伸展双臂上下拉伸，舞台脚本未放行 */
-  'pose.side-stretch',
-]);
-
 describe('动作内容的手臂意图覆盖', () => {
   it('每个动作关键帧姿势都有意图、执行器或手臂中立', () => {
     const poses = new Map(DEFAULT_MOTION_CONTENT.poses.map((pose) => [pose.id, pose]));
@@ -30,7 +24,6 @@ describe('动作内容的手臂意图覆盖', () => {
     for (const motion of DEFAULT_MOTION_CONTENT.motions) {
       for (const key of motion.keys) {
         if (POSE_ARM_INTENTS[key.pose] || POSE_EXECUTORS[key.pose]) continue;
-        if (EULER_WHITELIST.has(key.pose)) continue;
         const pose = poses.get(key.pose);
         if (!pose) {
           gaps.add(`${motion.id} → ${key.pose}（姿势不存在）`);

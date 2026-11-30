@@ -22,6 +22,11 @@ export const zhStage = {
     line: '第 {index}/{total} 句',
     prop: '道具 · {prop}',
     degraded: '{count} 个动作降级',
+    degradedReason: {
+      motion: '不在舞台动作白名单',
+      behavior: '未放行（仅鞠躬可上台）',
+      pose: '没有舞台对应姿势',
+    },
     noScene: '剧本不存在或已被删除',
     propActions: {
       hold: '拿起',
