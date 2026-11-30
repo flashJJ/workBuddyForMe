@@ -12,7 +12,7 @@ import type { Cue } from '../cues';
 import { sceneSchemaVersion, type Scene } from '../scene';
 import { degradeCue, type PerformanceBackend } from './degrade';
 import { resolveSceneLighting } from './stage/lighting';
-import { isCueAllowedForShowType } from './show-cues';
+import { isCueAllowedForShowType } from './content';
 import type { PerformanceScore } from './score';
 import { expandSequence } from './sequence';
 

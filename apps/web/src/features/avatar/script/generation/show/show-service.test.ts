@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedChatTarget } from '@wbfm/core/chat';
-import { createPetScriptGenerator } from './service';
-import type { PetScriptGenerationState, PetScriptGenerationStore } from './state';
+import { createPetScriptGenerator } from '../service';
+import type { PetScriptGenerationState, PetScriptGenerationStore } from '../state';
 
 /**
  * v6.1 L5：showType 生成分支。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { sceneSchema, type Scene } from '../scene';
-import { compilePerformanceScore } from './compile';
+import { sceneSchema, type Scene } from '../../scene';
+import { compilePerformanceScore } from '../compile';
 import {
   allowedCueKinds,
   disallowedCueKinds,

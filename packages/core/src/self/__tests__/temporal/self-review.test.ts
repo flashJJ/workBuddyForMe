@@ -113,12 +113,14 @@ describe('v5.10 每周回顾', () => {
     const conversations = createConversationRepository(db);
     const conversation = conversations.create({ assistantId, title: '上次' });
     conversations.touch(conversation.id, new Date(now.getTime() - DAY).toISOString());
+    // 相对当天 +3 天取日子，避免「下月 1 号」在月末恰好超出 30 天窗口
+    const upcoming = new Date(now.getTime() + 3 * DAY);
     createSelfRepository(db).dates.add({
       selfKey: KEY,
       kind: 'birthday',
       title: '她的生日',
-      month: (now.getMonth() + 1) % 12 + 1,
-      day: 1,
+      month: upcoming.getMonth() + 1,
+      day: upcoming.getDate(),
       leadDays: 1,
     });
 

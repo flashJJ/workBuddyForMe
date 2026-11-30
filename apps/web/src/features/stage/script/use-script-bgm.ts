@@ -38,7 +38,11 @@ export function useScriptBgm(args: {
     void el.play().catch(() => {
       // 自动播放策略：登记到 AudioDirector，首次手势后重试
       retryRef.current = () => {
-        if (!pausedRef.current) void el.play().catch(() => undefined);
+        if (pausedRef.current) return;
+        // 手势重试仍可能被策略拒绝（页面未聚焦等），留 warn 便于排查
+        void el.play().catch((error: unknown) => {
+          console.warn('[ScriptBgm] 手势重试播放失败', error);
+        });
       };
     });
   }, []);
