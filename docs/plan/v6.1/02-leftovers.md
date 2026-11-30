@@ -48,7 +48,7 @@ song / dance / skit 三个样例真机复核降级为 0（`motion.shy`、`motion
 
 ## L3 角色资产完备
 
-**现状**：🟡 资产侧待美术（2026-11-30 复核）。三席 VRM 的服装网格与贴图均随包分发，
+**现状**：🟡 贴图换色试点完成（2026-12-01，菲比），余两席待做。三席 VRM 的服装网格与贴图均随包分发，
 `check:assets` 通过（贴图/morph/总体积在预算内），`ASSETS-LICENSE.md` 已登记 CC BY-NC-SA 4.0 与内嵌 meta。
 真机正面复核（`/stage` mock cast，1600×900，见 [stage-cast-hires-2026-11-30.png](./assets/stage-cast-hires-2026-11-30.png)）：
 
@@ -66,6 +66,14 @@ GLB 材质审计：衣物网格全部带 baseColor 贴图；无贴图的 `materi
 - 关闭条件：替换为完成度更高的 VRM（保持骨骼命名/朝向/尺度约定），同步更新 `ASSETS-LICENSE.md`，
   并跑 `node scripts/avatar/normalize-vrm-meta.mjs --check`；
 - 工程侧门禁（体积/贴图预算/license/meta）保持开启，替换后自动纳入检查。
+
+**贴图换色试点（2026-12-01）**：菲比半裙由米色改为雾蓝、上衣保持冷白，验证「不改骨骼/网格/表情」的贴图级替换链路是否可自产：
+
+- 脚本 `apps/web/scripts/outfit-recolor.mjs`：定位节点 `up` 的 baseColor 贴图，按饱和度做双色调映射（低饱和→冷白、中饱和→雾蓝），保留明暗与 alpha，通道夹紧防溢出；
+- 链路：本地源 `assets-src/vrm/feibi.vrm` → `assets-src/vrm/outfit/feibi.vrm` → `optimize-vrm.mjs` 重打包为 `public/vrm/models/feibi.vrm`（7.01→7.02MB，贴图走 WebP q90）；
+- 验收：`check:assets` PASS（三席合计 22.3/25MB）、`normalize-vrm-meta --check` 通过、`check:arms` 16 动作 × 3 模型全 PASS；肩颈肤色、黑靴与发色均未受影响；
+- 对照：[换色前](./assets/feibi-outfit-before-2026-12-01.png) · [换色后](./assets/feibi-outfit-after-2026-12-01.png) · [特写](./assets/feibi-outfit-after-closeup-2026-12-01.png)；
+- 上限：只能改配色/材质，改不了轮廓与版型细节（腰带、滚边、定向印花需要 UV 对位）；剩余两席或更细的设计仍走 VRoid / 美术。
 
 **验收**：本轮记录审计结论与正面截图；替换美术后补正面/侧面/背面截图。
 
@@ -120,6 +128,6 @@ GLB 材质审计：衣物网格全部带 baseColor 贴图；无贴图的 `materi
 
 1. **L1 道具**：✅ 已完成（见上），真机截图与预算/许可记录齐备；
 2. **L2 降级清单**：先让问题可见，再补内容；
-3. **L3 资产**：🟡 已复核——无资源缺失，剩美术完成度；占位资产标注完成，待替换模型；
+3. **L3 资产**：🟡 菲比贴图换色试点完成（脚本 + 预算/动作门禁全过），剩余两席或版型改造待做；
 4. **L4 内存**：✅ 已完成（见上），打包态实测 + 贴图降载（665→345MB）；
 5. **L5**：按版本容量择机，不阻塞 v6.1 主线。

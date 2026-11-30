@@ -39,8 +39,8 @@ Thumbs.db
 data/
 *.sqlite
 
-# 原始 VRM 源（体积大，仅本地保留；由 scripts/optimize-vrm.mjs 生成 public 产物）
-apps/web/assets-src/vrm/*.vrm
+# 原始 VRM 源与派生源（体积大，仅本地保留；由 scripts/optimize-vrm.mjs 生成 public 产物）
+apps/web/assets-src/**
 *.sqlite-*
 
 # local scratch (CDP 调试、截图、临时脚本)
