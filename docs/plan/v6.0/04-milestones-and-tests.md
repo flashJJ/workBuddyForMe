@@ -111,6 +111,8 @@ flowchart LR
 | 集成 | 生成 → 编译 → 预检 → 入队；降级路径 | vitest + mock 模型 |
 | 动效 | 过渡矩阵、方向变体、组合动作不抖 | 现有动效测试框架 |
 | E2E | 小剧场完整演出、今日剧场入口、回看重演、2D 舞台零回归 | Playwright |
+| 评测 | 生成质量指标（离线固定上下文） | 现有 eval 脚本思路 |
+| 资产 | 动作包/道具包体积、license、引用完整性 | 现有 `check:assets` 扩展 |
 
 ### 8.1 已自动覆盖（E2E）
 
@@ -122,23 +124,28 @@ flowchart LR
 | 日记列表、重演跳舞台、删除后消失 | `pet-journal-v60.spec.ts` | 真实 GET/DELETE；种子走 `WBFM_MOCK_AI=1` 专用接口 |
 | 2D 舞台零回归 | `stage-v19.spec.ts` | 既有套件 |
 
-### 8.2 待人工真机采样清单
+### 8.2 真机采样记录（2026-11-30）
 
-> 状态统一为「待人工」：本地/CI 无主观观感判定，跑过后再勾选并附录屏路径。
+> 实测环境：Windows + Chrome 153，`next dev` + `WBFM_MOCK_AI=1` 隔离数据根，由 Computer Use 实机操作。
+> 结论：PASS 5、FAIL 3（其中 R5 为已登记的 v6.1 限制）。
 
-| # | 项目 | 场景 | 判定标准 | 状态 |
-|---|---|---|---|---|
-| R1 | 三席同台 | `show.dialogue.sample` / `show.skit.sample` | 三席同时可见，无重叠站位 | 待人工 |
-| R2 | 走位穿模 | dialogue 中段 `move near` | 角色不互相穿透、不出画 | 待人工 |
-| R3 | 镜头切换 | wide → medium → close | 无眩晕级跳变，默认 wide | 待人工 |
-| R4 | 口型对齐 | `show.song.sample` 强拍 | 口型与节拍对齐，无持续张嘴 | 待人工 |
-| R5 | 道具 | 麦克风 / 吉他 / 茶杯 | hold/use/put-away 可见且不脱手 | 待人工 |
-| R6 | 灯光 | dialogue warm / dance cool | 染色覆盖舞台且不压死角色 | 待人工 |
-| R7 | 性能档 | 全渲染 / 省电档 | 切档不黑屏，发言者仍 live | 待人工 |
-| R8 | 日记重演/删除 | `/journal` | 与 E2E 结果一致，桌面端无白屏 | 待人工 |
-| 评测 | 生成质量指标（离线固定上下文） | 现有 eval 脚本思路 |
-| 资产 | 动作包/道具包体积、license、引用完整性 | 现有 `check:assets` 扩展 |
-| 真机 | 三席同台、走位穿模、镜头切换、口型对齐 | 人工 + 录屏 |
+| # | 项目 | 场景 | 判定标准 | 状态 | 实测证据 |
+|---|---|---|---|---|---|
+| R1 | 三席同台 | `show.skit.sample` | 三席同时可见，无重叠站位 | ✅ PASS | 三席与名牌同框，wide 镜头间距清晰 |
+| R2 | 走位穿模 | dialogue 中段 `move near` | 角色不互相穿透、不出画 | ❌ FAIL | 第 5 句靠近后头发/裙摆叠入对方轮廓 |
+| R3 | 镜头切换 | wide → medium → close | 无眩晕级跳变，默认 wide | ✅ PASS | 第 3 句全身 wide → 第 5 句上半身 close |
+| R4 | 口型对齐 | `show.song.sample` 强拍 | 口型与节拍对齐，无持续张嘴 | ✅ PASS | 相邻两帧嘴型张开→闭合 |
+| R5 | 道具 | 麦克风 / 吉他 / 茶杯 | hold/use/put-away 可见且不脱手 | ❌ FAIL（已知限制） | 仅 HUD 文本，无 GLB 道具；与 v6.1 计划一致 |
+| R6 | 灯光 | dialogue warm / dance cool | 染色覆盖舞台且不压死角色 | ❌ FAIL | dialogue 背景始终冷蓝（#1b2036），warm 0.18 soft-light 不可见；dance 冷色正常 |
+| R7 | 性能档 | 全渲染 / 省电档 | 切档不黑屏，发言者仍 live | ✅ PASS | 省电档下发言者 `data-live=true`，其余 false |
+| R8 | 日记重演/删除 | `/journal` | 与 E2E 结果一致，桌面端无白屏 | ✅ PASS | 重演跳 `gen.realcheck.stage`；删除有 toast 与空态 |
+
+**未修复的实测发现**：
+
+1. 加载幕文案错误：模型就绪前显示「没有找到这场戏 / 形象就绪 1/3」（`script-stage-layer.tsx` 用 `stage.script.empty` 兜 `!ready`）。
+2. 舞台页内存峰值约 873MB，Chrome 出现「内存用量高」并丢失过一次标签页；需评估三席 VRM + 软件渲染预算。
+3. skit/dance/song 出现「2–5 个动作降级」，需核对缺失动作清单。
+4. 角色模型服装缺失（冉卡露丽仅 T 恤短裤、菲比材质缺失），属资产完整性问题。
 
 ## 9. 资产管线
 

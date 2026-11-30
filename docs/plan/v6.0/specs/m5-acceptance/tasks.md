@@ -34,3 +34,14 @@
 - [x] A5b `pnpm test:unit`
 - [x] A5c 定向 E2E：`stage-script-v60.spec.ts` + `pet-journal-v60.spec.ts`（5 passed）
 - [x] A5d 提交 `test(script): 舞台脚本与剧场日记 E2E（M5 验收）`，仅推 `tencent`
+
+## 真机采样（2026-11-30）
+
+- [x] R1–R8 实机跑完：PASS 5 / FAIL 3（明细见 `04-milestones-and-tests.md` §8.2）
+- [ ] F1 加载幕在模型就绪前误显示「没有找到这场戏」
+- [ ] F2 dialogue warm 灯光在深色背景下不可见
+- [ ] F3 dialogue/skit 走位与 close 镜头穿模
+- [ ] F4 3D 道具层（v6.1）
+- [ ] F5 舞台页内存峰值约 873MB，曾导致标签页丢失
+- [ ] F6 skit/dance/song 动作降级 2–5 个，需核对缺失动作
+- [ ] F7 角色模型服装/材质缺失
