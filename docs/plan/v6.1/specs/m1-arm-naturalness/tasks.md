@@ -28,5 +28,5 @@
 - [x] T3.2 golden 快照按模型族扩展（改为 T-pose / A-pose 合成骨架不变量测试）
 - [x] T3.3 `pnpm check` + `pnpm test:unit`
 - [x] T3.4 定向 E2E 11 条
-- [x] T4.1 三模型真机截图与审计表（`dialogue` 舞台截图已入档；审计表由 `pnpm check:arms` 输出；`skit/song` 截图待补）
+- [x] T4.1 三模型真机截图与审计表（`dialogue / song / skit` 截图已入档；审计表由 `pnpm check:arms` 输出；录屏待补）
 - [ ] T4.2 提交并按里程碑推 `tencent/plan/v6.1`（提交已就绪，未推送）

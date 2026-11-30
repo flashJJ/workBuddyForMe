@@ -158,12 +158,11 @@ if (!from || !to) return;
 | `pnpm test:unit` | 17/17 任务通过；web 367 文件、1774 用例 |
 | 定向 E2E | `stage-script-v60` + `pet-journal-v60` + `stage-v19` 共 11 条通过 |
 | 真机舞台截图 | `motion.tidy-hem` 双手落在髋前/大腿侧（此前抬到肩侧）；`motion.think` 手在脸侧、肘朝下 |
+| 三场景截图 | `dialogue / song / skit` 各关键节点已入档（song 挥手、skit 道具递接状态） |
 
 ![整理衣角：双手落在髋前](./assets/stage-tidy-hem-2026-11-30.png)
 
 ![托腮：手在脸侧、肘朝下](./assets/stage-think-2026-11-30.png)
-
-> 截图来自 `show.dialogue.sample` 三席舞台（雪团 / 冉卡露丽），headless Chrome 软件渲染。
 
 ### 7.1 三模型手臂审计（T0.1/T0.2）
 
@@ -182,3 +181,16 @@ if (!from || !to) return;
 
 > 实现说明：T0.1 原计划独立 `.mjs`，实际复用运行时模块写成 vitest 审计（`apps/web/.../__tests__/audit/`），
 > 避免脚本与运行时两份几何实现漂移；`pnpm check:arms` 可本地复跑，也随 `pnpm test:unit` 常驻。
+
+### 7.2 song / skit 场景截图（2026-11-30）
+
+![歌曲：左手挥手](./assets/stage-song-2026-11-30.png)
+
+![小品：递出茶杯（3D 道具未渲染，仅状态文本）](./assets/stage-skit-2026-11-30.png)
+
+- `song`：单人抬臂/挥手自然；HUD 显示「4 个动作降级」，来自 `motion.shy` 不在舞台白名单，记入 L2。
+- `skit`：三席同台站姿与垂臂自然；模板本身没有 motion cue，`hold/use/give` 目前只更新道具状态文本，
+  3D 道具属 L1 未渲染，因此递接动作暂无手臂配合。
+
+> 截图均来自 headless Chrome 软件渲染的舞台模式（`stage=script&scene=show.song/skit.sample`）。
+
