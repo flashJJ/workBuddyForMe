@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PET_SCRIPT_SCHEDULE_LIMITS } from '@wbfm/shared/schemas';
 import {
+  describeAutoSchedule,
   isQuietHour,
   isScheduleDue,
   markScheduleRun,
@@ -140,5 +141,58 @@ describe('每日自动生成调度（v6.0 M5：默认开启 + 每日窗口）', 
         doNotDisturbEndHour: 7,
       }),
     ).toEqual({ enabled: false, startHour: 1, endHour: 7 });
+  });
+});
+
+describe('v6.1 T5.0c：设置页排期描述', () => {
+  const base = {
+    date: '2026-11-13',
+    enabled: true,
+    perDay: 2,
+    windowHour: 20,
+    runsToday: 0,
+    lastRunAt: null as number | null,
+  };
+
+  it('关闭 / 次数用尽时不再排期', () => {
+    expect(describeAutoSchedule({ ...base, enabled: false }, at(21))).toEqual({
+      blocked: 'disabled',
+      nextRunAt: null,
+    });
+    expect(describeAutoSchedule({ ...base, runsToday: 2 }, at(21))).toEqual({
+      blocked: 'daily-cap',
+      nextRunAt: null,
+    });
+  });
+
+  it('窗口未到 → 今天窗口时间；窗口内且无冷却 → 现在可触发', () => {
+    expect(describeAutoSchedule(base, at(18))).toEqual({
+      blocked: 'window',
+      nextRunAt: at(20).getTime(),
+    });
+    expect(describeAutoSchedule(base, at(21))).toEqual({
+      blocked: null,
+      nextRunAt: at(21).getTime(),
+    });
+  });
+
+  it('勿扰中顺延到结束时间（跨夜算明天）', () => {
+    const quiet = { enabled: true, startHour: 23, endHour: 6 };
+    expect(describeAutoSchedule({ ...base, windowHour: 0 }, at(23, 30), quiet)).toEqual({
+      blocked: 'quiet-hours',
+      nextRunAt: new Date(2026, 10, 14, 6, 0).getTime(),
+    });
+    expect(describeAutoSchedule({ ...base, windowHour: 0 }, at(2), quiet)).toEqual({
+      blocked: 'quiet-hours',
+      nextRunAt: at(6).getTime(),
+    });
+  });
+
+  it('距上次不足 30 分钟时给出冷却结束时间', () => {
+    const lastRunAt = at(21).getTime();
+    expect(describeAutoSchedule({ ...base, lastRunAt }, at(21, 10))).toEqual({
+      blocked: 'interval',
+      nextRunAt: lastRunAt + 30 * 60 * 1000,
+    });
   });
 });
