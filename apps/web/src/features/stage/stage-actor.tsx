@@ -6,7 +6,13 @@ import type { Live2dController } from '@/features/avatar';
 import type { ExpressionTag } from '@/features/avatar';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { isVrmAvatarId } from '@wbfm/shared/schemas';
-import type { StageCastMember, StageExpressionIntensity, StageSlot, StageSlotPlacement } from '@wbfm/shared/schemas';
+import type {
+  CameraRigView,
+  StageCastMember,
+  StageExpressionIntensity,
+  StageSlot,
+  StageSlotPlacement,
+} from '@wbfm/shared/schemas';
 import { clampActorScale, clampRatio, type ActorLayout } from './stage-layout';
 import type { StageMotionCue } from './theater/stage-motion-cue';
 import type { StagePropCue } from './script/script-prop';
@@ -23,6 +29,8 @@ interface StageActorProps {
   expressionIntensity?: StageExpressionIntensity;
   /** 舞台相对位置朝向（弧度；仅 VRM 执行整体微转） */
   stageFacing?: number;
+  /** v6.2 M1：剧本镜头 rig（仅 VRM 生效；Live2D 忽略） */
+  cameraRig?: CameraRigView | null;
   actionLabelKey?: string;
   speaking: boolean;
   showNameplate: boolean;
@@ -225,6 +233,7 @@ export function StageActor(props: StageActorProps) {
           expression={props.expression}
           expressionIntensity={props.expressionIntensity}
           stageFacing={props.stageFacing}
+          cameraRig={props.cameraRig}
           getLevel={props.getLevel}
           speaking={props.speaking}
           controllerRef={controllerRef}

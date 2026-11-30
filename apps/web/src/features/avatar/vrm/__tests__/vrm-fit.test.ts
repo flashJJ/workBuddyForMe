@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { CAMERA_RIG_VIEWS } from '@wbfm/shared/schemas';
 import { fitVrmToCamera } from '../vrm-fit';
 
 const BOUNDS = {
@@ -37,5 +38,40 @@ describe('fitVrmToCamera 桌宠取景', () => {
     const result = fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1);
     const modelTop = BOUNDS.max.y * (result?.scale ?? 0);
     expect(camera.position.y).toBeCloseTo(modelTop / 2, 6);
+  });
+});
+
+describe('v6.2 M1：舞台相机 rig', () => {
+  it('close 拉近相机并收窄 FOV', () => {
+    const camera = new THREE.PerspectiveCamera(35, 260 / 400, 0.1, 100);
+    fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1, {
+      rig: CAMERA_RIG_VIEWS.close,
+    });
+    expect(camera.fov).toBe(CAMERA_RIG_VIEWS.close.fov);
+    expect(camera.position.z).toBeLessThan(3);
+  });
+
+  it('wide 保持基准距离；过肩带横向偏移', () => {
+    const wide = new THREE.PerspectiveCamera(35, 260 / 400, 0.1, 100);
+    fitVrmToCamera(vrmStub(), wide, host(260, 400), BOUNDS, 1, { rig: CAMERA_RIG_VIEWS.wide });
+    expect(wide.position.z).toBeCloseTo(3, 6);
+
+    const over = new THREE.PerspectiveCamera(35, 260 / 400, 0.1, 100);
+    fitVrmToCamera(vrmStub(), over, host(260, 400), BOUNDS, 1, {
+      rig: CAMERA_RIG_VIEWS['over-shoulder'],
+    });
+    expect(over.position.x).toBeGreaterThan(0);
+    expect(over.fov).toBe(CAMERA_RIG_VIEWS['over-shoulder'].fov);
+  });
+
+  it('各 preset 的模型缩放一致，只改相机', () => {
+    const scales = (['wide', 'close'] as const).map((preset) => {
+      const camera = new THREE.PerspectiveCamera(35, 260 / 400, 0.1, 100);
+      const result = fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1, {
+        rig: CAMERA_RIG_VIEWS[preset],
+      });
+      return result?.scale ?? 0;
+    });
+    expect(scales[0]).toBeCloseTo(scales[1]!, 6);
   });
 });

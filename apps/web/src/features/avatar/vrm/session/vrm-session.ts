@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
-import type { MotionMood } from '@wbfm/shared/schemas';
+import type { CameraRigView, MotionMood } from '@wbfm/shared/schemas';
 import { resolveBuiltinVrmAsset } from '@wbfm/shared/constants';
 import { getManagedToken } from '@/lib/api/client';
 import type { ExpressionTag } from '../../expression/expression-parser';
@@ -46,6 +46,8 @@ export interface VrmSessionDeps {
   getPetSize: () => 'sm' | 'md' | 'lg';
   /** 桌宠路由：脚底贴底 + 头顶余量；主窗保持居中 */
   isPet?: () => boolean;
+  /** v6.2 M1：舞台运镜 rig（脚本模式提供；桌宠/主窗不传） */
+  getCameraRig?: () => CameraRigView | null;
   getRuntime: () => VrmSessionRuntime;
   onController: (controller: VrmController | null) => void;
   onReady: (ready: boolean) => void;
@@ -80,10 +82,8 @@ function resolveModelUrl(fileRef: string): string {
 }
 
 /**
- * VRM 渲染会话：renderer/scene/相机/rAF 只建一次，换模型只换模型子树。
- *
- * 与旧实现的差别：换模型不再触发 React cleanup 销毁 renderer（那会闪黑帧）；
- * 新模型完全就绪后才同步释放旧模型，rAF 不会看到「空场景」的中间态。
+ * VRM 渲染会话：renderer/scene/相机/rAF 只建一次，换模型只换模型子树；
+ * 旧实现换模型会销毁 renderer 闪黑帧，这里改为新模型就绪后再释放旧模型。
  */
 export function createVrmSession(deps: VrmSessionDeps): VrmSession {
   const { host } = deps;
@@ -139,6 +139,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
     getController: () => active?.controller ?? null,
     getPetSize: deps.getPetSize,
     isPet: deps.isPet,
+    getCameraRig: deps.getCameraRig,
     onFit: (w, h, result) => {
       const current = active;
       if (!current) return;
