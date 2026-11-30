@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { translateSystemText } from '@/lib/i18n/system-text-runtime';
-import { cameraRigFor, isVrmAvatarId, type StageSlot } from '@wbfm/shared/schemas';
+import { cameraRigFor, lightingRigFor, isVrmAvatarId, type StageSlot } from '@wbfm/shared/schemas';
 import { StageBackgroundLayer } from './stage-background';
 import { StageActor } from './stage-actor';
 import { StageDialogBox } from './stage-dialog-box';
@@ -104,6 +104,7 @@ export function StageRoot() {
     const fallback = scriptCamera === 'close' || scriptCamera === 'over-shoulder' ? 'wide' : scriptCamera;
     return cameraRigFor(fallback);
   };
+  // v6.2 M2：场景灯按导演台生效灯光（ShowType / 场景声明 / 手动覆盖）下发
 
   // 每个槽位的布局只算一次：共享 Live2D 层与 DOM 命中盒必须使用同一组坐标
   const actorViews = c.cast.map((member, castIndex) => {
@@ -186,6 +187,7 @@ export function StageRoot() {
             propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined}
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
             cameraRig={mode === 'script' ? cameraRigForSlot(slot) : cameraRigFor('wide')}
+            lightingRig={mode === 'script' ? lightingRigFor(script.lighting) : null}
             onActorReady={mode === 'script' ? script.markActorReady : theater.markActorReady} onActorError={mode === 'script' ? script.markActorReady : theater.markActorReady}
             onPlacementChange={c.patchPlacement}
             onTap={mode === 'mock' ? say : undefined}

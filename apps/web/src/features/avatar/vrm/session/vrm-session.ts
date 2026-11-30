@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
-import type { CameraRigView, MotionMood } from '@wbfm/shared/schemas';
+import type { CameraRigView, MotionMood, StageLightingRig } from '@wbfm/shared/schemas';
 import { resolveBuiltinVrmAsset } from '@wbfm/shared/constants';
 import { getManagedToken } from '@/lib/api/client';
 import type { ExpressionTag } from '../../expression/expression-parser';
@@ -12,6 +12,7 @@ import { projectObjectToViewport, type AvatarScreenRect } from '../../performanc
 import { attachGazePointer } from '../../performance/pointer-gaze';
 import { loadMotionPool, loadRotationConfig } from '../vrm-motion-loader';
 import { createCanvasFit } from '../vrm-fit';
+import { createVrmLighting } from './vrm-lighting';
 import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '../vrm-debug';
 import { VrmController } from '../vrm-controller';
 import type { PropRegistry } from '../props/prop-manifest';
@@ -69,6 +70,8 @@ export interface VrmSession {
   resize(): void;
   /** 比例变化（桌宠档位 / Q 版）：尺寸不变，只重新取景 */
   refit(): void;
+  /** v6.2 M2：切换场景灯光 rig（null 恢复默认） */
+  setLightingRig(rig: StageLightingRig | null): void;
   resources(): { geometries: number; textures: number; programs: number };
   dispose(): void;
 }
@@ -101,10 +104,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   host.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
-  const dir = new THREE.DirectionalLight(0xffffff, 1.5);
-  dir.position.set(1, 2, 2);
-  scene.add(dir);
+  const lighting = createVrmLighting(scene);
 
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -289,12 +289,12 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
     detachGaze();
     release(active);
     fit.dispose();
+    lighting.dispose();
     deps.onController(null);
     deps.onModelRect(null);
-    renderer.dispose();
-    renderer.forceContextLoss();
+    renderer.dispose(); renderer.forceContextLoss();
     renderer.domElement.remove();
   };
 
-  return { loadModel, resize: fit.resize, refit: fit.refit, resources, dispose };
+  return { loadModel, resize: fit.resize, refit: fit.refit, resources, dispose, setLightingRig: lighting.setRig };
 }
