@@ -31,8 +31,11 @@ async function openScriptStage(page: Page, scene: string): Promise<void> {
 
 test.describe.serial('v6.0 M5 舞台脚本模式', () => {
   test('样例开演：状态卡/台词、暂停继续、重播、退出', async ({ page }) => {
-    // 三席 VRM 首载在 CI 软件渲染下约 50s，整条生命周期合并为一条用例
-    test.setTimeout(240_000);
+    // 三席 VRM 首载在 CI 软件渲染下约 50s；dev 下退出还要按需编译 /chat，整体放宽
+    test.setTimeout(300_000);
+    // 预热 /chat：dev 首次客户端路由切换要编译页面 chunk 与首屏 API，冷启动会超过 30s
+    await page.goto('/chat');
+    await waitForHydrated(page);
     await openScriptStage(page, SAMPLE);
 
     await expect(page.getByTestId('stage-root')).toHaveAttribute('data-mode', 'script');
@@ -43,6 +46,9 @@ test.describe.serial('v6.0 M5 舞台脚本模式', () => {
     // 模型就绪后第一条台词立即触发
     await expect(status).toContainText(`第 1/${TOTAL} 句`, { timeout: 120_000 });
     await expect(page.getByTestId('stage-dialog')).toContainText(/\S/);
+    // 暖光必须在深色背景上可见（screen），且全 VRM 舞台不创建多余 Live2D 全屏画布
+    await expect(page.getByTestId('stage-script-lighting')).toHaveCSS('mix-blend-mode', 'screen');
+    await expect(page.getByTestId('stage-live2d-layer').locator('canvas')).toHaveCount(0);
 
     // 暂停：进度不再推进，按钮切到「继续」
     const toggle = page.getByTestId('stage-script-toggle');
@@ -61,11 +67,9 @@ test.describe.serial('v6.0 M5 舞台脚本模式', () => {
     // 退出前先暂停，避免逐句渲染导致按钮重挂载时吞掉点击
     await toggle.click();
     await expect(toggle).toHaveText('继续');
-    // dev 下 RSC 首次编译可能超时，重试点击直到路由生效
-    await expect(async () => {
-      await page.getByRole('button', { name: '退出剧场' }).click();
-      await expect(page).toHaveURL(/\/chat$/, { timeout: 5_000 });
-    }).toPass({ timeout: 30_000 });
+    await page.getByRole('button', { name: '退出剧场' }).click();
+    // dev 下首屏 API 仍可能排队，给足路由提交时间（CI 产线构建通常 <2s）
+    await expect(page).toHaveURL(/\/chat$/, { timeout: 120_000 });
   });
 
   test('工具栏入口：无模型回落内置样例', async ({ page }) => {
@@ -82,9 +86,7 @@ test.describe.serial('v6.0 M5 舞台脚本模式', () => {
     await openScriptStage(page, 'missing.e2e');
     // 首次请求该 API 时 dev server 需按需编译，给足冷启动时间
     await expect(page.getByText('剧本不存在或已被删除')).toBeVisible({ timeout: 60_000 });
-    await expect(async () => {
-      await page.getByRole('button', { name: '退出剧场' }).click();
-      await expect(page).toHaveURL(/\/chat$/, { timeout: 5_000 });
-    }).toPass({ timeout: 30_000 });
+    await page.getByRole('button', { name: '退出剧场' }).click();
+    await expect(page).toHaveURL(/\/chat$/, { timeout: 120_000 });
   });
 });

@@ -232,10 +232,24 @@ pnpm test:unit
 
 **实际结果（2026-11-30）**：
 
-- `pnpm --filter @wbfm/web exec playwright test stage-script-v60.spec.ts pet-journal-v60.spec.ts`：5 passed（3.6m）；
+- `pnpm --filter @wbfm/web exec playwright test pet-journal-v60.spec.ts stage-script-v60.spec.ts stage-v19.spec.ts`：11 passed（5.8m）；
+- `pnpm check`、`pnpm test:unit` 通过；
 - dev 首次按需编译会拖慢 `/chat` 的 RSC 导航与日记 API，已在用例中预热 `/chat`、放宽首屏等待到 60s；
-- 舞台退出改为「暂停后点击 + 重试直到 URL 生效」，避免逐句渲染重挂载吞点击；
-- 真机采样 R1–R8：PASS 5（三席同台、镜头、口型、省电档、日记重演/删除）、FAIL 3（warm 灯光不可见、走位/close 镜头穿模、道具未渲染）；明细与后续修复项见 `04-milestones-and-tests.md` §8.2 与 `tasks.md`。
+- 舞台退出改为「暂停后点击 + 等待 120s」，避免逐句渲染重挂载吞点击与 dev 冷编译超时；
+- 真机采样 R1–R8 首轮 PASS 5 / FAIL 3，修复后复测 PASS 7 / FAIL 1（仅剩 R5 道具为 v6.1 限制）；明细见 `04-milestones-and-tests.md` §8.2。
+
+### 5.1 真机修复补充（2026-11-30）
+
+真机采样暴露的 4 个问题已在本次修复：
+
+| 问题 | 修复文件 | 关键改动 |
+|---|---|---|
+| 加载幕误显示「没有找到这场戏」 | `apps/web/src/features/stage/script/script-stage-layer.tsx` | 模型就绪前统一显示「正在准备演出…」 |
+| warm 灯光在深色背景不可见 | `packages/shared/.../stage/lighting.ts`、`script-stage-layer.tsx` | `LightingStyle` 增加 `blendMode`；warm/spot 用 `screen` |
+| dialogue/skit 走位穿模 | `apps/web/src/features/stage/script/script-position.ts`、`use-stage-script.ts` | 开场按 `scene.stage.positions` 落位；`near` 保持 0.3 间距；落点自动避让 |
+| 全 VRM 舞台多一份全屏 WebGL 画布 | `apps/web/src/features/stage/live2d/layer.tsx` | `actors.length === 0` 时不创建 PIXI/WebGL 上下文 |
+
+验证：`script-position.test.ts` 7 条、`lighting.test.ts` 锁定 warm=screen、E2E 11 条全绿；舞台 canvas 3→2、JS heap 307→273MB。
 
 **跑不动的处理**：若本机缺少 Playwright 浏览器或 WebGL，记录失败阶段（安装/首载/断言）、完整命令与错误摘要到任务清单，spec 保留为可执行脚本，不把「未跑」写成「通过」。
 

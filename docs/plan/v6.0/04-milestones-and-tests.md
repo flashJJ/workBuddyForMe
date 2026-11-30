@@ -88,8 +88,9 @@ flowchart LR
 > 状态：✅ 已完成（2026-11-30）。调度默认开启（每天 2 场、20:00 窗口）、三席选角与旧剧本 actor 回填、
 > 「今晚有戏」舞台模式、日记重演/删除、质量评测与设置页分区均已落地；
 > 舞台道具暂以状态提示呈现（3D 道具层留 v6.1），T5.0c 的逐状态引擎 UI 仍为部分。
-> 验收补课（2026-11-30）：新增 `stage-script-v60.spec.ts` 与 `pet-journal-v60.spec.ts`，5 条用例全绿；
-> 同时修复舞台深链 id 含点号被拒、`instrumentation` Edge 编译拉入原生依赖导致 dev server 无法启动两个 M5 回归。
+> 验收补课（2026-11-30）：新增 `stage-script-v60.spec.ts` 与 `pet-journal-v60.spec.ts`（5 条），连同既有 `stage-v19` 共 11 条 E2E 全绿；
+> 修复舞台深链 id 含点号被拒、`instrumentation` Edge 编译拉入原生依赖两个回归；
+> 真机采样后修复加载幕文案、warm 灯光、走位穿模，并移除全 VRM 舞台多余的全屏 WebGL 画布（详见 §8.2）。
 
 | 任务 | 内容 | 验收 |
 |---|---|---|
@@ -127,25 +128,35 @@ flowchart LR
 ### 8.2 真机采样记录（2026-11-30）
 
 > 实测环境：Windows + Chrome 153，`next dev` + `WBFM_MOCK_AI=1` 隔离数据根，由 Computer Use 实机操作。
-> 结论：PASS 5、FAIL 3（其中 R5 为已登记的 v6.1 限制）。
+> 首轮结论：PASS 5、FAIL 3；修复后复测：PASS 7、FAIL 1（R5 为已登记的 v6.1 限制）。
 
 | # | 项目 | 场景 | 判定标准 | 状态 | 实测证据 |
 |---|---|---|---|---|---|
 | R1 | 三席同台 | `show.skit.sample` | 三席同时可见，无重叠站位 | ✅ PASS | 三席与名牌同框，wide 镜头间距清晰 |
-| R2 | 走位穿模 | dialogue 中段 `move near` | 角色不互相穿透、不出画 | ❌ FAIL | 第 5 句靠近后头发/裙摆叠入对方轮廓 |
+| R2 | 走位穿模 | dialogue 中段 `move near` | 角色不互相穿透、不出画 | ✅ PASS（修复后） | 开场按 `stage.positions` 落位，靠近保持 0.3 间距；第 5 句截图无叠身 |
 | R3 | 镜头切换 | wide → medium → close | 无眩晕级跳变，默认 wide | ✅ PASS | 第 3 句全身 wide → 第 5 句上半身 close |
 | R4 | 口型对齐 | `show.song.sample` 强拍 | 口型与节拍对齐，无持续张嘴 | ✅ PASS | 相邻两帧嘴型张开→闭合 |
 | R5 | 道具 | 麦克风 / 吉他 / 茶杯 | hold/use/put-away 可见且不脱手 | ❌ FAIL（已知限制） | 仅 HUD 文本，无 GLB 道具；与 v6.1 计划一致 |
-| R6 | 灯光 | dialogue warm / dance cool | 染色覆盖舞台且不压死角色 | ❌ FAIL | dialogue 背景始终冷蓝（#1b2036），warm 0.18 soft-light 不可见；dance 冷色正常 |
+| R6 | 灯光 | dialogue warm / dance cool | 染色覆盖舞台且不压死角色 | ✅ PASS（修复后） | warm 改 `screen` 后背景呈暖棕；dance 冷蓝正常 |
 | R7 | 性能档 | 全渲染 / 省电档 | 切档不黑屏，发言者仍 live | ✅ PASS | 省电档下发言者 `data-live=true`，其余 false |
 | R8 | 日记重演/删除 | `/journal` | 与 E2E 结果一致，桌面端无白屏 | ✅ PASS | 重演跳 `gen.realcheck.stage`；删除有 toast 与空态 |
 
-**未修复的实测发现**：
+**修复与复测（2026-11-30）**：
 
-1. 加载幕文案错误：模型就绪前显示「没有找到这场戏 / 形象就绪 1/3」（`script-stage-layer.tsx` 用 `stage.script.empty` 兜 `!ready`）。
-2. 舞台页内存峰值约 873MB，Chrome 出现「内存用量高」并丢失过一次标签页；需评估三席 VRM + 软件渲染预算。
-3. skit/dance/song 出现「2–5 个动作降级」，需核对缺失动作清单。
-4. 角色模型服装缺失（冉卡露丽仅 T 恤短裤、菲比材质缺失），属资产完整性问题。
+| 项 | 修复 | 复测证据 |
+|---|---|---|
+| 加载幕文案 | `script-stage-layer.tsx` 在模型就绪前统一显示「正在准备演出…」 | 不再出现「没有找到这场戏」 |
+| warm 灯光 | `STAGE_LIGHTING_STYLES` 增加 `blendMode`，warm/spot 改 `screen` | dialogue 背景由冷蓝变为暖棕；单测锁定 warm=screen |
+| 走位穿模 | 开场按 `scene.stage.positions` 米制落位；`near` 保持 0.3 间距；落点与他人重叠时自动避让 | dialogue 第 5 句、skit 第 7/10 句截图三席分离；`script-position.test.ts` 7 条用例 |
+| 舞台内存 | 全 VRM 舞台不再创建空的 Live2D 全屏 PIXI/WebGL 画布 | canvas 3→2，JS heap 307→273MB；30s 与刷新后无增长 |
+| dev 长路由 | 舞台 E2E 预热 `/chat`，`stage-v19` 退出等待放宽到 120s | 11 条 E2E 全绿（5 M5 + 6 既有舞台） |
+
+**仍未处理（留 v6.1）**：
+
+1. 3D 道具层：麦克风/桌子/茶杯只有状态提示，无 GLB 渲染。
+2. skit/dance/song 出现「2–5 个动作降级」，需核对缺失动作清单。
+3. 角色模型服装缺失（冉卡露丽仅 T 恤短裤、菲比材质缺失），属资产完整性问题。
+4. dev 软件渲染下会触发「持续卡顿，已自动切换省电档」；打包态需复核。
 
 ## 9. 资产管线
 

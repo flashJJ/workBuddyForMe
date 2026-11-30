@@ -50,7 +50,7 @@ export function ScriptStageLayer(props: {
         style={{
           backgroundColor: style.color,
           opacity: style.opacity,
-          mixBlendMode: 'soft-light',
+          mixBlendMode: style.blendMode,
         }}
       />
       <div
@@ -77,7 +77,7 @@ export function ScriptStageLayer(props: {
 
       {(loading || (player.scene && !player.ready)) && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-black/70 text-white">
-          <p className="text-sm">{loading ? t('stage.script.loading') : t('stage.script.empty')}</p>
+          <p className="text-sm">{t('stage.script.loading')}</p>
           {!loading && player.readyTotal > 0 && (
             <p className="text-xs text-white/60">
               {t('stage.script.loadingCount', {

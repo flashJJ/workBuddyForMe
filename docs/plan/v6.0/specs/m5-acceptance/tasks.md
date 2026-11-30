@@ -37,11 +37,19 @@
 
 ## 真机采样（2026-11-30）
 
-- [x] R1–R8 实机跑完：PASS 5 / FAIL 3（明细见 `04-milestones-and-tests.md` §8.2）
-- [ ] F1 加载幕在模型就绪前误显示「没有找到这场戏」
-- [ ] F2 dialogue warm 灯光在深色背景下不可见
-- [ ] F3 dialogue/skit 走位与 close 镜头穿模
+- [x] R1–R8 实机跑完；修复后复测 PASS 7 / FAIL 1（R5 为 v6.1 限制，明细见 `04-milestones-and-tests.md` §8.2）
+- [x] F1 加载幕在模型就绪前统一显示「正在准备演出…」
+- [x] F2 warm/spot 灯光改 `screen`，深色背景可见
+- [x] F3 开场按 `scene.stage.positions` 落位 + `near` 最小间距 0.3 + 落点避让
 - [ ] F4 3D 道具层（v6.1）
-- [ ] F5 舞台页内存峰值约 873MB，曾导致标签页丢失
+- [x] F5 排查舞台内存：JS heap 307→273MB（移除全 VRM 舞台的空 Live2D 画布），无持续增长；打包态纹理内存待复核
 - [ ] F6 skit/dance/song 动作降级 2–5 个，需核对缺失动作
 - [ ] F7 角色模型服装/材质缺失
+
+## 真机修复验证
+
+- [x] `script-position.test.ts`：7 条（落位/间距/避让/slot/绝对坐标）
+- [x] `lighting.test.ts`：warm 必须 `screen`
+- [x] `pnpm check`
+- [x] `pnpm test:unit`
+- [x] E2E 11 passed：`pet-journal-v60` 2 + `stage-script-v60` 3 + `stage-v19` 6
