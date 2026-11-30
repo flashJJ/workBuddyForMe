@@ -187,7 +187,8 @@ export function useStageScript(args: {
           });
         }
         if (cue.kind === 'camera') {
-          applyCameraCue(cue.preset, cue.target ?? null);
+          // v6.2 M1：镜头目标按槽位记录，舞台据此只给目标席特写
+          applyCameraCue(cue.preset, cue.target ? actorSlot(cast, cue.target) : null);
           if (cue.target) {
             controller.applyDirection({ t: 'focus', slot: actorSlot(cast, cue.target) });
           }
