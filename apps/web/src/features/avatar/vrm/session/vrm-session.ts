@@ -15,6 +15,7 @@ import { createCanvasFit } from '../vrm-fit';
 import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '../vrm-debug';
 import { VrmController } from '../vrm-controller';
 import type { PropRegistry } from '../props/prop-manifest';
+import { capVrmTextures } from '../vrm-texture-budget';
 import { releaseVrmModel } from './release-model';
 
 export interface VrmSessionRuntime {
@@ -225,6 +226,9 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       VRMUtils.removeUnnecessaryJoints(gltf.scene);
       VRMUtils.rotateVRM0(vrm);
       vrm.scene.traverse((o) => { o.frustumCulled = false; });
+      // v6.1 L4：首次上传 GPU 前降载贴图（dev 打印张数与估算显存）
+      const budget = capVrmTextures(vrm);
+      if (process.env.NODE_ENV !== 'production' && budget.capped > 0) console.info(`[VrmSession] 贴图降载 ${budget.capped}/${budget.total} 张，显存 ${budget.beforeMB}→${budget.afterMB}MB`);
 
       const [poolEntries, rotation] = await Promise.all([
         loadMotionPool(loader, vrm, { builtinOnly: deps.getRuntime().builtinIdleOnly }),
