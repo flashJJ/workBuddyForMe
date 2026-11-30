@@ -10,6 +10,7 @@ import type {
   CameraRigView,
   StageCastMember,
   StageExpressionIntensity,
+  StageLightingRig,
   StageSlot,
   StageSlotPlacement,
 } from '@wbfm/shared/schemas';
@@ -31,6 +32,8 @@ interface StageActorProps {
   stageFacing?: number;
   /** v6.2 M1：剧本镜头 rig（仅 VRM 生效；Live2D 忽略） */
   cameraRig?: CameraRigView | null;
+  /** v6.2 M2：剧本灯光 rig（仅 VRM 生效；Live2D 忽略） */
+  lightingRig?: StageLightingRig | null;
   actionLabelKey?: string;
   speaking: boolean;
   showNameplate: boolean;
@@ -234,6 +237,7 @@ export function StageActor(props: StageActorProps) {
           expressionIntensity={props.expressionIntensity}
           stageFacing={props.stageFacing}
           cameraRig={props.cameraRig}
+          lightingRig={props.lightingRig}
           getLevel={props.getLevel}
           speaking={props.speaking}
           controllerRef={controllerRef}

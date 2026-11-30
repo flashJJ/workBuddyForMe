@@ -6,6 +6,7 @@ import {
   DEFAULT_MOTION_MOOD,
   type CameraRigView,
   type MotionMood,
+  type StageLightingRig,
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { ExpressionTag } from '../expression/expression-parser';
@@ -46,6 +47,8 @@ export interface VrmCanvasProps {
   petSize?: 'sm' | 'md' | 'lg';
   /** v6.2 M1：舞台运镜 rig（脚本模式下发；变化时重新取景） */
   cameraRig?: CameraRigView | null;
+  /** v6.2 M2：场景灯光 rig（脚本模式下发；变化时只改灯，不重建场景） */
+  lightingRig?: StageLightingRig | null;
   /** v3.0 P4：Q 版比例（仅 VRM；切换后自动重新取景） */
   chibi?: boolean;
   /** v3.0 M4：stage 只用内置待机，避免导入动作在展示面轮播 */
@@ -84,6 +87,7 @@ export function VrmCanvas({
   faceAway = false,
   petSize,
   cameraRig = null,
+  lightingRig = null,
   chibi = false,
   motionProfile = 'default',
   onModelRect,
@@ -103,6 +107,7 @@ export function VrmCanvas({
   const sessionRef = React.useRef<VrmSession | null>(null);
   const petSizeRef = React.useRef<'sm' | 'md' | 'lg'>(petSize ?? 'md');
   const cameraRigRef = React.useRef<CameraRigView | null>(cameraRig);
+  const lightingRigRef = React.useRef<StageLightingRig | null>(lightingRig);
   const petModeRef = React.useRef(petSize !== undefined);
   const chibiRef = React.useRef(chibi);
   const builtinIdleRef = React.useRef(motionProfile === 'stage');
@@ -159,6 +164,11 @@ export function VrmCanvas({
     cameraRigRef.current = cameraRig ?? null;
     sessionRef.current?.refit();
   }, [cameraRig]);
+  // v6.2 M2：灯光 rig 只更新场景灯，不触发取景
+  React.useEffect(() => {
+    lightingRigRef.current = lightingRig ?? null;
+    sessionRef.current?.setLightingRig(lightingRig ?? null);
+  }, [lightingRig]);
   // Q 版：改写骨架缩放后重取景；脚底贴地由 session 的 onFit 统一修正
   React.useEffect(() => {
     chibiRef.current = chibi;
@@ -225,6 +235,8 @@ export function VrmCanvas({
       onFrame: (dtMs) => onFrameRef.current?.(dtMs),
     });
     sessionRef.current = session;
+    // 会话首次创建时把当前灯光 rig 补上（effect 只在 prop 变化时跑）
+    session.setLightingRig(lightingRigRef.current);
     // 尺寸同步（renderer/canvas/camera.aspect）+ 首帧取景；只 refit 会让 canvas 停在默认 300×150
     const observer = new ResizeObserver(() => session.resize());
     observer.observe(host);
