@@ -91,11 +91,11 @@ export const HANDS_ON_HIPS: ArmPair = {
   },
 };
 
-/** 托腮（仅右手）：前臂上折，掌心托住下巴 */
+/** 托腮（仅右手）：前臂上折，掌心朝向面部 */
 export const CHIN_REST_RIGHT: ArmIntent = {
   upper: [-0.12, -0.95, 0.2],
   lower: [0.18, 0.92, 0.4],
-  palm: [0.3, 0.7, 0.3],
+  palm: [0.2, 0.15, -0.95],
 };
 
 /** 持杯（仅右手）：手抬到髋前，掌心朝前，杯身落在掌前 */
@@ -105,11 +105,11 @@ export const PROP_HOLD_RIGHT: ArmIntent = {
   palm: [0, 0, 1],
 };
 
-/** 打哈欠（仅右手）：手背掩口，掌心朝向自己 */
+/** 打哈欠（仅右手）：手背掩口，掌心朝向面部 */
 export const YAWN_RIGHT: ArmIntent = {
   upper: [-0.1, -0.9, 0.28],
   lower: [0.12, 0.9, 0.35],
-  palm: [0.2, 0.8, 0.35],
+  palm: [0.15, 0.1, -0.95],
 };
 
 /** 拥抱：双手环到胸前，掌心相对 */
@@ -167,11 +167,11 @@ export const EAT_HOLD: ArmPair = {
   },
 };
 
-/** 干饭送口（仅右手）：前臂抬到嘴边，掌心向上托食物 */
+/** 干饭送口（仅右手）：前臂抬到嘴边，掌心朝向面部 */
 export const EAT_BITE_RIGHT: ArmIntent = {
   upper: [-0.25, -0.85, 0.3],
   lower: [0.12, 0.82, 0.5],
-  palm: [0.2, 0.8, 0.4],
+  palm: [0.1, 0.2, -0.97],
 };
 
 /** 生气叉腰：双手扶髋，大臂比普通叉腰略外张 */

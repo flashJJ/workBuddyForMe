@@ -5,6 +5,7 @@ import type { NormalizedBoneRef } from '../../../pose/bones';
 import { VrmAnimationRuntime } from '../../adapters/vrm';
 import { POSE_ARM_INTENTS } from '../../arms/pose-intents';
 import { applyMotionArmIntent } from '../../arms/motion-intent';
+import { validateArmIntent, validateArmIntents } from '../../arms/validate';
 import { PoseLibrary } from '../../pose';
 import { NORM_BONE_NAMES } from '../../mask';
 
@@ -258,5 +259,21 @@ describe('单端意图接管与降级', () => {
       poses,
     );
     expect(degraded).toBe('pose.test-arms');
+  });
+});
+
+describe('手臂意图组合校验', () => {
+  it('整张意图表通过肘屈曲与掌心退化校验', () => {
+    expect(validateArmIntents(POSE_ARM_INTENTS)).toEqual([]);
+  });
+
+  it('反向肘与掌心平行会被拦截', () => {
+    const issues = validateArmIntent('pose.test', 'left', {
+      upper: [0, -1, 0],
+      lower: [0, 1, 0],
+      palm: [0, 1, 0],
+    });
+    expect(issues.map((issue) => issue.kind)).toContain('elbow');
+    expect(issues.map((issue) => issue.kind)).toContain('palm');
   });
 });
