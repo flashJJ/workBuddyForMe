@@ -10,6 +10,7 @@ import {
 import { isScheduledAgentTask } from '@wbfm/shared/schemas';
 import type { ServiceContainer } from './container';
 import { startScheduledAgentTask } from './scheduled-agent';
+import { ensurePetScriptServerTick, resetPetScriptServerTickForTest } from '@/features/avatar/script/generation';
 
 /**
  * v2.13 M4：服务端常驻调度（10s，单进程单例）。
@@ -178,6 +179,8 @@ export function ensureServerScheduler(services: ServiceContainer): void {
   }, INTERVAL_MS);
   (timer as { unref?: () => void }).unref?.();
   holder[HOLDER_KEY] = timer;
+  // v6.0 M5：每日剧场心跳（桌宠关闭也能按期生成；未开启/未到期/勿扰时零副作用）
+  ensurePetScriptServerTick(() => services);
   ensureMemoryEventRollup(services, holder);
   ensureMemoryConsolidate(services, holder);
   ensureMemoryWorkspaceDream(services, holder);
@@ -201,6 +204,8 @@ export function ensureServerScheduler(services: ServiceContainer): void {
  * 重建后 getServices 会重新注册。
  */
 export function stopServerScheduler(): void {
+  // v6.0 M5：剧场心跳闭包旧库，重建前同样要停
+  resetPetScriptServerTickForTest();
   const holder = globalThis as SchedulerHolder;
   for (const key of [
     HOLDER_KEY,
