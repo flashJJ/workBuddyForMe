@@ -22,6 +22,11 @@ export const enStage = {
     line: 'Line {index}/{total}',
     prop: 'Prop · {prop}',
     degraded: '{count} actions degraded',
+    degradedReason: {
+      motion: 'not in the stage motion allowlist',
+      behavior: 'not allowed (only bow can play)',
+      pose: 'no stage mapping',
+    },
     noScene: 'The script is missing or was deleted',
     propActions: {
       hold: 'hold',

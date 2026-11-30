@@ -9,6 +9,17 @@ import type { Cue, ScriptGesture } from '@wbfm/shared/schemas';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { STAGE_SAFE_BEHAVIORS, STAGE_SAFE_MOTIONS } from '../theater/stage-motion-adapter';
 
+/** 被舞台拒绝的 cue 类型（降级清单按它分组） */
+export type DegradedCueKind = 'motion' | 'behavior' | 'pose';
+
+export interface StageDegradedCue {
+  kind: DegradedCueKind;
+  /** 被拒绝的 motion/behavior/pose id */
+  id: string;
+  /** 同一 id 在整场出现次数（去重后展示） */
+  count: number;
+}
+
 /** M5 演出动作：上半身为主，需真机验收后再收紧/放宽 */
 export const SCRIPT_STAGE_MOTIONS: readonly string[] = [
   ...STAGE_SAFE_MOTIONS,
@@ -26,8 +37,10 @@ export const SCRIPT_STAGE_MOTIONS: readonly string[] = [
   'motion.nod-slow',
   'motion.head-tilt-curious',
   'motion.wave-left',
-  // v6.1：song 模板的高频动作；已登记手臂意图与 golden，放行后降级数归零
+  // v6.1：song 高频动作 + dance 序列动作；均已登记手臂意图/执行器
   'motion.shy',
+  'motion.stomp',
+  'motion.side-stretch',
 ];
 
 const GESTURE_MOTION: Readonly<Record<ScriptGesture, string>> = {
@@ -41,13 +54,15 @@ export interface ScriptMotionResolution {
   cue: StageMotionCue | null;
   /** 非空表示该动作未上台，计入降级 */
   degraded: string | null;
+  /** 降级 cue 的类型；degraded 非空时必定有值 */
+  degradedKind: DegradedCueKind | null;
 }
 
 function motionResolution(id: string, fadeMs?: number): ScriptMotionResolution {
   if (SCRIPT_STAGE_MOTIONS.includes(id)) {
-    return { cue: { kind: 'motion', id, fadeMs: fadeMs ?? 160 }, degraded: null };
+    return { cue: { kind: 'motion', id, fadeMs: fadeMs ?? 160 }, degraded: null, degradedKind: null };
   }
-  return { cue: null, degraded: id };
+  return { cue: null, degraded: id, degradedKind: 'motion' };
 }
 
 /** 身体 cue → 舞台动作；pose 没有直接对应，返回降级 */
@@ -59,13 +74,30 @@ export function resolveScriptMotion(cue: Cue): ScriptMotionResolution {
       return motionResolution(cue.motion, cue.fadeMs);
     case 'behavior':
       return STAGE_SAFE_BEHAVIORS.includes(cue.behavior)
-        ? { cue: { kind: 'behavior', id: cue.behavior }, degraded: null }
-        : { cue: null, degraded: cue.behavior };
+        ? { cue: { kind: 'behavior', id: cue.behavior }, degraded: null, degradedKind: null }
+        : { cue: null, degraded: cue.behavior, degradedKind: 'behavior' };
     case 'pose':
-      return { cue: null, degraded: cue.preset };
+      return { cue: null, degraded: cue.preset, degradedKind: 'pose' };
     default:
-      return { cue: null, degraded: null };
+      return { cue: null, degraded: null, degradedKind: null };
   }
+}
+
+/**
+ * 降级清单累加：同 kind + id 只保留一条并计数，保持出现顺序。
+ * 返回新数组，便于 React 状态更新；无变化时返回原数组引用。
+ */
+export function mergeDegradedCue(
+  list: readonly StageDegradedCue[],
+  kind: DegradedCueKind,
+  id: string,
+): readonly StageDegradedCue[] {
+  const index = list.findIndex((item) => item.kind === kind && item.id === id);
+  if (index < 0) return [...list, { kind, id, count: 1 }];
+  const next = list.slice();
+  const current = next[index]!;
+  next[index] = { ...current, count: current.count + 1 };
+  return next;
 }
 
 /** 台词 cue 的文本来源：speak.text 优先，其次按台词池取一条 */

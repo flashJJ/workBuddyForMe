@@ -149,6 +149,7 @@ const CASES: AuditCase[] = [
   { name: '左手挥手-外', motion: 'motion.wave-left', ms: 650, pose: 'pose.wave-left-out', checks: [aboveShoulder('left', 0.2), belowHips('right', 0.05)] },
   { name: '左手挥手-内', motion: 'motion.wave-left', ms: 850, pose: 'pose.wave-left-in', checks: [aboveShoulder('left', 0.2), belowHips('right', 0.05)] },
   { name: '伸懒腰', motion: 'motion.stretch-up', ms: 1500, pose: 'pose.stance-stretch-up', checks: [aboveHead('left'), aboveHead('right')] },
+  { name: '侧伸展', motion: 'motion.side-stretch', ms: 1200, pose: 'pose.side-stretch', checks: [aboveHead('left'), belowHips('right', 0.05), flexion('left', 0, 45), flexion('right', 0, 45)] },
 ];
 
 function runCase(rig: ModelRig, testCase: AuditCase): { metrics: Metrics; issues: string[] } {

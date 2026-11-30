@@ -3,10 +3,18 @@
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { STAGE_LIGHTING_STYLES } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import type { DegradedCueKind } from './script-motion';
 import type { StageScriptPlayer } from './use-stage-script';
 
 const BTN =
   'rounded-md border border-white/15 bg-white/10 px-2 py-1 text-[11px] text-white/90 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40';
+
+/** 降级原因文案：与 cue 类型一一对应 */
+const DEGRADED_REASON: Readonly<Record<DegradedCueKind, MessageKey>> = {
+  motion: 'stage.script.degradedReason.motion',
+  behavior: 'stage.script.degradedReason.behavior',
+  pose: 'stage.script.degradedReason.pose',
+};
 
 const PROP_ACTION_KEYS: Readonly<Record<string, MessageKey>> = {
   hold: 'stage.script.propActions.hold',
@@ -71,7 +79,21 @@ export function ScriptStageLayer(props: {
           </p>
         )}
         {player.degraded > 0 && (
-          <p className="text-amber-200/80">{t('stage.script.degraded', { count: player.degraded })}</p>
+          <div className="text-amber-200/80">
+            <p>{t('stage.script.degraded', { count: player.degraded })}</p>
+            <ul className="mt-0.5 space-y-0.5">
+              {player.degradedCues.map((item) => (
+                <li
+                  key={`${item.kind}:${item.id}`}
+                  data-testid="stage-script-degraded-item"
+                  className="text-[10px] text-amber-200/70"
+                >
+                  {item.id}
+                  {item.count > 1 ? ` ×${item.count}` : ''} · {t(DEGRADED_REASON[item.kind])}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
 
