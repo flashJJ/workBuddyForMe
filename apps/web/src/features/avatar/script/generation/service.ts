@@ -260,6 +260,7 @@ export function createPetScriptGenerator(deps: PetScriptGeneratorDeps): PetScrip
             trigger,
             source: input.source ?? 'manual',
             at: now().getTime(),
+            scene,
           },
         );
         deps.journalStore.save(journal);

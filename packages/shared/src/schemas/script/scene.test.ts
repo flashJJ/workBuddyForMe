@@ -140,6 +140,45 @@ describe('sceneSchema（Scene / Beat 契约）', () => {
     ).toBe(false);
   });
 
+  it('v6.0 M5：actor 必须属于 cast；未声明 cast 时拒绝 actor', () => {
+    const ok = sceneSchema.parse({
+      id: 'show.actor',
+      schemaVersion: SCRIPT_SCHEMA_VERSION,
+      showType: 'dialogue',
+      cast: ['actor:ranka', 'actor:feibi'],
+      beats: [
+        { at: 0, cue: { kind: 'line', pool: 'ambient', actor: 'actor:ranka' } },
+        {
+          at: 100,
+          cue: {
+            kind: 'sequence',
+            actor: 'actor:feibi',
+            steps: [{ at: 0, gesture: 'nod' }],
+            totalMs: 800,
+          },
+        },
+      ],
+    });
+    expect(ok.beats[0]?.cue).toMatchObject({ actor: 'actor:ranka' });
+
+    const missing = sceneSchema.safeParse({
+      id: 'show.actor-missing',
+      schemaVersion: SCRIPT_SCHEMA_VERSION,
+      showType: 'dialogue',
+      cast: ['actor:ranka'],
+      beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient', actor: 'actor:feibi' } }],
+    });
+    expect(missing.success).toBe(false);
+
+    const noCast = sceneSchema.safeParse({
+      id: 'show.actor-no-cast',
+      schemaVersion: SCRIPT_SCHEMA_VERSION,
+      showType: 'dialogue',
+      beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient', actor: 'actor:ranka' } }],
+    });
+    expect(noCast.success).toBe(false);
+  });
+
   it('schemaVersion 不能超过当前版本', () => {
     expect(
       sceneSchema.safeParse({

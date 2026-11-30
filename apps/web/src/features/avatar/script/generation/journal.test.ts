@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { PET_SCRIPT_JOURNAL_MAX_RETENTION_DAYS } from '@wbfm/shared/schemas';
 import {
+  PET_SCRIPT_JOURNAL_MAX_RETENTION_DAYS,
+  type Scene,
+} from '@wbfm/shared/schemas';
+import {
+  deleteJournalItem,
   journalDay,
+  journalScene,
   PET_SCRIPT_JOURNAL_KEY,
   recordGenerated,
   recordPlayed,
@@ -13,6 +18,17 @@ import { localDateKey } from './state';
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date(2026, 10, 13, 12, 0).getTime();
 
+function sceneOf(id: string): Scene {
+  return {
+    id,
+    triggers: [],
+    priority: 2,
+    cooldownMs: 0,
+    interrupt: 'all',
+    beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient' } }],
+  };
+}
+
 function generated(sceneId: string, at: number) {
   return {
     sceneId,
@@ -21,6 +37,7 @@ function generated(sceneId: string, at: number) {
     trigger: 'context::workStreak',
     source: 'auto' as const,
     at,
+    scene: sceneOf(sceneId),
   };
 }
 
@@ -70,6 +87,19 @@ describe('剧情日记', () => {
     expect(day).toMatchObject({ generated: 1, played: 1 });
     const before = journalDay(state, localDateKey(new Date(NOW - DAY)));
     expect(before).toMatchObject({ generated: 1, played: 0 });
+  });
+
+  it('v6.0 M5：保存完整剧本供重演，列表视图剥离剧本', () => {
+    let state = resolveJournal(null);
+    state = recordGenerated(state, generated('gen.replay', NOW), NOW);
+    expect(journalScene(state, 'gen.replay')?.id).toBe('gen.replay');
+    expect(journalScene(state, 'gen.missing')).toBeNull();
+    expect(journalDay(state, localDateKey(new Date(NOW))).items[0]?.scene).toBeUndefined();
+
+    const removed = deleteJournalItem(state, 'gen.replay');
+    expect(removed.items).toEqual([]);
+    expect(journalScene(removed, 'gen.replay')).toBeNull();
+    expect(deleteJournalItem(state, 'gen.missing')).toBe(state);
   });
 
   it('默认永久保留；设置天数后立即裁剪更早记录', () => {

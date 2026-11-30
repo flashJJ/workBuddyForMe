@@ -30,6 +30,8 @@ export {
   type ScriptCueContext,
   type ScriptDirectorHandle,
 } from './script/use-script-director';
+export { ScriptDirector, type CueLogEntry, type CueSink } from './script/director';
+export { SHOW_TEMPLATE_SAMPLES } from './script/scenes/templates';
 export { useGeneratedScripts, type GeneratedScriptsState } from './script/generation/client';
 export { useSceneContent } from './script/content/use-scene-content';
 export { usePropContent } from './vrm/props/use-prop-content';

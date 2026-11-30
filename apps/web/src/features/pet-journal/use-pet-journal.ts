@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import type { PetScriptJournalDay } from '@wbfm/shared/schemas';
-import { apiGet } from '@/lib/api/client';
+import { apiDelete, apiGet } from '@/lib/api/client';
 
 /** P8.6：按日期拉取剧情日记（date 为本地 YYYY-MM-DD） */
 export function usePetJournal(date: string) {
@@ -22,9 +22,17 @@ export function usePetJournal(date: string) {
     }
   }, [date]);
 
+  const remove = React.useCallback(
+    async (sceneId: string) => {
+      await apiDelete(`/api/pet/script/journal?sceneId=${encodeURIComponent(sceneId)}`);
+      await load();
+    },
+    [load],
+  );
+
   React.useEffect(() => {
     void load();
   }, [load]);
 
-  return { data, loading, error, reload: load };
+  return { data, loading, error, reload: load, remove };
 }

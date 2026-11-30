@@ -87,13 +87,19 @@ export function lineCue(
   index: number,
   pool: PetLinePoolId,
   ms: number,
+  actor?: string,
 ): Cue {
   const lines = params.lines ?? [];
   if (lines.length > 0) {
     const text = lines[index % lines.length]!.trim();
-    return { kind: 'speak', text, tts: true };
+    return { kind: 'speak', text, tts: true, ...(actor ? { actor } : {}) };
   }
-  return { kind: 'line', pool: params.linePool ?? pool, ms: clampInt(ms, 0, 60_000) };
+  return {
+    kind: 'line',
+    pool: params.linePool ?? pool,
+    ms: clampInt(ms, 0, 60_000),
+    ...(actor ? { actor } : {}),
+  };
 }
 
 /** 场景骨架：v2 + 舞台站位；具体 beats 由模板填充 */

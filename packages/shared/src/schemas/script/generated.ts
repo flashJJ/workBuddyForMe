@@ -129,40 +129,6 @@ export interface PetScriptGenerationView {
   sceneMeta: Record<string, PetScriptSceneMeta>;
 }
 
-/** P8.5/P8.6：每日自动生成次数限制（设置页可配置，0 = 不生成） */
-export const PET_SCRIPT_SCHEDULE_LIMITS = {
-  defaultPerDay: 5,
-  minPerDay: 0,
-  maxPerDay: 24,
-} as const;
-
-/** P8.5：每日自动生成摘要（默认关闭） */
-export interface PetScriptScheduleSummary {
-  enabled: boolean;
-  /** 每日计划次数（默认 5，可在设置页配置 0–24） */
-  perDay: number;
-  /** 今日已自动生成次数 */
-  runsToday: number;
-}
-
-export interface PetScriptStatusView extends PetScriptGenerationView {
-  schedule: PetScriptScheduleSummary;
-}
-
-export type PetScriptTickReason =
-  | 'ok'
-  | 'disabled'
-  | 'quiet-hours'
-  | 'not-due'
-  | PetScriptGenerationReason;
-
-/** POST /api/pet/script/tick：客户端心跳触发一次「到期检查」 */
-export interface PetScriptTickResult extends PetScriptStatusView {
-  triggered: boolean;
-  reason: PetScriptTickReason;
-  issues: string[];
-}
-
 /** P8.6：剧情日记保留天数候选（null = 永久保留，默认） */
 export const PET_SCRIPT_JOURNAL_RETENTION_OPTIONS = [7, 30, 90, 365] as const;
 export const PET_SCRIPT_JOURNAL_MAX_RETENTION_DAYS = 3650;
@@ -200,6 +166,10 @@ export interface PetScriptJournalItem {
   playedAt: number | null;
   /** 播放次数（同一场重播累加） */
   playCount: number;
+  /** v6.0 M5：完整剧本快照，供剧场日记重演；列表接口会剥离该字段 */
+  scene?: Scene;
+  /** 列表视图标记：是否保存了可重演剧本 */
+  replayable?: boolean;
 }
 
 /** GET /api/pet/script/journal：某一天的回顾视图 */
@@ -213,21 +183,6 @@ export interface PetScriptJournalDay {
   /** 当天生成且已播放过的场次 */
   played: number;
 }
-
-export const petScriptScheduleRequestSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-    perDay: z
-      .number()
-      .int()
-      .min(PET_SCRIPT_SCHEDULE_LIMITS.minPerDay)
-      .max(PET_SCRIPT_SCHEDULE_LIMITS.maxPerDay)
-      .optional(),
-  })
-  .refine((value) => value.enabled !== undefined || value.perDay !== undefined, {
-    message: 'enabled 与 perDay 至少提供一项',
-  });
-export type PetScriptScheduleRequest = z.infer<typeof petScriptScheduleRequestSchema>;
 
 /** P8.8：主动播放预算（空闲触发、每日场次上限、勿扰与去重） */
 export const PET_SCRIPT_PLAYBACK_LIMITS = {

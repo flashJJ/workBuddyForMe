@@ -5,7 +5,7 @@ import { apiGet } from '@/lib/api/client';
 import { renderWithProviders } from '@/test/render';
 import { PetJournalPage } from './pet-journal-page';
 
-vi.mock('@/lib/api/client', () => ({ apiGet: vi.fn() }));
+vi.mock('@/lib/api/client', () => ({ apiGet: vi.fn(), apiDelete: vi.fn() }));
 
 const mockedGet = vi.mocked(apiGet);
 

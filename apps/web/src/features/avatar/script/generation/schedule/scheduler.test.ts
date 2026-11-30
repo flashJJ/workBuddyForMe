@@ -72,8 +72,8 @@ function setup(
 }
 
 describe('定时入口调度器（P8.5）', () => {
-  it('默认关闭：tick 不调用生成器', async () => {
-    const { scheduler, calls } = setup();
+  it('显式关闭：tick 不调用生成器', async () => {
+    const { scheduler, calls } = setup({ initial: { enabled: false } });
     const result = await scheduler.tick();
     expect(result.triggered).toBe(false);
     expect(result.reason).toBe('disabled');
@@ -82,7 +82,10 @@ describe('定时入口调度器（P8.5）', () => {
 
   it('首次 tick 立即生成；满 30 分钟后才再次生成', async () => {
     let clock = at(10);
-    const { scheduler, calls } = setup({ initial: { enabled: true }, now: () => clock });
+    const { scheduler, calls } = setup({
+      initial: { enabled: true, windowHour: 0 },
+      now: () => clock,
+    });
 
     expect((await scheduler.tick()).triggered).toBe(true);
     expect(calls()).toBe(1);
@@ -96,8 +99,22 @@ describe('定时入口调度器（P8.5）', () => {
     expect(calls()).toBe(2);
   });
 
+  it('未到生成窗口时不出演；窗口后恢复到期', async () => {
+    let clock = at(19, 59);
+    const { scheduler, calls } = setup({
+      initial: { enabled: true, windowHour: 20 },
+      now: () => clock,
+    });
+    expect((await scheduler.tick()).reason).toBe('not-due');
+    expect(calls()).toBe(0);
+
+    clock = at(20);
+    expect((await scheduler.tick()).triggered).toBe(true);
+    expect(calls()).toBe(1);
+  });
+
   it('到期：生成一次并记运行时间；间隔内再次 tick 不再生成', async () => {
-    const { scheduler, store, calls } = setup({ initial: { enabled: true } });
+    const { scheduler, store, calls } = setup({ initial: { enabled: true, windowHour: 0 } });
     const first = await scheduler.tick();
     expect(first.triggered).toBe(true);
     expect(first.reason).toBe('ok');
@@ -113,7 +130,7 @@ describe('定时入口调度器（P8.5）', () => {
 
   it('生成失败也消费一次运行，返回失败原因', async () => {
     const { scheduler, calls } = setup({
-      initial: { enabled: true },
+      initial: { enabled: true, windowHour: 0 },
       generated: okResult({ ok: false, reason: 'invalid', issues: ['重复'], fallback: true }),
     });
     const result = await scheduler.tick();
@@ -124,10 +141,10 @@ describe('定时入口调度器（P8.5）', () => {
     expect(calls()).toBe(1);
   });
 
-  it('勿扰时段内跳过生成且不消耗次数', async () => {
+  it('勿扰时段内跳过生成且不消耗次数，结束后顺延生成', async () => {
     let clock = at(23, 30);
     const { scheduler, store, calls } = setup({
-      initial: { enabled: true },
+      initial: { enabled: true, windowHour: 0 },
       now: () => clock,
       quietHours: () => ({ enabled: true, startHour: 23, endHour: 6 }),
     });
@@ -145,12 +162,14 @@ describe('定时入口调度器（P8.5）', () => {
     expect((store.state as ScheduleState).runsToday).toBe(1);
   });
 
-  it('开关与每日次数写入持久化状态', () => {
-    const { scheduler, store } = setup();
+  it('开关、每日次数与生成窗口写入持久化状态', () => {
+    const { scheduler, store } = setup({ initial: { enabled: false } });
     expect(scheduler.setEnabled(true)).toMatchObject({ enabled: true });
     expect(store.state).toMatchObject({ enabled: true });
     expect(scheduler.setPerDay(3)).toMatchObject({ perDay: 3 });
     expect(store.state).toMatchObject({ perDay: 3 });
+    expect(scheduler.setWindowHour(21)).toMatchObject({ windowHour: 21 });
+    expect(store.state).toMatchObject({ windowHour: 21 });
     expect(scheduler.setEnabled(false)).toMatchObject({ enabled: false });
   });
 });

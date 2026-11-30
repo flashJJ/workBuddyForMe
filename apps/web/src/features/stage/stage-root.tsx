@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { translateSystemText } from '@/lib/i18n/system-text-runtime';
 import { isVrmAvatarId } from '@wbfm/shared/schemas';
@@ -14,18 +13,20 @@ import { StageLive2dLayer, type StageLive2dActor } from './live2d';
 import { StageBackground } from '@/features/background';
 import { computeActorLayout, meetingPosition, stageFacingYaw } from './stage-layout';
 import { useStageController, type StageMode } from './use-stage-controller';
+import { StageStatusBadges } from './panels/stage-status-badges';
+import { stageLevel } from './panels/stage-level';
+import { useExitStage } from './panels/use-exit-stage';
+import { useStageKeyboard } from './panels/use-stage-keyboard';
+import { resolveActiveLine } from './panels/stage-dialog-state';
+import { ScriptStageLayer, useStageScript, useStageScriptSource } from './script';
 import { useStageRun } from './use-stage-run';
 import { useMeetingStage } from './use-meeting-stage';
 import { useStageSpeech } from './voice/use-stage-speech';
-import { getStageBridge, toggleStageFullscreen } from './stage-bridge';
 import { findTheaterEpisode, localizeTheaterEpisode, theaterActAt, theaterBackdropAt } from './theater/theater-script';
 import { TheaterBackdrop } from './theater/theater-backdrop';
 import { useStageTheater } from './theater/use-stage-theater';
 import { StageTheaterOverlay } from './theater/stage-share-card';
 import { useStageTarget } from './theater/stage-target';
-
-/** 舞台口型：真实语音电平优先，合成失败/未启用时回到控制器正弦口型 */
-const stageLevel = (base: () => number, active: boolean, voiceLevel: () => number) => () => Math.max(base(), active ? voiceLevel() : 0);
 
 /**
  * 舞台根：
@@ -36,10 +37,23 @@ const stageLevel = (base: () => number, active: boolean, voiceLevel: () => numbe
  */
 export function StageRoot() {
   const { t, locale } = useI18n();
-  const router = useRouter();
-  const { runId, meetingId, theater: theaterMode, episodeId } = useStageTarget();
-  const mode: StageMode = theaterMode ? 'theater' : meetingId ? 'meeting' : runId ? 'run' : 'mock';
+  const { runId, meetingId, theater: theaterMode, episodeId, script: scriptMode, sceneId } = useStageTarget();
+  const mode: StageMode = scriptMode
+    ? 'script'
+    : theaterMode
+      ? 'theater'
+      : meetingId
+        ? 'meeting'
+        : runId
+          ? 'run'
+          : 'mock';
   const c = useStageController(mode);
+  const scriptSource = useStageScriptSource(mode === 'script', sceneId);
+  const script = useStageScript({
+    enabled: mode === 'script',
+    scene: scriptSource.scene,
+    controller: c,
+  });
   const episode = React.useMemo(() => localizeTheaterEpisode(findTheaterEpisode(episodeId), locale), [episodeId, locale]);
   const [shareOpen, setShareOpen] = React.useState(false);
   const { say, stop, voice } = useStageSpeech({
@@ -56,40 +70,14 @@ export function StageRoot() {
   });
   useStageRun(runId, c);
   const meeting = useMeetingStage(meetingId, c);
+  const exitStage = useExitStage();
+  useStageKeyboard(c, exitStage);
   const rootRef = React.useRef<HTMLDivElement>(null);
   // 鼠标移动唤醒控制栏（pointermove 足够频繁，无需节流，poke 内部幂等重置计时）
   React.useEffect(() => {
     window.addEventListener('pointermove', c.poke);
     return () => window.removeEventListener('pointermove', c.poke);
   }, [c.poke]);
-  // 键盘快捷键
-  React.useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'h' || event.key === 'H') {
-        // 输入框聚焦时不抢键
-        const tag = (event.target as HTMLElement | null)?.tagName;
-        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-        event.preventDefault();
-        c.toggleUi();
-      } else if (event.key === 'F11') {
-        event.preventDefault();
-        void toggleStageFullscreen();
-      } else if (event.key === 'Escape') {
-        const result = c.handleEsc();
-        if (result === 'exited') exitStage();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.handleEsc, c.toggleUi]);
-
-  const exitStage = React.useCallback(() => {
-    const bridge = getStageBridge();
-    if (bridge) void bridge.close();
-    else router.push('/chat');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router]);
 
   const onRootWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey) {
@@ -97,23 +85,23 @@ export function StageRoot() {
       c.zoomSceneBy(event.deltaY > 0 ? -0.05 : 0.05);
     }
   };
-  // mock：散焦即收台词；run/meeting：最近一句台词挂住（跨等待期不空白）
-  const activeLine =
-    mode === 'mock'
-      ? c.focus && c.speech[c.focus]
-        ? { slot: c.focus, text: c.speech[c.focus]! }
-        : null
-      : c.lastLine;
+  // mock：散焦即收台词；其余模式最近一句挂住（跨等待期不空白）
+  const activeLine = resolveActiveLine(mode, c.focus, c.speech, c.lastLine);
   const dialogSpeaker = activeLine
     ? c.cast.find((m) => m.slot === activeLine.slot)?.displayName ?? ''
     : '';
-  const dialogText = activeLine ? (translateSystemText(activeLine.text) || activeLine.text) : '';
+  const dialogText = activeLine ? translateSystemText(activeLine.text) || activeLine.text : '';
   const showChrome = !c.uiHidden && c.controlsVisible;
 
   // 每个槽位的布局只算一次：共享 Live2D 层与 DOM 命中盒必须使用同一组坐标
   const actorViews = c.cast.map((member, castIndex) => {
     const slot = member.slot;
-    const positionOverride = mode === 'meeting' ? meetingPosition(castIndex, Math.max(c.cast.length, 2)) : null;
+    const positionOverride =
+      mode === 'meeting'
+        ? meetingPosition(castIndex, Math.max(c.cast.length, 2))
+        : mode === 'script'
+          ? (script.positions[slot] ?? null)
+          : null;
     return {
       member,
       slot,
@@ -159,39 +147,15 @@ export function StageRoot() {
         }}
       />
 
-      {/* run 模式接入状态角标（只读信息，非控制件；截图前随 UI 一并隐藏） */}
-      {mode === 'run' && c.runStatus && (
-        <div
-          className="pointer-events-none absolute right-3 top-3 z-40 rounded bg-black/45 px-2 py-0.5 text-[11px] text-white/80"
-          data-testid="stage-run-status"
-          data-state={c.runStatus}
-        >
-          {c.runStatus === 'connecting' ? t('stage.run.reconnecting') : c.runStatus}
-        </div>
-      )}
-      {/* meeting 模式状态角标：状态 + 接龙轮次 */}
-      {mode === 'meeting' && (
-        <div
-          className="pointer-events-none absolute right-3 top-3 z-40 rounded bg-black/45 px-2 py-0.5 text-[11px] text-white/80"
-          data-testid="stage-meeting-status"
-          data-state={meeting.status}
-        >
-          {meeting.status === 'connecting'
-            ? t('stage.run.reconnecting')
-            : meeting.status === 'active'
-              ? t('meeting.room.statusActive')
-              : meeting.status === 'finished'
-                ? t('meeting.room.statusFinished')
-                : t('meeting.room.statusAborted')}
-          {meeting.mode === 'auto' && meeting.status === 'active'
-            ? ` · ${t('meeting.room.autoRound', { used: meeting.autoRounds, max: 8 })}`
-            : ''}
-        </div>
-      )}
+      <StageStatusBadges
+        mode={mode}
+        runStatus={c.runStatus}
+        meeting={mode === 'meeting' ? meeting : null}
+      />
 
       {/* 角色（cast 驱动：mock/run 三槽，meeting 2–4 席均布） */}
       <div className="absolute inset-0 z-10" data-testid="stage-cast">
-        <StageLive2dLayer actors={live2dActors} powerMode={c.powerMode} focus={c.focus} motionCue={mode === 'theater' ? theater.cue : null} motionSlot={mode === 'theater' ? theater.current.slot : null} motionKey={mode === 'theater' ? theater.index : undefined} />
+        <StageLive2dLayer actors={live2dActors} powerMode={c.powerMode} focus={c.focus} motionCue={mode === 'theater' ? theater.cue : mode === 'script' ? (script.motionCues[c.focus ?? 'center'] ?? null) : null} motionSlot={mode === 'theater' ? theater.current.slot : mode === 'script' ? c.focus : null} motionKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[c.focus ?? 'center'] : undefined} />
         {actorViews.map(({ member, slot, live, layout }) => (
           <StageActor
             key={slot}
@@ -206,9 +170,9 @@ export function StageRoot() {
             speaking={slot === c.speakingSlot && Boolean(c.speech[slot])}
             showNameplate={c.payload.showNameplates}
             getLevel={stageLevel(c.levelReader(slot), voice.speaking && slot === c.speakingSlot, voice.getLevel)}
-            motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : null} motionCueKey={mode === 'theater' ? theater.index : undefined}
+            motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : mode === 'script' ? (script.motionCues[slot] ?? null) : null} motionCueKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[slot] : undefined}
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
-            onActorReady={theater.markActorReady} onActorError={theater.markActorReady}
+            onActorReady={mode === 'script' ? script.markActorReady : theater.markActorReady} onActorError={mode === 'script' ? script.markActorReady : theater.markActorReady}
             onPlacementChange={c.patchPlacement}
             onTap={mode === 'mock' ? say : undefined}
             onActorScale={(s, scale) =>
@@ -244,6 +208,16 @@ export function StageRoot() {
         />
       )}
 
+      {mode === 'script' && (
+        <ScriptStageLayer
+          player={script}
+          loading={scriptSource.loading}
+          onToggle={script.toggle}
+          onRestart={script.restart}
+          onExit={exitStage}
+        />
+      )}
+
       {/* 控制栏（空闲淡出） */}
       <div
         className="pointer-events-none absolute inset-0 z-40 transition-opacity duration-300"
@@ -268,7 +242,18 @@ export function StageRoot() {
           }}
           onScreenshot={() => void c.requestScreenshot()}
           onExit={exitStage}
+          onTonight={() => void scriptSource.startTonight()}
           onSwitchMode={(next) => window.location.assign(next === 'theater' ? '/stage?stage=play' : '/stage')}
+          script={
+            mode === 'script'
+              ? {
+                  playing: script.playing,
+                  ended: script.ended,
+                  onToggle: script.toggle,
+                  onRestart: script.restart,
+                }
+              : undefined
+          }
           theater={
             mode === 'theater'
               ? {

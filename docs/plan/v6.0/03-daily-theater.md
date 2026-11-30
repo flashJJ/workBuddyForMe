@@ -6,7 +6,7 @@
 
 - 生成：服务端受限提示词 → fail-closed 校验 → 入队（`generation/service.ts`）；
 - 状态：每日预算、队列、故事线/悬念、主题去重、时事灵感、用户画像（`state.ts` / `story/` / `topics/` / `profile/`）；
-- 调度：默认**关闭**，每小时心跳，默认每天 5 场，间隔 ≥30 分钟，勿扰时段跳过（`schedule.ts`）；
+- 调度：v6.0 M5 起默认开启、每天 2 场、20:00 后进入窗口；服务端每 15 分钟心跳，勿扰顺延（`schedule.ts`）；
 - 播放：只在**桌宠空闲**时 claim 并演出（`use-proactive-playback`）；
 - 结果：写入生成日记（`journal.ts`），但没有面向用户的剧场入口。
 

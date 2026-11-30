@@ -22,3 +22,16 @@ export const POST = defineRoute(async ({ request, services }) => {
   const input = parseBody(playSchema, await readJsonBody(request));
   return jsonOk(createPetScriptServer(services).journal.recordPlay(input.sceneId));
 });
+
+const deleteSchema = z.object({
+  sceneId: z.string().trim().min(1).max(120),
+});
+
+/** DELETE /api/pet/script/journal?sceneId=... — v6.0 M5 删除一条日记（只删记录） */
+export const DELETE = defineRoute(({ request, services }) => {
+  const parsed = deleteSchema.safeParse({
+    sceneId: new URL(request.url).searchParams.get('sceneId') ?? '',
+  });
+  if (!parsed.success) return jsonOk({ ok: false });
+  return jsonOk(createPetScriptServer(services).journal.remove(parsed.data.sceneId));
+});

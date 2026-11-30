@@ -7,4 +7,5 @@ export * from './performance';
 export * from './presets';
 export * from './scene';
 export * from './scene-pack';
+export * from './schedule';
 export * from './show';
