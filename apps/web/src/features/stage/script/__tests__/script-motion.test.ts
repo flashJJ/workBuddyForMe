@@ -22,6 +22,10 @@ describe('v6.0 M5：剧本 cue → 舞台动作', () => {
       kind: 'motion',
       id: 'motion.clap',
     });
+    expect(resolveScriptMotion(cue({ kind: 'motion', motion: 'motion.shy' }))).toMatchObject({
+      cue: { kind: 'motion', id: 'motion.shy' },
+      degraded: null,
+    });
     const unknown = resolveScriptMotion(cue({ kind: 'motion', motion: 'motion.side-stretch' }));
     expect(unknown.cue).toBeNull();
     expect(unknown.degraded).toBe('motion.side-stretch');
