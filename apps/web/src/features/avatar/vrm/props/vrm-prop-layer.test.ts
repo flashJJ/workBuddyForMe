@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
 import { VrmPropLayer, type PropAssetLoader } from './vrm-prop-layer';
+import { PROPS } from './prop-manifest';
 
 /** 最小 VRM 桩：scene 同时作为舞台根节点 */
 function makeVrm(): { vrm: VRM; hand: THREE.Object3D; stage: THREE.Object3D } {
@@ -123,7 +124,7 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     await expect(layer.show('table')).resolves.toBe(true);
     const object = created[0];
     expect(stage.children).toContain(object);
-    expect((object as THREE.Object3D).position.x).toBeCloseTo(0.28);
+    expect((object as THREE.Object3D).position.x).toBeCloseTo(PROPS.table!.position![0]!);
     expect(layer.hold).toBeNull();
 
     expect(layer.hide('table')).toBe(true);
