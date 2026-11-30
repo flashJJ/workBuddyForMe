@@ -13,9 +13,9 @@ import {
   GENERATED_BLOCKED_POSES,
   GENERATED_PROP_ACTIONS,
   GENERATED_SCENE_TRIGGERS,
-} from './constants';
-import { validateScene } from '../validation/validate';
-import type { MotionContent } from '../../animation';
+} from '../constants';
+import { validateScene } from '../../validation/validate';
+import type { MotionContent } from '../../../animation';
 
 /**
  * P8.3：模型输出 → 场景（fail-closed）。

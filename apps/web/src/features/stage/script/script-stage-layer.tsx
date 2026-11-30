@@ -4,7 +4,7 @@ import type { MessageKey } from '@wbfm/shared/i18n';
 import { STAGE_LIGHTING_STYLES } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { DegradedCueKind } from './script-motion';
-import { StageDirectorConsole } from './stage-director-console';
+import { StageDirectorConsole } from './director';
 import type { StageScriptPlayer } from './use-stage-script';
 import { useScriptBgm } from './use-script-bgm';
 

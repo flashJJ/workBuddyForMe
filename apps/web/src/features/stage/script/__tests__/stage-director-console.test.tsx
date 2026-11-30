@@ -2,8 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { StageDirectorConsole } from '../stage-director-console';
-import type { StageDirectorState } from '../use-stage-director';
+import { StageDirectorConsole, type StageDirectorState } from '../director';
 
 function makeDirector(over: Partial<StageDirectorState> = {}): StageDirectorState {
   return {
