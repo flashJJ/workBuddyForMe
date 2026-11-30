@@ -5,6 +5,7 @@ import { STAGE_LIGHTING_STYLES } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { DegradedCueKind } from './script-motion';
 import type { StageScriptPlayer } from './use-stage-script';
+import { useScriptBgm } from './use-script-bgm';
 
 const BTN =
   'rounded-md border border-white/15 bg-white/10 px-2 py-1 text-[11px] text-white/90 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40';
@@ -43,6 +44,13 @@ export function ScriptStageLayer(props: {
 }) {
   const { t } = useI18n();
   const { player, loading } = props;
+  // v6.1 L5：sound cue 驱动 BGM；暂停/未就绪跟随演出状态停声
+  useScriptBgm({
+    enabled: Boolean(player.scene),
+    playing: player.playing,
+    ready: player.ready && !loading,
+    cue: player.soundCue,
+  });
   const style = STAGE_LIGHTING_STYLES[player.lighting];
   const propText = player.propLabel ? player.propLabel.split(':') : null;
   const propAction = propText?.[0] ?? '';
