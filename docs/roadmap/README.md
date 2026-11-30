@@ -25,8 +25,8 @@
 ## 当前状态
 
 - 最新发布：v5.21.0「跨会话检索升级与片段回看」（2026-11-29，合并 v5.14–v5.21；tag 已打并推送 GitHub）。
-- 下一版本：v6.0「表演与剧场」——动作组合、走位与镜头、道具交互、演出类型与每日 AI 剧场；状态为**规划中**，方案见 [docs/plan/v6.0](../plan/v6.0/README.md)，计划分支只推工蜂，版本末再发 GitHub。
-- 当前版本：v5.21「检索升级与集成收口」——FTS5 混合召回、片段预览与消息级回看、关系/备份收口、schema 66；方案见 [docs/plan/v5.21](../plan/v5.21/README.md)，发行说明见 [v5.21.0](./v5.21.0-release-notes.md)，备份 schema 10。
+- 当前版本：v6.1「能登台的角色」——表演引擎、每日 AI 剧场与动作自然度收口；版本号已 bump 至 6.1.0，**封版准备完成，待合并 main 与打 tag**，发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
+- 下一版本：暂无排期；新方向先落 `candidates/` 候选。
 - 上一版：v5.13.0「情绪与关系归她所有」——情绪、关系等级与共同里程碑归属改为每个形象一份；发行说明见 [v5.13.0](./v5.13.0-release-notes.md)。
 - 上一版：v5.12.0「她站在操作者这一层」——自我注入解绑助手记忆、跨助手近况与按需检索、时间/关系口径全局化；发行说明见 [v5.12.0](./v5.12.0-release-notes.md)。
 - 数据库：`LATEST_SCHEMA_VERSION = 66`（v065 消息 FTS、v066 external content + rowid）；旧库首次启动自动迁移并回填索引。
@@ -143,7 +143,8 @@
 | v5.19 | 片段可回到原对话：复用会话深链 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.19/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.19/) 1 篇 | `v5.21.0` |
 | v5.20 | 精确到那段话：消息级深链与高亮 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.20/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.20/) 1 篇 | `v5.21.0` |
 | v5.21 | 集成排查：检索并集、FTS 自愈、预览空态与恢复误报修复 | ✅ 已发布 v5.21.0 | 2026-11-29 | [方案](../plan/v5.21/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.21/) 5 篇 | `v5.21.0` |
-| v6.0 | 表演与剧场：动作段落、走位镜头、道具交互、演出类型与每日 AI 剧场 | 📝 规划中 | — | [方案](../plan/v6.0/README.md) · [盘点](../plan/v6.0/01-capability-audit.md) · [表演模型](../plan/v6.0/02-performance-model.md) · [每日剧场](../plan/v6.0/03-daily-theater.md) · [里程碑](../plan/v6.0/04-milestones-and-tests.md) | — | — | — |
+| v6.0 | 表演与剧场：动作段落、走位镜头、道具交互、演出类型与每日 AI 剧场 | ✅ 随 v6.1.0 发布 | 2026-12-01 | [方案](../plan/v6.0/README.md) · [盘点](../plan/v6.0/01-capability-audit.md) · [表演模型](../plan/v6.0/02-performance-model.md) · [每日剧场](../plan/v6.0/03-daily-theater.md) · [里程碑](../plan/v6.0/04-milestones-and-tests.md) | [v6.1.0](./v6.1.0-release-notes.md) | — | 随 `v6.1.0` |
+| v6.1 | 能登台的角色：动作自然度、3D 道具、BGM、按类型生成、引擎状态卡与资产收口 | 🟡 封版准备完成 | 2026-12-01 | [方案](../plan/v6.1/README.md) · [根因](../plan/v6.1/01-motion-naturalness.md) · [遗留项](../plan/v6.1/02-leftovers.md) | [v6.1.0](./v6.1.0-release-notes.md) | 待补 | 待打 |
 
 ## 已发布记录（按版本倒序）
 
