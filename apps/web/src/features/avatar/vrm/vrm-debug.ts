@@ -56,6 +56,8 @@ export function installVrmDebugProbe(
       holding: Boolean((controller as any)?.mixer?.isHolding),
       clip: (controller as any)?.mixer?.currentClipName ?? null,
       scriptMotion: (controller as any)?.pose?.scriptMotion ?? null,
+      /** v6.1：本帧缺失手臂意图的姿势 id（null = 全部命中意图/执行器） */
+      armIntent: (controller as any)?.pose?.armIntentDebug ?? null,
       props: (controller as any)?.props?.debug ?? null,
       frames: (controller as any)?.frameDebug ?? null,
     }),

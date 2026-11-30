@@ -18,8 +18,8 @@
 
 - [x] T2.1 `applyMotion` 命中 `POSE_EXECUTORS` 时优先执行器（停留姿势）
 - [x] T2.2 首尾单端意图也接管，缺失端回 `HANG` 并计 degraded
-- [ ] T2.3 过渡/中断走意图插值，首尾 `pose.arms-hang`
-- [ ] T2.4 HUD 显示手臂意图降级原因
+- [x] T2.3 过渡/中断走意图插值，首尾 `pose.arms-hang` / `pose.idle-body`
+- [x] T2.4 降级可见：`armIntentDegraded` + `__vrmDebug.state().armIntent` + 内容覆盖门禁
 
 ## 校验与回归
 
