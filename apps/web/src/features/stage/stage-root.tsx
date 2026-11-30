@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { translateSystemText } from '@/lib/i18n/system-text-runtime';
-import { isVrmAvatarId } from '@wbfm/shared/schemas';
+import { cameraRigFor, isVrmAvatarId, type StageSlot } from '@wbfm/shared/schemas';
 import { StageBackgroundLayer } from './stage-background';
 import { StageActor } from './stage-actor';
 import { StageDialogBox } from './stage-dialog-box';
@@ -93,6 +93,18 @@ export function StageRoot() {
   const dialogText = activeLine ? translateSystemText(activeLine.text) || activeLine.text : '';
   const showChrome = !c.uiHidden && c.controlsVisible;
 
+  // v6.2 M1：脚本模式按当前镜头 preset 下发运镜 rig；
+  // 特写/过肩只作用于目标席，其余席位退回全景，避免三席同时被裁切
+  const scriptCamera =
+    mode === 'script' && !script.ended ? script.director.effectiveCamera : null;
+  const cameraRigForSlot = (slot: StageSlot) => {
+    if (!scriptCamera) return null;
+    const target = script.director.cameraTarget;
+    if (!target || target === slot) return cameraRigFor(scriptCamera);
+    const fallback = scriptCamera === 'close' || scriptCamera === 'over-shoulder' ? 'wide' : scriptCamera;
+    return cameraRigFor(fallback);
+  };
+
   // 每个槽位的布局只算一次：共享 Live2D 层与 DOM 命中盒必须使用同一组坐标
   const actorViews = c.cast.map((member, castIndex) => {
     const slot = member.slot;
@@ -173,6 +185,7 @@ export function StageRoot() {
             motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : mode === 'script' ? (script.motionCues[slot] ?? null) : null} motionCueKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[slot] : undefined}
             propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined}
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
+            cameraRig={mode === 'script' ? cameraRigForSlot(slot) : cameraRigFor('wide')}
             onActorReady={mode === 'script' ? script.markActorReady : theater.markActorReady} onActorError={mode === 'script' ? script.markActorReady : theater.markActorReady}
             onPlacementChange={c.patchPlacement}
             onTap={mode === 'mock' ? say : undefined}
