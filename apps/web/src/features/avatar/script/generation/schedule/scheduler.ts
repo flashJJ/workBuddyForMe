@@ -1,9 +1,11 @@
 import type {
+  PetScriptManualBlock,
   PetScriptScheduleSummary,
   PetScriptStatusView,
   PetScriptTickResult,
 } from '@wbfm/shared/schemas';
 import {
+  describeAutoSchedule,
   isQuietHour,
   isScheduleDue,
   markScheduleRun,
@@ -31,6 +33,8 @@ export interface PetScriptSchedulerDeps {
   now?: () => Date;
   /** P8.7 打扰预算：勿扰时段内不生成（不消耗当日次数） */
   quietHours?: () => QuietHours | null;
+  /** v6.1 T5.0c：对话模型可用性探测（设置页状态卡） */
+  probeModel?: () => { ready: boolean; modelId: string | null };
 }
 
 export interface PetScriptScheduler {
@@ -55,7 +59,34 @@ export function createPetScriptScheduler(deps: PetScriptSchedulerDeps): PetScrip
 
   return {
     status: () => scheduleSummary(load()),
-    view: () => ({ ...deps.generator.list(), schedule: scheduleSummary(load()) }),
+    view() {
+      const view = deps.generator.list();
+      const state = load();
+      const usage = view.usage;
+      const callsRemaining = Math.max(0, usage.callLimit - usage.calls);
+      const tokensRemaining = Math.max(0, usage.tokenLimit - usage.tokens);
+      const model = deps.probeModel?.() ?? { ready: true, modelId: null };
+      const manualBlocked: PetScriptManualBlock | null = !model.ready
+        ? 'model'
+        : callsRemaining <= 0 || tokensRemaining <= 0
+          ? 'daily-cap'
+          : null;
+      const auto = describeAutoSchedule(state, now(), deps.quietHours?.() ?? null);
+      return {
+        ...view,
+        schedule: scheduleSummary(state),
+        engine: {
+          modelReady: model.ready,
+          modelId: model.modelId,
+          canGenerate: manualBlocked === null,
+          manualBlocked,
+          autoBlocked: auto.blocked,
+          nextRunAt: auto.nextRunAt,
+          callsRemaining,
+          tokensRemaining,
+        },
+      };
+    },
     setEnabled(enabled) {
       const next = setScheduleEnabled(load(), enabled);
       save(next);

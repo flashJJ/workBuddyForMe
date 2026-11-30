@@ -118,4 +118,77 @@ describe('ScriptSchedulePanel', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ perDay: 2 }) }),
     );
   });
+
+  it('引擎状态卡：未配置模型时给出原因，窗口未到显示排期时间', async () => {
+    const nextRunAt = new Date();
+    nextRunAt.setHours(20, 0, 0, 0);
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/pet/script' && (!init || init.method === 'GET')) {
+        return ok({
+          scenes: [],
+          usage: { calls: 0, callLimit: 8, tokens: 0, tokenLimit: 60_000 },
+          story: { openThreads: 0, cliffhanger: null, recentThemes: [], recentProps: [] },
+          schedule: { enabled: true, perDay: 2, windowHour: 20, runsToday: 0 },
+          engine: {
+            modelReady: false,
+            modelId: null,
+            canGenerate: false,
+            manualBlocked: 'model',
+            autoBlocked: 'window',
+            nextRunAt: nextRunAt.getTime(),
+            callsRemaining: 8,
+            tokensRemaining: 60_000,
+          },
+        });
+      }
+      if (url === '/api/pet/script/journal/settings') return ok({ retentionDays: null });
+      if (url === '/api/pet/script/playback') {
+        return ok({ perDay: 3, playsToday: 0, idleMinutes: 10, playedSceneIds: [] });
+      }
+      return ok(null);
+    });
+
+    renderWithProviders(<ScriptSchedulePanel />);
+
+    expect(await screen.findByTestId('script-engine-model')).toHaveTextContent('未配置');
+    expect(screen.getByTestId('script-engine-budget')).toHaveTextContent('剩余 8 次');
+    expect(screen.getByTestId('script-engine-auto')).toHaveTextContent('窗口未到');
+    expect(screen.getByTestId('script-engine-manual-blocked')).toHaveTextContent('今晚有戏');
+    expect(screen.getByTestId('script-engine-status')).toHaveAttribute('data-model-ready', 'false');
+  });
+
+  it('引擎状态卡：模型可用且冷却中时不显示手动阻塞', async () => {
+    const nextRunAt = Date.now() + 10 * 60_000;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/pet/script') {
+        return ok({
+          scenes: [],
+          usage: { calls: 1, callLimit: 8, tokens: 100, tokenLimit: 60_000 },
+          story: { openThreads: 0, cliffhanger: null, recentThemes: [], recentProps: [] },
+          schedule: { enabled: true, perDay: 2, windowHour: 20, runsToday: 1 },
+          engine: {
+            modelReady: true,
+            modelId: 'mock-model',
+            canGenerate: true,
+            manualBlocked: null,
+            autoBlocked: 'interval',
+            nextRunAt,
+            callsRemaining: 7,
+            tokensRemaining: 59_900,
+          },
+        });
+      }
+      if (url === '/api/pet/script/journal/settings') return ok({ retentionDays: null });
+      if (url === '/api/pet/script/playback') {
+        return ok({ perDay: 3, playsToday: 0, idleMinutes: 10, playedSceneIds: [] });
+      }
+      return ok(null);
+    });
+
+    renderWithProviders(<ScriptSchedulePanel />);
+
+    expect(await screen.findByTestId('script-engine-model')).toHaveTextContent('mock-model');
+    expect(screen.getByTestId('script-engine-auto')).toHaveTextContent('冷却中');
+    expect(screen.queryByTestId('script-engine-manual-blocked')).toBeNull();
+  });
 });

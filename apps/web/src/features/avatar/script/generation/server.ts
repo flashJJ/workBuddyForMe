@@ -113,6 +113,15 @@ export function createPetScriptServer(deps: PetScriptServerDeps) {
   const scheduler = createPetScriptScheduler({
     generator,
     quietHours: deps.quietHours,
+    // v6.1 T5.0c：状态卡显示真实模型可用性（解析失败＝未配置模型）
+    probeModel: () => {
+      try {
+        const target = resolveChatTargetForModelId(deps, null);
+        return { ready: true, modelId: target.model.modelId };
+      } catch {
+        return { ready: false, modelId: null };
+      }
+    },
     store: {
       load: () => settings.getJson<unknown>(PET_SCRIPT_SCHEDULE_KEY, null),
       save: (state: ScheduleState) => settings.setJson(PET_SCRIPT_SCHEDULE_KEY, state),
