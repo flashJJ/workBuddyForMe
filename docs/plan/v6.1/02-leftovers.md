@@ -5,18 +5,30 @@
 
 ## L1 3D 道具层（R5）
 
-**现状**：舞台只消费 `prop` cue 的状态，HUD 显示「道具 · 拿起 teacup」，画面中没有 GLB 模型，手部也没有持握姿态。v6.0 M3 已有道具 manifest、预算与 `usePose` 绑定，但舞台合成层未挂载。
+**现状**：✅ 已完成（2026-11-30）。剧本 `prop` cue 已从 HUD 状态接到各槽 VRM 控制器：
+`resolvePropCue` 把 cue 拆成「槽位 + 动作」，`StageActor` 再调 `attachProp / showProp / useProp`，
+Live2D 仍只更新 HUD 文本。
 
-**目标**：
+- `hold / attach`：先 show 成对承托件（`pair.base`，桌/凳/垫），再把手持件挂到 rightHand raw bone；
+- `use`：等手持件就绪后重放道具自身动画（`pour / raise / strum` 等），未就绪小步重试；
+- `give`：施予者 detach + 接收者 attach，跨槽即时换手；
+- `put-away / detach / hide`：收起对应道具；`place` 暂退化为 show（落点仍由 manifest 决定）。
 
-- `show.skit.sample` 的 `table + teacup` 可见、放在角色身前；
-- `show.song.sample` 的 `microphone` 在 `hold/use/put-away` 期间跟随右手；
-- 递接 `give` 后道具换到对手手上；
-- 同屏道具 ≤4，单道具 ≤500KB，license 字段齐全。
+**真机证据**（截图在 [assets](./assets)）：
 
-**依赖**：`vrm-prop-layer` 已有加载/释放能力；需要把 `prop` cue 的 holder 从 HUD 状态接到舞台角色控制器。
+| 场景 | 截图 | 结论 |
+|---|---|---|
+| skit 茶桌 + 茶杯 | `stage-skit-props-2026-11-30.png` | 桌面在雪团右前方，茶杯握于右手；HUD「使用 teacup」 |
+| skit 递接 | `stage-skit-give-2026-11-30.png` | 34.2s give 后茶杯出现在冉卡露丽右手 |
+| song 持麦 | `stage-song-mic-2026-11-30.png` | 麦克风跟随右手；HUD「使用 microphone」 |
+| song 收起 | `stage-song-putaway-2026-11-30.png` | 70.8s put-away 后麦克风消失；HUD「收起 microphone」 |
 
-**验收**：R5 转 PASS；道具不脱手、不穿模、不遮挡脸；`check:assets` 通过。
+**预算与许可**：同屏最多 2 个道具（skit 桌 + 杯），最大 `book.glb` 252KB（≤500KB）；
+manifest 全为 CC0-1.0，`ASSETS-LICENSE.md` 已登记，`check:assets` 通过。
+
+**已知限制**：三席各自一套渲染场景，场景道具只在派发槽位内可见（skit 桌子在雪团的场景里）；
+`place` 的 `slot / position` 落点尚未消费；手持道具只挂右手。若后续要跨角色共用一张桌面，
+需补 stage 覆盖注册表。
 
 ## L2 动作降级清单
 
@@ -69,7 +81,7 @@ song / dance / skit 三个样例真机复核降级为 0（`motion.shy`、`motion
 
 ## 优先级与顺序
 
-1. **L1 道具**：用户最直观的「演出不完整」，且资产已具备；
+1. **L1 道具**：✅ 已完成（见上），真机截图与预算/许可记录齐备；
 2. **L2 降级清单**：先让问题可见，再补内容；
 3. **L3 资产**：与美术/许可并行，不阻塞代码；
 4. **L4 内存**：在打包态复测后决定是否加降载；

@@ -202,3 +202,20 @@ if (!from || !to) return;
 
 > 截图均来自 headless Chrome 软件渲染的舞台模式（`stage=script&scene=show.song/skit/dance.sample`）。
 
+### 7.3 3D 道具层（L1，2026-11-30）
+
+![小品：茶桌出现在雪团右前方，茶杯握在右手](./assets/stage-skit-props-2026-11-30.png)
+
+![小品：give 后茶杯换到冉卡露丽手上](./assets/stage-skit-give-2026-11-30.png)
+
+![歌曲：麦克风随右手（hold/use 期间）](./assets/stage-song-mic-2026-11-30.png)
+
+![歌曲：put-away 后麦克风收起](./assets/stage-song-putaway-2026-11-30.png)
+
+- `prop` cue 已由 `resolvePropCue` 拆成「槽位 + 动作」交给各槽 VRM 控制器；Live2D 仍只更新 HUD。
+- skit：0.06 出桌、0.08 拿杯（`pair.base` 先出承托件）、0.12 use、0.38 give 换手、0.94 收桌，均与 HUD 同步。
+- song：0s hold、约 2.5s use、约 70.8s put-away；期间麦克风跟随右手，收起后画面无残留。
+- 桌面按 manifest `position [0.34, 0, 0.18]` 放在角色右前方（相机在 +Z，正值朝观众）。
+- 已知限制：三席各自一套渲染场景，桌面只在施予者场景内；`place` 的落点参数尚未消费；手持道具只挂右手。
+
+

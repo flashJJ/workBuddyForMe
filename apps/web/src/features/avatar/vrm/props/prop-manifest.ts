@@ -94,7 +94,7 @@ export const PROPS: PropRegistry = {
     url: '/props/table.glb',
     kind: 'stage',
     license: CC0,
-    position: [0.28, 0, -0.15],
+    position: [0.34, 0, 0.18],
     rotationY: -0.35,
     scale: 0.75,
   },
