@@ -48,8 +48,14 @@ export function buildDanceTemplate(params: ShowTemplateParams): Scene {
   };
 
   push(0, { kind: 'camera', preset: 'wide' });
-  push(0, { kind: 'expression', tag: 'joy', holdMs: 2_500 });
-  push(0, { kind: 'move', to: { slot: SLOTS[0]! }, facing: 'camera', durationMs: 1_200 });
+  push(0, { kind: 'expression', tag: 'joy', holdMs: 2_500, actor: speaker });
+  push(0, {
+    kind: 'move',
+    actor: speaker,
+    to: { slot: SLOTS[0]! },
+    facing: 'camera',
+    durationMs: 1_200,
+  });
 
   for (let chunk = 0; chunk < chunks; chunk += 1) {
     const start = 2_000 + chunk * span;
@@ -58,14 +64,17 @@ export function buildDanceTemplate(params: ShowTemplateParams): Scene {
       steps: chunkSteps(seed + chunk * 3),
       totalMs: CHUNK_MS,
       interrupt: 'all',
+      actor: speaker,
     });
     push(start, {
       kind: 'expression',
       tag: rotate(EXPRESSIONS, seed + chunk)[0]!,
       holdMs: 4_000,
+      actor: speaker,
     });
     push(start, {
       kind: 'move',
+      actor: speaker,
       to: { slot: SLOTS[chunk % SLOTS.length]! },
       facing: 'camera',
       durationMs: 1_000,
@@ -82,6 +91,11 @@ export function buildDanceTemplate(params: ShowTemplateParams): Scene {
   }
 
   const lastStart = 2_000 + (chunks - 1) * span;
-  push(lastStart + CHUNK_MS, { kind: 'look', target: 'camera', holdMs: 3_000 });
+  push(lastStart + CHUNK_MS, {
+    kind: 'look',
+    target: 'camera',
+    holdMs: 3_000,
+    actor: speaker,
+  });
   return templateScene(params, 'dance', actors, beats, 'cool');
 }

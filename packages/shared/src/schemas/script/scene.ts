@@ -24,6 +24,17 @@ export function sceneSchemaVersion(scene: { schemaVersion?: number }): number {
   return scene.schemaVersion ?? LEGACY_SCRIPT_SCHEMA_VERSION;
 }
 
+/** v6.0 M5：收集 cue（含 branch 递归）声明的执行角色 */
+export function collectCueActors(cue: Cue, out: Set<string> = new Set()): Set<string> {
+  const actor = (cue as { actor?: unknown }).actor;
+  if (typeof actor === 'string' && actor.trim()) out.add(actor.trim());
+  if (cue.kind === 'branch') {
+    for (const child of cue.then) collectCueActors(child, out);
+    for (const child of cue.else ?? []) collectCueActors(child, out);
+  }
+  return out;
+}
+
 /** 该 cue 是否使用了 v2 才有的能力（用于 schema 版本门禁） */
 export function cueRequiresV2(cue: Cue): boolean {
   switch (cue.kind) {
@@ -165,7 +176,10 @@ export const sceneSchema = z
     beats: beatsSchema,
   })
   .superRefine((scene, ctx) => {
-    if (sceneSchemaVersion(scene) >= SCRIPT_SCHEMA_VERSION) return;
+    if (sceneSchemaVersion(scene) >= SCRIPT_SCHEMA_VERSION) {
+      checkSceneActors(scene, ctx);
+      return;
+    }
     const feature = sceneRequiresV2(scene);
     if (!feature) return;
     ctx.addIssue({
@@ -174,5 +188,27 @@ export const sceneSchema = z
       message: `使用 v2 能力（${feature}）需要 schemaVersion: ${SCRIPT_SCHEMA_VERSION}`,
     });
   });
+
+/** v6.0 M5：actor 必须出现在 cast 中，避免舞台把 cue 派给不存在的角色 */
+function checkSceneActors(scene: Scene, ctx: z.RefinementCtx): void {
+  const cast = new Set(scene.cast ?? []);
+  scene.beats.forEach((beat, index) => {
+    for (const actor of collectCueActors(beat.cue)) {
+      if (cast.size === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['beats', index, 'cue', 'actor'],
+          message: `使用 actor（${actor}）需要先声明 cast`,
+        });
+      } else if (!cast.has(actor)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['beats', index, 'cue', 'actor'],
+          message: `actor ${actor} 不在 cast 中`,
+        });
+      }
+    }
+  });
+}
 
 export type Scene = z.infer<typeof sceneSchema>;

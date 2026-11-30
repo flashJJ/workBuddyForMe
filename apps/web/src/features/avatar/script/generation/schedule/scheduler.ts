@@ -11,6 +11,7 @@ import {
   scheduleSummary,
   setScheduleEnabled,
   setSchedulePerDay,
+  setScheduleWindowHour,
   type PetScriptScheduleStore,
   type QuietHours,
 } from './schedule';
@@ -37,6 +38,7 @@ export interface PetScriptScheduler {
   view(): PetScriptStatusView;
   setEnabled(enabled: boolean): PetScriptScheduleSummary;
   setPerDay(perDay: number): PetScriptScheduleSummary;
+  setWindowHour(windowHour: number): PetScriptScheduleSummary;
   tick(): Promise<PetScriptTickResult>;
 }
 
@@ -61,6 +63,11 @@ export function createPetScriptScheduler(deps: PetScriptSchedulerDeps): PetScrip
     },
     setPerDay(perDay) {
       const next = setSchedulePerDay(load(), perDay);
+      save(next);
+      return scheduleSummary(next);
+    },
+    setWindowHour(windowHour) {
+      const next = setScheduleWindowHour(load(), windowHour);
       save(next);
       return scheduleSummary(next);
     },

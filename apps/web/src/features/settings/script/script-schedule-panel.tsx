@@ -4,10 +4,8 @@ import * as React from 'react';
 import {
   PET_SCRIPT_JOURNAL_DEFAULT_RETENTION,
   PET_SCRIPT_JOURNAL_RETENTION_OPTIONS,
-  PET_SCRIPT_PLAYBACK_LIMITS,
   PET_SCRIPT_SCHEDULE_LIMITS,
   type PetScriptJournalSettings,
-  type PetScriptPlaybackSummary,
   type PetScriptScheduleSummary,
   type PetScriptStatusView,
 } from '@wbfm/shared/schemas';
@@ -16,20 +14,16 @@ import { apiGet, apiPost } from '@/lib/api/client';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { ScriptDecisions } from './script-decisions';
+import { ScriptPlaybackPanel } from './script-playback-panel';
 import { ScriptQuality } from './script-quality';
 
 const QUERY_KEY = ['pet-script-schedule'] as const;
 const JOURNAL_QUERY_KEY = ['pet-script-journal-settings'] as const;
-const PLAYBACK_QUERY_KEY = ['pet-script-playback'] as const;
 const PER_DAY_OPTIONS = Array.from(
   { length: PET_SCRIPT_SCHEDULE_LIMITS.maxPerDay - PET_SCRIPT_SCHEDULE_LIMITS.minPerDay + 1 },
   (_, index) => PET_SCRIPT_SCHEDULE_LIMITS.minPerDay + index,
 );
-const PLAYBACK_PER_DAY_OPTIONS = Array.from(
-  { length: PET_SCRIPT_PLAYBACK_LIMITS.maxPerDay - PET_SCRIPT_PLAYBACK_LIMITS.minPerDay + 1 },
-  (_, index) => PET_SCRIPT_PLAYBACK_LIMITS.minPerDay + index,
-);
-const PLAYBACK_IDLE_OPTIONS = [5, 10, 15, 20, 30, 60, 120];
+const WINDOW_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => hour);
 
 /**
  * P8.6：每日自动生成开关/次数与回顾保留（设置页入口，dev 面板仍保留快捷切换）。
@@ -50,15 +44,10 @@ export function ScriptSchedulePanel() {
     queryFn: () => apiGet<PetScriptJournalSettings>('/api/pet/script/journal/settings'),
     staleTime: 60_000,
   });
-  const playbackQuery = useVisibleQuery({
-    queryKey: PLAYBACK_QUERY_KEY,
-    queryFn: () => apiGet<PetScriptPlaybackSummary>('/api/pet/script/playback'),
-    staleTime: 60_000,
-  });
-  const [override, setOverride] = React.useState<{ enabled?: boolean; perDay?: number }>({});
-  const [playbackOverride, setPlaybackOverride] = React.useState<{
+  const [override, setOverride] = React.useState<{
+    enabled?: boolean;
     perDay?: number;
-    idleMinutes?: number;
+    windowHour?: number;
   }>({});
   const [retentionOverride, setRetentionOverride] = React.useState<number | null | undefined>(
     undefined,
@@ -69,17 +58,14 @@ export function ScriptSchedulePanel() {
   const schedule = query.data?.schedule ?? null;
   const enabled = override.enabled ?? schedule?.enabled ?? false;
   const perDay = override.perDay ?? schedule?.perDay ?? PET_SCRIPT_SCHEDULE_LIMITS.defaultPerDay;
+  const windowHour =
+    override.windowHour ?? schedule?.windowHour ?? PET_SCRIPT_SCHEDULE_LIMITS.defaultWindowHour;
   const retention =
     retentionOverride !== undefined
       ? retentionOverride
       : journalQuery.data?.retentionDays ?? PET_SCRIPT_JOURNAL_DEFAULT_RETENTION;
-  const playback = playbackQuery.data ?? null;
-  const playbackPerDay =
-    playbackOverride.perDay ?? playback?.perDay ?? PET_SCRIPT_PLAYBACK_LIMITS.defaultPerDay;
-  const playbackIdle =
-    playbackOverride.idleMinutes ?? playback?.idleMinutes ?? PET_SCRIPT_PLAYBACK_LIMITS.defaultIdleMinutes;
 
-  const save = async (patch: { enabled?: boolean; perDay?: number }) => {
+  const save = async (patch: { enabled?: boolean; perDay?: number; windowHour?: number }) => {
     if (saving) return;
     setSaving(true);
     setFailed(false);
@@ -115,26 +101,6 @@ export function ScriptSchedulePanel() {
       setRetentionOverride(undefined);
     } catch {
       setRetentionOverride(undefined);
-      setFailed(true);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const savePlayback = async (patch: { perDay?: number; idleMinutes?: number }) => {
-    if (saving) return;
-    setSaving(true);
-    setFailed(false);
-    setPlaybackOverride(patch);
-    try {
-      const result = await apiPost<PetScriptPlaybackSummary>(
-        '/api/pet/script/playback',
-        patch,
-      );
-      queryClient.setQueryData<PetScriptPlaybackSummary>(PLAYBACK_QUERY_KEY, result);
-      setPlaybackOverride({});
-    } catch {
-      setPlaybackOverride({});
       setFailed(true);
     } finally {
       setSaving(false);
@@ -184,6 +150,29 @@ export function ScriptSchedulePanel() {
       </div>
 
       <div className="flex items-center justify-between gap-3">
+        <label htmlFor="script-window-hour" className="text-sm">
+          {t('settings.script.windowHour')}
+        </label>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <select
+            id="script-window-hour"
+            value={windowHour}
+            disabled={saving}
+            onChange={(event) => void save({ windowHour: Number(event.target.value) })}
+            data-testid="script-schedule-window-hour"
+            className="h-8 rounded-md border border-input bg-ui-control px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {WINDOW_HOUR_OPTIONS.map((hour) => (
+              <option key={hour} value={hour}>
+                {String(hour).padStart(2, '0')}:00
+              </option>
+            ))}
+          </select>
+          {t('settings.script.windowHourUnit')}
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
         <label htmlFor="journal-retention" className="text-sm">
           {t('settings.script.retention')}
         </label>
@@ -208,64 +197,7 @@ export function ScriptSchedulePanel() {
       </div>
       <p className="text-xs text-muted-foreground">{t('settings.script.retentionHint')}</p>
 
-      <div className="space-y-2 border-t pt-3">
-        <div>
-          <p className="text-sm font-medium">{t('settings.script.playbackTitle')}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t('settings.script.playbackHint')}</p>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="playback-per-day" className="text-sm">
-            {t('settings.script.playbackPerDay')}
-          </label>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <select
-              id="playback-per-day"
-              value={playbackPerDay}
-              disabled={saving}
-              onChange={(event) => void savePlayback({ perDay: Number(event.target.value) })}
-              data-testid="playback-per-day"
-              className="h-8 rounded-md border border-input bg-ui-control px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {PLAYBACK_PER_DAY_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-            {t('settings.script.playbackPerDayUnit')}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor="playback-idle" className="text-sm">
-            {t('settings.script.playbackIdle')}
-          </label>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <select
-              id="playback-idle"
-              value={playbackIdle}
-              disabled={saving}
-              onChange={(event) => void savePlayback({ idleMinutes: Number(event.target.value) })}
-              data-testid="playback-idle"
-              className="h-8 rounded-md border border-input bg-ui-control px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {PLAYBACK_IDLE_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-            {t('settings.script.playbackIdleUnit')}
-          </span>
-        </div>
-        {playback && (
-          <p className="text-xs text-muted-foreground">
-            {t('settings.script.playbackToday', {
-              plays: playback.playsToday,
-              limit: playback.perDay,
-            })}
-          </p>
-        )}
-      </div>
+      <ScriptPlaybackPanel />
 
       <ScriptDecisions />
       <ScriptQuality />

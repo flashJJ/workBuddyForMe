@@ -7,6 +7,13 @@ import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useStageScenes, useStageSceneMutations } from './use-stage-scenes';
 import { StageBackgroundEditor } from './stage-background-editor';
+import {
+  StageScriptSection,
+  StageTheaterSection,
+  StageTonightSection,
+  type StageScriptControls,
+  type StageTheaterControls,
+} from './panels/stage-extra-sections';
 import type { StageScenePayload } from '@wbfm/shared/schemas';
 import type { StageMode } from './use-stage-controller';
 
@@ -27,20 +34,14 @@ interface Props {
   onDefocus: () => void;
   onScreenshot: () => void;
   onExit: () => void;
+  /** v6.0 M5：手动生成/取一场「今晚有戏」 */
+  onTonight: () => void;
   /** 同页切换舞台模式（自由舞台 ↔ 小剧场） */
   onSwitchMode?: (mode: 'mock' | 'theater') => void;
+  /** v6.0 M5：今晚有戏的播放控制 */
+  script?: StageScriptControls;
   /** M4 小剧场控制（仅 theater 模式） */
-  theater?: {
-    index: number;
-    total: number;
-    playing: boolean;
-    shareOpen: boolean;
-    onPrev: () => void;
-    onNext: () => void;
-    onRestart: () => void;
-    onToggle: () => void;
-    onShare: () => void;
-  };
+  theater?: StageTheaterControls;
 }
 
 const BTN =
@@ -64,7 +65,9 @@ export function StageToolbar(props: Props) {
         ? 'stage.modeTitle.run'
         : props.mode === 'theater'
           ? 'stage.modeTitle.theater'
-          : 'stage.modeTitle.meeting';
+          : props.mode === 'script'
+            ? 'stage.modeTitle.script'
+            : 'stage.modeTitle.meeting';
 
   const save = async () => {
     if (!name.trim()) {
@@ -113,6 +116,13 @@ export function StageToolbar(props: Props) {
         </div>
       </div>
 
+      <StageTonightSection
+        hidden={props.mode === 'run' || props.mode === 'meeting'}
+        onTonight={props.onTonight}
+      />
+
+      <StageScriptSection hidden={props.mode !== 'script'} script={props.script} />
+
       <section
         className="rounded-lg border border-white/10 bg-white/[0.03] p-1.5"
         data-testid="stage-demo-section"
@@ -149,71 +159,11 @@ export function StageToolbar(props: Props) {
         )}
       </section>
 
-      <section
-        className="space-y-1 rounded-lg border border-white/10 bg-white/[0.03] p-1.5"
-        data-testid="stage-theater-section"
+      <StageTheaterSection
         hidden={props.mode !== 'theater'}
-      >
-        {props.mode === 'theater' && props.theater && (
-          <>
-            <p className="text-[10px] uppercase tracking-wider text-white/45">
-              {t('stage.theater.title')} · {props.theater.index + 1}/{props.theater.total}
-            </p>
-            <div className="grid grid-cols-3 gap-1">
-              <button
-                type="button"
-                className={BTN}
-                data-testid="stage-theater-prev"
-                onClick={props.theater.onPrev}
-              >
-                {t('stage.theater.prev')}
-              </button>
-              <button
-                type="button"
-                className={BTN}
-                data-testid="stage-theater-next"
-                onClick={props.theater.onNext}
-              >
-                {t('stage.theater.next')}
-              </button>
-              <button
-                type="button"
-                className={BTN}
-                data-testid="stage-theater-restart"
-                onClick={props.theater.onRestart}
-              >
-                {t('stage.theater.restart')}
-              </button>
-            </div>
-            <button
-              type="button"
-              className={`${BTN} w-full`}
-              data-testid="stage-theater-toggle"
-              aria-pressed={!props.theater.playing}
-              onClick={props.theater.onToggle}
-            >
-              {props.theater.playing ? t('stage.theater.pause') : t('stage.theater.resume')}
-            </button>
-            <button
-              type="button"
-              className={`${BTN} w-full`}
-              data-testid="stage-theater-share"
-              aria-pressed={props.theater.shareOpen}
-              onClick={props.theater.onShare}
-            >
-              {t('stage.theater.share')}
-            </button>
-            <button
-              type="button"
-              className={`${BTN} w-full`}
-              data-testid="stage-exit-theater"
-              onClick={() => props.onSwitchMode?.('mock')}
-            >
-              {t('stage.theater.exit')}
-            </button>
-          </>
-        )}
-      </section>
+        theater={props.theater}
+        onExitTheater={() => props.onSwitchMode?.('mock')}
+      />
 
       <section className="space-y-1 rounded-lg border border-white/10 bg-white/[0.03] p-1.5">
         <div className="flex items-center justify-between gap-2">
