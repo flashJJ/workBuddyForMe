@@ -16,17 +16,17 @@ import type {
 } from '../contracts';
 import { BehaviorLibrary, BehaviorRunner, type RunnerSnapshot } from '../behavior';
 import { Composer, type ComposeTrack } from '../composer';
-import { MotionLibrary, emptySample, sampleMotion, type MotionSample } from '../motion';
+import { MotionLibrary, emptySample, type MotionSample } from '../motion';
 import { MorphExecutor, MorphMixer, type MorphDebugSnapshot } from '../morph';
 import { BehaviorObserver } from '../observability';
-import { applyPose, blendPoses, PoseLibrary } from '../pose';
+import { applyPose, PoseLibrary } from '../pose';
 import { Skeleton, type SkeletonBone } from '../skeleton';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../content';
-import { POSE_EXECUTORS, resolveTransitionExecutor, type PoseExecutor } from './vrm-executors';
+import { POSE_EXECUTORS, type PoseExecutor } from './vrm-executors';
 import { collectTrackBones, resolveTrack } from './vrm-compose';
 import { BoneCrossFade } from './vrm-crossfade';
+import { VrmMotionApplier } from './vrm-motion-apply';
 import { ROOT_MOTIONS } from './vrm-root';
-import { applyMotionArmIntent } from '../arms/motion-intent';
 import type { NormalizedBoneRef } from '../../pose/bones';
 
 /** normal bone → Skeleton 读写句柄（read 复用调用方 out，不分配） */
@@ -88,6 +88,10 @@ export class VrmAnimationRuntime {
   private lookLevel = 0;
   /** 额外转身角：世界方向意图随身体朝向旋转（背对时左右手不镜像到中线） */
   private frameYaw = 0;
+  /** 最近一次动作采样中缺失手臂意图的姿势 id（debug / HUD 用；null = 无降级） */
+  private armDegraded: string | null = null;
+  /** v6.1：动作采样 → 执行器/意图/欧拉的应用器（vrm-motion-apply.ts） */
+  private readonly motionApplier: VrmMotionApplier;
   constructor(normBones: Map<string, NormalizedBoneRef>, content: MotionContent = DEFAULT_MOTION_CONTENT) {
     this.normBones = normBones;
     this.skeleton = createVrmSkeleton(normBones);
@@ -95,6 +99,14 @@ export class VrmAnimationRuntime {
     this.motions = new MotionLibrary(content.motions);
     this.behaviors = new BehaviorLibrary(content.behaviors);
     this.runner = new BehaviorRunner(this.behaviors);
+    this.motionApplier = new VrmMotionApplier(
+      this.skeleton,
+      normBones,
+      this.poses,
+      this.sample,
+      this.blended,
+      this.blendedBones,
+    );
     this.composer = new Composer(this.skeleton, this.poses, (id, weight, progress, timeMs) => {
       const executor = POSE_EXECUTORS[id];
       if (!executor) return false;
@@ -152,6 +164,11 @@ export class VrmAnimationRuntime {
     return this.lookLevel;
   }
 
+  /** v6.1：本帧采样到但缺少手臂意图的姿势 id；null = 无降级 */
+  get armIntentDegraded(): string | null {
+    return this.armDegraded;
+  }
+
   play(id: string, force = false): boolean {
     const started = force ? this.runner.playNow(id) : this.runner.play(id);
     if (started) this.markBehavior();
@@ -177,6 +194,7 @@ export class VrmAnimationRuntime {
 
   /** 推进行为时钟并合成；dtMs = 0 冻结。返回写入骨骼数 */
   update(dtMs: number): number {
+    this.armDegraded = null;
     this.runner.update(dtMs);
     this.observer.sample(this.runner);
     this.markBehavior();
@@ -273,25 +291,8 @@ export class VrmAnimationRuntime {
     if (weight <= 0) return 0;
     const motion = this.motions.get(id);
     if (!motion) return 0;
-    const sample = sampleMotion(this.sample, motion, elapsedMs, offsetMs);
-    let pose = sample.from ? this.poses.get(sample.from) : undefined;
-    if (sample.from !== sample.to && sample.t > 0) {
-      pose = blendPoses(
-        this.poses,
-        this.blended,
-        this.blendedBones,
-        sample.from,
-        sample.to,
-        sample.t,
-        mask,
-      );
-    } else if (sample.t >= 1) {
-      pose = this.poses.get(sample.to) ?? pose;
-    }
-    const transition = resolveTransitionExecutor(sample.from, sample.to, sample.t);
-    if (transition) return this.applyPose(transition.id, weight * transition.progress, 0, false);
-    const written = pose ? applyPose(this.skeleton, pose, { weight, additive: false }) : 0;
-    applyMotionArmIntent(this.normBones, this.frameYaw, sample, weight, mask);
+    const written = this.motionApplier.apply(motion, elapsedMs, weight, offsetMs, mask, this.frameYaw);
+    if (this.motionApplier.degraded) this.armDegraded = this.motionApplier.degraded;
     return written;
   }
 }

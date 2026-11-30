@@ -9,15 +9,15 @@
 
 ## 手臂意图
 
-- [ ] T1.1 `palm-up / clap / clap-open / tidy-hem`
-- [ ] T1.2 `point-* / watch / write / strum / salute`
-- [ ] T1.3 `cover-mouth / offer-hand / chin-rest / yawn / eat-*`
-- [ ] T1.4 单测：肘角、掌心法线、左右相位
+- [x] T1.1 `palm-up / clap / clap-open / tidy-hem`
+- [x] T1.2 `point-* / watch / write / strum / salute`（含 `wave-*`、`stance-stretch-up`）
+- [x] T1.3 `cover-mouth / offer-hand / chin-rest / yawn / eat-*`
+- [x] T1.4 单测：肘角、掌心法线、左右相位
 
 ## 管线
 
-- [ ] T2.1 `applyMotion` 命中 `POSE_EXECUTORS` 时优先执行器
-- [ ] T2.2 首尾单端意图也接管，缺失端回 `HANG` 并计 degraded
+- [x] T2.1 `applyMotion` 命中 `POSE_EXECUTORS` 时优先执行器（停留姿势）
+- [x] T2.2 首尾单端意图也接管，缺失端回 `HANG` 并计 degraded
 - [ ] T2.3 过渡/中断走意图插值，首尾 `pose.arms-hang`
 - [ ] T2.4 HUD 显示手臂意图降级原因
 
