@@ -61,6 +61,8 @@ export interface ScriptDirectorOptions {
   seed?: number;
   /** 日志保留条数（默认 256，防长稳内存漂移） */
   logLimit?: number;
+  /** v6.1：放行 sound cue（剧场 BGM）；默认仍按 M0 忽略并 warn */
+  allowSound?: boolean;
 }
 
 interface ActivePlay {
@@ -77,6 +79,7 @@ export class ScriptDirector {
   private readonly sink: CueSink;
   private readonly seed: number;
   private readonly logLimit: number;
+  private readonly allowSound: boolean;
   private readonly entries: CueLogEntry[] = [];
   private readonly active: ActivePlay[] = [];
   private readonly pending: Array<{ sceneId: string; ctx: ScriptContext }> = [];
@@ -92,6 +95,7 @@ export class ScriptDirector {
     this.sink = options.sink;
     this.seed = options.seed ?? 1;
     this.logLimit = options.logLimit ?? 256;
+    this.allowSound = options.allowSound ?? false;
   }
 
   /** 返回是否被接受（未知场景/门控/冷却/低优先级被拒时 false；同优先级进队列返 true） */
@@ -210,7 +214,7 @@ export class ScriptDirector {
 
   private emit(play: ActivePlay, item: ResolvedCue): void {
     const { cue } = item;
-    if (isM0IgnoredCue(cue)) {
+    if (isM0IgnoredCue(cue) && !(this.allowSound && cue.kind === 'sound')) {
       console.warn('[ScriptDirector] M0 忽略 cue:', play.scene.id, cue.kind);
       return;
     }

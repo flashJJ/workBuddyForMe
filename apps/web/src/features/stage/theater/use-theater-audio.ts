@@ -54,16 +54,21 @@ export function useTheaterAudio(args: {
       setOutputDevice: setTheaterSfxOutputDevice,
     });
     const unregisterUnlock = audioDirector.registerUnlock(unlockTheaterSfx);
-    audioDirector.setBackground('theater-bgm');
     return () => {
       unregister();
       unregisterSfx();
       unregisterUnlock();
-      audioDirector.setBackground(null);
       bgm.dispose();
       bgmRef.current = null;
     };
   }, []);
+
+  // v6.1：背景乐通道只在剧场模式占用；脚本模式的 BGM 走 'music'，不能被误挂起
+  React.useEffect(() => {
+    if (!enabled) return;
+    audioDirector.setBackground('theater-bgm');
+    return () => audioDirector.setBackground(null);
+  }, [enabled]);
 
   const startBgm = React.useCallback(() => {
     void bgmRef.current?.start().then((ok) => setBlocked(!ok));

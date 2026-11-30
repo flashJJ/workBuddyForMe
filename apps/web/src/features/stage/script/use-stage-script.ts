@@ -21,6 +21,7 @@ import { actorSlot, buildScriptCast, type ScriptCast } from './script-cast';
 import { initialStagePositions, resolveMovePosition } from './script-position';
 import { mergeDegradedCue, resolveScriptMotion, type StageDegradedCue } from './script-motion';
 import { resolvePropCue, type StagePropCue } from './script-prop';
+import type { ScriptSoundCue } from './script-bgm';
 
 const CAMERA_ZOOM: Readonly<Record<string, number>> = {
   wide: 1,
@@ -41,6 +42,8 @@ export interface StageScriptPlayer {
   /** v6.1 L1：每个槽最近一次道具指令（仅 VRM 执行） */
   propCues: Partial<Record<StageSlot, StagePropCue>>;
   propKeys: Partial<Record<StageSlot, number>>;
+  /** v6.1 L5：剧本 BGM 事件（sound cue） */
+  soundCue: ScriptSoundCue | null;
   positions: Partial<Record<StageSlot, StageSlotPlacement>>;
   propLabel: string | null;
   lighting: StageLightingPreset;
@@ -97,6 +100,7 @@ export function useStageScript(args: {
   const [motionKeys, setMotionKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
   const [propCues, setPropCues] = React.useState<Partial<Record<StageSlot, StagePropCue>>>({});
   const [propKeys, setPropKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
+  const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({});
   const [propLabel, setPropLabel] = React.useState<string | null>(null);
   const [lighting, setLighting] = React.useState<StageLightingPreset>('warm');
@@ -105,6 +109,7 @@ export function useStageScript(args: {
   const [degradedCues, setDegradedCues] = React.useState<readonly StageDegradedCue[]>([]);
   const playingRef = React.useRef(true);
   const lineSeqRef = React.useRef(0);
+  const soundSeqRef = React.useRef(0);
   const total = React.useMemo(
     () => (scene ? countLines(scene.beats.map((beat) => beat.cue)) : 0),
     [scene],
@@ -119,6 +124,7 @@ export function useStageScript(args: {
     setMotionKeys(emptyCues());
     setPropCues(emptyCues());
     setPropKeys(emptyCues());
+    setSoundCue(null);
     setPositions(initialStagePositions(scene, cast));
     setPropLabel(null);
     setDegradedCues([]);
@@ -126,6 +132,7 @@ export function useStageScript(args: {
     setPlaying(true);
     playingRef.current = true;
     lineSeqRef.current = 0;
+    soundSeqRef.current = 0;
     setLighting(resolveSceneLighting(scene.showType ?? 'dialogue', scene.stage?.lighting));
     controllerRef.current.applyDirection({ t: 'cast', members: cast.members });
   }, [enabled, scene, cast, runId]);
@@ -186,6 +193,16 @@ export function useStageScript(args: {
             controller.applyDirection({ t: 'focus', slot: actorSlot(cast, cue.target) });
           }
         }
+        if (cue.kind === 'sound') {
+          // v6.1 L5：BGM 交给 ScriptStageLayer 的 useScriptBgm 播放
+          soundSeqRef.current += 1;
+          setSoundCue({
+            id: cue.sound,
+            volume: cue.volume ?? 0.3,
+            key: soundSeqRef.current,
+          });
+          return;
+        }
         if (cue.kind === 'prop') {
           setPropLabel(`${cue.action}:${cue.prop}`);
           // 道具按 actor 派到对应槽；Live2D 无道具层，靠 isVrm 门禁自然跳过
@@ -207,7 +224,7 @@ export function useStageScript(args: {
         setEnded(true);
       },
     };
-    const director = new ScriptDirector({ scenes: [scene], sink, seed: 7 });
+    const director = new ScriptDirector({ scenes: [scene], sink, seed: 7, allowSound: true });
     director.play(scene.id, {
       hour: new Date().getHours(),
       relationshipLevel: 'partner',
@@ -253,6 +270,7 @@ export function useStageScript(args: {
     motionKeys,
     propCues,
     propKeys,
+    soundCue,
     positions,
     propLabel,
     lighting,
