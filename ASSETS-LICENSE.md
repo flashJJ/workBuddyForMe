@@ -17,6 +17,7 @@ WorkBuddyForMe 源代码采用 **PolyForm Noncommercial License 1.0.0**（见根
 - 三个模型均不适用 PolyForm Noncommercial License；随包分发的 VRM 文件内嵌 meta 已统一：`licenseName` = `CC_BY_NC_SA`、`allowedUserName` = `Everyone`、`commercialUssageName` / `sexualUssageName` / `violentUssageName` = `Disallow`，`otherLicenseUrl` 与 `reference` 均指向 CC BY-NC-SA 4.0 全文。可用 `node scripts/avatar/normalize-vrm-meta.mjs --check` 复核，`--write` 写入前会备份到 `.tmp/vrm-meta-backup/`。
 - 修改说明（v3.0 S6）：分发的模型经 `apps/web/scripts/optimize-vrm.mjs` 做两步体积优化：(1) morph sparse 化（POSITION 零位移改为 sparse accessor），表情数量、名称、索引与 VRM 绑定保持不变；(2) 贴图重编码为 WebP —— 无 alpha 使用的 albedo 走有损 q90，五官 cutout 走无损，法线/matcap/mask 保留原图，原本内嵌的 base64 data URI 图片转为 bufferView；材质与贴图引用关系不变。原始未压缩模型保存在本地 `apps/web/assets-src/vrm/`（不入库），可随时重新生成。
 - 雪团生成链路：AI Agent 按「蓝色大肥鱼」主题生成独立形象参考图 → Neural4D 付费会员图生 3D 得到原始高模 `白娘子_鲸尾.vrm`（仅本地制作源文件，不随项目分发）→ Blender/VRM Add-on 与 `optimize-vrm.mjs` 二次制作、压缩。Neural4D 付费方案明确生成结果可用于商业用途、平台不主张版权；需保留订阅凭证、生成时间与原始文件作为权属证据。溟月图集不作为生成输入。
+- 贴图换色（v6.1 L3 试点）：`feibi.vrm` 的半裙 albedo 由 `apps/web/scripts/outfit-recolor.mjs` 在本地源模型上重绘（米色→雾蓝，白布保持冷白），只改颜色，不改骨骼/网格/表情/贴图尺寸，随后经 `optimize-vrm.mjs` 重打包；作者与许可声明不变。
 - 说明：AI 生成内容的著作权认定因法域而异；本项目对二次制作、绑定、压缩与整合部分主张权利，分发时统一采用 CC BY-NC-SA 4.0。
 
 ## 第三方素材
