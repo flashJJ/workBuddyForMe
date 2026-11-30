@@ -4,6 +4,7 @@ import type { MessageKey } from '@wbfm/shared/i18n';
 import { STAGE_LIGHTING_STYLES } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { DegradedCueKind } from './script-motion';
+import { StageDirectorConsole } from './stage-director-console';
 import type { StageScriptPlayer } from './use-stage-script';
 import { useScriptBgm } from './use-script-bgm';
 
@@ -69,6 +70,7 @@ export function ScriptStageLayer(props: {
           mixBlendMode: style.blendMode,
         }}
       />
+      <StageDirectorConsole director={player.director} />
       <div
         className="pointer-events-auto absolute right-3 top-3 z-40 space-y-1 rounded-lg border border-white/10 bg-black/55 px-3 py-2 text-[11px] text-white/85 backdrop-blur-md"
         data-testid="stage-script-status"

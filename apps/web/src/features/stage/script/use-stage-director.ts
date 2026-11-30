@@ -1,0 +1,114 @@
+'use client';
+
+import * as React from 'react';
+import {
+  resolveSceneLighting,
+  type CameraPreset,
+  type Scene,
+  type StageLightingPreset,
+} from '@wbfm/shared/schemas';
+
+/** v6.0 M5：镜头预设 → 舞台画面缩放；桌宠画布内的镜头实现单独维护 */
+export const CAMERA_ZOOM: Readonly<Record<CameraPreset, number>> = {
+  wide: 1,
+  medium: 1.12,
+  close: 1.28,
+  'over-shoulder': 1.16,
+  follow: 1.2,
+};
+
+export interface StageDirectorState {
+  /** 脚本 camera cue 声明的预设（null = 本场尚未声明，按 wide 生效） */
+  camera: CameraPreset | null;
+  cameraTarget: string | null;
+  /** 场景声明灯光（`stage.lighting` 优先，否则按 ShowType 取默认） */
+  sceneLighting: StageLightingPreset;
+  /** 场景是否显式声明了灯光 */
+  lightingExplicit: boolean;
+  /** 调试覆盖；null = 跟随脚本 */
+  cameraOverride: CameraPreset | null;
+  lightingOverride: StageLightingPreset | null;
+  /** 实际生效值 */
+  effectiveCamera: CameraPreset;
+  effectiveLighting: StageLightingPreset;
+  /** 当前画面缩放（Ctrl+滚轮也会改它） */
+  zoom: number;
+  setCameraOverride: (preset: CameraPreset | null) => void;
+  setLightingOverride: (preset: StageLightingPreset | null) => void;
+  /** camera cue 驱动：记录声明值，未被覆盖时立即改画面 */
+  applyCameraCue: (preset: CameraPreset, target: string | null) => void;
+}
+
+/**
+ * v6.1 L5：镜头/灯光导演状态。
+ *
+ * 脚本声明值与调试覆盖值分开保存：覆盖期间后续 cue 只更新声明值、不改画面，
+ * 点「跟随脚本」后回到最近一次声明的取景。
+ */
+export function useStageDirector(args: {
+  enabled: boolean;
+  scene: Scene | null;
+  /** 换场/重播标识：变化时清掉覆盖 */
+  resetKey: number;
+  zoom: number;
+  applyZoom: (zoom: number) => void;
+}): StageDirectorState {
+  const { enabled, scene, resetKey } = args;
+  const [camera, setCamera] = React.useState<{
+    preset: CameraPreset;
+    target: string | null;
+  } | null>(null);
+  const [sceneLighting, setSceneLighting] = React.useState<StageLightingPreset>('warm');
+  const [lightingExplicit, setLightingExplicit] = React.useState(false);
+  const [overrides, setOverrides] = React.useState<{
+    camera: CameraPreset | null;
+    lighting: StageLightingPreset | null;
+  }>({ camera: null, lighting: null });
+
+  // 换场/重播：回到脚本声明，清掉调试覆盖
+  React.useEffect(() => {
+    if (!enabled || !scene) return;
+    setCamera(null);
+    setSceneLighting(resolveSceneLighting(scene.showType ?? 'dialogue', scene.stage?.lighting));
+    setLightingExplicit(Boolean(scene.stage?.lighting));
+    setOverrides({ camera: null, lighting: null });
+  }, [enabled, scene, resetKey]);
+
+  const cameraRef = React.useRef(camera);
+  cameraRef.current = camera;
+  const overrideRef = React.useRef(overrides);
+  overrideRef.current = overrides;
+  const applyZoomRef = React.useRef(args.applyZoom);
+  applyZoomRef.current = args.applyZoom;
+
+  const applyCameraCue = React.useCallback((preset: CameraPreset, target: string | null) => {
+    setCamera({ preset, target });
+    // 覆盖期间不抢画面：脚本继续走，导演台保持手选取景
+    if (!overrideRef.current.camera) applyZoomRef.current(CAMERA_ZOOM[preset]);
+  }, []);
+
+  const setCameraOverride = React.useCallback((preset: CameraPreset | null) => {
+    setOverrides((prev) => ({ ...prev, camera: preset }));
+    const next = preset ?? cameraRef.current?.preset ?? 'wide';
+    applyZoomRef.current(CAMERA_ZOOM[next]);
+  }, []);
+
+  const setLightingOverride = React.useCallback((preset: StageLightingPreset | null) => {
+    setOverrides((prev) => ({ ...prev, lighting: preset }));
+  }, []);
+
+  return {
+    camera: camera?.preset ?? null,
+    cameraTarget: camera?.target ?? null,
+    sceneLighting,
+    lightingExplicit,
+    cameraOverride: overrides.camera,
+    lightingOverride: overrides.lighting,
+    effectiveCamera: overrides.camera ?? camera?.preset ?? 'wide',
+    effectiveLighting: overrides.lighting ?? sceneLighting,
+    zoom: args.zoom,
+    setCameraOverride,
+    setLightingOverride,
+    applyCameraCue,
+  };
+}
