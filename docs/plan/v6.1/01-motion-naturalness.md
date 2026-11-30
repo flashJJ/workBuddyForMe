@@ -160,6 +160,7 @@ if (!from || !to) return;
 | 真机舞台截图 | `motion.tidy-hem` 双手落在髋前/大腿侧（此前抬到肩侧）；`motion.think` 手在脸侧、肘朝下 |
 | 三场景截图 | `dialogue / song / skit` 各关键节点已入档（song 挥手、skit 道具递接状态） |
 | 三场景录屏 | dialogue / skit 道具与递接 / song 持麦与收麦共 5 段入档（见 §7.4） |
+| M4 收口回归 | 2026-12-01 复跑 `stage-script-v60` + `pet-journal-v60` 共 5 条 E2E 全绿（3.0m） |
 | 降级清单 | HUD 按 `id ×次数 · 原因` 展示；`song / dance / skit` 真机降级均为 0 |
 
 ![整理衣角：双手落在髋前](./assets/stage-tidy-hem-2026-11-30.png)
