@@ -41,6 +41,7 @@
     "perf:chat-report": "node scripts/perf/chat-report.mjs",
     "perf:chat-samples": "node scripts/perf/chat-samples.mjs",
     "check:family": "node scripts/avatar/validate-family.mjs",
+    "check:arms": "pnpm --filter @wbfm/web exec vitest run src/features/avatar/animation/__tests__/audit",
     "check:scenes": "pnpm --filter @wbfm/web exec vitest run src/features/avatar/script/scenes",
     "props:build": "node scripts/avatar/generate-props.mjs",
     "perf:pet-longrun": "node scripts/perf/pet-longrun.mjs",
