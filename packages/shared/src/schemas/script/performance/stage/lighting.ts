@@ -40,6 +40,48 @@ export const STAGE_LIGHTING_STYLES: Readonly<Record<StageLightingPreset, Lightin
   none: { color: '#000000', opacity: 0, blendMode: 'normal', filter: 'none' },
 };
 
+/**
+ * v6.2 M0：真实灯光契约（场景内 three.js 灯光）。
+ *
+ * 与上面的 CSS 叠色并存：CSS 负责氛围染色，本表负责角色受光。
+ * 预算：每个角色场景最多 3 盏动态灯（半球 + 主光 + 轮廓光），不开阴影。
+ */
+export interface StageLightingRig {
+  hemisphere: { sky: string; ground: string; intensity: number };
+  key: { color: string; intensity: number; position: [number, number, number] };
+  rim: { color: string; intensity: number };
+}
+
+/** 每席场景允许的动态灯上限（超过需要重新评估帧率预算） */
+export const STAGE_LIGHTING_MAX_DYNAMIC_LIGHTS = 3;
+
+export const STAGE_LIGHTING_RIGS: Readonly<Record<StageLightingPreset, StageLightingRig>> = {
+  warm: {
+    hemisphere: { sky: '#fff4e6', ground: '#3a2a1f', intensity: 1.2 },
+    key: { color: '#ffd9a8', intensity: 1.6, position: [1, 2, 2] },
+    rim: { color: '#ffb86b', intensity: 0.4 },
+  },
+  cool: {
+    hemisphere: { sky: '#dfeaff', ground: '#1c2433', intensity: 1 },
+    key: { color: '#bfd4ff', intensity: 1.3, position: [1, 2, 2] },
+    rim: { color: '#6b8ce8', intensity: 0.5 },
+  },
+  spot: {
+    hemisphere: { sky: '#fff8e8', ground: '#141414', intensity: 0.5 },
+    key: { color: '#fff2d0', intensity: 2.2, position: [0.4, 3, 1.8] },
+    rim: { color: '#fff2d0', intensity: 0.6 },
+  },
+  none: {
+    hemisphere: { sky: '#ffffff', ground: '#444444', intensity: 1.2 },
+    key: { color: '#ffffff', intensity: 1.5, position: [1, 2, 2] },
+    rim: { color: '#000000', intensity: 0 },
+  },
+};
+
+export function lightingRigFor(preset: StageLightingPreset): StageLightingRig {
+  return STAGE_LIGHTING_RIGS[preset];
+}
+
 /** ShowType → 默认灯光；显式 `stage.lighting` 优先 */
 export function lightingForShowType(showType: ShowType): StageLightingPreset {
   switch (showType) {
