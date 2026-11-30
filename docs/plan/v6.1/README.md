@@ -12,6 +12,7 @@
 - 历史经验：v3.0 的 `react-flinch` 曾因「欧拉左乘在不同模型/重载下方向漂移、插值经过手臂水平中间态」把手摆到身后，后改为世界方向执行器解决（`docs/plan/archive/v3/v3.0/progress-log.md` 2026-11-12 P5 M1）。
 
 详细根因、代码位置与修复草案见 [01-motion-naturalness.md](./01-motion-naturalness.md)。
+设计约束已固化为规范：[VRM 动作设计规范](../../wiki/motion-library/standards.md)（后续 VRM 需求必须遵守）。
 
 ## 2. 里程碑
 

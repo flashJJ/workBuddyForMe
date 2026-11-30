@@ -16,6 +16,7 @@
 ## 目录
 
 - [architecture.md](./architecture.md)：动效库运行原理、剧情生成器原理与两者联动（Mermaid）。
+- [standards.md](./standards.md)：VRM 动作设计规范（世界方向、执行器、掌心、跨模型验收的 MUST/MUST NOT）。
 - [changelog.md](./changelog.md)：版本与变更记录。
 - [pitfalls.md](./pitfalls.md)：问题修复心得与避坑点。
 - [plans.md](./plans.md)：改造方案与下一步。

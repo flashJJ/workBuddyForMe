@@ -1,0 +1,96 @@
+# VRM 动作设计规范（Normative）
+
+> 状态：✅ 生效（2026-11-30）。适用范围：所有 VRM 姿势、动作、行为、执行器、剧本 cue 与道具持握设计。
+> 目的：把「手臂/手掌跨模型变形」这类问题前置拦截，而不是等真机验收再补。
+> 关联：[pitfalls.md](./pitfalls.md)（#20/#21/#27/#45）、[13-human-pose-reference.md](../../plan/archive/v3/v3.0/pet-engine/13-human-pose-reference.md)。
+
+## 1. 核心原则
+
+1. **世界方向优先**：需要「手落到世界某处」的关节链，用世界方向意图/执行器，不用欧拉角猜。
+2. **一个自由度一个所有者**：方向、掌心 roll、手指屈曲分别有唯一最后写者；不要逐动作打补丁。
+3. **跨模型一致**：验收单位是「雪团 + 冉卡露丽 + 菲比」三模型，不是单个模型好看。
+4. **失败可见**：缺失意图/执行器必须计入 degraded 并在调试面暴露，禁止静默回退欧拉。
+
+## 2. MUST（必须）
+
+### 2.1 手臂与腿部
+
+- **MUST** 用 `animation/arms/intents.ts` 的 `upper / lower / palm` 世界方向描述手臂目标；
+- **MUST** 让每个会移动手臂的 `pose.*` 至少满足其一：
+  - 登记 `POSE_ARM_INTENTS`（方向 + 掌心）；
+  - 登记 `POSE_EXECUTORS`（复杂路径/大角度动作）；
+  - 显式加入「不接管手臂」白名单并写明原因与到期版本。
+- **MUST NOT** 用 `upperArm.x/y/z` 欧拉角表达「手落到哪里」；欧拉只允许用于不需要世界落点的微调（如轻微含胸），且不得与意图同帧写同一骨骼。
+- **MUST** 抬臂超过 90° 时提供中间方向（垂臂 → 前平举 → 上举），禁止单段欧拉或直接 `aimBone` 到接近反向目标。
+- **MUST** 保持肘角 5–145°，不反关节；待机肘 5–15°，不锁死。
+
+### 2.2 动作采样与执行器
+
+- **MUST** 让 `applyMotion` 对采样到的关键帧姿势优先命中 `POSE_EXECUTORS`；只有没有执行器/意图的姿势才走欧拉。
+- **MUST** 按 `sample.t` 对 from→to 意图插值，覆盖过渡段；不得只给终点加执行器。
+- **MUST** 在首尾任一端缺失意图时回退 `HANG` 并计 degraded，禁止整段放弃接管。
+- **MUST** 过渡首尾锚定 `pose.arms-hang`（或明确的中立锚点）；退出阶段不得重新摆出已收完的姿势。
+- **MUST** 保证同一帧手臂只有一个最后写者：执行器 > 意图 > 欧拉；待机/行为层必须让位。
+
+### 2.3 掌心与手指
+
+- **MUST** 用 `orientPalm`/`solveArm` 统一写掌心 roll；手骨局部 `-Y` 是掌心，必须用「拇指方向 + 掌心贴腿」双校验，不能只看单帧截图。
+- **MUST** 在任何后置改写上臂的逻辑（呼吸、防穿模、crossfade）之后调用 `reapplyPalms()`。
+- **MUST** 持物姿势只描述手指屈曲；腕 roll 交给手臂求解器，不得用 override 姿势覆盖手骨。
+
+### 2.4 跨模型与验收
+
+- **MUST** 在 VRM0（雪团）与 VRM1（冉卡露丽/菲比）三模型上验收；至少覆盖正面 + 侧面。
+- **MUST** 用世界坐标采样验证落点（肩/肘/腕/掌心法线），不能只凭正面截图。
+- **MUST** 新动作提交包含：单测 + golden（模型族）+ 三模型截图 + degraded 兜底。
+- **MUST** 道具挂载用 raw 骨、求解用 normalized 骨，不得混用。
+
+## 3. MUST NOT（禁止）
+
+- 禁止用模型专属欧拉补偿常量「治好一个模型、弄坏另一个」；
+- 禁止逐动作手写掌心朝向补丁；掌心必须由意图声明并统一求解；
+- 禁止在动作层用 `if (modelId)` 分支改骨骼；
+- 禁止静默吞掉缺失动作/缺失意图；
+- 禁止在手臂求解后用未登记的写者改上臂而不重滚腕；
+- 禁止把 scene 道具挂到 `vrm.scene`（会随呼吸/拎起浮动）。
+
+## 4. PR 检查清单
+
+- [ ] 新 `pose.*` 是否登记意图/执行器，或进入白名单？
+- [ ] `applyMotion` 路径是否命中执行器/意图，过渡段是否覆盖？
+- [ ] 肘角、腕偏、掌心法线是否有单测/采样断言？
+- [ ] 三模型正面/侧面截图是否归档？
+- [ ] 是否会计入 degraded，调试面可见？
+- [ ] 是否更新 `pitfalls.md` / `changelog.md`？
+- [ ] `pnpm check`、`pnpm test:unit`、定向 E2E 是否全绿？
+
+## 5. 例外流程
+
+确需例外（如手部 fidget 只写手指）时：
+
+1. 在 `POSE_ARM_INTENTS` 白名单或规范附录登记；
+2. 写明原因、影响范围、到期版本；
+3. 补一条降级/回归测试，防止后续被误判为遗漏。
+
+## 6. 代码落点
+
+| 内容 | 位置 |
+|---|---|
+| 手臂意图 | `apps/web/src/features/avatar/animation/arms/intents.ts` |
+| 姿势 → 意图 | `apps/web/src/features/avatar/animation/arms/pose-intents.ts` |
+| 动作 → 意图 | `apps/web/src/features/avatar/animation/arms/motion-intent.ts` |
+| 世界方向求解 | `apps/web/src/features/avatar/animation/arms/solver.ts` |
+| 姿势执行器 | `apps/web/src/features/avatar/animation/adapters/vrm-executors.ts` |
+| 动作采样 | `apps/web/src/features/avatar/animation/adapters/vrm.ts` |
+| 组合约束 | `apps/web/src/features/avatar/animation/constraints/index.ts` |
+| 避坑记录 | `docs/wiki/motion-library/pitfalls.md` |
+
+## 7. 验证命令
+
+```powershell
+pnpm --filter @wbfm/web exec vitest run src/features/avatar/animation
+pnpm --filter @wbfm/shared exec vitest run src/schemas/script
+pnpm check
+pnpm test:unit
+pnpm --filter @wbfm/web exec playwright test stage-script-v60.spec.ts stage-v19.spec.ts
+```

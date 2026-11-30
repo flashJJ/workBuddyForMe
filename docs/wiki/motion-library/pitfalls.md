@@ -318,6 +318,20 @@
 - 修复：`settings_kv` 存 `enabled/date/runsToday/lastRunAt`；客户端 10 分钟心跳调用 tick，服务端用纯函数判断「已过窗口且间隔 ≥4h」；先记窗口再生成，失败也消费窗口。
 - 规则：低频任务把「是否到期」做成纯函数并持久化消费记录；不依赖进程内定时器，天然支持重启与多端。
 
+## 45. 剧场表演动作跨模型手臂错位（v6.1 复发）
+
+- 现象：`show.dialogue/skit/song` 中 `motion.tidy-hem` 双手抬到肩侧外张、`motion.think` 手偏离下巴、鼓掌/摊手肘部朝向不固定；换模型即变形，用户反馈「与 3.0+ 版本时的动作问题一样」。
+- 根因：
+  - 剧场 `motion` 的关键帧姿势经 `applyMotion` 走通用欧拉 `applyPose(skeleton, pose)`，绕过世界方向执行器；
+  - `POSE_ARM_INTENTS` 只登记垂臂/站姿/害羞，表演/社交姿势全部缺失；
+  - `applyMotionArmIntent` 要求首尾姿势都有意图，一端缺失就整段不接管手臂；
+  - 归一化骨骼 rest 朝向随 VRM0/VRM1 模型不同，同一组欧拉角解出不同世界方向。
+- 修复（进行中，v6.1 M1/M2）：
+  - 为表演/社交姿势补齐世界方向意图（`palm-up / clap / tidy-hem / point / watch / write / strum / salute / cover-mouth / offer-hand / chin-rest / yawn / eat`）；
+  - `applyMotion` 命中 `POSE_EXECUTORS` 时优先执行器，否则按 from→to 意图插值，最后才欧拉；
+  - 缺失意图回 `HANG` 并计 degraded，不静默。
+- 规则：见 [standards.md](./standards.md) §2；任何新姿势必须先登记意图/执行器或进入白名单，禁止用欧拉表达世界落点。
+
 
 
 

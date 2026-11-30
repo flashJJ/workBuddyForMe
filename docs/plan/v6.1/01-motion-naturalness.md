@@ -1,6 +1,6 @@
 # 动作自然度：根因与修复草案
 
-> 关联：[README.md](./README.md) · v3.0 经验：[13-human-pose-reference.md](../archive/v3/v3.0/pet-engine/13-human-pose-reference.md)、[progress-log.md](../archive/v3/v3.0/progress-log.md)
+> 关联：[README.md](./README.md) · 设计规范：[standards.md](../../wiki/motion-library/standards.md) · v3.0 经验：[13-human-pose-reference.md](../archive/v3/v3.0/pet-engine/13-human-pose-reference.md)、[progress-log.md](../archive/v3/v3.0/progress-log.md)
 
 ## 1. 现象与复现
 
