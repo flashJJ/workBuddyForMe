@@ -159,6 +159,7 @@ if (!from || !to) return;
 | 定向 E2E | `stage-script-v60` + `pet-journal-v60` + `stage-v19` 共 11 条通过 |
 | 真机舞台截图 | `motion.tidy-hem` 双手落在髋前/大腿侧（此前抬到肩侧）；`motion.think` 手在脸侧、肘朝下 |
 | 三场景截图 | `dialogue / song / skit` 各关键节点已入档（song 挥手、skit 道具递接状态） |
+| 三场景录屏 | dialogue / skit 道具与递接 / song 持麦与收麦共 5 段入档（见 §7.4） |
 | 降级清单 | HUD 按 `id ×次数 · 原因` 展示；`song / dance / skit` 真机降级均为 0 |
 
 ![整理衣角：双手落在髋前](./assets/stage-tidy-hem-2026-11-30.png)
@@ -217,5 +218,23 @@ if (!from || !to) return;
 - song：0s hold、约 2.5s use、约 70.8s put-away；期间麦克风跟随右手，收起后画面无残留。
 - 桌面按 manifest `position [0.34, 0, 0.18]` 放在角色右前方（相机在 +Z，正值朝观众）。
 - 已知限制：三席各自一套渲染场景，桌面只在施予者场景内；`place` 的落点参数尚未消费；手持道具只挂右手。
+
+### 7.4 三场景关键动作录屏（M4/T4.1，2026-12-01）
+
+录屏由 Playwright 在 dev 舞台（`WBFM_MOCK_AI=1`，1280×720）录制，按 HUD 事件
+（`道具 · 使用 / 递出 / 收起 teacup|microphone`）对齐时间轴后用 ffmpeg 裁成 H.264 片段：
+
+| 场景 | 录屏 | 时长 | 覆盖内容 |
+|---|---|---|---|
+| dialogue | [stage-dialogue-2026-12-01.mp4](./assets/recordings/stage-dialogue-2026-12-01.mp4) | 22s | 开场全景、前两句台词与说话人聚焦（雪团 + 冉卡露丽同台） |
+| skit 道具 | [stage-skit-props-2026-12-01.mp4](./assets/recordings/stage-skit-props-2026-12-01.mp4) | 8s | 茶桌出现、`hold/use teacup`，茶杯在右手且随手臂移动 |
+| skit 递接 | [stage-skit-give-2026-12-01.mp4](./assets/recordings/stage-skit-give-2026-12-01.mp4) | 8s | 0.38 处 `give`：茶杯从雪团换到冉卡露丽右手 |
+| song 持麦 | [stage-song-mic-2026-12-01.mp4](./assets/recordings/stage-song-mic-2026-12-01.mp4) | 9s | `hold/use microphone`，麦克风跟随右手、无手臂穿模 |
+| song 收麦 | [stage-song-putaway-2026-12-01.mp4](./assets/recordings/stage-song-putaway-2026-12-01.mp4) | 3.5s | 70.8s `put-away` 后麦克风消失，收手回垂臂 |
+
+- cast 覆盖按内置样例固定（dialogue 两席、skit 三席、song 单主唱），三模型合计入镜；
+  逐模型的手臂几何判定仍以 `pnpm check:arms` 的 16 动作 × 3 模型审计为准。
+- 录屏为 headless Chromium 软件渲染，`song` 片段出现过一次「持续卡顿，已自动切换省电档（44.2ms）」
+  提示；这是无 GPU 环境的帧耗告警，不影响动作与道具判定。
 
 
