@@ -24,7 +24,7 @@ describe('compilePerformanceScore（beats → tracks）', () => {
       sceneOf({
         id: 'test.score',
         schemaVersion: 2,
-        showType: 'dance',
+        showType: 'skit',
         beats: [
           { at: 0, cue: { kind: 'pose', preset: 'pose.wave' } },
           { at: 100, cue: { kind: 'expression', tag: 'joy' } },
@@ -41,9 +41,9 @@ describe('compilePerformanceScore（beats → tracks）', () => {
 
     expect(score.sceneId).toBe('test.score');
     expect(score.schemaVersion).toBe(2);
-    expect(score.showType).toBe('dance');
-    // M2：灯光随 ShowType 派生（dance → cool）
-    expect(score.lighting).toBe('cool');
+    expect(score.showType).toBe('skit');
+    // M2：灯光随 ShowType 派生（skit → warm）
+    expect(score.lighting).toBe('warm');
     expect(score.durationMs).toBe(1500);
     expect(score.tracks.body.map((step) => step.at)).toEqual([0]);
     expect(score.tracks.face.map((step) => step.at)).toEqual([100, 900]);

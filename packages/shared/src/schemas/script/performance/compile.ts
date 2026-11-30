@@ -12,6 +12,7 @@ import type { Cue } from '../cues';
 import { sceneSchemaVersion, type Scene } from '../scene';
 import { degradeCue, type PerformanceBackend } from './degrade';
 import { resolveSceneLighting } from './stage/lighting';
+import { isCueAllowedForShowType } from './show-cues';
 import type { PerformanceScore } from './score';
 import { expandSequence } from './sequence';
 
@@ -104,6 +105,15 @@ export function compilePerformanceScore(
   };
 
   const appendCue = (at: number, cue: Cue): void => {
+    // v6.1 L5：声明了 ShowType 的剧本按子集收敛；旧剧本没有类型，保持全能力
+    if (
+      cue.kind !== 'wait' &&
+      scene.showType !== undefined &&
+      !isCueAllowedForShowType(cue.kind, scene.showType)
+    ) {
+      ignored(at, cue.kind, `showType ${scene.showType} 不开放 ${cue.kind}`);
+      return;
+    }
     score.durationMs = Math.max(score.durationMs, at + durationOf(cue));
     if (cue.kind === 'wait') return;
     if (cue.kind === 'sequence') {

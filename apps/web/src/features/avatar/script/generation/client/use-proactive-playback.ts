@@ -118,7 +118,7 @@ export function useProactivePlayback(
     const played = new Set(current.playedSceneIds);
     const decisionCtx = buildDecisionContext(opts, lastActiveRef.current);
     const scenes = opts.scenes.filter(
-      (scene) => scene.id.startsWith(GENERATED_PREFIX) && !played.has(scene.id),
+      (scene) => scene.id.startsWith(GENERATED_PREFIX) && !scene.showType && !played.has(scene.id),
     );
     const decision =
       rankSceneCandidates(decisionCtx, scenes, opts.sceneMeta, opts.recentSceneIds)[0] ?? null;
