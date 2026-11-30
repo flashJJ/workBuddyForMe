@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { MOTION_MOODS, type MotionMood } from '../media/motion-asset';
 import type { Scene } from './scene';
+import { showTypeSchema } from './show';
 
 /** 生成场景 id 前缀：与手写场景隔离，便于清理与排查 */
 export const PET_SCRIPT_GENERATED_PREFIX = 'gen.';
@@ -29,6 +30,8 @@ export const PET_SCRIPT_GENERATION_LIMITS = {
 export const petScriptGenerationRequestSchema = z.object({
   /** 指定触发键（必须在白名单内）；缺省由生成器挑选 */
   trigger: z.string().trim().min(1).max(80).optional(),
+  /** v6.1 L5：按演出类型生成（LLM 只出主题与台词，模板负责 cue 子集） */
+  showType: showTypeSchema.optional(),
 });
 export type PetScriptGenerationRequest = z.infer<typeof petScriptGenerationRequestSchema>;
 

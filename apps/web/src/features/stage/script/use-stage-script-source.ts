@@ -12,6 +12,14 @@ import { apiGet, apiPost } from '@/lib/api/client';
 
 const FALLBACK_SCENE = 'show.dialogue.sample';
 
+/** v6.1 L5：按天轮换演出类型，让「来一场」覆盖四种 ShowType */
+const SHOW_ROTATION = ['dialogue', 'skit', 'song', 'dance'] as const;
+
+function showTypeForToday(now: Date): (typeof SHOW_ROTATION)[number] {
+  const day = Math.floor(now.getTime() / 86_400_000);
+  return SHOW_ROTATION[day % SHOW_ROTATION.length]!;
+}
+
 /** M5 三席默认候选；实际出场次数在 M5.1 由剧场日记回填 */
 const DEFAULT_CAST: ShowCastCandidate[] = [
   { id: 'actor:xuetuan', recentCount: 0, relationship: 1, moodAffinity: 0.5 },
@@ -71,7 +79,10 @@ export function useStageScriptSource(enabled: boolean, sceneId: string | null) {
   const startTonight = React.useCallback(async () => {
     let id = FALLBACK_SCENE;
     try {
-      const result = await apiPost<PetScriptGenerationResult>('/api/pet/script', {});
+      // v6.1 L5：按 ShowType 生成——LLM 只出主题与台词，动作交给模板
+      const result = await apiPost<PetScriptGenerationResult>('/api/pet/script', {
+        showType: showTypeForToday(new Date()),
+      });
       id = result.scenes[0]?.id ?? id;
     } catch {
       // 无模型/离线：用内置样例开演，入口不报错

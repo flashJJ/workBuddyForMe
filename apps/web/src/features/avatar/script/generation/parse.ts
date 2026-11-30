@@ -1,6 +1,7 @@
 import {
   PET_SCRIPT_GENERATED_PREFIX,
   PET_SCRIPT_GENERATION_LIMITS,
+  disallowedCueKinds,
   petScriptStoryMetaSchema,
   sceneSchema,
   type PetScriptStoryMeta,
@@ -114,6 +115,16 @@ function sceneRules(scene: Scene): string[] {
     issues.push(`最后一条 beat 不能超过 ${PET_SCRIPT_GENERATION_LIMITS.maxDurationMs}ms`);
   }
   if (!cueKinds(scene).includes('line')) issues.push('至少需要一条 line 台词池');
+  // v6.1 L5：声明了 ShowType 的场景必须落在该类型的 cue 子集内
+  if (scene.showType) {
+    const extra = disallowedCueKinds(
+      scene.beats.map((beat) => beat.cue),
+      scene.showType,
+    );
+    if (extra.length > 0) {
+      issues.push(`showType ${scene.showType} 不开放 cue: ${extra.join(', ')}`);
+    }
+  }
   for (const beat of scene.beats) {
     const cue = beat.cue;
     if (GENERATED_BLOCKED_CUES.has(cue.kind)) issues.push(`生成场景禁用 cue: ${cue.kind}`);
