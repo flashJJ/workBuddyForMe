@@ -46,4 +46,27 @@ describe('ScriptDirector 舞台 cue（M2）', () => {
     expect(executed[0]?.track).toBe('world');
     expect(executed[1]?.track).toBe('camera');
   });
+
+  it('v6.1：sound cue 默认忽略，allowSound 时进入 sink 并走 voice 轨', () => {
+    const scene: Scene = sceneSchema.parse({
+      id: 'stage.bgm',
+      priority: 1,
+      schemaVersion: 2,
+      beats: [{ at: 0, cue: { kind: 'sound', sound: 'bgm:theme-warm', volume: 0.3 } }],
+    });
+
+    const ignored: CueLogEntry[] = [];
+    new ScriptDirector({ scenes: [scene], sink: { execute: (entry) => ignored.push(entry) } })
+      .play('stage.bgm', ctx());
+    expect(ignored).toHaveLength(0);
+
+    const played: CueLogEntry[] = [];
+    new ScriptDirector({
+      scenes: [scene],
+      sink: { execute: (entry) => played.push(entry) },
+      allowSound: true,
+    }).play('stage.bgm', ctx());
+    expect(played.map((entry) => entry.cue.kind)).toEqual(['sound']);
+    expect(played[0]?.track).toBe('voice');
+  });
 });
