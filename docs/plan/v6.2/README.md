@@ -96,7 +96,7 @@ v6.1 已经能做到：剧本驱动三席演出、3D 道具持握/递接、BGM�
 |---|---|---|
 | M0 | ✅ 完成 | 相机 rig / 灯光 rig / 性能预算冻结于 [contracts.md](./contracts.md)；单测覆盖五档参数与灯光预算 |
 | M1 | ✅ 完成 | 相机 rig 接入 `fitVrmToCamera` 与 VRM 会话：五档 preset 落到每席相机（距离/FOV/注视点/横向偏移）；舞台脚本按当前 preset 下发，特写/过肩只作用于目标席，其余退回全景 |
-| M2 | 待开始 | 灯光 rig 接入场景灯（半球/主光/轮廓光） |
+| M2 | ✅ 完成 | 灯光 rig 接入 VRM 场景灯：`createVrmLighting` 固定半球/主光/轮廓光三盏（不投阴影），stage-root 按导演台生效灯光下发；导演台四档切换实时生效，rAF 采样无回归 |
 | M3 | 待开始 | `place` 落点、双手道具、跨席共桌 |
 | M4 | 待开始 | 设置化与 L3 资产试点 |
 
@@ -110,8 +110,20 @@ v6.1 已经能做到：剧本驱动三席演出、3D 道具持握/递接、BGM�
 
 ![恢复跟随脚本](./assets/m1-camera-follow-script-2026-12-01.png)
 
+M2 灯光对照（`show.skit.sample`，导演台切换灯光；模型受光随四档变化，同框 CSS 叠色保留）：
+
+![暖光](./assets/m2-lighting-warm-2026-12-01.png)
+
+![冷光](./assets/m2-lighting-cool-2026-12-01.png)
+
+![追光](./assets/m2-lighting-spot-2026-12-01.png)
+
+![无灯光](./assets/m2-lighting-none-2026-12-01.png)
+
+运行时探针（`window.__vrmDebug.vrm.scene.parent`）确认每席场景恒为 3 盏灯、`castShadow=false`，颜色/强度/位置与 `STAGE_LIGHTING_RIGS` 完全一致；rAF 采样 `none` 234fps / `spot` 239fps（headless 上限），灯光切换无帧率回归。
+
 ## 10. 待确认
 
 - 镜头实现采用「移动相机」还是「移动场景 + 相机不动」？建议移动相机，便于景深与后处理；
-- 灯光是否引入后处理（Bloom/色调映射）还是仅场景灯？建议先场景灯 + 轻量色调映射，Bloom 视性能而定；
+- 灯光是否引入后处理（Bloom/色调映射）还是仅场景灯？建议先场景灯 + 轻量色调映射，Bloom 视性能而定（M2 已按「仅场景灯」落地，未引入后处理）；
 - L3 走 VRoid 重捏一席，还是先做「衣橱换装」最小版？建议先衣橱，风险更低。

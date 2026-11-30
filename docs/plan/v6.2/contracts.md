@@ -55,7 +55,7 @@
 |---|---|
 | 相机 rig 应用 | `apps/web/src/features/avatar/vrm/vrm-fit.ts` 的 `fitVrmToCamera` + `session/vrm-session.ts` 的 camera |
 | preset 来源 | `stage/script/director/use-stage-director.ts` 的声明值/覆盖值；设置页偏好作为默认 |
-| 灯光 rig 应用 | `session/vrm-session.ts` 现有 HemisphereLight/DirectionalLight，补轮廓光与 `setLightingRig` |
+| 灯光 rig 应用 | `session/vrm-lighting.ts` 的 `createVrmLighting`（半球/主光/轮廓光，不开阴影）+ `setLightingRig`；舞台按 `director.effectiveLighting` 下发 |
 | 道具落点 | `features/avatar/vrm/props/prop-manifest.ts` + `place` 执行链路 |
 | 设置持久化 | 「她的舞台」现有设置存储，新增镜头/灯光偏好两项 |
 
