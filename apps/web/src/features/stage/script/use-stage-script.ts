@@ -3,10 +3,8 @@
 import * as React from 'react';
 import {
   pickPetLine,
-  resolveSceneLighting,
   type Cue,
   type Scene,
-  type StageCastMember,
   type StageLightingPreset,
   type StageSlot,
   type StageSlotPlacement,
@@ -22,14 +20,7 @@ import { initialStagePositions, resolveMovePosition } from './script-position';
 import { mergeDegradedCue, resolveScriptMotion, type StageDegradedCue } from './script-motion';
 import { resolvePropCue, type StagePropCue } from './script-prop';
 import type { ScriptSoundCue } from './script-bgm';
-
-const CAMERA_ZOOM: Readonly<Record<string, number>> = {
-  wide: 1,
-  medium: 1.12,
-  close: 1.28,
-  'over-shoulder': 1.16,
-  follow: 1.2,
-};
+import { useStageDirector, type StageDirectorState } from './use-stage-director';
 
 export interface StageScriptPlayer {
   scene: Scene | null;
@@ -47,6 +38,8 @@ export interface StageScriptPlayer {
   positions: Partial<Record<StageSlot, StageSlotPlacement>>;
   propLabel: string | null;
   lighting: StageLightingPreset;
+  /** v6.1 L5：镜头/灯光声明值与 dev 覆盖 */
+  director: StageDirectorState;
   playing: boolean;
   ended: boolean;
   /** 降级总数（degradedCues 的 count 之和） */
@@ -94,6 +87,13 @@ export function useStageScript(args: {
   useTheaterPreload(cast.members, enabled && Boolean(scene));
 
   const [runId, setRunId] = React.useState(0);
+  const director = useStageDirector({
+    enabled,
+    scene,
+    resetKey: runId,
+    zoom: args.controller.payload.sceneZoom,
+    applyZoom: args.controller.setSceneZoom,
+  });
   const [index, setIndex] = React.useState(0);
   const [current, setCurrent] = React.useState<{ slot: StageSlot; text: string } | null>(null);
   const [motionCues, setMotionCues] = React.useState<Partial<Record<StageSlot, StageMotionCue>>>({});
@@ -103,13 +103,13 @@ export function useStageScript(args: {
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({});
   const [propLabel, setPropLabel] = React.useState<string | null>(null);
-  const [lighting, setLighting] = React.useState<StageLightingPreset>('warm');
   const [playing, setPlaying] = React.useState(true);
   const [ended, setEnded] = React.useState(false);
   const [degradedCues, setDegradedCues] = React.useState<readonly StageDegradedCue[]>([]);
   const playingRef = React.useRef(true);
   const lineSeqRef = React.useRef(0);
   const soundSeqRef = React.useRef(0);
+  const applyCameraCue = director.applyCameraCue;
   const total = React.useMemo(
     () => (scene ? countLines(scene.beats.map((beat) => beat.cue)) : 0),
     [scene],
@@ -133,7 +133,6 @@ export function useStageScript(args: {
     playingRef.current = true;
     lineSeqRef.current = 0;
     soundSeqRef.current = 0;
-    setLighting(resolveSceneLighting(scene.showType ?? 'dialogue', scene.stage?.lighting));
     controllerRef.current.applyDirection({ t: 'cast', members: cast.members });
   }, [enabled, scene, cast, runId]);
 
@@ -188,7 +187,7 @@ export function useStageScript(args: {
           });
         }
         if (cue.kind === 'camera') {
-          controller.setSceneZoom(CAMERA_ZOOM[cue.preset] ?? 1);
+          applyCameraCue(cue.preset, cue.target ?? null);
           if (cue.target) {
             controller.applyDirection({ t: 'focus', slot: actorSlot(cast, cue.target) });
           }
@@ -224,8 +223,8 @@ export function useStageScript(args: {
         setEnded(true);
       },
     };
-    const director = new ScriptDirector({ scenes: [scene], sink, seed: 7, allowSound: true });
-    director.play(scene.id, {
+    const scriptDirector = new ScriptDirector({ scenes: [scene], sink, seed: 7, allowSound: true });
+    scriptDirector.play(scene.id, {
       hour: new Date().getHours(),
       relationshipLevel: 'partner',
       mood: 'normal',
@@ -241,16 +240,16 @@ export function useStageScript(args: {
       if (disposed) return;
       const dt = playingRef.current ? now - last : 0;
       last = now;
-      director.update(dt);
+      scriptDirector.update(dt);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
-      director.dispose();
+      scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId]);
+  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {
@@ -273,7 +272,8 @@ export function useStageScript(args: {
     soundCue,
     positions,
     propLabel,
-    lighting,
+    lighting: director.effectiveLighting,
+    director,
     playing,
     ended,
     degraded: degradedCues.reduce((sum, item) => sum + item.count, 0),

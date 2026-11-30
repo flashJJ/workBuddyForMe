@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { Scene } from '@wbfm/shared/schemas';
+import { CAMERA_ZOOM, useStageDirector } from '../use-stage-director';
+
+type Lighting = 'warm' | 'cool' | 'spot' | 'none';
+
+function sceneOf(showType: Scene['showType'], lighting?: Lighting): Scene {
+  return {
+    id: `${showType}-${lighting ?? 'default'}`,
+    showType,
+    stage: lighting ? { lighting } : undefined,
+    cast: [],
+    beats: [],
+  } as unknown as Scene;
+}
+
+function setup(scene: Scene | null = sceneOf('song')) {
+  const applyZoom = vi.fn();
+  const hook = renderHook(
+    (props: { scene: Scene | null; zoom: number }) =>
+      useStageDirector({
+        enabled: true,
+        scene: props.scene,
+        resetKey: 0,
+        zoom: props.zoom,
+        applyZoom,
+      }),
+    { initialProps: { scene, zoom: 1 } },
+  );
+  return { ...hook, applyZoom };
+}
+
+describe('v6.1 L5：useStageDirector', () => {
+  it('灯光取场景声明值，未声明时按 ShowType 默认', () => {
+    const { result, rerender } = setup(sceneOf('song'));
+    expect(result.current.sceneLighting).toBe('spot');
+    expect(result.current.lightingExplicit).toBe(false);
+    expect(result.current.effectiveLighting).toBe('spot');
+
+    rerender({ scene: sceneOf('skit', 'cool'), zoom: 1 });
+    expect(result.current.sceneLighting).toBe('cool');
+    expect(result.current.lightingExplicit).toBe(true);
+  });
+
+  it('camera cue 应用缩放；覆盖后只记声明值，恢复跟随后回到最近声明', () => {
+    const { result, applyZoom } = setup(sceneOf('skit'));
+
+    act(() => result.current.applyCameraCue('medium', 'center'));
+    expect(result.current.camera).toBe('medium');
+    expect(result.current.cameraTarget).toBe('center');
+    expect(applyZoom).toHaveBeenLastCalledWith(CAMERA_ZOOM.medium);
+
+    act(() => result.current.setCameraOverride('close'));
+    expect(result.current.effectiveCamera).toBe('close');
+    expect(applyZoom).toHaveBeenLastCalledWith(CAMERA_ZOOM.close);
+
+    // 覆盖期间脚本继续走：声明值更新，画面不动
+    act(() => result.current.applyCameraCue('wide', null));
+    expect(result.current.camera).toBe('wide');
+    expect(result.current.cameraTarget).toBeNull();
+    expect(result.current.effectiveCamera).toBe('close');
+    expect(applyZoom).toHaveBeenCalledTimes(2);
+
+    act(() => result.current.setCameraOverride(null));
+    expect(result.current.effectiveCamera).toBe('wide');
+    expect(applyZoom).toHaveBeenLastCalledWith(CAMERA_ZOOM.wide);
+  });
+
+  it('灯光覆盖不影响声明值；换场清空覆盖与镜头声明', () => {
+    const { result, rerender } = setup(sceneOf('song'));
+    act(() => result.current.setCameraOverride('close'));
+    act(() => result.current.setLightingOverride('cool'));
+
+    expect(result.current.effectiveLighting).toBe('cool');
+    expect(result.current.sceneLighting).toBe('spot');
+
+    rerender({ scene: sceneOf('dialogue'), zoom: 1.2 });
+    expect(result.current.cameraOverride).toBeNull();
+    expect(result.current.camera).toBeNull();
+    expect(result.current.lightingOverride).toBeNull();
+    expect(result.current.effectiveLighting).toBe('warm');
+    expect(result.current.zoom).toBe(1.2);
+  });
+});
