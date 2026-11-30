@@ -161,7 +161,7 @@ export class VrmPoseLayer {
   get behaviorClaims(): readonly BehaviorClaim[] { return collectBehaviorClaims(this.anim.runner); }
 
   /** T1.8：行为观测快照（dev 预览面板 / __petDebug.behaviors） */
-  get behaviorDebug(): BehaviorDebugSnapshot { return this.anim.debug; }
+  get behaviorDebug(): BehaviorDebugSnapshot { return this.anim.debug; } get armIntentDebug(): string | null { return this.anim.armIntentDegraded; }
 
   /** T2.2：语义表情通道（dev 预览/后续 morph 轨道）；null 释放 */
   setMorphChannels(channels: Readonly<Record<string, number>> | null): void {
