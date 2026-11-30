@@ -83,29 +83,29 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [-0.12, 1, 0.1],
     },
   },
-  /** 鼓掌合掌：大臂垂在体侧，小臂朝前、掌心相对 */
+  /** 鼓掌合掌：大臂垂在体侧，小臂向前内收，双手在胸前中线合拢，掌心内上相对 */
   'pose.clap': {
     left: {
-      upper: [0.32, -0.86, 0.3],
-      lower: [-0.25, 0.25, 0.93],
-      palm: [-0.95, 0.05, 0.3],
+      upper: [0.18, -0.8, 0.57],
+      lower: [-0.6, 0.1, 0.79],
+      palm: [-0.55, 0.73, 0.4],
     },
     right: {
-      upper: [-0.32, -0.86, 0.3],
-      lower: [0.25, 0.25, 0.93],
-      palm: [0.95, 0.05, 0.3],
+      upper: [-0.18, -0.8, 0.57],
+      lower: [0.6, 0.1, 0.79],
+      palm: [0.55, 0.73, 0.4],
     },
   },
   /** 鼓掌张开：小臂朝前拉开，掌根分开、掌心仍相对 */
   'pose.clap-open': {
     left: {
-      upper: [0.42, -0.8, 0.34],
-      lower: [0.18, 0.35, 0.92],
+      upper: [0.18, -0.8, 0.57],
+      lower: [-0.15, 0.4, 0.9],
       palm: [-0.9, 0.1, 0.35],
     },
     right: {
-      upper: [-0.42, -0.8, 0.34],
-      lower: [-0.18, 0.35, 0.92],
+      upper: [-0.18, -0.8, 0.57],
+      lower: [0.15, 0.4, 0.9],
       palm: [0.9, 0.1, 0.35],
     },
   },
@@ -184,8 +184,8 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
   'pose.salute': {
     left: HANG.left,
     right: {
-      upper: [-0.8, -0.25, 0.35],
-      lower: [0.55, 0.72, 0.32],
+      upper: [-0.95, -0.1, 0.15],
+      lower: [0.7, 0.65, 0.15],
       palm: [-0.2, -0.9, 0.2],
     },
   },
@@ -193,9 +193,9 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
   'pose.cover-mouth': {
     left: HANG.left,
     right: {
-      upper: [-0.2, -0.55, 0.8],
-      lower: [0.35, 0.55, 0.75],
-      palm: [0, -0.1, -1],
+      upper: [-0.3, -0.85, 0.35],
+      lower: [0.45, 0.85, 0.15],
+      palm: [0.1, 0.1, -0.99],
     },
   },
   /** 伸手邀请：右臂前伸、掌心向上，左手垂臂 */
