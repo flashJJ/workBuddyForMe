@@ -33,4 +33,4 @@
 - [x] A5a `pnpm check`
 - [x] A5b `pnpm test:unit`
 - [x] A5c 定向 E2E：`stage-script-v60.spec.ts` + `pet-journal-v60.spec.ts`（5 passed）
-- [ ] A5d 提交 `test(script): 舞台脚本与剧场日记 E2E（M5 验收）`，仅推 `tencent`
+- [x] A5d 提交 `test(script): 舞台脚本与剧场日记 E2E（M5 验收）`，仅推 `tencent`
