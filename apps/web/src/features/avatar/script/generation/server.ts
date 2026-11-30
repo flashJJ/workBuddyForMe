@@ -17,7 +17,9 @@ import {
 } from './schedule';
 import { createPetScriptGenerator } from './service';
 import {
+  deleteJournalItem,
   journalDay,
+  journalScene,
   journalSettings,
   PET_SCRIPT_JOURNAL_KEY,
   recordPlayed,
@@ -131,6 +133,20 @@ export function createPetScriptServer(deps: PetScriptServerDeps) {
     view(date?: string) {
       const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateKey();
       return journalDay(resolveJournal(settings.getJson<unknown>(PET_SCRIPT_JOURNAL_KEY, null)), day);
+    },
+    /** v6.0 M5：取某条日记的完整剧本（重演用） */
+    scene(sceneId: string) {
+      return journalScene(
+        resolveJournal(settings.getJson<unknown>(PET_SCRIPT_JOURNAL_KEY, null)),
+        sceneId,
+      );
+    },
+    /** v6.0 M5：删除一条日记（只删记录） */
+    remove(sceneId: string) {
+      const state = resolveJournal(settings.getJson<unknown>(PET_SCRIPT_JOURNAL_KEY, null));
+      const next = deleteJournalItem(state, sceneId);
+      if (next !== state) settings.setJson(PET_SCRIPT_JOURNAL_KEY, next);
+      return { ok: next.items.length !== state.items.length };
     },
     /** 播放上报：只认已记录的 gen.* 场景，重复上报累加次数 */
     recordPlay(sceneId: string) {

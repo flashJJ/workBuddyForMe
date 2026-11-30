@@ -1,4 +1,5 @@
-/** @域 barrel script/performance/stage：舞台空间、镜头与灯光 */
+/** @域 barrel script/performance/stage：舞台空间、镜头、灯光与选角 */
 export * from './camera-plan';
+export * from './cast-plan';
 export * from './lighting';
 export * from './stage-space';

@@ -33,13 +33,15 @@ describe('M4 dance 模板', () => {
     );
     expect(sequences.length).toBeGreaterThanOrEqual(1);
     expect(sequences.every((cue) => cue.steps.length === 8)).toBe(true);
+    expect(sequences.every((cue) => cue.actor === 'actor:xuetuan')).toBe(true);
 
     const score = compilePerformanceScore(scene);
     const motions = score.tracks.body
       .map((step) => step.cue)
-      .filter((cue): cue is Extract<Cue, { kind: 'motion' }> => cue.kind === 'motion')
-      .map((cue) => cue.motion);
-    expect(new Set(motions).size).toBeGreaterThanOrEqual(8);
+      .filter((cue): cue is Extract<Cue, { kind: 'motion' }> => cue.kind === 'motion');
+    expect(new Set(motions.map((cue) => cue.motion)).size).toBeGreaterThanOrEqual(8);
+    // sequence 展开后的每个动作都继承执行角色
+    expect(motions.every((cue) => cue.actor === 'actor:xuetuan')).toBe(true);
     expect(score.tracks.space.length).toBeGreaterThanOrEqual(2);
     expect(score.tracks.camera.length).toBeGreaterThanOrEqual(2);
     expect(score.lighting).toBe('cool');
@@ -85,6 +87,17 @@ describe('M4 skit 模板', () => {
     const give = propCues.find((cue) => cue.action === 'give');
     expect(give?.target).toBeDefined();
     expect(cast.has(give!.target!)).toBe(true);
+    expect(give?.actor).toBe('actor:xuetuan');
+    expect(propCues.every((cue) => !cue.actor || cast.has(cue.actor))).toBe(true);
+    const lineActors = new Set(
+      cues
+        .filter(
+          (cue): cue is Extract<Cue, { kind: 'line' | 'speak' }> =>
+            cue.kind === 'line' || cue.kind === 'speak',
+        )
+        .map((cue) => cue.actor),
+    );
+    expect(lineActors.size).toBe(3);
     const facingTargets = movesOf(scene)
       .map((cue) => cue.facing)
       .filter((facing): facing is { actor: string } => typeof facing === 'object' && 'actor' in facing)

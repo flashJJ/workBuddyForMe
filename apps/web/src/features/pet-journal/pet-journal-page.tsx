@@ -4,6 +4,7 @@ import * as React from 'react';
 import { ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react';
 import type { PetScriptJournalDay, PetScriptJournalItem } from '@wbfm/shared/schemas';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
+import { useToast } from '@/components/common/toast';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,7 +33,17 @@ function formatTime(ms: number, locale: Language): string {
   });
 }
 
-function JournalRow({ item, locale }: { item: PetScriptJournalItem; locale: Language }) {
+function JournalRow({
+  item,
+  locale,
+  onReplay,
+  onDelete,
+}: {
+  item: PetScriptJournalItem;
+  locale: Language;
+  onReplay: (item: PetScriptJournalItem) => void;
+  onDelete: (item: PetScriptJournalItem) => void;
+}) {
   const { t } = useI18n();
   return (
     <li className="rounded-xl border bg-ui-card p-4">
@@ -58,11 +69,36 @@ function JournalRow({ item, locale }: { item: PetScriptJournalItem; locale: Lang
           <span>{t('pet.journal.playedAt', { time: formatTime(item.playedAt, locale) })}</span>
         ) : null}
       </div>
+      <div className="mt-3 flex justify-end gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!item.replayable}
+          title={item.replayable ? undefined : t('pet.journal.replayUnavailable')}
+          onClick={() => onReplay(item)}
+        >
+          {t('pet.journal.replay')}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onDelete(item)}>
+          {t('pet.journal.delete')}
+        </Button>
+      </div>
     </li>
   );
 }
 
-function JournalDay({ day, locale }: { day: PetScriptJournalDay; locale: Language }) {
+function JournalDay({
+  day,
+  locale,
+  onReplay,
+  onDelete,
+}: {
+  day: PetScriptJournalDay;
+  locale: Language;
+  onReplay: (item: PetScriptJournalItem) => void;
+  onDelete: (item: PetScriptJournalItem) => void;
+}) {
   const { t } = useI18n();
   if (day.items.length === 0) {
     return (
@@ -81,20 +117,42 @@ function JournalDay({ day, locale }: { day: PetScriptJournalDay; locale: Languag
       </div>
       <ul className="space-y-2">
         {day.items.map((item) => (
-          <JournalRow key={item.sceneId} item={item} locale={locale} />
+          <JournalRow
+            key={item.sceneId}
+            item={item}
+            locale={locale}
+            onReplay={onReplay}
+            onDelete={onDelete}
+          />
         ))}
       </ul>
     </>
   );
 }
 
-/** P8.6 日常回顾：某天生成了哪些剧情、演了几场 */
+/** P8.6 日常回顾：某天生成了哪些剧情、演了几场；v6.0 M5 支持重演与删除 */
 export function PetJournalPage() {
   const { t, locale } = useI18n();
+  const toast = useToast();
   const today = React.useMemo(() => dateKey(new Date()), []);
   const [date, setDate] = React.useState(today);
-  const { data, loading, error, reload } = usePetJournal(date);
+  const { data, loading, error, reload, remove } = usePetJournal(date);
   const isToday = date === today;
+
+  const replay = React.useCallback((item: PetScriptJournalItem) => {
+    window.location.assign(`/stage?stage=script&scene=${encodeURIComponent(item.sceneId)}`);
+  }, []);
+  const deleteItem = React.useCallback(
+    async (item: PetScriptJournalItem) => {
+      try {
+        await remove(item.sceneId);
+        toast.success(t('pet.journal.deleted'));
+      } catch {
+        toast.error(t('pet.journal.deleteFailed'));
+      }
+    },
+    [remove, t, toast],
+  );
 
   return (
     <PageShell
@@ -149,7 +207,9 @@ export function PetJournalPage() {
         {!loading && error ? (
           <ErrorState message={t('pet.journal.loadFail')} description={error} onRetry={reload} />
         ) : null}
-        {!loading && !error && data ? <JournalDay day={data} locale={locale} /> : null}
+        {!loading && !error && data ? (
+          <JournalDay day={data} locale={locale} onReplay={replay} onDelete={(item) => void deleteItem(item)} />
+        ) : null}
       </div>
     </PageShell>
   );

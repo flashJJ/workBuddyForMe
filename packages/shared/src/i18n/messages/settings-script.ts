@@ -1,13 +1,15 @@
 /** P8.6 settings.script 子命名空间：AI 日常剧情自动生成开关（拆分守行数门禁） */
 export const zhSettingsScript = {
-  title: 'AI 日常剧情',
+  title: '她的舞台',
   description:
-    '让 AI 每天写一小段剧本，台词与动作限定在已注册的原语里；断网或校验失败会自动回落到本地剧本。',
+    '每天晚上给她一场戏：自动生成、舞台演出、日记回看。台词与动作限定在已注册的原语里，断网或校验失败会自动回落。',
   enabled: '启用每日自动生成',
   enabledHint:
-    '默认关闭。开启后服务端每 15 分钟检查一次，距上次超过 30 分钟才会触发，失败也会计入次数；勿扰时段内跳过且不计次，每日次数设为 0 表示不生成。需要先配置对话模型，未配置时会回落到本地剧本。',
+    '默认开启，每天 2 场。到达生成窗口后服务端每 15 分钟检查一次，距上次超过 30 分钟才会触发；失败也会计入次数。勿扰时段内跳过且不计次，结束后仍在窗口内会顺延生成；每日次数设为 0 表示不生成。需要先配置对话模型，未配置时会回落到本地剧本。',
   perDay: '每日次数',
   perDayUnit: '次',
+  windowHour: '生成窗口',
+  windowHourUnit: '后',
   today: '今日已自动生成 {runs}/{limit} 次',
   retention: '回顾保留',
   retentionHint: '默认永久保留；也可以只保留最近 7/30/90/365 天，旧记录会自动清理。',
@@ -71,14 +73,16 @@ export const zhSettingsScript = {
 };
 
 export const enSettingsScript = {
-  title: 'AI daily stories',
+  title: 'Her stage',
   description:
-    'Let the AI write a short script each day. Lines and actions are limited to registered primitives, and it falls back to local scripts offline or when validation fails.',
+    'One show every evening: auto-generation, stage performance, and journal replay. Lines and actions stay within registered primitives and fall back offline or on validation failure.',
   enabled: 'Enable daily auto-generation',
   enabledHint:
-    'Off by default. When on, the server checks every 15 minutes and runs only if 30 minutes have passed since the last run. Failed runs also count. Quiet hours are skipped without consuming a run; set daily runs to 0 to disable. A chat model is required; without one it falls back to local scripts.',
+    'On by default, 2 runs per day. After the generation window opens, the server checks every 15 minutes and runs only if 30 minutes have passed since the last run; failed runs also count. Quiet hours are skipped without consuming a run and resume after they end while still in the window; set daily runs to 0 to disable. A chat model is required; without one it falls back to local scripts.',
   perDay: 'Runs per day',
   perDayUnit: 'runs',
+  windowHour: 'Generation window',
+  windowHourUnit: 'or later',
   today: 'Auto-generated today: {runs}/{limit}',
   retention: 'Journal retention',
   retentionHint:

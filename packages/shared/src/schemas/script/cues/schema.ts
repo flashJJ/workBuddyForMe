@@ -27,6 +27,8 @@ import {
 const fadeMsSchema = z.number().int().min(0).max(5000).optional();
 const holdMsSchema = z.number().int().min(0).max(60_000).optional();
 const idSchema = z.string().trim().min(1).max(160);
+/** v6.0 M5：角色绑定；与 Scene.cast 同口径 */
+const actorSchema = z.string().trim().min(1).max(80).optional();
 const poolSchema = z.enum(Object.keys(PET_LINE_POOLS) as [PetLinePoolId, ...PetLinePoolId[]]);
 
 const speakCueSchema = z.object({
@@ -34,6 +36,7 @@ const speakCueSchema = z.object({
   text: z.string().min(1).max(200).optional(),
   pool: poolSchema.optional(),
   tts: z.boolean().optional(),
+  actor: actorSchema,
 });
 
 const branchCueSchema = z.object({
@@ -90,11 +93,12 @@ const moveFacingSchema = z.union([
 /** Cue zod 校验（branch 递归；未知 kind 与非法参数均带路径拒绝） */
 export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
   z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('pose'), preset: idSchema, fadeMs: fadeMsSchema }),
+    z.object({ kind: z.literal('pose'), preset: idSchema, fadeMs: fadeMsSchema, actor: actorSchema }),
     z.object({
       kind: z.literal('gesture'),
       gesture: z.enum(SCRIPT_GESTURES),
       intensity: z.number().min(0).max(1).optional(),
+      actor: actorSchema,
     }),
     z.object({
       kind: z.literal('motion'),
@@ -102,8 +106,9 @@ export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
       loop: z.boolean().optional(),
       fadeMs: fadeMsSchema,
       direction: z.enum(MOTION_DIRECTIONS).optional(),
+      actor: actorSchema,
     }),
-    z.object({ kind: z.literal('behavior'), behavior: idSchema }),
+    z.object({ kind: z.literal('behavior'), behavior: idSchema, actor: actorSchema }),
     z.object({
       kind: z.literal('prop'),
       prop: idSchema,
@@ -112,22 +117,26 @@ export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
       slot: idSchema.optional(),
       position: stagePositionSchema.optional(),
       pair: z.object({ base: idSchema, on: idSchema }).optional(),
+      actor: actorSchema,
     }),
     z.object({
       kind: z.literal('expression'),
       tag: z.enum(EXPRESSION_TAGS),
       holdMs: holdMsSchema,
+      actor: actorSchema,
     }),
     z.object({
       kind: z.literal('look'),
       target: z.enum(SCRIPT_LOOK_TARGETS),
       weight: z.number().min(0).max(1).optional(),
       holdMs: holdMsSchema,
+      actor: actorSchema,
     }),
     z.object({
       kind: z.literal('line'),
       pool: poolSchema,
       ms: z.number().int().min(0).max(60_000).optional(),
+      actor: actorSchema,
     }),
     speakCueSchema,
     z.object({ kind: z.literal('wait'), ms: z.number().int().min(0).max(600_000) }),
@@ -149,6 +158,7 @@ export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
       facing: moveFacingSchema.optional(),
       durationMs: z.number().int().min(0).max(60_000).optional(),
       speed: z.enum(MOVE_SPEEDS).optional(),
+      actor: actorSchema,
     }),
     z.object({
       kind: z.literal('emit'),
@@ -166,6 +176,7 @@ export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
       steps: z.array(sequenceStepSchema).min(1).max(SEQUENCE_MAX_STEPS),
       totalMs: z.number().int().min(1).max(SEQUENCE_MAX_MS),
       interrupt: z.enum(SEQUENCE_INTERRUPT_POLICIES).optional(),
+      actor: actorSchema,
     }),
   ]).superRefine((cue, ctx) => {
     if (cue.kind === 'move') {

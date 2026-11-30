@@ -14,24 +14,25 @@ export interface ExpandedSequenceStep {
   cue: Cue;
 }
 
-function stepCue(step: SequenceStep): Cue | null {
+function stepCue(step: SequenceStep, actor?: string): Cue | null {
+  const withActor = <T extends Cue>(cue: T): T => (actor ? { ...cue, actor } : cue);
   if (step.motion) {
     const cue: Extract<Cue, { kind: 'motion' }> = { kind: 'motion', motion: step.motion };
     if (step.fadeMs !== undefined) cue.fadeMs = step.fadeMs;
     if (step.direction !== undefined) cue.direction = step.direction;
-    return cue;
+    return withActor(cue);
   }
   if (step.pose) {
     const cue: Extract<Cue, { kind: 'pose' }> = { kind: 'pose', preset: step.pose };
     if (step.fadeMs !== undefined) cue.fadeMs = step.fadeMs;
-    return cue;
+    return withActor(cue);
   }
   if (step.gesture) {
     const cue: Extract<Cue, { kind: 'gesture' }> = { kind: 'gesture', gesture: step.gesture };
     if (step.intensity !== undefined) cue.intensity = step.intensity;
-    return cue;
+    return withActor(cue);
   }
-  if (step.behavior) return { kind: 'behavior', behavior: step.behavior };
+  if (step.behavior) return withActor({ kind: 'behavior', behavior: step.behavior });
   return null;
 }
 
@@ -39,7 +40,7 @@ function stepCue(step: SequenceStep): Cue | null {
 export function expandSequence(cue: SequenceCue, baseAt = 0): ExpandedSequenceStep[] {
   const out: ExpandedSequenceStep[] = [];
   for (const step of cue.steps) {
-    const body = stepCue(step);
+    const body = stepCue(step, cue.actor);
     if (body) out.push({ at: baseAt + step.at, cue: body });
   }
   return out;

@@ -57,17 +57,26 @@ export type MoveSpeed = (typeof MOVE_SPEEDS)[number];
 export const CAMERA_PRESETS = ['wide', 'medium', 'close', 'over-shoulder', 'follow'] as const;
 export type CameraPreset = (typeof CAMERA_PRESETS)[number];
 
+/**
+ * v6.0 M5：cue 的角色绑定。
+ *
+ * `actor` 取值与 Scene.cast 同口径（`actor:<id>`）；缺省时由执行端按 cast 首位兜底，
+ * 保证旧剧本（无 actor）零回归；单形象桌宠忽略该字段。
+ */
+
 export interface PoseCue {
   kind: 'pose';
   /** Preset id（见 presets.ts） */
   preset: string;
   fadeMs?: number;
+  actor?: string;
 }
 export interface GestureCue {
   kind: 'gesture';
   gesture: ScriptGesture;
   /** 0..1，缺省 1 */
   intensity?: number;
+  actor?: string;
 }
 export interface MotionCue {
   kind: 'motion';
@@ -77,11 +86,13 @@ export interface MotionCue {
   fadeMs?: number;
   /** v6.0：方向变体；缺省/缺向回退基础动作 */
   direction?: MotionDirection;
+  actor?: string;
 }
 /** M0c：L3 分层行为（behaviors/ 注册表，如 behavior.lifted） */
 export interface BehaviorCue {
   kind: 'behavior';
   behavior: string;
+  actor?: string;
 }
 /** S3：手持道具（id 由 prop-manifest 白名单校验，挂哪只手由 manifest 决定） */
 export interface PropCue {
@@ -96,6 +107,8 @@ export interface PropCue {
   position?: { x: number; z: number };
   /** v6.0：pair 表示两个道具需要同时出现（凳子 + 吉他） */
   pair?: { base: string; on: string };
+  /** v6.0 M5：持有/使用该道具的角色 */
+  actor?: string;
 }
 
 /** v6.0：动作段落中的单个步骤；同一步骤只能有一个身体通道 */
@@ -122,6 +135,8 @@ export interface SequenceCue {
   /** 段落总时长，不能早于最后一步的结束时间 */
   totalMs: number;
   interrupt?: SequenceInterruptPolicy;
+  /** v6.0 M5：整段动作的执行角色 */
+  actor?: string;
 }
 
 export type MoveDestination = { slot: string } | { x: number; z: number } | { near: string };
@@ -137,6 +152,8 @@ export interface MoveCue {
   facing?: MoveFacing;
   durationMs?: number;
   speed?: MoveSpeed;
+  /** v6.0 M5：走位角色 */
+  actor?: string;
 }
 
 /** v6.0：镜头预设切换（自由运镜不在 v6.0 范围） */
@@ -152,6 +169,7 @@ export interface ExpressionCue {
   tag: ExpressionTag;
   /** 临时表情保留毫秒；0 = 常驻不自动恢复（对应旧 executor 的 setExpression） */
   holdMs?: number;
+  actor?: string;
 }
 export interface LookCue {
   kind: 'look';
@@ -159,6 +177,7 @@ export interface LookCue {
   /** 0..1，缺省 1 */
   weight?: number;
   holdMs?: number;
+  actor?: string;
 }
 export interface LineCue {
   kind: 'line';
@@ -166,6 +185,8 @@ export interface LineCue {
   pool: PetLinePoolId;
   /** 字幕留存毫秒 */
   ms?: number;
+  /** v6.0 M5：发言角色 */
+  actor?: string;
 }
 export interface SpeakCue {
   kind: 'speak';
@@ -174,6 +195,7 @@ export interface SpeakCue {
   pool?: PetLinePoolId;
   /** 是否经主窗 TTS 队列发声，缺省 true */
   tts?: boolean;
+  actor?: string;
 }
 export interface WaitCue {
   kind: 'wait';

@@ -30,19 +30,28 @@ export function buildSongTemplate(params: ShowTemplateParams): Scene {
   };
 
   push(0, { kind: 'sound', sound: 'bgm:theme-warm', volume: 0.3 });
-  push(0, { kind: 'expression', tag: 'joy', holdMs: 3_000 });
-  push(0, { kind: 'prop', prop: mic, action: 'hold' });
+  push(0, { kind: 'expression', tag: 'joy', holdMs: 3_000, actor: speaker });
+  push(0, { kind: 'prop', prop: mic, action: 'hold', actor: speaker });
   push(0, { kind: 'camera', preset: 'wide' });
 
   // 第 1 小节起进人声；每个小节首拍一条口型，保证与节拍网格严格对齐
   for (let index = 1; index < bars.length; index += 1) {
     const at = bars[index]!.at;
-    push(at, lineCue(params, index - 1, 'cheer', plan.barMs - 200));
-    push(at, { kind: 'gesture', gesture: rotate(GESTURES, seed + index)[0]!, intensity: 0.85 });
+    push(at, lineCue(params, index - 1, 'cheer', plan.barMs - 200, speaker));
+    push(at, {
+      kind: 'gesture',
+      gesture: rotate(GESTURES, seed + index)[0]!,
+      intensity: 0.85,
+      actor: speaker,
+    });
     if (index % 2 === 0) {
-      push(at + plan.beatMs / 2, { kind: 'motion', motion: rotate(MOTIONS, seed + index)[0]! });
+      push(at + plan.beatMs / 2, {
+        kind: 'motion',
+        motion: rotate(MOTIONS, seed + index)[0]!,
+        actor: speaker,
+      });
     }
-    if (index === 1) push(at, { kind: 'prop', prop: mic, action: 'use' });
+    if (index === 1) push(at, { kind: 'prop', prop: mic, action: 'use', actor: speaker });
   }
 
   const midBar = bars[Math.floor(bars.length / 2)];
@@ -60,6 +69,7 @@ export function buildSongTemplate(params: ShowTemplateParams): Scene {
     if (partner) {
       push(endBar.at, {
         kind: 'move',
+        actor: speaker,
         to: { near: partner },
         facing: { actor: partner },
         durationMs: 1_200,
@@ -67,6 +77,11 @@ export function buildSongTemplate(params: ShowTemplateParams): Scene {
       });
     }
   }
-  push(params.durationMs - plan.beatMs * 2, { kind: 'prop', prop: mic, action: 'put-away' });
+  push(params.durationMs - plan.beatMs * 2, {
+    kind: 'prop',
+    prop: mic,
+    action: 'put-away',
+    actor: speaker,
+  });
   return templateScene(params, 'song', actors, beats);
 }

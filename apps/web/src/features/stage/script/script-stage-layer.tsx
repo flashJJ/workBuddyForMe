@@ -1,0 +1,128 @@
+'use client';
+
+import type { MessageKey } from '@wbfm/shared/i18n';
+import { STAGE_LIGHTING_STYLES } from '@wbfm/shared/schemas';
+import { useI18n } from '@/lib/i18n/use-i18n';
+import type { StageScriptPlayer } from './use-stage-script';
+
+const BTN =
+  'rounded-md border border-white/15 bg-white/10 px-2 py-1 text-[11px] text-white/90 transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40';
+
+const PROP_ACTION_KEYS: Readonly<Record<string, MessageKey>> = {
+  hold: 'stage.script.propActions.hold',
+  use: 'stage.script.propActions.use',
+  give: 'stage.script.propActions.give',
+  place: 'stage.script.propActions.place',
+  'put-away': 'stage.script.propActions.put-away',
+  show: 'stage.script.propActions.show',
+  hide: 'stage.script.propActions.hide',
+  attach: 'stage.script.propActions.attach',
+  detach: 'stage.script.propActions.detach',
+};
+
+/**
+ * v6.0 M5：今晚有戏的舞台叠层。
+ *
+ * 只负责灯光染色、加载幕、进度与暂停/重播/退出；
+ * 台词、表情、动作仍由 StageDialogBox / StageActor 消费。
+ */
+export function ScriptStageLayer(props: {
+  player: StageScriptPlayer;
+  loading: boolean;
+  onToggle: () => void;
+  onRestart: () => void;
+  onExit: () => void;
+}) {
+  const { t } = useI18n();
+  const { player, loading } = props;
+  const style = STAGE_LIGHTING_STYLES[player.lighting];
+  const propText = player.propLabel ? player.propLabel.split(':') : null;
+  const propAction = propText?.[0] ?? '';
+  const propId = propText?.[1] ?? '';
+  const actionKey = PROP_ACTION_KEYS[propAction];
+
+  return (
+    <>
+      <div
+        className="pointer-events-none absolute inset-0 z-[6]"
+        aria-hidden="true"
+        data-testid="stage-script-lighting"
+        style={{
+          backgroundColor: style.color,
+          opacity: style.opacity,
+          mixBlendMode: 'soft-light',
+        }}
+      />
+      <div
+        className="pointer-events-auto absolute right-3 top-3 z-40 space-y-1 rounded-lg border border-white/10 bg-black/55 px-3 py-2 text-[11px] text-white/85 backdrop-blur-md"
+        data-testid="stage-script-status"
+      >
+        <p className="text-xs font-semibold">{t('stage.script.title')}</p>
+        {player.total > 0 && (
+          <p className="text-white/60">
+            {t('stage.script.line', { index: player.index, total: player.total })}
+          </p>
+        )}
+        {propId && (
+          <p className="text-white/60">
+            {t('stage.script.prop', {
+              prop: `${actionKey ? t(actionKey) : propAction} ${propId}`,
+            })}
+          </p>
+        )}
+        {player.degraded > 0 && (
+          <p className="text-amber-200/80">{t('stage.script.degraded', { count: player.degraded })}</p>
+        )}
+      </div>
+
+      {(loading || (player.scene && !player.ready)) && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-black/70 text-white">
+          <p className="text-sm">{loading ? t('stage.script.loading') : t('stage.script.empty')}</p>
+          {!loading && player.readyTotal > 0 && (
+            <p className="text-xs text-white/60">
+              {t('stage.script.loadingCount', {
+                done: player.readyCount,
+                total: player.readyTotal,
+              })}
+            </p>
+          )}
+        </div>
+      )}
+
+      {!loading && !player.scene && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/70 text-white">
+          <p className="text-sm">{t('stage.script.noScene')}</p>
+          <button type="button" className={BTN} onClick={props.onExit}>
+            {t('stage.script.exit')}
+          </button>
+        </div>
+      )}
+
+      {player.ended && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/60 text-white">
+          <p className="text-lg font-semibold">{t('stage.script.ended')}</p>
+          <button type="button" className={BTN} data-testid="stage-script-restart" onClick={props.onRestart}>
+            {t('stage.script.restart')}
+          </button>
+          <button type="button" className={BTN} onClick={props.onExit}>
+            {t('stage.script.exit')}
+          </button>
+        </div>
+      )}
+
+      {player.scene && !player.ended && !loading && (
+        <div className="pointer-events-auto absolute bottom-3 right-3 z-40 flex gap-1">
+          <button type="button" className={BTN} data-testid="stage-script-toggle" onClick={props.onToggle}>
+            {player.playing ? t('stage.script.pause') : t('stage.script.resume')}
+          </button>
+          <button type="button" className={BTN} data-testid="stage-script-replay" onClick={props.onRestart}>
+            {t('stage.script.restart')}
+          </button>
+          <button type="button" className={BTN} onClick={props.onExit}>
+            {t('stage.script.exit')}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,8 +1,10 @@
 import {
   PET_SCRIPT_JOURNAL_MAX_RETENTION_DAYS,
+  sceneSchema,
   type PetScriptJournalDay,
   type PetScriptJournalItem,
   type PetScriptJournalSettings,
+  type Scene,
 } from '@wbfm/shared/schemas';
 import { localDateKey } from './state';
 
@@ -40,6 +42,8 @@ export interface JournalGeneratedInput {
   source: PetScriptJournalSource;
   /** 生成时间（epoch ms） */
   at: number;
+  /** v6.0 M5：完整剧本，供重演 */
+  scene: Scene;
 }
 
 function text(value: unknown, max: number): string {
@@ -62,6 +66,10 @@ function resolveItem(raw: unknown): PetScriptJournalItem | null {
   const sceneId = text(value.sceneId, 120);
   const generatedAt = timestamp(value.generatedAt);
   if (!sceneId || !generatedAt) return null;
+  const scene =
+    value.scene && typeof value.scene === 'object'
+      ? sceneSchema.safeParse(value.scene)
+      : null;
   return {
     sceneId,
     title: text(value.title, 40) || sceneId,
@@ -70,7 +78,11 @@ function resolveItem(raw: unknown): PetScriptJournalItem | null {
     source: value.source === 'auto' ? 'auto' : 'manual',
     generatedAt,
     playedAt: timestamp(value.playedAt),
-    playCount: typeof value.playCount === 'number' && value.playCount > 0 ? Math.floor(value.playCount) : 0,
+    playCount:
+      typeof value.playCount === 'number' && value.playCount > 0
+        ? Math.floor(value.playCount)
+        : 0,
+    ...(scene?.success ? { scene: scene.data } : {}),
   };
 }
 
@@ -125,6 +137,7 @@ export function recordGenerated(
     generatedAt: input.at,
     playedAt: null,
     playCount: 0,
+    scene: input.scene,
   };
   return {
     ...state,
@@ -153,11 +166,33 @@ export function recordPlayed(
   };
 }
 
-/** 某一天的回顾视图（按本地日期分桶） */
+/** v6.0 M5：取某条日记的完整剧本（重演用） */
+export function journalScene(state: PetScriptJournalState, sceneId: string): Scene | null {
+  return state.items.find((item) => item.sceneId === sceneId)?.scene ?? null;
+}
+
+/** v6.0 M5：删除一条日记（只删记录，不影响生成队列） */
+export function deleteJournalItem(
+  state: PetScriptJournalState,
+  sceneId: string,
+): PetScriptJournalState {
+  if (!state.items.some((item) => item.sceneId === sceneId)) return state;
+  return { ...state, items: state.items.filter((item) => item.sceneId !== sceneId) };
+}
+
+/** 列表视图剥离完整剧本，避免一次返回多场大 JSON */
+function publicItem(item: PetScriptJournalItem): PetScriptJournalItem {
+  const copy = { ...item };
+  const replayable = Boolean(copy.scene);
+  delete copy.scene;
+  return { ...copy, replayable };
+}
+
+/** 某一天的回顾视图（按本地日期分桶；不返回剧本正文） */
 export function journalDay(state: PetScriptJournalState, date: string): PetScriptJournalDay {
-  const items = state.items.filter(
-    (item) => localDateKey(new Date(item.generatedAt)) === date,
-  );
+  const items = state.items
+    .filter((item) => localDateKey(new Date(item.generatedAt)) === date)
+    .map(publicItem);
   return {
     date,
     items,

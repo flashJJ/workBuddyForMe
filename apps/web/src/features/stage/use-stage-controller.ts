@@ -24,8 +24,8 @@ import type { StagePowerMode } from './stage-toolbar';
 const FOCUS_CYCLE: StageSlot[] = ['left', 'center', 'right'];
 const CONTROLS_FADE_MS = 2600;
 
-/** mock=本地演示（M1）；run=真实协作 run（M2）；meeting=多助手会议（M3）；theater=内置小剧场（M4） */
-export type StageMode = 'mock' | 'run' | 'meeting' | 'theater';
+/** mock=本地演示（M1）；run=真实协作 run（M2）；meeting=多助手会议（M3）；theater=内置小剧场（M4）；script=今晚有戏（M5） */
+export type StageMode = 'mock' | 'run' | 'meeting' | 'theater' | 'script';
 export type StageRunStatus = 'connecting' | 'running' | 'done' | 'failed';
 
 export interface StageLine {
@@ -66,6 +66,8 @@ export interface StageController {
   toggleUi: () => void;
   patchPlacement: (slot: StageSlot, placement: StageSlotPlacement) => void;
   zoomSceneBy: (delta: number) => void;
+  /** v6.0 M5：镜头预设直接落到画面缩放 */
+  setSceneZoom: (zoom: number) => void;
   levelReader: (slot: StageSlot) => () => number;
   loadPayload: (payload: StageScenePayload) => void;
   poke: () => void;
@@ -232,6 +234,10 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     setPayloadState((prev) => ({ ...prev, sceneZoom: clampSceneZoom(prev.sceneZoom + delta) }));
   }, []);
 
+  const setSceneZoom = React.useCallback((zoom: number) => {
+    setPayloadState((prev) => ({ ...prev, sceneZoom: clampSceneZoom(zoom) }));
+  }, []);
+
   const levelReader = React.useCallback(
     (slot: StageSlot) => () => {
       // 仅当前发言者给正弦口型，其余静默
@@ -284,6 +290,7 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     toggleUi,
     patchPlacement,
     zoomSceneBy,
+    setSceneZoom,
     levelReader,
     loadPayload,
     poke: pokeControls,

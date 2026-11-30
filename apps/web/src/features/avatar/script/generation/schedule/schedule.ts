@@ -4,12 +4,13 @@ import {
 } from '@wbfm/shared/schemas';
 
 /**
- * P8.5/P8.6：每日自动生成的轻量调度（不新建常驻定时器）。
+ * v6.0 M5：每日剧场调度（不新建常驻定时器）。
  *
- * - 间隔机制：启用后第一次检查立即到期，之后两次之间至少间隔 30 分钟；
- * - 客户端每小时心跳一次 tick，因此实际节奏约为每小时最多一场；
- * - 每日次数默认 5、可在设置页配置 0–24（0 = 不生成），达到上限后当天不再触发；
- * - 默认关闭，`enabled` / `perDay` 跨天保留，`runsToday` / `lastRunAt` 每天清零。
+ * - 默认开启、每天 2 场；20:00 后进入当日窗口（0–23 可调）；
+ * - 窗口内首次检查立即到期，之后两次之间至少间隔 30 分钟；
+ * - 服务端每 15 分钟心跳一次 tick，客户端心跳保留，两边按日期与间隔去重；
+ * - 勿扰时段内跳过且不消耗当日次数，勿扰结束后仍在窗口内则顺延生成；
+ * - `enabled` / `perDay` / `windowHour` 跨天保留，`runsToday` / `lastRunAt` 每天清零。
  */
 
 export const PET_SCRIPT_SCHEDULE_KEY = 'pet-script.schedule';
@@ -21,6 +22,8 @@ export interface ScheduleState {
   date: string;
   enabled: boolean;
   perDay: number;
+  /** 每日生成窗口（0–23 点）；到达后才触发 */
+  windowHour: number;
   runsToday: number;
   lastRunAt: number | null;
 }
@@ -76,17 +79,33 @@ export function normalizePerDay(value: unknown): number {
   return Math.min(maxPerDay, Math.max(minPerDay, Math.floor(value)));
 }
 
-/** 跨天重置今日次数与上次运行时间，保留用户开关与每日次数 */
+/** 生成窗口归一到 0–23 点；旧数据没有该字段时用默认 20 点 */
+export function normalizeWindowHour(value: unknown): number {
+  const { defaultWindowHour, minWindowHour, maxWindowHour } = PET_SCRIPT_SCHEDULE_LIMITS;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return defaultWindowHour;
+  return Math.min(maxWindowHour, Math.max(minWindowHour, Math.floor(value)));
+}
+
+/**
+ * 跨天重置今日次数与上次运行时间，保留用户开关/每日次数/生成窗口。
+ * v6.0 M5：旧数据没有 enabled 字段时按默认开启处理，显式 false 仍保持关闭。
+ */
 export function resolveScheduleState(raw: unknown, date: string): ScheduleState {
   const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
   const perDay = normalizePerDay(value?.perDay);
-  if (!value) return { date, enabled: false, perDay, runsToday: 0, lastRunAt: null };
-  const enabled = value.enabled === true;
-  if (value.date !== date) return { date, enabled, perDay, runsToday: 0, lastRunAt: null };
+  const windowHour = normalizeWindowHour(value?.windowHour);
+  if (!value) {
+    return { date, enabled: true, perDay, windowHour, runsToday: 0, lastRunAt: null };
+  }
+  const enabled = value.enabled !== false;
+  if (value.date !== date) {
+    return { date, enabled, perDay, windowHour, runsToday: 0, lastRunAt: null };
+  }
   return {
     date,
     enabled,
     perDay,
+    windowHour,
     runsToday: countOrZero(value.runsToday),
     lastRunAt: numberOrNull(value.lastRunAt),
   };
@@ -100,17 +119,23 @@ export function setSchedulePerDay(state: ScheduleState, perDay: number): Schedul
   return { ...state, perDay: normalizePerDay(perDay) };
 }
 
+export function setScheduleWindowHour(state: ScheduleState, windowHour: number): ScheduleState {
+  return { ...state, windowHour: normalizeWindowHour(windowHour) };
+}
+
 export function scheduleSummary(state: ScheduleState): PetScriptScheduleSummary {
   return {
     enabled: state.enabled,
     perDay: state.perDay,
     runsToday: state.runsToday,
+    windowHour: state.windowHour,
   };
 }
 
-/** 到期判定：首次立即到期；之后距上次运行满 30 分钟且当天次数未用尽 */
+/** 到期判定：到达当日窗口；首次立即到期；之后距上次运行满 30 分钟且次数未用尽 */
 export function isScheduleDue(state: ScheduleState, now: Date): boolean {
   if (!state.enabled) return false;
+  if (now.getHours() < state.windowHour) return false;
   if (state.runsToday >= state.perDay) return false;
   if (state.lastRunAt === null) return true;
   return now.getTime() - state.lastRunAt >= SCHEDULE_MIN_INTERVAL_MS;

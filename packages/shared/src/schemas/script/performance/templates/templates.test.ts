@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Cue } from '../../cues';
 import { sceneSchema, type Scene } from '../../scene';
 import { compilePerformanceScore } from '../compile';
 import {
@@ -71,6 +72,13 @@ describe('M4 dialogue 模板', () => {
     expect(kinds.has('move')).toBe(true);
     expect(kinds.has('camera')).toBe(true);
     expect(cues.filter((cue) => cue.kind === 'line').length).toBeGreaterThanOrEqual(3);
+    const cast = new Set(scene.cast ?? []);
+    const lines = cues.filter(
+      (cue): cue is Extract<Cue, { kind: 'line' | 'speak' }> =>
+        cue.kind === 'line' || cue.kind === 'speak',
+    );
+    expect(lines.every((cue) => Boolean(cue.actor) && cast.has(cue.actor!))).toBe(true);
+    expect(new Set(lines.map((cue) => cue.actor)).size).toBe(2);
 
     const score = compilePerformanceScore(scene);
     expect(score.durationMs).toBeLessThanOrEqual(90_000);
@@ -110,17 +118,16 @@ describe('M4 song 节拍与口型', () => {
 
     const sound = cues.find((cue) => cue.kind === 'sound');
     expect(sound).toEqual({ kind: 'sound', sound: 'bgm:theme-warm', volume: 0.3 });
-    const props = cues.filter((cue) => cue.kind === 'prop');
-    expect(props.map((cue) => (cue.kind === 'prop' ? cue.prop : ''))).toEqual([
+    const props = cues.filter(
+      (cue): cue is Extract<Cue, { kind: 'prop' }> => cue.kind === 'prop',
+    );
+    expect(props.map((cue) => cue.prop)).toEqual([
       'microphone',
       'microphone',
       'microphone',
     ]);
-    expect(props.map((cue) => (cue.kind === 'prop' ? cue.action : ''))).toEqual([
-      'hold',
-      'use',
-      'put-away',
-    ]);
+    expect(props.map((cue) => cue.action)).toEqual(['hold', 'use', 'put-away']);
+    expect(props.every((cue) => cue.actor === 'actor:xuetuan')).toBe(true);
 
     const mouth = scene.beats.filter(
       (beat) => beat.cue.kind === 'line' || beat.cue.kind === 'speak',

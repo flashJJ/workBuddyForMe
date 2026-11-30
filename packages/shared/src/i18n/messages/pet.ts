@@ -53,6 +53,11 @@ export const zhPet = {
     neverPlayed: '还没播放过',
     playTimes: '播放 {count} 次',
     noTheme: '未记录主题',
+    replay: '重演',
+    replayUnavailable: '未保存剧本',
+    delete: '删除',
+    deleted: '已删除这条回顾',
+    deleteFailed: '删除失败',
   },
   /** v5.7：连续输入时的轻声陪伴（长冷却，避免打断） */
   typing: {
@@ -116,6 +121,11 @@ export const enPet = {
     neverPlayed: 'Not played yet',
     playTimes: 'Played {count} times',
     noTheme: 'No theme recorded',
+    replay: 'Replay',
+    replayUnavailable: 'Script not saved',
+    delete: 'Delete',
+    deleted: 'Journal entry deleted',
+    deleteFailed: 'Failed to delete',
   },
   typing: {
     line0: "You're typing so earnestly. I'm right here with you.",
