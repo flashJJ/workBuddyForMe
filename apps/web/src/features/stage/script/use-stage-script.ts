@@ -20,7 +20,7 @@ import { initialStagePositions, resolveMovePosition } from './script-position';
 import { mergeDegradedCue, resolveScriptMotion, type StageDegradedCue } from './script-motion';
 import { resolvePropCue, type StagePropCue } from './script-prop';
 import type { ScriptSoundCue } from './script-bgm';
-import { useStageDirector, type StageDirectorState } from './use-stage-director';
+import { useStageDirector, type StageDirectorState } from './director';
 
 export interface StageScriptPlayer {
   scene: Scene | null;

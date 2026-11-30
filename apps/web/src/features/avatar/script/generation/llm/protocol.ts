@@ -1,5 +1,5 @@
-import type { ScriptPrimitiveCatalog } from '../validation/registry';
-import { GENERATED_SCENE_TRIGGERS } from './constants';
+import type { ScriptPrimitiveCatalog } from '../../validation/registry';
+import { GENERATED_SCENE_TRIGGERS } from '../constants';
 
 /**
  * P8.3：剧本生成提示词。

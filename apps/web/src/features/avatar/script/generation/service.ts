@@ -11,8 +11,7 @@ import { createScriptPrimitives } from '../validation/registry';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../../animation';
 import { GENERATED_SCENE_TRIGGERS } from './constants';
 import type { PetScriptJournalSource, PetScriptJournalStore } from './journal';
-import { parseGeneratedScene } from './parse';
-import { buildScriptGenerationPrompt } from './protocol';
+import { buildScriptGenerationPrompt, parseGeneratedScene } from './llm';
 import {
   estimateTokens,
   hasCapacity,
@@ -30,7 +29,7 @@ import {
   type StoryState,
 } from './story';
 import { topicsContextForPrompt, type DailyTopics, type PetTopicFetcher } from './topics';
-import { attemptShow } from './show-generate';
+import { attemptShow } from './show';
 import { commitGeneratedScene } from './commit-scene';
 import {
   errorText,

@@ -5,8 +5,8 @@
  * 舞蹈允许动作序列与灯光切换，小品最全。生成器与演出谱共用这份策略。
  */
 
-import type { Cue } from '../cues';
-import { SHOW_TYPES, type ShowType } from '../show';
+import type { Cue } from '../../cues';
+import { SHOW_TYPES, type ShowType } from '../../show';
 
 export type CueKind = Cue['kind'];
 

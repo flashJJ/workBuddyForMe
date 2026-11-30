@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Scene } from '@wbfm/shared/schemas';
-import { CAMERA_ZOOM, useStageDirector } from '../use-stage-director';
+import { CAMERA_ZOOM, useStageDirector } from '../director';
 
 type Lighting = 'warm' | 'cool' | 'spot' | 'none';
 

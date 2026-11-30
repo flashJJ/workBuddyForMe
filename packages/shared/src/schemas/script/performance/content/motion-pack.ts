@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod';
-import { motionSegmentSchema } from '../../media/motion-asset';
+import { motionSegmentSchema } from '../../../media/motion-asset';
 
 export const MOTION_CLIP_PACK_LICENSES = ['CC0-1.0', 'self'] as const;
 export type MotionClipPackLicense = (typeof MOTION_CLIP_PACK_LICENSES)[number];
