@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { STAGE_LIGHTING_STYLES, lightingForShowType, resolveSceneLighting } from './lighting';
+import {
+  STAGE_LIGHTING_MAX_DYNAMIC_LIGHTS,
+  STAGE_LIGHTING_RIGS,
+  STAGE_LIGHTING_STYLES,
+  lightingForShowType,
+  lightingRigFor,
+  resolveSceneLighting,
+} from './lighting';
 
 describe('灯光情绪预设（M2 T2.4）', () => {
   it('三套灯光 + none 都有样式，透明度不会盖住角色', () => {
@@ -26,5 +33,22 @@ describe('灯光情绪预设（M2 T2.4）', () => {
     expect(resolveSceneLighting('song')).toBe('spot');
     expect(resolveSceneLighting('song', 'cool')).toBe('cool');
     expect(resolveSceneLighting('dance', 'none')).toBe('none');
+  });
+
+  it('v6.2 M0：真实灯光 rig 覆盖四档且不超动态灯预算', () => {
+    for (const preset of ['warm', 'cool', 'spot', 'none'] as const) {
+      const rig = lightingRigFor(preset);
+      expect(rig.hemisphere.intensity).toBeGreaterThanOrEqual(0);
+      expect(rig.key.intensity).toBeGreaterThanOrEqual(0);
+      expect(rig.rim.intensity).toBeGreaterThanOrEqual(0);
+      expect(rig.key.position).toHaveLength(3);
+      // 半球 + 主光 + 轮廓光 = 3，等于上限
+      expect(STAGE_LIGHTING_MAX_DYNAMIC_LIGHTS).toBe(3);
+    }
+    // 追光主光最强、无灯时轮廓光关闭
+    expect(STAGE_LIGHTING_RIGS.spot.key.intensity).toBeGreaterThan(
+      STAGE_LIGHTING_RIGS.warm.key.intensity,
+    );
+    expect(STAGE_LIGHTING_RIGS.none.rim.intensity).toBe(0);
   });
 });
