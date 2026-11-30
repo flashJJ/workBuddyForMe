@@ -19,7 +19,7 @@ import { useTheaterPreload } from '../theater/use-theater-preload';
 import { useTheaterReadiness } from '../theater/use-theater-readiness';
 import { actorSlot, buildScriptCast, type ScriptCast } from './script-cast';
 import { initialStagePositions, resolveMovePosition } from './script-position';
-import { resolveScriptMotion } from './script-motion';
+import { mergeDegradedCue, resolveScriptMotion, type StageDegradedCue } from './script-motion';
 
 const CAMERA_ZOOM: Readonly<Record<string, number>> = {
   wide: 1,
@@ -42,7 +42,10 @@ export interface StageScriptPlayer {
   lighting: StageLightingPreset;
   playing: boolean;
   ended: boolean;
+  /** 降级总数（degradedCues 的 count 之和） */
   degraded: number;
+  /** 可读降级清单：按 kind + id 去重计数，保持出现顺序 */
+  degradedCues: readonly StageDegradedCue[];
   ready: boolean;
   readyCount: number;
   readyTotal: number;
@@ -93,7 +96,7 @@ export function useStageScript(args: {
   const [lighting, setLighting] = React.useState<StageLightingPreset>('warm');
   const [playing, setPlaying] = React.useState(true);
   const [ended, setEnded] = React.useState(false);
-  const [degraded, setDegraded] = React.useState(0);
+  const [degradedCues, setDegradedCues] = React.useState<readonly StageDegradedCue[]>([]);
   const playingRef = React.useRef(true);
   const lineSeqRef = React.useRef(0);
   const total = React.useMemo(
@@ -110,7 +113,7 @@ export function useStageScript(args: {
     setMotionKeys(emptyCues());
     setPositions(initialStagePositions(scene, cast));
     setPropLabel(null);
-    setDegraded(0);
+    setDegradedCues([]);
     setEnded(false);
     setPlaying(true);
     playingRef.current = true;
@@ -160,7 +163,8 @@ export function useStageScript(args: {
           setMotionCues((prev) => ({ ...prev, [slot]: resolved }));
           setMotionKeys((prev) => ({ ...prev, [slot]: (prev[slot] ?? 0) + 1 }));
         } else if (motion.degraded) {
-          setDegraded((value) => value + 1);
+          const { degraded, degradedKind } = motion;
+          setDegradedCues((prev) => mergeDegradedCue(prev, degradedKind ?? 'motion', degraded));
         }
         if (cue.kind === 'move') {
           setPositions((prev) => {
@@ -231,7 +235,8 @@ export function useStageScript(args: {
     lighting,
     playing,
     ended,
-    degraded,
+    degraded: degradedCues.reduce((sum, item) => sum + item.count, 0),
+    degradedCues,
     ready: readiness.ready,
     readyCount: readiness.readyCount,
     readyTotal: readiness.total,

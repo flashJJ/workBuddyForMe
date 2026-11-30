@@ -20,8 +20,11 @@
 
 ## L2 动作降级清单
 
-**现状**：skit/dance/song 真机出现「2–5 个动作降级」，说明 `sequence` 或 `motion` 的 id 没有解析到注册表；当前只计数，没有可读清单。
-v6.1 已先收口 song：`motion.shy` 加入舞台白名单后降级清零（真机复核），但 dance/skit 与「可读清单」仍未完成。
+**现状**：已实现可读降级清单——HUD 在计数下按 `id ×次数 · 原因` 列出被拒绝的 motion/behavior/pose；
+song / dance / skit 三个样例真机复核降级为 0（`motion.shy`、`motion.stomp`、`motion.side-stretch` 已放行，
+侧伸展补齐手臂意图）。生成剧本里的未知动作会直接显示原因，不再只有计数。
+
+**剩余**：清单只在 HUD 展示，未输出到 `__petDebug` 结构化快照；生成器按 ShowType 开放 cue 子集仍在 L5。
 
 **目标**：
 

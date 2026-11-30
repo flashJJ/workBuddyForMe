@@ -159,6 +159,7 @@ if (!from || !to) return;
 | 定向 E2E | `stage-script-v60` + `pet-journal-v60` + `stage-v19` 共 11 条通过 |
 | 真机舞台截图 | `motion.tidy-hem` 双手落在髋前/大腿侧（此前抬到肩侧）；`motion.think` 手在脸侧、肘朝下 |
 | 三场景截图 | `dialogue / song / skit` 各关键节点已入档（song 挥手、skit 道具递接状态） |
+| 降级清单 | HUD 按 `id ×次数 · 原因` 展示；`song / dance / skit` 真机降级均为 0 |
 
 ![整理衣角：双手落在髋前](./assets/stage-tidy-hem-2026-11-30.png)
 
@@ -194,6 +195,10 @@ if (!from || !to) return;
   放行后真机复核降级清零，害羞动作双手交叠身前、无穿模。
 - `skit`：三席同台站姿与垂臂自然；模板本身没有 motion cue，`hold/use/give` 目前只更新道具状态文本，
   3D 道具属 L1 未渲染，因此递接动作暂无手臂配合。
+- `dance`：序列里的 `motion.stomp` 与 `motion.side-stretch` 已放行，侧伸展补齐手臂意图后
+  左臂上举、右臂垂在体侧，真机降级清单为空。
 
-> 截图均来自 headless Chrome 软件渲染的舞台模式（`stage=script&scene=show.song/skit.sample`）。
+![舞蹈：侧伸展（左臂上举、右臂垂下）](./assets/stage-dance-2026-11-30.png)
+
+> 截图均来自 headless Chrome 软件渲染的舞台模式（`stage=script&scene=show.song/skit/dance.sample`）。
 

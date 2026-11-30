@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Cue } from '@wbfm/shared/schemas';
-import { resolveScriptMotion } from '../script-motion';
+import { mergeDegradedCue, resolveScriptMotion } from '../script-motion';
 
 function cue(value: Cue): Cue {
   return value;
@@ -11,6 +11,7 @@ describe('v6.0 M5：剧本 cue → 舞台动作', () => {
     expect(resolveScriptMotion(cue({ kind: 'gesture', gesture: 'nod' }))).toMatchObject({
       cue: { kind: 'motion', id: 'motion.nod' },
       degraded: null,
+      degradedKind: null,
     });
     expect(resolveScriptMotion(cue({ kind: 'gesture', gesture: 'tilt' })).cue).toMatchObject({
       id: 'motion.tilt',
@@ -26,9 +27,12 @@ describe('v6.0 M5：剧本 cue → 舞台动作', () => {
       cue: { kind: 'motion', id: 'motion.shy' },
       degraded: null,
     });
-    const unknown = resolveScriptMotion(cue({ kind: 'motion', motion: 'motion.side-stretch' }));
+    // dance 序列里的腿部/侧伸展动作也已放行
+    expect(resolveScriptMotion(cue({ kind: 'motion', motion: 'motion.stomp' })).degraded).toBeNull();
+    expect(resolveScriptMotion(cue({ kind: 'motion', motion: 'motion.side-stretch' })).degraded).toBeNull();
+    const unknown = resolveScriptMotion(cue({ kind: 'motion', motion: 'motion.side-stretch-x' }));
     expect(unknown.cue).toBeNull();
-    expect(unknown.degraded).toBe('motion.side-stretch');
+    expect(unknown).toMatchObject({ degraded: 'motion.side-stretch-x', degradedKind: 'motion' });
   });
 
   it('行为仅放行鞠躬；pose 没有舞台对应，降级但不抛错', () => {
@@ -36,11 +40,27 @@ describe('v6.0 M5：剧本 cue → 舞台动作', () => {
       kind: 'behavior',
       id: 'behavior.bow',
     });
-    expect(resolveScriptMotion(cue({ kind: 'behavior', behavior: 'behavior.sleep' })).degraded).toBe(
-      'behavior.sleep',
-    );
-    expect(resolveScriptMotion(cue({ kind: 'pose', preset: 'pose.wave' })).degraded).toBe(
-      'pose.wave',
-    );
+    expect(resolveScriptMotion(cue({ kind: 'behavior', behavior: 'behavior.sleep' }))).toMatchObject({
+      degraded: 'behavior.sleep',
+      degradedKind: 'behavior',
+    });
+    expect(resolveScriptMotion(cue({ kind: 'pose', preset: 'pose.wave' }))).toMatchObject({
+      degraded: 'pose.wave',
+      degradedKind: 'pose',
+    });
+  });
+});
+
+describe('L2：降级清单累加', () => {
+  it('同 kind + id 去重计数，保持首次出现顺序', () => {
+    const first = mergeDegradedCue([], 'motion', 'motion.unknown');
+    expect(first).toEqual([{ kind: 'motion', id: 'motion.unknown', count: 1 }]);
+    const second = mergeDegradedCue(first, 'motion', 'motion.unknown');
+    expect(second).toEqual([{ kind: 'motion', id: 'motion.unknown', count: 2 }]);
+    const third = mergeDegradedCue(second, 'pose', 'pose.wave');
+    expect(third.map((item) => `${item.kind}:${item.id}`)).toEqual([
+      'motion:motion.unknown',
+      'pose:pose.wave',
+    ]);
   });
 });

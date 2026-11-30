@@ -80,7 +80,8 @@ flowchart LR
 | M1 | ✅ 完成 | 表演/社交姿势登记世界方向意图；单测覆盖肘角、掌心语义、左右镜像 |
 | M2 | ✅ 完成 | `applyMotion` 停留姿势优先执行器；单端意图回 HANG；缺失手臂意图可见且计降级 |
 | M3 | ✅ 完成 | 组合校验 + 内容覆盖门禁 + T-pose/A-pose 不变量；golden 按预期更新 |
-| M4 | 🟡 部分 | `dialogue / song / skit` 截图齐 + 审计表脚本化；`song` 降级已清零；录屏与 3D 道具（L1）待补 |
+| M4 | 🟡 部分 | `dialogue / song / skit / dance` 截图齐 + 审计表脚本化；录屏与 3D 道具（L1）待补 |
+| L2 | ✅ 完成 | HUD 按 `id ×次数 · 原因` 列出降级；`song / dance / skit` 样例降级为 0（`shy / stomp / side-stretch` 放行） |
 
 验证记录与截图见 [01-motion-naturalness.md §7](./01-motion-naturalness.md)。
 
