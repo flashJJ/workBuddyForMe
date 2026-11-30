@@ -88,16 +88,18 @@ flowchart LR
 > 状态：✅ 已完成（2026-11-30）。调度默认开启（每天 2 场、20:00 窗口）、三席选角与旧剧本 actor 回填、
 > 「今晚有戏」舞台模式、日记重演/删除、质量评测与设置页分区均已落地；
 > 舞台道具暂以状态提示呈现（3D 道具层留 v6.1），T5.0c 的逐状态引擎 UI 仍为部分。
+> 验收补课（2026-11-30）：新增 `stage-script-v60.spec.ts` 与 `pet-journal-v60.spec.ts`，5 条用例全绿；
+> 同时修复舞台深链 id 含点号被拒、`instrumentation` Edge 编译拉入原生依赖导致 dev server 无法启动两个 M5 回归。
 
 | 任务 | 内容 | 验收 |
 |---|---|---|
 | T5.0a | **拆除构建期开关**：生成/播放链路改为运行时能力，默认可用；`WBFM_PET_SCRIPT` 仅保留控制调试面板与普通触发 | ✅ 已前置实现（2026-11-29）：按 VRM 形象启用，正式构建可用 |
-| T5.0b | **心跳载体去桌宠依赖**：服务端常驻心跳，桌宠关闭也能按期生成 | ✅ 已前置实现：启动 1 分钟后首查、每 15 分钟一次；单测覆盖首查/周期/失败 |
+| T5.0b | **心跳载体去桌宠依赖**：服务端常驻心跳，桌宠关闭也能按期生成 | ✅ 已前置实现：Node 容器初始化后 1 分钟首查、每 15 分钟一次；reset 前停止旧定时器；单测覆盖首查/周期/失败 |
 | T5.0c | 设置页显示引擎真实状态（未配置模型 / 预算用尽 / 已排期），杜绝「能点但不生效」 | 🟡 部分：说明文案已写清服务端节奏与模型要求，逐状态 UI 留后续 |
 | T5.1 | 调度改造：每日窗口 + 手动点播 + 勿扰顺延 + 默认开启每天 2 场（0–24 可调） | ✅ 窗口/次数/勿扰顺延/默认值单测（[schedule.test.ts](../../../apps/web/src/features/avatar/script/generation/schedule/schedule.test.ts)） |
 | T5.2 | 选角：三席均衡 + 关系/情绪匹配 | ✅ 纯函数 `selectShowCast` 连续 5 场分布测试 + 旧剧本 actor 回填（[cast-plan.test.ts](../../../packages/shared/src/schemas/script/performance/stage/cast-plan.test.ts)） |
-| T5.3 | 小剧场演出与「今晚有戏」入口 | ✅ 舞台 `?stage=script&scene=` 模式 + 工具栏入口；单测覆盖选角/动作映射，E2E 随全量回归补录 |
-| T5.4 | 剧场日记：列表/回看/重演/删除 | ✅ 日记保存完整剧本、列表剥离正文；重演跳舞台、删除走 `DELETE /api/pet/script/journal`；单测覆盖存取/删除 |
+| T5.3 | 小剧场演出与「今晚有戏」入口 | ✅ 舞台 `?stage=script&scene=` 模式 + 工具栏入口；单测覆盖选角/动作映射；E2E 覆盖开演/暂停/重播/退出与入口回落（[stage-script-v60.spec.ts](../../../tests/e2e/stage-script-v60.spec.ts)） |
+| T5.4 | 剧场日记：列表/回看/重演/删除 | ✅ 日记保存完整剧本、列表剥离正文；重演跳舞台、删除走 `DELETE /api/pet/script/journal`；单测覆盖存取/删除，E2E 覆盖列表/重演/删除（[pet-journal-v60.spec.ts](../../../tests/e2e/pet-journal-v60.spec.ts)） |
 | T5.5 | 质量评测脚本：合法率/多样性/道具成对/时长/去重 | ✅ `evaluateShowQuality` + `/api/pet/script/quality/show` + 单测 |
 | T5.6 | 设置页「她的舞台」分区 | ✅ 开关/次数/生成窗口/日记保留/主动播放/质量汇总 |
 
@@ -109,6 +111,31 @@ flowchart LR
 | 集成 | 生成 → 编译 → 预检 → 入队；降级路径 | vitest + mock 模型 |
 | 动效 | 过渡矩阵、方向变体、组合动作不抖 | 现有动效测试框架 |
 | E2E | 小剧场完整演出、今日剧场入口、回看重演、2D 舞台零回归 | Playwright |
+
+### 8.1 已自动覆盖（E2E）
+
+| 覆盖项 | 用例 | 备注 |
+|---|---|---|
+| 脚本模式开演、台词/状态卡、暂停/继续、重播、退出 | `stage-script-v60.spec.ts` | 深链内置样例，不依赖模型 |
+| 「今晚有戏」入口无模型回落 | `stage-script-v60.spec.ts` | 生成失败回落 `show.dialogue.sample` |
+| 未知剧本空场提示与退出 | `stage-script-v60.spec.ts` | `scene=missing.e2e` |
+| 日记列表、重演跳舞台、删除后消失 | `pet-journal-v60.spec.ts` | 真实 GET/DELETE；种子走 `WBFM_MOCK_AI=1` 专用接口 |
+| 2D 舞台零回归 | `stage-v19.spec.ts` | 既有套件 |
+
+### 8.2 待人工真机采样清单
+
+> 状态统一为「待人工」：本地/CI 无主观观感判定，跑过后再勾选并附录屏路径。
+
+| # | 项目 | 场景 | 判定标准 | 状态 |
+|---|---|---|---|---|
+| R1 | 三席同台 | `show.dialogue.sample` / `show.skit.sample` | 三席同时可见，无重叠站位 | 待人工 |
+| R2 | 走位穿模 | dialogue 中段 `move near` | 角色不互相穿透、不出画 | 待人工 |
+| R3 | 镜头切换 | wide → medium → close | 无眩晕级跳变，默认 wide | 待人工 |
+| R4 | 口型对齐 | `show.song.sample` 强拍 | 口型与节拍对齐，无持续张嘴 | 待人工 |
+| R5 | 道具 | 麦克风 / 吉他 / 茶杯 | hold/use/put-away 可见且不脱手 | 待人工 |
+| R6 | 灯光 | dialogue warm / dance cool | 染色覆盖舞台且不压死角色 | 待人工 |
+| R7 | 性能档 | 全渲染 / 省电档 | 切档不黑屏，发言者仍 live | 待人工 |
+| R8 | 日记重演/删除 | `/journal` | 与 E2E 结果一致，桌面端无白屏 | 待人工 |
 | 评测 | 生成质量指标（离线固定上下文） | 现有 eval 脚本思路 |
 | 资产 | 动作包/道具包体积、license、引用完整性 | 现有 `check:assets` 扩展 |
 | 真机 | 三席同台、走位穿模、镜头切换、口型对齐 | 人工 + 录屏 |

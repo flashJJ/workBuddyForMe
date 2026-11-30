@@ -26,3 +26,13 @@ export {
   type PetScriptStoryStore,
   type StoryState,
 } from './story';
+export {
+  PET_SCRIPT_JOURNAL_KEY,
+  recordGenerated,
+  resolveJournal,
+  type PetScriptJournalState,
+} from './journal';
+export {
+  ensurePetScriptServerTick,
+  resetPetScriptServerTickForTest,
+} from './schedule/server-tick';
