@@ -4,8 +4,9 @@
 
 ## 审计
 
-- [ ] T0.1 新增 `scripts/avatar/audit-arms.mjs`：三模型 × 关键动作骨骼/掌心采样
-- [ ] T0.2 输出基线表，问题项登记到 `01-motion-naturalness.md`
+- [x] T0.1 三模型 × 关键动作审计：`__tests__/audit/arms-audit.test.ts` + `pnpm check:arms`
+  （在 Node 里用真实 VRM 重建 normalized rig，跑真实 `applyMotion`，避免双份几何实现）
+- [x] T0.2 输出基线表，问题项登记到 `01-motion-naturalness.md`（16 动作 × 3 模型全 PASS）
 
 ## 手臂意图
 
@@ -27,5 +28,5 @@
 - [x] T3.2 golden 快照按模型族扩展（改为 T-pose / A-pose 合成骨架不变量测试）
 - [x] T3.3 `pnpm check` + `pnpm test:unit`
 - [x] T3.4 定向 E2E 11 条
-- [ ] T4.1 三模型真机截图与审计表（舞台截图已入档，审计脚本 T0.1 待补）
+- [x] T4.1 三模型真机截图与审计表（`dialogue` 舞台截图已入档；审计表由 `pnpm check:arms` 输出；`skit/song` 截图待补）
 - [ ] T4.2 提交并按里程碑推 `tencent/plan/v6.1`（提交已就绪，未推送）

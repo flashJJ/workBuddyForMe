@@ -164,4 +164,21 @@ if (!from || !to) return;
 ![托腮：手在脸侧、肘朝下](./assets/stage-think-2026-11-30.png)
 
 > 截图来自 `show.dialogue.sample` 三席舞台（雪团 / 冉卡露丽），headless Chrome 软件渲染。
-> 待补：`scripts/avatar/audit-arms.mjs` 自动输出三模型 PASS/FAIL 表（T0.1/T0.2）。
+
+### 7.1 三模型手臂审计（T0.1/T0.2）
+
+`pnpm check:arms` 在 Node 里用三份真实 VRM 重建 normalized rig（与 three-vrm 同口径：绑定世界坐标 + 单位旋转），直接跑运行时 `applyMotion`，对 16 个关键动作 × 雪团 / 冉卡露丽 / 菲比输出 PASS 表：
+
+- 判定项：肘屈曲、手相对肩/髋高度、看表前臂上折、合掌双手间距、脸前动作的指尖到头骨距离、垂臂侧是否回髋；
+- 审计过程回修的内容问题：
+
+| 动作 | 审计发现 | 修复 |
+|---|---|---|
+| `pose.clap` | 双手间距 1.8 肩宽，根本合不上 | 小臂向前内收，合掌间距 0.12–0.19 肩宽 |
+| `pose.clap-open` | 双手拉开 2.3 肩宽，超出「拍手间隙」 | 收窄到 1.1 肩宽 |
+| `pose.salute` | 指尖距头 0.55 臂长、肘屈 158° | 上臂抬平到肩侧，肘屈 139°，指尖距头 0.32 臂长 |
+| `pose.cover-mouth` | 手在脸前约 25cm（指尖距头 0.92 臂长） | 上臂/小臂改为竖直上折，指尖距头 0.25 臂长 |
+| `pose.chin-rest` | 掌心法线近似平行前臂，滚腕投影退化 | 掌心改为朝向面部（上一轮已修） |
+
+> 实现说明：T0.1 原计划独立 `.mjs`，实际复用运行时模块写成 vitest 审计（`apps/web/.../__tests__/audit/`），
+> 避免脚本与运行时两份几何实现漂移；`pnpm check:arms` 可本地复跑，也随 `pnpm test:unit` 常驻。

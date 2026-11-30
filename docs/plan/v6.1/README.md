@@ -76,11 +76,11 @@ flowchart LR
 
 | 里程碑 | 状态 | 说明 |
 |---|---|---|
-| M0 | ⏳ 待补 | 审计脚本 `scripts/avatar/audit-arms.mjs` 未落地；已用舞台截图做首轮人工核对 |
+| M0 | ✅ 完成 | `pnpm check:arms`：真实 VRM 重建 rig + 运行时 `applyMotion`，16 动作 × 3 模型全 PASS |
 | M1 | ✅ 完成 | 表演/社交姿势登记世界方向意图；单测覆盖肘角、掌心语义、左右镜像 |
 | M2 | ✅ 完成 | `applyMotion` 停留姿势优先执行器；单端意图回 HANG；缺失手臂意图可见且计降级 |
 | M3 | ✅ 完成 | 组合校验 + 内容覆盖门禁 + T-pose/A-pose 不变量；golden 按预期更新 |
-| M4 | 🟡 部分 | 真机截图 2 张入档（tidy-hem / think）；三模型 PASS/FAIL 审计表待脚本化 |
+| M4 | 🟡 部分 | `dialogue` 舞台截图入档 + 审计表脚本化；`skit/song` 截图待补 |
 
 验证记录与截图见 [01-motion-naturalness.md §7](./01-motion-naturalness.md)。
 
