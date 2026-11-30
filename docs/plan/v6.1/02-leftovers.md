@@ -107,10 +107,12 @@ GLB 材质审计：衣物网格全部带 baseColor 贴图；无贴图的 `materi
 
 | 项 | 现状 | 处理 |
 |---|---|---|
-| T5.0c 设置页逐状态引擎 UI | 说明文案已有，未配置模型/预算用尽/已排期没有逐状态面板 | v6.1 设置页补状态卡与禁用原因 |
+| T5.0c 设置页逐状态引擎 UI | ✅ 已完成（2026-12-01）：`GET /api/pet/script` 增加 `engine` 快照（模型可用性/今日预算剩余/自动生成阻塞原因/下次触发时间）；设置页「她的舞台」顶部新增状态卡，未配置模型、预算用尽、窗口未到、勿扰顺延、冷却中都给出可读原因；真机核对无模型 + 窗口未到、预算 8/8 用尽两种状态 | 已收口 |
 | 生成器按 ShowType 开放 cue 子集 | ✅ 已完成（2026-11-30）：新增 `SHOW_TYPE_CUES` 策略（dialogue=走位/镜头，song=+sound/sequence/prop，dance=+sequence/effect，skit=全部），演出谱对声明了 `showType` 的剧本把越界 cue 记 `ignored`；生成器支持 `showType` 请求——LLM 只出主题与台词，动作交给模板渲染，生成场景默认 `gen.show.<type>.*` 且不进桌宠主动播放 | 已收口 |
 | 剧场 BGM 实际发声 | ✅ 已完成（2026-11-30）：`sound` cue 经 `allowSound` 放行到 sink，`useScriptBgm` 按 `bgm:*` 映射内置曲目并循环播放；静音/语音 duck/输出设备走 AudioDirector，暂停与退出停声，自动播放拦截等首次手势重试。真机：song 开场请求 `theme-warm.mp3`，`play()` 成功（volume 0.3 / loop） | 已收口 |
 | 镜头/灯光导演台 | 已有预设与限制，无手动调试面板 | 可选：dev 调试面板暴露当前 preset/lighting |
+
+引擎状态卡真机截图：[engine-status-2026-12-01.png](./assets/engine-status-2026-12-01.png)（未配置模型 + 窗口未到）。
 
 ## 优先级与顺序
 

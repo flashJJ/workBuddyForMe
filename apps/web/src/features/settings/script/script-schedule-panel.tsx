@@ -14,6 +14,7 @@ import { apiGet, apiPost } from '@/lib/api/client';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { ScriptDecisions } from './script-decisions';
+import { ScriptEngineStatus } from './script-engine-status';
 import { ScriptPlaybackPanel } from './script-playback-panel';
 import { ScriptQuality } from './script-quality';
 
@@ -78,6 +79,8 @@ export function ScriptSchedulePanel() {
       queryClient.setQueryData<PetScriptStatusView>(QUERY_KEY, (prev) =>
         prev ? { ...prev, schedule: result.schedule } : prev,
       );
+      // v6.1 T5.0c：开关/窗口变化后引擎排期要跟着刷新
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       setOverride({});
     } catch {
       setOverride({});
@@ -113,6 +116,8 @@ export function ScriptSchedulePanel() {
         <h3 className="font-medium">{t('settings.script.title')}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{t('settings.script.description')}</p>
       </div>
+
+      {query.data?.engine && <ScriptEngineStatus engine={query.data.engine} />}
 
       <label className="flex cursor-pointer items-start gap-2.5">
         <input

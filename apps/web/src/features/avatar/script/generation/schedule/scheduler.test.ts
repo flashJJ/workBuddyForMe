@@ -51,11 +51,13 @@ function setup(
     initial?: unknown;
     now?: () => Date;
     quietHours?: () => QuietHours | null;
+    probeModel?: () => { ready: boolean; modelId: string | null };
+    view?: PetScriptGenerationView;
   } = {},
 ) {
   let calls = 0;
   const generator: PetScriptGenerator = {
-    list: () => VIEW,
+    list: () => options.view ?? VIEW,
     generate: async () => {
       calls += 1;
       return options.generated ?? okResult();
@@ -67,6 +69,7 @@ function setup(
     store,
     now: options.now ?? (() => at(10)),
     quietHours: options.quietHours,
+    probeModel: options.probeModel,
   });
   return { scheduler, store, calls: () => calls };
 }
@@ -171,5 +174,51 @@ describe('定时入口调度器（P8.5）', () => {
     expect(scheduler.setWindowHour(21)).toMatchObject({ windowHour: 21 });
     expect(store.state).toMatchObject({ windowHour: 21 });
     expect(scheduler.setEnabled(false)).toMatchObject({ enabled: false });
+  });
+});
+
+describe('v6.1 T5.0c：引擎状态快照', () => {
+  it('未配置模型：manualBlocked=model，自动生成仍报窗口排期', () => {
+    const { scheduler } = setup({
+      initial: { enabled: true, windowHour: 20 },
+      probeModel: () => ({ ready: false, modelId: null }),
+    });
+    const engine = scheduler.view().engine!;
+    expect(engine).toMatchObject({
+      modelReady: false,
+      modelId: null,
+      canGenerate: false,
+      manualBlocked: 'model',
+      autoBlocked: 'window',
+      nextRunAt: at(20).getTime(),
+      callsRemaining: 3,
+      tokensRemaining: 20_000,
+    });
+  });
+
+  it('预算用尽：模型可用但 manualBlocked=daily-cap', () => {
+    const { scheduler } = setup({
+      initial: { enabled: true, windowHour: 0 },
+      probeModel: () => ({ ready: true, modelId: 'mock-model' }),
+      view: {
+        ...VIEW,
+        usage: { ...USAGE, calls: USAGE.callLimit, tokens: 0 },
+      },
+    });
+    const engine = scheduler.view().engine!;
+    expect(engine.manualBlocked).toBe('daily-cap');
+    expect(engine.canGenerate).toBe(false);
+    expect(engine.callsRemaining).toBe(0);
+  });
+
+  it('模型可用且窗口内：autoBlocked=null（现在会生成）', () => {
+    const { scheduler } = setup({
+      initial: { enabled: true, windowHour: 0 },
+      probeModel: () => ({ ready: true, modelId: 'mock-model' }),
+    });
+    const engine = scheduler.view().engine!;
+    expect(engine.modelReady).toBe(true);
+    expect(engine.manualBlocked).toBeNull();
+    expect(engine.autoBlocked).toBeNull();
   });
 });
