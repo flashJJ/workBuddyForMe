@@ -113,7 +113,8 @@ test.describe.serial('v1.9 M1 舞台骨架（mock cast）', () => {
     await expect(page.getByTestId('stage-actor-center')).toHaveAttribute('data-focused', 'false');
     await expect(page.getByTestId('stage-root')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(/\/chat$/);
+    // dev 下首次切 /chat 需按需编译，给足路由提交时间（CI 产线构建通常 <2s）
+    await expect(page).toHaveURL(/\/chat$/, { timeout: 120_000 });
   });
 
   test('场景保存/读取/删除走真实 API', async ({ page, request }) => {

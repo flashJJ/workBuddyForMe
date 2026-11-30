@@ -14,11 +14,11 @@ import {
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { ScriptDirector, type CueLogEntry, type CueSink } from '@/features/avatar';
 import type { StageController } from '../use-stage-controller';
-import { DEFAULT_SLOT_PLACEMENTS } from '../stage-layout';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { useTheaterPreload } from '../theater/use-theater-preload';
 import { useTheaterReadiness } from '../theater/use-theater-readiness';
 import { actorSlot, buildScriptCast, type ScriptCast } from './script-cast';
+import { initialStagePositions, resolveMovePosition } from './script-position';
 import { resolveScriptMotion } from './script-motion';
 
 const CAMERA_ZOOM: Readonly<Record<string, number>> = {
@@ -67,34 +67,6 @@ function countLines(cues: readonly Cue[]): number {
   return total;
 }
 
-function slotFromString(value: string): StageSlot {
-  return value === 'left' || value === 'center' || value === 'right' || value === 'farRight'
-    ? value
-    : 'center';
-}
-
-function clamp01(value: number): number {
-  return Math.min(0.92, Math.max(0.08, value));
-}
-
-/** move cue → 舞台比例站位（不消费 facing；舞台朝向由布局自动计算） */
-function positionForMove(
-  cue: Extract<Cue, { kind: 'move' }>,
-  cast: ScriptCast,
-  positions: Partial<Record<StageSlot, StageSlotPlacement>>,
-): StageSlotPlacement | null {
-  if (!cue.to) return null;
-  if ('slot' in cue.to) {
-    return DEFAULT_SLOT_PLACEMENTS[slotFromString(cue.to.slot)] ?? null;
-  }
-  if ('near' in cue.to) {
-    const target = actorSlot(cast, cue.to.near);
-    const base = positions[target] ?? DEFAULT_SLOT_PLACEMENTS[target];
-    return { x: clamp01(base.x + (base.x < 0.5 ? 0.08 : -0.08)), y: base.y, scale: base.scale };
-  }
-  return { x: clamp01(0.5 + cue.to.x / 10), y: clamp01(0.66 + cue.to.z * 0.02), scale: 0.95 };
-}
-
 export function useStageScript(args: {
   enabled: boolean;
   scene: Scene | null;
@@ -136,7 +108,7 @@ export function useStageScript(args: {
     setCurrent(null);
     setMotionCues(emptyCues());
     setMotionKeys(emptyCues());
-    setPositions({});
+    setPositions(initialStagePositions(scene, cast));
     setPropLabel(null);
     setDegraded(0);
     setEnded(false);
@@ -192,7 +164,7 @@ export function useStageScript(args: {
         }
         if (cue.kind === 'move') {
           setPositions((prev) => {
-            const next = positionForMove(cue, cast, prev);
+            const next = resolveMovePosition(cue, cast, prev, slot);
             return next ? { ...prev, [slot]: next } : prev;
           });
         }

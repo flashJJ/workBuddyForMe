@@ -7,9 +7,12 @@ describe('灯光情绪预设（M2 T2.4）', () => {
       const style = STAGE_LIGHTING_STYLES[preset];
       expect(style.opacity).toBeGreaterThanOrEqual(0);
       expect(style.opacity).toBeLessThanOrEqual(0.25);
+      expect(style.blendMode.length).toBeGreaterThan(0);
       expect(style.filter.length).toBeGreaterThan(0);
     }
     expect(STAGE_LIGHTING_STYLES.none.opacity).toBe(0);
+    // 深色舞台背景上 warm 必须用 screen，否则 soft-light 几乎不可见
+    expect(STAGE_LIGHTING_STYLES.warm.blendMode).toBe('screen');
   });
 
   it('ShowType 派生默认灯光', () => {

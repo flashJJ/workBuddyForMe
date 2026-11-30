@@ -28,7 +28,11 @@ export function StageLive2dLayer(props: Props) {
   const latest = React.useRef(props);
   latest.current = props;
 
+  const hasActors = props.actors.length > 0;
+
   React.useEffect(() => {
+    // v6.0 真机 R5 排查：全 VRM 舞台不创建 PIXI/WebGL 上下文，省一份全屏画布
+    if (!hasActors) return;
     const host = hostRef.current;
     if (!host) return;
     let cancelled = false;
@@ -51,7 +55,7 @@ export function StageLive2dLayer(props: Props) {
       controllerRef.current?.dispose();
       controllerRef.current = null;
     };
-  }, []);
+  }, [hasActors]);
 
   React.useEffect(() => {
     controllerRef.current?.update(props.actors, {
