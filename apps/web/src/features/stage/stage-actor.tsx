@@ -9,6 +9,7 @@ import { isVrmAvatarId } from '@wbfm/shared/schemas';
 import type { StageCastMember, StageExpressionIntensity, StageSlot, StageSlotPlacement } from '@wbfm/shared/schemas';
 import { clampActorScale, clampRatio, type ActorLayout } from './stage-layout';
 import type { StageMotionCue } from './theater/stage-motion-cue';
+import type { StagePropCue } from './script/script-prop';
 import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from './motion/stage-motion-menu';
 
 interface StageActorProps {
@@ -34,6 +35,10 @@ interface StageActorProps {
   motionCue?: StageMotionCue | null;
   /** cue 触发序号（台词 index）；变化时才重放 */
   motionCueKey?: number;
+  /** 剧本道具 cue（仅 VRM 执行；Live2D 只更新 HUD 文本） */
+  propCue?: StagePropCue | null;
+  /** 道具 cue 触发序号；变化时才执行 */
+  propCueKey?: number;
   /** 模型就绪/失败：剧场加载幕布据此放行 */
   onActorReady?: (slot: StageSlot) => void;
   onActorError?: (slot: StageSlot) => void;
@@ -84,6 +89,44 @@ export function StageActor(props: StageActorProps) {
     // cue 对象每次渲染重建，触发只看序号；动作 id 在 effect 首帧固化
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.motionCueKey, isVrm]);
+
+  // v6.1 L1：剧本道具——加载/挂接是异步的，每个 cue 只触发一次；
+  // use 需要等手持件挂好，未成功才小步重试（不会重复挂接）
+  React.useEffect(() => {
+    const cue = props.propCue;
+    if (!isVrm || !cue || props.propCueKey === undefined) return;
+    let cancelled = false;
+    let attempts = 0;
+    const apply = (): boolean => {
+      const controller = controllerRef.current as unknown as {
+        attachProp?(id: string, on?: boolean): Promise<boolean>;
+        showProp?(id: string, on?: boolean): Promise<boolean>;
+        useProp?(id: string): boolean;
+      } | null;
+      if (!controller) return false;
+      // use：等手持件就绪再播放自身动画
+      if (cue.action === 'use') return controller.useProp?.(cue.prop) ?? false;
+      if (cue.action === 'show') void controller.showProp?.(cue.prop, true);
+      else if (cue.action === 'hide') void controller.showProp?.(cue.prop, false);
+      else if (cue.action === 'attach') {
+        // 成对道具先出承托件（桌/凳/垫），再挂手持件
+        if (cue.base) void controller.showProp?.(cue.base, true);
+        void controller.attachProp?.(cue.prop, true);
+      } else void controller.attachProp?.(cue.prop, false);
+      return true;
+    };
+    if (apply()) return;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (cancelled || apply() || attempts >= 20) window.clearInterval(timer);
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // cue 对象每次渲染重建，触发只看序号
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.propCueKey, isVrm]);
 
   // v4.0：内容包动效预览（菜单事件只命中对应槽位）
   React.useEffect(() => {
