@@ -186,9 +186,12 @@ if (!from || !to) return;
 
 ![歌曲：左手挥手](./assets/stage-song-2026-11-30.png)
 
+![歌曲：害羞（`motion.shy` 放行后）](./assets/stage-song-shy-2026-11-30.png)
+
 ![小品：递出茶杯（3D 道具未渲染，仅状态文本）](./assets/stage-skit-2026-11-30.png)
 
-- `song`：单人抬臂/挥手自然；HUD 显示「4 个动作降级」，来自 `motion.shy` 不在舞台白名单，记入 L2。
+- `song`：单人抬臂/挥手自然；原先 HUD 的「4 个动作降级」来自 `motion.shy` 不在舞台白名单，
+  放行后真机复核降级清零，害羞动作双手交叠身前、无穿模。
 - `skit`：三席同台站姿与垂臂自然；模板本身没有 motion cue，`hold/use/give` 目前只更新道具状态文本，
   3D 道具属 L1 未渲染，因此递接动作暂无手臂配合。
 

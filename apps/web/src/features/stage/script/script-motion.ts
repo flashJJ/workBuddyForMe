@@ -26,6 +26,8 @@ export const SCRIPT_STAGE_MOTIONS: readonly string[] = [
   'motion.nod-slow',
   'motion.head-tilt-curious',
   'motion.wave-left',
+  // v6.1：song 模板的高频动作；已登记手臂意图与 golden，放行后降级数归零
+  'motion.shy',
 ];
 
 const GESTURE_MOTION: Readonly<Record<ScriptGesture, string>> = {
