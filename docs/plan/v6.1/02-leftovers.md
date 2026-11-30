@@ -109,7 +109,7 @@ GLB 材质审计：衣物网格全部带 baseColor 贴图；无贴图的 `materi
 |---|---|---|
 | T5.0c 设置页逐状态引擎 UI | 说明文案已有，未配置模型/预算用尽/已排期没有逐状态面板 | v6.1 设置页补状态卡与禁用原因 |
 | 生成器按 ShowType 开放 cue 子集 | 生成器仍只产出 v1 cue 白名单 | 按 `showType` 开放 `move/camera/sequence/prop` 子集，附降级测试 |
-| 剧场 BGM 实际发声 | song 模板有 `sound` cue，舞台未接 BGM 播放 | 复用音乐播放器，音量/静音/自动播放限制 |
+| 剧场 BGM 实际发声 | ✅ 已完成（2026-11-30）：`sound` cue 经 `allowSound` 放行到 sink，`useScriptBgm` 按 `bgm:*` 映射内置曲目并循环播放；静音/语音 duck/输出设备走 AudioDirector，暂停与退出停声，自动播放拦截等首次手势重试。真机：song 开场请求 `theme-warm.mp3`，`play()` 成功（volume 0.3 / loop） | 已收口 |
 | 镜头/灯光导演台 | 已有预设与限制，无手动调试面板 | 可选：dev 调试面板暴露当前 preset/lighting |
 
 ## 优先级与顺序
