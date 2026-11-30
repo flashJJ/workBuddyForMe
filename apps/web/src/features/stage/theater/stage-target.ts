@@ -27,7 +27,8 @@ export function useStageTarget(): StageTarget {
   });
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const clean = (v: string | null) => (v && /^[a-zA-Z0-9_-]{1,80}$/.test(v) ? v : null);
+    // v6.0 M5：剧本 id 含点号（show.*.sample / gen.*），只拦空白与非法字符
+    const clean = (v: string | null) => (v && /^[a-zA-Z0-9._-]{1,120}$/.test(v) ? v : null);
     const stage = params.get('stage');
     setTarget({
       runId: clean(params.get('run')),
