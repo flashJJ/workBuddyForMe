@@ -12,9 +12,9 @@ exports[`动效库 golden（量化容差 0.02） > behavior.bow 1`] = `
 exports[`动效库 golden（量化容差 0.02） > behavior.chin-rest 1`] = `
 {
   "t0": "af12186d",
-  "t120": "e11434ee",
-  "t300": "b909051b",
-  "t600": "9a7fdcc9",
+  "t120": "f3e9d082",
+  "t300": "51dc0110",
+  "t600": "57ffdfa4",
 }
 `;
 
@@ -130,7 +130,7 @@ exports[`动效库 golden（量化容差 0.02） > behavior.yawn 1`] = `
 {
   "t0": "af12186d",
   "t120": "af12186d",
-  "t300": "c33403a9",
-  "t600": "35cb6a64",
+  "t300": "dcf6b98b",
+  "t600": "0f4e67f2",
 }
 `;
