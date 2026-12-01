@@ -5,13 +5,14 @@
 import { screen } from 'electron';
 import {
   normalizeAvatarModelId,
+  PET_DIRECTIVE_REQUEST_CHANNEL,
   PET_QUICK_ACTIONS,
   sanitizePetEvent,
   type PetCloseReason,
   type PetPerformanceEvent,
   type PetQuickAction,
 } from '@wbfm/shared/pet';
-import type { PetStatusResponse } from '@wbfm/shared/schemas';
+import type { PetPerformanceReceipt, PetStatusResponse } from '@wbfm/shared/schemas';
 import { PetClickThroughController } from './pet-penetration';
 import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
@@ -32,6 +33,7 @@ import { PetRuntime } from './presence';
 import { markPetFirstRunClosedByUser } from './presence';
 import { requestPetChat } from './chat';
 import { PetModelSwitcher } from './switch/pet-model-switch';
+import { PetDirectiveRelay } from './directive/pet-directive';
 import { createPetMotionControllers } from './motion/pet-motion';
 import {
   broadcastPetOpen,
@@ -62,6 +64,8 @@ export class PetManager {
   private readonly companion = new PetCompanionSettingsStore();
   /** v5.6：在场/隐私/舒适运行时（presence 默认关闭，由渲染层上报后启动） */
   private readonly runtime: PetRuntime;
+  /** v6.3 M1：表演指令中继（请求-响应 + 超时） */
+  private readonly directives: PetDirectiveRelay;
 
   constructor(private readonly deps: PetManagerDeps) {
     this.state = loadPetState(deps.userDataDir);
@@ -95,6 +99,14 @@ export class PetManager {
       setInterval: deps.setInterval,
       clearInterval: deps.clearInterval,
       getWorkArea: deps.getWorkArea,
+    });
+    this.directives = new PetDirectiveRelay({
+      send: (request) => {
+        const win = this.win;
+        if (!win || win.isDestroyed()) return false;
+        win.webContents.send(PET_DIRECTIVE_REQUEST_CHANNEL, request);
+        return true;
+      },
     });
   }
 
@@ -140,6 +152,14 @@ export class PetManager {
 
   /** 渲染层回执（IPC 已做发送方校验）：modelId 匹配当前等待才视为成功 */
   confirmModel(modelId: string): void { this.modelSwitch.confirm(modelId); }
+
+  /** v6.3 M1：主窗/主进程 → 桌宠渲染层的表演指令（请求-响应 + 超时） */
+  performDirective(raw: unknown): Promise<PetPerformanceReceipt> {
+    return this.directives.perform(raw);
+  }
+
+  /** v6.3 M1：桌宠渲染层回执（IPC 已校验发送方） */
+  confirmDirective(raw: unknown): void { this.directives.confirm(raw); }
 
   /** 回退路径：原位销毁重建（旧实现），窗口位置由持久化 state 沿用 */
   private recreateWindow(old: PetWindowLike, target: string): boolean {
@@ -319,6 +339,8 @@ export class PetManager {
         reportComfort: (raw) => this.reportComfort(raw),
         relayPerformance: (raw) => this.relayPerformance(raw),
         confirmModel: (modelId) => this.confirmModel(modelId),
+        performDirective: (raw) => this.performDirective(raw),
+        confirmDirective: (raw) => this.confirmDirective(raw),
       },
       { fromMain: (s) => s === this.deps.getMainWindow()?.webContents, fromPet: (s) => s === this.win?.webContents },
     );
@@ -362,6 +384,7 @@ export class PetManager {
 
   private resetAfterClose(reason: PetCloseReason | null = null): void {
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
+    this.directives.cancel(); // v6.3 M1：未完成指令以 aborted 结束
     this.runtime.reset();
     this.hoverPoller.stop();
     this.thrower.stop();

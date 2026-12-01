@@ -134,6 +134,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
     getPetSize: deps.getPetSize,
     isPet: deps.isPet,
     getCameraRig: deps.getCameraRig,
+    getStageOffsetX: () => active?.controller.stageMove.x ?? 0,
     onFit: (w, h, result) => {
       const current = active;
       if (!current) return;
