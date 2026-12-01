@@ -101,8 +101,10 @@ jobs:
           PROMPTFOO_DISABLE_TELEMETRY: "1"
 
       - name: 单元测试（覆盖率分级门禁：core 70%+压缩模块 95%、web 关键域 60%）
+        # NAS Gitea runner 比 GitHub 托管机慢（Node 安装单步可达半小时），
+        # 2026-12 实测 25 分钟会卡在收尾上；上调到 45 分钟留出余量。
         run: pnpm test:unit
-        timeout-minutes: 25
+        timeout-minutes: 45
 
       - name: 回放报告单测（确定性/退化阈值/隐私）
         run: pnpm test:eval
