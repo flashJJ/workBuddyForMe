@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
+import type { CameraRigView } from '@wbfm/shared/schemas';
 import { computeAnimatedBounds } from '../ui/animated-bounds';
+
+/** v6.2 M1：带 rig 时的取景基准 FOV（与 session 默认一致，保证各 preset 共用同一模型缩放） */
+export const VRM_BASE_FIT_FOV = 35;
 
 /** 取景自检结果（仅 dev 调试钩子使用） */
 export interface VrmFitResult {
@@ -14,6 +18,8 @@ export interface VrmFitOptions {
   bottomAlign?: boolean;
   /** 头顶必须保留的视口比例（0..0.3），用于被拎起时不裁头 */
   topHeadroom?: number;
+  /** v6.2 M1：舞台运镜 rig；传入时按固定基准 FOV 计算缩放，再叠加距离/注视点/横向偏移 */
+  rig?: CameraRigView;
 }
 
 /**
@@ -47,7 +53,10 @@ export function fitVrmToCamera(
   const hostH = host.offsetHeight || host.clientHeight || 400;
   const hostW = host.offsetWidth || host.clientWidth || 300;
   const aspect = hostW / hostH;
-  const fovRad = (camera.fov * Math.PI) / 180;
+  // 带 rig 时用固定基准 FOV 算缩放：各 preset 的模型大小一致，只改相机位置与 FOV
+  const rig = options?.rig;
+  const baseFov = rig ? VRM_BASE_FIT_FOV : camera.fov;
+  const fovRad = (baseFov * Math.PI) / 180;
   const DIST = 3.0;
   const visibleH = 2 * Math.tan(fovRad / 2) * DIST;
   const visibleW = visibleH * aspect;
@@ -72,8 +81,13 @@ export function fitVrmToCamera(
 
   // 相机对准模型：桌宠脚底贴底、余量全留头顶；主窗保持竖直居中
   const lookY = options?.bottomAlign ? visibleH / 2 : (topY - bottomY) / 2;
-  camera.position.set(0, lookY, 0 + DIST);
-  camera.lookAt(0, lookY, 0);
+  // v6.2 M1：距离倍率、注视点抬升与横向偏移叠加在基准取景上
+  const distance = DIST * (rig?.distance ?? 1);
+  const lift = (rig?.lookLift ?? 0) * (topY - bottomY);
+  const lateral = (rig?.lateral ?? 0) * modelWidth * scale;
+  camera.fov = rig?.fov ?? camera.fov;
+  camera.position.set(lateral, lookY + lift, distance);
+  camera.lookAt(lateral * 0.5, lookY + lift, 0);
   camera.updateProjectionMatrix();
 
   const frustumBottom = lookY - visibleH / 2;
@@ -105,6 +119,8 @@ export interface CanvasFitDeps {
   getPetSize: () => 'sm' | 'md' | 'lg';
   /** 桌宠路由：脚底贴底 + 头顶余量；主窗保持居中 */
   isPet?: () => boolean;
+  /** v6.2 M1：当前运镜 rig（舞台脚本模式提供；桌宠不传） */
+  getCameraRig?: () => CameraRigView | null;
   onFit: (width: number, height: number, result: VrmFitResult | null) => void;
 }
 
@@ -136,7 +152,21 @@ export function createCanvasFit(deps: CanvasFitDeps) {
     fitW = w;
     fitH = h;
     const pet = deps.isPet?.() ?? false;
-    const result = fitVrmToCamera(vrm, deps.camera, deps.host, bounds, fitFactor, pet ? { bottomAlign: true, topHeadroom: 0.1 } : undefined);
+    const rig = deps.getCameraRig?.() ?? null;
+    const options: VrmFitOptions = {};
+    if (pet) {
+      options.bottomAlign = true;
+      options.topHeadroom = 0.1;
+    }
+    if (rig) options.rig = rig;
+    const result = fitVrmToCamera(
+      vrm,
+      deps.camera,
+      deps.host,
+      bounds,
+      fitFactor,
+      Object.keys(options).length > 0 ? options : undefined,
+    );
     deps.onFit(w, h, result);
   };
 

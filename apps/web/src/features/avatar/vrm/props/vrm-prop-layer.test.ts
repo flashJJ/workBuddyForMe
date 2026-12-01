@@ -5,7 +5,12 @@ import { VrmPropLayer, type PropAssetLoader } from './vrm-prop-layer';
 import { PROPS } from './prop-manifest';
 
 /** 最小 VRM 桩：scene 同时作为舞台根节点 */
-function makeVrm(): { vrm: VRM; hand: THREE.Object3D; stage: THREE.Object3D } {
+function makeVrm(): {
+  vrm: VRM;
+  hand: THREE.Object3D;
+  leftHand: THREE.Object3D;
+  stage: THREE.Object3D;
+} {
   const scene = new THREE.Object3D();
   const hand = new THREE.Object3D();
   hand.position.set(-0.2, 0.8, 0);
@@ -13,13 +18,27 @@ function makeVrm(): { vrm: VRM; hand: THREE.Object3D; stage: THREE.Object3D } {
   middle.position.set(0, -0.08, 0.02);
   hand.add(middle);
   scene.add(hand);
+  const leftHand = new THREE.Object3D();
+  leftHand.position.set(0.2, 0.8, 0);
+  const leftMiddle = new THREE.Object3D();
+  leftMiddle.position.set(0, -0.08, 0.02);
+  leftHand.add(leftMiddle);
+  scene.add(leftHand);
   const humanoid = {
     update: () => {},
     getNormalizedBoneNode: () => null,
     getRawBoneNode: (name: string) =>
-      name === 'rightHand' ? hand : name === 'rightMiddleProximal' ? middle : null,
+      name === 'rightHand'
+        ? hand
+        : name === 'rightMiddleProximal'
+          ? middle
+          : name === 'leftHand'
+            ? leftHand
+            : name === 'leftMiddleProximal'
+              ? leftMiddle
+              : null,
   };
-  return { vrm: { scene, humanoid } as unknown as VRM, hand, stage: scene };
+  return { vrm: { scene, humanoid } as unknown as VRM, hand, leftHand, stage: scene };
 }
 
 function stubLoader(): { loader: PropAssetLoader; created: THREE.Object3D[] } {
@@ -178,5 +197,73 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     await expect(layer.show('pack.test.cube')).resolves.toBe(true);
     expect(stage.children).toContain(created[0]);
     expect(created[0]?.position.x).toBeCloseTo(0.1);
+  });
+
+  it('v6.2 M3：双手道具记录 both，左手道具挂左手骨', async () => {
+    const { vrm, hand, leftHand, stage } = makeVrm();
+    const { loader } = stubLoader();
+    const layer = new VrmPropLayer(vrm, stage, undefined, loader);
+
+    await expect(layer.attach('bowl')).resolves.toBe(true);
+    expect(layer.hold).toEqual({ hand: 'both', pose: 'pose.eat-hold' });
+    expect(hand.children.some((child) => child.name === 'wbfm-prop-bowl')).toBe(true);
+
+    const leftLayer = new VrmPropLayer(vrm, stage, undefined, loader, () => ({
+      'pack.test.left': {
+        id: 'pack.test.left',
+        url: '/props/flower.glb',
+        kind: 'hand',
+        license: 'CC0-1.0',
+        contact: 0.02,
+        lateral: 0.01,
+        hand: 'left',
+      },
+    }));
+    await expect(leftLayer.attach('pack.test.left')).resolves.toBe(true);
+    expect(leftLayer.hold?.hand).toBe('left');
+    expect(leftHand.children.some((child) => child.name === 'wbfm-prop-pack.test.left')).toBe(true);
+  });
+
+  it('v6.2 M3：syncStage 挂载/移动/回收共享道具', async () => {
+    const { vrm, stage } = makeVrm();
+    const { loader, created } = stubLoader();
+    const layer = new VrmPropLayer(vrm, stage, undefined, loader);
+
+    layer.syncStage([
+      { id: 'table', x: 0.2, y: 0, z: 0.1, rotationY: 0, scale: 1 },
+      { id: 'teacup', x: 0.3, y: 0.26, z: 0.12, rotationY: 0, scale: 1 },
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(layer.debug.ids).toEqual(expect.arrayContaining(['table', 'teacup']));
+    const table = stage.children.find((child) => child.name === 'wbfm-prop-table');
+    const cup = stage.children.find((child) => child.name === 'wbfm-prop-teacup');
+    expect(table?.position.x).toBeCloseTo(0.2);
+    expect(cup?.position.y).toBeCloseTo(0.26);
+    // 落点件是静物：杯子不再播放倾倒动画
+    expect(layer.use('teacup')).toBe(false);
+
+    layer.syncStage([{ id: 'table', x: -0.1, y: 0, z: 0.1, rotationY: 0, scale: 1 }]);
+    expect(table?.position.x).toBeCloseTo(-0.1);
+    // 收杯（不在计划里）立即回收；桌还在
+    expect(stage.children).not.toContain(cup);
+    expect(stage.children).toContain(table);
+
+    layer.syncStage([]);
+    expect(stage.children).not.toContain(table);
+    expect(created).toHaveLength(2);
+  });
+
+  it('v6.2 M3：桌面上的杯子可直接被拿起挂手', async () => {
+    const { vrm, hand, stage } = makeVrm();
+    const { loader } = stubLoader();
+    const layer = new VrmPropLayer(vrm, stage, undefined, loader);
+
+    layer.syncStage([{ id: 'teacup', x: 0.3, y: 0.26, z: 0.12, rotationY: 0, scale: 1 }]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(stage.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(true);
+
+    await expect(layer.attach('teacup')).resolves.toBe(true);
+    expect(stage.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(false);
+    expect(hand.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(true);
   });
 });

@@ -23,6 +23,14 @@ export interface PropSpec {
   lateral?: number;
   /** hand：默认持物姿态（手臂 + 手指） */
   handPose?: string;
+  /** v6.2 M3：持物手（缺省 right）；both = 双手持握，主挂右手 */
+  hand?: 'left' | 'right' | 'both';
+  /** v6.2 M3：放到承托件上时原点离台面的高度（米） */
+  restY?: number;
+  /** v6.2 M3：放到承托件上的水平偏移（米，相对承托件原点） */
+  placeOffset?: [number, number];
+  /** v6.2 M3：承托件台面高度（米，含 scale；放在其上的道具以此为基准） */
+  topY?: number;
   /** 资产尺度（1 = 原始米制） */
   scale?: number;
   /** hand：朝向修正（绕世界 Y，弧度） */
@@ -66,6 +74,9 @@ export const PROPS: PropRegistry = {
     handPose: PROP_HOLD,
     animation: 'pour',
     usePose: PROP_HOLD,
+    // 茶杯 GLB 原点在杯底（lathe 从 y=0 起），放到台面时不需要再抬高
+    restY: 0,
+    placeOffset: [0.07, 0.03],
   },
   bowl: {
     id: 'bowl',
@@ -74,9 +85,10 @@ export const PROPS: PropRegistry = {
     license: CC0,
     contact: 0.03,
     lateral: 0.012,
-    handPose: PROP_HOLD,
+    handPose: 'pose.eat-hold',
+    hand: 'both',
     animation: 'wipe',
-    usePose: PROP_HOLD,
+    usePose: 'pose.eat-hold',
   },
   book: {
     id: 'book',
@@ -97,6 +109,7 @@ export const PROPS: PropRegistry = {
     position: [0.34, 0, 0.18],
     rotationY: -0.35,
     scale: 0.75,
+    topY: 0.26,
   },
   phone: {
     id: 'phone',
@@ -139,7 +152,8 @@ export const PROPS: PropRegistry = {
     license: CC0,
     contact: 0.04,
     lateral: 0.01,
-    handPose: PROP_HOLD,
+    handPose: 'pose.strum',
+    hand: 'both',
     animation: 'strum',
     usePose: 'pose.strum',
     yaw: 0.35,
