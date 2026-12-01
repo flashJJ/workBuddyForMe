@@ -5,3 +5,4 @@ export * from './diagnostics';
 export * from './secrets';
 export * from './wbfm-pack';
 export * from './settings';
+export * from './stage-preferences';

@@ -16,7 +16,10 @@ function sceneOf(showType: Scene['showType'], lighting?: Lighting): Scene {
   } as unknown as Scene;
 }
 
-function setup(scene: Scene | null = sceneOf('song')) {
+function setup(
+  scene: Scene | null = sceneOf('song'),
+  prefs: { camera?: 'wide' | 'medium' | 'close' | 'over-shoulder' | 'follow' | null; lighting?: Lighting | null } = {},
+) {
   const applyZoom = vi.fn();
   const hook = renderHook(
     (props: { scene: Scene | null; zoom: number }) =>
@@ -26,6 +29,8 @@ function setup(scene: Scene | null = sceneOf('song')) {
         resetKey: 0,
         zoom: props.zoom,
         applyZoom,
+        preferredCamera: prefs.camera ?? null,
+        preferredLighting: prefs.lighting ?? null,
       }),
     { initialProps: { scene, zoom: 1 } },
   );
@@ -82,5 +87,39 @@ describe('v6.1 L5：useStageDirector', () => {
     expect(result.current.lightingOverride).toBeNull();
     expect(result.current.effectiveLighting).toBe('warm');
     expect(result.current.zoom).toBe(1.2);
+  });
+
+  it('v6.2 M4：观众偏好作为默认，场景声明与 camera cue 仍优先', () => {
+    const { result, applyZoom } = setup(sceneOf('song'), { camera: 'medium', lighting: 'cool' });
+    // 场景未声明灯光：偏好优先于 ShowType 的 spot
+    expect(result.current.effectiveLighting).toBe('cool');
+    expect(result.current.effectiveCamera).toBe('medium');
+    expect(applyZoom).toHaveBeenLastCalledWith(CAMERA_ZOOM.medium);
+
+    // camera cue 覆盖偏好
+    act(() => result.current.applyCameraCue('close', null));
+    expect(result.current.effectiveCamera).toBe('close');
+
+    // 场景显式灯光覆盖偏好
+    const explicit = setup(sceneOf('skit', 'warm'), { lighting: 'cool' });
+    expect(explicit.result.current.effectiveLighting).toBe('warm');
+  });
+
+  it('v6.2 收尾：模板开场的 wide 是默认机位，观众偏好仍生效', () => {
+    const { result, applyZoom } = setup(sceneOf('skit'), { camera: 'close' });
+    act(() => result.current.applyCameraCue('wide', null));
+    // 声明值如实记录，画面按偏好取景（否则设置里的镜头偏好永远看不到）
+    expect(result.current.camera).toBe('wide');
+    expect(result.current.effectiveCamera).toBe('close');
+    expect(applyZoom).toHaveBeenLastCalledWith(CAMERA_ZOOM.close);
+
+    // 导演明确取景（非 wide）仍优先于偏好
+    act(() => result.current.applyCameraCue('medium', 'center'));
+    expect(result.current.effectiveCamera).toBe('medium');
+
+    // 无偏好时 wide 就是全景
+    const plain = setup(sceneOf('skit'));
+    act(() => plain.result.current.applyCameraCue('wide', null));
+    expect(plain.result.current.effectiveCamera).toBe('wide');
   });
 });

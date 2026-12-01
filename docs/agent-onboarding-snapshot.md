@@ -106,7 +106,7 @@ node scripts/release-manifest.mjs --check --dir <构建归档>\v4.15.0
 2. 先写 `docs/plan/vX.Y/`：README（目标/非目标）→ spec（契约）→ tasks（里程碑勾选）→ progress-log（边做边记）。
 3. 按里程碑开发，每个里程碑跑 typecheck + 定向测试；完成后全量 `pnpm check` + `pnpm test`。
 4. 补 release-notes、version-summary、`blog/vX.Y/B01–B07`（篇数以版本实际技术点为准），回填安装包体积/哈希/commit。
-5. 真机安装验证通过后：`git merge --no-ff` 到 main → `git tag -a vX.Y.Z` → `git push tencent main` + `git push tencent vX.Y.Z`；再推 `origin` 的 main 与 tag 触发 GitHub Release workflow（Draft 需人工核对安装包、`latest.yml` 与 blockmap 后转正）。
+5. 真机安装验证通过后：`git merge --no-ff` 到 main → `git tag -a vX.Y.Z` → `git push tencent main` + `git push tencent vX.Y.Z`；再把 main 与 tag 推到 `gitea`，在 Gitea 创建 Release 并附 `docs/roadmap/<tag>-release-notes.md`。自 v6.2 起 GitHub（origin）暂停更新，发布统一走 NAS Gitea。
 6. 未验证前不合 main、不打 tag。
 
 ## 8. 关键架构与约定

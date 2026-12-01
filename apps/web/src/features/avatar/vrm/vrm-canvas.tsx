@@ -1,12 +1,19 @@
 'use client';
 
 import * as React from 'react';
-import { parseVrmAvatarId, DEFAULT_MOTION_MOOD, type MotionMood } from '@wbfm/shared/schemas';
+import {
+  parseVrmAvatarId,
+  DEFAULT_MOTION_MOOD,
+  type CameraRigView,
+  type MotionMood,
+  type StageLightingRig,
+} from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { ExpressionTag } from '../expression/expression-parser';
 import type { FrameMode } from '../performance/frame-governor';
 import type { AvatarScreenRect } from '../performance/screen-rect';
 import { createVrmSession, type VrmSession } from './session/vrm-session';
+import type { VrmOutfitId } from './session/vrm-outfit';
 import { VrmController, type VrmControllerLike } from './vrm-controller';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../animation';
 import { useMotionContent } from '../animation/content/use-motion-content';
@@ -39,6 +46,12 @@ export interface VrmCanvasProps {
   faceAway?: boolean;
   /** v3.5：桌宠大小（只影响取景比例；主窗形象栏忽略） */
   petSize?: 'sm' | 'md' | 'lg';
+  /** v6.2 M1：舞台运镜 rig（脚本模式下发；变化时重新取景） */
+  cameraRig?: CameraRigView | null;
+  /** v6.2 M2：场景灯光 rig（脚本模式下发；变化时只改灯，不重建场景） */
+  lightingRig?: StageLightingRig | null;
+  /** v6.2 M4：衣橱试点贴图（仅内置雪团；null = 默认服装） */
+  outfit?: VrmOutfitId | null;
   /** v3.0 P4：Q 版比例（仅 VRM；切换后自动重新取景） */
   chibi?: boolean;
   /** v3.0 M4：stage 只用内置待机，避免导入动作在展示面轮播 */
@@ -76,6 +89,9 @@ export function VrmCanvas({
   sleeping = false,
   faceAway = false,
   petSize,
+  cameraRig = null,
+  lightingRig = null,
+  outfit = null,
   chibi = false,
   motionProfile = 'default',
   onModelRect,
@@ -94,6 +110,9 @@ export function VrmCanvas({
   const hostRef = React.useRef<HTMLDivElement | null>(null);
   const sessionRef = React.useRef<VrmSession | null>(null);
   const petSizeRef = React.useRef<'sm' | 'md' | 'lg'>(petSize ?? 'md');
+  const cameraRigRef = React.useRef<CameraRigView | null>(cameraRig);
+  const lightingRigRef = React.useRef<StageLightingRig | null>(lightingRig);
+  const outfitRef = React.useRef<VrmOutfitId | null>(outfit);
   const petModeRef = React.useRef(petSize !== undefined);
   const chibiRef = React.useRef(chibi);
   const builtinIdleRef = React.useRef(motionProfile === 'stage');
@@ -145,6 +164,21 @@ export function VrmCanvas({
     petModeRef.current = petSize !== undefined;
     sessionRef.current?.refit();
   }, [petSize]);
+  // v6.2 M1：舞台镜头切换只重取景，不改容器尺寸
+  React.useEffect(() => {
+    cameraRigRef.current = cameraRig ?? null;
+    sessionRef.current?.refit();
+  }, [cameraRig]);
+  // v6.2 M2：灯光 rig 只更新场景灯，不触发取景
+  React.useEffect(() => {
+    lightingRigRef.current = lightingRig ?? null;
+    sessionRef.current?.setLightingRig(lightingRig ?? null);
+  }, [lightingRig]);
+  // v6.2 M4：衣橱贴图切换（加载后与默认服装互切）
+  React.useEffect(() => {
+    outfitRef.current = outfit ?? null;
+    sessionRef.current?.setOutfit(outfit ?? null);
+  }, [outfit]);
   // Q 版：改写骨架缩放后重取景；脚底贴地由 session 的 onFit 统一修正
   React.useEffect(() => {
     chibiRef.current = chibi;
@@ -177,6 +211,7 @@ export function VrmCanvas({
       host,
       getPetSize: () => petSizeRef.current,
       isPet: () => petModeRef.current,
+      getCameraRig: () => cameraRigRef.current,
       getRuntime: () => ({
         speaking: speakingRef.current,
         level: () => getLevelRef.current?.() ?? 0,
@@ -210,6 +245,9 @@ export function VrmCanvas({
       onFrame: (dtMs) => onFrameRef.current?.(dtMs),
     });
     sessionRef.current = session;
+    // 会话首次创建时把当前灯光 rig / 衣橱贴图补上（effect 只在 prop 变化时跑）
+    session.setLightingRig(lightingRigRef.current);
+    session.setOutfit(outfitRef.current);
     // 尺寸同步（renderer/canvas/camera.aspect）+ 首帧取景；只 refit 会让 canvas 停在默认 300×150
     const observer = new ResizeObserver(() => session.resize());
     observer.observe(host);
