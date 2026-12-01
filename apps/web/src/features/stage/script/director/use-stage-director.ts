@@ -87,18 +87,36 @@ export function useStageDirector(args: {
   overrideRef.current = overrides;
   const applyZoomRef = React.useRef(args.applyZoom);
   applyZoomRef.current = args.applyZoom;
+  const preferenceRef = React.useRef(preferredCamera ?? null);
+  preferenceRef.current = preferredCamera ?? null;
 
-  const applyCameraCue = React.useCallback((preset: CameraPreset, target: string | null) => {
-    setCamera({ preset, target });
-    // 覆盖期间不抢画面：脚本继续走，导演台保持手选取景
-    if (!overrideRef.current.camera) applyZoomRef.current(CAMERA_ZOOM[preset]);
+  /**
+   * v6.2 收尾：`wide` 视为「默认机位」，观众偏好可替换；
+   * 其余 preset（medium/close/over-shoulder/follow）视为导演明确取景，仍优先于偏好。
+   * 这样模板开场的 `camera wide` 不会再让设置里的镜头偏好变成空设置。
+   */
+  const resolvePreset = React.useCallback((preset: CameraPreset | null): CameraPreset => {
+    const explicit = preset && preset !== 'wide' ? preset : null;
+    return explicit ?? preferenceRef.current ?? 'wide';
   }, []);
 
-  const setCameraOverride = React.useCallback((preset: CameraPreset | null) => {
-    setOverrides((prev) => ({ ...prev, camera: preset }));
-    const next = preset ?? cameraRef.current?.preset ?? 'wide';
-    applyZoomRef.current(CAMERA_ZOOM[next]);
-  }, []);
+  const applyCameraCue = React.useCallback(
+    (preset: CameraPreset, target: string | null) => {
+      setCamera({ preset, target });
+      // 覆盖期间不抢画面：脚本继续走，导演台保持手选取景
+      if (!overrideRef.current.camera) applyZoomRef.current(CAMERA_ZOOM[resolvePreset(preset)]);
+    },
+    [resolvePreset],
+  );
+
+  const setCameraOverride = React.useCallback(
+    (preset: CameraPreset | null) => {
+      setOverrides((prev) => ({ ...prev, camera: preset }));
+      const next = resolvePreset(preset ?? cameraRef.current?.preset ?? null);
+      applyZoomRef.current(CAMERA_ZOOM[next]);
+    },
+    [resolvePreset],
+  );
 
   const setLightingOverride = React.useCallback((preset: StageLightingPreset | null) => {
     setOverrides((prev) => ({ ...prev, lighting: preset }));
@@ -111,7 +129,7 @@ export function useStageDirector(args: {
     lightingExplicit,
     cameraOverride: overrides.camera,
     lightingOverride: overrides.lighting,
-    effectiveCamera: overrides.camera ?? camera?.preset ?? preferredCamera ?? 'wide',
+    effectiveCamera: overrides.camera ?? resolvePreset(camera?.preset ?? null),
     effectiveLighting: overrides.lighting ?? sceneLighting,
     zoom: args.zoom,
     setCameraOverride,
