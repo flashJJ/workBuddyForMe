@@ -17,7 +17,7 @@ import { NORM_BONE_NAMES } from '../pose/bones';
 import type { VrmControllerLike } from './session/vrm-controller-like';
 import { applyChibi, groundFeet } from './chibi/apply-chibi';
 import { VrmFrameLedger } from './overlay/vrm-frame-ledger';
-import { VrmPropLayer } from './props/vrm-prop-layer'; import type { PropRegistry } from './props/prop-manifest';
+import { VrmPropLayer } from './props/vrm-prop-layer'; import type { StagePropPlacement } from './props/prop-asset'; import type { PropRegistry } from './props/prop-manifest';
 import type { MotionContent } from '../animation';
 
 export type { MotionRotationConfig } from './vrm-motion-mixer';
@@ -193,7 +193,7 @@ export class VrmController implements VrmControllerLike {
   get frameDebug() { return this.frames.snapshot; }
   attachProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.attach(id) : Promise.resolve(this.props.detach(id)); }
   showProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.show(id) : Promise.resolve(this.props.hide(id)); }
-  useProp(id: string): boolean { return !this.disposed && this.props.use(id); }
+  useProp(id: string): boolean { return !this.disposed && this.props.use(id); } syncStageProps(placements: readonly StagePropPlacement[]): void { if (!this.disposed) this.props.syncStage(placements); }
   /** 点击触发：先播触摸反应；无 VRMA 手势时用内部 MOTION 兜底 */
   tap(): void {
     if (this.disposed) return;
@@ -272,7 +272,7 @@ export class VrmController implements VrmControllerLike {
     if (relaxWeight > 0 && this.frames.allows('idle:relax')) this.pose.relaxArms(relaxWeight, t);
     // --- Step 5: 呼吸 + 身体微摆（交互 loop 阶段加深呼吸） ---
     this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural);
-    if (propHold && this.frames.allows('prop:hold')) this.pose.applyPropHold(propHold.pose); this.frames.commit(performance.now());
+    if (propHold && this.frames.allows('prop:hold')) this.pose.applyPropHold(propHold.pose, propHold.hand); this.frames.commit(performance.now());
     // --- Step 5.5: 环境微行为（眨眼/点头/歪头/瞥视），避免待机像摆件 ---
     this.ambient.tick(performance.now(), !this.sleeping && !this.faceAway && !this.mixer.hasGesture && this.interaction.currentPhase === 'idle');
     // --- Step 6: vrm.update → normalized → raw → 场景 + SpringBone ---

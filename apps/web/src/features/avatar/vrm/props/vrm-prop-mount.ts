@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+import type { VRM } from '@pixiv/three-vrm';
+import type { PropSpec } from './prop-manifest';
+import type { PropHold } from './prop-asset';
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** 按持物手取 raw hand / 中指根骨骼名（both 走主手右手） */
+function handBones(hand: PropHold['hand']): {
+  hand: 'leftHand' | 'rightHand';
+  middle: 'leftMiddleProximal' | 'rightMiddleProximal';
+} {
+  return hand === 'left'
+    ? { hand: 'leftHand', middle: 'leftMiddleProximal' }
+    : { hand: 'rightHand', middle: 'rightMiddleProximal' };
+}
+
+/**
+ * v6.2 M3：把 GLB 挂到持物手（掌心锚点 + 法线/侧向让位）。
+ *
+ * 左右手共用一套掌心取点：左手把侧向偏移取反，避免道具穿进手心。
+ * 返回 false 表示骨骼缺失（调用方回滚请求）。
+ */
+export function mountHandProp(args: {
+  vrm: VRM;
+  object: THREE.Object3D;
+  spec: PropSpec;
+  hold: PropHold;
+  prepare?: () => void;
+}): boolean {
+  const { vrm, object, spec, hold } = args;
+  const humanoid = vrm.humanoid;
+  const names = handBones(hold.hand);
+  const hand = humanoid?.getRawBoneNode(names.hand);
+  const middle = humanoid?.getRawBoneNode(names.middle);
+  if (!hand || !middle) return false;
+
+  args.prepare?.();
+  humanoid?.update();
+  vrm.scene.updateMatrixWorld(true);
+
+  // 掌心取「腕 → 中指根」的中点偏指根；再沿掌心法线与掌侧向让出道具原点。
+  const handPos = hand.getWorldPosition(new THREE.Vector3());
+  const middlePos = middle.getWorldPosition(new THREE.Vector3());
+  const palm = handPos.lerp(middlePos, 0.55);
+  const normHand = humanoid?.getNormalizedBoneNode(names.hand);
+  const palmNormal = new THREE.Vector3(0, 0, 1);
+  if (normHand) {
+    palmNormal
+      .set(0, -1, 0)
+      .applyQuaternion(normHand.getWorldQuaternion(new THREE.Quaternion()));
+  }
+  palm.addScaledVector(palmNormal.normalize(), spec.contact ?? 0.03);
+  const lateral = new THREE.Vector3().crossVectors(palmNormal, UP);
+  if (lateral.lengthSq() > 1e-6) {
+    const sign = hold.hand === 'left' ? -1 : 1;
+    palm.addScaledVector(lateral.normalize(), (spec.lateral ?? 0) * sign);
+  }
+
+  object.position.copy(hand.worldToLocal(palm.clone()));
+  const worldQuat = new THREE.Quaternion().setFromAxisAngle(UP, spec.yaw ?? 0);
+  object.quaternion.copy(
+    hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(worldQuat),
+  );
+  object.scale.setScalar(spec.scale ?? 1);
+  object.name = `wbfm-prop-${spec.id}`;
+  hand.add(object);
+  return true;
+}

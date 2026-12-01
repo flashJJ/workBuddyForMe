@@ -15,7 +15,7 @@ import {
 import { VrmAnimationRuntime } from '../animation/adapters/vrm';
 import type { MotionContent } from '../animation';
 import { collectBehaviorClaims, type BehaviorClaim } from '../animation/frame/behavior-claims';
-import { maskIncludes } from '../animation/mask';
+import { poseForHold } from './prop-hold-pose';
 import { reapplyPalms } from '../animation/arms/solver';
 import { VrmIdleOverlay } from './overlay/vrm-idle-overlay';
 import { VrmScriptMotionOverlay, type ScriptMotionOptions } from './overlay/script-motion/vrm-script-motion';
@@ -243,7 +243,7 @@ export class VrmPoseLayer {
     this.anim.applyMotion('motion.hand-fidget-right', t * 1000, weight, 3200);
   }
 
-  applyPropHold(poseId: string): void { const gripOnly = this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'rightArm')); this.anim.applyPose(gripOnly ? 'pose.hand-right-cup-hold' : poseId, 1, 0, false); }
+  applyPropHold(poseId: string, hand: 'left' | 'right' | 'both' = 'right'): void { this.anim.applyPose(poseForHold(poseId, hand, this.behaviorClaims), 1, 0, false); }
 
   /** v4.0：内容包姿势预览（限时叠加，到期自动释放） */
   playPose(id: string, holdMs = 2400): boolean { return this.previewPose.play(id, holdMs); }

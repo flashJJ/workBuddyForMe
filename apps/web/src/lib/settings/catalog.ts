@@ -68,6 +68,7 @@ const PANEL_LIST = [
   p('defaults', 'base', 'defaults', ['default', '默认', '主题', 'theme', '数据目录', 'data dir']),
   p('appearance', 'appearance', 'appearance', ['theme', '主题', '外观', '深色', '浅色', 'dark', 'light', '配色']),
   p('background', 'appearance', 'background', ['background', '背景', '壁纸', 'wallpaper', 'video', '视频', '舞台', '桌宠', 'pet']),
+  p('stage-preference', 'appearance', 'stagePreference', ['stage', '舞台', '镜头', 'camera', '灯光', 'lighting', '衣橱', '服装', 'outfit', 'wardrobe']),
   p('avatar-import', 'avatar', 'avatarImport', ['vrm', '模型', '导入', 'import', '形象', 'avatar']),
   p('avatar-list', 'avatar', 'avatarList', ['vrm', '形象', '角色模型', 'avatar', '切换', '模型列表']),
   p('motion-import', 'motion', 'motionImport', ['vrma', '动作', '导入', 'motion', 'animation', 'import']),

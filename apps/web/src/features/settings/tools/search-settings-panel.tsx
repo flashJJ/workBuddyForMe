@@ -42,7 +42,7 @@ function keyProviderOf(provider: SearchSettings['provider']): KeyProvider | null
 /** v2.17：联网搜索设置（SearXNG 自建 / 关闭；查询会离开本机） */
 export function SearchSettingsPanel() {
   const { t } = useI18n();
-  const { data: settings, isLoading } = useSettings();
+  const { data: settings } = useSettings();
   const update = useUpdateSettings();
   const [form, setForm] = React.useState<SearchSettings>(FALLBACK);
   const [initialized, setInitialized] = React.useState(false);
@@ -121,7 +121,9 @@ export function SearchSettingsPanel() {
     }
   };
 
-  if (isLoading) return <Spinner />;
+  // 用「是否有数据」判定而不是 isLoading：同一 query 被页面其他面板并发拉取时，
+  // 本面板虽处于禁用态也会命中 isLoading，导致 SSR（默认渲染表单）与首个客户端帧不一致。
+  if (!settings) return <Spinner />;
 
   return (
     <section className="space-y-3 rounded-lg border bg-ui-card p-4" data-testid="search-settings-panel">

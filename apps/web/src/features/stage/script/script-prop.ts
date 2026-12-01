@@ -25,7 +25,7 @@ export interface StagePropOp {
 
 /**
  * 把 cue 拆成「哪个槽做什么」：give 拆成施予者 detach + 接收者 attach。
- * place 退化为 show——落点由 manifest 决定，模板暂不产生 place。
+ * place 在这里保留 show 兜底；实际落点由舞台共享计划（planPropCue）消费。
  */
 export function resolvePropCue(cue: PropCue, cast: ScriptCast): StagePropOp[] {
   const slot = actorSlot(cast, cue.actor);

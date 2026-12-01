@@ -133,7 +133,10 @@ export class VrmFrameLedger {
       });
     }
     if (ctx.propHold) {
-      this.ledger.claimMask(ctx.propHold.hand === 'left' ? HOLD_LEFT : HOLD_RIGHT, {
+      // v6.2 M3：双手持握同时 claim 双臂，避免左手被待机/行为抢回
+      const mask =
+        ctx.propHold.hand === 'both' ? ARMS : ctx.propHold.hand === 'left' ? HOLD_LEFT : HOLD_RIGHT;
+      this.ledger.claimMask(mask, {
         owner: 'prop:hold',
         layer: 'overlay',
         mode: 'override',

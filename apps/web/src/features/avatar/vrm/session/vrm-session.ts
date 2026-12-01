@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
-import type { MotionMood } from '@wbfm/shared/schemas';
+import type { CameraRigView, MotionMood, StageLightingRig } from '@wbfm/shared/schemas';
 import { resolveBuiltinVrmAsset } from '@wbfm/shared/constants';
 import { getManagedToken } from '@/lib/api/client';
 import type { ExpressionTag } from '../../expression/expression-parser';
@@ -12,6 +12,8 @@ import { projectObjectToViewport, type AvatarScreenRect } from '../../performanc
 import { attachGazePointer } from '../../performance/pointer-gaze';
 import { loadMotionPool, loadRotationConfig } from '../vrm-motion-loader';
 import { createCanvasFit } from '../vrm-fit';
+import { createVrmSceneRig } from './vrm-session-scene';
+import type { VrmOutfitId } from './vrm-outfit';
 import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '../vrm-debug';
 import { VrmController } from '../vrm-controller';
 import type { PropRegistry } from '../props/prop-manifest';
@@ -46,6 +48,8 @@ export interface VrmSessionDeps {
   getPetSize: () => 'sm' | 'md' | 'lg';
   /** 桌宠路由：脚底贴底 + 头顶余量；主窗保持居中 */
   isPet?: () => boolean;
+  /** v6.2 M1：舞台运镜 rig（脚本模式提供；桌宠/主窗不传） */
+  getCameraRig?: () => CameraRigView | null;
   getRuntime: () => VrmSessionRuntime;
   onController: (controller: VrmController | null) => void;
   onReady: (ready: boolean) => void;
@@ -67,6 +71,9 @@ export interface VrmSession {
   resize(): void;
   /** 比例变化（桌宠档位 / Q 版）：尺寸不变，只重新取景 */
   refit(): void;
+  /** v6.2 M2：切换场景灯光 rig（null 恢复默认） */
+  setLightingRig(rig: StageLightingRig | null): void;
+  /** v6.2 M4：切换衣橱贴图（null 恢复默认服装） */ setOutfit(outfit: VrmOutfitId | null): void;
   resources(): { geometries: number; textures: number; programs: number };
   dispose(): void;
 }
@@ -80,10 +87,8 @@ function resolveModelUrl(fileRef: string): string {
 }
 
 /**
- * VRM 渲染会话：renderer/scene/相机/rAF 只建一次，换模型只换模型子树。
- *
- * 与旧实现的差别：换模型不再触发 React cleanup 销毁 renderer（那会闪黑帧）；
- * 新模型完全就绪后才同步释放旧模型，rAF 不会看到「空场景」的中间态。
+ * VRM 渲染会话：renderer/scene/相机/rAF 只建一次，换模型只换模型子树；
+ * 旧实现换模型会销毁 renderer 闪黑帧，这里改为新模型就绪后再释放旧模型。
  */
 export function createVrmSession(deps: VrmSessionDeps): VrmSession {
   const { host } = deps;
@@ -93,18 +98,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
   let raf = 0;
   let lastFrameAt = 0;
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
-  camera.position.set(0, 1.2, 2.5);
-  camera.lookAt(0, 1, 0);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(0x000000, 0);
-  host.appendChild(renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.2));
-  const dir = new THREE.DirectionalLight(0xffffff, 1.5);
-  dir.position.set(1, 2, 2);
-  scene.add(dir);
+  const { scene, camera, renderer, lighting, outfit, dispose: disposeScene } = createVrmSceneRig(host);
 
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -139,6 +133,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
     getController: () => active?.controller ?? null,
     getPetSize: deps.getPetSize,
     isPet: deps.isPet,
+    getCameraRig: deps.getCameraRig,
     onFit: (w, h, result) => {
       const current = active;
       if (!current) return;
@@ -268,6 +263,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       active = next;
       release(previous);
       scene.add(vrm.scene);
+      outfit.apply(active?.vrm ?? null);
       installProbe(next);
       fit.reset();
       fit.refit();
@@ -288,12 +284,10 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
     detachGaze();
     release(active);
     fit.dispose();
+    disposeScene();
     deps.onController(null);
     deps.onModelRect(null);
-    renderer.dispose();
-    renderer.forceContextLoss();
-    renderer.domElement.remove();
   };
 
-  return { loadModel, resize: fit.resize, refit: fit.refit, resources, dispose };
+  return { loadModel, resize: fit.resize, refit: fit.refit, resources, dispose, setLightingRig: lighting.setRig, setOutfit: outfit.set };
 }
