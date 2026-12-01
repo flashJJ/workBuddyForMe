@@ -348,8 +348,12 @@ export function PetStage({
           reduceMotion={settings?.workReduceMotion === true}
         />
       )}
-      {/* 字幕气泡：本地短句（摸头/久别）优先于语音中继字幕；安静模式隐藏 */}
-      <PetSubtitleBubble text={quiet ? '' : line || subtitle} voiceState={voiceState} shifted={workVisible} />
+      {/* 字幕气泡：朗读中优先显示朗读字幕（避免摸头/低语短句与语音内容错位），空闲时本地短句优先；安静模式隐藏 */}
+      <PetSubtitleBubble
+        text={quiet ? '' : voiceState === 'speaking' && subtitle ? subtitle : line || subtitle}
+        voiceState={voiceState}
+        shifted={workVisible}
+      />
       {/* v5.7：连续输入指示（Live2D/VRM 都可见；安静模式隐藏） */}
       {typing && !quiet && (
         <div
