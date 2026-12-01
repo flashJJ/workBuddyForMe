@@ -24,7 +24,7 @@
 
 ## 当前状态
 
-- 最新发布：v6.2.0「演得更真」（2026-12-01，tag `v6.2.0` 已推 tencent/gitea，发行说明见 [v6.2.0](./v6.2.0-release-notes.md)；GitHub 暂停更新）。
+- 最新发布：v6.2.0「演得更真」（2026-12-01，tag `v6.2.0` 已推 tencent/gitea；Gitea Release 已发布：<https://192.168.1.15:44543/admin/workBuddyForMe/releases/tag/v6.2.0>；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)；GitHub 暂停更新）。
 - 当前版本：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；状态为**已发布**，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
 - 上一版：v5.13.0「情绪与关系归她所有」——情绪、关系等级与共同里程碑归属改为每个形象一份；发行说明见 [v5.13.0](./v5.13.0-release-notes.md)。
