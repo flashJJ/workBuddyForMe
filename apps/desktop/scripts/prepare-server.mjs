@@ -37,12 +37,30 @@ const PRUNE_DIRS = [
   'apps/web/playwright-report',
   'apps/web/test-results',
   'apps/web/.turbo',
+  // v6.2：Next standalone 在本机构建序列下会把整个 apps/web 镜像进产物，
+  // 源模型（assets-src 150MB+）、源码、构建脚本与本地临时产物都不属于运行时，
+  // 不裁撤会让安装包膨胀并越过 300MB 预算。
+  'apps/web/assets-src',
+  'apps/web/src',
+  'apps/web/scripts',
+  'apps/web/.tmp',
 ];
 for (const rel of PRUNE_DIRS) {
   const dir = path.join(target, rel);
   if (fs.existsSync(dir)) {
     fs.rmSync(dir, { recursive: true, force: true });
     console.log(`已裁撤构建缓存/测试产物 → ${rel}`);
+  }
+}
+
+// 本地 env 文件只服务开发/CI，绝不能进安装包：Next standalone 启动时会加载
+// apps/web/.env.local，既泄露密钥，也会把本地链路追踪带到用户机器上。
+const webRootInTarget = path.join(target, 'apps', 'web');
+if (fs.existsSync(webRootInTarget)) {
+  for (const name of fs.readdirSync(webRootInTarget)) {
+    if (!name.startsWith('.env')) continue;
+    fs.rmSync(path.join(webRootInTarget, name), { recursive: true, force: true });
+    console.log(`已裁撤本地环境文件 → apps/web/${name}`);
   }
 }
 
