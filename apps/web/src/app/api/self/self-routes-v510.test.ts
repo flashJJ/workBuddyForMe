@@ -25,6 +25,12 @@ const jsonRequest = (body: unknown, method = 'POST') =>
 
 const idParams = (id: string) => ({ params: Promise.resolve({ id }) });
 
+/** 用「今天」构造纪念日，避免固定 12/1 在跨天后失效（v6.2 修复日期定时炸弹） */
+function todayMonthDay(): { month: number; day: number; year: number } {
+  const now = new Date();
+  return { month: now.getMonth() + 1, day: now.getDate(), year: now.getFullYear() };
+}
+
 describe('/api/self v5.10（纪念日、时间线、回顾）', () => {
   let db: DatabaseInstance;
 
@@ -55,8 +61,15 @@ describe('/api/self v5.10（纪念日、时间线、回顾）', () => {
 
   it('纪念日 CRUD：201、列表、更新、删除与 404', async () => {
     await overview();
+    const today = todayMonthDay();
     const created = await createDate(
-      jsonRequest({ kind: 'birthday', title: '她的生日', month: 12, day: 1, year: 2024 }),
+      jsonRequest({
+        kind: 'birthday',
+        title: '她的生日',
+        month: today.month,
+        day: today.day,
+        year: today.year - 2,
+      }),
     );
     expect(created.status).toBe(201);
     const body = (await created.json()).data as { date: { id: string; ordinal: number } };
@@ -118,7 +131,10 @@ describe('/api/self v5.10（纪念日、时间线、回顾）', () => {
 
   it('概览 temporal：下一个日子与本周统计', async () => {
     await overview();
-    const created = await createDate(jsonRequest({ title: '快到了', month: 12, day: 1 }));
+    const today = todayMonthDay();
+    const created = await createDate(
+      jsonRequest({ title: '快到了', month: today.month, day: today.day }),
+    );
     expect(created.status).toBe(201);
     const data = await overview();
     expect(data.temporal.daysTogether).toBeGreaterThanOrEqual(1);
