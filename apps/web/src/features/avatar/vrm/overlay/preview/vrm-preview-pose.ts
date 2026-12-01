@@ -21,6 +21,11 @@ export class VrmPreviewPose {
     this.id = null;
   }
 
+  /** 预览是否正在接管（待机补正需要让位给预览姿势） */
+  get active(): boolean {
+    return this.id !== null;
+  }
+
   apply(now: number): void {
     if (!this.id) return;
     if (now >= this.until) {

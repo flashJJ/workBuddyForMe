@@ -16,6 +16,7 @@ import { VrmAnimationRuntime } from '../animation/adapters/vrm';
 import type { MotionContent } from '../animation';
 import { collectBehaviorClaims, type BehaviorClaim } from '../animation/frame/behavior-claims';
 import { poseForHold } from './prop-hold-pose';
+import { settleIdleHands } from '../animation/arms/settle';
 import { reapplyPalms } from '../animation/arms/solver';
 import { VrmIdleOverlay } from './overlay/vrm-idle-overlay';
 import { VrmScriptMotionOverlay, type ScriptMotionOptions } from './overlay/script-motion/vrm-script-motion';
@@ -242,12 +243,12 @@ export class VrmPoseLayer {
     this.anim.applyMotion('motion.hand-fidget-left', t * 1000, weight);
     this.anim.applyMotion('motion.hand-fidget-right', t * 1000, weight, 3200);
   }
-
   applyPropHold(poseId: string, hand: 'left' | 'right' | 'both' = 'right'): void { this.anim.applyPose(poseForHold(poseId, hand, this.behaviorClaims), 1, 0, false); }
-
+  /** 预览接管手部；待机手部补正见 animation/arms/settle.ts（不在此展开，守住 300 行门禁） */
+  get previewing(): boolean { return this.previewPose.active; }
+  settleHands(weight = 1): void { settleIdleHands(this.normBones, this.turn.yaw + this.anim.root.yaw, weight); }
   /** v4.0：内容包姿势预览（限时叠加，到期自动释放） */
   playPose(id: string, holdMs = 2400): boolean { return this.previewPose.play(id, holdMs); }
-
   applyInteractionAngles(extraYaw: number, extraPitch: number): void {
     const head = this.normBones.get('head');
     if (head) applyHeadInteraction(head, extraYaw, extraPitch);
@@ -272,7 +273,6 @@ export class VrmPoseLayer {
     reapplyPalms(this.normBones); // 掌心的最后写者：呼吸/防穿模调整上臂之后重新滚腕
     this.previewPose.apply(performance.now());
   }
-
   /** 脊柱跟随（幅度小、更慢）：叠加在当前姿态上，行为姿势不会被覆盖 */
   private applySpineTilt(): void {
     const spine = this.normBones.get('spine');
