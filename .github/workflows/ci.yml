@@ -22,11 +22,35 @@ jobs:
       - name: 安装 pnpm（读取 packageManager 字段）
         uses: pnpm/action-setup@v4
 
-      - name: 安装 Node（读取 .nvmrc）
-        uses: actions/setup-node@v4
+      # NAS runner 的 job 镜像预装 Node（版本与 .nvmrc 同步）；这里只做守卫，
+      # 版本漂移时立刻失败，避免静默用错版本。镜像维护契约见 docs/agent-onboarding-snapshot.md。
+      - name: 校验预装 Node 版本（.nvmrc）
+        shell: bash
+        run: |
+          want="$(tr -d '[:space:]' < .nvmrc)"
+          got="$(node -v | tr -d '[:space:]v')"
+          if [ -z "$want" ] || [ -z "$got" ]; then
+            echo "::error::无法读取 .nvmrc 或 node -v"
+            exit 1
+          fi
+          case "$want" in
+            *.*) ok=$([ "$got" = "$want" ] && echo 1 || echo 0) ;;
+            *)   ok=$([ "${got%%.*}" = "$want" ] && echo 1 || echo 0) ;;
+          esac
+          if [ "$ok" != "1" ]; then
+            echo "::error::runner 预装 Node v$got，但 .nvmrc 要求 v$want；请更新 runner 镜像"
+            exit 1
+          fi
+          echo "node $got（.nvmrc: $want）"
+
+      # 去掉 setup-node 后 cache: pnpm 不再生效，显式缓存 pnpm store（容器重建不丢）
+      - name: 缓存 pnpm store
+        uses: actions/cache@v4
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-
 
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
@@ -80,11 +104,35 @@ jobs:
       - name: 安装 pnpm（读取 packageManager 字段）
         uses: pnpm/action-setup@v4
 
-      - name: 安装 Node（读取 .nvmrc）
-        uses: actions/setup-node@v4
+      # NAS runner 的 job 镜像预装 Node（版本与 .nvmrc 同步）；这里只做守卫，
+      # 版本漂移时立刻失败，避免静默用错版本。镜像维护契约见 docs/agent-onboarding-snapshot.md。
+      - name: 校验预装 Node 版本（.nvmrc）
+        shell: bash
+        run: |
+          want="$(tr -d '[:space:]' < .nvmrc)"
+          got="$(node -v | tr -d '[:space:]v')"
+          if [ -z "$want" ] || [ -z "$got" ]; then
+            echo "::error::无法读取 .nvmrc 或 node -v"
+            exit 1
+          fi
+          case "$want" in
+            *.*) ok=$([ "$got" = "$want" ] && echo 1 || echo 0) ;;
+            *)   ok=$([ "${got%%.*}" = "$want" ] && echo 1 || echo 0) ;;
+          esac
+          if [ "$ok" != "1" ]; then
+            echo "::error::runner 预装 Node v$got，但 .nvmrc 要求 v$want；请更新 runner 镜像"
+            exit 1
+          fi
+          echo "node $got（.nvmrc: $want）"
+
+      # 去掉 setup-node 后 cache: pnpm 不再生效，显式缓存 pnpm store（容器重建不丢）
+      - name: 缓存 pnpm store
+        uses: actions/cache@v4
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-
 
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
