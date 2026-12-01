@@ -116,6 +116,8 @@ node scripts/release-manifest.mjs --check --dir <构建归档>\v4.15.0
 - 去掉 `setup-node` 后 `cache: pnpm` 失效，依赖缓存改由 `actions/cache` 缓存 `~/.local/share/pnpm/store`；
 - `nightly.yml` 与 `release.yml` 仍保留 `actions/setup-node`（GitHub 兼容）；迁移 Gitea 夜间任务时按同样方式改造。
 - 单测独立为 `unit-tests` job（步骤上限 90 分钟、turbo `--concurrency=2`）；`quality-and-tests` 只保留门禁、集成、构建与 E2E/验收，避免单测超时把长链路全部跳过。
+- `unit-tests` 需显式补装 Electron 二进制（pnpm 的 side-effects 缓存可能跳过 electron postinstall，而 desktop 单测会在模块加载时 `import electron`）；已配 `ELECTRON_MIRROR` 与 `~/.cache/electron` 缓存。
+- NAS artifact 服务暂不可用（twirp `CreateArtifact` 超时），工件上传步骤为 `continue-on-error`，只影响诊断产物，不阻断验收。
 
 ## 8. 关键架构与约定
 
