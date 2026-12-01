@@ -195,6 +195,9 @@ jobs:
           WBFM_VISUAL: "1"
 
       - name: 上传视觉巡检差异
+        # NAS Gitea 的 artifact 服务当前不可用（twirp CreateArtifact 超时），
+        # 诊断产物上传失败不应阻断后续验收步骤。
+        continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -210,6 +213,8 @@ jobs:
         run: node scripts/e2e/summarize-failures.mjs
 
       - name: 上传 E2E 产物（失败时留存 trace/screenshot/报告/junit）
+        # 同上：artifact 服务不可用时只丢诊断产物，不让长链路验收全部跳过。
+        continue-on-error: true
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -280,6 +285,20 @@ jobs:
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
         timeout-minutes: 10
+
+      # pnpm 的 side-effects 缓存可能跳过 electron 的 postinstall，desktop 单测
+      # 又会在模块加载时 import electron；这里显式补装二进制（带镜像与缓存）。
+      - name: 缓存 Electron 二进制
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: 准备 Electron 二进制（desktop 单测）
+        run: node node_modules/electron/install.js
+        timeout-minutes: 10
+        env:
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
 
       - name: 单元测试（覆盖率分级门禁：core 70%+压缩模块 95%、web 关键域 60%）
         # NAS 核心数有限，turbo 默认并发会让多个 vitest 互抢 CPU；
