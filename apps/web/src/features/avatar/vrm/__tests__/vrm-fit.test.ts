@@ -64,6 +64,17 @@ describe('v6.2 M1：舞台相机 rig', () => {
     expect(over.fov).toBe(CAMERA_RIG_VIEWS['over-shoulder'].fov);
   });
 
+  it('脚本结束（rig 变 null）时 FOV 回到基准，不沿用最后一档特写', () => {
+    const camera = new THREE.PerspectiveCamera(35, 260 / 400, 0.1, 100);
+    fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1, {
+      rig: CAMERA_RIG_VIEWS.close,
+    });
+    expect(camera.fov).toBe(CAMERA_RIG_VIEWS.close.fov);
+    fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1);
+    expect(camera.fov).toBe(35);
+    expect(camera.position.z).toBeCloseTo(3, 6);
+  });
+
   it('各 preset 的模型缩放一致，只改相机', () => {
     const scales = (['wide', 'close'] as const).map((preset) => {
       const camera = new THREE.PerspectiveCamera(35, 260 / 400, 0.1, 100);

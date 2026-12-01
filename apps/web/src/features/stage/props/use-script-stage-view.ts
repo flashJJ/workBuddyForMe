@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { cameraRigFor, lightingRigFor } from '@wbfm/shared/schemas';
+import { STAGE_METERS_PER_RATIO, cameraRigFor, lightingRigFor } from '@wbfm/shared/schemas';
 import type {
   CameraRigView,
   StageCastMember,
@@ -47,9 +47,19 @@ export function useScriptStageView(
     () => (mode === 'script' ? pickStagePropOwner(cast) : null),
     [mode, cast],
   );
+  // v6.2 收尾：共享道具渲染在 owner 席位的画布里，画布会随 move cue 移动；
+  // 用该席当前站位做原点换算，桌/杯才不会跟着人平移。
+  const ownerMetersX = React.useMemo(() => {
+    if (!stagePropOwner) return null;
+    const position = script.positions[stagePropOwner];
+    return position ? (position.x - 0.5) * STAGE_METERS_PER_RATIO : null;
+  }, [stagePropOwner, script.positions]);
   const sharedProps = React.useMemo(
-    () => (mode === 'script' ? localizeStageProps(script.stageProps, stagePropOwner) : undefined),
-    [mode, script.stageProps, stagePropOwner],
+    () =>
+      mode === 'script'
+        ? localizeStageProps(script.stageProps, stagePropOwner, ownerMetersX)
+        : undefined,
+    [mode, script.stageProps, stagePropOwner, ownerMetersX],
   );
 
   return {

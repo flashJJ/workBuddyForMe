@@ -183,7 +183,10 @@ export function pickStagePropOwner(
 export function localizeStageProps(
   items: readonly StagePropPlanItem[],
   owner: StageSlot | null,
+  /** 渲染席位当前的 stage 坐标（米）；缺省退回槽位锚点 */
+  ownerMetersX?: number | null,
 ): StagePropPlanItem[] {
-  const originX = owner ? (STAGE_SLOT_POINTS[owner]?.x ?? 0) : 0;
+  const anchor = owner ? (STAGE_SLOT_POINTS[owner]?.x ?? 0) : 0;
+  const originX = ownerMetersX ?? anchor;
   return items.map((item) => ({ ...item, x: item.x - originX }));
 }

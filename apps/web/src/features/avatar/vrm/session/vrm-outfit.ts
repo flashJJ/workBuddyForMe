@@ -47,7 +47,11 @@ export function applyOutfitTexture(
   id: VrmOutfitId | null,
   state: OutfitTextureState,
   load: TextureLoaderLike,
+  /** 异步回调落地前的有效性检查：换装/换模型后丢弃迟到的贴图 */
+  isCurrent?: () => boolean,
 ): void {
+  // 热替换模型后，旧模型的网格不应继续留在还原表里（否则一直持有旧 Mesh）
+  if (vrm) pruneOriginals(state, vrm);
   const spec = outfitSpecFor(id);
   if (!spec) {
     // 回退默认服装：按记录恢复（此时不依赖节点查找）
@@ -65,12 +69,30 @@ export function applyOutfitTexture(
     return;
   }
   load(spec.url, (texture) => {
+    if (isCurrent && !isCurrent()) {
+      // 迟到贴图不再落地：切回默认/换模型后不能把旧变体贴回去
+      texture.dispose();
+      return;
+    }
     texture.flipY = false;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
     state.cache.set(spec.url, texture);
     paint(meshes, texture, state);
   });
+}
+
+function isDescendant(node: THREE.Object3D, root: THREE.Object3D): boolean {
+  for (let current: THREE.Object3D | null = node; current; current = current.parent) {
+    if (current === root) return true;
+  }
+  return false;
+}
+
+function pruneOriginals(state: OutfitTextureState, vrm: VRM): void {
+  for (const mesh of [...state.originals.keys()]) {
+    if (!isDescendant(mesh, vrm.scene)) state.originals.delete(mesh);
+  }
 }
 
 function collectOutfitMeshes(vrm: VRM | null, node: string | undefined): THREE.Mesh[] {
@@ -108,10 +130,21 @@ export function createVrmOutfitRuntime(): VrmOutfitRuntime {
   const state = createOutfitState();
   let current: VrmOutfitId | null = null;
   let active: VRM | null = null;
-  const apply = () =>
-    applyOutfitTexture(active, current, state, (url, onLoad) => {
-      new THREE.TextureLoader().load(url, onLoad);
-    });
+  /** 每次应用/切换自增：异步贴图只在仍是最新请求时落地 */
+  let seq = 0;
+  const apply = () => {
+    const request = ++seq;
+    const model = active;
+    applyOutfitTexture(
+      model,
+      current,
+      state,
+      (url, onLoad) => {
+        new THREE.TextureLoader().load(url, onLoad);
+      },
+      () => request === seq && active === model,
+    );
+  };
   return {
     apply: (vrm) => {
       active = vrm;
@@ -122,6 +155,7 @@ export function createVrmOutfitRuntime(): VrmOutfitRuntime {
       apply();
     },
     dispose: () => {
+      seq += 1;
       for (const texture of state.cache.values()) texture.dispose();
       state.cache.clear();
       state.originals.clear();
