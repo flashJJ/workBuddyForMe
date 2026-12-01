@@ -16,14 +16,26 @@ export interface ScriptPropState {
 
 export interface ScriptPropControls extends ScriptPropState {
   apply: (cue: PropCue, cast: ScriptCast) => void;
-  reset: () => void;
+  /** v6.3：收场/重播把仍拿着或摆着的道具切到收势 cue，并清空共享计划；可重复调用 */
+  clear: () => void;
 }
 
-/** 剧本道具状态：座位手持 cue + 舞台共享计划，换场/重播时一起清空 */
+function isClosing(cue: StagePropCue): boolean {
+  return cue.action === 'detach' || cue.action === 'hide';
+}
+
+/** 收势 cue：手持件 detach、场景件 hide；use 也按手持件收回 */
+function closingCue(cue: StagePropCue): StagePropCue {
+  return { ...cue, action: cue.action === 'show' ? 'hide' : 'detach' };
+}
+
+/** 剧本道具状态：座位手持 cue + 舞台共享计划，换场/重播/收场时一起清空 */
 export function useScriptProps(): ScriptPropControls {
   const [cues, setCues] = React.useState<ScriptPropState['cues']>({});
   const [keys, setKeys] = React.useState<ScriptPropState['keys']>({});
   const [stage, setStage] = React.useState<readonly StagePropPlanItem[]>([]);
+  /** 与 state 同步的权威副本：apply/clear 是事件式调用，不能等渲染再读 */
+  const cuesRef = React.useRef<ScriptPropState['cues']>({});
   const stageRef = React.useRef<readonly StagePropPlanItem[]>([]);
 
   const apply = React.useCallback((cue: PropCue, cast: ScriptCast) => {
@@ -33,11 +45,10 @@ export function useScriptProps(): ScriptPropControls {
       setStage(plan.stage);
     }
     if (plan.ops.length === 0) return;
-    setCues((prev) => {
-      const next = { ...prev };
-      for (const op of plan.ops) next[op.slot] = op.cue;
-      return next;
-    });
+    const nextCues = { ...cuesRef.current };
+    for (const op of plan.ops) nextCues[op.slot] = op.cue;
+    cuesRef.current = nextCues;
+    setCues(nextCues);
     setKeys((prev) => {
       const next = { ...prev };
       for (const op of plan.ops) next[op.slot] = (prev[op.slot] ?? 0) + 1;
@@ -45,12 +56,30 @@ export function useScriptProps(): ScriptPropControls {
     });
   }, []);
 
-  const reset = React.useCallback(() => {
-    stageRef.current = [];
-    setStage([]);
-    setCues({});
-    setKeys({});
+  const clear = React.useCallback(() => {
+    const current = cuesRef.current;
+    const nextCues: ScriptPropState['cues'] = { ...current };
+    const closingSlots: StageSlot[] = [];
+    for (const slot of Object.keys(current) as StageSlot[]) {
+      const cue = current[slot];
+      if (!cue || isClosing(cue)) continue;
+      nextCues[slot] = closingCue(cue);
+      closingSlots.push(slot);
+    }
+    if (closingSlots.length > 0) {
+      cuesRef.current = nextCues;
+      setCues(nextCues);
+      setKeys((prev) => {
+        const next = { ...prev };
+        for (const slot of closingSlots) next[slot] = (prev[slot] ?? 0) + 1;
+        return next;
+      });
+    }
+    if (stageRef.current.length > 0) {
+      stageRef.current = [];
+      setStage([]);
+    }
   }, []);
 
-  return { cues, keys, stage, apply, reset };
+  return { cues, keys, stage, apply, clear };
 }

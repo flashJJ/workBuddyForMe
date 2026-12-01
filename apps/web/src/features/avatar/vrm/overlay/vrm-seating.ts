@@ -24,6 +24,15 @@ const LEGS = [
   { upper: 'leftUpperLeg', lower: 'leftLowerLeg', end: 'leftFoot', key: 'left' },
   { upper: 'rightUpperLeg', lower: 'rightLowerLeg', end: 'rightFoot', key: 'right' },
 ] as const;
+/** v6.3：坐姿写过的腿骨；淡出到 0 后要交还绑定姿态（舞台待机不写腿） */
+const LEG_BONE_NAMES = [
+  'leftUpperLeg',
+  'leftLowerLeg',
+  'leftFoot',
+  'rightUpperLeg',
+  'rightLowerLeg',
+  'rightFoot',
+] as const;
 
 /**
  * 坐窗沿 / 坐桌沿：高度锚点 + 腿部端点 IK。
@@ -37,6 +46,8 @@ export class VrmSeating {
   private weight = 0;
   private dropM = 0;
   private elapsed = 0;
+  /** 本段坐姿是否写过腿：淡出结束时复位一次，避免腿停在半坐姿 */
+  private legsDirty = false;
   private rig: SeatRig | null;  /** 髋下的坐垫（无坐面时坐姿读不出来） */
   private readonly prop: VrmSeatProp;
   private readonly inv = new THREE.Matrix4();
@@ -80,12 +91,14 @@ export class VrmSeating {
     if (!anchor) {
       this.dropM = 0;
       this.prop.hide();
+      this.restoreLegs();
       return;
     }
     if (this.weight <= 0) {
       this.dropM = 0;
       this.prop.hide();
       this.lastAnchor = null;
+      this.restoreLegs();
       return;
     }
     this.elapsed += dt;
@@ -93,6 +106,7 @@ export class VrmSeating {
     this.anim.applyPose(POSE_BY_MODE[anchor.mode], this.weight, this.elapsed, false);
     // 坐姿只写了手臂偏移，这里补上自然垂臂，避免停在 T-pose 高度
     this.anim.applyPose('pose.arms-hang', this.weight, this.elapsed);
+    this.legsDirty = true;
     if (!this.rig) {
       this.dropM = 0;
       this.prop.hide();
@@ -156,6 +170,16 @@ export class VrmSeating {
   /** Q 版等骨骼缩放后重测坐姿尺寸（腿长/髋高已变，坐面与下沉必须重算） */
   refreshRig(): void {
     this.rig = this.captureRig();
+  }
+
+  /** v6.3：把坐姿/IK 写过的腿骨还原到绑定姿态；只做一次 */
+  private restoreLegs(): void {
+    if (!this.legsDirty) return;
+    this.legsDirty = false;
+    for (const name of LEG_BONE_NAMES) {
+      const ref = this.bones.get(name);
+      if (ref) ref.node.quaternion.copy(ref.baseQuat);
+    }
   }
 
   /** 绑定姿态下测一次：髋高、踝高、两段腿长（左右取平均） */
