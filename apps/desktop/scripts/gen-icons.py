@@ -13,7 +13,7 @@ Idempotent: rerunning produces byte-identical files.
 Requires: Pillow (pip install --user pillow)
 """
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent          # apps/desktop/scripts
 BUILD = HERE.parent / "build"
@@ -29,6 +29,8 @@ CROP_BOX = (64, 52, 572, 560)
 ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 FAVICON_SIZES = [16, 32, 48]
 SIDEBAR_SIZE = (164, 314)
+# 圆角半径占比（相对图标边长）：Windows 11 风格，四周透明
+ROUND_RADIUS_RATIO = 0.22
 
 
 def load_square_base() -> Image.Image:
@@ -38,6 +40,19 @@ def load_square_base() -> Image.Image:
     assert bottom - top == side, f"CROP_BOX must be square, got {CROP_BOX}"
     assert right <= src.width and bottom <= src.height, "CROP_BOX outside image"
     return src.crop(CROP_BOX)
+
+
+def with_rounded_corners(base: Image.Image) -> Image.Image:
+    """方形底图加透明圆角；ICO/PNG 都保留 alpha，桌面与任务栏显示为圆角。"""
+    side = base.width
+    radius = max(2, round(side * ROUND_RADIUS_RATIO))
+    mask = Image.new("L", (side, side), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, side - 1, side - 1), radius=radius, fill=255
+    )
+    rounded = base.convert("RGBA")
+    rounded.putalpha(mask)
+    return rounded
 
 
 def save_ico(base: Image.Image, path: Path, sizes: list[int]) -> None:
@@ -67,10 +82,12 @@ def save_png_set(base: Image.Image) -> None:
 
 
 def main() -> None:
-    base = load_square_base()
+    square = load_square_base()
+    base = with_rounded_corners(square)
     save_ico(base, BUILD / "icon.ico", ICO_SIZES)
     save_ico(base, WEB_PUBLIC / "favicon.ico", FAVICON_SIZES)
-    save_sidebar(base)
+    # 侧栏是满幅宣传图，保持方形出血，不做圆角
+    save_sidebar(square)
     save_png_set(base)
     print("icons generated:", BUILD / "icon.ico", "| favicon | sidebar | png-set")
 
