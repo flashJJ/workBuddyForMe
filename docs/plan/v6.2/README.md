@@ -99,6 +99,7 @@ v6.1 已经能做到：剧本驱动三席演出、3D 道具持握/递接、BGM�
 | M2 | ✅ 完成 | 灯光 rig 接入 VRM 场景灯：`createVrmLighting` 固定半球/主光/轮廓光三盏（不投阴影），stage-root 按导演台生效灯光下发；导演台四档切换实时生效，rAF 采样无回归 |
 | M3 | ✅ 完成 | `place` 落点（承托件台面/显式 slot/position）、双手道具（manifest `hand` 含 both）、跨席共桌：场景道具收进舞台共享计划，由中槽优先的 VRM 席位单实例渲染；skit 真机放杯/换手/收桌通过 |
 | M4 | ✅ 完成 | 设置页「她的舞台」：默认镜头/灯光偏好（脚本 cue 优先）+ 衣橱试点（雪团夜蓝贴图，不复制 VRM）；刷新保持。衣橱只替换 albedo（82KB WebP），内置模型合计 22.38MB / 25MB |
+| 收尾 | ✅ 完成 | 镜头偏好真机可见（`wide` = 默认机位）、三场景录屏、生产包三席静置 107.7MB / 233fps、舞台定向 E2E 11 条、设置页 hydration 修复；详见「收尾验收」 |
 
 真机对照（`show.skit.sample`，导演台切换 preset）：
 
@@ -145,6 +146,34 @@ M4 设置化与衣橱试点：
 ![夜蓝服装](./assets/m4-outfit-night-2026-12-01.png)
 
 衣橱只替换服装 albedo 贴图（运行时 `material.map`，切回默认恢复原贴图），不新增 VRM 副本；偏好存 `settings.stagePreferences`，`useStageDirector` 把偏好作为 fallback，场景声明与 camera cue 仍然优先。
+
+### 收尾验收（2026-12-01）
+
+镜头偏好真机可见：模板开场 `t=0` 的 `camera wide` 视为「默认机位」，由观众偏好替换；导演明确取景（`medium/close/over-shoulder/follow`）仍优先于偏好。skit 真机对照（偏好 = 特写 / 冷光）：
+
+![偏好前：全景](./assets/v62-camera-preference-default-2026-12-01.png)
+
+![偏好后：特写](./assets/v62-camera-preference-close-2026-12-01.png)
+
+导演台「生效」标签 `全景 → 特写`、缩放 `x1.00 → x1.28`，无需改剧本。
+
+三场景录屏（生产构建，已裁掉加载段；WebM / VP9 / 960×720）：
+
+- [dialogue：25.8s，镜头中景→特写切换](./assets/videos/v62-dialogue-2026-12-01.webm)
+- [skit：28.8s，三席共桌、出桌与茶杯落点](./assets/videos/v62-skit-2026-12-01.webm)
+- [song：26.1s，单人追光与运镜](./assets/videos/v62-song-2026-12-01.webm)
+
+三席静置实测（`pnpm build:web` 生产包 + headed Chromium，1280×720 / Intel D3D11）：
+
+- JS heap（`performance.memory`，静置 60s）**107.7MB**，低于 v6.1 基线 145–155MB；
+- rAF 3s 采样 **233fps**（vsync 未封顶），与 M2 的 234/239fps 同口径，无回归；
+- 3 张 canvas / 3 个 `.vrm` 请求全部 200，无 page error。
+
+定向 E2E（CI 等价：`GITHUB_ACTIONS=true` + 生产构建）：`stage-script-v60`、`stage-v19`、`stage-plan-v220`、`stage-run-v19` 共 **11 条全绿**（4.8m）。
+
+`/settings` 无 hash 深链回归：修复 `SearchSettingsPanel` 用 `isLoading` 判定时与页面并发拉取设置导致的 hydration 不一致（改为按 `settings` 数据判定），复检 0 page error / 0 hydration error，面板 4 个控件正常。
+
+P1（录屏一键分享、模板扩展、道具使用动画、镜头节流统一）与 P2（灯光自定义、观众视角、多机位）未纳入本版，留待下一版评估。
 
 ## 10. 待确认
 
