@@ -179,10 +179,12 @@ export class VrmPropLayer {
     return this.release(id) || cancelled;
   }
 
+  /** v6.3：hide 同时取消加载中的手持请求与持物手型，避免收场后道具「复活」 */
   hide(id: string): boolean {
     const cancelled = this.stageRequested.delete(id);
+    const cancelledHand = this.requested.delete(id);
     this.stagePlaced.delete(id);
-    return this.release(id) || cancelled;
+    return this.release(id) || cancelled || cancelledHand;
   }
 
   /** v6.0 M3：使用一次——重置道具动画进度；未挂载/无动画返回 false */

@@ -109,7 +109,8 @@ export function useStageScript(args: {
   const [motionKeys, setMotionKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
   const props = useScriptProps();
   const applyPropCue = props.apply;
-  const resetProps = props.reset;
+  /** v6.3：换场/重播/收场都走 clear，把手持件与共享道具一起收掉 */
+  const clearProps = props.clear;
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({});
   const [propLabel, setPropLabel] = React.useState<string | null>(null);
@@ -132,7 +133,7 @@ export function useStageScript(args: {
     setCurrent(null);
     setMotionCues(emptyCues());
     setMotionKeys(emptyCues());
-    resetProps();
+    clearProps();
     setSoundCue(null);
     setPositions(initialStagePositions(scene, cast));
     setPropLabel(null);
@@ -143,7 +144,13 @@ export function useStageScript(args: {
     lineSeqRef.current = 0;
     soundSeqRef.current = 0;
     controllerRef.current.applyDirection({ t: 'cast', members: cast.members });
-  }, [enabled, scene, cast, runId, resetProps]);
+  }, [enabled, scene, cast, runId, clearProps]);
+
+  // 收场/收起舞台：剧本被外部卸载时也要把道具收回（end 回调之外的兜底）
+  React.useEffect(() => {
+    if (enabled && scene) return;
+    clearProps();
+  }, [enabled, scene, clearProps]);
 
   // 模型就绪后开演；单时钟推进 Director，暂停时 dt 归零
   React.useEffect(() => {
@@ -220,6 +227,8 @@ export function useStageScript(args: {
       },
       end() {
         setEnded(true);
+        // v6.3：收场把道具收回，避免下一场/下一轮重播时残留
+        clearProps();
       },
     };
     const scriptDirector = new ScriptDirector({ scenes: [scene], sink, seed: 7, allowSound: true });
@@ -248,7 +257,7 @@ export function useStageScript(args: {
       cancelAnimationFrame(raf);
       scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue]);
+  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue, clearProps]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {
