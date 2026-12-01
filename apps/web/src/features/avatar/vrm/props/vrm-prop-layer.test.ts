@@ -266,4 +266,21 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     expect(stage.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(false);
     expect(hand.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(true);
   });
+
+  it('v6.3：hide 取消加载中的手持请求，收场后不会「复活」', async () => {
+    const { vrm, hand, stage } = makeVrm();
+    const object = new THREE.Group();
+    object.name = 'wbfm-prop';
+    const gate = deferred();
+    const layer = new VrmPropLayer(vrm, stage, undefined, { load: () => gate.promise });
+
+    const pending = layer.attach('teacup');
+    expect(layer.hold).not.toBeNull();
+    expect(layer.hide('teacup')).toBe(true);
+    gate.resolve(object);
+    await expect(pending).resolves.toBe(false);
+    expect(hand.children).not.toContain(object);
+    expect(layer.hold).toBeNull();
+    expect(layer.debug.pending).toEqual([]);
+  });
 });
