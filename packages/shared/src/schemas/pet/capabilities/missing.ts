@@ -1,0 +1,120 @@
+/**
+ * v6.3 M0：指令引用的能力是否在清单内。
+ *
+ * 结果去重保序；调用方据此回执 `unknown_capability`，
+ * 不在这里静默降级或猜测替代 id（候选推荐属于 P1-3）。
+ */
+
+import type { Cue } from '../../script/cues';
+import type { PetPerformanceAction, PetPerformanceCommand } from '../performance';
+import type { PetCapabilityManifest } from './schema';
+
+export type MissingCapabilityKind =
+  | 'motion'
+  | 'pose'
+  | 'prop'
+  | 'scene'
+  | 'camera'
+  | 'lighting'
+  | 'expression';
+
+export interface MissingCapability {
+  kind: MissingCapabilityKind;
+  id: string;
+}
+
+/** 指令里引用了清单外的能力 → 调用方回执 unknown_capability */
+export function findMissingCapabilities(
+  command: PetPerformanceCommand,
+  manifest: PetCapabilityManifest,
+): MissingCapability[] {
+  const missing: MissingCapability[] = [];
+  const seen = new Set<string>();
+  const motionIds = new Set(manifest.motions.map((item) => item.id));
+  const poseIds = new Set(manifest.poses);
+  const propIds = new Set(manifest.props.map((item) => item.id));
+  const sceneIds = new Set(manifest.scenes.map((item) => item.id));
+  const expressionIds = new Set<string>(manifest.expressions);
+  const cameraIds = new Set<string>(manifest.stage.camera);
+  const lightingIds = new Set<string>(manifest.stage.lighting);
+  const push = (kind: MissingCapabilityKind, id: string): void => {
+    const key = `${kind}:${id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    missing.push({ kind, id });
+  };
+
+  const checkAction = (action: PetPerformanceAction): void => {
+    switch (action.kind) {
+      case 'say':
+        if (action.expression && !expressionIds.has(action.expression)) {
+          push('expression', action.expression);
+        }
+        return;
+      case 'expression':
+        if (!expressionIds.has(action.tag)) push('expression', action.tag);
+        return;
+      case 'motion':
+        if (!motionIds.has(action.id)) push('motion', action.id);
+        return;
+      case 'pose':
+        if (!poseIds.has(action.id)) push('pose', action.id);
+        return;
+      case 'prop':
+        if (!propIds.has(action.prop)) push('prop', action.prop);
+        return;
+      case 'camera':
+        if (!cameraIds.has(action.preset)) push('camera', action.preset);
+        return;
+      case 'lighting':
+        if (!lightingIds.has(action.preset)) push('lighting', action.preset);
+        return;
+      case 'move':
+        return;
+    }
+  };
+
+  const checkCue = (cue: Cue): void => {
+    switch (cue.kind) {
+      case 'motion':
+        if (!motionIds.has(cue.motion)) push('motion', cue.motion);
+        return;
+      case 'pose':
+        if (!poseIds.has(cue.preset)) push('pose', cue.preset);
+        return;
+      case 'prop':
+        if (!propIds.has(cue.prop)) push('prop', cue.prop);
+        return;
+      case 'expression':
+        if (!expressionIds.has(cue.tag)) push('expression', cue.tag);
+        return;
+      case 'camera':
+        if (!cameraIds.has(cue.preset)) push('camera', cue.preset);
+        return;
+      case 'branch':
+        cue.then.forEach(checkCue);
+        (cue.else ?? []).forEach(checkCue);
+        return;
+      case 'sequence':
+        for (const step of cue.steps) {
+          if (step.motion && !motionIds.has(step.motion)) push('motion', step.motion);
+          if (step.pose && !poseIds.has(step.pose)) push('pose', step.pose);
+        }
+        return;
+      default:
+        return;
+    }
+  };
+
+  if (command.kind === 'sequence') {
+    for (const item of command.items) checkAction(item.directive);
+    return missing;
+  }
+  if (command.kind === 'scene') {
+    if ('sceneId' in command && !sceneIds.has(command.sceneId)) push('scene', command.sceneId);
+    if ('beats' in command) command.beats.forEach((beat) => checkCue(beat.cue));
+    return missing;
+  }
+  checkAction(command);
+  return missing;
+}
