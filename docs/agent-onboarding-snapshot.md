@@ -117,7 +117,7 @@ node scripts/release-manifest.mjs --check --dir <构建归档>\v4.15.0
 - `nightly.yml` 与 `release.yml` 仍保留 `actions/setup-node`（GitHub 兼容）；迁移 Gitea 夜间任务时按同样方式改造。
 - 单测独立为 `unit-tests` job（步骤上限 90 分钟、turbo `--concurrency=2`）；`quality-and-tests` 只保留门禁、集成、构建与 E2E/验收，避免单测超时把长链路全部跳过。
 - `unit-tests` 需显式补装 Electron 二进制（pnpm 的 side-effects 缓存可能跳过 electron postinstall，而 desktop 单测会在模块加载时 `import electron`）；已配 `ELECTRON_MIRROR` 与 `~/.cache/electron` 缓存。
-- NAS artifact 服务暂不可用（twirp `CreateArtifact` 超时），工件上传步骤为 `continue-on-error`，只影响诊断产物，不阻断验收。
+- NAS artifact 服务偶发 `twirp CreateArtifact` 超时（2026-12-02 只读排查：存储目录与权限正常，run 252 上传失败、run 261 `visual-diff` 上传成功且可下载）；工件上传步骤保持 `continue-on-error`，只影响诊断产物，不阻断验收。稳定复现时再评估 `storage_override`。
 
 ## 8. 关键架构与约定
 
