@@ -12,7 +12,8 @@ import { projectObjectToViewport, type AvatarScreenRect } from '../../performanc
 import { attachGazePointer } from '../../performance/pointer-gaze';
 import { loadMotionPool, loadRotationConfig } from '../vrm-motion-loader';
 import { createCanvasFit } from '../vrm-fit';
-import { createVrmLighting } from './vrm-lighting';
+import { createVrmSceneRig } from './vrm-session-scene';
+import type { VrmOutfitId } from './vrm-outfit';
 import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '../vrm-debug';
 import { VrmController } from '../vrm-controller';
 import type { PropRegistry } from '../props/prop-manifest';
@@ -72,6 +73,7 @@ export interface VrmSession {
   refit(): void;
   /** v6.2 M2：切换场景灯光 rig（null 恢复默认） */
   setLightingRig(rig: StageLightingRig | null): void;
+  /** v6.2 M4：切换衣橱贴图（null 恢复默认服装） */ setOutfit(outfit: VrmOutfitId | null): void;
   resources(): { geometries: number; textures: number; programs: number };
   dispose(): void;
 }
@@ -96,15 +98,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
   let raf = 0;
   let lastFrameAt = 0;
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
-  camera.position.set(0, 1.2, 2.5);
-  camera.lookAt(0, 1, 0);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(0x000000, 0);
-  host.appendChild(renderer.domElement);
-  const lighting = createVrmLighting(scene);
+  const { scene, camera, renderer, lighting, outfit, dispose: disposeScene } = createVrmSceneRig(host);
 
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -269,6 +263,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       active = next;
       release(previous);
       scene.add(vrm.scene);
+      outfit.apply(active?.vrm ?? null);
       installProbe(next);
       fit.reset();
       fit.refit();
@@ -289,12 +284,10 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
     detachGaze();
     release(active);
     fit.dispose();
-    lighting.dispose();
+    disposeScene();
     deps.onController(null);
     deps.onModelRect(null);
-    renderer.dispose(); renderer.forceContextLoss();
-    renderer.domElement.remove();
   };
 
-  return { loadModel, resize: fit.resize, refit: fit.refit, resources, dispose, setLightingRig: lighting.setRig };
+  return { loadModel, resize: fit.resize, refit: fit.refit, resources, dispose, setLightingRig: lighting.setRig, setOutfit: outfit.set };
 }

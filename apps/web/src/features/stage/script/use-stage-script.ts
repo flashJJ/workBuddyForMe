@@ -6,6 +6,7 @@ import {
   type Cue,
   type Scene,
   type StageLightingPreset,
+  type StagePreferences,
   type StageSlot,
   type StageSlotPlacement,
 } from '@wbfm/shared/schemas';
@@ -77,14 +78,17 @@ export function useStageScript(args: {
   enabled: boolean;
   scene: Scene | null;
   controller: StageController;
+  /** v6.2 M4：观众侧舞台偏好（剧本 cue 仍优先） */
+  preferences?: StagePreferences | null;
 }): StageScriptPlayer {
-  const { enabled, scene } = args;
+  const { enabled, scene, preferences } = args;
   const { t } = useI18n();
   const controllerRef = React.useRef(args.controller);
   controllerRef.current = args.controller;
   const tRef = React.useRef(t);
   tRef.current = t;
 
+  // v6.2 M4：衣橱贴图按席位下发（不替换模型），这里只保留镜头/灯光偏好
   const cast = React.useMemo(() => buildScriptCast(scene?.cast), [scene]);
   const readiness = useTheaterReadiness(cast.members, enabled && Boolean(scene));
   useTheaterPreload(cast.members, enabled && Boolean(scene));
@@ -96,6 +100,8 @@ export function useStageScript(args: {
     resetKey: runId,
     zoom: args.controller.payload.sceneZoom,
     applyZoom: args.controller.setSceneZoom,
+    preferredCamera: preferences?.camera ?? null,
+    preferredLighting: preferences?.lighting ?? null,
   });
   const [index, setIndex] = React.useState(0);
   const [current, setCurrent] = React.useState<{ slot: StageSlot; text: string } | null>(null);

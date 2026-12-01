@@ -116,6 +116,8 @@ describe('settings / assistants 服务（TR-13.1）', () => {
         // v4.11：检索深度默认标准档
         researchDepth: 'standard',
       },
+      // v6.2 M4：舞台偏好默认跟随剧本
+      stagePreferences: { camera: null, lighting: null, outfit: 'default' },
       // v2.28：审计事件默认保留 90 天
       memoryEventRetentionDays: 90,
       // v5.3：记忆工作区默认开启、T1 24h、自动通过开、每日 dreaming 预算

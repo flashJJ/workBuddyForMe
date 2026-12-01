@@ -59,7 +59,8 @@
 | 道具落点 | `stage/props/script-prop-plan.ts` 的 `planPropCue`（消费 `slot/position/pair.base`）+ `VrmPropLayer.syncStage`；manifest 提供 `topY/restY/placeOffset` |
 | 跨席共桌 | 场景道具进舞台共享计划，`pickStagePropOwner` 选渲染席位（中槽优先），`localizeStageProps` 换算到该席本地坐标 |
 | 双手道具 | prop manifest `hand: left/right/both` + `mountHandProp` 左右手锚点；`poseForHold` 选持物姿势 |
-| 设置持久化 | 「她的舞台」现有设置存储，新增镜头/灯光偏好两项 |
+| 设置持久化 | `settings.stagePreferences`（camera/lighting/outfit）+ 设置页「她的舞台」面板（appearance/stage-preference-panel）；刷新保持 |
+| 衣橱试点 | `vrm/session/vrm-outfit.ts` 运行时替换服装 albedo；贴图由 `scripts/outfit-recolor.mjs --texture-out` 生成到 `public/vrm/outfits/` |
 
 ## 5. M0 验收
 

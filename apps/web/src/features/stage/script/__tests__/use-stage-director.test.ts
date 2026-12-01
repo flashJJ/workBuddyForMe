@@ -16,7 +16,10 @@ function sceneOf(showType: Scene['showType'], lighting?: Lighting): Scene {
   } as unknown as Scene;
 }
 
-function setup(scene: Scene | null = sceneOf('song')) {
+function setup(
+  scene: Scene | null = sceneOf('song'),
+  prefs: { camera?: 'wide' | 'medium' | 'close' | 'over-shoulder' | 'follow' | null; lighting?: Lighting | null } = {},
+) {
   const applyZoom = vi.fn();
   const hook = renderHook(
     (props: { scene: Scene | null; zoom: number }) =>
@@ -26,6 +29,8 @@ function setup(scene: Scene | null = sceneOf('song')) {
         resetKey: 0,
         zoom: props.zoom,
         applyZoom,
+        preferredCamera: prefs.camera ?? null,
+        preferredLighting: prefs.lighting ?? null,
       }),
     { initialProps: { scene, zoom: 1 } },
   );
@@ -82,5 +87,21 @@ describe('v6.1 L5：useStageDirector', () => {
     expect(result.current.lightingOverride).toBeNull();
     expect(result.current.effectiveLighting).toBe('warm');
     expect(result.current.zoom).toBe(1.2);
+  });
+
+  it('v6.2 M4：观众偏好作为默认，场景声明与 camera cue 仍优先', () => {
+    const { result, applyZoom } = setup(sceneOf('song'), { camera: 'medium', lighting: 'cool' });
+    // 场景未声明灯光：偏好优先于 ShowType 的 spot
+    expect(result.current.effectiveLighting).toBe('cool');
+    expect(result.current.effectiveCamera).toBe('medium');
+    expect(applyZoom).toHaveBeenLastCalledWith(CAMERA_ZOOM.medium);
+
+    // camera cue 覆盖偏好
+    act(() => result.current.applyCameraCue('close', null));
+    expect(result.current.effectiveCamera).toBe('close');
+
+    // 场景显式灯光覆盖偏好
+    const explicit = setup(sceneOf('skit', 'warm'), { lighting: 'cool' });
+    expect(explicit.result.current.effectiveLighting).toBe('warm');
   });
 });

@@ -98,7 +98,7 @@ v6.1 已经能做到：剧本驱动三席演出、3D 道具持握/递接、BGM�
 | M1 | ✅ 完成 | 相机 rig 接入 `fitVrmToCamera` 与 VRM 会话：五档 preset 落到每席相机（距离/FOV/注视点/横向偏移）；舞台脚本按当前 preset 下发，特写/过肩只作用于目标席，其余退回全景 |
 | M2 | ✅ 完成 | 灯光 rig 接入 VRM 场景灯：`createVrmLighting` 固定半球/主光/轮廓光三盏（不投阴影），stage-root 按导演台生效灯光下发；导演台四档切换实时生效，rAF 采样无回归 |
 | M3 | ✅ 完成 | `place` 落点（承托件台面/显式 slot/position）、双手道具（manifest `hand` 含 both）、跨席共桌：场景道具收进舞台共享计划，由中槽优先的 VRM 席位单实例渲染；skit 真机放杯/换手/收桌通过 |
-| M4 | 待开始 | 设置化与 L3 资产试点 |
+| M4 | ✅ 完成 | 设置页「她的舞台」：默认镜头/灯光偏好（脚本 cue 优先）+ 衣橱试点（雪团夜蓝贴图，不复制 VRM）；刷新保持。衣橱只替换 albedo（82KB WebP），内置模型合计 22.38MB / 25MB |
 
 真机对照（`show.skit.sample`，导演台切换 preset）：
 
@@ -132,8 +132,22 @@ M3 道具时间线（`show.skit.sample`，HUD 同步抓帧）：
 
 共享桌只由中槽优先的 VRM 席位渲染一次（`stage-actor-center` 在场景站位左侧时桌子跟随该席），不再每席各摆一张；`place` 的 y 以承托件 `topY` + 手持件 `restY` 计算，茶杯 GLB 原点在杯底，落点贴面不悬空。
 
+M4 设置化与衣橱试点：
+
+![设置刷新后保持：特写 / 冷光 / 雪团·夜蓝](./assets/m4-settings-persisted-2026-12-01.png)
+
+![舞台应用偏好：冷光生效，剧本镜头 cue 仍优先](./assets/m4-stage-pref-2026-12-01.png)
+
+同一灯光下的服装对照（左默认 / 右夜蓝试点）：
+
+![默认服装](./assets/m4-outfit-default-2026-12-01.png)
+
+![夜蓝服装](./assets/m4-outfit-night-2026-12-01.png)
+
+衣橱只替换服装 albedo 贴图（运行时 `material.map`，切回默认恢复原贴图），不新增 VRM 副本；偏好存 `settings.stagePreferences`，`useStageDirector` 把偏好作为 fallback，场景声明与 camera cue 仍然优先。
+
 ## 10. 待确认
 
 - 镜头实现采用「移动相机」还是「移动场景 + 相机不动」？建议移动相机，便于景深与后处理；
 - 灯光是否引入后处理（Bloom/色调映射）还是仅场景灯？建议先场景灯 + 轻量色调映射，Bloom 视性能而定（M2 已按「仅场景灯」落地，未引入后处理）；
-- L3 走 VRoid 重捏一席，还是先做「衣橱换装」最小版？建议先衣橱，风险更低。
+- L3 走 VRoid 重捏一席，还是先做「衣橱换装」最小版？建议先衣橱，风险更低（M4 已按衣橱落地：雪团夜蓝贴图试点，VRoid 重捏留待美术）。
