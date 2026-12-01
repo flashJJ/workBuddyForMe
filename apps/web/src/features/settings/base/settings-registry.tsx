@@ -10,6 +10,7 @@ import { DemoModePanel } from '../providers/demo-mode-panel';
 import { DefaultsPanel } from '../providers/defaults-panel';
 import { AppearancePanel } from '../appearance/appearance-panel';
 import { BackgroundSettingsPanel } from '../appearance/background-settings-panel';
+import { StagePreferencePanel } from '../appearance/stage-preference-panel';
 import { McpPanel } from '../mcp/mcp-panel';
 import { PermissionPanel } from '../tools/permission-panel';
 import { ToolBreakerPanel } from '../tools/tool-breaker-panel';
@@ -62,6 +63,7 @@ const PANEL_RENDERERS: Record<SettingsPanelId, PanelRenderer> = {
   defaults: () => <DefaultsPanel />,
   appearance: () => <AppearancePanel />,
   background: () => <BackgroundSettingsPanel />,
+  'stage-preference': () => <StagePreferencePanel />,
   'avatar-import': () => <VrmImportSection />,
   'avatar-list': () => <VrmAvatarList />,
   'motion-import': () => <MotionImportSection />,

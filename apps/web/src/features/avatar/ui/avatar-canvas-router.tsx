@@ -8,6 +8,7 @@ import {
   type StageLightingRig,
 } from '@wbfm/shared/schemas';
 import type { Live2dCanvasProps } from '../live2d/live2d-canvas';
+import type { VrmOutfitId } from '../vrm/session/vrm-outfit';
 
 const Live2dCanvas = dynamic(() => import('../live2d/live2d-canvas').then((m) => m.Live2dCanvas), {
   ssr: false,
@@ -38,6 +39,8 @@ export type AvatarCanvasRouterProps = Live2dCanvasProps & {
   cameraRig?: CameraRigView | null;
   /** v6.2 M2：场景灯光 rig（仅 VRM 生效；Live2D 忽略） */
   lightingRig?: StageLightingRig | null;
+  /** v6.2 M4：衣橱贴图（仅 VRM 生效；Live2D 忽略） */
+  outfit?: VrmOutfitId | null;
   /** v3.0 P4：Q 版比例（仅 VRM 生效；Live2D 忽略） */
   chibi?: boolean;
   /** v3.0 M4：舞台/展示面只用内置待机（VRM 生效；Live2D 忽略） */

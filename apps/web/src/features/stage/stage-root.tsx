@@ -28,6 +28,8 @@ import { useStageTheater } from './theater/use-stage-theater';
 import { StageTheaterOverlay } from './theater/stage-share-card';
 import { useStageTarget } from './theater/stage-target';
 import { useScriptStageView } from './props/use-script-stage-view';
+import { outfitForMember } from './props/stage-outfit';
+import { useSettings } from '@/lib/hooks/provider';
 
 /**
  * 舞台根：
@@ -50,10 +52,13 @@ export function StageRoot() {
           : 'mock';
   const c = useStageController(mode);
   const scriptSource = useStageScriptSource(mode === 'script', sceneId);
+  // v6.2 M4：观众侧舞台偏好（镜头/灯光/衣橱）；脚本 cue 仍优先
+  const { data: settings } = useSettings();
   const script = useStageScript({
     enabled: mode === 'script',
     scene: scriptSource.scene,
     controller: c,
+    preferences: settings?.stagePreferences ?? null,
   });
   const episode = React.useMemo(() => localizeTheaterEpisode(findTheaterEpisode(episodeId), locale), [episodeId, locale]);
   const [shareOpen, setShareOpen] = React.useState(false);
@@ -111,6 +116,8 @@ export function StageRoot() {
       slot,
       live: c.powerMode === 'live' || slot === c.focus,
       layout: computeActorLayout(slot, c.payload, c.focus, positionOverride),
+      // v6.2 M4：衣橱试点只作用于对应角色
+      outfit: mode === 'script' ? outfitForMember(member, settings?.stagePreferences?.outfit) : null,
     };
   });
   const live2dActors: StageLive2dActor[] = actorViews
@@ -160,7 +167,7 @@ export function StageRoot() {
       {/* 角色（cast 驱动：mock/run 三槽，meeting 2–4 席均布） */}
       <div className="absolute inset-0 z-10" data-testid="stage-cast">
         <StageLive2dLayer actors={live2dActors} powerMode={c.powerMode} focus={c.focus} motionCue={mode === 'theater' ? theater.cue : mode === 'script' ? (script.motionCues[c.focus ?? 'center'] ?? null) : null} motionSlot={mode === 'theater' ? theater.current.slot : mode === 'script' ? c.focus : null} motionKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[c.focus ?? 'center'] : undefined} />
-        {actorViews.map(({ member, slot, live, layout }) => (
+        {actorViews.map(({ member, slot, live, layout, outfit }) => (
           <StageActor
             key={slot}
             slot={slot}
@@ -179,6 +186,7 @@ export function StageRoot() {
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
             cameraRig={mode === 'script' ? cameraRigForSlot(slot) : cameraRigFor('wide')}
             lightingRig={lightingRig}
+            outfit={outfit}
             sharedProps={slot === stagePropOwner ? sharedProps : undefined}
             onActorReady={mode === 'script' ? script.markActorReady : theater.markActorReady} onActorError={mode === 'script' ? script.markActorReady : theater.markActorReady}
             onPlacementChange={c.patchPlacement}

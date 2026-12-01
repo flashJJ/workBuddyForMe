@@ -2,8 +2,7 @@
 
 import * as React from 'react';
 import { AvatarCanvasRouter } from '@/features/avatar';
-import type { Live2dController } from '@/features/avatar';
-import type { ExpressionTag } from '@/features/avatar';
+import type { Live2dController, ExpressionTag, VrmOutfitId } from '@/features/avatar';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { isVrmAvatarId } from '@wbfm/shared/schemas';
 import type {
@@ -35,6 +34,8 @@ interface StageActorProps {
   cameraRig?: CameraRigView | null;
   /** v6.2 M2：剧本灯光 rig（仅 VRM 生效；Live2D 忽略） */
   lightingRig?: StageLightingRig | null;
+  /** v6.2 M4：衣橱贴图（仅 VRM 生效） */
+  outfit?: VrmOutfitId | null;
   actionLabelKey?: string;
   speaking: boolean;
   showNameplate: boolean;
@@ -243,6 +244,7 @@ export function StageActor(props: StageActorProps) {
           stageFacing={props.stageFacing}
           cameraRig={props.cameraRig}
           lightingRig={props.lightingRig}
+          outfit={props.outfit}
           getLevel={props.getLevel}
           speaking={props.speaking}
           controllerRef={controllerRef}

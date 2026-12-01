@@ -11,6 +11,7 @@
  *   node scripts/outfit-recolor.mjs --model feibi           # assets-src/vrm → assets-src/vrm/outfit
  *   node scripts/outfit-recolor.mjs --model xuetuan
  *   node scripts/outfit-recolor.mjs --model rankaluli
+ *   node scripts/outfit-recolor.mjs --model xuetuan --light 226,232,246 --accent 70,92,150 --texture-out public/vrm/outfits/xuetuan-night.webp
  *   node scripts/optimize-vrm.mjs --in assets-src/vrm/outfit --out public/vrm/models
  *
  * 定位方式：按模型预设的节点名（默认 `up`）找网格 → 材质的 baseColor 贴图；
@@ -30,6 +31,15 @@ const argValue = (name, fallback) => {
 };
 const dry = args.includes('--dry');
 const model = argValue('model', 'feibi');
+/** v6.2 M4：允许覆盖配色，用于生成衣橱变体（如雪团夜蓝） */
+const parseRgb = (value, fallback) => {
+  if (!value) return fallback;
+  const parts = value.split(',').map((item) => Number(item.trim()));
+  if (parts.length !== 3 || parts.some((item) => !Number.isFinite(item))) {
+    throw new Error(`颜色格式应为 r,g,b：${value}`);
+  }
+  return parts;
+};
 
 /**
  * 每席的服装节点与配色：light/accent 为满亮度时的 RGB，
@@ -59,8 +69,13 @@ const MODELS = {
   },
 };
 
-const preset = MODELS[model];
-if (!preset) throw new Error(`未知模型 ${model}（可选：${Object.keys(MODELS).join(' / ')}）`);
+const basePreset = MODELS[model];
+if (!basePreset) throw new Error(`未知模型 ${model}（可选：${Object.keys(MODELS).join(' / ')}）`);
+const preset = {
+  ...basePreset,
+  light: parseRgb(argValue('light', ''), basePreset.light),
+  accent: parseRgb(argValue('accent', ''), basePreset.accent),
+};
 const inFile = resolve(argValue('in', join(HERE, `../assets-src/vrm/${model}.vrm`)));
 const outFile = resolve(argValue('out', join(HERE, `../assets-src/vrm/outfit/${model}.vrm`)));
 
@@ -149,6 +164,25 @@ async function replaceImage(json, bin, imageIndex) {
   const found = findOutfitImage(glb.json, preset.node);
   if (!found) throw new Error(`未找到服装贴图（节点 ${preset.node} / Image_0.001）`);
   console.log(`[outfit] ${model}：命中图片 #${found.index}（${found.how}），${preset.label}`);
+
+  const textureOut = argValue('texture-out', '');
+  const source = imageBytes(glb.json, glb.bin, glb.json.images[found.index]);
+  if (textureOut) {
+    // v6.2 M4：衣橱变体只导出 albedo 贴图（运行时替换材质贴图，不复制整份 VRM）
+    const size = Math.max(256, Number(argValue('size', 1024)) || 1024);
+    const quality = Math.min(100, Math.max(40, Number(argValue('quality', 90)) || 90));
+    const { data, info } = await sharp(Buffer.from(source)).raw().toBuffer({ resolveWithObject: true });
+    const out = resolve(textureOut);
+    mkdirSync(dirname(out), { recursive: true });
+    await sharp(recolor(data, info.channels), {
+      raw: { width: info.width, height: info.height, channels: info.channels },
+    })
+      .resize(size, size, { fit: 'fill' })
+      .webp({ quality })
+      .toFile(out);
+    console.log(`[outfit] 贴图变体 ${out}（${size}px webp q${quality}）`);
+    return;
+  }
 
   const result = await replaceImage(glb.json, glb.bin, found.index);
   const { stats } = result;

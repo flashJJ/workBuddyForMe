@@ -95,9 +95,11 @@ export function lightingForShowType(showType: ShowType): StageLightingPreset {
   }
 }
 
+/** ShowType → 默认灯光；显式 `stage.lighting` > 观众偏好 > ShowType 默认 */
 export function resolveSceneLighting(
   showType: ShowType,
   explicit?: StageLightingPreset,
+  preferred?: StageLightingPreset | null,
 ): StageLightingPreset {
-  return explicit ?? lightingForShowType(showType);
+  return explicit ?? preferred ?? lightingForShowType(showType);
 }
