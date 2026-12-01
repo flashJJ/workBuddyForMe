@@ -7,16 +7,17 @@ import type { ExpressionTag } from '../expression/expression-parser';
 import { MotionMixer, type MotionRotationConfig } from './vrm-motion-mixer';
 import { VrmFaceLayer } from './vrm-face-layer';
 import { VrmInteractionState, type InteractionPhase } from './vrm-interaction-state';
-import { VrmPoseLayer, type NormalizedBoneRef } from './vrm-pose-layer';
+import { VrmPoseLayer } from './vrm-pose-layer';
 import { VrmAmbient } from './overlay/vrm-ambient';
 import { VrmTension } from './overlay/vrm-tension';
 import { prepareVrmModel, VrmTailLayer } from './asset';
 import { pickMotionGesture, pickTapGesture } from '../performance/gesture';
 import type { MotionPoolEntry } from '../motion/motion-segments';
-import { NORM_BONE_NAMES } from '../pose/bones';
 import type { VrmControllerLike } from './session/vrm-controller-like';
 import { applyChibi, groundFeet } from './chibi/apply-chibi';
 import { VrmFrameLedger } from './overlay/vrm-frame-ledger';
+import { VrmHandSettle } from './vrm-hand-settle';
+import { collectNormalizedBones } from './norm-bones';
 import { VrmPropLayer } from './props/vrm-prop-layer'; import type { StagePropPlacement } from './props/prop-asset'; import type { PropRegistry } from './props/prop-manifest';
 import type { MotionContent } from '../animation';
 
@@ -50,6 +51,7 @@ export class VrmController implements VrmControllerLike {
   private readonly tail: VrmTailLayer;
   private readonly interaction = new VrmInteractionState();
   private lastPhase: InteractionPhase = 'idle';
+  private readonly handSettle = new VrmHandSettle();
   /** 环境微行为计时（眨眼 / 点头 / 歪头 / 瞥视） */
   private readonly ambient = new VrmAmbient(
     () => this.face.triggerBlink(),
@@ -86,11 +88,7 @@ export class VrmController implements VrmControllerLike {
 
     // 初始化 normalized bone（只读，供 gaze/wiggle 叠加用）
     vrm.update(0.016);
-    const normBones = new Map<string, NormalizedBoneRef>();
-    for (const name of NORM_BONE_NAMES) {
-      const node = vrm.humanoid?.getNormalizedBoneNode(name);
-      if (node) normBones.set(name, { name, node, baseQuat: node.quaternion.clone() });
-    }
+    const normBones = collectNormalizedBones(vrm);
 
     this.pose = new VrmPoseLayer(vrm, normBones, motionContent);
     this.frames = new VrmFrameLedger(this.pose);
@@ -227,7 +225,6 @@ export class VrmController implements VrmControllerLike {
 
     // --- Step 0: InteractionState phase 推进 ---
     this.interaction.tick();
-
     // --- Step 0.5: 阶段跃迁 → 长按三段式（loop 进 B 段维持，end 播 C 段回待机）---
     const phase = this.interaction.currentPhase;
     if (phase !== this.lastPhase) {
@@ -235,26 +232,20 @@ export class VrmController implements VrmControllerLike {
       else if (phase === 'end') this.mixer.endHoldMotion();
       this.lastPhase = phase;
     }
-
     // --- Step 0.6: 自然度张力跟随交互状态（睡眠 < 待机 < 说话 < 行为 < 触摸 < 拎起）---
     const state = { sleeping: this.sleeping, raised: this.pose.raised, touching: this.pose.reacting || this.interaction.currentPhase !== 'idle', behavior: this.pose.behavior.id !== null, speaking, faceAway: this.faceAway };
     this.pose.setLiveliness({ tension: this.tension.tick(dt, state) });
-
     // --- Step 0.7: 叠加骨骼复位（mixer 未驱动的轨道不残留上一帧视线）---
     this.pose.resetOverlayBones();
     this.pose.rememberFrame(); // 缓存上一帧最终手臂姿势，供帧内行为切换（lifted→land）交叉淡化
-
     // --- Step 1: mixer 驱动动作池 clip ---
     this.mixer.update(dt);
     // 快照 mixer 本帧姿态；视线/脊柱在其上合成，避免逐帧累积
     this.pose.captureMixerPose();
-
     // --- Step 1.5: 待机动作轮播计时 ---
     this.mixer.tickRotation(dt);
-
     // --- Step 2: squash 包络 ---
     this.pose.applySquash();
-
     // --- Step 3: flash 到期检查 ---
     this.face.checkFlashExpiry();
 
@@ -272,6 +263,14 @@ export class VrmController implements VrmControllerLike {
     if (relaxWeight > 0 && this.frames.allows('idle:relax')) this.pose.relaxArms(relaxWeight, t);
     // --- Step 5: 呼吸 + 身体微摆（交互 loop 阶段加深呼吸） ---
     this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural);
+    // 手臂由 idle clip 驱动时也要补正残留腕 roll（见 vrm-hand-settle.ts）
+    this.handSettle.update({
+      pose: this.pose,
+      gesture: this.mixer.hasGesture,
+      hasProp: propHold !== null,
+      relaxable,
+      relaxWeight,
+    });
     if (propHold && this.frames.allows('prop:hold')) this.pose.applyPropHold(propHold.pose, propHold.hand); this.frames.commit(performance.now());
     // --- Step 5.5: 环境微行为（眨眼/点头/歪头/瞥视），避免待机像摆件 ---
     this.ambient.tick(performance.now(), !this.sleeping && !this.faceAway && !this.mixer.hasGesture && this.interaction.currentPhase === 'idle');
