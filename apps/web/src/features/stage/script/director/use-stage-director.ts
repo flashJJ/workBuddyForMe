@@ -52,8 +52,11 @@ export function useStageDirector(args: {
   resetKey: number;
   zoom: number;
   applyZoom: (zoom: number) => void;
+  /** v6.2 M4：观众偏好（脚本未声明时生效；cue/覆盖优先） */
+  preferredCamera?: CameraPreset | null;
+  preferredLighting?: StageLightingPreset | null;
 }): StageDirectorState {
-  const { enabled, scene, resetKey } = args;
+  const { enabled, scene, resetKey, preferredCamera, preferredLighting, applyZoom } = args;
   const [camera, setCamera] = React.useState<{
     preset: CameraPreset;
     target: string | null;
@@ -69,10 +72,14 @@ export function useStageDirector(args: {
   React.useEffect(() => {
     if (!enabled || !scene) return;
     setCamera(null);
-    setSceneLighting(resolveSceneLighting(scene.showType ?? 'dialogue', scene.stage?.lighting));
+    setSceneLighting(
+      resolveSceneLighting(scene.showType ?? 'dialogue', scene.stage?.lighting, preferredLighting ?? null),
+    );
     setLightingExplicit(Boolean(scene.stage?.lighting));
     setOverrides({ camera: null, lighting: null });
-  }, [enabled, scene, resetKey]);
+    // 观众偏好作为开场取景；脚本第一条 camera cue 会立即覆盖
+    if (preferredCamera) applyZoom(CAMERA_ZOOM[preferredCamera]);
+  }, [enabled, scene, resetKey, preferredCamera, preferredLighting, applyZoom]);
 
   const cameraRef = React.useRef(camera);
   cameraRef.current = camera;
@@ -104,7 +111,7 @@ export function useStageDirector(args: {
     lightingExplicit,
     cameraOverride: overrides.camera,
     lightingOverride: overrides.lighting,
-    effectiveCamera: overrides.camera ?? camera?.preset ?? 'wide',
+    effectiveCamera: overrides.camera ?? camera?.preset ?? preferredCamera ?? 'wide',
     effectiveLighting: overrides.lighting ?? sceneLighting,
     zoom: args.zoom,
     setCameraOverride,

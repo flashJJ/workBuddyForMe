@@ -22,6 +22,7 @@ import { ACTION_CHAIN_IDS } from '../interaction/interaction-chains';
 import { isValidTriggerKey } from '../interaction/interaction-graph';
 import { motionMoodSchema } from '../media/motion-asset';
 import { backgroundSettingsUpdateSchema } from '../media/background';
+import { stagePreferencesSchema } from './stage-preferences';
 import {
   CAPABILITY_SIGNATURE_POLICIES,
   CAPABILITY_TRUSTED_KEYS_MAX,
@@ -187,6 +188,8 @@ export const settingsUpdateSchema = z.object({
   workIdlePacing: z.enum(['quiet', 'standard', 'lively']).optional(),
   // v4.4 M1：背景与壁纸（main/stage/pet 三作用域；主窗口含聊天/整屏互斥模式）
   background: backgroundSettingsUpdateSchema.optional(),
+  // v6.2 M4：观众侧舞台偏好（镜头/灯光/衣橱试点；脚本 cue 仍可覆盖）
+  stagePreferences: stagePreferencesSchema.optional(),
   // v2.11 外部代理（本地 CLI；默认关，命令为空时不注册提供方）
   subagentCliEnabled: z.boolean().optional(),
   // v5.2 工具宿主沙箱策略（缺省 sandbox；网络默认允许）

@@ -35,6 +35,13 @@ describe('灯光情绪预设（M2 T2.4）', () => {
     expect(resolveSceneLighting('dance', 'none')).toBe('none');
   });
 
+  it('v6.2 M4：观众偏好介于显式声明与 ShowType 默认之间', () => {
+    expect(resolveSceneLighting('song', undefined, 'warm')).toBe('warm');
+    expect(resolveSceneLighting('song', undefined, null)).toBe('spot');
+    // 场景显式声明仍然最优先
+    expect(resolveSceneLighting('song', 'cool', 'warm')).toBe('cool');
+  });
+
   it('v6.2 M0：真实灯光 rig 覆盖四档且不超动态灯预算', () => {
     for (const preset of ['warm', 'cool', 'spot', 'none'] as const) {
       const rig = lightingRigFor(preset);

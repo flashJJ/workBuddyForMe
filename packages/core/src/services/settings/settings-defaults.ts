@@ -1,5 +1,5 @@
 import type { AppSettings } from '@wbfm/shared/types';
-import { DEFAULT_AGENT_POLICY } from '@wbfm/shared/schemas';
+import { DEFAULT_AGENT_POLICY, DEFAULT_STAGE_PREFERENCES } from '@wbfm/shared/schemas';
 import {
   SUBAGENT_CLI_OUTPUT_DEFAULT_BYTES,
   SUBAGENT_CLI_TIMEOUT_DEFAULT_MS,
@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   agentPolicy: DEFAULT_AGENT_POLICY,
   agentPlanReviewEnabled: true,
   searchSettings: DEFAULT_SEARCH_SETTINGS,
+  stagePreferences: DEFAULT_STAGE_PREFERENCES,
   sandboxSettings: SANDBOX_DEFAULTS,
   memoryEventRetentionDays: MEMORY_EVENT_RETENTION_DEFAULT_DAYS,
   memoryWorkspaceEnabled: true,
