@@ -32,6 +32,16 @@ export {
   normalizeAvatarModelId,
 } from './schemas/pet';
 export type { PetChatPromptKey, PetQuickAction } from './schemas/pet';
+/** v6.3 M1：桌宠表演指令通道与请求/回执类型 */
+export {
+  PET_DIRECTIVE_CHANNEL,
+  PET_DIRECTIVE_RECEIPT_CHANNEL,
+  PET_DIRECTIVE_REQUEST_CHANNEL,
+  PET_DIRECTIVE_TIMEOUT_MARGIN_MS,
+  PET_DIRECTIVE_TIMEOUT_MS,
+  directiveTimeoutMs,
+} from './pet/directive';
+export type { PetPerformanceReceipt, PetPerformanceRequest } from './schemas/pet/performance';
 export {
   PET_FIRST_INTERACTION_KINDS,
   PET_OPACITY_MAX,

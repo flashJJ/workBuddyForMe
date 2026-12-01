@@ -85,4 +85,14 @@ describe('v6.2 M1：舞台相机 rig', () => {
     });
     expect(scales[0]).toBeCloseTo(scales[1]!, 6);
   });
+
+  it('v6.3 M2：走位偏移让镜头对准角色（特写不裁到画面外）', () => {
+    const camera = new THREE.PerspectiveCamera(35, 260 / 400, 0.1, 100);
+    fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1, {
+      rig: CAMERA_RIG_VIEWS.close,
+      offsetX: 0.32,
+    });
+    expect(camera.position.x).toBeCloseTo(0.32, 6);
+    expect(camera.position.z).toBeCloseTo(3 * CAMERA_RIG_VIEWS.close.distance, 6);
+  });
 });

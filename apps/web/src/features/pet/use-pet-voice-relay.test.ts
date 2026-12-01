@@ -31,6 +31,15 @@ function makeBridge(): WbfmPetBridge & { relayPerformance: ReturnType<typeof vi.
     onModelChange: vi.fn(() => () => undefined),
     confirmModel: vi.fn(),
     onQuickAction: vi.fn(() => () => undefined),
+    perform: vi.fn(async () => ({
+      requestId: 'test',
+      status: 'completed' as const,
+      ok: true,
+      startedAt: 0,
+      finishedAt: 0,
+    })),
+    onDirective: vi.fn(() => () => undefined),
+    reportDirectiveReceipt: vi.fn(),
   };
 }
 

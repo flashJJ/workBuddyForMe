@@ -20,6 +20,8 @@ export interface VrmFitOptions {
   topHeadroom?: number;
   /** v6.2 M1：舞台运镜 rig；传入时按固定基准 FOV 计算缩放，再叠加距离/注视点/横向偏移 */
   rig?: CameraRigView;
+  /** v6.3 M2：镜头水平跟随（米）；桌宠走位后切换机位时让角色仍在画面中心 */
+  offsetX?: number;
 }
 
 /**
@@ -84,12 +86,15 @@ export function fitVrmToCamera(
   // v6.2 M1：距离倍率、注视点抬升与横向偏移叠加在基准取景上
   const distance = DIST * (rig?.distance ?? 1);
   const lift = (rig?.lookLift ?? 0) * (topY - bottomY);
-  const lateral = (rig?.lateral ?? 0) * modelWidth * scale;
+  // v6.3 M2：走位后镜头对准角色；过肩的横向偏移仍相对角色保留
+  const rigLateral = (rig?.lateral ?? 0) * modelWidth * scale;
+  const offsetX = options?.offsetX ?? 0;
+  const lateral = rigLateral + offsetX;
   // 无 rig（脚本结束/桌宠）时回到基准 FOV：否则会沿用最后一档特写的 FOV，
   // 距离已回到 3.0，取景却仍比标准 wide 紧一档。
   camera.fov = rig?.fov ?? VRM_BASE_FIT_FOV;
   camera.position.set(lateral, lookY + lift, distance);
-  camera.lookAt(lateral * 0.5, lookY + lift, 0);
+  camera.lookAt(rigLateral * 0.5 + offsetX, lookY + lift, 0);
   camera.updateProjectionMatrix();
 
   const frustumBottom = lookY - visibleH / 2;
@@ -123,6 +128,8 @@ export interface CanvasFitDeps {
   isPet?: () => boolean;
   /** v6.2 M1：当前运镜 rig（舞台脚本模式提供；桌宠不传） */
   getCameraRig?: () => CameraRigView | null;
+  /** v6.3 M2：角色当前走位偏移（米），切换机位时镜头对准角色 */
+  getStageOffsetX?: () => number;
   onFit: (width: number, height: number, result: VrmFitResult | null) => void;
 }
 
@@ -161,6 +168,8 @@ export function createCanvasFit(deps: CanvasFitDeps) {
       options.topHeadroom = 0.1;
     }
     if (rig) options.rig = rig;
+    const offsetX = deps.getStageOffsetX?.() ?? 0;
+    if (offsetX) options.offsetX = offsetX;
     const result = fitVrmToCamera(
       vrm,
       deps.camera,

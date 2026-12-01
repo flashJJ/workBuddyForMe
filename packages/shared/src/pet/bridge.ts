@@ -4,6 +4,7 @@
  */
 import type { PetOpenChange } from './close-reason';
 import type { PetChatPromptKey, PetQuickAction } from '../schemas/pet';
+import type { PetPerformanceReceipt, PetPerformanceRequest } from '../schemas/pet/performance';
 import type { PetCompanionSettings, PetHitProxy, PetPerformanceEvent } from './types';
 import type {
   PetComfortSettings,
@@ -67,5 +68,11 @@ export interface WbfmPetBridge {
   onOpenChange(cb: (change: PetOpenChange) => void): () => void;
   /** 主窗：订阅桌宠「聊两句」语义键（只预填草稿，不自动发送），返回取消订阅 */
   onChatRequest(cb: (key: PetChatPromptKey) => void): () => void;
+  /** v6.3 M1：主窗发送一条表演指令（请求-响应；失败也返回可读回执） */
+  perform(request: PetPerformanceRequest): Promise<PetPerformanceReceipt>;
+  /** v6.3 M1：桌宠窗订阅主进程转发的表演指令 */
+  onDirective(cb: (request: PetPerformanceRequest) => void): () => void;
+  /** v6.3 M1：桌宠窗上报指令执行回执（主进程按 requestId 配对） */
+  reportDirectiveReceipt(receipt: PetPerformanceReceipt): void;
 }
 

@@ -24,6 +24,10 @@ import type { WbfmSearchBridge } from '@wbfm/shared/search';
  * 常量与校验内联，事实源仍是 packages/shared/src/schemas/pet/commands.ts。
  */
 const PET_CHAT_REQUEST_CHANNEL = 'pet:chat-request';
+/** v6.3 M1：表演指令三通道（与 packages/shared/src/pet/directive.ts 字面一致） */
+const PET_DIRECTIVE_CHANNEL = 'pet:directive';
+const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
+const PET_DIRECTIVE_RECEIPT_CHANNEL = 'pet:directive-receipt';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
 
@@ -149,6 +153,10 @@ const pet: WbfmPetBridge = {
     subscribe(PET_CHAT_REQUEST_CHANNEL, (payload) => {
       if (isPetChatPromptKey(payload)) cb(payload);
     }),
+  perform: (request) => ipcRenderer.invoke(PET_DIRECTIVE_CHANNEL, request),
+  onDirective: (cb) =>
+    subscribe(PET_DIRECTIVE_REQUEST_CHANNEL, (payload) => cb(payload as Parameters<typeof cb>[0])),
+  reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
 };
 
 /**
