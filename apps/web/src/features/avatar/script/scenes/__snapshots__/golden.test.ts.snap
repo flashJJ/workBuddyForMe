@@ -1138,6 +1138,10 @@ exports[`内置场景 golden（M5） > cue 时间线快照 1`] = `
         "kind": "move",
       },
       {
+        "at": 27000,
+        "kind": "prop",
+      },
+      {
         "at": 28800,
         "kind": "line",
       },

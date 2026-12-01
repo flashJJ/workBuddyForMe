@@ -48,11 +48,21 @@ describe('道具 manifest（S2/S4）', () => {
       if (spec.kind === 'hand') {
         expect(spec.contact).toBeGreaterThan(0);
         expect(spec.lateral).toBeGreaterThanOrEqual(0);
-        expect(spec.handPose).toBe('pose.prop-hold');
+        expect(spec.handPose).toMatch(/^pose\./);
       } else {
         expect(spec.position).toHaveLength(3);
         expect(spec.handPose).toBeUndefined();
       }
     }
+  });
+
+  it('v6.2 M3：双手道具与落点参数', () => {
+    expect(PROPS.bowl?.hand).toBe('both');
+    expect(PROPS.guitar?.hand).toBe('both');
+    expect(PROPS.teacup?.hand).toBeUndefined(); // 缺省右手
+    expect(PROPS.table?.topY).toBeGreaterThan(0);
+    // 茶杯 GLB 原点在杯底：放到台面时不需要抬高
+    expect(PROPS.teacup?.restY).toBe(0);
+    expect(PROPS.teacup?.placeOffset).toHaveLength(2);
   });
 });

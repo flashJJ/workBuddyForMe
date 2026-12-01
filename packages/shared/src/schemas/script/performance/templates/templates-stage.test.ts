@@ -79,10 +79,11 @@ describe('M4 skit 模板', () => {
     const propCues = cues.filter(
       (cue): cue is Extract<Cue, { kind: 'prop' }> => cue.kind === 'prop',
     );
-    expect(propCues.map((cue) => cue.action)).toEqual(['show', 'hold', 'use', 'give', 'hide']);
+    expect(propCues.map((cue) => cue.action)).toEqual(['show', 'hold', 'use', 'place', 'give', 'hide']);
     const pairCues = propCues.filter((cue) => cue.pair);
-    expect(pairCues).toHaveLength(1);
-    expect(pairCues[0]!.pair).toEqual({ base: 'table', on: 'teacup' });
+    // v6.2 M3：hold 与 place 都声明了同一对承托/手持件
+    expect(pairCues).toHaveLength(2);
+    expect(pairCues.every((cue) => cue.pair?.base === 'table' && cue.pair?.on === 'teacup')).toBe(true);
 
     const give = propCues.find((cue) => cue.action === 'give');
     expect(give?.target).toBeDefined();

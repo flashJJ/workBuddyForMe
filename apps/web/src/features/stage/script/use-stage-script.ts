@@ -18,7 +18,8 @@ import { useTheaterReadiness } from '../theater/use-theater-readiness';
 import { actorSlot, buildScriptCast, type ScriptCast } from './script-cast';
 import { initialStagePositions, resolveMovePosition } from './script-position';
 import { mergeDegradedCue, resolveScriptMotion, type StageDegradedCue } from './script-motion';
-import { resolvePropCue, type StagePropCue } from './script-prop';
+import { useScriptProps, type StagePropPlanItem } from '../props';
+import type { StagePropCue } from './script-prop';
 import type { ScriptSoundCue } from './script-bgm';
 import { useStageDirector, type StageDirectorState } from './director';
 
@@ -33,6 +34,8 @@ export interface StageScriptPlayer {
   /** v6.1 L1：每个槽最近一次道具指令（仅 VRM 执行） */
   propCues: Partial<Record<StageSlot, StagePropCue>>;
   propKeys: Partial<Record<StageSlot, number>>;
+  /** v6.2 M3：舞台共享道具（桌/落点件单实例渲染） */
+  stageProps: readonly StagePropPlanItem[];
   /** v6.1 L5：剧本 BGM 事件（sound cue） */
   soundCue: ScriptSoundCue | null;
   positions: Partial<Record<StageSlot, StageSlotPlacement>>;
@@ -98,8 +101,9 @@ export function useStageScript(args: {
   const [current, setCurrent] = React.useState<{ slot: StageSlot; text: string } | null>(null);
   const [motionCues, setMotionCues] = React.useState<Partial<Record<StageSlot, StageMotionCue>>>({});
   const [motionKeys, setMotionKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
-  const [propCues, setPropCues] = React.useState<Partial<Record<StageSlot, StagePropCue>>>({});
-  const [propKeys, setPropKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
+  const props = useScriptProps();
+  const applyPropCue = props.apply;
+  const resetProps = props.reset;
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({});
   const [propLabel, setPropLabel] = React.useState<string | null>(null);
@@ -122,8 +126,7 @@ export function useStageScript(args: {
     setCurrent(null);
     setMotionCues(emptyCues());
     setMotionKeys(emptyCues());
-    setPropCues(emptyCues());
-    setPropKeys(emptyCues());
+    resetProps();
     setSoundCue(null);
     setPositions(initialStagePositions(scene, cast));
     setPropLabel(null);
@@ -134,7 +137,7 @@ export function useStageScript(args: {
     lineSeqRef.current = 0;
     soundSeqRef.current = 0;
     controllerRef.current.applyDirection({ t: 'cast', members: cast.members });
-  }, [enabled, scene, cast, runId]);
+  }, [enabled, scene, cast, runId, resetProps]);
 
   // 模型就绪后开演；单时钟推进 Director，暂停时 dt 归零
   React.useEffect(() => {
@@ -205,19 +208,8 @@ export function useStageScript(args: {
         }
         if (cue.kind === 'prop') {
           setPropLabel(`${cue.action}:${cue.prop}`);
-          // 道具按 actor 派到对应槽；Live2D 无道具层，靠 isVrm 门禁自然跳过
-          const ops = resolvePropCue(cue, cast);
-          if (ops.length === 0) return;
-          setPropCues((prev) => {
-            const next = { ...prev };
-            for (const op of ops) next[op.slot] = op.cue;
-            return next;
-          });
-          setPropKeys((prev) => {
-            const next = { ...prev };
-            for (const op of ops) next[op.slot] = (prev[op.slot] ?? 0) + 1;
-            return next;
-          });
+          // v6.2 M3：座位手持 cue + 舞台共享计划一起推进
+          applyPropCue(cue, cast);
         }
       },
       end() {
@@ -250,7 +242,7 @@ export function useStageScript(args: {
       cancelAnimationFrame(raf);
       scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue]);
+  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {
@@ -268,8 +260,9 @@ export function useStageScript(args: {
     current,
     motionCues,
     motionKeys,
-    propCues,
-    propKeys,
+    propCues: props.cues,
+    propKeys: props.keys,
+    stageProps: props.stage,
     soundCue,
     positions,
     propLabel,
