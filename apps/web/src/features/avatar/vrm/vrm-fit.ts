@@ -85,7 +85,9 @@ export function fitVrmToCamera(
   const distance = DIST * (rig?.distance ?? 1);
   const lift = (rig?.lookLift ?? 0) * (topY - bottomY);
   const lateral = (rig?.lateral ?? 0) * modelWidth * scale;
-  camera.fov = rig?.fov ?? camera.fov;
+  // 无 rig（脚本结束/桌宠）时回到基准 FOV：否则会沿用最后一档特写的 FOV，
+  // 距离已回到 3.0，取景却仍比标准 wide 紧一档。
+  camera.fov = rig?.fov ?? VRM_BASE_FIT_FOV;
   camera.position.set(lateral, lookY + lift, distance);
   camera.lookAt(lateral * 0.5, lookY + lift, 0);
   camera.updateProjectionMatrix();

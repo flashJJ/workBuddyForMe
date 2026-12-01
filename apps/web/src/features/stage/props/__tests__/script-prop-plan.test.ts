@@ -111,5 +111,7 @@ describe('v6.2 M3：共享道具渲染席位', () => {
     expect(localizeStageProps(items, 'center')[0]?.x).toBeCloseTo(0.34);
     expect(localizeStageProps(items, 'left')[0]?.x).toBeCloseTo(0.34 + 1.2);
     expect(localizeStageProps(items, null)[0]?.x).toBeCloseTo(0.34);
+    // move cue 后按 owner 当前站位换算：桌/杯留在舞台原位，不跟着人走
+    expect(localizeStageProps(items, 'left', 0.7)[0]?.x).toBeCloseTo(0.34 - 0.7);
   });
 });

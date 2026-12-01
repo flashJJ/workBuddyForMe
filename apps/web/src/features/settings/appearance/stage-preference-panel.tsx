@@ -3,7 +3,6 @@
 import * as React from 'react';
 import {
   CAMERA_PRESETS,
-  DEFAULT_STAGE_PREFERENCES,
   STAGE_LIGHTING_PRESETS,
   STAGE_OUTFIT_IDS,
   type CameraPreset,
@@ -42,15 +41,6 @@ const OUTFIT_KEYS: Record<StageOutfitId, string> = {
 
 const DEFAULT_DRAFT: Draft = { camera: null, lighting: null, outfit: 'default' };
 
-function resolveDraft(stored: ReturnType<typeof useSettings>['data']): Draft {
-  const pref = stored?.stagePreferences;
-  return {
-    camera: pref?.camera ?? DEFAULT_STAGE_PREFERENCES.camera ?? null,
-    lighting: pref?.lighting ?? DEFAULT_STAGE_PREFERENCES.lighting ?? null,
-    outfit: pref?.outfit ?? DEFAULT_STAGE_PREFERENCES.outfit ?? 'default',
-  };
-}
-
 /**
  * v6.2 M4：设置页「她的舞台」——默认镜头/灯光与衣橱试点。
  *
@@ -62,9 +52,19 @@ export function StagePreferencePanel() {
   const update = useUpdateSettings();
   // 首帧与 SSR 保持同一份默认值，设置到达后再回填（避免 hydration 不一致）
   const [draft, setDraft] = React.useState<Draft>(DEFAULT_DRAFT);
+  const stored = settings?.stagePreferences;
+  const storedCamera = stored?.camera ?? null;
+  const storedLighting = stored?.lighting ?? null;
+  const storedOutfit = stored?.outfit ?? 'default';
+  const lastStored = React.useRef<string | null>(null);
 
-  // 设置异步到达/被其他窗口更新时同步（保存后立即回显存储值）
-  React.useEffect(() => setDraft(resolveDraft(settings)), [settings?.stagePreferences]);
+  // 只在存储值真的变化时回填：后台 refetch / 无关设置更新不覆盖未保存的编辑
+  React.useEffect(() => {
+    const signature = `${storedCamera ?? 'null'}|${storedLighting ?? 'null'}|${storedOutfit}`;
+    if (lastStored.current === signature) return;
+    lastStored.current = signature;
+    setDraft({ camera: storedCamera, lighting: storedLighting, outfit: storedOutfit });
+  }, [storedCamera, storedLighting, storedOutfit]);
 
   const save = () => update.mutate({ stagePreferences: draft });
   const reset = () => {

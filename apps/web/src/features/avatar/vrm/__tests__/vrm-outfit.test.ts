@@ -44,6 +44,25 @@ describe('v6.2 M4：衣橱贴图替换', () => {
     expect(material.map).toBe(original);
   });
 
+  it('贴图加载中切回默认：迟到的回调用 isCurrent 丢弃，不覆盖默认服装', () => {
+    const { vrm, material, original } = vrmStub();
+    const state = createOutfitState();
+    let landing: ((texture: THREE.Texture) => void) | null = null;
+    let current: string | null = 'xuetuan-night';
+    const load = (_url: string, onLoad: (texture: THREE.Texture) => void) => {
+      landing = onLoad;
+    };
+
+    applyOutfitTexture(vrm, 'xuetuan-night', state, load, () => current === 'xuetuan-night');
+    current = null;
+    applyOutfitTexture(vrm, null, state, load, () => current === 'xuetuan-night');
+    expect(material.map).toBe(original);
+
+    // 迟到回调：即便贴图此刻才回来，也不能贴到已恢复默认的网格上
+    landing!(new THREE.Texture());
+    expect(material.map).toBe(original);
+  });
+
   it('节点不存在时安全跳过', () => {
     const vrm = { scene: new THREE.Group() } as unknown as VRM;
     const state = createOutfitState();
