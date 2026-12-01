@@ -35,6 +35,7 @@ export { SHOW_TEMPLATE_SAMPLES } from './script/scenes/templates';
 export { useGeneratedScripts, type GeneratedScriptsState } from './script/generation/client';
 export { useSceneContent } from './script/content/use-scene-content';
 export { usePropContent } from './vrm/props/use-prop-content';
+export { PROPS, PROP_PAIRS } from './vrm/props/prop-manifest';
 export type { PropRegistry } from './vrm/props/prop-manifest';
 export type { TriggerDecisionExtras } from './script/utility';
 export {

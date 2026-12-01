@@ -70,6 +70,14 @@ export function buildSkitTemplate(params: ShowTemplateParams): Scene {
     actor: lead,
   });
   push(at(0.12), { kind: 'prop', prop: handProp, action: 'use', actor: lead });
+  // v6.2 M3：用过先放回桌面（落点由 manifest 承托件决定），再由对手拿走
+  push(at(0.3), {
+    kind: 'prop',
+    prop: handProp,
+    action: 'place',
+    actor: lead,
+    pair: { base: baseProp, on: handProp },
+  });
   line(0.18, 1);
   push(at(0.24), {
     kind: 'move',
