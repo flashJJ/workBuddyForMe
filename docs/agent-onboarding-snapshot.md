@@ -109,6 +109,13 @@ node scripts/release-manifest.mjs --check --dir <构建归档>\v4.15.0
 5. 真机安装验证通过后：`git merge --no-ff` 到 main → `git tag -a vX.Y.Z` → `git push tencent main` + `git push tencent vX.Y.Z`；再把 main 与 tag 推到 `gitea`，在 Gitea 创建 Release 并附 `docs/roadmap/<tag>-release-notes.md`。自 v6.2 起 GitHub（origin）暂停更新，发布统一走 NAS Gitea。
 6. 未验证前不合 main、不打 tag。
 
+### 7.1 NAS runner 镜像契约（v6.2 起）
+
+- `ci.yml` 不再用 `actions/setup-node` 下载 Node，直接使用 runner job 镜像预装的 Node（版本以 `.nvmrc` 为准）与 pnpm（`packageManager`）；
+- 升级 `.nvmrc` 时必须同步更新 runner 镜像并重启 runner，否则 `校验预装 Node 版本` 步骤会立即失败（避免静默用错版本）；
+- 去掉 `setup-node` 后 `cache: pnpm` 失效，依赖缓存改由 `actions/cache` 缓存 `~/.local/share/pnpm/store`；
+- `nightly.yml` 与 `release.yml` 仍保留 `actions/setup-node`（GitHub 兼容）；迁移 Gitea 夜间任务时按同样方式改造。
+
 ## 8. 关键架构与约定
 
 ### 8.1 分层
