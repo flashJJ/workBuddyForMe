@@ -17,6 +17,7 @@ import type { MotionContent } from '../animation';
 import { collectBehaviorClaims, type BehaviorClaim } from '../animation/frame/behavior-claims';
 import { poseForHold } from './prop-hold-pose';
 import { settleIdleHands } from '../animation/arms/settle';
+import { relaxIdleArms } from '../animation/arms/relax'; import { guardArmHang as guardIdleArmHang } from '../animation/arms/guard';
 import { reapplyPalms } from '../animation/arms/solver';
 import { VrmIdleOverlay } from './overlay/vrm-idle-overlay';
 import { VrmScriptMotionOverlay, type ScriptMotionOptions } from './overlay/script-motion/vrm-script-motion';
@@ -237,12 +238,10 @@ export class VrmPoseLayer {
   }
   /** 待机手臂放松（A-pose → 自然下垂）+ 手部微动作组件；目标随转身角旋转，避免背对时双手收到中线 */
   relaxArms(weight: number, t: number): void {
-    this.anim.applyPose('pose.arms-hang', weight, t, true, this.turn.yaw + this.anim.root.yaw);
-    if (this.stageMode) return; // 舞台只保留垂臂：握拳/摊开会覆盖 daiji 腕姿
-    // 左右手错开半个周期：一只手握拳/摊开时，另一只保持放松
-    this.anim.applyMotion('motion.hand-fidget-left', t * 1000, weight);
-    this.anim.applyMotion('motion.hand-fidget-right', t * 1000, weight, 3200);
+    relaxIdleArms(this.anim, weight, t, this.turn.yaw + this.anim.root.yaw, this.stageMode);
   }
+  /** v6.3：idle clip 手臂外张时按偏离量补足垂臂（容差内的正常摆臂不动） */
+  guardArmHang(t: number, weight = 1): void { guardIdleArmHang(this.normBones, weight, t, this.turn.yaw + this.anim.root.yaw); }
   applyPropHold(poseId: string, hand: 'left' | 'right' | 'both' = 'right'): void { this.anim.applyPose(poseForHold(poseId, hand, this.behaviorClaims), 1, 0, false); }
   /** 预览接管手部；待机手部补正见 animation/arms/settle.ts（不在此展开，守住 300 行门禁） */
   get previewing(): boolean { return this.previewPose.active; }
