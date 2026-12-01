@@ -18,13 +18,23 @@ const ELBOW_POS = new THREE.Vector3();
 const FOREARM = new THREE.Vector3();
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
-/** 本帧手掌意图：后置叠加改写上臂后，用当前前臂方向重新滚腕 */
+/** 本帧手掌意图：后置叠加改写上臂后，用当前前臂方向重新滚腕。
+ *  按骨架 Map 隔离：同页多个 VRM 画布各自求解，不能把 A 的掌心意图滚到 B 的手上。 */
 interface PalmRoll {
   palm: ArmVec;
   frameYaw: number;
   weight: number;
 }
-const PALM_ROLLS = new Map<Side, PalmRoll>();
+const PALM_ROLLS = new WeakMap<Map<string, NormalizedBoneRef>, Map<Side, PalmRoll>>();
+
+function palmRollsOf(bones: Map<string, NormalizedBoneRef>): Map<Side, PalmRoll> {
+  let rolls = PALM_ROLLS.get(bones);
+  if (!rolls) {
+    rolls = new Map<Side, PalmRoll>();
+    PALM_ROLLS.set(bones, rolls);
+  }
+  return rolls;
+}
 
 /** 待机微摆：目标方向上的小幅偏移，让放下的手仍有呼吸感 */
 const UPPER_SWAY = { x: 0.035, z: 0.05 } as const;
@@ -62,7 +72,7 @@ export function solveArmTargets(
   aimBone(lowerNode.node, handNode.node, toWorld(lower, frameYaw, LOWER_WORLD), lowerWeight);
   if (!palm || lowerWeight <= 0) {
     // 明确的「不滚腕」是最终意图，清掉本帧更早的掌心意图
-    PALM_ROLLS.delete(side);
+    palmRollsOf(bones).delete(side);
     return;
   }
 
@@ -71,7 +81,7 @@ export function solveArmTargets(
   lowerNode.node.getWorldPosition(ELBOW_POS);
   FOREARM.subVectors(HAND_POS, ELBOW_POS);
   orientPalm(handNode.node, FOREARM, toWorld(palm, frameYaw, PALM_WORLD), lowerWeight);
-  PALM_ROLLS.set(side, { palm, frameYaw, weight: lowerWeight });
+  palmRollsOf(bones).set(side, { palm, frameYaw, weight: lowerWeight });
 }
 
 export function solveArm(
@@ -154,7 +164,8 @@ export function lerpIntent(from: ArmIntent, to: ArmIntent, t: number): ArmIntent
  * 保证掌心朝向不被后置写入带偏。每帧调用一次，调用后清空本帧意图。
  */
 export function reapplyPalms(bones: Map<string, NormalizedBoneRef>): void {
-  for (const [side, roll] of PALM_ROLLS) {
+  const rolls = palmRollsOf(bones);
+  for (const [side, roll] of rolls) {
     const lower = bones.get(`${side}LowerArm`);
     const hand = bones.get(`${side}Hand`);
     if (!lower || !hand) continue;
@@ -163,5 +174,28 @@ export function reapplyPalms(bones: Map<string, NormalizedBoneRef>): void {
     FOREARM.subVectors(HAND_POS, ELBOW_POS);
     orientPalm(hand.node, FOREARM, toWorld(roll.palm, roll.frameYaw, PALM_WORLD), roll.weight);
   }
-  PALM_ROLLS.clear();
+  rolls.clear();
+}
+
+/**
+ * 待机补正：手臂由 idle clip 驱动（relaxWeight=0）时，clip 往往只含上臂/前臂轨道，
+ * 不含手骨。上一段手势/反应/预览写下的腕 roll 会永久残留（看起来像手被扭断）。
+ * 这里只按当前前臂方向把手掌滚回自然垂臂的掌心朝向，不改手臂方向。
+ */
+export function settleHangPalms(
+  bones: Map<string, NormalizedBoneRef>,
+  frameYaw = 0,
+  weight = 1,
+): void {
+  if (weight <= 0) return;
+  for (const side of ['left', 'right'] as const) {
+    const lower = bones.get(`${side}LowerArm`);
+    const hand = bones.get(`${side}Hand`);
+    const palm = HANG[side].palm;
+    if (!lower || !hand || !palm) continue;
+    hand.node.getWorldPosition(HAND_POS);
+    lower.node.getWorldPosition(ELBOW_POS);
+    FOREARM.subVectors(HAND_POS, ELBOW_POS);
+    orientPalm(hand.node, FOREARM, toWorld(palm, frameYaw, PALM_WORLD), weight);
+  }
 }

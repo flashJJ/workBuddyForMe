@@ -128,7 +128,7 @@ const CURL_QUAT = new THREE.Quaternion();
 const FINGER_CURLS = HAND_SHAPES.relaxed.fingers;
 
 /** 双手自然微屈；weight 0..1，直接写 base × 屈曲角，避免逐帧累加 */
-function curlHands(bones: Map<string, NormalizedBoneRef>, weight: number): void {
+export function curlHands(bones: Map<string, NormalizedBoneRef>, weight: number): void {
   if (weight <= 0) return;
   for (const side of ['left', 'right'] as const) {
     const sign = side === 'left' ? 1 : -1;
