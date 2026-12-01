@@ -15,6 +15,10 @@ out/
 apps/desktop/release/
 apps/desktop/release-*/
 apps/desktop/.vite/
+# 根目录误放的安装包产物（正式产物在 apps/desktop/release/）
+/WorkBuddyForMe-Setup-*.exe
+/WorkBuddyForMe-Setup-*.exe.blockmap
+/latest.yml
 # 打包前归集的 standalone 服务（prepare-server.mjs 产物）
 apps/desktop/resources/server/
 
