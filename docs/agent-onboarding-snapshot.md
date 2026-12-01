@@ -115,6 +115,7 @@ node scripts/release-manifest.mjs --check --dir <构建归档>\v4.15.0
 - 升级 `.nvmrc` 时必须同步更新 runner 镜像并重启 runner，否则 `校验预装 Node 版本` 步骤会立即失败（避免静默用错版本）；
 - 去掉 `setup-node` 后 `cache: pnpm` 失效，依赖缓存改由 `actions/cache` 缓存 `~/.local/share/pnpm/store`；
 - `nightly.yml` 与 `release.yml` 仍保留 `actions/setup-node`（GitHub 兼容）；迁移 Gitea 夜间任务时按同样方式改造。
+- 单测独立为 `unit-tests` job（步骤上限 90 分钟、turbo `--concurrency=2`）；`quality-and-tests` 只保留门禁、集成、构建与 E2E/验收，避免单测超时把长链路全部跳过。
 
 ## 8. 关键架构与约定
 
