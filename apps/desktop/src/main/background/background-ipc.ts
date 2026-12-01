@@ -1,4 +1,3 @@
-import { dialog } from 'electron';
 import type { WbfmBackgroundPickResult } from '@wbfm/shared/background';
 import { copyBackground, listBackgrounds, removeBackground } from './background-store';
 
@@ -26,6 +25,7 @@ export interface BackgroundIpcDeps {
 }
 
 async function defaultPickFile(): Promise<string | null> {
+  const { dialog } = await import('electron');
   const result = await dialog.showOpenDialog({
     title: '选择背景图片或视频',
     properties: ['openFile'],
