@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { translateSystemText } from '@/lib/i18n/system-text-runtime';
-import { cameraRigFor, lightingRigFor, isVrmAvatarId, type StageSlot } from '@wbfm/shared/schemas';
+import { cameraRigFor, isVrmAvatarId } from '@wbfm/shared/schemas';
 import { StageBackgroundLayer } from './stage-background';
 import { StageActor } from './stage-actor';
 import { StageDialogBox } from './stage-dialog-box';
@@ -27,6 +27,7 @@ import { TheaterBackdrop } from './theater/theater-backdrop';
 import { useStageTheater } from './theater/use-stage-theater';
 import { StageTheaterOverlay } from './theater/stage-share-card';
 import { useStageTarget } from './theater/stage-target';
+import { useScriptStageView } from './props/use-script-stage-view';
 
 /**
  * 舞台根：
@@ -93,18 +94,8 @@ export function StageRoot() {
   const dialogText = activeLine ? translateSystemText(activeLine.text) || activeLine.text : '';
   const showChrome = !c.uiHidden && c.controlsVisible;
 
-  // v6.2 M1：脚本模式按当前镜头 preset 下发运镜 rig；
-  // 特写/过肩只作用于目标席，其余席位退回全景，避免三席同时被裁切
-  const scriptCamera =
-    mode === 'script' && !script.ended ? script.director.effectiveCamera : null;
-  const cameraRigForSlot = (slot: StageSlot) => {
-    if (!scriptCamera) return null;
-    const target = script.director.cameraTarget;
-    if (!target || target === slot) return cameraRigFor(scriptCamera);
-    const fallback = scriptCamera === 'close' || scriptCamera === 'over-shoulder' ? 'wide' : scriptCamera;
-    return cameraRigFor(fallback);
-  };
-  // v6.2 M2：场景灯按导演台生效灯光（ShowType / 场景声明 / 手动覆盖）下发
+  // v6.2 M1–M3：镜头/灯光 rig 与共享道具（渲染席位 + 本地化落点）
+  const { cameraRigForSlot, lightingRig, stagePropOwner, sharedProps } = useScriptStageView(mode, script, c.cast);
 
   // 每个槽位的布局只算一次：共享 Live2D 层与 DOM 命中盒必须使用同一组坐标
   const actorViews = c.cast.map((member, castIndex) => {
@@ -187,7 +178,8 @@ export function StageRoot() {
             propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined}
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
             cameraRig={mode === 'script' ? cameraRigForSlot(slot) : cameraRigFor('wide')}
-            lightingRig={mode === 'script' ? lightingRigFor(script.lighting) : null}
+            lightingRig={lightingRig}
+            sharedProps={slot === stagePropOwner ? sharedProps : undefined}
             onActorReady={mode === 'script' ? script.markActorReady : theater.markActorReady} onActorError={mode === 'script' ? script.markActorReady : theater.markActorReady}
             onPlacementChange={c.patchPlacement}
             onTap={mode === 'mock' ? say : undefined}

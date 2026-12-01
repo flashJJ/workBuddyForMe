@@ -56,7 +56,9 @@
 | 相机 rig 应用 | `apps/web/src/features/avatar/vrm/vrm-fit.ts` 的 `fitVrmToCamera` + `session/vrm-session.ts` 的 camera |
 | preset 来源 | `stage/script/director/use-stage-director.ts` 的声明值/覆盖值；设置页偏好作为默认 |
 | 灯光 rig 应用 | `session/vrm-lighting.ts` 的 `createVrmLighting`（半球/主光/轮廓光，不开阴影）+ `setLightingRig`；舞台按 `director.effectiveLighting` 下发 |
-| 道具落点 | `features/avatar/vrm/props/prop-manifest.ts` + `place` 执行链路 |
+| 道具落点 | `stage/props/script-prop-plan.ts` 的 `planPropCue`（消费 `slot/position/pair.base`）+ `VrmPropLayer.syncStage`；manifest 提供 `topY/restY/placeOffset` |
+| 跨席共桌 | 场景道具进舞台共享计划，`pickStagePropOwner` 选渲染席位（中槽优先），`localizeStageProps` 换算到该席本地坐标 |
+| 双手道具 | prop manifest `hand: left/right/both` + `mountHandProp` 左右手锚点；`poseForHold` 选持物姿势 |
 | 设置持久化 | 「她的舞台」现有设置存储，新增镜头/灯光偏好两项 |
 
 ## 5. M0 验收

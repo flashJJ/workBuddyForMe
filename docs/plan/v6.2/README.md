@@ -97,7 +97,7 @@ v6.1 已经能做到：剧本驱动三席演出、3D 道具持握/递接、BGM�
 | M0 | ✅ 完成 | 相机 rig / 灯光 rig / 性能预算冻结于 [contracts.md](./contracts.md)；单测覆盖五档参数与灯光预算 |
 | M1 | ✅ 完成 | 相机 rig 接入 `fitVrmToCamera` 与 VRM 会话：五档 preset 落到每席相机（距离/FOV/注视点/横向偏移）；舞台脚本按当前 preset 下发，特写/过肩只作用于目标席，其余退回全景 |
 | M2 | ✅ 完成 | 灯光 rig 接入 VRM 场景灯：`createVrmLighting` 固定半球/主光/轮廓光三盏（不投阴影），stage-root 按导演台生效灯光下发；导演台四档切换实时生效，rAF 采样无回归 |
-| M3 | 待开始 | `place` 落点、双手道具、跨席共桌 |
+| M3 | ✅ 完成 | `place` 落点（承托件台面/显式 slot/position）、双手道具（manifest `hand` 含 both）、跨席共桌：场景道具收进舞台共享计划，由中槽优先的 VRM 席位单实例渲染；skit 真机放杯/换手/收桌通过 |
 | M4 | 待开始 | 设置化与 L3 资产试点 |
 
 真机对照（`show.skit.sample`，导演台切换 preset）：
@@ -121,6 +121,16 @@ M2 灯光对照（`show.skit.sample`，导演台切换灯光；模型受光随�
 ![无灯光](./assets/m2-lighting-none-2026-12-01.png)
 
 运行时探针（`window.__vrmDebug.vrm.scene.parent`）确认每席场景恒为 3 盏灯、`castShadow=false`，颜色/强度/位置与 `STAGE_LIGHTING_RIGS` 完全一致；rAF 采样 `none` 234fps / `spot` 239fps（headless 上限），灯光切换无帧率回归。
+
+M3 道具时间线（`show.skit.sample`，HUD 同步抓帧）：
+
+![放杯：茶杯落在桌面](./assets/m3-place-cup-closeup-2026-12-01.png)
+
+![换手：对手接杯，桌面清空](./assets/m3-give-cup-2026-12-01.png)
+
+![收桌：桌面道具移除](./assets/m3-hide-table-2026-12-01.png)
+
+共享桌只由中槽优先的 VRM 席位渲染一次（`stage-actor-center` 在场景站位左侧时桌子跟随该席），不再每席各摆一张；`place` 的 y 以承托件 `topY` + 手持件 `restY` 计算，茶杯 GLB 原点在杯底，落点贴面不悬空。
 
 ## 10. 待确认
 

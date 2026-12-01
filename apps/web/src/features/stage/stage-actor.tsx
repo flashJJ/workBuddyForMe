@@ -15,6 +15,7 @@ import type {
   StageSlotPlacement,
 } from '@wbfm/shared/schemas';
 import { clampActorScale, clampRatio, type ActorLayout } from './stage-layout';
+import { useSharedStageProps, type StagePropPlanItem } from './props';
 import type { StageMotionCue } from './theater/stage-motion-cue';
 import type { StagePropCue } from './script/script-prop';
 import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from './motion/stage-motion-menu';
@@ -50,6 +51,8 @@ interface StageActorProps {
   propCue?: StagePropCue | null;
   /** 道具 cue 触发序号；变化时才执行 */
   propCueKey?: number;
+  /** v6.2 M3：舞台共享道具计划（只传给负责渲染的席位） */
+  sharedProps?: readonly StagePropPlanItem[];
   /** 模型就绪/失败：剧场加载幕布据此放行 */
   onActorReady?: (slot: StageSlot) => void;
   onActorError?: (slot: StageSlot) => void;
@@ -120,8 +123,7 @@ export function StageActor(props: StageActorProps) {
       if (cue.action === 'show') void controller.showProp?.(cue.prop, true);
       else if (cue.action === 'hide') void controller.showProp?.(cue.prop, false);
       else if (cue.action === 'attach') {
-        // 成对道具先出承托件（桌/凳/垫），再挂手持件
-        if (cue.base) void controller.showProp?.(cue.base, true);
+        // 承托件（桌/凳/垫）由舞台共享计划渲染，这里只挂手持件
         void controller.attachProp?.(cue.prop, true);
       } else void controller.attachProp?.(cue.prop, false);
       return true;
@@ -138,6 +140,9 @@ export function StageActor(props: StageActorProps) {
     // cue 对象每次渲染重建，触发只看序号
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.propCueKey, isVrm]);
+
+  // v6.2 M3：舞台共享道具（桌/落点件）只由负责席位同步，模型异步就绪后补偿
+  useSharedStageProps({ enabled: isVrm && props.sharedProps !== undefined, placements: props.sharedProps, getController: () => controllerRef.current });
 
   // v4.0：内容包动效预览（菜单事件只命中对应槽位）
   React.useEffect(() => {
