@@ -1,0 +1,32 @@
+/**
+ * v6.3 M1：桌宠表演指令通道（主窗 → 主进程 → 桌宠窗）。
+ *
+ * 主窗 invoke `pet:directive`；主进程转发 `pet:directive-request` 给桌宠窗；
+ * 桌宠窗执行后回 `pet:directive-receipt`，主进程按 requestId 配对。
+ * preload 在 sandbox 下不能 import 运行时符号，通道名需与这里保持字面一致。
+ */
+import {
+  estimatePerformanceActionMs,
+  sequenceDirectiveDurationMs,
+  type PetPerformanceCommand,
+} from '../schemas/pet/performance';
+
+export const PET_DIRECTIVE_CHANNEL = 'pet:directive';
+export const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
+export const PET_DIRECTIVE_RECEIPT_CHANNEL = 'pet:directive-receipt';
+/** 单步请求-响应超时：say 最长 15s，留 5s 余量 */
+export const PET_DIRECTIVE_TIMEOUT_MS = 20_000;
+/** v6.3 M2：按命令估算时长后追加的余量（sequence 可达 30s） */
+export const PET_DIRECTIVE_TIMEOUT_MARGIN_MS = 5_000;
+
+/**
+ * 主进程等待回执的超时：sequence 按时间轴总长，单步按动作估算；
+ * 场戏尚无运行时估算，沿用单步基线。
+ */
+export function directiveTimeoutMs(command: PetPerformanceCommand): number {
+  if (command.kind === 'sequence') {
+    return sequenceDirectiveDurationMs(command) + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
+  }
+  if (command.kind === 'scene') return PET_DIRECTIVE_TIMEOUT_MS;
+  return estimatePerformanceActionMs(command) + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
+}

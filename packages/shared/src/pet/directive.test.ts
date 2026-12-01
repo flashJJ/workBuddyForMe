@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { PET_DIRECTIVE_TIMEOUT_MS, directiveTimeoutMs } from './directive';
+
+describe('v6.3 M2：指令超时估算', () => {
+  it('单步 say 按显式时长 + 余量（与 M1 基线一致）', () => {
+    expect(directiveTimeoutMs({ kind: 'say', text: '你好', durationMs: 15_000 })).toBe(20_000);
+  });
+
+  it('sequence 按时间轴总长 + 余量', () => {
+    expect(
+      directiveTimeoutMs({
+        kind: 'sequence',
+        items: [{ atMs: 0, directive: { kind: 'lighting', preset: 'warm' } }],
+        totalMs: 4_000,
+      }),
+    ).toBe(9_000);
+    expect(
+      directiveTimeoutMs({
+        kind: 'sequence',
+        items: [{ atMs: 1_000, directive: { kind: 'say', text: '一句话' } }],
+      }),
+    ).toBe(7_000);
+  });
+
+  it('motion 无显式时长时按 2s 保守估算', () => {
+    expect(directiveTimeoutMs({ kind: 'motion', id: 'motion.wave' })).toBe(7_000);
+  });
+
+  it('场戏尚无运行时估算，沿用单步基线', () => {
+    expect(directiveTimeoutMs({ kind: 'scene', sceneId: 'scene.tea' })).toBe(
+      PET_DIRECTIVE_TIMEOUT_MS,
+    );
+  });
+});

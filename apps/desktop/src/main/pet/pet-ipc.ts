@@ -6,6 +6,12 @@
  * 本模块不持有窗口引用。
  */
 
+import {
+  PET_DIRECTIVE_CHANNEL,
+  PET_DIRECTIVE_RECEIPT_CHANNEL,
+} from '@wbfm/shared/pet';
+import type { PetPerformanceReceipt } from '@wbfm/shared/schemas';
+
 export interface IpcEventLike {
   sender: unknown;
 }
@@ -44,6 +50,10 @@ export interface PetIpcActions {
   relayPerformance(raw: unknown): void;
   /** v3.0 P4：渲染层确认换模型已应用（等待回执的 swapModel 据此走原位路径） */
   confirmModel(modelId: string): void;
+  /** v6.3 M1：主窗发送表演指令（请求-响应） */
+  performDirective(raw: unknown): Promise<PetPerformanceReceipt>;
+  /** v6.3 M1：桌宠窗上报指令回执 */
+  confirmDirective(raw: unknown): void;
 }
 
 export interface PetIpcGuards {
@@ -117,4 +127,28 @@ export function registerPetIpc(
       actions.confirmModel(modelId);
     }
   });
+  // v6.3 M1：表演指令（仅主窗可发；桌宠窗只回执）
+  ipc.handle(PET_DIRECTIVE_CHANNEL, (event, raw) =>
+    guards.fromMain(event.sender) ? actions.performDirective(raw) : deniedDirectiveReceipt(raw),
+  );
+  ipc.on(PET_DIRECTIVE_RECEIPT_CHANNEL, (event, raw) => {
+    if (guards.fromPet(event.sender)) actions.confirmDirective(raw);
+  });
+}
+
+/** 非主窗调用：返回可读拒绝回执（不把异常抛给渲染层） */
+function deniedDirectiveReceipt(raw: unknown): PetPerformanceReceipt {
+  const rawId =
+    typeof raw === 'object' && raw !== null ? (raw as { requestId?: unknown }).requestId : undefined;
+  const requestId = typeof rawId === 'string' && rawId.length > 0 ? rawId : 'unknown';
+  const at = Date.now();
+  return {
+    requestId,
+    status: 'rejected',
+    ok: false,
+    startedAt: at,
+    finishedAt: at,
+    reason: 'channel_offline',
+    detail: '调用方无权发送表演指令',
+  };
 }

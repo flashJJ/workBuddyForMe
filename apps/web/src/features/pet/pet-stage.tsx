@@ -49,6 +49,8 @@ import { usePetPointerGaze } from './stage/use-pet-pointer-gaze';
 import { usePetCompanion } from './stage/companion';
 import { usePetPropDebug } from './stage/debug/use-pet-prop-debug';
 import { usePetStageRuntime, usePetComfort, usePetTypingReaction, usePetSelfExpression } from './stage/presence';
+import { usePetDirective } from './stage/directive/use-pet-directive';
+import { usePetStageRigs } from './stage/directive/use-pet-stage-rigs';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
 const TYPING_LINE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -93,6 +95,8 @@ export function PetStage({
   const { data: settings } = useSettings();
   const petSize = usePetSize();
   const chibi = useAvatarChibi();
+  // v6.3 M2：机位/灯光 preset 状态（桌宠单窗）
+  const stageRigs = usePetStageRigs();
   // 主窗保存设置后立即拉取新值：勿扰/互动短句等开关不再需要重开桌宠才生效
   useSettingsSync();
   const comfort = usePetComfort();
@@ -154,6 +158,8 @@ export function PetStage({
     startHour: dndStartHour,
     endHour: dndEndHour,
   });
+  // v6.3 M1/M2：外部表演指令（say/expression/motion/pose/prop/move/camera/lighting/sequence）
+  usePetDirective({ controllerRef, showLine, quiet, sleeping, dnd: inDnd, stage: stageRigs });
   // P8.8：空闲主动播放（扣预算 → 唤醒 → 演出）；交互时刷新空闲计时。
   // M3 Utility 需要工作信号，调用点移到 workView 之后。
   // v2.3：交互动画图 = 用户覆盖条目（排前）+ 内置图（剔除被停用条目）
@@ -332,6 +338,8 @@ export function PetStage({
           faceAway={faceAway}
           petSize={petSize}
           chibi={chibi}
+          cameraRig={stageRigs.cameraRig}
+          lightingRig={stageRigs.lightingRig}
           onModelRect={onModelRect}
           onFrame={script.onFrame}
         />
