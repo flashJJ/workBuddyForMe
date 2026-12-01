@@ -148,12 +148,6 @@ jobs:
         env:
           PROMPTFOO_DISABLE_TELEMETRY: "1"
 
-      - name: 单元测试（覆盖率分级门禁：core 70%+压缩模块 95%、web 关键域 60%）
-        # NAS Gitea runner 比 GitHub 托管机慢（Node 安装单步可达半小时），
-        # 2026-12 实测 25 分钟会卡在收尾上；上调到 45 分钟留出余量。
-        run: pnpm test:unit
-        timeout-minutes: 45
-
       - name: 回放报告单测（确定性/退化阈值/隐私）
         run: pnpm test:eval
         timeout-minutes: 5
@@ -242,3 +236,53 @@ jobs:
         timeout-minutes: 15
         env:
           WBFM_EVAL_PORT: "32340"
+
+  # 单测独立成 job：覆盖率门禁在 NAS runner 上需要 50 分钟以上，放在 quality-and-tests
+  # 里会拖垮整组并跳过 build/E2E；独立后失败可归因，也不与长链路互相争抢。
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（读取 packageManager 字段）
+        uses: pnpm/action-setup@v4
+
+      # 与 quality-and-tests 相同的预装 Node 守卫（runner 镜像契约见 docs/agent-onboarding-snapshot.md）
+      - name: 校验预装 Node 版本（.nvmrc）
+        shell: bash
+        run: |
+          want="$(tr -d '[:space:]' < .nvmrc)"
+          got="$(node -v | tr -d '[:space:]v')"
+          if [ -z "$want" ] || [ -z "$got" ]; then
+            echo "::error::无法读取 .nvmrc 或 node -v"
+            exit 1
+          fi
+          case "$want" in
+            *.*) ok=$([ "$got" = "$want" ] && echo 1 || echo 0) ;;
+            *)   ok=$([ "${got%%.*}" = "$want" ] && echo 1 || echo 0) ;;
+          esac
+          if [ "$ok" != "1" ]; then
+            echo "::error::runner 预装 Node v$got，但 .nvmrc 要求 v$want；请更新 runner 镜像"
+            exit 1
+          fi
+          echo "node $got（.nvmrc: $want）"
+
+      - name: 缓存 pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+        timeout-minutes: 10
+
+      - name: 单元测试（覆盖率分级门禁：core 70%+压缩模块 95%、web 关键域 60%）
+        # NAS 核心数有限，turbo 默认并发会让多个 vitest 互抢 CPU；
+        # 参考 release.yml 在慢机上的口径压到 2，并在日志里打印耗时便于下次调参。
+        run: time pnpm test:unit --concurrency=2
+        timeout-minutes: 90
