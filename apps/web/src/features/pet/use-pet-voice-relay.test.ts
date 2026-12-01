@@ -157,6 +157,39 @@ describe('usePetVoiceRelay', () => {
     });
   });
 
+  it('同一句的逗号碎片先拼接再下发；切会话后从新句开始', () => {
+    const h = renderRelay(true, [], 'c1');
+    const emit = (fragment: string) =>
+      act(() => {
+        h.result.current({
+          fragment,
+          spoken: fragment,
+          audio: null,
+          sampleRate: 0,
+          final: false,
+        });
+      });
+    const subtitles = () =>
+      bridge.relayPerformance.mock.calls
+        .map((call) => call[0] as { kind: string; text?: string })
+        .filter((event) => event.kind === 'subtitle')
+        .map((event) => event.text);
+
+    emit('之后每次出场，');
+    expect(subtitles().at(-1)).toBe('之后每次出场，');
+    emit('我都交代它在哪里、被谁拿着。');
+    expect(subtitles().at(-1)).toBe('之后每次出场，我都交代它在哪里、被谁拿着。');
+    emit('这是剧场的基本规则。');
+    expect(subtitles().at(-1)).toBe('这是剧场的基本规则。');
+
+    emit('上一条会话的残句，');
+    act(() => {
+      h.rerender({ a: true, m: [], c: 'c2' });
+    });
+    emit('新会话的第一句。');
+    expect(subtitles().at(-1)).toBe('新会话的第一句。');
+  });
+
   it('无桌面桥（纯浏览器）：active=true 也不转发', () => {
     delete window.wbfm?.pet;
     const h = renderRelay(true);

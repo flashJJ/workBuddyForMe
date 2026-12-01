@@ -41,6 +41,22 @@ interface UsePetVoiceRelayArgs {
   mood?: MotionMood;
 }
 
+/** 句末标点：TTS 按逗号切块时，气泡要等整句结束再换行 */
+const SENTENCE_END_RE = /[。！？!?；;.…]$/;
+
+/** 合并同一句的相邻碎片；英文/数字直接相连时补一个空格 */
+function mergeSentence(previous: string, next: string): string {
+  if (!previous) return next;
+  const needsSpace = /[A-Za-z0-9]$/.test(previous) && /^[A-Za-z0-9]/.test(next);
+  return needsSpace ? `${previous} ${next}` : `${previous}${next}`;
+}
+
+/** 气泡展示：超长句保留最新一段并加省略号，避免只看到句首旧内容 */
+function subtitleOf(sentence: string): string {
+  if (sentence.length <= PET_SUBTITLE_MAX) return sentence;
+  return `…${sentence.slice(-PET_SUBTITLE_MAX + 1)}`;
+}
+
 /**
  * 主窗 → 桌宠的语音表现中继（仅桌宠打开时活动）：
  * 电平（音频线程回调节流 30Hz）/ 状态 / 表情 / 切会话清空 / 朗读句字幕。
@@ -59,6 +75,11 @@ export function usePetVoiceRelay({
   const bridge = React.useMemo(() => getPetBridge(), []);
   const activeNow = Boolean(bridge && active);
   const expression = useLastAssistantExpression(messages, proactiveContent);
+  /** 同一句的碎片缓冲：TTS 会在逗号处切块，气泡不能每块都单独替换 */
+  const sentenceRef = React.useRef('');
+  const resetSentence = React.useCallback(() => {
+    sentenceRef.current = '';
+  }, []);
 
   // 电平：订阅音频渲染线程（隐藏窗口不暂停），按 33ms 节流转发
   React.useEffect(() => {
@@ -93,6 +114,14 @@ export function usePetVoiceRelay({
     if (activeNow && bridge) bridge.relayPerformance({ kind: 'conversation' });
   }, [activeNow, bridge, conversationId]);
 
+  // 停止朗读 / 切换句子来源时丢弃未成句的缓冲（下一轮从新句子开始）
+  React.useEffect(() => {
+    if (voiceState !== 'speaking') resetSentence();
+  }, [voiceState, resetSentence]);
+  React.useEffect(() => {
+    resetSentence();
+  }, [conversationId, resetSentence]);
+
   return React.useCallback(
     (frame: SsePayloadMap['voice_audio']) => {
       if (!activeNow || !bridge) return;
@@ -100,9 +129,13 @@ export function usePetVoiceRelay({
       // v2.23：TTS 按句切分时会推来只有标点/符号的碎片（如「，」「。」），
       // 桌宠侧会渲染成一个几乎空白的气泡；没有文字或数字的碎片直接丢弃。
       if (!text || !/[\p{L}\p{N}]/u.test(text)) return;
+      // 流式切句会在逗号处提前出声：同一句的多个碎片先拼接再下发，
+      // 气泡才不会只剩「之后每次出场，」这类半句。
+      const sentence = mergeSentence(sentenceRef.current, text);
+      sentenceRef.current = SENTENCE_END_RE.test(text) ? '' : sentence;
       bridge.relayPerformance({
         kind: 'subtitle',
-        text: text.slice(0, PET_SUBTITLE_MAX),
+        text: subtitleOf(sentence),
       });
     },
     [activeNow, bridge],
