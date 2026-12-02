@@ -26,6 +26,16 @@ export interface ArmPair {
   right: ArmIntent;
 }
 
+/** v6.6：左右镜像意图，避免新增动作时手抄两份数值漂移 */
+export function mirrorIntent(intent: ArmIntent): ArmIntent {
+  const flip = (v: ArmVec): ArmVec => [-v[0], v[1], v[2]];
+  return {
+    upper: flip(intent.upper),
+    lower: flip(intent.lower),
+    ...(intent.palm ? { palm: flip(intent.palm) } : {}),
+  };
+}
+
 /** 掌心朝身体中线（左右镜像），略向前 */
 export function palmInward(side: 'left' | 'right'): ArmVec {
   return [side === 'left' ? -1 : 1, 0, 0.35];
@@ -103,6 +113,34 @@ export const PROP_HOLD_RIGHT: ArmIntent = {
   upper: [-0.35, -0.9, 0.2],
   lower: [0.12, -0.75, 0.65],
   palm: [0, 0, 1],
+};
+
+/** v6.6 托杯：前臂前平举、掌心朝上，杯底落在掌心 */
+export const CUP_SUPPORT_RIGHT: ArmIntent = {
+  upper: [-0.3, -0.9, 0.25],
+  lower: [0.12, 0.1, 0.96],
+  palm: [0, 1, 0.12],
+};
+
+/** v6.6 握花茎：手在胸腹前、掌心朝内，花茎穿过拳心 */
+export const STEM_GRIP_RIGHT: ArmIntent = {
+  upper: [-0.28, -0.9, 0.25],
+  lower: [0.1, 0.35, 0.93],
+  palm: palmInward('right'),
+};
+
+/** v6.6 看手机：前臂抬到胸腹之间，掌心朝内 */
+export const PHONE_HOLD_RIGHT: ArmIntent = {
+  upper: [-0.3, -0.88, 0.2],
+  lower: [0.15, 0.5, 0.85],
+  palm: palmInward('right'),
+};
+
+/** v6.6 举麦克风：手抬到嘴前，掌心朝内 */
+export const MIC_HOLD_RIGHT: ArmIntent = {
+  upper: [-0.22, -0.86, 0.3],
+  lower: [0.18, 0.78, 0.6],
+  palm: palmInward('right'),
 };
 
 /** 打哈欠（仅右手）：手背掩口，掌心朝向面部 */

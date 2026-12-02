@@ -94,7 +94,7 @@ export class VrmController implements VrmControllerLike {
     this.frames = new VrmFrameLedger(this.pose);
     this.face = new VrmFaceLayer(vrm);
     this.tail = new VrmTailLayer(vrm);
-    this.mixer = new MotionMixer(vrm, gltfAnimations, motionPool, rotationConfig); this.props = new VrmPropLayer(vrm, scene, () => this.pose.applyPropHold('pose.prop-hold'), undefined, propRegistry);
+    this.mixer = new MotionMixer(vrm, gltfAnimations, motionPool, rotationConfig); this.props = new VrmPropLayer(vrm, scene, (pose, hand) => this.pose.applyPropHold(pose, hand), undefined, propRegistry);
   }
 
   // ======= VrmControllerLike 公开方法 =======
