@@ -21,6 +21,8 @@ import { applyPose, PoseLibrary } from '../pose';
 import type { RigFrame, Skeleton } from '../skeleton';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../content';
 import { POSE_EXECUTORS, type PoseExecutor } from './vrm-executors';
+import { POSE_ARM_INTENTS } from '../arms/pose-intents';
+import { solveArmPair } from '../arms/solver';
 import { collectTrackBones, resolveTrack } from './vrm-compose';
 import { BoneCrossFade } from './vrm-crossfade';
 import { VrmMotionApplier } from './vrm-motion-apply';
@@ -258,7 +260,15 @@ export class VrmAnimationRuntime {
       return 1;
     }
     const pose = this.poses.get(id);
-    return pose ? applyPose(this.skeleton, pose, { weight, additive }) : 0;
+    const written = pose ? applyPose(this.skeleton, pose, { weight, additive }) : 0;
+    // v6.6：直接预览姿势与动作采样共用同一张手臂意图表，
+    // 不再让「有意图但欧拉只是兜底」的姿势在预览里把双手放到胯部。
+    const intent = POSE_ARM_INTENTS[id];
+    if (intent) {
+      solveArmPair(this.normBones, intent, weight, frameYaw);
+      return written || 1;
+    }
+    return written;
   }
 
   hasMotion(id: string): boolean {

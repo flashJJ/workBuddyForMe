@@ -101,6 +101,34 @@ export const HANDS_ON_HIPS: ArmPair = {
   },
 };
 
+/** v6.6 抱臂：肘外张到胸侧、前臂横向交叠在胸前，掌心朝内 */
+export const CROSSED_ARMS: ArmPair = {
+  left: {
+    upper: [0.55, -0.45, 0.2],
+    lower: [-0.98, 0.05, 0.3],
+    palm: [0, -1, 0.15],
+  },
+  right: {
+    upper: [-0.55, -0.45, 0.2],
+    lower: [0.98, 0.05, 0.02],
+    palm: [0, -1, 0.15],
+  },
+};
+
+/** v6.6 护头：肘外张、双手抬到头侧，掌心朝内 */
+export const GUARD_HEAD: ArmPair = {
+  left: {
+    upper: [0.5, 0.1, 0.1],
+    lower: [-0.35, 0.75, 0.2],
+    palm: [-0.85, 0.1, 0.25],
+  },
+  right: {
+    upper: [-0.5, 0.1, 0.1],
+    lower: [0.35, 0.75, 0.2],
+    palm: [0.85, 0.1, 0.25],
+  },
+};
+
 /** 托腮（仅右手）：前臂上折，掌心朝向面部 */
 export const CHIN_REST_RIGHT: ArmIntent = {
   upper: [-0.12, -0.95, 0.2],
