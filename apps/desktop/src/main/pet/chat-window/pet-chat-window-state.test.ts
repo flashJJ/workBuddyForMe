@@ -1,7 +1,13 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   applyPetChatWindowDelta,
+  defaultPetChatWindowBounds,
+  loadPetChatWindowState,
   resolvePetChatWindowBounds,
+  savePetChatWindowState,
   type PetChatWindowState,
   type PetChatWorkArea,
 } from './pet-chat-window-state';
@@ -10,7 +16,17 @@ const PRIMARY: PetChatWorkArea = { x: 0, y: 0, width: 1920, height: 1040 };
 const TIER: PetChatWorkArea = { x: 1920, y: 0, width: 1280, height: 1024 };
 
 function saved(x: number, y: number, width = 420, height = 640): PetChatWindowState {
-  return { version: 1, bounds: { x, y, width, height }, maximized: false };
+  return {
+    version: 2,
+    bounds: { x, y, width, height },
+    pinned: false,
+    muted: false,
+    openOnLaunch: false,
+  };
+}
+
+function tempDir(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-pet-chat-state-'));
 }
 
 describe('v6.4 M1：私聊窗位置夹取', () => {
@@ -56,6 +72,56 @@ describe('v6.4 M1：私聊窗位置夹取', () => {
     const huge = resolvePetChatWindowBounds(saved(0, 0, 4000, 3000), [PRIMARY], null);
     expect(huge.width).toBe(PRIMARY.width);
     expect(huge.height).toBe(PRIMARY.height);
+  });
+
+  it('重置位置口径：主工作区右侧居中、默认尺寸', () => {
+    expect(defaultPetChatWindowBounds([PRIMARY])).toEqual({
+      width: 420,
+      height: 640,
+      x: 1920 - 420 - 24,
+      y: 200,
+    });
+  });
+});
+
+describe('v6.5 M2：窗口状态 v2 读写', () => {
+  it('v1 文件读取时补默认值并升级 v2（丢弃 maximized）', () => {
+    const dir = tempDir();
+    fs.writeFileSync(
+      path.join(dir, 'pet-chat-window.json'),
+      JSON.stringify({
+        version: 1,
+        bounds: { x: 10, y: 20, width: 420, height: 640 },
+        maximized: true,
+      }),
+    );
+    expect(loadPetChatWindowState(dir)).toEqual({
+      version: 2,
+      bounds: { x: 10, y: 20, width: 420, height: 640 },
+      pinned: false,
+      muted: false,
+      openOnLaunch: false,
+    });
+  });
+
+  it('v2 写回可再读；损坏文件返回 null', () => {
+    const dir = tempDir();
+    const state: PetChatWindowState = {
+      version: 2,
+      bounds: { x: 30, y: 40, width: 400, height: 600 },
+      pinned: true,
+      muted: true,
+      openOnLaunch: true,
+    };
+    savePetChatWindowState(dir, state);
+    expect(loadPetChatWindowState(dir)).toEqual(state);
+
+    fs.writeFileSync(path.join(dir, 'pet-chat-window.json'), '{oops');
+    expect(loadPetChatWindowState(dir)).toBeNull();
+  });
+
+  it('缺失文件返回 null', () => {
+    expect(loadPetChatWindowState(path.join(tempDir(), 'missing'))).toBeNull();
   });
 });
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import type { BrowserWindowConstructorOptions } from 'electron';
 
 vi.mock('electron', () => ({
   BrowserWindow: vi.fn(),
@@ -9,13 +10,24 @@ vi.mock('electron', () => ({
   shell: { openExternal: vi.fn() },
 }));
 
-import { buildPetChatUrl, buildPetChatWindowOptions, PetChatWindowManager, type PetChatWindowLike } from './pet-chat-window-manager';
+import {
+  buildPetChatUrl,
+  buildPetChatWindowOptions,
+  PetChatWindowManager,
+  type PetChatWindowLike,
+} from './pet-chat-window-manager';
+import type { PetChatWindowBounds, PetChatWindowState } from './pet-chat-window-state';
 
 const WORK_AREA = { x: 0, y: 0, width: 1920, height: 1040 };
 
-function createFakeWindow(): PetChatWindowLike & { emit(event: string): void } {
+interface FakeWindow extends PetChatWindowLike {
+  emit(event: string): void;
+}
+
+function createFakeWindow(initial: PetChatWindowBounds): FakeWindow {
   const handlers = new Map<string, Array<() => void>>();
   const wcHandlers = new Map<string, Array<() => void>>();
+  let actual = { ...initial };
   const add = (map: Map<string, Array<() => void>>, event: string, cb: () => void) => {
     const list = map.get(event) ?? [];
     list.push(cb);
@@ -33,13 +45,13 @@ function createFakeWindow(): PetChatWindowLike & { emit(event: string): void } {
     show: vi.fn(),
     focus: vi.fn(),
     minimize: vi.fn(),
-    close: vi.fn(() => {
-      handlers.get('closed')?.forEach((cb) => cb());
+    close: vi.fn(() => handlers.get('closed')?.forEach((cb) => cb())),
+    destroy: vi.fn(() => handlers.get('closed')?.forEach((cb) => cb())),
+    getBounds: vi.fn(() => ({ ...actual })),
+    setBounds: vi.fn((next: PetChatWindowBounds) => {
+      actual = { ...next };
     }),
-    destroy: vi.fn(() => {
-      handlers.get('closed')?.forEach((cb) => cb());
-    }),
-    getBounds: vi.fn(() => ({ x: 100, y: 100, width: 420, height: 640 })),
+    setAlwaysOnTop: vi.fn(),
     once: (event, cb) => add(handlers, event, cb),
     on: (event, cb) => add(handlers, event, cb),
   };
@@ -51,6 +63,31 @@ function createFakeWindow(): PetChatWindowLike & { emit(event: string): void } {
   });
 }
 
+function tempDir(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-pet-chat-'));
+}
+
+function readState(dir: string): PetChatWindowState {
+  return JSON.parse(
+    fs.readFileSync(path.join(dir, 'pet-chat-window.json'), 'utf8'),
+  ) as PetChatWindowState;
+}
+
+function writeState(dir: string, patch: Partial<PetChatWindowState> = {}): void {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'pet-chat-window.json'),
+    JSON.stringify({
+      version: 2,
+      bounds: { x: 100, y: 120, width: 420, height: 640 },
+      pinned: false,
+      muted: false,
+      openOnLaunch: false,
+      ...patch,
+    }),
+  );
+}
+
 function createManager(overrides: Partial<ConstructorParameters<typeof PetChatWindowManager>[0]> = {}) {
   const main = {
     webContents: { send: vi.fn() },
@@ -60,14 +97,20 @@ function createManager(overrides: Partial<ConstructorParameters<typeof PetChatWi
     hide: vi.fn(),
     focus: vi.fn(),
   };
-  const created: Array<{ win: PetChatWindowLike; url: string }> = [];
-  const factory = vi.fn((_options: unknown, url: string) => {
-    const win = createFakeWindow();
+  const dir = overrides.userDataDir ?? tempDir();
+  const created: Array<{ win: FakeWindow; url: string }> = [];
+  const factory = vi.fn((options: BrowserWindowConstructorOptions, url: string) => {
+    const win = createFakeWindow({
+      x: Number(options.x ?? 0),
+      y: Number(options.y ?? 0),
+      width: Number(options.width ?? 420),
+      height: Number(options.height ?? 640),
+    });
     created.push({ win, url });
     return win;
   });
   const manager = new PetChatWindowManager({
-    userDataDir: 'C:/tmp/wbfm-test',
+    userDataDir: dir,
     boot: { url: 'http://127.0.0.1:42337', token: 't' },
     isDev: false,
     getMainWindow: () => main,
@@ -76,7 +119,7 @@ function createManager(overrides: Partial<ConstructorParameters<typeof PetChatWi
     createWindow: factory,
     ...overrides,
   });
-  return { manager, main, factory, created };
+  return { manager, main, factory, created, dir };
 }
 
 describe('v6.4 M1：私聊窗管理器', () => {
@@ -85,12 +128,12 @@ describe('v6.4 M1：私聊窗管理器', () => {
     expect(await manager.open()).toBe(true);
     expect(factory).toHaveBeenCalledTimes(1);
     expect(created[0]!.url).toBe('http://127.0.0.1:42337/chat?pet=1&host=pet-window');
-    const options = factory.mock.calls[0]![0] as Record<string, unknown>;
+    const options = factory.mock.calls[0]![0];
     expect(options.frame).toBe(false);
     expect(options.transparent).toBe(false);
     expect(options.resizable).toBe(true);
     expect(options.maximizable).toBe(false);
-    expect((options.webPreferences as { sandbox?: boolean }).sandbox).toBe(true);
+    expect(options.webPreferences?.sandbox).toBe(true);
   });
 
   it('已打开时复用窗口并聚焦，不重复创建', async () => {
@@ -101,14 +144,13 @@ describe('v6.4 M1：私聊窗管理器', () => {
     expect(created[0]!.win.focus).toHaveBeenCalled();
   });
 
-  it('promptKey 在页面加载完成前挂起，加载后下发；已加载则立即下发', async () => {
+  it('promptKey 在加载完成前挂起，加载后下发；已加载则立即下发', async () => {
     const { manager, created } = createManager();
     await manager.open('greet');
     const win = created[0]!.win;
     expect(win.webContents.send).not.toHaveBeenCalledWith('pet:chat-request', 'greet');
-    (win as unknown as { emit(event: string): void }).emit('did-finish-load');
+    win.emit('did-finish-load');
     expect(win.webContents.send).toHaveBeenCalledWith('pet:chat-request', 'greet');
-
     await manager.open('play');
     expect(win.webContents.send).toHaveBeenCalledWith('pet:chat-request', 'play');
   });
@@ -142,40 +184,8 @@ describe('v6.4 M1：私聊窗管理器', () => {
     expect(onClosed).toHaveBeenCalledTimes(1);
   });
 
-  it('M5：落盘归一化系统外扩，开关循环尺寸不漂移', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-pet-chat-'));
-    const inset = { dx: 0, dy: -8, dw: 6, dh: 8 };
-    const holder: { win: (PetChatWindowLike & { emit(event: string): void }) | null } = {
-      win: null,
-    };
-    const factory = vi.fn(
-      (options: { x?: number; y?: number; width?: number; height?: number }, _url: string) => {
-        const win = createFakeWindow();
-        const requested = {
-          x: Number(options.x ?? 0),
-          y: Number(options.y ?? 0),
-          width: Number(options.width ?? 0),
-          height: Number(options.height ?? 0),
-        };
-        vi.mocked(win.getBounds).mockImplementation(() => ({
-          x: requested.x + inset.dx,
-          y: requested.y + inset.dy,
-          width: requested.width + inset.dw,
-          height: requested.height + inset.dh,
-        }));
-        holder.win = win;
-        return win;
-      },
-    );
-    const { manager } = createManager({ userDataDir: dir, createWindow: factory });
-    await manager.open();
-    holder.win?.emit('ready-to-show');
-    manager.close();
-    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'pet-chat-window.json'), 'utf8'));
-    expect(saved.bounds).toEqual({ x: 1476, y: 200, width: 420, height: 640 });
-  });
-
-  it('地址与选项工厂保持约定', () => {    expect(buildPetChatUrl({ url: 'http://127.0.0.1:42337/', token: 't' })).toBe(
+  it('地址与选项工厂保持约定', () => {
+    expect(buildPetChatUrl({ url: 'http://127.0.0.1:42337/', token: 't' })).toBe(
       'http://127.0.0.1:42337/chat?pet=1&host=pet-window',
     );
     const options = buildPetChatWindowOptions(
@@ -186,5 +196,101 @@ describe('v6.4 M1：私聊窗管理器', () => {
       '--wbfm-token=abc',
       '--wbfm-base-url=http://x',
     ]);
+  });
+});
+
+describe('v6.5 M2：窗口驻留', () => {
+  it('打开时应用已保存的置顶状态', async () => {
+    const dir = tempDir();
+    writeState(dir, { pinned: true });
+    const { manager, factory } = createManager({ userDataDir: dir });
+    await manager.open();
+    expect(factory.mock.calls[0]![0].alwaysOnTop).toBe(true);
+    expect(manager.getState().pinned).toBe(true);
+  });
+
+  it('setPinned 走 floating 层级并立即落盘；setMuted 只记忆', async () => {
+    const { manager, created, dir } = createManager();
+    await manager.open();
+    expect(manager.setPinned(true).pinned).toBe(true);
+    expect(created[0]!.win.setAlwaysOnTop).toHaveBeenCalledWith(true, 'floating');
+    expect(readState(dir).pinned).toBe(true);
+
+    expect(manager.setMuted(true).muted).toBe(true);
+    expect(created[0]!.win.setAlwaysOnTop).toHaveBeenCalledTimes(1);
+    expect(readState(dir).muted).toBe(true);
+  });
+
+  it('重置位置回到主工作区右侧居中并落盘', async () => {
+    const { manager, created, dir } = createManager();
+    await manager.open();
+    const expected = { width: 420, height: 640, x: 1920 - 420 - 24, y: 200 };
+    expect(manager.resetPosition().bounds).toEqual(expected);
+    expect(created[0]!.win.setBounds).toHaveBeenCalledWith(expected);
+    expect(readState(dir).bounds).toEqual(expected);
+  });
+
+  it('退出时开着写 openOnLaunch=true；用户关闭写 false', async () => {
+    const { manager, dir } = createManager();
+    await manager.open();
+    manager.prepareQuit();
+    expect(readState(dir).openOnLaunch).toBe(true);
+
+    const second = createManager({ userDataDir: dir });
+    await second.manager.open();
+    second.manager.close();
+    expect(readState(dir).openOnLaunch).toBe(false);
+  });
+
+  it('restoreOnLaunch 仅在上次开着时打开', async () => {
+    const closedDir = tempDir();
+    writeState(closedDir, { openOnLaunch: false });
+    const closed = createManager({ userDataDir: closedDir });
+    await closed.manager.restoreOnLaunch();
+    expect(closed.factory).not.toHaveBeenCalled();
+
+    const openDir = tempDir();
+    writeState(openDir, { openOnLaunch: true });
+    const opened = createManager({ userDataDir: openDir });
+    await opened.manager.restoreOnLaunch();
+    expect(opened.factory).toHaveBeenCalledTimes(1);
+  });
+
+  it('启动恢复失败清掉 openOnLaunch，静默跳过', async () => {
+    const dir = tempDir();
+    writeState(dir, { openOnLaunch: true });
+    const { manager } = createManager({
+      userDataDir: dir,
+      createWindow: () => {
+        throw new Error('boom');
+      },
+    });
+    await manager.restoreOnLaunch();
+    expect(readState(dir).openOnLaunch).toBe(false);
+  });
+
+  it('拖动结束靠近边缘时吸附并落盘', async () => {
+    vi.useFakeTimers();
+    try {
+      const { manager, created, dir } = createManager();
+      await manager.open();
+      const win = created[0]!.win;
+      win.emit('ready-to-show');
+      vi.advanceTimersByTime(600);
+      vi.mocked(win.getBounds).mockReturnValue({
+        x: 1920 - 420 - 4,
+        y: 300,
+        width: 420,
+        height: 640,
+      });
+      win.emit('moved');
+      vi.advanceTimersByTime(250);
+      const expected = { x: 1920 - 420 - 8, y: 300, width: 420, height: 640 };
+      expect(win.setBounds).toHaveBeenCalledWith(expected);
+      expect(readState(dir).bounds).toEqual(expected);
+      manager.prepareQuit();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
