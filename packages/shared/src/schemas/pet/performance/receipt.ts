@@ -41,6 +41,14 @@ export const petPerformanceReceiptSchema = z
       )
       .max(16)
       .optional(),
+    /** v6.4 M0：场戏执行时被跳过的 cue/actor（只诊断，不影响 completed） */
+    skipped: z
+      .object({
+        kinds: z.array(z.string().trim().min(1).max(40)).max(16),
+        actors: z.array(z.string().trim().min(1).max(80)).max(16),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((receipt, ctx) => {
