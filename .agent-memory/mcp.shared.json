@@ -3,7 +3,7 @@
     "abyss-memory": {
       "url": "http://192.168.1.15:44787/mcp",
       "headers": {
-        "Authorization": "Bearer abk_e3b14158202500c401a8e0bd9337084892dc28451595c2aa"
+        "Authorization": "Bearer REPLACE_WITH_ABYSS_API_KEY"
       }
     }
   }
