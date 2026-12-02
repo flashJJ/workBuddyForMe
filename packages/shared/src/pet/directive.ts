@@ -10,14 +10,20 @@ import {
   sequenceDirectiveDurationMs,
   type PetPerformanceCommand,
 } from '../schemas/pet/performance';
+import { PET_PERFORMANCE_MAX_SEQUENCE_MS } from '../schemas/pet/performance/constants';
 
 export const PET_DIRECTIVE_CHANNEL = 'pet:directive';
 export const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
 export const PET_DIRECTIVE_RECEIPT_CHANNEL = 'pet:directive-receipt';
+/** v6.3 M3b：主进程 → 桌宠窗，中断当前 sequence（导演台「停止」） */
+export const PET_DIRECTIVE_CANCEL_CHANNEL = 'pet:directive-cancel';
 /** 单步请求-响应超时：say 最长 15s，留 5s 余量 */
 export const PET_DIRECTIVE_TIMEOUT_MS = 20_000;
 /** v6.3 M2：按命令估算时长后追加的余量（sequence 可达 30s） */
 export const PET_DIRECTIVE_TIMEOUT_MARGIN_MS = 5_000;
+/** 控制通道 HTTP 单次 perform 的上限（含序列总时长与余量） */
+export const PET_PERFORM_REQUEST_TIMEOUT_MS =
+  PET_PERFORMANCE_MAX_SEQUENCE_MS + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
 
 /**
  * 主进程等待回执的超时：sequence 按时间轴总长，单步按动作估算；

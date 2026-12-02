@@ -5,6 +5,7 @@
 import { screen } from 'electron';
 import {
   normalizeAvatarModelId,
+  PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_REQUEST_CHANNEL,
   PET_QUICK_ACTIONS,
   sanitizePetEvent,
@@ -160,6 +161,17 @@ export class PetManager {
 
   /** v6.3 M1：桌宠渲染层回执（IPC 已校验发送方） */
   confirmDirective(raw: unknown): void { this.directives.confirm(raw); }
+
+  /**
+   * v6.3 M3b：停止当前表演（导演台「停止」）。
+   * 只有确实有未完成指令时才通知渲染层；返回是否发出中断。
+   */
+  cancelDirective(): boolean {
+    const win = this.win;
+    if (!win || win.isDestroyed() || !this.directives.busy) return false;
+    win.webContents.send(PET_DIRECTIVE_CANCEL_CHANNEL);
+    return true;
+  }
 
   /** 回退路径：原位销毁重建（旧实现），窗口位置由持久化 state 沿用 */
   private recreateWindow(old: PetWindowLike, target: string): boolean {

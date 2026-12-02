@@ -36,6 +36,7 @@ import { ChatStageBar, useChatModelView } from '../stage';
 import { FirstTokenBudgetHost } from '../perf/first-token-budget-host';
 import { useFirstTokenBudget } from '../perf/use-first-token-budget';
 import { getPetBridge } from '@/features/pet/bridge';
+import { PetDirectorDialog } from '@/features/pet/director';
 import { LazyChatAvatarRail } from './chat-avatar-rail-lazy';
 /** v4.15：桌宠「聊两句」语义键 → 草稿文案（只预填，不发送） */
 const PET_CHAT_PROMPT_MESSAGE: Record<PetChatPromptKey, MessageKey> = {
@@ -63,6 +64,8 @@ export function ChatPage({
   const [shareOpen, setShareOpen] = React.useState(false);
   const [summaryOpen, setSummaryOpen] = React.useState(false);
   const [budgetOpen, setBudgetOpen] = React.useState(false);
+  // v6.3 M3b：对话内导演台
+  const [directorOpen, setDirectorOpen] = React.useState(false);
   // v1.4：任务模式会话级开关（默认关，不跨会话/助手持久化；切换即复位）
   const [taskMode, setTaskMode] = React.useState(false);
   const [draft, setDraft] = React.useState('');
@@ -183,6 +186,7 @@ export function ChatPage({
         open={budgetOpen}
         onOpenChange={setBudgetOpen}
       />
+      <PetDirectorDialog open={directorOpen} onOpenChange={setDirectorOpen} />
       <ToolConfirmHost session={session} conversationId={conversationId} />
       <LocalSearchStartHost state={session.localSearchStart} />
       <div className="flex min-w-0 flex-1 flex-col">
@@ -195,6 +199,7 @@ export function ChatPage({
           onShowSummary={() => setSummaryOpen(true)}
           onShare={() => setShareOpen(true)}
           onShowBudget={() => setBudgetOpen(true)}
+          onOpenDirector={() => setDirectorOpen(true)}
         />
 
         {/* v6.0：无模型但有历史（或深链）时保留消息区只读回看，输入区降级为配置条 */}

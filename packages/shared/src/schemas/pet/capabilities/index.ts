@@ -2,3 +2,4 @@
 export * from './schema';
 export * from './build';
 export * from './missing';
+export * from './suggest';

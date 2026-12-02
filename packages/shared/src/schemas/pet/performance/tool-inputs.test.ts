@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import { buildPetCapabilityManifest } from '../capabilities/build';
+import {
+  filterPetCapabilityManifest,
+  petActInputSchema,
+  petPerformInputSchema,
+  petPerformItemsSchema,
+  petPropInputSchema,
+  petSayInputSchema,
+  petStageInputSchema,
+  toActDirective,
+  toPerformDirective,
+  toPropDirective,
+  toSayDirective,
+  toStageDirective,
+} from './tool-inputs';
+
+const MANIFEST = buildPetCapabilityManifest({
+  motions: [
+    { id: 'motion.wave', durationMs: 2_000 },
+    { id: 'motion.sit', durationMs: 3_000 },
+  ],
+  poses: ['pose.bow', 'pose.think'],
+  props: [{ id: 'teacup', kind: 'hand' }],
+  scenes: [{ id: 'scene.tea', durationMs: 5_000 }],
+  stage: {
+    camera: ['wide', 'close'],
+    lighting: ['warm'],
+    slots: ['left', 'center'],
+    defaultMoveDurationMs: 1_200,
+  },
+});
+
+describe('v6.3 M3：工具入参 → 表演指令', () => {
+  it('say / act 映射', () => {
+    const say = petSayInputSchema.parse({ text: '你好', expression: 'joy' });
+    expect(toSayDirective(say)).toEqual({ kind: 'say', text: '你好', expression: 'joy' });
+
+    expect(
+      toActDirective(petActInputSchema.parse({ kind: 'motion', id: 'motion.wave', loop: true })),
+    ).toEqual({ kind: 'motion', id: 'motion.wave', loop: true });
+    expect(
+      toActDirective(petActInputSchema.parse({ kind: 'pose', id: 'pose.bow', holdMs: 1_200 })),
+    ).toEqual({ kind: 'pose', id: 'pose.bow', holdMs: 1_200 });
+    expect(
+      toActDirective(petActInputSchema.parse({ kind: 'expression', tag: 'joy', intensity: 0.8 })),
+    ).toEqual({ kind: 'expression', tag: 'joy', intensity: 0.8 });
+  });
+
+  it('act 缺少 id / tag 时拒绝', () => {
+    expect(petActInputSchema.safeParse({ kind: 'motion' }).success).toBe(false);
+    expect(petActInputSchema.safeParse({ kind: 'expression' }).success).toBe(false);
+  });
+
+  it('prop / stage 映射', () => {
+    expect(
+      toPropDirective(petPropInputSchema.parse({ prop: 'teacup', action: 'place', slot: 'left' })),
+    ).toEqual({ kind: 'prop', prop: 'teacup', action: 'place', slot: 'left' });
+
+    expect(
+      toStageDirective(
+        petStageInputSchema.parse({
+          action: 'move',
+          to: { slot: 'right' },
+          facing: 'camera',
+        }),
+      ),
+    ).toEqual({ kind: 'move', to: { slot: 'right' }, facing: 'camera' });
+    expect(
+      toStageDirective(petStageInputSchema.parse({ action: 'camera', preset: 'close' })),
+    ).toEqual({ kind: 'camera', preset: 'close' });
+    expect(
+      toStageDirective(petStageInputSchema.parse({ action: 'lighting', preset: 'warm' })),
+    ).toEqual({ kind: 'lighting', preset: 'warm' });
+  });
+
+  it('stage 参数不完整时拒绝', () => {
+    expect(petStageInputSchema.safeParse({ action: 'camera' }).success).toBe(false);
+    expect(petStageInputSchema.safeParse({ action: 'move' }).success).toBe(false);
+  });
+
+  it('perform 映射为 sequence', () => {
+    const input = petPerformItemsSchema.parse({
+      items: [
+        { atMs: 0, directive: { kind: 'move', to: { slot: 'right' } } },
+        { atMs: 1_200, directive: { kind: 'say', text: '到了' } },
+      ],
+      totalMs: 3_000,
+    });
+    expect(toPerformDirective(input)).toMatchObject({ kind: 'sequence', totalMs: 3_000 });
+    expect(toPerformDirective(input).items).toHaveLength(2);
+  });
+
+  it('perform 支持 programId，且与 items 互斥', () => {
+    expect(petPerformInputSchema.parse({ programId: 'prog-1' })).toEqual({ programId: 'prog-1' });
+    expect(
+      petPerformInputSchema.safeParse({
+        programId: 'prog-1',
+        items: [{ atMs: 0, directive: { kind: 'say', text: 'hi' } }],
+      }).success,
+    ).toBe(false);
+    expect(petPerformInputSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('v6.3 M3：能力清单过滤', () => {
+  it('kind 分组 + query 子串 + 分页', () => {
+    expect(filterPetCapabilityManifest(MANIFEST, { kind: 'motions' })).toMatchObject({
+      digest: MANIFEST.digest,
+      kind: 'motions',
+    });
+    const filtered = filterPetCapabilityManifest(MANIFEST, {
+      kind: 'motions',
+      query: 'wav',
+    }) as { items: Array<{ id: string }> };
+    expect(filtered.items.map((item) => item.id)).toEqual(['motion.wave']);
+
+    const paged = filterPetCapabilityManifest(MANIFEST, {
+      kind: 'poses',
+      limit: 1,
+      offset: 1,
+    }) as { items: string[] };
+    expect(paged.items).toEqual(['pose.think']);
+  });
+
+  it('不传 kind 时返回完整分组与 limits', () => {
+    const full = filterPetCapabilityManifest(MANIFEST) as {
+      motions: unknown[];
+      props: unknown[];
+      limits: unknown;
+      programs: unknown[];
+    };
+    expect(full.motions).toHaveLength(2);
+    expect(full.props).toHaveLength(1);
+    expect(full.limits).toBeTruthy();
+    expect(full.programs).toEqual([]);
+  });
+
+  it('节目按 id/name 过滤并给最小枚举面', () => {
+    const program = {
+      id: 'prog-tea',
+      name: '端茶',
+      items: [
+        { atMs: 0, directive: { kind: 'say' as const, text: '来了' } },
+        { atMs: 1_500, directive: { kind: 'prop' as const, prop: 'teacup', action: 'place' as const } },
+      ],
+      totalMs: 4_000,
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    const filtered = filterPetCapabilityManifest(MANIFEST, { kind: 'programs' }, [program]) as {
+      items: Array<{ id: string; name: string; durationMs: number; steps: number }>;
+    };
+    expect(filtered.items).toEqual([
+      { id: 'prog-tea', name: '端茶', durationMs: 4_000, steps: 2 },
+    ]);
+    expect(
+      (
+        filterPetCapabilityManifest(MANIFEST, { kind: 'programs', query: '端' }, [program]) as {
+          items: unknown[];
+        }
+      ).items,
+    ).toHaveLength(1);
+  });
+});

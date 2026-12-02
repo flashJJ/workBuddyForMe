@@ -7,6 +7,7 @@
 import {
   type PetCommandRequest,
   type PetCommandResponse,
+  type PetPerformanceReceipt,
   type PetStatusResponse,
 } from '@wbfm/shared/schemas';
 import { PET_QUICK_ACTIONS, type PetQuickAction } from '@wbfm/shared/pet';
@@ -22,6 +23,10 @@ export interface PetCommandTarget {
   showSubtitle(text: string): void;
   sendQuickAction(action: PetQuickAction): void;
   reportComfort(raw: unknown): void;
+  /** v6.3 M3：表演指令（请求-响应；与主窗共用同一中继） */
+  performDirective(raw: unknown): Promise<PetPerformanceReceipt>;
+  /** v6.3 M3b：停止当前表演（无进行中指令时为空操作） */
+  cancelDirective(): boolean;
   getStatus(): PetStatusResponse;
 }
 
@@ -65,6 +70,7 @@ export function createPetChannelHandlers(deps: {
     const tool = `pet_${action.action}`;
     try {
       const target = manager();
+      let receipt: PetPerformanceReceipt | undefined;
       switch (action.action) {
         case 'open':
           await target.open(action.modelId);
@@ -93,6 +99,17 @@ export function createPetChannelHandlers(deps: {
         case 'model':
           await target.open(action.modelId);
           break;
+        case 'perform':
+          if (!target.isOpen()) closeError();
+          receipt = await target.performDirective({
+            requestId: `mcp-${started}-${Math.random().toString(36).slice(2, 8)}`,
+            command: action.command,
+          });
+          break;
+        case 'stop':
+          if (!target.isOpen()) closeError();
+          target.cancelDirective();
+          break;
       }
       const status = target.getStatus();
       audit(deps.auditDir, {
@@ -101,7 +118,12 @@ export function createPetChannelHandlers(deps: {
         ok: true,
         durationMs: Math.max(0, now() - started),
       });
-      return { ok: true, open: status.open, modelId: status.modelId };
+      return {
+        ok: true,
+        open: status.open,
+        modelId: status.modelId,
+        ...(receipt ? { receipt } : {}),
+      };
     } catch (error) {
       audit(deps.auditDir, {
         at: new Date(started).toISOString(),

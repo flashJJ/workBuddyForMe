@@ -53,14 +53,25 @@ export function resolveUserDataDir(): string | null {
 }
 
 /**
+ * Electron 45 在 `electron .` 下 `app.isPackaged` 仍返回 true，
+ * 不能单独作为「打包态」判据；开发启动器会注入 WBFM_DEV，
+ * 直接跑 electron 时 process.defaultApp 为 true。
+ */
+function isDevShell(): boolean {
+  const defaultApp = (process as { defaultApp?: boolean }).defaultApp;
+  return process.env.WBFM_DEV === '1' || defaultApp === true;
+}
+
+/**
  * 控制通道发现文件路径（与 core 侧 resolveDataPath(COMPUTER_CHANNEL_FILE) 语义一致）：
  * - WBFM_DATA_ROOT 注入（E2E / 显式覆盖）：直接用
  * - 打包态：userData/data（server-manager 注入给 fork 子进程的同一路径）
  * - 开发态：~/DATA_DIR_NAME（dev server 默认数据根，桌面壳不托管服务）
  */
 export function resolveComputerChannelFile(userDataDir: string, isPackaged: boolean): string {
+  const packaged = isPackaged && !isDevShell();
   const root =
     process.env[DATA_ROOT_ENV] ??
-    (isPackaged ? path.join(userDataDir, 'data') : path.join(homedir(), DATA_DIR_NAME));
+    (packaged ? path.join(userDataDir, 'data') : path.join(homedir(), DATA_DIR_NAME));
   return path.join(root, COMPUTER_CHANNEL_FILE);
 }

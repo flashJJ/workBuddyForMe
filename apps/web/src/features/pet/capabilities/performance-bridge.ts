@@ -1,0 +1,35 @@
+/**
+ * v6.3 M3：桌宠表演桥（web 侧）。
+ *
+ * 能力清单继续由真实注册表构建；执行走 Pet MCP 同一条桌面控制通道，
+ * core 的内部工具与 MCP 工具因此共用同一份清单与同一个执行器。
+ */
+import { createPetChannelClient, type PetProgramStore } from '@wbfm/core/pet';
+import type { PetToolBridge } from '@wbfm/core/tools';
+import { PET_PERFORM_REQUEST_TIMEOUT_MS } from '@wbfm/shared/pet';
+import type { PetPerformanceCommand, PetPerformanceReceipt } from '@wbfm/shared/schemas';
+import { getPetCapabilityManifest } from './manifest';
+
+export function createPetPerformanceBridge(options: {
+  programs?: PetProgramStore;
+} = {}): PetToolBridge {
+  // 长序列表演可达 30s，不能沿用控制通道默认的 10s 超时
+  const client = createPetChannelClient({ timeoutMs: PET_PERFORM_REQUEST_TIMEOUT_MS });
+  return {
+    capabilities: () => getPetCapabilityManifest(),
+    async perform(
+      command: PetPerformanceCommand,
+      signal?: AbortSignal,
+    ): Promise<PetPerformanceReceipt> {
+      const response = await client.command({ action: 'perform', command }, signal);
+      if (!response.receipt) {
+        throw new Error('桌面端未返回表演回执（版本不匹配？）');
+      }
+      return response.receipt;
+    },
+    async stop(): Promise<void> {
+      await client.command({ action: 'stop' });
+    },
+    ...(options.programs ? { programs: options.programs } : {}),
+  };
+}
