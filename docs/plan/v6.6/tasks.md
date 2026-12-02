@@ -60,6 +60,7 @@
 - [x] **T4.5** 单姿势预览 / `applyPose` 直出接入 `POSE_ARM_INTENTS`，与动作采样共用同一张意图表。
 - [x] **T4.6** 新增 `pose-intent-audit.test.ts`（抱臂/护头/撑桌），avatar 全量与 `pnpm check` 通过。
 - [x] **T4.7** 记录已知限制：坐/跪/蹲姿势需要 seat/root 锚点，独立预览会悬空；详见 [pose-audit.md](./pose-audit.md)。
+- [x] **T4.8** 修复伏案「僵尸感」：`LEAN_DESK` 抬头露脸、双手收窄抬高；`behavior.work-focus` 的 `look down` 0.8→0.1；golden 同步更新。
 
 ## 依赖与顺序
 

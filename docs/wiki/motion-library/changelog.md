@@ -18,6 +18,7 @@
 - 护头：新增 `GUARD_HEAD`，`pose.react-guard-head` 双手抬到头侧。
 - 预览同源：`VrmAnimationRuntime.applyPose` 直接应用 `POSE_ARM_INTENTS`，预览与动作采样不再两套手臂方向。
 - 撑桌：`LEAN_DESK` 双腿回正，修复独立预览悬空；`behavior.work-focus` golden 同步更新。
+- 伏案僵尸感：`LEAN_DESK` 抬头露脸、双手收窄抬到桌面高度；`behavior.work-focus` 的 `look down` 0.8→0.1。
 - 验证：`pose-intent-audit.test.ts`（3 项）、avatar 全量、`pnpm check`、`pnpm test`。
 
 ## 2026-11-13 P5.5.35 P8.5 定时入口

@@ -45,7 +45,15 @@
 - 复测：脚 y≈0.26（髋 0.80），双脚落地；双手前伸 z≈0.36。
 - 连带：`behavior.work-focus` 的 golden 快照更新（腿部不再弯膝），其余行为快照未变。
 
-## 3. 回归测试
+### 2.4 待机像僵尸：实际是 presence 的「伏案工作」
+
+- 现象：空闲时她双臂前伸、头发盖住脸，像僵尸。
+- 定位：不是 idle，而是 `behavior.work-focus`（伏案工作）；presence 在 agent working / 用户连续输入时播放。姿势为 `pose.lean-desk`：低头 0.8 + 双臂外张，头发把脸完全遮住。
+- 修复：躯干前倾 0.42→0.3；颈/头回正并略抬（neck 0、head -0.15）；`look down` 0.8→0.1；双手收窄到键盘宽度并抬到桌面高度（y≈0.99、间距≈0.23m）。
+- 复测：脸露出、双手在腰前桌面高度，不再像僵尸。
+- 说明：agent 仍在工作或用户仍在输入时，work-focus 持续是预期行为；本次手动 `stopBehavior('behavior.work-focus')` 可正常退出，`moment.work-rest` 场景也能正常走完并停在 `behavior.wake`→null，未确认代码级泄漏。
+
+
 
 - 新增 `apps/web/src/features/avatar/animation/__tests__/audit/pose-intent-audit.test.ts`：
   - 抱臂：手在胸前、肘外张；
@@ -54,21 +62,21 @@
 - `golden.test.ts` 仅 `behavior.work-focus` 更新 1 条快照。
 - `pnpm check`、avatar 全量、`pnpm test` 全绿（见 v6.6 tasks）。
 
-## 4. 已知限制（本轮未修，记录在案）
+## 5. 已知限制（本轮未修，记录在案）
 
 1. 坐/跪/蹲类姿势（`sit-sill`、`sit-desk`、`sit-cross-legged`、`sit-floor`、`kneel`、`crouch`）需要 seat 锚点或 root 下沉；单独在预览菜单播放会悬空/高度不对。脚本 cue 与行为里有 root/seat 时正常。
 2. 动效内容菜单会把 91 个姿势全部列出（含手型、内部姿势、坐姿）；建议后续加 `preview` 白名单，只暴露自包含的预览姿势。
 3. `behavior.lifted` / `behavior.sleep` 的抬升与闭眼幅度偏克制，未判为异常；如需更明显可另开需求。
 
-## 5. 复现入口
+## 6. 复现入口
 
 - 桌宠页：`http://127.0.0.1:42337/pet?model=vrm%3Abuiltin%3Arankaluli`
 - 调试桥：`window.__vrmDebug.controller`、`window.__petDebug`
 - 单项复现：`controller.playPose(id, 3000)`；行为：`controller.playBehaviorNow(id)`
 - 重置：`setSleeping(false)` / `setFaceAway(false)` / `setSeat(null)` / `stopBehavior(undefined, true)` / `previewPose.clear()` / `skeleton.reset()`
 
-## 6. 结论
+## 7. 结论
 
-- 本轮确认并修复 3 个真实异常：抱臂、护头、撑桌悬空；同时补上「预览与动作共用意图表」这一系统性缺口。
+- 本轮确认并修复 4 个真实异常：抱臂、护头、撑桌悬空、伏案僵尸感；同时补上「预览与动作共用意图表」这一系统性缺口。
 - 其余 113 项在自动指标与视觉抽查中未发现新的反关节、穿模、手在身后或躯干过度弯折。
 - 坐/跪/蹲的独立预览高度问题属于 seat/root 组合问题，留待后续版本。

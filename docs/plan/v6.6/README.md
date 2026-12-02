@@ -8,7 +8,7 @@
   - M1 持物组件（手臂意图 + 手型 + 道具锚点 + 朝向）
   - M2 组合审计与躯干数据去重
   - M3 验收与文档
-- 状态：M0–M4 已完成；`pnpm test`（web 404 文件 1961 项）、`pnpm check`、`pnpm check:arms` 全绿；真机鞠躬前倾、杯托/花握/手机朝内已截图确认；M4 巡检修复抱臂、护头、撑桌悬空 3 项。发布 tag 待用户确认。
+- 状态：M0–M4 已完成；`pnpm test`（web 404 文件 1961 项）、`pnpm check`、`pnpm check:arms` 全绿；真机鞠躬前倾、杯托/花握/手机朝内已截图确认；M4 巡检修复抱臂、护头、撑桌悬空、伏案僵尸感 4 项。发布 tag 待用户确认。
 
 文档：[spec](./spec.md) / [tasks](./tasks.md) / [姿势巡检记录](./pose-audit.md)
 
