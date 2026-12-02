@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { PET_CHAT_WINDOW_HOST, parsePetChatHost } from './chat-window';
+import {
+  PET_CHAT_CLOSE_CHANNEL,
+  PET_CHAT_FOCUS_MAIN_CHANNEL,
+  PET_CHAT_MINIMIZE_CHANNEL,
+  PET_CHAT_OPEN_CHANNEL,
+} from './chat-window-ipc';
 
 describe('v6.4 M0：私聊窗 query 契约', () => {
   it('只识别精确的 pet-window', () => {
@@ -13,5 +19,16 @@ describe('v6.4 M0：私聊窗 query 契约', () => {
     expect(parsePetChatHost(null)).toBeNull();
     expect(parsePetChatHost(undefined)).toBeNull();
     expect(parsePetChatHost('')).toBeNull();
+  });
+
+  it('私聊窗 IPC 通道保持 pet-chat 前缀且互不重复', () => {
+    const channels = [
+      PET_CHAT_OPEN_CHANNEL,
+      PET_CHAT_CLOSE_CHANNEL,
+      PET_CHAT_MINIMIZE_CHANNEL,
+      PET_CHAT_FOCUS_MAIN_CHANNEL,
+    ];
+    expect(new Set(channels).size).toBe(channels.length);
+    for (const channel of channels) expect(channel.startsWith('pet-chat:')).toBe(true);
   });
 });

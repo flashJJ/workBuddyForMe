@@ -79,6 +79,17 @@ describe('PetManager', () => {
     });
   });
 
+  it('v6.4 M1：注入私聊窗打开器后「聊两句」走开窗并带 promptKey', async () => {
+    await manager.open('haru');
+    const opener = vi.fn(async () => true);
+    manager.setChatWindowOpener(opener);
+    manager.requestMenu();
+    menuActions!.requestChat('comfort');
+    expect(opener).toHaveBeenCalledWith('comfort');
+    expect(manager.isSender(pet!.wc)).toBe(true);
+    expect(manager.getBounds()).toEqual({ x: 321, y: 432, width: 260, height: 340 });
+  });
+
   it('换模型：同窗口通知渲染层热替换，回执后不重建、不广播开关', async () => {
     const broadcasts: unknown[] = [];
     (main.webContents.send as ReturnType<typeof vi.fn>).mockImplementation(
