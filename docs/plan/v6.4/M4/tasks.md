@@ -28,7 +28,7 @@
 - [x] `pnpm check:lines` / `check:structure` / `check:cycles`：通过
 - [x] 真机：`pet_perform({sceneId:'moment.bow'})` 回 `completed`，`skipped.kinds=[look,behavior]`
 - [x] 真机：字幕冒烟——同一条多分句回复气泡随播放逐段更新（首段 5.5s 出现，第二段 +2.6s 追加，speaking 期间变化）
-- [ ] 50 条逐轮 + 5 句批量抽样：留 M5 验收统一跑（需真实 TTS 时长采样）
+- [x] 50 条逐轮 + 5 句批量抽样：M5 已完成（50/50；批量 5/5，首末间隔 6085ms）
 
 ## 4. 完成定义
 

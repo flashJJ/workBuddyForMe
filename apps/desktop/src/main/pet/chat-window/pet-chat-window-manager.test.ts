@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({
@@ -139,8 +142,40 @@ describe('v6.4 M1：私聊窗管理器', () => {
     expect(onClosed).toHaveBeenCalledTimes(1);
   });
 
-  it('地址与选项工厂保持约定', () => {
-    expect(buildPetChatUrl({ url: 'http://127.0.0.1:42337/', token: 't' })).toBe(
+  it('M5：落盘归一化系统外扩，开关循环尺寸不漂移', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-pet-chat-'));
+    const inset = { dx: 0, dy: -8, dw: 6, dh: 8 };
+    const holder: { win: (PetChatWindowLike & { emit(event: string): void }) | null } = {
+      win: null,
+    };
+    const factory = vi.fn(
+      (options: { x?: number; y?: number; width?: number; height?: number }, _url: string) => {
+        const win = createFakeWindow();
+        const requested = {
+          x: Number(options.x ?? 0),
+          y: Number(options.y ?? 0),
+          width: Number(options.width ?? 0),
+          height: Number(options.height ?? 0),
+        };
+        vi.mocked(win.getBounds).mockImplementation(() => ({
+          x: requested.x + inset.dx,
+          y: requested.y + inset.dy,
+          width: requested.width + inset.dw,
+          height: requested.height + inset.dh,
+        }));
+        holder.win = win;
+        return win;
+      },
+    );
+    const { manager } = createManager({ userDataDir: dir, createWindow: factory });
+    await manager.open();
+    holder.win?.emit('ready-to-show');
+    manager.close();
+    const saved = JSON.parse(fs.readFileSync(path.join(dir, 'pet-chat-window.json'), 'utf8'));
+    expect(saved.bounds).toEqual({ x: 1476, y: 200, width: 420, height: 640 });
+  });
+
+  it('地址与选项工厂保持约定', () => {    expect(buildPetChatUrl({ url: 'http://127.0.0.1:42337/', token: 't' })).toBe(
       'http://127.0.0.1:42337/chat?pet=1&host=pet-window',
     );
     const options = buildPetChatWindowOptions(
