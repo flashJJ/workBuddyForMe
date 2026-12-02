@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "abyss-memory-workBuddyForMe": {
+      "url": "http://192.168.1.15:44787/mcp",
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_ABYSS_API_KEY",
+        "x-project-id": "workBuddyForMe"
+      }
+    }
+  }
+}

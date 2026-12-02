@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "AgentMemoryOnboarding",
+  "generatedAt": "2026-12-02T09:02:00.644Z",
+  "baseUrl": "http://192.168.1.15:44787",
+  "apiKey": "REPL***_KEY",
+  "projectId": "workBuddyForMe",
+  "agentId": "coding-agent",
+  "taskId": "",
+  "mcpServerName": "abyss-memory-workBuddyForMe",
+  "binding": {
+    "source": "project-workspace",
+    "projectHeader": "x-project-id",
+    "projectId": "workBuddyForMe"
+  },
+  "artifacts": [
+    "mcp.claude-code.json",
+    "mcp.cursor.json",
+    "mcp.codebuddy.json",
+    "mcp.windsurf.json",
+    "mcp.cline.json",
+    "mcp.json",
+    ".env.memory",
+    ".gitignore",
+    "prompt.md",
+    "quickstart.md"
+  ]
+}
