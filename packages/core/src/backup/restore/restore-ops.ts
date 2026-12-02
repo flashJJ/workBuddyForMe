@@ -81,6 +81,8 @@ interface ConvEntry {
     modelId?: string | null;
     /** v2.20：阶段计划（可选；非法/缺失按 null 跳过） */
     stagePlan?: unknown;
+    /** v6.3：会话类型；旧归档缺省 work */
+    kind?: 'work' | 'pet';
     createdAt: string;
     updatedAt: string;
   };
@@ -116,7 +118,7 @@ export function restoreConversations(
   const convExists = db.prepare(`SELECT 1 FROM conversations WHERE id = ?`);
   const modelExists = db.prepare(`SELECT 1 FROM models WHERE id = ?`);
   const insertConv = db.prepare(
-    `INSERT INTO conversations(id, assistant_id, title, last_message_at, model_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO conversations(id, assistant_id, title, last_message_at, model_id, kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertStagePlan = db.prepare(
     `INSERT OR IGNORE INTO conversation_stage_plans(conversation_id, plan_json, created_at, updated_at) VALUES (?, ?, ?, ?)`,
@@ -136,7 +138,16 @@ export function restoreConversations(
     if (!hasConv) {
       const modelId =
         typeof c.modelId === 'string' && modelExists.get(c.modelId) ? c.modelId : null;
-      insertConv.run(c.id, c.assistantId, c.title, c.lastMessageAt ?? null, modelId, c.createdAt, c.updatedAt);
+      insertConv.run(
+        c.id,
+        c.assistantId,
+        c.title,
+        c.lastMessageAt ?? null,
+        modelId,
+        c.kind === 'pet' ? 'pet' : 'work',
+        c.createdAt,
+        c.updatedAt,
+      );
       convImported++;
 
       // v2.20：非法/缺失阶段计划不阻断恢复；activeStep 不单独存储

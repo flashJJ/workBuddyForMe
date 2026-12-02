@@ -6,7 +6,7 @@
  */
 
 import type { Cue } from '../../script/cues';
-import type { PetPerformanceAction, PetPerformanceCommand } from '../performance';
+import type { PetPerformanceAction, PetPerformanceCommand } from '../performance/directives';
 import type { PetCapabilityManifest } from './schema';
 
 export const MISSING_CAPABILITY_KINDS = [
