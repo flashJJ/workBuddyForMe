@@ -10,6 +10,7 @@ import type { NotifyPayload, WbfmNotifyBridge } from '@wbfm/shared/notify';
 import { useProactiveChat, type ProactiveBubble } from './use-proactive-chat';
 import { useChatSession, type ChatSession } from './use-chat-session';
 import { useChatPetRelay } from '@/features/pet/bridge';
+import { usePetChatVoiceGate } from '../page/pet-chat/use-pet-chat-voice-gate';
 
 interface CompanionArgs {
   assistantId: string;
@@ -25,7 +26,12 @@ export interface VoiceCompanion {
   voiceSettings: ReturnType<typeof useVoiceSettings>['settings'];
   voiceModelStatus: ReturnType<typeof useVoiceSettings>['modelStatus'];
   ttsEnabled: boolean;
+  /** v6.5 M3：叠加窗口静音/失焦降级后的实际播报许可（事件脚本等复用） */
+  ttsGated: boolean;
   handleTtsToggle: (next: boolean) => void;
+  /** v6.5 M3：窗口级静音（随窗口状态 v2 记忆，不写全局设置） */
+  muted: boolean;
+  toggleMuted: () => void;
   session: ChatSession;
   playback: ReturnType<typeof useVoicePlayback>;
   handsfree: ReturnType<typeof useHandsfreeVoice>;
@@ -86,8 +92,15 @@ export function useChatVoiceCompanion({
 
   // v5.6：桌宠安静模式临时抑制自动朗读与主动搭话，不改变用户的 ttsEnabled 偏好
   const quiet = voiceSettings?.petQuietMode === true;
+  // v6.5 M3：窗口级静音与失焦降级（仅私聊独立窗启用；主窗只看 quiet）
+  const petGate = usePetChatVoiceGate({
+    enabled: voiceRole === 'pet-chat',
+    quiet,
+    onMuted: playback.cancel,
+  });
+  const voiceGate = petGate.gate;
   const ttsAllowedRef = React.useRef(false);
-  ttsAllowedRef.current = ttsEnabled && !quiet;
+  ttsAllowedRef.current = ttsEnabled && voiceGate.ttsAllowed;
   // 依赖只取稳定引用：owner 变化与用户开关都经 ref 读取，避免每帧重建 voiceBridge
   const voiceBridge = React.useMemo(
     () => ({
@@ -98,6 +111,8 @@ export function useChatVoiceCompanion({
       onAudio: (frame: VoiceAudioFrame) => {
         // v6.4 M2：非 owner 直接丢帧，避免双声与抢麦后残留
         if (!ownerRef.current) return;
+        // v6.5 M3：静音/安静期间丢弃在途音频帧（停播后不再冒出新声音）
+        if (!ttsAllowedRef.current) return;
         // v6.4 M4：字幕由播放队列的帧开始回调中继，这里只入队
         playback.enqueue(frame);
       },
@@ -178,6 +193,11 @@ export function useChatVoiceCompanion({
     disarmHandsfree();
   }, [outletIsOwner, cancelPlayback, disarmHandsfree]);
 
+  // v6.5 M3：安静/窗口静音生效时立即停播；恢复后不补播
+  React.useEffect(() => {
+    if (!voiceGate.ttsAllowed) cancelPlayback();
+  }, [voiceGate.ttsAllowed, cancelPlayback]);
+
   const proactive = useProactiveChat({
     assistantId,
     conversationId,
@@ -198,7 +218,8 @@ export function useChatVoiceCompanion({
     onCancelPlayback: voiceBridge.cancelPlayback,
     notifyEnabled: notifyEnabled && Boolean(notifyBridge),
     // M2：非 owner 不发起主动搭话（主窗默认 owner）
-    quiet: quiet || !outletIsOwner,
+    // v6.5 M3：quiet 收敛为门控结果（安静 > 窗口静音 > 失焦降级）
+    quiet: !voiceGate.proactiveAllowed || !outletIsOwner,
     notifyTitle: selfOverview?.profile.displayName ?? '她',
     onNotify: notify,
   });
@@ -218,7 +239,10 @@ export function useChatVoiceCompanion({
     voiceSettings,
     voiceModelStatus,
     ttsEnabled,
+    ttsGated: ttsEnabled && voiceGate.ttsAllowed,
     handleTtsToggle,
+    muted: petGate.muted,
+    toggleMuted: petGate.toggleMuted,
     session: claimedSession,
     playback,
     handsfree,

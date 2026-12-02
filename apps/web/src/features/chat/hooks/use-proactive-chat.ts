@@ -68,16 +68,12 @@ export function canProactiveSpeak(spokenAt: readonly number[], now: number): boo
 }
 
 /**
- * F8 主动说话：
- * - 仅 proactiveEnabled 且有视觉出口（形象栏/桌宠）时武装；
- * - 用户离散操作（按键/点击/滚动）与正常对话轮次重置空闲计时；
- * - 到阈值且全局空闲时发起一次 skip-history 轻量轮，单飞、不并发；
- * - 成功搭话后 20 分钟内不再开口，且任意 1 小时最多 2 次（失败重试不受限）；
- * - 轮次完成后冷却一个完整阈值周期；用户开始新对话立即中止主动轮。
+ * F8 主动说话：仅 proactiveEnabled 且有视觉出口时武装；用户离散操作与正常轮次重置计时；
+ * 到阈值且全局空闲时发起一次 skip-history 轻量轮（单飞）；成功搭话后 20 分钟冷却、
+ * 每小时最多 2 次；用户开始新对话立即中止主动轮。
  */
 export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatResult {
-  const { assistantId, conversationId, voiceSettings, ttsReady, hasVisualOutlet, hasChatModel } =
-    args;
+  const { assistantId, conversationId, voiceSettings, hasVisualOutlet, hasChatModel } = args;
   const [bubble, setBubble] = React.useState<ProactiveBubble | null>(null);
   const [active, setActive] = React.useState(false);
 
@@ -146,6 +142,9 @@ export function useProactiveChat(args: UseProactiveChatArgs): UseProactiveChatRe
     // speaking 的进入与结束都重新计空闲：说完后至少再等一个完整阈值
     lastActivityRef.current = Date.now();
   }, [args.speaking]);
+
+  // v6.5 M3：安静/窗口静音/失焦降级生效时中止在途主动轮（恢复后不补播）
+  React.useEffect(() => { if (args.quiet) abortActive(true); }, [args.quiet, abortActive]);
 
   // 卸载清理
   React.useEffect(() => () => controllerRef.current?.abort(), []);
