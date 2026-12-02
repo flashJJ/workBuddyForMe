@@ -15,6 +15,11 @@ interface CompanionArgs {
   conversationId: string | null;
   onConversationCreated: (id: string) => void;
   hasChatModel: boolean;
+  /**
+   * v6.4 M1：独立私聊窗先静音（TTS/ASR/主动搭话全部不启动），
+   * 避免与主窗双声抢麦；M2 VoiceOutletBroker 落地后由 owner 仲裁替代。
+   */
+  suppressVoice?: boolean;
 }
 
 export interface VoiceCompanion {
@@ -41,6 +46,7 @@ export function useChatVoiceCompanion({
   conversationId,
   onConversationCreated,
   hasChatModel,
+  suppressVoice = false,
 }: CompanionArgs): VoiceCompanion {
   const { settings: voiceSettings, modelStatus: voiceModelStatus, update: updateVoiceSettings } =
     useVoiceSettings();
@@ -78,27 +84,29 @@ export function useChatVoiceCompanion({
   const petRelayRef = React.useRef<(frame: VoiceAudioFrame) => void>(() => {});
   // v5.6：桌宠安静模式临时抑制自动朗读与主动搭话，不改变用户的 ttsEnabled 偏好
   const quiet = voiceSettings?.petQuietMode === true;
-  const effectiveTtsEnabled = ttsEnabled && !quiet;
+  const effectiveTtsEnabled = ttsEnabled && !quiet && !suppressVoice;
   // 依赖只取稳定的 useCallback 引用（playback 对象每渲染新建，不能整体进 deps，
   // 否则流式 delta 每帧重建 voiceBridge → session/handsfree 回调链全部失效重订阅）
   const voiceBridge = React.useMemo(
     () => ({
       ttsEnabled: effectiveTtsEnabled,
       onAudio: (frame: VoiceAudioFrame) => {
+        // v6.4 M1：私聊窗直接丢帧（服务端已不合成，这里兜底旧帧/竞态）
+        if (suppressVoice) return;
         playback.enqueue(frame);
         petRelayRef.current(frame);
       },
       cancelPlayback: playback.cancel,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveTtsEnabled, playback.enqueue, playback.cancel],
+    [effectiveTtsEnabled, suppressVoice, playback.enqueue, playback.cancel],
   );
 
   const session = useChatSession(assistantId, conversationId, onConversationCreated, voiceBridge);
 
   const handsfree = useHandsfreeVoice({
     asrReady: !!voiceModelStatus?.asrReady,
-    canArm: !!voiceSettings?.asrEnabled && voiceSettings.inputMode === 'vad',
+    canArm: !suppressVoice && !!voiceSettings?.asrEnabled && voiceSettings.inputMode === 'vad',
     sensitivity: voiceSettings?.vadSensitivity ?? 'balanced',
     silenceMs: voiceSettings?.vadSilenceMs ?? 600,
     playback,
@@ -110,9 +118,11 @@ export function useChatVoiceCompanion({
     assistantId,
     conversationId,
     voiceSettings,
-    ttsReady: !!voiceModelStatus?.ttsReady,
+    ttsReady: !suppressVoice && !!voiceModelStatus?.ttsReady,
     hasVisualOutlet:
-      (!!voiceSettings?.avatarEnabled || !!voiceSettings?.petEnabled) && !quiet,
+      !suppressVoice &&
+      (!!voiceSettings?.avatarEnabled || !!voiceSettings?.petEnabled) &&
+      !quiet,
     hasChatModel,
     // speaking 不放进 busy：主动轮的 TTS 自己也会进入 speaking，不能因此自我中断
     busy:
@@ -123,7 +133,8 @@ export function useChatVoiceCompanion({
     onAudio: voiceBridge.onAudio,
     onCancelPlayback: voiceBridge.cancelPlayback,
     notifyEnabled: notifyEnabled && Boolean(notifyBridge),
-    quiet,
+    // M1：私聊窗不发起主动搭话（主窗仍按原逻辑）
+    quiet: quiet || suppressVoice,
     notifyTitle: selfOverview?.profile.displayName ?? '她',
     onNotify: notify,
   });

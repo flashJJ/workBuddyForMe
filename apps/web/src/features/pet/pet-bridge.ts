@@ -1,6 +1,10 @@
 'use client';
 
-import type { WbfmPetBridge } from '@wbfm/shared/pet';
+import type {
+  PetChatPromptKey,
+  WbfmPetBridge,
+  WbfmPetChatWindowBridge,
+} from '@wbfm/shared/pet';
 
 /**
  * 桌宠桥访问与命中区纯函数（M4 伴身）。
@@ -23,6 +27,33 @@ export const PET_HIT = {
 export function getPetBridge(): WbfmPetBridge | null {
   if (typeof window === 'undefined') return null;
   return window.wbfm?.pet ?? null;
+}
+
+/** v6.4 M1：私聊独立窗桥；纯浏览器/SSR 为 null */
+export function getPetChatWindowBridge(): WbfmPetChatWindowBridge | null {
+  if (typeof window === 'undefined') return null;
+  return window.wbfm?.petChatWindow ?? null;
+}
+
+/**
+ * v6.4 M1：打开/聚焦私聊独立窗。
+ * - 有窗口桥：交给主进程（创建失败时主进程回退 `/chat?pet=1`）；
+ * - 只有桌宠桥（旧桌面端）：沿用 v6.3 主窗模式；
+ * - 纯浏览器：直接导航私聊模式。
+ */
+export function openPetChatWindow(promptKey?: PetChatPromptKey): void {
+  if (typeof window === 'undefined') return;
+  const chatWindow = window.wbfm?.petChatWindow;
+  if (chatWindow) {
+    void Promise.resolve(chatWindow.open(promptKey)).catch(() => {});
+    return;
+  }
+  const pet = window.wbfm?.pet;
+  if (pet) {
+    pet.focusMain('/chat?pet=1');
+    return;
+  }
+  window.location.assign('/chat?pet=1');
 }
 
 /**

@@ -27,6 +27,7 @@ import { RELATIONSHIP_LEVEL_MAX } from './constants/relationship';
 export {
   PET_CHAT_PROMPT_KEYS,
   PET_CHAT_REQUEST_CHANNEL,
+  PET_CHAT_TITLE,
   PET_QUICK_ACTIONS,
   isPetChatPromptKey,
   normalizeAvatarModelId,

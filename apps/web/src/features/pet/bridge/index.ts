@@ -2,8 +2,10 @@
 export {
   PET_HIT,
   getPetBridge,
+  getPetChatWindowBridge,
   isPetBodyPoint,
   isPetHitPoint,
+  openPetChatWindow,
   readPetModelId,
 } from '../pet-bridge';
 export { usePetBridge } from '../use-pet-bridge';

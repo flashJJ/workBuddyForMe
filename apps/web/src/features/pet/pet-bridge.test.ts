@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
-import { isPetBodyPoint, isPetHitPoint, readPetModelId } from './pet-bridge';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  isPetBodyPoint,
+  isPetHitPoint,
+  openPetChatWindow,
+  readPetModelId,
+} from './pet-bridge';
 
 describe('pet 命中盒纯函数（窗口 260×340）', () => {
   const W = 260;
@@ -46,5 +51,26 @@ describe('readPetModelId', () => {
   it('无 model 参数返回 null（注册表侧回落 haru）', () => {
     window.history.replaceState(null, '', '/pet');
     expect(readPetModelId()).toBeNull();
+  });
+});
+
+describe('v6.4 M1：openPetChatWindow', () => {
+  const holder = window as unknown as { wbfm?: unknown };
+  afterEach(() => {
+    delete holder.wbfm;
+  });
+
+  it('有私聊窗桥时交给主进程，并透传 promptKey', () => {
+    const open = vi.fn(async () => true);
+    holder.wbfm = { petChatWindow: { open } };
+    openPetChatWindow('greet');
+    expect(open).toHaveBeenCalledWith('greet');
+  });
+
+  it('旧桌面端只有 pet 桥时回退主窗 /chat?pet=1', () => {
+    const focusMain = vi.fn();
+    holder.wbfm = { pet: { focusMain } };
+    openPetChatWindow();
+    expect(focusMain).toHaveBeenCalledWith('/chat?pet=1');
   });
 });

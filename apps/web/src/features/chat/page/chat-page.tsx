@@ -14,7 +14,6 @@ import { ConversationShareDialog } from '../sidebar/conversation-share-dialog';
 import { ConversationSummaryDialog } from '../sidebar/conversation-summary-dialog';
 import { ConversationBudgetHost } from '../sidebar/conversation-budget-host';
 import { ConversationSidebar } from '../sidebar/conversation-sidebar';
-import { ChatHeader } from './chat-header';
 import { MessageList } from '../message/message-list';
 import { ChatComposerArea } from './setup/chat-composer-area';
 import { ToolConfirmHost } from '../overlay/tool-confirm';
@@ -36,18 +35,20 @@ import { ChatStageBar, useChatModelView } from '../stage';
 import { FirstTokenBudgetHost } from '../perf/first-token-budget-host';
 import { useFirstTokenBudget } from '../perf/use-first-token-budget';
 import { PetDirectorDialog } from '@/features/pet/director';
-import { usePetChatChrome, usePetChatDraftPrefill, usePetChatRoom, usePetChatSessionSwitch } from './pet-chat';
+import { ChatPageHeader, usePetChatChrome, usePetChatDraftPrefill, usePetChatRoom, usePetChatSessionSwitch } from './pet-chat';
 import { LazyChatAvatarRail } from './chat-avatar-rail-lazy';
 
 export function ChatPage({
   deepLinkConversationId = null,
   deepLinkMessageId = null,
   petMode = false,
+  petWindowHost = false,
 }: {
   deepLinkConversationId?: string | null;
   deepLinkMessageId?: string | null;
-  /** v6.3 M4：/chat?pet=1 私聊模式 */
+  /** v6.3 M4：/chat?pet=1 私聊模式；v6.4 M1 增加 host=pet-window 独立窗布局 */
   petMode?: boolean;
+  petWindowHost?: boolean;
 } = {}) {
   const { data: assistants, isLoading: assistantsLoading } = useAssistants();
   const { data: settings } = useSettings();
@@ -83,7 +84,7 @@ export function ChatPage({
   // v6.3 M4：工作面只拉 work；私聊单独走幂等房间接口
   const conversationsQuery = useConversations(assistantId || undefined, 'work');
   const petRoom = usePetChatRoom({ assistantId: petMode ? assistantId : '', enabled: petMode });
-  usePetChatChrome(petMode);
+  usePetChatChrome(petMode || petWindowHost);
   const currentAssistant = assistants?.find((item) => item.id === assistantId) ?? null;
   const currentConversation = petMode
     ? petRoom.conversation
@@ -102,6 +103,8 @@ export function ChatPage({
     conversationId,
     onConversationCreated: setConversationId,
     hasChatModel,
+    // v6.4 M1：私聊窗先静音（M2 broker 接管），避免与主窗双声抢麦
+    suppressVoice: petWindowHost,
   });
   const { session, voiceSettings, ttsEnabled, handleTtsToggle, handsfree, petOpen } = companion;
   const switchPetRoom = React.useCallback((id: string) => {
@@ -188,20 +191,15 @@ export function ChatPage({
       <ToolConfirmHost session={session} conversationId={conversationId} />
       <LocalSearchStartHost state={session.localSearchStart} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <ChatHeader
-          assistants={assistants ?? []}
-          assistantId={assistantId}
-          currentAssistant={currentAssistant}
-          currentConversation={currentConversation}
-          onAssistantChange={switchAssistant}
-          onShowSummary={() => setSummaryOpen(true)}
-          onShare={() => setShareOpen(true)}
-          onShowBudget={() => setBudgetOpen(true)}
-          onOpenDirector={() => setDirectorOpen(true)}
-          petMode={petMode}
+        <ChatPageHeader
+          petWindowHost={petWindowHost}
+          assistants={assistants ?? []} assistantId={assistantId}
+          currentAssistant={currentAssistant} currentConversation={currentConversation}
+          onAssistantChange={switchAssistant} onShowSummary={() => setSummaryOpen(true)}
+          onShare={() => setShareOpen(true)} onShowBudget={() => setBudgetOpen(true)}
+          onOpenDirector={() => setDirectorOpen(true)} petMode={petMode}
           onExitPetChat={() => window.location.assign('/chat')}
         />
-
         {/* v6.0：无模型但有历史（或深链）时保留消息区只读回看，输入区降级为配置条 */}
         {hasChatModel || session.messages.length > 0 || Boolean(deepLinkConversationId) ? (
           <>
@@ -286,7 +284,7 @@ export function ChatPage({
           <ChatSetupGuide />
         )}
       </div>
-      {voiceSettings?.avatarEnabled && hasChatModel && !petOpen && (
+      {voiceSettings?.avatarEnabled && hasChatModel && !petOpen && !petWindowHost && (
         <LazyChatAvatarRail
           modelId={voiceSettings.avatarModelId || 'haru'}
           expression={avatarExpression}

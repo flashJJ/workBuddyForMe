@@ -3,6 +3,7 @@ import type {
   PetCloseReason,
   PetOpenChange,
   WbfmPetBridge,
+  WbfmPetChatWindowBridge,
 } from '@wbfm/shared/pet';
 import type { WbfmStageBridge } from '@wbfm/shared/stage';
 import type { WbfmUpdaterBridge } from '@wbfm/shared/updater';
@@ -31,6 +32,11 @@ const PET_DIRECTIVE_RECEIPT_CHANNEL = 'pet:directive-receipt';
 const PET_DIRECTIVE_CANCEL_CHANNEL = 'pet:directive-cancel';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
+/** v6.4 M1：私聊独立窗四通道（与 packages/shared/src/pet/window/chat-window-ipc.ts 字面一致） */
+const PET_CHAT_OPEN_CHANNEL = 'pet-chat:open';
+const PET_CHAT_CLOSE_CHANNEL = 'pet-chat:close';
+const PET_CHAT_MINIMIZE_CHANNEL = 'pet-chat:minimize';
+const PET_CHAT_FOCUS_MAIN_CHANNEL = 'pet-chat:focus-main';
 
 function isPetChatPromptKey(value: unknown): value is (typeof PET_CHAT_PROMPT_KEYS)[number] {
   return typeof value === 'string' && (PET_CHAT_PROMPT_KEYS as readonly string[]).includes(value);
@@ -162,6 +168,18 @@ const pet: WbfmPetBridge = {
 };
 
 /**
+ * v6.4 M1 私聊独立窗桥：打开/关闭/最小化/回工作台。
+ * 无窗口控制权限以外的能力；promptKey 只预填草稿。
+ */
+const petChatWindow: WbfmPetChatWindowBridge = {
+  open: (promptKey) =>
+    ipcRenderer.invoke(PET_CHAT_OPEN_CHANNEL, promptKey) as Promise<boolean>,
+  close: () => ipcRenderer.invoke(PET_CHAT_CLOSE_CHANNEL) as Promise<void>,
+  minimize: () => ipcRenderer.send(PET_CHAT_MINIMIZE_CHANNEL),
+  focusMain: () => ipcRenderer.send(PET_CHAT_FOCUS_MAIN_CHANNEL),
+};
+
+/**
  * 舞台桥（v1.9）：主窗 open/isOpen/onOpenChange；舞台窗 close/capture。
  */
 const stage: WbfmStageBridge = {
@@ -234,6 +252,7 @@ contextBridge.exposeInMainWorld('wbfm', {
   commandPalette,
   shortcuts,
   pet,
+  petChatWindow,
   stage,
   notify,
   awareness,

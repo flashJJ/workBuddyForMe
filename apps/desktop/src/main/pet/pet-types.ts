@@ -48,6 +48,8 @@ export interface MainWindowLike {
   show(): void;
   hide(): void;
   focus(): void;
+  /** v6.4 M1：私聊窗级联关闭监听（真实 BrowserWindow 可用；测试可缺省） */
+  once?(event: 'closed', cb: () => void): unknown;
 }
 
 export interface PetManagerDeps {

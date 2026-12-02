@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import {
+  resolvePetChatWindowBounds,
+  type PetChatWindowState,
+  type PetChatWorkArea,
+} from './pet-chat-window-state';
+
+const PRIMARY: PetChatWorkArea = { x: 0, y: 0, width: 1920, height: 1040 };
+const TIER: PetChatWorkArea = { x: 1920, y: 0, width: 1280, height: 1024 };
+
+function saved(x: number, y: number, width = 420, height = 640): PetChatWindowState {
+  return { version: 1, bounds: { x, y, width, height }, maximized: false };
+}
+
+describe('v6.4 M1：私聊窗位置夹取', () => {
+  it('无历史状态时放到主工作区右侧居中', () => {
+    const bounds = resolvePetChatWindowBounds(null, [PRIMARY], null);
+    expect(bounds).toEqual({ width: 420, height: 640, x: 1920 - 420 - 24, y: 200 });
+  });
+
+  it('历史坐标仍可见时保持原位置', () => {
+    const bounds = resolvePetChatWindowBounds(saved(100, 120), [PRIMARY], null);
+    expect(bounds).toEqual({ x: 100, y: 120, width: 420, height: 640 });
+  });
+
+  it('历史坐标越界且无桌宠锚点时回到主工作区', () => {
+    const bounds = resolvePetChatWindowBounds(saved(5000, 3000), [PRIMARY], null);
+    expect(bounds.x).toBe(PRIMARY.width - 420 - 24);
+    expect(bounds.y).toBe(Math.round((PRIMARY.height - 640) / 2));
+  });
+
+  it('首次打开贴桌宠右侧；右越界翻到左侧', () => {
+    const anchor = { x: 1000, y: 400, width: 260, height: 340 };
+    const right = resolvePetChatWindowBounds(null, [PRIMARY], anchor);
+    expect(right.x).toBe(1000 + 260 + 12);
+    expect(right.y).toBe(400);
+
+    const edgeAnchor = { x: 1700, y: 400, width: 260, height: 340 };
+    const left = resolvePetChatWindowBounds(null, [PRIMARY], edgeAnchor);
+    expect(left.x).toBe(1700 - 420 - 12);
+  });
+
+  it('跨显示器：桌宠在副屏时私聊窗留在副屏', () => {
+    const anchor = { x: 2000, y: 200, width: 260, height: 340 };
+    const bounds = resolvePetChatWindowBounds(null, [PRIMARY, TIER], anchor);
+    expect(bounds.x).toBe(2000 + 260 + 12);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(TIER.x + TIER.width);
+  });
+
+  it('尺寸小于下限抬到 360×480，大于工作区夹到工作区', () => {
+    const small = resolvePetChatWindowBounds(saved(100, 100, 200, 300), [PRIMARY], null);
+    expect(small.width).toBe(360);
+    expect(small.height).toBe(480);
+
+    const huge = resolvePetChatWindowBounds(saved(0, 0, 4000, 3000), [PRIMARY], null);
+    expect(huge.width).toBe(PRIMARY.width);
+    expect(huge.height).toBe(PRIMARY.height);
+  });
+});
