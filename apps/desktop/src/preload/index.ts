@@ -4,6 +4,7 @@ import type {
   PetOpenChange,
   WbfmPetBridge,
   WbfmPetChatWindowBridge,
+  WbfmVoiceBridge,
 } from '@wbfm/shared/pet';
 import type { WbfmStageBridge } from '@wbfm/shared/stage';
 import type { WbfmUpdaterBridge } from '@wbfm/shared/updater';
@@ -37,6 +38,11 @@ const PET_CHAT_OPEN_CHANNEL = 'pet-chat:open';
 const PET_CHAT_CLOSE_CHANNEL = 'pet-chat:close';
 const PET_CHAT_MINIMIZE_CHANNEL = 'pet-chat:minimize';
 const PET_CHAT_FOCUS_MAIN_CHANNEL = 'pet-chat:focus-main';
+/** v6.4 M2：语音出口四通道（与 packages/shared/src/pet/window/voice-outlet.ts 字面一致） */
+const VOICE_CLAIM_CHANNEL = 'voice:claim';
+const VOICE_RELEASE_CHANNEL = 'voice:release';
+const VOICE_OWNER_CHANNEL = 'voice:owner';
+const VOICE_STATE_CHANNEL = 'voice:state';
 
 function isPetChatPromptKey(value: unknown): value is (typeof PET_CHAT_PROMPT_KEYS)[number] {
   return typeof value === 'string' && (PET_CHAT_PROMPT_KEYS as readonly string[]).includes(value);
@@ -180,6 +186,17 @@ const petChatWindow: WbfmPetChatWindowBridge = {
 };
 
 /**
+ * v6.4 M2 语音出口桥：claim/release/getState + owner 订阅。
+ * owner 身份由主进程按窗口实例判定，渲染层只消费结果。
+ */
+const voice: WbfmVoiceBridge = {
+  claim: (request) => ipcRenderer.invoke(VOICE_CLAIM_CHANNEL, request),
+  release: (request) => ipcRenderer.invoke(VOICE_RELEASE_CHANNEL, request) as Promise<void>,
+  getState: () => ipcRenderer.invoke(VOICE_STATE_CHANNEL),
+  onOwner: (cb) => subscribe(VOICE_OWNER_CHANNEL, (payload) => cb(payload as Parameters<typeof cb>[0])),
+};
+
+/**
  * 舞台桥（v1.9）：主窗 open/isOpen/onOpenChange；舞台窗 close/capture。
  */
 const stage: WbfmStageBridge = {
@@ -253,6 +270,7 @@ contextBridge.exposeInMainWorld('wbfm', {
   shortcuts,
   pet,
   petChatWindow,
+  voice,
   stage,
   notify,
   awareness,

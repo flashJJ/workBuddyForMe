@@ -9,6 +9,8 @@ import { z } from 'zod';
 export const VOICE_CLAIM_CHANNEL = 'voice:claim';
 export const VOICE_RELEASE_CHANNEL = 'voice:release';
 export const VOICE_OWNER_CHANNEL = 'voice:owner';
+/** v6.4 M2：读写当前 owner（挂载对齐，不抢占） */
+export const VOICE_STATE_CHANNEL = 'voice:state';
 
 export const VOICE_WINDOW_ROLES = ['main', 'pet-chat'] as const;
 export type VoiceWindowRole = (typeof VOICE_WINDOW_ROLES)[number];
@@ -52,12 +54,23 @@ export const voiceOwnerEventSchema = z
   .strict();
 export type VoiceOwnerEvent = z.infer<typeof voiceOwnerEventSchema>;
 
+/** 当前出口快照（voice:state 返回；不触发 owner 变更） */
+export const voiceOwnerSnapshotSchema = z
+  .object({
+    ownerId: z.enum(VOICE_WINDOW_ROLES),
+    epoch: z.number().int().nonnegative(),
+  })
+  .strict();
+export type VoiceOwnerSnapshot = z.infer<typeof voiceOwnerSnapshotSchema>;
+
 /** preload 暴露的 window.wbfm.voice（实现见 v6.4 M2） */
 export interface WbfmVoiceBridge {
   /** 请求成为语音出口；活跃操作总是授予，旧 owner 收到 revoked */
   claim(request: VoiceClaimRequest): Promise<VoiceClaimResult>;
   /** 主动释放；仅当前 owner 有效 */
   release(request: VoiceReleaseRequest): Promise<void>;
+  /** 当前 owner 快照（挂载对齐） */
+  getState(): Promise<VoiceOwnerSnapshot>;
   /** 订阅 owner 变更（granted/revoked/released） */
   onOwner(cb: (event: VoiceOwnerEvent) => void): () => void;
 }

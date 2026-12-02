@@ -28,6 +28,7 @@
 | `voice:claim` | renderer → main | `{ requestId: string; reason: 'send' \| 'asr' }` |
 | `voice:release` | renderer → main | `{ requestId: string }` |
 | `voice:owner` | main → all renderers | `{ ownerId: WindowRole; epoch: number; state: 'granted' \| 'revoked' \| 'released' }` |
+| `voice:state` | renderer → main（M2） | 返回 `{ ownerId: WindowRole; epoch: number }`，不改变 owner |
 
 ```ts
 type WindowRole = 'main' | 'pet-chat';
@@ -73,6 +74,8 @@ interface VoiceOutlet {
   release(): Promise<void>;
 }
 ```
+
+`window.wbfm.voice` 另含 `getState(): Promise<{ ownerId; epoch }>`，用于窗口挂载时对齐；该调用不抢占 owner。
 
 - `useVoicePlayback`/`AudioPlaybackQueue` 在非 owner 时丢弃带 `audio` 的帧；
 - 非 owner 仍可接收文本 delta 并落库，不因静音丢消息；

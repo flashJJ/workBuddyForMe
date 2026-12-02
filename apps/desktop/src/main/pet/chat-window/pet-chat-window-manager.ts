@@ -52,6 +52,8 @@ export interface PetChatWindowManagerDeps {
   getWorkAreas?: () => PetChatWorkArea[];
   /** 测试注入窗口工厂；默认 Electron BrowserWindow */
   createWindow?: (options: BrowserWindowConstructorOptions, url: string) => PetChatWindowLike;
+  /** 私聊窗关闭/崩溃后的清理（M2：释放语音出口） */
+  onClosed?: () => void;
 }
 
 /** 私聊窗地址：host 只是布局提示，身份由主进程窗口实例决定 */
@@ -175,6 +177,12 @@ export class PetChatWindowManager {
     return Boolean(this.win && !this.win.isDestroyed() && sender === this.win.webContents);
   }
 
+  /** v6.4 M2：当前私聊窗 webContents（语音出口判定）；未开返回 null */
+  getWebContents(): unknown | null {
+    const win = this.win;
+    return win && !win.isDestroyed() ? win.webContents : null;
+  }
+
   private createWindow(bounds: PetChatWindowBounds): PetChatWindowLike {
     const url = buildPetChatUrl(this.deps.boot);
     const factory = this.deps.createWindow ?? defaultCreateWindow(this.deps.isDev);
@@ -190,6 +198,7 @@ export class PetChatWindowManager {
       this.win = null;
       this.loaded = false;
       this.pendingPromptKey = null;
+      this.deps.onClosed?.();
     });
     win.on('moved', () => this.scheduleSave());
     win.on('resized', () => this.scheduleSave());
