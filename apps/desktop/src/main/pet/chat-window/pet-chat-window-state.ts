@@ -1,24 +1,19 @@
 /**
- * v6.4 M1：私聊窗位置/尺寸状态（userData JSON，不进数据库、不进备份）。
+ * v6.5 M2：私聊窗位置/尺寸/驻留状态（userData JSON，不进数据库、不进备份）。
  *
- * 只做纯计算与 best-effort 读写；窗口是否创建由 manager 决定。
+ * 解析与 v1 迁移由 shared 的 v2 parser 负责（契约见 packages/shared/src/pet/window）；
+ * 本模块只做 best-effort 文件读写与工作区夹取。
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  PET_CHAT_WINDOW_STATE_VERSION,
+  parsePetChatWindowState,
+  type PetChatWindowBounds,
+  type PetChatWindowState,
+} from '@wbfm/shared/pet';
 
-export interface PetChatWindowBounds {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface PetChatWindowState {
-  version: 1;
-  bounds: PetChatWindowBounds;
-  /** M1 恒 false，字段保留给后续最大化能力 */
-  maximized: boolean;
-}
+export type { PetChatWindowBounds, PetChatWindowState };
 
 /** 与主窗 window-state 的 DisplayWorkArea 同形，避免跨模块耦合 */
 export interface PetChatWorkArea {
@@ -28,6 +23,7 @@ export interface PetChatWorkArea {
   height: number;
 }
 
+export const PET_CHAT_WINDOW_FILE = 'pet-chat-window.json';
 export const PET_CHAT_WINDOW_DEFAULT_WIDTH = 420;
 export const PET_CHAT_WINDOW_DEFAULT_HEIGHT = 640;
 export const PET_CHAT_WINDOW_MIN_WIDTH = 360;
@@ -39,39 +35,28 @@ const EDGE_GAP = 12;
 const MIN_VISIBLE_PX = 80;
 const FALLBACK_AREA: PetChatWorkArea = { x: 0, y: 0, width: 1280, height: 800 };
 
-/** 读状态；文件缺失/损坏/版本不符返回 null，由调用方回落到默认位置 */
+/** 读状态；文件缺失/损坏/版本未知返回 null，由调用方回落到默认位置 */
 export function loadPetChatWindowState(userDataDir: string): PetChatWindowState | null {
   try {
-    const parsed = JSON.parse(
-      fs.readFileSync(path.join(userDataDir, 'pet-chat-window.json'), 'utf8'),
-    ) as Partial<PetChatWindowState> & { bounds?: Partial<PetChatWindowBounds> };
-    if (parsed.version !== 1 || !parsed.bounds) return null;
-    const { x, y, width, height } = parsed.bounds;
-    const numbers = [x, y, width, height];
-    if (!numbers.every((value) => typeof value === 'number' && Number.isFinite(value))) return null;
-    if ((width as number) <= 0 || (height as number) <= 0) return null;
-    return {
-      version: 1,
-      bounds: { x: x as number, y: y as number, width: width as number, height: height as number },
-      maximized: parsed.maximized === true,
-    };
+    const raw: unknown = JSON.parse(
+      fs.readFileSync(path.join(userDataDir, PET_CHAT_WINDOW_FILE), 'utf8'),
+    );
+    return parsePetChatWindowState(raw);
   } catch {
     return null;
   }
 }
 
-/** best-effort 写入；失败不影响开窗/退出 */
+/** best-effort 写入 v2；失败不影响开窗/退出 */
 export function savePetChatWindowState(
   userDataDir: string,
-  bounds: PetChatWindowBounds,
-  maximized = false,
+  state: PetChatWindowState,
 ): void {
   try {
     fs.mkdirSync(userDataDir, { recursive: true });
-    const state: PetChatWindowState = { version: 1, bounds, maximized };
     fs.writeFileSync(
-      path.join(userDataDir, 'pet-chat-window.json'),
-      JSON.stringify(state),
+      path.join(userDataDir, PET_CHAT_WINDOW_FILE),
+      JSON.stringify({ ...state, version: PET_CHAT_WINDOW_STATE_VERSION }),
       'utf8',
     );
   } catch {
@@ -110,6 +95,16 @@ export function resolvePetChatWindowBounds(
     return { width, height, x: clamp(x, area.x, area.x + area.width - width), y: clamp(anchor.y, area.y, area.y + area.height - height) };
   }
 
+  return defaultPetChatWindowBounds(areas);
+}
+
+/** 默认位置：主工作区右侧、垂直居中、默认尺寸（重置位置复用同一口径） */
+export function defaultPetChatWindowBounds(
+  displays: readonly PetChatWorkArea[],
+): PetChatWindowBounds {
+  const primary = displays.length > 0 ? displays[0]! : FALLBACK_AREA;
+  const width = clampDimension(undefined, PET_CHAT_WINDOW_DEFAULT_WIDTH, PET_CHAT_WINDOW_MIN_WIDTH, primary.width);
+  const height = clampDimension(undefined, PET_CHAT_WINDOW_DEFAULT_HEIGHT, PET_CHAT_WINDOW_MIN_HEIGHT, primary.height);
   return {
     width,
     height,
@@ -136,7 +131,8 @@ export function applyPetChatWindowDelta(
   };
 }
 
-/** 历史坐标是否与任一工作区有足够重叠（两轴都要） */function isVisible(bounds: PetChatWindowBounds, areas: readonly PetChatWorkArea[]): boolean {
+/** 历史坐标是否与任一工作区有足够重叠（两轴都要） */
+function isVisible(bounds: PetChatWindowBounds, areas: readonly PetChatWorkArea[]): boolean {
   return areas.some((area) => {
     const overlapX = Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x);
     const overlapY = Math.min(bounds.y + bounds.height, area.y + area.height) - Math.max(bounds.y, area.y);

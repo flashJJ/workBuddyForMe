@@ -11,6 +11,9 @@ import { createAppVoiceOutletBroker } from './voice-outlet/voice-outlet-bootstra
 import type { VoiceOutletBroker } from './voice-outlet/voice-outlet-broker';
 import { markPetFirstRunOpened, shouldOpenPetOnFirstRun } from './presence';
 
+/** v6.5 M2：启动恢复需要在主窗 ready 后拿到私聊窗管理器 */
+let appChatWindow: PetChatWindowManager | null = null;
+
 export function createAppPetManager(
   boot: WindowBootInfo | null,
   getMainWindow: () => BrowserWindow | null,
@@ -31,12 +34,20 @@ export function createAppPetManager(
     getPetManager: () => manager,
     onClosed: () => voiceBroker?.handleWindowClosed('pet-chat'),
   });
+  appChatWindow = chatWindow;
   voiceBroker = createAppVoiceOutletBroker({
     getMainWindow,
     getChatWindow: () => chatWindow,
   });
   manager.setVoiceOwnerGuard((sender) => voiceBroker?.isOwnerSender(sender) ?? false);
   return manager;
+}
+
+/** v6.5 M2：主窗建好后按上次退出状态恢复私聊窗；延迟避开启动画面，失败静默 */
+export function restoreAppPetChatWindow(): void {
+  const manager = appChatWindow;
+  if (!manager) return;
+  setTimeout(() => void manager.restoreOnLaunch(), 1200);
 }
 
 /** v5.6 M3：首次运行先开桌宠；失败不阻塞主窗 */

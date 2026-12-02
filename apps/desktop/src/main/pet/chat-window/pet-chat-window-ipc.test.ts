@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { PetChatWindowState } from '@wbfm/shared/pet';
 import { createFakeIpc } from '../pet-test-fixtures';
 import { registerPetChatWindowIpc } from './pet-chat-window-ipc';
+
+const STATE: PetChatWindowState = {
+  version: 2,
+  bounds: { x: 0, y: 0, width: 420, height: 640 },
+  pinned: false,
+  muted: false,
+  openOnLaunch: false,
+};
 
 function setup() {
   const kit = createFakeIpc();
@@ -12,6 +21,10 @@ function setup() {
     close: vi.fn(),
     minimize: vi.fn(),
     focusMain: vi.fn(),
+    getState: vi.fn(() => STATE),
+    setPinned: vi.fn((pinned: boolean) => ({ ...STATE, pinned })),
+    setMuted: vi.fn((muted: boolean) => ({ ...STATE, muted })),
+    resetPosition: vi.fn(() => STATE),
   };
   registerPetChatWindowIpc(kit.ipc, actions, {
     fromMain: (sender) => sender === mainWc,
@@ -55,5 +68,39 @@ describe('v6.4 M1：私聊窗 IPC 校验', () => {
     expect(actions.close).not.toHaveBeenCalled();
     void kit.invoke('pet-chat:close', chatWc);
     expect(actions.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('v6.5 M2：窗口状态 IPC', () => {
+  it('状态四通道仅私聊窗可调用，其他窗口返回 null', async () => {
+    const { kit, actions, chatWc, petWc, mainWc } = setup();
+    expect(await kit.invoke('pet-chat:get-state', petWc)).toBeNull();
+    expect(await kit.invoke('pet-chat:get-state', mainWc)).toBeNull();
+    expect(await kit.invoke('pet-chat:set-pinned', petWc, { pinned: true })).toBeNull();
+    expect(await kit.invoke('pet-chat:set-muted', petWc, { muted: true })).toBeNull();
+    expect(await kit.invoke('pet-chat:reset-position', petWc)).toBeNull();
+    expect(actions.getState).not.toHaveBeenCalled();
+    expect(actions.setPinned).not.toHaveBeenCalled();
+    expect(actions.setMuted).not.toHaveBeenCalled();
+    expect(actions.resetPosition).not.toHaveBeenCalled();
+
+    expect(await kit.invoke('pet-chat:get-state', chatWc)).toEqual(STATE);
+    expect(await kit.invoke('pet-chat:set-pinned', chatWc, { pinned: true })).toMatchObject({
+      pinned: true,
+    });
+    expect(await kit.invoke('pet-chat:set-muted', chatWc, { muted: true })).toMatchObject({
+      muted: true,
+    });
+    expect(await kit.invoke('pet-chat:reset-position', chatWc)).toEqual(STATE);
+  });
+
+  it('置顶/静音载荷严格校验，未知字段与非法类型拒绝', async () => {
+    const { kit, actions, chatWc } = setup();
+    expect(await kit.invoke('pet-chat:set-pinned', chatWc, { pinned: 'yes' })).toBeNull();
+    expect(await kit.invoke('pet-chat:set-pinned', chatWc, { pinned: true, extra: 1 })).toBeNull();
+    expect(await kit.invoke('pet-chat:set-muted', chatWc, {})).toBeNull();
+    expect(await kit.invoke('pet-chat:set-muted', chatWc, { muted: 1 })).toBeNull();
+    expect(actions.setPinned).not.toHaveBeenCalled();
+    expect(actions.setMuted).not.toHaveBeenCalled();
   });
 });

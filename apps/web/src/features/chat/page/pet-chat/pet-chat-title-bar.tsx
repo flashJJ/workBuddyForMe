@@ -8,9 +8,38 @@ import { PET_CHAT_TITLE, type WbfmPetChatWindowBridge } from '@wbfm/shared/pet';
  *
  * 整条为拖拽区（frameless），按钮区 no-drag 且保留键盘焦点与 aria-label；
  * 没有 preload 桥（普通浏览器）时不渲染，由调用方回落到常规 ChatHeader。
+ * v6.5 M2：置顶/重置位置按钮仅在桥提供对应方法时渲染（旧桌面端自动隐藏）。
  */
 export function PetChatTitleBar({ bridge }: { bridge: WbfmPetChatWindowBridge | null }) {
+  const [pinned, setPinned] = React.useState(false);
+
+  // 挂载后同步一次窗口状态；旧壳没有 getState 时保持默认（不置顶）
+  React.useEffect(() => {
+    if (!bridge?.getState) return;
+    let alive = true;
+    void bridge.getState().then(
+      (state) => {
+        if (alive) setPinned(state.pinned);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [bridge]);
+
   if (!bridge) return null;
+
+  const togglePin = async () => {
+    if (!bridge.setPinned) return;
+    try {
+      const state = await bridge.setPinned(!pinned);
+      setPinned(state.pinned);
+    } catch {
+      // 旧桌面端/IPC 失败：保持原状态，不弹错
+    }
+  };
+
   return (
     <header
       data-testid="pet-chat-title-bar"
@@ -22,6 +51,35 @@ export function PetChatTitleBar({ bridge }: { bridge: WbfmPetChatWindowBridge | 
         className="flex h-full items-stretch"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
+        {bridge.setPinned && bridge.getState ? (
+          <button
+            type="button"
+            aria-label="置顶"
+            aria-pressed={pinned}
+            title={pinned ? '取消置顶' : '置顶'}
+            data-testid="pet-chat-title-pin"
+            onClick={() => void togglePin()}
+            className={
+              pinned
+                ? 'px-2 text-xs text-foreground transition-colors hover:bg-muted bg-muted'
+                : 'px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+            }
+          >
+            置顶
+          </button>
+        ) : null}
+        {bridge.resetPosition ? (
+          <button
+            type="button"
+            aria-label="重置位置"
+            title="重置位置"
+            data-testid="pet-chat-title-reset"
+            onClick={() => void bridge.resetPosition?.()}
+            className="px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            重置
+          </button>
+        ) : null}
         <button
           type="button"
           aria-label="回到工作台"
