@@ -1,7 +1,7 @@
 # v6.4 M5 任务清单
 
 > 规格：[spec.md](./spec.md)；版本方案：[../README.md](../README.md)
-> 状态：🚧 进行中（2026-12-03；仅剩合并、推送与 tag）
+> 状态：✅ 已完成（2026-12-03，tag `v6.4.0` 已推 tencent / gitea）
 
 ## 1. 全量门禁
 
@@ -32,9 +32,9 @@
 
 ## 5. 发布
 
-- [ ] 合并 `plan/v6.4` → `main`（`--no-ff`）
-- [ ] 推送 tencent / gitea（main 与版本分支）
-- [ ] tag `v6.4.0`（需用户确认后执行）
+- [x] 合并 `plan/v6.4` → `main`（`--no-ff`）
+- [x] 推送 tencent / gitea（main 与版本分支）
+- [x] tag `v6.4.0`（经用户确认后创建并推送）
 
 ## 6. 完成定义
 
