@@ -44,6 +44,8 @@ export {
   directiveTimeoutMs,
 } from './pet/directive';
 export type { PetPerformanceReceipt, PetPerformanceRequest } from './schemas/pet/performance';
+/** v6.4 M0：语音出口、私聊窗 query 与跨窗广播契约（子域 barrel 直出，避免主 barrel 超行数） */
+export * from './pet/window';
 /** v6.3 M4：桌宠字幕优先级与舞台说明过滤 */
 export {
   isStageDirectionFragment,

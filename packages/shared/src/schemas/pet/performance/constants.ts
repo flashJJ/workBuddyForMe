@@ -30,6 +30,8 @@ export const PET_PERFORMANCE_MAX_SEQUENCE_ITEMS = 8;
 export const PET_PERFORMANCE_MAX_CALLS_PER_TURN = 3;
 /** 动作时长无法从指令推导时的保守估算（毫秒） */
 export const PET_PERFORMANCE_DEFAULT_MOTION_MS = 2_000;
+/** v6.4 M0：内联 scene beats 在 v6.4 不执行，回执 detail 用它区分「未支持」与「未知」 */
+export const PET_SCENE_INLINE_UNSUPPORTED_DETAIL = 'inline-scene-unsupported';
 
 export const PET_PERFORMANCE_STATUSES = ['completed', 'rejected', 'aborted'] as const;
 export type PetPerformanceStatus = (typeof PET_PERFORMANCE_STATUSES)[number];

@@ -114,6 +114,31 @@ describe('v6.3 M0：表演指令契约', () => {
       }).success,
     ).toBe(false);
   });
+
+  it('v6.4 M0：场戏跳过诊断 skipped 可选且严格', () => {
+    const base = { requestId: 'req-skip', startedAt: 10, finishedAt: 20, status: 'completed', ok: true };
+    expect(
+      petPerformanceReceiptSchema.safeParse({
+        ...base,
+        skipped: { kinds: ['look', 'sound'], actors: ['actor:feibi'] },
+      }).success,
+    ).toBe(true);
+    expect(
+      petPerformanceReceiptSchema.safeParse({ ...base, skipped: { kinds: [], actors: [] } }).success,
+    ).toBe(true);
+    expect(
+      petPerformanceReceiptSchema.safeParse({
+        ...base,
+        skipped: { kinds: ['look'], actors: [], extra: true },
+      }).success,
+    ).toBe(false);
+    expect(
+      petPerformanceReceiptSchema.safeParse({
+        ...base,
+        skipped: { kinds: Array.from({ length: 17 }, () => 'look'), actors: [] },
+      }).success,
+    ).toBe(false);
+  });
 });
 
 describe('v6.3 M0：表演预算', () => {
