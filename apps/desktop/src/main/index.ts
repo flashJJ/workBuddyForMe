@@ -31,7 +31,7 @@ import { startManagedServer, type ManagedServer } from './server-manager';
 import { captureWindowState, createMainWindow, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
 import { PetManager } from './pet/pet-manager';
-import { createAppPetManager, openFirstRunPet } from './pet/pet-bootstrap';
+import { createAppPetManager, openFirstRunPet, restoreAppPetChatWindow } from './pet/pet-bootstrap';
 import { StageManager } from './stage/stage-manager';
 import { createAppTray, type AppTray } from './tray/app-tray';
 import { installUpdater } from './updater-bootstrap';
@@ -150,6 +150,7 @@ async function start(): Promise<void> {
   await openFirstRunPet(petManager, app.getPath('userData'));
 
   await createWindow(boot);
+  restoreAppPetChatWindow(); // v6.5 M2：按上次退出状态恢复私聊窗（失败静默）
   // v1.7：系统通知兜底；v5.9 点击通知聚焦主窗
   registerNotifyIpc(ipcMain, undefined, { onClick: () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } } });
   // v2.11：外部代理工作目录选择（单通道）
@@ -243,9 +244,7 @@ async function createWindow(boot: WindowBootInfo | null = null): Promise<void> {
   mainWindow = createMainWindow(app.getPath('userData'), url, boot, {
     deferShow: bootSession?.enabled ?? false,
   });
-  mainWindow.on('closed', () => {
-    mainWindow = null;
-  });
+  mainWindow.on('closed', () => { mainWindow = null; });
   // M4 伴身：桌宠存活时关主窗仅隐藏（双击桌宠可唤回）；prepareQuit 后正常退出
   mainWindow.on('close', (event) => {
     petManager?.handleMainClose(event);

@@ -1,15 +1,18 @@
 /**
- * v6.4 M1：桌宠私聊独立窗管理器。
+ * v6.5 M2：桌宠私聊独立窗管理器。
  *
- * 只负责窗口生命周期（创建/复用/关闭/回退）与位置记忆；
- * 语音出口仲裁（M2）与跨窗消息同步（M3）不在这里。
+ * 负责窗口生命周期（创建/复用/关闭/回退）、拖动贴边、多屏位置记忆与启动恢复；
+ * 驻留状态（置顶/静音）与落盘在 residency，语音出口仲裁与跨窗消息同步不在这里。
  */
-import { BrowserWindow, screen, shell } from 'electron';
+import { screen } from 'electron';
 import type { BrowserWindowConstructorOptions } from 'electron';
-import { PET_CHAT_REQUEST_CHANNEL, PET_CHAT_WINDOW_HOST, isPetChatPromptKey, type PetChatPromptKey } from '@wbfm/shared/pet';
-import { DEV_SERVER_URL, resolvePreloadPath } from '../../config';
+import {
+  PET_CHAT_REQUEST_CHANNEL,
+  isPetChatPromptKey,
+  type PetChatPromptKey,
+  type PetChatWindowState,
+} from '@wbfm/shared/pet';
 import type { WindowBootInfo } from '../../window';
-import { loadWithDevRetry } from '../../wait-for-server';
 import type { MainWindowLike } from '../pet-types';
 import { focusMainWindow } from '../lifecycle/pet-lifecycle-helpers';
 import {
@@ -20,27 +23,17 @@ import {
   type PetChatWorkArea,
 } from './pet-chat-window-state';
 import { PetChatWindowGeometry } from './pet-chat-window-geometry';
+import { PetChatWindowResidency } from './pet-chat-window-residency';
+import { PetChatWindowSnapper } from './pet-chat-window-snap';
+import {
+  buildPetChatUrl,
+  buildPetChatWindowOptions,
+  defaultCreateWindow,
+  type PetChatWindowLike,
+} from './pet-chat-window-factory';
 
-interface PetChatWebContentsLike {
-  send(channel: string, payload?: unknown): void;
-  setWindowOpenHandler(handler: (details: { url: string }) => { action: 'deny' }): void;
-  on(event: 'did-finish-load', cb: () => void): unknown;
-}
-
-export interface PetChatWindowLike {
-  webContents: PetChatWebContentsLike;
-  isDestroyed(): boolean;
-  isMinimized(): boolean;
-  restore(): void;
-  show(): void;
-  focus(): void;
-  minimize(): void;
-  close(): void;
-  destroy(): void;
-  getBounds(): PetChatWindowBounds;
-  once(event: 'ready-to-show', cb: () => void): unknown;
-  on(event: 'closed' | 'moved' | 'resized', cb: () => void): unknown;
-}
+export { buildPetChatUrl, buildPetChatWindowOptions };
+export type { PetChatWindowLike };
 
 export interface PetChatWindowManagerDeps {
   userDataDir: string;
@@ -57,50 +50,6 @@ export interface PetChatWindowManagerDeps {
   onClosed?: () => void;
 }
 
-/** 私聊窗地址：host 只是布局提示，身份由主进程窗口实例决定 */
-export function buildPetChatUrl(boot: WindowBootInfo | null): string {
-  const base = (boot?.url ?? DEV_SERVER_URL).replace(/\/+$/, '');
-  return `${base}/chat?pet=1&host=${PET_CHAT_WINDOW_HOST}`;
-}
-
-/** 组装窗口选项（导出便于对安全开关做单测） */
-export function buildPetChatWindowOptions(
-  deps: Pick<PetChatWindowManagerDeps, 'boot'>,
-  bounds: PetChatWindowBounds,
-): BrowserWindowConstructorOptions {
-  const additionalArguments: string[] = [];
-  if (deps.boot?.token) {
-    additionalArguments.push(`--wbfm-token=${deps.boot.token}`);
-    additionalArguments.push(`--wbfm-base-url=${deps.boot.url}`);
-  }
-  return {
-    ...bounds,
-    minWidth: 360,
-    minHeight: 480,
-    show: false,
-    frame: false,
-    transparent: false,
-    roundedCorners: true,
-    resizable: true,
-    maximizable: false,
-    fullscreenable: false,
-    minimizable: true,
-    backgroundColor: '#0f1115',
-    title: '和她说',
-    alwaysOnTop: false,
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: resolvePreloadPath(),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-      spellcheck: false,
-      additionalArguments,
-    },
-  };
-}
-
 export class PetChatWindowManager {
   private win: PetChatWindowLike | null = null;
   private quitting = false;
@@ -111,8 +60,28 @@ export class PetChatWindowManager {
   private readonly geometry = new PetChatWindowGeometry();
   /** 主窗关闭级联监听只挂一次（manager 可能早于主窗创建） */
   private mainCloseHooked = false;
+  /** 窗口关闭时状态快照的坐标回退（最近一次创建/落盘值） */
+  private lastBounds: PetChatWindowBounds | null = null;
+  /** v6.5 M2 驻留状态与 v2 落盘 */
+  private readonly residency: PetChatWindowResidency;
+  /** v6.5 M2 拖动结束吸附调度 */
+  private readonly snapper: PetChatWindowSnapper;
 
-  constructor(private readonly deps: PetChatWindowManagerDeps) {}
+  constructor(private readonly deps: PetChatWindowManagerDeps) {
+    this.residency = new PetChatWindowResidency(deps.userDataDir, {
+      window: () => this.win,
+      bounds: () => this.currentBounds(),
+      applyBounds: (bounds) => this.applyBounds(bounds),
+      workAreas: () => this.workAreas(),
+    });
+    this.snapper = new PetChatWindowSnapper({
+      window: () => this.win,
+      bounds: () => this.currentBounds(),
+      workAreas: () => this.workAreas(),
+      apply: (bounds) => this.applyBounds(bounds),
+      persist: () => this.residency.persist(false),
+    });
+  }
 
   isOpen(): boolean {
     return Boolean(this.win && !this.win.isDestroyed());
@@ -127,8 +96,9 @@ export class PetChatWindowManager {
         this.deliver(promptKey);
         return true;
       }
+      const state = this.residency.load();
       const bounds = resolvePetChatWindowBounds(
-        loadPetChatWindowState(this.deps.userDataDir),
+        state,
         this.workAreas(),
         this.deps.getAnchorBounds?.() ?? null,
       );
@@ -136,6 +106,7 @@ export class PetChatWindowManager {
       this.win = win;
       this.loaded = false;
       this.pendingPromptKey = promptKey ?? null;
+      this.lastBounds = bounds;
       this.attach(win);
       return true;
     } catch (error) {
@@ -145,9 +116,9 @@ export class PetChatWindowManager {
     }
   }
 
-  /** 只关闭私聊窗：不退出应用、不关闭桌宠 */
+  /** 只关闭私聊窗：不退出应用、不关闭桌宠；关闭即表示下次不再自动恢复 */
   close(): void {
-    this.flushBounds();
+    this.residency.persist(false);
     const win = this.win;
     if (!win || win.isDestroyed()) return;
     win.close();
@@ -164,12 +135,11 @@ export class PetChatWindowManager {
     focusMainWindow(this.deps.getMainWindow(), path);
   }
 
-  /** 应用退出前：落盘并立即销毁，避免阻塞 before-quit */
+  /** 应用退出前：落盘（开着则标记启动恢复）并立即销毁，避免阻塞 before-quit */
   prepareQuit(): void {
     this.quitting = true;
-    this.flushBounds();
-    if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.saveTimer = null;
+    this.residency.persist(this.isOpen());
+    this.clearTimers();
     const win = this.win;
     this.win = null;
     if (win && !win.isDestroyed()) win.destroy();
@@ -186,10 +156,39 @@ export class PetChatWindowManager {
     return win && !win.isDestroyed() ? win.webContents : null;
   }
 
+  /** v6.5 M2：窗口状态快照（get-state） */
+  getState(): PetChatWindowState {
+    return this.residency.getState();
+  }
+
+  /** v6.5 M2：置顶开关（floating 层级，不与桌宠 screen-saver 抢） */
+  setPinned(pinned: boolean): PetChatWindowState {
+    return this.residency.setPinned(pinned);
+  }
+
+  /** v6.5 M2：窗口级静音只记忆；播报门控在 M3，不写全局设置 */
+  setMuted(muted: boolean): PetChatWindowState {
+    return this.residency.setMuted(muted);
+  }
+
+  /** v6.5 M2：重置到主工作区右侧居中（默认尺寸）并落盘 */
+  resetPosition(): PetChatWindowState {
+    return this.residency.resetPosition();
+  }
+
+  /** v6.5 M2：启动恢复——仅上次退出时窗口开着才打开；失败清标记、静默跳过 */
+  async restoreOnLaunch(): Promise<void> {
+    if (this.isOpen()) return;
+    const state = loadPetChatWindowState(this.deps.userDataDir);
+    if (!state?.openOnLaunch) return;
+    if (await this.open()) return;
+    savePetChatWindowState(this.deps.userDataDir, { ...state, openOnLaunch: false });
+  }
+
   private createWindow(bounds: PetChatWindowBounds): PetChatWindowLike {
     const url = buildPetChatUrl(this.deps.boot);
     const factory = this.deps.createWindow ?? defaultCreateWindow(this.deps.isDev);
-    const win = factory(buildPetChatWindowOptions(this.deps, bounds), url);
+    const win = factory(buildPetChatWindowOptions(this.deps, bounds, this.residency.isPinned), url);
     this.geometry.start(bounds, win);
     return win;
   }
@@ -206,10 +205,11 @@ export class PetChatWindowManager {
       this.loaded = false;
       this.pendingPromptKey = null;
       this.geometry.reset();
+      this.clearTimers();
       this.deps.onClosed?.();
     });
-    win.on('moved', () => this.handleGeometryChange(win));
-    win.on('resized', () => this.handleGeometryChange(win));
+    win.on('moved', () => this.handleMove(win));
+    win.on('resized', () => void this.handleGeometryChange(win));
     win.webContents.on('did-finish-load', () => {
       if (this.win !== win) return;
       this.loaded = true;
@@ -247,40 +247,50 @@ export class PetChatWindowManager {
     main.once('closed', () => this.close());
   }
 
-  /** 用户拖动/缩放：只把这次增量叠加到落盘值，系统外扩不进落盘 */
-  private handleGeometryChange(win: PetChatWindowLike): void {
-    if (this.geometry.handleChange(win)) this.scheduleSave();
+  /** 用户拖动：增量落盘 + 拖动结束后尝试贴边 */
+  private handleMove(win: PetChatWindowLike): void {
+    if (!this.handleGeometryChange(win)) return;
+    this.snapper.schedule();
+  }
+
+  /** 用户缩放：只增量落盘，不做贴边（贴边只判定拖动结束） */
+  private handleGeometryChange(win: PetChatWindowLike): boolean {
+    if (this.win !== win || this.quitting || !this.geometry.handleChange(win)) return false;
+    this.scheduleSave();
+    return true;
   }
 
   private scheduleSave(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
-      this.flushBounds();
+      this.residency.persist(false);
     }, 400);
   }
 
-  private flushBounds(): void {
+  /** 程序化改矩形：重置几何基准，避免系统外扩被当成用户增量写回 */
+  private applyBounds(bounds: PetChatWindowBounds): void {
+    this.lastBounds = bounds;
     const win = this.win;
     if (!win || win.isDestroyed()) return;
-    const { x, y, width, height } = this.geometry.current(win);
-    if (![x, y, width, height].every((value) => Number.isFinite(value))) return;
-    savePetChatWindowState(this.deps.userDataDir, { x, y, width, height });
+    this.snapper.markProgrammatic();
+    win.setBounds(bounds);
+    this.geometry.start(bounds, win);
   }
-}
 
-/** 默认工厂：真实 BrowserWindow + 外链交系统浏览器 */
-function defaultCreateWindow(isDev: boolean) {
-  return (options: BrowserWindowConstructorOptions, url: string): PetChatWindowLike => {
-    const win = new BrowserWindow(options);
-    win.webContents.setWindowOpenHandler(({ url: target }) => {
-      if (target.startsWith('http://') || target.startsWith('https://')) {
-        void shell.openExternal(target);
-      }
-      return { action: 'deny' };
-    });
-    if (isDev) loadWithDevRetry(win, url);
-    else void win.loadURL(url);
-    return win as unknown as PetChatWindowLike;
-  };
+  private currentBounds(): PetChatWindowBounds | null {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return this.lastBounds;
+    const bounds = this.geometry.current(win);
+    const finite = [bounds.x, bounds.y, bounds.width, bounds.height].every((value) =>
+      Number.isFinite(value),
+    );
+    return finite ? bounds : this.lastBounds;
+  }
+
+  private clearTimers(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.snapper.cancel();
+  }
 }

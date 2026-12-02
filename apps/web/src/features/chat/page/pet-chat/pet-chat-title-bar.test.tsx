@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { WbfmPetChatWindowBridge } from '@wbfm/shared/pet';
+import type { PetChatWindowState, WbfmPetChatWindowBridge } from '@wbfm/shared/pet';
 import { PetChatTitleBar } from './pet-chat-title-bar';
+
+const STATE: PetChatWindowState = {
+  version: 2,
+  bounds: { x: 0, y: 0, width: 420, height: 640 },
+  pinned: false,
+  muted: false,
+  openOnLaunch: false,
+};
 
 function bridge(): WbfmPetChatWindowBridge {
   return {
@@ -12,6 +20,16 @@ function bridge(): WbfmPetChatWindowBridge {
     close: vi.fn(async () => undefined),
     minimize: vi.fn(),
     focusMain: vi.fn(),
+  };
+}
+
+function bridgeV65(): WbfmPetChatWindowBridge {
+  return {
+    ...bridge(),
+    getState: vi.fn(async () => STATE),
+    setPinned: vi.fn(async (pinned: boolean) => ({ ...STATE, pinned })),
+    setMuted: vi.fn(async (muted: boolean) => ({ ...STATE, muted })),
+    resetPosition: vi.fn(async () => STATE),
   };
 }
 
@@ -34,5 +52,34 @@ describe('v6.4 M1：私聊窗标题栏', () => {
 
     await userEvent.click(screen.getByTestId('pet-chat-title-close'));
     expect(api.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('旧桌面端没有状态桥时隐藏置顶/重置按钮', () => {
+    render(<PetChatTitleBar bridge={bridge()} />);
+    expect(screen.queryByTestId('pet-chat-title-pin')).toBeNull();
+    expect(screen.queryByTestId('pet-chat-title-reset')).toBeNull();
+  });
+});
+
+describe('v6.5 M2：驻留按钮', () => {
+  it('挂载后同步已保存的置顶状态', async () => {
+    const api = bridgeV65();
+    vi.mocked(api.getState!).mockResolvedValue({ ...STATE, pinned: true });
+    render(<PetChatTitleBar bridge={api} />);
+    await waitFor(() => {
+      expect(screen.getByTestId('pet-chat-title-pin').getAttribute('aria-pressed')).toBe('true');
+    });
+  });
+
+  it('点置顶调用 setPinned 并采用返回状态；点重置调用 resetPosition', async () => {
+    const api = bridgeV65();
+    render(<PetChatTitleBar bridge={api} />);
+
+    await userEvent.click(screen.getByTestId('pet-chat-title-pin'));
+    expect(api.setPinned).toHaveBeenCalledWith(true);
+    expect(screen.getByTestId('pet-chat-title-pin').getAttribute('aria-pressed')).toBe('true');
+
+    await userEvent.click(screen.getByTestId('pet-chat-title-reset'));
+    expect(api.resetPosition).toHaveBeenCalledTimes(1);
   });
 });
