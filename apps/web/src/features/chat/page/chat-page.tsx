@@ -36,6 +36,7 @@ import { FirstTokenBudgetHost } from '../perf/first-token-budget-host';
 import { useFirstTokenBudget } from '../perf/use-first-token-budget';
 import { PetDirectorDialog } from '@/features/pet/director';
 import { ChatPageHeader, usePetChatChrome, usePetChatDraftPrefill, usePetChatRoom, usePetChatSessionSwitch } from './pet-chat';
+import { useChatBroadcastSync } from '../sync';
 import { LazyChatAvatarRail } from './chat-avatar-rail-lazy';
 
 export function ChatPage({
@@ -84,7 +85,7 @@ export function ChatPage({
   // v6.3 M4：工作面只拉 work；私聊单独走幂等房间接口
   const conversationsQuery = useConversations(assistantId || undefined, 'work');
   const petRoom = usePetChatRoom({ assistantId: petMode ? assistantId : '', enabled: petMode });
-  usePetChatChrome(petMode || petWindowHost);
+  usePetChatChrome(petWindowHost ? 'window' : petMode);
   const currentAssistant = assistants?.find((item) => item.id === assistantId) ?? null;
   const currentConversation = petMode
     ? petRoom.conversation
@@ -107,6 +108,7 @@ export function ChatPage({
     voiceRole: petWindowHost ? 'pet-chat' : 'main',
   });
   const { session, voiceSettings, ttsEnabled, handleTtsToggle, handsfree, petOpen } = companion;
+  const chatSync = useChatBroadcastSync({ conversationId, kind: petMode ? 'pet' : 'work', streaming: session.streaming, stop: session.stop }); // v6.4 M3 跨窗同步
   const switchPetRoom = React.useCallback((id: string) => {
     session.reset(); setTaskMode(false); setDraft(''); setConversationId(id);
   }, [session]);
@@ -253,7 +255,7 @@ export function ChatPage({
             )}
             <FirstTokenBudgetHost
               budget={firstTokenBudget}
-              onStop={session.stop}
+              onStop={chatSync.stop}
               onReduceContext={() => setBudgetOpen(true)}
             />
             <MemoryConfirmBar conversationId={conversationId} streaming={session.streaming} />
@@ -277,7 +279,7 @@ export function ChatPage({
               onSend={(content, attachmentIds) =>
                 taskMode ? void session.sendTask(content) : session.send(content, attachmentIds)
               }
-              onStop={session.stop}
+              onStop={chatSync.stop}
             />
           </>
         ) : (
