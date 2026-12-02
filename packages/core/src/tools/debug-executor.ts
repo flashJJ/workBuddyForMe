@@ -34,6 +34,9 @@ export async function debugExecuteTool(params: DebugExecuteParams): Promise<Tool
     };
   }
   const ctx = runtime.createDebugToolContext(signal);
-  const timeoutMs = resolved.source === 'builtin' ? TOOL_TIMEOUT_MS : DEBUG_MCP_TIMEOUT_MS;
+  const timeoutMs =
+    resolved.source === 'builtin'
+      ? (resolved.tool.timeoutMs ?? TOOL_TIMEOUT_MS)
+      : DEBUG_MCP_TIMEOUT_MS;
   return executeToolCall(resolved.tool, args, ctx, timeoutMs);
 }

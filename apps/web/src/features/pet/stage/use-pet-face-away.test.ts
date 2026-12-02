@@ -16,22 +16,22 @@ describe('usePetFaceAway（背对剧本）', () => {
 
   it('75s 无互动后转身背对，指针按下立即转回', () => {
     const { result } = renderHook(() => usePetFaceAway('idle'));
-    expect(result.current).toBe(false);
+    expect(result.current.away).toBe(false);
 
     act(() => {
       vi.advanceTimersByTime(PET_AWAY_AFTER_MS - TICK);
     });
-    expect(result.current).toBe(false);
+    expect(result.current.away).toBe(false);
 
     act(() => {
       vi.advanceTimersByTime(TICK);
     });
-    expect(result.current).toBe(true);
+    expect(result.current.away).toBe(true);
 
     act(() => {
       window.dispatchEvent(new Event('pointerdown'));
     });
-    expect(result.current).toBe(false);
+    expect(result.current.away).toBe(false);
   });
 
   it('说话开始会转回，并在结束后重新计时', () => {
@@ -42,16 +42,16 @@ describe('usePetFaceAway（背对剧本）', () => {
     act(() => {
       vi.advanceTimersByTime(PET_AWAY_AFTER_MS + TICK);
     });
-    expect(result.current).toBe(true);
+    expect(result.current.away).toBe(true);
 
     rerender({ voice: 'speaking' });
-    expect(result.current).toBe(false);
+    expect(result.current.away).toBe(false);
 
     rerender({ voice: 'idle' });
     act(() => {
       vi.advanceTimersByTime(PET_AWAY_AFTER_MS + TICK);
     });
-    expect(result.current).toBe(true);
+    expect(result.current.away).toBe(true);
   });
 
   it('持续指针活动不会背对', () => {
@@ -63,7 +63,7 @@ describe('usePetFaceAway（背对剧本）', () => {
       }
       vi.advanceTimersByTime(TICK);
     });
-    expect(result.current).toBe(false);
+    expect(result.current.away).toBe(false);
   });
 
   it('持续打字期间保持面向用户', () => {
@@ -71,6 +71,6 @@ describe('usePetFaceAway（背对剧本）', () => {
     act(() => {
       vi.advanceTimersByTime(PET_AWAY_AFTER_MS * 3);
     });
-    expect(result.current).toBe(false);
+    expect(result.current.away).toBe(false);
   });
 });

@@ -4,23 +4,33 @@
  * 运行动态错误（桌宠未开 / 通道不可用）转成 MCP isError 文本，避免客户端只看到
  * 传输层 -32603；参数错误仍抛 McpInvalidParamsError。
  */
+import type { PetCapabilityManifest } from '@wbfm/shared/schemas';
 import { ChannelUnavailableError } from '../../computer/channel-client';
 import type { PetChannelClient } from '../../pet/channel-client';
+import type { PetProgramStore } from '../../pet/program-service';
 import type { McpCallResult, McpServerContext } from './mcp-server-core';
 import { PET_MCP_TOOLS, createPetToolHandlers } from './pet-tools';
 
-export const PET_MCP_SERVER_INFO = { name: 'wbfm-pet', version: '5.7.0' } as const;
+export const PET_MCP_SERVER_INFO = { name: 'wbfm-pet', version: '6.3.0' } as const;
 
 export interface PetMcpContextDeps {
   client: PetChannelClient;
+  /** v6.3 M3：能力清单真源（web 注入；缺省时 pet_capabilities 返回不可用） */
+  capabilities?: () => PetCapabilityManifest;
+  /** v6.3 M3b：她的小节目（缺省时 programId 复用不可用） */
+  programs?: PetProgramStore;
 }
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : '桌宠控制失败';
 }
 
-export function createPetMcpContext({ client }: PetMcpContextDeps): McpServerContext {
-  const handlers = createPetToolHandlers(client);
+export function createPetMcpContext({
+  client,
+  capabilities,
+  programs,
+}: PetMcpContextDeps): McpServerContext {
+  const handlers = createPetToolHandlers(client, capabilities, programs);
   return {
     serverInfo: { ...PET_MCP_SERVER_INFO },
     async listTools() {

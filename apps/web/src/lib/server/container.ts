@@ -55,6 +55,7 @@ import { registerExitCleanup } from './container-exit';
 import { ensureServerScheduler } from './server-scheduler';
 import { closeBrowserSession } from './browser-session-close';
 import { createToolBreaker, createToolRuntime } from '@wbfm/core/tools';
+import { createPetPerformanceBridge } from '@/features/pet/capabilities'; import { createPetProgramService } from '@wbfm/core/pet';
 import { createWebCipher, type SecretCipher } from '@wbfm/core/secrets';
 import { createApprovalRegistry, createWorkSignalHub } from '@wbfm/core/work-signal';
 import { createRunCompletionService, createStagePlanService, createWorkPlanService } from '@wbfm/core/work-plan';
@@ -104,10 +105,9 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const taskGrants = createTaskGrantRegistry();
   const search = createSearchService({ db, cipher });
   const deps: ServiceDeps = { db, cipher, search, mcp, permissions, confirmations, approvals, skills, breakers, taskGrants };
-  const attachments = createAttachmentService(deps);
-  deps.artifacts = attachments;
-  const audit = createAuditService(db);
-  deps.audit = audit;
+  deps.pet = createPetPerformanceBridge({ programs: createPetProgramService({ db }) });
+  const attachments = createAttachmentService(deps); deps.artifacts = attachments;
+  const audit = createAuditService(db); deps.audit = audit;
   deps.closeBrowserSession = closeBrowserSession;
   const settingsService = createSettingsService(deps);
   // v5.2 M5：沙箱运行时（策略/健康/审计），供外部代理与状态 API 复用

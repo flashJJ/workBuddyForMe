@@ -1,0 +1,154 @@
+/**
+ * v6.3 M3：表演工具的 JSON Schema 与描述（MCP tools/list 与内部工具共用）。
+ *
+ * 与 `tool-inputs.ts` 的 zod 校验保持同源；这里只放模型可见的声明，
+ * 避免纯校验模块被长文案撑大。
+ */
+import { EXPRESSION_TAGS } from '../../emotion/expression';
+import {
+  CAMERA_PRESETS,
+  SCRIPT_PROP_ACTIONS,
+  SEQUENCE_INTERRUPT_POLICIES,
+} from '../../script/cues/contracts';
+import { STAGE_LIGHTING_PRESETS } from '../../script/show';
+import {
+  PET_PERFORMANCE_MAX_SEQUENCE_ITEMS,
+  PET_PERFORMANCE_MAX_SEQUENCE_MS,
+  PET_PERFORMANCE_SAY_MAX_CHARS,
+  PET_PERFORMANCE_SAY_MAX_DURATION_MS,
+  PET_PERFORMANCE_SAY_MIN_DURATION_MS,
+} from './constants';
+import type { PetPerformToolName } from './tool-inputs';
+
+const directiveSchema: Record<string, unknown> = {
+  type: 'object',
+  description:
+    '单步指令；字段随 kind 变化：say{text,durationMs?,expression?} / expression{tag,holdMs?,intensity?} / motion{id,loop?,fadeMs?} / pose{id,holdMs?} / prop{prop,action,hand?,slot?,position?} / move{to:{slot}|{x,z},facing?,durationMs?} / camera{preset,target?,durationMs?} / lighting{preset}',
+  additionalProperties: true,
+};
+
+export const PET_PERFORM_TOOL_INPUT_SCHEMAS: Record<
+  PetPerformToolName,
+  Record<string, unknown>
+> = {
+  pet_capabilities: {
+    type: 'object',
+    properties: {
+      kind: {
+        type: 'string',
+        enum: ['motions', 'poses', 'expressions', 'props', 'scenes', 'stage', 'say', 'programs'],
+      },
+      query: { type: 'string', maxLength: 80 },
+      limit: { type: 'integer', minimum: 1, maximum: 200 },
+      offset: { type: 'integer', minimum: 0, maximum: 1000 },
+    },
+    additionalProperties: false,
+  },
+  pet_say: {
+    type: 'object',
+    properties: {
+      text: { type: 'string', minLength: 1, maxLength: PET_PERFORMANCE_SAY_MAX_CHARS },
+      durationMs: {
+        type: 'integer',
+        minimum: PET_PERFORMANCE_SAY_MIN_DURATION_MS,
+        maximum: PET_PERFORMANCE_SAY_MAX_DURATION_MS,
+      },
+      expression: { type: 'string', enum: [...EXPRESSION_TAGS] },
+    },
+    required: ['text'],
+    additionalProperties: false,
+  },
+  pet_act: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['motion', 'pose', 'expression'] },
+      id: { type: 'string', minLength: 1, maxLength: 80 },
+      tag: { type: 'string', enum: [...EXPRESSION_TAGS] },
+      intensity: { type: 'number', minimum: 0, maximum: 1 },
+      holdMs: { type: 'integer', minimum: 0, maximum: PET_PERFORMANCE_MAX_SEQUENCE_MS },
+      loop: { type: 'boolean' },
+      fadeMs: { type: 'integer', minimum: 0, maximum: 2000 },
+    },
+    required: ['kind'],
+    additionalProperties: false,
+  },
+  pet_prop: {
+    type: 'object',
+    properties: {
+      prop: { type: 'string', minLength: 1, maxLength: 80 },
+      action: { type: 'string', enum: [...SCRIPT_PROP_ACTIONS] },
+      hand: { type: 'string', enum: ['left', 'right', 'both'] },
+      slot: { type: 'string', minLength: 1, maxLength: 80 },
+      position: {
+        type: 'object',
+        properties: { x: { type: 'number' }, z: { type: 'number' } },
+        required: ['x', 'z'],
+        additionalProperties: false,
+      },
+    },
+    required: ['prop', 'action'],
+    additionalProperties: false,
+  },
+  pet_stage: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['move', 'camera', 'lighting'] },
+      to: {
+        type: 'object',
+        description: 'move 目标：{slot} 或 {x,z}',
+        additionalProperties: true,
+      },
+      facing: {
+        description: 'move 朝向：camera 或 {angle}',
+      },
+      durationMs: { type: 'integer', minimum: 0, maximum: PET_PERFORMANCE_MAX_SEQUENCE_MS },
+      preset: {
+        type: 'string',
+        enum: [...CAMERA_PRESETS, ...STAGE_LIGHTING_PRESETS],
+      },
+      target: { type: 'string', maxLength: 80 },
+    },
+    required: ['action'],
+    additionalProperties: false,
+  },
+  pet_perform: {
+    type: 'object',
+    properties: {
+      programId: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 64,
+        description: '复用「她的小节目」；与 items 二选一',
+      },
+      items: {
+        type: 'array',
+        minItems: 1,
+        maxItems: PET_PERFORMANCE_MAX_SEQUENCE_ITEMS,
+        items: {
+          type: 'object',
+          properties: {
+            atMs: { type: 'integer', minimum: 0, maximum: PET_PERFORMANCE_MAX_SEQUENCE_MS },
+            directive: directiveSchema,
+          },
+          required: ['atMs', 'directive'],
+          additionalProperties: false,
+        },
+      },
+      totalMs: { type: 'integer', minimum: 0, maximum: PET_PERFORMANCE_MAX_SEQUENCE_MS },
+      interrupt: { type: 'string', enum: [...SEQUENCE_INTERRUPT_POLICIES] },
+    },
+    additionalProperties: false,
+  },
+};
+
+export const PET_PERFORM_TOOL_DESCRIPTIONS: Record<PetPerformToolName, string> = {
+  pet_capabilities:
+    '查询桌宠当前会什么：动作/姿势/表情/道具/场戏/机位灯光/台词/已有小节目与预算上限。编排前先查清单，避免猜 id。',
+  pet_say: '让桌宠显示一句气泡台词，可附表情；不触发 TTS。',
+  pet_act: '播放单步动作：motion（动作 id）/ pose（姿势 id）/ expression（表情标签）。',
+  pet_prop:
+    '操作道具：attach 拿起、place 放到桌面/槽位、use 使用、detach/put-away 收回、show/hide 场景件。',
+  pet_stage: '舞台单步：move 走位、camera 切机位、lighting 切灯光。',
+  pet_perform:
+    '按时间轴编排一段表演（≤8 步、≤30s）：items[{atMs, directive}]，directive 字段同 pet_act/pet_prop/pet_stage/pet_say；也可用 programId 复用「她的小节目」（与 items 二选一）。',
+};

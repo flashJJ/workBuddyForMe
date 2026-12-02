@@ -8,6 +8,11 @@ import type {
 } from '@wbfm/shared/types';
 import type { WebSearchInput, WebSearchResponse } from '@wbfm/shared/types';
 import type { CapabilityKind, WorkStepStatus } from '@wbfm/shared/schemas';
+import type {
+  PetCapabilityManifest,
+  PetPerformanceCommand,
+  PetPerformanceReceipt,
+} from '@wbfm/shared/schemas';
 import type { ToolDefinition } from '@wbfm/ai';
 import type { RetrievedChunk } from '../retrieval/retrieval-service';
 import type {
@@ -15,6 +20,7 @@ import type {
   CapabilityCatalogSearchItem,
   CapabilityInventoryItem,
 } from '../capabilities/catalog/types';
+import type { PetProgramStore } from '../pet/program-service';
 
 /** v4.11：回合级已抓取页面（分层抓取：fetch_webpage 写入，read_fetched 读取） */
 export interface CachedWebPage {
@@ -64,6 +70,32 @@ export interface MemoryWorkspaceToolBridge {
       | { kind: 'constraint'; content: string; subjectKey?: string; reason?: string }
       | { kind: 'pinned'; memoryId: string; pinned: boolean; reason?: string },
   ): { reviewId: string; expiresAt: string | null };
+}
+
+export type { PetProgramStore };
+
+/** v6.3 M3：桌宠表演桥（由 web 容器注入；未提供时宠物工具明确不可用） */
+export interface PetToolBridge {
+  capabilities(): PetCapabilityManifest;
+  perform(
+    command: PetPerformanceCommand,
+    signal?: AbortSignal,
+  ): Promise<PetPerformanceReceipt>;
+  /** v6.3 M3b：她的小节目（缺省时 programId 复用不可用） */
+  programs?: PetProgramStore;
+  /** v6.3 M3b：停止当前表演（导演台停止入口） */
+  stop?: () => Promise<void>;
+}
+
+/** 每轮表演配额：3 次调用、最多 1 段 sequence */
+export interface PetToolBudget {
+  calls: number;
+  sequences: number;
+}
+
+/** 运行时下发给工具的单轮会话（budget 随回合新建） */
+export interface PetToolSession extends PetToolBridge {
+  budget: PetToolBudget;
 }
 
 /** 工具执行时可使用的能力（由编排器按本轮对话注入） */
@@ -133,6 +165,8 @@ export interface ToolContext {
   };
   /** v5.3：当前助手工作区桥（未提供时 memory_* 工具明确返回不可用） */
   memoryWorkspace?: MemoryWorkspaceToolBridge;
+  /** v6.3 M3：桌宠表演桥与本轮配额（未提供时 pet_* 工具明确返回不可用） */
+  pet?: PetToolSession;
 }
 
 /** 工具结果携带的图片（如屏幕截图），由编排器落盘为附件并注入视觉消息 */
@@ -175,6 +209,8 @@ export interface Tool {
   permission?: PermissionLevel;
   /** v2.17：即使策略/模式允许也必须 HITL（能力安装等不可静默操作） */
   alwaysConfirm?: boolean;
+  /** v6.3：单次执行超时覆盖（缺省 15s；长序列表演需要更长） */
+  timeoutMs?: number;
   run(rawArgs: unknown, ctx: ToolContext): Promise<ToolResult>;
 }
 
