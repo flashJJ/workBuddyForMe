@@ -1,7 +1,9 @@
 import {
   CHIN_REST_RIGHT,
+  CROSSED_ARMS,
   EAT_BITE_RIGHT,
   EAT_HOLD,
+  GUARD_HEAD,
   HANG,
   YAWN_RIGHT,
   type ArmPair,
@@ -42,18 +44,7 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.988, -0.154, 0],
     },
   },
-  'pose.stance-arms-crossed': {
-    left: {
-      upper: [0.808, -0.589, -0.011],
-      lower: [-0.294, -0.939, 0.181],
-      palm: [-0.794, 0.603, -0.073],
-    },
-    right: {
-      upper: [-0.814, -0.581, 0],
-      lower: [0.288, -0.941, 0.177],
-      palm: [0.799, 0.596, -0.083],
-    },
-  },
+  'pose.stance-arms-crossed': CROSSED_ARMS,
   'pose.shy': {
     left: {
       upper: [0.163, -0.341, 0.926],
@@ -212,6 +203,8 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
   'pose.yawn': { left: HANG.left, right: YAWN_RIGHT },
   'pose.eat-hold': EAT_HOLD,
   'pose.eat-bite': { left: EAT_HOLD.left, right: EAT_BITE_RIGHT },
+  /** 护头：双手抬到头侧，避免欧拉在 VRM0 上把手臂转到胯部 */
+  'pose.react-guard-head': GUARD_HEAD,
   /** 右手挥手：大臂抬到肩侧、小臂竖起，三帧只摆小臂；左手垂臂 */
   'pose.wave-raised': {
     left: HANG.left,
