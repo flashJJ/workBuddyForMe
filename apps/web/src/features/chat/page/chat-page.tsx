@@ -109,9 +109,7 @@ export function ChatPage({
   });
   const { session, voiceSettings, ttsEnabled, handleTtsToggle, handsfree, petOpen } = companion;
   const chatSync = useChatBroadcastSync({ conversationId, kind: petMode ? 'pet' : 'work', streaming: session.streaming, stop: session.stop }); // v6.4 M3 跨窗同步
-  const switchPetRoom = React.useCallback((id: string) => {
-    session.reset(); setTaskMode(false); setDraft(''); setConversationId(id);
-  }, [session]);
+  const switchPetRoom = React.useCallback((id: string) => { session.reset(); setTaskMode(false); setDraft(''); setConversationId(id); }, [session]);
   usePetChatSessionSwitch({
     enabled: petMode,
     roomId: petRoom.conversation?.id ?? null,
@@ -129,7 +127,7 @@ export function ChatPage({
     settings,
     voiceSettings,
     hasChatModel,
-    ttsEnabled,
+    ttsEnabled: companion.ttsGated, // v6.5 M3：窗口静音/失焦降级后事件脚本不再申请 TTS
     ttsReady: Boolean(companion.voiceModelStatus?.ttsReady),
     convLocked: session.streaming || handsfree.voiceState !== 'idle',
     ttsSpeaking: companion.playback.speaking,
@@ -195,6 +193,7 @@ export function ChatPage({
       <div className="flex min-w-0 flex-1 flex-col">
         <ChatPageHeader
           petWindowHost={petWindowHost}
+          muted={companion.muted} onToggleMuted={companion.toggleMuted}
           assistants={assistants ?? []} assistantId={assistantId}
           currentAssistant={currentAssistant} currentConversation={currentConversation}
           onAssistantChange={switchAssistant} onShowSummary={() => setSummaryOpen(true)}

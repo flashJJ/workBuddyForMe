@@ -58,6 +58,25 @@ describe('v6.4 M1：私聊窗标题栏', () => {
     render(<PetChatTitleBar bridge={bridge()} />);
     expect(screen.queryByTestId('pet-chat-title-pin')).toBeNull();
     expect(screen.queryByTestId('pet-chat-title-reset')).toBeNull();
+    expect(screen.queryByTestId('pet-chat-title-mute')).toBeNull();
+  });
+
+  it('v6.5 M3：静音按钮反映状态并在点按时回调', async () => {
+    const api = bridgeV65();
+    const onToggleMuted = vi.fn();
+    const { rerender } = render(
+      <PetChatTitleBar bridge={api} muted={false} onToggleMuted={onToggleMuted} />,
+    );
+    const button = screen.getByTestId('pet-chat-title-mute');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.getAttribute('aria-label')).toBe('静音');
+
+    await userEvent.click(button);
+    expect(onToggleMuted).toHaveBeenCalledTimes(1);
+
+    rerender(<PetChatTitleBar bridge={api} muted onToggleMuted={onToggleMuted} />);
+    expect(screen.getByTestId('pet-chat-title-mute').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('pet-chat-title-mute').getAttribute('aria-label')).toBe('取消静音');
   });
 });
 

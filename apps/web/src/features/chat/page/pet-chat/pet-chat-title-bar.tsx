@@ -9,8 +9,17 @@ import { PET_CHAT_TITLE, type WbfmPetChatWindowBridge } from '@wbfm/shared/pet';
  * 整条为拖拽区（frameless），按钮区 no-drag 且保留键盘焦点与 aria-label；
  * 没有 preload 桥（普通浏览器）时不渲染，由调用方回落到常规 ChatHeader。
  * v6.5 M2：置顶/重置位置按钮仅在桥提供对应方法时渲染（旧桌面端自动隐藏）。
+ * v6.5 M3：静音按钮只影响本窗播报，状态由调用方（语音门控）持有。
  */
-export function PetChatTitleBar({ bridge }: { bridge: WbfmPetChatWindowBridge | null }) {
+export function PetChatTitleBar({
+  bridge,
+  muted = false,
+  onToggleMuted,
+}: {
+  bridge: WbfmPetChatWindowBridge | null;
+  muted?: boolean;
+  onToggleMuted?: () => void;
+}) {
   const [pinned, setPinned] = React.useState(false);
 
   // 挂载后同步一次窗口状态；旧壳没有 getState 时保持默认（不置顶）
@@ -51,6 +60,23 @@ export function PetChatTitleBar({ bridge }: { bridge: WbfmPetChatWindowBridge | 
         className="flex h-full items-stretch"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
+        {bridge.setMuted && bridge.getState && onToggleMuted ? (
+          <button
+            type="button"
+            aria-label={muted ? '取消静音' : '静音'}
+            aria-pressed={muted}
+            title={muted ? '取消静音' : '静音'}
+            data-testid="pet-chat-title-mute"
+            onClick={onToggleMuted}
+            className={
+              muted
+                ? 'px-2 text-xs text-foreground transition-colors hover:bg-muted bg-muted'
+                : 'px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
+            }
+          >
+            静音
+          </button>
+        ) : null}
         {bridge.setPinned && bridge.getState ? (
           <button
             type="button"
