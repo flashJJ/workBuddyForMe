@@ -5,6 +5,7 @@
 import { app, ipcMain, type BrowserWindow } from 'electron';
 import type { WindowBootInfo } from '../window';
 import { PetManager } from './pet-manager';
+import { createAppPetChatWindow } from './chat-window/pet-chat-window-bootstrap';
 import { markPetFirstRunOpened, shouldOpenPetOnFirstRun } from './presence';
 
 export function createAppPetManager(
@@ -17,6 +18,13 @@ export function createAppPetManager(
     getMainWindow,
   });
   manager.registerIpc(ipcMain);
+  // v6.4 M1：私聊独立窗与桌宠一起装配（主窗关闭级联由 manager 在首次开窗时挂接）
+  createAppPetChatWindow({
+    boot,
+    isDev: !app.isPackaged || process.env.WBFM_DEV === '1',
+    getMainWindow,
+    getPetManager: () => manager,
+  });
   return manager;
 }
 

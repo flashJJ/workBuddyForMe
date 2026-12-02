@@ -28,7 +28,7 @@ import {
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useSettings, useSettingsSync } from '@/lib/hooks/provider';
-import { getPetBridge } from './pet-bridge';
+import { getPetBridge, openPetChatWindow } from './pet-bridge';
 import { usePetSize } from './stage/settings/use-pet-size';
 import { ActionExecutor, TriggerBus } from '@/features/interaction';
 import { resolveInteraction } from '@wbfm/shared/schemas';
@@ -370,8 +370,8 @@ export function PetStage({
       </div>
       <PetFrameOverlay />
       <PetHitBody bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} />
-      {/* v6.3 M4：双击桌宠直接进私聊；工作深链仍由工作气泡自己承接 */}
-      <PetHitHead bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} focusPath="/chat?pet=1" />
+      {/* v6.4 M1：双击桌宠打开独立私聊窗；工作深链仍由工作气泡自己承接 */}
+      <PetHitHead bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} onActivate={() => openPetChatWindow()} />
       {!quiet && (
         <PetWorkBubble
           view={workView}

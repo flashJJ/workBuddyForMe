@@ -9,6 +9,7 @@ import {
   PET_DIRECTIVE_REQUEST_CHANNEL,
   PET_QUICK_ACTIONS,
   sanitizePetEvent,
+  type PetChatPromptKey,
   type PetCloseReason,
   type PetPerformanceEvent,
   type PetQuickAction,
@@ -67,6 +68,8 @@ export class PetManager {
   private readonly runtime: PetRuntime;
   /** v6.3 M1：表演指令中继（请求-响应 + 超时） */
   private readonly directives: PetDirectiveRelay;
+  /** v6.4 M1：私聊独立窗打开器（由 index.ts 注入；缺省保持 v6.3 主窗路径） */
+  private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
 
   constructor(private readonly deps: PetManagerDeps) {
     this.state = loadPetState(deps.userDataDir);
@@ -298,6 +301,22 @@ export class PetManager {
     focusMainWindow(this.deps.getMainWindow(), path);
   }
 
+  /** v6.4 M1：注入私聊窗打开器；未注入时「聊两句」仍走主窗预填草稿 */
+  setChatWindowOpener(opener: (key: PetChatPromptKey) => Promise<boolean>): void {
+    this.chatWindowOpener = opener;
+  }
+
+  /** v6.4 M1：sender 是否为当前桌宠窗（私聊窗 IPC 校验用） */
+  isSender(sender: unknown): boolean {
+    return Boolean(this.win && !this.win.isDestroyed() && sender === this.win.webContents);
+  }
+
+  /** v6.4 M1：桌宠窗口矩形（私聊窗首次打开的锚点）；未开返回 null */
+  getBounds(): { x: number; y: number; width: number; height: number } | null {
+    const win = this.win;
+    return win && !win.isDestroyed() ? win.getBounds() : null;
+  }
+
   /** 主窗中继的语音表现事件：净化后单窗转发；桌宠未开直接丢弃 */
   relayPerformance(raw: unknown): void {
     const win = this.win;
@@ -372,8 +391,13 @@ export class PetManager {
       toggleClickThrough: () => this.setClickThrough(!this.state.clickThrough),
       togglePresencePause: () => this.runtime.togglePresencePause(),
       quickAction: (action: PetQuickAction) => win.webContents.send(QUICK_ACTION_CHANNEL, action),
-      requestChat: (key) =>
-        requestPetChat(key, () => this.focusMain('/chat?pet=1'), () => this.deps.getMainWindow()),
+      requestChat: (key) => {
+        if (this.chatWindowOpener) {
+          void this.chatWindowOpener(key).catch(() => this.focusMain('/chat?pet=1'));
+          return;
+        }
+        requestPetChat(key, () => this.focusMain('/chat?pet=1'), () => this.deps.getMainWindow());
+      },
       hide: () => void this.close(),
     });
   }

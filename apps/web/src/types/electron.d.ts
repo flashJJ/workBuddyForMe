@@ -1,4 +1,4 @@
-import type { WbfmPetBridge, WbfmVoiceBridge } from '@wbfm/shared/pet';
+import type { WbfmPetBridge, WbfmPetChatWindowBridge, WbfmVoiceBridge } from '@wbfm/shared/pet';
 import type { WbfmStageBridge } from '@wbfm/shared/stage';
 import type { WbfmUpdaterBridge } from '@wbfm/shared/updater';
 import type { WbfmNotifyBridge } from '@wbfm/shared/notify';
@@ -28,6 +28,8 @@ declare global {
       shortcuts?: { onOpen: (cb: () => void) => () => void };
       /** 桌宠桥（M4 伴身；仅桌面端 preload 存在，纯浏览器访问为 undefined） */
       pet?: WbfmPetBridge;
+      /** v6.4 M1：私聊独立窗桥（打开/关闭/最小化/回工作台；仅桌面端） */
+      petChatWindow?: WbfmPetChatWindowBridge;
       /** v6.4：语音出口仲裁桥（实现见 v6.4 M2；仅桌面端存在） */
       voice?: WbfmVoiceBridge;
       /** v1.9 舞台窗桥（全屏舞台/截图/互斥） */
