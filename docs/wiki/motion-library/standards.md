@@ -59,6 +59,8 @@
 - **MUST** 新增/修改姿势时改 `packages/motion/src/poses/semantics/`，不要回到 web 的 `animation/arms/` 补坐标；该目录已删除。
 - **MUST NOT** 在带 `arms` 的姿势里写 `upperArm/lowerArm/hand` 欧拉兜底——`withArmSemantics` 会在导出时剥掉，写了也不生效。
 - **MUST** 保持 `@wbfm/motion` 无 three.js 依赖；求解器、`rigFrame`、资产锚点偏移不得上移。
+- **MUST** 新增 L1 姿势时决定是否进入 `PREVIEW_POSES`；需要 seat/root/道具才能站住的姿势不得进入，内部过渡帧也不得进入。
+- **MUST** 判断轨道是否覆盖某个骨骼组时用 `maskIncludes(mask, 'leftArm')`；`isBoneInMask` 只接受单骨骼名，传组名会恒为 false。
 
 ## 3. MUST NOT（禁止）
 

@@ -378,6 +378,14 @@
 - 修复：`ArmIntent/ArmPair`、`POSE_ARM_INTENTS`、`PROP_GRIPS` 全部搬入 `packages/motion/src/poses/semantics/`；`PoseDefinition.arms` + `withArmSemantics` 让 `POSES` 自带手臂语义并剥掉手臂欧拉；web 三条路径统一读 `pose.arms ?? POSE_ARM_INTENTS[id]`。
 - 规则：**纯数据语义（意图、grip、姿势注册）只放 motion；three.js 求解器、`rigFrame`、资产锚点偏移留 web。** 发现姿势不对时，先改 `poses/semantics/`，不要在 web 或执行器里补坐标；带 `arms` 的姿势写手臂欧拉不会生效（导出时被剥离）。回归：`packages/motion/src/poses/semantics/semantics.test.ts`。
 
+## 52. 行为里的手臂又变成 T-pose：mask 组名传给了单骨骼判断（v6.7）
+
+- 现象：`behavior.work-focus` 换成 `motion.work-cycle` 后，躯干姿势正常，双臂却横向张开成 T-pose；直接预览同一姿势却是对的。
+- 根因：Composer 的 `armsAllowed` 用 `isBoneInMask(track.mask, 'leftArm')` 判断，但 `isBoneInMask` 只接受**单骨骼名**，`'leftArm'` 是**骨骼组名**，查表永远失败；带 mask 的轨道因此从不调用 armSolver。预览路径不走 Composer，所以看不出来。
+- 修复：组判断改用 `maskIncludes(track.mask, 'leftArm')`；补 Composer 单测「mask 命中手臂组才调用 armSolver」。
+- 规则：mask 的 `include` 存的是组名，判断轨道是否覆盖某区域必须用 `maskIncludes`；`isBoneInMask` 只用于遍历到具体骨骼后的过滤。回归：`composer.test.ts`。
+
+
 
 
 

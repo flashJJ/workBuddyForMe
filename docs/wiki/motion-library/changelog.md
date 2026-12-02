@@ -2,6 +2,16 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.7 有据可依（开发中）
+
+- 参考：新增 `docs/plan/v6.7/reference-sources.md`，记录 VRMA / BOOTH / MoCap / CC0 数据集来源与许可；本版只作视觉参考，不引入外部资产。
+- 桌边动作：新增 8 个可直接预览的 L1（打字 / 看纸 / 捏页 / 托腮 / 够桌角 / 看屏幕 / 离桌 / 拿杯）与 4 个内部帧（打字轻点 / 喝 / 重心左 / 重心右）；新增 `type` 手型与 `handShapeBones`。
+- 动作：`motion.desk-type-loop`、`motion.page-turn`、`motion.desk-sip`、`motion.desk-shift`，以及 26s 的 `motion.work-cycle`（打字 → 看屏幕 → 看纸 → 思考）。
+- 行为：`behavior.work-focus` 的 loop 改为阶段循环，enter 落到 `pose.desk-type`；golden 只更新该行为。
+- 预览：`PREVIEW_POSES` 白名单（36 项）+ 菜单「显示全部（含内部）」开关，坐姿/内部帧默认隐藏。
+- 修复：Composer 的 mask 判断改用 `maskIncludes`，修复行为轨道路径手臂不求解导致 T-pose 的问题；补单测。
+- 验证：motion 11 项、avatar 116 文件 684 项；真机桌边姿势与工作态 4 个阶段采样正常，停止后回待机。
+
 ## 2026-12-03 v6.6 姿态归位与持物组件化
 
 - 坐标系：`Skeleton.rigFrame` + `applyPose` 对躯干链按模型版本归一 x/z；VRM0 鞠躬/哈欠/拥抱/干饭/伏案方向修正，手臂/手/手指不参与。
