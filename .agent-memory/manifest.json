@@ -23,6 +23,9 @@
     ".env.memory",
     ".gitignore",
     "prompt.md",
-    "quickstart.md"
-  ]
+    "quickstart.md",
+    "mcp.shared.json"
+  ],
+  "sharedMcpServerName": "abyss-memory",
+  "projectIdRequiredInToolCall": true
 }
