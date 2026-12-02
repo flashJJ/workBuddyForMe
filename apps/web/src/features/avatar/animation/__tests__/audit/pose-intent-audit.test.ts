@@ -73,7 +73,7 @@ describe('姿势意图直出（v6.6）', () => {
     expect(Math.abs(left.x - right.x)).toBeGreaterThan(0.15);
   });
 
-  it('撑桌：双脚仍在髋部以下，不悬空', () => {
+  it('撑桌：双脚仍在髋部以下，双手收窄不铺开', () => {
     const { runtime, pose } = makeRuntime();
     runtime.applyPose('pose.stance-neutral', 1, 0, false);
     const baseline = Math.min(pose('leftFoot').y, pose('rightFoot').y);
@@ -82,5 +82,8 @@ describe('姿势意图直出（v6.6）', () => {
     const feet = Math.max(pose('leftFoot').y, pose('rightFoot').y);
     expect(feet).toBeLessThan(hips.y);
     expect(Math.abs(feet - baseline)).toBeLessThan(0.12);
+    // v6.6：双手收窄到键盘宽度，避免从正面看像僵尸铺开手臂
+    const hands = Math.abs(pose('leftHand').x - pose('rightHand').x);
+    expect(hands).toBeLessThan(0.35);
   });
 });
