@@ -70,13 +70,21 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
   it('按 manifest 加载并挂到 rightHand raw bone', async () => {
     const { vrm, hand, stage } = makeVrm();
     const { loader, created } = stubLoader();
-    const layer = new VrmPropLayer(vrm, stage, undefined, loader);
+    const prepared: Array<[string, string]> = [];
+    const layer = new VrmPropLayer(
+      vrm,
+      stage,
+      (pose, holdHand) => prepared.push([pose, holdHand]),
+      loader,
+    );
 
     await expect(layer.attach('teacup')).resolves.toBe(true);
     await expect(layer.attach('teacup')).resolves.toBe(true); // 幂等
     expect(created).toHaveLength(1);
     expect(hand.children).toContain(created[0]);
-    expect(layer.hold).toEqual({ hand: 'right', pose: 'pose.prop-hold' });
+    expect(layer.hold).toEqual({ hand: 'right', pose: 'pose.hold-cup' });
+    // v6.6：挂载前必须摆该道具自己的 grip，而不是固定端杯姿势
+    expect(prepared).toEqual([['pose.hold-cup', 'right']]);
     expect(layer.debug.ids).toEqual(['teacup']);
   });
 
@@ -87,7 +95,7 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     const layer = new VrmPropLayer(vrm, stage, undefined, { load: () => gate.promise });
 
     const pending = layer.attach('teacup');
-    expect(layer.hold).toEqual({ hand: 'right', pose: 'pose.prop-hold' });
+    expect(layer.hold).toEqual({ hand: 'right', pose: 'pose.hold-cup' });
     expect(layer.debug.pending).toEqual(['teacup']);
 
     gate.resolve(object);
@@ -168,15 +176,20 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     await layer.attach('teacup');
     const base = cup.quaternion.clone();
     layer.update(2400);
+    expect(cup.quaternion.angleTo(base)).toBeCloseTo(0, 6);
+    expect(layer.use('teacup')).toBe(true);
+    layer.update(2400);
     expect(cup.quaternion.angleTo(base)).toBeGreaterThan(0.3);
     expect(hand.children).toContain(cup);
-
     const book = new THREE.Group();
     const cover = new THREE.Object3D();
     cover.name = 'book-cover';
     book.add(cover);
     const flipLayer = new VrmPropLayer(vrm, stage, undefined, { load: async () => book });
     await flipLayer.attach('book');
+    flipLayer.update(1680);
+    expect(cover.rotation.y).toBe(0);
+    expect(flipLayer.use('book')).toBe(true);
     flipLayer.update(1680);
     expect(cover.rotation.y).toBeLessThan(-0.5);
   });

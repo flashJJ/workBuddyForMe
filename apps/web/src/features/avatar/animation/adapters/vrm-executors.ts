@@ -1,23 +1,34 @@
 import * as THREE from 'three';
 import { aimBone } from '../../performance/arm-relax';
 import type { NormalizedBoneRef } from '../../pose/bones';
-import { FINGER_SEGMENTS, HAND_RIGHT_CUP_HOLD, HAND_SHAPES, type FingerName } from '@wbfm/motion/poses';
-import type { PoseDefinition } from '../contracts';
+import {
+  ARM_INTENTS,
+  BOW as BOW_POSE,
+  CHIN_REST,
+  EAT_HOLD,
+  HANDS_ON_HIPS as HANDS_ON_HIPS_POSE,
+  HUG as HUG_POSE,
+  PROP_GRIPS,
+  REACT_FLINCH,
+  REACT_NUZZLE,
+  SCOLD_HUFF as SCOLD_HUFF_POSE,
+  YAWN,
+  FINGER_SEGMENTS,
+  HAND_POSES,
+  HAND_SHAPES,
+  gripPoseForHand,
+  type ArmVec,
+  type FingerName,
+  type PropGripSpec,
+} from '@wbfm/motion/poses';
+import type { BoneMask, PoseDefinition } from '../contracts';
 import { applyPose } from '../pose';
 import { aimEatCycle, aimStretchCycle } from './vrm-arm-cycles';
 import { aimLeanDesk, aimLiftStruggle } from './vrm-gesture-arms';
-import {
-  BOW,
-  CHIN_REST_RIGHT,
-  HANDS_ON_HIPS,
-  HANG, HUG,
-  LIFT_ARM,
-  PROP_HOLD_RIGHT, SCOLD_HUFF,
-  YAWN_RIGHT,
-  type ArmVec,
-} from '../arms/intents';
 import { lerpIntent, solveArm, solveArmPair, solveHang, solveHangSide, solveArmTargets } from '../arms/solver';
 import type { Skeleton } from '../skeleton';
+
+const { BOW, CHIN_REST_RIGHT, HANDS_ON_HIPS, HANG, HUG, LIFT_ARM, SCOLD_HUFF, YAWN_RIGHT } = ARM_INTENTS;
 
 /**
  * 姿势执行器：局部欧拉无法表达的姿势（世界空间朝向求解）。
@@ -62,59 +73,14 @@ const LIFT_LEGS: readonly Limb[] = [
  * 从垂臂意图插值到拥抱意图（含掌心），避免欧拉插值经过「手臂水平」的中间态。
  */
 
-/** 反应的上身部分（执行器分支不走欧拉，这里单独应用脊柱/头） */
-const FLINCH_TORSO: PoseDefinition = {
-  id: 'pose.react-flinch.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: 0.14 }, neck: { x: 0.08 }, head: { x: 0.1 } },
-};
-/** 伸懒腰躯干：微微后仰、抬头 */
+/** v6.6：躯干只取 L1 姿势的脊柱/头，避免与姿势数据两份拷贝漂移 */
+const TORSO_MASK: BoneMask = { include: ['spine', 'head'] };
+/** 伸懒腰躯干：微微后仰、抬头（L1 的 stretch-cycle 只登记 id，这里补躯干） */
 const STRETCH_TORSO: PoseDefinition = {
   id: 'pose.stretch.torso',
-  mask: { include: ['spine', 'head'] },
+  mask: TORSO_MASK,
   bones: { spine: { x: -0.12 }, neck: { x: -0.06 }, head: { x: -0.12 } },
 };
-/** 干饭躯干：略低头看碗 */
-const EAT_TORSO: PoseDefinition = {
-  id: 'pose.eat.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: 0.06 }, neck: { x: 0.04 }, head: { x: 0.08 } },
-};
-
-/** P5.5 手势躯干：大臂保持自然下垂附近，主要方向变化交给小臂 */
-const BOW_TORSO: PoseDefinition = {
-  id: 'pose.bow.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: 0.36 }, neck: { x: 0.28 }, head: { x: 0.18 } },
-};
-const HIPS_TORSO: PoseDefinition = {
-  id: 'pose.hands-on-hips.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: -0.02 }, neck: { x: -0.03 }, head: { x: -0.04, z: 0.08 } },
-};
-const CHIN_TORSO: PoseDefinition = {
-  id: 'pose.chin-rest.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: 0.03, z: 0.05 }, neck: { x: 0.05, z: -0.04 }, head: { x: 0.08, y: -0.05, z: -0.12 } },
-};
-const YAWN_TORSO: PoseDefinition = {
-  id: 'pose.yawn.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: -0.1 }, neck: { x: -0.16 }, head: { x: -0.14 } },
-};
-const HUG_TORSO: PoseDefinition = {
-  id: 'pose.hug.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: 0.1 }, neck: { x: 0.05 }, head: { x: 0.06, z: 0.06 } },
-};
-/** 生气叉腰躯干：上身后仰、下巴抬起；手臂走意图表 */
-const SCOLD_TORSO: PoseDefinition = {
-  id: 'pose.scold-huff.torso',
-  mask: { include: ['spine', 'head'] },
-  bones: { spine: { x: -0.06 }, neck: { x: -0.04 }, head: { x: -0.08 } },
-};
-/** 摸头蹭手：只写头颈偏转；手臂保持垂臂，避免欧拉 z 把手臂甩到侧面 */
-const NUZZLE_TORSO: PoseDefinition = { id: 'pose.react-nuzzle.torso', mask: { include: ['spine', 'head'] }, bones: { spine: { y: 0.06 }, neck: { x: 0.08, y: 0.18 }, head: { x: 0.12, y: 0.38, z: 0.18 } } };
 
 const AIM = new THREE.Vector3();
 const CURL_AXIS = new THREE.Vector3(0, 0, 1);
@@ -126,6 +92,24 @@ const CURL_QUAT = new THREE.Quaternion();
  * 左手 +Z、右手 -Z；手指继承手臂旋转，垂臂后仍指向掌心一侧。
  */
 const FINGER_CURLS = HAND_SHAPES.relaxed.fingers;
+
+const HAND_POSE_BY_ID = new Map(HAND_POSES.map((pose) => [pose.id, pose]));
+
+/** v6.6：持物执行器 = 手臂意图 + 手型；锚点与朝向由 manifest 负责 */
+function holdExecutor(grip: PropGripSpec): PoseExecutor {
+  return (skeleton, bones, weight, _t, frameYaw = 0) => {
+    if (weight <= 0) return;
+    const side = grip.hand === 'left' ? 'left' : 'right';
+    solveArm(bones, side, grip[side], weight, frameYaw);
+    if (grip.hand === 'both') solveArm(bones, 'left', grip.left, weight, frameYaw);
+    const handPose = HAND_POSE_BY_ID.get(gripPoseForHand(side, grip.handShape));
+    if (handPose) applyPose(skeleton, handPose, { weight, additive: false });
+    if (grip.hand === 'both') {
+      const leftHand = HAND_POSE_BY_ID.get(gripPoseForHand('left', grip.handShape));
+      if (leftHand) applyPose(skeleton, leftHand, { weight, additive: false });
+    }
+  };
+}
 
 /** 双手自然微屈；weight 0..1，直接写 base × 屈曲角，避免逐帧累加 */
 export function curlHands(bones: Map<string, NormalizedBoneRef>, weight: number): void {
@@ -227,7 +211,11 @@ export const POSE_EXECUTORS: Readonly<Record<string, PoseExecutor>> = {
     solveHang(bones, weight, t, frameYaw);
     curlHands(bones, weight);
   },
-  'pose.prop-hold': (skeleton, bones, weight, _t, frameYaw = 0) => { solveArm(bones, 'right', PROP_HOLD_RIGHT, weight, frameYaw); applyPose(skeleton, HAND_RIGHT_CUP_HOLD, { weight, additive: false }); },
+  'pose.prop-hold': holdExecutor(PROP_GRIPS.generic),
+  'pose.hold-cup': holdExecutor(PROP_GRIPS.cup),
+  'pose.hold-stem': holdExecutor(PROP_GRIPS.stem),
+  'pose.hold-phone': holdExecutor(PROP_GRIPS.phone),
+  'pose.hold-mic': holdExecutor(PROP_GRIPS.mic),
   /** 手势退出基准：无论权重都写自然垂臂，供 exit 轨道做回落基准 */
   'pose.gesture-hang': (_skeleton, bones, _weight, _t, frameYaw = 0) => {
     solveHang(bones, 1, 0, frameYaw);
@@ -244,44 +232,44 @@ export const POSE_EXECUTORS: Readonly<Record<string, PoseExecutor>> = {
     aimLiftStruggle(bones, weight, t, frameYaw);
   },
   'pose.react-flinch': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, FLINCH_TORSO, { weight });
+    applyPose(skeleton, REACT_FLINCH, { weight, mask: TORSO_MASK });
     aimHugArms(bones, weight, true, frameYaw);
   },
   'pose.react-nuzzle': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, NUZZLE_TORSO, { weight });
+    applyPose(skeleton, REACT_NUZZLE, { weight, mask: TORSO_MASK });
     solveArmPair(bones, HANG, weight, frameYaw);
     curlHands(bones, weight);
   },
   'pose.bow': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, BOW_TORSO, { weight });
+    applyPose(skeleton, BOW_POSE, { weight, mask: TORSO_MASK });
     // 躯干前倾时双臂略前摆，双手不要藏到身后
     solveArmPair(bones, BOW, weight, frameYaw);
     curlHands(bones, weight);
   },
   'pose.hands-on-hips': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, HIPS_TORSO, { weight });
+    applyPose(skeleton, HANDS_ON_HIPS_POSE, { weight, mask: TORSO_MASK });
     solveArmPair(bones, HANDS_ON_HIPS, weight, frameYaw);
     curlHands(bones, weight);
   },
   'pose.scold-huff': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, SCOLD_TORSO, { weight });
+    applyPose(skeleton, SCOLD_HUFF_POSE, { weight, mask: TORSO_MASK });
     solveArmPair(bones, SCOLD_HUFF, weight, frameYaw);
     curlHands(bones, weight);
   },
   'pose.chin-rest': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, CHIN_TORSO, { weight });
+    applyPose(skeleton, CHIN_REST, { weight, mask: TORSO_MASK });
     solveHangSide(bones, 'left', weight, 0, frameYaw);
     solveArm(bones, 'right', CHIN_REST_RIGHT, weight, frameYaw);
     curlHands(bones, weight);
   },
   'pose.yawn': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, YAWN_TORSO, { weight });
+    applyPose(skeleton, YAWN, { weight, mask: TORSO_MASK });
     solveHangSide(bones, 'left', weight, 0, frameYaw);
     solveArm(bones, 'right', YAWN_RIGHT, weight, frameYaw);
     curlHands(bones, weight);
   },
   'pose.hug': (skeleton, bones, weight, _t, frameYaw = 0) => {
-    applyPose(skeleton, HUG_TORSO, { weight });
+    applyPose(skeleton, HUG_POSE, { weight, mask: TORSO_MASK });
     aimHugArms(bones, weight, false, frameYaw);
     curlHands(bones, weight);
   },
@@ -293,7 +281,7 @@ export const POSE_EXECUTORS: Readonly<Record<string, PoseExecutor>> = {
     curlHands(bones, weight);
   },
   'pose.eat-cycle': (skeleton, bones, weight, t, frameYaw = 0) => {
-    applyPose(skeleton, EAT_TORSO, { weight });
+    applyPose(skeleton, EAT_HOLD, { weight, mask: TORSO_MASK });
     aimEatCycle(bones, weight, t, frameYaw);
     curlHands(bones, weight);
   },

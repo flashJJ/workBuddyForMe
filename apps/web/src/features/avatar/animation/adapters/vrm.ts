@@ -5,11 +5,9 @@
  * 把行为轨道展开成 Composer 可消费的姿势轨道，并采样 root 轨道（场景位移/摆动）。
  */
 
-import * as THREE from 'three';
 import type { ScriptLookTarget } from '@wbfm/shared/schemas';
 import type {
   BoneMask,
-  BoneQuat,
   BoneRotation,
   PoseDefinition,
   RootOffset,
@@ -20,36 +18,19 @@ import { MotionLibrary, emptySample, type MotionSample } from '../motion';
 import { MorphExecutor, MorphMixer, type MorphDebugSnapshot } from '../morph';
 import { BehaviorObserver } from '../observability';
 import { applyPose, PoseLibrary } from '../pose';
-import { Skeleton, type SkeletonBone } from '../skeleton';
+import type { RigFrame, Skeleton } from '../skeleton';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../content';
 import { POSE_EXECUTORS, type PoseExecutor } from './vrm-executors';
+import { POSE_ARM_INTENTS } from '@wbfm/motion/poses';
+import { solveArmPair } from '../arms/solver';
 import { collectTrackBones, resolveTrack } from './vrm-compose';
 import { BoneCrossFade } from './vrm-crossfade';
 import { VrmMotionApplier } from './vrm-motion-apply';
 import { ROOT_MOTIONS } from './vrm-root';
+import { createVrmSkeleton } from './vrm-skeleton';
 import type { NormalizedBoneRef } from '../../pose/bones';
 
-/** normal bone → Skeleton 读写句柄（read 复用调用方 out，不分配） */
-export function createVrmSkeleton(normBones: Map<string, NormalizedBoneRef>): Skeleton {
-  const bones: SkeletonBone[] = [];
-  for (const ref of normBones.values()) {
-    const node: THREE.Object3D = ref.node;
-    bones.push({
-      name: ref.name,
-      read(out: BoneQuat): BoneQuat {
-        out.x = node.quaternion.x;
-        out.y = node.quaternion.y;
-        out.z = node.quaternion.z;
-        out.w = node.quaternion.w;
-        return out;
-      },
-      write(quat: BoneQuat): void {
-        node.quaternion.set(quat.x, quat.y, quat.z, quat.w);
-      },
-    });
-  }
-  return new Skeleton(bones);
-}
+export { createVrmSkeleton } from './vrm-skeleton';
 
 const RUNTIME_MASK: BoneMask = { include: [] };
 /** 手部组件只写手指，挂在左右臂组下 */
@@ -92,9 +73,13 @@ export class VrmAnimationRuntime {
   private armDegraded: string | null = null;
   /** v6.1：动作采样 → 执行器/意图/欧拉的应用器（vrm-motion-apply.ts） */
   private readonly motionApplier: VrmMotionApplier;
-  constructor(normBones: Map<string, NormalizedBoneRef>, content: MotionContent = DEFAULT_MOTION_CONTENT) {
+  constructor(
+    normBones: Map<string, NormalizedBoneRef>,
+    content: MotionContent = DEFAULT_MOTION_CONTENT,
+    rigFrame?: Readonly<RigFrame>,
+  ) {
     this.normBones = normBones;
-    this.skeleton = createVrmSkeleton(normBones);
+    this.skeleton = createVrmSkeleton(normBones, rigFrame);
     this.poses = new PoseLibrary(content.poses);
     this.motions = new MotionLibrary(content.motions);
     this.behaviors = new BehaviorLibrary(content.behaviors);
@@ -107,12 +92,17 @@ export class VrmAnimationRuntime {
       this.blended,
       this.blendedBones,
     );
-    this.composer = new Composer(this.skeleton, this.poses, (id, weight, progress, timeMs) => {
-      const executor = POSE_EXECUTORS[id];
-      if (!executor) return false;
-      executor(this.skeleton, this.normBones, weight * progress, timeMs / 1000, this.frameYaw);
-      return true;
-    });
+    this.composer = new Composer(
+      this.skeleton,
+      this.poses,
+      (id, weight, progress, timeMs) => {
+        const executor = POSE_EXECUTORS[id];
+        if (!executor) return false;
+        executor(this.skeleton, this.normBones, weight * progress, timeMs / 1000, this.frameYaw);
+        return true;
+      },
+      (arms, weight) => solveArmPair(this.normBones, arms, weight, this.frameYaw),
+    );
   }
   captureBase(): void {
     this.skeleton.capture();
@@ -275,7 +265,15 @@ export class VrmAnimationRuntime {
       return 1;
     }
     const pose = this.poses.get(id);
-    return pose ? applyPose(this.skeleton, pose, { weight, additive }) : 0;
+    const written = pose ? applyPose(this.skeleton, pose, { weight, additive }) : 0;
+    // v6.6：直接预览姿势与动作采样共用同一张手臂意图表，
+    // 不再让「有意图但欧拉只是兜底」的姿势在预览里把双手放到胯部。
+    const intent = pose?.arms ?? POSE_ARM_INTENTS[id];
+    if (intent) {
+      solveArmPair(this.normBones, intent, weight, frameYaw);
+      return written || 1;
+    }
+    return written;
   }
 
   hasMotion(id: string): boolean {

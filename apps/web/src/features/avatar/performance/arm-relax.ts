@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * 手臂求解的原语：只做「世界方向对齐」与「绕前臂轴滚腕」。
  *
- * 目标方向与掌心意图由 animation/arms/intents.ts 声明，求解编排由
+ * 目标方向与掌心意图由 @wbfm/motion/poses 声明，求解编排由
  * animation/arms/solver.ts 统一完成；这里不保存任何动作数值。
  *
  * - 世界空间求方向，不依赖骨骼命名与局部轴；

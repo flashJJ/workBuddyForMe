@@ -2,8 +2,9 @@ import type { BoneMask } from '../contracts';
 import type { MotionSample } from '../motion';
 import { maskIncludes } from '../mask';
 import type { PoseLibrary } from '../pose';
-import { HANG, type ArmPair } from './intents';
-import { POSE_ARM_INTENTS } from './pose-intents';
+import { ARM_INTENTS, POSE_ARM_INTENTS, type ArmPair } from '@wbfm/motion/poses';
+
+const { HANG } = ARM_INTENTS;
 import { lerpIntent, solveArmPair } from './solver';
 import type { NormalizedBoneRef } from '../../pose/bones';
 
