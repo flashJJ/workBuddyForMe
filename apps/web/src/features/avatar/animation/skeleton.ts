@@ -16,6 +16,18 @@ export interface SkeletonBone {
   write(quat: BoneQuat): void;
 }
 
+/**
+ * v6.6：骨骼局部轴相对身体语义的镜像。
+ * VRM0 经 rotateVRM0 后归一化骨骼的 +X/+Z 与 VRM1 相反，
+ * 躯干俯仰/侧倾在应用姿势时按此取反；手部姿势按手骨局部轴编写，不参与。
+ */
+export interface RigFrame {
+  x: 1 | -1;
+  z: 1 | -1;
+}
+
+const DEFAULT_RIG_FRAME: RigFrame = { x: 1, z: 1 };
+
 export class Skeleton {
   private readonly bones = new Map<string, SkeletonBone>();
   private readonly base = new Map<string, BoneQuat>();
@@ -23,7 +35,10 @@ export class Skeleton {
   private readonly frame = new Map<string, BoneQuat>();
   private readonly scratch: BoneQuat = quatIdentity({ x: 0, y: 0, z: 0, w: 1 });
 
-  constructor(bones: Iterable<SkeletonBone>) {
+  constructor(
+    bones: Iterable<SkeletonBone>,
+    readonly rigFrame: Readonly<RigFrame> = DEFAULT_RIG_FRAME,
+  ) {
     for (const bone of bones) this.bones.set(bone.name, bone);
   }
 
