@@ -7,6 +7,7 @@ import type { PendingConfirmations } from '../task/pending-confirmations';
 import type { TaskGrantRegistry } from '../task/task-grants';
 import type { ToolBreaker } from '../../tools/tool-breaker';
 import type { Tool } from '../../tools/types';
+import type { PetToolBridge } from '../../tools/types';
 import type { ApprovalRegistry } from '../../work-signal/approval-registry';
 import type { WorkPlanService } from '../../work-plan/work-plan-service';
 import type { SessionLogService } from '../../session-log/session-log-service';
@@ -67,4 +68,6 @@ export interface ServiceDeps {
    * 对话装配时自动追加到工具表（不改 assistants 白名单表）；懒调用以避开构造环。
    */
   flowToolLister?: () => Tool[];
+  /** v6.3 M3：桌宠表演桥（web 容器注入；未提供时不注入 pet_* 工具） */
+  pet?: PetToolBridge;
 }

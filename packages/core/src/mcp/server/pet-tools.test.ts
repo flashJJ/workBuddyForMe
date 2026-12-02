@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PetCommandRequest, PetCommandResponse, PetStatusResponse } from '@wbfm/shared/schemas';
+import {
+  PET_MCP_TOOL_NAMES,
+  buildPetCapabilityManifest,
+  type PetCommandRequest,
+  type PetCommandResponse,
+  type PetPerformanceReceipt,
+  type PetStatusResponse,
+} from '@wbfm/shared/schemas';
 import { ChannelUnavailableError } from '../../computer/channel-client';
 import { McpInvalidParamsError } from './mcp-server-core';
 import { PET_MCP_TOOLS } from './pet-tools';
@@ -13,12 +20,34 @@ const STATUS: PetStatusResponse = {
   presencePaused: false,
 };
 
+const RECEIPT: PetPerformanceReceipt = {
+  requestId: 'mcp-1',
+  status: 'completed',
+  ok: true,
+  startedAt: 1_000,
+  finishedAt: 1_500,
+};
+
+const MANIFEST = buildPetCapabilityManifest({
+  motions: [{ id: 'motion.wave', durationMs: 2_000 }],
+  poses: ['pose.bow'],
+  props: [],
+  scenes: [],
+  stage: {
+    camera: ['wide'],
+    lighting: ['warm'],
+    slots: ['center'],
+    defaultMoveDurationMs: 1_200,
+  },
+});
+
 function fakeClient(overrides: Partial<PetChannelClient> = {}): PetChannelClient {
-  const command = vi.fn(async (request: PetCommandRequest): Promise<PetCommandResponse> => ({
-    ok: true,
-    open: request.action !== 'close',
-    modelId: 'haru',
-  }));
+  const command = vi.fn(async (request: PetCommandRequest): Promise<PetCommandResponse> => {
+    if (request.action === 'perform') {
+      return { ok: true, open: true, modelId: 'haru', receipt: RECEIPT };
+    }
+    return { ok: true, open: request.action !== 'close', modelId: 'haru' };
+  });
   return {
     getInfo: () => ({ version: 1, url: 'http://127.0.0.1:1', token: 't', pid: 1, startedAt: '' }),
     getToken: () => 'token',
@@ -32,11 +61,13 @@ function textOf(result: { content: Array<{ text: string }> }): unknown {
   return JSON.parse(result.content[0]!.text);
 }
 
-describe('Pet MCP 7 工具（v5.7）', () => {
-  it('tools/list 固定 7 个且名称稳定', async () => {
+describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5）', () => {
+  it('tools/list 固定 12 个且旧工具顺序不变', async () => {
     const ctx = createPetMcpContext({ client: fakeClient() });
     const tools = await ctx.listTools();
-    expect(tools.map((t) => t.name)).toEqual([
+    expect(tools.map((t) => t.name)).toEqual([...PET_MCP_TOOL_NAMES]);
+    expect(PET_MCP_TOOLS).toHaveLength(12);
+    expect(tools.slice(0, 7).map((t) => t.name)).toEqual([
       'pet_status',
       'pet_open',
       'pet_close',
@@ -45,7 +76,6 @@ describe('Pet MCP 7 工具（v5.7）', () => {
       'pet_set_comfort',
       'pet_switch_model',
     ]);
-    expect(PET_MCP_TOOLS).toHaveLength(7);
   });
 
   it('参数映射到 /pet/command 白名单动作', async () => {
@@ -70,6 +100,12 @@ describe('Pet MCP 7 工具（v5.7）', () => {
     await expect(ctx.callTool('pet_switch_model', {})).rejects.toBeInstanceOf(
       McpInvalidParamsError,
     );
+    await expect(ctx.callTool('pet_act', { kind: 'motion' })).rejects.toBeInstanceOf(
+      McpInvalidParamsError,
+    );
+    await expect(ctx.callTool('pet_stage', { action: 'camera' })).rejects.toBeInstanceOf(
+      McpInvalidParamsError,
+    );
   });
 
   it('未知工具返回 null；通道不可用转 isError 文本', async () => {
@@ -86,5 +122,128 @@ describe('Pet MCP 7 工具（v5.7）', () => {
     const result = await failing.callTool('pet_status', {});
     expect(result?.isError).toBe(true);
     expect(result?.content[0]?.text).toContain('通道未就绪');
+  });
+
+  it('v6.3：pet_capabilities 返回清单；未注入时明确不可用', async () => {
+    const ctx = createPetMcpContext({
+      client: fakeClient(),
+      capabilities: () => MANIFEST,
+    });
+    const result = await ctx.callTool('pet_capabilities', { kind: 'motions' });
+    expect(textOf(result!)).toMatchObject({ digest: MANIFEST.digest, kind: 'motions' });
+
+    const missing = createPetMcpContext({ client: fakeClient() });
+    const unavailable = await missing.callTool('pet_capabilities', {});
+    expect(unavailable?.isError).toBe(true);
+  });
+
+  it('v6.3：pet_act/prop/stage/perform 转成指令并透出回执', async () => {
+    const client = fakeClient();
+    const ctx = createPetMcpContext({ client, capabilities: () => MANIFEST });
+
+    const act = await ctx.callTool('pet_act', { kind: 'motion', id: 'motion.wave', loop: true });
+    expect(act?.isError).toBeUndefined();
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'perform',
+      command: { kind: 'motion', id: 'motion.wave', loop: true },
+    });
+
+    await ctx.callTool('pet_prop', { prop: 'teacup', action: 'place' });
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'perform',
+      command: { kind: 'prop', prop: 'teacup', action: 'place' },
+    });
+
+    await ctx.callTool('pet_stage', { action: 'lighting', preset: 'warm' });
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'perform',
+      command: { kind: 'lighting', preset: 'warm' },
+    });
+
+    await ctx.callTool('pet_perform', {
+      items: [{ atMs: 0, directive: { kind: 'say', text: '开演' } }],
+      totalMs: 2_000,
+    });
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'perform',
+      command: {
+        kind: 'sequence',
+        items: [{ atMs: 0, directive: { kind: 'say', text: '开演' } }],
+        totalMs: 2_000,
+      },
+    });
+  });
+
+  it('v6.3：回执被拒绝时 MCP 结果 isError', async () => {
+    const rejected: PetPerformanceReceipt = {
+      ...RECEIPT,
+      status: 'rejected',
+      ok: false,
+      reason: 'unknown_capability',
+    };
+    const client = fakeClient({
+      command: vi.fn(async () => ({
+        ok: true as const,
+        open: true,
+        modelId: 'haru',
+        receipt: rejected,
+      })),
+    });
+    const ctx = createPetMcpContext({ client });
+    const result = await ctx.callTool('pet_act', { kind: 'pose', id: 'pose.none' });
+    expect(result?.isError).toBe(true);
+    expect(textOf(result!)).toMatchObject({ reason: 'unknown_capability' });
+  });
+
+  it('v6.3 M3b：programId 复用节目；缺失时给候选', async () => {
+    const program = {
+      id: 'pp_tea',
+      name: '端茶',
+      items: [{ atMs: 0, directive: { kind: 'say' as const, text: '来了' } }],
+      totalMs: 2_000,
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    const programs = {
+      list: () => [program],
+      get: (id: string) => (id === program.id ? program : null),
+    };
+    const client = fakeClient();
+    const ctx = createPetMcpContext({ client, programs });
+    const result = await ctx.callTool('pet_perform', { programId: 'pp_tea' });
+    expect(result?.isError).toBeUndefined();
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'perform',
+      command: { kind: 'sequence', items: program.items, totalMs: 2_000 },
+    });
+    expect(textOf(result!)).toMatchObject({ program: { id: 'pp_tea', name: '端茶' } });
+
+    const missing = await ctx.callTool('pet_perform', { programId: 'pp_te' });
+    expect(missing?.isError).toBe(true);
+    const body = textOf(missing!) as { suggestions: Array<{ candidates: string[] }> };
+    expect(body.suggestions[0]?.candidates).toContain('端茶');
+  });
+
+  it('v6.3 M3b：未知能力回执补候选', async () => {
+    const rejected: PetPerformanceReceipt = {
+      ...RECEIPT,
+      status: 'rejected',
+      ok: false,
+      reason: 'unknown_capability',
+      missing: [{ kind: 'motion', id: 'motion.wav' }],
+    };
+    const client = fakeClient({
+      command: vi.fn(async () => ({
+        ok: true as const,
+        open: true,
+        modelId: 'haru',
+        receipt: rejected,
+      })),
+    });
+    const ctx = createPetMcpContext({ client, capabilities: () => MANIFEST });
+    const result = await ctx.callTool('pet_act', { kind: 'motion', id: 'motion.wav' });
+    expect(result?.isError).toBe(true);
+    const body = textOf(result!) as { suggestions: Array<{ candidates: string[] }> };
+    expect(body.suggestions[0]?.candidates[0]).toBe('motion.wave');
   });
 });

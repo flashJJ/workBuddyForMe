@@ -8,13 +8,30 @@ import {
   PET_MCP_INPUT_SCHEMAS,
   PET_MCP_TOOL_DESCRIPTIONS,
   PET_MCP_TOOL_NAMES,
+  closestIds,
+  filterPetCapabilityManifest,
+  petActInputSchema,
+  petCapabilitiesInputSchema,
+  petPerformInputSchema,
+  petPropInputSchema,
+  petStageInputSchema,
+  suggestCapabilityIds,
+  toActDirective,
+  toPerformDirective,
+  toProgramDirective,
+  toPropDirective,
+  toStageDirective,
+  type PetCapabilityManifest,
   type PetCommandRequest,
   type PetMcpToolName,
+  type PetPerformanceCommand,
+  type PetPerformanceReceipt,
 } from '@wbfm/shared/schemas';
 import { PET_QUICK_ACTIONS } from '@wbfm/shared/pet';
 import type { McpToolDescriptor } from './describe-tool';
 import { McpInvalidParamsError, type McpCallResult } from './mcp-server-core';
 import type { PetChannelClient } from '../../pet/channel-client';
+import type { PetProgramStore } from '../../pet/program-service';
 
 export const PET_MCP_TOOLS: McpToolDescriptor[] = PET_MCP_TOOL_NAMES.map((name) => ({
   name,
@@ -60,8 +77,73 @@ function parse<T>(schema: z.ZodType<T>, args: Record<string, unknown>): T {
 
 export type PetToolHandler = (args: Record<string, unknown>) => Promise<McpCallResult>;
 
-export function createPetToolHandlers(client: PetChannelClient): Map<PetMcpToolName, PetToolHandler> {
+function receiptResult(
+  receipt: PetPerformanceReceipt,
+  extras?: { program?: { id: string; name: string }; suggestions?: unknown },
+): McpCallResult {
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({
+          ...receipt,
+          ...(extras?.program ? { program: extras.program } : {}),
+          ...(extras?.suggestions ? { suggestions: extras.suggestions } : {}),
+        }),
+      },
+    ],
+    ...(receipt.status === 'completed' ? {} : { isError: true }),
+  };
+}
+
+export function createPetToolHandlers(
+  client: PetChannelClient,
+  capabilities?: () => PetCapabilityManifest,
+  programs?: PetProgramStore,
+): Map<PetMcpToolName, PetToolHandler> {
   const command = (request: PetCommandRequest) => async () => text(await client.command(request));
+  const perform = async (
+    directive: PetPerformanceCommand,
+    program?: { id: string; name: string },
+  ): Promise<McpCallResult> => {
+    const response = await client.command({ action: 'perform', command: directive });
+    if (!response.receipt) {
+      return {
+        isError: true,
+        content: [{ type: 'text', text: '桌面端未返回表演回执（版本不匹配？）' }],
+      };
+    }
+    const receipt = response.receipt;
+    // P1-3：未知能力附候选，MCP 客户端可自行重试一次
+    const suggestions =
+      receipt.status !== 'completed' && receipt.missing?.length && capabilities
+        ? suggestCapabilityIds(capabilities(), receipt.missing)
+        : undefined;
+    return receiptResult(receipt, { ...(program ? { program } : {}), suggestions });
+  };
+  const programMissing = (id: string): McpCallResult => {
+    const candidates = closestIds(
+      (programs?.list() ?? []).flatMap((item) => [item.id, item.name]),
+      id,
+      3,
+    );
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            status: 'rejected',
+            ok: false,
+            reason: 'unknown_capability',
+            detail: `未知节目 ${id}`,
+            suggestions:
+              candidates.length > 0 ? [{ kind: 'program', id, candidates }] : [],
+          }),
+        },
+      ],
+    };
+  };
 
   return new Map<PetMcpToolName, PetToolHandler>([
     ['pet_status', async () => text(await client.status())],
@@ -99,6 +181,37 @@ export function createPetToolHandlers(client: PetChannelClient): Map<PetMcpToolN
       async (args) => {
         const { modelId } = parse(modelSchema, args);
         return command({ action: 'model', modelId })();
+      },
+    ],
+    [
+      'pet_capabilities',
+      async (args) => {
+        const input = parse(petCapabilitiesInputSchema, args);
+        if (!capabilities) {
+          return {
+            isError: true,
+            content: [{ type: 'text', text: '能力清单不可用（服务端未注入注册表）' }],
+          };
+        }
+        return text(filterPetCapabilityManifest(capabilities(), input, programs?.list() ?? []));
+      },
+    ],
+    ['pet_act', async (args) => perform(toActDirective(parse(petActInputSchema, args)))],
+    ['pet_prop', async (args) => perform(toPropDirective(parse(petPropInputSchema, args)))],
+    ['pet_stage', async (args) => perform(toStageDirective(parse(petStageInputSchema, args)))],
+    [
+      'pet_perform',
+      async (args) => {
+        const input = parse(petPerformInputSchema, args);
+        if ('programId' in input) {
+          const program = programs?.get(input.programId) ?? null;
+          if (!program) return programMissing(input.programId);
+          return perform(toProgramDirective(program), {
+            id: program.id,
+            name: program.name,
+          });
+        }
+        return perform(toPerformDirective(input));
       },
     ],
   ]);

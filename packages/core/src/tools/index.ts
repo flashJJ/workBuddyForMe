@@ -16,7 +16,11 @@ export {
   type ToolResultImage,
   type ToolContext,
   type ToolMap,
+  type PetToolBridge,
+  type PetToolBudget,
+  type PetToolSession,
 } from './types';
+export { PET_PERFORM_TOOLS } from './pet/perform-tools';
 export { currentTimeTool } from './current-time-tool';
 export { knowledgeSearchTool } from './knowledge-search-tool';
 export { webSearchTool } from './web/web-search-tool';

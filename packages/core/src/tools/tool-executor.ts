@@ -21,11 +21,12 @@ export async function executeToolCall(
   tool: Tool,
   rawArgs: unknown,
   ctx: ToolContext,
-  timeoutMs: number = TOOL_TIMEOUT_MS,
+  timeoutMs?: number,
 ): Promise<ToolResult> {
   const start = Date.now();
+  const limitMs = timeoutMs ?? tool.timeoutMs ?? TOOL_TIMEOUT_MS;
   try {
-    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const timeoutSignal = AbortSignal.timeout(limitMs);
     const signal = ctx.signal
       ? AbortSignal.any([ctx.signal, timeoutSignal])
       : timeoutSignal;
@@ -61,8 +62,8 @@ export async function executeToolCall(
       };
     }
     const aborted = ctx.signal?.aborted;
-    const timedOut = durationMs >= timeoutMs;
-    const reason = aborted ? '用户已中断' : timedOut ? `执行超过 ${timeoutMs / 1000}s 超时` : '执行失败';
+    const timedOut = durationMs >= limitMs;
+    const reason = aborted ? '用户已中断' : timedOut ? `执行超过 ${limitMs / 1000}s 超时` : '执行失败';
     const detail = error instanceof Error ? error.message : String(error);
     return {
       ok: false,
@@ -94,7 +95,7 @@ export async function executeCall(
   tool: Tool,
   call: { function: { arguments: string } },
   ctx: ToolContext,
-  timeoutMs: number = TOOL_TIMEOUT_MS,
+  timeoutMs?: number,
 ): Promise<ToolResult> {
   let args: unknown = {};
   try {

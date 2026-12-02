@@ -33,6 +33,7 @@ function setup(
   const showLine = vi.fn();
   const setCameraPreset = vi.fn();
   const setLightingPreset = vi.fn();
+  const wake = vi.fn();
   const controllerRef = {
     current: {
       flashExpression: vi.fn(),
@@ -54,6 +55,7 @@ function setup(
     sleeping: initial.sleeping ?? false,
     dnd: initial.dnd ?? false,
     stage: { setCameraPreset, setLightingPreset },
+    wake,
     bridge,
   };
   const hook = renderHook(() => usePetDirective(options));
@@ -64,6 +66,7 @@ function setup(
     controllerRef,
     setCameraPreset,
     setLightingPreset,
+    wake,
   };
 }
 
@@ -132,6 +135,24 @@ describe('v6.3 M1：桌宠指令 hook', () => {
         detail: '指令格式非法',
       }),
     );
+  });
+
+  it('执行前唤醒背对状态；门控拒绝不唤醒', async () => {
+    const { bridge, emit } = fakeBridge();
+    const { wake } = setup(bridge);
+    await act(async () => {
+      emit({ requestId: 'wake-ok', command: { kind: 'say', text: '我转过来啦' } });
+      await flush();
+    });
+    expect(wake).toHaveBeenCalledTimes(1);
+
+    const quiet = fakeBridge();
+    const second = setup(quiet.bridge, { quiet: true });
+    await act(async () => {
+      quiet.emit({ requestId: 'wake-quiet', command: { kind: 'say', text: '在吗' } });
+      await flush();
+    });
+    expect(second.wake).not.toHaveBeenCalled();
   });
 });
 

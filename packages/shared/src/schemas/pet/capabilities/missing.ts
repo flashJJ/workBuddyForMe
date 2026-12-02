@@ -9,14 +9,16 @@ import type { Cue } from '../../script/cues';
 import type { PetPerformanceAction, PetPerformanceCommand } from '../performance';
 import type { PetCapabilityManifest } from './schema';
 
-export type MissingCapabilityKind =
-  | 'motion'
-  | 'pose'
-  | 'prop'
-  | 'scene'
-  | 'camera'
-  | 'lighting'
-  | 'expression';
+export const MISSING_CAPABILITY_KINDS = [
+  'motion',
+  'pose',
+  'prop',
+  'scene',
+  'camera',
+  'lighting',
+  'expression',
+] as const;
+export type MissingCapabilityKind = (typeof MISSING_CAPABILITY_KINDS)[number];
 
 export interface MissingCapability {
   kind: MissingCapabilityKind;

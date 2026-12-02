@@ -8,6 +8,7 @@ import {
   isWithinWalkable,
   type CameraPreset,
   type ExpressionTag,
+  type MissingCapability,
   type PetPerformanceAction,
   type PetPerformanceRejection,
   type StageLightingPreset,
@@ -56,6 +57,8 @@ export type PetDirectiveOutcome =
       ok: false;
       reason: PetPerformanceRejection;
       detail: string;
+      /** v6.3 M3b：清单缺失项，供工具层给候选 */
+      missing?: MissingCapability[];
       /** 默认 rejected；sequence 被门控打断时为 aborted */
       status?: 'rejected' | 'aborted';
     };

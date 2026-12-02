@@ -6,6 +6,11 @@
  */
 import { z } from 'zod';
 import { PET_QUICK_ACTIONS } from './pet/commands';
+import { petPerformanceCommandSchema, petPerformanceReceiptSchema } from './pet/performance';
+import {
+  PET_PERFORM_TOOL_DESCRIPTIONS,
+  PET_PERFORM_TOOL_INPUT_SCHEMAS,
+} from './pet/performance/tool-schemas';
 
 export const PET_MCP_TOOL_NAMES = [
   'pet_status',
@@ -15,6 +20,12 @@ export const PET_MCP_TOOL_NAMES = [
   'pet_play_action',
   'pet_set_comfort',
   'pet_switch_model',
+  // v6.3 M3：导戏工具
+  'pet_capabilities',
+  'pet_act',
+  'pet_prop',
+  'pet_stage',
+  'pet_perform',
 ] as const;
 export type PetMcpToolName = (typeof PET_MCP_TOOL_NAMES)[number];
 
@@ -56,9 +67,26 @@ const comfortCommand = z
   })
   .strict();
 const modelCommand = z.object({ action: z.literal('model'), modelId: modelIdSchema }).strict();
+const performCommand = z
+  .object({
+    action: z.literal('perform'),
+    command: petPerformanceCommandSchema,
+  })
+  .strict();
+/** v6.3 M3b：停止当前表演（导演台试演的中断入口） */
+const stopCommand = z.object({ action: z.literal('stop') }).strict();
 
 export const petCommandRequestSchema = z
-  .union([openCommand, closeCommand, sayCommand, playCommand, comfortCommand, modelCommand])
+  .union([
+    openCommand,
+    closeCommand,
+    sayCommand,
+    playCommand,
+    comfortCommand,
+    modelCommand,
+    performCommand,
+    stopCommand,
+  ])
   .refine(
     (value) =>
       value.action !== 'comfort' ||
@@ -73,6 +101,8 @@ export const petCommandResponseSchema = z.object({
   ok: z.literal(true),
   open: z.boolean(),
   modelId: z.string(),
+  /** v6.3 M3：perform 动作的表演回执 */
+  receipt: petPerformanceReceiptSchema.optional(),
 });
 export type PetCommandResponse = z.infer<typeof petCommandResponseSchema>;
 
@@ -119,6 +149,11 @@ export const PET_MCP_INPUT_SCHEMAS: Record<PetMcpToolName, Record<string, unknow
     required: ['modelId'],
     additionalProperties: false,
   },
+  pet_capabilities: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_capabilities,
+  pet_act: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_act,
+  pet_prop: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_prop,
+  pet_stage: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_stage,
+  pet_perform: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_perform,
 };
 
 export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
@@ -129,4 +164,9 @@ export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
   pet_play_action: '播放白名单内的桌宠快捷动作',
   pet_set_comfort: '调整桌宠缩放、不透明度与安静模式（不能修改陪伴/隐私开关）',
   pet_switch_model: '原位切换桌宠模型',
+  pet_capabilities: PET_PERFORM_TOOL_DESCRIPTIONS.pet_capabilities,
+  pet_act: PET_PERFORM_TOOL_DESCRIPTIONS.pet_act,
+  pet_prop: PET_PERFORM_TOOL_DESCRIPTIONS.pet_prop,
+  pet_stage: PET_PERFORM_TOOL_DESCRIPTIONS.pet_stage,
+  pet_perform: PET_PERFORM_TOOL_DESCRIPTIONS.pet_perform,
 };

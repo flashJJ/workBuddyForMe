@@ -37,6 +37,8 @@ export interface PetDirectiveOptions {
     setCameraPreset(preset: CameraPreset): void;
     setLightingPreset(preset: StageLightingPreset): void;
   } | null;
+  /** v6.3 M3：执行前唤醒（背对 → 面向用户），外部导戏不应看到背影 */
+  wake?: () => void;
   /** 测试注入；缺省读 window.wbfm.pet */
   bridge?: WbfmPetBridge | null;
 }
@@ -105,12 +107,16 @@ async function runDirective(
       ok: false,
       reason: 'unknown_capability',
       detail: missing.map((item) => `${item.kind}:${item.id}`).join(', '),
+      missing,
     };
   }
   const unknownSlot = unknownSlotOf(command);
   if (unknownSlot) {
     return { ok: false, reason: 'unknown_capability', detail: `未知槽位 ${unknownSlot}` };
   }
+
+  // 表演是用户/智能体的主动关注：先把背对状态转回来再执行
+  options.wake?.();
 
   const env: PetDirectiveEnv = {
     controller: options.controllerRef.current as PetDirectiveController | null,
@@ -176,6 +182,7 @@ export function usePetDirective(options: PetDirectiveOptions): void {
               finishedAt,
               reason: outcome.reason,
               detail: outcome.detail,
+              ...(outcome.missing?.length ? { missing: outcome.missing } : {}),
             };
         try {
           bridge.reportDirectiveReceipt?.(receipt);
@@ -186,6 +193,14 @@ export function usePetDirective(options: PetDirectiveOptions): void {
       void finish();
     });
   }, [bridge, propPlan]);
+
+  // v6.3 M3b：导演台「停止」→ 中断当前 sequence（回执 aborted/cancelled）
+  React.useEffect(() => {
+    if (!bridge || typeof bridge.onDirectiveCancel !== 'function') return;
+    return bridge.onDirectiveCancel(() => {
+      active.current?.abort('cancelled', '用户停止了试演');
+    });
+  }, [bridge]);
 
   // v6.3 M2：sequence 运行中进入安静/睡眠/勿扰 → 中断并回 aborted
   React.useEffect(() => {

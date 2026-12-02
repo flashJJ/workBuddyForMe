@@ -1,4 +1,5 @@
-import { createPetChannelClient } from '@wbfm/core/pet';
+import { createPetChannelClient, createPetProgramService } from '@wbfm/core/pet';
+import { PET_PERFORM_REQUEST_TIMEOUT_MS } from '@wbfm/shared/pet';
 import {
   createPetMcpContext,
   handleMcpMessage,
@@ -6,6 +7,8 @@ import {
   type JsonRpcMessage,
 } from '@wbfm/core/mcp';
 import { readJsonBody } from '@/lib/server/validation';
+import { getServices } from '@/lib/server/container';
+import { getPetCapabilityManifest } from '@/features/pet/capabilities';
 import {
   assertLoopbackHost,
   authenticatePetEndpoint,
@@ -63,11 +66,16 @@ export async function POST(request: Request): Promise<Response> {
     return rpcError(null, JSON_RPC_ERRORS.PARSE_ERROR, '请求体不是合法的 JSON');
   }
 
-  const client = createPetChannelClient();
+  const client = createPetChannelClient({ timeoutMs: PET_PERFORM_REQUEST_TIMEOUT_MS });
   if (!client.getInfo()) {
     return errorResponse('channel_unavailable', 503);
   }
-  const context = createPetMcpContext({ client });
+  const context = createPetMcpContext({
+    client,
+    capabilities: getPetCapabilityManifest,
+    // M3b：节目存 meta KV，服务无内部缓存，这里按请求取同一份数据
+    programs: createPetProgramService({ db: getServices().db }),
+  });
   const response = await handleMcpMessage(message, context);
   if (!response) return new Response(null, { status: 204 });
   return new Response(JSON.stringify(response), { status: 200, headers: JSON_HEADERS });

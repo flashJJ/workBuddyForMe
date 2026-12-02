@@ -60,7 +60,7 @@ describe('工具运行时白名单', () => {
     expect(typeof ctx.retrieve).toBe('function');
   });
 
-  it('listDebugTools 返回 27 个内置工具，每个含 source/permission/description/parameters', () => {
+  it('listDebugTools 返回 33 个内置工具，每个含 source/permission/description/parameters', () => {
     const list = runtime.listDebugTools();
     expect(list.map((t) => t.name).sort()).toEqual([
       'app_launch',
@@ -83,6 +83,12 @@ describe('工具运行时白名单', () => {
       'mouse_click',
       'mouse_move',
       'mouse_scroll',
+      'pet_act',
+      'pet_capabilities',
+      'pet_perform',
+      'pet_prop',
+      'pet_say',
+      'pet_stage',
       'read_fetched',
       'screen_snapshot',
       'todo_write',

@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod';
+import { MISSING_CAPABILITY_KINDS } from '../capabilities/missing';
 import { petPerformanceCommandSchema } from './directives';
 import { PET_PERFORMANCE_REJECTIONS, PET_PERFORMANCE_STATUSES } from './constants';
 
@@ -28,6 +29,18 @@ export const petPerformanceReceiptSchema = z
     finishedAt: z.number().int().nonnegative(),
     reason: z.enum(PET_PERFORMANCE_REJECTIONS).optional(),
     detail: z.string().max(200).optional(),
+    /** v6.3 M3b：未知能力清单（工具层据此给候选，不把 id 塞进 detail 字符串） */
+    missing: z
+      .array(
+        z
+          .object({
+            kind: z.enum(MISSING_CAPABILITY_KINDS),
+            id: z.string().trim().min(1).max(80),
+          })
+          .strict(),
+      )
+      .max(16)
+      .optional(),
   })
   .strict()
   .superRefine((receipt, ctx) => {

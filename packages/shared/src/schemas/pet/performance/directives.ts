@@ -81,13 +81,13 @@ const propDirectiveSchema = z
   })
   .strict();
 
-const moveDestinationSchema = z.union([
+export const petMoveDestinationSchema = z.union([
   z.object({ slot: idSchema }).strict(),
   z.object({ near: idSchema }).strict(),
   z.object({ x: z.number().min(-5).max(5), z: z.number().min(-5).max(5) }).strict(),
 ]);
 
-const moveFacingSchema = z.union([
+export const petMoveFacingSchema = z.union([
   z.literal('camera'),
   z.object({ angle: z.number().min(-Math.PI).max(Math.PI) }).strict(),
 ]);
@@ -95,8 +95,8 @@ const moveFacingSchema = z.union([
 const moveDirectiveSchema = z
   .object({
     kind: z.literal('move'),
-    to: moveDestinationSchema,
-    facing: moveFacingSchema.optional(),
+    to: petMoveDestinationSchema,
+    facing: petMoveFacingSchema.optional(),
     durationMs: holdMsSchema.optional(),
   })
   .strict();

@@ -158,8 +158,6 @@ export function PetStage({
     startHour: dndStartHour,
     endHour: dndEndHour,
   });
-  // v6.3 M1/M2：外部表演指令（say/expression/motion/pose/prop/move/camera/lighting/sequence）
-  usePetDirective({ controllerRef, showLine, quiet, sleeping, dnd: inDnd, stage: stageRigs });
   // P8.8：空闲主动播放（扣预算 → 唤醒 → 演出）；交互时刷新空闲计时。
   // M3 Utility 需要工作信号，调用点移到 workView 之后。
   // v2.3：交互动画图 = 用户覆盖条目（排前）+ 内置图（剔除被停用条目）
@@ -213,7 +211,18 @@ export function PetStage({
     },
   });
   // v3.5：久无交互背对 / 点击或说话转回；v5.7 打字期间保持面向用户
-  const faceAway = usePetFaceAway(voiceState, typing);
+  const faceAwayState = usePetFaceAway(voiceState, typing);
+  const faceAway = faceAwayState.away;
+  // v6.3 M1/M2/M3：外部表演指令；执行前先把背对状态转回来
+  usePetDirective({
+    controllerRef,
+    showLine,
+    quiet,
+    sleeping,
+    dnd: inDnd,
+    stage: stageRigs,
+    wake: faceAwayState.wake,
+  });
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';
   const markActivity = usePetProactivePlayback({

@@ -46,6 +46,7 @@ function makePetBridge(): WbfmPetBridge & { relayPerformance: ReturnType<typeof 
       finishedAt: 0,
     })),
     onDirective: vi.fn(() => () => undefined),
+    onDirectiveCancel: vi.fn(() => () => undefined),
     reportDirectiveReceipt: vi.fn(),
   };
 }

@@ -27,6 +27,7 @@ import { createComputerChannelClient } from '../computer/channel-client';
 import { describeMcpTool, describeTool } from './descriptor';
 import { memoryTools, createMemoryWorkspaceBridge } from './memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
+import { PET_PERFORM_TOOLS, injectPetTools } from './pet/perform-tools';
 
 /** 全部内置工具（默认全部关闭，由助手白名单开启） */
 const ALL_TOOLS: Record<string, Tool> = {
@@ -56,6 +57,9 @@ for (const tool of [
 ]) {
   ALL_TOOLS[tool.name] = tool;
 }
+
+// v6.3 M3：桌宠表演工具（deps.pet 存在时自动注入对话）
+for (const tool of PET_PERFORM_TOOLS) ALL_TOOLS[tool.name] = tool;
 
 export interface ResolvedTool {
   tool: Tool;
@@ -144,6 +148,8 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
         knowledgeBaseIds: [],
         visionCapable: false,
         retrieve: async () => [],
+        // v6.3 M3：调试台也能试跑桌宠工具（独立配额）
+        ...(deps.pet ? { pet: { ...deps.pet, budget: { calls: 0, sequences: 0 } } } : {}),
       };
     },
 
@@ -171,6 +177,8 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
           if (!map.has(tool.name)) map.set(tool.name, tool);
         }
       }
+      // v6.3 M3：桌宠工具自动注入，不要求逐项勾选
+      if (deps.pet) injectPetTools(map);
       return map;
     },
 
@@ -275,6 +283,10 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
             }
           : {}),
         ...(memoryWorkspace ? { memoryWorkspace } : {}),
+        // v6.3 M3：每轮新建配额，工具调用之间共享
+        ...(deps.pet
+          ? { pet: { ...deps.pet, budget: { calls: 0, sequences: 0 } } }
+          : {}),
         retrieve: (query, topK, retrieveSignal) =>
           retrieval.retrieveMany({
             knowledgeBaseIds: assistant.knowledgeBaseIds,

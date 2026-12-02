@@ -14,6 +14,8 @@ export const PET_PERFORMANCE_REJECTIONS = [
   'budget_exceeded',
   'channel_offline',
   'unsupported_avatar',
+  /** v6.3 M3b：用户主动停止试演/表演 */
+  'cancelled',
 ] as const;
 export type PetPerformanceRejection = (typeof PET_PERFORMANCE_REJECTIONS)[number];
 

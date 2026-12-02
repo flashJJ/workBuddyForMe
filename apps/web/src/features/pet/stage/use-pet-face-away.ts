@@ -8,14 +8,22 @@ export const PET_AWAY_AFTER_MS = 75_000;
 /** 计时粒度：转身是分钟级事件，5s 足够 */
 const CHECK_MS = 5_000;
 
+export interface PetFaceAwayState {
+  /** 是否处于背对状态 */
+  away: boolean;
+  /** 立即转回并重置计时（外部表演指令等主动唤醒用） */
+  wake: () => void;
+}
+
 /**
  * v3.5 桌宠「背对」状态：
  * - 指针在桌宠窗内移动/按下、或开始说话 → 立即转回并重置计时；
  * - 连续 75s 无上述互动 → 背对（由姿态层平滑转 180°）；
  * - 点击时指针事件先唤醒，随后 Resolver 的 tap 台词在同一拍播出；
  * - v5.7：用户持续打字期间视为在场活动，保持面向用户，不背对。
+ * - v6.3 M3：外部表演指令也视为主动唤醒（避免智能体导戏时看到背影）。
  */
-export function usePetFaceAway(voiceState: PetVoiceState, typing = false): boolean {
+export function usePetFaceAway(voiceState: PetVoiceState, typing = false): PetFaceAwayState {
   const [away, setAway] = React.useState(false);
   const awayRef = React.useRef(false);
   const lastActiveRef = React.useRef(Date.now());
@@ -57,5 +65,5 @@ export function usePetFaceAway(voiceState: PetVoiceState, typing = false): boole
     if (typing) wake();
   }, [typing, wake]);
 
-  return away;
+  return { away, wake };
 }

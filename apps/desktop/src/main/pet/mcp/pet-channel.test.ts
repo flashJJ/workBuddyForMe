@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PetStatusResponse } from '@wbfm/shared/schemas';
+import type { PetPerformanceReceipt, PetStatusResponse } from '@wbfm/shared/schemas';
 import { createPetChannelHandlers, PetChannelError, type PetCommandTarget } from './pet-channel';
 import type { PetAuditEntry } from './pet-audit';
+
+const RECEIPT: PetPerformanceReceipt = {
+  requestId: 'mcp-1',
+  status: 'completed',
+  ok: true,
+  startedAt: 1_000,
+  finishedAt: 1_200,
+};
 
 function target(open: boolean): PetCommandTarget {
   const status = (): PetStatusResponse => ({
@@ -19,6 +27,8 @@ function target(open: boolean): PetCommandTarget {
     showSubtitle: vi.fn(),
     sendQuickAction: vi.fn(),
     reportComfort: vi.fn(),
+    performDirective: vi.fn(async () => RECEIPT),
+    cancelDirective: vi.fn(() => true),
     getStatus: status,
   };
 }
@@ -75,5 +85,37 @@ describe('Pet MCP 桌面命令（v5.7）', () => {
     await expect(
       handlers.petCommand({ action: 'play', quickAction: 'rm-rf' as never }),
     ).rejects.toBeInstanceOf(PetChannelError);
+  });
+
+  it('perform：走表演中继并带回执；关宠 409', async () => {
+    const { manager, handlers } = setup();
+    const response = await handlers.petCommand({
+      action: 'perform',
+      command: { kind: 'say', text: '你好' },
+    });
+    expect(response.receipt).toMatchObject({ status: 'completed', ok: true });
+    expect(manager.performDirective).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: expect.any(String),
+        command: { kind: 'say', text: '你好' },
+      }),
+    );
+
+    const closed = setup(false);
+    await expect(
+      closed.handlers.petCommand({ action: 'perform', command: { kind: 'say', text: 'hi' } }),
+    ).rejects.toMatchObject({ status: 409, code: 'pet_closed' });
+  });
+
+  it('stop：桌宠打开时通知中断；关闭时 409', async () => {
+    const { manager, handlers } = setup();
+    await expect(handlers.petCommand({ action: 'stop' })).resolves.toMatchObject({ ok: true });
+    expect(manager.cancelDirective).toHaveBeenCalledTimes(1);
+
+    const closed = setup(false);
+    await expect(closed.handlers.petCommand({ action: 'stop' })).rejects.toMatchObject({
+      status: 409,
+      code: 'pet_closed',
+    });
   });
 });

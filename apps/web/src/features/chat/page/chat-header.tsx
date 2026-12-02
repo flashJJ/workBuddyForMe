@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Archive, MoreHorizontal, Search, Share2, Wallet } from 'lucide-react';
+import { Archive, Clapperboard, MoreHorizontal, Search, Share2, Wallet } from 'lucide-react';
 import type { Assistant, Conversation } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
@@ -23,6 +23,8 @@ interface Props {
   onShare: () => void;
   /** v4.18：打开会话预算设置 */
   onShowBudget: () => void;
+  /** v6.3 M3b：打开导演台 */
+  onOpenDirector: () => void;
 }
 
 /**
@@ -79,11 +81,13 @@ function HeaderActions({
   onShowSummary,
   onShare,
   onShowBudget,
+  onOpenDirector,
 }: {
   conversation: Conversation | null;
   onShowSummary: () => void;
   onShare: () => void;
   onShowBudget: () => void;
+  onOpenDirector: () => void;
 }) {
   const { t } = useI18n();
   const [moreOpen, setMoreOpen] = React.useState(false);
@@ -124,6 +128,18 @@ function HeaderActions({
         onClick={openGlobalSearch}
       >
         <Search className="h-4 w-4" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8"
+        aria-label="导演台"
+        title="导演台"
+        data-testid="chat-director-open"
+        onClick={onOpenDirector}
+      >
+        <Clapperboard className="h-4 w-4" />
       </Button>
       <PlanChip conversationId={conversationId} />
       {conversation?.summaryTurns ? (
@@ -211,6 +227,7 @@ export function ChatHeader({
   onShowSummary,
   onShare,
   onShowBudget,
+  onOpenDirector,
 }: Props) {
   return (
     <>
@@ -228,6 +245,7 @@ export function ChatHeader({
           onShowSummary={onShowSummary}
           onShare={onShare}
           onShowBudget={onShowBudget}
+          onOpenDirector={onOpenDirector}
         />
       </header>
       <BranchOriginBanner conversationId={currentConversation?.id ?? null} />
