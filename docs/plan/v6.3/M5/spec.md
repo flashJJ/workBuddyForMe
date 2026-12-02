@@ -238,4 +238,4 @@ node D:\caches\temp\wbfm-m4-verify.cjs
 
 - 版本 **6.3.0**：root / web / desktop / shared `version.ts` 同步，`sync-version:check` 通过；
 - `docs/roadmap/v6.3.0-release-notes.md`、路线图当前状态与索引、`docs/plan/v6.3/README.md`（状态 + M5 行）、`blog/v6.3` 4 篇、`blog/README.md` 索引已更新；
-- 提交与 tag `v6.3.0` 见 T7 执行记录。
+- 提交与 tag：`5f66fbd6 chore(release): v6.3.0 她能听你导戏` 已推 tencent `main`；annotated tag `v6.3.0` 已推 tencent。Gitea Release 未在本轮创建。
