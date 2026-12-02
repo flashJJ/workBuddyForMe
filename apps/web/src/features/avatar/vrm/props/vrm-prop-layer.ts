@@ -32,6 +32,8 @@ interface AttachedProp {
   parent: THREE.Object3D;
   hold: PropHold | null;
   animation?: PropAnimationId;
+  /** v6.6：持物默认静止；只有 use 才播放道具自身动画（倒水/翻书/举杯） */
+  animationActive: boolean;
   elapsedMs: number;
   baseQuaternion: THREE.Quaternion;
 }
@@ -59,12 +61,12 @@ export class VrmPropLayer {
 
   /**
    * @param stage 渲染场景根节点（不是 vrm.scene）；stage 道具挂这里
-   * @param prepare 挂手持道具前把角色摆到持物姿态
+   * @param prepare 挂手持道具前把角色摆到该道具的持物姿态（pose + 手）
    */
   constructor(
     private readonly vrm: VRM,
     private readonly stage: THREE.Object3D,
-    private readonly prepare?: () => void,
+    private readonly prepare?: (pose: string, hand: 'left' | 'right' | 'both') => void,
     loader?: PropAssetLoader, getProps?: () => PropRegistry,
   ) {
     this.loader = loader ?? new GltfPropLoader();
@@ -99,7 +101,13 @@ export class VrmPropLayer {
       const object = await this.load(id, spec);
       if (this.disposed || !this.requested.has(id)) return false;
       if (this.attached.get(id)?.hold) return true;
-      if (!mountHandProp({ vrm: this.vrm, object, spec, hold, prepare: this.prepare })) {
+      if (!mountHandProp({
+        vrm: this.vrm,
+        object,
+        spec,
+        hold,
+        prepare: () => this.prepare?.(hold.pose, hold.hand),
+      })) {
         this.requested.delete(id);
         return false;
       }
@@ -110,6 +118,7 @@ export class VrmPropLayer {
         parent: object.parent ?? this.vrm.scene,
         hold,
         animation: spec.animation,
+        animationActive: false,
         elapsedMs: 0,
         baseQuaternion: object.quaternion.clone(),
       });
@@ -139,6 +148,7 @@ export class VrmPropLayer {
         parent: this.stage,
         hold: null,
         animation: spec.animation,
+        animationActive: false,
         elapsedMs: 0,
         baseQuaternion: object.quaternion.clone(),
       });
@@ -187,18 +197,19 @@ export class VrmPropLayer {
     return this.release(id) || cancelled || cancelledHand;
   }
 
-  /** v6.0 M3：使用一次——重置道具动画进度；未挂载/无动画返回 false */
+  /** v6.0 M3：使用一次——重置并启动道具动画；未挂载/无动画返回 false */
   use(id: string): boolean {
     const prop = this.attached.get(id);
     if (!prop?.animation) return false;
     prop.elapsedMs = 0;
+    prop.animationActive = true;
     return true;
   }
 
   /** 与角色共用同一 dt；在 vrm.update 之后、render 之前调用 */
   update(dtMs: number): void {
     for (const prop of this.attached.values()) {
-      if (!prop.animation) continue;
+      if (!prop.animation || !prop.animationActive) continue;
       prop.elapsedMs += dtMs;
       applyPropAnimation(prop.object, prop.baseQuaternion, prop.animation, prop.elapsedMs);
     }
@@ -238,6 +249,7 @@ export class VrmPropLayer {
         hold: null,
         // 落点件是静物：桌面上的杯子不应该继续倾倒
         animation: spec.kind === 'stage' ? spec.animation : undefined,
+        animationActive: false,
         elapsedMs: 0,
         baseQuaternion: object.quaternion.clone(),
       });
