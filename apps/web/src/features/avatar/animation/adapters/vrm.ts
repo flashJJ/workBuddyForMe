@@ -5,11 +5,9 @@
  * 把行为轨道展开成 Composer 可消费的姿势轨道，并采样 root 轨道（场景位移/摆动）。
  */
 
-import * as THREE from 'three';
 import type { ScriptLookTarget } from '@wbfm/shared/schemas';
 import type {
   BoneMask,
-  BoneQuat,
   BoneRotation,
   PoseDefinition,
   RootOffset,
@@ -20,36 +18,17 @@ import { MotionLibrary, emptySample, type MotionSample } from '../motion';
 import { MorphExecutor, MorphMixer, type MorphDebugSnapshot } from '../morph';
 import { BehaviorObserver } from '../observability';
 import { applyPose, PoseLibrary } from '../pose';
-import { Skeleton, type SkeletonBone } from '../skeleton';
+import type { RigFrame, Skeleton } from '../skeleton';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../content';
 import { POSE_EXECUTORS, type PoseExecutor } from './vrm-executors';
 import { collectTrackBones, resolveTrack } from './vrm-compose';
 import { BoneCrossFade } from './vrm-crossfade';
 import { VrmMotionApplier } from './vrm-motion-apply';
 import { ROOT_MOTIONS } from './vrm-root';
+import { createVrmSkeleton } from './vrm-skeleton';
 import type { NormalizedBoneRef } from '../../pose/bones';
 
-/** normal bone → Skeleton 读写句柄（read 复用调用方 out，不分配） */
-export function createVrmSkeleton(normBones: Map<string, NormalizedBoneRef>): Skeleton {
-  const bones: SkeletonBone[] = [];
-  for (const ref of normBones.values()) {
-    const node: THREE.Object3D = ref.node;
-    bones.push({
-      name: ref.name,
-      read(out: BoneQuat): BoneQuat {
-        out.x = node.quaternion.x;
-        out.y = node.quaternion.y;
-        out.z = node.quaternion.z;
-        out.w = node.quaternion.w;
-        return out;
-      },
-      write(quat: BoneQuat): void {
-        node.quaternion.set(quat.x, quat.y, quat.z, quat.w);
-      },
-    });
-  }
-  return new Skeleton(bones);
-}
+export { createVrmSkeleton } from './vrm-skeleton';
 
 const RUNTIME_MASK: BoneMask = { include: [] };
 /** 手部组件只写手指，挂在左右臂组下 */
@@ -92,9 +71,13 @@ export class VrmAnimationRuntime {
   private armDegraded: string | null = null;
   /** v6.1：动作采样 → 执行器/意图/欧拉的应用器（vrm-motion-apply.ts） */
   private readonly motionApplier: VrmMotionApplier;
-  constructor(normBones: Map<string, NormalizedBoneRef>, content: MotionContent = DEFAULT_MOTION_CONTENT) {
+  constructor(
+    normBones: Map<string, NormalizedBoneRef>,
+    content: MotionContent = DEFAULT_MOTION_CONTENT,
+    rigFrame?: Readonly<RigFrame>,
+  ) {
     this.normBones = normBones;
-    this.skeleton = createVrmSkeleton(normBones);
+    this.skeleton = createVrmSkeleton(normBones, rigFrame);
     this.poses = new PoseLibrary(content.poses);
     this.motions = new MotionLibrary(content.motions);
     this.behaviors = new BehaviorLibrary(content.behaviors);

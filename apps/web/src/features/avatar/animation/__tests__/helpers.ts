@@ -1,10 +1,13 @@
 import { expect } from 'vitest';
 import type { BoneQuat } from '../contracts';
 import { copyQuat } from '../math';
-import { Skeleton, type SkeletonBone } from '../skeleton';
+import { Skeleton, type RigFrame, type SkeletonBone } from '../skeleton';
 
 /** 测试用内存骨架：每根骨骼一个可读写的四元数 */
-export function createSkeleton(names: readonly string[]): {
+export function createSkeleton(
+  names: readonly string[],
+  rigFrame?: Readonly<RigFrame>,
+): {
   store: Map<string, BoneQuat>;
   skeleton: Skeleton;
 } {
@@ -20,7 +23,7 @@ export function createSkeleton(names: readonly string[]): {
       },
     };
   });
-  return { store, skeleton: new Skeleton(bones) };
+  return { store, skeleton: new Skeleton(bones, rigFrame) };
 }
 
 export function quat(): BoneQuat {

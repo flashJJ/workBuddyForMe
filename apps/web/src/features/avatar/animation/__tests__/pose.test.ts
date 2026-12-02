@@ -71,4 +71,26 @@ describe('applyPose', () => {
     };
     expect(applyPose(skeleton, pose)).toBe(0);
   });
+
+  it('VRM0 rig 只归一躯干链的 x/z，手与手臂保持原样', () => {
+    const { store, skeleton } = createSkeleton(
+      ['spine', 'leftUpperLeg', 'leftUpperArm', 'rightIndexProximal'],
+      { x: -1, z: -1 },
+    );
+    const pose: PoseDefinition = {
+      id: 'test.rig-frame',
+      mask: { include: ['spine', 'leftLeg', 'leftArm', 'rightArm'] },
+      bones: {
+        spine: { x: 0.3, y: 0.2, z: 0.1 },
+        leftUpperLeg: { x: 0.3, z: 0.1 },
+        leftUpperArm: { x: 0.3, z: 0.1 },
+        rightIndexProximal: { z: 0.4 },
+      },
+    };
+    expect(applyPose(skeleton, pose, { additive: false })).toBe(4);
+    expectQuatClose(store.get('spine'), quatFromEuler(quat(), -0.3, 0.2, -0.1));
+    expectQuatClose(store.get('leftUpperLeg'), quatFromEuler(quat(), -0.3, 0, -0.1));
+    expectQuatClose(store.get('leftUpperArm'), quatFromEuler(quat(), 0.3, 0, 0.1));
+    expectQuatClose(store.get('rightIndexProximal'), quatFromEuler(quat(), 0, 0, 0.4));
+  });
 });
