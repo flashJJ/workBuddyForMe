@@ -371,6 +371,14 @@
 - 修复：脊柱 0.3、颈/头回正略抬，`look down` 0.1；双手收窄到键盘宽度并抬到桌面高度。
 - 规则：需要「伏案/低头」的姿势必须保留脸部可见角度，双手落在桌面高度而不是胯前；没有桌子的桌宠窗口优先用自然站姿。
 
+## 51. 库外补坐标：数据在 motion、语义在 web，同一姿势三套手臂（v6.6 M5）
+
+- 现象：M4 一次巡检修了抱臂、护头、撑桌、伏案 4 个姿势，修法都是回 web 补手臂方向/欧拉；过一阵同类问题又出现。
+- 根因：姿势数据在 `@wbfm/motion`，但手臂意图表、姿势→意图映射、持物 grip 都在 `apps/web`。单姿势预览、动作采样、行为 Composer 各查各的，motion 里的姿势只能写欧拉兜底；库外补坐标成了默认修法，真源分裂成三份。
+- 修复：`ArmIntent/ArmPair`、`POSE_ARM_INTENTS`、`PROP_GRIPS` 全部搬入 `packages/motion/src/poses/semantics/`；`PoseDefinition.arms` + `withArmSemantics` 让 `POSES` 自带手臂语义并剥掉手臂欧拉；web 三条路径统一读 `pose.arms ?? POSE_ARM_INTENTS[id]`。
+- 规则：**纯数据语义（意图、grip、姿势注册）只放 motion；three.js 求解器、`rigFrame`、资产锚点偏移留 web。** 发现姿势不对时，先改 `poses/semantics/`，不要在 web 或执行器里补坐标；带 `arms` 的姿势写手臂欧拉不会生效（导出时被剥离）。回归：`packages/motion/src/poses/semantics/semantics.test.ts`。
+
+
 
 
 

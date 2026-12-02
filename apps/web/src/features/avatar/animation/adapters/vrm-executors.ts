@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { aimBone } from '../../performance/arm-relax';
 import type { NormalizedBoneRef } from '../../pose/bones';
 import {
+  ARM_INTENTS,
   BOW as BOW_POSE,
   CHIN_REST,
   EAT_HOLD,
   HANDS_ON_HIPS as HANDS_ON_HIPS_POSE,
   HUG as HUG_POSE,
+  PROP_GRIPS,
   REACT_FLINCH,
   REACT_NUZZLE,
   SCOLD_HUFF as SCOLD_HUFF_POSE,
@@ -14,25 +16,19 @@ import {
   FINGER_SEGMENTS,
   HAND_POSES,
   HAND_SHAPES,
+  gripPoseForHand,
+  type ArmVec,
   type FingerName,
+  type PropGripSpec,
 } from '@wbfm/motion/poses';
 import type { BoneMask, PoseDefinition } from '../contracts';
 import { applyPose } from '../pose';
 import { aimEatCycle, aimStretchCycle } from './vrm-arm-cycles';
 import { aimLeanDesk, aimLiftStruggle } from './vrm-gesture-arms';
-import {
-  BOW,
-  CHIN_REST_RIGHT,
-  HANDS_ON_HIPS,
-  HANG, HUG,
-  LIFT_ARM,
-  SCOLD_HUFF,
-  YAWN_RIGHT,
-  type ArmVec,
-} from '../arms/intents';
-import { PROP_GRIPS, gripPoseForHand, type PropGripSpec } from '../arms/prop-grips';
 import { lerpIntent, solveArm, solveArmPair, solveHang, solveHangSide, solveArmTargets } from '../arms/solver';
 import type { Skeleton } from '../skeleton';
+
+const { BOW, CHIN_REST_RIGHT, HANDS_ON_HIPS, HANG, HUG, LIFT_ARM, SCOLD_HUFF, YAWN_RIGHT } = ARM_INTENTS;
 
 /**
  * 姿势执行器：局部欧拉无法表达的姿势（世界空间朝向求解）。

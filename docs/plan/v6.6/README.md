@@ -8,7 +8,9 @@
   - M1 持物组件（手臂意图 + 手型 + 道具锚点 + 朝向）
   - M2 组合审计与躯干数据去重
   - M3 验收与文档
-- 状态：M0–M4 已完成；`pnpm test`（web 404 文件 1961 项）、`pnpm check`、`pnpm check:arms` 全绿；真机鞠躬前倾、杯托/花握/手机朝内已截图确认；M4 巡检修复抱臂、护头、撑桌悬空、伏案僵尸感 4 项。发布 tag 待用户确认。
+  - M4 姿势与动作真机巡检（抱臂/护头/撑桌/伏案）
+  - M5 语义层收归 `@wbfm/motion`（手臂意图 + pose.arms + 持物 grip 单一真源）
+- 状态：M0–M5 已完成；`pnpm test`（web 406 文件 1965 项）、`pnpm check`、`pnpm check:arms` 全绿；真机鞠躬前倾、杯托/花握/手机朝内已截图确认；M4 巡检修复 4 项姿势异常；M5 把纯数据语义收归 motion（three.js 求解器仍留 web）。发布 tag 待用户确认。
 
 文档：[spec](./spec.md) / [tasks](./tasks.md) / [姿势巡检记录](./pose-audit.md)
 

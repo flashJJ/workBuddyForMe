@@ -62,6 +62,26 @@
 - [x] **T4.7** 记录已知限制：坐/跪/蹲姿势需要 seat/root 锚点，独立预览会悬空；详见 [pose-audit.md](./pose-audit.md)。
 - [x] **T4.8** 修复伏案「僵尸感」：`LEAN_DESK` 抬头露脸、双手收窄抬高；`behavior.work-focus` 的 `look down` 0.8→0.1；golden 同步更新。
 
+## M5 语义层收归 motion（2026-12-03）
+
+> 背景：M4 修 bug 时发现同一姿势在「预览 / 动作 / 行为」三条路径解析不同，根因是手臂意图与 grip 在 web、姿势数据在 motion，库外补坐标成了默认修法。
+
+- [x] **T5.1** `packages/motion/src/contracts.ts`：新增 `ArmVec` / `ArmIntent` / `ArmPair`；`PoseDefinition` 增加可选 `arms`。
+- [x] **T5.2** 新增 `packages/motion/src/poses/semantics/intents.ts`：手臂意图常量表 + `mirrorIntent` / `palmInward`（由 web `animation/arms/intents.ts` 搬入）。
+- [x] **T5.3** 新增 `poses/semantics/pose-intents.ts`：`POSE_ARM_INTENTS` 姿势 → 左右手臂意图。
+- [x] **T5.4** 新增 `poses/semantics/grips.ts`：`PropGripSpec` / `PROP_GRIPS` / `HOLD_GRIP_BY_POSE` / `gripForPose` / `gripPoseForHand`。
+- [x] **T5.5** 新增 `poses/semantics/registry.ts`：`withArmSemantics` 给姿势附加 `arms` 并剥离 `bones`/`variants` 中的手臂欧拉；`POSES` 改为该函数产出。
+- [x] **T5.6** web 三条路径统一：`applyPose` 用 `pose.arms ?? POSE_ARM_INTENTS[id]`；`resolveTrack` 透传 `arms`（含动作过渡段 `lerpArmPair` 插值）；`Composer` 新增 `armSolver` 回调按 mask 求解。
+- [x] **T5.7** 删除 web 侧 `animation/arms/{intents,pose-intents,prop-grips}.ts`，全部改从 `@wbfm/motion/poses` 导入（含 6 个测试文件）。
+- [x] **T5.8** 新增 `poses/semantics/semantics.test.ts`：无手臂欧拉残留、`POSE_ARM_INTENTS` 与 `POSES.arms` 一致、grip 的 `poseId` 与手型合法、`lerpArmPair` 端点/中点正确。
+- [x] **T5.9** 结构门禁：语义文件集中在 `poses/semantics/` 子目录，`poses` 直接文件数与 300 行上限不破。
+- [x] **T5.10** 门禁：`pnpm --filter @wbfm/motion typecheck/test/build`、`pnpm --filter @wbfm/web typecheck`、avatar 全量 116 文件 683 项、`pnpm test`（web 406 文件 1965 项）、`pnpm check` 全绿。
+- [x] **T5.11** 真机复测：抱臂、护头、撑桌、伏案、持物杯/花无回退；`behavior.work-focus` 结束后手臂回到待机；`/stage?stage=play` 三席起播正常。
+- [x] **T5.12** 文档：spec 3.5 / tasks M5 / changelog / pitfalls / standards / pose-audit 记录「语义层收归 motion」与边界。
+- [x] **T5.13** `collectTrackBones` 在姿势带 `arms` 时登记手臂骨骼，避免行为结束后手臂停在最后一帧。
+
+验收：手臂意图与 grip 在仓库内只有 motion 一份真源；库外不再需要补手臂欧拉；`@wbfm/motion` 仍不含 three.js。
+
 ## 依赖与顺序
 
 ```mermaid

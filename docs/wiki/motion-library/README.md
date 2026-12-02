@@ -22,12 +22,12 @@
 - [plans.md](./plans.md)：改造方案与下一步。
 - 代码入口：
   - `apps/web/src/features/avatar/animation/`
+  - `packages/motion/src/poses/semantics/`：手臂意图表、姿势 → 意图映射、持物 grip（纯数据，v6.6 M5 收归）
   - `animation/adapters/vrm-executors.ts`：世界方向执行器
   - `animation/adapters/vrm-gesture-arms.ts`：手势手臂目标
   - `animation/adapters/vrm-crossfade.ts`：行为切换交叉淡化
   - `animation/adapters/vrm-root.ts`：root 位移/摆动
-  - `animation/arms/intents.ts`：手臂意图表（方向 + 掌心法线）
-  - `animation/arms/solver.ts`：统一手臂求解器
+  - `animation/arms/solver.ts`：统一手臂求解器（three.js，留在 web）
   - `animation/frame/ledger.ts`：帧区域台账（owner / priority / 冲突）
   - `animation/frame/ownership.ts`：骨骼 → 阶段归属与固定拓扑序
   - `animation/frame/plan.ts`：写入前区域决议与 loser 拒绝

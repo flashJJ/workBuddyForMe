@@ -15,7 +15,7 @@
 
 ### 2.1 手臂与腿部
 
-- **MUST** 用 `animation/arms/intents.ts` 的 `upper / lower / palm` 世界方向描述手臂目标；
+- **MUST** 用 `@wbfm/motion/poses` 的 `ARM_INTENTS` 常量（`upper / lower / palm` 世界方向）描述手臂目标；数值只有 motion 一份，禁止在 web 再抄一份。
 - **MUST** 让每个会移动手臂的 `pose.*` 至少满足其一：
   - 登记 `POSE_ARM_INTENTS`（方向 + 掌心）；
   - 登记 `POSE_EXECUTORS`（复杂路径/大角度动作）；
@@ -50,8 +50,15 @@
 - **MUST** 躯干俯仰/侧倾只通过 `applyPose` 的 `Skeleton.rigFrame` 归一；姿势数据按「+x = 角色前倾、+z = 角色左侧倾」的统一语义书写，禁止按单个模型反推符号。
 - **MUST** 新增手持道具先登记 `PROP_GRIPS`（手臂意图 + 手型），再在 `prop-manifest.ts` 挂 `pose.hold-*`；禁止复用 `pose.prop-hold` 表达具体握持。
 - **MUST** 持物手型只写手指，不写 `Hand` 骨；腕 roll 由 `solveArm` 的 `palm` 意图决定，掌心法线用世界方向验收。
-- **MUST** 直接预览/单姿势播放与动作采样共用 `POSE_ARM_INTENTS`；欧拉手臂只能作为无意图姿势的兜底，禁止让预览与动作走两套手臂方向。
+- **MUST** 直接预览/单姿势播放与动作采样共用 `pose.arms`（由 `POSE_ARM_INTENTS` 注册生成）；欧拉手臂只能作为无意图姿势的兜底，禁止让预览与动作走两套手臂方向。
 - **MUST** 弯膝/坐姿若没有 root 下沉或 seat 锚点，不得作为独立预览姿势暴露。
+
+### 2.6 语义归属（v6.6 M5）
+
+- **MUST** 把「纯数据语义」放 `@wbfm/motion`：手臂意图常量、`POSE_ARM_INTENTS`、`PoseDefinition.arms`、持物 grip 表；web 只保留「怎么算」的 three.js 实现。
+- **MUST** 新增/修改姿势时改 `packages/motion/src/poses/semantics/`，不要回到 web 的 `animation/arms/` 补坐标；该目录已删除。
+- **MUST NOT** 在带 `arms` 的姿势里写 `upperArm/lowerArm/hand` 欧拉兜底——`withArmSemantics` 会在导出时剥掉，写了也不生效。
+- **MUST** 保持 `@wbfm/motion` 无 three.js 依赖；求解器、`rigFrame`、资产锚点偏移不得上移。
 
 ## 3. MUST NOT（禁止）
 
@@ -65,6 +72,7 @@
 ## 4. PR 检查清单
 
 - [ ] 新 `pose.*` 是否登记意图/执行器，或进入白名单？
+- [ ] 手臂意图/grip 是否写在 `packages/motion/src/poses/semantics/`，而不是 web？
 - [ ] `applyMotion` 路径是否命中执行器/意图，过渡段是否覆盖？
 - [ ] 肘角、腕偏、掌心法线是否有单测/采样断言？
 - [ ] 三模型正面/侧面截图是否归档？
@@ -84,14 +92,17 @@
 
 | 内容 | 位置 |
 |---|---|
-| 手臂意图 | `apps/web/src/features/avatar/animation/arms/intents.ts` |
-| 持物 grip | `apps/web/src/features/avatar/animation/arms/prop-grips.ts` |
+| 手臂意图 | `packages/motion/src/poses/semantics/intents.ts` |
+| 持物 grip | `packages/motion/src/poses/semantics/grips.ts` |
+| 姿势语义注册（附加 arms / 剥欧拉） | `packages/motion/src/poses/semantics/registry.ts` |
+| 姿势定义 | `packages/motion/src/poses/*.ts` |
 | 姿势 rig 归一 | `apps/web/src/features/avatar/animation/{skeleton,pose}.ts` |
-| 姿势 → 意图 | `apps/web/src/features/avatar/animation/arms/pose-intents.ts` |
+| 姿势 → 意图 | `packages/motion/src/poses/semantics/pose-intents.ts` |
 | 动作 → 意图 | `apps/web/src/features/avatar/animation/arms/motion-intent.ts` |
 | 世界方向求解 | `apps/web/src/features/avatar/animation/arms/solver.ts` |
 | 姿势执行器 | `apps/web/src/features/avatar/animation/adapters/vrm-executors.ts` |
 | 动作采样 | `apps/web/src/features/avatar/animation/adapters/vrm.ts` |
+| 行为组合 | `apps/web/src/features/avatar/animation/{composer.ts,adapters/vrm-compose.ts}` |
 | 组合约束 | `apps/web/src/features/avatar/animation/constraints/index.ts` |
 | 避坑记录 | `docs/wiki/motion-library/pitfalls.md` |
 

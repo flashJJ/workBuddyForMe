@@ -42,7 +42,8 @@
 
 - 不重做全部动作数值，只改被坐标系影响且方向可判定的项。
 - 不新增 VRM1 模型导入；只保证数据语义不再绑死单一版本。
-- 不重构 `@wbfm/motion` 的包边界，不移动手臂意图表。
+- 不把三维求解搬进 `@wbfm/motion`：three.js 求解器、`rigFrame`、资产锚点偏移仍在 web。
+- （M5 修订）原「不移动手臂意图表」的目标已由用户批准作废：纯数据语义层收归 motion，见 3.5。
 
 ## 3. 设计
 
@@ -158,6 +159,37 @@ interface PropGripSpec {
    - 小剧场 `/stage?stage=play` 播一集，确认无回归。
 3. 文档收尾：更新 `docs/wiki/motion-library/changelog.md`；如走版本发布，再按流程补 release notes / roadmap / 博客（tag 需用户确认）。
 
+### 3.5 M5：语义层收归 `@wbfm/motion`
+
+M4 暴露的 4 个姿势异常（抱臂变叉腰、护头变叉腰、撑桌悬空、伏案僵尸感）根因同类：**手臂意图表、姿势注册与持物 grip 都在 web，motion 的姿势数据只能写欧拉兜底**，于是出现三套真源：
+
+1. 单姿势预览：`VrmAnimationRuntime.applyPose` 直接用 `pose.bones` 里的手臂欧拉；
+2. 动作采样：`applyMotionArmIntent` 查 web 的 `POSE_ARM_INTENTS`；
+3. 行为 Composer：`ComposeTrack.arms` 查询后再调求解器。
+
+同一个姿势 id 在三条路径上可能给出不同手臂，库外补坐标就成了默认修法。
+
+设计：
+
+1. 纯数据语义进 motion（`packages/motion/src/poses/semantics/`）：
+   - `intents.ts`：`ArmIntent` / `ArmPair` / 常量表 / `mirrorIntent` / `palmInward`（由 web `animation/arms/intents.ts` 搬入）；
+   - `pose-intents.ts`：`POSE_ARM_INTENTS`（姿势 id → 左右手臂意图）；
+   - `grips.ts`：`PropGripSpec` / `PROP_GRIPS` / `HOLD_GRIP_BY_POSE` / `gripForPose` / `gripPoseForHand`；
+   - `registry.ts`：`withArmSemantics(base)` —— 给带意图的姿势附加 `arms`，并剥掉 `bones`/`variants` 里的手臂欧拉；
+   - `index.ts`：命名空间导出（`ARM_INTENTS`）+ 具名导出。
+2. `PoseDefinition` 增加 `arms?: ArmPair`；`POSES` 导出即携带 arms。**含义：有 arms 的姿势，运行时只能走手臂求解器，不得再写 upperArm/lowerArm/hand 欧拉兜底。**
+3. web 三条路径统一读 `pose.arms ?? POSE_ARM_INTENTS[id]`：
+   - `applyPose` 直出（预览/空轨）；
+   - `resolveTrack` 把 `arms` 带进 `ComposeTrack`；
+   - `Composer` 新增 `armSolver` 回调，在 `applyPose` 后按 mask 求解手臂。
+4. 留在 web 的部分（有意不搬）：`arms/solver.ts`（three.js 向量/四元数求解）、`rigFrame` 归一、执行器里的世界方向映射、道具资产锚点偏移。
+5. motion 内新增纯数据测试 `poses/semantics/semantics.test.ts`：
+   - 带 arms 的姿势在 `POSES` 里不得残留手臂欧拉；
+   - `POSE_ARM_INTENTS` 与 `POSES[id].arms` 完全一致（防双真源）；
+   - grip 的 `poseId` 必须是运行时执行器 id（`pose.hold-*` / `pose.prop-hold`），左右手型必须存在于 `HAND_POSES`。
+
+结构约束：`packages/motion/src/poses` 直接文件数已达上限，语义文件全部放 `poses/semantics/` 子目录；`poses/index.ts` 只保留姿势常量与 `POSES` 组装。
+
 ## 4. 影响面清单
 
 | 动作 / 组合 | 现状（VRM0） | 修复后 |
@@ -179,6 +211,8 @@ interface PropGripSpec {
 - `PropSpec` 新增可选 `alongY` / `pitch`；旧 manifest 不填即 0。
 - `HandShapeName` 扩展属于新增枚举值；`HAND_POSES` 数量变化需同步快照。
 - 新增 `pose.hold-*` 姿势 id；旧 `pose.prop-hold` 保留。
+- `PoseDefinition` 新增可选 `arms?: ArmPair`（M5）；`POSES` 对外只暴露带 arms 的快照，带意图姿势的手臂欧拉在导出时剥离。
+- `@wbfm/motion/poses` 新增语义子路径导出（`ARM_INTENTS` / `POSE_ARM_INTENTS` / `PROP_GRIPS` 等）；web 侧同名模块删除，旧导入路径不再可用（仓内已全量迁移）。
 - 无 shared schema / 网络协议 / 数据库变更。
 
 ## 6. 风险与回滚
@@ -201,6 +235,8 @@ interface PropGripSpec {
 5. 手机：掌心朝内，屏幕朝角色；麦克风：握拳、手近嘴。
 6. `pnpm check`、`pnpm test`、`pnpm check:arms` 全绿；现有手型/掌心 roll 无回退。
 7. 小剧场播一集无回归；道具 attach/detach、行为打断、场景结束卸载正常。
+8. （M5）同一姿势 id 在「单姿势预览 / 动作采样 / 行为 Composer」三条路径解析出同一组手臂意图；motion 内纯数据测试可复现「删掉 `POSES.arms` 即失败」。
+9. （M5）`packages/motion/src/poses` 目录预算与 300 行上限不破；`@wbfm/motion` 不引入 three.js 依赖。
 
 ## 8. 分支与提交
 
@@ -210,4 +246,6 @@ interface PropGripSpec {
 
 ## 9. 审批
 
-已确认（2026-12-03）：按 M0 → M1 → M2 → M3 全量实施；接受「躯干链归一、手臂/手/手指不动」的边界。实现与验收结果见 [tasks.md](./tasks.md) 与 changelog；发布 tag 仍需用户确认。
+已确认（2026-12-03）：按 M0 → M1 → M2 → M3 全量实施；接受「躯干链归一、手臂/手/手指不动」的边界。
+
+追加确认（2026-12-03）：M4 巡检后按用户意见做 **M5 语义层收归**——手臂意图表、姿势 arms 语义、持物 grip 搬进 `@wbfm/motion`，three.js 求解器与 rig/资产偏移留在 web。实现与验收结果见 [tasks.md](./tasks.md) 与 changelog；发布 tag 仍需用户确认。

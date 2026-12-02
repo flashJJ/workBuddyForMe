@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { aimBone, orientPalm } from '../../performance/arm-relax';
 import type { NormalizedBoneRef } from '../../pose/bones';
-import { HANG, type ArmIntent, type ArmPair, type ArmVec } from './intents';
+import { ARM_INTENTS, type ArmIntent, type ArmPair, type ArmVec } from '@wbfm/motion/poses';
+
+const { HANG } = ARM_INTENTS;
 
 /**
  * 统一手臂求解器：唯一写「大臂方向 + 前臂方向 + 腕 roll」的地方。
  *
- * 所有动作只声明意图（arms/intents.ts），不再各自拼 aimBone/orientPalm；
+ * 所有动作只声明意图（@wbfm/motion/poses），不再各自拼 aimBone/orientPalm；
  * 这样方向与掌心不会互相覆写，新增动作也不会改变其他状态。
  */
 

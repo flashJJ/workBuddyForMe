@@ -4,7 +4,7 @@ import type { NormalizedBoneRef } from '../../../pose/bones';
 import { createVrmSkeleton } from '../../adapters/vrm';
 import { POSE_EXECUTORS } from '../../adapters/vrm-executors';
 import { NORM_BONE_NAMES } from '../../mask';
-import { PROP_GRIPS } from '../../arms/prop-grips';
+import { PROP_GRIPS } from '@wbfm/motion/poses';
 import { loadModelRig, modelPath } from './vrm-rig';
 
 /**

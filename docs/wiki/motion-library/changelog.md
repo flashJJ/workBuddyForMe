@@ -11,6 +11,16 @@
 - 验证：`pose-frame.test.ts`（三模型 bow/hug/eat 向前、yawn 向后）、`prop-grip-audit.test.ts`（掌心法线与握力排序）、`prop-grips.test.ts`、`vrm-prop-layer.test.ts`；全量 `pnpm test`（web 404 文件 1961 项）与 `pnpm check` 通过；真机鞠躬前倾、杯竖直落掌、花拳握花茎、手机屏幕朝角色。
 - 相关：`animation/{skeleton,pose}.ts`、`animation/arms/{intents,prop-grips}.ts`、`animation/adapters/vrm*.ts`、`vrm/props/{prop-manifest,vrm-prop-mount}.ts`。
 
+### 2026-12-03 v6.6 M5 语义层收归 motion
+
+- 结构：手臂意图表（`ARM_INTENTS`）、姿势意图映射（`POSE_ARM_INTENTS`）、持物 grip（`PROP_GRIPS` 等）从 `apps/web` 搬入 `packages/motion/src/poses/semantics/`；web 同名模块删除。
+- 契约：`PoseDefinition` 增加 `arms?: ArmPair`；`POSES` 由 `withArmSemantics` 产出，带意图姿势自动携带 `arms` 并剥离 `bones`/`variants` 里的手臂欧拉，避免双真源。
+- 运行时：`applyPose` 直出、动作采样、行为 `Composer` 三条路径统一读 `pose.arms ?? POSE_ARM_INTENTS[id]`；`ComposeTrack` 透传 `arms`，`Composer` 新增 `armSolver` 回调在 `applyPose` 后按 mask 求解。
+- 过渡与复位：动作过渡段用 `lerpArmPair` 插值两端意图（缺一侧时向垂臂过渡）；`collectTrackBones` 在姿势带 `arms` 时登记手臂骨骼，行为结束后手臂能回帧快照，不会停在最后一帧。
+- 边界：three.js 求解器（`arms/solver.ts`）、`rigFrame` 归一、执行器世界方向、道具资产锚点仍留 web；`@wbfm/motion` 保持纯数据、无 three.js 依赖。
+- 验证：motion 新增 `semantics.test.ts`（无手臂欧拉残留、意图表与 `POSES.arms` 一致、grip poseId/手型合法）；motion 3 文件 8 项、web avatar 116 文件 683 项、`pnpm check` 全绿；真机抱臂/护头/撑桌/伏案/持物无回退。
+- 相关：`packages/motion/src/{contracts.ts,poses/index.ts,poses/semantics/*}`、`animation/{pose,composer}.ts`、`animation/adapters/{vrm,vrm-compose,vrm-executors}.ts`。
+
 ### 2026-12-03 v6.6 姿势与动作巡检修复
 
 - 真机巡检 62 姿势 + 39 动作 + 15 行为（116 项），记录见 `docs/plan/v6.6/pose-audit.md`。
