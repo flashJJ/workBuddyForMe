@@ -222,7 +222,20 @@ node D:\caches\temp\wbfm-m4-verify.cjs
 `wbfm-m5-subtitle-sample.cjs`：50 条语料逐条经 `/api/pet/perform` 的 `say` 指令上真实桌宠气泡，**50/50 逐字一致**，每条之间气泡清空无残留。
 性能口径：抽样前后 canvas 均为 **1**；JS heap **78,908,540 → 70,455,065** 字节（未增长）。
 报告：`D:\caches\temp\wbfm-m5-subtitle-report.json`，截图 `wbfm-m5-subtitle.png`。
-舞台说明/选项/分隔线过滤由 `@wbfm/shared` 的 3 条单测复核通过；未做 50 条不同语音的逐一真机采样。
+舞台说明/选项/分隔线过滤由 `@wbfm/shared` 的 3 条单测复核通过。
+
+### 9.3.1 50 条不同语音真机抽样（2026-12-02 追加）
+
+首轮 `say` 抽样只验证了字幕渲染，未经过 TTS。追加一轮**真实语音**抽样：
+
+- 语料：50 条互不相同的陈述句（8–16 字），分 5 片、每片 10 条，避免 dev server 内存重启打断；
+- 链路：临时「复读机」助手 → `/api/chat/stream`（`voice:{tts:true}`）→ 本地 MeloTTS 合成 → 主窗语音中继 → 桌宠 IPC `subtitle`/`state` → 气泡 DOM；
+- 判定：助手回复原句、IPC 语音字幕逐字等于原句、气泡 DOM 文本等于原句、本轮出现 `speaking`；
+- 结果：**50/50 PASS**（reply 50/50、IPC 字幕 50/50、DOM 气泡 50/50、speaking 50/50）；第 41 条首次因气泡 DOM 捕获窗口过短记为未捕获，语音字幕已命中，单独重跑后捕获成功（报告中标记 `retried`）；
+- 报告：`D:\caches\temp\wbfm-m5-voice-report.json`（分片 `wbfm-m5-voice-report-{0,10,20,30,40}.json`），气泡截图 `wbfm-m5-voice-bubble.png`；
+- 清理：临时助手/会话全部删除，dev 库恢复为 14 条 `work` 会话、0 条 `pet`。
+
+补充观察：把 50 句放在**一次**回复里时，模型流式输出很快，5 句 TTS 帧在末尾数百毫秒内涌出，气泡可能来不及逐句绘制；逐轮对话（正常使用形态）不受影响。该现象记入发行说明「已知边界」，本轮不修改实现。
 
 ### 9.4 备份与升级
 
