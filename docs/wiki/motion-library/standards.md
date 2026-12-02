@@ -50,6 +50,8 @@
 - **MUST** 躯干俯仰/侧倾只通过 `applyPose` 的 `Skeleton.rigFrame` 归一；姿势数据按「+x = 角色前倾、+z = 角色左侧倾」的统一语义书写，禁止按单个模型反推符号。
 - **MUST** 新增手持道具先登记 `PROP_GRIPS`（手臂意图 + 手型），再在 `prop-manifest.ts` 挂 `pose.hold-*`；禁止复用 `pose.prop-hold` 表达具体握持。
 - **MUST** 持物手型只写手指，不写 `Hand` 骨；腕 roll 由 `solveArm` 的 `palm` 意图决定，掌心法线用世界方向验收。
+- **MUST** 直接预览/单姿势播放与动作采样共用 `POSE_ARM_INTENTS`；欧拉手臂只能作为无意图姿势的兜底，禁止让预览与动作走两套手臂方向。
+- **MUST** 弯膝/坐姿若没有 root 下沉或 seat 锚点，不得作为独立预览姿势暴露。
 
 ## 3. MUST NOT（禁止）
 

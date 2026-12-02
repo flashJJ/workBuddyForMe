@@ -51,6 +51,16 @@
 
 验收：spec 第 7 节 7 条全部满足；无新增 silent catch、文件行数与目录预算不破。
 
+## M4 姿势与动作真机巡检（2026-12-03）
+
+- [x] **T4.1** 真机巡检 62 姿势 + 39 动作 + 15 行为（116 项），中立重置后逐项采样骨骼坐标与截图。
+- [x] **T4.2** 修复抱臂：`CROSSED_ARMS` 意图，上臂外张、前臂胸前交叠；`motion.arms-crossed` 同步生效。
+- [x] **T4.3** 修复护头：新增 `GUARD_HEAD` 意图，双手抬到头侧。
+- [x] **T4.4** 修复撑桌悬空：`LEAN_DESK` 双腿回正，脚落回地面；`behavior.work-focus` golden 同步更新。
+- [x] **T4.5** 单姿势预览 / `applyPose` 直出接入 `POSE_ARM_INTENTS`，与动作采样共用同一张意图表。
+- [x] **T4.6** 新增 `pose-intent-audit.test.ts`（抱臂/护头/撑桌），avatar 全量与 `pnpm check` 通过。
+- [x] **T4.7** 记录已知限制：坐/跪/蹲姿势需要 seat/root 锚点，独立预览会悬空；详见 [pose-audit.md](./pose-audit.md)。
+
 ## 依赖与顺序
 
 ```mermaid

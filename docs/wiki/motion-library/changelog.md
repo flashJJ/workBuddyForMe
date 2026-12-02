@@ -11,6 +11,15 @@
 - 验证：`pose-frame.test.ts`（三模型 bow/hug/eat 向前、yawn 向后）、`prop-grip-audit.test.ts`（掌心法线与握力排序）、`prop-grips.test.ts`、`vrm-prop-layer.test.ts`；全量 `pnpm test`（web 404 文件 1961 项）与 `pnpm check` 通过；真机鞠躬前倾、杯竖直落掌、花拳握花茎、手机屏幕朝角色。
 - 相关：`animation/{skeleton,pose}.ts`、`animation/arms/{intents,prop-grips}.ts`、`animation/adapters/vrm*.ts`、`vrm/props/{prop-manifest,vrm-prop-mount}.ts`。
 
+### 2026-12-03 v6.6 姿势与动作巡检修复
+
+- 真机巡检 62 姿势 + 39 动作 + 15 行为（116 项），记录见 `docs/plan/v6.6/pose-audit.md`。
+- 抱臂：新增 `CROSSED_ARMS`，`pose.stance-arms-crossed` 与 `motion.arms-crossed` 不再双手叉腰。
+- 护头：新增 `GUARD_HEAD`，`pose.react-guard-head` 双手抬到头侧。
+- 预览同源：`VrmAnimationRuntime.applyPose` 直接应用 `POSE_ARM_INTENTS`，预览与动作采样不再两套手臂方向。
+- 撑桌：`LEAN_DESK` 双腿回正，修复独立预览悬空；`behavior.work-focus` golden 同步更新。
+- 验证：`pose-intent-audit.test.ts`（3 项）、avatar 全量、`pnpm check`、`pnpm test`。
+
 ## 2026-11-13 P5.5.35 P8.5 定时入口
 
 - 调度：新增 `generation/schedule/`，固定 10 点 / 16 点两个窗口、每日最多 2 次、两次间隔 ≥4h；`enabled` 跨天保留、`runsToday` 每天清零；默认关闭。

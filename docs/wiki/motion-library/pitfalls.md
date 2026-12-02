@@ -350,6 +350,20 @@
 - 修复：`animation/arms/prop-grips.ts` 引入 grip（手臂意图 + 手型）；cup/stem/phone/mic 各自映射；`prepare(pose, hand)` 按该道具 grip 摆臂再挂载；挂载朝向改为模型空间锚定（`sceneWorld⁻¹ × handWorld`）；`use(id)` 才启动道具自身动画，`attach` 默认静止。
 - 规则：新增道具先声明 grip 再挂 manifest；挂载前必须用该道具自己的姿势；朝向锚定模型空间而不是世界空间；持物 ≠ 使用，动画只在 `use` 后播放。回归：`prop-grip-audit.test.ts` 断言杯掌朝上、花/手机/麦克风掌朝内、握柄比托杯更弯；`vrm-prop-layer.test.ts` 断言 prepare 收到 `pose.hold-cup`、attach 不自动倒；`vrm-prop-mount.test.ts` 断言转身后花在模型空间仍竖直。
 
+## 48. 抱臂/护头变成双手叉腰：预览不走意图表（v6.6）
+
+- 现象：`pose.stance-arms-crossed` 与 `motion.arms-crossed` 双手在胯部；`pose.react-guard-head` 也没有护头。
+- 根因：单姿势预览只走欧拉兜底，没有应用 `POSE_ARM_INTENTS`；抱臂意图本身的前臂也几乎朝下。护头只有欧拉手臂，VRM0 上 z 旋转会把前臂转向下。
+- 修复：新增 `CROSSED_ARMS` / `GUARD_HEAD` 意图；`VrmAnimationRuntime.applyPose` 在没有执行器时应用意图表，让预览与动作采样同源。
+- 规则：新增姿势必须同时提供意图或执行器；直接预览/单姿势播放必须走意图表，欧拉只能作为无手臂姿势的兜底。回归：`pose-intent-audit.test.ts`。
+
+## 49. 撑桌悬空：弯膝姿势没有 root 下沉（v6.6）
+
+- 现象：`pose.lean-desk` 双脚抬到髋部以上，人悬空。
+- 根因：姿势自带膝弯，但没有 root 下沉；独立预览时弯膝把脚抬起来。
+- 修复：`LEAN_DESK` 双腿只回正，不弯膝；前倾与手部前伸仍由躯干/手臂意图负责。
+- 规则：需要弯膝/坐姿的姿势必须同时提供 root 下沉或 seat 锚点，否则不要放进独立预览。坐/跪/蹲的预览限制已记录在 `docs/plan/v6.6/pose-audit.md`。
+
 
 
 
