@@ -24,13 +24,14 @@
 
 ## 当前状态
 
-- 最新发布：v6.2.0「演得更真」（2026-12-01，tag `v6.2.0` 已推 tencent/gitea；Gitea Release 已发布：<https://192.168.1.15:44543/admin/workBuddyForMe/releases/tag/v6.2.0>；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)；GitHub 暂停更新）。
-- 当前版本：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；状态为**已发布**，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
-- 下一版（📝 规划中）：v6.3「她能听你导戏」——桌宠能力清单、统一表演指令通道、智能体工具面与对话层次收口；方案见 [docs/plan/v6.3](../plan/v6.3/README.md)。
+- 最新发布：v6.3.0「她能听你导戏」（2026-12-02，tag `v6.3.0` 已推 tencent；Gitea Release 另行发布；发行说明见 [v6.3.0](./v6.3.0-release-notes.md)；GitHub 暂停更新）。
+- 当前版本：v6.3「桌宠表演能力化与对话层次收口」——能力清单、统一指令通道、智能体工具面、导演台、私聊与字幕；状态为**已发布**，方案见 [docs/plan/v6.3](../plan/v6.3/README.md)。
+- 下一版：待规划（新方向先落候选，见 [`candidates/`](./candidates/README.md)）。
+- 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
 - 上一版：v5.13.0「情绪与关系归她所有」——情绪、关系等级与共同里程碑归属改为每个形象一份；发行说明见 [v5.13.0](./v5.13.0-release-notes.md)。
 - 上一版：v5.12.0「她站在操作者这一层」——自我注入解绑助手记忆、跨助手近况与按需检索、时间/关系口径全局化；发行说明见 [v5.12.0](./v5.12.0-release-notes.md)。
-- 数据库：`LATEST_SCHEMA_VERSION = 66`（v065 消息 FTS、v066 external content + rowid）；旧库首次启动自动迁移并回填索引。
+- 数据库：`LATEST_SCHEMA_VERSION = 67`（v067 会话 `kind`）；旧库首次启动自动迁移并补默认 `work`。
 - 发布节奏：v4.24 起小版本密集发布；自 v6.2 起**只推工蜂（tencent）与 NAS Gitea**，发布与发行说明走 Gitea，GitHub 暂停更新（流程繁琐，影响开发效率）。
 
 ## 版本索引
@@ -147,10 +148,10 @@
 | v6.0 | 表演与剧场：动作段落、走位镜头、道具交互、演出类型与每日 AI 剧场 | ✅ 随 v6.1.0 发布 | 2026-12-01 | [方案](../plan/v6.0/README.md) · [盘点](../plan/v6.0/01-capability-audit.md) · [表演模型](../plan/v6.0/02-performance-model.md) · [每日剧场](../plan/v6.0/03-daily-theater.md) · [里程碑](../plan/v6.0/04-milestones-and-tests.md) | [v6.1.0](./v6.1.0-release-notes.md) | — | 随 `v6.1.0` |
 | v6.1 | 能登台的角色：动作自然度、3D 道具、BGM、按类型生成、引擎状态卡与资产收口 | ✅ 已发布 v6.1.0 | 2026-12-01 | [方案](../plan/v6.1/README.md) · [根因](../plan/v6.1/01-motion-naturalness.md) · [遗留项](../plan/v6.1/02-leftovers.md) | [v6.1.0](./v6.1.0-release-notes.md) | 待补 | `v6.1.0` |
 | v6.2 | 演得更真：真实运镜、场景灯光、落点与跨席共桌、观看偏好与衣橱试点 | ✅ 已发布 v6.2.0 | 2026-12-01 | [方案](../plan/v6.2/README.md) · [契约](../plan/v6.2/contracts.md) | [v6.2.0](./v6.2.0-release-notes.md) | [blog/v6.2](../../blog/v6.2/) 4 篇 | `v6.2.0` |
-| v6.2 | 舞台表现力二期：真实运镜、灯光后处理、走位/道具补齐、导演台设置化与 L3 资产试点 | 📝 规划中 | — | [方案](../plan/v6.2/README.md) | — | — | — |
-| v6.3 | 她能听你导戏：桌宠表演能力化、统一指令通道与对话层次收口 | 📝 规划中 | — | [方案](../plan/v6.3/README.md) | — | — | — |
+| v6.3 | 她能听你导戏：能力清单、统一指令通道、智能体工具面、导演台、私聊与字幕 | ✅ 已发布 v6.3.0 | 2026-12-02 | [方案](../plan/v6.3/README.md) · [验收](../plan/v6.3/M5/spec.md) | [v6.3.0](./v6.3.0-release-notes.md) | [blog/v6.3](../../blog/v6.3/) 4 篇 | `v6.3.0` |
 
 ## 已发布记录（按版本倒序）
+
 
 ### v5.4 记得准：规则与证据、任务级记忆评测、工作区收口
 

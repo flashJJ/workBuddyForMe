@@ -34,7 +34,10 @@ export function useDirectorPrograms(open: boolean): DirectorProgramsState {
 
   React.useEffect(() => {
     if (!open) return;
-    void refresh().catch(() => undefined);
+    // 列表失败不阻塞导演台：保留空列表，用户仍可拖入步骤试演
+    void refresh().catch((error) => {
+      console.warn('[pet-director] 拉取小节目失败', error);
+    });
   }, [open, refresh]);
 
   const save = React.useCallback(async (input: PetPerformanceProgramInput) => {
