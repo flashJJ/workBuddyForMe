@@ -24,6 +24,8 @@ interface UseChatPetRelayArgs {
   messages: Message[];
   conversationId: string | null;
   subscribeLevel: (sink: (level: number) => void) => () => void;
+  /** v6.4 M4：帧真正开始播放时才中继字幕（不再跟合成帧） */
+  subscribeFrameStart: (sink: (frame: VoiceAudioFrame) => void) => () => void;
   /** F8：主动轮气泡文本（存在时桌宠表情优先跟随它） */
   proactiveContent?: string | null;
 }
@@ -31,8 +33,6 @@ interface UseChatPetRelayArgs {
 interface UseChatPetRelayResult {
   /** 桌宠窗是否打开（主窗形象栏据此让位） */
   petOpen: boolean;
-  /** 喂给语音桥 onAudio：同时入播放队列（由调用方负责）与桌宠字幕中继 */
-  onAudioFrame: (frame: VoiceAudioFrame) => void;
 }
 
 /**
@@ -47,6 +47,7 @@ export function useChatPetRelay({
   messages,
   conversationId,
   subscribeLevel,
+  subscribeFrameStart,
   proactiveContent = null,
 }: UseChatPetRelayArgs): UseChatPetRelayResult {
   const petBridge = React.useMemo(() => getPetBridge(), []);
@@ -78,6 +79,12 @@ export function useChatPetRelay({
     mood,
   });
 
+  // v6.4 M4：字幕跟随播放起点；静音帧不会进到这里
+  React.useEffect(() => {
+    if (!petOpen) return;
+    return subscribeFrameStart(onAudioFrame);
+  }, [petOpen, subscribeFrameStart, onAudioFrame]);
+
   // v2.3 P2-2：系统信号中继（语音起点/结束 + 授权后的锁屏/唤醒/空闲越阈）
   usePetSignalRelay({ active: petOpen, voiceState });
 
@@ -94,5 +101,5 @@ export function useChatPetRelay({
       .catch(() => undefined);
   }, [petBridge, voiceSettings]);
 
-  return { petOpen, onAudioFrame };
+  return { petOpen };
 }

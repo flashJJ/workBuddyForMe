@@ -66,7 +66,9 @@ export function useVoiceOutlet(role: VoiceWindowRole): VoiceOutletRuntime {
       setIsOwner(true);
       return;
     }
-    void bridge.getState().then(apply).catch(() => undefined);
+    void bridge.getState().then(apply).catch((error: unknown) => {
+      console.warn('[wbfm] 读取语音出口状态失败，按当前角色继续:', error);
+    });
     return bridge.onOwner((event) => apply({ ownerId: event.ownerId, epoch: event.epoch }));
   }, [bridge, apply]);
 
@@ -101,7 +103,9 @@ export function useVoiceOutlet(role: VoiceWindowRole): VoiceOutletRuntime {
   React.useEffect(() => {
     if (!bridge) return;
     return () => {
-      void bridge.release({ requestId: nextRequestId() }).catch(() => undefined);
+      void bridge.release({ requestId: nextRequestId() }).catch(() => {
+        /* 卸载竞态：窗口已销毁时 IPC 会拒绝，主进程按 closed 兜底释放 */
+      });
     };
   }, [bridge]);
 

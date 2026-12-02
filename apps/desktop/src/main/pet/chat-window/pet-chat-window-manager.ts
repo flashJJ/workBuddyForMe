@@ -19,6 +19,7 @@ import {
   type PetChatWindowBounds,
   type PetChatWorkArea,
 } from './pet-chat-window-state';
+import { PetChatWindowGeometry } from './pet-chat-window-geometry';
 
 interface PetChatWebContentsLike {
   send(channel: string, payload?: unknown): void;
@@ -106,6 +107,8 @@ export class PetChatWindowManager {
   private loaded = false;
   private pendingPromptKey: PetChatPromptKey | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 几何落盘跟踪：只记用户增量，系统外扩不进文件 */
+  private readonly geometry = new PetChatWindowGeometry();
   /** 主窗关闭级联监听只挂一次（manager 可能早于主窗创建） */
   private mainCloseHooked = false;
 
@@ -186,22 +189,27 @@ export class PetChatWindowManager {
   private createWindow(bounds: PetChatWindowBounds): PetChatWindowLike {
     const url = buildPetChatUrl(this.deps.boot);
     const factory = this.deps.createWindow ?? defaultCreateWindow(this.deps.isDev);
-    return factory(buildPetChatWindowOptions(this.deps, bounds), url);
+    const win = factory(buildPetChatWindowOptions(this.deps, bounds), url);
+    this.geometry.start(bounds, win);
+    return win;
   }
 
   private attach(win: PetChatWindowLike): void {
     win.once('ready-to-show', () => {
-      if (!this.quitting && this.win === win && !win.isDestroyed()) win.show();
+      if (this.quitting || this.win !== win || win.isDestroyed()) return;
+      win.show();
+      this.geometry.markSettled(win, () => this.win === win && !this.quitting);
     });
     win.on('closed', () => {
       if (this.win !== win) return;
       this.win = null;
       this.loaded = false;
       this.pendingPromptKey = null;
+      this.geometry.reset();
       this.deps.onClosed?.();
     });
-    win.on('moved', () => this.scheduleSave());
-    win.on('resized', () => this.scheduleSave());
+    win.on('moved', () => this.handleGeometryChange(win));
+    win.on('resized', () => this.handleGeometryChange(win));
     win.webContents.on('did-finish-load', () => {
       if (this.win !== win) return;
       this.loaded = true;
@@ -239,6 +247,11 @@ export class PetChatWindowManager {
     main.once('closed', () => this.close());
   }
 
+  /** 用户拖动/缩放：只把这次增量叠加到落盘值，系统外扩不进落盘 */
+  private handleGeometryChange(win: PetChatWindowLike): void {
+    if (this.geometry.handleChange(win)) this.scheduleSave();
+  }
+
   private scheduleSave(): void {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
@@ -250,7 +263,7 @@ export class PetChatWindowManager {
   private flushBounds(): void {
     const win = this.win;
     if (!win || win.isDestroyed()) return;
-    const { x, y, width, height } = win.getBounds();
+    const { x, y, width, height } = this.geometry.current(win);
     if (![x, y, width, height].every((value) => Number.isFinite(value))) return;
     savePetChatWindowState(this.deps.userDataDir, { x, y, width, height });
   }

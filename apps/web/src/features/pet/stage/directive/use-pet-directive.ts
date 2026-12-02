@@ -2,10 +2,13 @@
 
 import * as React from 'react';
 import type { WbfmPetBridge } from '@wbfm/shared/pet';
+import type { MessageKey } from '@wbfm/shared/i18n';
 import {
   checkPerformanceBudget,
   findMissingCapabilities,
   petPerformanceRequestSchema,
+  PET_PERFORMANCE_MAX_SEQUENCE_MS,
+  PET_SCENE_INLINE_UNSUPPORTED_DETAIL,
   type CameraPreset,
   type PetPerformanceAction,
   type PetPerformanceCommand,
@@ -13,6 +16,7 @@ import {
   type PetPerformanceRequest,
   type StageLightingPreset,
 } from '@wbfm/shared/schemas';
+import { BUILT_IN_SCENES } from '@/features/avatar/registry';
 import { getPetCapabilityManifest } from '../../capabilities/manifest';
 import { getPetBridge } from '../../pet-bridge';
 import {
@@ -23,6 +27,7 @@ import {
   type PetPropPlanBridge,
 } from './execute';
 import type { PetStagePropPlacement } from './prop-plan';
+import { planPetScene, type PetSceneSkipped } from './scene';
 import { startPetSequence, type PetSequenceHandle } from './sequence';
 import { petSlotToPoint } from './stage-points';
 
@@ -41,6 +46,8 @@ export interface PetDirectiveOptions {
   wake?: () => void;
   /** 测试注入；缺省读 window.wbfm.pet */
   bridge?: WbfmPetBridge | null;
+  /** v6.4 M4：场戏台词池翻译（缺省时 line/pool 类 cue 记跳过） */
+  translate?: (key: MessageKey) => string;
 }
 
 interface RunContext {
@@ -85,6 +92,15 @@ function gateOutcome(options: PetDirectiveOptions): PetDirectiveOutcome | null {
   return null;
 }
 
+/** 场戏回执附诊断信息；无跳过项时保持原样 */
+function withSceneSkipped(
+  outcome: PetDirectiveOutcome,
+  skipped: PetSceneSkipped,
+): PetDirectiveOutcome {
+  if (skipped.kinds.length === 0 && skipped.actors.length === 0) return outcome;
+  return { ...outcome, skipped } as PetDirectiveOutcome;
+}
+
 /** 门控 → 预算 → 能力清单 → 槽位 → 执行（sequence 由调度器编排） */
 async function runDirective(
   options: PetDirectiveOptions,
@@ -96,7 +112,49 @@ async function runDirective(
 
   const command = request.command;
   if (command.kind === 'scene') {
-    return { ok: false, reason: 'unsupported_avatar', detail: 'M2 暂不支持场戏指令' };
+    if ('beats' in command) {
+      return {
+        ok: false,
+        reason: 'unsupported_avatar',
+        detail: PET_SCENE_INLINE_UNSUPPORTED_DETAIL,
+      };
+    }
+    const scene = BUILT_IN_SCENES.find((item) => item.id === command.sceneId);
+    if (!scene) {
+      return {
+        ok: false,
+        reason: 'unknown_capability',
+        detail: `scene:${command.sceneId}`,
+        missing: [{ kind: 'scene', id: command.sceneId }],
+      };
+    }
+    const plan = planPetScene(scene, { translate: options.translate });
+    if (plan.steps.length === 0) {
+      return withSceneSkipped(
+        { ok: false, reason: 'unsupported_avatar', detail: '场戏没有当前角色可执行的 cue' },
+        plan.skipped,
+      );
+    }
+    if (plan.durationMs > PET_PERFORMANCE_MAX_SEQUENCE_MS) {
+      return withSceneSkipped(
+        {
+          ok: false,
+          reason: 'budget_exceeded',
+          detail: `场戏 ${plan.durationMs}ms 超过上限 ${PET_PERFORMANCE_MAX_SEQUENCE_MS}ms`,
+        },
+        plan.skipped,
+      );
+    }
+    // 复用 sequence 的预算/能力/槽位校验与调度，避免两套执行口径
+    const outcome = await runDirective(
+      options,
+      {
+        requestId: request.requestId,
+        command: { kind: 'sequence', items: plan.steps, totalMs: plan.durationMs },
+      },
+      ctx,
+    );
+    return withSceneSkipped(outcome, plan.skipped);
   }
   const budget = checkPerformanceBudget(command);
   if (budget) return { ok: false, reason: budget.reason, detail: budget.detail };
@@ -173,7 +231,14 @@ export function usePetDirective(options: PetDirectiveOptions): void {
           : { ok: false, reason: 'unknown_capability', detail: '指令格式非法' };
         const finishedAt = Date.now();
         const receipt: PetPerformanceReceipt = outcome.ok
-          ? { requestId, status: 'completed', ok: true, startedAt, finishedAt }
+          ? {
+              requestId,
+              status: 'completed',
+              ok: true,
+              startedAt,
+              finishedAt,
+              ...(outcome.skipped ? { skipped: outcome.skipped } : {}),
+            }
           : {
               requestId,
               status: outcome.status ?? 'rejected',
@@ -183,6 +248,7 @@ export function usePetDirective(options: PetDirectiveOptions): void {
               reason: outcome.reason,
               detail: outcome.detail,
               ...(outcome.missing?.length ? { missing: outcome.missing } : {}),
+              ...(outcome.skipped ? { skipped: outcome.skipped } : {}),
             };
         try {
           bridge.reportDirectiveReceipt?.(receipt);
