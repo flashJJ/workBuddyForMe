@@ -76,8 +76,8 @@ pnpm check:cycles
 - 单测：`use-handsfree-voice` 9 条 PASS（新增 beforeArm 授予/拒绝、onDisarm 两条路径）；chat-page 7 条不回归；
 - 门禁：web typecheck 通过；`audit:patterns` / `check:lines` / `check:structure` / `check:cycles` 全绿；
 - 真机（CDP，双窗口）9/9 PASS：
-  - 主窗武装 → 私聊窗武装夺麦：旧窗停采 185ms，新窗进入采集 280ms；
-  - 主窗抢回：旧窗停采 184ms，新窗进入采集 184ms；
+  - 主窗武装 → 私聊窗武装夺麦：旧窗停采 139ms，新窗进入采集 1667ms（首次真实设备初始化）；
+  - 主窗抢回：旧窗停采 140ms，新窗进入采集 325ms；
   - 同一时刻仅一路 `handsfree-level`；关窗后 owner 回落 main；解除武装后停采复位；
   - 报告：`D:\caches\temp\wbfm-v65-m1-report.json`。
-- 环境限制：Windows 隐私设置拒绝桌面应用麦克风（`NotAllowedError: Permission denied by system`），真机采集用 WebAudio 合成低电平 MediaStream 替身，验证的是 VAD 管线启停与租约互斥；真实拾音需在系统设置里允许麦克风后复跑（M5 前补一次真实麦克风矩阵）。
+- 采集设备：系统麦克风权限开启后复跑，`metrics.realMic.ok=true`、`micMode=real`；此前的合成流结果仅作为 Windows 隐私拒绝时的备用口径保留在 `wbfm-v65-m1-report.json` 历史。
