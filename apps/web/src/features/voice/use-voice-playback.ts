@@ -35,6 +35,10 @@ export interface VoicePlayback {
    * 窗口隐藏后仍触发（rAF 会被节流）；返回取消订阅。
    */
   subscribeLevel: (sink: (level: number) => void) => () => void;
+  /**
+   * v6.4 M4：订阅「某一帧真正开始播放」（字幕中继用）；静音帧不触发。
+   */
+  subscribeFrameStart: (sink: (frame: SsePayloadMap['voice_audio']) => void) => () => void;
 }
 
 /** 语音播放：AudioContext + 单写者队列；卸载时自动清理 */
@@ -47,6 +51,10 @@ export function useVoicePlayback(): VoicePlayback {
   const lastIdleAtRef = React.useRef(0);
   // 电平订阅者（M4 桌宠）：音频渲染线程回调扇出，不走 React 渲染
   const levelSinksRef = React.useRef<Set<(level: number) => void>>(new Set());
+  // v6.4 M4：帧开始播放订阅者（字幕中继）
+  const frameStartSinksRef = React.useRef<Set<(frame: SsePayloadMap['voice_audio']) => void>>(
+    new Set(),
+  );
 
   // 队列必须在 effect 内创建（而非渲染期单例）：StrictMode dev 下组件会经历
   // 挂载→清理→重挂，渲染期单例会被首次 cleanup 的 dispose() 永久标记为
@@ -72,6 +80,9 @@ export function useVoicePlayback(): VoicePlayback {
         // v4.2：语音活跃上报给音频导演，统一 duck 背景乐
         audioDirector.setVoiceActive(sourceId, s === 'speaking');
         setVoiceState(s);
+      },
+      (frame) => {
+        for (const sink of frameStartSinksRef.current) sink(frame);
       },
     );
     queueRef.current = queue;
@@ -115,6 +126,15 @@ export function useVoicePlayback(): VoicePlayback {
       levelSinksRef.current.delete(sink);
     };
   }, []);
+  const subscribeFrameStart = React.useCallback(
+    (sink: (frame: SsePayloadMap['voice_audio']) => void) => {
+      frameStartSinksRef.current.add(sink);
+      return () => {
+        frameStartSinksRef.current.delete(sink);
+      };
+    },
+    [],
+  );
 
   return {
     enqueue,
@@ -124,6 +144,7 @@ export function useVoicePlayback(): VoicePlayback {
     unlock,
     getGate,
     subscribeLevel,
+    subscribeFrameStart,
     voiceState,
     speaking: voiceState === 'speaking',
   };
