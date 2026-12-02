@@ -61,13 +61,16 @@ export function mountHandProp(args: {
   }
 
   object.position.copy(hand.worldToLocal(palm.clone()));
+  // v6.6：朝向锚定在模型空间而不是世界空间。背对/转身时挂载若把「世界竖直」
+  // 烘进手局部，转回正面后花就会横倒；模型空间锚定让道具随身体转、身体内保持竖直。
+  const sceneWorld = vrm.scene.getWorldQuaternion(new THREE.Quaternion());
+  const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
+  const handModel = sceneWorld.invert().multiply(handWorld);
   const worldQuat = new THREE.Quaternion().setFromAxisAngle(UP, spec.yaw ?? 0);
   if (spec.pitch) {
     worldQuat.multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, spec.pitch));
   }
-  object.quaternion.copy(
-    hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(worldQuat),
-  );
+  object.quaternion.copy(handModel.invert().multiply(worldQuat));
   object.scale.setScalar(spec.scale ?? 1);
   object.name = `wbfm-prop-${spec.id}`;
   hand.add(object);

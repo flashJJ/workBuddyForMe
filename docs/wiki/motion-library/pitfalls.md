@@ -345,9 +345,10 @@
 - 根因：
   - manifest 全部 `handPose: pose.prop-hold`，执行器固定 `PROP_HOLD_RIGHT` + cup-hold，没有「握持类型」维度；
   - 挂载回调固定 `applyPropHold('pose.prop-hold')`，道具按错误手型定位后再被逐帧纠正，花/手机因此歪斜；
+  - 挂载朝向用世界空间计算，背对/转身时挂载会把「世界竖直」烘进手局部，转回正面后花横倒；
   - `update` 对已挂载道具无条件播放自身动画，茶杯一直「倒水」、手机一直「抬起」，持物与使用混在一起。
-- 修复：`animation/arms/prop-grips.ts` 引入 grip（手臂意图 + 手型）；cup/stem/phone/mic 各自映射；`prepare(pose, hand)` 按该道具 grip 摆臂再挂载；`use(id)` 才启动道具自身动画，`attach` 默认静止。
-- 规则：新增道具先声明 grip 再挂 manifest；挂载前必须用该道具自己的姿势；持物 ≠ 使用，动画只在 `use` 后播放。回归：`prop-grip-audit.test.ts` 断言杯掌朝上、花/手机/麦克风掌朝内、握柄比托杯更弯；`vrm-prop-layer.test.ts` 断言 prepare 收到 `pose.hold-cup` 且 attach 不自动倒。
+- 修复：`animation/arms/prop-grips.ts` 引入 grip（手臂意图 + 手型）；cup/stem/phone/mic 各自映射；`prepare(pose, hand)` 按该道具 grip 摆臂再挂载；挂载朝向改为模型空间锚定（`sceneWorld⁻¹ × handWorld`）；`use(id)` 才启动道具自身动画，`attach` 默认静止。
+- 规则：新增道具先声明 grip 再挂 manifest；挂载前必须用该道具自己的姿势；朝向锚定模型空间而不是世界空间；持物 ≠ 使用，动画只在 `use` 后播放。回归：`prop-grip-audit.test.ts` 断言杯掌朝上、花/手机/麦克风掌朝内、握柄比托杯更弯；`vrm-prop-layer.test.ts` 断言 prepare 收到 `pose.hold-cup`、attach 不自动倒；`vrm-prop-mount.test.ts` 断言转身后花在模型空间仍竖直。
 
 
 

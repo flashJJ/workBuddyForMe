@@ -126,7 +126,7 @@ interface PropGripSpec {
    - `book` / `pen` / `bowl` / `guitar` 保持现有姿势（v6.6 不做书本双手握持，避免未验收的锚点回归，留作后续）。
 7. `vrm/props/vrm-prop-mount.ts`
    - `PropSpec` 增加 `alongY?: number`（沿世界 Y 抬升，米）与 `pitch?: number`（绕世界 X 倾斜，弧度），默认 0，保持现有道具行为。
-   - 位置在世界空间先加 `alongY` 再转到手局部；朝向为 `Ry(yaw) * Rx(pitch)`。
+   - 位置在世界空间先加 `alongY` 再转到手局部；朝向锚定在模型空间（`sceneWorld⁻¹ × handWorld`），转身不会把花转倒。
 8. 组合修正
    - `VrmPropLayer` 的挂载前摆臂回调改为 `(pose, hand)`，按该道具的 grip 摆臂再挂载（此前固定 `pose.prop-hold`，道具按错误手型定位后再被逐帧纠正，花/手机因此歪斜）。
    - `attach` 默认不播放道具自身动画，`use(id)` 才启动；茶杯持有时保持竖直，手机不再持续抬起。
@@ -134,6 +134,7 @@ interface PropGripSpec {
    - `prop-manifest.test.ts`：hand 道具的 `handPose` 必须命中对应 grip。
    - 新增 `prop-grip-audit.test.ts`：真实 VRM0 rig 上求解 cup/stem/phone/mic，掌心世界法线与期望方向点积 > 0.85；握力弯曲度 `stem-grip > cup-hold`。
    - `vrm-prop-layer.test.ts`：prepare 收到该道具的 `pose.hold-cup`，且 attach 不自动播放道具动画。
+   - `vrm-prop-mount.test.ts`：场景旋转（转身）后，道具在模型空间的朝向保持不变。
 
 ### 3.3 M2：组合审计与躯干去重
 
