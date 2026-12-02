@@ -91,6 +91,14 @@ const CURRENT: BoneQuat = quatIdentity({ x: 0, y: 0, z: 0, w: 1 });
 const TARGET: BoneQuat = quatIdentity({ x: 0, y: 0, z: 0, w: 1 });
 const OUT: BoneQuat = quatIdentity({ x: 0, y: 0, z: 0, w: 1 });
 
+/** 躯干链：只对这些骨骼做 rig 归一；手臂/手/手指按手骨局部轴编写，保持原样 */
+const BODY_CHAIN = new Set(['hips', 'spine', 'chest', 'neck', 'head']);
+const LEG_SUFFIX = /(UpperLeg|LowerLeg|Foot)$/;
+
+export function isBodyChainBone(name: string): boolean {
+  return BODY_CHAIN.has(name) || LEG_SUFFIX.test(name);
+}
+
 /** override 的基准：绑定姿态优先，未捕获时退回帧快照/单位元 */
 function bindQuat(skeleton: Skeleton, name: string): BoneQuat {
   const base = skeleton.baseOf(name);
@@ -118,7 +126,14 @@ export function applyPose(
     const rotation = pose.bones[name];
     if (!rotation) continue;
 
-    quatFromEuler(OFFSET, rotation.x ?? 0, rotation.y ?? 0, rotation.z ?? 0);
+    // v6.6：VRM0 的归一化骨骼 +X/+Z 与身体语义相反，躯干俯仰/侧倾在此归一
+    const rig = isBodyChainBone(name) ? skeleton.rigFrame : null;
+    quatFromEuler(
+      OFFSET,
+      (rotation.x ?? 0) * (rig?.x ?? 1),
+      rotation.y ?? 0,
+      (rotation.z ?? 0) * (rig?.z ?? 1),
+    );
     if (additive) {
       if (!skeleton.read(name, CURRENT)) continue;
     } else {

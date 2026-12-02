@@ -28,6 +28,7 @@ import { VrmSquash } from './overlay/vrm-squash';
 import { VrmSeating } from './overlay/vrm-seating'; import { VrmStageMove } from './overlay/stage';
 import { VrmPreviewPose } from './overlay/preview/vrm-preview-pose';
 import type { SeatAnchor } from '../animation/seating';
+import { rigFrameOf } from '../animation/adapters/vrm-skeleton';
 import { DEFAULT_LIVELINESS, type LivelinessParams } from '../animation/liveliness';
 import { createVrmMorphExecutor } from '../animation/adapters/vrm-morph';
 import { resolveGazeTarget } from '../pose/gaze-resolver';
@@ -92,7 +93,7 @@ export class VrmPoseLayer {
     const headBone = normBones.get('head');
     this.pitchSign = headBone ? rigPitchSign(headBone.node) : 1;
     this.lastGazeAt = performance.now();
-    this.anim = new VrmAnimationRuntime(normBones, content);
+    this.anim = new VrmAnimationRuntime(normBones, content, rigFrameOf(this.vrm, this.pitchSign));
     this.anim.captureBase();
     this.idleOverlay = new VrmIdleOverlay(this.anim); this.scriptMotionOverlay = new VrmScriptMotionOverlay(this.anim);
     this.liveliness = new VrmLiveliness(normBones, this.anim, DEFAULT_LIVELINESS);

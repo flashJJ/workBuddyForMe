@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedBoneRef } from '../../../pose/bones';
-import { HANG } from '../../arms/intents';
+import { ARM_INTENTS } from '@wbfm/motion/poses';
+
+const { HANG } = ARM_INTENTS;
 import { reapplyPalms, settleHangPalms, solveArm } from '../../arms/solver';
 
 /** 最小双臂骨架（归一化 T-pose：手臂沿局部 ±X 展开） */

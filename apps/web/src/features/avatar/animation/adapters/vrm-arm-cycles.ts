@@ -1,12 +1,8 @@
 import type { NormalizedBoneRef } from '../../pose/bones';
-import {
-  EAT_BITE_RIGHT,
-  EAT_HOLD,
-  STRETCH_DOWN,
-  STRETCH_FORWARD,
-  STRETCH_UP,
-} from '../arms/intents';
+import { ARM_INTENTS } from '@wbfm/motion/poses';
 import { lerpIntent, solveArm } from '../arms/solver';
+
+const { EAT_BITE_RIGHT, EAT_HOLD, STRETCH_DOWN, STRETCH_FORWARD, STRETCH_UP } = ARM_INTENTS;
 
 /**
  * 周期型手臂动作：干饭与伸懒腰。

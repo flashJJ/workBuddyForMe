@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MOTION_CONTENT } from '../../content';
-import { POSE_ARM_INTENTS } from '../../arms/pose-intents';
+import { POSE_ARM_INTENTS } from '@wbfm/motion/poses';
 import { POSE_EXECUTORS } from '../../adapters/vrm-executors';
 
 /**

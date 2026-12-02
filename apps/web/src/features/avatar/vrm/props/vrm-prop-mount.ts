@@ -4,6 +4,7 @@ import type { PropSpec } from './prop-manifest';
 import type { PropHold } from './prop-asset';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
 
 /** 按持物手取 raw hand / 中指根骨骼名（both 走主手右手） */
 function handBones(hand: PropHold['hand']): {
@@ -51,6 +52,8 @@ export function mountHandProp(args: {
       .applyQuaternion(normHand.getWorldQuaternion(new THREE.Quaternion()));
   }
   palm.addScaledVector(palmNormal.normalize(), spec.contact ?? 0.03);
+  // v6.6：细杆类道具沿世界 Y 抬升，让拳心落在茎中段
+  if (spec.alongY) palm.y += spec.alongY;
   const lateral = new THREE.Vector3().crossVectors(palmNormal, UP);
   if (lateral.lengthSq() > 1e-6) {
     const sign = hold.hand === 'left' ? -1 : 1;
@@ -58,10 +61,16 @@ export function mountHandProp(args: {
   }
 
   object.position.copy(hand.worldToLocal(palm.clone()));
+  // v6.6：朝向锚定在模型空间而不是世界空间。背对/转身时挂载若把「世界竖直」
+  // 烘进手局部，转回正面后花就会横倒；模型空间锚定让道具随身体转、身体内保持竖直。
+  const sceneWorld = vrm.scene.getWorldQuaternion(new THREE.Quaternion());
+  const handWorld = hand.getWorldQuaternion(new THREE.Quaternion());
+  const handModel = sceneWorld.invert().multiply(handWorld);
   const worldQuat = new THREE.Quaternion().setFromAxisAngle(UP, spec.yaw ?? 0);
-  object.quaternion.copy(
-    hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(worldQuat),
-  );
+  if (spec.pitch) {
+    worldQuat.multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, spec.pitch));
+  }
+  object.quaternion.copy(handModel.invert().multiply(worldQuat));
   object.scale.setScalar(spec.scale ?? 1);
   object.name = `wbfm-prop-${spec.id}`;
   hand.add(object);
