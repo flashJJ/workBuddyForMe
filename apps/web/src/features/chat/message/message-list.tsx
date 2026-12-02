@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowDown, Sparkles } from 'lucide-react';
+import { ArrowDown, Heart, Sparkles } from 'lucide-react';
 import type { Message } from '@wbfm/shared/types';
 import { Skeleton } from '@/components/common/state';
 import { Button } from '@/components/ui/button';
@@ -50,6 +50,8 @@ interface Props {
   onUsePrompt?: (text: string) => void;
   /** v4.20：长会话虚拟化开关（false 时与 v4.19 一致） */
   virtualizationEnabled?: boolean;
+  /** v6.5 M4：私聊独立窗专属空态（不谈工作、不提供模板跳转） */
+  petMode?: boolean;
 }
 
 export function MessageList({ messages,
@@ -67,6 +69,7 @@ export function MessageList({ messages,
   onHighlightMissing,
   onUsePrompt,
   virtualizationEnabled = true,
+  petMode = false,
 }: Props) {
   const { t } = useI18n();
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -139,25 +142,45 @@ export function MessageList({ messages,
         </div>
       );
     }
+    const prompts = petMode
+      ? [
+          t('chatMessages.list.petPromptDay'),
+          t('chatMessages.list.petPromptStay'),
+          t('chatMessages.list.petPromptJoke'),
+        ]
+      : [
+          t('chatMessages.list.promptPlan'),
+          t('chatMessages.list.promptSummary'),
+          t('chatMessages.list.promptSources'),
+        ];
     return (
       <div className="flex flex-1 items-center justify-center overflow-y-auto p-6">
-        <div className={`w-full ${CHAT_CONTENT_MAX_WIDTH} text-center`} data-testid="chat-empty-state">
+        <div
+          className={`w-full ${CHAT_CONTENT_MAX_WIDTH} text-center`}
+          data-testid={petMode ? 'pet-chat-empty-state' : 'chat-empty-state'}
+        >
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Sparkles className="h-6 w-6" aria-hidden="true" />
+            {petMode ? (
+              <Heart className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-6 w-6" aria-hidden="true" />
+            )}
           </div>
-          <p className="mt-3 text-base font-semibold">{t('chatMessages.list.emptyTitle')}</p>
+          <p className="mt-3 text-base font-semibold">
+            {t(petMode ? 'chatMessages.list.petEmptyTitle' : 'chatMessages.list.emptyTitle')}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {t('chatMessages.list.emptyDescription')}
+            {t(
+              petMode
+                ? 'chatMessages.list.petEmptyDescription'
+                : 'chatMessages.list.emptyDescription',
+            )}
           </p>
           <p className="mt-6 text-[11px] font-medium tracking-wide text-muted-foreground">
-            {t('chatMessages.list.promptsLabel')}
+            {t(petMode ? 'chatMessages.list.petPromptsLabel' : 'chatMessages.list.promptsLabel')}
           </p>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
-            {[
-              t('chatMessages.list.promptPlan'),
-              t('chatMessages.list.promptSummary'),
-              t('chatMessages.list.promptSources'),
-            ].map((prompt) => (
+            {prompts.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
@@ -168,9 +191,11 @@ export function MessageList({ messages,
               </button>
             ))}
           </div>
-          <Button asChild variant="outline" size="sm" className="mt-4" data-testid="chat-empty-templates">
-            <Link href="/assistants">{t('chatMessages.list.firstRunTemplates')}</Link>
-          </Button>
+          {!petMode && (
+            <Button asChild variant="outline" size="sm" className="mt-4" data-testid="chat-empty-templates">
+              <Link href="/assistants">{t('chatMessages.list.firstRunTemplates')}</Link>
+            </Button>
+          )}
         </div>
       </div>
     );
