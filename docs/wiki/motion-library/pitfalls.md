@@ -332,6 +332,53 @@
   - 缺失意图回 `HANG` 并计 degraded，不静默。
 - 规则：见 [standards.md](./standards.md) §2；任何新姿势必须先登记意图/执行器或进入白名单，禁止用欧拉表达世界落点。
 
+## 46. 鞠躬向后仰：VRM0 归一化骨骼 X/Z 镜像（v6.6）
+
+- 现象：内置模型上 `behavior.bow` 向后仰、`behavior.yawn` 反而前倾；头部侧倾方向也镜像。
+- 根因：`VRMUtils.rotateVRM0` 把场景转 π；归一化骨骼 rest 为单位旋转，VRM0 的局部 +X/+Z 相对身体语义与 VRM1 相反。`applyPose` 直接写局部欧拉，只有视线/颈部用了 `pitchSign`。
+- 修复：`Skeleton.rigFrame` + `applyPose` 对躯干链（hips/spine/chest/neck/head/腿）取反 x/z；rigFrame 按 `vrm.meta.metaVersion` 判定；手臂/手/手指不参与。
+- 规则：躯干俯仰/侧倾必须走 `applyPose` 的 rig 归一；新增姿势按「+x = 角色前倾」的统一语义写数据，不要按单个模型手调符号。回归：`pose-frame.test.ts` 在三模型上断言 bow/hug/eat 向前、yawn 向后。
+
+## 47. 花被端成杯子：持物只有一套姿势（v6.6）
+
+- 现象：花、手机、麦克风都在髋前、掌心朝前、半握，像端杯；茶杯也不是掌心朝上托住。
+- 根因：
+  - manifest 全部 `handPose: pose.prop-hold`，执行器固定 `PROP_HOLD_RIGHT` + cup-hold，没有「握持类型」维度；
+  - 挂载回调固定 `applyPropHold('pose.prop-hold')`，道具按错误手型定位后再被逐帧纠正，花/手机因此歪斜；
+  - 挂载朝向用世界空间计算，背对/转身时挂载会把「世界竖直」烘进手局部，转回正面后花横倒；
+  - `update` 对已挂载道具无条件播放自身动画，茶杯一直「倒水」、手机一直「抬起」，持物与使用混在一起。
+- 修复：`animation/arms/prop-grips.ts` 引入 grip（手臂意图 + 手型）；cup/stem/phone/mic 各自映射；`prepare(pose, hand)` 按该道具 grip 摆臂再挂载；挂载朝向改为模型空间锚定（`sceneWorld⁻¹ × handWorld`）；`use(id)` 才启动道具自身动画，`attach` 默认静止。
+- 规则：新增道具先声明 grip 再挂 manifest；挂载前必须用该道具自己的姿势；朝向锚定模型空间而不是世界空间；持物 ≠ 使用，动画只在 `use` 后播放。回归：`prop-grip-audit.test.ts` 断言杯掌朝上、花/手机/麦克风掌朝内、握柄比托杯更弯；`vrm-prop-layer.test.ts` 断言 prepare 收到 `pose.hold-cup`、attach 不自动倒；`vrm-prop-mount.test.ts` 断言转身后花在模型空间仍竖直。
+
+## 48. 抱臂/护头变成双手叉腰：预览不走意图表（v6.6）
+
+- 现象：`pose.stance-arms-crossed` 与 `motion.arms-crossed` 双手在胯部；`pose.react-guard-head` 也没有护头。
+- 根因：单姿势预览只走欧拉兜底，没有应用 `POSE_ARM_INTENTS`；抱臂意图本身的前臂也几乎朝下。护头只有欧拉手臂，VRM0 上 z 旋转会把前臂转向下。
+- 修复：新增 `CROSSED_ARMS` / `GUARD_HEAD` 意图；`VrmAnimationRuntime.applyPose` 在没有执行器时应用意图表，让预览与动作采样同源。
+- 规则：新增姿势必须同时提供意图或执行器；直接预览/单姿势播放必须走意图表，欧拉只能作为无手臂姿势的兜底。回归：`pose-intent-audit.test.ts`。
+
+## 49. 撑桌悬空：弯膝姿势没有 root 下沉（v6.6）
+
+- 现象：`pose.lean-desk` 双脚抬到髋部以上，人悬空。
+- 根因：姿势自带膝弯，但没有 root 下沉；独立预览时弯膝把脚抬起来。
+- 修复：`LEAN_DESK` 双腿只回正，不弯膝；前倾与手部前伸仍由躯干/手臂意图负责。
+- 规则：需要弯膝/坐姿的姿势必须同时提供 root 下沉或 seat 锚点，否则不要放进独立预览。坐/跪/蹲的预览限制已记录在 `docs/plan/v6.6/pose-audit.md`。
+
+## 50. 伏案像僵尸：低头过深 + 双臂外张（v6.6）
+
+- 现象：presence 的 `behavior.work-focus` 播放时，头发盖住整张脸、双臂前伸外张，像僵尸。
+- 根因：`pose.lean-desk` 脊柱前倾 0.42、`look down` 0.8，头部几乎埋进胸口；双手间距过大且落在胯前。
+- 修复：脊柱 0.3、颈/头回正略抬，`look down` 0.1；双手收窄到键盘宽度并抬到桌面高度。
+- 规则：需要「伏案/低头」的姿势必须保留脸部可见角度，双手落在桌面高度而不是胯前；没有桌子的桌宠窗口优先用自然站姿。
+
+## 51. 库外补坐标：数据在 motion、语义在 web，同一姿势三套手臂（v6.6 M5）
+
+- 现象：M4 一次巡检修了抱臂、护头、撑桌、伏案 4 个姿势，修法都是回 web 补手臂方向/欧拉；过一阵同类问题又出现。
+- 根因：姿势数据在 `@wbfm/motion`，但手臂意图表、姿势→意图映射、持物 grip 都在 `apps/web`。单姿势预览、动作采样、行为 Composer 各查各的，motion 里的姿势只能写欧拉兜底；库外补坐标成了默认修法，真源分裂成三份。
+- 修复：`ArmIntent/ArmPair`、`POSE_ARM_INTENTS`、`PROP_GRIPS` 全部搬入 `packages/motion/src/poses/semantics/`；`PoseDefinition.arms` + `withArmSemantics` 让 `POSES` 自带手臂语义并剥掉手臂欧拉；web 三条路径统一读 `pose.arms ?? POSE_ARM_INTENTS[id]`。
+- 规则：**纯数据语义（意图、grip、姿势注册）只放 motion；three.js 求解器、`rigFrame`、资产锚点偏移留 web。** 发现姿势不对时，先改 `poses/semantics/`，不要在 web 或执行器里补坐标；带 `arms` 的姿势写手臂欧拉不会生效（导出时被剥离）。回归：`packages/motion/src/poses/semantics/semantics.test.ts`。
+
+
 
 
 

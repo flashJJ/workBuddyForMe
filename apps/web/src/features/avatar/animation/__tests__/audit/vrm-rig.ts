@@ -87,8 +87,13 @@ export interface ModelRig {
 /**
  * 从 VRM 文件重建 normalized rig。
  * @param keep 需要的骨骼名（VRM0 骨名经映射后比较）
+ * @param options.rotateVRM0 是否按运行时装 π（false = 模拟 VRM1 语义，仅测试用）
  */
-export function loadModelRig(file: string, keep: readonly string[]): ModelRig {
+export function loadModelRig(
+  file: string,
+  keep: readonly string[],
+  options: { rotateVRM0?: boolean } = {},
+): ModelRig {
   const json = readGlbJson(file);
   const { scene, nodes } = buildNodeGraph(json);
   const humanoid = new Map<string, number>();
@@ -130,7 +135,7 @@ export function loadModelRig(file: string, keep: readonly string[]): ModelRig {
     boneNodes.set(name, node);
   }
   // VRM0 模型面向 -Z；运行时（three-vrm + 舞台）把场景转 π 后才是 +Z 朝前、+X 为角色左侧
-  scene.rotation.y = Math.PI;
+  if (options.rotateVRM0 !== false) scene.rotation.y = Math.PI;
   scene.updateMatrixWorld(true);
 
   const bones = new Map<string, NormalizedBoneRef>();

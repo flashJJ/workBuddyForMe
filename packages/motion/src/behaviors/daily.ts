@@ -49,14 +49,15 @@ export const WORK_FOCUS: BehaviorDefinition = {
     durationMs: 600,
     tracks: [
       { kind: 'pose', mask: ALL_BODY, pose: 'pose.lean-desk', fadeMs: 600 },
-      { kind: 'look', target: 'down', weight: 0.8 },
+      // v6.6：低头幅度减小，避免头发盖住整张脸、从正面看像僵尸
+      { kind: 'look', target: 'down', weight: 0.1 },
       { kind: 'morph', channels: { 'brow.thinking': 0.8 } },
     ],
   },
   loop: {
     tracks: [
       { kind: 'pose', mask: ALL_BODY, pose: 'pose.lean-desk' },
-      { kind: 'look', target: 'down', weight: 0.8 },
+      { kind: 'look', target: 'down', weight: 0.1 },
       { kind: 'morph', channels: { 'brow.thinking': 0.8 } },
     ],
   },

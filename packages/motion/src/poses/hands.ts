@@ -18,7 +18,7 @@ export const FINGER_SEGMENTS = {
 } as const;
 
 export type FingerName = keyof typeof FINGER_SEGMENTS;
-export type HandShapeName = 'relaxed' | 'fist' | 'open' | 'cup-hold';
+export type HandShapeName = 'relaxed' | 'fist' | 'open' | 'cup-hold' | 'support' | 'stem-grip';
 
 export interface FingerPose {
   /** MCP / PIP / DIP 屈曲（弧度） */
@@ -75,7 +75,32 @@ export const HAND_SHAPES: Readonly<Record<HandShapeName, HandShape>> = {
       little: { curls: [0.62, 0.78, 0.44] },
     },
   },
+  /** v6.6 掌心朝上托住：四指微屈成托，拇指自然外展 */
+  support: {
+    wrist: 0.06,
+    fingers: {
+      thumb: { curls: [0.2, 0.25, 0.12], spread: -0.1 },
+      index: { curls: [0.35, 0.5, 0.25] },
+      middle: { curls: [0.38, 0.54, 0.28] },
+      ring: { curls: [0.4, 0.56, 0.3] },
+      little: { curls: [0.42, 0.6, 0.32] },
+    },
+  },
+  /** v6.6 握拳握柄：四指收紧、拇指压住食指侧，花茎/细杆用 */
+  'stem-grip': {
+    wrist: 0.12,
+    fingers: {
+      thumb: { curls: [0.9, 0.9, 0.5], spread: -0.2 },
+      index: { curls: [1.15, 1.55, 0.9] },
+      middle: { curls: [1.2, 1.62, 0.95] },
+      ring: { curls: [1.25, 1.68, 1.0] },
+      little: { curls: [1.3, 1.72, 1.05] },
+    },
+  },
 };
+
+/** 持物手型只写手指：腕部朝向由手臂求解器决定，重置手骨会破坏掌心 roll */
+const HOLD_SHAPES = new Set<HandShapeName>(['cup-hold', 'support', 'stem-grip']);
 
 const LEFT: BoneMask = { include: ['leftArm'] };
 const RIGHT: BoneMask = { include: ['rightArm'] };
@@ -85,7 +110,7 @@ function handBones(side: 'left' | 'right', shape: HandShapeName): Record<string,
   const definition = HAND_SHAPES[shape];
   const bones: Record<string, BoneRotation> = {};
   // 持物手型只写手指：腕部朝向由手臂求解器决定，重置手骨会破坏掌心 roll
-  if (shape !== 'cup-hold') bones[`${side}Hand`] = { z: sign * definition.wrist };
+  if (!HOLD_SHAPES.has(shape)) bones[`${side}Hand`] = { z: sign * definition.wrist };
   for (const [finger, segments] of Object.entries(FINGER_SEGMENTS)) {
     const pose = definition.fingers[finger as FingerName];
     segments.forEach((segment, index) => {
@@ -109,20 +134,28 @@ export const HAND_LEFT_RELAXED = define('left', 'relaxed');
 export const HAND_LEFT_FIST = define('left', 'fist');
 export const HAND_LEFT_OPEN = define('left', 'open');
 export const HAND_LEFT_CUP_HOLD = define('left', 'cup-hold');
+export const HAND_LEFT_SUPPORT = define('left', 'support');
+export const HAND_LEFT_STEM_GRIP = define('left', 'stem-grip');
 export const HAND_RIGHT_RELAXED = define('right', 'relaxed');
 export const HAND_RIGHT_FIST = define('right', 'fist');
 export const HAND_RIGHT_OPEN = define('right', 'open');
 export const HAND_RIGHT_CUP_HOLD = define('right', 'cup-hold');
+export const HAND_RIGHT_SUPPORT = define('right', 'support');
+export const HAND_RIGHT_STEM_GRIP = define('right', 'stem-grip');
 
 export const HAND_POSES: readonly PoseDefinition[] = [
   HAND_LEFT_RELAXED,
   HAND_LEFT_FIST,
   HAND_LEFT_OPEN,
   HAND_LEFT_CUP_HOLD,
+  HAND_LEFT_SUPPORT,
+  HAND_LEFT_STEM_GRIP,
   HAND_RIGHT_RELAXED,
   HAND_RIGHT_FIST,
   HAND_RIGHT_OPEN,
   HAND_RIGHT_CUP_HOLD,
+  HAND_RIGHT_SUPPORT,
+  HAND_RIGHT_STEM_GRIP,
 ];
 
 /** 持物姿态：运行时由 pose.prop-hold 执行器接管右臂与手指 */

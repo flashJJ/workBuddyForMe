@@ -39,12 +39,32 @@ export interface PoseVariant {
   bones: Partial<Record<string, BoneRotation>>;
 }
 
+/** 手臂世界方向（角色本地：+X = 角色左侧，+Y = 上，+Z = 面朝方向） */
+export type ArmVec = readonly [number, number, number];
+
+/** 单臂意图：大臂/前臂世界方向 + 掌心法线（省略 = 不滚腕） */
+export interface ArmIntent {
+  upper: ArmVec;
+  lower: ArmVec;
+  palm?: ArmVec;
+}
+
+export interface ArmPair {
+  left: ArmIntent;
+  right: ArmIntent;
+}
+
 /** L1 姿势：命名静态姿态，不含时间轴 */
 export interface PoseDefinition {
   id: string;
   mask: BoneMask;
   /** 骨骼名 → 相对绑定姿态旋转；未列出的骨骼保持 base */
   bones: Partial<Record<string, BoneRotation>>;
+  /**
+   * v6.6：语义手臂方向。存在时运行时统一走手臂求解器，
+   * `bones` 里不得再写 upperArm/lowerArm/hand 的欧拉兜底。
+   */
+  arms?: ArmPair;
   /** 可选变体簇：同一个姿势的自然差异样本（2 个以上才有意义） */
   variants?: readonly PoseVariant[];
   /** 默认 additive（叠加在 mixer 姿态之上）；false = 替换为 base + 偏移 */

@@ -65,4 +65,14 @@ describe('道具 manifest（S2/S4）', () => {
     expect(PROPS.teacup?.restY).toBe(0);
     expect(PROPS.teacup?.placeOffset).toHaveLength(2);
   });
+
+  it('v6.6：手持道具按 grip 挂姿势，不再共用端杯', () => {
+    expect(PROPS.teacup?.handPose).toBe('pose.hold-cup');
+    expect(PROPS.teacup?.usePose).toBe('pose.hold-cup');
+    expect(PROPS.flower?.handPose).toBe('pose.hold-stem');
+    expect(PROPS.phone?.handPose).toBe('pose.hold-phone');
+    expect(PROPS.microphone?.handPose).toBe('pose.hold-mic');
+    expect(PROPS.flower?.alongY).toBeGreaterThan(0);
+    expect(PROPS.teacup?.contact).toBeLessThan(PROPS.book?.contact ?? 1);
+  });
 });

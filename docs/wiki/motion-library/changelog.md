@@ -2,6 +2,35 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.6 姿态归位与持物组件化
+
+- 坐标系：`Skeleton.rigFrame` + `applyPose` 对躯干链按模型版本归一 x/z；VRM0 鞠躬/哈欠/拥抱/干饭/伏案方向修正，手臂/手/手指不参与。
+- 持物：新增 `prop-grips.ts`（grip = 手臂意图 + 手型）；新增 `pose.hold-cup/stem/phone/mic` 执行器；茶杯掌心上托、花握拳握柄、手机/麦克风掌心朝内；manifest 增加 `alongY/pitch` 锚点。
+- 组合：`VrmPropLayer` 的挂载回调改为按该道具的 `pose/hand` 摆臂（此前固定 `pose.prop-hold`，导致花/手机按错误手型定位后歪斜）；挂载朝向改为模型空间锚定（背对时挂花、转回正面后不再横倒）；`use(id)` 才启动道具自身动画，`attach` 默认静止，茶杯不再一直倾倒。
+- 去重：`vrm-executors.ts` 的重复躯干定义回归 L1 姿势 + `TORSO_MASK`。
+- 验证：`pose-frame.test.ts`（三模型 bow/hug/eat 向前、yawn 向后）、`prop-grip-audit.test.ts`（掌心法线与握力排序）、`prop-grips.test.ts`、`vrm-prop-layer.test.ts`；全量 `pnpm test`（web 404 文件 1961 项）与 `pnpm check` 通过；真机鞠躬前倾、杯竖直落掌、花拳握花茎、手机屏幕朝角色。
+- 相关：`animation/{skeleton,pose}.ts`、`animation/arms/{intents,prop-grips}.ts`、`animation/adapters/vrm*.ts`、`vrm/props/{prop-manifest,vrm-prop-mount}.ts`。
+
+### 2026-12-03 v6.6 M5 语义层收归 motion
+
+- 结构：手臂意图表（`ARM_INTENTS`）、姿势意图映射（`POSE_ARM_INTENTS`）、持物 grip（`PROP_GRIPS` 等）从 `apps/web` 搬入 `packages/motion/src/poses/semantics/`；web 同名模块删除。
+- 契约：`PoseDefinition` 增加 `arms?: ArmPair`；`POSES` 由 `withArmSemantics` 产出，带意图姿势自动携带 `arms` 并剥离 `bones`/`variants` 里的手臂欧拉，避免双真源。
+- 运行时：`applyPose` 直出、动作采样、行为 `Composer` 三条路径统一读 `pose.arms ?? POSE_ARM_INTENTS[id]`；`ComposeTrack` 透传 `arms`，`Composer` 新增 `armSolver` 回调在 `applyPose` 后按 mask 求解。
+- 过渡与复位：动作过渡段用 `lerpArmPair` 插值两端意图（缺一侧时向垂臂过渡）；`collectTrackBones` 在姿势带 `arms` 时登记手臂骨骼，行为结束后手臂能回帧快照，不会停在最后一帧。
+- 边界：three.js 求解器（`arms/solver.ts`）、`rigFrame` 归一、执行器世界方向、道具资产锚点仍留 web；`@wbfm/motion` 保持纯数据、无 three.js 依赖。
+- 验证：motion 新增 `semantics.test.ts`（无手臂欧拉残留、意图表与 `POSES.arms` 一致、grip poseId/手型合法）；motion 3 文件 8 项、web avatar 116 文件 683 项、`pnpm check` 全绿；真机抱臂/护头/撑桌/伏案/持物无回退。
+- 相关：`packages/motion/src/{contracts.ts,poses/index.ts,poses/semantics/*}`、`animation/{pose,composer}.ts`、`animation/adapters/{vrm,vrm-compose,vrm-executors}.ts`。
+
+### 2026-12-03 v6.6 姿势与动作巡检修复
+
+- 真机巡检 62 姿势 + 39 动作 + 15 行为（116 项），记录见 `docs/plan/v6.6/pose-audit.md`。
+- 抱臂：新增 `CROSSED_ARMS`，`pose.stance-arms-crossed` 与 `motion.arms-crossed` 不再双手叉腰。
+- 护头：新增 `GUARD_HEAD`，`pose.react-guard-head` 双手抬到头侧。
+- 预览同源：`VrmAnimationRuntime.applyPose` 直接应用 `POSE_ARM_INTENTS`，预览与动作采样不再两套手臂方向。
+- 撑桌：`LEAN_DESK` 双腿回正，修复独立预览悬空；`behavior.work-focus` golden 同步更新。
+- 伏案僵尸感：`LEAN_DESK` 抬头露脸、双手收窄抬到桌面高度；`behavior.work-focus` 的 `look down` 0.8→0.1。
+- 验证：`pose-intent-audit.test.ts`（3 项）、avatar 全量、`pnpm check`、`pnpm test`。
+
 ## 2026-11-13 P5.5.35 P8.5 定时入口
 
 - 调度：新增 `generation/schedule/`，固定 10 点 / 16 点两个窗口、每日最多 2 次、两次间隔 ≥4h；`enabled` 跨天保留、`runsToday` 每天清零；默认关闭。

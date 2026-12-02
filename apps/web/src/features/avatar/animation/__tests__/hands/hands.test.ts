@@ -65,6 +65,18 @@ describe('手部姿势组件（L1）', () => {
     expect(cup['leftHand']).toBeUndefined();
     expect(cup['leftThumbMetacarpal']?.y).toBeLessThan(0);
   });
+
+  it('v6.6 托住/握柄手型：不写手骨，握柄等于握拳', () => {
+    const support = poseBones('pose.hand-left-support');
+    const stem = poseBones('pose.hand-left-stem-grip');
+    const cup = poseBones('pose.hand-left-cup-hold');
+    const fist = poseBones('pose.hand-left-fist');
+    expect(support['leftHand']).toBeUndefined();
+    expect(stem['leftHand']).toBeUndefined();
+    expect(stem['leftIndexProximal']?.z ?? 0).toBeGreaterThan(cup['leftIndexProximal']?.z ?? 0);
+    expect(stem['leftIndexProximal']?.z).toBeCloseTo(fist['leftIndexProximal']?.z ?? 0, 6);
+    expect(stem['leftThumbMetacarpal']?.y).toBeLessThan(0);
+  });
 });
 
 describe('手部动作集（L2）', () => {
