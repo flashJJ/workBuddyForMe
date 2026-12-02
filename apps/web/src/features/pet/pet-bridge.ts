@@ -45,7 +45,9 @@ export function openPetChatWindow(promptKey?: PetChatPromptKey): void {
   if (typeof window === 'undefined') return;
   const chatWindow = window.wbfm?.petChatWindow;
   if (chatWindow) {
-    void Promise.resolve(chatWindow.open(promptKey)).catch(() => {});
+    void Promise.resolve(chatWindow.open(promptKey)).catch((error: unknown) => {
+      console.warn('[wbfm] 私聊窗打开失败，主进程将回退主窗:', error);
+    });
     return;
   }
   const pet = window.wbfm?.pet;

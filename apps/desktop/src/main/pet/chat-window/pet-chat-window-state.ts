@@ -118,8 +118,25 @@ export function resolvePetChatWindowBounds(
   };
 }
 
-/** 历史坐标是否与任一工作区有足够重叠（两轴都要） */
-function isVisible(bounds: PetChatWindowBounds, areas: readonly PetChatWorkArea[]): boolean {
+/**
+ * v6.4 M5：把「用户这次拖动/缩放」的增量叠加到落盘值上。
+ * 基准取上一次系统矩形，而不是创建参数——系统外扩只影响实测矩形，
+ * 用增量法就不会把外扩累加进落盘值，反复开关尺寸稳定。
+ */
+export function applyPetChatWindowDelta(
+  persisted: PetChatWindowBounds,
+  from: PetChatWindowBounds,
+  to: PetChatWindowBounds,
+): PetChatWindowBounds {
+  return {
+    x: persisted.x + (to.x - from.x),
+    y: persisted.y + (to.y - from.y),
+    width: persisted.width + (to.width - from.width),
+    height: persisted.height + (to.height - from.height),
+  };
+}
+
+/** 历史坐标是否与任一工作区有足够重叠（两轴都要） */function isVisible(bounds: PetChatWindowBounds, areas: readonly PetChatWorkArea[]): boolean {
   return areas.some((area) => {
     const overlapX = Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x);
     const overlapY = Math.min(bounds.y + bounds.height, area.y + area.height) - Math.max(bounds.y, area.y);
