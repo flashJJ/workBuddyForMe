@@ -137,25 +137,46 @@ export function useChatVoiceCompanion({
     [session, claimVoice, ownerRef],
   );
 
-  // 被撤销出口：立即停播，旧窗口不再出声
-  React.useEffect(() => {
-    if (!outletIsOwner) cancelPlayback();
-  }, [outletIsOwner, cancelPlayback]);
+  // 被撤销出口：立即停播并停麦，旧窗口不再出声/采集（v6.5 起 ASR 也受租约约束）
+  const outletRelease = outlet.release;
+
+  /** v6.5：武装前先拿出口租约；已是 owner 直接放行 */
+  const claimForCapture = React.useCallback(async (): Promise<boolean> => {
+    if (ownerRef.current) return true;
+    try {
+      return await outletClaim('asr');
+    } catch (error) {
+      console.warn('[wbfm] 语音出口 claim 失败，保持未武装:', error);
+      return false;
+    }
+  }, [outletClaim, ownerRef]);
+
+  /** 解除武装时让出出口；非 owner 调用由 broker 视为 no-op */
+  const releaseCapture = React.useCallback(() => {
+    if (!ownerRef.current) return;
+    void outletRelease();
+  }, [outletRelease, ownerRef]);
 
   const handsfree = useHandsfreeVoice({
     asrReady: !!voiceModelStatus?.asrReady,
-    // M2：ASR 仍只给主窗且必须是 owner（私聊窗 ASR 留 P1）
-    canArm:
-      voiceRole === 'main' &&
-      outletIsOwner &&
-      !!voiceSettings?.asrEnabled &&
-      voiceSettings.inputMode === 'vad',
+    // v6.5：两个窗口都可武装；是否真正采集由语音出口租约决定
+    canArm: !!voiceSettings?.asrEnabled && voiceSettings.inputMode === 'vad',
     sensitivity: voiceSettings?.vadSensitivity ?? 'balanced',
     silenceMs: voiceSettings?.vadSilenceMs ?? 600,
     playback,
     onRecognizedSend: (text) => claimedSession.send(text),
     onAbortTurn: claimedSession.stop,
+    beforeArm: claimForCapture,
+    onDisarm: releaseCapture,
   });
+
+  // 被撤销出口：停播并解除武装（撤销路径不调用 release，出口已易主）
+  const disarmHandsfree = handsfree.disarm;
+  React.useEffect(() => {
+    if (outletIsOwner) return;
+    cancelPlayback();
+    disarmHandsfree();
+  }, [outletIsOwner, cancelPlayback, disarmHandsfree]);
 
   const proactive = useProactiveChat({
     assistantId,
