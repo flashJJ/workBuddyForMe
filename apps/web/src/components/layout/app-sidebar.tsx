@@ -23,7 +23,10 @@ export function AppSidebar() {
   }, []);
 
   return (
-    <aside className="app-glass-surface flex h-full w-14 shrink-0 flex-col border-r bg-ui-card md:w-56">
+    <aside
+      className="app-glass-surface flex h-full w-14 shrink-0 flex-col border-r bg-ui-card md:w-56"
+      data-testid="app-sidebar"
+    >
       <div className="px-2 py-4 md:px-5">
         <p className="hidden text-base font-semibold tracking-tight md:block">{t('common.appName')}</p>
         <p className="hidden text-xs text-muted-foreground md:block">{t('common.brandTagline')}</p>

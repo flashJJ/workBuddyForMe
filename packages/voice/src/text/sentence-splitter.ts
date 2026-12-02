@@ -30,6 +30,10 @@ function isNoiseOnlyLine(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed) return false;
   if (trimmed.startsWith('```')) return true;
+  // v6.3 M4：舞台说明/选项/分隔线整行不朗读
+  if (/^【[^】]*】$/.test(trimmed)) return true;
+  if (/^[A-Za-z][.、)）]\s*\S/.test(trimmed)) return true;
+  if (/^[—\-－]{2,}$/.test(trimmed)) return true;
   // 去掉首尾管道与空白后，表格分隔行形如 ---|--- 或 :---:|:---
   const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').replace(/\s/g, '');
   if (/^:?-{2,}:?(\|:?-{2,}:?)*$/.test(cells)) return true;
@@ -47,6 +51,7 @@ export function stripForTts(text: string): string {
     .filter((line) => !isNoiseOnlyLine(line))
     .join(' ')
     .replace(/\[[^\]]*\]/g, '') // [joy] 表情标签
+    .replace(/【[^】]*】/g, ' ') // v6.3 M4：【微笑】等舞台说明
     .replace(/https?:\/\/\S+|www\.\S+/gi, '') // URL
     // 表格行首尾管道直接删（避免产生无意义的首尾逗号），行内管道转逗号保留停顿
     .replace(/^\s*[|｜]\s*/, '')

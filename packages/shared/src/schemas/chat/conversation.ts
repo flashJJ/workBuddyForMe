@@ -4,6 +4,8 @@ import { MAX_CHAT_ATTACHMENTS } from '../../constants/index';
 export const conversationCreateSchema = z.object({
   assistantId: z.string().trim().min(1, '必须选择助手'),
   title: z.string().trim().max(120).optional(),
+  /** v6.3 M4：work=工作台；pet=桌宠私聊（同助手幂等复用） */
+  kind: z.enum(['work', 'pet']).optional(),
 });
 export type ConversationCreateInput = z.infer<typeof conversationCreateSchema>;
 

@@ -1,7 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { PET_SUBTITLE_MAX, type PetVoiceState } from '@wbfm/shared/pet';
+import {
+  PET_SUBTITLE_MAX,
+  isStageDirectionFragment,
+  stripStageDirections,
+  type PetVoiceState,
+} from '@wbfm/shared/pet';
 import { DEFAULT_MOTION_MOOD, stripExpressionDirectives, type MotionMood } from '@wbfm/shared/schemas';
 import { type Message } from '@wbfm/shared/types';
 import { type SsePayloadMap } from '@wbfm/shared/api';
@@ -125,7 +130,10 @@ export function usePetVoiceRelay({
   return React.useCallback(
     (frame: SsePayloadMap['voice_audio']) => {
       if (!activeNow || !bridge) return;
-      const text = stripExpressionDirectives(frame.fragment).trim();
+      const raw = stripExpressionDirectives(frame.fragment).trim();
+      // v6.3 M4：舞台说明/选项/分隔线不进气泡；句中【…】也要剥掉
+      if (!raw || isStageDirectionFragment(raw)) return;
+      const text = stripStageDirections(raw);
       // v2.23：TTS 按句切分时会推来只有标点/符号的碎片（如「，」「。」），
       // 桌宠侧会渲染成一个几乎空白的气泡；没有文字或数字的碎片直接丢弃。
       if (!text || !/[\p{L}\p{N}]/u.test(text)) return;

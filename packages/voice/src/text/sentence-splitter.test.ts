@@ -111,6 +111,13 @@ describe('stripForTts', () => {
     expect(stripForTts('标题\n---\n正文')).toBe('标题 正文');
   });
 
+  it('v6.3 M4：舞台说明/选项/分隔线不朗读，句中【…】剥掉', () => {
+    expect(stripForTts('【微笑】\n正文')).toBe('正文');
+    expect(stripForTts('A. 去看看\nB、留下')).toBe('');
+    expect(stripForTts('——')).toBe('');
+    expect(stripForTts('【微笑】我在呢。')).toBe('我在呢。');
+  });
+
   it('URL 整段剔除，原文标点保留', () => {
     expect(stripForTts('看 https://a.com/x?y=1 这里，')).toBe('看 这里，');
   });

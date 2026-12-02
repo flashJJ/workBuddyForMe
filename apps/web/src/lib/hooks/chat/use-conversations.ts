@@ -6,12 +6,14 @@ import type { Conversation, Message } from '@wbfm/shared/types';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
 
-export function useConversations(assistantId?: string) {
-  const path = assistantId
-    ? `${API.conversations}?assistantId=${encodeURIComponent(assistantId)}`
-    : API.conversations;
+export function useConversations(assistantId?: string, kind?: 'work' | 'pet') {
+  const params = new URLSearchParams();
+  if (assistantId) params.set('assistantId', assistantId);
+  if (kind) params.set('kind', kind);
+  const query = params.toString();
+  const path = query ? `${API.conversations}?${query}` : API.conversations;
   return useVisibleQuery({
-    queryKey: [...QUERY_KEYS.conversations, assistantId ?? 'all'],
+    queryKey: [...QUERY_KEYS.conversations, assistantId ?? 'all', kind ?? 'all'],
     queryFn: () => apiGet<Conversation[]>(path),
   });
 }
@@ -28,7 +30,7 @@ export function useConversationMutations() {
   const qc = useQueryClient();
   return {
     create: useMutation({
-      mutationFn: (body: { assistantId: string; title?: string }) =>
+      mutationFn: (body: { assistantId: string; title?: string; kind?: 'work' | 'pet' }) =>
         apiPost<Conversation>(API.conversations, body),
       onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.conversations }),
     }),

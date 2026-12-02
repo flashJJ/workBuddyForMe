@@ -5,6 +5,8 @@ import { newId, nowIso, mapConversation, type ConversationRow } from '../ops/map
 export interface ConversationCreateFields {
   assistantId: string;
   title?: string;
+  /** v6.3 M4：work（默认）/ pet */
+  kind?: 'work' | 'pet';
 }
 
 export function createConversationRepository(db: DatabaseInstance) {
@@ -13,9 +15,9 @@ export function createConversationRepository(db: DatabaseInstance) {
       const id = newId();
       const ts = nowIso();
       db.prepare(
-        `INSERT INTO conversations(id, assistant_id, title, last_message_at, created_at, updated_at)
-         VALUES (?, ?, ?, NULL, ?, ?)`,
-      ).run(id, fields.assistantId, fields.title ?? '新会话', ts, ts);
+        `INSERT INTO conversations(id, assistant_id, title, last_message_at, kind, created_at, updated_at)
+         VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+      ).run(id, fields.assistantId, fields.title ?? '新会话', fields.kind ?? 'work', ts, ts);
       return this.findById(id)!;
     },
 
@@ -35,16 +37,39 @@ export function createConversationRepository(db: DatabaseInstance) {
       return rows.map(mapConversation);
     },
 
-    list(assistantId?: string, limit = 100): Conversation[] {
-      const where = assistantId ? `WHERE assistant_id = ?` : '';
+    /** v6.3 M4：可按 kind 过滤（工作台只列 work，私聊单独取） */
+    list(assistantId?: string, limit = 100, kind?: 'work' | 'pet'): Conversation[] {
+      const clauses: string[] = [];
+      const params: Array<string | number> = [];
+      if (assistantId) {
+        clauses.push('assistant_id = ?');
+        params.push(assistantId);
+      }
+      if (kind) {
+        clauses.push('kind = ?');
+        params.push(kind);
+      }
+      const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const rows = db
         .prepare(
           `SELECT * FROM conversations ${where}
            ORDER BY last_message_at IS NULL, last_message_at DESC, created_at DESC
            LIMIT ?`,
         )
-        .all(...(assistantId ? [assistantId, limit] : [limit])) as ConversationRow[];
+        .all(...params, limit) as ConversationRow[];
       return rows.map(mapConversation);
+    },
+
+    /** v6.3 M4：同助手的私聊会话（幂等复用；不存在返回 null） */
+    findPet(assistantId: string): Conversation | null {
+      const row = db
+        .prepare(
+          `SELECT * FROM conversations
+            WHERE assistant_id = ? AND kind = 'pet'
+            ORDER BY created_at ASC LIMIT 1`,
+        )
+        .get(assistantId) as ConversationRow | undefined;
+      return row ? mapConversation(row) : null;
     },
 
     /** v5.10：除当前会话外最近一次发消息时间；可按助手过滤，无匹配返回 null */

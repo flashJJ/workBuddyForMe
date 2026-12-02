@@ -8,7 +8,7 @@ import {
 } from '@wbfm/shared/types';
 import { type MessageFeedback, type MessageRole, type MessageStatus } from '@wbfm/shared/constants';
 import { CONVERSATION_FACT_MAX_ITEMS } from '@wbfm/shared/constants';
-import type { SummaryPayload } from '@wbfm/shared/schemas';
+import { PET_CHAT_TITLE, type SummaryPayload } from '@wbfm/shared/schemas';
 import type { ConversationUpdateInput } from '@wbfm/shared/schemas';
 import {
   createAssistantRepository,
@@ -69,15 +69,27 @@ export function createConversationService(deps: ServiceDeps) {
   };
 
   return {
-    create(assistantId: string, title?: string): Conversation {
+    create(
+      assistantId: string,
+      title?: string,
+      kind: 'work' | 'pet' = 'work',
+    ): Conversation {
       const assistant = assistants.findById(assistantId);
       if (!assistant) throw ApiError.validation(`助手不存在：${assistantId}`);
+      // v6.3 M4：私聊同助手幂等复用；不复制工作台阶段计划/模型覆盖
+      if (kind === 'pet') {
+        const existing = conversations.findPet(assistantId);
+        if (existing) return withOverrides(existing);
+        return withOverrides(
+          conversations.create({ assistantId, title: PET_CHAT_TITLE, kind }),
+        );
+      }
       // v2.20：助手显式阶段优先；否则取当前角色卡默认阶段；只按空缺复制
       const plan =
         assistant.stagePlan ??
         (assistant.cardId ? cards.findById(assistant.cardId)?.stagePlan ?? null : null);
       return db.transaction(() => {
-        const conversation = conversations.create({ assistantId, title });
+        const conversation = conversations.create({ assistantId, title, kind });
         if (!plan) return conversation;
         stagePlans.upsert(conversation.id, plan);
         const active =
@@ -88,10 +100,10 @@ export function createConversationService(deps: ServiceDeps) {
       })();
     },
 
-    list(assistantId?: string, limit?: number): Conversation[] {
+    list(assistantId?: string, limit?: number, kind?: 'work' | 'pet'): Conversation[] {
       const fallbacks = overridesStore.readFallbackOverrides();
       return conversations
-        .list(assistantId, limit)
+        .list(assistantId, limit, kind)
         .map((conversation) => withOverrides(conversation, readBudgets(), fallbacks));
     },
 

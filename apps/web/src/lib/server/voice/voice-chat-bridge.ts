@@ -6,6 +6,7 @@ import {
   type TtsEngine,
 } from '@wbfm/voice';
 import { stripEmotionSignalBlock } from '@wbfm/shared/schemas';
+import { isStageDirectionFragment, stripStageDirections } from '@wbfm/shared/pet';
 import type { OrchestratorEvent } from '@wbfm/core/chat';
 import type { WebChatSseEvent } from '@/lib/api/sse-events';
 
@@ -92,15 +93,19 @@ export async function* withVoice(
 
   const synthFragment = async (fragment: string): Promise<void> => {
     if (deps.signal?.aborted) return;
-    const spoken = stripForTts(fragment);
+    // v6.3 M4：整段舞台说明/选项/分隔线直接丢弃（不合成、不上屏）
+    if (isStageDirectionFragment(fragment)) return;
+    const subtitle = stripStageDirections(fragment);
+    if (!subtitle || !/[\p{L}\p{N}]/u.test(subtitle)) return;
+    const spoken = stripForTts(subtitle);
     if (!spoken) {
-      pushReady(silentFragmentEvent(fragment));
+      pushReady(silentFragmentEvent(subtitle));
       return;
     }
     // 纯标点/表情块（如「：）」）chunkForTts 会全部丢弃：只出字幕，不进引擎
     const chunks = chunkForTts(spoken);
     if (chunks.length === 0) {
-      pushReady(silentFragmentEvent(fragment));
+      pushReady(silentFragmentEvent(subtitle));
       return;
     }
     let firstChunk = true;
@@ -116,7 +121,7 @@ export async function* withVoice(
         // 仅本轮首块的第一个音频片段携带原始字幕，避免桌宠气泡/字幕重复
         pushReady(
           voiceAudioEvent(
-            firstChunk && firstAudio ? fragment : '',
+            firstChunk && firstAudio ? subtitle : '',
             chunk,
             Buffer.from(encodePcm16Wav(samples, sampleRate)).toString('base64'),
             sampleRate,
@@ -136,7 +141,7 @@ export async function* withVoice(
       } catch (error) {
         if (!deps.signal?.aborted) {
           console.error('[voice:bridge] 单句合成失败，降级为纯字幕：', error);
-          pushReady(synthFailedEvent(firstChunk ? fragment : '', chunk));
+          pushReady(synthFailedEvent(firstChunk ? subtitle : '', chunk));
         }
       }
       firstChunk = false;

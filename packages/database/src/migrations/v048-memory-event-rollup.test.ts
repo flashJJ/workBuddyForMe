@@ -22,8 +22,8 @@ describe('v048 迁移：记忆审计轮转', () => {
   it('全新库：版本 49，聚合表与 created_at 索引就位', () => {
     const db = new Database(':memory:');
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(66);
-    expect(LATEST_SCHEMA_VERSION).toBe(66);
+    expect(getSchemaVersion(db)).toBe(67);
+    expect(LATEST_SCHEMA_VERSION).toBe(67);
 
     expect(tables(db).has('memory_event_rollups')).toBe(true);
     const columns = new Set(
@@ -45,8 +45,8 @@ describe('v048 迁移：记忆审计轮转', () => {
     ).run();
 
     const result = applyMigrations(db);
-    expect(result.applied).toEqual([48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66]);
-    expect(getSchemaVersion(db)).toBe(66);
+    expect(result.applied).toEqual([48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]);
+    expect(getSchemaVersion(db)).toBe(67);
     expect(
       (db.prepare(`SELECT COUNT(*) AS n FROM memory_events`).get() as { n: number }).n,
     ).toBe(1);

@@ -2,8 +2,7 @@
 
 import * as React from 'react';
 import type { Conversation } from '@wbfm/shared/types';
-import type { PetChatPromptKey } from '@wbfm/shared/pet';
-import type { MessageKey } from '@wbfm/shared/i18n';
+
 import { Spinner } from '@/components/common/state';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
@@ -22,6 +21,7 @@ import { ToolConfirmHost } from '../overlay/tool-confirm';
 import { LocalSearchStartHost } from '../overlay/local-search/local-search-start-host';
 import { useChatVoiceCompanion } from '../hooks/use-chat-voice-companion';
 import { useConversationActions } from './use-conversation-actions';
+
 import { ProactiveBubbleBar } from '../overlay/proactive-bubble';
 import { useVoiceDraft } from '@/features/voice/draft';
 import { useChatEvents } from '../hooks/use-chat-events';
@@ -35,22 +35,19 @@ import { useTtfv } from './use-ttfv';
 import { ChatStageBar, useChatModelView } from '../stage';
 import { FirstTokenBudgetHost } from '../perf/first-token-budget-host';
 import { useFirstTokenBudget } from '../perf/use-first-token-budget';
-import { getPetBridge } from '@/features/pet/bridge';
 import { PetDirectorDialog } from '@/features/pet/director';
+import { usePetChatChrome, usePetChatDraftPrefill, usePetChatRoom, usePetChatSessionSwitch } from './pet-chat';
 import { LazyChatAvatarRail } from './chat-avatar-rail-lazy';
-/** v4.15：桌宠「聊两句」语义键 → 草稿文案（只预填，不发送） */
-const PET_CHAT_PROMPT_MESSAGE: Record<PetChatPromptKey, MessageKey> = {
-  greet: 'pet.chat.greet',
-  comfort: 'pet.chat.comfort',
-  play: 'pet.chat.play',
-};
 
 export function ChatPage({
   deepLinkConversationId = null,
   deepLinkMessageId = null,
+  petMode = false,
 }: {
   deepLinkConversationId?: string | null;
   deepLinkMessageId?: string | null;
+  /** v6.3 M4：/chat?pet=1 私聊模式 */
+  petMode?: boolean;
 } = {}) {
   const { data: assistants, isLoading: assistantsLoading } = useAssistants();
   const { data: settings } = useSettings();
@@ -66,7 +63,6 @@ export function ChatPage({
   const [budgetOpen, setBudgetOpen] = React.useState(false);
   // v6.3 M3b：对话内导演台
   const [directorOpen, setDirectorOpen] = React.useState(false);
-  // v1.4：任务模式会话级开关（默认关，不跨会话/助手持久化；切换即复位）
   const [taskMode, setTaskMode] = React.useState(false);
   const [draft, setDraft] = React.useState('');
   const [composerFocus, setComposerFocus] = React.useState(0);
@@ -74,25 +70,24 @@ export function ChatPage({
   const voiceDraft = useVoiceDraft({ draft, onChange: setDraft, requestFocus: () => setComposerFocus((v) => v + 1) });
 
   // v4.15：桌宠右键「聊两句」→ 只预填草稿并聚焦输入区，是否发送由用户决定
-  React.useEffect(() => {
-    const bridge = getPetBridge();
-    if (!bridge) return;
-    return bridge.onChatRequest((key) => {
-      setDraft(t(PET_CHAT_PROMPT_MESSAGE[key]));
-      setComposerFocus((v) => v + 1);
-    });
-  }, [t]);
+  const prefillFromPet = React.useCallback((text: string) => {
+    setDraft(text);
+    setComposerFocus((v) => v + 1);
+  }, []);
+  usePetChatDraftPrefill(prefillFromPet);
 
   React.useEffect(() => {
-    if (!assistantId && assistants && assistants.length > 0) {
-      setAssistantId(assistants[0]!.id);
-    }
+    if (!assistantId && assistants?.length) setAssistantId(assistants[0]!.id);
   }, [assistants, assistantId]);
 
-  const conversationsQuery = useConversations(assistantId || undefined);
+  // v6.3 M4：工作面只拉 work；私聊单独走幂等房间接口
+  const conversationsQuery = useConversations(assistantId || undefined, 'work');
+  const petRoom = usePetChatRoom({ assistantId: petMode ? assistantId : '', enabled: petMode });
+  usePetChatChrome(petMode);
   const currentAssistant = assistants?.find((item) => item.id === assistantId) ?? null;
-  const currentConversation =
-    conversationsQuery.data?.find((item) => item.id === conversationId) ?? null;
+  const currentConversation = petMode
+    ? petRoom.conversation
+    : (conversationsQuery.data?.find((item) => item.id === conversationId) ?? null);
 
   const { hasChatModel, visionEnabled } = useChatModelView({
     assistant: currentAssistant,
@@ -109,6 +104,15 @@ export function ChatPage({
     hasChatModel,
   });
   const { session, voiceSettings, ttsEnabled, handleTtsToggle, handsfree, petOpen } = companion;
+  const switchPetRoom = React.useCallback((id: string) => {
+    session.reset(); setTaskMode(false); setDraft(''); setConversationId(id);
+  }, [session]);
+  usePetChatSessionSwitch({
+    enabled: petMode,
+    roomId: petRoom.conversation?.id ?? null,
+    activeId: conversationId,
+    onSwitch: switchPetRoom,
+  });
   const firstTokenBudget = useFirstTokenBudget(session.streamTiming);
   useTtfv(session.messages.some((m) => m.role === 'assistant' && m.content.trim().length > 0));
 
@@ -124,11 +128,7 @@ export function ChatPage({
     ttsReady: Boolean(companion.voiceModelStatus?.ttsReady),
     convLocked: session.streaming || handsfree.voiceState !== 'idle',
     ttsSpeaking: companion.playback.speaking,
-    playback: {
-      enqueue: companion.playback.enqueue,
-      cancel: companion.playback.cancel,
-      waitDrained: companion.playback.waitDrained,
-    },
+    playback: companion.playback,
   });
 
   // v2.4 M1 T6：向导 firstAsk 步选中的示例问题，模型就绪后自动发出一次
@@ -159,15 +159,17 @@ export function ChatPage({
 
   return (
     <div className="flex h-full" data-testid="chat-page">
-      <ConversationSidebar
-        conversations={conversationsQuery.data ?? []}
-        activeId={conversationId}
-        disabled={!assistantId}
-        onSelect={selectConversation}
-        onNew={newChat}
-        onRename={setRenaming}
-        onDelete={(conversation) => void remove(conversation)}
-      />
+      {!petMode && (
+        <ConversationSidebar
+          conversations={conversationsQuery.data ?? []}
+          activeId={conversationId}
+          disabled={!assistantId}
+          onSelect={selectConversation}
+          onNew={newChat}
+          onRename={setRenaming}
+          onDelete={(conversation) => void remove(conversation)}
+        />
+      )}
       <ConversationRenameDialog
         conversation={renaming}
         onOpenChange={(open) => {
@@ -181,11 +183,7 @@ export function ChatPage({
         onOpenChange={setShareOpen}
       />
       <ConversationSummaryDialog conversation={currentConversation} open={summaryOpen} onOpenChange={setSummaryOpen} />
-      <ConversationBudgetHost
-        conversation={currentConversation}
-        open={budgetOpen}
-        onOpenChange={setBudgetOpen}
-      />
+      <ConversationBudgetHost conversation={currentConversation} open={budgetOpen} onOpenChange={setBudgetOpen} />
       <PetDirectorDialog open={directorOpen} onOpenChange={setDirectorOpen} />
       <ToolConfirmHost session={session} conversationId={conversationId} />
       <LocalSearchStartHost state={session.localSearchStart} />
@@ -200,12 +198,14 @@ export function ChatPage({
           onShare={() => setShareOpen(true)}
           onShowBudget={() => setBudgetOpen(true)}
           onOpenDirector={() => setDirectorOpen(true)}
+          petMode={petMode}
+          onExitPetChat={() => window.location.assign('/chat')}
         />
 
         {/* v6.0：无模型但有历史（或深链）时保留消息区只读回看，输入区降级为配置条 */}
         {hasChatModel || session.messages.length > 0 || Boolean(deepLinkConversationId) ? (
           <>
-            {conversationId && (
+            {!petMode && conversationId && (
               <ChatStageBar
                 conversationId={conversationId}
                 streaming={session.streaming}
@@ -216,7 +216,7 @@ export function ChatPage({
                 onTaskPrepared={(text) => { setDraft(text); setComposerFocus((value) => value + 1); }}
               />
             )}
-            <RecalledMemoriesBar memories={session.recalledMemories} />
+            {!petMode && <RecalledMemoriesBar memories={session.recalledMemories} />}
             {session.budgetWarning && (
               <BudgetWarningBar
                 warning={session.budgetWarning}
@@ -269,9 +269,10 @@ export function ChatPage({
               handsfree={handsfree}
               voiceDraft={voiceDraft}
               conversationId={conversationId}
-              visionEnabled={visionEnabled && !taskMode}
-              taskMode={taskMode}
-              onTaskModeChange={setTaskMode}
+              visionEnabled={!petMode && visionEnabled && !taskMode}
+              taskMode={!petMode && taskMode}
+              onTaskModeChange={petMode ? undefined : setTaskMode}
+              placeholder={petMode ? '和她说点悄悄话…' : undefined}
               draft={draft}
               onDraftChange={setDraft}
               focusToken={composerFocus}

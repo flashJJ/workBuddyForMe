@@ -21,5 +21,6 @@ export * from './branch';
 export * from './search';
 export * from './memory-workspace';
 export * from './pet-mcp';
+export * from './pet/chat';
 export * from './pet/performance';
 export * from './pet/capabilities';

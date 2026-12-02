@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* v6.3 M4：私聊模式隐藏全局导航，只留「和她说」 */
+html[data-pet-chat='1'] [data-testid='app-sidebar'] {
+  display: none;
+}
+
 @layer base {
   :root {
     --background: 0 0% 100%;

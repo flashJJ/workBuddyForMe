@@ -44,6 +44,13 @@ export {
   directiveTimeoutMs,
 } from './pet/directive';
 export type { PetPerformanceReceipt, PetPerformanceRequest } from './schemas/pet/performance';
+/** v6.3 M4：桌宠字幕优先级与舞台说明过滤 */
+export {
+  isStageDirectionFragment,
+  resolvePetSubtitle,
+  stripStageDirections,
+  type PetSubtitleInput,
+} from './pet/subtitle';
 export {
   PET_FIRST_INTERACTION_KINDS,
   PET_OPACITY_MAX,

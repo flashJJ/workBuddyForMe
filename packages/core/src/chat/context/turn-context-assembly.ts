@@ -1,4 +1,5 @@
 import { RESEARCH_DEPTH_DEFAULT, type ResearchDepth } from '@wbfm/shared/constants';
+import { PET_CHAT_SYSTEM_PROMPT } from '@wbfm/shared/schemas';
 import type { Assistant, Citation, Conversation, ToolTraceEntry } from '@wbfm/shared/types';
 import type { TurnIntent } from '@wbfm/shared/schemas';
 import type { ChatMessage, ToolDefinition, TraceHandle } from '@wbfm/ai';
@@ -26,6 +27,7 @@ import { loadTurnHistory } from './assembly/history';
 import { assemblePromptBlocks } from './assembly/prompt';
 import { assembleTurnMessages } from './assembly/tools';
 import { recordBudgetSpan } from './turn-context';
+import { toPetChatAssistant } from './pet';
 
 export interface PrepareTurnContextParams {
   deps: ServiceDeps;
@@ -129,11 +131,14 @@ export async function* prepareTurnContext(
     traceParent,
   });
   const activeConversation = loaded.conversation;
+  // v6.3 M4：私聊回合用投影助手（只留 pet 工具、关闭工作记忆/知识库/技能）
+  const petChat = activeConversation.kind === 'pet';
+  const chatAssistant = petChat ? toPetChatAssistant(assistant) : assistant;
   // v4.19：高置信寒暄 + 短文本 + 无附件走快路径，跳过工具声明与记忆召回
   const fastChitchat = isChitchatFastPath(userContent, intent, loaded.imageMap.size > 0);
 
   // v0.5 M3：长期记忆召回（按助手开关门控，失败静默，命中时下发 memories 事件）
-  const recalledMemories = assistant.memoryEnabled && !fastChitchat
+  const recalledMemories = chatAssistant.memoryEnabled && !fastChitchat
     ? yield* safeRecallEvent({
         memory,
         query: userContent,
@@ -146,7 +151,7 @@ export async function* prepareTurnContext(
 
   // v5.3：工作区笔记片段召回；失败静默，不影响结构化记忆与回答
   let workspaceSnippetsBlock: string | null = null;
-  if (assistant.memoryEnabled && !fastChitchat) {
+  if (chatAssistant.memoryEnabled && !fastChitchat) {
     try {
       const workspace = createMemoryWorkspaceService(deps);
       const workspaceRecall = workspace.recall(assistant.id, userContent);
@@ -177,7 +182,7 @@ export async function* prepareTurnContext(
   const userQuery = [...loaded.history].reverse().find((item) => item.role === 'user')?.content;
   const blocks = assemblePromptBlocks({
     deps,
-    assistant,
+    assistant: chatAssistant,
     conversations,
     emotionState,
     recalledMemories,
@@ -185,6 +190,7 @@ export async function* prepareTurnContext(
     conversationId,
     intent,
     relationshipEnabled,
+    petChat,
     ...(userQuery ? { userQuery } : {}),
   });
 
@@ -198,8 +204,9 @@ export async function* prepareTurnContext(
     conversations.lastAssistantUsage(conversationId)?.completionTokens ?? null;
   const assembled = assembleTurnMessages({
     runtime,
-    assistant,
+    assistant: chatAssistant,
     effectiveAssistant: blocks.effectiveAssistant,
+    petChat,
     lean: blocks.lean,
     supportsTools: target.provider.supportsTools && !fastChitchat,
     plan,
@@ -219,7 +226,10 @@ export async function* prepareTurnContext(
     skillBlock: blocks.combinedBlock,
     emotionBlock,
     card: blocks.card,
-    globalAppendPrompt,
+    // v6.3 M4：私聊追加独立提示词（与全局追加共存）
+    globalAppendPrompt: petChat
+      ? [PET_CHAT_SYSTEM_PROMPT, globalAppendPrompt].filter(Boolean).join('\n\n')
+      : globalAppendPrompt,
     selfBlock: blocks.selfBlock,
     operatorBlock: blocks.operatorBlock,
     operatorSearchBlock: blocks.operatorSearchBlock,
@@ -244,7 +254,7 @@ export async function* prepareTurnContext(
     });
   }
   // v0.7 M1：向工具上下文透传视觉能力（screen_snapshot 据此决定是否携带截图图片）
-  const toolCtx = runtime.createContext(assistant, signal, {
+  const toolCtx = runtime.createContext(chatAssistant, signal, {
     visionCapable: target.model.capabilities.includes('vision'),
     conversationId,
     webFetchMaxBytes: appSettings.searchSettings?.fetchMaxBytes,

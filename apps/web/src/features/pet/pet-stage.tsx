@@ -51,6 +51,7 @@ import { usePetPropDebug } from './stage/debug/use-pet-prop-debug';
 import { usePetStageRuntime, usePetComfort, usePetTypingReaction, usePetSelfExpression } from './stage/presence';
 import { usePetDirective } from './stage/directive/use-pet-directive';
 import { usePetStageRigs } from './stage/directive/use-pet-stage-rigs';
+import { resolvePetSubtitle } from './stage/subtitle';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
 const TYPING_LINE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -116,8 +117,22 @@ export function PetStage({
     if (lineTimerRef.current) clearTimeout(lineTimerRef.current);
     lineTimerRef.current = setTimeout(() => setLine(''), durationMs);
   }, []);
+  // v6.3 M4：表演台词单独分桶，优先级高于语音字幕与本地短句
+  const [performanceLine, setPerformanceLine] = React.useState('');
+  const performanceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showPerformanceLine = React.useCallback((text: string, durationMs: number) => {
+    setPerformanceLine(text);
+    if (performanceTimerRef.current) clearTimeout(performanceTimerRef.current);
+    performanceTimerRef.current = setTimeout(() => setPerformanceLine(''), durationMs);
+  }, []);
 
-  React.useEffect(() => () => { if (lineTimerRef.current) clearTimeout(lineTimerRef.current); }, []);
+  React.useEffect(
+    () => () => {
+      if (lineTimerRef.current) clearTimeout(lineTimerRef.current);
+      if (performanceTimerRef.current) clearTimeout(performanceTimerRef.current);
+    },
+    [],
+  );
 
   // 互动短句开关（缺省开）；关闭后摸头只保留弹性/表情，久别不迎接
   const linesEnabled = settings?.interactionLinesEnabled !== false && !quiet;
@@ -216,7 +231,7 @@ export function PetStage({
   // v6.3 M1/M2/M3：外部表演指令；执行前先把背对状态转回来
   usePetDirective({
     controllerRef,
-    showLine,
+    showLine: showPerformanceLine,
     quiet,
     sleeping,
     dnd: inDnd,
@@ -355,7 +370,8 @@ export function PetStage({
       </div>
       <PetFrameOverlay />
       <PetHitBody bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} />
-      <PetHitHead bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} focusPath={workView.primary?.deepLink} />
+      {/* v6.3 M4：双击桌宠直接进私聊；工作深链仍由工作气泡自己承接 */}
+      <PetHitHead bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} focusPath="/chat?pet=1" />
       {!quiet && (
         <PetWorkBubble
           view={workView}
@@ -367,7 +383,13 @@ export function PetStage({
       )}
       {/* 字幕气泡：朗读中优先显示朗读字幕（避免摸头/低语短句与语音内容错位），空闲时本地短句优先；安静模式隐藏 */}
       <PetSubtitleBubble
-        text={quiet ? '' : voiceState === 'speaking' && subtitle ? subtitle : line || subtitle}
+        text={resolvePetSubtitle({
+          quiet,
+          performance: performanceLine,
+          speaking: voiceState === 'speaking',
+          voiceSubtitle: subtitle,
+          localLine: line,
+        })}
         voiceState={voiceState}
         shifted={workVisible}
       />
