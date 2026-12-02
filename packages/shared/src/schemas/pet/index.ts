@@ -7,5 +7,7 @@ export {
 } from './commands';
 export type { PetChatPromptKey, PetQuickAction } from './commands';
 export { normalizeAvatarModelId } from './model';
+/** v6.3 M4：私聊标题/提示词/工具白名单 */
+export * from './chat';
 export * from './performance';
 export * from './capabilities';

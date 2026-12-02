@@ -372,7 +372,8 @@ export class PetManager {
       toggleClickThrough: () => this.setClickThrough(!this.state.clickThrough),
       togglePresencePause: () => this.runtime.togglePresencePause(),
       quickAction: (action: PetQuickAction) => win.webContents.send(QUICK_ACTION_CHANNEL, action),
-      requestChat: (key) => requestPetChat(key, () => this.focusMain('/chat'), () => this.deps.getMainWindow()),
+      requestChat: (key) =>
+        requestPetChat(key, () => this.focusMain('/chat?pet=1'), () => this.deps.getMainWindow()),
       hide: () => void this.close(),
     });
   }
