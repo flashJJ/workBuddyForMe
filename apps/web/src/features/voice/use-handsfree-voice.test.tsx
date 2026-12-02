@@ -161,4 +161,48 @@ describe('useHandsfreeVoice', () => {
     act(() => utils.rerender({ canArm: false }));
     expect(utils.result.current.armed).toBe(false);
   });
+
+  it('v6.5：beforeArm 授予后才武装，拒绝则不武装', async () => {
+    const granted = vi.fn().mockResolvedValue(true);
+    const ok = renderHand({ beforeArm: granted });
+    await act(async () => {
+      ok.result.current.arm();
+    });
+    expect(granted).toHaveBeenCalledTimes(1);
+    expect(ok.result.current.armed).toBe(true);
+
+    const denied = vi.fn().mockResolvedValue(false);
+    const blocked = renderHand({ beforeArm: denied });
+    await act(async () => {
+      blocked.result.current.toggle();
+    });
+    expect(denied).toHaveBeenCalledTimes(1);
+    expect(blocked.result.current.armed).toBe(false);
+  });
+
+  it('v6.5：解除武装或失去条件时回调 onDisarm（释放租约）', () => {
+    const onDisarm = vi.fn();
+    const utils = renderHook(
+      (props: { canArm: boolean }) =>
+        useHandsfreeVoice({
+          asrReady: true,
+          canArm: props.canArm,
+          sensitivity: 'balanced',
+          silenceMs: 600,
+          playback: makePlayback(false),
+          onRecognizedSend: vi.fn(),
+          onAbortTurn: vi.fn(),
+          onDisarm,
+        }),
+      { initialProps: { canArm: true } },
+    );
+
+    act(() => utils.result.current.arm());
+    act(() => utils.result.current.disarm());
+    expect(onDisarm).toHaveBeenCalledTimes(1);
+
+    act(() => utils.result.current.arm());
+    act(() => utils.rerender({ canArm: false }));
+    expect(onDisarm).toHaveBeenCalledTimes(2);
+  });
 });

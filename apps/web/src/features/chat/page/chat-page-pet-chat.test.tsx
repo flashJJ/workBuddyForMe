@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/render';
 import { ChatPage } from './chat-page';
 
@@ -56,7 +56,7 @@ describe('对话页 · 桌宠发起聊天', () => {
     );
     vi.stubGlobal('wbfm', { pet: petStub });
 
-    renderWithProviders(React.createElement(ChatPage));
+    renderWithProviders(<ChatPage />);
     const input = await screen.findByLabelText('消息输入框');
     await waitFor(() => expect(emit).not.toBeNull());
 
@@ -64,5 +64,18 @@ describe('对话页 · 桌宠发起聊天', () => {
 
     await waitFor(() => expect(input).toHaveValue('今天过得怎么样？'));
     expect(document.querySelectorAll('[data-testid^="message-"]')).toHaveLength(0);
+  });
+
+  it('v6.5 M4：私聊空态用专属文案与提示，不出现工作台模板入口', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ChatPage petMode />);
+
+    expect(await screen.findByTestId('pet-chat-empty-state')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-empty-state')).toBeNull();
+    expect(screen.queryByTestId('chat-empty-templates')).toBeNull();
+    expect(screen.getByText('这里只有你们两个人')).toBeInTheDocument();
+
+    await user.click(screen.getByText('陪我待一会儿'));
+    await waitFor(() => expect(screen.getByLabelText('消息输入框')).toHaveValue('陪我待一会儿'));
   });
 });
