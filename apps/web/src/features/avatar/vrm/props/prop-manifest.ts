@@ -35,6 +35,10 @@ export interface PropSpec {
   scale?: number;
   /** hand：朝向修正（绕世界 Y，弧度） */
   yaw?: number;
+  /** v6.6 hand：沿世界 Y 抬升（米），把细杆中点送进拳心 */
+  alongY?: number;
+  /** v6.6 hand：绕世界 X 倾斜（弧度，正值朝前） */
+  pitch?: number;
   /** stage：场景坐标（米），原点在道具底部中心 */
   position?: [number, number, number];
   /** stage：绕 Y 朝向（弧度） */
@@ -69,11 +73,11 @@ export const PROPS: PropRegistry = {
     url: '/props/teacup.glb',
     kind: 'hand',
     license: CC0,
-    contact: 0.048,
-    lateral: 0.022,
-    handPose: PROP_HOLD,
+    contact: 0.005,
+    lateral: 0.01,
+    handPose: 'pose.hold-cup',
     animation: 'pour',
-    usePose: PROP_HOLD,
+    usePose: 'pose.hold-cup',
     // 茶杯 GLB 原点在杯底（lathe 从 y=0 起），放到台面时不需要再抬高
     restY: 0,
     placeOffset: [0.07, 0.03],
@@ -118,10 +122,11 @@ export const PROPS: PropRegistry = {
     license: CC0,
     contact: 0.022,
     lateral: 0.008,
-    handPose: PROP_HOLD,
+    handPose: 'pose.hold-phone',
     animation: 'raise',
-    usePose: PROP_HOLD,
-    yaw: 0.45,
+    usePose: 'pose.hold-phone',
+    // v6.6：屏幕转向角色（GLB 屏幕法线朝 +Z，绕 Y 转 π）
+    yaw: Math.PI,
   },
   flower: {
     id: 'flower',
@@ -130,8 +135,10 @@ export const PROPS: PropRegistry = {
     license: CC0,
     contact: 0.02,
     lateral: 0.006,
-    handPose: PROP_HOLD,
-    yaw: 0.3,
+    handPose: 'pose.hold-stem',
+    yaw: 0,
+    // 花茎原点在底部，抬 2cm 让拳心落在茎中段
+    alongY: 0.02,
   },
   pen: {
     id: 'pen',
@@ -165,9 +172,9 @@ export const PROPS: PropRegistry = {
     license: CC0,
     contact: 0.022,
     lateral: 0.006,
-    handPose: PROP_HOLD,
+    handPose: 'pose.hold-mic',
     animation: 'raise',
-    usePose: PROP_HOLD,
+    usePose: 'pose.hold-mic',
     yaw: 0.2,
   },
   cushion: {
