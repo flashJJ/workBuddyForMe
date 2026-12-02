@@ -10,8 +10,6 @@
   - M3 验收与文档
   - M4 姿势与动作真机巡检（抱臂/护头/撑桌/伏案）
   - M5 语义层收归 `@wbfm/motion`（手臂意图 + pose.arms + 持物 grip 单一真源）
-- 状态：M0–M5 已完成；`pnpm test`（web 406 文件 1965 项）、`pnpm check`、`pnpm check:arms` 全绿；真机鞠躬前倾、杯托/花握/手机朝内已截图确认；M4 巡检修复 4 项姿势异常；M5 把纯数据语义收归 motion（three.js 求解器仍留 web）。发布 tag 待用户确认。
+- 状态：✅ 已发布 v6.6.0（2026-12-03，tag `v6.6.0` 本地创建，未推送）；M0–M5 已完成；`pnpm test`（web 406 文件 1965 项、motion 9 项）、`pnpm check`、`pnpm check:arms` 全绿；真机鞠躬前倾、杯托/花握/手机朝内已截图确认；M4 巡检修复 4 项姿势异常；M5 把纯数据语义收归 motion（three.js 求解器仍留 web）。
 
-文档：[spec](./spec.md) / [tasks](./tasks.md) / [姿势巡检记录](./pose-audit.md)
-
-发 tag 必须经用户确认，本文档不代表已发布。
+文档：[spec](./spec.md) / [tasks](./tasks.md) / [姿势巡检记录](./pose-audit.md) / [发行说明](../../roadmap/v6.6.0-release-notes.md)
