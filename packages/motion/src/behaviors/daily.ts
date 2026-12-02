@@ -40,7 +40,7 @@ export const EAT_RICE: BehaviorDefinition = {
   },
 };
 
-/** 伏案：撑桌前倾 + 视线压向桌面 + 思考表情 */
+/** 伏案：桌边阶段循环（打字 → 看屏幕 → 看纸 → 思考）+ 视线与思考表情 */
 export const WORK_FOCUS: BehaviorDefinition = {
   id: 'behavior.work-focus',
   priority: 2,
@@ -48,7 +48,8 @@ export const WORK_FOCUS: BehaviorDefinition = {
   enter: {
     durationMs: 600,
     tracks: [
-      { kind: 'pose', mask: ALL_BODY, pose: 'pose.lean-desk', fadeMs: 600 },
+      // v6.7：先落到打字姿势，再交给阶段循环
+      { kind: 'pose', mask: ALL_BODY, pose: 'pose.desk-type', fadeMs: 600 },
       // v6.6：低头幅度减小，避免头发盖住整张脸、从正面看像僵尸
       { kind: 'look', target: 'down', weight: 0.1 },
       { kind: 'morph', channels: { 'brow.thinking': 0.8 } },
@@ -56,7 +57,7 @@ export const WORK_FOCUS: BehaviorDefinition = {
   },
   loop: {
     tracks: [
-      { kind: 'pose', mask: ALL_BODY, pose: 'pose.lean-desk' },
+      { kind: 'motion', mask: ALL_BODY, motion: 'motion.work-cycle' },
       { kind: 'look', target: 'down', weight: 0.1 },
       { kind: 'morph', channels: { 'brow.thinking': 0.8 } },
     ],

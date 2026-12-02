@@ -1,4 +1,5 @@
 import type { MotionDefinition } from '../contracts';
+import { DESK_SHIFT, DESK_SIP, DESK_TYPE_LOOP, PAGE_TURN, WORK_CYCLE } from './desk';
 import { EAT_BITE_MOTION } from './eating';
 import { REACT_FLINCH_MOTION } from './flinch';
 import { SHY_MOTION, STOMP, STRETCH_UP, WAVE } from './gestures';
@@ -35,6 +36,9 @@ export {
   CHECK_POCKET_MOTION,
   CLAP_MOTION,
   COVER_MOUTH_MOTION,
+  DESK_SHIFT,
+  DESK_SIP,
+  DESK_TYPE_LOOP,
   EAT_BITE_MOTION,
   HEAD_TILT_CURIOUS_MOTION,
   NOD_SLOW_MOTION,
@@ -60,6 +64,7 @@ export {
   LOOK_AROUND,
   NOD,
   NOD_DOUBLE,
+  PAGE_TURN,
   REACT_FLINCH_MOTION,
   SHAKE,
   SHY_MOTION,
@@ -69,6 +74,7 @@ export {
   TILT,
   TIPTOE_MOTION,
   WAVE,
+  WORK_CYCLE,
   YAWN_MOTION,
 };
 
@@ -100,6 +106,12 @@ export const MOTIONS: readonly MotionDefinition[] = [
   BOW_MOTION,
   YAWN_MOTION,
   HUG_MOTION,
+  // v6.7：桌边动作组与工作态阶段循环
+  DESK_TYPE_LOOP,
+  PAGE_TURN,
+  DESK_SIP,
+  DESK_SHIFT,
+  WORK_CYCLE,
   // v6.0 M1：表演动作扩容（16 条）
   ...PERFORM_MOTIONS,
 ];

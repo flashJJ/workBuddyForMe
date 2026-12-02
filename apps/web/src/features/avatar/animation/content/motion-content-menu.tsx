@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { isPreviewPose } from '@wbfm/motion/poses';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useMotionContent } from './use-motion-content';
 import { motionContentLabel } from './motion-content-labels';
@@ -40,12 +41,19 @@ export function MotionContentMenu({
   const { content, ready } = useMotionContent();
   const [kind, setKind] = React.useState<MotionContentKind>('behavior');
   const [selected, setSelected] = React.useState('');
+  // v6.7：姿势默认只列可独立预览项，坐姿/内部帧需显式展开
+  const [showAll, setShowAll] = React.useState(false);
 
   const items = React.useMemo(() => {
-    if (kind === 'pose') return content.poses.map((pose) => pose.id);
+    if (kind === 'pose') {
+      // 外部内容包的 id 可能都不在白名单里：此时退回全部，避免菜单为空
+      const preview = content.poses.filter((pose) => showAll || isPreviewPose(pose.id));
+      const poses = preview.length > 0 ? preview : content.poses;
+      return poses.map((pose) => pose.id);
+    }
     if (kind === 'motion') return content.motions.map((motion) => motion.id);
     return content.behaviors.map((behavior) => behavior.id);
-  }, [content, kind]);
+  }, [content, kind, showAll]);
 
   const current = items.includes(selected) ? selected : (items[0] ?? '');
   const disabled = !ready || !current || (targets !== undefined && !target);
@@ -90,6 +98,17 @@ export function MotionContentMenu({
             <option value="pose">{t('stage.motion.pose')}</option>
           </select>
         </label>
+        {kind === 'pose' && (
+          <label className="flex items-center gap-1 text-[10px] text-white/50">
+            <input
+              type="checkbox"
+              checked={showAll}
+              data-testid="motion-content-show-all"
+              onChange={(event) => setShowAll(event.target.checked)}
+            />
+            {t('stage.motion.showAll')}
+          </label>
+        )}
         <label className="block space-y-0.5">
           <span className={LABEL}>{t('stage.motion.item')}</span>
           <select

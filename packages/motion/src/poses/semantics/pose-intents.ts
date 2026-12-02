@@ -8,6 +8,7 @@ import {
   HANG,
   YAWN_RIGHT,
 } from './intents';
+import { DESK_POSE_ARM_INTENTS } from './desk-intents';
 
 /**
  * 姿势 → 手臂意图。
@@ -257,4 +258,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.85, -0.2, 0.3],
     },
   },
+  // v6.7：桌边动作组（打字 / 看纸 / 翻页 / 托腮 / 够桌角 / 看屏幕 / 离桌 / 拿杯 / 重心）
+  ...DESK_POSE_ARM_INTENTS,
 };
