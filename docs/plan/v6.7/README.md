@@ -41,9 +41,9 @@ v6.6 解决了「同一姿势三条路径不一致」和「持物共用一个端
 
 #### P0-1 动作参考卡与来源表
 
-- 新增 `docs/plan/v6.7/reference-sources.md`：来源、许可、可参考内容、**是否引入**（本版一律「不引入」）。
+- 新增 [reference-sources.md](./reference-sources.md)：来源、许可、可参考内容、**是否引入**（本版一律「不引入」）。
 - 每个新增动作在 `docs/plan/v6.7/motion-cards.md` 写「参考 → 观察点 → 我们的意图数值 → 验收截图/采样」。
-- 参考来源（视觉参考）：
+- 参考来源（视觉参考，详见 [reference-sources.md](./reference-sources.md)）：
 
 | 来源 | 许可/性质 | 用法 |
 |---|---|---|
