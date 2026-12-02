@@ -15,6 +15,8 @@ export interface AppPetChatWindowDeps {
   isDev: boolean;
   getMainWindow: () => BrowserWindow | null;
   getPetManager: () => PetManager | null;
+  /** v6.4 M2：窗口关闭后释放语音出口 */
+  onClosed?: () => void;
 }
 
 export function createAppPetChatWindow(deps: AppPetChatWindowDeps): PetChatWindowManager {
@@ -24,6 +26,7 @@ export function createAppPetChatWindow(deps: AppPetChatWindowDeps): PetChatWindo
     isDev: deps.isDev,
     getMainWindow: deps.getMainWindow,
     getAnchorBounds: () => deps.getPetManager()?.getBounds() ?? null,
+    onClosed: deps.onClosed,
   });
   registerPetChatWindowIpc(
     ipcMain,

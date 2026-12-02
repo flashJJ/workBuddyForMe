@@ -61,6 +61,11 @@ export interface PetIpcGuards {
   fromMain(sender: unknown): boolean;
   /** 发送方是否为当前桌宠窗 webContents */
   fromPet(sender: unknown): boolean;
+  /**
+   * v6.4 M2：发送方是否为当前语音出口窗口（主窗或私聊窗）。
+   * 未注入时回落「仅主窗」，保持旧行为。
+   */
+  fromVoiceOwner?(sender: unknown): boolean;
 }
 
 /** 注册全部 pet:* IPC；返回 void（与原 manager.registerIpc 一致） */
@@ -119,7 +124,7 @@ export function registerPetIpc(
     if (guards.fromPet(event.sender)) actions.reportComfort(raw);
   });
   ipc.on('pet:relay', (event, raw) => {
-    if (guards.fromMain(event.sender)) actions.relayPerformance(raw);
+    if (isVoiceOwner(event.sender, guards)) actions.relayPerformance(raw);
   });
   // v3.0 P4：换模型回执（仅当前桌宠窗；参数必须是字符串）
   ipc.on('pet:model-applied', (event, modelId) => {
@@ -127,13 +132,18 @@ export function registerPetIpc(
       actions.confirmModel(modelId);
     }
   });
-  // v6.3 M1：表演指令（仅主窗可发；桌宠窗只回执）
+  // v6.3 M1：表演指令（仅语音出口窗口可发；桌宠窗只回执）
   ipc.handle(PET_DIRECTIVE_CHANNEL, (event, raw) =>
-    guards.fromMain(event.sender) ? actions.performDirective(raw) : deniedDirectiveReceipt(raw),
+    isVoiceOwner(event.sender, guards) ? actions.performDirective(raw) : deniedDirectiveReceipt(raw),
   );
   ipc.on(PET_DIRECTIVE_RECEIPT_CHANNEL, (event, raw) => {
     if (guards.fromPet(event.sender)) actions.confirmDirective(raw);
   });
+}
+
+/** v6.4 M2：中继/表演指令的发送方必须是当前语音出口（未注入回落主窗） */
+function isVoiceOwner(sender: unknown, guards: PetIpcGuards): boolean {
+  return guards.fromVoiceOwner ? guards.fromVoiceOwner(sender) : guards.fromMain(sender);
 }
 
 /** 非主窗调用：返回可读拒绝回执（不把异常抛给渲染层） */

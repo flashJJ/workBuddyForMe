@@ -3,6 +3,7 @@ import {
   voiceClaimRequestSchema,
   voiceClaimResultSchema,
   voiceOwnerEventSchema,
+  voiceOwnerSnapshotSchema,
   voiceReleaseRequestSchema,
 } from './voice-outlet';
 
@@ -47,5 +48,12 @@ describe('v6.4 M0：语音出口契约', () => {
     expect(
       voiceOwnerEventSchema.safeParse({ ownerId: 'main', epoch: 0, state: 'granted', x: 1 }).success,
     ).toBe(false);
+  });
+
+  it('M2：owner 快照只含 ownerId 与非负 epoch', () => {
+    expect(voiceOwnerSnapshotSchema.safeParse({ ownerId: 'main', epoch: 0 }).success).toBe(true);
+    expect(voiceOwnerSnapshotSchema.safeParse({ ownerId: 'pet-chat', epoch: 9 }).success).toBe(true);
+    expect(voiceOwnerSnapshotSchema.safeParse({ ownerId: 'other', epoch: 0 }).success).toBe(false);
+    expect(voiceOwnerSnapshotSchema.safeParse({ ownerId: 'main', epoch: 0, x: 1 }).success).toBe(false);
   });
 });

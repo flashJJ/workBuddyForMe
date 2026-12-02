@@ -70,6 +70,8 @@ export class PetManager {
   private readonly directives: PetDirectiveRelay;
   /** v6.4 M1：私聊独立窗打开器（由 index.ts 注入；缺省保持 v6.3 主窗路径） */
   private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
+  /** v6.4 M2：语音出口判定（中继/表演指令只接受 owner） */
+  private voiceOwnerGuard: ((sender: unknown) => boolean) | null = null;
 
   constructor(private readonly deps: PetManagerDeps) {
     this.state = loadPetState(deps.userDataDir);
@@ -306,6 +308,11 @@ export class PetManager {
     this.chatWindowOpener = opener;
   }
 
+  /** v6.4 M2：注入语音出口判定；未注入时中继/指令仍只接受主窗 */
+  setVoiceOwnerGuard(guard: (sender: unknown) => boolean): void {
+    this.voiceOwnerGuard = guard;
+  }
+
   /** v6.4 M1：sender 是否为当前桌宠窗（私聊窗 IPC 校验用） */
   isSender(sender: unknown): boolean {
     return Boolean(this.win && !this.win.isDestroyed() && sender === this.win.webContents);
@@ -373,7 +380,12 @@ export class PetManager {
         performDirective: (raw) => this.performDirective(raw),
         confirmDirective: (raw) => this.confirmDirective(raw),
       },
-      { fromMain: (s) => s === this.deps.getMainWindow()?.webContents, fromPet: (s) => s === this.win?.webContents },
+      {
+        fromMain: (s) => s === this.deps.getMainWindow()?.webContents,
+        fromPet: (s) => s === this.win?.webContents,
+        fromVoiceOwner: (s) =>
+          this.voiceOwnerGuard?.(s) ?? s === this.deps.getMainWindow()?.webContents,
+      },
     );
   }
 

@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useHandsfreeVoice, useVoicePlayback, useVoiceSettings } from '@/features/voice/runtime';
+import { useHandsfreeVoice, useVoiceOutlet, useVoicePlayback, useVoiceSettings } from '@/features/voice/runtime';
 import type { VoiceAudioFrame } from '@/features/voice/runtime';
+import type { VoiceWindowRole } from '@wbfm/shared/pet';
 import { useSettings } from '@/lib/hooks/provider';
 import { useSelfOverview } from '@/features/self';
 import type { NotifyPayload, WbfmNotifyBridge } from '@wbfm/shared/notify';
@@ -15,11 +16,8 @@ interface CompanionArgs {
   conversationId: string | null;
   onConversationCreated: (id: string) => void;
   hasChatModel: boolean;
-  /**
-   * v6.4 M1：独立私聊窗先静音（TTS/ASR/主动搭话全部不启动），
-   * 避免与主窗双声抢麦；M2 VoiceOutletBroker 落地后由 owner 仲裁替代。
-   */
-  suppressVoice?: boolean;
+  /** v6.4 M2：窗口角色；host=pet-window 传 pet-chat，其余 main */
+  voiceRole?: VoiceWindowRole;
 }
 
 export interface VoiceCompanion {
@@ -46,7 +44,7 @@ export function useChatVoiceCompanion({
   conversationId,
   onConversationCreated,
   hasChatModel,
-  suppressVoice = false,
+  voiceRole = 'main',
 }: CompanionArgs): VoiceCompanion {
   const { settings: voiceSettings, modelStatus: voiceModelStatus, update: updateVoiceSettings } =
     useVoiceSettings();
@@ -67,6 +65,12 @@ export function useChatVoiceCompanion({
     [notifyBridge],
   );
   const playback = useVoicePlayback();
+  // v6.4 M2：语音出口租约（默认主窗；私聊窗 claim 后接管）
+  const outlet = useVoiceOutlet(voiceRole);
+  const outletClaim = outlet.claim;
+  const outletIsOwner = outlet.isOwner;
+  const ownerRef = outlet.isOwnerRef;
+  const cancelPlayback = playback.cancel;
   const [ttsEnabled, setTtsEnabled] = React.useState(false);
   React.useEffect(() => {
     if (voiceSettings) setTtsEnabled(voiceSettings.ttsEnabled);
@@ -84,43 +88,84 @@ export function useChatVoiceCompanion({
   const petRelayRef = React.useRef<(frame: VoiceAudioFrame) => void>(() => {});
   // v5.6：桌宠安静模式临时抑制自动朗读与主动搭话，不改变用户的 ttsEnabled 偏好
   const quiet = voiceSettings?.petQuietMode === true;
-  const effectiveTtsEnabled = ttsEnabled && !quiet && !suppressVoice;
-  // 依赖只取稳定的 useCallback 引用（playback 对象每渲染新建，不能整体进 deps，
-  // 否则流式 delta 每帧重建 voiceBridge → session/handsfree 回调链全部失效重订阅）
+  const ttsAllowedRef = React.useRef(false);
+  ttsAllowedRef.current = ttsEnabled && !quiet;
+  // 依赖只取稳定引用：owner 变化与用户开关都经 ref 读取，避免每帧重建 voiceBridge
   const voiceBridge = React.useMemo(
     () => ({
-      ttsEnabled: effectiveTtsEnabled,
+      // 发送请求时实时求值：claim 结果先写 ownerRef，随后同一轮请求即带 tts:true
+      get ttsEnabled() {
+        return ttsAllowedRef.current && ownerRef.current;
+      },
       onAudio: (frame: VoiceAudioFrame) => {
-        // v6.4 M1：私聊窗直接丢帧（服务端已不合成，这里兜底旧帧/竞态）
-        if (suppressVoice) return;
+        // v6.4 M2：非 owner 直接丢帧，避免双声与抢麦后残留
+        if (!ownerRef.current) return;
         playback.enqueue(frame);
         petRelayRef.current(frame);
       },
       cancelPlayback: playback.cancel,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveTtsEnabled, suppressVoice, playback.enqueue, playback.cancel],
+    [playback.enqueue, playback.cancel],
   );
 
   const session = useChatSession(assistantId, conversationId, onConversationCreated, voiceBridge);
 
+  // 发送前抢占出口：ownerRef 未就绪时先 claim 再请求，保证本轮 TTS 由当前窗口发起
+  const claimVoice = React.useCallback(async (): Promise<boolean> => {
+    if (ownerRef.current) return true;
+    return outletClaim('send');
+  }, [outletClaim, ownerRef]);
+  const claimedSession = React.useMemo<ChatSession>(
+    () => ({
+      ...session,
+      send: (content, attachmentIds) => {
+        if (ownerRef.current) return session.send(content, attachmentIds);
+        void claimVoice().then(() => session.send(content, attachmentIds));
+      },
+      sendTask: (content, options) => {
+        if (ownerRef.current) return session.sendTask(content, options);
+        return claimVoice().then(() => session.sendTask(content, options));
+      },
+      retry: () => {
+        if (ownerRef.current) return session.retry();
+        void claimVoice().then(() => session.retry());
+      },
+      retryWithFallback: () => {
+        if (ownerRef.current) return session.retryWithFallback();
+        void claimVoice().then(() => session.retryWithFallback());
+      },
+    }),
+    [session, claimVoice, ownerRef],
+  );
+
+  // 被撤销出口：立即停播，旧窗口不再出声
+  React.useEffect(() => {
+    if (!outletIsOwner) cancelPlayback();
+  }, [outletIsOwner, cancelPlayback]);
+
   const handsfree = useHandsfreeVoice({
     asrReady: !!voiceModelStatus?.asrReady,
-    canArm: !suppressVoice && !!voiceSettings?.asrEnabled && voiceSettings.inputMode === 'vad',
+    // M2：ASR 仍只给主窗且必须是 owner（私聊窗 ASR 留 P1）
+    canArm:
+      voiceRole === 'main' &&
+      outletIsOwner &&
+      !!voiceSettings?.asrEnabled &&
+      voiceSettings.inputMode === 'vad',
     sensitivity: voiceSettings?.vadSensitivity ?? 'balanced',
     silenceMs: voiceSettings?.vadSilenceMs ?? 600,
     playback,
-    onRecognizedSend: (text) => session.send(text),
-    onAbortTurn: session.stop,
+    onRecognizedSend: (text) => claimedSession.send(text),
+    onAbortTurn: claimedSession.stop,
   });
 
   const proactive = useProactiveChat({
     assistantId,
     conversationId,
     voiceSettings,
-    ttsReady: !suppressVoice && !!voiceModelStatus?.ttsReady,
+    ttsReady: outletIsOwner && !!voiceModelStatus?.ttsReady,
     hasVisualOutlet:
-      !suppressVoice &&
+      outletIsOwner &&
       (!!voiceSettings?.avatarEnabled || !!voiceSettings?.petEnabled) &&
       !quiet,
     hasChatModel,
@@ -133,8 +178,8 @@ export function useChatVoiceCompanion({
     onAudio: voiceBridge.onAudio,
     onCancelPlayback: voiceBridge.cancelPlayback,
     notifyEnabled: notifyEnabled && Boolean(notifyBridge),
-    // M1：私聊窗不发起主动搭话（主窗仍按原逻辑）
-    quiet: quiet || suppressVoice,
+    // M2：非 owner 不发起主动搭话（主窗默认 owner）
+    quiet: quiet || !outletIsOwner,
     notifyTitle: selfOverview?.profile.displayName ?? '她',
     onNotify: notify,
   });
@@ -155,7 +200,7 @@ export function useChatVoiceCompanion({
     voiceModelStatus,
     ttsEnabled,
     handleTtsToggle,
-    session,
+    session: claimedSession,
     playback,
     handsfree,
     petOpen,
