@@ -45,6 +45,12 @@
 - **MUST** 新动作提交包含：单测 + golden（模型族）+ 三模型截图 + degraded 兜底。
 - **MUST** 道具挂载用 raw 骨、求解用 normalized 骨，不得混用。
 
+### 2.5 坐标系与持物（v6.6）
+
+- **MUST** 躯干俯仰/侧倾只通过 `applyPose` 的 `Skeleton.rigFrame` 归一；姿势数据按「+x = 角色前倾、+z = 角色左侧倾」的统一语义书写，禁止按单个模型反推符号。
+- **MUST** 新增手持道具先登记 `PROP_GRIPS`（手臂意图 + 手型），再在 `prop-manifest.ts` 挂 `pose.hold-*`；禁止复用 `pose.prop-hold` 表达具体握持。
+- **MUST** 持物手型只写手指，不写 `Hand` 骨；腕 roll 由 `solveArm` 的 `palm` 意图决定，掌心法线用世界方向验收。
+
 ## 3. MUST NOT（禁止）
 
 - 禁止用模型专属欧拉补偿常量「治好一个模型、弄坏另一个」；
@@ -77,6 +83,8 @@
 | 内容 | 位置 |
 |---|---|
 | 手臂意图 | `apps/web/src/features/avatar/animation/arms/intents.ts` |
+| 持物 grip | `apps/web/src/features/avatar/animation/arms/prop-grips.ts` |
+| 姿势 rig 归一 | `apps/web/src/features/avatar/animation/{skeleton,pose}.ts` |
 | 姿势 → 意图 | `apps/web/src/features/avatar/animation/arms/pose-intents.ts` |
 | 动作 → 意图 | `apps/web/src/features/avatar/animation/arms/motion-intent.ts` |
 | 世界方向求解 | `apps/web/src/features/avatar/animation/arms/solver.ts` |

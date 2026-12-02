@@ -332,6 +332,23 @@
   - 缺失意图回 `HANG` 并计 degraded，不静默。
 - 规则：见 [standards.md](./standards.md) §2；任何新姿势必须先登记意图/执行器或进入白名单，禁止用欧拉表达世界落点。
 
+## 46. 鞠躬向后仰：VRM0 归一化骨骼 X/Z 镜像（v6.6）
+
+- 现象：内置模型上 `behavior.bow` 向后仰、`behavior.yawn` 反而前倾；头部侧倾方向也镜像。
+- 根因：`VRMUtils.rotateVRM0` 把场景转 π；归一化骨骼 rest 为单位旋转，VRM0 的局部 +X/+Z 相对身体语义与 VRM1 相反。`applyPose` 直接写局部欧拉，只有视线/颈部用了 `pitchSign`。
+- 修复：`Skeleton.rigFrame` + `applyPose` 对躯干链（hips/spine/chest/neck/head/腿）取反 x/z；rigFrame 按 `vrm.meta.metaVersion` 判定；手臂/手/手指不参与。
+- 规则：躯干俯仰/侧倾必须走 `applyPose` 的 rig 归一；新增姿势按「+x = 角色前倾」的统一语义写数据，不要按单个模型手调符号。回归：`pose-frame.test.ts` 在三模型上断言 bow/hug/eat 向前、yawn 向后。
+
+## 47. 花被端成杯子：持物只有一套姿势（v6.6）
+
+- 现象：花、手机、麦克风都在髋前、掌心朝前、半握，像端杯；茶杯也不是掌心朝上托住。
+- 根因：
+  - manifest 全部 `handPose: pose.prop-hold`，执行器固定 `PROP_HOLD_RIGHT` + cup-hold，没有「握持类型」维度；
+  - 挂载回调固定 `applyPropHold('pose.prop-hold')`，道具按错误手型定位后再被逐帧纠正，花/手机因此歪斜；
+  - `update` 对已挂载道具无条件播放自身动画，茶杯一直「倒水」、手机一直「抬起」，持物与使用混在一起。
+- 修复：`animation/arms/prop-grips.ts` 引入 grip（手臂意图 + 手型）；cup/stem/phone/mic 各自映射；`prepare(pose, hand)` 按该道具 grip 摆臂再挂载；`use(id)` 才启动道具自身动画，`attach` 默认静止。
+- 规则：新增道具先声明 grip 再挂 manifest；挂载前必须用该道具自己的姿势；持物 ≠ 使用，动画只在 `use` 后播放。回归：`prop-grip-audit.test.ts` 断言杯掌朝上、花/手机/麦克风掌朝内、握柄比托杯更弯；`vrm-prop-layer.test.ts` 断言 prepare 收到 `pose.hold-cup` 且 attach 不自动倒。
+
 
 
 

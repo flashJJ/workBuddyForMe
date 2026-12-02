@@ -1,0 +1,63 @@
+# v6.6 任务清单
+
+> 状态：M0/M1/M2 代码与测试已完成，待真机锚点调优与全量门禁。每项完成后勾选，并在提交信息中带任务号。
+
+## M0 坐标系归一
+
+- [x] **T0.1** `apps/web/src/features/avatar/animation/skeleton.ts`：`Skeleton` 增加可选 `rigFrame`（默认 `{x:1,z:1}`）与只读访问器。
+- [x] **T0.2** `apps/web/src/features/avatar/animation/pose.ts`：`applyPose` 对躯干链（`hips/spine/chest/neck/head` + `*UpperLeg/*LowerLeg/*Foot`）按 `rigFrame` 取反 x/z；手臂、手、手指不参与。
+- [x] **T0.3** `apps/web/src/features/avatar/animation/adapters/vrm.ts`：`createVrmSkeleton(normBones, rigFrame?)`、`VrmAnimationRuntime` 构造透传。
+- [x] **T0.4** `apps/web/src/features/avatar/vrm/vrm-pose-layer.ts`：按 `vrm.meta.metaVersion` 生成 `rigFrame`（缺失时回落 `pitchSign`）并传给 runtime。
+- [x] **T0.5** `apps/web/src/features/avatar/animation/__tests__/audit/vrm-rig.ts`：`loadModelRig` 增加 `{ rotateVRM0?: boolean }`，默认 `true`。
+- [x] **T0.6** 单测：`animation/__tests__/pose.test.ts` 断言躯干取反、手指四元数不变。
+- [x] **T0.7** 审计：新增 `animation/__tests__/audit/pose-frame.test.ts`，三模型上 `pose.bow/hug/eat-hold` 向前、`pose.yawn` 向后，手型四元数在两种场景旋转下一致。
+- [x] **T0.8** `pnpm --filter @wbfm/web exec vitest run src/features/avatar/animation` 42 文件 260 项通过；golden 快照未变（记录的是欧拉数据）。
+
+验收：鞠躬在真机前倾；`pose.yawn` 后仰；手型无回退；审计测试可复现「回退 T0.2 即失败」。
+
+## M1 持物组件
+
+- [x] **T1.1** `packages/motion/src/poses/hands.ts`：新增 `support`、`stem-grip` 手型与左右手 pose；持物手型不写 `Hand` 骨（`HOLD_SHAPES` 白名单）。
+- [x] **T1.2** `apps/web/src/features/avatar/animation/arms/intents.ts`：新增 `CUP_SUPPORT_RIGHT`、`STEM_GRIP_RIGHT`、`PHONE_HOLD_RIGHT`、`MIC_HOLD_RIGHT` 与 `mirrorIntent`。
+- [x] **T1.3** 新增 `animation/arms/prop-grips.ts`：`PropGripSpec`、`PROP_GRIPS`、`HOLD_GRIP_BY_POSE`、`gripPoseForHand`。
+- [x] **T1.4** `animation/adapters/vrm-executors.ts`：注册 `pose.hold-cup/stem/phone/mic`；`pose.prop-hold` 改由 generic grip 接管，行为不变。
+- [x] **T1.5** `apps/web/src/features/avatar/vrm/prop-hold-pose.ts`：行为占臂时按 grip 手型回落 `pose.hand-{side}-{shape}`。
+- [x] **T1.6** `apps/web/src/features/avatar/vrm/props/prop-manifest.ts`：杯/花/手机/麦克风改挂对应 grip pose 与锚点参数；book/pen/bowl/guitar 保持现状。
+- [x] **T1.7** `apps/web/src/features/avatar/vrm/props/vrm-prop-mount.ts`：`PropSpec` 增加 `alongY` / `pitch`；位置与朝向在世界空间合成后再转手局部。
+- [x] **T1.8** 测试：`prop-manifest.test.ts` 校验 grip 映射；`hands.test.ts` 校验新手型；`prop-grips.test.ts` 校验执行器/手型/掌心语义；`prop-grip-audit.test.ts` 在真实 VRM0 骨架上校验掌心法线与握力排序。
+- [x] **T1.9** 挂载回调按该道具的 `pose/hand` 摆臂（`vrm-controller.ts` → `VrmPropLayer.prepare`），修掉「按固定端杯姿势定位后再纠正」导致的花/手机歪斜。
+- [x] **T1.10** `attach` 不自动播放道具动画，`use(id)` 才启动；茶杯持有时保持竖直，手机不再持续抬起。
+- [x] **T1.11** 真机截图：杯竖直落掌、花拳握花茎且花头在手之上、手机屏幕朝角色。
+
+验收：cup 掌心 +Y 点积 ≥ 0.85；stem 掌心 inward 点积 ≥ 0.85 且手指为拳；道具无穿模；attach/detach 正常。
+
+## M2 组合审计与去重
+
+- [x] **T2.1** `animation/adapters/vrm-executors.ts`：删除与 L1 重复的 `*_TORSO`，改用 `applyPose(skeleton, L1_POSE, { weight, mask: TORSO_MASK })`；仅保留 L1 中不存在的 `STRETCH_TORSO`。
+- [x] **T2.2** 审计期望表：`pose.bow/hug/eat-hold` 向前，`pose.yawn` 向后（`pose-frame.test.ts`）。
+- [x] **T2.3** `docs/wiki/motion-library/pitfalls.md` 增加 #46「VRM0 X/Z 镜像」与 #47「持物必须声明 grip」。
+- [x] **T2.4** `docs/wiki/motion-library/standards.md` §2.5 与代码落点表；`changelog.md` 记录 v6.6。
+- [x] **T2.5** 跑全量 `pnpm test`（web 404 文件 1961 项）+ `pnpm check`，修掉受影响的测试与结构预算。
+
+验收：躯干值只有 L1 一个来源；姿势/道具审计全绿；文档记录了根因与规则。
+
+## M3 验收与收尾
+
+- [x] **T3.1** 门禁：`pnpm check`、`pnpm test`、`pnpm check:arms` 全绿。
+- [x] **T3.2** 真机：`moment.bow` 截图确认前倾；杯竖直落掌、花拳握花茎、手机屏幕朝角色；小剧场 `/stage?stage=play` 三席播一集正常。
+- [x] **T3.3** 回归：手型 curl、掌心 roll、行为打断、场景结束卸载、道具 attach/detach 均由测试与真机覆盖。
+- [x] **T3.4** 文档：README/changelog/pitfalls/standards 已更新；发布 tag 与 release notes / 博客待用户确认。
+
+验收：spec 第 7 节 7 条全部满足；无新增 silent catch、文件行数与目录预算不破。
+
+## 依赖与顺序
+
+```mermaid
+flowchart LR
+  M0[M0 坐标系归一] --> M1[M1 持物组件]
+  M1 --> M2[M2 组合审计]
+  M2 --> M3[M3 验收]
+```
+
+- M0 必须先做：M1/M2 的审计依赖正确的躯干方向。
+- M1 与 M2 的数据去重可分开提交；M3 只在全量门禁通过后进行。

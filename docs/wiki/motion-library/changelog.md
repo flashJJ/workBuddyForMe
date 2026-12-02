@@ -2,6 +2,15 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.6 姿态归位与持物组件化
+
+- 坐标系：`Skeleton.rigFrame` + `applyPose` 对躯干链按模型版本归一 x/z；VRM0 鞠躬/哈欠/拥抱/干饭/伏案方向修正，手臂/手/手指不参与。
+- 持物：新增 `prop-grips.ts`（grip = 手臂意图 + 手型）；新增 `pose.hold-cup/stem/phone/mic` 执行器；茶杯掌心上托、花握拳握柄、手机/麦克风掌心朝内；manifest 增加 `alongY/pitch` 锚点。
+- 组合：`VrmPropLayer` 的挂载回调改为按该道具的 `pose/hand` 摆臂（此前固定 `pose.prop-hold`，导致花/手机按错误手型定位后歪斜）；`use(id)` 才启动道具自身动画，`attach` 默认静止，茶杯不再一直倾倒。
+- 去重：`vrm-executors.ts` 的重复躯干定义回归 L1 姿势 + `TORSO_MASK`。
+- 验证：`pose-frame.test.ts`（三模型 bow/hug/eat 向前、yawn 向后）、`prop-grip-audit.test.ts`（掌心法线与握力排序）、`prop-grips.test.ts`、`vrm-prop-layer.test.ts`；全量 `pnpm test`（web 404 文件 1961 项）与 `pnpm check` 通过；真机鞠躬前倾、杯竖直落掌、花拳握花茎、手机屏幕朝角色。
+- 相关：`animation/{skeleton,pose}.ts`、`animation/arms/{intents,prop-grips}.ts`、`animation/adapters/vrm*.ts`、`vrm/props/{prop-manifest,vrm-prop-mount}.ts`。
+
 ## 2026-11-13 P5.5.35 P8.5 定时入口
 
 - 调度：新增 `generation/schedule/`，固定 10 点 / 16 点两个窗口、每日最多 2 次、两次间隔 ≥4h；`enabled` 跨天保留、`runsToday` 每天清零；默认关闭。
