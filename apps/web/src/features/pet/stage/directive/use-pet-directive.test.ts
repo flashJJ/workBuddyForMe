@@ -57,6 +57,7 @@ function setup(
     stage: { setCameraPreset, setLightingPreset },
     wake,
     bridge,
+    translate: (key: string) => key,
   };
   const hook = renderHook(() => usePetDirective(options));
   return {

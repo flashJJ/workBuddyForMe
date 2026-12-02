@@ -84,8 +84,6 @@ export function useChatVoiceCompanion({
     [updateVoiceSettings],
   );
 
-  // 桌宠音频帧中继回调用 ref 持有最新引用，供稳定的 voiceBridge 闭包读取
-  const petRelayRef = React.useRef<(frame: VoiceAudioFrame) => void>(() => {});
   // v5.6：桌宠安静模式临时抑制自动朗读与主动搭话，不改变用户的 ttsEnabled 偏好
   const quiet = voiceSettings?.petQuietMode === true;
   const ttsAllowedRef = React.useRef(false);
@@ -100,8 +98,8 @@ export function useChatVoiceCompanion({
       onAudio: (frame: VoiceAudioFrame) => {
         // v6.4 M2：非 owner 直接丢帧，避免双声与抢麦后残留
         if (!ownerRef.current) return;
+        // v6.4 M4：字幕由播放队列的帧开始回调中继，这里只入队
         playback.enqueue(frame);
-        petRelayRef.current(frame);
       },
       cancelPlayback: playback.cancel,
     }),
@@ -184,16 +182,16 @@ export function useChatVoiceCompanion({
     onNotify: notify,
   });
 
-  const { petOpen, onAudioFrame: relayPetAudio } = useChatPetRelay({
+  const { petOpen } = useChatPetRelay({
     assistantId,
     voiceSettings,
     voiceState: handsfree.voiceState,
     messages: session.messages,
     conversationId,
     subscribeLevel: playback.subscribeLevel,
+    subscribeFrameStart: playback.subscribeFrameStart,
     proactiveContent: proactive.bubble?.content ?? null,
   });
-  petRelayRef.current = relayPetAudio;
 
   return {
     voiceSettings,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyPetChatWindowDelta,
   resolvePetChatWindowBounds,
   type PetChatWindowState,
   type PetChatWorkArea,
@@ -55,5 +56,31 @@ describe('v6.4 M1：私聊窗位置夹取', () => {
     const huge = resolvePetChatWindowBounds(saved(0, 0, 4000, 3000), [PRIMARY], null);
     expect(huge.width).toBe(PRIMARY.width);
     expect(huge.height).toBe(PRIMARY.height);
+  });
+});
+
+describe('v6.4 M5：系统矩形归一化', () => {
+  it('用户拖动/缩放按增量叠加，不含系统外扩', () => {
+    const persisted = { x: 100, y: 200, width: 420, height: 640 };
+    const from = { x: 100, y: 192, width: 426, height: 648 };
+    const to = { x: 140, y: 212, width: 426, height: 648 };
+    expect(applyPetChatWindowDelta(persisted, from, to)).toEqual({
+      x: 140,
+      y: 220,
+      width: 420,
+      height: 640,
+    });
+  });
+
+  it('缩放只改尺寸，位置保持不变', () => {
+    const persisted = { x: 100, y: 200, width: 420, height: 640 };
+    const from = { x: 100, y: 192, width: 426, height: 648 };
+    const to = { x: 100, y: 192, width: 466, height: 708 };
+    expect(applyPetChatWindowDelta(persisted, from, to)).toEqual({
+      x: 100,
+      y: 200,
+      width: 460,
+      height: 700,
+    });
   });
 });
