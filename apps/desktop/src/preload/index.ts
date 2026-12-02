@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  PetChatWindowState,
   PetCloseReason,
   PetOpenChange,
   WbfmPetBridge,
@@ -38,6 +39,11 @@ const PET_CHAT_OPEN_CHANNEL = 'pet-chat:open';
 const PET_CHAT_CLOSE_CHANNEL = 'pet-chat:close';
 const PET_CHAT_MINIMIZE_CHANNEL = 'pet-chat:minimize';
 const PET_CHAT_FOCUS_MAIN_CHANNEL = 'pet-chat:focus-main';
+/** v6.5 M2：窗口状态四通道（与 packages/shared/src/pet/window/chat-window-ipc.ts 字面一致） */
+const PET_CHAT_GET_STATE_CHANNEL = 'pet-chat:get-state';
+const PET_CHAT_SET_PINNED_CHANNEL = 'pet-chat:set-pinned';
+const PET_CHAT_SET_MUTED_CHANNEL = 'pet-chat:set-muted';
+const PET_CHAT_RESET_POSITION_CHANNEL = 'pet-chat:reset-position';
 /** v6.4 M2：语音出口四通道（与 packages/shared/src/pet/window/voice-outlet.ts 字面一致） */
 const VOICE_CLAIM_CHANNEL = 'voice:claim';
 const VOICE_RELEASE_CHANNEL = 'voice:release';
@@ -183,6 +189,13 @@ const petChatWindow: WbfmPetChatWindowBridge = {
   close: () => ipcRenderer.invoke(PET_CHAT_CLOSE_CHANNEL) as Promise<void>,
   minimize: () => ipcRenderer.send(PET_CHAT_MINIMIZE_CHANNEL),
   focusMain: () => ipcRenderer.send(PET_CHAT_FOCUS_MAIN_CHANNEL),
+  getState: () => ipcRenderer.invoke(PET_CHAT_GET_STATE_CHANNEL) as Promise<PetChatWindowState>,
+  setPinned: (pinned) =>
+    ipcRenderer.invoke(PET_CHAT_SET_PINNED_CHANNEL, { pinned }) as Promise<PetChatWindowState>,
+  setMuted: (muted) =>
+    ipcRenderer.invoke(PET_CHAT_SET_MUTED_CHANNEL, { muted }) as Promise<PetChatWindowState>,
+  resetPosition: () =>
+    ipcRenderer.invoke(PET_CHAT_RESET_POSITION_CHANNEL) as Promise<PetChatWindowState>,
 };
 
 /**
