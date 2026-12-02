@@ -131,6 +131,14 @@ describe('v6.4 M1：私聊窗管理器', () => {
     expect(manager.isSender(win.webContents)).toBe(false);
   });
 
+  it('M2：窗口关闭后回调 onClosed（释放语音出口）', async () => {
+    const onClosed = vi.fn();
+    const { manager, created } = createManager({ onClosed });
+    await manager.open();
+    created[0]!.win.close();
+    expect(onClosed).toHaveBeenCalledTimes(1);
+  });
+
   it('地址与选项工厂保持约定', () => {
     expect(buildPetChatUrl({ url: 'http://127.0.0.1:42337/', token: 't' })).toBe(
       'http://127.0.0.1:42337/chat?pet=1&host=pet-window',

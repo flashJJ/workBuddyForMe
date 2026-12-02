@@ -5,7 +5,10 @@
 import { app, ipcMain, type BrowserWindow } from 'electron';
 import type { WindowBootInfo } from '../window';
 import { PetManager } from './pet-manager';
+import type { PetChatWindowManager } from './chat-window/pet-chat-window-manager';
 import { createAppPetChatWindow } from './chat-window/pet-chat-window-bootstrap';
+import { createAppVoiceOutletBroker } from './voice-outlet/voice-outlet-bootstrap';
+import type { VoiceOutletBroker } from './voice-outlet/voice-outlet-broker';
 import { markPetFirstRunOpened, shouldOpenPetOnFirstRun } from './presence';
 
 export function createAppPetManager(
@@ -18,13 +21,21 @@ export function createAppPetManager(
     getMainWindow,
   });
   manager.registerIpc(ipcMain);
-  // v6.4 M1：私聊独立窗与桌宠一起装配（主窗关闭级联由 manager 在首次开窗时挂接）
-  createAppPetChatWindow({
+  // v6.4 M1/M2：私聊窗与语音出口仲裁一起装配（主窗级联由 manager 首次开窗时挂接）
+  let chatWindow: PetChatWindowManager | null = null;
+  let voiceBroker: VoiceOutletBroker | null = null;
+  chatWindow = createAppPetChatWindow({
     boot,
     isDev: !app.isPackaged || process.env.WBFM_DEV === '1',
     getMainWindow,
     getPetManager: () => manager,
+    onClosed: () => voiceBroker?.handleWindowClosed('pet-chat'),
   });
+  voiceBroker = createAppVoiceOutletBroker({
+    getMainWindow,
+    getChatWindow: () => chatWindow,
+  });
+  manager.setVoiceOwnerGuard((sender) => voiceBroker?.isOwnerSender(sender) ?? false);
   return manager;
 }
 

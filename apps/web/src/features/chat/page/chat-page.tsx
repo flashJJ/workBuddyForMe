@@ -103,8 +103,8 @@ export function ChatPage({
     conversationId,
     onConversationCreated: setConversationId,
     hasChatModel,
-    // v6.4 M1：私聊窗先静音（M2 broker 接管），避免与主窗双声抢麦
-    suppressVoice: petWindowHost,
+    // v6.4 M2：窗口角色决定语音出口租约（host=pet-window 可抢占）
+    voiceRole: petWindowHost ? 'pet-chat' : 'main',
   });
   const { session, voiceSettings, ttsEnabled, handleTtsToggle, handsfree, petOpen } = companion;
   const switchPetRoom = React.useCallback((id: string) => {
