@@ -23,6 +23,10 @@ export interface HandsfreeVoiceOptions {
   onRecognizedSend: (text: string) => void;
   /** barge-in：中断当前流式回复（abort SSE） */
   onAbortTurn: () => void;
+  /** v6.5：武装前授权（语音出口租约）；返回 false 则不武装 */
+  beforeArm?: () => Promise<boolean>;
+  /** v6.5：关闭武装后的清理（释放出口租约等） */
+  onDisarm?: () => void;
 }
 
 export interface HandsfreeVoice {
@@ -68,10 +72,31 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
   const abortRef = React.useRef<AbortController | null>(null);
   const trackerRef = React.useRef<AsrTurnTracker | null>(null);
   if (!trackerRef.current) trackerRef.current = new AsrTurnTracker();
+  /** v6.5：claim 期间防止重复武装；卸载后不再写状态 */
+  const armPendingRef = React.useRef(false);
+  const aliveRef = React.useRef(true);
+  React.useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   // 最新回调/门控走 ref，段处理器只随监控生命周期建一次
-  const cbRef = React.useRef({ onRecognizedSend, onAbortTurn, playback });
-  cbRef.current = { onRecognizedSend, onAbortTurn, playback };
+  const cbRef = React.useRef({
+    onRecognizedSend,
+    onAbortTurn,
+    playback,
+    beforeArm: options.beforeArm,
+    onDisarm: options.onDisarm,
+  });
+  cbRef.current = {
+    onRecognizedSend,
+    onAbortTurn,
+    playback,
+    beforeArm: options.beforeArm,
+    onDisarm: options.onDisarm,
+  };
 
   const monitorEnabled = armed && canArm && asrReady;
 
@@ -90,10 +115,36 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
       if (armedRef.current === next) return;
       armedRef.current = next;
       setArmedState(next);
-      if (!next) teardown();
+      if (!next) {
+        teardown();
+        cbRef.current.onDisarm?.();
+      }
     },
     [teardown],
   );
+
+  /**
+   * v6.5：武装入口。先过 beforeArm（语音出口租约），授予后再进入监听；
+   * 没有 beforeArm 时保持同步武装，兼容原有调用方与单测。
+   */
+  const requestArm = React.useCallback(() => {
+    if (armedRef.current || armPendingRef.current) return;
+    const gate = cbRef.current.beforeArm;
+    if (!gate) {
+      setArmed(true);
+      return;
+    }
+    armPendingRef.current = true;
+    void gate()
+      .then((allowed) => {
+        armPendingRef.current = false;
+        if (allowed && aliveRef.current) setArmed(true);
+      })
+      .catch((error: unknown) => {
+        armPendingRef.current = false;
+        console.warn('[wbfm] 武装前授权失败，保持未武装:', error);
+      });
+  }, [setArmed]);
 
   const recognize = React.useCallback(async (samples: Float32Array) => {
     if (busyRef.current) {
@@ -192,8 +243,11 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
     if (!canArm || !asrReady) setArmed(false);
   }, [monitorEnabled, canArm, asrReady, teardown, setArmed]);
 
-  const toggle = React.useCallback(() => setArmed(!armedRef.current), [setArmed]);
-  const arm = React.useCallback(() => setArmed(true), [setArmed]);
+  const toggle = React.useCallback(() => {
+    if (armedRef.current) setArmed(false);
+    else requestArm();
+  }, [requestArm, setArmed]);
+  const arm = React.useCallback(() => requestArm(), [requestArm]);
   const disarm = React.useCallback(() => setArmed(false), [setArmed]);
 
   const voiceState: VoiceState = playback.speaking ? 'speaking' : local;
