@@ -1,4 +1,5 @@
 import type { PoseDefinition } from '../contracts';
+import { withArmSemantics } from './semantics';
 import { ARMS_HANG, ARMS_LIMP, GESTURE_HANG, WAVE_IN, WAVE_OUT, WAVE_RAISED } from './arms';
 import { BOW, CHIN_REST, EAT_BITE, EAT_CYCLE, EAT_HOLD, HANDS_ON_HIPS, HUG, YAWN } from './daily';
 import {
@@ -193,7 +194,7 @@ export {
 };
 
 /** 内置姿势注册表；动作/行为只引用这里的 id */
-export const POSES: readonly PoseDefinition[] = [
+const BASE_POSES: readonly PoseDefinition[] = [
   HEAD_NEUTRAL,
   HEAD_DOWN,
   HEAD_TILT_LEFT,
@@ -282,3 +283,9 @@ export const POSES: readonly PoseDefinition[] = [
   WRITE,
   STRUM,
 ];
+
+/** v6.6：POSES 是唯一对外的姿势快照；带意图的姿势自动携带 arms 并去掉手臂欧拉 */
+export const POSES: readonly PoseDefinition[] = withArmSemantics(BASE_POSES);
+
+/** 语义层（手臂意图 / 持物握法 / 姿势注册）统一从 semantics 子目录导出 */
+export * from './semantics';

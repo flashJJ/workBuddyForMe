@@ -1,4 +1,4 @@
-import type { HandShapeName } from '@wbfm/motion/poses';
+import type { HandShapeName } from '../hands';
 import {
   CUP_SUPPORT_RIGHT,
   MIC_HOLD_RIGHT,
@@ -10,13 +10,13 @@ import {
 } from './intents';
 
 /**
- * v6.6：持物 grip 组件。
+ * v6.6：持物 grip 组件（收归 motion）。
  *
  * 一个 grip = 手臂意图 + 手型 + 道具锚点（manifest 负责）+ 朝向（manifest 负责）。
  * 道具不再共用一个「端杯」姿势；新增道具时先在这里选/加 grip，再在 manifest 挂 poseId。
  */
 export interface PropGripSpec {
-  /** 持物姿势 id；manifest.handPose 指向它 */
+  /** 持物执行器 id（pose.hold-* / pose.prop-hold）；manifest.handPose 指向它 */
   poseId: string;
   /** 主手：both 时主挂右手，姿势同时接管双臂 */
   hand: 'left' | 'right' | 'both';

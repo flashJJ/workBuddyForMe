@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { POSES } from '@wbfm/motion/poses';
 import { POSE_EXECUTORS } from '../../adapters/vrm-executors';
-import { HOLD_GRIP_BY_POSE, PROP_GRIPS, gripPoseForHand } from '../../arms/prop-grips';
+import { HOLD_GRIP_BY_POSE, PROP_GRIPS, gripPoseForHand } from '@wbfm/motion/poses';
 
 describe('持物 grip 组件（v6.6）', () => {
   it('每个 grip 都有执行器与左右手型姿势', () => {

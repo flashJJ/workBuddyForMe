@@ -6,7 +6,7 @@
  * 供单测与离线审计脚本复用，运行时不做逐帧校验。
  */
 
-import type { ArmPair, ArmVec } from './intents';
+import type { ArmPair, ArmVec } from '@wbfm/motion/poses';
 
 export type ArmSide = 'left' | 'right';
 export type ArmIssueKind = 'direction' | 'elbow' | 'palm';

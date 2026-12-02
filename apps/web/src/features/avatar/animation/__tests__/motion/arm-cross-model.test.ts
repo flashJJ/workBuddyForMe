@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BoneMask } from '../../contracts';
 import type { NormalizedBoneRef } from '../../../pose/bones';
 import { VrmAnimationRuntime } from '../../adapters/vrm';
-import { POSE_ARM_INTENTS } from '../../arms/pose-intents';
+import { POSE_ARM_INTENTS } from '@wbfm/motion/poses';
 import { NORM_BONE_NAMES } from '../../mask';
 
 /**
