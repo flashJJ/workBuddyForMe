@@ -224,7 +224,7 @@ export function ChatPage({
               />
             )}
             <MessageList
-              messages={session.messages}
+              messages={session.messages} petMode={petMode}
               conversationId={conversationId}
               assistantName={currentAssistant?.name ?? t('chat.defaultAssistantName')}
               streaming={session.streaming}
