@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAMERA_RIG_VIEWS,
+  PET_PERFORMANCE_MAX_SEQUENCE_MS,
   STAGE_LIGHTING_RIGS,
   STAGE_SLOT_POINTS,
   findMissingCapabilities,
@@ -10,9 +11,11 @@ import {
 import { MOTIONS, POSES } from '@wbfm/motion';
 import { BUILT_IN_SCENES } from '../../avatar/script/scenes';
 import { PROPS } from '../../avatar/vrm/props/prop-manifest';
-import { getPetCapabilityManifest, scenePropIds } from './manifest';
+import { planPetScene } from '../stage/directive/scene';
+import { getPetCapabilityManifest, isPetPlayableScene, scenePropIds } from './manifest';
 
 const manifest = getPetCapabilityManifest();
+const PLAYABLE_SCENES = BUILT_IN_SCENES.filter(isPetPlayableScene);
 
 describe('v6.3 M0：清单与运行时注册表一致', () => {
   it('清单通过 schema，带版本号与内容指纹', () => {
@@ -25,7 +28,21 @@ describe('v6.3 M0：清单与运行时注册表一致', () => {
     expect(manifest.motions.map((motion) => motion.id)).toEqual(MOTIONS.map((motion) => motion.id));
     expect(manifest.poses).toEqual(POSES.map((pose) => pose.id));
     expect(manifest.props.map((prop) => prop.id)).toEqual(Object.keys(PROPS));
-    expect(manifest.scenes.map((scene) => scene.id)).toEqual(BUILT_IN_SCENES.map((scene) => scene.id));
+    expect(manifest.scenes.map((scene) => scene.id)).toEqual(PLAYABLE_SCENES.map((scene) => scene.id));
+  });
+
+  it('M4：清单内场戏都能 plan 出步骤、能力齐全且不超过 30s', () => {
+    for (const entry of manifest.scenes) {
+      const scene = BUILT_IN_SCENES.find((item) => item.id === entry.id);
+      expect(scene, entry.id).toBeTruthy();
+      const plan = planPetScene(scene!, { translate: () => '测试台词', random: () => 0 });
+      expect(plan.steps.length, entry.id).toBeGreaterThan(0);
+      expect(plan.durationMs, entry.id).toBeLessThanOrEqual(PET_PERFORMANCE_MAX_SEQUENCE_MS);
+      expect(
+        findMissingCapabilities({ kind: 'sequence', items: plan.steps }, manifest),
+        entry.id,
+      ).toEqual([]);
+    }
   });
 
   it('机位/灯光/站位与舞台注册表一致', () => {
@@ -67,7 +84,7 @@ describe('v6.3 M0：清单与运行时注册表一致', () => {
   it('已知指令不报缺失，未知动作报 unknown', () => {
     const known = petPerformanceCommandSchema.parse({
       kind: 'scene',
-      sceneId: BUILT_IN_SCENES[0]!.id,
+      sceneId: manifest.scenes[0]!.id,
     });
     expect(findMissingCapabilities(known, manifest)).toEqual([]);
     const unknown = petPerformanceCommandSchema.parse({ kind: 'motion', id: 'motion.none' });

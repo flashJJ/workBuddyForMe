@@ -237,6 +237,7 @@ export function PetStage({
     dnd: inDnd,
     stage: stageRigs,
     wake: faceAwayState.wake,
+    translate: t,
   });
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';

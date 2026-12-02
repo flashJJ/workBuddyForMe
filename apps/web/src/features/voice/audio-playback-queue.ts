@@ -41,6 +41,8 @@ export class AudioPlaybackQueue {
   constructor(
     private readonly player: AudioPlayer,
     private readonly onState?: (state: VoiceState) => void,
+    /** v6.4 M4：帧真正开始播放时回调（字幕跟音频起点，不跟合成完成） */
+    private readonly onFrameStart?: (frame: VoiceAudioFrame) => void,
   ) {}
 
   enqueue(frame: VoiceAudioFrame): void {
@@ -123,6 +125,8 @@ export class AudioPlaybackQueue {
           // 入队只代表「有新音频」；真正开播时再确认一次 speaking，
           // 避免前一轮 final 的 idle 把本轮状态提前压回 idle（口型/UI 会误判）。
           this.onState?.('speaking');
+          // v6.4 M4：字幕/演出中继以「开始播放」为准，早于解码播放调用
+          this.onFrameStart?.(frame);
           try {
             await this.player.play(frame);
           } catch {

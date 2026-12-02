@@ -64,6 +64,23 @@ describe('AudioPlaybackQueue', () => {
     expect(player.played).toEqual(['a']);
   });
 
+  it('v6.4 M4：帧开始播放才回调，静音帧不触发，cancel 后旧帧不触发', async () => {
+    const player = makePlayer();
+    const starts: string[] = [];
+    const q = new AudioPlaybackQueue(player, undefined, (f) => starts.push(f.spoken));
+    q.enqueue(frame({ spoken: '', audio: null }));
+    q.enqueue(frame({ spoken: 'a' }));
+    await flushTicks();
+    expect(starts).toEqual(['a']);
+
+    q.enqueue(frame({ spoken: 'b' }));
+    q.cancel();
+    await flushTicks();
+    expect(starts).toEqual(['a']);
+    // 旧泵被作废，队列清空
+    expect(player.played).toEqual(['a']);
+  });
+
   it('final 帧排空队列并回调 idle', async () => {
     const states: string[] = [];
     const player = makePlayer();
