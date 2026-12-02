@@ -138,9 +138,9 @@ export const LEAN_DESK: PoseDefinition = {
   id: 'pose.lean-desk',
   mask: SIT_WITH_ARMS,
   bones: {
-    spine: { x: 0.42 },
-    neck: { x: 0.18 },
-    head: { x: 0.12 },
+    spine: { x: 0.3 },
+    neck: { x: 0 },
+    head: { x: -0.15 },
     // v6.6：双腿只回正，不弯膝；弯膝需要 root 下沉，独立预览会悬空
     leftUpperLeg: {},
     leftLowerLeg: {},

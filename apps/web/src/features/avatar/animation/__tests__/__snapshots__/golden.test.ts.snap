@@ -120,9 +120,9 @@ exports[`动效库 golden（量化容差 0.02） > behavior.wake 1`] = `
 exports[`动效库 golden（量化容差 0.02） > behavior.work-focus 1`] = `
 {
   "t0": "af12186d",
-  "t120": "0dd053b1",
-  "t300": "65b5937d",
-  "t600": "17098cdb",
+  "t120": "fa4f9011",
+  "t300": "8ca4e1d7",
+  "t600": "ad68a023",
 }
 `;
 

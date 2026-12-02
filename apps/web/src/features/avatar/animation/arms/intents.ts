@@ -59,16 +59,16 @@ export const HANG: ArmPair = {
   },
 };
 
-/** 伏案撑桌：双手前伸，掌心朝桌面 */
+/** 伏案撑桌：双手前伸到桌面、收窄到键盘宽度，掌心朝下 */
 export const LEAN_DESK: ArmPair = {
   left: {
-    upper: [0.32, -0.75, 0.5],
-    lower: [0.12, -0.35, 0.92],
+    upper: [0.12, -0.6, 0.6],
+    lower: [-0.05, -0.2, 0.97],
     palm: PALM_DOWN,
   },
   right: {
-    upper: [-0.32, -0.75, 0.5],
-    lower: [-0.12, -0.35, 0.92],
+    upper: [-0.12, -0.6, 0.6],
+    lower: [0.05, -0.2, 0.97],
     palm: PALM_DOWN,
   },
 };
