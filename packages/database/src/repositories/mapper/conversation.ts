@@ -19,6 +19,8 @@ export interface ConversationRow {
   summary_turns: number;
   /** v2.20：会话级模型覆盖（v044；老库结果集缺列时回落 null） */
   model_id?: string | null;
+  /** v6.3 M4：会话两态（v067；老库结果集缺列时回落 work） */
+  kind?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +53,7 @@ export function mapConversation(row: ConversationRow): Conversation {
     summary: row.summary ?? null,
     summaryTurns: row.summary_turns ?? 0,
     modelId: row.model_id ?? null,
+    kind: row.kind === 'pet' ? 'pet' : 'work',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

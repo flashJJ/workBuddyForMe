@@ -50,7 +50,7 @@ function stateJson(options: {
 
 describe('v064 情绪/关系归属改为 selfKey', () => {
   it('版本推进到 64，旧三表重建且数据按规则合并', () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(66);
+    expect(LATEST_SCHEMA_VERSION).toBe(67);
     const db = createV63Database();
 
     db.prepare(
@@ -108,7 +108,7 @@ describe('v064 情绪/关系归属改为 selfKey', () => {
     ).run();
 
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(66);
+    expect(getSchemaVersion(db)).toBe(67);
 
     const oldTable = db
       .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='assistant_emotion_states'`)

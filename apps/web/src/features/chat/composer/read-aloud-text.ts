@@ -20,6 +20,11 @@ export function toSpeakableText(markdown: string): string {
   return markdown
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/~~~[\s\S]*?~~~/g, ' ')
+    // v6.3 M4：舞台说明/选项/分隔线不进入朗读文本
+    .replace(/^\s*【[^】]*】\s*$/gm, '')
+    .replace(/^\s*[A-Za-z][.、)）]\s*.*$/gm, '')
+    .replace(/^\s*[—\-－]{2,}\s*$/gm, '')
+    .replace(/【[^】]*】/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')

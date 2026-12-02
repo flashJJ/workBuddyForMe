@@ -44,6 +44,8 @@ export interface AssembleTurnMessagesParams {
   /** v5.12：跨会话相关片段 */
   operatorSearchBlock: string | null;
   cardNickname: string | null;
+  /** v6.3 M4：私聊回合不注入已发布流程工具 */
+  petChat?: boolean;
 }
 
 export interface AssembledTurnMessages {
@@ -88,15 +90,16 @@ export function assembleTurnMessages(
       plan: params.plan,
     });
 
+  const includeFlows = !params.lean && !params.petChat;
   const toolMap = params.runtime.buildTools(params.effectiveAssistant, params.supportsTools, {
-    includeFlows: !params.lean,
+    includeFlows,
   });
   let built = build(toolMap, toToolDefinitions([...toolMap.values()]), params.skillBlock);
   let activeToolMap = toolMap;
   // v4.8.1：小窗口下原文预算被技能块/技能工具挤到下限以下时，先裁技能再装一次
   if (needsSkillTrim(built.stats)) {
     const coreMap = params.runtime.buildTools(params.assistant, params.supportsTools, {
-      includeFlows: !params.lean,
+      includeFlows,
     });
     activeToolMap = coreMap;
     built = build(coreMap, toToolDefinitions([...coreMap.values()]), params.planBlock || null);

@@ -52,6 +52,14 @@ describe('朗读文本抽取（read-aloud-text）', () => {
     expect(text).toContain('列表项');
   });
 
+  it('v6.3 M4：舞台说明/选项/分隔线不进朗读文本', () => {
+    const text = toSpeakableText(
+      ['【微笑】', 'A. 去看看', 'B、留下', '——', '我在呢。'].join('\n'),
+    );
+    expect(text).toBe('我在呢。');
+    expect(toSpeakableText('【微笑】我在呢。')).toBe('我在呢。');
+  });
+
   it('取最后一条有正文的助手消息，忽略用户消息', () => {
     const speech = latestAssistantSpeech([
       message('assistant', '旧回复'),

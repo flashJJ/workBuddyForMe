@@ -18,8 +18,11 @@ interface Props {
   voiceDraft: VoiceDraft;
   conversationId: string | null;
   visionEnabled: boolean;
+  /** v6.3 M4：私聊模式的自定义输入提示 */
+  placeholder?: string;
   taskMode: boolean;
-  onTaskModeChange: (next: boolean) => void;
+  /** 私聊模式不传：隐藏「任务模式」开关 */
+  onTaskModeChange?: (next: boolean) => void;
   draft: string;
   onDraftChange: (next: string) => void;
   focusToken: number;
@@ -39,6 +42,7 @@ export function ChatComposerArea(props: Props) {
     <Composer
       streaming={props.session.streaming}
       visionEnabled={props.visionEnabled}
+      placeholder={props.placeholder}
       taskMode={props.taskMode}
       onTaskModeChange={props.onTaskModeChange}
       leading={

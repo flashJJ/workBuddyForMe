@@ -44,6 +44,8 @@ export interface AssemblePromptBlocksParams {
   relationshipEnabled: boolean;
   /** v5.12：本轮用户消息，用于跨会话片段检索 */
   userQuery?: string;
+  /** v6.3 M4：私聊回合——不注入技能/计划/工作近况 */
+  petChat?: boolean;
 }
 
 export interface AssembledPromptBlocks {
@@ -118,14 +120,17 @@ export function assemblePromptBlocks(
   // v2.4 M4：助手级勾选优先（空数组=跟随全局全部启用技能）
   // 轻量回合（高置信寒暄/澄清）：不注入技能提示词与流程工具声明，降低首字前缀
   const lean = isLeanTurn(intent);
-  const enabledSkills = lean
-    ? []
-    : pickAssistantSkills(deps.skills?.getEnabledSkills() ?? [], assistant.skillNames);
+  const enabledSkills =
+    lean || params.petChat
+      ? []
+      : pickAssistantSkills(deps.skills?.getEnabledSkills() ?? [], assistant.skillNames);
   const skillBlock = lean ? null : buildSkillPromptBlock(enabledSkills);
   // v2.8：当前目标 / 计划 / 待办折叠进 system（未批准计划标注待评审）
-  const planBlock = deps.workPlans
-    ? buildPlanPromptBlock(deps.workPlans.activeContext(conversationId))
-    : '';
+  // v6.3 M4：私聊不注入工作计划
+  const planBlock =
+    !params.petChat && deps.workPlans
+      ? buildPlanPromptBlock(deps.workPlans.activeContext(conversationId))
+      : '';
   const combinedBlock =
     [planBlock, skillBlock].filter((item): item is string => Boolean(item?.trim())).join('\n\n') ||
     null;
@@ -157,13 +162,14 @@ export function assemblePromptBlocks(
         })
       : null;
   // v5.12：她站在操作者这一层——跨助手最近会话概况（独立块，可单独裁剪）
+  // v6.3 M4：私聊不注入工作近况与跨会话片段
   const operatorBlock =
-    appSettings.selfMemoryEnabled !== false
+    !params.petChat && appSettings.selfMemoryEnabled !== false
       ? buildOperatorOverview(deps, { conversationId, settings: appSettings })
       : null;
   // v5.12：按本轮用户消息，跨会话翻出相关旧片段（命中才注入）
   const operatorSearchBlock =
-    appSettings.selfMemoryEnabled !== false && params.userQuery?.trim()
+    !params.petChat && appSettings.selfMemoryEnabled !== false && params.userQuery?.trim()
       ? buildOperatorSearchBlock(deps, {
           query: params.userQuery,
           conversationId,
