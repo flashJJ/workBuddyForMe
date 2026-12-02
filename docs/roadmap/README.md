@@ -153,7 +153,7 @@
 | v6.4 | 她能单独住一间：私聊独立窗、多出口语音仲裁、跨窗同步、场戏执行与字幕播放对齐 | ✅ 已发布 v6.4.0 | 2026-12-03 | [方案](../plan/v6.4/README.md) · [契约](../plan/v6.4/contracts.md) · [验收](../plan/v6.4/M5/spec.md) | [v6.4.0](./v6.4.0-release-notes.md) | [blog/v6.4](../../blog/v6.4/) 4 篇 | `v6.4.0` |
 | v6.5 | 她能住下来：私聊窗 ASR、窗口驻留、轻打扰与体验收口 | ✅ 已发布 v6.5.0 | 2026-12-03 | [方案](../plan/v6.5/README.md) · [契约](../plan/v6.5/contracts.md) · [验收](../plan/v6.5/M5/spec.md) | [v6.5.0](./v6.5.0-release-notes.md) | [blog/v6.5](../../blog/v6.5/) 4 篇 | `v6.5.0` |
 | v6.6 | 姿态归位与持物组件化：坐标系归一、持物 grip、姿势巡检与手臂语义收归 motion | ✅ 已发布 v6.6.0 | 2026-12-03 | [方案](../plan/v6.6/README.md) · [规格](../plan/v6.6/spec.md) · [任务](../plan/v6.6/tasks.md) · [巡检](../plan/v6.6/pose-audit.md) | [v6.6.0](./v6.6.0-release-notes.md) | — | `v6.6.0`（本地） |
-| v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | 📋 已排期 | — | [方案](../plan/v6.7/README.md) | — | — | — |
+| v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | 📋 已排期 | — | [方案](../plan/v6.7/README.md) · [参考来源](../plan/v6.7/reference-sources.md) | — | — | — |
 | v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | 📋 已排期 | — | [方案](../plan/v6.8/README.md) | — | — | — |
 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 📋 已排期 | — | [方案](../plan/v6.9/README.md) | — | — | — |
 
