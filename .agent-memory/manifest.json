@@ -27,5 +27,6 @@
     "mcp.shared.json"
   ],
   "sharedMcpServerName": "abyss-memory",
-  "projectIdRequiredInToolCall": true
+  "projectIdRequiredInToolCall": true,
+  "defaultMcpMode": "shared"
 }
