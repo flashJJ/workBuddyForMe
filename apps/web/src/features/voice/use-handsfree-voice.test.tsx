@@ -33,6 +33,7 @@ function makePlayback(speaking: boolean): VoicePlayback {
     unlock: vi.fn(),
     getGate: vi.fn(() => ({ speaking, inCooldown: false })),
     subscribeLevel: vi.fn(() => () => undefined),
+    subscribeFrameStart: vi.fn(() => () => undefined),
     voiceState: speaking ? 'speaking' : 'idle',
     speaking,
   };
