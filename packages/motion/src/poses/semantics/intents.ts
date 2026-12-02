@@ -1,29 +1,29 @@
 /**
- * 手臂意图表：所有手臂世界方向与掌心法线的唯一数值来源。
+ * 手臂意图常量：世界方向与掌心法线的唯一数值来源（v6.6 收归 motion）。
  *
  * 坐标约定（角色本地、未转身）：+X = 角色左侧，+Y = 上，+Z = 面朝方向。
- * 右手目标由 left 镜像得到；`palm` 是掌心法线，省略表示不滚腕。
- *
- * 分工规则：
- * - 行为/姿势层只挑一个意图，不直接写手臂欧拉角；
- * - 骨骼求解由 arms/solver.ts 统一完成（方向 + 掌心 roll）；
- * - 新增动作先在这里加一行，不要在动作文件里散落目标向量。
+ * 姿势数据只引用意图，手臂求解由运行时 arms/solver 统一完成。
  */
+import type { ArmIntent, ArmPair, ArmVec } from '../../contracts';
 
-export type ArmVec = readonly [number, number, number];
+export type { ArmIntent, ArmPair, ArmVec } from '../../contracts';
 
-export interface ArmIntent {
-  /** 大臂 → 肘 的世界方向 */
-  upper: ArmVec;
-  /** 前臂 → 腕 的世界方向 */
-  lower: ArmVec;
-  /** 掌心法线（世界方向）；省略 = 保持当前腕 roll */
-  palm?: ArmVec;
-}
-
-export interface ArmPair {
-  left: ArmIntent;
-  right: ArmIntent;
+/** v6.6：两对手臂意图按 t 插值，供动作过渡段使用（纯数据，不含求解） */
+export function lerpArmPair(from: ArmPair, to: ArmPair, t: number): ArmPair {
+  const mix = (a: ArmVec, b: ArmVec): ArmVec => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ];
+  const mixIntent = (a: ArmIntent, b: ArmIntent): ArmIntent => {
+    const palm = a.palm && b.palm ? mix(a.palm, b.palm) : a.palm ?? b.palm;
+    return {
+      upper: mix(a.upper, b.upper),
+      lower: mix(a.lower, b.lower),
+      ...(palm ? { palm } : {}),
+    };
+  };
+  return { left: mixIntent(from.left, to.left), right: mixIntent(from.right, to.right) };
 }
 
 /** v6.6：左右镜像意图，避免新增动作时手抄两份数值漂移 */
@@ -101,7 +101,7 @@ export const HANDS_ON_HIPS: ArmPair = {
   },
 };
 
-/** v6.6 抱臂：肘外张到胸侧、前臂横向交叠在胸前，掌心朝内 */
+/** v6.6 抱臂：肘外张到胸侧、前臂横向交叠在胸前，掌心朝下 */
 export const CROSSED_ARMS: ArmPair = {
   left: {
     upper: [0.55, -0.45, 0.2],

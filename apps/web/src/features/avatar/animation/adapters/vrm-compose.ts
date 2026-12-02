@@ -5,13 +5,16 @@
  * vrm.ts 只负责组装 track 列表与逐帧调用。
  */
 
-import type { BoneMask, BoneRotation, PoseDefinition, TrackDefinition } from '../contracts';
+import type { ArmPair, BoneMask, BoneRotation, PoseDefinition, TrackDefinition } from '../contracts';
 import type { ComposeTrack } from '../composer';
 import { isBoneInMask } from '../mask';
 import { sampleMotion, type MotionLibrary, type MotionSample } from '../motion';
 import { blendPoses, type PoseLibrary } from '../pose';
 import type { Skeleton } from '../skeleton';
+import { ARM_INTENTS, lerpArmPair } from '@wbfm/motion/poses';
 import { POSE_EXECUTORS, resolveTransitionExecutor } from './vrm-executors';
+
+const { HANG } = ARM_INTENTS;
 
 export interface ResolveContext {
   poses: PoseLibrary;
@@ -24,6 +27,19 @@ export interface ResolveContext {
 const FULL_BODY: BoneMask = {
   include: ['spine', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'],
 };
+
+/** 手臂意图写骨的范围：肩/上臂/前臂/手/手指 */
+const ARM_MASK: BoneMask = { include: ['leftArm', 'rightArm'] };
+
+/** 动作过渡段的手臂意图：两端都有走插值，只有一侧有则向垂臂过渡 */
+function blendTrackArms(from: PoseDefinition | undefined, to: PoseDefinition | undefined, t: number): ArmPair | undefined {
+  const a = from?.arms;
+  const b = to?.arms;
+  if (a && b) return lerpArmPair(a, b, t);
+  if (a) return lerpArmPair(a, HANG, t);
+  if (b) return lerpArmPair(HANG, b, t);
+  return undefined;
+}
 
 /** 单条行为轨道 → Composer 轨道；执行器优先于欧拉姿势与动作混合 */
 export function resolveTrack(
@@ -38,7 +54,8 @@ export function resolveTrack(
     if (POSE_EXECUTORS[track.pose]) {
       return { executor: { id: track.pose, progress: 1, timeMs }, mask: track.mask, weight: scale };
     }
-    return { pose: track.pose, mask: track.mask, weight: scale };
+    const pose = ctx.poses.get(track.pose);
+    return { pose: track.pose, mask: track.mask, weight: scale, arms: pose?.arms };
   }
   if (track.kind !== 'motion') return null;
 
@@ -54,7 +71,8 @@ export function resolveTrack(
     if (POSE_EXECUTORS[pose]) {
       return { executor: { id: pose, progress: 1, timeMs }, mask: track.mask, weight: scale };
     }
-    return { pose, mask: track.mask, weight: scale };
+    const definition = ctx.poses.get(pose);
+    return { pose, mask: track.mask, weight: scale, arms: definition?.arms };
   }
   return {
     definition: blendPoses(
@@ -68,6 +86,7 @@ export function resolveTrack(
     ),
     mask: track.mask,
     weight: scale,
+    arms: blendTrackArms(ctx.poses.get(sample.from), ctx.poses.get(sample.to), sample.t),
   };
 }
 
@@ -85,11 +104,20 @@ export function collectTrackBones(
     return;
   }
   const pose = track.definition ?? (track.pose ? poses.get(track.pose) : undefined);
-  if (!pose) return;
-  for (const name of Object.keys(pose.bones)) {
-    if (!skeleton.has(name)) continue;
-    if (!isBoneInMask(pose.mask, name)) continue;
-    if (track.mask && !isBoneInMask(track.mask, name)) continue;
-    if (!composedBones.includes(name)) composedBones.push(name);
+  const arms = track.arms ?? pose?.arms;
+  if (pose) {
+    for (const name of Object.keys(pose.bones)) {
+      if (!skeleton.has(name)) continue;
+      if (!isBoneInMask(pose.mask, name)) continue;
+      if (track.mask && !isBoneInMask(track.mask, name)) continue;
+      if (!composedBones.includes(name)) composedBones.push(name);
+    }
+  }
+  // 手臂意图由求解器写骨，bones 里没有条目；不登记会让行为结束后手臂停在最后一帧
+  if (arms) {
+    for (const name of skeleton.namesForMask(ARM_MASK)) {
+      if (track.mask && !isBoneInMask(track.mask, name)) continue;
+      if (!composedBones.includes(name)) composedBones.push(name);
+    }
   }
 }

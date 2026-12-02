@@ -1,3 +1,4 @@
+import type { ArmPair } from '../../contracts';
 import {
   CHIN_REST_RIGHT,
   CROSSED_ARMS,
@@ -6,15 +7,13 @@ import {
   GUARD_HEAD,
   HANG,
   YAWN_RIGHT,
-  type ArmPair,
 } from './intents';
 
 /**
- * 待机余兴/姿势 → 手臂意图。
+ * 姿势 → 手臂意图。
  *
- * 数值来自真机对现有欧拉姿势的世界方向采样（2026-11-13）：
- * 保持已验收的观感，同时把方向与腕 roll 收归求解器。
- * 只登记需要接管手臂的姿势；未登记的姿势继续走原欧拉路径。
+ * 数值来自真机对现有欧拉姿势的世界方向采样（2026-11-13），
+ * v6.6 起随姿势一起进入 POSES（`PoseDefinition.arms`），不再由 web 侧维护。
  */
 export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
   'pose.arms-hang': HANG,
@@ -57,11 +56,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.745, 0.131, -0.654],
     },
   },
-  /**
-   * 摊手（无奈 / 不知道）：大臂自然下垂附近，小臂前平举、掌心向上。
-   * 数值按人体语义给定，不抄欧拉：A-pose 与 T-pose 模型的局部轴不同，
-   * 只有世界方向能跨模型保持一致。
-   */
   'pose.palm-up': {
     left: {
       upper: [0.32, -0.92, 0.2],
@@ -74,7 +68,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [-0.12, 1, 0.1],
     },
   },
-  /** 鼓掌合掌：大臂垂在体侧，小臂向前内收，双手在胸前中线合拢，掌心内上相对 */
   'pose.clap': {
     left: {
       upper: [0.18, -0.8, 0.57],
@@ -87,7 +80,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.55, 0.73, 0.4],
     },
   },
-  /** 鼓掌张开：小臂朝前拉开，掌根分开、掌心仍相对 */
   'pose.clap-open': {
     left: {
       upper: [0.18, -0.8, 0.57],
@@ -100,7 +92,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.9, 0.1, 0.35],
     },
   },
-  /** 整理衣角：双手垂在髋前，小臂略内收，掌心朝向身体 */
   'pose.tidy-hem': {
     left: {
       upper: [0.3, -0.94, 0.16],
@@ -113,7 +104,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0, -0.1, -1],
     },
   },
-  /** 指右前：右臂前伸、小臂接近伸直，左手垂臂 */
   'pose.point-right': {
     left: HANG.left,
     right: {
@@ -122,7 +112,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.7, -0.6, 0.1],
     },
   },
-  /** 指左前（指右的镜像） */
   'pose.point-left': {
     left: {
       upper: [0.18, -0.32, 0.93],
@@ -131,7 +120,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
     },
     right: HANG.right,
   },
-  /** 指正前：右臂向身体中线前伸 */
   'pose.point-front': {
     left: HANG.left,
     right: {
@@ -140,7 +128,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.5, -0.7, 0.1],
     },
   },
-  /** 看表：左腕抬到胸前、掌心向上，右手垂臂 */
   'pose.watch': {
     left: {
       upper: [0.28, -0.86, 0.42],
@@ -149,7 +136,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
     },
     right: HANG.right,
   },
-  /** 写字：右手落在身前桌面高度、掌心向下，左手垂臂 */
   'pose.write': {
     left: HANG.left,
     right: {
@@ -158,7 +144,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0, -1, 0.25],
     },
   },
-  /** 弹奏：左手扶琴颈、右手在身前扫弦 */
   'pose.strum': {
     left: {
       upper: [0.5, -0.5, 0.7],
@@ -171,7 +156,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.3, -0.8, 0.4],
     },
   },
-  /** 敬礼：右手到太阳穴、掌心朝下，左手垂臂 */
   'pose.salute': {
     left: HANG.left,
     right: {
@@ -180,7 +164,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [-0.2, -0.9, 0.2],
     },
   },
-  /** 掩口：右手挡在嘴前、掌心朝向自己，左手垂臂 */
   'pose.cover-mouth': {
     left: HANG.left,
     right: {
@@ -189,7 +172,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0.1, 0.1, -0.99],
     },
   },
-  /** 伸手邀请：右臂前伸、掌心向上，左手垂臂 */
   'pose.offer-hand': {
     left: HANG.left,
     right: {
@@ -198,14 +180,11 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0, 1, 0.12],
     },
   },
-  /** 托腮 / 打哈欠 / 干饭：单臂动作与执行器共用同一张意图表 */
   'pose.chin-rest': { left: HANG.left, right: CHIN_REST_RIGHT },
   'pose.yawn': { left: HANG.left, right: YAWN_RIGHT },
   'pose.eat-hold': EAT_HOLD,
   'pose.eat-bite': { left: EAT_HOLD.left, right: EAT_BITE_RIGHT },
-  /** 护头：双手抬到头侧，避免欧拉在 VRM0 上把手臂转到胯部 */
   'pose.react-guard-head': GUARD_HEAD,
-  /** 右手挥手：大臂抬到肩侧、小臂竖起，三帧只摆小臂；左手垂臂 */
   'pose.wave-raised': {
     left: HANG.left,
     right: {
@@ -230,7 +209,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0, 0.15, 1],
     },
   },
-  /** 左手挥手（右手挥手的镜像） */
   'pose.wave-left-raised': {
     left: {
       upper: [0.7, 0.3, 0.15],
@@ -255,7 +233,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
     },
     right: HANG.right,
   },
-  /** 伸懒腰上举：双臂接近竖直、掌心朝前 */
   'pose.stance-stretch-up': {
     left: {
       upper: [0.35, 0.9, 0.2],
@@ -268,7 +245,6 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
       palm: [0, 0.1, 1],
     },
   },
-  /** 侧伸展：左臂上举、右臂下垂，一上一下拉开侧腰 */
   'pose.side-stretch': {
     left: {
       upper: [0.75, 0.62, 0.15],

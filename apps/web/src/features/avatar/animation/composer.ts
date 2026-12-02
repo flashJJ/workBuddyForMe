@@ -5,7 +5,7 @@
  * priority 数值越小优先级越高，因此从 3 递降到 0 写入，低数值最后落盘。
  */
 
-import type { BoneMask, PoseDefinition } from './contracts';
+import type { ArmPair, BoneMask, PoseDefinition } from './contracts';
 import { STAGE_ORDER, stageIndexOf, stageOfBone, type FrameStage } from './frame/ownership';
 import { isBoneInMask } from './mask';
 import { applyPose, type PoseLibrary } from './pose';
@@ -16,6 +16,8 @@ export interface ComposeTrack {
   pose?: string;
   /** 运行时合成的姿势（motion 采样结果）；提供时优先于 pose id */
   definition?: PoseDefinition;
+  /** v6.6：姿势自带的手臂意图；由 Composer 在写完整姿势后交给求解器 */
+  arms?: ArmPair;
   /**
    * 世界方向执行器轨道：优先于欧拉姿势；
    * 由适配层注入的回调执行，progress 0=起始方向、1=目标方向，timeMs 驱动持续摆动。
@@ -54,6 +56,7 @@ export function stageOfTrack(
     if (stageIndexOf(stage) > stageIndexOf(latest)) latest = stage;
   };
   const pose = track.definition ?? (track.pose ? poses.get(track.pose) : undefined);
+  if (track.arms) touchesArm = true;
   if (pose) {
     for (const name of Object.keys(pose.bones)) {
       if (!skeleton.has(name)) continue;
@@ -79,6 +82,7 @@ export class Composer {
     private readonly skeleton: Skeleton,
     private readonly poses: PoseLibrary,
     private readonly executor?: ComposeExecutor,
+    private readonly armSolver?: (arms: ArmPair, weight: number) => void,
   ) {}
 
   /** 合成一帧姿势轨道，返回实际写入的骨骼数 */
@@ -103,11 +107,20 @@ export class Composer {
           }
           const pose = track.definition ?? (track.pose ? this.poses.get(track.pose) : undefined);
           if (!pose) continue;
+          const weight = track.weight ?? 1;
           written += applyPose(this.skeleton, pose, {
             weight: track.weight,
             mask: track.mask,
             additive: track.additive,
           });
+          // v6.6：姿势自带的手臂意图在体干写完后统一求解，避免行为轨道退回欧拉
+          if (track.arms && this.armSolver) {
+            const armsAllowed =
+              !track.mask ||
+              isBoneInMask(track.mask, 'leftArm') ||
+              isBoneInMask(track.mask, 'rightArm');
+            if (armsAllowed) this.armSolver(track.arms, weight);
+          }
         }
       }
     }

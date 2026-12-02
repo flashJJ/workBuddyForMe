@@ -1,6 +1,6 @@
 import type { BehaviorClaim } from '../animation/frame/behavior-claims';
 import { maskIncludes } from '../animation/mask';
-import { gripForPose, gripPoseForHand } from '../animation/arms/prop-grips';
+import { gripForPose, gripPoseForHand } from '@wbfm/motion/poses';
 
 /**
  * v6.2 M3：按持物手选姿势。
