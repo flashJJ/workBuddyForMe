@@ -24,8 +24,9 @@
 
 ## 当前状态
 
-- 最新发布：v6.5.0「她能住下来」（2026-12-03，tag `v6.5.0` 已推 tencent 与 Gitea；发行说明见 [v6.5.0](./v6.5.0-release-notes.md)；Gitea Release 另行发布，GitHub 暂停更新）。
-- 当前版本：v6.5「她能住下来」——私聊窗语音输入与麦克风租约、置顶/贴边/多显示器驻留、轻打扰控制与体验收口；状态为**已发布**，方案见 [docs/plan/v6.5](../plan/v6.5/README.md)。
+- 最新发布：v6.6.0「姿态归位与持物组件化」（2026-12-03，tag `v6.6.0` 本地创建、未推送；发行说明见 [v6.6.0](./v6.6.0-release-notes.md)；Gitea / 工蜂推送待确认）。
+- 当前版本：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；状态为**已发布**，方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
+- 下一版本：v6.7「有据可依」——参考驱动的动作库补全（已排期，方案见 [docs/plan/v6.7](../plan/v6.7/README.md)）；后续 v6.8「有张桌子」场景组与课桌、v6.9「串得起来」上下游联动与验收。
 - 上一版：v6.4「她能单独住一间」——私聊独立窗、多出口语音仲裁、跨窗同步、场戏执行与字幕播放对齐；发行说明见 [v6.4.0](./v6.4.0-release-notes.md)，方案见 [docs/plan/v6.4](../plan/v6.4/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
@@ -151,9 +152,19 @@
 | v6.3 | 她能听你导戏：能力清单、统一指令通道、智能体工具面、导演台、私聊与字幕 | ✅ 已发布 v6.3.0 | 2026-12-02 | [方案](../plan/v6.3/README.md) · [验收](../plan/v6.3/M5/spec.md) | [v6.3.0](./v6.3.0-release-notes.md) | [blog/v6.3](../../blog/v6.3/) 4 篇 | `v6.3.0` |
 | v6.4 | 她能单独住一间：私聊独立窗、多出口语音仲裁、跨窗同步、场戏执行与字幕播放对齐 | ✅ 已发布 v6.4.0 | 2026-12-03 | [方案](../plan/v6.4/README.md) · [契约](../plan/v6.4/contracts.md) · [验收](../plan/v6.4/M5/spec.md) | [v6.4.0](./v6.4.0-release-notes.md) | [blog/v6.4](../../blog/v6.4/) 4 篇 | `v6.4.0` |
 | v6.5 | 她能住下来：私聊窗 ASR、窗口驻留、轻打扰与体验收口 | ✅ 已发布 v6.5.0 | 2026-12-03 | [方案](../plan/v6.5/README.md) · [契约](../plan/v6.5/contracts.md) · [验收](../plan/v6.5/M5/spec.md) | [v6.5.0](./v6.5.0-release-notes.md) | [blog/v6.5](../../blog/v6.5/) 4 篇 | `v6.5.0` |
+| v6.6 | 姿态归位与持物组件化：坐标系归一、持物 grip、姿势巡检与手臂语义收归 motion | ✅ 已发布 v6.6.0 | 2026-12-03 | [方案](../plan/v6.6/README.md) · [规格](../plan/v6.6/spec.md) · [任务](../plan/v6.6/tasks.md) · [巡检](../plan/v6.6/pose-audit.md) | [v6.6.0](./v6.6.0-release-notes.md) | — | `v6.6.0`（本地） |
+| v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | 📋 已排期 | — | [方案](../plan/v6.7/README.md) | — | — | — |
+| v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | 📋 已排期 | — | [方案](../plan/v6.8/README.md) | — | — | — |
+| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 📋 已排期 | — | [方案](../plan/v6.9/README.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
 
+### v6.6 姿态归位与持物组件化
+
+- 交付：VRM0 躯干坐标系归一（`Skeleton.rigFrame`）；持物 grip 组件（掌心托杯 / 握拳握花 / 手机麦克风掌心朝内）；真机巡检 116 项并修复抱臂、护头、撑桌悬空、伏案僵尸感；手臂意图、pose.arms 与 grip 收归 `@wbfm/motion`，预览/动作/行为三条路径同源。
+- 变更：新增 `pose.hold-*` 与 `support`/`stem-grip` 手型；`PoseDefinition.arms`；web `animation/arms/{intents,pose-intents,prop-grips}.ts` 删除；无数据库迁移（schema 67）、备份 schema 10 不变、无新增依赖与资产。
+- 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 406 文件 1965 项、motion 9 项）；真机鞠躬前倾、持物与舞台三席起播正常。
+- 链接：[方案](../plan/v6.6/README.md) · [巡检](../plan/v6.6/pose-audit.md) · [发行说明](./v6.6.0-release-notes.md)
 
 ### v5.4 记得准：规则与证据、任务级记忆评测、工作区收口
 
