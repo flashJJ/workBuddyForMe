@@ -1,7 +1,7 @@
 # 共享记忆行为约定（下发到 Agent system prompt / AGENTS.md）
 
 当前项目 project_id：`edeb9d51-ec97-4fc1-aca0-fea34341902c`。
-MCP 工具：通用配置用 `abyss-memory`（全局 MCP）；项目级配置用 `abyss-memory-workBuddyForMe`。
+默认 MCP：`abyss-memory`（通用配置，全局只配一次）；项目级 MCP（`abyss-memory-workBuddyForMe`）仅作高级选项保留。
 开始任务前：必须调用 `memory.search`，并显式传 `project_id="edeb9d51-ec97-4fc1-aca0-fea34341902c"`，task_id 为当前任务ID，query 为当前需求。
 产出结论后：必须调用 `memory.write`，并显式传 `project_id="edeb9d51-ec97-4fc1-aca0-fea34341902c"`，写入摘要、`authority` 与 `source_ref`。
 未经 memory.search 的结论，不得作为权威答案输出。
