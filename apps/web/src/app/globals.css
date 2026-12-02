@@ -3,8 +3,14 @@
 @tailwind utilities;
 
 /* v6.3 M4：私聊模式隐藏全局导航，只留「和她说」 */
-html[data-pet-chat='1'] [data-testid='app-sidebar'] {
+html[data-pet-chat='1'] [data-testid='app-sidebar'],
+html[data-pet-chat='window'] [data-testid='app-sidebar'] {
   display: none;
+}
+
+/* v6.4 M3：私聊模式没有侧栏，工作区蒙层从最左侧铺满（否则左侧漏出原图） */
+html[data-pet-chat] [data-testid='main-workspace-glass'] {
+  left: 0;
 }
 
 @layer base {
