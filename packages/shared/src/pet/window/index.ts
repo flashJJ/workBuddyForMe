@@ -3,3 +3,5 @@ export * from './voice-outlet';
 export * from './chat-window';
 export * from './chat-window-ipc';
 export * from './chat-broadcast';
+/** v6.5 M0：窗口状态 v2 与窗口级语音门控 */
+export * from './state';
