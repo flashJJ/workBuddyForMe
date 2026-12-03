@@ -1,0 +1,150 @@
+import { expect, test, type Page } from '@playwright/test';
+import { resetE2eData } from './reset';
+import { waitForHydrated } from './utils';
+
+/**
+ * v6.14 M2：五人构图与会话清理 E2E（发布硬验收的自动化部分）。
+ *
+ * 剧本由 /api/testing/pet-journal 注入（WBFM_MOCK_AI=1），3 常驻 + 2 客串：
+ * - 构图：5 个 stage-actor、面板列出客串；
+ * - 会话：__stageDebug.session 记录场景组/骨相/缩放裁决；
+ * - 清理：重播不残留、打断后 claims 为空、退出后 debug 卸载。
+ */
+
+const SCENE_ID = 'show.e2e.quintet';
+
+const QUINTET = {
+  id: SCENE_ID,
+  schemaVersion: 2,
+  triggers: [],
+  priority: 2,
+  cooldownMs: 180_000,
+  interrupt: 'all',
+  cast: ['actor:xuetuan', 'actor:rankaluli', 'actor:feibi', 'guest:neighbor', 'guest:courier'],
+  guests: [
+    {
+      id: 'neighbor',
+      model: 'vrm:builtin:feibi',
+      name: '邻居',
+      entranceAt: 1000,
+      exitAt: 29_000,
+    },
+    {
+      id: 'courier',
+      model: 'vrm:builtin:rankaluli',
+      name: '快递员',
+      entranceAt: 2000,
+      exitAt: 29_000,
+    },
+  ],
+  beats: [
+    { at: 0, cue: { kind: 'look', target: 'camera' } },
+    { at: 0, cue: { kind: 'expression', tag: 'joy', holdMs: 2000 } },
+    { at: 1000, cue: { kind: 'line', pool: 'ambient' } },
+    { at: 2000, cue: { kind: 'scene', scene: 'scene.desk-work', action: 'show' } },
+    { at: 5000, cue: { kind: 'motion', motion: 'motion.clap' } },
+    { at: 6500, cue: { kind: 'scale', to: 1.2, durationMs: 800 } },
+    { at: 8000, cue: { kind: 'line', pool: 'head-tap', actor: 'guest:neighbor' } },
+    { at: 12_000, cue: { kind: 'prop', prop: 'teacup', action: 'attach' } },
+    { at: 14_000, cue: { kind: 'line', pool: 'work-rest', actor: 'guest:courier' } },
+    { at: 18_000, cue: { kind: 'prop', prop: 'teacup', action: 'detach' } },
+    { at: 22_000, cue: { kind: 'line', pool: 'ambient' } },
+    { at: 24_000, cue: { kind: 'scale', to: 1, durationMs: 800 } },
+    { at: 24_000, cue: { kind: 'scene', scene: 'scene.desk-work', action: 'hide' } },
+    { at: 30_000, cue: { kind: 'wait', ms: 2000 } },
+  ],
+};
+
+type SessionSnapshot = {
+  sceneId: string | null;
+  claims: { key: string; payload?: unknown }[];
+  entries: unknown[];
+};
+
+async function openQuintet(page: Page): Promise<void> {
+  await page.goto(`/stage?stage=script&scene=${encodeURIComponent(SCENE_ID)}`);
+  await waitForHydrated(page);
+  await expect(page.getByTestId('stage-root')).toHaveAttribute('data-mode', 'script');
+}
+
+function sessionOf(page: Page): Promise<SessionSnapshot | undefined> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __stageDebug?: { session: SessionSnapshot } }).__stageDebug
+        ?.session,
+  );
+}
+
+test.beforeAll(async ({ request }) => {
+  await resetE2eData(request);
+  await request.put('/api/settings', { data: { hasOnboarded: true } });
+  await request.get('/chat');
+  const seeded = await request.post('/api/testing/pet-journal', {
+    data: { sceneId: SCENE_ID, title: '五人构图', scene: QUINTET },
+  });
+  expect(seeded.ok()).toBe(true);
+});
+
+test.describe.serial('v6.14 M2 五人构图与会话清理', () => {
+  test('五人同台、缩放与场景组裁决可见，重播不残留', async ({ page }) => {
+    test.setTimeout(300_000);
+    await openQuintet(page);
+
+    // 3 常驻 + 2 客串
+    await expect(page.locator('[data-testid^="stage-actor-"]')).toHaveCount(5, {
+      timeout: 180_000,
+    });
+    await expect(page.getByTestId('stage-actor-guest1')).toBeVisible();
+    await expect(page.getByTestId('stage-actor-guest2')).toBeVisible();
+
+    const status = page.getByTestId('stage-script-status');
+    await expect(status).toContainText('第 1/4 句', { timeout: 120_000 });
+    // 等到第 2 句（8s），确保场景组/骨相/缩放都已提交
+    await expect(status).toContainText('第 2/4 句', { timeout: 30_000 });
+
+    await page.getByTestId('stage-session-panel').locator('summary').click();
+    await expect(page.getByTestId('stage-session-panel')).toContainText('邻居');
+    await expect(page.getByTestId('stage-session-panel')).toContainText('快递员');
+
+    const snapshot = await sessionOf(page);
+    expect(snapshot?.sceneId).toBe(SCENE_ID);
+    const keys = (snapshot?.claims ?? []).map((claim) => claim.key);
+    expect(keys).toEqual(expect.arrayContaining(['scene:center', 'body:upperBody', 'scale:center']));
+    const scale = snapshot?.claims.find((claim) => claim.key === 'scale:center');
+    expect(scale?.payload).toMatchObject({ to: 1.2 });
+
+    // 重播：会话先清空再开演，不残留上一轮道具/场景组
+    await page.getByTestId('stage-script-replay').click();
+    await expect(status).toContainText('第 1/4 句', { timeout: 15_000 });
+    const replayKeys = ((await sessionOf(page))?.claims ?? []).map((claim) => claim.key);
+    expect(replayKeys).not.toContain('prop:center');
+  });
+
+  test('打断后 claims 清空，退出后 debug 卸载', async ({ page }) => {
+    test.setTimeout(300_000);
+    await openQuintet(page);
+    await expect(page.getByTestId('stage-script-status')).toContainText('第 3/4 句', {
+      timeout: 180_000,
+    });
+
+    const before = await sessionOf(page);
+    expect((before?.claims ?? []).length).toBeGreaterThan(0);
+
+    // 打断：切回自由舞台，剧本卸载按 interrupt 清理
+    await page.goto('/stage');
+    await waitForHydrated(page);
+    await expect
+      .poll(async () => (await sessionOf(page))?.claims.length ?? -1, { timeout: 30_000 })
+      .toBe(0);
+
+    // 退出：回到聊天页后 __stageDebug 卸载
+    await openQuintet(page);
+    await expect(page.getByTestId('stage-script-status')).toBeVisible();
+    await page.getByRole('button', { name: '退出剧场' }).click();
+    await expect(page).toHaveURL(/\/chat$/, { timeout: 120_000 });
+    const debug = await page.evaluate(
+      () => (window as unknown as { __stageDebug?: unknown }).__stageDebug,
+    );
+    expect(debug).toBeUndefined();
+  });
+});
