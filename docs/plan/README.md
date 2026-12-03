@@ -6,8 +6,8 @@
 
 ## 怎么读
 
-- 当前版本：[v6.12 请得来客串（✅ 核心已发布 v6.12.0）](./v6.12/README.md) → [任务](./v6.12/tasks.md)。本系列：[v6.8 有张桌子](./v6.8/README.md) → [v6.9 串得起来](./v6.9/README.md) → [v6.10 家当齐了](./v6.10/README.md) → [v6.11 演得有大小](./v6.11/README.md) → [v6.12 请得来客串](./v6.12/README.md)；发行说明 [v6.10.0](../roadmap/v6.10.0-release-notes.md) · [v6.11.0](../roadmap/v6.11.0-release-notes.md) · [v6.11.1](../roadmap/v6.11.1-release-notes.md) · [v6.12.0](../roadmap/v6.12.0-release-notes.md)。
-- 下一版本：[v6.13 串得住演出（🚧 M0–M1 已落地）](./v6.13/README.md)；跨版本排查见 [performance](./performance/README.md)。
+- 当前版本：[v6.15 看得懂演出（🚧 M0 已落地）](./v6.15/README.md) → [任务](./v6.15/tasks.md)。本系列：[v6.10 家当齐了](./v6.10/README.md) → [v6.11 演得有大小](./v6.11/README.md) → [v6.12 请得来客串](./v6.12/README.md) → [v6.13 串得住演出](./v6.13/README.md) → [v6.14 收得住尾](./v6.14/README.md)。
+- 上一版：[v6.14 收得住尾（🚧 代码完成 6.14.0 · 真机门禁待签收）](./v6.14/README.md)；跨版本排查见 [performance](./performance/README.md)。
 - 上一版：[v5.9 陪得久（✅ 已发布 v5.9.0）](./v5.9/README.md) → [规格](./v5.9/spec.md) → [契约](./v5.9/contracts.md) → [任务](./v5.9/tasks.md) → [总结](./v5.9/version-summary.md)。
 - 上一版：[v5.7 被看见（已发布 v5.7.0，合并 v5.6）](./v5.7/README.md) → [总结](./v5.7/version-summary.md) → [规格](./v5.7/spec.md) → [契约](./v5.7/contracts.md) → [任务](./v5.7/tasks.md)。
 - 第一次进入：先看 [v5.5 信得过（已发布）](./v5.5/README.md) → [v5.4 记得准（已发布）](./v5.4/README.md) → [v5.3 会记事（已发布）](./v5.3/README.md) → [v5.2 工具宿主沙箱](./v5.2/README.md) → [v5.1 目录边界与回滚](./v5.1/README.md) → [v5.0 可靠与安全](./v5.0/README.md) → [架构设计](../architecture.md) → [开发与测试指南](../development.md)。
@@ -88,6 +88,8 @@
 | [v6.11](./v6.11/) | 演得有大小：表演缩放 cue、舞台布局/桌宠模型缩放、舞台行为解锁（✅ 已发布 v6.11.0 · 补丁 v6.11.1） |
 | [v6.12](./v6.12/) | 请得来客串：临时角色、剧情化进退场、严格 actor 映射（✅ 核心已发布 v6.12.0） |
 | [v6.13](./v6.13/) | 串得住演出：演出会话、内容注册表、fail-closed 与观测（🚧 M0–M1 已落地 · [任务](./v6.13/tasks.md)） |
+| [v6.14](./v6.14/) | 收得住尾：单一写入口、内容体检面板、五人构图 E2E、客串声线（🚧 代码完成 6.14.0 · 真机门禁待签收 · [任务](./v6.14/tasks.md)） |
+| [v6.15](./v6.15/) | 看得懂演出：会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告（🚧 M0 已落地 · [任务](./v6.15/tasks.md)） |
 
 ## 跨版本专题
 

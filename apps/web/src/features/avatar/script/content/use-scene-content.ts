@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { SceneContent } from '@wbfm/core/services';
 import type { Scene } from '@wbfm/shared/schemas';
 import { apiGet } from '@/lib/api/client';
+import { recordSceneContentVersion } from '../../content-version';
 
 const EMPTY: SceneContent = { version: 'none', scenes: [] };
 
@@ -27,10 +28,12 @@ export function useSceneContent(enabled: boolean): {
         if (isSceneContent(value)) {
           setContent(value);
           setProblems([]);
+          recordSceneContentVersion(value.version);
           return;
         }
         setContent(EMPTY);
         setProblems(['content:invalid']);
+        recordSceneContentVersion('invalid');
       })
       .catch(() => {
         // v6.13 M2：场景包加载失败只回退内置，原因可见（v6.14 面板消费）
@@ -38,6 +41,7 @@ export function useSceneContent(enabled: boolean): {
         if (cancelled) return;
         setContent(EMPTY);
         setProblems(['content:unavailable']);
+        recordSceneContentVersion('unavailable');
       });
     return () => {
       cancelled = true;

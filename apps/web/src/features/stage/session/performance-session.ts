@@ -1,12 +1,15 @@
 import {
   applySessionIntent,
   createPerformanceSession,
+  replaySessionSnapshot,
   sessionSnapshot,
   SESSION_PRIORITY,
   type SessionDecision,
   type SessionEntry,
   type SessionIntent,
+  type SessionReplay,
   type SessionSnapshot,
+  type SessionSnapshotDocument,
 } from '@wbfm/shared/schemas';
 import {
   bindSessionWriters,
@@ -24,6 +27,8 @@ import {
  */
 let state = createPerformanceSession(null);
 let cachedSnapshot: SessionSnapshot | null = null;
+/** v6.15 M0：导入快照的只读回放（诊断槽位，不参与写路径） */
+let replay: SessionReplay | null = null;
 const listeners = new Set<() => void>();
 
 function changed(): void {
@@ -72,6 +77,22 @@ export const performanceSession = {
   },
   snapshot() {
     return this.getSnapshot();
+  },
+  /**
+   * v6.15 M0：导入快照 → 只读回放。
+   * 只写诊断槽位，不转成 `SessionIntent`、不调用 writer、不改 claims。
+   */
+  loadReplay(document: SessionSnapshotDocument): SessionReplay {
+    replay = replaySessionSnapshot(document);
+    changed();
+    return replay;
+  },
+  getReplay(): SessionReplay | null {
+    return replay;
+  },
+  clearReplay(): void {
+    replay = null;
+    changed();
   },
   /** v6.13 M4：订阅会话变化（面板 / debug） */
   subscribe(listener: () => void): () => void {
