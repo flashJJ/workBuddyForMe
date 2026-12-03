@@ -4,7 +4,6 @@ import * as React from 'react';
 import type { PetWorkBase } from '@wbfm/shared';
 import type { PetPresenceState } from '@wbfm/shared/pet';
 import { useVoiceSettings } from '@/features/voice';
-import { sceneSetIdForBehavior } from '@/features/avatar';
 import { getPetBridge } from '../../pet-bridge';
 
 export interface PetPresenceOptions {
@@ -16,10 +15,6 @@ export interface PetPresenceOptions {
   isScriptPlaying?: () => boolean;
   /** 播放内置行为；Live2D 无 playBehavior 时静默跳过 */
   playBehavior: (id: string) => void;
-  /** v6.8：行为带场景组时整组显示；不传表示不挂场景 */
-  showScene?: (id: string) => void;
-  /** v6.8：收起当前场景组 */
-  hideScene?: () => void;
 }
 
 function behaviorFor(workState: PetWorkBase, state: PetPresenceState, typing: boolean): string {
@@ -61,17 +56,14 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
   const enabled = settings?.petPresenceEnabled === true;
   const sensitivity = settings?.petPresenceSensitivity ?? 'balanced';
   const typingEnabled = settings?.petTypingEnabled === true;
-  // v6.8：默认开启；设置里显式关闭后不再挂工作态场景
-  const scenePropsEnabled = settings?.petScenePropsEnabled !== false;
   const privacyMode = settings?.petPrivacyMode ?? 'off';
   const privacyOff = privacyMode === 'off';
   const [state, setState] = React.useState<PetPresenceState>('away');
   const [typing, setTyping] = React.useState(false);
   const lastBehaviorRef = React.useRef<string | null>(null);
-  const lastSceneRef = React.useRef<string | null>(null);
   const scriptPlayingRef = React.useRef(options.isScriptPlaying);
   scriptPlayingRef.current = options.isScriptPlaying;
-  const { workState, canPlay, playBehavior, showScene, hideScene } = options;
+  const { workState, canPlay, playBehavior } = options;
 
   React.useEffect(() => {
     if (!bridge) return;
@@ -99,10 +91,6 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
     const scriptPlaying = scriptPlayingRef.current?.() === true;
     if (!enabled || !canPlay || !privacyOff || scriptPlaying) {
       // 剧本/语音/睡眠/勿扰期间不得用 idle 抢占；只有确实由 presence 接管过才回 idle
-      if (lastSceneRef.current) {
-        hideScene?.();
-        lastSceneRef.current = null;
-      }
       if (lastBehaviorRef.current && !scriptPlaying) {
         playBehavior('behavior.idle');
         lastBehaviorRef.current = null;
@@ -110,27 +98,11 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
       return;
     }
     const nextBehavior = behaviorFor(workState, effective, typing);
-    // v6.8：行为切换时先同步场景组，再切行为，避免桌面晚一帧出现
-    const nextScene = scenePropsEnabled ? sceneSetIdForBehavior(nextBehavior) : null;
-    if (lastSceneRef.current && lastSceneRef.current !== nextScene) {
-      hideScene?.();
-      lastSceneRef.current = null;
-    }
-    if (nextScene && lastSceneRef.current !== nextScene) {
-      showScene?.(nextScene);
-      lastSceneRef.current = nextScene;
-    }
+    // v6.9.2：场景组交给道具层按行为绑定（伏案必有桌），presence 只负责行为切换
     if (nextBehavior === lastBehaviorRef.current) return;
     playBehavior(nextBehavior);
     lastBehaviorRef.current = nextBehavior;
-  }, [effective, enabled, canPlay, playBehavior, privacyOff, workState, typing, showScene, hideScene, scenePropsEnabled]);
-
-  React.useEffect(
-    () => () => {
-      if (lastSceneRef.current) hideScene?.();
-    },
-    [hideScene],
-  );
+  }, [effective, enabled, canPlay, playBehavior, privacyOff, workState, typing]);
 
   return { state: effective, typing };
 }

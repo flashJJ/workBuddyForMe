@@ -56,6 +56,8 @@ export interface VrmCanvasProps {
   chibi?: boolean;
   /** v3.0 M4：stage 只用内置待机，避免导入动作在展示面轮播 */
   motionProfile?: 'default' | 'stage';
+  /** v6.9.2：场景道具开关（伏案自动带桌；关闭后只保留动作） */
+  scenePropsEnabled?: boolean;
   /** v3.0 P0：模型屏幕包围盒（桌宠命中轮廓） */
   onModelRect?: (rect: AvatarScreenRect | null) => void;
   onFrame?: (dtMs: number) => void;
@@ -94,6 +96,7 @@ export function VrmCanvas({
   outfit = null,
   chibi = false,
   motionProfile = 'default',
+  scenePropsEnabled = true,
   onModelRect,
   onFrame,
   onReady,
@@ -114,6 +117,7 @@ export function VrmCanvas({
   const lightingRigRef = React.useRef<StageLightingRig | null>(lightingRig);
   const outfitRef = React.useRef<VrmOutfitId | null>(outfit);
   const petModeRef = React.useRef(petSize !== undefined);
+  const scenePropsRef = React.useRef(scenePropsEnabled);
   const chibiRef = React.useRef(chibi);
   const builtinIdleRef = React.useRef(motionProfile === 'stage');
   const controllerRefInternal = React.useRef<VrmController | null>(null);
@@ -158,6 +162,8 @@ export function VrmCanvas({
   React.useEffect(() => { onModelRectRef.current = onModelRect; }, [onModelRect]);
   React.useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
   React.useEffect(() => { onErrorRef.current = onError; }, [onError]);
+  // v6.9.2：场景道具开关（每帧由会话读取，切换后下一帧生效）
+  React.useEffect(() => { scenePropsRef.current = scenePropsEnabled; }, [scenePropsEnabled]);
   // 桌宠大小切换：比例变化不改变容器尺寸，需要主动重 fit 一次
   React.useEffect(() => {
     petSizeRef.current = petSize ?? 'md';
@@ -227,6 +233,7 @@ export function VrmCanvas({
         builtinIdleOnly: builtinIdleRef.current,
         motionContent: motionContentRef.current,
         propRegistry: propRegistryRef.current,
+        scenePropsEnabled: scenePropsRef.current,
       }),
       onController: (controller) => {
         controllerRefInternal.current = controller;

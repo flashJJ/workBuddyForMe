@@ -188,7 +188,7 @@ export class VrmController implements VrmControllerLike {
   setMorphChannels(channels: Record<string, number> | null): void { if (!this.disposed) this.pose.setMorphChannels(channels); }
 
   /** 帧台账：区域 → 写者/优先级/意图（dev 排查越改越乱用） */
-  get frameDebug() { return this.frames.snapshot; }
+  get frameDebug() { return this.frames.snapshot; } /** v6.9.2：当前行为 id（场景道具绑定用） */ get behaviorId(): string | null { return this.pose.behavior.id; }
   attachProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.attach(id) : Promise.resolve(this.props.detach(id)); }
   showProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.show(id) : Promise.resolve(this.props.hide(id)); }
   useProp(id: string): boolean { return !this.disposed && this.props.use(id); } syncStageProps(placements: readonly StagePropPlacement[]): void { if (!this.disposed) this.props.syncStage(placements); } syncStageScene(owner: string, placements: readonly StagePropPlacement[] | null): void { if (!this.disposed) this.props.syncStageScene(owner, placements); }
