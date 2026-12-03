@@ -2,6 +2,16 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.11 演得有大小（表演缩放）
+
+- 契约：shared 新增 `scale` cue（`to` 0.6–1.8、`durationMs` ≤5000、`ease`、`returnOnEnd`、`actor`），归 `body` 独占轨；`cueRequiresV2` 要求 schemaVersion 2，旧剧本零回归；演出谱 body 轨与生成器提示词同步收录。
+- 舞台：`computeActorLayout` 接受布局缩放覆盖，倍率乘进演员盒；CSS 过渡时长/缓动由 cue 决定（缺省 800ms）；放大时优先保头顶、脚可落到画外；滚轮反推基础 scale 时除掉覆盖，避免二次相乘；换场/重播回 1，收场按 `returnOnEnd` 回落。
+- 桌宠：`VrmSquash` 增加表演倍率（0.6–1.3）与 ease-in-out 过渡，squash 叠加其之上；`captureBase` 区分 fit / 非 fit，refit 后重新叠回倍率；`VrmController.setScale` + 适配器 `scale` 执行器，场景结束回落 600ms。
+- 结构：`StageScriptPlayer` 类型拆到 `stage-script-player.ts`；场景/缩放 cue 状态收进 `stage/script/cues/`。
+- 验证：shared 71 项、web 定向 17 项、全量 `pnpm test` web 413 文件 1993 项；`pnpm check` 全绿；脚本舞台 e2e 3/3。
+- 未实施：舞台站姿所有权改造与行为白名单扩容（M3），顺延。
+- 相关：`packages/shared/src/schemas/script/{cues,scene}.ts`、`performance/{compile,score,content/show-cues}.ts`、`stage/stage-layout.ts`、`stage/script/{use-stage-script,stage-script-player}.ts`、`stage/script/cues/use-stage-scale-cues.ts`、`avatar/vrm/overlay/vrm-squash.ts`、`avatar/script/adapters/{vrm-adapter,contracts,controller-target}.ts`。
+
 ## 2026-12-03 v6.10 家当齐了（道具扩容与场景组多实例）
 
 - 资产：新增 13 个程序化道具（mug / bottle / umbrella / fan / notebook / letter / chair / sofa / bookshelf / whiteboard / plant / rug / projector-screen），总量 15 → 28；单件 5.2–54.5 KB，新增约 322 KB，无贴图。
