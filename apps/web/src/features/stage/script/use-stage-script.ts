@@ -9,7 +9,7 @@ import {
   type StageSlotPlacement,
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { ScriptDirector, scenePlacements, type CueLogEntry, type CueSink } from '@/features/avatar';
+import { ScriptDirector, resolveSceneGuests, scenePlacements, type CueLogEntry, type CueSink } from '@/features/avatar';
 import type { StageController } from '../use-stage-controller';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { useTheaterPreload } from '../theater/use-theater-preload';
@@ -50,7 +50,7 @@ export function useStageScript(args: {
 
   // v6.2 M4：衣橱贴图按席位下发（不替换模型），这里只保留镜头/灯光偏好
   // v6.12：客串模型随 cast 一起预载/预热，入场只做隐显不做二次加载
-  const cast = React.useMemo(() => buildScriptCast(scene?.cast, scene?.guests), [scene]);
+  const cast = React.useMemo(() => buildScriptCast(scene?.cast, resolveSceneGuests(scene?.guests).guests), [scene]);
   const readiness = useTheaterReadiness(cast.members, enabled && Boolean(scene));
   useTheaterPreload(cast.members, enabled && Boolean(scene));
 

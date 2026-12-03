@@ -123,8 +123,8 @@ export const SCENE_MAX_GUESTS = 2;
 export interface SceneGuest {
   /** 稳定 id（不含 guest: 前缀） */
   id: string;
-  /** 形象 id（内置/已导入/内容包角色） */
-  model: string;
+  /** 形象 id（内置/已导入/内容包角色）；v6.13 起可省略，由 guests.json 角色卡补全 */
+  model?: string;
   /** 台词气泡显示名；缺省用 id */
   name?: string;
   /** 入场时刻（毫秒，相对场景开始；缺省 0） */
@@ -137,7 +137,8 @@ export interface SceneGuest {
 
 const guestSchema = z.object({
   id: idSchema,
-  model: idSchema,
+  /** v6.13：可省略，由 guests.json 角色卡补全；显式声明时以剧本为准 */
+  model: idSchema.optional(),
   name: z.string().trim().min(1).max(40).optional(),
   entranceAt: z.number().int().min(0).max(BEAT_MAX_MS).optional(),
   exitAt: z.number().int().min(0).max(BEAT_MAX_MS).optional(),

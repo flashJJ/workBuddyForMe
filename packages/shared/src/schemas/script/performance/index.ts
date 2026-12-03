@@ -4,6 +4,7 @@ export * from './content';
 export * from './degrade';
 export * from './props';
 export * from './quality';
+export * from './registry';
 export * from './score';
 export * from './sequence';
 export * from './session';

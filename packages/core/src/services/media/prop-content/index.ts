@@ -3,18 +3,28 @@ import { join } from 'node:path';
 import { getDataDir } from '@wbfm/config';
 import { createCapabilityRepository, type DatabaseInstance } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
-import type { PropPackPayload, PropPackProp } from '@wbfm/shared/schemas';
+import type {
+  GuestCard,
+  PropPackPayload,
+  PropPackProp,
+  SceneSetSpec,
+} from '@wbfm/shared/schemas';
 import {
+  readOptionalGuests,
+  readOptionalSceneSets,
   readPropAsset,
   readPropPackPayload,
 } from '../../../capabilities/effects/prop-pack';
 
 /** v4.3 M3：聚合已启用的 prop-pack，生成会话级道具快照 */
+/** v6.13 M1：同一份快照附带场景组与客串角色卡 */
 
 export interface PropPackSource {
   id: string;
   version: string;
   payload: PropPackPayload;
+  sceneSets?: readonly SceneSetSpec[];
+  guests?: readonly GuestCard[];
 }
 
 export interface PropView extends Omit<PropPackProp, 'file'> {
@@ -26,6 +36,10 @@ export interface PropContent {
   /** 无包为 'none'；有包为 packs:<sha256(sorted id@version)[:12]> */
   version: string;
   props: PropView[];
+  /** v6.13 M1：内容包声明的场景组（已做 schema 校验，跨引用由 web 统一校验器检查） */
+  sceneSets: SceneSetSpec[];
+  /** v6.13 M1：内容包声明的客串角色卡 */
+  guests: GuestCard[];
 }
 
 function assetUrl(packId: string, file: string): string {
@@ -35,15 +49,29 @@ function assetUrl(packId: string, file: string): string {
 
 /** 已启用包按能力行顺序聚合；跨包重复 id fail-closed */
 export function mergePropContent(sources: readonly PropPackSource[]): PropContent {
-  if (sources.length === 0) return { version: 'none', props: [] };
+  if (sources.length === 0) return { version: 'none', props: [], sceneSets: [], guests: [] };
   const props: PropView[] = [];
-  const seen = new Set<string>();
+  const sceneSets: SceneSetSpec[] = [];
+  const guests: GuestCard[] = [];
+  const seenProps = new Set<string>();
+  const seenScenes = new Set<string>();
+  const seenGuests = new Set<string>();
   for (const source of sources) {
     for (const prop of source.payload.props) {
-      if (seen.has(prop.id)) throw ApiError.validation(`道具 id 冲突：${prop.id}`);
-      seen.add(prop.id);
+      if (seenProps.has(prop.id)) throw ApiError.validation(`道具 id 冲突：${prop.id}`);
+      seenProps.add(prop.id);
       const { file, ...rest } = prop;
       props.push({ ...rest, url: assetUrl(source.id, file) });
+    }
+    for (const spec of source.sceneSets ?? []) {
+      if (seenScenes.has(spec.id)) throw ApiError.validation(`场景组 id 冲突：${spec.id}`);
+      seenScenes.add(spec.id);
+      sceneSets.push(spec);
+    }
+    for (const card of source.guests ?? []) {
+      if (seenGuests.has(card.id)) throw ApiError.validation(`客串 id 冲突：${card.id}`);
+      seenGuests.add(card.id);
+      guests.push(card);
     }
   }
   const signature = sources
@@ -51,7 +79,7 @@ export function mergePropContent(sources: readonly PropPackSource[]): PropConten
     .sort()
     .join(',');
   const version = `packs:${createHash('sha256').update(signature).digest('hex').slice(0, 12)}`;
-  return { version, props };
+  return { version, props, sceneSets, guests };
 }
 
 export interface PropContentServiceDeps {
@@ -70,11 +98,16 @@ export function createPropContentService(deps: PropContentServiceDeps) {
       const sources = repo
         .listEnabled()
         .filter((view) => view.manifest?.kind === 'prop-pack')
-        .map((view) => ({
-          id: view.id,
-          version: view.version,
-          payload: readPropPackPayload(join(rootDir, view.id)),
-        }));
+        .map((view) => {
+          const packDir = join(rootDir, view.id);
+          return {
+            id: view.id,
+            version: view.version,
+            payload: readPropPackPayload(packDir),
+            sceneSets: readOptionalSceneSets(packDir)?.sceneSets ?? [],
+            guests: readOptionalGuests(packDir)?.guests ?? [],
+          };
+        });
       return mergePropContent(sources);
     },
 

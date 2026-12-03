@@ -60,7 +60,8 @@ export function buildScriptCast(
       const id = refId.slice('guest:'.length);
       const guest = guestById.get(id);
       const index = guestSchedules.length;
-      if (!guest || index >= 2) continue;
+      // v6.13：模型可由 guests.json 角色卡补全；两处都没有时丢弃
+      if (!guest?.model || index >= 2) continue;
       const slot = guestSlot(index);
       used.add(slot);
       members.push({
