@@ -2,6 +2,13 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.9.2 行为驱动场景（道具反向确认）
+
+- 问题：v6.9.1 的分槽只解决「谁收起谁」；挂载仍是 presence 的边沿触发，控制器重建/HMR/任意清空后行为没变就不重挂，真机复现 `behavior.work-focus` 跑 200s 而 `slots=[]`。
+- 绑定：新增 `BehaviorSceneBinding`（`vrm/props/scene/behavior-scene.ts`），渲染会话每帧按当前行为确认是否需要场景组；行为切走/无映射/开关关闭则收起自己那一槽，换模型自动重建绑定。
+- 收敛：presence 不再挂/收场景，只负责行为切换；adapter 的 `applyBehavior` 自动绑定移除，显式 `scene` cue（owner=script）保留；`petScenePropsEnabled` 经 `VrmCanvas.scenePropsEnabled` 进入会话运行时，每帧读取。
+- 验证：`behavior-scene.test.ts` 4 项 + scene-cues 4 项；`pnpm check` 全绿、`pnpm test` 10/10；真机直接 `playBehaviorNow('behavior.work-focus')` 自动补桌、其他通道清空不影响、`stopBehavior` 自动收起、`moment.desk-work` 仍按 5s 收桌无残留。
+
 ## 2026-12-03 v6.9.1 场景组所有权修复
 
 - 问题：`syncStageProps` 整表替换 + presence 边沿触发，剧本 cue 结束收起空表后「桌子没了、伏案还在」；只 cue 行为不写 scene 的场戏同样无桌。

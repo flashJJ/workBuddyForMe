@@ -406,6 +406,14 @@
 - 修复：新增 `StageSceneSlots` 按占用者分槽（presence / script / directive），合并后一次下发、同 id 先登记者优先；`SceneCueDriver.applyBehavior()` 让行为按 `BEHAVIOR_SCENES` 自动带出场景组，并与显式 scene cue 分开记账。
 - 规则：**「整组显示」的能力必须有所有权/引用计数，不能整表替换**；行为与场景的绑定只放 `BEHAVIOR_SCENES` 一处；新增场景通道时先申请 owner，不要直接写 `syncStageProps`。
 
+## 56. 分槽之后桌子还是丢：挂载是边沿触发，没人负责重挂（v6.9.2）
+
+- 现象：v6.9.1 修完分槽，真机仍复现——`behavior.work-focus` 已 loop 200 多秒，道具层 `slots=[]`，三件家具都不在；切一次行为或重播场戏又能恢复。
+- 根因：分槽只解决「谁收起谁」，没解决「谁知道该挂」。presence 在行为切换那一刻调用一次 `showScene` 并把场景记在 React ref；控制器一旦重建（换模型、HMR、会话重连）或道具被任意清空，ref 仍是「已显示」，行为没变就不会重挂。剧本侧的自动绑定只覆盖剧本入口。
+- 修复：新增 `BehaviorSceneBinding`，渲染会话**每帧**读取当前行为并反向确认「还需不需要道具」：需要就补挂、行为切走就收起、换模型重建绑定；presence 退化为只切行为，adapter 的自动绑定移除，显式 `scene` cue 仍由 script 槽负责。
+- 规则：**行为的必要道具必须由渲染层按当前行为持续确认（level-triggered），不能靠调用方的边沿事件和 ref 记忆**；新增带家具的行为时只登记 `BEHAVIOR_SCENES`，不要在入口处手写 show/hide。
+
+
 
 
 

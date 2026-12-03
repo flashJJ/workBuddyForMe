@@ -49,3 +49,10 @@
 - [x] **T6.3** 行为自带场景组：`SceneCueDriver.applyBehavior()` 按 `BEHAVIOR_SCENES` 自动显示/切换/收起，与显式 scene cue 分开记账。
 - [x] **T6.4** 结构收口：场景组模块迁入 `vrm/props/scene/`，父目录直接文件回到 12 以内。
 - [x] **T6.5** 验证：分槽单测、scene-cues 7 项、`pnpm check` 全绿；真机 presence→script 清空后桌子保留、`moment.work-rest` 自动带桌并在行为切换时收起、`moment.desk-work` 完整出现/收起。
+
+## M7 v6.9.2 行为驱动场景（道具反向确认）
+
+- [x] **T7.1** 新增 `BehaviorSceneBinding`：渲染会话每帧按当前行为确认场景组（level-triggered），行为切走/无映射/开关关闭只收起自己那一槽。
+- [x] **T7.2** `VrmSession` 创建控制器时建立绑定、换模型重建、rAF 内同步；只在桌宠启用（舞台多席锚点留 v6.10）。
+- [x] **T7.3** presence 不再挂/收场景；`petScenePropsEnabled` 经 `VrmCanvas.scenePropsEnabled` 进入会话运行时；adapter 自动绑定移除，显式 scene cue 保留。
+- [x] **T7.4** 验证：`behavior-scene.test.ts` 4 项、scene-cues 4 项；`pnpm check` / `pnpm test` 全绿；真机直接播行为自动补桌、他通道清空不影响、停止行为自动收起、`moment.desk-work` 无残留。
