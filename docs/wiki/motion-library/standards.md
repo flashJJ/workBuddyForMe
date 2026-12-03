@@ -62,6 +62,14 @@
 - **MUST** 新增 L1 姿势时决定是否进入 `PREVIEW_POSES`；需要 seat/root/道具才能站住的姿势不得进入，内部过渡帧也不得进入。
 - **MUST** 判断轨道是否覆盖某个骨骼组时用 `maskIncludes(mask, 'leftArm')`；`isBoneInMask` 只接受单骨骼名，传组名会恒为 false。
 
+### 2.7 道具实例与场景组（v6.10）
+
+- **MUST** 场景道具落点表按**实例键**（`StagePropPlacement.id`）维护，资产 id 只用于查 manifest（`placementPropId()`）；同一资产多件时由 `SceneSetItem.key` 指定实例键。
+- **MUST** 同一 GLB 模板挂多个场景实例时先 `clone(true)` 再写 transform/name，禁止让两件实例共用同一个 `THREE.Object3D`（[pitfalls #57](./pitfalls.md)）。
+- **MUST** 场景组新增/修改后过 `validateSceneSet`（道具已登记且为 stage、实例键唯一、seat 合法）；落点只在 `scene/scene-sets.ts` 维护。
+- **MUST** 舞台 `scene` cue 按 `actorSlot` 下发到对应演员控制器，未登记场景组进降级清单（`scene`），不得静默吞掉。
+- **MUST** 道具契约类型放 `prop-spec.ts`；`prop-manifest.ts` 只做转发，禁止注册表反向从 manifest 导入类型（[pitfalls #58](./pitfalls.md)）。
+
 ## 3. MUST NOT（禁止）
 
 - 禁止用模型专属欧拉补偿常量「治好一个模型、弄坏另一个」；
@@ -106,8 +114,12 @@
 | 动作采样 | `apps/web/src/features/avatar/animation/adapters/vrm.ts` |
 | 行为组合 | `apps/web/src/features/avatar/animation/{composer.ts,adapters/vrm-compose.ts}` |
 | 组合约束 | `apps/web/src/features/avatar/animation/constraints/index.ts` |
-| 场景组与落点 | `apps/web/src/features/avatar/vrm/props/scene-sets.ts` |
+| 道具契约类型 | `apps/web/src/features/avatar/vrm/props/prop-spec.ts` |
+| 道具注册数据 | `apps/web/src/features/avatar/vrm/props/prop-registry{,-stage}.ts` |
+| 道具加载与落点 | `apps/web/src/features/avatar/vrm/props/{prop-asset,vrm-prop-layer}.ts` |
+| 场景组与落点 | `apps/web/src/features/avatar/vrm/props/scene/scene-sets.ts` |
 | 剧本场景 cue 执行 | `apps/web/src/features/avatar/script/adapters/scene-cues.ts` |
+| 舞台 scene cue 状态 | `apps/web/src/features/stage/script/use-stage-scene-cues.ts` |
 | 避坑记录 | `docs/wiki/motion-library/pitfalls.md` |
 
 场景组约定：整组进场的落点只在 `scene-sets.ts` 维护，presence / 剧本 cue / 舞台三个入口都读 `scenePlacements()`，不允许在各自模块里重写坐标；新增场景组必须过 `validateSceneSet` 并补一条行为映射或剧本用例。

@@ -413,6 +413,21 @@
 - 修复：新增 `BehaviorSceneBinding`，渲染会话**每帧**读取当前行为并反向确认「还需不需要道具」：需要就补挂、行为切走就收起、换模型重建绑定；presence 退化为只切行为，adapter 的自动绑定移除，显式 `scene` cue 仍由 script 槽负责。
 - 规则：**行为的必要道具必须由渲染层按当前行为持续确认（level-triggered），不能靠调用方的边沿事件和 ref 记忆**；新增带家具的行为时只登记 `BEHAVIOR_SCENES`，不要在入口处手写 show/hide。
 
+## 57. 同一资产放两件，第二件把第一件抢走（v6.10）
+
+- 现象：会议室场景组里两把椅子只出现一把；`syncStage` 的 ids 里两件都在，但场景根节点只有一个 `wbfm-prop-chair-*`，位置/名字被后挂的实例覆盖。
+- 根因：GLB 对象池按**资产 id** 缓存了 `THREE.Object3D` 实例；多实例挂载时两次 `mountPlanned` 拿到的是同一个对象，第二次 `applyStagePlacement` 只是改了它的坐标和名字。
+- 修复：对象池只当**模板**用，每个场景落点挂载时 `template.clone(true)` 克隆一份再落点；held 通道仍直接使用模板（同一手持资产只允许一件）。
+- 规则：**实例键负责「挂了几件」，资产 id 只负责「加载哪个 GLB」；凡是可能多实例的挂载点，必须先克隆再写 transform/name**。新增多实例场景组时补一条 `syncStage` 两实例的单测。
+
+## 58. 拆分注册表后出现类型环（v6.10）
+
+- 现象：`check:cycles` 报 3 节点未登记环 `prop-manifest → prop-registry → prop-registry-stage`，`pnpm check` 失败。
+- 根因：为压行数把数据拆到 `prop-registry*.ts` 后，manifest 用 `export { PROPS } from './prop-registry'` 转发运行时数据，而注册表又 `import type { PropSpec } from './prop-manifest'`。**类型导入同样计入依赖边**，形成 manifest ↔ registry 的反向依赖。
+- 修复：契约类型上移到 `prop-spec.ts`（只依赖 shared schema 与 `prop-animation`），manifest 只做类型与数据转发，注册表从 `prop-spec` 取类型。
+- 规则：**barrel 文件不得既转发下游运行时值、又被下游反 import 类型**；拆分时先把共享契约放到更底层模块，再建注册表。
+
+
 
 
 

@@ -10,7 +10,7 @@ import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { STAGE_SAFE_BEHAVIORS, STAGE_SAFE_MOTIONS } from '../theater/stage-motion-adapter';
 
 /** 被舞台拒绝的 cue 类型（降级清单按它分组） */
-export type DegradedCueKind = 'motion' | 'behavior' | 'pose';
+export type DegradedCueKind = 'motion' | 'behavior' | 'pose' | 'scene';
 
 export interface StageDegradedCue {
   kind: DegradedCueKind;
@@ -18,6 +18,19 @@ export interface StageDegradedCue {
   id: string;
   /** 同一 id 在整场出现次数（去重后展示） */
   count: number;
+}
+
+/** v6.6：统计场景台词条数（含 branch 递归），用于播放进度 */
+export function countSceneLines(cues: readonly Cue[]): number {
+  let total = 0;
+  for (const cue of cues) {
+    if (cue.kind === 'line' || cue.kind === 'speak') total += 1;
+    if (cue.kind === 'branch') {
+      total += countSceneLines(cue.then);
+      total += countSceneLines(cue.else ?? []);
+    }
+  }
+  return total;
 }
 
 /** M5 演出动作：上半身为主，需真机验收后再收紧/放宽 */

@@ -1,10 +1,14 @@
 import type { HandShapeName } from '../hands';
 import {
+  BOTTLE_HOLD_RIGHT,
   CUP_SUPPORT_RIGHT,
+  FAN_HOLD_RIGHT,
   MIC_HOLD_RIGHT,
+  PAPER_HOLD_RIGHT,
   PHONE_HOLD_RIGHT,
   PROP_HOLD_RIGHT,
   STEM_GRIP_RIGHT,
+  UMBRELLA_HOLD_RIGHT,
   mirrorIntent,
   type ArmIntent,
 } from './intents';
@@ -64,6 +68,34 @@ export const PROP_GRIPS = {
     hand: 'right',
     ...mirrored(PROP_HOLD_RIGHT),
     handShape: 'cup-hold',
+  },
+  /** v6.10 水瓶：掌心朝内握住瓶身中段 */
+  bottle: {
+    poseId: 'pose.hold-bottle',
+    hand: 'right',
+    ...mirrored(BOTTLE_HOLD_RIGHT),
+    handShape: 'cup-hold',
+  },
+  /** v6.10 收起的伞：拳握伞杆 */
+  umbrella: {
+    poseId: 'pose.hold-umbrella',
+    hand: 'right',
+    ...mirrored(UMBRELLA_HOLD_RIGHT),
+    handShape: 'stem-grip',
+  },
+  /** v6.10 折扇：拳握扇根，扇面朝前 */
+  fan: {
+    poseId: 'pose.hold-fan',
+    hand: 'right',
+    ...mirrored(FAN_HOLD_RIGHT),
+    handShape: 'stem-grip',
+  },
+  /** v6.10 信件：拇指与食指捏纸边 */
+  paper: {
+    poseId: 'pose.hold-paper',
+    hand: 'right',
+    ...mirrored(PAPER_HOLD_RIGHT),
+    handShape: 'pinch',
   },
 } satisfies Readonly<Record<string, PropGripSpec>>;
 

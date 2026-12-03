@@ -2,6 +2,17 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.10 家当齐了（道具扩容与场景组多实例）
+
+- 资产：新增 13 个程序化道具（mug / bottle / umbrella / fan / notebook / letter / chair / sofa / bookshelf / whiteboard / plant / rug / projector-screen），总量 15 → 28；单件 5.2–54.5 KB，新增约 322 KB，无贴图。
+- 注册表：`prop-manifest.ts` 只留契约转发，数据拆到 `prop-registry.ts`（手持）与 `prop-registry-stage.ts`（场景）；契约类型上移 `prop-spec.ts`，避免 manifest ↔ registry 的类型环（见 pitfalls #58）。
+- 实例键：`SceneSetItem` 增 `key/seat`，`StagePropPlacement` 增 `prop`；`VrmPropLayer` 落点表按实例键维护、资产按 prop 查表，同一资产可放多件（会议室两把椅子）。
+- 场景组：1 → 4 套（desk-work / study-room / living-room / meeting-room），每套 pet + stage 双预设；`validateSceneSet` 增加 key 唯一与 seat 合法校验。
+- 舞台：剧本 `scene` cue 按 `actorSlot` 下发到该演员控制器 `syncStageScene('script', placements|null)`；未登记场景组进降级清单（`DegradedCueKind` 增加 `scene`）；收场/换场清空各席。
+- 持物：新增 `bottle / umbrella / fan / paper` 四个 grip 与 `pose.hold-*` 执行器；新手型 `pinch` 并补左右手 pose（`pose.hand-left/right-pinch`），避免 grip 引用了不存在的手型。
+- 验证：`scene-sets` / `prop-instances` / `prop-manifest` / motion semantics 等定向 35 文件 177 项通过；全量 `pnpm test` web 411 文件 1983 项通过；`pnpm check` 全绿。
+- 相关：`scripts/avatar/generate-props.mjs`、`vrm/props/{prop-registry,prop-registry-stage,prop-spec,vrm-prop-layer}.ts`、`vrm/props/scene/scene-sets.ts`、`stage/script/{use-stage-script,use-stage-scene-cues,script-motion,script-prop}.ts`、`stage/props/use-actor-scene-cue.ts`、`packages/motion/src/poses/{hands.ts,semantics/grips.ts,semantics/intents.ts}`。
+
 ## 2026-12-03 v6.9.2 行为驱动场景（道具反向确认）
 
 - 问题：v6.9.1 的分槽只解决「谁收起谁」；挂载仍是 presence 的边沿触发，控制器重建/HMR/任意清空后行为没变就不重挂，真机复现 `behavior.work-focus` 跑 200s 而 `slots=[]`。

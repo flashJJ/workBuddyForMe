@@ -36,7 +36,12 @@ export interface PropHold {
 
 /** v6.2 M3：舞台坐标系的共享道具落点（米制） */
 export interface StagePropPlacement {
+  /** v6.10：实例键（同一道具可放多件；缺省=资产 id） */
   id: string;
+  /** v6.10：资产 id（缺省=id，兼容旧调用） */
+  prop?: string;
+  /** v6.10：舞台预设下按某个演员席位锚定 */
+  seat?: 'left' | 'center' | 'right';
   x: number;
   y: number;
   z: number;
@@ -44,7 +49,12 @@ export interface StagePropPlacement {
   scale: number;
 }
 
-/** 应用落点（缺省落点取 manifest 自身的场景坐标） */
+/** 落点对应的资产 id（旧数据没有 prop 字段） */
+export function placementPropId(placement: StagePropPlacement): string {
+  return placement.prop ?? placement.id;
+}
+
+/** 应用落点（缺省落点取 manifest 自身的场景坐标）；对象名用实例键 */
 export function applyStagePlacement(
   object: THREE.Object3D,
   id: string,
@@ -62,5 +72,5 @@ export function applyStagePlacement(
   object.position.set(point.x, point.y, point.z);
   object.rotation.set(0, point.rotationY, 0);
   object.scale.setScalar(point.scale);
-  object.name = `wbfm-prop-${id}`;
+  object.name = `wbfm-prop-${placement?.id ?? id}`;
 }
