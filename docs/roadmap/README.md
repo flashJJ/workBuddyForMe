@@ -24,10 +24,10 @@
 
 ## 当前状态
 
-- 最新发布：v6.6.0「姿态归位与持物组件化」（2026-12-03，tag `v6.6.0` 本地创建、未推送；发行说明见 [v6.6.0](./v6.6.0-release-notes.md)；Gitea / 工蜂推送待确认）。
-- 当前版本：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；状态为**已发布**，方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
-- 下一版本：v6.7「有据可依」——参考驱动的动作库补全（已排期，方案见 [docs/plan/v6.7](../plan/v6.7/README.md)）；后续 v6.8「有张桌子」场景组与课桌、v6.9「串得起来」上下游联动与验收。
-- 上一版：v6.4「她能单独住一间」——私聊独立窗、多出口语音仲裁、跨窗同步、场戏执行与字幕播放对齐；发行说明见 [v6.4.0](./v6.4.0-release-notes.md)，方案见 [docs/plan/v6.4](../plan/v6.4/README.md)。
+- 最新发布：v6.9.0「动作底座三连」（2026-12-03，tag `v6.9.0` 本地创建、未推送；一次收口 v6.7–v6.9，发行说明见 [v6.9.0](./v6.9.0-release-notes.md)）；此前 v6.6.0「姿态归位与持物组件化」见 [v6.6.0](./v6.6.0-release-notes.md)。
+- 当前版本：v6.9「串得起来」——桌边动作组、场景组与课桌、剧本/舞台/presence 共用同一套动作底座；状态为**已发布**，方案见 [docs/plan/v6.9](../plan/v6.9/README.md)。
+- 下一版本：v6.10（待排）——舞台多席场景组按席锚点、坐姿工作正式化（椅子 + seat + 坐姿动作组）。
+- 上一版：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
 - 上一版：v5.13.0「情绪与关系归她所有」——情绪、关系等级与共同里程碑归属改为每个形象一份；发行说明见 [v5.13.0](./v5.13.0-release-notes.md)。
@@ -153,11 +153,18 @@
 | v6.4 | 她能单独住一间：私聊独立窗、多出口语音仲裁、跨窗同步、场戏执行与字幕播放对齐 | ✅ 已发布 v6.4.0 | 2026-12-03 | [方案](../plan/v6.4/README.md) · [契约](../plan/v6.4/contracts.md) · [验收](../plan/v6.4/M5/spec.md) | [v6.4.0](./v6.4.0-release-notes.md) | [blog/v6.4](../../blog/v6.4/) 4 篇 | `v6.4.0` |
 | v6.5 | 她能住下来：私聊窗 ASR、窗口驻留、轻打扰与体验收口 | ✅ 已发布 v6.5.0 | 2026-12-03 | [方案](../plan/v6.5/README.md) · [契约](../plan/v6.5/contracts.md) · [验收](../plan/v6.5/M5/spec.md) | [v6.5.0](./v6.5.0-release-notes.md) | [blog/v6.5](../../blog/v6.5/) 4 篇 | `v6.5.0` |
 | v6.6 | 姿态归位与持物组件化：坐标系归一、持物 grip、姿势巡检与手臂语义收归 motion | ✅ 已发布 v6.6.0 | 2026-12-03 | [方案](../plan/v6.6/README.md) · [规格](../plan/v6.6/spec.md) · [任务](../plan/v6.6/tasks.md) · [巡检](../plan/v6.6/pose-audit.md) | [v6.6.0](./v6.6.0-release-notes.md) | — | `v6.6.0`（本地） |
-| v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | ✅ 开发完成（待发布） | — | [方案](../plan/v6.7/README.md) · [任务](../plan/v6.7/tasks.md) · [参考来源](../plan/v6.7/reference-sources.md) | — | — | — |
-| v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 开发完成（待联合验收） | — | [方案](../plan/v6.8/README.md) · [任务](../plan/v6.8/tasks.md) | — | — | — |
-| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 📋 已排期 | — | [方案](../plan/v6.9/README.md) | — | — | — |
+| v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.7/README.md) · [任务](../plan/v6.7/tasks.md) · [参考来源](../plan/v6.7/reference-sources.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
+| v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.8/README.md) · [任务](../plan/v6.8/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
+| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
 
 ## 已发布记录（按版本倒序）
+
+### v6.9 动作底座三连（有据可依 → 有张桌子 → 串得起来）
+
+- 交付：桌边 12 姿势（8 可预览 + 4 内部帧）、5 条桌边动作（含 26s `work-cycle`）与 `PREVIEW_POSES` 白名单；`scene.desk-work` 场景组 + 课桌/笔记本/纸张资产（131.2 KB），presence 随 `behavior.work-focus` 整组挂载/收起并有 `petScenePropsEnabled` 降级开关；剧本新增 `scene` cue、`SceneCueDriver` 引用计数、生成器提示词与内置场戏 `moment.desk-work`。
+- 变更：无数据库迁移（schema 67）、备份 schema 10 不变；新增设置项 `petScenePropsEnabled`（默认开）；新增 `sceneSetIdForBehavior` / `scenePlacements` 与 `PREVIEW_POSES` 导出；修复行为 Composer 的 mask 组判断（T-pose）与剧本控制器包装层漏转发 `syncStageProps`。
+- 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 408 文件 1974 项、motion 11 项、shared 89 文件）；真机 `moment.desk-work` 场景期三件齐、结束清空；场景组挂载/收起长跑 60 轮无残留。
+- 链接：[v6.7 方案](../plan/v6.7/README.md) · [v6.8 方案](../plan/v6.8/README.md) · [v6.9 方案](../plan/v6.9/README.md) · [发行说明](./v6.9.0-release-notes.md)
 
 ### v6.6 姿态归位与持物组件化
 
