@@ -35,13 +35,30 @@ describe('v6.0 M5：剧本 cue → 舞台动作', () => {
     expect(unknown).toMatchObject({ degraded: 'motion.side-stretch-x', degradedKind: 'motion' });
   });
 
-  it('行为仅放行鞠躬；pose 没有舞台对应，降级但不抛错', () => {
-    expect(resolveScriptMotion(cue({ kind: 'behavior', behavior: 'behavior.bow' })).cue).toMatchObject({
-      kind: 'behavior',
-      id: 'behavior.bow',
-    });
+  it('v6.11 行为白名单扩容；状态类行为仍降级，pose 无舞台对应', () => {
+    for (const behavior of [
+      'behavior.bow',
+      'behavior.hands-on-hips',
+      'behavior.chin-rest',
+      'behavior.hug',
+      'behavior.yawn',
+      'behavior.eat-rice',
+      'behavior.work-focus',
+      'behavior.wake',
+      'behavior.scold-fat',
+      'behavior.head-pat',
+    ]) {
+      expect(resolveScriptMotion(cue({ kind: 'behavior', behavior }))).toMatchObject({
+        cue: { kind: 'behavior', id: behavior },
+        degraded: null,
+      });
+    }
     expect(resolveScriptMotion(cue({ kind: 'behavior', behavior: 'behavior.sleep' }))).toMatchObject({
       degraded: 'behavior.sleep',
+      degradedKind: 'behavior',
+    });
+    expect(resolveScriptMotion(cue({ kind: 'behavior', behavior: 'behavior.lifted' }))).toMatchObject({
+      degraded: 'behavior.lifted',
       degradedKind: 'behavior',
     });
     expect(resolveScriptMotion(cue({ kind: 'pose', preset: 'pose.wave' }))).toMatchObject({
