@@ -117,6 +117,13 @@ export function clampActorScale(scale: number): number {
   return Math.min(1.6, Math.max(0.6, Number(scale.toFixed(3))));
 }
 
+/** 从布局反推槽位自身 scale（去掉聚焦系数），滚轮步进基于它 */
+export function slotScaleFromLayout(layout: ActorLayout): number {
+  const boost = layout.focused ? 1.12 : 1;
+  const derived = layout.heightVh / (82 * boost);
+  return Number.isFinite(derived) && derived > 0 ? derived : 1;
+}
+
 /** Ctrl+滚轮画面缩放夹紧 */
 export function clampSceneZoom(zoom: number): number {
   return Math.min(1.3, Math.max(0.7, Number(zoom.toFixed(3))));

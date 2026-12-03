@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
-import { applyPropAnimation, ensurePourStream } from './prop-animation-apply';
-import type { PropAnimationId } from './prop-animation';
+import { applyPropAnimation, ensurePourStream, type PropAnimationId } from './prop-animation';
 import { PROPS, type PropRegistry, type PropSpec } from './prop-manifest';
 import {
   GltfPropLoader,
   applyStagePlacement,
   disposeObject,
+  placementPropId,
   type PropAssetLoader,
   type PropHold,
   type StagePropPlacement,
@@ -18,13 +18,11 @@ export type { PropAssetLoader, PropHold, StagePropPlacement } from './prop-asset
 
 /**
  * 道具层（S2 手持 / S4 场景）：
- * - hand 挂 raw hand 骨，随角色动作；v6.2 M3 支持左手/双手（both 主挂右手）
- * - stage 挂渲染场景根节点，不跟随拎起/呼吸；
+ * - hand 挂 raw hand 骨并随角色动作；stage 挂渲染场景根节点，不跟随拎起/呼吸；
  * - GLB 只加载一次并留在池里，attach/detach/show/hide 只改变父节点；
- * - v6.2 M3：`syncStage` 按舞台共享计划增删/移动场景道具（放杯、收桌）。
+ * - v6.10：场景道具按实例键维护，同一资产可放多件（两把椅子）。
  *
- * 不参与动效库的骨骼合成；持物手型由 `VrmPoseLayer.applyPropHold` 应用，
- * 帧台账以 `prop:hold` 记录持物手区域。
+ * 不参与动效库的骨骼合成；持物手型由 `VrmPoseLayer.applyPropHold` 应用。
  */
 
 interface AttachedProp {
@@ -37,12 +35,6 @@ interface AttachedProp {
   animationActive: boolean;
   elapsedMs: number;
   baseQuaternion: THREE.Quaternion;
-}
-
-export interface PropDebugSnapshot {
-  ids: string[];
-  pending: string[];
-  hold: PropHold | null;
 }
 
 export class VrmPropLayer {
@@ -81,7 +73,7 @@ export class VrmPropLayer {
     return null;
   }
 
-  get debug(): PropDebugSnapshot {
+  get debug(): { ids: string[]; pending: string[]; hold: PropHold | null } {
     const pending = [...new Set([...this.requested.keys(), ...this.stageRequested])].filter(
       (id) => !this.attached.has(id),
     );
@@ -163,21 +155,20 @@ export class VrmPropLayer {
     }
   }
 
-  /** v6.2 M3：按舞台共享计划同步场景道具；增删与落点更新都幂等，正被手拿着的同 id 不抢卸。 */
+  /** v6.2 M3 / v6.10：按舞台共享计划同步场景道具；落点表按实例键，资产按 prop 查表。 */
   syncStage(placements: readonly StagePropPlacement[]): void {
     if (this.disposed) return;
     const next = new Set(placements.map((item) => item.id));
-    for (const id of [...this.stagePlaced.keys()]) {
-      if (next.has(id)) continue;
-      this.stagePlaced.delete(id);
-      this.stageRequested.delete(id);
-      if (this.requested.has(id) || this.attached.get(id)?.hold) continue;
-      this.release(id);
+    for (const key of [...this.stagePlaced.keys()]) {
+      if (next.has(key)) continue;
+      this.stagePlaced.delete(key);
+      this.stageRequested.delete(key);
+      if (!this.requested.has(key) && !this.attached.get(key)?.hold) this.release(key);
     }
     for (const placement of placements) {
       this.stagePlaced.set(placement.id, placement);
       const prop = this.attached.get(placement.id);
-      const spec = this.getProps()[placement.id];
+      const spec = this.getProps()[placementPropId(placement)];
       // 手正拿着同 id 时不挪动（计划与手持通道交接的短暂窗口）
       if (prop && spec && !prop.hold) applyStagePlacement(prop.object, placement.id, spec, placement);
       else if (!prop) void this.mountPlanned(placement);
@@ -196,10 +187,15 @@ export class VrmPropLayer {
 
   /** v6.3：hide 同时取消加载中的手持请求与持物手型，避免收场后道具「复活」 */
   hide(id: string): boolean {
-    const cancelled = this.stageRequested.delete(id);
-    const cancelledHand = this.requested.delete(id);
-    this.stagePlaced.delete(id);
-    return this.release(id) || cancelled || cancelledHand;
+    let cancelled = this.stageRequested.delete(id) || this.requested.delete(id);
+    // v6.10：剧本按资产 id 收起时，连带清掉该道具的所有实例（如两把椅子）
+    for (const [key, placement] of [...this.stagePlaced]) {
+      if (key !== id && placementPropId(placement) !== id) continue;
+      this.stagePlaced.delete(key);
+      this.stageRequested.delete(key);
+      cancelled = this.release(key) || cancelled;
+    }
+    return this.release(id) || cancelled;
   }
 
   /** v6.0 M3：使用一次——重置并启动道具动画；未挂载/无动画返回 false */
@@ -235,13 +231,16 @@ export class VrmPropLayer {
 
   /** v6.2 M3：共享落点件的异步挂载（加载期间计划可变，以最新落点为准） */
   private async mountPlanned(placement: StagePropPlacement): Promise<void> {
-    const spec = this.getProps()[placement.id];
+    const propId = placementPropId(placement);
+    const spec = this.getProps()[propId];
     if (!spec) return;
     this.stageRequested.add(placement.id);
     try {
-      const object = await this.load(placement.id, spec);
+      const template = await this.load(propId, spec);
       const latest = this.stagePlaced.get(placement.id);
       if (this.disposed || !latest || this.attached.has(placement.id)) return;
+      // v6.10：同一资产可挂多实例——缓存对象只作模板，每个落点克隆一份
+      const object = template.clone(true);
       applyStagePlacement(object, placement.id, spec, latest);
       // 静物不继续倒水：清掉手持阶段可能留下的水柱
       const stream = object.getObjectByName('wbfm-pour-stream');

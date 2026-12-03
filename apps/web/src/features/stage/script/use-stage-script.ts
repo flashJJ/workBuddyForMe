@@ -3,7 +3,6 @@
 import * as React from 'react';
 import {
   pickPetLine,
-  type Cue,
   type Scene,
   type StageLightingPreset,
   type StagePreferences,
@@ -11,16 +10,22 @@ import {
   type StageSlotPlacement,
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { ScriptDirector, type CueLogEntry, type CueSink } from '@/features/avatar';
+import { ScriptDirector, scenePlacements, type CueLogEntry, type CueSink } from '@/features/avatar';
 import type { StageController } from '../use-stage-controller';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { useTheaterPreload } from '../theater/use-theater-preload';
 import { useTheaterReadiness } from '../theater/use-theater-readiness';
 import { actorSlot, buildScriptCast, type ScriptCast } from './script-cast';
 import { initialStagePositions, resolveMovePosition } from './script-position';
-import { mergeDegradedCue, resolveScriptMotion, type StageDegradedCue } from './script-motion';
+import {
+  countSceneLines,
+  mergeDegradedCue,
+  resolveScriptMotion,
+  type StageDegradedCue,
+} from './script-motion';
 import { useScriptProps, type StagePropPlanItem } from '../props';
-import type { StagePropCue } from './script-prop';
+import type { StagePropCue, StageSceneCue } from './script-prop';
+import { useStageSceneCues } from './use-stage-scene-cues';
 import type { ScriptSoundCue } from './script-bgm';
 import { useStageDirector, type StageDirectorState } from './director';
 
@@ -35,6 +40,8 @@ export interface StageScriptPlayer {
   /** v6.1 L1：每个槽最近一次道具指令（仅 VRM 执行） */
   propCues: Partial<Record<StageSlot, StagePropCue>>;
   propKeys: Partial<Record<StageSlot, number>>;
+  /** v6.10：每个槽最近一次场景组指令（scene cue；null = 收起） */
+  sceneCues: Partial<Record<StageSlot, StageSceneCue>>;
   /** v6.2 M3：舞台共享道具（桌/落点件单实例渲染） */
   stageProps: readonly StagePropPlanItem[];
   /** v6.1 L5：剧本 BGM 事件（sound cue） */
@@ -60,18 +67,6 @@ export interface StageScriptPlayer {
 
 function emptyCues<T>(): Partial<Record<StageSlot, T>> {
   return {};
-}
-
-function countLines(cues: readonly Cue[]): number {
-  let total = 0;
-  for (const cue of cues) {
-    if (cue.kind === 'line' || cue.kind === 'speak') total += 1;
-    if (cue.kind === 'branch') {
-      total += countLines(cue.then);
-      total += countLines(cue.else ?? []);
-    }
-  }
-  return total;
 }
 
 export function useStageScript(args: {
@@ -114,6 +109,7 @@ export function useStageScript(args: {
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({});
   const [propLabel, setPropLabel] = React.useState<string | null>(null);
+  const sceneCues = useStageSceneCues();
   const [playing, setPlaying] = React.useState(true);
   const [ended, setEnded] = React.useState(false);
   const [degradedCues, setDegradedCues] = React.useState<readonly StageDegradedCue[]>([]);
@@ -121,10 +117,7 @@ export function useStageScript(args: {
   const lineSeqRef = React.useRef(0);
   const soundSeqRef = React.useRef(0);
   const applyCameraCue = director.applyCameraCue;
-  const total = React.useMemo(
-    () => (scene ? countLines(scene.beats.map((beat) => beat.cue)) : 0),
-    [scene],
-  );
+  const total = React.useMemo(() => (scene ? countSceneLines(scene.beats.map((beat) => beat.cue)) : 0), [scene]);
 
   // 换场/重播：清状态并把 cast 交给舞台
   React.useEffect(() => {
@@ -133,6 +126,7 @@ export function useStageScript(args: {
     setCurrent(null);
     setMotionCues(emptyCues());
     setMotionKeys(emptyCues());
+    sceneCues.clear();
     clearProps();
     setSoundCue(null);
     setPositions(initialStagePositions(scene, cast));
@@ -144,13 +138,14 @@ export function useStageScript(args: {
     lineSeqRef.current = 0;
     soundSeqRef.current = 0;
     controllerRef.current.applyDirection({ t: 'cast', members: cast.members });
-  }, [enabled, scene, cast, runId, clearProps]);
+  }, [enabled, scene, cast, runId, clearProps, sceneCues.clear]);
 
   // 收场/收起舞台：剧本被外部卸载时也要把道具收回（end 回调之外的兜底）
   React.useEffect(() => {
     if (enabled && scene) return;
     clearProps();
-  }, [enabled, scene, clearProps]);
+    sceneCues.clear();
+  }, [enabled, scene, clearProps, sceneCues.clear]);
 
   // 模型就绪后开演；单时钟推进 Director，暂停时 dt 归零
   React.useEffect(() => {
@@ -163,24 +158,20 @@ export function useStageScript(args: {
         const controller = controllerRef.current;
         const cue = entry.cue;
         const slot = actorSlot(cast, (cue as { actor?: string }).actor);
-        if (cue.kind === 'line') {
-          const text = tRef.current(pickPetLine(cue.pool));
+        const say = (text: string) => {
           controller.applyDirection({ t: 'focus', slot });
           controller.applyDirection({ t: 'speech', slot, text, seq: lineSeqRef.current });
           lineSeqRef.current += 1;
           setIndex(lineSeqRef.current);
           setCurrent({ slot, text });
+        };
+        if (cue.kind === 'line') {
+          say(tRef.current(pickPetLine(cue.pool)));
           return;
         }
         if (cue.kind === 'speak') {
-          const text =
-            cue.text?.trim() || (cue.pool ? tRef.current(pickPetLine(cue.pool)) : '');
-          if (!text) return;
-          controller.applyDirection({ t: 'focus', slot });
-          controller.applyDirection({ t: 'speech', slot, text, seq: lineSeqRef.current });
-          lineSeqRef.current += 1;
-          setIndex(lineSeqRef.current);
-          setCurrent({ slot, text });
+          const text = cue.text?.trim() || (cue.pool ? tRef.current(pickPetLine(cue.pool)) : '');
+          if (text) say(text);
           return;
         }
         if (cue.kind === 'expression') {
@@ -224,11 +215,22 @@ export function useStageScript(args: {
           // v6.2 M3：座位手持 cue + 舞台共享计划一起推进
           applyPropCue(cue, cast);
         }
+        if (cue.kind === 'scene') {
+          // v6.10：场景组按 actor 下发到对应席位；未登记场景组进降级清单
+          const slot = actorSlot(cast, cue.actor);
+          if (!scenePlacements(cue.scene, 'stage')) {
+            setDegradedCues((prev) => mergeDegradedCue(prev, 'scene', cue.scene));
+            return;
+          }
+          if (cue.action === 'show') sceneCues.show(slot, cue.scene);
+          else sceneCues.hide(slot);
+        }
       },
       end() {
         setEnded(true);
         // v6.3：收场把道具收回，避免下一场/下一轮重播时残留
         clearProps();
+        sceneCues.clear();
       },
     };
     const scriptDirector = new ScriptDirector({ scenes: [scene], sink, seed: 7, allowSound: true });
@@ -257,7 +259,7 @@ export function useStageScript(args: {
       cancelAnimationFrame(raf);
       scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue, clearProps]);
+  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue, clearProps, sceneCues.clear, sceneCues.show, sceneCues.hide]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {
@@ -277,6 +279,7 @@ export function useStageScript(args: {
     motionKeys,
     propCues: props.cues,
     propKeys: props.keys,
+    sceneCues: sceneCues.cues,
     stageProps: props.stage,
     soundCue,
     positions,

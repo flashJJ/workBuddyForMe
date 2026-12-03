@@ -7,18 +7,31 @@ describe('道具 manifest（S2/S4）', () => {
       'teacup',
       'bowl',
       'book',
-      'table',
       'phone',
       'flower',
       'pen',
       'guitar',
       'microphone',
+      'mug',
+      'bottle',
+      'umbrella',
+      'fan',
+      'notebook',
+      'letter',
+      'table',
       'cushion',
       'lamp',
       'stool',
       'desk',
       'laptop',
       'papers',
+      'chair',
+      'sofa',
+      'bookshelf',
+      'whiteboard',
+      'plant',
+      'rug',
+      'projector-screen',
     ]);
     expect(PROPS.teacup?.animation).toBe('pour');
     expect(PROPS.book?.animation).toBe('flip');
@@ -77,5 +90,17 @@ describe('道具 manifest（S2/S4）', () => {
     expect(PROPS.microphone?.handPose).toBe('pose.hold-mic');
     expect(PROPS.flower?.alongY).toBeGreaterThan(0);
     expect(PROPS.teacup?.contact).toBeLessThan(PROPS.book?.contact ?? 1);
+  });
+
+  it('v6.10：新增手持道具按新 grip 挂姿势，场景家具有台面高度', () => {
+    expect(PROPS.bottle?.handPose).toBe('pose.hold-bottle');
+    expect(PROPS.umbrella?.handPose).toBe('pose.hold-umbrella');
+    expect(PROPS.fan?.handPose).toBe('pose.hold-fan');
+    expect(PROPS.letter?.handPose).toBe('pose.hold-paper');
+    expect(PROPS.mug?.handPose).toBe('pose.hold-cup');
+    expect(PROPS.notebook?.handPose).toBe('pose.prop-hold');
+    expect(PROPS.chair?.topY).toBeCloseTo(0.45);
+    expect(PROPS.sofa?.topY).toBeCloseTo(0.42);
+    expect(PROPS['projector-screen']?.kind).toBe('stage');
   });
 });

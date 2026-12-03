@@ -13,10 +13,11 @@ import type {
   StageSlot,
   StageSlotPlacement,
 } from '@wbfm/shared/schemas';
-import { clampActorScale, clampRatio, type ActorLayout } from './stage-layout';
+import { clampActorScale, clampRatio, slotScaleFromLayout, type ActorLayout } from './stage-layout';
 import { useSharedStageProps, type StagePropPlanItem } from './props';
+import { useActorSceneCue } from './props/use-actor-scene-cue';
 import type { StageMotionCue } from './theater/stage-motion-cue';
-import type { StagePropCue } from './script/script-prop';
+import type { StagePropCue, StageSceneCue } from './script/script-prop';
 import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from './motion/stage-motion-menu';
 
 interface StageActorProps {
@@ -52,6 +53,8 @@ interface StageActorProps {
   propCue?: StagePropCue | null;
   /** 道具 cue 触发序号；变化时才执行 */
   propCueKey?: number;
+  /** v6.10：场景组 cue（null=收起；key 变化才执行） */
+  sceneCue?: StageSceneCue | null;
   /** v6.2 M3：舞台共享道具计划（只传给负责渲染的席位） */
   sharedProps?: readonly StagePropPlanItem[];
   /** 模型就绪/失败：剧场加载幕布据此放行 */
@@ -145,6 +148,13 @@ export function StageActor(props: StageActorProps) {
   // v6.2 M3：舞台共享道具（桌/落点件）只由负责席位同步，模型异步就绪后补偿
   useSharedStageProps({ enabled: isVrm && props.sharedProps !== undefined, placements: props.sharedProps, getController: () => controllerRef.current });
 
+  // v6.10：剧本 scene cue → 本席道具层（scene=null 收起；菜单/换场都走这条）
+  useActorSceneCue({
+    enabled: isVrm,
+    cue: props.sceneCue,
+    getController: () => controllerRef.current,
+  });
+
   // v4.0：内容包动效预览（菜单事件只命中对应槽位）
   React.useEffect(() => {
     const onPreview = (event: Event) => {
@@ -174,7 +184,7 @@ export function StageActor(props: StageActorProps) {
       base: {
         x: props.layout.leftPct / 100,
         y: props.layout.topPct / 100,
-        scale: currentSlotScale(props),
+        scale: slotScaleFromLayout(props.layout),
       },
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -204,7 +214,7 @@ export function StageActor(props: StageActorProps) {
 
   const onWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey) return; // 画面缩放在舞台根处理
-    const next = clampActorScale(currentSlotScale(props) + (event.deltaY > 0 ? -0.06 : 0.06));
+    const next = clampActorScale(slotScaleFromLayout(props.layout) + (event.deltaY > 0 ? -0.06 : 0.06));
     props.onActorScale(props.slot, next);
   };
 
@@ -287,13 +297,4 @@ export function StageActor(props: StageActorProps) {
       )}
     </div>
   );
-}
-
-/** 从布局反推槽位自身 scale（去掉聚焦系数），滚轮步进基于它 */
-function currentSlotScale(props: StageActorProps): number {
-  // 父级传入的 onPlacementChange 带当前 scale；这里用近似反推：聚焦系数固定可除
-  const boost = props.layout.focused ? 1.12 : 1;
-  const zoom = 1; // zoom 不参与单角色 scale 存储；滚轮只写槽位 scale
-  const derived = props.layout.heightVh / (82 * zoom * boost);
-  return Number.isFinite(derived) && derived > 0 ? derived : 1;
 }
