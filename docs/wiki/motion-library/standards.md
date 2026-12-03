@@ -84,6 +84,13 @@
 - **MUST** 新增舞台行为时检查它的 mask 是否含腿脚，而不是继续收缩白名单；会改常驻状态或依赖外部交互的行为（idle/sleep/face-away/lifted/land）仍禁止上台。
 - **MUST** 站姿与行为的冲突在帧台账可见（`base:stage-stance` claim），不允许静默覆盖（[pitfalls #61](./pitfalls.md)）。
 
+### 2.10 客串与严格 actor 映射（v6.12）
+
+- **MUST** 客串先在 `scene.guests` 声明（≤2），再在 `cast` 用 `guest:<id>` 引用；未声明/未引用/时间窗非法在 schema 层整条拒绝。
+- **MUST** 剧本 cue 的 `actor` 走 `actorSlotStrict`：未知 actor 拒绝该 cue 并计入 `degraded(actor)`，禁止回落主角。
+- **MUST** 客串随 cast 预载、入场前以 `opacity: 0` + 入场尺寸隐藏；入场/退场复用布局缩放通道，不得为客串另起动画系统或二次加载模型。
+- **MUST** 新增/删除 `StageSlot` 时同步所有 `Record<StageSlot, …>` 与 `StageSlotKey` 表（[pitfalls #62](./pitfalls.md)）。
+
 ## 3. MUST NOT（禁止）
 
 - 禁止用模型专属欧拉补偿常量「治好一个模型、弄坏另一个」；
@@ -137,6 +144,8 @@
 | 舞台 scale cue 状态 | `apps/web/src/features/stage/script/cues/use-stage-scale-cues.ts` |
 | 舞台布局缩放 | `apps/web/src/features/stage/stage-layout.ts` |
 | 桌宠模型缩放 | `apps/web/src/features/avatar/vrm/overlay/vrm-squash.ts` |
+| 客串排期与隐显 | `apps/web/src/features/stage/script/cues/{guest-phases,use-stage-guests}.ts` |
+| 客串 cast 映射 | `apps/web/src/features/stage/script/script-cast.ts` |
 | 避坑记录 | `docs/wiki/motion-library/pitfalls.md` |
 
 场景组约定：整组进场的落点只在 `scene-sets.ts` 维护，presence / 剧本 cue / 舞台三个入口都读 `scenePlacements()`，不允许在各自模块里重写坐标；新增场景组必须过 `validateSceneSet` 并补一条行为映射或剧本用例。

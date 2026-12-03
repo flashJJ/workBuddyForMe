@@ -16,6 +16,8 @@ const DEFAULT_AVATARS_BY_SLOT: Record<StageSlot, string> = {
   center: DEFAULT_MEETING_AVATAR,
   right: 'vrm:builtin:feibi',
   farRight: DEFAULT_MEETING_AVATAR,
+  guest1: DEFAULT_MEETING_AVATAR,
+  guest2: DEFAULT_MEETING_AVATAR,
 };
 
 export interface MeetingCastMemberInput {

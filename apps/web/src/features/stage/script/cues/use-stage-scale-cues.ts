@@ -16,6 +16,8 @@ export interface StageScaleState {
   ease: 'linear' | 'ease-in-out';
   /** 本场结束是否回落（缺省 true） */
   returnOnEnd: boolean;
+  /** v6.12：客串隐显（缺省 1） */
+  opacity?: number;
   /** 触发序号 */
   key: number;
 }
@@ -27,6 +29,8 @@ export interface StageScaleCueOptions {
   durationMs?: number;
   ease?: 'linear' | 'ease-in-out';
   returnOnEnd?: boolean;
+  /** v6.12：客串隐显 */
+  opacity?: number;
 }
 
 export function useStageScaleCues(): {
@@ -49,6 +53,7 @@ export function useStageScaleCues(): {
         durationMs: options?.durationMs ?? DEFAULT_DURATION_MS,
         ease: options?.ease ?? 'ease-in-out',
         returnOnEnd: options?.returnOnEnd ?? true,
+        ...(options?.opacity !== undefined ? { opacity: options.opacity } : {}),
         key: keyRef.current,
       },
     }));

@@ -448,6 +448,14 @@
 - 修复：站姿改为 base 级 claim，行为轨道声明腿脚时让位（不写也不复位），行为 weight 归零后下一帧恢复；帧台账新增 `base:stage-stance`，行为接管时成为 winner。
 - 规则：**基础站姿只能拥有「行为没有声明的区域」；行为接管时让位，不得用「再写一次」把腿抢回来**。新增舞台行为时看它的 mask 是否含腿脚，而不是继续加白名单。
 
+## 62. 加客串席后到处缺 key（v6.12）
+
+- 现象：`STAGE_SLOTS` 扩到 6 席后，舞台编译报一串「缺少 guest1/guest2」；运行期表情/台词记录是 `Record<StageSlot, …>`，少一个 key 就会在切到该席时拿到 `undefined`。
+- 根因：席位是枚举，所有 `Record<StageSlot, T>` 字面量都必须同步；散落在控制器、方向派发、mock、会议兜底与道具落点表里。
+- 修复：新增 `slotRecord<T>(value)`（`stage-defaults.ts`）统一生成六席同值记录；`STAGE_SLOT_POINTS`、`DEFAULT_SLOT_PLACEMENTS`、会议兜底形象逐表补齐；客串隐藏用布局 `opacity`（filter 过渡），不额外写动画。
+- 规则：**新增/删除席位时先搜 `Record<StageSlot` 与 `StageSlotKey`，把所有表补全再跑类型检查**；不要用 `Partial` 掩盖，运行期会变成静默缺省。
+
+
 
 
 

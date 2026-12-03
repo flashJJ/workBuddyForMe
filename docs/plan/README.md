@@ -6,8 +6,8 @@
 
 ## 怎么读
 
-- 当前版本：[v6.11 演得有大小（✅ 已发布 v6.11.0 · 补丁 v6.11.1 舞台行为解锁）](./v6.11/README.md) → [任务](./v6.11/tasks.md)。本系列：[v6.7 有据可依](./v6.7/README.md) → [v6.8 有张桌子](./v6.8/README.md) → [v6.9 串得起来](./v6.9/README.md) → [v6.10 家当齐了](./v6.10/README.md) → [v6.11 演得有大小](./v6.11/README.md)；发行说明 [v6.10.0](../roadmap/v6.10.0-release-notes.md) · [v6.11.0](../roadmap/v6.11.0-release-notes.md) · [v6.11.1](../roadmap/v6.11.1-release-notes.md)。
-- 下一版本：[v6.12 请得来客串（📋 已排期）](./v6.12/README.md) → [任务](./v6.12/tasks.md)。后续：[v6.13 串得住演出](./v6.13/README.md)；跨版本排查见 [performance](./performance/README.md)。
+- 当前版本：[v6.12 请得来客串（✅ 核心已发布 v6.12.0）](./v6.12/README.md) → [任务](./v6.12/tasks.md)。本系列：[v6.8 有张桌子](./v6.8/README.md) → [v6.9 串得起来](./v6.9/README.md) → [v6.10 家当齐了](./v6.10/README.md) → [v6.11 演得有大小](./v6.11/README.md) → [v6.12 请得来客串](./v6.12/README.md)；发行说明 [v6.10.0](../roadmap/v6.10.0-release-notes.md) · [v6.11.0](../roadmap/v6.11.0-release-notes.md) · [v6.11.1](../roadmap/v6.11.1-release-notes.md) · [v6.12.0](../roadmap/v6.12.0-release-notes.md)。
+- 下一版本：[v6.13 串得住演出（📋 已排期）](./v6.13/README.md)；跨版本排查见 [performance](./performance/README.md)。
 - 上一版：[v5.9 陪得久（✅ 已发布 v5.9.0）](./v5.9/README.md) → [规格](./v5.9/spec.md) → [契约](./v5.9/contracts.md) → [任务](./v5.9/tasks.md) → [总结](./v5.9/version-summary.md)。
 - 上一版：[v5.7 被看见（已发布 v5.7.0，合并 v5.6）](./v5.7/README.md) → [总结](./v5.7/version-summary.md) → [规格](./v5.7/spec.md) → [契约](./v5.7/contracts.md) → [任务](./v5.7/tasks.md)。
 - 第一次进入：先看 [v5.5 信得过（已发布）](./v5.5/README.md) → [v5.4 记得准（已发布）](./v5.4/README.md) → [v5.3 会记事（已发布）](./v5.3/README.md) → [v5.2 工具宿主沙箱](./v5.2/README.md) → [v5.1 目录边界与回滚](./v5.1/README.md) → [v5.0 可靠与安全](./v5.0/README.md) → [架构设计](../architecture.md) → [开发与测试指南](../development.md)。
@@ -86,7 +86,7 @@
 | [v6.9](./v6.9/) | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为（✅ 已发布 v6.9.0） |
 | [v6.10](./v6.10/) | 家当齐了：道具扩容 13 个、场景组多实例、舞台 scene cue 与按席下发（✅ 已发布 v6.10.0） |
 | [v6.11](./v6.11/) | 演得有大小：表演缩放 cue、舞台布局/桌宠模型缩放、舞台行为解锁（✅ 已发布 v6.11.0 · 补丁 v6.11.1） |
-| [v6.12](./v6.12/) | 请得来客串：临时角色、剧情化进退场、生成器接入（📋 已排期） |
+| [v6.12](./v6.12/) | 请得来客串：临时角色、剧情化进退场、严格 actor 映射（✅ 核心已发布 v6.12.0） |
 | [v6.13](./v6.13/) | 串得住演出：演出会话、内容注册表、fail-closed 与观测（📋 已排期） |
 
 ## 跨版本专题
