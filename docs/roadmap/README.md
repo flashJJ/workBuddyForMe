@@ -24,8 +24,8 @@
 
 ## 当前状态
 
-- 最新发布：v6.11.0「演得有大小」（2026-12-03，tag `v6.11.0` 本地创建、未推送；剧本 `scale` cue、舞台布局缩放与桌宠模型缩放，发行说明见 [v6.11.0](./v6.11.0-release-notes.md)）；此前 v6.10.0「家当齐了」见 [v6.10.0](./v6.10.0-release-notes.md)、v6.9.2「行为驱动场景」见 [v6.9.2](./v6.9.2-release-notes.md)。
-- 当前版本：v6.11「演得有大小」——表演缩放已交付；舞台行为解锁（M3）顺延，方案见 [docs/plan/v6.11](../plan/v6.11/README.md)。
+- 最新发布：v6.11.1「舞台行为解锁」（2026-12-03，tag `v6.11.1` 本地创建、未推送；站姿让位、行为白名单 1→10，发行说明见 [v6.11.1](./v6.11.1-release-notes.md)）；v6.11.0「演得有大小」见 [v6.11.0](./v6.11.0-release-notes.md)。
+- 当前版本：v6.11「演得有大小」——表演缩放与舞台行为解锁均已交付（6.11.0 / 6.11.1），方案见 [docs/plan/v6.11](../plan/v6.11/README.md)。
 - 下一版本：v6.12「请得来客串」——临时角色加入与退场（方案见 [docs/plan/v6.12](../plan/v6.12/README.md)）；后续 v6.13 演出会话与内容注册表（排查见 [performance](../plan/performance/README.md)）。
 - 上一版：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
@@ -157,9 +157,16 @@
 | v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.8/README.md) · [任务](../plan/v6.8/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 / v6.9.2 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) · [v6.9.1](./v6.9.1-release-notes.md) · [v6.9.2](./v6.9.2-release-notes.md) | — | `v6.9.0` / `v6.9.1` / `v6.9.2`（本地） |
 | v6.10 | 家当齐了：道具 15→28、场景组 4 套与多实例、舞台 scene cue | ✅ 已发布 v6.10.0 | 2026-12-03 | [方案](../plan/v6.10/README.md) · [任务](../plan/v6.10/tasks.md) | [v6.10.0](./v6.10.0-release-notes.md) | — | `v6.10.0`（本地） |
-| v6.11 | 演得有大小：`scale` cue、舞台布局缩放、桌宠模型缩放（行为解锁顺延） | ✅ 已发布 v6.11.0 | 2026-12-03 | [方案](../plan/v6.11/README.md) · [任务](../plan/v6.11/tasks.md) | [v6.11.0](./v6.11.0-release-notes.md) | — | `v6.11.0`（本地） |
+| v6.11 | 演得有大小：`scale` cue、舞台布局缩放、桌宠模型缩放；补丁舞台行为解锁 | ✅ 已发布 v6.11.0 · 补丁 v6.11.1 | 2026-12-03 | [方案](../plan/v6.11/README.md) · [任务](../plan/v6.11/tasks.md) | [v6.11.0](./v6.11.0-release-notes.md) · [v6.11.1](./v6.11.1-release-notes.md) | — | `v6.11.0` / `v6.11.1`（本地） |
 
 ## 已发布记录（按版本倒序）
+
+### v6.11.1 舞台行为解锁（站姿让位）
+
+- 交付：`VrmStageStance` 改为 base 级 claim，行为声明腿脚时让位、退出后恢复；帧台账新增 `base:stage-stance`；舞台行为白名单 1 → 10（bow / hands-on-hips / chin-rest / hug / yawn / eat-rice / work-focus / wake / scold-fat / head-pat），idle/sleep/face-away/lifted/land 继续降级。
+- 变更：`VrmStageStance.apply(bones, claimed)`、`VrmPoseLayer.stageStanceEnabled`；无数据库迁移、无新增设置/依赖/资产。
+- 验证：定向 19 文件 85 项、全量 web 413 文件 1994 项、`pnpm check` 全绿；真机行为起止与腿部让位待补测。
+- 链接：[发行说明](./v6.11.1-release-notes.md) · [避坑 #61](../wiki/motion-library/pitfalls.md)
 
 ### v6.11.0 演得有大小（表演缩放）
 
