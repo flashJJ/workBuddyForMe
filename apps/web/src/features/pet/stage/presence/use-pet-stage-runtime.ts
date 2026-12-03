@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { PetWorkBase } from '@wbfm/shared';
 import type { PetPresenceState } from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
+import { performanceSession } from '@/features/stage/session';
 import { usePetPresence } from './use-pet-presence';
 
 export interface PetStageRuntime {
@@ -29,6 +30,8 @@ export function usePetStageRuntime(options: {
         playBehavior?: (behavior: string) => boolean;
       } | null;
       controller?.playBehavior?.(id);
+      // v6.13 M0：presence 行为切换只上报会话（观测），不改变执行
+      performanceSession.submitBehavior('presence', id);
     },
     [options.controllerRef],
   );

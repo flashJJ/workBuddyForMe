@@ -6,6 +6,7 @@ export * from './props';
 export * from './quality';
 export * from './score';
 export * from './sequence';
+export * from './session';
 export * from './stage';
 export * from './templates';
 export * from './transitions';

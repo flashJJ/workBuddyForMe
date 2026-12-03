@@ -1,6 +1,6 @@
 # v6.13 任务清单
 
-> 状态：📋 方案已定，待实施。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
+> 状态：🚧 M0 已落地（契约 + 意图上报 + 只读快照），写者切换待 M2。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
 
 ## 现状核对（v6.12 之后）
 
@@ -18,15 +18,17 @@
 
 > 本阶段只建契约、收意图、导快照；**不切换写者**，旧直写路径原样保留一个版本。
 
-- [ ] **T0.1** `PerformanceSession` 契约（shared）：cast（含客串）、场景组归属、道具归属、缩放、镜头、音频、降级清单。
-- [ ] **T0.2** 所有权矩阵文档：每一类写入（behavior/scene/prop/scale/camera/audio）只允许一个 owner 写，其他 owner 提交意图。
-- [ ] **T0.3** 纯函数 reducer：`applyIntent(session, intent)` 合并意图并按下列规则仲裁（不是"调用帧台账"）：
+- [x] **T0.1** `PerformanceSession` 契约（shared）：cast（含客串）、场景组归属、道具归属、缩放、镜头、音频、降级清单。
+- [x] **T0.2** 所有权矩阵文档：每一类写入（behavior/scene/prop/scale/camera/audio）只允许一个 owner 写，其他 owner 提交意图。
+- [x] **T0.3** 纯函数 reducer：`applyIntent(session, intent)` 合并意图并按下列规则仲裁（不是"调用帧台账"）：
   - **骨相通道**：优先级直接取 `FRAME_PRIORITY`（base 0 / idle 5 / motion 10 / accent 12 / script 15 / seat 20 / prop 20 / overlay 30）；同优先级且区域重叠且 owner 不同时，`at` 更早者赢，后到者记 conflict；
   - **资源通道**（scene/prop/scale/camera/audio/cast）：按资源键独占（`scene:<owner>`、`prop:<instance>`、`scale:<slot>`、`camera`、`audio`、`cast`），同一键第二个写者一律 conflict，不按时间抢占；
   - **冲突/降级条目**：`{ kind: 'conflict' | 'degraded', channel, owner, other?, region?, at, reason }`，按 `channel+owner+reason` 去重，保持出现顺序；conflict 不静默、不中断演出。
-- [ ] **T0.4** 剧本 cue 与 presence 行为切换改为**提交 intent**，会话只记录与返回裁决；旧直写路径保留（开关沿用到 M2）。
-- [ ] **T0.5** 会话只读快照导出（`getSessionSnapshot()`），供 M4 面板与 debug 断言；本阶段不驱动任何渲染。
-- [ ] **T0.6** 单测：reducer 仲裁规则、conflict 去重、资源键独占、空会话清理期望。
+- [x] **T0.4** 剧本 cue 与 presence 行为切换改为**提交 intent**，会话只记录与返回裁决；旧直写路径保留（开关沿用到 M2）。
+- [x] **T0.5** 会话只读快照导出（`getSessionSnapshot()`），供 M4 面板与 debug 断言；本阶段不驱动任何渲染。
+- [x] **T0.6** 单测：reducer 仲裁规则、conflict 去重、资源键独占、空会话清理期望。
+
+> M0 落地：契约与 reducer 在 `packages/shared/src/schemas/script/performance/session.ts`；窗口单例、cue→intent 映射与 hook 在 `apps/web/src/features/stage/session/`；所有权矩阵见 [ownership.md](./ownership.md)。`SESSION_PRIORITY` 与 web `FRAME_PRIORITY` 的对齐用例在 `apps/web/src/features/stage/session/session.test.ts`。
 
 ## M1 内容注册表
 
