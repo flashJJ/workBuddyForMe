@@ -4,6 +4,7 @@ import {
   disallowedCueKinds,
   petScriptStoryMetaSchema,
   sceneSchema,
+  validatePerformanceRefs,
   type PetScriptStoryMeta,
   type Scene,
 } from '@wbfm/shared/schemas';
@@ -15,6 +16,7 @@ import {
   GENERATED_SCENE_TRIGGERS,
 } from '../constants';
 import { validateScene } from '../../validation/validate';
+import { performanceRefCatalog } from '../../validation/ref-catalog';
 import type { MotionContent } from '../../../animation';
 
 /**
@@ -201,6 +203,14 @@ export function parseGeneratedScene(
   const validated = validateScene(scene, content ? { content } : undefined);
   if (validated.dropped.length > 0) {
     return { scene: null, story: null, issues: validated.dropped };
+  }
+  // v6.13 M2：与加载期/运行期共用统一校验器，未登记 actor/prop/scene/guest 整条拒绝
+  const refProblems = validatePerformanceRefs(
+    { scenes: [validated.scene] },
+    performanceRefCatalog(),
+  );
+  if (refProblems.length > 0) {
+    return { scene: null, story: null, issues: refProblems.map((item) => `${item.id}: ${item.reason}`) };
   }
   return {
     scene: validated.scene,

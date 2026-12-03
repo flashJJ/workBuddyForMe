@@ -28,6 +28,8 @@ export const enStage = {
       pose: 'no stage mapping',
       scene: 'unregistered scene set',
       actor: 'not in this scene cast',
+      prop: 'unregistered prop',
+      guest: 'guest unavailable',
     },
     noScene: 'The script is missing or was deleted',
     propActions: {

@@ -18,6 +18,8 @@ const DEGRADED_REASON: Readonly<Record<DegradedCueKind, MessageKey>> = {
   pose: 'stage.script.degradedReason.pose',
   scene: 'stage.script.degradedReason.scene',
   actor: 'stage.script.degradedReason.actor',
+  prop: 'stage.script.degradedReason.prop',
+  guest: 'stage.script.degradedReason.guest',
 };
 
 const PROP_ACTION_KEYS: Readonly<Record<string, MessageKey>> = {

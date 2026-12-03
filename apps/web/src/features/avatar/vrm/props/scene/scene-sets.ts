@@ -130,6 +130,11 @@ export function sceneSetFor(id: string, preset: SceneSetPreset): readonly SceneS
   return spec?.presets[preset] ?? null;
 }
 
+/** v6.13 M2：已登记场景组 id（内置 + 运行时内容包），供生成期统一校验 */
+export function sceneSetIds(): string[] {
+  return [...Object.keys(SCENE_SETS), ...Object.keys(packSceneSets)];
+}
+
 /** 行为对应的场景组 id；无映射返回 null */
 export function sceneSetIdForBehavior(behavior: string): string | null {
   return BEHAVIOR_SCENES[behavior] ?? null;

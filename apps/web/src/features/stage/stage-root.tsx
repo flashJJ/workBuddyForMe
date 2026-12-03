@@ -188,7 +188,7 @@ export function StageRoot() {
             lightingRig={lightingRig}
             outfit={outfit}
             sharedProps={slot === stagePropOwner ? sharedProps : undefined}
-            onActorReady={mode === 'script' ? script.markActorReady : theater.markActorReady} onActorError={mode === 'script' ? script.markActorReady : theater.markActorReady}
+            onActorReady={mode === 'script' ? script.markActorReady : theater.markActorReady} onActorError={mode === 'script' ? script.markActorFailed : theater.markActorReady}
             onPlacementChange={c.patchPlacement}
             onTap={mode === 'mock' ? say : undefined}
             onActorScale={(s, scale) =>
