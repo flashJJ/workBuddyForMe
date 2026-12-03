@@ -52,9 +52,11 @@
 
 ## M4 文档与发行
 
-- [ ] **T4.1** 快照格式契约与内容包格式文档。
-- [ ] **T4.2** v6.15.0 发行说明。
-- [ ] **T4.3** roadmap 与计划索引更新；`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿。
+- [x] **T4.1** 快照格式契约与内容包格式文档。
+- [x] **T4.2** v6.15.0 发行说明。
+- [x] **T4.3** roadmap 与计划索引更新；`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿。
+
+> M4 落地：新增 [contracts.md](./contracts.md)（快照字段/错误码/只读保证 + 内容包结构/校验/管理接口 + 质量报告）；发行说明 [v6.15.0](../../roadmap/v6.15.0-release-notes.md) 已写，明确「v6.14.0 未单独 tag，随 v6.15.0 一并发布；真机矩阵仍是发布硬门禁」；版本号同步 6.15.0；roadmap 与计划索引更新。
 
 ## 边界与顺序
 
