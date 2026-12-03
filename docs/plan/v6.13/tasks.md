@@ -53,7 +53,7 @@
 - [x] **T2.7** 内容包/注册表加载失败可见：不合并、不中断，面板展示原因。
 - [x] **T2.8** 生成输出：用 T1.3 的统一校验器拒绝未登记 actor/prop/scene/guest，不做静默替换。
 
-> M2 落地：会话新增 `bind(writers)` 写者栈，`submit()` 裁决通过后由会话调用 writer；舞台 writer 在 `apps/web/src/features/stage/script/cues/use-stage-session-writers.ts`，清理三态在 `apps/web/src/features/stage/session/session-cleanup.ts`；legacy 开关 `LEGACY_DIRECT_WRITE` 标 `@deprecated`，`check-patterns` 的 `P9-legacy-stage-write` 禁止新增引用（v6.14 删除）；`cueToIntents` 补齐 prop/guest 降级，客串加载失败保留席位并隐藏渲染，生成期 `parseGeneratedScene` 追加 `validatePerformanceRefs`。
+> M2 落地：会话新增 `bind(writers)` 写者栈，`submit()` 裁决通过后由会话调用 writer；舞台 writer 在 `apps/web/src/features/stage/script/cues/use-stage-session-writers.ts`，清理三态在 `apps/web/src/features/stage/session/session-cleanup.ts`；legacy 开关 `LEGACY_DIRECT_WRITE` 标 `@deprecated`，`check-patterns` 的 `P9-legacy-stage-write` 禁止新增引用（已在 v6.14 M0 删除）；`cueToIntents` 补齐 prop/guest 降级，客串加载失败保留席位并隐藏渲染，生成期 `parseGeneratedScene` 追加 `validatePerformanceRefs`。
 
 ## M3 生成器原语派生
 

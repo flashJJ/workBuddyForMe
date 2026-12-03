@@ -8,7 +8,6 @@ import {
   type SessionIntent,
   type SessionSnapshot,
 } from '@wbfm/shared/schemas';
-import { LEGACY_DIRECT_WRITE } from './legacy-write';
 import {
   bindSessionWriters,
   dispatchSessionCleanup,
@@ -18,10 +17,9 @@ import {
 } from './session-writers';
 
 /**
- * v6.13 M2/M4：演出会话的窗口级单例。
+ * v6.13 M2/M4 / v6.14 M0：演出会话的窗口级单例。
  *
  * 会话是唯一写入口：`submit()` 裁决通过后由会话回调 writer 执行；
- * legacy 开关为 true 时退回 v6.12 直写（会话只观测），仅保留一个版本。
  * M4：提供可订阅的只读快照（面板与 `__stageDebug.session` / `__petDebug.session` 共用）。
  */
 let state = createPerformanceSession(null);
@@ -51,7 +49,7 @@ export const performanceSession = {
     const decision = applySessionIntent(state, intent);
     state = decision.state;
     const entry = state.entries.length > before ? state.entries[state.entries.length - 1] : undefined;
-    if (decision.accepted && !LEGACY_DIRECT_WRITE) dispatchSessionIntent(intent);
+    if (decision.accepted) dispatchSessionIntent(intent);
     changed();
     return { ...decision, entry };
   },

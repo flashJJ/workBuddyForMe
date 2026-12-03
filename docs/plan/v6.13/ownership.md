@@ -6,7 +6,7 @@
 ## 1. 原则
 
 1. **通道独占**：同一个通道/资源键，同一时刻只有一个 owner。
-2. **写者已收口（M2）**：`submit()` 裁决通过后由会话回调 writer 执行；剧本/presence 不再直接写控制器。legacy 直写开关 `LEGACY_DIRECT_WRITE` 只保留一个版本（v6.14 删除），门禁 P9 禁止新增引用。
+2. **写者已收口（M2，v6.14 M0 清零）**：`submit()` 裁决通过后由会话回调 writer 执行；剧本/presence 不再直接写控制器。legacy 直写开关与 `P9` 门禁规则已在 v6.14 M0 删除，全仓只剩一条写路径。
 3. **冲突不静默**：抢不到的一方不执行、不重试、不回落，写一条 `conflict` 或 `degraded` 条目；演出不中断。
 4. **同 owner 可覆盖**：同一 owner 对同一区域/资源键的后续意图视为更新，不记冲突。
 
@@ -49,5 +49,5 @@
 - M0 只记录与裁决；M2 起剧本/presence 通过会话写入，`camera`/`audio` 也在 M2 一并收口。
 - 客串模型装载仍由 `buildScriptCast` + 预载负责；加载失败只记 `degraded(guest)` 并隐藏渲染，台词按槽位照念（画外音）。
 - 客串入场/退场的渐显渐隐属于客串生命周期，直接走布局缩放的 `applyScale`（不提交 `scale` intent），避免与剧本 scale cue 抢同一资源键。
-- legacy 直写开关 `LEGACY_DIRECT_WRITE`（`session/legacy-write.ts`）标 `@deprecated`，只保留 v6.13 一个版本，**v6.14 删除**（连同 presence 分支与门禁 P9 规则）。
+- legacy 直写开关 `LEGACY_DIRECT_WRITE` 与 `P9-legacy-stage-write` 规则已于 v6.14 M0 删除（`legacy-write.ts` 一并移除），不再保留第二条写路径。
 - 清理统一走 `runSessionCleanup(trigger, targets)`：`exit` 收势回落、`replay` 立即复位、`interrupt` 先收客串再收道具。
