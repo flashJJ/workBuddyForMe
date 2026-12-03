@@ -8,6 +8,7 @@ import type {
   StageSlot,
 } from '@wbfm/shared/schemas';
 import type { ExpressionTag } from '@/features/avatar';
+import { slotRecord } from './stage-defaults';
 
 /**
  * v1.9 M2：把适配器产出的 StageDirection 落到舞台 runtime 状态。
@@ -30,26 +31,9 @@ export interface StageRuntimeSetters {
   setLastLine: (line: { slot: StageSlot; text: string } | null) => void;
 }
 
-const INITIAL_EXPRESSION: Record<StageSlot, ExpressionTag> = {
-  left: 'neutral',
-  center: 'neutral',
-  right: 'neutral',
-  farRight: 'neutral',
-};
-
-const INITIAL_INTENSITY: Record<StageSlot, StageExpressionIntensity> = {
-  left: 2,
-  center: 2,
-  right: 2,
-  farRight: 2,
-};
-
-const LISTENING: Record<StageSlot, StageMotionGroup> = {
-  left: 'listening',
-  center: 'listening',
-  right: 'listening',
-  farRight: 'listening',
-};
+const INITIAL_EXPRESSION = slotRecord<ExpressionTag>('neutral');
+const INITIAL_INTENSITY = slotRecord<StageExpressionIntensity>(2);
+const LISTENING = slotRecord<StageMotionGroup>('listening');
 
 export function applyStageDirection(setters: StageRuntimeSetters, d: StageDirection): void {
   switch (d.t) {

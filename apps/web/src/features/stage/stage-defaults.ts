@@ -1,5 +1,10 @@
-import type { StageBackground, StageScenePayload } from '@wbfm/shared/schemas';
+import type { StageBackground, StageScenePayload, StageSlot } from '@wbfm/shared/schemas';
 import { BUILTIN_BACKGROUNDS } from './builtin-backgrounds';
+
+/** v6.12：六席同值记录（left/center/right/farRight/guest1/guest2） */
+export function slotRecord<T>(value: T): Record<StageSlot, T> {
+  return { left: value, center: value, right: value, farRight: value, guest1: value, guest2: value };
+}
 
 /** 舞台默认背景：内置「剧场」渐变 */
 export function defaultBackground(): StageBackground {

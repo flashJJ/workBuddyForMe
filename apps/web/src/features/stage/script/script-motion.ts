@@ -10,7 +10,7 @@ import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { STAGE_SAFE_BEHAVIORS, STAGE_SAFE_MOTIONS } from '../theater/stage-motion-adapter';
 
 /** 被舞台拒绝的 cue 类型（降级清单按它分组） */
-export type DegradedCueKind = 'motion' | 'behavior' | 'pose' | 'scene';
+export type DegradedCueKind = 'motion' | 'behavior' | 'pose' | 'scene' | 'actor';
 
 export interface StageDegradedCue {
   kind: DegradedCueKind;

@@ -15,6 +15,9 @@ export const DEFAULT_SLOT_PLACEMENTS: Record<StageSlot, StageSlotPlacement> = {
   center: { x: 0.5, y: 0.6, scale: 1 },
   right: { x: 0.79, y: 0.66, scale: 0.92 },
   farRight: { x: 0.9, y: 0.68, scale: 0.86 },
+  // v6.12：客串席靠两侧、略小，避免与常驻三席抢脸
+  guest1: { x: 0.07, y: 0.7, scale: 0.76 },
+  guest2: { x: 0.93, y: 0.7, scale: 0.76 },
 };
 
 /** 角色盒基础高（占舞台高比例）；宽度由 aspect 比推出 */
@@ -88,6 +91,8 @@ export interface ActorScaleOverride {
   scale: number;
   durationMs?: number;
   ease?: 'linear' | 'ease-in-out';
+  /** v6.12：客串隐显（0..1，缺省 1；走 filter 过渡） */
+  opacity?: number;
 }
 
 /**
@@ -124,6 +129,12 @@ export function computeActorLayout(
   }
   const ms = scaleOverride?.durationMs ?? 420;
   const ease = scaleOverride?.ease ?? 'ease-in-out';
+  const baseFilter = focusedSlot === null || focused ? FOCUS_FILTER : NON_FOCUS_FILTER;
+  const opacity = scaleOverride?.opacity;
+  const filter =
+    opacity === undefined || opacity >= 1
+      ? baseFilter
+      : `${baseFilter === 'none' ? '' : `${baseFilter} `}opacity(${Math.max(0, Math.min(1, opacity)).toFixed(3)})`;
   return {
     leftPct: p.x * 100,
     topPct,
@@ -133,7 +144,7 @@ export function computeActorLayout(
     scaleOverride: override,
     transition: `left ${ms}ms ${ease}, top ${ms}ms ${ease}, height ${ms}ms ${ease}, width ${ms}ms ${ease}, filter ${ms}ms ${ease}`,
     focused,
-    filter: focusedSlot === null || focused ? FOCUS_FILTER : NON_FOCUS_FILTER,
+    filter,
     // 中槽在上，聚焦者提到最前；同层时中>左>右保证稳定顺序
     zIndex: focused ? 30 : slot === 'center' ? 20 : 10,
   };

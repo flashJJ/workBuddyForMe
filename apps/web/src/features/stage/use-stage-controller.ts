@@ -16,7 +16,7 @@ import type { ExpressionTag } from '@/features/avatar';
 import { FrameWatchdog } from './frame-watchdog';
 import { clampSceneZoom } from './stage-layout';
 import { MOCK_CAST, MOCK_EXPRESSIONS, MOCK_SPEECH } from './mock-cast';
-import { defaultScenePayload } from './stage-defaults';
+import { defaultScenePayload, slotRecord } from './stage-defaults';
 import { applyStageDirection } from './apply-stage-direction';
 import { useStageScreenshot } from './use-stage-screenshot';
 import type { StagePowerMode } from './stage-toolbar';
@@ -82,32 +82,18 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
   const [payload, setPayloadState] = React.useState<StageScenePayload>(() => defaultScenePayload());
   const [focus, setFocus] = React.useState<StageSlot | null>('center');
   const [cast, setCast] = React.useState<StageCastMember[]>(MOCK_CAST);
-  const [expressions, setExpressions] = React.useState<Record<StageSlot, ExpressionTag>>({
-    left: 'neutral',
-    center: 'neutral',
-    right: 'neutral',
-    farRight: 'neutral',
-  });
+  const [expressions, setExpressions] = React.useState<Record<StageSlot, ExpressionTag>>(() =>
+    slotRecord<ExpressionTag>('neutral'),
+  );
   const [expressionIntensities, setExpressionIntensities] = React.useState<
     Record<StageSlot, StageExpressionIntensity>
-  >({
-    left: 2,
-    center: 2,
-    right: 2,
-    farRight: 2,
-  });
-  const [motions, setMotions] = React.useState<Record<StageSlot, StageMotionGroup>>({
-    left: 'idle',
-    center: 'idle',
-    right: 'idle',
-    farRight: 'idle',
-  });
-  const [speech, setSpeech] = React.useState<Record<StageSlot, string | null>>({
-    left: null,
-    center: null,
-    right: null,
-    farRight: null,
-  });
+  >(() => slotRecord<StageExpressionIntensity>(2));
+  const [motions, setMotions] = React.useState<Record<StageSlot, StageMotionGroup>>(() =>
+    slotRecord<StageMotionGroup>('idle'),
+  );
+  const [speech, setSpeech] = React.useState<Record<StageSlot, string | null>>(() =>
+    slotRecord<string | null>(null),
+  );
   const [lastLine, setLastLine] = React.useState<{ slot: StageSlot; text: string } | null>(null);
   const [runStatus, setRunStatus] = React.useState<StageRunStatus | null>(
     mode === 'run' ? 'connecting' : null,
@@ -186,7 +172,7 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     const text = MOCK_SPEECH[slot];
     if (!text) return null;
     // 同一时刻只保留一位发言者，避免上一句的口型/台词挂住
-    setSpeech({ left: null, center: null, right: null, farRight: null, [slot]: text });
+    setSpeech({ left: null, center: null, right: null, farRight: null, guest1: null, guest2: null, [slot]: text });
     setLastLine({ slot, text });
     return { slot, text };
   }, []);
