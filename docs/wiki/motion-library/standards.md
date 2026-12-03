@@ -106,7 +106,11 @@
 | 动作采样 | `apps/web/src/features/avatar/animation/adapters/vrm.ts` |
 | 行为组合 | `apps/web/src/features/avatar/animation/{composer.ts,adapters/vrm-compose.ts}` |
 | 组合约束 | `apps/web/src/features/avatar/animation/constraints/index.ts` |
+| 场景组与落点 | `apps/web/src/features/avatar/vrm/props/scene-sets.ts` |
+| 剧本场景 cue 执行 | `apps/web/src/features/avatar/script/adapters/scene-cues.ts` |
 | 避坑记录 | `docs/wiki/motion-library/pitfalls.md` |
+
+场景组约定：整组进场的落点只在 `scene-sets.ts` 维护，presence / 剧本 cue / 舞台三个入口都读 `scenePlacements()`，不允许在各自模块里重写坐标；新增场景组必须过 `validateSceneSet` 并补一条行为映射或剧本用例。
 
 ## 7. 验证命令
 

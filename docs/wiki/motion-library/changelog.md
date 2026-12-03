@@ -2,6 +2,17 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.9 串得起来
+
+- 契约：shared 新增 `scene` cue（show/hide），归 `world` 轨；非法 action 在 schema 层拒绝。
+- 校验：原语目录增加 `scenes`（来自 `SCENE_SETS`），未登记场景组 fail-closed 丢弃并记录。
+- 执行：新增 `SceneCueDriver`，按剧本场景引用计数，多个场景共用同一组时先结束的不抢卸；合并后一次 `syncStageProps`，同 id 去重。
+- 生成器：提示词增加 scene cue 形状与「show 后要有 hide」约束，并列出可用场景组。
+- 桥接：`createScriptControllerTarget` 补 `syncStageProps` 转发——adapter 拿的是控制器包装对象，v6.8 新加的能力漏转发时场景 cue 会静默降级（见 pitfalls #53）。
+- 场戏：新增 `moment.desk-work`（挂桌 → 工作态 → 5s 收桌回待机），dev 面板可播。
+- 验证：shared cues 5 项、scene-cues 3 项、validation 19 项；全量 `pnpm check` 全绿、`pnpm test` web 408 文件 1974 项；真机 `props.ids=[desk,laptop,papers]` → 结束清空、行为回 null；场景组挂载/收起长跑 60 轮 0 失败，GPU 资源计数几何 30 / 贴图 49 / 程序 6 首尾一致，页面 0 报错；冷却结束后剧本 cue 复测同样「三件齐 → 清空」。
+- 已知限制：舞台多席场景组仍按世界原点摆放，按席锚点排 v6.10。
+
 ## 2026-12-03 v6.8 有张桌子（开发中）
 
 - 场景组：新增 `scene-sets.ts`（`scene.desk-work` 的 pet/stage 预设、行为映射、落点转换与 fail-closed 校验）。

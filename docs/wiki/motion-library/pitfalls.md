@@ -385,6 +385,21 @@
 - 修复：组判断改用 `maskIncludes(track.mask, 'leftArm')`；补 Composer 单测「mask 命中手臂组才调用 armSolver」。
 - 规则：mask 的 `include` 存的是组名，判断轨道是否覆盖某区域必须用 `maskIncludes`；`isBoneInMask` 只用于遍历到具体骨骼后的过滤。回归：`composer.test.ts`。
 
+## 53. 剧本挂上了行为，桌子却没出现：控制器包装层漏转发新能力（v6.9）
+
+- 现象：真机播放 `moment.desk-work`，`behavior.work-focus` 正常接管，但 `props.ids` 始终为空；手动调 `controller.syncStageProps` 能挂上，presence 通道也正常。
+- 根因：剧本 adapter 拿到的不是 `VrmController`，而是 `createScriptControllerTarget` 这层包装。v6.8 给控制器加了 `syncStageProps`，presence 直接走真控制器所以正常，剧本侧包装对象没转发，`scene` cue 静默降级成空操作。
+- 修复：`ScriptControllerHandle` 与包装对象都补 `syncStageProps`；`VrmCueTarget` 同步可选声明。
+- 规则：**给控制器新增能力时，必须同时检查 `script/adapters/controller-target.ts` 这层包装**（可选方法漏转发不会报错，只会静默降级）。真机验收要区分「行为生效」与「场景生效」，两者可能只成功一半。
+
+## 54. 长跑脚本全轮被门控拒绝：场景冷却没有绕开（v6.9）
+
+- 现象：场景 cue 长跑脚本每 7 秒播一次 `moment.desk-work`，首轮成功，之后 `shown=1/10`，看起来像「场景道具偶发挂不上」。
+- 根因：该场戏 `cooldownMs=180000`，`Director.play` 对同场景在冷却内直接拒绝；脚本没有检查 `playScene` 的返回值，把「被拒绝」误读成「挂载失败」。
+- 修复：长跑改为直接压 `syncStageProps` 挂载/收起通道（泄漏关注点），剧本 cue 单独在冷却结束后复测；脚本必须采样并打印 `playScene` 返回值。
+- 规则：自动化长跑前先确认被测入口的冷却/门控；`playScene` 返回 `false` 时不能计入挂载失败。
+
+
 
 
 
