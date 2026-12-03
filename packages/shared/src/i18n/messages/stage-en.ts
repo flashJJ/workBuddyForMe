@@ -81,6 +81,7 @@ export const enStage = {
     pose: 'Pose',
     item: 'Item',
     play: 'Play',
+    showAll: 'Show all (internal)',
     loading: 'Loading…',
     empty: 'No items for this type',
   },

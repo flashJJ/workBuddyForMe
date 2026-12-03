@@ -59,6 +59,8 @@
 - **MUST** 新增/修改姿势时改 `packages/motion/src/poses/semantics/`，不要回到 web 的 `animation/arms/` 补坐标；该目录已删除。
 - **MUST NOT** 在带 `arms` 的姿势里写 `upperArm/lowerArm/hand` 欧拉兜底——`withArmSemantics` 会在导出时剥掉，写了也不生效。
 - **MUST** 保持 `@wbfm/motion` 无 three.js 依赖；求解器、`rigFrame`、资产锚点偏移不得上移。
+- **MUST** 新增 L1 姿势时决定是否进入 `PREVIEW_POSES`；需要 seat/root/道具才能站住的姿势不得进入，内部过渡帧也不得进入。
+- **MUST** 判断轨道是否覆盖某个骨骼组时用 `maskIncludes(mask, 'leftArm')`；`isBoneInMask` 只接受单骨骼名，传组名会恒为 false。
 
 ## 3. MUST NOT（禁止）
 
@@ -104,7 +106,11 @@
 | 动作采样 | `apps/web/src/features/avatar/animation/adapters/vrm.ts` |
 | 行为组合 | `apps/web/src/features/avatar/animation/{composer.ts,adapters/vrm-compose.ts}` |
 | 组合约束 | `apps/web/src/features/avatar/animation/constraints/index.ts` |
+| 场景组与落点 | `apps/web/src/features/avatar/vrm/props/scene-sets.ts` |
+| 剧本场景 cue 执行 | `apps/web/src/features/avatar/script/adapters/scene-cues.ts` |
 | 避坑记录 | `docs/wiki/motion-library/pitfalls.md` |
+
+场景组约定：整组进场的落点只在 `scene-sets.ts` 维护，presence / 剧本 cue / 舞台三个入口都读 `scenePlacements()`，不允许在各自模块里重写坐标；新增场景组必须过 `validateSceneSet` 并补一条行为映射或剧本用例。
 
 ## 7. 验证命令
 

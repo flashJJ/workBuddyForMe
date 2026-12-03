@@ -2,6 +2,35 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.9 串得起来
+
+- 契约：shared 新增 `scene` cue（show/hide），归 `world` 轨；非法 action 在 schema 层拒绝。
+- 校验：原语目录增加 `scenes`（来自 `SCENE_SETS`），未登记场景组 fail-closed 丢弃并记录。
+- 执行：新增 `SceneCueDriver`，按剧本场景引用计数，多个场景共用同一组时先结束的不抢卸；合并后一次 `syncStageProps`，同 id 去重。
+- 生成器：提示词增加 scene cue 形状与「show 后要有 hide」约束，并列出可用场景组。
+- 桥接：`createScriptControllerTarget` 补 `syncStageProps` 转发——adapter 拿的是控制器包装对象，v6.8 新加的能力漏转发时场景 cue 会静默降级（见 pitfalls #53）。
+- 场戏：新增 `moment.desk-work`（挂桌 → 工作态 → 5s 收桌回待机），dev 面板可播。
+- 验证：shared cues 5 项、scene-cues 3 项、validation 19 项；全量 `pnpm check` 全绿、`pnpm test` web 408 文件 1974 项；真机 `props.ids=[desk,laptop,papers]` → 结束清空、行为回 null；场景组挂载/收起长跑 60 轮 0 失败，GPU 资源计数几何 30 / 贴图 49 / 程序 6 首尾一致，页面 0 报错；冷却结束后剧本 cue 复测同样「三件齐 → 清空」。
+- 已知限制：舞台多席场景组仍按世界原点摆放，按席锚点排 v6.10。
+
+## 2026-12-03 v6.8 有张桌子（开发中）
+
+- 场景组：新增 `scene-sets.ts`（`scene.desk-work` 的 pet/stage 预设、行为映射、落点转换与 fail-closed 校验）。
+- 资产：程序化新增 `desk.glb`（桌面 0.955m，对齐桌边手落点）、`laptop.glb`、`papers.glb`；三个合计 131 KB。
+- 联动：presence 在 `behavior.work-focus` 进出时通过 `syncStageProps` 整组挂载/收起，不新增第二套摆放通道；设置页新增 `petScenePropsEnabled`（默认开），关闭后回落无桌伏案。
+- 构图：桌宠窗桌面 NDC ≈ ±0.61 不裁切；笔记本屏幕顶 1.078m（头 1.293m），双手高于桌面 3cm。
+- 验证：场景组/props/presence 32 项通过；真机手工挂载/收起后 `props.ids` 清空、舞台子节点无残留。
+
+## 2026-12-03 v6.7 有据可依（开发中）
+
+- 参考：新增 `docs/plan/v6.7/reference-sources.md`，记录 VRMA / BOOTH / MoCap / CC0 数据集来源与许可；本版只作视觉参考，不引入外部资产。
+- 桌边动作：新增 8 个可直接预览的 L1（打字 / 看纸 / 捏页 / 托腮 / 够桌角 / 看屏幕 / 离桌 / 拿杯）与 4 个内部帧（打字轻点 / 喝 / 重心左 / 重心右）；新增 `type` 手型与 `handShapeBones`。
+- 动作：`motion.desk-type-loop`、`motion.page-turn`、`motion.desk-sip`、`motion.desk-shift`，以及 26s 的 `motion.work-cycle`（打字 → 看屏幕 → 看纸 → 思考）。
+- 行为：`behavior.work-focus` 的 loop 改为阶段循环，enter 落到 `pose.desk-type`；golden 只更新该行为。
+- 预览：`PREVIEW_POSES` 白名单（36 项）+ 菜单「显示全部（含内部）」开关，坐姿/内部帧默认隐藏。
+- 修复：Composer 的 mask 判断改用 `maskIncludes`，修复行为轨道路径手臂不求解导致 T-pose 的问题；补单测。
+- 验证：motion 11 项、avatar 116 文件 684 项；真机桌边姿势与工作态 4 个阶段采样正常，停止后回待机。
+
 ## 2026-12-03 v6.6 姿态归位与持物组件化
 
 - 坐标系：`Skeleton.rigFrame` + `applyPose` 对躯干链按模型版本归一 x/z；VRM0 鞠躬/哈欠/拥抱/干饭/伏案方向修正，手臂/手/手指不参与。

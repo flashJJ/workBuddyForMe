@@ -1,0 +1,43 @@
+# v6.9 任务清单
+
+> 状态：✅ 已完成。剧本 scene cue 全链路（契约 / 校验 / 执行 / 生成器 / 长跑）落地；舞台多席按席锚点明确转 v6.10。
+
+## M0 契约与校验
+
+- [x] **T0.1** shared `SceneCue`：`{ kind:'scene', scene, action:'show'|'hide', actor? }`，进 `Cue` union 与 `cueSchema`。
+- [x] **T0.2** `cueTrack` 归 `world` 轨；`cueSchema` 拒绝非法 action。
+- [x] **T0.3** 原语目录增加 `scenes`（来自 `SCENE_SETS`）；`createScriptPrimitiveSets` 同步。
+- [x] **T0.4** `validate.ts` 对未登记场景组 fail-closed（丢弃并记录原因）。
+
+## M1 剧本执行
+
+- [x] **T1.1** 新增 `scene-cues.ts`：一个剧本场景可 show/hide 多个场景组。
+- [x] **T1.2** 引用计数：两个剧本场景共用同一组时，先结束的不抢卸；`end(sceneId)` 清理本场景。
+- [x] **T1.3** 合并所有活动场景组为一次 `syncStageProps`，同 id 去重。
+- [x] **T1.4** `VrmCueAdapter` 接入 `scene` cue 与场景结束清理。
+- [x] **T1.5** 未登记场景组只 warn，不写入 stage。
+
+## M2 生成器
+
+- [x] **T2.1** `protocol.ts` 增加 `scene` cue 形状与「show 后要有 hide」约束。
+- [x] **T2.2** 提示词原语列表追加场景组 id。
+
+## M3 舞台
+
+- [ ] **T3.1** 三席按席锚点：每个演员的世界位置/缩放不同，需要把场景组落点从「世界坐标」升级为「演员局部坐标 + 席位置换」；本版未做，避免三席桌面叠在同一原点。
+- [x] **T3.2** 在 v6.8 已支持 `stage` 预设（单席/世界原点），多席留 v6.10。
+
+## M4 可观测与清理
+
+- [x] **T4.1** `__vrmDebug.state().props.ids` 可看到当前场景道具；收起后清空。
+- [x] **T4.2** presence 与剧本场景结束均走同一条收起路径，不残留（v6.8 + 本版）。
+
+## M5 验证与收尾
+
+- [x] **T5.1** shared cues 5 项、scene-cues 3 项、validation 19 项通过。
+- [x] **T5.2** 全量 `pnpm check`、`pnpm test`（web 408 文件 1974 项）通过；真机 `moment.desk-work` 场景期间 `props.ids=[desk,laptop,papers]`、结束整组收起且行为回 null；10 分钟长跑无残留、无资源增长（见 changelog）。
+- [x] **T5.3** 文档：changelog / tasks / README / roadmap 收口。
+- [x] **T5.4** 提交到 `plan/v6.9`，随 v6.9.0 统一发布。
+- [x] **T5.5** `controller-target` 补 `syncStageProps` 转发：剧本侧控制器是 `createScriptControllerTarget` 包装，缺这层转发时场景组只能挂到 presence 通道，剧本 cue 挂不上桌子。
+
+已知限制：舞台多席场景组仍按世界原点摆放，三席共用一张桌时只应有一个席位触发；按席锚点排 v6.10。

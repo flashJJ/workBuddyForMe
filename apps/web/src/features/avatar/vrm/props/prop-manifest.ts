@@ -202,6 +202,35 @@ export const PROPS: PropRegistry = {
     rotationY: 0.2,
     scale: 0.9,
   },
+  // v6.8：站立伏案场景组（桌面高度与 pose.desk-* 的手落点对齐）
+  desk: {
+    id: 'desk',
+    url: '/props/desk.glb',
+    kind: 'stage',
+    license: CC0,
+    position: [0, 0, 0.3],
+    rotationY: 0,
+    topY: 0.955,
+  },
+  laptop: {
+    id: 'laptop',
+    url: '/props/laptop.glb',
+    kind: 'stage',
+    license: CC0,
+    // 放在桌面上，屏幕朝角色（GLB 屏幕朝 -Z）
+    position: [0, 0.955, 0.34],
+    rotationY: 0,
+    scale: 0.72,
+  },
+  papers: {
+    id: 'papers',
+    url: '/props/papers.glb',
+    kind: 'stage',
+    license: CC0,
+    position: [-0.2, 0.955, 0.27],
+    rotationY: 0.18,
+    scale: 0.9,
+  },
 };
 
 export const PROP_IDS = Object.keys(PROPS);

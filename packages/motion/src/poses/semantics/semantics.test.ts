@@ -4,6 +4,7 @@ import { PROP_GRIPS, gripPoseForHand } from './grips';
 import { POSES } from '../index';
 import { POSE_ARM_INTENTS } from './pose-intents';
 import { lerpArmPair, CROSSED_ARMS, HANG } from './intents';
+import { PREVIEW_POSES } from './preview';
 
 /**
  * v6.6 M5：语义单一真源校验。
@@ -71,5 +72,15 @@ describe('姿势语义单一真源（v6.6 M5）', () => {
     const mid = lerpArmPair(a, b, 0.5);
     expect(mid.left.upper[0]).toBeCloseTo((a.left.upper[0] + b.left.upper[0]) / 2, 6);
     expect(mid.right.lower[2]).toBeCloseTo((a.right.lower[2] + b.right.lower[2]) / 2, 6);
+  });
+
+  it('预览白名单只含存在的姿势，且不暴露内部帧', () => {
+    expect(PREVIEW_POSES.length).toBeLessThanOrEqual(40);
+    expect(new Set(PREVIEW_POSES).size).toBe(PREVIEW_POSES.length);
+    for (const id of PREVIEW_POSES) expect(poseById.has(id), id).toBe(true);
+    expect(PREVIEW_POSES).not.toContain('pose.desk-type-tap');
+    expect(PREVIEW_POSES).not.toContain('pose.desk-sip-drink');
+    expect(PREVIEW_POSES).not.toContain('pose.desk-shift-left');
+    expect(PREVIEW_POSES).not.toContain('pose.sit-desk');
   });
 });

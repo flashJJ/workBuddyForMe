@@ -3,6 +3,7 @@
 import * as React from 'react';
 import type { PetWorkBase } from '@wbfm/shared';
 import type { PetPresenceState } from '@wbfm/shared/pet';
+import { scenePlacements, type StagePropPlacement } from '@/features/avatar';
 import { getPetBridge } from '../../pet-bridge';
 import { usePetPresence } from './use-pet-presence';
 
@@ -32,11 +33,30 @@ export function usePetStageRuntime(options: {
     },
     [options.controllerRef],
   );
+  // v6.8：场景组走 syncStage；桌宠没有第二个 stage 计划，不会与剧本 cue 抢表
+  const showScene = React.useCallback(
+    (id: string) => {
+      const controller = options.controllerRef.current as {
+        syncStageProps?: (placements: readonly StagePropPlacement[]) => void;
+      } | null;
+      const placements = scenePlacements(id, 'pet');
+      if (placements) controller?.syncStageProps?.(placements);
+    },
+    [options.controllerRef],
+  );
+  const hideScene = React.useCallback(() => {
+    const controller = options.controllerRef.current as {
+      syncStageProps?: (placements: readonly StagePropPlacement[]) => void;
+    } | null;
+    controller?.syncStageProps?.([]);
+  }, [options.controllerRef]);
   const presence = usePetPresence({
     workState: options.workState,
     canPlay: options.canPlay,
     isScriptPlaying: options.isScriptPlaying,
     playBehavior,
+    showScene,
+    hideScene,
   });
   const fired = React.useRef(false);
   const reportFirstTouch = React.useCallback(() => {

@@ -87,6 +87,7 @@ export function cueTrack(cue: Cue): ScriptTrack | null {
     case 'move':
     case 'emit':
     case 'prop':
+    case 'scene':
       return 'world';
     case 'camera':
       return 'camera';

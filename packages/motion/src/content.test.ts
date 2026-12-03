@@ -15,4 +15,21 @@ describe('@wbfm/motion 默认内容（v4.0 M2）', () => {
       expect(new Set(list.map((item) => item.id)).size).toBe(list.length);
     }
   });
+
+  it('动作关键帧引用的姿势都存在（执行器姿势除外）', () => {
+    const poseIds = new Set(POSES.map((pose) => pose.id));
+    // 运行时执行器姿势不在 L1 注册表里，允许被动作引用
+    const executorPoses = new Set([
+      'pose.hold-cup',
+      'pose.hold-stem',
+      'pose.hold-phone',
+      'pose.hold-mic',
+    ]);
+    for (const motion of MOTIONS) {
+      for (const key of motion.keys) {
+        if (executorPoses.has(key.pose)) continue;
+        expect(poseIds.has(key.pose), `${motion.id} -> ${key.pose}`).toBe(true);
+      }
+    }
+  });
 });
