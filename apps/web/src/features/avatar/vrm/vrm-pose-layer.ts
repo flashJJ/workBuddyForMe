@@ -108,13 +108,13 @@ export class VrmPoseLayer {
     if (vrm.lookAt) vrm.lookAt.target = this.gazeTarget;
   }
   /** 重新捕获基础变换（squash/呼吸基准）；position.y 必须记录，否则底部对齐偏移会被覆盖 */
-  captureBase(): void {
-    this.squash.captureBase();
+  captureBase(fromFit = false): void {
+    this.squash.captureBase(fromFit);
     this.baseSceneY = this.vrm.scene.position.y;
     this.stageMove.captureBasePosition(this.vrm.scene.position.x);
     this.anim.captureBase();
   }
-  playSquash(): void { this.squash.play(); } setFacing(yaw: number): void { this.facingYaw = Number.isFinite(yaw) ? yaw : 0; }
+  playSquash(): void { this.squash.play(); } setPerformanceScale(to: number, durationMs?: number): void { this.squash.setScale(to, durationMs); } get performanceScale(): number { return this.squash.scale; } setFacing(yaw: number): void { this.facingYaw = Number.isFinite(yaw) ? yaw : 0; }
   setGaze(nx: number, ny: number): void {
     const [x, y] = normalizeGaze(nx, ny);
     this.gazeNx = x;

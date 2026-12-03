@@ -54,6 +54,7 @@ export function buildScriptGenerationPrompt(input: ScriptGenerationPromptInput):
     '   {"kind":"behavior","behavior":"behavior.chin-rest"}',
     '   {"kind":"prop","prop":"<道具>","action":"attach|detach|show|hide"}',
     '   {"kind":"scene","scene":"<场景组>","action":"show|hide"}',
+    '   {"kind":"scale","to":0.8..1.4,"durationMs":600..2000}（可选，用于情绪放大/回忆/惊吓；演完自动回落）',
     '   {"kind":"expression","tag":"<表情>","holdMs":0..60000}',
     '   {"kind":"look","target":"<视线目标>","weight":0..1}',
     '   {"kind":"line","pool":"<台词池>"}',
