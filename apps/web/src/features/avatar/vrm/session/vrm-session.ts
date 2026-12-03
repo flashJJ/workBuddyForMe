@@ -18,6 +18,7 @@ import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '.
 import { VrmController } from '../vrm-controller';
 import type { PropRegistry } from '../props/prop-manifest';
 import { capVrmTextures } from '../vrm-texture-budget';
+import { BehaviorSceneBinding } from '../props/scene/behavior-scene';
 import { releaseVrmModel } from './release-model';
 
 export interface VrmSessionRuntime {
@@ -41,6 +42,7 @@ export interface VrmSessionRuntime {
   motionContent: MotionContent;
   /** v4.3 M3：本次会话的道具注册表（内置 + 已启用道具包） */
   propRegistry: PropRegistry;
+  scenePropsEnabled: boolean; // v6.9.2：场景道具开关（关闭后行为照常但不挂家具）
 }
 
 export interface VrmSessionDeps {
@@ -94,7 +96,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
   const { host } = deps;
   let disposed = false;
   let swapToken = 0;
-  let active: ActiveModel | null = null;
+  let active: ActiveModel | null = null; /** v6.9.2：行为→场景组绑定；随控制器创建/释放，每帧确认行为是否仍需要道具 */ let behaviorScene: BehaviorSceneBinding | null = null;
   let raf = 0;
   let lastFrameAt = 0;
 
@@ -162,6 +164,8 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       relationshipLevel: runtime.relationshipLevel,
     });
     current.controller.update(runtime.speaking, runtime.level);
+    // v6.9.2：行为需要的场景道具由道具层反向确认（伏案必有桌，行为切走即收起）
+    behaviorScene?.sync();
     deps.onFrame?.(dtMs);
   };
   raf = requestAnimationFrame(animate);
@@ -246,7 +250,8 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
         deps.getRuntime().motionContent,
         () => deps.getRuntime().propRegistry,
       );
-      applyRuntime(controller);
+      applyRuntime(controller); // v6.9.2：只有桌宠挂场景组；舞台多席锚点未实现前不自动挂，避免三席叠在同一原点
+      behaviorScene = new BehaviorSceneBinding({ preset: () => (deps.isPet?.() && deps.getRuntime().scenePropsEnabled ? 'pet' : 'none'), behavior: () => controller.behaviorId, apply: (placements) => controller.syncStageScene('behavior', placements) });
       // 展示面不需要待机余兴（踮脚/插兜/抱臂），并固定一个自然站姿
       if (deps.getRuntime().builtinIdleOnly) {
         controller.setScriptBusy(true);
@@ -283,6 +288,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
     disposed = true;
     cancelAnimationFrame(raf);
     detachGaze();
+    behaviorScene = null;
     release(active);
     fit.dispose();
     disposeScene();

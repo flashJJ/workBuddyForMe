@@ -28,6 +28,7 @@ import {
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useSettings, useSettingsSync } from '@/lib/hooks/provider';
+import { useVoiceSettings } from '@/features/voice';
 import { getPetBridge, openPetChatWindow } from './pet-bridge';
 import { usePetSize } from './stage/settings/use-pet-size';
 import { ActionExecutor, TriggerBus } from '@/features/interaction';
@@ -94,6 +95,8 @@ export function PetStage({
 }: Props) {
   const { t } = useI18n();
   const { data: settings } = useSettings();
+  // v6.9.2：场景道具开关在语音设置（presence 分组），由道具层按行为绑定读取
+  const { settings: voiceSettings } = useVoiceSettings();
   const petSize = usePetSize();
   const chibi = useAvatarChibi();
   // v6.3 M2：机位/灯光 preset 状态（桌宠单窗）
@@ -363,6 +366,7 @@ export function PetStage({
           faceAway={faceAway}
           petSize={petSize}
           chibi={chibi}
+          scenePropsEnabled={voiceSettings?.petScenePropsEnabled !== false}
           cameraRig={stageRigs.cameraRig}
           lightingRig={stageRigs.lightingRig}
           onModelRect={onModelRect}
