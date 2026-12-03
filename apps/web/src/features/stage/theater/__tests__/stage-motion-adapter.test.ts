@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STAGE_SAFE_MOTIONS, stageMotionCue } from '../stage-motion-adapter';
+import { STAGE_SAFE_BEHAVIORS, STAGE_SAFE_MOTIONS, stageMotionCue } from '../stage-motion-adapter';
 import { THEATER_EPISODES } from '../theater-script';
 
 describe('舞台动作映射（S1）', () => {
@@ -29,7 +29,11 @@ describe('舞台动作映射（S1）', () => {
       kind: 'behavior',
       id: 'behavior.bow',
     });
-    expect(stageMotionCue({ motion: 'thinking', behaviorId: 'behavior.chin-rest' })).toMatchObject({
+    expect(stageMotionCue({ motion: 'thinking', behaviorId: 'behavior.chin-rest' })).toEqual({
+      kind: 'behavior',
+      id: 'behavior.chin-rest',
+    });
+    expect(stageMotionCue({ motion: 'thinking', behaviorId: 'behavior.sleep' })).toMatchObject({
       kind: 'motion',
       id: 'motion.tilt',
     });
@@ -40,7 +44,7 @@ describe('舞台动作映射（S1）', () => {
       for (const line of episode.lines) {
         const cue = stageMotionCue(line);
         if (cue.kind === 'motion') expect(STAGE_SAFE_MOTIONS).toContain(cue.id);
-        else expect(cue.id).toBe('behavior.bow');
+        else expect(STAGE_SAFE_BEHAVIORS).toContain(cue.id);
       }
     }
   });
