@@ -31,7 +31,7 @@ import { useStageDirector } from './director';
 import type { StageScriptPlayer } from './stage-script-player';
 import { useStageGuests } from './cues/use-stage-guests';
 import { useStageSessionWriters } from './cues/use-stage-session-writers';
-import { cueToIntents, usePerformanceSession } from '../session';
+import { castProblemsToIntents, cueToIntents, usePerformanceSession } from '../session';
 
 export type { StageScriptPlayer } from './stage-script-player';
 
@@ -127,6 +127,8 @@ export function useStageScript(args: {
     setPositions(initialStagePositions(scene, cast));
     setPropLabel(null);
     setDegradedCues([]);
+    for (const intent of castProblemsToIntents(cast.problems)) session.submit(intent);
+    for (const problem of cast.problems) setDegradedCues((prev) => mergeDegradedReason(prev, problem));
     setEnded(false);
     setPlaying(true);
     playingRef.current = true;

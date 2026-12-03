@@ -49,6 +49,7 @@ export function resolveSceneGuests(guests?: readonly SceneGuest[]): {
       model,
       ...(guest.name ?? card?.name ? { name: guest.name ?? card?.name } : {}),
       ...(guest.scale ?? card?.scale ? { scale: guest.scale ?? card?.scale } : {}),
+      ...(guest.voice ?? card?.voice ? { voice: guest.voice ?? card?.voice } : {}),
     });
   }
   return { guests: resolved, problems };
