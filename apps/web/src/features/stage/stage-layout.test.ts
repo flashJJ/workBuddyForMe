@@ -9,6 +9,7 @@ import {
   computeActorLayout,
   DEFAULT_SLOT_PLACEMENTS,
   resolvePlacement,
+  slotScaleFromLayout,
   stageFacingYaw,
   STAGE_FACING_MAX_YAW,
 } from './stage-layout';
@@ -83,5 +84,32 @@ describe('v1.9 舞台布局纯函数', () => {
     expect(clampSceneZoom(2)).toBe(1.3);
     expect(clampRatio(-1)).toBe(0.05);
     expect(clampRatio(2)).toBe(0.95);
+  });
+
+  it('v6.11 缩放覆盖：倍率乘进高度，过渡时长写入布局', () => {
+    const layout = computeActorLayout('center', payload(), 'center', null, {
+      scale: 1.5,
+      durationMs: 1200,
+      ease: 'linear',
+    });
+    expect(layout.heightVh).toBeCloseTo(ACTOR_BASE_HEIGHT_RATIO * 100 * 1.12 * 1.5, 5);
+    expect(layout.scaleOverride).toBe(1.5);
+    expect(layout.transition).toContain('1200ms linear');
+    // 无覆盖时保持原过渡
+    expect(computeActorLayout('center', payload(), 'center').scaleOverride).toBe(1);
+  });
+
+  it('v6.11 放大时优先保头顶：中心下移，脚可落到画外', () => {
+    const tall = computeActorLayout('center', payload(), null, null, { scale: 1.8 });
+    expect(tall.heightVh).toBeGreaterThan(100);
+    // 头顶（中心 - 半高）仍在画内
+    expect(tall.topPct - tall.heightVh / 2).toBeGreaterThanOrEqual(2);
+    const small = computeActorLayout('center', payload(), null, null, { scale: 0.8 });
+    expect(small.topPct).toBeCloseTo(DEFAULT_SLOT_PLACEMENTS.center.y * 100, 5);
+  });
+
+  it('v6.11 滚轮反推基础 scale 时除掉剧本覆盖，避免二次相乘', () => {
+    const layout = computeActorLayout('center', payload(), null, null, { scale: 1.5 });
+    expect(slotScaleFromLayout(layout)).toBeCloseTo(DEFAULT_SLOT_PLACEMENTS.center.scale, 5);
   });
 });
