@@ -43,6 +43,8 @@ export interface StageScriptPlayer {
   readyCount: number;
   readyTotal: number;
   markActorReady: (slot: StageSlot) => void;
+  /** v6.13 M2：模型加载失败（客串降级为画外音） */
+  markActorFailed: (slot: StageSlot) => void;
   restart: () => void;
   toggle: () => void;
 }

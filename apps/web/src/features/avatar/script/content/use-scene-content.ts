@@ -23,6 +23,8 @@ export function useSceneContent(enabled: boolean): {
         if (!cancelled) setContent(isSceneContent(value) ? value : EMPTY);
       })
       .catch(() => {
+        // v6.13 M2：场景包加载失败只回退内置，原因可见（面板在 M4 消费）
+        console.warn('[scene-content] 场景包加载失败，仅使用内置场景');
         if (!cancelled) setContent(EMPTY);
       });
     return () => {

@@ -1,12 +1,12 @@
-# v6.13 M0 舞台写入所有权矩阵
+# v6.13 舞台写入所有权矩阵
 
-> 对应任务 T0.2。目的：先定义「哪块舞台归谁写」，M0 只记录与裁决，M2 才真正切换唯一写者。
-> 契约实现：`packages/shared/src/schemas/script/performance/session.ts`；窗口级单例：`apps/web/src/features/stage/session/performance-session.ts`。
+> 对应任务 T0.2（契约）与 T2.1/T2.2（切换）。目的：先定义「哪块舞台归谁写」，M0 只记录与裁决，M2 起会话是唯一写入口。
+> 契约实现：`packages/shared/src/schemas/script/performance/session.ts`；窗口级单例：`apps/web/src/features/stage/session/performance-session.ts`；写入者栈：同目录 `session-writers.ts`。
 
 ## 1. 原则
 
 1. **通道独占**：同一个通道/资源键，同一时刻只有一个 owner。
-2. **写者不变**：M0 阶段所有旧直写路径（`playBehavior` / `syncStageScene` / `attachProp` / `setScale` / 镜头 / BGM）原样保留；会话只收意图、出裁决、导快照。
+2. **写者已收口（M2）**：`submit()` 裁决通过后由会话回调 writer 执行；剧本/presence 不再直接写控制器。legacy 直写开关 `LEGACY_DIRECT_WRITE` 只保留一个版本（v6.14 删除），门禁 P9 禁止新增引用。
 3. **冲突不静默**：抢不到的一方不执行、不重试、不回落，写一条 `conflict` 或 `degraded` 条目；演出不中断。
 4. **同 owner 可覆盖**：同一 owner 对同一区域/资源键的后续意图视为更新，不记冲突。
 
@@ -14,13 +14,13 @@
 
 | 通道 | 资源键 | v6.12 实际写者 | M0 意图来源 | M2 唯一写者 | 冲突判定 |
 |---|---|---|---|---|---|
-| `body` | `body:<region>`（region 如 `upperBody`） | 剧本 motion/behavior/pose、presence 行为、帧台账 | `cueToIntents`（script）、`submitBehavior`（presence） | 会话 | 优先级高者接管；同优先级比 `at`（更早赢）；同优先级更晚者记 conflict |
-| `scene` | `scene:<slot>` | 舞台 `useStageSceneCues`、v6.9.2 行为绑定 | `cue.kind==='scene'` | 会话 | 同键第二个 owner 一律 conflict |
-| `prop` | `prop:<slot>`（手持）/ `prop:<instance>`（共享道具） | `useScriptProps` + prop-manifest 计划 | `cue.kind==='prop'` | 会话 | 同上 |
-| `scale` | `scale:<slot>` | 舞台布局缩放、桌宠 VrmSquash | `cue.kind==='scale'` | 会话 | 同上 |
-| `camera` | `camera` | 舞台导演台 / 剧本 camera cue | `cue.kind==='camera'` | 会话 | 同上 |
-| `audio` | `audio` | `useScriptBgm` | `cue.kind==='sound'` | 会话 | 同上 |
-| `cast` | `cast` | 场景 cast/guests 装载 | 本阶段未接入（留给 M1/M2 客串生命周期） | 会话 | 同上 |
+| `body` | `body:<region>`（region 如 `upperBody`） | 剧本 motion/behavior/pose、presence 行为、帧台账 | `cueToIntents`（script）、`submitBehavior`（presence） | 会话（body writer） | 优先级高者接管；同优先级比 `at`（更早赢）；同优先级更晚者记 conflict |
+| `scene` | `scene:<slot>` | 舞台 `useStageSceneCues`、v6.9.2 行为绑定 | `cue.kind==='scene'` | 会话（scene writer） | 同键第二个 owner 一律 conflict |
+| `prop` | `prop:<slot>`（手持）/ `prop:<instance>`（共享道具） | `useScriptProps` + prop-manifest 计划 | `cue.kind==='prop'` | 会话（prop writer） | 同上 |
+| `scale` | `scale:<slot>` | 舞台布局缩放、桌宠 VrmSquash | `cue.kind==='scale'` | 会话（scale writer） | 同上 |
+| `camera` | `camera` | 舞台导演台 / 剧本 camera cue | `cue.kind==='camera'` | 会话（camera writer） | 同上 |
+| `audio` | `audio` | `useScriptBgm` | `cue.kind==='sound'` | 会话（audio writer） | 同上 |
+| `cast` | `cast` | 场景 cast/guests 装载 | 客串加载失败降级（M2） | 会话（暂只记降级，不接管装载） | 同上 |
 
 `line` / `speak` / `expression` 属文本与表情通道，v6.13 不纳入会话治理，仍由执行端直写。
 
@@ -44,8 +44,10 @@
 - 快照 `performanceSession.snapshot()` 返回 `{ sceneId, applied, rejected, claims[], entries[] }`，M4 面板与 `__stageDebug.session` 共用；
 - 收场 `end()` 清空归属与条目、保留 `sceneId`；钩子卸载 `reset()` 清空全部。
 
-## 5. M0 边界
+## 5. 落地边界
 
-- 不切换写者、不改渲染、不改清理顺序；
-- 不接管客串模型装载与显隐（`cast` 通道留到 M2）；
-- 不引入 legacy 开关（M0 本来就没切）；写路径开关与删除计划见 M2 / v6.14。
+- M0 只记录与裁决；M2 起剧本/presence 通过会话写入，`camera`/`audio` 也在 M2 一并收口。
+- 客串模型装载仍由 `buildScriptCast` + 预载负责；加载失败只记 `degraded(guest)` 并隐藏渲染，台词按槽位照念（画外音）。
+- 客串入场/退场的渐显渐隐属于客串生命周期，直接走布局缩放的 `applyScale`（不提交 `scale` intent），避免与剧本 scale cue 抢同一资源键。
+- legacy 直写开关 `LEGACY_DIRECT_WRITE`（`session/legacy-write.ts`）标 `@deprecated`，只保留 v6.13 一个版本，**v6.14 删除**（连同 presence 分支与门禁 P9 规则）。
+- 清理统一走 `runSessionCleanup(trigger, targets)`：`exit` 收势回落、`replay` 立即复位、`interrupt` 先收客串再收道具。

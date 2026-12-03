@@ -1,6 +1,6 @@
 # v6.13 任务清单
 
-> 状态：🚧 M0–M1 已落地（会话契约 + 内容注册表 + 统一校验器），写者切换待 M2。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
+> 状态：🚧 M0–M2 已落地（会话契约 + 内容注册表 + 统一校验器 + 写者收口），生成器派生待 M3。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
 
 ## 现状核对（v6.12 之后）
 
@@ -44,14 +44,16 @@
 
 > 本阶段才切换「会话唯一写者」；切换前先跑通只读快照与混跑。
 
-- [ ] **T2.1** 舞台剧本写路径切到会话：`syncStageScene / attachProp / setScale / playBehaviorNow` 只由会话调用，cue 改为提交 intent。
-- [ ] **T2.2** presence 写路径切到会话：行为切换、场景组归属不再直写。
-- [ ] **T2.3** 会话接管统一清理：行为、场景组、手持道具、缩放、客串显隐；退出/重播/打断三态各一条断言。
-- [ ] **T2.4** 移除 legacy 直写开关：**计划 v6.14 删除**，本版只标记 deprecated 并在 check 中禁止新增引用。
-- [ ] **T2.5** 桌宠/剧本侧：未知 prop / scene / guest 进降级清单（舞台已有 motion/behavior/pose/scene/actor）。
-- [ ] **T2.6** 客串模型加载失败：记 `degraded(guest)`，台词照念（画外音），模型不出现。
-- [ ] **T2.7** 内容包/注册表加载失败可见：不合并、不中断，面板展示原因。
-- [ ] **T2.8** 生成输出：用 T1.3 的统一校验器拒绝未登记 actor/prop/scene/guest，不做静默替换。
+- [x] **T2.1** 舞台剧本写路径切到会话：`syncStageScene / attachProp / setScale / playBehaviorNow` 只由会话调用，cue 改为提交 intent。
+- [x] **T2.2** presence 写路径切到会话：行为切换、场景组归属不再直写。
+- [x] **T2.3** 会话接管统一清理：行为、场景组、手持道具、缩放、客串显隐；退出/重播/打断三态各一条断言。
+- [x] **T2.4** 移除 legacy 直写开关：**计划 v6.14 删除**，本版只标记 deprecated 并在 check 中禁止新增引用。
+- [x] **T2.5** 桌宠/剧本侧：未知 prop / scene / guest 进降级清单（舞台已有 motion/behavior/pose/scene/actor）。
+- [x] **T2.6** 客串模型加载失败：记 `degraded(guest)`，台词照念（画外音），模型不出现。
+- [x] **T2.7** 内容包/注册表加载失败可见：不合并、不中断，面板展示原因。
+- [x] **T2.8** 生成输出：用 T1.3 的统一校验器拒绝未登记 actor/prop/scene/guest，不做静默替换。
+
+> M2 落地：会话新增 `bind(writers)` 写者栈，`submit()` 裁决通过后由会话调用 writer；舞台 writer 在 `apps/web/src/features/stage/script/cues/use-stage-session-writers.ts`，清理三态在 `apps/web/src/features/stage/session/session-cleanup.ts`；legacy 开关 `LEGACY_DIRECT_WRITE` 标 `@deprecated`，`check-patterns` 的 `P9-legacy-stage-write` 禁止新增引用（v6.14 删除）；`cueToIntents` 补齐 prop/guest 降级，客串加载失败保留席位并隐藏渲染，生成期 `parseGeneratedScene` 追加 `validatePerformanceRefs`。
 
 ## M3 生成器原语派生
 

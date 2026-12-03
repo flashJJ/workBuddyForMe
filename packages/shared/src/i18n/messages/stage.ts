@@ -28,6 +28,8 @@ export const zhStage = {
       pose: '没有舞台对应姿势',
       scene: '未登记的场景组',
       actor: '不在本场演员表中',
+      prop: '未登记的道具',
+      guest: '客串角色不可用',
     },
     noScene: '剧本不存在或已被删除',
     propActions: {
