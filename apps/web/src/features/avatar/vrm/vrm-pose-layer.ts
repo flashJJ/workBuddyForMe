@@ -14,7 +14,7 @@ import {
 } from '../pose/head-overlay';
 import { VrmAnimationRuntime } from '../animation/adapters/vrm';
 import type { MotionContent } from '../animation';
-import { collectBehaviorClaims, type BehaviorClaim } from '../animation/frame/behavior-claims';
+import { collectBehaviorClaims, type BehaviorClaim } from '../animation/frame/behavior-claims'; import { maskIncludes } from '../animation/mask';
 import { poseForHold } from './prop-hold-pose';
 import { settleIdleHands } from '../animation/arms/settle';
 import { relaxIdleArms } from '../animation/arms/relax'; import { guardArmHang as guardIdleArmHang } from '../animation/arms/guard';
@@ -245,7 +245,7 @@ export class VrmPoseLayer {
   guardArmHang(t: number, weight = 1): void { guardIdleArmHang(this.normBones, weight, t, this.turn.yaw + this.anim.root.yaw); }
   applyPropHold(poseId: string, hand: 'left' | 'right' | 'both' = 'right'): void { this.anim.applyPose(poseForHold(poseId, hand, this.behaviorClaims), 1, 0, false); }
   /** 预览接管手部；待机手部补正见 animation/arms/settle.ts（不在此展开，守住 300 行门禁） */
-  get previewing(): boolean { return this.previewPose.active; }
+  get previewing(): boolean { return this.previewPose.active; } /** v6.11：舞台站姿是否启用（帧台账用） */ get stageStanceEnabled(): boolean { return this.stageMode; }
   settleHands(weight = 1): void { settleIdleHands(this.normBones, this.turn.yaw + this.anim.root.yaw, weight); }
   /** v4.0：内容包姿势预览（限时叠加，到期自动释放） */
   playPose(id: string, holdMs = 2400): boolean { return this.previewPose.play(id, holdMs); }
@@ -267,7 +267,7 @@ export class VrmPoseLayer {
     this.vrm.scene.rotation.y =
       this.baseSceneRotationY + this.turn.update(dt) + sway + root.yaw + this.facingCurrent;
     this.vrm.scene.rotation.z = this.baseSceneRotationZ + root.roll;
-    this.stageStance.apply(this.normBones);
+    this.stageStance.apply(this.normBones, this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'leftLeg') || maskIncludes(claim.mask, 'rightLeg')));
     this.liveliness.update(dt, this.sleeping);
     this.handClearance.update(dt, this.sleeping);
     reapplyPalms(this.normBones); // 掌心的最后写者：呼吸/防穿模调整上臂之后重新滚腕
