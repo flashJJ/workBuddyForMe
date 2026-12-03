@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveActiveLine } from '../stage-dialog-state';
 
-const SPEECH = { left: null, center: '中槽台词', right: null, farRight: null };
+const SPEECH = { left: null, center: '中槽台词', right: null, farRight: null, guest1: null, guest2: null };
 
 describe('v6.0 M5：舞台对话框取句', () => {
   it('mock 用聚焦席位；散焦不显示', () => {

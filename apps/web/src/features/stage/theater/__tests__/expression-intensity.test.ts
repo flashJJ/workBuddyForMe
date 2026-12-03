@@ -60,12 +60,21 @@ describe('舞台表情强度（M4）', () => {
 
     const episode = findTheaterEpisode();
     applyStageDirection(runtime, { t: 'cast', members: episode.cast });
-    expect(runtime.intensities).toEqual({ left: 2, center: 2, right: 2, farRight: 2 });
+    expect(runtime.intensities).toEqual({
+      left: 2,
+      center: 2,
+      right: 2,
+      farRight: 2,
+      guest1: 2,
+      guest2: 2,
+    });
     expect(runtime.expressions).toEqual({
       left: 'neutral',
       center: 'neutral',
       right: 'neutral',
       farRight: 'neutral',
+      guest1: 'neutral',
+      guest2: 'neutral',
     });
   });
 

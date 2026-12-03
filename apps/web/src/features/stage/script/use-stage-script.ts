@@ -14,7 +14,7 @@ import type { StageController } from '../use-stage-controller';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { useTheaterPreload } from '../theater/use-theater-preload';
 import { useTheaterReadiness } from '../theater/use-theater-readiness';
-import { actorSlot, buildScriptCast } from './script-cast';
+import { actorSlot, actorSlotStrict, buildScriptCast } from './script-cast';
 import { initialStagePositions, resolveMovePosition } from './script-position';
 import {
   countSceneLines,
@@ -28,12 +28,11 @@ import { useStageScaleCues } from './cues/use-stage-scale-cues';
 import type { ScriptSoundCue } from './script-bgm';
 import { useStageDirector } from './director';
 import type { StageScriptPlayer } from './stage-script-player';
+import { useStageGuests } from './cues/use-stage-guests';
 
 export type { StageScriptPlayer } from './stage-script-player';
 
-function emptyCues<T>(): Partial<Record<StageSlot, T>> {
-  return {};
-}
+function emptyCues<T>(): Partial<Record<StageSlot, T>> { return {}; }
 
 export function useStageScript(args: {
   enabled: boolean;
@@ -50,7 +49,8 @@ export function useStageScript(args: {
   tRef.current = t;
 
   // v6.2 M4：衣橱贴图按席位下发（不替换模型），这里只保留镜头/灯光偏好
-  const cast = React.useMemo(() => buildScriptCast(scene?.cast), [scene]);
+  // v6.12：客串模型随 cast 一起预载/预热，入场只做隐显不做二次加载
+  const cast = React.useMemo(() => buildScriptCast(scene?.cast, scene?.guests), [scene]);
   const readiness = useTheaterReadiness(cast.members, enabled && Boolean(scene));
   useTheaterPreload(cast.members, enabled && Boolean(scene));
 
@@ -68,21 +68,19 @@ export function useStageScript(args: {
   const [current, setCurrent] = React.useState<{ slot: StageSlot; text: string } | null>(null);
   const [motionCues, setMotionCues] = React.useState<Partial<Record<StageSlot, StageMotionCue>>>({});
   const [motionKeys, setMotionKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
-  const props = useScriptProps();
-  const applyPropCue = props.apply;
+  const props = useScriptProps(); const applyPropCue = props.apply;
   /** v6.3：换场/重播/收场都走 clear，把手持件与共享道具一起收掉 */
   const clearProps = props.clear;
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
-  const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({});
-  const [propLabel, setPropLabel] = React.useState<string | null>(null);
+  const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({}); const [propLabel, setPropLabel] = React.useState<string | null>(null);
   const sceneCues = useStageSceneCues();
   const scaleCues = useStageScaleCues();
+  const guests = useStageGuests({ guests: cast.guests, applyScale: scaleCues.apply });
   const [playing, setPlaying] = React.useState(true);
   const [ended, setEnded] = React.useState(false);
   const [degradedCues, setDegradedCues] = React.useState<readonly StageDegradedCue[]>([]);
   const playingRef = React.useRef(true);
-  const lineSeqRef = React.useRef(0);
-  const soundSeqRef = React.useRef(0);
+  const lineSeqRef = React.useRef(0); const soundSeqRef = React.useRef(0);
   const applyCameraCue = director.applyCameraCue;
   const total = React.useMemo(() => (scene ? countSceneLines(scene.beats.map((beat) => beat.cue)) : 0), [scene]);
 
@@ -95,6 +93,8 @@ export function useStageScript(args: {
     setMotionKeys(emptyCues());
     sceneCues.clear();
     scaleCues.clear();
+    // v6.12：客串从隐藏态起步（入场时再渐显），旧场景的排期归零
+    guests.reset();
     clearProps();
     setSoundCue(null);
     setPositions(initialStagePositions(scene, cast));
@@ -106,7 +106,7 @@ export function useStageScript(args: {
     lineSeqRef.current = 0;
     soundSeqRef.current = 0;
     controllerRef.current.applyDirection({ t: 'cast', members: cast.members });
-  }, [enabled, scene, cast, runId, clearProps, sceneCues.clear, scaleCues.clear]);
+  }, [enabled, scene, cast, runId, clearProps, sceneCues.clear, scaleCues.clear, guests.reset]);
 
   // 收场/收起舞台：剧本被外部卸载时也要把道具收回（end 回调之外的兜底）
   React.useEffect(() => {
@@ -122,11 +122,18 @@ export function useStageScript(args: {
     let disposed = false;
     let raf = 0;
     let last = performance.now();
+    let sceneEnded = false;
     const sink: CueSink = {
       execute(entry: CueLogEntry, _random: () => number) {
         const controller = controllerRef.current;
         const cue = entry.cue;
-        const slot = actorSlot(cast, (cue as { actor?: string }).actor);
+        const slot = actorSlotStrict(cast, (cue as { actor?: string }).actor);
+        if (!slot) {
+          // v6.12：未知 actor fail-closed，不再静默派给主角
+          const actor = (cue as { actor?: string }).actor ?? 'unknown';
+          setDegradedCues((prev) => mergeDegradedCue(prev, 'actor', actor));
+          return;
+        }
         const say = (text: string) => {
           controller.applyDirection({ t: 'focus', slot });
           controller.applyDirection({ t: 'speech', slot, text, seq: lineSeqRef.current });
@@ -173,10 +180,13 @@ export function useStageScript(args: {
         }
         if (cue.kind === 'camera') {
           // v6.2 M1：镜头目标按槽位记录，舞台据此只给目标席特写
-          applyCameraCue(cue.preset, cue.target ? actorSlot(cast, cue.target) : null);
-          if (cue.target) {
-            controller.applyDirection({ t: 'focus', slot: actorSlot(cast, cue.target) });
+          const target = cue.target ? actorSlotStrict(cast, cue.target) : null;
+          if (cue.target && !target) {
+            setDegradedCues((prev) => mergeDegradedCue(prev, 'actor', cue.target!));
+            return;
           }
+          applyCameraCue(cue.preset, target);
+          if (target) controller.applyDirection({ t: 'focus', slot: target });
         }
         if (cue.kind === 'sound') {
           // v6.1 L5：BGM 交给 ScriptStageLayer 的 useScriptBgm 播放
@@ -195,20 +205,27 @@ export function useStageScript(args: {
         }
         if (cue.kind === 'scene') {
           // v6.10：场景组按 actor 下发到对应席位；未登记场景组进降级清单
-          const slot = actorSlot(cast, cue.actor);
+          const target = actorSlotStrict(cast, cue.actor);
+          if (!target) {
+            setDegradedCues((prev) => mergeDegradedCue(prev, 'actor', cue.actor ?? 'unknown'));
+            return;
+          }
           if (!scenePlacements(cue.scene, 'stage')) {
             setDegradedCues((prev) => mergeDegradedCue(prev, 'scene', cue.scene));
             return;
           }
-          if (cue.action === 'show') sceneCues.show(slot, cue.scene);
-          else sceneCues.hide(slot);
+          if (cue.action === 'show') sceneCues.show(target, cue.scene);
+          else sceneCues.hide(target);
         }
       },
       end() {
         setEnded(true);
+        sceneEnded = true;
         // v6.3：收场把道具收回，避免下一场/下一轮重播时残留
         clearProps();
         sceneCues.clear();
+        // v6.12：客串退场（渐隐 + 缩回入场尺寸）
+        guests.end();
         scaleCues.end();
       },
     };
@@ -230,6 +247,8 @@ export function useStageScript(args: {
       const dt = playingRef.current ? now - last : 0;
       last = now;
       scriptDirector.update(dt);
+      // v6.12：客串排期只在 active 翻转时写入，避免每帧 setState
+      guests.tick(dt, sceneEnded);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -238,7 +257,7 @@ export function useStageScript(args: {
       cancelAnimationFrame(raf);
       scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue, clearProps, sceneCues.clear, sceneCues.show, sceneCues.hide, scaleCues.apply, scaleCues.end]);
+  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue, clearProps, sceneCues.clear, sceneCues.show, sceneCues.hide, scaleCues.apply, scaleCues.end, guests.tick, guests.end]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {
