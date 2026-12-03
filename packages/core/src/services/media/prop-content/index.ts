@@ -15,6 +15,7 @@ import {
   readPropAsset,
   readPropPackPayload,
 } from '../../../capabilities/effects/prop-pack';
+import { readScenePackPayload } from '../../../capabilities/effects/scene-pack';
 
 /** v4.3 M3：聚合已启用的 prop-pack，生成会话级道具快照 */
 /** v6.13 M1：同一份快照附带场景组与客串角色卡 */
@@ -93,6 +94,26 @@ export interface PropContentServiceDeps {
   rootDir?: string;
 }
 
+export type ContentPackKind = 'prop-pack' | 'scene-pack';
+
+/** v6.15 M1：内容包管理行（含停用包；来源目录用相对路径，不暴露绝对路径） */
+export interface ContentPackRow {
+  id: string;
+  name: string;
+  version: string;
+  kind: ContentPackKind;
+  status: 'enabled' | 'disabled';
+  sourceDir: string;
+  /** 清单声明的校验和条目数 */
+  checksums: number;
+  /** 包内声明的资源许可（道具包按 license 去重；场景包无许可字段） */
+  licenses: string[];
+  counts: { props: number; scenes: number; sceneSets: number; guests: number };
+  /** 读取/解析问题；非法包不静默跳过 */
+  problems: string[];
+  lastError: string | null;
+}
+
 export function createPropContentService(deps: PropContentServiceDeps) {
   const repo = createCapabilityRepository(deps.db);
   const rootDir = deps.rootDir ?? getDataDir('capabilities');
@@ -114,6 +135,45 @@ export function createPropContentService(deps: PropContentServiceDeps) {
           };
         });
       return mergePropContent(sources);
+    },
+
+    /** v6.15 M1：内容包管理列表（prop-pack / scene-pack，含停用包与问题） */
+    listPacks(): ContentPackRow[] {
+      const rows: ContentPackRow[] = [];
+      for (const view of repo.list()) {
+        if (view.kind !== 'prop-pack' && view.kind !== 'scene-pack') continue;
+        const manifest = repo.getManifest(view.id);
+        const packDir = join(rootDir, view.id);
+        const row: ContentPackRow = {
+          id: view.id,
+          name: view.name,
+          version: view.version,
+          kind: view.kind,
+          status: view.status,
+          sourceDir: `capabilities/${view.id}`,
+          checksums: manifest ? Object.keys(manifest.checksums).length : 0,
+          licenses: [],
+          counts: { props: 0, scenes: 0, sceneSets: 0, guests: 0 },
+          problems: [],
+          lastError: view.lastError,
+        };
+        try {
+          if (view.kind === 'prop-pack') {
+            const payload = readPropPackPayload(packDir);
+            row.counts.props = payload.props.length;
+            row.licenses = [...new Set(payload.props.map((prop) => prop.license))].sort();
+            row.counts.sceneSets = readOptionalSceneSets(packDir)?.sceneSets.length ?? 0;
+            row.counts.guests = readOptionalGuests(packDir)?.guests.length ?? 0;
+          } else {
+            row.counts.scenes = readScenePackPayload(packDir).scenes.length;
+          }
+        } catch (error) {
+          // 包文件缺失/损坏属于可预期状态：记录原因，管理面板拒绝启用
+          row.problems.push(error instanceof Error ? error.message : 'content:invalid');
+        }
+        rows.push(row);
+      }
+      return rows;
     },
 
     /** 仅服务已启用包且被 payload 声明的资源，防止任意文件读取 */

@@ -25,10 +25,12 @@
 
 ## M1 内容包管理
 
-- [ ] **T1.1** 服务端：包列表（来源目录、版本、许可、校验和、启停状态）与启停接口。
-- [ ] **T1.2** web：内容面板升级为可管理列表，启停后提示「下一次挂载生效」。
-- [ ] **T1.3** 非法包拒绝：启停与加载同一套统一校验器，原因逐条展示。
-- [ ] **T1.4** 单测：启停状态机、非法包拒绝、面板四态。
+- [x] **T1.1** 服务端：包列表（来源目录、版本、许可、校验和、启停状态）与启停接口。
+- [x] **T1.2** web：内容面板升级为可管理列表，启停后提示「下一次挂载生效」。
+- [x] **T1.3** 非法包拒绝：启停与加载同一套统一校验器，原因逐条展示。
+- [x] **T1.4** 单测：启停状态机、非法包拒绝、面板四态。
+
+> M1 落地：`prop-content` 服务新增 `listPacks()`（prop-pack + scene-pack，含停用包），行为 `{ sourceDir: capabilities/<id>, checksums, licenses, counts, problems, lastError }`；新增 `GET /api/prop-content/packs`（`/api/content-packs` 已被 v2.18 知识内容包占用，不复用）。启停直接复用既有 `POST /api/capabilities/<id>/enable|disable`，不新增第二条启停路径；舞台在下一次挂载时使用新集合。有问题的停用包在 UI 禁用「启用」并逐条展示 `problems`。web 侧 `ContentPacksView`（体检摘要）保留，新增 `ContentPackManager` 管理与纯视图测试（6 例）。
 
 ## M2 客串角色卡编辑器
 
