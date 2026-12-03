@@ -15,6 +15,7 @@ const ALL_BODY: BoneMask = { include: ['spine', 'head', 'leftArm', 'rightArm', '
 const ARMS: BoneMask = { include: ['leftArm', 'rightArm'] };
 const REACT: BoneMask = { include: ['spine', 'head', 'leftArm', 'rightArm'] };
 const SWAY: BoneMask = { include: ['spine', 'leftLeg', 'rightLeg'] };
+const LEGS: BoneMask = { include: ['leftLeg', 'rightLeg'] };
 const GAZE: BoneMask = { include: ['head', 'spine'] };
 const SEAT: BoneMask = { include: ['spine', 'leftLeg', 'rightLeg'] };
 const HOLD_LEFT: BoneMask = { include: ['leftArm'] };
@@ -120,6 +121,17 @@ export class VrmFrameLedger {
         priority: FRAME_PRIORITY.idle,
         weight: 0.6,
         intent: 'motion.stance-sway',
+      });
+    }
+    if (this.pose.stageStanceEnabled) {
+      // v6.11：舞台站姿是 base 级 claim；行为接管腿脚时优先级更高、自动成为 winner
+      this.ledger.claimMask(LEGS, {
+        owner: 'base:stage-stance',
+        layer: 'base',
+        mode: 'override',
+        priority: FRAME_PRIORITY.idle,
+        weight: 1,
+        intent: 'pose.stage-stance',
       });
     }
     if (this.pose.seated) {
