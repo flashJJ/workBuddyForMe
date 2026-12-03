@@ -33,22 +33,23 @@ export function usePetStageRuntime(options: {
     },
     [options.controllerRef],
   );
-  // v6.8：场景组走 syncStage；桌宠没有第二个 stage 计划，不会与剧本 cue 抢表
+  // v6.8：场景组走场景通道；v6.9.1 起按占用者分槽（presence），
+  // 剧本 cue 收起自己的场景组时不会把工作态的桌子一起删掉。
   const showScene = React.useCallback(
     (id: string) => {
       const controller = options.controllerRef.current as {
-        syncStageProps?: (placements: readonly StagePropPlacement[]) => void;
+        syncStageScene?: (owner: string, placements: readonly StagePropPlacement[] | null) => void;
       } | null;
       const placements = scenePlacements(id, 'pet');
-      if (placements) controller?.syncStageProps?.(placements);
+      if (placements) controller?.syncStageScene?.('presence', placements);
     },
     [options.controllerRef],
   );
   const hideScene = React.useCallback(() => {
     const controller = options.controllerRef.current as {
-      syncStageProps?: (placements: readonly StagePropPlacement[]) => void;
+      syncStageScene?: (owner: string, placements: readonly StagePropPlacement[] | null) => void;
     } | null;
-    controller?.syncStageProps?.([]);
+    controller?.syncStageScene?.('presence', null);
   }, [options.controllerRef]);
   const presence = usePetPresence({
     workState: options.workState,

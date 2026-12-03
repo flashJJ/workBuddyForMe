@@ -200,6 +200,8 @@ export class VrmCueAdapter implements CueSink {
       return;
     }
     this.behaviorByScene.set(sceneId, behavior);
+    // v6.9.1：伏案等行为自带场景组（伏案必有桌），切行为时自动换组，无需剧本显式写 scene
+    this.sceneCues.applyBehavior(behavior, sceneId);
   }
 
   private look(target: ScriptLookTarget, weight = 1): void {

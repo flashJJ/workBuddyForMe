@@ -24,8 +24,8 @@
 
 ## 当前状态
 
-- 最新发布：v6.9.0「动作底座三连」（2026-12-03，tag `v6.9.0` 本地创建、未推送；一次收口 v6.7–v6.9，发行说明见 [v6.9.0](./v6.9.0-release-notes.md)）；此前 v6.6.0「姿态归位与持物组件化」见 [v6.6.0](./v6.6.0-release-notes.md)。
-- 当前版本：v6.9「串得起来」——桌边动作组、场景组与课桌、剧本/舞台/presence 共用同一套动作底座；状态为**已发布**，方案见 [docs/plan/v6.9](../plan/v6.9/README.md)。
+- 最新发布：v6.9.1「场景组所有权修复」（2026-12-03，tag `v6.9.1` 本地创建、未推送；修复「桌子消失、伏案还在」，发行说明见 [v6.9.1](./v6.9.1-release-notes.md)）；v6.9.0「动作底座三连」见 [v6.9.0](./v6.9.0-release-notes.md)。
+- 当前版本：v6.9「串得起来」——桌边动作组、场景组与课桌、剧本/舞台/presence 共用同一套动作底座；状态为**已发布**（补丁 6.9.1），方案见 [docs/plan/v6.9](../plan/v6.9/README.md)。
 - 下一版本：v6.10（待排）——舞台多席场景组按席锚点、坐姿工作正式化（椅子 + seat + 坐姿动作组）。
 - 上一版：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
@@ -155,9 +155,16 @@
 | v6.6 | 姿态归位与持物组件化：坐标系归一、持物 grip、姿势巡检与手臂语义收归 motion | ✅ 已发布 v6.6.0 | 2026-12-03 | [方案](../plan/v6.6/README.md) · [规格](../plan/v6.6/spec.md) · [任务](../plan/v6.6/tasks.md) · [巡检](../plan/v6.6/pose-audit.md) | [v6.6.0](./v6.6.0-release-notes.md) | — | `v6.6.0`（本地） |
 | v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.7/README.md) · [任务](../plan/v6.7/tasks.md) · [参考来源](../plan/v6.7/reference-sources.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
 | v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.8/README.md) · [任务](../plan/v6.8/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
-| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
+| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) · [v6.9.1](./v6.9.1-release-notes.md) | — | `v6.9.0` / `v6.9.1`（本地） |
 
 ## 已发布记录（按版本倒序）
+
+### v6.9.1 场景组所有权修复
+
+- 交付：场景组按占用者分槽（presence / script / directive），任一方收起不误删别人的桌子；剧本行为 cue 自动带出 `BEHAVIOR_SCENES` 场景组，`moment.work-rest` 等不再「伏案没桌」。
+- 变更：`VrmController.syncStageScene(owner, placements)` 新入口；场景组模块迁入 `vrm/props/scene/`；无数据库迁移、无新增设置/依赖/资产。
+- 验证：`pnpm check` 全绿；真机 presence→剧本清空后桌子保留、`moment.work-rest` 1.3s 有桌 / 3.5s 随行为收起、`moment.desk-work` 0.4s 出现 / 5.2s 收起 / 6.4s 行为回 null。
+- 链接：[发行说明](./v6.9.1-release-notes.md) · [避坑 #55](../wiki/motion-library/pitfalls.md)
 
 ### v6.9 动作底座三连（有据可依 → 有张桌子 → 串得起来）
 
