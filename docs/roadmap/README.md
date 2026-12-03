@@ -24,9 +24,9 @@
 
 ## 当前状态
 
-- 最新发布：v6.10.0「家当齐了」（2026-12-03，tag `v6.10.0` 本地创建、未推送；道具 15→28、场景组 4 套与多实例、舞台 `scene` cue 接线，发行说明见 [v6.10.0](./v6.10.0-release-notes.md)）；此前 v6.9.2「行为驱动场景」见 [v6.9.2](./v6.9.2-release-notes.md)、v6.9.1「场景组所有权修复」见 [v6.9.1](./v6.9.1-release-notes.md)、v6.9.0「动作底座三连」见 [v6.9.0](./v6.9.0-release-notes.md)。
-- 当前版本：v6.10「家当齐了」——道具扩容与场景组多实例、舞台按席场景 cue；状态为**已发布**（6.10.0），方案见 [docs/plan/v6.10](../plan/v6.10/README.md)。
-- 下一版本：v6.11「演得有大小」——表演期按需缩放与舞台行为解锁（方案见 [docs/plan/v6.11](../plan/v6.11/README.md)）；后续 v6.12 临时角色客串、v6.13 演出会话与内容注册表（排查见 [performance](../plan/performance/README.md)）。
+- 最新发布：v6.11.0「演得有大小」（2026-12-03，tag `v6.11.0` 本地创建、未推送；剧本 `scale` cue、舞台布局缩放与桌宠模型缩放，发行说明见 [v6.11.0](./v6.11.0-release-notes.md)）；此前 v6.10.0「家当齐了」见 [v6.10.0](./v6.10.0-release-notes.md)、v6.9.2「行为驱动场景」见 [v6.9.2](./v6.9.2-release-notes.md)。
+- 当前版本：v6.11「演得有大小」——表演缩放已交付；舞台行为解锁（M3）顺延，方案见 [docs/plan/v6.11](../plan/v6.11/README.md)。
+- 下一版本：v6.12「请得来客串」——临时角色加入与退场（方案见 [docs/plan/v6.12](../plan/v6.12/README.md)）；后续 v6.13 演出会话与内容注册表（排查见 [performance](../plan/performance/README.md)）。
 - 上一版：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
@@ -157,8 +157,17 @@
 | v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.8/README.md) · [任务](../plan/v6.8/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 / v6.9.2 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) · [v6.9.1](./v6.9.1-release-notes.md) · [v6.9.2](./v6.9.2-release-notes.md) | — | `v6.9.0` / `v6.9.1` / `v6.9.2`（本地） |
 | v6.10 | 家当齐了：道具 15→28、场景组 4 套与多实例、舞台 scene cue | ✅ 已发布 v6.10.0 | 2026-12-03 | [方案](../plan/v6.10/README.md) · [任务](../plan/v6.10/tasks.md) | [v6.10.0](./v6.10.0-release-notes.md) | — | `v6.10.0`（本地） |
+| v6.11 | 演得有大小：`scale` cue、舞台布局缩放、桌宠模型缩放（行为解锁顺延） | ✅ 已发布 v6.11.0 | 2026-12-03 | [方案](../plan/v6.11/README.md) · [任务](../plan/v6.11/tasks.md) | [v6.11.0](./v6.11.0-release-notes.md) | — | `v6.11.0`（本地） |
 
 ## 已发布记录（按版本倒序）
+
+### v6.11.0 演得有大小（表演缩放）
+
+- 交付：shared 新增 `scale` cue（0.6–1.8 / ≤5000ms / ease / returnOnEnd / actor，body 独占轨）；舞台按布局缩放并优先保头顶，滚轮反推除掉覆盖；桌宠在 `VrmSquash` 上叠表演倍率（0.6–1.3），refit 后不漂移；换场/收场统一回落。
+- 变更：`ActorLayout` 增 `scaleOverride` / `transition`；`StageScriptPlayer` 拆到独立类型文件，cue 状态收进 `stage/script/cues/`；`VrmController.setScale` 与 `captureBaseScale(fromFit?)` 新增；无数据库迁移（schema 67）、备份 schema 10 不变、无新增设置项/依赖。
+- 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 413 文件 1993 项）；stage-script e2e 3/3；真机三席构图矩阵与 30 次长跑待补测。
+- 未实施：舞台站姿所有权改造与行为白名单扩容（M3），顺延。
+- 链接：[发行说明](./v6.11.0-release-notes.md) · [避坑 #59 / #60](../wiki/motion-library/pitfalls.md)
 
 ### v6.10.0 家当齐了（道具扩容与场景组多实例）
 

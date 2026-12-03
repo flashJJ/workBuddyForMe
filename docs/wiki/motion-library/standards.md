@@ -70,6 +70,14 @@
 - **MUST** 舞台 `scene` cue 按 `actorSlot` 下发到对应演员控制器，未登记场景组进降级清单（`scene`），不得静默吞掉。
 - **MUST** 道具契约类型放 `prop-spec.ts`；`prop-manifest.ts` 只做转发，禁止注册表反向从 manifest 导入类型（[pitfalls #58](./pitfalls.md)）。
 
+### 2.8 表演缩放（v6.11）
+
+- **MUST** 缩放只通过 `scale` cue（body 轨）表达；舞台走布局覆盖、桌宠走模型倍率，同一演员同一时刻只允许一种主动缩放。
+- **MUST** 布局高度是「基础 × 聚焦 × 画面缩放 × 剧本覆盖」的合成值；滚轮/拖拽只写基础 scale，反推时必须除掉剧本覆盖（[pitfalls #59](./pitfalls.md)）。
+- **MUST** 放大时优先保证头顶不出画（中心下移），不得为了塞下脚而裁头；非等比形变明确不做。
+- **MUST** 桌宠模型倍率限制在 0.6–1.3，更大尺寸走舞台布局；根节点 scale 的唯一写者是 `VrmSquash`，取景只提供基准（[pitfalls #60](./pitfalls.md)）。
+- **MUST** 场景结束/被取消时按 `returnOnEnd`（缺省 true）回落；换场/重播统一回 1，长跑不得残留巨人状态。
+
 ## 3. MUST NOT（禁止）
 
 - 禁止用模型专属欧拉补偿常量「治好一个模型、弄坏另一个」；
@@ -119,7 +127,10 @@
 | 道具加载与落点 | `apps/web/src/features/avatar/vrm/props/{prop-asset,vrm-prop-layer}.ts` |
 | 场景组与落点 | `apps/web/src/features/avatar/vrm/props/scene/scene-sets.ts` |
 | 剧本场景 cue 执行 | `apps/web/src/features/avatar/script/adapters/scene-cues.ts` |
-| 舞台 scene cue 状态 | `apps/web/src/features/stage/script/use-stage-scene-cues.ts` |
+| 舞台 scene cue 状态 | `apps/web/src/features/stage/script/cues/use-stage-scene-cues.ts` |
+| 舞台 scale cue 状态 | `apps/web/src/features/stage/script/cues/use-stage-scale-cues.ts` |
+| 舞台布局缩放 | `apps/web/src/features/stage/stage-layout.ts` |
+| 桌宠模型缩放 | `apps/web/src/features/avatar/vrm/overlay/vrm-squash.ts` |
 | 避坑记录 | `docs/wiki/motion-library/pitfalls.md` |
 
 场景组约定：整组进场的落点只在 `scene-sets.ts` 维护，presence / 剧本 cue / 舞台三个入口都读 `scenePlacements()`，不允许在各自模块里重写坐标；新增场景组必须过 `validateSceneSet` 并补一条行为映射或剧本用例。
