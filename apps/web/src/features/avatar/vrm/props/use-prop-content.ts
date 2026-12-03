@@ -8,6 +8,7 @@ import {
   type SceneSetSpec,
 } from '@wbfm/shared/schemas';
 import { apiGet } from '@/lib/api/client';
+import { recordPropContentVersion } from '../../content-version';
 import { AVATAR_MODELS } from '../../ui/avatar-models';
 import { PROPS, type PropRegistry, type PropSpec } from './prop-manifest';
 import { SCENE_SETS, registerSceneSets } from './scene/scene-sets';
@@ -75,11 +76,13 @@ export function usePropContent(): {
         setSceneSets(accepted.sceneSets);
         setGuests(accepted.guests);
         setProblems(accepted.problems);
+        recordPropContentVersion(value.version);
       })
       .catch(() => {
         // 内容服务不可用时保持内置道具；v6.13 M2：原因可见，不阻塞渲染（面板在 M4 消费）
         console.warn('[prop-content] 内容包加载失败，使用内置道具');
         setProblems(['content:unavailable']);
+        recordPropContentVersion('unavailable');
       })
       .finally(() => {
         if (!cancelled) setReady(true);
