@@ -43,6 +43,18 @@ export const enStage = {
       attach: 'attach',
       detach: 'detach',
     },
+    session: {
+      title: 'Performance session',
+      actors: 'Actors',
+      scenes: 'Scene sets',
+      scales: 'Scale',
+      camera: 'Camera',
+      degraded: 'Degraded',
+      conflicts: 'Conflicts',
+      none: '—',
+      guest: 'guest',
+      failed: 'load failed',
+    },
   },
   theater: {
     title: 'Mini theater',

@@ -1,6 +1,6 @@
 # v6.13 任务清单
 
-> 状态：🚧 M0–M3 已落地（会话契约 + 内容注册表 + 统一校验器 + 写者收口 + 生成器派生），观测面板待 M4。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
+> 状态：🚧 M0–M4 已落地（会话契约 + 内容注册表 + 统一校验器 + 写者收口 + 生成器派生 + 观测面板），验收收尾待 M5。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
 
 ## 现状核对（v6.12 之后）
 
@@ -66,9 +66,11 @@
 
 ## M4 观测与调试
 
-- [ ] **T4.1** 「演出会话」面板：演员表（含客串状态）、场景组归属、当前缩放、镜头、降级/冲突清单。
-- [ ] **T4.2** `__stageDebug.session` / `__petDebug.session` 暴露同一快照，E2E 可断言。
-- [ ] **T4.3** 帧台账冲突汇总进面板，不再只打 console。
+- [x] **T4.1** 「演出会话」面板：演员表（含客串状态）、场景组归属、当前缩放、镜头、降级/冲突清单。
+- [x] **T4.2** `__stageDebug.session` / `__petDebug.session` 暴露同一快照，E2E 可断言。
+- [x] **T4.3** 帧台账冲突汇总进面板，不再只打 console。
+
+> M4 落地：面板在 `apps/web/src/features/stage/session/session-panel.tsx`（折叠在剧本状态卡内，数据来自可订阅的 `performanceSession.getSnapshot()`）；`__stageDebug` 由 `stage-debug.ts` 在舞台窗口挂载（生产/SSR 不挂载），`__petDebug.session` 通过 `registerPetSessionSnapshot` 由桌宠 presence 注册 getter（avatar 不反向依赖 stage）；帧台账冲突由 `animation/frame/conflicts.ts` 按「区域+写者组」聚合最近 20 条，面板与 `__stageDebug.conflicts` 共读。
 
 ## M5 验收与收尾
 

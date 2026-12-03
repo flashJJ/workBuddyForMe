@@ -57,3 +57,9 @@ export {
   createScriptPrimitiveSets,
   type ScriptPrimitiveCatalog,
 } from './script/validation/registry';
+export {
+  frameConflicts,
+  resetFrameConflicts,
+  type FrameConflictEntry,
+} from './animation/frame/conflicts';
+export { installPetScriptDebug, registerPetSessionSnapshot } from './script/debug';

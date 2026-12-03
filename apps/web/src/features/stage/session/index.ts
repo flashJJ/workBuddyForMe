@@ -11,6 +11,15 @@ export type {
   SceneIntentPayload,
 } from './script-intents';
 export { usePerformanceSession } from './use-performance-session';
+export { installStageDebug } from './stage-debug';
+export type { StageDebugApi } from './stage-debug';
+export { SessionPanel } from './session-panel';
+export type {
+  SessionPanelActor,
+  SessionPanelProps,
+  SessionPanelScale,
+  SessionPanelScene,
+} from './session-panel';
 export { LEGACY_DIRECT_WRITE } from './legacy-write';
 export { runSessionCleanup } from './session-cleanup';
 export type { CleanupTrigger, SessionCleanupTargets } from './session-cleanup';

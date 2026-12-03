@@ -45,6 +45,8 @@ export interface StageScriptPlayer {
   markActorReady: (slot: StageSlot) => void;
   /** v6.13 M2：模型加载失败（客串降级为画外音） */
   markActorFailed: (slot: StageSlot) => void;
+  /** v6.13 M4：加载失败的席位（面板展示客串状态） */
+  failedActors: readonly StageSlot[];
   restart: () => void;
   toggle: () => void;
 }
