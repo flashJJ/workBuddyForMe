@@ -30,6 +30,8 @@ function durationOf(cue: Cue): number {
     case 'move':
     case 'camera':
       return cue.durationMs ?? 0;
+    case 'scale':
+      return cue.durationMs ?? 800;
     case 'wait':
       return cue.ms;
     case 'expression':
@@ -70,6 +72,7 @@ export function compilePerformanceScore(
       case 'motion':
       case 'behavior':
       case 'sequence':
+      case 'scale':
         score.tracks.body.push({ at, cue });
         return;
       case 'move':
