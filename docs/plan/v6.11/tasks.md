@@ -1,7 +1,6 @@
 # v6.11 任务清单
 
-> 状态：⏸ 缩放部分已收口（6.11.0）；M3 舞台行为解锁未实施，顺延到后续版本。
-> 自动化与门禁已全绿；真机构图矩阵留桌面端补测。
+> 状态：✅ 已收口（6.11.0 缩放 / 6.11.1 舞台行为解锁）。自动化与门禁已全绿；真机构图矩阵与长跑留桌面端补测。
 
 ## M0 `scale` cue 契约
 
@@ -25,11 +24,11 @@
 - [x] **T2.3** `VrmController.setScale` + 适配器 `scale` 执行器，场景结束回落 600ms。
 - [x] **T2.4** `returnOnEnd=false` 保留尺寸；控制器缺失能力只告警不中断。
 
-## M3 舞台行为解锁（未实施，顺延）
+## M3 舞台行为解锁（v6.11.1）
 
-- [ ] **T3.1** `VrmStageStance` 从每帧强制降为 base claim，行为接管腿脚/手指时让位。
-- [ ] **T3.2** 舞台可用行为 ≥10（hands-on-hips / chin-rest / hug / yawn / work-focus 等）。
-- [ ] **T3.3** 冲突进帧台账并可见；不安全动作保留降级原因。
+- [x] **T3.1** `VrmStageStance` 从每帧强制降为 base 级 claim：行为轨道声明腿脚时让位（不写不复位），退出后恢复。
+- [x] **T3.2** 舞台可用行为 ≥10：bow / hands-on-hips / chin-rest / hug / yawn / eat-rice / work-focus / wake / scold-fat / head-pat。
+- [x] **T3.3** 帧台账新增 `base:stage-stance`：行为接管时为 winner，冲突可见；不安全行为保留降级原因。
 
 ## M4 验证与收尾
 
@@ -39,4 +38,4 @@
 - [x] **T4.4** 文档：changelog / pitfalls / standards / 发行说明 / roadmap 索引。
 - [x] **T4.5** 门禁：`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿。
 
-已知边界：舞台行为解锁（M3）未实施；家具不随演员缩放（家具在演员本地场景内，自然跟随画布）；非等比形变明确不做。
+已知边界：家具不随演员缩放（家具在演员本地场景内，自然跟随画布）；非等比形变明确不做；舞台仍不做躺/坐/抓取。

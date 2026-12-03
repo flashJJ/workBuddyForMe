@@ -78,6 +78,12 @@
 - **MUST** 桌宠模型倍率限制在 0.6–1.3，更大尺寸走舞台布局；根节点 scale 的唯一写者是 `VrmSquash`，取景只提供基准（[pitfalls #60](./pitfalls.md)）。
 - **MUST** 场景结束/被取消时按 `returnOnEnd`（缺省 true）回落；换场/重播统一回 1，长跑不得残留巨人状态。
 
+### 2.9 舞台站姿所有权（v6.11.1）
+
+- **MUST** 把舞台固定站姿视为 base 级 claim：行为轨道声明了腿脚（`leftLeg / rightLeg`）时让位，不写也不复位；行为结束后下一帧自动恢复。
+- **MUST** 新增舞台行为时检查它的 mask 是否含腿脚，而不是继续收缩白名单；会改常驻状态或依赖外部交互的行为（idle/sleep/face-away/lifted/land）仍禁止上台。
+- **MUST** 站姿与行为的冲突在帧台账可见（`base:stage-stance` claim），不允许静默覆盖（[pitfalls #61](./pitfalls.md)）。
+
 ## 3. MUST NOT（禁止）
 
 - 禁止用模型专属欧拉补偿常量「治好一个模型、弄坏另一个」；
