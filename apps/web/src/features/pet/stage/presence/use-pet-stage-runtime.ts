@@ -3,7 +3,6 @@
 import * as React from 'react';
 import type { PetWorkBase } from '@wbfm/shared';
 import type { PetPresenceState } from '@wbfm/shared/pet';
-import { scenePlacements, type StagePropPlacement } from '@/features/avatar';
 import { getPetBridge } from '../../pet-bridge';
 import { usePetPresence } from './use-pet-presence';
 
@@ -33,31 +32,13 @@ export function usePetStageRuntime(options: {
     },
     [options.controllerRef],
   );
-  // v6.8：场景组走场景通道；v6.9.1 起按占用者分槽（presence），
-  // 剧本 cue 收起自己的场景组时不会把工作态的桌子一起删掉。
-  const showScene = React.useCallback(
-    (id: string) => {
-      const controller = options.controllerRef.current as {
-        syncStageScene?: (owner: string, placements: readonly StagePropPlacement[] | null) => void;
-      } | null;
-      const placements = scenePlacements(id, 'pet');
-      if (placements) controller?.syncStageScene?.('presence', placements);
-    },
-    [options.controllerRef],
-  );
-  const hideScene = React.useCallback(() => {
-    const controller = options.controllerRef.current as {
-      syncStageScene?: (owner: string, placements: readonly StagePropPlacement[] | null) => void;
-    } | null;
-    controller?.syncStageScene?.('presence', null);
-  }, [options.controllerRef]);
+  // v6.9.2：场景组由道具层按当前行为绑定（behavior.work-focus → scene.desk-work），
+  // presence 不再自己记账挂载，避免换模型/打断后「行为还在、桌子丢了」。
   const presence = usePetPresence({
     workState: options.workState,
     canPlay: options.canPlay,
     isScriptPlaying: options.isScriptPlaying,
     playBehavior,
-    showScene,
-    hideScene,
   });
   const fired = React.useRef(false);
   const reportFirstTouch = React.useCallback(() => {
