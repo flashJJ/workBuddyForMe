@@ -1,15 +1,19 @@
 'use client';
 
 import * as React from 'react';
+import type { ContentPackRow } from '@wbfm/core/services';
+import { apiGet, apiPost } from '@/lib/api/client';
+import { API } from '@/lib/api/endpoints';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { usePropContent, useSceneContent } from '@/features/avatar';
+import { ContentPackManager } from './content-pack-manager';
 
 /**
  * v6.14 M1：内容与注册表只读体检。
- *
- * 回答「装了什么内容、版本是什么、登记了多少、许可是什么、哪里加载失败」；
- * 不做安装/启停（留给 v6.15 内容管理）。
+ * v6.15 M1：升级为可管理列表（来源/版本/许可/校验和/启停），体检摘要保留。
  */
+const PACK_MANAGER_QUERY_KEY = ['content-packs'] as const;
 export interface ContentPacksViewProps {
   ready: boolean;
   propVersion: string;
@@ -94,28 +98,71 @@ export function ContentPacksView(props: ContentPacksViewProps) {
   );
 }
 
-/** 数据容器：从运行时注册表读取；渲染与测试只看 ContentPacksView */
+/** 数据容器：注册表体检 + 内容包管理（启停走能力包接口，列表即时刷新） */
 export function ContentPacksPanel() {
+  const { t } = useI18n();
   const propContent = usePropContent();
   const sceneContent = useSceneContent(true);
+  const packsQuery = useVisibleQuery({
+    queryKey: PACK_MANAGER_QUERY_KEY,
+    queryFn: () => apiGet<ContentPackRow[]>('/api/prop-content/packs'),
+    staleTime: 30_000,
+  });
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [toggleFailed, setToggleFailed] = React.useState(false);
+
   const propSpecs = Object.values(propContent.props);
   const licenses = [...new Set(propSpecs.map((spec) => spec.license))].sort();
   const problems = [...new Set([...propContent.problems, ...sceneContent.problems])];
 
+  const toggle = async (row: ContentPackRow) => {
+    if (busyId) return;
+    setBusyId(row.id);
+    setToggleFailed(false);
+    try {
+      await apiPost(
+        row.status === 'enabled' ? API.capabilityDisable(row.id) : API.capabilityEnable(row.id),
+        {},
+      );
+      await packsQuery.refetch();
+    } catch {
+      // 启停失败只影响本次操作：保留列表与状态，提示后可直接重试
+      setToggleFailed(true);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
-    <ContentPacksView
-      ready={propContent.ready && sceneContent.ready}
-      propVersion={propContent.version}
-      sceneVersion={sceneContent.version}
-      packs={propContent.packs}
-      counts={{
-        props: propSpecs.length,
-        scenes: propContent.sceneSets.length,
-        guests: propContent.guests.length,
-        scripts: sceneContent.scenes.length,
-      }}
-      licenses={licenses}
-      problems={problems}
-    />
+    <>
+      <ContentPacksView
+        ready={propContent.ready && sceneContent.ready}
+        propVersion={propContent.version}
+        sceneVersion={sceneContent.version}
+        packs={propContent.packs}
+        counts={{
+          props: propSpecs.length,
+          scenes: propContent.sceneSets.length,
+          guests: propContent.guests.length,
+          scripts: sceneContent.scenes.length,
+        }}
+        licenses={licenses}
+        problems={problems}
+      />
+      <ContentPackManager
+        ready={!packsQuery.isPending}
+        rows={packsQuery.data ?? []}
+        busyId={busyId}
+        error={
+          packsQuery.isError
+            ? t('settings.script.content.managerError')
+            : toggleFailed
+              ? t('settings.script.content.toggleFailed')
+              : null
+        }
+        onToggle={(row) => void toggle(row)}
+        onRefresh={() => void packsQuery.refetch()}
+      />
+    </>
   );
 }
