@@ -34,10 +34,12 @@
 
 ## M2 客串角色卡编辑器
 
-- [ ] **T2.1** 契约：编辑器表单状态 → `GuestCard` 草案的纯函数（模型/名字/声音/默认尺寸）。
-- [ ] **T2.2** 编辑器 UI：选择、校验、预览、导出 `guests.json`。
-- [ ] **T2.3** 保存前 `validatePerformanceRefs` 预检，失败逐条原因。
-- [ ] **T2.4** 单测：合法产物通过、非法产物拒绝、导出内容稳定。
+- [x] **T2.1** 契约：编辑器表单状态 → `GuestCard` 草案的纯函数（模型/名字/声音/默认尺寸）。
+- [x] **T2.2** 编辑器 UI：选择、校验、预览、导出 `guests.json`。
+- [x] **T2.3** 保存前 `validatePerformanceRefs` 预检，失败逐条原因。
+- [x] **T2.4** 单测：合法产物通过、非法产物拒绝、导出内容稳定。
+
+> M2 落地：`settings/script/guests/guest-card-model.ts` 提供 `draft → GuestCard` 纯函数（`guestCardSchema` 形状校验 + `validatePerformanceRefs` 形象登记校验，错误按 `guest:*` 汇总）与 `buildGuestPack`；编辑器 `guest-card-editor.tsx` 提供 id/形象/名字/声线/入场尺寸表单、已添加列表与移除，导出 `guests.json` 草案（默认下载，测试注入 `onExport` 捕获）。形象选项复用 `GUEST_MODELS`（内置 VRM + 内置 Live2D，从 avatar barrel 导出）；声线用 `KOKORO_VOICE_OPTIONS` 并自动带 `voice` 名。挂在设置 → 剧本「内容与注册表」下方，不写注册表、不自动安装。
 
 ## M3 生成质量报告
 
