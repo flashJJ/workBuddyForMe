@@ -38,6 +38,8 @@ export interface VrmCueTarget {
   showProp?(id: string, on?: boolean): Promise<boolean>;
   /** v6.9：场景组整组摆放（script scene cue） */
   syncStageProps?(placements: readonly StagePropPlacement[]): void;
+  /** v6.9.1：按占用者分槽摆放（null/空 = 收起自己那一槽） */
+  syncStageScene?(owner: string, placements: readonly StagePropPlacement[] | null): void;
   /** v6.0 M3：使用一次（重置道具动画）；false = 未挂载/无动画 */
   useProp?(id: string): boolean;
   /** v6.0 M3：使用姿势 */

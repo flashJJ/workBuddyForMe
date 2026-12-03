@@ -1,5 +1,5 @@
-import { PROPS, type PropRegistry } from './prop-manifest';
-import type { StagePropPlacement } from './prop-asset';
+import { PROPS, type PropRegistry } from '../prop-manifest';
+import type { StagePropPlacement } from '../prop-asset';
 
 /**
  * v6.8：场景组（SceneSet）。

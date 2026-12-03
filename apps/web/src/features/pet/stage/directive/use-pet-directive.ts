@@ -213,7 +213,9 @@ export function usePetDirective(options: PetDirectiveOptions): void {
       commit: (plan) => {
         planRef.current = plan;
         const controller = latest.current.controllerRef.current as PetDirectiveController | null;
-        controller?.syncStageProps?.(plan);
+        // v6.9.1：走分槽接口，收起本指令计划时不影响 presence/剧本的场景组
+        if (controller?.syncStageScene) controller.syncStageScene('directive', plan);
+        else controller?.syncStageProps?.(plan);
       },
     }),
     [],

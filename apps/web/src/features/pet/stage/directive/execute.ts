@@ -26,6 +26,8 @@ export interface PetDirectiveController {
   showProp?(id: string, on?: boolean): Promise<boolean>;
   useProp?(id: string): boolean;
   syncStageProps?(placements: readonly PetStagePropPlacement[]): void;
+  /** v6.9.1：按占用者分槽摆放（null/空 = 收起自己那一槽） */
+  syncStageScene?(owner: string, placements: readonly PetStagePropPlacement[] | null): void;
   moveStageTo?(point: StagePoint, options?: { durationMs?: number }): void;
   setStageFacing?(yaw: number): void;
   /** 角色当前站位（米制；用于 place 无承托件时的落地锚点） */
@@ -99,7 +101,7 @@ async function executeProp(
   env: PetDirectiveEnv,
 ): Promise<PetDirectiveOutcome> {
   const controller = env.controller;
-  if (!controller?.attachProp || !controller.syncStageProps) {
+  if (!controller?.attachProp || (!controller.syncStageScene && !controller.syncStageProps)) {
     return unsupported('当前形象不支持道具指令');
   }
   if (!env.propPlan) return unsupported('道具舞台计划未接线');
