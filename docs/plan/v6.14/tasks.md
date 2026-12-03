@@ -49,9 +49,11 @@
 
 ## M4 文档与发行
 
-- [ ] **T4.1** `ownership.md` 定稿（单一写入口）。
-- [ ] **T4.2** v6.14.0 发行说明（含真机矩阵结果、Live2D 客串边界）。
-- [ ] **T4.3** roadmap 索引与计划状态更新；`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿。
+- [x] **T4.1** `ownership.md` 定稿（单一写入口）。
+- [x] **T4.2** v6.14.0 发行说明（含真机矩阵结果、Live2D 客串边界）。
+- [x] **T4.3** roadmap 索引与计划状态更新；`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿。
+
+> M4 落地：`ownership.md` 补「v6.14 定稿」；发行说明 [v6.14.0](../../roadmap/v6.14.0-release-notes.md) 已写（真机门禁单列「待签收」，签收前不打 tag）；roadmap 索引/计划状态更新；版本号同步 6.14.0。T2.4 真机矩阵仍是发布前置条件。
 
 ## 边界与顺序
 

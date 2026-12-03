@@ -1,5 +1,6 @@
 # v6.13 舞台写入所有权矩阵
 
+> v6.14 定稿：全仓单一写入口（legacy 开关与 P9 规则已删除），camera/audio 也由会话写入。
 > 对应任务 T0.2（契约）与 T2.1/T2.2（切换）。目的：先定义「哪块舞台归谁写」，M0 只记录与裁决，M2 起会话是唯一写入口。
 > 契约实现：`packages/shared/src/schemas/script/performance/session.ts`；窗口级单例：`apps/web/src/features/stage/session/performance-session.ts`；写入者栈：同目录 `session-writers.ts`。
 
