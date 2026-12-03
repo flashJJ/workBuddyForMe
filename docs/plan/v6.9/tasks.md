@@ -35,7 +35,7 @@
 ## M5 验证与收尾
 
 - [x] **T5.1** shared cues 5 项、scene-cues 3 项、validation 19 项通过。
-- [x] **T5.2** 全量 `pnpm check`、`pnpm test`（web 408 文件 1974 项）通过；真机 `moment.desk-work` 场景期间 `props.ids=[desk,laptop,papers]`、结束整组收起且行为回 null；10 分钟长跑无残留、无资源增长（见 changelog）。
+- [x] **T5.2** 全量 `pnpm check`、`pnpm test`（web 408 文件 1974 项）通过；真机 `moment.desk-work` 场景期间 `props.ids` 含 desk/laptop/papers 三件、结束整组收起且行为回 null；长跑 60 轮 0 失败、GPU 资源计数持平（见 changelog）。
 - [x] **T5.3** 文档：changelog / tasks / README / roadmap 收口。
 - [x] **T5.4** 提交到 `plan/v6.9`，随 v6.9.0 统一发布。
 - [x] **T5.5** `controller-target` 补 `syncStageProps` 转发：剧本侧控制器是 `createScriptControllerTarget` 包装，缺这层转发时场景组只能挂到 presence 通道，剧本 cue 挂不上桌子。

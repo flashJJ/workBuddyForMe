@@ -10,7 +10,7 @@
 - 生成器：提示词增加 scene cue 形状与「show 后要有 hide」约束，并列出可用场景组。
 - 桥接：`createScriptControllerTarget` 补 `syncStageProps` 转发——adapter 拿的是控制器包装对象，v6.8 新加的能力漏转发时场景 cue 会静默降级（见 pitfalls #53）。
 - 场戏：新增 `moment.desk-work`（挂桌 → 工作态 → 5s 收桌回待机），dev 面板可播。
-- 验证：shared cues 5 项、scene-cues 3 项、validation 19 项；全量 `pnpm check` 全绿、`pnpm test` web 408 文件 1974 项；真机 `props.ids=[desk,laptop,papers]` → 结束清空、行为回 null；场景组挂载/收起长跑 60 轮 0 失败，GPU 资源计数几何 30 / 贴图 49 / 程序 6 首尾一致，页面 0 报错；冷却结束后剧本 cue 复测同样「三件齐 → 清空」。
+- 验证：shared cues 5 项、scene-cues 3 项、validation 19 项；全量 `pnpm check` 全绿、`pnpm test` web 408 文件 1974 项；真机 `props.ids` 场景期含 desk/laptop/papers 三件、结束清空、行为回 null；场景组挂载/收起长跑 60 轮 0 失败，GPU 资源计数几何 30 / 贴图 49 / 程序 6 首尾一致，页面 0 报错；冷却结束后剧本 cue 复测同样「三件齐 → 清空」。
 - 已知限制：舞台多席场景组仍按世界原点摆放，按席锚点排 v6.10。
 
 ## 2026-12-03 v6.8 有张桌子（开发中）
