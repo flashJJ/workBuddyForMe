@@ -110,6 +110,12 @@ export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
     }),
     z.object({ kind: z.literal('behavior'), behavior: idSchema, actor: actorSchema }),
     z.object({
+      kind: z.literal('scene'),
+      scene: idSchema,
+      action: z.enum(['show', 'hide']),
+      actor: actorSchema,
+    }),
+    z.object({
       kind: z.literal('prop'),
       prop: idSchema,
       action: z.enum(SCRIPT_PROP_ACTIONS),

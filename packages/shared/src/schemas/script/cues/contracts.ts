@@ -111,6 +111,15 @@ export interface PropCue {
   actor?: string;
 }
 
+/** v6.8：场景组 cue（桌 + 笔记本 + 纸张等整组出现/收起） */
+export interface SceneCue {
+  kind: 'scene';
+  /** scene-sets 注册表 id（scene.*） */
+  scene: string;
+  action: 'show' | 'hide';
+  actor?: string;
+}
+
 /** v6.0：动作段落中的单个步骤；同一步骤只能有一个身体通道 */
 export interface SequenceStep {
   /** 相对 sequence 起点的毫秒，必须严格递增 */
@@ -229,6 +238,7 @@ export type Cue =
   | MotionCue
   | BehaviorCue
   | PropCue
+  | SceneCue
   | ExpressionCue
   | LookCue
   | LineCue

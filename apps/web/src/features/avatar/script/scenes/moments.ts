@@ -157,4 +157,21 @@ export const MOMENT_SCENES: readonly Scene[] = [
       { at: 3200, cue: { kind: 'look', target: 'camera' } },
     ],
   },
+  // v6.9：场景组 cue 闭环——桌 + 笔记本 + 纸张整组出现/收起
+  {
+    id: 'moment.desk-work',
+    triggers: [],
+    priority: 2,
+    cooldownMs: 180_000,
+    interrupt: 'all',
+    beats: [
+      { at: 0, cue: { kind: 'scene', scene: 'scene.desk-work', action: 'show' } },
+      { at: 0, cue: { kind: 'behavior', behavior: 'behavior.work-focus' } },
+      { at: 0, cue: { kind: 'look', target: 'down', weight: 0.1 } },
+      { at: 5000, cue: { kind: 'behavior', behavior: 'behavior.idle' } },
+      { at: 5000, cue: { kind: 'scene', scene: 'scene.desk-work', action: 'hide' } },
+      { at: 5000, cue: { kind: 'look', target: 'camera' } },
+      { at: 6000, cue: { kind: 'look', target: 'camera' } },
+    ],
+  },
 ];

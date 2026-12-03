@@ -17,6 +17,7 @@ describe('cueSchema（Cue 契约）', () => {
       [{ kind: 'motion', motion: 'motion:wave.vrma', loop: false }, 'motion', 'body'],
       [{ kind: 'behavior', behavior: 'behavior.lifted' }, 'behavior', 'body'],
       [{ kind: 'prop', prop: 'teacup', action: 'attach' }, 'prop', 'world'],
+      [{ kind: 'scene', scene: 'scene.desk-work', action: 'show' }, 'scene', 'world'],
       [{ kind: 'expression', tag: 'joy', holdMs: 1200 }, 'expression', 'face'],
       [{ kind: 'look', target: 'camera', weight: 0.8 }, 'look', 'look'],
       [{ kind: 'line', pool: 'head-tap', ms: 2600 }, 'line', 'voice'],
@@ -120,6 +121,9 @@ describe('cueSchema（Cue 契约）', () => {
     expect(cueSchema.safeParse({ kind: 'behavior', behavior: '  ' }).success).toBe(false);
     expect(cueSchema.safeParse({ kind: 'prop', prop: '   ', action: 'attach' }).success).toBe(false);
     expect(cueSchema.safeParse({ kind: 'prop', prop: 'teacup', action: 'throw' }).success).toBe(
+      false,
+    );
+    expect(cueSchema.safeParse({ kind: 'scene', scene: 'scene.desk-work', action: 'open' }).success).toBe(
       false,
     );
     expect(cueSchema.safeParse({ kind: 'gesture', gesture: 'tilt', intensity: 2 }).success).toBe(

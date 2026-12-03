@@ -9,6 +9,7 @@ import type {
   StagePoint,
 } from '@wbfm/shared/schemas';
 import type { VrmCueTarget } from './contracts';
+import type { StagePropPlacement } from '../../vrm/props/prop-asset';
 
 /** PetStage 控制器的最小结构（VRM/Live2D 均结构兼容；缺失能力静默降级） */
 export interface ScriptControllerHandle {
@@ -40,6 +41,8 @@ export interface ScriptControllerHandle {
   attachProp?(id: string, on?: boolean): Promise<boolean>;
   /** S4：场景道具 show/hide */
   showProp?(id: string, on?: boolean): Promise<boolean>;
+  /** v6.9：场景组整组摆放 */
+  syncStageProps?(placements: readonly StagePropPlacement[]): void;
   /** v6.0 M3：使用道具 / 使用姿势 */
   useProp?(id: string): boolean;
   playPose?(id: string, holdMs?: number): boolean;
@@ -86,6 +89,8 @@ export function createScriptControllerTarget(
       getController()?.attachProp?.(id, on) ?? Promise.resolve(false),
     showProp: (id: string, on?: boolean) =>
       getController()?.showProp?.(id, on) ?? Promise.resolve(false),
+    syncStageProps: (placements: readonly StagePropPlacement[]) =>
+      getController()?.syncStageProps?.(placements),
     useProp: (id: string) => getController()?.useProp?.(id) ?? false,
     playPose: (id: string, holdMs?: number) => getController()?.playPose?.(id, holdMs) ?? false,
     setSeat: (mode: 'sill' | 'desk' | null) => getController()?.setSeat?.(mode),
