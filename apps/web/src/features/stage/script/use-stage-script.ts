@@ -4,7 +4,6 @@ import * as React from 'react';
 import {
   pickPetLine,
   type Scene,
-  type StageLightingPreset,
   type StagePreferences,
   type StageSlot,
   type StageSlotPlacement,
@@ -15,7 +14,7 @@ import type { StageController } from '../use-stage-controller';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { useTheaterPreload } from '../theater/use-theater-preload';
 import { useTheaterReadiness } from '../theater/use-theater-readiness';
-import { actorSlot, buildScriptCast, type ScriptCast } from './script-cast';
+import { actorSlot, buildScriptCast } from './script-cast';
 import { initialStagePositions, resolveMovePosition } from './script-position';
 import {
   countSceneLines,
@@ -23,47 +22,14 @@ import {
   resolveScriptMotion,
   type StageDegradedCue,
 } from './script-motion';
-import { useScriptProps, type StagePropPlanItem } from '../props';
-import type { StagePropCue, StageSceneCue } from './script-prop';
-import { useStageSceneCues } from './use-stage-scene-cues';
+import { useScriptProps } from '../props';
+import { useStageSceneCues } from './cues/use-stage-scene-cues';
+import { useStageScaleCues } from './cues/use-stage-scale-cues';
 import type { ScriptSoundCue } from './script-bgm';
-import { useStageDirector, type StageDirectorState } from './director';
+import { useStageDirector } from './director';
+import type { StageScriptPlayer } from './stage-script-player';
 
-export interface StageScriptPlayer {
-  scene: Scene | null;
-  cast: ScriptCast;
-  index: number;
-  total: number;
-  current: { slot: StageSlot; text: string } | null;
-  motionCues: Partial<Record<StageSlot, StageMotionCue>>;
-  motionKeys: Partial<Record<StageSlot, number>>;
-  /** v6.1 L1：每个槽最近一次道具指令（仅 VRM 执行） */
-  propCues: Partial<Record<StageSlot, StagePropCue>>;
-  propKeys: Partial<Record<StageSlot, number>>;
-  /** v6.10：每个槽最近一次场景组指令（scene cue；null = 收起） */
-  sceneCues: Partial<Record<StageSlot, StageSceneCue>>;
-  /** v6.2 M3：舞台共享道具（桌/落点件单实例渲染） */
-  stageProps: readonly StagePropPlanItem[];
-  /** v6.1 L5：剧本 BGM 事件（sound cue） */
-  soundCue: ScriptSoundCue | null;
-  positions: Partial<Record<StageSlot, StageSlotPlacement>>;
-  propLabel: string | null;
-  lighting: StageLightingPreset;
-  /** v6.1 L5：镜头/灯光声明值与 dev 覆盖 */
-  director: StageDirectorState;
-  playing: boolean;
-  ended: boolean;
-  /** 降级总数（degradedCues 的 count 之和） */
-  degraded: number;
-  /** 可读降级清单：按 kind + id 去重计数，保持出现顺序 */
-  degradedCues: readonly StageDegradedCue[];
-  ready: boolean;
-  readyCount: number;
-  readyTotal: number;
-  markActorReady: (slot: StageSlot) => void;
-  restart: () => void;
-  toggle: () => void;
-}
+export type { StageScriptPlayer } from './stage-script-player';
 
 function emptyCues<T>(): Partial<Record<StageSlot, T>> {
   return {};
@@ -110,6 +76,7 @@ export function useStageScript(args: {
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({});
   const [propLabel, setPropLabel] = React.useState<string | null>(null);
   const sceneCues = useStageSceneCues();
+  const scaleCues = useStageScaleCues();
   const [playing, setPlaying] = React.useState(true);
   const [ended, setEnded] = React.useState(false);
   const [degradedCues, setDegradedCues] = React.useState<readonly StageDegradedCue[]>([]);
@@ -127,6 +94,7 @@ export function useStageScript(args: {
     setMotionCues(emptyCues());
     setMotionKeys(emptyCues());
     sceneCues.clear();
+    scaleCues.clear();
     clearProps();
     setSoundCue(null);
     setPositions(initialStagePositions(scene, cast));
@@ -138,14 +106,15 @@ export function useStageScript(args: {
     lineSeqRef.current = 0;
     soundSeqRef.current = 0;
     controllerRef.current.applyDirection({ t: 'cast', members: cast.members });
-  }, [enabled, scene, cast, runId, clearProps, sceneCues.clear]);
+  }, [enabled, scene, cast, runId, clearProps, sceneCues.clear, scaleCues.clear]);
 
   // 收场/收起舞台：剧本被外部卸载时也要把道具收回（end 回调之外的兜底）
   React.useEffect(() => {
     if (enabled && scene) return;
     clearProps();
     sceneCues.clear();
-  }, [enabled, scene, clearProps, sceneCues.clear]);
+    scaleCues.clear();
+  }, [enabled, scene, clearProps, sceneCues.clear, scaleCues.clear]);
 
   // 模型就绪后开演；单时钟推进 Director，暂停时 dt 归零
   React.useEffect(() => {
@@ -176,6 +145,15 @@ export function useStageScript(args: {
         }
         if (cue.kind === 'expression') {
           controller.applyDirection({ t: 'expression', slot, tag: cue.tag, intensity: 2 });
+          return;
+        }
+        if (cue.kind === 'scale') {
+          // v6.11：舞台走布局缩放；actor 缺省用主角，场景结束按 returnOnEnd 回落
+          scaleCues.apply(slot, cue.to, {
+            durationMs: cue.durationMs,
+            ease: cue.ease,
+            returnOnEnd: cue.returnOnEnd,
+          });
           return;
         }
         const motion = resolveScriptMotion(cue);
@@ -231,6 +209,7 @@ export function useStageScript(args: {
         // v6.3：收场把道具收回，避免下一场/下一轮重播时残留
         clearProps();
         sceneCues.clear();
+        scaleCues.end();
       },
     };
     const scriptDirector = new ScriptDirector({ scenes: [scene], sink, seed: 7, allowSound: true });
@@ -259,7 +238,7 @@ export function useStageScript(args: {
       cancelAnimationFrame(raf);
       scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue, clearProps, sceneCues.clear, sceneCues.show, sceneCues.hide]);
+  }, [enabled, scene, cast, readiness.ready, runId, applyCameraCue, applyPropCue, clearProps, sceneCues.clear, sceneCues.show, sceneCues.hide, scaleCues.apply, scaleCues.end]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {
@@ -280,6 +259,7 @@ export function useStageScript(args: {
     propCues: props.cues,
     propKeys: props.keys,
     sceneCues: sceneCues.cues,
+    scales: scaleCues.scales,
     stageProps: props.stage,
     soundCue,
     positions,

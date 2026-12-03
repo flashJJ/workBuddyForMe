@@ -227,7 +227,7 @@ export function StageActor(props: StageActorProps) {
     // Live2D 在共享层里，用半透明遮罩压暗；VRM 仍在盒内，用 CSS 滤镜
     filter: isVrm ? props.layout.filter : 'none',
     zIndex: props.layout.zIndex,
-    transition: 'left 420ms ease, top 420ms ease, height 420ms ease, width 420ms ease, filter 420ms ease',
+    transition: props.layout.transition,
     cursor: 'grab',
     touchAction: 'none',
   };
