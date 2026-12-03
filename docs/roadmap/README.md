@@ -26,7 +26,7 @@
 
 - 最新发布：v6.12.0「请得来客串」（2026-12-03，tag `v6.12.0` 本地创建、未推送；最多 3 常驻 + 2 客串、剧情化进退场、未知 actor fail-closed，发行说明见 [v6.12.0](./v6.12.0-release-notes.md)）；此前 v6.11.1「舞台行为解锁」见 [v6.11.1](./v6.11.1-release-notes.md)、v6.11.0「演得有大小」见 [v6.11.0](./v6.11.0-release-notes.md)。
 - 当前版本：v6.12「请得来客串」——临时角色席位、客串契约与进退场；核心已交付，加载失败降级与角色卡原语留后续补丁，方案见 [docs/plan/v6.12](../plan/v6.12/README.md)。
-- 下一版本：v6.13「串得住演出」——演出会话、内容注册表与 fail-closed 观测（方案见 [docs/plan/v6.13](../plan/v6.13/README.md)；跨版本排查见 [performance](../plan/performance/README.md)）。
+- 下一版本：v6.13「串得住演出」——演出会话、内容注册表与 fail-closed 观测（方案见 [docs/plan/v6.13](../plan/v6.13/README.md)，任务见 [tasks.md](../plan/v6.13/tasks.md)；跨版本排查见 [performance](../plan/performance/README.md)）。
 - 上一版：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
