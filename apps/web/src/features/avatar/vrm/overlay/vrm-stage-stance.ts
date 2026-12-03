@@ -17,7 +17,15 @@ export class VrmStageStance {
     this.on = on;
   }
 
-  apply(bones: Map<string, NormalizedBoneRef>): void {
+  /**
+   * @param claimed v6.11：本帧行为轨道已接管腿部时让位（不写、也不复位——
+   *   行为刚写过的腿姿不能被站姿还原）；行为结束后下一帧自动恢复。
+   */
+  apply(bones: Map<string, NormalizedBoneRef>, claimed = false): void {
+    if (claimed) {
+      this.applied = false;
+      return;
+    }
     if (!this.on) {
       if (!this.applied) return;
       // v6.3：舞台待机不写腿，关闭后必须把上次外旋还原，否则腿会一直撇着

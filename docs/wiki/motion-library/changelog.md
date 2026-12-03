@@ -2,6 +2,15 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.11.1 舞台行为解锁（站姿让位）
+
+- 问题：舞台站姿每帧无条件写大腿，行为全身轨道的腿部被覆盖，白名单只能压到 `behavior.bow` 一个。
+- 修复：`VrmStageStance.apply(bones, claimed)` 在行为声明腿脚时让位（不写不复位），行为结束后下一帧恢复；`VrmPoseLayer` 用 `maskIncludes` 从 `behaviorClaims` 判断归属。
+- 台账：新增 `base:stage-stance` claim（priority = idle），行为接管时为 winner，站姿保留在 claims 里可查。
+- 白名单：1 → 10（bow / hands-on-hips / chin-rest / hug / yawn / eat-rice / work-focus / wake / scold-fat / head-pat）；idle / sleep / face-away / lifted / land 继续降级。
+- 验证：`vrm-stage-stance` / `script-motion` / `stage-motion-adapter` 共 19 文件 85 项；`pnpm test` web 413 文件 1994 项；`pnpm check` 全绿。
+- 相关：`avatar/vrm/overlay/{vrm-stage-stance,vrm-frame-ledger}.ts`、`avatar/vrm/vrm-pose-layer.ts`、`stage/theater/stage-motion-adapter.ts`、`stage/script/script-motion.ts`。
+
 ## 2026-12-03 v6.11 演得有大小（表演缩放）
 
 - 契约：shared 新增 `scale` cue（`to` 0.6–1.8、`durationMs` ≤5000、`ease`、`returnOnEnd`、`actor`），归 `body` 独占轨；`cueRequiresV2` 要求 schemaVersion 2，旧剧本零回归；演出谱 body 轨与生成器提示词同步收录。
