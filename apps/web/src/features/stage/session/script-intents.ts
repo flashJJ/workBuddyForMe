@@ -62,6 +62,21 @@ function actorReason(actor?: string): string {
   return id.startsWith('guest:') ? id : `actor:${raw}`;
 }
 
+/** v6.14 M3：cast 构建问题（如 Live2D 客串不可渲染）→ 会话降级意图 */
+export function castProblemsToIntents(
+  problems: readonly string[],
+  at = 0,
+): SessionIntent[] {
+  return problems.map((reason) => ({
+    id: `cast:${reason}:${at}`,
+    owner: 'script',
+    channel: 'cast',
+    key: 'cast',
+    at,
+    degraded: { reason },
+  }));
+}
+
 export function cueToIntents(
   cue: Cue,
   cast: ScriptCast,
