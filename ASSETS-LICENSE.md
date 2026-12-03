@@ -92,8 +92,8 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 
 ### 道具 GLB（S2）
 
-- 文件：`apps/web/public/props/teacup.glb`、`bowl.glb`、`book.glb`、`table.glb`
+- 文件：`apps/web/public/props/teacup.glb`、`bowl.glb`、`book.glb`、`table.glb`、`phone.glb`、`flower.glb`、`cushion.glb`、`lamp.glb`、`pen.glb`、`guitar.glb`、`stool.glb`、`microphone.glb`、`desk.glb`、`laptop.glb`、`papers.glb`
 - 来源：项目自建，由 `scripts/avatar/generate-props.mjs` 用 three.js 几何程序化生成
 - 许可：**CC0-1.0**（公共领域贡献，无需署名）；不适用项目的 PolyForm Noncommercial License
-- 规格：低模纯色、Y 轴向上、单位米；茶杯原点在杯心、碗原点在碗底中心、书原点在书心、桌子原点在底部中心；单文件 4.1–15.6 KB
+- 规格：低模纯色、Y 轴向上、单位米；手持道具原点在握持中心，场景道具原点在底部中心（桌类 `topY` 记录桌面高度）；单文件 4–100 KB
 - 替换：外部 CC0 GLB 可直接覆盖同名文件；若改 id/路径/原点/尺度，同步更新 `apps/web/src/features/avatar/vrm/props/prop-manifest.ts` 与本清单

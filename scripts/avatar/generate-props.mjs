@@ -408,6 +408,91 @@ function microphone() {
   return group;
 }
 
+/** v6.8：站立伏案桌；原点在底部中心，桌面高度 0.955m（与桌边手落点对齐） */
+function desk() {
+  const group = new THREE.Group();
+  group.name = 'prop-desk';
+  const wood = material(0x9a6f47, { roughness: 0.5 });
+  const darkWood = material(0x6f4c30, { roughness: 0.55 });
+
+  const top = roundedBox(0.62, 0.03, 0.32, 0.012, wood, 2);
+  top.position.y = 0.94;
+  group.add(top);
+
+  const legGeometry = new THREE.CylinderGeometry(0.016, 0.02, 0.925, 8);
+  for (const [x, z] of [
+    [-0.26, -0.12],
+    [0.26, -0.12],
+    [-0.26, 0.12],
+    [0.26, 0.12],
+  ]) {
+    const leg = new THREE.Mesh(legGeometry, darkWood);
+    leg.position.set(x, 0.4625, z);
+    group.add(leg);
+  }
+
+  const braceGeometry = new THREE.CylinderGeometry(0.007, 0.007, 0.52, 8);
+  for (const z of [-0.12, 0.12]) {
+    const brace = new THREE.Mesh(braceGeometry, darkWood);
+    brace.rotation.z = Math.PI / 2;
+    brace.position.set(0, 0.22, z);
+    group.add(brace);
+  }
+  return group;
+}
+
+/** v6.8：桌面笔记本；原点在底座中心，屏幕朝局部 -Z，摆放时绕 Y 转 π 面向角色 */
+function laptop() {
+  const group = new THREE.Group();
+  group.name = 'prop-laptop';
+  const shell = material(0x3a404b, { roughness: 0.35, metalness: 0.25 });
+  const keys = material(0x1d222a, { roughness: 0.5 });
+  const screen = material(0x9fd8ff, {
+    roughness: 0.2,
+    metalness: 0.05,
+    emissive: new THREE.Color(0x2a6a99),
+    emissiveIntensity: 0.6,
+  });
+
+  const base = roundedBox(0.26, 0.014, 0.18, 0.008, shell, 1);
+  base.position.y = 0.007;
+  group.add(base);
+
+  const keyboard = roundedBox(0.22, 0.002, 0.11, 0.002, keys, 1);
+  keyboard.position.set(0, 0.015, 0.02);
+  group.add(keyboard);
+
+  const display = roundedBox(0.25, 0.16, 0.008, 0.006, shell, 2);
+  display.position.set(0, 0.092, -0.1);
+  display.rotation.x = -0.2;
+  group.add(display);
+
+  const glass = roundedBox(0.232, 0.142, 0.002, 0.004, screen, 1);
+  glass.position.set(0, 0.092, -0.105);
+  glass.rotation.x = -0.2;
+  group.add(glass);
+  return group;
+}
+
+/** v6.8：桌面纸张；原点在纸堆底部中心 */
+function papers() {
+  const group = new THREE.Group();
+  group.name = 'prop-papers';
+  const paper = material(0xf3f0e8, { roughness: 0.75 });
+  const sheets = [
+    { y: 0.001, rotation: 0.05 },
+    { y: 0.003, rotation: -0.08 },
+    { y: 0.005, rotation: 0.12 },
+  ];
+  for (const sheet of sheets) {
+    const page = roundedBox(0.21, 0.002, 0.15, 0.002, paper, 1);
+    page.position.y = sheet.y;
+    page.rotation.y = sheet.rotation;
+    group.add(page);
+  }
+  return group;
+}
+
 const PROP_FACTORIES = {
   teacup,
   bowl,
@@ -421,6 +506,9 @@ const PROP_FACTORIES = {
   guitar,
   stool,
   microphone,
+  desk,
+  laptop,
+  papers,
 };
 
 async function exportGlb(name, object) {
