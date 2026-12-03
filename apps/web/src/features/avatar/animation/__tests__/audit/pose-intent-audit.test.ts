@@ -86,4 +86,18 @@ describe('姿势意图直出（v6.6）', () => {
     const hands = Math.abs(pose('leftHand').x - pose('rightHand').x);
     expect(hands).toBeLessThan(0.35);
   });
+
+  it('桌边打字：双手在身前、介于髋与头之间，宽度收在键盘范围', () => {
+    const { runtime, pose } = makeRuntime();
+    runtime.applyPose('pose.desk-type', 1, 0, false);
+    const hips = pose('hips');
+    const head = pose('head');
+    const left = pose('leftHand');
+    const right = pose('rightHand');
+    expect(left.z).toBeGreaterThan(hips.z + 0.15);
+    expect(right.z).toBeGreaterThan(hips.z + 0.15);
+    expect(left.y).toBeGreaterThan(hips.y + 0.05);
+    expect(left.y).toBeLessThan(head.y - 0.15);
+    expect(Math.abs(left.x - right.x)).toBeLessThan(0.35);
+  });
 });

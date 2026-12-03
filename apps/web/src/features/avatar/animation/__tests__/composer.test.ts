@@ -135,4 +135,22 @@ describe('Composer', () => {
     ]);
     expect(order).toEqual(['arm-high', 'arm-low']);
   });
+
+  it('轨道 mask 命中手臂组时才调用 armSolver', () => {
+    const { skeleton } = createSkeleton(['spine', 'leftUpperArm', 'rightUpperArm']);
+    const library = new PoseLibrary([
+      { id: 'desk', mask: { include: ['spine'] }, bones: { spine: { x: 0.1 } } },
+    ]);
+    const arms = {
+      left: { upper: [0, 1, 0] as const, lower: [0, 1, 0] as const },
+      right: { upper: [0, 1, 0] as const, lower: [0, 1, 0] as const },
+    };
+    const weights: number[] = [];
+    const composer = new Composer(skeleton, library, undefined, (_arms, weight) => weights.push(weight));
+    composer.compose([{ pose: 'desk', mask: { include: ['leftArm', 'rightArm'] }, arms, weight: 0.5 }]);
+    expect(weights).toEqual([0.5]);
+    weights.length = 0;
+    composer.compose([{ pose: 'desk', mask: { include: ['spine'] }, arms }]);
+    expect(weights).toEqual([]);
+  });
 });

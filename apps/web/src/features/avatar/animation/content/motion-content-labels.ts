@@ -101,6 +101,24 @@ const ZH: Readonly<Record<string, string>> = {
   'pose.lean-desk': '撑桌',
   'pose.scruff-arch': '弓背',
   'pose.land-settle': '落地缓冲',
+  // v6.7 桌边动作组
+  'motion.desk-type-loop': '打字',
+  'motion.page-turn': '翻页',
+  'motion.desk-sip': '喝一口',
+  'motion.desk-shift': '桌边换重心',
+  'motion.work-cycle': '工作阶段循环',
+  'pose.desk-type': '打字',
+  'pose.desk-type-tap': '打字轻点',
+  'pose.desk-read': '看纸',
+  'pose.desk-page': '捏页',
+  'pose.desk-think': '托腮思考',
+  'pose.desk-reach': '够桌角',
+  'pose.desk-look': '看屏幕',
+  'pose.desk-rest': '离桌放松',
+  'pose.desk-sip': '拿杯',
+  'pose.desk-sip-drink': '喝一口',
+  'pose.desk-shift-left': '重心压左',
+  'pose.desk-shift-right': '重心压右',
 };
 
 const EN: Readonly<Record<string, string>> = {
@@ -199,6 +217,24 @@ const EN: Readonly<Record<string, string>> = {
   'pose.lean-desk': 'Lean on desk',
   'pose.scruff-arch': 'Arch back',
   'pose.land-settle': 'Landing settle',
+  // v6.7 桌边动作组
+  'motion.desk-type-loop': 'Typing',
+  'motion.page-turn': 'Page turn',
+  'motion.desk-sip': 'Take a sip',
+  'motion.desk-shift': 'Desk weight shift',
+  'motion.work-cycle': 'Work cycle',
+  'pose.desk-type': 'Typing',
+  'pose.desk-type-tap': 'Type tap',
+  'pose.desk-read': 'Reading paper',
+  'pose.desk-page': 'Pinch page',
+  'pose.desk-think': 'Thinking at desk',
+  'pose.desk-reach': 'Reach desk corner',
+  'pose.desk-look': 'Look at screen',
+  'pose.desk-rest': 'Step back',
+  'pose.desk-sip': 'Pick up cup',
+  'pose.desk-sip-drink': 'Sip',
+  'pose.desk-shift-left': 'Weight left',
+  'pose.desk-shift-right': 'Weight right',
 };
 
 /** 未知内容包 ID 的回退：去掉类型前缀、连字符转空格 */

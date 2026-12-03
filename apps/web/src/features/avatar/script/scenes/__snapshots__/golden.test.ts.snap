@@ -362,6 +362,39 @@ exports[`内置场景 golden（M5） > cue 时间线快照 1`] = `
     "beats": [
       {
         "at": 0,
+        "kind": "scene",
+      },
+      {
+        "at": 0,
+        "kind": "behavior",
+      },
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 5000,
+        "kind": "behavior",
+      },
+      {
+        "at": 5000,
+        "kind": "scene",
+      },
+      {
+        "at": 5000,
+        "kind": "look",
+      },
+      {
+        "at": 6000,
+        "kind": "look",
+      },
+    ],
+    "id": "moment.desk-work",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
         "kind": "line",
       },
     ],
@@ -1321,6 +1354,7 @@ exports[`内置场景 golden（M5） > 场景 id 顺序稳定（新增场景需�
   "moment.yawn",
   "moment.hug",
   "moment.tea",
+  "moment.desk-work",
   "ambient.whisper",
   "ambient.glance",
   "ambient.shift-weight",

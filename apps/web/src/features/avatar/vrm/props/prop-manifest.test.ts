@@ -16,6 +16,9 @@ describe('道具 manifest（S2/S4）', () => {
       'cushion',
       'lamp',
       'stool',
+      'desk',
+      'laptop',
+      'papers',
     ]);
     expect(PROPS.teacup?.animation).toBe('pour');
     expect(PROPS.book?.animation).toBe('flip');

@@ -18,7 +18,7 @@ export const FINGER_SEGMENTS = {
 } as const;
 
 export type FingerName = keyof typeof FINGER_SEGMENTS;
-export type HandShapeName = 'relaxed' | 'fist' | 'open' | 'cup-hold' | 'support' | 'stem-grip';
+export type HandShapeName = 'relaxed' | 'fist' | 'open' | 'cup-hold' | 'support' | 'stem-grip' | 'type';
 
 export interface FingerPose {
   /** MCP / PIP / DIP 屈曲（弧度） */
@@ -97,6 +97,17 @@ export const HAND_SHAPES: Readonly<Record<HandShapeName, HandShape>> = {
       little: { curls: [1.3, 1.72, 1.05] },
     },
   },
+  /** v6.7 打字：指腹悬在键位上方，四指微屈、拇指自然内收 */
+  type: {
+    wrist: 0.05,
+    fingers: {
+      thumb: { curls: [0.18, 0.2, 0.12], spread: -0.05 },
+      index: { curls: [0.45, 0.52, 0.28] },
+      middle: { curls: [0.5, 0.58, 0.32] },
+      ring: { curls: [0.46, 0.54, 0.3] },
+      little: { curls: [0.4, 0.48, 0.26] },
+    },
+  },
 };
 
 /** 持物手型只写手指：腕部朝向由手臂求解器决定，重置手骨会破坏掌心 roll */
@@ -105,7 +116,8 @@ const HOLD_SHAPES = new Set<HandShapeName>(['cup-hold', 'support', 'stem-grip'])
 const LEFT: BoneMask = { include: ['leftArm'] };
 const RIGHT: BoneMask = { include: ['rightArm'] };
 
-function handBones(side: 'left' | 'right', shape: HandShapeName): Record<string, BoneRotation> {
+/** v6.7：把任意手型转成骨骼表，供复合姿势复用（手指屈曲与手骨都和单双手型一致） */
+export function handShapeBones(side: 'left' | 'right', shape: HandShapeName): Record<string, BoneRotation> {
   const sign = side === 'left' ? 1 : -1;
   const definition = HAND_SHAPES[shape];
   const bones: Record<string, BoneRotation> = {};
@@ -126,7 +138,7 @@ function define(side: 'left' | 'right', shape: HandShapeName): PoseDefinition {
   return {
     id: `pose.hand-${side}-${shape}`,
     mask: side === 'left' ? LEFT : RIGHT,
-    bones: handBones(side, shape),
+    bones: handShapeBones(side, shape),
   };
 }
 
