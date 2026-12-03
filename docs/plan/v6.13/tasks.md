@@ -14,35 +14,46 @@
 | 生成器原语 | `registry.ts` 已从 content + props + scenes 派生 | 派生 guests / 内容包 scenes；零手写白名单 |
 | 写者 | presence/剧本/导演台各自直接写控制器 | 收敛到演出会话（先仲裁+观测，再收写路径） |
 
-## M0 演出会话与所有权
+## M0 演出会话契约与只读快照
+
+> 本阶段只建契约、收意图、导快照；**不切换写者**，旧直写路径原样保留一个版本。
 
 - [ ] **T0.1** `PerformanceSession` 契约（shared）：cast（含客串）、场景组归属、道具归属、缩放、镜头、音频、降级清单。
 - [ ] **T0.2** 所有权矩阵文档：每一类写入（behavior/scene/prop/scale/camera/audio）只允许一个 owner 写，其他 owner 提交意图。
-- [ ] **T0.3** 纯函数 reducer：`applyIntent(session, intent)` 合并意图、按帧台账优先级仲裁、冲突写 degraded/conflict。
-- [ ] **T0.4** 舞台剧本接入：cue → intent；会话统一调用 `syncStageScene / attachProp / setScale / playBehaviorNow`。
-- [ ] **T0.5** presence 接入：行为切换提交 intent，不再直接写场景组；保留旧路径开关一个版本。
-- [ ] **T0.6** 会话结束统一清理：行为、场景组、手持道具、缩放、客串显隐。
+- [ ] **T0.3** 纯函数 reducer：`applyIntent(session, intent)` 合并意图并按下列规则仲裁（不是"调用帧台账"）：
+  - **骨相通道**：优先级直接取 `FRAME_PRIORITY`（base 0 / idle 5 / motion 10 / accent 12 / script 15 / seat 20 / prop 20 / overlay 30）；同优先级且区域重叠且 owner 不同时，`at` 更早者赢，后到者记 conflict；
+  - **资源通道**（scene/prop/scale/camera/audio/cast）：按资源键独占（`scene:<owner>`、`prop:<instance>`、`scale:<slot>`、`camera`、`audio`、`cast`），同一键第二个写者一律 conflict，不按时间抢占；
+  - **冲突/降级条目**：`{ kind: 'conflict' | 'degraded', channel, owner, other?, region?, at, reason }`，按 `channel+owner+reason` 去重，保持出现顺序；conflict 不静默、不中断演出。
+- [ ] **T0.4** 剧本 cue 与 presence 行为切换改为**提交 intent**，会话只记录与返回裁决；旧直写路径保留（开关沿用到 M2）。
+- [ ] **T0.5** 会话只读快照导出（`getSessionSnapshot()`），供 M4 面板与 debug 断言；本阶段不驱动任何渲染。
+- [ ] **T0.6** 单测：reducer 仲裁规则、conflict 去重、资源键独占、空会话清理期望。
 
 ## M1 内容注册表
 
 - [ ] **T1.1** `scene-sets.json` 内容包 schema：id、presets、items（prop/key/seat/坐标）；加载后与内置合并，id 冲突拒绝。
 - [ ] **T1.2** `guests.json` 角色卡：id、model、name、默认 scale、声音偏好；未登记模型拒绝。
-- [ ] **T1.3** 校验：scene → prop 已登记、guest → model 存在、scene cast → actor/guest 可解析、许可白名单。
-- [ ] **T1.4** 审计：内容包来源/版本/许可写入 `ASSETS-LICENSE.md` 或包清单；加载失败只用内置并面板提示。
+- [ ] **T1.3** **统一校验器**：在 `packages/shared` 新增 `validatePerformanceRefs(input, catalog)`（scene→prop、guest→model、cast→actor/guest、许可），加载期（T1.3）、生成输出（T2.8）、会话 intent（M0）三个时点调用同一实现，禁止三套校验。
+- [ ] **T1.4** 审计单一来源：内容包清单（`packages` 清单文件）为唯一事实，`ASSETS-LICENSE.md` 由脚本生成或校验，接入 `check:assets`；加载失败只用内置并面板提示。
 - [ ] **T1.5** 验收：外部包新增 `scene.picnic`（2 道具）+ `guest:neighbor`，只改 JSON/GLB 生效。
 
-## M2 fail-closed 全覆盖
+## M2 写者收口与 fail-closed
 
-- [ ] **T2.1** 桌宠/剧本侧：未知 prop / scene / guest 进降级清单（舞台已有 motion/behavior/pose/scene/actor）。
-- [ ] **T2.2** 客串模型加载失败：记 `degraded(guest)`，台词照念（画外音），模型不出现。
-- [ ] **T2.3** 内容包/注册表加载失败可见：不合并、不中断，面板展示原因。
-- [ ] **T2.4** 生成输出：引用未登记 actor/prop/scene/guest 整条拒绝，不做静默替换。
+> 本阶段才切换「会话唯一写者」；切换前先跑通只读快照与混跑。
+
+- [ ] **T2.1** 舞台剧本写路径切到会话：`syncStageScene / attachProp / setScale / playBehaviorNow` 只由会话调用，cue 改为提交 intent。
+- [ ] **T2.2** presence 写路径切到会话：行为切换、场景组归属不再直写。
+- [ ] **T2.3** 会话接管统一清理：行为、场景组、手持道具、缩放、客串显隐；退出/重播/打断三态各一条断言。
+- [ ] **T2.4** 移除 legacy 直写开关：**计划 v6.14 删除**，本版只标记 deprecated 并在 check 中禁止新增引用。
+- [ ] **T2.5** 桌宠/剧本侧：未知 prop / scene / guest 进降级清单（舞台已有 motion/behavior/pose/scene/actor）。
+- [ ] **T2.6** 客串模型加载失败：记 `degraded(guest)`，台词照念（画外音），模型不出现。
+- [ ] **T2.7** 内容包/注册表加载失败可见：不合并、不中断，面板展示原因。
+- [ ] **T2.8** 生成输出：用 T1.3 的统一校验器拒绝未登记 actor/prop/scene/guest，不做静默替换。
 
 ## M3 生成器原语派生
 
-- [ ] **T3.1** `ScriptPrimitiveCatalog` 增加 `guests`（来自 guests 注册表）；`scenes` 来自注册表而非代码常量。
+- [ ] **T3.1** 扩展既有 `ScriptPrimitiveCatalog`：增加 `guests`（来自 guests 注册表）；`scenes` 改为注册表派生（现状核对已确认 poses/motions/behaviors 已派生）。
 - [ ] **T3.2** 提示词由目录自动生成：去掉手写「可用原语」白名单段落。
-- [ ] **T3.3** 生成期校验：guest 必须声明并被 cast 引用、时间窗合法、model 在注册表内。
+- [ ] **T3.3** 生成期校验复用 T1.3 的统一校验器：guest 必须声明并被 cast 引用、时间窗合法、model 在注册表内。
 - [ ] **T3.4** 三个示例：邻居借伞 / 同事送文件 / 快递员敲门（含客串入场与缩放）。
 
 ## M4 观测与调试
@@ -56,10 +67,10 @@
 - [ ] **T5.1** 单测：会话 reducer 仲裁、注册表校验、原语派生、fail-closed。
 - [ ] **T5.2** 集成：外部内容包 → 生成 → 播放 → 降级链路。
 - [ ] **T5.3** 长跑：60 轮演出进出 + 客串 + 缩放，资源计数持平。
-- [ ] **T5.4** 回归：v6.9.2 行为绑定、v6.10 场景组、v6.11 缩放、v6.12 客串。
+- [ ] **T5.4** 回归：v6.9.1 场景组所有权、v6.9.2 行为绑定、v6.10 场景组、v6.11 缩放、v6.11.1 站姿让位、v6.12 客串。
 - [ ] **T5.5** 文档与发行说明；`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿。
 
 ## 边界与顺序
 
 - 不做在线内容市场、模型训练、多人实时协作；
-- 顺序：先会话契约 + 只读快照（M0/M4），再注册表（M1），最后收写路径与生成器（M2/M3），避免一次性重构舞台。
+- 顺序：M0 契约 + 意图提交 + 只读快照（旧直写保留）→ M1 注册表 + 统一校验器 → M2 切换唯一写者 + fail-closed → M3 原语派生 → M4 观测面板 → M5 验收；**写者切换只发生在 M2，M0 不做**。
