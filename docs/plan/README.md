@@ -6,7 +6,7 @@
 
 ## 怎么读
 
-- 当前版本：[v6.9 串得起来（✅ 已发布 v6.9.0，一并收口 v6.7 / v6.8）](./v6.9/README.md) → [任务](./v6.9/tasks.md)。本系列：[v6.7 有据可依](./v6.7/README.md) → [v6.8 有张桌子](./v6.8/README.md) → [v6.9 串得起来](./v6.9/README.md)；发行说明 [v6.9.0](../roadmap/v6.9.0-release-notes.md)。
+- 当前版本：[v6.9 串得起来（✅ 已发布 v6.9.0，补丁 v6.9.1）](./v6.9/README.md) → [任务](./v6.9/tasks.md)。本系列：[v6.7 有据可依](./v6.7/README.md) → [v6.8 有张桌子](./v6.8/README.md) → [v6.9 串得起来](./v6.9/README.md)；发行说明 [v6.9.0](../roadmap/v6.9.0-release-notes.md) · [v6.9.1](../roadmap/v6.9.1-release-notes.md)。
 - 上一版：[v5.9 陪得久（✅ 已发布 v5.9.0）](./v5.9/README.md) → [规格](./v5.9/spec.md) → [契约](./v5.9/contracts.md) → [任务](./v5.9/tasks.md) → [总结](./v5.9/version-summary.md)。
 - 上一版：[v5.7 被看见（已发布 v5.7.0，合并 v5.6）](./v5.7/README.md) → [总结](./v5.7/version-summary.md) → [规格](./v5.7/spec.md) → [契约](./v5.7/contracts.md) → [任务](./v5.7/tasks.md)。
 - 第一次进入：先看 [v5.5 信得过（已发布）](./v5.5/README.md) → [v5.4 记得准（已发布）](./v5.4/README.md) → [v5.3 会记事（已发布）](./v5.3/README.md) → [v5.2 工具宿主沙箱](./v5.2/README.md) → [v5.1 目录边界与回滚](./v5.1/README.md) → [v5.0 可靠与安全](./v5.0/README.md) → [架构设计](../architecture.md) → [开发与测试指南](../development.md)。

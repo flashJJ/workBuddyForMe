@@ -41,3 +41,11 @@
 - [x] **T5.5** `controller-target` 补 `syncStageProps` 转发：剧本侧控制器是 `createScriptControllerTarget` 包装，缺这层转发时场景组只能挂到 presence 通道，剧本 cue 挂不上桌子。
 
 已知限制：舞台多席场景组仍按世界原点摆放，三席共用一张桌时只应有一个席位触发；按席锚点排 v6.10。
+
+## M6 v6.9.1 场景组所有权修复
+
+- [x] **T6.1** 场景组按占用者分槽（`StageSceneSlots`）：presence / script / directive 各一份，合并下发，同 id 先登记者优先。
+- [x] **T6.2** `VrmController.syncStageScene(owner, placements | null)` 新入口；剧本 cue、presence、舞台指令全部改走分槽。
+- [x] **T6.3** 行为自带场景组：`SceneCueDriver.applyBehavior()` 按 `BEHAVIOR_SCENES` 自动显示/切换/收起，与显式 scene cue 分开记账。
+- [x] **T6.4** 结构收口：场景组模块迁入 `vrm/props/scene/`，父目录直接文件回到 12 以内。
+- [x] **T6.5** 验证：分槽单测、scene-cues 7 项、`pnpm check` 全绿；真机 presence→script 清空后桌子保留、`moment.work-rest` 自动带桌并在行为切换时收起、`moment.desk-work` 完整出现/收起。
