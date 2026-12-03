@@ -60,6 +60,8 @@ export class VrmCueAdapter implements CueSink {
   private readonly sceneCues: SceneCueDriver;
   /** P8：场景 → 最近一次剧本动作；场景结束/被打断时停循环动作 */
   private readonly motionByScene = new Map<string, string>();
+  /** v6.11：场景 → 最近一次缩放（场景结束按 returnOnEnd 回落） */
+  private readonly scaleByScene = new Map<string, { returnOnEnd: boolean }>();
   /** v6.0 M2：走位/镜头执行器（按场景回收） */
   private readonly stageCues: StageCueDriver;
 
@@ -94,6 +96,7 @@ export class VrmCueAdapter implements CueSink {
       }
     }
     this.stageCues.end(sceneId);
+    this.endScale(sceneId);
     const behavior = this.behaviorByScene.get(sceneId);
     if (!behavior) return;
     this.behaviorByScene.delete(sceneId);
@@ -122,6 +125,9 @@ export class VrmCueAdapter implements CueSink {
         break;
       case 'scene':
         this.sceneCues.apply(cue.scene, cue.action, entry.sceneId);
+        break;
+      case 'scale':
+        this.scale(cue.to, cue.durationMs, cue.returnOnEnd, entry.sceneId);
         break;
       case 'expression':
         this.expression(cue.tag, cue.holdMs);
@@ -200,6 +206,26 @@ export class VrmCueAdapter implements CueSink {
       return;
     }
     this.behaviorByScene.set(sceneId, behavior);
+  }
+
+  /** v6.11：桌宠模型缩放（舞台走布局缩放，不经过这里） */
+  private scale(to: number, durationMs: number | undefined, returnOnEnd: boolean | undefined, sceneId: string): void {
+    const controller = this.options.controller;
+    if (!controller.setScale) {
+      console.warn('[VrmCueAdapter] 控制器无表演缩放能力，跳过:', to);
+      return;
+    }
+    controller.setScale(to, { durationMs: durationMs ?? 800 });
+    this.scaleByScene.set(sceneId, { returnOnEnd: returnOnEnd ?? true });
+  }
+
+  /** 场景结束：没有其他场景占用缩放时，按 returnOnEnd 回落到 1 */
+  private endScale(sceneId: string): void {
+    const state = this.scaleByScene.get(sceneId);
+    if (!state) return;
+    this.scaleByScene.delete(sceneId);
+    if (!state.returnOnEnd || this.scaleByScene.size > 0) return;
+    this.options.controller.setScale?.(1, { durationMs: 600 });
   }
 
   private look(target: ScriptLookTarget, weight = 1): void {

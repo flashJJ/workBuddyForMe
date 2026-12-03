@@ -60,6 +60,8 @@ export interface ScriptControllerHandle {
   setCamera?(preset: CameraPreset, options?: { target?: string; durationMs?: number }): void;
   resetCamera?(): void;
   setLighting?(preset: StageLightingPreset): void;
+  /** v6.11：表演缩放 */
+  setScale?(multiplier: number, options?: { durationMs?: number }): void;
 }
 
 /** 把可空控制器包装成适配器需要的同步接口；方法缺失时静默降级 */
@@ -106,5 +108,7 @@ export function createScriptControllerTarget(
       getController()?.setCamera?.(preset, options),
     resetCamera: () => getController()?.resetCamera?.(),
     setLighting: (preset: StageLightingPreset) => getController()?.setLighting?.(preset),
+    setScale: (multiplier: number, options?: { durationMs?: number }) =>
+      getController()?.setScale?.(multiplier, options),
   };
 }
