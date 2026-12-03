@@ -43,4 +43,24 @@ describe('v6.13 M2：cue → 意图 fail-closed', () => {
     const [sound] = cueToIntents({ kind: 'sound', sound: 'bgm.calm', volume: 0.2 } as Cue, cast, 0);
     expect(sound?.payload).toMatchObject({ sound: 'bgm.calm', volume: 0.2 });
   });
+
+  it('v6.14 M3：客串可作为镜头目标（特写），未登记客串进降级', () => {
+    const guestCast = buildScriptCast(
+      ['actor:xuetuan', 'guest:neighbor'],
+      [{ id: 'neighbor', model: 'vrm:builtin:feibi' }],
+    );
+    const [camera] = cueToIntents(
+      { kind: 'camera', preset: 'close', target: 'guest:neighbor' } as Cue,
+      guestCast,
+      0,
+    );
+    expect(camera?.payload).toMatchObject({ preset: 'close', target: 'guest1' });
+
+    const [missing] = cueToIntents(
+      { kind: 'camera', preset: 'close', target: 'guest:ghost' } as Cue,
+      guestCast,
+      0,
+    );
+    expect(missing?.degraded?.reason).toBe('guest:ghost');
+  });
 });

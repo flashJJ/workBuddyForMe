@@ -41,9 +41,11 @@
 
 ## M3 客串遗留
 
-- [ ] **T3.1** 角色卡 `voice.speakerSid` 映射到 `StageCastMember.voicePreference`，台词按客串声线念。
-- [ ] **T3.2** Live2D 客串：保留席位映射、不渲染模型，记 `guest:model:live2d-unsupported:<id>` 降级（画外音）。
-- [ ] **T3.3** 焦点/镜头：客串作为 `camera target` 时正确特写；未说话客串不被观众偏好抢占；补回归用例。
+- [x] **T3.1** 角色卡 `voice.speakerSid` 映射到 `StageCastMember.voicePreference`，台词按客串声线念。
+- [x] **T3.2** Live2D 客串：保留席位映射、不渲染模型，记 `guest:model:live2d-unsupported:<id>` 降级（画外音）。
+- [x] **T3.3** 焦点/镜头：客串作为 `camera target` 时正确特写；未说话客串不被观众偏好抢占；补回归用例。
+
+> M3 落地：`SceneGuest` 新增可选 `voice`（中英 schema），`resolveSceneGuests` 用角色卡补全，`buildScriptCast` 写入 `voicePreference`；Live2D 客串保留 `slotByActor` 映射但不进 members/排期，`ScriptCast.problems` 经 `castProblemsToIntents` 进会话降级与舞台降级条；`cueToIntents` 的 camera target 支持客串，导演台用例锁定「客串特写优先于观众镜头偏好」。为守目录预算，`BEAT_MAX_MS/idSchema` 与客串契约拆到 `packages/shared/src/schemas/script/scene/`。
 
 ## M4 文档与发行
 

@@ -62,4 +62,24 @@ describe('v6.0 M5：剧本 cast → 舞台槽位', () => {
     expect(cast.members.map((member) => member.slot)).toEqual(['guest1', 'guest2']);
     expect(cast.guests).toHaveLength(2);
   });
+
+  it('v6.14 M3：角色卡声线映射到 cast，Live2D 客串保留席位但不渲染', () => {
+    const cast = buildScriptCast(
+      ['actor:xuetuan', 'guest:neighbor', 'guest:painter'],
+      [
+        { id: 'neighbor', model: 'vrm:builtin:feibi', name: '邻居', voice: { speakerSid: 32 } },
+        { id: 'painter', model: 'haru', name: '画家' },
+      ],
+    );
+
+    expect(cast.members.find((member) => member.slot === 'guest1')?.voicePreference).toEqual({
+      ttsModel: 'kokoro',
+      speakerSid: 32,
+    });
+    expect(cast.members.some((member) => member.slot === 'guest2')).toBe(false);
+    // 席位映射保留：台词仍可派给画外音
+    expect(actorSlotStrict(cast, 'guest:painter')).toBe('guest2');
+    expect(cast.problems).toEqual(['guest:model:live2d-unsupported:painter']);
+    expect(cast.guests.map((guest) => guest.id)).toEqual(['neighbor']);
+  });
 });
