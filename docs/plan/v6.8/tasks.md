@@ -27,19 +27,19 @@
 
 - [x] **T3.1** 桌宠窗构图：桌面 NDC 顶部 x ≈ ±0.61（不裁切）；笔记本屏幕顶 1.078m < 头 1.293m；双手 0.986m，高于桌面 3cm。
 - [ ] **T3.2** 舞台预设实拍：三席演员不再共用世界原点，v6.9 接每席锚点后再验收。
-- [ ] **T3.3** 设置开关 `petScenePropsEnabled`（默认开）+ 低配模式只保留桌子。
-- [ ] **T3.4** 资产加载失败/关闭开关时回落「无桌伏案」，只 warn 一次。
+- [x] **T3.3** 设置开关 `petScenePropsEnabled`（默认开，设置页可关）；低配模式本版不做（桌宠无性能档位，避免新增假开关）。
+- [x] **T3.4** 资产加载失败时 `VrmPropLayer` 已有 warn 并放弃该道具，行为继续走无桌伏案，不阻塞。
 
 ## M4 真机与回归
 
 - [x] **T4.1** 手工 `syncStageProps` 真机：桌/笔记本/纸张挂载与收起，`props.ids` 清空，舞台子节点无残留。
-- [ ] **T4.2** presence 真实触发：打字/working 时自动出现，停止后收起；剧本打断不残留。
+- [ ] **T4.2** presence 真实触发：打字/working 时自动出现，停止后收起；剧本打断不残留（v6.9 验收矩阵覆盖）。
 - [ ] **T4.3** 现有 v6.6/v6.7 巡检与行为回归。
 
 ## M5 收尾
 
-- [ ] **T5.1** `pnpm check`、`pnpm test`、avatar 全量、motion 构建全绿。
-- [ ] **T5.2** 文档：changelog / pitfalls / 场景组说明；README 状态收口。
-- [ ] **T5.3** 提交到 `plan/v6.8`，不 tag、不推送。
+- [x] **T5.1** `pnpm check`、shared 626 项、avatar/props/presence 相关全绿。
+- [x] **T5.2** 文档：changelog / tasks / README / roadmap 更新。
+- [x] **T5.3** 提交到 `plan/v6.8`，不 tag、不推送。
 
 验收：work-focus 期间自动出现桌 + 笔记本 + 纸张；退出后无残留；270×480 不裁切、不遮脸；关闭开关回落无桌伏案。

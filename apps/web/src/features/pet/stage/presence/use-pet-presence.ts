@@ -61,6 +61,8 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
   const enabled = settings?.petPresenceEnabled === true;
   const sensitivity = settings?.petPresenceSensitivity ?? 'balanced';
   const typingEnabled = settings?.petTypingEnabled === true;
+  // v6.8：默认开启；设置里显式关闭后不再挂工作态场景
+  const scenePropsEnabled = settings?.petScenePropsEnabled !== false;
   const privacyMode = settings?.petPrivacyMode ?? 'off';
   const privacyOff = privacyMode === 'off';
   const [state, setState] = React.useState<PetPresenceState>('away');
@@ -109,7 +111,7 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
     }
     const nextBehavior = behaviorFor(workState, effective, typing);
     // v6.8：行为切换时先同步场景组，再切行为，避免桌面晚一帧出现
-    const nextScene = sceneSetIdForBehavior(nextBehavior);
+    const nextScene = scenePropsEnabled ? sceneSetIdForBehavior(nextBehavior) : null;
     if (lastSceneRef.current && lastSceneRef.current !== nextScene) {
       hideScene?.();
       lastSceneRef.current = null;
@@ -121,7 +123,7 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
     if (nextBehavior === lastBehaviorRef.current) return;
     playBehavior(nextBehavior);
     lastBehaviorRef.current = nextBehavior;
-  }, [effective, enabled, canPlay, playBehavior, privacyOff, workState, typing, showScene, hideScene]);
+  }, [effective, enabled, canPlay, playBehavior, privacyOff, workState, typing, showScene, hideScene, scenePropsEnabled]);
 
   React.useEffect(
     () => () => {

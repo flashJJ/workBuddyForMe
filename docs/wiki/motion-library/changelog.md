@@ -6,7 +6,7 @@
 
 - 场景组：新增 `scene-sets.ts`（`scene.desk-work` 的 pet/stage 预设、行为映射、落点转换与 fail-closed 校验）。
 - 资产：程序化新增 `desk.glb`（桌面 0.955m，对齐桌边手落点）、`laptop.glb`、`papers.glb`；三个合计 131 KB。
-- 联动：presence 在 `behavior.work-focus` 进出时通过 `syncStageProps` 整组挂载/收起，不新增第二套摆放通道。
+- 联动：presence 在 `behavior.work-focus` 进出时通过 `syncStageProps` 整组挂载/收起，不新增第二套摆放通道；设置页新增 `petScenePropsEnabled`（默认开），关闭后回落无桌伏案。
 - 构图：桌宠窗桌面 NDC ≈ ±0.61 不裁切；笔记本屏幕顶 1.078m（头 1.293m），双手高于桌面 3cm。
 - 验证：场景组/props/presence 32 项通过；真机手工挂载/收起后 `props.ids` 清空、舞台子节点无残留。
 
