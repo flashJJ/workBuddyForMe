@@ -8,6 +8,7 @@ export * from './registry';
 export * from './score';
 export * from './sequence';
 export * from './session';
+export * from './session/snapshot';
 export * from './stage';
 export * from './templates';
 export * from './transitions';

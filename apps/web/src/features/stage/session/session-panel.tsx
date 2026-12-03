@@ -4,6 +4,8 @@ import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { frameConflicts } from '@/features/avatar';
 import { performanceSession } from './performance-session';
+import { SessionReplayView } from './snapshot/replay-view';
+import { SessionSnapshotBar } from './snapshot/snapshot-controls';
 
 /**
  * v6.13 M4：「演出会话」观测面板。
@@ -46,6 +48,12 @@ export function SessionPanel(props: SessionPanelProps) {
     performanceSession.subscribe,
     performanceSession.getSnapshot,
     performanceSession.getSnapshot,
+  );
+  // v6.15 M0：导入快照的只读回放（诊断槽位，与写路径无关）
+  const replay = React.useSyncExternalStore(
+    performanceSession.subscribe,
+    performanceSession.getReplay,
+    performanceSession.getReplay,
   );
   const conflicts = frameConflicts();
 
@@ -111,6 +119,8 @@ export function SessionPanel(props: SessionPanelProps) {
         <p className={ROW} data-testid="stage-session-conflicts">
           {conflictRows.length === 0 ? t('stage.script.session.none') : conflictRows.join(', ')}
         </p>
+        <SessionSnapshotBar />
+        <SessionReplayView replay={replay} />
       </div>
     </details>
   );
