@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { renderWithProviders } from '@/test/render';
+import { installPetScriptDebug, registerPetSessionSnapshot } from '@/features/avatar';
+import { installStageDebug, performanceSession, SessionPanel } from '../../session';
+import { resetSessionWriters } from '../../session/session-writers';
+
+describe('v6.13 M4：演出会话面板', () => {
+  afterEach(() => {
+    performanceSession.reset();
+    resetSessionWriters();
+    registerPetSessionSnapshot(null);
+  });
+
+  it('展示演员/客串状态、场景组、缩放、镜头与降级清单', () => {
+    performanceSession.begin('show.t');
+    renderWithProviders(
+      <SessionPanel
+        actors={[
+          { slot: 'center', name: '雪团', kind: 'resident' },
+          { slot: 'guest1', name: '邻居', kind: 'guest', failed: true },
+        ]}
+        scenes={[{ slot: 'center', scene: 'scene.desk-work' }]}
+        scales={[{ slot: 'center', scale: 1.2 }]}
+        camera="close"
+        degraded={[{ kind: 'motion', id: 'motion.blocked' }]}
+      />,
+    );
+
+    expect(screen.getByText(/雪团\(center\)/)).toBeTruthy();
+    expect(screen.getByText(/邻居\(guest1\)/)).toBeTruthy();
+    expect(screen.getByText(/客串/)).toBeTruthy();
+    expect(screen.getByText(/加载失败/)).toBeTruthy();
+    expect(screen.getByText(/scene\.desk-work/)).toBeTruthy();
+    expect(screen.getByText(/center ×1\.2/)).toBeTruthy();
+    expect(screen.getByText('close')).toBeTruthy();
+    expect(screen.getByTestId('stage-session-degraded').textContent).toContain('motion.blocked');
+  });
+
+  it('__stageDebug 暴露同一份会话快照，卸载后移除', () => {
+    performanceSession.begin('show.debug');
+    const uninstall = installStageDebug();
+    const api = (window as Window & { __stageDebug?: { session: { sceneId: string | null } } })
+      .__stageDebug;
+    expect(api?.session.sceneId).toBe('show.debug');
+
+    uninstall?.();
+    expect((window as Window & { __stageDebug?: unknown }).__stageDebug).toBeUndefined();
+  });
+
+  it('__petDebug.session 读取注册的会话快照', () => {
+    performanceSession.begin('show.pet');
+    const uninstall = installPetScriptDebug(
+      {
+        getActive: () => [],
+        getLog: () => [],
+        getSeed: () => 7,
+      },
+      [],
+    );
+    registerPetSessionSnapshot(() => performanceSession.snapshot());
+
+    const api = (window as Window & { __petDebug?: { session: { sceneId: string | null } | null } })
+      .__petDebug;
+    expect(api?.session?.sceneId).toBe('show.pet');
+
+    uninstall?.();
+  });
+});

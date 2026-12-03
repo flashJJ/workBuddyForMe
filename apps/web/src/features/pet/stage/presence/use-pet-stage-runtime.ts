@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { PetWorkBase } from '@wbfm/shared';
 import type { PetPresenceState } from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
+import { registerPetSessionSnapshot } from '@/features/avatar';
 import { LEGACY_DIRECT_WRITE, performanceSession } from '@/features/stage/session';
 import { usePetPresence } from './use-pet-presence';
 
@@ -26,6 +27,11 @@ export function usePetStageRuntime(options: {
   isScriptPlaying?: () => boolean;
   controllerRef: React.RefObject<unknown>;
 }): PetStageRuntime {
+  // v6.13 M4：把会话快照接到 __petDebug.session（avatar 侧只持有 getter，不反向依赖 stage）
+  React.useEffect(() => {
+    registerPetSessionSnapshot(() => performanceSession.snapshot());
+    return () => registerPetSessionSnapshot(null);
+  }, []);
   // v6.13 M2：presence 行为切换改由演出会话（body 通道）写入，这里登记 writer
   React.useEffect(
     () =>

@@ -1,4 +1,5 @@
 import type { BoneMask } from '../contracts';
+import { recordFrameConflict } from './conflicts';
 import { resolveClaims } from './plan';
 import {
   BODY_REGIONS,
@@ -76,6 +77,8 @@ export class FrameLedger {
   }
 
   private report(region: BodyRegion, owners: string[]): void {
+    // v6.13 M4：先汇总到面板数据源（生产环境也记录，控制台告警仍仅 dev）
+    recordFrameConflict(region, owners);
     if (!this.warnOnConflict) return;
     const key = `${region}:${owners.join('|')}`;
     if (this.warned.has(key)) return;

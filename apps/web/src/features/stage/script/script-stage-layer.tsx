@@ -5,6 +5,7 @@ import { STAGE_LIGHTING_STYLES } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { DegradedCueKind } from './script-motion';
 import { StageDirectorConsole } from './director';
+import { SessionPanel } from '../session';
 import type { StageScriptPlayer } from './use-stage-script';
 import { useScriptBgm } from './use-script-bgm';
 
@@ -61,6 +62,19 @@ export function ScriptStageLayer(props: {
   const propAction = propText?.[0] ?? '';
   const propId = propText?.[1] ?? '';
   const actionKey = PROP_ACTION_KEYS[propAction];
+  // v6.13 M4：演出会话面板数据（演员/客串状态、场景组、缩放、镜头、降级）
+  const sessionActors = player.cast.members.map((member) => ({
+    slot: member.slot,
+    name: member.displayName,
+    kind: member.refId.startsWith('guest:') ? ('guest' as const) : ('resident' as const),
+    failed: player.failedActors.includes(member.slot),
+  }));
+  const sessionScenes = Object.entries(player.sceneCues).flatMap(([slot, cue]) =>
+    cue ? [{ slot, scene: cue.scene }] : [],
+  );
+  const sessionScales = Object.entries(player.scales).flatMap(([slot, state]) =>
+    state ? [{ slot, scale: state.scale }] : [],
+  );
 
   return (
     <>
@@ -109,6 +123,13 @@ export function ScriptStageLayer(props: {
             </ul>
           </div>
         )}
+        <SessionPanel
+          actors={sessionActors}
+          scenes={sessionScenes}
+          scales={sessionScales}
+          camera={player.director.effectiveCamera}
+          degraded={player.degradedCues}
+        />
       </div>
 
       {(loading || (player.scene && !player.ready)) && (

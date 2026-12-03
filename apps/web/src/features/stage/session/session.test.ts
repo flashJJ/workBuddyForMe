@@ -121,6 +121,27 @@ describe('v6.13 M0/M2：窗口级会话单例', () => {
     expect(played).toEqual(['behavior.work-focus']);
   });
 
+  it('v6.13 M4：快照缓存引用稳定，提交后通知订阅者', () => {
+    performanceSession.begin('show.subscribe');
+    const before = performanceSession.getSnapshot();
+    expect(performanceSession.getSnapshot()).toBe(before);
+
+    let calls = 0;
+    const unsubscribe = performanceSession.subscribe(() => {
+      calls += 1;
+    });
+    performanceSession.submit({
+      id: 'm4-prop',
+      owner: 'script',
+      channel: 'prop',
+      key: 'prop:center',
+      at: 0,
+    });
+    unsubscribe();
+    expect(calls).toBe(1);
+    expect(performanceSession.getSnapshot()).not.toBe(before);
+  });
+
   it('收场清空归属保留场景号；reset 清空全部', () => {
     performanceSession.begin('show.t');
     performanceSession.submit({

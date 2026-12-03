@@ -43,6 +43,18 @@ export const zhStage = {
       attach: '挂载',
       detach: '摘下',
     },
+    session: {
+      title: '演出会话',
+      actors: '演员',
+      scenes: '场景组',
+      scales: '缩放',
+      camera: '镜头',
+      degraded: '降级',
+      conflicts: '冲突',
+      none: '—',
+      guest: '客串',
+      failed: '加载失败',
+    },
   },
   theater: {
     title: '小剧场',
