@@ -291,6 +291,7 @@ export function useStageScript(args: {
     readyTotal: readiness.total,
     markActorReady: readiness.markReady,
     markActorFailed: readiness.markFailed,
+    failedActors: readiness.failedSlots,
     restart,
     toggle,
   };

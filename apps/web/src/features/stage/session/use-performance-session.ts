@@ -6,6 +6,7 @@ import type { CueLogEntry } from '@/features/avatar';
 import type { ScriptCast } from '../script/script-cast';
 import { performanceSession, type SessionSubmitResult } from './performance-session';
 import { cueToIntents } from './script-intents';
+import { installStageDebug } from './stage-debug';
 import type { SessionWriters } from './session-writers';
 
 /**
@@ -28,6 +29,14 @@ export function usePerformanceSession(
   }, [sceneId]);
 
   React.useEffect(() => (writers ? performanceSession.bind(writers) : undefined), [writers]);
+
+  // v6.13 M4：舞台窗口暴露 __stageDebug.session / conflicts（生产不挂载）
+  React.useEffect(() => {
+    const uninstall = installStageDebug();
+    return () => {
+      uninstall?.();
+    };
+  }, []);
 
   const submit = React.useCallback((intent: SessionIntent) => performanceSession.submit(intent), []);
   const submitCue = React.useCallback((entry: CueLogEntry, cast: ScriptCast) => {
