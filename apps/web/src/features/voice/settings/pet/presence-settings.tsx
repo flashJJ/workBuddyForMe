@@ -77,6 +77,23 @@ export function PetPresenceSettings({ settings, onPatch }: Props) {
             onChange={(e) => void onPatch({ petTypingEnabled: e.target.checked })}
           />
         </label>
+        <label className="flex cursor-pointer items-start justify-between gap-3">
+          <span>
+            <span className="block text-sm font-medium">{t('voice.avatar.petScenePropsLabel')}</span>
+            <span className="block text-xs text-muted-foreground">
+              {t('voice.avatar.petScenePropsHint')}
+            </span>
+          </span>
+          <input
+            id="pet-scene-props-enabled"
+            type="checkbox"
+            className="mt-1 h-4 w-4 shrink-0"
+            data-testid="pet-scene-props-enabled"
+            disabled={settings.petPresenceEnabled !== true}
+            checked={settings.petScenePropsEnabled !== false}
+            onChange={(e) => void onPatch({ petScenePropsEnabled: e.target.checked })}
+          />
+        </label>
         <div className="space-y-1.5">
           <Label htmlFor="pet-privacy-mode">{t('voice.avatar.petPrivacyLabel')}</Label>
           <SimpleSelect

@@ -12,6 +12,8 @@ export const petVoiceSettingsShape = {
   petPresenceSensitivity: z.enum(PET_PRESENCE_SENSITIVITIES).optional(),
   /** v5.7 打字增强（实验，默认关闭；仅 presence 开启时生效） */
   petTypingEnabled: z.boolean().optional(),
+  /** v6.8 工作态场景道具（桌/笔记本/纸张，默认开启；关闭后回落无桌伏案） */
+  petScenePropsEnabled: z.boolean().optional(),
   /** 隐私模式（off=关闭；manual=手动保护；auto=自动检测预留） */
   petPrivacyMode: z.enum(PET_PRIVACY_MODES).optional(),
   /** 连续缩放（0.6–1.5）与不透明度（0.2–1） */
@@ -25,6 +27,7 @@ export const PET_VOICE_SETTINGS_REQUIRED = {
   petPresenceEnabled: true,
   petPresenceSensitivity: true,
   petTypingEnabled: true,
+  petScenePropsEnabled: true,
   petPrivacyMode: true,
   petScale: true,
   petOpacity: true,
@@ -35,6 +38,7 @@ export const PET_VOICE_SETTINGS_DEFAULTS = {
   petPresenceEnabled: false,
   petPresenceSensitivity: 'balanced' as const,
   petTypingEnabled: false,
+  petScenePropsEnabled: true,
   petPrivacyMode: 'off' as const,
   petScale: 1,
   petOpacity: 1,

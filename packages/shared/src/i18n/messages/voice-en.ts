@@ -168,11 +168,11 @@ export const enVoice = {
     petPresenceSensitivityBalanced: 'Balanced',
     petPresenceSensitivityHigh: 'High (more sensitive)',
     petTypingLabel: 'Typing rhythm (experimental)',
-    petTypingHint:
-      'Counts keystrokes and continuous typing duration only — never key values or content. Requires presence signal',
+    petTypingHint: 'Counts keystrokes and continuous typing duration only — never key values or content. Requires presence signal',
+    petScenePropsLabel: 'Work scene props (experimental)',
+    petScenePropsHint: 'Shows a desk, laptop and papers while working at the desk; turn off to fall back to desk-less leaning',
     petPrivacyLabel: 'Privacy mode',
-    petPrivacyHint:
-      'Manual protection hides bubbles/subtitles and stops proactive speech; password-field auto detection is still experimental, so only the manual switch ships',
+    petPrivacyHint: 'Manual protection hides bubbles/subtitles and stops proactive speech; password-field auto detection is still experimental, so only the manual switch ships',
     petPrivacyOff: 'Off',
     petPrivacyManual: 'Manual protection',
     petPrivacyAuto: 'Auto (reserved)',
