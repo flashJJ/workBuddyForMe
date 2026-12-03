@@ -6,8 +6,9 @@ import { apiGet, apiPost } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
-import { usePropContent, useSceneContent } from '@/features/avatar';
+import { GUEST_MODELS, usePropContent, useSceneContent } from '@/features/avatar';
 import { ContentPackManager } from './content-pack-manager';
+import { GuestCardEditor } from './guests/guest-card-editor';
 
 /**
  * v6.14 M1：内容与注册表只读体检。
@@ -162,6 +163,10 @@ export function ContentPacksPanel() {
         }
         onToggle={(row) => void toggle(row)}
         onRefresh={() => void packsQuery.refetch()}
+      />
+      <GuestCardEditor
+        modelOptions={GUEST_MODELS}
+        existingIds={propContent.guests.map((card) => card.id)}
       />
     </>
   );

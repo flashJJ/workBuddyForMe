@@ -31,7 +31,7 @@ export interface PropContentPack {
 }
 
 /** 客串角色卡可用的形象：内置 VRM + 内置 Live2D（导入模型留给后续版本） */
-const GUEST_MODELS: readonly string[] = [
+export const GUEST_MODELS: readonly string[] = [
   ...BUILTIN_VRM_MODELS.map((model) => model.modelId),
   ...Object.keys(AVATAR_MODELS),
 ];
