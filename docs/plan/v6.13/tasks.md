@@ -1,6 +1,6 @@
 # v6.13 任务清单
 
-> 状态：🚧 M0–M2 已落地（会话契约 + 内容注册表 + 统一校验器 + 写者收口），生成器派生待 M3。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
+> 状态：🚧 M0–M3 已落地（会话契约 + 内容注册表 + 统一校验器 + 写者收口 + 生成器派生），观测面板待 M4。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
 
 ## 现状核对（v6.12 之后）
 
@@ -57,10 +57,12 @@
 
 ## M3 生成器原语派生
 
-- [ ] **T3.1** 扩展既有 `ScriptPrimitiveCatalog`：增加 `guests`（来自 guests 注册表）；`scenes` 改为注册表派生（现状核对已确认 poses/motions/behaviors 已派生）。
-- [ ] **T3.2** 提示词由目录自动生成：去掉手写「可用原语」白名单段落。
-- [ ] **T3.3** 生成期校验复用 T1.3 的统一校验器：guest 必须声明并被 cast 引用、时间窗合法、model 在注册表内。
-- [ ] **T3.4** 三个示例：邻居借伞 / 同事送文件 / 快递员敲门（含客串入场与缩放）。
+- [x] **T3.1** 扩展既有 `ScriptPrimitiveCatalog`：增加 `guests`（来自 guests 注册表）；`scenes` 改为注册表派生（现状核对已确认 poses/motions/behaviors 已派生）。
+- [x] **T3.2** 提示词由目录自动生成：去掉手写「可用原语」白名单段落。
+- [x] **T3.3** 生成期校验复用 T1.3 的统一校验器：guest 必须声明并被 cast 引用、时间窗合法、model 在注册表内。
+- [x] **T3.4** 三个示例：邻居借伞 / 同事送文件 / 快递员敲门（含客串入场与缩放）。
+
+> M3 落地：`ScriptPrimitiveCatalog` 新增 `guests`（角色卡 id/model/name）与 `guestModels`（内置 VRM + Live2D，单一来源 `guestModelIds()`），`scenes` 改由 `sceneSetIds()` 派生；`createScriptPrimitiveSets` 每次按当前注册表生成，内容包新增场景组无需刷新模块常量。提示词「可用原语」整段由目录拼装，客串模型不再手写，cue 形状用 `<motion id>` / `<behavior id>` 占位。生成期在统一校验器之外补「客串入场/退场不得晚于最后一条 beat」。三个客串示例在 `apps/web/src/features/avatar/script/generation/llm/guest-examples.ts`，由 `guest-examples.test.ts` 回归。
 
 ## M4 观测与调试
 
