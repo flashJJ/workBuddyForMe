@@ -43,10 +43,12 @@
 
 ## M3 生成质量报告
 
-- [ ] **T3.1** 失败原因聚合（未登记 actor/prop/scene/guest、时间窗、节奏）。
-- [ ] **T3.2** 原语覆盖报告（pose/behavior/motion 从未上台清单）。
-- [ ] **T3.3** 降级 Top N + 导出 JSON。
-- [ ] **T3.4** 单测与质量面板接线。
+- [x] **T3.1** 失败原因聚合（未登记 actor/prop/scene/guest、时间窗、节奏）。
+- [x] **T3.2** 原语覆盖报告（pose/behavior/motion 从未上台清单）。
+- [x] **T3.3** 降级 Top N + 导出 JSON。
+- [x] **T3.4** 单测与质量面板接线。
+
+> M3 落地：shared 新增 `performance/quality/report.ts`（`summarizeGenerationQuality`：失败原因按 actor/prop/scene/guest/timing/rhythm/primitive/provider/other 聚合、原语覆盖遍历 branch/sequence、降级 Top N 走统一引用校验器）。服务端用进程内环形缓冲记最近 20 次生成结果（定时 tick + 手动生成写入，重启清空；不新增数据库迁移），新增只读 `GET /api/pet/script/quality/generation`；装配时把已启用内容包的道具/场景组/客串并入引用目录，避免误报。设置→剧本新增「生成质量」面板（窗口、失败原因、覆盖、降级 Top N、导出 JSON）。i18n 拆到 `settings-generation.ts` 守 300 行门禁。
 
 ## M4 文档与发行
 
