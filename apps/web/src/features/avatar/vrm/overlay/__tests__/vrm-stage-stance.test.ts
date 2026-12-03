@@ -54,4 +54,23 @@ describe('VrmStageStance（v6.3 关闭复位）', () => {
     stance.apply(bones);
     expect(left.node.quaternion.angleTo(left.baseQuat)).toBeCloseTo(0.3, 4);
   });
+
+  it('v6.11 行为接管腿部时让位，结束后恢复站姿', () => {
+    const bones = makeBones();
+    const stance = new VrmStageStance();
+    const left = bones.get('leftUpperLeg')!;
+    stance.setEnabled(true);
+    stance.apply(bones);
+    const stanceAngle = left.node.quaternion.angleTo(left.baseQuat);
+    expect(stanceAngle).toBeGreaterThan(0.05);
+
+    // 行为本帧写了腿：站姿不得覆盖
+    left.node.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.35);
+    stance.apply(bones, true);
+    expect(left.node.quaternion.angleTo(left.baseQuat)).toBeCloseTo(0.35, 4);
+
+    // 行为结束：下一帧恢复外旋
+    stance.apply(bones);
+    expect(left.node.quaternion.angleTo(left.baseQuat)).toBeCloseTo(stanceAngle, 4);
+  });
 });
