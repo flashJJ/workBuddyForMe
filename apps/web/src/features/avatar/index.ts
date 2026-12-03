@@ -54,11 +54,13 @@ export { MotionContentMenu, type MotionContentSelection, type MotionContentKind 
 export { ScriptDebugPanel } from './script/devtools/script-debug-panel';
 export {
   SCRIPT_PRIMITIVES,
+  createScriptPrimitives,
   createScriptPrimitiveSets,
   type ScriptPrimitiveCatalog,
 } from './script/validation/registry';
 export {
   frameConflicts,
+  recordFrameConflict,
   resetFrameConflicts,
   type FrameConflictEntry,
 } from './animation/frame/conflicts';
