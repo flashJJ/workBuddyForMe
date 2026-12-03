@@ -171,6 +171,34 @@ export const MIC_HOLD_RIGHT: ArmIntent = {
   palm: palmInward('right'),
 };
 
+/** v6.10 拿水瓶：前臂较直、瓶身竖直，掌心朝内 */
+export const BOTTLE_HOLD_RIGHT: ArmIntent = {
+  upper: [-0.3, -0.9, 0.22],
+  lower: [0.12, 0.62, 0.62],
+  palm: palmInward('right'),
+};
+
+/** v6.10 握伞：手在身侧偏前，伞杆沿前臂方向，掌心朝内 */
+export const UMBRELLA_HOLD_RIGHT: ArmIntent = {
+  upper: [-0.34, -0.92, 0.16],
+  lower: [0.06, -0.3, 0.92],
+  palm: palmInward('right'),
+};
+
+/** v6.10 持扇：手抬到胸腹之间，扇面朝前 */
+export const FAN_HOLD_RIGHT: ArmIntent = {
+  upper: [-0.3, -0.86, 0.24],
+  lower: [0.22, 0.42, 0.88],
+  palm: palmInward('right'),
+};
+
+/** v6.10 捏纸/信件：手在胸腹前，拇指与食指捏住纸边 */
+export const PAPER_HOLD_RIGHT: ArmIntent = {
+  upper: [-0.32, -0.9, 0.2],
+  lower: [0.08, -0.35, 0.92],
+  palm: palmInward('right'),
+};
+
 /** 打哈欠（仅右手）：手背掩口，掌心朝向面部 */
 export const YAWN_RIGHT: ArmIntent = {
   upper: [-0.1, -0.9, 0.28],

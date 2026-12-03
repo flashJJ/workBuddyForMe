@@ -216,6 +216,10 @@ export const POSE_EXECUTORS: Readonly<Record<string, PoseExecutor>> = {
   'pose.hold-stem': holdExecutor(PROP_GRIPS.stem),
   'pose.hold-phone': holdExecutor(PROP_GRIPS.phone),
   'pose.hold-mic': holdExecutor(PROP_GRIPS.mic),
+  'pose.hold-bottle': holdExecutor(PROP_GRIPS.bottle),
+  'pose.hold-umbrella': holdExecutor(PROP_GRIPS.umbrella),
+  'pose.hold-fan': holdExecutor(PROP_GRIPS.fan),
+  'pose.hold-paper': holdExecutor(PROP_GRIPS.paper),
   /** 手势退出基准：无论权重都写自然垂臂，供 exit 轨道做回落基准 */
   'pose.gesture-hang': (_skeleton, bones, _weight, _t, frameYaw = 0) => {
     solveHang(bones, 1, 0, frameYaw);
