@@ -112,4 +112,17 @@ describe('v1.9 舞台布局纯函数', () => {
     const layout = computeActorLayout('center', payload(), null, null, { scale: 1.5 });
     expect(slotScaleFromLayout(layout)).toBeCloseTo(DEFAULT_SLOT_PLACEMENTS.center.scale, 5);
   });
+
+  it('v6.12 客串隐藏走 filter opacity，显示态不残留 opacity', () => {
+    const hidden = computeActorLayout('guest1', payload(), null, null, {
+      scale: 0.82,
+      opacity: 0,
+      durationMs: 600,
+    });
+    expect(hidden.filter).toContain('opacity(0.000)');
+    expect(hidden.heightVh).toBeCloseTo(ACTOR_BASE_HEIGHT_RATIO * 100 * 0.76 * 0.82, 5);
+
+    const active = computeActorLayout('guest1', payload(), null, null, { scale: 1, opacity: 1 });
+    expect(active.filter).not.toContain('opacity(');
+  });
 });

@@ -41,6 +41,9 @@ export const MOCK_SPEECH: Record<StageSlot, string> = {
   right: '结果我看过了，验收点全部满足，通过。',
   // farRight 仅 v1.9 M3 四人会议使用，mock 演示无此席
   farRight: '',
+  // v6.12：客串席只在剧本模式出现
+  guest1: '',
+  guest2: '',
 };
 
 export const MOCK_EXPRESSIONS = ['neutral', 'joy', 'sadness', 'anger'] as const;
