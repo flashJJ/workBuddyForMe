@@ -28,7 +28,7 @@ import { useStageScaleCues } from './cues/use-stage-scale-cues';
 import type { ScriptSoundCue } from './script-bgm';
 import { useStageDirector } from './director';
 import type { StageScriptPlayer } from './stage-script-player';
-import { useStageGuests } from './cues/use-stage-guests';
+import { useStageGuests } from './cues/use-stage-guests'; import { usePerformanceSession } from '../session/use-performance-session';
 
 export type { StageScriptPlayer } from './stage-script-player';
 
@@ -73,8 +73,8 @@ export function useStageScript(args: {
   const clearProps = props.clear;
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({}); const [propLabel, setPropLabel] = React.useState<string | null>(null);
-  const sceneCues = useStageSceneCues();
-  const scaleCues = useStageScaleCues();
+  // v6.13 M0：剧本 cue 只上报演出会话（观测），旧直写路径保留到 M2
+  const sceneCues = useStageSceneCues(); const scaleCues = useStageScaleCues(); const session = usePerformanceSession(scene?.id);
   const guests = useStageGuests({ guests: cast.guests, applyScale: scaleCues.apply });
   const [playing, setPlaying] = React.useState(true);
   const [ended, setEnded] = React.useState(false);
@@ -127,6 +127,7 @@ export function useStageScript(args: {
       execute(entry: CueLogEntry, _random: () => number) {
         const controller = controllerRef.current;
         const cue = entry.cue;
+        session.submitCue(entry, cast);
         const slot = actorSlotStrict(cast, (cue as { actor?: string }).actor);
         if (!slot) {
           // v6.12：未知 actor fail-closed，不再静默派给主角
@@ -223,7 +224,7 @@ export function useStageScript(args: {
         sceneEnded = true;
         // v6.3：收场把道具收回，避免下一场/下一轮重播时残留
         clearProps();
-        sceneCues.clear();
+        sceneCues.clear(); session.end();
         // v6.12：客串退场（渐隐 + 缩回入场尺寸）
         guests.end();
         scaleCues.end();
