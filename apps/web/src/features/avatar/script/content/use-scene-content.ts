@@ -8,24 +8,36 @@ import { apiGet } from '@/lib/api/client';
 const EMPTY: SceneContent = { version: 'none', scenes: [] };
 
 /** v4.3 M2：每次挂载读取一次场景包快照；安装/停用后下一次挂载生效 */
+/** v6.14 M1：加载失败/格式非法写 problems，供体检面板展示 */
 export function useSceneContent(enabled: boolean): {
   scenes: readonly Scene[];
   version: string;
   ready: boolean;
+  problems: readonly string[];
 } {
   const [content, setContent] = useState<SceneContent | null>(null);
+  const [problems, setProblems] = useState<readonly string[]>([]);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     apiGet<SceneContent>('/api/scene-content')
       .then((value) => {
-        if (!cancelled) setContent(isSceneContent(value) ? value : EMPTY);
+        if (cancelled) return;
+        if (isSceneContent(value)) {
+          setContent(value);
+          setProblems([]);
+          return;
+        }
+        setContent(EMPTY);
+        setProblems(['content:invalid']);
       })
       .catch(() => {
-        // v6.13 M2：场景包加载失败只回退内置，原因可见（面板在 M4 消费）
+        // v6.13 M2：场景包加载失败只回退内置，原因可见（v6.14 面板消费）
         console.warn('[scene-content] 场景包加载失败，仅使用内置场景');
-        if (!cancelled) setContent(EMPTY);
+        if (cancelled) return;
+        setContent(EMPTY);
+        setProblems(['content:unavailable']);
       });
     return () => {
       cancelled = true;
@@ -33,7 +45,12 @@ export function useSceneContent(enabled: boolean): {
   }, [enabled]);
 
   const current = content ?? EMPTY;
-  return { scenes: current.scenes, version: current.version, ready: content !== null };
+  return {
+    scenes: current.scenes,
+    version: current.version,
+    ready: content !== null,
+    problems,
+  };
 }
 
 function isSceneContent(value: unknown): value is SceneContent {
