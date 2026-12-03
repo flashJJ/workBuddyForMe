@@ -23,6 +23,12 @@ export interface StagePropOp {
   cue: StagePropCue;
 }
 
+/** v6.10：舞台场景组指令（scene=null 表示收起）；key 变化才执行 */
+export interface StageSceneCue {
+  scene: string | null;
+  key: number;
+}
+
 /**
  * 把 cue 拆成「哪个槽做什么」：give 拆成施予者 detach + 接收者 attach。
  * place 在这里保留 show 兜底；实际落点由舞台共享计划（planPropCue）消费。

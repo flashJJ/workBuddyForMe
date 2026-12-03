@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PROPS } from '../prop-manifest';
-import { BEHAVIOR_SCENES, SCENE_SETS, sceneSetFor, validateSceneSet } from './scene-sets';
+import { BEHAVIOR_SCENES, SCENE_SETS, scenePlacements, sceneSetFor, validateSceneSet } from './scene-sets';
 
 describe('场景组（v6.8）', () => {
   it('所有场景组只引用已登记的 stage 道具', () => {
@@ -41,5 +41,30 @@ describe('场景组（v6.8）', () => {
     });
     expect(problems.length).toBe(2);
     expect(sceneSetFor('scene.unknown', 'pet')).toBeNull();
+  });
+
+  it('v6.10：四套场景组、同 id 多实例与实例键校验', () => {
+    expect(Object.keys(SCENE_SETS)).toEqual([
+      'scene.desk-work',
+      'scene.study-room',
+      'scene.living-room',
+      'scene.meeting-room',
+    ]);
+    const chairs = scenePlacements('scene.meeting-room', 'stage')?.filter((item) => item.prop === 'chair') ?? [];
+    expect(chairs.map((item) => item.id)).toEqual(['chair-left', 'chair-right']);
+    // 旧场景组缺省 prop=id，调用方不需要改
+    const desk = scenePlacements('scene.desk-work', 'pet')?.find((item) => item.id === 'desk');
+    expect(desk?.prop).toBe('desk');
+
+    const duplicated = validateSceneSet({
+      id: 'scene.dup',
+      presets: {
+        pet: [
+          { id: 'chair', key: 'a', x: 0, y: 0, z: 0, rotationY: 0 },
+          { id: 'chair', key: 'a', x: 0.3, y: 0, z: 0, rotationY: 0 },
+        ],
+      },
+    });
+    expect(duplicated.some((item) => item.includes('实例键重复'))).toBe(true);
   });
 });
