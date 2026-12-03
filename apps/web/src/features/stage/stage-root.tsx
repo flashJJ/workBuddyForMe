@@ -182,7 +182,7 @@ export function StageRoot() {
             showNameplate={c.payload.showNameplates}
             getLevel={stageLevel(c.levelReader(slot), voice.speaking && slot === c.speakingSlot, voice.getLevel)}
             motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : mode === 'script' ? (script.motionCues[slot] ?? null) : null} motionCueKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[slot] : undefined}
-            propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined}
+            propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined} sceneCue={mode === 'script' ? (script.sceneCues[slot] ?? null) : null}
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
             cameraRig={mode === 'script' ? cameraRigForSlot(slot) : cameraRigFor('wide')}
             lightingRig={lightingRig}

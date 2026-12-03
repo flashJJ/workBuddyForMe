@@ -26,6 +26,7 @@ export const enStage = {
       motion: 'not in the stage motion allowlist',
       behavior: 'not allowed (only bow can play)',
       pose: 'no stage mapping',
+      scene: 'unregistered scene set',
     },
     noScene: 'The script is missing or was deleted',
     propActions: {
