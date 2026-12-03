@@ -18,6 +18,7 @@ describe('cueSchema（Cue 契约）', () => {
       [{ kind: 'behavior', behavior: 'behavior.lifted' }, 'behavior', 'body'],
       [{ kind: 'prop', prop: 'teacup', action: 'attach' }, 'prop', 'world'],
       [{ kind: 'scene', scene: 'scene.desk-work', action: 'show' }, 'scene', 'world'],
+      [{ kind: 'scale', to: 1.5, durationMs: 1200, ease: 'ease-in-out' }, 'scale', 'body'],
       [{ kind: 'expression', tag: 'joy', holdMs: 1200 }, 'expression', 'face'],
       [{ kind: 'look', target: 'camera', weight: 0.8 }, 'look', 'look'],
       [{ kind: 'line', pool: 'head-tap', ms: 2600 }, 'line', 'voice'],
@@ -126,6 +127,11 @@ describe('cueSchema（Cue 契约）', () => {
     expect(cueSchema.safeParse({ kind: 'scene', scene: 'scene.desk-work', action: 'open' }).success).toBe(
       false,
     );
+    // v6.11：缩放目标与过渡时长边界
+    expect(cueSchema.safeParse({ kind: 'scale', to: 2 }).success).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'scale', to: 0.4 }).success).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'scale', to: 1.2, durationMs: 6000 }).success).toBe(false);
+    expect(cueSchema.safeParse({ kind: 'scale', to: 1.2, ease: 'bounce' }).success).toBe(false);
     expect(cueSchema.safeParse({ kind: 'gesture', gesture: 'tilt', intensity: 2 }).success).toBe(
       false,
     );

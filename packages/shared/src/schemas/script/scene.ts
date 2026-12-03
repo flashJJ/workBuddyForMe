@@ -41,6 +41,8 @@ export function cueRequiresV2(cue: Cue): boolean {
     case 'sequence':
     case 'camera':
       return true;
+    case 'scale':
+      return true;
     case 'motion':
       return cue.direction !== undefined;
     case 'move':
@@ -73,6 +75,7 @@ export function cueTrack(cue: Cue): ScriptTrack | null {
     case 'motion':
     case 'behavior':
     case 'sequence':
+    case 'scale':
       return 'body';
     case 'expression':
       return 'face';

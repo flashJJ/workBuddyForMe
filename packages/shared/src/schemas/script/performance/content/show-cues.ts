@@ -16,6 +16,7 @@ const BASE_CUES: readonly CueKind[] = [
   'gesture',
   'motion',
   'behavior',
+  'scale',
   'expression',
   'look',
   'line',
