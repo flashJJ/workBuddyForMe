@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROPS } from './prop-manifest';
+import { PROPS } from '../prop-manifest';
 import { BEHAVIOR_SCENES, SCENE_SETS, sceneSetFor, validateSceneSet } from './scene-sets';
 
 describe('场景组（v6.8）', () => {

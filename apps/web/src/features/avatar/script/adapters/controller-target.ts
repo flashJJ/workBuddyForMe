@@ -43,6 +43,8 @@ export interface ScriptControllerHandle {
   showProp?(id: string, on?: boolean): Promise<boolean>;
   /** v6.9：场景组整组摆放 */
   syncStageProps?(placements: readonly StagePropPlacement[]): void;
+  /** v6.9.1：按占用者分槽摆放（null/空 = 收起自己那一槽） */
+  syncStageScene?(owner: string, placements: readonly StagePropPlacement[] | null): void;
   /** v6.0 M3：使用道具 / 使用姿势 */
   useProp?(id: string): boolean;
   playPose?(id: string, holdMs?: number): boolean;
@@ -91,6 +93,8 @@ export function createScriptControllerTarget(
       getController()?.showProp?.(id, on) ?? Promise.resolve(false),
     syncStageProps: (placements: readonly StagePropPlacement[]) =>
       getController()?.syncStageProps?.(placements),
+    syncStageScene: (owner: string, placements: readonly StagePropPlacement[] | null) =>
+      getController()?.syncStageScene?.(owner, placements),
     useProp: (id: string) => getController()?.useProp?.(id) ?? false,
     playPose: (id: string, holdMs?: number) => getController()?.playPose?.(id, holdMs) ?? false,
     setSeat: (mode: 'sill' | 'desk' | null) => getController()?.setSeat?.(mode),
