@@ -1,6 +1,6 @@
 # v6.13 任务清单
 
-> 状态：🚧 M0 已落地（契约 + 意图上报 + 只读快照），写者切换待 M2。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
+> 状态：🚧 M0–M1 已落地（会话契约 + 内容注册表 + 统一校验器），写者切换待 M2。目标是把「演员 / 家当 / 尺寸 / 镜头 / 音乐 / 剧本」收进一个演出会话，并把可扩展内容从代码迁到注册表。
 
 ## 现状核对（v6.12 之后）
 
@@ -32,11 +32,13 @@
 
 ## M1 内容注册表
 
-- [ ] **T1.1** `scene-sets.json` 内容包 schema：id、presets、items（prop/key/seat/坐标）；加载后与内置合并，id 冲突拒绝。
-- [ ] **T1.2** `guests.json` 角色卡：id、model、name、默认 scale、声音偏好；未登记模型拒绝。
-- [ ] **T1.3** **统一校验器**：在 `packages/shared` 新增 `validatePerformanceRefs(input, catalog)`（scene→prop、guest→model、cast→actor/guest、许可），加载期（T1.3）、生成输出（T2.8）、会话 intent（M0）三个时点调用同一实现，禁止三套校验。
-- [ ] **T1.4** 审计单一来源：内容包清单（`packages` 清单文件）为唯一事实，`ASSETS-LICENSE.md` 由脚本生成或校验，接入 `check:assets`；加载失败只用内置并面板提示。
-- [ ] **T1.5** 验收：外部包新增 `scene.picnic`（2 道具）+ `guest:neighbor`，只改 JSON/GLB 生效。
+- [x] **T1.1** `scene-sets.json` 内容包 schema：id、presets、items（prop/key/seat/坐标）；加载后与内置合并，id 冲突拒绝。
+- [x] **T1.2** `guests.json` 角色卡：id、model、name、默认 scale、声音偏好；未登记模型拒绝。
+- [x] **T1.3** **统一校验器**：在 `packages/shared` 新增 `validatePerformanceRefs(input, catalog)`（scene→prop、guest→model、cast→actor/guest、许可），加载期（T1.3）、生成输出（T2.8）、会话 intent（M0）三个时点调用同一实现，禁止三套校验。
+- [x] **T1.4** 审计单一来源：内容包清单（`packages` 清单文件）为唯一事实，`ASSETS-LICENSE.md` 由脚本生成或校验，接入 `check:assets`；加载失败只用内置并面板提示。
+- [x] **T1.5** 验收：外部包新增 `scene.picnic`（2 道具）+ `guest:neighbor`，只改 JSON/GLB 生效。
+
+> M1 落地：契约与统一校验器在 `packages/shared/src/schemas/script/performance/registry/`；`prop-pack` 的 payload 目录可选携带 `payload/scene-sets.json` 与 `payload/guests.json`，由 `prop-content` 聚合（跨包 id 冲突 fail-closed）；web 侧 `usePropContent` 做加载期校验并叠加到 `scene-sets` / `guest-cards` 运行时注册表，非法条目只保留内置并收集为 `problems`（M4 面板展示）；`Scene.guests[].model` 改为可选，缺省由角色卡补全；许可覆盖检查为 `scripts/assets/check-licenses.mjs`（已接 `check:assets`）。生成期接入（T3.3）沿用同一校验器，仍未接线。
 
 ## M2 写者收口与 fail-closed
 

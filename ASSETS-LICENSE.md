@@ -97,3 +97,8 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 - 许可：**CC0-1.0**（公共领域贡献，无需署名）；不适用项目的 PolyForm Noncommercial License
 - 规格：低模纯色、Y 轴向上、单位米；手持道具原点在握持中心或底部（`alongY` 调整握点），场景道具原点在底部中心（桌类 `topY` 记录台面高度）；单文件 4–80 KB，v6.10 新增 13 件合计约 322 KB
 - 替换：外部 CC0 GLB 可直接覆盖同名文件；若改 id/路径/原点/尺度，同步更新 `apps/web/src/features/avatar/vrm/props/prop-registry.ts` 与本清单
+
+### 内容包（可外部安装）
+
+- 随仓库分发的模型 / 道具 / 音乐以资产目录为唯一事实，由 `scripts/assets/check-licenses.mjs` 在 `pnpm check:assets` 中逐文件核对是否已在本清单登记；新增资产未登记会让门禁失败。
+- 用户安装的舞台内容包（`prop-pack`）可在同一 payload 目录可选携带 `scene-sets.json` 与 `guests.json`：道具逐条声明 `license`（仅 `CC0-1.0` / `CC-BY-4.0`），客串角色卡只能引用已随应用分发的形象 id；包内第三方资源由安装者自行保留授权凭证，不进入本清单。
