@@ -93,6 +93,19 @@ function propPairingIssues(scene: Scene): string[] {
   return issues;
 }
 
+/** v6.13 M3：客串时间窗必须落在最后一条 beat 之前，越界整条拒绝 */
+function guestWindowIssues(scene: Scene): string[] {
+  const last = scene.beats[scene.beats.length - 1]?.at ?? 0;
+  const issues: string[] = [];
+  for (const guest of scene.guests ?? []) {
+    if ((guest.entranceAt ?? 0) > last) issues.push(`客串 ${guest.id} 入场晚于最后一条 beat`);
+    if (guest.exitAt !== undefined && guest.exitAt > last) {
+      issues.push(`客串 ${guest.id} 退场晚于最后一条 beat`);
+    }
+  }
+  return issues;
+}
+
 function sceneRules(scene: Scene): string[] {
   const issues: string[] = [];
   if (!scene.id.startsWith(PET_SCRIPT_GENERATED_PREFIX)) {
@@ -144,6 +157,7 @@ function sceneRules(scene: Scene): string[] {
     }
   }
   issues.push(...propPairingIssues(scene));
+  issues.push(...guestWindowIssues(scene));
   return issues;
 }
 

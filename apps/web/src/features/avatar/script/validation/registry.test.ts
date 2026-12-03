@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { registerGuestCards, resetGuestCards } from '../../vrm/props/scene/guest-cards';
+import { registerSceneSets, resetPackSceneSets } from '../../vrm/props/scene/scene-sets';
 import { SCRIPT_PRIMITIVES, createScriptPrimitives, createScriptPrimitiveSets } from './registry';
 
 describe('剧本原语注册表（P8.1）', () => {
+  afterEach(() => {
+    resetGuestCards();
+    resetPackSceneSets();
+  });
+
   it('覆盖生成器需要的全部原语类别', () => {
     expect(SCRIPT_PRIMITIVES.poses).toContain('pose.idle-body');
     expect(SCRIPT_PRIMITIVES.posePresets).toContain('squash');
@@ -47,5 +54,28 @@ describe('剧本原语注册表（P8.1）', () => {
     });
     expect(sets.poses.has('pack.pose.wave')).toBe(true);
     expect(sets.poses.has('pose.idle-body')).toBe(false);
+  });
+
+  it('v6.13 M3：场景组与客串角色卡由运行时注册表派生', () => {
+    expect(SCRIPT_PRIMITIVES.scenes).toContain('scene.desk-work');
+    expect(SCRIPT_PRIMITIVES.guests).toEqual([]);
+
+    registerGuestCards([{ id: 'neighbor', model: 'vrm:builtin:feibi', name: '邻居' }]);
+    registerSceneSets([
+      {
+        id: 'scene.picnic',
+        presets: { stage: [{ id: 'rug', x: 0, y: 0, z: 0, rotationY: 0 }] },
+      },
+    ]);
+
+    const catalog = createScriptPrimitives();
+    expect(catalog.guests).toEqual([
+      { id: 'neighbor', model: 'vrm:builtin:feibi', name: '邻居' },
+    ]);
+    expect(catalog.guestModels).toContain('vrm:builtin:xuetuan');
+    expect(catalog.scenes).toContain('scene.picnic');
+
+    // 校验集合每次按当前注册表派生，内容包新增场景组立即可用
+    expect(createScriptPrimitiveSets().scenes.has('scene.picnic')).toBe(true);
   });
 });
