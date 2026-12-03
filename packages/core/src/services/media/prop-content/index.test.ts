@@ -58,7 +58,7 @@ describe('prop-content-service（v4.3 M3）', () => {
 
   it('没有启用包时返回空快照', () => {
     const service = createPropContentService({ db, rootDir: root });
-    expect(service.get()).toEqual({ version: 'none', props: [], sceneSets: [], guests: [] });
+    expect(service.get()).toEqual({ version: 'none', packs: [], props: [], sceneSets: [], guests: [] });
   });
 
   it('启用包合并进快照，生成资源 URL；停用后回到空快照', () => {
@@ -67,6 +67,7 @@ describe('prop-content-service（v4.3 M3）', () => {
     const content = service.get();
     expect(content.version).toMatch(/^packs:/);
     expect(content.props.map((prop) => prop.id)).toEqual(['pack.test.cube']);
+    expect(content.packs).toEqual([{ id: 'com.test.prop-pack', version: '1.0.0' }]);
 
     const url = new URL(content.props[0]!.url, 'http://localhost');
     expect(url.pathname).toBe('/api/prop-assets');
@@ -75,7 +76,7 @@ describe('prop-content-service（v4.3 M3）', () => {
 
     const repo = createCapabilityRepository(db);
     repo.update('com.test.prop-pack', { status: 'disabled', effectRef: null });
-    expect(service.get()).toEqual({ version: 'none', props: [], sceneSets: [], guests: [] });
+    expect(service.get()).toEqual({ version: 'none', packs: [], props: [], sceneSets: [], guests: [] });
   });
 
   it('版本随启用集合变化', () => {

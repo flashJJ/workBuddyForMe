@@ -17,6 +17,7 @@ import { ScriptDecisions } from './script-decisions';
 import { ScriptEngineStatus } from './script-engine-status';
 import { ScriptPlaybackPanel } from './script-playback-panel';
 import { ScriptQuality } from './script-quality';
+import { ContentPacksPanel } from './content-packs-panel';
 
 const QUERY_KEY = ['pet-script-schedule'] as const;
 const JOURNAL_QUERY_KEY = ['pet-script-journal-settings'] as const;
@@ -206,6 +207,7 @@ export function ScriptSchedulePanel() {
 
       <ScriptDecisions />
       <ScriptQuality />
+      <ContentPacksPanel />
 
       {schedule && (
         <p className="text-xs text-muted-foreground">

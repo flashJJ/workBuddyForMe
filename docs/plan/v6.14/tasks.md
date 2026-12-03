@@ -23,10 +23,12 @@
 
 ## M1 内容包体检面板
 
-- [ ] **T1.1** `PropContent` 增加 `packs: { id, version }[]`，core 聚合与既有测试同步。
-- [ ] **T1.2** `usePropContent` 透出 `packs`；`useSceneContent` 增加 `problems`（失败原因可见）。
-- [ ] **T1.3** 新增 `settings/script/content-packs-panel.tsx`：版本、启用包、道具/场景组/客串计数、许可聚合、问题列表；挂进 `ScriptSchedulePanel`。
-- [ ] **T1.4** i18n 中英文案 + 面板渲染测试（正常/空/失败三态）。
+- [x] **T1.1** `PropContent` 增加 `packs: { id, version }[]`，core 聚合与既有测试同步。
+- [x] **T1.2** `usePropContent` 透出 `packs`；`useSceneContent` 增加 `problems`（失败原因可见）。
+- [x] **T1.3** 新增 `settings/script/content-packs-panel.tsx`：版本、启用包、道具/场景组/客串计数、许可聚合、问题列表；挂进 `ScriptSchedulePanel`。
+- [x] **T1.4** i18n 中英文案 + 面板渲染测试（正常/空/失败三态）。
+
+> M1 落地：`PropContent` 新增 `packs`（core 按 id 排序聚合，空快照带 `packs: []`）；web `usePropContent` 透出 `packs`，`useSceneContent` 新增 `problems`（`content:invalid` / `content:unavailable`）；设置 → 剧本新增只读「内容与注册表」：`ContentPacksView` 负责渲染（可直接测三态），`ContentPacksPanel` 负责读注册表；中英文案在 `settings.script.content.*`。
 
 ## M2 真机矩阵与长跑
 

@@ -35,6 +35,8 @@ export interface PropView extends Omit<PropPackProp, 'file'> {
 export interface PropContent {
   /** 无包为 'none'；有包为 packs:<sha256(sorted id@version)[:12]> */
   version: string;
+  /** v6.14 M1：已启用包来源（按 id 排序，供体检面板展示） */
+  packs: { id: string; version: string }[];
   props: PropView[];
   /** v6.13 M1：内容包声明的场景组（已做 schema 校验，跨引用由 web 统一校验器检查） */
   sceneSets: SceneSetSpec[];
@@ -49,7 +51,7 @@ function assetUrl(packId: string, file: string): string {
 
 /** 已启用包按能力行顺序聚合；跨包重复 id fail-closed */
 export function mergePropContent(sources: readonly PropPackSource[]): PropContent {
-  if (sources.length === 0) return { version: 'none', props: [], sceneSets: [], guests: [] };
+  if (sources.length === 0) return { version: 'none', packs: [], props: [], sceneSets: [], guests: [] };
   const props: PropView[] = [];
   const sceneSets: SceneSetSpec[] = [];
   const guests: GuestCard[] = [];
@@ -79,7 +81,10 @@ export function mergePropContent(sources: readonly PropPackSource[]): PropConten
     .sort()
     .join(',');
   const version = `packs:${createHash('sha256').update(signature).digest('hex').slice(0, 12)}`;
-  return { version, props, sceneSets, guests };
+  const packs = sources
+    .map(({ id, version: packVersion }) => ({ id, version: packVersion }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return { version, packs, props, sceneSets, guests };
 }
 
 export interface PropContentServiceDeps {
