@@ -120,6 +120,24 @@ export interface SceneCue {
   actor?: string;
 }
 
+/**
+ * v6.11：表演缩放（body 轨，独占）。
+ *
+ * 舞台走布局缩放（演员盒 + CSS 过渡），桌宠走模型缩放（VrmSquash 基准）。
+ * 数值相对演员基础尺寸；场景结束时默认回落到 1。
+ */
+export interface ScaleCue {
+  kind: 'scale';
+  /** 目标倍率（0.6–1.8） */
+  to: number;
+  /** 过渡毫秒，缺省 800；上限 5000 */
+  durationMs?: number;
+  ease?: 'linear' | 'ease-in-out';
+  /** 本场结束时是否回落（缺省 true） */
+  returnOnEnd?: boolean;
+  actor?: string;
+}
+
 /** v6.0：动作段落中的单个步骤；同一步骤只能有一个身体通道 */
 export interface SequenceStep {
   /** 相对 sequence 起点的毫秒，必须严格递增 */
@@ -239,6 +257,7 @@ export type Cue =
   | BehaviorCue
   | PropCue
   | SceneCue
+  | ScaleCue
   | ExpressionCue
   | LookCue
   | LineCue

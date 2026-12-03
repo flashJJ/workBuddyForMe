@@ -116,6 +116,14 @@ export const cueSchema: z.ZodType<Cue> = z.lazy(() =>
       actor: actorSchema,
     }),
     z.object({
+      kind: z.literal('scale'),
+      to: z.number().min(0.6).max(1.8),
+      durationMs: z.number().int().min(0).max(5000).optional(),
+      ease: z.enum(['linear', 'ease-in-out']).optional(),
+      returnOnEnd: z.boolean().optional(),
+      actor: actorSchema,
+    }),
+    z.object({
       kind: z.literal('prop'),
       prop: idSchema,
       action: z.enum(SCRIPT_PROP_ACTIONS),

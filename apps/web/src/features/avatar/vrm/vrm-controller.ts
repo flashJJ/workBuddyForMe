@@ -116,9 +116,10 @@ export class VrmController implements VrmControllerLike {
   }
 
   /** fitVrmToCamera 后重新捕获基础变换（squash / 呼吸叠加的基准） */
-  captureBaseScale(): void {
-    this.pose.captureBase();
+  captureBaseScale(fromFit = false): void {
+    this.pose.captureBase(fromFit);
   }
+  /** v6.11：表演缩放（相对取景基准；1 = 常规；场景结束由适配器回落） */ setScale(multiplier: number, options?: { durationMs?: number }): void { if (!this.disposed) this.pose.setPerformanceScale(multiplier, options?.durationMs); } get performanceScale(): number { return this.pose.performanceScale; }
 
   /** fitVrmToCamera 之前调：采样整个动作池的包围盒并集给取景用 */
   primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null {

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import type { StageSlot } from '@wbfm/shared/schemas';
-import type { StageSceneCue } from './script-prop';
+import type { StageSceneCue } from '../script-prop';
 
 /**
  * v6.10：舞台场景组 cue 状态（按席位每个槽只保留最近一条）。

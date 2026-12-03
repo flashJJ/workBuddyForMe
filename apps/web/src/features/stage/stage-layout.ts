@@ -73,9 +73,21 @@ export interface ActorLayout {
   /** 角色盒宽（=高×宽高比，vh 单位） */
   widthVh: number;
   scale: number;
+  /** v6.11：剧本缩放倍率（1 = 无覆盖）；滚轮反推基础 scale 时要除掉 */
+  scaleOverride: number;
+  /** v6.11：CSS 过渡声明（剧本缩放可改时长/缓动） */
+  transition: string;
   focused: boolean;
   filter: string;
   zIndex: number;
+}
+
+/** v6.11：剧本 scale cue → 布局覆盖（倍率已由 shared schema 夹紧 0.6–1.8） */
+export interface ActorScaleOverride {
+  /** 目标倍率（相对演员基础尺寸） */
+  scale: number;
+  durationMs?: number;
+  ease?: 'linear' | 'ease-in-out';
 }
 
 /**
@@ -84,12 +96,14 @@ export interface ActorLayout {
  * @param payload 场景（站位覆盖 + 画面缩放）
  * @param focusedSlot 当前聚焦槽；null=散焦（全员同权）
  * @param positionOverride v1.9 M3 会议 N 人均布坐标（提供时替代场景/默认站位）
+ * @param scaleOverride v6.11 剧本缩放（仅脚本模式传入；放大时优先保证头顶不出画）
  */
 export function computeActorLayout(
   slot: StageSlot,
   payload: Pick<StageScenePayload, 'slots' | 'sceneZoom'>,
   focusedSlot: StageSlot | null,
   positionOverride?: { x: number; y: number; scale: number } | null,
+  scaleOverride?: ActorScaleOverride | null,
 ): ActorLayout {
   const p = positionOverride
     ? { ...positionOverride, zoom: payload.sceneZoom }
@@ -97,14 +111,27 @@ export function computeActorLayout(
   const focused = focusedSlot === slot;
   // 散焦时不施加聚焦差异
   const boost = focusedSlot === null ? 1 : focused ? FOCUS_SCALE_BOOST : NON_FOCUS_SCALE;
-  const scale = p.scale * p.zoom * boost;
+  const override = scaleOverride?.scale ?? 1;
+  const scale = p.scale * p.zoom * boost * override;
   const heightVh = ACTOR_BASE_HEIGHT_RATIO * 100 * scale;
+  let topPct = p.y * 100;
+  if (scaleOverride) {
+    // 放大后角色盒可能高于舞台：先保头顶，脚可以落到画外（近景构图）
+    const half = heightVh / 2;
+    const min = Math.min(half + 2, 96);
+    const max = Math.max(98 - half, min);
+    topPct = Math.min(max, Math.max(min, topPct));
+  }
+  const ms = scaleOverride?.durationMs ?? 420;
+  const ease = scaleOverride?.ease ?? 'ease-in-out';
   return {
     leftPct: p.x * 100,
-    topPct: p.y * 100,
+    topPct,
     heightVh,
     widthVh: heightVh * ACTOR_ASPECT,
     scale,
+    scaleOverride: override,
+    transition: `left ${ms}ms ${ease}, top ${ms}ms ${ease}, height ${ms}ms ${ease}, width ${ms}ms ${ease}, filter ${ms}ms ${ease}`,
     focused,
     filter: focusedSlot === null || focused ? FOCUS_FILTER : NON_FOCUS_FILTER,
     // 中槽在上，聚焦者提到最前；同层时中>左>右保证稳定顺序
@@ -117,10 +144,10 @@ export function clampActorScale(scale: number): number {
   return Math.min(1.6, Math.max(0.6, Number(scale.toFixed(3))));
 }
 
-/** 从布局反推槽位自身 scale（去掉聚焦系数），滚轮步进基于它 */
+/** 从布局反推槽位自身 scale（去掉聚焦系数与剧本覆盖），滚轮步进基于它 */
 export function slotScaleFromLayout(layout: ActorLayout): number {
   const boost = layout.focused ? 1.12 : 1;
-  const derived = layout.heightVh / (82 * boost);
+  const derived = layout.heightVh / (82 * boost * layout.scaleOverride);
   return Number.isFinite(derived) && derived > 0 ? derived : 1;
 }
 
