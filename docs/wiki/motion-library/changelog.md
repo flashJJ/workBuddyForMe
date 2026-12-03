@@ -2,6 +2,14 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.9.1 场景组所有权修复
+
+- 问题：`syncStageProps` 整表替换 + presence 边沿触发，剧本 cue 结束收起空表后「桌子没了、伏案还在」；只 cue 行为不写 scene 的场戏同样无桌。
+- 分槽：新增 `StageSceneSlots`（`vrm/props/scene/stage-scenes.ts`），presence / script / directive 各占一槽，合并下发、同 id 先登记者优先；`VrmController.syncStageScene(owner, placements|null)` 为新入口，旧 `syncStageProps` 留给舞台共享计划。
+- 绑定：`SceneCueDriver.applyBehavior()` 按 `BEHAVIOR_SCENES` 让行为自动带出场景组，与显式 scene cue 分开记账（显式 hide 不抢卸伏案桌，行为切走才收）。
+- 结构：场景组模块迁入 `vrm/props/scene/`（父目录直接文件回到 12 以内）。
+- 验证：`stage-scenes.test.ts` 1 项、`scene-cues.test.ts` 7 项、`vrm-prop-layer` 13 项；`pnpm check` 全绿；真机 presence→script 清空后桌子保留、`moment.work-rest` 1.3s 有桌且 3.5s 随行为收起、`moment.desk-work` 0.4s 出现 / 5.2s 收起 / 6.4s 行为回 null。
+
 ## 2026-12-03 v6.9 串得起来
 
 - 契约：shared 新增 `scene` cue（show/hide），归 `world` 轨；非法 action 在 schema 层拒绝。

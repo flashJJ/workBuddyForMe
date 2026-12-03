@@ -399,6 +399,14 @@
 - 修复：长跑改为直接压 `syncStageProps` 挂载/收起通道（泄漏关注点），剧本 cue 单独在冷却结束后复测；脚本必须采样并打印 `playScene` 返回值。
 - 规则：自动化长跑前先确认被测入口的冷却/门控；`playScene` 返回 `false` 时不能计入挂载失败。
 
+## 55. 桌子消失、伏案还在：场景道具只有一个全局表（v6.9.1）
+
+- 现象：真机里角色保持 `behavior.work-focus` 伏案，桌面三件套却不见了；重播 `moment.desk-work` 又能出现，但下一次场景结束再消失。
+- 根因：`syncStageProps` 是整表替换，presence、剧本 cue、舞台指令共用同一张表。presence 显示桌子后，只要剧本 cue 结束写入一次空表，桌子就被整体收起；而 presence 的场景记忆是边沿触发（`lastSceneRef`），行为没变不会重新挂桌。反过来，剧本只 cue `behavior.work-focus` 没写 `scene` 时也会「伏案没桌」。
+- 修复：新增 `StageSceneSlots` 按占用者分槽（presence / script / directive），合并后一次下发、同 id 先登记者优先；`SceneCueDriver.applyBehavior()` 让行为按 `BEHAVIOR_SCENES` 自动带出场景组，并与显式 scene cue 分开记账。
+- 规则：**「整组显示」的能力必须有所有权/引用计数，不能整表替换**；行为与场景的绑定只放 `BEHAVIOR_SCENES` 一处；新增场景通道时先申请 owner，不要直接写 `syncStageProps`。
+
+
 
 
 

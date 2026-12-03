@@ -15,7 +15,7 @@ import {
 } from '@wbfm/shared/schemas';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../../animation';
 import { PROPS, type PropRegistry } from '../../vrm/props/prop-manifest';
-import { SCENE_SETS } from '../../vrm/props/scene-sets';
+import { SCENE_SETS } from '../../vrm/props/scene/scene-sets';
 import { BUILTIN_POSE_PRESETS } from '../adapters/vrm-adapter';
 
 export interface ScriptPropPrimitive {
