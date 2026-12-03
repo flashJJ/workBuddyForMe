@@ -115,7 +115,7 @@ export function StageRoot() {
       member,
       slot,
       live: c.powerMode === 'live' || slot === c.focus,
-      layout: computeActorLayout(slot, c.payload, c.focus, positionOverride),
+      layout: computeActorLayout(slot, c.payload, c.focus, positionOverride, mode === 'script' ? (script.scales[slot] ?? null) : null),
       // v6.2 M4：衣橱试点只作用于对应角色
       outfit: mode === 'script' ? outfitForMember(member, settings?.stagePreferences?.outfit) : null,
     };

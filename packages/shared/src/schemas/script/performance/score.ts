@@ -16,6 +16,7 @@ import type {
   MoveCue,
   PoseCue,
   PropCue,
+  ScaleCue,
   SequenceCue,
   SoundCue,
   SpeakCue,
@@ -28,7 +29,7 @@ export interface ScoreStep<T> {
   cue: T;
 }
 
-export type BodyScoreCue = PoseCue | GestureCue | MotionCue | BehaviorCue | SequenceCue;
+export type BodyScoreCue = PoseCue | GestureCue | MotionCue | BehaviorCue | SequenceCue | ScaleCue;
 export type FaceScoreCue = ExpressionCue | LookCue;
 export type LineScoreCue = LineCue | SpeakCue;
 

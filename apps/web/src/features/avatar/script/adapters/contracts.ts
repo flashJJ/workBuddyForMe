@@ -56,6 +56,8 @@ export interface VrmCueTarget {
   resetCamera?(): void;
   /** v6.0 M2：灯光情绪 */
   setLighting?(preset: StageLightingPreset): void;
+  /** v6.11：表演缩放（相对取景基准；1 = 常规） */
+  setScale?(multiplier: number, options?: { durationMs?: number }): void;
 }
 
 /** pose 预设 → 现有控制器调用（T0.5 的场景常量引用这些 id） */
