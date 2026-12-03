@@ -24,8 +24,8 @@
 
 ## 当前状态
 
-- 最新发布：v6.9.1「场景组所有权修复」（2026-12-03，tag `v6.9.1` 本地创建、未推送；修复「桌子消失、伏案还在」，发行说明见 [v6.9.1](./v6.9.1-release-notes.md)）；v6.9.0「动作底座三连」见 [v6.9.0](./v6.9.0-release-notes.md)。
-- 当前版本：v6.9「串得起来」——桌边动作组、场景组与课桌、剧本/舞台/presence 共用同一套动作底座；状态为**已发布**（补丁 6.9.1），方案见 [docs/plan/v6.9](../plan/v6.9/README.md)。
+- 最新发布：v6.9.2「行为驱动场景」（2026-12-03，tag `v6.9.2` 本地创建、未推送；修复「分槽后桌子仍会丢」，道具层每帧反向确认行为是否还需要它，发行说明见 [v6.9.2](./v6.9.2-release-notes.md)）；此前 v6.9.1「场景组所有权修复」见 [v6.9.1](./v6.9.1-release-notes.md)、v6.9.0「动作底座三连」见 [v6.9.0](./v6.9.0-release-notes.md)。
+- 当前版本：v6.9「串得起来」——桌边动作组、场景组与课桌、剧本/舞台/presence 共用同一套动作底座；状态为**已发布**（补丁 6.9.1 / 6.9.2），方案见 [docs/plan/v6.9](../plan/v6.9/README.md)。
 - 下一版本：v6.10（待排）——舞台多席场景组按席锚点、坐姿工作正式化（椅子 + seat + 坐姿动作组）。
 - 上一版：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
@@ -155,9 +155,16 @@
 | v6.6 | 姿态归位与持物组件化：坐标系归一、持物 grip、姿势巡检与手臂语义收归 motion | ✅ 已发布 v6.6.0 | 2026-12-03 | [方案](../plan/v6.6/README.md) · [规格](../plan/v6.6/spec.md) · [任务](../plan/v6.6/tasks.md) · [巡检](../plan/v6.6/pose-audit.md) | [v6.6.0](./v6.6.0-release-notes.md) | — | `v6.6.0`（本地） |
 | v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.7/README.md) · [任务](../plan/v6.7/tasks.md) · [参考来源](../plan/v6.7/reference-sources.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
 | v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.8/README.md) · [任务](../plan/v6.8/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | — | `v6.9.0`（本地） |
-| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) · [v6.9.1](./v6.9.1-release-notes.md) | — | `v6.9.0` / `v6.9.1`（本地） |
+| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 / v6.9.2 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) · [v6.9.1](./v6.9.1-release-notes.md) · [v6.9.2](./v6.9.2-release-notes.md) | — | `v6.9.0` / `v6.9.1` / `v6.9.2`（本地） |
 
 ## 已发布记录（按版本倒序）
+
+### v6.9.2 行为驱动场景（道具反向确认）
+
+- 交付：新增 `BehaviorSceneBinding`，渲染会话每帧按当前行为确认场景组是否仍需要（level-triggered）；行为切走/无映射/开关关闭只收起自己那一槽，换模型自动重建；presence 不再自行挂/收场景。
+- 变更：`VrmSessionRuntime` 增加 `scenePropsEnabled`、`VrmCanvas` / `AvatarCanvasRouter` 增加同名 prop；adapter 自动绑定移除，显式 `scene` cue 保留；无数据库迁移、无新增设置/依赖/资产。
+- 验证：`pnpm check` / `pnpm test` 全绿；真机直接 `playBehaviorNow('behavior.work-focus')` 自动补桌、其他通道清空不影响、停止行为自动收起、`moment.desk-work` 5s 收桌无残留。
+- 链接：[发行说明](./v6.9.2-release-notes.md) · [避坑 #56](../wiki/motion-library/pitfalls.md)
 
 ### v6.9.1 场景组所有权修复
 
