@@ -24,6 +24,7 @@ import {
   type VrmCueTarget,
 } from './contracts';
 import { PropCueDriver } from './prop-cues';
+import { SceneCueDriver } from './scene-cues';
 import { StageCueDriver } from './stage-cues';
 
 export { BUILTIN_POSE_PRESETS };
@@ -55,6 +56,8 @@ export class VrmCueAdapter implements CueSink {
   private readonly seatScenes = new Set<string>();
   /** v6.0 M3：道具状态机与挂载回收 */
   private readonly propCues: PropCueDriver;
+  /** v6.9：剧本场景组（整组出现/收起，按场景引用计数） */
+  private readonly sceneCues: SceneCueDriver;
   /** P8：场景 → 最近一次剧本动作；场景结束/被打断时停循环动作 */
   private readonly motionByScene = new Map<string, string>();
   /** v6.0 M2：走位/镜头执行器（按场景回收） */
@@ -71,12 +74,17 @@ export class VrmCueAdapter implements CueSink {
       getProps: options.getProps,
       warn: (message, ...args) => console.warn(message, ...args),
     });
+    this.sceneCues = new SceneCueDriver({
+      controller: options.controller,
+      warn: (message, ...args) => console.warn(message, ...args),
+    });
   }
 
   /** 场景结束（complete/preempt/cancel）：停掉本场景启动的行为与道具 */
   end(sceneId: string, _reason: SceneEndReason): void {
     if (this.seatScenes.delete(sceneId)) this.options.controller.setSeat?.(null);
     this.propCues.end(sceneId);
+    this.sceneCues.end(sceneId);
     const motion = this.motionByScene.get(sceneId);
     if (motion) {
       this.motionByScene.delete(sceneId);
@@ -111,6 +119,9 @@ export class VrmCueAdapter implements CueSink {
         break;
       case 'prop':
         this.propCues.apply(cue, entry.sceneId);
+        break;
+      case 'scene':
+        this.sceneCues.apply(cue.scene, cue.action, entry.sceneId);
         break;
       case 'expression':
         this.expression(cue.tag, cue.holdMs);

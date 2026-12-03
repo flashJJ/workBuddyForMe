@@ -15,6 +15,7 @@ import {
 } from '@wbfm/shared/schemas';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../../animation';
 import { PROPS, type PropRegistry } from '../../vrm/props/prop-manifest';
+import { SCENE_SETS } from '../../vrm/props/scene-sets';
 import { BUILTIN_POSE_PRESETS } from '../adapters/vrm-adapter';
 
 export interface ScriptPropPrimitive {
@@ -37,6 +38,8 @@ export interface ScriptPrimitiveCatalog {
   lookTargets: readonly string[];
   linePools: readonly string[];
   props: readonly ScriptPropPrimitive[];
+  /** v6.9：场景组 id（scene.*） */
+  scenes: readonly string[];
 }
 
 /** v3.1：从内容快照派生白名单；默认快照 = 内置静态表 */
@@ -54,6 +57,7 @@ export function createScriptPrimitives(
     lookTargets: [...SCRIPT_LOOK_TARGETS],
     linePools: Object.keys(PET_LINE_POOLS),
     props: Object.entries(props).map(([id, spec]) => ({ id, kind: spec.kind })),
+    scenes: Object.keys(SCENE_SETS),
   };
 }
 
@@ -70,6 +74,7 @@ export interface ScriptPrimitiveSets {
   lookTargets: ReadonlySet<string>;
   pools: ReadonlySet<string>;
   props: ReadonlyMap<string, 'hand' | 'stage'>;
+  scenes: ReadonlySet<string>;
 }
 
 export function createScriptPrimitiveSets(
@@ -88,5 +93,6 @@ export function createScriptPrimitiveSets(
     lookTargets: new Set(catalog.lookTargets),
     pools: new Set(catalog.linePools),
     props: new Map(catalog.props.map((prop) => [prop.id, prop.kind])),
+    scenes: new Set(catalog.scenes),
   };
 }

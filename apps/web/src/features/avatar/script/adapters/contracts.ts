@@ -8,6 +8,7 @@ import type {
   StageLightingPreset,
   StagePoint,
 } from '@wbfm/shared/schemas';
+import type { StagePropPlacement } from '../../vrm/props/prop-asset';
 
 /** 适配器实际用到的最小控制器能力（VrmController 结构兼容） */
 export interface VrmCueTarget {
@@ -35,6 +36,8 @@ export interface VrmCueTarget {
   attachProp?(id: string, on?: boolean): Promise<boolean>;
   /** S4：场景道具 show/hide */
   showProp?(id: string, on?: boolean): Promise<boolean>;
+  /** v6.9：场景组整组摆放（script scene cue） */
+  syncStageProps?(placements: readonly StagePropPlacement[]): void;
   /** v6.0 M3：使用一次（重置道具动画）；false = 未挂载/无动画 */
   useProp?(id: string): boolean;
   /** v6.0 M3：使用姿势 */
