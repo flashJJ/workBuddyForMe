@@ -45,6 +45,8 @@ export type AvatarCanvasRouterProps = Live2dCanvasProps & {
   chibi?: boolean;
   /** v3.0 M4：舞台/展示面只用内置待机（VRM 生效；Live2D 忽略） */
   motionProfile?: 'default' | 'stage';
+  /** v6.9.2：场景道具开关（仅 VRM 桌宠；Live2D 忽略） */
+  scenePropsEnabled?: boolean;
   /** 模型就绪/失败回调（舞台加载幕布；Live2D 忽略） */
   onReady?: () => void;
   onError?: (message: string) => void;

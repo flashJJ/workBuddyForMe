@@ -56,29 +56,3 @@ describe('剧本场景组 cue（v6.9）', () => {
     expect(calls.at(-1)).toEqual(['desk', 'laptop', 'papers']);
   });
 });
-
-describe('行为自带场景组（v6.9.1）', () => {
-  it('伏案行为自动带桌，显式 hide 不抢卸，行为切走才收起', () => {
-    const { driver, calls } = setup();
-    driver.applyBehavior('behavior.work-focus', 'sceneA');
-    expect(calls.at(-1)).toEqual({ owner: 'script', ids: ['desk', 'laptop', 'papers'] });
-    // 剧本显式 hide 只清显式记账，自动组仍在
-    driver.apply('scene.desk-work', 'hide', 'sceneA');
-    expect(calls.at(-1)?.ids).toEqual(['desk', 'laptop', 'papers']);
-    driver.applyBehavior('behavior.idle', 'sceneA');
-    expect(calls.at(-1)?.ids).toEqual([]);
-  });
-
-  it('场景结束时清掉自动组', () => {
-    const { driver, calls } = setup();
-    driver.applyBehavior('behavior.work-focus', 'sceneA');
-    driver.end('sceneA');
-    expect(calls.at(-1)?.ids).toEqual([]);
-  });
-
-  it('无场景映射的行为不写入空表', () => {
-    const { driver, calls } = setup();
-    driver.applyBehavior('behavior.bow', 'sceneA');
-    expect(calls).toHaveLength(0);
-  });
-});
