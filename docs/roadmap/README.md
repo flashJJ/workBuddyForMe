@@ -24,9 +24,9 @@
 
 ## 当前状态
 
-- 最新发布：v6.11.1「舞台行为解锁」（2026-12-03，tag `v6.11.1` 本地创建、未推送；站姿让位、行为白名单 1→10，发行说明见 [v6.11.1](./v6.11.1-release-notes.md)）；v6.11.0「演得有大小」见 [v6.11.0](./v6.11.0-release-notes.md)。
-- 当前版本：v6.11「演得有大小」——表演缩放与舞台行为解锁均已交付（6.11.0 / 6.11.1），方案见 [docs/plan/v6.11](../plan/v6.11/README.md)。
-- 下一版本：v6.12「请得来客串」——临时角色加入与退场（方案见 [docs/plan/v6.12](../plan/v6.12/README.md)）；后续 v6.13 演出会话与内容注册表（排查见 [performance](../plan/performance/README.md)）。
+- 最新发布：v6.12.0「请得来客串」（2026-12-03，tag `v6.12.0` 本地创建、未推送；最多 3 常驻 + 2 客串、剧情化进退场、未知 actor fail-closed，发行说明见 [v6.12.0](./v6.12.0-release-notes.md)）；此前 v6.11.1「舞台行为解锁」见 [v6.11.1](./v6.11.1-release-notes.md)、v6.11.0「演得有大小」见 [v6.11.0](./v6.11.0-release-notes.md)。
+- 当前版本：v6.12「请得来客串」——临时角色席位、客串契约与进退场；核心已交付，加载失败降级与角色卡原语留后续补丁，方案见 [docs/plan/v6.12](../plan/v6.12/README.md)。
+- 下一版本：v6.13「串得住演出」——演出会话、内容注册表与 fail-closed 观测（方案见 [docs/plan/v6.13](../plan/v6.13/README.md)；跨版本排查见 [performance](../plan/performance/README.md)）。
 - 上一版：v6.6「姿态归位与持物组件化」——躯干坐标系归一、持物 grip 组件化、姿势巡检与手臂语义收归 `@wbfm/motion`；方案见 [docs/plan/v6.6](../plan/v6.6/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
@@ -158,8 +158,17 @@
 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 / v6.9.2 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) · [v6.9.1](./v6.9.1-release-notes.md) · [v6.9.2](./v6.9.2-release-notes.md) | — | `v6.9.0` / `v6.9.1` / `v6.9.2`（本地） |
 | v6.10 | 家当齐了：道具 15→28、场景组 4 套与多实例、舞台 scene cue | ✅ 已发布 v6.10.0 | 2026-12-03 | [方案](../plan/v6.10/README.md) · [任务](../plan/v6.10/tasks.md) | [v6.10.0](./v6.10.0-release-notes.md) | — | `v6.10.0`（本地） |
 | v6.11 | 演得有大小：`scale` cue、舞台布局缩放、桌宠模型缩放；补丁舞台行为解锁 | ✅ 已发布 v6.11.0 · 补丁 v6.11.1 | 2026-12-03 | [方案](../plan/v6.11/README.md) · [任务](../plan/v6.11/tasks.md) | [v6.11.0](./v6.11.0-release-notes.md) · [v6.11.1](./v6.11.1-release-notes.md) | — | `v6.11.0` / `v6.11.1`（本地） |
+| v6.12 | 请得来客串：guest1/guest2 席位、客串契约与进退场、严格 actor 映射 | ✅ 已发布 v6.12.0 | 2026-12-03 | [方案](../plan/v6.12/README.md) · [任务](../plan/v6.12/tasks.md) | [v6.12.0](./v6.12.0-release-notes.md) | — | `v6.12.0`（本地） |
 
 ## 已发布记录（按版本倒序）
+
+### v6.12.0 请得来客串（临时角色）
+
+- 交付：`STAGE_SLOTS` 扩到 6 席（guest1/guest2），舞台 cast 上限 5；`Scene.guests`（≤2）与 cast 的 `guest:<id>` 一一对应；客串随 cast 预载、入场前隐藏、入口/出口走 v6.11 缩放通道；未知 actor 改 `actorSlotStrict` fail-closed 并计入降级。
+- 变更：`buildScriptCast(cast, guests)`；默认站位/道具落点/会议兜底补齐六席；`slotRecord` 统一六席同值记录；生成器提示词允许可选 guests；无数据库迁移、无新增设置/依赖/资产。
+- 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 414 文件 1999 项）；客串 cast/排期/schema 校验单测；真机 5 人构图与长跑待补测。
+- 未完成：加载失败独立降级清单、低配关闭、生成器角色卡原语。
+- 链接：[发行说明](./v6.12.0-release-notes.md) · [避坑 #62](../wiki/motion-library/pitfalls.md)
 
 ### v6.11.1 舞台行为解锁（站姿让位）
 
