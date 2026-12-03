@@ -19,6 +19,7 @@ import {
 } from './schedule';
 import type { PetScriptGenerator } from '../service';
 import { localDateKey } from '../state';
+import { recordGenerationOutcome } from '../quality/outcomes';
 
 /**
  * P8.5：定时入口（薄壳）。
@@ -136,6 +137,12 @@ export function createPetScriptScheduler(deps: PetScriptSchedulerDeps): PetScrip
       const marked = markScheduleRun(state, now());
       save(marked);
       const result = await deps.generator.generate({ source: 'auto' });
+      // v6.15 M3：只记真实触发的结果，供生成质量报告聚合
+      recordGenerationOutcome({
+        at: now().getTime(),
+        reason: result.reason,
+        issues: result.issues,
+      });
       return {
         ...deps.generator.list(),
         schedule: scheduleSummary(marked),

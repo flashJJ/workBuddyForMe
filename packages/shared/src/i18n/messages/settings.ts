@@ -2,6 +2,7 @@
 import { enCapabilityTrust, enSettingsWork, zhCapabilityTrust, zhSettingsWork } from './settings-work';
 import { enSettingsSearch, zhSettingsSearch } from './settings-search';
 import { enSettingsScript, zhSettingsScript } from './settings-script';
+import { enSettingsGeneration, zhSettingsGeneration } from './settings-generation';
 import { enSettingsRegistry, zhSettingsRegistry } from './settings-registry';
 import { enSettingsRelationship, zhSettingsRelationship } from './settings-relationship';
 export const zhSettings = {
@@ -132,7 +133,7 @@ export const zhSettings = {
   ...zhSettingsSearch,
   capabilityTrust: zhCapabilityTrust,
   work: zhSettingsWork,
-  script: zhSettingsScript,
+  script: { ...zhSettingsScript, ...zhSettingsGeneration },
   ...zhSettingsRegistry,
 };
 export const enSettings = {
@@ -282,6 +283,6 @@ export const enSettings = {
   ...enSettingsSearch,
   capabilityTrust: enCapabilityTrust,
   work: enSettingsWork,
-  script: enSettingsScript,
+  script: { ...enSettingsScript, ...enSettingsGeneration },
   ...enSettingsRegistry,
 };
