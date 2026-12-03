@@ -1,7 +1,7 @@
 import type { Cue, Scene, StageSlot, StageSlotPlacement } from '@wbfm/shared/schemas';
 import { metersToStageRatio } from '@wbfm/shared/schemas';
 import { DEFAULT_SLOT_PLACEMENTS } from '../stage-layout';
-import { actorSlot, type ScriptCast } from './script-cast';
+import { actorSlot, actorSlotStrict, type ScriptCast } from './script-cast';
 
 /**
  * v6.0 M5 验收修复：move cue → 舞台比例站位。
@@ -69,7 +69,12 @@ function avoidOverlap(
 }
 
 function slotFromString(value: string): StageSlot {
-  return value === 'left' || value === 'center' || value === 'right' || value === 'farRight'
+  return value === 'left' ||
+    value === 'center' ||
+    value === 'right' ||
+    value === 'farRight' ||
+    value === 'guest1' ||
+    value === 'guest2'
     ? value
     : 'center';
 }
@@ -113,7 +118,8 @@ export function resolveMovePosition(
     return { ...base, x: avoidOverlap(base.x, cast, positions, slot) };
   }
   if ('near' in cue.to) {
-    const target = actorSlot(cast, cue.to.near);
+    const target = actorSlotStrict(cast, cue.to.near);
+    if (!target) return null;
     const base = positions[target] ?? DEFAULT_SLOT_PLACEMENTS[target];
     const self = positions[slot] ?? DEFAULT_SLOT_PLACEMENTS[slot];
     // 站在对手更空的一侧；越界时翻到另一侧，仍保持最小间距

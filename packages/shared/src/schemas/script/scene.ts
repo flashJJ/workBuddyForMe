@@ -112,16 +112,49 @@ export type SceneInterruptPolicy = (typeof SCENE_INTERRUPT_POLICIES)[number];
 /** 单场最长 10 分钟（超时视为配置错误，防止 at 写错把场景挂死） */
 export const BEAT_MAX_MS = 10 * 60 * 1000;
 
+const idSchema = z.string().trim().min(1).max(80);
+
 /** v6.0：单场最多角色数（三席 + 预留客串） */
 export const SCENE_MAX_CAST = 8;
+/** v6.12：单场最多客串（guest1/guest2 两个真实席位） */
+export const SCENE_MAX_GUESTS = 2;
+
+/** v6.12：客串角色声明；cast 里用 `guest:<id>` 引用 */
+export interface SceneGuest {
+  /** 稳定 id（不含 guest: 前缀） */
+  id: string;
+  /** 形象 id（内置/已导入/内容包角色） */
+  model: string;
+  /** 台词气泡显示名；缺省用 id */
+  name?: string;
+  /** 入场时刻（毫秒，相对场景开始；缺省 0） */
+  entranceAt?: number;
+  /** 退场时刻（毫秒；缺省场景结束） */
+  exitAt?: number;
+  /** 入场缩放：从 from 渐入到 to（缺省 0.82 → 1） */
+  scale?: { from?: number; to?: number; durationMs?: number };
+}
+
+const guestSchema = z.object({
+  id: idSchema,
+  model: idSchema,
+  name: z.string().trim().min(1).max(40).optional(),
+  entranceAt: z.number().int().min(0).max(BEAT_MAX_MS).optional(),
+  exitAt: z.number().int().min(0).max(BEAT_MAX_MS).optional(),
+  scale: z
+    .object({
+      from: z.number().min(0.6).max(1.8).optional(),
+      to: z.number().min(0.6).max(1.8).optional(),
+      durationMs: z.number().int().min(0).max(5000).optional(),
+    })
+    .optional(),
+});
 
 export interface Beat {
   /** 相对场景开始的毫秒 */
   at: number;
   cue: Cue;
 }
-
-const idSchema = z.string().trim().min(1).max(80);
 
 export const beatSchema: z.ZodType<Beat> = z.object({
   at: z.number().int().min(0).max(BEAT_MAX_MS),
@@ -146,11 +179,13 @@ function sceneRequiresV2(scene: {
   showType?: unknown;
   cast?: unknown;
   stage?: unknown;
+  guests?: unknown;
   beats: Scene['beats'];
 }): string | null {
   if (scene.showType !== undefined) return 'showType';
   if (scene.cast !== undefined) return 'cast';
   if (scene.stage !== undefined) return 'stage';
+  if (scene.guests !== undefined) return 'guests';
   for (const beat of scene.beats) {
     if (cueRequiresV2(beat.cue)) return beat.cue.kind;
   }
@@ -175,6 +210,8 @@ export const sceneSchema = z
     showType: showTypeSchema.optional(),
     /** v6.0：本场角色（actor:<id>）；缺省按场景默认角色 */
     cast: z.array(idSchema).max(SCENE_MAX_CAST).optional(),
+    /** v6.12：客串角色（cast 中用 guest:<id> 引用） */
+    guests: z.array(guestSchema).max(SCENE_MAX_GUESTS).optional(),
     /** v6.0：舞台站位 / 背景 / 灯光 */
     stage: stagePresetSchema.optional(),
     beats: beatsSchema,
@@ -182,6 +219,7 @@ export const sceneSchema = z
   .superRefine((scene, ctx) => {
     if (sceneSchemaVersion(scene) >= SCRIPT_SCHEMA_VERSION) {
       checkSceneActors(scene, ctx);
+      checkSceneGuests(scene, ctx);
       return;
     }
     const feature = sceneRequiresV2(scene);
@@ -213,6 +251,47 @@ function checkSceneActors(scene: Scene, ctx: z.RefinementCtx): void {
       }
     }
   });
+}
+
+/** v6.12：客串声明与 cast 引用一一对应，入场/退场时间合法 */
+function checkSceneGuests(scene: Scene, ctx: z.RefinementCtx): void {
+  const guests = scene.guests ?? [];
+  const cast = new Set(scene.cast ?? []);
+  const ids = new Set<string>();
+  guests.forEach((guest, index) => {
+    if (ids.has(guest.id)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['guests', index, 'id'],
+        message: `客串 id 重复 ${guest.id}`,
+      });
+    }
+    ids.add(guest.id);
+    if (!cast.has(`guest:${guest.id}`)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['guests', index, 'id'],
+        message: `客串 ${guest.id} 未在 cast 中引用（guest:${guest.id}）`,
+      });
+    }
+    if (guest.exitAt !== undefined && guest.exitAt <= (guest.entranceAt ?? 0)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['guests', index, 'exitAt'],
+        message: 'exitAt 必须晚于 entranceAt',
+      });
+    }
+  });
+  for (const ref of cast) {
+    if (!ref.startsWith('guest:')) continue;
+    if (!ids.has(ref.slice('guest:'.length))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['cast'],
+        message: `cast 引用了未声明的客串 ${ref}`,
+      });
+    }
+  }
 }
 
 export type Scene = z.infer<typeof sceneSchema>;

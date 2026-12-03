@@ -228,7 +228,7 @@ export function StageActor(props: StageActorProps) {
     filter: isVrm ? props.layout.filter : 'none',
     zIndex: props.layout.zIndex,
     transition: props.layout.transition,
-    cursor: 'grab',
+    cursor: 'grab', pointerEvents: props.layout.filter.includes('opacity(') ? 'none' : undefined,
     touchAction: 'none',
   };
 

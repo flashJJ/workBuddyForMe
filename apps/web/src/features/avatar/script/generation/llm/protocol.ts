@@ -47,6 +47,7 @@ export function buildScriptGenerationPrompt(input: ScriptGenerationPromptInput):
     '3) beats 按 at 升序，8..80 条；最后一条 at 必须落在 60000..180000（1–3 分钟）；同一时刻最多一条 body（pose/gesture/motion/behavior）和一条 prop。',
     '4) 至少 3 条 line（台词池），相邻台词间隔 10–30 秒；台词池要轮换，同一个池最多连用 2 次；可用 wait 制造 2–5 秒停顿；可选 2..6 条 expression/look/gesture；不要使用 speak/branch/sound/effect/move/emit。',
     '5) 道具必须成对：attach 后要有更晚的 detach，show 后要有更晚的 hide；不要重复 attach/show。场景组 scene 同样成对：show 后要有更晚的 hide。',
+    '5.1) 可选客串（最多 2 个）：在 scene.guests 声明 {id,model,name}，并在 cast 里用 "guest:<id>" 引用；model 只能取内置形象 vrm:builtin:xuetuan / vrm:builtin:rankaluli / vrm:builtin:feibi；entranceAt 必须早于 exitAt，且都在最后一条 beat 之前；没有客串剧情就不要写 guests。',
     '6) 只允许以下 cue 形状（id 必须与可用原语完全一致，behavior./motion. 前缀不能省）：',
     '   {"kind":"pose","preset":"<预设>"}',
     '   {"kind":"gesture","gesture":"<手势>","intensity":0..1}',
