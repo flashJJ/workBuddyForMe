@@ -7,7 +7,7 @@ import { z } from 'zod';
  * - stage_scenes 场景=背景+站位+cast 覆盖+显隐+滤镜。
  */
 
-export const STAGE_SLOTS = ['left', 'center', 'right', 'farRight'] as const;
+export const STAGE_SLOTS = ['left', 'center', 'right', 'farRight', 'guest1', 'guest2'] as const;
 export type StageSlot = (typeof STAGE_SLOTS)[number];
 
 /** 舞台指令允许的微动作分组 */
@@ -40,7 +40,7 @@ export const stageCastMemberSchema = z.object({
 export type StageCastMember = z.infer<typeof stageCastMemberSchema>;
 
 export const stageDirectionSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('cast'), members: z.array(stageCastMemberSchema).max(3) }),
+  z.object({ t: z.literal('cast'), members: z.array(stageCastMemberSchema).max(5) }),
   z.object({ t: z.literal('focus'), slot: z.enum(STAGE_SLOTS).nullable() }),
   z.object({
     t: z.literal('speech'),
@@ -124,6 +124,8 @@ export const stageScenePayloadSchema = z
         center: stageSlotPlacementSchema.optional(),
         right: stageSlotPlacementSchema.optional(),
         farRight: stageSlotPlacementSchema.optional(),
+        guest1: stageSlotPlacementSchema.optional(),
+        guest2: stageSlotPlacementSchema.optional(),
       })
       .strict(),
     /** 逐槽形象覆盖（avatar 注册表 id） */

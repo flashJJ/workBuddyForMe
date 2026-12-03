@@ -8,7 +8,7 @@
 
 import type { MoveCue, MoveFacing, MoveSpeed } from '../../cues';
 
-export type StageSlotKey = 'left' | 'center' | 'right' | 'farRight';
+export type StageSlotKey = 'left' | 'center' | 'right' | 'farRight' | 'guest1' | 'guest2';
 
 export interface StagePoint {
   x: number;
@@ -29,6 +29,9 @@ export const STAGE_SLOT_POINTS: Readonly<Record<StageSlotKey, StagePoint>> = {
   center: { x: 0, z: 0 },
   right: { x: 1.2, z: 0 },
   farRight: { x: 1.8, z: 0 },
+  // v6.12：客串席靠两侧站，避开常驻三席
+  guest1: { x: -2, z: 0.2 },
+  guest2: { x: 2, z: 0.2 },
 };
 
 /** 2D 百分比 ↔ 米制换算：0.5 对应中线，1 比例 = 4.8m */

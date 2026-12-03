@@ -179,6 +179,74 @@ describe('sceneSchema（Scene / Beat 契约）', () => {
     expect(noCast.success).toBe(false);
   });
 
+  it('v6.12：客串声明与 cast 引用一一对应，最多 2 人', () => {
+    const guest = { id: 'neighbor', model: 'vrm:builtin:feibi', name: '邻居' };
+    const ok = sceneSchema.parse({
+      id: 'show.guest',
+      schemaVersion: SCRIPT_SCHEMA_VERSION,
+      cast: ['actor:ranka', 'guest:neighbor'],
+      guests: [guest],
+      beats: [
+        { at: 0, cue: { kind: 'line', pool: 'ambient', actor: 'actor:ranka' } },
+        { at: 1000, cue: { kind: 'line', pool: 'ambient', actor: 'guest:neighbor' } },
+      ],
+    });
+    expect(ok.guests?.[0]?.id).toBe('neighbor');
+
+    // 客串未在 cast 中引用
+    expect(
+      sceneSchema.safeParse({
+        id: 'show.guest-unreferenced',
+        schemaVersion: SCRIPT_SCHEMA_VERSION,
+        cast: ['actor:ranka'],
+        guests: [guest],
+        beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient' } }],
+      }).success,
+    ).toBe(false);
+
+    // cast 引用了未声明的客串
+    expect(
+      sceneSchema.safeParse({
+        id: 'show.guest-undeclared',
+        schemaVersion: SCRIPT_SCHEMA_VERSION,
+        cast: ['actor:ranka', 'guest:missing'],
+        beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient' } }],
+      }).success,
+    ).toBe(false);
+
+    // exitAt 必须晚于 entranceAt
+    expect(
+      sceneSchema.safeParse({
+        id: 'show.guest-window',
+        schemaVersion: SCRIPT_SCHEMA_VERSION,
+        cast: ['guest:neighbor'],
+        guests: [{ ...guest, entranceAt: 5000, exitAt: 3000 }],
+        beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient' } }],
+      }).success,
+    ).toBe(false);
+
+    // 超过 2 个客串
+    expect(
+      sceneSchema.safeParse({
+        id: 'show.guest-budget',
+        schemaVersion: SCRIPT_SCHEMA_VERSION,
+        cast: ['guest:a', 'guest:b', 'guest:c'],
+        guests: ['a', 'b', 'c'].map((id) => ({ id, model: 'vrm:builtin:feibi' })),
+        beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient' } }],
+      }).success,
+    ).toBe(false);
+
+    // guests 是 v2 能力
+    expect(
+      sceneSchema.safeParse({
+        id: 'show.guest-legacy',
+        cast: ['guest:neighbor'],
+        guests: [guest],
+        beats: [{ at: 0, cue: { kind: 'line', pool: 'ambient' } }],
+      }).success,
+    ).toBe(false);
+  });
+
   it('schemaVersion 不能超过当前版本', () => {
     expect(
       sceneSchema.safeParse({
