@@ -2,6 +2,14 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.8 有张桌子（开发中）
+
+- 场景组：新增 `scene-sets.ts`（`scene.desk-work` 的 pet/stage 预设、行为映射、落点转换与 fail-closed 校验）。
+- 资产：程序化新增 `desk.glb`（桌面 0.955m，对齐桌边手落点）、`laptop.glb`、`papers.glb`；三个合计 131 KB。
+- 联动：presence 在 `behavior.work-focus` 进出时通过 `syncStageProps` 整组挂载/收起，不新增第二套摆放通道。
+- 构图：桌宠窗桌面 NDC ≈ ±0.61 不裁切；笔记本屏幕顶 1.078m（头 1.293m），双手高于桌面 3cm。
+- 验证：场景组/props/presence 32 项通过；真机手工挂载/收起后 `props.ids` 清空、舞台子节点无残留。
+
 ## 2026-12-03 v6.7 有据可依（开发中）
 
 - 参考：新增 `docs/plan/v6.7/reference-sources.md`，记录 VRMA / BOOTH / MoCap / CC0 数据集来源与许可；本版只作视觉参考，不引入外部资产。
