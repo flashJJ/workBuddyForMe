@@ -2,6 +2,16 @@
 
 > 只追加；每条注明日期、版本、改动、验证与相关文件。
 
+## 2026-12-03 v6.12 请得来客串（临时角色）
+
+- 席位：`STAGE_SLOTS` 扩到 6 席（left/center/right/farRight/guest1/guest2），舞台 cast 上限 5；默认站位/道具落点/会议兜底补齐。
+- 契约：`Scene.guests`（≤2，id/model/name/entranceAt/exitAt/scale），cast 用 `guest:<id>` 引用；一一对应、id 唯一、时间窗合法；使用即要求 schemaVersion 2。
+- 身份：新增 `actorSlotStrict`，未知 actor fail-closed 并计入 `degraded(actor)`；`buildScriptCast(cast, guests)` 让客串占 guest1/guest2，超限丢弃。
+- 生命周期：客串随 cast 预载，入场前隐藏（opacity 0 + from 尺寸），entranceAt 渐显、exitAt/收场渐隐；复用 v6.11 布局缩放通道，不做二次加载。
+- 验证：客串 cast/排期/schema 校验单测；`pnpm test` web 414 文件 1999 项；`pnpm check` 全绿。
+- 未完成：客串模型加载失败独立降级清单、低配关闭、生成器角色卡原语；真机 5 人构图与长跑待补。
+- 相关：`packages/shared/src/schemas/{media/stage,script/scene}.ts`、`stage/script/{script-cast,script-position}.ts`、`stage/script/cues/{guest-phases,use-stage-guests}.ts`、`stage/{stage-layout,stage-actor,use-stage-controller,apply-stage-direction}.ts`、`script/generation/llm/protocol.ts`。
+
 ## 2026-12-03 v6.11.1 舞台行为解锁（站姿让位）
 
 - 问题：舞台站姿每帧无条件写大腿，行为全身轨道的腿部被覆盖，白名单只能压到 `behavior.bow` 一个。
