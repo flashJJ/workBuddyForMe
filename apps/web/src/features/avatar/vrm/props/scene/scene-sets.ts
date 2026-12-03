@@ -1,3 +1,5 @@
+import { validatePerformanceRefs } from '@wbfm/shared/schemas';
+import type { SceneSetItemSpec, SceneSetPreset, SceneSetSpec } from '@wbfm/shared/schemas';
 import { PROPS, type PropRegistry } from '../prop-manifest';
 import type { StagePropPlacement } from '../prop-asset';
 
@@ -6,30 +8,12 @@ import type { StagePropPlacement } from '../prop-asset';
  *
  * 一个场景组 = 一组已登记的 stage 道具 + 落点；行为触发时整组出现/收起。
  * 只补缺、不覆盖剧本 cue：`showScene` 逐个 `showProp`，不参与 `syncStage` 的整表替换。
+ * v6.13 M1：内容包场景组通过 `registerSceneSets` 叠加到内置表（契约在 shared）。
  */
 
-export type SceneSetPreset = 'pet' | 'stage';
-
-export interface SceneSetItem {
-  /** 资产 id（prop-manifest） */
-  id: string;
-  /** v6.10：实例键；同一道具放多件时必填，缺省=资产 id */
-  key?: string;
-  /** v6.10：舞台预设下按演员席位锚定 */
-  seat?: 'left' | 'center' | 'right';
-  /** 世界坐标（米）；y 为道具底部 */
-  x: number;
-  y: number;
-  z: number;
-  rotationY: number;
-  scale?: number;
-}
-
-export interface SceneSetSpec {
-  id: string;
-  /** 不同窗口/舞台的摆放预设；缺省表示该场景不支持这个预设 */
-  presets: Partial<Record<SceneSetPreset, readonly SceneSetItem[]>>;
-}
+/** 兼容旧导入：类型统一由 shared 契约定义，避免两套 schema */
+export type SceneSetItem = SceneSetItemSpec;
+export type { SceneSetPreset, SceneSetSpec };
 
 export const SCENE_SETS: Readonly<Record<string, SceneSetSpec>> = {
   'scene.desk-work': {
@@ -109,14 +93,41 @@ export const SCENE_SETS: Readonly<Record<string, SceneSetSpec>> = {
   },
 };
 
+/**
+ * v6.13 M1：内容包场景组（运行时叠加）。
+ * 加载期已用 shared 统一校验器检查引用；这里只做重复 id 的兜底拒绝。
+ */
+let packSceneSets: Readonly<Record<string, SceneSetSpec>> = {};
+
+/** 注册内容包场景组；返回与内置冲突被拒绝的 id（同 id 重复注册幂等覆盖） */
+export function registerSceneSets(specs: readonly SceneSetSpec[]): string[] {
+  const rejected: string[] = [];
+  const next: Record<string, SceneSetSpec> = { ...packSceneSets };
+  for (const spec of specs) {
+    if (SCENE_SETS[spec.id]) {
+      rejected.push(spec.id);
+      continue;
+    }
+    next[spec.id] = spec;
+  }
+  packSceneSets = next;
+  return rejected;
+}
+
+/** 测试/换区重置内容包场景组 */
+export function resetPackSceneSets(): void {
+  packSceneSets = {};
+}
+
 /** 行为 → 场景组；只登记「整组出现/收起」的行为 */
 export const BEHAVIOR_SCENES: Readonly<Record<string, string>> = {
   'behavior.work-focus': 'scene.desk-work',
 };
 
-/** 取某个预设的落点；未登记返回 null */
+/** 取某个预设的落点；未登记返回 null（内置优先，其次内容包） */
 export function sceneSetFor(id: string, preset: SceneSetPreset): readonly SceneSetItem[] | null {
-  return SCENE_SETS[id]?.presets[preset] ?? null;
+  const spec = SCENE_SETS[id] ?? packSceneSets[id];
+  return spec?.presets[preset] ?? null;
 }
 
 /** 行为对应的场景组 id；无映射返回 null */
@@ -143,26 +154,10 @@ export function scenePlacements(
   }));
 }
 
-/** 校验：组内道具必须存在且为 stage、实例键不重复；返回问题列表（空 = 通过） */
+/** 校验：复用 shared 统一校验器（道具存在且为 stage、实例键唯一、id 不冲突） */
 export function validateSceneSet(spec: SceneSetSpec, registry: PropRegistry = PROPS): string[] {
-  const problems: string[] = [];
-  for (const [preset, items] of Object.entries(spec.presets)) {
-    if (!items || items.length === 0) {
-      problems.push(`${spec.id}.${preset}: 空场景组`);
-      continue;
-    }
-    const keys = new Set<string>();
-    for (const item of items) {
-      const prop = registry[item.id];
-      if (!prop) problems.push(`${spec.id}.${preset}: 未登记道具 ${item.id}`);
-      else if (prop.kind !== 'stage') problems.push(`${spec.id}.${preset}: ${item.id} 不是 stage 道具`);
-      const key = item.key ?? item.id;
-      if (keys.has(key)) problems.push(`${spec.id}.${preset}: 实例键重复 ${key}`);
-      keys.add(key);
-    }
-  }
-  if (problems.length === 0 && Object.keys(spec.presets).length === 0) {
-    problems.push(`${spec.id}: 没有任何预设`);
-  }
-  return problems;
+  return validatePerformanceRefs(
+    { sceneSets: [spec] },
+    { props: registry, sceneSets: [], guests: [], models: [] },
+  ).map((problem) => `${spec.id}: ${problem.reason}`);
 }

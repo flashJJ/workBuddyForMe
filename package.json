@@ -49,7 +49,7 @@
     "perf:baseline": "node scripts/perf/perf-budget.mjs --write-baseline",
     "check:ascii": "node scripts/check-ascii-width.mjs",
     "check:env-flags": "node scripts/check-env-flags.mjs",
-    "check:assets": "node scripts/assets/check-assets.mjs",
+    "check:assets": "node scripts/assets/check-assets.mjs && node scripts/assets/check-licenses.mjs",
     "check:surfaces": "node scripts/check-surfaces.mjs --check",
     "check:exports": "node scripts/check-package-exports.mjs",
     "check:e2e-isolation": "node scripts/check-e2e-isolation.mjs",

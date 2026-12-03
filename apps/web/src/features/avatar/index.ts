@@ -39,6 +39,7 @@ export { usePropContent } from './vrm/props/use-prop-content';
 export { PROPS, PROP_PAIRS } from './vrm/props/prop-manifest';
 export type { PropRegistry } from './vrm/props/prop-manifest';
 export { sceneSetIdForBehavior, scenePlacements } from './vrm/props/scene/scene-sets';
+export { resolveSceneGuests } from './vrm/props/scene/guest-cards';
 export type { StagePropPlacement } from './vrm/props/prop-asset';
 export type { TriggerDecisionExtras } from './script/utility';
 export {

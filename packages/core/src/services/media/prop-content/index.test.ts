@@ -58,7 +58,7 @@ describe('prop-content-service（v4.3 M3）', () => {
 
   it('没有启用包时返回空快照', () => {
     const service = createPropContentService({ db, rootDir: root });
-    expect(service.get()).toEqual({ version: 'none', props: [] });
+    expect(service.get()).toEqual({ version: 'none', props: [], sceneSets: [], guests: [] });
   });
 
   it('启用包合并进快照，生成资源 URL；停用后回到空快照', () => {
@@ -75,7 +75,7 @@ describe('prop-content-service（v4.3 M3）', () => {
 
     const repo = createCapabilityRepository(db);
     repo.update('com.test.prop-pack', { status: 'disabled', effectRef: null });
-    expect(service.get()).toEqual({ version: 'none', props: [] });
+    expect(service.get()).toEqual({ version: 'none', props: [], sceneSets: [], guests: [] });
   });
 
   it('版本随启用集合变化', () => {
@@ -109,6 +109,44 @@ describe('prop-content-service（v4.3 M3）', () => {
     };
     expect(() => mergePropContent([source])).not.toThrow();
     expect(() => mergePropContent([source, { ...source, id: 'b' }])).toThrow(/冲突/);
+  });
+
+  it('v6.13：聚合内容包的场景组与客串角色卡，跨包重复 id 拒绝', () => {
+    addPack('com.test.pack', 'pack.test.cup');
+    const packDir = join(root, 'com.test.pack', 'payload');
+    writeFileSync(
+      join(packDir, 'scene-sets.json'),
+      JSON.stringify({
+        name: 'picnic',
+        sceneSets: [
+          {
+            id: 'scene.picnic',
+            presets: {
+              stage: [{ id: 'pack.test.cup', x: 0, y: 0, z: 0.3, rotationY: 0 }],
+            },
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      join(packDir, 'guests.json'),
+      JSON.stringify({ name: 'guests', guests: [{ id: 'neighbor', model: 'vrm:builtin:feibi' }] }),
+    );
+
+    const content = createPropContentService({ db, rootDir: root }).get();
+    expect(content.sceneSets.map((spec) => spec.id)).toEqual(['scene.picnic']);
+    expect(content.guests.map((card) => card.id)).toEqual(['neighbor']);
+
+    addPack('com.test.dup', 'pack.test.dup');
+    const dupDir = join(root, 'com.test.dup', 'payload');
+    writeFileSync(
+      join(dupDir, 'scene-sets.json'),
+      JSON.stringify({
+        name: 'dup',
+        sceneSets: [{ id: 'scene.picnic', presets: { pet: [{ id: 'pack.test.dup', x: 0, y: 0, z: 0, rotationY: 0 }] } }],
+      }),
+    );
+    expect(() => createPropContentService({ db, rootDir: root }).get()).toThrow(/场景组 id 冲突/);
   });
 
   it('资源读取只服务已启用包与已声明文件', () => {
