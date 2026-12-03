@@ -32,10 +32,12 @@
 
 ## M2 真机矩阵与长跑
 
-- [ ] **T2.1** web E2E：五人剧本构图 + `__stageDebug.session` 断言（3 常驻 + 2 客串、缩放生效）。
-- [ ] **T2.2** web E2E：退出/重播/打断三路径，清理后 `claims` 为空、客串不残留。
-- [ ] **T2.3** 60 轮会话循环用例：claims/entries 清零、帧冲突汇总 ≤20。
-- [ ] **T2.4** `M2/desktop-matrix.md` 真机清单（GPU/几何/贴图计数、五人构图、缩放 0.8–1.6、隐私模式），结果写入发行说明。
+- [x] **T2.1** web E2E：五人剧本构图 + `__stageDebug.session` 断言（3 常驻 + 2 客串、缩放生效）。
+- [x] **T2.2** web E2E：退出/重播/打断三路径，清理后 `claims` 为空、客串不残留。
+- [x] **T2.3** 60 轮会话循环用例：claims/entries 清零、帧冲突汇总 ≤20（`session/__tests__/longrun.test.ts`）。
+- [ ] **T2.4** `M2/desktop-matrix.md` 真机清单（GPU/几何/贴图计数、五人构图、缩放 0.8–1.6、隐私模式），结果写入发行说明。**清单已建；真机执行与计数记录待补（发布硬门禁）**。
+
+> M2 落地：`tests/e2e/stage-session-v614.spec.ts` 通过（4.8m，2/2）：5 个 `stage-actor`、面板客串、`__stageDebug.session` 的 `scene:center/body:upperBody/scale:center`、重播不残留、打断后 claims 清空、退出后 debug 卸载；测试注入走 `/api/testing/pet-journal` 新增的 `scene` 字段（仅 `WBFM_MOCK_AI=1`）。真机清单已建 `M2/desktop-matrix.md`，资源计数与五人构图执行记录待真机填写后写入发行说明。
 
 ## M3 客串遗留
 
