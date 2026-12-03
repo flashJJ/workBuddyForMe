@@ -7,7 +7,7 @@
 
 import type { ArmPair, BoneMask, PoseDefinition } from './contracts';
 import { STAGE_ORDER, stageIndexOf, stageOfBone, type FrameStage } from './frame/ownership';
-import { isBoneInMask } from './mask';
+import { isBoneInMask, maskIncludes } from './mask';
 import { applyPose, type PoseLibrary } from './pose';
 import type { Skeleton } from './skeleton';
 
@@ -115,10 +115,11 @@ export class Composer {
           });
           // v6.6：姿势自带的手臂意图在体干写完后统一求解，避免行为轨道退回欧拉
           if (track.arms && this.armSolver) {
+            // mask 里写的是骨骼组名；这里必须按组判断，不能用 isBoneInMask（它只认单骨骼）
             const armsAllowed =
               !track.mask ||
-              isBoneInMask(track.mask, 'leftArm') ||
-              isBoneInMask(track.mask, 'rightArm');
+              maskIncludes(track.mask, 'leftArm') ||
+              maskIncludes(track.mask, 'rightArm');
             if (armsAllowed) this.armSolver(track.arms, weight);
           }
         }

@@ -6,3 +6,4 @@ export { POSE_ARM_INTENTS } from './pose-intents';
 export { PROP_GRIPS, HOLD_GRIP_BY_POSE, gripForPose, gripPoseForHand } from './grips';
 export type { PropGripSpec } from './grips';
 export { withArmSemantics } from './registry';
+export { PREVIEW_POSES, isPreviewPose } from './preview';

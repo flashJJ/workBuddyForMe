@@ -88,6 +88,7 @@ import {
   WAVE_LEFT_RAISED,
 } from './perform';
 import { LAND_SETTLE, SCRUFF_ARCH } from './torso';
+import { DESK_POSES } from './desk';
 
 export {
   FINGER_SEGMENTS,
@@ -282,6 +283,8 @@ const BASE_POSES: readonly PoseDefinition[] = [
   // v6.0 M3：道具使用姿势
   WRITE,
   STRUM,
+  // v6.7：桌边动作组（打字 / 看纸 / 翻页 / 托腮 / 够桌角 / 看屏幕 / 离桌 / 拿杯 / 重心）
+  ...DESK_POSES,
 ];
 
 /** v6.6：POSES 是唯一对外的姿势快照；带意图的姿势自动携带 arms 并去掉手臂欧拉 */
@@ -289,3 +292,4 @@ export const POSES: readonly PoseDefinition[] = withArmSemantics(BASE_POSES);
 
 /** 语义层（手臂意图 / 持物握法 / 姿势注册）统一从 semantics 子目录导出 */
 export * from './semantics';
+export * from './desk';

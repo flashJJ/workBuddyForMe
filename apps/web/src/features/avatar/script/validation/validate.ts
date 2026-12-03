@@ -159,6 +159,8 @@ function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
       return primitives.behaviors.has(cue.behavior) ? null : `未登记 behavior ${cue.behavior}`;
     case 'prop':
       return propIssue(cue, primitives);
+    case 'scene':
+      return primitives.scenes.has(cue.scene) ? null : `未登记场景组 ${cue.scene}`;
     case 'expression':
       if (!primitives.expressions.has(cue.tag)) return `未知表情 ${cue.tag}`;
       return rangeIssue(cue.holdMs, MAX_HOLD_MS, 'expression holdMs');

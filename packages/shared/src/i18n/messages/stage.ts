@@ -81,6 +81,7 @@ export const zhStage = {
     pose: '姿势',
     item: '条目',
     play: '播放',
+    showAll: '显示全部（含内部）',
     loading: '读取中…',
     empty: '当前类型没有内容',
   },
