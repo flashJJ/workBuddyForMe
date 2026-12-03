@@ -12,6 +12,7 @@ import {
   type StagePropPlacement,
 } from './prop-asset';
 import { mountHandProp } from './vrm-prop-mount';
+import { StageSceneSlots } from './scene/stage-scenes';
 
 export type { PropAssetLoader, PropHold, StagePropPlacement } from './prop-asset';
 
@@ -52,6 +53,8 @@ export class VrmPropLayer {
   private readonly stageRequested = new Set<string>();
   /** v6.2 M3：舞台共享计划（id → 落点），syncStage 的权威数据 */
   private readonly stagePlaced = new Map<string, StagePropPlacement>();
+  /** v6.9.1：按占用者分槽的场景组；合并后下发，任何一方收起都不会误删别人的道具 */
+  private readonly stageScenes = new StageSceneSlots((placements) => this.syncStage(placements));
   /** GLB 对象池：只加载一次，卸下后仍保留供复用 */
   private readonly loaded = new Map<string, THREE.Object3D>();
   private readonly loading = new Map<string, Promise<THREE.Object3D>>();
@@ -160,10 +163,7 @@ export class VrmPropLayer {
     }
   }
 
-  /**
-   * v6.2 M3：按舞台共享计划同步场景道具（承托件 + 落点件）。
-   * 增删与落点更新都幂等；正被手拿着的同 id 不抢卸。
-   */
+  /** v6.2 M3：按舞台共享计划同步场景道具；增删与落点更新都幂等，正被手拿着的同 id 不抢卸。 */
   syncStage(placements: readonly StagePropPlacement[]): void {
     if (this.disposed) return;
     const next = new Set(placements.map((item) => item.id));
@@ -182,6 +182,11 @@ export class VrmPropLayer {
       if (prop && spec && !prop.hold) applyStagePlacement(prop.object, placement.id, spec, placement);
       else if (!prop) void this.mountPlanned(placement);
     }
+  }
+
+  /** v6.9.1：按占用者同步场景组；收起只清自己那一槽，不误删其他通道仍在显示的桌子。 */
+  syncStageScene(owner: string, placements: readonly StagePropPlacement[] | null): void {
+    if (!this.disposed) this.stageScenes.set(owner, placements);
   }
 
   detach(id: string): boolean {
@@ -221,7 +226,7 @@ export class VrmPropLayer {
     this.requested.clear();
     this.stageRequested.clear();
     this.stagePlaced.clear();
-    for (const prop of this.attached.values()) prop.parent.remove(prop.object);
+    this.stageScenes.clear();    for (const prop of this.attached.values()) prop.parent.remove(prop.object);
     this.attached.clear();
     for (const object of this.loaded.values()) disposeObject(object);
     this.loaded.clear();
