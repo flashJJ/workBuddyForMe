@@ -108,6 +108,14 @@ const RULES = [
       ...scanMatches(content, /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|undefined)\s*\)/g),
     ],
   },
+  {
+    id: 'P9-legacy-stage-write',
+    hint: 'legacy 直写只保留一个版本（v6.13 M2 标记 deprecated，v6.14 删除），禁止新增 LEGACY_DIRECT_WRITE 引用',
+    roots: ['apps/web/src'],
+    file: /\.(ts|tsx)$/,
+    skip: /\.test\.(ts|tsx)$/,
+    scan: (content) => scanMatches(content, /LEGACY_DIRECT_WRITE/g),
+  },
 ];
 
 function walk(target, acc = []) {

@@ -4,7 +4,7 @@ import * as React from 'react';
 import type { PetWorkBase } from '@wbfm/shared';
 import type { PetPresenceState } from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
-import { performanceSession } from '@/features/stage/session';
+import { LEGACY_DIRECT_WRITE, performanceSession } from '@/features/stage/session';
 import { usePetPresence } from './use-pet-presence';
 
 export interface PetStageRuntime {
@@ -16,6 +16,8 @@ export interface PetStageRuntime {
   reportFirstTouch: () => void;
 }
 
+type BehaviorController = { playBehavior?: (behavior: string) => boolean } | null;
+
 /** v5.6：把在场/首次互动从 PetStage 编排中抽出，减少舞台组件体积 */
 export function usePetStageRuntime(options: {
   workState: PetWorkBase;
@@ -24,13 +26,24 @@ export function usePetStageRuntime(options: {
   isScriptPlaying?: () => boolean;
   controllerRef: React.RefObject<unknown>;
 }): PetStageRuntime {
+  // v6.13 M2：presence 行为切换改由演出会话（body 通道）写入，这里登记 writer
+  React.useEffect(
+    () =>
+      performanceSession.bind({
+        body: (intent) => {
+          const controller = options.controllerRef.current as BehaviorController;
+          if (typeof intent.payload === 'string') controller?.playBehavior?.(intent.payload);
+        },
+      }),
+    [options.controllerRef],
+  );
   const playBehavior = React.useCallback(
     (id: string) => {
-      const controller = options.controllerRef.current as {
-        playBehavior?: (behavior: string) => boolean;
-      } | null;
-      controller?.playBehavior?.(id);
-      // v6.13 M0：presence 行为切换只上报会话（观测），不改变执行
+      // v6.13 M2：legacy 开关只保留一个版本（v6.14 删除）；默认只提交意图
+      if (LEGACY_DIRECT_WRITE) {
+        const controller = options.controllerRef.current as BehaviorController;
+        controller?.playBehavior?.(id);
+      }
       performanceSession.submitBehavior('presence', id);
     },
     [options.controllerRef],

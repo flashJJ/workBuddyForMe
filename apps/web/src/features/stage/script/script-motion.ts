@@ -10,7 +10,7 @@ import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { STAGE_SAFE_BEHAVIORS, STAGE_SAFE_MOTIONS } from '../theater/stage-motion-adapter';
 
 /** 被舞台拒绝的 cue 类型（降级清单按它分组） */
-export type DegradedCueKind = 'motion' | 'behavior' | 'pose' | 'scene' | 'actor';
+export type DegradedCueKind = 'motion' | 'behavior' | 'pose' | 'scene' | 'actor' | 'prop' | 'guest';
 
 export interface StageDegradedCue {
   kind: DegradedCueKind;
@@ -117,4 +117,19 @@ export function mergeDegradedCue(
 export function speechText(cue: Cue): string | null {
   if (cue.kind === 'speak') return cue.text?.trim() || null;
   return null;
+}
+
+/** v6.13 M2：未知演员按客串/常驻分桶，面板文案不同 */
+export function degradedKindForActor(actor?: string): DegradedCueKind {
+  return (actor ?? '').replace(/^actor:/, '').startsWith('guest:') ? 'guest' : 'actor';
+}
+
+/** v6.13 M2：会话降级条目 reason → 舞台降级条（`prop:<id>` / `actor:<id>` / `guest:<id>`） */
+export function mergeDegradedReason(
+  list: readonly StageDegradedCue[],
+  reason: string,
+): readonly StageDegradedCue[] {
+  const [head, ...rest] = reason.split(':');
+  const kind = head ?? 'unknown';
+  return mergeDegradedCue(list, kind as DegradedCueKind, rest.join(':') || kind);
 }

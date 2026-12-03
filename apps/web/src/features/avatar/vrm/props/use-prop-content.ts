@@ -65,7 +65,9 @@ export function usePropContent(): {
         setProblems(accepted.problems);
       })
       .catch(() => {
-        // 内容服务不可用时保持内置道具
+        // 内容服务不可用时保持内置道具；v6.13 M2：原因可见，不阻塞渲染（面板在 M4 消费）
+        console.warn('[prop-content] 内容包加载失败，使用内置道具');
+        setProblems(['content:unavailable']);
       })
       .finally(() => {
         if (!cancelled) setReady(true);

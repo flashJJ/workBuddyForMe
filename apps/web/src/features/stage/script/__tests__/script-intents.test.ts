@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import type { Cue } from '@wbfm/shared/schemas';
+import { buildScriptCast } from '../script-cast';
+import { cueToIntents } from '../../session/script-intents';
+
+const cast = buildScriptCast(['actor:xuetuan']);
+
+describe('v6.13 M2：cue → 意图 fail-closed', () => {
+  it('未登记道具直接降级，不生成写入载荷', () => {
+    const [intent] = cueToIntents({ kind: 'prop', prop: 'not-a-prop', action: 'hold' } as Cue, cast, 0);
+    expect(intent).toMatchObject({ channel: 'prop', degraded: { reason: 'prop:not-a-prop' } });
+    expect(intent?.payload).toBeUndefined();
+  });
+
+  it('未解析的客串演员按 guest 记降级', () => {
+    const [intent] = cueToIntents(
+      { kind: 'motion', motion: 'motion.clap', actor: 'guest:ghost' } as Cue,
+      cast,
+      0,
+    );
+    expect(intent?.degraded?.reason).toBe('guest:ghost');
+  });
+
+  it('可执行动作带槽位与动作载荷，交由会话 writer 落地', () => {
+    const [intent] = cueToIntents({ kind: 'motion', motion: 'motion.clap' } as Cue, cast, 10);
+    expect(intent).toMatchObject({
+      channel: 'body',
+      regions: ['upperBody'],
+      payload: { slot: 'center', cue: { kind: 'motion', id: 'motion.clap' } },
+    });
+  });
+
+  it('道具/缩放/镜头/音频载荷齐全', () => {
+    const [prop] = cueToIntents({ kind: 'prop', prop: 'teacup', action: 'hold' } as Cue, cast, 0);
+    expect(prop?.payload).toMatchObject({ slot: 'center', label: 'hold:teacup' });
+
+    const [scale] = cueToIntents({ kind: 'scale', to: 1.2, durationMs: 500 } as Cue, cast, 0);
+    expect(scale?.payload).toMatchObject({ slot: 'center', to: 1.2, options: { durationMs: 500 } });
+
+    const [camera] = cueToIntents({ kind: 'camera', preset: 'wide' } as Cue, cast, 0);
+    expect(camera?.payload).toMatchObject({ preset: 'wide', target: null });
+
+    const [sound] = cueToIntents({ kind: 'sound', sound: 'bgm.calm', volume: 0.2 } as Cue, cast, 0);
+    expect(sound?.payload).toMatchObject({ sound: 'bgm.calm', volume: 0.2 });
+  });
+});

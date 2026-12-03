@@ -8,8 +8,12 @@ export interface TheaterReadiness {
   ready: boolean;
   readyCount: number;
   total: number;
+  /** v6.13 M2：加载失败的席位（失败同样计入就绪，避免整场卡在幕布后） */
+  failedSlots: readonly StageSlot[];
   /** 模型加载完成/失败都调用：失败也放行，避免整场卡在幕布后 */
   markReady: (slot: StageSlot) => void;
+  /** v6.13 M2：加载失败（客串据此降级为画外音） */
+  markFailed: (slot: StageSlot) => void;
 }
 
 /** 首屏三席 25MB 级模型在慢盘上可能需要 20–30s，留足超时兜底 */
@@ -29,6 +33,7 @@ export function useTheaterReadiness(
   );
   const key = slots.join('|');
   const [done, setDone] = React.useState<Partial<Record<StageSlot, boolean>>>({});
+  const [failed, setFailed] = React.useState<Partial<Record<StageSlot, true>>>({});
   const readyCount = slots.filter((slot) => done[slot]).length;
   const total = slots.length;
   const allReady = total === 0 || readyCount >= total;
@@ -36,6 +41,7 @@ export function useTheaterReadiness(
   // cast 变化时重置，避免沿用上一集的就绪状态
   React.useEffect(() => {
     setDone({});
+    setFailed({});
   }, [key]);
 
   // 兜底：个别模型失败或网络卡住时不无限等待
@@ -51,5 +57,12 @@ export function useTheaterReadiness(
     setDone((prev) => (prev[slot] ? prev : { ...prev, [slot]: true }));
   }, []);
 
-  return { ready: !enabled || allReady, readyCount, total, markReady };
+  const markFailed = React.useCallback((slot: StageSlot) => {
+    setDone((prev) => (prev[slot] ? prev : { ...prev, [slot]: true }));
+    setFailed((prev) => (prev[slot] ? prev : { ...prev, [slot]: true }));
+  }, []);
+
+  const failedSlots = React.useMemo(() => Object.keys(failed) as StageSlot[], [failed]);
+
+  return { ready: !enabled || allReady, readyCount, total, failedSlots, markReady, markFailed };
 }

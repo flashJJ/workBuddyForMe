@@ -4,28 +4,48 @@ import {
   sessionSnapshot,
   SESSION_PRIORITY,
   type SessionDecision,
+  type SessionEntry,
   type SessionIntent,
 } from '@wbfm/shared/schemas';
+import { LEGACY_DIRECT_WRITE } from './legacy-write';
+import {
+  bindSessionWriters,
+  dispatchSessionCleanup,
+  dispatchSessionIntent,
+  type SessionCleanupTrigger,
+  type SessionWriters,
+} from './session-writers';
 
 /**
- * v6.13 M0：演出会话的窗口级单例。
+ * v6.13 M2：演出会话的窗口级单例。
  *
- * 只观察、不驱动：剧本/presence 把意图交进来，这里给出裁决与快照；
- * 旧直写路径全部保留，写者切换在 M2。
+ * 会话是唯一写入口：`submit()` 裁决通过后由会话回调 writer 执行；
+ * legacy 开关为 true 时退回 v6.12 直写（会话只观测），仅保留一个版本。
  */
 let state = createPerformanceSession(null);
+
+export interface SessionSubmitResult extends SessionDecision {
+  /** 本次提交新增的冲突/降级条目（无新增时为 undefined） */
+  entry?: SessionEntry;
+}
 
 export const performanceSession = {
   begin(sceneId: string | null): void {
     state = createPerformanceSession(sceneId);
   },
-  submit(intent: SessionIntent): SessionDecision {
+  bind(writers: SessionWriters): () => void {
+    return bindSessionWriters(writers);
+  },
+  submit(intent: SessionIntent): SessionSubmitResult {
+    const before = state.entries.length;
     const decision = applySessionIntent(state, intent);
     state = decision.state;
-    return decision;
+    const entry = state.entries.length > before ? state.entries[state.entries.length - 1] : undefined;
+    if (decision.accepted && !LEGACY_DIRECT_WRITE) dispatchSessionIntent(intent);
+    return { ...decision, entry };
   },
-  /** presence 行为切换（观测用）：只有上半身粗粒度区域 */
-  submitBehavior(owner: string, behaviorId: string): SessionDecision {
+  /** presence 行为切换：经骨相通道提交，由 body writer 落到控制器 */
+  submitBehavior(owner: string, behaviorId: string): SessionSubmitResult {
     return this.submit({
       id: `${owner}:${behaviorId}:${Math.round(performance.now())}`,
       owner,
@@ -39,11 +59,23 @@ export const performanceSession = {
   snapshot() {
     return sessionSnapshot(state);
   },
-  /** 场景收场：清空归属与清单，保留 sceneId 供快照回查 */
-  end(): void {
+  /** 收场/重播/打断：先由 writer 统一清理，再清空归属与清单（保留 sceneId 供快照回查） */
+  end(trigger: SessionCleanupTrigger = 'exit'): void {
+    dispatchSessionCleanup(trigger);
     state = createPerformanceSession(state.sceneId);
   },
+  /** 钩子卸载：只清状态，不触发清理（卸载路径由调用方自行收尾，避免对已卸载组件写状态） */
   reset(): void {
     state = createPerformanceSession(null);
   },
 };
+
+/** 降级清单投影：`reason` 形如 `actor:<id>` / `scene:<id>` / `prop:<id>` / `guest:<id>` */
+export function sessionProblemEntries(): { kind: string; id: string }[] {
+  return state.entries
+    .filter((entry) => entry.kind === 'degraded')
+    .map((entry) => {
+      const [kind, ...rest] = entry.reason.split(':');
+      return { kind: kind ?? 'unknown', id: rest.join(':') || entry.owner };
+    });
+}

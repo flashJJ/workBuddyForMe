@@ -1,31 +1,48 @@
 'use client';
 
 import * as React from 'react';
+import type { SessionIntent } from '@wbfm/shared/schemas';
 import type { CueLogEntry } from '@/features/avatar';
 import type { ScriptCast } from '../script/script-cast';
-import { performanceSession } from './performance-session';
+import { performanceSession, type SessionSubmitResult } from './performance-session';
 import { cueToIntents } from './script-intents';
+import type { SessionWriters } from './session-writers';
 
 /**
- * v6.13 M0：把剧本 cue 送进演出会话（只观察）。
+ * v6.13 M2：把剧本 cue 送进演出会话，并登记会话的写入者。
  *
- * 不拦截、不改写现有执行；M2 才切唯一写者。
+ * cue 只提交意图；裁决通过后由会话回调 writer 执行（legacy 开关为 true 时退回直写）。
  */
-export function usePerformanceSession(sceneId?: string | null): {
+export function usePerformanceSession(
+  sceneId?: string | null,
+  writers?: SessionWriters,
+): {
   submitCue: (entry: CueLogEntry, cast: ScriptCast) => void;
-  end: () => void;
+  submit: (intent: SessionIntent) => SessionSubmitResult;
+  end: (trigger?: 'exit' | 'interrupt') => void;
+  restart: () => void;
 } {
   React.useEffect(() => {
     performanceSession.begin(sceneId ?? null);
     return () => performanceSession.reset();
   }, [sceneId]);
 
+  React.useEffect(() => (writers ? performanceSession.bind(writers) : undefined), [writers]);
+
+  const submit = React.useCallback((intent: SessionIntent) => performanceSession.submit(intent), []);
   const submitCue = React.useCallback((entry: CueLogEntry, cast: ScriptCast) => {
     for (const intent of cueToIntents(entry.cue, cast, Math.round(entry.at))) {
       performanceSession.submit(intent);
     }
   }, []);
-  const end = React.useCallback(() => performanceSession.end(), []);
+  const end = React.useCallback(
+    (trigger: 'exit' | 'interrupt' = 'exit') => performanceSession.end(trigger),
+    [],
+  );
+  const restart = React.useCallback(() => performanceSession.end('replay'), []);
 
-  return React.useMemo(() => ({ submitCue, end }), [submitCue, end]);
+  return React.useMemo(
+    () => ({ submitCue, submit, end, restart }),
+    [submitCue, submit, end, restart],
+  );
 }

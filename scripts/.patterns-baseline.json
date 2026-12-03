@@ -58,5 +58,9 @@
   "P8-silent-catch|packages/core/src/net/safe-web-fetch.ts": 2,
   "P8-silent-catch|packages/core/src/serving/create-serving-stack.ts": 1,
   "P8-silent-catch|packages/core/src/voice/cloud/edge-tts-engine.ts": 2,
-  "P8-silent-catch|packages/core/src/work-plan/run-completion.ts": 1
+  "P8-silent-catch|packages/core/src/work-plan/run-completion.ts": 1,
+  "P9-legacy-stage-write|apps/web/src/features/pet/stage/presence/use-pet-stage-runtime.ts": 2,
+  "P9-legacy-stage-write|apps/web/src/features/stage/session/index.ts": 1,
+  "P9-legacy-stage-write|apps/web/src/features/stage/session/legacy-write.ts": 1,
+  "P9-legacy-stage-write|apps/web/src/features/stage/session/performance-session.ts": 2
 }
