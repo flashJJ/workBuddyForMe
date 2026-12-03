@@ -143,7 +143,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       if (current.probe) current.probe.fit = result;
       // Q 版缩腿后取景比例沿用动作池并集，脚底要按新骨架再贴一次地
       if (deps.getRuntime().chibi) current.controller.alignFeetToGround();
-      current.controller.captureBaseScale();
+      current.controller.captureBaseScale(true);
       deps.onModelRect(projectObjectToViewport(current.vrm.scene, camera, w, h));
     },
   });

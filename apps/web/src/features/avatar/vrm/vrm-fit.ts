@@ -114,7 +114,7 @@ export const PET_SIZE_SCALE: Record<'sm' | 'md' | 'lg', number> = { sm: 0.8, md:
 /** 取景所需的最小控制器表面（避免与 VrmController 直接耦合） */
 export interface CanvasFitTarget {
   primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null;
-  captureBaseScale(): void;
+  captureBaseScale(fromFit?: boolean): void;
 }
 
 export interface CanvasFitDeps {

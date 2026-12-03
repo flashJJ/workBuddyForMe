@@ -187,6 +187,7 @@ function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
       // 步骤级失败在 sanitizeCue 里逐条剔除（T1.5），不整段丢弃
       return null;
     case 'camera':
+    case 'scale':
       return null;
     case 'move':
       // v6.0 M2：米制目标必须落在可行走区域内（槽位/靠近目标在运行时解析）
