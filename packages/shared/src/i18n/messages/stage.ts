@@ -26,6 +26,7 @@ export const zhStage = {
       motion: '不在舞台动作白名单',
       behavior: '未放行（仅鞠躬可上台）',
       pose: '没有舞台对应姿势',
+      scene: '未登记的场景组',
     },
     noScene: '剧本不存在或已被删除',
     propActions: {
