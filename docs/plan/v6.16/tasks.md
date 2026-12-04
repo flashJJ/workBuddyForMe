@@ -43,9 +43,11 @@
 
 ## M3 提示词扩展
 
-- [ ] **T3.1** 导演目录（镜头/曲目/缩放范围）由注册表派生。
-- [ ] **T3.2** 移除提示词里的手写白名单。
-- [ ] **T3.3** 提示词快照测试。
+- [x] **T3.1** 导演目录（镜头/曲目/缩放范围）由注册表派生。
+- [x] **T3.2** 移除提示词里的手写白名单。
+- [x] **T3.3** 提示词快照测试。
+
+> M3 落地：内置曲目表移到 shared `performance/audio/bgm.ts`（`SCRIPT_BGM_TRACKS` / `SCRIPT_BGM_IDS`），舞台 `script-bgm.ts` 改为复用并保留原导出；director 增加 `DIRECTOR_SCALE_LIMITS`（schema 边界）与 `DIRECTOR_PROMPT_SCALE`（生成推荐区间）。`ScriptPrimitiveCatalog` 新增 `director { cameraPresets, tempos, bgmTracks, scale }`，由 shared 常量与曲目表派生；提示词第 16/16.1 条与「可用原语」段改用目录（镜头、曲目、缩放区间），删除手写的 `GENERATED_DIRECTOR_SOUNDS` 与字面量白名单。protocol 快照测试锁定「director 镜头/曲目/缩放区间来自目录，且不再出现旧字面量」。
 
 ## M4 文档与发行
 

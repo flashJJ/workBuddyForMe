@@ -1,4 +1,5 @@
 /** @域 barrel script/performance：v6.0 演出谱、降级与动作片段包契约 */
+export * from './audio/bgm';
 export * from './compile';
 export * from './content';
 export * from './degrade';
