@@ -29,6 +29,8 @@ let state = createPerformanceSession(null);
 let cachedSnapshot: SessionSnapshot | null = null;
 /** v6.15 M0：导入快照的只读回放（诊断槽位，不参与写路径） */
 let replay: SessionReplay | null = null;
+/** v6.16 M1：当前幕次（诊断槽位，随会话快照暴露） */
+let actId: string | null = null;
 const listeners = new Set<() => void>();
 
 function changed(): void {
@@ -44,6 +46,7 @@ export interface SessionSubmitResult extends SessionDecision {
 export const performanceSession = {
   begin(sceneId: string | null): void {
     state = createPerformanceSession(sceneId);
+    actId = null;
     changed();
   },
   bind(writers: SessionWriters): () => void {
@@ -72,7 +75,7 @@ export const performanceSession = {
   },
   /** v6.13 M4：只读快照（缓存引用，供 useSyncExternalStore 稳定比较） */
   getSnapshot(): SessionSnapshot {
-    cachedSnapshot ??= sessionSnapshot(state);
+    cachedSnapshot ??= sessionSnapshot(state, actId);
     return cachedSnapshot;
   },
   snapshot() {
@@ -103,11 +106,18 @@ export const performanceSession = {
   end(trigger: SessionCleanupTrigger = 'exit'): void {
     dispatchSessionCleanup(trigger);
     state = createPerformanceSession(state.sceneId);
+    actId = null;
+    changed();
+  },
+  /** v6.16 M1：进入新幕（只更新诊断槽位；换景与清理由调用方经 end('act') 执行） */
+  enterAct(act: string | null): void {
+    actId = act;
     changed();
   },
   /** 钩子卸载：只清状态，不触发清理（卸载路径由调用方自行收尾，避免对已卸载组件写状态） */
   reset(): void {
     state = createPerformanceSession(null);
+    actId = null;
     changed();
   },
 };

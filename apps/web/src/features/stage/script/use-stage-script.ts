@@ -2,23 +2,21 @@
 
 import * as React from 'react';
 import {
-  pickPetLine,
   type Scene,
   type StagePreferences,
   type StageSlot,
   type StageSlotPlacement,
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { ScriptDirector, resolveSceneGuests, type CueLogEntry, type CueSink } from '@/features/avatar';
+import { ScriptDirector, resolveSceneGuests } from '@/features/avatar';
 import type { StageController } from '../use-stage-controller';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { useTheaterPreload } from '../theater/use-theater-preload';
 import { useTheaterReadiness } from '../theater/use-theater-readiness';
-import { actorSlotStrict, buildScriptCast } from './script-cast';
-import { initialStagePositions, resolveMovePosition } from './script-position';
+import { buildScriptCast } from './script-cast';
+import { initialStagePositions } from './script-position';
 import {
   countSceneLines,
-  degradedKindForActor,
   mergeDegradedCue,
   mergeDegradedReason,
   type StageDegradedCue,
@@ -30,8 +28,9 @@ import type { ScriptSoundCue } from './script-bgm';
 import { useStageDirector } from './director';
 import type { StageScriptPlayer } from './stage-script-player';
 import { useStageGuests } from './cues/use-stage-guests';
+import { createStageCueSink } from './cues/stage-cue-sink';
 import { useStageSessionWriters } from './cues/use-stage-session-writers';
-import { castProblemsToIntents, cueToIntents, usePerformanceSession } from '../session';
+import { castProblemsToIntents, usePerformanceSession } from '../session';
 
 export type { StageScriptPlayer } from './stage-script-player';
 
@@ -174,60 +173,22 @@ export function useStageScript(args: {
     let raf = 0;
     let last = performance.now();
     let sceneEnded = false;
-    const sink: CueSink = {
-      execute(entry: CueLogEntry) {
-        const controller = controllerRef.current;
-        const cue = entry.cue;
-        const at = Math.round(entry.at);
-        const actor = (cue as { actor?: string }).actor;
-        if (cue.kind === 'line' || cue.kind === 'speak' || cue.kind === 'expression') {
-          const slot = actorSlotStrict(cast, actor);
-          if (!slot) {
-            // v6.12：未知 actor fail-closed，不再静默派给主角
-            setDegradedCues((prev) => mergeDegradedCue(prev, degradedKindForActor(actor), actor ?? 'unknown'));
-            return;
-          }
-          if (cue.kind === 'expression') {
-            controller.applyDirection({ t: 'expression', slot, tag: cue.tag, intensity: 2 });
-            return;
-          }
-          const text = cue.kind === 'line'
-            ? tRef.current(pickPetLine(cue.pool))
-            : cue.text?.trim() || (cue.pool ? tRef.current(pickPetLine(cue.pool)) : '');
-          if (!text) return;
-          controller.applyDirection({ t: 'focus', slot });
-          controller.applyDirection({ t: 'speech', slot, text, seq: lineSeqRef.current });
-          lineSeqRef.current += 1;
-          setIndex(lineSeqRef.current);
-          setCurrent({ slot, text });
-          return;
-        }
-        if (cue.kind === 'move') {
-          const slot = actorSlotStrict(cast, actor);
-          if (!slot) {
-            setDegradedCues((prev) => mergeDegradedCue(prev, degradedKindForActor(actor), actor ?? 'unknown'));
-            return;
-          }
-          setPositions((prev) => {
-            const next = resolveMovePosition(cue, cast, prev, slot);
-            return next ? { ...prev, [slot]: next } : prev;
-          });
-          return;
-        }
-        // 其余通道（body/scene/prop/scale/camera/audio）只提交意图，由会话回调 writer 执行
-        for (const intent of cueToIntents(cue, cast, at)) {
-          const decision = session.submit(intent);
-          const entry = decision.entry;
-          if (entry?.kind === 'degraded') setDegradedCues((prev) => mergeDegradedReason(prev, entry.reason));
-        }
-      },
-      end() {
-        setEnded(true);
+    const sink = createStageCueSink({
+      cast,
+      session,
+      guests,
+      controllerRef,
+      tRef,
+      lineSeqRef,
+      setIndex,
+      setCurrent,
+      setPositions,
+      setDegradedCues,
+      setEnded,
+      onSceneEnd: () => {
         sceneEnded = true;
-        // v6.13 M2：收场由会话统一清理（道具/场景组/缩放/客串/动作）
-        session.end();
       },
-    };
+    });
     const scriptDirector = new ScriptDirector({ scenes: [scene], sink, seed: 7, allowSound: true });
     scriptDirector.play(scene.id, {
       hour: new Date().getHours(),

@@ -152,6 +152,31 @@ describe('生成场景解析（P8.3）', () => {
     ).toBeNull();
   });
 
+  it('v6.16 M1：多幕换景保留；未登记场景组整条拒绝', () => {
+    const withActs = {
+      ...VALID,
+      schemaVersion: 2,
+      acts: [
+        { id: 'act.opening', at: 0, scene: 'scene.desk-work' },
+        { id: 'act.visit', at: 40_000 },
+      ],
+    };
+    const parsed = parseGeneratedScene(JSON.stringify(withActs));
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.scene?.acts).toHaveLength(2);
+
+    const unknownScene = {
+      ...withActs,
+      acts: [
+        { id: 'act.a', at: 0, scene: 'scene.unknown' },
+        { id: 'act.b', at: 40_000 },
+      ],
+    };
+    const rejected = parseGeneratedScene(JSON.stringify(unknownScene));
+    expect(rejected.scene).toBeNull();
+    expect(rejected.issues.join('')).toContain('scene:unknown:scene.unknown');
+  });
+
   it('P8.6：wait 可用于场内战停顿', () => {
     expect(VALID.beats.some((beat) => beat.cue.kind === 'wait')).toBe(true);
     const parsed = parseGeneratedScene(JSON.stringify(VALID));
