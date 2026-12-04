@@ -27,16 +27,21 @@ const QUINTET = {
       model: 'vrm:builtin:feibi',
       name: '邻居',
       entranceAt: 1000,
-      exitAt: 29_000,
+      exitAt: 95_000,
     },
     {
       id: 'courier',
       model: 'vrm:builtin:rankaluli',
       name: '快递员',
       entranceAt: 2000,
-      exitAt: 29_000,
+      exitAt: 95_000,
     },
   ],
+  /**
+   * 时间轴刻意拉开：CI 软件渲染下点击/断言可能耗掉几十秒，
+   * 句与句、道具与缩放之间留大间隔，断言窗口才不会被时钟走完。
+   * 第 1/2/3/4 句分别在 1s / 8s / 40s / 55s，道具 60s、缩放回 1 在 72s，收场 ~102s。
+   */
   beats: [
     { at: 0, cue: { kind: 'look', target: 'camera' } },
     { at: 0, cue: { kind: 'expression', tag: 'joy', holdMs: 2000 } },
@@ -45,13 +50,13 @@ const QUINTET = {
     { at: 5000, cue: { kind: 'motion', motion: 'motion.clap' } },
     { at: 6500, cue: { kind: 'scale', to: 1.2, durationMs: 800 } },
     { at: 8000, cue: { kind: 'line', pool: 'head-tap', actor: 'guest:neighbor' } },
-    { at: 12_000, cue: { kind: 'prop', prop: 'teacup', action: 'attach' } },
-    { at: 14_000, cue: { kind: 'line', pool: 'work-rest', actor: 'guest:courier' } },
-    { at: 18_000, cue: { kind: 'prop', prop: 'teacup', action: 'detach' } },
-    { at: 22_000, cue: { kind: 'line', pool: 'ambient' } },
-    { at: 24_000, cue: { kind: 'scale', to: 1, durationMs: 800 } },
-    { at: 24_000, cue: { kind: 'scene', scene: 'scene.desk-work', action: 'hide' } },
-    { at: 30_000, cue: { kind: 'wait', ms: 2000 } },
+    { at: 40_000, cue: { kind: 'line', pool: 'work-rest', actor: 'guest:courier' } },
+    { at: 55_000, cue: { kind: 'line', pool: 'ambient' } },
+    { at: 60_000, cue: { kind: 'prop', prop: 'teacup', action: 'attach' } },
+    { at: 66_000, cue: { kind: 'prop', prop: 'teacup', action: 'detach' } },
+    { at: 72_000, cue: { kind: 'scale', to: 1, durationMs: 800 } },
+    { at: 74_000, cue: { kind: 'scene', scene: 'scene.desk-work', action: 'hide' } },
+    { at: 100_000, cue: { kind: 'wait', ms: 2000 } },
   ],
 };
 
@@ -103,12 +108,17 @@ test.describe.serial('v6.14 M2 五人构图与会话清理', () => {
     await expect(page.getByTestId('stage-actor-guest2')).toBeVisible();
 
     const status = page.getByTestId('stage-script-status');
-    await expect(status).toContainText('第 1/4 句', { timeout: 120_000 });
-    // 等到第 2 句（8s），确保场景组/骨相/缩放都已提交
-    await expect(status).toContainText('第 2/4 句', { timeout: 30_000 });
+    // 只要求「已开演」，不绑定具体第几句：CI 慢帧下某一句话的展示窗口可能被跳过
+    await expect(status).toContainText(/第 [1-4]\/4 句/, { timeout: 120_000 });
+    // 等到缩放裁决真正落到会话（6.5s 的 scale cue），说明场景组/骨相/缩放都已提交
+    await expect
+      .poll(async () => ((await sessionOf(page))?.claims ?? []).some((c) => c.key === 'scale:center'), {
+        timeout: 60_000,
+      })
+      .toBe(true);
 
-    // 暂停：收场（~32s）会走 session.end 清空 claims，而 24s 还会把缩放收回 1；
-    // CI 软件渲染下断言耗时不可控，先把时钟停在第 8s，claims 才稳定在断言窗口内
+    // 暂停：收场（~102s）会走 session.end 清空 claims，而 72s 还会把缩放收回 1；
+    // CI 软件渲染下断言耗时不可控，先把时钟钉住，claims 才稳定在断言窗口内
     await pauseStageScript(page);
 
     await page.getByTestId('stage-session-panel').locator('summary').click();
@@ -134,9 +144,14 @@ test.describe.serial('v6.14 M2 五人构图与会话清理', () => {
   test('打断后 claims 清空，退出后 debug 卸载', async ({ page }) => {
     test.setTimeout(300_000);
     await openQuintet(page);
-    await expect(page.getByTestId('stage-script-status')).toContainText('第 3/4 句', {
-      timeout: 180_000,
-    });
+    // 推进到第 3 句之后即算「演出进行中」；不卡死某一句的展示窗口
+    const indexOf = (text: string | null): number =>
+      Number(/第 (\d+)\/\d+ 句/.exec(text ?? '')?.[1] ?? 0);
+    await expect
+      .poll(async () => indexOf(await page.getByTestId('stage-script-status').textContent()), {
+        timeout: 180_000,
+      })
+      .toBeGreaterThanOrEqual(3);
     await pauseStageScript(page);
 
     const before = await sessionOf(page);
