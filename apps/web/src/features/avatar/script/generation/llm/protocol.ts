@@ -1,5 +1,5 @@
 import type { ScriptPrimitiveCatalog } from '../../validation/registry';
-import { GENERATED_SCENE_TRIGGERS } from '../constants';
+import { GENERATED_DIRECTOR_SOUNDS, GENERATED_SCENE_TRIGGERS } from '../constants';
 
 /**
  * P8.3：剧本生成提示词。
@@ -95,6 +95,13 @@ export function buildScriptGenerationPrompt(input: ScriptGenerationPromptInput):
     '13) 若提供「今日时事」，选一条生活/科技/娱乐/节庆类话题做轻量影射（角色看到新闻后的日常反应）；不要复述标题或原文，不碰灾难/伤亡/政治/军事/犯罪等沉重话题，没有合适话题就忽略。',
     '14) 若提供「用户画像」，可以自然称呼用户、避开忌口、尊重作息与共同经历；不要编造画像之外的隐私，也不要在台词里直接复述条目。',
     '15) 可选 story.moods（good/normal/low，最多 2 个）与 story.hours（[{from,to}]，最多 1 段）作为弱偏好；不确定就省略，非法值会被丢弃，不影响本场校验。',
+    '16) 可选导演轨道 scene.director（镜头/缩放/音乐/节奏，不占 beats 额度；同一效果不要既写 beats 又写 director）：' +
+      '{"tempo":"calm|normal|lively","camera":[{"at":0,"preset":"wide|medium|close|over-shoulder|follow","target":"actor:<id>（close 必填）"}],"scale":[{"at":0,"actor":"actor:<id>","to":0.8..1.4,"durationMs":600..2000}],"audio":[{"at":0,"sound":"<曲目>","volume":0..1}]}',
+    '16.1) 导演轨道约束：at 升序且不超过最后一条 beat；camera 相邻切换至少 800ms（tempo=calm 至少 1600ms）、最多 8 次；camera.target / scale.actor 必须来自 cast；' +
+      'audio 只允许：' +
+      list(GENERATED_DIRECTOR_SOUNDS) +
+      '（showType=dialogue/dance 不要写 audio）。',
+    '16.2) 建议每场 2–5 个镜头（开场 wide/medium → 关键台词 close → 收尾 medium/wide）；tempo 与剧情匹配：日常 normal、抒情 calm、欢快 lively。',
     ...primitiveSection(primitives),
   ].join('\n');
 
