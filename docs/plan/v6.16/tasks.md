@@ -26,10 +26,12 @@
 
 ## M1 多幕演出
 
-- [ ] **T1.1** 契约：`scene.acts`（2–3 幕）与幕间换景/客串再入场。
-- [ ] **T1.2** 执行：幕间清理（动作/道具/场景组/缩放/客串）与幕次状态。
-- [ ] **T1.3** 观测：幕次进入 `__stageDebug.session` 与会话快照。
-- [ ] **T1.4** 回归：3 幕连续演出、重播/打断按幕清理。
+- [x] **T1.1** 契约：`scene.acts`（2–3 幕）与幕间换景/客串再入场。
+- [x] **T1.2** 执行：幕间清理（动作/道具/场景组/缩放/客串）与幕次状态。
+- [x] **T1.3** 观测：幕次进入 `__stageDebug.session` 与会话快照。
+- [x] **T1.4** 回归：3 幕连续演出、重播/打断按幕清理。
+
+> M1 落地：shared 新增 `scene/acts.ts`（`sceneActSchema`：id/at/label/scene/guests；2–3 幕、首幕 at=0、升序、id 唯一；`sceneActIssues` 校验幕不晚于最后 beat、客串必须已在 guests 声明）；`Scene.acts` 可选且使用即要求 schemaVersion 2，`validatePerformanceRefs` 校验幕场景组已登记。运行时：ScriptDirector 按幕时间进入（同 at 先换幕再执行 cue），CueSink 新增可选 `act`；舞台 `applyStageAct`（`cues/stage-act.ts`）走会话 `end('act')` 清动作/道具/场景组/缩放，再对常驻席位逐席 show 本幕场景组、按幕声明接管客串在场（`resolveActGuestPhases`），最后 `session.enterAct`。观测：`sessionSnapshot(state, act)` 新增 `act`，面板显示「幕次」，`__stageDebug.session.act` 可断言。生成：提示词新增 `scene.acts` 规则；解析保留合法多幕、未登记场景组整条拒绝。为守行数与目录门禁，`CueSink` 契约移到 `avatar/script/sink/contracts.ts`、cue 分发拆到 `stage/script/cues/stage-cue-sink.ts`、cast 校验拆到 `shared/.../scene/cast-check.ts`。
 
 ## M2 编排质量
 

@@ -111,6 +111,14 @@ export function SessionPanel(props: SessionPanelProps) {
         </p>
         <p className={LABEL}>{t('stage.script.session.camera')}</p>
         <p className={ROW}>{props.camera}</p>
+        {snapshot.act && (
+          <>
+            <p className={LABEL}>{t('stage.script.session.act')}</p>
+            <p className={ROW} data-testid="stage-session-act">
+              {snapshot.act}
+            </p>
+          </>
+        )}
         <p className={LABEL}>{t('stage.script.session.degraded')}</p>
         <p className={ROW} data-testid="stage-session-degraded">
           {degradedRows.length === 0 ? t('stage.script.session.none') : degradedRows.join(', ')}

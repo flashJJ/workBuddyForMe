@@ -12,6 +12,8 @@ import { conditionSchema } from './conditions';
 import { showTypeSchema, stagePresetSchema } from './show';
 import { BEAT_MAX_MS, idSchema } from './scene/limits';
 import { guestSchema, SCENE_MAX_GUESTS, type SceneGuest } from './scene/guests';
+import { sceneActsSchema, sceneActIssues } from './scene/acts';
+import { checkSceneActors } from './scene/cast-check';
 import {
   sceneDirectorSchema,
   validateDirectorPlan,
@@ -31,15 +33,7 @@ export function sceneSchemaVersion(scene: { schemaVersion?: number }): number {
 }
 
 /** v6.0 M5：收集 cue（含 branch 递归）声明的执行角色 */
-export function collectCueActors(cue: Cue, out: Set<string> = new Set()): Set<string> {
-  const actor = (cue as { actor?: unknown }).actor;
-  if (typeof actor === 'string' && actor.trim()) out.add(actor.trim());
-  if (cue.kind === 'branch') {
-    for (const child of cue.then) collectCueActors(child, out);
-    for (const child of cue.else ?? []) collectCueActors(child, out);
-  }
-  return out;
-}
+export { collectCueActors } from './scene/cast-check';
 
 /** 该 cue 是否使用了 v2 才有的能力（用于 schema 版本门禁） */
 export function cueRequiresV2(cue: Cue): boolean {
@@ -124,6 +118,7 @@ export {
   type SceneGuest,
 } from './scene/guests';
 export * from './scene/director';
+export * from './scene/acts';
 
 /** v6.0：单场最多角色数（三席 + 预留客串） */
 export const SCENE_MAX_CAST = 8;
@@ -159,6 +154,7 @@ function sceneRequiresV2(scene: {
   stage?: unknown;
   guests?: unknown;
   director?: unknown;
+  acts?: unknown;
   beats: Scene['beats'];
 }): string | null {
   if (scene.showType !== undefined) return 'showType';
@@ -166,6 +162,7 @@ function sceneRequiresV2(scene: {
   if (scene.stage !== undefined) return 'stage';
   if (scene.guests !== undefined) return 'guests';
   if (scene.director !== undefined) return 'director';
+  if (scene.acts !== undefined) return 'acts';
   for (const beat of scene.beats) {
     if (cueRequiresV2(beat.cue)) return beat.cue.kind;
   }
@@ -196,12 +193,25 @@ export const sceneSchema = z
     stage: stagePresetSchema.optional(),
     /** v6.16 M0：导演轨道（镜头/缩放/音乐/节奏） */
     director: sceneDirectorSchema.optional(),
+    /** v6.16 M1：多幕（2–3 幕的换景点） */
+    acts: sceneActsSchema.optional(),
     beats: beatsSchema,
   })
   .superRefine((scene, ctx) => {
     if (sceneSchemaVersion(scene) >= SCRIPT_SCHEMA_VERSION) {
       checkSceneActors(scene, ctx);
       checkSceneGuests(scene, ctx);
+      // v6.16 M1：幕在时间轴内且客串引用闭合
+      for (const issue of sceneActIssues(scene.acts ?? [], {
+        lastBeatAt: scene.beats[scene.beats.length - 1]?.at ?? 0,
+        guestIds: (scene.guests ?? []).map((guest) => guest.id),
+      })) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['acts', issue.index, issue.field],
+          message: issue.message,
+        });
+      }
       for (const issue of validateDirectorPlan(scene.director, {
         cast: scene.cast,
         showType: scene.showType,
@@ -222,28 +232,6 @@ export const sceneSchema = z
       message: `使用 v2 能力（${feature}）需要 schemaVersion: ${SCRIPT_SCHEMA_VERSION}`,
     });
   });
-
-/** v6.0 M5：actor 必须出现在 cast 中，避免舞台把 cue 派给不存在的角色 */
-function checkSceneActors(scene: Scene, ctx: z.RefinementCtx): void {
-  const cast = new Set(scene.cast ?? []);
-  scene.beats.forEach((beat, index) => {
-    for (const actor of collectCueActors(beat.cue)) {
-      if (cast.size === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['beats', index, 'cue', 'actor'],
-          message: `使用 actor（${actor}）需要先声明 cast`,
-        });
-      } else if (!cast.has(actor)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['beats', index, 'cue', 'actor'],
-          message: `actor ${actor} 不在 cast 中`,
-        });
-      }
-    }
-  });
-}
 
 /** v6.12：客串声明与 cast 引用一一对应，入场/退场时间合法 */
 function checkSceneGuests(scene: Scene, ctx: z.RefinementCtx): void {

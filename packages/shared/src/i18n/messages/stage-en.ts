@@ -54,6 +54,7 @@ export const enStage = {
       none: '—',
       guest: 'guest',
       failed: 'load failed',
+      act: 'Act',
       snapshot: {
         title: 'Snapshot replay',
         export: 'Export snapshot',

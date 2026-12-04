@@ -24,13 +24,16 @@ function ctx(): ScriptContext {
   };
 }
 
-function createSink(): { sink: CueSink; executed: CueLogEntry[] } {
+function createSink(): { sink: CueSink; executed: CueLogEntry[]; acts: string[] } {
   const executed: CueLogEntry[] = [];
+  const acts: string[] = [];
   return {
     executed,
+    acts,
     sink: {
       execute: (entry) => executed.push(entry),
       end: () => undefined,
+      act: (act) => acts.push(act.id),
     },
   };
 }
@@ -65,6 +68,35 @@ describe('v6.16 M0：导演轨道运行时', () => {
       'sound',
       'gesture',
     ]);
+  });
+
+  it('v6.16 M1：多幕按时间进入，幕先于同刻 cue', () => {
+    const { sink, executed, acts } = createSink();
+    const scene = sceneSchema.parse({
+      id: 'multi-act',
+      schemaVersion: 2,
+      acts: [
+        { id: 'act.opening', at: 0 },
+        { id: 'act.visit', at: 1000 },
+      ],
+      beats: [
+        { at: 0, cue: { kind: 'gesture', gesture: 'nod' } },
+        { at: 1000, cue: { kind: 'gesture', gesture: 'tilt' } },
+        { at: 2000, cue: { kind: 'gesture', gesture: 'nod' } },
+      ],
+    });
+    const director = new ScriptDirector({ scenes: [scene], sink });
+
+    expect(director.play('multi-act', ctx())).toBe(true);
+    expect(acts).toEqual(['act.opening']);
+    expect(executed.map((entry) => entry.beatAt)).toEqual([0]);
+
+    director.update(1000);
+    expect(acts).toEqual(['act.opening', 'act.visit']);
+    expect(executed.map((entry) => entry.beatAt)).toEqual([0, 1000]);
+
+    director.update(1000);
+    expect(executed.map((entry) => entry.beatAt)).toEqual([0, 1000, 2000]);
   });
 
   it('旧剧本没有导演轨道时时间轴不变', () => {
