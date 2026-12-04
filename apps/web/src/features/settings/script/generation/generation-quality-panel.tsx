@@ -102,6 +102,14 @@ export function GenerationQualityView(props: GenerationQualityViewProps) {
               failed: report.window.failed,
             })}
           </p>
+          <p className="text-xs text-muted-foreground" data-testid="generation-quality-staging">
+            {t('settings.script.generation.staging', {
+              avg: report.staging.avgScore,
+              low: report.staging.lowScore,
+              camera: report.staging.cameraSwitches,
+              acts: report.staging.actScenes,
+            })}
+          </p>
 
           <div>
             <p className="text-xs font-medium">{t('settings.script.generation.failures')}</p>
