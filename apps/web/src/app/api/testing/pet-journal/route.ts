@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createSettingsRepository } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
+import { sceneSchema } from '@wbfm/shared/schemas';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, readJsonBody } from '@/lib/server/validation';
 import { defineRoute } from '@/lib/server/with-api-handler';
@@ -19,6 +20,8 @@ const seedSchema = z.object({
   theme: z.string().trim().max(80).optional(),
   source: z.enum(['auto', 'manual']).optional(),
   at: z.number().int().positive().optional(),
+  /** v6.14 M2：可选完整剧本（五人构图等 E2E 场景），缺省克隆内置样例 */
+  scene: sceneSchema.optional(),
 });
 
 /**
@@ -30,7 +33,7 @@ const seedSchema = z.object({
 export const POST = defineRoute(async ({ request, services }) => {
   if (process.env.WBFM_MOCK_AI !== '1') throw ApiError.notFound('测试写入接口');
   const input = parseBody(seedSchema, await readJsonBody(request));
-  const base = SHOW_TEMPLATE_SAMPLES.find((scene) => scene.id === 'show.dialogue.sample');
+  const base = input.scene ?? SHOW_TEMPLATE_SAMPLES.find((scene) => scene.id === 'show.dialogue.sample');
   if (!base) throw ApiError.notFound('样例剧本');
   const settings = createSettingsRepository(services.db);
   const state = resolveJournal(settings.getJson<unknown>(PET_SCRIPT_JOURNAL_KEY, null));

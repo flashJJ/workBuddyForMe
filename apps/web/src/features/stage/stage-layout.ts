@@ -16,8 +16,9 @@ export const DEFAULT_SLOT_PLACEMENTS: Record<StageSlot, StageSlotPlacement> = {
   right: { x: 0.79, y: 0.66, scale: 0.92 },
   farRight: { x: 0.9, y: 0.68, scale: 0.86 },
   // v6.12：客串席靠两侧、略小，避免与常驻三席抢脸
-  guest1: { x: 0.07, y: 0.7, scale: 0.76 },
-  guest2: { x: 0.93, y: 0.7, scale: 0.76 },
+  // v6.16 真机：x 需配合盒宽留出边距，0.07/0.93 在宽屏下会把客串裁出画面
+  guest1: { x: 0.14, y: 0.7, scale: 0.7 },
+  guest2: { x: 0.86, y: 0.7, scale: 0.7 },
 };
 
 /** 角色盒基础高（占舞台高比例）；宽度由 aspect 比推出 */

@@ -1,4 +1,4 @@
-import type { SceneGuest, StageCastMember, StageSlot } from '@wbfm/shared/schemas';
+import { isVrmAvatarId, type SceneGuest, type StageCastMember, type StageSlot } from '@wbfm/shared/schemas';
 import { THEATER_CAST } from '../theater/episodes/cast';
 
 /**
@@ -32,6 +32,8 @@ export interface ScriptCast {
   defaultSlot: StageSlot;
   /** v6.12：客串排期（按 cast 中的 guest 引用顺序） */
   guests: ScriptCastGuest[];
+  /** v6.14 M3：客串不可渲染等问题（`guest:model:live2d-unsupported:<id>`） */
+  problems: string[];
 }
 
 export function actorRef(actor: string): string {
@@ -54,15 +56,24 @@ export function buildScriptCast(
   const members: StageCastMember[] = [];
   const slotByActor = new Map<string, StageSlot>();
   const guestSchedules: ScriptCastGuest[] = [];
+  const problems: string[] = [];
+  let guestIndex = 0;
 
   for (const refId of wanted) {
     if (refId.startsWith('guest:')) {
       const id = refId.slice('guest:'.length);
       const guest = guestById.get(id);
-      const index = guestSchedules.length;
-      if (!guest || index >= 2) continue;
-      const slot = guestSlot(index);
+      if (!guest?.model || guestIndex >= 2) continue;
+      const slot = guestSlot(guestIndex);
+      guestIndex += 1;
       used.add(slot);
+      slotByActor.set(`guest:${guest.id}`, slot);
+      slotByActor.set(`actor:guest:${guest.id}`, slot);
+      // v6.14 M3：Live2D 客串保留席位映射（台词画外音），但不渲染、不排期
+      if (!isVrmAvatarId(guest.model)) {
+        problems.push(`guest:model:live2d-unsupported:${guest.id}`);
+        continue;
+      }
       members.push({
         slot,
         kind: 'assistant',
@@ -70,9 +81,10 @@ export function buildScriptCast(
         displayName: guest.name ?? guest.id,
         avatarModelId: guest.model,
         expression: 'neutral',
+        ...(guest.voice?.speakerSid !== undefined
+          ? { voicePreference: { ttsModel: 'kokoro', speakerSid: guest.voice.speakerSid } }
+          : {}),
       });
-      slotByActor.set(`guest:${guest.id}`, slot);
-      slotByActor.set(`actor:guest:${guest.id}`, slot);
       guestSchedules.push({
         id: guest.id,
         slot,
@@ -105,7 +117,7 @@ export function buildScriptCast(
   members.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
   const defaultActor = wanted[0] ? (wanted[0].startsWith('guest:') ? wanted[0] : `actor:${wanted[0]}`) : null;
   const defaultSlot = (defaultActor && slotByActor.get(defaultActor)) || 'center';
-  return { members, slotByActor, defaultActor, defaultSlot, guests: guestSchedules };
+  return { members, slotByActor, defaultActor, defaultSlot, guests: guestSchedules, problems };
 }
 
 /** cue.actor → 槽位；缺省用主角，未知角色也回主角（旧入口，保留兼容） */
