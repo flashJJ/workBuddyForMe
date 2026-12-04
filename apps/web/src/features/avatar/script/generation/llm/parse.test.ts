@@ -177,6 +177,28 @@ describe('生成场景解析（P8.3）', () => {
     expect(rejected.issues.join('')).toContain('scene:unknown:scene.unknown');
   });
 
+  it('v6.16 M2：偏低分多幕降级为单幕', () => {
+    const lines = VALID.beats.filter((beat) => beat.cue.kind === 'line').slice(0, 2);
+    const others = VALID.beats.filter((beat) => beat.cue.kind !== 'line');
+    const beats = [...others, ...lines].sort((a, b) => a.at - b.at);
+    const result = parseGeneratedScene(
+      JSON.stringify({
+        ...VALID,
+        schemaVersion: 2,
+        cast: ['actor:xuetuan', 'guest:neighbor'],
+        guests: [{ id: 'neighbor', model: 'vrm:builtin:feibi', entranceAt: 0, exitAt: 80_000 }],
+        acts: [
+          { id: 'act.a', at: 0 },
+          { id: 'act.b', at: 40_000 },
+        ],
+        beats,
+      }),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.scene?.beats.length).toBeGreaterThan(0);
+    expect(result.scene?.acts).toBeUndefined();
+  });
+
   it('P8.6：wait 可用于场内战停顿', () => {
     expect(VALID.beats.some((beat) => beat.cue.kind === 'wait')).toBe(true);
     const parsed = parseGeneratedScene(JSON.stringify(VALID));

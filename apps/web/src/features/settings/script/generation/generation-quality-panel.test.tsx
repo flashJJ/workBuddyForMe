@@ -17,6 +17,7 @@ const REPORT: GenerationQualityReport = {
     motions: { total: 10, used: 2, unused: ['motion.a', 'motion.b'] },
   },
   degradedTop: [{ reason: 'prop:unknown:pack.none', count: 1, sample: 'gen.test' }],
+  staging: { scenes: 3, avgScore: 82.5, lowScore: 1, cameraSwitches: 7, actScenes: 2 },
 };
 
 describe('v6.15 M3：生成质量报告面板', () => {
@@ -33,6 +34,8 @@ describe('v6.15 M3：生成质量报告面板', () => {
 
     expect(screen.getByTestId('generation-quality-window').textContent).toContain('最近 4 次生成');
     expect(screen.getByTestId('generation-quality-window').textContent).toContain('失败 2');
+    expect(screen.getByTestId('generation-quality-staging').textContent).toContain('平均 82.5');
+    expect(screen.getByTestId('generation-quality-staging').textContent).toContain('低分 1');
 
     const failures = screen.getByTestId('generation-quality-failures').textContent ?? '';
     expect(failures).toContain('道具');

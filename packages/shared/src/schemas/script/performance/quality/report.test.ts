@@ -61,6 +61,13 @@ describe('v6.15 M3：生成质量报告', () => {
   it('失败原因按类别聚合，保留原文样本', () => {
     const report = summarizeGenerationQuality(BASE);
     expect(report.window).toEqual({ outcomes: 4, failed: 3, succeeded: 1 });
+    expect(report.staging).toEqual({
+      scenes: 1,
+      avgScore: 10,
+      lowScore: 1,
+      cameraSwitches: 0,
+      actScenes: 0,
+    });
     expect(report.failures).toEqual([
       { category: 'prop', count: 2, samples: ['未登记道具 pack.cup', '道具 pack.cup 在没有 show 的情况下 hold'] },
       { category: 'guest', count: 1, samples: ['客串 neighbor 入场晚于最后一条 beat'] },
