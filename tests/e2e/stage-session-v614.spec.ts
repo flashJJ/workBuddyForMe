@@ -135,7 +135,7 @@ test.describe.serial('v6.14 M2 五人构图与会话清理', () => {
     // 重播：会话先清空再开演，不残留上一轮道具/场景组
     await page.getByTestId('stage-script-replay').click();
     await expect(status).toContainText('第 1/4 句', { timeout: 15_000 });
-    // 重播后立刻暂停，避免时钟走到 12s 又把道具挂上
+    // 重播后立刻暂停，避免时钟走到 60s 的道具 cue 又把 prop 挂上
     await pauseStageScript(page);
     const replayKeys = ((await sessionOf(page))?.claims ?? []).map((claim) => claim.key);
     expect(replayKeys).not.toContain('prop:center');
