@@ -35,10 +35,12 @@ export { ScriptDirector, type CueLogEntry, type CueSink } from './script/directo
 export { SHOW_TEMPLATE_SAMPLES } from './script/scenes/templates';
 export { useGeneratedScripts, type GeneratedScriptsState } from './script/generation/client';
 export { useSceneContent } from './script/content/use-scene-content';
-export { usePropContent } from './vrm/props/use-prop-content';
+export { usePropContent, GUEST_MODELS } from './vrm/props/use-prop-content';
+export { getContentVersion } from './content-version';
 export { PROPS, PROP_PAIRS } from './vrm/props/prop-manifest';
 export type { PropRegistry } from './vrm/props/prop-manifest';
 export { sceneSetIdForBehavior, scenePlacements } from './vrm/props/scene/scene-sets';
+export { resolveSceneGuests } from './vrm/props/scene/guest-cards';
 export type { StagePropPlacement } from './vrm/props/prop-asset';
 export type { TriggerDecisionExtras } from './script/utility';
 export {
@@ -53,6 +55,14 @@ export { MotionContentMenu, type MotionContentSelection, type MotionContentKind 
 export { ScriptDebugPanel } from './script/devtools/script-debug-panel';
 export {
   SCRIPT_PRIMITIVES,
+  createScriptPrimitives,
   createScriptPrimitiveSets,
   type ScriptPrimitiveCatalog,
 } from './script/validation/registry';
+export {
+  frameConflicts,
+  recordFrameConflict,
+  resetFrameConflicts,
+  type FrameConflictEntry,
+} from './animation/frame/conflicts';
+export { installPetScriptDebug, registerPetSessionSnapshot } from './script/debug';

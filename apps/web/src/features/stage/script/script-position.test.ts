@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Scene } from '@wbfm/shared/schemas';
 import { buildScriptCast } from './script-cast';
-import { initialStagePositions, NEAR_STAND_GAP, resolveMovePosition } from './script-position';
+import { initialStagePositions, NEAR_STAND_GAP, resolveMovePosition, scriptLayoutPlacement } from './script-position';
 
 /** xuetuan=center(0.5)，rankaluli=left(0.21) */
 const cast = buildScriptCast(['xuetuan', 'rankaluli']);
@@ -100,5 +100,21 @@ describe('resolveMovePosition（M5 真机 R3 穿模修复）', () => {
       'center',
     );
     expect(Math.abs(next!.x - 0.5)).toBeGreaterThanOrEqual(NEAR_STAND_GAP - 0.001);
+  });
+});
+
+describe('scriptLayoutPlacement（v6.16 滚轮缩放合并）', () => {
+  const base = { x: 0.2, y: 0.66, scale: 0.92 };
+
+  it('走位取剧本，缩放取滚轮写入的 payload 槽位', () => {
+    expect(scriptLayoutPlacement(base, 1.4)).toEqual({ ...base, scale: 1.4 });
+  });
+
+  it('缺省缩放时直接复用剧本站位引用', () => {
+    expect(scriptLayoutPlacement(base, undefined)).toBe(base);
+  });
+
+  it('没有剧本站位时返回 null（走默认布局）', () => {
+    expect(scriptLayoutPlacement(undefined, 1.2)).toBeNull();
   });
 });

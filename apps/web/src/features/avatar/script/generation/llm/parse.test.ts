@@ -113,6 +113,92 @@ describe('生成场景解析（P8.3）', () => {
     expect(parseGeneratedScene(JSON.stringify(shortCooldown)).issues.join('')).toContain('cooldownMs');
   });
 
+  it('v6.16 M0：合法导演轨道保留；违反 camera-plan 整条拒绝', () => {
+    const withDirector = clone({
+      schemaVersion: 2,
+      cast: ['actor:xuetuan'],
+      director: {
+        tempo: 'normal',
+        camera: [
+          { at: 0, preset: 'wide' },
+          { at: 5000, preset: 'close', target: 'actor:xuetuan' },
+        ],
+        audio: [{ at: 2000, sound: 'bgm:theme-calm', volume: 0.2 }],
+      },
+    });
+    const parsed = parseGeneratedScene(JSON.stringify(withDirector));
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.scene?.director?.camera).toHaveLength(2);
+    expect(parsed.scene?.director?.audio?.[0]?.sound).toBe('bgm:theme-calm');
+
+    const tooFast = clone({
+      schemaVersion: 2,
+      director: {
+        camera: [
+          { at: 0, preset: 'wide' },
+          { at: 300, preset: 'medium' },
+        ],
+      },
+    });
+    const rejected = parseGeneratedScene(JSON.stringify(tooFast));
+    expect(rejected.scene).toBeNull();
+    expect(rejected.issues.join('')).toContain('min-dwell');
+
+    // beats 里仍然禁用 sound/camera，导演轨道是唯一入口
+    expect(
+      parseGeneratedScene(
+        JSON.stringify(withBeat({ cue: { kind: 'sound', sound: 'bgm:theme-calm' } })),
+      ).scene,
+    ).toBeNull();
+  });
+
+  it('v6.16 M1：多幕换景保留；未登记场景组整条拒绝', () => {
+    const withActs = {
+      ...VALID,
+      schemaVersion: 2,
+      acts: [
+        { id: 'act.opening', at: 0, scene: 'scene.desk-work' },
+        { id: 'act.visit', at: 40_000 },
+      ],
+    };
+    const parsed = parseGeneratedScene(JSON.stringify(withActs));
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.scene?.acts).toHaveLength(2);
+
+    const unknownScene = {
+      ...withActs,
+      acts: [
+        { id: 'act.a', at: 0, scene: 'scene.unknown' },
+        { id: 'act.b', at: 40_000 },
+      ],
+    };
+    const rejected = parseGeneratedScene(JSON.stringify(unknownScene));
+    expect(rejected.scene).toBeNull();
+    expect(rejected.issues.join('')).toContain('scene:unknown:scene.unknown');
+  });
+
+  it('v6.16 M2：偏低分多幕降级为单幕', () => {
+    const lines = VALID.beats.filter((beat) => beat.cue.kind === 'line').slice(0, 2);
+    const others = VALID.beats.filter((beat) => beat.cue.kind !== 'line');
+    const beats = [...others, ...lines].sort((a, b) => a.at - b.at);
+    const result = parseGeneratedScene(
+      JSON.stringify({
+        ...VALID,
+        schemaVersion: 2,
+        cast: ['actor:xuetuan', 'guest:neighbor'],
+        guests: [{ id: 'neighbor', model: 'vrm:builtin:feibi', entranceAt: 0, exitAt: 80_000 }],
+        acts: [
+          { id: 'act.a', at: 0 },
+          { id: 'act.b', at: 40_000 },
+        ],
+        beats,
+      }),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.scene?.beats.length).toBeGreaterThan(0);
+    expect(result.scene?.acts).toBeUndefined();
+  });
+
   it('P8.6：wait 可用于场内战停顿', () => {
     expect(VALID.beats.some((beat) => beat.cue.kind === 'wait')).toBe(true);
     const parsed = parseGeneratedScene(JSON.stringify(VALID));
@@ -150,6 +236,32 @@ describe('生成场景解析（P8.3）', () => {
 
     const bad = JSON.stringify({ story: { title: '' }, scene: VALID });
     expect(parseGeneratedScene(bad).scene).toBeNull();
+  });
+
+  it('v6.13 M2：未登记 actor / 未声明客串 / 未登记模型整条拒绝', () => {
+    const ghostActor = parseGeneratedScene(
+      JSON.stringify(clone({ schemaVersion: 2, cast: ['actor:ghost'] })),
+    );
+    expect(ghostActor.scene).toBeNull();
+    expect(ghostActor.issues.join('')).toContain('actor:unknown');
+
+    const undeclaredGuest = parseGeneratedScene(
+      JSON.stringify(clone({ schemaVersion: 2, cast: ['guest:neighbor'] })),
+    );
+    expect(undeclaredGuest.scene).toBeNull();
+    expect(undeclaredGuest.issues.join('')).toContain('未声明的客串');
+
+    const unknownModel = parseGeneratedScene(
+      JSON.stringify(
+        clone({
+          schemaVersion: 2,
+          cast: ['guest:neighbor'],
+          guests: [{ id: 'neighbor', model: 'vrm:builtin:ghost' }],
+        }),
+      ),
+    );
+    expect(unknownModel.scene).toBeNull();
+    expect(unknownModel.issues.join('')).toContain('guest:model:unknown');
   });
 
   it('阶段 3：弱偏好非法时只丢弃提示，不影响场次校验', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BehaviorRunner } from '../../behavior';
 import type { BoneMask } from '../../contracts';
+import { frameConflicts, resetFrameConflicts } from '../../frame/conflicts';
 import type { RegionClaim } from '../../frame/ledger';
 import { FrameLedger, regionsForMask } from '../../frame/ledger';
 import { collectBehaviorClaims } from '../../frame/behavior-claims';
@@ -66,6 +67,25 @@ describe('FrameLedger（帧区域台账）', () => {
     const snap = ledger.finish(1);
     expect(snap.frame).toBe(2);
     expect(snap.regions.find((entry) => entry.region === 'leftArm')!.winner).toBeNull();
+  });
+
+  it('v6.13 M4：冲突汇总按区域+写者组聚合，供面板读取', () => {
+    resetFrameConflicts();
+    const ledger = new FrameLedger(false);
+    for (let frame = 0; frame < 2; frame += 1) {
+      ledger.begin();
+      ledger.claim(claim('idle:relax', 'leftArm', 10));
+      ledger.claim(claim('behavior:hug', 'leftArm', 10));
+      ledger.finish(frame);
+    }
+    expect(frameConflicts()).toEqual([
+      {
+        region: 'leftArm',
+        owners: ['idle:relax', 'behavior:hug'],
+        at: expect.any(Number),
+        count: 2,
+      },
+    ]);
   });
 });
 
