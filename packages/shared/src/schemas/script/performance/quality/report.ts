@@ -8,6 +8,7 @@
 import type { Cue } from '../../cues';
 import type { Scene } from '../../scene';
 import { validatePerformanceRefs, type PerformanceRefCatalog } from '../registry/validate';
+import { STAGING_SCORE_LIMITS, scoreShowStaging } from './staging';
 
 export const GENERATION_FAILURE_CATEGORIES = [
   'actor',
@@ -54,6 +55,15 @@ export interface GenerationQualityReport {
   failures: GenerationFailureBucket[];
   coverage: { poses: PrimitiveCoverage; behaviors: PrimitiveCoverage; motions: PrimitiveCoverage };
   degradedTop: DegradeTopEntry[];
+  /** v6.16 M2：队列编排评分（导演轨道/多幕/客串利用率） */
+  staging: {
+    scenes: number;
+    avgScore: number;
+    /** 低于单幕降级阈值的场景数 */
+    lowScore: number;
+    cameraSwitches: number;
+    actScenes: number;
+  };
 }
 
 export interface GenerationPrimitiveCatalog {
@@ -168,6 +178,12 @@ export function summarizeGenerationQuality(
     .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason))
     .slice(0, Math.max(0, input.top ?? 5));
 
+  const scores = input.scenes.map((scene) => scoreShowStaging(scene));
+  const avgScore =
+    scores.length === 0
+      ? 0
+      : Math.round((scores.reduce((sum, item) => sum + item.score, 0) / scores.length) * 10) / 10;
+
   return {
     window: {
       outcomes: input.outcomes.length,
@@ -181,5 +197,12 @@ export function summarizeGenerationQuality(
       motions: coverageOf(input.primitives.motions, motions),
     },
     degradedTop,
+    staging: {
+      scenes: scores.length,
+      avgScore,
+      lowScore: scores.filter((item) => item.score < STAGING_SCORE_LIMITS.singleActBelow).length,
+      cameraSwitches: scores.reduce((sum, item) => sum + item.cameraSwitches, 0),
+      actScenes: input.scenes.filter((scene) => (scene.acts?.length ?? 0) > 0).length,
+    },
   };
 }

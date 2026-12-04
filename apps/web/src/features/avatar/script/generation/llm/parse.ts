@@ -1,9 +1,12 @@
 import {
   PET_SCRIPT_GENERATED_PREFIX,
   PET_SCRIPT_GENERATION_LIMITS,
+  STAGING_SCORE_LIMITS,
   disallowedCueKinds,
   petScriptStoryMetaSchema,
   sceneSchema,
+  scoreShowStaging,
+  stripSceneActs,
   validatePerformanceRefs,
   type PetScriptStoryMeta,
   type Scene,
@@ -226,9 +229,18 @@ export function parseGeneratedScene(
   if (refProblems.length > 0) {
     return { scene: null, story: null, issues: refProblems.map((item) => `${item.id}: ${item.reason}`) };
   }
+  // v6.16 M2：编排评分——过低整条拒绝，偏低且多幕时降级为单幕
+  const staging = scoreShowStaging(validated.scene);
+  if (staging.score < STAGING_SCORE_LIMITS.rejectBelow) {
+    return { scene: null, story: null, issues: staging.issues.map((item) => `staging:${item}`) };
+  }
+  const finalScene =
+    staging.score < STAGING_SCORE_LIMITS.singleActBelow && validated.scene.acts
+      ? stripSceneActs(validated.scene)
+      : validated.scene;
   return {
-    scene: validated.scene,
-    story: story ?? deriveStoryMeta(validated.scene),
+    scene: finalScene,
+    story: story ?? deriveStoryMeta(finalScene),
     issues: [],
   };
 }
