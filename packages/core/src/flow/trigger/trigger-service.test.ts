@@ -209,11 +209,13 @@ describe('v4.25 触发执行服务', () => {
     expect(
       service.authenticateWebhook(trigger.id, null, { rawBody, timestamp, signature }),
     ).toMatchObject({ ok: true });
+    // 签名首位可能本来就是 0；直接 replace 会得到原值，导致偶发通过。
+    const tampered = `${signature[0] === '0' ? '1' : '0'}${signature.slice(1)}`;
     expect(
       service.authenticateWebhook(trigger.id, null, {
         rawBody,
         timestamp,
-        signature: signature.replace(/^./, '0'),
+        signature: tampered,
       }),
     ).toMatchObject({ ok: false, reason: 'unauthorized' });
     const oldTimestamp = '1000000000';
