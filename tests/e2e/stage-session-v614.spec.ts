@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+﻿import { expect, test, type Page } from '@playwright/test';
 import { resetE2eData } from './reset';
-import { waitForHydrated } from './utils';
+import { pauseStageScript, waitForHydrated } from './utils';
 
 /**
  * v6.14 M2：五人构图与会话清理 E2E（发布硬验收的自动化部分）。
@@ -107,6 +107,10 @@ test.describe.serial('v6.14 M2 五人构图与会话清理', () => {
     // 等到第 2 句（8s），确保场景组/骨相/缩放都已提交
     await expect(status).toContainText('第 2/4 句', { timeout: 30_000 });
 
+    // 暂停：收场（~32s）会走 session.end 清空 claims，而 24s 还会把缩放收回 1；
+    // CI 软件渲染下断言耗时不可控，先把时钟停在第 8s，claims 才稳定在断言窗口内
+    await pauseStageScript(page);
+
     await page.getByTestId('stage-session-panel').locator('summary').click();
     await expect(page.getByTestId('stage-session-panel')).toContainText('邻居');
     await expect(page.getByTestId('stage-session-panel')).toContainText('快递员');
@@ -121,6 +125,8 @@ test.describe.serial('v6.14 M2 五人构图与会话清理', () => {
     // 重播：会话先清空再开演，不残留上一轮道具/场景组
     await page.getByTestId('stage-script-replay').click();
     await expect(status).toContainText('第 1/4 句', { timeout: 15_000 });
+    // 重播后立刻暂停，避免时钟走到 12s 又把道具挂上
+    await pauseStageScript(page);
     const replayKeys = ((await sessionOf(page))?.claims ?? []).map((claim) => claim.key);
     expect(replayKeys).not.toContain('prop:center');
   });
@@ -131,6 +137,7 @@ test.describe.serial('v6.14 M2 五人构图与会话清理', () => {
     await expect(page.getByTestId('stage-script-status')).toContainText('第 3/4 句', {
       timeout: 180_000,
     });
+    await pauseStageScript(page);
 
     const before = await sessionOf(page);
     expect((before?.claims ?? []).length).toBeGreaterThan(0);
