@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForHydrated } from './utils';
+import { pauseStageScript, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -52,8 +52,7 @@ test.describe.serial('v6.0 M5 舞台脚本模式', () => {
 
     // 暂停：进度不再推进，按钮切到「继续」
     const toggle = page.getByTestId('stage-script-toggle');
-    await toggle.click();
-    await expect(toggle).toHaveText('继续');
+    await pauseStageScript(page);
     await page.waitForTimeout(1_500);
     await expect(status).toContainText(`第 1/${TOTAL} 句`);
     await toggle.click();
@@ -61,12 +60,16 @@ test.describe.serial('v6.0 M5 舞台脚本模式', () => {
 
     // 继续后等到第二句，再重播验证进度回到第一句
     await expect(status).toContainText(`第 2/${TOTAL} 句`, { timeout: 30_000 });
-    await page.getByTestId('stage-script-replay').click();
-    await expect(status).toContainText(`第 1/${TOTAL} 句`, { timeout: 15_000 });
+    // 重播前先暂停：逐句渲染会让工具栏重挂载，CI 软件渲染下点击偶发被吞；
+    // 用 toPass 重试「点击 + 进度回到第一句」，避免一次丢点击就整条用例失败
+    await pauseStageScript(page);
+    await expect(async () => {
+      await page.getByTestId('stage-script-replay').click();
+      await expect(status).toContainText(`第 1/${TOTAL} 句`, { timeout: 5_000 });
+    }).toPass({ timeout: 60_000 });
 
     // 退出前先暂停，避免逐句渲染导致按钮重挂载时吞掉点击
-    await toggle.click();
-    await expect(toggle).toHaveText('继续');
+    await pauseStageScript(page);
     await page.getByRole('button', { name: '退出剧场' }).click();
     // dev 下首屏 API 仍可能排队，给足路由提交时间（CI 产线构建通常 <2s）
     await expect(page).toHaveURL(/\/chat$/, { timeout: 120_000 });

@@ -62,6 +62,21 @@ export async function revealSettingsSection(
 }
 
 /**
+ * 舞台剧本模式：暂停并把时钟钉住（等定位断言时演出状态不再推进）。
+ *
+ * 逐句渲染会重挂载工具栏，CI 软件渲染下点击偶发被吞；这里用 toPass 重试
+ * 「点击暂停 + 按钮变继续」，已暂停时直接通过。收场会清空会话 claims，
+ * 断言剧会话状态前先调用本函数，避免断言窗口被时钟走完。
+ */
+export async function pauseStageScript(page: Page): Promise<void> {
+  const toggle = page.getByTestId('stage-script-toggle');
+  await expect(async () => {
+    if ((await toggle.textContent())?.trim() === '暂停') await toggle.click();
+    await expect(toggle).toHaveText('继续', { timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
+/**
  * 按可访问名选择选项（等价于旧的 `selectOption({ label })`）。
  *
  * 取 `.first()` 对齐原生 select 语义：不同供应商可能注册同名模型
