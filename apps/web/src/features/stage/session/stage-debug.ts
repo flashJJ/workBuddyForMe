@@ -17,9 +17,14 @@ export interface StageDebugApi {
 
 type DebugWindow = Window & { __stageDebug?: StageDebugApi };
 
-/** 非生产环境挂载；返回卸载函数（生产/SSR 返回 null） */
+/**
+ * 非生产环境挂载；CI E2E 走生产构建，可在页面初始化时显式设置
+ * `window.__WBFM_E2E__ = true` 做只读快照 opt-in；返回卸载函数。
+ */
 export function installStageDebug(): (() => void) | null {
-  if (typeof window === 'undefined' || process.env.NODE_ENV === 'production') return null;
+  if (typeof window === 'undefined') return null;
+  const e2eOptIn = (window as Window & { __WBFM_E2E__?: boolean }).__WBFM_E2E__ === true;
+  if (process.env.NODE_ENV === 'production' && !e2eOptIn) return null;
   const target = window as DebugWindow;
   const previous = target.__stageDebug;
   const api: StageDebugApi = {

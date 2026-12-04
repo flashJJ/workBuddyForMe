@@ -62,6 +62,11 @@ type SessionSnapshot = {
 };
 
 async function openQuintet(page: Page): Promise<void> {
+  // CI 的 E2E 跑生产构建（next start），__stageDebug 默认不挂载；
+  // 这里在页面初始化前显式 opt-in，仅用于读取只读会话快照。
+  await page.addInitScript(() => {
+    (window as unknown as { __WBFM_E2E__?: boolean }).__WBFM_E2E__ = true;
+  });
   await page.goto(`/stage?stage=script&scene=${encodeURIComponent(SCENE_ID)}`);
   await waitForHydrated(page);
   await expect(page.getByTestId('stage-root')).toHaveAttribute('data-mode', 'script');
