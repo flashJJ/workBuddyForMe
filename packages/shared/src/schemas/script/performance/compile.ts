@@ -9,6 +9,7 @@
 
 import { evaluateCondition, type ConditionContext } from '../conditions';
 import type { Cue } from '../cues';
+import { directorCues } from '../scene/director';
 import { sceneSchemaVersion, type Scene } from '../scene';
 import { degradeCue, type PerformanceBackend } from './degrade';
 import { resolveSceneLighting } from './stage/lighting';
@@ -163,6 +164,11 @@ export function compilePerformanceScore(
     }
   };
 
-  for (const beat of scene.beats) appendCue(beat.at, beat.cue);
+  // v6.16 M0：导演轨道与 beats 合并为同一条时间轴（同 at 时 beats 优先）
+  const entries = [
+    ...scene.beats.map((beat) => ({ at: beat.at, cue: beat.cue, order: 0 })),
+    ...directorCues(scene.director).map((item) => ({ at: item.at, cue: item.cue, order: 1 })),
+  ].sort((a, b) => a.at - b.at || a.order - b.order);
+  for (const item of entries) appendCue(item.at, item.cue);
   return score;
 }

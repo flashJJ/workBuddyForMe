@@ -110,7 +110,7 @@ export class ScriptDirector {
     if (this.inCooldown(scene)) return false;
     if (this.isRepeatBlocked(scene)) return false;
 
-    const timeline = flattenTimeline(scene.beats, ctx);
+    const timeline = flattenTimeline(scene.beats, ctx, scene.director);
     const ownTracks = exclusiveTracks(timeline);
     const conflicts = this.active.filter((play) =>
       intersects(exclusiveTracks(play.timeline), ownTracks),

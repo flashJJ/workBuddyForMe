@@ -12,6 +12,10 @@ import { conditionSchema } from './conditions';
 import { showTypeSchema, stagePresetSchema } from './show';
 import { BEAT_MAX_MS, idSchema } from './scene/limits';
 import { guestSchema, SCENE_MAX_GUESTS, type SceneGuest } from './scene/guests';
+import {
+  sceneDirectorSchema,
+  validateDirectorPlan,
+} from './scene/director';
 
 /** 轨道：body / world 独占，其余可并行（09 文档 §2）；camera 为 v6.0 新增 */
 export const SCRIPT_TRACKS = ['body', 'face', 'look', 'voice', 'ui', 'world', 'camera'] as const;
@@ -119,6 +123,7 @@ export {
   type GuestVoicePreference,
   type SceneGuest,
 } from './scene/guests';
+export * from './scene/director';
 
 /** v6.0：单场最多角色数（三席 + 预留客串） */
 export const SCENE_MAX_CAST = 8;
@@ -153,12 +158,14 @@ function sceneRequiresV2(scene: {
   cast?: unknown;
   stage?: unknown;
   guests?: unknown;
+  director?: unknown;
   beats: Scene['beats'];
 }): string | null {
   if (scene.showType !== undefined) return 'showType';
   if (scene.cast !== undefined) return 'cast';
   if (scene.stage !== undefined) return 'stage';
   if (scene.guests !== undefined) return 'guests';
+  if (scene.director !== undefined) return 'director';
   for (const beat of scene.beats) {
     if (cueRequiresV2(beat.cue)) return beat.cue.kind;
   }
@@ -187,12 +194,24 @@ export const sceneSchema = z
     guests: z.array(guestSchema).max(SCENE_MAX_GUESTS).optional(),
     /** v6.0：舞台站位 / 背景 / 灯光 */
     stage: stagePresetSchema.optional(),
+    /** v6.16 M0：导演轨道（镜头/缩放/音乐/节奏） */
+    director: sceneDirectorSchema.optional(),
     beats: beatsSchema,
   })
   .superRefine((scene, ctx) => {
     if (sceneSchemaVersion(scene) >= SCRIPT_SCHEMA_VERSION) {
       checkSceneActors(scene, ctx);
       checkSceneGuests(scene, ctx);
+      for (const issue of validateDirectorPlan(scene.director, {
+        cast: scene.cast,
+        showType: scene.showType,
+      })) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['director', issue.track, issue.index],
+          message: issue.reason,
+        });
+      }
       return;
     }
     const feature = sceneRequiresV2(scene);

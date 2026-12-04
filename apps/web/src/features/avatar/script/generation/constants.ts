@@ -51,3 +51,21 @@ export const GENERATED_BLOCKED_CUES = new Set([
 
 /** 生成场景仍只允许 v1 道具动作；v2 交互动作在 M4 按 ShowType 再放开 */
 export const GENERATED_PROP_ACTIONS = new Set(['attach', 'detach', 'show', 'hide']);
+
+/**
+ * v6.16 M0：导演轨道可用的内置 BGM 曲目。
+ * M3 起由注册表/曲目目录派生，这里先与 stage/script/script-bgm 保持一致。
+ */
+export const GENERATED_DIRECTOR_SOUNDS = [
+  'bgm:theme-warm',
+  'bgm:theme-warm-romance',
+  'bgm:theme-calm',
+  'bgm:theme-focus',
+  'bgm:theme-playful',
+  'bgm:theme-playful-burst',
+  'bgm:theme-tense',
+  'bgm:theme-melancholy',
+  'bgm:theme-song-1',
+  'bgm:theme-song-2',
+  'bgm:theme-song-3',
+] as const;
