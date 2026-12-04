@@ -204,7 +204,10 @@ export function useStageScript(args: {
     });
     const loop = (now: number) => {
       if (disposed) return;
-      const dt = playingRef.current ? now - last : 0;
+      // v6.16 真机：模型就绪后首帧可能因着色器编译等长任务滞后数秒，
+      // dt 不设上限会让剧本时钟一次性快进（跳幕、跳台词）；这里按 1s 截断，
+      // 低帧率下仍接近实时，单次长卡顿最多补 1s 而不会跳过整幕。
+      const dt = playingRef.current ? Math.min(now - last, 1000) : 0;
       last = now;
       scriptDirector.update(dt);
       // v6.12：客串排期只在 active 翻转时写入，避免每帧 setState

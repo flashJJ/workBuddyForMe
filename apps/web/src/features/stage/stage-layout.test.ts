@@ -120,7 +120,10 @@ describe('v1.9 舞台布局纯函数', () => {
       durationMs: 600,
     });
     expect(hidden.filter).toContain('opacity(0.000)');
-    expect(hidden.heightVh).toBeCloseTo(ACTOR_BASE_HEIGHT_RATIO * 100 * 0.76 * 0.82, 5);
+    expect(hidden.heightVh).toBeCloseTo(
+      ACTOR_BASE_HEIGHT_RATIO * 100 * DEFAULT_SLOT_PLACEMENTS.guest1.scale * 0.82,
+      5,
+    );
 
     const active = computeActorLayout('guest1', payload(), null, null, { scale: 1, opacity: 1 });
     expect(active.filter).not.toContain('opacity(');
