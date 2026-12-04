@@ -264,7 +264,7 @@ export class ScriptDirector {
         this.pending.shift();
         continue;
       }
-      const timeline = flattenTimeline(scene.beats, next.ctx);
+      const timeline = flattenTimeline(scene.beats, next.ctx, scene.director);
       const ownTracks = exclusiveTracks(timeline);
       const blocked = this.active.some((play) =>
         intersects(exclusiveTracks(play.timeline), ownTracks),
