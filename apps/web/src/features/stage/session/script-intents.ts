@@ -9,7 +9,7 @@ import {
 import { PROPS, scenePlacements } from '@/features/avatar';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { resolveScriptMotion } from '../script/script-motion';
-import { actorSlot, actorSlotStrict, type ScriptCast } from '../script/script-cast';
+import { actorSlotStrict, type ScriptCast } from '../script/script-cast';
 import type { StageScaleCueOptions } from '../script/cues/use-stage-scale-cues';
 
 /**
@@ -114,16 +114,26 @@ export function cueToIntents(
   }
 
   if (cue.kind === 'prop') {
-    const slot = actorSlot(cast, cue.actor);
+    const slot = actorSlotStrict(cast, cue.actor);
+    if (!slot) {
+      return [{ ...base, channel: 'prop', degraded: { reason: actorReason(cue.actor) } }];
+    }
     if (!PROPS[cue.prop]) {
       return [{ ...base, channel: 'prop', degraded: { reason: `prop:${cue.prop}` } }];
+    }
+    // give 的接收者是角色引用：未登记则降级，不静默落到默认席位
+    if (cue.action === 'give' && cue.target && !actorSlotStrict(cast, cue.target)) {
+      return [{ ...base, channel: 'prop', degraded: { reason: actorReason(cue.target) } }];
     }
     const payload: PropIntentPayload = { slot, cue, cast, label: `${cue.action}:${cue.prop}` };
     return [{ ...base, channel: 'prop', key: `prop:${slot}`, payload }];
   }
 
   if (cue.kind === 'scale') {
-    const slot = actorSlot(cast, cue.actor);
+    const slot = actorSlotStrict(cast, cue.actor);
+    if (!slot) {
+      return [{ ...base, channel: 'scale', degraded: { reason: actorReason(cue.actor) } }];
+    }
     const options: StageScaleCueOptions = {
       durationMs: cue.durationMs,
       ease: cue.ease,

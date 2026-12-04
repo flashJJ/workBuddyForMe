@@ -63,4 +63,31 @@ describe('v6.13 M2：cue → 意图 fail-closed', () => {
     );
     expect(missing?.degraded?.reason).toBe('guest:ghost');
   });
+
+  it('B-104：道具/缩放的未知 actor 进降级，不静默顶替默认席位', () => {
+    const [scale] = cueToIntents(
+      { kind: 'scale', to: 1.2, actor: 'actor:ghost' } as Cue,
+      cast,
+      0,
+    );
+    expect(scale?.degraded?.reason).toBe('actor:actor:ghost');
+    expect(scale?.payload).toBeUndefined();
+
+    const [prop] = cueToIntents(
+      { kind: 'prop', prop: 'teacup', action: 'hold', actor: 'actor:ghost' } as Cue,
+      cast,
+      0,
+    );
+    expect(prop?.degraded?.reason).toBe('actor:actor:ghost');
+    expect(prop?.payload).toBeUndefined();
+
+    // give 的接收者未知同样降级，不落到默认席位
+    const [give] = cueToIntents(
+      { kind: 'prop', prop: 'teacup', action: 'give', actor: 'actor:xuetuan', target: 'actor:ghost' } as Cue,
+      cast,
+      0,
+    );
+    expect(give?.degraded?.reason).toBe('actor:actor:ghost');
+    expect(give?.payload).toBeUndefined();
+  });
 });

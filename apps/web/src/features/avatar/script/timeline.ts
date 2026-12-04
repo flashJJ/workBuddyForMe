@@ -87,10 +87,11 @@ export function flattenTimeline(
     }
   };
   for (const beat of beats) append(beat.at, beat.cue);
+  // 同 at 时 beats 整组先于导演轨道（组内保持各自声明顺序；sort 稳定）
   const withDirector = [
-    ...out.map((item, order) => ({ item, order: order * 2 })),
-    ...directorCues(director).map((item, order) => ({ item, order: order * 2 + 1 })),
-  ].sort((a, b) => a.item.at - b.item.at || a.order - b.order);
+    ...out.map((item) => ({ item, group: 0 })),
+    ...directorCues(director).map((item) => ({ item, group: 1 })),
+  ].sort((a, b) => a.item.at - b.item.at || a.group - b.group);
   return withDirector.map((entry) => entry.item);
 }
 
