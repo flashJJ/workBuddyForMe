@@ -29,6 +29,22 @@ export function directorMinDwellMs(tempo: DirectorTempo = 'normal'): number {
   return tempo === 'calm' ? CAMERA_MIN_DWELL_MS * 2 : CAMERA_MIN_DWELL_MS;
 }
 
+/** 导演缩放/时长的 schema 边界 */
+export const DIRECTOR_SCALE_LIMITS = {
+  min: 0.6,
+  max: 1.8,
+  minDurationMs: 0,
+  maxDurationMs: 5000,
+} as const;
+
+/** 生成提示词推荐的缩放/时长区间（比 schema 更保守） */
+export const DIRECTOR_PROMPT_SCALE = {
+  min: 0.8,
+  max: 1.4,
+  minDurationMs: 600,
+  maxDurationMs: 2000,
+} as const;
+
 const atSchema = z.number().int().min(0).max(BEAT_MAX_MS);
 
 const directorCameraStepSchema = z.object({
@@ -42,8 +58,13 @@ export type DirectorCameraStep = z.infer<typeof directorCameraStepSchema>;
 const directorScaleStepSchema = z.object({
   at: atSchema,
   actor: z.string().trim().min(1).max(80),
-  to: z.number().min(0.6).max(1.8),
-  durationMs: z.number().int().min(0).max(5000).optional(),
+  to: z.number().min(DIRECTOR_SCALE_LIMITS.min).max(DIRECTOR_SCALE_LIMITS.max),
+  durationMs: z
+    .number()
+    .int()
+    .min(DIRECTOR_SCALE_LIMITS.minDurationMs)
+    .max(DIRECTOR_SCALE_LIMITS.maxDurationMs)
+    .optional(),
 });
 export type DirectorScaleStep = z.infer<typeof directorScaleStepSchema>;
 
@@ -165,7 +186,7 @@ export function validateDirectorPlan(
     if (cast.size > 0 && !castHas(cast, step.actor)) {
       issues.push({ track: 'scale', index, reason: `actor:unknown:${step.actor}` });
     }
-    if (step.to < 0.6 || step.to > 1.8) {
+    if (step.to < DIRECTOR_SCALE_LIMITS.min || step.to > DIRECTOR_SCALE_LIMITS.max) {
       issues.push({ track: 'scale', index, reason: `to:out-of-range:${step.to}` });
     }
   });

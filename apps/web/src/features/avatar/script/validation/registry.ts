@@ -11,8 +11,12 @@
  */
 import { BUILTIN_VRM_MODELS } from '@wbfm/shared/constants';
 import {
+  CAMERA_PRESETS,
+  DIRECTOR_PROMPT_SCALE,
+  DIRECTOR_TEMPOS,
   EXPRESSION_TAGS,
   PET_LINE_POOLS,
+  SCRIPT_BGM_IDS,
   SCRIPT_GESTURES,
   SCRIPT_LOOK_TARGETS,
 } from '@wbfm/shared/schemas';
@@ -56,6 +60,13 @@ export interface ScriptPrimitiveCatalog {
   guests: readonly ScriptGuestPrimitive[];
   /** v6.13 M3：客串可用形象（内置 VRM + 内置 Live2D） */
   guestModels: readonly string[];
+  /** v6.16 M3：导演轨道目录（camera-plan/曲目/缩放区间由注册表派生） */
+  director: {
+    cameraPresets: readonly string[];
+    tempos: readonly string[];
+    bgmTracks: readonly string[];
+    scale: { min: number; max: number; minDurationMs: number; maxDurationMs: number };
+  };
 }
 
 /** v6.13 M3：客串可用形象单一来源（生成提示词与引用校验共用） */
@@ -84,6 +95,12 @@ export function createScriptPrimitives(
       return card ? [{ id, model: card.model, ...(card.name ? { name: card.name } : {}) }] : [];
     }),
     guestModels: guestModelIds(),
+    director: {
+      cameraPresets: [...CAMERA_PRESETS],
+      tempos: [...DIRECTOR_TEMPOS],
+      bgmTracks: [...SCRIPT_BGM_IDS],
+      scale: { ...DIRECTOR_PROMPT_SCALE },
+    },
   };
 }
 
