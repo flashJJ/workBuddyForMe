@@ -2,6 +2,7 @@
 export * from './script-cast';
 export * from './script-motion';
 export * from './script-prop';
+export * from './script-position';
 export * from './script-bgm';
 export * from './use-stage-script';
 export * from './use-stage-script-source';

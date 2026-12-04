@@ -18,7 +18,7 @@ import { stageLevel } from './panels/stage-level';
 import { useExitStage } from './panels/use-exit-stage';
 import { useStageKeyboard } from './panels/use-stage-keyboard';
 import { resolveActiveLine } from './panels/stage-dialog-state';
-import { ScriptStageLayer, useStageScript, useStageScriptSource } from './script';
+import { ScriptStageLayer, scriptLayoutPlacement, useStageScript, useStageScriptSource } from './script';
 import { useStageRun } from './use-stage-run';
 import { useMeetingStage } from './use-meeting-stage';
 import { useStageSpeech } from './voice/use-stage-speech';
@@ -109,7 +109,7 @@ export function StageRoot() {
       mode === 'meeting'
         ? meetingPosition(castIndex, Math.max(c.cast.length, 2))
         : mode === 'script'
-          ? (script.positions[slot] ?? null)
+          ? scriptLayoutPlacement(script.positions[slot], c.payload.slots[slot]?.scale)
           : null;
     return {
       member,
