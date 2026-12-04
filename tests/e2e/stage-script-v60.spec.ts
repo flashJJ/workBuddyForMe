@@ -53,19 +53,30 @@ test.describe.serial('v6.0 M5 舞台脚本模式', () => {
     // 暂停：进度不再推进，按钮切到「继续」
     const toggle = page.getByTestId('stage-script-toggle');
     await pauseStageScript(page);
+    // CI 上从「第 1 句」走到点中暂停可能已过十几秒，这里不绑定具体第几句，
+    // 只断言「暂停后文本不再变化」（第 1 句已在上方断言过）
+    const frozen = await status.textContent();
     await page.waitForTimeout(1_500);
-    await expect(status).toContainText(`第 1/${TOTAL} 句`);
+    expect(await status.textContent()).toBe(frozen);
     await toggle.click();
     await expect(toggle).toHaveText('暂停');
 
-    // 继续后等到第二句，再重播验证进度回到第一句
-    await expect(status).toContainText(`第 2/${TOTAL} 句`, { timeout: 30_000 });
-    // 重播前先暂停：逐句渲染会让工具栏重挂载，CI 软件渲染下点击偶发被吞；
+    // 继续后进度至少推进一句（不绑定第几句，避免卡顿错过某句的展示窗口）
+    const indexOf = (text: string | null): number => Number(/第 (\d+)\/\d+ 句/.exec(text ?? '')?.[1] ?? 0);
+    const frozenIndex = indexOf(frozen);
+    expect(frozenIndex).toBeGreaterThan(0);
+    await expect
+      .poll(async () => indexOf(await status.textContent()), { timeout: 60_000 })
+      .toBeGreaterThan(frozenIndex);
+
+    // 重播：进度回到第一句。逐句渲染会让工具栏重挂载，CI 下点击偶发被吞，
     // 用 toPass 重试「点击 + 进度回到第一句」，避免一次丢点击就整条用例失败
     await pauseStageScript(page);
     await expect(async () => {
       await page.getByTestId('stage-script-replay').click();
-      await expect(status).toContainText(`第 1/${TOTAL} 句`, { timeout: 5_000 });
+      await expect
+        .poll(async () => indexOf(await status.textContent()), { timeout: 5_000 })
+        .toBe(1);
     }).toPass({ timeout: 60_000 });
 
     // 退出前先暂停，避免逐句渲染导致按钮重挂载时吞掉点击
