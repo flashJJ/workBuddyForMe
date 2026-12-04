@@ -1,0 +1,56 @@
+# v6.16 任务清单
+
+> 状态：🚧 开工。目标：导演轨道、多幕演出、编排质量与提示词扩展。
+> 顺序：M0 契约 → M1 多幕 → M2 质量 → M3 提示词 → M4 发行。每步先跑 `pnpm check` 与定向测试，里程碑结束跑 `pnpm test` 并提交。
+
+## 现状核对（v6.15 之后）
+
+| 能力 | 现状 | v6.16 要补 |
+|---|---|---|
+| 镜头/音乐 | 生成 beats 禁用 camera/sound；只能靠默认值或人工剧本 | 导演轨道 + camera-plan 约束 |
+| 缩放 | 只靠 beat 内 scale cue | 导演轨道统一编排 |
+| 节奏 | 无 tempo 概念 | `tempo` 影响镜头停留；多幕在 M1 消费 |
+| 多幕 | 单场单幕 | 2–3 幕、幕间换景与清理 |
+| 质量 | 失败原因/覆盖/降级 | 演出评分与低分拒绝 |
+
+## M0 导演轨道契约
+
+- [x] **T0.1** shared：`Scene.director` schema（tempo/camera/scale/audio），`sceneRequiresV2` 纳入。
+- [x] **T0.2** `validateDirectorPlan`：at 范围与升序、步数上限、camera 最短停留/切换上限、close 必须有 target、target/actor 在 cast、scale/audio 范围。
+- [x] **T0.3** `directorCues`：导演轨道 → camera/scale/sound cue；`compilePerformanceScore` 合并（时长/轨道口径一致）。
+- [x] **T0.4** web：`flattenTimeline` 合并导演轨道，ScriptDirector 能实际播放；旧剧本零回归。
+- [x] **T0.5** 生成：提示词增加 `scene.director` 形状与规则；解析跑 `validateDirectorPlan`，违规整条拒绝。
+- [x] **T0.6** 单测：schema/constraints/cues/compile/timeline/parse；`pnpm check` + `pnpm test`。
+
+> M0 落地：新增 `packages/shared/src/schemas/script/scene/director.ts`（`sceneDirectorSchema` + `validateDirectorPlan` + `directorCues` + `directorMinDwellMs`）；`Scene.director` 可选，使用即要求 `schemaVersion: 2`；`validateDirectorPlan` 复用 `CameraPlan`（800ms / 8 次，calm 抬到 1600ms），close 必须有 target，camera.target / scale.actor 必须在 cast，audio 受 showType 门禁（dialogue/dance 不开）。导演轨道在 `flattenTimeline` 与 `compilePerformanceScore` 里合并为既有 camera/scale/sound cue，执行端零改动；生成提示词新增 `scene.director` 形状与约束（BGM 曲目先手写，M3 改目录派生），解析违规整条拒绝。为守行数门禁，运行时用例拆到 `script/__tests__/director-v616.test.ts`。
+
+## M1 多幕演出
+
+- [ ] **T1.1** 契约：`scene.acts`（2–3 幕）与幕间换景/客串再入场。
+- [ ] **T1.2** 执行：幕间清理（动作/道具/场景组/缩放/客串）与幕次状态。
+- [ ] **T1.3** 观测：幕次进入 `__stageDebug.session` 与会话快照。
+- [ ] **T1.4** 回归：3 幕连续演出、重播/打断按幕清理。
+
+## M2 编排质量
+
+- [ ] **T2.1** 演出评分（时长、句数、镜头切换、降级率、客串利用率）。
+- [ ] **T2.2** 评分进生成回归；低分整条拒绝或降级为单幕。
+- [ ] **T2.3** 质量报告展示导演轨道指标。
+
+## M3 提示词扩展
+
+- [ ] **T3.1** 导演目录（镜头/曲目/缩放范围）由注册表派生。
+- [ ] **T3.2** 移除提示词里的手写白名单。
+- [ ] **T3.3** 提示词快照测试。
+
+## M4 文档与发行
+
+- [ ] **T4.1** 导演轨道契约与多幕编排指南。
+- [ ] **T4.2** v6.16.0 发行说明。
+- [ ] **T4.3** roadmap 与计划索引更新；门禁全绿。
+
+## 边界与顺序
+
+- 导演轨道只编译成既有 cue，不新增渲染写入路径；
+- AI 只提交意图，违规整条拒绝；
+- 每里程碑一个 commit，不推送远端、不合 main。

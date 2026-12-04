@@ -7,6 +7,7 @@
 
 import {
   cueTrack,
+  directorCues,
   evaluateCondition,
   expandSequence,
   type ConditionContext,
@@ -15,6 +16,7 @@ import {
   type MotionMood,
   type RelationshipLevel,
   type Scene,
+  type SceneDirector,
   type ScriptTrack,
 } from '@wbfm/shared/schemas';
 
@@ -53,7 +55,12 @@ export function toConditionContext(ctx: ScriptContext): ConditionContext {
 }
 
 /** 把 beat 时间轴展开为「相对起点 + cue」；wait 只影响同层后续 cue 的偏移 */
-export function flattenTimeline(beats: Scene['beats'], ctx: ScriptContext): ResolvedCue[] {
+/** v6.16 M0：导演轨道（camera/scale/sound）与 beats 合并，同 at 时 beats 先执行 */
+export function flattenTimeline(
+  beats: Scene['beats'],
+  ctx: ScriptContext,
+  director?: SceneDirector,
+): ResolvedCue[] {
   const out: ResolvedCue[] = [];
   const append = (at: number, cue: Cue): void => {
     if (cue.kind === 'wait') return;
@@ -80,7 +87,11 @@ export function flattenTimeline(beats: Scene['beats'], ctx: ScriptContext): Reso
     }
   };
   for (const beat of beats) append(beat.at, beat.cue);
-  return out;
+  const withDirector = [
+    ...out.map((item, order) => ({ item, order: order * 2 })),
+    ...directorCues(director).map((item, order) => ({ item, order: order * 2 + 1 })),
+  ].sort((a, b) => a.item.at - b.item.at || a.order - b.order);
+  return withDirector.map((entry) => entry.item);
 }
 
 /** 场景占用的独占轨道（body / world 同一时刻只能有一个） */

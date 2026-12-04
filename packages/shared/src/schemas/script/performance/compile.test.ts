@@ -54,6 +54,35 @@ describe('compilePerformanceScore（beats → tracks）', () => {
     expect(score.tracks.space.map((step) => step.at)).toEqual([700]);
   });
 
+  it('v6.16 M0：导演轨道并入 camera/audio/body 轨道并计入时长', () => {
+    const score = compilePerformanceScore(
+      sceneOf({
+        id: 'test.director',
+        schemaVersion: 2,
+        showType: 'skit',
+        cast: ['actor:xuetuan'],
+        beats: [
+          { at: 0, cue: { kind: 'line', pool: 'ambient' } },
+          { at: 30_000, cue: { kind: 'line', pool: 'ambient' } },
+        ],
+        director: {
+          tempo: 'normal',
+          camera: [
+            { at: 0, preset: 'wide' },
+            { at: 5000, preset: 'close', target: 'actor:xuetuan' },
+          ],
+          scale: [{ at: 12_000, actor: 'actor:xuetuan', to: 1.2, durationMs: 800 }],
+          audio: [{ at: 2000, sound: 'bgm:theme-calm', volume: 0.2 }],
+        },
+      }),
+    );
+
+    expect(score.tracks.camera.map((step) => step.at)).toEqual([0, 5000]);
+    expect(score.tracks.audio.map((step) => step.at)).toEqual([2000]);
+    expect(score.tracks.body.map((step) => step.at)).toEqual([12_000]);
+    expect(score.durationMs).toBe(30_000);
+  });
+
   it('sequence 按步骤展开到 body 轨道，duration 计入 totalMs', () => {
     const score = compilePerformanceScore(
       sceneOf({

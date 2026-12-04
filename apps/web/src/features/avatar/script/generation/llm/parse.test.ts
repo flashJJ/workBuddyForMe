@@ -113,6 +113,45 @@ describe('生成场景解析（P8.3）', () => {
     expect(parseGeneratedScene(JSON.stringify(shortCooldown)).issues.join('')).toContain('cooldownMs');
   });
 
+  it('v6.16 M0：合法导演轨道保留；违反 camera-plan 整条拒绝', () => {
+    const withDirector = clone({
+      schemaVersion: 2,
+      cast: ['actor:xuetuan'],
+      director: {
+        tempo: 'normal',
+        camera: [
+          { at: 0, preset: 'wide' },
+          { at: 5000, preset: 'close', target: 'actor:xuetuan' },
+        ],
+        audio: [{ at: 2000, sound: 'bgm:theme-calm', volume: 0.2 }],
+      },
+    });
+    const parsed = parseGeneratedScene(JSON.stringify(withDirector));
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.scene?.director?.camera).toHaveLength(2);
+    expect(parsed.scene?.director?.audio?.[0]?.sound).toBe('bgm:theme-calm');
+
+    const tooFast = clone({
+      schemaVersion: 2,
+      director: {
+        camera: [
+          { at: 0, preset: 'wide' },
+          { at: 300, preset: 'medium' },
+        ],
+      },
+    });
+    const rejected = parseGeneratedScene(JSON.stringify(tooFast));
+    expect(rejected.scene).toBeNull();
+    expect(rejected.issues.join('')).toContain('min-dwell');
+
+    // beats 里仍然禁用 sound/camera，导演轨道是唯一入口
+    expect(
+      parseGeneratedScene(
+        JSON.stringify(withBeat({ cue: { kind: 'sound', sound: 'bgm:theme-calm' } })),
+      ).scene,
+    ).toBeNull();
+  });
+
   it('P8.6：wait 可用于场内战停顿', () => {
     expect(VALID.beats.some((beat) => beat.cue.kind === 'wait')).toBe(true);
     const parsed = parseGeneratedScene(JSON.stringify(VALID));
