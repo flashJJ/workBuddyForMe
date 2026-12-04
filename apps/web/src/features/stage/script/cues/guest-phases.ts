@@ -37,3 +37,26 @@ export function resolveGuestPhases(
 export function guestPhaseSignature(phases: readonly GuestPhase[]): string {
   return phases.map((phase) => `${phase.slot}:${phase.active ? 1 : 0}`).join('|');
 }
+
+/**
+ * v6.16 M1：多幕换景后的在场客串。
+ *
+ * 幕声明了在场列表时，该列表接管可见性：不在列表里的客串一律隐藏，
+ * 避免上一幕的客串在下一幕残留；幕内不再按全局 entranceAt/exitAt 重新入场。
+ */
+export function resolveActGuestPhases(
+  guests: readonly ScriptCastGuest[],
+  actGuestIds: ReadonlySet<string>,
+  ended: boolean,
+): GuestPhase[] {
+  return guests.map((guest) => {
+    const active = !ended && actGuestIds.has(guest.id);
+    return {
+      slot: guest.slot,
+      active,
+      scale: active ? guest.scale.to : guest.scale.from,
+      opacity: active ? 1 : 0,
+      durationMs: guest.scale.durationMs,
+    };
+  });
+}

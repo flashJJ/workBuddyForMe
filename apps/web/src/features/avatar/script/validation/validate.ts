@@ -25,8 +25,6 @@ import type { MotionContent } from '../../animation';
 import { PROP_PAIRS, type PropRegistry } from '../../vrm/props/prop-manifest';
 import { createScriptPrimitiveSets, type ScriptPrimitiveSets } from './registry';
 
-const DEFAULT_PRIMITIVES = createScriptPrimitiveSets();
-/** 与 shared cue schema 的 zod 上限保持一致 */
 const MAX_HOLD_MS = 60_000;
 const MAX_WAIT_MS = 600_000;
 const MAX_TEXT_LENGTH = 200;
@@ -48,7 +46,7 @@ export interface SceneValidationResult {
 }
 
 function primitivesFor(options?: ValidateSceneOptions): ScriptPrimitiveSets {
-  if (!options?.content && !options?.presets?.length && !options?.props) return DEFAULT_PRIMITIVES;
+  // v6.13 M3：每次按当前注册表派生，内容包新增场景组/角色卡无需刷新模块常量
   return createScriptPrimitiveSets(options?.presets ?? [], options?.content, options?.props);
 }
 

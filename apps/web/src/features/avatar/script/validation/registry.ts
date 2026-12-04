@@ -6,21 +6,37 @@
  * - 运行时侧：`validation/validate.ts` 用同一套集合清洗 cue，避免两处漂移。
  *
  * 新增 pose/motion/behavior/prop 时，只要进各自注册表，这里自动生效。
+ * v6.13 M3：场景组与客串角色卡同样来自运行时注册表（内置 + 内容包），
+ * 提示词不再手写白名单。
  */
+import { BUILTIN_VRM_MODELS } from '@wbfm/shared/constants';
 import {
+  CAMERA_PRESETS,
+  DIRECTOR_PROMPT_SCALE,
+  DIRECTOR_TEMPOS,
   EXPRESSION_TAGS,
   PET_LINE_POOLS,
+  SCRIPT_BGM_IDS,
   SCRIPT_GESTURES,
   SCRIPT_LOOK_TARGETS,
 } from '@wbfm/shared/schemas';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../../animation';
+import { AVATAR_MODELS } from '../../ui/avatar-models';
 import { PROPS, type PropRegistry } from '../../vrm/props/prop-manifest';
-import { SCENE_SETS } from '../../vrm/props/scene/scene-sets';
+import { guestCard, guestCardIds } from '../../vrm/props/scene/guest-cards';
+import { sceneSetIds } from '../../vrm/props/scene/scene-sets';
 import { BUILTIN_POSE_PRESETS } from '../adapters/vrm-adapter';
 
 export interface ScriptPropPrimitive {
   id: string;
   kind: 'hand' | 'stage';
+}
+
+/** v6.13 M3：客串角色卡（内容包 guests.json）；生成器与校验共用 */
+export interface ScriptGuestPrimitive {
+  id: string;
+  model: string;
+  name?: string;
 }
 
 /** 生成器可直接序列化的白名单目录 */
@@ -38,8 +54,24 @@ export interface ScriptPrimitiveCatalog {
   lookTargets: readonly string[];
   linePools: readonly string[];
   props: readonly ScriptPropPrimitive[];
-  /** v6.9：场景组 id（scene.*） */
+  /** v6.9：场景组 id（scene.*）；v6.13 M3 起由注册表（内置 + 内容包）派生 */
   scenes: readonly string[];
+  /** v6.13 M3：客串角色卡 id + 模型（内容包 guests.json） */
+  guests: readonly ScriptGuestPrimitive[];
+  /** v6.13 M3：客串可用形象（内置 VRM + 内置 Live2D） */
+  guestModels: readonly string[];
+  /** v6.16 M3：导演轨道目录（camera-plan/曲目/缩放区间由注册表派生） */
+  director: {
+    cameraPresets: readonly string[];
+    tempos: readonly string[];
+    bgmTracks: readonly string[];
+    scale: { min: number; max: number; minDurationMs: number; maxDurationMs: number };
+  };
+}
+
+/** v6.13 M3：客串可用形象单一来源（生成提示词与引用校验共用） */
+export function guestModelIds(): string[] {
+  return [...BUILTIN_VRM_MODELS.map((model) => model.modelId), ...Object.keys(AVATAR_MODELS)];
 }
 
 /** v3.1：从内容快照派生白名单；默认快照 = 内置静态表 */
@@ -57,7 +89,18 @@ export function createScriptPrimitives(
     lookTargets: [...SCRIPT_LOOK_TARGETS],
     linePools: Object.keys(PET_LINE_POOLS),
     props: Object.entries(props).map(([id, spec]) => ({ id, kind: spec.kind })),
-    scenes: Object.keys(SCENE_SETS),
+    scenes: sceneSetIds(),
+    guests: guestCardIds().flatMap((id) => {
+      const card = guestCard(id);
+      return card ? [{ id, model: card.model, ...(card.name ? { name: card.name } : {}) }] : [];
+    }),
+    guestModels: guestModelIds(),
+    director: {
+      cameraPresets: [...CAMERA_PRESETS],
+      tempos: [...DIRECTOR_TEMPOS],
+      bgmTracks: [...SCRIPT_BGM_IDS],
+      scale: { ...DIRECTOR_PROMPT_SCALE },
+    },
   };
 }
 
@@ -82,7 +125,8 @@ export function createScriptPrimitiveSets(
   content?: MotionContent,
   props: PropRegistry = PROPS,
 ): ScriptPrimitiveSets {
-  const catalog = content || props !== PROPS ? createScriptPrimitives(content, props) : SCRIPT_PRIMITIVES;
+  // 每次按当前注册表派生：内容包注册的场景组/道具无需刷新模块常量即可生效
+  const catalog = createScriptPrimitives(content, props);
   return {
     poses: new Set(catalog.poses),
     presets: new Set([...catalog.posePresets, ...extraPresets]),

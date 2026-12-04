@@ -122,4 +122,12 @@ describe('v6.1 L5：useStageDirector', () => {
     act(() => plain.result.current.applyCameraCue('wide', null));
     expect(plain.result.current.effectiveCamera).toBe('wide');
   });
+
+  it('v6.14 M3：客串特写不被观众镜头偏好抢占', () => {
+    const { result } = setup(sceneOf('skit'), { camera: 'wide' });
+    act(() => result.current.applyCameraCue('close', 'guest:neighbor'));
+    expect(result.current.camera).toBe('close');
+    expect(result.current.cameraTarget).toBe('guest:neighbor');
+    expect(result.current.effectiveCamera).toBe('close');
+  });
 });

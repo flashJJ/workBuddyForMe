@@ -4,7 +4,8 @@ import * as React from 'react';
 import type { PetWorkBase } from '@wbfm/shared';
 import type { PetPresenceState } from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
-import { usePetPresence } from './use-pet-presence';
+import { registerPetSessionSnapshot } from '@/features/avatar';
+import { performanceSession } from '@/features/stage/session';import { usePetPresence } from './use-pet-presence';
 
 export interface PetStageRuntime {
   presenceState: PetPresenceState;
@@ -15,6 +16,8 @@ export interface PetStageRuntime {
   reportFirstTouch: () => void;
 }
 
+type BehaviorController = { playBehavior?: (behavior: string) => boolean } | null;
+
 /** v5.6：把在场/首次互动从 PetStage 编排中抽出，减少舞台组件体积 */
 export function usePetStageRuntime(options: {
   workState: PetWorkBase;
@@ -23,15 +26,26 @@ export function usePetStageRuntime(options: {
   isScriptPlaying?: () => boolean;
   controllerRef: React.RefObject<unknown>;
 }): PetStageRuntime {
-  const playBehavior = React.useCallback(
-    (id: string) => {
-      const controller = options.controllerRef.current as {
-        playBehavior?: (behavior: string) => boolean;
-      } | null;
-      controller?.playBehavior?.(id);
-    },
+  // v6.13 M4：把会话快照接到 __petDebug.session（avatar 侧只持有 getter，不反向依赖 stage）
+  React.useEffect(() => {
+    registerPetSessionSnapshot(() => performanceSession.snapshot());
+    return () => registerPetSessionSnapshot(null);
+  }, []);
+  // v6.13 M2：presence 行为切换改由演出会话（body 通道）写入，这里登记 writer
+  React.useEffect(
+    () =>
+      performanceSession.bind({
+        body: (intent) => {
+          const controller = options.controllerRef.current as BehaviorController;
+          if (typeof intent.payload === 'string') controller?.playBehavior?.(intent.payload);
+        },
+      }),
     [options.controllerRef],
   );
+  // v6.14 M0：写入口只剩会话；presence 行为由 body writer 落到控制器
+  const playBehavior = React.useCallback((id: string) => {
+    performanceSession.submitBehavior('presence', id);
+  }, []);
   // v6.9.2：场景组由道具层按当前行为绑定（behavior.work-focus → scene.desk-work），
   // presence 不再自己记账挂载，避免换模型/打断后「行为还在、桌子丢了」。
   const presence = usePetPresence({

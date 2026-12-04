@@ -5,8 +5,19 @@
  * 生产构建整体不挂载。通过 getter 读取，避免每次 update 复制日志数组。
  */
 
+import type { SessionSnapshot } from '@wbfm/shared/schemas';
 import type { ActiveSceneSnapshot, CueLogEntry } from './director';
 import { getBehaviorDebug, type BehaviorDebugSnapshot } from '../animation';
+
+/**
+ * v6.13 M4：演出会话快照来源。
+ * 由持有会话的窗口（桌宠 presence / 舞台）注册，避免 avatar 反向依赖 stage 域。
+ */
+let sessionSnapshotSource: (() => SessionSnapshot) | null = null;
+
+export function registerPetSessionSnapshot(source: (() => SessionSnapshot) | null): void {
+  sessionSnapshotSource = source;
+}
 
 export interface PetScriptDebugApi {
   readonly scenes: readonly string[];
@@ -15,6 +26,8 @@ export interface PetScriptDebugApi {
   readonly seed: number;
   /** M0c：当前行为 id/阶段/轨道权重与最近 10 条过渡 */
   readonly behaviors: BehaviorDebugSnapshot | null;
+  /** v6.13 M4：演出会话只读快照（未注册时为 null） */
+  readonly session: SessionSnapshot | null;
   /** P3：仅 dev 的手动播放入口（干饭/被叫胖暂无触发键） */
   playScene(sceneId: string): boolean;
   /** dev 诊断：playEvent 调用次数 */
@@ -59,6 +72,9 @@ export function installPetScriptDebug(
     },
     get behaviors() {
       return getBehaviorDebug();
+    },
+    get session() {
+      return sessionSnapshotSource?.() ?? null;
     },
   };
   target.__petDebug = api;

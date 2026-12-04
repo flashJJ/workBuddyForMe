@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PROPS } from '../prop-manifest';
-import { BEHAVIOR_SCENES, SCENE_SETS, scenePlacements, sceneSetFor, validateSceneSet } from './scene-sets';
+import {
+  BEHAVIOR_SCENES,
+  SCENE_SETS,
+  registerSceneSets,
+  resetPackSceneSets,
+  scenePlacements,
+  sceneSetFor,
+  validateSceneSet,
+} from './scene-sets';
 
 describe('场景组（v6.8）', () => {
   it('所有场景组只引用已登记的 stage 道具', () => {
@@ -40,6 +48,8 @@ describe('场景组（v6.8）', () => {
       },
     });
     expect(problems.length).toBe(2);
+    expect(problems.some((item) => item.includes('prop:unknown:missing'))).toBe(true);
+    expect(problems.some((item) => item.includes('prop:not-stage:teacup'))).toBe(true);
     expect(sceneSetFor('scene.unknown', 'pet')).toBeNull();
   });
 
@@ -65,6 +75,25 @@ describe('场景组（v6.8）', () => {
         ],
       },
     });
-    expect(duplicated.some((item) => item.includes('实例键重复'))).toBe(true);
+    expect(duplicated.some((item) => item.includes('key:duplicate:a'))).toBe(true);
+  });
+
+  it('v6.13：内容包场景组叠加生效，内置 id 冲突拒绝；可复位', () => {
+    const rejected = registerSceneSets([
+      {
+        id: 'scene.picnic',
+        presets: { stage: [{ id: 'desk', x: 0, y: 0, z: 0.3, rotationY: 0, seat: 'center' }] },
+      },
+      {
+        id: 'scene.desk-work',
+        presets: { pet: [{ id: 'desk', x: 0, y: 0, z: 0, rotationY: 0 }] },
+      },
+    ]);
+    expect(rejected).toEqual(['scene.desk-work']);
+    expect(scenePlacements('scene.picnic', 'stage')?.[0]).toMatchObject({ prop: 'desk', seat: 'center' });
+    expect(sceneSetFor('scene.desk-work', 'pet')?.length).toBeGreaterThan(0);
+
+    resetPackSceneSets();
+    expect(sceneSetFor('scene.picnic', 'stage')).toBeNull();
   });
 });
