@@ -105,6 +105,20 @@ export function initialStagePositions(
   return next;
 }
 
+/**
+ * v6.16 真机：剧本模式的布局覆盖。
+ *
+ * 走位 x/y 以剧本 positions 为准；缩放取滚轮写入的 payload 槽位 scale，
+ * 否则 StageActor 的 onActorScale 会被站位覆盖完全忽略（滚轮缩放无效）。
+ */
+export function scriptLayoutPlacement(
+  base: StageSlotPlacement | undefined,
+  wheelScale: number | undefined,
+): StageSlotPlacement | null {
+  if (!base) return null;
+  return wheelScale === undefined ? base : { ...base, scale: wheelScale };
+}
+
 export function resolveMovePosition(
   cue: Extract<Cue, { kind: 'move' }>,
   cast: ScriptCast,
