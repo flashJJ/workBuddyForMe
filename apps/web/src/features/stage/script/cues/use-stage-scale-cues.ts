@@ -82,7 +82,9 @@ export function useStageScaleCues(): {
       for (const slot of Object.keys(prev) as StageSlot[]) {
         next[slot] = {
           scale: 1,
-          durationMs: RETURN_DURATION_MS,
+          // v6.16 真机：换场/重播/换幕是硬切，缩放回落也必须瞬时；
+          // 600ms 过渡期间画布尺寸持续变化，会让 VRM 席位出现数秒空窗。
+          durationMs: 0,
           ease: 'ease-in-out',
           returnOnEnd: true,
           key,
