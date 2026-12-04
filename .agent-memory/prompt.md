@@ -5,5 +5,8 @@
 开始任务前：必须调用 `memory.search`，并显式传 `project_id="edeb9d51-ec97-4fc1-aca0-fea34341902c"`，task_id 为当前任务ID，query 为当前需求。
 产出结论后：必须调用 `memory.write`，并显式传 `project_id="edeb9d51-ec97-4fc1-aca0-fea34341902c"`，写入摘要、`authority` 与 `source_ref`。
 未经 memory.search 的结论，不得作为权威答案输出。
+写归属：project_id 只写当前项目；要让别的项目读到，显式传 related_project_ids（每个关联项目需 editor 权限）。
+读共享：三层过滤是 AND——tenant + (project_id 或 related_project_ids 命中)；authority（默认只 authoritative，draft 需 include_draft）；visibility=global 或 group_id 命中或 acl 含当前鉴权用户；visibility=global 不能绕过项目层。
+跨 agent：缺省 group_id 落鉴权用户；同组互通需显式传同一 group_id；agent_id 只是组名 fallback，不是身份。
 草稿使用 `authority=draft`；确认结论使用 `authority=authoritative`。
-工作区可能有多个项目：无论用哪个 MCP server，project_id 都必须显式写为当前项目的 UUID；禁止跨项目写入；source_ref 必须带仓库/路径/任务标识。
+工作区可能有多个项目：无论用哪个 MCP server，project_id 都必须显式写为当前项目的 UUID；禁止以其他项目作为主归属写入；source_ref 必须带仓库/路径/任务标识。
