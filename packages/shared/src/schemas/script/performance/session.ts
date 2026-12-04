@@ -227,10 +227,12 @@ export function applySessionIntent(
   return applyResource(state, intent);
 }
 
-/** v6.13 M0：只读快照（M4 面板/debug 消费） */
-export function sessionSnapshot(state: PerformanceSessionState) {
+/** v6.13 M0：只读快照（M4 面板/debug 消费）；v6.16 M1：附当前幕次 */
+export function sessionSnapshot(state: PerformanceSessionState, act: string | null = null) {
   return {
     sceneId: state.sceneId,
+    /** 当前幕 id；单幕场景为 null */
+    act,
     applied: state.applied,
     rejected: state.rejected,
     claims: Object.entries(state.claims).map(([key, claim]) => ({ key, ...claim })),

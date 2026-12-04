@@ -1,0 +1,34 @@
+import type { Cue, Scene, SceneAct, ScriptTrack } from '@wbfm/shared/schemas';
+
+/**
+ * v6.16 M1：ScriptDirector 的公开契约（从 director.ts 拆出守行数门禁）。
+ */
+
+export type CancelReason = 'drag' | 'voice' | 'sleep' | 'dispose';
+export type SceneEndReason = 'complete' | 'preempt' | 'cancel' | 'dispose';
+
+export interface CueLogEntry {
+  sceneId: string;
+  /** Director 会话时间（ms） */
+  at: number;
+  /** 相对场景起点的毫秒（golden 对比基准） */
+  beatAt: number;
+  track: ScriptTrack;
+  cue: Cue;
+}
+
+/** 调试快照：当前活跃场景（只读，不参与调度） */
+export interface ActiveSceneSnapshot {
+  sceneId: string;
+  priority: Scene['priority'];
+  /** 已消费的 timeline cue 数 */
+  cursor: number;
+  total: number;
+}
+
+export interface CueSink {
+  execute(entry: CueLogEntry, random: () => number): void;
+  end?(sceneId: string, reason: SceneEndReason): void;
+  /** v6.16 M1：进入新幕（舞台据此清场、换景与更新在场客串；桌宠可忽略） */
+  act?(act: SceneAct): void;
+}

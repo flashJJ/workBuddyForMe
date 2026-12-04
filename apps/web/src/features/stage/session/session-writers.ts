@@ -6,7 +6,7 @@ import type { SessionIntent } from '@wbfm/shared/schemas';
  * 只有会话裁决通过的意图才会回调对应 writer；业务层（剧本/presence）只提交意图，
  * 不再直接调用控制器/状态写入函数。
  */
-export type SessionCleanupTrigger = 'exit' | 'replay' | 'interrupt';
+export type SessionCleanupTrigger = 'exit' | 'replay' | 'interrupt' | 'act';
 
 export interface SessionWriters {
   body?: (intent: SessionIntent) => void;

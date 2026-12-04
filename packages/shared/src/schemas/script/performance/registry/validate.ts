@@ -130,6 +130,12 @@ function checkScene(
       problems.push({ scope: 'scene', id: scene.id, reason: `guest:card:missing:${guest.id}` });
     }
   }
+  // v6.16 M1：多幕换景引用的场景组必须已登记
+  for (const act of scene.acts ?? []) {
+    if (act.scene && !catalog.sceneSets.includes(act.scene)) {
+      problems.push({ scope: 'scene', id: scene.id, reason: `scene:unknown:${act.scene}` });
+    }
+  }
   for (const beat of scene.beats) checkCue(beat.cue, scene, catalog, problems);
 }
 

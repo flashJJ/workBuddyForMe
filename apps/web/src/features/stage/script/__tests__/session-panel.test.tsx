@@ -38,6 +38,21 @@ describe('v6.13 M4：演出会话面板', () => {
     expect(screen.getByTestId('stage-session-degraded').textContent).toContain('motion.blocked');
   });
 
+  it('v6.16 M1：幕次进入面板与 __stageDebug.session', () => {
+    performanceSession.begin('show.act');
+    performanceSession.enterAct('act.visit');
+    const uninstall = installStageDebug();
+    renderWithProviders(
+      <SessionPanel actors={[]} scenes={[]} scales={[]} camera="wide" degraded={[]} />,
+    );
+    expect(screen.getByTestId('stage-session-act').textContent).toContain('act.visit');
+    const api = (
+      window as Window & { __stageDebug?: { session: { act: string | null } } }
+    ).__stageDebug;
+    expect(api?.session.act).toBe('act.visit');
+    uninstall?.();
+  });
+
   it('__stageDebug 暴露同一份会话快照，卸载后移除', () => {
     performanceSession.begin('show.debug');
     const uninstall = installStageDebug();

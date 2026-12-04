@@ -11,9 +11,8 @@ import {
   evaluateCondition,
   isDoNotDisturbHour,
   isM0IgnoredCue,
-  type Cue,
   type Scene,
-  type ScriptTrack,
+  type SceneAct,
 } from '@wbfm/shared/schemas';
 import { sceneRandom } from './random';
 import {
@@ -24,35 +23,22 @@ import {
   type ResolvedCue,
   type ScriptContext,
 } from './timeline';
+import type {
+  ActiveSceneSnapshot,
+  CancelReason,
+  CueLogEntry,
+  CueSink,
+  SceneEndReason,
+} from './sink/contracts';
 
 export type { ScriptContext } from './timeline';
-
-export type CancelReason = 'drag' | 'voice' | 'sleep' | 'dispose';
-export type SceneEndReason = 'complete' | 'preempt' | 'cancel' | 'dispose';
-
-export interface CueLogEntry {
-  sceneId: string;
-  /** Director 会话时间（ms） */
-  at: number;
-  /** 相对场景起点的毫秒（golden 对比基准） */
-  beatAt: number;
-  track: ScriptTrack;
-  cue: Cue;
-}
-
-/** 调试快照：当前活跃场景（只读，不参与调度） */
-export interface ActiveSceneSnapshot {
-  sceneId: string;
-  priority: Scene['priority'];
-  /** 已消费的 timeline cue 数 */
-  cursor: number;
-  total: number;
-}
-
-export interface CueSink {
-  execute(entry: CueLogEntry, random: () => number): void;
-  end?(sceneId: string, reason: SceneEndReason): void;
-}
+export type {
+  ActiveSceneSnapshot,
+  CancelReason,
+  CueLogEntry,
+  CueSink,
+  SceneEndReason,
+} from './sink/contracts';
 
 export interface ScriptDirectorOptions {
   scenes: readonly Scene[];
@@ -72,6 +58,9 @@ interface ActivePlay {
   timeline: readonly ResolvedCue[];
   cursor: number;
   random: () => number;
+  /** v6.16 M1：幕次（相对场景时间轴的换景点） */
+  acts: readonly SceneAct[];
+  nextAct: number;
 }
 
 export class ScriptDirector {
@@ -196,10 +185,24 @@ export class ScriptDirector {
       timeline,
       cursor: 0,
       random: sceneRandom(this.seed, scene.id, playIndex),
+      acts: scene.acts ?? [],
+      nextAct: 0,
     };
     this.active.push(play);
+    // 首幕（at=0）先换景清场，再执行同刻 cue
+    this.enterDueActs(play, 0);
     this.advance(play);
     if (play.cursor >= play.timeline.length) this.finish(play, 'complete');
+  }
+
+  /** 进入所有 at ≤ limitMs 的未触发幕（先于同刻 cue 执行） */
+  private enterDueActs(play: ActivePlay, limitMs: number): void {
+    while (play.nextAct < play.acts.length) {
+      const act = play.acts[play.nextAct];
+      if (!act || act.at > limitMs) break;
+      play.nextAct += 1;
+      this.sink.act?.(act);
+    }
   }
 
   private advance(play: ActivePlay): void {
@@ -207,9 +210,11 @@ export class ScriptDirector {
     while (play.cursor < play.timeline.length) {
       const item = play.timeline[play.cursor];
       if (!item || item.at > elapsed) break;
+      this.enterDueActs(play, item.at);
       play.cursor += 1;
       this.emit(play, item);
     }
+    this.enterDueActs(play, elapsed);
   }
 
   private emit(play: ActivePlay, item: ResolvedCue): void {

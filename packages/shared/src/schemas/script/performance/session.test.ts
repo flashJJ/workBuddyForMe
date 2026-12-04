@@ -129,6 +129,8 @@ describe('v6.13 演出会话仲裁（M0）', () => {
     expect(state.claims).toEqual({});
     const snapshot = sessionSnapshot(state);
     expect(snapshot.sceneId).toBe('show.b');
+    expect(snapshot.act).toBeNull();
+    expect(sessionSnapshot(state, 'act.opening').act).toBe('act.opening');
     expect(snapshot.entries[0]).toMatchObject({ kind: 'degraded', reason: 'behavior.sleep' });
     expect(snapshot.rejected).toBe(1);
   });

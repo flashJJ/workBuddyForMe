@@ -20,8 +20,10 @@ export function usePerformanceSession(
 ): {
   submitCue: (entry: CueLogEntry, cast: ScriptCast) => void;
   submit: (intent: SessionIntent) => SessionSubmitResult;
-  end: (trigger?: 'exit' | 'interrupt') => void;
+  end: (trigger?: 'exit' | 'interrupt' | 'act') => void;
   restart: () => void;
+  /** v6.16 M1：进入新幕（诊断槽位；换景/清理由调用方另行执行） */
+  enterAct: (act: string | null) => void;
 } {
   React.useEffect(() => {
     performanceSession.begin(sceneId ?? null);
@@ -45,13 +47,14 @@ export function usePerformanceSession(
     }
   }, []);
   const end = React.useCallback(
-    (trigger: 'exit' | 'interrupt' = 'exit') => performanceSession.end(trigger),
+    (trigger: 'exit' | 'interrupt' | 'act' = 'exit') => performanceSession.end(trigger),
     [],
   );
   const restart = React.useCallback(() => performanceSession.end('replay'), []);
+  const enterAct = React.useCallback((act: string | null) => performanceSession.enterAct(act), []);
 
   return React.useMemo(
-    () => ({ submitCue, submit, end, restart }),
-    [submitCue, submit, end, restart],
+    () => ({ submitCue, submit, end, restart, enterAct }),
+    [submitCue, submit, end, restart, enterAct],
   );
 }

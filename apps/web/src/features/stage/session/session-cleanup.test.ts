@@ -37,4 +37,10 @@ describe('v6.13 M2：会话清理三态', () => {
     runSessionCleanup('interrupt', targets);
     expect(targets.calls).toEqual(['guests.reset', 'props', 'scenes', 'scales.clear', 'body']);
   });
+
+  it('v6.16 M1 act：只清动作/道具/场景组/缩放，客串交给幕声明', () => {
+    const targets = spyTargets();
+    runSessionCleanup('act', targets);
+    expect(targets.calls).toEqual(['props', 'scenes', 'scales.clear', 'body']);
+  });
 });

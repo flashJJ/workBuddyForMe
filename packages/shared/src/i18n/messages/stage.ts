@@ -54,6 +54,7 @@ export const zhStage = {
       none: '—',
       guest: '客串',
       failed: '加载失败',
+      act: '幕次',
       snapshot: {
         title: '快照回放',
         export: '导出快照',

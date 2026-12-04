@@ -102,6 +102,10 @@ export function buildScriptGenerationPrompt(input: ScriptGenerationPromptInput):
       list(GENERATED_DIRECTOR_SOUNDS) +
       '（showType=dialogue/dance 不要写 audio）。',
     '16.2) 建议每场 2–5 个镜头（开场 wide/medium → 关键台词 close → 收尾 medium/wide）；tempo 与剧情匹配：日常 normal、抒情 calm、欢快 lively。',
+    '17) 可选多幕 scene.acts（2–3 幕，只有剧情确实换地点/时间段时才用）：' +
+      '[{"id":"act.opening","at":0,"scene":"<场景组>","guests":["<客串 id>"]}]；' +
+      '首幕 at=0、按 at 升序且不超过最后一条 beat；scene 只能取场景组目录，guests 必须已在 scene.guests 声明；' +
+      '进入新幕会清掉上一幕的动作/道具/缩放并换景，同一效果不要再写 scene cue。',
     ...primitiveSection(primitives),
   ].join('\n');
 
