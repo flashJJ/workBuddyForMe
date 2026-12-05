@@ -7,6 +7,7 @@
 ```bash
 node scripts/memory-cli.mjs write --agent coding-agent --task T123 --summary "结论摘要" --authority authoritative
 node scripts/memory-cli.mjs search --task T123 --query "历史结论"
+node scripts/memory-cli.mjs relink --project "edeb9d51-ec97-4fc1-aca0-fea34341902c" --map .secrets/memory-project-map.json
 ```
 
 验证：`node scripts/memory-onboard.mjs doctor --out .agent-memory`
