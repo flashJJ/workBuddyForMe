@@ -50,7 +50,10 @@ const atSchema = z.number().int().min(0).max(BEAT_MAX_MS);
 const directorCameraStepSchema = z.object({
   at: atSchema,
   preset: z.enum(CAMERA_PRESETS),
-  /** 对准对象：actor:<id> 或 prop:<id>；close 必填（与 cue 口径一致） */
+  /**
+   * 对准对象：actor:<id> 或 prop:<id>（道具按持有/落点席位特写）；
+   * close 必填（与 cue 口径一致）
+   */
   target: z.string().trim().min(1).max(80).optional(),
 });
 export type DirectorCameraStep = z.infer<typeof directorCameraStepSchema>;

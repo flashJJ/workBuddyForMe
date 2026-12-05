@@ -69,6 +69,23 @@ describe('v6.13 M1：演出引用统一校验器', () => {
     expect(reasons).toContain('scene:unknown:scene.unknown');
   });
 
+  it('v6.17：镜头道具目标必须在注册表内（beat 与导演轨道）', () => {
+    const scene = {
+      id: 'show.camera-prop',
+      cast: ['actor:xuetuan'],
+      beats: [
+        { at: 0, cue: { kind: 'camera', preset: 'close', target: 'prop:teacup' } },
+        { at: 100, cue: { kind: 'camera', preset: 'close', target: 'prop:ghost' } },
+      ],
+      director: { camera: [{ at: 200, preset: 'close', target: 'prop:ghost' }] },
+    } as unknown as Scene;
+    const reasons = validatePerformanceRefs({ scenes: [scene] }, catalog).map(
+      (problem) => problem.reason,
+    );
+    expect(reasons).not.toContain('prop:unknown:teacup');
+    expect(reasons.filter((reason) => reason === 'prop:unknown:ghost')).toHaveLength(2);
+  });
+
   it('常驻 cast 仅在提供 actors 目录时校验', () => {
     const scene = { id: 'show.cast', cast: ['actor:ghost'], beats: [] } as unknown as Scene;
     expect(validatePerformanceRefs({ scenes: [scene] }, catalog)).toEqual([]);
