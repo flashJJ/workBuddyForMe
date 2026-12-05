@@ -7,7 +7,7 @@
  * - 剧本 → cast 里的 guest 引用、guest 模型、prop/scene cue 的 id 必须能解析。
  */
 
-import type { Cue } from '../../cues/contracts';
+import { cameraTargetProp, type Cue } from '../../cues';
 import type { Scene } from '../../scene';
 import type { GuestCard } from './guest-pack';
 import type { SceneSetPreset, SceneSetSpec } from './scene-set-pack';
@@ -87,6 +87,14 @@ function checkCue(
   catalog: PerformanceRefCatalog,
   problems: PerformanceRefProblem[],
 ): void {
+  // v6.17：镜头可以对准道具，目标 id 必须已登记
+  if (cue.kind === 'camera') {
+    const prop = cameraTargetProp(cue.target);
+    if (prop !== null && !catalog.props[prop]) {
+      problems.push({ scope: 'scene', id: scene.id, reason: `prop:unknown:${prop}` });
+    }
+    return;
+  }
   if (cue.kind === 'prop' && !catalog.props[cue.prop]) {
     problems.push({ scope: 'scene', id: scene.id, reason: `prop:unknown:${cue.prop}` });
     return;
@@ -134,6 +142,13 @@ function checkScene(
   for (const act of scene.acts ?? []) {
     if (act.scene && !catalog.sceneSets.includes(act.scene)) {
       problems.push({ scope: 'scene', id: scene.id, reason: `scene:unknown:${act.scene}` });
+    }
+  }
+  // v6.17：导演轨道的镜头目标同样走注册表校验（directorCues 会编译成 camera cue）
+  for (const step of scene.director?.camera ?? []) {
+    const prop = cameraTargetProp(step.target);
+    if (prop !== null && !catalog.props[prop]) {
+      problems.push({ scope: 'scene', id: scene.id, reason: `prop:unknown:${prop}` });
     }
   }
   for (const beat of scene.beats) checkCue(beat.cue, scene, catalog, problems);

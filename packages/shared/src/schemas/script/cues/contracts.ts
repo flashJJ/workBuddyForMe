@@ -58,6 +58,19 @@ export const CAMERA_PRESETS = ['wide', 'medium', 'close', 'over-shoulder', 'foll
 export type CameraPreset = (typeof CAMERA_PRESETS)[number];
 
 /**
+ * v6.17：解析镜头目标里的道具前缀。
+ *
+ * 返回 `prop:` 后的 id；非道具目标（actor/guest/裸 id）返回 null。
+ * 空 id（`prop:`）返回空串，由调用方按未登记处理。
+ */
+export function cameraTargetProp(target?: string): string | null {
+  if (!target) return null;
+  const value = target.trim();
+  if (!value.startsWith('prop:')) return null;
+  return value.slice('prop:'.length).trim();
+}
+
+/**
  * v6.0 M5：cue 的角色绑定。
  *
  * `actor` 取值与 Scene.cast 同口径（`actor:<id>`）；缺省时由执行端按 cast 首位兜底，
@@ -187,7 +200,10 @@ export interface MoveCue {
 export interface CameraCue {
   kind: 'camera';
   preset: CameraPreset;
-  /** 对准对象：actor:<id> 或 prop:<id>；close 镜头必填 */
+  /**
+   * 对准对象：actor:<id> 或 prop:<id>（道具按持有/落点席位特写，不逐像素追踪）；
+   * close 镜头必填
+   */
   target?: string;
   durationMs?: number;
 }
