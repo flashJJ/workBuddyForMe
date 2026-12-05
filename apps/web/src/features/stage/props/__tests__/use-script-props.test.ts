@@ -26,6 +26,34 @@ describe('useScriptProps（v6.3 收场清理）', () => {
     expect(result.current.stage).toEqual([]);
   });
 
+  it('v6.17 resolveSlot：手持按席位、舞台共享按渲染席位、收走后为 null', () => {
+    const trio = buildScriptCast(['actor:xuetuan', 'actor:rankaluli', 'actor:feibi']);
+    const { result } = renderHook(() => useScriptProps(trio.members));
+    expect(result.current.resolveSlot('teacup')).toBeNull();
+
+    act(() => {
+      result.current.apply({ kind: 'prop', prop: 'teacup', action: 'hold', actor: 'actor:feibi' }, trio);
+    });
+    expect(result.current.resolveSlot('teacup')).toBe('right');
+
+    act(() => {
+      result.current.apply({ kind: 'prop', prop: 'table', action: 'show' }, trio);
+    });
+    expect(result.current.resolveSlot('table')).toBe('center');
+
+    act(() => {
+      result.current.apply({ kind: 'prop', prop: 'teacup', action: 'place', slot: 'left' }, trio);
+    });
+    // place 后转入舞台共享计划，按渲染席位解析
+    expect(result.current.resolveSlot('teacup')).toBe('center');
+
+    act(() => {
+      result.current.clear();
+    });
+    expect(result.current.resolveSlot('teacup')).toBeNull();
+    expect(result.current.resolveSlot('table')).toBeNull();
+  });
+
   it('重复 clear 不再触发新 cue', () => {
     const { result } = renderHook(() => useScriptProps());
     act(() => {

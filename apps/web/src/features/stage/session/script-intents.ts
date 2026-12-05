@@ -1,5 +1,6 @@
 import {
   SESSION_PRIORITY,
+  cameraTargetProp,
   type CameraPreset,
   type Cue,
   type PropCue,
@@ -53,6 +54,14 @@ export interface AudioIntentPayload {
   volume?: number;
 }
 
+export interface CueIntentOptions {
+  /**
+   * v6.17：道具镜头目标 → 当前持有/渲染席位。
+   * 缺省视为不在场，镜头 cue 降级而不是静默改目标。
+   */
+  propSlot?: (prop: string) => StageSlot | null;
+}
+
 const BODY_CUES: ReadonlySet<string> = new Set(['pose', 'gesture', 'motion', 'behavior']);
 
 /** actor 降级原因：客串单独成 guest 类，便于面板区分「演员不在表」与「客串不可用」 */
@@ -82,6 +91,7 @@ export function cueToIntents(
   cast: ScriptCast,
   at: number,
   owner = 'script',
+  options: CueIntentOptions = {},
 ): SessionIntent[] {
   const base = { owner, at, id: `${owner}:${cue.kind}:${at}` };
   const actor = (cue as { actor?: string }).actor;
@@ -144,9 +154,23 @@ export function cueToIntents(
   }
 
   if (cue.kind === 'camera') {
-    const target = cue.target ? actorSlotStrict(cast, cue.target) : null;
-    if (cue.target && !target) {
-      return [{ ...base, channel: 'camera', degraded: { reason: actorReason(cue.target) } }];
+    let target: StageSlot | null = null;
+    if (cue.target) {
+      const prop = cameraTargetProp(cue.target);
+      if (prop !== null) {
+        if (!PROPS[prop]) {
+          return [{ ...base, channel: 'camera', degraded: { reason: `prop:${prop}` } }];
+        }
+        target = options.propSlot?.(prop) ?? null;
+        if (!target) {
+          return [{ ...base, channel: 'camera', degraded: { reason: `prop:absent:${prop}` } }];
+        }
+      } else {
+        target = actorSlotStrict(cast, cue.target);
+        if (!target) {
+          return [{ ...base, channel: 'camera', degraded: { reason: actorReason(cue.target) } }];
+        }
+      }
     }
     const payload: CameraIntentPayload = { preset: cue.preset, target };
     return [
