@@ -64,6 +64,47 @@ describe('v6.13 M2：cue → 意图 fail-closed', () => {
     expect(missing?.degraded?.reason).toBe('guest:ghost');
   });
 
+  it('v6.17：镜头对准道具时解析到持有/渲染席位', () => {
+    const [camera] = cueToIntents(
+      { kind: 'camera', preset: 'close', target: 'prop:teacup' } as Cue,
+      cast,
+      0,
+      'script',
+      { propSlot: () => 'right' },
+    );
+    expect(camera?.payload).toMatchObject({ preset: 'close', target: 'right' });
+    expect(camera?.degraded).toBeUndefined();
+  });
+
+  it('v6.17：道具未登记/当前不在场都降级，不静默改目标', () => {
+    const [unknown] = cueToIntents(
+      { kind: 'camera', preset: 'close', target: 'prop:ghost' } as Cue,
+      cast,
+      0,
+      'script',
+      { propSlot: () => 'center' },
+    );
+    expect(unknown?.degraded?.reason).toBe('prop:ghost');
+    expect(unknown?.payload).toBeUndefined();
+
+    const [absent] = cueToIntents(
+      { kind: 'camera', preset: 'close', target: 'prop:teacup' } as Cue,
+      cast,
+      0,
+      'script',
+      { propSlot: () => null },
+    );
+    expect(absent?.degraded?.reason).toBe('prop:absent:teacup');
+    expect(absent?.payload).toBeUndefined();
+
+    const [noResolver] = cueToIntents(
+      { kind: 'camera', preset: 'close', target: 'prop:teacup' } as Cue,
+      cast,
+      0,
+    );
+    expect(noResolver?.degraded?.reason).toBe('prop:absent:teacup');
+  });
+
   it('B-104：道具/缩放的未知 actor 进降级，不静默顶替默认席位', () => {
     const [scale] = cueToIntents(
       { kind: 'scale', to: 1.2, actor: 'actor:ghost' } as Cue,

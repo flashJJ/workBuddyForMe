@@ -1,10 +1,27 @@
 'use client';
 
 import * as React from 'react';
-import type { PropCue, StageSlot } from '@wbfm/shared/schemas';
+import type { PropCue, StageCastMember, StageSlot } from '@wbfm/shared/schemas';
 import type { ScriptCast } from '../script/script-cast';
 import type { StagePropCue } from '../script/script-prop';
-import { planPropCue, type StagePropPlanItem } from './script-prop-plan';
+import { pickStagePropOwner, planPropCue, type StagePropPlanItem } from './script-prop-plan';
+
+const NO_MEMBERS: readonly StageCastMember[] = [];
+
+/** v6.17：道具镜头解析席位的固定优先顺序 */
+const PROP_SLOT_ORDER: readonly StageSlot[] = [
+  'left',
+  'center',
+  'right',
+  'farRight',
+  'guest1',
+  'guest2',
+];
+
+/** 视为「仍在手里」的道具指令；show 属于落点/摆放，不算持有 */
+function isHeld(cue: StagePropCue): boolean {
+  return cue.action === 'attach' || cue.action === 'use';
+}
 
 export interface ScriptPropState {
   /** v6.1 L1：每个槽最近一次手持道具指令（仅 VRM 执行） */
@@ -18,6 +35,11 @@ export interface ScriptPropControls extends ScriptPropState {
   apply: (cue: PropCue, cast: ScriptCast) => void;
   /** v6.3：收场/重播把仍拿着或摆着的道具切到收势 cue，并清空共享计划；可重复调用 */
   clear: () => void;
+  /**
+   * v6.17：镜头对准道具时解析当前席位。
+   * 舞台共享计划优先（返回渲染席位），其次手持 attach/use，否则 null。
+   */
+  resolveSlot: (prop: string) => StageSlot | null;
 }
 
 function isClosing(cue: StagePropCue): boolean {
@@ -30,7 +52,9 @@ function closingCue(cue: StagePropCue): StagePropCue {
 }
 
 /** 剧本道具状态：座位手持 cue + 舞台共享计划，换场/重播/收场时一起清空 */
-export function useScriptProps(): ScriptPropControls {
+export function useScriptProps(
+  members: readonly StageCastMember[] = NO_MEMBERS,
+): ScriptPropControls {
   const [cues, setCues] = React.useState<ScriptPropState['cues']>({});
   const [keys, setKeys] = React.useState<ScriptPropState['keys']>({});
   const [stage, setStage] = React.useState<readonly StagePropPlanItem[]>([]);
@@ -55,6 +79,21 @@ export function useScriptProps(): ScriptPropControls {
       return next;
     });
   }, []);
+
+  /** v6.17：读同步权威副本，cue 执行期（同一帧道具→镜头）也能拿到最新状态 */
+  const resolveSlot = React.useCallback(
+    (prop: string): StageSlot | null => {
+      if (stageRef.current.some((item) => item.id === prop)) {
+        return pickStagePropOwner(members);
+      }
+      for (const slot of PROP_SLOT_ORDER) {
+        const cue = cuesRef.current[slot];
+        if (cue?.prop === prop && isHeld(cue)) return slot;
+      }
+      return null;
+    },
+    [members],
+  );
 
   const clear = React.useCallback(() => {
     const current = cuesRef.current;
@@ -81,5 +120,5 @@ export function useScriptProps(): ScriptPropControls {
     }
   }, []);
 
-  return { cues, keys, stage, apply, clear };
+  return { cues, keys, stage, apply, clear, resolveSlot };
 }

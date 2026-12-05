@@ -70,7 +70,8 @@ export function useStageScript(args: {
   const [current, setCurrent] = React.useState<{ slot: StageSlot; text: string } | null>(null);
   const [motionCues, setMotionCues] = React.useState<Partial<Record<StageSlot, StageMotionCue>>>({});
   const [motionKeys, setMotionKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
-  const props = useScriptProps(); const applyPropCue = props.apply;
+  // v6.17：道具镜头解析席位需要 cast（VRM 渲染席位）
+  const props = useScriptProps(cast.members); const applyPropCue = props.apply;
   /** v6.3：换场/重播/收场都走 clear，把手持件与共享道具一起收掉 */
   const clearProps = props.clear;
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
@@ -185,6 +186,7 @@ export function useStageScript(args: {
       setPositions,
       setDegradedCues,
       setEnded,
+      propSlot: props.resolveSlot,
       onSceneEnd: () => {
         sceneEnded = true;
       },
@@ -220,7 +222,7 @@ export function useStageScript(args: {
       cancelAnimationFrame(raf);
       scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId, session, guests.tick]);
+  }, [enabled, scene, cast, readiness.ready, runId, session, guests.tick, props.resolveSlot]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {

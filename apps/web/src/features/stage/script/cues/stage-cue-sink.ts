@@ -48,6 +48,8 @@ export interface StageCueSinkArgs {
   setEnded: (value: boolean) => void;
   /** 通知场景已结束（用于客串 tick 强制退场） */
   onSceneEnd: () => void;
+  /** v6.17：镜头对准道具时解析当前持有/渲染席位 */
+  propSlot?: (prop: string) => StageSlot | null;
 }
 
 export function createStageCueSink(args: StageCueSinkArgs): CueSink {
@@ -96,7 +98,7 @@ export function createStageCueSink(args: StageCueSinkArgs): CueSink {
         return;
       }
       // 其余通道（body/scene/prop/scale/camera/audio）只提交意图，由会话回调 writer 执行
-      for (const intent of cueToIntents(cue, cast, at)) {
+      for (const intent of cueToIntents(cue, cast, at, 'script', { propSlot: args.propSlot })) {
         const decision = session.submit(intent);
         const entry = decision.entry;
         if (entry?.kind === 'degraded') {
