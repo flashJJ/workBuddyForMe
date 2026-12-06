@@ -42,13 +42,15 @@ export function applyStageDirection(setters: StageRuntimeSetters, d: StageDirect
       setters.setExpressions(() => ({ ...INITIAL_EXPRESSION }));
       setters.setExpressionIntensities(() => ({ ...INITIAL_INTENSITY }));
       setters.setMotions(() => ({ ...LISTENING }));
+      setters.setSpeech(() => slotRecord<string | null>(null));
       setters.setLastLine(null);
       break;
     case 'focus':
       setters.setFocus(d.slot);
       break;
     case 'speech':
-      setters.setSpeech((prev) => ({ ...prev, [d.slot]: d.text }));
+      // 新台词是单写者：先清掉旧席，避免切走后口型/正弦兜底停在最后一句。
+      setters.setSpeech(() => ({ ...slotRecord<string | null>(null), [d.slot]: d.text }));
       setters.setLastLine({ slot: d.slot, text: d.text });
       break;
     case 'expression':

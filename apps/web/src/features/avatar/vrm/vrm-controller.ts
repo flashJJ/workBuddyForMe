@@ -17,9 +17,11 @@ import type { VrmControllerLike } from './session/vrm-controller-like';
 import { applyChibi, groundFeet } from './chibi/apply-chibi';
 import { VrmFrameLedger } from './overlay/vrm-frame-ledger';
 import { VrmHandSettle } from './vrm-hand-settle';
+import { VrmPoseTrace } from './vrm-pose-trace';
+import { sampleControllerTrace } from './pose-trace-wiring';
 import { collectNormalizedBones } from './norm-bones';
 import { VrmPropLayer } from './props/vrm-prop-layer'; import type { StagePropPlacement } from './props/prop-asset'; import type { PropRegistry } from './props/prop-manifest';
-import type { MotionContent } from '../animation';
+import type { MotionContent } from '../animation'; import { motionUsesHand } from './motion-hand';
 
 export type { MotionRotationConfig } from './vrm-motion-mixer';
 export type { VrmControllerLike } from './session/vrm-controller-like';
@@ -61,10 +63,10 @@ export class VrmController implements VrmControllerLike {
   private readonly tension = new VrmTension();
   /** 帧台账：区域 → 写者/优先级/意图（只记录，不拦截） */
   private readonly frames: VrmFrameLedger;
+  readonly poseTrace = new VrmPoseTrace();
   private sleeping = false;
   private faceAway = false;
   private disposed = false;
-
   constructor(
     vrm: VRM,
     gltfAnimations: THREE.AnimationClip[] | undefined,
@@ -91,10 +93,13 @@ export class VrmController implements VrmControllerLike {
     const normBones = collectNormalizedBones(vrm);
 
     this.pose = new VrmPoseLayer(vrm, normBones, motionContent);
+    this.pose.attachPoseTrace(this.poseTrace);
     this.frames = new VrmFrameLedger(this.pose);
     this.face = new VrmFaceLayer(vrm);
     this.tail = new VrmTailLayer(vrm);
-    this.mixer = new MotionMixer(vrm, gltfAnimations, motionPool, rotationConfig); this.props = new VrmPropLayer(vrm, scene, (pose, hand) => this.pose.applyPropHold(pose, hand), undefined, propRegistry);
+    this.mixer = new MotionMixer(vrm, gltfAnimations, motionPool, rotationConfig);
+    this.props = new VrmPropLayer(vrm, scene, (pose, hand) => this.pose.applyPropHold(pose, hand), undefined, propRegistry);
+    this.props.onTrace = (kind, detail) => this.poseTrace.event(kind, detail);
   }
 
   // ======= VrmControllerLike 公开方法 =======
@@ -116,15 +121,11 @@ export class VrmController implements VrmControllerLike {
   }
 
   /** fitVrmToCamera 后重新捕获基础变换（squash / 呼吸叠加的基准） */
-  captureBaseScale(fromFit = false): void {
-    this.pose.captureBase(fromFit);
-  }
+  captureBaseScale(fromFit = false): void { this.pose.captureBase(fromFit); }
   /** v6.11：表演缩放（相对取景基准；1 = 常规；场景结束由适配器回落） */ setScale(multiplier: number, options?: { durationMs?: number }): void { if (!this.disposed) this.pose.setPerformanceScale(multiplier, options?.durationMs); } get performanceScale(): number { return this.pose.performanceScale; }
 
   /** fitVrmToCamera 之前调：采样整个动作池的包围盒并集给取景用 */
-  primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null {
-    return this.mixer.primeForFit();
-  }
+  primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null { return this.poseTrace.primeForFit(() => this.mixer.primeForFit()); }
 
   startInteraction(kind: InteractionKind): void {
     if (this.disposed) return;
@@ -187,7 +188,6 @@ export class VrmController implements VrmControllerLike {
 
   /** M0d T2.2：语义表情预览（dev 面板）；null 释放所有通道 */
   setMorphChannels(channels: Record<string, number> | null): void { if (!this.disposed) this.pose.setMorphChannels(channels); }
-
   /** 帧台账：区域 → 写者/优先级/意图（dev 排查越改越乱用） */
   get frameDebug() { return this.frames.snapshot; } /** v6.9.2：当前行为 id（场景道具绑定用） */ get behaviorId(): string | null { return this.pose.behavior.id; }
   attachProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.attach(id) : Promise.resolve(this.props.detach(id)); }
@@ -206,22 +206,23 @@ export class VrmController implements VrmControllerLike {
   /** 内部 MOTION 一次性回退（无 VRMA 手势时）；返回 false 表示动作不存在 */
   playMotion(id: string): boolean { const duration = this.pose.motionDuration(id); return duration > 0 && this.pose.playReaction(id, duration); }
   /** P8 桥接点 3：剧本动作专用槽（全身体，独立于触摸反应）；返回 false = 未注册 */
-  playScriptMotion(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean { return !this.disposed && this.pose.playScriptMotion(id, options); }
+  playScriptMotion(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean {
+    const hold = this.props.hold;
+    return !this.disposed && !(hold && motionUsesHand(id, hold.hand)) && this.pose.playScriptMotion(id, options);
+  }
   stopScriptMotion(id?: string): boolean { return !this.disposed && this.pose.stopScriptMotion(id); }
   /** v4.0：内容包姿势预览（限时叠加） */
   playPose(id: string, holdMs = 2400): boolean { return !this.disposed && this.pose.playPose(id, holdMs); }
-
   setLipLevel(level: number): void { if (!this.disposed) this.face.setLipLevel(level); }
   setExpression(tag: ExpressionTag, intensity: 1 | 2 | 3 = 2): void { if (!this.disposed) this.face.setExpression(tag, intensity); }
   /** 注意：renderer 和 scene 的 dispose 由 vrm-canvas.tsx 的 disposeVrm 统一处理 */
   dispose(): void { if (this.disposed) return; this.disposed = true; this.mixer.dispose(); this.props.dispose(); }
 
   // ======= 核心 update（固定 10 步） =======
-
   update(speaking: boolean, getLevel: () => number): void {
     if (this.disposed) return;
-    // v3.0 P0：隐藏档暂停渲染后恢复时，避免一次巨大的 dt 让 SpringBone/动作跳变
-    const dt = Math.min(0.05, this.clock.getDelta());
+    // 隐藏档恢复时避免巨大 dt 跳变；v6.18 上限 100ms，低帧率档不再慢放
+    const dt = Math.min(0.1, this.clock.getDelta());
     const t = this.clock.elapsedTime;
 
     // --- Step 0: InteractionState phase 推进 ---
@@ -245,36 +246,35 @@ export class VrmController implements VrmControllerLike {
     this.pose.captureMixerPose();
     // --- Step 1.5: 待机动作轮播计时 ---
     this.mixer.tickRotation(dt);
-    // --- Step 2: squash 包络 ---
+    // --- Step 2: squash 包络；道具根跟演员锚点，尺寸只乘到道具自身（不含触摸 squash） ---
     this.pose.applySquash();
+    this.props.syncRoot(this.pose.propAnchor, this.pose.propScale);
     // --- Step 3: flash 到期检查 ---
     this.face.checkFlashExpiry();
-
     // --- Step 4: 头部叠加层（视线/点击微倾）+ 三段式微倾 ---
     const procedural = this.mixer.usesProceduralPose;
     // 交互动作期间淡出视线，避免「头被掰过去」
     const gazeWeight = this.mixer.hasGesture || this.interaction.isLooping ? 0.25 : 1;
-    this.pose.applyHeadOverlay(t, procedural, dt, gazeWeight);
+    const propHold = this.props.hold;
+    // 剧本动作写入时裁掉持物手：prop:hold（优先级 20）高于 script（15），与台账 claim 同口径
+    this.pose.applyHeadOverlay(t, procedural, dt, gazeWeight, propHold?.hand ?? null);
     const angles = this.interaction.overlayAngles();
     this.pose.applyInteractionAngles(angles.yaw, angles.pitch);
     // v3.0 P1：待机时把 A-pose 手臂收成自然下垂；clip 自带手臂动画时让位，手势/长按/被拎起/触摸反应/行为期间不干预
     const relaxable = !this.mixer.hasGesture && !this.interaction.isLooping && !this.pose.raised && !this.pose.reacting && !this.pose.seated && this.pose.behavior.id === null && this.pose.accent === null && this.pose.scriptMotion === null;
-    const relaxWeight = !relaxable ? 0 : procedural ? 1 : this.mixer.idleClipAnimatesArms ? 0 : 1; const propHold = this.props.hold;
+    const relaxWeight = !relaxable ? 0 : procedural ? 1 : this.mixer.idleClipAnimatesArms ? 0 : 1;
     this.frames.beginFrame({ procedural, gazeWeight, relaxWeight, accent: this.pose.accent, reaction: this.pose.reaction, propHold, scriptMotion: this.pose.scriptMotion });
     if (relaxWeight > 0 && this.frames.allows('idle:relax')) this.pose.relaxArms(relaxWeight, t); else if (relaxable && this.frames.allows('idle:relax')) this.pose.guardArmHang(t);
     // --- Step 5: 呼吸 + 身体微摆（交互 loop 阶段加深呼吸） ---
     this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural);
     // 手臂由 idle clip 驱动时也要补正残留腕 roll（见 vrm-hand-settle.ts）
-    this.handSettle.update({
-      pose: this.pose,
-      gesture: this.mixer.hasGesture,
-      hasProp: propHold !== null,
-      relaxable,
-      relaxWeight,
-    });
+    this.handSettle.update({ pose: this.pose, gesture: this.mixer.hasGesture, hasProp: propHold !== null, relaxable, relaxWeight });
     if (propHold && this.frames.allows('prop:hold')) this.pose.applyPropHold(propHold.pose, propHold.hand); this.frames.commit(performance.now());
     // --- Step 5.5: 环境微行为（眨眼/点头/歪头/瞥视），避免待机像摆件 ---
     this.ambient.tick(performance.now(), !this.sleeping && !this.faceAway && !this.mixer.hasGesture && this.interaction.currentPhase === 'idle');
+    // --- Step 5.9: 头颈合成限位（动作/颈压/视线/交互/呼吸全部写完后再统一裁剪）---
+    this.pose.clampHeadComposite();
+    sampleControllerTrace(this.poseTrace, this.pose, this.camera, { t, dt, propHold });
     // --- Step 6: vrm.update → normalized → raw → 场景 + SpringBone ---
     // normalized bone 在 Step 4 已写好；vrm.update 同步到 raw、应用到 mesh 并驱动 SpringBone
     this.vrm.update(dt);
@@ -282,10 +282,10 @@ export class VrmController implements VrmControllerLike {
     this.tail.update(t); this.props.update(dt * 1000);
 
     // --- Step 7: morph 表情层 ---
-    this.face.applyExpressionLayer(speaking);
+    this.face.applyExpressionLayer(speaking, dt, this.pose.stageStanceEnabled);
 
     // --- Step 8: 口型 aa ---
-    this.face.applyLipSync(speaking, getLevel);
+    this.face.applyLipSync(speaking, getLevel, dt);
 
     // --- Step 9: 程序化眨眼 ---
     this.face.applyBlink(dt);

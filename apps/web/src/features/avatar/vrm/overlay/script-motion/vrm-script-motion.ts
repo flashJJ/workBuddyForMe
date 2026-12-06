@@ -11,7 +11,8 @@ import type { BoneMask } from '../../../animation/contracts';
  * - 非循环动作在结尾按 fadeMs 淡出后自动释放；循环动作由场景结束显式 stop。
  */
 
-const SCRIPT_MOTION_MASK: BoneMask = {
+/** 剧本动作默认 mask；持物手由调用方裁剪（prop:hold 优先级更高） */
+export const SCRIPT_MOTION_MASK: BoneMask = {
   include: ['spine', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'],
 };
 /** 淡入/淡出默认时长；与 M1 过渡矩阵同口径，cue.fadeMs 可覆盖 */
@@ -71,8 +72,8 @@ export class VrmScriptMotionOverlay {
     return this.current?.id ?? null;
   }
 
-  /** 每帧推进；返回 true = 本帧写入了身体（待机余兴/垂臂应让位） */
-  update(dtMs: number): boolean {
+  /** 每帧推进；mask 可裁剪被更高优先级（prop:hold）占据的区域 */
+  update(dtMs: number, mask: BoneMask = SCRIPT_MOTION_MASK): boolean {
     const cur = this.current;
     if (!cur) return false;
     cur.elapsedMs += dtMs;
@@ -83,7 +84,7 @@ export class VrmScriptMotionOverlay {
     }
     const weight = this.weight(cur);
     if (weight <= 0) return false;
-    this.anim.applyMotion(cur.id, cur.elapsedMs, weight, 0, SCRIPT_MOTION_MASK);
+    this.anim.applyMotion(cur.id, cur.elapsedMs, weight, 0, mask);
     return true;
   }
 

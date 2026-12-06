@@ -32,6 +32,13 @@ export interface StageCueSinkSession {
   enterAct: (act: string | null) => void;
 }
 
+/** 无显式 ms 的台词按字数估算口型留存，避免剧本只发一次 speech 后一直播放正弦口型 */
+export function speechHoldMs(text: string, explicit?: number): number {
+  if (explicit && explicit > 0) return Math.min(120_000, explicit);
+  const chars = Array.from(text).length;
+  return Math.min(12_000, Math.max(3_600, 2_400 + chars * 170));
+}
+
 export interface StageCueSinkArgs {
   cast: ScriptCast;
   session: StageCueSinkSession;
@@ -77,7 +84,11 @@ export function createStageCueSink(args: StageCueSinkArgs): CueSink {
           : cue.text?.trim() || (cue.pool ? args.tRef.current(pickPetLine(cue.pool)) : '');
         if (!text) return;
         controller.applyDirection({ t: 'focus', slot });
-        controller.applyDirection({ t: 'speech', slot, text, seq: args.lineSeqRef.current });
+        const explicitMs = cue.kind === 'line' ? cue.ms : undefined;
+        controller.applyDirection({
+          t: 'speech', slot, text, seq: args.lineSeqRef.current,
+          ttlMs: speechHoldMs(text, explicitMs),
+        });
         args.lineSeqRef.current += 1;
         args.setIndex(args.lineSeqRef.current);
         args.setCurrent({ slot, text });

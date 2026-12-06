@@ -7,6 +7,7 @@ import {
   collectPresetMorphNames,
   resolveKkExpression,
   stripMouthMorphs,
+  stripOpenMouthMorphs,
 } from './kk-expression-presets';
 import { KkFaceDriver } from './kk-face-driver';
 
@@ -81,6 +82,16 @@ describe('KK 表情组合预设', () => {
     expect(resolveKkExpression('surprise', 2).get('Mouth_shocked_small_op')).toBe(1);
     expect(resolveKkExpression('surprise', 3).get('Mouth_shocked_op')).toBe(1);
     expect(resolveKkExpression('smirk', 2).get('Eyes_smug_op')).toBe(0.6);
+  });
+
+  it('舞台倾听态只剥离开口嘴型，保留闭嘴微笑与眉眼', () => {
+    const surprised = resolveKkExpression('surprise', 2);
+    const listening = stripOpenMouthMorphs(surprised);
+    expect(listening.has('Mouth_shocked_small_op')).toBe(false);
+    expect(listening.get('Eyebrows_shocked_op')).toBe(1);
+
+    const joy = resolveKkExpression('joy', 3);
+    expect(stripOpenMouthMorphs(joy).get('Mouth_happy_broad_cl')).toBe(1);
   });
 
   it('joy 强度 3 用闭口笑，避免带出舌头；说话态剥离嘴部 morph', () => {

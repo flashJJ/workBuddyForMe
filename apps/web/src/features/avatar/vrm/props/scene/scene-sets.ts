@@ -19,17 +19,17 @@ export const SCENE_SETS: Readonly<Record<string, SceneSetSpec>> = {
   'scene.desk-work': {
     id: 'scene.desk-work',
     presets: {
-      // 桌宠窗 270×480：桌前站立，桌面在腰高，笔记本与纸张落在桌面上
+      // 桌宠窗 270×480：桌前站立，桌面在腰高；v6.18 与舞台对齐前移，避免贴近身体
       pet: [
-        { id: 'desk', x: 0, y: 0, z: 0.3, rotationY: 0 },
-        { id: 'laptop', x: 0, y: 0.955, z: 0.34, rotationY: 0, scale: 0.72 },
-        { id: 'papers', x: -0.2, y: 0.955, z: 0.27, rotationY: 0.18, scale: 0.9 },
+        { id: 'desk', x: 0, y: 0, z: 0.36, rotationY: 0 },
+        { id: 'laptop', x: 0, y: 0.955, z: 0.4, rotationY: 0, scale: 0.72 },
+        { id: 'papers', x: -0.2, y: 0.955, z: 0.33, rotationY: 0.18, scale: 0.9 },
       ],
-      // 舞台：先按世界原点的单席演员摆放；v6.10 起舞台按席锚点偏移
+      // 舞台：先按世界原点的单席演员摆放；v6.18 前移/外移，避免书桌/书架/灯贴身穿头
       stage: [
-        { id: 'desk', x: 0, y: 0, z: 0.36, rotationY: 0, seat: 'center' },
-        { id: 'laptop', x: 0, y: 0.955, z: 0.4, rotationY: 0, scale: 0.72, seat: 'center' },
-        { id: 'papers', x: -0.2, y: 0.955, z: 0.33, rotationY: 0.18, scale: 0.9, seat: 'center' },
+        { id: 'desk', x: 0, y: 0, z: 0.44, rotationY: 0, seat: 'center' },
+        { id: 'laptop', x: 0, y: 0.955, z: 0.48, rotationY: 0, scale: 0.72, seat: 'center' },
+        { id: 'papers', x: -0.2, y: 0.955, z: 0.41, rotationY: 0.18, scale: 0.9, seat: 'center' },
       ],
     },
   },
@@ -38,18 +38,19 @@ export const SCENE_SETS: Readonly<Record<string, SceneSetSpec>> = {
     id: 'scene.study-room',
     presets: {
       pet: [
-        { id: 'desk', x: 0, y: 0, z: 0.3, rotationY: 0 },
+        { id: 'desk', x: 0, y: 0, z: 0.36, rotationY: 0 },
         { id: 'chair', x: 0.33, y: 0, z: 0.12, rotationY: -0.6, scale: 0.8 },
         { id: 'bookshelf', x: -0.4, y: 0, z: -0.02, rotationY: 0.4, scale: 0.5 },
-        { id: 'lamp', x: -0.46, y: 0, z: -0.12, rotationY: 0.4 },
-        { id: 'papers', x: -0.2, y: 0.955, z: 0.27, rotationY: 0.18, scale: 0.9 },
+        { id: 'lamp', x: -0.52, y: 0, z: -0.12, rotationY: 0.4 },
+        { id: 'papers', x: -0.2, y: 0.955, z: 0.33, rotationY: 0.18, scale: 0.9 },
       ],
+      // 舞台：v6.18 桌/椅前移、书架与灯外移，避免贴身穿头
       stage: [
-        { id: 'desk', x: 0, y: 0, z: 0.36, rotationY: 0, seat: 'center' },
-        { id: 'chair', x: 0, y: 0, z: 0.16, rotationY: Math.PI, scale: 0.9, seat: 'center' },
-        { id: 'bookshelf', x: -0.55, y: 0, z: 0.1, rotationY: 0.4, seat: 'center' },
-        { id: 'lamp', x: -0.62, y: 0, z: -0.05, rotationY: 0.4, seat: 'center' },
-        { id: 'papers', x: -0.2, y: 0.955, z: 0.33, rotationY: 0.18, scale: 0.9, seat: 'center' },
+        { id: 'desk', x: 0, y: 0, z: 0.46, rotationY: 0, seat: 'center' },
+        { id: 'chair', x: -0.38, y: 0, z: 0.06, rotationY: 0.5, scale: 0.9, seat: 'center' },
+        { id: 'bookshelf', x: -0.82, y: 0, z: 0.3, rotationY: 0.4, seat: 'center' },
+        { id: 'lamp', x: -0.9, y: 0, z: 0.04, rotationY: 0.4, seat: 'center' },
+        { id: 'papers', x: -0.2, y: 0.955, z: 0.43, rotationY: 0.18, scale: 0.9, seat: 'center' },
       ],
     },
   },

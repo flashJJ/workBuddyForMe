@@ -116,3 +116,24 @@ describe('PetRuntime（v5.7 键入钩子启停）', () => {
     expect(mocks.start).not.toHaveBeenCalled();
   });
 });
+
+describe('PetRuntime 舒适缩放窗口尺寸（v6.18 拖拽缩放丢失）', () => {
+  it('scale=1.3 时 windowSize 与 setBounds 都用缩放尺寸，而不是基础 270×480', () => {
+    const { runtime, win } = createRuntime();
+    const setBounds = vi.fn();
+    win.setBounds = setBounds;
+
+    runtime.reportComfort({ scale: 1.3, opacity: 1, quiet: false });
+
+    expect(runtime.windowSize()).toEqual({ width: 351, height: 624 });
+    expect(setBounds).toHaveBeenCalledTimes(1);
+    expect(setBounds.mock.calls[0]![0]).toMatchObject({ width: 351, height: 624 });
+  });
+
+  it('scale 回到 1 时 windowSize 恢复基础尺寸', () => {
+    const { runtime } = createRuntime();
+    runtime.reportComfort({ scale: 1.3, opacity: 1, quiet: false });
+    runtime.reportComfort({ scale: 1, opacity: 1, quiet: false });
+    expect(runtime.windowSize()).toEqual({ width: 270, height: 480 });
+  });
+});

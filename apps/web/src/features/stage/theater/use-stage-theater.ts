@@ -45,8 +45,10 @@ export function useStageTheater(args: {
   applyDirection: (direction: StageDirection) => void;
   /** 传入后启用语音与 BGM；不传时只走纯字幕轮播 */
   voice?: StageVoice;
+  /** 暂停/切后台时清口型；缺省仅不推进时间线 */
+  clearSpeech?: () => void;
 }): StageTheaterState {
-  const { enabled, episode, applyDirection, voice } = args;
+  const { enabled, episode, applyDirection, voice, clearSpeech } = args;
   const total = episode.lines.length;
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -106,11 +108,18 @@ export function useStageTheater(args: {
   }, [enabled, playing, readiness.ready, hidden, index, total, episode]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !playing || hidden) return;
     for (const direction of theaterDirections(episode, index)) {
       applyDirection(direction);
     }
-  }, [enabled, episode, index, applyDirection]);
+    // playing/hidden 参与：恢复演出时重放当前句，重建已被清理的发言状态。
+  }, [enabled, episode, index, playing, hidden, applyDirection]);
+
+  // 暂停/切后台/收场立即收口型；恢复时上面的 effect 重建当前句发言状态
+  useEffect(() => {
+    if (enabled && playing && !hidden) return;
+    clearSpeech?.();
+  }, [enabled, playing, hidden, clearSpeech]);
 
   const restart = useCallback(() => {
     setIndex(0);

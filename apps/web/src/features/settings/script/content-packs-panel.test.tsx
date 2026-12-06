@@ -3,8 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders } from '@/test/render';
 import type { ContentPackRow } from '@wbfm/core/services';
-import { ContentPacksView, type ContentPacksViewProps } from './content-packs-panel';
+import {
+  ContentPacksView,
+  PACK_MANAGER_QUERY_KEY,
+  type ContentPacksViewProps,
+} from './content-packs-panel';
 import { ContentPackManager } from './content-pack-manager';
+import { API } from '@/lib/api/endpoints';
 
 const BASE: ContentPacksViewProps = {
   ready: true,
@@ -81,6 +86,10 @@ const PACK_ROW: ContentPackRow = {
 };
 
 describe('v6.15 M1：内容包管理', () => {
+  it('B-106：舞台内容包使用独立查询键，不与知识库内容包共用缓存', () => {
+    expect(PACK_MANAGER_QUERY_KEY).not.toEqual(API.contentPacks);
+  });
+
   it('展示来源、版本、许可、校验和与登记数量，可发起停用', () => {
     const onToggle = vi.fn();
     renderWithProviders(

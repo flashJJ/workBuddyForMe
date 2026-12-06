@@ -5,9 +5,13 @@
  * M4 新增表演动作按白名单放行，其余动作退化为不执行并计入降级数。
  */
 
-import type { Cue, ScriptGesture } from '@wbfm/shared/schemas';
+import {
+  SCRIPT_STAGE_MOTIONS,
+  STAGE_SAFE_BEHAVIORS,
+  type Cue,
+  type ScriptGesture,
+} from '@wbfm/shared/schemas';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
-import { STAGE_SAFE_BEHAVIORS, STAGE_SAFE_MOTIONS } from '../theater/stage-motion-adapter';
 
 /** 被舞台拒绝的 cue 类型（降级清单按它分组） */
 export type DegradedCueKind = 'motion' | 'behavior' | 'pose' | 'scene' | 'actor' | 'prop' | 'guest';
@@ -33,28 +37,7 @@ export function countSceneLines(cues: readonly Cue[]): number {
   return total;
 }
 
-/** M5 演出动作：上半身为主，需真机验收后再收紧/放宽 */
-export const SCRIPT_STAGE_MOTIONS: readonly string[] = [
-  ...STAGE_SAFE_MOTIONS,
-  'motion.clap',
-  'motion.palm-up',
-  'motion.point',
-  'motion.point-left',
-  'motion.point-front',
-  'motion.salute',
-  'motion.think',
-  'motion.cover-mouth',
-  'motion.offer-hand',
-  'motion.tidy-hem',
-  'motion.watch',
-  'motion.nod-slow',
-  'motion.head-tilt-curious',
-  'motion.wave-left',
-  // v6.1：song 高频动作 + dance 序列动作；均已登记手臂意图/执行器
-  'motion.shy',
-  'motion.stomp',
-  'motion.side-stretch',
-];
+/** M5 演出动作：上半身为主；唯一来源见 shared `SCRIPT_STAGE_MOTIONS`（B-119） */
 
 const GESTURE_MOTION: Readonly<Record<ScriptGesture, string>> = {
   nod: 'motion.nod',

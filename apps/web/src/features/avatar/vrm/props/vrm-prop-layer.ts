@@ -4,34 +4,27 @@ import { applyPropAnimation, ensurePourStream, type PropAnimationId } from './pr
 import { PROPS, type PropRegistry, type PropSpec } from './prop-manifest';
 import {
   GltfPropLoader,
+  applyPropRootTransform,
   applyStagePlacement,
+  createPropRoot,
   disposeObject,
   placementPropId,
   type PropAssetLoader,
   type PropHold,
+  type PropRootAnchor,
   type StagePropPlacement,
 } from './prop-asset';
 import { mountHandProp } from './vrm-prop-mount';
 import { StageSceneSlots } from './scene/stage-scenes';
 
 export type { PropAssetLoader, PropHold, StagePropPlacement } from './prop-asset';
-
-/**
- * 道具层（S2 手持 / S4 场景）：
- * - hand 挂 raw hand 骨并随角色动作；stage 挂渲染场景根节点，不跟随拎起/呼吸；
- * - GLB 只加载一次并留在池里，attach/detach/show/hide 只改变父节点；
- * - v6.10：场景道具按实例键维护，同一资产可放多件（两把椅子）。
- *
- * 不参与动效库的骨骼合成；持物手型由 `VrmPoseLayer.applyPropHold` 应用。
- */
-
+/** 道具层：hand 挂手骨随动作；stage 挂 propRoot（跟演员锚点并随角色缩放）。 */
 interface AttachedProp {
   id: string;
   object: THREE.Object3D;
   parent: THREE.Object3D;
   hold: PropHold | null;
   animation?: PropAnimationId;
-  /** v6.6：持物默认静止；只有 use 才播放道具自身动画（倒水/翻书/举杯） */
   animationActive: boolean;
   elapsedMs: number;
   baseQuaternion: THREE.Quaternion;
@@ -39,13 +32,9 @@ interface AttachedProp {
 
 export class VrmPropLayer {
   private readonly attached = new Map<string, AttachedProp>();
-  /** hand 道具：已请求的持物手型；加载期间也生效 */
   private readonly requested = new Map<string, PropHold>();
-  /** stage 道具：已请求显示；hide 可取消尚未完成的加载 */
   private readonly stageRequested = new Set<string>();
-  /** v6.2 M3：舞台共享计划（id → 落点），syncStage 的权威数据 */
   private readonly stagePlaced = new Map<string, StagePropPlacement>();
-  /** v6.9.1：按占用者分槽的场景组；合并后下发，任何一方收起都不会误删别人的道具 */
   private readonly stageScenes = new StageSceneSlots((placements) => this.syncStage(placements));
   /** GLB 对象池：只加载一次，卸下后仍保留供复用 */
   private readonly loaded = new Map<string, THREE.Object3D>();
@@ -53,6 +42,9 @@ export class VrmPropLayer {
   private readonly loader: PropAssetLoader;
   private readonly getProps: () => PropRegistry;
   private disposed = false;
+  private readonly root: THREE.Group;
+  /** T9.2：由 controller 注入；disabled 时 trace 内部直接丢弃 */
+  onTrace?: (kind: string, detail?: Record<string, unknown>) => void;
 
   /**
    * @param stage 渲染场景根节点（不是 vrm.scene）；stage 道具挂这里
@@ -66,16 +58,17 @@ export class VrmPropLayer {
   ) {
     this.loader = loader ?? new GltfPropLoader();
     this.getProps = getProps ?? (() => PROPS);
+    this.root = createPropRoot(this.stage);
   }
 
-  get hold(): PropHold | null {
-    for (const hold of this.requested.values()) return hold;
-    return null;
-  }
+  /** v6.18：根 = 演员锚点 × 舞台朝向 × 角色世界缩放；落点与尺寸一起乘 */
+  syncRoot(anchor: PropRootAnchor, scale: number): void { applyPropRootTransform(this.root, anchor, scale); }
+
+  get hold(): PropHold | null { return this.requested.values().next().value ?? null; }
 
   get debug(): { ids: string[]; pending: string[]; hold: PropHold | null } {
-    const pending = [...new Set([...this.requested.keys(), ...this.stageRequested])].filter(
-      (id) => !this.attached.has(id),
+    const pending = [...this.requested.keys(), ...this.stageRequested].filter(
+      (id, i, all) => all.indexOf(id) === i && !this.attached.has(id),
     );
     return { ids: [...this.attached.keys()], pending, hold: this.hold };
   }
@@ -92,6 +85,7 @@ export class VrmPropLayer {
 
     const hold: PropHold = { hand: spec.hand ?? 'right', pose: spec.handPose ?? 'pose.prop-hold' };
     this.requested.set(id, hold);
+    this.onTrace?.('prop:attach-start', { id, hand: hold.hand, pose: hold.pose });
     try {
       const object = await this.load(id, spec);
       if (this.disposed || !this.requested.has(id)) return false;
@@ -107,6 +101,7 @@ export class VrmPropLayer {
         return false;
       }
       if (spec.animation === 'pour') ensurePourStream(object);
+      this.onTrace?.('prop:attach-mounted', { id, hand: hold.hand, pose: hold.pose });
       this.attached.set(id, {
         id,
         object,
@@ -136,11 +131,11 @@ export class VrmPropLayer {
       const object = await this.load(id, spec);
       if (this.disposed || !this.stageRequested.has(id) || this.attached.has(id)) return false;
       applyStagePlacement(object, id, spec);
-      this.stage.add(object);
+      this.root.add(object);
       this.attached.set(id, {
         id,
         object,
-        parent: this.stage,
+        parent: this.root,
         hold: null,
         animation: spec.animation,
         animationActive: false,
@@ -176,13 +171,13 @@ export class VrmPropLayer {
   }
 
   /** v6.9.1：按占用者同步场景组；收起只清自己那一槽，不误删其他通道仍在显示的桌子。 */
-  syncStageScene(owner: string, placements: readonly StagePropPlacement[] | null): void {
-    if (!this.disposed) this.stageScenes.set(owner, placements);
-  }
+  syncStageScene(owner: string, placements: readonly StagePropPlacement[] | null): void { if (!this.disposed) this.stageScenes.set(owner, placements); }
 
   detach(id: string): boolean {
     const cancelled = this.requested.delete(id);
-    return this.release(id) || cancelled;
+    const released = this.release(id);
+    if (released || cancelled) this.onTrace?.('prop:detach', { id, released, cancelled });
+    return released || cancelled;
   }
 
   /** v6.3：hide 同时取消加载中的手持请求与持物手型，避免收场后道具「复活」 */
@@ -202,8 +197,7 @@ export class VrmPropLayer {
   use(id: string): boolean {
     const prop = this.attached.get(id);
     if (!prop?.animation) return false;
-    prop.elapsedMs = 0;
-    prop.animationActive = true;
+    prop.elapsedMs = 0; prop.animationActive = true;
     return true;
   }
 
@@ -224,6 +218,7 @@ export class VrmPropLayer {
     this.stagePlaced.clear();
     this.stageScenes.clear();    for (const prop of this.attached.values()) prop.parent.remove(prop.object);
     this.attached.clear();
+    this.stage.remove(this.root);
     for (const object of this.loaded.values()) disposeObject(object);
     this.loaded.clear();
     this.loading.clear();
@@ -245,11 +240,11 @@ export class VrmPropLayer {
       // 静物不继续倒水：清掉手持阶段可能留下的水柱
       const stream = object.getObjectByName('wbfm-pour-stream');
       if (stream) stream.visible = false;
-      this.stage.add(object);
+      this.root.add(object);
       this.attached.set(placement.id, {
         id: placement.id,
         object,
-        parent: this.stage,
+        parent: this.root,
         hold: null,
         // 落点件是静物：桌面上的杯子不应该继续倾倒
         animation: spec.kind === 'stage' ? spec.animation : undefined,

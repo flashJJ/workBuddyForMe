@@ -15,6 +15,8 @@ export interface PetMotionOptions {
   /** 拖拽/滑行/坐立稳定后回写位置（与具体控制器窗口类型无关，只依赖 getBounds） */
   persist(win: PetDragWindow | PetSitWindow): void;
   forceInteractive(): void;
+  /** 当前规范窗口尺寸（含舒适缩放）；缺省用基础尺寸 */
+  getFixedSize?: () => { width: number; height: number };
 }
 
 export interface PetMotionControllers {
@@ -26,8 +28,9 @@ export interface PetMotionControllers {
 /** 拖拽 / 抛掷 / 坐立装配：PetManager 只保留窗口生命周期与编排 */
 export function createPetMotionControllers(opts: PetMotionOptions): PetMotionControllers {
   const { deps } = opts;
-  // 桌宠窗固定尺寸（不可缩放）：拖拽/滑行一律回写规范尺寸，避免棘轮式变大
-  const fixedSize = () => ({ width: PET_WINDOW_WIDTH, height: PET_WINDOW_HEIGHT });
+  // 桌宠窗尺寸随舒适缩放变化：拖拽/滑行必须钉住当前规范尺寸，
+  // 否则回写基础尺寸会把 130% 等缩放效果抹掉（v6.18 修复）。
+  const fixedSize = opts.getFixedSize ?? (() => ({ width: PET_WINDOW_WIDTH, height: PET_WINDOW_HEIGHT }));
 
   const thrower = new PetThrowController({
     setInterval: deps.setInterval, clearInterval: deps.clearInterval,

@@ -31,7 +31,7 @@ export interface GeneratedScriptsState {
   loading: boolean;
   ticking: boolean;
   message: string | null;
-  generate: () => Promise<void>;
+  generate: () => Promise<PetScriptGenerationResult | null>;
   tick: () => Promise<void>;
   toggleSchedule: (enabled: boolean) => Promise<void>;
   refresh: () => Promise<void>;
@@ -82,8 +82,8 @@ export function useGeneratedScripts(enabled: boolean): GeneratedScriptsState {
     }
   }, [enabled, applyView]);
 
-  const generate = React.useCallback(async () => {
-    if (!enabled || loading) return;
+  const generate = React.useCallback(async (): Promise<PetScriptGenerationResult | null> => {
+    if (!enabled || loading) return null;
     setLoading(true);
     setMessage(null);
     try {
@@ -97,8 +97,10 @@ export function useGeneratedScripts(enabled: boolean): GeneratedScriptsState {
           ? `已生成 ${result.scenes[0]?.id ?? ''}（${result.usage.tokens} tok）`
           : `回落本地池：${result.issues[0] ?? result.reason}`,
       );
+      return result;
     } catch (error) {
       setMessage(`生成失败：${error instanceof Error ? error.message : '未知错误'}`);
+      return null;
     } finally {
       setLoading(false);
     }

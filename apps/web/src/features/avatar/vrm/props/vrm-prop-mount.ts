@@ -71,6 +71,11 @@ export function mountHandProp(args: {
     worldQuat.multiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, spec.pitch));
   }
   object.quaternion.copy(handModel.invert().multiply(worldQuat));
+  // v6.18 B-123：沿道具自身杆轴滑动，把拳心送到真正的握把段（伞的 J 弯把在原点上方）
+  if (spec.slide) {
+    const shaft = new THREE.Vector3(0, 1, 0).applyQuaternion(object.quaternion);
+    object.position.addScaledVector(shaft, spec.slide);
+  }
   object.scale.setScalar(spec.scale ?? 1);
   object.name = `wbfm-prop-${spec.id}`;
   hand.add(object);

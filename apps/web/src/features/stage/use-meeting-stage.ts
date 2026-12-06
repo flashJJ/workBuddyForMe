@@ -107,6 +107,9 @@ export function useMeetingStage(
                 mode: frame.data.mode,
                 autoRounds: frame.data.autoRounds,
               }));
+              if (['finished', 'aborted'].includes(frame.data.status)) {
+                controller.clearSpeech();
+              }
             }
             for (const direction of adaptMeetingFrame(adapterRef.current, frame)) {
               controller.applyDirection(direction);

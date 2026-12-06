@@ -117,6 +117,7 @@ export function theaterDirections(episode: TheaterEpisode, index: number): Stage
   if (!line) return [];
   return [
     { t: 'focus', slot: line.slot },
+    // 不设固定 ttl：TTS 可能比文本估算更久；下一句/cast/暂停负责切口型。
     { t: 'speech', slot: line.slot, text: line.text, seq: safe },
     { t: 'expression', slot: line.slot, tag: line.expression, intensity: line.expressionIntensity ?? 2 },
     { t: 'motion', slot: line.slot, group: line.motion },

@@ -6,8 +6,8 @@ import {
   gazeAngles,
   normalizeGaze,
   rigPitchSign,
-  smoothDamp,
 } from './gaze';
+import { smoothDamp } from '../animation/math';
 
 const DEG = Math.PI / 180;
 

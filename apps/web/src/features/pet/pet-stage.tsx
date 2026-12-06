@@ -113,6 +113,7 @@ export function PetStage({
   const frameMode = usePetFrameMode(voiceState);
   const sleep = usePetSleep(voiceState, typingActiveRef); const sleeping = sleep.sleeping;
   const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
+  const runGeneration = generated.generate;
   const onScriptPanelRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('script-panel', rect, bridge), [bridge]); const onMotionMenuRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('motion-menu', rect, bridge), [bridge]);
   const [line, setLine] = React.useState<string>(''); const lineTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const showLine = React.useCallback((text: string, durationMs: number) => {
@@ -170,7 +171,21 @@ export function PetStage({
   });
 
   // v3.0 M1：首次见面问候 + 右键快捷动作（静音/主动说话/干饭/炸毛）
-  usePetCompanion({ linesEnabled, script, showLine, t });
+  // v6.18：右键「现编一段」主动触发 AI 生成；生成期间只给轻提示，不打断当前表演
+  const generateScript = React.useCallback(async () => {
+    showLine(t('pet.journal.generating'), 2400);
+    const result = await runGeneration();
+    if (!result) return;
+    const first = result.scenes[0];
+    const label = first ? (result.sceneMeta[first.id]?.theme ?? first.id) : '';
+    showLine(
+      result.ok
+        ? t('pet.journal.generated', { title: label })
+        : t('pet.journal.generateFallback', { reason: result.issues[0] ?? result.reason }),
+      4200,
+    );
+  }, [runGeneration, showLine, t]);
+  usePetCompanion({ linesEnabled, script, showLine, t, generateScript: scriptReady ? generateScript : undefined });
   const inDnd = isDoNotDisturbHour(new Date().getHours(), {
     enabled: dndEnabled,
     startHour: dndStartHour,

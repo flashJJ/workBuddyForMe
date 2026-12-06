@@ -58,16 +58,29 @@ for (const side of ['left', 'right'] as const) {
       };
     }
   }
-  LIMITS[`${side}ThumbMetacarpal`] = {
+  const thumb: BoneLimits = {
     x: [-15 * DEG, 15 * DEG],
     y: [-15 * DEG, 15 * DEG],
     z: mirror > 0 ? [-10 * DEG, 60 * DEG] : [-60 * DEG, 10 * DEG],
   };
-  LIMITS[`${side}ThumbProximal`] = { ...LIMITS[`${side}ThumbMetacarpal`] };
-  LIMITS[`${side}ThumbDistal`] = { ...LIMITS[`${side}ThumbMetacarpal`] };
+  LIMITS[`${side}ThumbMetacarpal`] = {
+    ...thumb,
+    // 只有掌骨需要对掌自由度；近节/远节仍沿用 ±15°，不放开指间关节。
+    y: [-65 * DEG, 65 * DEG],
+  };
+  LIMITS[`${side}ThumbProximal`] = { ...thumb };
+  LIMITS[`${side}ThumbDistal`] = { ...thumb };
 }
 
 export const JOINT_LIMITS: Readonly<Record<string, BoneLimits>> = LIMITS;
+
+/**
+ * v6.18 B-123：头颈「合成」限位（MUST）。
+ *
+ * 单骨限位拦不住叠加：neck 与 head 各自合规，合起来仍可能把头弯进胸口。
+ * 这里约束 neck+head 的俯仰（x）与侧倾（z）合计值；运行时同口径裁剪。
+ */
+export const HEAD_CHAIN_LIMITS = { pitch: 0.7, roll: 0.3 } as const;
 
 export interface PoseLimitIssue {
   poseId: string;
@@ -112,4 +125,35 @@ export function validatePoses(
   limits: Readonly<Record<string, BoneLimits>> = JOINT_LIMITS,
 ): PoseLimitIssue[] {
   return poses.flatMap((pose) => validatePose(pose, limits));
+}
+
+/**
+ * 头颈合成校验：neck 与 head 的俯仰（x）/侧倾（z）分别求和后比对上限。
+ * 返回的 bone 记为 `neck+head`，axis 为超限的轴。
+ */
+export function validateHeadChain(
+  pose: PoseDefinition,
+  limits: { pitch: number; roll: number } = HEAD_CHAIN_LIMITS,
+): PoseLimitIssue[] {
+  const neck = pose.bones.neck;
+  const head = pose.bones.head;
+  const issues: PoseLimitIssue[] = [];
+  const check = (axis: Axis, max: number): void => {
+    const value = (neck?.[axis] ?? 0) + (head?.[axis] ?? 0);
+    if (!Number.isFinite(value)) return;
+    if (Math.abs(value) > max) {
+      issues.push({ poseId: pose.id, bone: 'neck+head', axis, value, min: -max, max });
+    }
+  };
+  check('x', limits.pitch);
+  check('z', limits.roll);
+  return issues;
+}
+
+/** 批量头颈合成校验（入库测试） */
+export function validateHeadChains(
+  poses: readonly PoseDefinition[],
+  limits: { pitch: number; roll: number } = HEAD_CHAIN_LIMITS,
+): PoseLimitIssue[] {
+  return poses.flatMap((pose) => validateHeadChain(pose, limits));
 }

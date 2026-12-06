@@ -10,6 +10,7 @@ export const PET_QUICK_ACTIONS = [
   'toggle-proactive',
   'play-eat-rice',
   'play-called-fat',
+  'generate-script',
 ] as const;
 export type PetQuickAction = (typeof PET_QUICK_ACTIONS)[number];
 
