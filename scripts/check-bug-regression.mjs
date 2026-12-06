@@ -12,6 +12,12 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REGISTRY = join(ROOT, 'docs', 'wiki', 'bug-registry.md');
+
+// GitHub 公开副本会剔除 docs/wiki 等内部资料；精简检出时该门禁无输入，直接跳过。
+if (!existsSync(REGISTRY)) {
+  console.log('Bug 回归引用检查跳过：当前检出不含内部资料 docs/wiki/bug-registry.md');
+  process.exit(0);
+}
 const SCAN_DIRS = ['apps', 'packages', 'tests', 'scripts'];
 const SKIP_DIRS = new Set([
   'node_modules',
