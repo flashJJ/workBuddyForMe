@@ -21,6 +21,7 @@ interface Props {
 export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, visible, onError }: Props) {
   const [draft, setDraft] = React.useState('');
   const [sound, setSound] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
   const active = meeting.status === 'active';
   const commands = useMeetingCommands({
     meetingId,
@@ -40,7 +41,7 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, vis
     onError,
   });
 
-  if (!visible) return null;
+  const shown = !controller.uiHidden && (visible || focused);
 
   const submit = () => {
     if (!draft.trim()) return;
@@ -60,9 +61,14 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, vis
 
   return (
     <div
-      className="pointer-events-auto absolute inset-x-0 bottom-0 z-40 mx-auto w-full max-w-3xl space-y-1.5 p-3"
+      className={`absolute inset-x-0 bottom-0 z-40 mx-auto w-full max-w-3xl space-y-1.5 p-3 transition-opacity duration-200 ${shown ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
       data-testid="meeting-theater-layer"
       data-busy={meeting.turnBusy}
+      data-visible={shown}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+      }}
     >
       <MeetingTranscript
         messages={meeting.messages}
