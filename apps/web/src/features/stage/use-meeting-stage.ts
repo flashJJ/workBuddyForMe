@@ -58,8 +58,16 @@ export function useMeetingStage(
     const loadDetail = async (): Promise<MeetingDetailView | null> => {
       try {
         const detail = await apiGet<MeetingDetailView>(API.meeting(meetingId));
-        if (!stopped && detail.turn) {
-          dispatch({ type: 'turn_state', state: detail.turn.state, revision: detail.turn.revision });
+        if (!stopped) {
+          dispatch({
+            type: 'detail',
+            status: detail.meeting.status,
+            mode: detail.meeting.mode,
+            autoRounds: detail.meeting.autoRounds,
+            messages: detail.messages,
+            turnActive: detail.turnActive,
+            turnRevision: detail.turn?.revision,
+          });
         }
         return detail;
       } catch {
@@ -142,8 +150,17 @@ export function useMeetingStage(
       }
     })();
 
+    const poll = window.setInterval(() => {
+      if (!stopped && document.visibilityState === 'visible') {
+        void loadDetail().then((detail) => {
+          if (detail && detail.meeting.status !== 'active') window.clearInterval(poll);
+        });
+      }
+    }, 5000);
+
     return () => {
       stopped = true;
+      window.clearInterval(poll);
       signal.abort();
     };
     // 控制器在会议生命周期内稳定；不把 SSE delta 状态作为依赖。

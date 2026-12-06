@@ -29,8 +29,11 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const [outbox, setOutbox] = React.useState<MeetingOutboxState>({ queued: [], sending: null });
   const [stopping, setStopping] = React.useState(false);
   const [ending, setEnding] = React.useState(false);
-  const [retryBlocked, setRetryBlocked] = React.useState(false);
+  const [waitReason, setWaitReason] = React.useState<'busy' | 'backoff' | 'exhausted' | null>(null);
+  const waitReasonRef = React.useRef<typeof waitReason>(null);
   const [idleBarrier, setIdleBarrier] = React.useState<number | null>(null);
+  const failuresRef = React.useRef(0);
+  const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleBarrierRef = React.useRef<number | null>(null);
   const sendingRef = React.useRef(false);
   const outboxRef = React.useRef(outbox);
@@ -41,10 +44,13 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const onErrorRef = React.useRef(onError);
   onErrorRef.current = onError;
 
-  React.useEffect(() => () => { mountedRef.current = false; }, []);
+  React.useEffect(() => () => {
+    mountedRef.current = false;
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+  }, []);
 
   const sendNext = React.useCallback(async () => {
-    if (!meetingId || !active) return;
+    if (!meetingId || !active || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
     const barrier = idleBarrierRef.current;
     if (barrier !== null) {
       if (idleRevision <= barrier) return;
@@ -62,6 +68,9 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
         content: item.content,
         clientRequestId: item.requestId,
       });
+      failuresRef.current = 0;
+      waitReasonRef.current = null;
+      setWaitReason(null);
       // 真正触发模型时等下一个 idle/stopped；无 @ 消息不产生 turn，可直接发下一条。
       if (result.triggered && !result.replayed) {
         idleBarrierRef.current = idleRevision;
@@ -77,41 +86,68 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
       const next = returnTurnToQueue(outboxRef.current, item.key);
       outboxRef.current = next;
       setOutbox(next);
-      if (status === 409) setRetryBlocked(true);
-      else onErrorRef.current?.(error instanceof Error ? error.message : '发送失败');
+      if (status === 409) {
+        waitReasonRef.current = 'busy';
+        setWaitReason('busy');
+      } else {
+        failuresRef.current += 1;
+        if (failuresRef.current <= 3) {
+          waitReasonRef.current = 'backoff';
+          setWaitReason('backoff');
+          const delay = Math.min(8000, 500 * 2 ** (failuresRef.current - 1));
+          retryTimerRef.current = setTimeout(() => {
+            retryTimerRef.current = null;
+            if (!mountedRef.current) return;
+            waitReasonRef.current = null;
+            setWaitReason(null);
+          }, delay);
+        } else {
+          waitReasonRef.current = 'exhausted';
+          setWaitReason('exhausted');
+          onErrorRef.current?.(error instanceof Error ? error.message : '发送失败，已停止自动重试');
+        }
+      }
     } finally {
       sendingRef.current = false;
     }
   }, [active, meetingId, idleRevision]);
 
   React.useEffect(() => {
-    if (!retryBlocked || !meetingId || !active) return;
+    if (waitReason !== 'busy' || !meetingId || !active) return;
     let cancelled = false;
     const timer = window.setInterval(() => {
       void apiGet<MeetingDetailView>(API.meeting(meetingId)).then((detail) => {
-        if (!cancelled && !detail.turnActive) setRetryBlocked(false);
+        if (!cancelled && !detail.turnActive) {
+          waitReasonRef.current = null;
+          setWaitReason(null);
+        }
       }).catch(() => undefined);
     }, 2000);
     return () => { cancelled = true; window.clearInterval(timer); };
-  }, [active, meetingId, retryBlocked]);
+  }, [active, meetingId, waitReason]);
 
   React.useEffect(() => {
     if (idleBarrierRef.current !== null && idleRevision > idleBarrierRef.current) {
       idleBarrierRef.current = null;
       setIdleBarrier(null);
     }
-    if (!serverBusy) setRetryBlocked(false);
+    if (!serverBusy && waitReasonRef.current === 'busy') {
+      waitReasonRef.current = null;
+      setWaitReason(null);
+    }
   }, [serverBusy, idleRevision]);
 
   const waitingForTurn = idleBarrier !== null && idleRevision <= idleBarrier;
   React.useEffect(() => {
-    if (!active || serverBusy || retryBlocked || waitingForTurn || outbox.sending || outbox.queued.length === 0) return;
+    if (!active || serverBusy || waitReason || waitingForTurn || outbox.sending || outbox.queued.length === 0) return;
     void sendNext();
-  }, [active, serverBusy, retryBlocked, waitingForTurn, outbox.sending, outbox.queued.length, sendNext]);
+  }, [active, serverBusy, waitReason, waitingForTurn, outbox.sending, outbox.queued.length, sendNext]);
 
   const submit = React.useCallback((content: string) => {
     if (!active) return;
-    setRetryBlocked(false);
+    waitReasonRef.current = null;
+    setWaitReason(null);
+    failuresRef.current = 0;
     const next = enqueueTurn(outboxRef.current, content, createRequestId());
     outboxRef.current = next;
     setOutbox(next);
