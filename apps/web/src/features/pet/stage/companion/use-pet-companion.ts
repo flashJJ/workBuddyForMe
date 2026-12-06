@@ -16,6 +16,8 @@ export interface PetCompanionArgs {
   linesEnabled: boolean;
   /** 剧本导演：右键菜单的干饭/炸毛直接用内置场戏播放 */
   script: { playScene(sceneId: string): boolean };
+  /** 主动触发一次 AI 生成新剧情（后台生成，不打断当前表演） */
+  generateScript?: () => void | Promise<void>;
   showLine(text: string, durationMs: number): void;
   t(key: MessageKey): string;
 }
@@ -81,6 +83,14 @@ export function usePetCompanion(args: PetCompanionArgs): void {
       if (!a.script.playScene('moment.called-fat')) {
         a.showLine(a.t(pickPetLine('called-fat', Math.random())), 3200);
       }
+      return;
+    }
+    if (action === 'generate-script') {
+      if (!a.generateScript) {
+        a.showLine(a.t('pet.journal.generateUnavailable'), 3200);
+        return;
+      }
+      await a.generateScript();
       return;
     }
     const v = voiceRef.current;

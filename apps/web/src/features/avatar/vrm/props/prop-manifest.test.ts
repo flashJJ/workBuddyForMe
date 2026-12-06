@@ -92,6 +92,21 @@ describe('道具 manifest（S2/S4）', () => {
     expect(PROPS.teacup?.contact).toBeLessThan(PROPS.book?.contact ?? 1);
   });
 
+  it('v6.18：书本双手端持，封面朝向角色', () => {
+    expect(PROPS.book?.hand).toBe('both');
+    expect(PROPS.book?.handPose).toBe('pose.hold-book');
+    expect(PROPS.book?.usePose).toBe('pose.hold-book');
+    expect(PROPS.book?.yaw).toBeCloseTo(Math.PI);
+  });
+
+  it('v6.18：伞要握在 J 弯把上（原点在杆底，需沿杆下移让拳心对准弯把）', () => {
+    expect(PROPS.umbrella?.alongY ?? 0).toBe(0);
+    const slide = PROPS.umbrella?.slide ?? 0;
+    // 弯把中心在原点上方约 2.6~4cm；下移过多会让拳心落到杆上、把手悬空
+    expect(slide).toBeLessThan(0);
+    expect(slide).toBeGreaterThanOrEqual(-0.06);
+  });
+
   it('v6.10：新增手持道具按新 grip 挂姿势，场景家具有台面高度', () => {
     expect(PROPS.bottle?.handPose).toBe('pose.hold-bottle');
     expect(PROPS.umbrella?.handPose).toBe('pose.hold-umbrella');

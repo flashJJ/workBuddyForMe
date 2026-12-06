@@ -32,6 +32,15 @@ describe('sampleMotion', () => {
     expect(out.t).toBeCloseTo(0.0625, 9);
   });
 
+  it('未显式声明 easing 的关键帧默认 easeInOut（v6.18）', () => {
+    const out = newSample();
+    sampleMotion(out, MOTION, 300);
+    expect(out.from).toBe('b');
+    expect(out.to).toBe('c');
+    // 200→600 段 raw=0.25；easeInOut(0.25)=4*0.25^3=0.0625，而不是线性 0.25
+    expect(out.t).toBeCloseTo(0.0625, 9);
+  });
+
   it('关键帧边界与结束判定', () => {
     const out = newSample();
     sampleMotion(out, MOTION, 200);

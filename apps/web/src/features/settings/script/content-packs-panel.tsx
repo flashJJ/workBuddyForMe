@@ -14,7 +14,8 @@ import { GuestCardEditor } from './guests/guest-card-editor';
  * v6.14 M1：内容与注册表只读体检。
  * v6.15 M1：升级为可管理列表（来源/版本/许可/校验和/启停），体检摘要保留。
  */
-const PACK_MANAGER_QUERY_KEY = ['content-packs'] as const;
+/** 与知识库内容包（['content-packs']）区分，避免两种包结构共用缓存导致设置页崩溃 */
+export const PACK_MANAGER_QUERY_KEY = ['prop-content-packs'] as const;
 export interface ContentPacksViewProps {
   ready: boolean;
   propVersion: string;

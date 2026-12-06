@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { apiGet } from '@/lib/api/client';
+import { apiGet, apiPost } from '@/lib/api/client';
 import { renderWithProviders } from '@/test/render';
 import { PetJournalPage } from './pet-journal-page';
 
-vi.mock('@/lib/api/client', () => ({ apiGet: vi.fn(), apiDelete: vi.fn() }));
+vi.mock('@/lib/api/client', () => ({ apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }));
 
 const mockedGet = vi.mocked(apiGet);
+const mockedPost = vi.mocked(apiPost);
 
 describe('日常回顾页（P8.6）', () => {
   beforeEach(() => {
     mockedGet.mockReset();
+    mockedPost.mockReset();
+  });
+
+  afterEach(() => {
+    delete (window as unknown as { wbfm?: unknown }).wbfm;
   });
 
   it('展示当天生成/播放统计与条目', async () => {
@@ -74,5 +80,36 @@ describe('日常回顾页（P8.6）', () => {
     await waitFor(() =>
       expect(mockedGet).toHaveBeenCalledWith('/api/pet/script/journal?date=2026-11-12'),
     );
+  });
+
+  it('可以主动生成新剧情，并刷新当天列表', async () => {
+    mockedGet.mockResolvedValue({ date: '2026-11-13', generated: 0, played: 0, items: [] } as never);
+    mockedPost.mockResolvedValue({
+      ok: true,
+      reason: 'ok',
+      scenes: [{ id: 'gen.new' }],
+      issues: [],
+      usage: { tokens: 12 },
+      story: {},
+      sceneMeta: { 'gen.new': { theme: '新剧情', tags: [] } },
+    } as never);
+    renderWithProviders(<PetJournalPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '生成新剧情' }));
+
+    await waitFor(() => expect(mockedPost).toHaveBeenCalledWith('/api/pet/script', {}));
+    await screen.findByText('已生成「新剧情」');
+    expect(mockedGet.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('可以手动打开小剧场', async () => {
+    mockedGet.mockResolvedValue({ date: '2026-11-13', generated: 0, played: 0, items: [] } as never);
+    const open = vi.fn(async () => true);
+    (window as unknown as { wbfm: { stage: { open: typeof open } } }).wbfm = { stage: { open } };
+    renderWithProviders(<PetJournalPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '打开小剧场' }));
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith({ theater: true }));
   });
 });

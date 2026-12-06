@@ -154,7 +154,6 @@ export function StageActor(props: StageActorProps) {
     cue: props.sceneCue,
     getController: () => controllerRef.current,
   });
-
   // v4.0：内容包动效预览（菜单事件只命中对应槽位）
   React.useEffect(() => {
     const onPreview = (event: Event) => {
@@ -261,8 +260,8 @@ export function StageActor(props: StageActorProps) {
           motionProfile="stage"
           onReady={() => props.onActorReady?.(props.slot)}
           onError={() => props.onActorError?.(props.slot)}
-          // 非焦点角色降速而不是停渲染：画布常驻可避免重载，停渲染会让 WebGL 画布变透明
-          frameMode={props.live ? 'idle' : 'slow'}
+          // v6.18：焦点 60fps、非焦点 30fps；8fps 会让动作像卡帧（且旧 dt 上限会把动画慢放）
+          frameMode={props.live ? 'interact' : 'idle'}
         />
       ) : !props.live ? (
         // Live2D 模型在共享层里保持可见；省电档只是停止更新，不再截一张可能空白的立绘

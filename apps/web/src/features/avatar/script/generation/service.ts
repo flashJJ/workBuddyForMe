@@ -36,6 +36,7 @@ import {
   pickTrigger,
   readProfile,
   sceneMetaFor,
+  stageSafePrimitives,
   type PetScriptGeneratorInput,
 } from './service-helpers';
 
@@ -229,7 +230,7 @@ export function createPetScriptGenerator(deps: PetScriptGeneratorDeps): PetScrip
         // 内容包损坏不应阻断剧本生成：回落内置内容
       }
       const prompt = buildScriptGenerationPrompt({
-        primitives: createScriptPrimitives(content),
+        primitives: stageSafePrimitives(createScriptPrimitives(content)),
         trigger,
         triggers: GENERATED_SCENE_TRIGGERS,
         storyContext: storyContextForPrompt(story),

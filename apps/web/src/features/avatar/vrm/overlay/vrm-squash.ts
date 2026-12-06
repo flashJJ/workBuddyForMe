@@ -34,6 +34,11 @@ export class VrmSquash {
     return this.performance;
   }
 
+  /** v6.18：不含触摸 squash 的角色世界缩放（fit 基准 × 表演倍率），供场景道具跟随 */
+  get sceneScale(): number {
+    return this.baseScale.x * this.performance;
+  }
+
   /**
    * @param fromFit true = 刚跑完 fitVrmToCamera（scene.scale 已是新基准，不含表演倍率）；
    *   false = 其他路径（如 Q 版切换）重新捕获，需要把当前表演倍率除掉。

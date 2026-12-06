@@ -1,4 +1,5 @@
 import type { HandShapeName } from '../hands';
+import { BOOK_HOLD_LEFT, BOOK_HOLD_RIGHT } from './grip-intents';
 import {
   BOTTLE_HOLD_RIGHT,
   CUP_SUPPORT_RIGHT,
@@ -27,6 +28,12 @@ export interface PropGripSpec {
   right: ArmIntent;
   left: ArmIntent;
   handShape: HandShapeName;
+  /**
+   * v6.18 B-123：细长道具需要整臂接管。
+   * 行为（鞠躬/托腮等）占用同侧手臂时，普通 grip 只补握型、手臂跟行为；
+   * 伞/花茎/麦克风这类长杆会随手腕甩到水平，必须由 prop:hold 重解整臂保持杆向。
+   */
+  ownsArm?: boolean;
 }
 
 function mirrored(right: ArmIntent): Pick<PropGripSpec, 'right' | 'left'> {
@@ -47,6 +54,7 @@ export const PROP_GRIPS = {
     hand: 'right',
     ...mirrored(STEM_GRIP_RIGHT),
     handShape: 'stem-grip',
+    ownsArm: true,
   },
   /** 掌心朝内持屏：手机 */
   phone: {
@@ -61,6 +69,7 @@ export const PROP_GRIPS = {
     hand: 'right',
     ...mirrored(MIC_HOLD_RIGHT),
     handShape: 'stem-grip',
+    ownsArm: true,
   },
   /** 通用端持：旧剧本/旧内容包的兼容路径 */
   generic: {
@@ -68,6 +77,14 @@ export const PROP_GRIPS = {
     hand: 'right',
     ...mirrored(PROP_HOLD_RIGHT),
     handShape: 'cup-hold',
+  },
+  /** v6.18 看书：双手把书端在胸腹前，掌心相对 */
+  book: {
+    poseId: 'pose.hold-book',
+    hand: 'both',
+    right: BOOK_HOLD_RIGHT,
+    left: BOOK_HOLD_LEFT,
+    handShape: 'support',
   },
   /** v6.10 水瓶：掌心朝内握住瓶身中段 */
   bottle: {
@@ -82,6 +99,7 @@ export const PROP_GRIPS = {
     hand: 'right',
     ...mirrored(UMBRELLA_HOLD_RIGHT),
     handShape: 'stem-grip',
+    ownsArm: true,
   },
   /** v6.10 折扇：拳握扇根，扇面朝前 */
   fan: {

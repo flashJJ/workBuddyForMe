@@ -18,6 +18,7 @@ import { clampSceneZoom } from './stage-layout';
 import { MOCK_CAST, MOCK_EXPRESSIONS, MOCK_SPEECH } from './mock-cast';
 import { defaultScenePayload, slotRecord } from './stage-defaults';
 import { applyStageDirection } from './apply-stage-direction';
+import { useStageSpeechState } from './use-stage-speech-state';
 import { useStageScreenshot } from './use-stage-screenshot';
 import type { StagePowerMode } from './stage-toolbar';
 
@@ -58,8 +59,8 @@ export interface StageController {
   nextSpeaker: () => void;
   /** 说一句台词；传 slot 可指定角色（点击角色时用），返回实际发言的槽位与文本 */
   sayLine: (slot?: StageSlot) => StageLine | null;
-  /** 台词播完/取消后清口型；expected 用于避免清掉同一槽位更新的新台词 */
-  clearSpeech: (slot: StageSlot, expected?: string) => void;
+  /** 台词播完/取消后清口型；省略 slot 清全部；expected 防止旧回调清掉新台词 */
+  clearSpeech: (slot?: StageSlot, expected?: string) => void;
   cycleExpression: () => void;
   defocus: () => void;
   setPowerMode: (mode: StagePowerMode) => void;
@@ -91,9 +92,7 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
   const [motions, setMotions] = React.useState<Record<StageSlot, StageMotionGroup>>(() =>
     slotRecord<StageMotionGroup>('idle'),
   );
-  const [speech, setSpeech] = React.useState<Record<StageSlot, string | null>>(() =>
-    slotRecord<string | null>(null),
-  );
+  const { speech, speaker, clearSpeech, showSpeech, applySpeechDirection, setSpeech } = useStageSpeechState();
   const [lastLine, setLastLine] = React.useState<{ slot: StageSlot; text: string } | null>(null);
   const [runStatus, setRunStatus] = React.useState<StageRunStatus | null>(
     mode === 'run' ? 'connecting' : null,
@@ -152,8 +151,9 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
         },
         d,
       );
+      if (d.t === 'speech' || d.t === 'cast') applySpeechDirection(d);
     },
-    [],
+    [applySpeechDirection],
   );
 
   const nextSpeaker = React.useCallback(() => {
@@ -172,18 +172,10 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     const text = MOCK_SPEECH[slot];
     if (!text) return null;
     // 同一时刻只保留一位发言者，避免上一句的口型/台词挂住
-    setSpeech({ left: null, center: null, right: null, farRight: null, guest1: null, guest2: null, [slot]: text });
+    showSpeech(slot, text);
     setLastLine({ slot, text });
     return { slot, text };
-  }, []);
-
-  const clearSpeech = React.useCallback((slot: StageSlot, expected?: string) => {
-    setSpeech((prev) => {
-      if (!prev[slot]) return prev;
-      if (expected !== undefined && prev[slot] !== expected) return prev;
-      return { ...prev, [slot]: null };
-    });
-  }, []);
+  }, [showSpeech]);
 
   const cycleExpression = React.useCallback(() => {
     const slot = focusRef.current ?? 'center';
@@ -227,10 +219,10 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
   const levelReader = React.useCallback(
     (slot: StageSlot) => () => {
       // 仅当前发言者给正弦口型，其余静默
-      if (focusRef.current !== slot || !speech[slot]) return 0;
+      if (speaker !== slot || !speech[slot]) return 0;
       return Math.max(0.02, 0.25 + 0.22 * Math.sin(performance.now() / 180));
     },
-    [speech],
+    [speaker, speech],
   );
 
   const requestScreenshot = useStageScreenshot(setUiHidden);
@@ -262,7 +254,7 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     runStatus,
     setRunStatus,
     applyDirection,
-    speakingSlot: focus,
+    speakingSlot: speaker,
     powerMode,
     autoDegraded,
     uiHidden,

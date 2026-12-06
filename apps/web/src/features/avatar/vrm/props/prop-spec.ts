@@ -36,6 +36,12 @@ export interface PropSpec {
   yaw?: number;
   /** v6.6 hand：沿世界 Y 抬升（米），把细杆中点送进拳心 */
   alongY?: number;
+  /**
+   * v6.18 hand：沿道具自身 +Y 滑动（模型空间米，负值 = 道具朝杆底方向下移）。
+   * 伞的 GLB 原点在杆底、J 弯把在原点上方 2~7cm；下移让拳心落在弯把上，
+   * 而不是握住杆的最底端。
+   */
+  slide?: number;
   /** v6.6 hand：绕世界 X 倾斜（弧度，正值朝前） */
   pitch?: number;
   /** stage：场景坐标（米），原点在道具底部中心 */

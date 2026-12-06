@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { clamp01 } from '../animation/math';
 
 const DEG = Math.PI / 180;
 
@@ -25,10 +26,6 @@ export interface GazeAngles {
   headYaw: number;
   headPitch: number;
   spineYaw: number;
-}
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
 }
 
 /** 指针归一化到 -1..1（越界输入来自舞台/窗口缩放时兜底） */
@@ -62,15 +59,4 @@ export function rigPitchSign(head: THREE.Object3D): number {
   head.getWorldQuaternion(q);
   const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
   return axis.x >= 0 ? 1 : -1;
-}
-
-/** 帧率无关指数平滑：dt 变化时收敛速度一致 */
-export function smoothDamp(
-  current: number,
-  target: number,
-  lambda: number,
-  dt: number,
-): number {
-  if (!(dt > 0) || !(lambda > 0)) return current;
-  return current + (target - current) * (1 - Math.exp(-lambda * dt));
 }

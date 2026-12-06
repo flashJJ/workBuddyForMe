@@ -1,3 +1,9 @@
+## 表现层排障（VRM/Live2D/舞台）
+
+- 遇到手型、手指、口型、表情、姿态叠加或“多轮修不准”的问题，先读 [重复修复复盘](docs/wiki/avatar-control/postmortem-repeated-fixes.md) 与 [表现控制面](docs/wiki/avatar-control/README.md)。
+- 禁止在缺少帧级/事件级证据时连续调手指 curls、手臂、clamp 或道具偏移；先区分 REST/FRAME/PREV_FINAL/STATE 与 FOCUS/SPEAKER/SPEECH，再做最小判伪实验。
+- 修复必须带时序回归与真机前后同指标证据；`focus` 不得兼任当前发言者，fit/refit/resize/setChibi 不得刷新骨骼 REST。
+
 ## 远程与推送规则（公开/资料隔离）
 
 - `origin` = GitHub **公开**仓库；`gitea`（NAS）与 `tencent`（工蜂）是完整私有镜像。

@@ -75,7 +75,8 @@ describe('手部姿势组件（L1）', () => {
     expect(stem['leftHand']).toBeUndefined();
     expect(stem['leftIndexProximal']?.z ?? 0).toBeGreaterThan(cup['leftIndexProximal']?.z ?? 0);
     expect(stem['leftIndexProximal']?.z).toBeCloseTo(fist['leftIndexProximal']?.z ?? 0, 6);
-    expect(stem['leftThumbMetacarpal']?.y).toBeLessThan(0);
+    // B-125：左手对掌为 +Y（右手镜像为 -Y），拇指横过拳面而非外展躺开。
+    expect(stem['leftThumbMetacarpal']?.y).toBeGreaterThan(0.8);
   });
 });
 

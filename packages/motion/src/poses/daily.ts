@@ -62,9 +62,11 @@ export const BOW: PoseDefinition = {
   id: 'pose.bow',
   mask: ALL_BODY,
   bones: {
-    spine: { x: 0.36 },
-    neck: { x: 0.28 },
-    head: { x: 0.18 },
+    // v6.18 B-123：舞台腿固定时，脊柱大角度前倾会读成「直腿折腰」；
+    // 把幅度更多分给颈/头（合成 0.44 + 待机颈压 0.26 = 0.70，正好落在合成限位内）
+    spine: { x: 0.3 },
+    neck: { x: 0.3 },
+    head: { x: 0.14 },
     leftUpperArm: { x: 0.12, z: 1.0 },
     leftLowerArm: { z: 0.18 },
     leftHand: { z: 0.08 },

@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { SimpleSelect } from '@/components/ui/simple-select';
 
 const BTN =
   'rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-white/85 transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40';
@@ -71,6 +72,10 @@ export interface StageTheaterControls {
   total: number;
   playing: boolean;
   shareOpen: boolean;
+  /** v6.17：内置剧集清单与当前集 */
+  episodes: readonly { id: string; title: string }[];
+  episodeId: string;
+  onSelectEpisode: (id: string) => void;
   onPrev: () => void;
   onNext: () => void;
   onRestart: () => void;
@@ -93,6 +98,19 @@ export function StageTheaterSection(props: {
     >
       {props.theater && (
         <>
+          <SimpleSelect
+            aria-label={t('stage.theater.episode')}
+            className="h-7 w-full min-w-0 rounded-md border-white/10 bg-white/5 px-2 py-0 text-[11px] text-white [&>option]:text-black"
+            data-testid="stage-theater-episode"
+            value={props.theater.episodeId}
+            onValueChange={props.theater.onSelectEpisode}
+          >
+            {props.theater.episodes.map((episode) => (
+              <option key={episode.id} value={episode.id}>
+                {episode.title}
+              </option>
+            ))}
+          </SimpleSelect>
           <p className="text-[10px] uppercase tracking-wider text-white/45">
             {t('stage.theater.title')} · {props.theater.index + 1}/{props.theater.total}
           </p>

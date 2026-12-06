@@ -22,11 +22,11 @@ import { ScriptStageLayer, scriptLayoutPlacement, useStageScript, useStageScript
 import { useStageRun } from './use-stage-run';
 import { useMeetingStage } from './use-meeting-stage';
 import { useStageSpeech } from './voice/use-stage-speech';
-import { findTheaterEpisode, localizeTheaterEpisode, theaterActAt, theaterBackdropAt } from './theater/theater-script';
+import { theaterActAt, theaterBackdropAt } from './theater/theater-script';
 import { TheaterBackdrop } from './theater/theater-backdrop';
 import { useStageTheater } from './theater/use-stage-theater';
 import { StageTheaterOverlay } from './theater/stage-share-card';
-import { useStageTarget } from './theater/stage-target';
+import { resolveStageMode, useStageTarget, useTheaterEpisode } from './theater/stage-target';
 import { useScriptStageView } from './props/use-script-stage-view';
 import { outfitForMember } from './props/stage-outfit';
 import { useSettings } from '@/lib/hooks/provider';
@@ -40,16 +40,9 @@ import { useSettings } from '@/lib/hooks/provider';
  */
 export function StageRoot() {
   const { t, locale } = useI18n();
-  const { runId, meetingId, theater: theaterMode, episodeId, script: scriptMode, sceneId } = useStageTarget();
-  const mode: StageMode = scriptMode
-    ? 'script'
-    : theaterMode
-      ? 'theater'
-      : meetingId
-        ? 'meeting'
-        : runId
-          ? 'run'
-          : 'mock';
+  const target = useStageTarget();
+  const { runId, meetingId, episodeId, sceneId } = target;
+  const mode: StageMode = resolveStageMode(target);
   const c = useStageController(mode);
   const scriptSource = useStageScriptSource(mode === 'script', sceneId);
   // v6.2 M4：观众侧舞台偏好（镜头/灯光/衣橱）；脚本 cue 仍优先
@@ -60,7 +53,7 @@ export function StageRoot() {
     controller: c,
     preferences: settings?.stagePreferences ?? null,
   });
-  const episode = React.useMemo(() => localizeTheaterEpisode(findTheaterEpisode(episodeId), locale), [episodeId, locale]);
+  const { episode, options: episodeOptions, select: setTheaterEpisodeId } = useTheaterEpisode(episodeId, locale);
   const [shareOpen, setShareOpen] = React.useState(false);
   const { say, stop, voice } = useStageSpeech({
     mode,
@@ -73,6 +66,7 @@ export function StageRoot() {
     episode,
     applyDirection: c.applyDirection,
     voice,
+    clearSpeech: c.clearSpeech,
   });
   useStageRun(runId, c);
   const meeting = useMeetingStage(meetingId, c);
@@ -131,7 +125,7 @@ export function StageRoot() {
       // 有真实语音时用播放电平驱动口型，合成失败/未启用时退回控制器的正弦口型
       getLevel: stageLevel(
         c.levelReader(view.slot),
-        voice.speaking && view.slot === c.speakingSlot,
+        voice.speaking && view.slot === c.speakingSlot && Boolean(c.speech[view.slot]),
         voice.getLevel,
       ),
     }));
@@ -180,7 +174,7 @@ export function StageRoot() {
             }
             speaking={slot === c.speakingSlot && Boolean(c.speech[slot])}
             showNameplate={c.payload.showNameplates}
-            getLevel={stageLevel(c.levelReader(slot), voice.speaking && slot === c.speakingSlot, voice.getLevel)}
+            getLevel={stageLevel(c.levelReader(slot), voice.speaking && slot === c.speakingSlot && Boolean(c.speech[slot]), voice.getLevel)}
             motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : mode === 'script' ? (script.motionCues[slot] ?? null) : null} motionCueKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[slot] : undefined}
             propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined} sceneCue={mode === 'script' ? (script.sceneCues[slot] ?? null) : null}
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
@@ -282,6 +276,9 @@ export function StageRoot() {
                   onRestart: theater.restart,
                   onToggle: theater.toggle,
                   onShare: () => setShareOpen(true),
+                  episodes: episodeOptions,
+                  episodeId: episode.id,
+                  onSelectEpisode: setTheaterEpisodeId,
                 }
               : undefined
           }

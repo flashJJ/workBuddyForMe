@@ -120,6 +120,29 @@ describe('剧场导演时间线（S5）', () => {
     expect(result.current.index).toBe(1);
   });
 
+  it('暂停清口型，恢复后重放当前句发言状态', () => {
+    const clearSpeech = vi.fn();
+    const applied: StageDirection[] = [];
+    const utils = renderHook(() => useStageTheater({
+      enabled: true,
+      episode: EPISODE,
+      applyDirection: (d) => applied.push(d),
+      voice: makeVoice(),
+      clearSpeech,
+    }));
+    markAllReady(utils.result);
+    act(() => utils.result.current.toggle());
+    expect(clearSpeech).toHaveBeenCalledTimes(1);
+
+    const speechesBeforeResume = applied.filter((d) => d.t === 'speech').length;
+    act(() => utils.result.current.toggle());
+    expect(applied.filter((d) => d.t === 'speech').length).toBeGreaterThan(speechesBeforeResume);
+    expect(applied.filter((d) => d.t === 'speech').at(-1)).toMatchObject({
+      slot: EPISODE.lines[0]!.slot,
+      text: EPISODE.lines[0]!.text,
+    });
+  });
+
   it('上一句/下一句循环，重播回到首句', () => {
     const { result } = setup();
     const total = EPISODE.lines.length;
@@ -141,6 +164,33 @@ describe('剧场导演时间线（S5）', () => {
     act(() => result.current.restart());
     expect(result.current.index).toBe(0);
     expect(result.current.playing).toBe(true);
+  });
+
+  it('切换剧集后回到首句并重放新集台词', () => {
+    const applied: StageDirection[] = [];
+    const applyDirection = (direction: StageDirection) => applied.push(direction);
+    const utils = renderHook(
+      ({ episode }: { episode: ReturnType<typeof findTheaterEpisode> }) =>
+        useStageTheater({ enabled: true, episode, applyDirection, voice: makeVoice() }),
+      { initialProps: { episode: findTheaterEpisode() } },
+    );
+    markAllReady(utils.result);
+    act(() => utils.result.current.next());
+    expect(utils.result.current.index).toBe(1);
+
+    const nextEpisode = findTheaterEpisode('morning-drill');
+    utils.rerender({ episode: nextEpisode });
+
+    expect(utils.result.current.index).toBe(0);
+    expect(utils.result.current.total).toBe(nextEpisode.lines.length);
+    expect(applied.filter((direction) => direction.t === 'cast').at(-1)).toEqual({
+      t: 'cast',
+      members: nextEpisode.cast,
+    });
+    expect(applied.filter((direction) => direction.t === 'speech').at(-1)).toMatchObject({
+      seq: 0,
+      text: nextEpisode.lines[0]!.text,
+    });
   });
 
   it('语音播放期间不推进，超过 15s 兜底继续', () => {

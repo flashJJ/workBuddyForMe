@@ -89,6 +89,7 @@ export const showDefaultPetContextMenu: ShowPetContextMenu = (win, actions) => {
     { type: 'separator' },
     { label: '喂一口（干饭）', click: () => actions.quickAction('play-eat-rice') },
     { label: '叫它胖（炸毛）', click: () => actions.quickAction('play-called-fat') },
+    { label: '现编一段（AI 剧情）', click: () => actions.quickAction('generate-script') },
     { type: 'separator' },
     {
       label: '静音（不播放语音）',

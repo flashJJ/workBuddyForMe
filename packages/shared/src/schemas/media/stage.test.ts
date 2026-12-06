@@ -61,6 +61,12 @@ describe('v1.9 舞台 schema', () => {
     expect(() =>
       stageDirectionSchema.parse({ t: 'speech', slot: 'center', text: 'x'.repeat(2001), seq: 0 }),
     ).toThrow();
+    expect(stageDirectionSchema.parse({
+      t: 'speech', slot: 'center', text: 'ok', seq: 1, ttlMs: 4200,
+    })).toMatchObject({ t: 'speech', ttlMs: 4200 });
+    expect(() => stageDirectionSchema.parse({
+      t: 'speech', slot: 'center', text: 'bad ttl', seq: 1, ttlMs: 0,
+    })).toThrow();
     expect(() => stageDirectionSchema.parse({ t: 'exit', slot: 'balcony' })).toThrow();
   });
 
