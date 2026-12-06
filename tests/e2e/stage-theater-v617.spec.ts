@@ -66,6 +66,8 @@ async function selectEpisode(page: Page, title: string): Promise<void> {
 
 /** 先把进度钉回首句再暂停，保证断言不被时钟推进影响 */
 async function restartAndPause(page: Page): Promise<void> {
+  // 先暂停再重播：重播会重新计时，暂停紧随其后，避免慢渲染下首句被自动推进
+  await pauseTheater(page);
   await showChrome(page);
   await page.getByTestId('stage-theater-restart').click();
   await pauseTheater(page);

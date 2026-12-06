@@ -72,6 +72,19 @@ export function useStageTheater(args: {
   const speakingRef = useRef(false);
   speakingRef.current = Boolean(voice?.speaking);
   const speakingSinceRef = useRef<number | null>(null);
+  // 手动操作（重播/上下一句/暂停/切集）必须同时作废旧计时：
+  // 1) restart 在首句时 index 不变，光靠 index 依赖不会重建倒计时，旧的 startedAt 会让下一 tick 立刻跳句；
+  // 2) 250ms tick 若正好在点击前后排队，旧闭包会把 index 再 +1。
+  const timerRef = useRef<number | null>(null);
+  const generationRef = useRef(0);
+  const [epoch, setEpoch] = useState(0);
+  const stopTimeline = useCallback(() => {
+    generationRef.current += 1;
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   // 窗口隐藏时暂停时间线，回前台重新计时，避免切后台继续跑台词
   useEffect(() => {
@@ -84,17 +97,21 @@ export function useStageTheater(args: {
   useEffect(() => {
     if (!enabled) return;
     applyDirection(theaterCastDirection(episode));
+    stopTimeline();
     setIndex(0);
     setPlaying(true);
-  }, [enabled, episode, applyDirection]);
+  }, [enabled, episode, applyDirection, stopTimeline]);
 
   useEffect(() => {
     if (!enabled || !playing || !readiness.ready || hidden || total === 0) return;
+    const generation = generationRef.current;
     const line = episode.lines[index];
     const step = line ? theaterStepMs(line) : THEATER_STEP_MS;
     const startedAt = performance.now();
     speakingSinceRef.current = null;
     const timer = window.setInterval(() => {
+      // 手动操作已作废本轮计时：忽略已排队的旧 tick
+      if (generation !== generationRef.current) return;
       const now = performance.now();
       if (speakingRef.current) {
         if (speakingSinceRef.current === null) speakingSinceRef.current = now;
@@ -106,8 +123,12 @@ export function useStageTheater(args: {
       window.clearInterval(timer);
       setIndex((current) => (current + 1) % total);
     }, 250);
-    return () => window.clearInterval(timer);
-  }, [enabled, playing, readiness.ready, hidden, index, total, episode]);
+    timerRef.current = timer;
+    return () => {
+      window.clearInterval(timer);
+      if (timerRef.current === timer) timerRef.current = null;
+    };
+  }, [enabled, playing, readiness.ready, hidden, index, total, episode, epoch]);
 
   useEffect(() => {
     if (!enabled || !playing || hidden) return;
@@ -130,16 +151,24 @@ export function useStageTheater(args: {
   }, [enabled, playing, hidden, clearSpeech, stopVoice]);
 
   const restart = useCallback(() => {
+    stopTimeline();
     setIndex(0);
     setPlaying(true);
-  }, []);
-  const toggle = useCallback(() => setPlaying((value) => !value), []);
+    // 首句上重播时 index 不变，必须显式重置倒计时
+    setEpoch((value) => value + 1);
+  }, [stopTimeline]);
+  const toggle = useCallback(() => {
+    stopTimeline();
+    setPlaying((value) => !value);
+  }, [stopTimeline]);
   const next = useCallback(() => {
+    stopTimeline();
     setIndex((current) => (total === 0 ? 0 : (current + 1) % total));
-  }, [total]);
+  }, [total, stopTimeline]);
   const prev = useCallback(() => {
+    stopTimeline();
     setIndex((current) => (total === 0 ? 0 : (current - 1 + total) % total));
-  }, [total]);
+  }, [total, stopTimeline]);
 
   return {
     index,
