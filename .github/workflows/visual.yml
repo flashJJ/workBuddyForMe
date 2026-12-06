@@ -16,6 +16,10 @@ jobs:
   visual:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # P1 CI load: manual visual must not overlap with CI/Nightly Playwright.
+    concurrency:
+      group: heavy-playwright-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: 检出代码
         uses: actions/checkout@v4

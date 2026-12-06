@@ -97,6 +97,10 @@ jobs:
   quality-and-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    # P1 CI load: queue behind Nightly/Visual heavy Playwright jobs instead of overlapping.
+    concurrency:
+      group: heavy-playwright-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
