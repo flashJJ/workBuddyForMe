@@ -30,13 +30,16 @@ jobs:
           cache: pnpm
 
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
+        timeout-minutes: 10
 
       - name: 构建 Web（生产模式验收）
         run: pnpm build:web
+        timeout-minutes: 15
 
       - name: 离线全链路验收（并发/缓存/折叠/溢出 + 8K/128K/1M）
         run: node scripts/acceptance/run.mjs --mode=start --out=test-results/acceptance-v4.11.json
+        timeout-minutes: 20
         env:
           WBFM_ACCEPTANCE_PORT: "32341"
 
@@ -51,8 +54,15 @@ jobs:
         env:
           WBFM_EVAL_PORT: "32343"
 
+      - name: 缓存 Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
       - name: 视觉巡检 L1（基线比对，非阻断）
         continue-on-error: true
+        timeout-minutes: 10
         run: |
           pnpm --filter @wbfm/web exec playwright install --with-deps chromium
           pnpm test:e2e:visual
@@ -94,7 +104,8 @@ jobs:
           cache: pnpm
 
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
+        timeout-minutes: 10
 
       # 观察期：变异得分先写 Summary，不阻断 Nightly（stryker.config.mjs 中 break: null）
       - name: 可靠性域变异测试

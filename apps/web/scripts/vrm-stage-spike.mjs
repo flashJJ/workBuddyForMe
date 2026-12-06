@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../../../scripts/playwright-guard.mjs';
 /**
  * v2.0 M0 VRM 真机性能 spike 驱动（一次性真机取证工具，非自动化测试）。
  *

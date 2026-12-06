@@ -1,3 +1,4 @@
+import '../playwright-guard.mjs';
 /**
  * 桌宠 4h 长稳采样（T0.9）：与 T1.9 同口径。
  *

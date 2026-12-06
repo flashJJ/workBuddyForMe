@@ -53,7 +53,7 @@ jobs:
             pnpm-store-
 
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
         timeout-minutes: 10
 
       - name: 恢复回放历史（PR 复用主分支缓存）
@@ -135,7 +135,7 @@ jobs:
             pnpm-store-
 
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
         timeout-minutes: 10
 
       - name: 质量门禁（typecheck + lint + 300 行约束）
@@ -283,7 +283,7 @@ jobs:
             pnpm-store-
 
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
         timeout-minutes: 10
 
       # pnpm 的 side-effects 缓存可能跳过 electron 的 postinstall，desktop 单测

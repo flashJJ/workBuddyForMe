@@ -29,7 +29,7 @@
     "test:unit": "turbo run test:unit",
     "test:integration": "pnpm --filter @wbfm/web test:integration",
     "test:e2e": "pnpm --filter @wbfm/web test:e2e",
-    "test:e2e:failed": "pnpm --filter @wbfm/web exec playwright test --last-failed",
+    "test:e2e:failed": "pnpm --filter @wbfm/web exec playwright test --last-failed --workers=1",
     "test:e2e:visual": "pnpm --filter @wbfm/web test:e2e:visual",
     "test:e2e:desktop": "pnpm --filter @wbfm/desktop test:e2e",
     "check:lines": "node scripts/check-file-lines.mjs",

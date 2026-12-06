@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../playwright-guard.mjs';
 /**
  * v4.1 P0：桌宠性能短跑门禁（相对基线不回退）。
  *
