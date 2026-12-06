@@ -2,47 +2,54 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   windows: [] as FakeWindow[],
-  browserWindow: vi.fn(),
-  loadURL: vi.fn(async () => undefined),
   saveStageState: vi.fn(),
-  loadStageState: vi.fn(() => ({ fullscreen: false, bounds: null })),
+  closePet: vi.fn(async (): Promise<void> => undefined),
+  openPet: vi.fn(async () => true),
+  petOpen: false,
+  petCloseDeferred: null as null | { promise: Promise<void>; resolve: () => void },
 }));
 
 class FakeWindow {
   readonly handlers = new Map<string, () => void>();
+  readonly onceHandlers = new Map<string, () => void>();
   readonly webContents = { on: vi.fn(), send: vi.fn() };
   destroyed = false;
   closed = false;
-  constructor() {
-    m.windows.push(this);
-    m.browserWindow(this);
+  deferClose = false;
+  constructor() { m.windows.push(this); }
+  once(event: string, cb: () => void): void {
+    if (event === 'ready-to-show') cb();
+    else this.onceHandlers.set(event, cb);
   }
-  once(event: string, cb: () => void): void { if (event === 'ready-to-show') cb(); }
   on(event: string, cb: () => void): void { this.handlers.set(event, cb); }
   show(): void {}
-  focus(): void {}
+  focus = vi.fn();
   isDestroyed(): boolean { return this.destroyed; }
   isFullScreen(): boolean { return false; }
   getBounds() { return { x: 0, y: 0, width: 1280, height: 800 }; }
-  loadURL = m.loadURL;
+  loadURL = vi.fn(async (): Promise<void> => undefined);
   close(): void {
     if (this.closed) return;
     this.closed = true;
     this.destroyed = true;
     this.handlers.get('close')?.();
-    this.handlers.get('closed')?.();
+    if (!this.deferClose) this.emitClosed();
   }
-  destroy(): void { this.close(); }
-  emitClosed(): void { this.handlers.get('closed')?.(); }
+  destroy(): void { this.close(); this.emitClosed(); }
+  emitClosed(): void {
+    this.handlers.get('closed')?.();
+    this.onceHandlers.get('closed')?.();
+    this.onceHandlers.delete('closed');
+  }
 }
 
 vi.mock('electron', () => ({
-  BrowserWindow: vi.fn().mockImplementation(() => new FakeWindow()),
+  BrowserWindow: vi.fn(),
   dialog: { showSaveDialog: vi.fn() },
 }));
 vi.mock('../config', () => ({ DEV_SERVER_URL: 'http://127.0.0.1:42337' }));
 vi.mock('./stage-state', () => ({
-  loadStageState: m.loadStageState,
+  loadStageState: vi.fn(() => ({ fullscreen: false, bounds: null })),
   saveStageState: m.saveStageState,
 }));
 vi.mock('./stage-window', () => ({
@@ -55,9 +62,9 @@ import { StageManager } from './stage-manager';
 
 function setup() {
   const pet = {
-    isOpen: vi.fn(() => false),
-    close: vi.fn(async () => undefined),
-    open: vi.fn(async () => true),
+    isOpen: vi.fn(() => m.petOpen),
+    close: m.closePet,
+    open: m.openPet,
     modelId: 'vrm:builtin:feibi',
   };
   const main = { webContents: { send: vi.fn() }, isDestroyed: () => false };
@@ -70,44 +77,115 @@ function setup() {
   return { manager, pet, main };
 }
 
+function deferredPetClose() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => { resolve = r; });
+  m.petCloseDeferred = { promise, resolve };
+  m.closePet.mockImplementationOnce(() => promise);
+  return m.petCloseDeferred;
+}
+
 beforeEach(() => {
   m.windows.length = 0;
-  m.browserWindow.mockClear();
   m.saveStageState.mockClear();
+  m.closePet.mockClear();
+  m.openPet.mockClear();
+  m.petOpen = false;
+  m.petCloseDeferred = null;
+  m.closePet.mockImplementation(async () => undefined);
 });
 
 describe('StageManager 窗口代际（B-126）', () => {
-  it('旧窗 closed 晚到时不能清掉新窗句柄，新窗仍可被 stage:close 关闭', async () => {
+  it('旧窗 closed 晚到时不能清掉新窗句柄，新窗仍可被 close 关闭', async () => {
     const { manager } = setup();
     await manager.open();
     const oldWin = m.windows[0]!;
-    expect(manager.isOpen()).toBe(true);
-
-    await manager.open();
-    // 旧窗已关闭且 closed 尚未派发时重新开窗，形成两个窗口代际。
     oldWin.destroyed = true;
-    manager['win'] = oldWin as never;
     await manager.open();
     const newWin = m.windows[1]!;
-    expect(newWin).not.toBe(oldWin);
 
     oldWin.emitClosed();
     expect(manager.isOpen()).toBe(true);
-
     await manager.close();
     expect(newWin.closed).toBe(true);
   });
 
   it('当前窗 closed 才广播关闭并恢复桌宠', async () => {
-    const { manager, pet } = setup();
-    pet.isOpen.mockReturnValue(true);
+    m.petOpen = true;
+    const { manager } = setup();
     await manager.open();
     const win = m.windows[0]!;
-    expect(pet.close).toHaveBeenCalledTimes(1);
+    expect(m.closePet).toHaveBeenCalledTimes(1);
 
-    win.destroyed = true;
-    win.emitClosed();
+    await manager.close();
     expect(manager.isOpen()).toBe(false);
-    expect(pet.open).toHaveBeenCalledTimes(1);
+    expect(m.openPet).toHaveBeenCalledTimes(1);
+    expect(m.openPet).toHaveBeenCalledWith('vrm:builtin:feibi');
+    expect(win.closed).toBe(true);
+  });
+
+  it('open 等待桌宠关闭期间收到 close，迟到的 open 不再创建窗口', async () => {
+    m.petOpen = true;
+    const { manager } = setup();
+    const pending = deferredPetClose();
+    const opening = manager.open();
+    await Promise.resolve();
+    await manager.close();
+    pending.resolve();
+    expect(await opening).toBe(false);
+    expect(m.windows).toHaveLength(0);
+    // close 与 open 的过期分支只能触发一次桌宠恢复。
+    await Promise.resolve();
+    expect(m.openPet).toHaveBeenCalledTimes(1);
+  });
+
+  it('open 等待桌宠关闭期间连续两次 close，迟到 open 仍只恢复一次桌宠', async () => {
+    m.petOpen = true;
+    const { manager } = setup();
+    const pending = deferredPetClose();
+    const opening = manager.open();
+    await Promise.resolve();
+
+    await manager.close();
+    await manager.close();
+    pending.resolve();
+    expect(await opening).toBe(false);
+    await Promise.resolve();
+    expect(m.openPet).toHaveBeenCalledTimes(1);
+  });
+
+  it('已有窗口 loadURL 期间收到 close，旧 open 返回 false 且不再聚焦', async () => {
+    const { manager } = setup();
+    await manager.open();
+    const win = m.windows[0]!;
+    let resolveLoad!: () => void;
+    win.loadURL.mockImplementationOnce(() => new Promise<void>((resolve) => { resolveLoad = resolve; }));
+
+    const reopening = manager.open({ free: true });
+    await Promise.resolve();
+    await manager.close();
+    resolveLoad();
+    expect(await reopening).toBe(false);
+    expect(win.focus).not.toHaveBeenCalled();
+  });
+
+  it('关窗等待中 reopen：旧 closed 不弹桌宠，下一次关闭仍恢复一次', async () => {
+    m.petOpen = true;
+    const { manager } = setup();
+    await manager.open();
+    const oldWin = m.windows[0]!;
+    oldWin.deferClose = true;
+
+    const closing = manager.close();
+    const reopening = manager.open();
+    oldWin.emitClosed();
+    await closing;
+    expect(await reopening).toBe(true);
+    const newWin = m.windows[1]!;
+    expect(m.openPet).not.toHaveBeenCalled();
+
+    await manager.close();
+    expect(newWin.closed).toBe(true);
+    expect(m.openPet).toHaveBeenCalledTimes(1);
   });
 });

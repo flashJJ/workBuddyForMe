@@ -18,7 +18,7 @@ import { clampSceneZoom } from './stage-layout';
 import { MOCK_CAST, MOCK_EXPRESSIONS, MOCK_SPEECH } from './mock-cast';
 import { defaultScenePayload, slotRecord } from './stage-defaults';
 import { applyStageDirection } from './apply-stage-direction';
-import { useStageSpeechState } from './use-stage-speech-state';
+import { useStageSpeechState, type StageClearSpeech } from './use-stage-speech-state';
 import { useStageScreenshot } from './use-stage-screenshot';
 import type { StagePowerMode } from './stage-toolbar';
 
@@ -32,6 +32,7 @@ export type StageRunStatus = 'connecting' | 'running' | 'done' | 'failed';
 export interface StageLine {
   slot: StageSlot;
   text: string;
+  speechId: number;
 }
 
 export interface StageController {
@@ -59,8 +60,8 @@ export interface StageController {
   nextSpeaker: () => void;
   /** 说一句台词；传 slot 可指定角色（点击角色时用），返回实际发言的槽位与文本 */
   sayLine: (slot?: StageSlot) => StageLine | null;
-  /** 台词播完/取消后清口型；省略 slot 清全部；expected 防止旧回调清掉新台词 */
-  clearSpeech: (slot?: StageSlot, expected?: string) => void;
+  /** 台词播完/取消后清口型；省略 slot 清全部；speechId 防止旧回调清掉新发言 */
+  clearSpeech: StageClearSpeech;
   cycleExpression: () => void;
   defocus: () => void;
   setPowerMode: (mode: StagePowerMode) => void;
@@ -172,9 +173,9 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     const text = MOCK_SPEECH[slot];
     if (!text) return null;
     // 同一时刻只保留一位发言者，避免上一句的口型/台词挂住
-    showSpeech(slot, text);
+    const speechId = showSpeech(slot, text);
     setLastLine({ slot, text });
-    return { slot, text };
+    return { slot, text, speechId };
   }, [showSpeech]);
 
   const cycleExpression = React.useCallback(() => {

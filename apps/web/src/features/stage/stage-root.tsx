@@ -67,6 +67,7 @@ export function StageRoot() {
     applyDirection: c.applyDirection,
     voice,
     clearSpeech: c.clearSpeech,
+    stopVoice: stop,
   });
   useStageRun(runId, c);
   const meeting = useMeetingStage(meetingId, c);

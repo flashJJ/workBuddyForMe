@@ -29,9 +29,13 @@ export function captureRestOnce(
   names: Iterable<string>,
   options: RestCaptureOptions = {},
 ): boolean {
-  if (store.size > 0 && options.rebuild !== true) return false;
+  const rebuild = options.rebuild === true;
   const scratch: BoneQuat = { x: 0, y: 0, z: 0, w: 1 };
+  let changed = false;
   for (const name of names) {
+    // 按骨骼名判断：首次只捕获到部分骨骼时，其余骨骼仍可补初始化；
+    // 已存在的骨骼在普通 capture 中绝不能被当前姿态覆盖。
+    if (!rebuild && store.has(name)) continue;
     if (!reader.read(name, scratch)) continue;
     const snapshot = store.get(name) ?? { x: 0, y: 0, z: 0, w: 1 };
     snapshot.x = scratch.x;
@@ -39,8 +43,9 @@ export function captureRestOnce(
     snapshot.z = scratch.z;
     snapshot.w = scratch.w;
     store.set(name, snapshot);
+    changed = true;
   }
-  return true;
+  return changed;
 }
 
 /** 当前姿态相对 REST 的最大角差；用于 capture 审计与时序回归 */

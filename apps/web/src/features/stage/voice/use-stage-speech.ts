@@ -11,7 +11,7 @@ interface Options {
   mode: StageMode;
   cast: StageCastMember[];
   sayLine: (slot?: StageSlot) => StageLine | null;
-  clearSpeech: (slot: StageSlot, expected?: string) => void;
+  clearSpeech: (slot: StageSlot, speechId?: number) => void;
 }
 
 export interface StageSpeech {
@@ -30,6 +30,8 @@ export function useStageSpeech({ mode, cast, sayLine, clearSpeech }: Options): S
   const { t } = useI18n();
   const toast = useToast();
   const voice = useStageVoice();
+  const speakVoice = voice.speak;
+  const stopVoice = voice.stop;
 
   const say = React.useCallback(
     (slot?: StageSlot) => {
@@ -39,7 +41,7 @@ export function useStageSpeech({ mode, cast, sayLine, clearSpeech }: Options): S
       const member = cast.find((m) => m.slot === line.slot);
       const fallbackMs = Math.min(12000, Math.max(1600, line.text.length * 200));
       void (async () => {
-        const result = await voice.speak(
+        const result = await speakVoice(
           line.text,
           member?.avatarModelId ?? '',
           member?.voicePreference?.speakerSid,
@@ -50,12 +52,12 @@ export function useStageSpeech({ mode, cast, sayLine, clearSpeech }: Options): S
         }
       })()
         .catch(() => undefined)
-        .finally(() => clearSpeech(line.slot, line.text));
+        .finally(() => clearSpeech(line.slot, line.speechId));
     },
-    [cast, clearSpeech, mode, sayLine, t, toast, voice],
+    [cast, clearSpeech, mode, sayLine, speakVoice, t, toast],
   );
 
-  const stop = React.useCallback(() => voice.stop(), [voice]);
+  const stop = React.useCallback(() => stopVoice(), [stopVoice]);
 
   return { say, stop, voice };
 }

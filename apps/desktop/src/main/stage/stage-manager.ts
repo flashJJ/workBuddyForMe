@@ -26,10 +26,17 @@ export interface StageManagerDeps {
 
 export class StageManager {
   private win: BrowserWindow | null = null;
+  /** 每次 open/close 递增，使等待桌宠或旧窗的过期请求失效 */
+  private generation = 0;
+  private closingWin: BrowserWindow | null = null;
+  private reopenPending = false;
+  private readonly openingTickets = new Set<number>();
+  private closeRequested = false;
+  private readonly closedWaiters = new WeakMap<BrowserWindow, Promise<void>>();
+  private petRestore: Promise<unknown> | null = null;
   private quitting = false;
   /** 因开舞台而临时关掉的桌宠，舞台关闭后恢复 */
   private petWasOpen = false;
-  /** 临时关闭前的桌宠模型：避免恢复时丢模型回落默认 Live2D */
   private petModelId: string | null = null;
 
   constructor(private readonly deps: StageManagerDeps) {}
@@ -39,21 +46,60 @@ export class StageManager {
   }
 
   async open(target?: StageOpenTarget): Promise<boolean> {
+    const ticket = ++this.generation;
+    this.closeRequested = false;
     if (this.win?.isDestroyed()) this.win = null;
+
+    // close 已请求但 closed 尚未派发：不能把 loadURL/focus 发到即将销毁的旧窗。
+    if (this.win && this.closingWin === this.win) {
+      this.reopenPending = true;
+      await this.waitForClosed(this.win);
+      if (ticket !== this.generation || this.quitting) return false;
+      this.win = null;
+      this.closingWin = null;
+    }
+    // 上一次关闭触发的桌宠恢复若仍在进行，先让它结束，再由本次 open 重新关闭。
+    if (this.petRestore) {
+      await this.petRestore;
+      if (ticket !== this.generation || this.quitting) return false;
+    }
     if (this.isOpen()) {
-      // 已开窗：幂等聚焦；带目标时导航到指定现场（切换观看对象/模式）
+      const win = this.win!;
       if (target && (target.runId || target.meetingId || target.theater || target.free)) {
         const baseUrl = this.deps.boot?.url ?? DEV_SERVER_URL;
-        await this.win!.loadURL(buildStageUrl(baseUrl, target));
+        try {
+          await win.loadURL(buildStageUrl(baseUrl, target));
+        } catch (error) {
+          if (this.win !== win || win.isDestroyed()) return false;
+          throw error;
+        }
       }
-      this.win?.focus();
+      if (ticket !== this.generation || this.quitting || this.win !== win || win.isDestroyed()) {
+        return false;
+      }
+      win.focus();
       return true;
     }
-    // 互斥：桌宠存活先记录并关闭（pet 自身会持久化几何）
-    this.petWasOpen = this.deps.petManager.isOpen();
-    if (this.petWasOpen) {
-      this.petModelId = this.deps.petManager.modelId;
-      await this.deps.petManager.close();
+
+    // 关窗中直接重开时 petWasOpen 必须保留，供下一次真正关闭舞台时恢复。
+    if (!this.petWasOpen) {
+      this.petWasOpen = this.deps.petManager.isOpen();
+      if (this.petWasOpen) this.petModelId = this.deps.petManager.modelId;
+    }
+    this.openingTickets.add(ticket);
+    try {
+      if (this.petWasOpen) await this.deps.petManager.close();
+    } finally {
+      this.openingTickets.delete(ticket);
+    }
+    if (ticket !== this.generation || this.quitting) {
+      // 所有并发的迟到 open 都结束后才恢复一次桌宠，避免 close 次数影响判定。
+      if (this.closeRequested && this.openingTickets.size === 0 && !this.win) this.handleClosed();
+      return false;
+    }
+    if (this.isOpen()) {
+      this.win?.focus();
+      return true;
     }
 
     const state = loadStageState(this.deps.userDataDir);
@@ -64,16 +110,24 @@ export class StageManager {
   }
 
   async close(): Promise<void> {
+    ++this.generation;
+    this.closeRequested = true;
+    this.reopenPending = false;
     const win = this.win;
     if (!win || win.isDestroyed()) {
+      // open 仍在等待桌宠关闭：由最后一个过期 open 在 close 完成后统一恢复。
+      if (this.openingTickets.size > 0) return;
       this.handleClosed();
       return;
     }
     this.persist(win);
+    this.closingWin = win;
+    const closed = this.waitForClosed(win);
     win.close();
+    await closed;
+    if (this.closingWin === win) this.closingWin = null;
   }
 
-  /** 舞台窗原生全屏切换（F11 走这里，避免渲染层 Fullscreen API 与原生全屏打架） */
   toggleFullscreen(): boolean {
     const win = this.win;
     if (!win || win.isDestroyed()) return false;
@@ -82,7 +136,6 @@ export class StageManager {
     return next;
   }
 
-  /** 无 UI 截图：UI 隐藏由渲染层在调用前完成；这里抓帧 + 保存对话框 */
   async capture(): Promise<{ saved: boolean; canceled?: boolean }> {
     const win = this.win;
     if (!win || win.isDestroyed()) return { saved: false, canceled: true };
@@ -99,6 +152,8 @@ export class StageManager {
 
   prepareQuit(): void {
     this.quitting = true;
+    ++this.generation;
+    this.reopenPending = false;
     if (this.win && !this.win.isDestroyed()) {
       this.persist(this.win);
       this.win.destroy();
@@ -130,11 +185,21 @@ export class StageManager {
       if (this.win === win) this.persist(win);
     });
     win.on('closed', () => {
-      // B-126：旧窗 closed 可能晚于新窗 open；只允许当前句柄清理自己，
-      // 否则窗口仍显示但 isOpen=false，stage:close 的发送方校验也会失败。
+      // 旧窗 closed 可能晚于新窗 open：只有当前句柄能清理自己。
       if (this.win !== win) return;
       this.handleClosed();
     });
+  }
+
+  private waitForClosed(win: BrowserWindow): Promise<void> {
+    if (win.isDestroyed()) return Promise.resolve();
+    const existing = this.closedWaiters.get(win);
+    if (existing) return existing;
+    const closed = new Promise<void>((resolve) => {
+      win.once('closed', () => resolve());
+    });
+    this.closedWaiters.set(win, closed);
+    return closed;
   }
 
   private persist(win: BrowserWindow): void {
@@ -149,15 +214,21 @@ export class StageManager {
   }
 
   private handleClosed(): void {
+    const restorePet = this.petWasOpen && !this.reopenPending;
+    const modelId = this.petModelId ?? undefined;
     this.win = null;
+    this.closingWin = null;
+    this.reopenPending = false;
     this.broadcast(false);
-    // 互斥恢复：因舞台临时关闭的桌宠，舞台退出后原样唤回
-    if (!this.quitting && this.petWasOpen) {
-      this.petWasOpen = false;
-      const modelId = this.petModelId ?? undefined;
-      this.petModelId = null;
-      void this.deps.petManager.open(modelId);
-    }
+    if (this.quitting || !restorePet) return;
+
+    this.petWasOpen = false;
+    this.petModelId = null;
+    const restoring = Promise.resolve(this.deps.petManager.open(modelId));
+    this.petRestore = restoring;
+    void restoring.finally(() => {
+      if (this.petRestore === restoring) this.petRestore = null;
+    });
   }
 
   private broadcast(open: boolean): void {

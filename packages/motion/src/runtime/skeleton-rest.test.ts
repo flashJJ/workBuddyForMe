@@ -30,6 +30,18 @@ describe('skeleton REST 生命周期', () => {
     expect(maxRestDrift(rest, reader)).toBeGreaterThan(0.9);
   });
 
+  it('部分骨骼首次捕获后，其余骨骼仍可补初始化，已捕获骨骼不被覆盖', () => {
+    const { values, reader } = setup();
+    const rest = new Map<string, BoneQuat>();
+    expect(captureRestOnce(rest, reader, ['hand'])).toBe(true);
+
+    values.get('hand')!.z = 1;
+    expect(captureRestOnce(rest, reader, ['hand', 'thumb'])).toBe(true);
+    expect(rest.get('hand')!.z).toBe(0);
+    expect(rest.has('thumb')).toBe(true);
+    expect(captureRestOnce(rest, reader, ['hand', 'thumb'])).toBe(false);
+  });
+
   it('显式 rebuild 才允许重建；未知骨骼跳过', () => {
     const { values, reader } = setup();
     const rest = new Map<string, BoneQuat>();

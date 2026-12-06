@@ -66,6 +66,14 @@ export const stageDirectionSchema = z.discriminatedUnion('t', [
 ]);
 export type StageDirection = z.infer<typeof stageDirectionSchema>;
 
+/**
+ * 无真实语音完成事件时的口型兜底时长。
+ * 只负责停止口型；字幕是否继续展示由各模式的对话框状态决定。
+ */
+export function speechFallbackTtlMs(text: string): number {
+  return Math.min(12_000, Math.max(3_600, 2_400 + Array.from(text).length * 170));
+}
+
 // ---------------------------------------------------------------------------
 // 场景（stage_scenes.payload_json）
 // ---------------------------------------------------------------------------

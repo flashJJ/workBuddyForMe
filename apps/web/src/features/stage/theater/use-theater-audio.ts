@@ -107,8 +107,8 @@ export function useTheaterAudio(args: {
 
   // 逐句 TTS：切句由 speak 内部先取消上一句，失败时只有字幕不弹错
   React.useEffect(() => {
-    if (!enabled || !speak) return;
-    if (!playing || !ready) {
+    if (!speak) return;
+    if (!enabled || !playing || !ready) {
       stop?.();
       return;
     }
