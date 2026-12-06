@@ -1,8 +1,8 @@
 import type { MeetingRepository } from '@wbfm/database';
 import type { MeetingRecord } from '@wbfm/shared/types';
-import type { RunEventBus } from '../agents/runtime/run-event-bus';
-import { runMeetingTurn } from './meeting-runner';
-import type { MeetingEvent, MeetingServiceDeps } from './meeting-types';
+import type { RunEventBus } from '../../agents/runtime/run-event-bus';
+import { runMeetingTurn } from '../meeting-runner';
+import type { MeetingEvent, MeetingServiceDeps } from '../meeting-types';
 
 export interface ActiveTurn {
   id: string;

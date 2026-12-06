@@ -7,7 +7,7 @@ import { translateSystemText } from '@/lib/i18n/system-text-runtime';
 import { cameraRigFor, isVrmAvatarId } from '@wbfm/shared/schemas';
 import { StageBackgroundLayer } from './stage-background';
 import { StageActor } from './stage-actor';
-import { StageOverlays } from './stage-overlays';
+import { StageOverlays } from './overlays/stage-overlays';
 import { StageToolbar } from './stage-toolbar';
 import { StageMotionMenu } from './motion/stage-motion-menu';
 import { StageLive2dLayer, type StageLive2dActor } from './live2d';
