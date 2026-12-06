@@ -2,8 +2,8 @@
 
 本地优先的**私人 AI 工作台 + 桌面陪伴角色**：用 Next.js 全栈 + Electron，把多模型对话、知识库 RAG、可视化工作流、对外服务、桌面 Agent、多智能体会议与长期陪伴角色装进一台电脑。默认不需要云账号，数据、密钥与向量索引留在本机。
 
-> 当前版本：**v6.16.0**（2026-12-04）｜开发中：**v6.17**（镜头对准道具）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
-> 本版主线：**导演轨道**把镜头 / 缩放 / 音乐 / 节奏和台词一起「排」出来，一场戏可分幕换景，编排评分在入队前拦下「排得不好」；详见 [v6.16.0 发行说明](./docs/roadmap/v6.16.0-release-notes.md)。
+> 当前版本：**v6.18.0**（2026-12-06）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
+> 本版主线：**表情 / 口型 / 动作平滑过渡，道具随角色尺寸与锚点随形，修复 refit 污染骨骼 REST 与切句后旧角色张嘴**；同时包含 v6.17 的道具镜头特写。详见 [v6.18.0 发行说明](./docs/roadmap/v6.18.0-release-notes.md)。
 
 ## v6 会演：角色登台与现场调度
 
@@ -15,7 +15,8 @@
 - **演得有大小**（v6.9–v6.12）：道具扩容与场景组多实例、表演缩放、舞台行为解锁、临时角色客串与剧情化进退场。
 - **串得住、看得懂**（v6.13–v6.15）：演出会话与内容注册表、会话复现与内容治理，稳态与技术债收口。
 - **会排戏**（v6.16）：`Scene.director` 导演轨道把镜头 / 缩放 / 音乐 / 节奏编进剧本；一场 2–3 幕换景；编排评分 0–100，低分在入队前拒绝或降级。
-- **看得清道具**（v6.17，开发中）：`camera.target = prop:<id>` 契约闭环，镜头可对准道具的持有 / 落点席位。
+- **看得清道具**（v6.17）：`camera.target = prop:<id>` 契约闭环，镜头可对准道具的持有 / 落点席位。
+- **动得自然**（v6.18）：表情 / 口型 / 动作平滑过渡，道具随角色尺寸与演员锚点随形；`fit / refit / resize` 不再刷新骨骼 REST，发言者与镜头焦点分离。
 
 ## 功能
 
@@ -206,7 +207,7 @@ v6.16.0 发布验证：`pnpm check`、`pnpm test`、`pnpm sync-version:check` �
 
 > 本仓库对外的公开镜像只包含代码与 `docs/roadmap/` 发行说明；`blog/` 与 `docs/` 的其余内容属于内部资料，不随公开仓库分发。完整的架构、接口、模块与开发文档在私有镜像中维护。
 
-- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v6.16.0](./docs/roadmap/v6.16.0-release-notes.md) ｜ [v6.15.0](./docs/roadmap/v6.15.0-release-notes.md) ｜ [v6.13.0](./docs/roadmap/v6.13.0-release-notes.md)
+- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v6.18.0](./docs/roadmap/v6.18.0-release-notes.md) ｜ [v6.16.0](./docs/roadmap/v6.16.0-release-notes.md) ｜ [v6.13.0](./docs/roadmap/v6.13.0-release-notes.md)
 - 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [下一批版本规划](./docs/roadmap/next-versions-plan.md)
 - 架构总览：见上方「架构」段落；依赖方向由 ESLint `import/no-restricted-paths` 机械强制
 - 开发与测试：命令见上方「测试与质量」，细则文档在私有镜像 `docs/development.md`

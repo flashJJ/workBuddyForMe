@@ -1,5 +1,4 @@
 import type { VrmPoseTrace, PoseTraceFrameMeta } from './vrm-pose-trace';
-import type { VrmPoseLayer } from './vrm-pose-layer';
 import type { PropHold } from './props/vrm-prop-layer';
 import type { PerspectiveCamera } from 'three';
 
@@ -14,9 +13,15 @@ export function capturePoseBaseWithTrace(
   else capture();
 }
 
+/** trace 采样所需的最小姿态视图；避免反向依赖 VrmPoseLayer 形成 barrel 环。 */
+export interface PoseTraceState {
+  behavior: { id: string | null; weight?: number };
+  scriptMotion: string | null;
+}
+
 export function sampleControllerTrace(
   trace: VrmPoseTrace,
-  pose: VrmPoseLayer,
+  pose: PoseTraceState,
   camera: PerspectiveCamera,
   frame: { t: number; dt: number; propHold: PropHold | null },
 ): void {
