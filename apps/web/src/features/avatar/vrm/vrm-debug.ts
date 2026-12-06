@@ -5,6 +5,7 @@ import type { VRM } from '@pixiv/three-vrm';
 import type { VrmController } from './vrm-controller';
 import type { VrmFitResult } from './vrm-fit';
 import { setBehaviorDebugSource } from '../animation/observability';
+import type { VrmPoseTrace } from './vrm-pose-trace';
 
 /** GPU 资源计数（换模型后应回到基线） */
 export interface VrmResourceSnapshot {
@@ -24,6 +25,8 @@ export interface VrmDebugProbe {
   /** P4-2：renderer.info 快照，用于换模型/卸载后的回收审计 */
   resources: () => VrmResourceSnapshot;
   state: () => Record<string, unknown>;
+  /** T9.2：手动开启的姿态基准环形记录；CDP 用 probe.trace.snapshot() 导出 */
+  trace: VrmPoseTrace;
 }
 
 /** 仅 dev：安装 MCP/CDP 可读的运行时探针；生产环境返回 null */
@@ -44,6 +47,7 @@ export function installVrmDebugProbe(
     pool,
     fit: null,
     resources: getResources ?? (() => ({ geometries: 0, textures: 0, programs: 0 })),
+    trace: controller.poseTrace,
     state: () => ({
       scale: vrm.scene.scale.toArray(),
       pos: vrm.scene.position.toArray(),
@@ -60,9 +64,13 @@ export function installVrmDebugProbe(
       armIntent: (controller as any)?.pose?.armIntentDebug ?? null,
       props: (controller as any)?.props?.debug ?? null,
       frames: (controller as any)?.frameDebug ?? null,
+      trace: controller.poseTrace.status(),
     }),
   };
   (window as unknown as Record<string, unknown>).__vrmDebug = probe;
+  // v6.18：多演员舞台同页并存时，__vrmDebug 只保留最后一个；All 供 CDP 逐个排查
+  const win = window as unknown as { __vrmDebugAll?: VrmDebugProbe[] };
+  (win.__vrmDebugAll ??= []).push(probe);
   // T1.8：__petDebug.behaviors 的数据源（预览面板复用同一快照）
   setBehaviorDebugSource(() => (controller as any)?.pose?.behaviorDebug ?? null);
   return probe;
@@ -75,4 +83,7 @@ export function removeVrmDebugProbe(probe: VrmDebugProbe | null): void {
     delete host.__vrmDebug;
     setBehaviorDebugSource(null);
   }
+  const all = (host as { __vrmDebugAll?: VrmDebugProbe[] }).__vrmDebugAll;
+  const index = all?.indexOf(probe) ?? -1;
+  if (all && index >= 0) all.splice(index, 1);
 }

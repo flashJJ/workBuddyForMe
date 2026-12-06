@@ -72,6 +72,7 @@ export const zhStage = {
   },
   theater: {
     title: '小剧场',
+    episode: '剧集',
     enter: '进入小剧场',
     exit: '返回自由舞台',
     prev: '上一句',

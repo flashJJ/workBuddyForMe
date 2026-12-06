@@ -168,6 +168,14 @@ export class PetRuntime {
     this.applyComfort();
   }
 
+  /** 当前舒适缩放下的规范窗口尺寸（拖拽/滑行/坐立共用，避免回写基础尺寸把缩放抹掉） */
+  windowSize(): { width: number; height: number } {
+    return {
+      width: Math.round(PET_WINDOW_WIDTH * this.comfort.scale),
+      height: Math.round(PET_WINDOW_HEIGHT * this.comfort.scale),
+    };
+  }
+
   private onActivitySample(sample: PetActivitySample): void {
     if (!this.presenceSettings.enabled || this.privacyMode !== 'off') return;
     const event = this.presence.update(sample, this.presenceSettings.sensitivity);
@@ -205,8 +213,7 @@ export class PetRuntime {
       /* 平台不支持透明度：静默 no-op */
     }
     if (!win.setBounds) return;
-    const width = Math.round(PET_WINDOW_WIDTH * this.comfort.scale);
-    const height = Math.round(PET_WINDOW_HEIGHT * this.comfort.scale);
+    const { width, height } = this.windowSize();
     const bounds = win.getBounds();
     if (bounds.width === width && bounds.height === height) return;
     const next = {

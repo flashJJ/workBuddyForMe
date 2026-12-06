@@ -31,6 +31,7 @@ function makeArgs(overrides: Partial<PetCompanionArgs> = {}): PetCompanionArgs {
   return {
     linesEnabled: true,
     script: { playScene: vi.fn(() => true) },
+    generateScript: vi.fn(async () => {}),
     showLine: vi.fn(),
     t: (key) => `T:${key}`,
     ...overrides,
@@ -95,6 +96,26 @@ describe('usePetCompanion（M1 伴身交互）', () => {
     );
     expect(lines.some((line) => /^T:emotion\.eatRice\.line[0-2]$/.test(line))).toBe(true);
     expect(lines.some((line) => /^T:emotion\.calledFat\.line[0-2]$/.test(line))).toBe(true);
+  });
+
+  it('右键“现编一段”主动触发 AI 生成', async () => {
+    const generateScript = vi.fn(async () => {});
+    renderHook(() => usePetCompanion(makeArgs({ generateScript })));
+
+    await act(async () => {
+      quickHandler?.('generate-script');
+    });
+    expect(generateScript).toHaveBeenCalledTimes(1);
+  });
+
+  it('模型不支持生成时给出提示', () => {
+    const args = makeArgs({ generateScript: undefined });
+    renderHook(() => usePetCompanion(args));
+
+    act(() => {
+      quickHandler?.('generate-script');
+    });
+    expect(args.showLine).toHaveBeenCalledWith('T:pet.journal.generateUnavailable', 3200);
   });
 
   it('一键静音：取反 ttsEnabled 并回报台词', async () => {

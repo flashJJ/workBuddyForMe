@@ -72,6 +72,7 @@ export const enStage = {
   },
   theater: {
     title: 'Mini theater',
+    episode: 'Episode',
     enter: 'Open mini theater',
     exit: 'Back to free stage',
     prev: 'Previous',

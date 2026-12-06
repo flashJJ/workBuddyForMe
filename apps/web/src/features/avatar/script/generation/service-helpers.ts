@@ -3,7 +3,13 @@
  */
 
 import type { Memory } from '@wbfm/shared/types';
-import type { PetScriptSceneMeta, Scene } from '@wbfm/shared/schemas';
+import {
+  SCRIPT_STAGE_MOTIONS,
+  STAGE_SAFE_BEHAVIORS,
+  type PetScriptSceneMeta,
+  type Scene,
+} from '@wbfm/shared/schemas';
+import type { ScriptPrimitiveCatalog } from '../validation/registry';
 import type { PetScriptJournalSource } from './journal';
 import type { PetScriptGenerationRequest } from '@wbfm/shared/schemas';
 import { profileContextForPrompt } from './profile';
@@ -64,4 +70,13 @@ export function sceneMetaFor(
     };
   }
   return meta;
+}
+
+/** v6.18：生成期目录只保留舞台实际执行的 motion/behavior，消除「动作降级」（B-119） */
+export function stageSafePrimitives(primitives: ScriptPrimitiveCatalog): ScriptPrimitiveCatalog {
+  return {
+    ...primitives,
+    motions: primitives.motions.filter((id) => SCRIPT_STAGE_MOTIONS.includes(id)),
+    behaviors: primitives.behaviors.filter((id) => STAGE_SAFE_BEHAVIORS.includes(id)),
+  };
 }

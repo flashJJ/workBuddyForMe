@@ -40,7 +40,10 @@ export {
 export { LOOK_DIRECTIONS } from './look';
 
 export {
+  HEAD_CHAIN_LIMITS,
   JOINT_LIMITS,
+  validateHeadChain,
+  validateHeadChains,
   validatePose,
   validatePoses,
   type Axis,

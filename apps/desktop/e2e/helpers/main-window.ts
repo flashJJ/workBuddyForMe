@@ -7,6 +7,15 @@ function isSplashUrl(url: string): boolean {
   return url.includes('/splash/') || url.includes('splash\\index.html');
 }
 
+/** 桌宠窗与主窗共用标题；按路径排除，避免冒烟抓错窗口 */
+function isPetUrl(url: string): boolean {
+  try {
+    return new URL(url).pathname.startsWith('/pet');
+  } catch {
+    return false;
+  }
+}
+
 /** v4.5：启动画面是第一个窗口，既有 e2e 必须按 URL 排除后再取主窗 */
 export async function waitForSplashWindow(
   app: ElectronApplication,
@@ -28,7 +37,8 @@ export async function waitForMainWindow(
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     for (const page of app.windows()) {
-      if (isSplashUrl(page.url())) continue;
+      const url = page.url();
+      if (isSplashUrl(url) || isPetUrl(url)) continue;
       try {
         if ((await page.title()) === 'WorkBuddyForMe') return page;
       } catch {

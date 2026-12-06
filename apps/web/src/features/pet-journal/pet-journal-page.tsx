@@ -1,8 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { ChevronLeft, ChevronRight, NotebookPen } from 'lucide-react';
-import type { PetScriptJournalDay, PetScriptJournalItem } from '@wbfm/shared/schemas';
+import { ChevronLeft, ChevronRight, Clapperboard, NotebookPen, Sparkles } from 'lucide-react';
+import type {
+  PetScriptGenerationResult,
+  PetScriptJournalDay,
+  PetScriptJournalItem,
+} from '@wbfm/shared/schemas';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
 import { useToast } from '@/components/common/toast';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
@@ -10,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Language } from '@wbfm/shared/constants';
+import { apiPost } from '@/lib/api/client';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { usePetJournal } from './use-pet-journal';
 
@@ -138,9 +143,47 @@ export function PetJournalPage() {
   const [date, setDate] = React.useState(today);
   const { data, loading, error, reload, remove } = usePetJournal(date);
   const isToday = date === today;
+  const [generating, setGenerating] = React.useState(false);
+
+  // v6.18：主动触发一次 AI 生成；成功后回到今天并刷新列表
+  const generate = React.useCallback(async () => {
+    if (generating) return;
+    setGenerating(true);
+    try {
+      const result = await apiPost<PetScriptGenerationResult>('/api/pet/script', {});
+      if (!result.ok) {
+        toast.error(
+          t('pet.journal.generateFallback', { reason: result.issues[0] ?? result.reason }),
+        );
+        return;
+      }
+      const first = result.scenes[0];
+      const label = first ? (result.sceneMeta[first.id]?.theme ?? first.id) : '';
+      toast.success(t('pet.journal.generated', { title: label }));
+      if (isToday) await reload();
+      else setDate(today);
+    } catch (error) {
+      toast.error(
+        t('pet.journal.generateFailed', {
+          reason: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    } finally {
+      setGenerating(false);
+    }
+  }, [generating, isToday, reload, t, toast, today]);
 
   const replay = React.useCallback((item: PetScriptJournalItem) => {
     window.location.assign(`/stage?stage=script&scene=${encodeURIComponent(item.sceneId)}`);
+  }, []);
+  // v6.18：手动开演内置小剧场；Electron 走舞台窗，裸浏览器回落到路由
+  const openTheater = React.useCallback(() => {
+    const bridge = window.wbfm?.stage;
+    if (bridge) {
+      void bridge.open({ theater: true });
+      return;
+    }
+    window.location.assign('/stage?stage=play');
   }, []);
   const deleteItem = React.useCallback(
     async (item: PetScriptJournalItem) => {
@@ -163,6 +206,19 @@ export function PetJournalPage() {
           icon={<NotebookPen className="h-5 w-5" />}
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={generating}
+                onClick={() => void generate()}
+              >
+                <Sparkles className="h-4 w-4" />
+                {generating ? t('pet.journal.generating') : t('pet.journal.generate')}
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={openTheater}>
+                <Clapperboard className="h-4 w-4" />
+                {t('pet.journal.openTheater')}
+              </Button>
               <Button
                 type="button"
                 variant="outline"

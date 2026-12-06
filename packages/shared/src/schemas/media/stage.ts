@@ -47,6 +47,8 @@ export const stageDirectionSchema = z.discriminatedUnion('t', [
     slot: z.enum(STAGE_SLOTS),
     text: z.string().max(2000),
     seq: z.number().int().min(0),
+    /** 本地台词留存/口型时长；缺省由消费端按模式决定，远端协议可不传 */
+    ttlMs: z.number().int().min(1).max(120_000).optional(),
   }),
   z.object({
     t: z.literal('expression'),

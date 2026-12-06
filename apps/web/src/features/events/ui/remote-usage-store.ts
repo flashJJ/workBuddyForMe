@@ -35,6 +35,11 @@ export class RemoteEventUsageStore implements EventUsageStore {
 
   /** 拉取当日快照（重复调用复用同一 Promise；失败回落空闸门，不抛出） */
   hydrate(): Promise<void> {
+    // 助手尚未就绪时 assistantId 为空，接口会 422；先按空历史放行
+    if (!this.assistantId) {
+      this.hydrating = Promise.resolve();
+      return this.hydrating;
+    }
     if (!this.hydrating) {
       const dateKey = this.toDateKey(Date.now());
       this.hydrating = apiGet<SnapshotResponse>(

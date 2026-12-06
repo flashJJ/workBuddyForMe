@@ -212,6 +212,7 @@ export const POSE_EXECUTORS: Readonly<Record<string, PoseExecutor>> = {
     curlHands(bones, weight);
   },
   'pose.prop-hold': holdExecutor(PROP_GRIPS.generic),
+  'pose.hold-book': holdExecutor(PROP_GRIPS.book),
   'pose.hold-cup': holdExecutor(PROP_GRIPS.cup),
   'pose.hold-stem': holdExecutor(PROP_GRIPS.stem),
   'pose.hold-phone': holdExecutor(PROP_GRIPS.phone),
