@@ -25,7 +25,7 @@ export function useMeetingVoice({
   const initialized = React.useRef(false);
   const wasEnabled = React.useRef(false);
   const queue = React.useRef<MeetingMessageRecord[]>([]);
-  const draining = React.useRef(false);
+  const drainToken = React.useRef<object | null>(null);
   const generation = React.useRef(0);
   const enabledRef = React.useRef(enabled);
   enabledRef.current = enabled;
@@ -40,8 +40,9 @@ export function useMeetingVoice({
   clearRef.current = clearSpeech;
 
   const drain = React.useCallback(async () => {
-    if (draining.current || !enabledRef.current || queue.current.length === 0) return;
-    draining.current = true;
+    if (drainToken.current || !enabledRef.current || queue.current.length === 0) return;
+    const token = {};
+    drainToken.current = token;
     const currentGeneration = generation.current;
     try {
       while (queue.current.length > 0 && generation.current === currentGeneration) {
@@ -64,10 +65,11 @@ export function useMeetingVoice({
         }
       }
     } finally {
-      draining.current = false;
-      if (generation.current === currentGeneration) setSpeakingSeq(null);
-      // 旧代际退出后，若已有新队列且没有新的 drain 在跑，由当前代际接管。
-      if (enabledRef.current && queue.current.length > 0) void drain();
+      if (drainToken.current === token) {
+        drainToken.current = null;
+        if (generation.current === currentGeneration) setSpeakingSeq(null);
+        if (enabledRef.current && queue.current.length > 0) void drain();
+      }
     }
   }, [onError]);
 
@@ -77,6 +79,7 @@ export function useMeetingVoice({
     wasEnabled.current = false;
     queue.current = [];
     generation.current += 1;
+    drainToken.current = null;
     voiceRef.current.stop();
     setSpeakingSeq(null);
   }, [meetingId]);
@@ -85,6 +88,7 @@ export function useMeetingVoice({
     if (enabled) return;
     generation.current += 1;
     queue.current = [];
+    drainToken.current = null;
     voiceRef.current.stop();
     setSpeakingSeq(null);
   }, [enabled]);
@@ -115,12 +119,14 @@ export function useMeetingVoice({
   const stop = React.useCallback(() => {
     generation.current += 1;
     queue.current = [];
+    drainToken.current = null;
     voiceRef.current.stop();
     setSpeakingSeq(null);
   }, []);
 
   React.useEffect(() => () => {
     generation.current += 1;
+    drainToken.current = null;
     voiceRef.current.stop();
   }, []);
 

@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { transferableAbortController } from 'node:util';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { delay, http, setupMsw } from '@wbfm/ai/testing/msw';
+import type { MeetingDetailView, MeetingMessageRecord } from '@wbfm/shared/types';
+import { useMeetingStage } from './use-meeting-stage';
+import type { StageController } from './use-stage-controller';
+
+const nodeAbort = transferableAbortController();
+vi.stubGlobal('AbortController', nodeAbort.constructor);
+vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
+
+const api = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/lib/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/client')>();
+  return { ...actual, apiGet: api.get };
+});
+
+setupMsw([
+  http.get('/api/meetings/:id/events', async () => {
+    await delay('infinite');
+    return new Response(null, { status: 204 });
+  }),
+]);
+
+const message: MeetingMessageRecord = {
+  id: 'msg-1', meetingId: 'm1', seq: 1, speakerKind: 'assistant', speakerId: 'a',
+  speakerName: '甲', content: '保留这条字幕', emotionTag: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+const detail: MeetingDetailView = {
+  meeting: {
+    id: 'm1', topic: '会议剧场', status: 'active', mode: 'manual', autoRounds: 0,
+    memberIds: ['a'], modelId: null, createdAt: '2026-01-01T00:00:00.000Z',
+    finishedAt: null,
+  },
+  members: [{ id: 'a', name: '甲' }],
+  messages: [message],
+  turnActive: true,
+  turn: { id: 'turn-1', revision: 7, state: 'running' },
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+function controller(): StageController {
+  return { applyDirection: vi.fn(), clearSpeech: vi.fn() } as unknown as StageController;
+}
+
+describe('useMeetingStage 详情校准', () => {
+  it('后台轮询失败保留最后可读快照，不清空消息和 turn 状态', async () => {
+    api.get.mockResolvedValueOnce(detail).mockRejectedValueOnce(new Error('offline'));
+    let poll: (() => void) | undefined;
+    const originalSetInterval = window.setInterval.bind(window);
+    vi.spyOn(window, 'setInterval').mockImplementation(((handler: TimerHandler, timeout?: number) => {
+      if (timeout === 5000 && typeof handler === 'function') {
+        poll = handler as () => void;
+        return 1;
+      }
+      return originalSetInterval(handler, timeout);
+    }) as unknown as typeof window.setInterval);
+    const { result, unmount } = renderHook(() => useMeetingStage('m1', controller()));
+    await waitFor(() => expect(result.current.status).toBe('active'));
+    expect(result.current.messages).toHaveLength(1);
+    expect(result.current.turnBusy).toBe(true);
+    expect(poll).toBeTypeOf('function');
+
+    await act(async () => {
+      poll?.();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    await act(async () => { await Promise.resolve(); });
+
+    expect(result.current.status).toBe('active');
+    expect(result.current.messages).toEqual([message]);
+    expect(result.current.turnBusy).toBe(true);
+    expect(result.current.idleRevision).toBe(7);
+    unmount();
+  });
+
+  it('首次详情加载失败仍进入 aborted，避免永久显示连接中', async () => {
+    api.get.mockRejectedValueOnce(new Error('not found'));
+    const { result } = renderHook(() => useMeetingStage('missing', controller()));
+    await waitFor(() => expect(result.current.status).toBe('aborted'));
+    expect(result.current.messages).toEqual([]);
+  });
+});

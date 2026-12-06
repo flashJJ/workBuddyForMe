@@ -55,7 +55,7 @@ export function useMeetingStage(
     ignoreDeltaRef.current = false;
     dispatch({ type: 'detail', status: 'connecting', mode: null, autoRounds: 0, messages: [] });
 
-    const loadDetail = async (): Promise<MeetingDetailView | null> => {
+    const loadDetail = async (initial = false): Promise<MeetingDetailView | null> => {
       try {
         const detail = await apiGet<MeetingDetailView>(API.meeting(meetingId));
         if (!stopped) {
@@ -71,13 +71,16 @@ export function useMeetingStage(
         }
         return detail;
       } catch {
-        if (!stopped) dispatch({ type: 'detail', status: 'aborted', mode: null, autoRounds: 0, messages: [] });
+        // 只有首次加载失败才进入错误态；后台校准失败必须保留最后可读快照。
+        if (!stopped && initial) {
+          dispatch({ type: 'detail', status: 'aborted', mode: null, autoRounds: 0, messages: [] });
+        }
         return null;
       }
     };
 
     void (async () => {
-      const detail = await loadDetail();
+      const detail = await loadDetail(true);
       if (stopped || !detail) return;
       const presentMembers = detail.members.filter((m) => !m.missing);
       const nextCast = createMeetingCast(presentMembers, overridesRef.current);
