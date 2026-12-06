@@ -120,6 +120,22 @@ describe('剧场导演时间线（S5）', () => {
     expect(result.current.index).toBe(1);
   });
 
+  it('在首句重播时重置倒计时，不会立刻跳到下一句', () => {
+    const { result } = setup();
+    markAllReady(result);
+
+    const step = theaterStepMs(EPISODE.lines[0]!);
+    advance(step - 250);
+    expect(result.current.index).toBe(0);
+
+    act(() => result.current.restart());
+    expect(result.current.index).toBe(0);
+
+    // 修复前：旧计时沿用 startedAt，本次 tick 已到期会直接推进到第 2 句
+    advance(250);
+    expect(result.current.index).toBe(0);
+  });
+
   it('暂停清口型，恢复后重放当前句发言状态', () => {
     const clearSpeech = vi.fn();
     const applied: StageDirection[] = [];
