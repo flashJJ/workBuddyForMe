@@ -24,8 +24,9 @@
 
 ## 当前状态
 
-- 最新发布：v6.16.0「会排戏」（2026-12-04，GitHub / 工蜂 / Gitea 三远程同步；导演轨道、多幕演出、编排评分与提示词目录派生，发行说明见 [v6.16.0](./v6.16.0-release-notes.md)）；此前 v6.13.0「串得住演出」见 [v6.13.0](./v6.13.0-release-notes.md)、v6.12.0「请得来客串」见 [v6.12.0](./v6.12.0-release-notes.md)、v6.11.1「舞台行为解锁」见 [v6.11.1](./v6.11.1-release-notes.md)、v6.11.0「演得有大小」见 [v6.11.0](./v6.11.0-release-notes.md)。
-- 当前版本：v6.16「会排戏」——✅ 已发布 6.16.0；导演轨道、多幕演出、编排评分与提示词目录派生；方案见 [docs/plan/v6.16](../plan/v6.16/README.md)，任务见 [tasks.md](../plan/v6.16/tasks.md)，契约见 [contracts.md](../plan/v6.16/contracts.md)，发行说明见 [v6.16.0](./v6.16.0-release-notes.md)。
+- 最新发布：v6.18.0「自然一点」（2026-12-06，GitHub / 工蜂 / Gitea 三远程同步；包含 v6.17 道具镜头与 v6.18 表情/口型/动作过渡、道具随形、REST 防污染、发言者独立与窗口代际修复，发行说明见 [v6.18.0](./v6.18.0-release-notes.md)）；此前 v6.16.0「会排戏」见 [v6.16.0](./v6.16.0-release-notes.md)、v6.13.0「串得住演出」见 [v6.13.0](./v6.13.0-release-notes.md)、v6.12.0「请得来客串」见 [v6.12.0](./v6.12.0-release-notes.md)、v6.11.1「舞台行为解锁」见 [v6.11.1](./v6.11.1-release-notes.md)、v6.11.0「演得有大小」见 [v6.11.0](./v6.11.0-release-notes.md)。
+- 当前版本：v6.18「自然一点」——✅ 已发布 6.18.0；表情/口型/动作平滑、propRoot 演员锚点、SceneFacing、B-124/B-125 状态基准与控制面门禁；方案见 [docs/plan/v6.18](../plan/v6.18/README.md)，任务见 [tasks.md](../plan/v6.18/tasks.md)，发行说明见 [v6.18.0](./v6.18.0-release-notes.md)。
+- 上一版：v6.17「看得清道具」——随 v6.18.0 发布；`prop:<id>` 镜头目标在生成/加载/运行三时点闭环，按持有或落点席位特写；方案见 [docs/plan/v6.17](../plan/v6.17/README.md)，发行说明并入 [v6.18.0](./v6.18.0-release-notes.md)。
 - 上一版：v6.15「看得懂演出」——代码完成 6.15.0（未单独 tag，随 6.16.0 发布）；会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告；发行说明见 [v6.15.0](./v6.15.0-release-notes.md)。
 - v6.14「收得住尾」——代码随 v6.16.0 发布，桌面端真机矩阵全部项已执行（低配档客串口径待产品确认）；删除 legacy 写开关与 P9 规则、内容包体检面板、五人构图 E2E、客串声线/Live2D 降级；方案见 [docs/plan/v6.14](../plan/v6.14/README.md)，发行说明见 [v6.14.0](./v6.14.0-release-notes.md)。
 - 后续规划（2026-12-04 已确认）：v7.0「一直在演」（演出记忆与故事线，待 v6.16 指标达标后立项）；v6.14 真机矩阵为发布硬验收，完整方向、范围、验收与风险见 [next-versions-plan](./next-versions-plan.md)。
@@ -165,7 +166,8 @@
 | v6.14 | 收得住尾：单一写入口、内容体检面板、五人构图 E2E、客串声线/Live2D 降级 | ✅ 随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/v6.14/README.md) · [任务](../plan/v6.14/tasks.md) · [真机清单](../plan/v6.14/M2/desktop-matrix.md) | [v6.14.0](./v6.14.0-release-notes.md) | [blog/v6.14](../../blog/v6.14/) 4 篇 | `v6.16.0` |
 | v6.15 | 看得懂演出：会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告 | ✅ 已随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/v6.15/README.md) · [任务](../plan/v6.15/tasks.md) · [契约](../plan/v6.15/contracts.md) | [v6.15.0](./v6.15.0-release-notes.md) | [blog/v6.15](../../blog/v6.15/) 4 篇 | `v6.16.0` |
 | v6.16 | 会排戏：导演轨道、多幕演出、编排评分与提示词目录派生 | ✅ 已发布 v6.16.0 | 2026-12-04 | [方案](../plan/v6.16/README.md) · [任务](../plan/v6.16/tasks.md) · [契约](../plan/v6.16/contracts.md) | [v6.16.0](./v6.16.0-release-notes.md) | [blog/v6.16](../../blog/v6.16/) 4 篇 | `v6.16.0` |
-| v6.18 | 自然度与状态基准：表情/口型过渡、道具锚点、REST 防污染、发言者独立与窗口代际 | ✅ 用户已确认整体观感；待发版收尾 | 2026-12-06 | [方案](../plan/v6.18/README.md) · [任务](../plan/v6.18/tasks.md) · [复盘](../wiki/avatar-control/postmortem-repeated-fixes.md) | 待补 | [blog/v6.18](../../blog/v6.18/) 4 篇 | 待打 tag |
+| v6.17 | 看得清道具：`prop:<id>` 镜头目标三时点闭环、按持有/落点席位特写 | ✅ 随 v6.18.0 发布 | 2026-12-06 | [方案](../plan/v6.17/README.md) · [任务](../plan/v6.17/tasks.md) | 并入 [v6.18.0](./v6.18.0-release-notes.md) | [blog/v6.17](../../blog/v6.17/) | `v6.18.0` |
+| v6.18 | 自然一点：表情/口型过渡、道具锚点、REST 防污染、发言者独立与窗口代际 | ✅ 已发布 v6.18.0 | 2026-12-06 | [方案](../plan/v6.18/README.md) · [任务](../plan/v6.18/tasks.md) · [复盘](../wiki/avatar-control/postmortem-repeated-fixes.md) | [v6.18.0](./v6.18.0-release-notes.md) | [blog/v6.18](../../blog/v6.18/) 4 篇 | `v6.18.0` |
 
 ## 已发布记录（按版本倒序）
 
