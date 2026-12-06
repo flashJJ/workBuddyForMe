@@ -47,6 +47,7 @@ import {
 
 export class PetManager {
   private win: PetWindowLike | null = null;
+  private readonly closing = new WeakMap<PetWindowLike, Promise<void>>();
   private controller: PetClickThroughController | null = null;
   private state: PetState;
   private quitting = false;
@@ -123,6 +124,9 @@ export class PetManager {
 
   /** 打开桌宠；同模型幂等，不同模型原位静默换模型（不唤主窗、不重复广播） */
   async open(modelId?: string): Promise<boolean> {
+    // close() 的 Promise 可能仍在等 closed；先让旧窗完成身份清理，避免 open 被误判为幂等。
+    const closing = this.win ? this.closing.get(this.win) : undefined;
+    if (closing) await closing;
     // 托盘/命令面板等入口不带 modelId：沿用上次展示的模型，避免回落默认 haru
     const target = normalizeAvatarModelId(modelId ?? this.state.modelId);
     if (this.isOpen()) {
@@ -243,7 +247,20 @@ export class PetManager {
     this.thrower.stop();
     this.state = persistPetBounds(this.deps.userDataDir, this.state, win);
     this.pendingCloseReason = reason;
+    let closed = this.closing.get(win);
+    let resolveClosed: (() => void) | undefined;
+    if (!closed) {
+      closed = new Promise<void>((resolve) => {
+        resolveClosed = resolve;
+        win.once?.('closed', () => resolve());
+      });
+      this.closing.set(win, closed);
+    }
     win.close();
+    // 测试假件/非标准窗口可能没有 once；同步销毁时无需再等迟到事件。
+    if (!win.once || win.isDestroyed()) resolveClosed?.();
+    await closed;
+    if (this.win === win && !win.isDestroyed()) this.handleClosed(win);
   }
 
   /** v5.7 Pet MCP：关闭桌宠但不抢主窗焦点，也不记为「用户主动关闭」 */

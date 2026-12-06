@@ -35,6 +35,7 @@ export interface PetWindowLike extends PetHoverWindow, PetDragWindow {
     event: 'closed' | 'move' | 'system-context-menu',
     cb: (event?: SystemMenuEventLike) => void,
   ): unknown;
+  once?(event: 'closed', cb: () => void): unknown;
   getBounds(): { x: number; y: number; width: number; height: number };
   close(): void;
   destroy(): void;
