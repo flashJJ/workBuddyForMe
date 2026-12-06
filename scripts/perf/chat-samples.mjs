@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../playwright-guard.mjs';
 /**
  * v4.20 M3：冷启动采样（本机浏览器）。
  *

@@ -30,10 +30,12 @@ jobs:
           cache: pnpm
 
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --prefer-offline
+        timeout-minutes: 10
 
       - name: 构建 Web 及其依赖包
         run: pnpm --filter "@wbfm/web..." build
+        timeout-minutes: 15
 
       - name: 缓存 Playwright Chromium
         uses: actions/cache@v4
@@ -43,9 +45,11 @@ jobs:
 
       - name: 安装 Playwright Chromium
         run: pnpm --filter @wbfm/web exec playwright install --with-deps chromium
+        timeout-minutes: 10
 
       - name: 视觉巡检 L1（首次运行写入基线）
         run: pnpm test:e2e:visual
+        timeout-minutes: 10
         env:
           WBFM_VISUAL: "1"
 

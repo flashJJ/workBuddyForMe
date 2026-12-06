@@ -1,3 +1,4 @@
+import '../playwright-guard.mjs';
 /**
  * v5.7 自动化验收（CDP / Playwright）。
  * 前提：dev Electron 已用 --remote-debugging-port 启动，并设置 WBFM_DEBUG_PORT 环境变量。

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import '../../../scripts/playwright-guard.mjs';
 /**
  * v1.9 M0 多实例 Live2D 性能 spike 驱动（非自动化测试，是一次性真机取证工具）。
  *
