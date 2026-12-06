@@ -12,8 +12,10 @@ export function createFakePetWindow(): {
   wc: PetWindowLike['webContents'];
   setIgnore: ReturnType<typeof vi.fn>;
   setPosition: ReturnType<typeof vi.fn>;
+  emitOnceClosed: () => void;
 } {
   const onHandlers = new Map<string, () => void>();
+  const onceHandlers = new Map<string, () => void>();
   const wcHandlers = new Map<string, (...args: unknown[]) => void>();
   let destroyed = false;
   const setIgnore = vi.fn();
@@ -44,8 +46,12 @@ export function createFakePetWindow(): {
       onHandlers.set(event, cb as () => void);
       return win;
     }),
+    once: vi.fn((event: 'closed', cb: () => void) => {
+      onceHandlers.set(event, cb);
+      return win;
+    }),
   };
-  return { win, wc, setIgnore, setPosition };
+  return { win, wc, setIgnore, setPosition, emitOnceClosed: () => onceHandlers.get('closed')?.() };
 }
 
 export function createFakeMain(): MainWindowLike & {

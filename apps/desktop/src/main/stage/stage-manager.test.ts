@@ -16,6 +16,7 @@ class FakeWindow {
   destroyed = false;
   closed = false;
   deferClose = false;
+  destroyOnClose = true;
   constructor() { m.windows.push(this); }
   once(event: string, cb: () => void): void {
     if (event === 'ready-to-show') cb();
@@ -31,7 +32,7 @@ class FakeWindow {
   close(): void {
     if (this.closed) return;
     this.closed = true;
-    this.destroyed = true;
+    if (this.destroyOnClose) this.destroyed = true;
     this.handlers.get('close')?.();
     if (!this.deferClose) this.emitClosed();
   }
@@ -167,6 +168,37 @@ describe('StageManager 窗口代际（B-126）', () => {
     resolveLoad();
     expect(await reopening).toBe(false);
     expect(win.focus).not.toHaveBeenCalled();
+  });
+
+  it('closed/destroyed 晚于导航失败时，close 代际仍让旧 open 返回 false', async () => {
+    m.petOpen = true;
+    const { manager } = setup();
+    await manager.open();
+    const win = m.windows[0]!;
+    win.deferClose = true;
+    win.destroyOnClose = false;
+    let rejectLoad!: (error: Error) => void;
+    win.loadURL.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { rejectLoad = reject; }));
+
+    const opening = manager.open({ theater: true });
+    await Promise.resolve();
+    const closing = manager.close();
+    rejectLoad(new Error('ERR_FAILED (-2) loading stage'));
+    expect(await opening).toBe(false);
+    expect(win.isDestroyed()).toBe(false);
+
+    win.emitClosed();
+    await closing;
+    expect(manager.isOpen()).toBe(false);
+    expect(m.openPet).toHaveBeenCalledTimes(1);
+  });
+
+  it('当前有效窗口的导航失败不被吞掉', async () => {
+    const { manager } = setup();
+    await manager.open();
+    const win = m.windows[0]!;
+    win.loadURL.mockRejectedValueOnce(new Error('navigation failed'));
+    await expect(manager.open({ theater: true })).rejects.toThrow('navigation failed');
   });
 
   it('关窗等待中 reopen：旧 closed 不弹桌宠，下一次关闭仍恢复一次', async () => {

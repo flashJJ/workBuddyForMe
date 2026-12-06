@@ -88,6 +88,23 @@ describe('PetManager 关闭原因与模型记忆', () => {
     );
   });
 
+  it('closed 晚于 close 返回时，紧接着 open 等旧窗清理后再创建，避免旧 closed 回收新窗', async () => {
+    const { manager, createWindow, getPet } = setup();
+    await manager.open('haru');
+    vi.mocked(getPet().win.close).mockImplementation(() => undefined);
+
+    const closing = manager.close();
+    const reopening = manager.open('haru');
+    await Promise.resolve();
+    expect(createWindow).toHaveBeenCalledTimes(1);
+
+    getPet().emitOnceClosed();
+    await closing;
+    await expect(reopening).resolves.toBe(true);
+    expect(createWindow).toHaveBeenCalledTimes(2);
+    expect(manager.isOpen()).toBe(true);
+  });
+
   it('唤回主窗时最小化先 restore', async () => {
     const { main, manager } = setup();
     (main.isMinimized as ReturnType<typeof vi.fn>).mockReturnValue(true);

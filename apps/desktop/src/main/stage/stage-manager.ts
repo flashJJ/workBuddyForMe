@@ -70,7 +70,11 @@ export class StageManager {
         try {
           await win.loadURL(buildStageUrl(baseUrl, target));
         } catch (error) {
-          if (this.win !== win || win.isDestroyed()) return false;
+          // close 可能先让 loadURL 以 ERR_FAILED 拒绝，closed/destroyed 尚未派发；
+          // 只要代际已失效，这次导航就属于被取消的旧 open，不应向 IPC 抛错。
+          if (ticket !== this.generation || this.quitting || this.win !== win || win.isDestroyed()) {
+            return false;
+          }
           throw error;
         }
       }
