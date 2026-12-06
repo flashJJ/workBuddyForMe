@@ -16,6 +16,10 @@ jobs:
   acceptance-nightly:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # P1 CI load: runner capacity is 2 per runner; serialize heavy Playwright work.
+    concurrency:
+      group: heavy-playwright-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -90,6 +94,10 @@ jobs:
   mutation-nightly:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # P1 CI load: avoid overlapping with quality-and-tests / acceptance-nightly.
+    concurrency:
+      group: heavy-playwright-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
