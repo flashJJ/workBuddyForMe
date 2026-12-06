@@ -17,7 +17,7 @@ import { MEETING_LIMITS } from '@wbfm/shared/schemas';
 import type { MeetingDetailView, MeetingRecord } from '@wbfm/shared/types';
 import { createRunEventBus, type RunEventBus } from '../agents/runtime/run-event-bus';
 import { parseMentionNames, mapMentionsToIds } from './meeting-protocol';
-import { createActiveTurn, startActiveTurn, type ActiveTurn } from './meeting-active-turn';
+import { createActiveTurn, startActiveTurn, type ActiveTurn } from './turn/meeting-active-turn';
 import { createMeetingConclusionService } from './meeting-conclusion-service';
 import type { MeetingEvent, MeetingService, MeetingServiceDeps, SubmitTurnResult } from './meeting-types';
 

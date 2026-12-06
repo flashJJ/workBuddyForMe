@@ -1,16 +1,16 @@
 'use client';
 
 import * as React from 'react';
-import { StageDialogBox } from './stage-dialog-box';
-import { StageTheaterOverlay } from './theater/stage-share-card';
-import { ScriptStageLayer } from './script';
-import { MeetingTheaterLayer } from './meeting/meeting-theater-layer';
-import type { StageController } from './use-stage-controller';
-import type { StageVoice } from './voice/use-stage-voice';
-import type { MeetingLiveState } from './meeting/meeting-live-state';
-import type { useStageTheater } from './theater/use-stage-theater';
-import type { useStageScript } from './script';
-import type { TheaterEpisode } from './theater/episodes/types';
+import { StageDialogBox } from '../stage-dialog-box';
+import { StageTheaterOverlay } from '../theater/stage-share-card';
+import { ScriptStageLayer } from '../script';
+import { MeetingTheaterLayer } from '../meeting/meeting-theater-layer';
+import type { StageController } from '../use-stage-controller';
+import type { StageVoice } from '../voice/use-stage-voice';
+import type { MeetingLiveState } from '../meeting/meeting-live-state';
+import type { useStageTheater } from '../theater/use-stage-theater';
+import type { useStageScript } from '../script';
+import type { TheaterEpisode } from '../theater/episodes/types';
 
 interface Props {
   mode: string;

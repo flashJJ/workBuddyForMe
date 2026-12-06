@@ -4,8 +4,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, setupMsw } from '@wbfm/ai/testing/msw';
 import type { MeetingDetailView, MeetingMessageRecord } from '@wbfm/shared/types';
-import { useMeetingStage } from './use-meeting-stage';
-import type { StageController } from './use-stage-controller';
+import { useMeetingStage } from '../../use-meeting-stage';
+import type { StageController } from '../../use-stage-controller';
 
 const nodeAbort = transferableAbortController();
 vi.stubGlobal('AbortController', nodeAbort.constructor);
