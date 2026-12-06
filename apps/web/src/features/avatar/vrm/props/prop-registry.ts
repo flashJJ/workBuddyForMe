@@ -50,11 +50,14 @@ export const HAND_PROPS: PropRegistry = {
     url: '/props/book.glb',
     kind: 'hand',
     license: CC0,
-    contact: 0.1,
+    contact: 0.07,
     lateral: 0.014,
-    handPose: PROP_HOLD,
+    hand: 'both',
+    handPose: 'pose.hold-book',
     animation: 'flip',
-    usePose: PROP_HOLD,
+    usePose: 'pose.hold-book',
+    // v6.18：封面朝向角色（GLB 封面法线 +Z，绕 Y 转 π），像正常阅读而不是把封面举给镜头
+    yaw: Math.PI,
   },
   phone: {
     id: 'phone',
@@ -150,8 +153,10 @@ export const HAND_PROPS: PropRegistry = {
     license: CC0,
     contact: 0.02,
     lateral: 0.004,
+    // v6.18：伞原点在杆底，J 弯把在原点上方 2~7cm；沿杆下移让拳心落到弯把上
+    alongY: 0,
+    slide: -0.04,
     handPose: 'pose.hold-umbrella',
-    alongY: 0.3,
   },
   fan: {
     id: 'fan',

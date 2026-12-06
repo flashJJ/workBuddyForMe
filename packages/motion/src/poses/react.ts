@@ -94,8 +94,8 @@ export const REACT_DODGE_LEFT: PoseDefinition = {
   mask: REACT,
   bones: {
     spine: { z: 0.22, y: 0.08 },
-    neck: { z: 0.15 },
-    head: { z: 0.2, y: 0.12 },
+    neck: { z: 0.12 },
+    head: { z: 0.17, y: 0.12 },
     leftUpperArm: { z: 0.95 },
     rightUpperArm: { z: -0.7 },
     rightLowerArm: { z: -0.5 },

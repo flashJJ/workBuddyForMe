@@ -47,3 +47,15 @@ export interface FrameLedgerSnapshot {
 export function regionsForMask(mask: BoneMask): BodyRegion[] {
   return BODY_REGIONS.filter((region) => maskIncludes(mask, region));
 }
+
+/**
+ * v6.18 B-123：低优先级写者避让持物手。
+ * prop:hold（优先级 20）占据的手臂区域从更低的 mask（剧本动作 15 等）中剔除，
+ * claim 阶段与写入阶段共用这一裁剪，台账不再只是记录冲突。
+ */
+export function excludeHeldArms(mask: BoneMask, hand: 'left' | 'right' | 'both' | null): BoneMask {
+  if (!hand) return mask;
+  const drop: readonly string[] =
+    hand === 'both' ? ['leftArm', 'rightArm'] : [hand === 'left' ? 'leftArm' : 'rightArm'];
+  return { ...mask, include: mask.include.filter((group) => !drop.includes(group)) };
+}

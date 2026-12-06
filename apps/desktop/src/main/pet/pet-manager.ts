@@ -89,6 +89,7 @@ export class PetManager {
       getCursor: () => this.readCursor(),
       persist: (win) => void (this.state = persistPetBounds(this.deps.userDataDir, this.state, win)),
       forceInteractive: () => this.controller?.force(false),
+      getFixedSize: () => this.runtime.windowSize(),
     });
     this.drag = motion.drag;
     this.thrower = motion.thrower;

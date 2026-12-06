@@ -5,40 +5,27 @@ import { VrmPropLayer, type PropAssetLoader } from './vrm-prop-layer';
 import { PROPS } from './prop-manifest';
 
 /** 最小 VRM 桩：scene 同时作为舞台根节点 */
-function makeVrm(): {
-  vrm: VRM;
-  hand: THREE.Object3D;
-  leftHand: THREE.Object3D;
-  stage: THREE.Object3D;
-} {
+function makeVrm() {
   const scene = new THREE.Object3D();
-  const hand = new THREE.Object3D();
-  hand.position.set(-0.2, 0.8, 0);
-  const middle = new THREE.Object3D();
-  middle.position.set(0, -0.08, 0.02);
-  hand.add(middle);
-  scene.add(hand);
-  const leftHand = new THREE.Object3D();
-  leftHand.position.set(0.2, 0.8, 0);
-  const leftMiddle = new THREE.Object3D();
-  leftMiddle.position.set(0, -0.08, 0.02);
-  leftHand.add(leftMiddle);
-  scene.add(leftHand);
+  const hand = new THREE.Object3D(); hand.position.set(-0.2, 0.8, 0);
+  const middle = new THREE.Object3D(); middle.position.set(0, -0.08, 0.02); hand.add(middle); scene.add(hand);
+  const leftHand = new THREE.Object3D(); leftHand.position.set(0.2, 0.8, 0);
+  const leftMiddle = new THREE.Object3D(); leftMiddle.position.set(0, -0.08, 0.02); leftHand.add(leftMiddle); scene.add(leftHand);
   const humanoid = {
     update: () => {},
     getNormalizedBoneNode: () => null,
     getRawBoneNode: (name: string) =>
-      name === 'rightHand'
-        ? hand
-        : name === 'rightMiddleProximal'
-          ? middle
-          : name === 'leftHand'
-            ? leftHand
-            : name === 'leftMiddleProximal'
-              ? leftMiddle
-              : null,
+      (name === 'rightHand' ? hand : name === 'rightMiddleProximal' ? middle
+        : name === 'leftHand' ? leftHand : name === 'leftMiddleProximal' ? leftMiddle : null),
   };
   return { vrm: { scene, humanoid } as unknown as VRM, hand, leftHand, stage: scene };
+}
+
+/** v6.18：舞台道具统一挂在 propRoot 下；测试从根节点里找 */
+function propRoot(stage: THREE.Object3D): THREE.Object3D {
+  const root = stage.children.find((child) => child.name === 'wbfm-prop-root');
+  if (!root) throw new Error('prop root missing');
+  return root;
 }
 
 function stubLoader(): { loader: PropAssetLoader; created: THREE.Object3D[] } {
@@ -150,15 +137,15 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
 
     await expect(layer.show('table')).resolves.toBe(true);
     const object = created[0];
-    expect(stage.children).toContain(object);
+    expect(propRoot(stage).children).toContain(object);
     expect((object as THREE.Object3D).position.x).toBeCloseTo(PROPS.table!.position![0]!);
     expect(layer.hold).toBeNull();
 
     expect(layer.hide('table')).toBe(true);
-    expect(stage.children).not.toContain(object);
+    expect(propRoot(stage).children).not.toContain(object);
     await expect(layer.show('table')).resolves.toBe(true);
     expect(created).toHaveLength(1);
-    expect(stage.children).toContain(object);
+    expect(propRoot(stage).children).toContain(object);
   });
 
   it('hand/stage 动作错配被拒绝', async () => {
@@ -208,7 +195,7 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     }));
 
     await expect(layer.show('pack.test.cube')).resolves.toBe(true);
-    expect(stage.children).toContain(created[0]);
+    expect(propRoot(stage).children).toContain(created[0]);
     expect(created[0]?.position.x).toBeCloseTo(0.1);
   });
 
@@ -248,8 +235,8 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     ]);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(layer.debug.ids).toEqual(expect.arrayContaining(['table', 'teacup']));
-    const table = stage.children.find((child) => child.name === 'wbfm-prop-table');
-    const cup = stage.children.find((child) => child.name === 'wbfm-prop-teacup');
+    const table = propRoot(stage).children.find((child) => child.name === 'wbfm-prop-table');
+    const cup = propRoot(stage).children.find((child) => child.name === 'wbfm-prop-teacup');
     expect(table?.position.x).toBeCloseTo(0.2);
     expect(cup?.position.y).toBeCloseTo(0.26);
     // 落点件是静物：杯子不再播放倾倒动画
@@ -258,11 +245,11 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     layer.syncStage([{ id: 'table', x: -0.1, y: 0, z: 0.1, rotationY: 0, scale: 1 }]);
     expect(table?.position.x).toBeCloseTo(-0.1);
     // 收杯（不在计划里）立即回收；桌还在
-    expect(stage.children).not.toContain(cup);
-    expect(stage.children).toContain(table);
+    expect(propRoot(stage).children).not.toContain(cup);
+    expect(propRoot(stage).children).toContain(table);
 
     layer.syncStage([]);
-    expect(stage.children).not.toContain(table);
+    expect(propRoot(stage).children).not.toContain(table);
     expect(created).toHaveLength(2);
   });
 
@@ -273,10 +260,10 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
 
     layer.syncStage([{ id: 'teacup', x: 0.3, y: 0.26, z: 0.12, rotationY: 0, scale: 1 }]);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(stage.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(true);
+    expect(propRoot(stage).children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(true);
 
     await expect(layer.attach('teacup')).resolves.toBe(true);
-    expect(stage.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(false);
+    expect(propRoot(stage).children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(false);
     expect(hand.children.some((child) => child.name === 'wbfm-prop-teacup')).toBe(true);
   });
 

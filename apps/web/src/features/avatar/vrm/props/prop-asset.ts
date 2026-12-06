@@ -1,4 +1,33 @@
 import * as THREE from 'three';
+
+/** v6.18：场景道具根节点；挂到渲染场景，随角色世界尺寸缩放 */
+export const PROP_ROOT_NAME = 'wbfm-prop-root';
+
+export function createPropRoot(stage: THREE.Object3D): THREE.Group {
+  const root = new THREE.Group();
+  root.name = PROP_ROOT_NAME;
+  stage.add(root);
+  return root;
+}
+
+/** v6.18：道具根锚点（演员脚下 + 舞台朝向）；落点仍是锚点局部米制坐标 */
+export interface PropRootAnchor {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+/** v6.18：根 = 演员锚点 × 舞台朝向 × 角色世界缩放；落点与尺寸一起乘，换视口不失配 */
+export function applyPropRootTransform(
+  root: THREE.Object3D,
+  anchor: PropRootAnchor,
+  scale: number,
+): void {
+  root.position.set(anchor.x, anchor.y, anchor.z);
+  root.rotation.y = anchor.yaw;
+  root.scale.setScalar(Number.isFinite(scale) && scale > 0 ? scale : 1);
+}
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { PropSpec } from './prop-manifest';
 

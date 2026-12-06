@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { BoneMask } from '../../../animation/contracts';
 import type { VrmAnimationRuntime } from '../../../animation/adapters/vrm';
-import { VrmScriptMotionOverlay } from './vrm-script-motion';
+import { excludeHeldArms } from '../../../animation/frame/regions';
+import { SCRIPT_MOTION_MASK, VrmScriptMotionOverlay } from './vrm-script-motion';
 
 interface Applied {
   id: string;
@@ -103,8 +104,15 @@ describe('VrmScriptMotionOverlay 剧本动作层', () => {
     expect(overlay.motionId).toBe('motion.point');
   });
 
-  it('循环动作不自动释放；stop 只停当前匹配的动作', () => {
-    const { runtime } = fakeRuntime();
+  it('B-123：传入裁剪 mask 时持物手不写（prop:hold 优先）', () => {
+    const { runtime, applied } = fakeRuntime();
+    const overlay = new VrmScriptMotionOverlay(runtime);
+    overlay.play('motion.wave');
+    overlay.update(100, excludeHeldArms(SCRIPT_MOTION_MASK, 'right'));
+    expect(applied[0]?.mask.include).toEqual(['spine', 'head', 'leftArm', 'leftLeg', 'rightLeg']);
+  });
+
+  it('循环动作不自动释放；stop 只停当前匹配的动作', () => {    const { runtime } = fakeRuntime();
     const overlay = new VrmScriptMotionOverlay(runtime);
     overlay.play('motion.wave', { loop: true });
     overlay.update(DURATION_MS * 3);

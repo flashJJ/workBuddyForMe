@@ -22,5 +22,6 @@ export {
   collectPresetMorphNames,
   resolveKkExpression,
   stripMouthMorphs,
+  stripOpenMouthMorphs,
 } from './kk-expression-presets';
 export type { KkExpressionCombo, KkMorphWeight } from './kk-expression-presets';

@@ -202,6 +202,16 @@ describe('VrmPoseLayer.applyBodyIdle', () => {
     expect(Math.abs(scene.rotation.y - Math.PI)).toBeLessThanOrEqual(0.02);
   });
 
+  it('v6.18：伏案行为期间强制转身只保留小幅侧身', () => {
+    const { vrm, scene } = makeVrm();
+    const layer = new VrmPoseLayer(vrm, new Map());
+    layer.captureBase();
+    expect(layer.playBehavior('behavior.work-focus')).toBe(true);
+    layer.setFacing(Math.PI);
+    for (let i = 0; i < 180; i += 1) layer.applyBodyIdle(i / 30, 1 / 30, false, false);
+    expect(Math.abs(scene.rotation.y - Math.PI)).toBeLessThanOrEqual(0.7);
+  });
+
   it('首帧微摆后 captureBase 不会把基准朝向改写成摆动值', () => {
     const { vrm, scene } = makeVrm();
     const layer = new VrmPoseLayer(vrm, new Map());

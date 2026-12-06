@@ -181,7 +181,7 @@ export class MotionMixer {
     const next = this.pickIdleEntry();
     if (!next || !current) return false;
 
-    this.currentIdleAction = crossFadeLoopAction(this.mixer, current, entryLoopClip(next), 0.4, true);
+    this.currentIdleAction = crossFadeLoopAction(this.mixer, current, entryLoopClip(next), 0.55, true);
     this.currentIdleEntry = next;
     return true;
   }
@@ -269,7 +269,7 @@ export class MotionMixer {
     action.setEffectiveWeight(1);
     action.play();
     // 与待机交叉淡入（复用同一个 action 时无需淡入）
-    if (!isCurrentIdle && from) from.crossFadeTo(action, 0.25, false);
+    if (!isCurrentIdle && from) from.crossFadeTo(action, 0.35, false);
     if (isCurrentIdle) this.currentIdleAction = action;
     this.gestureAction = action;
     return true;
@@ -293,6 +293,6 @@ export class MotionMixer {
       idle.clampWhenFinished = false;
       return;
     }
-    from.crossFadeTo(idle, 0.4, false);
+    from.crossFadeTo(idle, 0.55, false);
   }
 }

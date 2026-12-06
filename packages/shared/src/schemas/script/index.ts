@@ -7,5 +7,6 @@ export * from './performance';
 export * from './presets';
 export * from './scene';
 export * from './scene-pack';
+export * from './stage-safe';
 export * from './schedule';
 export * from './show';

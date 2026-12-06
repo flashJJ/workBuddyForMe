@@ -1,14 +1,16 @@
 import type { BoneMask } from '../../animation/contracts';
 import { FRAME_PRIORITY, FrameLedger, type FrameLedgerSnapshot } from '../../animation/frame/ledger';
 import { FramePlan } from '../../animation/frame/plan';
+import { excludeHeldArms } from '../../animation/frame/regions';
 import type { PropHold } from '../props/vrm-prop-layer';
 import type { VrmPoseLayer } from '../vrm-pose-layer';
 
 /**
  * VRM 帧台账接线：把现有的「基础 clip / 行为 / 待机 / 叠加层」写入记录。
  *
- * 第一阶段只记录不拦截；冲突会以 dev warning 的形式出现，
- * 后续阶段再把 winner 变成真正的区域写权限。
+ * v6.18：script:motion 与 prop:hold 的重叠区域已按优先级真拦截——
+ * 剧本动作的 claim 与写入 mask 都会剔除持物手，台账不再只记录冲突；
+ * 其余区域仍以记录为主，winner 逐步转为写权限。
  */
 
 const ALL_BODY: BoneMask = { include: ['spine', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] };
@@ -72,8 +74,9 @@ export class VrmFrameLedger {
     }
 
     if (ctx.scriptMotion) {
-      // 剧本动作：优先于行为/余兴/坐姿，仅次于道具持物与视线叠加
-      this.ledger.claimMask(ALL_BODY, {
+      // 剧本动作：优先于行为/余兴/坐姿，仅次于道具持物与视线叠加；
+      // claim 与写入共用同一裁剪，持物手不再记成「script 赢、prop 输」的假冲突
+      this.ledger.claimMask(excludeHeldArms(ALL_BODY, ctx.propHold?.hand ?? null), {
         owner: 'script:motion',
         layer: 'motion',
         mode: 'override',

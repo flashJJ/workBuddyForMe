@@ -5,7 +5,7 @@
  * 与手势不同，它驱动的是 scene.rotation.y，必须叠在基准朝向上。
  */
 
-import { smoothDamp } from './gaze';
+import { smoothDamp } from '../animation/math';
 
 /** 转身速度（指数平滑 lambda）：约 1.2s 完成 95% */
 export const TURN_LAMBDA = 2.6;

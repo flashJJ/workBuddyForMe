@@ -127,6 +127,7 @@ export function sampleMotion(
   const span = to.at - from.at;
   const raw = span > 0 ? clamp01((time - from.at) / span) : 0;
   out.to = to.pose;
-  out.t = ease(to.easing ?? 'linear', raw);
+  // v6.18：缺省缓动从 linear 改为 easeInOut，避免关键帧端点速度突变（机械感）
+  out.t = ease(to.easing ?? 'easeInOut', raw);
   return out;
 }

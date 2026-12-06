@@ -156,6 +156,23 @@ export function stripMouthMorphs(
   return stripped;
 }
 
+/**
+ * 舞台倾听态：去掉张嘴/吐舌等开口表情，保留闭嘴微笑等嘴型。
+ * 用来避免切走后 surprise 的 Mouth_shocked_* 长期停在 O 型嘴。
+ */
+export function stripOpenMouthMorphs(
+  weights: ReadonlyMap<string, number>,
+): ReadonlyMap<string, number> {
+  const filtered = new Map<string, number>();
+  let changed = false;
+  for (const [name, weight] of weights) {
+    const openMouth = name.startsWith('Mouth_') && /(_op|tongue|shocked|happy_broad_op)/i.test(name);
+    if (openMouth) changed = true;
+    else filtered.set(name, weight);
+  }
+  return changed ? filtered : weights;
+}
+
 /** 单测/未来校验用：预设里出现的全部 morph 名 */
 export function collectPresetMorphNames(): string[] {
   const names = new Set<string>();

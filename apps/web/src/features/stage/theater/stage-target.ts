@@ -1,6 +1,13 @@
 'use client';
 
 import * as React from 'react';
+import type { StageMode } from '../use-stage-controller';
+import {
+  THEATER_EPISODES,
+  findTheaterEpisode,
+  localizeTheaterEpisode,
+  type TheaterEpisode,
+} from './theater-script';
 
 export interface StageTarget {
   runId: string | null;
@@ -10,6 +17,15 @@ export interface StageTarget {
   /** v6.0 M5：?stage=script&scene=id */
   script: boolean;
   sceneId: string | null;
+}
+
+/** 目标优先级：script > theater > meeting > run > mock */
+export function resolveStageMode(target: StageTarget): StageMode {
+  if (target.script) return 'script';
+  if (target.theater) return 'theater';
+  if (target.meetingId) return 'meeting';
+  if (target.runId) return 'run';
+  return 'mock';
 }
 
 /**
@@ -40,4 +56,33 @@ export function useStageTarget(): StageTarget {
     });
   }, []);
   return target;
+}
+
+/**
+ * v6.17：剧场剧集选择。未手动选择时回落到深链 `?ep=` 或默认集；
+ * 切换只改本地状态，不重载页面。
+ */
+export function useTheaterEpisode(
+  deepLinkId: string | null,
+  locale: string,
+): {
+  episode: TheaterEpisode;
+  options: { id: string; title: string }[];
+  select: (id: string) => void;
+} {
+  const [picked, setPicked] = React.useState<string | null>(null);
+  const activeId = picked ?? deepLinkId;
+  const episode = React.useMemo(
+    () => localizeTheaterEpisode(findTheaterEpisode(activeId), locale),
+    [activeId, locale],
+  );
+  const options = React.useMemo(
+    () =>
+      THEATER_EPISODES.map((item) => ({
+        id: item.id,
+        title: localizeTheaterEpisode(item, locale).title,
+      })),
+    [locale],
+  );
+  return { episode, options, select: setPicked };
 }

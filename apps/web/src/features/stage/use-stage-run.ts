@@ -112,9 +112,11 @@ export function useStageRun(runId: string | null, controller: StageController): 
             }
             if (frame.event === 'done') {
               terminal = true;
+              controller.clearSpeech();
               controller.setRunStatus('done');
             } else if (frame.event === 'error') {
               terminal = true;
+              controller.clearSpeech();
               controller.setRunStatus('failed');
             }
           }

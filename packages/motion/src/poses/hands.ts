@@ -90,7 +90,9 @@ export const HAND_SHAPES: Readonly<Record<HandShapeName, HandShape>> = {
   'stem-grip': {
     wrist: 0.12,
     fingers: {
-      thumb: { curls: [0.9, 0.9, 0.5], spread: -0.2 },
+      // B-125：掌骨 Y 对掌，同时减少掌骨/近节 Z 屈曲，让拇指横过拳面。
+      // 右手 spread 会取反，故 +Y 数据对应真机有效的 -Y 对掌方向。
+      thumb: { curls: [0.6, 0.1, 0.5], spread: 1.05 },
       index: { curls: [1.15, 1.55, 0.9] },
       middle: { curls: [1.2, 1.62, 0.95] },
       ring: { curls: [1.25, 1.68, 1.0] },
