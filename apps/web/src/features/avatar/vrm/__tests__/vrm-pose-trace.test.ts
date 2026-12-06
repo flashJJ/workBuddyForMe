@@ -59,7 +59,8 @@ describe('VrmPoseTrace ring buffer', () => {
     const { trace, skeleton, node } = setup({ eventCapacity: 20 });
     trace.enable();
     node.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), 1.2);
-    trace.captureBase(true, () => skeleton.capture());
+    // 测试需要人为制造一次显式 REST 重建；普通 capture 默认拒绝在姿态中覆盖基准。
+    trace.captureBase(true, () => skeleton.capture(undefined, { rebuild: true }));
     trace.sample({ ...META, behavior: 'behavior.bow', prop: 'pose.hold-umbrella', hand: 'right' });
     trace.sample({ ...META, behavior: null, prop: null, hand: null });
 

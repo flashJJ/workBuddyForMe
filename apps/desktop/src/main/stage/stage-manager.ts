@@ -39,6 +39,7 @@ export class StageManager {
   }
 
   async open(target?: StageOpenTarget): Promise<boolean> {
+    if (this.win?.isDestroyed()) this.win = null;
     if (this.isOpen()) {
       // 已开窗：幂等聚焦；带目标时导航到指定现场（切换观看对象/模式）
       if (target && (target.runId || target.meetingId || target.theater || target.free)) {
@@ -125,8 +126,15 @@ export class StageManager {
     win.webContents.on('render-process-gone', () => {
       if (!win.isDestroyed()) win.close();
     });
-    win.on('close', () => this.persist(win));
-    win.on('closed', () => this.handleClosed());
+    win.on('close', () => {
+      if (this.win === win) this.persist(win);
+    });
+    win.on('closed', () => {
+      // B-126：旧窗 closed 可能晚于新窗 open；只允许当前句柄清理自己，
+      // 否则窗口仍显示但 isOpen=false，stage:close 的发送方校验也会失败。
+      if (this.win !== win) return;
+      this.handleClosed();
+    });
   }
 
   private persist(win: BrowserWindow): void {

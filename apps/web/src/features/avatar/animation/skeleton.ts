@@ -5,6 +5,7 @@
  * 当前姿态读取与写回/重置；不决定覆盖关系（那是 composer 的职责）。
  */
 
+import { captureRestOnce, maxRestDrift } from '@wbfm/motion/runtime';
 import type { BoneMask, BoneQuat } from './contracts';
 import { resolveMask } from './mask';
 import { copyQuat, quatIdentity } from './math';
@@ -54,9 +55,17 @@ export class Skeleton {
     return this.bones.get(name);
   }
 
-  /** 捕获绑定/当前姿态为 base；默认全部，重复调用会刷新 */
-  capture(names?: readonly string[]): void {
-    this.snapshotInto(this.base, names);
+  /**
+   * 捕获 REST；默认仅首次有效。模型热替换/明确重建时传 rebuild=true。
+   * fit/resize/cameraRig/setChibi 不得传 rebuild，更不能在握姿中强制刷新。
+   */
+  capture(names?: readonly string[], options: { rebuild?: boolean } = {}): boolean {
+    return captureRestOnce(this.base, this, names ?? this.bones.keys(), options);
+  }
+
+  /** 当前姿态相对 REST 的最大角差（弧度），供 trace/测试使用 */
+  restDrift(names?: readonly string[]): number {
+    return maxRestDrift(this.base, this, names ?? this.base.keys());
   }
 
   /** 捕获本帧叠加前的姿态；composer 每帧先 restoreFrame 再写入 */

@@ -104,8 +104,9 @@ export class VrmAnimationRuntime {
       (arms, weight) => solveArmPair(this.normBones, arms, weight, this.frameYaw),
     );
   }
-  captureBase(): void {
-    this.skeleton.capture();
+  /** 仅构造/模型热替换等明确重建场景允许 rebuild；fit/resize 不调用此方法 */
+  captureBase(options: { rebuild?: boolean } = {}): boolean {
+    return this.skeleton.capture(undefined, options);
   }
   /** 每帧由姿态层写入：世界方向意图按此转身角旋转 */
   setFrameYaw(yaw: number): void { this.frameYaw = yaw; }

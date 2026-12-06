@@ -165,6 +165,7 @@
 | v6.14 | 收得住尾：单一写入口、内容体检面板、五人构图 E2E、客串声线/Live2D 降级 | ✅ 随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/v6.14/README.md) · [任务](../plan/v6.14/tasks.md) · [真机清单](../plan/v6.14/M2/desktop-matrix.md) | [v6.14.0](./v6.14.0-release-notes.md) | [blog/v6.14](../../blog/v6.14/) 4 篇 | `v6.16.0` |
 | v6.15 | 看得懂演出：会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告 | ✅ 已随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/v6.15/README.md) · [任务](../plan/v6.15/tasks.md) · [契约](../plan/v6.15/contracts.md) | [v6.15.0](./v6.15.0-release-notes.md) | [blog/v6.15](../../blog/v6.15/) 4 篇 | `v6.16.0` |
 | v6.16 | 会排戏：导演轨道、多幕演出、编排评分与提示词目录派生 | ✅ 已发布 v6.16.0 | 2026-12-04 | [方案](../plan/v6.16/README.md) · [任务](../plan/v6.16/tasks.md) · [契约](../plan/v6.16/contracts.md) | [v6.16.0](./v6.16.0-release-notes.md) | [blog/v6.16](../../blog/v6.16/) 4 篇 | `v6.16.0` |
+| v6.18 | 自然度与状态基准：表情/口型过渡、道具锚点、REST 防污染、发言者独立与窗口代际 | ✅ 用户已确认整体观感；待发版收尾 | 2026-12-06 | [方案](../plan/v6.18/README.md) · [任务](../plan/v6.18/tasks.md) · [复盘](../wiki/avatar-control/postmortem-repeated-fixes.md) | 待补 | [blog/v6.18](../../blog/v6.18/) 4 篇 | 待打 tag |
 
 ## 已发布记录（按版本倒序）
 
