@@ -121,7 +121,9 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
           waitReasonRef.current = null;
           setWaitReason(null);
         }
-      }).catch(() => undefined);
+      }).catch(() => {
+        // 单次校准失败不打断发送等待；下个 2s 周期继续查询，卸载后由 cancelled 停止更新。
+      });
     }, 2000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [active, meetingId, waitReason]);
