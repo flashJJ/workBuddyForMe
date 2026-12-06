@@ -19,6 +19,12 @@
       "import": "./dist/contracts.mjs",
       "require": "./dist/contracts.cjs"
     },
+    "./runtime": {
+      "types": "./src/runtime/index.ts",
+      "development": "./src/runtime/index.ts",
+      "import": "./dist/runtime.mjs",
+      "require": "./dist/runtime.cjs"
+    },
     "./poses": {
       "types": "./src/poses/index.ts",
       "development": "./src/poses/index.ts",

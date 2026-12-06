@@ -4,6 +4,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     contracts: 'src/contracts.ts',
+    runtime: 'src/runtime/index.ts',
     poses: 'src/poses/index.ts',
     motions: 'src/motions/index.ts',
     behaviors: 'src/behaviors/index.ts',
