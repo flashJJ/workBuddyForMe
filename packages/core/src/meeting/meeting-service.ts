@@ -17,13 +17,9 @@ import { MEETING_LIMITS } from '@wbfm/shared/schemas';
 import type { MeetingDetailView, MeetingRecord } from '@wbfm/shared/types';
 import { createRunEventBus, type RunEventBus } from '../agents/runtime/run-event-bus';
 import { parseMentionNames, mapMentionsToIds } from './meeting-protocol';
-import { runMeetingTurn } from './meeting-runner';
+import { createActiveTurn, startActiveTurn, type ActiveTurn } from './meeting-active-turn';
 import { createMeetingConclusionService } from './meeting-conclusion-service';
 import type { MeetingEvent, MeetingService, MeetingServiceDeps, SubmitTurnResult } from './meeting-types';
-
-interface ActiveTurn {
-  abort: AbortController;
-}
 
 /** 会议事件总线缓冲：长连跨多轮，历史由落库回放，缓冲只兜订阅瞬间积压 */
 const MEETING_BUS_MAX_BUFFER = 200;
@@ -32,6 +28,9 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
   const repo: MeetingRepository = createMeetingRepository(deps.db);
   const buses = new Map<string, RunEventBus<MeetingEvent>>();
   const active = new Map<string, ActiveTurn>();
+  const completedRequests = new Map<string, SubmitTurnResult>();
+  let turnRevision = 0;
+  const lastTurns = new Map<string, NonNullable<MeetingDetailView['turn']>>();
 
   function busFor(meetingId: string): RunEventBus<MeetingEvent> {
     let bus = buses.get(meetingId);
@@ -113,7 +112,16 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         const name = deps.getMemberName(memberId);
         return name ? { id: memberId, name } : { id: memberId, name: '', missing: true };
       });
-      return { meeting, messages, members };
+      const current = active.get(id);
+      return {
+        meeting,
+        messages,
+        members,
+        turnActive: Boolean(current),
+        turn: current
+          ? { id: current.id, revision: current.revision, state: 'running' }
+          : lastTurns.get(id) ?? null,
+      };
     },
 
     updateMode(meetingId, mode: MeetingMode) {
@@ -131,7 +139,10 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
       });
     },
 
-    submitTurn(meetingId, content): SubmitTurnResult {
+    submitTurn(meetingId, content, clientRequestId): SubmitTurnResult {
+      const requestKey = clientRequestId ? `${meetingId}:${clientRequestId}` : null;
+      const cached = requestKey ? completedRequests.get(requestKey) : undefined;
+      if (cached) return { ...cached, replayed: true };
       const meeting = requireMeeting(meetingId);
       if (meeting.status !== 'active') throw ApiError.conflict('会议已结束');
       if (active.has(meetingId)) throw ApiError.conflict('上一位成员还在发言，请稍候');
@@ -167,50 +178,46 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         data: { meetingId, message: userMessage },
       });
 
-      if (speakerIds.length === 0) return { triggered: false, speakerIds: [] };
+      if (speakerIds.length === 0) {
+        const result = { triggered: false, speakerIds: [] };
+        if (requestKey) completedRequests.set(requestKey, result);
+        return result;
+      }
 
-      const abort = new AbortController();
-      active.set(meetingId, { abort });
+      const turn = createActiveTurn(++turnRevision);
       const bus = busFor(meetingId);
-      const run = meeting;
+      active.set(meetingId, turn);
+      lastTurns.set(meetingId, { id: turn.id, revision: turn.revision, state: 'running' });
+      bus.publish({
+        event: 'meeting_turn_state',
+        data: { meetingId, turnId: turn.id, revision: turn.revision, state: 'running' },
+      });
+      startActiveTurn({
+        deps,
+        repo,
+        bus,
+        meeting,
+        content,
+        speakerIds,
+        turn,
+        isCurrent: () => active.get(meetingId) === turn,
+        release: () => active.delete(meetingId),
+        onSettled: (turn) => { lastTurns.set(meetingId, turn); },
+      });
 
-      void (async () => {
-        try {
-          await runMeetingTurn(
-            deps,
-            repo,
-            bus,
-            {
-              meeting: run,
-              userContent: content,
-              mode: run.mode,
-              initialSpeakerIds: speakerIds,
-              signal: abort.signal,
-              onSpeakerError: (_speakerId, message) => {
-                bus.publish({
-                  event: 'error',
-                  data: { code: 'MEETING_SPEAK_FAILED', message },
-                });
-              },
-            },
-          );
-        } catch (error) {
-          if (!abort.signal.aborted) {
-            // 非打断异常：会议保持 active，发 error 帧让会场提示，不静默吞
-            bus.publish({
-              event: 'error',
-              data: {
-                code: 'MEETING_TURN_FAILED',
-                message: error instanceof Error ? error.message : '会议发言失败',
-              },
-            });
-          }
-        } finally {
-          active.delete(meetingId);
-        }
-      })();
+      const result = { triggered: true, speakerIds };
+      if (requestKey) completedRequests.set(requestKey, result);
+      return result;
+    },
 
-      return { triggered: true, speakerIds };
+    async stopCurrentTurn(meetingId) {
+      requireMeeting(meetingId);
+      const turn = active.get(meetingId);
+      if (!turn) return { stopped: false };
+      turn.stopped = true;
+      turn.abort.abort();
+      await turn.done;
+      return { stopped: true };
     },
 
     finish(meetingId) {

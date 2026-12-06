@@ -97,6 +97,16 @@ export const zhStage = {
     generated: '今日生成',
     footer: 'WorkBuddyForMe · 原创角色',
   },
+  meeting: {
+    queued: '待发送',
+    remove: '移除',
+    mention: '点名…',
+    soundOn: '关闭声音',
+    soundOff: '开启声音',
+    stopTurn: '停止本轮',
+    stopping: '正在停止…',
+    backToRoom: '返回会议与结论',
+  },
   panel: {
     demo: '自由操控',
     scene: '场景',

@@ -13,6 +13,6 @@ export const dynamic = 'force-dynamic';
 export const POST = defineRoute(async ({ request, params, services }) => {
   const { id } = parseParams(idParamSchema, params);
   const input = parseBody(meetingTurnSchema, await readJsonBody(request));
-  const result = services.meetings.submitTurn(id, input.content);
+  const result = services.meetings.submitTurn(id, input.content, input.clientRequestId);
   return jsonOk(result);
 });

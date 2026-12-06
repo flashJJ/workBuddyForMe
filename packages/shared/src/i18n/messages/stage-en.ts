@@ -97,6 +97,16 @@ export const enStage = {
     generated: 'Generated today',
     footer: 'WorkBuddyForMe · original characters',
   },
+  meeting: {
+    queued: 'Queued',
+    remove: 'Remove',
+    mention: 'Call…',
+    soundOn: 'Mute voices',
+    soundOff: 'Enable voices',
+    stopTurn: 'Stop this turn',
+    stopping: 'Stopping…',
+    backToRoom: 'Meeting & conclusions',
+  },
   panel: {
     demo: 'Free controls',
     scene: 'Scene',

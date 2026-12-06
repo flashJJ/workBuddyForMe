@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { MeetingMessageRecord } from '@wbfm/shared/types';
+import type { StageCastMember } from '@wbfm/shared/schemas';
+import { useMeetingVoice } from './use-meeting-voice';
+import type { StageVoice } from '../voice/use-stage-voice';
+
+const CAST: StageCastMember[] = [
+  { slot: 'left', kind: 'assistant', refId: 'a', displayName: 'A', avatarModelId: 'vrm:a', expression: 'neutral' },
+  { slot: 'right', kind: 'assistant', refId: 'b', displayName: 'B', avatarModelId: 'vrm:b', expression: 'neutral' },
+];
+
+function message(seq: number, speakerId = 'a'): MeetingMessageRecord {
+  return {
+    id: `m${seq}`, meetingId: 'meeting', seq, speakerKind: 'assistant', speakerId,
+    speakerName: speakerId, content: `line ${seq}`, emotionTag: null,
+    createdAt: new Date(0).toISOString(),
+  };
+}
+
+function voiceMock(): StageVoice & { speak: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> } {
+  return {
+    speak: vi.fn(async () => 'played' as const),
+    stop: vi.fn(),
+    unlock: vi.fn(),
+    speaking: false,
+    getLevel: () => 0,
+  };
+}
+
+describe('useMeetingVoice', () => {
+  it('历史消息不自动朗读；开启后新消息按 seq 和角色声线播放', async () => {
+    const voice = voiceMock();
+    const showSpeech = vi.fn(() => 1);
+    const clearSpeech = vi.fn();
+    const { rerender } = renderHook(
+      ({ messages, enabled }) => useMeetingVoice({
+        meetingId: 'm1', enabled, messages, cast: CAST, voice, showSpeech, clearSpeech,
+      }),
+      { initialProps: { messages: [message(1)] as MeetingMessageRecord[], enabled: true } },
+    );
+    await act(async () => { await Promise.resolve(); });
+    expect(voice.speak).not.toHaveBeenCalled();
+
+    await act(async () => {
+      rerender({ messages: [message(1), message(2, 'b')], enabled: true });
+      await Promise.resolve();
+    });
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+    expect(voice.speak).toHaveBeenCalledWith('line 2', 'vrm:b', undefined);
+  });
+
+  it('停止后旧 speak finally 不清掉新一代发言', async () => {
+    let resolveFirst!: (value: 'played' | 'canceled') => void;
+    const voice = voiceMock();
+    voice.speak.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    const showSpeech = vi.fn(() => 42);
+    const clearSpeech = vi.fn();
+    const { rerender } = renderHook(
+      ({ meetingId, messages }) => useMeetingVoice({
+        meetingId, enabled: true, messages, cast: CAST, voice, showSpeech, clearSpeech,
+      }),
+      { initialProps: { meetingId: 'm1', messages: [] as MeetingMessageRecord[] } },
+    );
+    await act(async () => {
+      rerender({ meetingId: 'm1', messages: [message(1)] });
+      await Promise.resolve();
+    });
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      // 切换 meetingId 触发代际失效；等价于退出旧会议。
+      rerender({ meetingId: 'm2', messages: [message(1)] });
+    });
+    resolveFirst('canceled');
+    await act(async () => { await Promise.resolve(); });
+    expect(clearSpeech).not.toHaveBeenCalledWith('left', 42);
+  });
+});

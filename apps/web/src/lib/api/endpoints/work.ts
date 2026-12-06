@@ -53,6 +53,7 @@ export const workApi = {
   meetingMode: (id: string) => `/api/meetings/${id}/mode`,
   meetingFinish: (id: string) => `/api/meetings/${id}/finish`,
   meetingAbort: (id: string) => `/api/meetings/${id}/abort`,
+  meetingStopTurn: (id: string) => `/api/meetings/${id}/stop-turn`,
   meetingEvents: (id: string) => `/api/meetings/${id}/events`,
   meetingConclusion: (id: string) => `/api/meetings/${id}/conclusion`,
   meetingActionItems: (id: string) => `/api/meetings/${id}/action-items`,

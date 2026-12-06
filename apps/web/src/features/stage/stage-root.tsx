@@ -2,11 +2,12 @@
 
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { useToast } from '@/components/common/toast';
 import { translateSystemText } from '@/lib/i18n/system-text-runtime';
 import { cameraRigFor, isVrmAvatarId } from '@wbfm/shared/schemas';
 import { StageBackgroundLayer } from './stage-background';
 import { StageActor } from './stage-actor';
-import { StageDialogBox } from './stage-dialog-box';
+import { StageOverlays } from './stage-overlays';
 import { StageToolbar } from './stage-toolbar';
 import { StageMotionMenu } from './motion/stage-motion-menu';
 import { StageLive2dLayer, type StageLive2dActor } from './live2d';
@@ -18,14 +19,13 @@ import { stageLevel } from './panels/stage-level';
 import { useExitStage } from './panels/use-exit-stage';
 import { useStageKeyboard } from './panels/use-stage-keyboard';
 import { resolveActiveLine } from './panels/stage-dialog-state';
-import { ScriptStageLayer, scriptLayoutPlacement, useStageScript, useStageScriptSource } from './script';
+import { scriptLayoutPlacement, useStageScript, useStageScriptSource } from './script';
 import { useStageRun } from './use-stage-run';
 import { useMeetingStage } from './use-meeting-stage';
 import { useStageSpeech } from './voice/use-stage-speech';
 import { theaterActAt, theaterBackdropAt } from './theater/theater-script';
 import { TheaterBackdrop } from './theater/theater-backdrop';
 import { useStageTheater } from './theater/use-stage-theater';
-import { StageTheaterOverlay } from './theater/stage-share-card';
 import { resolveStageMode, useStageTarget, useTheaterEpisode } from './theater/stage-target';
 import { useScriptStageView } from './props/use-script-stage-view';
 import { outfitForMember } from './props/stage-outfit';
@@ -40,6 +40,7 @@ import { useSettings } from '@/lib/hooks/provider';
  */
 export function StageRoot() {
   const { t, locale } = useI18n();
+  const toast = useToast();
   const target = useStageTarget();
   const { runId, meetingId, episodeId, sceneId } = target;
   const mode: StageMode = resolveStageMode(target);
@@ -70,7 +71,7 @@ export function StageRoot() {
     stopVoice: stop,
   });
   useStageRun(runId, c);
-  const meeting = useMeetingStage(meetingId, c);
+  const meeting = useMeetingStage(meetingId, c, mode === 'meeting' ? c.payload.cast : undefined);
   const exitStage = useExitStage();
   useStageKeyboard(c, exitStage);
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -197,37 +198,31 @@ export function StageRoot() {
         ))}
       </div>
 
-      <StageDialogBox
-        speakerName={dialogSpeaker}
-        text={dialogText}
-        visible={c.payload.showDialog && !c.uiHidden && Boolean(activeLine)}
+      <StageOverlays
+        mode={mode}
+        controller={c}
+        episode={episode}
+        actTitle={theaterActAt(episode, theater.index)?.title}
+        theater={theater}
+        script={script}
+        scriptLoading={scriptSource.loading}
+        exitStage={exitStage}
+        meetingId={meetingId}
+        meeting={meeting}
+        voice={voice}
+        showChrome={showChrome}
+        dialog={{ speakerName: dialogSpeaker, text: dialogText, active: Boolean(activeLine) }}
+        shareOpen={shareOpen}
+        setShareOpen={setShareOpen}
+        onError={(message) => toast.error(message)}
+        onScreenshot={() => void c.requestScreenshot()}
       />
 
-      {mode === 'theater' && (
-        <StageTheaterOverlay
-          episode={episode}
-          index={theater.index}
-          total={theater.total} actTitle={theaterActAt(episode, theater.index)?.title}
-          line={theater.current}
-          uiHidden={c.uiHidden} shareOpen={shareOpen}
-          ready={theater.ready} readyCount={theater.readyCount} readyTotal={theater.readyTotal}
-          bgmMuted={theater.bgmMuted}
-          audioBlocked={theater.audioBlocked}
-          onToggleBgm={theater.toggleBgm}
-          onSave={() => void c.requestScreenshot()}
-          onClose={() => setShareOpen(false)}
-        />
-      )}
 
-      {mode === 'script' && (
-        <ScriptStageLayer
-          player={script}
-          loading={scriptSource.loading}
-          onToggle={script.toggle}
-          onRestart={script.restart}
-          onExit={exitStage}
-        />
-      )}
+
+
+
+
 
       {/* 控制栏（空闲淡出） */}
       <div

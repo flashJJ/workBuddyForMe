@@ -1,0 +1,98 @@
+import type { MeetingRepository } from '@wbfm/database';
+import type { MeetingRecord } from '@wbfm/shared/types';
+import type { RunEventBus } from '../agents/runtime/run-event-bus';
+import { runMeetingTurn } from './meeting-runner';
+import type { MeetingEvent, MeetingServiceDeps } from './meeting-types';
+
+export interface ActiveTurn {
+  id: string;
+  abort: AbortController;
+  done: Promise<void>;
+  stopped: boolean;
+  revision: number;
+  resolveDone: () => void;
+}
+
+interface RunActiveTurnArgs {
+  deps: MeetingServiceDeps;
+  repo: MeetingRepository;
+  bus: RunEventBus<MeetingEvent>;
+  meeting: MeetingRecord;
+  content: string;
+  speakerIds: string[];
+  turn: ActiveTurn;
+  isCurrent: () => boolean;
+  release: () => void;
+  onSettled?: (turn: NonNullable<import('@wbfm/shared/types').MeetingDetailView['turn']>) => void;
+}
+
+/** 完整 turn 的后台执行与唯一收敛点；旧 turn 不得释放新 turn。 */
+export function startActiveTurn(args: RunActiveTurnArgs): void {
+  const { deps, repo, bus, meeting, content, speakerIds, turn } = args;
+  void (async () => {
+    try {
+      await runMeetingTurn(deps, repo, bus, {
+        meeting,
+        userContent: content,
+        mode: meeting.mode,
+        initialSpeakerIds: speakerIds,
+        signal: turn.abort.signal,
+        onSpeakerError: (_speakerId, message) => {
+          bus.publish({
+            event: 'error',
+            data: { code: 'MEETING_SPEAK_FAILED', message },
+          });
+        },
+      });
+    } catch (error) {
+      if (!turn.abort.signal.aborted) {
+        bus.publish({
+          event: 'error',
+          data: {
+            code: 'MEETING_TURN_FAILED',
+            message: error instanceof Error ? error.message : '会议发言失败',
+          },
+        });
+      }
+    } finally {
+      if (args.isCurrent()) args.release();
+      if (turn.stopped && meeting.mode !== 'manual' && repo.findById(meeting.id)?.mode === meeting.mode) {
+        repo.updateMode(meeting.id, 'manual');
+        const current = repo.findById(meeting.id)!;
+        bus.publish({
+          event: 'meeting_status',
+          data: {
+            meetingId: meeting.id,
+            status: current.status,
+            mode: 'manual',
+            autoRounds: current.autoRounds,
+          },
+        });
+      }
+      args.onSettled?.({ id: turn.id, revision: turn.revision, state: turn.stopped ? 'stopped' : 'idle' });
+      bus.publish({
+        event: 'meeting_turn_state',
+        data: {
+          meetingId: meeting.id,
+          turnId: turn.id,
+          revision: turn.revision,
+          state: turn.stopped ? 'stopped' : 'idle',
+        },
+      });
+      turn.resolveDone();
+    }
+  })();
+}
+
+export function createActiveTurn(revision: number): ActiveTurn & { resolveDone: () => void } {
+  let resolveDone!: () => void;
+  const done = new Promise<void>((resolve) => { resolveDone = resolve; });
+  return {
+    id: `turn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    abort: new AbortController(),
+    done,
+    stopped: false,
+    revision,
+    resolveDone,
+  };
+}

@@ -62,6 +62,7 @@ export interface StageController {
   sayLine: (slot?: StageSlot) => StageLine | null;
   /** 台词播完/取消后清口型；省略 slot 清全部；speechId 防止旧回调清掉新发言 */
   clearSpeech: StageClearSpeech;
+  showSpeech: (slot: StageSlot, text: string, ttlMs?: number) => number;
   cycleExpression: () => void;
   defocus: () => void;
   setPowerMode: (mode: StagePowerMode) => void;
@@ -263,6 +264,7 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     nextSpeaker,
     sayLine,
     clearSpeech,
+    showSpeech,
     cycleExpression,
     defocus,
     setPowerMode,

@@ -57,6 +57,8 @@ export type MeetingCreateInput = z.infer<typeof meetingCreateSchema>;
  */
 export const meetingTurnSchema = z.object({
   content: z.string().trim().min(1).max(MEETING_LIMITS.TURN_CONTENT_MAX),
+  /** v6.19：浏览器生成的幂等键；缺省兼容旧客户端 */
+  clientRequestId: z.string().trim().min(8).max(100).optional(),
 });
 export type MeetingTurnInput = z.infer<typeof meetingTurnSchema>;
 

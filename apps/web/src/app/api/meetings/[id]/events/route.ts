@@ -33,6 +33,15 @@ export const GET = defineRoute(async ({ params, services }) => {
         autoRounds: detail.meeting.autoRounds,
       },
     },
+    ...(detail.turn ? [{
+      event: 'meeting_turn_state' as const,
+      data: {
+        meetingId: id,
+        turnId: detail.turn.id,
+        revision: detail.turn.revision,
+        state: detail.turn.state,
+      },
+    }] : []),
   ];
 
   async function* stream(): AsyncGenerator<MeetingEvent> {
