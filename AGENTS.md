@@ -1,4 +1,13 @@
+## 远程与推送规则（公开/资料隔离）
 
+- `origin` = GitHub **公开**仓库；`gitea`（NAS）与 `tencent`（工蜂）是完整私有镜像。
+- **`blog/` 与 `docs/` 属于内部资料，禁止出现在 GitHub**；唯一例外是 `docs/roadmap/`（公开发行说明）。
+- 常规推送只发这两个远程：`git push gitea main`、`git push tencent main`；tag 同理只推 `gitea` / `tencent`。
+- 禁止 `git push origin main`，也禁止把任何含 `blog/`、`docs/` 历史的提交推到 `origin`。
+- GitHub 的 `main` 只承载无资料的 `public` 快照分支，唯一更新通道：
+  `pwsh -File scripts/publish-github.ps1 -Push`（发版时追加 `-Tag vX.Y.Z`）。
+- 推送守卫：`.githooks/pre-push` 会拒绝违规推送；新克隆先执行 `git config core.hooksPath .githooks`。
+- 新增资料类目录时，同步登记到 `.githooks/pre-push` 与 `scripts/publish-github.ps1` 的排除列表。
 
 <!-- ABYSS_MEMORY_RULE_BEGIN -->
 ## P54 共享记忆（agent-memory）
