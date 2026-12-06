@@ -2,16 +2,20 @@
 
 本地优先的**私人 AI 工作台 + 桌面陪伴角色**：用 Next.js 全栈 + Electron，把多模型对话、知识库 RAG、可视化工作流、对外服务、桌面 Agent、多智能体会议与长期陪伴角色装进一台电脑。默认不需要云账号，数据、密钥与向量索引留在本机。
 
-> 当前版本：**v5.0.1**（2026-11-24）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
-> 本版主线：失败补偿与批量重放、运行快照与跨版本续跑、运行治理与触发器健康、Agent 门控与 Webhook HMAC；5.0.1 修复补偿恢复与无人值守语义，详见 [v5.0.1 发行说明](./docs/roadmap/v5.0.1-release-notes.md)。
+> 当前版本：**v6.16.0**（2026-12-04）｜开发中：**v6.17**（镜头对准道具）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
+> 本版主线：**导演轨道**把镜头 / 缩放 / 音乐 / 节奏和台词一起「排」出来，一场戏可分幕换景，编排评分在入队前拦下「排得不好」；详见 [v6.16.0 发行说明](./docs/roadmap/v6.16.0-release-notes.md)。
 
-## v5.0 会兜底：可靠与安全的本地自动化
+## v6 会演：角色登台与现场调度
 
-- **失败可收**：无人值守失败按错误类别自动补偿（30s/2m/10m，最多 3 次），运行中心可多选 ≤20 条批量重放。
-- **跨版本可续**：运行开始即固化流程图快照与哈希，续跑与重放按原图执行；版本差异可见，缺失时明确阻断。
-- **运行可治理**：成功 30 天 / 失败 90 天 / 每流程 500 条的保留清理，调度心跳、文件监听与触发器健康面板。
-- **执行前拦截**：Agent 内部写 / 危险工具在无人值守下统一走流程级策略，拒绝写审计；人工试运行不变。
-- **触发入口验真**：Webhook 可选 Bearer / HMAC / 两者，HMAC-SHA256 + 300s 时间窗，轮换后旧钥立即失效。
+从 v6.1 起，桌宠不再只有表情与站姿，而是能按剧本**登台演出**：
+
+- **能登台**（v6.1）：表演引擎与 `Scene` 契约，台词、动作、表情、镜头按时间线编译执行。
+- **演得更真**（v6.2–v6.6）：姿态归位、持物 grip 组件、桌边动作组、场景组与课桌，动作语义收归 `@wbfm/motion`。
+- **住得下来**（v6.4–v6.5）：角色有独立房间与常驻场景，可在桌边、床边等位置长期停留。
+- **演得有大小**（v6.9–v6.12）：道具扩容与场景组多实例、表演缩放、舞台行为解锁、临时角色客串与剧情化进退场。
+- **串得住、看得懂**（v6.13–v6.15）：演出会话与内容注册表、会话复现与内容治理，稳态与技术债收口。
+- **会排戏**（v6.16）：`Scene.director` 导演轨道把镜头 / 缩放 / 音乐 / 节奏编进剧本；一场 2–3 幕换景；编排评分 0–100，低分在入队前拒绝或降级。
+- **看得清道具**（v6.17，开发中）：`camera.target = prop:<id>` 契约闭环，镜头可对准道具的持有 / 落点席位。
 
 ## 功能
 
@@ -57,6 +61,8 @@
 - 剧本引擎：受限 Scene 剧本池、生成队列（每日调用 / token 预算）、剧情线索与悬念、剧情日记与回顾。
 - Utility 决策：按时段 / 心情 / 关系 / 工作信号 / 打扰成本选场，主动播放有预算与去重，决策理由可在设置页回看。
 - 舞台小剧场：`/stage?stage=play` 三席 VRM 轮播；剧情分享卡叠加今日数据导出 PNG；桌面截图走原生保存框。
+- 剧本演出：`Scene` 时间线驱动台词 / 动作 / 表情 / 镜头 / 音乐；导演轨道与多幕编排，编排评分把关生成质量。
+- 道具与场景：道具注册表、场景组多实例、席位与客串进退场；道具可被持有，并成为镜头目标。
 - 提醒与事件触发、不打扰开关（静音 / 隐藏 / 关闭主动说话即时生效）。
 - 桌宠右键可发起聊天：问候 / 求安慰 / 陪我玩，主窗聚焦并预填草稿，发送仍由用户决定。
 - 本地语音输入与朗读（sherpa-onnx，离线）；语音模型按需下载，雪团声线走 kokoro。
@@ -86,7 +92,7 @@ pnpm + Turborepo monorepo：
 
 ```text
 apps/
-  web/        Next.js 全栈应用（页面 + 230 个 API Route Handlers）
+  web/        Next.js 全栈应用（页面 + 300+ 个 API Route Handlers）
   desktop/    Electron 主进程、preload、打包
 packages/
   shared/     领域类型 / Zod schema / 错误码
@@ -186,7 +192,7 @@ pnpm test:e2e:visual      # 视觉巡检截图（默认跳过，需显式开关�
 pnpm test:e2e:desktop     # Electron 冒烟：构建 → 归集 → pack:dir → 启动断言
 ```
 
-v4.15.0 发布验证：`pnpm check` 全绿（类型、lint、行数、结构、循环、MSW、ASCII、资产与 surface 门禁），shared / web / desktop 全量单测通过；Release workflow 构建 Windows NSIS 安装包并产出可更新元数据。详见 [v4.15.0 发布说明](./docs/roadmap/v4.15.0-release-notes.md)。
+v6.16.0 发布验证：`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿；新增导演 schema / 约束 / cue 映射、多幕时序与幕间清理、编排评分与降级、提示词目录快照等单测；真机矩阵（五人 + 三幕 + 导演轨道）签收后发版。详见 [v6.16.0 发行说明](./docs/roadmap/v6.16.0-release-notes.md)。
 
 ## 数据与隐私
 
@@ -198,17 +204,13 @@ v4.15.0 发布验证：`pnpm check` 全绿（类型、lint、行数、结构、�
 
 ## 文档
 
-- [架构设计](./docs/architecture.md)
-- [接口文档](./docs/api.md)
-- [开发与测试指南](./docs/development.md)
-- [Electron 桌面外壳](./docs/modules/electron-shell.md)
-- 模块设计：[设置](./docs/modules/settings.md) ｜ [助手](./docs/modules/assistants.md) ｜ [对话](./docs/modules/chat.md) ｜ [知识库](./docs/modules/knowledge.md)
-- 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [方案与版本归档（按大版本）](./docs/plan/README.md) ｜ [v4.15 方案](./docs/plan/v4.15/spec.md) ｜ [v4.15.0 发布说明](./docs/roadmap/v4.15.0-release-notes.md) ｜ [v4.15 博客](./blog/v4.15/)
-- 视觉巡检：[Playwright MCP 人工巡检 Runbook](./docs/plan/v4.14/visual-manual-runbook.md)
-- 缺陷归档：[Bug 记录表（v4.16 期）](./docs/wiki/bug-registry.md)
-- 验收清单：[失败路径与边界场景](./docs/wiki/acceptance-checklist.md)
-- 影视与 IP：[摸鱼事务所影视类方案](./docs/film/README.md) ｜ [即梦循环背景视频](./docs/film/01-jimeng-loop-background.md) ｜ [Master 固定卡通形象](./docs/film/03-master-character.md) ｜ [开机动画选型](./docs/film/08-boot-animation.md)
-- 桌宠实现教学：[Electron 透明窗、Live2D / VRM 渲染与可配置行为](./docs/learn/desktop-pet-implementation.md)
+> 本仓库对外的公开镜像只包含代码与 `docs/roadmap/` 发行说明；`blog/` 与 `docs/` 的其余内容属于内部资料，不随公开仓库分发。完整的架构、接口、模块与开发文档在私有镜像中维护。
+
+- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v6.16.0](./docs/roadmap/v6.16.0-release-notes.md) ｜ [v6.15.0](./docs/roadmap/v6.15.0-release-notes.md) ｜ [v6.13.0](./docs/roadmap/v6.13.0-release-notes.md)
+- 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [下一批版本规划](./docs/roadmap/next-versions-plan.md)
+- 架构总览：见上方「架构」段落；依赖方向由 ESLint `import/no-restricted-paths` 机械强制
+- 开发与测试：命令见上方「测试与质量」，细则文档在私有镜像 `docs/development.md`
+- 桌宠实现教学：Electron 透明窗、Live2D / VRM 渲染与可配置行为（私有镜像 `docs/learn/desktop-pet-implementation.md`）
 
 ## 许可
 
