@@ -1,0 +1,77 @@
+#!/bin/sh
+# GitHub（origin）是公开仓库：blog/ 与 docs/ 属于内部资料（唯一例外：docs/roadmap/ 发行说明）。
+# 任何被推送到 origin 的提交，其树都不得包含这些路径。
+# 唯一放行通道：scripts/publish-github.ps1 生成的 public 快照分支。
+#
+# 启用方式（每个克隆一次）：git config core.hooksPath .githooks
+
+remote_name="$1"
+
+# 只约束 GitHub；gitea / tencent 是完整私有镜像，不设限
+if [ "$remote_name" != "origin" ]; then
+  exit 0
+fi
+
+# 输出该提交树中的首个资料路径（blog/ 全部、docs/ 除 roadmap）
+# 只用 shell 内建处理，不依赖 grep/head（Git for Windows 下 PATH 未必含 usr/bin）
+leaked_in() {
+  git ls-tree -r --name-only "$1" -- blog docs 2>/dev/null | while IFS= read -r p; do
+    case "$p" in
+      docs/roadmap/*) ;;
+      *) echo "$p"; break ;;
+    esac
+  done
+}
+
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "$local_ref" ] && continue
+
+  # 删除远端 ref（local_sha 全 0）一律放行
+  case "$local_sha" in
+    *[!0]*) ;;
+    *) continue ;;
+  esac
+
+  # GitHub 上只允许 main 与发布 tag，其余分支不公开
+  case "$remote_ref" in
+    refs/heads/main|refs/tags/*) ;;
+    *)
+      echo "[gh-guard] 拒绝：GitHub 只接受 main 与发布 tag，当前 ref 为 $remote_ref" >&2
+      status=1
+      continue
+      ;;
+  esac
+
+  # 1) 被推版本自身的树必须干净（main 会在这里立刻被拦下）
+  hit=$(leaked_in "$local_sha")
+  if [ -n "$hit" ]; then
+    echo "[gh-guard] 拒绝：$local_sha 的树包含资料路径 $hit" >&2
+    status=1
+    continue
+  fi
+
+  # 2) 新引入的提交逐个校验树，防止把资料埋在中间提交里
+  case "$remote_sha" in
+    *[!0]*) range="$remote_sha..$local_sha" ;;
+    *) range="$local_sha" ;;
+  esac
+  for commit in $(git rev-list "$range" 2>/dev/null); do
+    hit=$(leaked_in "$commit")
+    if [ -n "$hit" ]; then
+      echo "[gh-guard] 拒绝：历史提交 $commit 包含资料路径 $hit" >&2
+      status=1
+      break
+    fi
+  done
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "" >&2
+  echo "GitHub 是公开仓库，blog/ 与 docs/ 只保留在 gitea / tencent。" >&2
+  echo "常规推送：git push gitea main && git push tencent main" >&2
+  echo "更新 GitHub 源码镜像：pwsh -File scripts/publish-github.ps1 -Push [-Tag vX.Y.Z]" >&2
+fi
+
+exit "$status"
