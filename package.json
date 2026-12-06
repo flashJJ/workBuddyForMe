@@ -1,6 +1,6 @@
 {
   "name": "workbuddy-for-me",
-  "version": "6.16.0",
+  "version": "6.17.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "WorkBuddyForMe：本地优先的私人 AI 工作台（Next.js 全栈 + Electron）",
@@ -10,6 +10,7 @@
     "pnpm": ">=9"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "dev:web": "pnpm --filter @wbfm/web dev",
     "dev:desktop": "pnpm --filter @wbfm/desktop dev",
     "build": "turbo run build",
@@ -32,6 +33,7 @@
     "test:e2e:visual": "pnpm --filter @wbfm/web test:e2e:visual",
     "test:e2e:desktop": "pnpm --filter @wbfm/desktop test:e2e",
     "check:lines": "node scripts/check-file-lines.mjs",
+    "check:avatar-control": "node scripts/check-avatar-control.mjs",
     "check:structure": "node scripts/check-structure.mjs",
     "check:cycles": "node scripts/check-cycles.mjs",
     "check:msw": "node scripts/check-msw.mjs",
@@ -76,7 +78,7 @@
     "eval:replay": "node scripts/eval/with-server.mjs --script=scripts/eval/eval-replay.mjs",
     "eval:rag": "promptfoo eval -c tests/eval/promptfoo/rag.yaml",
     "eval:tools": "node scripts/eval/tool-eval.mjs",
-    "check": "pnpm typecheck && pnpm lint && pnpm check:lines && pnpm check:structure && pnpm check:cycles && pnpm check:msw && pnpm check:ascii && pnpm check:env-flags && pnpm check:assets && pnpm check:surfaces && pnpm check:e2e-isolation && pnpm check:bug-regression && pnpm audit:patterns",
+    "check": "pnpm typecheck && pnpm lint && pnpm check:lines && pnpm check:avatar-control && pnpm check:structure && pnpm check:cycles && pnpm check:msw && pnpm check:ascii && pnpm check:env-flags && pnpm check:assets && pnpm check:surfaces && pnpm check:e2e-isolation && pnpm check:bug-regression && pnpm audit:patterns",
     "verify:local": "pnpm check && pnpm test:eval && pnpm test:perf && pnpm test:unit && pnpm test:integration && pnpm build:web"
   },
   "devDependencies": {
