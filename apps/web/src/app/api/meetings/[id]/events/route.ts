@@ -14,8 +14,13 @@ export const dynamic = 'force-dynamic';
  */
 export const GET = defineRoute(async ({ params, services }) => {
   const { id } = parseParams(idParamSchema, params);
+  // 先订阅再取详情，避免“快照读取后、subscribeLive 前”的事件落入空窗。
+  const live = services.meetings.observe(id);
   const detail = services.meetings.getDetail(id);
-  if (!detail) throw ApiError.notFound('会议', id);
+  if (!detail) {
+    await live?.return?.();
+    throw ApiError.notFound('会议', id);
+  }
 
   const replay: MeetingEvent[] = [
     ...detail.messages.map(
@@ -46,7 +51,6 @@ export const GET = defineRoute(async ({ params, services }) => {
 
   async function* stream(): AsyncGenerator<MeetingEvent> {
     for (const event of replay) yield event;
-    const live = services.meetings.observe(id);
     if (!live) return;
     for await (const event of live) yield event;
   }

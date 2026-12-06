@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api/client';
 import { useMeetingCommands } from './use-meeting-commands';
@@ -11,6 +11,7 @@ vi.mock('@/lib/api/client', async (importOriginal) => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.resetAllMocks();
   vi.restoreAllMocks();
 });
@@ -69,6 +70,21 @@ describe('useMeetingCommands', () => {
     await waitFor(() => expect(result.current.queued).toHaveLength(1));
     expect(onError).not.toHaveBeenCalled();
     expect(result.current.sending).toBeNull();
+  });
+
+  it('网络错误后退避并最终停止自动重试，不形成紧密请求循环', async () => {
+    vi.useFakeTimers();
+    api.post.mockRejectedValue(new Error('network down'));
+    const onError = vi.fn();
+    const { result } = renderHook(() =>
+      useMeetingCommands({ meetingId: 'm1', active: true, serverBusy: false, onError }),
+    );
+    await act(async () => result.current.submit('重试消息'));
+    await act(async () => { await Promise.resolve(); });
+    expect(api.post).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(api.post.mock.calls.length).toBeLessThanOrEqual(2);
+    vi.useRealTimers();
   });
 
   it('finish 清空待发送队列，终态 hook 不再提交', async () => {
