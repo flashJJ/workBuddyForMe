@@ -143,6 +143,27 @@ describe('剧场导演时间线（S5）', () => {
     });
   });
 
+  it('退出剧场立即停止声音，但不替新模式清空首句', () => {
+    const clearSpeech = vi.fn();
+    const stopVoice = vi.fn();
+    const applied: StageDirection[] = [];
+    const utils = renderHook(
+      ({ enabled }) => useStageTheater({
+        enabled,
+        episode: EPISODE,
+        applyDirection: (d) => applied.push(d),
+        voice: makeVoice(),
+        clearSpeech,
+        stopVoice,
+      }),
+      { initialProps: { enabled: true } },
+    );
+    clearSpeech.mockClear();
+    utils.rerender({ enabled: false });
+    expect(stopVoice).toHaveBeenCalledTimes(1);
+    expect(clearSpeech).not.toHaveBeenCalled();
+  });
+
   it('上一句/下一句循环，重播回到首句', () => {
     const { result } = setup();
     const total = EPISODE.lines.length;

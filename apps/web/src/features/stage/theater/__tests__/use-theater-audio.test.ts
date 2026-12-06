@@ -53,12 +53,17 @@ function makeVoice() {
   };
 }
 
-function setup(options: { playing?: boolean; ready?: boolean; index?: number } = {}) {
+function setup(options: { enabled?: boolean; playing?: boolean; ready?: boolean; index?: number } = {}) {
   const voice = makeVoice();
   const utils = renderHook(
-    ({ playing, speaking, index }) =>
+    ({ enabled = true, playing, speaking, index }: {
+      enabled?: boolean;
+      playing: boolean;
+      speaking: boolean;
+      index: number;
+    }) =>
       useTheaterAudio({
-        enabled: true,
+        enabled,
         playing,
         ready: options.ready ?? true,
         episode: EPISODE,
@@ -68,6 +73,7 @@ function setup(options: { playing?: boolean; ready?: boolean; index?: number } =
       }),
     {
       initialProps: {
+        enabled: options.enabled ?? true,
         playing: options.playing ?? true,
         speaking: false,
         index: options.index ?? 0,
@@ -110,14 +116,14 @@ describe('剧场音频编排（S5）', () => {
     expect(sfxState.play).toHaveBeenCalledTimes(1);
     expect(sfxState.play).toHaveBeenLastCalledWith('curtain');
 
-    rerender({ playing: true, speaking: false, index: 1 });
+    rerender({ enabled: true, playing: true, speaking: false, index: 1 });
     expect(sfxState.play).toHaveBeenLastCalledWith('line', 'slice-of-life');
     expect(sfxState.play).toHaveBeenCalledTimes(2);
 
     act(() => result.current.toggleBgm());
     expect(result.current.bgmMuted).toBe(true);
 
-    rerender({ playing: true, speaking: false, index: 2 });
+    rerender({ enabled: true, playing: true, speaking: false, index: 2 });
     expect(sfxState.play).toHaveBeenCalledTimes(2);
   });
 
@@ -126,7 +132,7 @@ describe('剧场音频编排（S5）', () => {
     await flush();
     expect(bgm().setMood).toHaveBeenLastCalledWith('warm');
 
-    rerender({ playing: true, speaking: false, index: 3 });
+    rerender({ enabled: true, playing: true, speaking: false, index: 3 });
     expect(bgm().setMood).toHaveBeenLastCalledWith('playful');
     expect(sfxState.play).toHaveBeenLastCalledWith('line', 'comedy');
   });
@@ -136,15 +142,22 @@ describe('剧场音频编排（S5）', () => {
     await flush();
     const starts = bgm().start.mock.calls.length;
 
-    rerender({ playing: false, speaking: false, index: 0 });
+    rerender({ enabled: true, playing: false, speaking: false, index: 0 });
     expect(voice.stop).toHaveBeenCalled();
     expect(bgm().stop).toHaveBeenCalled();
     expect(bgm().start.mock.calls.length).toBe(starts);
 
-    rerender({ playing: true, speaking: false, index: 0 });
+    rerender({ enabled: true, playing: true, speaking: false, index: 0 });
     await flush();
     expect(voice.speak).toHaveBeenCalledTimes(2);
     expect(bgm().start.mock.calls.length).toBeGreaterThan(starts);
+  });
+
+  it('退出剧场 enabled=false 时仍停止当前 TTS', async () => {
+    const { voice, rerender } = setup();
+    await flush();
+    rerender({ enabled: false, playing: true, speaking: false, index: 0 });
+    expect(voice.stop).toHaveBeenCalled();
   });
 
   it('模型未就绪时不开口也不放 BGM', async () => {

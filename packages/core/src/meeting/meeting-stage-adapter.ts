@@ -3,7 +3,7 @@
  * 与协作 run 适配器同构：舞台只消费 StageDirection，不感知会议状态机。
  * 渲染归属只采信帧里的 speakerId（协议 §4.3），正文自我宣称一律不解析。
  */
-import type { StageCastMember, StageDirection, StageSlot } from '@wbfm/shared/schemas';
+import { speechFallbackTtlMs, type StageCastMember, type StageDirection, type StageSlot } from '@wbfm/shared/schemas';
 import type { MeetingEvent } from './meeting-types';
 import { meetingSlotsFor } from './meeting-protocol';
 
@@ -83,7 +83,8 @@ function speechFor(state: MeetingAdapterState, speakerId: string, text: string):
     state.seqBySpeaker.set(speakerId, state.seq);
   }
   const seq = state.seqBySpeaker.get(speakerId)!;
-  return [{ t: 'speech', slot, text: clip(text), seq }];
+  const clipped = clip(text);
+  return [{ t: 'speech', slot, text: clipped, seq, ttlMs: speechFallbackTtlMs(clipped) }];
 }
 
 export function adaptMeetingFrame(

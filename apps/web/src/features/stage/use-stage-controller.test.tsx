@@ -2,6 +2,22 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStageController } from './use-stage-controller';
+import { useStageSpeech } from './voice/use-stage-speech';
+
+const voiceMocks = vi.hoisted(() => ({
+  speak: vi.fn(async () => 'played' as const),
+  stop: vi.fn(),
+}));
+
+vi.mock('./voice/use-stage-voice', () => ({
+  useStageVoice: () => ({
+    speak: voiceMocks.speak,
+    stop: voiceMocks.stop,
+    unlock: vi.fn(),
+    speaking: false,
+    getLevel: () => 0,
+  }),
+}));
 
 vi.mock('@/lib/i18n/use-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: 'zh-CN' }),
@@ -19,7 +35,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
+  voiceMocks.stop.mockClear();
+  voiceMocks.speak.mockClear();
 });
 
 describe('舞台发言者与焦点分离（B-125）', () => {
@@ -52,11 +72,10 @@ describe('舞台发言者与焦点分离（B-125）', () => {
     expect(result.current.levelReader('left')()).toBe(0);
   });
 
-  it('新台词取代旧席；旧台词的延迟清理不会误清新句', () => {
+  it('新台词取代旧席；旧台词的凭证/TTL 不会误清新句', () => {
     const { result } = setup();
-    act(() => result.current.applyDirection({
-      t: 'speech', slot: 'left', text: 'old', seq: 1, ttlMs: 1_000,
-    }));
+    let firstId = 0;
+    act(() => { firstId = result.current.sayLine('left')!.speechId; });
     act(() => result.current.applyDirection({
       t: 'speech', slot: 'right', text: 'new', seq: 2, ttlMs: 5_000,
     }));
@@ -64,13 +83,52 @@ describe('舞台发言者与焦点分离（B-125）', () => {
     expect(result.current.speech.right).toBe('new');
     expect(result.current.speakingSlot).toBe('right');
 
-    act(() => result.current.clearSpeech('left', 'old'));
+    act(() => result.current.clearSpeech('left', firstId));
     expect(result.current.speech.right).toBe('new');
     expect(result.current.speakingSlot).toBe('right');
 
     act(() => vi.advanceTimersByTime(1_100));
     expect(result.current.speech.right).toBe('new');
     expect(result.current.speakingSlot).toBe('right');
+  });
+
+  it('同文本连续播放也使用新凭证，旧 Promise 不能清掉第二次发言', () => {
+    const { result } = setup();
+    let firstId = 0;
+    act(() => { firstId = result.current.sayLine('left')!.speechId; });
+    let secondId = 0;
+    act(() => { secondId = result.current.sayLine('left')!.speechId; });
+    expect(secondId).not.toBe(firstId);
+
+    act(() => result.current.clearSpeech(undefined, firstId));
+    expect(result.current.speech.left).not.toBeNull();
+    expect(result.current.speakingSlot).toBe('left');
+
+    act(() => result.current.clearSpeech(undefined, secondId));
+    expect(result.current.speech.left).toBeNull();
+    expect(result.current.speakingSlot).toBeNull();
+  });
+
+  it('旧 TTL 回调晚到时不会误删新一代计时器，cast 仍能统一清理', () => {
+    const { result } = setup();
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    act(() => result.current.applyDirection({
+      t: 'speech', slot: 'left', text: 'old', seq: 1, ttlMs: 1_000,
+    }));
+    const oldCallback = setTimeoutSpy.mock.calls.at(-1)?.[0] as () => void;
+    act(() => result.current.applyDirection({
+      t: 'speech', slot: 'left', text: 'new', seq: 2, ttlMs: 5_000,
+    }));
+    const newTimer = setTimeoutSpy.mock.results.at(-1)?.value;
+
+    act(() => oldCallback());
+    act(() => result.current.applyDirection({
+      t: 'cast', members: [],
+    }));
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(newTimer);
+    setTimeoutSpy.mockRestore();
+    clearTimeoutSpy.mockRestore();
   });
 
   it('clearSpeech() 清全部并停止发言；cast 重置同样生效', () => {
@@ -81,5 +139,20 @@ describe('舞台发言者与焦点分离（B-125）', () => {
     act(() => result.current.clearSpeech());
     expect(Object.values(result.current.speech).every((v) => v === null)).toBe(true);
     expect(result.current.speakingSlot).toBeNull();
+  });
+});
+
+describe('舞台语音回调稳定性', () => {
+  it('voice 对象随渲染变化时，stop 仍保持稳定引用', () => {
+    const sayLine = vi.fn();
+    const clearSpeech = vi.fn();
+    const { result, rerender } = renderHook(() => useStageSpeech({
+      mode: 'theater', cast: [], sayLine, clearSpeech,
+    }));
+    const stop = result.current.stop;
+    rerender();
+    expect(result.current.stop).toBe(stop);
+    act(() => result.current.stop());
+    expect(voiceMocks.stop).toHaveBeenCalledTimes(1);
   });
 });

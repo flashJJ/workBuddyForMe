@@ -8,8 +8,9 @@
  * - 谢幕/失败/裁决用 sys() 语言中立标记，渲染端按 UI 语言解码。
  */
 import type { SseEvent } from '@wbfm/shared/api';
-import type {
-  AgentHandoffView,
+import {
+  speechFallbackTtlMs,
+  type AgentHandoffView,
   AgentPhase,
   AgentRole,
   ReviewVerdict,
@@ -112,7 +113,7 @@ function speech(state: StageAdapterState, slot: StageSlot, text: string): StageD
   if (!text) return [];
   const nextSeq = state.seq + 1;
   state.seq = nextSeq;
-  return [{ t: 'speech', slot, text, seq: nextSeq }];
+  return [{ t: 'speech', slot, text, seq: nextSeq, ttlMs: speechFallbackTtlMs(text) }];
 }
 
 /** 主角动作 + 其余两槽倾听（等待期不允许角色僵住） */

@@ -6,7 +6,7 @@ import type {
   StageSlot,
   StageSlotPlacement,
 } from '@wbfm/shared/schemas';
-import { pickPetLine } from '@wbfm/shared/schemas';
+import { pickPetLine, speechFallbackTtlMs } from '@wbfm/shared/schemas';
 import type { CueLogEntry, CueSink } from '@/features/avatar';
 import type { StageController } from '../../use-stage-controller';
 import { cueToIntents, type SessionSubmitResult } from '../../session';
@@ -35,8 +35,7 @@ export interface StageCueSinkSession {
 /** 无显式 ms 的台词按字数估算口型留存，避免剧本只发一次 speech 后一直播放正弦口型 */
 export function speechHoldMs(text: string, explicit?: number): number {
   if (explicit && explicit > 0) return Math.min(120_000, explicit);
-  const chars = Array.from(text).length;
-  return Math.min(12_000, Math.max(3_600, 2_400 + chars * 170));
+  return speechFallbackTtlMs(text);
 }
 
 export interface StageCueSinkArgs {
