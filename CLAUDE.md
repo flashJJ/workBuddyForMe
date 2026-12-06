@@ -10,8 +10,8 @@
 - **`blog/` 与 `docs/` 属于内部资料，禁止出现在 GitHub**；唯一例外是 `docs/roadmap/`（公开发行说明）。
 - 常规推送只发这两个远程：`git push gitea main`、`git push tencent main`；tag 同理只推 `gitea` / `tencent`。
 - 禁止 `git push origin main`，也禁止把任何含 `blog/`、`docs/` 历史的提交推到 `origin`。
-- GitHub 的 `main` 只承载无资料的 `public` 快照分支，唯一更新通道：
-  `pwsh -File scripts/publish-github.ps1 -Push`（发版时追加 `-Tag vX.Y.Z`）。
+- GitHub 的 `main` 是 `public` 无资料副本：把 main 的提交逐条重放（保留作者、时间与提交信息），唯一更新通道：
+  `pwsh -File scripts/publish-github.ps1 -Push`（发版时追加 `-Tag vX.Y.Z`）；禁止把本地 `main` 直接推到 `origin`。
 - 推送守卫：`.githooks/pre-push` 会拒绝违规推送；新克隆先执行 `git config core.hooksPath .githooks`。
 - 新增资料类目录时，同步登记到 `.githooks/pre-push` 与 `scripts/publish-github.ps1` 的排除列表。
 
