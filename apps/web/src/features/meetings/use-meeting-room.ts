@@ -18,6 +18,7 @@ const NAMES = new Set([
   'meeting_delta',
   'meeting_message',
   'meeting_status',
+  'meeting_turn_state',
   'error',
 ]);
 
@@ -129,6 +130,9 @@ export function useMeetingRoom(meetingId: string | null) {
                     }
                   : s,
               );
+            } else if (raw.event === 'meeting_turn_state') {
+              const data = (raw as unknown as { data: { state: 'running' | 'idle' | 'stopped' } }).data;
+              if (data.state !== 'running') setState((s) => ({ ...s, speaking: null }));
             } else if (raw.event === 'error') {
               const data = (raw as unknown as { data: { message: string } }).data;
               toast.error(data.message || '会议发言失败');

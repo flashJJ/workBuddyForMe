@@ -30,6 +30,7 @@ export type WebStreamSseEvent = SseEvent<
   | 'meeting_delta'
   | 'meeting_message'
   | 'meeting_status'
+  | 'meeting_turn_state'
 >;
 
 /**

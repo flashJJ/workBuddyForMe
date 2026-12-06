@@ -16,6 +16,7 @@ import type {
 } from '../schemas/agent/agent';
 import type { SceneContextSnapshotPayload } from '../schemas/chat/context-intelligence';
 import type { ModelFailureCode } from '../errors/model-failure';
+import type { MeetingSsePayloadMap } from './meeting-events';
 
 /**
  * v0.5：命中的长期记忆轻提示载荷（回答上方「参考了 X 条记忆」）。
@@ -84,6 +85,7 @@ export const SSE_EVENT = {
   MEETING_DELTA: 'meeting_delta',
   MEETING_MESSAGE: 'meeting_message',
   MEETING_STATUS: 'meeting_status',
+  MEETING_TURN_STATE: 'meeting_turn_state',
   /** v2.7：工作信号快照（桌宠/审批页独立订阅） */
   WORK_SIGNAL: 'work_signal',
   /** v4.18：首字前自动切换备用模型（可见提示，不静默降级） */
@@ -215,36 +217,11 @@ export type SsePayloadMap = {
   };
   /** v4.9：协作角色上下文快照（runId + 场景预算统计） */
   context_scene_snapshot: SceneContextSnapshotPayload & { runId: string };
-  /** v1.9 M3：一轮发言开始（按服务端校验后的顺序串行，舞台 focus 序列） */
-  meeting_turn: {
-    meetingId: string;
-    mode: import('../schemas/work/meeting').MeetingMode;
-    /** 本轮将依次发言的成员 id（manual=@ 序列；all=全成员；auto=接龙当前位） */
-    speakerIds: string[];
-    /** 已用 auto 接龙轮次 */
-    autoRounds: number;
-    /** v2.20：该轮在会议消息序列中的稳定序号（图节点身份） */
-    turnIndex?: number;
-  };
-  /** v1.9 M3：单成员发言流式增量（口型/字幕驱动；不代表落库） */
-  meeting_delta: {
-    meetingId: string;
-    speakerId: string;
-    /** 该成员本轮累计全文（非分片，随流更新） */
-    content: string;
-  };
-  /** v1.9 M3：一条消息已落库（user/assistant，渲染归属以此为准，不采信正文自我宣称） */
-  meeting_message: {
-    meetingId: string;
-    message: import('../types/meeting').MeetingMessageRecord;
-  };
-  /** v1.9 M3：会议状态机变更（mode 自动收回 manual / finished / aborted） */
-  meeting_status: {
-    meetingId: string;
-    status: import('../schemas/work/meeting').MeetingStatus;
-    mode: import('../schemas/work/meeting').MeetingMode;
-    autoRounds: number;
-  };
+  meeting_turn: MeetingSsePayloadMap['meeting_turn'];
+  meeting_delta: MeetingSsePayloadMap['meeting_delta'];
+  meeting_message: MeetingSsePayloadMap['meeting_message'];
+  meeting_status: MeetingSsePayloadMap['meeting_status'];
+  meeting_turn_state: MeetingSsePayloadMap['meeting_turn_state'];
   /**
    * done：content 为已剥离情绪尾块的正文。
    * emotion 仅在情绪功能开启时附带（本轮解析后的情绪信号，含弱模型规则保底结果）；

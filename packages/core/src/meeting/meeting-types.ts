@@ -18,7 +18,7 @@ import type { ResolvedChatTarget } from '../chat/context/model-resolver';
 
 /** 会议线上事件（机械派生于 SSE 真源，service/总线/舞台共用） */
 export type MeetingEvent = SseEvent<
-  'meeting_turn' | 'meeting_delta' | 'meeting_message' | 'meeting_status' | 'error'
+  'meeting_turn' | 'meeting_delta' | 'meeting_message' | 'meeting_status' | 'meeting_turn_state' | 'error'
 >;
 
 /** 单次模型发言请求（无工具；形状恒 system+user） */
@@ -38,6 +38,8 @@ export interface MeetingSpeaker {
 export interface SubmitTurnResult {
   triggered: boolean;
   speakerIds: string[];
+  /** v6.19：true=相同 clientRequestId 的首次结果重放，未创建新 turn */
+  replayed?: boolean;
 }
 
 export interface MeetingServiceDeps {
@@ -65,12 +67,14 @@ export interface MeetingService {
   list(): MeetingRecord[];
   getDetail(id: string): MeetingDetailView | null;
   /** 用户发言/调度动作；异步执行（不绑 SSE 生命周期），active 会议重复提交 409 */
-  submitTurn(meetingId: string, content: string): SubmitTurnResult;
+  submitTurn(meetingId: string, content: string, clientRequestId?: string): SubmitTurnResult;
   updateMode(meetingId: string, mode: MeetingMode): void;
   /** 手动结束（active→finished）；活跃发言先 abort */
   finish(meetingId: string): void;
   /** 打断（active→aborted）；活跃发言 abort，running 未执行直接收敛 */
   abort(meetingId: string): void;
+  /** v6.19：停止当前完整 turn，保留会议 active；等待执行锁释放，幂等 */
+  stopCurrentTurn(meetingId: string): Promise<{ stopped: boolean }>;
   isActive(meetingId: string): boolean;
   /** 只读观察（会场页/舞台）；非活跃返回 null，调用方回落落库回放 */
   observe(meetingId: string): AsyncIterableIterator<MeetingEvent> | null;

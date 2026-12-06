@@ -1,0 +1,95 @@
+'use client';
+
+import * as React from 'react';
+import type { StageController } from '../use-stage-controller';
+import type { StageVoice } from '../voice/use-stage-voice';
+import type { MeetingLiveState } from './meeting-live-state';
+import { useMeetingCommands } from './use-meeting-commands';
+import { useMeetingVoice } from './use-meeting-voice';
+import { MeetingComposer, MeetingControls } from './meeting-controls';
+import { MeetingTranscript } from './meeting-transcript';
+
+interface Props {
+  meetingId: string;
+  meeting: MeetingLiveState & { cast: StageController['cast'] };
+  controller: StageController;
+  voice: StageVoice;
+  visible: boolean;
+  onError: (message: string) => void;
+}
+
+export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, visible, onError }: Props) {
+  const [draft, setDraft] = React.useState('');
+  const [sound, setSound] = React.useState(false);
+  const active = meeting.status === 'active';
+  const commands = useMeetingCommands({
+    meetingId,
+    active,
+    serverBusy: meeting.turnBusy,
+    idleRevision: meeting.idleRevision,
+    onError,
+  });
+  const meetingVoice = useMeetingVoice({
+    meetingId,
+    enabled: sound && active && meeting.acceptFinalMessages,
+    messages: meeting.messages,
+    cast: meeting.cast,
+    voice,
+    showSpeech: controller.showSpeech,
+    clearSpeech: controller.clearSpeech,
+    onError,
+  });
+
+  if (!visible) return null;
+
+  const submit = () => {
+    if (!draft.trim()) return;
+    commands.submit(draft);
+    setDraft('');
+  };
+  const stopCurrent = async () => {
+    meetingVoice.stop();
+    controller.clearSpeech();
+    await commands.stopTurn();
+  };
+  const toggleSound = () => {
+    if (!sound) voice.unlock();
+    else meetingVoice.stop();
+    setSound((value) => !value);
+  };
+
+  return (
+    <div
+      className="pointer-events-auto absolute inset-x-0 bottom-0 z-40 mx-auto w-full max-w-3xl space-y-1.5 p-3"
+      data-testid="meeting-theater-layer"
+      data-busy={meeting.turnBusy}
+    >
+      <MeetingTranscript
+        messages={meeting.messages}
+        delta={meeting.draftDelta}
+        queued={commands.queued}
+        cast={meeting.cast}
+        onRemove={commands.remove}
+      />
+      <MeetingControls
+        active={active}
+        mode={meeting.mode}
+        cast={meeting.cast}
+        sound={sound}
+        busy={meeting.turnBusy}
+        sending={Boolean(commands.sending)}
+        speaking={meetingVoice.speakingSeq !== null}
+        stopping={commands.stopping}
+        ending={commands.ending}
+        meetingId={meetingId}
+        onInsertMention={(name) => setDraft((text) => `${text} @${name} `.trimStart())}
+        onMode={(mode) => void commands.setMode(mode)}
+        onToggleSound={toggleSound}
+        onStop={() => void stopCurrent()}
+        onFinish={() => void commands.finish()}
+      />
+      {active && <MeetingComposer draft={draft} onChange={setDraft} onSubmit={submit} />}
+      <span className="sr-only" data-testid="meeting-turn-busy">{String(meeting.turnBusy)}</span>
+    </div>
+  );
+}
