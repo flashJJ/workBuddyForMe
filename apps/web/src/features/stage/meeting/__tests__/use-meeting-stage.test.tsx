@@ -4,7 +4,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, setupMsw } from '@wbfm/ai/testing/msw';
 import type { MeetingDetailView, MeetingMessageRecord } from '@wbfm/shared/types';
-import { useMeetingStage } from '../../use-meeting-stage';
+import { adaptMeetingFrame, createMeetingAdapterState } from '@wbfm/core/stage-client';
+import { dispatchMeetingDirections, useMeetingStage } from '../../use-meeting-stage';
 import type { StageController } from '../../use-stage-controller';
 
 const nodeAbort = transferableAbortController();
@@ -33,10 +34,10 @@ const message: MeetingMessageRecord = {
 const detail: MeetingDetailView = {
   meeting: {
     id: 'm1', topic: '会议剧场', status: 'active', mode: 'manual', autoRounds: 0,
-    memberIds: ['a'], modelId: null, createdAt: '2026-01-01T00:00:00.000Z',
+    memberIds: ['a', 'b'], modelId: null, createdAt: '2026-01-01T00:00:00.000Z',
     finishedAt: null,
   },
-  members: [{ id: 'a', name: '甲' }],
+  members: [{ id: 'a', name: '甲' }, { id: 'b', name: '乙' }],
   messages: [message],
   turnActive: true,
   turn: { id: 'turn-1', revision: 7, state: 'running' },
@@ -88,5 +89,31 @@ describe('useMeetingStage 详情校准', () => {
     const { result } = renderHook(() => useMeetingStage('missing', controller()));
     await waitFor(() => expect(result.current.status).toBe('aborted'));
     expect(result.current.messages).toEqual([]);
+  });
+
+  it('开声后 B 的模型 delta 不抢占仍在播放的 A 席；关声后恢复字幕方向', () => {
+    const adapter = createMeetingAdapterState([
+      { id: 'a', name: '甲' },
+      { id: 'b', name: '乙' },
+    ]);
+    const apply = vi.fn();
+    const frame = (speakerId: string, text: string) => ({
+      event: 'meeting_delta' as const,
+      data: { meetingId: 'm1', speakerId, content: text },
+    });
+
+    const aDirections = adaptMeetingFrame(adapter, frame('a', 'A 正在生成'));
+    dispatchMeetingDirections(aDirections, false, apply);
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ t: 'speech', slot: 'left' }));
+
+    apply.mockClear();
+    const bDirections = adaptMeetingFrame(adapter, frame('b', 'B 不能抢 A 的播放'));
+    dispatchMeetingDirections(bDirections, true, apply);
+    expect(bDirections).toEqual([expect.objectContaining({ t: 'speech', slot: 'right' })]);
+    expect(apply).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'speech' }));
+
+    apply.mockClear();
+    dispatchMeetingDirections(bDirections, false, apply);
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ t: 'speech', slot: 'right' }));
   });
 });

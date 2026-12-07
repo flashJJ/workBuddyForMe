@@ -43,7 +43,7 @@ describe('MeetingTheaterLayer chrome', () => {
     const { rerender } = render(
       <MeetingTheaterLayer
         meetingId="m1" meeting={meeting} controller={controller()} voice={voice()}
-        visible onError={vi.fn()}
+        sound={false} onSoundChange={vi.fn()} onMouthChange={vi.fn()} visible onError={vi.fn()}
       />,
     );
     const input = screen.getByTestId('meeting-stage-input');
@@ -52,7 +52,7 @@ describe('MeetingTheaterLayer chrome', () => {
     rerender(
       <MeetingTheaterLayer
         meetingId="m1" meeting={meeting} controller={controller()} voice={voice()}
-        visible={false} onError={vi.fn()}
+        sound={false} onSoundChange={vi.fn()} onMouthChange={vi.fn()} visible={false} onError={vi.fn()}
       />,
     );
 

@@ -30,6 +30,7 @@ export function useMeetingVoice({
   const enabledRef = React.useRef(enabled);
   enabledRef.current = enabled;
   const [speakingSeq, setSpeakingSeq] = React.useState<number | null>(null);
+  const [fallbackSeq, setFallbackSeq] = React.useState<number | null>(null);
   const voiceRef = React.useRef(voice);
   voiceRef.current = voice;
   const castRef = React.useRef(cast);
@@ -50,6 +51,7 @@ export function useMeetingVoice({
         const member = castRef.current.find((m) => m.refId === message.speakerId);
         if (!member) continue;
         setSpeakingSeq(message.seq);
+        setFallbackSeq(null);
         const speechId = showRef.current(member.slot, message.content);
         const result = await voiceRef.current.speak(
           message.content,
@@ -58,6 +60,7 @@ export function useMeetingVoice({
         );
         if (generation.current !== currentGeneration) break;
         if (result === 'failed') {
+          setFallbackSeq(message.seq);
           showRef.current(member.slot, message.content, speechFallbackTtlMs(message.content));
           onError?.('会议语音不可用，已保留字幕');
         } else {
@@ -68,6 +71,7 @@ export function useMeetingVoice({
       if (drainToken.current === token) {
         drainToken.current = null;
         if (generation.current === currentGeneration) setSpeakingSeq(null);
+        // failed 的 fallbackSeq 保留到下一条、stop/关声或字幕 TTL；played 已在下一条开始前清空。
         if (enabledRef.current && queue.current.length > 0) void drain();
       }
     }
@@ -82,6 +86,7 @@ export function useMeetingVoice({
     drainToken.current = null;
     voiceRef.current.stop();
     setSpeakingSeq(null);
+    setFallbackSeq(null);
   }, [meetingId]);
 
   React.useEffect(() => {
@@ -91,6 +96,7 @@ export function useMeetingVoice({
     drainToken.current = null;
     voiceRef.current.stop();
     setSpeakingSeq(null);
+    setFallbackSeq(null);
   }, [enabled]);
 
   React.useEffect(() => {
@@ -122,6 +128,7 @@ export function useMeetingVoice({
     drainToken.current = null;
     voiceRef.current.stop();
     setSpeakingSeq(null);
+    setFallbackSeq(null);
   }, []);
 
   React.useEffect(() => () => {
@@ -130,5 +137,5 @@ export function useMeetingVoice({
     voiceRef.current.stop();
   }, []);
 
-  return { speakingSeq, stop };
+  return { speakingSeq, fallbackSeq, stop };
 }

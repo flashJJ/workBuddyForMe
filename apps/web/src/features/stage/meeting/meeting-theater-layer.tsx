@@ -8,19 +8,22 @@ import { useMeetingCommands } from './use-meeting-commands';
 import { useMeetingVoice } from './use-meeting-voice';
 import { MeetingComposer, MeetingControls } from './meeting-controls';
 import { MeetingTranscript } from './meeting-transcript';
+import type { MeetingMouthState } from './mouth/meeting-mouth';
 
 interface Props {
   meetingId: string;
   meeting: MeetingLiveState & { cast: StageController['cast'] };
   controller: StageController;
   voice: StageVoice;
+  sound: boolean;
   visible: boolean;
   onError: (message: string) => void;
+  onSoundChange: (enabled: boolean) => void;
+  onMouthChange: (mouth: MeetingMouthState) => void;
 }
 
-export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, visible, onError }: Props) {
+export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, sound, visible, onError, onSoundChange, onMouthChange }: Props) {
   const [draft, setDraft] = React.useState('');
-  const [sound, setSound] = React.useState(false);
   const [focused, setFocused] = React.useState(false);
   const active = meeting.status === 'active';
   const commands = useMeetingCommands({
@@ -40,6 +43,19 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, vis
     clearSpeech: controller.clearSpeech,
     onError,
   });
+  const mouthMessage = meeting.messages.find((m) => m.seq === meetingVoice.speakingSeq || m.seq === meetingVoice.fallbackSeq);
+  const mouthSlot = mouthMessage ? meeting.cast.find((m) => m.refId === mouthMessage.speakerId)?.slot ?? null : null;
+  const mouth = React.useMemo<MeetingMouthState>(
+    () => ({ slot: mouthSlot, fallback: meetingVoice.fallbackSeq !== null }),
+    [mouthSlot, meetingVoice.fallbackSeq],
+  );
+  const mouthRef = React.useRef('');
+  const mouthKey = `${mouth.slot ?? ''}:${mouth.fallback}`;
+  React.useEffect(() => {
+    if (mouthRef.current === mouthKey) return;
+    mouthRef.current = mouthKey;
+    onMouthChange(mouth);
+  }, [mouthKey, onMouthChange, mouth]);
 
   const shown = !controller.uiHidden && (visible || focused);
 
@@ -56,7 +72,9 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, vis
   const toggleSound = () => {
     if (!sound) voice.unlock();
     else meetingVoice.stop();
-    setSound((value) => !value);
+    // 切换字幕/口型来源时作废旧模型 speaker，避免等待 TTS 期间继续正弦兜底。
+    controller.clearSpeech();
+    onSoundChange(!sound);
   };
 
   return (

@@ -5,6 +5,7 @@ import { StageDialogBox } from '../stage-dialog-box';
 import { StageTheaterOverlay } from '../theater/stage-share-card';
 import { ScriptStageLayer } from '../script';
 import { MeetingTheaterLayer } from '../meeting/meeting-theater-layer';
+import type { MeetingMouthState } from '../meeting/mouth/meeting-mouth';
 import type { StageController } from '../use-stage-controller';
 import type { StageVoice } from '../voice/use-stage-voice';
 import type { MeetingLiveState } from '../meeting/meeting-live-state';
@@ -30,6 +31,9 @@ interface Props {
   setShareOpen: (value: boolean) => void;
   onError: (message: string) => void;
   onScreenshot: () => void;
+  meetingSound: boolean;
+  onMeetingSoundChange: (enabled: boolean) => void;
+  onMeetingMouthChange: (mouth: MeetingMouthState) => void;
 }
 
 /** 舞台对话框与各模式覆盖层；根组件只负责组合。 */
@@ -76,8 +80,11 @@ export function StageOverlays(props: Props) {
           meeting={props.meeting}
           controller={c}
           voice={props.voice}
+          sound={props.meetingSound}
           visible={props.showChrome}
           onError={props.onError}
+          onSoundChange={props.onMeetingSoundChange}
+          onMouthChange={props.onMeetingMouthChange}
         />
       )}
     </>

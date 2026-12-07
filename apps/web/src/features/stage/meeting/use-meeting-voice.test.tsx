@@ -51,6 +51,57 @@ describe('useMeetingVoice', () => {
     expect(voice.speak).toHaveBeenCalledWith('line 2', 'vrm:b', undefined);
   });
 
+  it('A 的语音未播完时 B 不入队抢字幕；A 播完后 B 才接管', async () => {
+    let resolveA!: (value: 'played') => void;
+    const voice = voiceMock();
+    voice.speak
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveA = resolve; }))
+      .mockResolvedValueOnce('played');
+    const showSpeech = vi.fn(() => 42);
+    const clearSpeech = vi.fn();
+    const { rerender } = renderHook(
+      ({ messages }) => useMeetingVoice({
+        meetingId: 'm1', enabled: true, messages, cast: CAST, voice, showSpeech, clearSpeech,
+      }),
+      { initialProps: { messages: [] as MeetingMessageRecord[] } },
+    );
+
+    await act(async () => { rerender({ messages: [message(1, 'a')] }); });
+    expect(showSpeech).toHaveBeenLastCalledWith('left', 'line 1');
+    await act(async () => { rerender({ messages: [message(1, 'a'), message(2, 'b')] }); });
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+    expect(showSpeech).toHaveBeenCalledTimes(1);
+    expect(clearSpeech).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveA('played');
+      await Promise.resolve();
+    });
+    expect(clearSpeech).toHaveBeenCalledWith('left', 42);
+    expect(showSpeech).toHaveBeenLastCalledWith('right', 'line 2');
+    expect(voice.speak).toHaveBeenCalledTimes(2);
+  });
+
+  it('TTS failed 保留 fallbackSeq 供文本正弦兜底，下一条开始时清除', async () => {
+    const voice = voiceMock();
+    voice.speak.mockResolvedValueOnce('failed').mockResolvedValueOnce('played');
+    const showSpeech = vi.fn(() => 42);
+    const clearSpeech = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ messages }) => useMeetingVoice({
+        meetingId: 'm1', enabled: true, messages, cast: CAST, voice, showSpeech, clearSpeech,
+      }),
+      { initialProps: { messages: [] as MeetingMessageRecord[] } },
+    );
+    await act(async () => { rerender({ messages: [message(1, 'a')] }); await Promise.resolve(); });
+    expect(result.current.fallbackSeq).toBe(1);
+    expect(showSpeech).toHaveBeenLastCalledWith('left', 'line 1', expect.any(Number));
+
+    await act(async () => { rerender({ messages: [message(1, 'a'), message(2, 'b')] }); await Promise.resolve(); });
+    expect(result.current.fallbackSeq).toBeNull();
+    expect(voice.speak).toHaveBeenLastCalledWith('line 2', 'vrm:b', undefined);
+  });
+
   it('停止后旧 speak finally 不清掉新一代发言', async () => {
     let resolveFirst!: (value: 'played' | 'canceled') => void;
     const voice = voiceMock();
