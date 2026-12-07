@@ -58,7 +58,7 @@ describe('备份恢复 · emotion 轨（v5.13 selfKey 归属）', () => {
       { db: srcDb, cipher: createWebCipher() },
       { tracks: ['emotion'] },
     );
-    expect(manifest.backupSchemaVersion).toBe(10);
+    expect(manifest.backupSchemaVersion).toBe(11);
     expect(manifest.tracks.emotion?.entryCount).toBe(2);
 
     const pre = await precheckBackup(archive);

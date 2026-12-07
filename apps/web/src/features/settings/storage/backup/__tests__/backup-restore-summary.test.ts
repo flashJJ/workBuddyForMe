@@ -85,6 +85,15 @@ describe('v5.11 备份预检：她的自我展示', () => {
     expect(trackCount(precheck, 'events')).toBe(5);
   });
 
+  it('v11 events 总数包含会议记忆五类条目，旧档缺省为 0', () => {
+    const precheck = makePrecheck({
+      meetingMemorySettings: 1, meetingMemoryBatches: 2, meetingMemoryCandidates: 3,
+      meetingMemorySources: 4, meetingMemoryGrants: 5,
+    });
+    expect(trackCount(precheck, 'events')).toBe(15);
+    expect(trackCount(makePrecheck(), 'events')).toBe(0);
+  });
+
   it('分项计数出现「她的自我」一行；旧归档（无字段）不显示', () => {
     const withSelf = makePrecheck({ selfProfiles: 1, selfMemories: 2 });
     const rows = precheckCountRows(withSelf);

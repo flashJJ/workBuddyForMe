@@ -36,6 +36,11 @@ export function trackCount(precheck: BackupPrecheck, track: BackupTrack): number
         c.memories +
         c.meetingConclusions +
         c.meetingActionItems +
+        (c.meetingMemorySettings ?? 0) +
+        (c.meetingMemoryBatches ?? 0) +
+        (c.meetingMemoryCandidates ?? 0) +
+        (c.meetingMemorySources ?? 0) +
+        (c.meetingMemoryGrants ?? 0) +
         selfCount(precheck)
       );
     default:

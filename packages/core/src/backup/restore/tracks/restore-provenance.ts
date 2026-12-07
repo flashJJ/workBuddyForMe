@@ -17,6 +17,15 @@ import { ApiError } from '@wbfm/shared/errors';
 import type { DatabaseInstance } from '@wbfm/database';
 import { restoreMemories } from './restore-memories';
 import { restoreWorkspace, type WorkspaceBackupPayload } from './restore-workspace';
+import {
+  emptyMeetingMemoryCounts,
+  emptyMeetingMemoryPayloads,
+  readMeetingMemoryPayloads,
+  restoreMeetingMemory,
+  meetingMemoryTotal,
+  type MeetingMemoryCounts,
+  type MeetingMemoryPayloads,
+} from './restore-meeting-memory';
 
 const conclusionSchema = z.object({
   meetingId: z.string().min(1),
@@ -49,6 +58,8 @@ export interface ProvenanceTrackPayloads {
   meetingConclusions: unknown[];
   meetingActionItems: unknown[];
   workspace: WorkspaceBackupPayload;
+  /** v11；直接调用旧测试夹具时可省略，按空数组处理 */
+  meetingMemory?: MeetingMemoryPayloads;
 }
 
 export interface ProvenanceRestoreCounts {
@@ -56,6 +67,8 @@ export interface ProvenanceRestoreCounts {
   meetingConclusions: { imported: number; skipped: number };
   meetingActionItems: { imported: number; skipped: number };
   workspace: { imported: number; skipped: number };
+  /** v11；旧调用方手工构造计数时可省略 */
+  meetingMemory?: MeetingMemoryCounts;
 }
 
 function readArray(buf: Buffer | undefined, filename: string): unknown[] {
@@ -74,6 +87,7 @@ export function readProvenancePayloads(files: ReadonlyMap<string, Buffer>): Prov
     meetingConclusions: readArray(files.get('meetingConclusions.json'), 'meetingConclusions.json'),
     meetingActionItems: readArray(files.get('meetingActionItems.json'), 'meetingActionItems.json'),
     workspace: readWorkspace(files.get('memoryWorkspace.json')),
+    meetingMemory: readMeetingMemoryPayloads(files),
   };
 }
 
@@ -110,6 +124,7 @@ export function restoreProvenance(
     meetingConclusions: { imported: 0, skipped: 0 },
     meetingActionItems: { imported: 0, skipped: 0 },
     workspace: { imported: 0, skipped: 0 },
+    meetingMemory: emptyMeetingMemoryCounts(),
   };
   const meetingExists = db.prepare(`SELECT 1 FROM meetings WHERE id = ?`);
   const insertConclusion = db.prepare(
@@ -192,6 +207,13 @@ export function restoreProvenance(
   counts.workspace.imported = workspace.imported;
   counts.workspace.skipped = workspace.skipped;
 
+  // 5. 会议记忆：须在会议与长期记忆之后；旧调用缺整组负载时为空操作
+  const meetingMemory = restoreMeetingMemory(
+    db,
+    payloads.meetingMemory ?? emptyMeetingMemoryPayloads(),
+  );
+  counts.meetingMemory = meetingMemory;
+
   return counts;
 }
 
@@ -201,6 +223,7 @@ export function provenanceTotal(counts: ProvenanceRestoreCounts): number {
     counts.memories.imported + counts.memories.skipped +
     counts.meetingConclusions.imported + counts.meetingConclusions.skipped +
     counts.meetingActionItems.imported + counts.meetingActionItems.skipped +
-    counts.workspace.imported + counts.workspace.skipped
+    counts.workspace.imported + counts.workspace.skipped +
+    (counts.meetingMemory ? meetingMemoryTotal(counts.meetingMemory) : 0)
   );
 }
