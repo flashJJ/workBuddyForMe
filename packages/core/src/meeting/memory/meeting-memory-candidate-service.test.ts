@@ -10,7 +10,10 @@ import { createMemoryService } from '../../memory/memory-service';
 import { resolveEmbeddingTarget } from '../../ingestion/embedding-target';
 import { createMeetingMemoryCandidateService } from './meeting-memory-candidate-service';
 import { createMeetingMemoryServiceExtension } from './meeting-memory-service-extension';
-import { createMeetingMemoryCandidateRepo } from '@wbfm/database';
+import {
+  createMeetingMemoryCandidateRepo,
+  createMeetingMemorySettingsRepo,
+} from '@wbfm/database';
 
 vi.mock('../../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
 
@@ -87,6 +90,27 @@ describe('会议记忆候选服务', () => {
     expect(complete).toHaveBeenCalledTimes(1);
     await service.generate(meetingId);
     expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborted、空会议和关闭整理均不调用模型或创建批次', async () => {
+    const aborted = createMeetingRepository(db).create({
+      id: 'm-aborted', topic: '打断', memberIds: ['a'], mode: 'manual', modelId: null,
+      createdAt: NOW,
+    });
+    createMeetingRepository(db).finalize(aborted.id, 'aborted');
+    await expect(service.generate(aborted.id)).rejects.toThrow(/结束后/);
+
+    const empty = createMeetingRepository(db).create({
+      id: 'm-empty', topic: '空会', memberIds: ['a'], mode: 'manual', modelId: null,
+      createdAt: NOW,
+    });
+    createMeetingRepository(db).finalize(empty.id, 'finished');
+    await expect(service.generate(empty.id)).rejects.toThrow(/没有可整理的发言/);
+
+    createMeetingMemorySettingsRepo(db).update(meetingId, { captureEnabled: false });
+    await expect(service.generate(meetingId)).rejects.toThrow(/未开启/);
+    expect(complete).not.toHaveBeenCalled();
+    expect(createMeetingMemoryCandidateRepo(db).listBatches()).toHaveLength(0);
   });
 
   it('结论证据必须指向本会议，不能用其他 refId 冒充', async () => {
