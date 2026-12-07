@@ -29,7 +29,7 @@ writeFileSync(
 const isCI = process.env.GITHUB_ACTIONS === 'true';
 const serverCmd = isCI
   ? `pnpm --filter @wbfm/web exec next start -H 127.0.0.1 -p ${PORT}`
-  : `pnpm exec next dev -H 127.0.0.1 -p ${PORT}`;
+  : `pnpm exec next dev -H 127.0.0.1 -p ${PORT} --turbopack`;
 
 export default defineConfig({
   testDir: '../../tests/e2e',
