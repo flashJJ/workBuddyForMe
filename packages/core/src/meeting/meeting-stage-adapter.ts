@@ -41,12 +41,14 @@ export function createMeetingCast(
   const slots = meetingSlotsFor(members.length);
   return members.slice(0, slots.length).map((member, index) => {
     const slot = slots[index]!;
+    const override = avatarOverrides?.[slot]?.trim();
+    const normalizedFallback = fallback?.trim();
     return {
       slot,
       kind: 'assistant' as const,
       refId: member.id,
       displayName: member.name,
-      avatarModelId: avatarOverrides?.[slot] ?? fallback ?? DEFAULT_AVATARS_BY_SLOT[slot],
+      avatarModelId: override || normalizedFallback || DEFAULT_AVATARS_BY_SLOT[slot],
       expression: 'neutral',
       actionLabelKey: 'stage.run.action.listening',
     };
