@@ -105,6 +105,8 @@ export const enStage = {
     soundOff: 'Enable voices',
     stopTurn: 'Stop this turn',
     stopping: 'Stopping…',
+    calibrating: 'Live connection interrupted. Calibrating meeting state; sending is paused until recovery.',
+    loadError: 'Failed to load meeting details. Retrying in the background; sending is paused until recovery.',
     backToRoom: 'Meeting & conclusions',
   },
   panel: {

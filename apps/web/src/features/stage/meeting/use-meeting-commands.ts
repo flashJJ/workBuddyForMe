@@ -39,7 +39,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const idleRevisionRef = React.useRef(idleRevision);
   idleRevisionRef.current = idleRevision;
   const sendingRef = React.useRef(false);
-  const sendSettledRef = React.useRef<Promise<void> | null>(null);
+  const sendSettledRef = React.useRef<Promise<boolean> | null>(null);
   const outboxRef = React.useRef(outbox);
   outboxRef.current = outbox;
   const busyRef = React.useRef(serverBusy);
@@ -72,8 +72,9 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     setOutbox(taken.state);
     const item = taken.turn;
     const revisionAtSend = idleRevision;
-    let settle!: () => void;
-    sendSettledRef.current = new Promise<void>((resolve) => { settle = resolve; });
+    let settle!: (sent: boolean) => void;
+    sendSettledRef.current = new Promise<boolean>((resolve) => { settle = resolve; });
+    let sent = false;
     try {
       const result = await apiPost<{ triggered: boolean; replayed?: boolean }>(API.meetingTurns(meetingId), {
         content: item.content,
@@ -93,6 +94,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
       const next = markTurnSent(outboxRef.current, item.key);
       outboxRef.current = next;
       setOutbox(next);
+      sent = true;
     } catch (error) {
       if (!mountedRef.current) return;
       const status = error instanceof ApiClientError ? error.status : 0;
@@ -123,7 +125,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     } finally {
       sendingRef.current = false;
       sendSettledRef.current = null;
-      settle();
+      settle(sent);
     }
   }, [active, meetingId, idleRevision, calibrationReady]);
 
@@ -209,6 +211,9 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     if (!meetingId || ending) return;
     setEnding(true);
     try {
+      // 等待在途 turns POST 注册完成；失败时保留队列并中止结束，避免“先 finish 后 turn 409”。
+      const pending = sendSettledRef.current;
+      if (pending && !(await pending)) return;
       await apiPost(abort ? API.meetingAbort(meetingId) : API.meetingFinish(meetingId));
       const next = clearQueuedTurns(outboxRef.current);
       outboxRef.current = next;

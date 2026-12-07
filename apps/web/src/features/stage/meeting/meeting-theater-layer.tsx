@@ -112,6 +112,8 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, sou
         speaking={meetingVoice.speakingSeq !== null}
         stopping={commands.stopping}
         ending={commands.ending}
+        calibrationNeeded={!meeting.snapshotReady || meeting.needsCalibration}
+        loadError={meeting.loadError}
         meetingId={meetingId}
         onInsertMention={(name) => setDraft((text) => `${text} @${name} `.trimStart())}
         onMode={(mode) => void commands.setMode(mode)}

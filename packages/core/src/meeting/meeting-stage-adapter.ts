@@ -4,6 +4,7 @@
  * 渲染归属只采信帧里的 speakerId（协议 §4.3），正文自我宣称一律不解析。
  */
 import { speechFallbackTtlMs, type StageCastMember, type StageDirection, type StageSlot } from '@wbfm/shared/schemas';
+import { BUILTIN_VRM_MODELS } from '@wbfm/shared/constants';
 import type { MeetingEvent } from './meeting-types';
 import { meetingSlotsFor } from './meeting-protocol';
 
@@ -19,6 +20,16 @@ const DEFAULT_AVATARS_BY_SLOT: Record<StageSlot, string> = {
   guest1: DEFAULT_MEETING_AVATAR,
   guest2: DEFAULT_MEETING_AVATAR,
 };
+
+const BUILTIN_VRM_IDS = new Set(BUILTIN_VRM_MODELS.map((model) => model.modelId));
+
+/** 只拒绝内置命名空间中的未知 id；自定义 VRM、Live2D 与历史 Haru 标识继续交给渲染层解析。 */
+function validAvatar(value: string | undefined): string | null {
+  const normalized = value?.trim();
+  if (!normalized) return null;
+  if (normalized.startsWith('vrm:builtin:') && !BUILTIN_VRM_IDS.has(normalized)) return null;
+  return normalized;
+}
 
 export interface MeetingCastMemberInput {
   id: string;
@@ -41,14 +52,13 @@ export function createMeetingCast(
   const slots = meetingSlotsFor(members.length);
   return members.slice(0, slots.length).map((member, index) => {
     const slot = slots[index]!;
-    const override = avatarOverrides?.[slot]?.trim();
-    const normalizedFallback = fallback?.trim();
+    const avatar = validAvatar(avatarOverrides?.[slot]) ?? validAvatar(fallback) ?? DEFAULT_AVATARS_BY_SLOT[slot];
     return {
       slot,
       kind: 'assistant' as const,
       refId: member.id,
       displayName: member.name,
-      avatarModelId: override || normalizedFallback || DEFAULT_AVATARS_BY_SLOT[slot],
+      avatarModelId: avatar,
       expression: 'neutral',
       actionLabelKey: 'stage.run.action.listening',
     };

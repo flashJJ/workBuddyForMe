@@ -35,6 +35,31 @@ describe('useMeetingCommands', () => {
     expect(api.post.mock.calls[0]![1].clientRequestId).toBeTruthy();
   });
 
+  it('finish 等待在途 turns POST；POST 失败时不结束会议并保留队列', async () => {
+    let rejectTurn!: (error: Error) => void;
+    api.post.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectTurn = reject; }));
+    const onError = vi.fn();
+    const { result } = renderHook(() =>
+      useMeetingCommands({ meetingId: 'm1', active: true, serverBusy: false, onError }),
+    );
+    act(() => result.current.submit('在途消息'));
+    await waitFor(() => expect(result.current.sending).not.toBeNull());
+
+    let finishing!: Promise<void>;
+    await act(async () => { finishing = result.current.finish(); await Promise.resolve(); });
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post.mock.calls[0]![0]).toContain('/turns');
+
+    await act(async () => {
+      rejectTurn(new Error('network lost'));
+      await finishing;
+    });
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(result.current.queued).toHaveLength(1);
+    expect(api.post).not.toHaveBeenCalledWith(expect.stringContaining('/finish'));
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('校准未完成时保留队列且不发送，恢复校准后按原 requestId 继续', async () => {
     api.post.mockResolvedValue({ triggered: false });
     const { result, rerender } = renderHook(

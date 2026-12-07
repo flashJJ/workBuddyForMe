@@ -215,11 +215,9 @@ export function useMeetingRoom(meetingId: string | null) {
       }
       if (!requestIdRef.current) requestIdRef.current = createMeetingRequestId();
       const clientRequestId = requestIdRef.current;
-      try {
-        await apiPost(API.meetingTurns(meetingId), { content, clientRequestId });
-      } finally {
-        requestIdRef.current = null;
-      }
+      await apiPost(API.meetingTurns(meetingId), { content, clientRequestId });
+      // 只有确认成功才废弃幂等键；网络错误/响应丢失后，用户重试同一内容仍用原键对账。
+      requestIdRef.current = null;
     },
     [meetingId, state.meeting?.mode],
   );
