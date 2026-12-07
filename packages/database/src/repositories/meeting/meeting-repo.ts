@@ -71,6 +71,9 @@ export interface MeetingCreateFields {
   mode: MeetingMode;
   modelId: string | null;
   createdAt?: string;
+  /** v6.20：新会议缺省开启；仅迁移历史行时默认关闭。 */
+  memoryReadEnabled?: boolean;
+  memoryCaptureEnabled?: boolean;
 }
 
 export interface MeetingMessageInsert {
@@ -104,17 +107,30 @@ export function createMeetingRepository(db: DatabaseInstance): MeetingRepository
     create(fields) {
       const id = fields.id ?? newId();
       const ts = fields.createdAt ?? nowIso();
-      db.prepare(
-        `INSERT INTO meetings(id,topic,member_ids,mode,model_id,status,auto_rounds,created_at,finished_at)
-         VALUES (@id,@topic,@memberIds,@mode,@modelId,'active',0,@createdAt,NULL)`,
-      ).run({
-        id,
-        topic: fields.topic,
-        memberIds: JSON.stringify(fields.memberIds),
-        mode: fields.mode,
-        modelId: fields.modelId,
-        createdAt: ts,
+      const tx = db.transaction(() => {
+        db.prepare(
+          `INSERT INTO meetings(id,topic,member_ids,mode,model_id,status,auto_rounds,created_at,finished_at)
+           VALUES (@id,@topic,@memberIds,@mode,@modelId,'active',0,@createdAt,NULL)`,
+        ).run({
+          id,
+          topic: fields.topic,
+          memberIds: JSON.stringify(fields.memberIds),
+          mode: fields.mode,
+          modelId: fields.modelId,
+          createdAt: ts,
+        });
+        db.prepare(
+          `INSERT INTO meeting_memory_settings
+             (meeting_id,read_enabled,capture_enabled,updated_at)
+           VALUES (?,?,?,?)`,
+        ).run(
+          id,
+          fields.memoryReadEnabled === false ? 0 : 1,
+          fields.memoryCaptureEnabled === false ? 0 : 1,
+          ts,
+        );
       });
+      tx();
       return this.findById(id)!;
     },
 

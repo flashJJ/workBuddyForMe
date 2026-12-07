@@ -33,8 +33,8 @@ export const MEMORY_RECALL_REASONS = [
 ] as const;
 export type MemoryRecallReason = (typeof MEMORY_RECALL_REASONS)[number];
 
-/** v2.26：记忆作用域——全局 / 助手级 / 会话级 */
-export const MEMORY_SCOPES = ['global', 'assistant', 'conversation'] as const;
+/** 记忆作用域——全局 / 助手级 / 会话级；v6.20 增加成员授权的会议级 */
+export const MEMORY_SCOPES = ['global', 'assistant', 'conversation', 'meeting'] as const;
 export type MemoryScope = (typeof MEMORY_SCOPES)[number];
 
 /** v2.31：空闲整理结果摘要（写入 meta，设置页只读展示） */
@@ -52,15 +52,32 @@ export interface MemoryNotice {
   content: string;
 }
 
-/** v2.26：写入来源——手工 / 回合后抽取 / 实时硬约束 / 摘要 / 旧数据 */
-export const MEMORY_SOURCES = ['manual', 'extract', 'realtime', 'summary', 'legacy', 'dream'] as const;
+/** 写入来源——手工 / 回合后抽取 / 实时硬约束 / 摘要 / 旧数据 / 会议候选 */
+export const MEMORY_SOURCES = [
+  'manual',
+  'extract',
+  'realtime',
+  'summary',
+  'legacy',
+  'dream',
+  'meeting',
+] as const;
 export type MemorySource = (typeof MEMORY_SOURCES)[number];
 
-/** v5.4：规则证据（消息 / 文档 / 工作区笔记） */
+/** 规则/记忆证据；v6.20 增加会议消息、结论与行动项。 */
 export interface MemoryEvidence {
-  type: 'message' | 'document' | 'note';
+  type:
+    | 'message'
+    | 'document'
+    | 'note'
+    | 'meeting_message'
+    | 'meeting_conclusion'
+    | 'meeting_action_item';
   refId: string;
   excerpt?: string;
+  /** 会议证据必填；普通聊天/文档证据不设置。 */
+  meetingId?: string;
+  seq?: number;
 }
 
 /** v2.26：长期记忆条目（含版本链与生命周期字段） */

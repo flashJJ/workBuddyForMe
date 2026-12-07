@@ -11,10 +11,10 @@ function columns(db: Database.Database, table: string): Set<string> {
 }
 
 describe('v067 迁移：会话 kind', () => {
-  it('全新库：版本 67，conversations.kind 默认 work', () => {
+  it('全新库：目标 67，conversations.kind 默认 work', () => {
     const db = new Database(':memory:');
-    applyMigrations(db);
-    expect(LATEST_SCHEMA_VERSION).toBe(67);
+    applyMigrations(db, 67);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(67);
     expect(getSchemaVersion(db)).toBe(67);
     expect(columns(db, 'conversations').has('kind')).toBe(true);
 
@@ -43,7 +43,7 @@ describe('v067 迁移：会话 kind', () => {
        VALUES ('c1', 'a1', '旧会话', 't', 't')`,
     ).run();
 
-    const result = applyMigrations(db);
+    const result = applyMigrations(db, 67);
     expect(result.applied).toEqual([67]);
     expect(getSchemaVersion(db)).toBe(67);
     const row = db.prepare(`SELECT kind FROM conversations WHERE id = 'c1'`).get() as {
