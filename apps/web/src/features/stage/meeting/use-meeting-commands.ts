@@ -36,6 +36,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleBarrierRef = React.useRef<number | null>(null);
   const sendingRef = React.useRef(false);
+  const sendSettledRef = React.useRef<Promise<void> | null>(null);
   const outboxRef = React.useRef(outbox);
   outboxRef.current = outbox;
   const busyRef = React.useRef(serverBusy);
@@ -63,6 +64,8 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     outboxRef.current = taken.state;
     setOutbox(taken.state);
     const item = taken.turn;
+    let settle!: () => void;
+    sendSettledRef.current = new Promise<void>((resolve) => { settle = resolve; });
     try {
       const result = await apiPost<{ triggered: boolean; replayed?: boolean }>(API.meetingTurns(meetingId), {
         content: item.content,
@@ -109,6 +112,8 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
       }
     } finally {
       sendingRef.current = false;
+      sendSettledRef.current = null;
+      settle();
     }
   }, [active, meetingId, idleRevision]);
 
@@ -180,6 +185,8 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     if (!meetingId || stopping) return;
     setStopping(true);
     try {
+      // POST /turns 可能仍在读取请求体；先等它注册/失败，避免 stop 先到而漏掉新 turn。
+      await sendSettledRef.current;
       await apiPost(API.meetingStopTurn(meetingId));
     } catch (error) {
       onErrorRef.current?.(error instanceof Error ? error.message : '停止失败');

@@ -145,6 +145,8 @@ export async function runMeetingTurn(
           });
         },
       });
+      // 某些 provider/测试传输会忽略 abort 并晚到成功响应；停止后不得再落库或继续下一位。
+      if (signal.aborted) throw new Error('aborted');
       raw = result.content;
     } catch (error) {
       if (signal.aborted) throw error;

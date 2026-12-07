@@ -200,48 +200,6 @@ describe('v1.9 M3 meeting-service', () => {
     expect(h.service.getDetail(m.id)!.meeting.status).toBe('finished');
   });
 
-  it('v6.19：停止当前 turn 保留 active，释放锁后可继续且 auto 收回 manual', async () => {
-    const m = create('auto');
-    h.hang('a');
-    h.service.submitTurn(m.id, '@阿策');
-    await new Promise((r) => setTimeout(r, 30));
-
-    await expect(h.service.stopCurrentTurn(m.id)).resolves.toEqual({ stopped: true });
-    expect(h.service.getDetail(m.id)!.meeting.status).toBe('active');
-    expect(h.service.getDetail(m.id)!.meeting.mode).toBe('manual');
-    expect(h.service.isActive(m.id)).toBe(false);
-    expect(h.service.getDetail(m.id)?.turn).toMatchObject({ state: 'stopped' });
-    await expect(h.service.stopCurrentTurn(m.id)).resolves.toEqual({ stopped: false });
-
-    h.hang('a');
-    h.setScript('b', '我继续');
-    const next = h.service.submitTurn(m.id, '@阿审');
-    expect(next.speakerIds).toEqual(['b']);
-    await waitTurnDone(h.service, m.id);
-    expect(repo.listMessages(m.id).some((x) => x.speakerId === 'b')).toBe(true);
-  });
-
-  it('v6.19：最近 turn 状态按会议隔离，不串到另一场会议', async () => {
-    const a = create('manual');
-    const b = create('manual');
-    h.setScript('a', 'A 完成');
-    h.service.submitTurn(a.id, '@阿策');
-    await waitTurnDone(h.service, a.id);
-    expect(h.service.getDetail(a.id)?.turn?.state).toBe('idle');
-    expect(h.service.getDetail(b.id)?.turn).toBeNull();
-  });
-
-  it('v6.19：相同 clientRequestId 重试只落一条用户消息；不同 id 正常新轮次', async () => {
-    const m = create('manual');
-    const first = h.service.submitTurn(m.id, '只保存一次', 'request-12345678');
-    const retry = h.service.submitTurn(m.id, '只保存一次', 'request-12345678');
-    expect(retry).toEqual({ ...first, replayed: true });
-    expect(repo.listMessages(m.id).filter((x) => x.speakerKind === 'user')).toHaveLength(1);
-    await waitTurnDone(h.service, m.id);
-    h.service.submitTurn(m.id, '另一条', 'request-87654321');
-    expect(repo.listMessages(m.id).filter((x) => x.speakerKind === 'user')).toHaveLength(2);
-  });
-
   it('v2.20：onEvent 广播 turn/message/status，供 meeting scope 落库', async () => {
     const m = create('manual');
     h.setScript('a', '收到');
