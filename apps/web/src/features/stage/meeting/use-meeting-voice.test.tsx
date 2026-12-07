@@ -129,6 +129,87 @@ describe('useMeetingVoice', () => {
     expect(clearSpeech).not.toHaveBeenCalledWith('left', 42);
   });
 
+  it('同角色连续两句串行播放，各自使用独立 speechId 清理', async () => {
+    const voice = voiceMock();
+    let resolveFirst!: (value: 'played') => void;
+    voice.speak
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockResolvedValueOnce('played');
+    const showSpeech = vi.fn()
+      .mockReturnValueOnce(101)
+      .mockReturnValueOnce(102);
+    const clearSpeech = vi.fn();
+    const { rerender } = renderHook(
+      ({ messages }) => useMeetingVoice({
+        meetingId: 'm1', enabled: true, messages, cast: CAST, voice, showSpeech, clearSpeech,
+      }),
+      { initialProps: { messages: [] as MeetingMessageRecord[] } },
+    );
+
+    await act(async () => { rerender({ messages: [message(1, 'a'), message(2, 'a')] }); });
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+    expect(showSpeech).toHaveBeenNthCalledWith(1, 'left', 'line 1');
+    expect(clearSpeech).not.toHaveBeenCalledWith('left', 101);
+    await act(async () => {
+      resolveFirst('played');
+      await Promise.resolve();
+    });
+    expect(clearSpeech).toHaveBeenCalledWith('left', 101);
+    expect(voice.speak).toHaveBeenCalledTimes(2);
+    expect(voice.speak).toHaveBeenNthCalledWith(2, 'line 2', 'vrm:a', undefined);
+    expect(showSpeech).toHaveBeenNthCalledWith(2, 'left', 'line 2');
+    await act(async () => { await Promise.resolve(); });
+    expect(clearSpeech).toHaveBeenLastCalledWith('left', 102);
+  });
+
+  it('canceled 不触发失败提示，仍按该代际清理当前字幕', async () => {
+    const voice = voiceMock();
+    voice.speak.mockResolvedValueOnce('canceled');
+    const showSpeech = vi.fn(() => 77);
+    const clearSpeech = vi.fn();
+    const onError = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ enabled, messages }) => useMeetingVoice({
+        meetingId: 'm1', enabled, messages, cast: CAST, voice, showSpeech, clearSpeech, onError,
+      }),
+      { initialProps: { enabled: true, messages: [] as MeetingMessageRecord[] } },
+    );
+    await act(async () => {
+      rerender({ enabled: true, messages: [message(1)] });
+      await Promise.resolve();
+    });
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.fallbackSeq).toBeNull();
+    expect(clearSpeech).toHaveBeenCalledWith('left', 77);
+  });
+
+  it('关闭声音或会议进入终态（enabled=false）立即停止并丢弃待播队列', async () => {
+    let resolveFirst!: (value: 'played') => void;
+    const voice = voiceMock();
+    voice.speak.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    const { result, rerender } = renderHook(
+      ({ enabled, messages }) => useMeetingVoice({
+        meetingId: 'm1', enabled, messages, cast: CAST, voice,
+        showSpeech: vi.fn(() => 1), clearSpeech: vi.fn(),
+      }),
+      { initialProps: { enabled: true, messages: [] as MeetingMessageRecord[] } },
+    );
+    await act(async () => {
+      rerender({ enabled: true, messages: [message(1), message(2)] });
+      await Promise.resolve();
+    });
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+    voice.stop.mockClear(); // 挂载/meetingId 初始化也会停止一次
+    rerender({ enabled: false, messages: [message(1), message(2)] });
+    expect(voice.stop).toHaveBeenCalledTimes(1);
+    expect(result.current.speakingSeq).toBeNull();
+
+    resolveFirst('played');
+    await act(async () => { await Promise.resolve(); });
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+    expect(result.current.fallbackSeq).toBeNull();
+  });
+
   it('旧 speak 未决时 stop，新 final 仍能立即接管并保持发言状态', async () => {
     let resolveFirst!: (value: 'played' | 'canceled') => void;
     let resolveSecond!: (value: 'played' | 'canceled') => void;
