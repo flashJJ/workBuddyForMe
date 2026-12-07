@@ -170,6 +170,16 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
          SELECT ?, assistant_id, created_at FROM meeting_memory_grants WHERE memory_id = ?`,
       ).run(result.next.id, previous.id);
     }
+    if (previous.source === 'meeting' || fields.source === 'meeting') {
+      // 新版本承接全部旧来源；sourceEventId 不变，唯一键防止重复复制。
+      db.prepare(
+        `INSERT OR IGNORE INTO meeting_memory_sources
+           (id,memory_id,meeting_id,source_event_key,source_event_id,event_type,evidence_json,created_at)
+         SELECT ? || ':' || id, ?, meeting_id, source_event_key, source_event_id,
+                event_type, evidence_json, created_at
+           FROM meeting_memory_sources WHERE memory_id = ?`,
+      ).run(result.next.id, result.next.id, previous.id);
+    }
     return { memory: result.next, action: 'supersede', replacedPrevious: result.previous };
   }
 
