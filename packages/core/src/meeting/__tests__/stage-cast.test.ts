@@ -17,6 +17,26 @@ describe('会议舞台默认形象（v3.1）', () => {
     expect(createMeetingCast([{ id: 'a', name: 'A' }], undefined, 'haru')[0]!.avatarModelId).toBe('haru');
   });
 
+  it('缺失成员不占槽位，超过四席的输入被截断且未知覆盖不影响合法席', () => {
+    const members = [
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'B' },
+      { id: 'c', name: 'C' },
+      { id: 'd', name: 'D' },
+      { id: 'e', name: 'E' },
+    ];
+    const cast = createMeetingCast(members, { guest1: 'vrm:unused' }, '');
+    expect(cast).toHaveLength(4);
+    expect(cast.map((m) => m.refId)).toEqual(['a', 'b', 'c', 'd']);
+    // 空 fallback 与未登记的 guest1 覆盖均不是有效渲染标识，应回落槽位默认。
+    expect(cast.map((m) => m.avatarModelId)).toEqual([
+      'vrm:builtin:rankaluli',
+      'vrm:builtin:xuetuan',
+      'vrm:builtin:feibi',
+      'vrm:builtin:xuetuan',
+    ]);
+  });
+
   it('逐席形象覆盖只影响指定 slot，其他角色保持默认', () => {
     const cast = createMeetingCast(
       [

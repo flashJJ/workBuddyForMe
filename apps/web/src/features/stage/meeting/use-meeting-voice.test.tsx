@@ -162,6 +162,40 @@ describe('useMeetingVoice', () => {
     expect(clearSpeech).toHaveBeenLastCalledWith('left', 102);
   });
 
+  it('播放中 cast 更新不停止/重播当前句，下一句使用新映射', async () => {
+    const voice = voiceMock();
+    let resolveFirst!: (value: 'played') => void;
+    voice.speak.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    const showSpeech = vi.fn(() => 1);
+    const { rerender } = renderHook(
+      ({ messages, cast }) => useMeetingVoice({
+        meetingId: 'm1', enabled: true, messages, cast, voice, showSpeech, clearSpeech: vi.fn(),
+      }),
+      { initialProps: { messages: [] as MeetingMessageRecord[], cast: CAST } },
+    );
+    await act(async () => {
+      rerender({ messages: [message(1)], cast: CAST });
+      await Promise.resolve();
+    });
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+    voice.stop.mockClear();
+
+    const updatedCast = CAST.map((m) => m.refId === 'a' ? { ...m, slot: 'center' as const } : m);
+    rerender({ messages: [message(1)], cast: updatedCast });
+    expect(voice.stop).not.toHaveBeenCalled();
+    expect(voice.speak).toHaveBeenCalledTimes(1);
+    expect(showSpeech).toHaveBeenLastCalledWith('left', 'line 1');
+
+    await act(async () => {
+      resolveFirst('played');
+      await Promise.resolve();
+      rerender({ messages: [message(1), message(2)], cast: updatedCast });
+      await Promise.resolve();
+    });
+    expect(voice.speak).toHaveBeenCalledTimes(2);
+    expect(showSpeech).toHaveBeenLastCalledWith('center', 'line 2');
+  });
+
   it('canceled 不触发失败提示，仍按该代际清理当前字幕', async () => {
     const voice = voiceMock();
     voice.speak.mockResolvedValueOnce('canceled');
