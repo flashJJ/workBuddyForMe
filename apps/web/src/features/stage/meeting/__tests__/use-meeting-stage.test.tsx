@@ -156,6 +156,12 @@ describe('useMeetingStage 详情校准', () => {
 
     rerender({ overrides: { left: 'vrm:custom:new-look' } });
     await waitFor(() => expect(result.current.cast[0]?.avatarModelId).toBe('vrm:custom:new-look'));
+    expect(applyDirection).toHaveBeenCalledTimes(2);
+
+    // 父级每次渲染创建新 controller 对象，但签名不变时不得重复下发 cast/清发言。
+    rerender({ overrides: { left: 'vrm:custom:new-look' } });
+    await act(async () => { await Promise.resolve(); });
+    expect(applyDirection).toHaveBeenCalledTimes(2);
     expect(result.current.idleRevision).toBe(revision);
     expect(result.current.messages).toBe(messages);
     expect(result.current.status).toBe('active');

@@ -39,6 +39,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const idleRevisionRef = React.useRef(idleRevision);
   idleRevisionRef.current = idleRevision;
   const sendingRef = React.useRef(false);
+  const endingRef = React.useRef(false);
   const sendSettledRef = React.useRef<Promise<boolean> | null>(null);
   const outboxRef = React.useRef(outbox);
   outboxRef.current = outbox;
@@ -58,7 +59,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   }, []);
 
   const sendNext = React.useCallback(async () => {
-    if (!meetingId || !active || !calibrationReady || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
+    if (!meetingId || !active || endingRef.current || !calibrationReady || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
     const barrier = idleBarrierRef.current;
     if (barrier !== null) {
       if (idleRevision <= barrier) return;
@@ -158,9 +159,9 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
 
   const waitingForTurn = idleBarrier !== null && idleRevision <= idleBarrier;
   React.useEffect(() => {
-    if (!active || !calibrationReady || serverBusy || waitReason || waitingForTurn || outbox.sending || outbox.queued.length === 0) return;
+    if (!active || ending || !calibrationReady || serverBusy || waitReason || waitingForTurn || outbox.sending || outbox.queued.length === 0) return;
     void sendNext();
-  }, [active, calibrationReady, serverBusy, waitReason, waitingForTurn, outbox.sending, outbox.queued.length, sendNext]);
+  }, [active, ending, calibrationReady, serverBusy, waitReason, waitingForTurn, outbox.sending, outbox.queued.length, sendNext]);
 
   const submit = React.useCallback((content: string) => {
     if (!active) return;
@@ -209,6 +210,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
 
   const finish = React.useCallback(async (abort = false) => {
     if (!meetingId || ending) return;
+    endingRef.current = true;
     setEnding(true);
     try {
       // 等待在途 turns POST 注册完成；失败时保留队列并中止结束，避免“先 finish 后 turn 409”。
@@ -221,6 +223,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     } catch (error) {
       onErrorRef.current?.(error instanceof Error ? error.message : '结束会议失败');
     } finally {
+      endingRef.current = false;
       if (mountedRef.current) setEnding(false);
     }
   }, [ending, meetingId]);

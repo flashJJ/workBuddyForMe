@@ -50,7 +50,7 @@ export function useMeetingRoom(meetingId: string | null) {
     snapshotReady: false,
     turn: null,
   });
-  const requestIdRef = React.useRef<string | null>(null);
+  const pendingRequestRef = React.useRef<{ id: string; content: string } | null>(null);
 
   const upsertMessage = React.useCallback((message: MeetingMessageRecord) => {
     setState((s) => ({ ...s, messages: mergeMeetingMessages(s.messages, [message]) }));
@@ -60,7 +60,7 @@ export function useMeetingRoom(meetingId: string | null) {
     if (!meetingId) return;
     let stopped = false;
     const signal = new AbortController();
-    requestIdRef.current = null;
+    pendingRequestRef.current = null;
     setState({ meeting: null, members: [], messages: [], speaking: null, loading: true, snapshotReady: false, turn: null });
     const publishGraph = (type: string, payload: unknown) =>
       runGraphLiveBus.publish({
@@ -213,11 +213,15 @@ export function useMeetingRoom(meetingId: string | null) {
       if (state.meeting?.mode !== mode) {
         await apiSend('PATCH', API.meetingMode(meetingId), { mode }).catch(() => {});
       }
-      if (!requestIdRef.current) requestIdRef.current = createMeetingRequestId();
-      const clientRequestId = requestIdRef.current;
-      await apiPost(API.meetingTurns(meetingId), { content, clientRequestId });
-      // 只有确认成功才废弃幂等键；网络错误/响应丢失后，用户重试同一内容仍用原键对账。
-      requestIdRef.current = null;
+      const normalizedContent = content.trim();
+      let pending = pendingRequestRef.current;
+      if (!pending || pending.content !== normalizedContent) {
+        pending = { id: createMeetingRequestId(), content: normalizedContent };
+        pendingRequestRef.current = pending;
+      }
+      await apiPost(API.meetingTurns(meetingId), { content: normalizedContent, clientRequestId: pending.id });
+      // 只有确认成功才废弃幂等键；失败后同文重试复用，改稿必须使用新键。
+      pendingRequestRef.current = null;
     },
     [meetingId, state.meeting?.mode],
   );
