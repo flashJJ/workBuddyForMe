@@ -15,6 +15,8 @@ const voiceRuntimeStub = fileURLToPath(
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // 本地多个 dev server 并行时必须隔离构建目录，避免路由清单互相覆盖。
+  ...(process.env.WBFM_NEXT_DIST_DIR ? { distDir: process.env.WBFM_NEXT_DIST_DIR } : {}),
   output: 'standalone',
   outputFileTracingRoot: repoRoot,
   reactStrictMode: true,

@@ -97,7 +97,7 @@ describe('useMeetingStage 详情校准', () => {
     const abortedStream = new ReadableStream<Uint8Array>({
       start(controller) { controller.error(new Error('network lost')); },
     });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(abortedStream, { status: 200 })));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(abortedStream, { status: 200 }));
     api.get
       .mockResolvedValueOnce(detail)
       .mockRejectedValueOnce(new Error('offline'))
@@ -114,7 +114,7 @@ describe('useMeetingStage 详情校准', () => {
     await waitFor(() => expect(result.current.needsCalibration).toBe(false));
     expect(result.current.turnBusy).toBe(false);
     expect(result.current.idleRevision).toBe(8);
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('首次详情加载失败仍进入 aborted，避免永久显示连接中', async () => {

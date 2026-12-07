@@ -72,6 +72,7 @@ export default defineConfig({
         // v4.11 P1：场景化 mock 与回环抓取放行仅限 E2E 服务进程
         WBFM_MOCK_SCENARIO: scenarioPath,
         WBFM_FETCH_ALLOW_PRIVATE: '1',
+        ...(isCI ? {} : { WBFM_NEXT_DIST_DIR: '.next-e2e' }),
       },
     },
   ],

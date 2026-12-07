@@ -23,18 +23,20 @@ function response(ok: boolean): Response {
   return { ok, arrayBuffer: vi.fn(async () => new ArrayBuffer(8)) } as unknown as Response;
 }
 
+let fetchMock: ReturnType<typeof vi.fn>;
+
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn());
+  fetchMock = vi.fn();
+  vi.spyOn(globalThis, 'fetch').mockImplementation(fetchMock);
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
 describe('useStageVoice failure release', () => {
   it('网络 reject、TTS 非 2xx 与空 WAV 都返回 failed，不向调用方抛出', async () => {
-    const fetchMock = vi.mocked(fetch);
     fetchMock.mockRejectedValueOnce(new Error('network down'));
     const { result } = renderHook(() => useStageVoice());
 
@@ -50,7 +52,7 @@ describe('useStageVoice failure release', () => {
   });
 
   it('播放队列 waitDrained reject 也收敛为 failed，停止后新一句可继续', async () => {
-    const fetchMock = vi.mocked(fetch).mockResolvedValue(response(true));
+    fetchMock.mockResolvedValue(response(true));
     playback.waitDrained.mockRejectedValueOnce(new Error('audio blocked'));
     const { result } = renderHook(() => useStageVoice());
 
@@ -63,7 +65,6 @@ describe('useStageVoice failure release', () => {
   });
 
   it('停止会 abort 在途请求并 cancel 唯一播放队列，旧请求返回 canceled', async () => {
-    const fetchMock = vi.mocked(fetch);
     let rejectFetch!: (error: unknown) => void;
     fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectFetch = reject; }));
     const { result } = renderHook(() => useStageVoice());

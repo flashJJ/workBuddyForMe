@@ -56,7 +56,7 @@ describe('会场页详情校准与幂等提交', () => {
         emit = (chunk) => controller.enqueue(chunk);
       },
     });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(stream, { status: 200 })));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(stream, { status: 200 }));
     api.get
       .mockResolvedValueOnce(detail())
       .mockResolvedValueOnce(detail({ turnActive: true, turn: { ...detail().turn!, state: 'running', revision: 3 } }))
@@ -85,12 +85,12 @@ describe('会场页详情校准与幂等提交', () => {
     expect(result.current.state.meeting?.status).toBe('finished');
     await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
     expect(api.get).toHaveBeenCalledTimes(callsAfterFinish);
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('sendTurn 携带 clientRequestId，成功后的下一次主动发送使用新键', async () => {
     api.get.mockResolvedValue(detail());
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
     api.post.mockResolvedValue({ ok: true });
     api.send.mockResolvedValue({ ok: true });
     let resolvePost!: (value: unknown) => void;
@@ -111,6 +111,6 @@ describe('会场页详情校准与幂等提交', () => {
     expect(secondId).toBeTruthy();
     expect(secondId).not.toBe(firstId);
     expect(api.post).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 });
