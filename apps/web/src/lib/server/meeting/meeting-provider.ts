@@ -42,7 +42,9 @@ export function createMeetingDeps(
     isMemoryEnabled: (id) => getAssistant(id)?.memoryEnabled === true,
     onMeetingFinished: (meetingId) => {
       // 只自动整理候选，不直接写正式记忆；错误由候选批次状态与手动重试承接。
-      void getMeetings?.().generateMemoryCandidates(meetingId).catch(() => undefined);
+      void getMeetings?.().generateMemoryCandidates(meetingId).catch(() => {
+        // 自动整理是 best-effort：失败批次/手动重试由候选服务与页面承接，不影响会议收尾。
+      });
     },
     resolveTarget: (modelId) => resolveChatTargetForModelId(deps, modelId),
     createSpeaker: (target) => createMeetingSpeaker(target),
