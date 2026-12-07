@@ -10,6 +10,7 @@ import type { DiscoveredModel } from '@wbfm/shared/types';
 import { sleep } from './http/backoff';
 import { mockAgentProtocol } from './mock-agent-protocol';
 import { mockMeetingConclusion } from './mock-meeting-conclusion';
+import { mockMeetingMemoryCandidates } from './mock-meeting-memory';
 import { mockMeetingProtocol } from './mock-meeting-protocol';
 import { createScenarioRuntime, type MockScenarioFile } from './mock-scenario';
 import { runEvalToolProbe, runFaultProbe, runReplayProbe, runTaskMemoryProbe } from './mock/eval-probes';
@@ -149,6 +150,16 @@ export function createMockProvider(options: { scenario?: MockScenarioFile } = {}
       if (conclusionReply) {
         yield {
           delta: conclusionReply.content,
+          usage: { promptTokens: 40, completionTokens: 24, totalTokens: 64 },
+        };
+        return;
+      }
+
+      // v6.20：会后候选整理（须在会议发言协议前按独立 system 标记分流）
+      const memoryReply = mockMeetingMemoryCandidates(params.messages);
+      if (memoryReply) {
+        yield {
+          delta: memoryReply.content,
           usage: { promptTokens: 40, completionTokens: 24, totalTokens: 64 },
         };
         return;
