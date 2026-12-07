@@ -188,7 +188,7 @@ const petChatWindow: WbfmPetChatWindowBridge = {
     ipcRenderer.invoke(PET_CHAT_OPEN_CHANNEL, promptKey) as Promise<boolean>,
   close: () => ipcRenderer.invoke(PET_CHAT_CLOSE_CHANNEL) as Promise<void>,
   minimize: () => ipcRenderer.send(PET_CHAT_MINIMIZE_CHANNEL),
-  focusMain: () => ipcRenderer.send(PET_CHAT_FOCUS_MAIN_CHANNEL),
+  focusMain: (path?: string) => ipcRenderer.send(PET_CHAT_FOCUS_MAIN_CHANNEL, path),
   getState: () => ipcRenderer.invoke(PET_CHAT_GET_STATE_CHANNEL) as Promise<PetChatWindowState>,
   setPinned: (pinned) =>
     ipcRenderer.invoke(PET_CHAT_SET_PINNED_CHANNEL, { pinned }) as Promise<PetChatWindowState>,

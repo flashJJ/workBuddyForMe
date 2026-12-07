@@ -14,8 +14,16 @@ export const PET_CHAT_OPEN_CHANNEL = 'pet-chat:open';
 export const PET_CHAT_CLOSE_CHANNEL = 'pet-chat:close';
 /** 最小化私聊窗（仅私聊窗自身） */
 export const PET_CHAT_MINIMIZE_CHANNEL = 'pet-chat:minimize';
-/** 聚焦主窗，不关闭私聊窗（仅私聊窗自身） */
+/** 聚焦主窗，不关闭私聊窗（仅私聊窗自身）；可选站内路径交给主窗路由 */
 export const PET_CHAT_FOCUS_MAIN_CHANNEL = 'pet-chat:focus-main';
+
+/** 只允许本站绝对路径，阻止 //host、\\host 或外部 URL 经深链打开。 */
+export function sanitizeAppPath(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) {
+    return undefined;
+  }
+  return raw;
+}
 
 /** v6.5：读取窗口状态（仅私聊窗自身） */
 export const PET_CHAT_GET_STATE_CHANNEL = 'pet-chat:get-state';
@@ -41,10 +49,11 @@ export interface WbfmPetChatWindowBridge {
   /** 关闭私聊窗（不退出应用、不关闭桌宠） */
   close(): Promise<void>;
   minimize(): void;
-  /** 回到工作台：聚焦主窗，私聊窗保留 */
-  focusMain(): void;
+  /** 回到工作台：聚焦主窗，私聊窗保留；传入站内路径时由主窗导航 */
+  focusMain(path?: string): void;
   /** v6.5：窗口状态快照（旧桌面端可能缺失） */
-  getState?(): Promise<PetChatWindowState>;
+  /** 仅当前私聊窗返回状态；主窗/桌宠窗调用返回 null */
+  getState?(): Promise<PetChatWindowState | null>;
   /** v6.5：置顶开关；返回写入后的状态 */
   setPinned?(pinned: boolean): Promise<PetChatWindowState>;
   /** v6.5：窗口级静音；返回写入后的状态 */
