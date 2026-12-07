@@ -13,6 +13,7 @@ import { createMeetingMemoryServiceExtension } from './meeting-memory-service-ex
 import {
   createMeetingMemoryCandidateRepo,
   createMeetingMemorySettingsRepo,
+  createMeetingMemorySourceRepo,
 } from '@wbfm/database';
 
 vi.mock('../../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
@@ -244,6 +245,30 @@ describe('会议记忆候选服务', () => {
       meetingAvailable: false, missingEvidenceCount: 1,
     });
     expect(extension.getMemoryGrants(memoryId)).toHaveLength(1);
+  });
+
+  it('会议候选并入既有私有记忆后仍显示会议来源与原聊天来源', async () => {
+    const existing = await createMemoryService({ db, cipher: createWebCipher() }).rememberOne({
+      kind: 'fact', content: '会议决定周五发布', importance: 0.5,
+      scope: 'assistant', assistantId: 'a', source: 'extract',
+      sourceConversationId: 'chat-1', sourceMessageId: 'chat-msg-1',
+      subjectKey: 'decision:release',
+    });
+    const candidate = await generate();
+    const privateCandidate = service.editCandidate(meetingId, candidate.id, {
+      recipientIds: ['a'], editVersion: candidate.editVersion,
+    })!;
+    db.prepare(`UPDATE meeting_memory_candidates SET subject_key = ? WHERE id = ?`)
+      .run('decision:release', candidate.id);
+    await service.confirm(meetingId, {
+      requestId: 'request-merge',
+      candidates: [{ candidateId: candidate.id, editVersion: privateCandidate.editVersion }],
+    });
+    const merged = createMemoryService({ db, cipher: createWebCipher() }).get(existing.id)!;
+    expect(merged.source).toBe('meeting');
+    expect(merged.sourceConversationId).toBe('chat-1');
+    expect(createMeetingMemorySourceRepo(db).listByMemory(existing.id)).toHaveLength(1);
+    expect(createMeetingMemorySourceRepo(db).listGrants(existing.id)).toEqual([]);
   });
 
   it('丢弃后不会因重复生成复活，显式重新整理也保留 discarded', async () => {

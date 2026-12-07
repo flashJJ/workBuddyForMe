@@ -38,6 +38,8 @@ export interface MemoryUpdateFields {
   content?: string;
   importance?: number;
   status?: MemoryStatus;
+  /** 会议来源并入既有私有记忆时保留来源标记。 */
+  source?: MemorySource;
   pinned?: boolean;
   confidence?: number;
   subjectKey?: string | null;
