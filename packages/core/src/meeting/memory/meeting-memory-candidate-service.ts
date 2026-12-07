@@ -90,7 +90,9 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
         const message = messages.get(item.refId);
         return Boolean(message && (!item.seq || message.seq === item.seq));
       }
-      if (item.type === 'meeting_conclusion') return Boolean(conclusions.getConclusion(meetingId));
+      if (item.type === 'meeting_conclusion') {
+        return Boolean(conclusion && item.refId === meetingId);
+      }
       if (item.type === 'meeting_action_item') return actionIds.has(item.refId);
       return false;
     });

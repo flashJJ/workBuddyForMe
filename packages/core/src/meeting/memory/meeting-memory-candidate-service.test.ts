@@ -1,5 +1,10 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { createDatabase, createMeetingRepository, type DatabaseInstance } from '@wbfm/database';
+import {
+  createDatabase,
+  createMeetingConclusionRepository,
+  createMeetingRepository,
+  type DatabaseInstance,
+} from '@wbfm/database';
 import { createWebCipher } from '../../secrets/cipher';
 import { createMemoryService } from '../../memory/memory-service';
 import { resolveEmbeddingTarget } from '../../ingestion/embedding-target';
@@ -82,6 +87,27 @@ describe('会议记忆候选服务', () => {
     expect(complete).toHaveBeenCalledTimes(1);
     await service.generate(meetingId);
     expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it('结论证据必须指向本会议，不能用其他 refId 冒充', async () => {
+    complete.mockResolvedValueOnce(JSON.stringify([{
+      sourceEventKey: 'summary:1', eventType: 'summary', kind: 'event',
+      content: '会议摘要', importance: 0.7, confidence: 0.9,
+      evidence: [{ type: 'meeting_conclusion', meetingId: meetingId, refId: 'wrong' }],
+    }]));
+    createMeetingConclusionRepository(db).saveGeneratedConclusion({
+      meetingId, summary: '有效结论', decisions: [], openQuestions: [], modelId: null,
+    }, []);
+    const view = await service.generate(meetingId);
+    expect(view.candidates).toHaveLength(0);
+
+    complete.mockResolvedValueOnce(JSON.stringify([{
+      sourceEventKey: 'summary:2', eventType: 'summary', kind: 'event',
+      content: '会议摘要', importance: 0.7, confidence: 0.9,
+      evidence: [{ type: 'meeting_conclusion', meetingId, refId: meetingId }],
+    }]));
+    await service.generate(meetingId, { force: true });
+    expect(service.view(meetingId).candidates).toHaveLength(1);
   });
 
   it('编辑版本冲突和关闭记忆的成员不能提交', async () => {

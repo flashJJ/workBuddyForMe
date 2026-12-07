@@ -25,10 +25,10 @@ export function buildMeetingCandidateSystemPrompt(): string {
     '规则：',
     '1. 只依据提供的会议转录、结论和行动项；不得补充未出现的事实、承诺、关系或偏好。',
     '2. 寒暄、重复、未决猜测和短暂讨论不要生成候选；没有值得保留的内容返回 []。',
-    '3. summary 对应会议摘要；decision 对应明确决策；commitment 对应承诺/行动项；relationship 只对应与用户共同经历；preference 只对应稳定偏好。',
+    '3. summary 对应会议摘要；decision 对应明确决策；commitment 对应承诺/行动项；relationship 只对应与用户或参会成员真实发生的共同经历，不得推断私人关系；preference 只对应稳定偏好。',
     '4. kind 映射：summary/decision/commitment→event 或 fact，relationship→relationship，preference→preference；不得输出 rule/constraint。',
     '5. 每条最多 500 字；sourceEventKey 在同一会议内稳定且唯一，例如 decision:1、commitment:action-2。',
-    '6. evidence 必须引用本会议真实消息 id/seq；若依据结论或行动项，可使用 meeting_conclusion/meeting_action_item 与对应 refId。不得伪造来源。',
+    '6. evidence 必须引用本会议真实消息 id/seq；若依据结论，使用 {"type":"meeting_conclusion","refId":"本会议id"}；若依据行动项，使用 meeting_action_item 与真实行动项 id。不得伪造来源。',
   ].join('\n');
 }
 
