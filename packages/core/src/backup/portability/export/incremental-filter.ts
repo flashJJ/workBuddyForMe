@@ -128,6 +128,21 @@ export function filterEventsFiles(
     manifest[key] = kept.length;
   }
 
+  const meetingMemoryMappings: Array<[string, Exclude<keyof EventsManifest, 'files'>, string]> = [
+    ['meetingMemorySettings.json', 'meetingMemorySettingCount', 'updatedAt'],
+    ['meetingMemoryBatches.json', 'meetingMemoryBatchCount', 'createdAt'],
+    ['meetingMemoryCandidates.json', 'meetingMemoryCandidateCount', 'createdAt'],
+    ['meetingMemorySources.json', 'meetingMemorySourceCount', 'createdAt'],
+    ['meetingMemoryGrants.json', 'meetingMemoryGrantCount', 'createdAt'],
+  ];
+  for (const [name, key, timestamp] of meetingMemoryMappings) {
+    const rows = parseArray<Record<string, unknown>>(files[name]);
+    if (!rows) continue;
+    const kept = rows.filter((row) => isAfter(row[timestamp], since));
+    files[name] = JSON.stringify(kept, null, 2);
+    manifest[key] = kept.length;
+  }
+
   filterWorkspaceFile(files, manifest, since);
   filterSelfFile(files, manifest, since);
 }
@@ -226,6 +241,11 @@ export function eventsTotal(manifest: EventsManifest): number {
     (manifest.memoryCount ?? 0) +
     (manifest.meetingConclusionCount ?? 0) +
     (manifest.meetingActionItemCount ?? 0) +
+    (manifest.meetingMemorySettingCount ?? 0) +
+    (manifest.meetingMemoryBatchCount ?? 0) +
+    (manifest.meetingMemoryCandidateCount ?? 0) +
+    (manifest.meetingMemorySourceCount ?? 0) +
+    (manifest.meetingMemoryGrantCount ?? 0) +
     (manifest.workspaceFileCount ?? 0) +
     (manifest.selfProfileCount ?? 0) +
     (manifest.selfMemoryCount ?? 0) +

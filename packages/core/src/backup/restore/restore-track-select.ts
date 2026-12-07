@@ -13,8 +13,17 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
   if (files.has('skills.json') && (manifest.tracks.skills?.entryCount ?? 0) > 0) tracks.push('skills');
   if (files.has('tasks.json') && (manifest.tracks.tasks?.entryCount ?? 0) > 0) tracks.push('tasks');
   if (files.has('emotion.json') && (manifest.tracks.emotion?.entryCount ?? 0) > 0) tracks.push('emotion');
+  const meetingMemoryFiles = [
+    'meetingMemorySettings.json',
+    'meetingMemoryBatches.json',
+    'meetingMemoryCandidates.json',
+    'meetingMemorySources.json',
+    'meetingMemoryGrants.json',
+  ];
+  const hasEventsPayload =
+    files.has('events.json') || meetingMemoryFiles.some((name) => files.has(name));
   if (
-    files.has('events.json') &&
+    hasEventsPayload &&
     ((manifest.tracks.events?.scheduleCount ?? 0) > 0 ||
       (manifest.tracks.events?.usageCount ?? 0) > 0 ||
       (manifest.tracks.events?.assistantCount ?? 0) > 0 ||
@@ -32,7 +41,13 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
       // v5.3：只有工作区页面的归档也要恢复 events 轨
       (manifest.tracks.events?.workspaceFileCount ?? 0) > 0 ||
       (manifest.tracks.events?.meetingConclusionCount ?? 0) > 0 ||
-      (manifest.tracks.events?.meetingActionItemCount ?? 0) > 0)
+      (manifest.tracks.events?.meetingActionItemCount ?? 0) > 0 ||
+      // v6.20：只有会议记忆设置/候选/来源/授权的归档也入选 events
+      (manifest.tracks.events?.meetingMemorySettingCount ?? 0) > 0 ||
+      (manifest.tracks.events?.meetingMemoryBatchCount ?? 0) > 0 ||
+      (manifest.tracks.events?.meetingMemoryCandidateCount ?? 0) > 0 ||
+      (manifest.tracks.events?.meetingMemorySourceCount ?? 0) > 0 ||
+      (manifest.tracks.events?.meetingMemoryGrantCount ?? 0) > 0)
   ) {
     tracks.push('events');
   }

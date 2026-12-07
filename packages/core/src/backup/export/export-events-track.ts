@@ -26,6 +26,7 @@ import type { BackupManifest } from '@wbfm/shared/backup';
 import { computeNextRunMs } from '../../scheduler/next-run';
 import { serializeWorkspaceTrack } from './export-workspace';
 import { serializeSelfTrack } from './export-self-track';
+import { serializeMeetingMemoryTrack } from './export-meeting-memory';
 
 export type EventsTrackManifest = NonNullable<BackupManifest['tracks']['events']>;
 
@@ -121,6 +122,8 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const workspace = serializeWorkspaceTrack(db);
   // v5.11：她的自我（档案/记忆/心愿/反思/策略/纪念日）；审计流水不入档
   const self = serializeSelfTrack(db);
+  // v6.20：会议记忆设置/批次/候选（含接收者）/来源/正式授权
+  const meetingMemory = serializeMeetingMemoryTrack(db);
 
   const files: Record<string, string> = {
     'events.json': JSON.stringify(
@@ -140,6 +143,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     'meetingConclusions.json': JSON.stringify(meetingConclusions, null, 2),
     'meetingActionItems.json': JSON.stringify(meetingActionItems, null, 2),
     'self.json': self.json,
+    ...meetingMemory.files,
   };
 
   const manifest: EventsTrackManifest = {
@@ -158,6 +162,11 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     memoryCount: memories.length,
     meetingConclusionCount: meetingConclusions.length,
     meetingActionItemCount: meetingActionItems.length,
+    meetingMemorySettingCount: meetingMemory.counts.settings,
+    meetingMemoryBatchCount: meetingMemory.counts.batches,
+    meetingMemoryCandidateCount: meetingMemory.counts.candidates,
+    meetingMemorySourceCount: meetingMemory.counts.sources,
+    meetingMemoryGrantCount: meetingMemory.counts.grants,
     workspaceFileCount: workspace.fileCount,
     workspaceRevisionCount: workspace.revisionCount,
     workspaceBytes: workspace.bytes,
@@ -184,6 +193,11 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     memories.length +
     meetingConclusions.length +
     meetingActionItems.length +
+    meetingMemory.counts.settings +
+    meetingMemory.counts.batches +
+    meetingMemory.counts.candidates +
+    meetingMemory.counts.sources +
+    meetingMemory.counts.grants +
     workspace.fileCount +
     self.counts.profiles +
     self.counts.memories +

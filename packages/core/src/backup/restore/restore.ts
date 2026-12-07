@@ -42,6 +42,7 @@ import {
   restoreAttachmentRefs,
 } from '../portability/restore-attachment-refs';
 import { determineTracks } from './restore-track-select';
+import { eventsTotal } from '../portability/export/incremental-filter';
 import { extractArchiveFull } from './restore-archive';
 import { ensureSeedData } from '../../services/base/seed';
 
@@ -196,9 +197,12 @@ export async function restoreBackup(
       onProgress?.({ track: 'emotion', processed: imported + skipped, total: manifest.tracks.emotion?.entryCount ?? emotionPayload.length });
     }
 
-    if (tracksToRestore.includes('events') && files.has('events.json')) {
+    if (tracksToRestore.includes('events')) {
       // 顺序：自定义助手 → 提醒 → 流水 → 触发器（后三类外键依赖助手；全部 INSERT OR IGNORE）
-      const eventsPayload = readEventsTrackPayload(files.get('events.json')!);
+      // v11：仅有会议记忆加法文件的精简归档也可恢复，events.json 缺省为空负载。
+      const eventsPayload = files.has('events.json')
+        ? readEventsTrackPayload(files.get('events.json')!)
+        : {};
       const counts = restoreEventsTrack(deps.db, eventsPayload);
       // 用户可见计数：提醒 + 自定义触发器（助手/流水为附属数据，不单列）
       result.imported.events = counts.schedules.imported + counts.triggers.imported;
@@ -227,7 +231,7 @@ export async function restoreBackup(
         result.imported.self = selfTrackImported(selfCounts);
         result.skipped.self = selfTrackTotal(selfCounts) - selfTrackImported(selfCounts);
       }
-      const eventsTotal =
+      const processedEventsTotal =
         counts.assistants.imported + counts.assistants.skipped +
         counts.schedules.imported + counts.schedules.skipped +
         counts.usage.imported + counts.usage.skipped +
@@ -241,28 +245,8 @@ export async function restoreBackup(
         (selfCounts ? selfTrackTotal(selfCounts) : 0);
       onProgress?.({
         track: 'events',
-        processed: eventsTotal,
-        total:
-          (manifest.tracks.events?.assistantCount ?? 0) +
-          (manifest.tracks.events?.scheduleCount ?? 0) +
-          (manifest.tracks.events?.usageCount ?? 0) +
-          (manifest.tracks.events?.triggerCount ?? 0) +
-          (manifest.tracks.events?.cardCount ?? 0) +
-          (manifest.tracks.events?.stageSceneCount ?? 0) +
-          (manifest.tracks.events?.meetingCount ?? 0) +
-          (manifest.tracks.events?.meetingMessageCount ?? 0) +
-          (manifest.tracks.events?.relationshipMilestoneCount ?? 0) +
-          (manifest.tracks.events?.modInstallCount ?? 0) +
-          (manifest.tracks.events?.vrmAvatarCount ?? 0) +
-          (manifest.tracks.events?.memoryCount ?? 0) +
-          (manifest.tracks.events?.meetingConclusionCount ?? 0) +
-          (manifest.tracks.events?.meetingActionItemCount ?? 0) +
-          (manifest.tracks.events?.selfProfileCount ?? 0) +
-          (manifest.tracks.events?.selfMemoryCount ?? 0) +
-          (manifest.tracks.events?.selfDesireCount ?? 0) +
-          (manifest.tracks.events?.selfReflectionCount ?? 0) +
-          (manifest.tracks.events?.selfStrategyCount ?? 0) +
-          (manifest.tracks.events?.selfDateCount ?? 0),
+        processed: processedEventsTotal,
+        total: manifest.tracks.events ? eventsTotal(manifest.tracks.events) : 0,
       });
     }
 

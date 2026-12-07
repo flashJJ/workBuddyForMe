@@ -152,6 +152,21 @@ describe('v2.6 备份恢复（events 轨：记忆 + 会议结论 + 行动项）'
     expect(createMemoryRepository(dstDb).list()).toHaveLength(0);
   });
 
+  it('v10 及更早缺会议记忆负载时不创建设置行，历史会议继续 fail-closed', () => {
+    createMeetingRepository(dstDb).create({
+      id: 'legacy-meeting', topic: '历史会议', memberIds: [], mode: 'manual', modelId: null,
+    });
+    dstDb.prepare(`DELETE FROM meeting_memory_settings WHERE meeting_id = 'legacy-meeting'`).run();
+    restoreProvenance(dstDb, {
+      memories: [], meetingConclusions: [], meetingActionItems: [],
+      workspace: { nodes: [], revisions: [], links: [], reviews: [], events: [] },
+    });
+    const settings = dstDb
+      .prepare(`SELECT COUNT(*) AS n FROM meeting_memory_settings`)
+      .get() as { n: number };
+    expect(settings.n).toBe(0);
+  });
+
   it('v5.4 旧档缺验证三列默认 unverified；新档保留确认与证据', () => {
     const empty = {
       meetingConclusions: [],

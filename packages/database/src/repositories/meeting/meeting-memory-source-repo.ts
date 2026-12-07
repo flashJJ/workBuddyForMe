@@ -14,14 +14,22 @@ interface SourceRow {
   created_at: string;
 }
 
-function mapSource(row: SourceRow): MeetingMemorySourceRef & { memoryId: string } {
+export type MeetingMemorySourceRecord = MeetingMemorySourceRef & {
+  id: string;
+  memoryId: string;
+  createdAt: string;
+};
+
+function mapSource(row: SourceRow): MeetingMemorySourceRecord {
   return {
+    id: row.id,
     memoryId: row.memory_id,
     meetingId: row.meeting_id,
     sourceEventKey: row.source_event_key,
     sourceEventId: row.source_event_id,
     eventType: row.event_type,
     evidence: parseEvidence(row.evidence_json),
+    createdAt: row.created_at,
   };
 }
 
@@ -64,7 +72,7 @@ export function createMeetingMemorySourceRepo(db: DatabaseInstance) {
       return rows.map(mapSource);
     },
 
-    listAll(): Array<MeetingMemorySourceRef & { memoryId: string }> {
+    listAll(): MeetingMemorySourceRecord[] {
       const rows = db
         .prepare(`SELECT * FROM meeting_memory_sources ORDER BY created_at ASC, id ASC`)
         .all() as SourceRow[];

@@ -31,6 +31,12 @@ export const eventsTrackManifestSchema = z.object({
   workspaceFileCount: z.number().int().min(0).optional(),
   workspaceRevisionCount: z.number().int().min(0).optional(),
   workspaceBytes: z.number().int().min(0).optional(),
+  /** v6.20：会议记忆设置/批次/候选（含接收者）/来源/正式授权；v10 及更早缺省 0 */
+  meetingMemorySettingCount: z.number().int().min(0).optional(),
+  meetingMemoryBatchCount: z.number().int().min(0).optional(),
+  meetingMemoryCandidateCount: z.number().int().min(0).optional(),
+  meetingMemorySourceCount: z.number().int().min(0).optional(),
+  meetingMemoryGrantCount: z.number().int().min(0).optional(),
   /** v5.11：她的自我（self.json；v5.10 及更早归档缺省 0） */
   selfProfileCount: z.number().int().min(0).optional(),
   selfMemoryCount: z.number().int().min(0).optional(),
