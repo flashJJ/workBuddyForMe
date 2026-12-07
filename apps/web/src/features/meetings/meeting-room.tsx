@@ -41,7 +41,9 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
   const transcriptRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => {});
+    void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => {
+      // 助手名单仅用于记忆开关提示与接收者编辑；加载失败时退回成员名，不阻断会议。
+    });
   }, []);
 
   const { meeting, members, messages, speaking, loading, snapshotReady } = state;

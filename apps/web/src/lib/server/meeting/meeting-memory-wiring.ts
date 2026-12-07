@@ -15,8 +15,9 @@ export function createMeetingServices(
   assistants: AssistantsService,
 ): MeetingServices {
   const memories = createMemoryService(deps);
-  let meetings: MeetingService;
-  const meetingDeps = createMeetingDeps(deps, assistants, memories, () => meetings);
-  meetings = createMeetingService(meetingDeps);
+  const holder: { current?: MeetingService } = {};
+  const meetingDeps = createMeetingDeps(deps, assistants, memories, () => holder.current!);
+  const meetings = createMeetingService(meetingDeps);
+  holder.current = meetings;
   return { memories, meetings };
 }
