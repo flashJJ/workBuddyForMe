@@ -88,11 +88,12 @@ describe('v2.26 混合召回打分', () => {
 });
 
 describe('v4.21 召回预算', () => {
-  it('场景预设：chat/task 3×600，intent-forget 5×750', () => {
+  it('场景预设：chat/task 3×600，intent-forget 5×750，meeting 8×1600', () => {
     expect(MEMORY_RECALL_SCENE_PRESETS).toEqual({
       chat: { maxItems: 3, maxTokens: 600 },
       task: { maxItems: 3, maxTokens: 600 },
       'intent-forget': { maxItems: 5, maxTokens: 750 },
+      meeting: { maxItems: 8, maxTokens: 1600 },
     });
     expect(resolveRecallBudget()).toEqual({ maxItems: 3, maxTokens: 600 });
   });
