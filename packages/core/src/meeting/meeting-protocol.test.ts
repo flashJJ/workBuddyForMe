@@ -27,6 +27,16 @@ describe('v1.9 M3 会议防串角纯函数', () => {
     expect(parseMentionNames('大家怎么看')).toEqual([]);
   });
 
+  it('@ 解析保留助手中的点号、连字符与下划线，兼容句末英文句号', () => {
+    const names = parseMentionNames('@v4.9-bigwindow-acceptance 请说，@v4.9-acceptance. 补充');
+    expect(names).toEqual(['v4.9-bigwindow-acceptance', 'v4.9-acceptance.']);
+    const projected = [
+      { id: 'big', name: 'v4.9-bigwindow-acceptance' },
+      { id: 'small', name: 'v4.9-acceptance' },
+    ];
+    expect(mapMentionsToIds(names, projected)).toEqual(['big', 'small']);
+  });
+
   it('转录标注：用户/助手前缀分离，窗口近 20 条截断', () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({
       speakerKind: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
