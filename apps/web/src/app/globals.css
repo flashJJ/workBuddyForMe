@@ -941,3 +941,41 @@ button,
 [role='button'] {
   -webkit-user-drag: none;
 }
+
+/* B-142：窄屏会议底部区域压缩；宽屏与其他舞台模式不生效 */
+@media (max-width: 640px) {
+  .meeting-theater {
+    max-height: 44vh;
+    gap: 0.3rem;
+    padding: 0.45rem;
+  }
+  .meeting-theater .meeting-transcript {
+    max-height: 3.2rem;
+    padding: 0.35rem;
+    line-height: 1.35;
+  }
+  .meeting-theater .meeting-controls {
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    overflow: visible;
+    padding: 0.35rem;
+  }
+  .meeting-theater .meeting-controls > * {
+    flex: 0 0 auto;
+  }
+  .meeting-theater [data-testid='meeting-stage-input'] {
+    min-width: 0;
+  }
+  [data-testid='stage-root'][data-mode='meeting'] [data-testid='stage-dialog'] {
+    display: none;
+  }
+  [data-testid='stage-root'][data-mode='meeting'] [data-testid='stage-toolbar'] {
+    width: auto;
+    max-width: calc(100vw - 110px);
+    padding: 0.4rem;
+  }
+  [data-testid='stage-root'][data-mode='meeting'] [data-testid='stage-toolbar'] .stage-power-section,
+  [data-testid='stage-root'][data-mode='meeting'] [data-testid='stage-toolbar'] [data-testid='stage-advanced'] {
+    display: none;
+  }
+}

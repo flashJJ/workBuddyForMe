@@ -17,6 +17,7 @@ import { computeActorLayout, meetingPosition, stageFacingYaw } from './stage-lay
 import { useStageController, type StageMode } from './use-stage-controller';
 import { StageStatusBadges } from './panels/stage-status-badges';
 import { useExitStage } from './panels/use-exit-stage';
+import { useNarrowStage } from './panels/use-narrow-stage';
 import { useStageKeyboard } from './panels/use-stage-keyboard';
 import { resolveActiveLine } from './panels/stage-dialog-state';
 import { scriptLayoutPlacement, useStageScript, useStageScriptSource } from './script';
@@ -57,6 +58,7 @@ export function StageRoot() {
   const { episode, options: episodeOptions, select: setTheaterEpisodeId } = useTheaterEpisode(episodeId, locale);
   const [shareOpen, setShareOpen] = React.useState(false);
   const [meetingSound, setMeetingSound] = React.useState(false);
+  const narrow = useNarrowStage();
   const { say, stop, voice } = useStageSpeech({
     mode,
     cast: c.cast,
@@ -109,7 +111,7 @@ export function StageRoot() {
     const slot = member.slot;
     const positionOverride =
       mode === 'meeting'
-        ? meetingPosition(castIndex, Math.max(c.cast.length, 2))
+        ? meetingPosition(castIndex, Math.max(c.cast.length, 2), narrow)
         : mode === 'script'
           ? scriptLayoutPlacement(script.positions[slot], c.payload.slots[slot]?.scale)
           : null;
@@ -136,7 +138,7 @@ export function StageRoot() {
       ref={rootRef}
       className="relative h-screen w-screen overflow-hidden bg-black"
       data-testid="stage-root"
-      data-mode={mode}
+      data-mode={mode} data-narrow={narrow}
       data-power={c.powerMode}
       data-run-status={c.runStatus ?? undefined}
       onWheel={onRootWheel}
@@ -177,6 +179,7 @@ export function StageRoot() {
             speaking={mouthBySlot.get(slot)?.speaking ?? false}
             showNameplate={c.payload.showNameplates}
             compactNameplate={mode === 'meeting'}
+            narrowNameplate={narrow && mode === 'meeting'}
             getLevel={mouthBySlot.get(slot)?.getLevel ?? (() => 0)}
             motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : mode === 'script' ? (script.motionCues[slot] ?? null) : null} motionCueKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[slot] : undefined}
             propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined} sceneCue={mode === 'script' ? (script.sceneCues[slot] ?? null) : null}
@@ -287,7 +290,7 @@ export function StageRoot() {
 
       {/* 快捷键提示（与控制栏同隐显；截图不含） */}
       <div
-        className="pointer-events-none absolute left-1/2 top-2 z-40 -translate-x-1/2 rounded bg-black/40 px-2 py-0.5 text-[11px] text-white/70 transition-opacity duration-300"
+        className={`pointer-events-none absolute left-1/2 top-2 z-40 -translate-x-1/2 rounded bg-black/40 px-2 py-0.5 text-[11px] text-white/70 transition-opacity duration-300 ${narrow ? 'hidden' : ''}`}
         style={{ opacity: showChrome ? 1 : 0 }}
       >
         {t('stage.ui.hideHint')}

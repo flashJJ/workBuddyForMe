@@ -28,7 +28,7 @@ interface ControlsProps {
 export function MeetingControls(props: ControlsProps) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/60 p-2 backdrop-blur-md">
+    <div className="meeting-controls flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/60 p-2 backdrop-blur-md">
       <select
         aria-label={t('meeting.room.members')}
         className="h-7 rounded bg-black/60 px-1 text-[11px] text-white"

@@ -19,7 +19,7 @@ export function MeetingTranscript({ messages, delta, queued, cast, onRemove }: P
   const memberName = (id: string | null) =>
     id ? cast.find((member) => member.refId === id)?.displayName ?? id : t('meeting.room.you');
   return (
-    <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg bg-black/35 p-2 text-[11px] text-white/85">
+    <div className="meeting-transcript max-h-28 space-y-1 overflow-y-auto rounded-lg bg-black/35 p-2 text-[11px] text-white/85">
       {messages.slice(-4).map((message) => (
         <div key={message.id} data-meeting-seq={message.seq}>
           <span className="mr-1 text-white/45">{memberName(message.speakerId)}:</span>
