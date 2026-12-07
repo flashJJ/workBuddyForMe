@@ -72,9 +72,12 @@ export function formatVerifiedRulesBlock(memories: Memory[]): string | null {
 export function buildRelationshipMemoryBlock(memories: Memory[]): string | null {
   const shared = memories.filter((m) => m.kind === 'relationship');
   if (shared.length === 0) return null;
+  const hasMeeting = shared.some((m) => m.source === 'meeting');
   return [
     '【你和用户的共同经历】',
-    '以下是你和用户一起经历过、只属于你们两人的事：',
+    hasMeeting
+      ? '以下包括你与用户的私下经历，以及你和其他成员在会议中共同经历、你已获授权回忆的事；不要把会议经历说成只属于你和用户两人的秘密，也不要转述其他成员的私有经历：'
+      : '以下是你和用户一起经历过、只属于你们两人的事：',
     shared.map((m) => `- ${m.content}`).join('\n'),
     '搭话时只有在某条经历与当下自然相关时，才轻轻带一句；不确定相关性就完全不提；',
     '不要逐条罗列，不要说“根据记忆/记录”，也不要生硬煽情。',

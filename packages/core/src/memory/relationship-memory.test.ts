@@ -57,6 +57,13 @@ describe('v2.0 M2 关系记忆软引用块', () => {
     expect(block).toContain('不要逐条罗列');
     expect(block).toContain('不要说“根据记忆/记录”');
   });
+  it('会议来源存在时区分私下经历与多人共同经历，避免冒充两人秘密', () => {
+    const block = buildRelationshipMemoryBlock([
+      makeMemory({ kind: 'relationship', content: '会议共同经历', source: 'meeting' }),
+    ])!;
+    expect(block).toContain('不要把会议经历说成只属于你和用户两人的秘密');
+    expect(block).not.toContain('只属于你们两人的事');
+  });
 });
 
 describe('v2.0 M2 常规记忆块的 relationship 标签', () => {
