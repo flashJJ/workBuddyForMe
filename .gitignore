@@ -9,6 +9,7 @@ node_modules/
 dist/
 out/
 .next/
+.next-e2e/
 *.tsbuildinfo
 
 # electron
