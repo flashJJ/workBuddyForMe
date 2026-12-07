@@ -1,20 +1,14 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  createDatabase,
-  createMeetingConclusionRepository,
-  createMeetingRepository,
-  type DatabaseInstance,
+  createDatabase, createMeetingConclusionRepository, createMeetingRepository,
+  createMeetingMemoryCandidateRepo, createMeetingMemorySettingsRepo,
+  createMeetingMemorySourceRepo, type DatabaseInstance,
 } from '@wbfm/database';
 import { createWebCipher } from '../../secrets/cipher';
 import { createMemoryService } from '../../memory/memory-service';
 import { resolveEmbeddingTarget } from '../../ingestion/embedding-target';
 import { createMeetingMemoryCandidateService } from './meeting-memory-candidate-service';
 import { createMeetingMemoryServiceExtension } from './meeting-memory-service-extension';
-import {
-  createMeetingMemoryCandidateRepo,
-  createMeetingMemorySettingsRepo,
-  createMeetingMemorySourceRepo,
-} from '@wbfm/database';
 
 vi.mock('../../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
 
@@ -47,16 +41,12 @@ describe('会议记忆候选服务', () => {
     meetings.finalize('m1', 'finished');
     meetingId = meeting.id;
     complete = vi.fn(async () => JSON.stringify([
-      {
-        sourceEventKey: 'decision:release', eventType: 'decision', kind: 'fact',
+      { sourceEventKey: 'decision:release', eventType: 'decision', kind: 'fact',
         content: '会议决定周五发布', importance: 0.9, confidence: 0.9,
-        evidence: [{ type: 'meeting_message', meetingId: 'm1', refId: 'a1', seq: 2 }],
-      },
-      {
-        sourceEventKey: 'bad:ghost', eventType: 'decision', kind: 'fact',
+        evidence: [{ type: 'meeting_message', meetingId: 'm1', refId: 'a1', seq: 2 }] },
+      { sourceEventKey: 'bad:ghost', eventType: 'decision', kind: 'fact',
         content: '伪造来源', importance: 0.9, confidence: 0.99,
-        evidence: [{ type: 'meeting_message', meetingId: 'm1', refId: 'ghost', seq: 99 }],
-      },
+        evidence: [{ type: 'meeting_message', meetingId: 'm1', refId: 'ghost', seq: 99 }] },
     ]));
     const memory = createMemoryService({ db, cipher: createWebCipher() });
     service = createMeetingMemoryCandidateService({
@@ -78,6 +68,22 @@ describe('会议记忆候选服务', () => {
   async function generate() {
     const view = await service.generate(meetingId);
     return view.candidates.find((candidate) => candidate.sourceEventKey === 'decision:release')!;
+  }
+
+  function extension() {
+    return createMeetingMemoryServiceExtension({
+      db, memory: createMemoryService({ db, cipher: createWebCipher() }),
+    } as never, (id) => {
+      const found = createMeetingRepository(db).findById(id);
+      if (!found) throw new Error('not found');
+      return found;
+    });
+  }
+
+  async function confirm(candidateId: string, editVersion = 1, requestId = 'request-0001') {
+    return service.confirm(meetingId, {
+      requestId, candidates: [{ candidateId, editVersion }],
+    });
   }
 
   it('只接受本会议真实证据，默认勾选高置信候选并保留接收者', async () => {
@@ -199,52 +205,40 @@ describe('会议记忆候选服务', () => {
   });
 
   it('设置边界由服务端校验：会后读取不可改，批次创建后整理开关锁定', async () => {
-    const extension = createMeetingMemoryServiceExtension({ db } as never, (id) => {
-      const found = createMeetingRepository(db).findById(id);
-      if (!found) throw new Error('not found');
-      return found;
-    });
+    const memoryExtension = extension();
     await generate();
-    expect(() => extension.updateMemorySettings(meetingId, { readEnabled: false }))
+    expect(() => memoryExtension.updateMemorySettings(meetingId, { readEnabled: false }))
       .toThrow(/结束后不能修改/);
-    expect(() => extension.updateMemorySettings(meetingId, { captureEnabled: false }))
+    expect(() => memoryExtension.updateMemorySettings(meetingId, { captureEnabled: false }))
       .toThrow(/整理开关不能再修改/);
-    expect(extension.updateMemorySettings(meetingId, { readEnabled: true, captureEnabled: true }))
+    expect(memoryExtension.updateMemorySettings(meetingId, { readEnabled: true, captureEnabled: true }))
       .toMatchObject({ readEnabled: true, captureEnabled: true });
 
     const active = createMeetingRepository(db).create({
       id: 'm3', topic: '进行中', memberIds: ['a'], mode: 'manual', modelId: null,
       createdAt: NOW,
     });
-    expect(extension.updateMemorySettings(active.id, { readEnabled: false }).readEnabled).toBe(false);
+    expect(memoryExtension.updateMemorySettings(active.id, { readEnabled: false }).readEnabled).toBe(false);
   });
 
   it('授权更新只能撤回既有接收者，不能借 PUT 新增成员或清空', async () => {
     const candidate = await generate();
-    await service.confirm(meetingId, {
-      requestId: 'request-grant', candidates: [{ candidateId: candidate.id, editVersion: 1 }],
-    });
-    const memoryId = candidate.confirmedMemoryId
-      ?? createMeetingMemoryCandidateRepo(db).getCandidate(candidate.id)!.confirmedMemoryId!;
-    const extension = createMeetingMemoryServiceExtension({
-      db, memory: createMemoryService({ db, cipher: createWebCipher() }),
-    } as never, (id) => {
-      const found = createMeetingRepository(db).findById(id);
-      if (!found) throw new Error('not found');
-      return found;
-    });
-    expect(() => extension.updateMemoryGrants(memoryId, ['a', 'b', 'c'])).toThrow(/不能新增/);
-    expect(() => extension.updateMemoryGrants(memoryId, [])).toThrow(/不能新增|至少/);
-    extension.updateMemoryGrants(memoryId, ['a']);
-    expect(extension.getMemoryGrants(memoryId).map((grant) => grant.assistantId)).toEqual(['a']);
-    expect(extension.getMemorySources(memoryId)[0]).toMatchObject({
+    await confirm(candidate.id, 1, 'request-grant');
+    const memoryId = createMeetingMemoryCandidateRepo(db).getCandidate(candidate.id)!
+      .confirmedMemoryId!;
+    const memoryExtension = extension();
+    expect(() => memoryExtension.updateMemoryGrants(memoryId, ['a', 'b', 'c'])).toThrow(/不能新增/);
+    expect(() => memoryExtension.updateMemoryGrants(memoryId, [])).toThrow(/不能新增|至少/);
+    memoryExtension.updateMemoryGrants(memoryId, ['a']);
+    expect(memoryExtension.getMemoryGrants(memoryId).map((grant) => grant.assistantId)).toEqual(['a']);
+    expect(memoryExtension.getMemorySources(memoryId)[0]).toMatchObject({
       meetingAvailable: true, missingEvidenceCount: 0,
     });
     db.prepare('DELETE FROM meetings WHERE id = ?').run(meetingId);
-    expect(extension.getMemorySources(memoryId)[0]).toMatchObject({
+    expect(memoryExtension.getMemorySources(memoryId)[0]).toMatchObject({
       meetingAvailable: false, missingEvidenceCount: 1,
     });
-    expect(extension.getMemoryGrants(memoryId)).toHaveLength(1);
+    expect(memoryExtension.getMemoryGrants(memoryId)).toHaveLength(1);
   });
 
   it('会议候选并入既有私有记忆后仍显示会议来源与原聊天来源', async () => {
@@ -260,15 +254,36 @@ describe('会议记忆候选服务', () => {
     })!;
     db.prepare(`UPDATE meeting_memory_candidates SET subject_key = ? WHERE id = ?`)
       .run('decision:release', candidate.id);
-    await service.confirm(meetingId, {
-      requestId: 'request-merge',
-      candidates: [{ candidateId: candidate.id, editVersion: privateCandidate.editVersion }],
-    });
+    await confirm(candidate.id, privateCandidate.editVersion, 'request-merge');
     const merged = createMemoryService({ db, cipher: createWebCipher() }).get(existing.id)!;
     expect(merged.source).toBe('meeting');
     expect(merged.sourceConversationId).toBe('chat-1');
     expect(createMeetingMemorySourceRepo(db).listByMemory(existing.id)).toHaveLength(1);
     expect(createMeetingMemorySourceRepo(db).listGrants(existing.id)).toEqual([]);
+  });
+
+  it('同界取代把旧来源和授权复制到新版本，旧版本仍保留审计', async () => {
+    const memory = createMemoryService({ db, cipher: createWebCipher() });
+    const first = await memory.rememberOne({
+      kind: 'fact', content: '发布日期是周五', importance: 0.8,
+      scope: 'meeting', recipientIds: ['a', 'b'], source: 'meeting',
+      subjectKey: 'release:date',
+    });
+    createMeetingMemorySourceRepo(db).addSource({
+      id: 'source-old', memoryId: first.id, meetingId,
+      sourceEventKey: 'decision:old', sourceEventId: 'm1:decision:old',
+      eventType: 'decision', evidence: [], createdAt: NOW,
+    });
+    const second = await memory.rememberOne({
+      kind: 'fact', content: '发布日期改到下周一', importance: 0.8,
+      scope: 'meeting', recipientIds: ['a', 'b'], source: 'meeting',
+      subjectKey: 'release:date',
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(createMeetingMemorySourceRepo(db).listByMemory(second.id)).toHaveLength(1);
+    expect(createMeetingMemorySourceRepo(db).listGrants(second.id).map((g) => g.assistantId))
+      .toEqual(['a', 'b']);
+    expect(createMeetingMemorySourceRepo(db).listByMemory(first.id)).toHaveLength(1);
   });
 
   it('丢弃后不会因重复生成复活，显式重新整理也保留 discarded', async () => {
