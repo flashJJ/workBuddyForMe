@@ -53,6 +53,8 @@ export function useMeetingStage(
   avatarOverrides?: Partial<Record<'left' | 'center' | 'right' | 'farRight', string>>,
   voiceEnabled = false,
 ): MeetingLiveState & { memberCount: number; cast: StageController['cast'] } {
+  const applyDirectionRef = React.useRef(controller.applyDirection);
+  applyDirectionRef.current = controller.applyDirection;
   const overridesRef = React.useRef(avatarOverrides);
   overridesRef.current = avatarOverrides;
   const voiceEnabledRef = React.useRef(voiceEnabled);
@@ -63,6 +65,7 @@ export function useMeetingStage(
   const [cast, setCast] = React.useState<StageController['cast']>([]);
   const adapterRef = React.useRef<MeetingAdapterState | null>(null);
   const ignoreDeltaRef = React.useRef(false);
+  const appliedCastSignatureRef = React.useRef('');
 
   React.useEffect(() => {
     if (!meetingId) return;
@@ -70,6 +73,7 @@ export function useMeetingStage(
     const signal = new AbortController();
     adapterRef.current = null;
     ignoreDeltaRef.current = false;
+    appliedCastSignatureRef.current = '';
     setMembers([]);
     setCast([]);
     dispatch({ type: 'reset' });
@@ -200,14 +204,18 @@ export function useMeetingStage(
 
   const presentMembers = React.useMemo(() => members.filter((m) => !m.missing), [members]);
   const overrideKey = JSON.stringify(avatarOverrides ?? {});
+  const castSignature = JSON.stringify(presentMembers.map((m) => [m.id, m.name, overrideKey]));
   React.useEffect(() => {
     if (!meetingId || presentMembers.length === 0) return;
+    if (appliedCastSignatureRef.current === castSignature) return;
+    appliedCastSignatureRef.current = castSignature;
     const nextCast = createMeetingCast(presentMembers, avatarOverrides);
-    setCast((current) => JSON.stringify(current) === JSON.stringify(nextCast) ? current : nextCast);
-    controller.applyDirection({ t: 'cast', members: nextCast });
-    // 只更新形象/席位映射；adapter 与语音/字幕代际不随覆盖变化重建。
+    setCast(nextCast);
+    applyDirectionRef.current({ t: 'cast', members: nextCast });
+    // 只在成员/覆盖签名变化时下发，避免 controller 每次渲染的新对象造成 cast 循环。
+    // adapter 与语音/字幕代际不随覆盖变化重建。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meetingId, presentMembers, overrideKey, controller]);
+  }, [meetingId, castSignature]);
 
   return { ...state, memberCount, cast };
 }
