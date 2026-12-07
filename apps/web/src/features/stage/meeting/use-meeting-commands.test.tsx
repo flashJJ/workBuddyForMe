@@ -34,6 +34,35 @@ describe('useMeetingCommands', () => {
     expect(api.post.mock.calls[0]![1].clientRequestId).toBeTruthy();
   });
 
+  it('可移除指定排队项，不影响其他消息与 requestId', async () => {
+    api.post.mockResolvedValue({ triggered: false });
+    const { result } = renderHook(() =>
+      useMeetingCommands({ meetingId: 'm1', active: true, serverBusy: true }),
+    );
+    act(() => result.current.submit('第一条'));
+    act(() => result.current.submit('第二条'));
+    const first = result.current.queued[0]!;
+    const second = result.current.queued[1]!;
+    act(() => result.current.remove(first.key));
+    expect(result.current.queued.map((item) => item.content)).toEqual(['第二条']);
+    expect(result.current.queued[0]!.requestId).toBe(second.requestId);
+    act(() => result.current.remove(second.key));
+    expect(result.current.queued).toHaveLength(0);
+  });
+
+  it('卸载后迟到的 POST 不更新状态；请求本身不被盲目重发', async () => {
+    let resolveSend!: (value: { triggered: boolean }) => void;
+    api.post.mockImplementationOnce(() => new Promise((resolve) => { resolveSend = resolve; }));
+    const { result, unmount } = renderHook(() =>
+      useMeetingCommands({ meetingId: 'm1', active: true, serverBusy: false }),
+    );
+    act(() => result.current.submit('已发送'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => { resolveSend({ triggered: true }); await Promise.resolve(); });
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
   it('triggered 后等待 idleRevision 增长才发送下一条', async () => {
     let resolveFirst!: (value: { triggered: boolean }) => void;
     api.post.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
@@ -85,6 +114,31 @@ describe('useMeetingCommands', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(api.post.mock.calls.length).toBeLessThanOrEqual(2);
     vi.useRealTimers();
+  });
+
+  it('发送 POST 未决时停止：先等提交落定，再发 stop-turn', async () => {
+    let resolveSend!: (value: { triggered: boolean }) => void;
+    api.post
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSend = resolve; }))
+      .mockResolvedValueOnce({ stopped: true });
+    const { result } = renderHook(() =>
+      useMeetingCommands({ meetingId: 'm1', active: true, serverBusy: false }),
+    );
+    act(() => result.current.submit('@A 请说'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+
+    let stopping!: Promise<void>;
+    act(() => { stopping = result.current.stopTurn(); });
+    expect(result.current.stopping).toBe(true);
+    expect(api.post).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSend({ triggered: true });
+      await stopping;
+    });
+    expect(api.post).toHaveBeenCalledTimes(2);
+    expect(api.post.mock.calls[1]![0]).toContain('/stop-turn');
+    expect(result.current.stopping).toBe(false);
   });
 
   it('finish 清空待发送队列，终态 hook 不再提交', async () => {

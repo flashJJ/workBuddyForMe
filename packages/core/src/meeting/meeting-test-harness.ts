@@ -46,6 +46,8 @@ export interface MeetingHarness {
   /** v2.6：设置结论生成返回（默认合法 JSON） */
   setConclusionResponse: (content: string | ((call: number) => string)) => void;
   hang: (memberId: string) => void;
+  /** 让下一次发言忽略 abort 并等待手动 release，模拟迟到的模型 Promise。 */
+  deferSpeak: (memberId: string) => () => void;
   calls: Record<string, number>;
   completeCalls: Array<{ system: string; user: string }>;
   lastRequest: LastRequest | null;
@@ -60,6 +62,7 @@ export function createMeetingHarness(): MeetingHarness {
 
   const scripts = new Map<string, (call: number) => string>();
   const hangers = new Set<string>();
+  const deferred = new Map<string, () => void>();
   const calls: Record<string, number> = {};
   const completeCalls: Array<{ system: string; user: string }> = [];
   const events: MeetingEvent[] = [];
@@ -82,6 +85,10 @@ export function createMeetingHarness(): MeetingHarness {
       async speak(params) {
         calls[memberId] = (calls[memberId] ?? 0) + 1;
         state.lastRequest = { memberId, system: params.system, userContent: params.userContent };
+        if (deferred.has(memberId)) {
+          await new Promise<void>((resolve) => deferred.set(memberId, resolve));
+          return { content: (scripts.get(memberId) ?? (() => '迟到回应'))(calls[memberId]!) };
+        }
         if (hangers.has(memberId)) {
           await new Promise<void>((resolve) => {
             params.signal?.addEventListener('abort', () => resolve());
@@ -121,6 +128,14 @@ export function createMeetingHarness(): MeetingHarness {
       conclusionResponse = typeof content === 'function' ? content : () => content;
     },
     hang: (memberId) => hangers.add(memberId),
+    deferSpeak: (memberId) => {
+      deferred.set(memberId, () => undefined);
+      return () => {
+        const release = deferred.get(memberId);
+        deferred.delete(memberId);
+        release?.();
+      };
+    },
     calls,
     completeCalls,
     events,
