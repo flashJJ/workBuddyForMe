@@ -7,7 +7,6 @@ import type { MeetingDetailView } from '@wbfm/shared/types';
 import type { MeetingMode } from '@wbfm/shared/schemas';
 import {
   clearQueuedTurns,
-  createRequestId,
   enqueueTurn,
   markTurnSent,
   removeQueuedTurn,
@@ -15,17 +14,19 @@ import {
   takeNextTurn,
   type MeetingOutboxState,
 } from './meeting-outbox';
+import { createMeetingRequestId } from '@/lib/api/meeting-view';
 
 interface Options {
   meetingId: string | null;
   active: boolean;
   serverBusy: boolean;
   idleRevision?: number;
+  calibrationReady?: boolean;
   onError?: (message: string) => void;
 }
 
 /** 舞台会议命令：所有调度仍由服务端决定；本地只做 FIFO 与请求幂等。 */
-export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision = 0, onError }: Options) {
+export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision = 0, calibrationReady = true, onError }: Options) {
   const [outbox, setOutbox] = React.useState<MeetingOutboxState>({ queued: [], sending: null });
   const [stopping, setStopping] = React.useState(false);
   const [ending, setEnding] = React.useState(false);
@@ -57,7 +58,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   }, []);
 
   const sendNext = React.useCallback(async () => {
-    if (!meetingId || !active || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
+    if (!meetingId || !active || !calibrationReady || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
     const barrier = idleBarrierRef.current;
     if (barrier !== null) {
       if (idleRevision <= barrier) return;
@@ -124,7 +125,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
       sendSettledRef.current = null;
       settle();
     }
-  }, [active, meetingId, idleRevision]);
+  }, [active, meetingId, idleRevision, calibrationReady]);
 
   React.useEffect(() => {
     if (waitReason !== 'busy' || !meetingId || !active) return;
@@ -155,16 +156,16 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
 
   const waitingForTurn = idleBarrier !== null && idleRevision <= idleBarrier;
   React.useEffect(() => {
-    if (!active || serverBusy || waitReason || waitingForTurn || outbox.sending || outbox.queued.length === 0) return;
+    if (!active || !calibrationReady || serverBusy || waitReason || waitingForTurn || outbox.sending || outbox.queued.length === 0) return;
     void sendNext();
-  }, [active, serverBusy, waitReason, waitingForTurn, outbox.sending, outbox.queued.length, sendNext]);
+  }, [active, calibrationReady, serverBusy, waitReason, waitingForTurn, outbox.sending, outbox.queued.length, sendNext]);
 
   const submit = React.useCallback((content: string) => {
     if (!active) return;
     waitReasonRef.current = null;
     setWaitReason(null);
     failuresRef.current = 0;
-    const next = enqueueTurn(outboxRef.current, content, createRequestId());
+    const next = enqueueTurn(outboxRef.current, content, createMeetingRequestId());
     outboxRef.current = next;
     setOutbox(next);
   }, [active]);

@@ -69,7 +69,7 @@ export function useMeetingStage(
     const signal = new AbortController();
     adapterRef.current = null;
     ignoreDeltaRef.current = false;
-    dispatch({ type: 'detail', status: 'connecting', mode: null, autoRounds: 0, messages: [] });
+    dispatch({ type: 'reset' });
 
     const loadDetail = async (initial = false): Promise<MeetingDetailView | null> => {
       try {
@@ -83,6 +83,7 @@ export function useMeetingStage(
             messages: detail.messages,
             turnActive: detail.turnActive,
             turnRevision: detail.turn?.revision,
+            turnState: detail.turn?.state ?? null,
           });
         }
         return detail;
@@ -165,9 +166,14 @@ export function useMeetingStage(
           }
         }
       } catch {
-        // 断线后校准详情；不自动无限重连，避免 SSE 故障时形成请求风暴。
+        // 断线后暂停新发送并校准详情；不自动无限重连，避免请求风暴。
+        if (!stopped) dispatch({ type: 'calibration', needed: true });
       } finally {
-        if (!stopped) await loadDetail();
+        if (!stopped) {
+          dispatch({ type: 'calibration', needed: true });
+          const detail = await loadDetail();
+          if (!detail) dispatch({ type: 'calibration', needed: true });
+        }
       }
     })();
 

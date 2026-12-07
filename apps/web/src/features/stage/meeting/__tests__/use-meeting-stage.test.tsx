@@ -84,6 +84,39 @@ describe('useMeetingStage 详情校准', () => {
     unmount();
   });
 
+  it('SSE 异常结束后暂停发送并补拉详情；下一次可见轮询成功后清除标记', async () => {
+    let poll: (() => void) | undefined;
+    const originalSetInterval = window.setInterval.bind(window);
+    vi.spyOn(window, 'setInterval').mockImplementation(((handler: TimerHandler, timeout?: number) => {
+      if (timeout === 5000 && typeof handler === 'function') {
+        poll = handler as () => void;
+        return 1;
+      }
+      return originalSetInterval(handler, timeout);
+    }) as unknown as typeof window.setInterval);
+    const abortedStream = new ReadableStream<Uint8Array>({
+      start(controller) { controller.error(new Error('network lost')); },
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(abortedStream, { status: 200 })));
+    api.get
+      .mockResolvedValueOnce(detail)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ ...detail, turnActive: false, turn: { ...detail.turn!, state: 'idle', revision: 8 } });
+    const { result } = renderHook(() => useMeetingStage('m1', controller()));
+    await waitFor(() => expect(result.current.status).toBe('active'));
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    expect(result.current.needsCalibration).toBe(true);
+    expect(result.current.snapshotReady).toBe(true);
+    expect(result.current.messages).toEqual([message]);
+
+    await act(async () => { poll?.(); await Promise.resolve(); });
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(result.current.needsCalibration).toBe(false));
+    expect(result.current.turnBusy).toBe(false);
+    expect(result.current.idleRevision).toBe(8);
+    vi.unstubAllGlobals();
+  });
+
   it('首次详情加载失败仍进入 aborted，避免永久显示连接中', async () => {
     api.get.mockRejectedValueOnce(new Error('not found'));
     const { result } = renderHook(() => useMeetingStage('missing', controller()));

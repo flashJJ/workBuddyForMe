@@ -7,6 +7,13 @@ import { SseReader } from '@/lib/api/sse-reader';
 import { useToast } from '@/components/common/toast';
 import type { MeetingMode, MeetingStatus } from '@wbfm/shared/schemas';
 import type { MeetingDetailView, MeetingMessageRecord } from '@wbfm/shared/types';
+import {
+  createMeetingRequestId,
+  mergeMeetingMessages,
+  mergeMeetingTurnSnapshot,
+  shouldApplyMeetingTurnEvent,
+  type MeetingTurnSnapshot,
+} from '@/lib/api/meeting-view';
 import { runGraphLiveBus } from '@/features/run-graph';
 
 /**
@@ -28,6 +35,8 @@ export interface MeetingRoomState {
   messages: MeetingMessageRecord[];
   speaking: { speakerId: string; text: string } | null;
   loading: boolean;
+  snapshotReady: boolean;
+  turn: MeetingTurnSnapshot | null;
 }
 
 export function useMeetingRoom(meetingId: string | null) {
@@ -38,19 +47,21 @@ export function useMeetingRoom(meetingId: string | null) {
     messages: [],
     speaking: null,
     loading: true,
+    snapshotReady: false,
+    turn: null,
   });
+  const requestIdRef = React.useRef<string | null>(null);
 
   const upsertMessage = React.useCallback((message: MeetingMessageRecord) => {
-    setState((s) => {
-      if (s.messages.some((m) => m.id === message.id || m.seq === message.seq)) return s;
-      return { ...s, messages: [...s.messages, message] };
-    });
+    setState((s) => ({ ...s, messages: mergeMeetingMessages(s.messages, [message]) }));
   }, []);
 
   React.useEffect(() => {
     if (!meetingId) return;
     let stopped = false;
     const signal = new AbortController();
+    requestIdRef.current = null;
+    setState({ meeting: null, members: [], messages: [], speaking: null, loading: true, snapshotReady: false, turn: null });
     const publishGraph = (type: string, payload: unknown) =>
       runGraphLiveBus.publish({
         rootKind: 'meeting',
@@ -61,22 +72,43 @@ export function useMeetingRoom(meetingId: string | null) {
         payload,
       });
 
-    void (async () => {
-      let detail: MeetingDetailView;
-      try {
-        detail = await apiGet<MeetingDetailView>(API.meeting(meetingId));
-      } catch {
-        if (!stopped) setState((s) => ({ ...s, loading: false }));
-        return;
-      }
+    const applyDetail = (detail: MeetingDetailView, initial = false) => {
       if (stopped) return;
-      setState({
-        meeting: detail.meeting,
-        members: detail.members,
-        messages: detail.messages,
-        speaking: null,
-        loading: false,
+      setState((current) => {
+        const currentTerminal = current.meeting?.status === 'finished' || current.meeting?.status === 'aborted';
+        const nextTerminal = detail.meeting.status === 'finished' || detail.meeting.status === 'aborted';
+        if (currentTerminal && !nextTerminal) return current;
+        return {
+          ...current,
+          meeting: detail.meeting,
+          members: initial ? detail.members : current.members,
+          messages: mergeMeetingMessages(current.messages, detail.messages),
+          speaking: initial ? null : current.speaking,
+          loading: false,
+          snapshotReady: true,
+          turn: mergeMeetingTurnSnapshot(current.turn, {
+            turnActive: detail.turnActive,
+            turnRevision: detail.turn?.revision,
+            turnState: detail.turn?.state ?? null,
+          }),
+        };
       });
+    };
+
+    const loadDetail = async (initial = false): Promise<MeetingDetailView | null> => {
+      try {
+        const detail = await apiGet<MeetingDetailView>(API.meeting(meetingId));
+        applyDetail(detail, initial);
+        return detail;
+      } catch {
+        if (!stopped && initial) setState((s) => ({ ...s, loading: false }));
+        return null;
+      }
+    };
+
+    void (async () => {
+      const detail = await loadDetail(true);
+      if (stopped || !detail) return;
 
       // 流式段独立收敛：卸载时 abort 会让 fetch/read 以 AbortError 拒绝，
       // 不能让这个拒绝逃逸成未处理异常；断线时保留已渲染的最后快照。
@@ -115,24 +147,36 @@ export function useMeetingRoom(meetingId: string | null) {
                 data: { status: MeetingStatus; mode: MeetingMode; autoRounds: number };
               }).data;
               publishGraph('meeting_status', data);
-              setState((s) =>
-                s.meeting
-                  ? {
-                      ...s,
-                      meeting: {
-                        ...s.meeting,
-                        status: data.status,
-                        mode: data.mode,
-                        autoRounds: data.autoRounds,
-                      },
-                      // 终态（结束/打断）清空可能悬挂的「发言中」气泡
-                      speaking: data.status === 'active' ? s.speaking : null,
-                    }
-                  : s,
-              );
+              setState((s) => {
+                if (!s.meeting) return s;
+                const terminal = s.meeting.status === 'finished' || s.meeting.status === 'aborted';
+                if (terminal && data.status === 'active') return s;
+                return {
+                  ...s,
+                  meeting: {
+                    ...s.meeting,
+                    status: data.status,
+                    mode: data.mode,
+                    autoRounds: data.autoRounds,
+                  },
+                  // 终态（结束/打断）清空可能悬挂的「发言中」气泡
+                  speaking: data.status === 'active' ? s.speaking : null,
+                };
+              });
             } else if (raw.event === 'meeting_turn_state') {
-              const data = (raw as unknown as { data: { state: 'running' | 'idle' | 'stopped' } }).data;
-              if (data.state !== 'running') setState((s) => ({ ...s, speaking: null }));
+              const data = (raw as unknown as { data: { revision?: number; state: 'running' | 'idle' | 'stopped' } }).data;
+              setState((s) => {
+                if (!shouldApplyMeetingTurnEvent(s.turn, data)) return s;
+                return {
+                  ...s,
+                  speaking: data.state === 'running' ? s.speaking : null,
+                  turn: {
+                    active: data.state === 'running',
+                    revision: data.revision ?? (s.turn?.revision ?? 0) + 1,
+                    state: data.state,
+                  },
+                };
+              });
             } else if (raw.event === 'error') {
               const data = (raw as unknown as { data: { message: string } }).data;
               toast.error(data.message || '会议发言失败');
@@ -140,12 +184,23 @@ export function useMeetingRoom(meetingId: string | null) {
           }
         }
       } catch {
-        // 卸载或网络中断：保持当前数据，重进会议室会重新拉详情并回放
+        // 卸载或网络中断：保留最后可读快照，由补拉和可见轮询继续校准。
+      } finally {
+        if (!stopped) await loadDetail();
       }
     })();
 
+    const poll = window.setInterval(() => {
+      if (!stopped && document.visibilityState === 'visible') {
+        void loadDetail().then((detail) => {
+          if (detail && detail.meeting.status !== 'active') window.clearInterval(poll);
+        });
+      }
+    }, 5000);
+
     return () => {
       stopped = true;
+      window.clearInterval(poll);
       signal.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -158,7 +213,13 @@ export function useMeetingRoom(meetingId: string | null) {
       if (state.meeting?.mode !== mode) {
         await apiSend('PATCH', API.meetingMode(meetingId), { mode }).catch(() => {});
       }
-      await apiPost(API.meetingTurns(meetingId), { content });
+      if (!requestIdRef.current) requestIdRef.current = createMeetingRequestId();
+      const clientRequestId = requestIdRef.current;
+      try {
+        await apiPost(API.meetingTurns(meetingId), { content, clientRequestId });
+      } finally {
+        requestIdRef.current = null;
+      }
     },
     [meetingId, state.meeting?.mode],
   );

@@ -1,5 +1,11 @@
 import type { MeetingMessageRecord } from '@wbfm/shared/types';
 import type { MeetingMode, MeetingStatus, StageSlot } from '@wbfm/shared/schemas';
+import {
+  mergeMeetingMessages,
+  mergeMeetingTurnSnapshot,
+  shouldApplyMeetingTurnEvent,
+  type MeetingTurnState,
+} from '@/lib/api/meeting-view';
 
 export interface MeetingLiveState {
   status: MeetingStatus | 'connecting';
@@ -13,6 +19,10 @@ export interface MeetingLiveState {
   lastTurnEventAt: number;
   /** 最近一次服务端 turn 编号；只在轮次变化时更新 */
   idleRevision: number;
+  turnState: MeetingTurnState | null;
+  /** 首次详情已成功；断线后需成功校准才允许继续发送。 */
+  snapshotReady: boolean;
+  needsCalibration: boolean;
 }
 
 export const MEETING_STAGE_MESSAGE_LIMIT = 12;
@@ -29,6 +39,9 @@ export function initialMeetingLiveState(): MeetingLiveState {
     acceptFinalMessages: true,
     lastTurnEventAt: 0,
     idleRevision: 0,
+    turnState: null,
+    snapshotReady: false,
+    needsCalibration: true,
   };
 }
 
@@ -43,31 +56,54 @@ export function appendMeetingMessage(
 }
 
 export type MeetingLiveAction =
-  | { type: 'detail'; status: MeetingLiveState['status']; mode: MeetingMode | null; autoRounds: number; messages: MeetingMessageRecord[]; turnActive?: boolean; turnRevision?: number }
+  | { type: 'reset' }
+  | { type: 'detail'; status: MeetingLiveState['status']; mode: MeetingMode | null; autoRounds: number; messages: MeetingMessageRecord[]; turnActive?: boolean; turnRevision?: number; turnState?: 'running' | 'idle' | 'stopped' | null }
   | { type: 'message'; message: MeetingMessageRecord }
   | { type: 'delta'; speakerId: string; text: string }
   | { type: 'turn'; at?: number }
   | { type: 'turn_state'; state: 'running' | 'idle' | 'stopped'; revision?: number }
   | { type: 'status'; status: MeetingStatus; mode: MeetingMode; autoRounds: number }
-  | { type: 'stopping'; value: boolean };
+  | { type: 'stopping'; value: boolean }
+  | { type: 'calibration'; needed: boolean };
 
 export function reduceMeetingLiveState(
   state: MeetingLiveState,
   action: MeetingLiveAction,
 ): MeetingLiveState {
   switch (action.type) {
-    case 'detail':
+    case 'reset':
+      return initialMeetingLiveState();
+    case 'detail': {
+      const terminal = state.status === 'finished' || state.status === 'aborted';
+      const nextTerminal = action.status === 'finished' || action.status === 'aborted';
+      // 已收到终态 SSE 后，较早发出的 active 详情不能让会议复活；但成功
+      // 补拉本身仍完成校准，不能因状态未变而一直暂停后续操作。
+      if (terminal && !nextTerminal) return { ...state, snapshotReady: true, needsCalibration: false };
+      const turn = mergeMeetingTurnSnapshot(
+        state.snapshotReady || state.idleRevision > 0
+          ? { active: state.turnBusy, revision: state.idleRevision, state: state.turnState }
+          : null,
+        {
+          turnActive: action.turnActive,
+          turnRevision: action.turnRevision,
+          turnState: action.turnState,
+        },
+      );
       return {
         ...state,
         status: action.status,
         mode: action.mode,
         autoRounds: action.autoRounds,
-        messages: action.messages.slice(-MEETING_STAGE_MESSAGE_LIMIT),
-        turnBusy: Boolean(action.turnActive),
-        idleRevision: action.turnRevision ?? state.idleRevision,
+        messages: mergeMeetingMessages(state.messages, action.messages).slice(-MEETING_STAGE_MESSAGE_LIMIT),
+        turnBusy: turn.active,
+        idleRevision: turn.revision,
+        turnState: turn.state,
         stopping: false,
         draftDelta: null,
+        snapshotReady: true,
+        needsCalibration: false,
       };
+    }
     case 'message':
       return {
         ...state,
@@ -80,16 +116,22 @@ export function reduceMeetingLiveState(
       return {
         ...state,
         turnBusy: true,
+        turnState: 'running',
         draftDelta: null,
         acceptFinalMessages: true,
         lastTurnEventAt: action.at ?? Date.now(),
       };
     case 'turn_state': {
+      if (action.revision !== undefined && !shouldApplyMeetingTurnEvent(
+        state.snapshotReady ? { active: state.turnBusy, revision: state.idleRevision, state: state.turnState } : null,
+        { revision: action.revision, state: action.state },
+      )) return state;
       const revision = action.revision ?? (state.idleRevision + 1);
-      if (revision < state.idleRevision) return state;
+      if (action.revision === undefined && revision < state.idleRevision) return state;
       return {
         ...state,
         turnBusy: action.state === 'running',
+        turnState: action.state,
         stopping: false,
         idleRevision: action.revision ?? state.idleRevision,
         draftDelta: action.state === 'running' ? state.draftDelta : null,
@@ -108,6 +150,8 @@ export function reduceMeetingLiveState(
       };
     case 'stopping':
       return { ...state, stopping: action.value };
+    case 'calibration':
+      return { ...state, needsCalibration: action.needed };
     default:
       return state;
   }

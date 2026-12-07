@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StageController } from '../use-stage-controller';
 import type { StageVoice } from '../voice/use-stage-voice';
 import { MeetingTheaterLayer } from './meeting-theater-layer';
@@ -10,15 +11,20 @@ vi.mock('@/lib/i18n/use-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 
+const commands = vi.hoisted(() => ({
+  submit: vi.fn(), setMode: vi.fn(), stopTurn: vi.fn(), finish: vi.fn(), remove: vi.fn(),
+}));
+const meetingVoice = vi.hoisted(() => ({ stop: vi.fn() }));
+
 vi.mock('./use-meeting-commands', () => ({
   useMeetingCommands: () => ({
     queued: [], sending: null, stopping: false, ending: false,
-    submit: vi.fn(), setMode: vi.fn(), stopTurn: vi.fn(), finish: vi.fn(), remove: vi.fn(),
+    ...commands,
   }),
 }));
 
 vi.mock('./use-meeting-voice', () => ({
-  useMeetingVoice: () => ({ speakingSeq: null, stop: vi.fn() }),
+  useMeetingVoice: () => ({ speakingSeq: null, fallbackSeq: null, stop: meetingVoice.stop }),
 }));
 
 function controller(): StageController {
@@ -29,6 +35,37 @@ function controller(): StageController {
 
 function voice(): StageVoice {
   return { speak: vi.fn(), stop: vi.fn(), unlock: vi.fn(), speaking: false, getLevel: () => 0 };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+function activeMeeting() {
+  return {
+    ...initialMeetingLiveState(),
+    status: 'active' as const,
+    mode: 'manual' as const,
+    snapshotReady: true,
+    messages: [],
+    cast: [],
+  };
+}
+
+function renderLayer(overrides: Partial<ComponentProps<typeof MeetingTheaterLayer>> = {}) {
+  const clearSpeech = vi.fn();
+  const voiceStop = vi.fn();
+  const unlock = vi.fn();
+  const onSoundChange = vi.fn();
+  const props = {
+    meetingId: 'm1', meeting: { ...activeMeeting(), turnBusy: true },
+    controller: { ...controller(), clearSpeech },
+    voice: { ...voice(), stop: voiceStop, unlock }, sound: false, onSoundChange,
+    onMouthChange: vi.fn(), visible: true, onError: vi.fn(),
+    ...overrides,
+  };
+  const view = render(<MeetingTheaterLayer {...props} />);
+  return { ...view, clearSpeech, voiceStop, unlock, onSoundChange };
 }
 
 describe('MeetingTheaterLayer chrome', () => {
@@ -63,5 +100,50 @@ describe('MeetingTheaterLayer chrome', () => {
 
     act(() => input.blur());
     expect(input.closest('[data-testid="meeting-theater-layer"]')?.getAttribute('data-visible')).toBe('false');
+  });
+
+  it('发送、@提及、模式、声音、停止和结束均接到对应命令', () => {
+    const { clearSpeech, unlock, onSoundChange } = renderLayer();
+    const input = screen.getByTestId('meeting-stage-input') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '  第一条  ' } });
+    fireEvent.click(screen.getByTestId('meeting-stage-send'));
+    expect(commands.submit).toHaveBeenCalledWith('第一条');
+    expect(input.value).toBe('');
+
+    fireEvent.change(input, { target: { value: '@' } });
+    fireEvent.keyDown(input, { key: 'Enter', shiftKey: false });
+    expect(commands.submit).toHaveBeenCalledWith('@');
+
+    fireEvent.click(screen.getByRole('button', { name: 'meeting.mode.all' }));
+    expect(commands.setMode).toHaveBeenCalledWith('all');
+    fireEvent.click(screen.getByTestId('meeting-sound'));
+    expect(onSoundChange).toHaveBeenCalledWith(true);
+    expect(unlock).toHaveBeenCalledTimes(1);
+    expect(clearSpeech).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('meeting-stop-turn'));
+    expect(meetingVoice.stop).toHaveBeenCalledTimes(1);
+    expect(clearSpeech).toHaveBeenCalledTimes(2);
+    expect(commands.stopTurn).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'meeting.room.finish' }));
+    expect(commands.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('已开声时关闭声音会停止语音；终态隐藏输入并显示回会场链接', () => {
+    const { rerender } = renderLayer({ sound: true });
+    fireEvent.click(screen.getByTestId('meeting-sound'));
+    expect(meetingVoice.stop).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('meeting-stage-input')).toBeTruthy();
+
+    const finished = { ...activeMeeting(), status: 'finished' as const };
+    rerender(<MeetingTheaterLayer
+      meetingId="m1" meeting={finished} controller={controller()} voice={voice()}
+      sound onSoundChange={vi.fn()} onMouthChange={vi.fn()} visible onError={vi.fn()}
+    />);
+    expect(screen.queryByTestId('meeting-stage-input')).toBeNull();
+    expect(screen.getByTestId('meeting-conclusion-link').getAttribute('href')).toBe('/meetings/m1');
+    expect(screen.queryByRole('button', { name: 'meeting.room.finish' })).toBeNull();
   });
 });

@@ -31,6 +31,7 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, sou
     active,
     serverBusy: meeting.turnBusy,
     idleRevision: meeting.idleRevision,
+    calibrationReady: meeting.snapshotReady && !meeting.needsCalibration,
     onError,
   });
   const meetingVoice = useMeetingVoice({
@@ -60,8 +61,9 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, sou
   const shown = !controller.uiHidden && (visible || focused);
 
   const submit = () => {
-    if (!draft.trim()) return;
-    commands.submit(draft);
+    const content = draft.trim();
+    if (!content) return;
+    commands.submit(content);
     setDraft('');
   };
   const stopCurrent = async () => {
@@ -84,6 +86,7 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, sou
       data-busy={meeting.turnBusy}
       data-visible={shown}
       data-wait-reason={commands.waitReason ?? ''}
+      data-calibration-ready={String(meeting.snapshotReady && !meeting.needsCalibration)}
       data-idle-barrier={commands.idleBarrier ?? ''}
       data-idle-revision={meeting.idleRevision}
       data-sending={Boolean(commands.sending)}
