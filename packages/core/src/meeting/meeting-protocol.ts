@@ -19,9 +19,9 @@ export type AutoNextDecision =
   | { ok: true; speakerId: string }
   | { ok: false; reason: 'not-member' | 'self' | 'repeat' | 'round-limit' };
 
-/** 从正文提取 @成员名（@ 后到空格/标点，保序去重；@ 所有人等魔法词不支持） */
+/** 从正文提取 @成员名（保留助手名中的 .-_；句末英文句号在映射时去除） */
 export function parseMentionNames(content: string): string[] {
-  const re = /@([^\s@，。！？!?，；;:：、""''（）()【】[\]{},.]{1,40})/gu;
+  const re = /@([^\s@，。！？!?；;:：、""''（）()【】[\]{},]{1,40})/gu;
   const names: string[] = [];
   for (const m of content.matchAll(re)) {
     const name = m[1]!.trim();
@@ -37,7 +37,8 @@ export function mapMentionsToIds(
 ): string[] {
   const ids: string[] = [];
   for (const name of names) {
-    const hit = members.find((member) => member.name === name);
+    const hit = members.find((member) => member.name === name)
+      ?? members.find((member) => member.name === name.replace(/\.$/, ''));
     if (hit && !ids.includes(hit.id)) ids.push(hit.id);
   }
   return ids;
