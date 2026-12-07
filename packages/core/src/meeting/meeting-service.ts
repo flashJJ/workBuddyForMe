@@ -247,7 +247,8 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
       buses.get(meetingId)?.close();
       // 缓冲回收：已结束会议的观测一律回落落库回放，避免 buses 随会议数无限增长
       buses.delete(meetingId);
-      scheduleCaptureIfFinished(meetingId);
+      // 有活动 turn 时等其 finally 落库后再整理；无 turn 才可立即调度。
+      if (!active.has(meetingId)) scheduleCaptureIfFinished(meetingId);
     },
 
     abort(meetingId) {
