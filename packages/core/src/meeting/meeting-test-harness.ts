@@ -40,6 +40,7 @@ export interface LastRequest {
 
 export interface MeetingHarness {
   db: DatabaseInstance;
+  deps: MeetingServiceDeps;
   service: MeetingService;
   cleanup: () => void;
   setScript: (memberId: string, content: string | ((call: number) => string)) => void;
@@ -116,6 +117,7 @@ export function createMeetingHarness(): MeetingHarness {
 
   return {
     db,
+    deps,
     service: createMeetingService(deps),
     cleanup: () => {
       db.close();
