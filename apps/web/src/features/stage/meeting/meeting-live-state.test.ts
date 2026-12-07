@@ -47,6 +47,51 @@ describe('meeting live state', () => {
     expect(state.turnBusy).toBe(false);
   });
 
+  it('旧详情不回退新 turn，终态不被迟到的 active 快照复活', () => {
+    let state = initialMeetingLiveState();
+    state = reduceMeetingLiveState(state, {
+      type: 'detail', status: 'active', mode: 'manual', autoRounds: 0,
+      messages: [message(1)], turnActive: false, turnRevision: 8, turnState: 'idle',
+    });
+    state = reduceMeetingLiveState(state, { type: 'turn_state', state: 'idle', revision: 9 });
+    const afterIdle = state;
+    state = reduceMeetingLiveState(state, {
+      type: 'detail', status: 'active', mode: 'manual', autoRounds: 0,
+      messages: [message(1), message(2)], turnActive: true, turnRevision: 8, turnState: 'running',
+    });
+    expect(state.turnBusy).toBe(false);
+    expect(state.idleRevision).toBe(9);
+    expect(state.messages.map((item) => item.seq)).toEqual([1, 2]);
+    state = reduceMeetingLiveState(afterIdle, {
+      type: 'status', status: 'finished', mode: 'manual', autoRounds: 0,
+    });
+    const finished = reduceMeetingLiveState(state, { type: 'calibration', needed: true });
+    state = reduceMeetingLiveState(finished, {
+      type: 'detail', status: 'active', mode: 'manual', autoRounds: 0,
+      messages: [message(1)], turnActive: true, turnRevision: 8, turnState: 'running',
+    });
+    expect(state.status).toBe('finished');
+    expect(state.turnBusy).toBe(false);
+    expect(state.needsCalibration).toBe(false);
+    expect(state.messages).toEqual(finished.messages);
+    state = reduceMeetingLiveState(state, { type: 'reset' });
+    expect(state.status).toBe('connecting');
+    expect(state.messages).toEqual([]);
+  });
+
+  it('详情校准清除 needsCalibration，断线标记暂停后续发送', () => {
+    let state = initialMeetingLiveState();
+    expect(state.snapshotReady).toBe(false);
+    state = reduceMeetingLiveState(state, { type: 'calibration', needed: true });
+    expect(state.needsCalibration).toBe(true);
+    state = reduceMeetingLiveState(state, {
+      type: 'detail', status: 'active', mode: 'manual', autoRounds: 0,
+      messages: [], turnActive: false, turnRevision: 1, turnState: 'idle',
+    });
+    expect(state.snapshotReady).toBe(true);
+    expect(state.needsCalibration).toBe(false);
+  });
+
   it('delta 不追加最终消息，message 清除当前流式文本', () => {
     let state = initialMeetingLiveState();
     state = reduceMeetingLiveState(state, { type: 'delta', speakerId: 'a', text: '一半' });

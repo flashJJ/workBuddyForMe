@@ -32,7 +32,7 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
   const [busy, setBusy] = React.useState(false);
   const transcriptRef = React.useRef<HTMLDivElement>(null);
 
-  const { meeting, members, messages, speaking, loading } = state;
+  const { meeting, members, messages, speaking, loading, snapshotReady } = state;
   const active = meeting?.status === 'active';
   const memberName = (id: string | null, fallback: string) =>
     members.find((m) => m.id === id)?.name ?? fallback;
@@ -47,6 +47,7 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
       toast.error(t('meeting.create.needTopic'));
       return;
     }
+    if (!snapshotReady || busy) return;
     setBusy(true);
     try {
       await sendTurn(content, mode);

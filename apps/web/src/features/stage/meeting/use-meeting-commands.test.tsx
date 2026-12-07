@@ -35,6 +35,24 @@ describe('useMeetingCommands', () => {
     expect(api.post.mock.calls[0]![1].clientRequestId).toBeTruthy();
   });
 
+  it('校准未完成时保留队列且不发送，恢复校准后按原 requestId 继续', async () => {
+    api.post.mockResolvedValue({ triggered: false });
+    const { result, rerender } = renderHook(
+      ({ ready }) => useMeetingCommands({
+        meetingId: 'm1', active: true, serverBusy: false, calibrationReady: ready,
+      }),
+      { initialProps: { ready: false } },
+    );
+    act(() => result.current.submit('断线期间排队'));
+    expect(result.current.queued).toHaveLength(1);
+    expect(api.post).not.toHaveBeenCalled();
+    const requestId = result.current.queued[0]!.requestId;
+
+    rerender({ ready: true });
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post.mock.calls[0]![1]).toMatchObject({ content: '断线期间排队', clientRequestId: requestId });
+  });
+
   it('StrictMode 重挂载后 POST 成功仍会清空 sending，不卡队列', async () => {
     api.post.mockResolvedValue({ triggered: false });
     const { result } = renderHook(

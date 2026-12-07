@@ -1,3 +1,5 @@
+import { createMeetingRequestId } from '@/lib/api/meeting-view';
+
 export interface QueuedMeetingTurn {
   key: string;
   content: string;
@@ -9,15 +11,10 @@ export interface MeetingOutboxState {
   sending: QueuedMeetingTurn | null;
 }
 
-export function createRequestId(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
-  return `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-}
-
 export function enqueueTurn(
   state: MeetingOutboxState,
   content: string,
-  requestId = createRequestId(),
+  requestId = createMeetingRequestId(),
 ): MeetingOutboxState {
   const text = content.trim();
   if (!text) return state;
