@@ -104,7 +104,7 @@ export function MemoryRow({
           )}
         </div>
         {memory.source === 'meeting' && (
-          <MeetingMemoryGrants memoryId={memory.id} assistantNames={assistantNames} />
+          <MeetingMemoryGrants memory={memory} assistantNames={assistantNames} />
         )}
         {/* v4.21：用户治理——固定 / 升降权 / 合并（不自动执行其他动作） */}
         <div className="flex flex-wrap items-center gap-1">

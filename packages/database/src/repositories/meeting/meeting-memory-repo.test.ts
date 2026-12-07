@@ -72,7 +72,8 @@ describe('会议记忆仓储', () => {
     })).toThrowError(/version conflict/);
 
     batches.markConfirmed({
-      id: 'c1', editVersion: 2, memoryId: '42', confirmationKey: 'req:c1:2', updatedAt: now,
+      id: 'c1', editVersion: 2, memoryId: '42', confirmationKey: 'req:c1:2',
+      action: 'create', updatedAt: now,
     });
     expect(batches.getCandidate('c1')).toMatchObject({
       status: 'confirmed', confirmedMemoryId: '42', editVersion: 3,

@@ -49,6 +49,7 @@ export interface MeetingMemoryCandidate {
   editVersion: number;
   confirmedMemoryId: string | null;
   confirmationKey: string | null;
+  confirmationAction?: 'create' | 'merge' | 'supersede' | null;
   createdAt: string;
   updatedAt: string;
 }

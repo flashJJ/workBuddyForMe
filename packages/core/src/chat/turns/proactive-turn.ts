@@ -144,7 +144,7 @@ export function createProactiveTurn(deps: ServiceDeps) {
         const shared = createMemoryRepository(deps.db).list({
           kind: 'relationship',
           status: 'active',
-          scope: { assistantId: assistant.id },
+          scope: { assistantId: assistant.id, conversationId: null },
           limit: 3,
         });
         relationshipMemoryBlock = buildRelationshipMemoryBlock(shared);
