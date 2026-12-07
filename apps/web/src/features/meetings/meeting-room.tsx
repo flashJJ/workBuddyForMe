@@ -7,9 +7,13 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { useToast } from '@/components/common/toast';
 import { getStageBridge } from '@/features/stage/bridge';
 import type { MeetingMode } from '@wbfm/shared/schemas';
+import type { Assistant } from '@wbfm/shared/types';
+import { API } from '@/lib/api/endpoints';
+import { apiGet } from '@/lib/api/client';
 import { useMeetingRoom } from './use-meeting-room';
 import { MODE_LABEL_KEY, STATUS_KEY } from './meeting-keys';
 import { MeetingConclusionPanel } from './meeting-conclusion-panel';
+import { MeetingMemoryPanel } from './memory/meeting-memory-panel';
 import { RunGraphLauncher } from '@/features/run-graph';
 
 /** 在舞台观看（Electron 舞台窗；裸浏览器新标签） */
@@ -30,7 +34,12 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
   const { state, sendTurn, setMode, abort, finish } = useMeetingRoom(meetingId);
   const [draft, setDraft] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [assistants, setAssistants] = React.useState<Assistant[]>([]);
   const transcriptRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => {});
+  }, []);
 
   const { meeting, members, messages, speaking, loading, snapshotReady } = state;
   const active = meeting?.status === 'active';
@@ -210,6 +219,13 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
           )}
         </div>
       </div>
+
+      <MeetingMemoryPanel
+        meetingId={meetingId}
+        members={members}
+        assistants={assistants}
+        active={active}
+      />
 
       {meeting.status === 'finished' && (
         <MeetingConclusionPanel meetingId={meetingId} members={members} />

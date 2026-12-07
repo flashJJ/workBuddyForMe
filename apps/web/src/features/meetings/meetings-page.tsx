@@ -14,6 +14,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import type { MeetingMode } from '@wbfm/shared/schemas';
 import type { Assistant, MeetingRecord } from '@wbfm/shared/types';
 import { MODE_HINT_KEY, MODE_LABEL_KEY, STATUS_KEY } from './meeting-keys';
+import { MeetingMemorySettingsFields } from './memory/meeting-memory-settings';
 
 export function MeetingsPage() {
   const { t } = useI18n();
@@ -25,6 +26,9 @@ export function MeetingsPage() {
   const [picked, setPicked] = React.useState<string[]>([]);
   const [mode, setMode] = React.useState<MeetingMode>('manual');
   const [submitting, setSubmitting] = React.useState(false);
+  const [memoryDefaults, setMemoryDefaults] = React.useState({
+    readEnabled: true, captureEnabled: true,
+  });
 
   React.useEffect(() => {
     void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => {});
@@ -57,6 +61,7 @@ export function MeetingsPage() {
         topic: topic.trim(),
         memberIds: picked,
         mode,
+        ...memoryDefaults,
       });
       router.push(`/meetings/${meeting.id}`);
     } finally {
@@ -144,6 +149,11 @@ export function MeetingsPage() {
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground">{t(MODE_HINT_KEY[mode])}</p>
+          <MeetingMemorySettingsFields
+            value={memoryDefaults}
+            assistants={assistants.filter((assistant) => picked.includes(assistant.id))}
+            onChange={setMemoryDefaults}
+          />
         </section>
 
         {/* 历史会议 */}

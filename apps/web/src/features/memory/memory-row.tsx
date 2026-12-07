@@ -16,6 +16,7 @@ import {
   memorySourceHref,
 } from './memory-labels';
 import { MemoryChain } from './memory-chain';
+import { MeetingMemoryGrants } from './tools/meeting-memory-grants';
 
 /** v4.12：从面板外迁的单条记忆行（控制面板行数，行为不变） */
 export function MemoryRow({
@@ -28,6 +29,7 @@ export function MemoryRow({
   onVerify,
   deleting,
   busy,
+  assistantNames,
 }: {
   memory: Memory;
   onEdit: () => void;
@@ -39,6 +41,7 @@ export function MemoryRow({
   onVerify: (status: 'confirmed' | 'refuted') => void;
   deleting: boolean;
   busy: boolean;
+  assistantNames: Map<string, string>;
 }) {
   const { t, locale } = useI18n();
   const sourceHref = memorySourceHref(memory);
@@ -100,6 +103,9 @@ export function MemoryRow({
             <span data-testid="memory-source-unknown">{t('memory.sourceUnknown')}</span>
           )}
         </div>
+        {memory.source === 'meeting' && (
+          <MeetingMemoryGrants memoryId={memory.id} assistantNames={assistantNames} />
+        )}
         {/* v4.21：用户治理——固定 / 升降权 / 合并（不自动执行其他动作） */}
         <div className="flex flex-wrap items-center gap-1">
           <Button
