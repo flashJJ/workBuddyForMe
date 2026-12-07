@@ -79,12 +79,27 @@ export function createMemoryService(deps: ServiceDeps) {
   /** v4.21：最近召回解释轨迹（内存环形缓冲，不落库、不上报） */
   const traceBuffer: MemoryRecallTrace[] = [];
 
+  function syncMeetingGrants(memoryId: string, recipientIds: string[] | undefined): void {
+    if (!recipientIds || recipientIds.length === 0) {
+      throw new ApiError('VALIDATION_ERROR', '会议共享记忆必须指定接收者');
+    }
+    deps.db.prepare(`DELETE FROM meeting_memory_grants WHERE memory_id = ?`).run(memoryId);
+    const insert = deps.db.prepare(
+      `INSERT OR IGNORE INTO meeting_memory_grants(memory_id,assistant_id,created_at)
+       VALUES (?,?,?)`,
+    );
+    for (const assistantId of [...new Set(recipientIds)]) insert.run(memoryId, assistantId, nowIso());
+  }
+
   async function rememberCandidates(
     candidates: ExtractedMemory[],
     options: RememberOptions = {},
   ): Promise<RememberResult> {
     if (candidates.length === 0) {
       return { created: 0, updated: 0, superseded: 0, memories: [] };
+    }
+    if (options.scope === 'meeting' && !options.recipientIds?.length) {
+      throw new ApiError('VALIDATION_ERROR', '会议共享记忆必须指定接收者');
     }
     const embedded = options.skipEmbedding
       ? null
@@ -95,6 +110,7 @@ export function createMemoryService(deps: ServiceDeps) {
       sourceConversationId: options.sourceConversationId ?? null,
       sourceMessageId: options.sourceMessageId ?? null,
       source: options.source ?? 'extract',
+      recipientIds: options.recipientIds,
       ttlAt: options.ttlAt ?? null,
     } as const;
     const result: RememberResult = { created: 0, updated: 0, superseded: 0, memories: [] };
@@ -102,6 +118,7 @@ export function createMemoryService(deps: ServiceDeps) {
       const candidate = candidates[index]!;
       const vector = embedded?.vectors[index] ?? null;
       const outcome = persister.persist(candidate, vector, ctx);
+      if (ctx.scope === 'meeting') syncMeetingGrants(outcome.memory.id, ctx.recipientIds);
       result.memories.push(outcome.memory);
       if (outcome.action === 'create') result.created += 1;
       else if (outcome.action === 'merge') result.updated += 1;
@@ -119,6 +136,9 @@ export function createMemoryService(deps: ServiceDeps) {
 
   /** 单条记忆入库（情景记忆/摘要/实时约束），复用同一写入决策管线 */
   async function rememberOne(input: RememberOneInput, signal?: AbortSignal): Promise<Memory> {
+    if (input.scope === 'meeting' && !input.recipientIds?.length) {
+      throw new ApiError('VALIDATION_ERROR', '会议共享记忆必须指定接收者');
+    }
     const candidate: ExtractedMemory = {
       ...toExtractedMemory(input),
       subjectKey: input.subjectKey ?? null,
@@ -126,17 +146,20 @@ export function createMemoryService(deps: ServiceDeps) {
     };
     const embedded = await embedTexts(deps, [candidate.content], signal);
     const vector = embedded?.vectors[0] ?? null;
-    const tx = deps.db.transaction(() =>
-      persister.persist(candidate, vector, {
+    const tx = deps.db.transaction(() => {
+      const outcome = persister.persist(candidate, vector, {
         scope: input.scope ?? 'global',
         assistantId: input.assistantId ?? null,
         sourceConversationId: input.sourceConversationId ?? null,
         sourceMessageId: input.sourceMessageId ?? null,
         source: input.source ?? 'summary',
+        recipientIds: input.recipientIds,
         ttlAt: input.ttlAt ?? null,
-      }),
-    );
-    return tx().memory;
+      });
+      if (input.scope === 'meeting') syncMeetingGrants(outcome.memory.id, input.recipientIds);
+      return outcome.memory;
+    });
+    return tx();
   }
 
   /** v4.21：统一召回入口——场景决定预算，返回仍为 RecalledMemory[] */
@@ -165,6 +188,9 @@ export function createMemoryService(deps: ServiceDeps) {
           scope: {
             assistantId: request.assistantId ?? null,
             conversationId: request.conversationId ?? null,
+            ...(request.meetingMemberIds !== undefined
+              ? { meetingMemberIds: request.meetingMemberIds }
+              : {}),
           },
           budget,
         });

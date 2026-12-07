@@ -1,6 +1,6 @@
 import type { DatabaseInstance } from '../../../client';
 import { buildFtsQuery, normalizeForFtsIndex } from '../../../fts-tokenize';
-import type { MemoryScopeFilter } from './memory-repo-types';
+import { applyScope, type MemoryScopeFilter } from './memory-repo-types';
 
 /**
  * v2.26 记忆关键词通道：memories_fts 与主表同 id 关联（memory_id UNINDEXED）。
@@ -54,20 +54,7 @@ export function searchMemoryFts(
     limit: params.limit,
     now: params.now ?? new Date().toISOString(),
   };
-  if (params.scope) {
-    const clauses = [`m.scope = 'global'`];
-    if (params.scope.assistantId) {
-      clauses.push(`(m.scope = 'assistant' AND m.assistant_id = @scopeAssistantId)`);
-      bind.scopeAssistantId = params.scope.assistantId;
-    }
-    if (params.scope.conversationId) {
-      clauses.push(
-        `(m.scope = 'conversation' AND m.source_conversation_id = @scopeConversationId)`,
-      );
-      bind.scopeConversationId = params.scope.conversationId;
-    }
-    where.push(`(${clauses.join(' OR ')})`);
-  }
+  if (params.scope) applyScope(params.scope, where, bind, 'm');
   return db
     .prepare(
       `SELECT f.memory_id AS memoryId, bm25(memories_fts) AS rank

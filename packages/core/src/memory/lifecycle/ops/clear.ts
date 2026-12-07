@@ -22,6 +22,8 @@ export function removeMemory({ deps, repo, edgeRepo }: MemoryClearScope, id: str
   if (!existing) return false;
   const tx = deps.db.transaction(() => {
     edgeRepo.deleteForMemory(id);
+    deps.db.prepare(`DELETE FROM meeting_memory_grants WHERE memory_id = ?`).run(id);
+    deps.db.prepare(`DELETE FROM meeting_memory_sources WHERE memory_id = ?`).run(id);
     repo.recordEvent(Number(id), 'delete', existing, null, 'user');
     return repo.delete(id);
   });
@@ -37,6 +39,8 @@ export function removeMemory({ deps, repo, edgeRepo }: MemoryClearScope, id: str
 export function clearAllMemories({ deps, repo, edgeRepo }: MemoryClearScope): number {
   const tx = deps.db.transaction(() => {
     deleteAllMemoryFts(deps.db);
+    deps.db.prepare(`DELETE FROM meeting_memory_grants`).run();
+    deps.db.prepare(`DELETE FROM meeting_memory_sources`).run();
     edgeRepo.deleteAll();
     if (getMemoryVectorDimension(deps.db) !== null) deleteAllMemoryVectors(deps.db);
     return repo.deleteAll();
@@ -54,6 +58,8 @@ export function clearMemoriesByStatus(
   const tx = deps.db.transaction(() => {
     for (const id of ids) {
       edgeRepo.deleteForMemory(String(id));
+      deps.db.prepare(`DELETE FROM meeting_memory_grants WHERE memory_id = ?`).run(String(id));
+      deps.db.prepare(`DELETE FROM meeting_memory_sources WHERE memory_id = ?`).run(String(id));
       deleteMemoryFts(deps.db, id);
       if (getMemoryVectorDimension(deps.db) !== null) deleteMemoryVector(deps.db, id);
     }

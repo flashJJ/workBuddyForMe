@@ -47,9 +47,18 @@ const memorySchema = z.object({
   evidence: z
     .array(
       z.object({
-        type: z.enum(['message', 'document', 'note']),
+        type: z.enum([
+          'message',
+          'document',
+          'note',
+          'meeting_message',
+          'meeting_conclusion',
+          'meeting_action_item',
+        ]),
         refId: z.string().min(1),
         excerpt: z.string().optional(),
+        meetingId: z.string().optional(),
+        seq: z.number().int().positive().optional(),
       }),
     )
     .nullable()

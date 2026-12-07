@@ -1,4 +1,10 @@
 import type { DatabaseInstance } from './client';
+import {
+  applyExactScope,
+  applyScope,
+  type MemoryExactScope,
+  type MemoryScopeFilter,
+} from './repositories/chat/memory/memory-repo-types';
 import { normalizeVector } from './vector';
 
 /**
@@ -74,7 +80,12 @@ export function deleteAllMemoryVectors(db: DatabaseInstance): void {
 /** 在 active 记忆中做 top-k 相似度检索（距离阈值由调用方过滤） */
 export function searchMemoryVectors(
   db: DatabaseInstance,
-  params: { vector: number[]; k: number },
+  params: {
+    vector: number[];
+    k: number;
+    scope?: MemoryScopeFilter | null;
+    exactScope?: MemoryExactScope | null;
+  },
 ): MemorySearchResult[] {
   const dimension = getMemoryVectorDimension(db);
   if (dimension === null) return [];
@@ -82,6 +93,16 @@ export function searchMemoryVectors(
   if (normalized.length !== dimension) {
     throw new Error(`查询向量维度 ${normalized.length} 与记忆表维度 ${dimension} 不一致`);
   }
+  const bounded = Boolean(params.scope || params.exactScope);
+  const annK = bounded ? Math.min(200, Math.max(40, params.k * 8)) : params.k;
+  const where = [`m.status = 'active'`, `v.embedding MATCH json(@vec)`, `k = @annK`];
+  const bind: Record<string, unknown> = {
+    vec: JSON.stringify(normalized),
+    annK,
+    resultLimit: params.k,
+  };
+  if (params.scope) applyScope(params.scope, where, bind, 'm');
+  if (params.exactScope) applyExactScope(params.exactScope, where, bind, 'm');
   return db
     .prepare(
       `SELECT
@@ -89,8 +110,9 @@ export function searchMemoryVectors(
          m.importance AS importance, m.status AS status, v.distance AS distance
        FROM ${MEMORY_VECTOR_TABLE} v
        JOIN memories m ON m.id = v.rowid
-       WHERE m.status = 'active' AND v.embedding MATCH json(@vec) AND k = @k
-       ORDER BY v.distance`,
+       WHERE ${where.join(' AND ')}
+       ORDER BY v.distance
+       LIMIT @resultLimit`,
     )
-    .all({ vec: JSON.stringify(normalized), k: params.k }) as MemorySearchResult[];
+    .all(bind) as MemorySearchResult[];
 }

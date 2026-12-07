@@ -2,6 +2,7 @@ import type { DatabaseInstance } from '../../../client';
 import type { Memory, MemoryStatus } from '@wbfm/shared/types';
 import { nowIso, mapMemory, type MemoryRow } from '../../ops/mappers';
 import {
+  applyExactScope,
   applyScope,
   dayBoundary,
   type MemoryExactScope,
@@ -37,15 +38,9 @@ export function createMemorySearchRepository(db: DatabaseInstance) {
 
     /** v5.5：同 subjectKey、同精确作用域的完整版本链（旧版本在前，含 superseded） */
     listChainBySubjectKey(subjectKey: string, scope: MemoryExactScope): Memory[] {
-      const where = ['subject_key = @subjectKey', 'scope = @scope'];
-      const params: Record<string, unknown> = { subjectKey, scope: scope.scope };
-      if (scope.scope === 'assistant') {
-        where.push('assistant_id = @assistantId');
-        params.assistantId = scope.assistantId ?? null;
-      } else if (scope.scope === 'conversation') {
-        where.push('source_conversation_id = @conversationId');
-        params.conversationId = scope.conversationId ?? null;
-      }
+      const where = ['subject_key = @subjectKey'];
+      const params: Record<string, unknown> = { subjectKey };
+      applyExactScope(scope, where, params);
       const rows = db
         .prepare(
           `SELECT * FROM memories WHERE ${where.join(' AND ')}
@@ -57,15 +52,9 @@ export function createMemorySearchRepository(db: DatabaseInstance) {
 
     /** 同主体键、同精确作用域的 active 记忆（新版本在前），用于冲突判定 */
     findActiveBySubject(subjectKey: string, scope: MemoryExactScope): Memory[] {
-      const where = ['subject_key = @subjectKey', `status = 'active'`, 'scope = @scope'];
-      const params: Record<string, unknown> = { subjectKey, scope: scope.scope };
-      if (scope.scope === 'assistant') {
-        where.push('assistant_id = @assistantId');
-        params.assistantId = scope.assistantId ?? null;
-      } else if (scope.scope === 'conversation') {
-        where.push('source_conversation_id = @conversationId');
-        params.conversationId = scope.conversationId ?? null;
-      }
+      const where = ['subject_key = @subjectKey', `status = 'active'`];
+      const params: Record<string, unknown> = { subjectKey };
+      applyExactScope(scope, where, params);
       const rows = db
         .prepare(
           `SELECT * FROM memories WHERE ${where.join(' AND ')}
