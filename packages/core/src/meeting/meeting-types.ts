@@ -136,7 +136,7 @@ export interface MeetingService {
   ): Promise<MeetingMemoryConfirmationResult>;
   updateMemoryGrants(memoryId: string, assistantIds: string[]): void;
   getMemoryGrants(memoryId: string): import('@wbfm/shared/types').MeetingMemoryGrant[];
-  getMemorySources(memoryId: string): import('@wbfm/shared/types').MeetingMemorySourceRef[];
+  getMemorySources(memoryId: string): import('@wbfm/shared/types').MeetingMemorySourceView[];
 }
 
 export type {

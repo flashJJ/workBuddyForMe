@@ -228,6 +228,7 @@ export type {
   MeetingMemoryBatchStatus,
   MeetingMemoryCandidateStatus,
   MeetingMemorySourceRef,
+  MeetingMemorySourceView,
   MeetingMemoryCandidate,
   MeetingMemoryBatch,
   MeetingMemoryCandidateView,

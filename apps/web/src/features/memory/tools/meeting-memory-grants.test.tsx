@@ -30,6 +30,7 @@ describe('会议来源与接收者展示', () => {
         memoryId: '42', meetingId: 'm1', sourceEventKey: 'decision:1',
         sourceEventId: 'm1:decision:1', eventType: 'decision',
         evidence: [{ type: 'meeting_message', meetingId: 'm1', refId: 'a1', seq: 2 }],
+        meetingAvailable: true, missingEvidenceCount: 0,
       }],
       grants: [{ memoryId: '42', assistantId: 'a', createdAt: 't' }],
     });
@@ -47,9 +48,21 @@ describe('会议来源与接收者展示', () => {
     );
   });
 
+  it('会议或证据缺失时明确提示不可用，不生成无效来源链接', async () => {
+    api.get.mockResolvedValue({
+      sources: [{
+        meetingId: 'missing', evidence: [], meetingAvailable: false, missingEvidenceCount: 1,
+      }],
+      grants: [{ memoryId: '42', assistantId: 'a', createdAt: 't' }],
+    });
+    render(<MeetingMemoryGrants memory={memory} assistantNames={new Map()} />);
+    expect(await screen.findByTestId('memory-meeting-source-unavailable')).toBeTruthy();
+    expect(screen.queryByText('meeting.memory.openMeeting')).toBeNull();
+  });
+
   it('共享记忆只提交撤回后的既有成员集合', async () => {
     api.get.mockResolvedValue({
-      sources: [{ meetingId: 'm1', evidence: [] }],
+      sources: [{ meetingId: 'm1', evidence: [], meetingAvailable: true, missingEvidenceCount: 0 }],
       grants: [
         { memoryId: '42', assistantId: 'a', createdAt: 't' },
         { memoryId: '42', assistantId: 'b', createdAt: 't' },

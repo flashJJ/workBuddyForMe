@@ -2,13 +2,13 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import type { MeetingMemoryGrant, MeetingMemorySourceRef, Memory } from '@wbfm/shared/types';
+import type { MeetingMemoryGrant, MeetingMemorySourceView, Memory } from '@wbfm/shared/types';
 import { API } from '@/lib/api/endpoints';
 import { apiGet, apiPut } from '@/lib/api/client';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 interface MeetingGrantsView {
-  sources: Array<MeetingMemorySourceRef & { memoryId: string }>;
+  sources: MeetingMemorySourceView[];
   grants: MeetingMemoryGrant[];
 }
 
@@ -37,13 +37,17 @@ export function MeetingMemoryGrants({
   React.useEffect(() => { void reload(); }, [reload]);
   if (error) return <span className="text-[11px] text-amber-600">{t('meeting.memory.grantsLoadFailed')}</span>;
   if (!data) return null;
-  const meetingId = data.sources[0]?.meetingId;
-  const messageSeq = data.sources
-    .flatMap((source) => source.evidence)
-    .find((item) => item.type === 'meeting_message' && item.seq)?.seq;
+  const availableSource = data.sources.find((source) => source.meetingAvailable);
+  const meetingId = availableSource?.meetingId;
+  const messageSeq = availableSource?.missingEvidenceCount === 0
+    ? availableSource.evidence.find((item) => item.type === 'meeting_message' && item.seq)?.seq
+    : undefined;
   const sourceParams = new URLSearchParams({ memory: memoryId });
   if (messageSeq) sourceParams.set('message', String(messageSeq));
   const meetingHref = meetingId ? `/meetings/${meetingId}?${sourceParams}` : null;
+  const unavailable = data.sources.some((source) =>
+    !source.meetingAvailable || source.missingEvidenceCount > 0,
+  );
 
   const revoke = async (assistantId: string) => {
     const next = data.grants.filter((grant) => grant.assistantId !== assistantId).map((grant) => grant.assistantId);
@@ -88,6 +92,11 @@ export function MeetingMemoryGrants({
           </button>
         </span>
       ))}
+      {unavailable && (
+        <span className="text-amber-600" data-testid="memory-meeting-source-unavailable">
+          {t('meeting.memory.sourceUnavailable')}
+        </span>
+      )}
       {data.sources.length > 1 && (
         <span className="text-muted-foreground">{t('meeting.memory.sourceCount', { count: data.sources.length } as never)}</span>
       )}

@@ -30,6 +30,13 @@ export interface MeetingMemorySourceRef {
   evidence: MemoryEvidence[];
 }
 
+/** 记忆管理页的来源可用性；不改变备份中的原始证据。 */
+export interface MeetingMemorySourceView extends MeetingMemorySourceRef {
+  memoryId: string;
+  meetingAvailable: boolean;
+  missingEvidenceCount: number;
+}
+
 export interface MeetingMemoryCandidate {
   id: string;
   batchId: string;

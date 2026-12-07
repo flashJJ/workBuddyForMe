@@ -157,6 +157,7 @@ export const zhMeeting = {
     privateSource: '会议来源 · 助手私有',
     privateRecipient: '仅 {name} 可回忆；如需共享，请重新整理并选择多位接收者',
     openMeeting: '打开来源会议',
+    sourceUnavailable: '原会议或证据已不可用；记忆正文与当前授权仍保留',
     grantCount: '可回忆成员 {count}',
     sourceCount: '来自 {count} 场会议/事件',
     revoke: '撤回',
