@@ -154,6 +154,8 @@ export const enMeeting = {
     },
     status: { ready: 'Ready', confirmed: 'Stored', discarded: 'Discarded' },
     meetingSource: 'Shared meeting memory',
+    privateSource: 'Meeting source · Private assistant',
+    privateRecipient: 'Only {name} can recall this. To share it, regenerate and select multiple recipients.',
     openMeeting: 'Open source meeting',
     grantCount: '{count} members can recall',
     sourceCount: 'From {count} meeting source(s)',

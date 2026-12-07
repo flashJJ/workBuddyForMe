@@ -1,4 +1,5 @@
 import {
+  createMeetingMemoryCandidateRepo,
   createMeetingMemorySettingsRepo,
   createMeetingMemorySourceRepo,
 } from '@wbfm/database';
@@ -26,6 +27,7 @@ export function createMeetingMemoryServiceExtension(
 ): MemoryExtension {
   const settings = createMeetingMemorySettingsRepo(deps.db);
   const sources = createMeetingMemorySourceRepo(deps.db);
+  const batches = createMeetingMemoryCandidateRepo(deps.db);
   const candidates = deps.memory
     ? createMeetingMemoryCandidateService({
         db: deps.db,
@@ -48,7 +50,14 @@ export function createMeetingMemoryServiceExtension(
       return settings.get(meetingId);
     },
     updateMemorySettings(meetingId, patch) {
-      requireMeeting(meetingId);
+      const meeting = requireMeeting(meetingId);
+      const current = settings.get(meetingId);
+      if (patch.readEnabled !== undefined && patch.readEnabled !== current.readEnabled && meeting.status !== 'active') {
+        throw ApiError.conflict('会议结束后不能修改记忆读取设置');
+      }
+      if (patch.captureEnabled !== undefined && patch.captureEnabled !== current.captureEnabled && batches.latestBatch(meetingId)) {
+        throw ApiError.conflict('会后记忆整理已创建，整理开关不能再修改');
+      }
       return settings.update(meetingId, patch);
     },
     getMemoryCandidates: (id) => required().view(id),
@@ -61,9 +70,15 @@ export function createMeetingMemoryServiceExtension(
     updateMemoryGrants(memoryId, assistantIds) {
       const memory = deps.memory?.get(memoryId);
       if (!memory || memory.scope !== 'meeting') throw ApiError.notFound('会议记忆', memoryId);
-      const meetingId = sources.listByMemory(memoryId)[0]?.meetingId;
-      if (!meetingId) throw ApiError.validation('记忆缺少会议来源');
-      sources.replaceGrants(memoryId, required().assertRecipients(meetingId, assistantIds));
+      if (sources.listByMemory(memoryId).length === 0) {
+        throw ApiError.validation('记忆缺少会议来源');
+      }
+      const current = new Set(sources.listGrants(memoryId).map((grant) => grant.assistantId));
+      const next = [...new Set(assistantIds)];
+      if (next.length === 0 || next.some((id) => !current.has(id))) {
+        throw ApiError.validation('只能保留或撤回已有接收者，不能新增授权成员');
+      }
+      sources.replaceGrants(memoryId, next);
     },
     getMemoryGrants: (memoryId) => sources.listGrants(memoryId),
     getMemorySources: (memoryId) => sources.listByMemory(memoryId),

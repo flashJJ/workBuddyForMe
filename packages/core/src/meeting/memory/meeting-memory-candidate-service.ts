@@ -46,10 +46,13 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
   const candidates = createMeetingMemoryCandidateRepo(deps.db);
   const sources = createMeetingMemorySourceRepo(deps.db);
   const settings = createMeetingMemorySettingsRepo(deps.db);
+  const activeBatches = new Map<string, string>();
+  const generatingMeetings = new Set<string>();
 
   function view(meetingId: string): MeetingMemoryCandidateView {
     deps.requireMeeting(meetingId);
-    candidates.failStaleGenerating(meetingId);
+    const activeId = activeBatches.get(meetingId);
+    candidates.failStaleGenerating(meetingId, activeId ? [activeId] : []);
     const items = candidates.listCandidates(meetingId);
     return {
       batch: candidates.latestBatch(meetingId),
@@ -103,15 +106,20 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
     if (!messages.some((message) => message.speakerKind === 'assistant')) {
       throw ApiError.validation('会议没有可整理的发言');
     }
+    if (generatingMeetings.has(meetingId)) throw ApiError.conflict('记忆候选正在整理');
     const latest = candidates.latestBatch(meetingId);
-    if (latest?.status === 'generating') throw ApiError.conflict('记忆候选正在整理');
+    if (latest?.status === 'generating' && activeBatches.has(meetingId)) {
+      throw ApiError.conflict('记忆候选正在整理');
+    }
     if (!options.force && latest?.status === 'ready') return view(meetingId);
 
+    generatingMeetings.add(meetingId);
     const batch = candidates.createBatch({
       id: randomUUID(), meetingId, status: 'generating', trigger: options.force ? 'manual' : 'auto',
       resultVersion: (latest?.resultVersion ?? 0) + 1, sourceFingerprint: String(messages.length),
       createdAt: new Date().toISOString(),
     });
+    activeBatches.set(meetingId, batch.id);
     try {
       const conclusion = conclusions.getConclusion(meetingId);
       const raw = await deps.complete(deps.resolveTarget(meeting.modelId), {
@@ -154,14 +162,34 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
       candidates.finishBatch(batch.id, 'ready');
     } catch (error) {
       candidates.finishBatch(batch.id, 'failed', error instanceof Error ? error.message : '整理失败');
+    } finally {
+      activeBatches.delete(meetingId);
+      generatingMeetings.delete(meetingId);
     }
     return view(meetingId);
+  }
+
+  function requireFinishedMeeting(meetingId: string): MeetingRecord {
+    const meeting = deps.requireMeeting(meetingId);
+    if (meeting.status !== 'finished') throw ApiError.conflict('会议结束后才能审阅记忆候选');
+    return meeting;
+  }
+
+  function requireReadyCandidate(meetingId: string, candidateId: string) {
+    requireFinishedMeeting(meetingId);
+    const candidate = candidates.getCandidate(candidateId);
+    if (!candidate || candidate.meetingId !== meetingId) {
+      throw ApiError.notFound('会议记忆候选', candidateId);
+    }
+    if (candidate.status !== 'ready') throw ApiError.conflict('候选已确认或丢弃，不能再修改');
+    return candidate;
   }
 
   function editCandidate(meetingId: string, candidateId: string, patch: {
     editVersion: number; content?: string; kind?: MeetingMemoryCandidate['kind'];
     eventType?: MeetingMemoryEventType; importance?: number; selected?: boolean; recipientIds?: string[];
   }) {
+    requireReadyCandidate(meetingId, candidateId);
     if (patch.recipientIds) assertRecipients(meetingId, patch.recipientIds);
     return candidates.updateCandidate(candidateId, {
       ...patch, updatedAt: new Date().toISOString(),
@@ -169,6 +197,7 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
   }
 
   function discard(meetingId: string, candidateId: string, editVersion: number) {
+    requireReadyCandidate(meetingId, candidateId);
     return candidates.discardCandidate(candidateId, editVersion, new Date().toISOString());
   }
 
@@ -176,7 +205,7 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
     requestId: string;
     candidates: Array<{ candidateId: string; editVersion: number }>;
   }): Promise<MeetingMemoryConfirmationResult> {
-    deps.requireMeeting(meetingId);
+    requireFinishedMeeting(meetingId);
     const result: MeetingMemoryConfirmationResult = {
       requestId: input.requestId, created: 0, updated: 0, superseded: 0, skipped: 0, items: [], failures: [],
     };

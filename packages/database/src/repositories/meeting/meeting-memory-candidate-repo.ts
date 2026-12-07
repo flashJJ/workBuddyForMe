@@ -98,14 +98,17 @@ export function createMeetingMemoryCandidateRepo(db: DatabaseInstance) {
       ).run(status, error, nowIso(), id);
     },
 
-    failStaleGenerating(meetingId: string): number {
+    failStaleGenerating(meetingId: string, activeBatchIds: string[] = []): number {
+      const excluded = activeBatchIds.filter(Boolean);
+      const placeholders = excluded.map(() => '?').join(',');
+      const exclusion = excluded.length > 0 ? `AND id NOT IN (${placeholders})` : '';
       return db
         .prepare(
           `UPDATE meeting_memory_batches
               SET status = 'failed', error = 'interrupted', completed_at = ?
-            WHERE meeting_id = ? AND status = 'generating'`,
+            WHERE meeting_id = ? AND status = 'generating' ${exclusion}`,
         )
-        .run(nowIso(), meetingId).changes;
+        .run(nowIso(), meetingId, ...excluded).changes;
     },
 
     insertCandidate(input: MeetingMemoryCandidateInsert): MeetingMemoryCandidate {
@@ -224,20 +227,22 @@ export function createMeetingMemoryCandidateRepo(db: DatabaseInstance) {
       editVersion: number;
       memoryId: string;
       confirmationKey: string;
+      action: 'create' | 'merge' | 'supersede';
       updatedAt: string;
-    }): void {
-      db.prepare(
+    }): boolean {
+      return db.prepare(
         `UPDATE meeting_memory_candidates
             SET status='confirmed', selected=0, confirmed_memory_id=?, confirmation_key=?,
-                edit_version=edit_version+1, updated_at=?
+                confirmation_action=?, edit_version=edit_version+1, updated_at=?
           WHERE id=? AND edit_version=? AND status='ready'`,
       ).run(
         input.memoryId,
         input.confirmationKey,
+        input.action,
         input.updatedAt,
         input.id,
         input.editVersion,
-      );
+      ).changes > 0;
     },
 
     findByConfirmationKey(key: string): MeetingMemoryCandidate | null {

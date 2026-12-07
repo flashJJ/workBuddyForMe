@@ -76,6 +76,7 @@ export interface MeetingMemoryCandidateRow {
   edit_version: number;
   confirmed_memory_id: string | null;
   confirmation_key: string | null;
+  confirmation_action?: 'create' | 'merge' | 'supersede' | null;
   created_at: string;
   updated_at: string;
 }
@@ -112,6 +113,7 @@ export function mapCandidate(
     editVersion: row.edit_version,
     confirmedMemoryId: row.confirmed_memory_id,
     confirmationKey: row.confirmation_key,
+    confirmationAction: row.confirmation_action ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

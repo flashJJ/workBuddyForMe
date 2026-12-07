@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDatabase,
+  createMeetingMemorySourceRepo,
+  createMemoryRepository,
   createModelRepository,
   createProviderRepository,
   createSettingsRepository,
@@ -225,6 +227,43 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
 
     const body = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
     expect(body.messages[0].content).toContain('【她的自我】');
+  });
+
+  it('主动关系回忆复用会议授权，未授权会议与会话记忆不注入', async () => {
+    const assistant = seed();
+    const repo = createMemoryRepository(db);
+    repo.add({
+      kind: 'relationship', content: '只属于我的共同经历', importance: 0.9,
+      scope: 'assistant', assistantId: assistant.id,
+    });
+    const granted = repo.add({
+      kind: 'relationship', content: '已授权的会议关系事件', importance: 0.8,
+      scope: 'meeting', source: 'meeting',
+    });
+    const unauthorized = repo.add({
+      kind: 'relationship', content: '未授权的会议关系事件', importance: 1,
+      scope: 'meeting', source: 'meeting',
+    });
+    repo.add({
+      kind: 'relationship', content: '其他会话的关系事件', importance: 1,
+      scope: 'conversation', sourceConversationId: 'other-conversation',
+    });
+    createMeetingMemorySourceRepo(db).replaceGrants(granted.id, [assistant.id]);
+    createMeetingMemorySourceRepo(db).replaceGrants(unauthorized.id, ['other-assistant']);
+    fetchMock.mockResolvedValue(
+      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    );
+
+    await drain(
+      createChatOrchestrator({ db, cipher }).streamProactive({ assistantId: assistant.id }),
+    );
+
+    const body = JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string);
+    const system = body.messages[0].content as string;
+    expect(system).toContain('只属于我的共同经历');
+    expect(system).toContain('已授权的会议关系事件');
+    expect(system).not.toContain('未授权的会议关系事件');
+    expect(system).not.toContain('其他会话的关系事件');
   });
 
   it('abort：中止后以 done 收尾且不抛错', async () => {

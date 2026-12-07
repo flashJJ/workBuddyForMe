@@ -28,7 +28,10 @@ function watchOnStage(meetingId: string): void {
 
 const MODE_ORDER: MeetingMode[] = ['manual', 'all', 'auto'];
 
-export function MeetingRoom({ meetingId }: { meetingId: string }) {
+export function MeetingRoom({ meetingId, sourceHighlight = null }: {
+  meetingId: string;
+  sourceHighlight?: { memoryId: string; seq: number | null } | null;
+}) {
   const { t } = useI18n();
   const toast = useToast();
   const { state, sendTurn, setMode, abort, finish } = useMeetingRoom(meetingId);
@@ -47,8 +50,19 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
     members.find((m) => m.id === id)?.name ?? fallback;
 
   React.useEffect(() => {
+    if (sourceHighlight?.seq) return;
     transcriptRef.current?.scrollTo({ top: transcriptRef.current.scrollHeight });
-  }, [messages.length, speaking?.text]);
+  }, [messages.length, speaking?.text, sourceHighlight?.seq]);
+
+  React.useEffect(() => {
+    const seq = sourceHighlight?.seq;
+    if (!seq || !messages.some((message) => message.seq === seq)) return;
+    const frame = requestAnimationFrame(() => {
+      const node = transcriptRef.current?.querySelector(`[data-seq="${seq}"]`);
+      node?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages, sourceHighlight?.seq]);
 
   const submit = async (mode: MeetingMode) => {
     const content = draft.trim();
@@ -187,8 +201,13 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
           {messages.map((message) => (
             <div
               key={message.id}
-              className={message.speakerKind === 'user' ? 'text-right' : 'text-left'}
+              className={`${message.speakerKind === 'user' ? 'text-right' : 'text-left'} ${
+                sourceHighlight?.seq === message.seq
+                  ? 'rounded bg-teal-500/10 ring-1 ring-teal-500/40'
+                  : ''
+              }`}
               data-seq={message.seq}
+              data-memory-source={sourceHighlight?.seq === message.seq ? sourceHighlight.memoryId : undefined}
             >
               <div className="mb-0.5 text-[10px] text-muted-foreground">
                 {message.speakerKind === 'user'

@@ -50,6 +50,7 @@ export function migrateV068(db: Database): void {
       edit_version INTEGER NOT NULL DEFAULT 1,
       confirmed_memory_id TEXT,
       confirmation_key TEXT,
+      confirmation_action TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE(meeting_id, source_event_key),
