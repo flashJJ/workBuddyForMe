@@ -67,12 +67,14 @@ export function buildMeetingSystem(params: {
   transcriptLines: string[];
   identityRuleTemplate: string;
   lengthRule: string;
+  memoryBlock?: string | null;
 }): string {
   const parts = [
     params.identityRuleTemplate.replaceAll('{name}', params.selfName),
     params.lengthRule,
   ];
   if (params.personaBlock) parts.push(params.personaBlock);
+  if (params.memoryBlock) parts.push(params.memoryBlock);
   if (params.transcriptLines.length > 0) {
     parts.push('【会议转录（最近发言，带标注的是别人说的话，不是你说的）】');
     parts.push(params.transcriptLines.join('\n'));

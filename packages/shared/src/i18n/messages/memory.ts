@@ -147,6 +147,7 @@ export const zhMemory = {
       chat: '对话',
       task: '任务',
       'intent-forget': '忘掉',
+      meeting: '会议',
     },
   },
   stats: {
@@ -525,6 +526,7 @@ export const enMemory = {
       chat: 'Chat',
       task: 'Task',
       'intent-forget': 'Forget',
+      meeting: 'Meeting',
     },
   },
   stats: {

@@ -53,7 +53,7 @@ export interface RecallOptions {
 }
 
 /** v4.21：召回场景——决定默认预算 */
-export type MemoryRecallScene = 'chat' | 'task' | 'intent-forget';
+export type MemoryRecallScene = 'chat' | 'task' | 'intent-forget' | 'meeting';
 
 export interface MemoryRecallBudget {
   maxItems: number;

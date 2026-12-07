@@ -120,6 +120,24 @@ export async function runMeetingTurn(
         content: m.content,
       })),
     );
+    const userContent = buildUserAnchor(mode, options.userContent, previousAssistantSpeaker === null);
+    let memoryBlock: string | null = null;
+    if (deps.readMeetingMemory) {
+      try {
+        const memory = await deps.readMeetingMemory({
+          meetingId: meeting.id,
+          topic: meeting.topic,
+          speakerId,
+          memberIds: speakerIds,
+          userAnchor: userContent,
+          recentTranscript: transcript,
+          signal,
+        });
+        memoryBlock = memory.block;
+      } catch {
+        memoryBlock = null;
+      }
+    }
     const system = buildMeetingSystem({
       selfName,
       userLabel: USER_LABEL,
@@ -127,8 +145,8 @@ export async function runMeetingTurn(
       transcriptLines: transcript,
       identityRuleTemplate: TEMPLATES.identityRule,
       lengthRule: TEMPLATES.lengthRule,
+      memoryBlock,
     });
-    const userContent = buildUserAnchor(mode, options.userContent, previousAssistantSpeaker === null);
 
     let raw = '';
     try {

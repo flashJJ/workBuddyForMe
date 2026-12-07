@@ -57,6 +57,16 @@ export interface MeetingServiceDeps {
   getMemberName: (assistantId: string) => string | null;
   /** 成员角色卡正文（buildPersonaBlock 结果；无卡/缺失返回 null） */
   getPersonaBlock: (assistantId: string) => string | null;
+  /** v6.20：逐发言者读取授权记忆；未提供时保持 v6.19 的纯转录行为。 */
+  readMeetingMemory?: (params: {
+    meetingId: string;
+    topic: string;
+    speakerId: string;
+    memberIds: string[];
+    userAnchor: string;
+    recentTranscript: string[];
+    signal?: AbortSignal;
+  }) => Promise<{ block: string | null }>;
   /** v2.20：事件写入回调（best-effort；用于 session_events 的 meeting scope） */
   onEvent?: (meetingId: string, event: MeetingEvent) => void;
 }

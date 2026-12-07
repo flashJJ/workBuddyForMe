@@ -161,8 +161,9 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     onComplete: (run) => completions.completeAgent(run),
     ownerId,
   });
+  const memories = createMemoryService(deps);
   // v1.9 M3：多助手会议（新表新调度，共用模型/角色卡人格；与协作分账）
-  const meetings = createMeetingService(createMeetingDeps(deps, assistants));
+  const meetings = createMeetingService(createMeetingDeps(deps, assistants, memories));
   // v0.8：flow 运行服务（内部复用 runtime；回填 resolver 打破构造环，
   // resolveTool 仅在实际遇到 flow:<id> 时懒调用）
   const workflows = createWorkflowRepository(db);
@@ -263,7 +264,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     knowledgeCompile: createCompileRunnerService(deps),
     documents: createDocumentService(deps), contentPacks: createContentPackService(deps),
     attachments,
-    memories: createMemoryService(deps), memoryWorkspace: createMemoryWorkspaceService(deps),
+    memories, memoryWorkspace: createMemoryWorkspaceService(deps),
     schedules,
     eventUsage: createEventUsageService(deps),
     eventTriggers: createEventTriggersService(deps),

@@ -24,6 +24,12 @@ export {
   type AutoNextDecision,
   type TranscriptEntry,
 } from './meeting-protocol';
+export { createMeetingMemoryReader } from './memory';
+export type {
+  MeetingMemoryReader,
+  MeetingMemoryReaderParams,
+  MeetingMemoryProjection,
+} from './memory';
 export type {
   MeetingEvent,
   MeetingService,

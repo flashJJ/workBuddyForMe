@@ -1,7 +1,18 @@
-import { createCharacterCardRepository } from '@wbfm/database';
+import {
+  createCharacterCardRepository,
+  createMeetingMemorySourceRepo,
+  createMeetingMemorySettingsRepo,
+  createMemoryRepository,
+} from '@wbfm/database';
 import { parseCharacterCard } from '@wbfm/shared/character-card';
-import { createMeetingSpeaker, completeMeetingText, type MeetingServiceDeps } from '@wbfm/core/meeting';
+import {
+  createMeetingSpeaker,
+  completeMeetingText,
+  createMeetingMemoryReader,
+  type MeetingServiceDeps,
+} from '@wbfm/core/meeting';
 import { buildPersonaBlock, resolveChatTargetForModelId } from '@wbfm/core/chat';
+import type { MemoryService } from '@wbfm/core/memory';
 import type { ServiceDeps } from '@wbfm/core/services';
 import type { AssistantsService } from '@wbfm/core/services';
 
@@ -14,8 +25,15 @@ import type { AssistantsService } from '@wbfm/core/services';
 export function createMeetingDeps(
   deps: ServiceDeps,
   assistants: AssistantsService,
+  memories: MemoryService,
 ): MeetingServiceDeps {
   const getAssistant = (id: string) => assistants.list().find((a) => a.id === id) ?? null;
+  const settings = createMeetingMemorySettingsRepo(deps.db);
+  const reader = createMeetingMemoryReader({
+    memory: memories,
+    repo: createMemoryRepository(deps.db),
+    sources: createMeetingMemorySourceRepo(deps.db),
+  });
 
   return {
     db: deps.db,
@@ -31,6 +49,12 @@ export function createMeetingDeps(
       if (!card) return null;
       const parsed = parseCharacterCard(card.rawMarkdown);
       return parsed.ok ? buildPersonaBlock(parsed.card) : null;
+    },
+    readMeetingMemory: async (params) => {
+      if (!settings.get(params.meetingId).readEnabled) return { block: null };
+      const enabled = params.memberIds.filter((id) => getAssistant(id)?.memoryEnabled === true);
+      if (!enabled.includes(params.speakerId)) return { block: null };
+      return reader.read({ ...params, memberIds: enabled });
     },
     onEvent: (meetingId, event) => {
       // v2.20：只落图需要的事件；delta 是流式帧，error 不进入图
