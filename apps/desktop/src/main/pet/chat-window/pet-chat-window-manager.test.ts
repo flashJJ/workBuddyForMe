@@ -21,14 +21,16 @@ import type { PetChatWindowBounds, PetChatWindowState } from './pet-chat-window-
 const WORK_AREA = { x: 0, y: 0, width: 1920, height: 1040 };
 
 interface FakeWindow extends PetChatWindowLike {
-  emit(event: string): void;
+  emit(event: string, ...args: unknown[]): void;
 }
 
 function createFakeWindow(initial: PetChatWindowBounds): FakeWindow {
   const handlers = new Map<string, Array<() => void>>();
-  const wcHandlers = new Map<string, Array<() => void>>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type EventHandler = (...args: any[]) => void;
+  const wcHandlers = new Map<string, EventHandler[]>();
   let actual = { ...initial };
-  const add = (map: Map<string, Array<() => void>>, event: string, cb: () => void) => {
+  const add = (map: Map<string, EventHandler[]>, event: string, cb: EventHandler) => {
     const list = map.get(event) ?? [];
     list.push(cb);
     map.set(event, list);
@@ -37,7 +39,7 @@ function createFakeWindow(initial: PetChatWindowBounds): FakeWindow {
     webContents: {
       send: vi.fn(),
       setWindowOpenHandler: vi.fn(),
-      on: (event, cb) => add(wcHandlers, event, cb),
+      on: (event: string, cb: EventHandler) => add(wcHandlers, event, cb),
     },
     isDestroyed: vi.fn(() => false),
     isMinimized: vi.fn(() => false),
@@ -56,9 +58,9 @@ function createFakeWindow(initial: PetChatWindowBounds): FakeWindow {
     on: (event, cb) => add(handlers, event, cb),
   };
   return Object.assign(win, {
-    emit(event: string) {
+    emit(event: string, ...args: unknown[]) {
       handlers.get(event)?.forEach((cb) => cb());
-      wcHandlers.get(event)?.forEach((cb) => cb());
+      wcHandlers.get(event)?.forEach((cb) => cb(...args));
     },
   });
 }

@@ -5,7 +5,7 @@ import { GlobalSearchHost } from '@/features/global-search';
 import { ShortcutsHost } from '@/features/shortcuts';
 import { OnboardingHost } from '@/features/onboarding';
 import { ReunionSignalHost } from '@/features/avatar';
-import { DeepLinkHost } from '@/features/navigation';
+import { DeepLinkHost, PetChatWindowGuard } from '@/features/navigation';
 import { MusicMiniPlayer, MusicProvider } from '@/features/music';
 import { MainBackground, MainBackgroundModeProvider, MainWorkspaceGlass } from '@/features/background';
 
@@ -29,6 +29,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           <OnboardingHost />
           <ReunionSignalHost />
           <DeepLinkHost />
+          <PetChatWindowGuard />
         </div>
         <MusicMiniPlayer />
       </MusicProvider>

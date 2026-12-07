@@ -14,6 +14,7 @@ import {
   PET_CHAT_SET_MUTED_CHANNEL,
   PET_CHAT_SET_PINNED_CHANNEL,
   isPetChatPromptKey,
+  sanitizeAppPath,
   petChatSetMutedRequestSchema,
   petChatSetPinnedRequestSchema,
   type PetChatPromptKey,
@@ -25,7 +26,7 @@ export interface PetChatWindowIpcActions {
   open(promptKey?: PetChatPromptKey): Promise<boolean> | boolean;
   close(): Promise<void> | void;
   minimize(): void;
-  focusMain(): void;
+  focusMain(path?: string): void;
   /** v6.5 M2：窗口状态快照 */
   getState(): PetChatWindowState;
   /** v6.5 M2：置顶开关 */
@@ -61,8 +62,8 @@ export function registerPetChatWindowIpc(
   ipc.on(PET_CHAT_MINIMIZE_CHANNEL, (event) => {
     if (guards.fromChatWindow(event.sender)) actions.minimize();
   });
-  ipc.on(PET_CHAT_FOCUS_MAIN_CHANNEL, (event) => {
-    if (guards.fromChatWindow(event.sender)) actions.focusMain();
+  ipc.on(PET_CHAT_FOCUS_MAIN_CHANNEL, (event, rawPath) => {
+    if (guards.fromChatWindow(event.sender)) actions.focusMain(sanitizeAppPath(rawPath));
   });
   // v6.5 M2：状态四通道都只接受当前私聊窗；非法来源/载荷返回 null
   ipc.handle(PET_CHAT_GET_STATE_CHANNEL, (event) =>

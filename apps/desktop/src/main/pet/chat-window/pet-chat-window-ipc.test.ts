@@ -64,6 +64,11 @@ describe('v6.4 M1：私聊窗 IPC 校验', () => {
     expect(actions.minimize).toHaveBeenCalledTimes(1);
     expect(actions.focusMain).toHaveBeenCalledTimes(1);
 
+    kit.emit('pet-chat:focus-main', chatWc, '/meetings?active=1');
+    expect(actions.focusMain).toHaveBeenLastCalledWith('/meetings?active=1');
+    kit.emit('pet-chat:focus-main', chatWc, '//evil.example');
+    expect(actions.focusMain).toHaveBeenLastCalledWith(undefined);
+
     void kit.invoke('pet-chat:close', petWc);
     expect(actions.close).not.toHaveBeenCalled();
     void kit.invoke('pet-chat:close', chatWc);

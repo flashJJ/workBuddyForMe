@@ -32,7 +32,7 @@ export function PetChatTitleBar({
     let alive = true;
     void bridge.getState().then(
       (state) => {
-        if (alive) setPinned(state.pinned);
+        if (alive && state) setPinned(state.pinned);
       },
       () => undefined,
     );

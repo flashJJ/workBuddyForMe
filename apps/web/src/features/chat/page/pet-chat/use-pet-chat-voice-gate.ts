@@ -42,7 +42,7 @@ export function usePetChatVoiceGate(input: {
     let alive = true;
     void bridge.getState().then(
       (state) => {
-        if (alive) setMutedState(state.muted);
+        if (alive && state) setMutedState(state.muted);
       },
       () => undefined,
     );

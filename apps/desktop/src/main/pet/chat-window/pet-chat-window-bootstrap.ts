@@ -34,7 +34,7 @@ export function createAppPetChatWindow(deps: AppPetChatWindowDeps): PetChatWindo
       open: (key) => manager.open(key),
       close: () => manager.close(),
       minimize: () => manager.minimize(),
-      focusMain: () => manager.focusMain(),
+      focusMain: (path) => manager.focusMain(path),
       // v6.5 M2：驻留状态四通道（置顶/静音/重置/快照）
       getState: () => manager.getState(),
       setPinned: (pinned) => manager.setPinned(pinned),

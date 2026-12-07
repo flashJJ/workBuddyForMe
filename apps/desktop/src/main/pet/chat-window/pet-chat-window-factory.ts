@@ -19,6 +19,10 @@ interface PetChatWebContentsLike {
   send(channel: string, payload?: unknown): void;
   setWindowOpenHandler(handler: (details: { url: string }) => { action: 'deny' }): void;
   on(event: 'did-finish-load', cb: () => void): unknown;
+  on(
+    event: 'will-navigate',
+    cb: (event: { preventDefault(): void }, target: string) => void,
+  ): unknown;
 }
 
 /** 私聊窗只需要这些能力，便于单测替身（不依赖真实 Electron 实例） */
