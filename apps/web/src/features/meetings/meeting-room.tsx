@@ -52,6 +52,8 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
     try {
       await sendTurn(content, mode);
       setDraft('');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('errors.UNKNOWN_ERROR'));
     } finally {
       setBusy(false);
     }
@@ -128,7 +130,7 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
           <button
             type="button"
             onClick={() => void abort()}
-            disabled={!active}
+            disabled={!active || busy}
             data-testid="meeting-abort"
             className="flex items-center gap-1 rounded border border-red-500/40 px-2 py-1 text-[11px] text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
           >
@@ -138,7 +140,7 @@ export function MeetingRoom({ meetingId }: { meetingId: string }) {
           <button
             type="button"
             onClick={() => void finish()}
-            disabled={!active}
+            disabled={!active || busy}
             data-testid="meeting-finish"
             className="flex items-center gap-1 rounded border px-2 py-1 text-[11px] disabled:opacity-50"
           >
