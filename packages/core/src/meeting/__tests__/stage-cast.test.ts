@@ -37,6 +37,23 @@ describe('会议舞台默认形象（v3.1）', () => {
     ]);
   });
 
+  it('未知内置 VRM 回落默认，自定义 VRM/Live2D/Haru 标识保持有效', () => {
+    const members = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }];
+    const cast = createMeetingCast(members, {
+      left: 'vrm:builtin:ghost',
+      center: 'vrm:custom:user-model',
+      right: 'live2d:haru',
+    }, 'vrm:builtin:missing-fallback');
+    expect(cast.map((m) => m.avatarModelId)).toEqual([
+      'vrm:builtin:rankaluli',
+      'vrm:custom:user-model',
+      'live2d:haru',
+    ]);
+    expect(createMeetingCast([{ id: 'a', name: 'A' }], { left: '  ' }).at(0)?.avatarModelId)
+      .toBe('vrm:builtin:rankaluli');
+    expect(createMeetingCast([{ id: 'a', name: 'A' }], undefined, 'haru').at(0)?.avatarModelId).toBe('haru');
+  });
+
   it('逐席形象覆盖只影响指定 slot，其他角色保持默认', () => {
     const cast = createMeetingCast(
       [

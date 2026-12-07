@@ -17,6 +17,8 @@ interface ControlsProps {
   speaking: boolean;
   stopping: boolean;
   ending: boolean;
+  calibrationNeeded?: boolean;
+  loadError?: boolean;
   meetingId: string;
   onInsertMention: (name: string) => void;
   onMode: (mode: 'manual' | 'all' | 'auto') => void;
@@ -28,6 +30,16 @@ interface ControlsProps {
 export function MeetingControls(props: ControlsProps) {
   const { t } = useI18n();
   return (
+    <div className="space-y-1">
+      {(props.loadError || props.calibrationNeeded) && (
+        <div
+          className="rounded-lg border border-amber-400/30 bg-black/70 px-2 py-1 text-[11px] text-amber-200"
+          data-testid="meeting-calibration-notice"
+          role="status"
+        >
+          {t(props.loadError ? 'stage.meeting.loadError' : 'stage.meeting.calibrating')}
+        </div>
+      )}
     <div className="meeting-controls flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-black/60 p-2 backdrop-blur-md">
       <select
         aria-label={t('meeting.room.members')}
@@ -65,7 +77,7 @@ export function MeetingControls(props: ControlsProps) {
         {props.stopping ? t('stage.meeting.stopping') : t('stage.meeting.stopTurn')}
       </button>
       {props.active ? (
-        <button type="button" className={MEETING_BTN} disabled={props.ending} onClick={props.onFinish}>
+        <button type="button" className={MEETING_BTN} disabled={props.ending || Boolean(props.sending)} onClick={props.onFinish}>
           {t('meeting.room.finish')}
         </button>
       ) : (
@@ -73,6 +85,7 @@ export function MeetingControls(props: ControlsProps) {
           {t('stage.meeting.backToRoom')}
         </a>
       )}
+    </div>
     </div>
   );
 }

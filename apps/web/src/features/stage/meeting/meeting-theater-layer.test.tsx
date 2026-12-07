@@ -131,6 +131,17 @@ describe('MeetingTheaterLayer chrome', () => {
     expect(commands.finish).toHaveBeenCalledTimes(1);
   });
 
+  it('未校准时显示可见暂停提示，恢复后消失', () => {
+    const meeting = { ...activeMeeting(), snapshotReady: true, needsCalibration: true };
+    const { rerender } = renderLayer({ meeting });
+    expect(screen.getByTestId('meeting-calibration-notice').textContent).toBe('stage.meeting.calibrating');
+    rerender(<MeetingTheaterLayer
+      meetingId="m1" meeting={{ ...meeting, needsCalibration: false }} controller={controller()} voice={voice()}
+      sound={false} onSoundChange={vi.fn()} onMouthChange={vi.fn()} visible onError={vi.fn()}
+    />);
+    expect(screen.queryByTestId('meeting-calibration-notice')).toBeNull();
+  });
+
   it('已开声时关闭声音会停止语音；终态隐藏输入并显示回会场链接', () => {
     const { rerender } = renderLayer({ sound: true });
     fireEvent.click(screen.getByTestId('meeting-sound'));

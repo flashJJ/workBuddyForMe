@@ -23,6 +23,8 @@ export interface MeetingLiveState {
   /** 首次详情已成功；断线后需成功校准才允许继续发送。 */
   snapshotReady: boolean;
   needsCalibration: boolean;
+  /** 首次详情失败：不是服务端 aborted，允许后续轮询恢复。 */
+  loadError: boolean;
 }
 
 export const MEETING_STAGE_MESSAGE_LIMIT = 12;
@@ -42,6 +44,7 @@ export function initialMeetingLiveState(): MeetingLiveState {
     turnState: null,
     snapshotReady: false,
     needsCalibration: true,
+    loadError: false,
   };
 }
 
@@ -64,7 +67,8 @@ export type MeetingLiveAction =
   | { type: 'turn_state'; state: 'running' | 'idle' | 'stopped'; revision?: number }
   | { type: 'status'; status: MeetingStatus; mode: MeetingMode; autoRounds: number }
   | { type: 'stopping'; value: boolean }
-  | { type: 'calibration'; needed: boolean };
+  | { type: 'calibration'; needed: boolean }
+  | { type: 'load_error'; value: boolean };
 
 export function reduceMeetingLiveState(
   state: MeetingLiveState,
@@ -102,6 +106,7 @@ export function reduceMeetingLiveState(
         draftDelta: null,
         snapshotReady: true,
         needsCalibration: false,
+        loadError: false,
       };
     }
     case 'message':
@@ -152,6 +157,8 @@ export function reduceMeetingLiveState(
       return { ...state, stopping: action.value };
     case 'calibration':
       return { ...state, needsCalibration: action.needed };
+    case 'load_error':
+      return { ...state, loadError: action.value };
     default:
       return state;
   }

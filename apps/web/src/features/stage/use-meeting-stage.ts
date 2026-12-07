@@ -58,7 +58,8 @@ export function useMeetingStage(
   const voiceEnabledRef = React.useRef(voiceEnabled);
   voiceEnabledRef.current = voiceEnabled;
   const [state, dispatch] = React.useReducer(reduceMeetingLiveState, undefined, initialMeetingLiveState);
-  const [memberCount, setMemberCount] = React.useState(0);
+  const [members, setMembers] = React.useState<MeetingDetailView['members']>([]);
+  const memberCount = members.filter((m) => !m.missing).length;
   const [cast, setCast] = React.useState<StageController['cast']>([]);
   const adapterRef = React.useRef<MeetingAdapterState | null>(null);
   const ignoreDeltaRef = React.useRef(false);
@@ -69,12 +70,21 @@ export function useMeetingStage(
     const signal = new AbortController();
     adapterRef.current = null;
     ignoreDeltaRef.current = false;
+    setMembers([]);
+    setCast([]);
     dispatch({ type: 'reset' });
 
     const loadDetail = async (initial = false): Promise<MeetingDetailView | null> => {
       try {
         const detail = await apiGet<MeetingDetailView>(API.meeting(meetingId));
         if (!stopped) {
+          const present = detail.members.filter((m) => !m.missing);
+          setMembers((current) => {
+            const nextPresent = current.filter((m) => !m.missing);
+            const same = nextPresent.length === present.length
+              && nextPresent.every((m, i) => m.id === present[i]?.id && m.name === present[i]?.name);
+            return same ? current : detail.members;
+          });
           dispatch({
             type: 'detail',
             status: detail.meeting.status,
@@ -88,10 +98,8 @@ export function useMeetingStage(
         }
         return detail;
       } catch {
-        // 只有首次加载失败才进入错误态；后台校准失败必须保留最后可读快照。
-        if (!stopped && initial) {
-          dispatch({ type: 'detail', status: 'aborted', mode: null, autoRounds: 0, messages: [] });
-        }
+        // 首载失败不是服务端终态；保留未就绪状态，后台轮询成功后可直接恢复。
+        if (!stopped && initial) dispatch({ type: 'load_error', value: true });
         return null;
       }
     };
@@ -100,11 +108,7 @@ export function useMeetingStage(
       const detail = await loadDetail(true);
       if (stopped || !detail) return;
       const presentMembers = detail.members.filter((m) => !m.missing);
-      const nextCast = createMeetingCast(presentMembers, overridesRef.current);
-      setCast(nextCast);
-      setMemberCount(presentMembers.length);
       adapterRef.current = createMeetingAdapterState(presentMembers);
-      controller.applyDirection({ t: 'cast', members: nextCast });
       dispatch({
         type: 'detail',
         status: detail.meeting.status,
@@ -193,6 +197,17 @@ export function useMeetingStage(
     // 控制器在会议生命周期内稳定；不把 SSE delta 状态作为依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meetingId]);
+
+  const presentMembers = React.useMemo(() => members.filter((m) => !m.missing), [members]);
+  const overrideKey = JSON.stringify(avatarOverrides ?? {});
+  React.useEffect(() => {
+    if (!meetingId || presentMembers.length === 0) return;
+    const nextCast = createMeetingCast(presentMembers, avatarOverrides);
+    setCast((current) => JSON.stringify(current) === JSON.stringify(nextCast) ? current : nextCast);
+    controller.applyDirection({ t: 'cast', members: nextCast });
+    // 只更新形象/席位映射；adapter 与语音/字幕代际不随覆盖变化重建。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meetingId, presentMembers, overrideKey, controller]);
 
   return { ...state, memberCount, cast };
 }

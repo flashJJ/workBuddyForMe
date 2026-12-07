@@ -113,4 +113,21 @@ describe('会场页详情校准与幂等提交', () => {
     expect(api.post).toHaveBeenCalledTimes(2);
     vi.restoreAllMocks();
   });
+
+  it('发送失败后重试沿用同一 requestId，成功后的下一次发送才换新键', async () => {
+    api.get.mockResolvedValue(detail());
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
+    api.post.mockRejectedValueOnce(new Error('response lost')).mockResolvedValueOnce({ ok: true });
+    const { result } = renderHook(() => useMeetingRoom('m1'));
+    await waitFor(() => expect(result.current.state.loading).toBe(false));
+
+    await expect(result.current.sendTurn('同一草稿', 'manual')).rejects.toThrow('response lost');
+    const firstId = api.post.mock.calls[0]?.[1]?.clientRequestId;
+    await result.current.sendTurn('同一草稿', 'manual');
+    expect(api.post.mock.calls[1]?.[1]?.clientRequestId).toBe(firstId);
+
+    await result.current.sendTurn('下一句', 'manual');
+    expect(api.post.mock.calls[2]?.[1]?.clientRequestId).toBeTruthy();
+    expect(api.post.mock.calls[2]?.[1]?.clientRequestId).not.toBe(firstId);
+  });
 });

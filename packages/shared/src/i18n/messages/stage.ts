@@ -105,6 +105,8 @@ export const zhStage = {
     soundOff: '开启声音',
     stopTurn: '停止本轮',
     stopping: '正在停止…',
+    calibrating: '实时连接已中断，正在校准会议状态；恢复前暂停发送。',
+    loadError: '会议详情加载失败，将在后台自动重试；恢复前暂停发送。',
     backToRoom: '返回会议与结论',
   },
   panel: {

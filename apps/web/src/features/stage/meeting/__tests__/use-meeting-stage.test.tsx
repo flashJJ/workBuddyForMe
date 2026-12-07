@@ -117,11 +117,48 @@ describe('useMeetingStage 详情校准', () => {
     vi.restoreAllMocks();
   });
 
-  it('首次详情加载失败仍进入 aborted，避免永久显示连接中', async () => {
-    api.get.mockRejectedValueOnce(new Error('not found'));
-    const { result } = renderHook(() => useMeetingStage('missing', controller()));
-    await waitFor(() => expect(result.current.status).toBe('aborted'));
+  it('首次详情失败只标记 loadError，后续 active 轮询可恢复，不被终态 guard 锁死', async () => {
+    let poll: (() => void) | undefined;
+    const originalSetInterval = window.setInterval.bind(window);
+    vi.spyOn(window, 'setInterval').mockImplementation(((handler: TimerHandler, timeout?: number) => {
+      if (timeout === 5000 && typeof handler === 'function') {
+        poll = handler as () => void;
+        return 1;
+      }
+      return originalSetInterval(handler, timeout);
+    }) as unknown as typeof window.setInterval);
+    api.get.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(detail);
+    const { result } = renderHook(() => useMeetingStage('m1', controller()));
+    await waitFor(() => expect(result.current.loadError).toBe(true));
+    expect(result.current.status).toBe('connecting');
+    expect(result.current.snapshotReady).toBe(false);
     expect(result.current.messages).toEqual([]);
+
+    await act(async () => { poll?.(); await Promise.resolve(); });
+    await waitFor(() => expect(result.current.status).toBe('active'));
+    expect(result.current.loadError).toBe(false);
+    expect(result.current.snapshotReady).toBe(true);
+    expect(result.current.messages).toEqual([message]);
+  });
+
+  it('会议中覆盖变化更新 cast，但不重建会议消息/turn 状态', async () => {
+    api.get.mockResolvedValue(detail);
+    const applyDirection = vi.fn();
+    const stageController = { ...controller(), applyDirection } as StageController;
+    const { result, rerender } = renderHook(
+      ({ overrides }) => useMeetingStage('m1', stageController, overrides),
+      { initialProps: { overrides: { left: 'vrm:builtin:feibi' } as Record<'left', string> } },
+    );
+    await waitFor(() => expect(result.current.cast).toHaveLength(2));
+    expect(result.current.cast[0]?.avatarModelId).toBe('vrm:builtin:feibi');
+    const revision = result.current.idleRevision;
+    const messages = result.current.messages;
+
+    rerender({ overrides: { left: 'vrm:custom:new-look' } });
+    await waitFor(() => expect(result.current.cast[0]?.avatarModelId).toBe('vrm:custom:new-look'));
+    expect(result.current.idleRevision).toBe(revision);
+    expect(result.current.messages).toBe(messages);
+    expect(result.current.status).toBe('active');
   });
 
   it('开声后 B 的模型 delta 不抢占仍在播放的 A 席；关声后恢复字幕方向', () => {
