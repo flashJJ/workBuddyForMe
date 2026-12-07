@@ -1,5 +1,5 @@
-import { DEV_SERVER_URL } from '../../config';
-import type { WindowBootInfo } from '../../window';
+import { DEV_SERVER_URL } from '../../../config';
+import type { WindowBootInfo } from '../../../window';
 
 /** 仅同源、非 /chat 的站内整页导航需要转交主窗；外链交给既有窗口策略。 */
 export function petChatWorkbenchPath(

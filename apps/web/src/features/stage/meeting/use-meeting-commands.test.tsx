@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as React from 'react';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '@/lib/api/client';
@@ -32,6 +33,18 @@ describe('useMeetingCommands', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(api.post.mock.calls[0]![1].content).toBe('第一条');
     expect(api.post.mock.calls[0]![1].clientRequestId).toBeTruthy();
+  });
+
+  it('StrictMode 重挂载后 POST 成功仍会清空 sending，不卡队列', async () => {
+    api.post.mockResolvedValue({ triggered: false });
+    const { result } = renderHook(
+      () => useMeetingCommands({ meetingId: 'm1', active: true, serverBusy: false }),
+      { wrapper: React.StrictMode },
+    );
+    act(() => result.current.submit('第一条'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.sending).toBeNull());
+    expect(result.current.queued).toHaveLength(0);
   });
 
   it('可移除指定排队项，不影响其他消息与 requestId', async () => {
@@ -87,6 +100,32 @@ describe('useMeetingCommands', () => {
     rerender({ idleRevision: 3, busy: true });
     rerender({ idleRevision: 4, busy: false });
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+  });
+
+  it('POST 返回前已收到 idle：不等待永远不会再来的 revision 增长', async () => {
+    let resolveSend!: (value: { triggered: boolean }) => void;
+    api.post
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveSend = resolve; }))
+      .mockResolvedValueOnce({ triggered: false });
+    const { result, rerender } = renderHook(
+      ({ idleRevision, busy }) => useMeetingCommands({
+        meetingId: 'm1', active: true, serverBusy: busy, idleRevision,
+      }),
+      { initialProps: { idleRevision: 4, busy: false } },
+    );
+    act(() => result.current.submit('第一条'));
+    await waitFor(() => expect(result.current.sending?.content).toBe('第一条'));
+    act(() => result.current.submit('第二条'));
+
+    // 模拟 turn 在 POST 响应前已经 idle，revision 从 4 增至 5，busy 也已回落。
+    rerender({ idleRevision: 5, busy: false });
+    await act(async () => {
+      resolveSend({ triggered: true });
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post.mock.calls[1]![1].content).toBe('第二条');
+    expect(result.current.queued).toHaveLength(0);
   });
 
   it('409 回队等待，不作为普通错误提示', async () => {

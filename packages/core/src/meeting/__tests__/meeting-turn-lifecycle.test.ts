@@ -5,7 +5,7 @@ import {
   TEST_MEMBERS,
   waitTurnDone,
   type MeetingHarness,
-} from './meeting-test-harness';
+} from '../meeting-test-harness';
 
 describe('v6.19 meeting turn lifecycle', () => {
   let h: MeetingHarness;

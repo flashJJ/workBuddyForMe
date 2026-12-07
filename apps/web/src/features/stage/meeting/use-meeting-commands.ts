@@ -35,6 +35,8 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const failuresRef = React.useRef(0);
   const retryTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleBarrierRef = React.useRef<number | null>(null);
+  const idleRevisionRef = React.useRef(idleRevision);
+  idleRevisionRef.current = idleRevision;
   const sendingRef = React.useRef(false);
   const sendSettledRef = React.useRef<Promise<void> | null>(null);
   const outboxRef = React.useRef(outbox);
@@ -45,9 +47,13 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const onErrorRef = React.useRef(onError);
   onErrorRef.current = onError;
 
-  React.useEffect(() => () => {
-    mountedRef.current = false;
-    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+  React.useEffect(() => {
+    // StrictMode 会 setup→cleanup→setup；每次 setup 都必须重新标记为已挂载。
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
   }, []);
 
   const sendNext = React.useCallback(async () => {
@@ -64,6 +70,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     outboxRef.current = taken.state;
     setOutbox(taken.state);
     const item = taken.turn;
+    const revisionAtSend = idleRevision;
     let settle!: () => void;
     sendSettledRef.current = new Promise<void>((resolve) => { settle = resolve; });
     try {
@@ -74,10 +81,12 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
       failuresRef.current = 0;
       waitReasonRef.current = null;
       setWaitReason(null);
-      // 真正触发模型时等下一个 idle/stopped；无 @ 消息不产生 turn，可直接发下一条。
-      if (result.triggered && !result.replayed) {
-        idleBarrierRef.current = idleRevision;
-        setIdleBarrier(idleRevision);
+      // idle 可能先于 POST 响应到达；revision 每个 turn 单调递增，观察到变化即无需再等下一个 idle。
+      const latestRevision = idleRevisionRef.current;
+      const turnStateObserved = latestRevision > revisionAtSend;
+      if (result.triggered && !result.replayed && !turnStateObserved) {
+        idleBarrierRef.current = latestRevision;
+        setIdleBarrier(latestRevision);
       }
       if (!mountedRef.current) return;
       const next = markTurnSent(outboxRef.current, item.key);
@@ -213,6 +222,8 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   return {
     queued: outbox.queued,
     sending: outbox.sending,
+    waitReason,
+    idleBarrier,
     stopping,
     ending,
     submit,

@@ -22,7 +22,7 @@ import {
   type PetChatWindowBounds,
   type PetChatWorkArea,
 } from './pet-chat-window-state';
-import { petChatWorkbenchPath } from './pet-chat-navigation';
+import { petChatWorkbenchPath } from './navigation/pet-chat-navigation';
 import { PetChatWindowGeometry } from './pet-chat-window-geometry';
 import { PetChatWindowResidency } from './pet-chat-window-residency';
 import { PetChatWindowSnapper } from './pet-chat-window-snap';
