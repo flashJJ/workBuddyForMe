@@ -79,7 +79,7 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, sou
 
   return (
     <div
-      className={`absolute inset-x-0 bottom-0 z-40 mx-auto w-full max-w-3xl space-y-1.5 p-3 transition-opacity duration-200 ${shown ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
+      className={`meeting-theater absolute inset-x-0 bottom-0 z-40 mx-auto w-full max-w-3xl space-y-1.5 p-3 transition-opacity duration-200 ${shown ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}
       data-testid="meeting-theater-layer"
       data-busy={meeting.turnBusy}
       data-visible={shown}

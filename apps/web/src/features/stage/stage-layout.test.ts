@@ -8,6 +8,7 @@ import {
   clampSceneZoom,
   computeActorLayout,
   DEFAULT_SLOT_PLACEMENTS,
+  meetingPosition,
   resolvePlacement,
   slotScaleFromLayout,
   stageFacingYaw,
@@ -26,6 +27,14 @@ describe('v1.9 舞台布局纯函数', () => {
     expect(left.x).toBe(DEFAULT_SLOT_PLACEMENTS.left.x);
     expect(right.x).toBe(1 - DEFAULT_SLOT_PLACEMENTS.left.x);
     expect(DEFAULT_SLOT_PLACEMENTS.center.x).toBe(0.5);
+  });
+
+  it('会议窄屏缩小并上移，宽屏默认坐标保持不变', () => {
+    expect(meetingPosition(0, 2)).toEqual({ x: 0.31, y: 0.66, scale: 0.96 });
+    expect(meetingPosition(1, 2, true)).toEqual({ x: 0.73, y: 0.47, scale: 0.56 });
+    expect(meetingPosition(3, 4, true)).toMatchObject({ x: 0.84, y: 0.49, scale: 0.43 });
+    const narrow = computeActorLayout('left', payload(), null, meetingPosition(0, 2, true));
+    expect(narrow.heightVh).toBeLessThan(50);
   });
 
   it('相对位置朝向：左右向内、中间正向，拖拽后重算', () => {

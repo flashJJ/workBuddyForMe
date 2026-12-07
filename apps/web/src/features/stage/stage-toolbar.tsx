@@ -165,7 +165,7 @@ export function StageToolbar(props: Props) {
         onExitTheater={() => props.onSwitchMode?.('mock')}
       />
 
-      <section className="space-y-1 rounded-lg border border-white/10 bg-white/[0.03] p-1.5">
+      <section className="stage-power-section space-y-1 rounded-lg border border-white/10 bg-white/[0.03] p-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] uppercase tracking-wider text-white/45">
             {t('stage.panel.power')}

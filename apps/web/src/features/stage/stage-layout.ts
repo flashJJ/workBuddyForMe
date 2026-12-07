@@ -42,17 +42,24 @@ export const SLOT_ORDER: StageSlot[] = ['left', 'center', 'right', 'farRight'];
 export function meetingPosition(
   index: number,
   count: number,
+  narrow = false,
 ): { x: number; y: number; scale: number } {
   if (count <= 2) {
-    return index === 0
-      ? { x: 0.31, y: 0.66, scale: 0.96 }
-      : { x: 0.69, y: 0.66, scale: 0.96 };
+    return narrow
+      ? { x: index === 0 ? 0.27 : 0.73, y: 0.47, scale: 0.56 }
+      : index === 0
+        ? { x: 0.31, y: 0.66, scale: 0.96 }
+        : { x: 0.69, y: 0.66, scale: 0.96 };
   }
   if (count >= 4) {
-    const xs = [0.13, 0.38, 0.62, 0.87];
-    return { x: xs[index] ?? 0.5, y: 0.68, scale: 0.86 };
+    const xs = narrow ? [0.16, 0.39, 0.61, 0.84] : [0.13, 0.38, 0.62, 0.87];
+    return { x: xs[index] ?? 0.5, y: narrow ? 0.49 : 0.68, scale: narrow ? 0.43 : 0.86 };
   }
-  return { x: [0.21, 0.5, 0.79][index] ?? 0.5, y: 0.66, scale: index === 1 ? 1 : 0.92 };
+  return {
+    x: [0.21, 0.5, 0.79][index] ?? 0.5,
+    y: narrow ? 0.47 : 0.66,
+    scale: narrow ? 0.5 : index === 1 ? 1 : 0.92,
+  };
 }
 
 export function resolvePlacement(

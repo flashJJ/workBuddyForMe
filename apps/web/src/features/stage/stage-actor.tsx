@@ -42,6 +42,8 @@ interface StageActorProps {
   showNameplate: boolean;
   /** 会议底部有转录/控制区时，姓名牌上移避免与输入框重叠。 */
   compactNameplate?: boolean;
+  /** 窄屏只保留名字，减少与会议控制区的重叠面积。 */
+  narrowNameplate?: boolean;
   getLevel: () => number;
   onPlacementChange: (slot: StageSlot, placement: StageSlotPlacement) => void;
   onActorScale: (slot: StageSlot, scale: number) => void;
@@ -288,6 +290,7 @@ export function StageActor(props: StageActorProps) {
           expression={props.expression}
           actionLabelKey={props.actionLabelKey}
           compact={props.compactNameplate}
+          narrow={props.narrowNameplate}
         />
       )}
     </div>
