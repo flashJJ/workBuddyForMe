@@ -65,6 +65,10 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, vis
       data-testid="meeting-theater-layer"
       data-busy={meeting.turnBusy}
       data-visible={shown}
+      data-wait-reason={commands.waitReason ?? ''}
+      data-idle-barrier={commands.idleBarrier ?? ''}
+      data-idle-revision={meeting.idleRevision}
+      data-sending={Boolean(commands.sending)}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);

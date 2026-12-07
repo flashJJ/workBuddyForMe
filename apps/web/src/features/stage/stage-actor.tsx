@@ -3,7 +3,6 @@
 import * as React from 'react';
 import { AvatarCanvasRouter } from '@/features/avatar';
 import type { Live2dController, ExpressionTag, VrmOutfitId } from '@/features/avatar';
-import { useI18n } from '@/lib/i18n/use-i18n';
 import { isVrmAvatarId } from '@wbfm/shared/schemas';
 import type {
   CameraRigView,
@@ -19,6 +18,7 @@ import { useActorSceneCue } from './props/use-actor-scene-cue';
 import type { StageMotionCue } from './theater/stage-motion-cue';
 import type { StagePropCue, StageSceneCue } from './script/script-prop';
 import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from './motion/stage-motion-menu';
+import { StageActorNameplate } from './overlays/stage-actor-nameplate';
 
 interface StageActorProps {
   slot: StageSlot;
@@ -40,6 +40,8 @@ interface StageActorProps {
   actionLabelKey?: string;
   speaking: boolean;
   showNameplate: boolean;
+  /** 会议底部有转录/控制区时，姓名牌上移避免与输入框重叠。 */
+  compactNameplate?: boolean;
   getLevel: () => number;
   onPlacementChange: (slot: StageSlot, placement: StageSlotPlacement) => void;
   onActorScale: (slot: StageSlot, scale: number) => void;
@@ -69,7 +71,6 @@ interface StageActorProps {
  * - 名字牌：名字（强）/表情+动作（弱色）一行分层。
  */
 export function StageActor(props: StageActorProps) {
-  const { t } = useI18n();
   const isVrm = isVrmAvatarId(props.member.avatarModelId);
   const controllerRef = React.useRef<Live2dController | null>(null);
   const dragRef = React.useRef<{
@@ -281,18 +282,13 @@ export function StageActor(props: StageActorProps) {
       )}
 
       {props.showNameplate && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-[6vh] flex flex-col items-center gap-0.5 pb-1 text-center"
-          data-testid={`stage-nameplate-${props.slot}`}
-        >
-          <span className="rounded bg-black/45 px-2 text-sm font-semibold tracking-wide text-white">
-            {props.member.displayName}
-          </span>
-          <span className="rounded bg-black/30 px-1.5 text-[11px] text-white/80">
-            {t(`stage.expression.${props.expression}` as never)}
-            {props.actionLabelKey ? ` · ${t(props.actionLabelKey as never)}` : ''}
-          </span>
-        </div>
+        <StageActorNameplate
+          slot={props.slot}
+          member={props.member}
+          expression={props.expression}
+          actionLabelKey={props.actionLabelKey}
+          compact={props.compactNameplate}
+        />
       )}
     </div>
   );

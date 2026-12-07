@@ -176,6 +176,7 @@ export function StageRoot() {
             }
             speaking={slot === c.speakingSlot && Boolean(c.speech[slot])}
             showNameplate={c.payload.showNameplates}
+            compactNameplate={mode === 'meeting'}
             getLevel={stageLevel(c.levelReader(slot), voice.speaking && slot === c.speakingSlot && Boolean(c.speech[slot]), voice.getLevel)}
             motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : mode === 'script' ? (script.motionCues[slot] ?? null) : null} motionCueKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[slot] : undefined}
             propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined} sceneCue={mode === 'script' ? (script.sceneCues[slot] ?? null) : null}
