@@ -89,7 +89,7 @@ export function MemoryRow({
               })}
             </span>
           )}
-          {memory.source === 'meeting' ? null : sourceHref ? (
+          {sourceHref ? (
             <Link
               href={sourceHref}
               className="text-teal-600 hover:underline dark:text-teal-400"
@@ -99,7 +99,7 @@ export function MemoryRow({
                 ? t('memory.openSourceMessage')
                 : t('memory.openSourceConversation')}
             </Link>
-          ) : (
+          ) : memory.source === 'meeting' ? null : (
             <span data-testid="memory-source-unknown">{t('memory.sourceUnknown')}</span>
           )}
         </div>

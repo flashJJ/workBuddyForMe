@@ -129,6 +129,7 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
     const content = useCandidate ? fields.content : existing.content;
     const memory = repo.update(existing.id, {
       content,
+      ...(fields.source === 'meeting' ? { source: 'meeting' as const } : {}),
       importance: Math.max(existing.importance, fields.importance),
       confidence: Math.max(existing.confidence, fields.confidence ?? 1),
       pinned: existing.pinned || fields.pinned === true,
@@ -151,6 +152,9 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
       previous.id,
       {
         ...fields,
+        source: fields.source === 'meeting' || previous.source === 'meeting'
+          ? 'meeting'
+          : fields.source,
         pinned: fields.pinned === true || previous.pinned,
         subjectKey: previous.subjectKey ?? fields.subjectKey ?? null,
       },

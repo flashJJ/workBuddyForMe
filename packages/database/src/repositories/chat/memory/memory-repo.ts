@@ -68,6 +68,7 @@ export function createMemoryRepository(db: DatabaseInstance) {
         content: 'content',
         importance: 'importance',
         status: 'status',
+        source: 'source',
         pinned: 'pinned',
         confidence: 'confidence',
         subjectKey: 'subject_key',
