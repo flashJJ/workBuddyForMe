@@ -79,7 +79,9 @@ export function createMemoryRecall(
     if (vector) {
       for (const hit of searchMemoryVectors(db, {
         vector,
+        // 向量仓储在带授权条件时有界放大 ANN，再按这里的 k 截断。
         k: MEMORY_HYBRID_CANDIDATES,
+        scope: input.scope,
       })) {
         if (hit.distance <= MEMORY_RECALL_MAX_DISTANCE) {
           semanticScores.set(String(hit.memoryId), recallScore(hit.distance));
@@ -131,7 +133,13 @@ export function createMemoryRecall(
     const neighborScores = new Map<string, { score: number; viaId: string }>();
     for (const neighbor of edgeRepo.listNeighbors(
       seeds.map((memory) => memory.id),
-      { assistantId: input.scope.assistantId ?? null, now },
+      {
+        assistantId: input.scope.assistantId ?? null,
+        now,
+        ...(input.scope.meetingMemberIds !== undefined
+          ? { meetingMemberIds: input.scope.meetingMemberIds }
+          : {}),
+      },
     )) {
       const seed = seeds.find((memory) => memory.id === neighbor.viaId);
       if (!seed) continue;

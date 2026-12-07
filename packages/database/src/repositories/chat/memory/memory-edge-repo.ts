@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseInstance } from '../../../client';
 import { nowIso } from '../../ops/mappers';
+import { applyScope, type MemoryScopeFilter } from './memory-repo-types';
 
 /**
  * v2.31 P0 记忆关系边仓储：
@@ -64,11 +65,35 @@ export function createMemoryEdgeRepository(db: DatabaseInstance) {
     /** 取一组种子记忆的对端邻居（去重交给调用方），只返回 active、未置顶、作用域可见的记忆 */
     listNeighbors(
       seedIds: string[],
-      options: { assistantId?: string | null; now?: Date } = {},
+      options: {
+        assistantId?: string | null;
+        now?: Date;
+        meetingMemberIds?: string[];
+        conversationId?: string | null;
+      } = {},
     ): MemoryEdgeNeighbor[] {
       if (seedIds.length === 0) return [];
       const placeholders = seedIds.map(() => '?').join(', ');
       const now = (options.now ?? new Date()).toISOString();
+      const where = [
+        `(e.from_id IN (${placeholders}) OR e.to_id IN (${placeholders}))`,
+        `m.status = 'active'`,
+        `m.pinned = 0`,
+        `(m.ttl_at IS NULL OR m.ttl_at > @now)`,
+      ];
+      const bind: Record<string, unknown> = { now };
+      applyScope(
+        {
+          assistantId: options.assistantId ?? null,
+          conversationId: options.conversationId ?? null,
+          ...(options.meetingMemberIds !== undefined
+            ? { meetingMemberIds: options.meetingMemberIds }
+            : {}),
+        },
+        where,
+        bind,
+        'm',
+      );
       const rows = db
         .prepare(
           `SELECT CASE WHEN e.from_id IN (${placeholders}) THEN e.to_id ELSE e.from_id END AS memory_id,
@@ -77,16 +102,9 @@ export function createMemoryEdgeRepository(db: DatabaseInstance) {
              FROM memory_edges e
              JOIN memories m
                ON m.id = CAST(CASE WHEN e.from_id IN (${placeholders}) THEN e.to_id ELSE e.from_id END AS INTEGER)
-            WHERE (e.from_id IN (${placeholders}) OR e.to_id IN (${placeholders}))
-              AND m.status = 'active'
-              AND m.pinned = 0
-              AND (m.scope = 'global' OR m.assistant_id = @assistantId)
-              AND (m.ttl_at IS NULL OR m.ttl_at > @now)`,
+            WHERE ${where.join(' AND ')}`,
         )
-        .all(...seedIds, ...seedIds, ...seedIds, ...seedIds, ...seedIds, {
-          assistantId: options.assistantId ?? null,
-          now,
-        }) as EdgeRow[];
+        .all(...seedIds, ...seedIds, ...seedIds, ...seedIds, ...seedIds, bind) as EdgeRow[];
       return rows.map((row) => ({
         memoryId: String(row.memory_id),
         viaId: String(row.via_id),

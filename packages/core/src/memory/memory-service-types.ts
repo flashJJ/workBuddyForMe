@@ -33,6 +33,8 @@ export interface RememberOptions {
   assistantId?: string | null;
   /** v2.26：写入来源（缺省按候选类型推断） */
   source?: MemorySource;
+  /** v6.20：meeting 作用域的正式接收者；同界去重要求集合完全一致。 */
+  recipientIds?: string[];
   /** v2.26：批量写入的 TTL（临时事件用，null=永久） */
   ttlAt?: string | null;
   /** v2.28：跳过嵌入调用（实时约束等纯规则写入，零模型成本） */
@@ -44,9 +46,10 @@ export interface RememberOptions {
 export interface RecallOptions {
   signal?: AbortSignal;
   traceParent?: TraceHandle | null;
-  /** v2.26：作用域过滤——当前助手与会话 */
+  /** 作用域过滤——当前助手与会话；v6.20 会议提供启用成员全集。 */
   assistantId?: string | null;
   conversationId?: string | null;
+  meetingMemberIds?: string[];
 }
 
 /** v4.21：召回场景——决定默认预算 */
@@ -112,6 +115,8 @@ export interface RememberOneInput {
   scope?: MemoryScope;
   assistantId?: string | null;
   source?: MemorySource;
+  /** meeting 作用域的接收者；其他作用域忽略。 */
+  recipientIds?: string[];
   subjectKey?: string | null;
   pinned?: boolean;
   /** v2.26：TTL 到期时间（临时事件/工作记忆状态用，null=永久） */

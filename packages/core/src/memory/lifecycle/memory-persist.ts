@@ -22,6 +22,8 @@ export interface PersistContext {
   sourceConversationId: string | null;
   sourceMessageId: string | null;
   source: MemorySource;
+  /** v6.20：会议记忆接收者，用于精确同界去重。 */
+  recipientIds?: string[];
   /** v2.26：临时事件 TTL（null=永久） */
   ttlAt?: string | null;
 }
@@ -43,6 +45,7 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
       scope: ctx.scope,
       assistantId: ctx.assistantId,
       conversationId: ctx.sourceConversationId,
+      recipientIds: ctx.recipientIds,
     };
     // 嵌入模型维度变化后旧向量表不可用：本条记忆降级为只写 FTS，避免整条写入失败
     let effectiveVector = vector;
@@ -53,7 +56,14 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
     let nearest: { id: string; distance: number } | null = null;
     if (effectiveVector) {
       ensureMemoryVectorTable(db, effectiveVector.length);
-      const hit = pickDuplicateTarget(searchMemoryVectors(db, { vector: effectiveVector, k: 1 })[0]);
+      const hit = pickDuplicateTarget(
+        searchMemoryVectors(db, {
+          vector: effectiveVector,
+          k: 1,
+          // 会议候选只能与同一可见性边界内的记忆做语义去重，禁止跨私有/共享/全局合并。
+          ...(ctx.source === 'meeting' ? { exactScope } : {}),
+        })[0],
+      );
       if (hit) nearest = { id: String(hit.id), distance: hit.distance };
     }
     const sameSubject = candidate.subjectKey
@@ -149,6 +159,13 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
     if (!result) return create(fields, vector, actor);
     upsertMemoryFts(db, { id: Number(result.next.id), content: result.next.content });
     if (vector) upsertMemoryVector(db, { id: Number(result.next.id), vector });
+    if (fields.scope === 'meeting') {
+      // 同界取代：接收者集合已经完全一致；把授权复制到新版本，旧版本保留审计与历史来源。
+      db.prepare(
+        `INSERT OR IGNORE INTO meeting_memory_grants(memory_id,assistant_id,created_at)
+         SELECT ?, assistant_id, created_at FROM meeting_memory_grants WHERE memory_id = ?`,
+      ).run(result.next.id, previous.id);
+    }
     return { memory: result.next, action: 'supersede', replacedPrevious: result.previous };
   }
 
