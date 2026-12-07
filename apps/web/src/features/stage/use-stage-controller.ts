@@ -155,8 +155,15 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
       );
       if (d.t === 'speech' || d.t === 'cast') applySpeechDirection(d);
     },
-    [applySpeechDirection],
+    [applySpeechDirection, setSpeech],
   );
+
+  /** TTS 队列直接调用 showSpeech 时也必须更新舞台最近字幕（lastLine）。 */
+  const showSpeechWithLine = React.useCallback((slot: StageSlot, text: string, ttlMs?: number) => {
+    const speechId = showSpeech(slot, text, ttlMs);
+    setLastLine({ slot, text });
+    return speechId;
+  }, [showSpeech]);
 
   const nextSpeaker = React.useCallback(() => {
     const current = focusRef.current;
@@ -264,7 +271,7 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
     nextSpeaker,
     sayLine,
     clearSpeech,
-    showSpeech,
+    showSpeech: showSpeechWithLine,
     cycleExpression,
     defocus,
     setPowerMode,

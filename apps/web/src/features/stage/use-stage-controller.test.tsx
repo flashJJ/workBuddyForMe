@@ -57,6 +57,14 @@ describe('舞台发言者与焦点分离（B-125）', () => {
     expect(result.current.levelReader('right')()).toBe(0);
   });
 
+  it('TTS 直接 showSpeech 同步更新最近字幕，不只更新 speaker', () => {
+    const { result } = setup();
+    act(() => result.current.showSpeech('right', '正在播放的台词', 60_000));
+    expect(result.current.speakingSlot).toBe('right');
+    expect(result.current.speech.right).toBe('正在播放的台词');
+    expect(result.current.lastLine).toEqual({ slot: 'right', text: '正在播放的台词' });
+  });
+
   it('ttl 到期清空口型与发言者，后续切焦点不再开口', () => {
     const { result } = setup();
     act(() => result.current.applyDirection({

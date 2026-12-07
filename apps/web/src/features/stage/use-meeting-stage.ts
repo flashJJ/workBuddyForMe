@@ -5,6 +5,7 @@ import { API } from '@/lib/api/endpoints';
 import { apiGet, withManagedHeaders } from '@/lib/api/client';
 import { SseReader, type RawSseEvent } from '@/lib/api/sse-reader';
 import type { MeetingDetailView } from '@wbfm/shared/types';
+import type { StageDirection } from '@wbfm/shared/schemas';
 import {
   adaptMeetingFrame,
   createMeetingAdapterState,
@@ -30,6 +31,18 @@ const MEETING_EVENT_NAMES = new Set<RawSseEvent['event']>([
 
 type MeetingFrame = Parameters<typeof adaptMeetingFrame>[1];
 
+/** 开声后 speaker/字幕归 TTS 播放队列；焦点、动作和转录状态仍实时消费。 */
+export function dispatchMeetingDirections(
+  directions: StageDirection[],
+  voiceEnabled: boolean,
+  apply: (direction: StageDirection) => void,
+): void {
+  for (const direction of directions) {
+    if (voiceEnabled && direction.t === 'speech') continue;
+    apply(direction);
+  }
+}
+
 function narrow(raw: RawSseEvent): MeetingFrame | null {
   return MEETING_EVENT_NAMES.has(raw.event) ? (raw as unknown as MeetingFrame) : null;
 }
@@ -38,9 +51,12 @@ export function useMeetingStage(
   meetingId: string | null,
   controller: StageController,
   avatarOverrides?: Partial<Record<'left' | 'center' | 'right' | 'farRight', string>>,
+  voiceEnabled = false,
 ): MeetingLiveState & { memberCount: number; cast: StageController['cast'] } {
   const overridesRef = React.useRef(avatarOverrides);
   overridesRef.current = avatarOverrides;
+  const voiceEnabledRef = React.useRef(voiceEnabled);
+  voiceEnabledRef.current = voiceEnabled;
   const [state, dispatch] = React.useReducer(reduceMeetingLiveState, undefined, initialMeetingLiveState);
   const [memberCount, setMemberCount] = React.useState(0);
   const [cast, setCast] = React.useState<StageController['cast']>([]);
@@ -140,9 +156,11 @@ export function useMeetingStage(
               if (frame.data.status !== 'active') controller.clearSpeech();
             }
             if (adapterRef.current) {
-              for (const direction of adaptMeetingFrame(adapterRef.current, frame)) {
-                controller.applyDirection(direction);
-              }
+              dispatchMeetingDirections(
+                adaptMeetingFrame(adapterRef.current, frame),
+                voiceEnabledRef.current,
+                controller.applyDirection,
+              );
             }
           }
         }

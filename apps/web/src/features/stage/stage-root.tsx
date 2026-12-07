@@ -8,6 +8,7 @@ import { cameraRigFor, isVrmAvatarId } from '@wbfm/shared/schemas';
 import { StageBackgroundLayer } from './stage-background';
 import { StageActor } from './stage-actor';
 import { StageOverlays } from './overlays/stage-overlays';
+import { useMeetingMouth } from './meeting/mouth/use-meeting-mouth';
 import { StageToolbar } from './stage-toolbar';
 import { StageMotionMenu } from './motion/stage-motion-menu';
 import { StageLive2dLayer, type StageLive2dActor } from './live2d';
@@ -15,7 +16,6 @@ import { StageBackground } from '@/features/background';
 import { computeActorLayout, meetingPosition, stageFacingYaw } from './stage-layout';
 import { useStageController, type StageMode } from './use-stage-controller';
 import { StageStatusBadges } from './panels/stage-status-badges';
-import { stageLevel } from './panels/stage-level';
 import { useExitStage } from './panels/use-exit-stage';
 import { useStageKeyboard } from './panels/use-stage-keyboard';
 import { resolveActiveLine } from './panels/stage-dialog-state';
@@ -56,6 +56,7 @@ export function StageRoot() {
   });
   const { episode, options: episodeOptions, select: setTheaterEpisodeId } = useTheaterEpisode(episodeId, locale);
   const [shareOpen, setShareOpen] = React.useState(false);
+  const [meetingSound, setMeetingSound] = React.useState(false);
   const { say, stop, voice } = useStageSpeech({
     mode,
     cast: c.cast,
@@ -71,7 +72,7 @@ export function StageRoot() {
     stopVoice: stop,
   });
   useStageRun(runId, c);
-  const meeting = useMeetingStage(meetingId, c, mode === 'meeting' ? c.payload.cast : undefined);
+  const meeting = useMeetingStage(meetingId, c, mode === 'meeting' ? c.payload.cast : undefined, mode === 'meeting' && meetingSound);
   const exitStage = useExitStage();
   useStageKeyboard(c, exitStage);
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -98,6 +99,11 @@ export function StageRoot() {
   // v6.2 M1–M3：镜头/灯光 rig 与共享道具（渲染席位 + 本地化落点）
   const { cameraRigForSlot, lightingRig, stagePropOwner, sharedProps } = useScriptStageView(mode, script, c.cast);
 
+  const { setMouth: setMeetingMouth, mouthBySlot } = useMeetingMouth({
+    mode, sound: meetingSound, cast: c.cast, speakingSlot: c.speakingSlot,
+    speech: c.speech, levelReader: c.levelReader, voice,
+  });
+
   // 每个槽位的布局只算一次：共享 Live2D 层与 DOM 命中盒必须使用同一组坐标
   const actorViews = c.cast.map((member, castIndex) => {
     const slot = member.slot;
@@ -123,13 +129,7 @@ export function StageRoot() {
       modelId: view.member.avatarModelId,
       layout: view.layout,
       expression: c.expressions[view.slot]!,
-      speaking: view.slot === c.speakingSlot && Boolean(c.speech[view.slot]),
-      // 有真实语音时用播放电平驱动口型，合成失败/未启用时退回控制器的正弦口型
-      getLevel: stageLevel(
-        c.levelReader(view.slot),
-        voice.speaking && view.slot === c.speakingSlot && Boolean(c.speech[view.slot]),
-        voice.getLevel,
-      ),
+      ...(mouthBySlot.get(view.slot) ?? { speaking: false, getLevel: () => 0 }),
     }));
   return (
     <div
@@ -174,10 +174,10 @@ export function StageRoot() {
             actionLabelKey={
               mode === 'mock' ? member.actionLabelKey : `stage.run.action.${c.motions[slot]}`
             }
-            speaking={slot === c.speakingSlot && Boolean(c.speech[slot])}
+            speaking={mouthBySlot.get(slot)?.speaking ?? false}
             showNameplate={c.payload.showNameplates}
             compactNameplate={mode === 'meeting'}
-            getLevel={stageLevel(c.levelReader(slot), voice.speaking && slot === c.speakingSlot && Boolean(c.speech[slot]), voice.getLevel)}
+            getLevel={mouthBySlot.get(slot)?.getLevel ?? (() => 0)}
             motionCue={mode === 'theater' && slot === theater.current.slot ? theater.cue : mode === 'script' ? (script.motionCues[slot] ?? null) : null} motionCueKey={mode === 'theater' ? theater.index : mode === 'script' ? script.motionKeys[slot] : undefined}
             propCue={mode === 'script' ? (script.propCues[slot] ?? null) : null} propCueKey={mode === 'script' ? script.propKeys[slot] : undefined} sceneCue={mode === 'script' ? (script.sceneCues[slot] ?? null) : null}
             stageFacing={stageFacingYaw(layout.leftPct, actorViews.filter((view) => view.slot !== slot).map((view) => view.layout.leftPct))}
@@ -217,6 +217,9 @@ export function StageRoot() {
         setShareOpen={setShareOpen}
         onError={(message) => toast.error(message)}
         onScreenshot={() => void c.requestScreenshot()}
+        meetingSound={meetingSound}
+        onMeetingSoundChange={setMeetingSound}
+        onMeetingMouthChange={setMeetingMouth}
       />
 
 
