@@ -47,6 +47,9 @@ export const meetingCreateSchema = z.object({
   mode: z.enum(MEETING_MODES).default('manual'),
   /** 全会议共用一份模型配置（models.id）；null=系统默认对话模型 */
   modelId: z.string().trim().max(80).nullable().optional(),
+  /** v6.20：新会议缺省开启；历史会议迁移后关闭。 */
+  memoryReadEnabled: z.boolean().optional(),
+  memoryCaptureEnabled: z.boolean().optional(),
 });
 export type MeetingCreateInput = z.infer<typeof meetingCreateSchema>;
 

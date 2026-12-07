@@ -66,6 +66,7 @@ import { migrateV064 } from './v064-self-emotion-ownership';
 import { migrateV065 } from './v065-messages-fts';
 import { migrateV066 } from './v066-messages-fts-rowid';
 import { migrateV067 } from './v067-conversation-kind';
+import { migrateV068 } from './v068-meeting-memory';
 
 interface Migration {
   version: number;
@@ -367,6 +368,11 @@ const MIGRATIONS: Migration[] = [
     version: 67,
     description: 'v6.3 M4: 会话两态 kind（work/pet，纯加法）',
     up: migrateV067,
+  },
+  {
+    version: 68,
+    description: 'v6.20: 会议记忆设置、候选、来源与成员授权（纯加法）',
+    up: migrateV068,
   },
 ];
 

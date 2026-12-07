@@ -20,6 +20,9 @@ export interface MeetingRecord {
   autoRounds: number;
   createdAt: string;
   finishedAt: string | null;
+  /** v6.20：缺省只用于旧备份/测试映射；服务端读取设置表获得完整值。 */
+  memoryReadEnabled?: boolean;
+  memoryCaptureEnabled?: boolean;
 }
 
 /** meeting_messages 表行视图（会内严格递增 seq） */
