@@ -33,8 +33,8 @@ import { createSubagentRunsForApp } from './subagent-wiring';
 import { createSandboxRuntime } from './sandbox';
 import { createMilestoneService } from '@wbfm/core/emotion';
 import { createAgentRunService, createSubagentProviderRegistry } from '@wbfm/core/agents';
-import { createMeetingClosureService, createMeetingService } from '@wbfm/core/meeting';
-import { createMeetingDeps } from './meeting-provider';
+import { createMeetingClosureService } from '@wbfm/core/meeting';
+import { createMeetingServices } from './meeting/meeting-memory-wiring';
 import { createAgentClientsProvider, createAgentPlanContextResolver, createAgentTaskContextResolver } from './agent-clients-provider';
 import { createEndpointService, createRateLimiter } from '@wbfm/core/serving';
 import { createFlowRuntimeWiring } from './flows/flow-runtime-wiring';
@@ -44,7 +44,7 @@ import { seedFlowDefaults } from './flows/seed-flow-defaults';
 import { createIngestionPipeline } from '@wbfm/core/ingestion';
 import { createCompileRunnerService, createKnowledgeGovernanceService } from '@wbfm/core/knowledge';
 import { createMcpOAuthService, createMcpRegistry } from '@wbfm/core/mcp';
-import { createMemoryService } from '@wbfm/core/memory'; import { createMemoryWorkspaceService } from '@wbfm/core/workspace';
+import { createMemoryWorkspaceService } from '@wbfm/core/workspace';
 import { createSchedulesService } from '@wbfm/core/scheduler';
 import {
   createEventUsageService,
@@ -161,9 +161,8 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     onComplete: (run) => completions.completeAgent(run),
     ownerId,
   });
-  const memories = createMemoryService(deps);
-  // v1.9 M3：多助手会议（新表新调度，共用模型/角色卡人格；与协作分账）
-  const meetings = createMeetingService(createMeetingDeps(deps, assistants, memories));
+  // 会议与普通聊天共享记忆服务；会议仍共用模型/角色卡人格，与协作分账。
+  const { memories, meetings } = createMeetingServices(deps, assistants);
   // v0.8：flow 运行服务（内部复用 runtime；回填 resolver 打破构造环，
   // resolveTool 仅在实际遇到 flow:<id> 时懒调用）
   const workflows = createWorkflowRepository(db);

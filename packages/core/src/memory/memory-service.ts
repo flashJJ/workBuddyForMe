@@ -19,6 +19,8 @@ import type { ServiceDeps } from '../services/base/deps';
 import type { ExtractedMemory } from './extractor';
 import { createPendingRuleReader } from './lifecycle/ops/pending';
 import { createMemoryPersister, createMemoryRecall, resolveRecallBudget } from './lifecycle';
+import { syncMeetingGrants } from './lifecycle/ops/meeting-grants';
+import { createRecallTraceBuffer } from './monitoring/recall-trace-buffer';
 import {
   clearAllMemories,
   clearMemoriesByStatus,
@@ -76,20 +78,8 @@ export function createMemoryService(deps: ServiceDeps) {
   const persister = createMemoryPersister(deps.db, repo);
   const recaller = createMemoryRecall(deps.db, repo, edgeRepo);
   const stats = createMemoryStats(deps.db, repo);
-  /** v4.21：最近召回解释轨迹（内存环形缓冲，不落库、不上报） */
-  const traceBuffer: MemoryRecallTrace[] = [];
-
-  function syncMeetingGrants(memoryId: string, recipientIds: string[] | undefined): void {
-    if (!recipientIds || recipientIds.length === 0) {
-      throw new ApiError('VALIDATION_ERROR', '会议共享记忆必须指定接收者');
-    }
-    deps.db.prepare(`DELETE FROM meeting_memory_grants WHERE memory_id = ?`).run(memoryId);
-    const insert = deps.db.prepare(
-      `INSERT OR IGNORE INTO meeting_memory_grants(memory_id,assistant_id,created_at)
-       VALUES (?,?,?)`,
-    );
-    for (const assistantId of [...new Set(recipientIds)]) insert.run(memoryId, assistantId, nowIso());
-  }
+  /** 最近召回解释轨迹（内存环形缓冲，不落库、不上报） */
+  const traceBuffer = createRecallTraceBuffer();
 
   async function rememberCandidates(
     candidates: ExtractedMemory[],
@@ -118,7 +108,8 @@ export function createMemoryService(deps: ServiceDeps) {
       const candidate = candidates[index]!;
       const vector = embedded?.vectors[index] ?? null;
       const outcome = persister.persist(candidate, vector, ctx);
-      if (ctx.scope === 'meeting') syncMeetingGrants(outcome.memory.id, ctx.recipientIds);
+      if (ctx.scope === 'meeting') syncMeetingGrants(deps.db, outcome.memory.id, ctx.recipientIds);
+      options.onPersisted?.(outcome.memory, outcome.action);
       result.memories.push(outcome.memory);
       if (outcome.action === 'create') result.created += 1;
       else if (outcome.action === 'merge') result.updated += 1;
@@ -156,7 +147,7 @@ export function createMemoryService(deps: ServiceDeps) {
         recipientIds: input.recipientIds,
         ttlAt: input.ttlAt ?? null,
       });
-      if (input.scope === 'meeting') syncMeetingGrants(outcome.memory.id, input.recipientIds);
+      if (input.scope === 'meeting') syncMeetingGrants(deps.db, outcome.memory.id, input.recipientIds);
       return outcome.memory;
     });
     return tx();
@@ -198,28 +189,7 @@ export function createMemoryService(deps: ServiceDeps) {
           result.memories.length,
           result.memories.filter((memory) => memory.reason === 'neighbor').length,
         );
-        traceBuffer.push({
-          scene,
-          at: new Date().toISOString(),
-          queryLength: trimmed.length,
-          durationMs: Math.max(0, Date.now() - startedAt),
-          candidates: result.candidates,
-          selected: result.memories.length,
-          verifiedRules: result.memories.filter(
-            (memory) => memory.kind === 'rule' && memory.verificationStatus === 'confirmed',
-          ).length,
-          dropped: {
-            byScore: result.droppedByScore,
-            byBudget: result.droppedByBudget,
-            byConflict: result.candidates - result.memories.length - result.droppedByBudget,
-          },
-          channels: result.channels,
-          resolutions: result.conflicts.map((conflict) => ({
-            memoryId: conflict.winnerId,
-            reason: conflict.reason,
-          })),
-        });
-        if (traceBuffer.length > 5) traceBuffer.shift();
+        traceBuffer.record({ scene, startedAt, queryLength: trimmed.length, result });
         return result.memories;
       },
       (memories) => ({ recalled: memories.length }),
@@ -297,7 +267,7 @@ export function createMemoryService(deps: ServiceDeps) {
 
   /** v4.21：最近召回解释轨迹（只读元数据，最近 5 次） */
   function getRecallTraces(limit = 5): MemoryRecallTrace[] {
-    return traceBuffer.slice(-Math.max(1, limit)).reverse();
+    return traceBuffer.list().slice(-Math.max(1, limit)).reverse();
   }
 
   return {

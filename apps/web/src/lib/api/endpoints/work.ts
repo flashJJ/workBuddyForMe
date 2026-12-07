@@ -54,6 +54,12 @@ export const workApi = {
   meetingFinish: (id: string) => `/api/meetings/${id}/finish`,
   meetingAbort: (id: string) => `/api/meetings/${id}/abort`,
   meetingStopTurn: (id: string) => `/api/meetings/${id}/stop-turn`,
+  meetingMemorySettings: (id: string) => `/api/meetings/${id}/memory-settings`,
+  meetingMemoryCandidates: (id: string) => `/api/meetings/${id}/memory-candidates`,
+  meetingMemoryCandidate: (id: string, candidateId: string) =>
+    `/api/meetings/${id}/memory-candidates/${candidateId}`,
+  meetingMemoryConfirm: (id: string) => `/api/meetings/${id}/memory-confirm`,
+  memoryMeetingGrants: (memoryId: string) => `/api/memories/${memoryId}/meeting-grants`,
   meetingEvents: (id: string) => `/api/meetings/${id}/events`,
   meetingConclusion: (id: string) => `/api/meetings/${id}/conclusion`,
   meetingActionItems: (id: string) => `/api/meetings/${id}/action-items`,
