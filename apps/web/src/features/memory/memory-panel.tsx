@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
 import { useToast } from '@/components/common/toast';
 import { useConfirm } from '@/components/common/confirm-dialog';
-import { useMemories, useMemoryMutations, useMemoryStats } from '@/lib/hooks/assistant';
+import { useAssistants, useMemories, useMemoryMutations, useMemoryStats } from '@/lib/hooks/assistant';
 import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { MemoryFilters, type MemoryStatusFilter } from './memory-filters';
@@ -43,6 +43,11 @@ export function MemoryPanel() {
   };
   const { data: memories, isLoading, isError, refetch } = useMemories(filter);
   const { data: stats } = useMemoryStats();
+  const { data: assistants } = useAssistants();
+  const assistantNames = React.useMemo(
+    () => new Map((assistants ?? []).map((assistant) => [assistant.id, assistant.name])),
+    [assistants],
+  );
   const archivedCount = stats?.archived ?? 0;
   const mutations = useMemoryMutations();
   const toast = useToast();
@@ -254,6 +259,7 @@ export function MemoryPanel() {
                 onVerify={(status) => void verifyRule(memory, status)}
                 deleting={mutations.remove.isPending}
                 busy={mutations.update.isPending || mutations.verify.isPending}
+                assistantNames={assistantNames}
               />
             ))
           )}
