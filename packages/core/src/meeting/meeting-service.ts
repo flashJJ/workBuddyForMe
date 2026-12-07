@@ -19,6 +19,7 @@ import { createRunEventBus, type RunEventBus } from '../agents/runtime/run-event
 import { parseMentionNames, mapMentionsToIds } from './meeting-protocol';
 import { createActiveTurn, startActiveTurn, type ActiveTurn } from './turn/meeting-active-turn';
 import { createMeetingConclusionService } from './meeting-conclusion-service';
+import { createMeetingMemoryServiceExtension } from './memory/meeting-memory-service-extension';
 import type { MeetingEvent, MeetingService, MeetingServiceDeps, SubmitTurnResult } from './meeting-types';
 
 /** 会议事件总线缓冲：长连跨多轮，历史由落库回放，缓冲只兜订阅瞬间积压 */
@@ -31,6 +32,12 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
   const completedRequests = new Map<string, SubmitTurnResult>();
   let turnRevision = 0;
   const lastTurns = new Map<string, NonNullable<MeetingDetailView['turn']>>();
+  const memoryExtension = createMeetingMemoryServiceExtension(deps, requireMeeting);
+
+  function scheduleCaptureIfFinished(meetingId: string): void {
+    if (repo.findById(meetingId)?.status !== 'finished') return;
+    try { deps.onMeetingFinished?.(meetingId); } catch { /* 候选整理不影响会议 */ }
+  }
 
   function busFor(meetingId: string): RunEventBus<MeetingEvent> {
     let bus = buses.get(meetingId);
@@ -97,6 +104,8 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         memberIds: input.memberIds,
         mode: input.mode,
         modelId: input.modelId ?? null,
+        memoryReadEnabled: input.memoryReadEnabled,
+        memoryCaptureEnabled: input.memoryCaptureEnabled,
       });
     },
 
@@ -203,6 +212,7 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         isCurrent: () => active.get(meetingId) === turn,
         release: () => active.delete(meetingId),
         onSettled: (turn) => { lastTurns.set(meetingId, turn); },
+        onTurnSettled: () => scheduleCaptureIfFinished(meetingId),
       });
 
       const result = { triggered: true, speakerIds };
@@ -237,6 +247,7 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
       buses.get(meetingId)?.close();
       // 缓冲回收：已结束会议的观测一律回落落库回放，避免 buses 随会议数无限增长
       buses.delete(meetingId);
+      scheduleCaptureIfFinished(meetingId);
     },
 
     abort(meetingId) {
@@ -277,6 +288,7 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
     createActionItem: (meetingId, input) => conclusions.createActionItem(meetingId, input),
     updateActionItem: (meetingId, itemId, input) =>
       conclusions.updateActionItem(meetingId, itemId, input),
+    ...memoryExtension,
   };
 }
 

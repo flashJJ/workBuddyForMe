@@ -41,6 +41,8 @@ export interface RememberOptions {
   skipEmbedding?: boolean;
   signal?: AbortSignal;
   traceParent?: TraceHandle | null;
+  /** 仅内部事务型用例：与记忆/授权同一 SQLite 事务内执行，抛错整体回滚。 */
+  onPersisted?: (memory: import('@wbfm/shared/types').Memory, action: 'create' | 'merge' | 'supersede') => void;
 }
 
 export interface RecallOptions {

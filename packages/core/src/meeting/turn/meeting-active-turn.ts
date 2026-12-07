@@ -24,6 +24,8 @@ interface RunActiveTurnArgs {
   isCurrent: () => boolean;
   release: () => void;
   onSettled?: (turn: NonNullable<import('@wbfm/shared/types').MeetingDetailView['turn']>) => void;
+  /** 完整 runner finally 后触发；用于 finished 后的记忆候选整理。 */
+  onTurnSettled?: () => void;
 }
 
 /** 完整 turn 的后台执行与唯一收敛点；旧 turn 不得释放新 turn。 */
@@ -79,6 +81,7 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
           state: turn.stopped ? 'stopped' : 'idle',
         },
       });
+      args.onTurnSettled?.();
       turn.resolveDone();
     }
   })();

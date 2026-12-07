@@ -12,6 +12,9 @@ import type {
   MeetingDetailView,
   MeetingMessageRecord,
   MeetingRecord,
+  MeetingMemorySettings,
+  MeetingMemoryCandidateView,
+  MeetingMemoryConfirmationResult,
 } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '@wbfm/database';
 import type { ResolvedChatTarget } from '../chat/context/model-resolver';
@@ -67,6 +70,12 @@ export interface MeetingServiceDeps {
     recentTranscript: string[];
     signal?: AbortSignal;
   }) => Promise<{ block: string | null }>;
+  /** v6.20：长期记忆服务；未注入时候选整理/确认不可用。 */
+  memory?: import('../memory/memory-service').MemoryService;
+  /** v6.20：助手记忆总开关；生产由助手服务提供，测试默认开启。 */
+  isMemoryEnabled?: (assistantId: string) => boolean;
+  /** finished 且当前 turn 收尾后触发；实现必须自行吞错，不得阻塞会议主链路。 */
+  onMeetingFinished?: (meetingId: string) => void;
   /** v2.20：事件写入回调（best-effort；用于 session_events 的 meeting scope） */
   onEvent?: (meetingId: string, event: MeetingEvent) => void;
 }
@@ -102,6 +111,32 @@ export interface MeetingService {
     itemId: string,
     input: MeetingActionItemUpdateInput,
   ): MeetingActionItemRecord;
+  getMemorySettings(meetingId: string): MeetingMemorySettings;
+  updateMemorySettings(
+    meetingId: string,
+    patch: { readEnabled?: boolean; captureEnabled?: boolean },
+  ): MeetingMemorySettings;
+  getMemoryCandidates(meetingId: string): MeetingMemoryCandidateView;
+  generateMemoryCandidates(meetingId: string, force?: boolean): Promise<MeetingMemoryCandidateView>;
+  editMemoryCandidate(
+    meetingId: string,
+    candidateId: string,
+    patch: {
+      editVersion: number; content?: string; kind?: 'fact' | 'preference' | 'event' | 'relationship';
+      eventType?: import('@wbfm/shared/types').MeetingMemoryEventType;
+      importance?: number; selected?: boolean; recipientIds?: string[];
+    },
+  ): import('@wbfm/shared/types').MeetingMemoryCandidate | null;
+  discardMemoryCandidate(
+    meetingId: string, candidateId: string, editVersion: number,
+  ): import('@wbfm/shared/types').MeetingMemoryCandidate | null;
+  confirmMemoryCandidates(
+    meetingId: string,
+    input: { requestId: string; candidates: Array<{ candidateId: string; editVersion: number }> },
+  ): Promise<MeetingMemoryConfirmationResult>;
+  updateMemoryGrants(memoryId: string, assistantIds: string[]): void;
+  getMemoryGrants(memoryId: string): import('@wbfm/shared/types').MeetingMemoryGrant[];
+  getMemorySources(memoryId: string): import('@wbfm/shared/types').MeetingMemorySourceRef[];
 }
 
 export type {

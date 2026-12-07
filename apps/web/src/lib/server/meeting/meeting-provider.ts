@@ -26,6 +26,7 @@ export function createMeetingDeps(
   deps: ServiceDeps,
   assistants: AssistantsService,
   memories: MemoryService,
+  getMeetings?: () => { generateMemoryCandidates: (id: string) => Promise<unknown> },
 ): MeetingServiceDeps {
   const getAssistant = (id: string) => assistants.list().find((a) => a.id === id) ?? null;
   const settings = createMeetingMemorySettingsRepo(deps.db);
@@ -37,6 +38,12 @@ export function createMeetingDeps(
 
   return {
     db: deps.db,
+    memory: memories,
+    isMemoryEnabled: (id) => getAssistant(id)?.memoryEnabled === true,
+    onMeetingFinished: (meetingId) => {
+      // 只自动整理候选，不直接写正式记忆；错误由候选批次状态与手动重试承接。
+      void getMeetings?.().generateMemoryCandidates(meetingId).catch(() => undefined);
+    },
     resolveTarget: (modelId) => resolveChatTargetForModelId(deps, modelId),
     createSpeaker: (target) => createMeetingSpeaker(target),
     complete: (target, params) => completeMeetingText(target, params),

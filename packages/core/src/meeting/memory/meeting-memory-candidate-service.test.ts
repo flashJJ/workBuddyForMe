@@ -1,0 +1,123 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { createDatabase, createMeetingRepository, type DatabaseInstance } from '@wbfm/database';
+import { createWebCipher } from '../../secrets/cipher';
+import { createMemoryService } from '../../memory/memory-service';
+import { resolveEmbeddingTarget } from '../../ingestion/embedding-target';
+import { createMeetingMemoryCandidateService } from './meeting-memory-candidate-service';
+import { createMeetingMemoryCandidateRepo } from '@wbfm/database';
+
+vi.mock('../../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
+
+const NOW = '2026-12-08T00:00:00.000Z';
+
+describe('会议记忆候选服务', () => {
+  let db: DatabaseInstance;
+  let enabled: Set<string>;
+  let complete: ReturnType<typeof vi.fn>;
+  let service: ReturnType<typeof createMeetingMemoryCandidateService>;
+  let meetingId: string;
+
+  beforeEach(() => {
+    db = createDatabase(':memory:');
+    vi.mocked(resolveEmbeddingTarget).mockReturnValue(null);
+    enabled = new Set(['a', 'b']);
+    const meetings = createMeetingRepository(db);
+    const meeting = meetings.create({
+      id: 'm1', topic: '发布安排', memberIds: ['a', 'b'], mode: 'manual', modelId: null,
+      createdAt: NOW,
+    });
+    meetings.appendMessage({
+      id: 'u1', meetingId: 'm1', speakerKind: 'user', speakerId: null,
+      speakerName: '用户', content: '周五发布', createdAt: NOW,
+    });
+    meetings.appendMessage({
+      id: 'a1', meetingId: 'm1', speakerKind: 'assistant', speakerId: 'a',
+      speakerName: '阿策', content: '确认周五发布', createdAt: NOW,
+    });
+    meetings.finalize('m1', 'finished');
+    meetingId = meeting.id;
+    complete = vi.fn(async () => JSON.stringify([
+      {
+        sourceEventKey: 'decision:release', eventType: 'decision', kind: 'fact',
+        content: '会议决定周五发布', importance: 0.9, confidence: 0.9,
+        evidence: [{ type: 'meeting_message', meetingId: 'm1', refId: 'a1', seq: 2 }],
+      },
+      {
+        sourceEventKey: 'bad:ghost', eventType: 'decision', kind: 'fact',
+        content: '伪造来源', importance: 0.9, confidence: 0.99,
+        evidence: [{ type: 'meeting_message', meetingId: 'm1', refId: 'ghost', seq: 99 }],
+      },
+    ]));
+    const memory = createMemoryService({ db, cipher: createWebCipher() });
+    service = createMeetingMemoryCandidateService({
+      db,
+      requireMeeting: (id) => {
+        const found = meetings.findById(id);
+        if (!found) throw new Error('not found');
+        return found;
+      },
+      getMemberName: (id) => id,
+      isMemoryEnabled: (id) => enabled.has(id),
+      resolveTarget: () => ({}) as never,
+      complete,
+      memory,
+    });
+  });
+  afterEach(() => db.close());
+
+  async function generate() {
+    const view = await service.generate(meetingId);
+    return view.candidates.find((candidate) => candidate.sourceEventKey === 'decision:release')!;
+  }
+
+  it('只接受本会议真实证据，默认勾选高置信候选并保留接收者', async () => {
+    const view = await service.generate(meetingId);
+    expect(view.batch?.error).toBeNull();
+    expect(view.candidates).toHaveLength(1);
+    expect(view.candidates[0]).toMatchObject({
+      content: '会议决定周五发布', selected: true, status: 'ready', recipientIds: ['a', 'b'],
+    });
+    expect(view.batch?.status).toBe('ready');
+    expect(complete).toHaveBeenCalledTimes(1);
+    await service.generate(meetingId);
+    expect(complete).toHaveBeenCalledTimes(1);
+  });
+
+  it('编辑版本冲突和关闭记忆的成员不能提交', async () => {
+    const candidate = await generate();
+    expect(() => service.editCandidate(meetingId, candidate.id, {
+      content: '新内容', editVersion: 99,
+    })).toThrowError(/version conflict/);
+    enabled.delete('b');
+    expect(() => service.editCandidate(meetingId, candidate.id, {
+      recipientIds: ['a', 'b'], editVersion: candidate.editVersion,
+    })).toThrowError(/关闭长期记忆/);
+  });
+
+  it('确认只写一次，重复确认不新增记忆且来源/授权保留', async () => {
+    const candidate = await generate();
+    const input = { requestId: 'request-0001', candidates: [{ candidateId: candidate.id, editVersion: 1 }] };
+    const first = await service.confirm(meetingId, input);
+    expect(first).toMatchObject({ created: 1, updated: 0, superseded: 0, failures: [] });
+    const second = await service.confirm(meetingId, input);
+    expect(second.skipped).toBe(1);
+    expect(second.items[0]?.memoryId).toBe(first.items[0]?.memoryId);
+
+    const memory = createMemoryService({ db, cipher: createWebCipher() });
+    const recalledB = await memory.recall({ query: '周五发布', assistantId: 'b' });
+    expect(recalledB.map((item) => item.content)).toContain('会议决定周五发布');
+    const sources = db.prepare(`SELECT COUNT(*) AS n FROM meeting_memory_sources`).get() as { n: number };
+    expect(sources.n).toBe(1);
+    const grants = db.prepare(`SELECT COUNT(*) AS n FROM meeting_memory_grants`).get() as { n: number };
+    expect(grants.n).toBe(2);
+  });
+
+  it('丢弃后不会因重复生成复活，显式重新整理也保留 discarded', async () => {
+    const candidate = await generate();
+    service.discard(meetingId, candidate.id, 1);
+    await service.generate(meetingId, { force: true });
+    const view = service.view(meetingId);
+    expect(view.candidates[0]?.status).toBe('discarded');
+    expect(createMeetingMemoryCandidateRepo(db).listCandidates(meetingId)).toHaveLength(1);
+  });
+});
