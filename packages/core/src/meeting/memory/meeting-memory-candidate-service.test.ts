@@ -212,6 +212,14 @@ describe('会议记忆候选服务', () => {
     expect(() => extension.updateMemoryGrants(memoryId, [])).toThrow(/不能新增|至少/);
     extension.updateMemoryGrants(memoryId, ['a']);
     expect(extension.getMemoryGrants(memoryId).map((grant) => grant.assistantId)).toEqual(['a']);
+    expect(extension.getMemorySources(memoryId)[0]).toMatchObject({
+      meetingAvailable: true, missingEvidenceCount: 0,
+    });
+    db.prepare('DELETE FROM meetings WHERE id = ?').run(meetingId);
+    expect(extension.getMemorySources(memoryId)[0]).toMatchObject({
+      meetingAvailable: false, missingEvidenceCount: 1,
+    });
+    expect(extension.getMemoryGrants(memoryId)).toHaveLength(1);
   });
 
   it('丢弃后不会因重复生成复活，显式重新整理也保留 discarded', async () => {

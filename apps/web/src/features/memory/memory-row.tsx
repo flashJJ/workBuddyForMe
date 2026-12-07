@@ -89,7 +89,7 @@ export function MemoryRow({
               })}
             </span>
           )}
-          {sourceHref ? (
+          {memory.source === 'meeting' ? null : sourceHref ? (
             <Link
               href={sourceHref}
               className="text-teal-600 hover:underline dark:text-teal-400"

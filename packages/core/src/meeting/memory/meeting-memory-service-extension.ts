@@ -1,7 +1,9 @@
 import {
+  createMeetingConclusionRepository,
   createMeetingMemoryCandidateRepo,
   createMeetingMemorySettingsRepo,
   createMeetingMemorySourceRepo,
+  createMeetingRepository,
 } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import type { MeetingService, MeetingServiceDeps } from '../meeting-types';
@@ -28,6 +30,8 @@ export function createMeetingMemoryServiceExtension(
   const settings = createMeetingMemorySettingsRepo(deps.db);
   const sources = createMeetingMemorySourceRepo(deps.db);
   const batches = createMeetingMemoryCandidateRepo(deps.db);
+  const meetings = createMeetingRepository(deps.db);
+  const conclusions = createMeetingConclusionRepository(deps.db);
   const candidates = deps.memory
     ? createMeetingMemoryCandidateService({
         db: deps.db,
@@ -81,6 +85,30 @@ export function createMeetingMemoryServiceExtension(
       sources.replaceGrants(memoryId, next);
     },
     getMemoryGrants: (memoryId) => sources.listGrants(memoryId),
-    getMemorySources: (memoryId) => sources.listByMemory(memoryId),
+    getMemorySources(memoryId) {
+      return sources.listByMemory(memoryId).map((source) => {
+        const meetingAvailable = Boolean(meetings.findById(source.meetingId));
+        const messageIds = new Set(
+          meetingAvailable
+            ? meetings.listMessages(source.meetingId).map((message) => message.id)
+            : [],
+        );
+        const actionIds = new Set(
+          meetingAvailable
+            ? conclusions.listActionItems(source.meetingId).map((item) => item.id)
+            : [],
+        );
+        const missingEvidenceCount = source.evidence.filter((item) => {
+          if (!meetingAvailable || (item.meetingId && item.meetingId !== source.meetingId)) return true;
+          if (item.type === 'meeting_message') return !messageIds.has(item.refId);
+          if (item.type === 'meeting_conclusion') {
+            return item.refId !== source.meetingId || !conclusions.getConclusion(source.meetingId);
+          }
+          if (item.type === 'meeting_action_item') return !actionIds.has(item.refId);
+          return true;
+        }).length;
+        return { ...source, meetingAvailable, missingEvidenceCount };
+      });
+    },
   };
 }

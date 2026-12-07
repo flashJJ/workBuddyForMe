@@ -157,6 +157,7 @@ export const enMeeting = {
     privateSource: 'Meeting source · Private assistant',
     privateRecipient: 'Only {name} can recall this. To share it, regenerate and select multiple recipients.',
     openMeeting: 'Open source meeting',
+    sourceUnavailable: 'The source meeting or evidence is unavailable; memory content and current grants are preserved',
     grantCount: '{count} members can recall',
     sourceCount: 'From {count} meeting source(s)',
     revoke: 'Revoke',
