@@ -50,7 +50,7 @@ export function useMeetingRoom(meetingId: string | null) {
     snapshotReady: false,
     turn: null,
   });
-  const pendingRequestRef = React.useRef<{ id: string; content: string } | null>(null);
+  const pendingRequestRef = React.useRef<{ meetingId: string; id: string; content: string } | null>(null);
 
   const upsertMessage = React.useCallback((message: MeetingMessageRecord) => {
     setState((s) => ({ ...s, messages: mergeMeetingMessages(s.messages, [message]) }));
@@ -215,13 +215,16 @@ export function useMeetingRoom(meetingId: string | null) {
       }
       const normalizedContent = content.trim();
       let pending = pendingRequestRef.current;
-      if (!pending || pending.content !== normalizedContent) {
-        pending = { id: createMeetingRequestId(), content: normalizedContent };
+      if (!pending || pending.meetingId !== meetingId || pending.content !== normalizedContent) {
+        pending = { meetingId, id: createMeetingRequestId(), content: normalizedContent };
         pendingRequestRef.current = pending;
       }
-      await apiPost(API.meetingTurns(meetingId), { content: normalizedContent, clientRequestId: pending.id });
-      // 只有确认成功才废弃幂等键；失败后同文重试复用，改稿必须使用新键。
-      pendingRequestRef.current = null;
+      const requestId = pending.id;
+      await apiPost(API.meetingTurns(meetingId), { content: normalizedContent, clientRequestId: requestId });
+      // 只有同一会议、同一请求确认成功才清键；旧会议迟到响应不能清掉新会议的键。
+      if (pendingRequestRef.current?.meetingId === meetingId && pendingRequestRef.current.id === requestId) {
+        pendingRequestRef.current = null;
+      }
     },
     [meetingId, state.meeting?.mode],
   );

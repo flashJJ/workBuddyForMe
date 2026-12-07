@@ -141,27 +141,35 @@ describe('useMeetingStage 详情校准', () => {
     expect(result.current.messages).toEqual([message]);
   });
 
-  it('会议中覆盖变化更新 cast，但不重建会议消息/turn 状态', async () => {
+  it('每次渲染都是新 controller 时不循环下发 cast；覆盖变化只更新一次', async () => {
     api.get.mockResolvedValue(detail);
     const applyDirection = vi.fn();
-    const stageController = { ...controller(), applyDirection } as StageController;
     const { result, rerender } = renderHook(
-      ({ overrides }) => useMeetingStage('m1', stageController, overrides),
-      { initialProps: { overrides: { left: 'vrm:builtin:feibi' } as Record<'left', string> } },
+      ({ overrides, nonce }) => {
+        // 模拟真实 useStageController：每次父/自身渲染返回新对象。
+        const stageController = { ...controller(), applyDirection } as StageController;
+        return { ...useMeetingStage('m1', stageController, overrides), nonce };
+      },
+      { initialProps: { overrides: { left: 'vrm:builtin:feibi' } as Record<'left', string>, nonce: 0 } },
     );
     await waitFor(() => expect(result.current.cast).toHaveLength(2));
     expect(result.current.cast[0]?.avatarModelId).toBe('vrm:builtin:feibi');
+    const callsAfterInitial = applyDirection.mock.calls.length;
+    expect(callsAfterInitial).toBeGreaterThan(0);
+
+    rerender({ overrides: { left: 'vrm:builtin:feibi' }, nonce: 1 });
+    await act(async () => { await Promise.resolve(); });
+    expect(applyDirection).toHaveBeenCalledTimes(callsAfterInitial);
+
+    rerender({ overrides: { left: 'vrm:custom:new-look' }, nonce: 2 });
+    await waitFor(() => expect(result.current.cast[0]?.avatarModelId).toBe('vrm:custom:new-look'));
+    expect(applyDirection).toHaveBeenCalledTimes(callsAfterInitial + 1);
     const revision = result.current.idleRevision;
     const messages = result.current.messages;
 
-    rerender({ overrides: { left: 'vrm:custom:new-look' } });
-    await waitFor(() => expect(result.current.cast[0]?.avatarModelId).toBe('vrm:custom:new-look'));
-    expect(applyDirection).toHaveBeenCalledTimes(2);
-
-    // 父级每次渲染创建新 controller 对象，但签名不变时不得重复下发 cast/清发言。
-    rerender({ overrides: { left: 'vrm:custom:new-look' } });
+    rerender({ overrides: { left: 'vrm:custom:new-look' }, nonce: 3 });
     await act(async () => { await Promise.resolve(); });
-    expect(applyDirection).toHaveBeenCalledTimes(2);
+    expect(applyDirection).toHaveBeenCalledTimes(callsAfterInitial + 1);
     expect(result.current.idleRevision).toBe(revision);
     expect(result.current.messages).toBe(messages);
     expect(result.current.status).toBe('active');
