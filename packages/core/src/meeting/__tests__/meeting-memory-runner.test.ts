@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMeetingHarness } from '../meeting-test-harness';
 
 function waitForTurn() {
@@ -52,6 +52,25 @@ describe('会议 runner 记忆投影', () => {
       `SELECT COUNT(*) AS n FROM meeting_messages WHERE meeting_id = ? AND speaker_kind='assistant'`,
     ).get(meeting.id) as { n: number };
     expect(messages.n).toBe(1);
+    harness.cleanup();
+  });
+
+  it('活动 turn 未收尾时 finish 不提前整理，finally 后只调度一次', async () => {
+    const harness = createMeetingHarness();
+    const finished = vi.fn();
+    harness.deps.onMeetingFinished = finished;
+    const meeting = harness.service.create({
+      topic: '结束时序', memberIds: ['a'], mode: 'manual', modelId: null,
+    });
+    const release = harness.deferSpeak('a');
+    harness.service.submitTurn(meeting.id, '@阿策 继续');
+    await waitForTurn();
+
+    harness.service.finish(meeting.id);
+    expect(finished).not.toHaveBeenCalled();
+    release();
+    await harness.service.stopCurrentTurn(meeting.id);
+    expect(finished).toHaveBeenCalledTimes(1);
     harness.cleanup();
   });
 
