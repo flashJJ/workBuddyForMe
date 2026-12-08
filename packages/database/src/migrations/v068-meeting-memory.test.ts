@@ -13,8 +13,8 @@ describe('v068 迁移：会议记忆', () => {
   it('全新库到达 68，新增五张表', () => {
     const db = new Database(':memory:');
     applyMigrations(db);
-    expect(LATEST_SCHEMA_VERSION).toBe(68);
-    expect(getSchemaVersion(db)).toBe(68);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(68);
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
     const tables = tableNames(db);
     for (const name of [
       'meeting_memory_settings',
@@ -38,7 +38,7 @@ describe('v068 迁移：会议记忆', () => {
     ).run();
     expect(tableNames(db).has('meeting_memory_settings')).toBe(false);
 
-    expect(applyMigrations(db).applied).toEqual([68]);
+    expect(applyMigrations(db, 68).applied).toEqual([68]);
     const first = db
       .prepare(`SELECT read_enabled,capture_enabled FROM meeting_memory_settings WHERE meeting_id='old'`)
       .get() as { read_enabled: number; capture_enabled: number };
