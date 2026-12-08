@@ -1,0 +1,119 @@
+// @vitest-environment jsdom
+import * as React from 'react';
+import { transferableAbortController } from 'node:util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { StoryReview } from '@wbfm/shared/types';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
+import { renderWithProviders } from '@/test/render';
+import { StoryReviewSection } from './story-review-section';
+
+const at = '2026-12-09T12:00:00.000Z';
+const draft: StoryReview = {
+  id: 'r1', assistantId: 'a', weekKey: '2026-12-07', weekStart: 's', weekEnd: 'e',
+  status: 'draft', title: '一周', content: '草案正文', version: 1, generation: {},
+  invalidReason: null, sources: [{ eventId: 'e1', memoryId: null, sourceKey: 'k', meetingId: null }],
+  createdAt: at, updatedAt: at, confirmedAt: null, discardedAt: null,
+};
+const nodeAbort = transferableAbortController();
+vi.stubGlobal('AbortController', nodeAbort.constructor);
+vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
+const state = vi.hoisted(() => ({ review: null as StoryReview | null, conflict: false,
+  posts: [] as Array<{ method: string; url: string; body: unknown }> }));
+const server = setupMsw();
+
+describe('StoryReviewSection', () => {
+  beforeEach(() => {
+    state.review = { ...draft };
+    state.conflict = false;
+    state.posts = [];
+    const record = async ({ request }: { request: Request }) => {
+      const url = new URL(request.url);
+      const body = request.method === 'GET' ? null : await request.json().catch(() => null);
+      state.posts.push({ method: request.method, url: url.pathname, body });
+      return null;
+    };
+    server.use(
+      http.get('*/api/assistants', () => HttpResponse.json({ success: true, data: [
+        { id: 'a', name: '助手 A' }, { id: 'b', name: '助手 B' },
+      ] })),
+      http.get('*/api/story-line/reviews', async ({ request }) => {
+        await record({ request });
+        return HttpResponse.json({ success: true, data: {
+          items: state.review ? [state.review] : [], nextCursor: null,
+        } });
+      }),
+      http.post('*/api/story-line/reviews', async ({ request }) => {
+        await record({ request });
+        state.review = { ...draft, id: 'generated', version: 1 };
+        return HttpResponse.json({ success: true, data: state.review }, { status: 201 });
+      }),
+      http.patch('*/api/story-line/reviews/*', async ({ request }) => {
+        const body = await request.json() as Partial<StoryReview>;
+        state.posts.push({ method: 'PATCH', url: new URL(request.url).pathname, body });
+        if (state.conflict) return HttpResponse.json({ success: false,
+          error: { code: 'CONFLICT', message: '版本冲突，请刷新' } }, { status: 409 });
+        state.review = { ...state.review!, ...body, version: 2 };
+        return HttpResponse.json({ success: true, data: state.review });
+      }),
+      http.post('*/api/story-line/reviews/*', async ({ request }) => {
+        await record({ request });
+        if (state.conflict) return HttpResponse.json({ success: false,
+          error: { code: 'CONFLICT', message: '版本冲突，请刷新' } }, { status: 409 });
+        const action = request.url.includes('/confirm/') ? 'confirmed' : 'discarded';
+        state.review = { ...state.review!, status: action as StoryReview['status'], version: 2,
+          ...(action === 'discarded' ? { title: '', content: '' } : {}) };
+        return HttpResponse.json({ success: true, data: state.review });
+      }),
+    );
+  });
+
+  it('懒加载助手与草案，可生成、查看来源、编辑并确认', async () => {
+    state.review = null;
+    const view = renderWithProviders(<StoryReviewSection enabled={false} />);
+    expect(screen.queryByTestId('story-review-section')).toBeNull();
+    view.rerender(<StoryReviewSection enabled />);
+    await screen.findByText('本周还没有回顾。生成前请确认已有授权可见的故事事件。');
+    await userEvent.click(screen.getByRole('button', { name: '生成草案' }));
+    await screen.findByText('草案正文');
+    await userEvent.click(screen.getByRole('button', { name: '查看来源' }));
+    expect(screen.getByText('e1')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '编辑' }));
+    const textarea = screen.getByLabelText('本周回顾');
+    await userEvent.clear(textarea);
+    await userEvent.type(textarea, '修改后的正文');
+    await userEvent.click(screen.getByRole('button', { name: '保存修改' }));
+    await waitFor(() => expect(state.posts.some((call) => call.method === 'PATCH')).toBe(true));
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await waitFor(() => expect(state.posts.some((call) => call.url.endsWith('/confirm'))).toBe(true));
+  });
+
+  it('409 显示错误且保留操作入口；失效记录不显示正文编辑', async () => {
+    state.conflict = true;
+    renderWithProviders(<StoryReviewSection enabled />);
+    await screen.findByText('草案正文');
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await screen.findByRole('alert');
+    expect(screen.getByText(/版本冲突/)).toBeTruthy();
+    state.review = { ...draft, status: 'invalidated', title: '', content: '',
+      invalidReason: 'source-access-revoked', version: 3 };
+    await userEvent.click(screen.getByRole('button', { name: '刷新' }));
+    const article = await screen.findByTestId('story-review');
+    expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
+    expect(within(article).getByText('source-access-revoked')).toBeTruthy();
+    expect(within(article).queryByText('草案正文')).toBeNull();
+  });
+
+  it('重复点击丢弃只提交一次，切换助手重新查询', async () => {
+    renderWithProviders(<StoryReviewSection enabled />);
+    await screen.findByText('草案正文');
+    const discard = screen.getByRole('button', { name: '丢弃' });
+    await userEvent.dblClick(discard);
+    await waitFor(() => expect(state.posts.filter((call) =>
+      call.url.endsWith('/discard') && call.method === 'POST')).toHaveLength(1));
+    await userEvent.selectOptions(screen.getByLabelText('助手'), 'b');
+    await waitFor(() => expect(state.posts.filter((call) => call.method === 'GET').length)
+      .toBeGreaterThanOrEqual(2));
+  });
+});
