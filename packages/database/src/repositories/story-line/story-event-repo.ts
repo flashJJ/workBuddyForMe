@@ -75,7 +75,8 @@ export function createStoryEventRepo(db: DatabaseInstance) {
       clauses.push(`(
         (se.source_type='performance' AND se.memory_id IS NULL) OR (
           se.source_type='meeting' AND se.memory_id IS NOT NULL
-          AND m.status='active' AND (m.ttl_at IS NULL OR m.ttl_at > @now)
+          AND m.status='active' AND m.scope <> 'global'
+          AND (m.ttl_at IS NULL OR m.ttl_at > @now)
           AND ${scope.join(' AND ')}
         )
       )`);
