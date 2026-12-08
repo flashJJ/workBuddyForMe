@@ -17,8 +17,12 @@ export function createTestQueryClient(): QueryClient {
 }
 
 /** 挂载 React Query + Toast 等全局 Provider */
-export function renderWithProviders(ui: React.ReactElement, options?: RenderOptions) {
-  const queryClient = createTestQueryClient();
+export function renderWithProviders(
+  ui: React.ReactElement,
+  options?: RenderOptions,
+  providedQueryClient?: QueryClient,
+) {
+  const queryClient = providedQueryClient ?? createTestQueryClient();
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider skipHydration>

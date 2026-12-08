@@ -32,6 +32,7 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
   const query = useStoryReviews(assistantId, weekKey, enabled);
   const mutations = useStoryReviewMutations(assistantId, weekKey);
   const busy = mutations.generate.isPending || mutations.update.isPending || mutations.action.isPending;
+  const staleAfterFailure = Boolean(query.error || query.failureReason);
   const items = query.data?.items ?? [];
   const current = items.find((review) => ['generating', 'draft', 'confirmed'].includes(review.status))
     ?? items.find((review) => review.status === 'failed')
@@ -81,7 +82,7 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy || !assistantId || !weekKey}
+        <Button size="sm" disabled={busy || staleAfterFailure || !assistantId || !weekKey}
           onClick={() => void run(() => mutations.generate.mutateAsync())}>
           {busy ? t('storyLine.review.generating') : current
             ? t('storyLine.review.retry') : t('storyLine.review.generate')}
@@ -91,12 +92,12 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
       {query.isLoading ? <Spinner /> : null}
-      {query.isError ? <p role="alert" className="text-xs text-destructive">{t('storyLine.loadError')}</p> : null}
-      {!query.isLoading && !query.isError && items.length === 0 ? (
+      {staleAfterFailure ? <p role="alert" className="text-xs text-destructive">{t('storyLine.loadError')}</p> : null}
+      {!query.isLoading && !staleAfterFailure && items.length === 0 ? (
         <p className="text-xs text-muted-foreground">{t('storyLine.review.empty')}</p>
       ) : null}
       {current ? <StoryReviewCard key={current.id} review={current} busy={busy}
-        uncertain={query.isError && current.status !== 'invalidated'}
+        uncertain={staleAfterFailure && current.status !== 'invalidated'}
         onSave={(title, content) => run(() => mutations.update.mutateAsync({
           reviewId: current.id, title, content, expectedVersion: current.version,
         }))}
@@ -107,7 +108,7 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
         <summary className="cursor-pointer">{t('storyLine.review.history')} ({history.length})</summary>
         <div className="mt-2 space-y-2">
           {history.map((review) => <StoryReviewCard key={review.id} review={review} busy={busy}
-            uncertain={query.isError && review.status !== 'invalidated'}
+            uncertain={staleAfterFailure && review.status !== 'invalidated'}
             onSave={() => Promise.resolve(false)}
             onAction={() => Promise.resolve(false)} />)}
         </div>
