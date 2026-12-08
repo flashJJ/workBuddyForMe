@@ -64,6 +64,10 @@ describe('StoryLinePanel', () => {
       return HttpResponse.json({ success: true, data: { ...performance, ...(body as object) } });
     };
     server.use(
+      http.get('*/api/assistants', () => HttpResponse.json({ success: true,
+        data: [{ id: 'a', name: '助手 A' }] })),
+      http.get('*/api/story-line/reviews', () => HttpResponse.json({ success: true,
+        data: { items: [], nextCursor: null } })),
       http.get('*/api/story-line/events', respond),
       http.get('*/api/story-line/threads', respond),
       http.post('*/api/story-line/threads', respond),

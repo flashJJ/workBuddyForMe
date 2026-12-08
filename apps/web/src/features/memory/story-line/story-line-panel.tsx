@@ -9,6 +9,7 @@ import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { StoryEventCard } from './story-event-card';
 import { StoryThreadList } from './story-thread-list';
+import { StoryReviewSection } from './story-review-section';
 import {
   useStoryEvents,
   useStoryMutations,
@@ -69,6 +70,7 @@ export function StoryLinePanel() {
         <span className="ml-2 text-xs font-normal text-muted-foreground">{t('storyLine.description')}</span>
       </button>
       {enabled ? <div className="space-y-3 border-t p-3">
+        <StoryReviewSection enabled={enabled} />
         <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
           <select className="rounded-md border bg-transparent px-2 py-1 text-xs"
             aria-label={t('storyLine.filter.sourceAll')} value={filters.sourceType}
