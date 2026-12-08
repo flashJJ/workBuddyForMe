@@ -1,6 +1,5 @@
 import type { Assistant } from '@wbfm/shared/types';
 import { parseFlowToolName, type ToolDescriptor } from '@wbfm/shared/schemas';
-import { ARTIFACT_MAX_PER_TURN, ARTIFACT_TURN_MAX_BYTES } from '@wbfm/shared/constants';
 import type { ServiceDeps } from '../services/base/deps';
 import { createRetrievalService, DEFAULT_RETRIEVAL_TOP_K } from '../retrieval/retrieval-service';
 import { createMcpTool } from '../mcp/mcp-tool';
@@ -16,6 +15,7 @@ import {
   capabilitySearchTool,
 } from './capability/capability-tools';
 import { artifactWriteTool } from './artifact/artifact-write-tool';
+import { createTurnArtifactWriter } from './artifact/turn-artifact-writer';
 import { diagramRenderTool } from './diagram/diagram-render-tool';
 import { fetchWebpageTool } from './fetch-webpage-tool';
 import { readFetchedTool } from './web/read-fetched-tool';
@@ -29,7 +29,11 @@ import { memoryTools, createMemoryWorkspaceBridge } from './memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
 import { PET_PERFORM_TOOLS, injectPetTools } from './pet/perform-tools';
 import { storyRecallTool } from './story-line/story-recall-tool';
-import { recallStory, renderStoryRecall } from '../story-line/review';
+import {
+  buildEmptyToolMap,
+  createStoryRecallContext,
+  injectStoryRecall,
+} from './story-line/story-recall-runtime';
 
 /** 全部内置工具（默认全部关闭，由助手白名单开启） */
 const ALL_TOOLS: Record<string, Tool> = {
@@ -159,12 +163,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
 
     buildTools(assistant, supportsTools, options) {
       if (!supportsTools) return new Map();
-      if (assistant.enabledTools.length === 0) {
-        // 保留旧边界：空白名单不注入 flows/桌宠/工作区工具；v7 仅开放只读故事回忆。
-        return assistant.memoryEnabled
-          ? new Map([['story_recall', storyRecallTool]])
-          : new Map();
-      }
+      if (assistant.enabledTools.length === 0) return buildEmptyToolMap(assistant);
       const map = new Map<string, Tool>();
       for (const name of assistant.enabledTools) {
         const resolved = resolveTool(name);
@@ -183,7 +182,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
       }
       // v5.3：工作区工具随助手记忆开关自动注入，不要求用户逐项勾选
       if (assistant.memoryEnabled) {
-        if (!map.has('story_recall')) map.set('story_recall', storyRecallTool);
+        injectStoryRecall(map, assistant);
         if (isMemoryWorkspaceEnabled(deps)) {
           for (const tool of memoryTools) {
             if (!map.has(tool.name)) map.set(tool.name, tool);
@@ -202,29 +201,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
       // 白名单落库后，下一轮 buildTools 重新构造工具声明即生效。
       // 同一轮内多次安装共享同一份可变白名单快照，避免后一次覆盖前一次的新增工具
       const enabledTools = new Set(assistant.enabledTools);
-      // v2.30：单轮产物限流——上下文按回合创建，计数天然随回合重置；
-      // 先检查再落盘，超限或保存失败都不计数（失败写入不留半份文件）
-      let artifactCount = 0;
-      let artifactBytes = 0;
-      const writeArtifact = deps.artifacts
-        ? (input: Parameters<NonNullable<ToolContext['writeArtifact']>>[0]) => {
-            if (artifactCount >= ARTIFACT_MAX_PER_TURN) {
-              throw new Error(
-                `本轮产物已达上限（${ARTIFACT_MAX_PER_TURN} 个），请合并或下一轮再写`,
-              );
-            }
-            const byteSize = Buffer.byteLength(input.content, 'utf8');
-            if (artifactBytes + byteSize > ARTIFACT_TURN_MAX_BYTES) {
-              throw new Error(
-                `本轮产物总大小已达上限（${ARTIFACT_TURN_MAX_BYTES / 1024 / 1024}MB），请下一轮再写`,
-              );
-            }
-            const artifact = deps.artifacts!.saveArtifact(input);
-            artifactCount += 1;
-            artifactBytes += artifact.byteSize;
-            return artifact;
-          }
-        : undefined;
+      const artifactWriter = createTurnArtifactWriter(deps);
       const bindReadOnlyTools = deps.bindAssistantTools
         ? (toolNames: string[]) => {
             const added: string[] = [];
@@ -264,7 +241,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
         ...(deps.search
           ? { localSearchEndpoint: localSearchEndpointOf(deps.search.getSettings()) }
           : {}),
-        ...(writeArtifact ? { writeArtifact } : {}),
+        ...artifactWriter,
         assistantId: assistant.id,
         ...(catalog
           ? {
@@ -296,11 +273,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
             }
           : {}),
         ...(memoryWorkspace ? { memoryWorkspace } : {}),
-        recallStory: (input) => {
-          const result = recallStory(deps.db, { assistantId: assistant.id }, input);
-          return { output: renderStoryRecall(result),
-            count: result.reviews.length + result.events.length };
-        },
+        ...createStoryRecallContext(deps, assistant),
         // v6.3 M3：每轮新建配额，工具调用之间共享
         ...(deps.pet
           ? { pet: { ...deps.pet, budget: { calls: 0, sequences: 0 } } }
