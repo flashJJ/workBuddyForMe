@@ -59,7 +59,10 @@ export function createStoryLineQuery(
     };
   }
 
-  function list(query: StoryEventQuery = {}, viewer: StoryViewer = { viewer: 'user' }): StoryEventPage {
+  function list(
+    query: StoryEventQuery & { eventIds?: string[] } = {},
+    viewer: StoryViewer = { viewer: 'user' },
+  ): StoryEventPage {
     const result = events.list({
       ...query,
       ...decodeCursor(query.cursor),

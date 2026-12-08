@@ -120,6 +120,7 @@ export interface StoryEventListFilter {
   sceneId?: string;
   memoryId?: string;
   threadId?: string;
+  eventIds?: string[];
   status?: StoryEventStatus;
   keyword?: string;
   limit?: number;

@@ -1,5 +1,6 @@
 import type { DatabaseInstance } from '../../client';
 import { createStoryThreadRepo } from './story-thread-repo';
+import { createStoryReviewRepo } from './story-review-repo';
 import { applyScope, type MemoryScopeFilter } from '../chat/memory/memory-repo-types';
 import {
   mapStoryEvent,
@@ -58,6 +59,11 @@ export function createStoryEventRepo(db: DatabaseInstance) {
     if (!filter.status) {
       clauses.push(`se.status = 'active'`);
     }
+    if (filter.eventIds !== undefined) {
+      if (filter.eventIds.length === 0) return { items: [], nextCursor: null };
+      clauses.push(`se.id IN (${filter.eventIds.map((_, index) => `@eventId${index}`).join(',')})`);
+      filter.eventIds.forEach((eventId, index) => { params[`eventId${index}`] = eventId; });
+    }
     if (filter.keyword?.trim()) {
       clauses.push(`(se.title LIKE @keyword OR se.theme LIKE @keyword OR se.tags_json LIKE @keyword)`);
       params.keyword = `%${filter.keyword.trim()}%`;
@@ -83,6 +89,7 @@ export function createStoryEventRepo(db: DatabaseInstance) {
         (se.source_type='performance' AND se.memory_id IS NULL) OR (
           se.source_type='meeting' AND se.memory_id IS NOT NULL
           AND m.status='active' AND m.scope <> 'global'
+          AND m.superseded_by IS NULL
           AND (m.ttl_at IS NULL OR m.ttl_at > @now)
           AND ${scope.join(' AND ')}
         )
@@ -141,6 +148,9 @@ export function createStoryEventRepo(db: DatabaseInstance) {
     const affected = new Set(rows.map((row) => row.thread_id).filter(Boolean) as string[]);
     let changed = 0;
     for (const row of rows) changed += update.run({ id: row.id, updatedAt }).changes;
+    createStoryReviewRepo(db).invalidateForEvents(
+      rows.map((row) => row.id), 'source-forgotten', updatedAt,
+    );
     for (const threadId of affected) threads.recalculateLastEventAt(threadId, updatedAt);
     return changed;
   }

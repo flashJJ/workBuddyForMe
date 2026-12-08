@@ -22,8 +22,8 @@ describe('故事回顾仓储', () => {
       confirmedAt: at, updatedAt: at });
     expect(confirmed).toMatchObject({ status: 'confirmed', version: 2, confirmedAt: at });
     expect(repo.activeForWeek('a', '2026-12-07')?.id).toBe('r1');
-    expect(repo.list({ assistantId: 'a', weekKey: '2026-12-07', status: 'confirmed' })).toHaveLength(1);
-    expect(repo.list({ assistantId: 'b' })).toHaveLength(0);
+    expect(repo.list({ assistantId: 'a', weekKey: '2026-12-07', status: 'confirmed' }).items).toHaveLength(1);
+    expect(repo.list({ assistantId: 'b' }).items).toHaveLength(0);
     expect(repo.withSourceMemory('m1').map((item) => item.id)).toEqual(['r1']);
   });
 

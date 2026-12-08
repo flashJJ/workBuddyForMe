@@ -57,11 +57,26 @@ describe('故事线与记忆治理联动', () => {
     expect(visibleToA()).toHaveLength(0);
   });
 
+  function seedReview(eventId: string, memoryId: string | null, id = 'r1') {
+    db.prepare(`INSERT INTO story_reviews(id,assistant_id,week_key,week_start,week_end,status,
+      title,content,created_at,updated_at) VALUES(?,'a','2026-12-07','s','e','confirmed',
+      '旧标题','不应残留的回顾正文',?,?)`).run(id, at, at);
+    db.prepare(`INSERT INTO story_review_sources(review_id,event_id,memory_id,source_key,created_at)
+      VALUES(?,?,?,?,?)`).run(id, eventId, memoryId, `source:${eventId}`, at);
+  }
+
+  function invalidRow(id = 'r1') {
+    return db.prepare(`SELECT status,title,content,invalid_reason FROM story_reviews WHERE id=?`).get(id);
+  }
+
   it('物理删除/按状态清空同步遗忘事件，重复删除不产生孤立正文或 FTS', async () => {
     const deleted = await meetingMemory('即将删除的秘密', 'decision:delete');
     const eventRepo = createStoryEventRepo(db);
     const event = eventRepo.list({ memoryId: deleted.id }).items[0]!;
+    seedReview(event.id, String(deleted.id));
     expect(memory.remove(deleted.id)).toBe(true);
+    expect(invalidRow()).toMatchObject({ status: 'invalidated', title: '', content: '',
+      invalid_reason: 'source-forgotten' });
     expect(memory.remove(deleted.id)).toBe(false);
     expect(eventRepo.getById(event.id)?.status).toBe('forgotten');
     expect(eventRepo.getById(event.id)?.threadId).toBeNull();
@@ -71,12 +86,14 @@ describe('故事线与记忆治理联动', () => {
 
     const archived = await meetingMemory('稍后清空的归档', 'decision:archive');
     const archivedEvent = eventRepo.list({ memoryId: archived.id }).items[0]!;
+    seedReview(archivedEvent.id, String(archived.id), 'r2');
     const threads = createStoryThreadRepo(db);
     threads.insert({ id: 't-clear', title: '待重算线', createdAt: at, updatedAt: at });
     eventRepo.setThread(archivedEvent.id, 't-clear', at);
     expect(threads.get('t-clear')?.lastEventAt).toBe(at);
     await memory.update(archived.id, { status: 'archived' });
     expect(memory.clearByStatus('archived')).toBeGreaterThan(0);
+    expect(invalidRow('r2')).toMatchObject({ status: 'invalidated', title: '', content: '' });
     expect(eventRepo.list({ memoryId: archived.id, status: 'forgotten' }).items).toHaveLength(1);
     expect(threads.get('t-clear')?.lastEventAt).toBeNull();
     expect(db.prepare(`SELECT COUNT(*) n FROM meeting_memory_sources WHERE memory_id=?`)
