@@ -70,21 +70,13 @@ describe('会议记忆候选服务', () => {
     return view.candidates.find((candidate) => candidate.sourceEventKey === 'decision:release')!;
   }
 
-  function extension() {
-    return createMeetingMemoryServiceExtension({
-      db, memory: createMemoryService({ db, cipher: createWebCipher() }),
-    } as never, (id) => {
-      const found = createMeetingRepository(db).findById(id);
-      if (!found) throw new Error('not found');
-      return found;
-    });
-  }
+  const extension = () => createMeetingMemoryServiceExtension({
+    db, memory: createMemoryService({ db, cipher: createWebCipher() }),
+  } as never, (id) => createMeetingRepository(db).findById(id)
+    ?? (() => { throw new Error('not found'); })());
 
-  async function confirm(candidateId: string, editVersion = 1, requestId = 'request-0001') {
-    return service.confirm(meetingId, {
-      requestId, candidates: [{ candidateId, editVersion }],
-    });
-  }
+  const confirm = (candidateId: string, editVersion = 1, requestId = 'request-0001') =>
+    service.confirm(meetingId, { requestId, candidates: [{ candidateId, editVersion }] });
 
   it('只接受本会议真实证据，默认勾选高置信候选并保留接收者', async () => {
     const view = await service.generate(meetingId);
@@ -141,15 +133,26 @@ describe('会议记忆候选服务', () => {
     expect(service.view(meetingId).candidates).toHaveLength(1);
   });
 
-  it('编辑版本冲突和关闭记忆的成员不能提交', async () => {
+  it('版本冲突；一个或多个关闭成员只能移除不能新增，确认使用剩余接收者', async () => {
+    db.prepare(`UPDATE meetings SET member_ids = '["a","b","c"]' WHERE id = 'm1'`).run();
+    enabled.add('c');
     const candidate = await generate();
     expect(() => service.editCandidate(meetingId, candidate.id, {
       content: '新内容', editVersion: 99,
     })).toThrowError(/version conflict/);
+    const edit = (ids: string[], version: number) => service.editCandidate(meetingId, candidate.id,
+      { recipientIds: ids, editVersion: version })!;
     enabled.delete('b');
-    expect(() => service.editCandidate(meetingId, candidate.id, {
-      recipientIds: ['a', 'b'], editVersion: candidate.editVersion,
-    })).toThrowError(/关闭长期记忆/);
+    enabled.delete('c');
+    const first = edit(['a', 'b', 'c'], candidate.editVersion);
+    const second = edit(['a', 'c'], first.editVersion);
+    const third = edit(['a'], second.editVersion);
+    expect([first, second, third].map((item) => item?.recipientIds)).toEqual([
+      ['a', 'b', 'c'], ['a', 'c'], ['a'],
+    ]);
+    expect(() => edit(['a', 'b'], third.editVersion)).toThrowError(/关闭长期记忆/);
+    await expect(confirm(candidate.id, third.editVersion, 'request-disabled'))
+      .resolves.toMatchObject({ created: 1, failures: [] });
   });
 
   it('确认只写一次，重复确认不新增记忆且来源/授权保留', async () => {

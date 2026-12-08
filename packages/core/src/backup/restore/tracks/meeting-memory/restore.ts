@@ -6,7 +6,16 @@ import {
   meetingMemoryGrantSchema,
   meetingMemorySettingSchema,
   meetingMemorySourceSchema,
-} from './restore-meeting-memory-schemas';
+} from './schemas';
+import {
+  pruneMissingCandidates,
+  pruneMissingSources,
+  replaceCandidateRecipients,
+  restoreBatch,
+  restoreCandidate,
+  restoreSetting,
+  retainMemoryGrants,
+} from './reconcile';
 
 export interface MeetingMemoryPayloads {
   meetingMemorySettings: unknown[];
@@ -14,7 +23,15 @@ export interface MeetingMemoryPayloads {
   meetingMemoryCandidates: unknown[];
   meetingMemorySources: unknown[];
   meetingMemoryGrants: unknown[];
+  /** 从归档读取时五个文件必须都存在，才允许把空数组解释为“集合为空”。 */
+  snapshotComplete?: boolean;
 }
+
+const SNAPSHOT_FILES = [
+  'meetingMemorySettings.json', 'meetingMemoryBatches.json',
+  'meetingMemoryCandidates.json', 'meetingMemorySources.json',
+  'meetingMemoryGrants.json',
+] as const;
 
 export type MeetingMemoryKind = 'settings' | 'batches' | 'candidates' | 'sources' | 'grants';
 export type MeetingMemoryCounts = Record<
@@ -54,6 +71,7 @@ export function readMeetingMemoryPayloads(
     meetingMemoryCandidates: readArray(files.get('meetingMemoryCandidates.json'), 'meetingMemoryCandidates.json'),
     meetingMemorySources: readArray(files.get('meetingMemorySources.json'), 'meetingMemorySources.json'),
     meetingMemoryGrants: readArray(files.get('meetingMemoryGrants.json'), 'meetingMemoryGrants.json'),
+    snapshotComplete: SNAPSHOT_FILES.every((name) => files.has(name)),
   };
 }
 
@@ -69,14 +87,19 @@ export function emptyMeetingMemoryCounts(): MeetingMemoryCounts {
 
 /**
  * 须在会议与长期记忆恢复后、同一事务内调用。
- * 主行不覆盖目标库；只有首次真正插入候选时才恢复其接收者，避免给既有/冲突候选扩权。
+ * 全量/旧增量不覆盖既有行；新快照增量按版本推进，并只对归档覆盖的集合做减权/裁剪。
  */
 export function restoreMeetingMemory(
   db: DatabaseInstance,
   payload: MeetingMemoryPayloads,
   restoredMemoryIds: ReadonlySet<string> = new Set(),
+  options: { reconcile?: boolean; asOf?: string } = {},
 ): MeetingMemoryCounts {
   const counts = emptyMeetingMemoryCounts();
+  // 直接构造 payload 的旧测试/调用方默认完整；从归档读取时由文件存在性显式标记。
+  const snapshotComplete = payload.snapshotComplete !== false;
+  const reconcile = options.reconcile === true && snapshotComplete;
+  const asOf = options.asOf;
   const meetingExists = db.prepare(`SELECT 1 FROM meetings WHERE id = ?`);
   const meetingMembers = db.prepare(`SELECT member_ids FROM meetings WHERE id = ?`);
   const memberCache = new Map<string, Set<string>>();
@@ -96,51 +119,28 @@ export function restoreMeetingMemory(
   };
   const memoryExists = db.prepare(`SELECT 1 FROM memories WHERE id = ?`);
   const memoryScope = db.prepare(`SELECT scope FROM memories WHERE id = ?`);
-  const sourceMeetings = db.prepare(
-    `SELECT meeting_id FROM meeting_memory_sources WHERE memory_id = ?`,
-  );
+  const sourceMeetings = db.prepare(`SELECT meeting_id FROM meeting_memory_sources WHERE memory_id = ?`);
   const assistantExists = db.prepare(`SELECT 1 FROM assistants WHERE id = ?`);
-  const insertSetting = db.prepare(
-    `INSERT OR IGNORE INTO meeting_memory_settings
-       (meeting_id,read_enabled,capture_enabled,updated_at) VALUES (?,?,?,?)`,
-  );
-  const insertBatch = db.prepare(
-    `INSERT OR IGNORE INTO meeting_memory_batches
-       (id,meeting_id,status,trigger_kind,result_version,source_fingerprint,error,created_at,completed_at)
-     VALUES (?,?,?,?,?,?,?,?,?)`,
-  );
-  const insertCandidate = db.prepare(
-    `INSERT OR IGNORE INTO meeting_memory_candidates(
-       id,batch_id,meeting_id,source_event_key,source_event_id,event_type,kind,content,
-       importance,confidence,subject_key,evidence_json,selected,status,edit_version,
-       confirmed_memory_id,confirmation_key,confirmation_action,created_at,updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  );
-  const insertRecipient = db.prepare(
-    `INSERT OR IGNORE INTO meeting_memory_candidate_grants(candidate_id,assistant_id,created_at)
-     VALUES (?,?,?)`,
-  );
   const insertSource = db.prepare(
     `INSERT OR IGNORE INTO meeting_memory_sources
        (id,memory_id,meeting_id,source_event_key,source_event_id,event_type,evidence_json,created_at)
      VALUES (?,?,?,?,?,?,?,?)`,
   );
-  const insertGrant = db.prepare(
-    `INSERT OR IGNORE INTO meeting_memory_grants(memory_id,assistant_id,created_at)
-     VALUES (?,?,?)`,
-  );
-  for (const raw of payload.meetingMemorySettings) {
-    const parsed = meetingMemorySettingSchema.safeParse(raw);
-    const d = parsed.success ? parsed.data : null;
+
+  const settingResults = payload.meetingMemorySettings.map((raw) =>
+    meetingMemorySettingSchema.safeParse(raw));
+  const settingsComplete = settingResults.every((result) => result.success);
+  const coveredMeetingIds = new Set<string>();
+  for (const result of settingResults) {
+    const d = result.success ? result.data : null;
     if (!d || !meetingExists.get(d.meetingId)) {
       counts.settings.skipped++;
       continue;
     }
+    coveredMeetingIds.add(d.meetingId);
     try {
-      const result = insertSetting.run(
-        d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0, d.updatedAt ?? EPOCH,
-      );
-      counts.settings[result.changes > 0 ? 'imported' : 'skipped']++;
+      const changed = restoreSetting(db, d, reconcile);
+      counts.settings[changed ? 'imported' : 'skipped']++;
     } catch {
       counts.settings.skipped++;
     }
@@ -154,65 +154,81 @@ export function restoreMeetingMemory(
       continue;
     }
     try {
-      const result = insertBatch.run(
-        d.id, d.meetingId, d.status, d.trigger, d.resultVersion, d.sourceFingerprint,
-        d.error ?? null, d.createdAt, d.completedAt ?? null,
-      );
-      counts.batches[result.changes > 0 ? 'imported' : 'skipped']++;
+      const changed = restoreBatch(db, d, reconcile);
+      counts.batches[changed ? 'imported' : 'skipped']++;
     } catch {
       counts.batches.skipped++;
     }
   }
 
-  for (const raw of payload.meetingMemoryCandidates) {
-    const parsed = meetingMemoryCandidateSchema.safeParse(raw);
-    const d = parsed.success ? parsed.data : null;
+  const candidateResults = payload.meetingMemoryCandidates.map((raw) =>
+    meetingMemoryCandidateSchema.safeParse(raw));
+  const candidatesComplete = candidateResults.every((result) => result.success);
+  const coveredMemoryIds = new Set<string>();
+  const keptCandidateIds = new Map<string, Set<string>>();
+  for (const result of candidateResults) {
+    const d = result.success ? result.data : null;
     if (!d || !meetingExists.get(d.meetingId)) {
       counts.candidates.skipped++;
       continue;
     }
+    const kept = keptCandidateIds.get(d.meetingId) ?? new Set<string>();
+    kept.add(d.id);
+    keptCandidateIds.set(d.meetingId, kept);
+    if (d.confirmedMemoryId) coveredMemoryIds.add(d.confirmedMemoryId);
     try {
-      const result = insertCandidate.run(
-        d.id, d.batchId, d.meetingId, d.sourceEventKey, d.sourceEventId, d.eventType, d.kind,
-        d.content, d.importance, d.confidence, d.subjectKey ?? null,
-        JSON.stringify(d.evidence ?? []), d.selected ? 1 : 0, d.status ?? 'ready',
-        d.editVersion ?? 1, d.confirmedMemoryId ?? null, d.confirmationKey ?? null,
-        d.confirmationAction ?? null, d.createdAt, d.updatedAt,
-      );
-      if (result.changes === 0) {
+      const write = restoreCandidate(db, d, reconcile);
+      if (write === 'skipped') {
         counts.candidates.skipped++;
         continue;
       }
-      for (const assistantId of new Set(d.recipientIds ?? [])) {
-        if (assistantExists.get(assistantId) && isMeetingMember(d.meetingId, assistantId)) {
-          insertRecipient.run(d.id, assistantId, d.createdAt);
-        }
+      if (d.recipientIds) {
+        const recipientIds = d.recipientIds.filter((id) =>
+          assistantExists.get(id) && isMeetingMember(d.meetingId, id));
+        replaceCandidateRecipients(db, d.id, recipientIds, d.createdAt);
       }
       counts.candidates.imported++;
     } catch {
       counts.candidates.skipped++;
     }
   }
+  if (reconcile && asOf && candidatesComplete && settingsComplete) {
+    pruneMissingCandidates(db, coveredMeetingIds, keptCandidateIds, asOf);
+  }
 
-  for (const raw of payload.meetingMemorySources) {
-    const parsed = meetingMemorySourceSchema.safeParse(raw);
-    const d = parsed.success ? parsed.data : null;
+  const sourceResults = payload.meetingMemorySources.map((raw) =>
+    meetingMemorySourceSchema.safeParse(raw));
+  const sourcesComplete = sourceResults.every((result) => result.success);
+  const keptSourceKeys = new Map<string, Set<string>>();
+  for (const result of sourceResults) {
+    const d = result.success ? result.data : null;
     if (!d || !meetingExists.get(d.meetingId) || !memoryExists.get(d.memoryId)) {
       counts.sources.skipped++;
       continue;
     }
+    coveredMemoryIds.add(d.memoryId);
+    const key = `${d.memoryId}\0${d.sourceEventKey}`;
+    const kept = keptSourceKeys.get(d.meetingId) ?? new Set<string>();
+    kept.add(key);
+    keptSourceKeys.set(d.meetingId, kept);
     try {
       const stableId = d.id ?? `legacy:${d.memoryId}:${d.meetingId}:${d.sourceEventKey}`;
-      const result = insertSource.run(
+      const changed = insertSource.run(
         stableId, d.memoryId, d.meetingId, d.sourceEventKey, d.sourceEventId, d.eventType,
         JSON.stringify(d.evidence ?? []), d.createdAt ?? EPOCH,
-      );
-      counts.sources[result.changes > 0 ? 'imported' : 'skipped']++;
+      ).changes > 0;
+      counts.sources[changed ? 'imported' : 'skipped']++;
     } catch {
       counts.sources.skipped++;
     }
   }
+  if (reconcile && asOf && sourcesComplete && settingsComplete) {
+    const affected = pruneMissingSources(db, coveredMeetingIds, keptSourceKeys, asOf);
+    for (const memoryId of affected) coveredMemoryIds.add(memoryId);
+  }
 
+  const allowedGrants = new Map<string, Set<string>>();
+  const clearedNewMemory = new Set<string>();
   for (const raw of payload.meetingMemoryGrants) {
     const parsed = meetingMemoryGrantSchema.safeParse(raw);
     const d = parsed.success ? parsed.data : null;
@@ -222,19 +238,44 @@ export function restoreMeetingMemory(
     const meetings = d
       ? (sourceMeetings.all(d.memoryId) as Array<{ meeting_id: string }>)
       : [];
-    const coveredBySource = meetings.some((row) => isMeetingMember(row.meeting_id, d!.assistantId));
-    if (
-      !d || !restoredMemoryIds.has(d.memoryId) || scope !== 'meeting'
-      || !assistantExists.get(d.assistantId) || !coveredBySource
-    ) {
+    const valid = Boolean(d && scope === 'meeting' && assistantExists.get(d.assistantId)
+      && meetings.some((row) => isMeetingMember(row.meeting_id, d!.assistantId)));
+    if (d && valid) {
+      coveredMemoryIds.add(d.memoryId);
+      const allowed = allowedGrants.get(d.memoryId) ?? new Set<string>();
+      allowed.add(d.assistantId);
+      allowedGrants.set(d.memoryId, allowed);
+    }
+    const isNew = Boolean(d && restoredMemoryIds.has(d.memoryId));
+    // 新插入记忆恢复完整授权；既有记忆只由末尾 retain 做减权，不在这里补权。
+    if (!d || !valid || !isNew) {
       counts.grants.skipped++;
       continue;
     }
     try {
-      const result = insertGrant.run(d.memoryId, d.assistantId, d.createdAt ?? EPOCH);
-      counts.grants[result.changes > 0 ? 'imported' : 'skipped']++;
+      if (!clearedNewMemory.has(d.memoryId)) {
+        db.prepare(`DELETE FROM meeting_memory_grants WHERE memory_id = ?`).run(d.memoryId);
+        clearedNewMemory.add(d.memoryId);
+      }
+      const changed = db.prepare(
+        `INSERT OR IGNORE INTO meeting_memory_grants(memory_id,assistant_id,created_at)
+         VALUES (?,?,?)`,
+      ).run(d.memoryId, d.assistantId, d.createdAt ?? EPOCH).changes > 0;
+      counts.grants[changed ? 'imported' : 'skipped']++;
     } catch {
       counts.grants.skipped++;
+    }
+  }
+  if (reconcile) {
+    for (const memoryId of coveredMemoryIds) {
+      if (restoredMemoryIds.has(memoryId)) continue;
+      const scope = (memoryScope.get(memoryId) as { scope: string } | undefined)?.scope;
+      if (scope === 'meeting') {
+        retainMemoryGrants(
+          db, memoryId, allowedGrants.get(memoryId) ?? new Set(),
+          asOf ?? EPOCH,
+        );
+      }
     }
   }
 

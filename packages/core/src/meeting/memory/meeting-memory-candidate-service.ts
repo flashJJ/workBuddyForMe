@@ -66,15 +66,23 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
     };
   }
 
-  function assertRecipients(meetingId: string, recipientIds: string[]): string[] {
+  function assertRecipients(
+    meetingId: string,
+    recipientIds: string[],
+    existingRecipientIds: string[] = [],
+  ): string[] {
     const meeting = deps.requireMeeting(meetingId);
+    const existing = new Set(existingRecipientIds);
     const unique = [...new Set(recipientIds)];
     if (unique.length === 0) throw ApiError.validation('至少选择一位记忆接收者');
     for (const id of unique) {
       if (!meeting.memberIds.includes(id) || !deps.getMemberName(id)) {
         throw ApiError.validation('接收者不是当前会议的有效成员');
       }
-      if (!deps.isMemoryEnabled(id)) throw ApiError.validation('该助手已关闭长期记忆');
+      // 编辑时允许保留/移除原有关闭成员，但不能把已关闭成员新增到候选。
+      if (!deps.isMemoryEnabled(id) && !existing.has(id)) {
+        throw ApiError.validation('该助手已关闭长期记忆');
+      }
     }
     return unique.sort();
   }
@@ -191,8 +199,10 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
     editVersion: number; content?: string; kind?: MeetingMemoryCandidate['kind'];
     eventType?: MeetingMemoryEventType; importance?: number; selected?: boolean; recipientIds?: string[];
   }) {
-    requireReadyCandidate(meetingId, candidateId);
-    if (patch.recipientIds) assertRecipients(meetingId, patch.recipientIds);
+    const current = requireReadyCandidate(meetingId, candidateId);
+    if (patch.recipientIds) {
+      assertRecipients(meetingId, patch.recipientIds, current.recipientIds);
+    }
     return candidates.updateCandidate(candidateId, {
       ...patch, updatedAt: new Date().toISOString(),
     });

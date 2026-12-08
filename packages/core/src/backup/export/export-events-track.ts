@@ -167,6 +167,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     meetingMemoryCandidateCount: meetingMemory.counts.candidates,
     meetingMemorySourceCount: meetingMemory.counts.sources,
     meetingMemoryGrantCount: meetingMemory.counts.grants,
+    meetingMemorySnapshot: true,
     workspaceFileCount: workspace.fileCount,
     workspaceRevisionCount: workspace.revisionCount,
     workspaceBytes: workspace.bytes,

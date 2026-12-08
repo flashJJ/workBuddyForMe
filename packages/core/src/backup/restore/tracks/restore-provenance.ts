@@ -25,7 +25,7 @@ import {
   meetingMemoryTotal,
   type MeetingMemoryCounts,
   type MeetingMemoryPayloads,
-} from './restore-meeting-memory';
+} from './meeting-memory/restore';
 
 const conclusionSchema = z.object({
   meetingId: z.string().min(1),
@@ -118,6 +118,7 @@ function readWorkspace(buf: Buffer | undefined): WorkspaceBackupPayload {
 export function restoreProvenance(
   db: DatabaseInstance,
   payloads: ProvenanceTrackPayloads,
+  options: { reconcileMeetingMemory?: boolean; asOf?: string } = {},
 ): ProvenanceRestoreCounts {
   const counts: ProvenanceRestoreCounts = {
     memories: { imported: 0, skipped: 0 },
@@ -213,6 +214,10 @@ export function restoreProvenance(
     db,
     payloads.meetingMemory ?? emptyMeetingMemoryPayloads(),
     restoredMemoryIds,
+    {
+      reconcile: options.reconcileMeetingMemory === true,
+      ...(options.asOf ? { asOf: options.asOf } : {}),
+    },
   );
   counts.meetingMemory = meetingMemory;
 
