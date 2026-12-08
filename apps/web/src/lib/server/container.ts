@@ -262,7 +262,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     knowledgeCompile: createCompileRunnerService(deps),
     documents: createDocumentService(deps), contentPacks: createContentPackService(deps),
     attachments,
-    memories, storyLine: createStoryLineServices(db, memories, audit),
+    memories, storyLine: createStoryLineServices(db, memories, audit, deps, assistants),
     memoryWorkspace: createMemoryWorkspaceService(deps),
     schedules,
     eventUsage: createEventUsageService(deps),

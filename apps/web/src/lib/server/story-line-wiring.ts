@@ -5,9 +5,16 @@ import {
   createStoryLineQuery,
   createStoryThreadService,
   createStoryGovernanceService,
+  createReviewService,
+  createReviewGenerator,
+  type ReviewGenerator,
+  type ReviewService,
 } from '@wbfm/core/story-line';
+import { completeMeetingText } from '@wbfm/core/meeting';
+import { resolveChatTarget } from '@wbfm/core/chat';
 import type { MemoryService } from '@wbfm/core/memory';
 import type { AuditService } from '@wbfm/core/governance';
+import type { AssistantsService, ServiceDeps } from '@wbfm/core/services';
 
 function performanceAvailable(db: DatabaseInstance, sceneId: string): boolean {
   if (db.prepare(`SELECT 1 FROM stage_scenes WHERE id=?`).get(sceneId)) return true;
@@ -28,11 +35,35 @@ function performanceAvailable(db: DatabaseInstance, sceneId: string): boolean {
   return false;
 }
 
-export function createStoryLineServices(db: DatabaseInstance, memories: MemoryService, audit: AuditService) {
+export interface StoryLineServices {
+  query: ReturnType<typeof createStoryLineQuery>;
+  threads: ReturnType<typeof createStoryThreadService>;
+  governance: ReturnType<typeof createStoryGovernanceService>;
+  reviews: ReviewService;
+  generator: ReviewGenerator;
+}
+
+export function createStoryLineServices(
+  db: DatabaseInstance,
+  memories: MemoryService,
+  audit: AuditService,
+  deps?: ServiceDeps,
+  assistants?: AssistantsService,
+): StoryLineServices {
   return {
     query: createStoryLineQuery(db, (sceneId) => performanceAvailable(db, sceneId)),
     threads: createStoryThreadService(db, audit),
     governance: createStoryGovernanceService(db, memories, audit),
+    reviews: createReviewService(db, audit),
+    generator: createReviewGenerator({
+      db,
+      resolveTarget: (assistantId) => {
+        if (!deps) throw new Error('故事回顾模型尚未装配');
+        if (!assistants) throw new Error('助手服务尚未装配');
+        return resolveChatTarget(deps, assistants.get(assistantId));
+      },
+      complete: completeMeetingText,
+    }),
   };
 }
 

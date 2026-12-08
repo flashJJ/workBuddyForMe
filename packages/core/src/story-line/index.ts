@@ -11,3 +11,12 @@ export { createStoryLineQuery, type StoryViewer } from './story-line-query';
 export { recordPerformanceStory, type PerformanceStoryInput } from './performance-story-ingest';
 export { createStoryThreadService } from './story-thread-service';
 export { createStoryGovernanceService } from './story-governance-service';
+export { createReviewService, type ReviewService } from './review-service';
+export { createReviewGenerator, type ReviewGenerator } from './review-generate';
+export { collectReviewMaterial } from './review-material';
+export { resolveReviewWeek, currentReviewWeek } from './review-week';
+export {
+  inspectReviewSources,
+  refreshReviewSources,
+  invalidateReview,
+} from './review-source-guard';

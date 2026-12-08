@@ -121,7 +121,9 @@ export function createReviewGenerator(deps: ReviewGenerateDeps) {
       : reviews.insert({ id: reviewId, assistantId: options.assistantId, weekKey: material.week.weekKey,
           weekStart: material.week.weekStart, weekEnd: material.week.weekEnd,
           status: 'generating', createdAt: at, updatedAt: at }, material.sources);
-    if (!generating) throw ApiError.conflict('故事回顾状态已变化，请刷新后重试');
+    if (generating === null || generating === false) {
+      throw ApiError.conflict('故事回顾状态已变化，请刷新后重试');
+    }
     reviews.replaceSources(reviewId, material.sources, at);
     const expectedVersion = generating.version;
     try {

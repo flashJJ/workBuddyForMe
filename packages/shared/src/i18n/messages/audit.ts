@@ -85,6 +85,11 @@ export const zhAudit = {
     story_thread_updated: '故事线索更新',
     story_event_linked: '故事事件归入线索',
     story_event_forgotten: '故事事件遗忘',
+    story_review_generated: '故事回顾生成',
+    story_review_updated: '故事回顾编辑',
+    story_review_confirmed: '故事回顾确认',
+    story_review_discarded: '故事回顾丢弃',
+    story_review_invalidated: '故事回顾失效',
   },
   actors: {
     user: '用户',
@@ -184,6 +189,11 @@ export const enAudit = {
     story_thread_updated: 'Story thread updated',
     story_event_linked: 'Story event linked',
     story_event_forgotten: 'Story event forgotten',
+    story_review_generated: 'Story review generated',
+    story_review_updated: 'Story review updated',
+    story_review_confirmed: 'Story review confirmed',
+    story_review_discarded: 'Story review discarded',
+    story_review_invalidated: 'Story review invalidated',
   },
   actors: {
     user: 'User',

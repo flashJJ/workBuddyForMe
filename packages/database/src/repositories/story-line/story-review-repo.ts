@@ -1,6 +1,7 @@
 import type { DatabaseInstance } from '../../client';
 import type {
   StoryReview,
+  StoryReviewPage,
   StoryReviewSource,
   StoryReviewStatus,
 } from '@wbfm/shared/types';
@@ -128,19 +129,34 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
   }
 
   function list(input: { assistantId: string; weekKey?: string; status?: StoryReviewStatus;
-    limit?: number; beforeUpdatedAt?: string }): StoryReview[] {
+    limit?: number; beforeUpdatedAt?: string }): StoryReviewPage {
     const clauses = ['assistant_id=@assistantId'];
     const params: Record<string, unknown> = { assistantId: input.assistantId,
       limit: Math.min(50, Math.max(1, input.limit ?? 20)) };
     if (input.weekKey) { clauses.push('week_key=@weekKey'); params.weekKey = input.weekKey; }
     if (input.status) { clauses.push('status=@status'); params.status = input.status; }
     if (input.beforeUpdatedAt) {
-      clauses.push('updated_at < @beforeUpdatedAt');
-      params.beforeUpdatedAt = input.beforeUpdatedAt;
+      const separator = input.beforeUpdatedAt.lastIndexOf('|');
+      const beforeUpdatedAt = separator > 0
+        ? input.beforeUpdatedAt.slice(0, separator) : input.beforeUpdatedAt;
+      const beforeId = separator > 0 ? input.beforeUpdatedAt.slice(separator + 1) : null;
+      if (beforeId) {
+        clauses.push(`(updated_at < @beforeUpdatedAt
+          OR (updated_at = @beforeUpdatedAt AND id < @beforeId))`);
+        params.beforeId = beforeId;
+      } else {
+        clauses.push('updated_at < @beforeUpdatedAt');
+      }
+      params.beforeUpdatedAt = beforeUpdatedAt;
     }
+    const limit = input.limit ?? 20;
+    params.limit = limit + 1;
     const rows = db.prepare(`SELECT * FROM story_reviews WHERE ${clauses.join(' AND ')}
       ORDER BY updated_at DESC, id DESC LIMIT @limit`).all(params) as ReviewRow[];
-    return rows.map(map);
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map(map);
+    const last = items.at(-1);
+    return { items, nextCursor: hasMore && last ? `${last.updatedAt}|${last.id}` : null };
   }
 
   function activeForWeek(assistantId: string, weekKey: string): StoryReview | null {
@@ -158,6 +174,31 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
     return row ? map(row) : null;
   }
 
+  /** 事件遗忘事务内批量失效；只处理仍可能含正文的状态。 */
+  function invalidateForEvents(
+    eventIds: string[], reason: string, updatedAt: string,
+  ): Array<{ id: string; weekKey: string }> {
+    const ids = [...new Set(eventIds)].filter(Boolean);
+    if (ids.length === 0) return [];
+    const placeholders = ids.map((_, index) => `@eventId${index}`).join(',');
+    const params: Record<string, unknown> = { reason, updatedAt };
+    ids.forEach((eventId, index) => { params[`eventId${index}`] = eventId; });
+    const rows = db.prepare(`SELECT DISTINCT r.id,r.week_key FROM story_reviews r
+      JOIN story_review_sources s ON s.review_id=r.id
+      WHERE s.event_id IN (${placeholders})
+      AND r.status IN ('draft','confirmed','generating')`).all(params) as Array<{
+        id: string; week_key: string;
+      }>;
+    const update = db.prepare(`UPDATE story_reviews SET status='invalidated',title='',content='',
+      invalid_reason=@reason,updated_at=@updatedAt,version=version+1
+      WHERE id=@id AND status IN ('draft','confirmed','generating')`);
+    const invalidate = db.transaction(() => {
+      for (const row of rows) update.run({ reason, updatedAt, id: row.id });
+    });
+    invalidate();
+    return rows.map((row) => ({ id: row.id, weekKey: row.week_key }));
+  }
+
   function withSourceEvent(eventId: string): StoryReview[] {
     const rows = db.prepare(`SELECT r.* FROM story_reviews r
       JOIN story_review_sources s ON s.review_id=r.id
@@ -173,7 +214,7 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
   }
 
   return { get, insert, patch, list, activeForWeek, latestFailedForWeek,
-    replaceSources, withSourceEvent, withSourceMemory };
+    replaceSources, invalidateForEvents, withSourceEvent, withSourceMemory };
 }
 
 export type StoryReviewRepo = ReturnType<typeof createStoryReviewRepo>;

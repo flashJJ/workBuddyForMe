@@ -42,6 +42,11 @@ export const AUDIT_EVENT_KINDS = [
   'story_thread_updated',
   'story_event_linked',
   'story_event_forgotten',
+  'story_review_generated',
+  'story_review_updated',
+  'story_review_confirmed',
+  'story_review_discarded',
+  'story_review_invalidated',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

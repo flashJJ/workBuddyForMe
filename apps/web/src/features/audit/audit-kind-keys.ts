@@ -36,4 +36,9 @@ export const AUDIT_KIND_KEYS: Record<AuditEventKind, MessageKey> = {
   story_thread_updated: 'audit.kinds.story_thread_updated',
   story_event_linked: 'audit.kinds.story_event_linked',
   story_event_forgotten: 'audit.kinds.story_event_forgotten',
+  story_review_generated: 'audit.kinds.story_review_generated',
+  story_review_updated: 'audit.kinds.story_review_updated',
+  story_review_confirmed: 'audit.kinds.story_review_confirmed',
+  story_review_discarded: 'audit.kinds.story_review_discarded',
+  story_review_invalidated: 'audit.kinds.story_review_invalidated',
 };
