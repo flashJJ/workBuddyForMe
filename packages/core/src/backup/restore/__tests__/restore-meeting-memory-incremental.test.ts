@@ -122,7 +122,7 @@ describe('v11 会议记忆增量对账', () => {
       meetingMemoryGrants: assistants.map((assistantId) => ({
         memoryId: mid, assistantId, createdAt: BASE,
       })),
-    }, new Set(), { reconcile: true, asOf: LATER });
+    }, new Set(), { reconcile: true, chainId: 'chain-test' });
     expect(grantedIds()).toEqual([assistants[0]]);
 
     // 目标库随后产生更高版本；旧快照不能回滚它。
@@ -132,8 +132,150 @@ describe('v11 会议记忆增量对账', () => {
       ['meetingMemoryCandidates.json', Buffer.from(JSON.stringify([
         candidate({ content: '过期快照', status: 'ready', editVersion: 2, updatedAt: LATER }),
       ]))],
-    ])), new Set(), { reconcile: true, asOf: LATER });
+    ])), new Set(), { reconcile: true });
     expect(createMeetingMemoryCandidateRepo(dstDb).getCandidate('c1')?.content)
       .toBe('目标库新编辑');
+  });
+
+  it('重复恢复同一全量后，增量撤回仍能收敛链导入授权', async () => {
+    const assistantId = 'builtin-general';
+    createMeetingRepository(srcDb).create({
+      id: 'm1', topic: '重放', memberIds: [assistantId], mode: 'manual', modelId: null,
+      createdAt: BASE,
+    });
+    const memory = createMemoryRepository(srcDb).add({
+      kind: 'fact', content: '重放记忆', importance: 0.8, scope: 'meeting',
+    });
+    const mid = String(memory.id);
+    const sources = createMeetingMemorySourceRepo(srcDb);
+    sources.addSource({
+      id: 's1', memoryId: mid, meetingId: 'm1', sourceEventKey: 'decision:1',
+      sourceEventId: 'e1', eventType: 'decision', evidence: [], createdAt: BASE,
+    });
+    sources.addGrants(mid, [assistantId], BASE);
+    const full = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() }, { tracks: ['events'] },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, full.archive);
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, full.archive);
+    expect(createMeetingMemorySourceRepo(dstDb).listGrants(mid)).toHaveLength(1);
+
+    sources.removeGrant(mid, assistantId);
+    const incremental = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() },
+      { tracks: ['events'], mode: 'incremental' },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, incremental.archive);
+    expect(createMeetingMemorySourceRepo(dstDb).listGrants(mid)).toHaveLength(0);
+  });
+
+  it('来源与授权同时从快照消失时，仍撤回链导入授权', async () => {
+    const assistantId = 'builtin-general';
+    createMeetingRepository(srcDb).create({
+      id: 'm1', topic: '删除来源', memberIds: [assistantId], mode: 'manual', modelId: null,
+      createdAt: BASE,
+    });
+    const memory = createMemoryRepository(srcDb).add({
+      kind: 'fact', content: '将删除', importance: 0.8, scope: 'meeting',
+    });
+    const mid = String(memory.id);
+    const sources = createMeetingMemorySourceRepo(srcDb);
+    sources.addSource({
+      id: 's1', memoryId: mid, meetingId: 'm1', sourceEventKey: 'decision:1',
+      sourceEventId: 'e1', eventType: 'decision', evidence: [], createdAt: BASE,
+    });
+    sources.addGrants(mid, [assistantId], BASE);
+    const full = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() }, { tracks: ['events'] },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, full.archive);
+    sources.deleteForMemory(mid);
+
+    const incremental = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() },
+      { tracks: ['events'], mode: 'incremental' },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, incremental.archive);
+    expect(createMeetingMemorySourceRepo(dstDb).listGrants(mid)).toHaveLength(0);
+    expect(createMeetingMemorySourceRepo(dstDb).listByMemory(mid)).toHaveLength(1);
+  });
+
+  it('新全量链也能重建时间一致的既有授权跟踪', async () => {
+    const assistantId = 'builtin-general';
+    createMeetingRepository(srcDb).create({
+      id: 'm1', topic: '新全量', memberIds: [assistantId], mode: 'manual', modelId: null,
+      createdAt: BASE,
+    });
+    const memory = createMemoryRepository(srcDb).add({
+      kind: 'fact', content: '全量重建', importance: 0.8, scope: 'meeting',
+    });
+    const mid = String(memory.id);
+    const sources = createMeetingMemorySourceRepo(srcDb);
+    sources.addSource({
+      id: 's1', memoryId: mid, meetingId: 'm1', sourceEventKey: 'decision:1',
+      sourceEventId: 'e1', eventType: 'decision', evidence: [], createdAt: BASE,
+    });
+    sources.addGrants(mid, [assistantId], BASE);
+    const full = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() }, { tracks: ['events'] },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, full.archive);
+    // 模拟链状态丢失，但保留与归档一致的授权行。
+    dstDb.prepare(`DELETE FROM meta WHERE key='backup.meetingMemoryImportedGrants'`).run();
+    const secondFull = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() }, { tracks: ['events'] },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, secondFull.archive);
+    sources.removeGrant(mid, assistantId);
+    const incremental = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() },
+      { tracks: ['events'], mode: 'incremental' },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, incremental.archive);
+    expect(createMeetingMemorySourceRepo(dstDb).listGrants(mid)).toHaveLength(0);
+  });
+
+  it('保留恢复后本地新增的来源/授权；坏 grant 行不触发撤回', async () => {
+    const assistantId = 'builtin-general';
+    createMeetingRepository(srcDb).create({
+      id: 'm1', topic: '本地新增', memberIds: [assistantId], mode: 'manual', modelId: null,
+      createdAt: BASE,
+    });
+    const full = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() }, { tracks: ['events'] },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, full.archive);
+
+    const localMemory = createMemoryRepository(dstDb).add({
+      kind: 'fact', content: '恢复后本地记忆', importance: 0.8, scope: 'meeting',
+    });
+    const localId = String(localMemory.id);
+    const dstSources = createMeetingMemorySourceRepo(dstDb);
+    dstSources.addSource({
+      id: 'local-source', memoryId: localId, meetingId: 'm1', sourceEventKey: 'local:1',
+      sourceEventId: 'local-evt', eventType: 'decision', evidence: [], createdAt: BASE,
+    });
+    dstSources.addGrants(localId, [assistantId]);
+
+    // 源端增量不包含这条目标库本地来源/授权。
+    const incremental = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() },
+      { tracks: ['events'], mode: 'incremental' },
+    );
+    await restoreBackup({ db: dstDb, cipher: createWebCipher() }, incremental.archive);
+    expect(dstSources.listByMemory(localId)).toHaveLength(1);
+    expect(dstSources.listGrants(localId).map((grant) => grant.assistantId)).toEqual([assistantId]);
+
+    // 已导入授权遇到损坏行时冻结整个撤回，而不是把坏行解释成空接收者。
+    await restoreMeetingMemory(dstDb, {
+      ...EMPTY,
+      snapshotComplete: true,
+      meetingMemorySources: [{
+        id: 'local-source', memoryId: localId, meetingId: 'm1', sourceEventKey: 'local:1',
+        sourceEventId: 'local-evt', eventType: 'decision', evidence: [],
+      }],
+      meetingMemoryGrants: [{ memoryId: localId, assistantId: 123 }],
+    }, new Set(), { reconcile: true, chainId: 'chain-test' });
+    expect(dstSources.listGrants(localId)).toHaveLength(1);
   });
 });

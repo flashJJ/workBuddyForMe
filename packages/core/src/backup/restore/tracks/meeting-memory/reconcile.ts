@@ -11,14 +11,13 @@ export function restoreSetting(
   d: MeetingMemorySettingEntry,
   reconcile: boolean,
 ): boolean {
+  const epoch = '1970-01-01T00:00:00.000Z';
   if (!reconcile) {
     return db.prepare(
       `INSERT OR IGNORE INTO meeting_memory_settings
          (meeting_id,read_enabled,capture_enabled,updated_at) VALUES (?,?,?,?)`,
-    ).run(
-      d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0,
-      d.updatedAt ?? '1970-01-01T00:00:00.000Z',
-    ).changes > 0;
+    ).run(d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0, d.updatedAt ?? epoch)
+      .changes > 0;
   }
   return db.prepare(
     `INSERT INTO meeting_memory_settings(meeting_id,read_enabled,capture_enabled,updated_at)
@@ -26,10 +25,8 @@ export function restoreSetting(
        read_enabled=excluded.read_enabled, capture_enabled=excluded.capture_enabled,
        updated_at=excluded.updated_at
      WHERE excluded.updated_at >= meeting_memory_settings.updated_at`,
-  ).run(
-    d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0,
-    d.updatedAt ?? '1970-01-01T00:00:00.000Z',
-  ).changes > 0;
+  ).run(d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0, d.updatedAt ?? epoch)
+    .changes > 0;
 }
 
 /** 批次没有编辑版本：只允许归档终态收敛本地 generating/failed，不把终态回退为生成中。 */
@@ -114,72 +111,21 @@ export function replaceCandidateRecipients(
   for (const assistantId of new Set(assistantIds)) insert.run(candidateId, assistantId, createdAt);
 }
 
-/** 快照中已不存在的候选只按会议范围裁剪；目标库独有的新会议不受影响。 */
-export function pruneMissingCandidates(
-  db: DatabaseInstance,
-  meetingIds: ReadonlySet<string>,
-  keptIds: ReadonlyMap<string, ReadonlySet<string>>,
-  asOf: string,
-): void {
-  const rows = db.prepare(
-    `SELECT id,created_at FROM meeting_memory_candidates
-      WHERE meeting_id = ? AND created_at <= ? AND updated_at <= ?
-        AND edit_version = 1 AND created_at = updated_at`,
-  );
-  const deleteRecipients = db.prepare(
-    `DELETE FROM meeting_memory_candidate_grants WHERE candidate_id = ?`,
-  );
-  const deleteCandidate = db.prepare(`DELETE FROM meeting_memory_candidates WHERE id = ?`);
-  for (const meetingId of meetingIds) {
-    const keep = keptIds.get(meetingId) ?? new Set<string>();
-    for (const row of rows.all(meetingId, asOf, asOf) as Array<{ id: string }>) {
-      if (keep.has(row.id)) continue;
-      deleteRecipients.run(row.id);
-      deleteCandidate.run(row.id);
-    }
-  }
-}
-
-/** 来源自然键是 memory + meeting + sourceEventKey；返回受影响记忆供后续授权对账。 */
-export function pruneMissingSources(
-  db: DatabaseInstance,
-  meetingIds: ReadonlySet<string>,
-  keptKeys: ReadonlyMap<string, ReadonlySet<string>>,
-  asOf: string,
-): Set<string> {
-  const rows = db.prepare(
-    `SELECT id,memory_id,source_event_key FROM meeting_memory_sources
-      WHERE meeting_id = ? AND created_at <= ?`,
-  );
-  const deleteSource = db.prepare(`DELETE FROM meeting_memory_sources WHERE id = ?`);
-  const affectedMemoryIds = new Set<string>();
-  for (const meetingId of meetingIds) {
-    const keep = keptKeys.get(meetingId) ?? new Set<string>();
-    for (const row of rows.all(meetingId, asOf) as Array<{
-      id: string; memory_id: string; source_event_key: string;
-    }>) {
-      affectedMemoryIds.add(row.memory_id);
-      if (!keep.has(`${row.memory_id}\0${row.source_event_key}`)) deleteSource.run(row.id);
-    }
-  }
-  return affectedMemoryIds;
-}
-
-/** 既有记忆只减不增：撤销/移除会生效，但归档不能给目标库已有记忆扩大接收者。 */
-export function retainMemoryGrants(
+/**
+ * 只撤回本恢复链曾从归档导入的授权。
+ * 目标库恢复前已有、或恢复后本地新增的授权不在这个集合中，绝不由源端快照删除。
+ */
+export function retainImportedGrants(
   db: DatabaseInstance,
   memoryId: string,
   allowedAssistantIds: ReadonlySet<string>,
-  asOf: string,
+  imported: ReadonlyMap<string, string>,
 ): void {
-  const current = db.prepare(
-    `SELECT assistant_id FROM meeting_memory_grants
-      WHERE memory_id = ? AND created_at <= ?`,
-  ).all(memoryId, asOf) as Array<{ assistant_id: string }>;
   const remove = db.prepare(
-    `DELETE FROM meeting_memory_grants WHERE memory_id = ? AND assistant_id = ?`,
+    `DELETE FROM meeting_memory_grants
+      WHERE memory_id = ? AND assistant_id = ? AND created_at = ?`,
   );
-  for (const row of current) {
-    if (!allowedAssistantIds.has(row.assistant_id)) remove.run(memoryId, row.assistant_id);
+  for (const [assistantId, createdAt] of imported) {
+    if (!allowedAssistantIds.has(assistantId)) remove.run(memoryId, assistantId, createdAt);
   }
 }
