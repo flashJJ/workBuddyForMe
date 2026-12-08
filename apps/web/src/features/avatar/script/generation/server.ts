@@ -1,5 +1,6 @@
 import { resolveChatTargetForModelId } from '@wbfm/core/chat';
 import { createMotionContentService } from '@wbfm/core/services';
+import { commitPerformanceStory } from './story/performance-sink';
 import type { SecretCipher } from '@wbfm/core/secrets';
 import { PET_SCRIPT_DECISION_LIMITS, type PetScriptDecisionReport } from '@wbfm/shared/schemas';
 import {
@@ -88,6 +89,7 @@ export function createPetScriptServer(deps: PetScriptServerDeps) {
       load: () => settings.getJson<unknown>(PET_SCRIPT_JOURNAL_KEY, null),
       save: (state: PetScriptJournalState) => settings.setJson(PET_SCRIPT_JOURNAL_KEY, state),
     },
+    onSceneCommitted: ({ scene, meta, atMs }) => commitPerformanceStory(deps.db, { scene, meta, atMs }),
     topics,
     content: () => createMotionContentService({ db: deps.db }).get(),
     // M3：画像只取高价值 active 记忆（约束/事实/偏好/共同经历），限 40 条再压缩
