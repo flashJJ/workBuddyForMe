@@ -29,7 +29,7 @@ import { memoryTools, createMemoryWorkspaceBridge } from './memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
 import { PET_PERFORM_TOOLS, injectPetTools } from './pet/perform-tools';
 import { storyRecallTool } from './story-line/story-recall-tool';
-import { recallStory, renderStoryRecall } from '../story-line/review-recall';
+import { recallStory, renderStoryRecall } from '../story-line/review';
 
 /** 全部内置工具（默认全部关闭，由助手白名单开启） */
 const ALL_TOOLS: Record<string, Tool> = {

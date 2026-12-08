@@ -4,15 +4,15 @@ import {
   createStoryEventRepo,
   type DatabaseInstance,
 } from '@wbfm/database';
-import { createWebCipher } from '../secrets/cipher';
-import { createMemoryService } from '../memory/memory-service';
-import { resolveEmbeddingTarget } from '../ingestion/embedding-target';
+import { createWebCipher } from '../../secrets/cipher';
+import { createMemoryService } from '../../memory/memory-service';
+import { resolveEmbeddingTarget } from '../../ingestion/embedding-target';
 import { collectReviewMaterial, REVIEW_MAX_EVENTS } from './review-material';
 import { resolveReviewWeek, currentReviewWeek } from './review-week';
-import { makeLocalDate } from '../self/temporal/self-date-math';
-import { recordConfirmedMeetingSource } from './meeting/ingest';
+import { makeLocalDate } from '../../self/temporal/self-date-math';
+import { recordConfirmedMeetingSource } from '../meeting/ingest';
 
-vi.mock('../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
+vi.mock('../../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
 
 const week = '2026-12-07';
 const at = (day: string) => `2026-12-${day}T12:00:00.000Z`;

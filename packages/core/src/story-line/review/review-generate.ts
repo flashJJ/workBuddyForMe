@@ -7,7 +7,7 @@ import {
 } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import type { StoryReview } from '@wbfm/shared/types';
-import type { ResolvedChatTarget } from '../chat/context/model-resolver';
+import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
 import { collectReviewMaterial, type ReviewMaterial } from './review-material';
 
 const outputSchema = z.object({

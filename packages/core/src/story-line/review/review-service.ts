@@ -5,7 +5,7 @@ import type {
   StoryReviewQueryInput,
   StoryReviewUpdateInput,
 } from '@wbfm/shared/schemas';
-import type { AuditService } from '../governance/audit';
+import type { AuditService } from '../../governance/audit';
 import { refreshReviewSources } from './review-source-guard';
 
 export interface ReviewViewerOptions {
