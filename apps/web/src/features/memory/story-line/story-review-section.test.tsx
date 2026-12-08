@@ -6,7 +6,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { StoryReview } from '@wbfm/shared/types';
 import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
-import { renderWithProviders } from '@/test/render';
+import { createTestQueryClient, renderWithProviders } from '@/test/render';
 import { StoryReviewSection } from './story-review-section';
 
 const at = '2026-12-09T12:00:00.000Z';
@@ -243,6 +243,31 @@ describe('StoryReviewSection', () => {
     await waitFor(() => expect(screen.queryByText('草案正文')).toBeNull());
     expect(screen.getByTestId('story-review').textContent).toContain('source-access-revoked');
     expect(screen.queryByRole('button', { name: '编辑' })).toBeNull();
+  });
+
+  it('生产 retry:1 首次后台重取失败、error 尚为空时也立即遮蔽旧正文', async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setDefaultOptions({ queries: {
+      retry: 1, retryDelay: 60_000, gcTime: Infinity, staleTime: 30_000,
+    } });
+    state.conflict = true;
+    state.failGetsAfterMutation = true;
+    const view = renderWithProviders(<StoryReviewSection enabled />, undefined, queryClient);
+    await screen.findByText('草案正文');
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await screen.findByText(/暂时无法确认最新来源状态/);
+    const article = screen.getByTestId('story-review');
+    expect(within(article).queryByText('草案正文')).toBeNull();
+    expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
+    expect(within(article).queryByRole('button', { name: '确认回顾' })).toBeNull();
+    const queryState = queryClient.getQueryState([
+      'story-line', 'reviews', 'a', '2026-12-07',
+    ]);
+    expect(queryState?.error).toBeNull();
+    expect(queryState?.fetchFailureReason).not.toBeNull();
+    expect(queryState?.fetchFailureCount).toBeGreaterThanOrEqual(1);
+    view.unmount();
+    queryClient.clear();
   });
 
   it('重复点击丢弃只提交一次，切换助手重新查询', async () => {
