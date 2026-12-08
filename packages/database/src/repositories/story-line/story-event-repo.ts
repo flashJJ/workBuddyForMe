@@ -62,11 +62,18 @@ export function createStoryEventRepo(db: DatabaseInstance) {
       clauses.push(`(se.title LIKE @keyword OR se.theme LIKE @keyword OR se.tags_json LIKE @keyword)`);
       params.keyword = `%${filter.keyword.trim()}%`;
     }
+    if (filter.afterOccurredAt) {
+      clauses.push(`se.occurred_at >= @afterOccurredAt`);
+      params.afterOccurredAt = filter.afterOccurredAt;
+    }
     if (filter.beforeOccurredAt && filter.beforeId) {
       clauses.push(`(se.occurred_at < @beforeOccurredAt
         OR (se.occurred_at = @beforeOccurredAt AND se.id < @beforeId))`);
       params.beforeOccurredAt = filter.beforeOccurredAt;
       params.beforeId = filter.beforeId;
+    } else if (filter.beforeOccurredAt) {
+      clauses.push(`se.occurred_at < @beforeOccurredAt`);
+      params.beforeOccurredAt = filter.beforeOccurredAt;
     }
     if (assistantScope) {
       const scope: string[] = [];

@@ -88,6 +88,8 @@ export interface StoryEventQuery {
   sceneId?: string;
   threadId?: string;
   status?: StoryEventStatus;
+  afterOccurredAt?: string;
+  beforeOccurredAt?: string;
   keyword?: string;
   limit?: number;
   cursor?: string | null;
