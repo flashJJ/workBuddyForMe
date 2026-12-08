@@ -151,6 +151,13 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
     return row ? map(row) : null;
   }
 
+  function latestFailedForWeek(assistantId: string, weekKey: string): StoryReview | null {
+    const row = db.prepare(`SELECT * FROM story_reviews WHERE assistant_id=? AND week_key=?
+      AND status='failed' ORDER BY updated_at DESC LIMIT 1`)
+      .get(assistantId, weekKey) as ReviewRow | undefined;
+    return row ? map(row) : null;
+  }
+
   function withSourceEvent(eventId: string): StoryReview[] {
     const rows = db.prepare(`SELECT r.* FROM story_reviews r
       JOIN story_review_sources s ON s.review_id=r.id
@@ -165,7 +172,8 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
     return rows.map(map);
   }
 
-  return { get, insert, patch, list, activeForWeek, replaceSources, withSourceEvent, withSourceMemory };
+  return { get, insert, patch, list, activeForWeek, latestFailedForWeek,
+    replaceSources, withSourceEvent, withSourceMemory };
 }
 
 export type StoryReviewRepo = ReturnType<typeof createStoryReviewRepo>;
