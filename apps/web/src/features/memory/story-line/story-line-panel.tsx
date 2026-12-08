@@ -65,13 +65,13 @@ export function StoryLinePanel() {
 
   const threads = threadQuery.data?.items ?? [];
   return (
-    <details className="rounded-lg border" data-testid="story-line-panel"
-      onToggle={(event) => setEnabled(event.currentTarget.open)}>
-      <summary className="cursor-pointer list-none p-3 text-sm font-medium">
+    <section className="rounded-lg border" data-testid="story-line-panel">
+      <button type="button" className="w-full p-3 text-left text-sm font-medium"
+        aria-expanded={enabled} onClick={() => setEnabled((value) => !value)}>
         {t('storyLine.title')}
         <span className="ml-2 text-xs font-normal text-muted-foreground">{t('storyLine.description')}</span>
-      </summary>
-      <div className="space-y-3 border-t p-3">
+      </button>
+      {enabled ? <div className="space-y-3 border-t p-3">
         <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
           <select className="rounded-md border bg-transparent px-2 py-1 text-xs"
             aria-label={t('storyLine.filter.sourceAll')} value={filters.sourceType}
@@ -130,7 +130,7 @@ export function StoryLinePanel() {
               status: thread.status === 'open' ? 'closed' : 'open',
             }), t('storyLine.updated'))} />
         </div>
-      </div>
+      </div> : null}
       {forgetting ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md space-y-3 rounded-lg border bg-ui-card p-4">
@@ -154,6 +154,6 @@ export function StoryLinePanel() {
           </div>
         </div>
       ) : null}
-    </details>
+    </section>
   );
 }

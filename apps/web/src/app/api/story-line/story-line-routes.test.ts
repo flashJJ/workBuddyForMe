@@ -14,7 +14,8 @@ const request = (body?: unknown, method = 'POST') => new Request('http://127.0.0
   headers: { 'content-type': 'application/json' },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
-const params = (id: string) => ({ params: Promise.resolve({ id }) });
+const eventParams = (eventId: string) => ({ params: Promise.resolve({ eventId }) });
+const threadParams = (threadId: string) => ({ params: Promise.resolve({ threadId }) });
 const at = '2026-12-08T00:00:00.000Z';
 
 describe('story-line API', () => {
@@ -61,16 +62,16 @@ describe('story-line API', () => {
     const thread = (await created.json()).data;
     const event = recordPerformanceStory(db, { sceneId: 'gen.link', title: '关联', occurredAt: at }).event;
 
-    const linked = await linkEvent(request({ threadId: thread.id }), params(event.id));
+    const linked = await linkEvent(request({ threadId: thread.id }), eventParams(event.id));
     expect(linked.status).toBe(200);
     expect((await linked.json()).data.threadId).toBe(thread.id);
-    const closed = await updateThread(request({ status: 'closed' }, 'PATCH'), params(thread.id));
+    const closed = await updateThread(request({ status: 'closed' }, 'PATCH'), threadParams(thread.id));
     expect(closed.status).toBe(200);
     const conflict = await updateThread(
-      request({ status: 'open', expectedVersion: 1 }, 'PATCH'), params(thread.id),
+      request({ status: 'open', expectedVersion: 1 }, 'PATCH'), threadParams(thread.id),
     );
     expect(conflict.status).toBe(409);
-    const missing = await linkEvent(request({ threadId: null }), params('missing'));
+    const missing = await linkEvent(request({ threadId: null }), eventParams('missing'));
     expect(missing.status).toBe(404);
     const invalid = await createThread(request({ title: '' }));
     expect(invalid.status).toBe(422);
@@ -80,14 +81,14 @@ describe('story-line API', () => {
 
   it('演出遗忘可重复；不存在事件 404，空更新 422', async () => {
     const event = recordPerformanceStory(db, { sceneId: 'gen.forget', title: '遗忘', occurredAt: at }).event;
-    const first = await forgetEvent(request({}), params(event.id));
-    const second = await forgetEvent(request({}), params(event.id));
+    const first = await forgetEvent(request({}), eventParams(event.id));
+    const second = await forgetEvent(request({}), eventParams(event.id));
     expect(first.status).toBe(200);
     expect((await first.json()).data.event.status).toBe('forgotten');
     expect((await second.json()).data.idempotent).toBe(true);
-    const missing = await forgetEvent(request({}), params('missing'));
+    const missing = await forgetEvent(request({}), eventParams('missing'));
     expect(missing.status).toBe(404);
-    const emptyPatch = await updateThread(request({}, 'PATCH'), params('any'));
+    const emptyPatch = await updateThread(request({}, 'PATCH'), threadParams('any'));
     expect(emptyPatch.status).toBe(422);
   });
 });
