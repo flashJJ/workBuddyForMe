@@ -21,6 +21,9 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
   const [assistantId, setAssistantId] = React.useState('');
   const [weekKey, setWeekKey] = React.useState(currentWeekKey);
   const [error, setError] = React.useState<string | null>(null);
+  const requestSeq = React.useRef(0);
+  const currentContext = React.useRef({ assistantId, weekKey });
+  currentContext.current = { assistantId, weekKey };
 
   React.useEffect(() => {
     if (!assistantId && assistants.data?.[0]?.id) setAssistantId(assistants.data[0].id);
@@ -37,13 +40,20 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
   if (!enabled) return null;
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
+    const seq = ++requestSeq.current;
+    const requestContext = { assistantId, weekKey };
+    const isCurrent = () => seq === requestSeq.current
+      && requestContext.assistantId === currentContext.current.assistantId
+      && requestContext.weekKey === currentContext.current.weekKey;
     setError(null);
     try {
       await action();
-      toast.success(t('storyLine.review.done'));
+      if (isCurrent()) toast.success(t('storyLine.review.done'));
       return true;
     } catch (caught) {
-      setError(errorText(caught, t, { fallback: 'storyLine.actionFailed', withDetail: true }));
+      if (isCurrent()) {
+        setError(errorText(caught, t, { fallback: 'storyLine.actionFailed', withDetail: true }));
+      }
       return false;
     }
   }
