@@ -5,6 +5,7 @@ import type {
   StoryReviewSource,
   StoryReviewStatus,
 } from '@wbfm/shared/types';
+import { reviewSourceIntegrity } from './review-source-integrity';
 
 interface ReviewRow {
   id: string;
@@ -86,12 +87,13 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
   }
 
   function insert(input: StoryReviewInsert, sourceRows: StoryReviewSource[] = []): StoryReview {
+    const generation = { ...(input.generation ?? {}), ...reviewSourceIntegrity(sourceRows) };
     db.prepare(`INSERT INTO story_reviews(
       id,assistant_id,week_key,week_start,week_end,status,title,content,version,
       generation_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)`).run(
       input.id, input.assistantId, input.weekKey, input.weekStart, input.weekEnd,
       input.status, input.title ?? '', input.content ?? '',
-      JSON.stringify(input.generation ?? {}), input.createdAt, input.updatedAt,
+      JSON.stringify(generation), input.createdAt, input.updatedAt,
     );
     replaceSources(input.id, sourceRows, input.createdAt);
     return get(input.id)!;
@@ -104,6 +106,12 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
     for (const source of rows) {
       insert.run(id, source.eventId, source.memoryId, source.sourceKey, source.meetingId, createdAt);
     }
+    const current = get(id);
+    if (current) {
+      db.prepare(`UPDATE story_reviews SET generation_json=? WHERE id=?`).run(
+        JSON.stringify({ ...current.generation, ...reviewSourceIntegrity(rows) }), id,
+      );
+    }
   }
 
   function patch(id: string, input: StoryReviewPatch): StoryReview | false | null {
@@ -115,7 +123,14 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
       title: input.title ?? current.title,
       content: input.content ?? current.content,
       invalidReason: input.invalidReason === undefined ? current.invalidReason : input.invalidReason,
-      generation: input.generation ?? current.generation,
+      generation: input.generation === undefined ? current.generation : {
+        ...input.generation,
+        ...(current.generation.sourceCount === undefined ? {} : {
+          sourceCount: current.generation.sourceCount,
+          sourceDigest: current.generation.sourceDigest,
+          sourceDigestAlgorithm: current.generation.sourceDigestAlgorithm,
+        }),
+      },
       confirmedAt: input.confirmedAt === undefined ? current.confirmedAt : input.confirmedAt,
       discardedAt: input.discardedAt === undefined ? current.discardedAt : input.discardedAt,
     };

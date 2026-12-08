@@ -67,11 +67,11 @@ export function createReviewService(
 
   function update(reviewId: string, assistantId: string, input: StoryReviewUpdateInput): StoryReview {
     const original = owned(reviewId, assistantId, false);
-    requireVersion(original, input.expectedVersion);
     const current = refresh(original);
     if (current.status === 'invalidated') {
       throw ApiError.conflict(`来源已失效，回顾正文已清除：${current.invalidReason ?? 'source-invalid'}`);
     }
+    requireVersion(current, input.expectedVersion);
     if (!['draft', 'confirmed'].includes(current.status)) {
       throw ApiError.conflict(`当前状态 ${current.status} 不能编辑回顾`);
     }
@@ -91,17 +91,14 @@ export function createReviewService(
 
   function confirm(reviewId: string, assistantId: string, expectedVersion?: number): StoryReview {
     const original = owned(reviewId, assistantId, false);
-    if (original.status === 'confirmed') return refresh(original);
-    requireVersion(original, expectedVersion);
-    if (original.status === 'invalidated') {
-      throw ApiError.conflict(`来源已失效，回顾正文已清除：${original.invalidReason ?? 'source-invalid'}`);
-    }
-    if (original.status !== 'draft') {
-      throw ApiError.conflict(`当前状态 ${original.status} 不能确认回顾`);
-    }
     const current = refresh(original);
     if (current.status === 'invalidated') {
       throw ApiError.conflict(`来源已失效，回顾正文已清除：${current.invalidReason ?? 'source-invalid'}`);
+    }
+    requireVersion(current, expectedVersion);
+    if (current.status === 'confirmed') return current;
+    if (current.status !== 'draft') {
+      throw ApiError.conflict(`当前状态 ${current.status} 不能确认回顾`);
     }
     const other = reviews.activeForWeek(assistantId, current.weekKey);
     if (other && other.id !== current.id && other.status === 'confirmed') {
@@ -117,10 +114,14 @@ export function createReviewService(
   }
 
   function discard(reviewId: string, assistantId: string, expectedVersion?: number): StoryReview {
-    const current = owned(reviewId, assistantId, false);
-    if (current.status === 'discarded') return current;
+    const original = owned(reviewId, assistantId, false);
+    const current = refresh(original);
+    if (current.status === 'invalidated' && original.status !== 'invalidated') {
+      throw ApiError.conflict(`来源已失效，回顾正文已清除：${current.invalidReason ?? 'source-invalid'}`);
+    }
     requireVersion(current, expectedVersion);
-    if (!['draft', 'confirmed', 'invalidated'].includes(current.status)) {
+    if (current.status === 'discarded') return current;
+    if (!['draft', 'confirmed', 'invalidated', 'generating'].includes(current.status)) {
       throw ApiError.conflict(`当前状态 ${current.status} 不能丢弃回顾`);
     }
     const discarded = reviews.patch(reviewId, {

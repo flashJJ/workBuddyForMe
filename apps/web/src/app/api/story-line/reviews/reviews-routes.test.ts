@@ -66,7 +66,7 @@ describe('story review API', () => {
     const invalid = await confirmReview(
       request({ expectedVersion: 1 }, 'POST', 'assistantId=a'), params());
     expect(invalid.status).toBe(409);
-    expect((await invalid.json()).error.message).toContain('source-missing');
+    expect((await invalid.json()).error.message).toContain('source-set-incomplete');
     const discarded = await discardReview(
       request({ expectedVersion: 2 }, 'POST', 'assistantId=a'), params());
     expect(discarded.status).toBe(200);

@@ -12,7 +12,6 @@ export function resolveReviewWeek(weekKey: string): StoryReviewWeek {
   }
   const start = makeLocalDate(monday.getFullYear(), monday.getMonth() + 1, monday.getDate());
   const end = new Date(start.getTime() + 7 * DAY_MS);
-  const sunday = new Date(end.getTime() - DAY_MS);
   const key = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${
     String(start.getDate()).padStart(2, '0')}`;
   return {

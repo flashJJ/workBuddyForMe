@@ -88,7 +88,7 @@ export const zhStoryLine = {
     draftHint: '草案尚未进入单聊回忆，也不会写入 memories。',
     invalidHint: '任一来源已失效，标题与正文已清除，不能继续用于回忆。可丢弃后重新生成。',
     discardedHint: '已丢弃，不会进入单聊回忆。',
-    failedHint: '生成失败，未保存正式回顾；可重试。',
+    failedHint: '生成失败或已中断，未保存正式回顾；可重试。',
     conflict: '版本已变化，请刷新后重试。',
     done: '回顾已更新',
     status: {
@@ -187,7 +187,7 @@ export const enStoryLine: typeof zhStoryLine = {
     draftHint: 'This draft is not available to chat recall and is not written to memories.',
     invalidHint: 'A source became invalid. The title and body were cleared and cannot be recalled. Discard and regenerate.',
     discardedHint: 'Discarded and excluded from chat recall.',
-    failedHint: 'Generation failed. No official review was saved; you can retry.',
+    failedHint: 'Generation failed or was interrupted. No official review was saved; you can retry.',
     conflict: 'The review changed elsewhere. Refresh and try again.',
     done: 'Review updated',
     status: {

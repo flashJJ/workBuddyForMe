@@ -1,5 +1,5 @@
 import { storyRecallInputSchema } from '@wbfm/shared/schemas';
-import { ToolArgError, type Tool, type ToolResult } from '../types';
+import { ToolArgError, type Tool } from '../types';
 
 export const storyRecallTool: Tool = {
   name: 'story_recall',

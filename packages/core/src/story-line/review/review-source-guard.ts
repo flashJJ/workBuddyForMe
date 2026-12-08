@@ -1,6 +1,8 @@
 import {
   createStoryEventRepo,
   createStoryReviewRepo,
+  hasMatchingMeetingSource,
+  matchesReviewSourceIntegrity,
   type DatabaseInstance,
 } from '@wbfm/database';
 import type { StoryEvent, StoryReview } from '@wbfm/shared/types';
@@ -17,6 +19,9 @@ export function inspectReviewSources(
   options: { assistantId?: string; meetingMemberIds?: string[]; now?: Date } = {},
 ): ReviewSourceVerdict {
   if (review.sources.length === 0) return { valid: false, reason: 'source-missing' };
+  if (!matchesReviewSourceIntegrity(review.generation, review.sources)) {
+    return { valid: false, reason: 'source-set-incomplete' };
+  }
   const assistantId = options.assistantId ?? review.assistantId;
   const eventRepo = createStoryEventRepo(db);
   const ids = review.sources.map((source) => source.eventId);
@@ -39,6 +44,9 @@ export function inspectReviewSources(
       || (event.memoryId ?? null) !== source.memoryId
       || (event.meetingId ?? null) !== source.meetingId) {
       return { valid: false, reason: 'source-identity-mismatch' };
+    }
+    if (event.sourceType === 'meeting' && !hasMatchingMeetingSource(db, event)) {
+      return { valid: false, reason: 'source-meeting-missing' };
     }
     if (visible.has(event.id)) continue;
     return { valid: false, reason: diagnoseInvisibleEvent(db, event, options.now ?? new Date()) };
@@ -85,8 +93,14 @@ export function refreshReviewSources(
   options: { meetingMemberIds?: string[]; now?: Date; updatedAt?: string } = {},
 ): StoryReview {
   if (!['draft', 'confirmed', 'generating'].includes(review.status)) return review;
-  const verdict = inspectReviewSources(db, review, options);
-  return verdict.valid ? review : invalidateReview(
+  const repo = createStoryReviewRepo(db);
+  const current = repo.get(review.id);
+  if (current && !['draft', 'confirmed', 'generating'].includes(current.status)) return current;
+  // 用数据库最新来源检查删除/篡改；有效时仍返回原对象，让后续 expectedVersion 挡住并发修改。
+  const inspected = current ?? review;
+  const verdict = inspectReviewSources(db, inspected, options);
+  if (verdict.valid) return review;
+  return invalidateReview(
     db, review, verdict.reason, options.updatedAt ?? new Date().toISOString(),
   );
 }

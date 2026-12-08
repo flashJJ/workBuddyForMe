@@ -5,8 +5,10 @@ import {
   createMemoryRepository,
   createStoryEventRepo,
   createStoryReviewRepo,
+  reviewSourceIntegrity,
   type DatabaseInstance,
 } from '@wbfm/database';
+import type { StoryReviewSource } from '@wbfm/shared/types';
 import { restoreStoryLine } from '../../tracks/story-line';
 import { filterEventsFiles, eventsTotal } from '../../../portability/export/incremental-filter';
 
@@ -29,7 +31,26 @@ function event(id = 'e1', patch: Record<string, unknown> = {}) {
 }
 
 function review(id: string, patch: Record<string, unknown> = {}) {
-  return { id, ...baseReview, weekKey: `w-${id}`, status: 'confirmed', ...patch };
+  return {
+    id, ...baseReview,
+    generation: { ...baseReview.generation, ...reviewSourceIntegrity([performanceSource]) },
+    weekKey: `w-${id}`, status: 'confirmed', ...patch,
+  };
+}
+
+function withIntegrity(reviewRow: ReturnType<typeof review>, sources: StoryReviewSource[]) {
+  return {
+    ...reviewRow,
+    generation: { ...reviewRow.generation, ...reviewSourceIntegrity(sources) },
+  };
+}
+
+function completeReview(
+  id: string,
+  patch: Record<string, unknown> = {},
+  source: StoryReviewSource = performanceSource,
+) {
+  return withIntegrity(review(id, patch), [source]);
 }
 
 describe('v13 回顾恢复安全', () => {
@@ -88,13 +109,18 @@ describe('v13 回顾恢复安全', () => {
   });
 
   it('孤儿/篡改/遗忘/坏行/助手不存在均只留无正文 invalidated 审计行，来源保留用于核查', () => {
+    const missingSource = { ...performanceSource, eventId: 'missing' };
+    const tamperedSource = { ...performanceSource, sourceKey: 'performance:wrong' };
+    const forgottenSource = { ...performanceSource, eventId: 'e2', sourceKey: 'performance:e2' };
     restore([
-      review('missing-event'), review('tampered'), review('forgotten'),
+      completeReview('missing-event', {}, missingSource),
+      completeReview('tampered', {}, tamperedSource),
+      completeReview('forgotten', {}, forgottenSource),
       review('ghost-assistant', { assistantId: 'ghost' }), review('malformed-source'),
     ], [
-      { ...performanceSource, reviewId: 'missing-event', eventId: 'missing' },
-      { ...performanceSource, reviewId: 'tampered', sourceKey: 'performance:wrong' },
-      { ...performanceSource, reviewId: 'forgotten', eventId: 'e2', sourceKey: 'performance:e2' },
+      { ...missingSource, reviewId: 'missing-event' },
+      { ...tamperedSource, reviewId: 'tampered' },
+      { ...forgottenSource, reviewId: 'forgotten' },
       { ...performanceSource, reviewId: 'ghost-assistant' },
       { ...performanceSource, reviewId: 'malformed-source' },
       { reviewId: 'malformed-source', eventId: 42 },
@@ -110,6 +136,31 @@ describe('v13 回顾恢复安全', () => {
     expect(createStoryReviewRepo(db).get('forgotten')?.invalidReason).toBe('source-forgotten');
     expect(createStoryReviewRepo(db).get('ghost-assistant')?.invalidReason)
       .toBe('source-assistant-unavailable');
+  });
+
+  it('来源集合被裁剪或缺少摘要时不保留 confirmed 正文，终态审计行不受影响', () => {
+    const second = { ...performanceSource, eventId: 'e2', sourceKey: 'performance:e2' };
+    const original = [performanceSource, second];
+    const trimmed = withIntegrity(review('trimmed'), original);
+    const legacy = review('legacy', { generation: { model: 'm1' } });
+    restore([
+      trimmed,
+      legacy,
+      review('discarded', { status: 'discarded', title: '', content: '' }),
+    ], [
+      { ...performanceSource, reviewId: 'trimmed' },
+      { ...performanceSource, reviewId: 'legacy' },
+      { ...performanceSource, reviewId: 'discarded' },
+    ], [event('e1'), event('e2')]);
+
+    expect(createStoryReviewRepo(db).get('trimmed')).toMatchObject({
+      status: 'invalidated', title: '', content: '', invalidReason: 'source-set-incomplete',
+    });
+    expect(createStoryReviewRepo(db).get('trimmed')?.sources).toHaveLength(1);
+    expect(createStoryReviewRepo(db).get('legacy')).toMatchObject({
+      status: 'invalidated', title: '', content: '', invalidReason: 'source-set-incomplete',
+    });
+    expect(createStoryReviewRepo(db).get('discarded')?.status).toBe('discarded');
   });
 
   it('会议记忆撤权、过期、非法 global 与缺失会议来源不恢复 confirmed 正文', () => {
@@ -130,25 +181,32 @@ describe('v13 回顾恢复安全', () => {
     }
     sources.addGrants(String(allowed.id), ['a'], at);
     sources.removeGrant(String(allowed.id), 'a');
+    const meetingSource = (id: string, memoryId: string, sourceEventId: string,
+      sourceKey = `${memoryId}:m1:decision:${sourceEventId}`) => ({
+      ...performanceSource, eventId: id, memoryId, sourceKey, meetingId: 'm1',
+    });
     const meetingEvent = (id: string, memoryId: string, sourceEventId: string) => event(id, {
-      sourceType: 'meeting', sourceKey: `meeting:${id}`, sourceEventId, memoryId: String(memoryId),
-      meetingId: 'm1', sceneId: null,
+      sourceType: 'meeting', sourceKey: `${memoryId}:m1:decision:${sourceEventId}`,
+      sourceEventId, memoryId: String(memoryId), meetingId: 'm1', sceneId: null,
     });
     createStoryEventRepo(db).insert({ id: 'missing-source', sourceType: 'meeting',
-      sourceKey: 'meeting:missing-source', sourceEventId: 'no-source', meetingId: 'm1',
+      sourceKey: `${allowed.id}:m1:decision:no-source`, sourceEventId: 'no-source', meetingId: 'm1',
       memoryId: String(allowed.id), eventType: 'decision', title: '缺来源',
       occurredAt: at, createdAt: at, updatedAt: at });
+    const revoked = meetingSource('revoked', String(allowed.id), 'allowed-evt');
+    const expiredSource = meetingSource('expired', String(expired.id), 'expired-evt');
+    const globalSource = meetingSource('global', String(global.id), 'global-evt');
+    const missing = meetingSource('missing-source', String(allowed.id), 'no-source');
     restore([
-      review('revoked'), review('expired'), review('global'), review('missing-source'),
+      completeReview('revoked', {}, revoked),
+      completeReview('expired', {}, expiredSource),
+      completeReview('global', {}, globalSource),
+      completeReview('missing-source', {}, missing),
     ], [
-      { ...performanceSource, reviewId: 'revoked', eventId: 'revoked', memoryId: String(allowed.id),
-        sourceKey: 'meeting:revoked', meetingId: 'm1' },
-      { ...performanceSource, reviewId: 'expired', eventId: 'expired', memoryId: String(expired.id),
-        sourceKey: 'meeting:expired', meetingId: 'm1' },
-      { ...performanceSource, reviewId: 'global', eventId: 'global', memoryId: String(global.id),
-        sourceKey: 'meeting:global', meetingId: 'm1' },
-      { ...performanceSource, reviewId: 'missing-source', eventId: 'missing-source', memoryId: String(allowed.id),
-        sourceKey: 'meeting:missing-source', meetingId: 'm1' },
+      { ...revoked, reviewId: 'revoked' },
+      { ...expiredSource, reviewId: 'expired' },
+      { ...globalSource, reviewId: 'global' },
+      { ...missing, reviewId: 'missing-source' },
     ], [
       meetingEvent('revoked', String(allowed.id), 'allowed-evt'),
       meetingEvent('expired', String(expired.id), 'expired-evt'),
