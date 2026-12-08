@@ -99,6 +99,7 @@ describe('会议候选跨连接并发确认', () => {
     const count = (sql: string) => (setup.prepare(sql).get() as { n: number }).n;
     expect(count(`SELECT COUNT(*) n FROM memories WHERE content='并发只写一次'`)).toBe(1);
     expect(count(`SELECT COUNT(*) n FROM meeting_memory_sources WHERE source_event_key='decision:1'`)).toBe(1);
+    expect(count(`SELECT COUNT(*) n FROM story_events WHERE source_type='meeting'`)).toBe(1);
     expect(count(`SELECT COUNT(*) n FROM meeting_memory_grants`)).toBe(2);
   });
 });

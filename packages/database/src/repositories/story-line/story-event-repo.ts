@@ -1,4 +1,5 @@
 import type { DatabaseInstance } from '../../client';
+import { applyScope, type MemoryScopeFilter } from '../chat/memory/memory-repo-types';
 import {
   mapStoryEvent,
   type StoryEventInsert,
@@ -40,30 +41,50 @@ export function createStoryEventRepo(db: DatabaseInstance) {
     return row ? mapStoryEvent(row) : null;
   }
 
-  function list(filter: StoryEventListFilter = {}) {
+  function list(filter: StoryEventListFilter = {}, assistantScope?: MemoryScopeFilter) {
     const clauses = ['1=1'];
-    const params: unknown[] = [];
-    for (const [column, value] of [
-      ['source_type', filter.sourceType], ['meeting_id', filter.meetingId],
-      ['scene_id', filter.sceneId], ['memory_id', filter.memoryId],
-      ['thread_id', filter.threadId], ['status', filter.status ?? 'active'],
-    ] as const) {
-      if (value) clauses.push(`${column} = ?`), params.push(value);
+    const params: Record<string, unknown> = {};
+    const column = {
+      sourceType: 'se.source_type', meetingId: 'se.meeting_id', sceneId: 'se.scene_id',
+      memoryId: 'se.memory_id', threadId: 'se.thread_id', status: 'se.status',
+    } as const;
+    for (const key of Object.keys(column) as Array<keyof typeof column>) {
+      const value = filter[key];
+      if (!value) continue;
+      clauses.push(`${column[key]} = @${key}`);
+      params[key] = value;
+    }
+    if (!filter.status) {
+      clauses.push(`se.status = 'active'`);
     }
     if (filter.keyword?.trim()) {
-      clauses.push(`(title LIKE ? OR theme LIKE ? OR tags_json LIKE ?)`);
-      const keyword = `%${filter.keyword.trim()}%`;
-      params.push(keyword, keyword, keyword);
+      clauses.push(`(se.title LIKE @keyword OR se.theme LIKE @keyword OR se.tags_json LIKE @keyword)`);
+      params.keyword = `%${filter.keyword.trim()}%`;
     }
     if (filter.beforeOccurredAt && filter.beforeId) {
-      clauses.push(`(occurred_at < ? OR (occurred_at = ? AND id < ?))`);
-      params.push(filter.beforeOccurredAt, filter.beforeOccurredAt, filter.beforeId);
+      clauses.push(`(se.occurred_at < @beforeOccurredAt
+        OR (se.occurred_at = @beforeOccurredAt AND se.id < @beforeId))`);
+      params.beforeOccurredAt = filter.beforeOccurredAt;
+      params.beforeId = filter.beforeId;
+    }
+    if (assistantScope) {
+      const scope: string[] = [];
+      applyScope(assistantScope, scope, params, 'm');
+      clauses.push(`(
+        se.source_type='performance' OR (
+          se.source_type='meeting' AND m.status='active' AND ${scope.join(' AND ')}
+        )
+      )`);
     }
     const limit = Math.min(MAX_LIMIT, Math.max(1, filter.limit ?? 30));
+    params.limit = limit + 1;
+    const join = assistantScope
+      ? `LEFT JOIN memories m ON m.id=CAST(se.memory_id AS INTEGER)`
+      : '';
     const rows = db.prepare(
-      `SELECT * FROM story_events WHERE ${clauses.join(' AND ')}
-       ORDER BY occurred_at DESC, id DESC LIMIT ${limit + 1}`,
-    ).all(...params) as StoryEventRow[];
+      `SELECT se.* FROM story_events se ${join} WHERE ${clauses.join(' AND ')}
+       ORDER BY se.occurred_at DESC, se.id DESC LIMIT @limit`,
+    ).all(params) as StoryEventRow[];
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit).map(mapStoryEvent);
     const last = items.at(-1);
@@ -80,7 +101,8 @@ export function createStoryEventRepo(db: DatabaseInstance) {
 
   function forget(eventId: string, updatedAt: string): boolean {
     return db.prepare(
-      `UPDATE story_events SET status='forgotten', thread_id=NULL, updated_at=? WHERE id=? AND status='active'`,
+      `UPDATE story_events SET status='forgotten', thread_id=NULL, updated_at=?
+       WHERE id=? AND status='active'`,
     ).run(updatedAt, eventId).changes > 0;
   }
 

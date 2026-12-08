@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   createMeetingMemoryCandidateRepo,
-  createMeetingMemorySourceRepo,
   createMeetingMemorySettingsRepo,
   createMeetingConclusionRepository,
   createMeetingRepository,
@@ -18,6 +17,7 @@ import type {
 } from '@wbfm/shared/types';
 import type { MeetingServiceDeps } from '../meeting-types';
 import type { MemoryService } from '../../memory/memory-service';
+import { recordConfirmedMeetingSource } from '../../story-line/meeting-story-ingest';
 import {
   buildMeetingCandidateSystemPrompt,
   buildMeetingCandidateUserPrompt,
@@ -44,7 +44,7 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
   const repo = createMeetingRepository(deps.db);
   const conclusions = createMeetingConclusionRepository(deps.db);
   const candidates = createMeetingMemoryCandidateRepo(deps.db);
-  const sources = createMeetingMemorySourceRepo(deps.db);
+
   const settings = createMeetingMemorySettingsRepo(deps.db);
   const activeBatches = new Map<string, string>();
   const generatingMeetings = new Set<string>();
@@ -258,11 +258,10 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
           onPersisted: (memory, writeAction) => {
             action = writeAction;
             memoryId = memory.id;
-            sources.addSource({
-              id: randomUUID(), memoryId: memory.id, meetingId,
+            recordConfirmedMeetingSource(deps.db, {
+              memoryId: memory.id, meetingId,
               sourceEventKey: candidate.sourceEventKey, sourceEventId: candidate.sourceEventId,
               eventType: candidate.eventType, evidence: candidate.evidence,
-              createdAt: new Date().toISOString(),
             });
             const confirmed = candidates.markConfirmed({
               id: candidate.id, editVersion: candidate.editVersion, memoryId: memory.id,

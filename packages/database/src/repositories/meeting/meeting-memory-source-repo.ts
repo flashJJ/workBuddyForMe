@@ -52,7 +52,7 @@ export function createMeetingMemorySourceRepo(db: DatabaseInstance) {
       );
     },
 
-    listByMemory(memoryId: string): Array<MeetingMemorySourceRef & { memoryId: string }> {
+    listByMemory(memoryId: string): MeetingMemorySourceRecord[] {
       const rows = db
         .prepare(
           `SELECT * FROM meeting_memory_sources WHERE memory_id = ?
