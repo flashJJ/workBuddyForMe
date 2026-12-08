@@ -31,6 +31,12 @@
             "import": "./dist/index.mjs",
             "require": "./dist/index.cjs"
         },
+        "./story-line": {
+            "types": "./src/story-line/index.ts",
+            "development": "./src/story-line/index.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.cjs"
+        },
         "./secrets": {
             "types": "./src/secrets/index.ts",
             "development": "./src/secrets/index.ts",

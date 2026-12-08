@@ -15,6 +15,8 @@ export function migrateV069(db: Database): void {
       status TEXT NOT NULL DEFAULT 'open',
       cliffhanger TEXT,
       last_event_at TEXT,
+      source_scene_ids_json TEXT NOT NULL DEFAULT '[]',
+      legacy_last_at REAL,
       migrated_from TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL

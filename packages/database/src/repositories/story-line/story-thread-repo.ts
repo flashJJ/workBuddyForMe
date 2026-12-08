@@ -9,6 +9,8 @@ export interface StoryThreadInsert {
   status?: 'open' | 'closed';
   cliffhanger?: string | null;
   lastEventAt?: string | null;
+  sourceSceneIds?: string[];
+  legacyLastAt?: number | null;
   migratedFrom?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -25,11 +27,13 @@ export function createStoryThreadRepo(db: DatabaseInstance) {
   function insert(input: StoryThreadInsert): { thread: ReturnType<typeof mapStoryThread>; inserted: boolean } {
     const result = db.prepare(
       `INSERT OR IGNORE INTO story_threads(
-         id,title,theme,tags_json,status,cliffhanger,last_event_at,migrated_from,created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+         id,title,theme,tags_json,status,cliffhanger,last_event_at,
+         source_scene_ids_json,legacy_last_at,migrated_from,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     ).run(
       input.id, input.title, input.theme ?? '', JSON.stringify(input.tags ?? []),
       input.status ?? 'open', input.cliffhanger ?? null, input.lastEventAt ?? null,
+      JSON.stringify(input.sourceSceneIds ?? []), input.legacyLastAt ?? null,
       input.migratedFrom ?? null, input.createdAt, input.updatedAt,
     );
     return { thread: get(input.id)!, inserted: result.changes > 0 };
