@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createMeetingHarness } from '../meeting-test-harness';
+import { createAssistantRepository, createMemoryRepository, createMeetingMemorySourceRepo } from '@wbfm/database';
+import { createMeetingHarness, waitTurnDone } from '../meeting-test-harness';
+import { createMeetingMemoryReader } from '../memory/meeting-memory-recall';
+import { createMemoryService } from '../../memory/memory-service';
+import { createWebCipher } from '../../secrets/cipher';
 
 function waitForTurn() {
   return new Promise((resolve) => setTimeout(resolve, 30));
@@ -37,6 +41,60 @@ describe('会议 runner 记忆投影', () => {
     expect(harness.events.some((event) =>
       event.event === 'meeting_message' && event.data.message.speakerKind === 'assistant',
     )).toBe(true);
+    harness.cleanup();
+  });
+
+  it('下一场会议按当前发言人读取；撤回 B 后 B 的 system 不含该记忆', async () => {
+    const harness = createMeetingHarness();
+    const assistants = createAssistantRepository(harness.db);
+    for (const id of ['a', 'b']) {
+      assistants.create({ id, name: id, emoji: null, color: null, systemPrompt: '', temperature: 1,
+        topP: 1, maxTokens: null, modelId: null, knowledgeBaseIds: [], enabledTools: [],
+        retrieveAlways: false, isBuiltin: false, sortOrder: 0 });
+    }
+    const memoryRepo = createMemoryRepository(harness.db);
+    const memoryService = createMemoryService({ db: harness.db, cipher: createWebCipher() });
+    const memory = await memoryService.rememberOne({ kind: 'fact', content: '跨会议秘密 token-731',
+      importance: 0.9, scope: 'meeting', recipientIds: ['a', 'b'] });
+    const sources = createMeetingMemorySourceRepo(harness.db);
+    sources.addSource({ id: 's1', memoryId: String(memory.id), meetingId: 'old',
+      sourceEventKey: 'decision:1', sourceEventId: 'e1', eventType: 'decision',
+      evidence: [], createdAt: '2020-01-01T00:00:00.000Z' });
+    sources.addGrants(String(memory.id), ['a', 'b']);
+    const reader = createMeetingMemoryReader({ memory: memoryService, repo: memoryRepo, sources });
+    const probe = await reader.read({ meetingId: 'second', topic: 'token-731', speakerId: 'a',
+      memberIds: ['a', 'b'], userAnchor: 'token-731', recentTranscript: [] });
+    expect(probe.degraded).toBe(false);
+    expect(probe.block).toContain('跨会议秘密 token-731');
+    const systems = new Map<string, string>();
+    const reads: Array<{ id: string; members: string[]; block: string | null }> = [];
+    harness.deps.readMeetingMemory = async (params) => {
+      const result = await reader.read(params);
+      reads.push({ id: params.meetingId, members: params.memberIds, block: result.block });
+      return result;
+    };
+    const original = harness.deps.createSpeaker;
+    harness.deps.createSpeaker = (target, memberId) => ({
+      async speak(params) {
+        if (memberId === 'a' || memberId === 'b') systems.set(memberId, params.system);
+        const speaker = original(target, memberId);
+        return speaker.speak(params);
+      },
+    });
+    const second = harness.service.create({ topic: 'token-731 下一场', memberIds: ['a', 'b'],
+      mode: 'manual', modelId: null });
+    await harness.service.submitTurn(second.id, '@阿策 token-731 开始');
+    await expect.poll(() => systems.has('a')).toBe(true);
+    await waitTurnDone(harness.service, second.id);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.block).toContain('跨会议秘密 token-731');
+    expect(systems.get('a')).toContain('跨会议秘密 token-731');
+
+    sources.removeGrant(String(memory.id), 'b');
+    await harness.service.submitTurn(second.id, '@阿审 继续');
+    await expect.poll(() => systems.has('b')).toBe(true);
+    await waitTurnDone(harness.service, second.id);
+    expect(systems.get('b')).not.toContain('跨会议秘密 token-731');
     harness.cleanup();
   });
 
