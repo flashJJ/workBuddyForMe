@@ -5,6 +5,7 @@ export const zhErrors = {
   FORBIDDEN: '没有权限执行此操作。',
   NOT_FOUND: '请求的资源不存在或已被删除。',
   CONFLICT: '资源冲突，内容可能已被修改，请刷新后重试。',
+  STORY_REVIEW_SOURCE_INVALID: '故事回顾来源已失效，正文已清除；请确认刷新后的状态。',
   EMBEDDING_NOT_CONFIGURED: '尚未配置嵌入模型，请先在设置中添加。',
   UNSUPPORTED_PROVIDER: '当前供应商不支持该操作。',
   PROVIDER_ERROR: '模型服务返回错误，请检查供应商配置或稍后重试。',
@@ -39,6 +40,7 @@ export const enErrors = {
   FORBIDDEN: 'You do not have permission to perform this action.',
   NOT_FOUND: 'The requested resource does not exist or was deleted.',
   CONFLICT: 'Conflict: the resource may have changed. Refresh and try again.',
+  STORY_REVIEW_SOURCE_INVALID: 'A story review source became invalid and its body was cleared. Check the refreshed status.',
   EMBEDDING_NOT_CONFIGURED: 'No embedding model configured. Add one in Settings first.',
   UNSUPPORTED_PROVIDER: 'This provider does not support that action.',
   PROVIDER_ERROR:

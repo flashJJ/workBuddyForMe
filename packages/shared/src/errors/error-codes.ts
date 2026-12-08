@@ -5,6 +5,8 @@ export const ERROR_CODES = {
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  /** 回顾来源失效；错误 details.review 携带已清空正文的最新审计快照。 */
+  STORY_REVIEW_SOURCE_INVALID: 409,
   EMBEDDING_NOT_CONFIGURED: 422,
   UNSUPPORTED_PROVIDER: 501,
   /** 功能通道在当前版本尚未接通（如 v1.4 M1 骨架期的真实角色客户端，M2 接通） */

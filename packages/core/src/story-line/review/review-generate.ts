@@ -14,7 +14,11 @@ import {
   REVIEW_MAX_USER_PROMPT_CHARS,
   type ReviewMaterial,
 } from './review-material';
-import { immediateReviewWrite, refreshReviewSources } from './review-source-guard';
+import {
+  immediateReviewWrite,
+  refreshReviewSources,
+  reviewSourceInvalidError,
+} from './review-source-guard';
 
 const outputSchema = z.object({
   title: z.string().trim().min(1).max(160),
@@ -138,9 +142,7 @@ export function createReviewGenerator(deps: ReviewGenerateDeps) {
           ? { meetingMemberIds: options.meetingMemberIds } : {}),
         updatedAt: now(),
       });
-      if (current.status === 'invalidated') {
-        throw ApiError.conflict(`回顾来源已失效：${current.invalidReason ?? 'source-invalid'}`);
-      }
+      if (current.status === 'invalidated') throw reviewSourceInvalidError(current);
       if (options.expectedVersion !== undefined && options.expectedVersion !== current.version) {
         throw ApiError.conflict('故事回顾已被其他操作更新，请刷新后重试');
       }
@@ -193,9 +195,7 @@ export function createReviewGenerator(deps: ReviewGenerateDeps) {
         });
         return updated ? { kind: 'updated' as const, review: updated } : { kind: 'changed' as const };
       });
-      if (saved.kind === 'invalidated') {
-        throw ApiError.conflict(`生成期间来源已失效：${saved.review.invalidReason ?? 'source-invalid'}`);
-      }
+      if (saved.kind === 'invalidated') throw reviewSourceInvalidError(saved.review);
       if (saved.kind === 'changed') throw ApiError.conflict('生成期间回顾状态已变化，结果未保存');
       return saved.review;
     } catch (error) {

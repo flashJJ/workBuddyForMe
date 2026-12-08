@@ -11,6 +11,7 @@ describe('API 错误码一致性（TR-33.1）', () => {
       ['FORBIDDEN', 403],
       ['NOT_FOUND', 404],
       ['CONFLICT', 409],
+      ['STORY_REVIEW_SOURCE_INVALID', 409],
       ['PROVIDER_ERROR', 502],
       ['PROVIDER_TIMEOUT', 504],
       ['SERVICE_UNAVAILABLE', 503],
