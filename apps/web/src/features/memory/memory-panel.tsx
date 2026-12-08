@@ -17,6 +17,7 @@ import { MemoryStatsCard } from './memory-stats-card';
 import { MemoryRow } from './memory-row';
 import { MemoryExportMenu } from './tools/memory-export-menu';
 import { MemoryRecallTrace } from './tools/memory-recall-trace';
+import { StoryLinePanel } from './story-line';
 
 /** 设置页：长期记忆库管理（搜索/筛选/增改删/清空） */
 export function MemoryPanel() {
@@ -265,6 +266,8 @@ export function MemoryPanel() {
           )}
         </div>
       )}
+
+      <StoryLinePanel />
 
       <MemoryFormDialog open={dialogOpen} onOpenChange={setDialogOpen} memory={editing} />
       <MemoryMergeDialog

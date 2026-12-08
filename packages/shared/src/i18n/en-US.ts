@@ -20,6 +20,7 @@ import { enKnowledgeRelationSettings } from './messages/knowledge-relation-setti
 import { enKnowledgeCompare } from './messages/knowledge-compare';
 import { enDocumentViewer } from './messages/document-viewer';
 import { enMemory } from './messages/memory';
+import { enStoryLine } from './messages/story-line';
 import { enTasks } from './messages/tasks';
 import { enFlows } from './messages/flows';
 import { enFlowRuns } from './messages/flow-runs';
@@ -99,6 +100,7 @@ export const enUS: DeepPartialMessages<ZhDictionary> = {
   knowledgeCompare: enKnowledgeCompare,
   documentViewer: enDocumentViewer,
   memory: enMemory,
+  storyLine: enStoryLine,
   tasks: enTasks,
   flows: enFlows,
   flowRuns: enFlowRuns,

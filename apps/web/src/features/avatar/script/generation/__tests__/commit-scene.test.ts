@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Scene } from '@wbfm/shared/schemas';
-import { commitGeneratedScene } from './commit-scene';
-import { emptyStoryState, ingestStory, type StoryState } from './story';
-import type { PetScriptGenerationState } from './state';
+import { commitGeneratedScene } from '../commit-scene';
+import { emptyStoryState, ingestStory, type StoryState } from '../story';
+import type { PetScriptGenerationState } from '../state';
 
 const NOW = 1_700_000_000_000;
 const scene = {
