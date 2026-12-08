@@ -8,7 +8,8 @@ import {
 } from '@wbfm/database';
 import { serializeStoryLineTrack } from '../../../export/export-story-line';
 import { restoreStoryLine } from '../../tracks/story-line';
-import { filterEventsFiles } from '../../../portability/export/incremental-filter';
+import { eventsTotal, filterEventsFiles } from '../../../portability/export/incremental-filter';
+import { determineTracks } from '../../restore-track-select';
 
 const at = '2026-12-08T00:00:00.000Z';
 
@@ -95,6 +96,43 @@ describe('v12 故事线备份轨道', () => {
     filterEventsFiles(files, manifest, '2026-01-01T00:00:00.000Z');
     expect(JSON.parse(files['storyEvents.json']!)).toHaveLength(1);
     expect(manifest).toMatchObject({ storyEventCount: 1, storyThreadCount: 1, storyMigrationCount: 1 });
+  });
+
+  it('演出事件携带 memoryId、active 会议缺引用或过期记忆时拒绝恢复', () => {
+    const memory = createMemoryRepository(db).add({ kind: 'event', content: '有效', importance: 0.5,
+      scope: 'meeting', source: 'meeting' });
+    const expired = createMemoryRepository(db).add({ kind: 'event', content: '过期', importance: 0.5,
+      scope: 'meeting', source: 'meeting', ttlAt: '2020-01-01T00:00:00.000Z' });
+    db.prepare(`INSERT INTO meeting_memory_sources(id,memory_id,meeting_id,source_event_key,
+      source_event_id,event_type,evidence_json,created_at) VALUES('s1',?,'m1','decision:1','e1',
+      'decision','[]',?)`).run(memory.id, at);
+    const payload = {
+      threads: [],
+      events: [
+        event('perf-memory', { memoryId: memory.id }),
+        event('meeting-no-memory', { sourceType: 'meeting', meetingId: 'm1', sourceEventId: 'e1' }),
+        event('expired-meeting', { sourceType: 'meeting', memoryId: expired.id,
+          meetingId: 'm1', sourceEventId: 'e1' }),
+        event('valid-meeting', { sourceType: 'meeting', memoryId: memory.id,
+          meetingId: 'm1', sourceEventId: 'e1' }),
+      ],
+      migrations: [],
+    };
+    const counts = restoreStoryLine(db, payload);
+    expect(counts.events).toMatchObject({ imported: 1, skipped: 3 });
+    expect(createStoryEventRepo(db).getById('valid-meeting')).not.toBeNull();
+    expect(createStoryEventRepo(db).getById('perf-memory')).toBeNull();
+    expect(createStoryEventRepo(db).getById('meeting-no-memory')).toBeNull();
+    expect(createStoryEventRepo(db).getById('expired-meeting')).toBeNull();
+  });
+
+  it('故事三项计入总进度，仅迁移标记也选择 events 恢复轨', () => {
+    const events = { assistantCount: 0, scheduleCount: 0, usageCount: 0,
+      storyEventCount: 2, storyThreadCount: 3, storyMigrationCount: 1 };
+    expect(eventsTotal(events)).toBe(6);
+    const manifest = { tracks: { events } } as never;
+    const files = new Map([['storyMigrations.json', new Uint8Array([1])]]);
+    expect(determineTracks(manifest, files)).toContain('events');
   });
 
   it('空负载等价于旧备份缺文件，不删除目标本地新增', () => {

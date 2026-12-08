@@ -4,6 +4,7 @@ import {
   deleteMemoryFts,
   deleteMemoryVector,
   getMemoryVectorDimension,
+  createStoryEventRepo,
   nowIso,
   type MemoryEdgeRepository,
   type MemoryRepository,
@@ -25,8 +26,7 @@ export function removeMemory({ deps, repo, edgeRepo }: MemoryClearScope, id: str
     edgeRepo.deleteForMemory(id);
     deps.db.prepare(`DELETE FROM meeting_memory_grants WHERE memory_id = ?`).run(id);
     deps.db.prepare(`DELETE FROM meeting_memory_sources WHERE memory_id = ?`).run(id);
-    deps.db.prepare(`UPDATE story_events SET status='forgotten',thread_id=NULL,
-      updated_at=?,version=version+1 WHERE memory_id=? AND status='active'`).run(nowIso(), id);
+    createStoryEventRepo(deps.db).forgetForMemory(id, nowIso());
     repo.recordEvent(Number(id), 'delete', existing, null, 'user');
     return repo.delete(id);
   });
@@ -44,8 +44,7 @@ export function clearAllMemories({ deps, repo, edgeRepo }: MemoryClearScope): nu
     deleteAllMemoryFts(deps.db);
     deps.db.prepare(`DELETE FROM meeting_memory_grants`).run();
     deps.db.prepare(`DELETE FROM meeting_memory_sources`).run();
-    deps.db.prepare(`UPDATE story_events SET status='forgotten',thread_id=NULL,
-      updated_at=?,version=version+1 WHERE source_type='meeting' AND status='active'`).run(nowIso());
+    createStoryEventRepo(deps.db).forgetAllMeetings(nowIso());
     edgeRepo.deleteAll();
     if (getMemoryVectorDimension(deps.db) !== null) deleteAllMemoryVectors(deps.db);
     return repo.deleteAll();

@@ -1,4 +1,5 @@
 import type { DatabaseInstance } from '../../client';
+import { createStoryThreadRepo } from './story-thread-repo';
 import { applyScope, type MemoryScopeFilter } from '../chat/memory/memory-repo-types';
 import {
   mapStoryEvent,
@@ -70,11 +71,15 @@ export function createStoryEventRepo(db: DatabaseInstance) {
     if (assistantScope) {
       const scope: string[] = [];
       applyScope(assistantScope, scope, params, 'm');
+      clauses.push(`se.status = 'active'`);
       clauses.push(`(
-        se.source_type='performance' OR (
-          se.source_type='meeting' AND m.status='active' AND ${scope.join(' AND ')}
+        (se.source_type='performance' AND se.memory_id IS NULL) OR (
+          se.source_type='meeting' AND se.memory_id IS NOT NULL
+          AND m.status='active' AND (m.ttl_at IS NULL OR m.ttl_at > @now)
+          AND ${scope.join(' AND ')}
         )
       )`);
+      params.now = new Date().toISOString();
     }
     const limit = Math.min(MAX_LIMIT, Math.max(1, filter.limit ?? 30));
     params.limit = limit + 1;
@@ -95,27 +100,56 @@ export function createStoryEventRepo(db: DatabaseInstance) {
   }
 
   function setThread(eventId: string, threadId: string | null, updatedAt: string): boolean {
-    return db.prepare(
-      `UPDATE story_events SET thread_id=?, updated_at=?, version=version+1
-       WHERE id=? AND status='active' AND thread_id IS NOT ?`,
-    ).run(threadId, updatedAt, eventId, threadId).changes > 0;
+    const previous = getById(eventId);
+    if (!previous || previous.status !== 'active' || previous.threadId === threadId) return false;
+    return db.transaction(() => {
+      const changed = db.prepare(
+        `UPDATE story_events SET thread_id=?, updated_at=?, version=version+1
+         WHERE id=? AND status='active' AND thread_id IS NOT ?`,
+      ).run(threadId, updatedAt, eventId, threadId).changes > 0;
+      if (!changed) return false;
+      const threads = createStoryThreadRepo(db);
+      if (previous.threadId) threads.recalculateLastEventAt(previous.threadId, updatedAt);
+      if (threadId) threads.recalculateLastEventAt(threadId, updatedAt);
+      return true;
+    })();
+  }
+
+  function forgetEvents(where: { eventId?: string; memoryId?: string; meetingOnly?: boolean },
+    updatedAt: string): number {
+    const clauses = [`status='active'`];
+    const params: Record<string, unknown> = { updatedAt };
+    if (where.eventId) { clauses.push('id=@eventId'); params.eventId = where.eventId; }
+    if (where.memoryId) { clauses.push('memory_id=@memoryId'); params.memoryId = where.memoryId; }
+    if (where.meetingOnly) clauses.push(`source_type='meeting'`);
+    const rows = db.prepare(`SELECT id,thread_id FROM story_events WHERE ${clauses.join(' AND ')}`)
+      .all(params) as Array<{ id: string; thread_id: string | null }>;
+    if (rows.length === 0) return 0;
+    const update = db.prepare(
+      `UPDATE story_events SET status='forgotten', thread_id=NULL, updated_at=@updatedAt,
+         version=version+1 WHERE id=@id AND status='active'`,
+    );
+    const threads = createStoryThreadRepo(db);
+    const affected = new Set(rows.map((row) => row.thread_id).filter(Boolean) as string[]);
+    let changed = 0;
+    for (const row of rows) changed += update.run({ id: row.id, updatedAt }).changes;
+    for (const threadId of affected) threads.recalculateLastEventAt(threadId, updatedAt);
+    return changed;
   }
 
   function forget(eventId: string, updatedAt: string): boolean {
-    return db.prepare(
-      `UPDATE story_events SET status='forgotten', thread_id=NULL, updated_at=?, version=version+1
-       WHERE id=? AND status='active'`,
-    ).run(updatedAt, eventId).changes > 0;
+    return db.transaction(() => forgetEvents({ eventId }, updatedAt) > 0)();
   }
 
   function forgetForMemory(memoryId: string, updatedAt: string): number {
-    return db.prepare(
-      `UPDATE story_events SET status='forgotten', thread_id=NULL, updated_at=?
-       WHERE memory_id=? AND status='active'`,
-    ).run(updatedAt, memoryId).changes;
+    return db.transaction(() => forgetEvents({ memoryId }, updatedAt))();
   }
 
-  return { insert, getById, getBySourceKey, list, setThread, forget, forgetForMemory };
+  function forgetAllMeetings(updatedAt: string): number {
+    return db.transaction(() => forgetEvents({ meetingOnly: true }, updatedAt))();
+  }
+
+  return { insert, getById, getBySourceKey, list, setThread, forget, forgetForMemory, forgetAllMeetings };
 }
 
 export type StoryEventRepo = ReturnType<typeof createStoryEventRepo>;
