@@ -5,6 +5,7 @@ import {
   STORY_THREAD_STATUSES,
 } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '@wbfm/database';
+import { restoreStoryReviews, type StoryReviewRestoreCounts } from './story-review';
 
 const id = z.string().min(1).max(160);
 const timestamp = z.string().min(1);
@@ -28,21 +29,30 @@ const threadSchema = z.object({
   createdAt: timestamp, updatedAt: timestamp,
 });
 
-export interface StoryLineRestoreCounts {
+export interface StoryLineRestoreCounts extends StoryReviewRestoreCounts {
   events: { imported: number; skipped: number };
   threads: { imported: number; skipped: number };
   migrations: { imported: number; skipped: number };
 }
 
+export interface StoryLineRestorePayload {
+  events: unknown[];
+  threads: unknown[];
+  migrations: unknown[];
+  reviews?: unknown[];
+  reviewSources?: unknown[];
+}
+
 export function emptyStoryLineCounts(): StoryLineRestoreCounts {
   return { events: { imported: 0, skipped: 0 }, threads: { imported: 0, skipped: 0 },
-    migrations: { imported: 0, skipped: 0 } };
+    migrations: { imported: 0, skipped: 0 },
+    reviews: { imported: 0, skipped: 0 }, sources: { imported: 0, skipped: 0 } };
 }
 
 /** 全量/增量均只插入缺失 ID/自然键，不用旧快照覆盖本地后续修改或删除。 */
 export function restoreStoryLine(
   db: DatabaseInstance,
-  payload: { events: unknown[]; threads: unknown[]; migrations: unknown[] },
+  payload: StoryLineRestorePayload,
 ): StoryLineRestoreCounts {
   const counts = emptyStoryLineCounts();
   const insertThread = db.prepare(`INSERT OR IGNORE INTO story_threads(
@@ -106,5 +116,12 @@ export function restoreStoryLine(
       VALUES(?,?,?)`).run(row.id, row.appliedAt, JSON.stringify(row.summary ?? null)).changes > 0;
     counts.migrations[changed ? 'imported' : 'skipped']++;
   }
+
+  // v13：最后恢复回顾；其来源校验依赖本函数已写入的事件及前序记忆/授权。
+  const reviews = restoreStoryReviews(
+    db, payload.reviews ?? [], payload.reviewSources ?? [],
+  );
+  counts.reviews = reviews.reviews;
+  counts.sources = reviews.sources;
   return counts;
 }

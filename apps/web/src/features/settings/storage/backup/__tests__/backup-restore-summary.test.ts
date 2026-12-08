@@ -94,6 +94,15 @@ describe('v5.11 备份预检：她的自我展示', () => {
     expect(trackCount(makePrecheck(), 'events')).toBe(0);
   });
 
+  it('v13 events 总数包含故事事件、回顾及来源，v12 缺省为 0', () => {
+    const precheck = makePrecheck({
+      storyEvents: 2, storyThreads: 1, storyMigrations: 1,
+      storyReviews: 4, storyReviewSources: 7,
+    });
+    expect(trackCount(precheck, 'events')).toBe(15);
+    expect(trackCount(makePrecheck({ storyEvents: 2 }), 'events')).toBe(2);
+  });
+
   it('分项计数出现「她的自我」一行；旧归档（无字段）不显示', () => {
     const withSelf = makePrecheck({ selfProfiles: 1, selfMemories: 2 });
     const rows = precheckCountRows(withSelf);

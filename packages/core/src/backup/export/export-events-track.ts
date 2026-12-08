@@ -174,6 +174,8 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     storyEventCount: storyLine.counts.events,
     storyThreadCount: storyLine.counts.threads,
     storyMigrationCount: storyLine.counts.migrations,
+    storyReviewCount: storyLine.counts.reviews,
+    storyReviewSourceCount: storyLine.counts.reviewSources,
     workspaceFileCount: workspace.fileCount,
     workspaceRevisionCount: workspace.revisionCount,
     workspaceBytes: workspace.bytes,
@@ -208,6 +210,8 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     storyLine.counts.events +
     storyLine.counts.threads +
     storyLine.counts.migrations +
+    storyLine.counts.reviews +
+    storyLine.counts.reviewSources +
     workspace.fileCount +
     self.counts.profiles +
     self.counts.memories +
