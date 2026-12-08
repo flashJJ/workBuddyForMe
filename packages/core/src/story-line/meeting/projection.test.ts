@@ -128,6 +128,9 @@ describe('会议故事投影与授权查询', () => {
   it('异常演出记忆引用、forgotten 与过期 TTL 不得从助手入口返回正文', async () => {
     const secret = await meetingMemory('cross-scope-secret', ['a']);
     const events = createStoryEventRepo(db);
+    events.insert({ id: 'perf-normal', sourceType: 'performance',
+      sourceKey: 'performance:normal', sourceEventId: 'normal', sceneId: 'normal',
+      eventType: 'scene', title: '正常演出', occurredAt: NOW, createdAt: NOW, updatedAt: NOW });
     events.insert({ id: 'perf-with-memory', sourceType: 'performance',
       sourceKey: 'performance:abnormal', sourceEventId: 'abnormal', sceneId: 'abnormal',
       memoryId: secret.id, eventType: 'scene', title: '异常演出', occurredAt: NOW,
@@ -148,6 +151,8 @@ describe('会议故事投影与授权查询', () => {
     const visible = query.list({ limit: 50, status: 'forgotten' },
       { viewer: 'assistant', assistantId: 'b' }).items;
     expect(visible.map((event) => event.id)).not.toContain('perf-with-memory');
+    expect(query.list({ limit: 50 }, { viewer: 'assistant', assistantId: 'b' }).items
+      .map((event) => event.id)).toContain('perf-normal');
     expect(visible.some((event) => event.memoryContent?.includes('secret'))).toBe(false);
     expect(query.list({ limit: 50 }, { viewer: 'assistant', assistantId: 'a' }).items
       .map((event) => event.id)).not.toContain('expired-event');

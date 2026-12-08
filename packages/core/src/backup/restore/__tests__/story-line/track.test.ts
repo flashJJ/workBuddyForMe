@@ -127,7 +127,7 @@ describe('v12 故事线备份轨道', () => {
   });
 
   it('故事三项计入总进度，仅迁移标记也选择 events 恢复轨', () => {
-    const events = { assistantCount: 0, scheduleCount: 0, usageCount: 0,
+    const events = { files: 'events.json', assistantCount: 0, scheduleCount: 0, usageCount: 0,
       storyEventCount: 2, storyThreadCount: 3, storyMigrationCount: 1 };
     expect(eventsTotal(events)).toBe(6);
     const manifest = { tracks: { events } } as never;
