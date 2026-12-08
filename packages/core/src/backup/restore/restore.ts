@@ -11,9 +11,7 @@ import type { SkillsTrackPayload } from '../portability/restore-post-write';
 import { finishRestore } from '../portability/chain/restore-finish';
 // v2.34：核对与收尾合并到 restore-finish（差异只告警）
 import { chainInfoFromManifest } from '../portability/chain/chain-info';
-import {
-  assertIncrementalPredecessor,
-} from '../portability/chain/backup-registry';
+import { assertIncrementalPredecessor } from '../portability/chain/backup-registry';
 import {
   backfillTaskAgentRunIds,
   readAgentHandoffsPayload,
@@ -218,9 +216,13 @@ export async function restoreBackup(
         ? restoreProvenance(
             deps.db,
             provenancePayloads,
-            reconcileMeetingMemory
-              ? { reconcileMeetingMemory: true, asOf: manifest.startedAt ?? manifest.createdAt }
-              : undefined,
+            {
+              reconcileMeetingMemory,
+              chainId: chain.chainId,
+              fullMeetingMemorySnapshot: chain.kind === 'full'
+                && manifest.tracks.events?.meetingMemorySnapshot === true,
+              trackExistingGrants: chain.kind === 'full',
+            },
           )
         : null;
       // v2.0 M2：共同里程碑最后恢复（外键依赖助手；在会议之后）

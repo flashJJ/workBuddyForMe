@@ -118,7 +118,10 @@ function readWorkspace(buf: Buffer | undefined): WorkspaceBackupPayload {
 export function restoreProvenance(
   db: DatabaseInstance,
   payloads: ProvenanceTrackPayloads,
-  options: { reconcileMeetingMemory?: boolean; asOf?: string } = {},
+  options: {
+    reconcileMeetingMemory?: boolean; chainId?: string;
+    fullMeetingMemorySnapshot?: boolean; trackExistingGrants?: boolean;
+  } = {},
 ): ProvenanceRestoreCounts {
   const counts: ProvenanceRestoreCounts = {
     memories: { imported: 0, skipped: 0 },
@@ -216,7 +219,9 @@ export function restoreProvenance(
     restoredMemoryIds,
     {
       reconcile: options.reconcileMeetingMemory === true,
-      ...(options.asOf ? { asOf: options.asOf } : {}),
+      ...(options.chainId ? { chainId: options.chainId } : {}),
+      full: options.fullMeetingMemorySnapshot === true,
+      trackExistingGrants: options.trackExistingGrants === true,
     },
   );
   counts.meetingMemory = meetingMemory;
