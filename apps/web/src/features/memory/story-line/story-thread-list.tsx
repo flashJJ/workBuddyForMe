@@ -1,22 +1,20 @@
 'use client';
 
 import * as React from 'react';
-import type { StoryThread, StoryThreadStatus } from '@wbfm/shared/types';
+import type { StoryThread } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 interface Props {
   threads: StoryThread[];
-  filter: '' | StoryThreadStatus;
   busy: boolean;
   onCreate: (title: string) => void;
   onToggle: (thread: StoryThread) => void;
 }
 
-export function StoryThreadList({ threads, filter, busy, onCreate, onToggle }: Props) {
+export function StoryThreadList({ threads, busy, onCreate, onToggle }: Props) {
   const { t } = useI18n();
   const [title, setTitle] = React.useState('');
-  const visible = threads.filter((thread) => !filter || thread.status === filter);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -41,9 +39,9 @@ export function StoryThreadList({ threads, filter, busy, onCreate, onToggle }: P
           {t('storyLine.threads.create')}
         </Button>
       </form>
-      {visible.length === 0 ? <p className="text-xs text-muted-foreground">{t('storyLine.threads.empty')}</p> : null}
+      {threads.length === 0 ? <p className="text-xs text-muted-foreground">{t('storyLine.threads.empty')}</p> : null}
       <div className="space-y-2">
-        {visible.map((thread) => (
+        {threads.map((thread) => (
           <div key={thread.id} className="min-w-0 rounded-md border p-2" data-testid="story-thread">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   StoryEventPage,
   StoryThread,
@@ -15,7 +15,7 @@ export interface StoryFilters {
 }
 
 const key = {
-  events: (filters: StoryFilters, cursor?: string) => ['story-line', 'events', filters, cursor] as const,
+  events: (filters: StoryFilters) => ['story-line', 'events', filters] as const,
   threads: (status: '' | StoryThreadStatus) => ['story-line', 'threads', status] as const,
 };
 
@@ -28,10 +28,14 @@ function queryString(filters: StoryFilters, cursor?: string): string {
   return params.toString();
 }
 
-export function useStoryEvents(filters: StoryFilters, enabled: boolean, cursor?: string) {
-  return useQuery({
-    queryKey: key.events(filters, cursor),
-    queryFn: () => apiGet<StoryEventPage>(`/api/story-line/events?${queryString(filters, cursor)}`),
+export function useStoryEvents(filters: StoryFilters, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: key.events(filters),
+    queryFn: ({ pageParam }) => apiGet<StoryEventPage>(
+      `/api/story-line/events?${queryString(filters, pageParam)}`,
+    ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     enabled,
   });
 }

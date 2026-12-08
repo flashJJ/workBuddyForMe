@@ -22,6 +22,7 @@ const performance: StoryEventView = {
   occurredAt: at, createdAt: at, updatedAt: at, status: 'active', version: 1,
   memoryContent: null, memoryStatus: null, recipients: [], sourceAvailable: false,
 };
+const closedThread: StoryThread = { ...thread, id: 't2', title: '已关闭线', status: 'closed' };
 
 const nodeAbort = transferableAbortController();
 vi.stubGlobal('AbortController', nodeAbort.constructor);
@@ -29,21 +30,36 @@ vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
 
 const state = vi.hoisted(() => ({
   calls: [] as Array<{ url: string; method: string; body: unknown }>,
+  pageTwo: false,
+  forgetFailure: false,
 }));
 const server = setupMsw();
 
 describe('StoryLinePanel', () => {
   beforeEach(() => {
     state.calls = [];
+    state.pageTwo = false;
+    state.forgetFailure = false;
     const respond = async ({ request }: { request: Request }) => {
       const url = new URL(request.url);
       const body = request.method === 'GET' ? null : await request.json().catch(() => null);
       state.calls.push({ url: url.pathname + url.search, method: request.method, body });
       if (url.pathname === '/api/story-line/events') {
-        return HttpResponse.json({ success: true, data: { items: [performance], nextCursor: null } });
+        const secondPage = url.searchParams.has('cursor');
+        const items = secondPage && state.pageTwo
+          ? [{ ...performance, id: 'e2', title: '第二场' }]
+          : [performance];
+        const nextCursor = !secondPage && state.pageTwo ? 'cursor-2' : null;
+        return HttpResponse.json({ success: true, data: { items, nextCursor } });
       }
       if (url.pathname === '/api/story-line/threads') {
-        return HttpResponse.json({ success: true, data: { items: [thread] } });
+        const status = url.searchParams.get('status');
+        const items = status === 'closed' ? [closedThread] : [thread, closedThread];
+        return HttpResponse.json({ success: true, data: { items } });
+      }
+      if (url.pathname.endsWith('/forget') && state.forgetFailure) {
+        return HttpResponse.json({ success: false, error: { code: 'CONFLICT', message: '版本冲突' } },
+          { status: 409 });
       }
       return HttpResponse.json({ success: true, data: { ...performance, ...(body as object) } });
     };
@@ -91,6 +107,44 @@ describe('StoryLinePanel', () => {
     await userEvent.click(screen.getByRole('button', { name: '关闭' }));
     await waitFor(() => expect(state.calls.some((call) =>
       call.url.includes('/threads/t1') && call.method === 'PATCH')).toBe(true));
+  });
+
+  it('加载更多后失效重取不重复追加事件', async () => {
+    state.pageTwo = true;
+    renderWithProviders(<StoryLinePanel />);
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '加载更多' }));
+    await screen.findByText('第二场');
+    const firstThread = screen.getAllByTestId('story-thread')[0]!;
+    const closeButton = within(firstThread).getByRole('button', { name: '关闭' });
+    await userEvent.click(closeButton);
+    await waitFor(() => expect(state.calls.filter((call) => call.method === 'GET'
+      && call.url.includes('cursor=cursor-2')).length).toBeGreaterThanOrEqual(2));
+    expect(screen.getAllByText('第一场')).toHaveLength(1);
+    expect(screen.getAllByText('第二场')).toHaveLength(1);
+  });
+
+  it('线索状态筛选只过滤侧栏，关联下拉仍保留全部线索', async () => {
+    renderWithProviders(<StoryLinePanel />);
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '已关闭' }));
+    await waitFor(() => expect(state.calls.some((call) => call.url.includes('status=closed'))).toBe(true));
+    const select = screen.getByLabelText('归入线索');
+    expect(within(select).getByRole('option', { name: '发布线' })).toBeTruthy();
+    expect(within(select).getByRole('option', { name: '已关闭线' })).toBeTruthy();
+    expect(screen.getAllByTestId('story-thread')).toHaveLength(1);
+  });
+
+  it('遗忘失败时保留确认框并显示错误，允许重试', async () => {
+    state.forgetFailure = true;
+    renderWithProviders(<StoryLinePanel />);
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '遗忘' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: '遗忘' }));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(state.calls.filter((call) => call.url.includes('/forget') && call.method === 'POST')).toHaveLength(1);
   });
 
   it('演出遗忘需确认，提交期间禁用且只调用一次', async () => {
