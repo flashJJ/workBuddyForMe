@@ -5,8 +5,8 @@ import {
   createMeetingRepository,
   createMemoryRepository,
 } from '@wbfm/database';
-import { readMeetingMemoryPayloads, restoreMeetingMemory } from '../tracks/meeting-memory/restore';
-import { ensureSeedData } from '../../../services/base/seed';
+import { readMeetingMemoryPayloads, restoreMeetingMemory } from '../../tracks/meeting-memory/restore';
+import { ensureSeedData } from '../../../../services/base/seed';
 
 const NOW = '2020-01-01T00:00:00.000Z';
 const EMPTY = {

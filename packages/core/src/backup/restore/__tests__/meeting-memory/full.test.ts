@@ -13,17 +13,17 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import { exportBackup } from '../../export/export';
-import { precheckBackup, restoreBackup } from '../restore';
-import { packGzipArchive } from '../restore.helpers';
-import { determineTracks } from '../restore-track-select';
-import { eventsTotal, filterEventsFiles } from '../../portability/export/incremental-filter';
+import { exportBackup } from '../../../export/export';
+import { precheckBackup, restoreBackup } from '../../restore';
+import { packGzipArchive } from '../../restore.helpers';
+import { determineTracks } from '../../restore-track-select';
+import { eventsTotal, filterEventsFiles } from '../../../portability/export/incremental-filter';
 import {
   readMeetingMemoryPayloads,
   restoreMeetingMemory,
-} from '../tracks/meeting-memory/restore';
-import { createWebCipher } from '../../../secrets/cipher';
-import { ensureSeedData } from '../../../services/base/seed';
+} from '../../tracks/meeting-memory/restore';
+import { createWebCipher } from '../../../../secrets/cipher';
+import { ensureSeedData } from '../../../../services/base/seed';
 
 const NOW = '2026-12-08T08:00:00.000Z';
 const EMPTY = {

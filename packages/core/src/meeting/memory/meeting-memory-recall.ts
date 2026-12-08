@@ -75,8 +75,15 @@ export function createMeetingMemoryReader(deps: {
       });
       try {
         const recalled = await Promise.race([recall(params, enabledMemberIds), timeout]);
+        const recalledWithTypes = recalled.map((memory) => memory.scope === 'meeting'
+          ? {
+              ...memory,
+              eventTypes: [...new Set(deps.sources.listByMemory(memory.id)
+                .map((source) => source.eventType))] as RecallSnapshot['eventTypes'],
+            }
+          : { ...memory, eventTypes: [] });
         const meetingRows = listMeetingMemories(params, enabledMemberIds);
-        const all = [...recalled];
+        const all = [...recalledWithTypes];
         const seen = new Set(all.map((memory) => memory.id));
         for (const row of meetingRows) {
           if (!seen.has(row.id)) all.push(row);

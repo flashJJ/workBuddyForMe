@@ -12,14 +12,14 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import { exportBackup } from '../../export/export';
-import { restoreBackup } from '../restore';
+import { exportBackup } from '../../../export/export';
+import { restoreBackup } from '../../restore';
 import {
   readMeetingMemoryPayloads,
   restoreMeetingMemory,
-} from '../tracks/meeting-memory/restore';
-import { createWebCipher } from '../../../secrets/cipher';
-import { ensureSeedData } from '../../../services/base/seed';
+} from '../../tracks/meeting-memory/restore';
+import { createWebCipher } from '../../../../secrets/cipher';
+import { ensureSeedData } from '../../../../services/base/seed';
 
 const BASE = '2020-01-01T00:00:00.000Z';
 const LATER = '2020-01-02T00:00:00.000Z';
