@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { StoryReview, StoryReviewPage } from '@wbfm/shared/types';
-import { apiGet, apiPatch, apiPost } from '@/lib/api/client';
+import { ApiClientError, apiGet, apiPatch, apiPost } from '@/lib/api/client';
 
 export function currentWeekKey(now = new Date()): string {
   const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -39,11 +39,16 @@ export function useStoryReviewMutations(assistantId: string, weekKey: string) {
   const invalidate = () => client.invalidateQueries({
     queryKey: ['story-line', 'reviews', assistantId, weekKey],
   });
+  const syncAfterConflict = (error: unknown) => {
+    if (error instanceof ApiClientError && error.status === 409) return invalidate();
+    return undefined;
+  };
   const generate = useMutation({
     mutationFn: () => apiPost<StoryReview>(
       `/api/story-line/reviews?assistantId=${encodeURIComponent(assistantId)}`, { weekKey },
     ),
     onSuccess: invalidate,
+    onError: syncAfterConflict,
   });
   const update = useMutation({
     mutationFn: ({ reviewId, ...body }: ReviewEdit) => apiPatch<StoryReview>(
@@ -51,6 +56,7 @@ export function useStoryReviewMutations(assistantId: string, weekKey: string) {
       body,
     ),
     onSuccess: invalidate,
+    onError: syncAfterConflict,
   });
   const action = useMutation({
     mutationFn: ({ reviewId, action, expectedVersion }: {
@@ -60,6 +66,7 @@ export function useStoryReviewMutations(assistantId: string, weekKey: string) {
       { ...(expectedVersion === undefined ? {} : { expectedVersion }) },
     ),
     onSuccess: invalidate,
+    onError: syncAfterConflict,
   });
   return { generate, update, action };
 }
