@@ -1,4 +1,4 @@
-import type { ChatMessage } from './types';
+import type { ChatMessage } from '../types';
 
 /**
  * v6.20：WBFM_MOCK_AI 下的会议记忆候选确定性回放（仅 eval/e2e）。

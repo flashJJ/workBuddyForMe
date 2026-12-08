@@ -10,7 +10,7 @@ import type { DiscoveredModel } from '@wbfm/shared/types';
 import { sleep } from './http/backoff';
 import { mockAgentProtocol } from './mock-agent-protocol';
 import { mockMeetingConclusion } from './mock-meeting-conclusion';
-import { mockMeetingMemoryCandidates } from './mock-meeting-memory';
+import { mockMeetingMemoryCandidates } from './mock/mock-meeting-memory';
 import { mockMeetingProtocol } from './mock-meeting-protocol';
 import { createScenarioRuntime, type MockScenarioFile } from './mock-scenario';
 import { runEvalToolProbe, runFaultProbe, runReplayProbe, runTaskMemoryProbe } from './mock/eval-probes';
