@@ -20,7 +20,9 @@ const nodeAbort = transferableAbortController();
 vi.stubGlobal('AbortController', nodeAbort.constructor);
 vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
 const state = vi.hoisted(() => ({ review: null as StoryReview | null, conflict: false,
-  invalidateOnConflict: false, gets: 0,
+  invalidateOnConflict: false, gets: 0, reviews: {} as Record<string, StoryReview>,
+  holdConfirm: false, releaseConfirm: null as null | (() => void),
+  getUrls: [] as string[],
   posts: [] as Array<{ method: string; url: string; body: unknown }> }));
 const server = setupMsw();
 
@@ -30,6 +32,10 @@ describe('StoryReviewSection', () => {
     state.conflict = false;
     state.invalidateOnConflict = false;
     state.gets = 0;
+    state.reviews = {};
+    state.holdConfirm = false;
+    state.releaseConfirm = null;
+    state.getUrls = [];
     state.posts = [];
     const record = async ({ request }: { request: Request }) => {
       const url = new URL(request.url);
@@ -43,9 +49,12 @@ describe('StoryReviewSection', () => {
       ] })),
       http.get('*/api/story-line/reviews', async ({ request }) => {
         state.gets++;
+        state.getUrls.push(request.url);
         await record({ request });
+        const assistant = new URL(request.url).searchParams.get('assistantId') ?? 'a';
+        const review = state.reviews[assistant] ?? state.review;
         return HttpResponse.json({ success: true, data: {
-          items: state.review ? [state.review] : [], nextCursor: null,
+          items: review ? [review] : [], nextCursor: null,
         } });
       }),
       http.post('*/api/story-line/reviews', async ({ request }) => {
@@ -63,10 +72,15 @@ describe('StoryReviewSection', () => {
       }),
       http.post('*/api/story-line/reviews/*', async ({ request }) => {
         await record({ request });
+        if (state.holdConfirm && request.url.includes('/confirm')) {
+          await new Promise<void>((resolve) => { state.releaseConfirm = resolve; });
+        }
         if (state.conflict) {
           if (state.invalidateOnConflict) {
             state.review = { ...draft, status: 'invalidated', title: '', content: '',
               invalidReason: 'source-access-revoked', version: 2 };
+            const assistant = new URL(request.url).searchParams.get('assistantId') ?? 'a';
+            state.reviews[assistant] = { ...state.review };
           }
           return HttpResponse.json({ success: false,
             error: { code: 'CONFLICT', message: state.invalidateOnConflict
@@ -132,6 +146,42 @@ describe('StoryReviewSection', () => {
     expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
     expect(within(article).getByText('已失效')).toBeTruthy();
     expect(state.gets).toBe(2);
+  });
+
+  it.each(['assistant', 'week'] as const)('请求中切换%s后，旧 confirm 只失效原查询且不显示旧正文', async (kind) => {
+    state.holdConfirm = true;
+    state.conflict = true;
+    state.invalidateOnConflict = true;
+    state.reviews.a = { ...draft };
+    state.reviews.b = { ...draft, id: 'rb', title: 'B 标题', content: 'B 正文' };
+    renderWithProviders(<StoryReviewSection enabled />);
+    await screen.findByText('草案正文');
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await waitFor(() => expect(state.releaseConfirm).not.toBeNull());
+    if (kind === 'assistant') {
+      await userEvent.selectOptions(screen.getByLabelText('助手'), 'b');
+      await screen.findByText('B 正文');
+    } else {
+      await userEvent.clear(screen.getByLabelText('周起始日（周一）'));
+      await userEvent.type(screen.getByLabelText('周起始日（周一）'), '2026-11-30');
+    }
+    const newKeyGetsBefore = state.getUrls.filter((url) => kind === 'assistant'
+      ? url.includes('assistantId=b') : url.includes('weekKey=2026-11-30')).length;
+    state.releaseConfirm?.();
+    if (kind === 'assistant') {
+      await userEvent.selectOptions(screen.getByLabelText('助手'), 'a');
+    } else {
+      await userEvent.clear(screen.getByLabelText('周起始日（周一）'));
+      await userEvent.type(screen.getByLabelText('周起始日（周一）'), '2026-12-07');
+    }
+    const article = await screen.findByTestId('story-review');
+    await waitFor(() => expect(state.getUrls.filter((url) =>
+      url.includes('assistantId=a') && url.includes('weekKey=2026-12-07')).length).toBeGreaterThanOrEqual(2));
+    expect(state.getUrls.filter((url) => kind === 'assistant'
+      ? url.includes('assistantId=b') : url.includes('weekKey=2026-11-30')).length).toBe(newKeyGetsBefore);
+    await within(article).findByText('source-access-revoked');
+    expect(within(article).queryByText('草案正文')).toBeNull();
+    expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
   });
 
   it('重复点击丢弃只提交一次，切换助手重新查询', async () => {
