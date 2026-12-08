@@ -93,8 +93,9 @@ describe('会议故事投影与授权查询', () => {
 
     expect(memory.remove(ab.id)).toBe(true);
     expect(ids('a')).not.toContain(ab.id);
-    expect(query.list({}, { viewer: 'user' }).items.find((e) => e.memoryId === ab.id)).toMatchObject({
-      memoryStatus: 'missing', memoryContent: null,
+    expect(query.list({ status: 'forgotten' }, { viewer: 'user' }).items
+      .find((e) => e.memoryId === ab.id)).toMatchObject({
+      memoryStatus: 'missing', memoryContent: null, status: 'forgotten',
     });
   });
 
