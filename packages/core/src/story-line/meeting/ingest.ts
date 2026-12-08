@@ -4,7 +4,7 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import type { MeetingMemoryEventType, MemoryEvidence } from '@wbfm/shared/types';
-import { createMeetingStoryProjection } from './meeting-story-projection';
+import { createMeetingStoryProjection } from './projection';
 
 export interface ConfirmedMeetingSource {
   memoryId: string;

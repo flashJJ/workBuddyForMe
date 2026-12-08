@@ -6,14 +6,14 @@ import {
   createStoryEventRepo,
   type DatabaseInstance,
 } from '@wbfm/database';
-import { createWebCipher } from '../secrets/cipher';
-import { createMemoryService } from '../memory/memory-service';
-import { resolveEmbeddingTarget } from '../ingestion/embedding-target';
-import { createMeetingStoryProjection } from './meeting-story-projection';
-import { createStoryLineQuery } from './story-line-query';
-import { recordConfirmedMeetingSource } from './meeting-story-ingest';
+import { createWebCipher } from '../../secrets/cipher';
+import { createMemoryService } from '../../memory/memory-service';
+import { resolveEmbeddingTarget } from '../../ingestion/embedding-target';
+import { createMeetingStoryProjection } from './projection';
+import { createStoryLineQuery } from '../story-line-query';
+import { recordConfirmedMeetingSource } from './ingest';
 
-vi.mock('../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
+vi.mock('../../ingestion/embedding-target', () => ({ resolveEmbeddingTarget: vi.fn() }));
 
 const NOW = '2026-12-08T00:00:00.000Z';
 

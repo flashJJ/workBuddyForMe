@@ -19,6 +19,7 @@ import { zhKnowledgeRelationSettings } from './messages/knowledge-relation-setti
 import { zhKnowledgeCompare } from './messages/knowledge-compare';
 import { zhDocumentViewer } from './messages/document-viewer';
 import { zhMemory } from './messages/memory';
+import { zhStoryLine } from './messages/story-line';
 import { zhTasks } from './messages/tasks';
 import { zhFlows } from './messages/flows';
 import { zhFlowRuns } from './messages/flow-runs';
@@ -99,6 +100,7 @@ export const zhCN = {
   knowledgeCompare: zhKnowledgeCompare,
   documentViewer: zhDocumentViewer,
   memory: zhMemory,
+  storyLine: zhStoryLine,
   tasks: zhTasks,
   flows: zhFlows,
   flowRuns: zhFlowRuns,

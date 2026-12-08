@@ -4,7 +4,7 @@ import { ApiError } from '@wbfm/shared/errors';
 import { createWebCipher } from '../secrets/cipher';
 import { createMemoryService } from '../memory/memory-service';
 import { resolveEmbeddingTarget } from '../ingestion/embedding-target';
-import { createMeetingStoryProjection } from './meeting-story-projection';
+import { createMeetingStoryProjection } from './meeting/projection';
 import { createStoryGovernanceService } from './story-governance-service';
 import { recordPerformanceStory } from './performance-story-ingest';
 
