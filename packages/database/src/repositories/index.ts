@@ -6,6 +6,7 @@ export * from './capability';
 export * from './mcp';
 export * from './work';
 export * from './meeting';
+export * from './story-line';
 export * from './workflow';
 export * from './compensation';
 export * from './workspace';
