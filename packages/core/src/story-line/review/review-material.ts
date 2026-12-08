@@ -41,7 +41,6 @@ export function collectReviewMaterial(
   const sources = new Map<string, StoryReviewSource>();
   let cursor: string | null | undefined;
   let hasMore = false;
-  let totalSeen = 0;
   let omittedEvents = 0;
   let fieldTruncated = false;
   let usedChars = 0;
@@ -60,7 +59,6 @@ export function collectReviewMaterial(
         ? { meetingMemberIds: options.meetingMemberIds } : {}),
     });
     for (const event of result.items) {
-      totalSeen++;
       if (events.length >= REVIEW_MAX_EVENTS) { omittedEvents++; continue; }
       const title = clip(event.title, REVIEW_MAX_FIELD_CHARS);
       const theme = clip(event.theme, REVIEW_MAX_FIELD_CHARS);
@@ -94,7 +92,7 @@ export function collectReviewMaterial(
     if (!hasMore) break;
     cursor = result.nextCursor;
   }
-  if (hasMore) omittedEvents += Math.max(0, totalSeen - events.length);
+  // omittedEvents 只统计已扫描且未纳入的唯一事件；未读页由 hasMore/truncated 表示。
   return {
     week, events, sources: [...sources.values()],
     truncated: omittedEvents > 0 || hasMore || fieldTruncated, omittedEvents,

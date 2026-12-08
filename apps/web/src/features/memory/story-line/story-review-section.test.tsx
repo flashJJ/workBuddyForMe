@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { transferableAbortController } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { StoryReview } from '@wbfm/shared/types';
 import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';

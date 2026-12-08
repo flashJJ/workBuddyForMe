@@ -100,18 +100,21 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
   }
 
   function replaceSources(id: string, rows: StoryReviewSource[], createdAt: string): void {
-    db.prepare(`DELETE FROM story_review_sources WHERE review_id=?`).run(id);
-    const insert = db.prepare(`INSERT OR IGNORE INTO story_review_sources(
-      review_id,event_id,memory_id,source_key,meeting_id,created_at) VALUES(?,?,?,?,?,?)`);
-    for (const source of rows) {
-      insert.run(id, source.eventId, source.memoryId, source.sourceKey, source.meetingId, createdAt);
-    }
-    const current = get(id);
-    if (current) {
-      db.prepare(`UPDATE story_reviews SET generation_json=? WHERE id=?`).run(
-        JSON.stringify({ ...current.generation, ...reviewSourceIntegrity(rows) }), id,
-      );
-    }
+    const replace = db.transaction(() => {
+      db.prepare(`DELETE FROM story_review_sources WHERE review_id=?`).run(id);
+      const insert = db.prepare(`INSERT OR IGNORE INTO story_review_sources(
+        review_id,event_id,memory_id,source_key,meeting_id,created_at) VALUES(?,?,?,?,?,?)`);
+      for (const source of rows) {
+        insert.run(id, source.eventId, source.memoryId, source.sourceKey, source.meetingId, createdAt);
+      }
+      const current = get(id);
+      if (current) {
+        db.prepare(`UPDATE story_reviews SET generation_json=? WHERE id=?`).run(
+          JSON.stringify({ ...current.generation, ...reviewSourceIntegrity(rows) }), id,
+        );
+      }
+    });
+    replace();
   }
 
   function patch(id: string, input: StoryReviewPatch): StoryReview | false | null {
@@ -229,6 +232,30 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
     return rows.map((row) => ({ id: row.id, weekKey: row.week_key }));
   }
 
+  /**
+   * 来源已判定无效时的紧急清除：不比较易过期的 version，只限定仍可含正文的状态。
+   * expectedDigest 防止把旧检查结论误用于已换成新来源集合的生成任务。
+   */
+  function invalidateActive(
+    id: string,
+    input: { reason: string; updatedAt: string; expectedDigest: string | null },
+  ): StoryReview | false | null {
+    const result = db.prepare(`UPDATE story_reviews SET status='invalidated',title='',content='',
+      invalid_reason=@reason,updated_at=@updatedAt,version=version+1
+      WHERE id=@id AND status IN ('draft','confirmed','generating')
+        AND (CASE WHEN json_valid(generation_json)
+          THEN json_extract(generation_json, '$.sourceDigest') ELSE NULL END) IS @expectedDigest`).run({
+      id, reason: input.reason, updatedAt: input.updatedAt,
+      expectedDigest: input.expectedDigest,
+    });
+    if (result.changes === 0) {
+      const current = get(id);
+      if (current && ['invalidated', 'discarded', 'failed'].includes(current.status)) return current;
+      return current ? false : null;
+    }
+    return get(id);
+  }
+
   function withSourceEvent(eventId: string): StoryReview[] {
     const rows = db.prepare(`SELECT r.* FROM story_reviews r
       JOIN story_review_sources s ON s.review_id=r.id
@@ -244,7 +271,7 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
   }
 
   return { get, insert, patch, list, activeForWeek, latestFailedForWeek,
-    replaceSources, invalidateForEvents, withSourceEvent, withSourceMemory };
+    replaceSources, invalidateForEvents, invalidateActive, withSourceEvent, withSourceMemory };
 }
 
 export type StoryReviewRepo = ReturnType<typeof createStoryReviewRepo>;

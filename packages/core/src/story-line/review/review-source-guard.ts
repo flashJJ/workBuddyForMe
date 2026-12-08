@@ -5,6 +5,7 @@ import {
   matchesReviewSourceIntegrity,
   type DatabaseInstance,
 } from '@wbfm/database';
+import { ApiError } from '@wbfm/shared/errors';
 import type { StoryEvent, StoryReview } from '@wbfm/shared/types';
 import { createStoryLineQuery } from '../story-line-query';
 
@@ -71,20 +72,27 @@ function diagnoseInvisibleEvent(db: DatabaseInstance, event: StoryEvent, now: Da
   return 'source-scope-denied';
 }
 
-/** 读取/确认前调用；version 条件保证不会覆盖并发中的新状态。 */
+export class ReviewSourceRaceError extends ApiError {
+  constructor(message = '故事回顾来源正在变化，请稍后重试') {
+    super('CONFLICT', message);
+  }
+}
+
+const REFRESH_ATTEMPTS = 3;
+
+/** 读取/确认前调用；失效清除不依赖旧 version，也不误用旧来源结论覆盖新生成。 */
 export function invalidateReview(
   db: DatabaseInstance,
   review: StoryReview,
   reason: string,
   updatedAt: string,
 ): StoryReview {
-  if (review.status === 'invalidated') return review;
-  const next = createStoryReviewRepo(db).patch(review.id, {
-    status: 'invalidated', title: '', content: '', invalidReason: reason,
-    updatedAt, expectedVersion: review.version,
+  const repo = createStoryReviewRepo(db);
+  const next = repo.invalidateActive(review.id, {
+    reason, updatedAt, expectedDigest: review.generation.sourceDigest ?? null,
   });
-  if (next) return next;
-  return createStoryReviewRepo(db).get(review.id) ?? review;
+  if (next && next.status === 'invalidated') return next;
+  throw new ReviewSourceRaceError('故事回顾来源集合已变化，请刷新后重试');
 }
 
 export function refreshReviewSources(
@@ -92,15 +100,34 @@ export function refreshReviewSources(
   review: StoryReview,
   options: { meetingMemberIds?: string[]; now?: Date; updatedAt?: string } = {},
 ): StoryReview {
-  if (!['draft', 'confirmed', 'generating'].includes(review.status)) return review;
   const repo = createStoryReviewRepo(db);
-  const current = repo.get(review.id);
-  if (current && !['draft', 'confirmed', 'generating'].includes(current.status)) return current;
-  // 用数据库最新来源检查删除/篡改；有效时仍返回原对象，让后续 expectedVersion 挡住并发修改。
-  const inspected = current ?? review;
-  const verdict = inspectReviewSources(db, inspected, options);
-  if (verdict.valid) return review;
-  return invalidateReview(
-    db, review, verdict.reason, options.updatedAt ?? new Date().toISOString(),
-  );
+  let current = repo.get(review.id) ?? review;
+  for (let attempt = 0; attempt < REFRESH_ATTEMPTS; attempt++) {
+    if (!['draft', 'confirmed', 'generating'].includes(current.status)) return current;
+    const verdict = inspectReviewSources(db, current, options);
+    if (verdict.valid) {
+      const latest = repo.get(current.id);
+      if (!latest) throw new ReviewSourceRaceError('故事回顾不存在，请刷新后重试');
+      if (latest.version !== current.version
+        || latest.generation.sourceDigest !== current.generation.sourceDigest) {
+        current = latest;
+        continue;
+      }
+      return latest;
+    }
+    const invalidated = repo.invalidateActive(current.id, {
+      reason: verdict.reason,
+      updatedAt: options.updatedAt ?? new Date().toISOString(),
+      expectedDigest: current.generation.sourceDigest ?? null,
+    });
+    if (invalidated && invalidated.status === 'invalidated') return invalidated;
+    if (invalidated === false) {
+      const latest = repo.get(current.id);
+      if (!latest) throw new ReviewSourceRaceError('故事回顾不存在，请刷新后重试');
+      current = latest;
+      continue;
+    }
+    throw new ReviewSourceRaceError('故事回顾状态已变化，请刷新后重试');
+  }
+  throw new ReviewSourceRaceError('故事回顾来源正在变化，请稍后重试');
 }

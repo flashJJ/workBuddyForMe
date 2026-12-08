@@ -90,6 +90,27 @@ describe('周回顾素材', () => {
     expect(JSON.stringify(material.events)).not.toContain('故事'.repeat(1201));
   });
 
+  it.each([
+    [81, 1, false],
+    [201, 120, true],
+    [205, 120, true],
+  ])('%i 个事件的 omittedEvents 不重复计数，未读页只由截断标志表示',
+    (count, omitted, hasMore) => {
+      const events = createStoryEventRepo(db);
+      for (let index = 0; index < count; index++) {
+        const id = `p${index}`;
+        events.insert({ id, sourceType: 'performance', sourceKey: `performance:${id}`,
+          sourceEventId: id, eventType: 'scene', title: id, occurredAt: at('09'),
+          createdAt: at('09'), updatedAt: at('09') });
+      }
+      const material = collectReviewMaterial(db, { assistantId: 'a', weekKey: week });
+      expect(material.events).toHaveLength(80);
+      expect(material.sources).toHaveLength(80);
+      expect(material.omittedEvents).toBe(omitted);
+      expect(material.truncated).toBe(true);
+      if (hasMore) expect(count - 80 - omitted).toBeGreaterThan(0);
+    });
+
   it('超过事件预算时显式截断并保留来源身份', () => {
     const events = createStoryEventRepo(db);
     for (let index = 0; index < REVIEW_MAX_EVENTS + 2; index++) {

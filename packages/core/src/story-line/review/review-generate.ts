@@ -132,20 +132,23 @@ export function createReviewGenerator(deps: ReviewGenerateDeps) {
       if (!reclaimed) throw ApiError.conflict('故事回顾状态已变化，请刷新后重试');
       existing = null;
     }
-    if (existing?.status === 'confirmed') throw ApiError.conflict('本周已确认故事回顾；如需重写请先丢弃当前版本');
-    if (existing?.status === 'draft') {
-      if (options.expectedVersion !== undefined && options.expectedVersion !== existing.version) {
-        throw ApiError.conflict('故事回顾已被其他操作更新，请刷新后重试');
-      }
-      const valid = refreshReviewSources(deps.db, existing, {
+    if (existing?.status === 'confirmed' || existing?.status === 'draft') {
+      const current = refreshReviewSources(deps.db, existing, {
         ...(options.meetingMemberIds !== undefined
           ? { meetingMemberIds: options.meetingMemberIds } : {}),
         updatedAt: now(),
       });
-      if (valid.status === 'invalidated') {
-        throw ApiError.conflict(`草案来源已失效：${valid.invalidReason ?? 'source-invalid'}`);
+      if (current.status === 'invalidated') {
+        throw ApiError.conflict(`回顾来源已失效：${current.invalidReason ?? 'source-invalid'}`);
       }
-      return valid;
+      if (options.expectedVersion !== undefined && options.expectedVersion !== current.version) {
+        throw ApiError.conflict('故事回顾已被其他操作更新，请刷新后重试');
+      }
+      if (current.status === 'confirmed') {
+        throw ApiError.conflict('本周已确认故事回顾；如需重写请先丢弃当前版本');
+      }
+      if (current.status === 'draft') return current;
+      existing = current;
     }
 
     const material = collectReviewMaterial(deps.db, options);
