@@ -32,4 +32,8 @@ export const AUDIT_KIND_KEYS: Record<AuditEventKind, MessageKey> = {
   sandbox_degraded: 'audit.kinds.sandbox_degraded',
   sandbox_denied: 'audit.kinds.sandbox_denied',
   sandbox_task_finished: 'audit.kinds.sandbox_task_finished',
+  story_thread_created: 'audit.kinds.story_thread_created',
+  story_thread_updated: 'audit.kinds.story_thread_updated',
+  story_event_linked: 'audit.kinds.story_event_linked',
+  story_event_forgotten: 'audit.kinds.story_event_forgotten',
 };

@@ -18,6 +18,7 @@ export function migrateV069(db: Database): void {
       source_scene_ids_json TEXT NOT NULL DEFAULT '[]',
       legacy_last_at REAL,
       migrated_from TEXT,
+      version INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -44,6 +45,7 @@ export function migrateV069(db: Database): void {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'active',
+      version INTEGER NOT NULL DEFAULT 1,
       UNIQUE(source_type, source_key)
     );
     CREATE INDEX IF NOT EXISTS idx_story_events_time

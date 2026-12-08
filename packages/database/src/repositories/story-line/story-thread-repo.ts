@@ -50,25 +50,39 @@ export function createStoryThreadRepo(db: DatabaseInstance) {
   function update(id: string, patch: {
     title?: string; theme?: string; tags?: string[]; status?: 'open' | 'closed';
     cliffhanger?: string | null; lastEventAt?: string | null; updatedAt: string;
+    expectedVersion?: number;
   }) {
     const current = get(id);
     if (!current) return null;
-    db.prepare(
+    if (patch.expectedVersion !== undefined && patch.expectedVersion !== current.version) return false;
+    const next = {
+      title: patch.title ?? current.title,
+      theme: patch.theme ?? current.theme,
+      tags: patch.tags ?? current.tags,
+      status: patch.status ?? current.status,
+      cliffhanger: patch.cliffhanger === undefined ? current.cliffhanger : patch.cliffhanger,
+      lastEventAt: patch.lastEventAt === undefined ? current.lastEventAt : patch.lastEventAt,
+    };
+    const unchanged = next.title === current.title && next.theme === current.theme
+      && JSON.stringify(next.tags) === JSON.stringify(current.tags)
+      && next.status === current.status && next.cliffhanger === current.cliffhanger
+      && next.lastEventAt === current.lastEventAt;
+    if (unchanged) return current;
+    const result = db.prepare(
       `UPDATE story_threads SET title=?,theme=?,tags_json=?,status=?,cliffhanger=?,
-         last_event_at=?,updated_at=? WHERE id=?`,
+         last_event_at=?,updated_at=?,version=version+1
+       WHERE id=? AND version=?`,
     ).run(
-      patch.title ?? current.title, patch.theme ?? current.theme,
-      JSON.stringify(patch.tags ?? current.tags), patch.status ?? current.status,
-      patch.cliffhanger === undefined ? current.cliffhanger : patch.cliffhanger,
-      patch.lastEventAt === undefined ? current.lastEventAt : patch.lastEventAt,
-      patch.updatedAt, id,
+      next.title, next.theme, JSON.stringify(next.tags), next.status,
+      next.cliffhanger, next.lastEventAt,
+      patch.updatedAt, id, current.version,
     );
-    return get(id);
+    return result.changes > 0 ? get(id) : false;
   }
 
   function touchFromEvent(threadId: string, occurredAt: string, updatedAt: string): void {
     db.prepare(
-      `UPDATE story_threads SET last_event_at=?, updated_at=?
+      `UPDATE story_threads SET last_event_at=?, updated_at=?, version=version+1
        WHERE id=? AND (last_event_at IS NULL OR last_event_at < ?)`,
     ).run(occurredAt, updatedAt, threadId, occurredAt);
   }

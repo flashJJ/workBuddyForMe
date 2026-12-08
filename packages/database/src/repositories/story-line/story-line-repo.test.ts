@@ -53,7 +53,9 @@ describe('story-line repositories', () => {
     events.setThread(inserted.id, 't1', NOW);
     threads.touchFromEvent('t1', NOW, NOW);
     expect(threads.get('t1')?.lastEventAt).toBe(NOW);
-    expect(threads.update('t1', { status: 'closed', updatedAt: NOW })?.status).toBe('closed');
+    const closed = threads.update('t1', { status: 'closed', updatedAt: NOW });
+    expect(closed).not.toBe(false);
+    expect(closed && 'status' in closed ? closed.status : null).toBe('closed');
     expect(events.forget(inserted.id, NOW)).toBe(true);
     expect(events.forget(inserted.id, NOW)).toBe(false);
     expect(events.getById(inserted.id)?.status).toBe('forgotten');

@@ -9,3 +9,5 @@ export { createMeetingStoryProjection } from './meeting-story-projection';
 export { recordConfirmedMeetingSource } from './meeting-story-ingest';
 export { createStoryLineQuery, type StoryViewer } from './story-line-query';
 export { recordPerformanceStory, type PerformanceStoryInput } from './performance-story-ingest';
+export { createStoryThreadService } from './story-thread-service';
+export { createStoryGovernanceService } from './story-governance-service';

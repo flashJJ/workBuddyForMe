@@ -34,7 +34,7 @@ import { createSandboxRuntime } from './sandbox';
 import { createMilestoneService } from '@wbfm/core/emotion';
 import { createAgentRunService, createSubagentProviderRegistry } from '@wbfm/core/agents';
 import { createMeetingClosureService } from '@wbfm/core/meeting';
-import { reconcileStoryLineOnStartup } from './story-line-wiring';
+import { createStoryLineServices, reconcileStoryLineOnStartup } from './story-line-wiring';
 import { createMeetingServices } from './meeting/meeting-memory-wiring';
 import { createAgentClientsProvider, createAgentPlanContextResolver, createAgentTaskContextResolver } from './agent-clients-provider';
 import { createEndpointService, createRateLimiter } from '@wbfm/core/serving';
@@ -214,8 +214,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   });
   flowRuntime = runtimeWiring;
   return {
-    endpoints, rateLimiter,
-    db,
+    endpoints, rateLimiter, db,
     cipher,
     mcp,
     mcpOAuth,
@@ -263,7 +262,8 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     knowledgeCompile: createCompileRunnerService(deps),
     documents: createDocumentService(deps), contentPacks: createContentPackService(deps),
     attachments,
-    memories, memoryWorkspace: createMemoryWorkspaceService(deps),
+    memories, storyLine: createStoryLineServices(db, memories, audit),
+    memoryWorkspace: createMemoryWorkspaceService(deps),
     schedules,
     eventUsage: createEventUsageService(deps),
     eventTriggers: createEventTriggersService(deps),

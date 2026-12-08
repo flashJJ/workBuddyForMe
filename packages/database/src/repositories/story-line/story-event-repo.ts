@@ -95,13 +95,15 @@ export function createStoryEventRepo(db: DatabaseInstance) {
   }
 
   function setThread(eventId: string, threadId: string | null, updatedAt: string): boolean {
-    return db.prepare(`UPDATE story_events SET thread_id=?, updated_at=? WHERE id=?`)
-      .run(threadId, updatedAt, eventId).changes > 0;
+    return db.prepare(
+      `UPDATE story_events SET thread_id=?, updated_at=?, version=version+1
+       WHERE id=? AND status='active' AND thread_id IS NOT ?`,
+    ).run(threadId, updatedAt, eventId, threadId).changes > 0;
   }
 
   function forget(eventId: string, updatedAt: string): boolean {
     return db.prepare(
-      `UPDATE story_events SET status='forgotten', thread_id=NULL, updated_at=?
+      `UPDATE story_events SET status='forgotten', thread_id=NULL, updated_at=?, version=version+1
        WHERE id=? AND status='active'`,
     ).run(updatedAt, eventId).changes > 0;
   }

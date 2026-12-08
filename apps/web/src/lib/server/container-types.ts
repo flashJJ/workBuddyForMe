@@ -55,6 +55,7 @@ import type {
 import type { createCapabilityService } from '@wbfm/core/capabilities';
 import type { createSubagentProviderRegistry, createSubagentRunService } from '@wbfm/core/agents';
 import type { createAuditService } from '@wbfm/core/governance';
+import type { createStoryLineServices } from './story-line-wiring';
 
 /**
  * v2.7：服务容器契约外迁（拆分守行数门禁）。
@@ -84,6 +85,7 @@ export interface ServiceContainer {
   contentPacks: ReturnType<typeof createContentPackService>;
   attachments: ReturnType<typeof createAttachmentService>;
   memories: ReturnType<typeof createMemoryService>;
+  storyLine: ReturnType<typeof createStoryLineServices>;
   /** v5.3：虚拟记忆工作区 */
   memoryWorkspace: ReturnType<typeof createMemoryWorkspaceService>;
   schedules: ReturnType<typeof createSchedulesService>;

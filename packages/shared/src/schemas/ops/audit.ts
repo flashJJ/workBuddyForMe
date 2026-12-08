@@ -38,6 +38,10 @@ export const AUDIT_EVENT_KINDS = [
   'sandbox_degraded',
   'sandbox_denied',
   'sandbox_task_finished',
+  'story_thread_created',
+  'story_thread_updated',
+  'story_event_linked',
+  'story_event_forgotten',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

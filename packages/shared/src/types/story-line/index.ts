@@ -1,5 +1,5 @@
 import type { MemoryEvidence, MemoryStatus } from '../memory';
-import type { MeetingMemoryEventType } from '../meeting-memory';
+import type { MeetingMemoryEventType, MeetingMemorySourceView } from '../meeting-memory';
 
 export type {
   LegacyStoryState,
@@ -38,6 +38,7 @@ export interface StoryEvent {
   createdAt: string;
   updatedAt: string;
   status: StoryEventStatus;
+  version: number;
 }
 
 export interface StoryThread {
@@ -52,6 +53,7 @@ export interface StoryThread {
   sourceSceneIds: string[];
   /** 旧 KV 的毫秒时间原值，供无损核对；新建线索为 null。 */
   legacyLastAt: number | null;
+  version: number;
   createdAt: string;
   updatedAt: string;
   migratedFrom: string | null;
@@ -63,6 +65,7 @@ export interface StoryEventView extends StoryEvent {
   memoryStatus: MemoryStatus | 'missing' | null;
   recipients: string[];
   sourceAvailable: boolean;
+  sources?: MeetingMemorySourceView[];
 }
 
 export interface StoryEventPage {
