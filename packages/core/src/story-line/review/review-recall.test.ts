@@ -94,6 +94,17 @@ describe('story_recall 数据面', () => {
     expect(Buffer.byteLength(toolResult.output ?? '', 'utf8')).toBeLessThanOrEqual(MAX_OUTPUT_BYTES);
   });
 
+  it('回顾或事件存在下一页时报告截断，两者同时超限也不例外', () => {
+    event('e1');
+    for (let index = 0; index < 7; index++) {
+      review(`r${index}`, 'a', 'confirmed', `正文 ${index}`, 'e1', `2026-11-${String(index + 2).padStart(2, '0')}`);
+    }
+    const result = recallStory(db, { assistantId: 'a' }, { limit: 6 });
+    expect(result.reviews).toHaveLength(6);
+    expect(result.truncated).toBe(true);
+    expect(renderStoryRecall(result)).toContain('结果已截断');
+  });
+
   it('工具拒绝伪造 assistantId，可信上下文缺失/异常时降级且不抛给聊天', async () => {
     const parsed = storyRecallInputSchema.safeParse({ assistantId: 'b' });
     expect(parsed.success).toBe(false);

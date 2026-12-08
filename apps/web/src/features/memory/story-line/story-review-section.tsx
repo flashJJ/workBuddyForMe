@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import type { StoryReview } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/common/state';
 import { useToast } from '@/components/common/toast';

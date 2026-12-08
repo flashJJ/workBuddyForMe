@@ -41,19 +41,20 @@ export function recallStory(
   });
 
   const repo = createStoryReviewRepo(db);
-  const reviews = repo.list({
+  const reviewPage = repo.list({
     assistantId: options.assistantId, status: 'confirmed',
     ...(input.weekKey ? { weekKey: input.weekKey } : {}),
     ...(input.query ? { keyword: input.query } : {}),
     ...(input.threadId ? { eventIds: eventPage.items.map((event) => event.id) } : {}),
     limit: input.limit,
-  }).items.map((review) => refreshReviewSources(db, review, {
+  });
+  const reviews = reviewPage.items.map((review) => refreshReviewSources(db, review, {
     ...(options.meetingMemberIds !== undefined
       ? { meetingMemberIds: options.meetingMemberIds } : {}),
     ...(options.now ? { now: options.now() } : {}),
   })).filter((review) => review.status === 'confirmed');
 
-  let truncated = Boolean(eventPage.nextCursor);
+  let truncated = Boolean(eventPage.nextCursor || reviewPage.nextCursor);
   const clip = (value: string | null, max: number): string | null => {
     if (value === null) return null;
     if (value.length <= max) return value;

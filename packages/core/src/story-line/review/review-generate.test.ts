@@ -149,6 +149,30 @@ describe('周回顾生成', () => {
     });
   });
 
+  it('confirmed 重复生成前先刷新来源，来源失效会清空正文', async () => {
+    const service = generator(async () => JSON.stringify({ title: '一周', content: '正文',
+      eventIds: ['e1'] }));
+    const draft = await service.generate({ assistantId: 'a', weekKey });
+    db.prepare(`UPDATE story_reviews SET status='confirmed',confirmed_at=? WHERE id=?`)
+      .run(at, draft.id);
+    db.prepare(`DELETE FROM story_review_sources WHERE review_id='r1'`).run();
+    await expect(service.generate({ assistantId: 'a', weekKey }))
+      .rejects.toThrow(/来源已失效/);
+    expect(db.prepare(`SELECT status,title,content FROM story_reviews WHERE id='r1'`).get())
+      .toMatchObject({ status: 'invalidated', title: '', content: '' });
+  });
+
+  it('draft 陈旧版本返回 409 前也先处理来源失效', async () => {
+    const service = generator(async () => JSON.stringify({ title: '一周', content: '正文',
+      eventIds: ['e1'] }));
+    await service.generate({ assistantId: 'a', weekKey });
+    db.prepare(`DELETE FROM story_review_sources WHERE review_id='r1'`).run();
+    await expect(service.generate({ assistantId: 'a', weekKey, expectedVersion: 999 }))
+      .rejects.toThrow(/来源已失效/);
+    expect(db.prepare(`SELECT status,title,content,version FROM story_reviews WHERE id='r1'`).get())
+      .toMatchObject({ status: 'invalidated', title: '', content: '' });
+  });
+
   it('已有 confirmed 时拒绝再次生成，不产生第二个有效版本', async () => {
     const service = generator(async () => JSON.stringify({ title: '一周', content: '正文',
       eventIds: ['e1'] }));
