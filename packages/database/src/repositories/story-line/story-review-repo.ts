@@ -1,0 +1,171 @@
+import type { DatabaseInstance } from '../../client';
+import type {
+  StoryReview,
+  StoryReviewSource,
+  StoryReviewStatus,
+} from '@wbfm/shared/types';
+
+interface ReviewRow {
+  id: string;
+  assistant_id: string;
+  week_key: string;
+  week_start: string;
+  week_end: string;
+  status: StoryReviewStatus;
+  title: string;
+  content: string;
+  version: number;
+  generation_json: string;
+  invalid_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  confirmed_at: string | null;
+  discarded_at: string | null;
+}
+
+export interface StoryReviewInsert {
+  id: string;
+  assistantId: string;
+  weekKey: string;
+  weekStart: string;
+  weekEnd: string;
+  status: StoryReviewStatus;
+  title?: string;
+  content?: string;
+  generation?: StoryReview['generation'];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoryReviewPatch {
+  status?: StoryReviewStatus;
+  title?: string;
+  content?: string;
+  invalidReason?: string | null;
+  generation?: StoryReview['generation'];
+  confirmedAt?: string | null;
+  discardedAt?: string | null;
+  updatedAt: string;
+  expectedVersion?: number;
+}
+
+function parseGeneration(raw: string): StoryReview['generation'] {
+  try { return JSON.parse(raw) as StoryReview['generation']; } catch { return {}; }
+}
+
+export function createStoryReviewRepo(db: DatabaseInstance) {
+  const getStmt = db.prepare(`SELECT * FROM story_reviews WHERE id=?`);
+  const sourceStmt = db.prepare(
+    `SELECT event_id,memory_id,source_key,meeting_id FROM story_review_sources WHERE review_id=? ORDER BY event_id`,
+  );
+
+  function sources(reviewId: string): StoryReviewSource[] {
+    return (sourceStmt.all(reviewId) as Array<{
+      event_id: string; memory_id: string | null; source_key: string; meeting_id: string | null;
+    }>).map((row) => ({
+      eventId: row.event_id, memoryId: row.memory_id,
+      sourceKey: row.source_key, meetingId: row.meeting_id,
+    }));
+  }
+
+  function map(row: ReviewRow): StoryReview {
+    return {
+      id: row.id, assistantId: row.assistant_id, weekKey: row.week_key,
+      weekStart: row.week_start, weekEnd: row.week_end, status: row.status,
+      title: row.title, content: row.content, version: row.version,
+      generation: parseGeneration(row.generation_json), invalidReason: row.invalid_reason,
+      sources: sources(row.id), createdAt: row.created_at, updatedAt: row.updated_at,
+      confirmedAt: row.confirmed_at, discardedAt: row.discarded_at,
+    };
+  }
+
+  function get(id: string): StoryReview | null {
+    const row = getStmt.get(id) as ReviewRow | undefined;
+    return row ? map(row) : null;
+  }
+
+  function insert(input: StoryReviewInsert, sourceRows: StoryReviewSource[] = []): StoryReview {
+    db.prepare(`INSERT INTO story_reviews(
+      id,assistant_id,week_key,week_start,week_end,status,title,content,version,
+      generation_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)`).run(
+      input.id, input.assistantId, input.weekKey, input.weekStart, input.weekEnd,
+      input.status, input.title ?? '', input.content ?? '',
+      JSON.stringify(input.generation ?? {}), input.createdAt, input.updatedAt,
+    );
+    replaceSources(input.id, sourceRows, input.createdAt);
+    return get(input.id)!;
+  }
+
+  function replaceSources(id: string, rows: StoryReviewSource[], createdAt: string): void {
+    db.prepare(`DELETE FROM story_review_sources WHERE review_id=?`).run(id);
+    const insert = db.prepare(`INSERT OR IGNORE INTO story_review_sources(
+      review_id,event_id,memory_id,source_key,meeting_id,created_at) VALUES(?,?,?,?,?,?)`);
+    for (const source of rows) {
+      insert.run(id, source.eventId, source.memoryId, source.sourceKey, source.meetingId, createdAt);
+    }
+  }
+
+  function patch(id: string, input: StoryReviewPatch): StoryReview | false | null {
+    const current = get(id);
+    if (!current) return null;
+    if (input.expectedVersion !== undefined && input.expectedVersion !== current.version) return false;
+    const next = {
+      status: input.status ?? current.status,
+      title: input.title ?? current.title,
+      content: input.content ?? current.content,
+      invalidReason: input.invalidReason === undefined ? current.invalidReason : input.invalidReason,
+      generation: input.generation ?? current.generation,
+      confirmedAt: input.confirmedAt === undefined ? current.confirmedAt : input.confirmedAt,
+      discardedAt: input.discardedAt === undefined ? current.discardedAt : input.discardedAt,
+    };
+    const result = db.prepare(`UPDATE story_reviews SET status=?,title=?,content=?,
+      invalid_reason=?,generation_json=?,confirmed_at=?,discarded_at=?,updated_at=?,version=version+1
+      WHERE id=? AND version=?`).run(
+      next.status, next.title, next.content, next.invalidReason, JSON.stringify(next.generation),
+      next.confirmedAt, next.discardedAt, input.updatedAt, id, current.version,
+    );
+    return result.changes > 0 ? get(id) : false;
+  }
+
+  function list(input: { assistantId: string; weekKey?: string; status?: StoryReviewStatus;
+    limit?: number; beforeUpdatedAt?: string }): StoryReview[] {
+    const clauses = ['assistant_id=@assistantId'];
+    const params: Record<string, unknown> = { assistantId: input.assistantId,
+      limit: Math.min(50, Math.max(1, input.limit ?? 20)) };
+    if (input.weekKey) { clauses.push('week_key=@weekKey'); params.weekKey = input.weekKey; }
+    if (input.status) { clauses.push('status=@status'); params.status = input.status; }
+    if (input.beforeUpdatedAt) {
+      clauses.push('updated_at < @beforeUpdatedAt');
+      params.beforeUpdatedAt = input.beforeUpdatedAt;
+    }
+    const rows = db.prepare(`SELECT * FROM story_reviews WHERE ${clauses.join(' AND ')}
+      ORDER BY updated_at DESC, id DESC LIMIT @limit`).all(params) as ReviewRow[];
+    return rows.map(map);
+  }
+
+  function activeForWeek(assistantId: string, weekKey: string): StoryReview | null {
+    const row = db.prepare(`SELECT * FROM story_reviews WHERE assistant_id=? AND week_key=?
+      AND status IN ('generating','draft','confirmed')
+      ORDER BY CASE status WHEN 'confirmed' THEN 0 ELSE 1 END, updated_at DESC LIMIT 1`)
+      .get(assistantId, weekKey) as ReviewRow | undefined;
+    return row ? map(row) : null;
+  }
+
+  function withSourceEvent(eventId: string): StoryReview[] {
+    const rows = db.prepare(`SELECT r.* FROM story_reviews r
+      JOIN story_review_sources s ON s.review_id=r.id
+      WHERE s.event_id=? AND r.status IN ('draft','confirmed','generating')`).all(eventId) as ReviewRow[];
+    return rows.map(map);
+  }
+
+  function withSourceMemory(memoryId: string): StoryReview[] {
+    const rows = db.prepare(`SELECT r.* FROM story_reviews r
+      JOIN story_review_sources s ON s.review_id=r.id
+      WHERE s.memory_id=? AND r.status IN ('draft','confirmed','generating')`).all(memoryId) as ReviewRow[];
+    return rows.map(map);
+  }
+
+  return { get, insert, patch, list, activeForWeek, replaceSources, withSourceEvent, withSourceMemory };
+}
+
+export type StoryReviewRepo = ReturnType<typeof createStoryReviewRepo>;

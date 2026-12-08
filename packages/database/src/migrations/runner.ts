@@ -68,6 +68,7 @@ import { migrateV066 } from './v066-messages-fts-rowid';
 import { migrateV067 } from './v067-conversation-kind';
 import { migrateV068 } from './v068-meeting-memory';
 import { migrateV069 } from './v069-story-line';
+import { migrateV070 } from './v070-story-review';
 
 interface Migration {
   version: number;
@@ -379,6 +380,11 @@ const MIGRATIONS: Migration[] = [
     version: 69,
     description: 'v6.21: 故事事件、线索与迁移状态（纯加法）',
     up: migrateV069,
+  },
+  {
+    version: 70,
+    description: 'v7.0: 周度故事回顾与来源依赖（纯加法）',
+    up: migrateV070,
   },
 ];
 

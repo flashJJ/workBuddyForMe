@@ -1,6 +1,14 @@
 import type { MemoryEvidence, MemoryStatus } from '../memory';
 import type { MeetingMemoryEventType, MeetingMemorySourceView } from '../meeting-memory';
 
+export { STORY_REVIEW_STATUSES } from './review';
+export type {
+  StoryReviewStatus,
+  StoryReviewSource,
+  StoryReview,
+  StoryReviewPage,
+  StoryReviewWeek,
+} from './review';
 export type {
   LegacyStoryState,
   LegacyStoryThread,
