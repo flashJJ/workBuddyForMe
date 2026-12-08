@@ -1,6 +1,6 @@
 import type { DatabaseInstance } from '@wbfm/database';
 import type { StoryEventView, StoryReviewSource } from '@wbfm/shared/types';
-import { createStoryLineQuery } from './story-line-query';
+import { createStoryLineQuery } from '../story-line-query';
 import { resolveReviewWeek } from './review-week';
 
 export const REVIEW_MAX_EVENTS = 80;

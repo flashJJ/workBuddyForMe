@@ -6,7 +6,7 @@ import {
   createStoryReviewRepo,
   type DatabaseInstance,
 } from '@wbfm/database';
-import { createAuditService } from '../governance/audit';
+import { createAuditService } from '../../governance/audit';
 import { createReviewService } from './review-service';
 
 const at = '2026-12-09T12:00:00.000Z';

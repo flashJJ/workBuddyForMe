@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, createStoryEventRepo, type DatabaseInstance } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import { createReviewGenerator } from './review-generate';
-import type { ResolvedChatTarget } from '../chat/context/model-resolver';
+import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
 
 const at = '2026-12-09T12:00:00.000Z';
 const weekKey = '2026-12-07';

@@ -1,5 +1,5 @@
 import { ApiError } from '@wbfm/shared/errors';
-import { makeLocalDate, parseLocalDay } from '../self/temporal/self-date-math';
+import { makeLocalDate, parseLocalDay } from '../../self/temporal/self-date-math';
 import type { StoryReviewWeek } from '@wbfm/shared/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
