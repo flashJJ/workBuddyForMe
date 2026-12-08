@@ -2,8 +2,8 @@
 
 本地优先的**私人 AI 工作台 + 桌面陪伴角色**：用 Next.js 全栈 + Electron，把多模型对话、知识库 RAG、可视化工作流、对外服务、桌面 Agent、多智能体会议与长期陪伴角色装进一台电脑。默认不需要云账号，数据、密钥与向量索引留在本机。
 
-> 当前版本：**v6.19.0**（2026-12-08）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
-> 本版主线：**在舞台直接点名、追问、排队和停止本轮，角色按各自形象与声线串行发言，双端断线校准和请求幂等补齐**。详见 [v6.19.0 发行说明](./docs/roadmap/v6.19.0-release-notes.md)。
+> 当前版本：**v6.21.0**（2026-12-08）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
+> 本版主线：**会议记忆按成员授权读写，会议与演出沉淀为可追溯、可治理、可备份的共同故事线**；包含未单独发版的 v6.20。详见 [v6.21.0 发行说明](./docs/roadmap/v6.21.0-release-notes.md)。
 
 ## v6 会演：角色登台与现场调度
 
@@ -18,6 +18,8 @@
 - **看得清道具**（v6.17）：`camera.target = prop:<id>` 契约闭环，镜头可对准道具的持有 / 落点席位。
 - **动得自然**（v6.18）：表情 / 口型 / 动作平滑过渡，道具随角色尺寸与演员锚点随形；`fit / refit / resize` 不再刷新骨骼 REST，发言者与镜头焦点分离。
 - **同台参与**（v6.19）：舞台可直接点名、追问、排队和停止本轮；角色按各自形象与声线串行发言，双端状态校准与失败续发补齐。
+- **记得同场**（v6.20）：会议分层记忆投影、会后候选确认、接收者授权、来源深链、撤回/删除与备份恢复。
+- **共同故事线底座**（v6.21）：会议与演出统一事件身份，旧剧情状态幂等迁移，年表/线索管理、遗忘联动与备份 12。
 
 ## 功能
 
@@ -208,7 +210,7 @@ v6.16.0 发布验证：`pnpm check`、`pnpm test`、`pnpm sync-version:check` �
 
 > 本仓库对外的公开镜像只包含代码与 `docs/roadmap/` 发行说明；`blog/` 与 `docs/` 的其余内容属于内部资料，不随公开仓库分发。完整的架构、接口、模块与开发文档在私有镜像中维护。
 
-- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v6.19.0](./docs/roadmap/v6.19.0-release-notes.md) ｜ [v6.18.0](./docs/roadmap/v6.18.0-release-notes.md) ｜ [v6.16.0](./docs/roadmap/v6.16.0-release-notes.md)
+- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v6.21.0](./docs/roadmap/v6.21.0-release-notes.md) ｜ [v6.19.0](./docs/roadmap/v6.19.0-release-notes.md) ｜ [v6.18.0](./docs/roadmap/v6.18.0-release-notes.md)
 - 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [下一批版本规划](./docs/roadmap/next-versions-plan.md)
 - 架构总览：见上方「架构」段落；依赖方向由 ESLint `import/no-restricted-paths` 机械强制
 - 开发与测试：命令见上方「测试与质量」，细则文档在私有镜像 `docs/development.md`
