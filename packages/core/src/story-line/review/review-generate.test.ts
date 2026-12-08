@@ -98,6 +98,17 @@ describe('周回顾生成', () => {
       .toMatchObject({ status: 'failed', title: '', content: '' });
   });
 
+  it('重复生成不会返回已失效草案或旧正文', async () => {
+    const service = generator(async () => JSON.stringify({ title: '一周', content: '正文',
+      eventIds: ['e1'] }));
+    const draft = await service.generate({ assistantId: 'a', weekKey });
+    createStoryEventRepo(db).forget('e1', at);
+    await expect(service.generate({ assistantId: 'a', weekKey })).rejects.toThrow(/没有可回顾/);
+    expect(draft.content).toBe('正文');
+    expect(db.prepare(`SELECT status,title,content FROM story_reviews WHERE id='r1'`).get())
+      .toMatchObject({ status: 'invalidated', title: '', content: '' });
+  });
+
   it('已有 confirmed 时拒绝再次生成，不产生第二个有效版本', async () => {
     const service = generator(async () => JSON.stringify({ title: '一周', content: '正文',
       eventIds: ['e1'] }));

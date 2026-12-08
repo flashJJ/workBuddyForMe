@@ -31,8 +31,8 @@ export const storyRecallTool: Tool = {
       return { ok: true, output: result.output, summary: `回忆 ${result.count} 条故事资料` };
     } catch (error) {
       const invalidArgs = error instanceof ToolArgError;
-      const message = error instanceof Error && error.message.length < 160
-        ? error.message : '故事回忆暂时不可用';
+      const message = invalidArgs && error instanceof Error && error.message.length < 160
+        ? error.message : '故事回忆暂时不可用，请稍后重试';
       return { ok: false, output: message,
         summary: invalidArgs ? '故事回忆参数不合法' : '故事回忆降级' };
     }
