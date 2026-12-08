@@ -64,7 +64,8 @@ export function restoreStoryLine(
   }
 
   const memoryExists = db.prepare(`SELECT 1 FROM memories
-    WHERE id=? AND status='active' AND (ttl_at IS NULL OR ttl_at > ?)`);
+    WHERE id=? AND status='active' AND scope <> 'global'
+      AND (ttl_at IS NULL OR ttl_at > ?)`);
   const sourceExists = db.prepare(`SELECT 1 FROM meeting_memory_sources
     WHERE memory_id=? AND meeting_id=? AND source_event_id=?`);
   const insertEvent = db.prepare(`INSERT OR IGNORE INTO story_events(

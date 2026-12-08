@@ -162,6 +162,20 @@ describe('会议故事投影与授权查询', () => {
       && event.status === 'forgotten')).toBe(true);
   });
 
+  it('已有 global 会议来源异常行不能通过助手故事查询返回正文', async () => {
+    db.prepare(`INSERT INTO memories(id,kind,content,importance,status,created_at,updated_at,
+      scope,source,version) VALUES(999,'event','tampered-global-secret',0.8,'active',?,?,'global','meeting',1)`)
+      .run(NOW, NOW);
+    createStoryEventRepo(db).insert({ id: 'global-meeting', sourceType: 'meeting',
+      sourceKey: '999:m1:decision:global', sourceEventId: 'e-global', meetingId: 'm1',
+      memoryId: '999', eventType: 'decision', title: '异常全局', occurredAt: NOW,
+      createdAt: NOW, updatedAt: NOW });
+    const visible = createStoryLineQuery(db).list({ limit: 50 },
+      { viewer: 'assistant', assistantId: 'b' }).items;
+    expect(visible.some((event) => event.id === 'global-meeting')).toBe(false);
+    expect(visible.some((event) => event.memoryContent === 'tampered-global-secret')).toBe(false);
+  });
+
   it('来源与故事投影在同一事务，失败整体回滚；普通私聊不入账', async () => {
     const privateMemory = await memory.rememberOne({ kind: 'fact', content: '普通私聊秘密',
       importance: 0.8, scope: 'assistant', assistantId: 'a', source: 'extract' });

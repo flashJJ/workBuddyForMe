@@ -64,8 +64,7 @@ export function clearMemoriesByStatus(
       edgeRepo.deleteForMemory(String(id));
       deps.db.prepare(`DELETE FROM meeting_memory_grants WHERE memory_id = ?`).run(String(id));
       deps.db.prepare(`DELETE FROM meeting_memory_sources WHERE memory_id = ?`).run(String(id));
-      deps.db.prepare(`UPDATE story_events SET status='forgotten',thread_id=NULL,
-        updated_at=?,version=version+1 WHERE memory_id=? AND status='active'`).run(nowIso(), String(id));
+      createStoryEventRepo(deps.db).forgetForMemory(String(id), nowIso());
       deleteMemoryFts(deps.db, id);
       if (getMemoryVectorDimension(deps.db) !== null) deleteMemoryVector(deps.db, id);
     }

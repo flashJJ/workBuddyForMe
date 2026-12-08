@@ -10,6 +10,7 @@ import { serializeStoryLineTrack } from '../../../export/export-story-line';
 import { restoreStoryLine } from '../../tracks/story-line';
 import { eventsTotal, filterEventsFiles } from '../../../portability/export/incremental-filter';
 import { determineTracks } from '../../restore-track-select';
+import { restoreMemories } from '../../tracks/restore-memories';
 
 const at = '2026-12-08T00:00:00.000Z';
 
@@ -124,6 +125,28 @@ describe('v12 故事线备份轨道', () => {
     expect(createStoryEventRepo(db).getById('perf-memory')).toBeNull();
     expect(createStoryEventRepo(db).getById('meeting-no-memory')).toBeNull();
     expect(createStoryEventRepo(db).getById('expired-meeting')).toBeNull();
+  });
+
+  it('会议来源 global 备份行拒绝恢复，已有篡改 global 记忆也不能恢复故事事件', () => {
+    const memoryRow = (id: string, scope: 'global' | 'meeting') => ({
+      id, kind: 'event', content: `memory-${id}`, importance: 0.8, status: 'active',
+      createdAt: at, updatedAt: at, scope, source: 'meeting',
+    });
+    const restored = restoreMemories(db, [memoryRow('1', 'global'), memoryRow('2', 'meeting')]);
+    expect(restored).toMatchObject({ imported: 1, skipped: 1 });
+    expect(db.prepare(`SELECT COUNT(*) n FROM memories WHERE id=1`).get()).toMatchObject({ n: 0 });
+
+    db.prepare(`INSERT INTO memories(id,kind,content,importance,status,created_at,updated_at,
+      scope,source,version) VALUES(1,'event','tampered-global-secret',0.8,'active',?,?,'global','meeting',1)`)
+      .run(at, at);
+    db.prepare(`INSERT INTO meeting_memory_sources(id,memory_id,meeting_id,source_event_key,
+      source_event_id,event_type,evidence_json,created_at) VALUES('s1',1,'m1','decision:1','e1',
+      'decision','[]',?)`).run(at);
+    const counts = restoreStoryLine(db, { threads: [], migrations: [], events: [
+      event('global-meeting', { sourceType: 'meeting', memoryId: '1', meetingId: 'm1', sourceEventId: 'e1' }),
+    ] });
+    expect(counts.events).toMatchObject({ imported: 0, skipped: 1 });
+    expect(createStoryEventRepo(db).getById('global-meeting')).toBeNull();
   });
 
   it('故事三项计入总进度，仅迁移标记也选择 events 恢复轨', () => {

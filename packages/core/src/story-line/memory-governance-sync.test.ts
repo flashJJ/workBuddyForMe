@@ -3,6 +3,7 @@ import {
   createDatabase,
   createMeetingMemorySourceRepo,
   createStoryEventRepo,
+  createStoryThreadRepo,
   type DatabaseInstance,
 } from '@wbfm/database';
 import { createWebCipher } from '../secrets/cipher';
@@ -69,9 +70,15 @@ describe('故事线与记忆治理联动', () => {
       .toMatchObject({ n: 0 });
 
     const archived = await meetingMemory('稍后清空的归档', 'decision:archive');
+    const archivedEvent = eventRepo.list({ memoryId: archived.id }).items[0]!;
+    const threads = createStoryThreadRepo(db);
+    threads.insert({ id: 't-clear', title: '待重算线', createdAt: at, updatedAt: at });
+    eventRepo.setThread(archivedEvent.id, 't-clear', at);
+    expect(threads.get('t-clear')?.lastEventAt).toBe(at);
     await memory.update(archived.id, { status: 'archived' });
     expect(memory.clearByStatus('archived')).toBeGreaterThan(0);
     expect(eventRepo.list({ memoryId: archived.id, status: 'forgotten' }).items).toHaveLength(1);
+    expect(threads.get('t-clear')?.lastEventAt).toBeNull();
     expect(db.prepare(`SELECT COUNT(*) n FROM meeting_memory_sources WHERE memory_id=?`)
       .get(archived.id)).toMatchObject({ n: 0 });
     expect(visibleToA()).toHaveLength(0);

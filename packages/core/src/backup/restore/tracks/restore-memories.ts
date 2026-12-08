@@ -95,6 +95,10 @@ export function restoreMemories(
       continue;
     }
     const d = parsed.data;
+    if ((d.source ?? 'legacy') === 'meeting' && (d.scope ?? 'global') === 'global') {
+      count.skipped++;
+      continue;
+    }
     try {
       const result = insertMemory.run({
         id: Number(d.id),
