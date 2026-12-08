@@ -14,7 +14,7 @@ import {
   REVIEW_MAX_USER_PROMPT_CHARS,
   type ReviewMaterial,
 } from './review-material';
-import { refreshReviewSources } from './review-source-guard';
+import { immediateReviewWrite, refreshReviewSources } from './review-source-guard';
 
 const outputSchema = z.object({
   title: z.string().trim().min(1).max(160),
@@ -173,14 +173,31 @@ export function createReviewGenerator(deps: ReviewGenerateDeps) {
       const prompt = buildReviewPrompt(material);
       const raw = await completeBounded(deps, target, prompt, options.signal);
       const output = parseReviewOutput(raw, new Set(material.events.map((event) => event.id)));
-      const updated = reviews.patch(reviewId, {
-        status: 'draft', title: output.title, content: output.content,
-        generation: { model: target.model.id, truncated: material.truncated,
-          omittedEvents: material.omittedEvents },
-        updatedAt: now(), expectedVersion,
+      const saved = immediateReviewWrite(deps.db, () => {
+        const generating = reviews.get(reviewId);
+        if (!generating || generating.status !== 'generating'
+          || generating.version !== expectedVersion) return { kind: 'changed' as const };
+        const current = refreshReviewSources(deps.db, generating, {
+          ...(options.meetingMemberIds !== undefined
+            ? { meetingMemberIds: options.meetingMemberIds } : {}),
+          updatedAt: now(),
+        });
+        if (current.status === 'invalidated') {
+          return { kind: 'invalidated' as const, review: current };
+        }
+        const updated = reviews.patch(reviewId, {
+          status: 'draft', title: output.title, content: output.content,
+          generation: { model: target.model.id, truncated: material.truncated,
+            omittedEvents: material.omittedEvents },
+          updatedAt: now(), expectedVersion: current.version,
+        });
+        return updated ? { kind: 'updated' as const, review: updated } : { kind: 'changed' as const };
       });
-      if (!updated) throw ApiError.conflict('生成期间回顾状态已变化，结果未保存');
-      return updated;
+      if (saved.kind === 'invalidated') {
+        throw ApiError.conflict(`生成期间来源已失效：${saved.review.invalidReason ?? 'source-invalid'}`);
+      }
+      if (saved.kind === 'changed') throw ApiError.conflict('生成期间回顾状态已变化，结果未保存');
+      return saved.review;
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 409)) {
         const errorCode = error instanceof ReviewTimeoutError ? 'timeout'

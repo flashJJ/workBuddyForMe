@@ -20,6 +20,7 @@ const nodeAbort = transferableAbortController();
 vi.stubGlobal('AbortController', nodeAbort.constructor);
 vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
 const state = vi.hoisted(() => ({ review: null as StoryReview | null, conflict: false,
+  invalidateOnConflict: false, gets: 0,
   posts: [] as Array<{ method: string; url: string; body: unknown }> }));
 const server = setupMsw();
 
@@ -27,6 +28,8 @@ describe('StoryReviewSection', () => {
   beforeEach(() => {
     state.review = { ...draft };
     state.conflict = false;
+    state.invalidateOnConflict = false;
+    state.gets = 0;
     state.posts = [];
     const record = async ({ request }: { request: Request }) => {
       const url = new URL(request.url);
@@ -39,6 +42,7 @@ describe('StoryReviewSection', () => {
         { id: 'a', name: '助手 A' }, { id: 'b', name: '助手 B' },
       ] })),
       http.get('*/api/story-line/reviews', async ({ request }) => {
+        state.gets++;
         await record({ request });
         return HttpResponse.json({ success: true, data: {
           items: state.review ? [state.review] : [], nextCursor: null,
@@ -59,8 +63,16 @@ describe('StoryReviewSection', () => {
       }),
       http.post('*/api/story-line/reviews/*', async ({ request }) => {
         await record({ request });
-        if (state.conflict) return HttpResponse.json({ success: false,
-          error: { code: 'CONFLICT', message: '版本冲突，请刷新' } }, { status: 409 });
+        if (state.conflict) {
+          if (state.invalidateOnConflict) {
+            state.review = { ...draft, status: 'invalidated', title: '', content: '',
+              invalidReason: 'source-access-revoked', version: 2 };
+          }
+          return HttpResponse.json({ success: false,
+            error: { code: 'CONFLICT', message: state.invalidateOnConflict
+              ? '来源已失效，回顾正文已清除：source-access-revoked' : '版本冲突，请刷新' } },
+          { status: 409 });
+        }
         const action = request.url.includes('/confirm/') ? 'confirmed' : 'discarded';
         state.review = { ...state.review!, status: action as StoryReview['status'], version: 2,
           ...(action === 'discarded' ? { title: '', content: '' } : {}) };
@@ -103,6 +115,23 @@ describe('StoryReviewSection', () => {
     expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
     expect(within(article).getByText('source-access-revoked')).toBeTruthy();
     expect(within(article).queryByText('草案正文')).toBeNull();
+  });
+
+  it('失效 409 后自动 refetch，无需手动刷新即清除旧正文', async () => {
+    state.conflict = true;
+    state.invalidateOnConflict = true;
+    renderWithProviders(<StoryReviewSection enabled />);
+    await screen.findByText('草案正文');
+    expect(state.gets).toBe(1);
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await screen.findByRole('alert');
+    await waitFor(() => expect(state.gets).toBeGreaterThanOrEqual(2));
+    await screen.findByText('source-access-revoked');
+    const article = screen.getByTestId('story-review');
+    expect(within(article).queryByText('草案正文')).toBeNull();
+    expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
+    expect(within(article).getByText('已失效')).toBeTruthy();
+    expect(state.gets).toBe(2);
   });
 
   it('重复点击丢弃只提交一次，切换助手重新查询', async () => {

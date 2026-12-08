@@ -56,10 +56,13 @@ describe('回顾来源失效的并发保护', () => {
     db.prepare(`UPDATE memories SET ttl_at='2020-01-01T00:00:00.000Z' WHERE id=42`).run();
   }
 
-  function concurrentUpdate(status: 'confirmed' | 'draft', content: string) {
-    other.prepare(`UPDATE story_reviews SET status=?,title='竞争标题',content=?,
+  function concurrentUpdate(status: 'confirmed' | 'draft', content: string, expectLocked = false) {
+    other.pragma('busy_timeout = 0');
+    const update = () => other.prepare(`UPDATE story_reviews SET status=?,title='竞争标题',content=?,
       version=version+1,updated_at=?,confirmed_at=? WHERE id='r1'`)
       .run(status, content, at, status === 'confirmed' ? at : null);
+    if (expectLocked) expect(update).toThrow(/locked/);
+    else update();
   }
 
   function interruptOnce(action: () => void): Date {
@@ -74,11 +77,24 @@ describe('回顾来源失效的并发保护', () => {
   }
 
   it('confirm 期间另一连接更新/确认后，失效仍清空最新正文且 confirm 不成功', () => {
-    const now = interruptOnce(() => concurrentUpdate('confirmed', '并发新正文'));
+    const now = interruptOnce(() => concurrentUpdate('confirmed', '并发新正文', true));
     const service = createReviewService(db, undefined, { now: () => now });
-    expect(() => service.confirm('r1', 'a', 1)).toThrow(/来源已失效|来源正在变化/);
+    expect(() => service.confirm('r1', 'a', 1)).toThrow(/来源已失效/);
     expect(createStoryReviewRepo(db).get('r1')).toMatchObject({
       status: 'invalidated', title: '', content: '', invalidReason: 'source-expired',
+    });
+  });
+
+  it('update 最终写入与撤权竞争时同样不成功且不保留编辑正文', () => {
+    const now = interruptOnce(() => {
+      other.pragma('busy_timeout = 0');
+      expect(() => createMeetingMemorySourceRepo(other).removeGrant('42', 'a')).toThrow(/locked/);
+    });
+    const service = createReviewService(db, undefined, { now: () => now });
+    expect(() => service.update('r1', 'a', { title: '编辑标题', content: '编辑正文',
+      expectedVersion: 1 })).toThrow(/来源已失效/);
+    expect(createStoryReviewRepo(db).get('r1')).toMatchObject({
+      status: 'invalidated', title: '', content: '',
     });
   });
 

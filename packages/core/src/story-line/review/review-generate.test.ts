@@ -149,6 +149,17 @@ describe('周回顾生成', () => {
     });
   });
 
+  it('模型生成期间事件被遗忘时，迟到合法输出不得保存为 draft', async () => {
+    const service = generator(async () => {
+      createStoryEventRepo(db).forget('e1', at);
+      return JSON.stringify({ title: '迟到标题', content: '迟到正文', eventIds: ['e1'] });
+    });
+    await expect(service.generate({ assistantId: 'a', weekKey })).rejects.toMatchObject({ status: 409 });
+    expect(createStoryReviewRepo(db).get('r1')).toMatchObject({
+      status: 'invalidated', title: '', content: '',
+    });
+  });
+
   it('confirmed 重复生成前先刷新来源，来源失效会清空正文', async () => {
     const service = generator(async () => JSON.stringify({ title: '一周', content: '正文',
       eventIds: ['e1'] }));

@@ -80,6 +80,18 @@ export class ReviewSourceRaceError extends ApiError {
 
 const REFRESH_ATTEMPTS = 3;
 
+/** 最终来源复核与状态迁移共用写锁；网络模型调用不得放入此事务。 */
+export function immediateReviewWrite<T>(db: DatabaseInstance, action: () => T): T {
+  try {
+    return db.transaction(action).immediate();
+  } catch (error) {
+    if (error instanceof Error && /SQLITE_BUSY|database is locked/i.test(error.message)) {
+      throw new ReviewSourceRaceError('故事回顾正在处理其他更新，请稍后重试');
+    }
+    throw error;
+  }
+}
+
 /** 读取/确认前调用；失效清除不依赖旧 version，也不误用旧来源结论覆盖新生成。 */
 export function invalidateReview(
   db: DatabaseInstance,
