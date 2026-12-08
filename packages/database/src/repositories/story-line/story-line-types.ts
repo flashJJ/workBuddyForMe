@@ -27,6 +27,7 @@ export interface StoryEventRow {
   created_at: string;
   updated_at: string;
   status: StoryEventStatus;
+  version: number;
 }
 
 export interface StoryThreadRow {
@@ -40,6 +41,7 @@ export interface StoryThreadRow {
   source_scene_ids_json: string;
   legacy_last_at: number | null;
   migrated_from: string | null;
+  version: number;
   created_at: string;
   updated_at: string;
 }
@@ -69,6 +71,7 @@ export function mapStoryEvent(row: StoryEventRow): StoryEvent {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     status: row.status,
+    version: row.version,
   };
 }
 
@@ -83,6 +86,7 @@ export function mapStoryThread(row: StoryThreadRow): StoryThread {
     lastEventAt: row.last_event_at,
     sourceSceneIds: parseJson<string[]>(row.source_scene_ids_json, []),
     legacyLastAt: row.legacy_last_at,
+    version: row.version,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     migratedFrom: row.migrated_from,

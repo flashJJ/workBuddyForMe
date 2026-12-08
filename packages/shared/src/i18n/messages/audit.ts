@@ -81,6 +81,10 @@ export const zhAudit = {
     sandbox_degraded: '沙箱降级',
     sandbox_denied: '沙箱拒绝',
     sandbox_task_finished: '沙箱任务结束',
+    story_thread_created: '故事线索创建',
+    story_thread_updated: '故事线索更新',
+    story_event_linked: '故事事件归入线索',
+    story_event_forgotten: '故事事件遗忘',
   },
   actors: {
     user: '用户',
@@ -176,6 +180,10 @@ export const enAudit = {
     sandbox_degraded: 'Sandbox degraded',
     sandbox_denied: 'Sandbox denied',
     sandbox_task_finished: 'Sandbox task finished',
+    story_thread_created: 'Story thread created',
+    story_thread_updated: 'Story thread updated',
+    story_event_linked: 'Story event linked',
+    story_event_forgotten: 'Story event forgotten',
   },
   actors: {
     user: 'User',

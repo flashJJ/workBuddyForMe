@@ -15,8 +15,8 @@ export const storyEventQuerySchema = z.object({
   threadId: id.optional(),
   status: z.enum(STORY_EVENT_STATUSES).optional(),
   keyword: z.string().trim().max(100).optional(),
-  limit: z.number().int().min(1).max(50).default(30),
-  cursor: z.string().max(200).nullable().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(30),
+  cursor: z.string().max(200).regex(/^\d{4}-\d{2}-\d{2}T[^|]+\|[^|]+$/, '游标格式无效').nullable().optional(),
 });
 
 export const storyThreadCreateSchema = z.object({
@@ -31,15 +31,17 @@ export const storyThreadUpdateSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
   status: z.enum(STORY_THREAD_STATUSES).optional(),
   cliffhanger: z.string().trim().max(500).nullable().optional(),
+  expectedVersion: z.number().int().positive().optional(),
 }).refine((value) => Object.keys(value).length > 0, '没有需要保存的线索修改');
 
 export const storyThreadEventSchema = z.object({
-  eventId: id,
   threadId: id.nullable(),
+  expectedVersion: z.number().int().positive().optional(),
 });
 
 export const storyEventForgetSchema = z.object({
   expectedVersion: z.number().int().positive().optional(),
+  memoryAction: z.enum(['archive', 'delete']).optional(),
 });
 
 export const storyMigrationResultSchema = z.object({

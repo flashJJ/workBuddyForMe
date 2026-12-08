@@ -5,7 +5,8 @@ import {
   createStoryEventRepo,
   type DatabaseInstance,
 } from '@wbfm/database';
-import type { StoryEventPage, StoryEventQuery, StoryEventView } from '@wbfm/shared/types';
+import type { StoryEvent, StoryEventPage, StoryEventQuery, StoryEventView } from '@wbfm/shared/types';
+import { listMeetingSourceAvailability } from '../meeting/memory/meeting-source-availability';
 
 export interface StoryViewer {
   /** assistant=内部检索；user=管理界面，可读取当前记忆正文与接收者。 */
@@ -25,15 +26,24 @@ function decodeCursor(cursor: string | null | undefined): { beforeOccurredAt?: s
   };
 }
 
-export function createStoryLineQuery(db: DatabaseInstance) {
+export function createStoryLineQuery(
+  db: DatabaseInstance,
+  resolvePerformanceAvailable?: (sceneId: string) => boolean,
+) {
   const events = createStoryEventRepo(db);
   const memories = createMemoryRepository(db);
   const sources = createMeetingMemorySourceRepo(db);
   const meetings = createMeetingRepository(db);
 
-  function enrich(event: ReturnType<typeof events.getById> extends infer T
-    ? NonNullable<T> : never, viewer: StoryViewer): StoryEventView {
+  function enrich(event: StoryEvent, viewer: StoryViewer): StoryEventView {
     const memory = event.memoryId ? memories.findById(event.memoryId) : null;
+    const eventSources = event.sourceType === 'meeting' && event.memoryId
+      ? sources.listByMemory(event.memoryId).filter((source) =>
+          source.meetingId === event.meetingId && source.sourceEventId === event.sourceEventId)
+      : [];
+    const sourceViews = viewer.viewer === 'user'
+      ? listMeetingSourceAvailability(db, eventSources)
+      : [];
     const recipients = viewer.viewer === 'user' && event.memoryId
       ? sources.listGrants(event.memoryId).map((grant) => grant.assistantId)
       : [];
@@ -44,7 +54,8 @@ export function createStoryLineQuery(db: DatabaseInstance) {
       recipients,
       sourceAvailable: event.sourceType === 'meeting'
         ? Boolean(meetings.findById(event.meetingId ?? ''))
-        : Boolean(event.sceneId),
+        : resolvePerformanceAvailable?.(event.sceneId ?? '') ?? Boolean(event.sceneId),
+      ...(viewer.viewer === 'user' ? { sources: sourceViews } : {}),
     };
   }
 
