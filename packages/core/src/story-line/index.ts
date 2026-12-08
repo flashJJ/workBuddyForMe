@@ -5,3 +5,6 @@ export {
   migrateLegacyStoryKv,
   type LegacyStoryMigrationSummary,
 } from './legacy-story-migration';
+export { createMeetingStoryProjection } from './meeting-story-projection';
+export { recordConfirmedMeetingSource } from './meeting-story-ingest';
+export { createStoryLineQuery, type StoryViewer } from './story-line-query';
