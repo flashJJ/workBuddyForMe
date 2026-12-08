@@ -30,6 +30,9 @@ export interface StoryReview {
     truncated?: boolean;
     omittedEvents?: number;
     errorCode?: string | null;
+    sourceCount?: number;
+    sourceDigest?: string;
+    sourceDigestAlgorithm?: 'sha256';
   };
   invalidReason: string | null;
   sources: StoryReviewSource[];

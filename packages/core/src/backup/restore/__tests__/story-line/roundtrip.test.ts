@@ -9,6 +9,8 @@ import { ensureSeedData } from '../../../../services/base/seed';
 import { exportBackup } from '../../../export/export';
 import { precheckBackup, restoreBackup } from '../../restore';
 import { packGzipArchive, packManifestArchive } from '../../restore.helpers';
+import { extractArchiveFull } from '../../restore-archive';
+import { packTarGz } from '../../../export/export-archive';
 
 const at = '2026-12-08T00:00:00.000Z';
 
@@ -113,6 +115,43 @@ describe('v13 故事线完整备份 roundtrip', () => {
       title: '本地改名', content: '本地正文', version: 9,
     });
     expect(createStoryReviewRepo(dst).get('r1')?.sources).toHaveLength(2);
+  });
+
+  it('完整归档裁剪任一回顾来源后，预检计数不变但恢复清除 confirmed 正文', async () => {
+    createStoryEventRepo(src).insert({ id: 'e1', sourceType: 'performance',
+      sourceKey: 'performance:e1', sourceEventId: 'e1', eventType: 'scene',
+      title: '首演', occurredAt: at, createdAt: at, updatedAt: at });
+    createStoryEventRepo(src).insert({ id: 'e2', sourceType: 'performance',
+      sourceKey: 'performance:e2', sourceEventId: 'e2', eventType: 'scene',
+      title: '重演', occurredAt: at, createdAt: at, updatedAt: at });
+    createStoryReviewRepo(src).insert({ id: 'r-trimmed', assistantId: 'builtin-general',
+      weekKey: '2026-12-07', weekStart: at, weekEnd: at, status: 'confirmed',
+      title: '双来源回顾', content: '任一来源缺失都不应保留', createdAt: at, updatedAt: at }, [
+      { eventId: 'e1', memoryId: null, sourceKey: 'performance:e1', meetingId: null },
+      { eventId: 'e2', memoryId: null, sourceKey: 'performance:e2', meetingId: null },
+    ]);
+    const exported = await exportBackup({ db: src, cipher: createWebCipher() }, { tracks: ['events'] });
+    const extracted = await extractArchiveFull(exported.archive);
+    const sourceName = 'storyReviewSources.json';
+    const sources = JSON.parse(extracted.files.get(sourceName)!.toString('utf8')) as Array<{
+      reviewId: string; eventId: string;
+    }>;
+    expect(sources).toHaveLength(2);
+    extracted.files.set(sourceName, Buffer.from(JSON.stringify(sources.slice(0, 1))));
+    const files: Record<string, string> = {};
+    for (const [name, content] of extracted.files) files[name] = content.toString('utf8');
+    const tampered = await packTarGz(files, extracted.binaries, extracted.manifest);
+    const precheck = await precheckBackup(tampered);
+    expect(precheck.compatible).toBe(true);
+    expect(precheck.tracks.storyReviewSources).toBe(2);
+
+    dst = createDatabase(dstPath);
+    ensureSeedData(dst);
+    await restoreBackup({ db: dst, cipher: createWebCipher() }, tampered);
+    expect(createStoryReviewRepo(dst).get('r-trimmed')).toMatchObject({
+      status: 'invalidated', title: '', content: '', invalidReason: 'source-set-incomplete',
+    });
+    expect(createStoryReviewRepo(dst).get('r-trimmed')?.sources).toHaveLength(1);
   });
 
   it('v12 缺回顾文件按空恢复且不删除本地新增；schema 14 拒绝', async () => {

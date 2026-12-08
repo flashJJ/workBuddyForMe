@@ -7,7 +7,7 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import { storyRecallInputSchema } from '@wbfm/shared/schemas';
-import { recallStory, renderStoryRecall } from './review-recall';
+import { MAX_OUTPUT_BYTES, recallStory, renderStoryRecall } from './review-recall';
 import { storyRecallTool } from '../../tools/story-line/story-recall-tool';
 import type { ToolContext } from '../../tools/types';
 
@@ -25,8 +25,9 @@ describe('story_recall 数据面', () => {
       createdAt: at, updatedAt: at });
   }
 
-  function review(id: string, assistantId: string, status: string, content = `正文 ${id}`, eventId = 'e1') {
-    return createStoryReviewRepo(db).insert({ id, assistantId, weekKey, weekStart: 's', weekEnd: 'e',
+  function review(id: string, assistantId: string, status: string, content = `正文 ${id}`,
+    eventId = 'e1', reviewWeek = weekKey) {
+    return createStoryReviewRepo(db).insert({ id, assistantId, weekKey: reviewWeek, weekStart: 's', weekEnd: 'e',
       status: status as 'confirmed', title: id, content, createdAt: at, updatedAt: at },
     [{ eventId, memoryId: null, sourceKey: `performance:${eventId}`, meetingId: null }]);
   }
@@ -68,6 +69,29 @@ describe('story_recall 数据面', () => {
     expect(byWeek.events).toHaveLength(1);
     expect(() => recallStory(db, { assistantId: 'a' }, { weekKey: '2026-12-08', limit: 6 }))
       .toThrow(/周一/);
+  });
+
+  it('长标题/ID 与多条混合结果的最终渲染和工具输出均不超过 24000 bytes', async () => {
+    const longId = 'id-'.repeat(100);
+    event('e1');
+    for (let index = 0; index < 10; index++) {
+      const eventId = `event-${index}`;
+      event(eventId);
+      review(`review-${index}-${longId}`, 'a', 'confirmed', '正文'.repeat(500), eventId,
+        `week-${index}`);
+      db.prepare(`UPDATE story_reviews SET title=? WHERE id=?`)
+        .run('标题'.repeat(80), `review-${index}-${longId}`);
+    }
+    const result = recallStory(db, { assistantId: 'a' }, { limit: 20 });
+    const output = renderStoryRecall(result);
+    expect(Buffer.byteLength(output, 'utf8')).toBeLessThanOrEqual(MAX_OUTPUT_BYTES);
+    expect(result.truncated).toBe(true);
+    expect(output).toContain('结果已截断');
+    const ctx = { assistantId: 'a', recallStory: () => ({ output,
+      count: result.reviews.length + result.events.length }) } as unknown as ToolContext;
+    const toolResult = await storyRecallTool.run({ limit: 20 }, ctx);
+    expect(toolResult.ok).toBe(true);
+    expect(Buffer.byteLength(toolResult.output ?? '', 'utf8')).toBeLessThanOrEqual(MAX_OUTPUT_BYTES);
   });
 
   it('工具拒绝伪造 assistantId，可信上下文缺失/异常时降级且不抛给聊天', async () => {

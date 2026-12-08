@@ -1,3 +1,4 @@
+import type { StoryEvent } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '../../client';
 import { createStoryThreadRepo } from './story-thread-repo';
 import { createStoryReviewRepo } from './story-review-repo';
@@ -10,6 +11,21 @@ import {
 } from './story-line-types';
 
 const MAX_LIMIT = 50;
+
+type MeetingSourceEvent = Pick<StoryEvent,
+  'sourceType' | 'memoryId' | 'meetingId' | 'sourceEventId' | 'sourceKey'>;
+
+/** 会议故事事件必须能回查到同一记忆、会议、来源事件与自然键。 */
+export function hasMatchingMeetingSource(
+  db: DatabaseInstance,
+  event: MeetingSourceEvent,
+): boolean {
+  if (event.sourceType !== 'meeting' || !event.memoryId || !event.meetingId) return false;
+  return Boolean(db.prepare(`SELECT 1 FROM meeting_memory_sources ms
+    WHERE ms.memory_id=? AND ms.meeting_id=? AND ms.source_event_id=?
+      AND ?=ms.memory_id || ':' || ms.meeting_id || ':' || ms.source_event_key
+    LIMIT 1`).get(event.memoryId, event.meetingId, event.sourceEventId, event.sourceKey));
+}
 
 export function createStoryEventRepo(db: DatabaseInstance) {
   function insert(input: StoryEventInsert): { event: ReturnType<typeof mapStoryEvent>; inserted: boolean } {
@@ -91,6 +107,12 @@ export function createStoryEventRepo(db: DatabaseInstance) {
           AND m.status='active' AND m.scope <> 'global'
           AND m.superseded_by IS NULL
           AND (m.ttl_at IS NULL OR m.ttl_at > @now)
+          AND EXISTS (
+            SELECT 1 FROM meeting_memory_sources ms
+            WHERE ms.memory_id=se.memory_id AND ms.meeting_id=se.meeting_id
+              AND ms.source_event_id=se.source_event_id
+              AND se.source_key=ms.memory_id || ':' || ms.meeting_id || ':' || ms.source_event_key
+          )
           AND ${scope.join(' AND ')}
         )
       )`);

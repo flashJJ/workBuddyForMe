@@ -7,7 +7,9 @@ import {
 import { createWebCipher } from '../../secrets/cipher';
 import { createMemoryService } from '../../memory/memory-service';
 import { resolveEmbeddingTarget } from '../../ingestion/embedding-target';
-import { collectReviewMaterial, REVIEW_MAX_EVENTS } from './review-material';
+import { collectReviewMaterial, REVIEW_MAX_EVENTS,
+  REVIEW_MAX_USER_PROMPT_BYTES, REVIEW_MAX_USER_PROMPT_CHARS } from './review-material';
+import { createReviewGenerator } from './review-generate';
 import { resolveReviewWeek, currentReviewWeek } from './review-week';
 import { makeLocalDate } from '../../self/temporal/self-date-math';
 import { recordConfirmedMeetingSource } from '../meeting/ingest';
@@ -62,6 +64,30 @@ describe('周回顾素材', () => {
     expect(material.events.some((event) => event.memoryContent === 'B 私有决定')).toBe(false);
     expect(material.sources).toHaveLength(2);
     expect(material.truncated).toBe(false);
+  });
+
+  it('主题、标签、悬念和元数据计入完整 prompt 预算，来源只包含实际事件', () => {
+    const events = createStoryEventRepo(db);
+    const huge = '故事'.repeat(2000);
+    for (let index = 0; index < 8; index++) {
+      const id = `p${index}`;
+      events.insert({ id, sourceType: 'performance', sourceKey: `performance:${id}`,
+        sourceEventId: id, eventType: 'scene', title: huge, theme: huge,
+        tags: [huge, huge], cliffhanger: huge, occurredAt: at('09'),
+        createdAt: at('09'), updatedAt: at('09') });
+    }
+    const material = collectReviewMaterial(db, { assistantId: 'a', weekKey: week });
+    const generator = createReviewGenerator({ db, resolveTarget: () => {
+      throw new Error('not called');
+    }, complete: async () => '{}' });
+    const prompt = generator.buildReviewPrompt(material);
+    expect(prompt.user.length).toBeLessThanOrEqual(REVIEW_MAX_USER_PROMPT_CHARS);
+    expect(Buffer.byteLength(prompt.user, 'utf8')).toBeLessThanOrEqual(REVIEW_MAX_USER_PROMPT_BYTES);
+    expect(material.truncated).toBe(true);
+    expect(material.events.length).toBeGreaterThan(0);
+    expect(material.sources.map((source) => source.eventId).sort())
+      .toEqual(material.events.map((event) => event.id).sort());
+    expect(JSON.stringify(material.events)).not.toContain('故事'.repeat(1201));
   });
 
   it('超过事件预算时显式截断并保留来源身份', () => {

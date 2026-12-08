@@ -78,7 +78,7 @@ export function StoryReviewCard({
           onClick={() => setEditing(true)}>{t('storyLine.review.edit')}</Button> : null}
         {review.status === 'draft' ? <Button size="sm" disabled={busy}
           onClick={() => void onAction('confirm')}>{t('storyLine.review.confirm')}</Button> : null}
-        {['draft', 'confirmed', 'invalidated'].includes(review.status) ? (
+        {['generating', 'draft', 'confirmed', 'invalidated'].includes(review.status) ? (
           <Button size="sm" variant="destructive" disabled={busy}
             onClick={() => void onAction('discard')}>{t('storyLine.review.discard')}</Button>
         ) : null}

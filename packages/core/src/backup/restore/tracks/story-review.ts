@@ -4,7 +4,7 @@ import {
   type StoryReview,
   type StoryReviewSource,
 } from '@wbfm/shared/types';
-import type { DatabaseInstance } from '@wbfm/database';
+import { matchesReviewSourceIntegrity, type DatabaseInstance } from '@wbfm/database';
 import { inspectReviewSources } from '../../../story-line';
 
 const id = z.string().min(1).max(160);
@@ -20,6 +20,9 @@ const reviewSchema = z.object({
     truncated: z.boolean().optional(),
     omittedEvents: z.number().int().min(0).optional(),
     errorCode: z.string().nullable().optional(),
+    sourceCount: z.number().int().min(0).optional(),
+    sourceDigest: z.string().max(128).optional(),
+    sourceDigestAlgorithm: z.literal('sha256').optional(),
   }).strip().default({}),
   invalidReason: z.string().max(200).nullable().optional(),
   createdAt: timestamp, updatedAt: timestamp,
@@ -77,10 +80,6 @@ export function restoreStoryReviews(
   }
 
   const assistantExists = db.prepare(`SELECT 1 FROM assistants WHERE id=?`);
-  const meetingSourceExists = db.prepare(`SELECT 1 FROM meeting_memory_sources ms
-    JOIN story_events se ON se.id=?
-    WHERE ms.memory_id=? AND ms.meeting_id=? AND ms.source_event_id=se.source_event_id
-      AND se.source_key=ms.memory_id || ':' || ms.meeting_id || ':' || ms.source_event_key`);
   const insertReview = db.prepare(`INSERT OR IGNORE INTO story_reviews(
     id,assistant_id,week_key,week_start,week_end,status,title,content,version,
     generation_json,invalid_reason,created_at,updated_at,confirmed_at,discarded_at)
@@ -95,9 +94,6 @@ export function restoreStoryReviews(
     const verdict = reviewVerdict(db, review, sources, {
       assistantExists: Boolean(assistantExists.get(review.assistantId)),
       malformed: malformedByReview.has(review.id),
-      meetingSourceExists: (source) => Boolean(meetingSourceExists.get(
-        source.eventId, source.memoryId ?? '', source.meetingId ?? '',
-      )),
     });
     const invalidated = verdict !== null;
     const status = invalidated ? 'invalidated' : review.status;
@@ -153,13 +149,16 @@ function reviewVerdict(
   checks: {
     assistantExists: boolean;
     malformed: boolean;
-    meetingSourceExists: (source: ParsedSource) => boolean;
   },
 ): string | null {
   // 丢弃/失败/已失效是终态审计行，不因其历史来源缺失而改写。
   if (!['generating', 'draft', 'confirmed'].includes(review.status)) return null;
   if (!checks.assistantExists) return 'source-assistant-unavailable';
   if (checks.malformed || sources.length === 0) return 'source-missing';
+  const expectedSources = sources.map(toReviewSource);
+  if (!matchesReviewSourceIntegrity(review.generation, expectedSources)) {
+    return 'source-set-incomplete';
+  }
 
   const view: StoryReview = {
     ...review,
@@ -167,16 +166,10 @@ function reviewVerdict(
     invalidReason: review.invalidReason ?? null,
     confirmedAt: review.confirmedAt ?? null,
     discardedAt: review.discardedAt ?? null,
-    sources: sources.map(toReviewSource),
+    sources: expectedSources,
   };
   const verdict = inspectReviewSources(db, view, { assistantId: review.assistantId });
   if (!verdict.valid) return verdict.reason;
-
-  for (const source of sources) {
-    if (source.meetingId && source.memoryId && !checks.meetingSourceExists(source)) {
-      return 'source-missing';
-    }
-  }
   return null;
 }
 

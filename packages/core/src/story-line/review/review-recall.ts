@@ -7,7 +7,11 @@ import { resolveReviewWeek } from './review-week';
 
 const MAX_REVIEW_CHARS = 2400;
 const MAX_EVENT_CHARS = 1600;
-const MAX_OUTPUT_BYTES = 24_000;
+const MAX_REVIEW_TITLE_CHARS = 160;
+const MAX_EVENT_TITLE_CHARS = 500;
+export const MAX_OUTPUT_BYTES = 24_000;
+const TRUNCATION_NOTICE = '（结果已截断，请用关键词、周键或线索缩小范围）';
+const NOTICE_BYTES = Buffer.byteLength(`\n\n${TRUNCATION_NOTICE}`, 'utf8');
 
 export interface StoryRecallResult {
   reviews: StoryReview[];
@@ -49,40 +53,69 @@ export function recallStory(
     ...(options.now ? { now: options.now() } : {}),
   })).filter((review) => review.status === 'confirmed');
 
-  let bytes = 0;
-  let truncated = false;
-  const fit = (text: string, maxChars: number): string => {
-    const clipped = text.slice(0, maxChars);
-    bytes += Buffer.byteLength(clipped, 'utf8');
-    if (bytes > MAX_OUTPUT_BYTES || clipped.length < text.length) {
-      truncated = true;
-      return '';
-    }
-    return clipped;
+  let truncated = Boolean(eventPage.nextCursor);
+  const clip = (value: string | null, max: number): string | null => {
+    if (value === null) return null;
+    if (value.length <= max) return value;
+    truncated = true;
+    return value.slice(0, max);
   };
-  const boundedReviews = reviews.flatMap((review) => {
-    const content = fit(review.content, MAX_REVIEW_CHARS);
-    if (!content) return [];
-    return [{ ...review, content }];
-  });
-  const boundedEvents = eventPage.items.flatMap((event) => {
-    const memoryContent = event.memoryContent ? fit(event.memoryContent, MAX_EVENT_CHARS) : null;
-    if (event.memoryContent && !memoryContent) return [];
-    return [{ ...event, memoryContent }];
-  });
-  return { reviews: boundedReviews, events: boundedEvents,
-    truncated: truncated || Boolean(eventPage.nextCursor) };
+  const boundedReviews = reviews.map((review) => ({
+    ...review,
+    title: clip(review.title, MAX_REVIEW_TITLE_CHARS) ?? '',
+    content: clip(review.content, MAX_REVIEW_CHARS) ?? '',
+  }));
+  const boundedEvents = eventPage.items.map((event) => ({
+    ...event,
+    title: clip(event.title, MAX_EVENT_TITLE_CHARS) ?? '',
+    memoryContent: clip(event.memoryContent, MAX_EVENT_CHARS),
+  }));
+  return packRecallResult({ reviews: boundedReviews, events: boundedEvents, truncated });
+}
+
+function reviewBlock(review: StoryReview): string {
+  return `[已确认周回顾 ${review.weekKey} id=${review.id}]\n${review.title}\n${review.content}`;
+}
+
+function eventBlock(event: StoryEventView): string {
+  return `[故事事件 ${event.id} ${event.occurredAt} ${event.sourceType}]\n${event.title}`
+    + `${event.memoryContent ? `\n${event.memoryContent}` : ''}`;
+}
+
+/** 按最终渲染成本选择完整条目；长 ID/元数据也计入，绝不在预算外继续拼接。 */
+function packRecallResult(result: StoryRecallResult): StoryRecallResult {
+  let used = NOTICE_BYTES;
+  let truncated = result.truncated;
+  const fit = <T>(items: T[], block: (item: T) => string): T[] => {
+    const selected: T[] = [];
+    for (const item of items) {
+      const text = block(item);
+      const cost = Buffer.byteLength(text, 'utf8') + (used > NOTICE_BYTES ? 2 : 0);
+      if (used + cost > MAX_OUTPUT_BYTES) {
+        truncated = true;
+        break;
+      }
+      used += cost;
+      selected.push(item);
+    }
+    return selected;
+  };
+  return {
+    reviews: fit(result.reviews, reviewBlock),
+    events: fit(result.events, eventBlock),
+    truncated,
+  };
 }
 
 export function renderStoryRecall(result: StoryRecallResult): string {
+  const packed = packRecallResult(result);
   const parts: string[] = [];
-  for (const review of result.reviews) {
-    parts.push(`[已确认周回顾 ${review.weekKey} id=${review.id}]\n${review.title}\n${review.content}`);
-  }
-  for (const event of result.events) {
-    parts.push(`[故事事件 ${event.id} ${event.occurredAt} ${event.sourceType}]\n${event.title}`
-      + `${event.memoryContent ? `\n${event.memoryContent}` : ''}`);
-  }
-  if (result.truncated) parts.push('（结果已截断，请用关键词、周键或线索缩小范围）');
-  return parts.join('\n\n');
+  for (const review of packed.reviews) parts.push(reviewBlock(review));
+  for (const event of packed.events) parts.push(eventBlock(event));
+  if (packed.truncated) parts.push(TRUNCATION_NOTICE);
+  const output = parts.join('\n\n');
+  // 防御性硬门：任何未来字段扩展也不能把超限文本交给模型。
+  return Buffer.byteLength(output, 'utf8') <= MAX_OUTPUT_BYTES
+    ? output
+    : `（故事回忆结果过大，请缩小范围后重试）`;
 }

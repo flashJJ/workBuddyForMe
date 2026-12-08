@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, createStoryEventRepo, type DatabaseInstance } from '@wbfm/database';
+import { createDatabase, createStoryEventRepo, createStoryReviewRepo, type DatabaseInstance } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import { createReviewGenerator } from './review-generate';
+import { createReviewService } from './review-service';
 import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
 
 const at = '2026-12-09T12:00:00.000Z';
@@ -107,6 +108,45 @@ describe('周回顾生成', () => {
     expect(draft.content).toBe('正文');
     expect(db.prepare(`SELECT status,title,content FROM story_reviews WHERE id='r1'`).get())
       .toMatchObject({ status: 'invalidated', title: '', content: '' });
+  });
+
+  it('新鲜 generating 防重复；陈旧 generating 可回收，丢弃后迟到结果不覆盖', async () => {
+    let now = new Date(at).getTime();
+    let calls = 0;
+    let resolveModel: ((raw: string) => void) | undefined;
+    const service = createReviewGenerator({ db, resolveTarget: () => target,
+      complete: async () => {
+        calls++;
+        if (calls > 1) return JSON.stringify({ title: '重试', content: '新结果', eventIds: ['e1'] });
+        return new Promise<string>((resolve) => { resolveModel = resolve; });
+      },
+      now: () => new Date(now), id: () => 'r1', timeoutMs: 5000 });
+    const first = service.generate({ assistantId: 'a', weekKey });
+    await Promise.resolve();
+    await expect(service.generate({ assistantId: 'a', weekKey })).rejects.toMatchObject({ status: 409 });
+    expect(createStoryReviewRepo(db).get('r1')?.status).toBe('generating');
+
+    now += 120_000;
+    const reclaimed = await service.generate({ assistantId: 'a', weekKey });
+    expect(reclaimed.status).toBe('draft');
+    resolveModel?.(JSON.stringify({ title: '旧结果', content: '不得覆盖', eventIds: ['e1'] }));
+    await expect(first).rejects.toMatchObject({ status: 409 });
+    expect(createStoryReviewRepo(db).get('r1')).toMatchObject({ status: 'draft', title: '重试' });
+  });
+
+  it('generating 可直接丢弃，旧请求迟到成功也不能复活', async () => {
+    let resolveModel: ((raw: string) => void) | undefined;
+    const service = generator(() => new Promise<string>((resolve) => { resolveModel = resolve; }));
+    const pending = service.generate({ assistantId: 'a', weekKey });
+    await Promise.resolve();
+    const generating = createStoryReviewRepo(db).get('r1')!;
+    const discarded = createReviewService(db).discard('r1', 'a', generating.version);
+    expect(discarded.status).toBe('discarded');
+    resolveModel?.(JSON.stringify({ title: '迟到', content: '不得保存', eventIds: ['e1'] }));
+    await expect(pending).rejects.toMatchObject({ status: 409 });
+    expect(createStoryReviewRepo(db).get('r1')).toMatchObject({
+      status: 'discarded', title: '', content: '',
+    });
   });
 
   it('已有 confirmed 时拒绝再次生成，不产生第二个有效版本', async () => {
