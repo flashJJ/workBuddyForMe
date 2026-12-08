@@ -25,7 +25,7 @@
 ## 当前状态
 
 - 最新发布：v6.19.0「同台参与」（2026-12-08，工蜂 / Gitea 私有镜像发布；舞台可直接点名、追问、排队和停止本轮，角色按席 TTS 与口型归属收敛，双端断线校准和 requestId 幂等补齐；会议 E2E 6/6、真机串行逐席口型、窄屏观感 4/5、R4 独立 Review PASS，发行说明见 [v6.19.0](./v6.19.0-release-notes.md)，技术博客见 [blog/v6.19](../../blog/v6.19/) 7 篇）。
-- 当前开发版：v6.21「故事线前置底座」——🧪 代码完成，独立 Review 与发行文档收尾，尚未发布/打 tag；分支 `feat/v6.21-storyline-foundation`。schema 69、统一事件/线索、旧 KV 迁移、会议与演出投影、授权年表、遗忘联动和备份 12 已实现；证据见 [任务清单](../plan/v6.21/tasks.md) 与 [发行说明草稿](./v6.21.0-release-notes.md)。
+- 待统一发版：v6.21「故事线前置底座」——✅ 代码、验收与独立 Review R3 PASS，尚未合并 main/打 tag；分支 `feat/v6.21-storyline-foundation`。schema 69、统一事件/线索、旧 KV 迁移、会议与演出投影、授权年表、遗忘联动和备份 12 已实现；证据见 [任务清单](../plan/v6.21/tasks.md) 与 [发行说明草稿](./v6.21.0-release-notes.md)。
 - 待统一发版：v6.20「记得同场：会议记忆与成员授权」——代码与验收完成、独立 Review R8 PASS，尚未合并 main/打 tag；见 [发行说明草稿](./v6.20.0-release-notes.md) 和 [任务清单](../plan/v6.20/tasks.md)。逐角色模型/知识/工具矩阵仍是[候选 15](./candidates/15-assistant-meeting-capability-matrix.md)，不属于 v6.21 或 v7.0 已完成前置。
 - 后续主线：v7.0「一直在演：共同故事线」——依赖 v6.20 记忆闭环与 v6.21 稳定事件/来源 ID，再做周度回顾、自动总结与跨入口一致回忆；统一 3D 世界为独立低优先预研，不阻塞主线。
 - 上一版：v6.18「自然一点」——✅ 已发布 6.18.0；表情/口型/动作平滑、propRoot 演员锚点、SceneFacing、B-124/B-125 状态基准与控制面门禁；方案见 [docs/plan/v6.18](../plan/v6.18/README.md)，任务见 [tasks.md](../plan/v6.18/tasks.md)，发行说明见 [v6.18.0](./v6.18.0-release-notes.md)。
@@ -173,7 +173,7 @@
 | v6.18 | 自然一点：表情/口型过渡、道具锚点、REST 防污染、发言者独立与窗口代际 | ✅ 已发布 v6.18.0 | 2026-12-06 | [方案](../plan/v6.18/README.md) · [任务](../plan/v6.18/tasks.md) · [复盘](../wiki/avatar-control/postmortem-repeated-fixes.md) | [v6.18.0](./v6.18.0-release-notes.md) | [blog/v6.18](../../blog/v6.18/) 4 篇 | `v6.18.0` |
 | v6.19 | 同台参与：舞台会议命令与 FIFO、turn 级停止、逐角色 TTS/口型、双端校准与幂等续发 | ✅ 已发布 v6.19.0 | 2026-12-08 | [方案](../plan/v6.19/README.md) · [任务](../plan/v6.19/tasks.md) | [v6.19.0](./v6.19.0-release-notes.md) | [blog/v6.19](../../blog/v6.19/) 7 篇 | `v6.19.0` |
 | v6.20 | 记得同场：分层记忆投影、会后候选确认、成员授权、来源与纠正/遗忘 | 🧪 代码与验收完成，待统一发版 | 2026-12-08（验收） | [方案](../plan/v6.20/README.md) · [任务](../plan/v6.20/tasks.md) | [草稿](./v6.20.0-release-notes.md) | [blog/v6.20](../../blog/v6.20/) 10 篇 | — |
-| v6.21 | 故事线底座：稳定事件、旧剧情迁移、授权年表、线索、遗忘与备份 12 | 🧪 代码完成，Review/文档收尾 | 2026-12-08（实施） | [方案](../plan/v6.21/README.md) · [任务](../plan/v6.21/tasks.md) | [草稿](./v6.21.0-release-notes.md) | [blog/v6.21](../../blog/v6.21/) 10 篇 | — |
+| v6.21 | 故事线底座：稳定事件、旧剧情迁移、授权年表、线索、遗忘与备份 12 | ✅ 代码与验收完成，R3 PASS，待统一发版 | 2026-12-08（验收） | [方案](../plan/v6.21/README.md) · [任务](../plan/v6.21/tasks.md) | [草稿](./v6.21.0-release-notes.md) | [blog/v6.21](../../blog/v6.21/) 10 篇 | — |
 
 ## 已发布记录（按版本倒序）
 
