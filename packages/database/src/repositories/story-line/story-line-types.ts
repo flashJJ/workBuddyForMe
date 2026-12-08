@@ -37,6 +37,8 @@ export interface StoryThreadRow {
   status: StoryThreadStatus;
   cliffhanger: string | null;
   last_event_at: string | null;
+  source_scene_ids_json: string;
+  legacy_last_at: number | null;
   migrated_from: string | null;
   created_at: string;
   updated_at: string;
@@ -79,6 +81,8 @@ export function mapStoryThread(row: StoryThreadRow): StoryThread {
     status: row.status,
     cliffhanger: row.cliffhanger,
     lastEventAt: row.last_event_at,
+    sourceSceneIds: parseJson<string[]>(row.source_scene_ids_json, []),
+    legacyLastAt: row.legacy_last_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     migratedFrom: row.migrated_from,

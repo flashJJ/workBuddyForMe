@@ -1,5 +1,13 @@
-import type { MotionMood, PetScriptStoryMeta } from '@wbfm/shared/schemas';
-import { sanitizeHours, sanitizeMoods, storyHints } from './hints';
+import type { PetScriptStoryMeta } from '@wbfm/shared/schemas';
+import { parseLegacyStoryState } from '@wbfm/shared/schemas';
+import type {
+  LegacyStoryRecentEntry as StoryRecentEntry,
+  LegacyStoryState as StoryState,
+  LegacyStoryThread as StoryThread,
+} from '@wbfm/shared/types';
+import { storyHints } from './hints';
+
+export type { StoryState, StoryThread, StoryRecentEntry };
 
 /**
  * P8.4：剧情状态机（纯函数 + 可注入存储）。
@@ -24,38 +32,6 @@ export interface StoryMotifs {
   linePools: string[];
 }
 
-export interface StoryThread {
-  id: string;
-  title: string;
-  theme: string;
-  tags: string[];
-  /** 未收悬念；null = 已收 */
-  cliffhanger: string | null;
-  sceneIds: string[];
-  lastAt: number;
-  status: 'open' | 'closed';
-}
-
-export interface StoryRecentEntry {
-  sceneId: string;
-  theme: string;
-  tags: string[];
-  props: string[];
-  linePools: string[];
-  at: number;
-  /** 阶段 3：弱偏好提示 */
-  moods?: MotionMood[];
-  hours?: { from: number; to: number }[];
-}
-
-export interface StoryState {
-  /** 最近在前 */
-  threads: StoryThread[];
-  recent: StoryRecentEntry[];
-  cliffhanger: { text: string; sceneId: string; at: number } | null;
-  usedTags: string[];
-}
-
 export interface PetScriptStoryStore {
   load(): unknown;
   save(state: StoryState): void;
@@ -65,64 +41,9 @@ export function emptyStoryState(): StoryState {
   return { threads: [], recent: [], cliffhanger: null, usedTags: [] };
 }
 
-function strings(value: unknown, max: number): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-    .slice(0, max);
-}
-
-function numberOr(value: unknown, fallback = 0): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-/** 坏数据/旧版本一律回落到安全子集，不阻断生成 */
+/** 坏数据/旧版本一律回落到安全子集，不阻断生成；解析与启动迁移共用同一契约。 */
 export function resolveStoryState(raw: unknown): StoryState {
-  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const threads = Array.isArray(value.threads) ? value.threads.slice(0, MAX_THREADS) : [];
-  const recent = Array.isArray(value.recent) ? value.recent.slice(0, MAX_RECENT) : [];
-  const cliff = value.cliffhanger as Record<string, unknown> | null | undefined;
-  return {
-    threads: threads
-      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-      .map((item): StoryThread => ({
-        id: typeof item.id === 'string' ? item.id : 'thread.unknown',
-        title: typeof item.title === 'string' ? item.title : '',
-        theme: typeof item.theme === 'string' ? item.theme : '',
-        tags: strings(item.tags, 8),
-        cliffhanger: typeof item.cliffhanger === 'string' ? item.cliffhanger : null,
-        sceneIds: strings(item.sceneIds, 20),
-        lastAt: numberOr(item.lastAt),
-        status: item.status === 'open' ? 'open' : 'closed',
-      }))
-      .filter((item) => item.id !== 'thread.unknown'),
-    recent: recent
-      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-      .map((item) => {
-        const moods = sanitizeMoods(item.moods);
-        const hours = sanitizeHours(item.hours);
-        return {
-          sceneId: typeof item.sceneId === 'string' ? item.sceneId : '',
-          theme: typeof item.theme === 'string' ? item.theme : '',
-          tags: strings(item.tags, 8),
-          props: strings(item.props, 8),
-          linePools: strings(item.linePools, 6),
-          at: numberOr(item.at),
-          ...(moods ? { moods } : {}),
-          ...(hours ? { hours } : {}),
-        };
-      })
-      .filter((item) => item.sceneId !== ''),
-    cliffhanger:
-      cliff && typeof cliff.text === 'string' && cliff.text.trim()
-        ? {
-            text: cliff.text,
-            sceneId: typeof cliff.sceneId === 'string' ? cliff.sceneId : '',
-            at: numberOr(cliff.at),
-          }
-        : null,
-    usedTags: strings(value.usedTags, MAX_TAGS),
-  };
+  return parseLegacyStoryState(raw).state;
 }
 
 /** 主题归一化：去空白/标点/符号并小写，用于判断「是不是同一个梗」 */

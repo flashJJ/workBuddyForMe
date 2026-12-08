@@ -1,6 +1,13 @@
 import type { MemoryEvidence, MemoryStatus } from '../memory';
 import type { MeetingMemoryEventType } from '../meeting-memory';
 
+export type {
+  LegacyStoryState,
+  LegacyStoryThread,
+  LegacyStoryRecentEntry,
+  LegacyStoryParseResult,
+} from './legacy';
+
 export const STORY_EVENT_SOURCES = ['meeting', 'performance'] as const;
 export type StoryEventSource = (typeof STORY_EVENT_SOURCES)[number];
 
@@ -41,6 +48,10 @@ export interface StoryThread {
   status: StoryThreadStatus;
   cliffhanger: string | null;
   lastEventAt: string | null;
+  /** 旧 KV 的 sceneIds 全量快照；新模型的主线索关联只看 story_events.thread_id。 */
+  sourceSceneIds: string[];
+  /** 旧 KV 的毫秒时间原值，供无损核对；新建线索为 null。 */
+  legacyLastAt: number | null;
   createdAt: string;
   updatedAt: string;
   migratedFrom: string | null;

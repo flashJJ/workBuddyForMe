@@ -34,6 +34,7 @@ import { createSandboxRuntime } from './sandbox';
 import { createMilestoneService } from '@wbfm/core/emotion';
 import { createAgentRunService, createSubagentProviderRegistry } from '@wbfm/core/agents';
 import { createMeetingClosureService } from '@wbfm/core/meeting';
+import { reconcileStoryLineOnStartup } from './story-line-wiring';
 import { createMeetingServices } from './meeting/meeting-memory-wiring';
 import { createAgentClientsProvider, createAgentPlanContextResolver, createAgentTaskContextResolver } from './agent-clients-provider';
 import { createEndpointService, createRateLimiter } from '@wbfm/core/serving';
@@ -76,7 +77,6 @@ const globalHolder = globalThis as { __WBFM_SERVICE_CONTAINER__?: ServiceContain
 function readContainer(): ServiceContainer | null {
   return globalHolder.__WBFM_SERVICE_CONTAINER__ ?? null;
 }
-
 function writeContainer(value: ServiceContainer | null): void {
   if (value) globalHolder.__WBFM_SERVICE_CONTAINER__ = value;
   else delete globalHolder.__WBFM_SERVICE_CONTAINER__;
@@ -87,8 +87,8 @@ function resolveCipher(): SecretCipher {
   if (bridge) return bridge;
   return createWebCipher();
 }
-
 function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
+  reconcileStoryLineOnStartup(db);
   // v2.8：进程启动即收敛上次残留的非终态运行，避免幽灵 running/queued
   const recovered = recoverInterruptedRunJobs(db);
   if (recovered.tasks > 0 || recovered.agents > 0) {

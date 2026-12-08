@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export { parseLegacyStoryState, resolveLegacyStoryState } from './legacy';
 import {
   STORY_EVENT_SOURCES,
   STORY_EVENT_STATUSES,

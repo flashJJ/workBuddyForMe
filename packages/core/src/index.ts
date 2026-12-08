@@ -16,6 +16,7 @@ export * from './retrieval/index';
 export * from './knowledge/index';
 export * from './agents/index';
 export * from './meeting/index';
+export * from './story-line/index';
 export * from './emotion/index';
 export * from './tools/index';
 export * from './computer/index';
