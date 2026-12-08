@@ -3,7 +3,10 @@ import {
   MEMORY_CONSOLIDATE_SCAN_LIMIT,
 } from '@wbfm/shared/constants';
 import type { Memory, MemoryConsolidateSummary } from '@wbfm/shared/types';
-import { setMeta, type DatabaseInstance, type MemoryEdgeRepository, type MemoryRepository } from '@wbfm/database';
+import {
+  setMeta, createMeetingMemorySourceRepo,
+  type DatabaseInstance, type MemoryEdgeRepository, type MemoryRepository,
+} from '@wbfm/database';
 
 /**
  * v2.31 P1 空闲整理（零模型成本）：
@@ -30,18 +33,26 @@ export function normalizeMemoryContent(raw: string): string {
     .replace(/[，。,.!?！？:：;；"'“”‘’、()（）【】[\]]/g, '');
 }
 
-function exactScopeKey(memory: Memory): string {
-  return [memory.scope, memory.assistantId ?? '', memory.sourceConversationId ?? ''].join('|');
+function exactScopeKey(memory: Memory, recipientIds: string[] = []): string {
+  return [
+    memory.scope,
+    memory.assistantId ?? '',
+    memory.sourceConversationId ?? '',
+    [...recipientIds].sort().join(','),
+  ].join('|');
 }
 
 /** 计算需要改写的 subject_key：memoryId → 规范写法 */
-export function planSubjectMerge(memories: Memory[]): Map<string, string> {
+export function planSubjectMerge(
+  memories: Memory[],
+  recipients: (memoryId: string) => string[] = () => [],
+): Map<string, string> {
   const groups = new Map<string, Map<string, Memory[]>>();
   for (const memory of memories) {
     if (!memory.subjectKey || memory.pinned || memory.kind === 'constraint') continue;
     const normalized = normalizeSubjectKey(memory.subjectKey);
     if (!normalized) continue;
-    const key = `${exactScopeKey(memory)}|${normalized}`;
+    const key = `${exactScopeKey(memory, recipients(memory.id))}|${normalized}`;
     const bucket = groups.get(key) ?? new Map<string, Memory[]>();
     const same = bucket.get(memory.subjectKey) ?? [];
     same.push(memory);
@@ -65,13 +76,16 @@ export function planSubjectMerge(memories: Memory[]): Map<string, string> {
 }
 
 /** 计算需要归档的重复记忆 id（每组保留 importance 高、最近确认的一条） */
-export function planDuplicateArchive(memories: Memory[]): string[] {
+export function planDuplicateArchive(
+  memories: Memory[],
+  recipients: (memoryId: string) => string[] = () => [],
+): string[] {
   const groups = new Map<string, Memory[]>();
   for (const memory of memories) {
     if (memory.pinned || memory.kind === 'constraint') continue;
     const normalized = normalizeMemoryContent(memory.content);
     if (!normalized) continue;
-    const key = `${exactScopeKey(memory)}|${normalized}`;
+    const key = `${exactScopeKey(memory, recipients(memory.id))}|${normalized}`;
     groups.set(key, [...(groups.get(key) ?? []), memory]);
   }
   const archive: string[] = [];
@@ -100,9 +114,15 @@ export function runMemoryConsolidation(
     status: 'active',
     limit: options.limit ?? MEMORY_CONSOLIDATE_SCAN_LIMIT,
   });
+  const grantRepo = createMeetingMemorySourceRepo(db);
+  const recipientMap = new Map<string, string[]>();
+  for (const grant of grantRepo.listAllGrants()) {
+    recipientMap.set(grant.memoryId, [...(recipientMap.get(grant.memoryId) ?? []), grant.assistantId]);
+  }
+  const recipientIds = (memoryId: string) => recipientMap.get(memoryId) ?? [];
 
   let mergedSubjects = 0;
-  const subjectPlan = planSubjectMerge(memories);
+  const subjectPlan = planSubjectMerge(memories, recipientIds);
   const tx = db.transaction(() => {
     for (const [memoryId, canonical] of subjectPlan) {
       const before = memories.find((memory) => memory.id === memoryId);
@@ -113,7 +133,7 @@ export function runMemoryConsolidation(
     mergedSubjects = new Set(subjectPlan.values()).size;
 
     let archived = 0;
-    for (const memoryId of planDuplicateArchive(memories)) {
+    for (const memoryId of planDuplicateArchive(memories, recipientIds)) {
       const before = memories.find((memory) => memory.id === memoryId);
       if (!before) continue;
       repo.update(memoryId, { status: 'archived' });

@@ -74,6 +74,7 @@ export function emptyMeetingMemoryCounts(): MeetingMemoryCounts {
 export function restoreMeetingMemory(
   db: DatabaseInstance,
   payload: MeetingMemoryPayloads,
+  restoredMemoryIds: ReadonlySet<string> = new Set(),
 ): MeetingMemoryCounts {
   const counts = emptyMeetingMemoryCounts();
   const meetingExists = db.prepare(`SELECT 1 FROM meetings WHERE id = ?`);
@@ -128,7 +129,6 @@ export function restoreMeetingMemory(
     `INSERT OR IGNORE INTO meeting_memory_grants(memory_id,assistant_id,created_at)
      VALUES (?,?,?)`,
   );
-
   for (const raw of payload.meetingMemorySettings) {
     const parsed = meetingMemorySettingSchema.safeParse(raw);
     const d = parsed.success ? parsed.data : null;
@@ -224,7 +224,8 @@ export function restoreMeetingMemory(
       : [];
     const coveredBySource = meetings.some((row) => isMeetingMember(row.meeting_id, d!.assistantId));
     if (
-      !d || scope !== 'meeting' || !assistantExists.get(d.assistantId) || !coveredBySource
+      !d || !restoredMemoryIds.has(d.memoryId) || scope !== 'meeting'
+      || !assistantExists.get(d.assistantId) || !coveredBySource
     ) {
       counts.grants.skipped++;
       continue;

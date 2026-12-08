@@ -80,12 +80,14 @@ export function MeetingMemoryCandidateRow({
       <div className="flex flex-wrap gap-2">
         {available.map((member) => {
           const checked = candidate.recipientIds.includes(member.id);
+          const memoryOff = memoryEnabled.get(member.id) !== true;
           return (
             <label key={member.id} className="flex items-center gap-1 text-[11px]">
               <input
                 type="checkbox"
                 checked={checked}
-                disabled={candidate.status !== 'ready' || busy || memoryEnabled.get(member.id) !== true}
+                disabled={candidate.status !== 'ready' || busy || (memoryOff && !checked)}
+                title={memoryOff && checked ? t('meeting.memory.removeDisabledRecipient') : undefined}
                 onChange={() => {
                   const next = checked
                     ? candidate.recipientIds.filter((id) => id !== member.id)
@@ -108,7 +110,7 @@ export function MeetingMemoryCandidateRow({
           </span>
         ))}
         {confirmed && candidate.confirmedMemoryId && (
-          <Link className="text-teal-600 hover:underline" href="/settings/memory">
+          <Link className="text-teal-600 hover:underline" href="/settings#panel-memory">
             {t('meeting.memory.viewInMemory')}
           </Link>
         )}

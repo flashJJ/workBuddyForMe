@@ -158,6 +158,7 @@ describe('v11 会议记忆备份恢复', () => {
       evidence: [{ type: 'meeting_conclusion', refId: 'conclusion1' }],
     });
     expect(dstSources.listAllGrants()).toHaveLength(2);
+    dstSources.removeGrant(String(memory.id), assistants[1]!);
 
     dstDb.prepare(`UPDATE meeting_memory_candidates SET content = '本地已编辑' WHERE id = 'c1'`).run();
     createMeetingMemorySettingsRepo(dstDb).update('m1', {
@@ -170,7 +171,7 @@ describe('v11 会议记忆备份恢复', () => {
       readEnabled: false, captureEnabled: true,
     });
     expect(dstSources.listAll()).toHaveLength(1);
-    expect(dstSources.listAllGrants()).toHaveLength(2);
+    expect(dstSources.listAllGrants().map((grant) => grant.assistantId)).toEqual([assistants[0]]);
     const recipientCount = dstDb
       .prepare(`SELECT COUNT(*) AS n FROM meeting_memory_candidate_grants`)
       .get() as { n: number };
@@ -252,7 +253,7 @@ describe('v11 会议记忆备份恢复', () => {
         { memoryId: mid, assistantId: 'builtin-general', createdAt: NOW },
         { memoryId: '999', assistantId: 'builtin-general', createdAt: NOW },
       ],
-    });
+    }, new Set([mid]));
     expect(counts.settings.skipped).toBe(1);
     expect(counts.batches.skipped).toBe(1);
     expect(counts.candidates.skipped).toBe(1);

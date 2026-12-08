@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDatabase, createMemoryEdgeRepository, type DatabaseInstance } from '@wbfm/database';
+import {
+  createDatabase, createMemoryEdgeRepository, createMeetingMemorySourceRepo,
+  type DatabaseInstance,
+} from '@wbfm/database';
 import type { Memory } from '@wbfm/shared/types';
 import type { SecretCipher } from '../../secrets/cipher';
 import { createWebCipher } from '../../secrets/cipher';
@@ -45,6 +48,17 @@ describe('空闲整理纯函数（v2.31）', () => {
     expect(plan.has('4')).toBe(false);
   });
 
+  it('会议记忆接收者集合不同则不合并归档，即使正文与 subject 相同', () => {
+    const memories = [
+      memoryOf('1', { scope: 'meeting', content: '相同决定', subjectKey: 'release' }),
+      memoryOf('2', { scope: 'meeting', content: '相同决定', subjectKey: 'release' }),
+    ];
+    const recipients = (id: string) => id === '1' ? ['a', 'b'] : ['a', 'c'];
+    expect(planDuplicateArchive(memories, recipients)).toEqual([]);
+    expect([...planSubjectMerge(memories, recipients).values()]).toEqual([]);
+    expect(planDuplicateArchive(memories, () => ['a', 'b'])).toEqual(['2']);
+  });
+
   it('重复内容保留 importance 最高的一条', () => {
     const archive = planDuplicateArchive([
       memoryOf('1', { content: '用户喜欢猫。', importance: 0.4 }),
@@ -64,6 +78,24 @@ describe('空闲整理服务（v2.31）', () => {
     db = createDatabase(':memory:');
     cipher = createWebCipher();
     vi.clearAllMocks();
+  });
+
+  it('服务层读取真实授权，不归档不同接收者的同文会议记忆', async () => {
+    const service = createMemoryService({ db, cipher });
+    const first = await service.rememberOne({
+      kind: 'fact', content: '共同决定', importance: 0.8,
+      scope: 'meeting', recipientIds: ['a', 'b'], source: 'meeting',
+    });
+    const second = await service.rememberOne({
+      kind: 'fact', content: '共同决定。', importance: 0.7,
+      scope: 'meeting', recipientIds: ['a', 'c'], source: 'meeting',
+    });
+    const grants = createMeetingMemorySourceRepo(db);
+    grants.replaceGrants(first.id, ['a', 'b']);
+    grants.replaceGrants(second.id, ['a', 'c']);
+    expect(service.consolidate().archived).toBe(0);
+    expect(service.get(first.id)?.status).toBe('active');
+    expect(service.get(second.id)?.status).toBe('active');
   });
 
   it('归档重复内容、合并同义主体、清理悬空边并写入摘要', async () => {

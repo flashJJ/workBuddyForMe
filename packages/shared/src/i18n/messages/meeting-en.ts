@@ -139,6 +139,7 @@ export const enMeeting = {
     discard: 'Discard',
     discardedHint: 'Discarded items stay discarded when preparing again.',
     selectCandidate: 'Select this memory',
+    removeDisabledRecipient: 'Memory is off for this member; remove this recipient before confirming',
     selectedCount: '{count} selected',
     confirm: 'Confirm selected memories',
     confidence: 'Confidence {value}%',

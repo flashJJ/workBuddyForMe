@@ -60,8 +60,8 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
         searchMemoryVectors(db, {
           vector: effectiveVector,
           k: 1,
-          // 会议候选只能与同一可见性边界内的记忆做语义去重，禁止跨私有/共享/全局合并。
-          ...(ctx.source === 'meeting' ? { exactScope } : {}),
+          // 所有自动合并都限制在同一精确作用域；会议还要求完全相同的接收者集合。
+          exactScope,
         })[0],
       );
       if (hit) nearest = { id: String(hit.id), distance: hit.distance };

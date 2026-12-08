@@ -139,6 +139,7 @@ export const zhMeeting = {
     discard: '丢弃',
     discardedHint: '已丢弃；重复整理不会自动复活。',
     selectCandidate: '选择这条记忆',
+    removeDisabledRecipient: '该成员已关闭记忆；请先移除这个接收者再确认',
     selectedCount: '已选择 {count} 条',
     confirm: '确认写入选中记忆',
     confidence: '置信度 {value}%',
