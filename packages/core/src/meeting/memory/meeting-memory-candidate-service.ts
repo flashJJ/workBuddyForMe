@@ -213,6 +213,13 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
     return candidates.discardCandidate(candidateId, editVersion, new Date().toISOString());
   }
 
+  function replayConfirmed(candidate: MeetingMemoryCandidate, result: MeetingMemoryConfirmationResult): boolean {
+    if (candidate.status !== 'confirmed' || !candidate.confirmedMemoryId) return false;
+    result.skipped += 1;
+    result.items.push({ candidateId: candidate.id, editVersion: candidate.editVersion,
+      memoryId: candidate.confirmedMemoryId, action: candidate.confirmationAction ?? 'replay' });
+    return true;
+  }
   async function confirm(meetingId: string, input: {
     requestId: string;
     candidates: Array<{ candidateId: string; editVersion: number }>;
@@ -227,15 +234,7 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
         result.failures.push({ candidateId: selection.candidateId, message: '候选不存在' });
         continue;
       }
-      if (candidate.status === 'confirmed' && candidate.confirmedMemoryId) {
-        const action = candidate.confirmationAction ?? 'replay';
-        result.skipped += 1;
-        result.items.push({
-          candidateId: candidate.id, editVersion: candidate.editVersion,
-          memoryId: candidate.confirmedMemoryId, action,
-        });
-        continue;
-      }
+      if (replayConfirmed(candidate, result)) continue;
       if (candidate.status !== 'ready' || candidate.editVersion !== selection.editVersion) {
         result.failures.push({ candidateId: candidate.id, message: '候选状态或编辑版本已变化' });
         continue;
@@ -282,6 +281,9 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
           memoryId, action,
         });
       } catch (error) {
+        // 跨连接并发时，败者事务已回滚；重读胜者状态并回放同一记忆，避免把幂等竞争报成失败。
+        const confirmed = candidates.getCandidate(candidate.id);
+        if (confirmed && replayConfirmed(confirmed, result)) continue;
         result.failures.push({
           candidateId: candidate.id,
           message: error instanceof Error ? error.message : '确认失败',
