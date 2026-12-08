@@ -1,5 +1,6 @@
 import { z } from 'zod';
 export { parseLegacyStoryState, resolveLegacyStoryState } from './legacy';
+export * from './review';
 import {
   STORY_EVENT_SOURCES,
   STORY_EVENT_STATUSES,
