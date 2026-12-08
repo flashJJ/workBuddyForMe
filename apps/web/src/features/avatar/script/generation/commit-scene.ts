@@ -29,11 +29,20 @@ import {
 } from './story';
 import { sceneMetaFor, sceneMotifs } from './service-helpers';
 
+export interface CommittedSceneMeta {
+  scene: Scene;
+  meta: PetScriptStoryMeta;
+  atMs: number;
+  trigger: string;
+}
+
 export interface CommitSceneDeps {
   storyStore: PetScriptStoryStore;
   journalStore?: PetScriptJournalStore;
   save: (state: PetScriptGenerationState) => void;
   nowMs: () => number;
+  /** 队列/剧情/日记均保存成功后调用；失败由生产适配器决定是否降级。 */
+  onCommitted?: (input: CommittedSceneMeta) => void;
 }
 
 export interface CommitSceneInput {
@@ -78,6 +87,7 @@ export function commitGeneratedScene(
     scenes: enqueueScene(input.state.scenes, scene),
   };
   deps.save(next);
+  const atMs = deps.nowMs();
   if (deps.journalStore) {
     const journal = recordGenerated(resolveJournal(deps.journalStore.load()), {
       sceneId: scene.id,
@@ -85,11 +95,12 @@ export function commitGeneratedScene(
       theme: meta.theme,
       trigger,
       source: source ?? 'manual',
-      at: deps.nowMs(),
+      at: atMs,
       scene,
     });
     deps.journalStore.save(journal);
   }
+  deps.onCommitted?.({ scene, meta, atMs, trigger });
   return {
     ok: true,
     reason: 'ok',

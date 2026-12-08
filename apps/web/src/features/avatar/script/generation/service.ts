@@ -3,6 +3,7 @@ import type { ResolvedChatTarget } from '@wbfm/core/chat';
 import type {
   PetScriptGenerationResult,
   PetScriptGenerationView,
+  PetScriptStoryMeta,
   PetScriptStorySummary,
   Scene,
   ShowType,
@@ -61,6 +62,9 @@ export interface PetScriptGeneratorDeps {
   /** 记忆库读取（可选；失败降级为无画像） */
   memories?: () => readonly Memory[];
   journalStore?: PetScriptJournalStore;
+  onSceneCommitted?: (input: {
+    scene: Scene; meta: PetScriptStoryMeta; atMs: number; trigger: string;
+  }) => void;
   /** 解析默认对话模型；无模型时抛错 */
   resolveTarget: () => ResolvedChatTarget;
   complete: (target: ResolvedChatTarget, params: { system: string; user: string }) => Promise<string>;
@@ -128,6 +132,7 @@ export function createPetScriptGenerator(deps: PetScriptGeneratorDeps): PetScrip
       journalStore: deps.journalStore,
       save,
       nowMs: () => now().getTime(),
+      onCommitted: deps.onSceneCommitted,
     });
   }
 
