@@ -30,6 +30,7 @@ exports[`工具契约快照 > 内置工具的权限/确认/必填参数与快照
   "pet_stage|permission=read|alwaysConfirm=false|required=action",
   "read_fetched|permission=read|alwaysConfirm=false|required=url",
   "screen_snapshot|permission=read|alwaysConfirm=false|required=",
+  "story_recall|permission=read|alwaysConfirm=false|required=",
   "todo_write|permission=read|alwaysConfirm=false|required=todos",
   "uia_list|permission=read|alwaysConfirm=false|required=",
   "web_search|permission=read|alwaysConfirm=false|required=query",
