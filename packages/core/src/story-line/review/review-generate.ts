@@ -9,6 +9,7 @@ import { ApiError } from '@wbfm/shared/errors';
 import type { StoryReview } from '@wbfm/shared/types';
 import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
 import { collectReviewMaterial, type ReviewMaterial } from './review-material';
+import { refreshReviewSources } from './review-source-guard';
 
 const outputSchema = z.object({
   title: z.string().trim().min(1).max(160),
@@ -100,8 +101,6 @@ export function createReviewGenerator(deps: ReviewGenerateDeps) {
     assistantId: string; weekKey: string; meetingMemberIds?: string[]; signal?: AbortSignal;
     expectedVersion?: number;
   }): Promise<StoryReview> {
-    const material = collectReviewMaterial(deps.db, options);
-    if (material.events.length === 0) throw ApiError.validation('本周没有可回顾的有效故事事件');
     const existing = reviews.activeForWeek(options.assistantId, options.weekKey);
     if (existing?.status === 'generating') throw ApiError.conflict('本周故事回顾正在生成');
     if (existing?.status === 'confirmed') throw ApiError.conflict('本周已确认故事回顾；如需重写请先丢弃当前版本');
@@ -109,9 +108,19 @@ export function createReviewGenerator(deps: ReviewGenerateDeps) {
       if (options.expectedVersion !== undefined && options.expectedVersion !== existing.version) {
         throw ApiError.conflict('故事回顾已被其他操作更新，请刷新后重试');
       }
-      return existing;
+      const valid = refreshReviewSources(deps.db, existing, {
+        ...(options.meetingMemberIds !== undefined
+          ? { meetingMemberIds: options.meetingMemberIds } : {}),
+        updatedAt: now(),
+      });
+      if (valid.status === 'invalidated') {
+        throw ApiError.conflict(`草案来源已失效：${valid.invalidReason ?? 'source-invalid'}`);
+      }
+      return valid;
     }
 
+    const material = collectReviewMaterial(deps.db, options);
+    if (material.events.length === 0) throw ApiError.validation('本周没有可回顾的有效故事事件');
     const at = now();
     const failed = reviews.latestFailedForWeek(options.assistantId, material.week.weekKey);
     const reviewId = failed?.id ?? id();

@@ -83,7 +83,9 @@ describe('story_recall 数据面', () => {
     const broken = await storyRecallTool.run({}, { assistantId: 'a', recallStory: () => {
       throw new Error('db down');
     } } as unknown as ToolContext);
-    expect(broken).toMatchObject({ ok: false, summary: '故事回忆降级' });
+    expect(broken).toMatchObject({ ok: false, summary: '故事回忆降级',
+      output: '故事回忆暂时不可用，请稍后重试' });
+    expect(broken.output).not.toContain('db down');
     expect(storyRecallTool.permission).toBe('read');
   });
 });
