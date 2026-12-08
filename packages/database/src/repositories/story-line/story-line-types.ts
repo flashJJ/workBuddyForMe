@@ -124,5 +124,6 @@ export interface StoryEventListFilter {
   keyword?: string;
   limit?: number;
   beforeOccurredAt?: string;
+  afterOccurredAt?: string;
   beforeId?: string;
 }
