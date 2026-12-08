@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { applyMigrations, getSchemaVersion } from './runner';
+import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runner';
 
 function createV65Database(): Database.Database {
   const db = new Database(':memory:');
@@ -35,7 +35,7 @@ describe('v066 消息 FTS 改 external content + rowid', () => {
   it('从 v65 升级：回填可查，插入/更新/删除由触发器同步', () => {
     const db = createV65Database();
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(67);
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
 
     expect(matchIds(db, '"登录报错"')).toEqual(['m1']);
 

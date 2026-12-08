@@ -26,8 +26,8 @@ describe('v042 迁移：可维护底座', () => {
   it('全新库：skill_versions / active_version / published_version 就位', () => {
     const db = new Database(':memory:');
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(67);
-    expect(LATEST_SCHEMA_VERSION).toBe(67);
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(42);
 
     const tables = db
       .prepare(`SELECT name FROM sqlite_master WHERE type='table'`)
@@ -64,8 +64,10 @@ describe('v042 迁移：可维护底座', () => {
     insertVersion(db, 'wf-draft', 1, null);
 
     const result = applyMigrations(db);
-    expect(result.applied).toEqual([42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]);
-    expect(getSchemaVersion(db)).toBe(67);
+    expect(result.applied).toEqual(
+      Array.from({ length: LATEST_SCHEMA_VERSION - 42 + 1 }, (_, index) => 42 + index),
+    );
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
 
     const published = db
       .prepare('SELECT published_version FROM workflows WHERE id = ?')
@@ -90,7 +92,7 @@ describe('v042 迁移：可维护底座', () => {
     applyMigrations(db);
     migrateV042(db);
     expect(() => migrateV042(db)).not.toThrow();
-    expect(getSchemaVersion(db)).toBe(67);
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
     db.close();
   });
 });

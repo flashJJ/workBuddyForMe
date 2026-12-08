@@ -23,8 +23,10 @@ describe('v014 迁移：voice_models 下载状态表', () => {
     expect(getSchemaVersion(db)).toBe(13);
 
     const result = applyMigrations(db);
-            expect(result.applied).toEqual([14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]);
-    expect(LATEST_SCHEMA_VERSION).toBe(67);
+    expect(result.applied).toEqual(
+      Array.from({ length: LATEST_SCHEMA_VERSION - 14 + 1 }, (_, index) => 14 + index),
+    );
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(14);
 
     db.prepare(
       `INSERT INTO voice_models(kind, model_id, status, bytes_total, bytes_done, updated_at)

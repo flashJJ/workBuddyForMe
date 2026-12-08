@@ -33,8 +33,8 @@ describe('v049 迁移：文档解析版本', () => {
   it('全新库：版本 49，parse_version 默认为 0', () => {
     const db = new Database(':memory:');
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(67);
-    expect(LATEST_SCHEMA_VERSION).toBe(67);
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(49);
     db.close();
   });
 
@@ -45,7 +45,9 @@ describe('v049 迁移：文档解析版本', () => {
     insertDocument(db, 'legacy', false);
 
     const result = applyMigrations(db);
-    expect(result.applied).toEqual([49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]);
+    expect(result.applied).toEqual(
+      Array.from({ length: LATEST_SCHEMA_VERSION - 49 + 1 }, (_, index) => 49 + index),
+    );
     expect(parseVersion(db, 'with-block')).toBe(1);
     expect(parseVersion(db, 'legacy')).toBe(0);
     db.close();

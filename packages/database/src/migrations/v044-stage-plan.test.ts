@@ -14,8 +14,8 @@ describe('v044 迁移：阶段计划与模型字段', () => {
   it('全新库：版本 45、阶段表与三处加列就位', () => {
     const db = new Database(':memory:');
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(67);
-    expect(LATEST_SCHEMA_VERSION).toBe(67);
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(44);
 
     const tables = new Set(
       (db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as Array<{
@@ -46,8 +46,10 @@ describe('v044 迁移：阶段计划与模型字段', () => {
     ).run();
 
     const result = applyMigrations(db);
-    expect(result.applied).toEqual([44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]);
-    expect(getSchemaVersion(db)).toBe(67);
+    expect(result.applied).toEqual(
+      Array.from({ length: LATEST_SCHEMA_VERSION - 44 + 1 }, (_, index) => 44 + index),
+    );
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
 
     const conversation = db
       .prepare(`SELECT model_id FROM conversations WHERE id = 'c1'`)

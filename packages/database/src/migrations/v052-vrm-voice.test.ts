@@ -18,9 +18,11 @@ describe('v052 vrm_avatars.voice_sid', () => {
     const db = createV51Database();
     const result = applyMigrations(db);
 
-    expect(result.applied).toEqual([52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]);
+    expect(result.applied).toEqual(
+      Array.from({ length: LATEST_SCHEMA_VERSION - 52 + 1 }, (_, index) => 52 + index),
+    );
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
-    expect(LATEST_SCHEMA_VERSION).toBe(67);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(52);
 
     const columns = db.prepare('PRAGMA table_info(vrm_avatars)').all() as Array<{ name: string }>;
     expect(columns.map((column) => column.name)).toContain('voice_sid');

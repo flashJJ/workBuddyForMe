@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { ensureMessagesFts } from '../client';
-import { applyMigrations, getSchemaVersion } from './runner';
+import { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './runner';
 
 function createV64Database(): Database.Database {
   const db = new Database(':memory:');
@@ -36,7 +36,7 @@ describe('v065 消息 FTS5 trigram 索引', () => {
   it('存量回填可查；插入/更新/删除由触发器同步', () => {
     const db = createV64Database();
     applyMigrations(db);
-    expect(getSchemaVersion(db)).toBe(67);
+    expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
 
     // 存量回填：3 字以上中文子串可命中
     expect(matchIds(db, '"登录报错"')).toEqual(['m1']);
