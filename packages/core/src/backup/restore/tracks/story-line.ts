@@ -63,7 +63,8 @@ export function restoreStoryLine(
     } catch { counts.threads.skipped++; }
   }
 
-  const memoryExists = db.prepare(`SELECT 1 FROM memories WHERE id=? AND status='active'`);
+  const memoryExists = db.prepare(`SELECT 1 FROM memories
+    WHERE id=? AND status='active' AND (ttl_at IS NULL OR ttl_at > ?)`);
   const sourceExists = db.prepare(`SELECT 1 FROM meeting_memory_sources
     WHERE memory_id=? AND meeting_id=? AND source_event_id=?`);
   const insertEvent = db.prepare(`INSERT OR IGNORE INTO story_events(
@@ -74,12 +75,15 @@ export function restoreStoryLine(
     const parsed = eventSchema.safeParse(raw);
     if (!parsed.success) { counts.events.skipped++; continue; }
     const d = parsed.data;
-    if (d.memoryId && d.status === 'active') {
-      if (!memoryExists.get(d.memoryId) || (d.sourceType === 'meeting' &&
-        !sourceExists.get(d.memoryId, d.meetingId, d.sourceEventId))) {
-        counts.events.skipped++;
-        continue;
-      }
+    const now = new Date().toISOString();
+    const invalidPerformanceMemory = d.sourceType === 'performance' && Boolean(d.memoryId);
+    const missingMeetingMemory = d.sourceType === 'meeting' && d.status === 'active' && !d.memoryId;
+    const invalidMeetingMemory = d.sourceType === 'meeting' && d.status === 'active' && Boolean(d.memoryId)
+      && (!memoryExists.get(d.memoryId, now)
+        || !sourceExists.get(d.memoryId, d.meetingId, d.sourceEventId));
+    if (invalidPerformanceMemory || missingMeetingMemory || invalidMeetingMemory) {
+      counts.events.skipped++;
+      continue;
     }
     const threadId = d.threadId && threadExists.get(d.threadId) ? d.threadId : null;
     try {

@@ -125,6 +125,38 @@ describe('会议故事投影与授权查询', () => {
       .some((event) => event.memoryId === merged.id)).toBe(false);
   });
 
+  it('异常演出记忆引用、forgotten 与过期 TTL 不得从助手入口返回正文', async () => {
+    const secret = await meetingMemory('cross-scope-secret', ['a']);
+    const events = createStoryEventRepo(db);
+    events.insert({ id: 'perf-with-memory', sourceType: 'performance',
+      sourceKey: 'performance:abnormal', sourceEventId: 'abnormal', sceneId: 'abnormal',
+      memoryId: secret.id, eventType: 'scene', title: '异常演出', occurredAt: NOW,
+      createdAt: NOW, updatedAt: NOW });
+    const forgotten = await meetingMemory('forgotten-but-active-secret', ['a']);
+    addSource(forgotten.id, 'm1', 'decision:forgotten');
+    createMeetingStoryProjection(db).backfill(NOW);
+    const forgottenEvent = events.list({ memoryId: forgotten.id, limit: 50 }).items[0]!;
+    events.forget(forgottenEvent.id, NOW);
+    const expired = await memory.rememberOne({ kind: 'fact', content: 'expired-secret',
+      importance: 0.8, scope: 'assistant', assistantId: 'a', ttlAt: '2020-01-01T00:00:00.000Z' });
+    events.insert({ id: 'expired-event', sourceType: 'performance',
+      sourceKey: 'performance:expired', sourceEventId: 'expired', sceneId: 'expired',
+      memoryId: expired.id, eventType: 'scene', title: '过期', occurredAt: NOW,
+      createdAt: NOW, updatedAt: NOW });
+
+    const query = createStoryLineQuery(db);
+    const visible = query.list({ limit: 50, status: 'forgotten' },
+      { viewer: 'assistant', assistantId: 'b' }).items;
+    expect(visible.map((event) => event.id)).not.toContain('perf-with-memory');
+    expect(visible.some((event) => event.memoryContent?.includes('secret'))).toBe(false);
+    expect(query.list({ limit: 50 }, { viewer: 'assistant', assistantId: 'a' }).items
+      .map((event) => event.id)).not.toContain('expired-event');
+    const managed = query.list({ status: 'forgotten' }, { viewer: 'user' }).items;
+    expect(managed.some((event) => event.id === forgottenEvent.id && event.status === 'active')).toBe(false);
+    expect(managed.some((event) => event.memoryContent === 'forgotten-but-active-secret'
+      && event.status === 'forgotten')).toBe(true);
+  });
+
   it('来源与故事投影在同一事务，失败整体回滚；普通私聊不入账', async () => {
     const privateMemory = await memory.rememberOne({ kind: 'fact', content: '普通私聊秘密',
       importance: 0.8, scope: 'assistant', assistantId: 'a', source: 'extract' });

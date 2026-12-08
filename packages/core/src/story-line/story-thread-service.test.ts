@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDatabase, type DatabaseInstance } from '@wbfm/database';
+import { createDatabase, createStoryEventRepo, type DatabaseInstance } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import { createStoryThreadService } from './story-thread-service';
 import { recordPerformanceStory } from './performance-story-ingest';
@@ -37,9 +37,31 @@ describe('故事线索服务', () => {
 
     const removed = service.setEventThread(event.id, { threadId: null }, at);
     expect(removed?.threadId).toBeNull();
+    expect(service.list().items[0]?.lastEventAt).toBeNull();
     expect(() => service.setEventThread(event.id, { threadId: 'missing' }, at)).toThrow(/not found|不存在/i);
     expect(() => service.update('missing', { title: 'x' }, at)).toThrow(ApiError);
     expect(audit.append).toHaveBeenCalledWith(expect.objectContaining({ kind: 'story_thread_created' }));
+  });
+
+  it('换绑与遗忘后重算原线索最近事件，不保留已移除时间', () => {
+    const service = createStoryThreadService(db);
+    const first = service.create({ title: '原线', theme: '', tags: [] }, at);
+    const second = service.create({ title: '新线', theme: '', tags: [] }, at);
+    const older = recordPerformanceStory(db, { sceneId: 'gen.older', title: '较早',
+      occurredAt: '2026-12-01T00:00:00.000Z' }).event;
+    const newer = recordPerformanceStory(db, { sceneId: 'gen.newer', title: '较新',
+      occurredAt: at }).event;
+    service.setEventThread(older.id, { threadId: first.id }, at);
+    service.setEventThread(newer.id, { threadId: first.id }, at);
+    service.setEventThread(newer.id, { threadId: second.id }, at);
+    expect(service.list().items.find((thread) => thread.id === first.id)?.lastEventAt)
+      .toBe('2026-12-01T00:00:00.000Z');
+    expect(service.list().items.find((thread) => thread.id === second.id)?.lastEventAt).toBe(at);
+
+    createStoryEventRepo(db).forget(newer.id, at);
+    expect(service.list().items.find((thread) => thread.id === second.id)?.lastEventAt).toBeNull();
+    expect(service.list().items.find((thread) => thread.id === first.id)?.lastEventAt)
+      .toBe('2026-12-01T00:00:00.000Z');
   });
 
   it('遗忘事件不能重新归入线索', () => {

@@ -52,7 +52,8 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
       (manifest.tracks.events?.meetingMemorySourceCount ?? 0) > 0 ||
       (manifest.tracks.events?.meetingMemoryGrantCount ?? 0) > 0 ||
       (manifest.tracks.events?.storyEventCount ?? 0) > 0 ||
-      (manifest.tracks.events?.storyThreadCount ?? 0) > 0)
+      (manifest.tracks.events?.storyThreadCount ?? 0) > 0 ||
+      (manifest.tracks.events?.storyMigrationCount ?? 0) > 0)
   ) {
     tracks.push('events');
   }

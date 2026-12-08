@@ -87,6 +87,20 @@ export function createStoryThreadRepo(db: DatabaseInstance) {
     ).run(occurredAt, updatedAt, threadId, occurredAt);
   }
 
+  /** 移出、换绑或遗忘后，以仍 active 的事件重算；最大时间未变时不额外增加版本。 */
+  function recalculateLastEventAt(threadId: string, updatedAt: string): void {
+    db.prepare(
+      `UPDATE story_threads SET
+         last_event_at=(SELECT MAX(e.occurred_at) FROM story_events e
+           WHERE e.thread_id=story_threads.id AND e.status='active'),
+         updated_at=?, version=version+1
+       WHERE id=? AND last_event_at IS NOT (
+         SELECT MAX(e.occurred_at) FROM story_events e
+           WHERE e.thread_id=story_threads.id AND e.status='active'
+       )`,
+    ).run(updatedAt, threadId);
+  }
+
   function markMigrated(id: string, appliedAt: string, summary: unknown): void {
     db.prepare(
       `INSERT OR REPLACE INTO story_migrations(id,applied_at,summary_json) VALUES (?,?,?)`,
@@ -101,7 +115,7 @@ export function createStoryThreadRepo(db: DatabaseInstance) {
     catch { return { appliedAt: row.applied_at, summary: null }; }
   }
 
-  return { get, insert, list, update, touchFromEvent, markMigrated, migration };
+  return { get, insert, list, update, touchFromEvent, recalculateLastEventAt, markMigrated, migration };
 }
 
 export type StoryThreadRepo = ReturnType<typeof createStoryThreadRepo>;

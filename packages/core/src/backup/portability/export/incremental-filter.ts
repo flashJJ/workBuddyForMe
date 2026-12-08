@@ -263,6 +263,9 @@ export function eventsTotal(manifest: EventsManifest): number {
     (manifest.meetingMemoryCandidateCount ?? 0) +
     (manifest.meetingMemorySourceCount ?? 0) +
     (manifest.meetingMemoryGrantCount ?? 0) +
+    (manifest.storyEventCount ?? 0) +
+    (manifest.storyThreadCount ?? 0) +
+    (manifest.storyMigrationCount ?? 0) +
     (manifest.workspaceFileCount ?? 0) +
     (manifest.selfProfileCount ?? 0) +
     (manifest.selfMemoryCount ?? 0) +

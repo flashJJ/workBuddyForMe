@@ -52,13 +52,6 @@ export function createStoryThreadService(db: DatabaseInstance, audit?: AuditServ
       throw ApiError.notFound('故事线索', input.threadId);
     }
     const changed = events.setThread(eventId, input.threadId, now);
-    if (changed && input.threadId) {
-      const occurredAt = event.occurredAt;
-      const tx = db.transaction(() => {
-        threads.touchFromEvent(input.threadId!, occurredAt, now);
-      });
-      tx();
-    }
     if (changed) {
       audit?.append({ kind: 'story_event_linked', actor: 'user',
         outcome: `${eventId}:${input.threadId ?? 'none'}` });
