@@ -144,7 +144,8 @@ export function restoreProvenance(
        @sourceTurnId, @linkedReminderId, @linkedFlowRunId, @createdAt, @updatedAt)`,
   );
 
-  counts.memories = restoreMemories(db, payloads.memories);
+  const restoredMemoryIds = new Set<string>();
+  counts.memories = restoreMemories(db, payloads.memories, (id) => restoredMemoryIds.add(id));
 
   // 2. 会议结论：会议不存在则跳过（不产生悬空结论）
   for (const raw of payloads.meetingConclusions) {
@@ -211,6 +212,7 @@ export function restoreProvenance(
   const meetingMemory = restoreMeetingMemory(
     db,
     payloads.meetingMemory ?? emptyMeetingMemoryPayloads(),
+    restoredMemoryIds,
   );
   counts.meetingMemory = meetingMemory;
 

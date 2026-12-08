@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { MeetingMemoryCandidate } from '@wbfm/shared/types';
+import type { Assistant, MeetingMemoryCandidate } from '@wbfm/shared/types';
 import { MeetingMemoryPanel } from './meeting-memory-panel';
 
 const api = vi.hoisted(() => ({
@@ -36,7 +36,7 @@ function candidate(overrides: Partial<MeetingMemoryCandidate> = {}): MeetingMemo
 const assistants = [
   { id: 'a', name: '阿策', memoryEnabled: true },
   { id: 'b', name: '阿审', memoryEnabled: true },
-] as never[];
+] as Assistant[];
 
 function view(items: MeetingMemoryCandidate[]) {
   return {
@@ -64,13 +64,16 @@ describe('MeetingMemoryPanel', () => {
     });
   });
 
-  function renderPanel() {
+  function renderPanel(memoryEnabled: Record<string, boolean> = {}) {
     const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
       <QueryClientProvider client={query}>
         <MeetingMemoryPanel
           meetingId="m1" members={[{ id: 'a', name: '阿策' }, { id: 'b', name: '阿审' }]}
-          assistants={assistants} active={false}
+          assistants={assistants.map((assistant) => ({
+            ...assistant,
+            memoryEnabled: memoryEnabled[assistant.id] ?? assistant.memoryEnabled,
+          }))} active={false}
         />
       </QueryClientProvider>,
     );
@@ -102,6 +105,20 @@ describe('MeetingMemoryPanel', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
       expect.stringContaining('/c1'),
       expect.objectContaining({ content: '下周一发布', editVersion: 1 }),
+    ));
+  });
+
+  it('已关闭记忆的已选成员仍可移除，避免确认死锁', async () => {
+    const user = userEvent.setup();
+    renderPanel({ b: false });
+    await screen.findByText('周五发布');
+    const memberB = screen.getByText('阿审').closest('label')!.querySelector('input')!;
+    expect(memberB).toBeChecked();
+    expect(memberB).toBeEnabled();
+    await user.click(memberB);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
+      expect.stringContaining('/c1'),
+      expect.objectContaining({ recipientIds: ['a'], editVersion: 1 }),
     ));
   });
 

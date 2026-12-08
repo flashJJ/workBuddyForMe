@@ -69,6 +69,7 @@ const memorySchema = z.object({
 export function restoreMemories(
   db: DatabaseInstance,
   memories: unknown[],
+  onImported?: (memoryId: string) => void,
 ): { imported: number; skipped: number } {
   const count = { imported: 0, skipped: 0 };
   const insertMemory = db.prepare(
@@ -125,6 +126,7 @@ export function restoreMemories(
       });
       if (result.changes > 0) {
         count.imported++;
+        onImported?.(d.id);
         // v2.26：恢复后同步关键词索引（向量不入档，语义召回需重新嵌入）
         upsertMemoryFts(db, { id: Number(d.id), content: d.content });
       } else count.skipped++;

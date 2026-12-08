@@ -78,6 +78,19 @@ describe('M3 长期记忆服务', () => {
     expect(stored.importance).toBe(0.9);
   });
 
+  it('语义去重不跨助手、会话或全局作用域合并', async () => {
+    mockEmbeddingByCall([[A], [NEAR_A], [NEAR_A], [NEAR_A]]);
+    const memory = createMemoryService({ db, cipher });
+    const scopes = [
+      { scope: 'assistant', assistantId: 'a1' }, { scope: 'assistant', assistantId: 'a2' },
+      { scope: 'conversation', assistantId: 'a1', sourceConversationId: 'c1' }, { scope: 'global' },
+    ] as const;
+    const results = [];
+    for (const options of scopes) results.push(await memory.rememberCandidates([fact('相似偏好')], options));
+    expect(results.map((r) => [r.created, r.updated])).toEqual(scopes.map(() => [1, 0]));
+    expect(memory.list()).toHaveLength(4);
+  });
+
   it('低相似记忆新建：正交向量产生两条', async () => {
     mockEmbeddingByCall([[A], [ORTHOGONAL]]);
     const memory = createMemoryService({ db, cipher });
@@ -271,9 +284,7 @@ describe('M3 长期记忆服务', () => {
     const notices = await writeRealtimeConstraints({
       memory,
       userContent: '我对花生过敏。我不能吃海鲜。以后不要熬夜。',
-      conversationId: 'c1',
-      assistantId: 'a1',
-      sourceMessageId: 'm1',
+      conversationId: 'c1', assistantId: 'a1', sourceMessageId: 'm1',
     });
     expect(notices).toHaveLength(2);
     expect(notices[0]?.content).toContain('花生');
