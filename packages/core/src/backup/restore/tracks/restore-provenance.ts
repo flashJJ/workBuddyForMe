@@ -26,6 +26,11 @@ import {
   type MeetingMemoryCounts,
   type MeetingMemoryPayloads,
 } from './meeting-memory/restore';
+import {
+  emptyStoryLineCounts,
+  restoreStoryLine,
+  type StoryLineRestoreCounts,
+} from './story-line';
 
 const conclusionSchema = z.object({
   meetingId: z.string().min(1),
@@ -60,6 +65,7 @@ export interface ProvenanceTrackPayloads {
   workspace: WorkspaceBackupPayload;
   /** v11；直接调用旧测试夹具时可省略，按空数组处理 */
   meetingMemory?: MeetingMemoryPayloads;
+  storyLine?: { events: unknown[]; threads: unknown[]; migrations: unknown[] };
 }
 
 export interface ProvenanceRestoreCounts {
@@ -69,6 +75,7 @@ export interface ProvenanceRestoreCounts {
   workspace: { imported: number; skipped: number };
   /** v11；旧调用方手工构造计数时可省略 */
   meetingMemory?: MeetingMemoryCounts;
+  storyLine?: StoryLineRestoreCounts;
 }
 
 function readArray(buf: Buffer | undefined, filename: string): unknown[] {
@@ -88,6 +95,11 @@ export function readProvenancePayloads(files: ReadonlyMap<string, Buffer>): Prov
     meetingActionItems: readArray(files.get('meetingActionItems.json'), 'meetingActionItems.json'),
     workspace: readWorkspace(files.get('memoryWorkspace.json')),
     meetingMemory: readMeetingMemoryPayloads(files),
+    storyLine: {
+      events: readArray(files.get('storyEvents.json'), 'storyEvents.json'),
+      threads: readArray(files.get('storyThreads.json'), 'storyThreads.json'),
+      migrations: readArray(files.get('storyMigrations.json'), 'storyMigrations.json'),
+    },
   };
 }
 
@@ -129,6 +141,7 @@ export function restoreProvenance(
     meetingActionItems: { imported: 0, skipped: 0 },
     workspace: { imported: 0, skipped: 0 },
     meetingMemory: emptyMeetingMemoryCounts(),
+    storyLine: emptyStoryLineCounts(),
   };
   const meetingExists = db.prepare(`SELECT 1 FROM meetings WHERE id = ?`);
   const insertConclusion = db.prepare(
@@ -225,6 +238,9 @@ export function restoreProvenance(
     },
   );
   counts.meetingMemory = meetingMemory;
+  counts.storyLine = restoreStoryLine(db, payloads.storyLine ?? {
+    events: [], threads: [], migrations: [],
+  });
 
   return counts;
 }
@@ -236,6 +252,9 @@ export function provenanceTotal(counts: ProvenanceRestoreCounts): number {
     counts.meetingConclusions.imported + counts.meetingConclusions.skipped +
     counts.meetingActionItems.imported + counts.meetingActionItems.skipped +
     counts.workspace.imported + counts.workspace.skipped +
-    (counts.meetingMemory ? meetingMemoryTotal(counts.meetingMemory) : 0)
+    (counts.meetingMemory ? meetingMemoryTotal(counts.meetingMemory) : 0) +
+    Object.values(counts.storyLine ?? {}).reduce(
+      (sum, group) => sum + group.imported + group.skipped, 0,
+    )
   );
 }

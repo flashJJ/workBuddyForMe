@@ -147,6 +147,19 @@ export function filterEventsFiles(
     manifest[key] = rows.length;
   }
 
+  const storyMappings = [
+    ['storyEvents.json', 'storyEventCount'],
+    ['storyThreads.json', 'storyThreadCount'],
+  ] as Array<[string, NumericEventsManifestKey]>;
+  for (const [name, key] of storyMappings) {
+    const kept = filterList<{ createdAt?: string }>(files[name], since);
+    if (!kept) continue;
+    files[name] = JSON.stringify(kept, null, 2);
+    manifest[key] = kept.length;
+  }
+  const storyMigrations = parseArray<unknown>(files['storyMigrations.json']);
+  if (storyMigrations) manifest.storyMigrationCount = storyMigrations.length;
+
   filterWorkspaceFile(files, manifest, since);
   filterSelfFile(files, manifest, since);
 }

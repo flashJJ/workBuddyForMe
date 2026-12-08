@@ -27,6 +27,7 @@ import { computeNextRunMs } from '../../scheduler/next-run';
 import { serializeWorkspaceTrack } from './export-workspace';
 import { serializeSelfTrack } from './export-self-track';
 import { serializeMeetingMemoryTrack } from './export-meeting-memory';
+import { serializeStoryLineTrack } from './export-story-line';
 
 export type EventsTrackManifest = NonNullable<BackupManifest['tracks']['events']>;
 
@@ -124,6 +125,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const self = serializeSelfTrack(db);
   // v6.20：会议记忆设置/批次/候选（含接收者）/来源/正式授权
   const meetingMemory = serializeMeetingMemoryTrack(db);
+  const storyLine = serializeStoryLineTrack(db);
 
   const files: Record<string, string> = {
     'events.json': JSON.stringify(
@@ -144,6 +146,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     'meetingActionItems.json': JSON.stringify(meetingActionItems, null, 2),
     'self.json': self.json,
     ...meetingMemory.files,
+    ...storyLine.files,
   };
 
   const manifest: EventsTrackManifest = {
@@ -168,6 +171,9 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     meetingMemorySourceCount: meetingMemory.counts.sources,
     meetingMemoryGrantCount: meetingMemory.counts.grants,
     meetingMemorySnapshot: true,
+    storyEventCount: storyLine.counts.events,
+    storyThreadCount: storyLine.counts.threads,
+    storyMigrationCount: storyLine.counts.migrations,
     workspaceFileCount: workspace.fileCount,
     workspaceRevisionCount: workspace.revisionCount,
     workspaceBytes: workspace.bytes,
@@ -199,6 +205,9 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     meetingMemory.counts.candidates +
     meetingMemory.counts.sources +
     meetingMemory.counts.grants +
+    storyLine.counts.events +
+    storyLine.counts.threads +
+    storyLine.counts.migrations +
     workspace.fileCount +
     self.counts.profiles +
     self.counts.memories +
