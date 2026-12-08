@@ -14,6 +14,7 @@ import type {
   PetPerformanceReceipt,
 } from '@wbfm/shared/schemas';
 import type { ToolDefinition } from '@wbfm/ai';
+import type { StoryRecallInput } from '@wbfm/shared/schemas';
 import type { RetrievedChunk } from '../retrieval/retrieval-service';
 import type {
   CapabilityCatalogInstallResult,
@@ -165,6 +166,8 @@ export interface ToolContext {
   };
   /** v5.3：当前助手工作区桥（未提供时 memory_* 工具明确返回不可用） */
   memoryWorkspace?: MemoryWorkspaceToolBridge;
+  /** v7：由运行时绑定当前助手；模型不能提供或替换 assistantId。 */
+  recallStory?: (input: StoryRecallInput) => { output: string; count: number };
   /** v6.3 M3：桌宠表演桥与本轮配额（未提供时 pet_* 工具明确返回不可用） */
   pet?: PetToolSession;
 }

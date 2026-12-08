@@ -52,6 +52,21 @@ describe('工具运行时白名单', () => {
     ]);
   });
 
+  it('记忆开启时注入 story_recall，上下文只使用可信助手身份', async () => {
+    const assistant = { ...assistantWith([]), id: 'asst-story', memoryEnabled: true } as Assistant;
+    const map = runtime.buildTools(assistant, true);
+    expect(map.get('story_recall')?.permission).toBe('read');
+    const ctx = runtime.createContext(assistant);
+    expect(ctx.assistantId).toBe('asst-story');
+    const result = await map.get('story_recall')!.run({ assistantId: 'other' }, ctx);
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain('参数');
+    const disabled = runtime.buildTools(
+      { ...assistant, memoryEnabled: false } as Assistant, true,
+    );
+    expect(disabled.has('story_recall')).toBe(false);
+  });
+
   it('createContext 透传知识库绑定与中断信号', () => {
     const controller = new AbortController();
     const ctx = runtime.createContext(assistantWith([], ['kb-9']), controller.signal);
@@ -60,7 +75,7 @@ describe('工具运行时白名单', () => {
     expect(typeof ctx.retrieve).toBe('function');
   });
 
-  it('listDebugTools 返回 33 个内置工具，每个含 source/permission/description/parameters', () => {
+  it('listDebugTools 返回 34 个内置工具，每个含 source/permission/description/parameters', () => {
     const list = runtime.listDebugTools();
     expect(list.map((t) => t.name).sort()).toEqual([
       'app_launch',
@@ -91,6 +106,7 @@ describe('工具运行时白名单', () => {
       'pet_stage',
       'read_fetched',
       'screen_snapshot',
+      'story_recall',
       'todo_write',
       'uia_list',
       'web_search',

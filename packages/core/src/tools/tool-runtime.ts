@@ -28,6 +28,8 @@ import { describeMcpTool, describeTool } from './descriptor';
 import { memoryTools, createMemoryWorkspaceBridge } from './memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
 import { PET_PERFORM_TOOLS, injectPetTools } from './pet/perform-tools';
+import { storyRecallTool } from './story-line/story-recall-tool';
+import { recallStory, renderStoryRecall } from '../story-line/review-recall';
 
 /** 全部内置工具（默认全部关闭，由助手白名单开启） */
 const ALL_TOOLS: Record<string, Tool> = {
@@ -47,6 +49,8 @@ const ALL_TOOLS: Record<string, Tool> = {
   artifact_write: artifactWriteTool,
   // v2.18 M2：结构化图表
   diagram_render: diagramRenderTool,
+  // v7：已确认周回顾与授权故事事件，助手身份由 createContext 绑定
+  story_recall: storyRecallTool,
 };
 
 // v0.7 M2：键鼠 / 窗口 / UIA 工具组（共用一个控制通道客户端）
@@ -154,7 +158,13 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
     },
 
     buildTools(assistant, supportsTools, options) {
-      if (!supportsTools || assistant.enabledTools.length === 0) return new Map();
+      if (!supportsTools) return new Map();
+      if (assistant.enabledTools.length === 0) {
+        // 保留旧边界：空白名单不注入 flows/桌宠/工作区工具；v7 仅开放只读故事回忆。
+        return assistant.memoryEnabled
+          ? new Map([['story_recall', storyRecallTool]])
+          : new Map();
+      }
       const map = new Map<string, Tool>();
       for (const name of assistant.enabledTools) {
         const resolved = resolveTool(name);
@@ -172,9 +182,12 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
         map.set('read_fetched', readFetchedTool);
       }
       // v5.3：工作区工具随助手记忆开关自动注入，不要求用户逐项勾选
-      if (assistant.memoryEnabled && isMemoryWorkspaceEnabled(deps)) {
-        for (const tool of memoryTools) {
-          if (!map.has(tool.name)) map.set(tool.name, tool);
+      if (assistant.memoryEnabled) {
+        if (!map.has('story_recall')) map.set('story_recall', storyRecallTool);
+        if (isMemoryWorkspaceEnabled(deps)) {
+          for (const tool of memoryTools) {
+            if (!map.has(tool.name)) map.set(tool.name, tool);
+          }
         }
       }
       // v6.3 M3：桌宠工具自动注入，不要求逐项勾选
@@ -252,9 +265,9 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
           ? { localSearchEndpoint: localSearchEndpointOf(deps.search.getSettings()) }
           : {}),
         ...(writeArtifact ? { writeArtifact } : {}),
+        assistantId: assistant.id,
         ...(catalog
           ? {
-              assistantId: assistant.id,
               searchCapabilities: (input: Parameters<NonNullable<ToolContext['searchCapabilities']>>[0]) =>
                 catalog.search(input),
               installCapability: (input: Parameters<NonNullable<ToolContext['installCapability']>>[0]) =>
@@ -283,6 +296,11 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
             }
           : {}),
         ...(memoryWorkspace ? { memoryWorkspace } : {}),
+        recallStory: (input) => {
+          const result = recallStory(deps.db, { assistantId: assistant.id }, input);
+          return { output: renderStoryRecall(result),
+            count: result.reviews.length + result.events.length };
+        },
         // v6.3 M3：每轮新建配额，工具调用之间共享
         ...(deps.pet
           ? { pet: { ...deps.pet, budget: { calls: 0, sequences: 0 } } }
