@@ -9,6 +9,9 @@ import type { EventsTrackManifest } from '../../export/export-events-track';
 import type { AgentHandoffTrackEntry, AgentRunTrackEntry } from '../export-agent-runs';
 
 type EventsManifest = NonNullable<BackupManifest['tracks']['events']>;
+type NumericEventsManifestKey = {
+  [K in keyof EventsManifest]-?: EventsManifest[K] extends number | undefined ? K : never;
+}[keyof EventsManifest];
 
 function isAfter(value: unknown, since: string): boolean {
   if (typeof value !== 'string' || value.length === 0) return true;
@@ -109,7 +112,7 @@ export function filterEventsFiles(
     }
   }
 
-  const mappings: Array<[string, Exclude<keyof EventsManifest, 'files'>]> = [
+  const mappings: Array<[string, NumericEventsManifestKey]> = [
     ['characterCards.json', 'cardCount'],
     ['stageScenes.json', 'stageSceneCount'],
     ['meetings.json', 'meetingCount'],
@@ -128,19 +131,20 @@ export function filterEventsFiles(
     manifest[key] = kept.length;
   }
 
-  const meetingMemoryMappings: Array<[string, Exclude<keyof EventsManifest, 'files'>, string]> = [
-    ['meetingMemorySettings.json', 'meetingMemorySettingCount', 'updatedAt'],
-    ['meetingMemoryBatches.json', 'meetingMemoryBatchCount', 'createdAt'],
-    ['meetingMemoryCandidates.json', 'meetingMemoryCandidateCount', 'createdAt'],
-    ['meetingMemorySources.json', 'meetingMemorySourceCount', 'createdAt'],
-    ['meetingMemoryGrants.json', 'meetingMemoryGrantCount', 'createdAt'],
+  // v6.20：会议记忆五类文件是授权/状态集合，必须保留完整快照；
+  // manifest.meetingMemorySnapshot=true，恢复端按版本对账，不能按 createdAt 截断。
+  const meetingMemoryMappings = [
+    ['meetingMemorySettings.json', 'meetingMemorySettingCount'],
+    ['meetingMemoryBatches.json', 'meetingMemoryBatchCount'],
+    ['meetingMemoryCandidates.json', 'meetingMemoryCandidateCount'],
+    ['meetingMemorySources.json', 'meetingMemorySourceCount'],
+    ['meetingMemoryGrants.json', 'meetingMemoryGrantCount'],
   ];
-  for (const [name, key, timestamp] of meetingMemoryMappings) {
-    const rows = parseArray<Record<string, unknown>>(files[name]);
+  for (const [name, key] of meetingMemoryMappings as Array<[string, NumericEventsManifestKey]>) {
+    const rows = parseArray<unknown>(files[name]);
     if (!rows) continue;
-    const kept = rows.filter((row) => isAfter(row[timestamp], since));
-    files[name] = JSON.stringify(kept, null, 2);
-    manifest[key] = kept.length;
+    files[name] = JSON.stringify(rows, null, 2);
+    manifest[key] = rows.length;
   }
 
   filterWorkspaceFile(files, manifest, since);

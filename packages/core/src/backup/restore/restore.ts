@@ -212,8 +212,16 @@ export async function restoreBackup(
       // v1.9：舞台场景/会议/转录（助手行已落库，悬空成员在恢复函数内剔除）
       const v19Counts = v19Payloads ? restoreV19TrackData(deps.db, v19Payloads) : null;
       // v2.6：结论/行动项依赖会议已入库；记忆无外键，来源悬空由 UI 降级
+      const reconcileMeetingMemory = chain.kind === 'incremental'
+        && manifest.tracks.events?.meetingMemorySnapshot === true;
       const provenanceCounts = provenancePayloads
-        ? restoreProvenance(deps.db, provenancePayloads)
+        ? restoreProvenance(
+            deps.db,
+            provenancePayloads,
+            reconcileMeetingMemory
+              ? { reconcileMeetingMemory: true, asOf: manifest.startedAt ?? manifest.createdAt }
+              : undefined,
+          )
         : null;
       // v2.0 M2：共同里程碑最后恢复（外键依赖助手；在会议之后）
       const milestoneCounts = restoreRelationshipMilestones(

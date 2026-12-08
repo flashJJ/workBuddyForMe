@@ -21,7 +21,7 @@ import { eventsTotal, filterEventsFiles } from '../../portability/export/increme
 import {
   readMeetingMemoryPayloads,
   restoreMeetingMemory,
-} from '../tracks/restore-meeting-memory';
+} from '../tracks/meeting-memory/restore';
 import { createWebCipher } from '../../../secrets/cipher';
 import { ensureSeedData } from '../../../services/base/seed';
 
@@ -178,7 +178,7 @@ describe('v11 会议记忆备份恢复', () => {
     expect(recipientCount.n).toBe(2);
   });
 
-  it('增量过滤登记五类新文件；缺少 events.json 的精简归档仍可恢复', async () => {
+  it('增量保留五类会议记忆完整快照；缺少 events.json 的精简归档仍可恢复', async () => {
     const oldAt = '2025-12-01T00:00:00.000Z';
     const files: Record<string, string> = {
       'meetingMemorySettings.json': JSON.stringify([{ updatedAt: oldAt }, { updatedAt: NOW }]),
@@ -192,11 +192,11 @@ describe('v11 会议记忆备份恢复', () => {
     };
     filterEventsFiles(files, manifest, '2026-01-01T00:00:00.000Z');
     expect(manifest).toMatchObject({
-      meetingMemorySettingCount: 1, meetingMemoryBatchCount: 1,
-      meetingMemoryCandidateCount: 1, meetingMemorySourceCount: 1,
-      meetingMemoryGrantCount: 1,
+      meetingMemorySettingCount: 2, meetingMemoryBatchCount: 2,
+      meetingMemoryCandidateCount: 2, meetingMemorySourceCount: 2,
+      meetingMemoryGrantCount: 2,
     });
-    expect(eventsTotal(manifest)).toBe(5);
+    expect(eventsTotal(manifest)).toBe(10);
 
     createMeetingRepository(dstDb).create({
       id: 'm1', topic: '精简归档', memberIds: [], mode: 'manual', modelId: null,
@@ -264,7 +264,7 @@ describe('v11 会议记忆备份恢复', () => {
   });
 
   it('旧负载缺整组文件及后加字段时按空数组/安全默认值恢复', () => {
-    expect(readMeetingMemoryPayloads(new Map())).toEqual(EMPTY);
+    expect(readMeetingMemoryPayloads(new Map())).toEqual({ ...EMPTY, snapshotComplete: false });
     createMeetingRepository(dstDb).create({
       id: 'm1', topic: '旧档会议', memberIds: [], mode: 'manual', modelId: null,
     });
