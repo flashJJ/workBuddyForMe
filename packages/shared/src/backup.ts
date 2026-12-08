@@ -6,7 +6,8 @@ import { eventsTrackManifestSchema } from './backup-schema/events';
  * 归档根目录包含 manifest.json（下述 schema） + 四轨道 JSON 文件 + 可选附件二进制。
  *
  * 版本演进：backup_schema_version 单调递增；恢复端按版本探测走迁移适配器链。
- * 当前版本：12（v6.21 新增故事事件/线索/迁移标记；v11 及更早缺文件按空数组恢复）。
+ * 当前版本：13（v7.0 新增故事回顾/来源；v12 及更早缺文件按空数组恢复）。
+ * v12（v6.21 新增故事事件/线索/迁移标记；v11 及更早缺文件按空数组恢复）。
  * v11（v6.20 新增会议记忆设置/批次/候选及候选接收者/来源/正式授权；
  * v10 及更早缺这些文件按空数组恢复，历史会议无设置行时保持 fail-closed）。
  * v10（v5.13 情绪/关系/里程碑按 selfKey 归属；事件与里程碑的
@@ -28,7 +29,7 @@ import { eventsTrackManifestSchema } from './backup-schema/events';
  * v1–v4 旧归档仍可恢复，缺文件/缺键按 0 处理。
  */
 
-export const CURRENT_BACKUP_SCHEMA_VERSION = 12 as const;
+export const CURRENT_BACKUP_SCHEMA_VERSION = 13 as const;
 
 export const backupTrackSchema = z.enum([
   'conversations',
@@ -271,6 +272,9 @@ export const backupPrecheckSchema = z.object({
     storyEvents: z.number().int().min(0).optional(),
     storyThreads: z.number().int().min(0).optional(),
     storyMigrations: z.number().int().min(0).optional(),
+    /** v7.0：故事回顾/来源依赖（随 events 轨；v12 及更早为 0） */
+    storyReviews: z.number().int().min(0).optional(),
+    storyReviewSources: z.number().int().min(0).optional(),
     /** v2.21：分支关联条数（随 conversations 轨；v2.20 及更早为 0） */
     branches: z.number().int().min(0),
     /** v2.22：分支事件条数（随 conversations 轨；v2.21 及更早为 0） */

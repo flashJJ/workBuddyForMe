@@ -43,6 +43,9 @@ export const eventsTrackManifestSchema = z.object({
   storyEventCount: z.number().int().min(0).optional(),
   storyThreadCount: z.number().int().min(0).optional(),
   storyMigrationCount: z.number().int().min(0).optional(),
+  /** v7.0：故事回顾及来源依赖；v12 及更早缺省 0 */
+  storyReviewCount: z.number().int().min(0).optional(),
+  storyReviewSourceCount: z.number().int().min(0).optional(),
   /** v5.11：她的自我（self.json；v5.10 及更早归档缺省 0） */
   selfProfileCount: z.number().int().min(0).optional(),
   selfMemoryCount: z.number().int().min(0).optional(),

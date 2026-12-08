@@ -30,6 +30,7 @@ import {
   emptyStoryLineCounts,
   restoreStoryLine,
   type StoryLineRestoreCounts,
+  type StoryLineRestorePayload,
 } from './story-line';
 
 const conclusionSchema = z.object({
@@ -65,7 +66,7 @@ export interface ProvenanceTrackPayloads {
   workspace: WorkspaceBackupPayload;
   /** v11；直接调用旧测试夹具时可省略，按空数组处理 */
   meetingMemory?: MeetingMemoryPayloads;
-  storyLine?: { events: unknown[]; threads: unknown[]; migrations: unknown[] };
+  storyLine?: StoryLineRestorePayload;
 }
 
 export interface ProvenanceRestoreCounts {
@@ -99,6 +100,8 @@ export function readProvenancePayloads(files: ReadonlyMap<string, Buffer>): Prov
       events: readArray(files.get('storyEvents.json'), 'storyEvents.json'),
       threads: readArray(files.get('storyThreads.json'), 'storyThreads.json'),
       migrations: readArray(files.get('storyMigrations.json'), 'storyMigrations.json'),
+      reviews: readArray(files.get('storyReviews.json'), 'storyReviews.json'),
+      reviewSources: readArray(files.get('storyReviewSources.json'), 'storyReviewSources.json'),
     },
   };
 }
@@ -239,7 +242,7 @@ export function restoreProvenance(
   );
   counts.meetingMemory = meetingMemory;
   counts.storyLine = restoreStoryLine(db, payloads.storyLine ?? {
-    events: [], threads: [], migrations: [],
+    events: [], threads: [], migrations: [], reviews: [], reviewSources: [],
   });
 
   return counts;

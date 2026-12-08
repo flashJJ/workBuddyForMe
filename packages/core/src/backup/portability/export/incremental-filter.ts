@@ -150,6 +150,8 @@ export function filterEventsFiles(
   const storyMappings = [
     ['storyEvents.json', 'storyEventCount'],
     ['storyThreads.json', 'storyThreadCount'],
+    ['storyReviews.json', 'storyReviewCount'],
+    ['storyReviewSources.json', 'storyReviewSourceCount'],
   ] as Array<[string, NumericEventsManifestKey]>;
   for (const [name, key] of storyMappings) {
     const kept = filterList<{ createdAt?: string }>(files[name], since);
@@ -266,6 +268,8 @@ export function eventsTotal(manifest: EventsManifest): number {
     (manifest.storyEventCount ?? 0) +
     (manifest.storyThreadCount ?? 0) +
     (manifest.storyMigrationCount ?? 0) +
+    (manifest.storyReviewCount ?? 0) +
+    (manifest.storyReviewSourceCount ?? 0) +
     (manifest.workspaceFileCount ?? 0) +
     (manifest.selfProfileCount ?? 0) +
     (manifest.selfMemoryCount ?? 0) +
