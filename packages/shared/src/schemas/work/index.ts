@@ -9,5 +9,6 @@ export * from './event-trigger';
 export * from './event-usage';
 export * from './meeting';
 export * from './meeting-memory';
+export * from './story-line';
 export * from './domain-rule';
 export * from './report';
