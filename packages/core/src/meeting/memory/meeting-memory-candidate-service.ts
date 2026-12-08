@@ -17,7 +17,7 @@ import type {
 } from '@wbfm/shared/types';
 import type { MeetingServiceDeps } from '../meeting-types';
 import type { MemoryService } from '../../memory/memory-service';
-import { recordConfirmedMeetingSource } from '../../story-line/meeting-story-ingest';
+import { recordConfirmedMeetingSource } from '../../story-line/meeting/ingest';
 import {
   buildMeetingCandidateSystemPrompt,
   buildMeetingCandidateUserPrompt,

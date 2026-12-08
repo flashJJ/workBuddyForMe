@@ -41,7 +41,7 @@ describe('故事线与记忆治理联动', () => {
   it('编辑后只展示当前正文；合并/归档/撤回立即从助手入口消失', async () => {
     const first = await meetingMemory('旧的发布安排', 'decision:1');
     await memory.update(first.id, { content: '纠正后的发布安排' });
-    let item = visibleToA().find((event) => event.memoryId === first.id);
+    const item = visibleToA().find((event) => event.memoryId === first.id);
     expect(item?.memoryContent).toBe('纠正后的发布安排');
 
     const duplicate = await meetingMemory('重复的会议事实', 'decision:2');

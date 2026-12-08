@@ -7,6 +7,8 @@ import {
 } from '../../../types/story-line';
 
 const id = z.string().trim().min(1).max(120);
+export const eventIdParamSchema = z.object({ eventId: id });
+export const threadIdParamSchema = z.object({ threadId: id });
 
 export const storyEventQuerySchema = z.object({
   sourceType: z.enum(STORY_EVENT_SOURCES).optional(),
