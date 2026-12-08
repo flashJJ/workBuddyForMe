@@ -11,6 +11,7 @@ import {
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createDefaultEmotionState } from '@wbfm/shared/schemas';
+import { CURRENT_BACKUP_SCHEMA_VERSION } from '@wbfm/shared/backup';
 import { exportBackup } from '../../export/export';
 import { restoreBackup, precheckBackup } from '../restore';
 import { createWebCipher } from '../../../secrets/cipher';
@@ -58,7 +59,7 @@ describe('备份恢复 · emotion 轨（v5.13 selfKey 归属）', () => {
       { db: srcDb, cipher: createWebCipher() },
       { tracks: ['emotion'] },
     );
-    expect(manifest.backupSchemaVersion).toBe(11);
+    expect(manifest.backupSchemaVersion).toBe(CURRENT_BACKUP_SCHEMA_VERSION);
     expect(manifest.tracks.emotion?.entryCount).toBe(2);
 
     const pre = await precheckBackup(archive);

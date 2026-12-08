@@ -19,6 +19,9 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
     'meetingMemoryCandidates.json',
     'meetingMemorySources.json',
     'meetingMemoryGrants.json',
+    'storyEvents.json',
+    'storyThreads.json',
+    'storyMigrations.json',
   ];
   const hasEventsPayload =
     files.has('events.json') || meetingMemoryFiles.some((name) => files.has(name));
@@ -47,7 +50,9 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
       (manifest.tracks.events?.meetingMemoryBatchCount ?? 0) > 0 ||
       (manifest.tracks.events?.meetingMemoryCandidateCount ?? 0) > 0 ||
       (manifest.tracks.events?.meetingMemorySourceCount ?? 0) > 0 ||
-      (manifest.tracks.events?.meetingMemoryGrantCount ?? 0) > 0)
+      (manifest.tracks.events?.meetingMemoryGrantCount ?? 0) > 0 ||
+      (manifest.tracks.events?.storyEventCount ?? 0) > 0 ||
+      (manifest.tracks.events?.storyThreadCount ?? 0) > 0)
   ) {
     tracks.push('events');
   }

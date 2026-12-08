@@ -8,6 +8,7 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import { setDataRootForTest, resetDataRootForTest } from '@wbfm/config';
+import { CURRENT_BACKUP_SCHEMA_VERSION } from '@wbfm/shared/backup';
 import { createWebCipher } from '../../../secrets/cipher';
 import { exportBackup } from '../../export/export';
 import { precheckBackup, restoreBackup } from '../restore';
@@ -69,7 +70,7 @@ describe('v2.0 M5 备份恢复（events 轨：modInstalls + vrmAvatars 引用）
       { db: srcDb, cipher: createWebCipher() },
       { tracks: ['events'] },
     );
-    expect(manifest.backupSchemaVersion).toBe(11);
+    expect(manifest.backupSchemaVersion).toBe(CURRENT_BACKUP_SCHEMA_VERSION);
     expect(manifest.tracks.events?.modInstallCount).toBe(1);
     expect(manifest.tracks.events?.vrmAvatarCount).toBe(1);
 

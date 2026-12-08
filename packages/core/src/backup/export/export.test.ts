@@ -5,6 +5,7 @@ import zlib from 'node:zlib';
 import tar from 'tar-stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, type DatabaseInstance } from '@wbfm/database';
+import { CURRENT_BACKUP_SCHEMA_VERSION } from '@wbfm/shared/backup';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { exportBackup, sanitizeSettings, BACKUP_MAX_ARCHIVE_BYTES } from './export';
 import { createWebCipher } from '../../secrets/cipher';
@@ -65,7 +66,7 @@ describe('备份导出（M1）', () => {
     });
 
     expect(size).toBeGreaterThan(0);
-    expect(manifest.backupSchemaVersion).toBe(11);
+    expect(manifest.backupSchemaVersion).toBe(CURRENT_BACKUP_SCHEMA_VERSION);
     expect(manifest.tracks.conversations.entryCount).toBe(0);
     expect(manifest.tracks.knowledge.knowledgeBaseCount).toBe(0);
     // v1.6：manifest 携带 emotion 轨元数据（未选轨时计数 0）

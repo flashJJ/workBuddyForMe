@@ -9,6 +9,7 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import { setDataRootForTest, resetDataRootForTest } from '@wbfm/config';
+import { CURRENT_BACKUP_SCHEMA_VERSION } from '@wbfm/shared/backup';
 import { createWebCipher } from '../../../secrets/cipher';
 import { ensureSeedData } from '../../../services/base/seed';
 import { exportBackup } from '../../export/export';
@@ -80,7 +81,7 @@ describe('v2.0 M2 备份恢复（events 轨：relationshipMilestones）', () => 
       { db: srcDb, cipher: createWebCipher() },
       { tracks: ['events'] },
     );
-    expect(manifest.backupSchemaVersion).toBe(11);
+    expect(manifest.backupSchemaVersion).toBe(CURRENT_BACKUP_SCHEMA_VERSION);
     expect(manifest.tracks.events?.relationshipMilestoneCount).toBe(2);
 
     const pre = await precheckBackup(archive);

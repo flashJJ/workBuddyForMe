@@ -9,6 +9,7 @@ import {
   BUILTIN_CARD_SEEDS,
   parseCharacterCard,
 } from '@wbfm/shared/character-card';
+import { CURRENT_BACKUP_SCHEMA_VERSION } from '@wbfm/shared/backup';
 import { createWebCipher } from '../../../secrets/cipher';
 import { ensureSeedData } from '../../../services/base/seed';
 import { exportBackup } from '../../export/export';
@@ -68,7 +69,7 @@ describe('备份角色卡轨（v1.8 schema v4）', () => {
 
     const { archive, manifest } = await exportBackup(depsOf(srcDb), { tracks: ['events'] });
     // 6 内置 + 内置助手迁移卡 + 自建卡
-    expect(manifest.backupSchemaVersion).toBe(11);
+    expect(manifest.backupSchemaVersion).toBe(CURRENT_BACKUP_SCHEMA_VERSION);
     expect(manifest.tracks.events?.cardCount).toBe(BUILTIN_CARD_SEEDS.length + 2);
     const pre = await precheckBackup(archive);
     expect(pre.tracks.cards).toBe(BUILTIN_CARD_SEEDS.length + 2);
