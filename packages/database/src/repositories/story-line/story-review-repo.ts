@@ -129,12 +129,27 @@ export function createStoryReviewRepo(db: DatabaseInstance) {
   }
 
   function list(input: { assistantId: string; weekKey?: string; status?: StoryReviewStatus;
-    limit?: number; beforeUpdatedAt?: string }): StoryReviewPage {
+    keyword?: string; eventIds?: string[]; limit?: number; beforeUpdatedAt?: string }): StoryReviewPage {
     const clauses = ['assistant_id=@assistantId'];
     const params: Record<string, unknown> = { assistantId: input.assistantId,
       limit: Math.min(50, Math.max(1, input.limit ?? 20)) };
     if (input.weekKey) { clauses.push('week_key=@weekKey'); params.weekKey = input.weekKey; }
     if (input.status) { clauses.push('status=@status'); params.status = input.status; }
+    if (input.keyword?.trim()) {
+      clauses.push(`(story_reviews.title LIKE @keyword OR story_reviews.content LIKE @keyword
+        OR EXISTS (SELECT 1 FROM story_review_sources rs
+          JOIN story_events se ON se.id=rs.event_id
+          WHERE rs.review_id=story_reviews.id AND (
+            se.title LIKE @keyword OR se.theme LIKE @keyword OR se.tags_json LIKE @keyword)))`);
+      params.keyword = `%${input.keyword.trim()}%`;
+    }
+    if (input.eventIds !== undefined) {
+      if (input.eventIds.length === 0) return { items: [], nextCursor: null };
+      clauses.push(`EXISTS (SELECT 1 FROM story_review_sources rs
+        WHERE rs.review_id=story_reviews.id AND rs.event_id IN (
+          ${input.eventIds.map((_, index) => `@eventId${index}`).join(',')}))`);
+      input.eventIds.forEach((eventId, index) => { params[`eventId${index}`] = eventId; });
+    }
     if (input.beforeUpdatedAt) {
       const separator = input.beforeUpdatedAt.lastIndexOf('|');
       const beforeUpdatedAt = separator > 0

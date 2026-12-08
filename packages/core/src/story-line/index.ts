@@ -15,6 +15,7 @@ export { createReviewService, type ReviewService } from './review-service';
 export { createReviewGenerator, type ReviewGenerator } from './review-generate';
 export { collectReviewMaterial } from './review-material';
 export { resolveReviewWeek, currentReviewWeek } from './review-week';
+export { recallStory, renderStoryRecall, type StoryRecallResult } from './review-recall';
 export {
   inspectReviewSources,
   refreshReviewSources,

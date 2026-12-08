@@ -22,6 +22,7 @@ export {
 } from './types';
 export { PET_PERFORM_TOOLS } from './pet/perform-tools';
 export { currentTimeTool } from './current-time-tool';
+export { storyRecallTool } from './story-line/story-recall-tool';
 export { knowledgeSearchTool } from './knowledge-search-tool';
 export { webSearchTool } from './web/web-search-tool';
 export {
