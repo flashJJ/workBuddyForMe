@@ -24,24 +24,18 @@ export function StoryLinePanel() {
   const [enabled, setEnabled] = React.useState(false);
   const [filters, setFilters] = React.useState(EMPTY_FILTERS);
   const [threadStatus, setThreadStatus] = React.useState<'' | 'open' | 'closed'>('');
-  const [cursor, setCursor] = React.useState<string | undefined>();
-  const [events, setEvents] = React.useState<StoryEventView[]>([]);
   const [forgetting, setForgetting] = React.useState<StoryEventView | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const eventQuery = useStoryEvents(filters, enabled, cursor);
+  const eventQuery = useStoryEvents(filters, enabled);
+  const allThreadsQuery = useStoryThreads(enabled);
   const threadQuery = useStoryThreads(enabled, threadStatus);
   const mutations = useStoryMutations();
   const busy = mutations.createThread.isPending || mutations.updateThread.isPending
     || mutations.setEventThread.isPending || mutations.forgetEvent.isPending;
 
-  React.useEffect(() => {
-    if (!eventQuery.data) return;
-    setEvents((current) => cursor ? [...current, ...eventQuery.data.items] : eventQuery.data.items);
-  }, [eventQuery.data, cursor]);
+  const events = eventQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
   function changeFilters(patch: Partial<StoryFilters>) {
-    setCursor(undefined);
-    setEvents([]);
     setFilters((current) => ({ ...current, ...patch }));
   }
 
@@ -50,8 +44,10 @@ export function StoryLinePanel() {
     try {
       await action();
       if (success) toast.success(success);
+      return true;
     } catch (caught) {
       setError(errorText(caught, t, { fallback: 'storyLine.actionFailed', withDetail: true }));
+      return false;
     }
   }
 
@@ -60,10 +56,11 @@ export function StoryLinePanel() {
     const event = forgetting;
     void run(() => mutations.forgetEvent.mutateAsync({
       eventId: event.id, expectedVersion: event.version, memoryAction: action,
-    }), t('storyLine.forget.done')).then(() => setForgetting(null));
+    }), t('storyLine.forget.done')).then((ok) => { if (ok) setForgetting(null); });
   }
 
-  const threads = threadQuery.data?.items ?? [];
+  const threads = allThreadsQuery.data?.items ?? [];
+  const visibleThreads = threadQuery.data?.items ?? [];
   return (
     <section className="rounded-lg border" data-testid="story-line-panel">
       <button type="button" className="w-full p-3 text-left text-sm font-medium"
@@ -116,14 +113,14 @@ export function StoryLinePanel() {
                 }), t('storyLine.updated'))}
                 onForget={setForgetting} />
             ))}
-            {eventQuery.data?.nextCursor ? (
-              <Button size="sm" variant="outline" disabled={eventQuery.isFetching}
-                onClick={() => setCursor(eventQuery.data?.nextCursor ?? undefined)}>
-                {eventQuery.isFetching ? t('storyLine.event.loadingMore') : t('storyLine.event.loadMore')}
+            {eventQuery.hasNextPage ? (
+              <Button size="sm" variant="outline" disabled={eventQuery.isFetchingNextPage}
+                onClick={() => void eventQuery.fetchNextPage()}>
+                {eventQuery.isFetchingNextPage ? t('storyLine.event.loadingMore') : t('storyLine.event.loadMore')}
               </Button>
             ) : null}
           </section>
-          <StoryThreadList threads={threads} filter={threadStatus} busy={busy}
+          <StoryThreadList threads={visibleThreads} busy={busy}
             onCreate={(title) => void run(() => mutations.createThread.mutateAsync(title), t('storyLine.created'))}
             onToggle={(thread: StoryThread) => void run(() => mutations.updateThread.mutateAsync({
               id: thread.id, expectedVersion: thread.version,
