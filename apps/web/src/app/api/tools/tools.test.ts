@@ -229,6 +229,7 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
       'pet_stage',
       'read_fetched',
       'screen_snapshot',
+      'story_recall',
       'todo_write',
       'uia_list',
       'web_search',
