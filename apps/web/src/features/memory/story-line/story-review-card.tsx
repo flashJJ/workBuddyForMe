@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 export function StoryReviewCard({
-  review, busy, onSave, onAction,
+  review, busy, uncertain = false, onSave, onAction,
 }: {
   review: StoryReview;
   busy: boolean;
+  /** 重取失败时不能假定旧正文仍已授权，暂时遮蔽并禁止编辑/确认。 */
+  uncertain?: boolean;
   onSave: (title: string, content: string) => Promise<boolean>;
   onAction: (action: 'confirm' | 'discard') => Promise<boolean>;
 }) {
@@ -18,13 +20,14 @@ export function StoryReviewCard({
   const [title, setTitle] = React.useState(review.title);
   const [content, setContent] = React.useState(review.content);
   const [sourcesOpen, setSourcesOpen] = React.useState(false);
-  const editable = review.status === 'draft' || review.status === 'confirmed';
+  const editable = !uncertain && (review.status === 'draft' || review.status === 'confirmed');
+  const showsBody = !uncertain && (review.status === 'draft' || review.status === 'confirmed');
 
   React.useEffect(() => {
     setTitle(review.title);
     setContent(review.content);
-    if (review.status !== 'draft' && review.status !== 'confirmed') setEditing(false);
-  }, [review.title, review.content, review.status, review.version]);
+    if (!editable) setEditing(false);
+  }, [review.title, review.content, review.status, review.version, editable]);
 
   const hint = review.status === 'confirmed' ? 'storyLine.review.confirmedHint'
     : review.status === 'invalidated' ? 'storyLine.review.invalidHint'
@@ -44,7 +47,9 @@ export function StoryReviewCard({
           {t(sourcesOpen ? 'storyLine.review.hideSources' : 'storyLine.review.showSources')}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t(hint)}</p>
+      <p className="text-xs text-muted-foreground">
+        {uncertain && review.status !== 'invalidated' ? t('storyLine.review.uncertainHint') : t(hint)}
+      </p>
       {review.invalidReason ? <p className="text-xs text-destructive">{review.invalidReason}</p> : null}
 
       {editing ? <div className="space-y-2">
@@ -63,10 +68,10 @@ export function StoryReviewCard({
             {t('storyLine.review.cancelEdit')}
           </Button>
         </div>
-      </div> : <>
+      </div> : showsBody ? <>
         {review.title ? <h4 className="break-words text-sm font-medium">{review.title}</h4> : null}
         {review.content ? <p className="whitespace-pre-wrap break-words text-xs leading-5">{review.content}</p> : null}
-      </>}
+      </> : null}
 
       {sourcesOpen ? <div className="space-y-1 text-[11px] text-muted-foreground">
         <p>{t('storyLine.review.sources', { count: review.sources.length })}</p>
@@ -76,7 +81,7 @@ export function StoryReviewCard({
       <div className="flex flex-wrap gap-2">
         {editable && !editing ? <Button size="sm" variant="outline" disabled={busy}
           onClick={() => setEditing(true)}>{t('storyLine.review.edit')}</Button> : null}
-        {review.status === 'draft' ? <Button size="sm" disabled={busy}
+        {review.status === 'draft' && !uncertain ? <Button size="sm" disabled={busy}
           onClick={() => void onAction('confirm')}>{t('storyLine.review.confirm')}</Button> : null}
         {['generating', 'draft', 'confirmed', 'invalidated'].includes(review.status) ? (
           <Button size="sm" variant="destructive" disabled={busy}

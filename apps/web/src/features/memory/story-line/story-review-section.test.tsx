@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({ review: null as StoryReview | null, conflict: 
   invalidateOnConflict: false, gets: 0, reviews: {} as Record<string, StoryReview>,
   holdConfirm: false, releaseConfirm: null as null | (() => void),
   getUrls: [] as string[],
+  holdNextGet: false, releaseGet: null as null | (() => void),
+  failGetsAfterMutation: false,
   posts: [] as Array<{ method: string; url: string; body: unknown }> }));
 const server = setupMsw();
 
@@ -36,6 +38,9 @@ describe('StoryReviewSection', () => {
     state.holdConfirm = false;
     state.releaseConfirm = null;
     state.getUrls = [];
+    state.holdNextGet = false;
+    state.releaseGet = null;
+    state.failGetsAfterMutation = false;
     state.posts = [];
     const record = async ({ request }: { request: Request }) => {
       const url = new URL(request.url);
@@ -53,9 +58,16 @@ describe('StoryReviewSection', () => {
         await record({ request });
         const assistant = new URL(request.url).searchParams.get('assistantId') ?? 'a';
         const review = state.reviews[assistant] ?? state.review;
-        return HttpResponse.json({ success: true, data: {
-          items: review ? [review] : [], nextCursor: null,
-        } });
+        const payload = { items: review ? [{ ...review }] : [], nextCursor: null };
+        if (state.holdNextGet) {
+          state.holdNextGet = false;
+          await new Promise<void>((resolve) => { state.releaseGet = resolve; });
+        }
+        if (state.failGetsAfterMutation && state.gets >= 2) {
+          return HttpResponse.json({ success: false,
+            error: { code: 'INTERNAL_ERROR', message: 'offline' } }, { status: 500 });
+        }
+        return HttpResponse.json({ success: true, data: payload });
       }),
       http.post('*/api/story-line/reviews', async ({ request }) => {
         await record({ request });
@@ -83,9 +95,12 @@ describe('StoryReviewSection', () => {
             state.reviews[assistant] = { ...state.review };
           }
           return HttpResponse.json({ success: false,
-            error: { code: 'CONFLICT', message: state.invalidateOnConflict
-              ? '来源已失效，回顾正文已清除：source-access-revoked' : '版本冲突，请刷新' } },
-          { status: 409 });
+            error: {
+              code: state.invalidateOnConflict ? 'STORY_REVIEW_SOURCE_INVALID' : 'CONFLICT',
+              message: state.invalidateOnConflict
+                ? '来源已失效，回顾正文已清除：source-access-revoked' : '版本冲突，请刷新',
+              ...(state.invalidateOnConflict ? { details: { review: state.review } } : {}),
+            } }, { status: 409 });
         }
         const action = request.url.includes('/confirm/') ? 'confirmed' : 'discarded';
         state.review = { ...state.review!, status: action as StoryReview['status'], version: 2,
@@ -182,6 +197,52 @@ describe('StoryReviewSection', () => {
     await within(article).findByText('source-access-revoked');
     expect(within(article).queryByText('草案正文')).toBeNull();
     expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
+  });
+
+  it('失效后自动重取失败，仍立即清除旧正文与编辑/确认入口', async () => {
+    state.conflict = true;
+    state.invalidateOnConflict = true;
+    state.failGetsAfterMutation = true;
+    renderWithProviders(<StoryReviewSection enabled />);
+    await screen.findByText('草案正文');
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await screen.findByText('source-access-revoked');
+    await waitFor(() => expect(state.gets).toBeGreaterThanOrEqual(2));
+    const article = screen.getByTestId('story-review');
+    expect(within(article).queryByText('草案正文')).toBeNull();
+    expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
+    expect(within(article).queryByRole('button', { name: '确认回顾' })).toBeNull();
+    expect(within(article).getByRole('button', { name: '丢弃' })).toBeTruthy();
+  });
+
+  it('普通冲突后重取失败，旧正文与写操作进入不确定遮蔽态', async () => {
+    state.conflict = true;
+    state.failGetsAfterMutation = true;
+    renderWithProviders(<StoryReviewSection enabled />);
+    await screen.findByText('草案正文');
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await screen.findByText(/暂时无法确认最新来源状态/);
+    const article = screen.getByTestId('story-review');
+    expect(within(article).queryByText('草案正文')).toBeNull();
+    expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
+    expect(within(article).queryByRole('button', { name: '确认回顾' })).toBeNull();
+  });
+
+  it('旧 GET 晚于失效响应返回，也不能恢复旧草案', async () => {
+    state.conflict = true;
+    state.invalidateOnConflict = true;
+    renderWithProviders(<StoryReviewSection enabled />);
+    await screen.findByText('草案正文');
+    state.holdNextGet = true;
+    await userEvent.click(screen.getByRole('button', { name: '刷新' }));
+    await waitFor(() => expect(state.releaseGet).not.toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
+    await screen.findByText('source-access-revoked');
+    state.releaseGet?.();
+    await waitFor(() => expect(state.gets).toBeGreaterThanOrEqual(3));
+    await waitFor(() => expect(screen.queryByText('草案正文')).toBeNull());
+    expect(screen.getByTestId('story-review').textContent).toContain('source-access-revoked');
+    expect(screen.queryByRole('button', { name: '编辑' })).toBeNull();
   });
 
   it('重复点击丢弃只提交一次，切换助手重新查询', async () => {

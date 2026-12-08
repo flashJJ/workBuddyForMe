@@ -6,7 +6,11 @@ import type {
   StoryReviewUpdateInput,
 } from '@wbfm/shared/schemas';
 import type { AuditService } from '../../governance/audit';
-import { immediateReviewWrite, refreshReviewSources } from './review-source-guard';
+import {
+  immediateReviewWrite,
+  refreshReviewSources,
+  reviewSourceInvalidError,
+} from './review-source-guard';
 
 export interface ReviewViewerOptions {
   meetingMemberIds?: string[];
@@ -87,7 +91,7 @@ export function createReviewService(
       return { updated, wasConfirmed: current.status === 'confirmed' };
     });
     if (outcome.kind === 'invalidated') {
-      throw ApiError.conflict(`来源已失效，回顾正文已清除：${outcome.review.invalidReason ?? 'source-invalid'}`);
+      throw reviewSourceInvalidError(outcome.review);
     }
     const { updated, wasConfirmed } = outcome;
     auditAction('updated', updated, wasConfirmed ? 'confirmed-to-draft' : 'draft');
@@ -116,7 +120,7 @@ export function createReviewService(
       return { confirmed, changed: true };
     });
     if (outcome.kind === 'invalidated') {
-      throw ApiError.conflict(`来源已失效，回顾正文已清除：${outcome.review.invalidReason ?? 'source-invalid'}`);
+      throw reviewSourceInvalidError(outcome.review);
     }
     if (outcome.changed) auditAction('confirmed', outcome.confirmed);
     return outcome.confirmed;
@@ -143,7 +147,7 @@ export function createReviewService(
       return { discarded, changed: true };
     });
     if (outcome.kind === 'invalidated') {
-      throw ApiError.conflict(`来源已失效，回顾正文已清除：${outcome.review.invalidReason ?? 'source-invalid'}`);
+      throw reviewSourceInvalidError(outcome.review);
     }
     if (outcome.changed) auditAction('discarded', outcome.discarded);
     return outcome.discarded;

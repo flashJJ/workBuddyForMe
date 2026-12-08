@@ -96,6 +96,7 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
         <p className="text-xs text-muted-foreground">{t('storyLine.review.empty')}</p>
       ) : null}
       {current ? <StoryReviewCard key={current.id} review={current} busy={busy}
+        uncertain={query.isError && current.status !== 'invalidated'}
         onSave={(title, content) => run(() => mutations.update.mutateAsync({
           reviewId: current.id, title, content, expectedVersion: current.version,
         }))}
@@ -106,6 +107,7 @@ export function StoryReviewSection({ enabled }: { enabled: boolean }) {
         <summary className="cursor-pointer">{t('storyLine.review.history')} ({history.length})</summary>
         <div className="mt-2 space-y-2">
           {history.map((review) => <StoryReviewCard key={review.id} review={review} busy={busy}
+            uncertain={query.isError && review.status !== 'invalidated'}
             onSave={() => Promise.resolve(false)}
             onAction={() => Promise.resolve(false)} />)}
         </div>

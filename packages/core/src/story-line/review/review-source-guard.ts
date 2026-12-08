@@ -11,6 +11,15 @@ import { createStoryLineQuery } from '../story-line-query';
 
 export type ReviewSourceVerdict = { valid: true } | { valid: false; reason: string };
 
+/** details.review 只含已清空正文的审计快照，供 Web 立即移除旧草稿。 */
+export function reviewSourceInvalidError(review: StoryReview): ApiError {
+  return new ApiError(
+    'STORY_REVIEW_SOURCE_INVALID',
+    `来源已失效，回顾正文已清除：${review.invalidReason ?? 'source-invalid'}`,
+    { review },
+  );
+}
+
 const EVENT_BATCH = 50;
 
 /** 与助手故事查询保持同一授权谓词；这里额外核对生成时的来源身份快照。 */

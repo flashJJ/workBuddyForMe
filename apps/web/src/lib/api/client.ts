@@ -59,8 +59,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return unwrapEnvelope(payload);
 }
 
-export function apiGet<T>(path: string): Promise<T> {
-  return request<T>(path, { method: 'GET' });
+export function apiGet<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return request<T>(path, { ...init, method: 'GET' });
 }
 
 export function apiSend<T>(
