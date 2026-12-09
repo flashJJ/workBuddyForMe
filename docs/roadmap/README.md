@@ -1,7 +1,7 @@
 # 产品路线图与版本迭代方案
 
 > 本文件夹是版本迭代方案与发布记录的归档处。
-> v0–v6 的总结与发行说明已按大版本移入 [`archive/`](./archive/)；根目录保留当前 v7、候选与已排期方案。正式版本方案正文放 `docs/plan/vX.Y/`，发布后移入 `docs/plan/archive/vX/vX.Y/`。
+> v0–v7 已发布版本的总结与发行说明已按大版本移入 [`archive/`](./archive/)；根目录保留当前规划、候选与已排期方案。正式版本方案正文放 `docs/plan/vX.Y/`，发布后移入 `docs/plan/archive/vX/vX.Y/`。
 
 ## 规划原则
 
@@ -19,26 +19,26 @@
 | `docs/plan/vX.Y/` | 当前/进行中版本的方案、契约、实施记录与验收；发布后移入 `docs/plan/archive/vX/vX.Y/` |
 | `roadmap/candidates/` | 未排期候选，`NN-slug.md`；只写问题、现状、可选方案与风险 |
 | `roadmap/scheduled/` | 已排期候选归档，`vX.Y-NN-slug.md`；保留来源方案，方便追溯立项原因 |
-| `roadmap/archive/vX/` | v0–v6 的版本总结与发行说明（v3 主要并入 plan） |
-| `roadmap/` 根 | 当前 v7 发行说明、跨版本规划与总索引 |
+| `roadmap/archive/vX/` | v0–v7 的版本总结与发行说明（v3 主要并入 plan） |
+| `roadmap/` 根 | 跨版本规划、候选与总索引；当前版本发行说明发布后归档 |
 
 ## 当前状态
 
-- 最新发布：**v7.0.0「共同故事线：周度回顾与单聊回忆」**（2026-12-09；schema 70、备份 13，R7 Review PASS；私有双镜像与 GitHub 脱敏副本、tag 和 Windows Release 均完成，run `48181411665`。说明见 [v7.0.0](./v7.0.0-release-notes.md)，方案见 [v7.0 计划](../plan/v7.0/README.md)，博客见 [blog/v7.0](../../blog/v7.0/) 10 篇）。
+- 最新发布：**v7.0.0「共同故事线：周度回顾与单聊回忆」**（2026-12-09；schema 70、备份 13，R7 Review PASS；私有双镜像与 GitHub 脱敏副本、tag 和 Windows Release 均完成，run `48181411665`。说明见 [v7.0.0](./archive/v7/v7.0.0-release-notes.md)，方案见 [v7.0 计划](../plan/archive/v7/v7.0/README.md)，博客见 [blog/v7.0](../../blog/v7.0/) 10 篇）。
 - 上一发布：v6.21.0「记得同场与共同故事线底座」（2026-12-08；包含未单独发版的 v6.20；说明见 [v6.21.0](archive/v6/v6.21.0-release-notes.md)）；v6.19.0「同台参与」说明见 [v6.19.0](archive/v6/v6.19.0-release-notes.md)。
-- 下一主线：**v7.1 方向待规划**。会议/剧场自动引用故事线、后台定时回顾与自动写长期记忆仍在首版 Non-Goals 内，需另行确认范围；统一 3D 世界为独立低优先预研，逐角色能力矩阵仍是[候选 15](./candidates/15-assistant-meeting-capability-matrix.md)。
+- 当前候选：**v7.1「会议故事回忆与来源追溯」实现与真机验收完成，发布候选，尚未发布**。首版仅提供独立开关控制的单次只读 `story_recall`，不自动注入、不写长期记忆、不开放知识库/MCP；v7.2 经确认将会议可靠性与性能/交互优化并行纳入，v7.3 再评估会议级统一知识库与只读工具试点。剧场自动引用、后台定时回顾、自动写记忆与统一 3D 世界仍为后置方向；逐角色完整能力矩阵见[候选 15](./candidates/15-assistant-meeting-capability-matrix.md)。
 - 上一版：v6.18「自然一点」——✅ 已发布 6.18.0；表情/口型/动作平滑、propRoot 演员锚点、SceneFacing、B-124/B-125 状态基准与控制面门禁；方案见 [docs/plan/archive/v6/v6.18](../plan/archive/v6/v6.18/README.md)，任务见 [tasks.md](../plan/archive/v6/v6.18/tasks.md)，发行说明见 [v6.18.0](archive/v6/v6.18.0-release-notes.md)。
 - 上一版：v6.17「看得清道具」——随 v6.18.0 发布；`prop:<id>` 镜头目标在生成/加载/运行三时点闭环，按持有或落点席位特写；方案见 [docs/plan/archive/v6/v6.17](../plan/archive/v6/v6.17/README.md)，发行说明并入 [v6.18.0](archive/v6/v6.18.0-release-notes.md)。
 - 上一版：v6.15「看得懂演出」——代码完成 6.15.0（未单独 tag，随 6.16.0 发布）；会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告；发行说明见 [v6.15.0](archive/v6/v6.15.0-release-notes.md)。
 - v6.14「收得住尾」——代码随 v6.16.0 发布，桌面端真机矩阵全部项已执行（低配档客串口径待产品确认）；删除 legacy 写开关与 P9 规则、内容包体检面板、五人构图 E2E、客串声线/Live2D 降级；方案见 [docs/plan/archive/v6/v6.14](../plan/archive/v6/v6.14/README.md)，发行说明见 [v6.14.0](archive/v6/v6.14.0-release-notes.md)。
-- 后续规划（2026-12-09 更新）：v6.19 已发布 → v6.20「记得同场」与 v6.21「故事线前置底座」已随 v6.21.0 发布 → v7.0「一直在演：共同故事线」已发布 v7.0.0，v7.1 方向待规划；完整方向见 [next-versions-plan](./next-versions-plan.md)。统一 3D 世界为独立预研，不阻塞该主线。
+- 后续规划（2026-12-10 更新）：v6.19 已发布 → v6.20「记得同场」与 v6.21「故事线前置底座」已随 v6.21.0 发布 → v7.0「共同故事线」已发布 v7.0.0 → v7.1 会议故事回忆为发布候选（尚未发布）→ v7.2 会议可靠性与性能体验并行；完整顺序见 [v7.1 起迭代规划](./next-versions-plan.md#11-v71-起的迭代规划2026-12-09)。统一 3D 世界为独立预研，不阻塞会议与故事主线。
 - 上一版：v6.12「请得来客串」——临时角色席位、客串契约与进退场、严格 actor 映射；发行说明见 [v6.12.0](archive/v6/v6.12.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.12](../plan/archive/v6/v6.12/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](archive/v6/v6.2.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.2](../plan/archive/v6/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](archive/v6/v6.1.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.1](../plan/archive/v6/v6.1/README.md)。
 - 上一版：v5.13.0「情绪与关系归她所有」——情绪、关系等级与共同里程碑归属改为每个形象一份；发行说明见 [v5.13.0](archive/v5/v5.13.0-release-notes.md)。
 - 上一版：v5.12.0「她站在操作者这一层」——自我注入解绑助手记忆、跨助手近况与按需检索、时间/关系口径全局化；发行说明见 [v5.12.0](archive/v5/v5.12.0-release-notes.md)。
 - 数据库：v7.0.0 已发布为 schema 70（故事回顾与来源依赖）、备份格式 13。历史会议默认关闭记忆读取/整理，新会议默认开启，正式记忆仍须用户确认。
-- 文档归档：2026-12-09 起 v0–v6 规划、博客和发行说明均按大版本归档；当前 v7 保留在易达位置。迁移只移动文件并更新引用，详见 [plan 迁移记录](../plan/README.md#归档迁移记录)。
+- 文档归档：2026-12-09 起 v0–v7 已发布规划、博客和发行说明均按大版本归档；根目录只保留当前规划版本。迁移只移动文件并更新引用，详见 [plan 迁移记录](../plan/README.md#归档迁移记录)。
 - 发布节奏：v6.21.0 为 v6 系列统一收尾，包含 v6.20；私有镜像只推工蜂（tencent）与 NAS Gitea，GitHub 公开副本仅通过 `scripts/publish-github.ps1` 逐条重放脱敏提交，排除 `blog/` 与 `docs/`（`docs/roadmap/` 例外），禁止直接推送本地 `main` 到 `origin`。
 
 ## 版本索引
@@ -173,8 +173,11 @@
 | v6.18 | 自然一点：表情/口型过渡、道具锚点、REST 防污染、发言者独立与窗口代际 | ✅ 已发布 v6.18.0 | 2026-12-06 | [方案](../plan/archive/v6/v6.18/README.md) · [任务](../plan/archive/v6/v6.18/tasks.md) · [复盘](../wiki/avatar-control/postmortem-repeated-fixes.md) | [v6.18.0](archive/v6/v6.18.0-release-notes.md) | [blog/archive/v6/v6.18](../../blog/archive/v6/v6.18/) 4 篇 | `v6.18.0` |
 | v6.19 | 同台参与：舞台会议命令与 FIFO、turn 级停止、逐角色 TTS/口型、双端校准与幂等续发 | ✅ 已发布 v6.19.0 | 2026-12-08 | [方案](../plan/archive/v6/v6.19/README.md) · [任务](../plan/archive/v6/v6.19/tasks.md) | [v6.19.0](archive/v6/v6.19.0-release-notes.md) | [blog/archive/v6/v6.19](../../blog/archive/v6/v6.19/) 7 篇 | `v6.19.0` |
 | v6.20 | 记得同场：分层记忆投影、会后候选确认、成员授权、来源与纠正/遗忘 | ✅ 随 v6.21.0 发布 | 2026-12-08 | [方案](../plan/archive/v6/v6.20/README.md) · [任务](../plan/archive/v6/v6.20/tasks.md) | [草稿](archive/v6/v6.20.0-release-notes.md) | [blog/archive/v6/v6.20](../../blog/archive/v6/v6.20/) 10 篇 | 随 `v6.21.0` |
-| v6.21 | 故事线底座与 v6.20 会议记忆统一收尾：稳定事件、旧剧情迁移、授权年表、线索、遗忘与备份 12 | ✅ 已发布 v6.21.0；Windows Release workflow 成功，安装包为 draft | 2026-12-08 | [方案](../plan/archive/v6/v6.21/README.md) · [任务](../plan/archive/v6/v6.21/tasks.md) | [v6.21.0](archive/v6/v6.21.0-release-notes.md) | [blog/archive/v6/v6.21](../../blog/archive/v6/v6.21/) 10 篇 | `v6.21.0` |
-| v7.0 | 共同故事线：周度回顾草案、来源失效与单聊只读回忆 | ✅ 已发布 v7.0.0；Windows Release workflow 成功，安装包为 draft | 2026-12-09 | [方案](../plan/v7.0/README.md) · [任务](../plan/v7.0/tasks.md) | [v7.0.0](./v7.0.0-release-notes.md) | [blog/v7.0](../../blog/v7.0/) 10 篇 | `v7.0.0` |
+| v6.21 | 故事线底座与 v6.20 会议记忆统一收尾：稳定事件、旧剧情迁移、授权年表、线索、遗忘与备份 12 | ✅ 已发布 v6.21.0；Windows 安装包与说明已上传，GitHub Release 仍为 draft（2026-12-09 核对） | 2026-12-08 | [方案](../plan/archive/v6/v6.21/README.md) · [任务](../plan/archive/v6/v6.21/tasks.md) | [v6.21.0](archive/v6/v6.21.0-release-notes.md) | [blog/archive/v6/v6.21](../../blog/archive/v6/v6.21/) 10 篇 | `v6.21.0` |
+| v7.0 | 共同故事线：周度回顾草案、来源失效与单聊只读回忆 | ✅ 已发布 v7.0.0；GitHub 正式 Release 已发布 | 2026-12-09 | [方案](../plan/archive/v7/v7.0/README.md) · [任务](../plan/archive/v7/v7.0/tasks.md) | [v7.0.0](./archive/v7/v7.0.0-release-notes.md) | [blog/v7.0](../../blog/v7.0/) 10 篇 | `v7.0.0` |
+| v7.1 | 会议故事回忆：独立开关、可信发言人、单次只读工具与来源追溯 | ✅ 发布候选，尚未发布；真实模型/Electron 追加验收完成；schema 71、备份 14 | — | [方案](../plan/v7.1/README.md) · [证据](../plan/v7.1/tasks.md) | [未发布草稿](./scheduled/v7.1.0-meeting-story-recall.md) | 待版本收尾 | 待发布 |
+| v7.2 | 会议可靠性与性能体验：持久幂等、重启对账、SSE 恢复、生产性能基线与高 ROI 交互优化 | 📝 已确认并行立项，规格待批准 | — | [迭代规划](./next-versions-plan.md#11-v71-起的迭代规划2026-12-09) | — | — | — |
+| v7.3 | 会议级统一知识库与只读工具包垂直试点 | 🧭 候选 15 试点方向，未正式排期 | — | [候选 15](./candidates/15-assistant-meeting-capability-matrix.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
 
@@ -541,7 +544,7 @@
 
 ## 远期版本展望
 
-当前没有未交付的远期版本条目：原「v0.8+ 团队协作」「v0.9+ 知识变厚」「v1.0–v1.4」「v1.8–v2.0 陪伴化后半程」均已交付或被后续版本覆盖。新方向先落成候选，见 [`candidates/`](./candidates/README.md)。
+当前已规划的近期顺序为 **v7.1 会议故事回忆 → v7.2 会议可靠性 → v7.3 统一知识/只读工具垂直试点**，详见 [v7.1 起的迭代规划](./next-versions-plan.md#11-v71-起的迭代规划2026-12-09)。剧场自动引用故事线、跨窗口同一会话、后台定时回顾、自动写长期记忆、ASR/全双工讨论与统一 3D 世界仍是后置方向，不视为已承诺版本。原「v0.8+ 团队协作」「v0.9+ 知识变厚」「v1.0–v1.4」「v1.8–v2.0 陪伴化后半程」均已交付或被后续版本覆盖；新的未排期方向先落成候选，见 [`candidates/`](./candidates/README.md)。
 
 ## 版本方案文档标准结构
 

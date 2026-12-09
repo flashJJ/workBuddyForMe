@@ -16,7 +16,7 @@
 
 | 编号 | 候选 | 状态 | 说明 |
 |---|---|---|---|
-| [15](./15-assistant-meeting-capability-matrix.md) | 会议助手能力授权矩阵 | 未排期 | 2026-12-08 从 v6.20 必达移出；逐角色模型/知识/工具需单独评估审批、归因、预算与越权边界 |
+| [15](./15-assistant-meeting-capability-matrix.md) | 会议助手能力授权矩阵 | 未排期；v7.3 仅规划方案 A 垂直试点 | 2026-12-08 从 v6.20 必达移出；逐角色模型/知识/工具需单独评估审批、归因、预算与越权边界，详见 [v7.1 起迭代规划](../next-versions-plan.md#11-v71-起的迭代规划2026-12-09) |
 
 ## 已排期版本
 
@@ -26,7 +26,7 @@
 
 10（统一音频导演 B）已排期 v4.2，移至 [v4.2-10](../scheduled/v4.2-10-audio-director.md)，正式方案见 [v4.2 方案](../../plan/archive/v4/v4.2/README.md)。
 
-08（资产体积预算 A+B）已排期 v4.3，移至 [v4.3-08](../scheduled/v4.3-08-asset-size-budget.md)，正式方案见 [v4.3 方案](../../plan/archive/v4/v4.3/README.md)。12（背景与壁纸）已排期 v4.4，移至 [v4.4-12](../scheduled/v4.4-12-background-wallpaper-video.md)，正式方案见 [v4.4 方案](../../plan/archive/v4/v4.4/README.md)。当前无未排期候选。
+08（资产体积预算 A+B）已排期 v4.3，移至 [v4.3-08](../scheduled/v4.3-08-asset-size-budget.md)，正式方案见 [v4.3 方案](../../plan/archive/v4/v4.3/README.md)。12（背景与壁纸）已排期 v4.4，移至 [v4.4-12](../scheduled/v4.4-12-background-wallpaper-video.md)，正式方案见 [v4.4 方案](../../plan/archive/v4/v4.4/README.md)。“当前无未排期候选”仅为 v4.3/v4.4 收口时的历史状态；截至 2026-12-09，未排期候选以本文上方「当前候选」表为准（候选 15）。
 
 v4.0 平台化一期范围：S5 依赖拓扑、06 B 内部 motion 包、`motion-pack`、S6 内容刷新与发布校验。
 
