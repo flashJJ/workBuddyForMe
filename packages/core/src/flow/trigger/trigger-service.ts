@@ -24,7 +24,7 @@ import {
  * - 配置读写（Webhook / 文件）；
  * - Webhook Secret 鉴权；
  * - 单飞、未发布拒绝、幂等与状态回写。
- * 运行入参约定见 docs/plan/v4.25/contracts.md。
+ * 运行入参约定见 docs/plan/archive/v4/v4.25/contracts.md。
  */
 
 export type {

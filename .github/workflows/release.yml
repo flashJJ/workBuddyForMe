@@ -95,8 +95,9 @@ jobs:
           & apps/desktop/scripts/verify-artifacts.ps1 -Exe $exe.FullName -RequireSignature:([bool]$env:CSC_LINK)
 
       # electron-builder 建的草稿只有版本号标题和空正文。按仓库约定用
-      # docs/roadmap/<tag>-release-notes.md 补标题与正文；标题取说明里
-      # 「> 主题：**…**」破折号前的主句。并发上传可能建出多个同名草稿
+      # docs/roadmap/<tag>-release-notes.md 或大版本归档
+      # docs/roadmap/archive/v<major>/<tag>-release-notes.md 补标题与正文；
+      # 标题取「> 主题：**…**」破折号前的主句。并发上传可能建出多个同名草稿
       # （安装包与 blockmap 各一个），优先写带安装包的那条。
       - name: 写入发行说明（草稿标题 + 正文）
         if: startsWith(github.ref, 'refs/tags/')
@@ -105,6 +106,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NOTES="docs/roadmap/${GITHUB_REF_NAME}-release-notes.md"
+          if [ ! -f "$NOTES" ]; then
+            MAJOR="${GITHUB_REF_NAME#v}"
+            MAJOR="${MAJOR%%.*}"
+            ARCHIVED="docs/roadmap/archive/v${MAJOR}/${GITHUB_REF_NAME}-release-notes.md"
+            if [ -f "$ARCHIVED" ]; then NOTES="$ARCHIVED"; fi
+          fi
           if [ ! -f "$NOTES" ]; then
             echo "::warning::未找到 ${NOTES}，草稿保持默认标题与空正文"
             exit 0

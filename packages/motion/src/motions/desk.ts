@@ -4,7 +4,7 @@ import type { MotionDefinition } from '../contracts';
  * v6.7：桌边动作组（L2）。
  *
  * 全部由 L1 桌边姿势组合而成，手臂方向由 `pose.desk-*` 自带的 arms 意图提供；
- * 这里的时长与停顿来自参考动作的节奏观察（见 docs/plan/v6.7/reference-sources.md）。
+ * 这里的时长与停顿来自参考动作的节奏观察（见 docs/plan/archive/v6/v6.7/reference-sources.md）。
  */
 
 /** 打字循环：指腹轻点，双臂几乎不动，1.8s 一轮 */

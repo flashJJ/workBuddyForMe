@@ -1,7 +1,7 @@
 # 产品路线图与版本迭代方案
 
 > 本文件夹是版本迭代方案与发布记录的归档处。
-> v0–v3 的总结与发行说明已按大版本移入 [`archive/`](./archive/)；根目录保留 v4+、候选与已排期方案；正式版本方案正文放 `docs/plan/vX.Y/`（v0–v3 在 `docs/plan/archive/vX/`）。
+> v0–v6 的总结与发行说明已按大版本移入 [`archive/`](./archive/)；根目录保留当前 v7、候选与已排期方案。正式版本方案正文放 `docs/plan/vX.Y/`，发布后移入 `docs/plan/archive/vX/vX.Y/`。
 
 ## 规划原则
 
@@ -16,28 +16,29 @@
 
 | 位置 | 用途 |
 |---|---|
-| `docs/plan/vX.Y/` | 已排期版本的正式方案、契约、实施记录与验收（v0–v3 在 `docs/plan/archive/vX/`） |
+| `docs/plan/vX.Y/` | 当前/进行中版本的方案、契约、实施记录与验收；发布后移入 `docs/plan/archive/vX/vX.Y/` |
 | `roadmap/candidates/` | 未排期候选，`NN-slug.md`；只写问题、现状、可选方案与风险 |
 | `roadmap/scheduled/` | 已排期候选归档，`vX.Y-NN-slug.md`；保留来源方案，方便追溯立项原因 |
-| `roadmap/archive/vX/` | v0–v3 的版本总结与发行说明 |
-| `roadmap/` 根 | v4+ 的版本总结/发行说明、跨版本专题与索引 |
+| `roadmap/archive/vX/` | v0–v6 的版本总结与发行说明（v3 主要并入 plan） |
+| `roadmap/` 根 | 当前 v7 发行说明、跨版本规划与总索引 |
 
 ## 当前状态
 
-- 最新发布：v6.21.0「记得同场与共同故事线底座」（2026-12-08；包含未单独发版的 v6.20，私有 main/tag 与 GitHub 脱敏公开副本均已推送；Windows 安装包由 tag Release workflow 构建为 draft，run `48058926917`。说明见 [v6.21.0](./v6.21.0-release-notes.md)）。
-- 上一发布：v6.19.0「同台参与」（2026-12-08；舞台可直接点名、追问、排队和停止本轮，角色按席 TTS 与口型归属收敛，双端断线校准和 requestId 幂等补齐；发行说明见 [v6.19.0](./v6.19.0-release-notes.md)，技术博客见 [blog/v6.19](../../blog/v6.19/) 7 篇）。
-- 下一主线：v7.0「一直在演：共同故事线」——🚧 实施与验收中、尚未发布：手动周度回顾草案→用户确认→单聊 `story_recall`，不自动写长期记忆、不接会议/剧场自动注入；方案见 [v7.0 计划](../plan/v7.0/README.md)，发行候选说明见 [v7.0.0](./v7.0.0-release-notes.md)。统一 3D 世界为独立低优先预研；逐角色模型/知识/工具矩阵仍是[候选 15](./candidates/15-assistant-meeting-capability-matrix.md)。
-- 上一版：v6.18「自然一点」——✅ 已发布 6.18.0；表情/口型/动作平滑、propRoot 演员锚点、SceneFacing、B-124/B-125 状态基准与控制面门禁；方案见 [docs/plan/v6.18](../plan/v6.18/README.md)，任务见 [tasks.md](../plan/v6.18/tasks.md)，发行说明见 [v6.18.0](./v6.18.0-release-notes.md)。
-- 上一版：v6.17「看得清道具」——随 v6.18.0 发布；`prop:<id>` 镜头目标在生成/加载/运行三时点闭环，按持有或落点席位特写；方案见 [docs/plan/v6.17](../plan/v6.17/README.md)，发行说明并入 [v6.18.0](./v6.18.0-release-notes.md)。
-- 上一版：v6.15「看得懂演出」——代码完成 6.15.0（未单独 tag，随 6.16.0 发布）；会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告；发行说明见 [v6.15.0](./v6.15.0-release-notes.md)。
-- v6.14「收得住尾」——代码随 v6.16.0 发布，桌面端真机矩阵全部项已执行（低配档客串口径待产品确认）；删除 legacy 写开关与 P9 规则、内容包体检面板、五人构图 E2E、客串声线/Live2D 降级；方案见 [docs/plan/v6.14](../plan/v6.14/README.md)，发行说明见 [v6.14.0](./v6.14.0-release-notes.md)。
+- 最新发布：**v7.0.0「共同故事线：周度回顾与单聊回忆」**（2026-12-09；schema 70、备份 13，R7 Review PASS；私有双镜像与 GitHub 脱敏副本、tag 和 Windows Release 均完成，run `48181411665`。说明见 [v7.0.0](./v7.0.0-release-notes.md)，方案见 [v7.0 计划](../plan/v7.0/README.md)，博客见 [blog/v7.0](../../blog/v7.0/) 10 篇）。
+- 上一发布：v6.21.0「记得同场与共同故事线底座」（2026-12-08；包含未单独发版的 v6.20；说明见 [v6.21.0](archive/v6/v6.21.0-release-notes.md)）；v6.19.0「同台参与」说明见 [v6.19.0](archive/v6/v6.19.0-release-notes.md)。
+- 下一主线：**v7.1 方向待规划**。会议/剧场自动引用故事线、后台定时回顾与自动写长期记忆仍在首版 Non-Goals 内，需另行确认范围；统一 3D 世界为独立低优先预研，逐角色能力矩阵仍是[候选 15](./candidates/15-assistant-meeting-capability-matrix.md)。
+- 上一版：v6.18「自然一点」——✅ 已发布 6.18.0；表情/口型/动作平滑、propRoot 演员锚点、SceneFacing、B-124/B-125 状态基准与控制面门禁；方案见 [docs/plan/archive/v6/v6.18](../plan/archive/v6/v6.18/README.md)，任务见 [tasks.md](../plan/archive/v6/v6.18/tasks.md)，发行说明见 [v6.18.0](archive/v6/v6.18.0-release-notes.md)。
+- 上一版：v6.17「看得清道具」——随 v6.18.0 发布；`prop:<id>` 镜头目标在生成/加载/运行三时点闭环，按持有或落点席位特写；方案见 [docs/plan/archive/v6/v6.17](../plan/archive/v6/v6.17/README.md)，发行说明并入 [v6.18.0](archive/v6/v6.18.0-release-notes.md)。
+- 上一版：v6.15「看得懂演出」——代码完成 6.15.0（未单独 tag，随 6.16.0 发布）；会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告；发行说明见 [v6.15.0](archive/v6/v6.15.0-release-notes.md)。
+- v6.14「收得住尾」——代码随 v6.16.0 发布，桌面端真机矩阵全部项已执行（低配档客串口径待产品确认）；删除 legacy 写开关与 P9 规则、内容包体检面板、五人构图 E2E、客串声线/Live2D 降级；方案见 [docs/plan/archive/v6/v6.14](../plan/archive/v6/v6.14/README.md)，发行说明见 [v6.14.0](archive/v6/v6.14.0-release-notes.md)。
 - 后续规划（2026-12-09 更新）：v6.19 已发布 → v6.20「记得同场」与 v6.21「故事线前置底座」已随 v6.21.0 发布 → v7.0「一直在演：共同故事线」已发布 v7.0.0，v7.1 方向待规划；完整方向见 [next-versions-plan](./next-versions-plan.md)。统一 3D 世界为独立预研，不阻塞该主线。
-- 上一版：v6.12「请得来客串」——临时角色席位、客串契约与进退场、严格 actor 映射；发行说明见 [v6.12.0](./v6.12.0-release-notes.md)，方案见 [docs/plan/v6.12](../plan/v6.12/README.md)。
-- 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](./v6.2.0-release-notes.md)，方案见 [docs/plan/v6.2](../plan/v6.2/README.md)。
-- 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](./v6.1.0-release-notes.md)，方案见 [docs/plan/v6.1](../plan/v6.1/README.md)。
-- 上一版：v5.13.0「情绪与关系归她所有」——情绪、关系等级与共同里程碑归属改为每个形象一份；发行说明见 [v5.13.0](./v5.13.0-release-notes.md)。
-- 上一版：v5.12.0「她站在操作者这一层」——自我注入解绑助手记忆、跨助手近况与按需检索、时间/关系口径全局化；发行说明见 [v5.12.0](./v5.12.0-release-notes.md)。
-- 数据库：v7 分支已到 schema 70（故事回顾与来源依赖）、备份格式 13，尚未发布；当前已发布版本 v6.21.0 仍为 schema 69、备份格式 12。历史会议默认关闭记忆读取/整理，新会议默认开启，正式记忆仍须用户确认。
+- 上一版：v6.12「请得来客串」——临时角色席位、客串契约与进退场、严格 actor 映射；发行说明见 [v6.12.0](archive/v6/v6.12.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.12](../plan/archive/v6/v6.12/README.md)。
+- 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](archive/v6/v6.2.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.2](../plan/archive/v6/v6.2/README.md)。
+- 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](archive/v6/v6.1.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.1](../plan/archive/v6/v6.1/README.md)。
+- 上一版：v5.13.0「情绪与关系归她所有」——情绪、关系等级与共同里程碑归属改为每个形象一份；发行说明见 [v5.13.0](archive/v5/v5.13.0-release-notes.md)。
+- 上一版：v5.12.0「她站在操作者这一层」——自我注入解绑助手记忆、跨助手近况与按需检索、时间/关系口径全局化；发行说明见 [v5.12.0](archive/v5/v5.12.0-release-notes.md)。
+- 数据库：v7.0.0 已发布为 schema 70（故事回顾与来源依赖）、备份格式 13。历史会议默认关闭记忆读取/整理，新会议默认开启，正式记忆仍须用户确认。
+- 文档归档：2026-12-09 起 v0–v6 规划、博客和发行说明均按大版本归档；当前 v7 保留在易达位置。迁移只移动文件并更新引用，详见 [plan 迁移记录](../plan/README.md#归档迁移记录)。
 - 发布节奏：v6.21.0 为 v6 系列统一收尾，包含 v6.20；私有镜像只推工蜂（tencent）与 NAS Gitea，GitHub 公开副本仅通过 `scripts/publish-github.ps1` 逐条重放脱敏提交，排除 `blog/` 与 `docs/`（`docs/roadmap/` 例外），禁止直接推送本地 `main` 到 `origin`。
 
 ## 版本索引
@@ -99,80 +100,80 @@
 | v2.35 | 回归修复与朗读：补合 v2.25 分支、会话朗读入口 | ✅ 已发布 | 2026-11-09 | — | [发行说明](./archive/v2/v2.35.0-release-notes.md) | — | `v2.35.0` |
 | v3.0 | 肥鱼计划：原创鲸鱼娘陪伴（剧本/决策/小剧场） | ✅ 已发布 | 2026-11-14 | [方案](../plan/archive/v3/v3.0/README.md) · [总结](../plan/archive/v3/v3.0/version-summary.md) | [发行说明](../plan/archive/v3/v3.0/release-notes.md) | [博客](../../blog/archive/v3/v3.0/) | `v3.0.0` |
 | v3.1 | 可插拔前置：能力/provider 注册表与动效内容注入 | ✅ 已发布 | 2026-11-15 | [方案](../plan/archive/v3/v3.1/README.md) · [总结](../plan/archive/v3/v3.1/version-summary.md) | [发行说明](../plan/archive/v3/v3.1/release-notes.md) | [博客](../../blog/archive/v3/v3.1/) | `v3.1.0` |
-| v4.0 | 平台化一期：依赖拓扑、内容包与发布校验 | ✅ 已发布 | 2026-11-15 | [方案](../plan/v4.0/README.md) · [总结](../plan/v4.0/version-summary.md) | [发行说明](../plan/v4.0/release-notes.md) | [博客](../../blog/v4.0/) | `v4.0.0` |
-| v4.1 | 陪伴质量可回放、性能预算可门禁 | ✅ 已发布 | 2026-11-16 | [方案](../plan/v4.1/README.md) · [总结](../plan/v4.1/version-summary.md) | [发行说明](../plan/v4.1/release-notes.md) | [博客](../../blog/v4.1/) | `v4.1.0` |
-| v4.2 | 统一音频导演 | ✅ 已发布 | 2026-11-16 | [方案](../plan/v4.2/README.md) · [总结](../plan/v4.2/version-summary.md) | [发行说明](../plan/v4.2/release-notes.md) | [博客](../../blog/v4.2/) | `v4.2.0` |
-| v4.3 | 内容与资产收口 | ✅ 已发布 | 2026-11-17 | [方案](../plan/v4.3/README.md) · [总结](../plan/v4.3/version-summary.md) | [发行说明](../plan/v4.3/release-notes.md) | [博客](../../blog/v4.3/) | `v4.3.0` |
-| v4.4 | 背景与壁纸 | ✅ 已发布 | 2026-11-17 | [方案](../plan/v4.4/README.md) · [总结](../plan/v4.4/version-summary.md) | [发行说明](../plan/v4.4/release-notes.md) | [博客](../../blog/v4.4/) | `v4.4.0` |
-| v4.5 | 一眼启动：启动画面、首启短片与视频壁纸 | ✅ 已发布 | 2026-11-17 | [方案](../plan/v4.5/README.md) · [总结](../plan/v4.5/version-summary.md) | [发行说明](../plan/v4.5/release-notes.md) | [博客](../../blog/v4.5/) | `v4.5.1` |
-| v4.6 | 声线有归属：导入 VRM 声线绑定与 TTS 提效 | ✅ 已发布 | 2026-11-18 | [方案](../plan/v4.6/README.md) · [总结](../plan/v4.6/version-summary.md) | [发行说明](../plan/v4.6/release-notes.md) | [博客](../../blog/v4.6/) | `v4.6.0` |
-| v4.6.1 | 模型下载修复：固定版本、断点续传与哈希校验 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/v4.6.1/README.md) | — | [博客](../../blog/v4.6.1/) | 随 `v4.10.0` |
-| v4.7 | 任务有上下文、能续跑：注入、压缩与检查点 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/v4.7/README.md) · [总结](../plan/v4.7/version-summary.md) | — | [博客](../../blog/v4.7/) | 随 `v4.10.0` |
-| v4.8 | 对话有策略：意图路由、按意图装配与压缩事件化 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/v4.8/README.md) · [总结](../plan/v4.8/version-summary.md) | — | [博客](../../blog/v4.8/) | 随 `v4.10.0` |
-| v4.9 | 统一上下文控制器：场景预算、提示词装包与快照 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/v4.9/README.md) · [总结](../plan/v4.9/version-summary.md) | — | [博客](../../blog/v4.9/) | 随 `v4.10.0` |
-| v4.10 | 上下文可见：跨场景快照面板、截断解释与拆分 | ✅ 已发布 | 2026-11-19 | [方案](../plan/v4.10/README.md) · [总结](../plan/v4.10/version-summary.md) | [发行说明](./v4.10.0-release-notes.md) | [博客](../../blog/v4.10/) | `v4.10.0` |
-| v4.11 | 联网有预算：抓取权限、并发、分层返回与窗口 | ✅ 已并入 v4.15.0 | 2026-11-20 | [方案](../plan/v4.11/00-tool-budget-and-fetch-harness-plan.md) · [验收方案](../plan/v4.11/01-automated-acceptance-and-ai-testing-plan.md) | [v4.15 说明](./v4.15.0-release-notes.md) | [博客](../../blog/v4.11/) | 随 `v4.15.0` |
-| v4.12 | 接线与意图可观测：hintApplied 与草稿建议 | ✅ 已并入 v4.15.0 | 2026-11-20 | [方案](../plan/v4.12/00-wiring-and-intent-observability-plan.md) | [v4.15 说明](./v4.15.0-release-notes.md) | [博客](../../blog/v4.12/) | 随 `v4.15.0` |
-| v4.13 | 代码健康度：产物导出、热点拆分与门禁补强 | ✅ 已并入 v4.15.0 | 2026-11-20 | [方案](../plan/v4.13/00-code-health-refactor-plan.md) | [v4.15 说明](./v4.15.0-release-notes.md) | [博客](../../blog/v4.13/) | 随 `v4.15.0` |
-| v4.14 | 桌宠动作接线与视觉巡检选型（纯规划） | ✅ 已并入 v4.15.0 | 2026-11-20 | [规格](../plan/v4.14/spec.md) · [任务](../plan/v4.14/tasks.md) | [v4.15 说明](./v4.15.0-release-notes.md) | — | 随 `v4.15.0` |
-| v4.15 | 动作契约收口、桌宠发起聊天与视觉巡检 L1 | ✅ 已发布 | 2026-11-20 | [规格](../plan/v4.15/spec.md) · [任务](../plan/v4.15/tasks.md) · [总结](../plan/v4.15/version-summary.md) | [发行说明](./v4.15.0-release-notes.md) | [博客](../../blog/v4.15/) | `v4.15.0` |
-| v4.16 | CI 稳定性：验收退出、超时隔离、E2E 重试与基线 | ✅ 已完成（无 tag） | 2026-11-20 | [规格](../plan/v4.16/spec.md) · [任务](../plan/v4.16/tasks.md) | — | — | — |
-| v4.17 | 用得顺：限制可视化、错误可恢复与检索复用 | ✅ 已发布 | 2026-11-21 | [规格](../plan/v4.17/spec.md) · [任务](../plan/v4.17/tasks.md) · [总结](../plan/v4.17/version-summary.md) | [发行说明](./v4.17.0-release-notes.md) | [博客](../../blog/v4.17/) | `v4.17.0` |
-| v4.18 | 稳、找得到、可评测：故障恢复、跨域检索与回放 | ✅ 已发布 | 2026-11-22 | [选题](../plan/v4.18/README.md) · [规格](../plan/v4.18/spec.md) · [契约](../plan/v4.18/contracts.md) · [任务](../plan/v4.18/tasks.md) · [总结](../plan/v4.18/version-summary.md) | [发行说明](./v4.18.0-release-notes.md) | [博客](../../blog/v4.18/) | `v4.18.0` |
-| v4.19 | 补完：备用模型链、供应商健康度与回放对比 | ✅ 已发布 | 2026-11-22 | [选题](../plan/v4.19/README.md) · [规格](../plan/v4.19/spec.md) · [契约](../plan/v4.19/contracts.md) · [任务](../plan/v4.19/tasks.md) · [总结](../plan/v4.19/version-summary.md) | [发行说明](./v4.19.0-release-notes.md) | [博客](../../blog/v4.19/) | `v4.19.0` |
-| v4.20 | 快：首答与长会话体感 | ✅ 已发布 | 2026-11-22 | [选题](../plan/v4.20/README.md) · [规格](../plan/v4.20/spec.md) · [契约](../plan/v4.20/contracts.md) · [任务](../plan/v4.20/tasks.md) · [总结](../plan/v4.20/version-summary.md) · [性能基线](../plan/v4.20/perf-baseline.md) | [发行说明](./v4.20.0-release-notes.md) | [博客](../../blog/v4.20/) | `v4.20.0` |
-| v4.21 | 记得住、管得住：统一召回、冲突裁决与治理 | ✅ 已发布 | 2026-11-23 | [选题](../plan/v4.21/README.md) · [规格](../plan/v4.21/spec.md) · [契约](../plan/v4.21/contracts.md) · [任务](../plan/v4.21/tasks.md) · [总结](../plan/v4.21/version-summary.md) | [发行说明](./v4.21.0-release-notes.md) | [博客](../../blog/v4.21/) | `v4.21.0` |
-| v4.22 | 会编排：Controller Pipeline 与并行调度 | ✅ 已发布 | 2026-11-23 | [选题](../plan/v4.22/README.md) · [规格](../plan/v4.22/spec.md) · [契约](../plan/v4.22/contracts.md) · [任务](../plan/v4.22/tasks.md) · [总结](../plan/v4.22/version-summary.md) | [发行说明](./v4.22.0-release-notes.md) | [博客](../../blog/v4.22/) | `v4.22.0` |
-| v4.23 | 会扛事：Flow 持久化执行、续跑与节点超时 | ✅ 已发布 | 2026-11-23 | [选题](../plan/v4.23/README.md) · [规格](../plan/v4.23/spec.md) · [契约](../plan/v4.23/contracts.md) · [任务](../plan/v4.23/tasks.md) · [总结](../plan/v4.23/version-summary.md) | [发行说明](./v4.23.0-release-notes.md) | [博客](../../blog/v4.23/) | `v4.23.0` |
-| v4.24 | 会守时：cron 定时触发、持久化调度与错过补偿 | ✅ 已发布 | 2026-11-23 | [选题](../plan/v4.24/README.md) · [规格](../plan/v4.24/spec.md) · [契约](../plan/v4.24/contracts.md) · [任务](../plan/v4.24/tasks.md) · [总结](../plan/v4.24/version-summary.md) | [发行说明](./v4.24.0-release-notes.md) | [博客](../../blog/v4.24/) | `v4.24.0` |
-| v4.25 | 会来事：Webhook 与本地文件监听触发 | ✅ 已发布 | 2026-11-23 | [选题](../plan/v4.25/README.md) · [规格](../plan/v4.25/spec.md) · [契约](../plan/v4.25/contracts.md) · [任务](../plan/v4.25/tasks.md) · [总结](../plan/v4.25/version-summary.md) | [发行说明](./v4.25.0-release-notes.md) | [博客](../../blog/v4.25/) | `v4.25.0` |
-| v4.25.1 | 品牌一致性补丁：安装包与文档统一 WorkBuddyForMe | ✅ 已发布 | 2026-11-23 | [v4.25 方案](../plan/v4.25/README.md) | [补丁说明](./v4.25.1-release-notes.md) | — | `v4.25.1` |
-| v4.26 | 会排班：一流程多定时与 Webhook Secret 轮换 | ✅ 已发布 | 2026-11-24 | [选题](../plan/v4.26/README.md) · [规格](../plan/v4.26/spec.md) · [契约](../plan/v4.26/contracts.md) · [任务](../plan/v4.26/tasks.md) · [总结](../plan/v4.26/version-summary.md) | [发行说明](./v4.26.0-release-notes.md) | [博客](../../blog/v4.26/) | `v4.26.0` |
-| v5.0 | 会兜底：失败补偿、运行快照、治理、门控与 HMAC | ✅ 已发布 | 2026-11-24 | [选题](../plan/v5.0/README.md) · [规格](../plan/v5.0/spec.md) · [契约](../plan/v5.0/contracts.md) · [任务](../plan/v5.0/tasks.md) · [总结](../plan/v5.0/version-summary.md) | [发行说明](./v5.0.0-release-notes.md) | [博客](../../blog/v5.0/) | `v5.0.0` |
-| v5.0.1 | 兜底修正：补偿重启恢复与运行中心回归修复 | ✅ 已发布 | 2026-11-24 | [v5.0 方案](../plan/v5.0/README.md) · [总结](../plan/v5.0/version-summary.md) | [补丁说明](./v5.0.1-release-notes.md) | — | `v5.0.1` |
-| v5.1 | 会设防：目录边界、危险动作快照与按运行回滚 | ✅ 已发布 | 2026-11-24 | [选题](../plan/v5.1/README.md) · [规格](../plan/v5.1/spec.md) · [契约](../plan/v5.1/contracts.md) · [任务](../plan/v5.1/tasks.md) · [总结](../plan/v5.1/version-summary.md) | [发行说明](./v5.1.0-release-notes.md) | [博客](../../blog/v5.1/) | `v5.1.0` |
-| v5.2 | 会隔离：CLI 子代理与 PowerShell 的工具宿主沙箱 | ✅ 已发布 | 2026-11-25 | [选题](../plan/v5.2/README.md) · [规格](../plan/v5.2/spec.md) · [契约](../plan/v5.2/contracts.md) · [任务](../plan/v5.2/tasks.md) · [总结](../plan/v5.2/version-summary.md) | [发行说明](./v5.2.0-release-notes.md) | [博客](../../blog/v5.2/) | `v5.2.0` |
-| v5.3 | 会记事：受控自由记忆工作区 | ✅ 已发布 | 2026-11-26 | [选题](../plan/v5.3/README.md) · [规格](../plan/v5.3/spec.md) · [契约](../plan/v5.3/contracts.md) · [任务](../plan/v5.3/tasks.md) · [总结](../plan/v5.3/version-summary.md) | [发行说明](./v5.3.0-release-notes.md) | [博客](../../blog/v5.3/) | `v5.3.0` |
-| v5.4 | 记得准：规则与证据、任务级记忆评测、工作区收口 | ✅ 已发布 | 2026-11-26 | [选题](../plan/v5.4/README.md) · [规格](../plan/v5.4/spec.md) · [契约](../plan/v5.4/contracts.md) · [任务](../plan/v5.4/tasks.md) · [总结](../plan/v5.4/version-summary.md) | [发行说明](./v5.4.0-release-notes.md) | [博客](../../blog/v5.4/) | `v5.4.0` |
-| v5.5 | 信得过：对话内确认、变更可追溯、T2 扩展与冲突链 | ✅ 已发布 | 2026-11-27 | [选题](../plan/v5.5/README.md) · [规格](../plan/v5.5/spec.md) · [契约](../plan/v5.5/contracts.md) · [任务](../plan/v5.5/tasks.md) · [总结](../plan/v5.5/version-summary.md) | [发行说明](./v5.5.0-release-notes.md) | [博客](../../blog/v5.5/) | `v5.5.0` |
-| v5.6 | 在身边：在场基线、首启 60 秒、工作态身体化与舒适控制 | 随 v5.7.0 发布 | 2026-11-28 | [选题](../plan/v5.6/README.md) · [规格](../plan/v5.6/spec.md) · [契约](../plan/v5.6/contracts.md) · [任务](../plan/v5.6/tasks.md) · [总结](../plan/v5.6/version-summary.md) | [v5.7.0](./v5.7.0-release-notes.md) | — | 随 `v5.7.0` |
-| v5.7 | 被看见：键入增强 spike、Pet MCP 与 OBS 透明源 | ✅ 已发布 v5.7.0 | 2026-11-28 | [选题](../plan/v5.7/README.md) · [规格](../plan/v5.7/spec.md) · [契约](../plan/v5.7/contracts.md) · [任务](../plan/v5.7/tasks.md) · [总结](../plan/v5.7/version-summary.md) | [发行说明](./v5.7.0-release-notes.md) | [博客](../../blog/v5.7/) 10 篇 | `v5.7.0` |
-| v5.8 | 有自己：自我档案、自传体记忆、心愿、反思与自学习 | ✅ 已发布 v5.8.0 | 2026-11-28 | [选题](../plan/v5.8/README.md) · [规格](../plan/v5.8/spec.md) · [契约](../plan/v5.8/contracts.md) · [任务](../plan/v5.8/tasks.md) · [总结](../plan/v5.8/version-summary.md) | [发行说明](./v5.8.0-release-notes.md) | [博客](../../blog/v5.8/) | `v5.8.0` |
-| v5.9 | 陪得久：自我导入与迁移、关系写入、策略可解释可编辑、主动发起接系统通知 | ✅ 已发布 v5.9.0 | 2026-11-28 | [选题](../plan/v5.9/README.md) · [规格](../plan/v5.9/spec.md) · [契约](../plan/v5.9/contracts.md) · [任务](../plan/v5.9/tasks.md) · [总结](../plan/v5.9/version-summary.md) | [发行说明](./v5.9.0-release-notes.md) | [博客](../../blog/v5.9/) | `v5.9.0` |
-| v5.10 | 记得住日子：时间感注入、纪念日管理、纪念日提醒、时间线、每周回顾 | ✅ 已发布 v5.10.0 | 2026-11-28 | [选题](../plan/v5.10/README.md) · [规格](../plan/v5.10/spec.md) · [契约](../plan/v5.10/contracts.md) · [任务](../plan/v5.10/tasks.md) · [总结](../plan/v5.10/version-summary.md) | [发行说明](./v5.10.0-release-notes.md) | [博客](../../blog/v5.10/) | `v5.10.0` |
-| v5.11 | 她的自我跟着她走：自我数据进备份轨、日期提醒产出后提交 | ✅ 已发布 v5.11.0 | 2026-11-28 | [方案](../plan/v5.11/README.md) | [发行说明](./v5.11.0-release-notes.md) | [博客](../../blog/v5.11/) 2 篇 | `v5.11.0` |
-| v5.12 | 她站在操作者这一层：注入解绑、跨助手近况与按需检索、时间/关系全局化 | ✅ 已发布 v5.12.0 | 2026-11-29 | [方案](../plan/v5.12/README.md) | [发行说明](./v5.12.0-release-notes.md) | [博客](../../blog/v5.12/) 2 篇 | `v5.12.0` |
-| v5.13 | 情绪与关系归她所有：三表改 selfKey、全局关系、备份 schema 10 | ✅ 版本已收口 | 2026-11-29 | [方案](../plan/v5.13/README.md) · [规格](../plan/v5.13/spec.md) · [任务](../plan/v5.13/tasks.md) | [发行说明](./v5.13.0-release-notes.md) | [博客](../../blog/v5.13/) 2 篇 | 待打 |
-| v5.14 | 检索升级：消息 FTS5 trigram 与 2-gram 混合召回 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.14/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.14/) 3 篇 | `v5.21.0` |
-| v5.15 | 恢复可解释：形象归属预检与关系面板文案 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.15/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.15/) 2 篇 | `v5.21.0` |
-| v5.16 | 关系可对照：跨形象关系只读汇总 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.16/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.16/) 2 篇 | `v5.21.0` |
-| v5.17 | 检索可评测：质量/性能评测与恢复后 FTS 重建回归 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.17/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.17/) 2 篇 | `v5.21.0` |
-| v5.18 | 翻到的片段可查看：只读检索预览 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.18/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.18/) 2 篇 | `v5.21.0` |
-| v5.19 | 片段可回到原对话：复用会话深链 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.19/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.19/) 1 篇 | `v5.21.0` |
-| v5.20 | 精确到那段话：消息级深链与高亮 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/v5.20/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.20/) 1 篇 | `v5.21.0` |
-| v5.21 | 集成排查：检索并集、FTS 自愈、预览空态与恢复误报修复 | ✅ 已发布 v5.21.0 | 2026-11-29 | [方案](../plan/v5.21/README.md) | [v5.21.0](./v5.21.0-release-notes.md) | [博客](../../blog/v5.21/) 5 篇 | `v5.21.0` |
-| v6.0 | 表演与剧场：动作段落、走位镜头、道具交互、演出类型与每日 AI 剧场 | ✅ 随 v6.1.0 发布 | 2026-12-01 | [方案](../plan/v6.0/README.md) · [盘点](../plan/v6.0/01-capability-audit.md) · [表演模型](../plan/v6.0/02-performance-model.md) · [每日剧场](../plan/v6.0/03-daily-theater.md) · [里程碑](../plan/v6.0/04-milestones-and-tests.md) | [v6.1.0](./v6.1.0-release-notes.md) | [blog/v6.0](../../blog/v6.0/) 4 篇 | 随 `v6.1.0` |
-| v6.1 | 能登台的角色：动作自然度、3D 道具、BGM、按类型生成、引擎状态卡与资产收口 | ✅ 已发布 v6.1.0 | 2026-12-01 | [方案](../plan/v6.1/README.md) · [根因](../plan/v6.1/01-motion-naturalness.md) · [遗留项](../plan/v6.1/02-leftovers.md) | [v6.1.0](./v6.1.0-release-notes.md) | [blog/v6.1](../../blog/v6.1/) 4 篇 | `v6.1.0` |
-| v6.2 | 演得更真：真实运镜、场景灯光、落点与跨席共桌、观看偏好与衣橱试点 | ✅ 已发布 v6.2.0 | 2026-12-01 | [方案](../plan/v6.2/README.md) · [契约](../plan/v6.2/contracts.md) | [v6.2.0](./v6.2.0-release-notes.md) | [blog/v6.2](../../blog/v6.2/) 4 篇 | `v6.2.0` |
-| v6.3 | 她能听你导戏：能力清单、统一指令通道、智能体工具面、导演台、私聊与字幕 | ✅ 已发布 v6.3.0 | 2026-12-02 | [方案](../plan/v6.3/README.md) · [验收](../plan/v6.3/M5/spec.md) | [v6.3.0](./v6.3.0-release-notes.md) | [blog/v6.3](../../blog/v6.3/) 4 篇 | `v6.3.0` |
-| v6.4 | 她能单独住一间：私聊独立窗、多出口语音仲裁、跨窗同步、场戏执行与字幕播放对齐 | ✅ 已发布 v6.4.0 | 2026-12-03 | [方案](../plan/v6.4/README.md) · [契约](../plan/v6.4/contracts.md) · [验收](../plan/v6.4/M5/spec.md) | [v6.4.0](./v6.4.0-release-notes.md) | [blog/v6.4](../../blog/v6.4/) 4 篇 | `v6.4.0` |
-| v6.5 | 她能住下来：私聊窗 ASR、窗口驻留、轻打扰与体验收口 | ✅ 已发布 v6.5.0 | 2026-12-03 | [方案](../plan/v6.5/README.md) · [契约](../plan/v6.5/contracts.md) · [验收](../plan/v6.5/M5/spec.md) | [v6.5.0](./v6.5.0-release-notes.md) | [blog/v6.5](../../blog/v6.5/) 4 篇 | `v6.5.0` |
-| v6.6 | 姿态归位与持物组件化：坐标系归一、持物 grip、姿势巡检与手臂语义收归 motion | ✅ 已发布 v6.6.0 | 2026-12-03 | [方案](../plan/v6.6/README.md) · [规格](../plan/v6.6/spec.md) · [任务](../plan/v6.6/tasks.md) · [巡检](../plan/v6.6/pose-audit.md) | [v6.6.0](./v6.6.0-release-notes.md) | [blog/v6.6](../../blog/v6.6/) 4 篇 | `v6.6.0`（本地） |
-| v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.7/README.md) · [任务](../plan/v6.7/tasks.md) · [参考来源](../plan/v6.7/reference-sources.md) | [v6.9.0](./v6.9.0-release-notes.md) | [blog/v6.7](../../blog/v6.7/) 4 篇 | `v6.9.0`（本地） |
-| v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/v6.8/README.md) · [任务](../plan/v6.8/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) | [blog/v6.8](../../blog/v6.8/) 4 篇 | `v6.9.0`（本地） |
-| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 / v6.9.2 | 2026-12-03 | [方案](../plan/v6.9/README.md) · [任务](../plan/v6.9/tasks.md) | [v6.9.0](./v6.9.0-release-notes.md) · [v6.9.1](./v6.9.1-release-notes.md) · [v6.9.2](./v6.9.2-release-notes.md) | [blog/v6.9](../../blog/v6.9/) 4 篇 | `v6.9.0` / `v6.9.1` / `v6.9.2`（本地） |
-| v6.10 | 家当齐了：道具 15→28、场景组 4 套与多实例、舞台 scene cue | ✅ 已发布 v6.10.0 | 2026-12-03 | [方案](../plan/v6.10/README.md) · [任务](../plan/v6.10/tasks.md) | [v6.10.0](./v6.10.0-release-notes.md) | [blog/v6.10](../../blog/v6.10/) 4 篇 | `v6.10.0`（本地） |
-| v6.11 | 演得有大小：`scale` cue、舞台布局缩放、桌宠模型缩放；补丁舞台行为解锁 | ✅ 已发布 v6.11.0 · 补丁 v6.11.1 | 2026-12-03 | [方案](../plan/v6.11/README.md) · [任务](../plan/v6.11/tasks.md) | [v6.11.0](./v6.11.0-release-notes.md) · [v6.11.1](./v6.11.1-release-notes.md) | [blog/v6.11](../../blog/v6.11/) 4 篇 · [v6.11.1](../../blog/v6.11.1/) 2 篇 | `v6.11.0` / `v6.11.1`（本地） |
-| v6.12 | 请得来客串：guest1/guest2 席位、客串契约与进退场、严格 actor 映射 | ✅ 已发布 v6.12.0 | 2026-12-03 | [方案](../plan/v6.12/README.md) · [任务](../plan/v6.12/tasks.md) | [v6.12.0](./v6.12.0-release-notes.md) | [blog/v6.12](../../blog/v6.12/) 4 篇 | `v6.12.0`（本地） |
-| v6.13 | 串得住演出：演出会话单一写者、内容注册表与统一校验、生成器原语派生、观测面板 | ✅ 随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/v6.13/README.md) · [任务](../plan/v6.13/tasks.md) · [所有权](../plan/v6.13/ownership.md) · [M2 规格](../plan/v6.13/M2/spec.md) | [v6.13.0](./v6.13.0-release-notes.md) | [blog/v6.13](../../blog/v6.13/) 4 篇 | `v6.16.0` |
-| v6.14 | 收得住尾：单一写入口、内容体检面板、五人构图 E2E、客串声线/Live2D 降级 | ✅ 随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/v6.14/README.md) · [任务](../plan/v6.14/tasks.md) · [真机清单](../plan/v6.14/M2/desktop-matrix.md) | [v6.14.0](./v6.14.0-release-notes.md) | [blog/v6.14](../../blog/v6.14/) 4 篇 | `v6.16.0` |
-| v6.15 | 看得懂演出：会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告 | ✅ 已随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/v6.15/README.md) · [任务](../plan/v6.15/tasks.md) · [契约](../plan/v6.15/contracts.md) | [v6.15.0](./v6.15.0-release-notes.md) | [blog/v6.15](../../blog/v6.15/) 4 篇 | `v6.16.0` |
-| v6.16 | 会排戏：导演轨道、多幕演出、编排评分与提示词目录派生 | ✅ 已发布 v6.16.0 | 2026-12-04 | [方案](../plan/v6.16/README.md) · [任务](../plan/v6.16/tasks.md) · [契约](../plan/v6.16/contracts.md) | [v6.16.0](./v6.16.0-release-notes.md) | [blog/v6.16](../../blog/v6.16/) 4 篇 | `v6.16.0` |
-| v6.17 | 看得清道具：`prop:<id>` 镜头目标三时点闭环、按持有/落点席位特写 | ✅ 随 v6.18.0 发布 | 2026-12-06 | [方案](../plan/v6.17/README.md) · [任务](../plan/v6.17/tasks.md) | 并入 [v6.18.0](./v6.18.0-release-notes.md) | [blog/v6.17](../../blog/v6.17/) | `v6.18.0` |
-| v6.18 | 自然一点：表情/口型过渡、道具锚点、REST 防污染、发言者独立与窗口代际 | ✅ 已发布 v6.18.0 | 2026-12-06 | [方案](../plan/v6.18/README.md) · [任务](../plan/v6.18/tasks.md) · [复盘](../wiki/avatar-control/postmortem-repeated-fixes.md) | [v6.18.0](./v6.18.0-release-notes.md) | [blog/v6.18](../../blog/v6.18/) 4 篇 | `v6.18.0` |
-| v6.19 | 同台参与：舞台会议命令与 FIFO、turn 级停止、逐角色 TTS/口型、双端校准与幂等续发 | ✅ 已发布 v6.19.0 | 2026-12-08 | [方案](../plan/v6.19/README.md) · [任务](../plan/v6.19/tasks.md) | [v6.19.0](./v6.19.0-release-notes.md) | [blog/v6.19](../../blog/v6.19/) 7 篇 | `v6.19.0` |
-| v6.20 | 记得同场：分层记忆投影、会后候选确认、成员授权、来源与纠正/遗忘 | ✅ 随 v6.21.0 发布 | 2026-12-08 | [方案](../plan/v6.20/README.md) · [任务](../plan/v6.20/tasks.md) | [草稿](./v6.20.0-release-notes.md) | [blog/v6.20](../../blog/v6.20/) 10 篇 | 随 `v6.21.0` |
-| v6.21 | 故事线底座与 v6.20 会议记忆统一收尾：稳定事件、旧剧情迁移、授权年表、线索、遗忘与备份 12 | ✅ 已发布 v6.21.0；Windows Release workflow 成功，安装包为 draft | 2026-12-08 | [方案](../plan/v6.21/README.md) · [任务](../plan/v6.21/tasks.md) | [v6.21.0](./v6.21.0-release-notes.md) | [blog/v6.21](../../blog/v6.21/) 10 篇 | `v6.21.0` |
+| v4.0 | 平台化一期：依赖拓扑、内容包与发布校验 | ✅ 已发布 | 2026-11-15 | [方案](../plan/archive/v4/v4.0/README.md) · [总结](../plan/archive/v4/v4.0/version-summary.md) | [发行说明](../plan/archive/v4/v4.0/release-notes.md) | [博客](../../blog/archive/v4/v4.0/) | `v4.0.0` |
+| v4.1 | 陪伴质量可回放、性能预算可门禁 | ✅ 已发布 | 2026-11-16 | [方案](../plan/archive/v4/v4.1/README.md) · [总结](../plan/archive/v4/v4.1/version-summary.md) | [发行说明](../plan/archive/v4/v4.1/release-notes.md) | [博客](../../blog/archive/v4/v4.1/) | `v4.1.0` |
+| v4.2 | 统一音频导演 | ✅ 已发布 | 2026-11-16 | [方案](../plan/archive/v4/v4.2/README.md) · [总结](../plan/archive/v4/v4.2/version-summary.md) | [发行说明](../plan/archive/v4/v4.2/release-notes.md) | [博客](../../blog/archive/v4/v4.2/) | `v4.2.0` |
+| v4.3 | 内容与资产收口 | ✅ 已发布 | 2026-11-17 | [方案](../plan/archive/v4/v4.3/README.md) · [总结](../plan/archive/v4/v4.3/version-summary.md) | [发行说明](../plan/archive/v4/v4.3/release-notes.md) | [博客](../../blog/archive/v4/v4.3/) | `v4.3.0` |
+| v4.4 | 背景与壁纸 | ✅ 已发布 | 2026-11-17 | [方案](../plan/archive/v4/v4.4/README.md) · [总结](../plan/archive/v4/v4.4/version-summary.md) | [发行说明](../plan/archive/v4/v4.4/release-notes.md) | [博客](../../blog/archive/v4/v4.4/) | `v4.4.0` |
+| v4.5 | 一眼启动：启动画面、首启短片与视频壁纸 | ✅ 已发布 | 2026-11-17 | [方案](../plan/archive/v4/v4.5/README.md) · [总结](../plan/archive/v4/v4.5/version-summary.md) | [发行说明](../plan/archive/v4/v4.5/release-notes.md) | [博客](../../blog/archive/v4/v4.5/) | `v4.5.1` |
+| v4.6 | 声线有归属：导入 VRM 声线绑定与 TTS 提效 | ✅ 已发布 | 2026-11-18 | [方案](../plan/archive/v4/v4.6/README.md) · [总结](../plan/archive/v4/v4.6/version-summary.md) | [发行说明](../plan/archive/v4/v4.6/release-notes.md) | [博客](../../blog/archive/v4/v4.6/) | `v4.6.0` |
+| v4.6.1 | 模型下载修复：固定版本、断点续传与哈希校验 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/archive/v4/v4.6.1/README.md) | — | [博客](../../blog/archive/v4/v4.6.1/) | 随 `v4.10.0` |
+| v4.7 | 任务有上下文、能续跑：注入、压缩与检查点 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/archive/v4/v4.7/README.md) · [总结](../plan/archive/v4/v4.7/version-summary.md) | — | [博客](../../blog/archive/v4/v4.7/) | 随 `v4.10.0` |
+| v4.8 | 对话有策略：意图路由、按意图装配与压缩事件化 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/archive/v4/v4.8/README.md) · [总结](../plan/archive/v4/v4.8/version-summary.md) | — | [博客](../../blog/archive/v4/v4.8/) | 随 `v4.10.0` |
+| v4.9 | 统一上下文控制器：场景预算、提示词装包与快照 | ✅ 已并入 v4.10.0 | 2026-11-19 | [方案](../plan/archive/v4/v4.9/README.md) · [总结](../plan/archive/v4/v4.9/version-summary.md) | — | [博客](../../blog/archive/v4/v4.9/) | 随 `v4.10.0` |
+| v4.10 | 上下文可见：跨场景快照面板、截断解释与拆分 | ✅ 已发布 | 2026-11-19 | [方案](../plan/archive/v4/v4.10/README.md) · [总结](../plan/archive/v4/v4.10/version-summary.md) | [发行说明](archive/v4/v4.10.0-release-notes.md) | [博客](../../blog/archive/v4/v4.10/) | `v4.10.0` |
+| v4.11 | 联网有预算：抓取权限、并发、分层返回与窗口 | ✅ 已并入 v4.15.0 | 2026-11-20 | [方案](../plan/archive/v4/v4.11/00-tool-budget-and-fetch-harness-plan.md) · [验收方案](../plan/archive/v4/v4.11/01-automated-acceptance-and-ai-testing-plan.md) | [v4.15 说明](archive/v4/v4.15.0-release-notes.md) | [博客](../../blog/archive/v4/v4.11/) | 随 `v4.15.0` |
+| v4.12 | 接线与意图可观测：hintApplied 与草稿建议 | ✅ 已并入 v4.15.0 | 2026-11-20 | [方案](../plan/archive/v4/v4.12/00-wiring-and-intent-observability-plan.md) | [v4.15 说明](archive/v4/v4.15.0-release-notes.md) | [博客](../../blog/archive/v4/v4.12/) | 随 `v4.15.0` |
+| v4.13 | 代码健康度：产物导出、热点拆分与门禁补强 | ✅ 已并入 v4.15.0 | 2026-11-20 | [方案](../plan/archive/v4/v4.13/00-code-health-refactor-plan.md) | [v4.15 说明](archive/v4/v4.15.0-release-notes.md) | [博客](../../blog/archive/v4/v4.13/) | 随 `v4.15.0` |
+| v4.14 | 桌宠动作接线与视觉巡检选型（纯规划） | ✅ 已并入 v4.15.0 | 2026-11-20 | [规格](../plan/archive/v4/v4.14/spec.md) · [任务](../plan/archive/v4/v4.14/tasks.md) | [v4.15 说明](archive/v4/v4.15.0-release-notes.md) | — | 随 `v4.15.0` |
+| v4.15 | 动作契约收口、桌宠发起聊天与视觉巡检 L1 | ✅ 已发布 | 2026-11-20 | [规格](../plan/archive/v4/v4.15/spec.md) · [任务](../plan/archive/v4/v4.15/tasks.md) · [总结](../plan/archive/v4/v4.15/version-summary.md) | [发行说明](archive/v4/v4.15.0-release-notes.md) | [博客](../../blog/archive/v4/v4.15/) | `v4.15.0` |
+| v4.16 | CI 稳定性：验收退出、超时隔离、E2E 重试与基线 | ✅ 已完成（无 tag） | 2026-11-20 | [规格](../plan/archive/v4/v4.16/spec.md) · [任务](../plan/archive/v4/v4.16/tasks.md) | — | — | — |
+| v4.17 | 用得顺：限制可视化、错误可恢复与检索复用 | ✅ 已发布 | 2026-11-21 | [规格](../plan/archive/v4/v4.17/spec.md) · [任务](../plan/archive/v4/v4.17/tasks.md) · [总结](../plan/archive/v4/v4.17/version-summary.md) | [发行说明](archive/v4/v4.17.0-release-notes.md) | [博客](../../blog/archive/v4/v4.17/) | `v4.17.0` |
+| v4.18 | 稳、找得到、可评测：故障恢复、跨域检索与回放 | ✅ 已发布 | 2026-11-22 | [选题](../plan/archive/v4/v4.18/README.md) · [规格](../plan/archive/v4/v4.18/spec.md) · [契约](../plan/archive/v4/v4.18/contracts.md) · [任务](../plan/archive/v4/v4.18/tasks.md) · [总结](../plan/archive/v4/v4.18/version-summary.md) | [发行说明](archive/v4/v4.18.0-release-notes.md) | [博客](../../blog/archive/v4/v4.18/) | `v4.18.0` |
+| v4.19 | 补完：备用模型链、供应商健康度与回放对比 | ✅ 已发布 | 2026-11-22 | [选题](../plan/archive/v4/v4.19/README.md) · [规格](../plan/archive/v4/v4.19/spec.md) · [契约](../plan/archive/v4/v4.19/contracts.md) · [任务](../plan/archive/v4/v4.19/tasks.md) · [总结](../plan/archive/v4/v4.19/version-summary.md) | [发行说明](archive/v4/v4.19.0-release-notes.md) | [博客](../../blog/archive/v4/v4.19/) | `v4.19.0` |
+| v4.20 | 快：首答与长会话体感 | ✅ 已发布 | 2026-11-22 | [选题](../plan/archive/v4/v4.20/README.md) · [规格](../plan/archive/v4/v4.20/spec.md) · [契约](../plan/archive/v4/v4.20/contracts.md) · [任务](../plan/archive/v4/v4.20/tasks.md) · [总结](../plan/archive/v4/v4.20/version-summary.md) · [性能基线](../plan/archive/v4/v4.20/perf-baseline.md) | [发行说明](archive/v4/v4.20.0-release-notes.md) | [博客](../../blog/archive/v4/v4.20/) | `v4.20.0` |
+| v4.21 | 记得住、管得住：统一召回、冲突裁决与治理 | ✅ 已发布 | 2026-11-23 | [选题](../plan/archive/v4/v4.21/README.md) · [规格](../plan/archive/v4/v4.21/spec.md) · [契约](../plan/archive/v4/v4.21/contracts.md) · [任务](../plan/archive/v4/v4.21/tasks.md) · [总结](../plan/archive/v4/v4.21/version-summary.md) | [发行说明](archive/v4/v4.21.0-release-notes.md) | [博客](../../blog/archive/v4/v4.21/) | `v4.21.0` |
+| v4.22 | 会编排：Controller Pipeline 与并行调度 | ✅ 已发布 | 2026-11-23 | [选题](../plan/archive/v4/v4.22/README.md) · [规格](../plan/archive/v4/v4.22/spec.md) · [契约](../plan/archive/v4/v4.22/contracts.md) · [任务](../plan/archive/v4/v4.22/tasks.md) · [总结](../plan/archive/v4/v4.22/version-summary.md) | [发行说明](archive/v4/v4.22.0-release-notes.md) | [博客](../../blog/archive/v4/v4.22/) | `v4.22.0` |
+| v4.23 | 会扛事：Flow 持久化执行、续跑与节点超时 | ✅ 已发布 | 2026-11-23 | [选题](../plan/archive/v4/v4.23/README.md) · [规格](../plan/archive/v4/v4.23/spec.md) · [契约](../plan/archive/v4/v4.23/contracts.md) · [任务](../plan/archive/v4/v4.23/tasks.md) · [总结](../plan/archive/v4/v4.23/version-summary.md) | [发行说明](archive/v4/v4.23.0-release-notes.md) | [博客](../../blog/archive/v4/v4.23/) | `v4.23.0` |
+| v4.24 | 会守时：cron 定时触发、持久化调度与错过补偿 | ✅ 已发布 | 2026-11-23 | [选题](../plan/archive/v4/v4.24/README.md) · [规格](../plan/archive/v4/v4.24/spec.md) · [契约](../plan/archive/v4/v4.24/contracts.md) · [任务](../plan/archive/v4/v4.24/tasks.md) · [总结](../plan/archive/v4/v4.24/version-summary.md) | [发行说明](archive/v4/v4.24.0-release-notes.md) | [博客](../../blog/archive/v4/v4.24/) | `v4.24.0` |
+| v4.25 | 会来事：Webhook 与本地文件监听触发 | ✅ 已发布 | 2026-11-23 | [选题](../plan/archive/v4/v4.25/README.md) · [规格](../plan/archive/v4/v4.25/spec.md) · [契约](../plan/archive/v4/v4.25/contracts.md) · [任务](../plan/archive/v4/v4.25/tasks.md) · [总结](../plan/archive/v4/v4.25/version-summary.md) | [发行说明](archive/v4/v4.25.0-release-notes.md) | [博客](../../blog/archive/v4/v4.25/) | `v4.25.0` |
+| v4.25.1 | 品牌一致性补丁：安装包与文档统一 WorkBuddyForMe | ✅ 已发布 | 2026-11-23 | [v4.25 方案](../plan/archive/v4/v4.25/README.md) | [补丁说明](archive/v4/v4.25.1-release-notes.md) | — | `v4.25.1` |
+| v4.26 | 会排班：一流程多定时与 Webhook Secret 轮换 | ✅ 已发布 | 2026-11-24 | [选题](../plan/archive/v4/v4.26/README.md) · [规格](../plan/archive/v4/v4.26/spec.md) · [契约](../plan/archive/v4/v4.26/contracts.md) · [任务](../plan/archive/v4/v4.26/tasks.md) · [总结](../plan/archive/v4/v4.26/version-summary.md) | [发行说明](archive/v4/v4.26.0-release-notes.md) | [博客](../../blog/archive/v4/v4.26/) | `v4.26.0` |
+| v5.0 | 会兜底：失败补偿、运行快照、治理、门控与 HMAC | ✅ 已发布 | 2026-11-24 | [选题](../plan/archive/v5/v5.0/README.md) · [规格](../plan/archive/v5/v5.0/spec.md) · [契约](../plan/archive/v5/v5.0/contracts.md) · [任务](../plan/archive/v5/v5.0/tasks.md) · [总结](../plan/archive/v5/v5.0/version-summary.md) | [发行说明](archive/v5/v5.0.0-release-notes.md) | [博客](../../blog/archive/v5/v5.0/) | `v5.0.0` |
+| v5.0.1 | 兜底修正：补偿重启恢复与运行中心回归修复 | ✅ 已发布 | 2026-11-24 | [v5.0 方案](../plan/archive/v5/v5.0/README.md) · [总结](../plan/archive/v5/v5.0/version-summary.md) | [补丁说明](archive/v5/v5.0.1-release-notes.md) | — | `v5.0.1` |
+| v5.1 | 会设防：目录边界、危险动作快照与按运行回滚 | ✅ 已发布 | 2026-11-24 | [选题](../plan/archive/v5/v5.1/README.md) · [规格](../plan/archive/v5/v5.1/spec.md) · [契约](../plan/archive/v5/v5.1/contracts.md) · [任务](../plan/archive/v5/v5.1/tasks.md) · [总结](../plan/archive/v5/v5.1/version-summary.md) | [发行说明](archive/v5/v5.1.0-release-notes.md) | [博客](../../blog/archive/v5/v5.1/) | `v5.1.0` |
+| v5.2 | 会隔离：CLI 子代理与 PowerShell 的工具宿主沙箱 | ✅ 已发布 | 2026-11-25 | [选题](../plan/archive/v5/v5.2/README.md) · [规格](../plan/archive/v5/v5.2/spec.md) · [契约](../plan/archive/v5/v5.2/contracts.md) · [任务](../plan/archive/v5/v5.2/tasks.md) · [总结](../plan/archive/v5/v5.2/version-summary.md) | [发行说明](archive/v5/v5.2.0-release-notes.md) | [博客](../../blog/archive/v5/v5.2/) | `v5.2.0` |
+| v5.3 | 会记事：受控自由记忆工作区 | ✅ 已发布 | 2026-11-26 | [选题](../plan/archive/v5/v5.3/README.md) · [规格](../plan/archive/v5/v5.3/spec.md) · [契约](../plan/archive/v5/v5.3/contracts.md) · [任务](../plan/archive/v5/v5.3/tasks.md) · [总结](../plan/archive/v5/v5.3/version-summary.md) | [发行说明](archive/v5/v5.3.0-release-notes.md) | [博客](../../blog/archive/v5/v5.3/) | `v5.3.0` |
+| v5.4 | 记得准：规则与证据、任务级记忆评测、工作区收口 | ✅ 已发布 | 2026-11-26 | [选题](../plan/archive/v5/v5.4/README.md) · [规格](../plan/archive/v5/v5.4/spec.md) · [契约](../plan/archive/v5/v5.4/contracts.md) · [任务](../plan/archive/v5/v5.4/tasks.md) · [总结](../plan/archive/v5/v5.4/version-summary.md) | [发行说明](archive/v5/v5.4.0-release-notes.md) | [博客](../../blog/archive/v5/v5.4/) | `v5.4.0` |
+| v5.5 | 信得过：对话内确认、变更可追溯、T2 扩展与冲突链 | ✅ 已发布 | 2026-11-27 | [选题](../plan/archive/v5/v5.5/README.md) · [规格](../plan/archive/v5/v5.5/spec.md) · [契约](../plan/archive/v5/v5.5/contracts.md) · [任务](../plan/archive/v5/v5.5/tasks.md) · [总结](../plan/archive/v5/v5.5/version-summary.md) | [发行说明](archive/v5/v5.5.0-release-notes.md) | [博客](../../blog/archive/v5/v5.5/) | `v5.5.0` |
+| v5.6 | 在身边：在场基线、首启 60 秒、工作态身体化与舒适控制 | 随 v5.7.0 发布 | 2026-11-28 | [选题](../plan/archive/v5/v5.6/README.md) · [规格](../plan/archive/v5/v5.6/spec.md) · [契约](../plan/archive/v5/v5.6/contracts.md) · [任务](../plan/archive/v5/v5.6/tasks.md) · [总结](../plan/archive/v5/v5.6/version-summary.md) | [v5.7.0](archive/v5/v5.7.0-release-notes.md) | — | 随 `v5.7.0` |
+| v5.7 | 被看见：键入增强 spike、Pet MCP 与 OBS 透明源 | ✅ 已发布 v5.7.0 | 2026-11-28 | [选题](../plan/archive/v5/v5.7/README.md) · [规格](../plan/archive/v5/v5.7/spec.md) · [契约](../plan/archive/v5/v5.7/contracts.md) · [任务](../plan/archive/v5/v5.7/tasks.md) · [总结](../plan/archive/v5/v5.7/version-summary.md) | [发行说明](archive/v5/v5.7.0-release-notes.md) | [博客](../../blog/archive/v5/v5.7/) 10 篇 | `v5.7.0` |
+| v5.8 | 有自己：自我档案、自传体记忆、心愿、反思与自学习 | ✅ 已发布 v5.8.0 | 2026-11-28 | [选题](../plan/archive/v5/v5.8/README.md) · [规格](../plan/archive/v5/v5.8/spec.md) · [契约](../plan/archive/v5/v5.8/contracts.md) · [任务](../plan/archive/v5/v5.8/tasks.md) · [总结](../plan/archive/v5/v5.8/version-summary.md) | [发行说明](archive/v5/v5.8.0-release-notes.md) | [博客](../../blog/archive/v5/v5.8/) | `v5.8.0` |
+| v5.9 | 陪得久：自我导入与迁移、关系写入、策略可解释可编辑、主动发起接系统通知 | ✅ 已发布 v5.9.0 | 2026-11-28 | [选题](../plan/archive/v5/v5.9/README.md) · [规格](../plan/archive/v5/v5.9/spec.md) · [契约](../plan/archive/v5/v5.9/contracts.md) · [任务](../plan/archive/v5/v5.9/tasks.md) · [总结](../plan/archive/v5/v5.9/version-summary.md) | [发行说明](archive/v5/v5.9.0-release-notes.md) | [博客](../../blog/archive/v5/v5.9/) | `v5.9.0` |
+| v5.10 | 记得住日子：时间感注入、纪念日管理、纪念日提醒、时间线、每周回顾 | ✅ 已发布 v5.10.0 | 2026-11-28 | [选题](../plan/archive/v5/v5.10/README.md) · [规格](../plan/archive/v5/v5.10/spec.md) · [契约](../plan/archive/v5/v5.10/contracts.md) · [任务](../plan/archive/v5/v5.10/tasks.md) · [总结](../plan/archive/v5/v5.10/version-summary.md) | [发行说明](archive/v5/v5.10.0-release-notes.md) | [博客](../../blog/archive/v5/v5.10/) | `v5.10.0` |
+| v5.11 | 她的自我跟着她走：自我数据进备份轨、日期提醒产出后提交 | ✅ 已发布 v5.11.0 | 2026-11-28 | [方案](../plan/archive/v5/v5.11/README.md) | [发行说明](archive/v5/v5.11.0-release-notes.md) | [博客](../../blog/archive/v5/v5.11/) 2 篇 | `v5.11.0` |
+| v5.12 | 她站在操作者这一层：注入解绑、跨助手近况与按需检索、时间/关系全局化 | ✅ 已发布 v5.12.0 | 2026-11-29 | [方案](../plan/archive/v5/v5.12/README.md) | [发行说明](archive/v5/v5.12.0-release-notes.md) | [博客](../../blog/archive/v5/v5.12/) 2 篇 | `v5.12.0` |
+| v5.13 | 情绪与关系归她所有：三表改 selfKey、全局关系、备份 schema 10 | ✅ 版本已收口 | 2026-11-29 | [方案](../plan/archive/v5/v5.13/README.md) · [规格](../plan/archive/v5/v5.13/spec.md) · [任务](../plan/archive/v5/v5.13/tasks.md) | [发行说明](archive/v5/v5.13.0-release-notes.md) | [博客](../../blog/archive/v5/v5.13/) 2 篇 | 待打 |
+| v5.14 | 检索升级：消息 FTS5 trigram 与 2-gram 混合召回 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/archive/v5/v5.14/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.14/) 3 篇 | `v5.21.0` |
+| v5.15 | 恢复可解释：形象归属预检与关系面板文案 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/archive/v5/v5.15/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.15/) 2 篇 | `v5.21.0` |
+| v5.16 | 关系可对照：跨形象关系只读汇总 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/archive/v5/v5.16/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.16/) 2 篇 | `v5.21.0` |
+| v5.17 | 检索可评测：质量/性能评测与恢复后 FTS 重建回归 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/archive/v5/v5.17/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.17/) 2 篇 | `v5.21.0` |
+| v5.18 | 翻到的片段可查看：只读检索预览 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/archive/v5/v5.18/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.18/) 2 篇 | `v5.21.0` |
+| v5.19 | 片段可回到原对话：复用会话深链 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/archive/v5/v5.19/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.19/) 1 篇 | `v5.21.0` |
+| v5.20 | 精确到那段话：消息级深链与高亮 | ✅ 随 v5.21.0 发布 | 2026-11-29 | [方案](../plan/archive/v5/v5.20/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.20/) 1 篇 | `v5.21.0` |
+| v5.21 | 集成排查：检索并集、FTS 自愈、预览空态与恢复误报修复 | ✅ 已发布 v5.21.0 | 2026-11-29 | [方案](../plan/archive/v5/v5.21/README.md) | [v5.21.0](archive/v5/v5.21.0-release-notes.md) | [博客](../../blog/archive/v5/v5.21/) 5 篇 | `v5.21.0` |
+| v6.0 | 表演与剧场：动作段落、走位镜头、道具交互、演出类型与每日 AI 剧场 | ✅ 随 v6.1.0 发布 | 2026-12-01 | [方案](../plan/archive/v6/v6.0/README.md) · [盘点](../plan/archive/v6/v6.0/01-capability-audit.md) · [表演模型](../plan/archive/v6/v6.0/02-performance-model.md) · [每日剧场](../plan/archive/v6/v6.0/03-daily-theater.md) · [里程碑](../plan/archive/v6/v6.0/04-milestones-and-tests.md) | [v6.1.0](archive/v6/v6.1.0-release-notes.md) | [blog/archive/v6/v6.0](../../blog/archive/v6/v6.0/) 4 篇 | 随 `v6.1.0` |
+| v6.1 | 能登台的角色：动作自然度、3D 道具、BGM、按类型生成、引擎状态卡与资产收口 | ✅ 已发布 v6.1.0 | 2026-12-01 | [方案](../plan/archive/v6/v6.1/README.md) · [根因](../plan/archive/v6/v6.1/01-motion-naturalness.md) · [遗留项](../plan/archive/v6/v6.1/02-leftovers.md) | [v6.1.0](archive/v6/v6.1.0-release-notes.md) | [blog/archive/v6/v6.1](../../blog/archive/v6/v6.1/) 4 篇 | `v6.1.0` |
+| v6.2 | 演得更真：真实运镜、场景灯光、落点与跨席共桌、观看偏好与衣橱试点 | ✅ 已发布 v6.2.0 | 2026-12-01 | [方案](../plan/archive/v6/v6.2/README.md) · [契约](../plan/archive/v6/v6.2/contracts.md) | [v6.2.0](archive/v6/v6.2.0-release-notes.md) | [blog/archive/v6/v6.2](../../blog/archive/v6/v6.2/) 4 篇 | `v6.2.0` |
+| v6.3 | 她能听你导戏：能力清单、统一指令通道、智能体工具面、导演台、私聊与字幕 | ✅ 已发布 v6.3.0 | 2026-12-02 | [方案](../plan/archive/v6/v6.3/README.md) · [验收](../plan/archive/v6/v6.3/M5/spec.md) | [v6.3.0](archive/v6/v6.3.0-release-notes.md) | [blog/archive/v6/v6.3](../../blog/archive/v6/v6.3/) 4 篇 | `v6.3.0` |
+| v6.4 | 她能单独住一间：私聊独立窗、多出口语音仲裁、跨窗同步、场戏执行与字幕播放对齐 | ✅ 已发布 v6.4.0 | 2026-12-03 | [方案](../plan/archive/v6/v6.4/README.md) · [契约](../plan/archive/v6/v6.4/contracts.md) · [验收](../plan/archive/v6/v6.4/M5/spec.md) | [v6.4.0](archive/v6/v6.4.0-release-notes.md) | [blog/archive/v6/v6.4](../../blog/archive/v6/v6.4/) 4 篇 | `v6.4.0` |
+| v6.5 | 她能住下来：私聊窗 ASR、窗口驻留、轻打扰与体验收口 | ✅ 已发布 v6.5.0 | 2026-12-03 | [方案](../plan/archive/v6/v6.5/README.md) · [契约](../plan/archive/v6/v6.5/contracts.md) · [验收](../plan/archive/v6/v6.5/M5/spec.md) | [v6.5.0](archive/v6/v6.5.0-release-notes.md) | [blog/archive/v6/v6.5](../../blog/archive/v6/v6.5/) 4 篇 | `v6.5.0` |
+| v6.6 | 姿态归位与持物组件化：坐标系归一、持物 grip、姿势巡检与手臂语义收归 motion | ✅ 已发布 v6.6.0 | 2026-12-03 | [方案](../plan/archive/v6/v6.6/README.md) · [规格](../plan/archive/v6/v6.6/spec.md) · [任务](../plan/archive/v6/v6.6/tasks.md) · [巡检](../plan/archive/v6/v6.6/pose-audit.md) | [v6.6.0](archive/v6/v6.6.0-release-notes.md) | [blog/archive/v6/v6.6](../../blog/archive/v6/v6.6/) 4 篇 | `v6.6.0`（本地） |
+| v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/archive/v6/v6.7/README.md) · [任务](../plan/archive/v6/v6.7/tasks.md) · [参考来源](../plan/archive/v6/v6.7/reference-sources.md) | [v6.9.0](archive/v6/v6.9.0-release-notes.md) | [blog/archive/v6/v6.7](../../blog/archive/v6/v6.7/) 4 篇 | `v6.9.0`（本地） |
+| v6.8 | 有张桌子：场景组与课桌，work-focus 自动出现/收起 | ✅ 已发布 v6.9.0（一并收口） | 2026-12-03 | [方案](../plan/archive/v6/v6.8/README.md) · [任务](../plan/archive/v6/v6.8/tasks.md) | [v6.9.0](archive/v6/v6.9.0-release-notes.md) | [blog/archive/v6/v6.8](../../blog/archive/v6/v6.8/) 4 篇 | `v6.9.0`（本地） |
+| v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | ✅ 已发布 v6.9.0 · 补丁 v6.9.1 / v6.9.2 | 2026-12-03 | [方案](../plan/archive/v6/v6.9/README.md) · [任务](../plan/archive/v6/v6.9/tasks.md) | [v6.9.0](archive/v6/v6.9.0-release-notes.md) · [v6.9.1](archive/v6/v6.9.1-release-notes.md) · [v6.9.2](archive/v6/v6.9.2-release-notes.md) | [blog/archive/v6/v6.9](../../blog/archive/v6/v6.9/) 4 篇 | `v6.9.0` / `v6.9.1` / `v6.9.2`（本地） |
+| v6.10 | 家当齐了：道具 15→28、场景组 4 套与多实例、舞台 scene cue | ✅ 已发布 v6.10.0 | 2026-12-03 | [方案](../plan/archive/v6/v6.10/README.md) · [任务](../plan/archive/v6/v6.10/tasks.md) | [v6.10.0](archive/v6/v6.10.0-release-notes.md) | [blog/archive/v6/v6.10](../../blog/archive/v6/v6.10/) 4 篇 | `v6.10.0`（本地） |
+| v6.11 | 演得有大小：`scale` cue、舞台布局缩放、桌宠模型缩放；补丁舞台行为解锁 | ✅ 已发布 v6.11.0 · 补丁 v6.11.1 | 2026-12-03 | [方案](../plan/archive/v6/v6.11/README.md) · [任务](../plan/archive/v6/v6.11/tasks.md) | [v6.11.0](archive/v6/v6.11.0-release-notes.md) · [v6.11.1](archive/v6/v6.11.1-release-notes.md) | [blog/archive/v6/v6.11](../../blog/archive/v6/v6.11/) 4 篇 · [v6.11.1](../../blog/archive/v6/v6.11.1/) 2 篇 | `v6.11.0` / `v6.11.1`（本地） |
+| v6.12 | 请得来客串：guest1/guest2 席位、客串契约与进退场、严格 actor 映射 | ✅ 已发布 v6.12.0 | 2026-12-03 | [方案](../plan/archive/v6/v6.12/README.md) · [任务](../plan/archive/v6/v6.12/tasks.md) | [v6.12.0](archive/v6/v6.12.0-release-notes.md) | [blog/archive/v6/v6.12](../../blog/archive/v6/v6.12/) 4 篇 | `v6.12.0`（本地） |
+| v6.13 | 串得住演出：演出会话单一写者、内容注册表与统一校验、生成器原语派生、观测面板 | ✅ 随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/archive/v6/v6.13/README.md) · [任务](../plan/archive/v6/v6.13/tasks.md) · [所有权](../plan/archive/v6/v6.13/ownership.md) · [M2 规格](../plan/archive/v6/v6.13/M2/spec.md) | [v6.13.0](archive/v6/v6.13.0-release-notes.md) | [blog/archive/v6/v6.13](../../blog/archive/v6/v6.13/) 4 篇 | `v6.16.0` |
+| v6.14 | 收得住尾：单一写入口、内容体检面板、五人构图 E2E、客串声线/Live2D 降级 | ✅ 随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/archive/v6/v6.14/README.md) · [任务](../plan/archive/v6/v6.14/tasks.md) · [真机清单](../plan/archive/v6/v6.14/M2/desktop-matrix.md) | [v6.14.0](archive/v6/v6.14.0-release-notes.md) | [blog/archive/v6/v6.14](../../blog/archive/v6/v6.14/) 4 篇 | `v6.16.0` |
+| v6.15 | 看得懂演出：会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告 | ✅ 已随 v6.16.0 发布 | 2026-12-04 | [方案](../plan/archive/v6/v6.15/README.md) · [任务](../plan/archive/v6/v6.15/tasks.md) · [契约](../plan/archive/v6/v6.15/contracts.md) | [v6.15.0](archive/v6/v6.15.0-release-notes.md) | [blog/archive/v6/v6.15](../../blog/archive/v6/v6.15/) 4 篇 | `v6.16.0` |
+| v6.16 | 会排戏：导演轨道、多幕演出、编排评分与提示词目录派生 | ✅ 已发布 v6.16.0 | 2026-12-04 | [方案](../plan/archive/v6/v6.16/README.md) · [任务](../plan/archive/v6/v6.16/tasks.md) · [契约](../plan/archive/v6/v6.16/contracts.md) | [v6.16.0](archive/v6/v6.16.0-release-notes.md) | [blog/archive/v6/v6.16](../../blog/archive/v6/v6.16/) 4 篇 | `v6.16.0` |
+| v6.17 | 看得清道具：`prop:<id>` 镜头目标三时点闭环、按持有/落点席位特写 | ✅ 随 v6.18.0 发布 | 2026-12-06 | [方案](../plan/archive/v6/v6.17/README.md) · [任务](../plan/archive/v6/v6.17/tasks.md) | 并入 [v6.18.0](archive/v6/v6.18.0-release-notes.md) | — | `v6.18.0` |
+| v6.18 | 自然一点：表情/口型过渡、道具锚点、REST 防污染、发言者独立与窗口代际 | ✅ 已发布 v6.18.0 | 2026-12-06 | [方案](../plan/archive/v6/v6.18/README.md) · [任务](../plan/archive/v6/v6.18/tasks.md) · [复盘](../wiki/avatar-control/postmortem-repeated-fixes.md) | [v6.18.0](archive/v6/v6.18.0-release-notes.md) | [blog/archive/v6/v6.18](../../blog/archive/v6/v6.18/) 4 篇 | `v6.18.0` |
+| v6.19 | 同台参与：舞台会议命令与 FIFO、turn 级停止、逐角色 TTS/口型、双端校准与幂等续发 | ✅ 已发布 v6.19.0 | 2026-12-08 | [方案](../plan/archive/v6/v6.19/README.md) · [任务](../plan/archive/v6/v6.19/tasks.md) | [v6.19.0](archive/v6/v6.19.0-release-notes.md) | [blog/archive/v6/v6.19](../../blog/archive/v6/v6.19/) 7 篇 | `v6.19.0` |
+| v6.20 | 记得同场：分层记忆投影、会后候选确认、成员授权、来源与纠正/遗忘 | ✅ 随 v6.21.0 发布 | 2026-12-08 | [方案](../plan/archive/v6/v6.20/README.md) · [任务](../plan/archive/v6/v6.20/tasks.md) | [草稿](archive/v6/v6.20.0-release-notes.md) | [blog/archive/v6/v6.20](../../blog/archive/v6/v6.20/) 10 篇 | 随 `v6.21.0` |
+| v6.21 | 故事线底座与 v6.20 会议记忆统一收尾：稳定事件、旧剧情迁移、授权年表、线索、遗忘与备份 12 | ✅ 已发布 v6.21.0；Windows Release workflow 成功，安装包为 draft | 2026-12-08 | [方案](../plan/archive/v6/v6.21/README.md) · [任务](../plan/archive/v6/v6.21/tasks.md) | [v6.21.0](archive/v6/v6.21.0-release-notes.md) | [blog/archive/v6/v6.21](../../blog/archive/v6/v6.21/) 10 篇 | `v6.21.0` |
 | v7.0 | 共同故事线：周度回顾草案、来源失效与单聊只读回忆 | ✅ 已发布 v7.0.0；Windows Release workflow 成功，安装包为 draft | 2026-12-09 | [方案](../plan/v7.0/README.md) · [任务](../plan/v7.0/tasks.md) | [v7.0.0](./v7.0.0-release-notes.md) | [blog/v7.0](../../blog/v7.0/) 10 篇 | `v7.0.0` |
 
 ## 已发布记录（按版本倒序）
@@ -183,14 +184,14 @@
 - 变更：`buildScriptCast(cast, guests)`；默认站位/道具落点/会议兜底补齐六席；`slotRecord` 统一六席同值记录；生成器提示词允许可选 guests；无数据库迁移、无新增设置/依赖/资产。
 - 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 414 文件 1999 项）；客串 cast/排期/schema 校验单测；真机 5 人构图与长跑待补测。
 - 未完成：加载失败独立降级清单、低配关闭、生成器角色卡原语。
-- 链接：[发行说明](./v6.12.0-release-notes.md) · [避坑 #62](../wiki/motion-library/pitfalls.md)
+- 链接：[发行说明](archive/v6/v6.12.0-release-notes.md) · [避坑 #62](../wiki/motion-library/pitfalls.md)
 
 ### v6.11.1 舞台行为解锁（站姿让位）
 
 - 交付：`VrmStageStance` 改为 base 级 claim，行为声明腿脚时让位、退出后恢复；帧台账新增 `base:stage-stance`；舞台行为白名单 1 → 10（bow / hands-on-hips / chin-rest / hug / yawn / eat-rice / work-focus / wake / scold-fat / head-pat），idle/sleep/face-away/lifted/land 继续降级。
 - 变更：`VrmStageStance.apply(bones, claimed)`、`VrmPoseLayer.stageStanceEnabled`；无数据库迁移、无新增设置/依赖/资产。
 - 验证：定向 19 文件 85 项、全量 web 413 文件 1994 项、`pnpm check` 全绿；真机行为起止与腿部让位待补测。
-- 链接：[发行说明](./v6.11.1-release-notes.md) · [避坑 #61](../wiki/motion-library/pitfalls.md)
+- 链接：[发行说明](archive/v6/v6.11.1-release-notes.md) · [避坑 #61](../wiki/motion-library/pitfalls.md)
 
 ### v6.11.0 演得有大小（表演缩放）
 
@@ -198,188 +199,188 @@
 - 变更：`ActorLayout` 增 `scaleOverride` / `transition`；`StageScriptPlayer` 拆到独立类型文件，cue 状态收进 `stage/script/cues/`；`VrmController.setScale` 与 `captureBaseScale(fromFit?)` 新增；无数据库迁移（schema 67）、备份 schema 10 不变、无新增设置项/依赖。
 - 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 413 文件 1993 项）；stage-script e2e 3/3；真机三席构图矩阵与 30 次长跑待补测。
 - 未实施：舞台站姿所有权改造与行为白名单扩容（M3），顺延。
-- 链接：[发行说明](./v6.11.0-release-notes.md) · [避坑 #59 / #60](../wiki/motion-library/pitfalls.md)
+- 链接：[发行说明](archive/v6/v6.11.0-release-notes.md) · [避坑 #59 / #60](../wiki/motion-library/pitfalls.md)
 
 ### v6.10.0 家当齐了（道具扩容与场景组多实例）
 
 - 交付：新增 13 个程序化道具（6 手持 + 7 场景，总量 15→28，约 322 KB）；场景组 1→4 套（desk-work / study-room / living-room / meeting-room）且支持同资产多实例（会议室双椅）；`VrmPropLayer` 落点表改按实例键、GLB 模板按实例克隆；舞台剧本新增 `scene` cue 按演员席位下发，未知场景组进降级清单。
 - 变更：`SceneSetItem` 增 `key/seat`、`StagePropPlacement` 增 `prop`；`prop-manifest` 拆分 `prop-registry{,-stage}` 与 `prop-spec`；motion 新增 4 个 grip 与 `pinch` 手型；无数据库迁移（schema 67）、备份 schema 10 不变、无新增设置项/依赖。
 - 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 411 文件 1983 项）；定向 35 文件 177 项；资产预算与清单通过；真机矩阵（4 组 × 桌宠/舞台、双椅、按席 scene cue、60 轮长跑）待桌面端补测。
-- 链接：[发行说明](./v6.10.0-release-notes.md) · [避坑 #57 / #58](../wiki/motion-library/pitfalls.md)
+- 链接：[发行说明](archive/v6/v6.10.0-release-notes.md) · [避坑 #57 / #58](../wiki/motion-library/pitfalls.md)
 
 ### v6.9.2 行为驱动场景（道具反向确认）
 
 - 交付：新增 `BehaviorSceneBinding`，渲染会话每帧按当前行为确认场景组是否仍需要（level-triggered）；行为切走/无映射/开关关闭只收起自己那一槽，换模型自动重建；presence 不再自行挂/收场景。
 - 变更：`VrmSessionRuntime` 增加 `scenePropsEnabled`、`VrmCanvas` / `AvatarCanvasRouter` 增加同名 prop；adapter 自动绑定移除，显式 `scene` cue 保留；无数据库迁移、无新增设置/依赖/资产。
 - 验证：`pnpm check` / `pnpm test` 全绿；真机直接 `playBehaviorNow('behavior.work-focus')` 自动补桌、其他通道清空不影响、停止行为自动收起、`moment.desk-work` 5s 收桌无残留。
-- 链接：[发行说明](./v6.9.2-release-notes.md) · [避坑 #56](../wiki/motion-library/pitfalls.md)
+- 链接：[发行说明](archive/v6/v6.9.2-release-notes.md) · [避坑 #56](../wiki/motion-library/pitfalls.md)
 
 ### v6.9.1 场景组所有权修复
 
 - 交付：场景组按占用者分槽（presence / script / directive），任一方收起不误删别人的桌子；剧本行为 cue 自动带出 `BEHAVIOR_SCENES` 场景组，`moment.work-rest` 等不再「伏案没桌」。
 - 变更：`VrmController.syncStageScene(owner, placements)` 新入口；场景组模块迁入 `vrm/props/scene/`；无数据库迁移、无新增设置/依赖/资产。
 - 验证：`pnpm check` 全绿；真机 presence→剧本清空后桌子保留、`moment.work-rest` 1.3s 有桌 / 3.5s 随行为收起、`moment.desk-work` 0.4s 出现 / 5.2s 收起 / 6.4s 行为回 null。
-- 链接：[发行说明](./v6.9.1-release-notes.md) · [避坑 #55](../wiki/motion-library/pitfalls.md)
+- 链接：[发行说明](archive/v6/v6.9.1-release-notes.md) · [避坑 #55](../wiki/motion-library/pitfalls.md)
 
 ### v6.9 动作底座三连（有据可依 → 有张桌子 → 串得起来）
 
 - 交付：桌边 12 姿势（8 可预览 + 4 内部帧）、5 条桌边动作（含 26s `work-cycle`）与 `PREVIEW_POSES` 白名单；`scene.desk-work` 场景组 + 课桌/笔记本/纸张资产（131.2 KB），presence 随 `behavior.work-focus` 整组挂载/收起并有 `petScenePropsEnabled` 降级开关；剧本新增 `scene` cue、`SceneCueDriver` 引用计数、生成器提示词与内置场戏 `moment.desk-work`。
 - 变更：无数据库迁移（schema 67）、备份 schema 10 不变；新增设置项 `petScenePropsEnabled`（默认开）；新增 `sceneSetIdForBehavior` / `scenePlacements` 与 `PREVIEW_POSES` 导出；修复行为 Composer 的 mask 组判断（T-pose）与剧本控制器包装层漏转发 `syncStageProps`。
 - 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 408 文件 1974 项、motion 11 项、shared 89 文件）；真机 `moment.desk-work` 场景期三件齐、结束清空；场景组挂载/收起长跑 60 轮无残留。
-- 链接：[v6.7 方案](../plan/v6.7/README.md) · [v6.8 方案](../plan/v6.8/README.md) · [v6.9 方案](../plan/v6.9/README.md) · [发行说明](./v6.9.0-release-notes.md)
+- 链接：[v6.7 方案](../plan/archive/v6/v6.7/README.md) · [v6.8 方案](../plan/archive/v6/v6.8/README.md) · [v6.9 方案](../plan/archive/v6/v6.9/README.md) · [发行说明](archive/v6/v6.9.0-release-notes.md)
 
 ### v6.6 姿态归位与持物组件化
 
 - 交付：VRM0 躯干坐标系归一（`Skeleton.rigFrame`）；持物 grip 组件（掌心托杯 / 握拳握花 / 手机麦克风掌心朝内）；真机巡检 116 项并修复抱臂、护头、撑桌悬空、伏案僵尸感；手臂意图、pose.arms 与 grip 收归 `@wbfm/motion`，预览/动作/行为三条路径同源。
 - 变更：新增 `pose.hold-*` 与 `support`/`stem-grip` 手型；`PoseDefinition.arms`；web `animation/arms/{intents,pose-intents,prop-grips}.ts` 删除；无数据库迁移（schema 67）、备份 schema 10 不变、无新增依赖与资产。
 - 验证：`pnpm check` 全绿；`pnpm test` 10/10（web 406 文件 1965 项、motion 9 项）；真机鞠躬前倾、持物与舞台三席起播正常。
-- 链接：[方案](../plan/v6.6/README.md) · [巡检](../plan/v6.6/pose-audit.md) · [发行说明](./v6.6.0-release-notes.md)
+- 链接：[方案](../plan/archive/v6/v6.6/README.md) · [巡检](../plan/archive/v6/v6.6/pose-audit.md) · [发行说明](archive/v6/v6.6.0-release-notes.md)
 
 ### v5.4 记得准：规则与证据、任务级记忆评测、工作区收口
 
 - 交付：`rule` 记忆与验证三列（迁移 v060，`LATEST_SCHEMA_VERSION` 59 → 60）；未验证规则不进入系统提示；T2 批量合并/跨助手导入（永不自动、到期拒绝）；工作区逐行 diff、四档可配限额、版本/事件真实裁剪、Markdown 单文件/zip 导入；任务级记忆评测脚本与 mock 基线。
 - 变更：召回只注入 confirmed 规则并记录 trace；`MemoryWorkspaceReviewAction` 增加 `import`；`memories.json` 携带验证三列；手工创建接口支持可选 `subjectKey`。
 - 验证：`pnpm check` 全绿、`pnpm selftest` 全绿、定向 E2E 4/4；迁移/备份回归通过；任务级评测对照 0% / 基线 100%，PASS。
-- 链接：[方案](../plan/v5.4/README.md) · [总结](../plan/v5.4/version-summary.md) · [发行说明](./v5.4.0-release-notes.md) · [博客](../../blog/v5.4/) 4 篇
+- 链接：[方案](../plan/archive/v5/v5.4/README.md) · [总结](../plan/archive/v5/v5.4/version-summary.md) · [发行说明](archive/v5/v5.4.0-release-notes.md) · [博客](../../blog/archive/v5/v5.4/) 4 篇
 
 ### v5.3 会记事：受控自由记忆工作区
 
 - 交付：虚拟记忆工作区（节点/版本/链接/FTS/审计/复核，路径约束与配额）、9 个 memory tool、dashboard + 片段召回、dreaming 六类动作、T0/T1/T2 信任分级、复核到期调度、每日摘要、一键撤销、Markdown 导出、设置页工作区面板；迁移 v059，`LATEST_SCHEMA_VERSION` 58 → 59。
 - 变更：备份 events 轨新增 `memoryWorkspace.json`；增量按 `updatedAt` 过滤、恢复时较新覆盖；只有工作区的归档也会被自动恢复。
 - 验证：`pnpm check` 全绿、`pnpm selftest` 7/7、定向 E2E 5/5；database 332、backup 79、core 工作区 6、i18n 35、web 记忆 17。
-- 链接：[方案](../plan/v5.3/README.md) · [总结](../plan/v5.3/version-summary.md) · [发行说明](./v5.3.0-release-notes.md) · [博客](../../blog/v5.3/) 2 篇
+- 链接：[方案](../plan/archive/v5/v5.3/README.md) · [总结](../plan/archive/v5/v5.3/version-summary.md) · [发行说明](archive/v5/v5.3.0-release-notes.md) · [博客](../../blog/archive/v5/v5.3/) 2 篇
 
 ### v5.2 会隔离：CLI 子代理与 PowerShell 的工具宿主沙箱
 
 - 交付：CLI 子代理与桌面控制 PowerShell 经 `@wbfm/sandbox` 在 AppContainer 内执行，授权根外写入被拒；ACL 随授权根增删自动同步；策略可选沙箱/应用层/关闭，无人值守一律 fail-closed；补 5 个沙箱审计事件与健康面板。
 - 变更：无数据库迁移，`LATEST_SCHEMA_VERSION` 保持 58；按小版本策略只推工蜂、不构建安装包。
 - 验证：sandbox 16/16、shared 60/60、`pnpm selftest` 7/7、`pnpm check` 全绿；真机授权根内可写、根外拒绝。
-- 链接：[方案](../plan/v5.2/README.md) · [总结](../plan/v5.2/version-summary.md) · [发行说明](./v5.2.0-release-notes.md) · [博客](../../blog/v5.2/) 2 篇
+- 链接：[方案](../plan/archive/v5/v5.2/README.md) · [总结](../plan/archive/v5/v5.2/version-summary.md) · [发行说明](archive/v5/v5.2.0-release-notes.md) · [博客](../../blog/archive/v5/v5.2/) 2 篇
 
 ### v5.1 会设防：应用层目录边界、危险动作快照与按运行回滚
 
 - 交付：文件路径守卫（默认 `<dataRoot>/workspace`、最多追加 8 个根；系统目录/盘根/UNC 始终拒绝）、危险动作快照（SHA-256 内容寻址去重）、按运行回滚与设置页「工作区与快照」；迁移 v058 纯加法，`LATEST_SCHEMA_VERSION` 57 → 58。
-- 链接：[选题](../plan/v5.1/README.md) · [总结](../plan/v5.1/version-summary.md) · [发行说明](./v5.1.0-release-notes.md) · [博客](../../blog/v5.1/)
+- 链接：[选题](../plan/archive/v5/v5.1/README.md) · [总结](../plan/archive/v5/v5.1/version-summary.md) · [发行说明](archive/v5/v5.1.0-release-notes.md) · [博客](../../blog/archive/v5/v5.1/)
 
 ### v5.0.1 兜底修正：补偿重启恢复、无人值守语义与运行中心回归修复
 
 - 交付：补偿重放沿用原运行 `trigger`；`retrying` 收敛与重启恢复；中文错误分类；运行列表与清理性能；保留清理改按 `finished_at` 计算；无迁移，schema 仍 57，安装包 258.65 MB（SHA256 `55364368…d2485fe`）。
-- 链接：[v5.0 方案](../plan/v5.0/README.md) · [发行说明](./v5.0.1-release-notes.md)
+- 链接：[v5.0 方案](../plan/archive/v5/v5.0/README.md) · [发行说明](archive/v5/v5.0.1-release-notes.md)
 
 ### v5.0 会兜底：失败补偿、运行快照、运行治理、Agent 门控与 Webhook HMAC
 
 - 交付：失败补偿队列（最多 3 次，退避 30s/2m/10m）、批量重放（≤20 条）、九类错误分类、运行图快照与版本差异提示、运行保留清理与健康面板、Agent 写工具门控、Webhook HMAC；迁移 v057（五次加法迁移），`LATEST_SCHEMA_VERSION = 57`，安装包 258.65 MB（SHA256 `ca1cf21a…edff23`）。
-- 链接：[选题](../plan/v5.0/README.md) · [总结](../plan/v5.0/version-summary.md) · [发行说明](./v5.0.0-release-notes.md) · [博客](../../blog/v5.0/)
+- 链接：[选题](../plan/archive/v5/v5.0/README.md) · [总结](../plan/archive/v5/v5.0/version-summary.md) · [发行说明](archive/v5/v5.0.0-release-notes.md) · [博客](../../blog/archive/v5/v5.0/)
 
 ### v4.26 会排班：一流程多定时（≤5，独立时区）与 Webhook Secret 轮换
 
 - 交付：每个流程最多 5 条定时，各带独立 cron 与 IANA 时区；Webhook Secret 原地轮换，触发器 id 与 URL 不变、旧钥即时失效；迁移 v056 重建 `workflow_schedules`，`LATEST_SCHEMA_VERSION = 56`，安装包 258.48 MB（SHA256 `1f7b3190…77e106`）。
-- 链接：[选题](../plan/v4.26/README.md) · [总结](../plan/v4.26/version-summary.md) · [发行说明](./v4.26.0-release-notes.md) · [博客](../../blog/v4.26/)
+- 链接：[选题](../plan/archive/v4/v4.26/README.md) · [总结](../plan/archive/v4/v4.26/version-summary.md) · [发行说明](archive/v4/v4.26.0-release-notes.md) · [博客](../../blog/archive/v4/v4.26/)
 
 ### v4.25 会来事：Webhook 与本地文件监听触发（含 v4.25.1 品牌补丁）
 
 - 交付：新增 Webhook 与本地文件监听触发；v4.25.1 把安装包与文档品牌统一为 WorkBuddyForMe；迁移 v055 纯加法，`LATEST_SCHEMA_VERSION = 55`。
-- 链接：[选题](../plan/v4.25/README.md) · [总结](../plan/v4.25/version-summary.md) · [发行说明](./v4.25.0-release-notes.md) · [v4.25.1 补丁](./v4.25.1-release-notes.md) · [博客](../../blog/v4.25/)
+- 链接：[选题](../plan/archive/v4/v4.25/README.md) · [总结](../plan/archive/v4/v4.25/version-summary.md) · [发行说明](archive/v4/v4.25.0-release-notes.md) · [v4.25.1 补丁](archive/v4/v4.25.1-release-notes.md) · [博客](../../blog/archive/v4/v4.25/)
 
 ### v4.24 会守时：cron 定时触发、持久化调度、单飞与错过补偿
 
 - 交付：新增 `workflow_schedules` 与到期索引，cron 持久化调度、单飞执行与错过补偿（只补跑一次）；迁移 v054 纯加法，`LATEST_SCHEMA_VERSION = 54`。
-- 链接：[选题](../plan/v4.24/README.md) · [总结](../plan/v4.24/version-summary.md) · [发行说明](./v4.24.0-release-notes.md) · [博客](../../blog/v4.24/)
+- 链接：[选题](../plan/archive/v4/v4.24/README.md) · [总结](../plan/archive/v4/v4.24/version-summary.md) · [发行说明](archive/v4/v4.24.0-release-notes.md) · [博客](../../blog/archive/v4/v4.24/)
 
 ### v4.23 会扛事：Flow 持久化执行、自动续跑、重试退避与节点超时
 
 - 交付：Flow 运行持久化、自动续跑、节点级重试退避与超时；零数据库迁移，备份格式与 schema 不变。
-- 链接：[选题](../plan/v4.23/README.md) · [总结](../plan/v4.23/version-summary.md) · [发行说明](./v4.23.0-release-notes.md) · [博客](../../blog/v4.23/)
+- 链接：[选题](../plan/archive/v4/v4.23/README.md) · [总结](../plan/archive/v4/v4.23/version-summary.md) · [发行说明](archive/v4/v4.23.0-release-notes.md) · [博客](../../blog/archive/v4/v4.23/)
 
 ### v4.22 会编排：Controller Pipeline 三段装配与 Flow 就绪集合并行调度
 
 - 交付：Controller Pipeline 三段装配与 Flow 就绪集合并行调度；零数据库迁移，备份格式与 schema 不变。
-- 链接：[选题](../plan/v4.22/README.md) · [总结](../plan/v4.22/version-summary.md) · [发行说明](./v4.22.0-release-notes.md) · [博客](../../blog/v4.22/)
+- 链接：[选题](../plan/archive/v4/v4.22/README.md) · [总结](../plan/archive/v4/v4.22/version-summary.md) · [发行说明](archive/v4/v4.22.0-release-notes.md) · [博客](../../blog/archive/v4/v4.22/)
 
 ### v4.21 记得住、管得住：统一召回、冲突裁决与用户治理
 
 - 交付：记忆统一召回与冲突裁决，补用户侧治理入口。
-- 链接：[选题](../plan/v4.21/README.md) · [总结](../plan/v4.21/version-summary.md) · [发行说明](./v4.21.0-release-notes.md) · [博客](../../blog/v4.21/)
+- 链接：[选题](../plan/archive/v4/v4.21/README.md) · [总结](../plan/archive/v4/v4.21/version-summary.md) · [发行说明](archive/v4/v4.21.0-release-notes.md) · [博客](../../blog/archive/v4/v4.21/)
 
 ### v4.20 快：首答与长会话体感
 
 - 交付：首答与长会话体感优化，并入语音后续、回放 PR、知识动作、备用链与健康度导出；新增性能基线 `perf-baseline.md`。
-- 链接：[选题](../plan/v4.20/README.md) · [总结](../plan/v4.20/version-summary.md) · [性能基线](../plan/v4.20/perf-baseline.md) · [发行说明](./v4.20.0-release-notes.md) · [博客](../../blog/v4.20/)
+- 链接：[选题](../plan/archive/v4/v4.20/README.md) · [总结](../plan/archive/v4/v4.20/version-summary.md) · [性能基线](../plan/archive/v4/v4.20/perf-baseline.md) · [发行说明](archive/v4/v4.20.0-release-notes.md) · [博客](../../blog/archive/v4/v4.20/)
 
 ### v4.19 补完：备用模型链、供应商健康度、回放对比与知识复制
 
 - 交付：备用模型链、供应商健康度、回放对比、知识复制、桌宠入口与对话自适应宽度。
-- 链接：[选题](../plan/v4.19/README.md) · [总结](../plan/v4.19/version-summary.md) · [发行说明](./v4.19.0-release-notes.md) · [博客](../../blog/v4.19/)
+- 链接：[选题](../plan/archive/v4/v4.19/README.md) · [总结](../plan/archive/v4/v4.19/version-summary.md) · [发行说明](archive/v4/v4.19.0-release-notes.md) · [博客](../../blog/archive/v4/v4.19/)
 
 ### v4.18 稳、找得到、可评测：模型故障恢复、跨域检索与离线 A/B 回放
 
 - 交付：模型故障恢复、跨域检索、离线 A/B 回放三件套。
-- 链接：[选题](../plan/v4.18/README.md) · [总结](../plan/v4.18/version-summary.md) · [发行说明](./v4.18.0-release-notes.md) · [博客](../../blog/v4.18/)
+- 链接：[选题](../plan/archive/v4/v4.18/README.md) · [总结](../plan/archive/v4/v4.18/version-summary.md) · [发行说明](archive/v4/v4.18.0-release-notes.md) · [博客](../../blog/archive/v4/v4.18/)
 
 ### v4.17 用得顺：限制可视化、错误可恢复、首启三选一与检索复用
 
 - 交付：限制可视化、错误可恢复、首启三选一与检索复用；无新增迁移，备份格式不变。
-- 链接：[规格](../plan/v4.17/spec.md) · [任务](../plan/v4.17/tasks.md) · [发行说明](./v4.17.0-release-notes.md) · [博客](../../blog/v4.17/)
+- 链接：[规格](../plan/archive/v4/v4.17/spec.md) · [任务](../plan/archive/v4/v4.17/tasks.md) · [发行说明](archive/v4/v4.17.0-release-notes.md) · [博客](../../blog/archive/v4/v4.17/)
 
 ### v4.16 CI 稳定性：验收退出、超时隔离、E2E 重试与视觉基线
 
 - 交付：验收退出码统一、超时隔离、E2E 重试与视觉基线；缺陷登记归档到 `wiki/bug-registry.md`；无 tag、无发行说明。
-- 链接：[规格](../plan/v4.16/spec.md) · [任务](../plan/v4.16/tasks.md)
+- 链接：[规格](../plan/archive/v4/v4.16/spec.md) · [任务](../plan/archive/v4/v4.16/tasks.md)
 
 ### v4.15 动作契约收口、桌宠发起聊天与视觉巡检 L1
 
 - 交付：桌宠动作契约收口、桌宠发起聊天、视觉巡检 L1；无新增迁移，备份格式不变。
-- 链接：[规格](../plan/v4.15/spec.md) · [任务](../plan/v4.15/tasks.md) · [总结](../plan/v4.15/version-summary.md) · [发行说明](./v4.15.0-release-notes.md) · [博客](../../blog/v4.15/)
+- 链接：[规格](../plan/archive/v4/v4.15/spec.md) · [任务](../plan/archive/v4/v4.15/tasks.md) · [总结](../plan/archive/v4/v4.15/version-summary.md) · [发行说明](archive/v4/v4.15.0-release-notes.md) · [博客](../../blog/archive/v4/v4.15/)
 
 ### v4.11–v4.14 联网预算、接线可观测、代码健康与动作接线（统一 tag v4.15.0）
 
 - 交付：v4.11 抓取权限/并发/分层返回与上下文窗口；v4.12 `hintApplied`、草稿建议与按状态清空记忆；v4.13 产物导出、热点拆分与门禁补强；v4.14 桌宠动作接线与视觉巡检选型（纯规划）。
-- 链接：[v4.11 方案](../plan/v4.11/00-tool-budget-and-fetch-harness-plan.md) · [v4.12 方案](../plan/v4.12/00-wiring-and-intent-observability-plan.md) · [v4.13 方案](../plan/v4.13/00-code-health-refactor-plan.md) · [v4.14 规格](../plan/v4.14/spec.md) · [发行说明](./v4.15.0-release-notes.md)
+- 链接：[v4.11 方案](../plan/archive/v4/v4.11/00-tool-budget-and-fetch-harness-plan.md) · [v4.12 方案](../plan/archive/v4/v4.12/00-wiring-and-intent-observability-plan.md) · [v4.13 方案](../plan/archive/v4/v4.13/00-code-health-refactor-plan.md) · [v4.14 规格](../plan/archive/v4/v4.14/spec.md) · [发行说明](archive/v4/v4.15.0-release-notes.md)
 
 ### v4.10 上下文可见：跨场景快照面板、截断解释与构成拆分
 
 - 交付：跨场景上下文快照面板、截断解释与构成拆分；v4.6 迁移 v052、v4.7 迁移 v053，`LATEST_SCHEMA_VERSION = 53`。
-- 链接：[选题](../plan/v4.10/README.md) · [总结](../plan/v4.10/version-summary.md) · [发行说明](./v4.10.0-release-notes.md) · [博客](../../blog/v4.10/)
+- 链接：[选题](../plan/archive/v4/v4.10/README.md) · [总结](../plan/archive/v4/v4.10/version-summary.md) · [发行说明](archive/v4/v4.10.0-release-notes.md) · [博客](../../blog/archive/v4/v4.10/)
 
 ### v4.7–v4.9 任务续跑、对话策略与统一上下文控制器（统一 tag v4.10.0）
 
 - 交付：v4.7 任务上下文注入、步骤压缩、检查点与完整回投；v4.8 意图路由、按意图装配、压缩事件化与记忆意图；v4.9 统一上下文控制器的场景预算、提示词装包与跨域快照。
-- 链接：[v4.7 方案](../plan/v4.7/README.md) · [v4.8 方案](../plan/v4.8/README.md) · [v4.9 方案](../plan/v4.9/README.md) · [发行说明](./v4.10.0-release-notes.md)
+- 链接：[v4.7 方案](../plan/archive/v4/v4.7/README.md) · [v4.8 方案](../plan/archive/v4/v4.8/README.md) · [v4.9 方案](../plan/archive/v4/v4.9/README.md) · [发行说明](archive/v4/v4.10.0-release-notes.md)
 
 ### v4.6–v4.6.1 声线有归属与模型下载修复（v4.6.1 无 tag，随 v4.10.0）
 
 - 交付：v4.6 把声线解析收成共用函数、给导入 VRM 增加可持久化声线绑定，并修掉改语速整模型重建、预热只跑一次、短句重复合成三处浪费（迁移 v052 → 52，安装包 273.23 MB，SHA256 `e333ac9e…87f3fb`）；v4.6.1 给 377 个文件约 394MB 的多角色语音模型固定 revision、修正清单并给大文件加 SHA256，下载器补重试、超时、Range 续传、流式写盘与内容校验，状态刷新以磁盘为准。
-- 链接：[v4.6 方案](../plan/v4.6/README.md) · [v4.6 总结](../plan/v4.6/version-summary.md) · [v4.6 发行说明](../plan/v4.6/release-notes.md) · [v4.6.1 方案](../plan/v4.6.1/README.md) · [v4.6.1 博客](../../blog/v4.6.1/)
+- 链接：[v4.6 方案](../plan/archive/v4/v4.6/README.md) · [v4.6 总结](../plan/archive/v4/v4.6/version-summary.md) · [v4.6 发行说明](../plan/archive/v4/v4.6/release-notes.md) · [v4.6.1 方案](../plan/archive/v4/v4.6.1/README.md) · [v4.6.1 博客](../../blog/archive/v4/v4.6.1/)
 
 ### v4.5 一眼启动：启动画面、首启短片与视频壁纸
 
 - 交付：640×360 无边框启动窗按「准备环境/启动本地服务/载入工作台」显示进度；首启播放 8 秒《潮汐开门》并复用为视频壁纸；4.5.1 修覆盖安装后安装器拉起与完成页遮挡；零迁移，安装包 273.22 MB（SHA256 `c5dc07ac…717acefd`）；验证打包态 e2e 12/12、desktop 247 项、shared 413 项、`pnpm check` 全绿。
-- 链接：[方案](../plan/v4.5/README.md) · [总结](../plan/v4.5/version-summary.md) · [发行说明](../plan/v4.5/release-notes.md) · [博客](../../blog/v4.5/)
+- 链接：[方案](../plan/archive/v4/v4.5/README.md) · [总结](../plan/archive/v4/v4.5/version-summary.md) · [发行说明](../plan/archive/v4/v4.5/release-notes.md) · [博客](../../blog/archive/v4/v4.5/)
 
 ### v4.4 背景与壁纸
 
 - 交付：内置视频与壁纸、桌面端本地图片/视频、`wallpaper-pack` 能力包；舞台与小剧场、主窗口、桌宠窗三处独立配置；零迁移，安装包 272.57 MB（SHA256 `da3cd2de…ccbda0c`）。
-- 链接：[方案](../plan/v4.4/README.md) · [总结](../plan/v4.4/version-summary.md) · [发行说明](../plan/v4.4/release-notes.md) · [博客](../../blog/v4.4/)
+- 链接：[方案](../plan/archive/v4/v4.4/README.md) · [总结](../plan/archive/v4/v4.4/version-summary.md) · [发行说明](../plan/archive/v4/v4.4/release-notes.md) · [博客](../../blog/archive/v4/v4.4/)
 
 ### v4.3 内容与资产收口
 
 - 交付：资产体积预算与声明式 `scene-pack` / `prop-pack`；音频输出设备选择、工具描述符统一与 provider 能力元数据；零迁移，安装包 264.84 MB（SHA256 `5542f907…9e61f0`）。
-- 链接：[方案](../plan/v4.3/README.md) · [总结](../plan/v4.3/version-summary.md) · [发行说明](../plan/v4.3/release-notes.md) · [博客](../../blog/v4.3/)
+- 链接：[方案](../plan/archive/v4/v4.3/README.md) · [总结](../plan/archive/v4/v4.3/version-summary.md) · [发行说明](../plan/archive/v4/v4.3/release-notes.md) · [博客](../../blog/archive/v4/v4.3/)
 
 ### v4.2 统一音频导演
 
 - 交付：浏览器侧 AudioDirector 单例，优先级 voice > theater-bgm > music > sfx；语音期间背景乐压到 35%，全局静音同步，首次手势统一解锁；零迁移，只发源码不构建 exe；验证 9 包 728 文件 4147 项通过、`pnpm check` 全绿。
-- 链接：[方案](../plan/v4.2/README.md) · [总结](../plan/v4.2/version-summary.md) · [发行说明](../plan/v4.2/release-notes.md) · [博客](../../blog/v4.2/)
+- 链接：[方案](../plan/archive/v4/v4.2/README.md) · [总结](../plan/archive/v4/v4.2/version-summary.md) · [发行说明](../plan/archive/v4/v4.2/release-notes.md) · [博客](../../blog/archive/v4/v4.2/)
 
 ### v4.1 陪伴质量可回放、性能预算可门禁
 
 - 交付：决策历史上限 20 → 50，打分与排序契约下沉 `@wbfm/shared/script`；离线回放最近决策并跑 12 组上下文矩阵；`pet-longrun` 补 p50/长任务/资源计数与 10 分钟短跑门禁；零迁移，`LATEST_SCHEMA_VERSION = 51`。
-- 链接：[方案](../plan/v4.1/README.md) · [总结](../plan/v4.1/version-summary.md) · [发行说明](../plan/v4.1/release-notes.md) · [博客](../../blog/v4.1/)
+- 链接：[方案](../plan/archive/v4/v4.1/README.md) · [总结](../plan/archive/v4/v4.1/version-summary.md) · [发行说明](../plan/archive/v4/v4.1/release-notes.md) · [博客](../../blog/archive/v4/v4.1/)
 
 ### v4.0 平台化一期：依赖拓扑、内容包与发布校验
 
 - 交付：manifest 增加 `coreVersion` 与依赖环检测、动效契约抽成内部 motion 包、新增 `motion-pack` 能力类型、安装后生成内容快照、发布产物补 `SHA256SUMS` 与 `build-info.json`；验证 9 包 719 文件 4115 项通过、`pnpm check` 全绿、安装包 264.58 MB 且校验清单复核通过。
-- 链接：[方案](../plan/v4.0/README.md) · [总结](../plan/v4.0/version-summary.md) · [发行说明](../plan/v4.0/release-notes.md) · [博客](../../blog/v4.0/)
+- 链接：[方案](../plan/archive/v4/v4.0/README.md) · [总结](../plan/archive/v4/v4.0/version-summary.md) · [发行说明](../plan/archive/v4/v4.0/release-notes.md) · [博客](../../blog/archive/v4/v4.0/)
 
 ### v3.1 可插拔前置：能力/provider 注册表与动效内容注入
 
