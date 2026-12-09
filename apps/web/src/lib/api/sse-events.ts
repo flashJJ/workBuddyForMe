@@ -28,6 +28,7 @@ export type WebStreamSseEvent = SseEvent<
   | 'context_scene_snapshot'
   | 'meeting_turn'
   | 'meeting_delta'
+  | 'meeting_story_recall'
   | 'meeting_message'
   | 'meeting_status'
   | 'meeting_turn_state'

@@ -1,18 +1,38 @@
 import type { MeetingMessageRecord } from '@wbfm/shared/types';
 
-/** 详情响应可能比 SSE 更旧；消息按 id/seq 合并，避免回放或轮询重复。 */
+function mergeStoryRefs(
+  current: MeetingMessageRecord['storyRefs'],
+  incoming: MeetingMessageRecord['storyRefs'],
+): MeetingMessageRecord['storyRefs'] {
+  if (!current?.length) return incoming?.length ? incoming : current;
+  if (!incoming?.length) return current;
+  const seen = new Set(current.map((ref) => `${ref.kind}:${ref.id}`));
+  return [
+    ...current,
+    ...incoming.filter((ref) => !seen.has(`${ref.kind}:${ref.id}`)),
+  ].slice(0, 8);
+}
+
+/** 详情响应可能比 SSE 更旧；消息按 id/seq 合并，重复帧只补齐来源，不重复正文。 */
 export function mergeMeetingMessages(
   current: MeetingMessageRecord[],
   incoming: MeetingMessageRecord[],
 ): MeetingMessageRecord[] {
-  const ids = new Set<string>();
-  const seqs = new Set<number>();
   const merged: MeetingMessageRecord[] = [];
+  const indexById = new Map<string, number>();
+  const indexBySeq = new Map<number, number>();
   for (const message of [...current, ...incoming]) {
-    if (ids.has(message.id) || seqs.has(message.seq)) continue;
-    ids.add(message.id);
-    seqs.add(message.seq);
-    merged.push(message);
+    const index = indexById.get(message.id) ?? indexBySeq.get(message.seq);
+    if (index === undefined) {
+      const next = merged.length;
+      indexById.set(message.id, next);
+      indexBySeq.set(message.seq, next);
+      merged.push(message);
+      continue;
+    }
+    const existing = merged[index]!;
+    const storyRefs = mergeStoryRefs(existing.storyRefs, message.storyRefs);
+    if (storyRefs !== existing.storyRefs) merged[index] = { ...existing, storyRefs };
   }
   return merged.sort((a, b) => a.seq - b.seq);
 }

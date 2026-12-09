@@ -209,9 +209,17 @@ export type {
 } from './trigger';
 export type { PermissionLevel, PermissionAction, ToolPermission } from './permission';
 export type { StageSceneRecord } from './stage';
+export {
+  MEETING_STORY_REF_LIMITS,
+  MEETING_STORY_REF_KINDS,
+  MEETING_RECALL_PHASES,
+} from './meeting';
 export type {
   MeetingRecord,
   MeetingMessageRecord,
+  MeetingStoryRef,
+  MeetingStoryRefKind,
+  MeetingRecallPhase,
   MeetingDetailView,
   MeetingConclusionRecord,
   MeetingActionItemRecord,

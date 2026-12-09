@@ -36,13 +36,38 @@ describe('会议记忆仓储', () => {
       memoryReadEnabled: false, memoryCaptureEnabled: false,
     });
     const settings = createMeetingMemorySettingsRepo(db);
-    expect(settings.get('on')).toMatchObject({ readEnabled: true, captureEnabled: true });
-    expect(settings.get('off')).toMatchObject({ readEnabled: false, captureEnabled: false });
-    expect(settings.get('missing')).toMatchObject({ readEnabled: false, captureEnabled: false });
-    expect(settings.update('on', { readEnabled: false })).toMatchObject({
+    expect(settings.get('on')).toMatchObject({
+      readEnabled: true, captureEnabled: true, storyRecallEnabled: false,
+    });
+    expect(settings.get('off')).toMatchObject({
+      readEnabled: false, captureEnabled: false, storyRecallEnabled: false,
+    });
+    expect(settings.get('missing')).toMatchObject({
+      readEnabled: false, captureEnabled: false, storyRecallEnabled: false,
+    });
+    expect(settings.update('on', { readEnabled: false, storyRecallEnabled: true })).toMatchObject({
       readEnabled: false,
       captureEnabled: true,
+      storyRecallEnabled: true,
     });
+  });
+
+  it('消息来源引用与正文同事务保存，坏 JSON 回落为空数组', () => {
+    const meetings = createMeetingRepository(db);
+    meeting();
+    const refs = [
+      { kind: 'review' as const, id: 'r1', weekKey: '2026-12-07' },
+      { kind: 'event' as const, id: 'e1', sourceType: 'decision' },
+    ];
+    const saved = meetings.appendMessage({
+      meetingId: 'm1', speakerKind: 'assistant', speakerId: 'a', speakerName: 'A',
+      content: '根据上周回顾', emotionTag: null, storyRefs: refs,
+    });
+    expect(saved.storyRefs).toEqual(refs);
+    expect(meetings.listMessages('m1').at(-1)?.storyRefs).toEqual(refs);
+    const row = db.prepare(`SELECT id FROM meeting_messages WHERE id=?`).get(saved.id) as { id: string };
+    db.prepare(`UPDATE meeting_messages SET story_refs_json='{bad' WHERE id=?`).run(row.id);
+    expect(meetings.listMessages('m1').at(-1)?.storyRefs).toEqual([]);
   });
 
   it('候选持久化编辑版本、接收者与确认状态，旧版本不能覆盖', () => {

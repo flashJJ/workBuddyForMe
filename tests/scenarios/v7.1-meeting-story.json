@@ -1,0 +1,23 @@
+{
+  "triggerPrefix": "[scenario:",
+  "scenarios": {
+    "meeting-story-on": {
+      "turns": [
+        { "toolCalls": [{ "name": "story_recall", "args": { "limit": 4 } }] },
+        { "content": "故事回答：{{toolContent}}" }
+      ]
+    },
+    "meeting-story-revoked": {
+      "turns": [
+        { "toolCalls": [{ "name": "story_recall", "args": {} }] },
+        { "content": "撤权回答：{{toolContent}}" }
+      ]
+    },
+    "meeting-story-stop": {
+      "turns": [
+        { "toolCalls": [{ "name": "story_recall", "args": {} }] },
+        { "content": "不应落库的迟到回答", "delayMs": 10000 }
+      ]
+    }
+  }
+}

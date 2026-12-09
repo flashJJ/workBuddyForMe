@@ -39,6 +39,7 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
         mode: meeting.mode,
         initialSpeakerIds: speakerIds,
         signal: turn.abort.signal,
+        turnRevision: turn.revision,
         onSpeakerError: (_speakerId, message) => {
           bus.publish({
             event: 'error',

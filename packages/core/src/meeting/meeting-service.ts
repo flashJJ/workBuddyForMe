@@ -106,6 +106,7 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         modelId: input.modelId ?? null,
         memoryReadEnabled: input.memoryReadEnabled,
         memoryCaptureEnabled: input.memoryCaptureEnabled,
+        storyRecallEnabled: input.storyRecallEnabled,
       });
     },
 

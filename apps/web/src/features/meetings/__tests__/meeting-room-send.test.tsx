@@ -8,6 +8,7 @@ const room = vi.hoisted(() => ({
   sendTurn: vi.fn(),
   finish: vi.fn(),
   abort: vi.fn(),
+  stopTurn: vi.fn(),
   setMode: vi.fn(),
   toastError: vi.fn(),
 }));
@@ -17,11 +18,12 @@ vi.mock('../use-meeting-room', () => ({
     state: {
       meeting: { id: 'm1', topic: '同步测试', status: 'active', mode: 'manual', autoRounds: 0 },
       members: [{ id: 'a', name: '甲' }],
-      messages: [], speaking: null, loading: false, snapshotReady: true, turn: null,
+      messages: [], speaking: null, recall: null, loading: false, snapshotReady: true, turn: null,
     },
     sendTurn: room.sendTurn,
     finish: room.finish,
     abort: room.abort,
+    stopTurn: room.stopTurn,
     setMode: room.setMode,
   }),
 }));

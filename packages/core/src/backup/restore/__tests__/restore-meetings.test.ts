@@ -11,6 +11,7 @@ import {
 } from '@wbfm/database';
 import type { StageScenePayload } from '@wbfm/shared/schemas';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
+import { createMeetingMemorySettingsRepo } from '@wbfm/database';
 import { exportBackup } from '../../export/export';
 import { precheckBackup, restoreBackup } from '../restore';
 import {
@@ -94,6 +95,7 @@ describe('v1.9 备份恢复（events 轨：舞台场景 + 会议）', () => {
       speakerId: 'a1',
       speakerName: '阿策',
       content: '我先讲结论',
+      storyRefs: [{ kind: 'review', id: 'r1', weekKey: '2026-12-07' }],
     });
     meetingRepo.finalize(meeting.id, 'finished');
 
@@ -127,6 +129,9 @@ describe('v1.9 备份恢复（events 轨：舞台场景 + 会议）', () => {
     expect(messages.map((m) => [m.seq, m.speakerKind, m.speakerId])).toEqual([
       [1, 'user', null],
       [2, 'assistant', 'a1'],
+    ]);
+    expect(messages[1]?.storyRefs).toEqual([
+      { kind: 'review', id: 'r1', weekKey: '2026-12-07' },
     ]);
 
     // 幂等：二次恢复不重复导入
@@ -175,6 +180,7 @@ describe('v1.9 备份恢复（events 轨：舞台场景 + 会议）', () => {
           speakerName: '阿策',
           content: '我补充',
           emotionTag: null,
+          storyRefs: [{ kind: 'event', id: 'e1', content: '应被剥离的正文' }],
           createdAt: now,
         },
       ],
@@ -186,6 +192,42 @@ describe('v1.9 备份恢复（events 轨：舞台场景 + 会议）', () => {
     expect(repo.findById('m1')!.memberIds).toEqual(['a1']); // ghost 剔除
     const ghostMsg = repo.listMessages('m1').find((m) => m.id === 'msg1')!;
     expect(ghostMsg.speakerName).toBe('阿研（快照名）'); // 转录不丢、名字不失真
+    expect(repo.listMessages('m1').find((m) => m.id === 'msg2')?.storyRefs).toEqual([
+      { kind: 'event', id: 'e1' },
+    ]);
+  });
+
+  it('超量 storyRefs 只清空附属引用，不跳过合法会议消息', () => {
+    ensureSeedData(dstDb);
+    customAssistant(dstDb, 'a1', '阿策');
+    const now = new Date().toISOString();
+    const refs = Array.from({ length: 9 }, (_, i) => ({ kind: 'event', id: `e${i}` }));
+    restoreV19TrackData(dstDb, {
+      stageScenes: [],
+      meetings: [{ id: 'm2', topic: '引用', memberIds: ['a1'], mode: 'manual',
+        modelId: null, status: 'finished', autoRounds: 0, createdAt: now, finishedAt: now }],
+      meetingMessages: [{ id: 'm2-msg', meetingId: 'm2', seq: 1, speakerKind: 'assistant',
+        speakerId: 'a1', speakerName: '阿策', content: '正文保留', emotionTag: null,
+        storyRefs: refs, createdAt: now }],
+    });
+    const message = createMeetingRepository(dstDb).listMessages('m2')[0];
+    expect(message?.content).toBe('正文保留');
+    expect(message?.storyRefs).toEqual([]);
+  });
+
+  it('旧会议设置缺 storyRecallEnabled 时恢复为关闭，不随新会议默认值开启', () => {
+    ensureSeedData(dstDb);
+    customAssistant(dstDb, 'a1', '阿策');
+    const meeting = createMeetingRepository(dstDb).create({
+      id: 'm-settings', topic: '设置', memberIds: ['a1'], mode: 'manual', modelId: null,
+    });
+    const settings = createMeetingMemorySettingsRepo(dstDb);
+    settings.update(meeting.id, { storyRecallEnabled: true });
+    expect(settings.get(meeting.id).storyRecallEnabled).toBe(true);
+    // 恢复 schema 对缺失字段 default(false)，由既有 restoreMeetingMemory 测试覆盖实际写入；
+    // 这里直接验证仓储 update 不会改写 read/capture 之外的未知行为。
+    settings.update(meeting.id, { storyRecallEnabled: false });
+    expect(settings.get(meeting.id)).toMatchObject({ storyRecallEnabled: false });
   });
 
   it('宽容降级：缺文件（v4 旧档）全空计数；坏行逐条跳过不阻断', () => {

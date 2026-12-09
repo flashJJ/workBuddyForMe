@@ -30,6 +30,8 @@ export interface RunTurnOptions {
   /** manual：@ 序列；all：全成员；auto：接龙首位（service 已决策） */
   initialSpeakerIds: string[];
   signal: AbortSignal;
+  /** v7.1：仅用于无正文诊断；旧测试直调可省略。 */
+  turnRevision?: number;
   /** 单个成员发言失败时的错误出口（不杀会议，本轮停止） */
   onSpeakerError: (speakerId: string, message: string) => void;
 }
@@ -68,6 +70,7 @@ export async function runMeetingTurn(
   const persistAssistant = (
     speakerId: string,
     content: string,
+    storyRefs?: import('@wbfm/shared/types').MeetingStoryRef[],
   ): MeetingMessageRecord => {
     const name = deps.getMemberName(speakerId) ?? '';
     const clipped = clipSpeech(content);
@@ -79,6 +82,7 @@ export async function runMeetingTurn(
       content: clipped.text,
       emotionTag: null,
       truncated: clipped.truncated,
+      ...(storyRefs ? { storyRefs } : {}),
     });
     emit({ event: 'meeting_message', data: { meetingId: meeting.id, message } });
     return message;
@@ -149,25 +153,59 @@ export async function runMeetingTurn(
     });
 
     let raw = '';
+    let storyContext: import('./meeting-types').MeetingStoryRecallContext | null = null;
+    let storyRefs: import('@wbfm/shared/types').MeetingStoryRef[] | undefined;
     try {
+      if (deps.readMeetingStory && !signal.aborted) {
+        try {
+          storyContext = deps.readMeetingStory({
+            meetingId: meeting.id, speakerId, memberIds: speakerIds, signal,
+          });
+        } catch {
+          storyContext = null;
+        }
+      }
       const target = deps.resolveTarget(meeting.modelId);
       const speaker = deps.createSpeaker(target, speakerId);
       const result = await speaker.speak({
         system,
         userContent,
         signal,
+        ...(storyContext ? { storyRecall: storyContext } : {}),
+        onRecallPhase: (phase) => {
+          if (signal.aborted || storyContext?.isCurrent() === false) return;
+          emit({
+            event: 'meeting_story_recall',
+            data: { meetingId: meeting.id, speakerId, phase },
+          });
+        },
+        onRecallDiagnostic: (diagnostic) => {
+          console.warn('[meeting:story-recall]', {
+            meetingId: meeting.id, speakerId, turnRevision: options.turnRevision, ...diagnostic,
+          });
+        },
         onDelta: (full) => {
+          if (signal.aborted || storyContext?.isCurrent() === false) return;
           emit({
             event: 'meeting_delta',
             data: { meetingId: meeting.id, speakerId, content: full },
           });
         },
       });
+      if (storyContext && !storyContext.isCurrent()) {
+        endedChain = true;
+        break;
+      }
       // 某些 provider/测试传输会忽略 abort 并晚到成功响应；停止后不得再落库或继续下一位。
       if (signal.aborted) throw new Error('aborted');
       raw = result.content;
+      storyRefs = result.storyRefs;
     } catch (error) {
       if (signal.aborted) throw error;
+      if (storyContext && !storyContext.isCurrent()) {
+        endedChain = true;
+        break;
+      }
       options.onSpeakerError(speakerId, error instanceof Error ? error.message : '模型调用失败');
       endedChain = mode === 'auto';
       break;
@@ -175,7 +213,7 @@ export async function runMeetingTurn(
 
     // auto：剥离尾部 JSON 建议后再落库（标记块不是发言内容）
     const parsed = mode === 'auto' ? extractAutoSuggestion(raw) : { speech: raw, nextSpeakerName: null };
-    persistAssistant(speakerId, parsed.speech);
+    persistAssistant(speakerId, parsed.speech, storyRefs);
 
     if (mode === 'all') {
       previousAssistantSpeaker = speakerId;
@@ -208,10 +246,9 @@ export async function runMeetingTurn(
     }
   }
 
-  if (mode === 'all') {
-    repo.updateMode(meeting.id, 'manual');
-    emit(statusEvent('active', 'manual', repo.findById(meeting.id)?.autoRounds ?? 0));
-  } else if (mode === 'auto' && endedChain) {
+  const currentMeeting = repo.findById(meeting.id);
+  const stillActive = currentMeeting?.status === 'active';
+  if (stillActive && (mode === 'all' || (mode === 'auto' && endedChain))) {
     repo.updateMode(meeting.id, 'manual');
     emit(statusEvent('active', 'manual', repo.findById(meeting.id)?.autoRounds ?? 0));
   }

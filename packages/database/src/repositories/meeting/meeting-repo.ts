@@ -1,5 +1,10 @@
-import type { MeetingMode, MeetingStatus } from '@wbfm/shared/schemas';
-import type { MeetingMessageRecord, MeetingRecord } from '@wbfm/shared/types';
+import {
+  serializeMeetingStoryRefs,
+  parseMeetingStoryRefsJson,
+  type MeetingMode,
+  type MeetingStatus,
+} from '@wbfm/shared/schemas';
+import type { MeetingMessageRecord, MeetingRecord, MeetingStoryRef } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '../../client';
 import { newId, nowIso } from '../ops/mappers';
 
@@ -25,6 +30,7 @@ interface MeetingMessageRow {
   content: string;
   emotion_tag: string | null;
   truncated: number;
+  story_refs_json?: string;
   created_at: string;
 }
 
@@ -49,7 +55,13 @@ function mapMeeting(row: MeetingRow): MeetingRecord {
   };
 }
 
-function mapMessage(row: MeetingMessageRow): MeetingMessageRecord {
+export interface MeetingRepositoryDiagnostic {
+  onInvalidStoryRefs?: (input: {
+    meetingId: string; messageId: string; reason: string; rawLength: number;
+  }) => void;
+}
+
+function mapMessage(row: MeetingMessageRow, diagnostic?: MeetingRepositoryDiagnostic): MeetingMessageRecord {
   return {
     id: row.id,
     meetingId: row.meeting_id,
@@ -60,6 +72,11 @@ function mapMessage(row: MeetingMessageRow): MeetingMessageRecord {
     content: row.content,
     emotionTag: row.emotion_tag,
     truncated: row.truncated === 1,
+    storyRefs: parseMeetingStoryRefsJson(row.story_refs_json, (issue) => {
+      diagnostic?.onInvalidStoryRefs?.({
+        meetingId: row.meeting_id, messageId: row.id, ...issue,
+      });
+    }),
     createdAt: row.created_at,
   };
 }
@@ -74,6 +91,7 @@ export interface MeetingCreateFields {
   /** v6.20：新会议缺省开启；仅迁移历史行时默认关闭。 */
   memoryReadEnabled?: boolean;
   memoryCaptureEnabled?: boolean;
+  storyRecallEnabled?: boolean;
 }
 
 export interface MeetingMessageInsert {
@@ -85,6 +103,7 @@ export interface MeetingMessageInsert {
   content: string;
   emotionTag?: string | null;
   truncated?: boolean;
+  storyRefs?: MeetingStoryRef[];
   createdAt?: string;
 }
 
@@ -102,7 +121,10 @@ export interface MeetingRepository {
   upsertMessageIgnore(record: MeetingMessageRecord): void;
 }
 
-export function createMeetingRepository(db: DatabaseInstance): MeetingRepository {
+export function createMeetingRepository(
+  db: DatabaseInstance,
+  diagnostic?: MeetingRepositoryDiagnostic,
+): MeetingRepository {
   return {
     create(fields) {
       const id = fields.id ?? newId();
@@ -121,12 +143,13 @@ export function createMeetingRepository(db: DatabaseInstance): MeetingRepository
         });
         db.prepare(
           `INSERT INTO meeting_memory_settings
-             (meeting_id,read_enabled,capture_enabled,updated_at)
-           VALUES (?,?,?,?)`,
+             (meeting_id,read_enabled,capture_enabled,story_recall_enabled,updated_at)
+           VALUES (?,?,?,?,?)`,
         ).run(
           id,
           fields.memoryReadEnabled === false ? 0 : 1,
           fields.memoryCaptureEnabled === false ? 0 : 1,
+          fields.storyRecallEnabled === true ? 1 : 0,
           ts,
         );
       });
@@ -172,8 +195,8 @@ export function createMeetingRepository(db: DatabaseInstance): MeetingRepository
           .prepare(`SELECT COALESCE(MAX(seq), 0) AS s FROM meeting_messages WHERE meeting_id = ?`)
           .get(fields.meetingId) as { s: number };
         db.prepare(
-          `INSERT INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,created_at)
-           VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@createdAt)`,
+          `INSERT INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,story_refs_json,created_at)
+           VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@storyRefsJson,@createdAt)`,
         ).run({
           id,
           meetingId: fields.meetingId,
@@ -184,6 +207,7 @@ export function createMeetingRepository(db: DatabaseInstance): MeetingRepository
           content: fields.content,
           emotionTag: fields.emotionTag ?? null,
           truncated: fields.truncated ? 1 : 0,
+          storyRefsJson: serializeMeetingStoryRefs(fields.storyRefs),
           createdAt: ts,
         });
       });
@@ -191,14 +215,14 @@ export function createMeetingRepository(db: DatabaseInstance): MeetingRepository
       const row = db
         .prepare(`SELECT * FROM meeting_messages WHERE id = ?`)
         .get(id) as MeetingMessageRow;
-      return mapMessage(row);
+      return mapMessage(row, diagnostic);
     },
 
     listMessages(meetingId) {
       const rows = db
         .prepare(`SELECT * FROM meeting_messages WHERE meeting_id = ? ORDER BY seq ASC`)
         .all(meetingId) as MeetingMessageRow[];
-      return rows.map(mapMessage);
+      return rows.map((row) => mapMessage(row, diagnostic));
     },
 
     upsertMeetingIgnore(record) {
@@ -220,8 +244,8 @@ export function createMeetingRepository(db: DatabaseInstance): MeetingRepository
 
     upsertMessageIgnore(record) {
       db.prepare(
-        `INSERT OR IGNORE INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,created_at)
-         VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@createdAt)`,
+        `INSERT OR IGNORE INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,story_refs_json,created_at)
+         VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@storyRefsJson,@createdAt)`,
       ).run({
         id: record.id,
         meetingId: record.meetingId,
@@ -232,6 +256,7 @@ export function createMeetingRepository(db: DatabaseInstance): MeetingRepository
         content: record.content,
         emotionTag: record.emotionTag,
         truncated: record.truncated ? 1 : 0,
+        storyRefsJson: serializeMeetingStoryRefs(record.storyRefs),
         createdAt: record.createdAt,
       });
     },

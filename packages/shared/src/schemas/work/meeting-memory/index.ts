@@ -1,3 +1,5 @@
+export * from './story-refs';
+
 import { z } from 'zod';
 import {
   MEETING_MEMORY_EVENT_TYPES,
@@ -8,6 +10,7 @@ export const meetingMemorySettingsUpdateSchema = z
   .object({
     readEnabled: z.boolean().optional(),
     captureEnabled: z.boolean().optional(),
+    storyRecallEnabled: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, '至少提供一个记忆设置');
 export type MeetingMemorySettingsUpdateInput = z.infer<

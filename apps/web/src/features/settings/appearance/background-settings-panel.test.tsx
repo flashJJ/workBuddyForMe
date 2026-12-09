@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { AppSettings } from '@wbfm/shared/types';
-import { renderWithProviders } from '@/test/render';
+import { createTestQueryClient, renderWithProviders } from '@/test/render';
+import { I18nProvider } from '@/lib/i18n/i18n-context';
 import { BackgroundSettingsPanel } from './background-settings-panel';
 
 function ok(data: unknown) {
@@ -110,5 +113,26 @@ describe('BackgroundSettingsPanel（v4.4 背景与壁纸）', () => {
   it('无桌面桥时提示仅桌面端可用', async () => {
     renderWithProviders(<BackgroundSettingsPanel />);
     await waitFor(() => expect(screen.getByText(/本地文件仅桌面端可用/)).toBeTruthy());
+  });
+
+  it('SSR 与水合首帧都不读取 Electron 桥，挂载后再显示文件操作', async () => {
+    (window as unknown as { wbfm?: unknown }).wbfm = {
+      background: { list: vi.fn().mockResolvedValue([]), pick: vi.fn(), remove: vi.fn() },
+    };
+    const html = renderToString(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <I18nProvider skipHydration>
+          <BackgroundSettingsPanel />
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('本地文件仅桌面端可用');
+    expect(html).not.toContain('选择本地图片/视频');
+
+    const view = renderWithProviders(<BackgroundSettingsPanel />);
+    await waitFor(() => {
+      expect(view.getByRole('button', { name: '选择本地图片/视频' })).toBeTruthy();
+    });
+    expect(view.queryByText(/本地文件仅桌面端可用/)).toBeNull();
   });
 });

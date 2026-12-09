@@ -15,27 +15,66 @@ import type {
   MeetingMemorySettings,
   MeetingMemoryCandidateView,
   MeetingMemoryConfirmationResult,
+  MeetingRecallPhase,
 } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '@wbfm/database';
 import type { ResolvedChatTarget } from '../chat/context/model-resolver';
+import type { MeetingStoryRef } from '@wbfm/shared/types';
+import type { MeetingStoryRecallInput } from '@wbfm/shared/schemas';
+
+/** 由服务端装配的单用途故事回忆；身份和会议成员集合在闭包内固定。 */
+export interface MeetingStoryRecallContext {
+  recall: (input: MeetingStoryRecallInput, signal?: AbortSignal) => MeetingStoryRecallExecution;
+  /** 会议仍 active、speaker 仍在最新成员集合且启用记忆；关闭开关不改变此项。 */
+  isCurrent: () => boolean;
+  /** 开关仍允许发起新查询；缺省沿用 isCurrent（旧测试/轻量装配）。 */
+  canRecall?: () => boolean;
+}
+
+export interface MeetingStoryRecallExecution {
+  output: string;
+  refs: MeetingStoryRef[];
+  count: number;
+  truncated: boolean;
+}
+
+export type { MeetingRecallPhase };
+
+export interface MeetingSpeakerResult {
+  content: string;
+  storyRefs?: MeetingStoryRef[];
+  recallPhase?: MeetingRecallPhase;
+}
 
 /** 会议线上事件（机械派生于 SSE 真源，service/总线/舞台共用） */
 export type MeetingEvent = SseEvent<
-  'meeting_turn' | 'meeting_delta' | 'meeting_message' | 'meeting_status' | 'meeting_turn_state' | 'error'
+  | 'meeting_turn' | 'meeting_delta' | 'meeting_story_recall' | 'meeting_message'
+  | 'meeting_status' | 'meeting_turn_state' | 'error'
 >;
 
-/** 单次模型发言请求（无工具；形状恒 system+user） */
+/** 单次模型发言请求；仅显式启用故事回忆时允许一次只读工具。 */
 export interface SpeakParams {
   system: string;
   userContent: string;
   signal?: AbortSignal;
   /** 流式回调：参数为该成员本轮累计全文 */
   onDelta?: (fullText: string) => void;
+  storyRecall?: MeetingStoryRecallContext;
+  onRecallPhase?: (phase: MeetingRecallPhase) => void;
+  /** 只携带固定失败类别与数量/字节；禁止传上游错误原文、参数或故事正文。 */
+  onRecallDiagnostic?: (diagnostic: {
+    reason: 'invalid-args' | 'query-failed' | 'stale' | 'truncated';
+    count?: number;
+    outputBytes?: number;
+    truncated?: boolean;
+  }) => void;
 }
 
 export interface MeetingSpeaker {
-  speak(params: SpeakParams): Promise<{ content: string }>;
+  speak(params: SpeakParams): Promise<MeetingSpeakerResult>;
 }
+
+export type { MeetingStoryRef };
 
 /** submitTurn 结果（manual 无 @ 时 triggered=false，不产生模型调用） */
 export interface SubmitTurnResult {
@@ -70,6 +109,13 @@ export interface MeetingServiceDeps {
     recentTranscript: string[];
     signal?: AbortSignal;
   }) => Promise<{ block: string | null }>;
+  /** v7.1：按当前 speaker 创建故事回忆上下文；关闭/不可用时返回 null。 */
+  readMeetingStory?: (params: {
+    meetingId: string;
+    speakerId: string;
+    memberIds: string[];
+    signal?: AbortSignal;
+  }) => MeetingStoryRecallContext | null;
   /** v6.20：长期记忆服务；未注入时候选整理/确认不可用。 */
   memory?: import('../memory/memory-service').MemoryService;
   /** v6.20：助手记忆总开关；生产由助手服务提供，测试默认开启。 */
@@ -114,7 +160,7 @@ export interface MeetingService {
   getMemorySettings(meetingId: string): MeetingMemorySettings;
   updateMemorySettings(
     meetingId: string,
-    patch: { readEnabled?: boolean; captureEnabled?: boolean },
+    patch: { readEnabled?: boolean; captureEnabled?: boolean; storyRecallEnabled?: boolean },
   ): MeetingMemorySettings;
   getMemoryCandidates(meetingId: string): MeetingMemoryCandidateView;
   generateMemoryCandidates(meetingId: string, force?: boolean): Promise<MeetingMemoryCandidateView>;

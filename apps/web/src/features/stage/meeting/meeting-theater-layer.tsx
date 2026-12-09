@@ -98,6 +98,7 @@ export function MeetingTheaterLayer({ meetingId, meeting, controller, voice, sou
       <MeetingTranscript
         messages={meeting.messages}
         delta={meeting.draftDelta}
+        recall={meeting.recall}
         queued={commands.queued}
         cast={meeting.cast}
         onRemove={commands.remove}

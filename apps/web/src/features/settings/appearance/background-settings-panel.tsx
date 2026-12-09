@@ -57,8 +57,10 @@ export function BackgroundSettingsPanel() {
   const [draft, setDraft] = React.useState<Partial<Record<Scope, ScopePatch>>>({});
   const [picking, setPicking] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const bridge = typeof window === 'undefined' ? undefined : window.wbfm?.background;
-
+  // 桥只在 Electron 水合后读取：SSR 与首次客户端渲染必须保持同一操作区结构。
+  const [hydrated, setHydrated] = React.useState(false);
+  React.useEffect(() => setHydrated(true), []);
+  const bridge = hydrated ? window.wbfm?.background : undefined;
   const stored = settings?.background?.[scope];
   const base = React.useMemo(() => mergeBackgroundConfig(scope, stored), [scope, stored]);
   const config = React.useMemo(

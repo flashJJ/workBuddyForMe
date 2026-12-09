@@ -55,7 +55,10 @@ export function createMeetingMemoryServiceExtension(
     updateMemorySettings(meetingId, patch) {
       const meeting = requireMeeting(meetingId);
       const current = settings.get(meetingId);
-      if (patch.readEnabled !== undefined && patch.readEnabled !== current.readEnabled && meeting.status !== 'active') {
+      const readChanged = patch.readEnabled !== undefined && patch.readEnabled !== current.readEnabled;
+      const storyChanged = patch.storyRecallEnabled !== undefined
+        && patch.storyRecallEnabled !== current.storyRecallEnabled;
+      if ((readChanged || storyChanged) && meeting.status !== 'active') {
         throw ApiError.conflict('会议结束后不能修改记忆读取设置');
       }
       if (patch.captureEnabled !== undefined && patch.captureEnabled !== current.captureEnabled && batches.latestBatch(meetingId)) {

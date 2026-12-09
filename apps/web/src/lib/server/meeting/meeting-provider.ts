@@ -2,6 +2,7 @@ import {
   createCharacterCardRepository,
   createMeetingMemorySourceRepo,
   createMeetingMemorySettingsRepo,
+  createMeetingRepository,
   createMemoryRepository,
 } from '@wbfm/database';
 import { parseCharacterCard } from '@wbfm/shared/character-card';
@@ -12,6 +13,7 @@ import {
   type MeetingServiceDeps,
 } from '@wbfm/core/meeting';
 import { buildPersonaBlock, resolveChatTargetForModelId } from '@wbfm/core/chat';
+import { recallMeetingStory } from '@wbfm/core/story-line';
 import type { MemoryService } from '@wbfm/core/memory';
 import type { ServiceDeps } from '@wbfm/core/services';
 import type { AssistantsService } from '@wbfm/core/services';
@@ -30,6 +32,11 @@ export function createMeetingDeps(
 ): MeetingServiceDeps {
   const getAssistant = (id: string) => assistants.list().find((a) => a.id === id) ?? null;
   const settings = createMeetingMemorySettingsRepo(deps.db);
+  const meetingRepo = createMeetingRepository(deps.db, {
+    onInvalidStoryRefs: (diagnostic) => {
+      console.warn('[meeting:story-refs]', diagnostic);
+    },
+  });
   const reader = createMeetingMemoryReader({
     memory: memories,
     repo: createMemoryRepository(deps.db),
@@ -65,9 +72,34 @@ export function createMeetingDeps(
       if (!enabled.includes(params.speakerId)) return { block: null };
       return reader.read({ ...params, memberIds: enabled });
     },
+    readMeetingStory: (params) => {
+      // 成员关系以数据库最新行为准；params.memberIds 只用于本轮其他会议语义。
+      const enabledMembers = () => (meetingRepo.findById(params.meetingId)?.memberIds ?? [])
+        .filter((id) => getAssistant(id)?.memoryEnabled === true);
+      const current = () => {
+        const meeting = meetingRepo.findById(params.meetingId);
+        if (!meeting || meeting.status !== 'active') return false;
+        return enabledMembers().includes(params.speakerId);
+      };
+      const canRecall = () => current() && settings.get(params.meetingId).storyRecallEnabled;
+      if (!canRecall()) return null;
+      return {
+        isCurrent: current,
+        canRecall,
+        recall: (input, signal) => {
+          if (signal?.aborted || !canRecall()) throw new Error('meeting story recall unavailable');
+          return recallMeetingStory(deps.db, {
+            assistantId: params.speakerId,
+            // 每次执行重新读取会议成员与助手开关，避免首轮快照扩大授权集合。
+            meetingMemberIds: enabledMembers(),
+            signal,
+          }, input);
+        },
+      };
+    },
     onEvent: (meetingId, event) => {
       // v2.20：只落图需要的事件；delta 是流式帧，error 不进入图
-      if (event.event === 'meeting_delta' || event.event === 'error') return;
+      if (event.event === 'meeting_delta' || event.event === 'meeting_story_recall' || event.event === 'error') return;
       deps.events?.record({
         scope: 'meeting',
         scopeId: meetingId,

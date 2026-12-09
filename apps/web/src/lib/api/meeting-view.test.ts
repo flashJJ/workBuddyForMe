@@ -25,6 +25,15 @@ describe('meeting view merge', () => {
     expect(mergeMeetingMessages(merged, [message(2)])).toEqual(merged);
   });
 
+  it('重复消息只补齐非空 storyRefs，不重复正文或覆盖已有来源', () => {
+    const stored = { ...message(1), storyRefs: [{ kind: 'review' as const, id: 'r1' }] };
+    const stale = message(1);
+    const merged = mergeMeetingMessages([stale], [stored, message(1, 'different-id')]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.storyRefs).toEqual([{ kind: 'review', id: 'r1' }]);
+    expect(mergeMeetingMessages([stored], [stale])[0]?.storyRefs).toEqual(stored.storyRefs);
+  });
+
   it('旧 revision 的 active 详情不能覆盖新 idle/stopped', () => {
     const current = { active: false, revision: 8, state: 'idle' as const };
     expect(mergeMeetingTurnSnapshot(current, { turnActive: true, turnRevision: 7, turnState: 'running' })).toBe(current);

@@ -27,7 +27,7 @@ export function MeetingsPage() {
   const [mode, setMode] = React.useState<MeetingMode>('manual');
   const [submitting, setSubmitting] = React.useState(false);
   const [memoryDefaults, setMemoryDefaults] = React.useState({
-    readEnabled: true, captureEnabled: true,
+    readEnabled: true, captureEnabled: true, storyRecallEnabled: false,
   });
 
   React.useEffect(() => {

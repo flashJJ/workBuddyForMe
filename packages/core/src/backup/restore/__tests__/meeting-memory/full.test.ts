@@ -81,7 +81,7 @@ describe('v11 会议记忆备份恢复', () => {
       createdAt: NOW,
     });
     const settings = createMeetingMemorySettingsRepo(srcDb);
-    settings.update(meeting.id, { readEnabled: true, captureEnabled: false });
+    settings.update(meeting.id, { readEnabled: true, captureEnabled: false, storyRecallEnabled: true });
     const memory = createMemoryRepository(srcDb).add({
       kind: 'fact', content: '周五发布', importance: 0.8,
       scope: 'meeting',
@@ -140,7 +140,7 @@ describe('v11 会议记忆备份恢复', () => {
 
     const dstBatches = createMeetingMemoryCandidateRepo(dstDb);
     expect(createMeetingMemorySettingsRepo(dstDb).get('m1')).toMatchObject({
-      readEnabled: true, captureEnabled: false,
+      readEnabled: true, captureEnabled: false, storyRecallEnabled: true,
     });
     expect(dstBatches.getBatch('b1')).toMatchObject({
       error: '模型超时', completedAt: NOW, sourceFingerprint: 'fp-1',
@@ -224,7 +224,7 @@ describe('v11 会议记忆备份恢复', () => {
     ]);
     await restoreBackup({ db: dstDb, cipher: createWebCipher() }, archive);
     expect(createMeetingMemorySettingsRepo(dstDb).get('m1')).toMatchObject({
-      readEnabled: true, captureEnabled: false,
+      readEnabled: true, captureEnabled: false, storyRecallEnabled: false,
     });
   });
 

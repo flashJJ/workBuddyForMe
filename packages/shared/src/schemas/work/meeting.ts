@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DEFAULT_SCHEDULE_TIMEZONE } from './scheduled-task';
+import { storyRecallInputSchema } from './story-line/review';
 
 /**
  * v1.9 M3 会议模式契约（docs/plan/v1.9/03-会议防串角协议.md）。
@@ -50,8 +51,16 @@ export const meetingCreateSchema = z.object({
   /** v6.20：新会议缺省开启；历史会议迁移后关闭。 */
   memoryReadEnabled: z.boolean().optional(),
   memoryCaptureEnabled: z.boolean().optional(),
+  /** v7.1：故事回忆默认关闭，只有显式 true 才在本轮提供只读工具。 */
+  storyRecallEnabled: z.boolean().optional(),
 });
 export type MeetingCreateInput = z.infer<typeof meetingCreateSchema>;
+
+/** 会议内 story_recall 的参数比单聊更紧；身份字段仍由 strict 拒绝。 */
+export const meetingStoryRecallInputSchema = storyRecallInputSchema.extend({
+  limit: z.number().int().min(1).max(6).default(4),
+}).strict();
+export type MeetingStoryRecallInput = z.infer<typeof meetingStoryRecallInputSchema>;
 
 /**
  * POST /api/meetings/:id/turns 入参（用户发言/调度动作）。

@@ -139,9 +139,8 @@ export function StageRoot() {
       className="relative h-screen w-screen overflow-hidden bg-black"
       data-testid="stage-root"
       data-mode={mode} data-narrow={narrow}
-      data-power={c.powerMode}
-      data-run-status={c.runStatus ?? undefined}
-      onWheel={onRootWheel}
+      data-power={c.powerMode} data-run-status={c.runStatus ?? undefined}
+      onWheel={onRootWheel} onPointerMove={c.poke} onPointerDown={c.poke}
     >
       <StageBackground fallback={<><StageBackgroundLayer background={c.payload.background} />{mode === 'theater' && <TheaterBackdrop variant={theaterBackdropAt(episode, theater.index)} focus={c.focus} slots={c.payload.slots} />}</>} />
       {/* 2D 暖光层（不做三维光照） */}

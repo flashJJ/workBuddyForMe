@@ -83,6 +83,7 @@ export const SSE_EVENT = {
   /** v1.9 M3：会议模式（本轮发言序列/流式台词/落库消息/状态机） */
   MEETING_TURN: 'meeting_turn',
   MEETING_DELTA: 'meeting_delta',
+  MEETING_STORY_RECALL: 'meeting_story_recall',
   MEETING_MESSAGE: 'meeting_message',
   MEETING_STATUS: 'meeting_status',
   MEETING_TURN_STATE: 'meeting_turn_state',
@@ -219,6 +220,7 @@ export type SsePayloadMap = {
   context_scene_snapshot: SceneContextSnapshotPayload & { runId: string };
   meeting_turn: MeetingSsePayloadMap['meeting_turn'];
   meeting_delta: MeetingSsePayloadMap['meeting_delta'];
+  meeting_story_recall: MeetingSsePayloadMap['meeting_story_recall'];
   meeting_message: MeetingSsePayloadMap['meeting_message'];
   meeting_status: MeetingSsePayloadMap['meeting_status'];
   meeting_turn_state: MeetingSsePayloadMap['meeting_turn_state'];

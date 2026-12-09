@@ -18,6 +18,7 @@ export const meetingMemorySettingSchema = z.object({
   meetingId: id,
   readEnabled: z.boolean(),
   captureEnabled: z.boolean(),
+  storyRecallEnabled: z.boolean().optional().default(false),
   updatedAt: timestamp.optional(),
 });
 

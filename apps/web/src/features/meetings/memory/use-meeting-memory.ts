@@ -15,24 +15,39 @@ export function useMeetingMemory(meetingId: string) {
   const [view, setView] = React.useState<MeetingMemoryCandidateView | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<unknown>(null);
+  const meetingIdRef = React.useRef(meetingId);
+  meetingIdRef.current = meetingId;
+  const loadSeqRef = React.useRef(0);
+  const updateSeqRef = React.useRef(0);
+  const isCurrent = React.useCallback((id: string) => meetingIdRef.current === id, []);
 
   const reload = React.useCallback(async () => {
+    if (!isCurrent(meetingId)) return;
+    const seq = ++loadSeqRef.current;
     setError(null);
     try {
       const [nextSettings, nextView] = await Promise.all([
         apiGet<MeetingMemorySettings>(API.meetingMemorySettings(meetingId)),
         apiGet<MeetingMemoryCandidateView>(API.meetingMemoryCandidates(meetingId)),
       ]);
+      if (!isCurrent(meetingId) || seq !== loadSeqRef.current) return;
       setSettings(nextSettings);
       setView(nextView);
     } catch (cause) {
-      setError(cause);
+      if (isCurrent(meetingId) && seq === loadSeqRef.current) setError(cause);
     } finally {
-      setLoading(false);
+      if (isCurrent(meetingId) && seq === loadSeqRef.current) setLoading(false);
     }
-  }, [meetingId]);
+  }, [isCurrent, meetingId]);
 
-  React.useEffect(() => { void reload(); }, [reload]);
+  React.useEffect(() => {
+    setSettings(null);
+    setView(null);
+    setError(null);
+    setLoading(true);
+    updateSeqRef.current += 1;
+    void reload();
+  }, [reload]);
 
   return {
     settings,
@@ -40,8 +55,13 @@ export function useMeetingMemory(meetingId: string) {
     loading,
     error,
     reload,
-    async updateSettings(patch: { readEnabled?: boolean; captureEnabled?: boolean }) {
-      setSettings(await apiPatch<MeetingMemorySettings>(API.meetingMemorySettings(meetingId), patch));
+    async updateSettings(patch: {
+      readEnabled?: boolean; captureEnabled?: boolean; storyRecallEnabled?: boolean;
+    }) {
+      if (!isCurrent(meetingId)) return;
+      const seq = ++updateSeqRef.current;
+      const next = await apiPatch<MeetingMemorySettings>(API.meetingMemorySettings(meetingId), patch);
+      if (isCurrent(meetingId) && seq === updateSeqRef.current) setSettings(next);
     },
     async generate(force = false) {
       const next = await apiPost<MeetingMemoryCandidateView>(
