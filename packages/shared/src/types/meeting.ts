@@ -25,6 +25,25 @@ export interface MeetingRecord {
   memoryCaptureEnabled?: boolean;
 }
 
+/** v7.1：会议发言引用的最小故事来源；禁止携带正文或授权集合。 */
+export const MEETING_STORY_REF_LIMITS = {
+  MAX_REFS: 8,
+  JSON_MAX_CHARS: 8192,
+} as const;
+
+export const MEETING_STORY_REF_KINDS = ['review', 'event'] as const;
+export type MeetingStoryRefKind = (typeof MEETING_STORY_REF_KINDS)[number];
+export const MEETING_RECALL_PHASES = ['searching', 'used', 'empty', 'unavailable'] as const;
+export type MeetingRecallPhase = (typeof MEETING_RECALL_PHASES)[number];
+
+export interface MeetingStoryRef {
+  kind: MeetingStoryRefKind;
+  id: string;
+  weekKey?: string;
+  occurredAt?: string;
+  sourceType?: string;
+}
+
 /** meeting_messages 表行视图（会内严格递增 seq） */
 export interface MeetingMessageRecord {
   id: string;
@@ -40,6 +59,8 @@ export interface MeetingMessageRecord {
   emotionTag: string | null;
   /** auto 接龙被服务端截断的超长发言标记 */
   truncated?: boolean;
+  /** v7.1：本轮实际使用的故事来源；旧消息为空数组。 */
+  storyRefs?: MeetingStoryRef[];
   createdAt: string;
 }
 

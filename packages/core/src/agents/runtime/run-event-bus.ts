@@ -44,13 +44,19 @@ export function createRunEventBus<T>(options: RunEventBusOptions = {}): RunEvent
   const buffer: T[] = [];
   const waiters = new Set<WakeEntry>();
   let closed = false;
+  // 单调序号：buffer 只保存 [trimmedCount, totalPublished)，不能用会随裁剪漂移的数组下标当游标。
+  let trimmedCount = 0;
+  let totalPublished = 0;
   const maxBuffer = options.maxBuffer ?? Number.POSITIVE_INFINITY;
 
   return {
     publish(event) {
       buffer.push(event);
+      totalPublished += 1;
       if (Number.isFinite(maxBuffer) && buffer.length > maxBuffer) {
-        buffer.splice(0, buffer.length - maxBuffer);
+        const removed = buffer.length - maxBuffer;
+        buffer.splice(0, removed);
+        trimmedCount += removed;
       }
       if (waiters.size === 0) return;
       const woke = [...waiters];
@@ -69,15 +75,15 @@ export function createRunEventBus<T>(options: RunEventBusOptions = {}): RunEvent
       return makeIterator(0);
     },
     subscribeLive() {
-      return makeIterator(buffer.length);
+      return makeIterator(totalPublished);
     },
     subscribeFrom(seq) {
-      const start = Math.max(0, Math.min(buffer.length, Math.trunc(seq) - 1));
-      return makeIterator(start);
+      const wanted = Math.max(0, Math.trunc(seq) - 1);
+      return makeIterator(Math.max(trimmedCount, Math.min(totalPublished, wanted)));
     },
   };
 
-  /** 游标可从任意位置开始（0=整场回放；length=只收新帧） */
+  /** 游标是从 0 开始的绝对发布序号；落后于裁剪边界时从最早保留帧继续。 */
   function makeIterator(startIndex: number): AsyncIterableIterator<T> {
     let index = startIndex;
     let stopped = false;
@@ -98,12 +104,16 @@ export function createRunEventBus<T>(options: RunEventBusOptions = {}): RunEvent
       },
       async next() {
         // 被唤醒但本订阅者游标已到末尾（多观察者竞争）时继续等，不误报终态
-        while (!stopped && index >= buffer.length) {
+        while (!stopped && index >= totalPublished) {
           if (closed) return { value: undefined, done: true };
           await waitForWake();
         }
         if (stopped) return { value: undefined, done: true };
-        return { value: buffer[index++]!, done: false };
+        // 慢观察者落后于裁剪边界时丢弃已不存在的帧，从最旧保留帧继续。
+        if (index < trimmedCount) index = trimmedCount;
+        const value = buffer[index - trimmedCount]!;
+        index += 1;
+        return { value, done: false };
       },
       return() {
         // 先唤醒挂起中的 next()：SSE 断连时迭代器被 return 而不能留下永不落定的等待

@@ -13,7 +13,9 @@ import { apiGet } from '@/lib/api/client';
 import { useMeetingRoom } from './use-meeting-room';
 import { MODE_LABEL_KEY, STATUS_KEY } from './meeting-keys';
 import { MeetingConclusionPanel } from './meeting-conclusion-panel';
+import { MeetingComposer } from './room/meeting-composer';
 import { MeetingMemoryPanel } from './memory/meeting-memory-panel';
+import { MeetingRecallStatus, MeetingStoryRefs } from './memory/meeting-story-refs';
 import { RunGraphLauncher } from '@/features/run-graph';
 
 /** 在舞台观看（Electron 舞台窗；裸浏览器新标签） */
@@ -34,9 +36,10 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
 }) {
   const { t } = useI18n();
   const toast = useToast();
-  const { state, sendTurn, setMode, abort, finish } = useMeetingRoom(meetingId);
+  const { state, sendTurn, setMode, abort, stopTurn, finish } = useMeetingRoom(meetingId);
   const [draft, setDraft] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [stopping, setStopping] = React.useState(false);
   const [assistants, setAssistants] = React.useState<Assistant[]>([]);
   const transcriptRef = React.useRef<HTMLDivElement>(null);
 
@@ -46,7 +49,7 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
     });
   }, []);
 
-  const { meeting, members, messages, speaking, loading, snapshotReady } = state;
+  const { meeting, members, messages, speaking, recall, loading, snapshotReady } = state;
   const active = meeting?.status === 'active';
   const memberName = (id: string | null, fallback: string) =>
     members.find((m) => m.id === id)?.name ?? fallback;
@@ -81,6 +84,18 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
       toast.error(error instanceof Error ? error.message : t('errors.UNKNOWN_ERROR'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const stopCurrentTurn = async () => {
+    if (stopping || busy) return;
+    setStopping(true);
+    try {
+      await stopTurn();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('errors.UNKNOWN_ERROR'));
+    } finally {
+      setStopping(false);
     }
   };
 
@@ -224,6 +239,7 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
                 } ${message.truncated ? 'border-l-2 border-amber-400' : ''}`}
               >
                 {message.content}
+                {message.speakerKind === 'assistant' && <MeetingStoryRefs refs={message.storyRefs} />}
               </div>
             </div>
           ))}
@@ -235,7 +251,16 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
               </div>
               <div className="inline-block max-w-[80%] whitespace-pre-wrap rounded-lg border border-teal-400/40 px-3 py-1.5 text-sm">
                 {speaking.text || '…'}
+                {recall?.speakerId === speaking.speakerId && <MeetingRecallStatus phase={recall.phase} />}
               </div>
+            </div>
+          )}
+          {!speaking && recall && (
+            <div className="text-left" data-testid="meeting-recall-row">
+              <div className="mb-0.5 text-[10px] text-muted-foreground">
+                {memberName(recall.speakerId, '')}
+              </div>
+              <MeetingRecallStatus phase={recall.phase} />
             </div>
           )}
         </div>
@@ -254,32 +279,17 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
 
       {/* 输入区：manual @ 点名；all/auto 一键触发整轮 */}
       {active && (
-        <div className="flex items-center gap-2 rounded-lg border bg-ui-card p-2">
-        <input
-          className="min-w-0 flex-1 rounded border bg-ui-control px-3 py-2 text-sm"
-          aria-label="meeting-input"
-          data-testid="meeting-input"
-          value={draft}
-          disabled={!active || busy}
-          placeholder={t('meeting.room.inputPlaceholder')}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void submit(meeting.mode);
-            }
-          }}
+        <MeetingComposer
+          mode={meeting.mode}
+          members={members}
+          draft={draft}
+          onDraftChange={setDraft}
+          busy={busy}
+          stopping={stopping}
+          canStop={Boolean(state.turn?.active || speaking || recall)}
+          onStop={() => void stopCurrentTurn()}
+          onSubmit={() => void submit(meeting.mode)}
         />
-        <button
-          type="button"
-          onClick={() => void submit(meeting.mode)}
-          disabled={!active || busy}
-          data-testid="meeting-send"
-          className="rounded bg-teal-600 px-3 py-2 text-xs text-white disabled:opacity-50"
-        >
-          {meeting.mode === 'all' ? t('meeting.room.everyoneOnce') : meeting.mode === 'auto' ? t('meeting.room.chain') : t('meeting.room.send')}
-        </button>
-        </div>
       )}
     </div>
   );

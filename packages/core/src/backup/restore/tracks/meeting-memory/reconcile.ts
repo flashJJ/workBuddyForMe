@@ -15,17 +15,20 @@ export function restoreSetting(
   if (!reconcile) {
     return db.prepare(
       `INSERT OR IGNORE INTO meeting_memory_settings
-         (meeting_id,read_enabled,capture_enabled,updated_at) VALUES (?,?,?,?)`,
-    ).run(d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0, d.updatedAt ?? epoch)
+         (meeting_id,read_enabled,capture_enabled,story_recall_enabled,updated_at) VALUES (?,?,?,?,?)`,
+    ).run(d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0,
+      d.storyRecallEnabled ? 1 : 0, d.updatedAt ?? epoch)
       .changes > 0;
   }
   return db.prepare(
-    `INSERT INTO meeting_memory_settings(meeting_id,read_enabled,capture_enabled,updated_at)
-     VALUES (?,?,?,?) ON CONFLICT(meeting_id) DO UPDATE SET
+    `INSERT INTO meeting_memory_settings(meeting_id,read_enabled,capture_enabled,story_recall_enabled,updated_at)
+     VALUES (?,?,?,?,?) ON CONFLICT(meeting_id) DO UPDATE SET
        read_enabled=excluded.read_enabled, capture_enabled=excluded.capture_enabled,
+       story_recall_enabled=excluded.story_recall_enabled,
        updated_at=excluded.updated_at
      WHERE excluded.updated_at >= meeting_memory_settings.updated_at`,
-  ).run(d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0, d.updatedAt ?? epoch)
+  ).run(d.meetingId, d.readEnabled ? 1 : 0, d.captureEnabled ? 1 : 0,
+    d.storyRecallEnabled ? 1 : 0, d.updatedAt ?? epoch)
     .changes > 0;
 }
 

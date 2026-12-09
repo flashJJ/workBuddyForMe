@@ -6,7 +6,8 @@ import { eventsTrackManifestSchema } from './backup-schema/events';
  * 归档根目录包含 manifest.json（下述 schema） + 四轨道 JSON 文件 + 可选附件二进制。
  *
  * 版本演进：backup_schema_version 单调递增；恢复端按版本探测走迁移适配器链。
- * 当前版本：13（v7.0 新增故事回顾/来源；v12 及更早缺文件按空数组恢复）。
+ * 当前版本：14（v7.1 会议设置增加故事回忆开关、消息增加来源引用；v13 及更早缺省关闭/空引用）。
+ * v13（v7.0 新增故事回顾/来源；v12 及更早缺文件按空数组恢复）。
  * v12（v6.21 新增故事事件/线索/迁移标记；v11 及更早缺文件按空数组恢复）。
  * v11（v6.20 新增会议记忆设置/批次/候选及候选接收者/来源/正式授权；
  * v10 及更早缺这些文件按空数组恢复，历史会议无设置行时保持 fail-closed）。
@@ -29,7 +30,7 @@ import { eventsTrackManifestSchema } from './backup-schema/events';
  * v1–v4 旧归档仍可恢复，缺文件/缺键按 0 处理。
  */
 
-export const CURRENT_BACKUP_SCHEMA_VERSION = 13 as const;
+export const CURRENT_BACKUP_SCHEMA_VERSION = 14 as const;
 
 export const backupTrackSchema = z.enum([
   'conversations',

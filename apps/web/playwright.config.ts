@@ -17,14 +17,17 @@ const dataRoot = mkdtempSync(join(tmpdir(), 'wbfm-e2e-'));
 const repoRoot = findRepoRoot();
 const scenarioDir = mkdtempSync(join(tmpdir(), 'wbfm-e2e-scenario-'));
 const scenarioPath = join(scenarioDir, 'scenario.json');
-writeFileSync(
-  scenarioPath,
-  readFileSync(join(repoRoot, 'tests', 'scenarios', 'v4.11-tool-harness.json'), 'utf-8').replaceAll(
-    '{{FIXTURE}}',
-    FIXTURE_URL,
-  ),
-  'utf-8',
-);
+const toolScenarios = JSON.parse(
+  readFileSync(join(repoRoot, 'tests', 'scenarios', 'v4.11-tool-harness.json'), 'utf-8')
+    .replaceAll('{{FIXTURE}}', FIXTURE_URL),
+) as { scenarios: Record<string, unknown> };
+const meetingStoryScenarios = JSON.parse(
+  readFileSync(join(repoRoot, 'tests', 'scenarios', 'v7.1-meeting-story.json'), 'utf-8'),
+) as { scenarios: Record<string, unknown> };
+writeFileSync(scenarioPath, JSON.stringify({
+  ...toolScenarios,
+  scenarios: { ...toolScenarios.scenarios, ...meetingStoryScenarios.scenarios },
+}), 'utf-8');
 /** CI 用 next start（上游 pnpm build:web 已产出 .next），本地用 next dev 热启 */
 const isCI = process.env.GITHUB_ACTIONS === 'true';
 const serverCmd = isCI

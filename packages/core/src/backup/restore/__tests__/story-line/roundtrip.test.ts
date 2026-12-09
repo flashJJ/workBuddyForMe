@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, createStoryEventRepo, createStoryReviewRepo, createStoryThreadRepo, type DatabaseInstance } from '@wbfm/database';
+import { CURRENT_BACKUP_SCHEMA_VERSION } from '@wbfm/shared/backup';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher } from '../../../../secrets/cipher';
 import { ensureSeedData } from '../../../../services/base/seed';
@@ -63,7 +64,7 @@ describe('v13 故事线完整备份 roundtrip', () => {
 
     const { archive, manifest } = await exportBackup({ db: src, cipher: createWebCipher() },
       { tracks: ['events'] });
-    expect(manifest.backupSchemaVersion).toBe(13);
+    expect(manifest.backupSchemaVersion).toBe(14);
     expect(manifest.tracks.events).toMatchObject({
       storyEventCount: 1, storyThreadCount: 1, storyMigrationCount: 1,
       storyReviewCount: 4, storyReviewSourceCount: 4,
@@ -154,7 +155,7 @@ describe('v13 故事线完整备份 roundtrip', () => {
     expect(createStoryReviewRepo(dst).get('r-trimmed')?.sources).toHaveLength(1);
   });
 
-  it('v12 缺回顾文件按空恢复且不删除本地新增；schema 14 拒绝', async () => {
+  it(`v12 缺回顾文件按空恢复且不删除本地新增；schema ${CURRENT_BACKUP_SCHEMA_VERSION + 1} 拒绝`, async () => {
     dst = createDatabase(dstPath);
     ensureSeedData(dst);
     createStoryEventRepo(dst).insert({ id: 'local', sourceType: 'performance',
@@ -188,7 +189,10 @@ describe('v13 故事线完整备份 roundtrip', () => {
       title: '本地回顾', content: '不得删除',
     });
 
-    const future = await packManifestArchive({ ...manifest, backupSchemaVersion: 14 });
+    const future = await packManifestArchive({
+      ...manifest,
+      backupSchemaVersion: CURRENT_BACKUP_SCHEMA_VERSION + 1,
+    });
     await expect(restoreBackup({ db: dst, cipher: createWebCipher() }, future)).rejects.toThrow(/高于当前/);
     expect((await precheckBackup(future)).compatible).toBe(false);
   });

@@ -17,6 +17,7 @@ import {
   createStageSceneRepository,
 } from '@wbfm/database';
 import type { MeetingMessageRecord, MeetingRecord, StageSceneRecord } from '@wbfm/shared/types';
+import { normalizeMeetingStoryRefs } from '@wbfm/shared/schemas';
 
 const isoSchema = z.string().datetime();
 
@@ -51,6 +52,8 @@ const messageRecordSchema = z.object({
   content: z.string(),
   emotionTag: z.string().nullable(),
   truncated: z.boolean().optional(),
+  // 类型/条数非法只清空引用，不能让整条合法会议转录因附属元数据被跳过。
+  storyRefs: z.unknown().optional(),
   createdAt: isoSchema,
 });
 
@@ -172,6 +175,7 @@ export function restoreV19TrackData(
       content: d.content,
       emotionTag: d.emotionTag,
       truncated: d.truncated ?? false,
+      storyRefs: normalizeMeetingStoryRefs(d.storyRefs),
       createdAt: d.createdAt,
     };
     try {

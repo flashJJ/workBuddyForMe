@@ -6,6 +6,12 @@ export {
   type LegacyStoryMigrationSummary,
 } from './legacy-story-migration';
 export { createMeetingStoryProjection } from './meeting/projection';
+export {
+  recallMeetingStory,
+  MEETING_RECALL_LIMITS,
+  type MeetingRecallOptions,
+  type MeetingRecallResult,
+} from './meeting/recall';
 export { recordConfirmedMeetingSource } from './meeting/ingest';
 export { createStoryLineQuery, type StoryViewer } from './story-line-query';
 export { recordPerformanceStory, type PerformanceStoryInput } from './performance-story-ingest';

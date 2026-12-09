@@ -104,6 +104,9 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
   const [controlsVisible, setControlsVisible] = React.useState(true);
   const [autoDegraded, setAutoDegraded] = React.useState(false);
   const fadeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPokeRef = React.useRef(0);
+  const controlsVisibleRef = React.useRef(true);
+  controlsVisibleRef.current = controlsVisible;
 
   const focusRef = React.useRef(focus);
   focusRef.current = focus;
@@ -111,12 +114,21 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
   payloadRef.current = payload;
 
   const pokeControls = React.useCallback(() => {
+    const now = Date.now();
+    if (controlsVisibleRef.current && now - lastPokeRef.current < 1000) return;
+    lastPokeRef.current = now;
+    controlsVisibleRef.current = true;
     setControlsVisible(true);
     if (fadeTimer.current) clearTimeout(fadeTimer.current);
-    fadeTimer.current = setTimeout(() => setControlsVisible(false), CONTROLS_FADE_MS);
+    fadeTimer.current = setTimeout(() => {
+      controlsVisibleRef.current = false;
+      setControlsVisible(false);
+    }, CONTROLS_FADE_MS);
   }, []);
 
   React.useEffect(() => {
+    // StrictMode cleanup 会清掉首个 timer；重新 setup 必须允许重建，不能被 1s 节流跳过。
+    lastPokeRef.current = 0;
     pokeControls();
     return () => {
       if (fadeTimer.current) clearTimeout(fadeTimer.current);
@@ -206,6 +218,12 @@ export function useStageController(mode: StageMode = 'mock'): StageController & 
   }, []);
 
   const toggleUi = React.useCallback(() => {
+    // 自动淡出不等于 H 手动隐藏：此时按 H 应直接显示，而不是先进入隐藏态。
+    if (!controlsVisibleRef.current) {
+      setUiHidden(false);
+      pokeControls();
+      return;
+    }
     setUiHidden((v) => !v);
     pokeControls();
   }, [pokeControls]);

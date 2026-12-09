@@ -78,8 +78,16 @@ export function toolStateProbe(messages: ChatMessage[]): string {
   });
 }
 
+export function toolContentProbe(messages: ChatMessage[]): string {
+  return messages.filter((message) => message.role === 'tool')
+    .map((message) => (typeof message.content === 'string' ? message.content : ''))
+    .join('\n');
+}
+
 function renderContent(content: string, messages: ChatMessage[]): string {
-  return content.replaceAll('{{toolState}}', toolStateProbe(messages));
+  return content
+    .replaceAll('{{toolState}}', toolStateProbe(messages))
+    .replaceAll('{{toolContent}}', () => toolContentProbe(messages));
 }
 
 function matchScenario(

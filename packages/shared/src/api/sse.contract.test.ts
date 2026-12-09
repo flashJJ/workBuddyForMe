@@ -52,6 +52,7 @@ const PAYLOAD_KEY_TABLE = {
   context_scene_snapshot: 1,
   meeting_turn: 1,
   meeting_delta: 1,
+  meeting_story_recall: 1,
   meeting_message: 1,
   meeting_status: 1,
   meeting_turn_state: 1,
@@ -76,8 +77,8 @@ describe('SSE 契约一致性', () => {
   });
 
   it('SseEvent<> 覆盖全部线上事件名（数量对账）', () => {
-    // 与 PAYLOAD_KEY_TABLE/常量同源；显式数量锁住 31 个事件，新增必须显式更新
-    expect(Object.keys(PAYLOAD_KEY_TABLE)).toHaveLength(31);
-    expect(Object.values(SSE_EVENT)).toHaveLength(31);
+    // 与 PAYLOAD_KEY_TABLE/常量同源；显式数量锁住 32 个事件，新增必须显式更新
+    expect(Object.keys(PAYLOAD_KEY_TABLE)).toHaveLength(32);
+    expect(Object.values(SSE_EVENT)).toHaveLength(32);
   });
 });

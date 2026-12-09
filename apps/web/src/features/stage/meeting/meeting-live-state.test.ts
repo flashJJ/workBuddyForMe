@@ -95,9 +95,15 @@ describe('meeting live state', () => {
   it('delta 不追加最终消息，message 清除当前流式文本', () => {
     let state = initialMeetingLiveState();
     state = reduceMeetingLiveState(state, { type: 'delta', speakerId: 'a', text: '一半' });
+    state = reduceMeetingLiveState(state, { type: 'recall', speakerId: 'a', phase: 'searching' });
     expect(state.draftDelta?.text).toBe('一半');
+    expect(state.recall).toEqual({ speakerId: 'a', phase: 'searching' });
     state = reduceMeetingLiveState(state, { type: 'message', message: message(1) });
     expect(state.draftDelta).toBeNull();
+    expect(state.recall).toBeNull();
     expect(state.messages).toHaveLength(1);
+    state = reduceMeetingLiveState(state, { type: 'recall', speakerId: 'a', phase: 'empty' });
+    state = reduceMeetingLiveState(state, { type: 'turn_state', state: 'stopped' });
+    expect(state.recall).toBeNull();
   });
 });

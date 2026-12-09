@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStageController } from './use-stage-controller';
@@ -40,6 +41,45 @@ afterEach(() => {
   vi.useRealTimers();
   voiceMocks.stop.mockClear();
   voiceMocks.speak.mockClear();
+});
+
+describe('舞台控制层唤醒', () => {
+  it('淡出后 poke 立即恢复；可见时高频 poke 不重复续期，到期后再次唤醒', () => {
+    const { result } = setup();
+    act(() => vi.advanceTimersByTime(2600));
+    expect(result.current.controlsVisible).toBe(false);
+    act(() => result.current.poke());
+    expect(result.current.controlsVisible).toBe(true);
+
+    act(() => vi.advanceTimersByTime(500));
+    act(() => result.current.poke());
+    act(() => vi.advanceTimersByTime(2100));
+    expect(result.current.controlsVisible).toBe(false);
+
+    act(() => result.current.poke());
+    expect(result.current.controlsVisible).toBe(true);
+  });
+
+  it('StrictMode 首次 effect 清理并重建后，自动淡出仍会发生', () => {
+    const { result } = renderHook(() => useStageController('script'), {
+      wrapper: StrictMode,
+    });
+    act(() => vi.advanceTimersByTime(2600));
+    expect(result.current.controlsVisible).toBe(false);
+  });
+
+  it('自动淡出后 H 一次直接显示；可见时 H 才切换为手动隐藏', () => {
+    const { result } = setup();
+    act(() => vi.advanceTimersByTime(2600));
+    expect(result.current.controlsVisible).toBe(false);
+
+    act(() => result.current.toggleUi());
+    expect(result.current.controlsVisible).toBe(true);
+    expect(result.current.uiHidden).toBe(false);
+
+    act(() => result.current.toggleUi());
+    expect(result.current.uiHidden).toBe(true);
+  });
 });
 
 describe('舞台发言者与焦点分离（B-125）', () => {

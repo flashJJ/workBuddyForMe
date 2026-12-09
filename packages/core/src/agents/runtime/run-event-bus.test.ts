@@ -67,6 +67,28 @@ describe('v1.9 M2 RunEventBus 观察总线', () => {
     bus.close();
   });
 
+  it('有界缓冲裁剪后，新 live 订阅者与第二观察者仍能收到后续实时帧', async () => {
+    const bus = createRunEventBus<number>({ maxBuffer: 3 });
+    for (let i = 0; i < 5; i += 1) bus.publish(i);
+
+    const late = bus.subscribeLive();
+    const second = bus.subscribeLive();
+    const lateNext = late.next();
+    const secondNext = second.next();
+    bus.publish(5);
+    expect((await lateNext).value).toBe(5);
+    expect((await secondNext).value).toBe(5);
+
+    const replay = bus.subscribeFrom(1);
+    expect((await replay.next()).value).toBe(3);
+    expect((await replay.next()).value).toBe(4);
+    expect((await replay.next()).value).toBe(5);
+    await late.return!();
+    await second.return!();
+    await replay.return!();
+    bus.close();
+  });
+
   it('tapRunEvents：owner 消费帧被广播；终态关闭总线且返回值透传', async () => {
     async function* gen(): AsyncGenerator<string, number> {
       yield 'x';

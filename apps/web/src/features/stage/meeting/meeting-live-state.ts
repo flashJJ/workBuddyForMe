@@ -1,4 +1,4 @@
-import type { MeetingMessageRecord } from '@wbfm/shared/types';
+import type { MeetingMessageRecord, MeetingRecallPhase } from '@wbfm/shared/types';
 import type { MeetingMode, MeetingStatus, StageSlot } from '@wbfm/shared/schemas';
 import {
   mergeMeetingMessages,
@@ -15,6 +15,7 @@ export interface MeetingLiveState {
   stopping: boolean;
   messages: MeetingMessageRecord[];
   draftDelta: { speakerId: string; text: string } | null;
+  recall: { speakerId: string; phase: MeetingRecallPhase } | null;
   acceptFinalMessages: boolean;
   lastTurnEventAt: number;
   /** 最近一次服务端 turn 编号；只在轮次变化时更新 */
@@ -38,6 +39,7 @@ export function initialMeetingLiveState(): MeetingLiveState {
     stopping: false,
     messages: [],
     draftDelta: null,
+    recall: null,
     acceptFinalMessages: true,
     lastTurnEventAt: 0,
     idleRevision: 0,
@@ -63,6 +65,7 @@ export type MeetingLiveAction =
   | { type: 'detail'; status: MeetingLiveState['status']; mode: MeetingMode | null; autoRounds: number; messages: MeetingMessageRecord[]; turnActive?: boolean; turnRevision?: number; turnState?: 'running' | 'idle' | 'stopped' | null }
   | { type: 'message'; message: MeetingMessageRecord }
   | { type: 'delta'; speakerId: string; text: string }
+  | { type: 'recall'; speakerId: string; phase: MeetingRecallPhase }
   | { type: 'turn'; at?: number }
   | { type: 'turn_state'; state: 'running' | 'idle' | 'stopped'; revision?: number }
   | { type: 'status'; status: MeetingStatus; mode: MeetingMode; autoRounds: number }
@@ -104,6 +107,7 @@ export function reduceMeetingLiveState(
         turnState: turn.state,
         stopping: false,
         draftDelta: null,
+        recall: turn.active ? state.recall : null,
         snapshotReady: true,
         needsCalibration: false,
         loadError: false,
@@ -114,15 +118,19 @@ export function reduceMeetingLiveState(
         ...state,
         messages: appendMeetingMessage(state.messages, action.message),
         draftDelta: null,
+        recall: null,
       };
     case 'delta':
       return { ...state, draftDelta: { speakerId: action.speakerId, text: action.text } };
+    case 'recall':
+      return { ...state, recall: { speakerId: action.speakerId, phase: action.phase } };
     case 'turn':
       return {
         ...state,
         turnBusy: true,
         turnState: 'running',
         draftDelta: null,
+        recall: null,
         acceptFinalMessages: true,
         lastTurnEventAt: action.at ?? Date.now(),
       };
@@ -140,6 +148,7 @@ export function reduceMeetingLiveState(
         stopping: false,
         idleRevision: action.revision ?? state.idleRevision,
         draftDelta: action.state === 'running' ? state.draftDelta : null,
+        recall: action.state === 'running' ? state.recall : null,
         acceptFinalMessages: action.state !== 'stopped',
       };
     }
@@ -152,6 +161,7 @@ export function reduceMeetingLiveState(
         turnBusy: action.status === 'active' ? state.turnBusy : false,
         stopping: false,
         draftDelta: action.status === 'active' ? state.draftDelta : null,
+        recall: action.status === 'active' ? state.recall : null,
       };
     case 'stopping':
       return { ...state, stopping: action.value };

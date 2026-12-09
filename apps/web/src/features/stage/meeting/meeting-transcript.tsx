@@ -3,18 +3,20 @@
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { StageCastMember } from '@wbfm/shared/schemas';
-import type { MeetingMessageRecord } from '@wbfm/shared/types';
+import type { MeetingMessageRecord, MeetingRecallPhase } from '@wbfm/shared/types';
 import type { QueuedMeetingTurn } from './meeting-outbox';
+import { MeetingRecallStatus, MeetingStoryRefs } from '@/features/meetings/memory';
 
 interface Props {
   messages: MeetingMessageRecord[];
   delta: { speakerId: string; text: string } | null;
+  recall: { speakerId: string; phase: MeetingRecallPhase } | null;
   queued: QueuedMeetingTurn[];
   cast: StageCastMember[];
   onRemove: (key: string) => void;
 }
 
-export function MeetingTranscript({ messages, delta, queued, cast, onRemove }: Props) {
+export function MeetingTranscript({ messages, delta, recall, queued, cast, onRemove }: Props) {
   const { t } = useI18n();
   const memberName = (id: string | null) =>
     id ? cast.find((member) => member.refId === id)?.displayName ?? id : t('meeting.room.you');
@@ -24,12 +26,20 @@ export function MeetingTranscript({ messages, delta, queued, cast, onRemove }: P
         <div key={message.id} data-meeting-seq={message.seq}>
           <span className="mr-1 text-white/45">{memberName(message.speakerId)}:</span>
           {message.content}
+          <MeetingStoryRefs refs={message.storyRefs} compact />
         </div>
       ))}
       {delta && (
         <div data-testid="meeting-delta">
           <span className="mr-1 text-white/45">{memberName(delta.speakerId)}:</span>
           {delta.text}
+          {recall?.speakerId === delta.speakerId && <MeetingRecallStatus phase={recall.phase} />}
+        </div>
+      )}
+      {!delta && recall && (
+        <div data-testid="meeting-stage-recall">
+          <span className="mr-1 text-white/45">{memberName(recall.speakerId)}:</span>
+          <MeetingRecallStatus phase={recall.phase} />
         </div>
       )}
       {queued.map((item) => (

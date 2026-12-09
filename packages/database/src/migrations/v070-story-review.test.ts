@@ -15,7 +15,8 @@ describe('v070 故事回顾迁移', () => {
       Array<{ name: string }>).map((row) => row.name));
     expect(tables.has('story_reviews')).toBe(true);
     expect(tables.has('story_review_sources')).toBe(true);
-    expect(applyMigrations(db).applied).toEqual([]);
+    expect(applyMigrations(db, 70).applied).toEqual([]);
+    expect(applyMigrations(db, 71).applied).toEqual([71]);
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
     db.close();
   });

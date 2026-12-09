@@ -119,6 +119,8 @@ export function adaptMeetingFrame(
     }
     case 'meeting_delta':
       return speechFor(state, frame.data.speakerId, frame.data.content);
+    case 'meeting_story_recall':
+      return [];
     case 'meeting_message': {
       const { message } = frame.data;
       if (message.speakerKind !== 'assistant' || !message.speakerId) return [];

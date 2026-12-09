@@ -23,6 +23,7 @@ import {
 const MEETING_EVENT_NAMES = new Set<RawSseEvent['event']>([
   'meeting_turn',
   'meeting_delta',
+  'meeting_story_recall',
   'meeting_message',
   'meeting_status',
   'meeting_turn_state',
@@ -151,6 +152,11 @@ export function useMeetingStage(
             }
             if (frame.event === 'meeting_delta' && !ignoreDeltaRef.current) {
               dispatch({ type: 'delta', speakerId: frame.data.speakerId, text: frame.data.content });
+            }
+            if (frame.event === 'meeting_story_recall') {
+              dispatch({
+                type: 'recall', speakerId: frame.data.speakerId, phase: frame.data.phase,
+              });
             }
             if (frame.event === 'meeting_message') {
               dispatch({ type: 'message', message: frame.data.message });

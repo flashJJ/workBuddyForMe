@@ -4,6 +4,8 @@ import type { MemoryEvidence, MemoryKind } from '../memory';
 export interface MeetingMemorySettings {
   readEnabled: boolean;
   captureEnabled: boolean;
+  /** v7.1：会议内按需调用 story_recall；与自动记忆投影 readEnabled 独立。 */
+  storyRecallEnabled: boolean;
   updatedAt?: string;
 }
 

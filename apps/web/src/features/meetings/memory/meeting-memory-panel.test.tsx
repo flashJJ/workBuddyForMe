@@ -70,10 +70,13 @@ describe('MeetingMemoryPanel', () => {
       <QueryClientProvider client={query}>
         <MeetingMemoryPanel
           meetingId="m1" members={[{ id: 'a', name: '阿策' }, { id: 'b', name: '阿审' }]}
-          assistants={assistants.map((assistant) => ({
-            ...assistant,
-            memoryEnabled: memoryEnabled[assistant.id] ?? assistant.memoryEnabled,
-          }))} active={false}
+          assistants={[
+            ...assistants.map((assistant) => ({
+              ...assistant,
+              memoryEnabled: memoryEnabled[assistant.id] ?? assistant.memoryEnabled,
+            })),
+            { id: 'outsider', name: '局外助手', memoryEnabled: false },
+          ] as Assistant[]} active={false}
         />
       </QueryClientProvider>,
     );
@@ -120,6 +123,12 @@ describe('MeetingMemoryPanel', () => {
       expect.stringContaining('/c1'),
       expect.objectContaining({ recipientIds: ['a'], editVersion: 1 }),
     ));
+  });
+
+  it('关闭记忆提示只统计本场成员，不混入其他助手', async () => {
+    renderPanel({ a: false });
+    expect(await screen.findByTestId('meeting-memory-disabled-members')).toHaveTextContent('阿策');
+    expect(screen.getByTestId('meeting-memory-disabled-members').textContent).not.toContain('局外助手');
   });
 
   it('已确认候选显示记忆入口且不能重复勾选', async () => {

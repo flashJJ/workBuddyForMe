@@ -81,9 +81,11 @@ export function MeetingMemoryPanel({
 
       <MeetingMemorySettingsFields
         value={memory.settings}
-        assistants={assistants}
-        readOnly={!active}
-        captureLocked={memory.view.batch !== null}
+        assistants={members
+          .map((member) => assistants.find((assistant) => assistant.id === member.id))
+          .filter((assistant): assistant is Assistant => Boolean(assistant))}
+        readOnly={!active || busy}
+        captureLocked={memory.view.batch !== null || busy}
         onChange={(next) => void run(() => memory.updateSettings(next))}
       />
 

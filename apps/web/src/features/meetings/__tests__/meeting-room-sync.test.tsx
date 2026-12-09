@@ -114,6 +114,52 @@ describe('会场页详情校准与幂等提交', () => {
     vi.restoreAllMocks();
   });
 
+  it('轮询确认同 revision 已结束时清理 delta/回忆残影，旧 running 快照则保留', async () => {
+    vi.useFakeTimers();
+    let emit!: (chunk: Uint8Array) => void;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        emit = (chunk) => controller.enqueue(chunk);
+      },
+    });
+    const running = detail({
+      turnActive: true,
+      turn: { ...detail().turn!, state: 'running', revision: 5 },
+    });
+    const idle = detail({
+      turnActive: false,
+      turn: { ...detail().turn!, state: 'idle', revision: 5 },
+    });
+    api.get.mockResolvedValueOnce(running).mockResolvedValue(idle);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(stream, { status: 200 }));
+    const { result } = renderHook(() => useMeetingRoom('m1'));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    await act(async () => {
+      emit(sseEvent('meeting_delta', { speakerId: 'a', content: '未完成文本' }));
+      emit(sseEvent('meeting_story_recall', { speakerId: 'a', phase: 'searching' }));
+    });
+    expect(result.current.state.speaking?.text).toBe('未完成文本');
+    expect(result.current.state.recall?.phase).toBe('searching');
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(result.current.state.turn).toMatchObject({ revision: 5, active: false });
+    expect(result.current.state.speaking).toBeNull();
+    expect(result.current.state.recall).toBeNull();
+  });
+
+  it('停止本轮复用 stop-turn，不调用结束或打断会议接口', async () => {
+    api.get.mockResolvedValue(detail({ turnActive: true }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
+    api.post.mockResolvedValue({ stopped: true });
+    const { result } = renderHook(() => useMeetingRoom('m1'));
+    await waitFor(() => expect(result.current.state.loading).toBe(false));
+
+    await act(async () => { await result.current.stopTurn(); });
+    expect(api.post).toHaveBeenCalledWith('/api/meetings/m1/stop-turn');
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
   it('发送失败后重试沿用同一 requestId，成功后的下一次发送才换新键', async () => {
     api.get.mockResolvedValue(detail());
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));

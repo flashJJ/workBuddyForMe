@@ -6,7 +6,7 @@ import { apiGet, apiPost, apiSend, withManagedHeaders } from '@/lib/api/client';
 import { SseReader } from '@/lib/api/sse-reader';
 import { useToast } from '@/components/common/toast';
 import type { MeetingMode, MeetingStatus } from '@wbfm/shared/schemas';
-import type { MeetingDetailView, MeetingMessageRecord } from '@wbfm/shared/types';
+import type { MeetingDetailView, MeetingMessageRecord, MeetingRecallPhase } from '@wbfm/shared/types';
 import {
   createMeetingRequestId,
   mergeMeetingMessages,
@@ -23,6 +23,7 @@ import { runGraphLiveBus } from '@/features/run-graph';
 const NAMES = new Set([
   'meeting_turn',
   'meeting_delta',
+  'meeting_story_recall',
   'meeting_message',
   'meeting_status',
   'meeting_turn_state',
@@ -34,6 +35,7 @@ export interface MeetingRoomState {
   members: MeetingDetailView['members'];
   messages: MeetingMessageRecord[];
   speaking: { speakerId: string; text: string } | null;
+  recall: { speakerId: string; phase: MeetingRecallPhase } | null;
   loading: boolean;
   snapshotReady: boolean;
   turn: MeetingTurnSnapshot | null;
@@ -46,6 +48,7 @@ export function useMeetingRoom(meetingId: string | null) {
     members: [],
     messages: [],
     speaking: null,
+    recall: null,
     loading: true,
     snapshotReady: false,
     turn: null,
@@ -61,7 +64,10 @@ export function useMeetingRoom(meetingId: string | null) {
     let stopped = false;
     const signal = new AbortController();
     pendingRequestRef.current = null;
-    setState({ meeting: null, members: [], messages: [], speaking: null, loading: true, snapshotReady: false, turn: null });
+    setState({
+      meeting: null, members: [], messages: [], speaking: null, recall: null,
+      loading: true, snapshotReady: false, turn: null,
+    });
     const publishGraph = (type: string, payload: unknown) =>
       runGraphLiveBus.publish({
         rootKind: 'meeting',
@@ -78,19 +84,22 @@ export function useMeetingRoom(meetingId: string | null) {
         const currentTerminal = current.meeting?.status === 'finished' || current.meeting?.status === 'aborted';
         const nextTerminal = detail.meeting.status === 'finished' || detail.meeting.status === 'aborted';
         if (currentTerminal && !nextTerminal) return current;
+        const turn = mergeMeetingTurnSnapshot(current.turn, {
+          turnActive: detail.turnActive,
+          turnRevision: detail.turn?.revision,
+          turnState: detail.turn?.state ?? null,
+        });
+        // 旧 revision 可能仍合并为 running；只有最新快照确认结束才清理临时气泡。
         return {
           ...current,
           meeting: detail.meeting,
           members: initial ? detail.members : current.members,
           messages: mergeMeetingMessages(current.messages, detail.messages),
-          speaking: initial ? null : current.speaking,
+          speaking: turn.active ? (initial ? null : current.speaking) : null,
+          recall: turn.active ? current.recall : null,
           loading: false,
           snapshotReady: true,
-          turn: mergeMeetingTurnSnapshot(current.turn, {
-            turnActive: detail.turnActive,
-            turnRevision: detail.turn?.revision,
-            turnState: detail.turn?.state ?? null,
-          }),
+          turn,
         };
       });
     };
@@ -131,7 +140,12 @@ export function useMeetingRoom(meetingId: string | null) {
               const data = (raw as unknown as { data: { message: MeetingMessageRecord } }).data;
               publishGraph('meeting_message', data);
               upsertMessage(data.message);
-              setState((s) => ({ ...s, speaking: null }));
+              setState((s) => ({ ...s, speaking: null, recall: null }));
+            } else if (raw.event === 'meeting_story_recall') {
+              const data = (raw as unknown as {
+                data: { speakerId: string; phase: MeetingRecallPhase };
+              }).data;
+              setState((s) => ({ ...s, recall: { speakerId: data.speakerId, phase: data.phase } }));
             } else if (raw.event === 'meeting_delta') {
               const data = (raw as unknown as { data: { speakerId: string; content: string } }).data;
               setState((s) => ({ ...s, speaking: { speakerId: data.speakerId, text: data.content } }));
@@ -141,7 +155,11 @@ export function useMeetingRoom(meetingId: string | null) {
               }).data;
               publishGraph('meeting_turn_start', data);
               const first = data.speakerIds[0];
-              if (first) setState((s) => ({ ...s, speaking: { speakerId: first, text: '' } }));
+              setState((s) => ({
+                ...s,
+                recall: null,
+                speaking: first ? { speakerId: first, text: '' } : s.speaking,
+              }));
             } else if (raw.event === 'meeting_status') {
               const data = (raw as unknown as {
                 data: { status: MeetingStatus; mode: MeetingMode; autoRounds: number };
@@ -159,8 +177,9 @@ export function useMeetingRoom(meetingId: string | null) {
                     mode: data.mode,
                     autoRounds: data.autoRounds,
                   },
-                  // 终态（结束/打断）清空可能悬挂的「发言中」气泡
+                  // 终态（结束/打断）清空可能悬挂的「发言中」与回忆状态
                   speaking: data.status === 'active' ? s.speaking : null,
+                  recall: data.status === 'active' ? s.recall : null,
                 };
               });
             } else if (raw.event === 'meeting_turn_state') {
@@ -170,6 +189,7 @@ export function useMeetingRoom(meetingId: string | null) {
                 return {
                   ...s,
                   speaking: data.state === 'running' ? s.speaking : null,
+                  recall: data.state === 'running' ? s.recall : null,
                   turn: {
                     active: data.state === 'running',
                     revision: data.revision ?? (s.turn?.revision ?? 0) + 1,
@@ -243,10 +263,15 @@ export function useMeetingRoom(meetingId: string | null) {
     await apiPost(API.meetingAbort(meetingId));
   }, [meetingId]);
 
+  const stopTurn = React.useCallback(async () => {
+    if (!meetingId) return;
+    await apiPost(API.meetingStopTurn(meetingId));
+  }, [meetingId]);
+
   const finish = React.useCallback(async () => {
     if (!meetingId) return;
     await apiPost(API.meetingFinish(meetingId));
   }, [meetingId]);
 
-  return { state, sendTurn, setMode, abort, finish };
+  return { state, sendTurn, setMode, abort, stopTurn, finish };
 }
