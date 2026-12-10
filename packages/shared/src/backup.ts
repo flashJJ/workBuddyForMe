@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { eventsTrackManifestSchema } from './backup-schema/events';
+import { backupMeetingPrecheckCountsSchema } from './backup-schema/precheck';
 
 /**
  * WorkBuddyForMe 备份归档格式（.wbfm-backup，实际是 tar.gz）。
@@ -30,7 +31,7 @@ import { eventsTrackManifestSchema } from './backup-schema/events';
  * v1–v4 旧归档仍可恢复，缺文件/缺键按 0 处理。
  */
 
-export const CURRENT_BACKUP_SCHEMA_VERSION = 14 as const;
+export const CURRENT_BACKUP_SCHEMA_VERSION = 15 as const;
 
 export const backupTrackSchema = z.enum([
   'conversations',
@@ -236,7 +237,7 @@ export type BackupVerification = z.infer<typeof backupVerificationSchema>;
 export const backupPrecheckSchema = z.object({
   compatible: z.boolean(),
   sourceVersion: z.string(),
-  tracks: z.object({
+  tracks: backupMeetingPrecheckCountsSchema.extend({
     conversations: z.number().int().min(0),
     knowledgeBases: z.number().int().min(0),
     documents: z.number().int().min(0),
@@ -263,19 +264,6 @@ export const backupPrecheckSchema = z.object({
     memories: z.number().int().min(0),
     meetingConclusions: z.number().int().min(0),
     meetingActionItems: z.number().int().min(0),
-    /** v6.20：会议记忆五类条目（随 events 轨；v10 及更早归档为 0） */
-    meetingMemorySettings: z.number().int().min(0).optional(),
-    meetingMemoryBatches: z.number().int().min(0).optional(),
-    meetingMemoryCandidates: z.number().int().min(0).optional(),
-    meetingMemorySources: z.number().int().min(0).optional(),
-    meetingMemoryGrants: z.number().int().min(0).optional(),
-    /** v6.21：故事事件/线索/迁移标记（随 events 轨；v11 及更早为 0） */
-    storyEvents: z.number().int().min(0).optional(),
-    storyThreads: z.number().int().min(0).optional(),
-    storyMigrations: z.number().int().min(0).optional(),
-    /** v7.0：故事回顾/来源依赖（随 events 轨；v12 及更早为 0） */
-    storyReviews: z.number().int().min(0).optional(),
-    storyReviewSources: z.number().int().min(0).optional(),
     /** v2.21：分支关联条数（随 conversations 轨；v2.20 及更早为 0） */
     branches: z.number().int().min(0),
     /** v2.22：分支事件条数（随 conversations 轨；v2.21 及更早为 0） */

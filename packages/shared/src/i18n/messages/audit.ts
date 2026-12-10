@@ -90,6 +90,8 @@ export const zhAudit = {
     story_review_confirmed: '故事回顾确认',
     story_review_discarded: '故事回顾丢弃',
     story_review_invalidated: '故事回顾失效',
+    meeting_capability_updated: '会议知识授权变更',
+    meeting_tool_denied: '会议工具拒绝',
   },
   actors: {
     user: '用户',
@@ -194,6 +196,8 @@ export const enAudit = {
     story_review_confirmed: 'Story review confirmed',
     story_review_discarded: 'Story review discarded',
     story_review_invalidated: 'Story review invalidated',
+    meeting_capability_updated: 'Meeting knowledge grant updated',
+    meeting_tool_denied: 'Meeting tool denied',
   },
   actors: {
     user: 'User',
