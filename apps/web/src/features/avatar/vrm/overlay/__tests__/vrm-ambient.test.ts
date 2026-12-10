@@ -32,6 +32,18 @@ describe('VrmAmbient', () => {
     expect(gesture).not.toHaveBeenCalled();
   });
 
+  it('每次 blocked 都推进代际，旧排期不能在恢复后补触发', () => {
+    const ambient = new VrmAmbient(vi.fn(), vi.fn(), () => 0.5);
+    ambient.tick(0, idle);
+    const epoch = ambient.epoch;
+    ambient.tick(100, { ...idle, listening: true });
+    expect(ambient.epoch).toBe(epoch + 1);
+    ambient.tick(200, idle);
+    expect(ambient.epoch).toBe(epoch + 1);
+    ambient.tick(50_000, idle);
+    expect(ambient.epoch).toBe(epoch + 1);
+  });
+
   it('剧本/交互/背对/睡眠会取消待触发排期，reset 增加代际', () => {
     const ambient = new VrmAmbient(vi.fn(), vi.fn(), () => 0.99);
     ambient.tick(0, idle);
