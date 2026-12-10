@@ -29,7 +29,7 @@ import type { VrmPoseTrace } from './vrm-pose-trace';
 import { capturePoseBaseWithTrace } from './pose-trace-wiring';
 import { VrmLiveliness } from './overlay/vrm-liveliness';
 import { VrmHandClearance } from './overlay/vrm-hand-clearance';
-import { VrmStageStance } from './overlay/vrm-stage-stance';
+import { VrmStageFidgets } from './overlay/stage-fidget/vrm-stage-fidgets';
 import { VrmSquash } from './overlay/vrm-squash';
 import { VrmSeating } from './overlay/vrm-seating'; import { VrmStageMove } from './overlay/stage';
 import { VrmPreviewPose } from './overlay/preview/vrm-preview-pose';
@@ -45,8 +45,7 @@ import type { MorphDebugSnapshot } from '../animation/morph';
 
 export type { NormalizedBoneRef } from '../pose/bones';
 
-const ROLL_AXIS = new THREE.Vector3(0, 0, 1);
-const OVERLAY_BONES = ['head', 'spine', 'neck'] as const;
+const ROLL_AXIS = new THREE.Vector3(0, 0, 1); const OVERLAY_BONES = ['head', 'spine', 'neck'] as const;
 
 /** 姿态叠加层：squash / 头部叠加（视线/手势/转身）/ 呼吸与身体微摆，全部叠加在动画之上 */
 export class VrmPoseLayer {
@@ -66,8 +65,7 @@ export class VrmPoseLayer {
   private readonly saccade = new GazeSaccadeState();
   private eyeSaccade = { yaw: 0, pitch: 0 }; private headSaccade = { yaw: 0, pitch: 0 };
   private sleeping = false;
-  private stageMode = false; // 展示面：保留自然垂臂，不跑手指 fidget
-  private readonly stageStance = new VrmStageStance();
+  private readonly stageFidgets = new VrmStageFidgets(); private stageMode = false;
   /** 俯仰旋转方向：VRM0 为 -1、VRM1 为 +1（按头部世界 X 轴标定） */
   private readonly pitchSign: number;
   /** 程序化手势（点头/歪头/瞥一眼）：动作池为空或环境调度触发 */
@@ -159,7 +157,7 @@ export class VrmPoseLayer {
   get accent(): string | null { return this.idleOverlay.accentId; } get scriptMotion(): string | null { return this.scriptMotionOverlay.motionId; }
   motionDuration(id: string): number { return this.anim.motions.get(id)?.durationMs ?? 0; }
   /** 久无交互背对 / 被交互转回 */
-  setFaceAway(away: boolean): void { if (away) this.gesture.reset(); this.turn.setAway(away); } setScriptBusy(busy: boolean): void { this.idleOverlay.setScriptBusy(busy); } setStageStance(on: boolean): void { this.stageMode = on; this.stageStance.setEnabled(on); }
+  setFaceAway(away: boolean): void { if (away) this.gesture.reset(); this.turn.setAway(away); } setScriptBusy(busy: boolean): void { this.idleOverlay.setScriptBusy(busy); } setStageStance(on: boolean): void { this.stageFidgets.setEnabled(on); this.stageMode = on; }
   /** 被拎起 / 放下：强制接管，松手立即进 land，不排队等 exit */
   setRaised(raised: boolean): void { if (raised) this.anim.play('behavior.lifted', true); else if (this.raised) this.anim.play('behavior.land', true); }
   get raised(): boolean { return this.anim.snapshot.id === 'behavior.lifted'; }
@@ -250,7 +248,7 @@ export class VrmPoseLayer {
   }
   /** 待机手臂放松（A-pose → 自然下垂）+ 手部微动作组件；目标随转身角旋转，避免背对时双手收到中线 */
   relaxArms(weight: number, t: number): void {
-    relaxIdleArms(this.anim, weight, t, this.sceneFacing.delta, this.stageMode);
+    relaxIdleArms(this.anim, weight, t, this.sceneFacing.delta, this.stageMode, this.normBones);
   }
   /** v6.3：idle clip 手臂外张时按偏离量补足垂臂（容差内的正常摆臂不动） */
   guardArmHang(t: number, weight = 1): void { guardIdleArmHang(this.normBones, weight, t, this.sceneFacing.delta); }
@@ -258,6 +256,8 @@ export class VrmPoseLayer {
   /** 预览接管手部；待机手部补正见 animation/arms/settle.ts（不在此展开，守住 300 行门禁） */
   get previewing(): boolean { return this.previewPose.active; } /** v6.11：舞台站姿是否启用（帧台账用） */ get stageStanceEnabled(): boolean { return this.stageMode; }
   settleHands(weight = 1): void { settleIdleHands(this.normBones, this.sceneFacing.delta, weight); }
+  /** 舞台四肢微动作：只在 controller 判定的安全空闲帧调用。 */
+  applyStageLimbFidget(now: number, blocked: boolean): void { if (this.stageMode) this.stageFidgets.update(now, blocked, this.anim, this.normBones, this.sceneFacing.delta); }
   /** v4.0：内容包姿势预览（限时叠加，到期自动释放） */
   playPose(id: string, holdMs = 2400): boolean { return this.previewPose.play(id, holdMs); }
   applyInteractionAngles(extraYaw: number, extraPitch: number): void {
@@ -274,7 +274,8 @@ export class VrmPoseLayer {
     const sway = this.sleeping ? 0 : Math.sin(t * 0.25) * (procedural ? 0.018 : 0.012);
     this.vrm.scene.rotation.y = this.sceneFacing.apply(this.behavior.id, this.baseSceneRotationY, this.turn.update(dt), sway + root.yaw, dt);
     this.vrm.scene.rotation.z = this.baseSceneRotationZ + root.roll;
-    this.stageStance.apply(this.normBones, this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'leftLeg') || maskIncludes(claim.mask, 'rightLeg')));
+    const legClaimed = this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'leftLeg') || maskIncludes(claim.mask, 'rightLeg'));
+    this.stageFidgets.applyStance(this.normBones, legClaimed);
     this.handClearance.update(dt, this.sleeping);
     reapplyPalms(this.normBones); // 掌心的最后写者：呼吸/防穿模调整上臂之后重新滚腕
     this.previewPose.apply(performance.now());
