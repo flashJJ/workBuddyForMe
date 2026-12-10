@@ -23,6 +23,7 @@ import { resolveActiveLine } from './panels/stage-dialog-state';
 import { scriptLayoutPlacement, useStageScript, useStageScriptSource } from './script';
 import { useStageRun } from './use-stage-run';
 import { useMeetingStage } from './use-meeting-stage';
+import { useDebugMeetingCast } from './meeting/debug/use-debug-meeting-cast';
 import { useStageSpeech } from './voice/use-stage-speech';
 import { theaterActAt, theaterBackdropAt } from './theater/theater-script';
 import { TheaterBackdrop } from './theater/theater-backdrop';
@@ -42,8 +43,7 @@ import { useSettings } from '@/lib/hooks/provider';
 export function StageRoot() {
   const { t, locale } = useI18n();
   const toast = useToast();
-  const target = useStageTarget();
-  const { runId, meetingId, episodeId, sceneId } = target;
+  const target = useStageTarget(); const { runId, meetingId, episodeId, sceneId } = target;
   const mode: StageMode = resolveStageMode(target);
   const c = useStageController(mode);
   const scriptSource = useStageScriptSource(mode === 'script', sceneId);
@@ -74,7 +74,8 @@ export function StageRoot() {
     stopVoice: stop,
   });
   useStageRun(runId, c);
-  const meeting = useMeetingStage(meetingId, c, mode === 'meeting' ? c.payload.cast : undefined, mode === 'meeting' && meetingSound);
+  const debugCast = useDebugMeetingCast(mode === 'meeting', c.payload.cast);
+  const meeting = useMeetingStage(meetingId, c, mode === 'meeting' ? debugCast ?? c.payload.cast : undefined, mode === 'meeting' && meetingSound);
   const exitStage = useExitStage();
   useStageKeyboard(c, exitStage);
   const rootRef = React.useRef<HTMLDivElement>(null);

@@ -31,7 +31,7 @@
 - 上一版：v6.17「看得清道具」——随 v6.18.0 发布；`prop:<id>` 镜头目标在生成/加载/运行三时点闭环，按持有或落点席位特写；方案见 [docs/plan/archive/v6/v6.17](../plan/archive/v6/v6.17/README.md)，发行说明并入 [v6.18.0](archive/v6/v6.18.0-release-notes.md)。
 - 上一版：v6.15「看得懂演出」——代码完成 6.15.0（未单独 tag，随 6.16.0 发布）；会话快照只读回放、内容包管理、客串卡编辑器、生成质量报告；发行说明见 [v6.15.0](archive/v6/v6.15.0-release-notes.md)。
 - v6.14「收得住尾」——代码随 v6.16.0 发布，桌面端真机矩阵全部项已执行（低配档客串口径待产品确认）；删除 legacy 写开关与 P9 规则、内容包体检面板、五人构图 E2E、客串声线/Live2D 降级；方案见 [docs/plan/archive/v6/v6.14](../plan/archive/v6/v6.14/README.md)，发行说明见 [v6.14.0](archive/v6/v6.14.0-release-notes.md)。
-- 后续规划（2026-12-10 更新）：v6.19 已发布 → v6.20/v6.21 已随 v6.21.0 发布 → v7.0 已发布 v7.0.0 → v7.1 会议故事回忆待发布 → v7.2 可靠性与性能候选收口中。v7.3 会议知识/只读工具实现与验收中；v7.4 待机自然度代码 R2 通过但整版 blocked；v7.5/v7.6 仍按后续版本规划。完整顺序见 [v7.1 起迭代规划](./next-versions-plan.md#11-v71-起的迭代规划2026-12-09)。
+- 后续规划（2026-12-10 更新）：v6.19 已发布 → v6.20/v6.21 已随 v6.21.0 发布 → v7.0 已发布 v7.0.0 → v7.1 会议故事回忆待发布 → v7.2 可靠性与性能候选收口中。v7.3 实现与验收中，v7.4 整版 blocked，v7.5 locomotion M0 进行中且 M1 no-go，v7.6 桌面漫游仍待决策。完整顺序见 [v7.1 起迭代规划](./next-versions-plan.md#11-v71-起的迭代规划2026-12-09)。
 - 上一版：v6.12「请得来客串」——临时角色席位、客串契约与进退场、严格 actor 映射；发行说明见 [v6.12.0](archive/v6/v6.12.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.12](../plan/archive/v6/v6.12/README.md)。
 - 上一版：v6.2「舞台表现力二期」——真实运镜、场景灯光、落点/双手道具/跨席共桌、导演台设置化与衣橱试点；发行说明见 [v6.2.0](archive/v6/v6.2.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.2](../plan/archive/v6/v6.2/README.md)。
 - 上一版：v6.1「能登台的角色」——表演引擎、每日 AI 剧场、动作自然度与资产收口；发行说明见 [v6.1.0](archive/v6/v6.1.0-release-notes.md)，方案见 [docs/plan/archive/v6/v6.1](../plan/archive/v6/v6.1/README.md)。
@@ -179,6 +179,7 @@
 | v7.2 | 会议可靠性与性能体验：持久幂等、重启对账、SSE 恢复、生产性能基线与设置懒挂载 | 🚧 发布候选收口中；schema 72、备份 14；仅单 Web 实例 | 2026-12-10 | [方案](../plan/v7.2/README.md) · [证据](../plan/v7.2/tasks.md) · [Review](../plan/v7.2/review.md) | [未发布草稿](./scheduled/v7.2.0-meeting-reliability-performance.md) | 待版本收尾 | 待发布 |
 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | 🚧 实现与验收中；审查 3 项已修复，Task 1/2 完成，预算负例、真实问答/备份/评分与最终 Review 未完成 | — | [方案](../plan/v7.3/README.md) · [规格](../plan/v7.3/spec.md) · [任务](../plan/v7.3/tasks.md) · [候选 15](./scheduled/v7.3-15-assistant-meeting-capability-matrix.md) | — | — | — |
 | v7.4 | 角色待机自然度：非周期微动、头眼/眨眼与语音调度 | 🚧 R2 代码 pass-with-notes；整版验收 blocked；漂浮已移除，用户评分 4/5/5，VRM1 仅 pet 覆盖 | — | [方案](../plan/v7.4/README.md) · [规格](../plan/v7.4/spec.md) · [任务](../plan/v7.4/tasks.md) · [Review](../plan/v7.4/review.md) | — | — | — |
+| v7.5 | 舞台 locomotion M0：位移与脚底接触测量 | 🚧 Task 1 完成，VRM0/VRM1 baseline 已采；CMU 试播/完整生命周期未闭环，M1 no-go | — | [规格](../plan/v7.5/spec.md) · [任务](../plan/v7.5/tasks.md) · [来源方案](./scheduled/v7.5-17-stage-locomotion.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
 
