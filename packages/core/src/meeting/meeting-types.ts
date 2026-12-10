@@ -82,6 +82,8 @@ export interface SubmitTurnResult {
   speakerIds: string[];
   /** v6.19：true=相同 clientRequestId 的首次结果重放，未创建新 turn */
   replayed?: boolean;
+  /** v7.2：该请求对应的旧进程 turn 已中断，未自动重放模型。 */
+  interrupted?: boolean;
 }
 
 export interface MeetingServiceDeps {

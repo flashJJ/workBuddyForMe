@@ -73,7 +73,7 @@ export interface MeetingDetailView {
   /** v6.19：当前是否有完整 turn 正在执行，供舞台/队列恢复 */
   turnActive?: boolean;
   /** 当前 turn 身份与单调状态版本；无执行轮次时为 null */
-  turn?: { id: string; revision: number; state: 'running' | 'idle' | 'stopped' } | null;
+  turn?: { id: string; revision: number; state: 'running' | 'idle' | 'stopped' | 'interrupted' } | null;
 }
 
 /** v2.6：会议结论（一场会议至多一条当前结论） */
