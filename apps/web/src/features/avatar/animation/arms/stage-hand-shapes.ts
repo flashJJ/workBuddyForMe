@@ -11,7 +11,7 @@ export type StageHandSide = 'left' | 'right';
 /** 静息只保留轻微屈曲；spread 向中指方向收，避免手指长期叉开。 */
 export const STAGE_REST_CURL_SCALE = 0.42;
 export const STAGE_REST_SPREAD: Record<FingerName, number> = {
-  thumb: 0.035, index: 0.055, middle: 0, ring: -0.045, little: -0.075,
+  thumb: 0.48, index: 0.055, middle: 0, ring: -0.045, little: -0.075,
 };
 
 function spreadFor(name: FingerName, pose: StageHandPose): number {

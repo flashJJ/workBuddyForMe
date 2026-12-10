@@ -19,9 +19,10 @@ interface ActiveAction {
 }
 
 export const LIMB_FIDGET = {
-  firstDelayMs: 8_000,
-  minGapMs: 12_000,
-  jitterMs: 8_000,
+  firstDelayMs: 4_000,
+  firstJitterMs: 3_000,
+  minGapMs: 6_000,
+  jitterMs: 6_000,
   handMs: 3_400,
   openCloseMs: 5_000,
   forearmMs: 2_800,
@@ -43,7 +44,7 @@ export class LimbFidgetSchedule {
 
   constructor(seed = 23, private readonly random: () => number = Math.random) {
     this.randomState = seed >>> 0 || 1;
-    this.nextAt = LIMB_FIDGET.firstDelayMs;
+    this.nextAt = LIMB_FIDGET.firstDelayMs + this.jitter() * LIMB_FIDGET.firstJitterMs;
   }
 
   private jitter(): number {
@@ -82,7 +83,7 @@ export class LimbFidgetSchedule {
 
   reset(now = 0): void {
     this.active = null;
-    this.nextAt = now + LIMB_FIDGET.firstDelayMs;
+    this.nextAt = now + LIMB_FIDGET.firstDelayMs + this.jitter() * LIMB_FIDGET.firstJitterMs;
     this.serial = 0;
   }
 }
