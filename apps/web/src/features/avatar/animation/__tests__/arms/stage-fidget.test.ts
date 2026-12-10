@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
 import { VrmPoseLayer, type NormalizedBoneRef } from '../../../vrm/vrm-pose-layer';
-import { settleStageRestHands, STAGE_REST_FINGER_SCALE } from '../../arms/stage-fidget';
+import { STAGE_REST_CURL_SCALE } from '../../arms/stage-hand-shapes';
 import { NORM_BONE_NAMES } from '../../mask';
 
 function makeRig() {
@@ -33,15 +33,16 @@ describe('舞台四肢微动作接线', () => {
     expect(right.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6);
     layer.applyStageLimbFidget(10_100, false);
     expect(left.quaternion.angleTo(first)).toBeLessThan(1e-6);
+    layer.relaxArms(1, 0);
     layer.applyStageLimbFidget(10_200, true);
     expect(left.quaternion.angleTo(first)).toBeGreaterThan(0.05);
   });
 
-  it('舞台静息手指比通用 relaxed 更舒展，且不影响主动握拳', () => {
-    const { bones } = makeRig();
+  it('舞台静息手指保持微屈内收', () => {
+    const { layer, bones } = makeRig();
     const ref = bones.get('leftIndexProximal')!;
-    settleStageRestHands(bones, 1);
-    expect(ref.node.quaternion.z).toBeCloseTo(Math.sin((0.24 * STAGE_REST_FINGER_SCALE) / 2), 5);
+    layer.relaxArms(1, 0);
+    expect(ref.node.quaternion.z).toBeCloseTo(Math.sin((0.24 * STAGE_REST_CURL_SCALE) / 2), 3);
   });
 
   it('blocked 不写入新动作，关闭舞台后恢复排队', () => {

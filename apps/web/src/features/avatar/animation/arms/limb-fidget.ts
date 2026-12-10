@@ -1,6 +1,6 @@
 /** 舞台四肢微动作的纯时序：低频、单侧、一次短促屈伸后回零。 */
 
-export type LimbFidgetKind = 'hand' | 'forearm' | 'weight';
+export type LimbFidgetKind = 'hand' | 'openClose' | 'forearm' | 'weight';
 export type LimbSide = 'left' | 'right';
 
 export interface LimbFidgetSnapshot {
@@ -22,12 +22,13 @@ export const LIMB_FIDGET = {
   firstDelayMs: 8_000,
   minGapMs: 12_000,
   jitterMs: 8_000,
-  handMs: 3_000,
+  handMs: 3_400,
+  openCloseMs: 5_000,
   forearmMs: 2_800,
   weightMs: 4_200,
 } as const;
 
-const KINDS: readonly LimbFidgetKind[] = ['hand', 'forearm', 'hand', 'weight'];
+const KINDS: readonly LimbFidgetKind[] = ['hand', 'openClose', 'forearm', 'hand', 'weight'];
 
 function smooth(value: number): number {
   const x = Math.max(0, Math.min(1, value));
@@ -73,7 +74,8 @@ export class LimbFidgetSchedule {
     this.serial += 1;
     const side = this.serial % 2 === 0 ? 'right' : 'left';
     const durationMs = kind === 'hand' ? LIMB_FIDGET.handMs
-      : kind === 'forearm' ? LIMB_FIDGET.forearmMs : LIMB_FIDGET.weightMs;
+      : kind === 'openClose' ? LIMB_FIDGET.openCloseMs
+        : kind === 'forearm' ? LIMB_FIDGET.forearmMs : LIMB_FIDGET.weightMs;
     this.active = { kind, side, startedAt: now, durationMs };
     return { kind, side, weight: 0, elapsedMs: 0 };
   }

@@ -33,6 +33,6 @@ export class VrmStageFidgets {
     const fidget = this.schedule.sample(now, blocked);
     this.stance.setFidget(fidget.kind === 'weight'
       ? { side: fidget.side, weight: fidget.weight } : null);
-    applyStageArmFidget(anim, bones, frameYaw, fidget);
+    applyStageArmFidget(anim, bones, frameYaw, fidget, blocked);
   }
 }
