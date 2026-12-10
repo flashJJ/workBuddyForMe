@@ -9,6 +9,7 @@ describe('舞台手指姿势', () => {
     expect(left.leftRingProximal?.y).toBeLessThan(0);
     expect(left.leftLittleProximal?.y).toBeLessThan(left.leftRingProximal?.y ?? 0);
     expect(left.leftMiddleProximal?.y).toBe(0);
+    expect(left.leftThumbMetacarpal?.y).toBeCloseTo(0.48, 6);
   });
 
   it('右手镜像，握拳比静息更紧且带拇指屈曲', () => {
