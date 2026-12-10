@@ -140,8 +140,14 @@ function isConflict(error: unknown): boolean {
 export function MeetingKnowledgeGrantSettings({ meetingId, active }: { meetingId: string; active: boolean }) {
   const { t } = useI18n();
   const toast = useToast();
-  const [grant, setGrant] = React.useState<MeetingKnowledgeGrant | null>(null);
+  const [storedGrant, setStoredGrant] = React.useState<MeetingKnowledgeGrant | null>(null);
+  const [grantMeetingId, setGrantMeetingId] = React.useState<string | null>(null);
+  const grant = grantMeetingId === meetingId ? storedGrant : null;
   const [baseId, setBaseId] = React.useState('');
+  const meetingIdRef = React.useRef(meetingId);
+  meetingIdRef.current = meetingId;
+  const epochRef = React.useRef(0);
+  const loadVersion = React.useRef(0);
   const [loading, setLoading] = React.useState(true);
   const [loadFailed, setLoadFailed] = React.useState(false);
   const [conflict, setConflict] = React.useState(false);
@@ -149,41 +155,65 @@ export function MeetingKnowledgeGrantSettings({ meetingId, active }: { meetingId
   const [busy, setBusy] = React.useState(false);
   const bases = useKnowledgeBases(Boolean(grant));
 
-  const applyGrant = React.useCallback((next: MeetingKnowledgeGrant) => {
-    setGrant(next);
+  const applyGrant = React.useCallback((forMeeting: string, epoch: number, next: MeetingKnowledgeGrant) => {
+    if (meetingIdRef.current !== forMeeting || epochRef.current !== epoch) return false;
+    setStoredGrant(next);
+    setGrantMeetingId(forMeeting);
     setBaseId(next.knowledgeBaseId ?? '');
+    return true;
   }, []);
   const loadGrant = React.useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+    const forMeeting = meetingId;
+    const epoch = epochRef.current;
+    const version = ++loadVersion.current;
+    if (!silent) { setLoading(true); setLoadFailed(false); }
     try {
-      const next = await apiGet<MeetingKnowledgeGrant>(API.meetingKnowledgeGrant(meetingId));
-      applyGrant(next);
+      const next = await apiGet<MeetingKnowledgeGrant>(API.meetingKnowledgeGrant(forMeeting));
+      if (meetingIdRef.current !== forMeeting || epochRef.current !== epoch || version !== loadVersion.current) return null;
+      applyGrant(forMeeting, epoch, next);
       setLoadFailed(false);
       return next;
-    } catch (error) { setLoadFailed(true); throw error; } finally { if (!silent) setLoading(false); }
+    } catch (error) {
+      if (meetingIdRef.current === forMeeting && epochRef.current === epoch && version === loadVersion.current) setLoadFailed(true);
+      throw error;
+    } finally {
+      if (!silent && meetingIdRef.current === forMeeting && epochRef.current === epoch && version === loadVersion.current) setLoading(false);
+    }
   }, [applyGrant, meetingId]);
-  React.useEffect(() => { void loadGrant().catch(() => { /* loadFailed 已驱动行内重试。 */ }); }, [loadGrant]);
+  React.useEffect(() => {
+    epochRef.current += 1;
+    setStoredGrant(null); setGrantMeetingId(null); setBaseId('');
+    setConflict(false); setNeedBase(false); setBusy(false); setLoadFailed(false);
+    void loadGrant().catch(() => { /* loadFailed 已驱动行内重试。 */ });
+    return () => { epochRef.current += 1; };
+  }, [loadGrant]);
 
   const update = async (enabled: boolean) => {
     if (!grant || busy) return;
+    const forMeeting = meetingId;
+    const epoch = epochRef.current;
+    const expectedVersion = grant.grantVersion;
     if (enabled && !baseId) { setNeedBase(true); return; }
     setBusy(true);
     setConflict(false);
     setNeedBase(false);
     try {
-      const next = await apiPatch<MeetingKnowledgeGrant>(API.meetingKnowledgeGrant(meetingId), {
-        enabled, ...(enabled ? { knowledgeBaseId: baseId } : {}), expectedVersion: grant.grantVersion,
+      const next = await apiPatch<MeetingKnowledgeGrant>(API.meetingKnowledgeGrant(forMeeting), {
+        enabled, ...(enabled ? { knowledgeBaseId: baseId } : {}), expectedVersion,
       });
-      applyGrant(next);
+      if (!applyGrant(forMeeting, epoch, next)) return;
       window.dispatchEvent(new CustomEvent('meeting-knowledge-changed'));
       toast.success(t(enabled ? 'meeting.knowledge.saved' : 'meeting.knowledge.revoked'));
     } catch (error) {
+      if (meetingIdRef.current !== forMeeting || epochRef.current !== epoch) return;
       if (isConflict(error)) {
         setConflict(true);
         toast.error(t('meeting.knowledge.conflict'));
         try { await loadGrant(true); } catch { /* 保留冲突提示，可稍后重试。 */ }
       } else toast.error(errorText(error, t, { fallback: 'meeting.knowledge.updateFailed' }));
-    } finally { setBusy(false); }
+    } finally {
+      if (meetingIdRef.current === forMeeting && epochRef.current === epoch) setBusy(false);
+    }
   };
 
   const availableBases = React.useMemo(() => {
