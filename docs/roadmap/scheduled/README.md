@@ -51,3 +51,4 @@
 | v7.3-15 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | 实现与验收中；审查 3 项已修复，预算负例/真实问答/备份/最终 Review 未完成 | [正式方案](../../plan/v7.3/README.md) · [来源候选](./v7.3-15-assistant-meeting-capability-matrix.md) |
 | v7.4-16 | v7.4 | 角色待机自然度：非周期微动、头眼/眨眼与语音调度 | R2 代码通过、整版验收 blocked；用户评分 4/5/5，漂浮已移除 | [正式方案](../../plan/v7.4/README.md) · [来源候选](./v7.4-16-avatar-idle-presence.md) |
 | v7.5-17 | v7.5 | 舞台 locomotion M0：位移与脚底接触测量 | M0 实施中；指标/VRM0/VRM1 baseline 已采，CMU 试播与完整生命周期未闭环，M1 no-go | [正式规格](../../plan/v7.5/spec.md) · [任务](../../plan/v7.5/tasks.md) · [来源候选](./v7.5-17-stage-locomotion.md) |
+| v7.6-18 | v7.6 | Windows 桌宠窗口漫游 | 决策门未通过，暂不实现 | [决策记录](../../plan/v7.6/README.md) · [来源候选](./v7.6-18-desktop-pet-roaming.md) |
