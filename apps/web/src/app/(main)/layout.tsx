@@ -1,3 +1,5 @@
+'use client';
+
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { SkipLink } from '@/components/layout/skip-link';
 import { CommandPaletteHost } from '@/features/command-palette';
@@ -5,12 +7,29 @@ import { GlobalSearchHost } from '@/features/global-search';
 import { ShortcutsHost } from '@/features/shortcuts';
 import { OnboardingHost } from '@/features/onboarding';
 import { ReunionSignalHost } from '@/features/avatar';
-import { DeepLinkHost, PetChatWindowGuard } from '@/features/navigation';
+import { DeepLinkHost, PetChatWindowGuard, useAppWindowRole } from '@/features/navigation';
 import { MusicMiniPlayer, MusicProvider } from '@/features/music';
 import { MainBackground, MainBackgroundModeProvider, MainWorkspaceGlass } from '@/features/background';
 
 /** 主工作区布局：侧边栏 + 内容区 + 命令面板（Ctrl+K）+ 快捷键浮层（Ctrl+/）+ 首启向导 */
 export default function MainLayout({ children }: { children: React.ReactNode }) {
+  const role = useAppWindowRole();
+  if (role === 'pet') {
+    return (
+      <>
+        <div data-testid="compact-window-boot" className="h-screen w-screen bg-transparent" />
+        <PetChatWindowGuard />
+      </>
+    );
+  }
+  if (role === 'pet-chat') {
+    return (
+      <MusicProvider>
+        <main id="main-content" tabIndex={-1} className="h-screen overflow-hidden outline-none">{children}</main>
+        <PetChatWindowGuard />
+      </MusicProvider>
+    );
+  }
   return (
     <MainBackgroundModeProvider>
       <MusicProvider>
