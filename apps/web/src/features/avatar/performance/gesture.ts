@@ -24,10 +24,38 @@ export interface GestureAngles {
 
 const ZERO: GestureAngles = { yaw: 0, pitch: 0, roll: 0 };
 
-/** 手势进度（0..1）→ 叠加角度；sin 包络保证首尾归零、无跳变 */
+/** 手势分段包络：预备、attack、保持与 release，首尾归零 */
+const GESTURE_SHAPE: Record<ProceduralGestureKind, { anticipation: number; attackEnd: number; releaseStart: number }> = {
+  nod: { anticipation: 0.12, attackEnd: 0.3, releaseStart: 0.62 },
+  tilt: { anticipation: 0.16, attackEnd: 0.36, releaseStart: 0.68 },
+  glanceLeft: { anticipation: 0.08, attackEnd: 0.22, releaseStart: 0.72 },
+  glanceRight: { anticipation: 0.08, attackEnd: 0.22, releaseStart: 0.72 },
+};
+
+function ease(value: number): number {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+
+/** 预备反向小幅动作 → 正向主动作/保持 → 平滑回落；首尾与分段连续 */
+export function gestureEnvelope(kind: ProceduralGestureKind, progress: number): number {
+  if (progress <= 0 || progress >= 1) return 0;
+  const { anticipation, attackEnd, releaseStart } = GESTURE_SHAPE[kind];
+  // 预备动作先反向出发，再在 anticipation 边界回到 0；不能从 -0.12 直跳主动作。
+  if (progress < anticipation) {
+    const half = anticipation * 0.5;
+    return progress < half
+      ? -0.12 * ease(progress / half)
+      : -0.12 * (1 - ease((progress - half) / (anticipation - half)));
+  }
+  if (progress < attackEnd) return ease((progress - anticipation) / (attackEnd - anticipation));
+  if (progress < releaseStart) return 1;
+  return 1 - ease((progress - releaseStart) / (1 - releaseStart));
+}
+
 export function gestureAngles(kind: ProceduralGestureKind, progress: number): GestureAngles {
   if (progress <= 0 || progress >= 1) return ZERO;
-  const envelope = Math.sin(Math.PI * progress);
+  const envelope = gestureEnvelope(kind, progress);
   switch (kind) {
     case 'nod':
       return { yaw: 0, pitch: envelope * 0.13, roll: 0 };
@@ -106,5 +134,29 @@ export class GestureState {
     this.angles.yaw = 0;
     this.angles.pitch = 0;
     this.angles.roll = 0;
+  }
+}
+
+function gaussian(random: () => number): number {
+  const u = Math.max(1e-6, random());
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(Math.PI * 2 * random());
+}
+
+/** 可复现眨眼间隔与少量双眨调度；实际 morph 仍由 VrmFaceLayer 写入 */
+export class BlinkSchedule {
+  private state: number;
+  constructor(seed = 31, private readonly customRandom?: () => number) { this.state = seed >>> 0 || 1; }
+  private random(): number {
+    if (this.customRandom) return this.customRandom();
+    this.state = (Math.imul(this.state, 1664525) + 1013904223) >>> 0;
+    return this.state / 4294967296;
+  }
+  nextDelaySeconds(speaking = false, listening = false): number {
+    const median = speaking ? 3.4 : listening ? 4.7 : 4.1;
+    const base = Math.exp(Math.log(median) + gaussian(() => this.random()) * (listening ? 0.28 : 0.32));
+    return Math.max(1.6, Math.min(8.5, base * (speaking ? 0.88 : 1)));
+  }
+  nextDoubleBlink(): { delayMs: number } | null {
+    return this.random() < 0.12 ? { delayMs: 180 + Math.round(this.random() * 90) } : null;
   }
 }

@@ -26,6 +26,8 @@ export type { VRM } from '@pixiv/three-vrm';
 export interface VrmCanvasProps {
   modelId: string;
   speaking?: boolean;
+  /** 本轮其他成员发言时的倾听态（仅 VRM；桌宠/单聊缺省 false） */
+  listening?: boolean;
   getLevel?: () => number;
   expression?: ExpressionTag | null;
   /** 表情强度（1 轻 / 2 中 / 3 强）；缺省 2 */
@@ -79,6 +81,7 @@ export interface VrmCanvasProps {
 export function VrmCanvas({
   modelId,
   speaking = false,
+  listening = false,
   getLevel,
   expression = null,
   expressionIntensity = 2,
@@ -123,6 +126,7 @@ export function VrmCanvas({
   const controllerRefInternal = React.useRef<VrmController | null>(null);
   const externalControllerRef = React.useRef(controllerRef);
   const speakingRef = React.useRef(speaking);
+  const listeningRef = React.useRef(listening);
   const getLevelRef = React.useRef(getLevel);
   const expressionRef = React.useRef(expression);
   const expressionIntensityRef = React.useRef(expressionIntensity);
@@ -139,7 +143,7 @@ export function VrmCanvas({
   const [ready, setReady] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => { speakingRef.current = speaking; }, [speaking]);
+  React.useEffect(() => { speakingRef.current = speaking; }, [speaking]); React.useEffect(() => { listeningRef.current = listening; }, [listening]);
   React.useEffect(() => { motionContentRef.current = motionContent; }, [motionContent]);
   React.useEffect(() => { propRegistryRef.current = propRegistry; }, [propRegistry]);
   React.useEffect(() => { getLevelRef.current = getLevel; }, [getLevel]);
@@ -220,6 +224,7 @@ export function VrmCanvas({
       getCameraRig: () => cameraRigRef.current,
       getRuntime: () => ({
         speaking: speakingRef.current,
+        listening: listeningRef.current,
         level: () => getLevelRef.current?.() ?? 0,
         mood: moodRef.current,
         relationshipLevel: relationshipLevelRef.current,
@@ -286,11 +291,7 @@ export function VrmCanvas({
           {t('avatar.stage.loading')}
         </div>
       )}
-      {error && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/5 text-xs text-destructive">
-          {error}
-        </div>
-      )}
+      {error && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/5 text-xs text-destructive">{error}</div>}
     </div>
   );
 }

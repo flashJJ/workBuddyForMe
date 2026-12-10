@@ -6,12 +6,12 @@
  * 2. 不对称：预定义偏移池 + 慢速轮换，避免 LLM/姿势库常见的左右对称；
  * 3. 微小扰动：平滑正弦伪噪声，只作用在非末端骨骼；tension 越高幅度越小。
  *
- * 叠加方式：先撤销上一帧自己写入的增量（`cur * prev^-1`），再从基准姿态乘新增量。
- * 这样无论别层本帧有没有重写骨骼，都不会累积漂移。
+ * 叠加方式：当前骨骼仍是上一帧最终值时，先回到上一帧基准；若已被 reset、
+ * mixer、视线或手臂 pose 改写，则以当前姿态为新基准，绝不盲目撤销旧增量。
  */
 
 import type { BoneQuat, BoneRotation } from '../contracts';
-import { clamp01, quatFromEuler, quatMultiply } from '../math';
+import { clamp01, copyQuat, quatFromEuler, quatMultiply } from '../math';
 import type { Skeleton } from '../skeleton';
 
 export interface LivelinessParams {
@@ -32,8 +32,10 @@ export const DEFAULT_LIVELINESS: LivelinessParams = {
   microMotion: 0.5,
 };
 
-const BREATH_PERIOD_S = 3.8;
-const BANK_HOLD_S = 18;
+export const BREATH_PERIOD_MIN_S = 3.2;
+export const BREATH_PERIOD_MAX_S = 5.4;
+const BANK_HOLD_S = 14;
+const BANK_BLEND_S = 4;
 const BONES = ['spine', 'chest', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm'] as const;
 
 /** 对称扰动幅度（弧度）；手指/末端不加，避免抓取时飘 */
@@ -53,9 +55,24 @@ const ASYMMETRY_BANK: readonly Partial<Record<string, BoneRotation>>[] = [
   { spine: { z: 0.012, y: -0.01 }, leftShoulder: { z: 0.02 }, leftUpperArm: { x: 0.015 } },
 ];
 
-/** 1D 平滑伪噪声：两个不可通约频率的正弦叠加，连续且不会突然跳变 */
+/** 多个不可通约频率 + 慢包络；同种子可复现，避免固定双正弦节拍 */
 function smoothNoise(t: number, seed: number): number {
-  return Math.sin(t * 0.83 + seed) * 0.6 + Math.sin(t * 1.37 + seed * 1.7) * 0.4;
+  const base = Math.sin(t * 0.83 + seed) * 0.42
+    + Math.sin(t * 1.37 + seed * 1.7) * 0.28
+    + Math.sin(t * 2.13 + seed * 0.43) * 0.18
+    + Math.sin(t * 0.31 + seed * 2.1) * 0.12;
+  return base * (0.82 + 0.18 * Math.sin(t * 0.17 + seed));
+}
+
+function smoothstep(value: number): number {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+
+export function nextBreathPeriod(random: number, current: number): number {
+  const target = BREATH_PERIOD_MIN_S + random * (BREATH_PERIOD_MAX_S - BREATH_PERIOD_MIN_S);
+  const bounded = Math.max(BREATH_PERIOD_MIN_S, Math.min(BREATH_PERIOD_MAX_S, target));
+  return current + (bounded - current) * 0.18;
 }
 
 /**
@@ -87,20 +104,36 @@ export function supportFactor(
   return clamp01(1 - (dist - halfWidth) / Math.max(1e-6, falloff));
 }
 
-const IDENTITY: Readonly<BoneQuat> = { x: 0, y: 0, z: 0, w: 1 };
+function quatClose(a: BoneQuat, b: BoneQuat): boolean {
+  const dot = Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w);
+  return dot >= 1 - 1e-10;
+}
 
 export class LivelinessLayer {
   private phase = 0;
   private elapsed = 0;
   private bankIndex = 0;
+  private previousBank = 0;
   private bankAt = 0;
-  /** 每个骨骼上一帧写入的增量，用于撤销后再叠加 */
-  private readonly deltas = new Map<string, BoneQuat>();
-  private readonly cur: BoneQuat = { x: 0, y: 0, z: 0, w: 1 };
+  private breathPeriod = 3.8;
+  private nextPeriodAt = 4.5;
+  private randomState: number;
+  private breath = 0;
   private readonly base: BoneQuat = { x: 0, y: 0, z: 0, w: 1 };
+  private readonly cur: BoneQuat = { x: 0, y: 0, z: 0, w: 1 };
   private readonly next: BoneQuat = { x: 0, y: 0, z: 0, w: 1 };
-  private readonly inverse: BoneQuat = { x: 0, y: 0, z: 0, w: 1 };
   private readonly delta: BoneQuat = { x: 0, y: 0, z: 0, w: 1 };
+  private readonly previous = new Map<string, { base: BoneQuat; final: BoneQuat }>();
+
+  constructor(seed = 7) { this.randomState = seed >>> 0 || 1; }
+
+  private random(): number {
+    this.randomState = (Math.imul(this.randomState, 1664525) + 1013904223) >>> 0;
+    return this.randomState / 4294967296;
+  }
+
+  /** 当前呼吸正弦；root Y 等其他写者只读，不另维护相位 */
+  get breathWave(): number { return this.breath; }
 
   /**
    * @param support 0..1 重心支撑系数（`supportFactor` 的结果）
@@ -112,21 +145,33 @@ export class LivelinessLayer {
     dt: number,
     support: number,
     sleeping = false,
+    speaking = false,
   ): void {
     if (!(dt > 0)) return;
-    this.elapsed += dt;
-    this.phase += (dt * Math.PI * 2) / BREATH_PERIOD_S;
+    const step = Math.min(dt, 0.1);
+    this.elapsed += step;
+    if (this.elapsed >= this.nextPeriodAt) {
+      this.breathPeriod = nextBreathPeriod(this.random(), this.breathPeriod);
+      this.nextPeriodAt = this.elapsed + this.breathPeriod * (0.85 + this.random() * 0.3);
+    }
+    this.phase += (step * Math.PI * 2) / this.breathPeriod;
+    if (this.phase > Math.PI * 2) this.phase -= Math.PI * 2;
     if (this.elapsed - this.bankAt >= BANK_HOLD_S) {
       this.bankAt = this.elapsed;
+      this.previousBank = this.bankIndex;
       this.bankIndex = (this.bankIndex + 1) % ASYMMETRY_BANK.length;
     }
+    const bankMix = smoothstep((this.elapsed - this.bankAt - (BANK_HOLD_S - BANK_BLEND_S)) / BANK_BLEND_S);
 
     const tension = clamp01(params.tension);
-    const breath = clamp01(params.breathMix) * (1 - 0.55 * tension);
+    const speakingFactor = speaking ? 0.62 : 1;
+    const breath = clamp01(params.breathMix) * (1 - 0.55 * tension) * speakingFactor;
     const asym = clamp01(params.asymmetry) * clamp01(support) * (1 - 0.5 * tension);
     const noise = clamp01(params.microMotion) * (1 - tension);
-    const bank = ASYMMETRY_BANK[this.bankIndex] ?? {};
+    const current = ASYMMETRY_BANK[this.bankIndex] ?? {};
+    const previous = ASYMMETRY_BANK[this.previousBank] ?? {};
     const breathWave = Math.sin(this.phase);
+    this.breath = breathWave * breath;
 
     for (const name of BONES) {
       if (!skeleton.has(name)) continue;
@@ -138,11 +183,12 @@ export class LivelinessLayer {
       if (name === 'leftShoulder') euler.z = breathWave * 0.008 * breath;
       if (name === 'rightShoulder') euler.z = -breathWave * 0.008 * breath;
       if (!sleeping) {
-        const a = bank[name];
-        if (a) {
-          euler.x += (a.x ?? 0) * asym;
-          euler.y += (a.y ?? 0) * asym;
-          euler.z += (a.z ?? 0) * asym;
+        const a = current[name];
+        const old = previous[name];
+        if (a || old) {
+          euler.x += ((old?.x ?? 0) * (1 - bankMix) + (a?.x ?? 0) * bankMix) * asym;
+          euler.y += ((old?.y ?? 0) * (1 - bankMix) + (a?.y ?? 0) * bankMix) * asym;
+          euler.z += ((old?.z ?? 0) * (1 - bankMix) + (a?.z ?? 0) * bankMix) * asym;
         }
         const amp = (NOISE_AMP[name] ?? 0) * noise;
         if (amp > 0) {
@@ -152,24 +198,19 @@ export class LivelinessLayer {
         }
       }
       quatFromEuler(this.delta, euler.x, euler.y, euler.z);
-      const prev = this.deltas.get(name) ?? IDENTITY;
-      // base = cur * prev^-1：撤销上一帧自己的增量，避免在无重写的骨骼上累积
-      this.inverse.x = -prev.x;
-      this.inverse.y = -prev.y;
-      this.inverse.z = -prev.z;
-      this.inverse.w = prev.w;
+      const prior = this.previous.get(name);
       skeleton.read(name, this.cur);
-      quatMultiply(this.base, this.cur, this.inverse);
+      // 外部 reset/mixer/pose 已改写时，当前值不再是上一帧最终值，不能撤销旧增量。
+      const unchanged = prior && quatClose(this.cur, prior.final);
+      if (unchanged) copyQuat(this.base, prior.base);
+      else copyQuat(this.base, this.cur);
       quatMultiply(this.next, this.base, this.delta);
       skeleton.write(name, this.next);
-      const stored = this.deltas.get(name);
-      if (stored) {
-        stored.x = this.delta.x;
-        stored.y = this.delta.y;
-        stored.z = this.delta.z;
-        stored.w = this.delta.w;
+      if (prior) {
+        copyQuat(prior.base, this.base); copyQuat(prior.final, this.next);
       } else {
-        this.deltas.set(name, { x: this.delta.x, y: this.delta.y, z: this.delta.z, w: this.delta.w });
+        this.previous.set(name, { base: copyQuat({ x: 0, y: 0, z: 0, w: 1 }, this.base),
+          final: copyQuat({ x: 0, y: 0, z: 0, w: 1 }, this.next) });
       }
     }
   }

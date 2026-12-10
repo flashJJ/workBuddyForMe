@@ -38,6 +38,7 @@ import { rigFrameOf } from '../animation/adapters/vrm-skeleton';
 import { DEFAULT_LIVELINESS, type LivelinessParams } from '../animation/liveliness';
 import { createVrmMorphExecutor } from '../animation/adapters/vrm-morph';
 import { resolveGazeTarget } from '../pose/gaze-resolver';
+import { GazeSaccadeState } from '../performance/gaze';
 import type { RunnerSnapshot } from '../animation/behavior';
 import type { BehaviorDebugSnapshot } from '../animation/observability';
 import type { MorphDebugSnapshot } from '../animation/morph';
@@ -62,6 +63,8 @@ export class VrmPoseLayer {
   private headPitch = 0;
   private spineYaw = 0;
   private headYawOffset = 0; // 点击头部微倾
+  private readonly saccade = new GazeSaccadeState();
+  private eyeSaccade = { yaw: 0, pitch: 0 }; private headSaccade = { yaw: 0, pitch: 0 };
   private sleeping = false;
   private stageMode = false; // 展示面：保留自然垂臂，不跑手指 fidget
   private readonly stageStance = new VrmStageStance();
@@ -83,7 +86,6 @@ export class VrmPoseLayer {
   /** VRM lookAt 的眼睛目标（独立对象，不参与取景包围盒） */
   private readonly gazeTarget = new THREE.Object3D();
   private readonly headWorld = new THREE.Vector3();
-  private breathePhase = 0;
   /** 舞台朝向 + v6.18 场景锁（伏案期间不允许整个背对） */
   private readonly sceneFacing = new SceneFacing();
   private trace: VrmPoseTrace | null = null;
@@ -100,8 +102,7 @@ export class VrmPoseLayer {
     const headBone = normBones.get('head');
     this.pitchSign = headBone ? rigPitchSign(headBone.node) : 1;
     this.lastGazeAt = performance.now();
-    this.anim = new VrmAnimationRuntime(normBones, content, rigFrameOf(this.vrm, this.pitchSign));
-    this.anim.captureBase();
+    this.anim = new VrmAnimationRuntime(normBones, content, rigFrameOf(this.vrm, this.pitchSign)); this.anim.captureBase();
     this.idleOverlay = new VrmIdleOverlay(this.anim); this.scriptMotionOverlay = new VrmScriptMotionOverlay(this.anim);
     this.liveliness = new VrmLiveliness(normBones, this.anim, DEFAULT_LIVELINESS);
     this.handClearance = new VrmHandClearance(normBones, this.anim);
@@ -114,7 +115,7 @@ export class VrmPoseLayer {
     }
     if (vrm.lookAt) vrm.lookAt.target = this.gazeTarget;
   }
-  /** T9.2：仅接线，不改变姿态；trace 由 controller 在构造后注入 */
+  /** T9.2：接线；trace 由 controller 构造后注入 */
   attachPoseTrace(trace: VrmPoseTrace): void { this.trace = trace; trace.bindBones(this.normBones); trace.bindSkeleton(this.anim.skeleton); }
   /** scene 基准捕获（squash/呼吸/走位）；T9.4 起不再刷新骨骼 REST（仅构造时捕获） */
   captureBase(fromFit = false): void {
@@ -229,8 +230,11 @@ export class VrmPoseLayer {
       lookWeight: this.anim.activeLookWeight,
       pitchSign: this.pitchSign,
     });
-    this.headYaw = smoothDamp(this.headYaw, target.headYaw, GAZE_SMOOTH.head, dt);
-    this.headPitch = smoothDamp(this.headPitch, target.headPitch, GAZE_SMOOTH.head, dt);
+    const saccade = this.saccade.update(performance.now(), dt, muted);
+    this.eyeSaccade = this.vrm.lookAt ? saccade : { yaw: 0, pitch: 0 };
+    const headTarget = this.vrm.lookAt ? saccade : { yaw: 0, pitch: 0 };
+    this.headSaccade.yaw = smoothDamp(this.headSaccade.yaw, headTarget.yaw, GAZE_SMOOTH.head * 0.8, dt); this.headSaccade.pitch = smoothDamp(this.headSaccade.pitch, headTarget.pitch, GAZE_SMOOTH.head * 0.8, dt);
+    this.headYaw = smoothDamp(this.headYaw, target.headYaw + this.headSaccade.yaw + (this.vrm.lookAt ? 0 : saccade.yaw), GAZE_SMOOTH.head, dt); this.headPitch = smoothDamp(this.headPitch, target.headPitch + this.headSaccade.pitch + (this.vrm.lookAt ? 0 : saccade.pitch), GAZE_SMOOTH.head, dt);
     this.spineYaw = smoothDamp(this.spineYaw, target.spineYaw, GAZE_SMOOTH.spine, dt);
     this.applySpineTilt();
     this.applyNeckPitch();
@@ -261,19 +265,16 @@ export class VrmPoseLayer {
     if (head) applyHeadInteraction(head, extraYaw, extraPitch);
   }
   /** 呼吸浮动 + 身体微摆（每帧 Step 5）；root 轨道叠加在基准变换之上 */
-  applyBodyIdle(t: number, dt: number, breatheDeep: boolean, procedural: boolean): void {
-    const speed = this.sleeping ? 0.5 : 1;
-    this.breathePhase += dt * speed;
-    const breatheAmp = this.sleeping ? 0.006 : breatheDeep ? 0.026 : 0.016;
+  applyBodyIdle(t: number, dt: number, breatheDeep: boolean, procedural: boolean, speaking = false): void {
     const root = this.anim.root;
     this.stageMove.apply(this.vrm.scene, dt * 1000);
-    this.vrm.scene.position.y =
-      this.baseSceneY + Math.sin(this.breathePhase * 1.2) * breatheAmp + root.y - this.seating.depth;
+    this.liveliness.update(dt, this.sleeping, speaking);
+    // 呼吸只走胸廓/脊柱骨骼；root Y 留给剧本 root、raised 与坐姿，避免整个人上下漂浮。
+    this.vrm.scene.position.y = this.baseSceneY + root.y - this.seating.depth;
     const sway = this.sleeping ? 0 : Math.sin(t * 0.25) * (procedural ? 0.018 : 0.012);
     this.vrm.scene.rotation.y = this.sceneFacing.apply(this.behavior.id, this.baseSceneRotationY, this.turn.update(dt), sway + root.yaw, dt);
     this.vrm.scene.rotation.z = this.baseSceneRotationZ + root.roll;
     this.stageStance.apply(this.normBones, this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'leftLeg') || maskIncludes(claim.mask, 'rightLeg')));
-    this.liveliness.update(dt, this.sleeping);
     this.handClearance.update(dt, this.sleeping);
     reapplyPalms(this.normBones); // 掌心的最后写者：呼吸/防穿模调整上臂之后重新滚腕
     this.previewPose.apply(performance.now());
@@ -287,7 +288,7 @@ export class VrmPoseLayer {
 
   /** 眼睛追踪：lookAt 目标放在头部前方，左右/上下偏移由平滑后的头部角度换算 */
   private applyEyeTarget(headRef: NormalizedBoneRef): void {
-    aimEyeTarget(Boolean(this.vrm.lookAt), headRef, this.headYaw, this.headPitch, this.gazeTarget, this.headWorld);
+    aimEyeTarget(Boolean(this.vrm.lookAt), headRef, this.headYaw, this.headPitch, this.gazeTarget, this.headWorld, this.eyeSaccade);
   }
 
   /** 点击微倾指数衰减（两条叠加路径共用） */

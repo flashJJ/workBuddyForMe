@@ -2,6 +2,9 @@
 export {
   DEFAULT_LIVELINESS,
   LivelinessLayer,
+  BREATH_PERIOD_MIN_S,
+  BREATH_PERIOD_MAX_S,
+  nextBreathPeriod,
   supportFactor,
   type LivelinessParams,
 } from './liveliness';
