@@ -176,6 +176,7 @@ export function StageRoot() {
               mode === 'mock' ? member.actionLabelKey : `stage.run.action.${c.motions[slot]}`
             }
             speaking={mouthBySlot.get(slot)?.speaking ?? false}
+            listening={mode === 'meeting' && meeting.turnBusy && c.speakingSlot !== null && c.speakingSlot !== slot}
             showNameplate={c.payload.showNameplates}
             compactNameplate={mode === 'meeting'}
             narrowNameplate={narrow && mode === 'meeting'}

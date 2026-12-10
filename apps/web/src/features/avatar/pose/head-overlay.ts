@@ -34,12 +34,13 @@ export function aimEyeTarget(
   headPitch: number,
   target: THREE.Object3D,
   headWorld: THREE.Vector3,
+  eyeOffset: { yaw: number; pitch: number } = { yaw: 0, pitch: 0 },
 ): void {
   if (!enabled) return;
   head.node.updateWorldMatrix(true, false);
   head.node.getWorldPosition(headWorld);
-  const yawRatio = headYaw / (GAZE_LIMITS.headYawDeg * (Math.PI / 180));
-  const pitchRatio = headPitch / (GAZE_LIMITS.headPitchDeg * (Math.PI / 180));
+  const yawRatio = (headYaw + eyeOffset.yaw) / (GAZE_LIMITS.headYawDeg * (Math.PI / 180));
+  const pitchRatio = (headPitch + eyeOffset.pitch) / (GAZE_LIMITS.headPitchDeg * (Math.PI / 180));
   target.position.set(
     headWorld.x + yawRatio * 0.6,
     headWorld.y - pitchRatio * 0.4,

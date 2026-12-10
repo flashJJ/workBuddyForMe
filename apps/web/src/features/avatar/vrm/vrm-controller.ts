@@ -163,15 +163,13 @@ export class VrmController implements VrmControllerLike {
     this.face.setSleeping(sleeping);
     this.mixer.setSleeping(sleeping);
   }
-
   /** v3.5：久无交互背对 / 被交互转回（只影响 VRM；Live2D 无此 API） */
-  setFaceAway(away: boolean): void { if (this.disposed) return; this.faceAway = away; this.pose.setFaceAway(away); } setScriptBusy(busy: boolean): void { if (!this.disposed) this.pose.setScriptBusy(busy); }  setStageStance(on: boolean): void { if (!this.disposed) this.pose.setStageStance(on); }
+  setFaceAway(away: boolean): void { if (this.disposed) return; this.faceAway = away; this.pose.setFaceAway(away); } setScriptBusy(busy: boolean): void { if (!this.disposed) this.pose.setScriptBusy(busy); } setStageStance(on: boolean): void { if (!this.disposed) this.pose.setStageStance(on); }
   /** 舞台相对位置朝向：左右角色向内微转（弧度，0 = 正向） */
   setStageFacing(yaw: number): void { if (!this.disposed) this.pose.setFacing(yaw); }
   moveStageTo(target: { x: number; z: number }, options?: { durationMs?: number }): void { if (!this.disposed) this.pose.stageMove.moveTo(target, options?.durationMs); }
   stopStageMove(): void { if (!this.disposed) this.pose.stageMove.stop(); } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; }
   setRaised(raised: boolean): void { if (!this.disposed) this.pose.setRaised(raised); }
-
   /** M0c：播放/停止 L3 分层行为（behavior.*），enter/loop/exit 由动效库单时钟推进 */
   playBehavior(id: string): boolean { return !this.disposed && this.pose.playBehavior(id); }
   /** 场景 cue：强制接管，清空排队行为，避免连续点击拥塞 */
@@ -219,7 +217,7 @@ export class VrmController implements VrmControllerLike {
   dispose(): void { if (this.disposed) return; this.disposed = true; this.mixer.dispose(); this.props.dispose(); }
 
   // ======= 核心 update（固定 10 步） =======
-  update(speaking: boolean, getLevel: () => number): void {
+  update(speaking: boolean, getLevel: () => number, listening = false): void {
     if (this.disposed) return;
     // 隐藏档恢复时避免巨大 dt 跳变；v6.18 上限 100ms，低帧率档不再慢放
     const dt = Math.min(0.1, this.clock.getDelta());
@@ -266,12 +264,14 @@ export class VrmController implements VrmControllerLike {
     this.frames.beginFrame({ procedural, gazeWeight, relaxWeight, accent: this.pose.accent, reaction: this.pose.reaction, propHold, scriptMotion: this.pose.scriptMotion });
     if (relaxWeight > 0 && this.frames.allows('idle:relax')) this.pose.relaxArms(relaxWeight, t); else if (relaxable && this.frames.allows('idle:relax')) this.pose.guardArmHang(t);
     // --- Step 5: 呼吸 + 身体微摆（交互 loop 阶段加深呼吸） ---
-    this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural);
+    this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural, speaking);
     // 手臂由 idle clip 驱动时也要补正残留腕 roll（见 vrm-hand-settle.ts）
     this.handSettle.update({ pose: this.pose, gesture: this.mixer.hasGesture, hasProp: propHold !== null, relaxable, relaxWeight });
     if (propHold && this.frames.allows('prop:hold')) this.pose.applyPropHold(propHold.pose, propHold.hand); this.frames.commit(performance.now());
     // --- Step 5.5: 环境微行为（眨眼/点头/歪头/瞥视），避免待机像摆件 ---
-    this.ambient.tick(performance.now(), !this.sleeping && !this.faceAway && !this.mixer.hasGesture && this.interaction.currentPhase === 'idle');
+    this.ambient.tick(performance.now(), { sleeping: this.sleeping, away: this.faceAway, speaking, listening,
+      gestureBusy: this.mixer.hasGesture, scriptBusy: this.pose.scriptMotion !== null || this.pose.behavior.id !== null,
+      interactionBusy: this.interaction.currentPhase !== 'idle' });
     // --- Step 5.9: 头颈合成限位（动作/颈压/视线/交互/呼吸全部写完后再统一裁剪）---
     this.pose.clampHeadComposite();
     sampleControllerTrace(this.poseTrace, this.pose, this.camera, { t, dt, propHold });
@@ -288,7 +288,7 @@ export class VrmController implements VrmControllerLike {
     this.face.applyLipSync(speaking, getLevel, dt);
 
     // --- Step 9: 程序化眨眼 ---
-    this.face.applyBlink(dt);
+    this.face.applyBlink(dt, listening);
 
     // --- Step 9.5: 行为语义表情（T2.2）---
     // 放在 vrm.update 与表情层之后：只写 binding 的非保留通道，下一帧 preset 会重新应用
