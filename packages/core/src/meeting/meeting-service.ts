@@ -9,30 +9,40 @@
 import {
   createMeetingConclusionRepository,
   createMeetingRepository,
+  createMeetingTurnRuntimeRepository,
   type MeetingRepository,
 } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import type { MeetingCreateInput, MeetingMode } from '@wbfm/shared/schemas';
-import { MEETING_LIMITS } from '@wbfm/shared/schemas';
 import type { MeetingDetailView, MeetingRecord } from '@wbfm/shared/types';
 import { createRunEventBus, type RunEventBus } from '../agents/runtime/run-event-bus';
-import { parseMentionNames, mapMentionsToIds } from './meeting-protocol';
-import { createActiveTurn, startActiveTurn, type ActiveTurn } from './turn/meeting-active-turn';
+import { submitMeetingTurn } from './turn/submit-meeting-turn';
+import type { ActiveTurn } from './turn/meeting-active-turn';
+import { recoverInterruptedMeetingTurns } from './turn/meeting-turn-recovery';
 import { createMeetingConclusionService } from './meeting-conclusion-service';
 import { createMeetingMemoryServiceExtension } from './memory/meeting-memory-service-extension';
 import type { MeetingEvent, MeetingService, MeetingServiceDeps, SubmitTurnResult } from './meeting-types';
 
 /** 会议事件总线缓冲：长连跨多轮，历史由落库回放，缓冲只兜订阅瞬间积压 */
 const MEETING_BUS_MAX_BUFFER = 200;
+const REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
   const repo: MeetingRepository = createMeetingRepository(deps.db);
+  const runtime = createMeetingTurnRuntimeRepository(deps.db);
   const buses = new Map<string, RunEventBus<MeetingEvent>>();
   const active = new Map<string, ActiveTurn>();
-  const completedRequests = new Map<string, SubmitTurnResult>();
-  let turnRevision = 0;
+  let turnRevision = runtime.maxRevision();
   const lastTurns = new Map<string, NonNullable<MeetingDetailView['turn']>>();
   const memoryExtension = createMeetingMemoryServiceExtension(deps, requireMeeting);
+  let lastRequestCleanupAt = 0;
+  function cleanupExpiredRequests(now = Date.now()): void {
+    if (now - lastRequestCleanupAt < REQUEST_RETENTION_MS) return;
+    lastRequestCleanupAt = now;
+    runtime.deleteExpiredRequests(new Date(now - REQUEST_RETENTION_MS).toISOString());
+  }
+  cleanupExpiredRequests();
+  recoverInterruptedMeetingTurns({ repo, runtime, publish });
 
   function scheduleCaptureIfFinished(meetingId: string): void {
     if (repo.findById(meetingId)?.status !== 'finished') return;
@@ -123,6 +133,7 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         return name ? { id: memberId, name } : { id: memberId, name: '', missing: true };
       });
       const current = active.get(id);
+      const latest = runtime.latestTurn(id);
       return {
         meeting,
         messages,
@@ -130,7 +141,9 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         turnActive: Boolean(current),
         turn: current
           ? { id: current.id, revision: current.revision, state: 'running' }
-          : lastTurns.get(id) ?? null,
+          : lastTurns.get(id) ?? (latest ? {
+            id: latest.id, revision: latest.revision, state: latest.state,
+          } : null),
       };
     },
 
@@ -150,77 +163,14 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
     },
 
     submitTurn(meetingId, content, clientRequestId): SubmitTurnResult {
-      const requestKey = clientRequestId ? `${meetingId}:${clientRequestId}` : null;
-      const cached = requestKey ? completedRequests.get(requestKey) : undefined;
-      if (cached) return { ...cached, replayed: true };
-      const meeting = requireMeeting(meetingId);
-      if (meeting.status !== 'active') throw ApiError.conflict('会议已结束');
-      if (active.has(meetingId)) throw ApiError.conflict('上一位成员还在发言，请稍候');
-      if (content.length > MEETING_LIMITS.TURN_CONTENT_MAX) {
-        throw new ApiError('VALIDATION_ERROR', '发言过长');
-      }
-
-      const members = meeting.memberIds
-        .map((id) => ({ id, name: deps.getMemberName(id) }))
-        .filter((m): m is { id: string; name: string } => Boolean(m.name));
-
-      // 下一位发言者：服务端纯函数决策，前端不能直接指定
-      let speakerIds: string[] = [];
-      if (meeting.mode === 'manual') {
-        const names = parseMentionNames(content);
-        speakerIds = mapMentionsToIds(names, members);
-      } else if (meeting.mode === 'all') {
-        speakerIds = [...meeting.memberIds];
-      } else {
-        speakerIds = [meeting.memberIds[0]!];
-      }
-
-      // 用户消息先落库（manual 无 @ 也留存，只是不调模型）
-      const userMessage = repo.appendMessage({
-        meetingId,
-        speakerKind: 'user',
-        speakerId: null,
-        speakerName: '用户',
-        content,
+      return submitMeetingTurn({
+        meetingId, content, clientRequestId, deps, repo, runtime, active, lastTurns,
+        busFor, publish, requireMeeting,
+        nextRevision: () => ++turnRevision,
+        cleanupRequests: cleanupExpiredRequests,
+        onTurnSettled: scheduleCaptureIfFinished,
       });
-      publish(meetingId, {
-        event: 'meeting_message',
-        data: { meetingId, message: userMessage },
-      });
-
-      if (speakerIds.length === 0) {
-        const result = { triggered: false, speakerIds: [] };
-        if (requestKey) completedRequests.set(requestKey, result);
-        return result;
-      }
-
-      const turn = createActiveTurn(++turnRevision);
-      const bus = busFor(meetingId);
-      active.set(meetingId, turn);
-      lastTurns.set(meetingId, { id: turn.id, revision: turn.revision, state: 'running' });
-      bus.publish({
-        event: 'meeting_turn_state',
-        data: { meetingId, turnId: turn.id, revision: turn.revision, state: 'running' },
-      });
-      startActiveTurn({
-        deps,
-        repo,
-        bus,
-        meeting,
-        content,
-        speakerIds,
-        turn,
-        isCurrent: () => active.get(meetingId) === turn,
-        release: () => active.delete(meetingId),
-        onSettled: (turn) => { lastTurns.set(meetingId, turn); },
-        onTurnSettled: () => scheduleCaptureIfFinished(meetingId),
-      });
-
-      const result = { triggered: true, speakerIds };
-      if (requestKey) completedRequests.set(requestKey, result);
-      return result;
     },
-
     async stopCurrentTurn(meetingId) {
       requireMeeting(meetingId);
       const turn = active.get(meetingId);

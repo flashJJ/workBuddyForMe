@@ -108,6 +108,7 @@ export type {
   PetHitProxy,
   PetPerformanceEvent,
   PetVoiceState,
+  AppWindowRole,
 } from './pet/types';
 export { PET_HIT_PROXY_MAX_POINTS, PET_HIT_PROXY_MAX_POLYGONS } from './pet/types';
 

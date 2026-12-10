@@ -10,6 +10,7 @@ dist/
 out/
 .next/
 .next-e2e/
+.next-perf/
 *.tsbuildinfo
 
 # electron

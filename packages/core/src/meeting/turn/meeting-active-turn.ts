@@ -10,6 +10,8 @@ export interface ActiveTurn {
   done: Promise<void>;
   stopped: boolean;
   revision: number;
+  requestKey?: string | null;
+  result?: import('../meeting-types').SubmitTurnResult;
   resolveDone: () => void;
 }
 
@@ -88,7 +90,10 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
   })();
 }
 
-export function createActiveTurn(revision: number): ActiveTurn & { resolveDone: () => void } {
+export function createActiveTurn(
+  revision: number,
+  requestKey: string | null = null,
+): ActiveTurn & { resolveDone: () => void } {
   let resolveDone!: () => void;
   const done = new Promise<void>((resolve) => { resolveDone = resolve; });
   return {
@@ -97,6 +102,7 @@ export function createActiveTurn(revision: number): ActiveTurn & { resolveDone: 
     done,
     stopped: false,
     revision,
+    requestKey,
     resolveDone,
   };
 }
