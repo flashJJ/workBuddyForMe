@@ -122,8 +122,8 @@ export function MeetingKnowledgeCreateFields({ value, onChange, showError = fals
               {t(`meeting.knowledge.${issue}`)}
             </p>
           )}
-          <NoKnowledgeBase failed={bases.failed} loading={bases.loading} loaded={bases.loaded}
-            onRetry={() => void bases.reload()} />
+          {bases.bases.length === 0 && <NoKnowledgeBase failed={bases.failed} loading={bases.loading} loaded={bases.loaded}
+            onRetry={() => void bases.reload()} />}
         </div>
       )}
     </fieldset>
@@ -137,7 +137,6 @@ function isConflict(error: unknown): boolean {
   return candidate.status === 409 || candidate.code === 'CONFLICT';
 }
 
-/** 会中授权独立读写 knowledge-settings，绝不混入长期记忆更新。 */
 export function MeetingKnowledgeGrantSettings({ meetingId, active }: { meetingId: string; active: boolean }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -176,6 +175,7 @@ export function MeetingKnowledgeGrantSettings({ meetingId, active }: { meetingId
         enabled, ...(enabled ? { knowledgeBaseId: baseId } : {}), expectedVersion: grant.grantVersion,
       });
       applyGrant(next);
+      window.dispatchEvent(new CustomEvent('meeting-knowledge-changed'));
       toast.success(t(enabled ? 'meeting.knowledge.saved' : 'meeting.knowledge.revoked'));
     } catch (error) {
       if (isConflict(error)) {
@@ -232,43 +232,11 @@ export function MeetingKnowledgeGrantSettings({ meetingId, active }: { meetingId
           </p>}
           <p className="text-[11px] text-muted-foreground">{t('meeting.knowledge.allMembersHint')}</p>
           {!active && <p className="text-[11px] text-muted-foreground">{t('meeting.knowledge.readOnly')}</p>}
-          {active && <NoKnowledgeBase failed={bases.failed} loading={bases.loading} loaded={bases.loaded}
+          {active && bases.bases.length === 0 && <NoKnowledgeBase failed={bases.failed} loading={bases.loading} loaded={bases.loaded}
             onRetry={() => void bases.reload()} />}
           <p className="text-[11px] text-muted-foreground">{t('meeting.knowledge.revokeHint')}</p>
         </>
       )}
     </section>
-  );
-}
-
-/** 只呈现文档名与可用定位；query、正文、turnId、grantVersion 均不进入 UI。 */
-export function MeetingKnowledgeRefs({ refs, compact = false }: { refs?: MeetingKnowledgeRef[]; compact?: boolean }) {
-  const { t } = useI18n();
-  if (!refs?.length) return null;
-  const shown = refs.slice(0, compact ? 2 : 4);
-  return (
-    <div className={`mt-1 flex max-w-full flex-wrap gap-1 text-[10px] text-muted-foreground ${compact ? 'min-w-0' : ''}`}
-      data-testid="meeting-knowledge-refs" title={t('meeting.knowledge.refsHint')}>
-      <span className="rounded bg-black/10 px-1.5 py-0.5 dark:bg-white/10">
-        {t('meeting.knowledge.refsCount', { count: refs.length })}
-      </span>
-      {shown.map((ref) => {
-        const section = ref.sectionPath?.filter(Boolean).join(' / ');
-        const page = ref.pageNo != null ? t('meeting.knowledge.page', { page: ref.pageNo }) : '';
-        const location = [page, section].filter(Boolean).join(' · ');
-        const unavailable = ref.available === false;
-        return (
-          <span key={`${ref.documentId}:${ref.pageNo ?? ''}:${section ?? ''}`}
-            className={`max-w-full break-words rounded px-1.5 py-0.5 ${unavailable
-              ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-black/5 dark:bg-white/5'}`}
-            data-unavailable={unavailable || undefined}
-            title={unavailable ? t('meeting.knowledge.sourceUnavailable') : undefined}>
-            <span className="font-medium">{ref.documentName}</span>{location && <span> · {location}</span>}
-            {unavailable && <span> · {t('meeting.knowledge.sourceUnavailable')}</span>}
-          </span>
-        );
-      })}
-      {refs.length > shown.length && <span>+{refs.length - shown.length}</span>}
-    </div>
   );
 }

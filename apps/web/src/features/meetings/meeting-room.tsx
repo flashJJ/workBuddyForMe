@@ -17,9 +17,10 @@ import { MeetingComposer } from './room/meeting-composer';
 import { MeetingTurnInterruptedNotice } from './room/meeting-turn-notice';
 import { MeetingStreamStatus } from './room/meeting-stream-status';
 import { MeetingMemoryPanel } from './memory/meeting-memory-panel';
-import { MeetingKnowledgeGrantSettings } from './memory';
+import { MeetingKnowledgeGrantSettings, useMeetingKnowledgeBaseId } from './memory';
 import { MeetingRoomTranscript } from './room/meeting-room-transcript';
 import { RunGraphLauncher } from '@/features/run-graph';
+import { PageBody } from '@/components/layout/page-header';
 
 /** 在舞台观看（Electron 舞台窗；裸浏览器新标签） */
 function watchOnStage(meetingId: string): void {
@@ -45,6 +46,7 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
   const [stopping, setStopping] = React.useState(false);
   const [assistants, setAssistants] = React.useState<Assistant[]>([]);
   const transcriptRef = React.useRef<HTMLDivElement>(null);
+  const knowledgeGrant = useMeetingKnowledgeBaseId(meetingId);
 
   React.useEffect(() => {
     void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => {
@@ -105,20 +107,21 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
   };
 
   if (loading) {
-    return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
+    return <PageBody><div className="text-sm text-muted-foreground">Loading…</div></PageBody>;
   }
   if (!meeting) {
     return (
-      <div className="p-8 text-sm">
+      <PageBody className="text-sm">
         <Link href="/meetings" className="text-teal-600 hover:underline dark:text-teal-400">
           {t('meeting.room.back')}
         </Link>
-      </div>
+      </PageBody>
     );
   }
 
   return (
-    <div className="flex h-[calc(100vh-7rem)] flex-col gap-3">
+    <PageBody className="h-full" data-testid="meeting-room-scroll">
+    <div className="flex h-full min-h-0 flex-col gap-3" data-testid="meeting-room">
       {/* 头部：议题/状态/控制 */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-ui-card p-3">
         <Link
@@ -129,7 +132,7 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <Users className="h-4 w-4 text-teal-500" />
-        <span className="max-w-md truncate text-sm font-semibold">{meeting.topic}</span>
+        <span className="min-w-0 max-w-md truncate text-sm font-semibold">{meeting.topic}</span>
         <span
           className="rounded-full px-2 py-0.5 text-[10px]"
           data-testid="meeting-status-badge"
@@ -143,8 +146,8 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
           {meeting.mode === 'auto' ? ` · ${t('meeting.room.autoRound', { used: meeting.autoRounds, max: 8 })}` : ''}
         </span>
         {active && <MeetingStreamStatus state={state.connection} />}
-        <div className="ml-auto flex items-center gap-1">
-          <div className="flex overflow-hidden rounded border bg-ui-control" role="group" aria-label="schedule">
+        <div className="ml-auto flex w-full flex-wrap items-center gap-1 lg:w-auto">
+          <div className="flex shrink-0 overflow-hidden rounded border bg-ui-control" role="group" aria-label="schedule">
             {MODE_ORDER.map((mode) => (
               <button
                 key={mode}
@@ -153,7 +156,7 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
                 data-testid={`meeting-mode-${mode}`}
                 data-active={meeting.mode === mode}
                 onClick={() => void setMode(mode)}
-                className={`px-2 py-1 text-[11px] disabled:opacity-50 ${
+                className={`whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-50 ${
                   meeting.mode === mode ? 'bg-teal-500/15 text-teal-600 dark:text-teal-400' : ''
                 }`}
                 title={t(MODE_LABEL_KEY[mode])}
@@ -167,7 +170,7 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
             type="button"
             onClick={() => watchOnStage(meetingId)}
             data-testid="meeting-watch-stage"
-            className="flex items-center gap-1 rounded border border-teal-500/40 px-2 py-1 text-[11px] text-teal-600 hover:bg-teal-500/10 disabled:opacity-50 dark:text-teal-400"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-teal-500/40 px-2 py-1 text-[11px] text-teal-600 hover:bg-teal-500/10 disabled:opacity-50 dark:text-teal-400"
             disabled={!active}
           >
             <MonitorPlay className="h-3.5 w-3.5" />
@@ -178,21 +181,21 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
             onClick={() => void abort()}
             disabled={!active || busy}
             data-testid="meeting-abort"
-            className="flex items-center gap-1 rounded border border-red-500/40 px-2 py-1 text-[11px] text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-red-500/40 px-2 py-1 text-[11px] text-red-600 hover:bg-red-500/10 disabled:opacity-50 dark:text-red-400"
           >
             <OctagonX className="h-3.5 w-3.5" />
             {t('meeting.room.abort')}
           </button>
           <button type="button" onClick={() => void finish()} disabled={!active || busy} data-testid="meeting-finish"
-            className="flex items-center gap-1 rounded border px-2 py-1 text-[11px] disabled:opacity-50">
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded border px-2 py-1 text-[11px] disabled:opacity-50">
             <Square className="h-3.5 w-3.5" />{t('meeting.room.finish')}
           </button>
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-3">
-        {/* 成员席 */}
-        <aside className="w-48 shrink-0 overflow-y-auto rounded-lg border bg-ui-card p-3">
+      <div className="flex min-h-[18rem] flex-1 gap-3">
+        {/* 成员席：窄屏由消息姓名与顶部状态替代，避免挤占对话宽度 */}
+        <aside className="hidden w-48 shrink-0 overflow-y-auto rounded-lg border bg-ui-card p-3 lg:block">
           <p className="mb-2 text-xs font-medium text-muted-foreground">{t('meeting.room.members')}</p>
           <ul className="space-y-1" data-testid="meeting-members">
             {members.map((member) => (
@@ -210,9 +213,15 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
         </aside>
 
         <MeetingRoomTranscript messages={messages} members={members} speaking={speaking} recall={recall}
-          sourceHighlight={sourceHighlight} transcriptRef={transcriptRef} />
+          sourceHighlight={sourceHighlight} transcriptRef={transcriptRef} knowledgeGrant={knowledgeGrant} />
       </div>
 
+      {active && state.turn?.state === 'stopped' && !state.turn.active && !speaking && (
+        <div role="status" data-testid="meeting-turn-stopped"
+          className="rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+          {t('meeting.room.turnStopped')}
+        </div>
+      )}
       {active && state.turn?.state === 'interrupted' && <MeetingTurnInterruptedNotice />}
 
       <MeetingKnowledgeGrantSettings meetingId={meetingId} active={active} />
@@ -243,5 +252,6 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
         />
       )}
     </div>
+    </PageBody>
   );
 }

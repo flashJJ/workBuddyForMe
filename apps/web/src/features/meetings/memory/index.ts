@@ -5,8 +5,8 @@ export {
   EMPTY_MEETING_KNOWLEDGE_CREATE,
   MeetingKnowledgeCreateFields,
   MeetingKnowledgeGrantSettings,
-  MeetingKnowledgeRefs,
   meetingKnowledgeCreateIssue,
 } from './meeting-knowledge';
+export { MeetingKnowledgeRefs, useMeetingKnowledgeBaseId } from './knowledge';
 export type { MeetingKnowledgeCreateValue } from './meeting-knowledge';
 export { useMeetingMemory } from './use-meeting-memory';

@@ -79,6 +79,7 @@ export interface ProvenanceRestoreCounts {
   workspace: { imported: number; skipped: number };
   /** v11；旧调用方手工构造计数时可省略 */
   meetingMemory?: MeetingMemoryCounts;
+  meetingKnowledge?: { imported: number; skipped: number };
   storyLine?: StoryLineRestoreCounts;
 }
 
@@ -248,7 +249,7 @@ export function restoreProvenance(
   );
   counts.meetingMemory = meetingMemory;
   if (payloads.meetingKnowledgeGrants !== undefined) {
-    restoreMeetingKnowledgeGrants(db, payloads.meetingKnowledgeGrants);
+    counts.meetingKnowledge = restoreMeetingKnowledgeGrants(db, payloads.meetingKnowledgeGrants);
   }
   counts.storyLine = restoreStoryLine(db, payloads.storyLine ?? {
     events: [], threads: [], migrations: [], reviews: [], reviewSources: [],
@@ -265,6 +266,7 @@ export function provenanceTotal(counts: ProvenanceRestoreCounts): number {
     counts.meetingActionItems.imported + counts.meetingActionItems.skipped +
     counts.workspace.imported + counts.workspace.skipped +
     (counts.meetingMemory ? meetingMemoryTotal(counts.meetingMemory) : 0) +
+    (counts.meetingKnowledge ? counts.meetingKnowledge.imported + counts.meetingKnowledge.skipped : 0) +
     Object.values(counts.storyLine ?? {}).reduce(
       (sum, group) => sum + group.imported + group.skipped, 0,
     )

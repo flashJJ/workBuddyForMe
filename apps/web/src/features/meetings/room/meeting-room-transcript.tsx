@@ -12,16 +12,17 @@ interface MeetingRoomTranscriptProps {
   recall: MeetingRoomState['recall'];
   sourceHighlight: { memoryId: string; seq: number | null } | null;
   transcriptRef: React.RefObject<HTMLDivElement | null>;
+  knowledgeGrant?: import('@wbfm/shared/types').MeetingKnowledgeGrant | null;
 }
 
 /** 会议转录、流式发言和检索阶段；滚动位置仍由 MeetingRoom 控制。 */
 export function MeetingRoomTranscript(props: MeetingRoomTranscriptProps) {
   const { t } = useI18n();
-  const { messages, members, speaking, recall, sourceHighlight, transcriptRef } = props;
+  const { messages, members, speaking, recall, sourceHighlight, transcriptRef, knowledgeGrant } = props;
   const memberName = (id: string | null, fallback: string) =>
     members.find((member) => member.id === id)?.name ?? fallback;
   return (
-    <div ref={transcriptRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto rounded-lg border bg-ui-card p-4"
+    <div ref={transcriptRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto rounded-lg border bg-ui-card p-3 sm:p-4"
       data-testid="meeting-transcript">
       {messages.map((message) => (
         <div key={message.id}
@@ -39,7 +40,7 @@ export function MeetingRoomTranscript(props: MeetingRoomTranscriptProps) {
             {message.content}
             {message.speakerKind === 'assistant' && <>
               <MeetingStoryRefs refs={message.storyRefs} />
-              <MeetingKnowledgeRefs refs={message.knowledgeRefs} />
+              <MeetingKnowledgeRefs refs={message.knowledgeRefs} grant={knowledgeGrant} />
             </>}
           </div>
         </div>

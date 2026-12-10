@@ -6,10 +6,8 @@ import type { MeetingKnowledgeGrant, MeetingKnowledgeRef } from '@wbfm/shared/ty
 import { renderWithProviders } from '@/test/render';
 import { ApiClientError } from '@/lib/api/client';
 import { MeetingsPage } from '../meetings-page';
-import {
-  MeetingKnowledgeGrantSettings,
-  MeetingKnowledgeRefs,
-} from './meeting-knowledge';
+import { MeetingKnowledgeGrantSettings } from './meeting-knowledge';
+import { MeetingKnowledgeRefs } from './knowledge/meeting-knowledge-refs';
 import { MeetingRecallStatus } from './meeting-story-refs';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn() }));
@@ -60,6 +58,9 @@ describe('会议知识创建', () => {
     expect(api.post.mock.calls[0]?.[1]).not.toHaveProperty('knowledgeEnabled');
 
     await user.click(screen.getByTestId('meeting-knowledge-enabled'));
+    await waitFor(() => expect(screen.getByTestId('meeting-knowledge-create-base')
+      .querySelectorAll('option')).toHaveLength(3));
+    expect(screen.queryByTestId('meeting-knowledge-no-bases')).toBeNull();
     await user.click(screen.getByTestId('meeting-submit'));
     expect(await screen.findByTestId('meeting-knowledge-create-error')).toHaveTextContent('请选择一个知识库');
     expect(api.post).toHaveBeenCalledTimes(1);
@@ -93,6 +94,7 @@ describe('会议知识授权', () => {
     renderWithProviders(<MeetingKnowledgeGrantSettings meetingId="m1" active />);
     const select = await screen.findByTestId('meeting-knowledge-base');
     await waitFor(() => expect(select).toHaveValue('kb1'));
+    expect(screen.queryByTestId('meeting-knowledge-no-bases')).toBeNull();
     await user.selectOptions(select, 'kb2');
     await user.click(screen.getByTestId('meeting-knowledge-save'));
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
@@ -121,6 +123,7 @@ describe('会议知识授权', () => {
     const { rerender } = renderWithProviders(<MeetingKnowledgeGrantSettings meetingId="m1" active />);
     const select = await screen.findByTestId('meeting-knowledge-base');
     await waitFor(() => expect(select).toHaveValue('kb1'));
+    expect(screen.queryByTestId('meeting-knowledge-no-bases')).toBeNull();
     await user.selectOptions(select, 'kb2');
     await user.click(screen.getByTestId('meeting-knowledge-save'));
     expect(await screen.findByTestId('meeting-knowledge-conflict')).toHaveTextContent('重新加载');
@@ -140,7 +143,12 @@ describe('知识来源与阶段', () => {
       sectionPath: ['发布', '风险'], grantVersion: 7, turnId: 'turn-secret',
       query: '机密查询', content: '正文机密',
     } as unknown as MeetingKnowledgeRef;
-    const { container, rerender } = renderWithProviders(<MeetingKnowledgeRefs refs={[secret]} />);
+    const currentGrant = grant({ knowledgeBaseId: 'kb1', grantVersion: 7 });
+    const { container, rerender } = renderWithProviders(<MeetingKnowledgeRefs refs={[secret]} grant={currentGrant} />);
+    expect(screen.getByTestId('meeting-knowledge-source-link')).toHaveAttribute('href',
+      '/knowledge?kb=kb1&doc=doc1');
+    rerender(<MeetingKnowledgeRefs refs={[secret]} grant={{ ...currentGrant, grantVersion: 8 }} />);
+    expect(screen.queryByTestId('meeting-knowledge-source-link')).toBeNull();
     expect(screen.getByText(/青鸟计划\.md/)).toBeTruthy();
     expect(screen.getByText(/第 2 页/)).toBeTruthy();
     expect(screen.getByText(/发布 \/ 风险/)).toBeTruthy();
