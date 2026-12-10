@@ -85,6 +85,7 @@ export function createMeetingKnowledgeContext(
     const grant = grants.get(params.meetingId);
     return meetingCurrent() && grant.enabled === true && Boolean(grant.knowledgeBaseId)
       && grant.grantVersion === currentGrant.grantVersion
+      && grant.knowledgeBaseId === currentGrant.knowledgeBaseId
       && Boolean(grant.knowledgeBaseId && knowledgeBases.findById(grant.knowledgeBaseId));
   };
   const isCurrent = canRetrieve;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { MeetingKnowledgeGrant, MeetingKnowledgeRef } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
@@ -108,6 +108,75 @@ describe('会议知识授权', () => {
       '/api/meetings/m1/knowledge-settings', { enabled: false, expectedVersion: 4 },
     ));
     expect(api.patch.mock.calls[0]?.[1]).not.toHaveProperty('readEnabled');
+  });
+
+  it('切换会议后旧 GET 晚到不得回填；后续保存仍用新会议版本', async () => {
+    const user = userEvent.setup();
+    let resolveOldGet!: (value: MeetingKnowledgeGrant) => void;
+    api.get.mockImplementation((path: string) => {
+      if (path.endsWith('/m1/knowledge-settings')) {
+        return new Promise<MeetingKnowledgeGrant>((resolve) => { resolveOldGet = resolve; });
+      }
+      if (path.endsWith('/m2/knowledge-settings')) {
+        return Promise.resolve(grant({ knowledgeBaseId: 'kb2', grantVersion: 7 }));
+      }
+      return Promise.resolve(bases);
+    });
+    const { rerender } = renderWithProviders(<MeetingKnowledgeGrantSettings meetingId="m1" active />);
+    await waitFor(() => expect(resolveOldGet).toBeTypeOf('function'));
+    rerender(<MeetingKnowledgeGrantSettings meetingId="m2" active />);
+    const select = await screen.findByTestId('meeting-knowledge-base');
+    await waitFor(() => expect(select).toHaveValue('kb2'));
+    await act(async () => { resolveOldGet(grant()); await Promise.resolve(); });
+    expect(select).toHaveValue('kb2');
+    await user.selectOptions(select, 'kb1');
+    api.patch.mockResolvedValueOnce(grant({ knowledgeBaseId: 'kb1', grantVersion: 8 }));
+    await user.click(screen.getByTestId('meeting-knowledge-save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith(
+      '/api/meetings/m2/knowledge-settings',
+      { enabled: true, knowledgeBaseId: 'kb1', expectedVersion: 7 },
+    ));
+  });
+
+  it('A→B→A 后旧 PATCH 仍失效，不发事件、不复活旧版本', async () => {
+    const user = userEvent.setup();
+    let resolveOldPatch!: (value: MeetingKnowledgeGrant) => void;
+    api.get.mockImplementation((path: string) => {
+      if (path.endsWith('/m2/knowledge-settings')) {
+        return Promise.resolve(grant({ knowledgeBaseId: 'kb2', grantVersion: 7 }));
+      }
+      return Promise.resolve(path.includes('knowledge-settings') ? grant() : bases);
+    });
+    api.patch.mockImplementationOnce(() => new Promise<MeetingKnowledgeGrant>((resolve) => {
+      resolveOldPatch = resolve;
+    }));
+    const changed = vi.fn();
+    window.addEventListener('meeting-knowledge-changed', changed);
+    const { rerender } = renderWithProviders(<MeetingKnowledgeGrantSettings meetingId="m1" active />);
+    const select = await screen.findByTestId('meeting-knowledge-base');
+    await waitFor(() => expect(select).toHaveValue('kb1'));
+    await user.selectOptions(select, 'kb2');
+    await user.click(screen.getByTestId('meeting-knowledge-save'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+
+    rerender(<MeetingKnowledgeGrantSettings meetingId="m2" active />);
+    await screen.findByTestId('meeting-knowledge-base');
+    rerender(<MeetingKnowledgeGrantSettings meetingId="m1" active />);
+    const reopenedSelect = await screen.findByTestId('meeting-knowledge-base');
+    await waitFor(() => expect(reopenedSelect).toHaveValue('kb1'));
+    await act(async () => {
+      resolveOldPatch(grant({ knowledgeBaseId: 'kb1', grantVersion: 99 }));
+      await Promise.resolve();
+    });
+    expect(reopenedSelect).toHaveValue('kb1');
+    expect(screen.getByTestId('meeting-knowledge-status')).toHaveAttribute('data-enabled', 'true');
+    expect(changed).not.toHaveBeenCalled();
+    api.patch.mockResolvedValueOnce(grant({ enabled: false, knowledgeBaseId: 'kb1', grantVersion: 4 }));
+    await user.click(await screen.findByTestId('meeting-knowledge-revoke'));
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith(
+      '/api/meetings/m1/knowledge-settings', { enabled: false, expectedVersion: 3 },
+    ));
+    window.removeEventListener('meeting-knowledge-changed', changed);
   });
 
   it('409 后重新读取 grant 并提示；结束会议后只读', async () => {

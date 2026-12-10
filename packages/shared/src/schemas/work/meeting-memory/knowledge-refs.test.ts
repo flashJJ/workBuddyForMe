@@ -28,6 +28,23 @@ describe('meeting knowledge contracts', () => {
     expect(parseMeetingKnowledgeRefsJson(`[${' '.repeat(9000)}]`)).toEqual([]);
   });
 
+  it('超长章节/文档名只截断自身，不拖垮整组来源', () => {
+    const longName = `文档-${'名'.repeat(300)}.md`;
+    const refs = normalizeMeetingKnowledgeRefs([
+      { ...ref, documentName: longName, sectionPath: Array.from({ length: 10 }, (_, i) => `章${i}-${'长'.repeat(180)}`) },
+      { ...ref, documentId: 'doc2', sectionPath: ['正常章节'] },
+    ]);
+    expect(refs).toHaveLength(2);
+    expect(refs[0]?.documentName).toHaveLength(240);
+    expect(refs[0]?.sectionPath).toHaveLength(8);
+    expect(refs[0]?.sectionPath?.[0]).toHaveLength(160);
+    expect(refs[1]?.sectionPath).toEqual(['正常章节']);
+    const serialized = serializeMeetingKnowledgeRefs([
+      { ...ref, sectionPath: ['长'.repeat(180)] },
+    ]);
+    expect(parseMeetingKnowledgeRefsJson(serialized)).toHaveLength(1);
+  });
+
   it('创建会议缺省关闭；启用必须有库和明确确认', () => {
     const base = { topic: '议题', memberIds: ['a', 'b'] };
     expect(meetingCreateSchema.parse(base).knowledgeEnabled).toBeUndefined();

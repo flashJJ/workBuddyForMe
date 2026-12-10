@@ -5,14 +5,18 @@ import {
 } from '../../../types/meeting';
 
 const id = z.string().trim().min(1).max(160);
+const documentName = z.string().transform((value) => value.trim().slice(0, 240))
+  .pipe(z.string().min(1).max(240));
+const sectionPath = z.array(z.string().transform((value) =>
+  value.slice(0, MEETING_KNOWLEDGE_REF_LIMITS.SECTION_CHARS_MAX)))
+  .transform((items) => items.slice(0, MEETING_KNOWLEDGE_REF_LIMITS.SECTION_MAX));
 
 export const meetingKnowledgeRefSchema = z.object({
   kind: z.literal('knowledge'),
   documentId: id,
-  documentName: z.string().trim().min(1).max(240),
+  documentName,
   pageNo: z.number().int().min(1).max(100_000).nullable().optional(),
-  sectionPath: z.array(z.string().max(MEETING_KNOWLEDGE_REF_LIMITS.SECTION_CHARS_MAX))
-    .max(MEETING_KNOWLEDGE_REF_LIMITS.SECTION_MAX).optional(),
+  sectionPath: sectionPath.optional(),
   grantVersion: z.number().int().min(1),
   turnId: z.string().max(160).optional(),
 }).strict();

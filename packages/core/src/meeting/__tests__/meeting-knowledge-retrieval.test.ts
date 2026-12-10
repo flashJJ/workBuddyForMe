@@ -75,6 +75,21 @@ describe('meeting knowledge retrieval authorization', () => {
     }
   });
 
+  it('同版本恢复更换知识库时，在途旧库结果也必须丢弃', async () => {
+    const ctx = setup();
+    const context = ctx.make()!;
+    ctx.retrieve.mockImplementation(async () => {
+      ctx.grants.upsertRestored({ meetingId: ctx.meeting.id, knowledgeBaseId: ctx.kb2.id,
+        enabled: true, grantVersion: 1, updatedAt: new Date().toISOString() });
+      return [{ documentId: 'late-kb-a', documentName: '旧库结果', ordinal: 0,
+        content: '不应采用', distance: 0.1, sourceUrl: null, pageNo: 1, sectionPath: ['旧库'] }];
+    });
+    await expect(context.retrieve({ query: 'late', callId: 'call-kb-switch' })).rejects.toThrow(/stale/);
+    const call = ctx.calls.listByMeeting(ctx.meeting.id).find((item) => item.callId === 'call-kb-switch');
+    expect(call?.status).toBe('cancelled');
+    expect(call?.resultCount).toBeNull();
+  });
+
   it('旧 turn 在检索前或结果返回后失效均丢弃结果，不写成功引用', async () => {
     const before = ctxSetupWithTurn(false);
     await expect(before.context.retrieve({ query: 'x' })).rejects.toThrow();
