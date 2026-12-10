@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import * as React from 'react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n/i18n-context';
 import { AppSidebar } from './app-sidebar';
 import { ErrorBoundary } from '@/components/common/error-boundary';
 import { renderWithProviders } from '@/test/render';
+import MainLayout from '@/app/(main)/layout';
 import ChatPage from '@/app/(main)/chat/page';
 import TasksPage from '@/app/(main)/tasks/page';
 import MeetingsPage from '@/app/(main)/meetings/page';
@@ -26,7 +27,8 @@ vi.mock('next/link', () => ({
 }));
 
 const usePathname = vi.fn(() => '/chat');
-vi.mock('next/navigation', () => ({ usePathname: () => usePathname(), useRouter: () => ({}) }));
+const routerReplace = vi.fn();
+vi.mock('next/navigation', () => ({ usePathname: () => usePathname(), useRouter: () => ({ replace: routerReplace }) }));
 
 function Bomb({ message }: { message: string }): React.ReactElement {
   throw new Error(message);
@@ -35,12 +37,36 @@ function Bomb({ message }: { message: string }): React.ReactElement {
 describe('应用外壳（TR-23.1）', () => {
   beforeEach(() => {
     cleanup();
+    routerReplace.mockClear();
+    usePathname.mockReturnValue('/chat');
     document.documentElement.classList.remove('dark');
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
     delete (window as unknown as { wbfm?: unknown }).wbfm;
+  });
+
+  it('宠物本体进入主布局时不渲染侧栏，守卫仍能回到 /pet', async () => {
+    (window as unknown as { wbfm?: unknown }).wbfm = {
+      appWindow: { getRole: vi.fn(), getRoleSync: () => 'pet' },
+    };
+    usePathname.mockReturnValue('/meetings');
+    renderWithProviders(<MainLayout><p>不应显示的工作台</p></MainLayout>);
+    expect(screen.getByTestId('compact-window-boot')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /知识库/ })).toBeNull();
+    expect(screen.queryByText('不应显示的工作台')).toBeNull();
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith('/pet'));
+  });
+
+  it('私聊窗首帧外壳不包含侧栏与全局搜索宿主', () => {
+    (window as unknown as { wbfm?: unknown }).wbfm = {
+      appWindow: { getRole: vi.fn(), getRoleSync: () => 'pet-chat' },
+    };
+    renderWithProviders(<MainLayout><p>聊天正文</p></MainLayout>);
+    expect(screen.getByText('聊天正文')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /知识库/ })).toBeNull();
+    expect(screen.queryByTestId('main-workspace-glass')).toBeNull();
   });
 
   it('侧边栏：十三个模块导航，当前路由高亮，切换路径更新高亮', () => {

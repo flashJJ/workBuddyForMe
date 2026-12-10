@@ -8,6 +8,7 @@ import type { BrowserWindowConstructorOptions } from 'electron';
 import { PET_CHAT_WINDOW_HOST } from '@wbfm/shared/pet';
 import { DEV_SERVER_URL, resolvePreloadPath } from '../../config';
 import type { WindowBootInfo } from '../../window';
+import type { PetChatNavigateEvent } from './navigation/pet-chat-navigation';
 import { loadWithDevRetry } from '../../wait-for-server';
 import {
   PET_CHAT_WINDOW_MIN_HEIGHT,
@@ -19,10 +20,7 @@ interface PetChatWebContentsLike {
   send(channel: string, payload?: unknown): void;
   setWindowOpenHandler(handler: (details: { url: string }) => { action: 'deny' }): void;
   on(event: 'did-finish-load', cb: () => void): unknown;
-  on(
-    event: 'will-navigate',
-    cb: (event: { preventDefault(): void }, target: string) => void,
-  ): unknown;
+  on(event: 'will-frame-navigate', cb: (event: PetChatNavigateEvent) => void): unknown;
 }
 
 /** 私聊窗只需要这些能力，便于单测替身（不依赖真实 Electron 实例） */
@@ -100,6 +98,6 @@ export function defaultCreateWindow(isDev: boolean) {
     });
     if (isDev) loadWithDevRetry(win, url);
     else void win.loadURL(url);
-    return win as unknown as PetChatWindowLike;
+    return win;
   };
 }

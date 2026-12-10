@@ -38,10 +38,11 @@ export function ConversationSidebar({
   const [narrow, setNarrow] = React.useState(false);
   const [narrowOpen, setNarrowOpen] = React.useState(false);
   React.useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
     const query = window.matchMedia('(max-width: 767px)');
     const update = () => setNarrow(query.matches);
-    update(); query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
+    update(); query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
   }, []);
   const iconOnly = collapsed || (narrow && !narrowOpen);
 
