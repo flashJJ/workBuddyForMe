@@ -6,11 +6,11 @@ import type { BrowserWindowConstructorOptions } from 'electron';
 const loadURlMock = vi.fn();
 const onMock = vi.fn();
 const ctorMock = vi.fn();
-const mocks = vi.hoisted(() => ({ ipcHandle: vi.fn() }));
+const mocks = vi.hoisted(() => ({ ipcHandle: vi.fn(), ipcOn: vi.fn() }));
 
 vi.mock('electron', () => ({
   app: { isPackaged: false },
-  ipcMain: { handle: mocks.ipcHandle },
+  ipcMain: { handle: mocks.ipcHandle, on: mocks.ipcOn },
   BrowserWindow: vi.fn().mockImplementation((options: BrowserWindowConstructorOptions) => {
     ctorMock(options);
     return {
@@ -93,6 +93,11 @@ describe('resolveAppWindowRole', () => {
     const handler = mocks.ipcHandle.mock.calls[0]?.[1] as (event: { sender: unknown }) => string;
     expect(handler({ sender: 'chat' })).toBe('pet-chat');
     expect(handler({ sender: 'unexpected' })).toBe('unknown');
+    expect(mocks.ipcOn).toHaveBeenCalledWith('app:get-window-role-sync', expect.any(Function));
+    const sync = mocks.ipcOn.mock.calls[0]?.[1] as (event: { sender: unknown; returnValue?: string }) => void;
+    const event: { sender: unknown; returnValue?: string } = { sender: 'pet' };
+    sync(event);
+    expect(event.returnValue).toBe('pet');
   });
 });
 

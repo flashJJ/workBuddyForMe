@@ -276,7 +276,7 @@ const background: WbfmBackgroundBridge = {
 };
 
 const appWindow = {
-  getRole: () => ipcRenderer.invoke('app:get-window-role') as Promise<AppWindowRole>,
+  getRole: () => ipcRenderer.invoke('app:get-window-role') as Promise<AppWindowRole>, getRoleSync: () => ipcRenderer.sendSync('app:get-window-role-sync') as AppWindowRole,
 };
 
 contextBridge.exposeInMainWorld('wbfm', {
