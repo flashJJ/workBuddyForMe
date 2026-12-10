@@ -215,8 +215,7 @@ export class VrmController implements VrmControllerLike {
   setExpression(tag: ExpressionTag, intensity: 1 | 2 | 3 = 2): void { if (!this.disposed) this.face.setExpression(tag, intensity); }
   /** 注意：renderer 和 scene 的 dispose 由 vrm-canvas.tsx 的 disposeVrm 统一处理 */
   dispose(): void { if (this.disposed) return; this.disposed = true; this.mixer.dispose(); this.props.dispose(); }
-
-  // ======= 核心 update（固定 10 步） =======
+  // 核心 update（固定 10 步）。
   update(speaking: boolean, getLevel: () => number, listening = false): void {
     if (this.disposed) return;
     // 隐藏档恢复时避免巨大 dt 跳变；v6.18 上限 100ms，低帧率档不再慢放
@@ -263,12 +262,13 @@ export class VrmController implements VrmControllerLike {
     const relaxWeight = !relaxable ? 0 : procedural ? 1 : this.mixer.idleClipAnimatesArms ? 0 : 1;
     this.frames.beginFrame({ procedural, gazeWeight, relaxWeight, accent: this.pose.accent, reaction: this.pose.reaction, propHold, scriptMotion: this.pose.scriptMotion });
     if (relaxWeight > 0 && this.frames.allows('idle:relax')) this.pose.relaxArms(relaxWeight, t); else if (relaxable && this.frames.allows('idle:relax')) this.pose.guardArmHang(t);
-    // --- Step 5: 呼吸 + 身体微摆（交互 loop 阶段加深呼吸） ---
+    const limbBlocked = this.sleeping || this.faceAway || this.pose.raised || this.pose.reacting || this.pose.seated || this.pose.previewing || this.pose.accent !== null || this.pose.behavior.id !== null || this.pose.scriptMotion !== null || this.mixer.hasGesture || this.interaction.currentPhase !== 'idle' || this.pose.stageMove.moving || propHold !== null;
     this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural, speaking);
+    this.pose.applyStageLimbFidget(performance.now(), limbBlocked);
     // 手臂由 idle clip 驱动时也要补正残留腕 roll（见 vrm-hand-settle.ts）
     this.handSettle.update({ pose: this.pose, gesture: this.mixer.hasGesture, hasProp: propHold !== null, relaxable, relaxWeight });
     if (propHold && this.frames.allows('prop:hold')) this.pose.applyPropHold(propHold.pose, propHold.hand); this.frames.commit(performance.now());
-    // --- Step 5.5: 环境微行为（眨眼/点头/歪头/瞥视），避免待机像摆件 ---
+    // 环境微行为：眨眼/点头/歪头/瞥视。
     this.ambient.tick(performance.now(), { sleeping: this.sleeping, away: this.faceAway, speaking, listening,
       gestureBusy: this.mixer.hasGesture, scriptBusy: this.pose.scriptMotion !== null || this.pose.behavior.id !== null,
       interactionBusy: this.interaction.currentPhase !== 'idle' });
