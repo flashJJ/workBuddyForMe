@@ -6,6 +6,7 @@ import { apiGet, apiSend, withManagedHeaders } from '@/lib/api/client';
 import { useMeetingRoomActions } from './room/use-meeting-room-actions';
 import { consumeMeetingEventStream } from './use-meeting-events-stream';
 import { useToast } from '@/components/common/toast';
+import { translateSystemKey } from '@/lib/i18n/system-text-runtime';
 import type { MeetingMode, MeetingStatus } from '@wbfm/shared/schemas';
 import type { MeetingDetailView, MeetingMessageRecord, MeetingRecallPhase } from '@wbfm/shared/types';
 import {
@@ -35,7 +36,7 @@ export interface MeetingRoomState {
   members: MeetingDetailView['members'];
   messages: MeetingMessageRecord[];
   speaking: { speakerId: string; text: string } | null;
-  recall: { speakerId: string; phase: MeetingRecallPhase } | null;
+  recall: { speakerId: string; phase: MeetingRecallPhase; kind?: 'story' | 'knowledge' } | null;
   loading: boolean;
   snapshotReady: boolean;
   turn: MeetingTurnSnapshot | null;
@@ -156,10 +157,12 @@ export function useMeetingRoom(meetingId: string | null) {
             } else if (raw.event === 'meeting_story_recall') {
             const data = (
               raw as unknown as {
-                data: { speakerId: string; phase: MeetingRecallPhase };
+                data: { speakerId: string; phase: MeetingRecallPhase; kind?: 'story' | 'knowledge' };
               }
             ).data;
-              setState((s) => ({ ...s, recall: { speakerId: data.speakerId, phase: data.phase } }));
+              setState((s) => ({ ...s, recall: {
+                speakerId: data.speakerId, phase: data.phase, ...(data.kind ? { kind: data.kind } : {}),
+              } }));
             } else if (raw.event === 'meeting_delta') {
               const data = (raw as unknown as { data: { speakerId: string; content: string } }).data;
             setState((s) => ({
@@ -229,8 +232,7 @@ export function useMeetingRoom(meetingId: string | null) {
                 };
               });
             } else if (raw.event === 'error') {
-              const data = (raw as unknown as { data: { message: string } }).data;
-              toast.error(data.message || '会议发言失败');
+              toast.error(translateSystemKey('meeting.room.speakFailed'));
             }
         },
       });

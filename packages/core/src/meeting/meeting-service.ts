@@ -7,6 +7,7 @@
  *   会场页/舞台都是只读观察者，断线/关窗不杀会议。
  */
 import {
+  createKnowledgeRepository,
   createMeetingConclusionRepository,
   createMeetingRepository,
   createMeetingTurnRuntimeRepository,
@@ -21,6 +22,7 @@ import type { ActiveTurn } from './turn/meeting-active-turn';
 import { recoverInterruptedMeetingTurns } from './turn/meeting-turn-recovery';
 import { createMeetingConclusionService } from './meeting-conclusion-service';
 import { createMeetingMemoryServiceExtension } from './memory/meeting-memory-service-extension';
+import { createMeetingKnowledgeService } from './knowledge/grant-service';
 import type { MeetingEvent, MeetingService, MeetingServiceDeps, SubmitTurnResult } from './meeting-types';
 
 /** 会议事件总线缓冲：长连跨多轮，历史由落库回放，缓冲只兜订阅瞬间积压 */
@@ -29,12 +31,16 @@ const REQUEST_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
   const repo: MeetingRepository = createMeetingRepository(deps.db);
+  const knowledgeBases = createKnowledgeRepository(deps.db);
   const runtime = createMeetingTurnRuntimeRepository(deps.db);
   const buses = new Map<string, RunEventBus<MeetingEvent>>();
   const active = new Map<string, ActiveTurn>();
   let turnRevision = runtime.maxRevision();
   const lastTurns = new Map<string, NonNullable<MeetingDetailView['turn']>>();
   const memoryExtension = createMeetingMemoryServiceExtension(deps, requireMeeting);
+  const knowledge = createMeetingKnowledgeService(deps, (id) => {
+    if (requireMeeting(id).status !== 'active') throw ApiError.conflict('会议结束后不能修改知识授权');
+  });
   let lastRequestCleanupAt = 0;
   function cleanupExpiredRequests(now = Date.now()): void {
     if (now - lastRequestCleanupAt < REQUEST_RETENTION_MS) return;
@@ -96,6 +102,10 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
       const name = deps.getMemberName(memberId);
       if (!name) throw new ApiError('VALIDATION_ERROR', `成员不存在或已删除：${memberId}`);
     }
+    if (input.knowledgeEnabled === true
+      && (!input.knowledgeBaseId || !knowledgeBases.findById(input.knowledgeBaseId))) {
+      throw ApiError.validation('所选知识库不存在');
+    }
     // 会议共用模型必须可解析（成员未配模型时跟随系统默认，此处统一预检快速失败）
     deps.resolveTarget(input.modelId ?? null);
   }
@@ -117,6 +127,8 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
         memoryReadEnabled: input.memoryReadEnabled,
         memoryCaptureEnabled: input.memoryCaptureEnabled,
         storyRecallEnabled: input.storyRecallEnabled,
+        knowledgeEnabled: input.knowledgeEnabled,
+        knowledgeBaseId: input.knowledgeBaseId,
       });
     },
 
@@ -146,6 +158,9 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
           } : null),
       };
     },
+
+    getKnowledgeGrant: (id) => { requireMeeting(id); return knowledge.get(id); },
+    updateKnowledgeGrant: (id, input) => knowledge.update(id, input),
 
     updateMode(meetingId, mode: MeetingMode) {
       const meeting = requireMeeting(meetingId);

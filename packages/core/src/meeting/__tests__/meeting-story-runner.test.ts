@@ -69,6 +69,47 @@ describe('v7.1 meeting story runner', () => {
     expect(repo.listMessages(meeting.id).filter((m) => m.speakerKind === 'assistant')).toHaveLength(0);
   });
 
+  it('发言中助手被删除：迟到回答不落库、不广播 delta，也不继续下一位', async () => {
+    const meeting = createMeeting('all');
+    const original = h.deps.getMemberName;
+    let removed = false;
+    h.deps.getMemberName = (id) => removed && id === TEST_MEMBERS[0]!.id ? null : original(id);
+    h.deps.createSpeaker = () => ({
+      async speak(params) {
+        removed = true;
+        params.onDelta?.('迟到正文');
+        return { content: '不应落库' };
+      },
+    });
+    h.service.submitTurn(meeting.id, '@阿策');
+    await waitTurnDone(h.service, meeting.id);
+    expect(repo.listMessages(meeting.id).filter((m) => m.speakerKind === 'assistant')).toHaveLength(0);
+    expect(h.events.filter((e) => e.event === 'meeting_delta')).toHaveLength(0);
+    h.deps.getMemberName = original;
+  });
+
+  it('普通回答流期间知识策略变化不拦截 delta 或落库', async () => {
+    const meeting = createMeeting();
+    let allowed = true;
+    h.deps.readMeetingKnowledge = () => ({
+      grantVersion: 1, remainingCalls: () => 1, consumeCall: () => true,
+      isCurrent: () => true, isAllowed: () => allowed,
+      retrieve: async () => ({ output: '', refs: [], count: 0, truncated: false, outputBytes: 0 }),
+    });
+    h.deps.createSpeaker = () => ({
+      async speak(params) {
+        allowed = false;
+        params.onDelta?.('普通流式正文');
+        return { content: '普通流式正文' };
+      },
+    });
+    h.service.submitTurn(meeting.id, '@阿策');
+    await waitTurnDone(h.service, meeting.id);
+    expect(h.events.filter((e) => e.event === 'meeting_delta')).toHaveLength(1);
+    expect(repo.listMessages(meeting.id).filter((m) => m.speakerKind === 'assistant')[0]?.content)
+      .toBe('普通流式正文');
+  });
+
   it('会议已结束时失效结果不补发 active 状态', async () => {
     const meeting = createMeeting('all');
     h.deps.readMeetingStory = () => ({ isCurrent: () => false, recall: () => { throw new Error('stale'); } });

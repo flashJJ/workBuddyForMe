@@ -17,7 +17,8 @@ import { MeetingComposer } from './room/meeting-composer';
 import { MeetingTurnInterruptedNotice } from './room/meeting-turn-notice';
 import { MeetingStreamStatus } from './room/meeting-stream-status';
 import { MeetingMemoryPanel } from './memory/meeting-memory-panel';
-import { MeetingRecallStatus, MeetingStoryRefs } from './memory/meeting-story-refs';
+import { MeetingKnowledgeGrantSettings } from './memory';
+import { MeetingRoomTranscript } from './room/meeting-room-transcript';
 import { RunGraphLauncher } from '@/features/run-graph';
 
 /** 在舞台观看（Electron 舞台窗；裸浏览器新标签） */
@@ -53,8 +54,6 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
 
   const { meeting, members, messages, speaking, recall, loading, snapshotReady } = state;
   const active = meeting?.status === 'active';
-  const memberName = (id: string | null, fallback: string) =>
-    members.find((m) => m.id === id)?.name ?? fallback;
 
   React.useEffect(() => {
     if (sourceHighlight?.seq) return;
@@ -210,64 +209,13 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
           </ul>
         </aside>
 
-        {/* 转录 */}
-        <div
-          ref={transcriptRef}
-          className="min-h-0 flex-1 space-y-2 overflow-y-auto rounded-lg border bg-ui-card p-4"
-          data-testid="meeting-transcript"
-        >
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={`${message.speakerKind === 'user' ? 'text-right' : 'text-left'} ${
-                sourceHighlight?.seq === message.seq
-                  ? 'rounded bg-teal-500/10 ring-1 ring-teal-500/40'
-                  : ''
-              }`}
-              data-seq={message.seq}
-              data-memory-source={sourceHighlight?.seq === message.seq ? sourceHighlight.memoryId : undefined}
-            >
-              <div className="mb-0.5 text-[10px] text-muted-foreground">
-                {message.speakerKind === 'user'
-                  ? t('meeting.room.you')
-                  : memberName(message.speakerId, message.speakerName)}
-              </div>
-              <div
-                className={`inline-block max-w-[80%] whitespace-pre-wrap rounded-lg px-3 py-1.5 text-sm ${
-                  message.speakerKind === 'user'
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-muted'
-                } ${message.truncated ? 'border-l-2 border-amber-400' : ''}`}
-              >
-                {message.content}
-                {message.speakerKind === 'assistant' && <MeetingStoryRefs refs={message.storyRefs} />}
-              </div>
-            </div>
-          ))}
-          {/* 流式发言中（未落库） */}
-          {speaking && (
-            <div className="text-left" data-testid="meeting-speaking">
-              <div className="mb-0.5 text-[10px] text-teal-500">
-                {memberName(speaking.speakerId, '')} · {t('meeting.room.speaking')}
-              </div>
-              <div className="inline-block max-w-[80%] whitespace-pre-wrap rounded-lg border border-teal-400/40 px-3 py-1.5 text-sm">
-                {speaking.text || '…'}
-                {recall?.speakerId === speaking.speakerId && <MeetingRecallStatus phase={recall.phase} />}
-              </div>
-            </div>
-          )}
-          {!speaking && recall && (
-            <div className="text-left" data-testid="meeting-recall-row">
-              <div className="mb-0.5 text-[10px] text-muted-foreground">
-                {memberName(recall.speakerId, '')}
-              </div>
-              <MeetingRecallStatus phase={recall.phase} />
-            </div>
-          )}
-        </div>
+        <MeetingRoomTranscript messages={messages} members={members} speaking={speaking} recall={recall}
+          sourceHighlight={sourceHighlight} transcriptRef={transcriptRef} />
       </div>
 
       {active && state.turn?.state === 'interrupted' && <MeetingTurnInterruptedNotice />}
+
+      <MeetingKnowledgeGrantSettings meetingId={meetingId} active={active} />
 
       <MeetingMemoryPanel
         meetingId={meetingId}

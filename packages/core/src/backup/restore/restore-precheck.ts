@@ -127,6 +127,7 @@ export async function precheckBackup(
       meetingMemoryCandidates: m.tracks.events?.meetingMemoryCandidateCount ?? 0,
       meetingMemorySources: m.tracks.events?.meetingMemorySourceCount ?? 0,
       meetingMemoryGrants: m.tracks.events?.meetingMemoryGrantCount ?? 0,
+      meetingKnowledgeGrants: m.tracks.events?.meetingKnowledgeGrantCount ?? 0,
       storyEvents: m.tracks.events?.storyEventCount ?? 0,
       storyThreads: m.tracks.events?.storyThreadCount ?? 0,
       storyMigrations: m.tracks.events?.storyMigrationCount ?? 0,

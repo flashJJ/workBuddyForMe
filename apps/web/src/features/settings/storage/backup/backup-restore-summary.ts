@@ -41,6 +41,7 @@ export function trackCount(precheck: BackupPrecheck, track: BackupTrack): number
         (c.meetingMemoryCandidates ?? 0) +
         (c.meetingMemorySources ?? 0) +
         (c.meetingMemoryGrants ?? 0) +
+        (c.meetingKnowledgeGrants ?? 0) +
         (c.storyEvents ?? 0) +
         (c.storyThreads ?? 0) +
         (c.storyMigrations ?? 0) +

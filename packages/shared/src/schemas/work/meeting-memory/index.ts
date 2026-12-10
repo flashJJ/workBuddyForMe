@@ -1,4 +1,5 @@
 export * from './story-refs';
+export * from './knowledge-refs';
 
 import { z } from 'zod';
 import {

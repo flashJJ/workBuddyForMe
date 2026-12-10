@@ -16,6 +16,7 @@ import {
 import { ApiError } from '@wbfm/shared/errors';
 import type { DatabaseInstance } from '@wbfm/database';
 import { restoreMemories } from './restore-memories';
+import { restoreMeetingKnowledgeGrants } from './meeting-memory/restore-knowledge';
 import { restoreWorkspace, type WorkspaceBackupPayload } from './restore-workspace';
 import {
   emptyMeetingMemoryCounts,
@@ -66,6 +67,8 @@ export interface ProvenanceTrackPayloads {
   workspace: WorkspaceBackupPayload;
   /** v11；直接调用旧测试夹具时可省略，按空数组处理 */
   meetingMemory?: MeetingMemoryPayloads;
+  /** v7.3：缺文件 undefined = 旧档，不覆盖目标库授权；空数组 = 明确空快照 */
+  meetingKnowledgeGrants?: unknown[];
   storyLine?: StoryLineRestorePayload;
 }
 
@@ -96,6 +99,9 @@ export function readProvenancePayloads(files: ReadonlyMap<string, Buffer>): Prov
     meetingActionItems: readArray(files.get('meetingActionItems.json'), 'meetingActionItems.json'),
     workspace: readWorkspace(files.get('memoryWorkspace.json')),
     meetingMemory: readMeetingMemoryPayloads(files),
+    meetingKnowledgeGrants: files.has('meetingKnowledgeGrants.json')
+      ? readArray(files.get('meetingKnowledgeGrants.json'), 'meetingKnowledgeGrants.json')
+      : undefined,
     storyLine: {
       events: readArray(files.get('storyEvents.json'), 'storyEvents.json'),
       threads: readArray(files.get('storyThreads.json'), 'storyThreads.json'),
@@ -241,6 +247,9 @@ export function restoreProvenance(
     },
   );
   counts.meetingMemory = meetingMemory;
+  if (payloads.meetingKnowledgeGrants !== undefined) {
+    restoreMeetingKnowledgeGrants(db, payloads.meetingKnowledgeGrants);
+  }
   counts.storyLine = restoreStoryLine(db, payloads.storyLine ?? {
     events: [], threads: [], migrations: [], reviews: [], reviewSources: [],
   });

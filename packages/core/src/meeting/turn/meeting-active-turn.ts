@@ -42,10 +42,13 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
         initialSpeakerIds: speakerIds,
         signal: turn.abort.signal,
         turnRevision: turn.revision,
-        onSpeakerError: (_speakerId, message) => {
+        turnId: turn.id,
+        knowledgeBudget: { remaining: 4 },
+        isTurnCurrent: args.isCurrent,
+        onSpeakerError: (_speakerId, _message) => {
           bus.publish({
             event: 'error',
-            data: { code: 'MEETING_SPEAK_FAILED', message },
+            data: { code: 'MEETING_SPEAK_FAILED', message: 'MEETING_SPEAK_FAILED' },
           });
         },
       });
@@ -55,7 +58,7 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
           event: 'error',
           data: {
             code: 'MEETING_TURN_FAILED',
-            message: error instanceof Error ? error.message : '会议发言失败',
+            message: 'MEETING_TURN_FAILED',
           },
         });
       }
