@@ -35,6 +35,9 @@ export function resolveAppWindowRole(
 
 export function registerWindowRoleIpc(guards: WindowIdentityGuards): void {
   ipcMain.handle('app:get-window-role', (event) => resolveAppWindowRole(event.sender, guards));
+  ipcMain.on('app:get-window-role-sync', (event) => {
+    event.returnValue = resolveAppWindowRole(event.sender, guards);
+  });
 }
 
 export interface WindowBootInfo {

@@ -21,7 +21,7 @@ declare global {
       /** 是否处于 Electron 托管模式 */
       isManaged?: boolean;
       /** 只读窗口身份；由主进程按 webContents 判定，供验收脚本选窗 */
-      appWindow?: { getRole: () => Promise<AppWindowRole> };
+      appWindow?: { getRole: () => Promise<AppWindowRole>; getRoleSync?: () => AppWindowRole };
       /** 自动更新桥（preload 注册后可用） */
       updater?: WbfmUpdaterBridge;
       /** 命令面板桥：主进程 Ctrl+K 全局快捷键触发 open 事件 */
