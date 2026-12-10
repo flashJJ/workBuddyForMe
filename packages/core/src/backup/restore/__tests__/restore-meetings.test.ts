@@ -197,6 +197,35 @@ describe('v1.9 备份恢复（events 轨：舞台场景 + 会议）', () => {
     ]);
   });
 
+  it('已有会议可补缺失消息，但同 seq 冲突不覆盖本机转录', () => {
+    ensureSeedData(dstDb);
+    customAssistant(dstDb, 'a1', '阿策');
+    const now = new Date().toISOString();
+    const meetings = createMeetingRepository(dstDb);
+    meetings.create({ id: 'm-conflict', topic: '本地会议', memberIds: ['a1'],
+      mode: 'manual', modelId: null, createdAt: now });
+    meetings.appendMessage({ id: 'local-1', meetingId: 'm-conflict', speakerKind: 'user',
+      speakerId: null, speakerName: '用户', content: '本机正文', createdAt: now });
+    const counts = restoreV19TrackData(dstDb, {
+      stageScenes: [],
+      meetings: [{ id: 'm-conflict', topic: '外来标题', memberIds: ['a1'], mode: 'manual',
+        modelId: null, status: 'active', autoRounds: 0, createdAt: now, finishedAt: null }],
+      meetingMessages: [
+        { id: 'remote-conflict', meetingId: 'm-conflict', seq: 1, speakerKind: 'user',
+          speakerId: null, speakerName: '用户', content: '外来覆盖正文', emotionTag: null,
+          createdAt: now },
+        { id: 'remote-2', meetingId: 'm-conflict', seq: 2, speakerKind: 'assistant',
+          speakerId: 'a1', speakerName: '阿策', content: '增量新消息', emotionTag: null,
+          createdAt: now },
+      ],
+    });
+    expect(counts.meetings).toEqual({ imported: 0, skipped: 1 });
+    expect(counts.meetingMessages).toEqual({ imported: 1, skipped: 1 });
+    const messages = meetings.listMessages('m-conflict');
+    expect(messages.map((message) => message.content)).toEqual(['本机正文', '增量新消息']);
+    expect(meetings.findById('m-conflict')?.topic).toBe('本地会议');
+  });
+
   it('超量 storyRefs 只清空附属引用，不跳过合法会议消息', () => {
     ensureSeedData(dstDb);
     customAssistant(dstDb, 'a1', '阿策');

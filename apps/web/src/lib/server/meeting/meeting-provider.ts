@@ -44,13 +44,15 @@ export function createMeetingDeps(
     repo: createMemoryRepository(deps.db),
     sources: createMeetingMemorySourceRepo(deps.db),
   });
+  const retrieval = createRetrievalService(deps);
+  const retrieveKnowledge = retrieval.retrieve.bind(retrieval);
 
   return {
     db: deps.db,
     ...(deps.audit ? { audit: deps.audit } : {}),
     permissions: deps.permissions,
     agentPolicy: deps.agentPolicy,
-    retrieveKnowledge: createRetrievalService(deps).retrieve,
+    retrieveKnowledge,
     memory: memories,
     isMemoryEnabled: (id) => getAssistant(id)?.memoryEnabled === true,
     onMeetingFinished: (meetingId) => {
@@ -105,6 +107,7 @@ export function createMeetingDeps(
     },
     readMeetingKnowledge: (knowledgeParams) => createMeetingKnowledgeContext({
       deps,
+      retrieveChunks: retrieveKnowledge,
       getMeeting: (id) => meetingRepo.findById(id),
     }, knowledgeParams),
     onEvent: (meetingId, event) => {

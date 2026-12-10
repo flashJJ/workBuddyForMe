@@ -48,6 +48,7 @@ export const zhMeeting = {
     page: '第 {page} 页',
     refsHint: '仅展示当次检索保存的文档与定位，不展示资料正文或检索语句。',
     sourceUnavailable: '文档已删除或不可用，仅保留历史名称与定位',
+    openDocument: '在知识库中定位此文档',
     recallPhase: {
       searching: '正在检索会议资料…',
       used: '已找到资料来源，正在组织回答',
@@ -81,6 +82,7 @@ export const zhMeeting = {
     noMention: '没有 @ 任何成员，本轮未发起发言',
     speaking: '发言中…',
     speakFailed: '本次发言失败，请稍后重试；已保留会议转录。',
+    turnStopped: '本轮已停止，未完成的回答不会继续保存；已保存的转录与来源仍保留。',
     turnInterrupted: '本轮回答因服务重启或执行中断而未完成；你的消息已保存，可重新 @成员 发送。',
     streamConnecting: '正在连接实时状态',
     streamLive: '实时',

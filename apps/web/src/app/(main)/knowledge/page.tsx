@@ -8,5 +8,6 @@ export default async function Page({
   const params = await searchParams;
   const autoCreate = params?.new === '1';
   const kb = typeof params?.kb === 'string' ? params.kb : null;
-  return <KnowledgePage autoCreate={autoCreate} initialKbId={kb} />;
+  const doc = typeof params?.doc === 'string' ? params.doc : null;
+  return <KnowledgePage autoCreate={autoCreate} initialKbId={kb} initialDocId={doc} />;
 }

@@ -48,6 +48,7 @@ export const enMeeting = {
     page: 'Page {page}',
     refsHint: 'Only document names and locations saved for this answer are shown, never source text or queries.',
     sourceUnavailable: 'Document deleted or unavailable; historical name and location retained',
+    openDocument: 'Locate this document in knowledge bases',
     recallPhase: {
       searching: 'Searching meeting sources…',
       used: 'Sources found; composing the answer',
@@ -81,6 +82,7 @@ export const enMeeting = {
     noMention: 'No member mentioned; no speech was triggered',
     speaking: 'speaking…',
     speakFailed: 'This turn failed. Please retry later; the transcript is preserved.',
+    turnStopped: 'This turn was stopped. Unfinished answers are not saved; saved transcripts and sources remain.',
     turnInterrupted: 'The answer stopped because the service restarted or execution was interrupted. Your message is saved; mention a member again to retry.',
     streamConnecting: 'Connecting live updates',
     streamLive: 'Live',
