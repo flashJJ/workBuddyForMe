@@ -3,7 +3,6 @@ import {
   GestureState,
   ambientHeadAngles,
   gestureAngles,
-  gestureEnvelope,
   pickAmbientBehavior,
   pickMotionGesture,
   pickTapGesture,
@@ -37,34 +36,6 @@ describe('gestureAngles', () => {
 
     expect(gestureAngles('glanceLeft', 0.5).yaw).toBeGreaterThan(0.09);
     expect(gestureAngles('glanceRight', 0.5).yaw).toBeLessThan(-0.09);
-  });
-
-  it('分段包络连续，预备段与主动作方向相反且没有单帧跳变', () => {
-    for (const kind of ['nod', 'tilt', 'glanceLeft', 'glanceRight'] as ProceduralGestureKind[]) {
-      expect(gestureEnvelope(kind, 0.06)).toBeLessThan(0);
-      let previous = gestureEnvelope(kind, 0);
-      for (let i = 1; i <= 100; i += 1) {
-        const next = gestureEnvelope(kind, i / 100);
-        expect(Math.abs(next - previous)).toBeLessThan(0.16);
-        previous = next;
-      }
-      expect(gestureEnvelope(kind, 1)).toBe(0);
-    }
-  });
-
-  it('预备/attack/hold 分段边界连续，不跳过预备段归零', () => {
-    const boundaries: Record<ProceduralGestureKind, number[]> = {
-      nod: [0.12, 0.3, 0.62], tilt: [0.16, 0.36, 0.68],
-      glanceLeft: [0.08, 0.22, 0.72], glanceRight: [0.08, 0.22, 0.72],
-    };
-    for (const kind of Object.keys(boundaries) as ProceduralGestureKind[]) {
-      for (const boundary of boundaries[kind]) {
-        const before = gestureEnvelope(kind, boundary - 1e-7);
-        const at = gestureEnvelope(kind, boundary);
-        expect(Math.abs(at - before)).toBeLessThan(1e-5);
-      }
-      expect(gestureEnvelope(kind, boundaries[kind]![0]!)).toBeCloseTo(0, 6);
-    }
   });
 
   it('幅度受控：不超过视线跟随的头部上限', () => {

@@ -99,11 +99,9 @@ function KnowledgeBaseNav({
 export function KnowledgePage({
   autoCreate = false,
   initialKbId = null,
-  initialDocId = null,
 }: {
   autoCreate?: boolean;
   initialKbId?: string | null;
-  initialDocId?: string | null;
 }) {
   const { t } = useI18n();
   const { data: knowledgeBases, isLoading, isError, refetch } = useKnowledgeBases();
@@ -194,7 +192,7 @@ export function KnowledgePage({
             <KnowledgeTemplateEmptyGallery />
           </div>
         ) : (
-          <div className="space-y-5 p-4 sm:p-6">
+          <div className="space-y-5 p-6">
             <div className="flex items-center justify-between gap-3">
               <PageHeader
                 className="border-0 bg-transparent px-0 py-0"
@@ -226,8 +224,7 @@ export function KnowledgePage({
             <UploadDropzone kbId={activeKb.id} />
             <CompileToolbar kbId={activeKb.id} documents={docs.data} />
             <ReparseBatchBar kbId={activeKb.id} documents={docs.data} />
-            <DocumentList kbId={activeKb.id} documents={docs.data} loading={docs.isLoading}
-              initialDocumentId={initialDocId} />
+            <DocumentList kbId={activeKb.id} documents={docs.data} loading={docs.isLoading} />
             <GovernancePanel kbId={activeKb.id} />
           </div>
         )}

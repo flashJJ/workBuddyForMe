@@ -55,7 +55,6 @@ export const workApi = {
   meetingAbort: (id: string) => `/api/meetings/${id}/abort`,
   meetingStopTurn: (id: string) => `/api/meetings/${id}/stop-turn`,
   meetingMemorySettings: (id: string) => `/api/meetings/${id}/memory-settings`,
-  meetingKnowledgeGrant: (id: string) => `/api/meetings/${id}/knowledge-settings`,
   meetingMemoryCandidates: (id: string) => `/api/meetings/${id}/memory-candidates`,
   meetingMemoryCandidate: (id: string, candidateId: string) =>
     `/api/meetings/${id}/memory-candidates/${candidateId}`,

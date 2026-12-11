@@ -22,7 +22,7 @@ import {
   type PetChatWindowBounds,
   type PetChatWorkArea,
 } from './pet-chat-window-state';
-import { registerPetChatNavigation } from './navigation/pet-chat-navigation';
+import { petChatWorkbenchPath } from './navigation/pet-chat-navigation';
 import { PetChatWindowGeometry } from './pet-chat-window-geometry';
 import { PetChatWindowResidency } from './pet-chat-window-residency';
 import { PetChatWindowSnapper } from './pet-chat-window-snap';
@@ -218,7 +218,10 @@ export class PetChatWindowManager {
       this.pendingPromptKey = null;
       if (key) win.webContents.send(PET_CHAT_REQUEST_CHANNEL, key);
     });
-    registerPetChatNavigation(win.webContents, this.deps.boot, (path) => this.focusMain(path));
+    win.webContents.on('will-navigate', (event, target) => {
+      const path = petChatWorkbenchPath(target, this.deps.boot);
+      if (path) { event.preventDefault(); this.focusMain(path); }
+    });
   }
 
   private reveal(win: PetChatWindowLike): void {

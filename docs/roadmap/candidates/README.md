@@ -16,11 +16,9 @@
 
 | 编号 | 候选 | 状态 | 说明 |
 |---|---|---|---|
-| 19 | [桌面空间陪伴、目标接近与授权交互](./19-desktop-spatial-presence-agent.md) | 待评审，未排期 | 360° 注意力、程序化步态判伪、底部漫游、只读目标观察、授权桌面任务与后续窗口栖居；含 Windows-MCP/Tools3000 准入和 v7.7–v7.11 建议拆分。 |
+| [15](./15-assistant-meeting-capability-matrix.md) | 会议助手能力授权矩阵 | 未排期；v7.3 仅规划方案 A 垂直试点 | 2026-12-08 从 v6.20 必达移出；逐角色模型/知识/工具需单独评估审批、归因、预算与越权边界，详见 [v7.1 起迭代规划](../next-versions-plan.md#11-v71-起的迭代规划2026-12-09) |
 
 ## 已排期版本
-
-候选 15–18 均已移入 `scheduled/`：15 对应 v7.3 会议级知识/只读工具，16 对应 v7.4 待机自然度，17 对应 v7.5 locomotion M0，18 对应 v7.6 桌面漫游决策门。逐角色完整能力矩阵和独立模型仍留在 v7.3 的 Non-Goals 与后置方向中，不因候选 15 排期而自动开工。
 
 05（S1 + S3）与 06（方案 A）已随 v3.1.0 发布；09 的校验和部分（方案 A）已排期 v4.0，移至 [v4.0-09](../scheduled/v4.0-09-release-trust-and-update.md)，正式方案见 [v4.0 方案](../../plan/archive/v4/v4.0/README.md)。
 
@@ -28,7 +26,7 @@
 
 10（统一音频导演 B）已排期 v4.2，移至 [v4.2-10](../scheduled/v4.2-10-audio-director.md)，正式方案见 [v4.2 方案](../../plan/archive/v4/v4.2/README.md)。
 
-08（资产体积预算 A+B）已排期 v4.3，移至 [v4.3-08](../scheduled/v4.3-08-asset-size-budget.md)，正式方案见 [v4.3 方案](../../plan/archive/v4/v4.3/README.md)。12（背景与壁纸）已排期 v4.4，移至 [v4.4-12](../scheduled/v4.4-12-background-wallpaper-video.md)，正式方案见 [v4.4 方案](../../plan/archive/v4/v4.4/README.md)。“当前无未排期候选”曾是 v4.3/v4.4 收口时的历史状态；截至 2026-12-10，候选 15 已移入 v7.3 排期，当前未排期表为“暂无”。
+08（资产体积预算 A+B）已排期 v4.3，移至 [v4.3-08](../scheduled/v4.3-08-asset-size-budget.md)，正式方案见 [v4.3 方案](../../plan/archive/v4/v4.3/README.md)。12（背景与壁纸）已排期 v4.4，移至 [v4.4-12](../scheduled/v4.4-12-background-wallpaper-video.md)，正式方案见 [v4.4 方案](../../plan/archive/v4/v4.4/README.md)。“当前无未排期候选”仅为 v4.3/v4.4 收口时的历史状态；截至 2026-12-09，未排期候选以本文上方「当前候选」表为准（候选 15）。
 
 v4.0 平台化一期范围：S5 依赖拓扑、06 B 内部 motion 包、`motion-pack`、S6 内容刷新与发布校验。
 

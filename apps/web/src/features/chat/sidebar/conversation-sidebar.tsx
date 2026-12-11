@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import { PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
 import type { Conversation } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
@@ -35,18 +34,8 @@ export function ConversationSidebar({
   const { t } = useI18n();
   // v2.23：窄窗口可把 240px 会话列收成 48px 图标条，宽度让给正文
   const { collapsed, toggle } = useCollapsiblePanel(COLLAPSED_KEY);
-  const [narrow, setNarrow] = React.useState(false);
-  const [narrowOpen, setNarrowOpen] = React.useState(false);
-  React.useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia('(max-width: 767px)');
-    const update = () => setNarrow(query.matches);
-    update(); query.addEventListener?.('change', update);
-    return () => query.removeEventListener?.('change', update);
-  }, []);
-  const iconOnly = collapsed || (narrow && !narrowOpen);
 
-  if (iconOnly) {
+  if (collapsed) {
     return (
       <aside
         className="flex w-12 shrink-0 flex-col items-center gap-1 border-r bg-muted/30 py-3"
@@ -61,7 +50,7 @@ export function ConversationSidebar({
           aria-label={t('chat.sidebar.expand')}
           title={t('chat.sidebar.expand')}
           data-testid="conversation-sidebar-toggle"
-          onClick={() => narrow && !collapsed ? setNarrowOpen(true) : toggle()}
+          onClick={toggle}
         >
           <PanelLeftOpen className="h-4 w-4" />
         </Button>
@@ -124,7 +113,7 @@ export function ConversationSidebar({
           aria-label={t('chat.sidebar.collapse')}
           title={t('chat.sidebar.collapse')}
           data-testid="conversation-sidebar-toggle"
-          onClick={() => narrow ? setNarrowOpen(false) : toggle()}
+          onClick={toggle}
         >
           <PanelLeftClose className="h-4 w-4" />
         </Button>
@@ -144,7 +133,7 @@ export function ConversationSidebar({
                   <button
                     type="button"
                     className="min-w-0 flex-1 truncate text-left"
-                    onClick={() => { onSelect(conversation.id); if (narrow) setNarrowOpen(false); }}
+                    onClick={() => onSelect(conversation.id)}
                     aria-current={conversation.id === activeId ? 'true' : undefined}
                     title={conversation.title}
                   >

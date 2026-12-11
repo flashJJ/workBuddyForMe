@@ -147,13 +147,6 @@ export function filterEventsFiles(
     manifest[key] = rows.length;
   }
 
-  // v7.3：授权是当前状态而非追加记录；与会议记忆一样保留完整快照并重算计数。
-  const knowledgeGrants = parseArray<unknown>(files['meetingKnowledgeGrants.json']);
-  if (knowledgeGrants) {
-    files['meetingKnowledgeGrants.json'] = JSON.stringify(knowledgeGrants, null, 2);
-    manifest.meetingKnowledgeGrantCount = knowledgeGrants.length;
-  }
-
   const storyMappings = [
     ['storyEvents.json', 'storyEventCount'],
     ['storyThreads.json', 'storyThreadCount'],
@@ -272,7 +265,6 @@ export function eventsTotal(manifest: EventsManifest): number {
     (manifest.meetingMemoryCandidateCount ?? 0) +
     (manifest.meetingMemorySourceCount ?? 0) +
     (manifest.meetingMemoryGrantCount ?? 0) +
-    (manifest.meetingKnowledgeGrantCount ?? 0) +
     (manifest.storyEventCount ?? 0) +
     (manifest.storyThreadCount ?? 0) +
     (manifest.storyMigrationCount ?? 0) +

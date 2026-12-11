@@ -13,7 +13,6 @@ import type {
   MeetingMessageRecord,
   MeetingRecord,
   MeetingMemorySettings,
-  MeetingKnowledgeGrant,
   MeetingMemoryCandidateView,
   MeetingMemoryConfirmationResult,
   MeetingRecallPhase,
@@ -39,32 +38,11 @@ export interface MeetingStoryRecallExecution {
   truncated: boolean;
 }
 
-/** 服务端绑定的单库知识检索；模型参数不能覆盖身份或库。 */
-export interface MeetingKnowledgeContext {
-  grantVersion: number;
-  remainingCalls: () => number;
-  consumeCall: () => boolean;
-  isCurrent: () => boolean;
-  /** 全局/策略允许；与会议成员、授权版本和 turn 当前性分开，拒绝时不冒充旧 turn。 */
-  isAllowed?: () => boolean;
-  retrieve: (input: { query: string; topK?: number; callId?: string }, signal?: AbortSignal)
-    => Promise<MeetingKnowledgeExecution>;
-}
-
-export interface MeetingKnowledgeExecution {
-  output: string;
-  refs: import('@wbfm/shared/types').MeetingKnowledgeRef[];
-  count: number;
-  truncated: boolean;
-  outputBytes: number;
-}
-
 export type { MeetingRecallPhase };
 
 export interface MeetingSpeakerResult {
   content: string;
   storyRefs?: MeetingStoryRef[];
-  knowledgeRefs?: import('@wbfm/shared/types').MeetingKnowledgeRef[];
   recallPhase?: MeetingRecallPhase;
 }
 
@@ -82,14 +60,6 @@ export interface SpeakParams {
   /** 流式回调：参数为该成员本轮累计全文 */
   onDelta?: (fullText: string) => void;
   storyRecall?: MeetingStoryRecallContext;
-  knowledge?: MeetingKnowledgeContext;
-  /** v7.3：当前活动 turn 的可信身份；由 runner 注入，不接受模型参数。 */
-  turn?: { id: string; revision: number; isCurrent?: () => boolean };
-  onKnowledgePhase?: (phase: MeetingRecallPhase) => void;
-  onKnowledgeDiagnostic?: (diagnostic: {
-    reason: 'invalid-args' | 'query-failed' | 'timeout' | 'stale' | 'budget' | 'denied';
-    count?: number; outputBytes?: number;
-  }) => void;
   onRecallPhase?: (phase: MeetingRecallPhase) => void;
   /** 只携带固定失败类别与数量/字节；禁止传上游错误原文、参数或故事正文。 */
   onRecallDiagnostic?: (diagnostic: {
@@ -112,17 +82,10 @@ export interface SubmitTurnResult {
   speakerIds: string[];
   /** v6.19：true=相同 clientRequestId 的首次结果重放，未创建新 turn */
   replayed?: boolean;
-  /** v7.2：该请求对应的旧进程 turn 已中断，未自动重放模型。 */
-  interrupted?: boolean;
 }
 
 export interface MeetingServiceDeps {
   db: DatabaseInstance;
-  /** v7.3：授权变更/拒绝审计；生产应提供，测试缺省沿用 auditCritical 兼容语义 */
-  audit?: import('../governance/audit').AuditService;
-  permissions?: import('../services/base/deps').ServiceDeps['permissions'];
-  agentPolicy?: import('../services/base/deps').ServiceDeps['agentPolicy'];
-  retrieveKnowledge?: import('../retrieval/retrieval-service').RetrievalService['retrieve'];
   /** 会议共用模型解析（null=系统默认对话模型；成员模型不参与，人格只来自角色卡） */
   resolveTarget: (modelId: string | null) => ResolvedChatTarget;
   /** 发言客户端工厂（测试注入脚本化 speaker；memberId 供人格/脚本路由，模型会议共用） */
@@ -153,19 +116,6 @@ export interface MeetingServiceDeps {
     memberIds: string[];
     signal?: AbortSignal;
   }) => MeetingStoryRecallContext | null;
-  /** v7.3：按当前会议授权创建知识上下文；未启用/预算耗尽返回 null。 */
-  readMeetingKnowledge?: (params: {
-    meetingId: string;
-    speakerId: string;
-    memberIds: string[];
-    turnId: string;
-    revision: number;
-    remainingCalls: () => number;
-    consumeCall: () => boolean;
-    signal?: AbortSignal;
-    /** 由活动 turn 登记表注入；旧 turn 不得在新代际继续检索或落来源。 */
-    isTurnCurrent?: () => boolean;
-  }) => MeetingKnowledgeContext | null;
   /** v6.20：长期记忆服务；未注入时候选整理/确认不可用。 */
   memory?: import('../memory/memory-service').MemoryService;
   /** v6.20：助手记忆总开关；生产由助手服务提供，测试默认开启。 */
@@ -212,11 +162,6 @@ export interface MeetingService {
     meetingId: string,
     patch: { readEnabled?: boolean; captureEnabled?: boolean; storyRecallEnabled?: boolean },
   ): MeetingMemorySettings;
-  getKnowledgeGrant(meetingId: string): MeetingKnowledgeGrant;
-  updateKnowledgeGrant(
-    meetingId: string,
-    input: import('@wbfm/shared/schemas').MeetingKnowledgeGrantUpdateInput,
-  ): MeetingKnowledgeGrant;
   getMemoryCandidates(meetingId: string): MeetingMemoryCandidateView;
   generateMemoryCandidates(meetingId: string, force?: boolean): Promise<MeetingMemoryCandidateView>;
   editMemoryCandidate(

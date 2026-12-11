@@ -11,8 +11,6 @@ import { zhCN } from '@wbfm/shared/i18n';
 import type { RunEventBus } from '../agents/runtime/run-event-bus';
 import type { MeetingServiceDeps } from './meeting-types';
 import type { MeetingEvent } from './meeting-types';
-import { readRunnerKnowledge } from './knowledge/runner-budget';
-import { createRunnerTurnCurrent, runnerContextsCurrent } from './turn/runner-turn-current';
 import {
   buildMeetingSystem,
   buildTranscriptLines,
@@ -32,12 +30,8 @@ export interface RunTurnOptions {
   /** manual：@ 序列；all：全成员；auto：接龙首位（service 已决策） */
   initialSpeakerIds: string[];
   signal: AbortSignal;
-  /** v7.1：仅用于无正文诊断；v7.3 起与 turnId 一起用于归因。 */
+  /** v7.1：仅用于无正文诊断；旧测试直调可省略。 */
   turnRevision?: number;
-  turnId?: string;
-  /** v7.3：本次用户 turn 共享的知识检索预算，跨串行成员累计。 */
-  knowledgeBudget?: { remaining: number };
-  isTurnCurrent?: () => boolean;
   /** 单个成员发言失败时的错误出口（不杀会议，本轮停止） */
   onSpeakerError: (speakerId: string, message: string) => void;
 }
@@ -61,7 +55,7 @@ export async function runMeetingTurn(
   const queue = [...options.initialSpeakerIds];
   const speakerIds = meeting.memberIds;
   let previousAssistantSpeaker: string | null = null;
-  let endedChain = false; const knowledgeBudget = options.knowledgeBudget ?? { remaining: 4 };
+  let endedChain = false;
 
   const emit = (event: MeetingEvent): void => bus.publish(event);
   const statusEvent = (
@@ -77,7 +71,6 @@ export async function runMeetingTurn(
     speakerId: string,
     content: string,
     storyRefs?: import('@wbfm/shared/types').MeetingStoryRef[],
-    knowledgeRefs?: import('@wbfm/shared/types').MeetingKnowledgeRef[],
   ): MeetingMessageRecord => {
     const name = deps.getMemberName(speakerId) ?? '';
     const clipped = clipSpeech(content);
@@ -90,7 +83,6 @@ export async function runMeetingTurn(
       emotionTag: null,
       truncated: clipped.truncated,
       ...(storyRefs ? { storyRefs } : {}),
-      ...(knowledgeRefs ? { knowledgeRefs } : {}),
     });
     emit({ event: 'meeting_message', data: { meetingId: meeting.id, message } });
     return message;
@@ -99,7 +91,6 @@ export async function runMeetingTurn(
   while (queue.length > 0) {
     if (signal.aborted) throw new Error('aborted');
     const speakerId = queue.shift()!;
-    const turnCurrent = createRunnerTurnCurrent(deps, speakerId, options.isTurnCurrent);
     const selfName = deps.getMemberName(speakerId);
     if (!selfName || !speakerIds.includes(speakerId)) {
       // 成员在执行期被删除/越权 id：跳过且不调模型
@@ -164,8 +155,6 @@ export async function runMeetingTurn(
     let raw = '';
     let storyContext: import('./meeting-types').MeetingStoryRecallContext | null = null;
     let storyRefs: import('@wbfm/shared/types').MeetingStoryRef[] | undefined;
-    let knowledgeContext: import('./meeting-types').MeetingKnowledgeContext | null = null;
-    let knowledgeRefs: import('@wbfm/shared/types').MeetingKnowledgeRef[] | undefined;
     try {
       if (deps.readMeetingStory && !signal.aborted) {
         try {
@@ -176,11 +165,6 @@ export async function runMeetingTurn(
           storyContext = null;
         }
       }
-      knowledgeContext = readRunnerKnowledge(deps, knowledgeBudget, {
-        meetingId: meeting.id, speakerId, memberIds: speakerIds,
-        turnId: options.turnId, revision: options.turnRevision, signal,
-        isTurnCurrent: options.isTurnCurrent,
-      });
       const target = deps.resolveTarget(meeting.modelId);
       const speaker = deps.createSpeaker(target, speakerId);
       const result = await speaker.speak({
@@ -188,19 +172,6 @@ export async function runMeetingTurn(
         userContent,
         signal,
         ...(storyContext ? { storyRecall: storyContext } : {}),
-        ...(knowledgeContext ? { knowledge: knowledgeContext } : {}),
-        ...(options.turnId && options.turnRevision !== undefined
-          ? { turn: { id: options.turnId, revision: options.turnRevision,
-            ...(options.isTurnCurrent ? { isCurrent: options.isTurnCurrent } : {}) } } : {}),
-        onKnowledgePhase: (phase) => {
-          if (signal.aborted || knowledgeContext?.isCurrent() === false) return;
-          emit({ event: 'meeting_story_recall',
-            data: { meetingId: meeting.id, speakerId, phase, kind: 'knowledge' } });
-        },
-        onKnowledgeDiagnostic: (diagnostic) => {
-          console.warn('[meeting:knowledge]', { meetingId: meeting.id, speakerId,
-            turnId: options.turnId, turnRevision: options.turnRevision, ...diagnostic });
-        },
         onRecallPhase: (phase) => {
           if (signal.aborted || storyContext?.isCurrent() === false) return;
           emit({
@@ -214,15 +185,14 @@ export async function runMeetingTurn(
           });
         },
         onDelta: (full) => {
-          if (signal.aborted || !turnCurrent() || storyContext?.isCurrent() === false
-            || knowledgeContext?.isCurrent() === false) return;
+          if (signal.aborted || storyContext?.isCurrent() === false) return;
           emit({
             event: 'meeting_delta',
             data: { meetingId: meeting.id, speakerId, content: full },
           });
         },
       });
-      if (!runnerContextsCurrent(turnCurrent, storyContext, knowledgeContext)) {
+      if (storyContext && !storyContext.isCurrent()) {
         endedChain = true;
         break;
       }
@@ -230,10 +200,9 @@ export async function runMeetingTurn(
       if (signal.aborted) throw new Error('aborted');
       raw = result.content;
       storyRefs = result.storyRefs;
-      knowledgeRefs = result.knowledgeRefs;
     } catch (error) {
       if (signal.aborted) throw error;
-      if (!runnerContextsCurrent(turnCurrent, storyContext, knowledgeContext)) {
+      if (storyContext && !storyContext.isCurrent()) {
         endedChain = true;
         break;
       }
@@ -242,10 +211,9 @@ export async function runMeetingTurn(
       break;
     }
 
-    if (!turnCurrent() || signal.aborted) { endedChain = true; break; }
     // auto：剥离尾部 JSON 建议后再落库（标记块不是发言内容）
     const parsed = mode === 'auto' ? extractAutoSuggestion(raw) : { speech: raw, nextSpeakerName: null };
-    persistAssistant(speakerId, parsed.speech, storyRefs, knowledgeRefs);
+    persistAssistant(speakerId, parsed.speech, storyRefs);
 
     if (mode === 'all') {
       previousAssistantSpeaker = speakerId;

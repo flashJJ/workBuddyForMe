@@ -200,26 +200,4 @@ describe('useMeetingStage 详情校准', () => {
     dispatchMeetingDirections(bDirections, false, apply);
     expect(apply).toHaveBeenCalledWith(expect.objectContaining({ t: 'speech', slot: 'right' }));
   });
-
-  it('检索阶段保留 knowledge/story 来源，旧事件缺省为 story', async () => {
-    let emit!: (chunk: Uint8Array) => void;
-    const stream = new ReadableStream<Uint8Array>({
-      start(controller) {
-        emit = (chunk) => controller.enqueue(chunk);
-      },
-    });
-    api.get.mockResolvedValue(detail);
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(stream, { status: 200 }));
-    const { result, unmount } = renderHook(() => useMeetingStage('m1', controller()));
-    await waitFor(() => expect(result.current.status).toBe('active'));
-    const event = (kind?: 'story' | 'knowledge') => new TextEncoder().encode(
-      `event: meeting_story_recall\ndata: ${JSON.stringify({ meetingId: 'm1', speakerId: 'a',
-        phase: 'searching', ...(kind ? { kind } : {}) })}\n\n`,
-    );
-    await act(async () => { emit(event('knowledge')); });
-    await waitFor(() => expect(result.current.recall).toMatchObject({ kind: 'knowledge' }));
-    await act(async () => { emit(event()); });
-    await waitFor(() => expect(result.current.recall).toMatchObject({ kind: 'story' }));
-    unmount();
-  });
 });

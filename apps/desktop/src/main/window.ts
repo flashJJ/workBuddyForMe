@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AppWindowRole } from '@wbfm/shared/pet';
-import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
+import { app, BrowserWindow, screen, shell } from 'electron';
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { resolvePreloadPath } from './config';
 import { loadWithDevRetry } from './wait-for-server';
@@ -13,32 +12,6 @@ import {
   type DisplayWorkArea,
   type WindowState,
 } from './window-state';
-
-export interface WindowIdentityGuards {
-  isMain(sender: unknown): boolean;
-  isPet(sender: unknown): boolean;
-  isPetChat(sender: unknown): boolean;
-  isStage(sender: unknown): boolean;
-}
-
-/** 主进程窗口身份的唯一判定；与当前 URL、尺寸和渲染层自述无关 */
-export function resolveAppWindowRole(
-  sender: unknown,
-  guards: WindowIdentityGuards,
-): AppWindowRole {
-  if (guards.isMain(sender)) return 'main';
-  if (guards.isPet(sender)) return 'pet';
-  if (guards.isPetChat(sender)) return 'pet-chat';
-  if (guards.isStage(sender)) return 'stage';
-  return 'unknown';
-}
-
-export function registerWindowRoleIpc(guards: WindowIdentityGuards): void {
-  ipcMain.handle('app:get-window-role', (event) => resolveAppWindowRole(event.sender, guards));
-  ipcMain.on('app:get-window-role-sync', (event) => {
-    event.returnValue = resolveAppWindowRole(event.sender, guards);
-  });
-}
 
 export interface WindowBootInfo {
   /** 生产态托管服务地址；开发态传 null 加载本机 dev server（默认 42337） */

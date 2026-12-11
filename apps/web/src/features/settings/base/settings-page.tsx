@@ -7,26 +7,21 @@ import { Button } from '@/components/ui/button';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
 import { useProviders, useSettings } from '@/lib/hooks/provider';
+import { PanelVisibilityGate } from '@/lib/ui/panel-visibility';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { cn } from '@/lib/utils';
 import { ProviderCard } from '../providers/provider-card';
 import { ProviderFormDialog } from '../providers/provider-form-dialog';
 import { ProviderHealthPanel } from '../providers/provider-health-panel';
 import {
-  SETTINGS_PANELS,
   SETTINGS_SECTIONS,
   matchesSettingsQuery,
   settingsPanelAnchor,
   settingsPanelHaystack,
   settingsSectionAnchor,
-  shouldForceMountSettingsSection,
-  resolveSettingsHash,
-  type SettingsPanelId,
   type SettingsSectionId,
 } from '@/lib/settings/catalog';
 import { createSettingsPanelEntries } from './settings-registry';
-import { SettingsSectionGate } from './settings-section-gate';
-import { SettingsSectionNav } from './settings-section-nav';
 import { SettingsQuickLinks } from './settings-quick-links';
 import {
   SettingsPinButton,
@@ -48,7 +43,6 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
   const [editing, setEditing] = React.useState<Provider | null>(null);
   const [query, setQuery] = React.useState('');
   const [highlight, setHighlight] = React.useState<string | null>(null);
-  const [activeHash, setActiveHash] = React.useState('');
   const shortcuts = useSettingsShortcuts();
   // 水合门控：供应商查询态在 SSR 与客户端首帧不一致，直接据此切结构会水合失配（React #418/#422）。
   const [mounted, setMounted] = React.useState(false);
@@ -69,8 +63,6 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
   };
 
   const searching = query.trim().length > 0;
-  const resolvedHash = resolveSettingsHash(activeHash);
-  const hashSection = resolvedHash.section;
 
   const providerListNode = (
     <>
@@ -100,23 +92,19 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
     </>
   );
 
-  const matched = new Set<SettingsPanelId>();
+  const entries = createSettingsPanelEntries({ autoCreateCard, providers: providerListNode });
+
+  const matched = new Set<string>();
   if (searching) {
-    for (const meta of SETTINGS_PANELS) {
-      const haystack = settingsPanelHaystack(meta, {
-        label: t(meta.labelKey),
-        description: t(meta.descriptionKey),
-        sectionLabel: t(SECTION_LABELS.get(meta.section) ?? meta.labelKey),
+    for (const entry of entries) {
+      const haystack = settingsPanelHaystack(entry.meta, {
+        label: t(entry.meta.labelKey),
+        description: t(entry.meta.descriptionKey),
+        sectionLabel: t(SECTION_LABELS.get(entry.meta.section) ?? entry.meta.labelKey),
       });
-      if (matchesSettingsQuery(haystack, query)) matched.add(meta.id);
+      if (matchesSettingsQuery(haystack, query)) matched.add(entry.meta.id);
     }
   }
-  const visibleIds = new Set(
-    searching ? [...matched] : SETTINGS_PANELS.map((entry) => entry.id),
-  );
-  const entries = createSettingsPanelEntries({
-    autoCreateCard, providers: providerListNode, panelIds: visibleIds,
-  });
 
   // 深链：首帧与 hashchange 都滚动定位，并短暂高亮目标面板
   React.useEffect(() => {
@@ -124,27 +112,19 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
     let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     const focusHash = () => {
       const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
-      setActiveHash(hash);
       if (!hash) return;
       // 搜索过滤可能隐藏目标面板，先清空再滚动
       setQuery('');
       if (scrollTimer) clearTimeout(scrollTimer);
-      const startedAt = Date.now();
-      const targetId = resolveSettingsHash(hash).targetId;
-      const locate = () => {
-        const target = document.getElementById(targetId);
-        if (!target) {
-          if (Date.now() - startedAt < 1000) scrollTimer = setTimeout(locate, 16);
-          return;
-        }
-        if (targetId.startsWith('panel-')) shortcuts.remember(targetId.slice('panel-'.length));
-        // 直接 hash 可能跨越十几个重型面板：即时定位，避免长距离 smooth 动画被布局更新拖住。
-        target.scrollIntoView({ block: 'start', behavior: 'auto' });
-        setHighlight(targetId);
+      scrollTimer = setTimeout(() => {
+        const target = document.getElementById(hash);
+        if (!target) return;
+        if (hash.startsWith('panel-')) shortcuts.remember(hash.slice('panel-'.length));
+        target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        setHighlight(hash);
         if (highlightTimer) clearTimeout(highlightTimer);
         highlightTimer = setTimeout(() => setHighlight(null), 2400);
-      };
-      scrollTimer = setTimeout(locate, 0);
+      }, 0);
     };
     const raf = requestAnimationFrame(focusHash);
     window.addEventListener('hashchange', focusHash);
@@ -158,7 +138,6 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
 
   const jumpToSection = (id: SettingsSectionId) => {
     setQuery('');
-    setActiveHash(settingsSectionAnchor(id));
     requestAnimationFrame(() => {
       document.getElementById(settingsSectionAnchor(id))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     });
@@ -166,7 +145,6 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
 
   const openPanel = (id: string) => {
     setQuery('');
-    setActiveHash(settingsPanelAnchor(id));
     const anchor = settingsPanelAnchor(id);
     if (window.location.hash === `#${anchor}`) {
       window.dispatchEvent(new Event('hashchange'));
@@ -242,10 +220,7 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
                 >
                   {t(section.labelKey)}
                 </div>
-                <SettingsSectionGate
-                  section={section.id}
-                  forceMount={shouldForceMountSettingsSection(searching, hashSection, section.id)}
-                >
+                <PanelVisibilityGate className="space-y-4 pt-4">
                   {sectionEntries.map((entry) => {
                     const anchor = settingsPanelAnchor(entry.meta.id);
                     return (
@@ -263,11 +238,11 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
                           pinned={shortcuts.isPinned(entry.meta.id)}
                           onToggle={() => shortcuts.togglePin(entry.meta.id)}
                         />
-                        {entry.render()}
+                        {entry.node}
                       </div>
                     );
                   })}
-                </SettingsSectionGate>
+                </PanelVisibilityGate>
               </div>
             );
           })}
@@ -287,7 +262,19 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
           <ProviderFormDialog open={dialogOpen} onOpenChange={setDialogOpen} provider={editing} />
         </div>
 
-        <SettingsSectionNav onJump={jumpToSection} />
+        {/* 右侧：sticky 分组导航（lg+ 可见） */}
+        <nav aria-label={t('settings.title')} className="sticky top-0 hidden h-fit w-48 shrink-0 space-y-1 lg:block">
+          {SETTINGS_SECTIONS.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => jumpToSection(section.id)}
+              className="block w-full rounded px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+            >
+              {t(section.labelKey)}
+            </button>
+          ))}
+        </nav>
       </div>
     </PageShell>
   );

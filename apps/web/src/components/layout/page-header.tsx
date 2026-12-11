@@ -14,7 +14,7 @@ export function PageHeader({ title, description, actions, icon, className }: Pag
   return (
     <header
       className={cn(
-        'flex flex-wrap items-start justify-between gap-3 border-b bg-ui-card px-4 py-3 sm:px-6 sm:py-4',
+        'flex flex-wrap items-start justify-between gap-3 border-b bg-ui-card px-6 py-4',
         className,
       )}
     >
@@ -56,7 +56,7 @@ export function PageBody({
   ...rest
 }: React.ComponentPropsWithoutRef<'div'>) {
   return (
-    <div className={cn('flex-1 overflow-auto p-4 sm:p-6', className)} {...rest}>
+    <div className={cn('flex-1 overflow-auto p-6', className)} {...rest}>
       {children}
     </div>
   );

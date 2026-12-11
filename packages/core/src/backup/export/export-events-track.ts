@@ -27,7 +27,6 @@ import { computeNextRunMs } from '../../scheduler/next-run';
 import { serializeWorkspaceTrack } from './export-workspace';
 import { serializeSelfTrack } from './export-self-track';
 import { serializeMeetingMemoryTrack } from './export-meeting-memory';
-import { serializeMeetingKnowledgeTrack } from './export-meeting-knowledge';
 import { serializeStoryLineTrack } from './export-story-line';
 
 export type EventsTrackManifest = NonNullable<BackupManifest['tracks']['events']>;
@@ -88,15 +87,6 @@ function readVrmAvatarRefs(db: DatabaseInstance): BackupVrmAvatarEntry[] {
   });
 }
 
-export function stripRuntimeSourceAvailability<T extends { knowledgeRefs?: unknown[] }>(messages: T[]): T[] {
-  return messages.map((message) => message.knowledgeRefs ? { ...message, knowledgeRefs: message.knowledgeRefs
-    .map((ref) => {
-      if (!ref || typeof ref !== 'object') return ref;
-      const { available: _available, ...persisted } = ref as { available?: boolean };
-      return persisted;
-    }) } : message);
-}
-
 export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const assistantsRepo = createAssistantRepository(db);
   const scheduledTaskRepo = createScheduledTaskRepository(db, { computeNextRunMs });
@@ -117,9 +107,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const cards = cardsRepo.list();
   const stageScenes = stageScenesRepo.list();
   const meetings = meetingRepo.list();
-  // available 是目标库读取时的文档存在性视图，不属于可移植引用；导出必须剥离。
-  const meetingMessages = stripRuntimeSourceAvailability(
-    meetings.flatMap((meeting) => meetingRepo.listMessages(meeting.id)));
+  const meetingMessages = meetings.flatMap((meeting) => meetingRepo.listMessages(meeting.id));
   // v2.6：会议结论/行动项随会议归档；行动项保留回链 id（目标库缺提醒/Flow run 时不阻断）
   const meetingConclusions = meetings
     .map((meeting) => conclusionRepo.getConclusion(meeting.id))
@@ -137,7 +125,6 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const self = serializeSelfTrack(db);
   // v6.20：会议记忆设置/批次/候选（含接收者）/来源/正式授权
   const meetingMemory = serializeMeetingMemoryTrack(db);
-  const meetingKnowledge = serializeMeetingKnowledgeTrack(db);
   const storyLine = serializeStoryLineTrack(db);
 
   const files: Record<string, string> = {
@@ -159,7 +146,6 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     'meetingActionItems.json': JSON.stringify(meetingActionItems, null, 2),
     'self.json': self.json,
     ...meetingMemory.files,
-    ...meetingKnowledge.files,
     ...storyLine.files,
   };
 
@@ -185,7 +171,6 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     meetingMemorySourceCount: meetingMemory.counts.sources,
     meetingMemoryGrantCount: meetingMemory.counts.grants,
     meetingMemorySnapshot: true,
-    meetingKnowledgeGrantCount: meetingKnowledge.counts.grants,
     storyEventCount: storyLine.counts.events,
     storyThreadCount: storyLine.counts.threads,
     storyMigrationCount: storyLine.counts.migrations,
@@ -222,7 +207,6 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     meetingMemory.counts.candidates +
     meetingMemory.counts.sources +
     meetingMemory.counts.grants +
-    meetingKnowledge.counts.grants +
     storyLine.counts.events +
     storyLine.counts.threads +
     storyLine.counts.migrations +

@@ -3,7 +3,6 @@ import type {
   PetChatWindowState,
   PetCloseReason,
   PetOpenChange,
-  AppWindowRole,
   WbfmPetBridge,
   WbfmPetChatWindowBridge,
   WbfmVoiceBridge,
@@ -275,15 +274,10 @@ const background: WbfmBackgroundBridge = {
   remove: (id) => ipcRenderer.invoke('background:remove', id) as Promise<boolean>,
 };
 
-const appWindow = {
-  getRole: () => ipcRenderer.invoke('app:get-window-role') as Promise<AppWindowRole>, getRoleSync: () => ipcRenderer.sendSync('app:get-window-role-sync') as AppWindowRole,
-};
-
 contextBridge.exposeInMainWorld('wbfm', {
   token,
   baseUrl,
   isManaged: Boolean(token),
-  appWindow,
   updater,
   commandPalette,
   shortcuts,

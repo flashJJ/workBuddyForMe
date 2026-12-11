@@ -1,7 +1,6 @@
 import type { VRM } from '@pixiv/three-vrm';
 import { DEFAULT_EXPRESSION, type ExpressionTag } from '../expression/expression-parser';
 import { KkFaceDriver, resolveKkExpression, stripMouthMorphs, stripOpenMouthMorphs, type KkIntensity } from './kk';
-import { BlinkSchedule } from '../performance/gesture';
 
 /** three-vrm expressionManager preset 名；null = 不叠加任何预设（自然睁眼） */
 const VRM_EXPRESSION_MAP: Record<ExpressionTag, string | null> = {
@@ -71,10 +70,6 @@ export class VrmFaceLayer {
   private blinkProgress = 0;    // 当前眨眼进度 0..1，0=未在播
   private blinkDuration = 0.35; // 秒
   private blinkNextDelay = 0;   // 距下次眨眼剩余秒
-  private blinkSpeaking = false;
-  private blinkListening = false;
-  private readonly blinkSchedule = new BlinkSchedule();
-  private doubleBlinkAt: number | null = null;
 
   private lipLevel = 0;
   /** v3.0 P1：睡眠时强制闭眼、表情回到放松 */
@@ -129,7 +124,6 @@ export class VrmFaceLayer {
     if (sleeping) this.resetVisemes();
     else {
       this.scheduleNextBlink();
-      this.clearBlinkWeights();
       this.applyNow(
         this.flashTag ?? this.baseExpression,
         this.flashTag ? this.flashIntensity : this.baseIntensity,
@@ -168,17 +162,15 @@ export class VrmFaceLayer {
         ? 0.18 + 0.12 * Math.sin(performance.now() / 90)
         : 0;
     const target = speaking ? Math.min(1, Math.max(level, fallback)) : 0;
-    this.blinkSpeaking = speaking;
     const duration = target > this.lipCurrent ? LIP_ATTACK_SECONDS : LIP_RELEASE_SECONDS;
     this.lipCurrent = approach(this.lipCurrent, target, dt / duration);
     try { em.setValue('aa', this.lipCurrent); } catch { /* aa morph 可能不存在 */ }
   }
 
   /** 程序化眨眼（每帧 Step 9） */
-  applyBlink(dt: number, listening = false): void {
+  applyBlink(dt: number): void {
     const em = this.vrm.expressionManager;
     if (!em) return;
-    this.blinkListening = listening;
     if (this.sleeping) {
       try {
         em.setValue('blink', 1);
@@ -193,9 +185,7 @@ export class VrmFaceLayer {
       this.blinkProgress -= dt / this.blinkDuration;
       if (this.blinkProgress <= 0) {
         this.blinkProgress = 0;
-        this.blinkNextDelay = this.blinkSchedule.nextDelaySeconds(this.blinkSpeaking, this.blinkListening);
-        const doubleBlink = this.blinkSchedule.nextDoubleBlink();
-        this.doubleBlinkAt = doubleBlink ? performance.now() + doubleBlink.delayMs : null;
+        this.blinkNextDelay = 2 + Math.random() * 4;
       }
       const envelope = Math.sin((1 - this.blinkProgress) * Math.PI);
       try {
@@ -204,11 +194,6 @@ export class VrmFaceLayer {
         em.setValue('winkRight', envelope * 0.8);
       } catch { /* morph 可能不存在 */ }
     } else {
-      if (this.doubleBlinkAt != null && performance.now() >= this.doubleBlinkAt) {
-        this.doubleBlinkAt = null;
-        this.triggerBlink();
-        return;
-      }
       this.blinkNextDelay -= dt;
       if (this.blinkNextDelay <= 0) this.triggerBlink();
     }
@@ -218,21 +203,10 @@ export class VrmFaceLayer {
     this.blinkProgress = 1;
   }
 
-  private clearBlinkWeights(): void {
-    const em = this.vrm.expressionManager;
-    if (!em) return;
-    try {
-      em.setValue('blink', 0);
-      em.setValue('winkLeft', 0);
-      em.setValue('winkRight', 0);
-    } catch { /* morph 可能不存在 */ }
-  }
-
   /** 重置随机眨眼计时（唤醒后重新开始 2–6s 周期） */
   private scheduleNextBlink(): void {
     this.blinkProgress = 0;
-    this.doubleBlinkAt = null;
-    this.blinkNextDelay = this.blinkSchedule.nextDelaySeconds(this.blinkSpeaking, this.blinkListening);
+    this.blinkNextDelay = 2 + Math.random() * 4;
   }
 
   /** 写表情：KK 模型走 118 morph 组合，其余模型退回 VRM 标准预设 */

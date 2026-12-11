@@ -14,8 +14,6 @@ import {
 } from '@wbfm/core/meeting';
 import { buildPersonaBlock, resolveChatTargetForModelId } from '@wbfm/core/chat';
 import { recallMeetingStory } from '@wbfm/core/story-line';
-import { createRetrievalService } from '@wbfm/core/retrieval';
-import { createMeetingKnowledgeContext } from '@wbfm/core/meeting';
 import type { MemoryService } from '@wbfm/core/memory';
 import type { ServiceDeps } from '@wbfm/core/services';
 import type { AssistantsService } from '@wbfm/core/services';
@@ -44,15 +42,9 @@ export function createMeetingDeps(
     repo: createMemoryRepository(deps.db),
     sources: createMeetingMemorySourceRepo(deps.db),
   });
-  const retrieval = createRetrievalService(deps);
-  const retrieveKnowledge = retrieval.retrieve.bind(retrieval);
 
   return {
     db: deps.db,
-    ...(deps.audit ? { audit: deps.audit } : {}),
-    permissions: deps.permissions,
-    agentPolicy: deps.agentPolicy,
-    retrieveKnowledge,
     memory: memories,
     isMemoryEnabled: (id) => getAssistant(id)?.memoryEnabled === true,
     onMeetingFinished: (meetingId) => {
@@ -105,11 +97,6 @@ export function createMeetingDeps(
         },
       };
     },
-    readMeetingKnowledge: (knowledgeParams) => createMeetingKnowledgeContext({
-      deps,
-      retrieveChunks: retrieveKnowledge,
-      getMeeting: (id) => meetingRepo.findById(id),
-    }, knowledgeParams),
     onEvent: (meetingId, event) => {
       // v2.20：只落图需要的事件；delta 是流式帧，error 不进入图
       if (event.event === 'meeting_delta' || event.event === 'meeting_story_recall' || event.event === 'error') return;

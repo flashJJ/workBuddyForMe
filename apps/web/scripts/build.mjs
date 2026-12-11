@@ -16,16 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(here, '..');
-const distDir = process.env.WBFM_NEXT_DIST_DIR || '.next';
-const nextDir = path.resolve(webDir, distDir);
-if (nextDir !== webDir && !nextDir.startsWith(`${webDir}${path.sep}`)) {
-  throw new Error('WBFM_NEXT_DIST_DIR 必须位于 apps/web 目录内');
-}
+const nextDir = path.join(webDir, '.next');
 const buildHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-next-build-home-'));
-const managedTypeFiles = ['tsconfig.json', 'next-env.d.ts'].map((name) => {
-  const file = path.join(webDir, name);
-  return { file, content: fs.existsSync(file) ? fs.readFileSync(file) : null };
-});
 const require = createRequire(import.meta.url);
 const nextBin = require.resolve('next/dist/bin/next');
 
@@ -105,9 +97,5 @@ try {
     assertStandaloneTrace();
   }
 } finally {
-  for (const { file, content } of managedTypeFiles) {
-    if (content === null) fs.rmSync(file, { force: true });
-    else fs.writeFileSync(file, content);
-  }
   fs.rmSync(buildHome, { recursive: true, force: true });
 }

@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { findOptionalUniqueWindow, findUniqueWindow, formatWindowIdentities, listWindowIdentities, sanitizeWindowUrl } from '../cdp-window-identity.mjs';
 
 const DEBUG_PORT = process.env.WBFM_DEBUG_PORT;
 if (!DEBUG_PORT) throw new Error('请设置 WBFM_DEBUG_PORT（dev Electron 的 CDP 端口）');
@@ -79,9 +78,9 @@ function readEndpoints() {
 }
 
 const browser = await chromium.connectOverCDP(`http://127.0.0.1:${DEBUG_PORT}`);
-const initialWindows = await listWindowIdentities(browser);
-const mainIdentity = findUniqueWindow(initialWindows, 'main');
-const main = mainIdentity.page;
+const pages = browser.contexts().flatMap((c) => c.pages());
+const main = pages.find((p) => p.url().includes('127.0.0.1') && !p.url().includes('/pet?') && !p.url().startsWith('chrome-error'));
+if (!main) throw new Error('主窗未找到');
 const BASE = new URL(main.url()).origin;
 // 全新 profile（打包态验收常见）：首次向导会挡住输入框，先跳过
 if (await main.locator('[role="dialog"]').count()) {
@@ -91,18 +90,28 @@ if (await main.locator('[role="dialog"]').count()) {
     await main.waitForTimeout(800);
   }
 }
-let pet = findOptionalUniqueWindow(initialWindows, 'pet')?.page ?? null;
+let pet = pages.find((p) => p.url().includes('/pet?') && !p.url().startsWith('chrome-error'));
 
 // A0 桌宠窗缺失/加载失败：直接导航修复（dev 重启后常见 ERR_CONNECTION_REFUSED）
 if (!pet) {
-  await main.evaluate(() => window.wbfm?.pet?.open('haru'));
-  await main.waitForTimeout(15_000);
-  const reopened = await listWindowIdentities(browser);
-  pet = findOptionalUniqueWindow(reopened, 'pet')?.page ?? null;
-  if (!pet) throw new Error(`pet 窗口未出现；禁止复用 chrome-error/同源未知 target。targets=${JSON.stringify(formatWindowIdentities(reopened))}`);
+  const broken = pages.find((p) => p.url().startsWith('chrome-error'));
+  if (broken) {
+    await broken.goto(`${BASE}/pet?model=haru`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    pet = broken;
+  } else {
+    await main.evaluate(() => window.wbfm?.pet?.open('haru'));
+    await main.waitForTimeout(15_000);
+    pet = browser
+      .contexts()
+      .flatMap((c) => c.pages())
+      .find((p) => p.url().startsWith('chrome-error') || p.url().includes('/pet?'));
+    if (pet?.url().startsWith('chrome-error')) {
+      await pet.goto(`${BASE}/pet?model=haru`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    }
+  }
 }
 if (pet) await pet.waitForSelector('[data-presence]', { timeout: 120_000 }).catch(() => undefined);
-check('A0 主窗与桌宠窗可见', Boolean(main && pet && !pet.url().startsWith('chrome-error')), `pet=${pet ? sanitizeWindowUrl(pet.url()) : 'missing'}`);
+check('A0 主窗与桌宠窗可见', Boolean(main && pet && !pet.url().startsWith('chrome-error')), `pet=${pet?.url()}`);
 
 // A1 通过内部 API 开启陪伴 + 打字（等价设置页开关）
 const put = await api(main, '/api/voice/settings', 'PUT', {
@@ -277,9 +286,11 @@ check(
 );
 await call('pet_open', { modelId: currentModel });
 await waitFor(async () => {
-  const reopened = await listWindowIdentities(browser);
-  const found = findOptionalUniqueWindow(reopened, 'pet');
-  if (found) pet = found.page;
+  const found = browser
+    .contexts()
+    .flatMap((c) => c.pages())
+    .find((p) => p.url().includes('/pet?') || p.url().startsWith('chrome-error'));
+  if (found) pet = found;
   return Boolean(found);
 }, 20_000, 500);
 

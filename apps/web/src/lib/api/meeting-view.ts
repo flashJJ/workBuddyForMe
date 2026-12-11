@@ -37,7 +37,7 @@ export function mergeMeetingMessages(
   return merged.sort((a, b) => a.seq - b.seq);
 }
 
-export type MeetingTurnState = 'running' | 'idle' | 'stopped' | 'interrupted';
+export type MeetingTurnState = 'running' | 'idle' | 'stopped';
 
 export interface MeetingTurnSnapshot {
   active: boolean;

@@ -20,8 +20,6 @@ export interface MeetingSsePayloadMap {
     meetingId: string;
     speakerId: string;
     phase: MeetingRecallPhase;
-    /** v7.3：复用阶段通道区分知识检索；旧客户端忽略，缺省按 story。 */
-    kind?: 'story' | 'knowledge';
   };
   meeting_message: {
     meetingId: string;
@@ -37,6 +35,6 @@ export interface MeetingSsePayloadMap {
     meetingId: string;
     turnId: string;
     revision: number;
-    state: 'running' | 'idle' | 'stopped' | 'interrupted';
+    state: 'running' | 'idle' | 'stopped';
   };
 }

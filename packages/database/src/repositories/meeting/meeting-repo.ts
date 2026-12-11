@@ -1,12 +1,10 @@
 import {
   serializeMeetingStoryRefs,
   parseMeetingStoryRefsJson,
-  serializeMeetingKnowledgeRefs,
-  parseMeetingKnowledgeRefsJson,
   type MeetingMode,
   type MeetingStatus,
 } from '@wbfm/shared/schemas';
-import type { MeetingKnowledgeRef, MeetingMessageRecord, MeetingRecord, MeetingStoryRef } from '@wbfm/shared/types';
+import type { MeetingMessageRecord, MeetingRecord, MeetingStoryRef } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '../../client';
 import { newId, nowIso } from '../ops/mappers';
 
@@ -33,7 +31,6 @@ interface MeetingMessageRow {
   emotion_tag: string | null;
   truncated: number;
   story_refs_json?: string;
-  knowledge_refs_json?: string;
   created_at: string;
 }
 
@@ -64,10 +61,7 @@ export interface MeetingRepositoryDiagnostic {
   }) => void;
 }
 
-function mapMessage(row: MeetingMessageRow, diagnostic?: MeetingRepositoryDiagnostic,
-  availableDocuments?: ReadonlySet<string> | null): MeetingMessageRecord {
-  const knowledgeRefs = parseMeetingKnowledgeRefsJson(row.knowledge_refs_json)
-    .map((ref) => availableDocuments ? { ...ref, available: availableDocuments.has(ref.documentId) } : ref);
+function mapMessage(row: MeetingMessageRow, diagnostic?: MeetingRepositoryDiagnostic): MeetingMessageRecord {
   return {
     id: row.id,
     meetingId: row.meeting_id,
@@ -83,21 +77,8 @@ function mapMessage(row: MeetingMessageRow, diagnostic?: MeetingRepositoryDiagno
         meetingId: row.meeting_id, messageId: row.id, ...issue,
       });
     }),
-    knowledgeRefs,
     createdAt: row.created_at,
   };
-}
-
-/** 只查文档是否存在，不读取正文；无引用时返回 null，避免额外 SQL。 */
-function existingDocumentIds(db: DatabaseInstance, rows: MeetingMessageRow[]): Set<string> | null {
-  const ids = new Set(rows.flatMap((row) => parseMeetingKnowledgeRefsJson(row.knowledge_refs_json)
-    .map((ref) => ref.documentId)));
-  if (!ids.size) return null;
-  const found = new Set<string>();
-  for (const id of ids) {
-    if (db.prepare('SELECT 1 FROM documents WHERE id = ?').get(id)) found.add(id);
-  }
-  return found;
 }
 
 export interface MeetingCreateFields {
@@ -111,8 +92,6 @@ export interface MeetingCreateFields {
   memoryReadEnabled?: boolean;
   memoryCaptureEnabled?: boolean;
   storyRecallEnabled?: boolean;
-  knowledgeEnabled?: boolean;
-  knowledgeBaseId?: string | null;
 }
 
 export interface MeetingMessageInsert {
@@ -125,7 +104,6 @@ export interface MeetingMessageInsert {
   emotionTag?: string | null;
   truncated?: boolean;
   storyRefs?: MeetingStoryRef[];
-  knowledgeRefs?: MeetingKnowledgeRef[];
   createdAt?: string;
 }
 
@@ -174,13 +152,6 @@ export function createMeetingRepository(
           fields.storyRecallEnabled === true ? 1 : 0,
           ts,
         );
-        const knowledgeEnabled = fields.knowledgeEnabled === true && Boolean(fields.knowledgeBaseId);
-        db.prepare(
-          `INSERT INTO meeting_capability_grants
-             (meeting_id,knowledge_base_id,enabled,grant_version,updated_at)
-           VALUES (?,?,?,?,?)`,
-        ).run(id, knowledgeEnabled ? fields.knowledgeBaseId! : null,
-          knowledgeEnabled ? 1 : 0, knowledgeEnabled ? 1 : 0, ts);
       });
       tx();
       return this.findById(id)!;
@@ -224,8 +195,8 @@ export function createMeetingRepository(
           .prepare(`SELECT COALESCE(MAX(seq), 0) AS s FROM meeting_messages WHERE meeting_id = ?`)
           .get(fields.meetingId) as { s: number };
         db.prepare(
-          `INSERT INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,story_refs_json,knowledge_refs_json,created_at)
-           VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@storyRefsJson,@knowledgeRefsJson,@createdAt)`,
+          `INSERT INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,story_refs_json,created_at)
+           VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@storyRefsJson,@createdAt)`,
         ).run({
           id,
           meetingId: fields.meetingId,
@@ -237,7 +208,6 @@ export function createMeetingRepository(
           emotionTag: fields.emotionTag ?? null,
           truncated: fields.truncated ? 1 : 0,
           storyRefsJson: serializeMeetingStoryRefs(fields.storyRefs),
-          knowledgeRefsJson: serializeMeetingKnowledgeRefs(fields.knowledgeRefs),
           createdAt: ts,
         });
       });
@@ -245,15 +215,14 @@ export function createMeetingRepository(
       const row = db
         .prepare(`SELECT * FROM meeting_messages WHERE id = ?`)
         .get(id) as MeetingMessageRow;
-      return mapMessage(row, diagnostic, existingDocumentIds(db, [row]));
+      return mapMessage(row, diagnostic);
     },
 
     listMessages(meetingId) {
       const rows = db
         .prepare(`SELECT * FROM meeting_messages WHERE meeting_id = ? ORDER BY seq ASC`)
         .all(meetingId) as MeetingMessageRow[];
-      const existing = existingDocumentIds(db, rows);
-      return rows.map((row) => mapMessage(row, diagnostic, existing));
+      return rows.map((row) => mapMessage(row, diagnostic));
     },
 
     upsertMeetingIgnore(record) {
@@ -275,8 +244,8 @@ export function createMeetingRepository(
 
     upsertMessageIgnore(record) {
       db.prepare(
-        `INSERT OR IGNORE INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,story_refs_json,knowledge_refs_json,created_at)
-         VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@storyRefsJson,@knowledgeRefsJson,@createdAt)`,
+        `INSERT OR IGNORE INTO meeting_messages(id,meeting_id,seq,speaker_kind,speaker_id,speaker_name,content,emotion_tag,truncated,story_refs_json,created_at)
+         VALUES (@id,@meetingId,@seq,@speakerKind,@speakerId,@speakerName,@content,@emotionTag,@truncated,@storyRefsJson,@createdAt)`,
       ).run({
         id: record.id,
         meetingId: record.meetingId,
@@ -288,7 +257,6 @@ export function createMeetingRepository(
         emotionTag: record.emotionTag,
         truncated: record.truncated ? 1 : 0,
         storyRefsJson: serializeMeetingStoryRefs(record.storyRefs),
-        knowledgeRefsJson: serializeMeetingKnowledgeRefs(record.knowledgeRefs),
         createdAt: record.createdAt,
       });
     },
