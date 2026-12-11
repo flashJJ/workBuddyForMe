@@ -21,6 +21,7 @@ function fakeClient(overrides: Partial<ComputerChannelClient> = {}): {
   const client: ComputerChannelClient = {
     getInfo: () => null,
     snapshot: unavailable as never,
+    displaysList: unavailable as never,
     mouseMove: unavailable as never,
     mouseClick: unavailable as never,
     mouseScroll: unavailable as never,

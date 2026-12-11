@@ -25,6 +25,7 @@ function clientWith(run: ComputerChannelClient['snapshot']): ComputerChannelClie
   return {
     getInfo: () => null,
     snapshot: run,
+    displaysList: unavailable,
     mouseMove: unavailable,
     mouseClick: unavailable,
     mouseScroll: unavailable,

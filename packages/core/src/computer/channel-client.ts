@@ -16,6 +16,7 @@ import {
   mouseMoveArgsSchema,
   mouseScrollArgsSchema,
   screenSnapshotArgsSchema,
+  displayGeometrySnapshotSchema,
   uiaListArgsSchema,
   windowFocusArgsSchema,
   type AppLaunchArgs,
@@ -39,6 +40,7 @@ import {
   type MouseScrollArgs,
   type ScreenSnapshotArgs,
   type ScreenSnapshotResponse,
+  type DisplayGeometrySnapshot,
   type UiaListArgs,
   type UiaListResponse,
   type WindowFocusArgs,
@@ -59,6 +61,7 @@ export interface ComputerChannelClient {
   getInfo(): ComputerChannelInfo | null;
   /** 调用屏幕截图；通道缺失或请求失败抛 ChannelUnavailableError */
   snapshot(args: ScreenSnapshotArgs, signal?: AbortSignal): Promise<ScreenSnapshotResponse>;
+  displaysList(signal?: AbortSignal): Promise<DisplayGeometrySnapshot>;
   mouseMove(args: MouseMoveArgs, signal?: AbortSignal): Promise<InputActionResponse>;
   mouseClick(args: MouseClickArgs, signal?: AbortSignal): Promise<InputActionResponse>;
   mouseScroll(args: MouseScrollArgs, signal?: AbortSignal): Promise<InputActionResponse>;
@@ -141,6 +144,8 @@ export function createComputerChannelClient(
   return {
     getInfo,
     snapshot: (args, signal) => post('/screen/snapshot', args, signal, screenSnapshotArgsSchema),
+    displaysList: async (signal) => displayGeometrySnapshotSchema.parse(
+      await post('/displays/list', {}, signal)),
     mouseMove: (args, signal) => post('/input/mouse-move', args, signal, mouseMoveArgsSchema),
     mouseClick: (args, signal) => post('/input/mouse-click', args, signal, mouseClickArgsSchema),
     mouseScroll: (args, signal) => post('/input/mouse-scroll', args, signal, mouseScrollArgsSchema),
