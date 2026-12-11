@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SpatialRect } from './spatial/geometry';
 
 /**
  * v0.7 M1 屏幕感知契约：desktop 主进程控制通道 + screen_snapshot 工具。
@@ -63,16 +64,23 @@ export interface ScreenSnapshotResponse {
   sourceHeight: number;
   originX: number;
   originY: number;
-  /** 缩放比 = 成品图边长 / 源区域边长（等比） */
+  /** 实际缩放比 = 成品图 width / 源区域 width；取整后可能与计划值略有差异。 */
   scaleFactor: number;
+  /** v7.7 可选：源显示器与全局物理原点；旧客户端省略。 */
+  displayId?: string;
+  geometryVersion?: number;
+  /** 显示器 boundsPhysical 原点；不要与上面的裁剪 originX/Y 混用。 */
+  displayOriginX?: number;
+  displayOriginY?: number;
 }
 
 /* ---------------- v0.7 M2 键鼠 / 窗口 / UIA 契约 ---------------- */
 
 /** 键鼠坐标一律为真实屏幕物理像素（与截图换算后的坐标系一致） */
 export const mouseMoveArgsSchema = z.object({
-  x: z.number().int().min(0),
-  y: z.number().int().min(0),
+  // 物理全局坐标允许负原点副屏；仍必须是有限整数，不能传 NaN/Infinity。
+  x: z.number().int().finite(),
+  y: z.number().int().finite(),
 });
 export type MouseMoveArgs = z.infer<typeof mouseMoveArgsSchema>;
 
@@ -80,8 +88,8 @@ export const MOUSE_BUTTONS = ['left', 'right', 'middle'] as const;
 export type MouseButton = (typeof MOUSE_BUTTONS)[number];
 
 export const mouseClickArgsSchema = z.object({
-  x: z.number().int().min(0),
-  y: z.number().int().min(0),
+  x: z.number().int().finite(),
+  y: z.number().int().finite(),
   button: z.enum(MOUSE_BUTTONS).default('left'),
   double: z.boolean().default(false),
 });
@@ -130,6 +138,7 @@ export interface WindowInfo {
   title: string;
   processName: string;
   rect: { x: number; y: number; width: number; height: number };
+  spatialRect?: SpatialRect | null;
   isForeground: boolean;
 }
 
@@ -162,8 +171,10 @@ export interface UiaElement {
   controlType: string;
   /** AutomationId（可能为空） */
   automationId: string;
-  /** 真实屏幕物理像素矩形 */
+  /** 真实屏幕物理像素矩形（DPI 语义仍需真机矩阵确认） */
   rect: { x: number; y: number; width: number; height: number };
+  /** v7.7：可确定唯一显示器时的空间标注；未知/跨屏/旧几何为 null。 */
+  spatialRect?: SpatialRect | null;
   /** 是否可交互（IsEnabled && !IsOffscreen） */
   interactable: boolean;
 }
