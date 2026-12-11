@@ -5,7 +5,7 @@
 
 ## 规则
 
-1. 候选编号沿用 `candidates/` 中的 `NN`，排期时在前面加版本号，避免同一候选换号。
+1. 候选编号沿用 `candidates/` 中的 `NN`，排期时在前面加版本号，避免同一候选换号。标题与文件名中的“候选 NN”是**历史来源编号**，不表示当前仍未排期或未开发；当前状态以本目录状态列、`docs/roadmap/README.md` 版本索引和 `docs/plan/vX.Y/` 为准。
 2. 一个候选一个文件；多主题合并成一个版本时，保留各自文件并在版本方案中做映射。
 3. 版本发布后本目录不删除文件；状态改为「已发布」，并在 [roadmap README](../README.md) 登记。
 4. 正式方案、实施记录、验收与发行说明仍放 `docs/plan/vX.Y/` 与 `docs/roadmap/` 根目录，不混入本目录。
@@ -48,7 +48,7 @@
 | v6.8-01 | v6.8 | 有张桌子：场景组与课桌，工作态自动出现/收起 | 已排期 | [v6.8 方案](../../plan/archive/v6/v6.8/README.md) |
 | v6.9-01 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 已排期 | [v6.9 方案](../../plan/archive/v6/v6.9/README.md) |
 | v7.2-01 | v7.2 | 会议可靠性与性能体验并行；持久幂等、重启对账、SSE 重连与设置性能切片 | 发布候选收口中；仅单 Web 实例 | [v7.2 方案](../../plan/v7.2/README.md) |
-| v7.3-15 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | 实现与验收中；审查 3 项已修复，预算负例/真实问答/备份/最终 Review 未完成 | [正式方案](../../plan/v7.3/README.md) · [来源候选](./v7.3-15-assistant-meeting-capability-matrix.md) |
+| v7.3-15 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | Task 1–7 完成；最终复核无新增 actionable，pass-with-notes；原生文件选择器/清空原库恢复未覆盖 | [正式方案](../../plan/v7.3/README.md) · [来源候选](./v7.3-15-assistant-meeting-capability-matrix.md) |
 | v7.4-16 | v7.4 | 角色待机自然度：非周期微动、头眼/眨眼与语音调度 | R2 代码通过、整版验收 blocked；用户评分 4/5/5，漂浮已移除 | [正式方案](../../plan/v7.4/README.md) · [来源候选](./v7.4-16-avatar-idle-presence.md) |
 | v7.5-17 | v7.5 | 舞台 locomotion M0：位移与脚底接触测量 | M0 实施中；指标/VRM0/VRM1 baseline 已采，CMU 试播与完整生命周期未闭环，M1 no-go | [正式规格](../../plan/v7.5/spec.md) · [任务](../../plan/v7.5/tasks.md) · [来源候选](./v7.5-17-stage-locomotion.md) |
 | v7.6-18 | v7.6 | Windows 桌宠窗口漫游 | 决策门未通过，暂不实现 | [决策记录](../../plan/v7.6/README.md) · [来源候选](./v7.6-18-desktop-pet-roaming.md) |
