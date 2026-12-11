@@ -44,8 +44,8 @@ export function createMouseMoveTool(client: ComputerChannelClient): Tool {
     parameters: {
       type: 'object',
       properties: {
-        x: { type: 'integer', minimum: 0, description: '目标横坐标（物理像素）' },
-        y: { type: 'integer', minimum: 0, description: '目标纵坐标（物理像素）' },
+        x: { type: 'integer', description: '目标横坐标（物理全局像素，允许负原点副屏）' },
+        y: { type: 'integer', description: '目标纵坐标（物理全局像素，允许负原点副屏）' },
       },
       required: ['x', 'y'],
       additionalProperties: false,
@@ -69,8 +69,8 @@ export function createMouseClickTool(client: ComputerChannelClient): Tool {
     parameters: {
       type: 'object',
       properties: {
-        x: { type: 'integer', minimum: 0 },
-        y: { type: 'integer', minimum: 0 },
+        x: { type: 'integer', description: '物理全局 x，允许负原点副屏' },
+        y: { type: 'integer', description: '物理全局 y，允许负原点副屏' },
         button: { type: 'string', enum: ['left', 'right', 'middle'], description: '按键，默认 left' },
         double: { type: 'boolean', description: '是否双击，默认 false' },
       },

@@ -76,6 +76,28 @@ describe('computer channel client', () => {
     expect(result.width).toBe(100);
   });
 
+  it('displaysList 校验几何快照且不触发截图参数', async () => {
+    fs.writeFileSync(infoPath, JSON.stringify(INFO));
+    const snapshot = {
+      geometryVersion: 3, observedAt: 1000,
+      displays: [{
+        displayId: 'left', geometryVersion: 3, scaleFactor: 1.5,
+        boundsPhysical: { x: -1920, y: 0, width: 1920, height: 1080 },
+        workAreaPhysical: { x: -1920, y: 0, width: 1920, height: 1040 },
+        boundsDip: { x: -1280, y: 0, width: 1280, height: 720 },
+        isPrimary: false, observedAt: 1000,
+      }],
+    };
+    let seenUrl = '';
+    const fetchImpl: typeof fetch = (async (url: unknown) => {
+      seenUrl = String(url);
+      return new Response(JSON.stringify(snapshot), { status: 200 });
+    }) as typeof fetch;
+    const client = createComputerChannelClient({ infoPath, fetchImpl });
+    await expect(client.displaysList()).resolves.toEqual(snapshot);
+    expect(seenUrl).toContain('/displays/list');
+  });
+
   it('HTTP 非 2xx / 网络错误 → ChannelUnavailableError', async () => {
     fs.writeFileSync(infoPath, JSON.stringify(INFO));
     const unauth: typeof fetch = (async () => new Response('{"error":"unauthorized"}', { status: 401 })) as typeof fetch;
