@@ -32,6 +32,7 @@ import type {
   UiaListResponse,
   WindowFocusArgs,
   WindowListResponse,
+  DisplayGeometrySnapshot,
 } from '@wbfm/shared/schemas';
 import type http from 'node:http';
 
@@ -41,6 +42,7 @@ import type http from 'node:http';
  */
 export interface ComputerChannelHandlers {
   snapshot(args: ScreenSnapshotArgs): Promise<ScreenSnapshotResponse>;
+  displaysList?(): Promise<DisplayGeometrySnapshot>;
   mouseMove?(args: MouseMoveArgs): Promise<InputActionResponse>;
   mouseClick?(args: MouseClickArgs): Promise<InputActionResponse>;
   mouseScroll?(args: MouseScrollArgs): Promise<InputActionResponse>;
