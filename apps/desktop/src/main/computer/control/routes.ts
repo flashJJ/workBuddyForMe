@@ -53,6 +53,11 @@ export const ROUTES: Route[] = [
     invoke: (h, a) => h.snapshot(a as ScreenSnapshotArgs),
   },
   {
+    path: '/displays/list',
+    schema: null,
+    invoke: (h) => h.displaysList?.(),
+  },
+  {
     path: '/input/mouse-move',
     schema: mouseMoveArgsSchema,
     invoke: (h, a) => h.mouseMove?.(a as MouseMoveArgs),

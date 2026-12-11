@@ -14,6 +14,7 @@ import {
   type ComputerChannelHandlers,
 } from './control-channel';
 import { captureScreenSnapshot } from './screen';
+import { DisplayGeometryRegistry, adaptUiaElements, adaptWindows } from './display';
 import { createNutInputBackend } from './input';
 import { listUiaElements } from './uia';
 import { focusWindow, launchApp, listWindows } from './windows';
@@ -44,8 +45,10 @@ export async function startComputerControl(deps: {
   let channel: ComputerChannel | null = null;
   let discoveryFile: string | null = null;
   const browserSessions = createBrowserSessionManager();
+  const displayGeometry = new DisplayGeometryRegistry();
 
   const shutdownSync = (): void => {
+    displayGeometry.dispose();
     browserSessions.closeAll();
     overlay?.close();
     overlay = null;
@@ -83,7 +86,7 @@ export async function startComputerControl(deps: {
           await new Promise((r) => setTimeout(r, 350));
         }
         try {
-          return await captureScreenSnapshot(args);
+          return await captureScreenSnapshot(args, displayGeometry);
         } finally {
           if (win && wasVisible && !wasMinimized) {
             win.restore();
@@ -91,6 +94,7 @@ export async function startComputerControl(deps: {
           }
         }
       },
+      displaysList: async () => displayGeometry.getSnapshot(),
       mouseMove: async ({ x, y }) => (await input.moveMouse(x, y), { ok: true as const }),
       mouseClick: async ({ x, y, button, double }) => {
         await input.moveMouse(x, y);
@@ -102,10 +106,24 @@ export async function startComputerControl(deps: {
       mousePosition: () => input.getMousePosition(),
       keyboardType: async ({ text }) => (await input.typeText(text), { ok: true as const }),
       keyboardPress: async ({ keys }) => (await input.pressKeys(keys), { ok: true as const }),
-      windowList: () => listWindows({ runner: psRunner }),
+      windowList: async () => {
+        const geometry = displayGeometry.getSnapshot();
+        const result = await listWindows({ runner: psRunner });
+        return {
+          ...result,
+          windows: adaptWindows(result.windows, geometry.displays, geometry.geometryVersion, geometry.observedAt),
+        };
+      },
       windowFocus: async (a) => (await focusWindow(a, { runner: psRunner }), { ok: true as const }),
       appLaunch: async (a) => (await launchApp(a), { ok: true as const }),
-      uiaList: (a) => listUiaElements(a, { runner: psRunner }),
+      uiaList: async (a) => {
+        const geometry = displayGeometry.getSnapshot();
+        const result = await listUiaElements(a, { runner: psRunner });
+        return {
+          ...result,
+          elements: adaptUiaElements(result.elements, geometry.displays, geometry.geometryVersion, geometry.observedAt),
+        };
+      },
       // v2.13 M5：隔离网页（每个 runId 独立临时 session；closeAll 由 shutdownSync 回收）
       browserOpen: (a) => browserSessions.open(a),
       browserRead: (a) => browserSessions.read(a),
