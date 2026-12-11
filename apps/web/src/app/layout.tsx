@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { AppProviders } from './providers';
 import { PerfNavDebug } from './perf-nav-debug';
 import { AudioUnlockListener } from './audio-unlock';
-import { themeInitScript } from '@/components/theme/theme-provider';
-import { languageInitScript } from '@/lib/i18n/i18n-context';
+import { themeInitScript } from '@/components/theme/theme-registry';
+import { languageInitScript } from '@/lib/i18n/current-locale';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -17,6 +17,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script dangerouslySetInnerHTML={{ __html: languageInitScript }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var r=window.wbfm&&window.wbfm.appWindow&&window.wbfm.appWindow.getRoleSync?window.wbfm.appWindow.getRoleSync():null;if(r){document.documentElement.dataset.windowRole=r;}}catch(e){/* 无 preload 的普通浏览器或旧壳保持主布局。 */}",
+          }}
+        />
         {/* M4 桌宠窗：/pet 独立透明路由，head 阻塞阶段先打标（避免首帧刷不透明底色），
             CSS 据 data-pet 强制 html/body 透明；桌宠是独立 BrowserWindow，无路由跳转 */}
         <script

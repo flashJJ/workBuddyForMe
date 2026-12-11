@@ -5,15 +5,20 @@ import { apiGet, apiPut } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
 import type { AppSettings } from '@wbfm/shared/types';
 import { DEFAULT_THEME_ID, type ThemeId } from '@wbfm/shared/constants';
-import { resolveThemeMode, type ResolvedMode } from './theme-registry';
+import {
+  resolveThemeMode,
+  THEME_ID_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+  THEME_SYSTEM_QUERY,
+  themeInitScript,
+  type ResolvedMode,
+} from './theme-registry';
 
 /** 用户主题偏好（v1.2 起含 system） */
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-export const THEME_STORAGE_KEY = 'wbfm-theme';
-/** v1.8 命名主题缓存键（与明暗三态分开存，正交） */
-export const THEME_ID_STORAGE_KEY = 'wbfm-theme-id';
-const SYSTEM_QUERY = '(prefers-color-scheme: dark)';
+export { THEME_ID_STORAGE_KEY, THEME_STORAGE_KEY, themeInitScript };
+const SYSTEM_QUERY = THEME_SYSTEM_QUERY;
 
 interface ThemeContextValue {
   /** 用户选择的明暗偏好（light/dark/system；命名主题下记录其归属模式） */
@@ -39,12 +44,6 @@ function applyTheme(theme: ThemePreference, themeId: ThemeId): ResolvedMode {
   }
   return resolved;
 }
-
-/**
- * 在页面最早执行，避免深色/命名主题首帧闪烁。
- * 读 localStorage 两份缓存（明暗三态 + 命名主题），水合前就按上次偏好渲染。
- */
-export const themeInitScript = `(function(){try{var id=localStorage.getItem('${THEME_ID_STORAGE_KEY}')||'${DEFAULT_THEME_ID}';var t=localStorage.getItem('${THEME_STORAGE_KEY}')||'light';var dark=id==='nocturne-gold'?true:(id==='moonwhite'||id==='sakura'?false:(t==='dark'||(t==='system'&&window.matchMedia('${SYSTEM_QUERY}').matches)));document.documentElement.dataset.theme=id;if(dark)document.documentElement.classList.add('dark');}catch(e){}})();`;
 
 export function ThemeProvider({
   children,
