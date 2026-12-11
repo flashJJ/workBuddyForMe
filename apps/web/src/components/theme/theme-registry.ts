@@ -15,6 +15,13 @@ import {
   type Theme,
 } from '@wbfm/shared/constants';
 
+export const THEME_STORAGE_KEY = 'wbfm-theme';
+export const THEME_ID_STORAGE_KEY = 'wbfm-theme-id';
+export const THEME_SYSTEM_QUERY = '(prefers-color-scheme: dark)';
+
+/** 首帧主题初始化；必须由无 'use client' 模块供 root layout 直接内联。 */
+export const themeInitScript = `(function(){try{var id=localStorage.getItem('${THEME_ID_STORAGE_KEY}')||'${DEFAULT_THEME_ID}';var t=localStorage.getItem('${THEME_STORAGE_KEY}')||'light';var dark=id==='nocturne-gold'?true:(id==='moonwhite'||id==='sakura'?false:(t==='dark'||(t==='system'&&window.matchMedia('${THEME_SYSTEM_QUERY}').matches)));document.documentElement.dataset.theme=id;if(dark)document.documentElement.classList.add('dark');}catch(e){/* 隐私模式或存储不可用时沿用默认主题。 */}})();`;
+
 export type ResolvedMode = 'light' | 'dark';
 
 export interface ThemePreview {

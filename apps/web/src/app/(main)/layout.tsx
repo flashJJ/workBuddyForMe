@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { SkipLink } from '@/components/layout/skip-link';
 import { CommandPaletteHost } from '@/features/command-palette';
@@ -14,6 +15,11 @@ import { MainBackground, MainBackgroundModeProvider, MainWorkspaceGlass } from '
 /** 主工作区布局：侧边栏 + 内容区 + 命令面板（Ctrl+K）+ 快捷键浮层（Ctrl+/）+ 首启向导 */
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const role = useAppWindowRole();
+  React.useEffect(() => {
+    if (!role) return;
+    document.documentElement.dataset.windowRole = role;
+    return () => { delete document.documentElement.dataset.windowRole; };
+  }, [role]);
   if (role === 'pet') {
     return (
       <>

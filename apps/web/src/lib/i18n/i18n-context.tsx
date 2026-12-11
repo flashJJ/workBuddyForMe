@@ -14,11 +14,9 @@ import {
 } from '@wbfm/shared/i18n';
 import { apiGet, apiPut } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
-import { LANGUAGE_STORAGE_KEY } from './current-locale';
+import { DEFAULT_LOCALE, LANGUAGE_STORAGE_KEY } from './current-locale';
 
-export { LANGUAGE_STORAGE_KEY };
-
-const DEFAULT_LOCALE: Language = 'zh-CN';
+export { DEFAULT_LOCALE, LANGUAGE_STORAGE_KEY, languageInitScript } from './current-locale';
 
 const DICTS: Record<Language, MessageNode> = {
   'zh-CN': zhCN as MessageNode,
@@ -45,9 +43,6 @@ export interface I18nProviderProps {
   /** 缺键豁免前缀（P1 域允许 en 缺键回退中文）：点路径前缀，如 'flowEditor' */
   allowedMissingPrefixes?: string[];
 }
-
-/** 首屏最早同步 <html lang>，逻辑与 themeInitScript 对齐 */
-export const languageInitScript = `(function(){try{document.documentElement.lang=localStorage.getItem('${LANGUAGE_STORAGE_KEY}')||'${DEFAULT_LOCALE}';}catch(e){document.documentElement.lang='${DEFAULT_LOCALE}';}})();`;
 
 export function I18nProvider({
   children,

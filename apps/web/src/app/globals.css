@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* O-3：同步窗口角色在首帧先隐藏辅助窗工作台外壳，不等 React hydration。 */
+html[data-window-role='pet-chat'] [data-testid='app-sidebar'],
+html[data-window-role='pet-chat'] [data-testid='main-workspace-glass'],
+html[data-window-role='pet-chat'] [data-testid='music-mini-player'],
+html[data-window-role='pet-chat'] [data-testid='command-palette'],
+html[data-window-role='pet'] .relative.isolate.flex.h-screen {
+  display: none !important;
+}
+
 /* v6.3 M4：私聊模式隐藏全局导航，只留「和她说」 */
 html[data-pet-chat='1'] [data-testid='app-sidebar'],
 html[data-pet-chat='window'] [data-testid='app-sidebar'] {
