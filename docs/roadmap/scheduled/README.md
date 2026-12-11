@@ -48,3 +48,7 @@
 | v6.8-01 | v6.8 | 有张桌子：场景组与课桌，工作态自动出现/收起 | 已排期 | [v6.8 方案](../../plan/archive/v6/v6.8/README.md) |
 | v6.9-01 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 已排期 | [v6.9 方案](../../plan/archive/v6/v6.9/README.md) |
 | v7.2-01 | v7.2 | 会议可靠性与性能体验并行；持久幂等、重启对账、SSE 重连与设置性能切片 | v7.2.0 已打私库 tag；GitHub 未发布；仅单 Web 实例 | [v7.2 方案](../../plan/v7.2/README.md) |
+| v7.3-15 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | Task 1–7 完成、pass-with-notes；v7.3.0 发布准备中 | [正式方案](../../plan/v7.3/README.md) · [来源候选](./v7.3-15-assistant-meeting-capability-matrix.md) |
+| v7.4-16 | v7.4 | 角色待机自然度：非周期微动、头眼/眨眼与语音调度 | 同车代码保留，整版验收 blocked；无独立 tag | [正式方案](../../plan/v7.4/README.md) · [来源候选](./v7.4-16-avatar-idle-presence.md) |
+| v7.5-17 | v7.5 | 舞台 locomotion M0：位移与脚底接触测量 | M0 未完成、M1 no-go；同车代码/工具保留，无独立 tag | [正式规格](../../plan/v7.5/spec.md) · [任务](../../plan/v7.5/tasks.md) · [来源候选](./v7.5-17-stage-locomotion.md) |
+| v7.6-18 | v7.6 | Windows 桌宠窗口漫游 | 决策门未通过，暂不实现 | [决策记录](../../plan/v7.6/README.md) · [来源候选](./v7.6-18-desktop-pet-roaming.md) |

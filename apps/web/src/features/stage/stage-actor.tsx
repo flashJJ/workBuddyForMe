@@ -39,7 +39,8 @@ interface StageActorProps {
   outfit?: VrmOutfitId | null;
   actionLabelKey?: string;
   speaking: boolean;
-  showNameplate: boolean;
+  /** 其他成员发言：仅 VRM 倾听，不是当前发言者 */
+  listening?: boolean; showNameplate: boolean;
   /** 会议底部有转录/控制区时，姓名牌上移避免与输入框重叠。 */
   compactNameplate?: boolean;
   /** 窄屏只保留名字，减少与会议控制区的重叠面积。 */
@@ -259,6 +260,7 @@ export function StageActor(props: StageActorProps) {
           outfit={props.outfit}
           getLevel={props.getLevel}
           speaking={props.speaking}
+          listening={props.listening === true && !props.speaking}
           controllerRef={controllerRef}
           motionProfile="stage"
           onReady={() => props.onActorReady?.(props.slot)}

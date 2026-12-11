@@ -212,12 +212,15 @@ export type { StageSceneRecord } from './stage';
 export {
   MEETING_STORY_REF_LIMITS,
   MEETING_STORY_REF_KINDS,
+  MEETING_KNOWLEDGE_REF_LIMITS,
   MEETING_RECALL_PHASES,
 } from './meeting';
 export type {
   MeetingRecord,
   MeetingMessageRecord,
   MeetingStoryRef,
+  MeetingKnowledgeRef,
+  MeetingKnowledgeGrant,
   MeetingStoryRefKind,
   MeetingRecallPhase,
   MeetingDetailView,

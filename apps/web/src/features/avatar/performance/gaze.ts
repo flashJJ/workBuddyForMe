@@ -60,3 +60,47 @@ export function rigPitchSign(head: THREE.Object3D): number {
   const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
   return axis.x >= 0 ? 1 : -1;
 }
+
+export interface SaccadeConfig {
+  seed?: number; minIntervalMs?: number; maxIntervalMs?: number;
+  durationMs?: number; holdMs?: number; returnMs?: number;
+  maxYawRad?: number; maxPitchRad?: number;
+}
+
+/** 有界快扫 + 保持 + 回落；纯状态，不直接写骨骼 */
+export class GazeSaccadeState {
+  private state: number;
+  private nextAt = 0; private startAt = 0; private yaw = 0; private pitch = 0; private active = false;
+  private readonly config: Required<SaccadeConfig>;
+  constructor(config: SaccadeConfig = {}) {
+    this.config = { seed: 19, minIntervalMs: 2600, maxIntervalMs: 6200, durationMs: 120,
+      holdMs: 900, returnMs: 180, maxYawRad: 0.035, maxPitchRad: 0.014, ...config };
+    this.state = this.config.seed >>> 0 || 1;
+  }
+  private random(): number {
+    this.state = (Math.imul(this.state, 1664525) + 1013904223) >>> 0;
+    return this.state / 4294967296;
+  }
+  reset(now = 0): void { this.nextAt = now + this.config.minIntervalMs; this.active = false; this.yaw = 0; this.pitch = 0; }
+  update(now: number, dt: number, muted: boolean): { yaw: number; pitch: number } {
+    if (muted || !(dt >= 0)) { this.reset(now); return { yaw: 0, pitch: 0 }; }
+    if (this.nextAt === 0) this.reset(now);
+    if (!this.active && now >= this.nextAt) {
+      this.active = true; this.startAt = now;
+      this.yaw = (this.random() * 2 - 1) * this.config.maxYawRad;
+      this.pitch = (this.random() * 2 - 1) * this.config.maxPitchRad;
+    }
+    if (!this.active) return { yaw: 0, pitch: 0 };
+    const elapsed = now - this.startAt;
+    const { durationMs, holdMs, returnMs } = this.config;
+    let weight = 1;
+    if (elapsed < durationMs) weight = 1 - (1 - Math.max(0, Math.min(1, elapsed / durationMs))) ** 3;
+    else if (elapsed < durationMs + holdMs) weight = 1;
+    else if (elapsed < durationMs + holdMs + returnMs) weight = 1 - Math.max(0, Math.min(1, (elapsed - durationMs - holdMs) / returnMs));
+    else {
+      this.active = false; weight = 0;
+      this.nextAt = now + this.config.minIntervalMs + this.random() * (this.config.maxIntervalMs - this.config.minIntervalMs);
+    }
+    return { yaw: this.yaw * weight, pitch: this.pitch * weight };
+  }
+}

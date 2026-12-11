@@ -23,6 +23,8 @@ const VrmCanvas = dynamic(() => import('../vrm/vrm-canvas').then((m) => m.VrmCan
  * 作为可选字段挂在路由 props 上，Live2D 侧行为零变化。
  */
 export type AvatarCanvasRouterProps = Live2dCanvasProps & {
+  /** 倾听态（仅 VRM；Live2D 忽略） */
+  listening?: boolean;
   /** 表情强度（1 轻 / 2 中 / 3 强）；仅 VRM 的 KK morph 组合生效，Live2D 忽略 */
   expressionIntensity?: 1 | 2 | 3;
   /** 舞台相对位置朝向（弧度；仅 VRM 生效，Live2D 忽略） */

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDatabase, createMeetingRepository, type DatabaseInstance } from '@wbfm/database';
+import { createDatabase, createKnowledgeRepository, createMeetingKnowledgeGrantRepo, createMeetingRepository, type DatabaseInstance } from '@wbfm/database';
 import type { MemoryService } from '@wbfm/core/memory';
 import type { ServiceDeps, AssistantsService } from '@wbfm/core/services';
 import { createMeetingDeps } from './meeting-provider';
@@ -16,6 +16,24 @@ describe('会议故事回忆生产装配', () => {
     recall.mockClear();
   });
   afterEach(() => db.close());
+
+  it('知识上下文使用同一个检索服务，授权后不会因原始 deps 缺 retrieveKnowledge 而消失', async () => {
+    const meetings = createMeetingRepository(db);
+    meetings.create({ id: 'm-kb', topic: '知识', memberIds: ['a'], mode: 'manual', modelId: null });
+    createKnowledgeRepository(db).create({ id: 'kb1', name: '库', chunkSize: 500, chunkOverlap: 80 });
+    createMeetingKnowledgeGrantRepo(db).upsertRestored({ meetingId: 'm-kb', enabled: true,
+      knowledgeBaseId: 'kb1', grantVersion: 1 });
+    const assistants = { list: () => [{ id: 'a', name: 'A', memoryEnabled: false }] } as unknown as AssistantsService;
+    const deps = createMeetingDeps({ db } as ServiceDeps, assistants, {} as MemoryService);
+    const context = deps.readMeetingKnowledge!({ meetingId: 'm-kb', speakerId: 'a', memberIds: ['a'],
+      turnId: 'turn1', revision: 1, remainingCalls: () => 4, consumeCall: () => true,
+      signal: new AbortController().signal });
+    expect(context).not.toBeNull();
+    expect(context?.isAllowed?.()).toBe(true);
+    expect(context?.isCurrent()).toBe(true);
+    // 空库检索仍会经过 retrieve → retrieveMany；若丢失 this，这里会抛 TypeError。
+    await expect(context!.retrieve({ query: '任意查询' })).resolves.toMatchObject({ count: 0, refs: [] });
+  });
 
   it('每次查询重读最新成员与记忆开关；关闭故事开关不影响 current', () => {
     const repo = createMeetingRepository(db);

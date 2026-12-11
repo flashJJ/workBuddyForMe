@@ -22,7 +22,7 @@ import { BehaviorSceneBinding } from '../props/scene/behavior-scene';
 import { releaseVrmModel } from './release-model';
 
 export interface VrmSessionRuntime {
-  speaking: boolean;
+  speaking: boolean; listening?: boolean;
   level: () => number;
   mood: MotionMood;
   relationshipLevel: number;
@@ -163,7 +163,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       mood: runtime.mood,
       relationshipLevel: runtime.relationshipLevel,
     });
-    current.controller.update(runtime.speaking, runtime.level);
+    current.controller.update(runtime.speaking, runtime.level, runtime.listening === true);
     // v6.9.2：行为需要的场景道具由道具层反向确认（伏案必有桌，行为切走即收起）
     behaviorScene?.sync();
     deps.onFrame?.(dtMs);

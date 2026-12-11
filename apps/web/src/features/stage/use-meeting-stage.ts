@@ -71,7 +71,8 @@ function consumeMeetingFrame(frame: MeetingFrame, context: ConsumeContext): void
   } else if (frame.event === 'meeting_delta' && !context.ignoreDeltaRef.current) {
     dispatch({ type: 'delta', speakerId: frame.data.speakerId, text: frame.data.content });
   } else if (frame.event === 'meeting_story_recall') {
-    dispatch({ type: 'recall', speakerId: frame.data.speakerId, phase: frame.data.phase });
+    dispatch({ type: 'recall', speakerId: frame.data.speakerId, phase: frame.data.phase,
+      kind: frame.data.kind ?? 'story' });
   } else if (frame.event === 'meeting_message') {
     dispatch({ type: 'message', message: frame.data.message });
   } else if (frame.event === 'meeting_status') {

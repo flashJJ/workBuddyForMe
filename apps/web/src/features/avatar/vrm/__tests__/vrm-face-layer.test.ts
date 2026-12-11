@@ -51,6 +51,19 @@ describe('VrmFaceLayer v6.18 平滑', () => {
     expect(values.get('aa')).toBe(0);
   });
 
+  it('睡眠唤醒立即清除 blink/wink，不持续闭眼到下一次眨眼', () => {
+    const { layer, values } = makeLayer();
+    layer.setSleeping(true);
+    layer.applyBlink(0.016);
+    expect(values.get('blink')).toBe(1);
+    layer.setSleeping(false);
+    expect(values.get('blink')).toBe(0);
+    expect(values.get('winkLeft')).toBe(0);
+    expect(values.get('winkRight')).toBe(0);
+    layer.applyBlink(0.016);
+    expect(values.get('blink') ?? 0).toBe(0);
+  });
+
   it('说话态持续无声超过 1.5s 后停掉兜底并闭嘴', () => {
     const { layer, values } = makeLayer();
     for (let i = 0; i < 30; i += 1) layer.applyLipSync(true, () => 0, 0.1);
