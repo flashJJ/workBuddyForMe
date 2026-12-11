@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { petChatWorkbenchPath, registerPetChatNavigation, type PetChatNavigateEvent } from './pet-chat-navigation';
+import { describe, expect, it } from 'vitest';
+import { petChatWorkbenchPath } from './pet-chat-navigation';
 
 const boot = { url: 'http://127.0.0.1:42337' };
 
@@ -17,19 +17,5 @@ describe('petChatWorkbenchPath', () => {
   it('拒绝外站和非法 URL', () => {
     expect(petChatWorkbenchPath('https://evil.example/meetings', boot)).toBeNull();
     expect(petChatWorkbenchPath('not a url', boot)).toBeNull();
-  });
-
-  it('按 Electron 详情对象只拦截主框架工作台导航', () => {
-    const handlers: Array<(event: PetChatNavigateEvent) => void> = [];
-    const focusMain = vi.fn();
-    registerPetChatNavigation({ on: (_event, cb) => handlers.push(cb) }, boot, focusMain);
-    const prevent = vi.fn();
-    const emit = (url: string, isMainFrame: boolean) => handlers[0]!({ preventDefault: prevent, url, isMainFrame });
-    emit('http://127.0.0.1:42337/meetings?active=1#recent', true);
-    expect(prevent).toHaveBeenCalledTimes(1);
-    expect(focusMain).toHaveBeenCalledWith('/meetings?active=1#recent');
-    emit('http://127.0.0.1:42337/meetings', false);
-    emit('http://127.0.0.1:42337/chat?pet=1', true);
-    expect(prevent).toHaveBeenCalledTimes(1);
   });
 });

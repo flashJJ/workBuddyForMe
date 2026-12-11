@@ -64,7 +64,7 @@ describe('v13 故事线完整备份 roundtrip', () => {
 
     const { archive, manifest } = await exportBackup({ db: src, cipher: createWebCipher() },
       { tracks: ['events'] });
-    expect(manifest.backupSchemaVersion).toBe(CURRENT_BACKUP_SCHEMA_VERSION);
+    expect(manifest.backupSchemaVersion).toBe(14);
     expect(manifest.tracks.events).toMatchObject({
       storyEventCount: 1, storyThreadCount: 1, storyMigrationCount: 1,
       storyReviewCount: 4, storyReviewSourceCount: 4,

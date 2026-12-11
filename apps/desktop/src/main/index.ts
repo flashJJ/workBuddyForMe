@@ -28,10 +28,10 @@ import { installAppMenu } from './menu';
 import { startCipherServer, type CipherEndpoint } from './cipher-server';
 import { startComputerControl, type ComputerControl } from './computer/control-bootstrap';
 import { startManagedServer, type ManagedServer } from './server-manager';
-import { captureWindowState, createMainWindow, registerWindowRoleIpc, resolveWindowIcon, type WindowBootInfo } from './window';
+import { captureWindowState, createMainWindow, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
 import { PetManager } from './pet/pet-manager';
-import { createAppPetManager, getAppPetChatWindow, openFirstRunPet, restoreAppPetChatWindow } from './pet/pet-bootstrap';
+import { createAppPetManager, openFirstRunPet, restoreAppPetChatWindow } from './pet/pet-bootstrap';
 import { StageManager } from './stage/stage-manager';
 import { createAppTray, type AppTray } from './tray/app-tray';
 import { installUpdater } from './updater-bootstrap';
@@ -108,7 +108,9 @@ if (!gotLock) {
     if (mainWindow) saveWindowState(app.getPath('userData'), captureWindowState(mainWindow));
   });
 
-  app.on('window-all-closed', () => app.quit());
+  app.on('window-all-closed', () => {
+    app.quit();
+  });
 }
 
 async function start(): Promise<void> {
@@ -149,12 +151,6 @@ async function start(): Promise<void> {
 
   await createWindow(boot);
   restoreAppPetChatWindow(); // v6.5 M2：按上次退出状态恢复私聊窗（失败静默）
-  registerWindowRoleIpc({
-    isMain: (sender) => sender === mainWindow?.webContents,
-    isPet: (sender) => petManager?.isSender(sender) ?? false,
-    isPetChat: (sender) => getAppPetChatWindow()?.isSender(sender) ?? false,
-    isStage: (sender) => stageManager?.isSender(sender) ?? false,
-  });
   // v1.7：系统通知兜底；v5.9 点击通知聚焦主窗
   registerNotifyIpc(ipcMain, undefined, { onClick: () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } } });
   // v2.11：外部代理工作目录选择（单通道）
@@ -285,7 +281,11 @@ app.on('will-quit', async (event) => {
   }
 });
 
-/** 启动失败兜底：打包态无控制台，落盘堆栈并弹窗，避免「双击没反应」。 */
+/**
+ * 启动失败兜底：打包态没有控制台，任何 throw（密钥链不可用、托管服务 30s 未就绪、
+ * 内置 Node 缺失导致原生模块 ABI 不匹配）都表现为「双击没反应」。
+ * 落盘堆栈 + 弹窗，保证用户至少能看到原因。
+ */
 function reportStartupFailure(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   const detail = error instanceof Error && error.stack ? error.stack : message;

@@ -164,11 +164,6 @@ export class StageManager {
     }
   }
 
-  /** 只读身份判定：供验收脚本区分舞台窗与被导航到 /stage 的其他 renderer */
-  isSender(sender: unknown): boolean {
-    return Boolean(this.win && !this.win.isDestroyed() && sender === this.win.webContents);
-  }
-
   registerIpc(ipc: IpcMainLike): void {
     registerStageIpc(
       ipc,

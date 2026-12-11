@@ -15,7 +15,7 @@ export interface MeetingLiveState {
   stopping: boolean;
   messages: MeetingMessageRecord[];
   draftDelta: { speakerId: string; text: string } | null;
-  recall: { speakerId: string; phase: MeetingRecallPhase; kind?: 'story' | 'knowledge' } | null;
+  recall: { speakerId: string; phase: MeetingRecallPhase } | null;
   acceptFinalMessages: boolean;
   lastTurnEventAt: number;
   /** 最近一次服务端 turn 编号；只在轮次变化时更新 */
@@ -62,12 +62,12 @@ export function appendMeetingMessage(
 
 export type MeetingLiveAction =
   | { type: 'reset' }
-  | { type: 'detail'; status: MeetingLiveState['status']; mode: MeetingMode | null; autoRounds: number; messages: MeetingMessageRecord[]; turnActive?: boolean; turnRevision?: number; turnState?: MeetingTurnState | null }
+  | { type: 'detail'; status: MeetingLiveState['status']; mode: MeetingMode | null; autoRounds: number; messages: MeetingMessageRecord[]; turnActive?: boolean; turnRevision?: number; turnState?: 'running' | 'idle' | 'stopped' | null }
   | { type: 'message'; message: MeetingMessageRecord }
   | { type: 'delta'; speakerId: string; text: string }
-  | { type: 'recall'; speakerId: string; phase: MeetingRecallPhase; kind?: 'story' | 'knowledge' }
+  | { type: 'recall'; speakerId: string; phase: MeetingRecallPhase }
   | { type: 'turn'; at?: number }
-  | { type: 'turn_state'; state: Exclude<MeetingTurnState, null>; revision?: number }
+  | { type: 'turn_state'; state: 'running' | 'idle' | 'stopped'; revision?: number }
   | { type: 'status'; status: MeetingStatus; mode: MeetingMode; autoRounds: number }
   | { type: 'stopping'; value: boolean }
   | { type: 'calibration'; needed: boolean }
@@ -123,8 +123,7 @@ export function reduceMeetingLiveState(
     case 'delta':
       return { ...state, draftDelta: { speakerId: action.speakerId, text: action.text } };
     case 'recall':
-      return { ...state, recall: { speakerId: action.speakerId, phase: action.phase,
-        ...(action.kind ? { kind: action.kind } : {}) } };
+      return { ...state, recall: { speakerId: action.speakerId, phase: action.phase } };
     case 'turn':
       return {
         ...state,

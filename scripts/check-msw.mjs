@@ -21,8 +21,6 @@ const SKIP_DIRS = new Set([
   'node_modules',
   'dist',
   '.next',
-  '.next-e2e',
-  '.next-perf',
   'out',
   'coverage',
   'release',

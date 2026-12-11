@@ -4,7 +4,6 @@ import { createMeetingRepository } from './meeting-repo';
 import { createMeetingMemorySettingsRepo } from './meeting-memory-settings-repo';
 import { createMeetingMemoryCandidateRepo } from './meeting-memory-candidate-repo';
 import { createMeetingMemorySourceRepo } from './meeting-memory-source-repo';
-import { createDocumentRepository, createKnowledgeRepository } from '../knowledge';
 
 const now = '2026-12-08T00:00:00.000Z';
 
@@ -69,27 +68,6 @@ describe('会议记忆仓储', () => {
     const row = db.prepare(`SELECT id FROM meeting_messages WHERE id=?`).get(saved.id) as { id: string };
     db.prepare(`UPDATE meeting_messages SET story_refs_json='{bad' WHERE id=?`).run(row.id);
     expect(meetings.listMessages('m1').at(-1)?.storyRefs).toEqual([]);
-  });
-
-  it('知识来源读取时标记文档可用性，不把 available 写入持久化 JSON', () => {
-    const meetings = createMeetingRepository(db);
-    meeting();
-    const kb = createKnowledgeRepository(db).create({ name: '库', chunkSize: 500, chunkOverlap: 80 });
-    const docs = createDocumentRepository(db);
-    const doc = docs.create({ knowledgeBaseId: kb.id, filename: '制度.md', fileType: 'md', byteSize: 4, contentHash: 'h1' });
-    const knowledgeRefs = [{ kind: 'knowledge' as const, documentId: doc.id, documentName: '制度.md',
-      grantVersion: 1, turnId: 't1' }];
-    meetings.appendMessage({ meetingId: 'm1', speakerKind: 'assistant', speakerId: 'a',
-      speakerName: 'A', content: '有依据', emotionTag: null, knowledgeRefs });
-    expect(meetings.listMessages('m1')[0]?.knowledgeRefs?.[0]?.available).toBe(true);
-    expect((db.prepare('SELECT knowledge_refs_json AS json FROM meeting_messages').get() as { json: string }).json)
-      .not.toContain('available');
-    docs.delete(doc.id);
-    const missing = meetings.listMessages('m1')[0]?.knowledgeRefs?.[0];
-    expect(missing?.available).toBe(false);
-    expect(missing?.documentName).toBe('制度.md');
-    const raw = db.prepare('SELECT knowledge_refs_json AS json FROM meeting_messages').get() as { json: string };
-    expect(raw.json).not.toContain('available');
   });
 
   it('候选持久化编辑版本、接收者与确认状态，旧版本不能覆盖', () => {

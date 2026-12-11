@@ -41,6 +41,4 @@ export const AUDIT_KIND_KEYS: Record<AuditEventKind, MessageKey> = {
   story_review_confirmed: 'audit.kinds.story_review_confirmed',
   story_review_discarded: 'audit.kinds.story_review_discarded',
   story_review_invalidated: 'audit.kinds.story_review_invalidated',
-  meeting_capability_updated: 'audit.kinds.meeting_capability_updated',
-  meeting_tool_denied: 'audit.kinds.meeting_tool_denied',
 };

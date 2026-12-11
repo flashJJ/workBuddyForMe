@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/test/render';
 import { MeetingRoom } from '../meeting-room';
@@ -11,7 +11,6 @@ const room = vi.hoisted(() => ({
   stopTurn: vi.fn(),
   setMode: vi.fn(),
   toastError: vi.fn(),
-  toastInfo: vi.fn(),
 }));
 
 vi.mock('../use-meeting-room', () => ({
@@ -19,7 +18,7 @@ vi.mock('../use-meeting-room', () => ({
     state: {
       meeting: { id: 'm1', topic: '同步测试', status: 'active', mode: 'manual', autoRounds: 0 },
       members: [{ id: 'a', name: '甲' }],
-      messages: [], speaking: null, recall: null, loading: false, snapshotReady: true, turn: null, connection: 'live',
+      messages: [], speaking: null, recall: null, loading: false, snapshotReady: true, turn: null,
     },
     sendTurn: room.sendTurn,
     finish: room.finish,
@@ -30,7 +29,7 @@ vi.mock('../use-meeting-room', () => ({
 }));
 vi.mock('@/components/common/toast', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/common/toast')>()),
-  useToast: () => ({ error: room.toastError, success: vi.fn(), info: room.toastInfo }),
+  useToast: () => ({ error: room.toastError, success: vi.fn(), info: vi.fn() }),
 }));
 vi.mock('../meeting-conclusion-panel', () => ({ MeetingConclusionPanel: () => null }));
 vi.mock('@/features/run-graph', () => ({ RunGraphLauncher: () => null }));
@@ -38,23 +37,6 @@ vi.mock('@/features/run-graph', () => ({ RunGraphLauncher: () => null }));
 describe('MeetingRoom 发送未决保护', () => {
   beforeAll(() => {
     Element.prototype.scrollTo = vi.fn();
-  });
-
-  it('中断重放不清空草稿并提示，再次点击仍可发送', async () => {
-    room.sendTurn
-      .mockResolvedValueOnce({ interrupted: true })
-      .mockResolvedValueOnce({ interrupted: false });
-    renderWithProviders(<MeetingRoom meetingId="m1" />);
-    const input = screen.getByTestId('meeting-input') as HTMLInputElement;
-
-    fireEvent.change(input, { target: { value: '@甲 继续' } });
-    fireEvent.click(screen.getByTestId('meeting-send'));
-    await waitFor(() => expect(room.toastInfo).toHaveBeenCalledTimes(1));
-    expect(input.value).toBe('@甲 继续');
-    expect(room.toastError).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId('meeting-send'));
-    await waitFor(() => expect(room.sendTurn).toHaveBeenCalledTimes(2));
   });
 
   it('turns POST 未返回前禁止结束/打断；失败保留草稿并提示', async () => {

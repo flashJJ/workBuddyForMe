@@ -39,8 +39,6 @@ export const eventsTrackManifestSchema = z.object({
   meetingMemoryGrantCount: z.number().int().min(0).optional(),
   /** v6.20：五类会议记忆文件为完整快照；增量段据此对账，旧增量缺省 false */
   meetingMemorySnapshot: z.boolean().optional(),
-  /** v7.3：会议级知识授权；旧档缺省 0，恢复时不覆盖目标库现有授权 */
-  meetingKnowledgeGrantCount: z.number().int().min(0).optional(),
   /** v6.21：故事事件/线索/迁移标记；v11 及更早缺省 0 */
   storyEventCount: z.number().int().min(0).optional(),
   storyThreadCount: z.number().int().min(0).optional(),

@@ -44,34 +44,6 @@ export interface MeetingStoryRef {
   sourceType?: string;
 }
 
-/** v7.3：会议级统一知识库授权；版本用于并发控制和审计，不代表不可撤销。 */
-export interface MeetingKnowledgeGrant {
-  enabled: boolean;
-  knowledgeBaseId: string | null;
-  grantVersion: number;
-  updatedAt?: string;
-}
-
-/** 只保存文档定位与授权版本，禁止保存 query、片段正文或完整检索结果。 */
-export interface MeetingKnowledgeRef {
-  kind: 'knowledge';
-  documentId: string;
-  documentName: string;
-  pageNo?: number | null;
-  sectionPath?: string[];
-  grantVersion: number;
-  turnId?: string;
-  /** 读取时按 documents.id 计算的可用性；不持久化、不进备份，缺失文档为 false。 */
-  available?: boolean;
-}
-
-export const MEETING_KNOWLEDGE_REF_LIMITS = {
-  MAX_REFS: 4,
-  JSON_MAX_CHARS: 8192,
-  SECTION_MAX: 8,
-  SECTION_CHARS_MAX: 160,
-} as const;
-
 /** meeting_messages 表行视图（会内严格递增 seq） */
 export interface MeetingMessageRecord {
   id: string;
@@ -89,8 +61,6 @@ export interface MeetingMessageRecord {
   truncated?: boolean;
   /** v7.1：本轮实际使用的故事来源；旧消息为空数组。 */
   storyRefs?: MeetingStoryRef[];
-  /** v7.3：本轮知识检索的最小文档来源；与故事来源分开持久化。 */
-  knowledgeRefs?: MeetingKnowledgeRef[];
   createdAt: string;
 }
 
@@ -103,7 +73,7 @@ export interface MeetingDetailView {
   /** v6.19：当前是否有完整 turn 正在执行，供舞台/队列恢复 */
   turnActive?: boolean;
   /** 当前 turn 身份与单调状态版本；无执行轮次时为 null */
-  turn?: { id: string; revision: number; state: 'running' | 'idle' | 'stopped' | 'interrupted' } | null;
+  turn?: { id: string; revision: number; state: 'running' | 'idle' | 'stopped' } | null;
 }
 
 /** v2.6：会议结论（一场会议至多一条当前结论） */

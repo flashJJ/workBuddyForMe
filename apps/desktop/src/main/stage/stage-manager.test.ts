@@ -113,16 +113,12 @@ describe('StageManager 窗口代际（B-126）', () => {
 
   it('当前窗 closed 才广播关闭并恢复桌宠', async () => {
     m.petOpen = true;
-    const { manager, main } = setup();
+    const { manager } = setup();
     await manager.open();
     const win = m.windows[0]!;
     expect(m.closePet).toHaveBeenCalledTimes(1);
-    expect(manager.isSender(win.webContents)).toBe(true);
-    expect(manager.isSender(main.webContents)).toBe(false);
-    expect(manager.isSender({})).toBe(false);
 
     await manager.close();
-    expect(manager.isSender(win.webContents)).toBe(false);
     expect(manager.isOpen()).toBe(false);
     expect(m.openPet).toHaveBeenCalledTimes(1);
     expect(m.openPet).toHaveBeenCalledWith('vrm:builtin:feibi');

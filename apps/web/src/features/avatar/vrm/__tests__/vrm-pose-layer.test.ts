@@ -195,24 +195,11 @@ describe('VrmPoseLayer.applyBodyIdle', () => {
 
     layer.applyBodyIdle(1, 0.016, false, false);
     expect(Math.abs(scene.rotation.y - Math.PI)).toBeLessThanOrEqual(0.02);
-    // 呼吸只写骨骼，root Y 必须稳定在基准，不再上下漂浮
-    expect(scene.position.y).toBe(0.5);
+    // 呼吸浮动同样以基准 position.y 为底，不是绝对值
+    expect(Math.abs(scene.position.y - 0.5)).toBeLessThanOrEqual(0.03);
 
     layer.applyBodyIdle(2, 0.016, false, true);
     expect(Math.abs(scene.rotation.y - Math.PI)).toBeLessThanOrEqual(0.02);
-  });
-
-  it('连续呼吸和说话不改变 root Y，剧本 root.y 仍保留', () => {
-    const { vrm, scene } = makeVrm();
-    const layer = new VrmPoseLayer(vrm, new Map());
-    layer.captureBase();
-    for (let i = 0; i < 180; i += 1) {
-      layer.applyBodyIdle(i / 30, 1 / 30, false, true, i % 2 === 0);
-      expect(scene.position.y).toBe(0.5);
-    }
-    (layer as unknown as { anim: { root: { y: number } } }).anim.root.y = 0.04;
-    layer.applyBodyIdle(6, 1 / 30, false, false);
-    expect(scene.position.y).toBeCloseTo(0.54, 6);
   });
 
   it('v6.18：伏案行为期间强制转身只保留小幅侧身', () => {

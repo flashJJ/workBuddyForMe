@@ -35,7 +35,6 @@ const IGNORED_DIR_NAMES = new Set([
   'dist',
   '.next',
   '.next-e2e',
-  '.next-perf',
   'out',
   'coverage',
   'release',
@@ -52,7 +51,7 @@ function collectFiles(dir, acc = []) {
   if (!existsSync(dir)) return acc;
   if (dir === DESKTOP_RESOURCES_DIR) return acc;
   for (const entry of readdirSync(dir)) {
-    if (IGNORED_DIR_NAMES.has(entry) || entry.startsWith('.next-')) continue;
+    if (IGNORED_DIR_NAMES.has(entry)) continue;
     const full = join(dir, entry);
     const stat = statSync(full);
     if (stat.isDirectory()) {

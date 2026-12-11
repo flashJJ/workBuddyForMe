@@ -293,7 +293,9 @@ export function BackgroundSettingsPanel() {
         <Button type="button" size="sm" disabled={update.isPending} onClick={save}>
           {update.isPending ? t('common.actions.saving') : t('common.actions.save')}
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={reset}>{t('background.reset')}</Button>
+        <Button type="button" size="sm" variant="outline" onClick={reset}>
+          {t('background.reset')}
+        </Button>
       </div>
     </section>
   );

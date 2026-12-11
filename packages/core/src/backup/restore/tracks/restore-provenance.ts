@@ -16,7 +16,6 @@ import {
 import { ApiError } from '@wbfm/shared/errors';
 import type { DatabaseInstance } from '@wbfm/database';
 import { restoreMemories } from './restore-memories';
-import { restoreMeetingKnowledgeGrants } from './meeting-memory/restore-knowledge';
 import { restoreWorkspace, type WorkspaceBackupPayload } from './restore-workspace';
 import {
   emptyMeetingMemoryCounts,
@@ -67,8 +66,6 @@ export interface ProvenanceTrackPayloads {
   workspace: WorkspaceBackupPayload;
   /** v11；直接调用旧测试夹具时可省略，按空数组处理 */
   meetingMemory?: MeetingMemoryPayloads;
-  /** v7.3：缺文件 undefined = 旧档，不覆盖目标库授权；空数组 = 明确空快照 */
-  meetingKnowledgeGrants?: unknown[];
   storyLine?: StoryLineRestorePayload;
 }
 
@@ -79,7 +76,6 @@ export interface ProvenanceRestoreCounts {
   workspace: { imported: number; skipped: number };
   /** v11；旧调用方手工构造计数时可省略 */
   meetingMemory?: MeetingMemoryCounts;
-  meetingKnowledge?: { imported: number; skipped: number };
   storyLine?: StoryLineRestoreCounts;
 }
 
@@ -100,9 +96,6 @@ export function readProvenancePayloads(files: ReadonlyMap<string, Buffer>): Prov
     meetingActionItems: readArray(files.get('meetingActionItems.json'), 'meetingActionItems.json'),
     workspace: readWorkspace(files.get('memoryWorkspace.json')),
     meetingMemory: readMeetingMemoryPayloads(files),
-    meetingKnowledgeGrants: files.has('meetingKnowledgeGrants.json')
-      ? readArray(files.get('meetingKnowledgeGrants.json'), 'meetingKnowledgeGrants.json')
-      : undefined,
     storyLine: {
       events: readArray(files.get('storyEvents.json'), 'storyEvents.json'),
       threads: readArray(files.get('storyThreads.json'), 'storyThreads.json'),
@@ -248,9 +241,6 @@ export function restoreProvenance(
     },
   );
   counts.meetingMemory = meetingMemory;
-  if (payloads.meetingKnowledgeGrants !== undefined) {
-    counts.meetingKnowledge = restoreMeetingKnowledgeGrants(db, payloads.meetingKnowledgeGrants);
-  }
   counts.storyLine = restoreStoryLine(db, payloads.storyLine ?? {
     events: [], threads: [], migrations: [], reviews: [], reviewSources: [],
   });
@@ -266,7 +256,6 @@ export function provenanceTotal(counts: ProvenanceRestoreCounts): number {
     counts.meetingActionItems.imported + counts.meetingActionItems.skipped +
     counts.workspace.imported + counts.workspace.skipped +
     (counts.meetingMemory ? meetingMemoryTotal(counts.meetingMemory) : 0) +
-    (counts.meetingKnowledge ? counts.meetingKnowledge.imported + counts.meetingKnowledge.skipped : 0) +
     Object.values(counts.storyLine ?? {}).reduce(
       (sum, group) => sum + group.imported + group.skipped, 0,
     )

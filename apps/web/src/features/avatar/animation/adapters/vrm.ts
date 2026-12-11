@@ -281,9 +281,6 @@ export class VrmAnimationRuntime {
     return this.motions.has(id);
   }
 
-  /** 舞台低频微动作：从本帧基准 override，禁止逐帧累积。 */
-  applyPoseDefinition(pose: PoseDefinition): number { return applyPose(this.skeleton, pose, { weight: 1, additive: false }); }
-
   /**
    * 直接采样并应用一个 L2 动作（不经过行为状态机）。
    * 用于待机手部/重心/触摸反应；additive=false 保证每帧从绑定姿态重算，不会累加。

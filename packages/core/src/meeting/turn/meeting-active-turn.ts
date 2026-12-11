@@ -10,8 +10,6 @@ export interface ActiveTurn {
   done: Promise<void>;
   stopped: boolean;
   revision: number;
-  requestKey?: string | null;
-  result?: import('../meeting-types').SubmitTurnResult;
   resolveDone: () => void;
 }
 
@@ -42,13 +40,10 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
         initialSpeakerIds: speakerIds,
         signal: turn.abort.signal,
         turnRevision: turn.revision,
-        turnId: turn.id,
-        knowledgeBudget: { remaining: 4 },
-        isTurnCurrent: args.isCurrent,
-        onSpeakerError: (_speakerId, _message) => {
+        onSpeakerError: (_speakerId, message) => {
           bus.publish({
             event: 'error',
-            data: { code: 'MEETING_SPEAK_FAILED', message: 'MEETING_SPEAK_FAILED' },
+            data: { code: 'MEETING_SPEAK_FAILED', message },
           });
         },
       });
@@ -58,7 +53,7 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
           event: 'error',
           data: {
             code: 'MEETING_TURN_FAILED',
-            message: 'MEETING_TURN_FAILED',
+            message: error instanceof Error ? error.message : '会议发言失败',
           },
         });
       }
@@ -93,10 +88,7 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
   })();
 }
 
-export function createActiveTurn(
-  revision: number,
-  requestKey: string | null = null,
-): ActiveTurn & { resolveDone: () => void } {
+export function createActiveTurn(revision: number): ActiveTurn & { resolveDone: () => void } {
   let resolveDone!: () => void;
   const done = new Promise<void>((resolve) => { resolveDone = resolve; });
   return {
@@ -105,7 +97,6 @@ export function createActiveTurn(
     done,
     stopped: false,
     revision,
-    requestKey,
     resolveDone,
   };
 }

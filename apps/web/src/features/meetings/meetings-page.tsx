@@ -15,12 +15,6 @@ import type { MeetingMode } from '@wbfm/shared/schemas';
 import type { Assistant, MeetingRecord } from '@wbfm/shared/types';
 import { MODE_HINT_KEY, MODE_LABEL_KEY, STATUS_KEY } from './meeting-keys';
 import { MeetingMemorySettingsFields } from './memory/meeting-memory-settings';
-import {
-  EMPTY_MEETING_KNOWLEDGE_CREATE,
-  MeetingKnowledgeCreateFields,
-  meetingKnowledgeCreateIssue,
-  type MeetingKnowledgeCreateValue,
-} from './memory';
 
 export function MeetingsPage() {
   const { t } = useI18n();
@@ -35,10 +29,6 @@ export function MeetingsPage() {
   const [memoryDefaults, setMemoryDefaults] = React.useState({
     readEnabled: true, captureEnabled: true, storyRecallEnabled: false,
   });
-  const [knowledge, setKnowledge] = React.useState<MeetingKnowledgeCreateValue>(
-    EMPTY_MEETING_KNOWLEDGE_CREATE,
-  );
-  const [showKnowledgeError, setShowKnowledgeError] = React.useState(false);
 
   React.useEffect(() => {
     void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => {});
@@ -57,8 +47,6 @@ export function MeetingsPage() {
   };
 
   const create = async () => {
-    const knowledgeIssue = meetingKnowledgeCreateIssue(knowledge);
-    if (knowledgeIssue) setShowKnowledgeError(true);
     if (!topic.trim()) {
       toast.error(t('meeting.create.needTopic'));
       return;
@@ -67,11 +55,6 @@ export function MeetingsPage() {
       toast.error(t('meeting.create.needMembers'));
       return;
     }
-    if (knowledgeIssue) {
-      toast.error(t(`meeting.knowledge.${knowledgeIssue}`));
-      return;
-    }
-    setShowKnowledgeError(false);
     setSubmitting(true);
     try {
       const meeting = await apiPost<MeetingRecord>(API.meetings, {
@@ -79,11 +62,6 @@ export function MeetingsPage() {
         memberIds: picked,
         mode,
         ...memoryDefaults,
-        ...(knowledge.enabled ? {
-          knowledgeEnabled: true,
-          knowledgeBaseId: knowledge.baseId,
-          knowledgeConfirmed: knowledge.confirmed,
-        } : {}),
       });
       router.push(`/meetings/${meeting.id}`);
     } finally {
@@ -171,11 +149,6 @@ export function MeetingsPage() {
             </Button>
           </div>
           <p className="text-[11px] text-muted-foreground">{t(MODE_HINT_KEY[mode])}</p>
-          <MeetingKnowledgeCreateFields
-            value={knowledge}
-            onChange={setKnowledge}
-            showError={showKnowledgeError}
-          />
           <MeetingMemorySettingsFields
             value={memoryDefaults}
             assistants={assistants.filter((assistant) => picked.includes(assistant.id))}

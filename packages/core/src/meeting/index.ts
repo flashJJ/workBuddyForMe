@@ -4,7 +4,6 @@
  */
 export { createMeetingService } from './meeting-service';
 export { createMeetingSpeaker } from './meeting-speaker';
-export { createMeetingKnowledgeContext, MEETING_KNOWLEDGE_LIMITS } from './knowledge/retrieval';
 export { completeMeetingText } from './meeting-completion';
 export {
   createMeetingClosureService,
