@@ -4,9 +4,11 @@ import {
   SETTINGS_SECTIONS,
   matchesSettingsQuery,
   normalizeSettingsQuery,
+  resolveSettingsHash,
   settingsPanelAnchor,
   settingsPanelHaystack,
   settingsSectionAnchor,
+  shouldForceMountSettingsSection,
 } from './catalog';
 
 describe('设置项索引（P9）', () => {
@@ -28,6 +30,31 @@ describe('设置项索引（P9）', () => {
   it('锚点格式保持 #setting-* / #panel-*', () => {
     expect(settingsSectionAnchor('voice')).toBe('setting-voice');
     expect(settingsPanelAnchor('voice-preference')).toBe('panel-voice-preference');
+  });
+
+  it('旧帮助/供应商锚点解析到真实 panel，新锚点与分组锚点保持不变', () => {
+    expect(resolveSettingsHash('provider')).toMatchObject({
+      targetId: 'panel-providers', section: 'base', panelId: 'providers',
+    });
+    expect(resolveSettingsHash('faq')).toMatchObject({
+      targetId: 'panel-help-center', section: 'about', panelId: 'help-center',
+    });
+    expect(resolveSettingsHash('help-center').targetId).toBe('panel-help-center');
+    expect(resolveSettingsHash('about').targetId).toBe('panel-about');
+    expect(resolveSettingsHash('panel-backup')).toMatchObject({
+      targetId: 'panel-backup', section: 'data', panelId: 'backup',
+    });
+    expect(resolveSettingsHash('setting-voice')).toMatchObject({
+      targetId: 'setting-voice', section: 'voice', panelId: null,
+    });
+  });
+
+  it('深链挂载目标及其之前分组，普通浏览与搜索保持各自策略', () => {
+    expect(shouldForceMountSettingsSection(false, 'about', 'base')).toBe(true);
+    expect(shouldForceMountSettingsSection(false, 'about', 'about')).toBe(true);
+    expect(shouldForceMountSettingsSection(false, 'base', 'about')).toBe(false);
+    expect(shouldForceMountSettingsSection(false, null, 'base')).toBe(false);
+    expect(shouldForceMountSettingsSection(true, null, 'about')).toBe(true);
   });
 
   it('查询分词：多余空白与大小写不影响命中', () => {

@@ -6,9 +6,11 @@ import type { BrowserWindowConstructorOptions } from 'electron';
 const loadURlMock = vi.fn();
 const onMock = vi.fn();
 const ctorMock = vi.fn();
+const mocks = vi.hoisted(() => ({ ipcHandle: vi.fn() }));
 
 vi.mock('electron', () => ({
   app: { isPackaged: false },
+  ipcMain: { handle: mocks.ipcHandle },
   BrowserWindow: vi.fn().mockImplementation((options: BrowserWindowConstructorOptions) => {
     ctorMock(options);
     return {
@@ -26,7 +28,10 @@ vi.mock('electron', () => ({
   screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }] },
 }));
 
-import { buildWindowOptions, createMainWindow, resolveWindowIcon } from './window';
+import {
+  buildWindowOptions, createMainWindow, registerWindowRoleIpc,
+  resolveAppWindowRole, resolveWindowIcon,
+} from './window';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,6 +64,35 @@ describe('buildWindowOptions 安全配置', () => {
     const args = options.webPreferences?.additionalArguments ?? [];
     expect(args).toContain('--wbfm-token=secret-token');
     expect(args).toContain('--wbfm-base-url=http://127.0.0.1:51234');
+  });
+});
+
+describe('resolveAppWindowRole', () => {
+  const guards = {
+    isMain: (sender: unknown) => sender === 'main',
+    isPet: (sender: unknown) => sender === 'pet',
+    isPetChat: (sender: unknown) => sender === 'chat',
+    isStage: (sender: unknown) => sender === 'stage',
+  };
+
+  it('按主进程窗口句柄识别四种角色，与 URL 和尺寸无关', () => {
+    expect(resolveAppWindowRole('main', guards)).toBe('main');
+    expect(resolveAppWindowRole('pet', guards)).toBe('pet');
+    expect(resolveAppWindowRole('chat', guards)).toBe('pet-chat');
+    expect(resolveAppWindowRole('stage', guards)).toBe('stage');
+  });
+
+  it('未知 renderer 返回 unknown，不能由调用方按 /chat 猜测为主窗', () => {
+    expect(resolveAppWindowRole('navigated-unknown', guards)).toBe('unknown');
+    expect(resolveAppWindowRole(null, guards)).toBe('unknown');
+  });
+
+  it('注册唯一 IPC 通道并回传主进程判定结果', () => {
+    registerWindowRoleIpc(guards);
+    expect(mocks.ipcHandle).toHaveBeenCalledWith('app:get-window-role', expect.any(Function));
+    const handler = mocks.ipcHandle.mock.calls[0]?.[1] as (event: { sender: unknown }) => string;
+    expect(handler({ sender: 'chat' })).toBe('pet-chat');
+    expect(handler({ sender: 'unexpected' })).toBe('unknown');
   });
 });
 

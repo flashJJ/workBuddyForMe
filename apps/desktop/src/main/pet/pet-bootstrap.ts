@@ -43,6 +43,11 @@ export function createAppPetManager(
   return manager;
 }
 
+/** 主进程窗口身份判定使用；私聊窗尚未创建时为 null */
+export function getAppPetChatWindow(): PetChatWindowManager | null {
+  return appChatWindow;
+}
+
 /** v6.5 M2：主窗建好后按上次退出状态恢复私聊窗；延迟避开启动画面，失败静默 */
 export function restoreAppPetChatWindow(): void {
   const manager = appChatWindow;
