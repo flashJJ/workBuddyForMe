@@ -188,6 +188,41 @@ describe('LivelinessLayer（呼吸 / 不对称 / 微扰）', () => {
     expect(holdAngles).toHaveLength(21);
   });
 
+  it('20 次轮换后在稳定 bank 内连续 restoreFrame 重放 20 次，结果与首次一致且 REST 不变', () => {
+    const { skeleton, quat } = makeRig();
+    skeleton.reset(NAMES);
+    skeleton.captureFrame(NAMES); // mixer base：REST；每轮由真实 restoreFrame 撤销上帧叠加
+    const layer = new LivelinessLayer(3);
+    const q = { x: 0, y: 0, z: 0, w: 1 };
+    const onlyBank = params({ asymmetry: 1, breathMix: 0, microMotion: 0 });
+    // 20 次 bank 切换发生在 14s、28s…280s；再推进 6s，使第 20 个 bank 完全进入 hold。
+    const setupFrames = Math.round((20 * 14 + 6) * 60);
+    for (let frame = 0; frame < setupFrames; frame += 1) {
+      layer.update(skeleton, onlyBank, 1 / 60, 1);
+    }
+    const restBases = NAMES.map((name) => ({ ...skeleton.baseOf(name)! }));
+    let expected: BoneQuat[] = [];
+    for (let replay = 0; replay < 20; replay += 1) {
+      skeleton.restoreFrame(NAMES);
+      layer.update(skeleton, onlyBank, 1 / 60, 1);
+      const actual = NAMES.map((name) => {
+        quat(name, q);
+        return { ...q };
+      });
+      if (replay === 0) expected = actual;
+      for (let index = 0; index < NAMES.length; index += 1) {
+        const value = actual[index]!;
+        const target = expected[index]!;
+        const error = Math.max(
+          Math.abs(value.x - target.x), Math.abs(value.y - target.y),
+          Math.abs(value.z - target.z), Math.abs(Math.abs(value.w) - Math.abs(target.w)),
+        );
+        expect(error).toBeLessThan(1e-6);
+        expect(skeleton.baseOf(NAMES[index]!)).toEqual(restBases[index]);
+      }
+    }
+  });
+
   it('重心越界时不对称被衰减', () => {
     const run = (support: number) => {
       const { skeleton, angles } = makeRig();

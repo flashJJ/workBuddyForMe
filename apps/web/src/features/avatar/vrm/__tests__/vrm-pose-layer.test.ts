@@ -185,6 +185,24 @@ describe('VrmPoseLayer 行为视线（T2.4）', () => {
 
     expect(Math.abs(head.quaternion.y)).toBeLessThan(0.02);
   });
+
+  it('无 lookAt 走 head-only；无骨骼 expression-only 不写不存在的骨骼', () => {
+    const { vrm, bones, head } = makeHeadSkeleton();
+    const layer = new VrmPoseLayer(vrm, bones);
+    layer.captureBase(); layer.setFaceAway(true); layer.playBehavior('behavior.face-away');
+    tick(layer, 90);
+    expect(vrm.lookAt).toBeNull();
+    expect(Math.abs(head.quaternion.y)).toBeGreaterThan(0.1);
+    const expressionOnly = makeVrm();
+    const faceLayer = new VrmPoseLayer(expressionOnly.vrm, new Map());
+    faceLayer.captureBase();
+    expect(() => {
+      for (let frame = 0; frame < 10; frame += 1) {
+        faceLayer.resetOverlayBones(); faceLayer.captureMixerPose();
+        faceLayer.applyHeadOverlay(frame / 10, false, 1 / 30, 1);
+      }
+    }).not.toThrow();
+  });
 });
 
 describe('VrmPoseLayer.applyBodyIdle', () => {
