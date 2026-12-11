@@ -176,7 +176,7 @@
 | v6.21 | 故事线底座与 v6.20 会议记忆统一收尾：稳定事件、旧剧情迁移、授权年表、线索、遗忘与备份 12 | ✅ 已发布 v6.21.0；Windows 安装包与说明已上传，GitHub Release 仍为 draft（2026-12-09 核对） | 2026-12-08 | [方案](../plan/archive/v6/v6.21/README.md) · [任务](../plan/archive/v6/v6.21/tasks.md) | [v6.21.0](archive/v6/v6.21.0-release-notes.md) | [blog/archive/v6/v6.21](../../blog/archive/v6/v6.21/) 10 篇 | `v6.21.0` |
 | v7.0 | 共同故事线：周度回顾草案、来源失效与单聊只读回忆 | ✅ 已发布 v7.0.0；GitHub 正式 Release 已发布 | 2026-12-09 | [方案](../plan/archive/v7/v7.0/README.md) · [任务](../plan/archive/v7/v7.0/tasks.md) | [v7.0.0](./archive/v7/v7.0.0-release-notes.md) | [blog/v7.0](../../blog/v7.0/) 10 篇 | `v7.0.0` |
 | v7.1 | 会议故事回忆：独立开关、可信发言人、单次只读工具与来源追溯 | ✅ v7.1.0 已合入 `main` 并打私库 tag；GitHub Release/公开副本未发布；schema 71、备份 14 | 2026-12-11 | [方案](../plan/v7.1/README.md) · [证据](../plan/v7.1/tasks.md) | [发行说明](./scheduled/v7.1.0-meeting-story-recall.md) | 待版本收尾 | `v7.1.0`（仅私库） |
-| v7.2 | 会议可靠性与性能体验：持久幂等、重启对账、SSE 恢复、生产性能基线与设置懒挂载 | 🚧 发布候选收口中；O-2/O-3 真机复验未完成；schema 72、备份 14；仅单 Web 实例 | 2026-12-10 | [方案](../plan/v7.2/README.md) · [证据](../plan/v7.2/tasks.md) · [Review](../plan/v7.2/review.md) | [未发布草稿](./scheduled/v7.2.0-meeting-reliability-performance.md) | 待版本收尾 | 待发布 |
+| v7.2 | 会议可靠性与性能体验：持久幂等、重启对账、SSE 恢复、生产性能基线与设置懒挂载 | ✅ v7.2.0 已合入 `main` 并打私库 tag；GitHub Release/公开副本未发布；schema 72、备份 14；仅单 Web 实例 | 2026-12-11 | [方案](../plan/v7.2/README.md) · [证据](../plan/v7.2/tasks.md) · [Review](../plan/v7.2/review.md) | [发行说明](./scheduled/v7.2.0-meeting-reliability-performance.md) | 待版本收尾 | `v7.2.0`（仅私库） |
 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | 🧭 候选 15 试点方向，未正式排期 | — | [候选 15](./candidates/15-assistant-meeting-capability-matrix.md) | — | — | — |
 
 ## 已发布记录（按版本倒序）
