@@ -22,11 +22,13 @@ export class VrmLiveliness {
     this.params = { ...params };
   }
 
+  get breathWave(): number { return this.layer.breathWave; }
+
   setParams(patch: Partial<LivelinessParams>): void {
     this.params = { ...this.params, ...patch };
   }
 
-  update(dt: number, sleeping: boolean): void {
+  update(dt: number, sleeping: boolean, speaking = false): void {
     const hips = this.bones.get('hips');
     const left = this.bones.get('leftFoot');
     const right = this.bones.get('rightFoot');
@@ -44,6 +46,6 @@ export class VrmLiveliness {
         this.rightWorld.z,
       );
     }
-    this.layer.update(this.anim.skeleton, this.params, dt, support, sleeping);
+    this.layer.update(this.anim.skeleton, this.params, dt, support, sleeping, speaking);
   }
 }

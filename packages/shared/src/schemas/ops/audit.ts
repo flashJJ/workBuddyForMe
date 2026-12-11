@@ -47,6 +47,8 @@ export const AUDIT_EVENT_KINDS = [
   'story_review_confirmed',
   'story_review_discarded',
   'story_review_invalidated',
+  'meeting_capability_updated',
+  'meeting_tool_denied',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

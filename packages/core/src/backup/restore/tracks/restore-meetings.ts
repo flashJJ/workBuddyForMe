@@ -17,7 +17,7 @@ import {
   createStageSceneRepository,
 } from '@wbfm/database';
 import type { MeetingMessageRecord, MeetingRecord, StageSceneRecord } from '@wbfm/shared/types';
-import { normalizeMeetingStoryRefs } from '@wbfm/shared/schemas';
+import { normalizeMeetingKnowledgeRefs, normalizeMeetingStoryRefs } from '@wbfm/shared/schemas';
 
 const isoSchema = z.string().datetime();
 
@@ -54,6 +54,7 @@ const messageRecordSchema = z.object({
   truncated: z.boolean().optional(),
   // 类型/条数非法只清空引用，不能让整条合法会议转录因附属元数据被跳过。
   storyRefs: z.unknown().optional(),
+  knowledgeRefs: z.unknown().optional(),
   createdAt: isoSchema,
 });
 
@@ -104,6 +105,7 @@ export function restoreV19TrackData(
   const sceneRepo = createStageSceneRepository(db);
   const meetingRepo = createMeetingRepository(db);
   const assistantExists = db.prepare(`SELECT 1 FROM assistants WHERE id = ?`);
+  const meetingExists = db.prepare(`SELECT 1 FROM meetings WHERE id = ?`);
 
   // 1. 舞台场景（背景图片只备份引用，文件缺失回落默认背景由场景服务兜底）
   for (const raw of payloads.stageScenes) {
@@ -132,7 +134,6 @@ export function restoreV19TrackData(
   }
 
   // 2. 会议（剔除悬空成员；同 id 已存在跳过，不覆盖本机数据）
-  const restoredMeetingIds = new Set<string>();
   for (const raw of payloads.meetings) {
     const parsed = meetingRecordSchema.safeParse(raw);
     if (!parsed.success || meetingRepo.findById(parsed.data.id)) {
@@ -148,7 +149,6 @@ export function restoreV19TrackData(
       // INSERT OR IGNORE 可能因唯一键静默失败，回读确认是否真正导入
       if (meetingRepo.findById(record.id)) {
         counts.meetings.imported++;
-        restoredMeetingIds.add(record.id);
       } else {
         counts.meetings.skipped++;
       }
@@ -157,10 +157,17 @@ export function restoreV19TrackData(
     }
   }
 
-  // 3. 会议转录（只恢复已落库会议的消息；speakerName 快照保留，发言者已删除也不丢）
+  // 3. 会议转录（会议本身不覆盖，但增量可为已存在会议补缺失消息；speakerName 快照保留）
+  const messageConflict = db.prepare(
+    `SELECT 1 FROM meeting_messages WHERE id=? OR (meeting_id=? AND seq=?)`,
+  );
   for (const raw of payloads.meetingMessages) {
     const parsed = messageRecordSchema.safeParse(raw);
-    if (!parsed.success || !restoredMeetingIds.has(parsed.data.meetingId)) {
+    if (!parsed.success || !meetingExists.get(parsed.data.meetingId)) {
+      counts.meetingMessages.skipped++;
+      continue;
+    }
+    if (messageConflict.get(parsed.data.id, parsed.data.meetingId, parsed.data.seq)) {
       counts.meetingMessages.skipped++;
       continue;
     }
@@ -176,6 +183,7 @@ export function restoreV19TrackData(
       emotionTag: d.emotionTag,
       truncated: d.truncated ?? false,
       storyRefs: normalizeMeetingStoryRefs(d.storyRefs),
+      knowledgeRefs: normalizeMeetingKnowledgeRefs(d.knowledgeRefs),
       createdAt: d.createdAt,
     };
     try {

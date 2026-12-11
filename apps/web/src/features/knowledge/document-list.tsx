@@ -53,10 +53,11 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
-export function DocumentList({ kbId, documents, loading }: {
+export function DocumentList({ kbId, documents, loading, initialDocumentId = null }: {
   kbId: string;
   documents: DocumentRecord[] | undefined;
   loading: boolean;
+  initialDocumentId?: string | null;
 }) {
   const { t } = useI18n();
   const intl = useIntl();
@@ -65,6 +66,18 @@ export function DocumentList({ kbId, documents, loading }: {
   const toast = useToast();
   const [structureDoc, setStructureDoc] = React.useState<DocumentRecord | null>(null);
   const [rebuilding, setRebuilding] = React.useState(false);
+  const located = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const key = `${kbId}:${initialDocumentId ?? ''}`;
+    if (!initialDocumentId || located.current === key || !documents?.some((d) => d.id === initialDocumentId)) return;
+    const frame = requestAnimationFrame(() => {
+      const row = document.getElementById(`knowledge-document-${initialDocumentId}`);
+      if (!row) return;
+      row.scrollIntoView({ block: 'center' });
+      located.current = key;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [documents, initialDocumentId, kbId]);
 
   /** v0.4：OCR 进行中覆盖处理中文案；partial 给出部分识别提示 */
   const badgeLabel = (document: DocumentRecord): string => {
@@ -153,7 +166,9 @@ export function DocumentList({ kbId, documents, loading }: {
         {documents.map((document) => {
           const failure = failureReason(document);
           return (
-        <li key={document.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+        <li key={document.id} id={`knowledge-document-${document.id}`} data-document-id={document.id}
+          className={`flex items-center gap-3 px-4 py-3 text-sm ${initialDocumentId === document.id
+            ? 'bg-sky-500/10 ring-1 ring-inset ring-sky-400/50' : ''}`}>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 truncate font-medium" title={document.filename}>
               {document.source === 'webpage' && (

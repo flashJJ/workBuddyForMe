@@ -195,7 +195,7 @@ describe('会场页详情校准与幂等提交', () => {
 
     await act(async () => {
       emit(sseEvent('meeting_delta', { speakerId: 'a', content: '未完成文本' }));
-      emit(sseEvent('meeting_story_recall', { speakerId: 'a', phase: 'searching' }));
+      emit(sseEvent('meeting_story_recall', { speakerId: 'a', phase: 'searching', kind: 'story' }));
     });
     expect(result.current.state.speaking?.text).toBe('未完成文本');
     expect(result.current.state.recall?.phase).toBe('searching');

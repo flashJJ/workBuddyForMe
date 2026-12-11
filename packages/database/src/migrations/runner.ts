@@ -71,6 +71,7 @@ import { migrateV069 } from './v069-story-line';
 import { migrateV070 } from './v070-story-review';
 import { migrateV071 } from './v071-meeting-story-recall';
 import { migrateV072 } from './v072-meeting-turn-runtime';
+import { migrateV073 } from './v073-meeting-knowledge';
 
 interface Migration {
   version: number;
@@ -397,6 +398,11 @@ const MIGRATIONS: Migration[] = [
     version: 72,
     description: 'v7.2: 会议请求幂等与 turn 运行记录（纯加法，不备份）',
     up: migrateV072,
+  },
+  {
+    version: 73,
+    description: 'v7.3: 会议知识授权、来源与调用元数据（纯加法）',
+    up: migrateV073,
   },
 ];
 

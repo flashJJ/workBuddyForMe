@@ -35,17 +35,37 @@ export function MeetingStoryRefs({ refs, compact = false }: {
   );
 }
 
-export function MeetingRecallStatus({ phase }: { phase?: MeetingRecallPhase | null }) {
+const RECALL_PHASE_KEYS = {
+  story: {
+    searching: 'meeting.memory.recallPhase.searching',
+    used: 'meeting.memory.recallPhase.used',
+    empty: 'meeting.memory.recallPhase.empty',
+    unavailable: 'meeting.memory.recallPhase.unavailable',
+  },
+  knowledge: {
+    searching: 'meeting.knowledge.recallPhase.searching',
+    used: 'meeting.knowledge.recallPhase.used',
+    empty: 'meeting.knowledge.recallPhase.empty',
+    unavailable: 'meeting.knowledge.recallPhase.unavailable',
+  },
+} as const;
+
+export function MeetingRecallStatus({ phase, knowledge = false }: {
+  phase?: MeetingRecallPhase | null;
+  knowledge?: boolean;
+}) {
   const { t } = useI18n();
   if (!phase) return null;
+  const source = knowledge ? 'knowledge' : 'story';
   return (
     <span
       className="mt-1 block text-[10px] text-muted-foreground"
       data-testid="meeting-recall-status"
       data-phase={phase}
+      data-source={source}
       role="status"
     >
-      {t(`meeting.memory.recallPhase.${phase}`)}
+      {t(RECALL_PHASE_KEYS[source][phase])}
     </span>
   );
 }

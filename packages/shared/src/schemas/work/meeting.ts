@@ -53,6 +53,17 @@ export const meetingCreateSchema = z.object({
   memoryCaptureEnabled: z.boolean().optional(),
   /** v7.1：故事回忆默认关闭，只有显式 true 才在本轮提供只读工具。 */
   storyRecallEnabled: z.boolean().optional(),
+  /** v7.3：会议级统一知识库；必须显式确认且选择恰好一个库。 */
+  knowledgeEnabled: z.boolean().optional(),
+  knowledgeBaseId: z.string().trim().min(1).max(120).nullable().optional(),
+  knowledgeConfirmed: z.boolean().optional(),
+}).superRefine((value, ctx) => {
+  if (value.knowledgeEnabled === true && (!value.knowledgeBaseId || value.knowledgeConfirmed !== true)) {
+    ctx.addIssue({
+      code: 'custom', path: ['knowledgeConfirmed'],
+      message: '启用会议知识库时必须选择一个库并明确确认授权',
+    });
+  }
 });
 export type MeetingCreateInput = z.infer<typeof meetingCreateSchema>;
 
@@ -61,6 +72,13 @@ export const meetingStoryRecallInputSchema = storyRecallInputSchema.extend({
   limit: z.number().int().min(1).max(6).default(4),
 }).strict();
 export type MeetingStoryRecallInput = z.infer<typeof meetingStoryRecallInputSchema>;
+
+/** 会议知识检索只允许查询词和条数；身份/会议/库字段由服务端绑定。 */
+export const meetingKnowledgeSearchInputSchema = z.object({
+  query: z.string().trim().min(1).max(500),
+  topK: z.number().int().min(1).max(4).optional(),
+}).strict();
+export type MeetingKnowledgeSearchInput = z.infer<typeof meetingKnowledgeSearchInputSchema>;
 
 /**
  * POST /api/meetings/:id/turns 入参（用户发言/调度动作）。
