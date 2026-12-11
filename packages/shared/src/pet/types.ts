@@ -50,3 +50,6 @@ export const PET_HIT_PROXY_MAX_POINTS = 32;
 
 /** 桌宠窗上报的伴身设置（右键菜单勾选态；主进程只缓存） */
 export interface PetCompanionSettings { muted: boolean; proactive: boolean }
+
+/** 主进程按 webContents 判定的窗口角色；URL 被测试导航改写后仍保持真实身份 */
+export type AppWindowRole = 'main' | 'pet' | 'pet-chat' | 'stage' | 'unknown';

@@ -22,14 +22,28 @@ vi.mock('@/components/common/toast', () => ({
 function detail(overrides: Partial<MeetingDetailView> = {}): MeetingDetailView {
   return {
     meeting: {
-      id: 'm1', topic: '同步测试', status: 'active', mode: 'manual', autoRounds: 0,
-      memberIds: ['a'], modelId: null,
-      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+      id: 'm1',
+      topic: '同步测试',
+      status: 'active',
+      mode: 'manual',
+      autoRounds: 0,
+      memberIds: ['a'],
+      modelId: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
     },
     members: [{ id: 'a', name: '甲' }],
     messages: [],
     turnActive: false,
-    turn: { id: 'turn', meetingId: 'm1', state: 'idle', revision: 4, requestId: null, startedAt: null, endedAt: null },
+    turn: {
+      id: 'turn',
+      meetingId: 'm1',
+      state: 'idle',
+      revision: 4,
+      requestId: null,
+      startedAt: null,
+      endedAt: null,
+    },
     ...overrides,
   } as MeetingDetailView;
 }
@@ -60,32 +74,60 @@ describe('会场页详情校准与幂等提交', () => {
     api.get
       .mockResolvedValueOnce(detail())
       .mockResolvedValueOnce(detail({ turnActive: true, turn: { ...detail().turn!, state: 'running', revision: 3 } }))
-      .mockResolvedValueOnce(detail({
+      .mockResolvedValueOnce(
+        detail({
         meeting: { ...detail().meeting, status: 'finished' },
         turnActive: false,
         turn: { ...detail().turn!, state: 'idle', revision: 5 },
-      }))
+        }),
+      )
       .mockResolvedValue(detail({ turnActive: true, turn: { ...detail().turn!, state: 'running', revision: 4 } }));
 
     const { result } = renderHook(() => useMeetingRoom('m1'));
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
     expect(result.current.state.turn?.revision).toBe(4);
 
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
     expect(api.get).toHaveBeenCalledTimes(2);
     expect(result.current.state.turn).toMatchObject({ revision: 4, active: false });
 
-    await act(async () => { emit(sseEvent('meeting_turn_state', { revision: 5, state: 'idle' })); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => {
+      emit(sseEvent('meeting_turn_state', { revision: 5, state: 'idle' }));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
     expect(result.current.state.meeting?.status).toBe('finished');
 
     // 终态后轮询停止，且迟到的 active SSE 不能复活会议。
     const callsAfterFinish = api.get.mock.calls.length;
-    await act(async () => { emit(sseEvent('meeting_status', { status: 'active', mode: 'manual', autoRounds: 0 })); });
+    await act(async () => {
+      emit(sseEvent('meeting_status', { status: 'active', mode: 'manual', autoRounds: 0 }));
+    });
     expect(result.current.state.meeting?.status).toBe('finished');
-    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15000);
+    });
     expect(api.get).toHaveBeenCalledTimes(callsAfterFinish);
     vi.restoreAllMocks();
+  });
+
+  it('初始详情已结束时不建立 SSE', async () => {
+    api.get.mockResolvedValue(
+      detail({
+        meeting: { ...detail().meeting, status: 'finished' },
+      }),
+    );
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const { result } = renderHook(() => useMeetingRoom('m1'));
+    await waitFor(() => expect(result.current.state.loading).toBe(false));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.current.state.connection).toBe('offline');
   });
 
   it('sendTurn 携带 clientRequestId，成功后的下一次主动发送使用新键', async () => {
@@ -94,19 +136,32 @@ describe('会场页详情校准与幂等提交', () => {
     api.post.mockResolvedValue({ ok: true });
     api.send.mockResolvedValue({ ok: true });
     let resolvePost!: (value: unknown) => void;
-    api.post.mockImplementationOnce(() => new Promise((resolve) => { resolvePost = resolve; }));
+    api.post.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePost = resolve;
+        }),
+    );
     const { result } = renderHook(() => useMeetingRoom('m1'));
     await waitFor(() => expect(result.current.state.loading).toBe(false));
 
-    let sending!: Promise<void>;
-    await act(async () => { sending = result.current.sendTurn('@甲 请说', 'manual'); await Promise.resolve(); });
+    let sending!: Promise<unknown>;
+    await act(async () => {
+      sending = result.current.sendTurn('@甲 请说', 'manual');
+      await Promise.resolve();
+    });
     const firstId = api.post.mock.calls[0]?.[1]?.clientRequestId;
     expect(firstId).toBeTruthy();
     expect(api.post.mock.calls[0]?.[1]?.content).toBe('@甲 请说');
 
     // 未决提交使用同一个幂等键；成功后下一次主动发送应使用新键。
-    await act(async () => { resolvePost({ ok: true }); await sending; });
-    await act(async () => { await result.current.sendTurn('第二次', 'manual'); });
+    await act(async () => {
+      resolvePost({ ok: true });
+      await sending;
+    });
+    await act(async () => {
+      await result.current.sendTurn('第二次', 'manual');
+    });
     const secondId = api.post.mock.calls[1]?.[1]?.clientRequestId;
     expect(secondId).toBeTruthy();
     expect(secondId).not.toBe(firstId);
@@ -133,7 +188,10 @@ describe('会场页详情校准与幂等提交', () => {
     api.get.mockResolvedValueOnce(running).mockResolvedValue(idle);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(stream, { status: 200 }));
     const { result } = renderHook(() => useMeetingRoom('m1'));
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
     await act(async () => {
       emit(sseEvent('meeting_delta', { speakerId: 'a', content: '未完成文本' }));
@@ -142,7 +200,9 @@ describe('会场页详情校准与幂等提交', () => {
     expect(result.current.state.speaking?.text).toBe('未完成文本');
     expect(result.current.state.recall?.phase).toBe('searching');
 
-    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
     expect(result.current.state.turn).toMatchObject({ revision: 5, active: false });
     expect(result.current.state.speaking).toBeNull();
     expect(result.current.state.recall).toBeNull();
@@ -155,7 +215,9 @@ describe('会场页详情校准与幂等提交', () => {
     const { result } = renderHook(() => useMeetingRoom('m1'));
     await waitFor(() => expect(result.current.state.loading).toBe(false));
 
-    await act(async () => { await result.current.stopTurn(); });
+    await act(async () => {
+      await result.current.stopTurn();
+    });
     expect(api.post).toHaveBeenCalledWith('/api/meetings/m1/stop-turn');
     expect(api.post).toHaveBeenCalledTimes(1);
   });
@@ -175,6 +237,20 @@ describe('会场页详情校准与幂等提交', () => {
     await result.current.sendTurn('下一句', 'manual');
     expect(api.post.mock.calls[2]?.[1]?.clientRequestId).toBeTruthy();
     expect(api.post.mock.calls[2]?.[1]?.clientRequestId).not.toBe(firstId);
+  });
+
+  it('中断重放不是成功：下一次同草稿发送使用新 requestId', async () => {
+    api.get.mockResolvedValue(detail());
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
+    api.post.mockResolvedValueOnce({ interrupted: true }).mockResolvedValueOnce({ triggered: true });
+    const { result } = renderHook(() => useMeetingRoom('m1'));
+    await waitFor(() => expect(result.current.state.loading).toBe(false));
+
+    await expect(result.current.sendTurn('同一草稿', 'manual')).resolves.toMatchObject({ interrupted: true });
+    const firstId = api.post.mock.calls[0]?.[1]?.clientRequestId;
+    await result.current.sendTurn('同一草稿', 'manual');
+    expect(api.post.mock.calls[1]?.[1]?.clientRequestId).toBeTruthy();
+    expect(api.post.mock.calls[1]?.[1]?.clientRequestId).not.toBe(firstId);
   });
 
   it('失败后修改内容会使用新 requestId，避免旧幂等结果吞掉新内容', async () => {

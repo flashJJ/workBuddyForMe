@@ -123,6 +123,53 @@ export function settingsPanelAnchor(id: string): string {
   return `panel-${id}`;
 }
 
+/** 旧版页内链接没有 panel- 前缀；解析到当前真实面板，而不是只挂载整个分组。 */
+const LEGACY_PANEL_HASH: Record<string, SettingsPanelId> = {
+  provider: 'providers',
+  'help-center': 'help-center',
+  faq: 'help-center',
+  about: 'about',
+};
+
+/** 深链目标之前的分组也必须先挂载，否则滚动途中增高会把目标持续推离视口。 */
+export function shouldForceMountSettingsSection(
+  searching: boolean,
+  target: SettingsSectionId | null,
+  section: SettingsSectionId,
+): boolean {
+  if (searching) return true;
+  if (!target) return false;
+  const targetIndex = SETTINGS_SECTIONS.findIndex((entry) => entry.id === target);
+  const sectionIndex = SETTINGS_SECTIONS.findIndex((entry) => entry.id === section);
+  return targetIndex >= 0 && sectionIndex >= 0 && sectionIndex <= targetIndex;
+}
+
+export function resolveSettingsHash(rawHash: string): {
+  targetId: string;
+  section: SettingsSectionId | null;
+  panelId: SettingsPanelId | null;
+} {
+  const legacy = LEGACY_PANEL_HASH[rawHash];
+  if (legacy) {
+    return {
+      targetId: settingsPanelAnchor(legacy),
+      section: SETTINGS_PANELS.find((entry) => entry.id === legacy)?.section ?? null,
+      panelId: legacy,
+    };
+  }
+  const panel = rawHash.startsWith('panel-')
+    ? SETTINGS_PANELS.find((entry) => settingsPanelAnchor(entry.id) === rawHash)
+    : null;
+  if (panel) return { targetId: rawHash, section: panel.section, panelId: panel.id };
+  if (rawHash.startsWith('setting-')) {
+    const section = rawHash.slice('setting-'.length) as SettingsSectionId;
+    return SETTINGS_SECTIONS.some((entry) => entry.id === section)
+      ? { targetId: rawHash, section, panelId: null }
+      : { targetId: rawHash, section: null, panelId: null };
+  }
+  return { targetId: rawHash, section: null, panelId: null };
+}
+
 /** 搜索词按空白分词并小写；空查询表示不过滤 */
 export function normalizeSettingsQuery(query: string): string[] {
   return query

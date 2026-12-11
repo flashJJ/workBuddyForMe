@@ -28,6 +28,8 @@ const IGNORED_DIR_NAMES = new Set([
   'node_modules',
   'dist',
   '.next',
+  '.next-e2e',
+  '.next-perf',
   'out',
   'coverage',
   'release',

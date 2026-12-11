@@ -35,6 +35,6 @@ export interface MeetingSsePayloadMap {
     meetingId: string;
     turnId: string;
     revision: number;
-    state: 'running' | 'idle' | 'stopped';
+    state: 'running' | 'idle' | 'stopped' | 'interrupted';
   };
 }

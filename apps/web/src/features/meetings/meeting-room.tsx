@@ -14,6 +14,8 @@ import { useMeetingRoom } from './use-meeting-room';
 import { MODE_LABEL_KEY, STATUS_KEY } from './meeting-keys';
 import { MeetingConclusionPanel } from './meeting-conclusion-panel';
 import { MeetingComposer } from './room/meeting-composer';
+import { MeetingTurnInterruptedNotice } from './room/meeting-turn-notice';
+import { MeetingStreamStatus } from './room/meeting-stream-status';
 import { MeetingMemoryPanel } from './memory/meeting-memory-panel';
 import { MeetingRecallStatus, MeetingStoryRefs } from './memory/meeting-story-refs';
 import { RunGraphLauncher } from '@/features/run-graph';
@@ -78,7 +80,11 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
     if (!snapshotReady || busy) return;
     setBusy(true);
     try {
-      await sendTurn(content, mode);
+      const result = await sendTurn(content, mode);
+      if (result?.interrupted) {
+        toast.info(t('meeting.room.turnInterrupted'));
+        return;
+      }
       setDraft('');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('errors.UNKNOWN_ERROR'));
@@ -137,6 +143,7 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
           {t(STATUS_KEY[meeting.status])}
           {meeting.mode === 'auto' ? ` · ${t('meeting.room.autoRound', { used: meeting.autoRounds, max: 8 })}` : ''}
         </span>
+        {active && <MeetingStreamStatus state={state.connection} />}
         <div className="ml-auto flex items-center gap-1">
           <div className="flex overflow-hidden rounded border bg-ui-control" role="group" aria-label="schedule">
             {MODE_ORDER.map((mode) => (
@@ -177,15 +184,9 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
             <OctagonX className="h-3.5 w-3.5" />
             {t('meeting.room.abort')}
           </button>
-          <button
-            type="button"
-            onClick={() => void finish()}
-            disabled={!active || busy}
-            data-testid="meeting-finish"
-            className="flex items-center gap-1 rounded border px-2 py-1 text-[11px] disabled:opacity-50"
-          >
-            <Square className="h-3.5 w-3.5" />
-            {t('meeting.room.finish')}
+          <button type="button" onClick={() => void finish()} disabled={!active || busy} data-testid="meeting-finish"
+            className="flex items-center gap-1 rounded border px-2 py-1 text-[11px] disabled:opacity-50">
+            <Square className="h-3.5 w-3.5" />{t('meeting.room.finish')}
           </button>
         </div>
       </div>
@@ -265,6 +266,8 @@ export function MeetingRoom({ meetingId, sourceHighlight = null }: {
           )}
         </div>
       </div>
+
+      {active && state.turn?.state === 'interrupted' && <MeetingTurnInterruptedNotice />}
 
       <MeetingMemoryPanel
         meetingId={meetingId}

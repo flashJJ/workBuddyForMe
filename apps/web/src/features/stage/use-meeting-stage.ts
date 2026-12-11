@@ -13,11 +13,10 @@ import {
   type MeetingAdapterState,
 } from '@wbfm/core/stage-client';
 import type { StageController } from './use-stage-controller';
-import {
-  initialMeetingLiveState,
-  reduceMeetingLiveState,
-  type MeetingLiveState,
-} from './meeting/meeting-live-state';
+import { initialMeetingLiveState, reduceMeetingLiveState, type MeetingLiveState } from './meeting/meeting-live-state';
+import { nextSseRetryDelay, waitForSseRetry } from './meeting/sse/meeting-sse-retry';
+
+export { nextSseRetryDelay, waitForSseRetry } from './meeting/sse/meeting-sse-retry';
 
 /** 会议舞台：复用会议 SSE，消费详情/转录/turn 状态；命令由 MeetingTheaterLayer 发送。 */
 const MEETING_EVENT_NAMES = new Set<RawSseEvent['event']>([
@@ -30,7 +29,10 @@ const MEETING_EVENT_NAMES = new Set<RawSseEvent['event']>([
   'error',
 ]);
 
+const CALIBRATIONS_TO_RESET = 2;
+
 type MeetingFrame = Parameters<typeof adaptMeetingFrame>[1];
+type MeetingDispatch = React.Dispatch<Parameters<typeof reduceMeetingLiveState>[1]>;
 
 /** 开声后 speaker/字幕归 TTS 播放队列；焦点、动作和转录状态仍实时消费。 */
 export function dispatchMeetingDirections(
@@ -46,6 +48,51 @@ export function dispatchMeetingDirections(
 
 function narrow(raw: RawSseEvent): MeetingFrame | null {
   return MEETING_EVENT_NAMES.has(raw.event) ? (raw as unknown as MeetingFrame) : null;
+}
+
+interface ConsumeContext {
+  dispatch: MeetingDispatch;
+  controller: StageController;
+  adapter: MeetingAdapterState | null;
+  ignoreDeltaRef: React.MutableRefObject<boolean>;
+  voiceEnabled: boolean;
+  terminate: () => void;
+}
+
+function consumeMeetingFrame(frame: MeetingFrame, context: ConsumeContext): void {
+  const { dispatch, controller } = context;
+  if (frame.event === 'meeting_turn_state') {
+    dispatch({ type: 'turn_state', state: frame.data.state, revision: frame.data.revision });
+    if (frame.data.state !== 'running') context.ignoreDeltaRef.current = true;
+    if (frame.data.state === 'stopped' || frame.data.state === 'interrupted') controller.clearSpeech();
+  } else if (frame.event === 'meeting_turn') {
+    context.ignoreDeltaRef.current = false;
+    dispatch({ type: 'turn' });
+  } else if (frame.event === 'meeting_delta' && !context.ignoreDeltaRef.current) {
+    dispatch({ type: 'delta', speakerId: frame.data.speakerId, text: frame.data.content });
+  } else if (frame.event === 'meeting_story_recall') {
+    dispatch({ type: 'recall', speakerId: frame.data.speakerId, phase: frame.data.phase });
+  } else if (frame.event === 'meeting_message') {
+    dispatch({ type: 'message', message: frame.data.message });
+  } else if (frame.event === 'meeting_status') {
+    dispatch({
+      type: 'status',
+      status: frame.data.status,
+      mode: frame.data.mode,
+      autoRounds: frame.data.autoRounds,
+    });
+    if (frame.data.status !== 'active') {
+      context.terminate();
+      controller.clearSpeech();
+    }
+  }
+  if (context.adapter) {
+    dispatchMeetingDirections(
+      adaptMeetingFrame(context.adapter, frame),
+      context.voiceEnabled,
+      controller.applyDirection,
+    );
+  }
 }
 
 export function useMeetingStage(
@@ -71,7 +118,13 @@ export function useMeetingStage(
   React.useEffect(() => {
     if (!meetingId) return;
     let stopped = false;
-    const signal = new AbortController();
+    let terminal = false;
+    let streamOpen = false;
+    let failures = 0;
+    let healthyCalibrations = 0;
+    let detailRequestSeq = 0;
+    let pollTimer = 0;
+    const connection = new AbortController();
     adapterRef.current = null;
     ignoreDeltaRef.current = false;
     appliedCastSignatureRef.current = '';
@@ -79,15 +132,22 @@ export function useMeetingStage(
     setCast([]);
     dispatch({ type: 'reset' });
 
-    const loadDetail = async (initial = false): Promise<MeetingDetailView | null> => {
+    const terminate = () => {
+      terminal = true;
+      window.clearInterval(pollTimer);
+      connection.abort();
+    };
+    const loadDetail = async (initial = false, healthy = false): Promise<MeetingDetailView | null> => {
+      const requestSeq = ++detailRequestSeq;
       try {
         const detail = await apiGet<MeetingDetailView>(API.meeting(meetingId));
-        if (!stopped) {
+        if (!stopped && requestSeq === detailRequestSeq) {
           const present = detail.members.filter((m) => !m.missing);
           setMembers((current) => {
             const nextPresent = current.filter((m) => !m.missing);
-            const same = nextPresent.length === present.length
-              && nextPresent.every((m, i) => m.id === present[i]?.id && m.name === present[i]?.name);
+            const same =
+              nextPresent.length === present.length &&
+              nextPresent.every((m, i) => m.id === present[i]?.id && m.name === present[i]?.name);
             return same ? current : detail.members;
           });
           dispatch({
@@ -100,109 +160,93 @@ export function useMeetingStage(
             turnRevision: detail.turn?.revision,
             turnState: detail.turn?.state ?? null,
           });
+          if (detail.meeting.status !== 'active') terminate();
+          else if (healthy && streamOpen) {
+            healthyCalibrations += 1;
+            if (healthyCalibrations >= CALIBRATIONS_TO_RESET) {
+              failures = 0;
+              healthyCalibrations = 0;
+            }
+          }
         }
+        // 与最近一次校准无关的旧响应不得驱动重连成功或终态清理。
+        if (stopped || requestSeq !== detailRequestSeq) return null;
         return detail;
       } catch {
-        // 首载失败不是服务端终态；保留未就绪状态，后台轮询成功后可直接恢复。
+        if (requestSeq !== detailRequestSeq) return null;
+        if (healthy) healthyCalibrations = 0;
+        // 首载失败不是终态；退避与可见轮询成功后可恢复。
         if (!stopped && initial) dispatch({ type: 'load_error', value: true });
         return null;
       }
     };
 
-    void (async () => {
-      const detail = await loadDetail(true);
-      if (stopped || !detail) return;
-      const presentMembers = detail.members.filter((m) => !m.missing);
-      adapterRef.current = createMeetingAdapterState(presentMembers);
-      dispatch({
-        type: 'detail',
-        status: detail.meeting.status,
-        mode: detail.meeting.mode,
-        autoRounds: detail.meeting.autoRounds,
-        messages: detail.messages,
-        turnActive: detail.turnActive,
-        turnRevision: detail.turn?.revision,
-      });
-
+    const run = async () => {
+      let initial = true;
+      while (!stopped && !terminal) {
+        const detail = await loadDetail(initial);
+        initial = false;
+        if (stopped || terminal) return;
+        if (!detail) {
+          failures += 1;
+          if (!(await waitForSseRetry(nextSseRetryDelay(failures), connection.signal))) return;
+          continue;
+        }
+        adapterRef.current ??= createMeetingAdapterState(detail.members.filter((m) => !m.missing));
+        healthyCalibrations = 0;
       try {
         const response = await fetch(API.meetingEvents(meetingId), {
           ...withManagedHeaders(),
-          signal: signal.signal,
+            signal: connection.signal,
         });
-        if (!response.ok || !response.body || stopped) return;
+          if (stopped || terminal) return;
+          if (!response.ok || !response.body) throw new Error('meeting event stream unavailable');
+          streamOpen = true;
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         const parser = new SseReader();
         for (;;) {
           const { done, value } = await reader.read();
-          if (done || stopped) break;
+            if (done || stopped || terminal) break;
           for (const raw of parser.feed(decoder.decode(value, { stream: true }))) {
-            if (stopped) break;
+              if (stopped || terminal) break;
             const frame = narrow(raw);
             if (!frame) continue;
-            if (frame.event === 'meeting_turn_state') {
-              dispatch({ type: 'turn_state', state: frame.data.state, revision: frame.data.revision });
-              if (frame.data.state !== 'running') ignoreDeltaRef.current = true;
-              if (frame.data.state === 'stopped') controller.clearSpeech();
-              continue;
-            }
-            if (frame.event === 'meeting_turn') {
-              ignoreDeltaRef.current = false;
-              dispatch({ type: 'turn' });
-            }
-            if (frame.event === 'meeting_delta' && !ignoreDeltaRef.current) {
-              dispatch({ type: 'delta', speakerId: frame.data.speakerId, text: frame.data.content });
-            }
-            if (frame.event === 'meeting_story_recall') {
-              dispatch({
-                type: 'recall', speakerId: frame.data.speakerId, phase: frame.data.phase,
+              consumeMeetingFrame(frame, {
+                dispatch,
+                controller,
+                adapter: adapterRef.current,
+                ignoreDeltaRef,
+                voiceEnabled: voiceEnabledRef.current,
+                terminate,
               });
             }
-            if (frame.event === 'meeting_message') {
-              dispatch({ type: 'message', message: frame.data.message });
-            }
-            if (frame.event === 'meeting_status') {
-              dispatch({
-                type: 'status',
-                status: frame.data.status,
-                mode: frame.data.mode,
-                autoRounds: frame.data.autoRounds,
-              });
-              if (frame.data.status !== 'active') controller.clearSpeech();
-            }
-            if (adapterRef.current) {
-              dispatchMeetingDirections(
-                adaptMeetingFrame(adapterRef.current, frame),
-                voiceEnabledRef.current,
-                controller.applyDirection,
-              );
-            }
-          }
         }
       } catch {
-        // 断线后暂停新发送并校准详情；不自动无限重连，避免请求风暴。
-        if (!stopped) dispatch({ type: 'calibration', needed: true });
+          // 主动 abort 只来自卸载、切会或终态；其余异常统一走退避。
       } finally {
-        if (!stopped) {
-          dispatch({ type: 'calibration', needed: true });
-          const detail = await loadDetail();
-          if (!detail) dispatch({ type: 'calibration', needed: true });
+          streamOpen = false;
+          healthyCalibrations = 0;
         }
+        if (stopped || terminal) return;
+        dispatch({ type: 'calibration', needed: true });
+        failures += 1;
+        if (!(await waitForSseRetry(nextSseRetryDelay(failures), connection.signal))) return;
       }
-    })();
+    };
 
-    const poll = window.setInterval(() => {
-      if (!stopped && document.visibilityState === 'visible') {
-        void loadDetail().then((detail) => {
-          if (detail && detail.meeting.status !== 'active') window.clearInterval(poll);
+    void run();
+    pollTimer = window.setInterval(() => {
+      if (stopped || terminal || document.visibilityState !== 'visible') return;
+      void loadDetail(false, true).then((detail) => {
+        if (detail && detail.meeting.status !== 'active') window.clearInterval(pollTimer);
         });
-      }
     }, 5000);
 
     return () => {
       stopped = true;
-      window.clearInterval(poll);
-      signal.abort();
+      window.clearInterval(pollTimer);
+      connection.abort();
     };
     // 控制器在会议生命周期内稳定；不把 SSE delta 状态作为依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -51,6 +51,8 @@ import { SelfPanel } from '@/features/self';
 
 interface PanelRenderOptions {
   autoCreateCard: boolean;
+  /** 搜索时只创建匹配面板，避免为已过滤的重型组件生成 React 节点。 */
+  panelIds?: ReadonlySet<SettingsPanelId>;
   /** 供应商列表节点由页面注入（依赖页面级查询与弹窗状态） */
   providers: React.ReactNode;
 }
@@ -106,9 +108,12 @@ const PANEL_RENDERERS: Record<SettingsPanelId, PanelRenderer> = {
 
 export interface SettingsPanelEntry {
   meta: SettingsPanel;
-  node: React.ReactNode;
+  /** 惰性创建：分组未接近视口时不执行重型面板渲染器。 */
+  render: () => React.ReactNode;
 }
 
 export function createSettingsPanelEntries(options: PanelRenderOptions): SettingsPanelEntry[] {
-  return SETTINGS_PANELS.map((meta) => ({ meta, node: PANEL_RENDERERS[meta.id](options) }));
+  return SETTINGS_PANELS
+    .filter((meta) => !options.panelIds || options.panelIds.has(meta.id))
+    .map((meta) => ({ meta, render: () => PANEL_RENDERERS[meta.id](options) }));
 }

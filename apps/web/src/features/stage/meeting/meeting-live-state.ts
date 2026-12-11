@@ -62,12 +62,12 @@ export function appendMeetingMessage(
 
 export type MeetingLiveAction =
   | { type: 'reset' }
-  | { type: 'detail'; status: MeetingLiveState['status']; mode: MeetingMode | null; autoRounds: number; messages: MeetingMessageRecord[]; turnActive?: boolean; turnRevision?: number; turnState?: 'running' | 'idle' | 'stopped' | null }
+  | { type: 'detail'; status: MeetingLiveState['status']; mode: MeetingMode | null; autoRounds: number; messages: MeetingMessageRecord[]; turnActive?: boolean; turnRevision?: number; turnState?: MeetingTurnState | null }
   | { type: 'message'; message: MeetingMessageRecord }
   | { type: 'delta'; speakerId: string; text: string }
   | { type: 'recall'; speakerId: string; phase: MeetingRecallPhase }
   | { type: 'turn'; at?: number }
-  | { type: 'turn_state'; state: 'running' | 'idle' | 'stopped'; revision?: number }
+  | { type: 'turn_state'; state: Exclude<MeetingTurnState, null>; revision?: number }
   | { type: 'status'; status: MeetingStatus; mode: MeetingMode; autoRounds: number }
   | { type: 'stopping'; value: boolean }
   | { type: 'calibration'; needed: boolean }
