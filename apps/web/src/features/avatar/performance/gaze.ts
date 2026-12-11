@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { clamp01 } from '../animation/math';
+import { shortestAngleDelta } from './turn';
 
 const DEG = Math.PI / 180;
 
@@ -47,6 +48,82 @@ export function gazeAngles(nx: number, ny: number, weight = 1): GazeAngles {
     headPitch: zero(y * w * GAZE_LIMITS.headPitchDeg * DEG),
     spineYaw: zero(x * w * GAZE_LIMITS.spineYawDeg * DEG),
   };
+}
+
+export interface ViewportDirectionInput {
+  /** 目标相对视口中心的 CSS 像素偏移；y 向下为正。 */
+  offsetX: number;
+  offsetY: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  /** 相机垂直视场角（rad）；缺省 35°，仅用于调试近似。 */
+  verticalFov?: number;
+}
+
+/** 视口偏移 → 相机方向角；不处理显示器原点/DPI，那些由 Task 2 先归一化。 */
+export function viewportDirectionToYawPitch(input: ViewportDirectionInput): { yaw: number; pitch: number } | null {
+  const { offsetX, offsetY, viewportWidth, viewportHeight } = input;
+  if (![offsetX, offsetY, viewportWidth, viewportHeight].every(Number.isFinite)) return null;
+  if (!(viewportWidth > 0) || !(viewportHeight > 0)) return null;
+  const vFov = input.verticalFov ?? 35 * DEG;
+  if (!(vFov > 0) || vFov >= Math.PI) return null;
+  const focal = viewportHeight / (2 * Math.tan(vFov / 2));
+  return {
+    yaw: Math.atan2(offsetX, focal),
+    pitch: Math.atan2(offsetY, focal),
+  };
+}
+
+export interface AttentionAngleInput {
+  /** 目标在宠物当前参考系中的方向；rad，0 = 正面。 */
+  targetYaw: number;
+  targetPitch?: number;
+  /** 当前已经由身体承担的转身量。 */
+  bodyYaw?: number;
+  weight?: number;
+  lookAtAvailable?: boolean;
+  headAvailable?: boolean;
+  /** 场景/姿态对自由身体 yaw 的上限；缺省表示可转到 ±π。 */
+  bodyYawLimit?: number;
+}
+
+export interface AttentionAngles extends GazeAngles {
+  capability: 'full-body' | 'head-only' | 'eye-only' | 'degraded';
+  /** 当前 bodyYaw 下，头颈合计未能承担的剩余角；身体继续转动后可消失。 */
+  truncated: boolean;
+  /** 受身体限制且超过身体+脊柱+头部总补偿范围，最终也无法完整面向。 */
+  bodyUnreachable: boolean;
+}
+
+/** 身体先承担大角度，脊柱/头颈只补偿剩余角；不修改会议 speaker/focus。 */
+export function attentionAngles(input: AttentionAngleInput): AttentionAngles {
+  const weight = clamp01(input.weight ?? 1);
+  const lookAt = input.lookAtAvailable !== false;
+  const head = input.headAvailable !== false;
+  if (!Number.isFinite(input.targetYaw) || weight === 0 || (!lookAt && !head)) {
+    return { headYaw: 0, headPitch: 0, spineYaw: 0, capability: 'degraded', truncated: false, bodyUnreachable: false };
+  }
+  const bodyYaw = Number.isFinite(input.bodyYaw) ? input.bodyYaw! : 0;
+  const remaining = shortestAngleDelta(bodyYaw, input.targetYaw);
+  const spineLimit = GAZE_LIMITS.spineYawDeg * DEG;
+  const headLimit = GAZE_LIMITS.headYawDeg * DEG;
+  const spineYaw = head ? Math.max(-spineLimit, Math.min(spineLimit, remaining * weight)) : 0;
+  const headRemaining = remaining - spineYaw;
+  const headYaw = head ? Math.max(-headLimit, Math.min(headLimit, headRemaining * weight)) : 0;
+  const pitchLimit = GAZE_LIMITS.headPitchDeg * DEG;
+  const requestedPitch = Number.isFinite(input.targetPitch) ? input.targetPitch! : 0;
+  const headPitch = head ? Math.max(-pitchLimit, Math.min(pitchLimit, requestedPitch * weight)) : 0;
+  const truncated = Math.abs(remaining - spineYaw - headYaw) > 0.01;
+  const limit = input.bodyYawLimit;
+  const validLimit = limit !== undefined && Number.isFinite(limit) && limit >= 0;
+  const targetDistance = Math.abs(shortestAngleDelta(0, input.targetYaw));
+  const reachableBody = validLimit ? Math.min(targetDistance, limit!) : targetDistance;
+  const compensation = (head ? spineLimit + headLimit : 0);
+  const bodyUnreachable = validLimit && targetDistance > reachableBody + compensation + 0.01;
+  const capability = bodyUnreachable || (!lookAt && !head)
+    ? 'degraded'
+    : !head && lookAt ? 'eye-only' : !lookAt && head ? 'head-only' : 'full-body';
+  return { headYaw, headPitch, spineYaw, capability, truncated, bodyUnreachable };
 }
 
 /**
