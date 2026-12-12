@@ -11,7 +11,7 @@ const activeHands = new WeakMap<VrmAnimationRuntime, 'left' | 'right'>();
 
 export function settleStageRestHands(anim: VrmAnimationRuntime, side: 'left' | 'right'): void {
   const pose: PoseDefinition = {
-    id: `__stage-rest-${side}`, mask: { include: [`${side}Arm`] }, bones: stageHandBones(side, 'rest'),
+    id: `__stage-rest-${side}`, mask: { include: [`${side}Arm`] }, bones: stageHandBones(side, 'rest', 1, anim.handRig),
   };
   anim.applyPoseDefinition(pose);
 }
@@ -43,11 +43,11 @@ export function applyStageArmFidget(
   if (kind === 'hand' || kind === 'openClose') {
     activeHands.set(anim, side);
     if (kind === 'hand') {
-      applyHand(anim, side, blendStageHandBones(side, 'rest', 'fist', weight));
+      applyHand(anim, side, blendStageHandBones(side, 'rest', 'fist', weight, anim.handRig));
       return;
     }
     const phase = openClosePose(elapsedMs, 5_000);
-    if (phase) applyHand(anim, side, blendStageHandBones(side, phase.from, phase.to, phase.progress));
+    if (phase) applyHand(anim, side, blendStageHandBones(side, phase.from, phase.to, phase.progress, anim.handRig));
     else settleStageRestHands(anim, side);
     return;
   }

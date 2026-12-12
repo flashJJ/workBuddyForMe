@@ -7,6 +7,7 @@ function smoothstep(value: number): number {
 
 export type StageHandPose = 'rest' | 'fist' | 'open';
 export type StageHandSide = 'left' | 'right';
+export type HandRig = 'vrm0' | 'vrm1';
 
 /** 静息只保留轻微屈曲；spread 向中指方向收，避免手指长期叉开。 */
 export const STAGE_REST_CURL_SCALE = 0.42;
@@ -25,17 +26,20 @@ export function stageHandBones(
   side: StageHandSide,
   pose: StageHandPose,
   weight = 1,
+  rig: HandRig = 'vrm0',
 ): Record<string, BoneRotation> {
   const bones: Record<string, BoneRotation> = {};
-  const sign = side === 'left' ? 1 : -1;
+  // 仅 curl Z 按 VRM 版本翻转；spread Y 与左右镜像保持原语义，待单独取证。
+  const sideSign = side === 'left' ? 1 : -1;
+  const curlSign = sideSign * (rig === 'vrm1' ? -1 : 1);
   for (const [finger, segments] of Object.entries(FINGER_SEGMENTS)) {
     const name = finger as FingerName;
     const source = HAND_SHAPES[pose === 'rest' ? 'relaxed' : pose].fingers[name];
     const curlScale = pose === 'rest' ? STAGE_REST_CURL_SCALE : 1;
     segments.forEach((segment, index) => {
       bones[`${side}${segment}`] = {
-        z: sign * (source.curls[index] ?? 0) * curlScale * weight,
-        ...(index === 0 ? { y: sign * spreadFor(name, pose) * weight } : {}),
+        z: curlSign * (source.curls[index] ?? 0) * curlScale * weight,
+        ...(index === 0 ? { y: sideSign * spreadFor(name, pose) * weight } : {}),
       };
     });
   }
@@ -47,9 +51,10 @@ export function blendStageHandBones(
   from: StageHandPose,
   to: StageHandPose,
   progress: number,
+  rig: HandRig = 'vrm0',
 ): Record<string, BoneRotation> {
-  const a = stageHandBones(side, from);
-  const b = stageHandBones(side, to);
+  const a = stageHandBones(side, from, 1, rig);
+  const b = stageHandBones(side, to, 1, rig);
   const t = smoothstep(progress);
   const out: Record<string, BoneRotation> = {};
   for (const name of Object.keys(b)) {

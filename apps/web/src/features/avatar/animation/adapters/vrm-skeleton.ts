@@ -14,7 +14,7 @@ import type { NormalizedBoneRef } from '../../pose/bones';
 export function rigFrameOf(vrm: VRM, pitchSign: number): Readonly<RigFrame> {
   const metaVersion = vrm.meta?.metaVersion;
   const mirror = metaVersion === '0' ? -1 : metaVersion === '1' ? 1 : pitchSign < 0 ? -1 : 1;
-  return { x: mirror, z: mirror };
+  return { x: mirror, z: mirror, handRig: vrm.meta?.metaVersion === '1' ? 'vrm1' : 'vrm0' };
 }
 
 /**

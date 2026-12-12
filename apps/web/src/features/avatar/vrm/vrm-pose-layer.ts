@@ -142,7 +142,7 @@ export class VrmPoseLayer {
       if (ref) ref.node.quaternion.copy(ref.baseQuat);
     }
   }
-  captureMixerPose(): void { this.anim.captureFrame(); } rememberFrame(): void { this.anim.rememberFrame(); }
+  captureMixerPose(): void { this.anim.captureFrame(); } restoreMixerFrame(): void { this.anim.restoreMixerFrame(); } rememberFrame(): void { this.anim.rememberFrame(); }
   nudgeHead(): void { this.headYawOffset = (Math.random() - 0.5) * 0.15; } playGesture(kind: ProceduralGestureKind): void { this.gesture.play(kind); }
   /** 触摸反应（L2 一次性动作）；返回 false 表示动作缺失，可回退其他手势 */
   playReaction(id: string, durationMs = 720): boolean { return this.idleOverlay.playReaction(id, durationMs); }

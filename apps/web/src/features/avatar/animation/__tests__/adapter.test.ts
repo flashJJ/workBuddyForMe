@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import type { VRM } from '@pixiv/three-vrm';
 import { describe, expect, it } from 'vitest';
 import { VrmAnimationRuntime, createVrmSkeleton } from '../adapters/vrm';
+import { rigFrameOf } from '../adapters/vrm-skeleton';
 import type { BoneQuat } from '../contracts';
 import type { NormalizedBoneRef } from '../../pose/bones';
 
@@ -50,6 +52,18 @@ describe('createVrmSkeleton', () => {
   });
 });
 
+describe('rigFrameOf handRig', () => {
+  it('只按明确 metaVersion 启用 VRM1 手指轴，躯干仍保留未知 meta 标定', () => {
+    const v1 = { meta: { metaVersion: '1' } } as unknown as VRM;
+    const unknown = { meta: undefined } as unknown as VRM;
+    expect(rigFrameOf(v1, -1)).toMatchObject({ x: 1, z: 1, handRig: 'vrm1' });
+    expect(rigFrameOf(unknown, 1)).toMatchObject({ x: 1, z: 1, handRig: 'vrm0' });
+    const runtime = new VrmAnimationRuntime(new Map(), undefined, rigFrameOf(v1, -1));
+    expect(runtime.handRig).toBe('vrm1');
+    expect(new VrmAnimationRuntime(new Map()).handRig).toBe('vrm0');
+  });
+});
+
 describe('VrmAnimationRuntime', () => {
   it('applyPose additive=false 每帧从绑定姿态重算，重复调用不累加', () => {
     const { bones, head } = makeRig();
@@ -93,6 +107,46 @@ describe('VrmAnimationRuntime', () => {
     runtime.update(200);
     expect(runtime.active).toBe(false);
     expect(upperArm.quaternion.angleTo(base)).toBeLessThan(1e-6);
+  });
+
+  it('mixer 前恢复上一帧快照，静止轨道跳过重写也不会保留叠加污染', () => {
+    const { bones, head, upperArm } = makeRig();
+    head.name = 'ConstantHead';
+    const runtime = new VrmAnimationRuntime(bones);
+    runtime.captureBase();
+    const clip = new THREE.AnimationClip('constant-head', 1, [
+      new THREE.QuaternionKeyframeTrack(`${head.name}.quaternion`, [0, 1], [0, 0, 0, 1, 0, 0, 0, 1]),
+    ]);
+    const mixer = new THREE.AnimationMixer(head);
+    mixer.clipAction(clip).play();
+    mixer.update(0);
+    runtime.captureFrame();
+    head.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.4);
+    mixer.update(1 / 60);
+    expect(head.quaternion.z).toBeGreaterThan(0.1); // 恒定轨道确实跳过 setValue，留下叠加值
+    runtime.restoreMixerFrame();
+    mixer.update(1 / 60);
+    runtime.captureFrame(); // 正常帧边界：先记录干净 mixer，再允许行为合成覆盖 frame
+    runtime.skeleton.overrideFrame([['head', { x: 0, y: 0, z: 0.6, w: 0.8 }]]);
+    head.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.8);
+    runtime.restoreMixerFrame(); // 交叉淡化的 frame 与最终行为姿态都不能污染纯 mixer 快照
+    mixer.update(1 / 60);
+    expect(head.quaternion.x).toBeCloseTo(0, 6);
+    expect(head.quaternion.z).toBeCloseTo(0, 6);
+    expect(head.quaternion.w).toBeCloseTo(1, 6);
+
+    runtime.captureFrame();
+    expect(runtime.play('behavior.idle')).toBe(true);
+    runtime.update(300);
+    runtime.stop();
+    runtime.restoreMixerFrame(); mixer.update(1 / 60); // 下一帧先恢复并推进 clip
+    upperArm.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.2);
+    const mixerArm = upperArm.quaternion.clone();
+    runtime.captureFrame(); // composedBones 非空：随后 reset 到 REST，不能覆盖 mixer 快照
+    expect(upperArm.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-6);
+    upperArm.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.7);
+    runtime.restoreMixerFrame();
+    expect(upperArm.quaternion.angleTo(mixerArm)).toBeLessThan(1e-6);
   });
 
   it('dt = 0 冻结行为时钟', () => {
