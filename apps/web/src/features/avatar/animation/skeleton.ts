@@ -25,6 +25,8 @@ export interface SkeletonBone {
 export interface RigFrame {
   x: 1 | -1;
   z: 1 | -1;
+  /** 手指局部轴独立于躯干镜像；缺省保持 VRM0 手型数据语义。 */
+  handRig?: 'vrm0' | 'vrm1';
 }
 
 const DEFAULT_RIG_FRAME: RigFrame = { x: 1, z: 1 };
@@ -34,6 +36,8 @@ export class Skeleton {
   private readonly base = new Map<string, BoneQuat>();
   /** mixer/clip 本帧写入的姿态（叠加前快照） */
   private readonly frame = new Map<string, BoneQuat>();
+  /** 纯 mixer 基准；overrideFrame 只改 frame，不污染下一次 mixer 前恢复 */
+  private readonly mixerFrame = new Map<string, BoneQuat>();
   private readonly scratch: BoneQuat = quatIdentity({ x: 0, y: 0, z: 0, w: 1 });
 
   constructor(
@@ -73,12 +77,22 @@ export class Skeleton {
     this.snapshotInto(this.frame, names);
   }
 
+  /** 在行为重置/合成前捕获 mixer 的真实输出，供下一帧静止轨道恢复 */
+  captureMixerFrame(names?: readonly string[]): void {
+    this.snapshotInto(this.mixerFrame, names);
+  }
+
   baseOf(name: string): Readonly<BoneQuat> | undefined {
     return this.base.get(name);
   }
 
   frameOf(name: string): Readonly<BoneQuat> | undefined {
     return this.frame.get(name);
+  }
+
+  /** mixer 前恢复纯 clip 姿态，不恢复行为交叉淡化的临时 frame 覆盖 */
+  restoreMixerFrame(): void {
+    for (const [name, frame] of this.mixerFrame) this.bones.get(name)?.write(frame);
   }
 
   /** 读当前姿态到 out；骨骼或 base 不存在时返回 false */

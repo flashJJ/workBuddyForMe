@@ -37,6 +37,7 @@ const RUNTIME_MASK: BoneMask = { include: [] };
 const HAND_MASK: BoneMask = { include: ['leftArm', 'rightArm'] };
 export class VrmAnimationRuntime {
   readonly skeleton: Skeleton;
+  readonly handRig: 'vrm0' | 'vrm1';
   readonly poses: PoseLibrary;
   readonly motions: MotionLibrary;
   readonly behaviors: BehaviorLibrary;
@@ -75,10 +76,9 @@ export class VrmAnimationRuntime {
   private readonly motionApplier: VrmMotionApplier;
   constructor(
     normBones: Map<string, NormalizedBoneRef>,
-    content: MotionContent = DEFAULT_MOTION_CONTENT,
-    rigFrame?: Readonly<RigFrame>,
+    content: MotionContent = DEFAULT_MOTION_CONTENT, rigFrame?: Readonly<RigFrame>,
   ) {
-    this.normBones = normBones;
+    this.normBones = normBones; this.handRig = rigFrame?.handRig ?? 'vrm0';
     this.skeleton = createVrmSkeleton(normBones, rigFrame);
     this.poses = new PoseLibrary(content.poses);
     this.motions = new MotionLibrary(content.motions);
@@ -108,14 +108,14 @@ export class VrmAnimationRuntime {
   captureBase(options: { rebuild?: boolean } = {}): boolean {
     return this.skeleton.capture(undefined, options);
   }
-  /** 每帧由姿态层写入：世界方向意图按此转身角旋转 */
   setFrameYaw(yaw: number): void { this.frameYaw = yaw; }
   captureFrame(): void {
+    this.skeleton.captureMixerFrame();
     if (this.composedBones.length > 0) this.skeleton.reset(this.composedBones);
     this.skeleton.captureFrame();
   }
-
-  /** 每帧在 mixer 写骨骼前调用：缓存上一帧最终姿势，作为交叉淡化起点 */
+  /** mixer 前恢复纯 clip 基准；remember 先缓存最终姿势供行为交叉淡化 */
+  restoreMixerFrame(): void { this.skeleton.restoreMixerFrame(); }
   rememberFrame(): void { this.crossFade.remember(this.skeleton); }
   get active(): boolean { return this.runner.active; }
   get snapshot(): Readonly<RunnerSnapshot> { return this.runner.snapshot; }

@@ -236,7 +236,7 @@ export class VrmController implements VrmControllerLike {
     this.pose.setLiveliness({ tension: this.tension.tick(dt, state) });
     // --- Step 0.7: 叠加骨骼复位（mixer 未驱动的轨道不残留上一帧视线）---
     this.pose.resetOverlayBones();
-    this.pose.rememberFrame(); // 缓存上一帧最终手臂姿势，供帧内行为切换（lifted→land）交叉淡化
+    this.pose.rememberFrame(); this.pose.restoreMixerFrame(); // 先缓存最终姿势，再撤销叠加，避免静止轨道污染 mixer
     // --- Step 1: mixer 驱动动作池 clip ---
     this.mixer.update(dt);
     // 快照 mixer 本帧姿态；视线/脊柱在其上合成，避免逐帧累积
