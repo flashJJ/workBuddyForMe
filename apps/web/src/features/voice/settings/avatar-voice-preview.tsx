@@ -26,6 +26,7 @@ export function AvatarVoicePreview(props: { sid: number; ready: boolean }) {
           body: JSON.stringify({ text: t('voice.avatar.previewText'), speakerId: props.sid }),
         }),
       );
+      if (res.status === 204) { setPlaying(false); return; }
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as
           | { error?: { message?: string } }

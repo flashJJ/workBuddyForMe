@@ -10,7 +10,7 @@ import { useVoicePlayback } from '@/features/voice/runtime';
 /** 单句合成上限（voiceTtsRequestSchema 的 2000 字上限内留余量） */
 const TTS_TEXT_MAX = 1800;
 
-export type StageSpeakResult = 'played' | 'failed' | 'canceled';
+export type StageSpeakResult = 'played' | 'silent' | 'failed' | 'canceled';
 
 export interface StageVoice {
   /**
@@ -52,7 +52,7 @@ export function useStageVoice(): StageVoice {
     ): Promise<StageSpeakResult> => {
       stop();
       const clean = text.trim().slice(0, TTS_TEXT_MAX);
-      if (!clean) return 'failed';
+      if (!clean) return 'silent';
       const controller = new AbortController();
       abortRef.current = controller;
       try {
@@ -70,6 +70,7 @@ export function useStageVoice(): StageVoice {
           }),
         );
         if (!response.ok) return controller.signal.aborted ? 'canceled' : 'failed';
+        if (response.status === 204) return 'silent';
         const frame = wavToVoiceFrame(await response.arrayBuffer(), clean);
         if (!frame) return 'failed';
         if (controller.signal.aborted) return 'canceled';

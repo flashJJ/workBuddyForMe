@@ -51,6 +51,13 @@ describe('useStageVoice failure release', () => {
     expect(playback.enqueue).not.toHaveBeenCalled();
   });
 
+  it('204 表示无可朗读内容：返回 silent，不解析 WAV/入队', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 204 });
+    const { result } = renderHook(() => useStageVoice());
+    await expect(result.current.speak('……', 'vrm:a')).resolves.toBe('silent');
+    expect(playback.enqueue).not.toHaveBeenCalled();
+  });
+
   it('播放队列 waitDrained reject 也收敛为 failed，停止后新一句可继续', async () => {
     fetchMock.mockResolvedValue(response(true));
     playback.waitDrained.mockRejectedValueOnce(new Error('audio blocked'));

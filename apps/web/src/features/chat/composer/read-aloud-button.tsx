@@ -74,6 +74,7 @@ export function ReadAloudButton({ messages, ttsReady, speakerId, playback, conve
           }),
         );
         if (controller.signal.aborted) return;
+        if (response.status === 204) continue;
         if (!response.ok) throw new Error(`tts ${response.status}`);
         const frame = wavToVoiceFrame(await response.arrayBuffer(), chunk);
         if (!frame) throw new Error('tts-invalid-wav');
