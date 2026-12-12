@@ -156,6 +156,10 @@ jobs:
         run: pnpm test:eval
         timeout-minutes: 5
 
+      - name: 舞台测量与 BVH 转换脚本单测
+        run: pnpm test:scripts
+        timeout-minutes: 5
+
       - name: API 集成测试
         run: pnpm test:integration
         timeout-minutes: 10
