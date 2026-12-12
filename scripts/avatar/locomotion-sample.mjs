@@ -8,7 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findUniqueWindow, listWindowIdentities, sanitizeWindowUrl } from '../cdp-window-identity.mjs';
-import { selectCommandWindow, summarizeLocomotion } from './locomotion-metrics.mjs';
+import { computePathMetrics, selectCommandWindow, summarizeLocomotion } from './locomotion-metrics.mjs';
 
 const MOVES = {
   idle: { x: 0, z: 0, durationMs: 0, beforeMs: 1800, afterMs: 500 },
@@ -129,15 +129,19 @@ async function main() {
       moveName: options.move });
     if (payload.identity.uuid !== payload.identity.endUuid) throw new Error('采样期间模型代际变化，样本作废');
     const move = MOVES[options.move];
-    const windowEnd = options.move === 'stop' ? payload.command.endedAt + 700 : payload.command.endedAt + 500;
+    const commandEnd = payload.command.endedAt;
+    const settleEnd = commandEnd + (options.move === 'stop' ? 700 : 500);
     const commandSamples = options.move === 'idle' ? payload.samples
-      : selectCommandWindow(payload.samples, payload.command.startedAt, windowEnd);
+      : selectCommandWindow(payload.samples, payload.command.startedAt, commandEnd);
+    const settleSamples = options.move === 'idle' ? []
+      : selectCommandWindow(payload.samples, commandEnd, settleEnd);
     const partialMove = Boolean(move.stopAfterMs || move.turnYaw !== undefined);
     const knownPoints = move.durationMs && !partialMove ? [{ x: 0, z: 0 }, { x: move.x, z: move.z }] : undefined;
     const report = summarizeLocomotion({ ...payload, samples: commandSamples, label: options.label, role: 'stage', actor: options.actor,
       durationMs: move.durationMs || null, knownPoints, thresholds: payload.thresholds });
+    const settlement = computePathMetrics({ samples: settleSamples }, payload.coordinates);
     const result = { ...report, identity: payload.identity, stage: { endPoint: payload.stagePoint,
-      moving: payload.moving, stopAfterMs: move.stopAfterMs ?? null,
+      moving: payload.moving, stopAfterMs: move.stopAfterMs ?? null, settlement,
       targetSemantics: partialMove ? 'partial-move-no-full-target' : 'planned-complete-path' }, pageErrors,
       valid: pageErrors.length === 0 && payload.identity.uuid === payload.identity.endUuid };
     const out = options.out ?? path.join(process.env.TEMP ?? process.cwd(), `wbfm-v75-${options.move}-${Date.now()}.json`);
