@@ -283,4 +283,18 @@ describe('VrmPropLayer（S2 GLB 道具）', () => {
     expect(layer.hold).toBeNull();
     expect(layer.debug.pending).toEqual([]);
   });
+
+  it('共享落点取消/销毁后，晚到加载不得复活', async () => {
+    for (const disposeFirst of [false, true]) {
+      const { vrm, stage } = makeVrm(), gate = deferred();
+      const layer = new VrmPropLayer(vrm, stage, undefined, { load: () => gate.promise });
+      const root = propRoot(stage);
+      layer.syncStage([{ id: 'teacup', x: 0.3, y: 0.26, z: 0.12, rotationY: 0, scale: 1 }]);
+      if (disposeFirst) layer.dispose(); else layer.syncStage([]);
+      gate.resolve(new THREE.Group());
+      await gate.promise.then(() => new Promise(resolve => setTimeout(resolve, 0)));
+      expect(layer.debug.ids).toEqual([]);
+      expect(root.children).toEqual([]);
+    }
+  });
 });
