@@ -2,7 +2,7 @@
  * v7.5 M0 位移/足部指标：无依赖、时钟、随机数。舞台父节点 x+baseX+seatX、z*0.4；
  * scene.position 已压缩且含 baseX。scene.scale 只缩放模型，不再乘根位移；脚骨传世界坐标。
  */
-export const LOCOMOTION_SCHEMA = '7.5-locomotion-metrics-v1';
+export const LOCOMOTION_SCHEMA = '7.5-locomotion-metrics-v2';
 export const METRICS_SCHEMA = LOCOMOTION_SCHEMA;
 export const STAGE_Z_SCALE = 0.4;
 export const MAX_LOCOMOTION_GAP_MS = 250;
@@ -244,6 +244,32 @@ function analyzeFoot(side, groundY, t, root) {
   });
   return result;
 }
+/** 鞋底世界 Y：只接受独立 sole 数据与显式地面；没有网格/锚点证据时保持 null。 */
+export function computeSoleContact(input = {}, options = {}) {
+  const configuredGround = num(pick(options.groundY, input.groundY, input.ground?.y));
+  const source = Array.isArray(input) ? input : pick(input.soleSamples, input.sole, input.footSamples, input.samples, []);
+  const side = options.side === 'right' ? 'right' : 'left';
+  const rows = (Array.isArray(source) ? source : []).map((row) => {
+    const nested = isObj(row?.soles) ? row.soles[side === 'left' ? 'leftFoot' : 'rightFoot'] ?? row.soles[side] : undefined;
+    const raw = Array.isArray(row?.sole) ? row.sole : pick(nested,
+      row?.[`${side}Sole`], row?.[`${side}FootSole`], row?.[`${side}FootBottom`], row?.[`${side}ToeBottom`],
+      row?.soleY, row?.soleBottom, row?.solePosition, row?.footBottom, row?.toeBottom,
+      typeof row === 'number' ? row : undefined);
+    const p = vector3(raw?.position ?? raw);
+    return { at: num(row?.at), y: num(raw?.y ?? (typeof raw === 'number' ? raw : p?.y)) };
+  }).filter((row) => row.at !== null && row.y !== null);
+  if (configuredGround === null || rows.length === 0) {
+    return { available: false, samples: rows.length, groundY: configuredGround, groundYSource: configuredGround === null ? null : 'explicit',
+      clearanceMedianM: null, clearanceP95M: null, penetrationP95M: null, penetrationMaxM: null, contactSamples: null };
+  }
+  const clearance = rows.map((row) => row.y - configuredGround);
+  const penetration = clearance.map((y) => Math.max(0, -y));
+  return { available: true, samples: rows.length, groundY: configuredGround, groundYSource: 'explicit',
+    clearanceMedianM: median(clearance), clearanceP95M: percentile(clearance, 0.95),
+    penetrationP95M: percentile(penetration, 0.95), penetrationMaxM: Math.max(...penetration),
+    contactSamples: clearance.filter((y) => Math.abs(y) <= 0.01).length };
+}
+
 /** 支撑只由高度/垂直速度判定；水平速度另分稳定/滑动，因此滑步不会被漏出接触统计。 */
 export function computeFootMetrics(input = {}, options = {}) {
   const payload = isObj(input) ? input : { samples: input };
@@ -262,8 +288,11 @@ export function computeFootMetrics(input = {}, options = {}) {
     hasRoot || (Array.isArray(source) && source.some((s) => s?.position || s?.root || s?.rootPosition
       || s?.scene?.position || (s?.x !== undefined && s?.z !== undefined))) ? source : []);
   const root = computePathMetrics({ ...payload, samples: rootInput }, { ...options, maxGapMs: thresholds.maxGapMs });
-  return { groundY, groundYSource: groundY === null ? null : autoGround ? 'quantile' : 'explicit', thresholds,
-    leftFoot: analyzeFoot(left, groundY, thresholds, root), rightFoot: analyzeFoot(right, groundY, thresholds, root), root };
+  const explicitStageGround = pick(options.stageGroundY, payload.stageGroundY,
+    configuredGround !== undefined && configuredGround !== 'auto' ? configuredGround : undefined);
+  return { ankleBaselineY: groundY, ankleBaselineSource: groundY === null ? null : autoGround ? 'quantile' : 'explicit',
+    groundY: num(explicitStageGround), groundYSource: num(explicitStageGround) === null ? null : 'explicit',
+    thresholds, leftFoot: analyzeFoot(left, groundY, thresholds, root), rightFoot: analyzeFoot(right, groundY, thresholds, root), root };
 }
 export const estimateFootSupport = computeFootMetrics;
 export const analyzeFootTrajectory = computeFootMetrics;
@@ -289,8 +318,15 @@ export function summarizeLocomotion(payload = {}, options = {}) {
     pathObject.samples, input.samples, []);
   const knownPoints = pick(input.knownPoints, input.targetPath, input.points, pathObject.knownPoints);
   const path = computePathMetrics({ samples: pathSamples, knownPoints }, context);
+  const explicitGroundY = num(pick(input.stageGroundY, options.stageGroundY,
+    input.ground?.type === 'stage' ? input.ground.y : undefined));
+  const sole = {
+    leftFoot: computeSoleContact({ soleSamples: input.samples, groundY: explicitGroundY }, { groundY: explicitGroundY, side: 'left' }),
+    rightFoot: computeSoleContact({ soleSamples: input.samples, groundY: explicitGroundY }, { groundY: explicitGroundY, side: 'right' }),
+  };
   const footInput = pick(input.footSamples, input.feetSamples, input.feet, input.samples, input);
-  const feet = computeFootMetrics(footInput, { ...context, groundY: pick(input.groundY, input.ground?.y),
+  const feet = computeFootMetrics(footInput, { ...context,
+    groundY: pick(input.ankleBaselineY, input.ankleBaseline?.y), stageGroundY: explicitGroundY,
     thresholds: input.thresholds, worldMatrices: input.capability?.worldMatrices });
   const capabilityInput = isObj(input.capability) ? input.capability : {};
   const capability = {};
@@ -318,6 +354,7 @@ export function summarizeLocomotion(payload = {}, options = {}) {
     model, capability, missing: Object.entries(capability).filter(([, v]) => v !== true).map(([key]) => key),
     declaredDurationMs: num(pick(input.durationMs, input.moveDurationMs, input.plannedDurationMs)),
     path, feet: { leftFoot: feet.leftFoot, rightFoot: feet.rightFoot }, rootSpeed: feet.root,
-    groundY: feet.groundY, thresholds: feet.thresholds, frameIntervals: frameIntervals(input),
+    groundY: feet.groundY, groundYSource: feet.groundYSource, ankleBaselineY: feet.ankleBaselineY,
+    ankleBaselineSource: feet.ankleBaselineSource, sole, thresholds: feet.thresholds, frameIntervals: frameIntervals(input),
   };
 }

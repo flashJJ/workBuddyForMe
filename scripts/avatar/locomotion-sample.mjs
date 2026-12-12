@@ -41,7 +41,7 @@ function parseArgs(argv) {
 }
 
 /** 在页面执行；不引用 Node 作用域。 */
-async function runInPage({ actor, move, moveName }) {
+export async function runInPage({ actor, move, moveName }) {
   const probes = window.__vrmDebugAll ?? [];
   const probe = probes[actor];
   if (!probe) throw new Error(`缺少 probe[${actor}]，实际 ${probes.length}`);
@@ -52,12 +52,50 @@ async function runInPage({ actor, move, moveName }) {
   const right = humanoid?.getNormalizedBoneNode?.('rightFoot') ?? null;
   const hips = humanoid?.getNormalizedBoneNode?.('hips') ?? null;
   if (!left || !right) throw new Error('双脚骨能力不完整，停止该模型移动测量');
+  // 鞋底候选：只取 foot/toes 原始骨骼最大权重顶点；不是踝骨高度，缺失时为 null。
+  const soleSides = { left: [], right: [] };
+  const soleMeshes = new Set();
+  const world = new THREE.Vector3();
+  for (const side of ['left', 'right']) {
+    const foot = humanoid.getRawBoneNode?.(`${side}Foot`) ?? null;
+    const toes = humanoid.getRawBoneNode?.(`${side}Toes`) ?? null;
+    scene.traverse((mesh) => {
+      if (!mesh.isSkinnedMesh || !mesh.geometry.getAttribute('skinIndex')) return;
+      const skinIndex = mesh.geometry.getAttribute('skinIndex');
+      const skinWeight = mesh.geometry.getAttribute('skinWeight');
+      const footIndex = foot ? mesh.skeleton.bones.indexOf(foot) : -1;
+      const toeIndex = toes ? mesh.skeleton.bones.indexOf(toes) : -1;
+      if (footIndex < 0 && toeIndex < 0) return;
+      const indices = [];
+      for (let i = 0; i < skinIndex.count; i += 1) {
+        for (let k = 0; k < 4; k += 1) {
+          const index = skinIndex.getComponent(i, k);
+          if (skinWeight.getComponent(i, k) >= 0.5 && (index === footIndex || index === toeIndex)) {
+            indices.push(i); break;
+          }
+        }
+      }
+      if (indices.length) { soleSides[side].push({ mesh, indices }); soleMeshes.add(mesh); }
+    });
+  }
+  const readSole = (side) => {
+    const bindings = soleSides[side];
+    if (!bindings.length) return null;
+    let min = Infinity;
+    for (const { mesh, indices } of bindings) {
+      for (const index of indices) {
+        mesh.getVertexPosition(index, world);
+        world.applyMatrix4(mesh.matrixWorld);
+        min = Math.min(min, world.y);
+      }
+    }
+    return Number.isFinite(min) ? min : null;
+  };
   const uuid = scene.uuid;
   const startedAt = performance.now();
   const samples = [];
   const intervals = [];
   const errors = [];
-  const world = new THREE.Vector3();
   const read = (node) => {
     if (!node) return null;
     node.getWorldPosition(world);
@@ -73,8 +111,11 @@ async function runInPage({ actor, move, moveName }) {
     const at = now - startedAt;
     if (lastAt) intervals.push(at - lastAt);
     lastAt = at;
+    scene.updateMatrixWorld(true);
+    for (const mesh of soleMeshes) mesh.skeleton.update();
     samples.push({ at, scene: { position: scene.position.toArray() },
-      yaw: scene.rotation.y, leftFoot: read(left), rightFoot: read(right) });
+      yaw: scene.rotation.y, leftFoot: read(left), rightFoot: read(right),
+      soles: { left: readSole('left'), right: readSole('right') } });
     raf = requestAnimationFrame(sample);
   };
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -106,7 +147,9 @@ async function runInPage({ actor, move, moveName }) {
   return { samples, frameIntervalsMs: intervals, model, errors, stagePoint, moving,
     command: { startedAt: commandStartedAt, endedAt: commandEndedAt, moveName },
     capability: { worldMatrices: true, leftFoot: true, rightFoot: true, root: true,
+      soleLeft: soleSides.left.length > 0, soleRight: soleSides.right.length > 0,
       modelHash: String(uuid).replaceAll('-', '').slice(0, 8) },
+    stageGroundY: 0,
     coordinates: { actorScale: scale, baseX: 0, seatX: 0 },
     identity: { actor, uuid, endUuid, probes: probes.length,
       metaVersion: vrm.meta?.metaVersion ?? null, hasLookAt: Boolean(vrm.lookAt) } };
