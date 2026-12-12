@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useSearchParams } from 'next/navigation';
 import type { StageMode } from '../use-stage-controller';
 import {
   THEATER_EPISODES,
@@ -30,33 +31,29 @@ export function resolveStageMode(target: StageTarget): StageMode {
 
 /**
  * 舞台深链解析：run / meeting / play（M4）/ script（M5）。
- * effect 内读 window，首帧恒等于 SSR 避免水合错配。
+ * 首帧返回空目标，水合后跟随 Next query；同路由切会也要更新世代与 SSE。
  */
 export function useStageTarget(): StageTarget {
-  const [target, setTarget] = React.useState<StageTarget>({
-    runId: null,
-    meetingId: null,
-    theater: false,
-    episodeId: null,
-    script: false,
-    sceneId: null,
-  });
-  React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    // v6.0 M5：剧本 id 含点号（show.*.sample / gen.*），只拦空白与非法字符
-    const clean = (v: string | null) => (v && /^[a-zA-Z0-9._-]{1,120}$/.test(v) ? v : null);
-    const stage = params.get('stage');
-    setTarget({
-      runId: clean(params.get('run')),
-      meetingId: clean(params.get('meeting')),
-      theater: stage === 'play',
-      episodeId: clean(params.get('ep')),
-      script: stage === 'script',
-      sceneId: clean(params.get('scene')),
-    });
-  }, []);
-  return target;
+  const searchParams = useSearchParams();
+  const [hydrated, setHydrated] = React.useState(false);
+  React.useEffect(() => setHydrated(true), []);
+  if (!hydrated) return EMPTY_TARGET;
+  // v6.0 M5：剧本 id 含点号（show.*.sample / gen.*），只拦空白与非法字符
+  const clean = (v: string | null) => (v && /^[a-zA-Z0-9._-]{1,120}$/.test(v) ? v : null);
+  const stage = searchParams.get('stage');
+  return {
+    runId: clean(searchParams.get('run')),
+    meetingId: clean(searchParams.get('meeting')),
+    theater: stage === 'play',
+    episodeId: clean(searchParams.get('ep')),
+    script: stage === 'script',
+    sceneId: clean(searchParams.get('scene')),
+  };
 }
+
+const EMPTY_TARGET: StageTarget = {
+  runId: null, meetingId: null, theater: false, episodeId: null, script: false, sceneId: null,
+};
 
 /**
  * v6.17：剧场剧集选择。未手动选择时回落到深链 `?ep=` 或默认集；

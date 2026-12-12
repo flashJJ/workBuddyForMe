@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { StageRoot } from '@/features/stage';
 
 /**
@@ -8,5 +9,5 @@ import { StageRoot } from '@/features/stage';
  * 裸浏览器可访问（截图/独立窗能力降级提示）；Electron 由主进程舞台窗承载。
  */
 export default function StagePage() {
-  return <StageRoot />;
+  return <Suspense fallback={null}><StageRoot /></Suspense>;
 }
