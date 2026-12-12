@@ -29,6 +29,8 @@ export function useMeetingVoice({
   const generation = React.useRef(0);
   const enabledRef = React.useRef(enabled);
   enabledRef.current = enabled;
+  const previousMeetingId = React.useRef(meetingId);
+  const previousEnabled = React.useRef(enabled);
   const [speakingSeq, setSpeakingSeq] = React.useState<number | null>(null);
   const [fallbackSeq, setFallbackSeq] = React.useState<number | null>(null);
   const voiceRef = React.useRef(voice);
@@ -78,6 +80,8 @@ export function useMeetingVoice({
   }, [onError]);
 
   React.useEffect(() => {
+    const meetingChanged = previousMeetingId.current !== meetingId;
+    previousMeetingId.current = meetingId;
     spoken.current.clear();
     initialized.current = false;
     wasEnabled.current = false;
@@ -85,16 +89,20 @@ export function useMeetingVoice({
     generation.current += 1;
     drainToken.current = null;
     voiceRef.current.stop();
+    if (meetingChanged) clearRef.current();
     setSpeakingSeq(null);
     setFallbackSeq(null);
   }, [meetingId]);
 
   React.useEffect(() => {
+    const turnedOff = previousEnabled.current && !enabled;
+    previousEnabled.current = enabled;
     if (enabled) return;
     generation.current += 1;
     queue.current = [];
     drainToken.current = null;
     voiceRef.current.stop();
+    if (turnedOff) clearRef.current();
     setSpeakingSeq(null);
     setFallbackSeq(null);
   }, [enabled]);

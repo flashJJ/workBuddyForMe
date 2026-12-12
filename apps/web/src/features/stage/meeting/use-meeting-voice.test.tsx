@@ -42,6 +42,7 @@ describe('useMeetingVoice', () => {
     );
     await act(async () => { await Promise.resolve(); });
     expect(voice.speak).not.toHaveBeenCalled();
+    expect(clearSpeech).not.toHaveBeenCalled();
 
     await act(async () => {
       rerender({ messages: [message(1), message(2, 'b')], enabled: true });
@@ -119,11 +120,14 @@ describe('useMeetingVoice', () => {
       await Promise.resolve();
     });
     expect(voice.speak).toHaveBeenCalledTimes(1);
+    clearSpeech.mockClear();
 
     act(() => {
       // 切换 meetingId 触发代际失效；等价于退出旧会议。
       rerender({ meetingId: 'm2', messages: [message(1)] });
     });
+    expect(clearSpeech).toHaveBeenCalledTimes(1);
+    expect(clearSpeech).toHaveBeenCalledWith();
     resolveFirst('canceled');
     await act(async () => { await Promise.resolve(); });
     expect(clearSpeech).not.toHaveBeenCalledWith('left', 42);
@@ -221,10 +225,11 @@ describe('useMeetingVoice', () => {
     let resolveFirst!: (value: 'played') => void;
     const voice = voiceMock();
     voice.speak.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    const clearSpeech = vi.fn();
     const { result, rerender } = renderHook(
       ({ enabled, messages }) => useMeetingVoice({
         meetingId: 'm1', enabled, messages, cast: CAST, voice,
-        showSpeech: vi.fn(() => 1), clearSpeech: vi.fn(),
+        showSpeech: vi.fn(() => 1), clearSpeech,
       }),
       { initialProps: { enabled: true, messages: [] as MeetingMessageRecord[] } },
     );
@@ -234,8 +239,11 @@ describe('useMeetingVoice', () => {
     });
     expect(voice.speak).toHaveBeenCalledTimes(1);
     voice.stop.mockClear(); // 挂载/meetingId 初始化也会停止一次
+    clearSpeech.mockClear();
     rerender({ enabled: false, messages: [message(1), message(2)] });
     expect(voice.stop).toHaveBeenCalledTimes(1);
+    expect(clearSpeech).toHaveBeenCalledTimes(1);
+    expect(clearSpeech).toHaveBeenCalledWith();
     expect(result.current.speakingSeq).toBeNull();
 
     resolveFirst('played');
