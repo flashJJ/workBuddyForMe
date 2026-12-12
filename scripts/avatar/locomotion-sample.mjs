@@ -10,6 +10,21 @@ import { pathToFileURL } from 'node:url';
 import { findUniqueWindow, listWindowIdentities, sanitizeWindowUrl } from '../cdp-window-identity.mjs';
 import { computePathMetrics, selectCommandWindow, summarizeLocomotion } from './locomotion-metrics.mjs';
 
+export function selectFootVertex(indices, weights, count, footIndex, toeIndex) {
+  const selected = [];
+  for (let i = 0; i < count; i += 1) {
+    for (let k = 0; k < 4; k += 1) {
+      const index = indices.getComponent(i, k);
+      if (index >= 0 && weights.getComponent(i, k) >= 0.5 &&
+        ((footIndex >= 0 && index === footIndex) || (toeIndex >= 0 && index === toeIndex))) {
+        selected.push(i);
+        break;
+      }
+    }
+  }
+  return selected;
+}
+
 const MOVES = {
   idle: { x: 0, z: 0, durationMs: 0, beforeMs: 1800, afterMs: 500 },
   straight: { x: 1.0, z: 0.4, durationMs: 1800, beforeMs: 400, afterMs: 700 },
@@ -70,7 +85,8 @@ export async function runInPage({ actor, move, moveName }) {
       for (let i = 0; i < skinIndex.count; i += 1) {
         for (let k = 0; k < 4; k += 1) {
           const index = skinIndex.getComponent(i, k);
-          if (skinWeight.getComponent(i, k) >= 0.5 && (index === footIndex || index === toeIndex)) {
+          if (index >= 0 && skinWeight.getComponent(i, k) >= 0.5 &&
+            ((footIndex >= 0 && index === footIndex) || (toeIndex >= 0 && index === toeIndex))) {
             indices.push(i); break;
           }
         }
