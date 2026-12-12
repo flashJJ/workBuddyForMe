@@ -4,6 +4,7 @@ import {
   type EdgeSocket,
   type EdgeSocketFactory,
 } from './edge-tts-engine';
+import type { EdgeStreamDecoder } from './edge-tts-decode';
 
 type Listener = (...args: never[]) => void;
 
@@ -197,5 +198,28 @@ describe('EdgeTtsEngine（微软在线朗读）', () => {
     await expect(engine.synthesizeStream('你好', undefined, () => undefined)).rejects.toThrow(
       /解码失败：bad frame/,
     );
+  });
+
+  it('turn.end 先于异步解码器就绪时，等待解码完成再收尾', async () => {
+    let resolveReady!: (decoder: EdgeStreamDecoder) => void;
+    const ready = new Promise<EdgeStreamDecoder>((resolve) => { resolveReady = resolve; });
+    let freed = 0;
+    const engine = new EdgeTtsEngine({
+      voice: 'zh-CN-XiaoxiaoNeural', timeoutMs: 2000,
+      socketFactory: () => {
+        const socket = new FakeSocket();
+        setTimeout(() => {
+          socket.emit('open');
+          socket.emit('message', audioFrame(Buffer.from([1])), true);
+          socket.emit('message', textFrame('turn.end'), false);
+          setTimeout(() => resolveReady({ decode: () => ({ samples: new Float32Array([0.25]), sampleRate: 24000 }), free: () => { freed++; } }), 10);
+        }, 0);
+        return socket as unknown as EdgeSocket;
+      },
+      createStreamDecoder: () => ready,
+    });
+    const result = await engine.synthesizeStream('你好', undefined, () => undefined);
+    expect(Array.from(result.samples)).toEqual([0.25]);
+    expect(freed).toBe(1);
   });
 });
