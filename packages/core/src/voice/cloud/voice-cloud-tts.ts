@@ -4,6 +4,7 @@ import type { VoiceSettings } from '@wbfm/shared/schemas';
 import { createVoiceCloudCredentialStore } from './voice-cloud-credentials';
 import { TencentTtsEngine } from './tencent-tts-engine';
 import { EdgeTtsEngine } from './edge-tts-engine';
+import { decodeMp3ToPcm } from './edge-tts-decode';
 import type { SecretCipher } from '../../secrets/cipher';
 
 /**
@@ -37,7 +38,7 @@ export class VoiceCloudTts {
     const key = `edge|${settings.edgeVoice}`;
     if (this.engine && this.configKey === key) return this.engine;
     void this.engine?.dispose();
-    this.engine = new EdgeTtsEngine({ voice: settings.edgeVoice });
+    this.engine = new EdgeTtsEngine({ voice: settings.edgeVoice, decodeMp3: decodeMp3ToPcm });
     this.configKey = key;
     return this.engine;
   }
