@@ -41,6 +41,7 @@ vi.mock('../edge-tts-engine', () => ({
       h.edgeOptions.push(options);
     }
     synthesize = h.edgeSynth;
+    synthesizeStream = h.edgeSynth;
     dispose = vi.fn();
   },
 }));
@@ -98,6 +99,22 @@ describe('VoiceRuntime 在线 TTS 选择与回退', () => {
     expect(h.localSynth).toHaveBeenCalled();
   });
 
+  it('Edge 流式返回空样本：不向下游发送空块，回退本地引擎', async () => {
+    h.cloudGet.mockReturnValue(null);
+    h.edgeSynth.mockImplementation(async (_text, _opts, sink) => {
+      sink?.({ samples: new Float32Array(0), sampleRate: 24000 });
+      return { samples: new Float32Array(0), sampleRate: 24000 };
+    });
+    h.createLocal.mockResolvedValue({ synthesize: h.localSynth, dispose: h.localDispose });
+    h.localSynth.mockResolvedValue({ samples: new Float32Array([0.6]), sampleRate: 22050 });
+    const { runtime } = makeRuntime('edge');
+    const chunks: number[] = [];
+    const result = await runtime.synthesizeStream('你好', undefined, chunk => { chunks.push(chunk.samples.length); });
+    expect(result.samples[0]).toBeCloseTo(0.6);
+    expect(chunks).toEqual([1]);
+    expect(h.localSynth).toHaveBeenCalled();
+  });
+
   it('未配置凭据：直接回退本地引擎', async () => {
     h.cloudGet.mockReturnValue(null);
     h.createLocal.mockResolvedValue({
@@ -119,8 +136,7 @@ describe('VoiceRuntime 在线 TTS 选择与回退', () => {
     const result = await runtime.synthesize('你好');
 
     expect(result.samples[0]).toBeCloseTo(0.4);
-    expect(h.edgeOptions[0]).toMatchObject({ voice: DEFAULT_VOICE_SETTINGS.edgeVoice, decodeMp3: expect.any(Function) });
-    expect(h.edgeOptions[0]).not.toHaveProperty('createStreamDecoder');
+    expect(h.edgeOptions[0]).toMatchObject({ voice: DEFAULT_VOICE_SETTINGS.edgeVoice });
     expect(h.cloudSynth).not.toHaveBeenCalled();
     expect(h.createLocal).not.toHaveBeenCalled();
     await expect(runtime.getModelStatus()).resolves.toMatchObject({

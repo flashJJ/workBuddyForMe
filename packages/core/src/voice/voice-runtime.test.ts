@@ -99,6 +99,31 @@ describe('VoiceRuntime 角色声线解析', () => {
     expect(h.synth).toHaveBeenLastCalledWith('第二句', { speakerId: 3, speed: 1.5 });
   });
 
+  it('本地引擎返回 0 样本时抛错且不写缓存，下一次可重试', async () => {
+    const { runtime } = makeRuntime('haru', 'kokoro');
+    h.synth.mockResolvedValueOnce({ samples: new Float32Array(0), sampleRate: 24000 });
+    const chunks: number[] = [];
+    const pending = runtime.synthesizeStream('空音频', undefined, chunk => { chunks.push(chunk.samples.length); });
+    await expect(pending).rejects.toThrow(/合成结果为空/);
+    expect(chunks).toEqual([]);
+    h.synth.mockResolvedValueOnce({ samples: new Float32Array([0.2]), sampleRate: 24000 });
+    await expect(runtime.synthesize('空音频')).resolves.toMatchObject({ sampleRate: 24000 });
+    expect(h.synth).toHaveBeenCalledTimes(2);
+  });
+
+  it('本地流式空分片不下发，最终空结果抛错', async () => {
+    const { runtime } = makeRuntime('haru', 'kokoro');
+    h.create.mockResolvedValue({ synthesize: h.synth, synthesizeStream: h.synth, dispose: h.dispose });
+    h.synth.mockImplementation(async (_text, _opts, sink) => {
+      sink?.({ samples: new Float32Array(0), sampleRate: 24000 });
+      return { samples: new Float32Array(0), sampleRate: 24000 };
+    });
+    const chunks: number[] = [];
+    await expect(runtime.synthesizeStream('空分片', undefined, chunk => { chunks.push(chunk.samples.length); }))
+      .rejects.toThrow(/合成结果为空/);
+    expect(chunks).toEqual([]);
+  });
+
   it('相同短句命中缓存，不重复调用引擎', async () => {
     const { runtime } = makeRuntime('haru', 'kokoro');
     await runtime.synthesize('重复短句');
