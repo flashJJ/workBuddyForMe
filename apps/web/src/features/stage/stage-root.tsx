@@ -168,7 +168,7 @@ export function StageRoot() {
           <StageActor
             key={slot}
             slot={slot}
-            member={{ ...member, expression: c.expressions[slot]! }}
+            movementGeneration={`${meetingId ?? mode}:${member.refId}`} member={{ ...member, expression: c.expressions[slot]! }}
             layout={layout}
             live={live}
             expression={c.expressions[slot]!} expressionIntensity={c.expressionIntensities[slot]!}
@@ -224,12 +224,6 @@ export function StageRoot() {
         onMeetingSoundChange={setMeetingSound}
         onMeetingMouthChange={setMeetingMouth}
       />
-
-
-
-
-
-
 
       {/* 控制栏（空闲淡出） */}
       <div

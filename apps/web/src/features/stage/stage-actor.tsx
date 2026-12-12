@@ -14,7 +14,7 @@ import type {
 } from '@wbfm/shared/schemas';
 import { clampActorScale, clampRatio, slotScaleFromLayout, type ActorLayout } from './stage-layout';
 import { useSharedStageProps, type StagePropPlanItem } from './props';
-import { useActorSceneCue } from './props/use-actor-scene-cue';
+import { useActorSceneCue, useStopMovementOnGeneration } from './props/use-actor-scene-cue';
 import type { StageMotionCue } from './theater/stage-motion-cue';
 import type { StagePropCue, StageSceneCue } from './script/script-prop';
 import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from './motion/stage-motion-menu';
@@ -65,6 +65,7 @@ interface StageActorProps {
   /** 模型就绪/失败：剧场加载幕布据此放行 */
   onActorReady?: (slot: StageSlot) => void;
   onActorError?: (slot: StageSlot) => void;
+  movementGeneration?: string | null;
 }
 
 /**
@@ -76,13 +77,8 @@ interface StageActorProps {
 export function StageActor(props: StageActorProps) {
   const isVrm = isVrmAvatarId(props.member.avatarModelId);
   const controllerRef = React.useRef<Live2dController | null>(null);
-  const dragRef = React.useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    moved: boolean;
-    base: StageSlotPlacement;
-  } | null>(null);
+  const dragRef = React.useRef<{ pointerId: number; startX: number; startY: number; moved: boolean; base: StageSlotPlacement } | null>(null);
+  useStopMovementOnGeneration(isVrm, props.movementGeneration, controllerRef);
 
   // 剧场 cue：只走剧本动作槽，不碰待机余兴；模型异步就绪后补播
   React.useEffect(() => {

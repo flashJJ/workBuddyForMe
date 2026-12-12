@@ -4,6 +4,33 @@ import * as React from 'react';
 import { scenePlacements, type StagePropPlacement } from '@/features/avatar';
 import type { StageSceneCue } from '../script/script-prop';
 
+/** 会议/成员世代变化时停止旧走位；控制器异步就绪后最多补停 4s。 */
+export function useStopMovementOnGeneration(
+  enabled: boolean,
+  generation: string | null | undefined,
+  controllerRef: { current: unknown },
+): void {
+  const previous = React.useRef(generation);
+  React.useEffect(() => {
+    if (previous.current === generation) return;
+    previous.current = generation;
+    if (!enabled) return;
+    let attempts = 0;
+    const stop = (): boolean => {
+      const controller = controllerRef.current as { stopStageMove?: () => void } | null;
+      if (!controller?.stopStageMove) return false;
+      controller.stopStageMove();
+      return true;
+    };
+    if (stop()) return;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (stop() || attempts >= 20) window.clearInterval(timer);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [enabled, generation, controllerRef]);
+}
+
 /**
  * v6.10：舞台单席接收剧本 scene cue。
  *
