@@ -270,6 +270,7 @@ export const analyzeFootTrajectory = computeFootMetrics;
 function safeToken(value) { return typeof value === 'string' && /^[\w:.-]{1,64}$/.test(value) ? value : null; }
 function frameIntervals(payload) {
   const values = Array.isArray(payload.frameIntervalsMs) ? payload.frameIntervalsMs.map(num)
+    : Array.isArray(payload.frameIntervals) ? payload.frameIntervals.map(num)
     : Array.isArray(payload.frameDts) ? payload.frameDts.map((dt) => {
       const seconds = num(dt);
       return seconds === null ? null : seconds * 1000;

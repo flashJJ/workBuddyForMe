@@ -253,6 +253,10 @@ test('相同输入与参数两次汇总完全一致，不受随机数或当前�
   assert.equal(JSON.stringify(first), JSON.stringify(second));
   assert.equal(first.coordinates.actorScale, 1.7);
   assert.ok(first.path.distanceM > 0);
+  assert.equal(first.frameIntervals.count, 5);
+  assert.ok(Math.abs(first.frameIntervals.medianMs - 1000 / 60) < 1e-9);
+  const pageIntervals = summarizeLocomotion({ pathSamples: payload.pathSamples, frameIntervals: [4, 8, 12] });
+  assert.deepEqual(pageIntervals.frameIntervals, { count: 3, medianMs: 8, p95Ms: 8, maxMs: 12 });
 });
 
 test('summarizeLocomotion 使用冻结 schema、缺失能力 null，且不泄露正文/query/token/本地路径', () => {
