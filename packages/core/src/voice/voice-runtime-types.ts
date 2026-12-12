@@ -1,4 +1,4 @@
-import type { DownloadProgress, VoiceModelKind } from '@wbfm/voice';
+import { VoiceEngineError, type DownloadProgress, type VoiceModelKind } from '@wbfm/voice';
 
 export interface DownloadJob {
   kind: VoiceModelKind;
@@ -11,6 +11,14 @@ export interface DownloadJob {
 export interface SynthResult {
   samples: Float32Array;
   sampleRate: number;
+}
+
+/** 空 PCM 不是成功合成：禁止写成 200 空 WAV 或入队静音帧。 */
+export function requireAudio(result: SynthResult): SynthResult {
+  if (result.samples.length === 0) {
+    throw new VoiceEngineError('tts', '合成结果为空', '请重试或检查语音引擎与网络');
+  }
+  return result;
 }
 
 export interface TranscribeResult {

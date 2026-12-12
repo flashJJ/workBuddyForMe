@@ -31,7 +31,7 @@ import { SynthesisCache, synthesisCacheKey } from './synthesis-cache';
 import { VoiceModelDownloads } from './downloads/voice-model-downloads';
 import { VoiceCloudTts } from './cloud/voice-cloud-tts';
 import type { SecretCipher } from '../secrets/cipher';
-import type { SynthResult, TranscribeResult } from './voice-runtime-types';
+import { requireAudio, type SynthResult, type TranscribeResult } from './voice-runtime-types';
 
 /**
  * 进程内语音运行时：模型状态、下载任务、TTS/ASR 引擎单例与短句缓存。
@@ -134,20 +134,19 @@ export class VoiceRuntime {
       // v4.20：在线引擎支持流式时边收边下发；已下发过分片则不回退，避免重复朗读
       let emitted = false;
       const onlineSink: TtsChunkSink = (chunk) => {
-        emitted = true;
-        sink?.(chunk);
+        if (chunk.samples.length > 0) { emitted = true; sink?.(chunk); }
       };
       try {
         const opts = {
           speed: speed ?? settings.ttsSpeed,
           ...(signal ? { signal } : {}),
         };
-        return online.synthesizeStream
-          ? await online.synthesizeStream(text, opts, onlineSink)
-          : await online.synthesize(text, opts).then((result) => {
-              onlineSink(result);
-              return result;
-            });
+        if (online.synthesizeStream) {
+          return requireAudio(await online.synthesizeStream(text, opts, onlineSink));
+        }
+        const result = requireAudio(await online.synthesize(text, opts));
+        onlineSink(result);
+        return result;
       } catch (error) {
         if (signal?.aborted || emitted) throw error;
         console.warn(
@@ -169,6 +168,7 @@ export class VoiceRuntime {
     const cacheKey = synthesisCacheKey(spec.id, sid, synthSpeed, text);
     const cached = this.synthesisCache.get(cacheKey);
     if (cached) {
+      requireAudio(cached);
       sink?.(cached);
       return cached;
     }
@@ -181,11 +181,10 @@ export class VoiceRuntime {
       ...(signal ? { signal } : {}),
     };
     const result = engine.synthesizeStream
-      ? await engine.synthesizeStream(text, synthOpts, sink ?? (() => undefined))
-      : await engine.synthesize(text, synthOpts).then((r) => {
-          sink?.(r);
-          return r;
-        });
+      ? await engine.synthesizeStream(text, synthOpts, chunk => { if (chunk.samples.length > 0) sink?.(chunk); })
+      : await engine.synthesize(text, synthOpts);
+    requireAudio(result);
+    if (!engine.synthesizeStream) sink?.(result);
     this.synthesisCache.set(cacheKey, result, text);
     return result;
   }
