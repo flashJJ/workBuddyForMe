@@ -10,6 +10,7 @@ import {
   knownPathDistance,
   computePathMetrics,
   computeFootMetrics,
+  computeSoleContact,
   summarizeLocomotion,
 } from './locomotion-metrics.mjs';
 
@@ -149,7 +150,8 @@ test('正常抬脚的高度与垂直速度使其不计入支撑相', () => {
   const liftedWorld = computeFootMetrics(footSamples([
     foot(0, 10), foot(0, 10), foot(0, 10.3), foot(0, 10.3), foot(0, 10), foot(0, 10),
   ]));
-  assert.equal(liftedWorld.groundY, 10);
+  assert.equal(liftedWorld.ankleBaselineY, 10);
+  assert.equal(liftedWorld.groundY, null);
   assert.equal(liftedWorld.leftFoot.supportSamples, 3);
   assert.ok(liftedWorld.leftFoot.footHeightP95M >= 0.3);
 });
@@ -272,7 +274,7 @@ test('summarizeLocomotion 使用冻结 schema、缺失能力 null，且不泄露
   };
   const report = summarizeLocomotion(payload);
   const json = JSON.stringify(report);
-  assert.equal(report.schema, '7.5-locomotion-metrics-v1');
+  assert.equal(report.schema, '7.5-locomotion-metrics-v2');
   assert.equal(report.schema, LOCOMOTION_SCHEMA);
   assert.equal(report.label, null);
   assert.equal(report.capability.leftFoot, false);
@@ -306,6 +308,48 @@ test('朝向使用最短角差，跨大间隔不累计；世界矩阵缺失时�
   const report = summarizeLocomotion({ samples, capability: { worldMatrices: false } });
   assert.equal(report.capability.leftFoot, false);
   assert.equal(report.feet.leftFoot.supportSamples, null);
+});
+
+test('鞋底接触：无独立鞋底或显式地面时为 null，不用踝骨分位替代', () => {
+  const missing = computeSoleContact({ samples: [{ at: 0, leftFoot: [0, 0.15, 0] }] });
+  assert.equal(missing.available, false);
+  assert.equal(missing.penetrationP95M, null);
+  const noGround = computeSoleContact({ samples: [{ at: 0, leftSole: 0.02 }] }, { side: 'left' });
+  assert.equal(noGround.available, false);
+  assert.equal(noGround.groundYSource, null);
+});
+
+test('鞋底接触：按显式世界地面计算左右间隙与穿透，缺失侧不伪造 0', () => {
+  const samples = Array.from({ length: 20 }, (_, i) => ({
+    at: i * 100,
+    soles: {
+      left: { y: i === 17 || i === 18 ? -0.04 : i === 19 ? -0.02 : 0 },
+      right: i === 19 ? null : { y: i === 16 ? -0.02 : i >= 17 ? 0.03 : 0 },
+    },
+  }));
+  const left = computeSoleContact({ samples }, { side: 'left', groundY: 0 });
+  const right = computeSoleContact({ samples }, { side: 'right', groundY: 0 });
+  assert.equal(left.available, true);
+  assert.equal(left.groundYSource, 'explicit');
+  assert.equal(left.samples, 20);
+  assert.equal(left.penetrationP95M, 0.04);
+  assert.equal(left.penetrationMaxM, 0.04);
+  assert.equal(right.samples, 19);
+  assert.equal(right.penetrationMaxM, 0.02);
+  assert.equal(right.clearanceP95M, 0.03);
+});
+
+test('汇总 schema v2 输出独立 sole 分组，旧踝基线来源仍明确', () => {
+  const report = summarizeLocomotion({
+    samples: [{ at: 0, leftFoot: [0, 0.15, 0], rightFoot: [0, 0.15, 0], leftSole: 0, rightSole: 0 }],
+    ankleBaselineY: 0,
+    stageGroundY: 0,
+  });
+  assert.equal(report.schema, '7.5-locomotion-metrics-v2');
+  assert.equal(report.groundYSource, 'explicit');
+  assert.equal(report.ankleBaselineSource, 'explicit');
+  assert.equal(report.sole.leftFoot.penetrationMaxM, 0);
+  assert.equal(report.sole.rightFoot.available, true);
 });
 
 test('自定义接地/速度阈值生效，非法阈值被有界夹紧', () => {
