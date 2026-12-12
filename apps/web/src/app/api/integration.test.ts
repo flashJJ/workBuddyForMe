@@ -24,6 +24,7 @@ import { POST as createConversation } from './conversations/route';
 import { PATCH as patchConversation, DELETE as deleteConversation } from './conversations/[id]/route';
 import { GET as getMessages } from './conversations/[id]/messages/route';
 import { POST as streamChat } from './chat/stream/route';
+import { POST as tts } from './voice/tts/route';
 
 const jsonRequest = (body: unknown, method = 'POST') =>
   new Request('http://127.0.0.1/x', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -86,6 +87,14 @@ describe('API 集成测试全集（TR-33.1）', () => {
     __setContainerForTest(null);
     db.close();
     resetDataRootForTest();
+  });
+
+  it('voice/tts：纯标点/符号无需合成并返回 204', async () => {
+    for (const text of ['……', '——']) {
+      const response = await tts(jsonRequest({ text }));
+      expect(response.status).toBe(204);
+      expect(response.body).toBeNull();
+    }
   });
 
   it('system/info：返回数据根与版本号', async () => {

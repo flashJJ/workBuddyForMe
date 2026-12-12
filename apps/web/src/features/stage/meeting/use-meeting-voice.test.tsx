@@ -200,9 +200,9 @@ describe('useMeetingVoice', () => {
     expect(showSpeech).toHaveBeenLastCalledWith('center', 'line 2');
   });
 
-  it('canceled 不触发失败提示，仍按该代际清理当前字幕', async () => {
+  it.each(['canceled', 'silent'] as const)('%s 不触发失败提示，仍按该代际清理当前字幕', async (resultType) => {
     const voice = voiceMock();
-    voice.speak.mockResolvedValueOnce('canceled');
+    voice.speak.mockResolvedValueOnce(resultType);
     const showSpeech = vi.fn(() => 77);
     const clearSpeech = vi.fn();
     const onError = vi.fn();

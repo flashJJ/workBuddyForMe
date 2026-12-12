@@ -32,6 +32,7 @@ export function TtsPreview(props: { ready: boolean; speakerId: number }) {
           }),
         }),
       );
+      if (res.status === 204) { setPlaying(false); return; }
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as
           | { error?: { message?: string } }

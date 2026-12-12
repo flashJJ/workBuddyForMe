@@ -92,6 +92,19 @@ describe('会话下栏朗读按钮（v2.35）', () => {
     expect(button).toHaveAttribute('aria-label', '语音模型未就绪，无法朗读');
   });
 
+  it('TTS 204 时跳过音频入队并正常结束，不提示失败', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const playback = fakePlayback();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ReadAloudButton messages={[assistantMessage('你好')]} ttsReady playback={playback} conversationId="c1" />,
+    );
+    await user.click(screen.getByTestId('read-aloud-button'));
+    await waitFor(() => expect(screen.getByTestId('read-aloud-button')).toHaveAttribute('aria-pressed', 'false'));
+    expect(playback.enqueue).not.toHaveBeenCalled();
+  });
+
   it('点击开始朗读：请求 TTS 并投喂共享播放队列，再次点击取消', async () => {
     const fetchMock = vi.fn(async () => new Response('wav', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);

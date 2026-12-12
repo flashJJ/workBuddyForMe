@@ -97,6 +97,7 @@ export function useEventPlayer({
         }),
       );
       if (signal.aborted) return;
+      if (response.status === 204) return;
       if (!response.ok) throw new Error(`tts ${response.status}`);
       const buffer = await response.arrayBuffer();
       const frame = wavToVoiceFrame(buffer, text);

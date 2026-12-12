@@ -104,6 +104,16 @@ describe('useEventPlayer', () => {
     expect(result.current.view.subtitle).toBe('L:ev.greet');
   });
 
+  it('TTS 204 时跳过入队，不视为播放失败', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 204 })));
+    const { result, playback } = setup();
+    await act(async () => {
+      await result.current.playerRef.current!.speech({ key: 'ev.greet' }, true, new AbortController().signal);
+    });
+    expect(playback.enqueue).not.toHaveBeenCalled();
+    expect(result.current.view.subtitle).toBe('L:ev.greet');
+  });
+
   it('出声门控关闭（开关关/模型未就绪）时不请求 TTS，纯气泡呈现', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
