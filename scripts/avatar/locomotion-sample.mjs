@@ -20,7 +20,7 @@ const MOVES = {
 
 function parseArgs(argv) {
   const options = { cdp: 'http://127.0.0.1:43122', meeting: null, actor: 0, move: 'straight',
-    label: null, out: null, timeoutMs: 60_000 };
+    label: null, out: null, timeoutMs: 60_000, raw: false };
   for (let i = 0; i < argv.length; i += 1) {
     const [key, inline] = argv[i].split('=', 2);
     const value = () => inline ?? argv[++i];
@@ -30,6 +30,7 @@ function parseArgs(argv) {
     else if (key === '--move') options.move = value();
     else if (key === '--label') options.label = value();
     else if (key === '--out') options.out = value();
+    else if (key === '--raw') options.raw = true;
     else throw new Error(`未知参数 ${key}`);
   }
   if (!options.meeting) throw new Error('必须 --meeting <id>');
@@ -145,6 +146,7 @@ async function main() {
       targetSemantics: partialMove ? 'partial-move-no-full-target' : 'planned-complete-path' }, pageErrors,
       valid: pageErrors.length === 0 && payload.identity.uuid === payload.identity.endUuid };
     const out = options.out ?? path.join(process.env.TEMP ?? process.cwd(), `wbfm-v75-${options.move}-${Date.now()}.json`);
+    if (options.raw) result.rawSamples = payload.samples;
     await mkdir(path.dirname(path.resolve(out)), { recursive: true });
     await writeFile(path.resolve(out), `${JSON.stringify(result, null, 2)}\n`, 'utf8');
     console.log(JSON.stringify({ out: path.resolve(out), valid: result.valid, identity: result.identity,
