@@ -558,8 +558,8 @@ export function buildVrma(bvh, options = {}) {
           y = (byAxis.get('y') ?? 0) * unitScale;
           z = (byAxis.get('z') ?? 0) * unitScale;
         }
-        // 贴地：最低脚点压到 y=0（footHeights 为相对 hips 原点的高度）
-        if (footHeights) y -= (footHeights[i] ?? 0) * unitScale;
+        // 贴地独占 Y：最低脚点压到 y=0；覆盖原始根 Y，避免 root-motion 重复叠加（B-164）。
+        if (footHeights) y = -(footHeights[i] ?? 0) * unitScale;
         values.push(x, y, z);
       }
       const outputAccessor = pushAccessor(values, 'VEC3', 3);

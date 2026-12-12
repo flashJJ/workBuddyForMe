@@ -38,6 +38,7 @@
     "check:cycles": "node scripts/check-cycles.mjs",
     "check:msw": "node scripts/check-msw.mjs",
     "test:contracts": "pnpm --filter @wbfm/core exec vitest run src/tools/contract",
+    "test:scripts": "node --test scripts/avatar/locomotion-metrics.test.mjs scripts/avatar/idle-presence-sample.test.mjs scripts/cdp-window-identity.test.mjs scripts/motion/__tests__/bvh-to-vrma.test.mjs",
     "test:eval": "node --test scripts/eval/lib/replay-report.test.mjs scripts/eval/lib/replay-history.test.mjs scripts/eval/lib/memory-task-report.test.mjs scripts/eval/lib/report-files.test.mjs",
     "test:perf": "node --test scripts/perf/lib/chat-perf-report.test.mjs",
     "perf:chat-report": "node scripts/perf/chat-report.mjs",
@@ -79,7 +80,7 @@
     "eval:rag": "promptfoo eval -c tests/eval/promptfoo/rag.yaml",
     "eval:tools": "node scripts/eval/tool-eval.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm check:lines && pnpm check:avatar-control && pnpm check:structure && pnpm check:cycles && pnpm check:msw && pnpm check:ascii && pnpm check:env-flags && pnpm check:assets && pnpm check:surfaces && pnpm check:e2e-isolation && pnpm check:bug-regression && pnpm audit:patterns",
-    "verify:local": "pnpm check && pnpm test:eval && pnpm test:perf && pnpm test:unit && pnpm test:integration && pnpm build:web"
+    "verify:local": "pnpm check && pnpm test:scripts && pnpm test:eval && pnpm test:perf && pnpm test:unit && pnpm test:integration && pnpm build:web"
   },
   "devDependencies": {
     "@stryker-mutator/core": "10.1.1",
