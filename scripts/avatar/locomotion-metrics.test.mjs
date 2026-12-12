@@ -13,6 +13,7 @@ import {
   computeSoleContact,
   summarizeLocomotion,
 } from './locomotion-metrics.mjs';
+import { selectFootVertex } from './locomotion-sample.mjs';
 
 const C = 100;
 const foot = (x = 0, y = 0, z = 0) => [x, y, z];
@@ -350,6 +351,15 @@ test('汇总 schema v2 输出独立 sole 分组，旧踝基线来源仍明确', 
   assert.equal(report.ankleBaselineSource, 'explicit');
   assert.equal(report.sole.leftFoot.penetrationMaxM, 0);
   assert.equal(report.sole.rightFoot.available, true);
+});
+
+test('鞋底顶点筛选：缺失 foot 索引时不得匹配 -1 或其他骨，只收命中的 toes', () => {
+  const indices = { data: [3, 0, 0, 0, 6, 0, 0, 0, 17, 0, 0, 0], getComponent(i, k) { return this.data[i * 4 + k]; } };
+  const weights = { getComponent: () => 1 };
+  assert.deepEqual(selectFootVertex(indices, weights, 3, -1, 3), [0]);
+  assert.deepEqual(selectFootVertex(indices, weights, 3, -1, 6), [1]);
+  assert.deepEqual(selectFootVertex(indices, weights, 3, -1, -1), []);
+  assert.deepEqual(selectFootVertex(indices, weights, 3, 17, -1), [2]);
 });
 
 test('自定义接地/速度阈值生效，非法阈值被有界夹紧', () => {
