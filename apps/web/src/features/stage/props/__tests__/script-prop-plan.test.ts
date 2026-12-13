@@ -99,6 +99,10 @@ describe('v6.2 M3：道具 cue → 共享舞台计划', () => {
     expect(shown.stage).toEqual([]);
     expect(sat.stage).toBe(shown.stage);
     expect(sat.ops[0]?.cue).toMatchObject({ action: 'sit', seat: true });
+
+    const use = planPropCue(cue({ prop: 'chair', action: 'use', actor: 'actor:xuetuan' }), cast, []);
+    expect(use.ops).toEqual([]);
+    expect(use.stage).toEqual([]);
   });
 
   it('收起承托件时连同桌上的道具一起移除', () => {

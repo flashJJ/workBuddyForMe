@@ -153,7 +153,11 @@ export function planPropCue(
           stage: previous,
         };
       }
-      return { ops, stage: previous };
+      // use/hold/give 等不是座椅交互：保持普通舞台道具的“不派单”语义。
+      return {
+        ops: cue.action === 'sit' || cue.action === 'stand' ? ops : [],
+        stage: previous,
+      };
     }
     if (cue.action === 'show') {
       return { ops: [], stage: upsert(previous, baseItem(cue.prop, registry)) };
