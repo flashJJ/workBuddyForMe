@@ -57,7 +57,8 @@ export class PropCueDriver {
         if (spec.usePose) this.host.controller.playPose?.(spec.usePose, 1800);
         return;
       case 'sit':
-        // 座椅可能尚未挂载；返回 false 由上层 cue 重试，不把它当显隐操作
+        // 直接走控制器的走近/入座序列；道具未就绪时由舞台 StageActor 的重试路径兜底
+        this.host.controller.sitAtProp?.(cue.prop);
         return;
       case 'stand':
         this.host.controller.standUp?.();

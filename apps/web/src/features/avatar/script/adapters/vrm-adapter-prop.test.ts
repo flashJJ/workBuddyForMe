@@ -7,6 +7,11 @@ import { VrmCueAdapter, type VrmCueTarget } from './vrm-adapter';
 class PropController implements VrmCueTarget {
   hand: Array<{ id: string; on: boolean }> = [];
   stage: Array<{ id: string; on: boolean }> = [];
+  sit = vi.fn();
+  stand = vi.fn();
+
+  sitAtProp(id: string) { this.sit(id); return { ok: true, reasons: [] }; }
+  standUp() { this.stand(); }
 
   flashExpression(): void {}
 
@@ -56,6 +61,15 @@ describe('VrmCueAdapter prop cue（S3/S4）', () => {
       { id: 'teacup', on: true },
       { id: 'teacup', on: false },
     ]);
+  });
+
+  it('sit/stand 调控制器序列，不触发道具显隐', () => {
+    const { controller, adapter } = setup();
+    adapter.execute(entry({ kind: 'prop', prop: 'chair', action: 'sit' }), () => 0);
+    adapter.execute(entry({ kind: 'prop', prop: 'chair', action: 'stand' }), () => 0);
+    expect(controller.sit).toHaveBeenCalledWith('chair');
+    expect(controller.stand).toHaveBeenCalledTimes(1);
+    expect(controller.stage).toEqual([]);
   });
 
   it('未登记 id 与动作/类型错配被拒绝', () => {
