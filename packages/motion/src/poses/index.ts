@@ -93,6 +93,7 @@ import { DESK_POSES } from './desk';
 export {
   FINGER_SEGMENTS,
   HAND_SHAPES,
+  isHoldHandShape,
   type FingerName,
   type FingerPose,
   type HandShape,

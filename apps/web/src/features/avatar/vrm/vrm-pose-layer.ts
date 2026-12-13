@@ -268,7 +268,7 @@ export class VrmPoseLayer {
   applyPropHold(poseId: string, hand: 'left' | 'right' | 'both' = 'right'): void { this.anim.applyPose(poseForHold(poseId, hand, this.behaviorClaims), 1, 0, false); }
   /** 预览接管手部；待机手部补正见 animation/arms/settle.ts（不在此展开，守住 300 行门禁） */
   get previewing(): boolean { return this.previewPose.active; } /** v6.11：舞台站姿是否启用（帧台账用） */ get stageStanceEnabled(): boolean { return this.stageMode; }
-  settleHands(weight = 1): void { settleIdleHands(this.normBones, this.sceneFacing.delta, weight); }
+  settleHands(weight = 1): void { settleIdleHands(this.normBones, this.sceneFacing.delta, weight, this.anim.handRig); }
   /** 舞台四肢微动作：只在 controller 判定的安全空闲帧调用。 */
   applyStageLimbFidget(now: number, blocked: boolean): void { if (this.stageMode) this.stageFidgets.update(now, blocked, this.anim, this.normBones, this.sceneFacing.delta); }
   /** v4.0：内容包姿势预览（限时叠加，到期自动释放） */

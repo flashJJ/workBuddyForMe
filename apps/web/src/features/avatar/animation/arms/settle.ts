@@ -1,5 +1,6 @@
 import type { NormalizedBoneRef } from '../../pose/bones';
 import { curlHands } from '../adapters/vrm-executors';
+import type { HandRig } from '../skeleton';
 import { settleHangPalms } from './solver';
 
 /**
@@ -14,8 +15,9 @@ export function settleIdleHands(
   bones: Map<string, NormalizedBoneRef>,
   frameYaw = 0,
   weight = 1,
+  rig: HandRig = 'vrm0',
 ): void {
   if (weight <= 0) return;
   settleHangPalms(bones, frameYaw, weight);
-  curlHands(bones, weight);
+  curlHands(bones, weight, rig);
 }

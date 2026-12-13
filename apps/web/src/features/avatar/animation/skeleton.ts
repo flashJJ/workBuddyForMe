@@ -17,6 +17,14 @@ export interface SkeletonBone {
   write(quat: BoneQuat): void;
 }
 
+/** 手指局部轴族；只由明确 VRM metaVersion 标定，未知模型保持 VRM0 旧语义。 */
+export type HandRig = 'vrm0' | 'vrm1';
+
+/** 同一套空手 curl 数据在不同模型族上的 Z 方向；未知/缺省保持 VRM0。 */
+export function handCurlScale(rig: HandRig | undefined): 1 | -1 {
+  return rig === 'vrm1' ? -1 : 1;
+}
+
 /**
  * v6.6：骨骼局部轴相对身体语义的镜像。
  * VRM0 经 rotateVRM0 后归一化骨骼的 +X/+Z 与 VRM1 相反，
@@ -26,7 +34,7 @@ export interface RigFrame {
   x: 1 | -1;
   z: 1 | -1;
   /** 手指局部轴独立于躯干镜像；缺省保持 VRM0 手型数据语义。 */
-  handRig?: 'vrm0' | 'vrm1';
+  handRig?: HandRig;
 }
 
 const DEFAULT_RIG_FRAME: RigFrame = { x: 1, z: 1 };
