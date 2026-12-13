@@ -9,6 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { findUniqueWindow, listWindowIdentities, sanitizeWindowUrl } from '../cdp-window-identity.mjs';
 import { computePathMetrics, selectCommandWindow, summarizeLocomotion } from './locomotion-metrics.mjs';
+import { analyzeSupportPhase, SUPPORT_SCHEMA } from './locomotion/support-phase.mjs';
 
 export function selectFootVertex(indices, weights, count, footIndex, toeIndex) {
   const selected = [];
@@ -65,6 +66,8 @@ export async function runInPage({ actor, move, moveName }) {
   const humanoid = vrm.humanoid;
   const left = humanoid?.getNormalizedBoneNode?.('leftFoot') ?? null;
   const right = humanoid?.getNormalizedBoneNode?.('rightFoot') ?? null;
+  const leftToes = humanoid?.getNormalizedBoneNode?.('leftToes') ?? null;
+  const rightToes = humanoid?.getNormalizedBoneNode?.('rightToes') ?? null;
   const hips = humanoid?.getNormalizedBoneNode?.('hips') ?? null;
   if (!left || !right) throw new Error('双脚骨能力不完整，停止该模型移动测量');
   // 鞋底候选：只取 foot/toes 原始骨骼最大权重顶点；不是踝骨高度，缺失时为 null。
@@ -91,24 +94,40 @@ export async function runInPage({ actor, move, moveName }) {
           }
         }
       }
-      if (indices.length) { soleSides[side].push({ mesh, indices }); soleMeshes.add(mesh); }
+      if (indices.length) { soleSides[side].push({ mesh, indices, footIndex, toeIndex }); soleMeshes.add(mesh); }
     });
   }
   const readSole = (side) => {
     const bindings = soleSides[side];
-    if (!bindings.length) return null;
+    if (!bindings.length) return { y: null, contact: null };
     let min = Infinity;
-    for (const { mesh, indices } of bindings) {
+    let contact = null;
+    for (const { mesh, indices, footIndex, toeIndex } of bindings) {
+      const skinIndex = mesh.geometry.getAttribute('skinIndex');
+      const skinWeight = mesh.geometry.getAttribute('skinWeight');
       for (const index of indices) {
         mesh.getVertexPosition(index, world);
         world.applyMatrix4(mesh.matrixWorld);
-        min = Math.min(min, world.y);
+        if (world.y >= min) continue;
+        min = world.y;
+        let footWeight = 0, toeWeight = 0;
+        for (let k = 0; k < 4; k += 1) {
+          const bone = skinIndex.getComponent(index, k), weight = skinWeight.getComponent(index, k);
+          if (bone === footIndex) footWeight += weight;
+          if (bone === toeIndex) toeWeight += weight;
+        }
+        contact = { p: world.toArray(), mesh: mesh.uuid, vertex: index, footWeight, toeWeight };
       }
     }
-    return Number.isFinite(min) ? min : null;
+    return { y: Number.isFinite(min) ? min : null, contact };
   };
   const uuid = scene.uuid;
   const startedAt = performance.now();
+  const clip = () => {
+    const action = controller.mixer?.hold?.currentAction
+      ?? controller.mixer?.gestureAction ?? controller.mixer?.currentIdleAction ?? null;
+    return { clipTime: Number.isFinite(action?.time) ? action.time : null };
+  };
   const samples = [];
   const intervals = [];
   const errors = [];
@@ -129,9 +148,13 @@ export async function runInPage({ actor, move, moveName }) {
     lastAt = at;
     scene.updateMatrixWorld(true);
     for (const mesh of soleMeshes) mesh.skeleton.update();
-    samples.push({ at, scene: { position: scene.position.toArray() },
+    const soleLeft = readSole('left'), soleRight = readSole('right');
+    samples.push({ at, simTime: Number.isFinite(controller.clock?.elapsedTime) ? controller.clock.elapsedTime : null,
+      ...clip(), scene: { position: scene.position.toArray(), rotation: { y: scene.rotation.y } },
       yaw: scene.rotation.y, leftFoot: read(left), rightFoot: read(right),
-      soles: { left: readSole('left'), right: readSole('right') } });
+      leftToes: read(leftToes), rightToes: read(rightToes),
+      soles: { left: soleLeft.y, right: soleRight.y },
+      contacts: { left: soleLeft.contact, right: soleRight.contact } });
     raf = requestAnimationFrame(sample);
   };
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -171,6 +194,18 @@ export async function runInPage({ actor, move, moveName }) {
       metaVersion: vrm.meta?.metaVersion ?? null, hasLookAt: Boolean(vrm.lookAt) } };
 }
 
+export function summarizeSupportPhase(samples, { groundY = null, expectedRootVelocity = null } = {}) {
+  const analyze = (side, requireRootMotion) => analyzeSupportPhase(samples, {
+    side, groundY, requireRootMotion, ...(expectedRootVelocity ? { expectedRootVelocity } : {}),
+  });
+  const group = (requireRootMotion) => ({
+    left: analyze('left', requireRootMotion), right: analyze('right', requireRootMotion),
+  });
+  return { schema: SUPPORT_SCHEMA, groundY, groundYSource: groundY === null ? null : 'explicit-stage',
+    scope: 'command-window-inclusive-endpoints; pairs-cross-within-selected-window',
+    all: group(false), moving: group(true) };
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const { chromium } = await import('playwright');
@@ -200,9 +235,11 @@ async function main() {
     const report = summarizeLocomotion({ ...payload, samples: commandSamples, label: options.label, role: 'stage', actor: options.actor,
       durationMs: move.durationMs || null, knownPoints, thresholds: payload.thresholds });
     const settlement = computePathMetrics({ samples: settleSamples }, payload.coordinates);
+    const supportPhase = summarizeSupportPhase(commandSamples, { groundY: payload.stageGroundY });
     const result = { ...report, identity: payload.identity, stage: { endPoint: payload.stagePoint,
       moving: payload.moving, stopAfterMs: move.stopAfterMs ?? null, settlement,
-      targetSemantics: partialMove ? 'partial-move-no-full-target' : 'planned-complete-path' }, pageErrors,
+      targetSemantics: partialMove ? 'partial-move-no-full-target' : 'planned-complete-path' },
+      supportPhase, pageErrors,
       valid: pageErrors.length === 0 && payload.identity.uuid === payload.identity.endUuid };
     const out = options.out ?? path.join(process.env.TEMP ?? process.cwd(), `wbfm-v75-${options.move}-${Date.now()}.json`);
     if (options.raw) result.rawSamples = payload.samples;
