@@ -9,15 +9,11 @@ const ACCENT_MASK: BoneMask = {
 };
 const STANCE_WEIGHT = 0.6;
 
-/** 待机余兴动作：每隔 25–40s 插一段站姿变化，避免待机只剩重心换脚 */
-const ACCENT_MOTIONS = [
-  'motion.hands-front',
-  'motion.hands-pocket',
-  'motion.arms-crossed',
-  'motion.lean-wall',
-  'motion.tiptoe',
-] as const;
-/** 最长余兴动作为 3.8s（lean-wall），留一点余量后释放 */
+/**
+ * 大幅站姿轮播暂时停用：hands-front/pocket/crossed 在 VRM0/VRM1 上均被评审为不自然。
+ * 保留 playReaction/剧本显式调用与调度骨架，待合格上半身素材替换后再恢复随机池。
+ */
+const ACCENT_MOTIONS: readonly string[] = [];
 const ACCENT_DURATION_MS = 3900;
 const ACCENT_GAP_MIN_MS = 25_000;
 const ACCENT_GAP_JITTER_MS = 15_000;
@@ -111,7 +107,7 @@ export class VrmIdleOverlay {
     if (this.nextAccentAt === 0) {
       this.nextAccentAt = now + ACCENT_GAP_MIN_MS + Math.random() * ACCENT_GAP_JITTER_MS;
     }
-    if (!this.accent && !this.reaction && now >= this.nextAccentAt) {
+    if (ACCENT_MOTIONS.length > 0 && !this.accent && !this.reaction && now >= this.nextAccentAt) {
       const index = Math.floor(Math.random() * ACCENT_MOTIONS.length);
       this.accent = { id: ACCENT_MOTIONS[index]!, startedAt: now };
     }
