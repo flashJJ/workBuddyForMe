@@ -38,6 +38,8 @@ export const petCapabilityPropSchema = z
     placeOffset: z.tuple([z.number(), z.number()]).optional(),
     /** 可用动作（manifest 的 usePose） */
     use: z.string().min(1).optional(),
+    /** 场景座椅：可作为 prop sit/stand 的目标 */
+    seat: z.boolean().optional(),
   })
   .strict();
 export type PetCapabilityProp = z.infer<typeof petCapabilityPropSchema>;

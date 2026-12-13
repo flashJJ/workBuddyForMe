@@ -23,7 +23,7 @@ import type { PetPerformToolName } from './tool-inputs';
 const directiveSchema: Record<string, unknown> = {
   type: 'object',
   description:
-    '单步指令；字段随 kind 变化：say{text,durationMs?,expression?} / expression{tag,holdMs?,intensity?} / motion{id,loop?,fadeMs?} / pose{id,holdMs?} / prop{prop,action,hand?,slot?,position?} / move{to:{slot}|{x,z},facing?,durationMs?} / camera{preset,target?,durationMs?} / lighting{preset}',
+    '单步指令；字段随 kind 变化：say{text,durationMs?,expression?} / expression{tag,holdMs?,intensity?} / motion{id,loop?,fadeMs?} / pose{id,holdMs?} / prop{prop,action,hand?,slot?,position?}（座椅可用 sit 走近入座 / stand 起身） / move{to:{slot}|{x,z},facing?,durationMs?} / camera{preset,target?,durationMs?} / lighting{preset}',
   additionalProperties: true,
 };
 
@@ -147,7 +147,7 @@ export const PET_PERFORM_TOOL_DESCRIPTIONS: Record<PetPerformToolName, string> =
   pet_say: '让桌宠显示一句气泡台词，可附表情；不触发 TTS。',
   pet_act: '播放单步动作：motion（动作 id）/ pose（姿势 id）/ expression（表情标签）。',
   pet_prop:
-    '操作道具：attach 拿起、place 放到桌面/槽位、use 使用、detach/put-away 收回、show/hide 场景件。',
+    '操作道具：attach 拿起、place 放到桌面/槽位、use 使用、detach/put-away 收回、show/hide 场景件；带 seat 能力的椅子可先 show 再 sit（自动走近转身入座）或 stand 起身。',
   pet_stage: '舞台单步：move 走位、camera 切机位、lighting 切灯光。',
   pet_perform:
     '按时间轴编排一段表演（≤8 步、≤30s）：items[{atMs, directive}]，directive 字段同 pet_act/pet_prop/pet_stage/pet_say；也可用 programId 复用「她的小节目」（与 items 二选一）。',

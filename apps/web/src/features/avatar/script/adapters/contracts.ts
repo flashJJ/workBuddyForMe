@@ -46,6 +46,9 @@ export interface VrmCueTarget {
   playPose?(id: string, holdMs?: number): boolean;
   /** T2.5：坐姿锚点（null 恢复站立）；缺失时跳过 */
   setSeat?(mode: 'sill' | 'desk' | null): void;
+  /** S3：走向座椅并入座；standUp 起身 */
+  sitAtProp?(id: string): { ok: boolean; reasons: string[] };
+  standUp?(): void;
   /** v6.0 M2：画布内走位（米制偏移）；缺失时跳过 */
   moveStageTo?(target: StagePoint, options?: { durationMs?: number }): void;
   stopStageMove?(): void;

@@ -137,6 +137,8 @@ export function planPropCue(
 
   // 场景类道具：只进共享计划，不再挂到某个席位的场景里
   if (STAGE_KINDS.has(spec.kind)) {
+    // sit/stand 是演员与座椅的交互，不改变座椅的落点/显隐
+    if (cue.action === 'sit' || cue.action === 'stand') return { ops, stage: previous };
     if (cue.action === 'show') {
       return { ops: [], stage: upsert(previous, baseItem(cue.prop, registry)) };
     }

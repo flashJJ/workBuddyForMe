@@ -43,11 +43,13 @@ export interface ScriptPropControls extends ScriptPropState {
 }
 
 function isClosing(cue: StagePropCue): boolean {
-  return cue.action === 'detach' || cue.action === 'hide';
+  // sit 在 clear 时要先转成 stand，因此也属于“需要收尾”的状态
+  return cue.action === 'detach' || cue.action === 'hide' || cue.action === 'sit';
 }
 
-/** 收势 cue：手持件 detach、场景件 hide；use 也按手持件收回 */
+/** 收势 cue：坐姿先起身；手持件 detach、场景件 hide；use 也按手持件收回 */
 function closingCue(cue: StagePropCue): StagePropCue {
+  if (cue.action === 'sit') return { ...cue, action: 'stand' };
   return { ...cue, action: cue.action === 'show' ? 'hide' : 'detach' };
 }
 

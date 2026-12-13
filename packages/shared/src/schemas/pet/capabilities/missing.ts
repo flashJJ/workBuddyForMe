@@ -13,6 +13,7 @@ export const MISSING_CAPABILITY_KINDS = [
   'motion',
   'pose',
   'prop',
+  'seat',
   'scene',
   'camera',
   'lighting',
@@ -35,6 +36,7 @@ export function findMissingCapabilities(
   const motionIds = new Set(manifest.motions.map((item) => item.id));
   const poseIds = new Set(manifest.poses);
   const propIds = new Set(manifest.props.map((item) => item.id));
+  const seatIds = new Set(manifest.props.filter((item) => item.seat === true).map((item) => item.id));
   const sceneIds = new Set(manifest.scenes.map((item) => item.id));
   const expressionIds = new Set<string>(manifest.expressions);
   const cameraIds = new Set<string>(manifest.stage.camera);
@@ -64,6 +66,7 @@ export function findMissingCapabilities(
         return;
       case 'prop':
         if (!propIds.has(action.prop)) push('prop', action.prop);
+        else if (action.action === 'sit' && !seatIds.has(action.prop)) push('seat', action.prop);
         return;
       case 'camera':
         if (!cameraIds.has(action.preset)) push('camera', action.preset);
@@ -86,6 +89,7 @@ export function findMissingCapabilities(
         return;
       case 'prop':
         if (!propIds.has(cue.prop)) push('prop', cue.prop);
+        else if (cue.action === 'sit' && !seatIds.has(cue.prop)) push('seat', cue.prop);
         return;
       case 'expression':
         if (!expressionIds.has(cue.tag)) push('expression', cue.tag);

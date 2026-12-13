@@ -26,6 +26,11 @@ describe('v6.3 M2：指令超时估算', () => {
     expect(directiveTimeoutMs({ kind: 'motion', id: 'motion.wave' })).toBe(7_000);
   });
 
+  it('sit 单步超时覆盖走近 + 入座等待，stand 按起身估算', () => {
+    expect(directiveTimeoutMs({ kind: 'prop', prop: 'chair', action: 'sit' })).toBe(15_000);
+    expect(directiveTimeoutMs({ kind: 'prop', prop: 'chair', action: 'stand' })).toBe(6_500);
+  });
+
   it('场戏尚无运行时估算，沿用单步基线', () => {
     expect(directiveTimeoutMs({ kind: 'scene', sceneId: 'scene.tea' })).toBe(
       PET_DIRECTIVE_TIMEOUT_MS,

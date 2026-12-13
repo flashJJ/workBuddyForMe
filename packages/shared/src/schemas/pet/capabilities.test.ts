@@ -23,6 +23,7 @@ function sources(): PetCapabilitySources {
     props: [
       { id: 'teacup', kind: 'hand', license: 'CC0-1.0', use: 'pose.prop-hold' },
       { id: 'table', kind: 'stage', license: 'CC0-1.0', topY: 0.26 },
+      { id: 'chair', kind: 'stage', license: 'CC0-1.0', seat: true },
     ],
     scenes: [{ id: 'pool.morning-tea', durationMs: 5_200, props: ['teacup', 'table'] }],
     stage: {
@@ -104,6 +105,23 @@ describe('v6.3 M0：未知能力判定', () => {
       { kind: 'pose', id: 'pose.unknown' },
       { kind: 'prop', id: 'moon' },
     ]);
+  });
+
+  it('sit 只接受带 seat 锚点的道具，stand 不要求锚点', () => {
+    const manifest = buildPetCapabilityManifest(sources());
+    const sitChair = petPerformanceCommandSchema.parse({
+      kind: 'prop', prop: 'chair', action: 'sit',
+    });
+    const sitTable = petPerformanceCommandSchema.parse({
+      kind: 'prop', prop: 'table', action: 'sit',
+    });
+    const stand = petPerformanceCommandSchema.parse({
+      kind: 'prop', prop: 'chair', action: 'stand',
+    });
+    expect(findMissingCapabilities(sitChair, manifest)).toEqual([]);
+    expect(findMissingCapabilities(sitTable, manifest)).toEqual([{ kind: 'seat', id: 'table' }]);
+    expect(findMissingCapabilities(stand, manifest)).toEqual([]);
+    expect(manifest.props.find((item) => item.id === 'chair')?.seat).toBe(true);
   });
 
   it('场戏：未知 sceneId 与内联 beats 里的未知道具都会报出', () => {

@@ -3,7 +3,7 @@ import {
   petPerformanceCommandSchema,
   type PetPerformanceAction,
 } from '@wbfm/shared/schemas';
-import { executePetDirective, sayDurationMs } from './execute';
+import { executePetDirective, sayDurationMs, type PetDirectiveController, type PetDirectiveEnv } from './execute';
 import type { PetStagePropPlacement } from './prop-plan';
 
 function action(input: unknown): PetPerformanceAction {
@@ -28,7 +28,7 @@ function setup() {
     plan = next;
   });
   const propPlan = { get: () => plan, commit };
-  const env = {
+  const env: PetDirectiveEnv = {
     controller: {
       flashExpression,
       playScriptMotion,
@@ -64,6 +64,36 @@ function setup() {
 }
 
 describe('v6.3 M1：单步指令执行', () => {
+  it('sit/stand 走座椅通道，不要求手持道具计划，也不调用 attach/show', async () => {
+    const state = { phase: 'seated', weight: 1 };
+    const sitAtProp = vi.fn((id: string) => {
+      state.phase = 'seated';
+      return { ok: true, reasons: [] };
+    });
+    const standUp = vi.fn(() => {
+      state.phase = 'idle';
+      state.weight = 0;
+    });
+    const { env, attachProp, showProp } = setup();
+    env.controller = {
+      sitAtProp,
+      standUp,
+      seatDebug: {
+        get weight() { return state.weight; },
+        get sequence() { return { phase: state.phase, failure: null }; },
+      },
+    } satisfies PetDirectiveController;
+    await expect(executePetDirective(action({ kind: 'prop', prop: 'chair', action: 'sit' }), env))
+      .resolves.toEqual({ ok: true });
+    expect(sitAtProp).toHaveBeenCalledWith('chair');
+    await expect(executePetDirective(action({ kind: 'prop', prop: 'chair', action: 'stand' }), env))
+      .resolves.toEqual({ ok: true });
+    expect(standUp).toHaveBeenCalledTimes(1);
+    expect(attachProp).not.toHaveBeenCalled();
+    expect(showProp).not.toHaveBeenCalled();
+  });
+
+
   it('say：气泡按时长上屏，附带表情闪一下', async () => {
     const { env, showLine, flashExpression } = setup();
     const outcome = await executePetDirective(

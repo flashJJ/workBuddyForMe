@@ -20,6 +20,9 @@ const SAY_MS_PER_CHAR = 120;
 const POSE_HOLD_MS = 1_500;
 const EXPRESSION_HOLD_MS = 1_000;
 const PROP_TRANSITION_MS = 600;
+/** 走近 + 转身 + 淡入的保守估算；实际完成由执行器回执，时间轴不会提前截断 pending */
+const SEAT_SIT_MS = 10_000;
+const SEAT_STAND_MS = 1_500;
 
 export interface PerformanceBudgetOptions {
   /** 动作 id → 时长（毫秒）；缺省按 PET_PERFORMANCE_DEFAULT_MOTION_MS */
@@ -56,6 +59,8 @@ export function estimatePerformanceActionMs(
     case 'pose':
       return action.holdMs ?? POSE_HOLD_MS;
     case 'prop':
+      if (action.action === 'sit') return SEAT_SIT_MS;
+      if (action.action === 'stand') return SEAT_STAND_MS;
       return PROP_TRANSITION_MS;
     case 'move':
       return action.durationMs ?? DEFAULT_MOVE_DURATION_MS;

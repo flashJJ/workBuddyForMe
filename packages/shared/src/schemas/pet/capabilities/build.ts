@@ -38,6 +38,8 @@ export interface PetCapabilityPropInput {
   topY?: number;
   placeOffset?: readonly [number, number];
   use?: string;
+  /** 带入座锚点的场景座椅 */
+  seat?: boolean;
 }
 
 export interface PetCapabilitySceneInput {
@@ -88,6 +90,7 @@ export function buildPetCapabilityManifest(sources: PetCapabilitySources): PetCa
       topY: prop.topY,
       placeOffset: prop.placeOffset ? [prop.placeOffset[0], prop.placeOffset[1]] : undefined,
       use: prop.use,
+      ...(prop.seat ? { seat: true } : {}),
     })),
     scenes: sources.scenes.map((scene) => ({
       id: scene.id,

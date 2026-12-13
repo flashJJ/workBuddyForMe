@@ -56,6 +56,12 @@ export class PropCueDriver {
         if (!this.host.controller.useProp?.(cue.prop)) this.setVisible(cue.prop, sceneId, true);
         if (spec.usePose) this.host.controller.playPose?.(spec.usePose, 1800);
         return;
+      case 'sit':
+        // 座椅可能尚未挂载；返回 false 由上层 cue 重试，不把它当显隐操作
+        return;
+      case 'stand':
+        this.host.controller.standUp?.();
+        return;
       case 'give':
       case 'place':
       case 'put-away':

@@ -140,6 +140,10 @@ export function planPetPropAction(
     return { ok: false, reason: 'unknown_capability', detail: `未登记道具 ${action.prop}` };
   }
   switch (action.action) {
+    // sit/stand 由执行器直接编排演员；不改变舞台共享道具计划，也不把手持件卸下
+    case 'sit':
+    case 'stand':
+      return { ok: true, hand: null, plan: previous };
     case 'attach':
     case 'hold':
     case 'give':
