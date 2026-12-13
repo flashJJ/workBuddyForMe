@@ -11,3 +11,10 @@ export {
   type SeatRig,
   type SeatVec3,
 } from './seat';
+export {
+  computeChairPlacement,
+  validateSeatTarget,
+  type ChairPlacement,
+  type ChairSeatRig,
+  type SeatTarget,
+} from './target';

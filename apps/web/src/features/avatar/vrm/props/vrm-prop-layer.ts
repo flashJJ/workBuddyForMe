@@ -8,6 +8,7 @@ import {
   applyStagePlacement,
   createPropRoot,
   disposeObject,
+  findStageProp,
   placementPropId,
   type PropAssetLoader,
   type PropHold,
@@ -18,7 +19,7 @@ import { mountHandProp } from './vrm-prop-mount';
 import { StageSceneSlots } from './scene/stage-scenes';
 
 export type { PropAssetLoader, PropHold, StagePropPlacement } from './prop-asset';
-/** 道具层：hand 挂手骨随动作；stage 挂 propRoot（跟演员锚点并随角色缩放）。 */
+
 interface AttachedProp {
   id: string;
   object: THREE.Object3D;
@@ -200,6 +201,12 @@ export class VrmPropLayer {
     prop.elapsedMs = 0; prop.animationActive = true;
     return true;
   }
+
+  /** 座椅实例解析：优先精确实例键，其次资产 id（单椅场景）。 */
+  seatProp(idOrInstance: string) { return findStageProp(this.attached, this.stagePlaced, idOrInstance); }
+  seatSpec(id: string): PropSpec | undefined { const p = this.stagePlaced.get(id); return this.getProps()[placementPropId(p ?? { id })]; }
+
+
 
   /** 与角色共用同一 dt；在 vrm.update 之后、render 之前调用 */
   update(dtMs: number): void {

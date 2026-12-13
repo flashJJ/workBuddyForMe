@@ -24,9 +24,9 @@ import { VrmLiveliness } from './overlay/vrm-liveliness';
 import { VrmHandClearance } from './overlay/vrm-hand-clearance';
 import { VrmStageFidgets } from './overlay/stage-fidget/vrm-stage-fidgets';
 import { VrmSquash } from './overlay/vrm-squash';
-import { VrmSeating } from './overlay/vrm-seating'; import { VrmStageMove } from './overlay/stage';
+import { VrmSeating } from './overlay/seating/vrm-seating'; import { VrmStageMove } from './overlay/stage';
 import { VrmPreviewPose } from './overlay/preview/vrm-preview-pose';
-import type { SeatAnchor } from '../animation/seating';
+import type { SeatAnchor, SeatTarget } from '../animation/seating';
 import { rigFrameOf } from '../animation/adapters/vrm-skeleton';
 import { DEFAULT_LIVELINESS, type LivelinessParams } from '../animation/liveliness';
 import { createVrmMorphExecutor } from '../animation/adapters/vrm-morph';
@@ -182,10 +182,9 @@ export class VrmPoseLayer {
   setSeat(anchor: SeatAnchor | null): void {
     this.seating.setAnchor(anchor);
   }
+  setSeatTarget(target: SeatTarget | null): string | null { return this.seating.setTarget(target); } get seatDebug(): Record<string, unknown> { return this.seating.debug; } get seatDepth(): number { return this.seating.depth; }
   /** v3.0 P4：Q 版缩放后重测坐姿尺寸 */
-  refreshSeating(): void {
-    this.seating.refreshRig();
-  }
+  refreshSeating(): void { this.seating.refreshRig(); }
 
   get seated(): boolean { return this.seating.active; }
 
