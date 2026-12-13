@@ -57,6 +57,11 @@ export class PropSeatAnchor {
     this.pinned.delete(id);
   }
 
+  /** 已钉在世界坐标的实例不再接受 propRoot 局部落点同步 */
+  isPinned(id: string): boolean {
+    return this.pinned.has(id);
+  }
+
   clear(): void {
     this.pinned.clear();
   }

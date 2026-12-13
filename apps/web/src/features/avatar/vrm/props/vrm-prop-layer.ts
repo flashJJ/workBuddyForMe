@@ -159,8 +159,9 @@ export class VrmPropLayer {
       this.stagePlaced.set(placement.id, placement);
       const prop = this.attached.get(placement.id);
       const spec = this.getProps()[placementPropId(placement)];
-      // 手正拿着同 id 时不挪动（计划与手持通道交接的短暂窗口）
-      if (prop && spec && !prop.hold) applyStagePlacement(prop.object, placement.id, spec, placement);
+      // 手正拿着同 id 时不挪动（计划与手持通道交接的短暂窗口）；
+      // 已入座锚定的椅子属于世界坐标，不能再按演员局部落点重置。
+      if (prop && spec && !prop.hold && !this.seatAnchor.isPinned(placement.id)) applyStagePlacement(prop.object, placement.id, spec, placement);
       else if (!prop) void this.mountPlanned(placement);
     }
   }

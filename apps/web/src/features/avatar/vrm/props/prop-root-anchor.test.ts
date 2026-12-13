@@ -107,6 +107,20 @@ describe('v6.18 道具根锚点契约', () => {
     expect(worldB.z).toBeCloseTo(anchor.z + local.z * 1.3, 6);
   });
 
+  it('pin 后的座椅不随后续落点同步跳回演员局部坐标', async () => {
+    const { vrm, stage, loader } = stub();
+    const layer = new VrmPropLayer(vrm, stage, undefined, loader);
+    await layer.show('chair');
+    const prop = layer.seatProp('chair')!;
+    prop.object.position.set(0.9, 0, 0.3);
+    layer.pinSeat('chair');
+    const before = prop.object.getWorldPosition(new THREE.Vector3());
+    layer.syncStage([{ id: 'chair', x: -0.4, y: 0, z: -0.2, rotationY: 0.4, scale: 1 }]);
+    layer.syncRoot({ x: 2, y: 0, z: 1, yaw: 0.8 }, 1);
+    const after = prop.object.getWorldPosition(new THREE.Vector3());
+    expect(after.distanceTo(before)).toBeLessThan(1e-6);
+  });
+
   it('场景缩放不作用到手持道具', async () => {
     const { vrm, stage, loader, created } = stub();
     const layer = new VrmPropLayer(vrm, stage, undefined, loader);
