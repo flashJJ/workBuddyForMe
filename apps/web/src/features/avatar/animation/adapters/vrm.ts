@@ -83,7 +83,7 @@ export class VrmAnimationRuntime {
   ) {
     this.normBones = normBones; this.handRig = rigFrame?.handRig ?? 'vrm0';
     this.skeleton = createVrmSkeleton(normBones, rigFrame);
-    this.poses = new PoseLibrary(content.poses);
+    this.poses = new PoseLibrary(content.poses, this.handRig);
     this.motions = new MotionLibrary(content.motions);
     this.behaviors = new BehaviorLibrary(content.behaviors);
     this.runner = new BehaviorRunner(this.behaviors);

@@ -117,6 +117,22 @@ describe('待机手部组件接线', () => {
     expect(angleOf(bones, 'leftIndexProximal')).toBeLessThan(0.2);
   });
 
+  it('VRM1 hand-fidget 使用同一套 curl 适配，持物手型不翻转', () => {
+    const { bones } = makeRig();
+    const runtime = new VrmAnimationRuntime(bones, undefined, { x: 1, z: 1, handRig: 'vrm1' });
+    runtime.captureBase();
+    runtime.applyMotion('motion.hand-fidget-left', 1000, 1);
+    expect(bones.get('leftIndexProximal')?.node.quaternion.z).toBeLessThan(0);
+    expect(runtime.poses.get('pose.hand-left-open')?.bones.leftIndexProximal).toMatchObject({ z: 0.08, y: -0.1 });
+    expect(runtime.poses.get('pose.hand-left-stem-grip')?.bones.leftIndexProximal?.z).toBeCloseTo(1.15, 6);
+    expect(runtime.poses.get('pose.hand-left-stem-grip')?.bones.leftThumbMetacarpal?.y).toBeCloseTo(1.05, 6);
+    runtime.applyPoseDefinition({
+      id: '__stage-hand-left', mask: { include: ['leftArm'] },
+      bones: runtime.poses.get('pose.hand-left-fist')?.bones ?? {},
+    });
+    expect(bones.get('leftIndexProximal')?.node.quaternion.z).toBeLessThan(0);
+  });
+
   it('待机时左右手错峰：一只手动作时另一只放松', () => {
     const { vrm, bones } = makeRig();
     const layer = new VrmPoseLayer(vrm, bones);

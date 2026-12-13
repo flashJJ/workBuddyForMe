@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { NormalizedBoneRef } from '../../../pose/bones';
 import { NORM_BONE_NAMES } from '../../mask';
-import { Skeleton } from '../../skeleton';
+import { Skeleton, type HandRig } from '../../skeleton';
 import { POSE_EXECUTORS } from '../../adapters/vrm-executors';
 
 const FINGER_PATTERN = /(Thumb|Index|Middle|Ring|Little)/;
@@ -26,8 +26,9 @@ function runHandPose(
   executor: keyof typeof POSE_EXECUTORS,
   bones: Map<string, NormalizedBoneRef>,
   weight: number,
+  handRig: HandRig = 'vrm0',
 ): void {
-  POSE_EXECUTORS[executor]?.(new Skeleton([]), bones, weight, 0);
+  POSE_EXECUTORS[executor]?.(new Skeleton([], { x: 1, z: 1, handRig }), bones, weight, 0);
 }
 
 describe('自然垂手手指微屈（T2.5 前置）', () => {
@@ -42,6 +43,16 @@ describe('自然垂手手指微屈（T2.5 前置）', () => {
     const right = makeHand('right');
     runHandPose('pose.arms-hang', right, 1);
     expect(right.get('rightIndexProximal')?.node.quaternion.z).toBeLessThan(0);
+  });
+
+  it('VRM1 自然垂手只翻转 curl Z，左右镜像与 VRM0 相反', () => {
+    const left = makeHand('left');
+    runHandPose('pose.arms-hang', left, 1, 'vrm1');
+    expect(left.get('leftIndexProximal')?.node.quaternion.z).toBeLessThan(0);
+
+    const right = makeHand('right');
+    runHandPose('pose.arms-hang', right, 1, 'vrm1');
+    expect(right.get('rightIndexProximal')?.node.quaternion.z).toBeGreaterThan(0);
   });
 
   it('重复调用不累加', () => {

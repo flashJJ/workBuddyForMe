@@ -1,5 +1,6 @@
 import { FINGER_SEGMENTS, HAND_SHAPES, type FingerName } from '@wbfm/motion/poses';
 import type { BoneRotation } from '../contracts';
+import { handCurlScale, type HandRig } from '../skeleton';
 function smoothstep(value: number): number {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);
@@ -7,7 +8,7 @@ function smoothstep(value: number): number {
 
 export type StageHandPose = 'rest' | 'fist' | 'open';
 export type StageHandSide = 'left' | 'right';
-export type HandRig = 'vrm0' | 'vrm1';
+export type { HandRig } from '../skeleton';
 
 /** 静息只保留轻微屈曲；spread 向中指方向收，避免手指长期叉开。 */
 export const STAGE_REST_CURL_SCALE = 0.42;
@@ -31,7 +32,7 @@ export function stageHandBones(
   const bones: Record<string, BoneRotation> = {};
   // 仅 curl Z 按 VRM 版本翻转；spread Y 与左右镜像保持原语义，待单独取证。
   const sideSign = side === 'left' ? 1 : -1;
-  const curlSign = sideSign * (rig === 'vrm1' ? -1 : 1);
+  const curlSign = sideSign * handCurlScale(rig);
   for (const [finger, segments] of Object.entries(FINGER_SEGMENTS)) {
     const name = finger as FingerName;
     const source = HAND_SHAPES[pose === 'rest' ? 'relaxed' : pose].fingers[name];
