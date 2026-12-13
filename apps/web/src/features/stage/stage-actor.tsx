@@ -120,8 +120,12 @@ export function StageActor(props: StageActorProps) {
         attachProp?(id: string, on?: boolean): Promise<boolean>;
         showProp?(id: string, on?: boolean): Promise<boolean>;
         useProp?(id: string): boolean;
+        sitAtProp?(id: string): { ok: boolean; reasons: string[] }; standUp?(): void;
       } | null;
       if (!controller) return false;
+      // sit：座椅可能仍在异步加载，返回 false 让现有重试循环等待；stand 幂等
+      if (cue.action === 'sit') return controller.sitAtProp?.(cue.prop).ok ?? false;
+      if (cue.action === 'stand') { controller.standUp?.(); return true; }
       // use：等手持件就绪再播放自身动画
       if (cue.action === 'use') return controller.useProp?.(cue.prop) ?? false;
       if (cue.action === 'show') void controller.showProp?.(cue.prop, true);

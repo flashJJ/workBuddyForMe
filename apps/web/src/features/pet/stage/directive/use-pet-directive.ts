@@ -53,6 +53,8 @@ export interface PetDirectiveOptions {
 interface RunContext {
   propPlan: PetPropPlanBridge;
   active: React.MutableRefObject<PetSequenceHandle | null>;
+  /** 本次请求是否已被用户/门控中止；单步座椅等待也读它 */
+  cancelled: boolean;
 }
 
 function readRequestId(raw: unknown): string {
@@ -181,6 +183,7 @@ async function runDirective(
     showLine: options.showLine,
     stage: options.stage ?? null,
     propPlan: ctx.propPlan,
+    isCancelled: () => ctx.cancelled,
   };
   if (command.kind !== 'sequence') return executePetDirective(command, env);
 
@@ -206,6 +209,7 @@ export function usePetDirective(options: PetDirectiveOptions): void {
   const latest = React.useRef(options);
   latest.current = options;
   const active = React.useRef<PetSequenceHandle | null>(null);
+  const activeRequest = React.useRef<RunContext | null>(null);
   const planRef = React.useRef<readonly PetStagePropPlacement[]>([]);
   const propPlan = React.useMemo<PetPropPlanBridge>(
     () => ({
@@ -228,9 +232,12 @@ export function usePetDirective(options: PetDirectiveOptions): void {
       const parsed = petPerformanceRequestSchema.safeParse(raw);
       const requestId = parsed.success ? parsed.data.requestId : readRequestId(raw);
       const finish = async (): Promise<void> => {
+        const ctx: RunContext = { propPlan, active, cancelled: false };
+        activeRequest.current = ctx;
         const outcome: PetDirectiveOutcome = parsed.success
-          ? await runDirective(latest.current, parsed.data, { propPlan, active })
+          ? await runDirective(latest.current, parsed.data, ctx)
           : { ok: false, reason: 'unknown_capability', detail: '指令格式非法' };
+        if (activeRequest.current === ctx) activeRequest.current = null;
         const finishedAt = Date.now();
         const receipt: PetPerformanceReceipt = outcome.ok
           ? {
@@ -266,16 +273,23 @@ export function usePetDirective(options: PetDirectiveOptions): void {
   React.useEffect(() => {
     if (!bridge || typeof bridge.onDirectiveCancel !== 'function') return;
     return bridge.onDirectiveCancel(() => {
+      if (activeRequest.current) activeRequest.current.cancelled = true;
       active.current?.abort('cancelled', '用户停止了试演');
     });
   }, [bridge]);
 
   // v6.3 M2：sequence 运行中进入安静/睡眠/勿扰 → 中断并回 aborted
   React.useEffect(() => {
-    const handle = active.current;
-    if (!handle) return;
-    if (options.quiet) handle.abort('quiet', '安静模式开启');
-    else if (options.sleeping) handle.abort('sleeping', '她正在睡觉');
-    else if (options.dnd) handle.abort('dnd', '勿扰时段');
+    if (!activeRequest.current) return;
+    if (options.quiet) {
+      activeRequest.current.cancelled = true;
+      active.current?.abort('quiet', '安静模式开启');
+    } else if (options.sleeping) {
+      activeRequest.current.cancelled = true;
+      active.current?.abort('sleeping', '她正在睡觉');
+    } else if (options.dnd) {
+      activeRequest.current.cancelled = true;
+      active.current?.abort('dnd', '勿扰时段');
+    }
   }, [options.quiet, options.sleeping, options.dnd]);
 }

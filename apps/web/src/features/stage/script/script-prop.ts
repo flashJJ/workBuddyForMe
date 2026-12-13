@@ -9,7 +9,7 @@ import type { PropCue, StageSlot } from '@wbfm/shared/schemas';
 import { actorSlot, type ScriptCast } from './script-cast';
 
 /** 舞台道具动作：show/attach 只触发一次，use 在道具就绪后重试 */
-export type StagePropAction = 'show' | 'hide' | 'attach' | 'detach' | 'use';
+export type StagePropAction = 'show' | 'hide' | 'attach' | 'detach' | 'use' | 'sit' | 'stand';
 
 export interface StagePropCue {
   action: StagePropAction;
@@ -50,6 +50,9 @@ export function resolvePropCue(cue: PropCue, cast: ScriptCast): StagePropOp[] {
       return [{ slot, cue: { action: 'attach', prop: cue.prop, base } }];
     case 'use':
       return [{ slot, cue: { action: 'use', prop: cue.prop, base } }];
+    case 'sit':
+    case 'stand':
+      return [{ slot, cue: { action: cue.action, prop: cue.prop } }];
     case 'show':
     case 'place':
       return [{ slot, cue: { action: 'show', prop: cue.prop } }];

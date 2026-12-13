@@ -60,6 +60,10 @@ export class PropInteraction {
       case 'hide':
         this.status = 'absent';
         return { ok: true, status: this.status };
+      case 'sit':
+      case 'stand':
+        // 座椅本身仍是场景道具；演员坐姿由控制器序列管理，不改变道具生命周期
+        return { ok: true, status: this.status };
     }
   }
 

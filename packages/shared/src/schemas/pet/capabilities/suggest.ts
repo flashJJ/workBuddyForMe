@@ -45,6 +45,7 @@ export function suggestCapabilityIds(
     pose: manifest.poses,
     expression: manifest.expressions,
     prop: manifest.props.map((item) => item.id),
+    seat: manifest.props.filter((item) => item.seat === true).map((item) => item.id),
     scene: manifest.scenes.map((item) => item.id),
     camera: manifest.stage.camera,
     lighting: manifest.stage.lighting,

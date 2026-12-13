@@ -65,6 +65,7 @@ function propInput(spec: PropSpec) {
     topY: spec.topY,
     placeOffset: spec.placeOffset,
     use: spec.usePose,
+    ...(spec.seat ? { seat: true } : {}),
   };
 }
 

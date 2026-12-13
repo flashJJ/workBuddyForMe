@@ -15,6 +15,7 @@ import {
   type StagePoint,
 } from '@wbfm/shared/schemas';
 import { planPetPropAction, type PetStagePropPlacement } from './prop-plan';
+import { executeSeatDirective } from './seat-directive';
 import { clampToPetWalkable, petSlotToPoint } from './stage-points';
 
 /** 桌宠控制器的结构化最小面（VRM/Live2D 各自可选实现） */
@@ -30,6 +31,14 @@ export interface PetDirectiveController {
   syncStageScene?(owner: string, placements: readonly PetStagePropPlacement[] | null): void;
   moveStageTo?(point: StagePoint, options?: { durationMs?: number }): void;
   setStageFacing?(yaw: number): void;
+  /** S3：走近座椅并入座；返回同步受理结果，完成情况读 seatSequence */
+  sitAtProp?(id: string): { ok: boolean; reasons: string[] };
+  standUp?(): void;
+  readonly seatSequence?: { phase: string; failure: string | null } | null;
+  readonly seatDebug?: {
+    weight?: unknown;
+    sequence?: { phase?: unknown; failure?: unknown } | null;
+  };
   /** 角色当前站位（米制；用于 place 无承托件时的落地锚点） */
   readonly stageMove?: StagePoint;
 }
@@ -51,6 +60,8 @@ export interface PetDirectiveEnv {
   showLine: (text: string, durationMs: number) => void;
   stage?: PetStageBridge | null;
   propPlan?: PetPropPlanBridge | null;
+  /** sequence 被用户/门控中止时为 true；座椅等待循环据此发起起身 */
+  isCancelled?: () => boolean;
 }
 
 export type PetDirectiveOutcome =
@@ -100,6 +111,9 @@ async function executeProp(
   command: Extract<PetPerformanceAction, { kind: 'prop' }>,
   env: PetDirectiveEnv,
 ): Promise<PetDirectiveOutcome> {
+  if (command.action === 'sit' || command.action === 'stand') {
+    return executeSeatDirective({ action: command.action, prop: command.prop }, env.controller, env.isCancelled);
+  }
   const controller = env.controller;
   if (!controller?.attachProp || (!controller.syncStageScene && !controller.syncStageProps)) {
     return unsupported('当前形象不支持道具指令');

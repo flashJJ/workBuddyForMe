@@ -35,7 +35,7 @@ export interface PetScenePlanOptions {
 const MAX_SKIPPED = 16;
 const SAY_MAX_MS = 15_000;
 const SAY_MIN_MS = 1_000;
-const SUPPORTED_PROP_ACTIONS = new Set(['attach', 'detach', 'show', 'hide', 'use', 'place']);
+const SUPPORTED_PROP_ACTIONS = new Set(['attach', 'detach', 'show', 'hide', 'use', 'place', 'sit', 'stand']);
 
 function actorOf(cue: Cue): string | null {
   const actor = (cue as { actor?: unknown }).actor;

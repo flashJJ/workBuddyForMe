@@ -174,4 +174,12 @@ describe('v6.3 M0：表演预算', () => {
     });
     expect(checkPerformanceBudget(move)).toBeNull();
   });
+
+  it('sit/stand 使用独立时长估算，避免时间轴过早截断下一步', () => {
+    const sit = petPerformanceCommandSchema.parse({ kind: 'prop', prop: 'chair', action: 'sit' });
+    const stand = petPerformanceCommandSchema.parse({ kind: 'prop', prop: 'chair', action: 'stand' });
+    if (sit.kind !== 'prop' || stand.kind !== 'prop') throw new Error('unreachable');
+    expect(estimatePerformanceActionMs(sit)).toBe(10_000);
+    expect(estimatePerformanceActionMs(stand)).toBe(1_500);
+  });
 });

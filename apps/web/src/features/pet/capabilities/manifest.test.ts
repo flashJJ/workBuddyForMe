@@ -45,6 +45,14 @@ describe('v6.3 M0：清单与运行时注册表一致', () => {
     }
   });
 
+  it('座椅道具向智能体声明 seat 能力', () => {
+    expect(manifest.props.find((item) => item.id === 'chair')?.seat).toBe(true);
+    expect(manifest.props.find((item) => item.id === 'stool')?.seat).toBe(true);
+    expect(manifest.props.find((item) => item.id === 'table')?.seat).toBeUndefined();
+    const sit = petPerformanceCommandSchema.parse({ kind: 'prop', prop: 'chair', action: 'sit' });
+    expect(findMissingCapabilities(sit, manifest)).toEqual([]);
+  });
+
   it('机位/灯光/站位与舞台注册表一致', () => {
     expect(manifest.stage.camera).toEqual(Object.keys(CAMERA_RIG_VIEWS));
     expect(manifest.stage.lighting).toEqual(Object.keys(STAGE_LIGHTING_RIGS));

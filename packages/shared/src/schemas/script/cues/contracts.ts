@@ -25,6 +25,7 @@ export type ScriptLookTarget = (typeof SCRIPT_LOOK_TARGETS)[number];
 /**
  * 道具动作：attach/detach 用于手持道具；show/hide 预留给场景道具（S4）。
  * v6.0 M0 扩展交互动作：hold / use / give / place / put-away（M3 接线）。
+ * v7.71 S3：sit / stand 作用于带 seat 锚点的场景座椅，由演员控制器编排走近/起身。
  */
 export const SCRIPT_PROP_ACTIONS = [
   'attach',
@@ -36,6 +37,8 @@ export const SCRIPT_PROP_ACTIONS = [
   'give',
   'place',
   'put-away',
+  'sit',
+  'stand',
 ] as const;
 export type ScriptPropAction = (typeof SCRIPT_PROP_ACTIONS)[number];
 
