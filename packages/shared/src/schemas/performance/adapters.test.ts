@@ -73,6 +73,26 @@ describe('legacy protocol adapters', () => {
     expect(result?.intent.priority).toBe(12);
   });
 
+  it.each([
+    [{ kind: 'say', text: '你好', durationMs: 2400 }, ['subtitle']],
+    [{ kind: 'expression', tag: 'joy', holdMs: 900 }, ['face']],
+    [{ kind: 'motion', id: 'motion.wave', loop: true, fadeMs: 200 }, ['body']],
+    [{ kind: 'pose', id: 'pose.wave', holdMs: 1200 }, ['body']],
+    [{ kind: 'prop', prop: 'cup', action: 'hold', hand: 'right' }, ['prop']],
+    [{ kind: 'move', to: { x: 0.2, z: 0.1 }, durationMs: 900 }, ['root-local']],
+    [{ kind: 'camera', preset: 'close', durationMs: 1000 }, ['camera']],
+    [{ kind: 'lighting', preset: 'warm' }, ['lighting']],
+  ] as const)('pet action %s 保留 payload/参数并映射 %s', (action, channels) => {
+    const result = adaptPetActionToIntent(action as PetPerformanceAction, {
+      ...ctx, intentId: `intent-${action.kind}`,
+    });
+    expect(result).not.toBeNull();
+    expect(result?.intent.channels).toEqual(channels);
+    expect(result?.intent.payload).toBe(action);
+    expect(result?.intent.requestId).toBe('request-1');
+    expect(result?.intent.actorId).toBe('actor:xuetuan');
+  });
+
   it('剥离模型 payload 中的可信授权字段并记录 warning', () => {
     const action = {
       kind: 'move', to: { x: 0.2, z: 0 }, approved: true, ticketId: 'ticket-1',
