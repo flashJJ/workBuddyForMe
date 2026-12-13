@@ -94,11 +94,20 @@ describe('控制通道（M2 键鼠/窗口/UIA 路由）', () => {
     expect((res.json as { error: string }).error).toBe('capability_unavailable');
   });
 
-  it('输入路由参数非法返回 422（负数坐标 / 未知键名）', async () => {
+  it('输入路由允许负全局坐标，拒绝非整数坐标 / 未知键名', async () => {
+    const moves: unknown[] = [];
     channel = await startComputerChannel({
-      handlers: { snapshot: async () => FAKE_SNAPSHOT, mouseMove: async () => ({ ok: true as const }) },
+      handlers: {
+        snapshot: async () => FAKE_SNAPSHOT,
+        mouseMove: async (args) => {
+          moves.push(args);
+          return { ok: true as const };
+        },
+      },
     });
-    expect((await post(`${channel.url}/input/mouse-move`, channel.token, { x: -1, y: 0 })).status).toBe(422);
+    expect((await post(`${channel.url}/input/mouse-move`, channel.token, { x: -1, y: 0 })).status).toBe(200);
+    expect(moves).toEqual([{ x: -1, y: 0 }]);
+    expect((await post(`${channel.url}/input/mouse-move`, channel.token, { x: 1.5, y: 0 })).status).toBe(422);
     expect((await post(`${channel.url}/input/keyboard-press`, channel.token, { keys: ['win'] })).status).toBe(422);
   });
 });
