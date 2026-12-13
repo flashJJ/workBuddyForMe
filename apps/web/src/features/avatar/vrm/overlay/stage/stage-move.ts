@@ -9,6 +9,13 @@ export interface StageMoveScene {
   position: { x: number; z: number };
 }
 
+export interface StageMoveBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 export class VrmStageMove {
   private from: StagePoint = { x: 0, z: 0 };
   private target: StagePoint = { x: 0, z: 0 };
@@ -16,6 +23,15 @@ export class VrmStageMove {
   private elapsedMs = 0;
   private durationMs = 0;
   private baseX = 0;
+  private bounds: StageMoveBounds | null = null;
+
+  /** 桌宠等窄窗口：所有内部走位（含座椅走近）都必须夹在可视范围内。 */
+  setBounds(bounds: StageMoveBounds | null): void {
+    this.bounds = bounds;
+    this.from = this.clamp(this.from);
+    this.target = this.clamp(this.target);
+    this.current = this.clamp(this.current);
+  }
 
   /** 取景后记录基准 x；走位偏移叠加在它上面 */
   captureBasePosition(x: number): void {
@@ -25,10 +41,10 @@ export class VrmStageMove {
   moveTo(target: StagePoint, durationMs = 1200): void {
     if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return;
     this.from = { ...this.current };
-    this.target = { ...target };
+    this.target = this.clamp(target);
     this.elapsedMs = 0;
     this.durationMs = Math.max(0, durationMs);
-    if (this.durationMs === 0) this.current = { ...target };
+    if (this.durationMs === 0) this.current = { ...this.target };
   }
 
   /** 停在当前位置，不回到原点 */
@@ -62,5 +78,13 @@ export class VrmStageMove {
 
   get moving(): boolean {
     return this.durationMs > 0;
+  }
+
+  private clamp(point: StagePoint): StagePoint {
+    if (!this.bounds) return { ...point };
+    return {
+      x: Math.min(this.bounds.maxX, Math.max(this.bounds.minX, point.x)),
+      z: Math.min(this.bounds.maxZ, Math.max(this.bounds.minZ, point.z)),
+    };
   }
 }
