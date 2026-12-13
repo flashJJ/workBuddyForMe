@@ -1,5 +1,6 @@
 import type { VRM } from '@pixiv/three-vrm';
-import type { SeatTarget } from '../../../animation/seating';
+import type { ChairSeatRig, SeatTarget } from '../../../animation/seating';
+import { validateSeatTarget } from '../../../animation/seating';
 import { debugSeatTarget, resolvePropSeatTarget, type ResolvedSeatDebug, type SeatPropLookup } from './vrm-seat-target';
 import { VrmSeatSequence, type SeatSequencePose } from './vrm-seat-sequence';
 
@@ -60,6 +61,16 @@ export class VrmSeatControls {
 
   /** S2：走到椅前 → 转身对齐 → 入座（失败原因见 debug.sequence） */
   sitAt(idOrInstance: string): SitResult {
+    if (this.sequence.debug.phase !== 'idle') return { ok: false, reasons: ['seat-sequence-busy'] };
+    const resolved = this.inspect(idOrInstance);
+    this.lastResolution = resolved;
+    if (!resolved.target || !resolved.propId) {
+      return { ok: false, reasons: resolved.reasons.length > 0 ? resolved.reasons : ['seat-unresolved'], resolution: resolved };
+    }
+    // 座高/腿长与水平距离无关：提前拒绝，避免演员白走到椅前才回滚。
+    const rig = this.pose.seatDebug.rig as ChairSeatRig | undefined;
+    const invalid = rig ? validateSeatTarget(resolved.target, rig) : 'rig-unavailable';
+    if (invalid) return { ok: false, reasons: [invalid], resolution: resolved };
     return this.sequence.sitAt(idOrInstance);
   }
 
