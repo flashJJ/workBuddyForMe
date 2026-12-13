@@ -1,75 +1,9 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WbfmPetBridge } from '@wbfm/shared/pet';
-import { usePetDirective } from './use-pet-directive';
 
-type Handler = (request: unknown) => void;
 
-function fakeBridge() {
-  let handler: Handler | null = null;
-  const report = vi.fn();
-  const bridge = {
-    onDirective: (cb: Handler) => {
-      handler = cb;
-      return () => {
-        handler = null;
-      };
-    },
-    reportDirectiveReceipt: report,
-  } as unknown as WbfmPetBridge;
-  return { bridge, report, emit: (request: unknown) => handler?.(request) };
-}
-
-/** 连续 await 微任务：hook 内部 finish() 有多层 async 跳转 */
-async function flush(): Promise<void> {
-  for (let i = 0; i < 6; i += 1) await Promise.resolve();
-}
-
-function setup(
-  bridge: WbfmPetBridge,
-  initial: { quiet?: boolean; sleeping?: boolean; dnd?: boolean } = {},
-) {
-  const showLine = vi.fn();
-  const setCameraPreset = vi.fn();
-  const setLightingPreset = vi.fn();
-  const wake = vi.fn();
-  const controllerRef = {
-    current: {
-      flashExpression: vi.fn(),
-      playScriptMotion: vi.fn(() => true),
-      playPose: vi.fn(() => true),
-      attachProp: vi.fn(async () => true),
-      showProp: vi.fn(async () => true),
-      useProp: vi.fn(() => true),
-      syncStageProps: vi.fn(),
-      moveStageTo: vi.fn(),
-      setStageFacing: vi.fn(),
-      stageMove: { x: 0, z: 0 },
-    },
-  };
-  const options = {
-    controllerRef,
-    showLine,
-    quiet: initial.quiet ?? false,
-    sleeping: initial.sleeping ?? false,
-    dnd: initial.dnd ?? false,
-    stage: { setCameraPreset, setLightingPreset },
-    wake,
-    bridge,
-    translate: (key: string) => key,
-  };
-  const hook = renderHook(() => usePetDirective(options));
-  return {
-    ...hook,
-    options,
-    showLine,
-    controllerRef,
-    setCameraPreset,
-    setLightingPreset,
-    wake,
-  };
-}
+import { fakeBridge, flush, setup } from './directive-test-fixtures';
 
 describe('v6.3 M1：桌宠指令 hook', () => {
   it('合法 say 执行并回 completed', async () => {
@@ -194,6 +128,26 @@ describe('v6.3 M2：sequence 编排与舞台指令', () => {
     });
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: 'seq-ok', status: 'completed', ok: true }),
+    );
+  });
+
+  it('入座等待中收到停止：回 aborted 并调用 standUp', async () => {
+    const { bridge, report, emit, emitCancel } = fakeBridge();
+    const { controllerRef } = setup(bridge);
+    await act(async () => {
+      emit({ requestId: 'sit-cancel', command: { kind: 'prop', prop: 'chair', action: 'sit' } });
+      await flush();
+    });
+    expect(controllerRef.current.sitAtProp).toHaveBeenCalledWith('chair');
+    await act(async () => {
+      emitCancel();
+      // 座椅等待按 80ms 轮询；让下一轮看到取消标记
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await flush();
+    });
+    expect(controllerRef.current.standUp).toHaveBeenCalled();
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: 'sit-cancel', status: 'aborted', reason: 'cancelled' }),
     );
   });
 
