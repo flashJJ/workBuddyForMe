@@ -79,8 +79,24 @@ export interface StagePropPlacement {
 }
 
 /** 落点对应的资产 id（旧数据没有 prop 字段） */
-export function placementPropId(placement: StagePropPlacement): string {
+export function placementPropId(placement: Pick<StagePropPlacement, 'id' | 'prop'>): string {
   return placement.prop ?? placement.id;
+}
+
+/** 座椅实例解析：精确实例键优先，其次资产 id；手持实例不能当座椅。 */
+export function findStageProp<T extends { id: string; hold: unknown }>(
+  attached: ReadonlyMap<string, T>,
+  placed: ReadonlyMap<string, StagePropPlacement>,
+  idOrInstance: string,
+): T | undefined {
+  const direct = attached.get(idOrInstance);
+  if (direct && !direct.hold) return direct;
+  for (const prop of attached.values()) {
+    if (prop.hold) continue;
+    const placement = placed.get(prop.id) ?? { id: prop.id };
+    if (placementPropId(placement) === idOrInstance) return prop;
+  }
+  return undefined;
 }
 
 /** 应用落点（缺省落点取 manifest 自身的场景坐标）；对象名用实例键 */

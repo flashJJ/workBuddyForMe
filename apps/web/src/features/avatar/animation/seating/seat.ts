@@ -97,7 +97,7 @@ function clamp01(value: number, max: number): number {
 }
 
 /** 把目标钳到腿长以内（相对髋部），超出的部分按比例缩回 */
-function clampToReach(target: SeatVec3, hip: SeatVec3, legLengthM: number): SeatVec3 {
+export function clampToReach(target: SeatVec3, hip: SeatVec3, legLengthM: number): SeatVec3 {
   const dx = target.x - hip.x;
   const dy = target.y - hip.y;
   const dz = target.z - hip.z;

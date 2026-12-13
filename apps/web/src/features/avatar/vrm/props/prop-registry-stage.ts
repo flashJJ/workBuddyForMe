@@ -42,6 +42,7 @@ export const STAGE_PROPS: PropRegistry = {
     position: [0.3, 0, 0.08],
     rotationY: 0.2,
     scale: 0.9,
+    seat: { height: 0.3975, back: false },
   },
   // v6.8：站立伏案场景组（桌面高度与 pose.desk-* 的手落点对齐）
   desk: {
@@ -81,6 +82,7 @@ export const STAGE_PROPS: PropRegistry = {
     position: [0.2, 0, 0.15],
     rotationY: -0.4,
     topY: 0.45,
+    seat: { height: 0.465, z: 0, back: true },
   },
   sofa: {
     id: 'sofa',

@@ -80,6 +80,7 @@ export function installVrmDebugProbe(
       /** v6.1：本帧缺失手臂意图的姿势 id（null = 全部命中意图/执行器） */
       armIntent: (controller as any)?.pose?.armIntentDebug ?? null,
       props: (controller as any)?.props?.debug ?? null,
+      seat: controller.seatDebug,
       frames: (controller as any)?.frameDebug ?? null,
       trace: controller.poseTrace.status(),
     }),

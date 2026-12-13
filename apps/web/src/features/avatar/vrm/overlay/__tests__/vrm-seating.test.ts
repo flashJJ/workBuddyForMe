@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
 import type { VrmAnimationRuntime } from '../../../animation/adapters/vrm';
 import type { NormalizedBoneRef } from '../../../pose/bones';
-import { VrmSeating } from '../vrm-seating';
+import { VrmSeating } from '../seating/vrm-seating';
 
 const LEG_NAMES = [
   'leftUpperLeg',
@@ -44,6 +44,16 @@ describe('VrmSeating（v6.3 关闭复位腿）', () => {
     expect(seating.active).toBe(false);
     expect(left.node.quaternion.angleTo(left.baseQuat)).toBeCloseTo(0, 5);
     expect(seating.depth).toBe(0);
+  });
+
+  it('入座权重到 1 后保持稳态，不会每帧误入淡出再淡入', () => {
+    const { seating } = makeSeating();
+    seating.setAnchor({ mode: 'desk' });
+    for (let i = 0; i < 20; i += 1) seating.update(0.1);
+    expect(seating.debug.weight).toBe(1);
+    for (let i = 0; i < 30; i += 1) seating.update(0.033);
+    expect(seating.debug.weight).toBe(1);
+    expect(seating.active).toBe(true);
   });
 
   it('从未入座时不动腿', () => {

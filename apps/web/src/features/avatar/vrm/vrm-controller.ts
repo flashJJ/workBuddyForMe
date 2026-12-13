@@ -19,6 +19,7 @@ import { applyChibi, groundFeet } from './chibi/apply-chibi';
 import { VrmFrameLedger } from './overlay/vrm-frame-ledger';
 import { VrmHandSettle } from './vrm-hand-settle';
 import { VrmPoseTrace } from './vrm-pose-trace';
+import { VrmSeatControls, type SitResult } from './overlay/seating/vrm-seat-controls';
 import { sampleControllerTrace, spatialDebugSnapshot } from './pose-trace-wiring';
 import { collectNormalizedBones } from './norm-bones';
 import { VrmPropLayer } from './props/vrm-prop-layer'; import type { StagePropPlacement } from './props/prop-asset'; import type { PropRegistry } from './props/prop-manifest';
@@ -49,7 +50,7 @@ export class VrmController implements VrmControllerLike {
   private readonly clock: THREE.Clock;
   private readonly mixer: MotionMixer;
   private readonly face: VrmFaceLayer;
-  private readonly pose: VrmPoseLayer; private readonly props: VrmPropLayer;
+  private readonly pose: VrmPoseLayer; private readonly props: VrmPropLayer; private readonly seats: VrmSeatControls;
   private readonly tail: VrmTailLayer;
   private readonly interaction = new VrmInteractionState();
   private lastPhase: InteractionPhase = 'idle';
@@ -99,6 +100,7 @@ export class VrmController implements VrmControllerLike {
     this.tail = new VrmTailLayer(vrm);
     this.mixer = new MotionMixer(vrm, gltfAnimations, motionPool, rotationConfig);
     this.props = new VrmPropLayer(vrm, scene, (pose, hand) => this.pose.applyPropHold(pose, hand), undefined, propRegistry);
+    this.seats = new VrmSeatControls(vrm, this.props, this.pose);
     this.props.onTrace = (kind, detail) => this.poseTrace.event(kind, detail);
   }
 
@@ -123,7 +125,6 @@ export class VrmController implements VrmControllerLike {
   /** fitVrmToCamera 后重新捕获基础变换（squash / 呼吸叠加的基准） */
   captureBaseScale(fromFit = false): void { this.pose.captureBase(fromFit); }
   /** v6.11：表演缩放（相对取景基准；1 = 常规；场景结束由适配器回落） */ setScale(multiplier: number, options?: { durationMs?: number }): void { if (!this.disposed) this.pose.setPerformanceScale(multiplier, options?.durationMs); } get performanceScale(): number { return this.pose.performanceScale; }
-
   /** fitVrmToCamera 之前调：采样整个动作池的包围盒并集给取景用 */
   primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null { return this.poseTrace.primeForFit(() => this.mixer.primeForFit()); }
 
@@ -186,8 +187,9 @@ export class VrmController implements VrmControllerLike {
   /** 场景 cue：强制接管，清空排队行为，避免连续点击拥塞 */
   playBehaviorNow(id: string): boolean { return !this.disposed && this.pose.playBehaviorNow(id); }
   stopBehavior(id?: string, clearQueue = false): boolean { return !this.disposed && this.pose.stopBehavior(id, clearQueue); }
-  /** 坐窗沿/坐桌沿：高度锚点 + 腿部端点 IK；null 恢复站立 */
-  setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) this.pose.setSeat(mode ? { mode } : null); }
+  /** 旧窗沿/桌沿与真实座椅共用姿态层；null 恢复站立 */ setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) this.pose.setSeat(mode ? { mode } : null); }
+  sitOnProp(id: string): SitResult { return this.seats.sitOnProp(id); }
+  sitOnDebug(y: number, floor: number, z?: number): SitResult { return this.seats.sitOnDebug(y, floor, z); } standUp(): void { if (!this.disposed) this.seats.standUp(); } get seatDebug(): Record<string, unknown> { return this.seats.debug; }
 
   /** v3.0 P4：Q 版骨架缩放（关闭即还原） */
   setChibi(on: boolean): void { if (this.disposed) return; applyChibi(this.vrm, on); this.pose.refreshSeating(); this.captureBaseScale(); }  /** v3.0 P4：Q 版缩腿后按当前骨架把脚底重新贴地（坐姿交给座位下沉） */

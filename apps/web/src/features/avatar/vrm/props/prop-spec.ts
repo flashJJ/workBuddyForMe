@@ -30,6 +30,17 @@ export interface PropSpec {
   placeOffset?: [number, number];
   /** v6.2 M3：承托件台面高度（米，含 scale；放在其上的道具以此为基准） */
   topY?: number;
+  /** 可入座：座面局部高度、臀部中心相对实例原点的 z、角色入座朝向 */
+  seat?: {
+    /** 道具原始局部座面高度；运行时乘实例 scale 并加实例 y */
+    height: number;
+    /** 座面中心相对椅子原点的前后偏移；缺省 0 */
+    z?: number;
+    /** 角色入座后的场景 Y 朝向；缺省与椅子 rotationY 相同 */
+    yaw?: number;
+    /** 是否有靠背/扶手，仅用于后续动作选择，当前不自动后靠 */
+    back?: boolean;
+  };
   /** 资产尺度（1 = 原始米制） */
   scale?: number;
   /** hand：朝向修正（绕世界 Y，弧度） */
