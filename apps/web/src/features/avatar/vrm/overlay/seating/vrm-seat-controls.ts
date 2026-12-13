@@ -22,6 +22,7 @@ export class VrmSeatControls {
   private lastResolution: ResolvedSeatDebug | null = null;
   /** 当前坐姿目标对应的座椅实例； debug 坐姿没有 propId，保持 null */
   private currentPropId: string | null = null;
+  private disposed = false;
   private readonly sequence: VrmSeatSequence;
 
   constructor(
@@ -68,6 +69,8 @@ export class VrmSeatControls {
 
   /** 模型卸载：不发出 stand/halt，避免已释放骨骼被旧回调改写。 */
   dispose(): void {
+    this.disposed = true;
+    this.currentPropId = null;
     this.sequence.abort();
   }
 
@@ -88,6 +91,7 @@ export class VrmSeatControls {
 
   /** 椅子被 hide/场景回收：走近中立即停下，已坐下/入座中直接起身，避免悬在空中。 */
   onPropReleased(propId: string): void {
+    if (this.disposed) return;
     if (this.sequence.ownsProp(propId)) {
       this.sequence.cancel('seat-removed');
       // sitting/seated 的 cancel 只发 stand，需在这里真正清目标；approach 无坐姿目标。
