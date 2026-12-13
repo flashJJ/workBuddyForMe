@@ -25,7 +25,7 @@ export function VrmAvatarList() {
   const { t } = useI18n();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const { settings, modelStatus } = useVoiceSettings();
+  const { settings, modelStatus, update, isUpdating } = useVoiceSettings();
 
   const { data, isLoading } = useVisibleQuery({
     queryKey: ['vrm-avatars'],
@@ -102,17 +102,28 @@ export function VrmAvatarList() {
           </div>
         ),
         actions: (
-          <button
-            type="button"
-            className="rounded-md border px-2 py-1 text-xs hover:bg-destructive hover:text-destructive-foreground"
-            data-testid={`vrm-avatar-delete-${avatar.id}`}
-            onClick={() => {
-              if (!window.confirm(t('avatar.vrm.deleteConfirm', { name: avatar.name }))) return;
-              deleteMutation.mutate(avatar.id);
-            }}
-          >
-            删除
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="rounded-md border px-2 py-1 text-xs hover:bg-accent disabled:opacity-50"
+              data-testid={`vrm-avatar-use-${avatar.id}`}
+              disabled={settings?.avatarModelId === `vrm:${avatar.fileRef}` || isUpdating}
+              onClick={() => void update({ avatarModelId: `vrm:${avatar.fileRef}` })}
+            >
+              使用
+            </button>
+            <button
+              type="button"
+              className="rounded-md border px-2 py-1 text-xs hover:bg-destructive hover:text-destructive-foreground"
+              data-testid={`vrm-avatar-delete-${avatar.id}`}
+              onClick={() => {
+                if (!window.confirm(t('avatar.vrm.deleteConfirm', { name: avatar.name }))) return;
+                deleteMutation.mutate(avatar.id);
+              }}
+            >
+              删除
+            </button>
+          </div>
         ),
       }))}
     />
