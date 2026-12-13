@@ -49,6 +49,8 @@ export class VrmSeatSequence {
   private seatYaw: number | null = null;
   private lastCommand: string | null = null;
   private lastWalk: SeatSequenceDebug['walk'] = null;
+  /** 与姿态/走位一致的动画时间；低帧率下不能用墙钟误判 align/sit 超时。 */
+  private animationMs = 0;
 
   constructor(
     private readonly vrm: VRM,
@@ -88,8 +90,9 @@ export class VrmSeatSequence {
     this.stop('stand-up');
   }
 
-  update(): void {
+  update(dtMs = 0): void {
     if (!this.logic.active) return;
+    this.animationMs += Number.isFinite(dtMs) ? Math.max(0, dtMs) : 0;
     this.run(this.logic.update(this.now(), this.observe()));
     if (!this.logic.active) this.finish();
   }
@@ -107,7 +110,7 @@ export class VrmSeatSequence {
   }
 
   private now(): number {
-    return performance.now();
+    return this.animationMs;
   }
 
   private stop(reason: string): void {

@@ -267,7 +267,7 @@ export class VrmController implements VrmControllerLike {
     const limbBlocked = this.sleeping || this.faceAway || this.pose.raised || this.pose.reacting || this.pose.seated || this.pose.previewing || this.pose.accent !== null || this.pose.behavior.id !== null || this.pose.scriptMotion !== null || this.mixer.hasGesture || this.interaction.currentPhase !== 'idle' || this.pose.stageMove.moving || propHold !== null;
     this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural, speaking);
     this.props.syncRoot(this.pose.propAnchor, this.pose.propScale);
-    this.seats.updateSequence();
+    this.seats.updateSequence(dt * 1000);
     this.pose.applyStageLimbFidget(performance.now(), limbBlocked);
     // 手臂由 idle clip 驱动时也要补正残留腕 roll（见 vrm-hand-settle.ts）
     this.handSettle.update({ pose: this.pose, gesture: this.mixer.hasGesture, hasProp: propHold !== null, relaxable, relaxWeight });
