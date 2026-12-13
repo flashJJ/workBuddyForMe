@@ -8,6 +8,7 @@ type Handler = (request: unknown) => void;
 
 export function fakeBridge() {
   let handler: Handler | null = null;
+  let cancelHandler: (() => void) | null = null;
   const report = vi.fn();
   const bridge = {
     onDirective: (cb: Handler) => {
@@ -16,9 +17,17 @@ export function fakeBridge() {
         handler = null;
       };
     },
+    onDirectiveCancel: (cb: () => void) => {
+      cancelHandler = cb;
+      return () => { cancelHandler = null; };
+    },
     reportDirectiveReceipt: report,
   } as unknown as WbfmPetBridge;
-  return { bridge, report, emit: (request: unknown) => handler?.(request) };
+  return {
+    bridge, report,
+    emit: (request: unknown) => handler?.(request),
+    emitCancel: () => cancelHandler?.(),
+  };
 }
 
 /** 连续 await 微任务：hook 内部 finish() 有多层 async 跳转 */
@@ -45,6 +54,9 @@ export function setup(
       syncStageProps: vi.fn(),
       moveStageTo: vi.fn(),
       setStageFacing: vi.fn(),
+      sitAtProp: vi.fn(() => ({ ok: true, reasons: [] })),
+      standUp: vi.fn(),
+      seatDebug: { weight: 0, sequence: { phase: 'approach', failure: null } },
       stageMove: { x: 0, z: 0 },
     },
   };
