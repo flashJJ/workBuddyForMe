@@ -25,15 +25,12 @@ export class ChairLegSolver {
     placement: ChairPlacement,
     metrics: SeatBoneMetrics | null,
     weight: number,
-    dropWorld: number,
-    rootScaleY: number,
     forwardZ: 1 | -1,
   ): void {
     for (const leg of LEGS) {
       const local: SeatVec3 = placement.feet[leg.key];
-      // IK 在 bodyIdle 改 root Y 之前求解；先补本帧下沉，使最终世界目标保持在地板。
-      this.target.set(local.x, local.y + dropWorld / rootScaleY, local.z)
-        .applyMatrix4(this.vrm.scene.matrixWorld);
+      // placement 已含 root 下沉补偿：目标在当前 scene 矩阵下即可落到站立踝高。
+      this.target.set(local.x, local.y, local.z).applyMatrix4(this.vrm.scene.matrixWorld);
       const knee = metrics?.knees[leg.key];
       if (knee) {
         this.pole.set(knee.x, knee.y, knee.z).applyMatrix4(this.vrm.scene.matrixWorld);

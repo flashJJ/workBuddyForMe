@@ -43,7 +43,8 @@ export interface ChairPlacement {
 
 const DEFAULT_HIP_TO_SEAT = 0.1;
 const DEFAULT_FOOT_SPREAD = 0.22;
-const DEFAULT_FOOT_FORWARD = 0.08;
+/** 脚前伸量按腿长比例：太小会让大腿垂直下垂、膝盖低于座面。 */
+const FOOT_FORWARD_RATIO = 0.48;
 const MAX_HIP_DROP_RATIO = 0.42;
 const MIN_SEAT_Y = 0.12;
 const MAX_SEAT_Y = 0.85;
@@ -91,10 +92,10 @@ export function computeChairPlacement(
   if (requestedDrop > maxDrop) reasons.push('drop-clamped');
   const hipY = hips.y - rootDropM;
   const spread = finite(target.footSpread, DEFAULT_FOOT_SPREAD);
-  const forward = finite(target.footForward, DEFAULT_FOOT_FORWARD);
+  const forward = finite(target.footForward, rig.legLengthM * FOOT_FORWARD_RATIO);
   const forwardZ = rig.forwardZ ?? 1;
   const leftSign = ankles.left.x >= hips.x ? 1 : -1;
-  const footY = finite(target.floorY, 0) + rig.ankleLocalY;
+  const footY = rig.ankleLocalY + rootDropM;
   const makeFoot = (side: -1 | 1): SeatVec3 => {
     const desired = {
       x: hips.x + side * leftSign * spread / 2,

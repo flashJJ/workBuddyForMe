@@ -288,7 +288,7 @@ export class VrmPoseLayer {
     this.vrm.scene.rotation.z = this.baseSceneRotationZ + root.roll;
     const legClaimed = this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'leftLeg') || maskIncludes(claim.mask, 'rightLeg'));
     this.stageFidgets.applyStance(this.normBones, legClaimed);
-    this.handClearance.update(dt, this.sleeping);
+    this.handClearance.update(dt, this.sleeping || this.seating.active);
     reapplyPalms(this.normBones); // 掌心的最后写者：呼吸/防穿模调整上臂之后重新滚腕
     this.previewPose.apply(performance.now());
     this.pendingFrame = null;

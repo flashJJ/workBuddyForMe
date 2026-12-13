@@ -13,12 +13,13 @@ const target: SeatTarget = {
 };
 
 describe('chair seat target', () => {
-  it('drops hips near seat height and keeps both feet on floor', () => {
+  it('drops hips near seat height and keeps both feet on the standing ankle height', () => {
     const result = computeChairPlacement(target, rig, hips, ankles);
     expect(result.rootDropM).toBeCloseTo(0.35, 5);
     expect(result.hipY).toBeCloseTo(0.55, 5);
-    expect(result.feet.left.y).toBe(0.08);
-    expect(result.feet.right.y).toBe(0.08);
+    // 脚踝目标 = 站立踝高 + 下沉补偿（IK 在 root 下沉后求解）
+    expect(result.feet.left.y).toBeCloseTo(0.43, 5);
+    expect(result.feet.right.y).toBeCloseTo(0.43, 5);
     expect(result.feet.left.x).toBeLessThan(0);
     expect(result.feet.right.x).toBeGreaterThan(0);
     expect(result.reasons).not.toContain('seat-too-high-for-avatar');
@@ -51,14 +52,14 @@ describe('chair seat target', () => {
     expect(result.feet.right.x).toBeLessThan(hips.x);
     expect(result.feet.left.z).toBeLessThan(hips.z);
     expect(result.feet.right.z).toBeLessThan(hips.z);
-    expect(result.feet.left.y).toBeCloseTo(0.08, 5);
+    expect(result.feet.left.y).toBeCloseTo(0.43, 5);
   });
 
-  it('clamps horizontal foot reach without lifting feet off the floor', () => {
+  it('clamps horizontal foot reach without lowering the ankle target', () => {
     const result = computeChairPlacement({ ...target, footForward: 2 }, rig, hips, ankles);
     expect(result.reasons).toContain('foot-reach-clamped');
-    expect(result.feet.left.y).toBe(0.08);
-    expect(result.feet.right.y).toBe(0.08);
+    expect(result.feet.left.y).toBeCloseTo(0.43, 5);
+    expect(result.feet.right.y).toBeCloseTo(0.43, 5);
     expect(Math.hypot(result.feet.left.x, result.feet.left.z)).toBeLessThan(0.82);
   });
 });

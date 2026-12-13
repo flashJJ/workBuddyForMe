@@ -6,6 +6,7 @@ import { applyTwoBoneIk } from '../../../animation/adapters/vrm-ik';
 import { VrmSeatProp } from '../vrm-seat-prop';
 import { SeatMetricsReader, type SeatBoneMetrics } from './vrm-seat-metrics';
 import { ChairLegSolver } from './vrm-seat-legs';
+import { ChairArmSolver } from './vrm-seat-arms';
 import {
   computeSeatPlacement,
   computeChairPlacement,
@@ -56,6 +57,7 @@ export class VrmSeating {
   private lastMetrics: SeatBoneMetrics | null = null;
   private readonly metrics: SeatMetricsReader;
   private readonly chairLegs: ChairLegSolver;
+  private readonly chairArms: ChairArmSolver;
   private weight = 0;
   private dropM = 0;
   private elapsed = 0;
@@ -80,6 +82,7 @@ export class VrmSeating {
   ) {
     this.metrics = new SeatMetricsReader(vrm);
     this.chairLegs = new ChairLegSolver(vrm, bones);
+    this.chairArms = new ChairArmSolver(vrm, bones);
     this.chairRig = this.metrics.captureRig();
     this.rig = this.chairRig;
     this.prop = new VrmSeatProp(vrm);
@@ -166,8 +169,8 @@ export class VrmSeating {
     const poseId = chair ? 'pose.sit-desk' : POSE_BY_MODE[anchor!.mode];
     // additive=false：每帧从绑定姿态重算，避免腿部在没有 clip 驱动时逐帧累加
     this.anim.applyPose(poseId, this.weight, this.elapsed, false);
-    // 坐姿只写了手臂偏移，这里补上自然垂臂，避免停在 T-pose 高度
-    this.anim.applyPose('pose.arms-hang', this.weight, this.elapsed);
+    // 坐姿只写了手臂偏移，这里补上自然垂臂，避免停在 T-pose 高度；真实椅子由手臂 IK 接管
+    if (!chair) this.anim.applyPose('pose.arms-hang', this.weight, this.elapsed);
     this.legsDirty = true;
     if (!this.rig || !this.chairRig) {
       this.dropM = 0;
@@ -200,8 +203,9 @@ export class VrmSeating {
       this.prop.update(this.rig, anchor!.mode, this.weight, this.hipsLocal, this.back);
     }
     if (chairPlacement) {
+      this.chairArms.apply(chairMetrics, this.weight);
       this.chairLegs.apply(
-        chairPlacement, chairMetrics, this.weight, this.dropM, rootScaleY, this.chairRig.forwardZ ?? 1,
+        chairPlacement, chairMetrics, this.weight, this.chairRig.forwardZ ?? 1,
       );
       return;
     }
