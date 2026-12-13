@@ -31,7 +31,14 @@ export const PET_PERFORM_REQUEST_TIMEOUT_MS =
  */
 export function directiveTimeoutMs(command: PetPerformanceCommand): number {
   if (command.kind === 'sequence') {
-    return sequenceDirectiveDurationMs(command) + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
+    // 显式 totalMs 可用于预算收敛，但不能把长动作的真实等待截短：
+    // 入座等异步步骤按 atMs + 估算时长兜底，避免主进程先于渲染层回超时。
+    const estimatedEnd = Math.max(
+      0,
+      ...command.items.map((item) => item.atMs + estimatePerformanceActionMs(item.directive)),
+    );
+    const timelineMs = Math.max(sequenceDirectiveDurationMs(command), estimatedEnd);
+    return timelineMs + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
   }
   if (command.kind === 'scene') return PET_DIRECTIVE_TIMEOUT_MS;
   return estimatePerformanceActionMs(command) + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
