@@ -106,7 +106,7 @@ export class VrmPoseLayer {
     const capture = () => { this.squash.captureBase(fromFit); this.baseSceneY = this.vrm.scene.position.y; this.stageMove.captureBasePosition(this.vrm.scene.position.x); };
     capturePoseBaseWithTrace(this.trace, fromFit, capture);
   }
-  playSquash(): void { this.squash.play(); } setPerformanceScale(to: number, durationMs?: number): void { this.squash.setScale(to, durationMs); } get performanceScale(): number { return this.squash.scale; } get propScale(): number { return this.squash.sceneScale; } setFacing(yaw: number): void { this.sceneFacing.setFacing(yaw); }
+  playSquash(): void { this.squash.play(); } setPerformanceScale(to: number, durationMs?: number): void { this.squash.setScale(to, durationMs); } get performanceScale(): number { return this.squash.scale; } get propScale(): number { return this.squash.sceneScale; } setFacing(yaw: number): void { this.sceneFacing.setFacing(yaw); } get facingTarget(): number { return this.sceneFacing.target; } get facingSettled(): boolean { return this.sceneFacing.settled; }
   /** v6.18：场景道具锚点 = 演员脚下位置 + 舞台朝向（不含呼吸/自由转身） */
   get propAnchor(): { x: number; y: number; z: number; yaw: number } {
     return { x: this.vrm.scene.position.x, y: this.baseSceneY, z: this.vrm.scene.position.z, yaw: this.sceneFacing.current };

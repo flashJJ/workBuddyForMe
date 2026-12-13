@@ -18,3 +18,12 @@ export {
   type ChairSeatRig,
   type SeatTarget,
 } from './target';
+export { planSeatApproach, type SeatApproachInput, type SeatApproachPlan } from './approach';
+export {
+  SeatSequence,
+  type SeatSequenceCommand,
+  type SeatSequenceCommandType,
+  type SeatSequenceObservation,
+  type SeatSequenceOptions,
+  type SeatSequencePhase,
+} from './sequence';

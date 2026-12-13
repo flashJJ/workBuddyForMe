@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
-import { applyPropAnimation, ensurePourStream, type PropAnimationId } from './prop-animation';
+import { applyPropAnimation, ensurePourStream } from './prop-animation';
 import { PROPS, type PropRegistry, type PropSpec } from './prop-manifest';
 import {
   GltfPropLoader,
@@ -8,7 +8,6 @@ import {
   applyStagePlacement,
   createPropRoot,
   disposeObject,
-  findStageProp,
   placementPropId,
   type PropAssetLoader,
   type PropHold,
@@ -17,19 +16,9 @@ import {
 } from './prop-asset';
 import { mountHandProp } from './vrm-prop-mount';
 import { StageSceneSlots } from './scene/stage-scenes';
+import { PropSeatAnchor, type AttachedProp } from './prop-seat-anchor';
 
 export type { PropAssetLoader, PropHold, StagePropPlacement } from './prop-asset';
-
-interface AttachedProp {
-  id: string;
-  object: THREE.Object3D;
-  parent: THREE.Object3D;
-  hold: PropHold | null;
-  animation?: PropAnimationId;
-  animationActive: boolean;
-  elapsedMs: number;
-  baseQuaternion: THREE.Quaternion;
-}
 
 export class VrmPropLayer {
   private readonly attached = new Map<string, AttachedProp>();
@@ -37,6 +26,8 @@ export class VrmPropLayer {
   private readonly stageRequested = new Set<string>();
   private readonly stagePlaced = new Map<string, StagePropPlacement>();
   private readonly stageScenes = new StageSceneSlots((placements) => this.syncStage(placements));
+  /** 座椅实例索引 / 入座时的世界锚定 */
+  private readonly seatAnchor: PropSeatAnchor;
   /** GLB 对象池：只加载一次，卸下后仍保留供复用 */
   private readonly loaded = new Map<string, THREE.Object3D>();
   private readonly loading = new Map<string, Promise<THREE.Object3D>>();
@@ -60,6 +51,7 @@ export class VrmPropLayer {
     this.loader = loader ?? new GltfPropLoader();
     this.getProps = getProps ?? (() => PROPS);
     this.root = createPropRoot(this.stage);
+    this.seatAnchor = new PropSeatAnchor(this.stage, this.attached, this.stagePlaced, this.getProps);
   }
 
   /** v6.18：根 = 演员锚点 × 舞台朝向 × 角色世界缩放；落点与尺寸一起乘 */
@@ -203,10 +195,10 @@ export class VrmPropLayer {
   }
 
   /** 座椅实例解析：优先精确实例键，其次资产 id（单椅场景）。 */
-  seatProp(idOrInstance: string) { return findStageProp(this.attached, this.stagePlaced, idOrInstance); }
-  seatSpec(id: string): PropSpec | undefined { const p = this.stagePlaced.get(id); return this.getProps()[placementPropId(p ?? { id })]; }
-
-
+  seatProp(idOrInstance: string) { return this.seatAnchor.find(idOrInstance); }
+  seatSpec(id: string): PropSpec | undefined { return this.seatAnchor.spec(id); }
+  /** 入座前把座椅钉在世界坐标；保留当前世界变换，不随演员走位/转身滑动。 */
+  pinSeat(idOrInstance: string): boolean { return this.seatAnchor.pin(idOrInstance); }
 
   /** 与角色共用同一 dt；在 vrm.update 之后、render 之前调用 */
   update(dtMs: number): void {
@@ -223,6 +215,7 @@ export class VrmPropLayer {
     this.requested.clear();
     this.stageRequested.clear();
     this.stagePlaced.clear();
+    this.seatAnchor.clear();
     this.stageScenes.clear();    for (const prop of this.attached.values()) prop.parent.remove(prop.object);
     this.attached.clear();
     this.stage.remove(this.root);
@@ -268,6 +261,7 @@ export class VrmPropLayer {
   private release(id: string): boolean {
     const prop = this.attached.get(id);
     if (!prop) return false;
+    this.seatAnchor.release(id);
     prop.parent.remove(prop.object);
     this.attached.delete(id);
     return true;
