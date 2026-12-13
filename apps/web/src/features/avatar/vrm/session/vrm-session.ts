@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
-import type { CameraRigView, MotionMood, StageLightingRig } from '@wbfm/shared/schemas';
+import { PET_WALKABLE, type CameraRigView, type MotionMood, type StageLightingRig } from '@wbfm/shared/schemas';
 import { resolveBuiltinVrmAsset } from '@wbfm/shared/constants';
 import { getManagedToken } from '@/lib/api/client';
 import type { ExpressionTag } from '../../expression/expression-parser';
@@ -178,6 +178,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       controller.setExpression(runtime.expression, runtime.expressionIntensity);
     }
     controller.setStageFacing(runtime.stageFacing);
+    controller.setStageMoveBounds?.(deps.isPet?.() ? PET_WALKABLE : null);
     if (runtime.chibi) controller.setChibi(true);
   };
 
@@ -282,7 +283,6 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       reportLoadError(err);
     }
   };
-
   const dispose = () => {
     if (disposed) return;
     disposed = true;

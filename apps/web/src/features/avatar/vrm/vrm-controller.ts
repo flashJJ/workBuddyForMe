@@ -175,6 +175,7 @@ export class VrmController implements VrmControllerLike {
   /** 舞台相对位置朝向：左右角色向内微转（弧度，0 = 正向） */
   setStageFacing(yaw: number): void { if (this.disposed) return; this.seats.cancelSequence('stage-facing'); this.pose.setFacing(yaw); }
   moveStageTo(target: { x: number; z: number }, options?: { durationMs?: number }): void { if (this.disposed) return; this.seats.cancelSequence('external-move'); this.pose.stageMove.moveTo(target, options?.durationMs); }
+  /** 桌宠窄窗边界；舞台不设置，保留完整米制走位范围 */ setStageMoveBounds(bounds: { minX: number; maxX: number; minZ: number; maxZ: number } | null): void { if (!this.disposed) this.pose.stageMove.setBounds(bounds); }
   stopStageMove(): void { if (!this.disposed) { this.seats.cancelSequence('stop-move'); this.pose.stageMove.stop(); } } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; }
   setRaised(raised: boolean): void { if (this.disposed) return; if (raised) this.seats.cancelSequence('user-drag'); this.pose.setRaised(raised); }
   /** M0c：播放/停止 L3 分层行为（behavior.*），enter/loop/exit 由动效库单时钟推进 */

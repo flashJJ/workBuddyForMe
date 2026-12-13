@@ -23,6 +23,14 @@ export const STAGE_WALKABLE = {
   maxZ: 1.2,
 } as const;
 
+/** 桌宠竖窗的更窄可视范围；座椅走近等内部走位也必须遵守。 */
+export const PET_WALKABLE = {
+  minX: -0.5,
+  maxX: 0.5,
+  minZ: -0.25,
+  maxZ: 0.25,
+} as const;
+
 /** 槽位 → 米制站位（与 2D 默认槽位一一对应） */
 export const STAGE_SLOT_POINTS: Readonly<Record<StageSlotKey, StagePoint>> = {
   left: { x: -1.2, z: 0 },
