@@ -24,10 +24,14 @@ export function usePerformanceSession(
   restart: () => void;
   /** v6.16 M1：进入新幕（诊断槽位；换景/清理由调用方另行执行） */
   enterAct: (act: string | null) => void;
+  /** 读取当前代际；不要放入渲染依赖，以免 end→新对象→effect 重启循环。 */
+  currentGeneration: () => number;
+  resetIfGeneration: (generation: number) => boolean;
 } {
   React.useEffect(() => {
     performanceSession.begin(sceneId ?? null);
-    return () => performanceSession.reset();
+    const generation = performanceSession.generation;
+    return () => { performanceSession.resetIfGeneration(generation); };
   }, [sceneId]);
 
   React.useEffect(() => (writers ? performanceSession.bind(writers) : undefined), [writers]);
@@ -52,9 +56,13 @@ export function usePerformanceSession(
   );
   const restart = React.useCallback(() => performanceSession.end('replay'), []);
   const enterAct = React.useCallback((act: string | null) => performanceSession.enterAct(act), []);
+  const resetIfGeneration = React.useCallback(
+    (generation: number) => performanceSession.resetIfGeneration(generation), [],
+  );
+  const currentGeneration = React.useCallback(() => performanceSession.generation, []);
 
   return React.useMemo(
-    () => ({ submitCue, submit, end, restart, enterAct }),
-    [submitCue, submit, end, restart, enterAct],
+    () => ({ submitCue, submit, end, restart, enterAct, currentGeneration, resetIfGeneration }),
+    [submitCue, submit, end, restart, enterAct, currentGeneration, resetIfGeneration],
   );
 }

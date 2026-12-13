@@ -139,6 +139,19 @@ describe('舞台发言者与焦点分离（B-125）', () => {
     expect(result.current.levelReader('left')()).toBe(0);
   });
 
+  it('镜头焦点切到另一席不改变当前 speaker/speech', () => {
+    const { result } = setup();
+    act(() => result.current.applyDirection({
+      t: 'speech', slot: 'left', text: 'still speaking', seq: 1, ttlMs: 60_000,
+    }));
+    act(() => result.current.applyDirection({ t: 'focus', slot: 'right' }));
+    expect(result.current.focus).toBe('right');
+    expect(result.current.speakingSlot).toBe('left');
+    expect(result.current.speech.left).toBe('still speaking');
+    expect(result.current.levelReader('left')()).toBeGreaterThan(0);
+    expect(result.current.levelReader('right')()).toBe(0);
+  });
+
   it('新台词取代旧席；旧台词的凭证/TTL 不会误清新句', () => {
     const { result } = setup();
     let firstId = 0;
