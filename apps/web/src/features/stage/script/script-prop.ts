@@ -16,6 +16,8 @@ export interface StagePropCue {
   prop: string;
   /** 成对道具的承托件（桌/凳/垫）；先出承托件再挂手持件 */
   base?: string;
+  /** 内部路由：进入座椅通道（不覆盖该席最近一次手持道具 cue） */
+  seat?: boolean;
 }
 
 export interface StagePropOp {
@@ -52,7 +54,7 @@ export function resolvePropCue(cue: PropCue, cast: ScriptCast): StagePropOp[] {
       return [{ slot, cue: { action: 'use', prop: cue.prop, base } }];
     case 'sit':
     case 'stand':
-      return [{ slot, cue: { action: cue.action, prop: cue.prop } }];
+      return [{ slot, cue: { action: cue.action, prop: cue.prop, seat: true } }];
     case 'show':
     case 'place':
       return [{ slot, cue: { action: 'show', prop: cue.prop } }];

@@ -242,6 +242,8 @@ export function useStageScript(args: {
     motionKeys,
     propCues: props.cues,
     propKeys: props.keys,
+    seatCues: props.seatCues,
+    seatKeys: props.seatKeys,
     sceneCues: sceneCues.cues,
     scales: scaleCues.scales,
     stageProps: props.stage,

@@ -20,6 +20,9 @@ export interface StageScriptPlayer {
   /** v6.1 L1：每个槽最近一次道具指令（仅 VRM 执行） */
   propCues: Partial<Record<StageSlot, StagePropCue>>;
   propKeys: Partial<Record<StageSlot, number>>;
+  /** S3：座椅独立通道（sit/stand/hide） */
+  seatCues: Partial<Record<StageSlot, StagePropCue>>;
+  seatKeys: Partial<Record<StageSlot, number>>;
   /** v6.10：每个槽最近一次场景组指令（scene cue；null = 收起） */
   sceneCues: Partial<Record<StageSlot, StageSceneCue>>;
   /** v6.11：每个槽最近一次缩放指令（scale cue；缺省 = 常规尺寸） */

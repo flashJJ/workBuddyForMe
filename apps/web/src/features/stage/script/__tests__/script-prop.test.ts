@@ -39,12 +39,12 @@ describe('v6.1 L1：道具 cue → 槽位指令', () => {
     expect(ops).toEqual([{ slot: 'center', cue: { action: 'attach', prop: 'microphone' } }]);
   });
 
-  it('sit/stand 派给演员且不改变座椅显隐', () => {
+  it('sit/stand 走独立座椅通道且不改变共享道具计划', () => {
     expect(resolvePropCue(cue({ prop: 'chair', action: 'sit' }), cast)).toEqual([
-      { slot: 'center', cue: { action: 'sit', prop: 'chair' } },
+      { slot: 'center', cue: { action: 'sit', prop: 'chair', seat: true } },
     ]);
     expect(resolvePropCue(cue({ prop: 'chair', action: 'stand' }), cast)).toEqual([
-      { slot: 'center', cue: { action: 'stand', prop: 'chair' } },
+      { slot: 'center', cue: { action: 'stand', prop: 'chair', seat: true } },
     ]);
   });
 
