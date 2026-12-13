@@ -72,6 +72,8 @@ export interface WbfmPetBridge {
   perform(request: PetPerformanceRequest): Promise<PetPerformanceReceipt>;
   /** v6.3 M1：桌宠窗订阅主进程转发的表演指令 */
   onDirective(cb: (request: PetPerformanceRequest) => void): () => void;
+  /** 主窗：请求中断当前表演；返回是否有进行中的指令 */
+  cancelDirective(): Promise<boolean>;
   /** v6.3 M3b：桌宠窗订阅主进程的「停止当前表演」通知 */
   onDirectiveCancel(cb: () => void): () => void;
   /** v6.3 M1：桌宠窗上报指令执行回执（主进程按 requestId 配对） */

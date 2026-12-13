@@ -1,13 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   PetChatWindowState,
-  PetCloseReason,
-  PetOpenChange,
   AppWindowRole,
-  WbfmPetBridge,
   WbfmPetChatWindowBridge,
   WbfmVoiceBridge,
 } from '@wbfm/shared/pet';
+import { petBridge as pet } from './pet-bridge';
 import type { WbfmStageBridge } from '@wbfm/shared/stage';
 import type { WbfmUpdaterBridge } from '@wbfm/shared/updater';
 import type { WbfmNotifyBridge } from '@wbfm/shared/notify';
@@ -20,21 +18,8 @@ import type {
 } from '@wbfm/shared/background';
 import type { WbfmSearchBridge } from '@wbfm/shared/search';
 
-/**
- * sandbox:true 的 preload 只能 require('electron')（外加 events/timers/url 等最小内置），
- * 任何第三方依赖都会在加载阶段抛 `module not found`，preload 整体失效 →
- * window.wbfm 不存在 → 渲染层拿不到托管 token → 所有 API 401（B-59）。
- * 因此这里不能从 @wbfm/shared/pet 取运行时符号（其依赖树含 zod），
- * 常量与校验内联，事实源仍是 packages/shared/src/schemas/pet/commands.ts。
- */
-const PET_CHAT_REQUEST_CHANNEL = 'pet:chat-request';
-/** v6.3 M1：表演指令三通道（与 packages/shared/src/pet/directive.ts 字面一致） */
-const PET_DIRECTIVE_CHANNEL = 'pet:directive';
-const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
-const PET_DIRECTIVE_RECEIPT_CHANNEL = 'pet:directive-receipt';
-const PET_DIRECTIVE_CANCEL_CHANNEL = 'pet:directive-cancel';
-const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
-const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
+// sandbox preload 的运行时限制与宠物通道常量见 ./pet-bridge；
+// 这里的类型导入会被编译擦除，不能引入 shared 的运行时代码。
 /** v6.4 M1：私聊独立窗四通道（与 packages/shared/src/pet/window/chat-window-ipc.ts 字面一致） */
 const PET_CHAT_OPEN_CHANNEL = 'pet-chat:open';
 const PET_CHAT_CLOSE_CHANNEL = 'pet-chat:close';
@@ -50,29 +35,6 @@ const VOICE_CLAIM_CHANNEL = 'voice:claim';
 const VOICE_RELEASE_CHANNEL = 'voice:release';
 const VOICE_OWNER_CHANNEL = 'voice:owner';
 const VOICE_STATE_CHANNEL = 'voice:state';
-
-function isPetChatPromptKey(value: unknown): value is (typeof PET_CHAT_PROMPT_KEYS)[number] {
-  return typeof value === 'string' && (PET_CHAT_PROMPT_KEYS as readonly string[]).includes(value);
-}
-
-/** 兼容旧主进程的 boolean 广播；新格式带上关闭原因供前端区分用户隐藏与崩溃 */
-function toPetOpenChange(payload: unknown): PetOpenChange | null {
-  if (typeof payload === 'boolean') {
-    return { open: payload, reason: payload ? null : 'unknown' };
-  }
-  if (payload && typeof payload === 'object' && 'open' in payload) {
-    const value = payload as { open?: unknown; reason?: unknown };
-    return {
-      open: Boolean(value.open),
-      reason:
-        typeof value.reason === 'string' &&
-        (PET_CLOSE_REASONS as readonly string[]).includes(value.reason)
-          ? (value.reason as PetCloseReason)
-          : null,
-    };
-  }
-  return null;
-}
 
 /**
  * 最小 preload：
@@ -131,54 +93,6 @@ function subscribe(channel: string, cb: (payload: unknown) => void): () => void 
   ipcRenderer.on(channel, handler);
   return () => ipcRenderer.removeListener(channel, handler);
 }
-
-/**
- * 桌宠桥（M4 伴身）：主窗用 open/close/isOpen/relayPerformance/onOpenChange；
- * /pet 窗用 reportHover/focusMain/onPerformance。白名单最小权限，无任何壳能力。
- */
-const pet: WbfmPetBridge = {
-  open: (modelId) => ipcRenderer.invoke('pet:open', modelId),
-  close: () => ipcRenderer.invoke('pet:close'),
-  isOpen: () => ipcRenderer.invoke('pet:is-open') as Promise<boolean>,
-  reportHover: (hovering) => ipcRenderer.send('pet:hover', hovering),
-  reportHitProxy: (proxy) => ipcRenderer.send('pet:hit-proxy', proxy),
-  focusMain: (path) => ipcRenderer.send('pet:focus-main', path),
-  dragBegin: () => ipcRenderer.send('pet:drag-begin'),
-  dragTo: () => ipcRenderer.send('pet:drag-to'),
-  dragEnd: () => ipcRenderer.send('pet:drag-end'),
-  showMenu: () => ipcRenderer.send('pet:show-menu'),
-  reportCompanionSettings: (settings) => ipcRenderer.send('pet:companion-settings', settings),
-  onPresence: (cb) =>
-    subscribe('pet:presence', (payload) => cb(payload as Parameters<typeof cb>[0])),
-  reportPresenceConfig: (settings) => ipcRenderer.send('pet:presence-config', settings),
-  reportPrivacy: (mode) => ipcRenderer.send('pet:privacy', mode),
-  reportFirstInteraction: (kind) =>
-    ipcRenderer.send('pet:first-interaction', { at: Date.now(), kind }),
-  onFirstInteraction: (cb) =>
-    subscribe('pet:first-interaction', (payload) => cb(payload as Parameters<typeof cb>[0])),
-  reportComfort: (settings) => ipcRenderer.send('pet:comfort', settings),
-  relayPerformance: (event) => ipcRenderer.send('pet:relay', event),
-  onModelChange: (cb) => subscribe('pet:model-changed', (payload) => cb(String(payload))),
-  confirmModel: (modelId) => ipcRenderer.send('pet:model-applied', modelId),
-  onQuickAction: (cb) =>
-    subscribe('pet:quick-action', (payload) => cb(payload as Parameters<typeof cb>[0])),
-  onPerformance: (cb) =>
-    subscribe('pet:performance', (payload) => cb(payload as Parameters<typeof cb>[0])),
-  onOpenChange: (cb) =>
-    subscribe('pet:open-changed', (payload) => {
-      const change = toPetOpenChange(payload);
-      if (change) cb(change);
-    }),
-  onChatRequest: (cb) =>
-    subscribe(PET_CHAT_REQUEST_CHANNEL, (payload) => {
-      if (isPetChatPromptKey(payload)) cb(payload);
-    }),
-  perform: (request) => ipcRenderer.invoke(PET_DIRECTIVE_CHANNEL, request),
-  onDirective: (cb) =>
-    subscribe(PET_DIRECTIVE_REQUEST_CHANNEL, (payload) => cb(payload as Parameters<typeof cb>[0])),
-  onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, () => cb()),
-  reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
-};
 
 /**
  * v6.4 M1 私聊独立窗桥：打开/关闭/最小化/回工作台。
