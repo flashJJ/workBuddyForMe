@@ -28,6 +28,11 @@ interface PalmRoll {
   weight: number;
 }
 const PALM_ROLLS = new WeakMap<Map<string, NormalizedBoneRef>, Map<Side, PalmRoll>>();
+export interface ArmFrameAudit { frameId: number; yaw: number; upper: ArmVec; lower: ArmVec }
+const ARM_FRAMES = new WeakMap<Map<string, NormalizedBoneRef>, ArmFrameAudit>();
+const ARM_FRAME_IDS = new WeakMap<Map<string, NormalizedBoneRef>, number>();
+export function setArmFrameId(bones: Map<string, NormalizedBoneRef>, frameId: number): void { ARM_FRAME_IDS.set(bones, frameId); }
+export function armFrameAudit(bones: Map<string, NormalizedBoneRef>): ArmFrameAudit | undefined { return ARM_FRAMES.get(bones); }
 
 function palmRollsOf(bones: Map<string, NormalizedBoneRef>): Map<Side, PalmRoll> {
   let rolls = PALM_ROLLS.get(bones);
@@ -70,6 +75,7 @@ export function solveArmTargets(
   const handNode = bones.get(`${side}Hand`);
   if (!upperNode || !lowerNode || !handNode) return;
 
+  ARM_FRAMES.set(bones, { frameId: ARM_FRAME_IDS.get(bones) ?? 0, yaw: frameYaw, upper, lower });
   aimBone(upperNode.node, lowerNode.node, toWorld(upper, frameYaw, UPPER_WORLD), weight);
   aimBone(lowerNode.node, handNode.node, toWorld(lower, frameYaw, LOWER_WORLD), lowerWeight);
   if (!palm || lowerWeight <= 0) {

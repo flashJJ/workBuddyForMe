@@ -1,6 +1,7 @@
 import type { VrmPoseTrace, PoseTraceFrameMeta } from './vrm-pose-trace';
 import type { PropHold } from './props/vrm-prop-layer';
 import type { PerspectiveCamera } from 'three';
+import type { OrientationFrame } from '@wbfm/shared/schemas';
 
 /** T9.2：把 controller 帧状态收敛成 trace meta，避免 update() 膨胀。 */
 /** capture 的包装：保留原闭包执行顺序，仅在启用时记录前后摘要。 */
@@ -17,6 +18,22 @@ export function capturePoseBaseWithTrace(
 export interface PoseTraceState {
   behavior: { id: string | null; weight?: number };
   scriptMotion: string | null;
+  orientationFrame?: OrientationFrame | null;
+  bodyYaw?: number;
+  attentionDecision?: unknown;
+}
+
+/** dev/CDP 只读空间快照；仅含注意力 id/generation 与角度，不含屏幕原文、窗口标题或 provider 身份。 */
+export function spatialDebugSnapshot(pose: PoseTraceState): Record<string, unknown> {
+  const frame = pose.orientationFrame;
+  return {
+    frameId: frame?.frameId ?? null, attentionYaw: frame?.attentionYaw ?? null,
+    movementYaw: frame?.movementYaw ?? null, turnYaw: frame?.turnYaw ?? null,
+    sceneFacingCurrent: frame?.sceneFacingCurrent ?? null, sceneFacingLock: frame?.sceneFacingLock ?? null,
+    rootYaw: frame?.rootYaw ?? null, delta: frame?.delta ?? null,
+    effectiveBodyYaw: frame?.effectiveBodyYaw ?? null, sceneRotationY: pose.bodyYaw ?? null,
+    decision: pose.attentionDecision ?? null,
+  };
 }
 
 export function sampleControllerTrace(
@@ -34,6 +51,8 @@ export function sampleControllerTrace(
     scriptMotion: pose.scriptMotion,
     prop: frame.propHold?.pose ?? null,
     hand: frame.propHold?.hand ?? null,
+    orientation: pose.orientationFrame ?? null,
+    sceneRotationY: pose.bodyYaw ?? null,
     camera,
   };
   trace.sample(meta);

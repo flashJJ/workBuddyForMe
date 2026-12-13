@@ -3,12 +3,14 @@
 import dynamic from 'next/dynamic';
 import {
   isVrmAvatarId,
+  type AttentionTarget,
   type CameraRigView,
   type MotionMood,
   type StageLightingRig,
 } from '@wbfm/shared/schemas';
 import type { Live2dCanvasProps } from '../live2d/live2d-canvas';
 import type { VrmOutfitId } from '../vrm/session/vrm-outfit';
+import type { ScreenDirection } from '../performance/attention/director';
 
 const Live2dCanvas = dynamic(() => import('../live2d/live2d-canvas').then((m) => m.Live2dCanvas), {
   ssr: false,
@@ -33,6 +35,10 @@ export type AvatarCanvasRouterProps = Live2dCanvasProps & {
   relationshipLevel?: number;
   /** v3.5：久无交互背对 / 被交互转回（仅 VRM；Live2D 忽略） */
   faceAway?: boolean;
+  attentionTarget?: AttentionTarget | null;
+  /** 仅 pet 显式开启；舞台保持 false，即使误传目标也不启用 Director。 */
+  attentionEnabled?: boolean;
+  resolveAttentionScreen?: (target: AttentionTarget, now: number) => ScreenDirection | null;
   /** v3.0 T0.7：VRM 帧循环回调（仅 VRM；Live2D 忽略） */
   onFrame?: (dtMs: number) => void;
   /** v3.5：桌宠大小（仅 VRM 取景生效；Live2D 忽略） */

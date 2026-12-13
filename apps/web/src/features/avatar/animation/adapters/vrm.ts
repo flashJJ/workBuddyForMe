@@ -13,7 +13,7 @@ import type {
   RootOffset,
 } from '../contracts';
 import { BehaviorLibrary, BehaviorRunner, type RunnerSnapshot } from '../behavior';
-import { Composer, type ComposeTrack } from '../composer';
+import { Composer } from '../composer';
 import { MotionLibrary, emptySample, type MotionSample } from '../motion';
 import { MorphExecutor, MorphMixer, type MorphDebugSnapshot } from '../morph';
 import { BehaviorObserver } from '../observability';
@@ -22,8 +22,9 @@ import type { RigFrame, Skeleton } from '../skeleton';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../content';
 import { POSE_EXECUTORS, type PoseExecutor } from './vrm-executors';
 import { POSE_ARM_INTENTS } from '@wbfm/motion/poses';
-import { solveArmPair } from '../arms/solver';
+import { setArmFrameId, solveArmPair } from '../arms/solver';
 import { collectTrackBones, resolveTrack } from './vrm-compose';
+import { collectRunnerFrame, type RunnerFrame } from '../frame/runner-frame';
 import { BoneCrossFade } from './vrm-crossfade';
 import { VrmMotionApplier } from './vrm-motion-apply';
 import { ROOT_MOTIONS } from './vrm-root';
@@ -49,7 +50,9 @@ export class VrmAnimationRuntime {
 
   private readonly composer: Composer;
   private readonly normBones: Map<string, NormalizedBoneRef>;
-  private readonly tracks: ComposeTrack[] = [];
+  private frame: RunnerFrame | null = null;
+  private composedFrame: RunnerFrame | null = null;
+  private composeCount = 0;
   private readonly sample: MotionSample = emptySample();
   private readonly blendedBones = new Map<string, BoneRotation>();
   private readonly blended: PoseDefinition = {
@@ -108,7 +111,7 @@ export class VrmAnimationRuntime {
   captureBase(options: { rebuild?: boolean } = {}): boolean {
     return this.skeleton.capture(undefined, options);
   }
-  setFrameYaw(yaw: number): void { this.frameYaw = yaw; }
+  setFrameYaw(yaw: number, frameId?: number): void { this.frameYaw = yaw; if (frameId !== undefined) setArmFrameId(this.normBones, frameId); }
   captureFrame(): void {
     this.skeleton.captureMixerFrame();
     if (this.composedBones.length > 0) this.skeleton.reset(this.composedBones);
@@ -183,71 +186,66 @@ export class VrmAnimationRuntime {
     } else this.crossFade.reset();
   }
 
-  /** 推进行为时钟并合成；dtMs = 0 冻结。返回写入骨骼数 */
-  update(dtMs: number): number {
+  /** Step 1B：只推进一次 runner，并冻结本帧 root/轨道/claims；尚未写骨骼。 */
+  advanceFrame(dtMs: number): RunnerFrame {
     this.armDegraded = null;
     this.runner.update(dtMs);
     this.observer.sample(this.runner);
     this.markBehavior();
-    if (this.runner.active) {
-      this.crossFade.advance(dtMs, this.runner.weight);
-      return this.compose();
-    }
-    this.crossFade.reset();
-    if (!this.composed) return 0;
-    this.composed = false;
-    this.skeleton.restoreFrame();
-    this.skeleton.reset(this.composedBones);
-    this.composedBones.length = 0;
-    this.root.y = 0;
-    this.root.yaw = 0;
-    this.root.roll = 0;
-    this.morphMixer.clearBehavior();
-    this.lookLevel = 0;
-    return 0;
+    if (this.runner.active) this.crossFade.advance(dtMs, this.runner.weight);
+    else this.crossFade.reset();
+    this.frame = collectRunnerFrame(this.runner, {
+      sampleRoot: (motion, out, elapsed) => ROOT_MOTIONS[motion]?.(out, elapsed),
+      resolve: (track, weight, elapsed, totalElapsed) => resolveTrack(track, weight, elapsed, {
+        poses: this.poses,
+        motions: this.motions,
+        sample: this.sample,
+        blended: this.blended,
+        blendedBones: this.blendedBones,
+      }, totalElapsed),
+      collectBones: (track) => collectTrackBones(track, this.skeleton, this.poses, this.composedBones),
+    });
+    this.composedFrame = null;
+    Object.assign(this.root, this.frame.root);
+    return this.frame;
   }
 
-  /** 按当前阶段轨道合成；无行为时清空轨道并写回帧快照 */
-  compose(): number {
-    this.tracks.length = 0;
-    this.root.y = 0;
-    this.root.yaw = 0;
-    this.root.roll = 0;
+  get frameResult(): RunnerFrame | null { return this.frame; }
+
+  /** 只消费 advanceFrame 的冻结结果；不得再次遍历 root 或读取 runner 阶段。 */
+  composeFrame(): number {
+    const frame = this.frame;
+    if (!frame) return 0;
+    if (frame === this.composedFrame) return this.composeCount;
+    const wasComposed = this.composed;
     this.morphMixer.clearBehavior();
     this.lookLevel = 0;
-    this.composed = this.runner.active;
-    if (this.runner.active) {
-      const weight = this.runner.weight;
-      const elapsed = this.runner.phaseElapsedMs;
-      const totalElapsed = this.runner.snapshot.elapsedMs;
-      for (const track of this.runner.tracks) {
-        if (track.kind === 'root') {
-          ROOT_MOTIONS[track.motion]?.(this.root, elapsed);
-          continue;
-        }
-        if (track.kind === 'morph') {
-          this.morphMixer.collect(track, weight);
-          continue;
-        }
-        if (track.kind === 'look') { this.collectLook(track, weight); continue; }
-        const composed = resolveTrack(track, weight, elapsed, {
-          poses: this.poses,
-          motions: this.motions,
-          sample: this.sample,
-          blended: this.blended,
-          blendedBones: this.blendedBones,
-        }, totalElapsed);
-        if (composed) {
-          this.tracks.push(composed);
-          collectTrackBones(composed, this.skeleton, this.poses, this.composedBones);
-        }
+    this.composed = frame.active;
+    if (!frame.active) {
+      if (wasComposed) {
+        this.skeleton.restoreFrame();
+        this.skeleton.reset(this.composedBones);
+        this.composedBones.length = 0;
       }
-      this.root.y *= weight;
-      this.root.yaw *= weight;
-      this.root.roll *= weight;
+      this.composedFrame = frame;
+      this.composeCount = 0;
+      return 0;
     }
+    for (const track of frame.morph) this.morphMixer.collect(track, frame.snapshot.weight);
+    for (const track of frame.look) this.collectLook(track, frame.snapshot.weight);
     this.crossFade.apply(this.skeleton);
-    return this.composer.compose(this.tracks);
+    this.composeCount = this.composer.compose(frame.tracks);
+    this.composedFrame = frame;
+    return this.composeCount;
+  }
+
+  /** 旧公开入口：合成最近一次 advanceFrame 的冻结结果。 */
+  compose(): number { return this.composeFrame(); }
+
+  /** 兼容独立调用：推进 + 合成；VrmPoseLayer 必须分两阶段插入朝向冻结。 */
+  update(dtMs: number): number {
+    this.advanceFrame(dtMs);
+    return this.composeFrame();
   }
 
   /** T2.4：视线轨道 → 目标；多轨道取权重最大者，不叠加角度 */

@@ -19,6 +19,7 @@ export {
   type FrameMode,
 } from './performance/frame-governor';
 export type { AvatarScreenRect } from './performance/screen-rect';
+export type { ScreenDirection } from './performance/attention/director';
 export type { Live2dController } from './live2d/live2d-controller';
 export { Live2dMicrodynamics } from './live2d/live2d-microdynamics';
 export { loadCubismCore } from './live2d/live2d-core';

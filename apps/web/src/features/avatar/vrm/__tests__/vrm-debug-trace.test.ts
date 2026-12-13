@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AttentionTarget } from '@wbfm/shared/schemas';
 import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '../vrm-debug';
 import { VrmPoseTrace } from '../vrm-pose-trace';
 
@@ -22,6 +23,8 @@ describe('VrmDebugProbe trace export', () => {
       mixer: {},
       props: { debug: null },
       frames: null,
+      setAttentionTarget: vi.fn(() => true),
+      clearAttention: vi.fn(),
     };
     const probe = installVrmDebugProbe(
       { scene: new THREE.Scene() } as never,
@@ -41,5 +44,41 @@ describe('VrmDebugProbe trace export', () => {
     expect(JSON.parse(JSON.stringify(probe?.trace.snapshot()))).toBeTruthy();
     removeVrmDebugProbe(probe);
     expect((window as any).__vrmDebugAll).toHaveLength(0);
+  });
+
+  it('dev yaw 注入校验范围、单调 generation 与 TTL，clear/spatialDebug 走当前 pose', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    const setAttentionTarget = vi.fn((_target: AttentionTarget) => true);
+    const clearAttention = vi.fn();
+    const controller = {
+      poseTrace: new VrmPoseTrace(), mixer: {}, props: { debug: null }, frames: null,
+      pose: {
+        bodyYaw: 3.2, attentionDecision: { attentionId: 'debug-yaw-1', gazeWeight: 1 },
+        orientationFrame: {
+          frameId: 9, attentionYaw: 1.1, movementYaw: 0, turnYaw: 1.1,
+          sceneFacingCurrent: 0, sceneFacingLock: 0, rootYaw: 0,
+          delta: 1.1, effectiveBodyYaw: Math.PI + 1.1,
+        },
+      },
+      setAttentionTarget, clearAttention,
+      spatialDebug: () => ({ frameId: 9, attentionYaw: 1.1, sceneRotationY: 3.2 }),
+    };
+    const probe = installVrmDebugProbe(
+      { scene: new THREE.Scene() } as never, new THREE.PerspectiveCamera(),
+      controller as never, [], document.createElement('div'),
+    )!;
+    expect(probe.setAttentionYaw(Number.NaN)).toBe(false);
+    expect(probe.setAttentionYaw(7)).toBe(false);
+    expect(probe.setAttentionYaw(1.1, { ttlMs: 1000 })).toBe(true);
+    expect(probe.setAttentionYaw(-0.4)).toBe(true);
+    const first = setAttentionTarget.mock.calls[0]![0];
+    const second = setAttentionTarget.mock.calls[1]![0];
+    expect(first).toMatchObject({ kind: 'yaw', source: 'debug', yaw: 1.1, generation: 1 });
+    expect(first.expiresAt! - first.observedAt).toBe(1000);
+    expect(second.generation).toBe(2);
+    expect(probe.spatialDebug()).toMatchObject({ frameId: 9, attentionYaw: 1.1, sceneRotationY: 3.2 });
+    probe.clearAttention();
+    expect(clearAttention).toHaveBeenCalledOnce();
+    removeVrmDebugProbe(probe);
   });
 });
