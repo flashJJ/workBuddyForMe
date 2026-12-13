@@ -128,10 +128,7 @@ export class VrmController implements VrmControllerLike {
   /** fitVrmToCamera 之前调：采样整个动作池的包围盒并集给取景用 */
   primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null { return this.poseTrace.primeForFit(() => this.mixer.primeForFit()); }
 
-  startInteraction(kind: InteractionKind): void {
-    if (this.disposed) return;
-    this.interaction.start(kind);
-  }
+  startInteraction(kind: InteractionKind): void { if (!this.disposed) this.interaction.start(kind); }
 
   endInteraction(_kind?: InteractionKind): void {
     if (this.disposed) return;
@@ -139,10 +136,7 @@ export class VrmController implements VrmControllerLike {
     if (this.interaction.end()) this.face.clearFlash();
   }
 
-  playSquash(): void {
-    if (this.disposed) return;
-    this.pose.playSquash();
-  }
+  playSquash(): void { if (!this.disposed) this.pose.playSquash(); }
 
   flashExpression(tag: ExpressionTag, durationMs: number, intensity: 1 | 2 | 3 = 2): void {
     if (this.disposed) return;
@@ -157,7 +151,7 @@ export class VrmController implements VrmControllerLike {
   /** v3.0 P1：睡眠/唤醒（闭眼、低头、动作减速、待机轮播暂停） */
   setSleeping(sleeping: boolean): void {
     if (this.disposed) return;
-    this.sleeping = sleeping;
+    this.sleeping = sleeping; if (sleeping) this.seats.cancelSequence('sleep');
     // 唤醒后重新排期，避免把睡眠时长一次性补成「立刻做动作」
     if (!sleeping) this.ambient.reset();
     this.pose.setSleeping(sleeping);
@@ -178,21 +172,23 @@ export class VrmController implements VrmControllerLike {
   spatialDebug(): Record<string, unknown> { return spatialDebugSnapshot(this.pose); }
   setScriptBusy(busy: boolean): void { if (!this.disposed) this.pose.setScriptBusy(busy); } setStageStance(on: boolean): void { if (!this.disposed) this.pose.setStageStance(on); }
   /** 舞台相对位置朝向：左右角色向内微转（弧度，0 = 正向） */
-  setStageFacing(yaw: number): void { if (!this.disposed) this.pose.setFacing(yaw); }
-  moveStageTo(target: { x: number; z: number }, options?: { durationMs?: number }): void { if (!this.disposed) this.pose.stageMove.moveTo(target, options?.durationMs); }
-  stopStageMove(): void { if (!this.disposed) this.pose.stageMove.stop(); } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; }
+  setStageFacing(yaw: number): void { if (this.disposed) return; this.seats.cancelSequence('stage-facing'); this.pose.setFacing(yaw); }
+  moveStageTo(target: { x: number; z: number }, options?: { durationMs?: number }): void { if (this.disposed) return; this.seats.cancelSequence('external-move'); this.pose.stageMove.moveTo(target, options?.durationMs); }
+  stopStageMove(): void { if (!this.disposed) { this.seats.cancelSequence('stop-move'); this.pose.stageMove.stop(); } } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; }
   setRaised(raised: boolean): void { if (!this.disposed) this.pose.setRaised(raised); }
   /** M0c：播放/停止 L3 分层行为（behavior.*），enter/loop/exit 由动效库单时钟推进 */
-  playBehavior(id: string): boolean { return !this.disposed && this.pose.playBehavior(id); }
+  playBehavior(id: string): boolean { if (this.disposed) return false; this.seats.cancelSequence('behavior'); return this.pose.playBehavior(id); }
   /** 场景 cue：强制接管，清空排队行为，避免连续点击拥塞 */
-  playBehaviorNow(id: string): boolean { return !this.disposed && this.pose.playBehaviorNow(id); }
+  playBehaviorNow(id: string): boolean { if (this.disposed) return false; this.seats.cancelSequence('behavior'); return this.pose.playBehaviorNow(id); }
   stopBehavior(id?: string, clearQueue = false): boolean { return !this.disposed && this.pose.stopBehavior(id, clearQueue); }
-  /** 旧窗沿/桌沿与真实座椅共用姿态层；null 恢复站立 */ setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) this.pose.setSeat(mode ? { mode } : null); }
-  sitOnProp(id: string): SitResult { return this.seats.sitOnProp(id); }
-  sitOnDebug(y: number, floor: number, z?: number): SitResult { return this.seats.sitOnDebug(y, floor, z); } standUp(): void { if (!this.disposed) this.seats.standUp(); } get seatDebug(): Record<string, unknown> { return this.seats.debug; }
+  /** 旧窗沿/桌沿与真实座椅共用姿态层；null 恢复站立 */ setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) { this.seats.cancelSequence('legacy-seat'); this.pose.setSeat(mode ? { mode } : null); } }
+  sitOnProp(id: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnProp(id); }
+  sitOnDebug(y: number, floor: number, z?: number): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnDebug(y, floor, z); }
+  /** S2：走到椅前 → 转身 → 入座；失败原因见 seatDebug.sequence */ sitAtProp(idOrInstance: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitAt(idOrInstance); }
+  standUp(): void { if (!this.disposed) this.seats.standUp(); } get seatDebug(): Record<string, unknown> { return this.seats.debug; }
 
   /** v3.0 P4：Q 版骨架缩放（关闭即还原） */
-  setChibi(on: boolean): void { if (this.disposed) return; applyChibi(this.vrm, on); this.pose.refreshSeating(); this.captureBaseScale(); }  /** v3.0 P4：Q 版缩腿后按当前骨架把脚底重新贴地（坐姿交给座位下沉） */
+  setChibi(on: boolean): void { if (this.disposed) return; this.seats.cancelSequence('chibi'); applyChibi(this.vrm, on); this.pose.refreshSeating(); this.captureBaseScale(); }  /** v3.0 P4：Q 版缩腿后按当前骨架把脚底重新贴地（坐姿交给座位下沉） */
   alignFeetToGround(): void {
     if (!this.disposed && !this.pose.seated) groundFeet(this.vrm);
   }
@@ -227,7 +223,7 @@ export class VrmController implements VrmControllerLike {
   setLipLevel(level: number): void { if (!this.disposed) this.face.setLipLevel(level); }
   setExpression(tag: ExpressionTag, intensity: 1 | 2 | 3 = 2): void { if (!this.disposed) this.face.setExpression(tag, intensity); }
   /** 注意：renderer 和 scene 的 dispose 由 vrm-canvas.tsx 的 disposeVrm 统一处理 */
-  dispose(): void { if (this.disposed) return; this.disposed = true; this.mixer.dispose(); this.props.dispose(); }
+  dispose(): void { if (this.disposed) return; this.seats.cancelSequence('dispose'); this.disposed = true; this.mixer.dispose(); this.props.dispose(); }
   // 核心 update（固定 10 步）。
   update(speaking: boolean, getLevel: () => number, listening = false): void {
     if (this.disposed) return;
@@ -270,6 +266,7 @@ export class VrmController implements VrmControllerLike {
     const limbBlocked = this.sleeping || this.faceAway || this.pose.raised || this.pose.reacting || this.pose.seated || this.pose.previewing || this.pose.accent !== null || this.pose.behavior.id !== null || this.pose.scriptMotion !== null || this.mixer.hasGesture || this.interaction.currentPhase !== 'idle' || this.pose.stageMove.moving || propHold !== null;
     this.pose.applyBodyIdle(t, dt, this.interaction.isLooping, procedural, speaking);
     this.props.syncRoot(this.pose.propAnchor, this.pose.propScale);
+    this.seats.updateSequence();
     this.pose.applyStageLimbFidget(performance.now(), limbBlocked);
     // 手臂由 idle clip 驱动时也要补正残留腕 roll（见 vrm-hand-settle.ts）
     this.handSettle.update({ pose: this.pose, gesture: this.mixer.hasGesture, hasProp: propHold !== null, relaxable, relaxWeight });

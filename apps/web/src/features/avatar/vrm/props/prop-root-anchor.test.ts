@@ -70,6 +70,7 @@ describe('v7.7 控制器同帧顺序', () => {
       pose, props, face: { checkFlashExpiry() {}, applyExpressionLayer() {}, applyLipSync() {}, applyBlink() {} },
       frames: { beginFrame() {}, allows: () => false, commit() {} },
       handSettle: { update() {} }, ambient: { tick() {} }, poseTrace: { active: false },
+      seats: { updateSequence() {} },
       camera: {}, vrm: { update() {} }, tail: { update() {} },
       renderer: { render() {} }, scene,
     });

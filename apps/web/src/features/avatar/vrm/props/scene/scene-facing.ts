@@ -28,6 +28,16 @@ export class SceneFacing {
     return this.facingCurrent;
   }
 
+  /** 目标朝向（相对基准）；入座对齐用它判断是否该催下一步 */
+  get target(): number {
+    return this.facingYaw;
+  }
+
+  /** 平滑朝向是否已收敛到目标 */
+  get settled(): boolean {
+    return Math.abs(this.facingCurrent - this.facingYaw) <= 0.02;
+  }
+
   /** 本帧平滑后的场景锁权重；仅用于 OrientationFrame 审计。 */
   get lock(): number {
     return this.lockWeight;

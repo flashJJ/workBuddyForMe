@@ -11,6 +11,8 @@ export interface SeatPropView {
 export interface SeatPropLookup {
   seatProp(idOrInstance: string): SeatPropView | undefined;
   seatSpec(idOrInstance: string): Pick<PropSpec, 'seat'> | undefined;
+  /** 走近前把座椅钉在世界坐标，避免椅子跟着演员走位滑动；不支持时返回 false */
+  pinSeat?(idOrInstance: string): boolean;
 }
 
 export interface ResolvedSeatDebug {
@@ -44,7 +46,7 @@ export function resolvePropSeatTarget(
   const horizontalGap = Math.hypot(seat.x, seat.z);
   const maxGap = options.maxHorizontalGap ?? 0.32;
   const reasons = horizontalGap > maxGap ? ['seat-horizontal-gap'] : [];
-  const yaw = options.yaw ?? object.rotation.y;
+  const yaw = options.yaw ?? worldYaw(object);
   return {
     target: reasons.length === 0
       ? { mode: 'chair', source: 'prop', seat: { x: seat.x, y: seat.y, z: seat.z }, floorY: floor.y, yaw }
@@ -56,21 +58,10 @@ export function resolvePropSeatTarget(
   };
 }
 
-/** 从道具层解析资产规格；失败原因可供控制器直接展示。 */
-export function sitOnProp(
-  vrm: VRM,
-  props: SeatPropLookup,
-  idOrInstance: string,
-): ResolvedSeatDebug {
-  const prop = props.seatProp(idOrInstance);
-  const spec = props.seatSpec(prop?.id ?? idOrInstance);
-  if (!spec?.seat) {
-    return { target: null, propId: prop?.id ?? null, objectName: null, worldSeat: null, reasons: ['seat-anchor-missing'] };
-  }
-  return resolvePropSeatTarget(vrm, prop, spec.seat.height, {
-    z: spec.seat.z,
-    yaw: spec.seat.yaw,
-  });
+/** 座椅世界朝向：道具根会随演员朝向旋转，局部 rotation.y 不能当入座朝向。 */
+function worldYaw(object: THREE.Object3D): number {
+  const quaternion = object.getWorldQuaternion(new THREE.Quaternion());
+  return new THREE.Euler().setFromQuaternion(quaternion, 'YXZ').y;
 }
 
 /** 调试目标：直接指定演员局部座高与前后位置，不依赖已注册道具。 */
