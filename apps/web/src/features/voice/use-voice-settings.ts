@@ -65,6 +65,7 @@ export function useVoiceSettings() {
     settings: settingsQuery.data ?? null,
     modelStatus: modelStatusQuery.data ?? null,
     isLoading: settingsQuery.isLoading,
+    isUpdating: update.isPending,
     update: update.mutateAsync,
     refreshModelStatus,
   };

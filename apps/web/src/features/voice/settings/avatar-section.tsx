@@ -117,7 +117,7 @@ export function AvatarSection({ settings, ttsReady, onPatch }: Props) {
         />
       </label>
 
-      {enabled && (
+      {(enabled || settings.petEnabled || petOpen) && (
         <div className="space-y-1.5" data-testid="avatar-model-row">
           <Label htmlFor="avatar-model">{t('voice.avatar.modelLabel')}</Label>
           <SimpleSelect
