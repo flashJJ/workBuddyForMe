@@ -22,7 +22,24 @@ describe('VrmIdleOverlay 暂停释放', () => {
 });
 
 describe('VrmIdleOverlay 待机余兴', () => {
-  it('有 clip 待机时也会播放余兴动作', () => {
+  it('默认随机池停用后，到期也不会自动播放大幅站姿', () => {
+    const calls: string[] = [];
+    const anim = {
+      active: false,
+      hasMotion: () => true,
+      applyMotion: (id: string) => {
+        calls.push(id);
+        return 1;
+      },
+    } as unknown as VrmAnimationRuntime;
+    const overlay = new VrmIdleOverlay(anim);
+    (overlay as unknown as { nextAccentAt: number }).nextAccentAt = 1;
+    overlay.update(10, false, false);
+    expect(overlay.accentId).toBeNull();
+    expect(calls).not.toContain('motion.hands-front');
+  });
+
+  it('显式注入的余兴动作仍可播放，剧本/调试调用不被删除', () => {
     const calls: string[] = [];
     const anim = {
       active: false,
