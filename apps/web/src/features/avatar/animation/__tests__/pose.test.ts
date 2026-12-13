@@ -72,6 +72,28 @@ describe('applyPose', () => {
     expect(applyPose(skeleton, pose)).toBe(0);
   });
 
+  it('VRM1 统一转换所有程序化手指 curl Z，但不翻 spread、手腕或躯干 Y', () => {
+    const { store, skeleton } = createSkeleton(
+      ['spine', 'leftIndexProximal', 'rightIndexProximal', 'leftHand'],
+      { x: 1, z: 1, handRig: 'vrm1' },
+    );
+    const pose: PoseDefinition = {
+      id: 'test.unified-hand-rig',
+      mask: { include: ['spine', 'leftArm', 'rightArm'] },
+      bones: {
+        spine: { x: 0.2, y: 0.3, z: 0.1 },
+        leftIndexProximal: { y: 0.05, z: 0.4 },
+        rightIndexProximal: { z: -0.4 },
+        leftHand: { z: 0.2 },
+      },
+    };
+    applyPose(skeleton, pose, { additive: false });
+    expectQuatClose(store.get('spine'), quatFromEuler(quat(), 0.2, 0.3, 0.1));
+    expectQuatClose(store.get('leftIndexProximal'), quatFromEuler(quat(), 0, 0.05, -0.4));
+    expectQuatClose(store.get('rightIndexProximal'), quatFromEuler(quat(), 0, 0, 0.4));
+    expectQuatClose(store.get('leftHand'), quatFromEuler(quat(), 0, 0, 0.2));
+  });
+
   it('VRM0 rig 只归一躯干链的 x/z，手与手臂保持原样', () => {
     const { store, skeleton } = createSkeleton(
       ['spine', 'leftUpperLeg', 'leftUpperArm', 'rightIndexProximal'],

@@ -58,7 +58,7 @@ function makeRig(): {
       thumbParent = name;
     }
   }
-  const skeleton = createVrmSkeleton(bones);
+  const skeleton = createVrmSkeleton(bones, { x: 1, z: 1, handRig: 'vrm0' });
   skeleton.capture();
   return { scene, skeleton, bones };
 }
@@ -148,6 +148,25 @@ describe('手势执行器：大臂只微调，主要变化在小臂', () => {
       expect(range(part, 'x')).toBeGreaterThan(0.04);
       expect(range(part, 'z')).toBeGreaterThan(0.04);
     }
+  });
+
+  it('VRM1 悬空手指使用同一侧别×模型族符号，spread Y 与 VRM0 一致', () => {
+    const rig = makeRig();
+    POSE_EXECUTORS['pose.lift-struggle']!(rig.skeleton, rig.bones, 1, 0.2);
+    const spread0 = {
+      left: rig.bones.get('leftThumbMetacarpal')!.node.quaternion.y,
+      right: rig.bones.get('rightThumbMetacarpal')!.node.quaternion.y,
+    };
+    const rig1 = makeRig();
+    const vrm1 = createVrmSkeleton(rig1.bones, { x: 1, z: 1, handRig: 'vrm1' });
+    vrm1.capture();
+    POSE_EXECUTORS['pose.lift-struggle']!(vrm1, rig1.bones, 1, 0.2);
+    const left = rig1.bones.get('leftIndexProximal')!.node.quaternion;
+    const right = rig1.bones.get('rightIndexProximal')!.node.quaternion;
+    expect(2 * Math.atan2(left.z, left.w)).toBeLessThan(0);
+    expect(2 * Math.atan2(right.z, right.w)).toBeGreaterThan(0);
+    expect(rig1.bones.get('leftThumbMetacarpal')!.node.quaternion.y).toBeCloseTo(spread0.left, 6);
+    expect(rig1.bones.get('rightThumbMetacarpal')!.node.quaternion.y).toBeCloseTo(spread0.right, 6);
   });
 
   it('悬空时四指协调伸缩，拇指独立摆动', () => {

@@ -26,7 +26,7 @@ import { applyPose } from '../pose';
 import { aimEatCycle, aimStretchCycle } from './vrm-arm-cycles';
 import { aimLeanDesk, aimLiftStruggle } from './vrm-gesture-arms';
 import { lerpIntent, solveArm, solveArmPair, solveHang, solveHangSide, solveArmTargets } from '../arms/solver';
-import { handCurlScale, type HandRig, type Skeleton } from '../skeleton';
+import { handCurlSign, type HandRig, type Skeleton } from '../skeleton';
 
 const { BOW, CHIN_REST_RIGHT, HANDS_ON_HIPS, HANG, HUG, LIFT_ARM, SCOLD_HUFF, YAWN_RIGHT } = ARM_INTENTS;
 
@@ -119,7 +119,7 @@ export function curlHands(
 ): void {
   if (weight <= 0) return;
   for (const side of ['left', 'right'] as const) {
-    const sign = (side === 'left' ? 1 : -1) * handCurlScale(rig);
+    const sign = handCurlSign(side, rig);
     for (const [finger, segments] of Object.entries(FINGER_SEGMENTS)) {
       const curls = FINGER_CURLS[finger as FingerName].curls;
       for (let i = 0; i < segments.length; i += 1) {
@@ -236,9 +236,9 @@ export const POSE_EXECUTORS: Readonly<Record<string, PoseExecutor>> = {
   },
   'pose.legs-dangle': (_skeleton, bones, weight, t, frameYaw = 0) =>
     aimLimbs(bones, weight, t, LIFT_LEGS, frameYaw),
-  'pose.lift-struggle': (_skeleton, bones, weight, t, frameYaw = 0) => {
+  'pose.lift-struggle': (skeleton, bones, weight, t, frameYaw = 0) => {
     if (weight <= 0) return;
-    aimLiftStruggle(bones, weight, t, frameYaw);
+    aimLiftStruggle(skeleton, bones, weight, t, frameYaw);
   },
   'pose.react-flinch': (skeleton, bones, weight, _t, frameYaw = 0) => {
     applyPose(skeleton, REACT_FLINCH, { weight, mask: TORSO_MASK });

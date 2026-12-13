@@ -123,7 +123,7 @@ describe('待机手部组件接线', () => {
     runtime.captureBase();
     runtime.applyMotion('motion.hand-fidget-left', 1000, 1);
     expect(bones.get('leftIndexProximal')?.node.quaternion.z).toBeLessThan(0);
-    expect(runtime.poses.get('pose.hand-left-open')?.bones.leftIndexProximal).toMatchObject({ z: 0.08, y: -0.1 });
+    expect(runtime.poses.get('pose.hand-left-open')?.bones.leftIndexProximal).toMatchObject({ z: -0.08, y: -0.1 });
     expect(runtime.poses.get('pose.hand-left-stem-grip')?.bones.leftIndexProximal?.z).toBeCloseTo(1.15, 6);
     expect(runtime.poses.get('pose.hand-left-stem-grip')?.bones.leftThumbMetacarpal?.y).toBeCloseTo(1.05, 6);
     runtime.applyPoseDefinition({

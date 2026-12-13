@@ -25,6 +25,16 @@ export function handCurlScale(rig: HandRig | undefined): 1 | -1 {
   return rig === 'vrm1' ? -1 : 1;
 }
 
+/** 程序化手部数据以左侧为基准、右侧镜像；返回侧别 × 模型族的 curl Z 符号。 */
+export function handCurlSign(side: 'left' | 'right', rig: HandRig | undefined): 1 | -1 {
+  return (side === 'left' ? 1 : -1) * handCurlScale(rig) as 1 | -1;
+}
+
+/** normalized 手指骨（不含手腕）；VRMA clip 不经过此判定。 */
+export function isFingerBoneName(name: string): boolean {
+  return /^(?:left|right)(?:Thumb(?:Metacarpal|Proximal|Distal)|Index(?:Proximal|Intermediate|Distal)|Middle(?:Proximal|Intermediate|Distal)|Ring(?:Proximal|Intermediate|Distal)|Little(?:Proximal|Intermediate|Distal))$/.test(name);
+}
+
 /**
  * v6.6：骨骼局部轴相对身体语义的镜像。
  * VRM0 经 rotateVRM0 后归一化骨骼的 +X/+Z 与 VRM1 相反，

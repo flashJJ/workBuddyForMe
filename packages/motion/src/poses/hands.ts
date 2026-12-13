@@ -126,10 +126,8 @@ export const HAND_SHAPES: Readonly<Record<HandShapeName, HandShape>> = {
 /** 持物手型只写手指：腕部朝向由手臂求解器决定，重置手骨会破坏掌心 roll */
 const HOLD_SHAPES: ReadonlySet<HandShapeName> = new Set(['cup-hold', 'support', 'stem-grip', 'pinch']);
 
-/** 持物手型尚未做 VRM1 局部轴复验，运行时不得把空手 curl 适配套用到这些姿势。 */
-export function isHoldHandShape(shape: HandShapeName): boolean {
-  return HOLD_SHAPES.has(shape);
-}
+
+
 
 const LEFT: BoneMask = { include: ['leftArm'] };
 const RIGHT: BoneMask = { include: ['rightArm'] };
