@@ -85,8 +85,8 @@ export class VrmSeatControls {
     this.sequence.abort();
   }
 
-  updateSequence(): void {
-    this.sequence.update();
+  updateSequence(dtMs = 0): void {
+    this.sequence.update(dtMs);
   }
 
   standUp(): void {

@@ -78,4 +78,38 @@ describe('VrmSeatSequence runtime takeover', () => {
     sequence.cancel('touch-again');
     expect(seats.clearSeatTarget).toHaveBeenCalledTimes(1);
   });
+
+  it('align timeout uses animation time, not wall time, at low fps', () => {
+    const wall = vi.spyOn(performance, 'now');
+    let wallMs = 0;
+    wall.mockImplementation(() => wallMs);
+    try {
+      const { sequence, seats, pose } = setup();
+      seats.inspect.mockReturnValue({
+        target: {
+          mode: 'chair', source: 'prop',
+          seat: { x: 0.05, y: 0.45, z: 0 }, floorY: 0, yaw: 0,
+        },
+        propId: 'chair', reasons: [],
+      } as never);
+      (pose as { facingSettled: boolean }).facingSettled = false;
+      sequence.sitAt('chair');
+      wallMs += 1000;
+      sequence.update(100); // approach → align
+
+      for (let frame = 0; frame < 3; frame += 1) {
+        wallMs += 1000;
+        sequence.update(100);
+      }
+      expect(sequence.debug.phase).toBe('align');
+      expect(sequence.debug.failure).toBeNull();
+
+      (pose as { facingSettled: boolean }).facingSettled = true;
+      wallMs += 1000;
+      sequence.update(100);
+      expect(sequence.debug.phase).toBe('sitting');
+    } finally {
+      wall.mockRestore();
+    }
+  });
 });
