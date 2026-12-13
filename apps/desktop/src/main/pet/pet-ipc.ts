@@ -7,6 +7,7 @@
  */
 
 import {
+  PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_CHANNEL,
   PET_DIRECTIVE_RECEIPT_CHANNEL,
 } from '@wbfm/shared/pet';
@@ -54,6 +55,8 @@ export interface PetIpcActions {
   performDirective(raw: unknown): Promise<PetPerformanceReceipt>;
   /** v6.3 M1：桌宠窗上报指令回执 */
   confirmDirective(raw: unknown): void;
+  /** v6.3 M3b：主窗请求停止当前表演 */
+  cancelDirective(): boolean;
 }
 
 export interface PetIpcGuards {
@@ -135,6 +138,9 @@ export function registerPetIpc(
   // v6.3 M1：表演指令（仅语音出口窗口可发；桌宠窗只回执）
   ipc.handle(PET_DIRECTIVE_CHANNEL, (event, raw) =>
     isVoiceOwner(event.sender, guards) ? actions.performDirective(raw) : deniedDirectiveReceipt(raw),
+  );
+  ipc.handle(PET_DIRECTIVE_CANCEL_CHANNEL, (event) =>
+    guards.fromMain(event.sender) ? actions.cancelDirective() : false,
   );
   ipc.on(PET_DIRECTIVE_RECEIPT_CHANNEL, (event, raw) => {
     if (guards.fromPet(event.sender)) actions.confirmDirective(raw);

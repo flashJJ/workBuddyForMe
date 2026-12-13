@@ -397,6 +397,7 @@ export class PetManager {
         confirmModel: (modelId) => this.confirmModel(modelId),
         performDirective: (raw) => this.performDirective(raw),
         confirmDirective: (raw) => this.confirmDirective(raw),
+        cancelDirective: () => this.cancelDirective(),
       },
       {
         fromMain: (s) => s === this.deps.getMainWindow()?.webContents,

@@ -46,7 +46,10 @@ export function useDirectorPreview(): DirectorPreview {
 
   const stop = React.useCallback(async () => {
     try {
-      await apiPost('/api/pet/stop');
+      // 桌面导演台与宠物窗同属一个 Electron 进程：直接复用取消中继，
+      // 不依赖可能未启用的 Pet MCP HTTP 控制通道。
+      if (window.wbfm?.pet?.cancelDirective) await window.wbfm.pet.cancelDirective();
+      else await apiPost('/api/pet/stop');
     } catch {
       // 没有进行中的表演或桌宠未开：保持静默，下一次试演会重新报错
     }

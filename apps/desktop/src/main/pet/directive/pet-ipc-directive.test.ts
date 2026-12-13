@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_CHANNEL,
   PET_DIRECTIVE_RECEIPT_CHANNEL,
 } from '@wbfm/shared/pet';
@@ -31,6 +32,7 @@ function actions(): PetIpcActions {
     confirmModel: vi.fn(),
     performDirective: vi.fn(async () => completedReceipt()),
     confirmDirective: vi.fn(),
+    cancelDirective: vi.fn(() => true),
   };
 }
 
@@ -73,5 +75,13 @@ describe('v6.3 M1：pet:directive IPC', () => {
       status: 'rejected',
       reason: 'channel_offline',
     });
+  });
+
+  it('停止只接受主窗请求；桌宠窗调用返回 false', async () => {
+    const { ipcKit, act, main, pet } = setup();
+    expect(await ipcKit.invoke(PET_DIRECTIVE_CANCEL_CHANNEL, main)).toBe(true);
+    expect(act.cancelDirective).toHaveBeenCalledTimes(1);
+    expect(await ipcKit.invoke(PET_DIRECTIVE_CANCEL_CHANNEL, pet)).toBe(false);
+    expect(act.cancelDirective).toHaveBeenCalledTimes(1);
   });
 });
