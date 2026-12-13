@@ -1,6 +1,5 @@
 import { FINGER_SEGMENTS, HAND_SHAPES, type FingerName } from '@wbfm/motion/poses';
 import type { BoneRotation } from '../contracts';
-import { handCurlScale, type HandRig } from '../skeleton';
 function smoothstep(value: number): number {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);
@@ -27,12 +26,11 @@ export function stageHandBones(
   side: StageHandSide,
   pose: StageHandPose,
   weight = 1,
-  rig: HandRig = 'vrm0',
 ): Record<string, BoneRotation> {
   const bones: Record<string, BoneRotation> = {};
-  // 仅 curl Z 按 VRM 版本翻转；spread Y 与左右镜像保持原语义，待单独取证。
+  // 始终产出 VRM0 基准；VRM1 由 applyPose 按 skeleton.handRig 统一转换。
   const sideSign = side === 'left' ? 1 : -1;
-  const curlSign = sideSign * handCurlScale(rig);
+  const curlSign = sideSign;
   for (const [finger, segments] of Object.entries(FINGER_SEGMENTS)) {
     const name = finger as FingerName;
     const source = HAND_SHAPES[pose === 'rest' ? 'relaxed' : pose].fingers[name];
@@ -52,10 +50,9 @@ export function blendStageHandBones(
   from: StageHandPose,
   to: StageHandPose,
   progress: number,
-  rig: HandRig = 'vrm0',
 ): Record<string, BoneRotation> {
-  const a = stageHandBones(side, from, 1, rig);
-  const b = stageHandBones(side, to, 1, rig);
+  const a = stageHandBones(side, from);
+  const b = stageHandBones(side, to);
   const t = smoothstep(progress);
   const out: Record<string, BoneRotation> = {};
   for (const name of Object.keys(b)) {

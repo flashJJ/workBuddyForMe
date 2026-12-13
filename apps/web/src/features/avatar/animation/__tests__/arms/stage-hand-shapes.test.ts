@@ -21,14 +21,11 @@ describe('舞台手指姿势', () => {
     expect(Math.abs(fist.rightIndexProximal?.z ?? 0)).toBeGreaterThan(Math.abs(rest.rightIndexProximal?.z ?? 0));
   });
 
-  it('VRM1 仅翻转 curl Z，左右镜像与 spread Y 不变', () => {
-    const v0 = stageHandBones('left', 'fist');
-    const v1 = stageHandBones('left', 'fist', 1, 'vrm1');
-    expect(v1.leftIndexProximal?.z).toBeCloseTo(-(v0.leftIndexProximal?.z ?? 0), 6);
-    expect(v1.leftIndexProximal?.y).toBe(v0.leftIndexProximal?.y);
-    expect(v1.leftThumbMetacarpal?.y).toBe(v0.leftThumbMetacarpal?.y);
-    expect(stageHandBones('right', 'rest', 1, 'vrm1').rightIndexProximal?.z)
-      .toBeCloseTo(-(stageHandBones('right', 'rest').rightIndexProximal?.z ?? 0), 6);
+  it('生成器只保留 VRM0 基准，spread 与拇指 Y 不参与 curl 转换', () => {
+    const hand = stageHandBones('left', 'rest');
+    expect(hand.leftIndexProximal?.z).toBeGreaterThan(0);
+    expect(hand.leftIndexProximal?.y).toBeCloseTo(0.055, 6);
+    expect(hand.leftThumbMetacarpal?.y).toBeGreaterThan(0);
   });
 
   it('收拢—张开—收拢：中点最开，终点回到握拳', () => {

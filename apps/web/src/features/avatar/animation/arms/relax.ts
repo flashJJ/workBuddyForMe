@@ -19,7 +19,7 @@ export function relaxIdleArms(
   if (stageMode) {
     for (const side of ['left', 'right'] as const) {
       anim.applyPoseDefinition({ id: `__stage-rest-${side}`, mask: { include: [`${side}Arm`] },
-        bones: stageHandBones(side, 'rest', weight, anim.handRig) });
+        bones: stageHandBones(side, 'rest', weight) });
     }
     return;
   }

@@ -5,7 +5,6 @@
  * 并区分 additive（叠加在当前帧姿态上）与 override（替换为帧快照 + 偏移）。
  */
 
-import { HAND_SHAPES, isHoldHandShape, type HandShapeName } from '@wbfm/motion/poses';
 import type { BoneMask, BoneQuat, BoneRotation, PoseDefinition } from './contracts';
 import { isBoneInMask } from './mask';
 import {
@@ -17,32 +16,14 @@ import {
   quatMultiply,
   quatNlerp,
 } from './math';
-import { handCurlScale, type Skeleton } from './skeleton';
+import { handCurlScale, isFingerBoneName, type Skeleton } from './skeleton';
 import { resolvePoseVariant } from './variants';
-
-const HAND_POSE_ID = /^pose\.hand-(?:left|right)-(.+)$/;
-const FINGER_BONE = /(Thumb|Index|Middle|Ring|Little)/;
-
-/** VRM1 空手 curl 与 VRM0 反向；只适配标准空手姿势，持物/自定义动作数据不猜轴。 */
-function adaptVrm1HandPose(pose: PoseDefinition): PoseDefinition {
-  const match = HAND_POSE_ID.exec(pose.id);
-  const shape = match?.[1] as HandShapeName | undefined;
-  if (!shape || !Object.prototype.hasOwnProperty.call(HAND_SHAPES, shape) || isHoldHandShape(shape)) return pose;
-  const bones: PoseDefinition['bones'] = {};
-  for (const [name, rotation] of Object.entries(pose.bones)) {
-    if (!rotation) continue;
-    bones[name] = FINGER_BONE.test(name)
-      ? { ...rotation, z: (rotation.z ?? 0) * handCurlScale('vrm1') }
-      : rotation;
-  }
-  return { ...pose, bones };
-}
 
 export class PoseLibrary {
   private readonly poses = new Map<string, PoseDefinition>();
 
-  constructor(poses: readonly PoseDefinition[] = [], handRig: 'vrm0' | 'vrm1' = 'vrm0') {
-    for (const pose of poses) this.poses.set(pose.id, handRig === 'vrm1' ? adaptVrm1HandPose(pose) : pose);
+  constructor(poses: readonly PoseDefinition[] = []) {
+    for (const pose of poses) this.poses.set(pose.id, pose);
   }
 
   /** 取姿势；带变体簇时会返回当前变体（交叉淡入结果） */
@@ -145,13 +126,14 @@ export function applyPose(
     const rotation = pose.bones[name];
     if (!rotation) continue;
 
-    // v6.6：VRM0 的归一化骨骼 +X/+Z 与身体语义相反，躯干俯仰/侧倾在此归一
-    const rig = isBodyChainBone(name) ? skeleton.rigFrame : null;
+    // 躯干按 VRM0 镜像；程序化手指 curl 统一按 handRig 转换，spread/Y 与手腕不动。
+    const bodyRig = isBodyChainBone(name) ? skeleton.rigFrame : null;
+    const curlScale = isFingerBoneName(name) ? handCurlScale(skeleton.rigFrame.handRig) : 1;
     quatFromEuler(
       OFFSET,
-      (rotation.x ?? 0) * (rig?.x ?? 1),
+      (rotation.x ?? 0) * (bodyRig?.x ?? 1),
       rotation.y ?? 0,
-      (rotation.z ?? 0) * (rig?.z ?? 1),
+      (rotation.z ?? 0) * (bodyRig?.z ?? 1) * curlScale,
     );
     if (additive) {
       if (!skeleton.read(name, CURRENT)) continue;

@@ -3,7 +3,7 @@ import { aimBone } from '../../performance/arm-relax';
 import type { BoneMask } from '../contracts';
 import { applyPose } from '../pose';
 import { ARM_INTENTS, LEAN_DESK as LEAN_DESK_POSE, type ArmVec } from '@wbfm/motion/poses';
-import type { Skeleton } from '../skeleton';
+import { handCurlSign, type Skeleton } from '../skeleton';
 import type { NormalizedBoneRef } from '../../pose/bones';
 import { solveArmPair, solveArmTargets } from '../arms/solver';
 
@@ -47,20 +47,22 @@ const CURL_AMP = [0.3, 0.42, 0.24] as const;
  * 相对 baseQuat 写入，避免逐帧累加。
  */
 function animateFingers(
+  skeleton: Skeleton,
   bones: Map<string, NormalizedBoneRef>,
   side: Side,
   weight: number,
   t: number,
   phase: number,
 ): void {
-  const sign = side === 'left' ? 1 : -1;
+  const curlSign = handCurlSign(side, skeleton.rigFrame.handRig);
+  const sideSign = side === 'left' ? 1 : -1;
   FOUR_FINGERS.forEach((finger, fingerIndex) => {
     const wave = Math.sin(t * 7.2 + phase * 0.5 - fingerIndex * 0.08);
     FINGER_SEGMENTS.forEach((segment, i) => {
       const ref = bones.get(`${side}${finger.name}${segment}`);
       if (!ref) return;
       const angle = ((finger.curls[i] ?? 0) + (CURL_AMP[i] ?? 0) * wave) * weight;
-      FINGER_QUAT.setFromAxisAngle(FINGER_CURL_AXIS, sign * angle);
+      FINGER_QUAT.setFromAxisAngle(FINGER_CURL_AXIS, curlSign * angle);
       ref.node.quaternion.copy(ref.baseQuat).multiply(FINGER_QUAT);
     });
   });
@@ -69,13 +71,13 @@ function animateFingers(
     const ref = bones.get(`${side}${segment}`);
     if (!ref) return;
     const angle = ((THUMB_CURLS[i] ?? 0) + (CURL_AMP[i] ?? 0) * thumbWave) * weight;
-    FINGER_QUAT.setFromAxisAngle(FINGER_CURL_AXIS, sign * angle);
+    FINGER_QUAT.setFromAxisAngle(FINGER_CURL_AXIS, curlSign * angle);
     ref.node.quaternion.copy(ref.baseQuat).multiply(FINGER_QUAT);
   });
   const metacarpal = bones.get(`${side}ThumbMetacarpal`);
   if (metacarpal) {
     const spread = Math.sin(t * 5.1 + phase) * 0.12 * weight;
-    FINGER_QUAT.setFromAxisAngle(FINGER_SPREAD_AXIS, sign * spread);
+    FINGER_QUAT.setFromAxisAngle(FINGER_SPREAD_AXIS, sideSign * spread);
     metacarpal.node.quaternion.multiply(FINGER_QUAT);
   }
 }
@@ -85,6 +87,7 @@ function animateFingers(
  * 手臂走统一求解器（方向 + 掌心），腿只做方向对齐。
  */
 export function aimLiftStruggle(
+  skeleton: Skeleton,
   bones: Map<string, NormalizedBoneRef>,
   weight: number,
   t: number,
@@ -127,6 +130,6 @@ export function aimLiftStruggle(
         -0.12 + Math.cos(t * 8.8 + phase) * 0.24 + Math.sin(t * 14 + phase) * 0.1,
       ), weight);
     }
-    animateFingers(bones, side, weight, t, phase);
+    animateFingers(skeleton, bones, side, weight, t, phase);
   }
 }
