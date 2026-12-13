@@ -24,3 +24,4 @@ export * from './pet-mcp';
 export * from './pet/chat';
 export * from './pet/performance';
 export * from './pet/capabilities';
+export * from './performance';

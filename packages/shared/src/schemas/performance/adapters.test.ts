@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import type { Cue } from '../script/cues/contracts';
+import type { PetPerformanceAction } from '../pet/performance/directives';
+import type { InteractionAction } from '../interaction/interaction-actions';
+import { adaptCueToIntent, adaptInteractionActionToIntent, adaptPetActionToIntent } from './adapters';
+
+const ctx = {
+  intentId: 'intent-1', actorId: 'actor:xuetuan', sceneId: 'scene-1', runId: 'run-1',
+  requestId: 'request-1', generation: 3, createdAt: 1000,
+};
+
+describe('legacy protocol adapters', () => {
+  it('Cue 保留原 payload/actor/at，并映射到表现通道', () => {
+    const cue: Cue = {
+      kind: 'prop', prop: 'chair', action: 'sit', actor: 'actor:feibi', at: 0,
+    } as Cue;
+    const result = adaptCueToIntent(cue, ctx);
+    expect(result?.intent).toMatchObject({
+      intentId: 'intent-1', source: 'script', actorId: 'actor:feibi',
+      sceneId: 'scene-1', runId: 'run-1', requestId: 'request-1',
+      kind: 'prop', channels: ['prop'], generation: 3, createdAt: 1000,
+    });
+    expect(result?.intent.payload).toBe(cue);
+  });
+
+  it('wait/branch/effect/emit 不伪造成可执行 Intent', () => {
+    for (const cue of [
+      { kind: 'wait', ms: 100 },
+      { kind: 'effect', effect: 'x' },
+      { kind: 'emit', event: 'x' },
+    ] as Cue[]) {
+      expect(adaptCueToIntent(cue, ctx)).toBeNull();
+    }
+  });
+
+  it('Pet say 的文本、时长、表情和 requestId 原样保留', () => {
+    const action: PetPerformanceAction = {
+      kind: 'say', text: '你好', durationMs: 2400, expression: 'joy', tts: false,
+    };
+    const result = adaptPetActionToIntent(action, ctx)!;
+    expect(result.intent.payload).toBe(action);
+    expect(result.intent.channels).toEqual(['subtitle']);
+    expect(result.intent.requestId).toBe('request-1');
+    expect(result.intent.payload).toMatchObject({ durationMs: 2400, expression: 'joy', tts: false });
+    expect(result.warnings).toContain('say-expression-remains-in-payload');
+  });
+
+  it('Interaction 生命周期返回 null，subtitle/expression 保留 i18n 引用', () => {
+    expect(adaptInteractionActionToIntent({ type: 'interaction.start', kind: 'head-touch' }, ctx)).toBeNull();
+    const action: InteractionAction = { type: 'subtitle.pick', pool: 'head-tap', durationMs: 3000 };
+    const result = adaptInteractionActionToIntent(action, ctx);
+    expect(result?.intent.channels).toEqual(['subtitle']);
+    expect(result?.intent.payload).toBe(action);
+  });
+
+  it('sequence 不由单一 body Intent 表示，非法/未知输入 fail-closed', () => {
+    const sequence = {
+      kind: 'sequence', totalMs: 1000, steps: [{ at: 0, gesture: 'nod' }],
+    } as unknown as Cue;
+    expect(adaptCueToIntent(sequence, ctx)).toBeNull();
+    expect(adaptCueToIntent(null as never, ctx)).toBeNull();
+    expect(adaptCueToIntent({ kind: 'toString' } as never, ctx)).toBeNull();
+    expect(adaptPetActionToIntent({ kind: 'sequence' } as never, ctx)).toBeNull();
+    expect(adaptPetActionToIntent(null as never, ctx)).toBeNull();
+    expect(adaptInteractionActionToIntent({ type: 'unknown.event' } as never, ctx)).toBeNull();
+    expect(adaptInteractionActionToIntent(null as never, ctx)).toBeNull();
+    expect(adaptInteractionActionToIntent({ type: 'toString' } as never, ctx)).toBeNull();
+  });
+
+  it('touch 交互使用 interaction 优先级，而非 script 优先级', () => {
+    const result = adaptInteractionActionToIntent({ type: 'controller.tap' }, ctx);
+    expect(result?.intent.source).toBe('touch');
+    expect(result?.intent.priority).toBe(12);
+  });
+
+  it('剥离模型 payload 中的可信授权字段并记录 warning', () => {
+    const action = {
+      kind: 'move', to: { x: 0.2, z: 0 }, approved: true, ticketId: 'ticket-1',
+    } as unknown as PetPerformanceAction;
+    const result = adaptPetActionToIntent(action, ctx)!;
+    expect(result.intent.payload).not.toHaveProperty('approved');
+    expect(result.intent.payload).not.toHaveProperty('ticketId');
+    expect(result.intent).not.toHaveProperty('approved');
+    expect(result.warnings).toEqual(expect.arrayContaining([
+      'removed-top-level-untrusted:approved', 'removed-top-level-untrusted:ticketId',
+    ]));
+  });
+});

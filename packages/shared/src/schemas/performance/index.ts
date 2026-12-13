@@ -1,0 +1,4 @@
+/** v7.71 统一表现编排契约（无 Electron/web 依赖）。 */
+export * from './intent';
+export * from './policy';
+export * from './adapters';
