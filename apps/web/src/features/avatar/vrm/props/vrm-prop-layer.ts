@@ -37,6 +37,8 @@ export class VrmPropLayer {
   private readonly root: THREE.Group;
   /** T9.2：由 controller 注入；disabled 时 trace 内部直接丢弃 */
   onTrace?: (kind: string, detail?: Record<string, unknown>) => void;
+  /** 座椅实例被收起/移除：controller 据此让演员起身或中止走近 */
+  onSeatReleased?: (propId: string) => void;
 
   /**
    * @param stage 渲染场景根节点（不是 vrm.scene）；stage 道具挂这里
@@ -264,6 +266,7 @@ export class VrmPropLayer {
     this.seatAnchor.release(id);
     prop.parent.remove(prop.object);
     this.attached.delete(id);
+    this.onSeatReleased?.(id);
     return true;
   }
 

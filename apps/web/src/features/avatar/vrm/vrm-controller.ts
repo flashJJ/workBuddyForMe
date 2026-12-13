@@ -102,6 +102,7 @@ export class VrmController implements VrmControllerLike {
     this.props = new VrmPropLayer(vrm, scene, (pose, hand) => this.pose.applyPropHold(pose, hand), undefined, propRegistry);
     this.seats = new VrmSeatControls(vrm, this.props, this.pose);
     this.props.onTrace = (kind, detail) => this.poseTrace.event(kind, detail);
+    this.props.onSeatReleased = (id) => this.seats.onPropReleased(id);
   }
 
   // ======= VrmControllerLike 公开方法 =======
@@ -181,7 +182,7 @@ export class VrmController implements VrmControllerLike {
   /** 场景 cue：强制接管，清空排队行为，避免连续点击拥塞 */
   playBehaviorNow(id: string): boolean { if (this.disposed) return false; this.seats.cancelSequence('behavior'); return this.pose.playBehaviorNow(id); }
   stopBehavior(id?: string, clearQueue = false): boolean { return !this.disposed && this.pose.stopBehavior(id, clearQueue); }
-  /** 旧窗沿/桌沿与真实座椅共用姿态层；null 恢复站立 */ setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) { this.seats.cancelSequence('legacy-seat'); this.pose.setSeat(mode ? { mode } : null); } }
+  /** 旧窗沿/桌沿与真实座椅共用姿态层；null 恢复站立 */ setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) { this.seats.cancelSequence('legacy-seat'); this.seats.clearSeatTarget(); this.pose.setSeat(mode ? { mode } : null); } }
   sitOnProp(id: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnProp(id); }
   sitOnDebug(y: number, floor: number, z?: number): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnDebug(y, floor, z); }
   /** S2：走到椅前 → 转身 → 入座；失败原因见 seatDebug.sequence */ sitAtProp(idOrInstance: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitAt(idOrInstance); }

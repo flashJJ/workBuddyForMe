@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { VrmSeatControls } from './vrm-seat-controls';
+
+function setup() {
+  const scene = new THREE.Object3D();
+  const object = new THREE.Object3D();
+  const vrm = { scene } as never;
+  const setSeatTarget = vi.fn(() => null as string | null);
+  const stageMove = {
+    moving: false,
+    point: { x: 0, z: 0 },
+    moveTo: vi.fn(),
+    stop: vi.fn(),
+  };
+  const pose = {
+    setSeatTarget,
+    seatDebug: { weight: 1 },
+    stageMove,
+    setFacing: vi.fn(),
+    facingTarget: 0,
+    facingSettled: true,
+  };
+  const props = {
+    seatProp: vi.fn(() => ({ id: 'chair-a', object })),
+    seatSpec: vi.fn(() => ({ seat: { height: 0.45 } })),
+    pinSeat: vi.fn(() => true),
+  };
+  const controls = new VrmSeatControls(vrm, props, pose as never);
+  return { controls, setSeatTarget, stageMove };
+}
+
+describe('VrmSeatControls prop release', () => {
+  it('直接入座的椅子被移除时清除坐姿目标', () => {
+    const { controls, setSeatTarget } = setup();
+    expect(controls.sitOnProp('chair-a').ok).toBe(true);
+    setSeatTarget.mockClear();
+    controls.onPropReleased('chair-a');
+    expect(setSeatTarget).toHaveBeenCalledWith(null);
+  });
+
+  it('走近中的椅子被移除时停下走位并结束序列', () => {
+    const { controls, stageMove } = setup();
+    expect(controls.sitAt('chair-a').ok).toBe(true);
+    expect(controls.debug.sequence).toMatchObject({ phase: 'approach', propId: 'chair-a' });
+    controls.onPropReleased('chair-a');
+    expect(stageMove.stop).toHaveBeenCalledTimes(1);
+    expect(controls.debug.sequence).toMatchObject({ phase: 'idle', failure: 'seat-removed' });
+  });
+
+  it('其他椅子被移除不会影响当前座椅', () => {
+    const { controls, setSeatTarget } = setup();
+    controls.sitOnProp('chair-a');
+    setSeatTarget.mockClear();
+    controls.onPropReleased('chair-b');
+    expect(setSeatTarget).not.toHaveBeenCalled();
+  });
+});

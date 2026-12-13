@@ -101,6 +101,11 @@ export class VrmSeatSequence {
     };
   }
 
+  /** 座椅实例被隐藏/移除时，判断是否属于当前序列（含走近阶段）。 */
+  ownsProp(propId: string): boolean {
+    return this.propId === propId;
+  }
+
   private now(): number {
     return performance.now();
   }
