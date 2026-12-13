@@ -79,6 +79,28 @@ describe('v6.2 M3：道具 cue → 共享舞台计划', () => {
     expect(bySlot.stage[0]?.x).toBeCloseTo(1.2);
   });
 
+  it('座椅 show/sit 不进共享计划；hide 广播到各席以清理本地实例', () => {
+    const show = planPropCue(cue({ prop: 'chair', action: 'show', actor: 'actor:xuetuan' }), cast, []);
+    expect(show.stage).toEqual([]);
+    expect(show.ops).toEqual([
+      { slot: 'center', cue: { action: 'show', prop: 'chair', seat: true } },
+    ]);
+    const sit = planPropCue(cue({ prop: 'chair', action: 'sit', actor: 'actor:xuetuan' }), cast, []);
+    expect(sit.stage).toEqual([]);
+    expect(sit.ops).toEqual([
+      { slot: 'center', cue: { action: 'sit', prop: 'chair', seat: true } },
+    ]);
+    const hide = planPropCue(cue({ prop: 'chair', action: 'hide' }), cast, []);
+    expect(hide.ops.map((op) => op.slot)).toEqual(['left', 'center', 'right']);
+    expect(hide.ops.every((op) => op.cue.action === 'hide' && op.cue.seat === true)).toBe(true);
+
+    const shown = planPropCue(cue({ prop: 'chair', action: 'show', actor: 'actor:xuetuan' }), cast, []);
+    const sat = planPropCue(cue({ prop: 'chair', action: 'sit', actor: 'actor:xuetuan' }), cast, shown.stage);
+    expect(shown.stage).toEqual([]);
+    expect(sat.stage).toBe(shown.stage);
+    expect(sat.ops[0]?.cue).toMatchObject({ action: 'sit', seat: true });
+  });
+
   it('收起承托件时连同桌上的道具一起移除', () => {
     const { stage } = run([
       cue({ prop: 'table', action: 'show' }),

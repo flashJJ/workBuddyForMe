@@ -54,6 +54,31 @@ describe('useScriptProps（v6.3 收场清理）', () => {
     expect(result.current.resolveSlot('table')).toBeNull();
   });
 
+  it('sit 后接手持道具不覆盖座椅通道；clear 分别收手并隐藏座椅', () => {
+    const { result } = renderHook(() => useScriptProps());
+    act(() => {
+      result.current.apply({ kind: 'prop', prop: 'chair', action: 'sit' }, cast);
+    });
+    const seatKey = result.current.seatKeys[cast.defaultSlot] ?? 0;
+    act(() => {
+      result.current.apply({ kind: 'prop', prop: 'teacup', action: 'attach' }, cast);
+    });
+    expect(result.current.cues[cast.defaultSlot]).toMatchObject({ action: 'attach', prop: 'teacup' });
+    expect(result.current.seatCues[cast.defaultSlot]).toMatchObject({ action: 'sit', prop: 'chair' });
+
+    act(() => {
+      result.current.clear();
+    });
+    expect(result.current.cues[cast.defaultSlot]).toMatchObject({ action: 'detach', prop: 'teacup' });
+    expect(result.current.seatCues[cast.defaultSlot]).toMatchObject({ action: 'hide', prop: 'chair', seat: true });
+    expect(result.current.seatKeys[cast.defaultSlot]).toBe(seatKey + 1);
+    const keys = result.current.seatKeys;
+    act(() => {
+      result.current.clear();
+    });
+    expect(result.current.seatKeys).toBe(keys);
+  });
+
   it('重复 clear 不再触发新 cue', () => {
     const { result } = renderHook(() => useScriptProps());
     act(() => {

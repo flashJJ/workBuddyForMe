@@ -135,10 +135,26 @@ export function planPropCue(
   const ops = resolvePropCue(cue, cast);
   if (!spec) return { ops, stage: previous };
 
-  // 场景类道具：只进共享计划，不再挂到某个席位的场景里
+  // 场景类道具：默认进共享计划；座椅属于演员本地实例，不能由 owner 统一渲染。
   if (STAGE_KINDS.has(spec.kind)) {
-    // sit/stand 是演员与座椅的交互，不改变座椅的落点/显隐
-    if (cue.action === 'sit' || cue.action === 'stand') return { ops, stage: previous };
+    if (spec.seat) {
+      if (cue.action === 'hide' || cue.action === 'put-away' || cue.action === 'detach') {
+        // VrmPropLayer.hide 会按资产 id 清理全部实例；广播到各席才能覆盖多演员。
+        const seats = cast.members.map((member) => ({
+          slot: member.slot,
+          cue: { action: 'hide' as const, prop: cue.prop, seat: true as const },
+        }));
+        return { ops: seats, stage: removeTree(previous, cue.prop) };
+      }
+      if (cue.action === 'show' || cue.action === 'place') {
+        // 座椅是演员本地交互实例：不能同时进唯一共享计划，否则 sit 再补显示会出现两把。
+        return {
+          ops: [{ slot: actorSlot(cast, cue.actor), cue: { action: 'show', prop: cue.prop, seat: true } }],
+          stage: previous,
+        };
+      }
+      return { ops, stage: previous };
+    }
     if (cue.action === 'show') {
       return { ops: [], stage: upsert(previous, baseItem(cue.prop, registry)) };
     }

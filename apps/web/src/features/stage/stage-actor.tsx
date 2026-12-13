@@ -14,6 +14,7 @@ import type {
 } from '@wbfm/shared/schemas';
 import { clampActorScale, clampRatio, slotScaleFromLayout, type ActorLayout } from './stage-layout';
 import { useSharedStageProps, type StagePropPlanItem } from './props';
+import { useStagePropCue } from './props/use-stage-prop-cue';
 import { useActorSceneCue, useStopMovementOnGeneration } from './props/use-actor-scene-cue';
 import type { StageMotionCue } from './theater/stage-motion-cue';
 import type { StagePropCue, StageSceneCue } from './script/script-prop';
@@ -58,6 +59,9 @@ interface StageActorProps {
   propCue?: StagePropCue | null;
   /** 道具 cue 触发序号；变化时才执行 */
   propCueKey?: number;
+  /** S3：独立座椅通道，不覆盖手持道具状态 */
+  seatCue?: StagePropCue | null;
+  seatCueKey?: number;
   /** v6.10：场景组 cue（null=收起；key 变化才执行） */
   sceneCue?: StageSceneCue | null;
   /** v6.2 M3：舞台共享道具计划（只传给负责渲染的席位） */
@@ -108,46 +112,19 @@ export function StageActor(props: StageActorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.motionCueKey, isVrm]);
 
-  // v6.1 L1：剧本道具——加载/挂接是异步的，每个 cue 只触发一次；
-  // use 需要等手持件挂好，未成功才小步重试（不会重复挂接）
-  React.useEffect(() => {
-    const cue = props.propCue;
-    if (!isVrm || !cue || props.propCueKey === undefined) return;
-    let cancelled = false;
-    let attempts = 0;
-    const apply = (): boolean => {
-      const controller = controllerRef.current as unknown as {
-        attachProp?(id: string, on?: boolean): Promise<boolean>;
-        showProp?(id: string, on?: boolean): Promise<boolean>;
-        useProp?(id: string): boolean;
-        sitAtProp?(id: string): { ok: boolean; reasons: string[] }; standUp?(): void;
-      } | null;
-      if (!controller) return false;
-      // sit：座椅可能仍在异步加载，返回 false 让现有重试循环等待；stand 幂等
-      if (cue.action === 'sit') return controller.sitAtProp?.(cue.prop).ok ?? false;
-      if (cue.action === 'stand') { controller.standUp?.(); return true; }
-      // use：等手持件就绪再播放自身动画
-      if (cue.action === 'use') return controller.useProp?.(cue.prop) ?? false;
-      if (cue.action === 'show') void controller.showProp?.(cue.prop, true);
-      else if (cue.action === 'hide') void controller.showProp?.(cue.prop, false);
-      else if (cue.action === 'attach') {
-        // 承托件（桌/凳/垫）由舞台共享计划渲染，这里只挂手持件
-        void controller.attachProp?.(cue.prop, true);
-      } else void controller.attachProp?.(cue.prop, false);
-      return true;
-    };
-    if (apply()) return;
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      if (cancelled || apply() || attempts >= 20) window.clearInterval(timer);
-    }, 200);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-    // cue 对象每次渲染重建，触发只看序号
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.propCueKey, isVrm]);
+  // v6.1 L1：剧本道具按 cueKey 触发，资产/控制器未就绪时小步重试
+  useStagePropCue({
+    enabled: isVrm,
+    cue: props.propCue,
+    cueKey: props.propCueKey,
+    getController: () => controllerRef.current,
+  });
+  useStagePropCue({
+    enabled: isVrm,
+    cue: props.seatCue,
+    cueKey: props.seatCueKey,
+    getController: () => controllerRef.current,
+  });
 
   // v6.2 M3：舞台共享道具（桌/落点件）只由负责席位同步，模型异步就绪后补偿
   useSharedStageProps({ enabled: isVrm && props.sharedProps !== undefined, placements: props.sharedProps, getController: () => controllerRef.current });
