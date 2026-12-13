@@ -77,6 +77,13 @@ export class VrmSeatSequence {
     this.stop(reason);
   }
 
+  /** 控制器销毁：只作废逻辑代际，不再访问 vrm/pose/props。 */
+  abort(): void {
+    this.logic.abort('dispose');
+    this.propId = null;
+    this.lastWalk = null;
+  }
+
   standUp(): void {
     this.stop('stand-up');
   }

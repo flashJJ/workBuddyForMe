@@ -99,13 +99,19 @@ export class SeatSequence {
 
   /** 外部打断：走近/对齐直接停；已入座先起身。 */
   cancel(now: number, reason: string): SeatSequenceCommand[] {
-    if (this.phase === 'idle') return [];
+    if (this.phase === 'idle' || this.phase === 'standing') return [];
     this.failureReason = reason;
     if (this.phase === 'sitting' || this.phase === 'seated') {
       return this.enter('standing', now, { type: 'stand' });
     }
     this.phase = 'idle';
     return [{ type: 'halt' }];
+  }
+
+  /** 运行时销毁：不产出任何姿势命令，旧控制器不得在 dispose 后继续起身/走位。 */
+  abort(reason = 'dispose'): void {
+    this.phase = 'idle';
+    this.failureReason = reason;
   }
 
   /** 运行时拒绝（座面校验失败 / 解析失败）时由适配器回报。 */

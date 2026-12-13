@@ -62,6 +62,11 @@ export class VrmSeatControls {
     this.sequence.cancel(reason);
   }
 
+  /** 模型卸载：不发出 stand/halt，避免已释放骨骼被旧回调改写。 */
+  dispose(): void {
+    this.sequence.abort();
+  }
+
   updateSequence(): void {
     this.sequence.update();
   }

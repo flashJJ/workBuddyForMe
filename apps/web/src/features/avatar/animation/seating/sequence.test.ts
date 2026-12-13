@@ -112,4 +112,19 @@ describe('seat sequence', () => {
     expect(seq.start(300)).toEqual([{ type: 'walk' }]);
     expect(seq.failure).toBeNull();
   });
+
+  it('ignores duplicate cancel while standing and abort leaves no follow-up work', () => {
+    const seq = new SeatSequence();
+    seq.start(0);
+    seq.update(100, observe({ gapM: 0.05 }));
+    seq.update(200, observe({ gapM: 0.05, facingSettled: true }));
+    seq.update(300, observe({ gapM: 0.05, seatWeight: 1 }));
+    expect(seq.cancel(400, 'drag')).toEqual([{ type: 'stand' }]);
+    expect(seq.cancel(450, 'drag-again')).toEqual([]);
+    expect(seq.current).toBe('standing');
+    seq.abort();
+    expect(seq.current).toBe('idle');
+    expect(seq.active).toBe(false);
+    expect(seq.update(500, observe({ seatWeight: 0 }))).toEqual([]);
+  });
 });

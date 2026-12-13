@@ -128,7 +128,7 @@ export class VrmController implements VrmControllerLike {
   /** fitVrmToCamera 之前调：采样整个动作池的包围盒并集给取景用 */
   primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null { return this.poseTrace.primeForFit(() => this.mixer.primeForFit()); }
 
-  startInteraction(kind: InteractionKind): void { if (!this.disposed) this.interaction.start(kind); }
+  startInteraction(kind: InteractionKind): void { if (!this.disposed) { this.seats.cancelSequence('touch'); this.interaction.start(kind); } }
 
   endInteraction(_kind?: InteractionKind): void {
     if (this.disposed) return;
@@ -175,7 +175,7 @@ export class VrmController implements VrmControllerLike {
   setStageFacing(yaw: number): void { if (this.disposed) return; this.seats.cancelSequence('stage-facing'); this.pose.setFacing(yaw); }
   moveStageTo(target: { x: number; z: number }, options?: { durationMs?: number }): void { if (this.disposed) return; this.seats.cancelSequence('external-move'); this.pose.stageMove.moveTo(target, options?.durationMs); }
   stopStageMove(): void { if (!this.disposed) { this.seats.cancelSequence('stop-move'); this.pose.stageMove.stop(); } } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; }
-  setRaised(raised: boolean): void { if (!this.disposed) this.pose.setRaised(raised); }
+  setRaised(raised: boolean): void { if (this.disposed) return; if (raised) this.seats.cancelSequence('user-drag'); this.pose.setRaised(raised); }
   /** M0c：播放/停止 L3 分层行为（behavior.*），enter/loop/exit 由动效库单时钟推进 */
   playBehavior(id: string): boolean { if (this.disposed) return false; this.seats.cancelSequence('behavior'); return this.pose.playBehavior(id); }
   /** 场景 cue：强制接管，清空排队行为，避免连续点击拥塞 */
@@ -223,7 +223,7 @@ export class VrmController implements VrmControllerLike {
   setLipLevel(level: number): void { if (!this.disposed) this.face.setLipLevel(level); }
   setExpression(tag: ExpressionTag, intensity: 1 | 2 | 3 = 2): void { if (!this.disposed) this.face.setExpression(tag, intensity); }
   /** 注意：renderer 和 scene 的 dispose 由 vrm-canvas.tsx 的 disposeVrm 统一处理 */
-  dispose(): void { if (this.disposed) return; this.seats.cancelSequence('dispose'); this.disposed = true; this.mixer.dispose(); this.props.dispose(); }
+  dispose(): void { if (this.disposed) return; this.disposed = true; this.seats.dispose(); this.mixer.dispose(); this.props.dispose(); }
   // 核心 update（固定 10 步）。
   update(speaking: boolean, getLevel: () => number, listening = false): void {
     if (this.disposed) return;
