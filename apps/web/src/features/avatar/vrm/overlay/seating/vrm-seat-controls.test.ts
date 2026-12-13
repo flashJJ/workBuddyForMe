@@ -15,7 +15,10 @@ function setup() {
   };
   const pose = {
     setSeatTarget,
-    seatDebug: { weight: 1 },
+    seatDebug: {
+      weight: 1,
+      rig: { hipLocalY: 0.9, ankleLocalY: 0.08, legLengthM: 0.82, forwardZ: 1 },
+    },
     stageMove,
     setFacing: vi.fn(),
     facingTarget: 0,
@@ -46,6 +49,16 @@ describe('VrmSeatControls prop release', () => {
     controls.onPropReleased('chair-a');
     expect(stageMove.stop).toHaveBeenCalledTimes(1);
     expect(controls.debug.sequence).toMatchObject({ phase: 'idle', failure: 'seat-removed' });
+  });
+
+  it('座高/腿长不合法时在起步前拒绝，不移动也不钉椅子', () => {
+    const { controls, stageMove } = setup();
+    const props = (controls as unknown as { props: { seatSpec: ReturnType<typeof vi.fn> } }).props;
+    props.seatSpec.mockReturnValue({ seat: { height: 1.05 } });
+    const result = controls.sitAt('chair-a');
+    expect(result).toMatchObject({ ok: false, reasons: ['seat-height-out-of-range'] });
+    expect(stageMove.moveTo).not.toHaveBeenCalled();
+    expect(controls.debug.sequence).toMatchObject({ phase: 'idle' });
   });
 
   it('其他椅子被移除不会影响当前座椅', () => {
