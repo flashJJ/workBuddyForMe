@@ -20,6 +20,8 @@ interface SeatPoseTarget extends SeatSequencePose {
  */
 export class VrmSeatControls {
   private lastResolution: ResolvedSeatDebug | null = null;
+  /** 当前坐姿目标对应的座椅实例； debug 坐姿没有 propId，保持 null */
+  private currentPropId: string | null = null;
   private readonly sequence: VrmSeatSequence;
 
   constructor(
@@ -41,16 +43,18 @@ export class VrmSeatControls {
     this.lastResolution = resolved;
     if (!resolved.target) return { ok: false, reasons: resolved.reasons, resolution: resolved };
     const invalid = this.pose.setSeatTarget(resolved.target);
-    return invalid
-      ? { ok: false, reasons: [invalid], resolution: resolved }
-      : { ok: true, reasons: [], resolution: resolved };
+    if (invalid) return { ok: false, reasons: [invalid], resolution: resolved };
+    this.currentPropId = resolved.propId;
+    return { ok: true, reasons: [], resolution: resolved };
   }
 
   sitOnDebug(seatY: number, floorY: number, z = 0): SitResult {
     this.sequence.cancel('direct-sit');
     const target = debugSeatTarget(seatY, floorY, z);
     const invalid = this.pose.setSeatTarget(target);
-    return invalid ? { ok: false, reasons: [invalid] } : { ok: true, reasons: [] };
+    if (invalid) return { ok: false, reasons: [invalid] };
+    this.currentPropId = null;
+    return { ok: true, reasons: [] };
   }
 
   /** S2：走到椅前 → 转身对齐 → 入座（失败原因见 debug.sequence） */
@@ -78,7 +82,19 @@ export class VrmSeatControls {
 
   /** 只清除坐姿目标（序列内部起身命令也走这里，避免递归） */
   clearSeatTarget(): void {
+    this.currentPropId = null;
     this.pose.setSeatTarget(null);
+  }
+
+  /** 椅子被 hide/场景回收：走近中立即停下，已坐下/入座中直接起身，避免悬在空中。 */
+  onPropReleased(propId: string): void {
+    if (this.sequence.ownsProp(propId)) {
+      this.sequence.cancel('seat-removed');
+      // sitting/seated 的 cancel 只发 stand，需在这里真正清目标；approach 无坐姿目标。
+      if (this.currentPropId === propId) this.clearSeatTarget();
+      return;
+    }
+    if (this.currentPropId === propId) this.standUp();
   }
 
   /** 只量座面、不做水平距离拒绝；走近序列据此计算还差多远。 */
