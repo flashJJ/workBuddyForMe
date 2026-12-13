@@ -13,7 +13,7 @@ import {
   computeSoleContact,
   summarizeLocomotion,
 } from './locomotion-metrics.mjs';
-import { selectFootVertex } from './locomotion-sample.mjs';
+import { selectFootVertex, summarizeSupportPhase } from './locomotion-sample.mjs';
 
 const C = 100;
 const foot = (x = 0, y = 0, z = 0) => [x, y, z];
@@ -360,6 +360,27 @@ test('鞋底顶点筛选：缺失 foot 索引时不得匹配 -1 或其他骨，�
   assert.deepEqual(selectFootVertex(indices, weights, 3, -1, 6), [1]);
   assert.deepEqual(selectFootVertex(indices, weights, 3, -1, -1), []);
   assert.deepEqual(selectFootVertex(indices, weights, 3, 17, -1), [2]);
+});
+
+test('采样器支撑相汇总保留 all/moving 与左右侧；缺显式地面时不伪造可用结果', () => {
+  const samples = Array.from({ length: 40 }, (_, i) => ({
+    at: i * C, clipTime: i / 30, scene: { position: [0, 0, 0] },
+    leftFoot: [0, 0.06, 0], rightFoot: [0, 0.06, 0], soles: { left: 0, right: 0 },
+    contacts: { left: { mesh: 'm', vertex: 3, p: [0, 0, 0] },
+      right: { mesh: 'm', vertex: 4, p: [0, 0, 0] } },
+  }));
+  const missing = summarizeSupportPhase(samples);
+  assert.equal(missing.groundY, null);
+  assert.equal(missing.all.left.available, false);
+  assert.equal(missing.moving.right.reason, 'ground_required');
+  const report = summarizeSupportPhase(samples, { groundY: 0 });
+  assert.equal(report.all.left.supportPairs, 39);
+  assert.equal(report.all.right.supportPairs, 39);
+  assert.equal(report.all.left.contact.supportPairs, 39);
+  assert.equal(report.all.left.contact.world.p95Mps, 0);
+  assert.equal(report.moving.left.supportPairs, 0);
+  assert.equal(report.moving.left.rejected.rootStationary, 39);
+  assert.equal(report.all.left.slipSpace, 'world');
 });
 
 test('自定义接地/速度阈值生效，非法阈值被有界夹紧', () => {
