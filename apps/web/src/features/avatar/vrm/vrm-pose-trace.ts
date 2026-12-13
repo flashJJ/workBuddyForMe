@@ -2,6 +2,7 @@ import { FINGER_SEGMENTS } from '@wbfm/motion/poses';
 import type { BoneQuat } from '../animation/contracts';
 import type { Skeleton } from '../animation/skeleton';
 import type { NormalizedBoneRef } from '../pose/bones';
+import type { OrientationFrame } from '@wbfm/shared/schemas';
 
 /**
  * T9.2：握伞手状态基准环形记录（仅 dev 手动 enable）。
@@ -24,6 +25,8 @@ export interface PoseTraceFrameMeta {
   scriptMotion: string | null;
   prop: string | null;
   hand?: 'left' | 'right' | 'both' | null;
+  orientation?: OrientationFrame | null;
+  sceneRotationY?: number | null;
   camera?: TraceCameraLike;
 }
 
@@ -55,6 +58,8 @@ interface TraceFrame {
   scriptMotion: string | null;
   prop: string | null;
   hand: string | null;
+  orientation: OrientationFrame | null;
+  sceneRotationY: number | null;
   camera: [number, number, number, number] | null;
   bones: Record<string, TraceBoneFrame>;
 }
@@ -223,6 +228,8 @@ export class VrmPoseTrace {
       scriptMotion: meta.scriptMotion,
       prop: meta.prop,
       hand: meta.hand ?? null,
+      orientation: meta.orientation ?? null,
+      sceneRotationY: meta.sceneRotationY ?? null,
       camera: meta.camera
         ? [meta.camera.fov, meta.camera.position.x, meta.camera.position.y, meta.camera.position.z]
         : null,

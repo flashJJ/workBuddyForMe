@@ -27,6 +27,10 @@ export interface VrmDebugProbe {
   state: () => Record<string, unknown>;
   /** T9.2：手动开启的姿态基准环形记录；CDP 用 probe.trace.snapshot() 导出 */
   trace: VrmPoseTrace;
+  /** v7.7：仅 dev/CDP 的 yaw 注意力注入；不开放网页任意 IPC。 */
+  setAttentionYaw(yaw: number, options?: { ttlMs?: number; generation?: number; attentionId?: string }): boolean;
+  clearAttention(): void;
+  spatialDebug(): Record<string, unknown>;
 }
 
 /** 仅 dev：安装 MCP/CDP 可读的运行时探针；生产环境返回 null */
@@ -39,6 +43,7 @@ export function installVrmDebugProbe(
   getResources?: () => VrmResourceSnapshot,
 ): VrmDebugProbe | null {
   if (process.env.NODE_ENV === 'production') return null;
+  let attentionGeneration = 0;
   const probe: VrmDebugProbe = {
     three: THREE,
     vrm,
@@ -48,6 +53,18 @@ export function installVrmDebugProbe(
     fit: null,
     resources: getResources ?? (() => ({ geometries: 0, textures: 0, programs: 0 })),
     trace: controller.poseTrace,
+    setAttentionYaw: (yaw, options = {}) => {
+      if (!Number.isFinite(yaw) || Math.abs(yaw) > Math.PI * 2) return false;
+      const now = Date.now();
+      attentionGeneration = Math.max(attentionGeneration + 1, options.generation ?? 0);
+      const ttlMs = Math.max(1, Math.min(3_600_000, options.ttlMs ?? 60_000));
+      return controller.setAttentionTarget({
+        kind: 'yaw', source: 'debug', attentionId: options.attentionId ?? `debug-yaw-${attentionGeneration}`,
+        generation: attentionGeneration, yaw, observedAt: now, expiresAt: now + ttlMs,
+      });
+    },
+    clearAttention: () => controller.clearAttention(),
+    spatialDebug: () => controller.spatialDebug(),
     state: () => ({
       scale: vrm.scene.scale.toArray(),
       pos: vrm.scene.position.toArray(),

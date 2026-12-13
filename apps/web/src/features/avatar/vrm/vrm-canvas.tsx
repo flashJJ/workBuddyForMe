@@ -4,6 +4,7 @@ import * as React from 'react';
 import {
   parseVrmAvatarId,
   DEFAULT_MOTION_MOOD,
+  type AttentionTarget,
   type CameraRigView,
   type MotionMood,
   type StageLightingRig,
@@ -19,6 +20,8 @@ import { DEFAULT_MOTION_CONTENT, type MotionContent } from '../animation';
 import { useMotionContent } from '../animation/content/use-motion-content';
 import { usePropContent } from './props/use-prop-content';
 import type { PropRegistry } from './props/prop-manifest';
+import type { ScreenDirection } from '../performance/attention/director';
+import { useVrmAttention } from './session/use-vrm-attention'; import { syncAttentionController } from './session/attention-controller-sync';
 
 export type { VrmControllerLike };
 export type { VRM } from '@pixiv/three-vrm';
@@ -46,6 +49,9 @@ export interface VrmCanvasProps {
   /** v3.0 P1：睡眠（闭眼/低头/动作减速） */
   sleeping?: boolean;
   faceAway?: boolean;
+  attentionTarget?: AttentionTarget | null;
+  attentionEnabled?: boolean;
+  resolveAttentionScreen?: (target: AttentionTarget, now: number) => ScreenDirection | null;
   /** v3.5：桌宠大小（只影响取景比例；主窗形象栏忽略） */
   petSize?: 'sm' | 'md' | 'lg';
   /** v6.2 M1：舞台运镜 rig（脚本模式下发；变化时重新取景） */
@@ -93,6 +99,9 @@ export function VrmCanvas({
   frameMode = 'idle',
   sleeping = false,
   faceAway = false,
+  attentionTarget = null,
+  attentionEnabled = false,
+  resolveAttentionScreen,
   petSize,
   cameraRig = null,
   lightingRig = null,
@@ -136,6 +145,7 @@ export function VrmCanvas({
   const frameModeRef = React.useRef(frameMode);
   const sleepingRef = React.useRef(sleeping);
   const faceAwayRef = React.useRef(faceAway);
+  const attentionRef = useVrmAttention(controllerRefInternal, { target: attentionEnabled ? attentionTarget : null, resolver: resolveAttentionScreen });
   const onModelRectRef = React.useRef(onModelRect);
   const onFrameRef = React.useRef(onFrame);
   const onReadyRef = React.useRef(onReady);
@@ -155,13 +165,9 @@ export function VrmCanvas({
       controllerRefInternal.current?.setExpression(expression, expressionIntensity);
     }
   }, [expression, expressionIntensity]);
-  React.useEffect(() => {
-    stageFacingRef.current = stageFacing;
-    controllerRefInternal.current?.setStageFacing(stageFacing);
-  }, [stageFacing]);
+  React.useEffect(() => { stageFacingRef.current = stageFacing; controllerRefInternal.current?.setStageFacing(stageFacing); }, [stageFacing]);
   React.useEffect(() => { moodRef.current = mood; }, [mood]);
-  React.useEffect(() => { relationshipLevelRef.current = relationshipLevel; }, [relationshipLevel]);
-  React.useEffect(() => { frameModeRef.current = frameMode; }, [frameMode]);
+  React.useEffect(() => { relationshipLevelRef.current = relationshipLevel; }, [relationshipLevel]); React.useEffect(() => { frameModeRef.current = frameMode; }, [frameMode]);
   React.useEffect(() => { sleepingRef.current = sleeping; }, [sleeping]);
   React.useEffect(() => { onModelRectRef.current = onModelRect; }, [onModelRect]);
   React.useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
@@ -205,11 +211,7 @@ export function VrmCanvas({
     controllerRefInternal.current?.setSleeping(sleeping);
   }, [sleeping]);
 
-  React.useEffect(() => {
-    faceAwayRef.current = faceAway;
-    controllerRefInternal.current?.setFaceAway(faceAway);
-  }, [faceAway]);
-
+  React.useEffect(() => { faceAwayRef.current = faceAway; controllerRefInternal.current?.setFaceAway(faceAway); }, [faceAway]);
   const fileRef = parseVrmAvatarId(modelId);
 
   // 运行时只建一次：换模型走下面的 loadModel，不重建 renderer/canvas
@@ -242,6 +244,7 @@ export function VrmCanvas({
       }),
       onController: (controller) => {
         controllerRefInternal.current = controller;
+        if (controller) syncAttentionController(controller, attentionRef.current);
         const external = externalControllerRef.current;
         if (external) external.current = controller;
       },

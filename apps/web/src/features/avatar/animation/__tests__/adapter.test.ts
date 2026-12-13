@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import { describe, expect, it } from 'vitest';
 import { VrmAnimationRuntime, createVrmSkeleton } from '../adapters/vrm';
+import { ROOT_MOTIONS, type RootMotionSampler } from '../adapters/vrm-root';
 import { rigFrameOf } from '../adapters/vrm-skeleton';
 import type { BoneQuat } from '../contracts';
 import type { NormalizedBoneRef } from '../../pose/bones';
@@ -157,6 +158,74 @@ describe('VrmAnimationRuntime', () => {
     const elapsed = runtime.snapshot.elapsedMs;
     runtime.update(0);
     expect(runtime.snapshot.elapsedMs).toBe(elapsed);
+  });
+
+  it('advanceFrame 冻结 root/快照/claims，composeFrame 不二次消费 root 轨道', () => {
+    const rootId = 'test.frozen-root';
+    const previous = ROOT_MOTIONS[rootId];
+    let samples = 0;
+    const sampler: RootMotionSampler = (out, ms) => { samples += 1; out.yaw = 0.2 + ms / 1000; };
+    (ROOT_MOTIONS as Record<string, RootMotionSampler>)[rootId] = sampler;
+    try {
+      const definition = {
+        id: 'test.frozen-behavior', priority: 3 as const, interrupt: 'all' as const,
+        loop: { tracks: [
+          { kind: 'root' as const, motion: rootId },
+          { kind: 'look' as const, target: 'camera' as const, weight: 0.5 },
+          { kind: 'pose' as const, pose: 'pose.head-down', mask: { include: ['head' as const] }, weight: 0.8 },
+        ] },
+      };
+      // 通过公开内容库注入测试行为，避免改写生产行为表。
+      const custom = new VrmAnimationRuntime(makeRig().bones, {
+        version: 'test', poses: [], motions: [], behaviors: [definition],
+      });
+      custom.captureBase(); custom.captureFrame();
+      expect(custom.play(definition.id, true)).toBe(true);
+      const frame = custom.advanceFrame(100);
+      const snapshot = { ...frame.snapshot };
+      const root = { ...frame.root };
+      const claims = [...frame.claims];
+      const weight = frame.snapshot.weight;
+      custom.runner.update(500);
+      expect(frame.snapshot).toEqual(snapshot);
+      expect(frame.root).toEqual(root);
+      expect(frame.claims).toEqual(claims);
+      expect(frame.claims).toHaveLength(1);
+      expect(frame.look).toHaveLength(1);
+      expect(samples).toBe(1);
+      custom.composeFrame();
+      expect(samples).toBe(1);
+      expect(custom.activeLookWeight).toBeCloseTo(weight * 0.5, 6);
+    } finally {
+      const roots = ROOT_MOTIONS as Record<string, RootMotionSampler | undefined>;
+      if (previous) roots[rootId] = previous;
+      else delete roots[rootId];
+    }
+  });
+
+  it('未知 root 轨道输出零；重复 compose 不重复消费 look', () => {
+    const definition = {
+      id: 'test.missing-root', priority: 3 as const, interrupt: 'all' as const,
+      loop: { tracks: [
+        { kind: 'root' as const, motion: 'motion.does-not-exist' },
+        { kind: 'look' as const, target: 'camera' as const, weight: 0.4 },
+      ] },
+    };
+    const runtime = new VrmAnimationRuntime(makeRig().bones, {
+      version: 'test', poses: [], motions: [], behaviors: [definition],
+    });
+    runtime.captureBase(); runtime.captureFrame();
+    expect(runtime.play(definition.id, true)).toBe(true);
+    runtime.advanceFrame(100);
+    expect(runtime.root).toEqual({ y: 0, yaw: 0, roll: 0 });
+    runtime.composeFrame();
+    const look = runtime.activeLookWeight;
+    runtime.composeFrame();
+    expect(runtime.activeLookWeight).toBe(look);
+    runtime.stop(); runtime.advanceFrame(400); runtime.composeFrame();
+    expect(runtime.active).toBe(false);
+    expect(runtime.root).toEqual({ y: 0, yaw: 0, roll: 0 });
+    expect(runtime.activeLookWeight).toBe(0);
   });
 
   it('lifted 行为输出 root 位移，结束后归零', () => {

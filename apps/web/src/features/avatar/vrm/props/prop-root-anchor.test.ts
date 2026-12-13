@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
 import { VrmPropLayer, type PropAssetLoader } from './vrm-prop-layer';
 import { PROPS } from './prop-manifest';
+import { VrmController } from '../vrm-controller';
 
 const ROOT_NAME = 'wbfm-prop-root';
 
@@ -37,6 +38,45 @@ function stub() {
 }
 
 const rootOf = (stage: THREE.Object3D) => stage.children.find((child) => child.name === ROOT_NAME)!;
+
+describe('v7.7 控制器同帧顺序', () => {
+  it('props.syncRoot 在 body/stageMove 与 OrientationFrame 之后读取本帧锚点', () => {
+    const events: string[] = [];
+    const scene = new THREE.Object3D();
+    const pose = {
+      behavior: { id: null }, accent: null, reacting: false, raised: false, seated: false,
+      scriptMotion: null, previewing: false, stageMove: { moving: false },
+      propAnchor: { x: 0.75, y: 0.5, z: 0, yaw: 0.2 }, propScale: 1,
+      setLiveliness() {}, resetOverlayBones() {}, rememberFrame() {}, restoreMixerFrame() {},
+      captureMixerPose() {}, advanceFrame() { events.push('advance'); }, applySquash() {},
+      prepareAttentionTurn() {}, freezeOrientation() { events.push('orientation'); }, applyHeadOverlay() {},
+      applyInteractionAngles() {}, relaxArms() {}, applyBodyIdle() { scene.position.x = 0.75; events.push('body'); },
+      applyStageLimbFidget() {}, applyPropHold() {}, clampHeadComposite() {}, applyMorph() {},
+    };
+    const props = {
+      hold: null,
+      syncRoot(anchor: { x: number }) { events.push(`sync:${anchor.x}`); },
+      update() {},
+    };
+    const controller = Object.create(VrmController.prototype) as VrmController;
+    Object.assign(controller, {
+      disposed: false, clock: { getDelta: () => 1 / 60, elapsedTime: 0 },
+      interaction: { tick() {}, currentPhase: 'idle', isLooping: false, overlayAngles: () => ({ yaw: 0, pitch: 0 }) },
+      tension: { tick: () => 0 },
+      lastPhase: 'idle', mixer: {
+        update() {}, tickRotation() {}, usesProceduralPose: true, hasGesture: false,
+        idleClipAnimatesArms: false,
+      },
+      pose, props, face: { checkFlashExpiry() {}, applyExpressionLayer() {}, applyLipSync() {}, applyBlink() {} },
+      frames: { beginFrame() {}, allows: () => false, commit() {} },
+      handSettle: { update() {} }, ambient: { tick() {} }, poseTrace: { active: false },
+      camera: {}, vrm: { update() {} }, tail: { update() {} },
+      renderer: { render() {} }, scene,
+    });
+    controller.update(false, () => 0);
+    expect(events).toEqual(['advance', 'orientation', 'body', 'sync:0.75']);
+  });
+});
 
 describe('v6.18 道具根锚点契约', () => {
   it('propRoot 跟锚点并随角色缩放，落点保持比例', async () => {

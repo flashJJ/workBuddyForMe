@@ -72,6 +72,9 @@ interface Props {
   relationshipLevel: number;
   /** v2.2：情绪档位（待机动作挑选） */
   mood: MotionMood;
+  /** v7.7：可选 pet 注意力目标；默认 null，不改变旧 pointer/away 行为。 */
+  attentionTarget?: import('@wbfm/shared/schemas').AttentionTarget | null;
+  resolveAttentionScreen?: (target: import('@wbfm/shared/schemas').AttentionTarget, now: number) => import('@/features/avatar').ScreenDirection | null;
 }
 
 /**
@@ -92,6 +95,8 @@ export function PetStage({
   getLevel,
   relationshipLevel,
   mood,
+  attentionTarget = null,
+  resolveAttentionScreen,
 }: Props) {
   const { t } = useI18n();
   const { data: settings } = useSettings();
@@ -379,6 +384,9 @@ export function PetStage({
           frameMode={frameMode}
           sleeping={sleeping}
           faceAway={faceAway}
+          attentionEnabled={true}
+          attentionTarget={attentionTarget}
+          resolveAttentionScreen={resolveAttentionScreen}
           petSize={petSize}
           chibi={chibi}
           scenePropsEnabled={voiceSettings?.petScenePropsEnabled !== false}

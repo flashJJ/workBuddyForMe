@@ -1,22 +1,15 @@
-import * as THREE from 'three';
-import { SceneFacing } from './props/scene/scene-facing';
+import type { OrientationFrame } from '@wbfm/shared/schemas';
+import { OrientationRuntime, SCENE_BOUND_FACING_LIMIT, SceneFacing } from './props/scene/scene-facing';
+import { sceneSetIdForBehavior } from './props/scene/scene-sets';
 import type { VRM } from '@pixiv/three-vrm';
-import { GAZE_IDLE_RESET_MS, GAZE_SMOOTH, normalizeGaze, rigPitchSign } from '../performance/gaze';
-import { smoothDamp } from '../animation/math';
-import { GestureState, type ProceduralGestureKind } from '../performance/gesture';
+import type { ProceduralGestureKind } from '../performance/gesture';
+import { rigPitchSign } from '../performance/gaze';
 import { TurnState } from '../performance/turn';
 import type { NormalizedBoneRef } from '../pose/bones';
-import {
-  aimEyeTarget,
-  applyClipHead,
-  applyHeadInteraction,
-  applyNeckIdlePitch,
-  applyProceduralHead,
-  applySpineYaw,
-} from '../pose/head-overlay';
+import { applyHeadInteraction } from '../pose/head-overlay';
 import { VrmAnimationRuntime } from '../animation/adapters/vrm';
 import type { MotionContent } from '../animation';
-import { collectBehaviorClaims, type BehaviorClaim } from '../animation/frame/behavior-claims'; import { maskIncludes } from '../animation/mask';
+import type { BehaviorClaim } from '../animation/frame/behavior-claims'; import { maskIncludes } from '../animation/mask';
 import { poseForHold } from './prop-hold-pose';
 import { settleIdleHands } from '../animation/arms/settle';
 import { relaxIdleArms } from '../animation/arms/relax'; import { guardArmHang as guardIdleArmHang } from '../animation/arms/guard';
@@ -37,15 +30,17 @@ import type { SeatAnchor } from '../animation/seating';
 import { rigFrameOf } from '../animation/adapters/vrm-skeleton';
 import { DEFAULT_LIVELINESS, type LivelinessParams } from '../animation/liveliness';
 import { createVrmMorphExecutor } from '../animation/adapters/vrm-morph';
-import { resolveGazeTarget } from '../pose/gaze-resolver';
-import { GazeSaccadeState } from '../performance/gaze';
+import { VrmHeadOverlay } from './overlay/vrm-head-overlay';
+import { VrmAttentionRuntime } from '../performance/attention/attention-runtime';
+import type { AttentionTarget } from '@wbfm/shared/schemas';
+import type { ScreenDirection } from '../performance/attention/director';
 import type { RunnerSnapshot } from '../animation/behavior';
 import type { BehaviorDebugSnapshot } from '../animation/observability';
 import type { MorphDebugSnapshot } from '../animation/morph';
 
 export type { NormalizedBoneRef } from '../pose/bones';
 
-const ROLL_AXIS = new THREE.Vector3(0, 0, 1); const OVERLAY_BONES = ['head', 'spine', 'neck'] as const;
+const OVERLAY_BONES = ['head', 'spine', 'neck'] as const;
 
 /** 姿态叠加层：squash / 头部叠加（视线/手势/转身）/ 呼吸与身体微摆，全部叠加在动画之上 */
 export class VrmPoseLayer {
@@ -55,21 +50,13 @@ export class VrmPoseLayer {
   readonly stageMove = new VrmStageMove();
   /** 基准朝向：VRM0 经 rotateVRM0 后为 π，微摆必须在其上叠加 */
   private baseSceneRotationY = 0;
-  private gazeNx = 0;
-  private gazeNy = 0;
-  private lastGazeAt = 0;
-  private headYaw = 0;
-  private headPitch = 0;
-  private spineYaw = 0;
-  private headYawOffset = 0; // 点击头部微倾
-  private readonly saccade = new GazeSaccadeState();
-  private eyeSaccade = { yaw: 0, pitch: 0 }; private headSaccade = { yaw: 0, pitch: 0 };
+  private readonly headOverlay: VrmHeadOverlay;
+  private readonly attention = new VrmAttentionRuntime();
   private sleeping = false;
+  private faceAway = false;
   private readonly stageFidgets = new VrmStageFidgets(); private stageMode = false;
   /** 俯仰旋转方向：VRM0 为 -1、VRM1 为 +1（按头部世界 X 轴标定） */
   private readonly pitchSign: number;
-  /** 程序化手势（点头/歪头/瞥一眼）：动作池为空或环境调度触发 */
-  private readonly gesture = new GestureState();
   /** 背对/转身（久无交互 → π，被交互 → 0） */
   private readonly turn = new TurnState();
   /** M0c：行为/姿势分层库的 VRM 运行时（骨架快照 + Composer + root 偏移） */
@@ -81,11 +68,11 @@ export class VrmPoseLayer {
   private readonly squash: VrmSquash; // 触摸 squash 包络
   private readonly seating: VrmSeating; // 坐窗沿/坐桌沿（高度锚点 + 腿部 IK）
   private baseSceneRotationZ = 0;
-  /** VRM lookAt 的眼睛目标（独立对象，不参与取景包围盒） */
-  private readonly gazeTarget = new THREE.Object3D();
-  private readonly headWorld = new THREE.Vector3();
   /** 舞台朝向 + v6.18 场景锁（伏案期间不允许整个背对） */
   private readonly sceneFacing = new SceneFacing();
+  private readonly orientation = new OrientationRuntime();
+  private pendingFrame: OrientationFrame | null = null;
+  private frameReady = false;
   private trace: VrmPoseTrace | null = null;
   constructor(
     vrm: VRM,
@@ -99,7 +86,7 @@ export class VrmPoseLayer {
     this.baseSceneRotationZ = vrm.scene.rotation.z;
     const headBone = normBones.get('head');
     this.pitchSign = headBone ? rigPitchSign(headBone.node) : 1;
-    this.lastGazeAt = performance.now();
+    this.headOverlay = new VrmHeadOverlay(vrm, normBones);
     this.anim = new VrmAnimationRuntime(normBones, content, rigFrameOf(this.vrm, this.pitchSign)); this.anim.captureBase();
     this.idleOverlay = new VrmIdleOverlay(this.anim); this.scriptMotionOverlay = new VrmScriptMotionOverlay(this.anim);
     this.liveliness = new VrmLiveliness(normBones, this.anim, DEFAULT_LIVELINESS);
@@ -111,7 +98,6 @@ export class VrmPoseLayer {
       this.anim.attachMorph(morph);
       if (!morph.available) console.warn(`[motion] 行为表情停用：${morph.warning ?? '未知原因'}`);
     }
-    if (vrm.lookAt) vrm.lookAt.target = this.gazeTarget;
   }
   /** T9.2：接线；trace 由 controller 构造后注入 */
   attachPoseTrace(trace: VrmPoseTrace): void { this.trace = trace; trace.bindBones(this.normBones); trace.bindSkeleton(this.anim.skeleton); }
@@ -125,16 +111,11 @@ export class VrmPoseLayer {
   get propAnchor(): { x: number; y: number; z: number; yaw: number } {
     return { x: this.vrm.scene.position.x, y: this.baseSceneY, z: this.vrm.scene.position.z, yaw: this.sceneFacing.current };
   }
-  setGaze(nx: number, ny: number): void {
-    const [x, y] = normalizeGaze(nx, ny);
-    this.gazeNx = x;
-    this.gazeNy = y;
-    this.lastGazeAt = performance.now();
-  }
+  setGaze(nx: number, ny: number): void { this.headOverlay.setGaze(nx, ny); }
   /** v3.0 P1：睡眠时收起视线并低头（闭眼由脸层负责） */
   setSleeping(sleeping: boolean): void {
     this.sleeping = sleeping;
-    if (sleeping) { this.gazeNx = 0; this.gazeNy = 0; }
+    if (sleeping) this.headOverlay.clearGaze();
   }
   resetOverlayBones(): void {
     for (const name of OVERLAY_BONES) {
@@ -143,7 +124,7 @@ export class VrmPoseLayer {
     }
   }
   captureMixerPose(): void { this.anim.captureFrame(); } restoreMixerFrame(): void { this.anim.restoreMixerFrame(); } rememberFrame(): void { this.anim.rememberFrame(); }
-  nudgeHead(): void { this.headYawOffset = (Math.random() - 0.5) * 0.15; } playGesture(kind: ProceduralGestureKind): void { this.gesture.play(kind); }
+  nudgeHead(): void { this.headOverlay.nudge(); } playGesture(kind: ProceduralGestureKind): void { this.headOverlay.playGesture(kind); }
   /** 触摸反应（L2 一次性动作）；返回 false 表示动作缺失，可回退其他手势 */
   playReaction(id: string, durationMs = 720): boolean { return this.idleOverlay.playReaction(id, durationMs); }
   /** P8 桥接点 3：剧本动作专用槽位（全身体，不与触摸反应互抢）；返回 false = 未注册 */
@@ -157,7 +138,10 @@ export class VrmPoseLayer {
   get accent(): string | null { return this.idleOverlay.accentId; } get scriptMotion(): string | null { return this.scriptMotionOverlay.motionId; }
   motionDuration(id: string): number { return this.anim.motions.get(id)?.durationMs ?? 0; }
   /** 久无交互背对 / 被交互转回 */
-  setFaceAway(away: boolean): void { if (away) this.gesture.reset(); this.turn.setAway(away); } setScriptBusy(busy: boolean): void { this.idleOverlay.setScriptBusy(busy); } setStageStance(on: boolean): void { this.stageFidgets.setEnabled(on); this.stageMode = on; }
+  setFaceAway(away: boolean): void { this.faceAway = away; if (away) this.headOverlay.resetGesture(); if (!this.attention.setFaceAway(away)) this.turn.setAway(away); }
+  setAttentionTarget(target: AttentionTarget, resolver?: (target: AttentionTarget, now: number) => ScreenDirection | null): boolean { return this.attention.setTarget(target, resolver); }
+  clearAttention(source?: AttentionTarget['source']): void { if (source) this.attention.clear(source); else { this.attention.disable(); this.turn.setAway(this.faceAway); } }
+  get attentionDecision() { return this.attention.current; } setScriptBusy(busy: boolean): void { this.idleOverlay.setScriptBusy(busy); } setStageStance(on: boolean): void { this.stageFidgets.setEnabled(on); this.stageMode = on; }
   /** 被拎起 / 放下：强制接管，松手立即进 land，不排队等 exit */
   setRaised(raised: boolean): void { if (raised) this.anim.play('behavior.lifted', true); else if (this.raised) this.anim.play('behavior.land', true); }
   get raised(): boolean { return this.anim.snapshot.id === 'behavior.lifted'; }
@@ -169,8 +153,12 @@ export class VrmPoseLayer {
   stopBehavior(id?: string, clearQueue = false): boolean { if (id && this.anim.snapshot.id !== id) return false; return this.anim.stop(clearQueue); }
   get behavior(): Readonly<RunnerSnapshot> { return this.anim.snapshot; }
 
-  /** 帧台账：本帧行为轨道写到的区域（只读投影，不改变执行） */
-  get behaviorClaims(): readonly BehaviorClaim[] { return collectBehaviorClaims(this.anim.runner); }
+  /** 帧台账：只读本次冻结的 claims，不随 runner 后续推进变化。 */
+  get behaviorClaims(): readonly BehaviorClaim[] { return this.anim.frameResult?.claims ?? []; }
+
+  /** v7.7：最近一次冻结的身体/手臂/道具共同朝向。 */
+  get orientationFrame(): OrientationFrame | null { return this.orientation.frame; }
+  get bodyYaw(): number { return this.vrm.scene.rotation.y; } // 采样只读 scene 实际回读角
 
   /** T1.8：行为观测快照（dev 预览面板 / __petDebug.behaviors） */
   get behaviorDebug(): BehaviorDebugSnapshot { return this.anim.debug; } get armIntentDebug(): string | null { return this.anim.armIntentDegraded; }
@@ -201,50 +189,75 @@ export class VrmPoseLayer {
 
   get seated(): boolean { return this.seating.active; }
 
+  /** 新帧入口：runner 只推进/采集一次，随后由 freezeOrientation 冻结朝向。 */
+  advanceFrame(dt: number): void { this.anim.advanceFrame(dt * 1000); this.frameReady = true; this.pendingFrame = null; }
+
+  private get bodyYawLimit(): number | undefined {
+    return this.behavior.id !== null && sceneSetIdForBehavior(this.behavior.id) !== null ? SCENE_BOUND_FACING_LIMIT : undefined;
+  }
+
+  /** 在 turn.update 前运行 Director；未启用时完全不改变旧 TurnState 目标。 */
+  prepareAttentionTurn(input: { now: number; dt: number; bodyYaw?: number; movementYaw?: number }): void {
+    if (!this.attention.enabled) return;
+    this.attention.prepareTurn(this.turn, {
+      ...input,
+      bodyYaw: input.bodyYaw ?? this.orientation.frame?.delta ?? this.turn.yaw,
+      sleeping: this.sleeping,
+      lookAtAvailable: Boolean(this.vrm.lookAt),
+      headAvailable: this.normBones.has('head'),
+      bodyYawLimit: this.bodyYawLimit,
+    });
+  }
+
+  /** root.yaw 已采集后、任何手臂/头部写入前冻结本帧朝向；不写骨骼。 */
+  freezeOrientation(t: number, dt: number, procedural: boolean, gazeWeight = 1): OrientationFrame {
+    if (this.pendingFrame) {
+      this.anim.setFrameYaw(this.pendingFrame.delta, this.pendingFrame.frameId);
+      return this.pendingFrame;
+    }
+    const root = this.anim.root;
+    const sway = this.sleeping ? 0 : Math.sin(t * 0.25) * (procedural ? 0.018 : 0.012);
+    const frame = this.orientation.freeze({
+      behaviorId: this.behavior.id,
+      baseSceneRotationY: this.baseSceneRotationY,
+      swayYaw: sway,
+      rootYaw: root.yaw,
+      dt,
+      turn: this.turn,
+      sceneFacing: this.sceneFacing,
+      attentionYaw: this.attention.attentionYaw,
+      movementYaw: this.attention.movementYaw,
+    });
+    this.attention.resolve(frame, gazeWeight, Boolean(this.vrm.lookAt), this.normBones.has('head'), this.bodyYawLimit);
+    this.pendingFrame = frame;
+    this.anim.setFrameYaw(frame.delta, frame.frameId);
+    return frame;
+  }
+
+  /** 兼容旧调用：未显式 advance 时，在 head 内完成推进、冻结与合成。 */
+  private prepareHeadFrame(t: number, dt: number, procedural: boolean, gazeWeight: number): void {
+    // 控制器已显式 advance 时只消费一次；旧的 head-only 调用仍逐帧推进。
+    if (!this.frameReady) this.advanceFrame(dt);
+    this.frameReady = false;
+    if (!this.pendingFrame) this.freezeOrientation(t, dt, procedural, gazeWeight);
+    this.anim.composeFrame();
+  }
+
   /** 头部叠加层（每帧 Step 4）：平滑追踪 + 脊柱微转 + lookAt 眼睛目标 */
   applyHeadOverlay(t: number, procedural: boolean, dt: number, gazeWeight: number, holdHand: 'left' | 'right' | 'both' | null = null): void {
-    // 世界方向手臂意图跟随转身：背对时左右手不会镜像到身体中线
-    this.anim.setFrameYaw(this.sceneFacing.delta);
-    this.anim.update(dt * 1000);
+    this.prepareHeadFrame(t, dt, procedural, gazeWeight);
     // 待机重心换脚 / 触摸反应：剧本动作激活时让位（独立槽位，P8 桥接点 3）
-    this.idleOverlay.update(t, procedural, this.sleeping || this.turn.away || this.seating.active, this.scriptMotionOverlay.active);
+    const away = this.faceAway;
+    this.idleOverlay.update(t, procedural, this.sleeping || away || this.seating.active, this.scriptMotionOverlay.active);
     // 坐姿层在待机层之后：坐姿覆盖腿/脊柱，再对脚踝做端点 IK
     this.seating.update(dt);
     // 剧本动作最后写：全身 mask，覆盖待机/坐姿；持物手让位给 prop:hold，非循环动作结尾自动淡出
     this.scriptMotionOverlay.update(dt * 1000, excludeHeldArms(SCRIPT_MOTION_MASK, holdHand));
-    const headRef = this.normBones.get('head');
-    if (!headRef) return;
     // 睡眠 / 背对时收起常规视线与环境漂移；行为 look 轨道可覆盖背对静默
-    const muted = this.sleeping || this.turn.away;
-    const target = resolveGazeTarget({
-      t,
-      pointerX: this.gazeNx,
-      pointerY: this.gazeNy,
-      gazeWeight,
-      idle: performance.now() - this.lastGazeAt > GAZE_IDLE_RESET_MS,
-      muted,
-      sleeping: this.sleeping,
-      look: this.anim.activeLookTarget,
-      lookWeight: this.anim.activeLookWeight,
-      pitchSign: this.pitchSign,
-    });
-    const saccade = this.saccade.update(performance.now(), dt, muted);
-    this.eyeSaccade = this.vrm.lookAt ? saccade : { yaw: 0, pitch: 0 };
-    const headTarget = this.vrm.lookAt ? saccade : { yaw: 0, pitch: 0 };
-    this.headSaccade.yaw = smoothDamp(this.headSaccade.yaw, headTarget.yaw, GAZE_SMOOTH.head * 0.8, dt); this.headSaccade.pitch = smoothDamp(this.headSaccade.pitch, headTarget.pitch, GAZE_SMOOTH.head * 0.8, dt);
-    this.headYaw = smoothDamp(this.headYaw, target.headYaw + this.headSaccade.yaw + (this.vrm.lookAt ? 0 : saccade.yaw), GAZE_SMOOTH.head, dt); this.headPitch = smoothDamp(this.headPitch, target.headPitch + this.headSaccade.pitch + (this.vrm.lookAt ? 0 : saccade.pitch), GAZE_SMOOTH.head, dt);
-    this.spineYaw = smoothDamp(this.spineYaw, target.spineYaw, GAZE_SMOOTH.spine, dt);
-    this.applySpineTilt();
-    this.applyNeckPitch();
-    this.applyEyeTarget(headRef);
-    const g = this.gesture.update();
-    const { headYaw, headPitch, headYawOffset, pitchSign } = this;
-    if (procedural) applyProceduralHead(headRef, t, headYaw, headPitch, headYawOffset, g, pitchSign);
-    else applyClipHead(headRef, headYaw, headPitch, headYawOffset, g, pitchSign);
-    // roll 只在头节点统一叠一次，不参与 yaw/pitch 的平滑
-    const rollQ = g.roll === 0 ? null : new THREE.Quaternion().setFromAxisAngle(ROLL_AXIS, g.roll);
-    if (rollQ) headRef.node.quaternion.premultiply(rollQ);
-    this.decayHeadOffset();
+    const behaviorLook = this.anim.activeLookTarget !== null && !this.sleeping;
+    const angles = this.attention.headAngles;
+    const attention = angles && !away && !behaviorLook ? angles : null;
+    this.headOverlay.update(t, procedural, dt, attention ? 0 : gazeWeight, this.sleeping || away, this.sleeping, this.anim, attention);
   }
   /** 待机手臂放松（A-pose → 自然下垂）+ 手部微动作组件；目标随转身角旋转，避免背对时双手收到中线 */
   relaxArms(weight: number, t: number): void {
@@ -267,34 +280,21 @@ export class VrmPoseLayer {
   /** 呼吸浮动 + 身体微摆（每帧 Step 5）；root 轨道叠加在基准变换之上 */
   applyBodyIdle(t: number, dt: number, breatheDeep: boolean, procedural: boolean, speaking = false): void {
     const root = this.anim.root;
+    const frame = this.pendingFrame ?? this.freezeOrientation(t, dt, procedural);
     this.stageMove.apply(this.vrm.scene, dt * 1000);
     this.liveliness.update(dt, this.sleeping, speaking);
     // 呼吸只走胸廓/脊柱骨骼；root Y 留给剧本 root、raised 与坐姿，避免整个人上下漂浮。
     this.vrm.scene.position.y = this.baseSceneY + root.y - this.seating.depth;
-    const sway = this.sleeping ? 0 : Math.sin(t * 0.25) * (procedural ? 0.018 : 0.012);
-    this.vrm.scene.rotation.y = this.sceneFacing.apply(this.behavior.id, this.baseSceneRotationY, this.turn.update(dt), sway + root.yaw, dt);
+    this.vrm.scene.rotation.y = frame.effectiveBodyYaw;
     this.vrm.scene.rotation.z = this.baseSceneRotationZ + root.roll;
     const legClaimed = this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'leftLeg') || maskIncludes(claim.mask, 'rightLeg'));
     this.stageFidgets.applyStance(this.normBones, legClaimed);
     this.handClearance.update(dt, this.sleeping);
     reapplyPalms(this.normBones); // 掌心的最后写者：呼吸/防穿模调整上臂之后重新滚腕
     this.previewPose.apply(performance.now());
+    this.pendingFrame = null;
+    this.frameReady = false;
   }
   /** v6.18 B-123：头颈合成限位；须在所有头部写入之后、vrm.update 之前调用 */
   clampHeadComposite(): void { const neck = this.normBones.get('neck'), head = this.normBones.get('head'); if (neck && head) clampHeadChain(neck, head, this.anim.skeleton.rigFrame); }
-  /** 脊柱跟随（幅度小、更慢）：叠加在当前姿态上，行为姿势不会被覆盖 */
-  private applySpineTilt(): void { const spine = this.normBones.get('spine'); if (spine && this.spineYaw !== 0) applySpineYaw(spine, this.spineYaw); }
-  /** 颈部待机下压：抵消模型默认后仰，视线/交互角度仍叠加在头部 */
-  private applyNeckPitch(): void { const neck = this.normBones.get('neck'); if (neck) applyNeckIdlePitch(neck, this.pitchSign); }
-
-  /** 眼睛追踪：lookAt 目标放在头部前方，左右/上下偏移由平滑后的头部角度换算 */
-  private applyEyeTarget(headRef: NormalizedBoneRef): void {
-    aimEyeTarget(Boolean(this.vrm.lookAt), headRef, this.headYaw, this.headPitch, this.gazeTarget, this.headWorld, this.eyeSaccade);
-  }
-
-  /** 点击微倾指数衰减（两条叠加路径共用） */
-  private decayHeadOffset(): void {
-    this.headYawOffset *= 0.85;
-    if (Math.abs(this.headYawOffset) < 0.003) this.headYawOffset = 0;
-  }
 }
