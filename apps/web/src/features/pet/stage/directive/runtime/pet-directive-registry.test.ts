@@ -35,6 +35,57 @@ describe('pet directive activity registry', () => {
     expect(runtime.getSnapshot().claims).toHaveLength(0);
   });
 
+  it('recent 保存净化步骤与结果，重复 settle 不重复，最多 8 条', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet-test' });
+    const registry = new DirectiveActivityRegistry(runtime);
+    for (let serial = 1; serial <= 10; serial += 1) {
+      const item = activity(`r-${serial}`, serial);
+      item.steps.push({ index: 0, atMs: 0, kind: 'say', status: 'aborted', at: 1_100, reason: 'cancelled' });
+      registry.register(item);
+      registry.recordResult(item, { ok: false, reason: 'cancelled', detail: 'stop', status: 'aborted' }, 1_200);
+      registry.settle(item);
+      registry.settle(item);
+    }
+    const recent = registry.recent();
+    expect(recent).toHaveLength(8);
+    expect(recent.map((item) => item.requestId)).toEqual(['r-3', 'r-4', 'r-5', 'r-6', 'r-7', 'r-8', 'r-9', 'r-10']);
+    expect(recent.at(-1)).toMatchObject({
+      requestId: 'r-10', settled: true,
+      result: { status: 'aborted', reason: 'cancelled', finishedAt: 1_200 },
+      steps: [{ index: 0, kind: 'say', status: 'aborted', reason: 'cancelled' }],
+    });
+    expect(Object.keys(recent.at(-1) ?? {})).not.toContain('controller');
+    expect(JSON.stringify(recent)).not.toContain('AbortController');
+    expect(registry.snapshot()).toEqual([]);
+  });
+
+  it('提前 settle 的旧 attempt 不入 recent；晚到结果不能改写已关闭快照', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet-test' });
+    const registry = new DirectiveActivityRegistry(runtime);
+    const old = activity('same', 1);
+    old.steps.push({ index: 0, atMs: 0, kind: 'prop', status: 'started', at: 1_000 });
+    registry.register(old);
+    registry.settle(old);
+    expect(registry.recent()).toEqual([]);
+
+    registry.recordResult(old, { ok: false, reason: 'cancelled', detail: 'stop', status: 'aborted' }, 1_300);
+    old.steps[0]!.status = 'aborted';
+    registry.finalize(old);
+    expect(registry.recent()).toEqual([]); // traceDiscarded：旧 attempt 已被接管
+
+    const current = activity('current', 2);
+    current.steps.push({ index: 0, atMs: 0, kind: 'say', status: 'started', at: 1_000 });
+    registry.register(current);
+    registry.recordResult(current, { ok: false, reason: 'unsupported_avatar', detail: 'fail' }, 1_200);
+    registry.settle(current);
+    expect(registry.recent()).toEqual([]); // 仍有在途步骤
+    current.steps[0]!.status = 'failed';
+    registry.finalize(current);
+    expect(registry.recent()).toHaveLength(1);
+    current.steps[0]!.status = 'completed'; // 关闭后的迟到变化不得影响历史
+    expect(registry.recent()[0]?.steps[0]?.status).toBe('failed');
+  });
+
   it('同 requestId 新旧 serial 的 owner 不同，旧 settle 不释放新 claim', () => {
     const runtime = createPerformanceSessionRuntime({ scope: 'pet-test' });
     const registry = new DirectiveActivityRegistry(runtime);
