@@ -105,6 +105,20 @@ describe('InteractionIntentCoordinator', () => {
     expect(coordinator.shouldProcess(start)).toBe(true);
   });
 
+  it('availability 按来源独立去重进入/恢复；reset 后允许当前状态重新上报', () => {
+    const coordinator = new InteractionIntentCoordinator({ now: () => 10, createId: () => 'e' });
+    const sleepOn = { kind: 'availability', source: 'sleep', active: true } as const;
+    const sleepOff = { ...sleepOn, active: false };
+    const dndOn = { ...sleepOn, source: 'dnd' } as const;
+    expect(coordinator.shouldProcess(sleepOn)).toBe(true);
+    expect(coordinator.shouldProcess(sleepOn)).toBe(false);
+    expect(coordinator.shouldProcess(dndOn)).toBe(true);
+    expect(coordinator.shouldProcess(sleepOff)).toBe(true);
+    expect(coordinator.shouldProcess(sleepOff)).toBe(false);
+    coordinator.reset();
+    expect(coordinator.shouldProcess(sleepOn)).toBe(true);
+  });
+
   it('reset 清空当前记录并推进 generation；recent 有界且快照与后续修改隔离', () => {
     const coordinator = new InteractionIntentCoordinator({
       now: () => 10, createId: () => 'e', recentLimit: 2,

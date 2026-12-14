@@ -59,6 +59,7 @@ export const DEFAULT_NON_TOUCH_COOLDOWN_MS = 2000;
 
 /** 触发键冷却（ms）：触摸走按区域口径，其余事件统一默认值 */
 export function cooldownForEvent(event: InteractionEvent): number {
+  if (event.kind === 'drag' || event.kind === 'availability') return 0;
   return event.kind === 'touch' ? DEFAULT_COOLDOWN[event.region] : DEFAULT_NON_TOUCH_COOLDOWN_MS;
 }
 

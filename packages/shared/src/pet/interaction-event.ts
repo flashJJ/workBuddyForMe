@@ -4,12 +4,14 @@
  */
 import { RELATIONSHIP_LEVEL_NAMES, type RelationshipLevel } from '../schemas/chat/relationship-level';
 import {
+  AVAILABILITY_SOURCES,
   CONTEXT_TRIGGERS,
   DRAG_PHASES,
   DRAG_REGIONS,
   SYSTEM_SIGNALS,
   TOUCH_GESTURES,
   TOUCH_REGIONS,
+  type AvailabilitySource,
   type ContextTrigger,
   type DragPhase,
   type DragRegion,
@@ -22,6 +24,7 @@ import {
 const REGION_SET = new Set<string>(TOUCH_REGIONS);
 const DRAG_REGION_SET = new Set<string>(DRAG_REGIONS);
 const DRAG_PHASE_SET = new Set<string>(DRAG_PHASES);
+const AVAILABILITY_SOURCE_SET = new Set<string>(AVAILABILITY_SOURCES);
 const GESTURE_SET = new Set<string>(TOUCH_GESTURES);
 const CONTEXT_SET = new Set<string>(CONTEXT_TRIGGERS);
 const SIGNAL_SET = new Set<string>(SYSTEM_SIGNALS);
@@ -46,6 +49,11 @@ export function sanitizeInteractionEvent(input: unknown): InteractionEvent | nul
       return typeof record.region === 'string' && DRAG_REGION_SET.has(record.region) &&
         typeof record.phase === 'string' && DRAG_PHASE_SET.has(record.phase)
         ? { kind: 'drag', region: record.region as DragRegion, phase: record.phase as DragPhase }
+        : null;
+    case 'availability':
+      return typeof record.source === 'string' && AVAILABILITY_SOURCE_SET.has(record.source) &&
+        typeof record.active === 'boolean'
+        ? { kind: 'availability', source: record.source as AvailabilitySource, active: record.active }
         : null;
     case 'context':
       return typeof record.trigger === 'string' && CONTEXT_SET.has(record.trigger)

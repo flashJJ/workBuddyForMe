@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import type { AvailabilitySource } from '@wbfm/shared/schemas';
 import type { CancelReason } from '@/features/avatar';
 import {
   interactionPreemptReason,
@@ -38,6 +39,7 @@ export function useInteractionPreemption(
   cancelScript: (reason: CancelReason) => void,
   onVoiceEdge?: (active: boolean) => void,
   resetVoiceRevision = 0,
+  onAvailabilityEdge?: (source: AvailabilitySource, active: boolean) => void,
 ): void {
   const previous = React.useRef<InteractionPreemptState | null>(null);
   const lastResetRevision = React.useRef(resetVoiceRevision);
@@ -48,17 +50,31 @@ export function useInteractionPreemption(
   }
   React.useEffect(() => {
     const previousState = previous.current;
-    const reason = interactionPreemptReason(previousState, state);
-    if (previousState && previousState.voiceActive !== state.voiceActive) {
-      onVoiceEdge?.(state.voiceActive);
+    if (!previousState) {
+      previous.current = state;
+      return;
     }
+    const reason = interactionPreemptReason(previousState, state);
+    if (previousState.voiceActive !== state.voiceActive) {
+      if (onVoiceEdge) onVoiceEdge(state.voiceActive);
+    }
+    if (onAvailabilityEdge) {
+      const transitions: Array<[AvailabilitySource, boolean, boolean]> = [
+        ['sleep', previousState.sleeping, state.sleeping],
+        ['quiet', previousState.quiet, state.quiet],
+        ['dnd', previousState.dnd, state.dnd],
+      ];
+      for (const [source, wasActive, active] of transitions) {
+        if (wasActive !== active) onAvailabilityEdge(source, active);
+      }
+    }
+    // 已接统一入口的边沿由 dispatch 执行接管；兼容调用仍走原取消投影。
+    const routed = (reason === 'voice' && onVoiceEdge) ||
+      (reason === 'sleep' && onAvailabilityEdge);
+    if (reason !== null && !routed) cancelScript(reason);
     previous.current = state;
-    if (reason === null) return;
-    // 语音经统一 InteractionEvent 入口，与主窗 IPC start/end 去重；睡眠等仍走原取消投影。
-    if (reason === 'voice' && onVoiceEdge) return;
-    if (reason === 'voice') cancelScript('voice');
-    else cancelScript('sleep');
     // directive 的 quiet/sleeping/dnd 由 usePetDirective 门控处理；
     // voice 对外部活动的按通道/优先级抢占留待统一 Intent，不能在此全停明确任务。
-  }, [state.voiceActive, state.sleeping, state.quiet, state.dnd, cancelScript, onVoiceEdge, resetVoiceRevision]);
+  }, [state.voiceActive, state.sleeping, state.quiet, state.dnd, cancelScript,
+    onVoiceEdge, onAvailabilityEdge, resetVoiceRevision]);
 }

@@ -67,6 +67,7 @@ describe('eventTriggerKey（全事件类型触发键）', () => {
   it('四类事件各自成键', () => {
     expect(eventTriggerKey({ kind: 'touch', region: 'head', gesture: 'tap' })).toBe('touch::head::tap');
     expect(eventTriggerKey({ kind: 'drag', region: 'head', phase: 'begin' })).toBeNull();
+    expect(eventTriggerKey({ kind: 'availability', source: 'dnd', active: true })).toBeNull();
     expect(eventTriggerKey({ kind: 'context', trigger: 'lateNight' })).toBe('context::lateNight');
     expect(eventTriggerKey({ kind: 'system', signal: 'voice-end' })).toBe('system::voice-end');
     expect(eventTriggerKey({ kind: 'relationship', level: 'partner', delta: 1 })).toBe('relationship::up');

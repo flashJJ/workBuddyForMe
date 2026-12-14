@@ -32,6 +32,7 @@ export interface PetInteractionDispatchOptions {
   faceAway: boolean;
   getHasTapClip: () => boolean;
   onVoiceStart: () => void;
+  onAvailabilityEnter: (source: 'sleep' | 'quiet' | 'dnd') => void;
   onDragBegin: () => void;
   markActivity: () => void;
   reportFirstTouch: () => void;
@@ -46,10 +47,20 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
   const dispatch = React.useCallback((event: InteractionEvent) => {
     const current = latest.current;
     if (!current.coordinator.shouldProcess(event)) return;
-    if (event.kind !== 'drag') current.markActivity();
+    if (event.kind !== 'drag' && event.kind !== 'availability') current.markActivity();
     if (event.kind === 'touch') current.reportFirstTouch();
     const voiceTakeover = event.kind === 'system' && event.signal === 'voice-start';
     if (voiceTakeover) current.onVoiceStart();
+    if (event.kind === 'availability') {
+      if (event.active) {
+        current.onAvailabilityEnter(event.source);
+        current.coordinator.recordTakeover(event, event.source);
+      } else {
+        current.coordinator.recordLifecycle(event);
+      }
+      TriggerBus.emit(event);
+      return;
+    }
     if (event.kind === 'drag') {
       if (event.phase === 'begin') {
         current.onDragBegin();

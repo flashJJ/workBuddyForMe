@@ -9,6 +9,7 @@ import {
   type IntentEnvelope,
   type InteractionEvent,
   type InteractionAction,
+  type AvailabilitySource,
   type ChainPriority,
   type PerformanceIntent,
   type PerformanceSource,
@@ -35,7 +36,7 @@ export interface InteractionEventTrace {
   event: string;
   route: InteractionRoute;
   /** 进入旧路由前已执行的接管动作；不代表后续场景被替换。 */
-  takeover?: 'voice' | 'drag';
+  takeover?: 'voice' | 'drag' | AvailabilitySource;
   generation: number;
   at: number;
   actions: InteractionActionTrace[];
@@ -73,6 +74,7 @@ export class InteractionIntentCoordinator {
   private readonly current = new Map<string, CurrentRecord>();
   private readonly recent: InteractionEventTrace[] = [];
   private voicePhase: 'idle' | 'active' | 'ended' = 'idle';
+  private readonly availability = new Map<AvailabilitySource, boolean>();
 
   constructor(private readonly options: {
     now?: () => number;
@@ -84,6 +86,7 @@ export class InteractionIntentCoordinator {
     this.generation += 1;
     this.current.clear();
     this.voicePhase = 'idle';
+    this.availability.clear();
   }
 
   /** 同一语音轮次的 IPC 中继与本地状态边沿只处理一次；voice-end 后允许下一轮。 */
@@ -93,6 +96,12 @@ export class InteractionIntentCoordinator {
   }
 
   shouldProcess(event: InteractionEvent): boolean {
+    if (event.kind === 'availability') {
+      const previous = this.availability.get(event.source);
+      if (previous === event.active) return false;
+      this.availability.set(event.source, event.active);
+      return true;
+    }
     if (event.kind !== 'system') return true;
     if (event.signal === 'voice-start') {
       if (this.voicePhase === 'active') return false;
@@ -111,7 +120,7 @@ export class InteractionIntentCoordinator {
     return this.record(event, 'director', takeover);
   }
 
-  recordTakeover(event: InteractionEvent, takeover: 'voice' | 'drag'): InteractionEventTrace {
+  recordTakeover(event: InteractionEvent, takeover: InteractionEventTrace['takeover']): InteractionEventTrace {
     return this.record(event, 'takeover', takeover);
   }
 
@@ -119,7 +128,7 @@ export class InteractionIntentCoordinator {
     return this.record(event, 'lifecycle');
   }
 
-  private record(event: InteractionEvent, route: InteractionRoute, takeover?: 'voice' | 'drag'): InteractionEventTrace {
+  private record(event: InteractionEvent, route: InteractionRoute, takeover?: InteractionEventTrace['takeover']): InteractionEventTrace {
     const trace = this.begin(event, route, takeover);
     this.push(trace);
     return this.clone(trace);
@@ -199,7 +208,11 @@ export class InteractionIntentCoordinator {
     };
   }
 
-  private begin(event: InteractionEvent, route: InteractionRoute, takeover?: 'voice' | 'drag'): InteractionEventTrace {
+  private begin(
+    event: InteractionEvent,
+    route: InteractionRoute,
+    takeover?: InteractionEventTrace['takeover'],
+  ): InteractionEventTrace {
     const intentId = this.id();
     return {
       intentId,
@@ -264,6 +277,7 @@ function actionTtl(action: InteractionAction): number | undefined {
 function eventLabel(event: InteractionEvent): string {
   if (event.kind === 'touch') return `touch:${event.region}:${event.gesture}`;
   if (event.kind === 'drag') return `drag:${event.region}:${event.phase}`;
+  if (event.kind === 'availability') return `availability:${event.source}:${event.active ? 'on' : 'off'}`;
   if (event.kind === 'context') return `context:${event.trigger}`;
   if (event.kind === 'system') return `system:${event.signal}`;
   if (event.kind === 'relationship') return `relationship:${event.delta > 0 ? 'up' : 'down'}`;

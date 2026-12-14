@@ -8,7 +8,8 @@
 import type { RelationshipLevel } from '../chat/relationship-level';
 
 /** 触发来源 */
-export type InteractionEvent = TouchEvent | DragEvent | ContextEvent | SystemEvent | RelationshipEvent | ChatEvent;
+export type InteractionEvent =
+  | TouchEvent | DragEvent | AvailabilityEvent | ContextEvent | SystemEvent | RelationshipEvent | ChatEvent;
 
 export interface TouchEventBase {
   kind: 'touch';
@@ -60,6 +61,16 @@ export interface DragEvent {
   kind: 'drag';
   region: DragRegion;
   phase: DragPhase;
+}
+
+/** 睡眠/安静/勿扰的进入与恢复；是可用性状态，不是系统 idle 或触摸手势。 */
+export const AVAILABILITY_SOURCES = ['sleep', 'quiet', 'dnd'] as const;
+export type AvailabilitySource = (typeof AVAILABILITY_SOURCES)[number];
+
+export interface AvailabilityEvent {
+  kind: 'availability';
+  source: AvailabilitySource;
+  active: boolean;
 }
 
 export interface ContextEvent {
