@@ -17,6 +17,7 @@ import {
 import { mountHandProp } from './vrm-prop-mount';
 import { StageSceneSlots } from './scene/stage-scenes';
 import { PropSeatAnchor, type AttachedProp } from './prop-seat-anchor';
+import { PropLoadOperations } from './prop-load-operation';
 
 export type { PropAssetLoader, PropHold, StagePropPlacement } from './prop-asset';
 
@@ -31,6 +32,8 @@ export class VrmPropLayer {
   /** GLB 对象池：只加载一次，卸下后仍保留供复用 */
   private readonly loaded = new Map<string, THREE.Object3D>();
   private readonly loading = new Map<string, Promise<THREE.Object3D>>();
+  /** 每次 attach/show 的操作代际；旧 abort/晚到结果不得删除新 attempt 的请求。 */
+  private readonly operations = new PropLoadOperations();
   private readonly loader: PropAssetLoader;
   private readonly getProps: () => PropRegistry;
   private disposed = false;
@@ -48,8 +51,7 @@ export class VrmPropLayer {
     private readonly vrm: VRM,
     private readonly stage: THREE.Object3D,
     private readonly prepare?: (pose: string, hand: 'left' | 'right' | 'both') => void,
-    loader?: PropAssetLoader, getProps?: () => PropRegistry,
-  ) {
+    loader?: PropAssetLoader, getProps?: () => PropRegistry) {
     this.loader = loader ?? new GltfPropLoader();
     this.getProps = getProps ?? (() => PROPS);
     this.root = createPropRoot(this.stage);
@@ -69,21 +71,21 @@ export class VrmPropLayer {
   }
 
   /** 手持道具：加载并挂到 manifest 指定的手（缺省右手） */
-  async attach(id: string): Promise<boolean> {
+  async attach(id: string, signal?: AbortSignal): Promise<boolean> {
     const spec = this.getProps()[id];
     if (!spec || spec.kind !== 'hand') return false;
     if (this.requested.has(id)) return true;
-    const existing = this.attached.get(id);
-    if (existing?.hold) return true;
+    const existing = this.attached.get(id); if (existing?.hold) return true;
     // 从桌面拿起：先脱离场景落点，再重新挂手
     if (existing) this.release(id);
 
     const hold: PropHold = { hand: spec.hand ?? 'right', pose: spec.handPose ?? 'pose.prop-hold' };
     this.requested.set(id, hold);
+    const operation = this.operations.begin(id, signal, () => { this.requested.delete(id); }); const owns = operation.owns;
     this.onTrace?.('prop:attach-start', { id, hand: hold.hand, pose: hold.pose });
     try {
       const object = await this.load(id, spec);
-      if (this.disposed || !this.requested.has(id)) return false;
+      if (this.disposed || signal?.aborted || !owns() || !this.requested.has(id)) return false;
       if (this.attached.get(id)?.hold) return true;
       if (!mountHandProp({
         vrm: this.vrm,
@@ -109,22 +111,22 @@ export class VrmPropLayer {
       });
       return true;
     } catch (error) {
-      this.requested.delete(id);
+      if (owns()) this.requested.delete(id);
       console.warn('[VrmPropLayer] 道具加载失败:', spec.url, error);
       return false;
-    }
+    } finally { operation.close(); }
   }
 
   /** 场景道具：加载并按 manifest 默认坐标挂到渲染场景根节点 */
-  async show(id: string): Promise<boolean> {
+  async show(id: string, signal?: AbortSignal): Promise<boolean> {
     const spec = this.getProps()[id];
     if (!spec || spec.kind !== 'stage') return false;
     if (this.attached.has(id)) return true;
-
     this.stageRequested.add(id);
+    const operation = this.operations.begin(id, signal, () => { this.stageRequested.delete(id); }); const owns = operation.owns;
     try {
       const object = await this.load(id, spec);
-      if (this.disposed || !this.stageRequested.has(id) || this.attached.has(id)) return false;
+      if (this.disposed || signal?.aborted || !owns() || !this.stageRequested.has(id) || this.attached.has(id)) return false;
       applyStagePlacement(object, id, spec);
       this.root.add(object);
       this.attached.set(id, {
@@ -139,10 +141,10 @@ export class VrmPropLayer {
       });
       return true;
     } catch (error) {
-      this.stageRequested.delete(id);
+      if (owns()) this.stageRequested.delete(id);
       console.warn('[VrmPropLayer] 场景道具加载失败:', spec.url, error);
       return false;
-    }
+    } finally { operation.close(); }
   }
 
   /** v6.2 M3 / v6.10：按舞台共享计划同步场景道具；落点表按实例键，资产按 prop 查表。 */

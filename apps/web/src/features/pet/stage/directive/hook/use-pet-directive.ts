@@ -1,0 +1,217 @@
+'use client';
+
+import * as React from 'react';
+import type { WbfmPetBridge } from '@wbfm/shared/pet';
+import {
+  petCommandChannels,
+  petPerformanceRequestSchema,
+  type PetPerformanceRejection,
+  type PetPerformanceReceipt,
+  type PetPerformanceRequest,
+} from '@wbfm/shared/schemas';
+import { createPerformanceSessionRuntime } from '@/features/stage/session';
+import { getPetBridge } from '../../../pet-bridge';
+import type { PetDirectiveOutcome, PetPropPlanBridge } from '../execute';
+import { runDirectiveActivity, gateOutcome, type DirectiveRunOptions } from '../runtime/directive-runner';
+import {
+  createDirectiveActivity,
+  DirectiveActivityRegistry,
+  type DirectiveActivity,
+} from '../runtime/pet-directive-registry';
+import { cancelActivitySideEffects } from '../runtime/cancel-activity';
+import { normalizeDirectiveReceipt } from '../runtime/receipt';
+import type { PetStagePropPlacement } from '../prop-plan';
+
+export interface PetDirectiveOptions extends DirectiveRunOptions {
+  quiet: boolean;
+  sleeping: boolean;
+  dnd: boolean;
+  bridge?: WbfmPetBridge | null;
+  translate?: DirectiveRunOptions['translate'];
+  /** 只清表演字幕桶；缺省时无法主动隐藏已有气泡。 */
+  clearLine?: () => void;
+}
+
+function readRequestId(raw: unknown): string {
+  if (typeof raw === 'object' && raw !== null) {
+    const id = (raw as { requestId?: unknown }).requestId;
+    if (typeof id === 'string') {
+      const normalized = id.trim();
+      if (normalized.length > 0 && normalized.length <= 64) return normalized;
+    }
+  }
+  return 'unknown';
+}
+
+function rejected(
+  reason: PetPerformanceRejection,
+  detail: string,
+  status?: 'rejected' | 'aborted',
+): PetDirectiveOutcome {
+  return { ok: false, reason, detail, ...(status ? { status } : {}) };
+}
+
+/** 桌宠窗订阅表演指令；每条请求独立活动，不同通道可并行，requestId 只回执一次。 */
+export function usePetDirective(options: PetDirectiveOptions): void {
+  const bridge = options.bridge === undefined ? getPetBridge() : options.bridge;
+  const latest = React.useRef(options);
+  latest.current = options;
+  const generation = React.useRef(0);
+  const activitySerial = React.useRef(0);
+  const sessionRef = React.useRef<ReturnType<typeof createPerformanceSessionRuntime> | null>(null);
+  if (!sessionRef.current) sessionRef.current = createPerformanceSessionRuntime({ scope: 'pet-directive' });
+  const registryRef = React.useRef<DirectiveActivityRegistry | null>(null);
+  if (!registryRef.current) registryRef.current = new DirectiveActivityRegistry(sessionRef.current);
+  const registry = registryRef.current;
+  const planRef = React.useRef<readonly PetStagePropPlacement[]>([]);
+  const propPlan = React.useMemo<PetPropPlanBridge>(() => ({
+    get: () => planRef.current,
+    commit: (plan) => {
+      planRef.current = plan;
+      const controller = latest.current.controllerRef.current as {
+        syncStageScene?: (owner: string, placements: readonly PetStagePropPlacement[] | null) => void;
+        syncStageProps?: (placements: readonly PetStagePropPlacement[]) => void;
+      } | null;
+      if (controller?.syncStageScene) controller.syncStageScene('directive', plan);
+      else controller?.syncStageProps?.(plan);
+    },
+  }), []);
+
+  const cancel = React.useCallback((
+    activity: DirectiveActivity,
+    reason: 'cancelled' | 'quiet' | 'sleeping' | 'dnd' = 'cancelled',
+    detail = '表演已取消',
+  ) => {
+    const current = latest.current.controllerRef.current as Parameters<typeof cancelActivitySideEffects>[1];
+    // 热换模型后旧活动只能中止自己的加载 Promise，不能清理新控制器。
+    const controller = activity.controller === current ? current : null;
+    cancelActivitySideEffects(activity, controller, latest.current.clearLine, reason, detail);
+  }, []);
+
+  React.useEffect(() => {
+    if (!bridge || typeof bridge.onDirective !== 'function') return;
+    const unsubscribe = bridge.onDirective((raw) => {
+      const startedAt = Date.now();
+      const parsed = petPerformanceRequestSchema.safeParse(raw);
+      const requestId = parsed.success ? parsed.data.requestId : readRequestId(raw);
+      if (!parsed.success) {
+        report(bridge, requestId, undefined, {
+          ok: false, reason: 'unknown_capability', detail: '指令格式非法',
+        }, startedAt);
+        return;
+      }
+      const request = parsed.data;
+      // rootRequestId 跨超时重试稳定；requestId 是主进程本次 attempt/wire ID。
+      // 旧 preload/直接测试没有 root 字段时，两者相同。
+      const rootRequestId = request.rootRequestId ?? requestId;
+      const activity = createDirectiveActivity({
+        requestId: rootRequestId,
+        wireRequestId: requestId,
+        intentId: request.intentId,
+        activityId: request.activityId,
+        channels: petCommandChannels(request.command),
+        generation: generation.current,
+        serial: ++activitySerial.current,
+        controller: latest.current.controllerRef.current as object | null,
+        now: startedAt,
+      });
+      const existing = registry.findByRoot(rootRequestId);
+      if (existing) {
+        // 即使旧 attempt 的取消通知晚到，新 attempt 也能凭 root ID 先接管。
+        // settle 只释放旧 owner；旧 Promise 随后因 settled=false 不再回执。
+        cancel(existing, 'cancelled', '同一 requestId 的新尝试已接管');
+        registry.settle(existing);
+      }
+      const conflict = registry.conflict(activity);
+      if (conflict) {
+        report(bridge, requestId, request, {
+          ok: false,
+          reason: 'busy',
+          detail: `通道被上一条指令（${conflict.requestId}）占用`,
+        }, startedAt);
+        return;
+      }
+      registry.register(activity);
+      void (async () => {
+        let outcome: PetDirectiveOutcome;
+        try {
+          outcome = await runDirectiveActivity(request, {
+            options: () => latest.current,
+            propPlan,
+            activity,
+          });
+        } catch {
+          outcome = { ok: false, reason: 'unsupported_avatar', detail: '指令执行异常' };
+        }
+        if (activity.cancelled) {
+          outcome = rejected(activity.cancelReason, activity.cancelDetail, 'aborted');
+        }
+        const currentGeneration = activity.generation === generation.current;
+        if (!registry.settle(activity) || !currentGeneration) return;
+        // 回执 requestId 必须是本次 wire ID，主进程才能找到 pending；
+        // 对调用方恢复原 ID 是主进程的职责。
+        report(bridge, requestId, request, outcome, startedAt);
+      })();
+    });
+    return unsubscribe;
+  }, [bridge, propPlan, registry]);
+
+  React.useEffect(() => {
+    if (!bridge || typeof bridge.onDirectiveCancel !== 'function') return;
+    return bridge.onDirectiveCancel((requestId?: string) => {
+      const targets = requestId !== undefined
+        ? [registry.get(requestId)].filter((item): item is DirectiveActivity => Boolean(item))
+        : registry.values();
+      for (const activity of targets) cancel(activity);
+    });
+  }, [bridge, cancel, registry]);
+
+  React.useEffect(() => {
+    if (!options.quiet && !options.sleeping && !options.dnd) return;
+    const gate = gateOutcome(options);
+    if (gate && !gate.ok) {
+      const reason = gate.reason === 'quiet' || gate.reason === 'sleeping' || gate.reason === 'dnd'
+        ? gate.reason : 'cancelled';
+      for (const activity of registry.values()) cancel(activity, reason, gate.detail);
+    }
+  }, [options.quiet, options.sleeping, options.dnd, cancel, registry]);
+
+  React.useEffect(() => () => {
+    generation.current += 1;
+    for (const activity of registry.values()) {
+      cancel(activity);
+      registry.settle(activity);
+    }
+    sessionRef.current?.reset();
+  }, [cancel, registry]);
+}
+
+function report(
+  bridge: WbfmPetBridge,
+  requestId: string,
+  request: PetPerformanceRequest | undefined,
+  outcome: PetDirectiveOutcome,
+  startedAt: number,
+): void {
+  const finishedAt = Date.now();
+  const association = {
+    ...(request?.intentId ? { intentId: request.intentId } : {}),
+    ...(request?.activityId ? { activityId: request.activityId } : {}),
+  };
+  const receipt: PetPerformanceReceipt = outcome.ok
+    ? {
+        requestId, ...association, status: 'completed', ok: true, startedAt, finishedAt,
+        ...(outcome.skipped ? { skipped: outcome.skipped } : {}),
+      }
+    : {
+        requestId, ...association, status: outcome.status ?? 'rejected', ok: false,
+        startedAt, finishedAt, reason: outcome.reason, detail: outcome.detail,
+        ...(outcome.missing?.length ? { missing: outcome.missing } : {}),
+        ...(outcome.skipped ? { skipped: outcome.skipped } : {}),
+      };
+  try {
+    bridge.reportDirectiveReceipt?.(normalizeDirectiveReceipt(receipt));
+  } catch {
+    // 窗口正在关闭：主进程按超时/关窗收尾。
+  }
+}

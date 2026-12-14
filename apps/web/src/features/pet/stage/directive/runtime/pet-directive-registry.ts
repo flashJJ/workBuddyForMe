@@ -1,0 +1,172 @@
+/**
+ * v7.71 U1-3：pet directive 活动表与 session claim 投影。
+ * 不执行控制器副作用；只维护请求归属、通道和幂等结束状态。
+ */
+import {
+  petChannelsOverlap,
+  SESSION_PRIORITY,
+  type SessionIntent,
+  type SessionChannel,
+} from '@wbfm/shared/schemas';
+import type { PetDirectiveChannel } from '@wbfm/shared/schemas';
+import type { PerformanceSessionRuntime } from '@/features/stage/session';
+import type { PetSequenceHandle } from '../sequence';
+
+export interface DirectiveActivity {
+  /** 调用方原始 requestId，跨 attempt 稳定。 */
+  requestId: string;
+  /** 主进程本次投递 ID；取消和回执按它精确匹配。 */
+  wireRequestId: string;
+  intentId: string;
+  activityId: string;
+  owner: string;
+  /** 执行时的 VRM/Live2D 控制器身份；热换模型后不得操作新实例。 */
+  controller: object | null;
+  abortController: AbortController;
+  generation: number;
+  serial: number;
+  channels: readonly PetDirectiveChannel[];
+  motionIds: Set<string>;
+  poseIds: Set<string>;
+  moves: number;
+  /** 本活动发起的普通 move revision；取消时精确停止，不影响座椅 approach。 */
+  moveRevisions: number[];
+  seat: boolean;
+  /** sit 已成功受理；失败/仅 stand 不应阻止前序普通 move 停止。 */
+  seatStarted: boolean;
+  /** sit 受理时捕获的座椅序列版本；旧活动只能清理这个版本。 */
+  seatRevision: number | null;
+  handle: PetSequenceHandle | null;
+  cancelled: boolean;
+  cancelReason: 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
+  cancelDetail: string;
+  settled: boolean;
+  startedAt: number;
+}
+
+const CHANNEL_MAP: Record<PetDirectiveChannel, SessionChannel> = {
+  subtitle: 'subtitle',
+  face: 'face',
+  body: 'body',
+  prop: 'prop',
+  'root-local': 'root-local',
+  camera: 'camera',
+  lighting: 'lighting',
+};
+
+export function createDirectiveActivity(args: {
+  requestId: string;
+  wireRequestId?: string;
+  intentId?: string;
+  activityId?: string;
+  channels: readonly PetDirectiveChannel[];
+  generation: number;
+  serial: number;
+  controller?: object | null;
+  now?: number;
+}): DirectiveActivity {
+  return {
+    requestId: args.requestId,
+    wireRequestId: args.wireRequestId ?? args.requestId,
+    intentId: args.intentId ?? `pet-intent:${args.requestId}`,
+    activityId: args.activityId ?? `pet-activity:${args.requestId}`,
+    owner: `pet-directive:${args.requestId}:${args.generation}:${args.serial}`,
+    controller: args.controller ?? null,
+    abortController: new AbortController(),
+    generation: args.generation,
+    serial: args.serial,
+    channels: args.channels,
+    motionIds: new Set(),
+    poseIds: new Set(),
+    moves: 0,
+    moveRevisions: [],
+    seat: false,
+    seatStarted: false,
+    seatRevision: null,
+    handle: null,
+    cancelled: false,
+    cancelReason: 'cancelled',
+    cancelDetail: '表演已取消',
+    settled: false,
+    startedAt: args.now ?? Date.now(),
+  };
+}
+
+/** body 用上半身区域，其余通道用 request 级资源键；同 owner 可更新。 */
+export function activityIntents(activity: DirectiveActivity): SessionIntent[] {
+  return activity.channels.map((channel) => {
+    const sessionChannel = CHANNEL_MAP[channel];
+    const base = {
+      id: `${activity.intentId}:${channel}`,
+      owner: activity.owner,
+      channel: sessionChannel,
+      at: activity.startedAt,
+      priority: SESSION_PRIORITY.script,
+      payload: {
+        requestId: activity.requestId,
+        intentId: activity.intentId,
+        activityId: activity.activityId,
+        generation: activity.generation,
+      },
+    };
+    if (sessionChannel === 'body') return { ...base, regions: ['upperBody'] };
+    if (sessionChannel === 'prop') return { ...base, key: `prop:${activity.requestId}` };
+    if (sessionChannel === 'root-local') return { ...base, key: `root-local:${activity.requestId}` };
+    return { ...base, key: sessionChannel };
+  });
+}
+
+export class DirectiveActivityRegistry {
+  private readonly activities = new Map<string, DirectiveActivity>();
+
+  constructor(private readonly session: PerformanceSessionRuntime) {}
+
+  /** 按本次 wire/attempt ID 精确查找；旧 attempt 的取消不能命中新 attempt。 */
+  get(wireRequestId: string): DirectiveActivity | undefined {
+    return this.activities.get(wireRequestId);
+  }
+
+  findByRoot(requestId: string): DirectiveActivity | undefined {
+    return [...this.activities.values()].find((item) => item.requestId === requestId);
+  }
+
+  values(): DirectiveActivity[] {
+    return [...this.activities.values()];
+  }
+
+  conflict(activity: DirectiveActivity): DirectiveActivity | null {
+    for (const current of this.activities.values()) {
+      if (petChannelsOverlap(current.channels, activity.channels)) return current;
+    }
+    return null;
+  }
+
+  /** 同 root 重试必须替换旧 attempt；调用方先 cancel 旧 handle。 */
+  replace(activity: DirectiveActivity): DirectiveActivity | null {
+    const previous = this.findByRoot(activity.requestId) ?? null;
+    if (previous) this.settle(previous);
+    this.register(activity);
+    return previous;
+  }
+
+  register(activity: DirectiveActivity): void {
+    this.activities.set(activity.wireRequestId, activity);
+    for (const intent of activityIntents(activity)) this.session.submit(intent);
+  }
+
+  /** 幂等结束：先摘表再释放本 owner claims；迟到回调无法二次结束。 */
+  settle(activity: DirectiveActivity): boolean {
+    if (activity.settled) return false;
+    activity.settled = true;
+    if (this.activities.get(activity.wireRequestId) === activity) {
+      this.activities.delete(activity.wireRequestId);
+    }
+    this.session.release(activity.owner);
+    return true;
+  }
+
+  clear(): void {
+    for (const activity of this.activities.values()) this.session.release(activity.owner);
+    this.activities.clear();
+  }
+}

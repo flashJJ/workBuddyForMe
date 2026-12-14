@@ -21,10 +21,17 @@ import { clampToPetWalkable, petSlotToPoint } from './stage-points';
 /** 桌宠控制器的结构化最小面（VRM/Live2D 各自可选实现） */
 export interface PetDirectiveController {
   flashExpression?(tag: ExpressionTag, durationMs: number, intensity?: 1 | 2 | 3): void;
+  /** v7.71：取消本活动触发的临时表情，恢复基础表情。 */
+  clearFlash?(): void;
+  stopScriptMotion?(id?: string): boolean;
+  clearPose?(id?: string): void;
+  stopStageMove?(): void;
+  moveRevision?(): number;
+  stopMoveIfRevision?(revision: number): boolean;
   playScriptMotion?(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
   playPose?(id: string, holdMs?: number): boolean;
-  attachProp?(id: string, on?: boolean): Promise<boolean>;
-  showProp?(id: string, on?: boolean): Promise<boolean>;
+  attachProp?(id: string, on?: boolean, signal?: AbortSignal): Promise<boolean>;
+  showProp?(id: string, on?: boolean, signal?: AbortSignal): Promise<boolean>;
   useProp?(id: string): boolean;
   syncStageProps?(placements: readonly PetStagePropPlacement[]): void;
   /** v6.9.1：按占用者分槽摆放（null/空 = 收起自己那一槽） */
@@ -34,10 +41,11 @@ export interface PetDirectiveController {
   /** S3：走近座椅并入座；返回同步受理结果，完成情况读 seatSequence */
   sitAtProp?(id: string): { ok: boolean; reasons: string[] };
   standUp?(): void;
+  standUpIfRevision?(revision: number): boolean;
   readonly seatSequence?: { phase: string; failure: string | null } | null;
   readonly seatDebug?: {
     weight?: unknown;
-    sequence?: { phase?: unknown; failure?: unknown } | null;
+    sequence?: { phase?: unknown; failure?: unknown; revision?: unknown } | null;
   };
   /** 角色当前站位（米制；用于 place 无承托件时的落地锚点） */
   readonly stageMove?: StagePoint;
@@ -62,6 +70,12 @@ export interface PetDirectiveEnv {
   propPlan?: PetPropPlanBridge | null;
   /** sequence 被用户/门控中止时为 true；座椅等待循环据此发起起身 */
   isCancelled?: () => boolean;
+  /** 活动取消时中止尚未完成的道具加载。 */
+  signal?: AbortSignal;
+  /** sit 受理后回报当前座椅 revision，供取消时验证 ownership。 */
+  onSitStarted?: (revision: number | null) => void;
+  /** moveStageTo 成功后回报实际移动 revision。 */
+  onMoveStarted?: (revision: number | null) => void;
 }
 
 export type PetDirectiveOutcome =
@@ -107,12 +121,18 @@ function unsupported(detail: string): PetDirectiveOutcome {
   return { ok: false, reason: 'unsupported_avatar', detail };
 }
 
+function propCancelled(): PetDirectiveOutcome {
+  return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' };
+}
+
 async function executeProp(
   command: Extract<PetPerformanceAction, { kind: 'prop' }>,
   env: PetDirectiveEnv,
 ): Promise<PetDirectiveOutcome> {
   if (command.action === 'sit' || command.action === 'stand') {
-    return executeSeatDirective({ action: command.action, prop: command.prop }, env.controller, env.isCancelled);
+    return executeSeatDirective(
+      { action: command.action, prop: command.prop }, env.controller, env.isCancelled, env.onSitStarted,
+    );
   }
   const controller = env.controller;
   if (!controller?.attachProp || (!controller.syncStageScene && !controller.syncStageProps)) {
@@ -125,19 +145,31 @@ async function executeProp(
   if (!planned.ok) return { ok: false, reason: planned.reason, detail: planned.detail };
 
   if (planned.hand === 'attach') {
-    const attached = await controller.attachProp(command.prop, true);
+    const attached = env.signal
+      ? await controller.attachProp(command.prop, true, env.signal)
+      : await controller.attachProp(command.prop, true);
     if (!attached) return unsupported(`道具 ${command.prop} 挂载失败`);
   } else if (planned.hand === 'detach') {
     await controller.attachProp(command.prop, false);
   }
-  if (command.action === 'hide') await controller.showProp?.(command.prop, false);
+  if (env.isCancelled?.()) return propCancelled();
+  if (command.action === 'hide') {
+    await controller.showProp?.(command.prop, false);
+    if (env.isCancelled?.()) return propCancelled();
+  }
   if (command.action === 'use') {
     if (!controller.useProp) return unsupported('当前形象不支持道具使用');
-    const attached = await controller.attachProp(command.prop, true);
+    const attached = env.signal
+      ? await controller.attachProp(command.prop, true, env.signal)
+      : await controller.attachProp(command.prop, true);
+    if (env.isCancelled?.()) return propCancelled();
     if (!attached || !controller.useProp(command.prop)) {
       return unsupported(`道具 ${command.prop} 没有可用动作`);
     }
   }
+  // 取消事件与同步提交之间没有 await；此处检查通过后，旧活动不能再覆盖
+  // 已由新 attempt 提交的计划。
+  if (env.isCancelled?.()) return propCancelled();
   env.propPlan.commit(planned.plan);
   return { ok: true };
 }
@@ -145,6 +177,7 @@ async function executeProp(
 function executeMove(
   command: Extract<PetPerformanceAction, { kind: 'move' }>,
   controller: PetDirectiveController,
+  env: PetDirectiveEnv,
 ): PetDirectiveOutcome {
   if (!controller.moveStageTo) return unsupported('当前形象不支持走位指令');
   const current = controller.stageMove ?? { x: 0, z: 0 };
@@ -167,6 +200,8 @@ function executeMove(
     target = clampToPetWalkable(requested);
   }
   controller.moveStageTo(target, { durationMs: command.durationMs });
+  // moveTo 同步递增 revision；读取发生在调用之后，非法/未执行移动不会被登记。
+  env.onMoveStarted?.(controller.moveRevision?.() ?? null);
   if (command.facing === 'camera') controller.setStageFacing?.(0);
   else if (command.facing) controller.setStageFacing?.(command.facing.angle);
   return { ok: true };
@@ -215,7 +250,7 @@ export async function executePetDirective(
       return executeProp(command, env);
     case 'move':
       if (!controller) return unsupported('当前形象不支持走位指令');
-      return executeMove(command, controller);
+      return executeMove(command, controller, env);
     case 'camera':
       if (!env.stage) return unsupported('当前形象不支持镜头指令');
       env.stage.setCameraPreset(command.preset);

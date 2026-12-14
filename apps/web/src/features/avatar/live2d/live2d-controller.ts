@@ -258,6 +258,13 @@ export class Live2dController {
     void this.applyExpressionNow(tag);
   }
 
+  clearFlash(): void {
+    if (!this.flashTag) return;
+    this.flashTag = null;
+    this.flashUntil = 0;
+    void this.applyExpressionNow(this.baseExpression);
+  }
+
   /** 摸头：缩头弹性动画（由调用方配合 flashExpression 使用） */
   playSquash(): void {
     if (!this.model) return;

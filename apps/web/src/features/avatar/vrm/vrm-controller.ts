@@ -143,7 +143,7 @@ export class VrmController implements VrmControllerLike {
     if (this.disposed) return;
     this.face.flashExpression(tag, durationMs, intensity);
   }
-
+  clearFlash(): void { if (!this.disposed) this.face.clearFlash(); }
   setGaze(nx: number, ny: number): void {
     if (this.disposed) return;
     this.pose.setGaze(nx, ny);
@@ -176,8 +176,8 @@ export class VrmController implements VrmControllerLike {
   setStageFacing(yaw: number): void { if (this.disposed) return; this.seats.cancelSequence('stage-facing'); this.pose.setFacing(yaw); }
   moveStageTo(target: { x: number; z: number }, options?: { durationMs?: number }): void { if (this.disposed) return; this.seats.cancelSequence('external-move'); this.pose.stageMove.moveTo(target, options?.durationMs); }
   /** 桌宠窄窗边界；舞台不设置，保留完整米制走位范围 */ setStageMoveBounds(bounds: { minX: number; maxX: number; minZ: number; maxZ: number } | null): void { if (!this.disposed) this.pose.stageMove.setBounds(bounds); }
-  stopStageMove(): void { if (!this.disposed) { this.seats.cancelSequence('stop-move'); this.pose.stageMove.stop(); } } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; }
-  setRaised(raised: boolean): void { if (this.disposed) return; if (raised) this.seats.cancelSequence('user-drag'); this.pose.setRaised(raised); }
+  stopStageMove(): void { if (!this.disposed) { this.seats.cancelSequence('stop-move'); this.pose.stageMove.stop(); } } moveRevision(): number { return this.pose.stageMove.currentRevision; }
+  stopMoveIfRevision(revision: number): boolean { return !this.disposed && this.pose.stageMove.stopIfRevision(revision); } get stageMove(): Readonly<{ x: number; z: number }> { return this.pose.stageMove.point; } setRaised(raised: boolean): void { if (this.disposed) return; if (raised) this.seats.cancelSequence('user-drag'); this.pose.setRaised(raised); }
   /** M0c：播放/停止 L3 分层行为（behavior.*），enter/loop/exit 由动效库单时钟推进 */
   playBehavior(id: string): boolean { if (this.disposed) return false; this.seats.cancelSequence('behavior'); return this.pose.playBehavior(id); }
   /** 场景 cue：强制接管，清空排队行为，避免连续点击拥塞 */
@@ -186,8 +186,8 @@ export class VrmController implements VrmControllerLike {
   /** 旧窗沿/桌沿与真实座椅共用姿态层；null 恢复站立 */ setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) { this.seats.cancelSequence('legacy-seat'); this.seats.clearSeatTarget(); this.pose.setSeat(mode ? { mode } : null); } }
   sitOnProp(id: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnProp(id); }
   sitOnDebug(y: number, floor: number, z?: number): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnDebug(y, floor, z); }
-  /** S2：走到椅前 → 转身 → 入座；失败原因见 seatDebug.sequence */ sitAtProp(idOrInstance: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitAt(idOrInstance); }
-  standUp(): void { if (!this.disposed) this.seats.standUp(); } get seatDebug(): Record<string, unknown> { return this.seats.debug; }
+  /** S2：走近入座；失败原因见 seatDebug.sequence */ sitAtProp(idOrInstance: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitAt(idOrInstance); }
+  standUp(): void { if (!this.disposed) this.seats.standUp(); } standUpIfRevision(revision: number): boolean { return !this.disposed && this.seats.standUpIfRevision(revision); } get seatDebug(): Record<string, unknown> { return this.seats.debug; }
 
   /** v3.0 P4：Q 版骨架缩放（关闭即还原） */
   setChibi(on: boolean): void { if (this.disposed) return; this.seats.cancelSequence('chibi'); applyChibi(this.vrm, on); this.pose.refreshSeating(); this.captureBaseScale(); }  /** v3.0 P4：Q 版缩腿后按当前骨架把脚底重新贴地（坐姿交给座位下沉） */
@@ -199,8 +199,8 @@ export class VrmController implements VrmControllerLike {
   setMorphChannels(channels: Record<string, number> | null): void { if (!this.disposed) this.pose.setMorphChannels(channels); }
   /** 帧台账：区域 → 写者/优先级/意图（dev 排查越改越乱用） */
   get frameDebug() { return this.frames.snapshot; } /** v6.9.2：当前行为 id（场景道具绑定用） */ get behaviorId(): string | null { return this.pose.behavior.id; }
-  attachProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.attach(id) : Promise.resolve(this.props.detach(id)); }
-  showProp(id: string, on = true): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.show(id) : Promise.resolve(this.props.hide(id)); }
+  attachProp(id: string, on = true, signal?: AbortSignal): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.attach(id, signal) : Promise.resolve(this.props.detach(id)); }
+  showProp(id: string, on = true, signal?: AbortSignal): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.show(id, signal) : Promise.resolve(this.props.hide(id)); }
   useProp(id: string): boolean { return !this.disposed && this.props.use(id); } syncStageProps(placements: readonly StagePropPlacement[]): void { if (!this.disposed) this.props.syncStage(placements); } syncStageScene(owner: string, placements: readonly StagePropPlacement[] | null): void { if (!this.disposed) this.props.syncStageScene(owner, placements); }
   /** 点击触发：先播触摸反应；无 VRMA 手势时用内部 MOTION 兜底 */
   tap(): void {
@@ -220,8 +220,9 @@ export class VrmController implements VrmControllerLike {
     return !this.disposed && !(hold && motionUsesHand(id, hold.hand)) && this.pose.playScriptMotion(id, options);
   }
   stopScriptMotion(id?: string): boolean { return !this.disposed && this.pose.stopScriptMotion(id); }
-  /** v4.0：内容包姿势预览（限时叠加） */
+  /** v4.0：内容包姿势预览（限时叠加）；clearPose 按 id 匹配。 */
   playPose(id: string, holdMs = 2400): boolean { return !this.disposed && this.pose.playPose(id, holdMs); }
+  clearPose(id?: string): void { if (!this.disposed) this.pose.clearPose(id); }
   setLipLevel(level: number): void { if (!this.disposed) this.face.setLipLevel(level); }
   setExpression(tag: ExpressionTag, intensity: 1 | 2 | 3 = 2): void { if (!this.disposed) this.face.setExpression(tag, intensity); }
   /** 注意：renderer 和 scene 的 dispose 由 vrm-canvas.tsx 的 disposeVrm 统一处理 */

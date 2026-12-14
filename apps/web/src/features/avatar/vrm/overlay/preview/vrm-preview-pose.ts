@@ -17,8 +17,13 @@ export class VrmPreviewPose {
     return true;
   }
 
-  clear(): void {
+  clear(id?: string): void {
+    if (id !== undefined && this.id !== id) return;
     this.id = null;
+  }
+
+  get poseId(): string | null {
+    return this.id;
   }
 
   /** 预览是否正在接管（待机补正需要让位给预览姿势） */

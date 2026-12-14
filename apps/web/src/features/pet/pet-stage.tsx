@@ -50,7 +50,7 @@ import { usePetPointerGaze } from './stage/use-pet-pointer-gaze';
 import { usePetCompanion } from './stage/companion';
 import { usePetPropDebug } from './stage/debug/use-pet-prop-debug';
 import { usePetStageRuntime, usePetComfort, usePetTypingReaction, usePetSelfExpression } from './stage/presence';
-import { usePetDirective } from './stage/directive/use-pet-directive';
+import { usePetDirective } from './stage/directive/hook/use-pet-directive';
 import { usePetStageRigs } from './stage/directive/use-pet-stage-rigs';
 import { resolvePetSubtitle } from './stage/subtitle';
 
@@ -133,6 +133,11 @@ export function PetStage({
     setPerformanceLine(text);
     if (performanceTimerRef.current) clearTimeout(performanceTimerRef.current);
     performanceTimerRef.current = setTimeout(() => setPerformanceLine(''), durationMs);
+  }, []);
+  const clearPerformanceLine = React.useCallback(() => {
+    if (performanceTimerRef.current) clearTimeout(performanceTimerRef.current);
+    performanceTimerRef.current = null;
+    setPerformanceLine('');
   }, []);
 
   React.useEffect(
@@ -255,6 +260,7 @@ export function PetStage({
   usePetDirective({
     controllerRef,
     showLine: showPerformanceLine,
+    clearLine: clearPerformanceLine,
     quiet,
     sleeping,
     dnd: inDnd,

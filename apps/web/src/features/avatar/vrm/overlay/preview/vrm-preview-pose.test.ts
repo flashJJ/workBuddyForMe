@@ -18,6 +18,15 @@ describe('VrmPreviewPose（v4.0）', () => {
     expect(runtime.applyPose).toHaveBeenCalledWith('pack.pose.wave', 1, 0, false);
   });
 
+  it('clear(id) 只清理匹配的当前姿势，避免旧活动清掉新预览', () => {
+    const preview = new VrmPreviewPose(fakeRuntime);
+    preview.play('pack.pose.wave', 10_000);
+    preview.clear('pack.pose.other');
+    expect(preview.active).toBe(true);
+    preview.clear('pack.pose.wave');
+    expect(preview.active).toBe(false);
+  });
+
   it('未知姿势拒绝，过期后不再写入', () => {
     const runtime = fakeRuntime();
     const preview = new VrmPreviewPose(() => runtime);
