@@ -18,7 +18,7 @@ vi.mock('../../../pet-bridge', () => ({
 
 const tap: InteractionEvent = { kind: 'touch', region: 'head', gesture: 'tap' };
 
-function setup(playEvent = vi.fn(() => false), onVoiceStart = vi.fn(), onDragBegin = vi.fn()) {
+function setup(playEvent = vi.fn(() => false), onVoiceStart = vi.fn(), onDragBegin = vi.fn(), onAvailabilityEnter = vi.fn()) {
   const coordinator = new InteractionIntentCoordinator({ now: () => 1_000, createId: () => 'event-1' });
   const executor = { dispatchAction: vi.fn() };
   const markActivity = vi.fn();
@@ -40,12 +40,13 @@ function setup(playEvent = vi.fn(() => false), onVoiceStart = vi.fn(), onDragBeg
     faceAway: false,
     getHasTapClip: () => true,
     onVoiceStart,
+    onAvailabilityEnter,
     onDragBegin,
     markActivity,
     reportFirstTouch,
   };
   const hook = renderHook((value) => usePetInteractionDispatch(value), { initialProps: options });
-  return { ...hook, coordinator, executor, playEvent, onVoiceStart, onDragBegin, markActivity, reportFirstTouch };
+  return { ...hook, coordinator, executor, playEvent, onVoiceStart, onDragBegin, onAvailabilityEnter, markActivity, reportFirstTouch };
 }
 
 afterEach(() => {
@@ -110,6 +111,31 @@ describe('usePetInteractionDispatch', () => {
       ['drag:body:begin', 'takeover'], ['drag:body:end', 'lifecycle'],
     ]);
     expect(onDragBegin).toHaveBeenCalledTimes(1);
+  });
+
+  it('availability 进入/恢复只记录生命周期，不刷新活动、不走 resolver，重复状态去重', () => {
+    const onAvailabilityEnter = vi.fn();
+    const { result, coordinator, markActivity, playEvent, executor, reportFirstTouch, onDragBegin } = setup(
+      vi.fn(() => false), vi.fn(), vi.fn(), onAvailabilityEnter,
+    );
+    const emit = vi.spyOn(TriggerBus, 'emit');
+    const on = { kind: 'availability', source: 'dnd', active: true } as const;
+    const off = { kind: 'availability', source: 'dnd', active: false } as const;
+    act(() => result.current(on));
+    act(() => result.current(on));
+    act(() => result.current(off));
+    expect(markActivity).not.toHaveBeenCalled();
+    expect(reportFirstTouch).not.toHaveBeenCalled();
+    expect(onDragBegin).not.toHaveBeenCalled();
+    expect(executor.dispatchAction).not.toHaveBeenCalled();
+    expect(playEvent).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(([event]) => event)).toEqual([on, off]);
+    expect(onAvailabilityEnter).toHaveBeenCalledTimes(1);
+    expect(onAvailabilityEnter).toHaveBeenCalledWith('dnd');
+    expect(coordinator.snapshot().recent.map((item) => [item.event, item.route, item.takeover])).toEqual([
+      ['availability:dnd:on', 'takeover', 'dnd'],
+      ['availability:dnd:off', 'lifecycle', undefined],
+    ]);
   });
 
   it('主窗中继事件走同一入口，卸载时退订', () => {

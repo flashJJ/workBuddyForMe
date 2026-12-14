@@ -37,6 +37,7 @@ export function eventTriggerKey(event: InteractionEvent): string | null {
     case 'touch':
       return touchTriggerKey(event.region, event.gesture);
     case 'drag':
+    case 'availability':
       return null;
     case 'context':
       return `context::${event.trigger}`;

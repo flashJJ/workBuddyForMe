@@ -33,9 +33,37 @@ describe('useInteractionPreemption', () => {
 
     act(() => rerender({ state: idle, cancel: nextCancel }));
     expect(nextCancel).not.toHaveBeenCalled();
-    act(() => rerender({ state: { ...idle, sleeping: true }, cancel: nextCancel }));
+    act(() => rerender({ state: { ...idle, sleeping: true, quiet: true, dnd: true }, cancel: nextCancel }));
     expect(nextCancel).toHaveBeenCalledTimes(1);
     expect(nextCancel).toHaveBeenCalledWith('sleep');
+  });
+
+  it('sleep/quiet/dnd 分别上报进入与恢复；同帧多源不合并，恢复不取消', () => {
+    const cancel = vi.fn();
+    const voiceEdge = vi.fn();
+    const availabilityEdge = vi.fn();
+    const { rerender } = renderHook(
+      ({ state }: { state: InteractionPreemptState }) =>
+        useInteractionPreemption(state, cancel, voiceEdge, 0, availabilityEdge),
+      { initialProps: { state: idle } },
+    );
+    expect(availabilityEdge).not.toHaveBeenCalled();
+
+    const allActive = { ...idle, sleeping: true, quiet: true, dnd: true };
+    act(() => rerender({ state: allActive }));
+    expect(availabilityEdge.mock.calls).toEqual([
+      ['sleep', true], ['quiet', true], ['dnd', true],
+    ]);
+    expect(cancel).not.toHaveBeenCalled(); // 每个进入事件由分发器统一 cancel 一次。
+
+    act(() => rerender({ state: allActive }));
+    expect(availabilityEdge).toHaveBeenCalledTimes(3);
+
+    act(() => rerender({ state: idle }));
+    expect(availabilityEdge.mock.calls.slice(3)).toEqual([
+      ['sleep', false], ['quiet', false], ['dnd', false],
+    ]);
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   it('conversation 复位静默同步 voice，不伪造 voice-end；之后新 IPC start 仍可进入', () => {

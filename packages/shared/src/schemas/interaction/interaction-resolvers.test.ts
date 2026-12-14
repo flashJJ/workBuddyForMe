@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cooldownForEvent,
   DEFAULT_DO_NOT_DISTURB,
   isDoNotDisturbHour,
   RELATIONSHIP_LEVEL_NAMES,
@@ -197,6 +198,11 @@ describe('非触摸事件（v2.3 P2-2 事件链接线）', () => {
     expect(resolveInteraction({ kind: 'context', trigger: 'lateNight' }, ctx, graph)).toBeNull();
     // 其它键不受影响
     expect(resolveInteraction({ kind: 'system', signal: 'voice-end' }, ctx, graph)).not.toBeNull();
+  });
+
+  it('availability 是状态边沿，不写非触摸事件冷却', () => {
+    expect(cooldownForEvent({ kind: 'availability', source: 'sleep', active: true })).toBe(0);
+    expect(cooldownForEvent({ kind: 'context', trigger: 'lateNight' })).toBe(2000);
   });
 
   it('关系 delta 为 0 与对话事件不建键，恒为空', () => {

@@ -110,6 +110,9 @@ describe('sanitizePetEvent IPC 载荷净化', () => {
       sanitizePetEvent({ kind: 'interaction', event: { kind: 'drag', region: 'head', phase: 'begin', extra: 1 } }),
     ).toEqual({ kind: 'interaction', event: { kind: 'drag', region: 'head', phase: 'begin' } });
     expect(
+      sanitizePetEvent({ kind: 'interaction', event: { kind: 'availability', source: 'sleep', active: true, x: 1 } }),
+    ).toEqual({ kind: 'interaction', event: { kind: 'availability', source: 'sleep', active: true } });
+    expect(
       sanitizePetEvent({ kind: 'interaction', event: { kind: 'context', trigger: 'lateNight' } }),
     ).toEqual({ kind: 'interaction', event: { kind: 'context', trigger: 'lateNight' } });
     expect(
@@ -135,6 +138,12 @@ describe('sanitizePetEvent IPC 载荷净化', () => {
     ).toBeNull();
     expect(
       sanitizePetEvent({ kind: 'interaction', event: { kind: 'drag', region: 'body', phase: 'done' } }),
+    ).toBeNull();
+    expect(
+      sanitizePetEvent({ kind: 'interaction', event: { kind: 'availability', source: 'idle', active: true } }),
+    ).toBeNull();
+    expect(
+      sanitizePetEvent({ kind: 'interaction', event: { kind: 'availability', source: 'dnd', active: 1 } }),
     ).toBeNull();
     expect(
       sanitizePetEvent({

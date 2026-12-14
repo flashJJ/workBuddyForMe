@@ -318,6 +318,7 @@ export function PetStage({
     faceAway,
     getHasTapClip: () => Boolean((controllerRef.current as any)?.tapClip),
     onVoiceStart: () => script.cancel('voice'),
+    onAvailabilityEnter: () => script.cancel('sleep'),
     onDragBegin: () => preemptPetDrag(script.cancel, cancelDirectives),
     markActivity,
     reportFirstTouch,
@@ -326,11 +327,15 @@ export function PetStage({
   const onLocalVoiceEdge = React.useCallback((active: boolean) => {
     resolveAndDispatch({ kind: 'system', signal: active ? 'voice-start' : 'voice-end' });
   }, [resolveAndDispatch]);
+  const onAvailabilityEdge = React.useCallback((source: 'sleep' | 'quiet' | 'dnd', active: boolean) => {
+    resolveAndDispatch({ kind: 'availability', source, active });
+  }, [resolveAndDispatch]);
   useInteractionPreemption(
     { voiceActive, sleeping, quiet, dnd: inDnd },
     script.cancel,
     onLocalVoiceEdge,
     voiceResetRevision,
+    onAvailabilityEdge,
   );
   const onDragBegin = React.useCallback(() => {
     resolveAndDispatch({ kind: 'drag', region: 'body', phase: 'begin' });

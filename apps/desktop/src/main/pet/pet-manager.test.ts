@@ -189,6 +189,9 @@ describe('PetManager', () => {
     ipcKit.emit('pet:relay', main.webContents, { kind: 'evil' });
     const last = (pet.wc.send as ReturnType<typeof vi.fn>).mock.calls.at(-1);
     expect(last).toEqual(['pet:performance', { kind: 'state', state: 'thinking' }]);
+    const availability = { kind: 'interaction', event: { kind: 'availability', source: 'dnd', active: true } };
+    ipcKit.emit('pet:relay', main.webContents, availability);
+    expect(pet.wc.send).toHaveBeenLastCalledWith('pet:performance', availability);
 
     // 双击回主窗仅桌宠可触发
     ipcKit.emit('pet:focus-main', pet.wc);
