@@ -83,8 +83,7 @@ describe('ScriptDirector cue Intent 生产关联', () => {
   });
 
   it('sink 内重入 dispose 清空轨迹，返回后不补写', () => {
-    let director: ScriptDirector;
-    director = new ScriptDirector({
+    const director: ScriptDirector = new ScriptDirector({
       scenes: [scene('cue.dispose', [{ kind: 'expression', tag: 'joy' }])],
       sink: { execute: () => director.dispose() },
     });
@@ -107,6 +106,29 @@ describe('ScriptDirector cue Intent 生产关联', () => {
     const second = director.getActive()[0]!;
     expect(second.scenePlayId).not.toBe(first.scenePlayId);
     expect(second.intentId).not.toBe(first.intentId);
+  });
+
+  it('finish/complete/cancel/preempt 的 sink.end 均带本次 activityId', () => {
+    const ended: Array<string | undefined> = [];
+    const director = new ScriptDirector({
+      scenes: [scene('cue.end', [
+        { kind: 'gesture', gesture: 'nod' },
+        { kind: 'gesture', gesture: 'tilt' },
+      ])],
+      sink: {
+        execute: () => undefined,
+        end: (_scene, _reason, activityId) => ended.push(activityId),
+      },
+    });
+    expect(director.play('cue.end', ctx)).toBe(true);
+    const firstActivity = director.getActive()[0]?.activityId;
+    director.cancel('drag');
+    expect(ended).toEqual([firstActivity]);
+    expect(director.play('cue.end', ctx)).toBe(true);
+    const secondActivity = director.getActive()[0]?.activityId;
+    director.dispose();
+    expect(ended).toEqual([firstActivity, secondActivity]);
+    expect(firstActivity).not.toBe(secondActivity);
   });
 
   it('ID 辅助函数对超长内部 scene 标识做稳定截断', () => {

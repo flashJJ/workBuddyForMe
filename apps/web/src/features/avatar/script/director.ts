@@ -251,7 +251,7 @@ export class ScriptDirector {
   private finish(play: ActivePlay, reason: SceneEndReason): void {
     const index = this.active.indexOf(play);
     if (index >= 0) this.active.splice(index, 1);
-    this.sink.end?.(play.scene.id, reason);
+    this.sink.end?.(play.scene.id, reason, play.intentScope.activityId);
   }
 
   /** 同优先级队列：独占轨道空出来后按入队顺序启动 */

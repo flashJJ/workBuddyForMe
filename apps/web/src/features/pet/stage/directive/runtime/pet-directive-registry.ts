@@ -10,7 +10,7 @@ import {
   type PerformanceIntent,
   type PetDirectiveChannel,
 } from '@wbfm/shared/schemas';
-import type { PerformanceSessionRuntime } from '@/features/stage/session';
+import type { PerformanceSessionRuntime, SessionSubmitResult } from '@/features/stage/session';
 import type { PetSequenceHandle, PetSequenceStepEvent } from '../sequence';
 import type { PetDirectiveOutcome } from '../execute';
 import { boundedDirectiveId } from './directive-ids';
@@ -137,8 +137,10 @@ export function activityIntents(activity: DirectiveActivity): SessionIntent[] {
       },
     };
     if (sessionChannel === 'body') return { ...base, regions: ['upperBody'] };
-    if (sessionChannel === 'prop') return { ...base, key: `prop:${activity.requestId}` };
-    if (sessionChannel === 'root-local') return { ...base, key: `root-local:${activity.requestId}` };
+    // pet 只有一个形象/一套手持与站位，和 script 使用同一全局资源键。
+    if (sessionChannel === 'prop' || sessionChannel === 'root-local') {
+      return { ...base, key: sessionChannel };
+    }
     return { ...base, key: sessionChannel };
   });
 }
@@ -210,9 +212,12 @@ export class DirectiveActivityRegistry {
     return previous;
   }
 
-  register(activity: DirectiveActivity): void {
+  /** 注册并提交 root claims；调用方必须检查拒绝项后再启动副作用。 */
+  register(activity: DirectiveActivity): SessionSubmitResult[] {
     this.activities.set(activity.wireRequestId, activity);
-    for (const intent of activityIntents(activity)) this.session.submit(intent);
+    return activityIntents(activity).map((intent) => (
+      this.session.submit(intent, { runWriter: false })
+    ));
   }
 
   /** 幂等释放：先摘表再释放本 owner claims；迟到回调无法二次结束。 */

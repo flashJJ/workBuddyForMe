@@ -278,4 +278,5 @@ describe('VrmCueAdapter（cue → 现有控制器）', () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+
 });

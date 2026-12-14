@@ -38,6 +38,7 @@ import { BUILT_IN_SCENES } from './scenes';
 import { validateScenes } from './validation/validate';
 import { useMotionContent } from '../animation';
 import type { PropRegistry } from '../vrm/props/prop-manifest';
+import { createScriptCueSession, type CueSessionRuntimeLike } from './intent/cue-session';
 
 export const PET_SCRIPT_ENABLED = process.env.NEXT_PUBLIC_WBFM_PET_SCRIPT === '1';
 
@@ -69,6 +70,8 @@ export interface UseScriptDirectorOptions {
   props?: PropRegistry;
   /** M3 Utility：触发候选排序所需的粗粒度状态（工作信号/最近道具） */
   decisionContext?: () => TriggerDecisionExtras;
+  /** PetStage 共享 session；缺省时 Vrm adapter 保持不仲裁的旧独立行为。 */
+  session?: CueSessionRuntimeLike;
 }
 
 export type ScriptCueContext = Omit<ScriptContext, 'random'>;
@@ -89,6 +92,10 @@ export function useScriptDirector(options: UseScriptDirectorOptions): ScriptDire
   const optionsRef = React.useRef(options);
   optionsRef.current = options;
   const { content } = useMotionContent();
+  const cueSession = React.useMemo(
+    () => options.session ? createScriptCueSession(options.session) : undefined,
+    [options.session],
+  );
 
   const adapter = React.useMemo(() => {
     const target = createScriptControllerTarget(() => optionsRef.current.getController());
@@ -98,8 +105,9 @@ export function useScriptDirector(options: UseScriptDirectorOptions): ScriptDire
       speakText: (text, tts) => optionsRef.current.speakText?.(text, tts),
       getPointer: () => optionsRef.current.getPointer?.() ?? null,
       getProps: () => optionsRef.current.props,
+      cueSession,
     });
-  }, []);
+  }, [cueSession]);
 
   const scenes = React.useMemo(() => {
     const result = validateScenes([

@@ -17,7 +17,7 @@ export interface PerformanceSessionRuntime {
   readonly scope: string;
   begin(sceneId: string | null): void;
   bind(writers: SessionWriters): () => void;
-  submit(intent: SessionIntent): SessionDecision & {
+  submit(intent: SessionIntent, options?: { runWriter?: boolean }): SessionDecision & {
     entry?: Extract<SessionSnapshot['entries'][number], { kind: 'conflict' | 'degraded' }>;
     /** writer 同步抛错时，claim 已受理但副作用未成功；不是播放完成回执。 */
     writerError?: string;
@@ -30,6 +30,8 @@ export interface PerformanceSessionRuntime {
   resetIfGeneration(generation: number): boolean;
   /** 精确释放某 owner 的全部 claims；不按场景/代际误伤新活动。 */
   release(owner: string): boolean;
+  /** 只释放仍由指定 intent 持有的 claim；旧定时器不能删除同 owner 的新意图。 */
+  releaseIntent(intentId: string): boolean;
   getSnapshot(): SessionSnapshot;
   /** 外部诊断槽位（如 replay）变化时通知订阅者，不改 claims。 */
   refresh(): void;
@@ -91,7 +93,7 @@ export function createPerformanceSessionRuntime(
       changed();
     },
     bind: (value) => writers.bind(value),
-    submit(intent) {
+    submit(intent, submitOptions?: { runWriter?: boolean }) {
       const before = state.entries.length;
       const beforeRejected = state.rejected;
       const decision = applySessionIntent(state, intent);
@@ -138,7 +140,7 @@ export function createPerformanceSessionRuntime(
         }
       }
       let writerError: string | undefined;
-      if (decision.accepted) {
+      if (decision.accepted && submitOptions?.runWriter !== false) {
         try {
           writers.dispatch(intent);
         } catch (error) {
@@ -167,6 +169,16 @@ export function createPerformanceSessionRuntime(
     release(owner) {
       const entries = Object.entries(state.claims);
       const nextClaims = Object.fromEntries(entries.filter(([, claim]) => claim.owner !== owner));
+      if (Object.keys(nextClaims).length === entries.length) return false;
+      state = { ...state, claims: nextClaims };
+      changed();
+      return true;
+    },
+    releaseIntent(intentId) {
+      const entries = Object.entries(state.claims);
+      const nextClaims = Object.fromEntries(
+        entries.filter(([, claim]) => claim.intentId !== intentId),
+      );
       if (Object.keys(nextClaims).length === entries.length) return false;
       state = { ...state, claims: nextClaims };
       changed();

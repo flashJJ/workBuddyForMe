@@ -38,7 +38,8 @@ export interface ActiveSceneSnapshot {
 export interface CueSink {
   /** 第三参仅 U2-1 已映射 cue 提供；旧 sink 可忽略，不改变执行顺序。 */
   execute(entry: CueLogEntry, random: () => number, intent?: IntentEnvelope): void;
-  end?(sceneId: string, reason: SceneEndReason): void;
+  /** 第三参为本次 play activity；用于精确释放该场戏的 session claims。 */
+  end?(sceneId: string, reason: SceneEndReason, activityId?: string): void;
   /** v6.16 M1：进入新幕（舞台据此清场、换景与更新在场客串；桌宠可忽略） */
   act?(act: SceneAct): void;
 }

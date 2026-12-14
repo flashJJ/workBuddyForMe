@@ -53,6 +53,7 @@ import { useCurrentHour, useInteractionPreemption } from './stage/interaction/us
 import { isVoiceActive, preemptPetDrag } from './stage/interaction/preemption';
 import { useInteractionIntentCoordinator } from './stage/interaction/use-intent-coordinator';
 import { usePetInteractionDispatch } from './stage/interaction/use-pet-interaction-dispatch';
+import { createPerformanceSessionRuntime } from '@/features/stage/session';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
 const TYPING_LINE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -115,6 +116,11 @@ export function PetStage({
   const quiet = comfort.quiet;
   const bridge = getPetBridge(); usePetBackgroundHit(bridge);
   const controllerRef = React.useRef<Live2dController | null>(null); usePetPropDebug(controllerRef);
+  const petSessionRef = React.useRef<ReturnType<typeof createPerformanceSessionRuntime> | null>(null);
+  if (!petSessionRef.current) {
+    petSessionRef.current = createPerformanceSessionRuntime({ scope: 'pet' });
+  }
+  const petSession = petSessionRef.current;
   // v3.0 P0：帧率档位 + 模型命中轮廓上报；P1：10min 无交互入睡
   // v5.7：打字期间保持清醒（睡眠/背对都让位给「用户在场」）
   const typingActiveRef = React.useRef(false);
@@ -180,6 +186,7 @@ export function PetStage({
     triggersEnabled: PET_SCRIPT_ENABLED,
     getController: () => controllerRef.current, extraScenes: generated.scenes, packScenes: scenePacks.scenes, props: propContent.props,
     decisionContext: () => decisionExtrasRef.current,
+    session: petSession,
     showSubtitle: (key, ms) => { if (!linesEnabled) return; showLine(t(key), ms ?? 3200); },
   });
 
@@ -234,6 +241,7 @@ export function PetStage({
     quiet,
     isScriptPlaying: () => script.isPlaying(),
     controllerRef,
+    session: petSession,
   });
   typingActiveRef.current = typing;
   React.useEffect(() => {
@@ -271,6 +279,7 @@ export function PetStage({
     stage: stageRigs,
     wake: faceAwayState.wake,
     translate: t,
+    session: petSession,
   });
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';
