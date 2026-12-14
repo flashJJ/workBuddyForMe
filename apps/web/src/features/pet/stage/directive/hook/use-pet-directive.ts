@@ -52,8 +52,8 @@ function rejected(
   return { ok: false, reason, detail, ...(status ? { status } : {}) };
 }
 
-/** 桌宠窗订阅表演指令；每条请求独立活动，不同通道可并行，requestId 只回执一次。 */
-export function usePetDirective(options: PetDirectiveOptions): void {
+/** 桌宠窗订阅表演指令；返回本窗活动取消器，供拖拽等本地接管直接调用。 */
+export function usePetDirective(options: PetDirectiveOptions): () => void {
   const bridge = options.bridge === undefined ? getPetBridge() : options.bridge;
   const latest = React.useRef(options);
   latest.current = options;
@@ -88,6 +88,10 @@ export function usePetDirective(options: PetDirectiveOptions): void {
     const controller = activity.controller === current ? current : null;
     cancelActivitySideEffects(activity, controller, latest.current.clearLine, reason, detail);
   }, []);
+
+  const cancelAll = React.useCallback(() => {
+    for (const activity of registry.values()) cancel(activity);
+  }, [cancel, registry]);
 
   React.useEffect(() => {
     if (!sessionRef.current) return;
@@ -190,6 +194,8 @@ export function usePetDirective(options: PetDirectiveOptions): void {
     }
     sessionRef.current?.reset();
   }, [cancel, registry]);
+
+  return cancelAll;
 }
 
 function report(

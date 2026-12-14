@@ -24,12 +24,13 @@ export interface PetHitRegionProps {
   controllerRef: React.MutableRefObject<Live2dController | null>;
   /** 交给 Resolver 门控 + ActionExecutor 执行，并 emit 到 TriggerBus */
   resolveAndDispatch: (event: InteractionEvent) => void;
+  /** 越过阈值进入拖拽时取消剧情/外部表演；普通点击不触发。 */ onDragBegin?: () => void;
   /** v6.4 M1：双击头部触发（打开私聊独立窗） */
   onActivate?: () => void;
 }
 
 /** 身体互动盒（底部 62%）：no-drag + 手动拖拽 + 纯点击动作 */
-export function PetHitBody({ bridge, controllerRef, resolveAndDispatch }: PetHitRegionProps) {
+export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBegin }: PetHitRegionProps) {
   const pressStartRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const pressMovedRef = React.useRef<boolean>(false);
   const bridgeActiveRef = React.useRef<boolean>(false);
@@ -103,6 +104,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch }: PetHit
           if (!bridgeActiveRef.current) {
             bridgeActiveRef.current = true;
             bridge?.dragBegin();
+            onDragBegin?.();
             // 进入拖拽模式 → 取消 body-touch 交互状态
             (controllerRef.current as any)?.endInteraction?.();
           }
@@ -163,7 +165,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch }: PetHit
 }
 
 /** 头部互动盒（上部 27%）：单击摸头 / 长按持续 loop / 拖拽移动 / 双击回主窗 / 右键菜单 */
-export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onActivate }: PetHitRegionProps) {
+export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBegin, onActivate }: PetHitRegionProps) {
   const { t } = useI18n();
   const pressStartPosRef = React.useRef<{ x: number; y: number; at: number }>({
     x: 0,
@@ -245,6 +247,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onActiva
           if (!bridgeActiveRef.current) {
             bridgeActiveRef.current = true;
             bridge?.dragBegin();
+            onDragBegin?.();
             (controllerRef.current as any)?.endInteraction?.();
           }
         }

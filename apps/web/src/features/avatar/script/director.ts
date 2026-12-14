@@ -30,6 +30,7 @@ import type {
   CueSink,
   SceneEndReason,
 } from './sink/contracts';
+import { cancelThreshold } from './sink/contracts';
 
 export type { ScriptContext } from './timeline';
 export type {
@@ -121,14 +122,17 @@ export class ScriptDirector {
 
   /** 外部打断：drag 取消非 P0；voice/sleep 取消 P2/P3；dispose 全取消 */
   cancel(reason: CancelReason, policy: 'all' | 'ambient' = 'all'): void {
-    const threshold =
-      policy === 'ambient' || reason === 'voice' || reason === 'sleep' ? 2 : reason === 'drag' ? 1 : 0;
+    const threshold = cancelThreshold(reason, policy);
     for (const play of [...this.active]) {
       if (play.scene.priority >= threshold) {
         this.finish(play, reason === 'dispose' ? 'dispose' : 'cancel');
       }
     }
-    if (reason === 'dispose') this.pending.length = 0;
+    // 排队场景也按同一 threshold 清理，避免下一次 drainPending 重启已取消场景。
+    for (let i = this.pending.length - 1; i >= 0; i -= 1) {
+      const priority = this.scenes.get(this.pending[i]!.sceneId)?.priority;
+      if (reason === 'dispose' || (priority !== undefined && priority >= threshold)) this.pending.splice(i, 1);
+    }
   }
 
   /** 单时钟推进；dt<=0 时整体冻结（hidden 档不补帧） */

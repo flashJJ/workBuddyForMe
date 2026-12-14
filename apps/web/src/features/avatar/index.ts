@@ -33,6 +33,7 @@ export {
   type ScriptDirectorHandle,
 } from './script/use-script-director';
 export { ScriptDirector, type CueLogEntry, type CueSink } from './script/director';
+export type { CancelReason } from './script/sink/contracts';
 export { SHOW_TEMPLATE_SAMPLES } from './script/scenes/templates';
 export { useGeneratedScripts, type GeneratedScriptsState } from './script/generation/client';
 export { useSceneContent } from './script/content/use-scene-content';
