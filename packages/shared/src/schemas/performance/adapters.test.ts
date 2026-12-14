@@ -26,6 +26,7 @@ describe('legacy protocol adapters', () => {
   it('wait/branch/effect/emit 不伪造成可执行 Intent', () => {
     for (const cue of [
       { kind: 'wait', ms: 100 },
+      { kind: 'branch', if: { kind: 'true' }, then: [] },
       { kind: 'effect', effect: 'x' },
       { kind: 'emit', event: 'x' },
     ] as Cue[]) {
