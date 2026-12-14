@@ -8,6 +8,7 @@
 import type { SessionSnapshot } from '@wbfm/shared/schemas';
 import type { ActiveSceneSnapshot, CueLogEntry } from './director';
 import type { CueIntentTrace } from './intent/cue-intents';
+import type { CueDeliveryTrace } from './intent/cue-delivery';
 import { getBehaviorDebug, type BehaviorDebugSnapshot } from '../animation';
 
 /**
@@ -26,6 +27,7 @@ export interface PetScriptDebugApi {
   readonly log: readonly CueLogEntry[];
   /** U2-1：实际进入 sink 的 cue Intent 关联，不含 payload。 */
   readonly intentTrace: readonly CueIntentTrace[];
+  readonly cueDeliveries: readonly CueDeliveryTrace[];
   readonly seed: number;
   /** M0c：当前行为 id/阶段/轨道权重与最近 10 条过渡 */
   readonly behaviors: BehaviorDebugSnapshot | null;
@@ -45,6 +47,7 @@ export interface PetScriptDebugSource {
   getActive(): readonly ActiveSceneSnapshot[];
   getLog(): readonly CueLogEntry[];
   getIntentTrace?(): readonly CueIntentTrace[];
+  getCueDeliveries?(): readonly CueDeliveryTrace[];
   getSeed(): number;
 }
 
@@ -55,6 +58,7 @@ export function installPetScriptDebug(
   director: PetScriptDebugSource,
   sceneIds: readonly string[],
   playScene: (sceneId: string) => boolean = () => false,
+  deliverySource?: () => readonly CueDeliveryTrace[],
 ): (() => void) | null {
   if (process.env.NODE_ENV === 'production') return null;
   const target = window as DebugWindow;
@@ -73,6 +77,9 @@ export function installPetScriptDebug(
     },
     get intentTrace() {
       return director.getIntentTrace?.() ?? [];
+    },
+    get cueDeliveries() {
+      return deliverySource?.() ?? director.getCueDeliveries?.() ?? [];
     },
     get seed() {
       return director.getSeed();

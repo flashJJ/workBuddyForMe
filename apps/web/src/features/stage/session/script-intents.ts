@@ -16,14 +16,34 @@ import type { StageScaleCueOptions } from '../script/cues/use-stage-scale-cues';
 /**
  * v6.13 M2：剧本 cue → 会话意图（含写入载荷）。
  *
- * 只映射会话已定义通道：body / scene / prop / scale / camera / audio。
- * 台词、表情、走位仍由执行端直写；未知 actor/prop/scene/guest 一律带 degraded，
+ * 映射会话已定义通道：body / face / subtitle / root-local / scene / prop /
+ * scale / camera / audio。未知 actor/prop/scene/guest 一律带 degraded，
  * 由会话记入降级清单（fail-closed，不静默替换）。
  */
 
 export interface BodyIntentPayload {
   slot: StageSlot;
   cue: StageMotionCue;
+}
+
+export interface FaceIntentPayload {
+  slot: StageSlot;
+  tag: Extract<Cue, { kind: 'expression' }>['tag'];
+  intensity: 2;
+}
+
+export interface SubtitleIntentPayload {
+  slot: StageSlot;
+  text: string;
+  seq: number;
+  ttlMs: number;
+  focus: boolean;
+}
+
+export interface RootMoveIntentPayload {
+  slot: StageSlot;
+  cue: Extract<Cue, { kind: 'move' }>;
+  cast: ScriptCast;
 }
 
 export interface SceneIntentPayload {
@@ -60,6 +80,15 @@ export interface CueIntentOptions {
    * 缺省视为不在场，镜头 cue 降级而不是静默改目标。
    */
   propSlot?: (prop: string) => StageSlot | null;
+  /** U2-1：Director 已归一的 Intent ID，避免同刻同类 cue 撞 ID。 */
+  intentId?: string;
+  /** 台词执行上下文；缺省时只映射 actor 校验，不生成 subtitle payload。 */
+  speech?: {
+    text: string;
+    seq: number;
+    ttlMs: number;
+    focus?: boolean;
+  };
 }
 
 const BODY_CUES: ReadonlySet<string> = new Set(['pose', 'gesture', 'motion', 'behavior']);
@@ -93,8 +122,36 @@ export function cueToIntents(
   owner = 'script',
   options: CueIntentOptions = {},
 ): SessionIntent[] {
-  const base = { owner, at, id: `${owner}:${cue.kind}:${at}` };
+  const base = { owner, at, id: options.intentId ?? `${owner}:${cue.kind}:${at}` };
   const actor = (cue as { actor?: string }).actor;
+
+  if (cue.kind === 'expression') {
+    const slot = actorSlotStrict(cast, actor);
+    if (!slot) return [{ ...base, channel: 'face', degraded: { reason: actorReason(actor) } }];
+    const payload: FaceIntentPayload = { slot, tag: cue.tag, intensity: 2 };
+    return [{ ...base, channel: 'face', key: `face:${slot}`, payload }];
+  }
+
+  if (cue.kind === 'line' || cue.kind === 'speak') {
+    const slot = actorSlotStrict(cast, actor);
+    if (!slot) return [{ ...base, channel: 'subtitle', degraded: { reason: actorReason(actor) } }];
+    if (!options.speech?.text) return [];
+    const payload: SubtitleIntentPayload = {
+      slot, text: options.speech.text, seq: options.speech.seq,
+      ttlMs: options.speech.ttlMs, focus: options.speech.focus ?? true,
+    };
+    // 舞台同一时刻只保留一位说话者；showSpeech 会清空其他席位的字幕。
+    return [{ ...base, channel: 'subtitle', key: 'subtitle', payload }];
+  }
+
+  if (cue.kind === 'move') {
+    const slot = actorSlotStrict(cast, actor);
+    if (!slot) return [{ ...base, channel: 'root-local', degraded: { reason: actorReason(actor) } }];
+    // 与旧 resolveMovePosition 对齐：无 to、near 目标不在 cast 时不产生位移。
+    if (!cue.to || ('near' in cue.to && !actorSlotStrict(cast, cue.to.near))) return [];
+    const payload: RootMoveIntentPayload = { slot, cue, cast };
+    return [{ ...base, channel: 'root-local', key: `root-local:${slot}`, payload }];
+  }
 
   if (BODY_CUES.has(cue.kind)) {
     const slot = actorSlotStrict(cast, actor);

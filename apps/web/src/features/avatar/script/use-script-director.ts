@@ -159,6 +159,7 @@ export function useScriptDirector(options: UseScriptDirectorOptions): ScriptDire
       director,
       scenes.map((scene) => scene.id),
       playScene,
+      () => adapter.getDeliveries(),
     );
     return () => {
       uninstall?.();

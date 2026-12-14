@@ -137,4 +137,71 @@ describe('performance session runtime scopes', () => {
     runtime.submit({ id: 'cast-1', owner: 'script', channel: 'cast', at: 0 });
     expect(cast).toHaveBeenCalledTimes(1);
   });
+
+  it('writer 同步异常返回 writerError，不打断提交方且 claim 保留', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'stage' });
+    runtime.bind({
+      prop: () => { throw new TypeError('secret stack / payload'); },
+    });
+    const decision = runtime.submit(propIntent('bad-writer'));
+    expect(decision.accepted).toBe(true);
+    expect(decision.writerError).toBe('TypeError');
+    expect(runtime.getSnapshot().claims.map((claim) => claim.key)).toEqual(['prop:bad-writer']);
+  });
+
+  it('重复同因冲突/降级仍在本次 decision 带回 entry，供 cue 回执分类', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'stage' });
+    const claim = (id: string, owner: string) => ({
+      ...propIntent(id, owner), key: 'prop:shared',
+    });
+    runtime.submit(claim('owned', 'script'));
+    const first = runtime.submit(claim('blocked-1', 'presence'));
+    const second = runtime.submit(claim('blocked-2', 'presence'));
+    expect(first.entry).toMatchObject({ kind: 'conflict', reason: 'resource-owned' });
+    expect(second.accepted).toBe(false);
+    expect(second.entry).toMatchObject({ kind: 'conflict', reason: 'resource-owned' });
+
+    const degraded = (id: string) => ({
+      id, owner: 'script', channel: 'prop' as const, at: 0,
+      degraded: { reason: 'prop:missing' },
+    });
+    expect(runtime.submit(degraded('d1')).entry).toMatchObject({
+      kind: 'degraded', reason: 'prop:missing',
+    });
+    expect(runtime.submit(degraded('d2')).entry).toMatchObject({
+      kind: 'degraded', reason: 'prop:missing',
+    });
+  });
+
+  it('重复冲突按本次资源的当前占用者回溯，不串到同 channel 的其他 key', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'stage' });
+    const claim = (id: string, owner: string, key: string) => ({
+      ...propIntent(id, owner), key,
+    });
+    runtime.submit(claim('a-owned', 'script', 'prop:a'));
+    runtime.submit(claim('b-owned', 'director', 'prop:b'));
+    expect(runtime.submit(claim('a-block-1', 'presence', 'prop:a')).entry).toMatchObject({
+      other: 'script',
+    });
+    expect(runtime.submit(claim('b-block', 'presence', 'prop:b')).entry).toMatchObject({
+      other: 'director',
+    });
+    expect(runtime.submit(claim('a-block-2', 'presence', 'prop:a')).entry).toMatchObject({
+      kind: 'conflict', other: 'script', reason: 'resource-owned',
+    });
+  });
+
+  it('重复 missing-key/missing-regions 系统降级也回传稳定原因', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'stage' });
+    for (const id of ['scene-1', 'scene-2']) {
+      expect(runtime.submit({
+        id, owner: 'script', channel: 'scene', at: 0,
+      }).entry).toMatchObject({ kind: 'degraded', reason: 'missing-key' });
+    }
+    for (const id of ['body-1', 'body-2']) {
+      expect(runtime.submit({
+        id, owner: 'script', channel: 'body', regions: [], at: 0,
+      }).entry).toMatchObject({ kind: 'degraded', reason: 'missing-regions' });
+    }
+  });
 });

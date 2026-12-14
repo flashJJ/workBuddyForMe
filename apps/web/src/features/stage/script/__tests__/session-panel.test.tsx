@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { renderWithProviders } from '@/test/render';
 import { installPetScriptDebug, registerPetSessionSnapshot } from '@/features/avatar';
 import { installStageDebug, performanceSession, SessionPanel } from '../../session';
+import { registerStageCueDeliveries } from '../../session/stage-debug';
 import { resetSessionWriters } from '../../session/session-writers';
 
 describe('v6.13 M4：演出会话面板', () => {
@@ -11,6 +12,7 @@ describe('v6.13 M4：演出会话面板', () => {
     performanceSession.reset();
     resetSessionWriters();
     registerPetSessionSnapshot(null);
+    registerStageCueDeliveries(null);
   });
 
   it('展示演员/客串状态、场景组、缩放、镜头与降级清单', () => {
@@ -62,6 +64,40 @@ describe('v6.13 M4：演出会话面板', () => {
 
     uninstall?.();
     expect((window as Window & { __stageDebug?: unknown }).__stageDebug).toBeUndefined();
+  });
+
+  it('__stageDebug.cueDeliveries 实时读取当前 sink 来源，卸载来源后为空', () => {
+    const uninstall = installStageDebug();
+    registerStageCueDeliveries(() => [{
+      intentId: 'cue-1', sceneId: 'scene', kind: 'expression', channels: ['face'],
+      status: 'conflict', reason: 'resource-owned', at: 1,
+    }]);
+    const api = (window as Window & {
+      __stageDebug?: { cueDeliveries: ReadonlyArray<{ intentId: string }> };
+    }).__stageDebug;
+    expect(api?.cueDeliveries[0]?.intentId).toBe('cue-1');
+    registerStageCueDeliveries(null);
+    expect(api?.cueDeliveries).toEqual([]);
+    uninstall?.();
+  });
+
+  it('cue delivery 注销只移除自己的来源，避免旧 effect 清掉新实例', () => {
+    const uninstall = installStageDebug();
+    const first = () => [{
+      intentId: 'first', sceneId: 'scene', kind: 'pose', channels: ['body'],
+      status: 'accepted' as const, at: 1,
+    }];
+    const second = () => [{ ...first()[0]!, intentId: 'second' }];
+    const unregisterFirst = registerStageCueDeliveries(first);
+    const unregisterSecond = registerStageCueDeliveries(second);
+    const api = (window as Window & {
+      __stageDebug?: { cueDeliveries: ReadonlyArray<{ intentId: string }> };
+    }).__stageDebug;
+    unregisterFirst();
+    expect(api?.cueDeliveries[0]?.intentId).toBe('second');
+    unregisterSecond();
+    expect(api?.cueDeliveries).toEqual([]);
+    uninstall?.();
   });
 
   it('__petDebug.session 读取注册的会话快照', () => {

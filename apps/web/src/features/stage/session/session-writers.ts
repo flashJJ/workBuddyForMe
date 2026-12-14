@@ -8,6 +8,9 @@ export type SessionCleanupTrigger = 'exit' | 'replay' | 'interrupt' | 'act';
 
 export interface SessionWriters {
   body?: (intent: SessionIntent) => void;
+  face?: (intent: SessionIntent) => void;
+  subtitle?: (intent: SessionIntent) => void;
+  'root-local'?: (intent: SessionIntent) => void;
   scene?: (intent: SessionIntent) => void;
   prop?: (intent: SessionIntent) => void;
   scale?: (intent: SessionIntent) => void;
@@ -44,6 +47,9 @@ export function createSessionWriterRegistry(): SessionWriterRegistry {
       const writers = stack.at(-1);
       if (!writers) return;
       if (intent.channel === 'body') writers.body?.(intent);
+      else if (intent.channel === 'face') writers.face?.(intent);
+      else if (intent.channel === 'subtitle') writers.subtitle?.(intent);
+      else if (intent.channel === 'root-local') writers['root-local']?.(intent);
       else if (intent.channel === 'scene') writers.scene?.(intent);
       else if (intent.channel === 'prop') writers.prop?.(intent);
       else if (intent.channel === 'scale') writers.scale?.(intent);

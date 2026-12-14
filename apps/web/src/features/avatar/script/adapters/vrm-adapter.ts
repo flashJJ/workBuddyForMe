@@ -18,6 +18,7 @@ import type { MessageKey } from '@wbfm/shared/i18n';
 import { LOOK_DIRECTIONS } from '../../animation';
 import type { PropRegistry } from '../../vrm/props/prop-manifest';
 import type { CueLogEntry, CueSink, SceneEndReason } from '../director';
+import type { IntentEnvelope } from '@wbfm/shared/schemas';
 import {
   BUILTIN_POSE_PRESETS,
   type PosePresetActions,
@@ -26,6 +27,7 @@ import {
 import { PropCueDriver } from './prop-cues';
 import { SceneCueDriver } from './scene-cues';
 import { StageCueDriver } from './stage-cues';
+import { CueDeliveryLog } from '../intent/cue-delivery';
 
 export { BUILTIN_POSE_PRESETS };
 export type { PosePresetActions, VrmCueTarget };
@@ -64,6 +66,11 @@ export class VrmCueAdapter implements CueSink {
   private readonly scaleByScene = new Map<string, { returnOnEnd: boolean }>();
   /** v6.0 M2：走位/镜头执行器（按场景回收） */
   private readonly stageCues: StageCueDriver;
+  private readonly deliveries = new CueDeliveryLog();
+
+  getDeliveries() {
+    return this.deliveries.snapshot();
+  }
 
   constructor(private readonly options: VrmCueAdapterOptions) {
     this.stageCues = new StageCueDriver({
@@ -105,7 +112,26 @@ export class VrmCueAdapter implements CueSink {
     this.options.controller.stopBehavior?.(behavior, true);
   }
 
-  execute(entry: CueLogEntry, random: () => number): void {
+  execute(entry: CueLogEntry, random: () => number, envelope?: IntentEnvelope): void {
+    const { cue } = entry;
+    try {
+      this.executeCue(entry, random);
+      if (envelope) this.deliveries.push({
+        intentId: envelope.intent.intentId, activityId: envelope.intent.activityId,
+        sceneId: entry.sceneId, kind: cue.kind, channels: [...envelope.intent.channels],
+        status: 'dispatched', at: Date.now(),
+      });
+    } catch (error) {
+      if (envelope) this.deliveries.push({
+        intentId: envelope.intent.intentId, activityId: envelope.intent.activityId,
+        sceneId: entry.sceneId, kind: cue.kind, channels: [...envelope.intent.channels],
+        status: 'failed', reason: error instanceof Error ? error.name : 'writer-error', at: Date.now(),
+      });
+      throw error;
+    }
+  }
+
+  private executeCue(entry: CueLogEntry, random: () => number): void {
     const { cue } = entry;
     switch (cue.kind) {
       case 'pose':
