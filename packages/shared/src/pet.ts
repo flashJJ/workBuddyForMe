@@ -12,10 +12,14 @@ import { EXPRESSION_TAGS, type ExpressionTag } from './schemas/emotion/expressio
 import { MOTION_MOODS, type MotionMood } from './schemas/media/motion-asset';
 import {
   CONTEXT_TRIGGERS,
+  DRAG_PHASES,
+  DRAG_REGIONS,
   SYSTEM_SIGNALS,
   TOUCH_GESTURES,
   TOUCH_REGIONS,
   type ContextTrigger,
+  type DragPhase,
+  type DragRegion,
   type InteractionEvent,
   type SystemSignal,
   type TouchGesture,
@@ -129,6 +133,8 @@ export const PET_SUBTITLE_MAX = 120;
 const TAG_SET = new Set<string>(EXPRESSION_TAGS);
 const MOOD_SET = new Set<string>(MOTION_MOODS);
 const REGION_SET = new Set<string>(TOUCH_REGIONS);
+const DRAG_REGION_SET = new Set<string>(DRAG_REGIONS);
+const DRAG_PHASE_SET = new Set<string>(DRAG_PHASES);
 const GESTURE_SET = new Set<string>(TOUCH_GESTURES);
 const CONTEXT_SET = new Set<string>(CONTEXT_TRIGGERS);
 const SIGNAL_SET = new Set<string>(SYSTEM_SIGNALS);
@@ -152,6 +158,11 @@ function sanitizeInteractionEvent(input: unknown): InteractionEvent | null {
             region: record.region as TouchRegion,
             gesture: record.gesture as TouchGesture,
           }
+        : null;
+    case 'drag':
+      return typeof record.region === 'string' && DRAG_REGION_SET.has(record.region) &&
+        typeof record.phase === 'string' && DRAG_PHASE_SET.has(record.phase)
+        ? { kind: 'drag', region: record.region as DragRegion, phase: record.phase as DragPhase }
         : null;
     case 'context':
       return typeof record.trigger === 'string' && CONTEXT_SET.has(record.trigger)

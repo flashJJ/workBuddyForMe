@@ -6,6 +6,8 @@ import type { InteractionEvent } from '@wbfm/shared/schemas';
 import type { Live2dController } from '@/features/avatar';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useRaisedGesture } from './stage/use-pet-raised';
+import { usePetDragLifecycle } from './stage/interaction/use-pet-drag-lifecycle';
+import { BODY_HIT_STYLE, HEAD_HIT_STYLE } from './pet-hit-region-styles';
 
 /**
  * 桌宠交互命中盒（由 PetStage 外迁）。
@@ -25,16 +27,20 @@ export interface PetHitRegionProps {
   /** 交给 Resolver 门控 + ActionExecutor 执行，并 emit 到 TriggerBus */
   resolveAndDispatch: (event: InteractionEvent) => void;
   /** 越过阈值进入拖拽时取消剧情/外部表演；普通点击不触发。 */ onDragBegin?: () => void;
+  /** 已建立的拖拽结束或取消时上报；未进入拖拽不上报。 */
+  onDragEnd?: (phase: 'end' | 'cancel') => void;
   /** v6.4 M1：双击头部触发（打开私聊独立窗） */
   onActivate?: () => void;
 }
 
 /** 身体互动盒（底部 62%）：no-drag + 手动拖拽 + 纯点击动作 */
-export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBegin }: PetHitRegionProps) {
+export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBegin, onDragEnd }: PetHitRegionProps) {
   const pressStartRef = React.useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const pressMovedRef = React.useRef<boolean>(false);
-  const bridgeActiveRef = React.useRef<boolean>(false);
+  const drag = usePetDragLifecycle({ bridge, onBegin: onDragBegin, onEnd: onDragEnd });
+  const bridgeActiveRef = drag.activeRef;
   const pointerDownRef = React.useRef<boolean>(false);
+  const pointerIdRef = React.useRef<number | null>(null);
   const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = React.useRef<boolean>(false);
   const raised = useRaisedGesture(controllerRef, resolveAndDispatch);
@@ -47,18 +53,12 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
   return (
     <div
       data-testid="pet-hitbody"
-      style={
-        {
-          WebkitAppRegion: 'no-drag',
-          left: '15%',
-          right: '15%',
-          top: '38%',
-          bottom: '0',
-        } as React.CSSProperties
-      }
+      style={BODY_HIT_STYLE}
       className="absolute cursor-grab"
       onPointerDown={(e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || (pointerDownRef.current && pointerIdRef.current !== e.pointerId)) return;
+        if (bridgeActiveRef.current) drag.finish('cancel');
+        pointerIdRef.current = e.pointerId;
         // 指针捕获：拖出命中盒/甩出窗口后仍能收到 pointerup（否则 endInteraction 丢失、姿势卡住）
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 指针已释放 */ }
         pointerDownRef.current = true;
@@ -76,15 +76,17 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         }, LONGPRESS_THRESHOLD_MS);
       }}
       onPointerMove={(e) => {
+        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
         // 自愈：OS 层面左键已松开（buttons=0）时，任何指针移动都不能算拖拽。
         // 命中盒的 pointerup 在指针移出盒子/丢指针捕获时可能收不到，会留下「幽灵按下」状态，
         // 之后仅悬停就会持续 dragBegin/dragTo，把窗口按陈旧偏移一路带着走
         //（表现：鼠标一靠近桌宠就被挪走、怎么追都追不上）。
         if (e.buttons === 0) {
-          if (bridgeActiveRef.current) bridge?.dragEnd();
+          if (bridgeActiveRef.current) drag.finish('cancel');
           else (controllerRef.current as any)?.endInteraction?.();
           raised.release();
-          bridgeActiveRef.current = pointerDownRef.current = pressMovedRef.current = false;
+          pointerDownRef.current = pressMovedRef.current = false;
+          pointerIdRef.current = null;
           return;
         }
         // 穿透态 forward=true 时 pointermove 也会到达渲染层，但没有 pointerdown——
@@ -102,9 +104,8 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
             longPressTimerRef.current = null;
           }
           if (!bridgeActiveRef.current) {
-            bridgeActiveRef.current = true;
             bridge?.dragBegin();
-            onDragBegin?.();
+            drag.begin();
             // 进入拖拽模式 → 取消 body-touch 交互状态
             (controllerRef.current as any)?.endInteraction?.();
           }
@@ -135,25 +136,22 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
           resolveAndDispatch({ kind: 'touch', region: 'body', gesture: 'double' });
         }
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null;
         pointerDownRef.current = false; raised.release();
-        if (bridgeActiveRef.current) {
-          bridge?.dragEnd();
-          bridgeActiveRef.current = false;
-        } else {
-          (controllerRef.current as any)?.endInteraction?.();
-        }
+        if (bridgeActiveRef.current) drag.finish('end');
+        else (controllerRef.current as any)?.endInteraction?.();
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
           longPressTimerRef.current = null;
         }
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(e) => {
+        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null;
         pointerDownRef.current = false; raised.release();
-        if (bridgeActiveRef.current) {
-          bridge?.dragEnd();
-          bridgeActiveRef.current = false;
-        }
+        if (bridgeActiveRef.current) drag.finish('cancel');
         (controllerRef.current as any)?.endInteraction?.();
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
@@ -165,7 +163,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
 }
 
 /** 头部互动盒（上部 27%）：单击摸头 / 长按持续 loop / 拖拽移动 / 双击回主窗 / 右键菜单 */
-export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBegin, onActivate }: PetHitRegionProps) {
+export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBegin, onDragEnd, onActivate }: PetHitRegionProps) {
   const { t } = useI18n();
   const pressStartPosRef = React.useRef<{ x: number; y: number; at: number }>({
     x: 0,
@@ -173,8 +171,10 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
     at: 0,
   });
   const pressMovedRef = React.useRef<boolean>(false);
-  const bridgeActiveRef = React.useRef<boolean>(false);
+  const drag = usePetDragLifecycle({ bridge, onBegin: onDragBegin, onEnd: onDragEnd });
+  const bridgeActiveRef = drag.activeRef;
   const pointerDownRef = React.useRef<boolean>(false);
+  const pointerIdRef = React.useRef<number | null>(null);
   const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = React.useRef<boolean>(false); // 长按已触发过 → 挡 onClick tap
   const raised = useRaisedGesture(controllerRef, resolveAndDispatch);
@@ -188,19 +188,13 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
   return (
     <div
       data-testid="pet-hithead"
-      style={
-        {
-          WebkitAppRegion: 'no-drag',
-          left: '15%',
-          right: '15%',
-          top: '11%',
-          height: '27%',
-        } as React.CSSProperties
-      }
+      style={HEAD_HIT_STYLE}
       className="absolute z-10 cursor-pointer"
       title={t('pet.stage.headHint')}
       onPointerDown={(e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || (pointerDownRef.current && pointerIdRef.current !== e.pointerId)) return;
+        if (bridgeActiveRef.current) drag.finish('cancel');
+        pointerIdRef.current = e.pointerId;
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 指针已释放 */ }
         pointerDownRef.current = true;
         // 用屏幕坐标：窗口跟手拖动后 clientY 不再变化，会把「拎起」判定卡在拖拽阶段
@@ -218,15 +212,17 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         }, LONGPRESS_THRESHOLD_MS);
       }}
       onPointerMove={(e) => {
+        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
         // 自愈：OS 层面左键已松开（buttons=0）时，任何指针移动都不能算拖拽。
         // 命中盒的 pointerup 在指针移出盒子/丢指针捕获时可能收不到，会留下「幽灵按下」状态，
         // 之后仅悬停就会持续 dragBegin/dragTo，把窗口按陈旧偏移一路带着走
         //（表现：鼠标一靠近桌宠就被挪走、怎么追都追不上）。
         if (e.buttons === 0) {
-          if (bridgeActiveRef.current) bridge?.dragEnd();
+          if (bridgeActiveRef.current) drag.finish('cancel');
           else (controllerRef.current as any)?.endInteraction?.();
           raised.release();
-          bridgeActiveRef.current = pointerDownRef.current = pressMovedRef.current = false;
+          pointerDownRef.current = pressMovedRef.current = false;
+          pointerIdRef.current = null;
           return;
         }
         // 穿透态 forward=true 时 pointermove 也会到达渲染层，但没有 pointerdown——
@@ -245,9 +241,8 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
           }
           // head 区域也支持拖拽移动窗口
           if (!bridgeActiveRef.current) {
-            bridgeActiveRef.current = true;
             bridge?.dragBegin();
-            onDragBegin?.();
+            drag.begin();
             (controllerRef.current as any)?.endInteraction?.();
           }
         }
@@ -266,25 +261,23 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         if (e.detail > 1 || pressMovedRef.current) return;
         resolveAndDispatch({ kind: 'touch', region: 'head', gesture: 'tap' });
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null;
         pointerDownRef.current = false; raised.release();
         (controllerRef.current as any)?.endInteraction?.();
-        if (bridgeActiveRef.current) {
-          bridge?.dragEnd();
-          bridgeActiveRef.current = false;
-        }
+        if (bridgeActiveRef.current) drag.finish('end');
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
           longPressTimerRef.current = null;
         }
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(e) => {
+        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null;
         pointerDownRef.current = false; raised.release();
         (controllerRef.current as any)?.endInteraction?.();
-        if (bridgeActiveRef.current) {
-          bridge?.dragEnd();
-          bridgeActiveRef.current = false;
-        }
+        if (bridgeActiveRef.current) drag.finish('cancel');
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
           longPressTimerRef.current = null;

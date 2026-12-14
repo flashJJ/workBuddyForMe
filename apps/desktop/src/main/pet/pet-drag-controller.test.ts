@@ -149,5 +149,8 @@ describe('PetDragController（DIP 手势拖拽）', () => {
     drag.dragTo(destroyed);
     drag.end(destroyed);
     expect(onDragEnd).not.toHaveBeenCalled();
+    expect(drag.isDragging()).toBe(false);
+    drag.begin({ ...destroyed, isDestroyed: () => false });
+    expect(drag.isDragging()).toBe(true); // end(null) 同时清空旧采样/锚点，可重新 begin。
   });
 });

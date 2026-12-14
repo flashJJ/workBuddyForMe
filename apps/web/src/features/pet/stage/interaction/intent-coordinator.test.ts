@@ -85,6 +85,26 @@ describe('InteractionIntentCoordinator', () => {
     expect(director).toMatchObject({ route: 'director', source: 'system', event: 'system:voice-start', actions: [] });
   });
 
+  it('resetVoice 只结束异常会话轮次，不影响 current 通道记录', () => {
+    const coordinator = new InteractionIntentCoordinator({ now: () => 10, createId: () => 'e' });
+    const start = { kind: 'system', signal: 'voice-start' } as const;
+    expect(coordinator.shouldProcess(start)).toBe(true);
+    expect(coordinator.shouldProcess(start)).toBe(false);
+    coordinator.resetVoice();
+    expect(coordinator.shouldProcess(start)).toBe(true);
+  });
+
+  it('conversation 复位保留 ended 墓碑：迟到同轮 end 被抑制，下一轮 start 可处理', () => {
+    const coordinator = new InteractionIntentCoordinator({ now: () => 10, createId: () => 'e' });
+    const start = { kind: 'system', signal: 'voice-start' } as const;
+    const end = { kind: 'system', signal: 'voice-end' } as const;
+    expect(coordinator.shouldProcess(start)).toBe(true);
+    expect(coordinator.shouldProcess(end)).toBe(true);
+    coordinator.resetVoice();
+    expect(coordinator.shouldProcess(end)).toBe(false);
+    expect(coordinator.shouldProcess(start)).toBe(true);
+  });
+
   it('reset 清空当前记录并推进 generation；recent 有界且快照与后续修改隔离', () => {
     const coordinator = new InteractionIntentCoordinator({
       now: () => 10, createId: () => 'e', recentLimit: 2,

@@ -31,6 +31,8 @@ export interface PetInteractionDispatchOptions {
   sleeping: boolean;
   faceAway: boolean;
   getHasTapClip: () => boolean;
+  onVoiceStart: () => void;
+  onDragBegin: () => void;
   markActivity: () => void;
   reportFirstTouch: () => void;
 }
@@ -43,8 +45,21 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
 
   const dispatch = React.useCallback((event: InteractionEvent) => {
     const current = latest.current;
-    current.markActivity();
+    if (!current.coordinator.shouldProcess(event)) return;
+    if (event.kind !== 'drag') current.markActivity();
     if (event.kind === 'touch') current.reportFirstTouch();
+    const voiceTakeover = event.kind === 'system' && event.signal === 'voice-start';
+    if (voiceTakeover) current.onVoiceStart();
+    if (event.kind === 'drag') {
+      if (event.phase === 'begin') {
+        current.onDragBegin();
+        current.coordinator.recordTakeover(event, 'drag');
+      } else {
+        current.coordinator.recordLifecycle(event);
+      }
+      TriggerBus.emit(event);
+      return;
+    }
     const hour = new Date().getHours();
     const ctx = {
       hour,
@@ -77,7 +92,7 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
       faceAway: current.faceAway,
     };
     if (current.script.playEvent(event, scriptContext)) {
-      current.coordinator.recordDirector(event);
+      current.coordinator.recordDirector(event, voiceTakeover ? 'voice' : undefined);
       TriggerBus.emit(event);
       return;
     }
@@ -88,9 +103,10 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
         chain.actions,
         (action) => current.executorRef.current?.dispatchAction(action),
         chain.priority,
+        voiceTakeover ? 'voice' : undefined,
       );
     } else {
-      current.coordinator.dispatch(event, [], () => undefined);
+      current.coordinator.dispatch(event, [], () => undefined, 'normal', voiceTakeover ? 'voice' : undefined);
     }
     TriggerBus.emit(event);
   }, []);

@@ -190,6 +190,7 @@ export class PetManager {
   private recreateWindow(old: PetWindowLike, target: string): boolean {
     // 等待回执期间可能已关窗/退出：此时不能再建窗
     if (this.quitting || this.win !== old || old.isDestroyed()) return this.isOpen();
+    this.drag.end(null); // 旧窗 closed 会因 win 先置空而被忽略，重建路径必须自行清锚点。
     this.hoverPoller.stop();
     this.thrower.stop();
     this.controller?.dispose();
@@ -454,6 +455,8 @@ export class PetManager {
   }
 
   private resetAfterClose(reason: PetCloseReason | null = null): void {
+    // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
+    this.drag.end(null);
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
     this.directives.cancel(); // v6.3 M1：未完成指令以 aborted 结束
     this.runtime.reset();
