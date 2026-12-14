@@ -100,6 +100,56 @@ describe('v6.3 M2：sequence 时间轴', () => {
     });
   });
 
+  it('步骤轨迹保留 index/atMs/kind；未启动步骤 skipped，在途退出后才 aborted', async () => {
+    let release!: (outcome: { ok: true }) => void;
+    const inFlight = new Promise<{ ok: true }>((resolve) => { release = resolve; });
+    const steps: Array<{ index: number; atMs: number; kind: string; status: string; reason?: string }> = [];
+    const handle = startPetSequence(sequence(TWO_STEPS), {
+      execute: () => inFlight,
+      now: () => 1_234,
+      onStep: (event) => { steps.push(event); },
+    });
+    expect(steps).toEqual([
+      { index: 0, atMs: 0, kind: 'say', status: 'started', at: 1_234 },
+    ]);
+
+    handle.abort('dnd', '勿扰时段');
+    expect(steps.map(({ index, status, reason }) => ({ index, status, reason }))).toEqual([
+      { index: 0, status: 'started', reason: undefined },
+      { index: 1, status: 'skipped', reason: 'dnd' },
+    ]);
+    release({ ok: true });
+    await expect(handle.done).resolves.toMatchObject({ status: 'aborted', reason: 'dnd' });
+    expect(steps.filter((step) => step.index === 0).at(-1)?.status).toBe('aborted');
+    expect(steps.filter((step) => step.index === 1)).toHaveLength(1);
+  });
+
+  it('失败步骤和后续 skipped 共用失败原因', async () => {
+    const steps: string[] = [];
+    const handle = startPetSequence(sequence(TWO_STEPS), {
+      execute: async () => ({ ok: false, reason: 'unsupported_avatar', detail: 'no' }),
+      onStep: (event) => { steps.push(`${event.index}:${event.status}:${event.reason ?? ''}`); },
+    });
+    await expect(handle.done).resolves.toMatchObject({ ok: false });
+    expect(steps).toEqual([
+      '0:started:',
+      '0:failed:unsupported_avatar',
+      '1:skipped:unsupported_avatar',
+    ]);
+  });
+
+  it('执行器返回 aborted 时步骤与后续节点均为中止，而不是 failed', async () => {
+    const steps: string[] = [];
+    const handle = startPetSequence(sequence(TWO_STEPS), {
+      execute: async () => ({ ok: false, reason: 'cancelled', detail: '接管', status: 'aborted' }),
+      onStep: (event) => { steps.push(`${event.index}:${event.status}:${event.reason ?? ''}`); },
+    });
+    await expect(handle.done).resolves.toMatchObject({ status: 'aborted', reason: 'cancelled' });
+    expect(steps).toEqual([
+      '0:started:', '0:aborted:cancelled', '1:skipped:cancelled',
+    ]);
+  });
+
   it('总时长取显式 totalMs 与末步估算的较大值', () => {
     expect(
       sequenceTotalMs(

@@ -149,6 +149,7 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
             options: () => latest.current,
             propPlan,
             activity,
+            finalizeTrace: (item) => registry.finalize(item),
           });
         } catch {
           outcome = { ok: false, reason: 'unsupported_avatar', detail: '指令执行异常' };
@@ -157,7 +158,12 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
           outcome = rejected(activity.cancelReason, activity.cancelDetail, 'aborted');
         }
         const currentGeneration = activity.generation === generation.current;
-        if (!registry.settle(activity) || !currentGeneration) return;
+        registry.recordResult(activity, outcome, Math.max(activity.startedAt, Date.now()));
+        if (!registry.settle(activity) || !currentGeneration) {
+          registry.finalize(activity);
+          return;
+        }
+        registry.finalize(activity);
         // 回执 requestId 必须是本次 wire ID，主进程才能找到 pending；
         // 对调用方恢复原 ID 是主进程的职责。
         report(bridge, requestId, request, outcome, startedAt);

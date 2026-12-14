@@ -3,6 +3,7 @@ import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { petPerformanceReceiptSchema } from '@wbfm/shared/schemas';
 import { fakeBridge, flush, setup } from '../directive-test-fixtures';
+import type { PetDirectiveDebugApi } from '../runtime/debug';
 
 describe('U1-3 timeout attempt retry', () => {
   it('旧 attempt 的道具 Promise 未退出时，同 root 新 attempt 可接管且旧回执被丢弃', async () => {
@@ -48,11 +49,16 @@ describe('U1-3 timeout attempt retry', () => {
     }));
     expect(controllerRef.current.attachProp).toHaveBeenCalledTimes(2);
 
+    const debugWindow = window as Window & { __petDirectiveDebug?: PetDirectiveDebugApi };
+    const recentWireIds = () => debugWindow.__petDirectiveDebug?.snapshot().recent.map((item) => item.wireRequestId);
+    expect(recentWireIds()).toEqual(['a2']); // a1 被提前取代，不能留下 result:null 的半成品
+
     await act(async () => {
       resolveOldAttach?.(true);
       await flush();
     });
     await flush();
+    expect(recentWireIds()).toEqual(['a2']);
     // 旧活动已被新 attempt 取代并 settle，迟到 Promise 不再发第二次回执。
     expect(report.mock.calls.some(([receipt]) => receipt.requestId === 'a1')).toBe(false);
     // 旧 Promise 晚到后不得再次提交道具计划；新 attempt 的完成回执也只能一次。

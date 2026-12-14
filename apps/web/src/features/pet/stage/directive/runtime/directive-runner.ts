@@ -18,7 +18,7 @@ import { getPetCapabilityManifest } from '../../../capabilities/manifest';
 import { executePetDirective, type PetDirectiveController, type PetDirectiveEnv, type PetDirectiveOutcome } from '../execute';
 import type { PetPropPlanBridge } from '../execute';
 import { planPetScene, type PetSceneSkipped } from '../scene';
-import { startPetSequence } from '../sequence';
+import { startPetSequence, type PetSequenceStepEvent, type PetSequenceStepStatus } from '../sequence';
 import { unknownSlotOf } from './directive-validation';
 import type { DirectiveActivity } from './pet-directive-registry';
 
@@ -40,6 +40,7 @@ export interface DirectiveRunDeps {
   options: () => DirectiveRunOptions;
   propPlan: PetPropPlanBridge;
   activity: DirectiveActivity;
+  finalizeTrace?: (activity: DirectiveActivity) => void;
 }
 
 export function gateOutcome(options: {
@@ -142,11 +143,28 @@ async function runCommand(
     }
     return executePetDirective(action, env);
   };
-  if (command.kind !== 'sequence') return execute(command);
+  if (command.kind !== 'sequence') {
+    traceStep(activity, 0, command.kind, 'started');
+    try {
+      const outcome = await execute(command);
+      const aborted = activity.cancelled || (!outcome.ok && outcome.status === 'aborted');
+      const status = aborted ? 'aborted' : outcome.ok ? 'completed' : 'failed';
+      const reason = activity.cancelled ? activity.cancelReason : outcome.ok ? undefined : outcome.reason;
+      traceStep(activity, 0, command.kind, status, reason);
+      return outcome;
+    } catch (error) {
+      traceStep(activity, 0, command.kind, activity.cancelled ? 'aborted' : 'failed',
+        activity.cancelled ? activity.cancelReason : 'unsupported_avatar');
+      throw error;
+    }
+  }
 
   const handle = startPetSequence(command, {
     execute,
     isCancelled: () => activity.cancelled,
+    cancelReason: () => activity.cancelled ? activity.cancelReason : undefined,
+    onStep: (event) => { activity.steps.push(event); },
+    onTraceIdle: () => deps.finalizeTrace?.(activity),
   });
   activity.handle = handle;
   try {
@@ -163,4 +181,14 @@ export async function runDirectiveActivity(
   const gate = gateOutcome(deps.options());
   if (gate) return gate;
   return runCommand(request, deps);
+}
+
+function traceStep(
+  activity: DirectiveActivity,
+  index: number,
+  kind: PetPerformanceAction['kind'],
+  status: PetSequenceStepStatus,
+  reason?: PetSequenceStepEvent['reason'],
+): void {
+  activity.steps.push({ index, atMs: 0, kind, status, at: Date.now(), ...(reason ? { reason } : {}) });
 }

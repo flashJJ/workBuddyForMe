@@ -2,6 +2,7 @@
 import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeBridge, flush, setup } from '../directive-test-fixtures';
+import type { PetDirectiveDebugApi } from '../runtime/debug';
 
 afterEach(() => vi.useRealTimers());
 
@@ -15,7 +16,10 @@ describe('U1-3 cancellation outcome regressions', () => {
         requestId: 'drag-seq',
         command: {
           kind: 'sequence',
-          items: [{ atMs: 0, directive: { kind: 'say', text: '继续演' } }],
+          items: [
+            { atMs: 0, directive: { kind: 'say', text: '继续演' } },
+            { atMs: 1_000, directive: { kind: 'lighting', preset: 'warm' } },
+          ],
           totalMs: 5_000,
         },
       });
@@ -31,6 +35,16 @@ describe('U1-3 cancellation outcome regressions', () => {
     expect(report).toHaveBeenCalledWith(expect.objectContaining({
       requestId: 'drag-seq', status: 'aborted', reason: 'cancelled',
     }));
+    const debugWindow = window as Window & { __petDirectiveDebug?: PetDirectiveDebugApi };
+    const recent = debugWindow.__petDirectiveDebug?.snapshot().recent ?? [];
+    expect(recent).toHaveLength(1);
+    expect(recent[0]).toMatchObject({
+      requestId: 'drag-seq',
+      result: { status: 'aborted', reason: 'cancelled' },
+    });
+    expect(recent[0]?.steps.map((step) => `${step.index}:${step.status}`)).toEqual([
+      '0:started', '0:completed', '1:skipped',
+    ]);
     await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
     expect(report).toHaveBeenCalledTimes(1);
   });

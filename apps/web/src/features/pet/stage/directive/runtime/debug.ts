@@ -10,6 +10,7 @@ export interface PetDirectiveDebugApi {
     scope: 'pet-directive';
     generation: number;
     activities: ReturnType<DirectiveActivityRegistry['snapshot']>;
+    recent: ReturnType<DirectiveActivityRegistry['recent']>;
     session: ReturnType<PerformanceSessionRuntime['getSnapshot']>;
   };
 }
@@ -30,6 +31,7 @@ export function installPetDirectiveDebug(
       scope: 'pet-directive',
       generation: session.generation,
       activities: registry.snapshot(),
+      recent: registry.recent(),
       session: session.getSnapshot(),
     }),
   };

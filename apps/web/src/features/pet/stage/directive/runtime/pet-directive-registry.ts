@@ -10,7 +10,16 @@ import {
 } from '@wbfm/shared/schemas';
 import type { PetDirectiveChannel } from '@wbfm/shared/schemas';
 import type { PerformanceSessionRuntime } from '@/features/stage/session';
-import type { PetSequenceHandle } from '../sequence';
+import type { PetSequenceHandle, PetSequenceStepEvent } from '../sequence';
+import type { PetDirectiveOutcome } from '../execute';
+
+export interface DirectiveActivityResult {
+  status: 'completed' | 'rejected' | 'aborted';
+  reason?: string;
+  finishedAt: number;
+}
+
+const RECENT_ACTIVITY_LIMIT = 8;
 
 export interface DirectiveActivity {
   /** 调用方原始 requestId，跨 attempt 稳定。 */
@@ -42,6 +51,11 @@ export interface DirectiveActivity {
   cancelDetail: string;
   settled: boolean;
   startedAt: number;
+  steps: PetSequenceStepEvent[];
+  result: DirectiveActivityResult | null;
+  traceClosed: boolean;
+  /** 提前被新 attempt/卸载释放的旧活动：迟到执行不得进入 recent。 */
+  traceDiscarded: boolean;
 }
 
 const CHANNEL_MAP: Record<PetDirectiveChannel, SessionChannel> = {
@@ -89,6 +103,10 @@ export function createDirectiveActivity(args: {
     cancelDetail: '表演已取消',
     settled: false,
     startedAt: args.now ?? Date.now(),
+    steps: [],
+    result: null,
+    traceClosed: false,
+    traceDiscarded: false,
   };
 }
 
@@ -118,6 +136,7 @@ export function activityIntents(activity: DirectiveActivity): SessionIntent[] {
 
 export class DirectiveActivityRegistry {
   private readonly activities = new Map<string, DirectiveActivity>();
+  private readonly recentActivities: Array<ReturnType<typeof snapshotActivity>> = [];
 
   constructor(private readonly session: PerformanceSessionRuntime) {}
 
@@ -134,26 +153,37 @@ export class DirectiveActivityRegistry {
     return [...this.activities.values()];
   }
 
-  /** dev/CDP 只读投影：不暴露 AbortController、控制器实例或 Set。 */
+  /** dev/CDP 只读投影：不暴露 AbortController、控制器实例、Set 或 payload。 */
   snapshot() {
-    return this.values().map((item) => ({
-      requestId: item.requestId,
-      wireRequestId: item.wireRequestId,
-      intentId: item.intentId,
-      activityId: item.activityId,
-      owner: item.owner,
-      generation: item.generation,
-      serial: item.serial,
-      channels: [...item.channels],
-      startedAt: item.startedAt,
-      cancelled: item.cancelled,
-      cancelReason: item.cancelReason,
-      settled: item.settled,
-      moves: item.moves,
-      moveRevisions: [...item.moveRevisions],
-      seatStarted: item.seatStarted,
-      seatRevision: item.seatRevision,
-    }));
+    return this.values().map(snapshotActivity);
+  }
+
+  /** 已关闭轨迹的有界历史；仍在 activities 中的记录才表示占用通道。 */
+  recent() {
+    return this.recentActivities.map((item) => structuredClone(item));
+  }
+
+  recordResult(activity: DirectiveActivity, outcome: PetDirectiveOutcome, finishedAt = Date.now()): void {
+    activity.result = {
+      status: outcome.ok ? 'completed' : outcome.status === 'aborted' ? 'aborted' : 'rejected',
+      ...(outcome.ok ? {} : { reason: outcome.reason }),
+      finishedAt,
+    };
+  }
+
+  /** 所有已启动步骤均有终态后才关闭历史；提前释放 owner 不等于轨迹结束。 */
+  finalize(activity: DirectiveActivity): void {
+    if (!activity.result || !activity.settled || activity.traceClosed || activity.traceDiscarded) return;
+    const openSteps = new Set<number>();
+    for (const step of activity.steps) {
+      if (step.status === 'started') openSteps.add(step.index);
+      else openSteps.delete(step.index);
+    }
+    if (openSteps.size > 0) return;
+    activity.traceClosed = true;
+    const snapshot = snapshotActivity(activity);
+    this.recentActivities.push(snapshot);
+    if (this.recentActivities.length > RECENT_ACTIVITY_LIMIT) this.recentActivities.shift();
   }
 
   conflict(activity: DirectiveActivity): DirectiveActivity | null {
@@ -176,19 +206,46 @@ export class DirectiveActivityRegistry {
     for (const intent of activityIntents(activity)) this.session.submit(intent);
   }
 
-  /** 幂等结束：先摘表再释放本 owner claims；迟到回调无法二次结束。 */
+  /** 幂等释放：先摘表再释放本 owner claims；迟到回调无法二次结束。 */
   settle(activity: DirectiveActivity): boolean {
     if (activity.settled) return false;
+    // 结果尚未产生就被替换/卸载，说明这是提前释放，不能把半成品写进历史。
+    if (!activity.result) activity.traceDiscarded = true;
     activity.settled = true;
     if (this.activities.get(activity.wireRequestId) === activity) {
       this.activities.delete(activity.wireRequestId);
     }
     this.session.release(activity.owner);
+    this.finalize(activity);
     return true;
   }
 
   clear(): void {
     for (const activity of this.activities.values()) this.session.release(activity.owner);
     this.activities.clear();
+    this.recentActivities.length = 0;
   }
+}
+
+function snapshotActivity(item: DirectiveActivity) {
+  return {
+    requestId: item.requestId,
+    wireRequestId: item.wireRequestId,
+    intentId: item.intentId,
+    activityId: item.activityId,
+    owner: item.owner,
+    generation: item.generation,
+    serial: item.serial,
+    channels: [...item.channels],
+    startedAt: item.startedAt,
+    cancelled: item.cancelled,
+    cancelReason: item.cancelReason,
+    settled: item.settled,
+    moves: item.moves,
+    moveRevisions: [...item.moveRevisions],
+    seatStarted: item.seatStarted,
+    seatRevision: item.seatRevision,
+    steps: item.steps.map((step) => ({ ...step })),
+    result: item.result ? { ...item.result } : null,
+  };
 }
