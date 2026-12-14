@@ -14,6 +14,7 @@ import type { PerformanceSessionRuntime, SessionSubmitResult } from '@/features/
 import type { PetSequenceHandle, PetSequenceStepEvent } from '../sequence';
 import type { PetDirectiveOutcome } from '../execute';
 import { boundedDirectiveId } from './directive-ids';
+import type { DirectiveActivityTree } from './tree/activity-tree';
 
 export interface DirectiveActivityResult {
   status: 'completed' | 'rejected' | 'aborted';
@@ -50,6 +51,8 @@ export interface DirectiveActivity {
   /** sit 受理时捕获的座椅序列版本；旧活动只能清理这个版本。 */
   seatRevision: number | null;
   handle: PetSequenceHandle | null;
+  /** sequence 步骤的本地 child 注册；不是全局 activity/IPC 注册表。 */
+  children: DirectiveActivityTree | null;
   cancelled: boolean;
   cancelReason: 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
   cancelDetail: string;
@@ -104,6 +107,7 @@ export function createDirectiveActivity(args: {
     seatStarted: false,
     seatRevision: null,
     handle: null,
+    children: null,
     cancelled: false,
     cancelReason: 'cancelled',
     cancelDetail: '表演已取消',
@@ -185,6 +189,7 @@ export class DirectiveActivityRegistry {
   /** 所有已启动步骤均有终态后才关闭历史；提前释放 owner 不等于轨迹结束。 */
   finalize(activity: DirectiveActivity): void {
     if (!activity.result || !activity.settled || activity.traceClosed || activity.traceDiscarded) return;
+    if ((activity.children?.openCount ?? 0) > 0) return;
     const openSteps = new Set<number>();
     for (const step of activity.steps) {
       if (step.status === 'started') openSteps.add(step.index);

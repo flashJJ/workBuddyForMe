@@ -22,6 +22,7 @@ import { startPetSequence, type PetSequenceStepEvent, type PetSequenceStepStatus
 import { unknownSlotOf } from './directive-validation';
 import type { DirectiveActivity } from './pet-directive-registry';
 import { directiveActionIntentContext, intentForDirectiveAction } from './action-intents';
+import { createDirectiveActivityTree } from './tree/activity-tree';
 
 export interface DirectiveRunOptions {
   quiet: boolean;
@@ -137,8 +138,8 @@ async function runCommand(
     const intent = intentForDirectiveAction(action, index, intentContext)?.intent;
     return intent ? { intentId: intent.intentId, channels: [...intent.channels] } : null;
   };
-  const execute = async (action: PetPerformanceAction) => {
-    if (activity.cancelled) {
+  const execute = async (action: PetPerformanceAction, childSignal?: AbortSignal) => {
+    if (activity.cancelled || childSignal?.aborted) {
       return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' } as const;
     }
     if (action.kind === 'motion') activity.motionIds.add(action.id);
@@ -147,7 +148,12 @@ async function runCommand(
     if (action.kind === 'prop' && (action.action === 'sit' || action.action === 'stand')) {
       activity.seat = true;
     }
-    return executePetDirective(action, env);
+    const stepEnv = childSignal ? {
+      ...env,
+      signal: childSignal,
+      isCancelled: () => activity.cancelled || childSignal.aborted,
+    } : env;
+    return executePetDirective(action, stepEnv);
   };
   if (command.kind !== 'sequence') {
     const intent = traceIntent(0, command) ?? undefined;
@@ -166,8 +172,17 @@ async function runCommand(
     }
   }
 
+  activity.children = createDirectiveActivityTree({
+    parentActivityId: activity.activityId,
+    rootActivityId: activity.activityId,
+    requestId: activity.requestId,
+    generation: activity.generation,
+    parentSignal: activity.abortController.signal,
+    reasonForParentAbort: () => activity.cancelled ? activity.cancelReason : undefined,
+  });
   const handle = startPetSequence(command, {
     execute,
+    activityTree: activity.children,
     isCancelled: () => activity.cancelled,
     cancelReason: () => activity.cancelled ? activity.cancelReason : undefined,
     onStep: (event) => { activity.steps.push(event); },

@@ -13,6 +13,7 @@ import {
   type PetSequenceDirective,
 } from '@wbfm/shared/schemas';
 import type { PetDirectiveOutcome } from './execute';
+import type { DirectiveActivityTree } from './runtime/tree/activity-tree';
 
 export type PetSequenceStepStatus = 'started' | 'completed' | 'failed' | 'aborted' | 'skipped';
 
@@ -33,7 +34,9 @@ export interface PetSequenceStepEvent {
 }
 
 export interface PetSequenceDeps {
-  execute(action: PetPerformanceAction): Promise<PetDirectiveOutcome>;
+  execute(action: PetPerformanceAction, signal?: AbortSignal): Promise<PetDirectiveOutcome>;
+  /** 可选的本地 child activity 注册表；未提供时保持旧 sequence 行为。 */
+  activityTree?: DirectiveActivityTree;
   setTimeout?: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
   clearTimeout?: (handle: ReturnType<typeof setTimeout>) => void;
   /** 外部取消标记；在调度下一步前检查，避免 abort 与定时器回调竞态。 */
@@ -78,8 +81,19 @@ export function startPetSequence(
   let resolveDone: (outcome: PetDirectiveOutcome) => void = () => undefined;
   const started = new Set<number>();
   const terminal = new Set<number>();
+  const localControllers = new Map<number, AbortController>();
+  const stepCancelReasons = new Map<number, PetPerformanceRejection>();
   let traceIdleNotified = false;
+  const abortChildren = (reason: PetPerformanceRejection) => {
+    for (const index of started) {
+      if (!terminal.has(index)) stepCancelReasons.set(index, reason);
+    }
+    deps.activityTree?.abortAll(reason);
+    for (const controller of localControllers.values()) controller.abort(reason);
+  };
   const notifyTraceIdle = () => {
+    // trace idle 仍沿用旧 pending（Promise 退出）语义；child tree 的 openCount
+    // 可能包含座椅起身等后续帧资源，不能在此处宣称它们已全部退出。
     if (!finished || pending > 0 || traceIdleNotified) return;
     traceIdleNotified = true;
     deps.onTraceIdle?.();
@@ -101,17 +115,20 @@ export function startPetSequence(
       if (!started.has(index)) emit(index, 'skipped', reason);
     }
   };
-
   const done = new Promise<PetDirectiveOutcome>((resolve) => {
     resolveDone = resolve;
   });
 
-  const finish = (outcome: PetDirectiveOutcome): void => {
+  const finish = (outcome: PetDirectiveOutcome, cancelInFlight = false): void => {
     if (finished) return;
     finished = true;
     for (const timer of timers) clearTimer(timer);
     timers.clear();
     skipPending(outcome.ok ? undefined : outcome.reason);
+    // 只有首个真实失败需要主动清理兄弟；abort 路径已在 abort() 中传播，
+    // 不能在旧代际迟到收尾时再次 abortAll，误伤 beginGeneration 后的新记录。
+    if (cancelInFlight && !outcome.ok) abortChildren(outcome.reason);
+    // 保持旧时序：父结果先回执；recent/trace idle 仍等 pending 归零。
     resolveDone(outcome);
     notifyTraceIdle();
   };
@@ -128,17 +145,26 @@ export function startPetSequence(
     if (!item) return;
     const action = item.directive;
     started.add(index);
+    const child = deps.activityTree?.registerStarted(index);
+    const localController = child ? null : new AbortController();
+    if (localController) localControllers.set(index, localController);
+    const settleChild = () => {
+      if (child) deps.activityTree?.markSettled(child);
+      localControllers.delete(index);
+    };
     emit(index, 'started');
     pending += 1;
     void deps
-      .execute(action)
+      .execute(action, child?.signal ?? localController?.signal)
       .then((outcome) => {
         pending -= 1;
-        const externalReason = aborted?.reason ?? deps.cancelReason?.();
+        const externalReason = aborted?.reason ?? deps.cancelReason?.() ??
+          stepCancelReasons.get(index);
         const stepAborted = Boolean(externalReason) || (!outcome.ok && outcome.status === 'aborted');
         const status = stepAborted ? 'aborted' : outcome.ok ? 'completed' : 'failed';
         const reason = externalReason ?? (outcome.ok ? undefined : outcome.reason);
         emit(index, status, reason);
+        settleChild();
         if (aborted) {
           maybeDone();
           notifyTraceIdle();
@@ -146,7 +172,7 @@ export function startPetSequence(
         }
         if (finished) { notifyTraceIdle(); return; }
         if (!outcome.ok) {
-          finish(outcome);
+          finish(outcome, true);
           notifyTraceIdle();
           return;
         }
@@ -156,10 +182,13 @@ export function startPetSequence(
       .catch(() => {
         pending -= 1;
         const outcome = { ok: false as const, reason: 'unsupported_avatar' as const, detail: '指令执行异常' };
-        const cancelReason = aborted?.reason ?? deps.cancelReason?.();
+        const cancelReason = aborted?.reason ?? deps.cancelReason?.() ??
+          stepCancelReasons.get(index);
         emit(index, cancelReason ? 'aborted' : 'failed', cancelReason ?? outcome.reason);
+        settleChild();
         if (aborted) maybeDone();
-        else finish(outcome);
+        else if (finished) { /* 父终态已固定；只更新 idle。 */ }
+        else finish(outcome, true);
         notifyTraceIdle();
       });
   };
@@ -186,8 +215,11 @@ export function startPetSequence(
   return {
     done,
     abort: (reason, detail) => {
-      if (finished || aborted) return;
+      // 失败终态可能已固定，但在途 sibling 尚未退出时仍要传播外部取消；
+      // finished=true 时 maybeDone 不会再次 finish，因此不会改写已回执的首因。
+      if (aborted || (finished && pending === 0)) return;
       aborted = { ok: false, reason, detail, status: 'aborted' };
+      abortChildren(reason);
       for (const timer of timers) clearTimer(timer);
       timers.clear();
       skipPending(reason);

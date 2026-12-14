@@ -56,6 +56,45 @@ describe('v6.3 M2：sequence 时间轴', () => {
     expect(calls).toEqual(['run']);
   });
 
+  it('并发步骤失败时取消在途兄弟，父结果仍先按旧时序回执且保留首因', async () => {
+    let failFirst!: () => void;
+    let releaseSibling!: () => void;
+    let siblingSignal: AbortSignal | undefined;
+    const stepStatuses: string[] = [];
+    const first = new Promise<{ ok: false; reason: 'unsupported_avatar'; detail: string }>((resolve) => {
+      failFirst = () => resolve({ ok: false, reason: 'unsupported_avatar', detail: '播不了' });
+    });
+    const handle = startPetSequence(sequence({
+      kind: 'sequence',
+      items: [
+        { atMs: 0, directive: { kind: 'say', text: '先失败' } },
+        { atMs: 1, directive: { kind: 'say', text: '在途兄弟' } },
+      ],
+      totalMs: 5_000,
+    }), {
+      execute: (action, signal) => {
+        if (action.kind === 'say' && action.text === '先失败') return first;
+        siblingSignal = signal;
+        return new Promise<{ ok: false; reason: 'unsupported_avatar'; detail: string }>((resolve) => {
+          releaseSibling = () => resolve({
+            ok: false, reason: 'unsupported_avatar', detail: '已取消的道具晚返回 false',
+          });
+        });
+      },
+      onStep: (event) => stepStatuses.push(`${event.index}:${event.status}`),
+    });
+
+    await vi.waitFor(() => expect(siblingSignal).toBeDefined());
+    failFirst();
+    await vi.waitFor(() => expect(siblingSignal?.aborted).toBe(true));
+    await expect(handle.done).resolves.toMatchObject({
+      ok: false, reason: 'unsupported_avatar',
+    });
+    releaseSibling();
+    await vi.waitFor(() => expect(stepStatuses).toContain('1:aborted'));
+    expect(stepStatuses).not.toContain('1:failed');
+  });
+
   it('abort 回 aborted 并停止执行', async () => {
     vi.useFakeTimers();
     const calls: string[] = [];
