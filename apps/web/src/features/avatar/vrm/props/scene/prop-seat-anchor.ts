@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
-import type { PropAnimationId } from './prop-animation';
-import { findStageProp, placementPropId, type PropHold, type StagePropPlacement } from './prop-asset';
-import type { PropSpec } from './prop-spec';
-import type { PropRegistry } from './prop-manifest';
+import type { PropAnimationId } from '../prop-animation';
+import { findStageProp, placementPropId, type PropHold, type StagePropPlacement } from '../prop-asset';
+import type { PropSpec } from '../prop-spec';
+import type { PropRegistry } from '../prop-manifest';
 
 /** 舞台道具实例（VrmPropLayer 的挂载记录，座椅锚定共用） */
 export interface AttachedProp {
