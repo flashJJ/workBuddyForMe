@@ -5,6 +5,11 @@ import type { Cue, Scene, SceneAct, ScriptTrack } from '@wbfm/shared/schemas';
  */
 
 export type CancelReason = 'drag' | 'voice' | 'sleep' | 'dispose';
+
+/** 数值越小优先级越高；返回需要取消的最低数值阈值。 */
+export function cancelThreshold(reason: CancelReason, policy: 'all' | 'ambient' = 'all'): number {
+  return policy === 'ambient' || reason === 'voice' || reason === 'sleep' ? 2 : reason === 'drag' ? 1 : 0;
+}
 export type SceneEndReason = 'complete' | 'preempt' | 'cancel' | 'dispose';
 
 export interface CueLogEntry {

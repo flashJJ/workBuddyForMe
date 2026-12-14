@@ -1,9 +1,40 @@
 // @vitest-environment jsdom
 import { act, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeBridge, flush, setup } from '../directive-test-fixtures';
 
+afterEach(() => vi.useRealTimers());
+
 describe('U1-3 cancellation outcome regressions', () => {
+  it('本地 cancelAll 中止持续 sequence，且只回执一次', async () => {
+    vi.useFakeTimers();
+    const { bridge, report, emit } = fakeBridge();
+    const { result } = setup(bridge);
+    await act(async () => {
+      emit({
+        requestId: 'drag-seq',
+        command: {
+          kind: 'sequence',
+          items: [{ atMs: 0, directive: { kind: 'say', text: '继续演' } }],
+          totalMs: 5_000,
+        },
+      });
+      await flush();
+    });
+    expect(report).not.toHaveBeenCalled();
+
+    await act(async () => {
+      result.current();
+      await flush();
+    });
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'drag-seq', status: 'aborted', reason: 'cancelled',
+    }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
   it('sit 等待中进入 quiet：最终回执保留 quiet，并完成 standUp', async () => {
     const { bridge, report, emit } = fakeBridge();
     const { rerender, options, controllerRef } = setup(bridge);

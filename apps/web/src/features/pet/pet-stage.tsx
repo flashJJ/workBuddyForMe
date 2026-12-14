@@ -53,6 +53,8 @@ import { usePetStageRuntime, usePetComfort, usePetTypingReaction, usePetSelfExpr
 import { usePetDirective } from './stage/directive/hook/use-pet-directive';
 import { usePetStageRigs } from './stage/directive/use-pet-stage-rigs';
 import { resolvePetSubtitle } from './stage/subtitle';
+import { useCurrentHour, useInteractionPreemption } from './stage/interaction/use-preemption';
+import { isVoiceActive, preemptPetDrag } from './stage/interaction/preemption';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
 const TYPING_LINE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -196,7 +198,8 @@ export function PetStage({
     );
   }, [runGeneration, showLine, t]);
   usePetCompanion({ linesEnabled, script, showLine, t, generateScript: scriptReady ? generateScript : undefined });
-  const inDnd = isDoNotDisturbHour(new Date().getHours(), {
+  const currentHour = useCurrentHour();
+  const inDnd = isDoNotDisturbHour(currentHour, {
     enabled: dndEnabled,
     startHour: dndStartHour,
     endHour: dndEndHour,
@@ -257,7 +260,7 @@ export function PetStage({
   const faceAwayState = usePetFaceAway(voiceState, typing);
   const faceAway = faceAwayState.away;
   // v6.3 M1/M2/M3：外部表演指令；执行前先把背对状态转回来
-  usePetDirective({
+  const cancelDirectives = usePetDirective({
     controllerRef,
     showLine: showPerformanceLine,
     clearLine: clearPerformanceLine,
@@ -268,6 +271,13 @@ export function PetStage({
     wake: faceAwayState.wake,
     translate: t,
   });
+  useInteractionPreemption(
+    { voiceActive: isVoiceActive(voiceState), sleeping, quiet, dnd: inDnd },
+    script.cancel,
+  );
+  const onDragBegin = React.useCallback(() => {
+    preemptPetDrag(script.cancel, cancelDirectives);
+  }, [script.cancel, cancelDirectives]);
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';
   const markActivity = usePetProactivePlayback({
@@ -403,9 +413,20 @@ export function PetStage({
         />
       </div>
       <PetFrameOverlay />
-      <PetHitBody bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} />
+      <PetHitBody
+        bridge={bridge}
+        controllerRef={controllerRef}
+        resolveAndDispatch={resolveAndDispatch}
+        onDragBegin={onDragBegin}
+      />
       {/* v6.4 M1：双击桌宠打开独立私聊窗；工作深链仍由工作气泡自己承接 */}
-      <PetHitHead bridge={bridge} controllerRef={controllerRef} resolveAndDispatch={resolveAndDispatch} onActivate={() => openPetChatWindow()} />
+      <PetHitHead
+        bridge={bridge}
+        controllerRef={controllerRef}
+        resolveAndDispatch={resolveAndDispatch}
+        onDragBegin={onDragBegin}
+        onActivate={() => openPetChatWindow()}
+      />
       {!quiet && (
         <PetWorkBubble
           view={workView}
