@@ -20,6 +20,8 @@ let replay: SessionReplay | null = null;
 
 export interface SessionSubmitResult extends SessionDecision {
   entry?: SessionEntry;
+  /** writer 同步异常名；claim 已受理，不代表副作用或播放完成。 */
+  writerError?: string;
 }
 
 export const performanceSession = {

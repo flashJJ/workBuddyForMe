@@ -17,7 +17,11 @@ export interface PerformanceSessionRuntime {
   readonly scope: string;
   begin(sceneId: string | null): void;
   bind(writers: SessionWriters): () => void;
-  submit(intent: SessionIntent): SessionDecision & { entry?: Extract<SessionSnapshot['entries'][number], { kind: 'conflict' | 'degraded' }> };
+  submit(intent: SessionIntent): SessionDecision & {
+    entry?: Extract<SessionSnapshot['entries'][number], { kind: 'conflict' | 'degraded' }>;
+    /** writer 同步抛错时，claim 已受理但副作用未成功；不是播放完成回执。 */
+    writerError?: string;
+  };
   end(trigger?: SessionCleanupTrigger): void;
   /** 仅当 generation 仍匹配时清理；旧 Promise/旧窗口代际返回 false 且无副作用。 */
   endIfGeneration(generation: number, trigger?: SessionCleanupTrigger): boolean;
@@ -89,14 +93,60 @@ export function createPerformanceSessionRuntime(
     bind: (value) => writers.bind(value),
     submit(intent) {
       const before = state.entries.length;
+      const beforeRejected = state.rejected;
       const decision = applySessionIntent(state, intent);
       state = decision.state;
-      const entry = decision.state.entries.length > before
+      // 会话按 kind/channel/owner/reason 去重；重复冲突不会新增 entry，
+      // 但本次回执仍需带回原来的稳定原因，不能退化成无 reason 的 rejected。
+      let entry = decision.state.entries.length > before
         ? decision.state.entries[decision.state.entries.length - 1]
         : undefined;
-      if (decision.accepted) writers.dispatch(intent);
+      if (!entry && decision.state.rejected > beforeRejected) {
+        const resourceKey = intent.key ?? (intent.channel === 'camera' ||
+          intent.channel === 'audio' || intent.channel === 'cast' ? intent.channel : null);
+        const regions = intent.regions?.filter(Boolean) ?? [];
+        const systemReason = intent.channel === 'body'
+          ? (regions.length === 0 ? 'missing-regions' : null)
+          : (resourceKey === null ? 'missing-key' : null);
+        const expectedDegradedReason = intent.degraded?.reason ?? systemReason;
+        for (let index = decision.state.entries.length - 1; index >= 0; index -= 1) {
+          const candidate = decision.state.entries[index]!;
+          if (candidate.channel !== intent.channel || candidate.owner !== intent.owner) continue;
+          if (candidate.kind === 'degraded') {
+            if (expectedDegradedReason && candidate.reason === expectedDegradedReason) {
+              entry = candidate;
+              break;
+            }
+            continue;
+          }
+          if (intent.degraded || candidate.kind !== 'conflict') continue;
+          if (intent.channel === 'body') {
+            if (candidate.region && regions.includes(candidate.region)) {
+              const owner = state.claims[`body:${candidate.region}`]?.owner;
+              if (!owner || owner === candidate.other) {
+                entry = candidate;
+                break;
+              }
+            }
+            continue;
+          }
+          const owner = resourceKey ? state.claims[resourceKey]?.owner : undefined;
+          if (resourceKey && owner && owner !== intent.owner && owner === candidate.other) {
+            entry = candidate;
+            break;
+          }
+        }
+      }
+      let writerError: string | undefined;
+      if (decision.accepted) {
+        try {
+          writers.dispatch(intent);
+        } catch (error) {
+          writerError = error instanceof Error ? error.name || 'writer-error' : 'writer-error';
+        }
+      }
       changed();
-      return { ...decision, ...(entry ? { entry } : {}) };
+      return { ...decision, ...(entry ? { entry } : {}), ...(writerError ? { writerError } : {}) };
     },
     end,
     endIfGeneration(expected, trigger = 'exit') {

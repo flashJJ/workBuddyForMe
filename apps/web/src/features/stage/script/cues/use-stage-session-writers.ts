@@ -9,6 +9,9 @@ import {
   type AudioIntentPayload,
   type BodyIntentPayload,
   type CameraIntentPayload,
+  type FaceIntentPayload,
+  type SubtitleIntentPayload,
+  type RootMoveIntentPayload,
   type PropIntentPayload,
   type ScaleIntentPayload,
   type SceneIntentPayload,
@@ -25,6 +28,9 @@ import type { StageScaleCueOptions } from './use-stage-scale-cues';
  */
 export interface StageSessionWriterArgs {
   applyMotion: (slot: StageSlot, cue: StageMotionCue) => void;
+  applyExpression: (payload: FaceIntentPayload) => void;
+  applySubtitle: (payload: SubtitleIntentPayload) => void;
+  applyRootMove: (payload: RootMoveIntentPayload) => void;
   applyScene: (slot: StageSlot, scene: string | null) => void;
   applyProp: (cue: PropCue, cast: ScriptCast, label: string) => void;
   applyScale: (slot: StageSlot, to: number, options?: StageScaleCueOptions) => void;
@@ -42,6 +48,18 @@ export function useStageSessionWriters(args: StageSessionWriterArgs): SessionWri
       body: (intent) => {
         const payload = intent.payload as BodyIntentPayload | undefined;
         if (payload) ref.current.applyMotion(payload.slot, payload.cue);
+      },
+      face: (intent) => {
+        const payload = intent.payload as FaceIntentPayload | undefined;
+        if (payload) ref.current.applyExpression(payload);
+      },
+      subtitle: (intent) => {
+        const payload = intent.payload as SubtitleIntentPayload | undefined;
+        if (payload) ref.current.applySubtitle(payload);
+      },
+      'root-local': (intent) => {
+        const payload = intent.payload as RootMoveIntentPayload | undefined;
+        if (payload) ref.current.applyRootMove(payload);
       },
       scene: (intent) => {
         const payload = intent.payload as SceneIntentPayload | undefined;

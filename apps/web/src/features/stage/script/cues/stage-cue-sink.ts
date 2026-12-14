@@ -1,17 +1,22 @@
 import type * as React from 'react';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import type {
+  IntentEnvelope,
   SceneAct,
   SessionIntent,
   StageSlot,
   StageSlotPlacement,
 } from '@wbfm/shared/schemas';
 import { pickPetLine, speechFallbackTtlMs } from '@wbfm/shared/schemas';
-import type { CueLogEntry, CueSink } from '@/features/avatar';
+import {
+  CueDeliveryLog,
+  summarizeCueDecisions,
+  type CueLogEntry,
+  type CueSink,
+} from '@/features/avatar';
 import type { StageController } from '../../use-stage-controller';
 import { cueToIntents, type SessionSubmitResult } from '../../session';
 import { actorSlotStrict, type ScriptCast } from '../script-cast';
-import { resolveMovePosition } from '../script-position';
 import {
   degradedKindForActor,
   mergeDegradedCue,
@@ -23,7 +28,7 @@ import { applyStageAct } from './stage-act';
 /**
  * v6.16 M1：舞台 cue sink（从 use-stage-script 拆出守行数门禁）。
  *
- * 台词/表情/走位直写展示状态；其余通道只提交会话意图；
+ * 所有可映射通道只提交会话意图，accepted 后才由 writer 产生副作用；
  * 进入新幕时由 applyStageAct 统一清场、换景与更新在场客串。
  */
 export interface StageCueSinkSession {
@@ -41,7 +46,7 @@ export function speechHoldMs(text: string, explicit?: number): number {
 export interface StageCueSinkArgs {
   cast: ScriptCast;
   session: StageCueSinkSession;
-  guests: { enterAct: (guestIds: readonly string[]) => void };
+  enterGuests: (guestIds: readonly string[]) => void;
   controllerRef: React.MutableRefObject<StageController>;
   tRef: React.MutableRefObject<(key: MessageKey) => string>;
   lineSeqRef: React.MutableRefObject<number>;
@@ -56,64 +61,72 @@ export interface StageCueSinkArgs {
   onSceneEnd: () => void;
   /** v6.17：镜头对准道具时解析当前持有/渲染席位 */
   propSlot?: (prop: string) => StageSlot | null;
+  /** U2-1：由 useStageScript 注入，供 __stageDebug 只读查看。 */
+  deliveryLog?: CueDeliveryLog;
 }
 
 export function createStageCueSink(args: StageCueSinkArgs): CueSink {
-  const { cast, session, guests } = args;
+  const { cast, session } = args;
   return {
-    execute(entry: CueLogEntry) {
-      const controller = args.controllerRef.current;
+    execute(entry: CueLogEntry, _random: () => number, envelope?: IntentEnvelope) {
       const cue = entry.cue;
       const at = Math.round(entry.at);
       const actor = (cue as { actor?: string }).actor;
-      if (cue.kind === 'line' || cue.kind === 'speak' || cue.kind === 'expression') {
-        const slot = actorSlotStrict(cast, actor);
-        if (!slot) {
-          args.setDegradedCues((prev) =>
-            mergeDegradedCue(prev, degradedKindForActor(actor), actor ?? 'unknown'),
-          );
-          return;
-        }
-        if (cue.kind === 'expression') {
-          controller.applyDirection({ t: 'expression', slot, tag: cue.tag, intensity: 2 });
-          return;
-        }
+      let speech: import('../../session').SubtitleIntentPayload | undefined;
+      if (cue.kind === 'line' || cue.kind === 'speak') {
         const text = cue.kind === 'line'
           ? args.tRef.current(pickPetLine(cue.pool))
           : cue.text?.trim() || (cue.pool ? args.tRef.current(pickPetLine(cue.pool)) : '');
-        if (!text) return;
-        controller.applyDirection({ t: 'focus', slot });
         const explicitMs = cue.kind === 'line' ? cue.ms : undefined;
-        controller.applyDirection({
-          t: 'speech', slot, text, seq: args.lineSeqRef.current,
-          ttlMs: speechHoldMs(text, explicitMs),
-        });
-        args.lineSeqRef.current += 1;
-        args.setIndex(args.lineSeqRef.current);
-        args.setCurrent({ slot, text });
-        return;
-      }
-      if (cue.kind === 'move') {
-        const slot = actorSlotStrict(cast, actor);
-        if (!slot) {
-          args.setDegradedCues((prev) =>
-            mergeDegradedCue(prev, degradedKindForActor(actor), actor ?? 'unknown'),
-          );
-          return;
+        if (text) {
+          speech = {
+            slot: actorSlotStrict(cast, actor)!, text, seq: args.lineSeqRef.current,
+            ttlMs: speechHoldMs(text, explicitMs), focus: true,
+          };
         }
-        args.setPositions((prev) => {
-          const next = resolveMovePosition(cue, cast, prev, slot);
-          return next ? { ...prev, [slot]: next } : prev;
-        });
+      }
+      const intents = cueToIntents(cue, cast, at, 'script', {
+        propSlot: args.propSlot,
+        intentId: envelope?.intent.intentId,
+        speech,
+      });
+      if (intents.length === 0) {
+        if (cue.kind === 'line' || cue.kind === 'speak' || cue.kind === 'expression' || cue.kind === 'move') {
+          if (!actorSlotStrict(cast, actor)) {
+            args.setDegradedCues((prev) =>
+              mergeDegradedCue(prev, degradedKindForActor(actor), actor ?? 'unknown'),
+            );
+          }
+        }
+        if (envelope && args.deliveryLog) {
+          args.deliveryLog.push({
+            intentId: envelope.intent.intentId, activityId: envelope.intent.activityId,
+            sceneId: entry.sceneId, kind: cue.kind, channels: [...envelope.intent.channels],
+            status: 'rejected', reason: 'no-executable-intent', at: Date.now(),
+          });
+        }
         return;
       }
-      // 其余通道（body/scene/prop/scale/camera/audio）只提交意图，由会话回调 writer 执行
-      for (const intent of cueToIntents(cue, cast, at, 'script', { propSlot: args.propSlot })) {
+      // 所有已映射通道统一提交；只有 accepted 的意图才由 writer 执行。
+      const decisions = intents.map((intent) => {
         const decision = session.submit(intent);
-        const entry = decision.entry;
-        if (entry?.kind === 'degraded') {
-          args.setDegradedCues((prev) => mergeDegradedReason(prev, entry.reason));
+        const sessionEntry = decision.entry;
+        if (sessionEntry?.kind === 'degraded') {
+          args.setDegradedCues((prev) => mergeDegradedReason(prev, sessionEntry.reason));
         }
+        return decision;
+      });
+      if (envelope && args.deliveryLog) {
+        const summary = summarizeCueDecisions(decisions);
+        args.deliveryLog.push({
+          intentId: envelope.intent.intentId,
+          activityId: envelope.intent.activityId,
+          sceneId: entry.sceneId,
+          kind: cue.kind,
+          channels: [...envelope.intent.channels],
+          ...summary,
+          at: Date.now(),
+        });
       }
     },
     end() {
@@ -123,7 +136,7 @@ export function createStageCueSink(args: StageCueSinkArgs): CueSink {
       session.end();
     },
     act(act: SceneAct) {
-      applyStageAct({ act, cast, session, enterGuests: guests.enterAct });
+      applyStageAct({ act, cast, session, enterGuests: args.enterGuests });
     },
   };
 }

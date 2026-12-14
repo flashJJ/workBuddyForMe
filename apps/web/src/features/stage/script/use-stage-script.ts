@@ -31,6 +31,8 @@ import { useStageGuests } from './cues/use-stage-guests';
 import { createStageCueSink } from './cues/stage-cue-sink';
 import { useStageSessionWriters } from './cues/use-stage-session-writers';
 import { castProblemsToIntents, usePerformanceSession } from '../session';
+import { useCueDeliveryLog } from './cues/use-cue-delivery-log';
+import { useStageCueEffects } from './cues/use-stage-cue-effects';
 
 export type { StageScriptPlayer } from './stage-script-player';
 
@@ -77,19 +79,28 @@ export function useStageScript(args: {
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({}); const [propLabel, setPropLabel] = React.useState<string | null>(null);
   const lineSeqRef = React.useRef(0); const soundSeqRef = React.useRef(0);
+  const cueDeliveryLog = useCueDeliveryLog();
   const sceneCues = useStageSceneCues(); const scaleCues = useStageScaleCues();
+  const { show: showSceneCue, hide: hideSceneCue } = sceneCues;
   const guests = useStageGuests({ guests: cast.guests, applyScale: scaleCues.apply });
+  const { tick: tickGuests, enterAct: enterGuests } = guests;
   const applyCameraCue = director.applyCameraCue;
-  // v6.13 M2：剧本只提交意图；四类写入由会话裁决后回调 writer 执行
+  const cueEffects = useStageCueEffects({
+    controllerRef, lineSeqRef, setIndex, setCurrent, setPositions,
+  });
+  // v6.13 M2：剧本只提交意图；写入由会话裁决后回调 writer 执行
   const writers = useStageSessionWriters({
     applyMotion: React.useCallback((slot: StageSlot, cue: StageMotionCue) => {
       setMotionCues((prev) => ({ ...prev, [slot]: cue }));
       setMotionKeys((prev) => ({ ...prev, [slot]: (prev[slot] ?? 0) + 1 }));
     }, []),
+    applyExpression: cueEffects.applyExpression,
+    applySubtitle: cueEffects.applySubtitle,
+    applyRootMove: cueEffects.applyRootMove,
     applyScene: React.useCallback((slot: StageSlot, sceneId: string | null) => {
-      if (sceneId) sceneCues.show(slot, sceneId);
-      else sceneCues.hide(slot);
-    }, [sceneCues.show, sceneCues.hide]),
+      if (sceneId) showSceneCue(slot, sceneId);
+      else hideSceneCue(slot);
+    }, [showSceneCue, hideSceneCue]),
     applyProp: React.useCallback((cue, castArg, label) => {
       setPropLabel(label);
       applyPropCue(cue, castArg);
@@ -177,7 +188,7 @@ export function useStageScript(args: {
     const sink = createStageCueSink({
       cast,
       session,
-      guests,
+      enterGuests,
       controllerRef,
       tRef,
       lineSeqRef,
@@ -187,6 +198,7 @@ export function useStageScript(args: {
       setDegradedCues,
       setEnded,
       propSlot: props.resolveSlot,
+      deliveryLog: cueDeliveryLog,
       onSceneEnd: () => {
         sceneEnded = true;
       },
@@ -213,7 +225,7 @@ export function useStageScript(args: {
       last = now;
       scriptDirector.update(dt);
       // v6.12：客串排期只在 active 翻转时写入，避免每帧 setState
-      guests.tick(dt, sceneEnded);
+      tickGuests(dt, sceneEnded);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -222,7 +234,10 @@ export function useStageScript(args: {
       cancelAnimationFrame(raf);
       scriptDirector.dispose();
     };
-  }, [enabled, scene, cast, readiness.ready, runId, session, guests.tick, props.resolveSlot]);
+  }, [
+    enabled, scene, cast, readiness.ready, runId, session,
+    tickGuests, enterGuests, props.resolveSlot, cueDeliveryLog,
+  ]);
 
   const restart = React.useCallback(() => setRunId((value) => value + 1), []);
   const toggle = React.useCallback(() => {
