@@ -134,6 +134,28 @@ export class DirectiveActivityRegistry {
     return [...this.activities.values()];
   }
 
+  /** dev/CDP 只读投影：不暴露 AbortController、控制器实例或 Set。 */
+  snapshot() {
+    return this.values().map((item) => ({
+      requestId: item.requestId,
+      wireRequestId: item.wireRequestId,
+      intentId: item.intentId,
+      activityId: item.activityId,
+      owner: item.owner,
+      generation: item.generation,
+      serial: item.serial,
+      channels: [...item.channels],
+      startedAt: item.startedAt,
+      cancelled: item.cancelled,
+      cancelReason: item.cancelReason,
+      settled: item.settled,
+      moves: item.moves,
+      moveRevisions: [...item.moveRevisions],
+      seatStarted: item.seatStarted,
+      seatRevision: item.seatRevision,
+    }));
+  }
+
   conflict(activity: DirectiveActivity): DirectiveActivity | null {
     for (const current of this.activities.values()) {
       if (petChannelsOverlap(current.channels, activity.channels)) return current;

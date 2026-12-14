@@ -31,6 +31,8 @@ export interface VrmDebugProbe {
   setAttentionYaw(yaw: number, options?: { ttlMs?: number; generation?: number; attentionId?: string }): boolean;
   clearAttention(): void;
   spatialDebug(): Record<string, unknown>;
+  /** v7.71 U2-2：可选 pet directive 只读快照（由 pet 窗安装）。 */
+  directives(): unknown;
 }
 
 /** 仅 dev：安装 MCP/CDP 可读的运行时探针；生产环境返回 null */
@@ -65,6 +67,12 @@ export function installVrmDebugProbe(
     },
     clearAttention: () => controller.clearAttention(),
     spatialDebug: () => controller.spatialDebug(),
+    directives: () => {
+      const api = (window as Window & {
+        __petDirectiveDebug?: { snapshot(): unknown };
+      }).__petDirectiveDebug;
+      return api?.snapshot() ?? null;
+    },
     state: () => ({
       scale: vrm.scene.scale.toArray(),
       pos: vrm.scene.position.toArray(),
