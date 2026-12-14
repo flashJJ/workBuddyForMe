@@ -1,24 +1,26 @@
 /**
- * v6.3 M1：表演指令中继（主进程侧）。
- *
- * 校验请求 → 单飞（同一时刻 1 条）→ 转发桌宠窗 → 按 requestId 等回执；
- * 超时、关窗、桌宠未开都返回可读回执，绝不让调用方永久等待。
+ * v6.3 M1 → v7.71 U1-3：表演指令中继（主进程侧）。
+ * 不同通道可并行；同通道只有一个活动请求。线协议 requestId 带 attempt，
+ * 使超时/关窗后的迟到回执无法配对同外部 ID 的新尝试；对调用方恢复原 requestId。
  */
 import {
+  petChannelsOverlap,
+  petCommandChannels,
   petPerformanceReceiptSchema,
   petPerformanceRequestSchema,
+  type PetDirectiveChannel,
   type PetPerformanceReceipt,
   type PetPerformanceRejection,
   type PetPerformanceRequest,
 } from '@wbfm/shared/schemas';
 import { directiveTimeoutMs } from '@wbfm/shared/pet';
+import { normalizeDirectiveRequestId } from './request-id';
 
-/** 非法请求拿不到 requestId 时的占位（回执 schema 要求非空） */
-export const PET_DIRECTIVE_INVALID_REQUEST_ID = 'unknown';
+export { PET_DIRECTIVE_INVALID_REQUEST_ID } from './request-id';
 
 export interface PetDirectiveRelayDeps {
-  /** 把请求发给当前桌宠窗；返回 false = 桌宠未开/已销毁 */
   send(request: PetPerformanceRequest): boolean;
+  sendCancel?: (requestId?: string) => void;
   timeoutMs?: number;
   now?: () => number;
   setTimeout?: typeof setTimeout;
@@ -26,14 +28,20 @@ export interface PetDirectiveRelayDeps {
 }
 
 interface PendingDirective {
+  /** 发给渲染层的唯一尝试 ID */
+  wireId: string;
+  /** 调用方原始 requestId */
   requestId: string;
   startedAt: number;
+  request: PetPerformanceRequest;
+  channels: readonly PetDirectiveChannel[];
   resolve(receipt: PetPerformanceReceipt): void;
   timer: ReturnType<typeof setTimeout>;
 }
 
 export class PetDirectiveRelay {
-  private pending: PendingDirective | null = null;
+  private readonly pending = new Map<string, PendingDirective>();
+  private attempt = 0;
   private readonly timeoutOverride?: number;
   private readonly now: () => number;
   private readonly setTimer: typeof setTimeout;
@@ -46,84 +54,122 @@ export class PetDirectiveRelay {
     this.clearTimer = deps.clearTimeout ?? clearTimeout;
   }
 
-  get busy(): boolean {
-    return this.pending !== null;
-  }
+  get busy(): boolean { return this.pending.size > 0; }
 
-  /** 主窗调用入口：永远 resolve 一条回执（成功 / 拒绝 / 超时） */
   perform(raw: unknown): Promise<PetPerformanceReceipt> {
-    const requestId = readRequestId(raw);
     const parsed = petPerformanceRequestSchema.safeParse(raw);
+    // zod 会 trim requestId；pending、对外回执和定向取消都必须使用归一化值，
+    // 不能一边用原始字符串建索引，一边用 trim 后的 wire 回执查找。
+    const requestId = parsed.success ? parsed.data.requestId : normalizeDirectiveRequestId(readRawRequestId(raw));
     if (!parsed.success) {
       return Promise.resolve(this.reject(requestId, 'unknown_capability', '指令格式非法'));
     }
-    if (this.pending) {
-      return Promise.resolve(
-        this.reject(requestId, 'busy', `上一条指令（${this.pending.requestId}）仍在执行`),
-      );
+    const request = parsed.data;
+    const channels = petCommandChannels(request.command);
+    const sameId = [...this.pending.values()].find((item) => item.requestId === requestId);
+    if (sameId) {
+      return Promise.resolve(this.reject(requestId, 'busy', `请求 ${requestId} 仍在执行`, request));
+    }
+    const conflict = this.findConflict(channels);
+    if (conflict) {
+      return Promise.resolve(this.reject(
+        requestId, 'busy', `通道被上一条指令（${conflict.requestId}）占用`, request,
+      ));
     }
     const startedAt = this.now();
-    if (!this.deps.send(parsed.data)) {
-      return Promise.resolve(this.reject(requestId, 'channel_offline', '桌宠未打开'));
+    // wireId 只标识本次 attempt，不拼接外部 ID：外部 ID 最长 64，拼接后可能
+    // 被截断或包含首尾空格。外部 ID 仅保存在 pending 表，回执时原样恢复。
+    const wireId = `a${++this.attempt}`;
+    const wireRequest = { ...request, requestId: wireId, rootRequestId: requestId };
+    if (!this.deps.send(wireRequest)) {
+      return Promise.resolve(this.reject(requestId, 'channel_offline', '桌宠未打开', request));
     }
     return new Promise<PetPerformanceReceipt>((resolve) => {
       const timer = this.setTimer(() => {
-        if (this.pending?.requestId !== requestId) return;
-        this.pending = null;
+        const current = this.pending.get(wireId);
+        if (!current || current.timer !== timer) return;
+        this.pending.delete(wireId);
+        this.deps.sendCancel?.(wireId);
         resolve({
-          requestId,
-          status: 'rejected',
-          ok: false,
-          startedAt,
-          finishedAt: this.now(),
-          reason: 'channel_offline',
+          requestId, ...association(request), status: 'rejected', ok: false,
+          startedAt, finishedAt: this.now(), reason: 'channel_offline',
           detail: '桌宠未在超时内回执',
         });
-      }, this.timeoutOverride ?? directiveTimeoutMs(parsed.data.command));
-      this.pending = { requestId, startedAt, resolve, timer };
+      }, this.timeoutOverride ?? directiveTimeoutMs(request.command));
+      this.pending.set(wireId, {
+        wireId, requestId, startedAt, request, channels, resolve, timer,
+      });
     });
   }
 
-  /** 桌宠窗回执（IPC 已校验发送方）；requestId 不匹配的迟到回执直接丢弃 */
   confirm(raw: unknown): void {
-    const pending = this.pending;
-    if (!pending) return;
     const parsed = petPerformanceReceiptSchema.safeParse(raw);
-    if (!parsed.success || parsed.data.requestId !== pending.requestId) return;
-    this.pending = null;
-    this.clearTimer(pending.timer);
-    pending.resolve(parsed.data);
-  }
-
-  /** 关窗/退出：把未完成请求结束为 aborted，避免调用方挂死 */
-  cancel(detail = '桌宠窗口已关闭'): void {
-    const pending = this.pending;
+    if (!parsed.success) return;
+    const pending = this.pending.get(parsed.data.requestId);
     if (!pending) return;
-    this.pending = null;
+    this.pending.delete(pending.wireId);
     this.clearTimer(pending.timer);
     pending.resolve({
-      requestId: pending.requestId,
-      status: 'aborted',
-      ok: false,
-      startedAt: pending.startedAt,
-      finishedAt: this.now(),
-      reason: 'channel_offline',
-      detail,
+      ...association(pending.request), ...parsed.data, requestId: pending.requestId,
     });
+  }
+
+  /** 导演台按外部 requestId 定向停止；缺省停止全部。 */
+  requestCancel(requestId?: string): boolean {
+    if (requestId === undefined) {
+      if (this.pending.size === 0) return false;
+      this.deps.sendCancel?.();
+      return true;
+    }
+    const externalId = requestId.trim();
+    if (!externalId) return false;
+    const targets = [...this.pending.values()].filter((item) => item.requestId === externalId);
+    if (targets.length === 0) return false;
+    for (const pending of targets) this.deps.sendCancel?.(pending.wireId);
+    return true;
+  }
+
+  /** 关窗/退出：全部立即 aborted；旧 wire 回执之后找不到 pending。 */
+  cancel(detail = '桌宠窗口已关闭'): void {
+    for (const pending of [...this.pending.values()]) {
+      this.pending.delete(pending.wireId);
+      this.clearTimer(pending.timer);
+      pending.resolve({
+        requestId: pending.requestId, ...association(pending.request),
+        status: 'aborted', ok: false, startedAt: pending.startedAt,
+        finishedAt: this.now(), reason: 'channel_offline', detail,
+      });
+    }
+  }
+
+  private findConflict(channels: readonly PetDirectiveChannel[]): PendingDirective | null {
+    for (const pending of this.pending.values()) {
+      if (petChannelsOverlap(pending.channels, channels)) return pending;
+    }
+    return null;
   }
 
   private reject(
-    requestId: string,
-    reason: PetPerformanceRejection,
-    detail: string,
+    requestId: string, reason: PetPerformanceRejection, detail: string,
+    request?: PetPerformanceRequest,
   ): PetPerformanceReceipt {
     const at = this.now();
-    return { requestId, status: 'rejected', ok: false, startedAt: at, finishedAt: at, reason, detail };
+    return {
+      requestId, ...(request ? association(request) : {}), status: 'rejected', ok: false,
+      startedAt: at, finishedAt: at, reason, detail,
+    };
   }
 }
 
-function readRequestId(raw: unknown): string {
-  if (typeof raw !== 'object' || raw === null) return PET_DIRECTIVE_INVALID_REQUEST_ID;
-  const id = (raw as { requestId?: unknown }).requestId;
-  return typeof id === 'string' && id.trim().length > 0 ? id : PET_DIRECTIVE_INVALID_REQUEST_ID;
+function association(request: PetPerformanceRequest) {
+  return {
+    ...(request.intentId ? { intentId: request.intentId } : {}),
+    ...(request.activityId ? { activityId: request.activityId } : {}),
+  };
+}
+
+function readRawRequestId(raw: unknown): unknown {
+  return typeof raw === 'object' && raw !== null
+    ? (raw as { requestId?: unknown }).requestId
+    : undefined;
 }

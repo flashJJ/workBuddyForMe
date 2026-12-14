@@ -71,8 +71,8 @@ export const petBridge: WbfmPetBridge = {
     if (isPetChatPromptKey(payload)) cb(payload);
   }),
   perform: (request) => ipcRenderer.invoke(PET_DIRECTIVE_CHANNEL, request),
-  cancelDirective: () => ipcRenderer.invoke(PET_DIRECTIVE_CANCEL_CHANNEL) as Promise<boolean>,
+  cancelDirective: (requestId?: string) => ipcRenderer.invoke(PET_DIRECTIVE_CANCEL_CHANNEL, requestId) as Promise<boolean>,
   onDirective: (cb) => subscribe(PET_DIRECTIVE_REQUEST_CHANNEL, (payload) => cb(payload as Parameters<typeof cb>[0])),
-  onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, () => cb()),
+  onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, (payload) => cb(typeof payload === 'string' ? payload : undefined)),
   reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
 };

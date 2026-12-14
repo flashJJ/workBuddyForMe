@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PET_DIRECTIVE_CANCEL_CHANNEL } from '@wbfm/shared/pet';
+
+vi.mock('electron', () => ({ Menu: { buildFromTemplate: vi.fn(), popup: vi.fn() } }));
+
+import { PetManager } from './pet-manager';
+import { createFakeIpc, createFakeMain, createFakePetWindow } from './pet-test-fixtures';
+
+describe('PetManager directive IPC wiring', () => {
+  let dir: string;
+  let manager: PetManager;
+  let ipcKit: ReturnType<typeof createFakeIpc>;
+  let main: ReturnType<typeof createFakeMain>;
+
+  beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-pet-directive-'));
+    main = createFakeMain();
+    const pet = createFakePetWindow();
+    ipcKit = createFakeIpc();
+    manager = new PetManager({
+      userDataDir: dir,
+      boot: { url: 'http://127.0.0.1:59999', token: 't' },
+      getMainWindow: () => main,
+      createWindow: () => pet.win,
+      getCursor: () => ({ x: 0, y: 0 }),
+      setInterval: () => 1 as unknown as ReturnType<typeof setInterval>,
+      clearInterval: vi.fn(),
+    });
+    manager.registerIpc(ipcKit.ipc);
+    await manager.open('haru');
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  it('requestId 经 IPC/manager 传到定向取消，不在注册处丢失', async () => {
+    const cancel = vi.spyOn(manager, 'cancelDirective');
+    expect(await ipcKit.invoke(PET_DIRECTIVE_CANCEL_CHANNEL, main.webContents, 'req-a')).toBe(false);
+    expect(cancel).toHaveBeenCalledWith('req-a');
+  });
+
+  it('perform 仍走 manager relay，并保持 IPC 入参不变', async () => {
+    const perform = vi.spyOn(manager, 'performDirective').mockResolvedValue({
+      requestId: 'req-a', status: 'completed', ok: true, startedAt: 1, finishedAt: 2,
+    });
+    const request = { requestId: 'req-a', command: { kind: 'say', text: '你好' } };
+    await expect(ipcKit.invoke('pet:directive', main.webContents, request))
+      .resolves.toMatchObject({ requestId: 'req-a', status: 'completed' });
+    expect(perform).toHaveBeenCalledWith(request);
+  });
+});
