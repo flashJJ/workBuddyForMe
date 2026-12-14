@@ -36,6 +36,12 @@ describe('VrmDebugProbe trace export', () => {
 
     expect(probe?.trace).toBe(trace);
     expect(probe?.state().trace).toMatchObject({ enabled: false, frames: 0, events: 0 });
+    expect(probe?.directives()).toBeNull();
+    (window as unknown as { __petDirectiveDebug?: unknown }).__petDirectiveDebug = {
+      snapshot: () => ({ activities: [{ requestId: 'r1' }] }),
+    };
+    expect(probe?.directives()).toMatchObject({ activities: [{ requestId: 'r1' }] });
+    delete (window as unknown as { __petDirectiveDebug?: unknown }).__petDirectiveDebug;
     expect((window as any).__vrmDebugAll).toHaveLength(1);
     expect(((window as any).__vrmDebugAll[0] as VrmDebugProbe).trace).toBe(trace);
 

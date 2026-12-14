@@ -20,6 +20,7 @@ import {
 } from '../runtime/pet-directive-registry';
 import { cancelActivitySideEffects } from '../runtime/cancel-activity';
 import { normalizeDirectiveReceipt } from '../runtime/receipt';
+import { installPetDirectiveDebug } from '../runtime/debug';
 import type { PetStagePropPlacement } from '../prop-plan';
 
 export interface PetDirectiveOptions extends DirectiveRunOptions {
@@ -87,6 +88,11 @@ export function usePetDirective(options: PetDirectiveOptions): void {
     const controller = activity.controller === current ? current : null;
     cancelActivitySideEffects(activity, controller, latest.current.clearLine, reason, detail);
   }, []);
+
+  React.useEffect(() => {
+    if (!sessionRef.current) return;
+    return installPetDirectiveDebug(registry, sessionRef.current);
+  }, [registry]);
 
   React.useEffect(() => {
     if (!bridge || typeof bridge.onDirective !== 'function') return;
