@@ -6,7 +6,7 @@ import { adaptCueToIntent, adaptInteractionActionToIntent, adaptPetActionToInten
 
 const ctx = {
   intentId: 'intent-1', actorId: 'actor:xuetuan', sceneId: 'scene-1', runId: 'run-1',
-  requestId: 'request-1', generation: 3, createdAt: 1000,
+  requestId: 'request-1', activityId: 'activity-1', generation: 3, createdAt: 1000,
 };
 
 describe('legacy protocol adapters', () => {
@@ -17,7 +17,7 @@ describe('legacy protocol adapters', () => {
     const result = adaptCueToIntent(cue, ctx);
     expect(result?.intent).toMatchObject({
       intentId: 'intent-1', source: 'script', actorId: 'actor:feibi',
-      sceneId: 'scene-1', runId: 'run-1', requestId: 'request-1',
+      sceneId: 'scene-1', runId: 'run-1', requestId: 'request-1', activityId: 'activity-1',
       kind: 'prop', channels: ['prop'], generation: 3, createdAt: 1000,
     });
     expect(result?.intent.payload).toBe(cue);
@@ -84,10 +84,20 @@ describe('legacy protocol adapters', () => {
     expect(adaptInteractionActionToIntent({ type: 'toString' } as never, ctx)).toBeNull();
   });
 
-  it('touch 交互使用 interaction 优先级，而非 script 优先级', () => {
+  it('touch 交互使用 interaction 优先级；face/subtitle 同通道仍按优先级抢占', () => {
     const result = adaptInteractionActionToIntent({ type: 'controller.tap' }, ctx);
     expect(result?.intent.source).toBe('touch');
     expect(result?.intent.priority).toBe(12);
+    expect(adaptInteractionActionToIntent({
+      type: 'controller.flashExpression', tag: 'joy', durationMs: 1000,
+    }, ctx)?.intent.interruptPolicy).toBe('preempt');
+    expect(adaptInteractionActionToIntent({
+      type: 'subtitle.pick', pool: 'head-tap',
+    }, ctx)?.intent.interruptPolicy).toBe('preempt');
+    expect(adaptPetActionToIntent({ kind: 'say', text: '保留并行' }, ctx)?.intent.interruptPolicy).toBe('parallel');
+    expect(adaptPetActionToIntent({ kind: 'expression', tag: 'joy' }, ctx)?.intent.interruptPolicy).toBe('parallel');
+    expect(adaptCueToIntent({ kind: 'expression', tag: 'joy', at: 0 } as Cue, ctx)?.intent.interruptPolicy).toBe('parallel');
+    expect(adaptCueToIntent({ kind: 'line', pool: 'ambient', at: 0 } as Cue, ctx)?.intent.interruptPolicy).toBe('parallel');
   });
 
   it.each([
