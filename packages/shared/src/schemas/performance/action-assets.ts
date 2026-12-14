@@ -9,6 +9,7 @@ export const ACTION_SOURCE_KINDS = ['procedural', 'vrma', 'behavior', 'pose', 'e
 export const ACTION_USAGES = ['idle', 'gesture', 'reaction', 'story', 'locomotion', 'interaction'] as const;
 export const ACTION_DISTRIBUTIONS = ['builtin', 'user-import', 'local-trial', 'capability-pack'] as const;
 export const ACTION_ACCESS = ['preview', 'story', 'idlePool'] as const;
+export const ACTION_RIGS = ['vrm0', 'vrm1', 'live2d'] as const;
 export const REVIEW_STATUSES = [
   'candidate', 'acquired', 'converted', 'load-passed', 'dynamic-passed', 'approved', 'rejected',
 ] as const;
@@ -16,7 +17,8 @@ export const CAPABILITY_VALUES = ['unknown', 'load-passed', 'dynamic-passed', 'i
 export const LOOP_QUALITIES = ['not-applicable', 'unknown', 'seamless', 'needs-transition', 'rejected'] as const;
 export const LICENSE_VALUES = ['yes', 'no', 'unknown'] as const;
 
-const id = z.string().trim().min(1).max(120);
+// media/motion-asset 的 fileRef 最长 120，旧引用 `motion:<fileRef>` 最长 127。
+const id = z.string().trim().min(1).max(127);
 const evidence = z.string().trim().min(1).max(500);
 const triState = z.enum(LICENSE_VALUES);
 const rigCompatibilitySchema = z.object({
@@ -83,15 +85,29 @@ export function canUseActionAsset(
   asset: ActionAssetDescriptor,
   context: ActionAssetUseContext,
 ): { ok: boolean; reason?: ActionAssetUseFailure } {
+  if (!ACTION_RIGS.includes(context.rig) || !asset.rigCompatibility ||
+      !Object.prototype.hasOwnProperty.call(asset.rigCompatibility, context.rig)) {
+    return { ok: false, reason: 'rig-unknown' };
+  }
   if (asset.reviewStatus === 'rejected') return { ok: false, reason: 'rejected' };
-  if (['candidate', 'acquired', 'converted'].includes(asset.reviewStatus)) {
+  if (!REVIEW_STATUSES.includes(asset.reviewStatus) ||
+      ['candidate', 'acquired', 'converted'].includes(asset.reviewStatus)) {
     return { ok: false, reason: 'review-incomplete' };
   }
   const rig = asset.rigCompatibility[context.rig];
   if (rig === 'incompatible') return { ok: false, reason: 'rig-incompatible' };
-  if (rig === 'unknown') return { ok: false, reason: 'rig-unknown' };
+  // 绕过 zod 的调用也不能用自造的 'dynamic-passed' 字符串或 undefined 放行。
+  if (rig !== 'load-passed' && rig !== 'dynamic-passed') return { ok: false, reason: 'rig-unknown' };
+  // idlePool 是 idle 资产的专用入口；调用方不能用 gesture/story 查询绕过用途约束。
+  if (!ACTION_USAGES.includes(context.usage) ||
+      (context.access === 'idlePool' && context.usage !== 'idle')) {
+    return { ok: false, reason: 'usage' };
+  }
   if (asset.usage !== context.usage) return { ok: false, reason: 'usage' };
-  if (!asset.access.includes(context.access)) return { ok: false, reason: 'access' };
+  if (!ACTION_ACCESS.includes(context.access) || !Array.isArray(asset.access) ||
+      !asset.access.includes(context.access)) {
+    return { ok: false, reason: 'access' };
+  }
   if ((context.access === 'story' || context.access === 'idlePool') && rig !== 'dynamic-passed') {
     return { ok: false, reason: 'review-required' };
   }
