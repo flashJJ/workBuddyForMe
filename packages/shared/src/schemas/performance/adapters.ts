@@ -16,6 +16,8 @@ interface AdapterContext {
   sceneId?: string;
   runId?: string;
   requestId?: string;
+  activityId?: string;
+  ttlMs?: number;
   generation: number;
   createdAt: number;
   source?: PerformanceSource;
@@ -50,6 +52,7 @@ function makeIntent(
     ...(ctx.sceneId ? { sceneId: ctx.sceneId } : {}),
     ...(ctx.runId ? { runId: ctx.runId } : {}),
     ...(ctx.requestId ? { requestId: ctx.requestId } : {}),
+    ...(ctx.activityId ? { activityId: ctx.activityId } : {}),
     kind,
     // 无信任字段时保持同一对象引用；有剥离时只复制顶层，不改旧 schema。
     payload: cleaned.removed.length > 0 ? cleaned.payload : payload,
@@ -57,7 +60,10 @@ function makeIntent(
     priority: source === 'touch' || source === 'system'
       ? PERFORMANCE_PRIORITY.interaction
       : PERFORMANCE_PRIORITY.script,
-    interruptPolicy: channels.includes('subtitle') || channels.includes('face') ? 'parallel' : 'preempt',
+    // 交互动作需要按 chain priority 做同通道抢占；Cue/pet action 保留原并行策略。
+    interruptPolicy: legacy === 'interaction-action' ||
+      !(channels.includes('subtitle') || channels.includes('face')) ? 'preempt' : 'parallel',
+    ...(ctx.ttlMs !== undefined ? { ttlMs: ctx.ttlMs } : {}),
     generation: ctx.generation,
     createdAt: ctx.createdAt,
   };

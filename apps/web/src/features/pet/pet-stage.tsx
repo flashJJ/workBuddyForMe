@@ -21,9 +21,6 @@ import {
   DEFAULT_DO_NOT_DISTURB,
   isDoNotDisturbHour,
   isVrmAvatarId,
-  relationshipLevelName,
-  touchTriggerKey,
-  type InteractionEvent,
   type MotionMood,
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
@@ -31,8 +28,7 @@ import { useSettings, useSettingsSync } from '@/lib/hooks/provider';
 import { useVoiceSettings } from '@/features/voice';
 import { getPetBridge, openPetChatWindow } from './pet-bridge';
 import { usePetSize } from './stage/settings/use-pet-size';
-import { ActionExecutor, TriggerBus } from '@/features/interaction';
-import { resolveInteraction } from '@wbfm/shared/schemas';
+import { ActionExecutor } from '@/features/interaction';
 import { aggregateWorkSignals, type PetWorkView } from '@wbfm/shared';
 import { PetHitBody, PetHitHead } from './pet-hit-regions';
 import { PetWorkBubble, isWorkBubbleVisible, type WorkBubbleMode } from './pet-work-bubble';
@@ -55,6 +51,8 @@ import { usePetStageRigs } from './stage/directive/use-pet-stage-rigs';
 import { resolvePetSubtitle } from './stage/subtitle';
 import { useCurrentHour, useInteractionPreemption } from './stage/interaction/use-preemption';
 import { isVoiceActive, preemptPetDrag } from './stage/interaction/preemption';
+import { useInteractionIntentCoordinator } from './stage/interaction/use-intent-coordinator';
+import { usePetInteractionDispatch } from './stage/interaction/use-pet-interaction-dispatch';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
 const TYPING_LINE_COOLDOWN_MS = 10 * 60 * 1000;
@@ -301,87 +299,26 @@ export function PetStage({
     speak: showLine,
   });
 
-  // M1: lastTriggerAt 同时用于 Resolver 冷却闸门 + 生产环境影子兜底（键为 region::gesture）
-  const lastTriggerAtRef = React.useRef<Record<string, number>>({});
-
-  // M1: resolveAndDispatch 正式模式（生产环境也生效），旧 useHeadTouch 逐步退役
-  const resolveAndDispatch = React.useCallback(
-    (event: InteractionEvent) => {
-      markActivity();
-      if (event.kind === 'touch') reportFirstTouch();
-      const ctx = {
-        hour: new Date().getHours(),
-        capabilities: {
-          hasTapClip: Boolean((controllerRef.current as any)?.tapClip),
-          hasSpringBone: false,
-        },
-        lastTriggerAt: lastTriggerAtRef.current,
-        // v2.2：真源是主窗经 IPC 中继的展示关系等级（数值 0–3），不再读不存在的 settings 字段
-        relationshipLevel: relationshipLevelName(relationshipLevel),
-        emotionEnabled,
-        mood,
-        doNotDisturb: { enabled: dndEnabled, startHour: dndStartHour, endHour: dndEndHour },
-      };
-      // 更新冷却时间戳（按 region::gesture 记，双击不被单击冷却吃掉）
-      if (event.kind === 'touch') {
-        lastTriggerAtRef.current = {
-          ...lastTriggerAtRef.current,
-          [touchTriggerKey(event.region, event.gesture)]: Date.now(),
-        };
-      }
-      // v3.0 T0.7：有对应场景时优先走 Director；返回 false 表示无场景 → 回退旧链
-      if (
-        script.playEvent(event, {
-          hour: ctx.hour,
-          relationshipLevel: ctx.relationshipLevel,
-          mood: ctx.mood,
-          emotionEnabled,
-          linesEnabled,
-          doNotDisturb: ctx.doNotDisturb,
-          busy: voiceState !== 'idle',
-          sleeping,
-          faceAway,
-        })
-      ) {
-        TriggerBus.emit(event);
-        return;
-      }
-      const chain = resolveInteraction(event, ctx, interactionGraph);
-      if (chain) {
-        executorRef.current?.dispatch(chain);
-      }
-      // 始终 emit 到 TriggerBus（M1 打通）
-      TriggerBus.emit(event);
-    },
-    [
-      relationshipLevel,
-      emotionEnabled,
-      mood,
-      dndEnabled,
-      dndStartHour,
-      dndEndHour,
-      interactionGraph,
-      script,
-      voiceState,
-      sleeping,
-      faceAway,
-      linesEnabled,
-      markActivity,
-      reportFirstTouch,
-    ],
-  );
-
-  // P2-2：接收主窗中继来的非触摸交互事件（感知 / 系统信号 / 关系变化），走同一条 Resolver 管道。
-  // 用 ref 持有最新 dispatch，订阅只建立一次（避免依赖变化反复解绑/重绑 IPC 监听）。
-  const resolveAndDispatchRef = React.useRef(resolveAndDispatch);
-  resolveAndDispatchRef.current = resolveAndDispatch;
-  React.useEffect(() => {
-    const b = getPetBridge();
-    if (!b) return;
-    return b.onPerformance((event) => {
-      if (event.kind === 'interaction') resolveAndDispatchRef.current(event.event);
-    });
-  }, []);
+  const interactionCoordinator = useInteractionIntentCoordinator(modelId);
+  const resolveAndDispatch = usePetInteractionDispatch({
+    coordinator: interactionCoordinator,
+    executorRef,
+    script,
+    interactionGraph,
+    relationshipLevel,
+    emotionEnabled,
+    linesEnabled,
+    mood,
+    dndEnabled,
+    dndStartHour,
+    dndEndHour,
+    voiceActive: voiceState !== 'idle',
+    sleeping,
+    faceAway,
+    getHasTapClip: () => Boolean((controllerRef.current as any)?.tapClip),
+    markActivity,
+    reportFirstTouch,
+  });
 
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
   usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled });

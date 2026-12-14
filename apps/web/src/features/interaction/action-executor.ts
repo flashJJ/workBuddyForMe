@@ -36,9 +36,12 @@ export class ActionExecutor {
   constructor(private deps: ExecutorDeps) {}
 
   dispatch(chain: ActionChain): void {
-    for (const action of chain.actions) {
-      this.exec(action);
-    }
+    for (const action of chain.actions) this.dispatchAction(action);
+  }
+
+  /** 单步执行入口：供 U2-1 在动作级 Intent 仲裁后调用，顺序与旧 dispatch 一致。 */
+  dispatchAction(action: InteractionAction): void {
+    this.exec(action);
   }
 
   private exec(action: InteractionAction): void {
