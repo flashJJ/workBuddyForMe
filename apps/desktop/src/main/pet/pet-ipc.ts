@@ -12,6 +12,7 @@ import {
   PET_DIRECTIVE_RECEIPT_CHANNEL,
 } from '@wbfm/shared/pet';
 import type { PetPerformanceReceipt } from '@wbfm/shared/schemas';
+import { normalizeDirectiveRequestId } from './directive/request-id';
 
 export interface IpcEventLike {
   sender: unknown;
@@ -55,8 +56,8 @@ export interface PetIpcActions {
   performDirective(raw: unknown): Promise<PetPerformanceReceipt>;
   /** v6.3 M1：桌宠窗上报指令回执 */
   confirmDirective(raw: unknown): void;
-  /** v6.3 M3b：主窗请求停止当前表演 */
-  cancelDirective(): boolean;
+  /** v6.3 M3b：主窗请求停止表演；requestId 缺省停止全部活动 */
+  cancelDirective(requestId?: string): boolean;
 }
 
 export interface PetIpcGuards {
@@ -139,9 +140,12 @@ export function registerPetIpc(
   ipc.handle(PET_DIRECTIVE_CHANNEL, (event, raw) =>
     isVoiceOwner(event.sender, guards) ? actions.performDirective(raw) : deniedDirectiveReceipt(raw),
   );
-  ipc.handle(PET_DIRECTIVE_CANCEL_CHANNEL, (event) =>
-    guards.fromMain(event.sender) ? actions.cancelDirective() : false,
-  );
+  ipc.handle(PET_DIRECTIVE_CANCEL_CHANNEL, (event, requestId?: unknown) => {
+    if (!guards.fromMain(event.sender)) return false;
+    // 只有缺省表示全部；null/数字等非法值不得被旧兼容写法变成广播。
+    if (requestId !== undefined && typeof requestId !== 'string') return false;
+    return actions.cancelDirective(requestId);
+  });
   ipc.on(PET_DIRECTIVE_RECEIPT_CHANNEL, (event, raw) => {
     if (guards.fromPet(event.sender)) actions.confirmDirective(raw);
   });
@@ -156,7 +160,7 @@ function isVoiceOwner(sender: unknown, guards: PetIpcGuards): boolean {
 function deniedDirectiveReceipt(raw: unknown): PetPerformanceReceipt {
   const rawId =
     typeof raw === 'object' && raw !== null ? (raw as { requestId?: unknown }).requestId : undefined;
-  const requestId = typeof rawId === 'string' && rawId.length > 0 ? rawId : 'unknown';
+  const requestId = normalizeDirectiveRequestId(rawId);
   const at = Date.now();
   return {
     requestId,

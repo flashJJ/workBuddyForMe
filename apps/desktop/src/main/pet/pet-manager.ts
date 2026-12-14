@@ -115,6 +115,11 @@ export class PetManager {
         win.webContents.send(PET_DIRECTIVE_REQUEST_CHANNEL, request);
         return true;
       },
+      sendCancel: (requestId) => {
+        const win = this.win;
+        if (!win || win.isDestroyed()) return;
+        win.webContents.send(PET_DIRECTIVE_CANCEL_CHANNEL, requestId);
+      },
     });
   }
 
@@ -176,11 +181,9 @@ export class PetManager {
    * v6.3 M3b：停止当前表演（导演台「停止」）。
    * 只有确实有未完成指令时才通知渲染层；返回是否发出中断。
    */
-  cancelDirective(): boolean {
-    const win = this.win;
-    if (!win || win.isDestroyed() || !this.directives.busy) return false;
-    win.webContents.send(PET_DIRECTIVE_CANCEL_CHANNEL);
-    return true;
+  cancelDirective(requestId?: string): boolean {
+    if (!this.isOpen()) return false;
+    return this.directives.requestCancel(requestId);
   }
 
   /** 回退路径：原位销毁重建（旧实现），窗口位置由持久化 state 沿用 */
@@ -397,7 +400,7 @@ export class PetManager {
         confirmModel: (modelId) => this.confirmModel(modelId),
         performDirective: (raw) => this.performDirective(raw),
         confirmDirective: (raw) => this.confirmDirective(raw),
-        cancelDirective: () => this.cancelDirective(),
+        cancelDirective: (requestId) => this.cancelDirective(requestId),
       },
       {
         fromMain: (s) => s === this.deps.getMainWindow()?.webContents,
