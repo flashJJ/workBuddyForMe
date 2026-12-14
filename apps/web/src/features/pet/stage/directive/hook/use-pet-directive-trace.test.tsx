@@ -51,6 +51,10 @@ describe('U2-2 directive trace lifecycle', () => {
     expect(recent?.steps.map((step) => `${step.index}:${step.status}`)).toEqual([
       '0:started', '1:started', '1:failed', '0:completed',
     ]);
+    expect(recent?.steps.map((step) => [step.index, step.intent])).toEqual(expect.arrayContaining([
+      [0, { intentId: 'pet-intent:trace-parallel:step:0', channels: ['prop'] }],
+      [1, { intentId: 'pet-intent:trace-parallel:step:1', channels: ['lighting'] }],
+    ]));
     expect(report).toHaveBeenCalledTimes(1);
   });
 });

@@ -56,7 +56,7 @@ describe('legacy protocol adapters', () => {
     };
     const result = adaptPetActionToIntent(action, ctx)!;
     expect(result.intent.payload).toBe(action);
-    expect(result.intent.channels).toEqual(['subtitle']);
+    expect(result.intent.channels).toEqual(['subtitle', 'face']);
     expect(result.intent.requestId).toBe('request-1');
     expect(result.intent.payload).toMatchObject({ durationMs: 2400, expression: 'joy', tts: false });
     expect(result.warnings).toContain('say-expression-remains-in-payload');
@@ -118,6 +118,13 @@ describe('legacy protocol adapters', () => {
     expect(result?.intent.payload).toBe(action);
     expect(result?.intent.requestId).toBe('request-1');
     expect(result?.intent.actorId).toBe('actor:xuetuan');
+  });
+
+  it('pet 通道与旧占用投影一致：座椅占 prop/root/body，普通 say 仅 subtitle', () => {
+    const sit = adaptPetActionToIntent({ kind: 'prop', prop: 'chair', action: 'sit' }, ctx);
+    expect(sit?.intent.channels).toEqual(['prop', 'root-local', 'body']);
+    const say = adaptPetActionToIntent({ kind: 'say', text: '你好' }, ctx);
+    expect(say?.intent.channels).toEqual(['subtitle']);
   });
 
   it('覆盖 Interaction 全部表现动作，生命周期事件不生成 Intent', () => {

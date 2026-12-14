@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 
 import { fakeBridge, flush, setup } from '../directive-test-fixtures';
+import type { PetDirectiveDebugApi } from '../runtime/debug';
 
 describe('v6.3 M1：桌宠指令 hook', () => {
   it('合法 say 执行并回 completed', async () => {
@@ -244,6 +245,14 @@ describe('v6.3 M2：sequence 编排与舞台指令', () => {
       await flush();
     });
     expect(setCameraPreset).toHaveBeenCalledWith('close');
+    const debugWindow = window as Window & { __petDirectiveDebug?: PetDirectiveDebugApi };
+    const beforeBusy = debugWindow.__petDirectiveDebug?.snapshot();
+    expect(beforeBusy?.activities[0]).toMatchObject({
+      intentId: 'intent-long', activityId: 'act-long',
+      intents: [{ intentId: 'intent-long:step:0', channels: ['subtitle'] }],
+    });
+    expect(beforeBusy?.session.claims.find((claim) => claim.key === 'subtitle')?.payload)
+      .toMatchObject({ intentIds: ['intent-long:step:0'] });
 
     await act(async () => {
       emit({ requestId: 'say-busy', command: { kind: 'say', text: '稍等' } });

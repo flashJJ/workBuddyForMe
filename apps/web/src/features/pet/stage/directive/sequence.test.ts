@@ -124,6 +124,33 @@ describe('v6.3 M2：sequence 时间轴', () => {
     expect(steps.filter((step) => step.index === 1)).toHaveLength(1);
   });
 
+  it('intentForStep 为每次轨迹提供稳定关联；未提供时不增加字段', async () => {
+    const onStep = vi.fn();
+    const handle = startPetSequence(sequence({
+      kind: 'sequence',
+      totalMs: 100,
+      items: [
+        { atMs: 0, directive: { kind: 'say', text: '你好' } },
+        { atMs: 10, directive: { kind: 'lighting', preset: 'warm' } },
+      ],
+    }), {
+      execute: async () => ({ ok: true }),
+      onStep,
+      intentForStep: (index) => ({
+        intentId: `root:step:${index}`,
+        channels: index === 0 ? ['subtitle'] : ['lighting'],
+      }),
+    });
+    await handle.done;
+    const events = onStep.mock.calls.map(([event]) => event);
+    expect(events.filter((event) => event.index === 0).map((event) => event.intent?.intentId)).toEqual([
+      'root:step:0', 'root:step:0',
+    ]);
+    expect(events.find((event) => event.index === 1)?.intent).toEqual({
+      intentId: 'root:step:1', channels: ['lighting'],
+    });
+  });
+
   it('失败步骤和后续 skipped 共用失败原因', async () => {
     const steps: string[] = [];
     const handle = startPetSequence(sequence(TWO_STEPS), {

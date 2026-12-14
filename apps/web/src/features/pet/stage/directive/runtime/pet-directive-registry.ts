@@ -7,11 +7,13 @@ import {
   SESSION_PRIORITY,
   type SessionIntent,
   type SessionChannel,
+  type PerformanceIntent,
+  type PetDirectiveChannel,
 } from '@wbfm/shared/schemas';
-import type { PetDirectiveChannel } from '@wbfm/shared/schemas';
 import type { PerformanceSessionRuntime } from '@/features/stage/session';
 import type { PetSequenceHandle, PetSequenceStepEvent } from '../sequence';
 import type { PetDirectiveOutcome } from '../execute';
+import { boundedDirectiveId } from './directive-ids';
 
 export interface DirectiveActivityResult {
   status: 'completed' | 'rejected' | 'aborted';
@@ -38,6 +40,8 @@ export interface DirectiveActivity {
   motionIds: Set<string>;
   poseIds: Set<string>;
   moves: number;
+  /** 静态展开的单步 Intent；不是独立 activity，也不改变 root 冲突/取消边界。 */
+  actionIntents: PerformanceIntent[];
   /** 本活动发起的普通 move revision；取消时精确停止，不影响座椅 approach。 */
   moveRevisions: number[];
   seat: boolean;
@@ -74,6 +78,7 @@ export function createDirectiveActivity(args: {
   intentId?: string;
   activityId?: string;
   channels: readonly PetDirectiveChannel[];
+  actionIntents?: PerformanceIntent[];
   generation: number;
   serial: number;
   controller?: object | null;
@@ -82,14 +87,15 @@ export function createDirectiveActivity(args: {
   return {
     requestId: args.requestId,
     wireRequestId: args.wireRequestId ?? args.requestId,
-    intentId: args.intentId ?? `pet-intent:${args.requestId}`,
-    activityId: args.activityId ?? `pet-activity:${args.requestId}`,
+    intentId: args.intentId ?? boundedDirectiveId('intent', args.requestId),
+    activityId: args.activityId ?? boundedDirectiveId('activity', args.requestId),
     owner: `pet-directive:${args.requestId}:${args.generation}:${args.serial}`,
     controller: args.controller ?? null,
     abortController: new AbortController(),
     generation: args.generation,
     serial: args.serial,
     channels: args.channels,
+    actionIntents: args.actionIntents ? [...args.actionIntents] : [],
     motionIds: new Set(),
     poseIds: new Set(),
     moves: 0,
@@ -125,6 +131,9 @@ export function activityIntents(activity: DirectiveActivity): SessionIntent[] {
         intentId: activity.intentId,
         activityId: activity.activityId,
         generation: activity.generation,
+        intentIds: activity.actionIntents
+          .filter((intent) => intent.channels.includes(channel))
+          .map((intent) => intent.intentId),
       },
     };
     if (sessionChannel === 'body') return { ...base, regions: ['upperBody'] };
@@ -237,6 +246,15 @@ function snapshotActivity(item: DirectiveActivity) {
     generation: item.generation,
     serial: item.serial,
     channels: [...item.channels],
+    intents: item.actionIntents.map((intent) => ({
+      intentId: intent.intentId,
+      activityId: intent.activityId,
+      kind: intent.kind,
+      channels: [...intent.channels],
+      priority: intent.priority,
+      interruptPolicy: intent.interruptPolicy,
+      generation: intent.generation,
+    })),
     startedAt: item.startedAt,
     cancelled: item.cancelled,
     cancelReason: item.cancelReason,
