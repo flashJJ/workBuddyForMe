@@ -7,7 +7,7 @@ import type { Live2dController } from '@/features/avatar';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useRaisedGesture } from './stage/use-pet-raised';
 import { usePetDragLifecycle } from './stage/interaction/use-pet-drag-lifecycle';
-import { BODY_HIT_STYLE, HEAD_HIT_STYLE } from './pet-hit-region-styles';
+import { BODY_HIT_STYLE, HEAD_HIT_STYLE } from './stage/interaction/pet-hit-region-styles';
 
 /**
  * 桌宠交互命中盒（由 PetStage 外迁）。
