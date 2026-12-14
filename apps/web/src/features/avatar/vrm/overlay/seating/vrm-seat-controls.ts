@@ -2,7 +2,8 @@ import type { VRM } from '@pixiv/three-vrm';
 import type { ChairSeatRig, SeatTarget } from '../../../animation/seating';
 import { validateSeatTarget } from '../../../animation/seating';
 import { debugSeatTarget, resolvePropSeatTarget, type ResolvedSeatDebug, type SeatPropLookup } from './vrm-seat-target';
-import { VrmSeatSequence, type SeatSequencePose } from './vrm-seat-sequence';
+import { VrmSeatSequence } from './vrm-seat-sequence';
+import type { SeatSequencePose } from './seat-types';
 
 export interface SitResult {
   ok: boolean;

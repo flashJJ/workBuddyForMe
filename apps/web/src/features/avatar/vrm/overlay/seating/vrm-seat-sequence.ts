@@ -7,16 +7,8 @@ import {
   type SeatSequenceObservation,
   type SeatSequencePhase,
 } from '../../../animation/seating';
-import type { VrmStageMove } from '../stage';
-import type { VrmSeatControls } from './vrm-seat-controls';
-
-/** 入座序列对姿态层的最小依赖（真实实现是 VrmPoseLayer）。 */
-export interface SeatSequencePose {
-  readonly stageMove: VrmStageMove;
-  setFacing(yaw: number): void;
-  readonly facingTarget: number;
-  readonly facingSettled: boolean;
-}
+import type { SeatSequenceHost, SeatSequencePose } from './seat-types';
+export type { SeatSequencePose } from './seat-types';
 
 export interface SeatSitResult {
   ok: boolean;
@@ -56,7 +48,7 @@ export class VrmSeatSequence {
 
   constructor(
     private readonly vrm: VRM,
-    private readonly seats: VrmSeatControls,
+    private readonly seats: SeatSequenceHost,
     private readonly pose: SeatSequencePose,
   ) {}
 

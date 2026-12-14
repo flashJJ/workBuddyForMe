@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { DEFAULT_VOICE_SETTINGS } from '@wbfm/shared/schemas';
 import { renderWithProviders } from '@/test/render';
-import { AvatarSection } from './avatar-section';
+import { AvatarSection } from '../avatar-section';
 
 const openChange = vi.fn(() => () => undefined);
 const petOpenState = { open: true };
