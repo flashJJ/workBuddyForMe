@@ -82,6 +82,7 @@ export default function PetPage() {
       modelId={modelId}
       expression={runtime.expression}
       voiceState={runtime.voiceState}
+      voiceResetRevision={runtime.voiceResetRevision}
       subtitle={runtime.subtitle}
       getLevel={runtime.getLevel}
       relationshipLevel={runtime.relationshipLevel}

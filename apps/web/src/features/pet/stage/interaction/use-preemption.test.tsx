@@ -38,6 +38,30 @@ describe('useInteractionPreemption', () => {
     expect(nextCancel).toHaveBeenCalledWith('sleep');
   });
 
+  it('conversation 复位静默同步 voice，不伪造 voice-end；之后新 IPC start 仍可进入', () => {
+    const cancel = vi.fn();
+    const voiceEdge = vi.fn();
+    const { rerender } = renderHook(
+      ({ state, revision }: { state: InteractionPreemptState; revision: number }) =>
+        useInteractionPreemption(state, cancel, voiceEdge, revision),
+      { initialProps: { state: idle, revision: 0 } },
+    );
+    const talking = { ...idle, voiceActive: true };
+    act(() => rerender({ state: talking, revision: 0 }));
+    expect(voiceEdge).toHaveBeenLastCalledWith(true);
+
+    // conversation 同时把 voiceState 置 idle 并递增 revision：不是正常说完。
+    act(() => rerender({ state: idle, revision: 1 }));
+    expect(voiceEdge).toHaveBeenCalledTimes(1);
+    expect(voiceEdge).not.toHaveBeenCalledWith(false);
+    expect(cancel).not.toHaveBeenCalled();
+
+    const nextTalking = { ...idle, voiceActive: true };
+    act(() => rerender({ state: nextTalking, revision: 1 }));
+    expect(voiceEdge).toHaveBeenCalledTimes(2);
+    expect(voiceEdge).toHaveBeenLastCalledWith(true);
+  });
+
   it('无其他渲染时也在跨整点后更新小时', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 14, 22, 59, 59, 900));

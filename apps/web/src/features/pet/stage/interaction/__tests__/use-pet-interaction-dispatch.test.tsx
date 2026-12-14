@@ -18,7 +18,7 @@ vi.mock('../../../pet-bridge', () => ({
 
 const tap: InteractionEvent = { kind: 'touch', region: 'head', gesture: 'tap' };
 
-function setup(playEvent = vi.fn(() => false)) {
+function setup(playEvent = vi.fn(() => false), onVoiceStart = vi.fn(), onDragBegin = vi.fn()) {
   const coordinator = new InteractionIntentCoordinator({ now: () => 1_000, createId: () => 'event-1' });
   const executor = { dispatchAction: vi.fn() };
   const markActivity = vi.fn();
@@ -39,11 +39,13 @@ function setup(playEvent = vi.fn(() => false)) {
     sleeping: false,
     faceAway: false,
     getHasTapClip: () => true,
+    onVoiceStart,
+    onDragBegin,
     markActivity,
     reportFirstTouch,
   };
   const hook = renderHook((value) => usePetInteractionDispatch(value), { initialProps: options });
-  return { ...hook, coordinator, executor, playEvent, markActivity, reportFirstTouch };
+  return { ...hook, coordinator, executor, playEvent, onVoiceStart, onDragBegin, markActivity, reportFirstTouch };
 }
 
 afterEach(() => {
@@ -76,6 +78,38 @@ describe('usePetInteractionDispatch', () => {
     expect(trace.actions[0]?.status).toBe('lifecycle');
     expect(trace.actions[2]?.intentId).toBe('event-1:action:2');
     expect(trace.activityId).toBe('event-1');
+  });
+
+  it('语音 start 同轮去重且不吞旧路由；end 后下一轮可再次接管', () => {
+    const { result, coordinator, onVoiceStart, playEvent } = setup();
+    const start: InteractionEvent = { kind: 'system', signal: 'voice-start' };
+    const end: InteractionEvent = { kind: 'system', signal: 'voice-end' };
+    act(() => result.current(start));
+    act(() => result.current(start));
+    expect(onVoiceStart).toHaveBeenCalledTimes(1);
+    expect(playEvent).toHaveBeenCalledTimes(1);
+    expect(coordinator.snapshot().recent).toHaveLength(1);
+    expect(coordinator.snapshot().recent[0]).toMatchObject({ event: 'system:voice-start', takeover: 'voice' });
+
+    act(() => result.current(end));
+    act(() => result.current(end));
+    expect(playEvent).toHaveBeenCalledTimes(2); // 重复 end 被抑制，首次仍走旧路由
+    expect(coordinator.snapshot().recent).toHaveLength(2);
+
+    act(() => result.current(start));
+    expect(onVoiceStart).toHaveBeenCalledTimes(2);
+    expect(coordinator.snapshot().recent).toHaveLength(3);
+  });
+
+  it('drag begin/end 是生命周期，不写触摸冷却、不执行 resolver 动作', () => {
+    const { result, coordinator, executor, onDragBegin } = setup();
+    act(() => result.current({ kind: 'drag', region: 'body', phase: 'begin' }));
+    act(() => result.current({ kind: 'drag', region: 'body', phase: 'end' }));
+    expect(executor.dispatchAction).not.toHaveBeenCalled();
+    expect(coordinator.snapshot().recent.map((item) => [item.event, item.route])).toEqual([
+      ['drag:body:begin', 'takeover'], ['drag:body:end', 'lifecycle'],
+    ]);
+    expect(onDragBegin).toHaveBeenCalledTimes(1);
   });
 
   it('主窗中继事件走同一入口，卸载时退订', () => {

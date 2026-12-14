@@ -12,6 +12,7 @@ export interface PetRuntime {
   /** 桌面桥是否可用（false 时页面会重定向，仅首帧可能为 false） */
   ready: boolean;
   voiceState: PetVoiceState;
+  voiceResetRevision: number;
   subtitle: string;
   expression: ExpressionTag;
   /**
@@ -36,6 +37,7 @@ export function usePetBridge(): PetRuntime {
   const bridge = React.useMemo(() => getPetBridge(), []);
 
   const [voiceState, setVoiceState] = React.useState<PetVoiceState>('idle');
+  const [voiceResetRevision, setVoiceResetRevision] = React.useState(0);
   const [subtitle, setSubtitle] = React.useState('');
   const [expression, setExpression] = React.useState<ExpressionTag>(DEFAULT_EXPRESSION);
   const [relationshipLevel, setRelationshipLevel] = React.useState(0);
@@ -95,6 +97,7 @@ export function usePetBridge(): PetRuntime {
           clearSubtitle();
           setExpression(DEFAULT_EXPRESSION);
           setVoiceState('idle');
+          setVoiceResetRevision((revision) => revision + 1);
           levelRef.current = 0;
           break;
       }
@@ -135,6 +138,7 @@ export function usePetBridge(): PetRuntime {
   return {
     ready: Boolean(bridge),
     voiceState,
+    voiceResetRevision,
     subtitle,
     expression,
     relationshipLevel,

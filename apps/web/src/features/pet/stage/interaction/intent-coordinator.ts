@@ -14,7 +14,7 @@ import {
   type PerformanceSource,
 } from '@wbfm/shared/schemas';
 
-export type InteractionRoute = 'director' | 'resolver';
+export type InteractionRoute = 'director' | 'resolver' | 'takeover' | 'lifecycle';
 export type InteractionActionStatus = 'completed' | 'rejected' | 'failed' | 'lifecycle';
 
 export interface InteractionActionTrace {
@@ -34,6 +34,8 @@ export interface InteractionEventTrace {
   source: PerformanceSource;
   event: string;
   route: InteractionRoute;
+  /** 进入旧路由前已执行的接管动作；不代表后续场景被替换。 */
+  takeover?: 'voice' | 'drag';
   generation: number;
   at: number;
   actions: InteractionActionTrace[];
@@ -70,6 +72,7 @@ export class InteractionIntentCoordinator {
   private generation = 0;
   private readonly current = new Map<string, CurrentRecord>();
   private readonly recent: InteractionEventTrace[] = [];
+  private voicePhase: 'idle' | 'active' | 'ended' = 'idle';
 
   constructor(private readonly options: {
     now?: () => number;
@@ -80,10 +83,44 @@ export class InteractionIntentCoordinator {
   reset(): void {
     this.generation += 1;
     this.current.clear();
+    this.voicePhase = 'idle';
   }
 
-  recordDirector(event: InteractionEvent): InteractionEventTrace {
-    const trace = this.begin(event, 'director');
+  /** 同一语音轮次的 IPC 中继与本地状态边沿只处理一次；voice-end 后允许下一轮。 */
+  resetVoice(): void {
+    // conversation 复位不能清掉已处理 end 的墓碑，否则同轮迟到 IPC end 会再走旧路由。
+    if (this.voicePhase === 'active') this.voicePhase = 'idle';
+  }
+
+  shouldProcess(event: InteractionEvent): boolean {
+    if (event.kind !== 'system') return true;
+    if (event.signal === 'voice-start') {
+      if (this.voicePhase === 'active') return false;
+      this.voicePhase = 'active';
+      return true;
+    }
+    if (event.signal === 'voice-end') {
+      // 首次孤立 end 仍交给旧 graph；同一轮重复 end 抑制，start 后恢复。
+      if (this.voicePhase === 'ended') return false;
+      this.voicePhase = 'ended';
+    }
+    return true;
+  }
+
+  recordDirector(event: InteractionEvent, takeover?: 'voice'): InteractionEventTrace {
+    return this.record(event, 'director', takeover);
+  }
+
+  recordTakeover(event: InteractionEvent, takeover: 'voice' | 'drag'): InteractionEventTrace {
+    return this.record(event, 'takeover', takeover);
+  }
+
+  recordLifecycle(event: InteractionEvent): InteractionEventTrace {
+    return this.record(event, 'lifecycle');
+  }
+
+  private record(event: InteractionEvent, route: InteractionRoute, takeover?: 'voice' | 'drag'): InteractionEventTrace {
+    const trace = this.begin(event, route, takeover);
     this.push(trace);
     return this.clone(trace);
   }
@@ -93,8 +130,9 @@ export class InteractionIntentCoordinator {
     actions: readonly InteractionAction[],
     execute: (action: InteractionAction) => void,
     chainPriority: ChainPriority = 'normal',
+    takeover?: 'voice',
   ): InteractionEventTrace {
-    const trace = this.begin(event, 'resolver');
+    const trace = this.begin(event, 'resolver', takeover);
     const priority = CHAIN_PRIORITY[chainPriority];
     const now = this.now();
     actions.forEach((action, index) => {
@@ -161,14 +199,15 @@ export class InteractionIntentCoordinator {
     };
   }
 
-  private begin(event: InteractionEvent, route: InteractionRoute): InteractionEventTrace {
+  private begin(event: InteractionEvent, route: InteractionRoute, takeover?: 'voice' | 'drag'): InteractionEventTrace {
     const intentId = this.id();
     return {
       intentId,
       activityId: intentId,
-      source: event.kind === 'touch' ? 'touch' : 'system',
+      source: event.kind === 'touch' || event.kind === 'drag' ? 'touch' : 'system',
       event: eventLabel(event),
       route,
+      ...(takeover ? { takeover } : {}),
       generation: this.generation,
       at: this.now(),
       actions: [],
@@ -224,6 +263,7 @@ function actionTtl(action: InteractionAction): number | undefined {
 
 function eventLabel(event: InteractionEvent): string {
   if (event.kind === 'touch') return `touch:${event.region}:${event.gesture}`;
+  if (event.kind === 'drag') return `drag:${event.region}:${event.phase}`;
   if (event.kind === 'context') return `context:${event.trigger}`;
   if (event.kind === 'system') return `system:${event.signal}`;
   if (event.kind === 'relationship') return `relationship:${event.delta > 0 ? 'up' : 'down'}`;

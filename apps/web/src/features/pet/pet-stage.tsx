@@ -66,6 +66,8 @@ interface Props {
   modelId: string;
   expression: import('@/features/avatar').ExpressionTag;
   voiceState: PetVoiceState;
+  /** conversation 强制清空不是正常语音结束；变化时静默同步，不发 voice-end。 */
+  voiceResetRevision?: number;
   subtitle: string;
   getLevel: () => number;
   /** v2.2：主窗经 IPC 中继的展示关系等级 0–3（交互门控真源） */
@@ -91,6 +93,7 @@ export function PetStage({
   modelId,
   expression,
   voiceState,
+  voiceResetRevision = 0,
   subtitle,
   getLevel,
   relationshipLevel,
@@ -269,13 +272,6 @@ export function PetStage({
     wake: faceAwayState.wake,
     translate: t,
   });
-  useInteractionPreemption(
-    { voiceActive: isVoiceActive(voiceState), sleeping, quiet, dnd: inDnd },
-    script.cancel,
-  );
-  const onDragBegin = React.useCallback(() => {
-    preemptPetDrag(script.cancel, cancelDirectives);
-  }, [script.cancel, cancelDirectives]);
   // M3 Utility：工作信号只压成 idle/busy/unknown 三态，驱动主动播放选场
   const decisionWork = workView.base === 'disconnected' ? 'unknown' : workView.base === 'idle' || workView.base === 'success' || workView.base === 'error' ? 'idle' : 'busy';
   const markActivity = usePetProactivePlayback({
@@ -300,6 +296,11 @@ export function PetStage({
   });
 
   const interactionCoordinator = useInteractionIntentCoordinator(modelId);
+  const lastVoiceResetRef = React.useRef(voiceResetRevision);
+  if (lastVoiceResetRef.current !== voiceResetRevision) {
+    lastVoiceResetRef.current = voiceResetRevision;
+    interactionCoordinator.resetVoice();
+  }
   const resolveAndDispatch = usePetInteractionDispatch({
     coordinator: interactionCoordinator,
     executorRef,
@@ -316,9 +317,33 @@ export function PetStage({
     sleeping,
     faceAway,
     getHasTapClip: () => Boolean((controllerRef.current as any)?.tapClip),
+    onVoiceStart: () => script.cancel('voice'),
+    onDragBegin: () => preemptPetDrag(script.cancel, cancelDirectives),
     markActivity,
     reportFirstTouch,
   });
+  const voiceActive = isVoiceActive(voiceState);
+  const onLocalVoiceEdge = React.useCallback((active: boolean) => {
+    resolveAndDispatch({ kind: 'system', signal: active ? 'voice-start' : 'voice-end' });
+  }, [resolveAndDispatch]);
+  useInteractionPreemption(
+    { voiceActive, sleeping, quiet, dnd: inDnd },
+    script.cancel,
+    onLocalVoiceEdge,
+    voiceResetRevision,
+  );
+  const onDragBegin = React.useCallback(() => {
+    resolveAndDispatch({ kind: 'drag', region: 'body', phase: 'begin' });
+  }, [resolveAndDispatch]);
+  const onBodyDragEnd = React.useCallback((phase: 'end' | 'cancel' = 'end') => {
+    resolveAndDispatch({ kind: 'drag', region: 'body', phase });
+  }, [resolveAndDispatch]);
+  const onHeadDragBegin = React.useCallback(() => {
+    resolveAndDispatch({ kind: 'drag', region: 'head', phase: 'begin' });
+  }, [resolveAndDispatch]);
+  const onHeadDragEnd = React.useCallback((phase: 'end' | 'cancel' = 'end') => {
+    resolveAndDispatch({ kind: 'drag', region: 'head', phase });
+  }, [resolveAndDispatch]);
 
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
   usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled });
@@ -355,13 +380,15 @@ export function PetStage({
         controllerRef={controllerRef}
         resolveAndDispatch={resolveAndDispatch}
         onDragBegin={onDragBegin}
+        onDragEnd={onBodyDragEnd}
       />
       {/* v6.4 M1：双击桌宠打开独立私聊窗；工作深链仍由工作气泡自己承接 */}
       <PetHitHead
         bridge={bridge}
         controllerRef={controllerRef}
         resolveAndDispatch={resolveAndDispatch}
-        onDragBegin={onDragBegin}
+        onDragBegin={onHeadDragBegin}
+        onDragEnd={onHeadDragEnd}
         onActivate={() => openPetChatWindow()}
       />
       {!quiet && (

@@ -36,6 +36,8 @@ export function eventTriggerKey(event: InteractionEvent): string | null {
   switch (event.kind) {
     case 'touch':
       return touchTriggerKey(event.region, event.gesture);
+    case 'drag':
+      return null;
     case 'context':
       return `context::${event.trigger}`;
     case 'system':

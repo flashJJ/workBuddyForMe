@@ -36,15 +36,29 @@ export function useCurrentHour(): number {
 export function useInteractionPreemption(
   state: InteractionPreemptState,
   cancelScript: (reason: CancelReason) => void,
+  onVoiceEdge?: (active: boolean) => void,
+  resetVoiceRevision = 0,
 ): void {
   const previous = React.useRef<InteractionPreemptState | null>(null);
+  const lastResetRevision = React.useRef(resetVoiceRevision);
+  if (lastResetRevision.current !== resetVoiceRevision) {
+    lastResetRevision.current = resetVoiceRevision;
+    // conversation 是新会话清空，不是真实说完：不得派发 voice-end 或触发结束场景。
+    previous.current = previous.current ? { ...previous.current, voiceActive: state.voiceActive } : state;
+  }
   React.useEffect(() => {
-    const reason = interactionPreemptReason(previous.current, state);
+    const previousState = previous.current;
+    const reason = interactionPreemptReason(previousState, state);
+    if (previousState && previousState.voiceActive !== state.voiceActive) {
+      onVoiceEdge?.(state.voiceActive);
+    }
     previous.current = state;
     if (reason === null) return;
-    // director 目前只识别 voice/sleep；quiet/dnd 复用同一环境级阈值。
-    cancelScript(reason === 'voice' ? 'voice' : 'sleep');
+    // 语音经统一 InteractionEvent 入口，与主窗 IPC start/end 去重；睡眠等仍走原取消投影。
+    if (reason === 'voice' && onVoiceEdge) return;
+    if (reason === 'voice') cancelScript('voice');
+    else cancelScript('sleep');
     // directive 的 quiet/sleeping/dnd 由 usePetDirective 门控处理；
     // voice 对外部活动的按通道/优先级抢占留待统一 Intent，不能在此全停明确任务。
-  }, [state.voiceActive, state.sleeping, state.quiet, state.dnd, cancelScript]);
+  }, [state.voiceActive, state.sleeping, state.quiet, state.dnd, cancelScript, onVoiceEdge, resetVoiceRevision]);
 }

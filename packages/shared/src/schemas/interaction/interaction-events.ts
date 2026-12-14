@@ -8,7 +8,7 @@
 import type { RelationshipLevel } from '../chat/relationship-level';
 
 /** 触发来源 */
-export type InteractionEvent = TouchEvent | ContextEvent | SystemEvent | RelationshipEvent | ChatEvent;
+export type InteractionEvent = TouchEvent | DragEvent | ContextEvent | SystemEvent | RelationshipEvent | ChatEvent;
 
 export interface TouchEventBase {
   kind: 'touch';
@@ -49,6 +49,18 @@ export const RELATIONSHIP_DIRECTIONS = ['up', 'down'] as const;
 export type RelationshipDirection = (typeof RELATIONSHIP_DIRECTIONS)[number];
 
 export type TouchEvent = TouchEventBase;
+
+/** 真正越过拖拽阈值后的窗口拖拽生命周期；不是触摸手势，不进入触摸冷却/动画图。 */
+export const DRAG_REGIONS = ['head', 'body'] as const;
+export type DragRegion = (typeof DRAG_REGIONS)[number];
+export const DRAG_PHASES = ['begin', 'end', 'cancel'] as const;
+export type DragPhase = (typeof DRAG_PHASES)[number];
+
+export interface DragEvent {
+  kind: 'drag';
+  region: DragRegion;
+  phase: DragPhase;
+}
 
 export interface ContextEvent {
   kind: 'context';
