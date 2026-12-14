@@ -27,7 +27,9 @@ export interface SessionSubmitResult extends SessionDecision {
 export const performanceSession = {
   begin(sceneId: string | null): void { runtime.begin(sceneId); },
   bind(writers: SessionWriters): () => void { return runtime.bind(writers); },
-  submit(intent: SessionIntent): SessionSubmitResult { return runtime.submit(intent); },
+  submit(intent: SessionIntent, options?: { runWriter?: boolean }): SessionSubmitResult {
+    return runtime.submit(intent, options);
+  },
   submitBehavior(owner: string, behaviorId: string): SessionSubmitResult {
     return this.submit({
       id: `${owner}:${behaviorId}:${Math.round(performance.now())}`,

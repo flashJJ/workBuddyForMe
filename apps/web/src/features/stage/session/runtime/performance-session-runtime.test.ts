@@ -191,6 +191,22 @@ describe('performance session runtime scopes', () => {
     });
   });
 
+  it('runWriter=false 只占 claim 不分发；releaseIntent 不删同 owner 的新意图', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet' });
+    const writer = vi.fn();
+    runtime.bind({ prop: writer });
+    const old = { ...propIntent('old'), key: 'prop:shared' };
+    const current = { ...propIntent('new'), key: 'prop:shared' };
+    runtime.submit(old, { runWriter: false });
+    expect(writer).not.toHaveBeenCalled();
+    runtime.submit(current);
+    expect(writer).toHaveBeenCalledTimes(1);
+    expect(runtime.releaseIntent('old')).toBe(false);
+    expect(runtime.getSnapshot().claims).toHaveLength(1);
+    expect(runtime.releaseIntent('new')).toBe(true);
+    expect(runtime.getSnapshot().claims).toHaveLength(0);
+  });
+
   it('重复 missing-key/missing-regions 系统降级也回传稳定原因', () => {
     const runtime = createPerformanceSessionRuntime({ scope: 'stage' });
     for (const id of ['scene-1', 'scene-2']) {

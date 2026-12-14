@@ -33,6 +33,8 @@ export interface PetDirectiveOptions extends DirectiveRunOptions {
   translate?: DirectiveRunOptions['translate'];
   /** 只清表演字幕桶；缺省时无法主动隐藏已有气泡。 */
   clearLine?: () => void;
+  /** PetStage 共享 session；缺省自建 pet-directive runtime 供独立调用/测试。 */
+  session?: ReturnType<typeof createPerformanceSessionRuntime>;
 }
 
 function readRequestId(raw: unknown): string {
@@ -61,11 +63,12 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
   latest.current = options;
   const generation = React.useRef(0);
   const activitySerial = React.useRef(0);
-  const sessionRef = React.useRef<ReturnType<typeof createPerformanceSessionRuntime> | null>(null);
-  if (!sessionRef.current) sessionRef.current = createPerformanceSessionRuntime({ scope: 'pet-directive' });
-  const registryRef = React.useRef<DirectiveActivityRegistry | null>(null);
-  if (!registryRef.current) registryRef.current = new DirectiveActivityRegistry(sessionRef.current);
-  const registry = registryRef.current;
+  const ownSessionRef = React.useRef<ReturnType<typeof createPerformanceSessionRuntime> | null>(null);
+  if (!ownSessionRef.current && !options.session) {
+    ownSessionRef.current = createPerformanceSessionRuntime({ scope: 'pet-directive' });
+  }
+  const session = options.session ?? ownSessionRef.current!;
+  const registry = React.useMemo(() => new DirectiveActivityRegistry(session), [session]);
   const planRef = React.useRef<readonly PetStagePropPlacement[]>([]);
   const propPlan = React.useMemo<PetPropPlanBridge>(() => ({
     get: () => planRef.current,
@@ -95,10 +98,10 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
     for (const activity of registry.values()) cancel(activity);
   }, [cancel, registry]);
 
-  React.useEffect(() => {
-    if (!sessionRef.current) return;
-    return installPetDirectiveDebug(registry, sessionRef.current);
-  }, [registry]);
+  React.useEffect(
+    () => installPetDirectiveDebug(registry, session),
+    [registry, session],
+  );
 
   React.useEffect(() => {
     if (!bridge || typeof bridge.onDirective !== 'function') return;
@@ -149,7 +152,19 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
         }, startedAt);
         return;
       }
-      registry.register(activity);
+      const decisions = registry.register(activity);
+      const blocked = decisions.find((decision) => !decision.accepted);
+      if (blocked) {
+        const owner = blocked.entry?.other;
+        // 尚未启动 runner；settle 释放本 owner 已受理的其他通道，且不写 recent。
+        registry.settle(activity);
+        report(bridge, requestId, request, {
+          ok: false,
+          reason: 'busy',
+          detail: owner ? `通道被 ${owner} 占用` : '表现通道当前不可用',
+        }, startedAt);
+        return;
+      }
       void (async () => {
         let outcome: PetDirectiveOutcome;
         try {
@@ -206,8 +221,9 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
       cancel(activity);
       registry.settle(activity);
     }
-    sessionRef.current?.reset();
-  }, [cancel, registry]);
+    // 外部共享 session 还包含 script/presence，不能由 directive 卸载整体 reset。
+    if (!options.session) session.reset();
+  }, [cancel, registry, session, options.session]);
 
   return cancelAll;
 }

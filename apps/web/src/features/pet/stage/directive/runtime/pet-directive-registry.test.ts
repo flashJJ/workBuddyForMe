@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PetDirectiveChannel } from '@wbfm/shared/schemas';
 import { createPerformanceSessionRuntime } from '@/features/stage/session';
 import {
   createDirectiveActivity,
@@ -6,7 +7,7 @@ import {
 } from './pet-directive-registry';
 import { directiveActionIntentContext, intentsForDirectiveCommand } from './action-intents';
 
-function activity(requestId: string, serial: number, channels: Array<'body' | 'camera' | 'subtitle'> = ['body']) {
+function activity(requestId: string, serial: number, channels: readonly PetDirectiveChannel[] = ['body']) {
   return createDirectiveActivity({
     requestId,
     channels,
@@ -22,7 +23,7 @@ describe('pet directive activity registry', () => {
     const registry = new DirectiveActivityRegistry(runtime);
     const body = activity('body-1', 1);
     const camera = activity('cam-1', 2, ['camera']);
-    registry.register(body);
+    expect(registry.register(body)[0]?.accepted).toBe(true);
     expect(registry.conflict(activity('body-2', 3))?.requestId).toBe('body-1');
     expect(registry.conflict(camera)).toBeNull();
     registry.register(camera);
@@ -34,6 +35,16 @@ describe('pet directive activity registry', () => {
     expect(runtime.getSnapshot().claims).toHaveLength(1);
     registry.settle(camera);
     expect(runtime.getSnapshot().claims).toHaveLength(0);
+  });
+
+  it('prop/root-local 与 script 使用同一 pet 全局资源键', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet' });
+    const registry = new DirectiveActivityRegistry(runtime);
+    const item = activity('move-1', 1, ['prop', 'root-local']);
+    registry.register(item);
+    expect(runtime.getSnapshot().claims.map((claim) => claim.key)).toEqual([
+      'prop', 'root-local',
+    ]);
   });
 
   it('root claims 保留原数量并关联子 Intent，快照不暴露 payload', () => {

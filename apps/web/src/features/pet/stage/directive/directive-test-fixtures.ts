@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { WbfmPetBridge } from '@wbfm/shared/pet';
 import { usePetDirective } from './hook/use-pet-directive';
+import type { PerformanceSessionRuntime } from '@/features/stage/session';
 
 type Handler = (request: unknown) => void;
 
@@ -38,6 +39,7 @@ export async function flush(): Promise<void> {
 export function setup(
   bridge: WbfmPetBridge,
   initial: { quiet?: boolean; sleeping?: boolean; dnd?: boolean } = {},
+  session?: PerformanceSessionRuntime,
 ) {
   const showLine = vi.fn();
   const setCameraPreset = vi.fn();
@@ -83,6 +85,7 @@ export function setup(
     wake,
     bridge,
     translate: (key: string) => key,
+    ...(session ? { session } : {}),
   };
   const hook = renderHook(() => usePetDirective(options));
   return {

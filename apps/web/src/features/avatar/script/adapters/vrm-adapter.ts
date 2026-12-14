@@ -28,6 +28,10 @@ import { PropCueDriver } from './prop-cues';
 import { SceneCueDriver } from './scene-cues';
 import { StageCueDriver } from './stage-cues';
 import { CueDeliveryLog } from '../intent/cue-delivery';
+import type { ScriptCueSession } from '../intent/cue-session';
+import { errorName, recordCueDelivery } from './runtime/cue-execution';
+import { ClaimLeaseTimers } from './runtime/claim-leases';
+import { ScaleCueDriver } from './runtime/scale-cues';
 
 export { BUILTIN_POSE_PRESETS };
 export type { PosePresetActions, VrmCueTarget };
@@ -49,6 +53,8 @@ export interface VrmCueAdapterOptions {
   presets?: Readonly<Record<string, PosePresetActions>>;
   /** v4.3 M3：内置 + 包内道具注册表；缺省使用内置道具 */
   getProps?: () => PropRegistry | undefined;
+  /** U2-1：仅 PetStage 注入；独立预览/测试不做 claim 仲裁。 */
+  cueSession?: ScriptCueSession;
 }
 
 export class VrmCueAdapter implements CueSink {
@@ -62,17 +68,19 @@ export class VrmCueAdapter implements CueSink {
   private readonly sceneCues: SceneCueDriver;
   /** P8：场景 → 最近一次剧本动作；场景结束/被打断时停循环动作 */
   private readonly motionByScene = new Map<string, string>();
-  /** v6.11：场景 → 最近一次缩放（场景结束按 returnOnEnd 回落） */
-  private readonly scaleByScene = new Map<string, { returnOnEnd: boolean }>();
+  private readonly scaleCues: ScaleCueDriver;
   /** v6.0 M2：走位/镜头执行器（按场景回收） */
   private readonly stageCues: StageCueDriver;
   private readonly deliveries = new CueDeliveryLog();
+  private readonly claimLeases: ClaimLeaseTimers;
 
   getDeliveries() {
     return this.deliveries.snapshot();
   }
 
   constructor(private readonly options: VrmCueAdapterOptions) {
+    this.claimLeases = new ClaimLeaseTimers(options.cueSession);
+    this.scaleCues = new ScaleCueDriver(options.controller);
     this.stageCues = new StageCueDriver({
       controller: options.controller,
       getPointer: options.getPointer,
@@ -90,7 +98,9 @@ export class VrmCueAdapter implements CueSink {
   }
 
   /** 场景结束（complete/preempt/cancel）：停掉本场景启动的行为与道具 */
-  end(sceneId: string, _reason: SceneEndReason): void {
+  end(sceneId: string, _reason: SceneEndReason, activityId?: string): void {
+    if (activityId) this.options.cueSession?.release(activityId);
+    this.claimLeases.clearActivity(activityId);
     if (this.seatScenes.delete(sceneId)) this.options.controller.setSeat?.(null);
     this.propCues.end(sceneId);
     this.sceneCues.end(sceneId);
@@ -103,7 +113,7 @@ export class VrmCueAdapter implements CueSink {
       }
     }
     this.stageCues.end(sceneId);
-    this.endScale(sceneId);
+    this.scaleCues.end(sceneId);
     const behavior = this.behaviorByScene.get(sceneId);
     if (!behavior) return;
     this.behaviorByScene.delete(sceneId);
@@ -113,19 +123,24 @@ export class VrmCueAdapter implements CueSink {
   }
 
   execute(entry: CueLogEntry, random: () => number, envelope?: IntentEnvelope): void {
-    const { cue } = entry;
+    const decision = envelope && this.options.cueSession
+      ? this.options.cueSession.submit(envelope)
+      : { accepted: true as const };
+    if (!decision.accepted) {
+      recordCueDelivery({
+        log: this.deliveries, entry, envelope,
+        status: decision.kind === 'degraded' ? 'degraded' : 'conflict',
+        reason: decision.reason,
+      });
+      return;
+    }
     try {
       this.executeCue(entry, random);
-      if (envelope) this.deliveries.push({
-        intentId: envelope.intent.intentId, activityId: envelope.intent.activityId,
-        sceneId: entry.sceneId, kind: cue.kind, channels: [...envelope.intent.channels],
-        status: 'dispatched', at: Date.now(),
-      });
+      this.claimLeases.schedule(envelope);
+      recordCueDelivery({ log: this.deliveries, entry, envelope, status: 'dispatched' });
     } catch (error) {
-      if (envelope) this.deliveries.push({
-        intentId: envelope.intent.intentId, activityId: envelope.intent.activityId,
-        sceneId: entry.sceneId, kind: cue.kind, channels: [...envelope.intent.channels],
-        status: 'failed', reason: error instanceof Error ? error.name : 'writer-error', at: Date.now(),
+      recordCueDelivery({
+        log: this.deliveries, entry, envelope, status: 'failed', reason: errorName(error),
       });
       throw error;
     }
@@ -153,7 +168,7 @@ export class VrmCueAdapter implements CueSink {
         this.sceneCues.apply(cue.scene, cue.action, entry.sceneId);
         break;
       case 'scale':
-        this.scale(cue.to, cue.durationMs, cue.returnOnEnd, entry.sceneId);
+        this.scaleCues.apply(cue.to, cue.durationMs, cue.returnOnEnd, entry.sceneId);
         break;
       case 'expression':
         this.expression(cue.tag, cue.holdMs);
@@ -232,26 +247,6 @@ export class VrmCueAdapter implements CueSink {
       return;
     }
     this.behaviorByScene.set(sceneId, behavior);
-  }
-
-  /** v6.11：桌宠模型缩放（舞台走布局缩放，不经过这里） */
-  private scale(to: number, durationMs: number | undefined, returnOnEnd: boolean | undefined, sceneId: string): void {
-    const controller = this.options.controller;
-    if (!controller.setScale) {
-      console.warn('[VrmCueAdapter] 控制器无表演缩放能力，跳过:', to);
-      return;
-    }
-    controller.setScale(to, { durationMs: durationMs ?? 800 });
-    this.scaleByScene.set(sceneId, { returnOnEnd: returnOnEnd ?? true });
-  }
-
-  /** 场景结束：没有其他场景占用缩放时，按 returnOnEnd 回落到 1 */
-  private endScale(sceneId: string): void {
-    const state = this.scaleByScene.get(sceneId);
-    if (!state) return;
-    this.scaleByScene.delete(sceneId);
-    if (!state.returnOnEnd || this.scaleByScene.size > 0) return;
-    this.options.controller.setScale?.(1, { durationMs: 600 });
   }
 
   private look(target: ScriptLookTarget, weight = 1): void {
