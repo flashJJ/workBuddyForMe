@@ -5,7 +5,7 @@ import { fakeBridge, flush, setup } from '../directive-test-fixtures';
 import type { PetDirectiveDebugApi } from '../runtime/debug';
 
 describe('U2-2 directive trace lifecycle', () => {
-  it('父失败先回执时，recent 等并发在途步骤退出后只关闭一次', async () => {
+  it('父失败先回执并取消在途兄弟，recent 等其退出后只关闭一次', async () => {
     const { bridge, report, emit } = fakeBridge();
     const { controllerRef, setLightingPreset } = setup(bridge);
     let releaseAttach!: (attached: boolean) => void;
@@ -49,7 +49,7 @@ describe('U2-2 directive trace lifecycle', () => {
       result: { status: 'rejected', reason: 'unsupported_avatar' },
     });
     expect(recent?.steps.map((step) => `${step.index}:${step.status}`)).toEqual([
-      '0:started', '1:started', '1:failed', '0:completed',
+      '0:started', '1:started', '1:failed', '0:aborted',
     ]);
     expect(recent?.steps.map((step) => [step.index, step.intent])).toEqual(expect.arrayContaining([
       [0, { intentId: 'pet-intent:trace-parallel:step:0', channels: ['prop'] }],
