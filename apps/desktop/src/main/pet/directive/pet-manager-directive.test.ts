@@ -6,8 +6,8 @@ import { PET_DIRECTIVE_CANCEL_CHANNEL } from '@wbfm/shared/pet';
 
 vi.mock('electron', () => ({ Menu: { buildFromTemplate: vi.fn(), popup: vi.fn() } }));
 
-import { PetManager } from './pet-manager';
-import { createFakeIpc, createFakeMain, createFakePetWindow } from './pet-test-fixtures';
+import { PetManager } from '../pet-manager';
+import { createFakeIpc, createFakeMain, createFakePetWindow } from '../pet-test-fixtures';
 
 describe('PetManager directive IPC wiring', () => {
   let dir: string;

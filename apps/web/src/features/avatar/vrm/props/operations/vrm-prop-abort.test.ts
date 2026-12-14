@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
-import { VrmPropLayer } from './vrm-prop-layer';
+import { VrmPropLayer } from '../vrm-prop-layer';
 
 function setup() {
   const scene = new THREE.Object3D();

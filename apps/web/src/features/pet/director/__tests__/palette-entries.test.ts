@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPetCapabilityManifest } from '@wbfm/shared/schemas';
-import { buildPaletteEntries, filterPaletteEntries } from './palette-entries';
+import { buildPaletteEntries, filterPaletteEntries } from '../palette-entries';
 
 const MANIFEST = buildPetCapabilityManifest({
   motions: [

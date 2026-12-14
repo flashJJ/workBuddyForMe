@@ -16,8 +16,8 @@ import {
 } from './prop-asset';
 import { mountHandProp } from './vrm-prop-mount';
 import { StageSceneSlots } from './scene/stage-scenes';
-import { PropSeatAnchor, type AttachedProp } from './prop-seat-anchor';
-import { PropLoadOperations } from './prop-load-operation';
+import { PropSeatAnchor, type AttachedProp } from './scene/prop-seat-anchor';
+import { PropLoadOperations } from './operations/prop-load-operation';
 
 export type { PropAssetLoader, PropHold, StagePropPlacement } from './prop-asset';
 
