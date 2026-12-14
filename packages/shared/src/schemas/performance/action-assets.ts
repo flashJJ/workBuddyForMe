@@ -70,11 +70,19 @@ export interface ActionAssetUseContext {
   access: (typeof ACTION_ACCESS)[number];
 }
 
-/** 使用门槛：拒绝/明确不兼容/用途或访问位不符均不可用；unknown 不猜测可播放。 */
+export type ActionAssetUseFailure =
+  | 'rejected' | 'review-incomplete' | 'review-required' | 'loop-quality'
+  | 'rig-incompatible' | 'rig-unknown' | 'usage' | 'access';
+
+/**
+ * 用途分级门：preview 可 load-passed；story 需 dynamic-passed；
+ * idlePool 需 approved 且循环已评审（seamless/needs-transition）。
+ * unknown rig 不猜测可播放；access 位与 usage 始终单独检查。
+ */
 export function canUseActionAsset(
   asset: ActionAssetDescriptor,
   context: ActionAssetUseContext,
-): { ok: boolean; reason?: 'rejected' | 'review-incomplete' | 'rig-incompatible' | 'rig-unknown' | 'usage' | 'access' } {
+): { ok: boolean; reason?: ActionAssetUseFailure } {
   if (asset.reviewStatus === 'rejected') return { ok: false, reason: 'rejected' };
   if (['candidate', 'acquired', 'converted'].includes(asset.reviewStatus)) {
     return { ok: false, reason: 'review-incomplete' };
@@ -84,12 +92,22 @@ export function canUseActionAsset(
   if (rig === 'unknown') return { ok: false, reason: 'rig-unknown' };
   if (asset.usage !== context.usage) return { ok: false, reason: 'usage' };
   if (!asset.access.includes(context.access)) return { ok: false, reason: 'access' };
+  if ((context.access === 'story' || context.access === 'idlePool') && rig !== 'dynamic-passed') {
+    return { ok: false, reason: 'review-required' };
+  }
+  if (context.access === 'idlePool') {
+    if (asset.reviewStatus !== 'approved') return { ok: false, reason: 'review-required' };
+    if (!['seamless', 'needs-transition'].includes(asset.loopQuality)) {
+      return { ok: false, reason: 'loop-quality' };
+    }
+  }
   return { ok: true };
 }
 
-/** 内置/内容包分发的最小证据门；不表示法务已批准所有使用场景。 */
+/** 仅内置/内容包可打包；用户导入与本地试播不能借同一函数进入安装包。 */
 export function canBundleActionAsset(asset: ActionAssetDescriptor): boolean {
-  return asset.license.redistribution === 'yes' &&
+  return ['builtin', 'capability-pack'].includes(asset.distribution) &&
+    asset.license.redistribution === 'yes' &&
     asset.reviewStatus === 'approved' &&
     Boolean(asset.checksum && asset.checksum.trim()) &&
     Boolean(asset.sourceUrl || asset.license.evidenceRef);

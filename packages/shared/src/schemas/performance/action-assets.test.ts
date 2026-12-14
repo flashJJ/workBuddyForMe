@@ -61,11 +61,48 @@ describe('canUseActionAsset / canBundleActionAsset', () => {
     expect(canUseActionAsset(asset(), context)).toEqual({ ok: true });
   });
 
-  it('打包需要 approved + 再分发 + 指纹 + 来源证据；动态通过不等于 approved', () => {
+  it('preview/story/idlePool 分级：load-passed 不能进 story，循环未知不能进 idlePool', () => {
+    const loaded = asset({
+      reviewStatus: 'load-passed', access: ['preview', 'story', 'idlePool'],
+      rigCompatibility: { vrm0: 'unknown', vrm1: 'load-passed', live2d: 'unknown' },
+    });
+    expect(canUseActionAsset(loaded, { rig: 'vrm1', usage: 'gesture', access: 'preview' }).ok).toBe(true);
+    expect(canUseActionAsset(loaded, { rig: 'vrm1', usage: 'gesture', access: 'story' }))
+      .toMatchObject({ ok: false, reason: 'review-required' });
+    expect(canUseActionAsset(loaded, { rig: 'vrm1', usage: 'gesture', access: 'idlePool' }))
+      .toMatchObject({ ok: false, reason: 'review-required' });
+
+    const dynamic = asset({
+      reviewStatus: 'dynamic-passed', loopQuality: 'unknown', access: ['idlePool'],
+    });
+    expect(canUseActionAsset(dynamic, { rig: 'vrm1', usage: 'gesture', access: 'idlePool' }))
+      .toMatchObject({ reason: 'review-required' });
+    const approvedLoadedRig = asset({
+      reviewStatus: 'approved', loopQuality: 'seamless', access: ['story', 'idlePool'],
+      rigCompatibility: { vrm0: 'unknown', vrm1: 'load-passed', live2d: 'unknown' },
+    });
+    expect(canUseActionAsset(approvedLoadedRig, { rig: 'vrm1', usage: 'gesture', access: 'story' }))
+      .toMatchObject({ reason: 'review-required' });
+    expect(canUseActionAsset(approvedLoadedRig, { rig: 'vrm1', usage: 'gesture', access: 'idlePool' }))
+      .toMatchObject({ reason: 'review-required' });
+    const approvedUnknownLoop = asset({
+      reviewStatus: 'approved', loopQuality: 'unknown', access: ['idlePool'],
+    });
+    expect(canUseActionAsset(approvedUnknownLoop, { rig: 'vrm1', usage: 'gesture', access: 'idlePool' }))
+      .toMatchObject({ reason: 'loop-quality' });
+    const approvedLoop = asset({
+      reviewStatus: 'approved', loopQuality: 'seamless', access: ['idlePool'],
+    });
+    expect(canUseActionAsset(approvedLoop, { rig: 'vrm1', usage: 'gesture', access: 'idlePool' }))
+      .toEqual({ ok: true });
+  });
+
+  it('打包需要 builtin/pack + approved + 再分发 + 指纹 + 来源证据', () => {
     expect(canBundleActionAsset(asset())).toBe(false);
     const approved = asset({ reviewStatus: 'approved', distribution: 'builtin' });
     expect(canBundleActionAsset(approved)).toBe(true);
-    expect(canBundleActionAsset(approved)).not.toBe('法务批准');
+    expect(canBundleActionAsset(asset({ reviewStatus: 'approved', distribution: 'user-import' }))).toBe(false);
+    expect(canBundleActionAsset(asset({ reviewStatus: 'approved', distribution: 'local-trial' }))).toBe(false);
     expect(canBundleActionAsset(asset({
       reviewStatus: 'approved', checksum: undefined,
     }))).toBe(false);
