@@ -12,7 +12,6 @@ import {
   isDoNotDisturbHour,
   isM0IgnoredCue,
   type Scene,
-  type SceneAct,
 } from '@wbfm/shared/schemas';
 import { sceneRandom } from './random';
 import {
@@ -31,6 +30,14 @@ import type {
   SceneEndReason,
 } from './sink/contracts';
 import { cancelThreshold } from './sink/contracts';
+import {
+  createScenePlayIntentScope,
+  CueIntentTraceLog,
+  intentForCue,
+  traceCueIntent,
+  type CueIntentTrace,
+} from './intent/cue-intents';
+import type { ActivePlay, ScriptDirectorOptions } from './runtime/play-state';
 
 export type { ScriptContext } from './timeline';
 export type {
@@ -41,28 +48,7 @@ export type {
   SceneEndReason,
 } from './sink/contracts';
 
-export interface ScriptDirectorOptions {
-  scenes: readonly Scene[];
-  sink: CueSink;
-  /** 会话级 seed；同 seed + sceneId + playIndex 可重放 */
-  seed?: number;
-  /** 日志保留条数（默认 256，防长稳内存漂移） */
-  logLimit?: number;
-  /** v6.1：放行 sound cue（剧场 BGM）；默认仍按 M0 忽略并 warn */
-  allowSound?: boolean;
-}
-
-interface ActivePlay {
-  scene: Scene;
-  ctx: ScriptContext;
-  startedAt: number;
-  timeline: readonly ResolvedCue[];
-  cursor: number;
-  random: () => number;
-  /** v6.16 M1：幕次（相对场景时间轴的换景点） */
-  acts: readonly SceneAct[];
-  nextAct: number;
-}
+export type { ScriptDirectorOptions } from './runtime/play-state';
 
 export class ScriptDirector {
   private readonly scenes: Map<string, Scene>;
@@ -75,6 +61,8 @@ export class ScriptDirector {
   private readonly pending: Array<{ sceneId: string; ctx: ScriptContext }> = [];
   private readonly lastPlayedAt = new Map<string, number>();
   private readonly playCounts = new Map<string, number>();
+  private playSerial = 0;
+  private readonly cueIntents = new CueIntentTraceLog();
   private lastSceneId: string | null = null;
   private consecutive = 0;
   private time = 0;
@@ -157,7 +145,15 @@ export class ScriptDirector {
       priority: play.scene.priority,
       cursor: play.cursor,
       total: play.timeline.length,
+      scenePlayId: play.intentScope.scenePlayId,
+      intentId: play.intentScope.intentId,
+      activityId: play.intentScope.activityId,
     }));
+  }
+
+  /** 已进入 sink 的 cue Intent；有界、不含 cue payload/台词。 */
+  getIntentTrace(): readonly CueIntentTrace[] {
+    return this.cueIntents.snapshot();
   }
 
   getSeed(): number {
@@ -169,6 +165,7 @@ export class ScriptDirector {
     this.cancel('dispose');
     this.disposed = true;
     this.entries.length = 0;
+    this.cueIntents.clear();
   }
 
   private start(scene: Scene, timeline: readonly ResolvedCue[], ctx: ScriptContext): void {
@@ -189,6 +186,7 @@ export class ScriptDirector {
       timeline,
       cursor: 0,
       random: sceneRandom(this.seed, scene.id, playIndex),
+      intentScope: createScenePlayIntentScope(scene.id, ++this.playSerial),
       acts: scene.acts ?? [],
       nextAct: 0,
     };
@@ -240,11 +238,14 @@ export class ScriptDirector {
       track,
       cue,
     };
+    const envelope = intentForCue(entry, play.cursor - 1, play.intentScope, Date.now());
+    const trace = traceCueIntent(entry, play.intentScope, envelope);
+    if (trace) this.cueIntents.push(trace);
     this.entries.push(entry);
     if (this.entries.length > this.logLimit) {
       this.entries.splice(0, this.entries.length - this.logLimit);
     }
-    this.sink.execute(entry, play.random);
+    this.sink.execute(entry, play.random, envelope ?? undefined);
   }
 
   private finish(play: ActivePlay, reason: SceneEndReason): void {

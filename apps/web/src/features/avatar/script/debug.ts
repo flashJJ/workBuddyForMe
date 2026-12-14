@@ -7,6 +7,7 @@
 
 import type { SessionSnapshot } from '@wbfm/shared/schemas';
 import type { ActiveSceneSnapshot, CueLogEntry } from './director';
+import type { CueIntentTrace } from './intent/cue-intents';
 import { getBehaviorDebug, type BehaviorDebugSnapshot } from '../animation';
 
 /**
@@ -23,6 +24,8 @@ export interface PetScriptDebugApi {
   readonly scenes: readonly string[];
   readonly active: readonly ActiveSceneSnapshot[];
   readonly log: readonly CueLogEntry[];
+  /** U2-1：实际进入 sink 的 cue Intent 关联，不含 payload。 */
+  readonly intentTrace: readonly CueIntentTrace[];
   readonly seed: number;
   /** M0c：当前行为 id/阶段/轨道权重与最近 10 条过渡 */
   readonly behaviors: BehaviorDebugSnapshot | null;
@@ -41,6 +44,7 @@ export interface PetScriptDebugApi {
 export interface PetScriptDebugSource {
   getActive(): readonly ActiveSceneSnapshot[];
   getLog(): readonly CueLogEntry[];
+  getIntentTrace?(): readonly CueIntentTrace[];
   getSeed(): number;
 }
 
@@ -66,6 +70,9 @@ export function installPetScriptDebug(
     },
     get log() {
       return director.getLog();
+    },
+    get intentTrace() {
+      return director.getIntentTrace?.() ?? [];
     },
     get seed() {
       return director.getSeed();

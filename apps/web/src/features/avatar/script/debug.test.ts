@@ -18,6 +18,10 @@ describe('installPetScriptDebug（T0.8 dev 观测）', () => {
     const source: PetScriptDebugSource = {
       getActive: () => active,
       getLog: () => [],
+      getIntentTrace: () => [{
+        sceneId: 'touch.head-tap', scenePlayId: 'play-1', intentId: 'intent-1',
+        activityId: 'activity-1', beatAt: 0, kind: 'gesture', channels: ['body'],
+      }],
       getSeed: () => 7,
     };
 
@@ -26,6 +30,9 @@ describe('installPetScriptDebug（T0.8 dev 观测）', () => {
     expect(win.__petDebug?.scenes).toEqual(['touch.head-tap', 'ambient.whisper']);
     expect(win.__petDebug?.seed).toBe(7);
     expect(win.__petDebug?.log).toEqual([]);
+    expect(win.__petDebug?.intentTrace[0]).toMatchObject({
+      intentId: 'intent-1', channels: ['body'],
+    });
     expect(win.__petDebug?.active[0]?.sceneId).toBe('touch.head-tap');
 
     active = [];
