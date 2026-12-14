@@ -8,8 +8,10 @@ import type { StoryReview } from '@wbfm/shared/types';
 import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
 import { StoryReviewSection } from './story-review-section';
+import { currentWeekKey } from './use-story-reviews';
 
 const at = '2026-12-09T12:00:00.000Z';
+const defaultWeekKey = currentWeekKey();
 const draft: StoryReview = {
   id: 'r1', assistantId: 'a', weekKey: '2026-12-07', weekStart: 's', weekEnd: 'e',
   status: 'draft', title: '一周', content: '草案正文', version: 1, generation: {},
@@ -187,11 +189,11 @@ describe('StoryReviewSection', () => {
       await userEvent.selectOptions(screen.getByLabelText('助手'), 'a');
     } else {
       await userEvent.clear(screen.getByLabelText('周起始日（周一）'));
-      await userEvent.type(screen.getByLabelText('周起始日（周一）'), '2026-12-07');
+      await userEvent.type(screen.getByLabelText('周起始日（周一）'), defaultWeekKey);
     }
     const article = await screen.findByTestId('story-review');
     await waitFor(() => expect(state.getUrls.filter((url) =>
-      url.includes('assistantId=a') && url.includes('weekKey=2026-12-07')).length).toBeGreaterThanOrEqual(2));
+      url.includes('assistantId=a') && url.includes(`weekKey=${defaultWeekKey}`)).length).toBeGreaterThanOrEqual(2));
     expect(state.getUrls.filter((url) => kind === 'assistant'
       ? url.includes('assistantId=b') : url.includes('weekKey=2026-11-30')).length).toBe(newKeyGetsBefore);
     await within(article).findByText('source-access-revoked');
@@ -261,7 +263,7 @@ describe('StoryReviewSection', () => {
     expect(within(article).queryByRole('button', { name: '编辑' })).toBeNull();
     expect(within(article).queryByRole('button', { name: '确认回顾' })).toBeNull();
     const queryState = queryClient.getQueryState([
-      'story-line', 'reviews', 'a', '2026-12-07',
+      'story-line', 'reviews', 'a', defaultWeekKey,
     ]);
     expect(queryState?.error).toBeNull();
     expect(queryState?.fetchFailureReason).not.toBeNull();
