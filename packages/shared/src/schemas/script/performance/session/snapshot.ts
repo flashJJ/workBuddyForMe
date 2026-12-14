@@ -24,6 +24,11 @@ const CHANNELS: readonly SessionChannel[] = [
   'camera',
   'audio',
   'cast',
+  'face',
+  'subtitle',
+  'gaze',
+  'lighting',
+  'root-local',
 ];
 const ENTRY_KINDS: readonly SessionEntryKind[] = ['conflict', 'degraded'];
 

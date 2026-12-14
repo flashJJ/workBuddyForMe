@@ -14,6 +14,11 @@ import { PET_PERFORMANCE_REJECTIONS, PET_PERFORMANCE_STATUSES } from './constant
 export const petPerformanceRequestSchema = z
   .object({
     requestId: z.string().trim().min(1).max(64),
+    /** v7.71：主进程重试时的原始 requestId；仅 IPC 投递使用，回执不回传。 */
+    rootRequestId: z.string().trim().min(1).max(64).optional(),
+    /** v7.71：可选统一意图/活动关联；不替代 requestId 回执配对。 */
+    intentId: z.string().trim().min(1).max(80).optional(),
+    activityId: z.string().trim().min(1).max(80).optional(),
     command: petPerformanceCommandSchema,
   })
   .strict();
@@ -22,6 +27,8 @@ export type PetPerformanceRequest = z.infer<typeof petPerformanceRequestSchema>;
 export const petPerformanceReceiptSchema = z
   .object({
     requestId: z.string().trim().min(1).max(64),
+    intentId: z.string().trim().min(1).max(80).optional(),
+    activityId: z.string().trim().min(1).max(80).optional(),
     status: z.enum(PET_PERFORMANCE_STATUSES),
     ok: z.boolean(),
     /** epoch 毫秒 */

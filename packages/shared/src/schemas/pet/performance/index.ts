@@ -3,6 +3,7 @@ export * from './constants';
 export * from './directives';
 export * from './receipt';
 export * from './budget';
+export * from './channels';
 export * from './tool-inputs';
 export * from './tool-schemas';
 export * from './program';

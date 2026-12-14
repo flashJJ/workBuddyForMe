@@ -20,7 +20,10 @@ export const SESSION_PRIORITY = {
 
 export type SessionPriority = (typeof SESSION_PRIORITY)[keyof typeof SESSION_PRIORITY];
 
-export type SessionChannel = 'body' | 'scene' | 'prop' | 'scale' | 'camera' | 'audio' | 'cast';
+export type SessionChannel =
+  | 'body' | 'scene' | 'prop' | 'scale' | 'camera' | 'audio' | 'cast'
+  // v7.71 U1-3：pet directive 的独立表现通道；资源键由提交方显式提供。
+  | 'face' | 'subtitle' | 'gaze' | 'lighting' | 'root-local';
 
 /** 骨相通道以外的资源通道 */
 export type SessionResourceChannel = Exclude<SessionChannel, 'body'>;
@@ -86,6 +89,11 @@ const RESOURCE_CHANNELS: readonly SessionResourceChannel[] = [
   'camera',
   'audio',
   'cast',
+  'face',
+  'subtitle',
+  'gaze',
+  'lighting',
+  'root-local',
 ];
 
 export function createPerformanceSession(sceneId: string | null = null): PerformanceSessionState {
