@@ -4,6 +4,7 @@ import {
   createDirectiveActivity,
   DirectiveActivityRegistry,
 } from './pet-directive-registry';
+import { directiveActionIntentContext, intentsForDirectiveCommand } from './action-intents';
 
 function activity(requestId: string, serial: number, channels: Array<'body' | 'camera' | 'subtitle'> = ['body']) {
   return createDirectiveActivity({
@@ -33,6 +34,56 @@ describe('pet directive activity registry', () => {
     expect(runtime.getSnapshot().claims).toHaveLength(1);
     registry.settle(camera);
     expect(runtime.getSnapshot().claims).toHaveLength(0);
+  });
+
+  it('root claims 保留原数量并关联子 Intent，快照不暴露 payload', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet-test' });
+    const registry = new DirectiveActivityRegistry(runtime);
+    const item = createDirectiveActivity({
+      requestId: 'say-1', intentId: 'root-intent', activityId: 'root-activity',
+      channels: ['subtitle', 'face'], generation: 2, serial: 1, now: 1_000,
+    });
+    item.actionIntents = intentsForDirectiveCommand(
+      { kind: 'say', text: '机密台词', expression: 'joy' },
+      directiveActionIntentContext(item),
+    );
+    registry.register(item);
+    expect(runtime.getSnapshot().claims).toHaveLength(2);
+    expect(runtime.getSnapshot().claims.map((claim) => claim.payload)).toEqual([
+      expect.objectContaining({ intentIds: ['root-intent:step:0'] }),
+      expect.objectContaining({ intentIds: ['root-intent:step:0'] }),
+    ]);
+    expect(registry.snapshot()[0]?.intents).toEqual([{
+      intentId: 'root-intent:step:0', activityId: 'root-activity', kind: 'say',
+      channels: ['subtitle', 'face'], priority: 15, interruptPolicy: 'parallel', generation: 2,
+    }]);
+    expect(JSON.stringify(registry.snapshot())).not.toContain('机密台词');
+  });
+
+  it('长 request/root intent 派生 ID 有界且稳定，不突破 80 字符', () => {
+    const longRequest = `r${'x'.repeat(63)}`;
+    const item = createDirectiveActivity({
+      requestId: longRequest, channels: ['subtitle'], generation: 1, serial: 1,
+    });
+    const ctx = directiveActionIntentContext(item);
+    const first = intentsForDirectiveCommand(
+      { kind: 'say', text: '你好' }, ctx,
+    )[0]!;
+    expect(item.intentId.length).toBeLessThanOrEqual(80);
+    expect(item.activityId.length).toBeLessThanOrEqual(80);
+    expect(first.intentId.length).toBeLessThanOrEqual(80);
+    expect(first.intentId).toBe(intentsForDirectiveCommand(
+      { kind: 'say', text: '你好' }, ctx,
+    )[0]!.intentId);
+
+    const explicit = createDirectiveActivity({
+      requestId: 'r2', intentId: `i${'y'.repeat(79)}`, channels: ['subtitle'],
+      generation: 1, serial: 2,
+    });
+    const child = intentsForDirectiveCommand(
+      { kind: 'say', text: '你好' }, directiveActionIntentContext(explicit),
+    )[0]!;
+    expect(child.intentId.length).toBeLessThanOrEqual(80);
   });
 
   it('recent 保存净化步骤与结果，重复 settle 不重复，最多 8 条', () => {

@@ -21,6 +21,7 @@ import { planPetScene, type PetSceneSkipped } from '../scene';
 import { startPetSequence, type PetSequenceStepEvent, type PetSequenceStepStatus } from '../sequence';
 import { unknownSlotOf } from './directive-validation';
 import type { DirectiveActivity } from './pet-directive-registry';
+import { directiveActionIntentContext, intentForDirectiveAction } from './action-intents';
 
 export interface DirectiveRunOptions {
   quiet: boolean;
@@ -131,6 +132,11 @@ async function runCommand(
       if (revision !== null) activity.moveRevisions.push(revision);
     },
   };
+  const intentContext = directiveActionIntentContext(activity);
+  const traceIntent = (index: number, action: PetPerformanceAction) => {
+    const intent = intentForDirectiveAction(action, index, intentContext)?.intent;
+    return intent ? { intentId: intent.intentId, channels: [...intent.channels] } : null;
+  };
   const execute = async (action: PetPerformanceAction) => {
     if (activity.cancelled) {
       return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' } as const;
@@ -144,17 +150,18 @@ async function runCommand(
     return executePetDirective(action, env);
   };
   if (command.kind !== 'sequence') {
-    traceStep(activity, 0, command.kind, 'started');
+    const intent = traceIntent(0, command) ?? undefined;
+    traceStep(activity, 0, command.kind, 'started', undefined, intent);
     try {
       const outcome = await execute(command);
       const aborted = activity.cancelled || (!outcome.ok && outcome.status === 'aborted');
       const status = aborted ? 'aborted' : outcome.ok ? 'completed' : 'failed';
       const reason = activity.cancelled ? activity.cancelReason : outcome.ok ? undefined : outcome.reason;
-      traceStep(activity, 0, command.kind, status, reason);
+      traceStep(activity, 0, command.kind, status, reason, intent);
       return outcome;
     } catch (error) {
       traceStep(activity, 0, command.kind, activity.cancelled ? 'aborted' : 'failed',
-        activity.cancelled ? activity.cancelReason : 'unsupported_avatar');
+        activity.cancelled ? activity.cancelReason : 'unsupported_avatar', intent);
       throw error;
     }
   }
@@ -164,6 +171,7 @@ async function runCommand(
     isCancelled: () => activity.cancelled,
     cancelReason: () => activity.cancelled ? activity.cancelReason : undefined,
     onStep: (event) => { activity.steps.push(event); },
+    intentForStep: traceIntent,
     onTraceIdle: () => deps.finalizeTrace?.(activity),
   });
   activity.handle = handle;
@@ -189,6 +197,11 @@ function traceStep(
   kind: PetPerformanceAction['kind'],
   status: PetSequenceStepStatus,
   reason?: PetSequenceStepEvent['reason'],
+  intent?: PetSequenceStepEvent['intent'],
 ): void {
-  activity.steps.push({ index, atMs: 0, kind, status, at: Date.now(), ...(reason ? { reason } : {}) });
+  activity.steps.push({
+    index, atMs: 0, kind, status, at: Date.now(),
+    ...(reason ? { reason } : {}),
+    ...(intent ? { intent } : {}),
+  });
 }

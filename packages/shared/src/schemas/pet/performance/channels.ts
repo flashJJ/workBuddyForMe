@@ -31,6 +31,8 @@ export function petActionChannels(action: PetPerformanceAction): PetDirectiveCha
       return ['camera'];
     case 'lighting':
       return ['lighting'];
+    default:
+      return [];
   }
 }
 

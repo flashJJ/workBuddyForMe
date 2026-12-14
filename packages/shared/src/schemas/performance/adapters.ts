@@ -1,5 +1,6 @@
 import type { Cue } from '../script/cues/contracts';
 import type { PetPerformanceAction } from '../pet/performance/directives';
+import { petActionChannels } from '../pet/performance/channels';
 import type { InteractionAction } from '../interaction/interaction-actions';
 import {
   PERFORMANCE_PRIORITY,
@@ -28,11 +29,6 @@ const CUE_CHANNELS: Partial<Record<Cue['kind'], readonly PerformanceChannel[]>> 
   expression: ['face'], look: ['gaze'], line: ['subtitle'], speak: ['subtitle'],
   prop: ['prop'], scene: ['scene'], scale: ['scale'], move: ['root-local'],
   camera: ['camera'], sound: ['audio'],
-};
-
-const PET_CHANNELS: Record<PetPerformanceAction['kind'], readonly PerformanceChannel[]> = {
-  say: ['subtitle'], expression: ['face'], motion: ['body'], pose: ['body'],
-  prop: ['prop'], move: ['root-local'], camera: ['camera'], lighting: ['lighting'],
 };
 
 function makeIntent(
@@ -94,9 +90,9 @@ export function adaptPetActionToIntent(
   action: PetPerformanceAction,
   ctx: AdapterContext,
 ): IntentEnvelope | null {
-  if (!action || typeof action.kind !== 'string' || !Object.hasOwn(PET_CHANNELS, action.kind)) return null;
-  const channels = PET_CHANNELS[action.kind as PetPerformanceAction['kind']];
-  if (!channels) return null;
+  if (!action || typeof action !== 'object' || typeof action.kind !== 'string') return null;
+  const channels = petActionChannels(action as PetPerformanceAction);
+  if (channels.length === 0) return null;
   return makeIntent(
     action.kind,
     action,

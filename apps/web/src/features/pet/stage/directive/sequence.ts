@@ -16,6 +16,11 @@ import type { PetDirectiveOutcome } from './execute';
 
 export type PetSequenceStepStatus = 'started' | 'completed' | 'failed' | 'aborted' | 'skipped';
 
+export interface PetSequenceStepIntentTrace {
+  intentId: string;
+  channels: readonly string[];
+}
+
 export interface PetSequenceStepEvent {
   index: number;
   atMs: number;
@@ -23,6 +28,8 @@ export interface PetSequenceStepEvent {
   status: PetSequenceStepStatus;
   at: number;
   reason?: PetPerformanceRejection;
+  /** 仅 U2-1 已归一化的真实执行链提供；不包含 payload。 */
+  intent?: PetSequenceStepIntentTrace;
 }
 
 export interface PetSequenceDeps {
@@ -37,6 +44,8 @@ export interface PetSequenceDeps {
   onTraceIdle?: () => void;
   cancelReason?: () => PetPerformanceRejection | undefined;
   now?: () => number;
+  /** 为真实 runner 的步骤附加稳定子 Intent 关联；返回 null 时不伪造映射。 */
+  intentForStep?: (index: number, action: PetPerformanceAction) => PetSequenceStepIntentTrace | null;
 }
 
 export interface PetSequenceHandle {
@@ -80,7 +89,12 @@ export function startPetSequence(
     const item = sequence.items[index];
     if (!item || terminal.has(index)) return;
     if (status !== 'started') terminal.add(index);
-    deps.onStep?.({ index, atMs: item.atMs, kind: item.directive.kind, status, at: now(), ...(reason ? { reason } : {}) });
+    const intent = deps.intentForStep?.(index, item.directive);
+    deps.onStep?.({
+      index, atMs: item.atMs, kind: item.directive.kind, status, at: now(),
+      ...(reason ? { reason } : {}),
+      ...(intent ? { intent } : {}),
+    });
   };
   const skipPending = (reason?: PetPerformanceRejection) => {
     for (let index = 0; index < sequence.items.length; index += 1) {

@@ -20,6 +20,8 @@ import {
 } from '../runtime/pet-directive-registry';
 import { cancelActivitySideEffects } from '../runtime/cancel-activity';
 import { normalizeDirectiveReceipt } from '../runtime/receipt';
+import { directiveActionIntentContext, intentsForDirectiveCommand } from '../runtime/action-intents';
+import { boundedDirectiveId } from '../runtime/directive-ids';
 import { installPetDirectiveDebug } from '../runtime/debug';
 import type { PetStagePropPlacement } from '../prop-plan';
 
@@ -114,17 +116,23 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
       // rootRequestId 跨超时重试稳定；requestId 是主进程本次 attempt/wire ID。
       // 旧 preload/直接测试没有 root 字段时，两者相同。
       const rootRequestId = request.rootRequestId ?? requestId;
+      const intentIds = {
+        intentId: request.intentId ?? boundedDirectiveId('intent', rootRequestId),
+        activityId: request.activityId ?? boundedDirectiveId('activity', rootRequestId),
+      };
       const activity = createDirectiveActivity({
         requestId: rootRequestId,
         wireRequestId: requestId,
-        intentId: request.intentId,
-        activityId: request.activityId,
+        ...intentIds,
         channels: petCommandChannels(request.command),
         generation: generation.current,
         serial: ++activitySerial.current,
         controller: latest.current.controllerRef.current as object | null,
         now: startedAt,
       });
+      activity.actionIntents = intentsForDirectiveCommand(
+        request.command, directiveActionIntentContext(activity),
+      );
       const existing = registry.findByRoot(rootRequestId);
       if (existing) {
         // 即使旧 attempt 的取消通知晚到，新 attempt 也能凭 root ID 先接管。
