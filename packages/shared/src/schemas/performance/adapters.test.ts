@@ -33,6 +33,22 @@ describe('legacy protocol adapters', () => {
     }
   });
 
+  it('覆盖 Cue 全部可映射表现 kind；sound 标记旧运行时忽略', () => {
+    const cases: Array<[string, string[]]> = [
+      ['pose', ['body']], ['gesture', ['body']], ['motion', ['body']], ['behavior', ['body']],
+      ['expression', ['face']], ['look', ['gaze']], ['line', ['subtitle']], ['speak', ['subtitle']],
+      ['prop', ['prop']], ['scene', ['scene']], ['scale', ['scale']], ['move', ['root-local']],
+      ['camera', ['camera']], ['sound', ['audio']],
+    ];
+    for (const [kind, channels] of cases) {
+      const cue = { kind } as Cue;
+      const result = adaptCueToIntent(cue, { ...ctx, intentId: `cue-${kind}` });
+      expect(result?.intent.channels, kind).toEqual(channels);
+      expect(result?.intent.payload, kind).toBe(cue);
+      if (kind === 'sound') expect(result?.warnings).toContain('legacy-cue-runtime-ignored:sound');
+    }
+  });
+
   it('Pet say 的文本、时长、表情和 requestId 原样保留', () => {
     const action: PetPerformanceAction = {
       kind: 'say', text: '你好', durationMs: 2400, expression: 'joy', tts: false,
@@ -91,6 +107,22 @@ describe('legacy protocol adapters', () => {
     expect(result?.intent.payload).toBe(action);
     expect(result?.intent.requestId).toBe('request-1');
     expect(result?.intent.actorId).toBe('actor:xuetuan');
+  });
+
+  it('覆盖 Interaction 全部表现动作，生命周期事件不生成 Intent', () => {
+    const cases: InteractionAction[] = [
+      { type: 'controller.playSquash' },
+      { type: 'controller.flashExpression', tag: 'joy', durationMs: 900 },
+      { type: 'controller.setExpression', tag: 'joy' },
+      { type: 'controller.tap' },
+      { type: 'subtitle.show', i18nKey: 'pet.subtitle.listening' },
+      { type: 'subtitle.pick', pool: 'head-tap' },
+    ];
+    const channels = cases.map((action) => adaptInteractionActionToIntent(action, ctx)?.intent.channels);
+    expect(channels).toEqual([
+      ['scale'], ['face'], ['face'], ['body'], ['subtitle'], ['subtitle'],
+    ]);
+    expect(adaptInteractionActionToIntent({ type: 'interaction.end' }, ctx)).toBeNull();
   });
 
   it('剥离模型 payload 中的可信授权字段并记录 warning', () => {

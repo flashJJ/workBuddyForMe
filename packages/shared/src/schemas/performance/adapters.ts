@@ -78,7 +78,9 @@ export function adaptCueToIntent(cue: Cue, ctx: AdapterContext): IntentEnvelope 
   const channels = CUE_CHANNELS[cue.kind as Cue['kind']];
   if (!channels) return null;
   const actor = 'actor' in cue && typeof cue.actor === 'string' ? cue.actor : ctx.actorId;
-  return makeIntent(cue.kind, cue, channels, { ...ctx, actorId: actor }, 'cue');
+  // sound 在旧 Director 中仍是 M0 ignored；映射只保留意图，不代表已有音频 writer。
+  const warnings = cue.kind === 'sound' ? ['legacy-cue-runtime-ignored:sound'] : undefined;
+  return makeIntent(cue.kind, cue, channels, { ...ctx, actorId: actor }, 'cue', warnings);
 }
 
 /** 单步 pet action；sequence/scene 由旧编排器展开，不在这里伪造完成语义。 */
