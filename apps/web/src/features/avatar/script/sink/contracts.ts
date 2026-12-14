@@ -1,4 +1,4 @@
-import type { Cue, Scene, SceneAct, ScriptTrack } from '@wbfm/shared/schemas';
+import type { Cue, IntentEnvelope, Scene, SceneAct, ScriptTrack } from '@wbfm/shared/schemas';
 
 /**
  * v6.16 M1：ScriptDirector 的公开契约（从 director.ts 拆出守行数门禁）。
@@ -29,10 +29,15 @@ export interface ActiveSceneSnapshot {
   /** 已消费的 timeline cue 数 */
   cursor: number;
   total: number;
+  /** U2-1：本次实际 scene play 的关联；旧快照消费方可忽略。 */
+  scenePlayId?: string;
+  intentId?: string;
+  activityId?: string;
 }
 
 export interface CueSink {
-  execute(entry: CueLogEntry, random: () => number): void;
+  /** 第三参仅 U2-1 已映射 cue 提供；旧 sink 可忽略，不改变执行顺序。 */
+  execute(entry: CueLogEntry, random: () => number, intent?: IntentEnvelope): void;
   end?(sceneId: string, reason: SceneEndReason): void;
   /** v6.16 M1：进入新幕（舞台据此清场、换景与更新在场客串；桌宠可忽略） */
   act?(act: SceneAct): void;
