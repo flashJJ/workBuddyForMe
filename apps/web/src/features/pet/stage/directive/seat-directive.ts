@@ -10,9 +10,11 @@ import type { PetPerformanceRejection } from '@wbfm/shared/schemas';
 export interface SeatDirectiveController {
   sitAtProp?(id: string): { ok: boolean; reasons: string[] };
   standUp?(): void;
+  /** 仅当前座椅 revision 未被新入座/起身/清场改变时起身。 */
+  standUpIfRevision?(revision: number): boolean;
   seatDebug?: {
     weight?: unknown;
-    sequence?: { phase?: unknown; failure?: unknown } | null;
+    sequence?: { phase?: unknown; failure?: unknown; revision?: unknown } | null;
   };
 }
 
@@ -69,6 +71,7 @@ export async function executeSeatDirective(
   action: { action: 'sit' | 'stand'; prop: string },
   controller: SeatDirectiveController | null,
   isCancelled?: () => boolean,
+  onSitStarted?: (revision: number | null) => void,
 ): Promise<SeatDirectiveOutcome> {
   if (!controller) return rejection('unsupported_avatar', '当前形象不支持座椅指令');
   if (isCancelled?.()) return cancelled('表演已取消');
@@ -82,17 +85,31 @@ export async function executeSeatDirective(
   if (!controller.sitAtProp) return rejection('unsupported_avatar', '当前形象不支持走近入座');
   const started = controller.sitAtProp(action.prop);
   if (!started.ok) return startFailure(action.prop, started.reasons);
-  return waitForSeated(controller, isCancelled);
+  const revision = seatRevisionOf(controller);
+  onSitStarted?.(revision);
+  return waitForSeated(controller, revision, isCancelled);
+}
+
+function seatRevisionOf(controller: SeatDirectiveController): number | null {
+  const revision = controller.seatDebug?.sequence?.revision;
+  return typeof revision === 'number' && Number.isSafeInteger(revision) ? revision : null;
+}
+
+/** 没有 revision 证明或序列已换代时，不允许旧等待者调用全局 standUp。 */
+function standUpIfOwned(controller: SeatDirectiveController, revision: number | null): void {
+  if (revision === null) return;
+  controller.standUpIfRevision?.(revision);
 }
 
 async function waitForSeated(
   controller: SeatDirectiveController,
+  revision: number | null,
   isCancelled?: () => boolean,
 ): Promise<SeatDirectiveOutcome> {
   const deadline = Date.now() + SIT_TIMEOUT_MS;
   while (Date.now() < deadline) {
     if (isCancelled?.()) {
-      controller.standUp?.();
+      standUpIfOwned(controller, revision);
       return cancelled('入座被取消');
     }
     const phase = phaseOf(controller);
@@ -109,7 +126,7 @@ async function waitForSeated(
     }
     await delay(POLL_MS);
   }
-  controller.standUp?.();
+  standUpIfOwned(controller, revision);
   return rejection('unsupported_avatar', '入座等待超时（seat-timeout）');
 }
 

@@ -2,13 +2,13 @@
 import { act, renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
 import type { WbfmPetBridge } from '@wbfm/shared/pet';
-import { usePetDirective } from './use-pet-directive';
+import { usePetDirective } from './hook/use-pet-directive';
 
 type Handler = (request: unknown) => void;
 
 export function fakeBridge() {
   let handler: Handler | null = null;
-  let cancelHandler: (() => void) | null = null;
+  let cancelHandler: ((requestId?: string) => void) | null = null;
   const report = vi.fn();
   const bridge = {
     onDirective: (cb: Handler) => {
@@ -17,7 +17,7 @@ export function fakeBridge() {
         handler = null;
       };
     },
-    onDirectiveCancel: (cb: () => void) => {
+    onDirectiveCancel: (cb: (requestId?: string) => void) => {
       cancelHandler = cb;
       return () => { cancelHandler = null; };
     },
@@ -26,7 +26,7 @@ export function fakeBridge() {
   return {
     bridge, report,
     emit: (request: unknown) => handler?.(request),
-    emitCancel: () => cancelHandler?.(),
+    emitCancel: (requestId?: string) => cancelHandler?.(requestId),
   };
 }
 
@@ -43,9 +43,14 @@ export function setup(
   const setCameraPreset = vi.fn();
   const setLightingPreset = vi.fn();
   const wake = vi.fn();
+  let seatRevision = 0;
+  const standUp = vi.fn(() => { seatRevision += 1; });
   const controllerRef = {
     current: {
       flashExpression: vi.fn(),
+      clearFlash: vi.fn(),
+      stopScriptMotion: vi.fn(() => true),
+      stopStageMove: vi.fn(),
       playScriptMotion: vi.fn(() => true),
       playPose: vi.fn(() => true),
       attachProp: vi.fn(async () => true),
@@ -54,9 +59,17 @@ export function setup(
       syncStageProps: vi.fn(),
       moveStageTo: vi.fn(),
       setStageFacing: vi.fn(),
-      sitAtProp: vi.fn(() => ({ ok: true, reasons: [] })),
-      standUp: vi.fn(),
-      seatDebug: { weight: 0, sequence: { phase: 'approach', failure: null } },
+      sitAtProp: vi.fn(() => { seatRevision += 1; return { ok: true, reasons: [] }; }),
+      standUp,
+      standUpIfRevision: vi.fn((revision: number) => {
+        if (revision !== seatRevision) return false;
+        standUp();
+        return true;
+      }),
+      seatDebug: {
+        weight: 0,
+        get sequence() { return { phase: 'approach', failure: null, revision: seatRevision }; },
+      },
       stageMove: { x: 0, z: 0 },
     },
   };

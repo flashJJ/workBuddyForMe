@@ -33,6 +33,23 @@ function setup() {
   return { controls, setSeatTarget, stageMove };
 }
 
+describe('VrmSeatControls revision ownership', () => {
+  it('旧 revision 不能 standUp 新 sequence；当前 revision 可以清理', () => {
+    const { controls, stageMove } = setup();
+    expect(controls.sitAt('chair-a').ok).toBe(true);
+    const oldRevision = Number((controls.debug.sequence as { revision?: unknown }).revision);
+    controls.standUp();
+    expect(controls.sitAt('chair-a').ok).toBe(true);
+    stageMove.stop.mockClear();
+
+    expect(controls.standUpIfRevision(oldRevision)).toBe(false);
+    expect(stageMove.stop).not.toHaveBeenCalled();
+    const currentRevision = Number((controls.debug.sequence as { revision?: unknown }).revision);
+    expect(controls.standUpIfRevision(currentRevision)).toBe(true);
+    expect(stageMove.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('VrmSeatControls prop release', () => {
   it('直接入座的椅子被移除时清除坐姿目标', () => {
     const { controls, setSeatTarget } = setup();

@@ -94,6 +94,13 @@ export class VrmSeatControls {
     this.clearSeatTarget();
   }
 
+  /** 仅当座椅序列仍属于调用方捕获的 revision 时起身；旧指令不能停新序列。 */
+  standUpIfRevision(revision: number): boolean {
+    if (this.sequence.debug.revision !== revision) return false;
+    this.standUp();
+    return true;
+  }
+
   /** 只清除坐姿目标（序列内部起身命令也走这里，避免递归） */
   clearSeatTarget(): void {
     this.currentPropId = null;

@@ -18,6 +18,8 @@ export interface PetSequenceDeps {
   execute(action: PetPerformanceAction): Promise<PetDirectiveOutcome>;
   setTimeout?: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
   clearTimeout?: (handle: ReturnType<typeof setTimeout>) => void;
+  /** 外部取消标记；在调度下一步前检查，避免 abort 与定时器回调竞态。 */
+  isCancelled?: () => boolean;
 }
 
 export interface PetSequenceHandle {
@@ -46,6 +48,7 @@ export function startPetSequence(
   let finished = false;
   let timelineDone = false;
   let pending = 0;
+  let aborted: PetDirectiveOutcome | null = null;
   let resolveDone: (outcome: PetDirectiveOutcome) => void = () => undefined;
 
   const done = new Promise<PetDirectiveOutcome>((resolve) => {
@@ -61,15 +64,23 @@ export function startPetSequence(
   };
 
   const maybeDone = (): void => {
-    if (!finished && timelineDone && pending === 0) finish({ ok: true });
+    if (finished || pending > 0) return;
+    if (aborted) finish(aborted);
+    else if (timelineDone) finish({ ok: true });
   };
 
   const run = (action: PetPerformanceAction): void => {
+    if (finished || deps.isCancelled?.()) return;
     pending += 1;
     void deps
       .execute(action)
       .then((outcome) => {
         pending -= 1;
+        if (aborted) {
+          maybeDone();
+          return;
+        }
+        if (finished) return;
         if (!outcome.ok) {
           finish(outcome);
           return;
@@ -78,7 +89,8 @@ export function startPetSequence(
       })
       .catch(() => {
         pending -= 1;
-        finish({ ok: false, reason: 'unsupported_avatar', detail: '指令执行异常' });
+        if (aborted) maybeDone();
+        else finish({ ok: false, reason: 'unsupported_avatar', detail: '指令执行异常' });
       });
   };
 
@@ -103,6 +115,13 @@ export function startPetSequence(
 
   return {
     done,
-    abort: (reason, detail) => finish({ ok: false, reason, detail, status: 'aborted' }),
+    abort: (reason, detail) => {
+      if (finished || aborted) return;
+      aborted = { ok: false, reason, detail, status: 'aborted' };
+      for (const timer of timers) clearTimer(timer);
+      timers.clear();
+      // 已启动的座椅/道具 Promise 可能还要完成起身或卸载；等它们退出再发最终回执。
+      maybeDone();
+    },
   };
 }

@@ -51,6 +51,8 @@ export class VrmSeatSequence {
   private lastWalk: SeatSequenceDebug['walk'] = null;
   /** 与姿态/走位一致的动画时间；低帧率下不能用墙钟误判 align/sit 超时。 */
   private animationMs = 0;
+  /** 每次新入座、取消、起身或自然结束递增，供旧指令验证 ownership。 */
+  private revision = 0;
 
   constructor(
     private readonly vrm: VRM,
@@ -66,6 +68,7 @@ export class VrmSeatSequence {
     if (!resolved.target || !resolved.propId) {
       return { ok: false, reasons: resolved.reasons.length > 0 ? resolved.reasons : ['seat-unresolved'] };
     }
+    this.revision += 1;
     this.propId = resolved.propId;
     this.restoreFacing = this.pose.facingTarget;
     this.gapM = Math.hypot(resolved.target.seat.x, resolved.target.seat.z);
@@ -76,17 +79,20 @@ export class VrmSeatSequence {
   }
 
   cancel(reason: string): void {
+    this.revision += 1;
     this.stop(reason);
   }
 
   /** 控制器销毁：只作废逻辑代际，不再访问 vrm/pose/props。 */
   abort(): void {
+    this.revision += 1;
     this.logic.abort('dispose');
     this.propId = null;
     this.lastWalk = null;
   }
 
   standUp(): void {
+    this.revision += 1;
     this.stop('stand-up');
   }
 
@@ -97,8 +103,9 @@ export class VrmSeatSequence {
     if (!this.logic.active) this.finish();
   }
 
-  get debug(): SeatSequenceDebug {
+  get debug(): SeatSequenceDebug & { revision: number } {
     return {
+      revision: this.revision,
       phase: this.logic.current, propId: this.propId, gapM: this.gapM, seatYaw: this.seatYaw,
       walks: this.logic.walks, failure: this.logic.failure, lastCommand: this.lastCommand, walk: this.lastWalk,
     };
@@ -194,6 +201,7 @@ export class VrmSeatSequence {
   }
 
   private finish(): void {
+    this.revision += 1;
     this.propId = null;
     this.gapM = null;
     this.seatYaw = null;

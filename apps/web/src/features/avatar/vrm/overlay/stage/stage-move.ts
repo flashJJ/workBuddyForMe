@@ -24,6 +24,8 @@ export class VrmStageMove {
   private durationMs = 0;
   private baseX = 0;
   private bounds: StageMoveBounds | null = null;
+  /** 每次新移动/停止递增；旧指令不得停止后来者的移动。 */
+  private revision = 0;
 
   /** 桌宠等窄窗口：所有内部走位（含座椅走近）都必须夹在可视范围内。 */
   setBounds(bounds: StageMoveBounds | null): void {
@@ -40,6 +42,7 @@ export class VrmStageMove {
 
   moveTo(target: StagePoint, durationMs = 1200): void {
     if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return;
+    this.revision += 1;
     this.from = { ...this.current };
     this.target = this.clamp(target);
     this.elapsedMs = 0;
@@ -49,6 +52,7 @@ export class VrmStageMove {
 
   /** 停在当前位置，不回到原点 */
   stop(): void {
+    this.revision += 1;
     this.from = { ...this.current };
     this.target = { ...this.current };
     this.elapsedMs = 0;
@@ -78,6 +82,14 @@ export class VrmStageMove {
 
   get moving(): boolean {
     return this.durationMs > 0;
+  }
+
+  get currentRevision(): number { return this.revision; }
+
+  stopIfRevision(revision: number): boolean {
+    if (this.revision !== revision) return false;
+    this.stop();
+    return true;
   }
 
   private clamp(point: StagePoint): StagePoint {

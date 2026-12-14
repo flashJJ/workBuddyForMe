@@ -2,24 +2,34 @@ import { describe, expect, it, vi } from 'vitest';
 import { executeSeatDirective, type SeatDirectiveController } from './seat-directive';
 
 function setup(initialPhase = 'idle') {
-  const state = { phase: initialPhase, failure: null as string | null, weight: 0 };
+  const state = { phase: initialPhase, failure: null as string | null, weight: 0, revision: 0 };
   const standUp = vi.fn(() => {
+    state.revision += 1;
     state.phase = 'idle';
     state.weight = 0;
   });
+  const standUpIfRevision = vi.fn((revision: number) => {
+    if (revision !== state.revision) return false;
+    standUp();
+    return true;
+  });
   const sitAtProp = vi.fn<(id: string) => { ok: boolean; reasons: string[] }>(() => {
+    state.revision += 1;
     state.phase = 'approach';
     return { ok: true, reasons: [] };
   });
   const controller: SeatDirectiveController = {
     sitAtProp,
     standUp,
+    standUpIfRevision,
     seatDebug: {
       get weight() { return state.weight; },
-      get sequence() { return { phase: state.phase, failure: state.failure }; },
+      get sequence() {
+        return { phase: state.phase, failure: state.failure, revision: state.revision };
+      },
     },
   };
-  return { state, standUp, sitAtProp, controller };
+  return { state, standUp, standUpIfRevision, sitAtProp, controller };
 }
 
 describe('executeSeatDirective', () => {
@@ -77,6 +87,24 @@ describe('executeSeatDirective', () => {
     cancelled = true;
     await expect(pending).resolves.toMatchObject({ ok: false, reason: 'cancelled', status: 'aborted' });
     expect(standUp).toHaveBeenCalled();
+  });
+
+  it('旧 sit 取消时若新 sit 已开始，不得对新序列调用 standUp', async () => {
+    const { state, controller, standUp } = setup('approach');
+    let oldCancelled = false;
+    const oldSit = executeSeatDirective(
+      { action: 'sit', prop: 'chair' }, controller, () => oldCancelled,
+    );
+    const newSit = executeSeatDirective({ action: 'sit', prop: 'chair' }, controller);
+    expect(state.revision).toBe(2);
+
+    oldCancelled = true;
+    await expect(oldSit).resolves.toMatchObject({ status: 'aborted', reason: 'cancelled' });
+    expect(standUp).not.toHaveBeenCalled();
+    expect(state.phase).toBe('approach');
+
+    state.phase = 'seated';
+    await expect(newSit).resolves.toEqual({ ok: true });
   });
 
   it('Live2D/空控制器明确不支持', async () => {

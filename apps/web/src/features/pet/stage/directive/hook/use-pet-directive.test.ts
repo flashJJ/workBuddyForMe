@@ -3,7 +3,7 @@ import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 
-import { fakeBridge, flush, setup } from './directive-test-fixtures';
+import { fakeBridge, flush, setup } from '../directive-test-fixtures';
 
 describe('v6.3 M1：桌宠指令 hook', () => {
   it('合法 say 执行并回 completed', async () => {
@@ -220,6 +220,50 @@ describe('v6.3 M2：sequence 编排与舞台指令', () => {
         detail: '未知槽位 nowhere',
       }),
     );
+  });
+
+  it('不同通道可并行；同通道第二条 busy；定向取消只停止目标', async () => {
+    vi.useFakeTimers();
+    const { bridge, report, emit, emitCancel } = fakeBridge();
+    const { setCameraPreset } = setup(bridge);
+    await act(async () => {
+      emit({
+        requestId: 'seq-long',
+        intentId: 'intent-long',
+        activityId: 'act-long',
+        command: {
+          kind: 'sequence',
+          items: [{ atMs: 0, directive: { kind: 'say', text: '继续' } }],
+          totalMs: 5_000,
+        },
+      });
+      await flush();
+    });
+    await act(async () => {
+      emit({ requestId: 'cam-parallel', command: { kind: 'camera', preset: 'close' } });
+      await flush();
+    });
+    expect(setCameraPreset).toHaveBeenCalledWith('close');
+
+    await act(async () => {
+      emit({ requestId: 'say-busy', command: { kind: 'say', text: '稍等' } });
+      await flush();
+    });
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'say-busy', reason: 'busy',
+    }));
+
+    await act(async () => {
+      emitCancel('seq-long');
+      await flush();
+    });
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'seq-long', intentId: 'intent-long', activityId: 'act-long',
+      status: 'aborted', reason: 'cancelled',
+    }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
+    expect(report).toHaveBeenCalledTimes(3); // cam + busy + cancelled；无第二次完成
+    vi.useRealTimers();
   });
 
   it('camera / lighting 下发到舞台桥', async () => {

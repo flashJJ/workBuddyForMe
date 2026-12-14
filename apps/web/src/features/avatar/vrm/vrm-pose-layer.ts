@@ -272,6 +272,7 @@ export class VrmPoseLayer {
   applyStageLimbFidget(now: number, blocked: boolean): void { if (this.stageMode) this.stageFidgets.update(now, blocked, this.anim, this.normBones, this.sceneFacing.delta); }
   /** v4.0：内容包姿势预览（限时叠加，到期自动释放） */
   playPose(id: string, holdMs = 2400): boolean { return this.previewPose.play(id, holdMs); }
+  clearPose(id?: string): void { this.previewPose.clear(id); }
   applyInteractionAngles(extraYaw: number, extraPitch: number): void {
     const head = this.normBones.get('head');
     if (head) applyHeadInteraction(head, extraYaw, extraPitch);

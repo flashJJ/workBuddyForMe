@@ -1,0 +1,166 @@
+/**
+ * v7.71 U1-3：单条 pet 请求的执行上下文。
+ * 从 use-pet-directive 抽出，保持 hook 只负责订阅、门控和回执。
+ */
+import {
+  checkPerformanceBudget,
+  findMissingCapabilities,
+  PET_PERFORMANCE_MAX_SEQUENCE_MS,
+  PET_SCENE_INLINE_UNSUPPORTED_DETAIL,
+  type CameraPreset,
+  type PetPerformanceAction,
+  type PetPerformanceRequest,
+  type StageLightingPreset,
+} from '@wbfm/shared/schemas';
+import type { MessageKey } from '@wbfm/shared/i18n';
+import { BUILT_IN_SCENES } from '@/features/avatar/registry';
+import { getPetCapabilityManifest } from '../../../capabilities/manifest';
+import { executePetDirective, type PetDirectiveController, type PetDirectiveEnv, type PetDirectiveOutcome } from '../execute';
+import type { PetPropPlanBridge } from '../execute';
+import { planPetScene, type PetSceneSkipped } from '../scene';
+import { startPetSequence } from '../sequence';
+import { unknownSlotOf } from './directive-validation';
+import type { DirectiveActivity } from './pet-directive-registry';
+
+export interface DirectiveRunOptions {
+  quiet: boolean;
+  sleeping: boolean;
+  dnd: boolean;
+  controllerRef: { current: unknown };
+  showLine: (text: string, durationMs: number) => void;
+  stage?: {
+    setCameraPreset(preset: CameraPreset): void;
+    setLightingPreset(preset: StageLightingPreset): void;
+  } | null;
+  wake?: () => void;
+  translate?: (key: MessageKey) => string;
+}
+
+export interface DirectiveRunDeps {
+  options: () => DirectiveRunOptions;
+  propPlan: PetPropPlanBridge;
+  activity: DirectiveActivity;
+}
+
+export function gateOutcome(options: {
+  quiet: boolean;
+  sleeping: boolean;
+  dnd: boolean;
+}): PetDirectiveOutcome | null {
+  if (options.quiet) return { ok: false, reason: 'quiet', detail: '安静模式开启' };
+  if (options.sleeping) return { ok: false, reason: 'sleeping', detail: '她正在睡觉' };
+  if (options.dnd) return { ok: false, reason: 'dnd', detail: '勿扰时段' };
+  return null;
+}
+
+function withSceneSkipped(outcome: PetDirectiveOutcome, skipped: PetSceneSkipped): PetDirectiveOutcome {
+  if (skipped.kinds.length === 0 && skipped.actors.length === 0) return outcome;
+  return { ...outcome, skipped } as PetDirectiveOutcome;
+}
+
+async function runCommand(
+  request: PetPerformanceRequest,
+  deps: DirectiveRunDeps,
+): Promise<PetDirectiveOutcome> {
+  const { activity } = deps;
+  const options = deps.options();
+  const command = request.command;
+  if (command.kind === 'scene') {
+    if ('beats' in command) {
+      return { ok: false, reason: 'unsupported_avatar', detail: PET_SCENE_INLINE_UNSUPPORTED_DETAIL };
+    }
+    const scene = BUILT_IN_SCENES.find((item) => item.id === command.sceneId);
+    if (!scene) {
+      return {
+        ok: false,
+        reason: 'unknown_capability',
+        detail: `scene:${command.sceneId}`,
+        missing: [{ kind: 'scene', id: command.sceneId }],
+      };
+    }
+    const plan = planPetScene(scene, { translate: options.translate });
+    if (plan.steps.length === 0) {
+      return withSceneSkipped(
+        { ok: false, reason: 'unsupported_avatar', detail: '场戏没有当前角色可执行的 cue' },
+        plan.skipped,
+      );
+    }
+    if (plan.durationMs > PET_PERFORMANCE_MAX_SEQUENCE_MS) {
+      return withSceneSkipped({
+        ok: false,
+        reason: 'budget_exceeded',
+        detail: `场戏 ${plan.durationMs}ms 超过上限 ${PET_PERFORMANCE_MAX_SEQUENCE_MS}ms`,
+      }, plan.skipped);
+    }
+    const outcome = await runCommand(
+      { ...request, command: { kind: 'sequence', items: plan.steps, totalMs: plan.durationMs } },
+      deps,
+    );
+    return withSceneSkipped(outcome, plan.skipped);
+  }
+
+  const budget = checkPerformanceBudget(command);
+  if (budget) return { ok: false, reason: budget.reason, detail: budget.detail };
+  const missing = findMissingCapabilities(command, getPetCapabilityManifest());
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      reason: 'unknown_capability',
+      detail: `当前形象缺少 ${missing.length} 项能力`,
+      missing,
+    };
+  }
+  const unknownSlot = unknownSlotOf(command);
+  if (unknownSlot) return { ok: false, reason: 'unknown_capability', detail: `未知槽位 ${unknownSlot}` };
+
+  options.wake?.();
+  activity.controller = options.controllerRef.current as object | null;
+  const env: PetDirectiveEnv = {
+    controller: options.controllerRef.current as PetDirectiveController | null,
+    showLine: options.showLine,
+    stage: options.stage ?? null,
+    propPlan: deps.propPlan,
+    isCancelled: () => activity.cancelled,
+    signal: activity.abortController.signal,
+    onSitStarted: (revision) => {
+      activity.seatStarted = true;
+      activity.seatRevision = revision;
+    },
+    onMoveStarted: (revision) => {
+      if (revision !== null) activity.moveRevisions.push(revision);
+    },
+  };
+  const execute = async (action: PetPerformanceAction) => {
+    if (activity.cancelled) {
+      return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' } as const;
+    }
+    if (action.kind === 'motion') activity.motionIds.add(action.id);
+    if (action.kind === 'pose') activity.poseIds.add(action.id);
+    if (action.kind === 'move') activity.moves += 1;
+    if (action.kind === 'prop' && (action.action === 'sit' || action.action === 'stand')) {
+      activity.seat = true;
+    }
+    return executePetDirective(action, env);
+  };
+  if (command.kind !== 'sequence') return execute(command);
+
+  const handle = startPetSequence(command, {
+    execute,
+    isCancelled: () => activity.cancelled,
+  });
+  activity.handle = handle;
+  try {
+    return await handle.done;
+  } finally {
+    activity.handle = null;
+  }
+}
+
+export async function runDirectiveActivity(
+  request: PetPerformanceRequest,
+  deps: DirectiveRunDeps,
+): Promise<PetDirectiveOutcome> {
+  const gate = gateOutcome(deps.options());
+  if (gate) return gate;
+  return runCommand(request, deps);
+}

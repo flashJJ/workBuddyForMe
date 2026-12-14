@@ -24,6 +24,8 @@ export interface PerformanceSessionRuntime {
   enterAct(act: string | null): void;
   reset(): void;
   resetIfGeneration(generation: number): boolean;
+  /** 精确释放某 owner 的全部 claims；不按场景/代际误伤新活动。 */
+  release(owner: string): boolean;
   getSnapshot(): SessionSnapshot;
   /** 外部诊断槽位（如 replay）变化时通知订阅者，不改 claims。 */
   refresh(): void;
@@ -112,6 +114,14 @@ export function createPerformanceSessionRuntime(
       return true;
     },
     reset,
+    release(owner) {
+      const entries = Object.entries(state.claims);
+      const nextClaims = Object.fromEntries(entries.filter(([, claim]) => claim.owner !== owner));
+      if (Object.keys(nextClaims).length === entries.length) return false;
+      state = { ...state, claims: nextClaims };
+      changed();
+      return true;
+    },
     getSnapshot() {
       cached ??= sessionSnapshot(state, actId);
       return cached;
