@@ -5,6 +5,7 @@
  * 不在这里静默降级或猜测替代 id（候选推荐属于 P1-3）。
  */
 
+import { isVrmaMotionReference } from '../../media/motion-asset';
 import type { Cue } from '../../script/cues';
 import type { PetPerformanceAction, PetPerformanceCommand } from '../performance/directives';
 import type { PetCapabilityManifest } from './schema';
@@ -59,7 +60,10 @@ export function findMissingCapabilities(
         if (!expressionIds.has(action.tag)) push('expression', action.tag);
         return;
       case 'motion':
-        if (!motionIds.has(action.id)) push('motion', action.id);
+        // vrma: 是动态目录引用；这里没有目录，不能提前判缺失。执行时重新做 story/rig 准入。
+        if (!isVrmaMotionReference(action.id) && !motionIds.has(action.id)) {
+          push('motion', action.id);
+        }
         return;
       case 'pose':
         if (!poseIds.has(action.id)) push('pose', action.id);

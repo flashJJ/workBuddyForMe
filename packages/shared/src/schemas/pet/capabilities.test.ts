@@ -87,6 +87,21 @@ describe('v6.3 M0：未知能力判定', () => {
     expect(findMissingCapabilities(command, manifest)).toEqual([]);
   });
 
+  it('vrma: 动态引用不被静态内置清单误判；127 字符引用可通过指令 schema', () => {
+    const dynamic = petPerformanceCommandSchema.parse({
+      kind: 'motion', id: 'vrma:wave',
+    });
+    expect(findMissingCapabilities(dynamic, manifest)).toEqual([]);
+    const longId = `vrma:${'x'.repeat(122)}`;
+    expect(longId).toHaveLength(127);
+    expect(petPerformanceCommandSchema.safeParse({ kind: 'motion', id: longId }).success).toBe(true);
+    expect(petPerformanceCommandSchema.safeParse({
+      kind: 'motion', id: `vrma:${'x'.repeat(123)}`,
+    }).success).toBe(false);
+    const legacyLong = `motion:${'x'.repeat(120)}`;
+    expect(petPerformanceCommandSchema.safeParse({ kind: 'motion', id: legacyLong }).success).toBe(true);
+  });
+
   it('逐类报出未知 id，并去重保序', () => {
     const command = petPerformanceCommandSchema.parse({
       kind: 'sequence',

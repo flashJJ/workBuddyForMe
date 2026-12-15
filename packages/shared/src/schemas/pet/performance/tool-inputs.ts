@@ -20,6 +20,7 @@ import {
   PET_PERFORMANCE_SAY_MAX_DURATION_MS,
   PET_PERFORMANCE_SAY_MIN_DURATION_MS,
 } from './constants';
+import { MOTION_REFERENCE_MAX } from '../../media/motion-asset';
 import {
   petMoveDestinationSchema,
   petMoveFacingSchema,
@@ -40,6 +41,7 @@ export const PET_PERFORM_TOOL_NAMES = [
 export type PetPerformToolName = (typeof PET_PERFORM_TOOL_NAMES)[number];
 
 const idSchema = z.string().trim().min(1).max(80);
+const motionIdSchema = z.string().trim().min(1).max(MOTION_REFERENCE_MAX);
 const holdMsSchema = z.number().int().min(0).max(PET_PERFORMANCE_MAX_SEQUENCE_MS);
 
 export const petCapabilitiesInputSchema = z
@@ -72,8 +74,8 @@ export type PetSayInput = z.infer<typeof petSayInputSchema>;
 export const petActInputSchema = z
   .object({
     kind: z.enum(['motion', 'pose', 'expression']),
-    /** motion / pose 的 id */
-    id: idSchema.optional(),
+    /** motion 最长 127（兼容 motion:<120 fileRef>）；pose 保持 80。 */
+    id: z.union([motionIdSchema, idSchema]).optional(),
     /** expression 的标签 */
     tag: z.enum(EXPRESSION_TAGS).optional(),
     intensity: z.number().min(0).max(1).optional(),
@@ -88,6 +90,9 @@ export const petActInputSchema = z
     }
     if (value.kind !== 'expression' && !value.id) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['id'], message: `${value.kind} 指令需要 id` });
+    }
+    if (value.kind === 'pose' && value.id && value.id.length > 80) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['id'], message: 'pose id 最长 80' });
     }
   });
 export type PetActInput = z.infer<typeof petActInputSchema>;

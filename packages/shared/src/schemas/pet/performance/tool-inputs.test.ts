@@ -14,6 +14,7 @@ import {
   toSayDirective,
   toStageDirective,
 } from './tool-inputs';
+import { PET_PERFORM_TOOL_INPUT_SCHEMAS } from './tool-schemas';
 
 const MANIFEST = buildPetCapabilityManifest({
   motions: [
@@ -47,9 +48,18 @@ describe('v6.3 M3：工具入参 → 表演指令', () => {
     ).toEqual({ kind: 'expression', tag: 'joy', intensity: 0.8 });
   });
 
-  it('act 缺少 id / tag 时拒绝', () => {
+  it('act 缺少 id / tag 时拒绝；motion 127、pose 80 上限与指令 schema 一致', () => {
     expect(petActInputSchema.safeParse({ kind: 'motion' }).success).toBe(false);
     expect(petActInputSchema.safeParse({ kind: 'expression' }).success).toBe(false);
+    expect(petActInputSchema.safeParse({
+      kind: 'motion', id: `vrma:${'x'.repeat(122)}`,
+    }).success).toBe(true);
+    expect(petActInputSchema.safeParse({
+      kind: 'motion', id: `vrma:${'x'.repeat(123)}`,
+    }).success).toBe(false);
+    expect(petActInputSchema.safeParse({
+      kind: 'pose', id: 'p'.repeat(81),
+    }).success).toBe(false);
   });
 
   it('prop / stage 映射', () => {
@@ -100,6 +110,17 @@ describe('v6.3 M3：工具入参 → 表演指令', () => {
       }).success,
     ).toBe(false);
     expect(petPerformInputSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('U3-3：pet_act 工具声明与运行时长度一致', () => {
+  it('基础 id 允许 127，pose 经 if/then 收紧到 80', () => {
+    const schema = PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_act as {
+      properties: { id: { maxLength: number } };
+      anyOf: Array<{ then: { properties: { id: { maxLength: number } } } }>;
+    };
+    expect(schema.properties.id.maxLength).toBe(127);
+    expect(schema.anyOf[0]?.then.properties.id.maxLength).toBe(80);
   });
 });
 
