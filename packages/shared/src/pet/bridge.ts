@@ -72,6 +72,8 @@ export interface WbfmPetBridge {
   perform(request: PetPerformanceRequest): Promise<PetPerformanceReceipt>;
   /** v6.3 M1：桌宠窗订阅主进程转发的表演指令 */
   onDirective(cb: (request: PetPerformanceRequest) => void): () => void;
+  /** 桌宠窗完成指令订阅后通知主进程；旧 preload 可缺省。 */
+  reportDirectiveReady?(): void;
   /** 主窗：请求中断表演；requestId 缺省停止全部，返回是否找到活动请求 */
   cancelDirective(requestId?: string): Promise<boolean>;
   /** 桌宠窗订阅停止通知；requestId 缺省表示全部活动 */

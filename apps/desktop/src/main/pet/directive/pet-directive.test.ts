@@ -100,6 +100,55 @@ describe('v6.3 M1：表演指令中继', () => {
     expect(sendCancel).toHaveBeenLastCalledWith(timeoutWire);
   });
 
+  it('窗口未 ready 时保留请求且不启动执行超时；markReady 后才投递', async () => {
+    vi.useFakeTimers();
+    const send = vi.fn(() => true);
+    let ready = false;
+    const relay = new PetDirectiveRelay({
+      send, ready: () => ready, readyTimeoutMs: 1_000, timeoutMs: 200,
+    });
+    const pending = relay.perform(request('early'));
+    expect(send).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(800);
+    expect(relay.busy).toBe(true);
+    ready = true;
+    relay.markReady();
+    const wireId = sentIds(send)[0]!;
+    expect(send).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(199);
+    expect(relay.busy).toBe(true);
+    relay.confirm(receipt(wireId));
+    await expect(pending).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  it('ready 等待中定向取消立即 aborted，不向渲染层发取消', async () => {
+    const send = vi.fn(() => true);
+    const sendCancel = vi.fn();
+    const relay = new PetDirectiveRelay({ send, sendCancel, ready: () => false });
+    const pending = relay.perform(request('early-cancel'));
+    expect(relay.requestCancel('early-cancel')).toBe(true);
+    await expect(pending).resolves.toMatchObject({ status: 'aborted', reason: 'cancelled' });
+    expect(send).not.toHaveBeenCalled();
+    expect(sendCancel).not.toHaveBeenCalled();
+    expect(relay.busy).toBe(false);
+  });
+
+  it('ready 超时返回 channel_offline 并释放通道；迟到 ready 不投递', async () => {
+    vi.useFakeTimers();
+    const send = vi.fn(() => true);
+    let ready = false;
+    const relay = new PetDirectiveRelay({
+      send, ready: () => ready, readyTimeoutMs: 500,
+    });
+    const pending = relay.perform(request('early-timeout'));
+    vi.advanceTimersByTime(500);
+    await expect(pending).resolves.toMatchObject({ reason: 'channel_offline' });
+    ready = true;
+    relay.markReady();
+    expect(send).not.toHaveBeenCalled();
+    expect(relay.busy).toBe(false);
+  });
+
   it('已完成的 vrma loop 保留定向取消路由；普通 motion 不保留', async () => {
     const send = vi.fn(() => true);
     const sendCancel = vi.fn();

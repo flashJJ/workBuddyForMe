@@ -4,6 +4,15 @@ import { fakeBridge, flush, setup } from '../directive-test-fixtures';
 
 describe('U3-3 completed vrma loop cancellation', () => {
   afterEach(() => vi.useRealTimers());
+  it('订阅 effect 完成后上报 directive ready', () => {
+    const bridge = fakeBridge();
+    const reportReady = vi.fn();
+    bridge.bridge.reportDirectiveReady = reportReady;
+    const harness = setup(bridge.bridge);
+    expect(reportReady).toHaveBeenCalledTimes(1);
+    harness.unmount();
+  });
+
   it('回执 completed 后按 wire ID 取消仍精确停止 requestKey；重复取消不重复调用', async () => {
     const bridge = fakeBridge();
     const harness = setup(bridge.bridge);

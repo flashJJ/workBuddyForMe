@@ -25,6 +25,9 @@ export interface PetDirectiveRelayDeps {
   now?: () => number;
   setTimeout?: typeof setTimeout;
   clearTimeout?: typeof clearTimeout;
+  /** 新窗口未订阅 onDirective 时为 false；旧调用方缺省视为已就绪。 */
+  ready?: () => boolean;
+  readyTimeoutMs?: number;
 }
 
 interface PendingDirective {
@@ -36,7 +39,8 @@ interface PendingDirective {
   request: PetPerformanceRequest;
   channels: readonly PetDirectiveChannel[];
   resolve(receipt: PetPerformanceReceipt): void;
-  timer: ReturnType<typeof setTimeout>;
+  timer: ReturnType<typeof setTimeout> | null;
+  dispatched: boolean;
 }
 
 const COMPLETED_VRMA_LOOP_ROUTE_LIMIT = 16;
@@ -47,12 +51,16 @@ export class PetDirectiveRelay {
   private readonly completedVrmaLoops = new Map<string, string>();
   private attempt = 0;
   private readonly timeoutOverride?: number;
+  private readonly ready: () => boolean;
+  private readonly readyTimeoutMs: number;
   private readonly now: () => number;
   private readonly setTimer: typeof setTimeout;
   private readonly clearTimer: typeof clearTimeout;
 
   constructor(private readonly deps: PetDirectiveRelayDeps) {
     this.timeoutOverride = deps.timeoutMs;
+    this.ready = deps.ready ?? (() => true);
+    this.readyTimeoutMs = deps.readyTimeoutMs ?? 10_000;
     this.now = deps.now ?? Date.now;
     this.setTimer = deps.setTimeout ?? setTimeout;
     this.clearTimer = deps.clearTimeout ?? clearTimeout;
@@ -85,24 +93,28 @@ export class PetDirectiveRelay {
     // 被截断或包含首尾空格。外部 ID 仅保存在 pending 表，回执时原样恢复。
     const wireId = `a${++this.attempt}`;
     const wireRequest = { ...request, requestId: wireId, rootRequestId: requestId };
-    if (!this.deps.send(wireRequest)) {
-      return Promise.resolve(this.reject(requestId, 'channel_offline', '桌宠未打开', request));
+    if (!this.ready()) {
+      return new Promise<PetPerformanceReceipt>((resolve) => {
+        const pending: PendingDirective = {
+          wireId, requestId, startedAt, request, channels, resolve, timer: null, dispatched: false,
+        };
+        this.pending.set(wireId, pending);
+        pending.timer = this.setTimer(() => {
+          if (this.pending.get(wireId) !== pending) return;
+          this.settleOffline(pending, '桌宠窗口未在超时内就绪');
+        }, this.readyTimeoutMs);
+      });
     }
     return new Promise<PetPerformanceReceipt>((resolve) => {
-      const timer = this.setTimer(() => {
-        const current = this.pending.get(wireId);
-        if (!current || current.timer !== timer) return;
-        this.pending.delete(wireId);
-        this.deps.sendCancel?.(wireId);
-        resolve({
-          requestId, ...association(request), status: 'rejected', ok: false,
-          startedAt, finishedAt: this.now(), reason: 'channel_offline',
-          detail: '桌宠未在超时内回执',
-        });
-      }, this.timeoutOverride ?? directiveTimeoutMs(request.command));
-      this.pending.set(wireId, {
-        wireId, requestId, startedAt, request, channels, resolve, timer,
-      });
+      const pending: PendingDirective = {
+        wireId, requestId, startedAt, request, channels, resolve, timer: null, dispatched: true,
+      };
+      this.pending.set(wireId, pending);
+      if (!this.deps.send(wireRequest)) {
+        this.settleOffline(pending, '桌宠未打开');
+        return;
+      }
+      this.armExecutionTimeout(pending, wireRequest);
     });
   }
 
@@ -112,7 +124,7 @@ export class PetDirectiveRelay {
     const pending = this.pending.get(parsed.data.requestId);
     if (!pending) return;
     this.pending.delete(pending.wireId);
-    this.clearTimer(pending.timer);
+    if (pending.timer) this.clearTimer(pending.timer);
     if (parsed.data.ok && isCompletedVrmaLoop(pending.request.command)) {
       this.completedVrmaLoops.delete(pending.requestId);
       this.completedVrmaLoops.set(pending.requestId, pending.wireId);
@@ -131,6 +143,9 @@ export class PetDirectiveRelay {
   requestCancel(requestId?: string): boolean {
     if (requestId === undefined) {
       if (this.pending.size === 0 && this.completedVrmaLoops.size === 0) return false;
+      for (const pending of [...this.pending.values()]) {
+        if (!pending.dispatched) this.settleCancelled(pending);
+      }
       this.deps.sendCancel?.();
       this.completedVrmaLoops.clear();
       return true;
@@ -139,7 +154,13 @@ export class PetDirectiveRelay {
     if (!externalId) return false;
     const targets = [...this.pending.values()].filter((item) => item.requestId === externalId);
     if (targets.length > 0) {
-      for (const pending of targets) this.deps.sendCancel?.(pending.wireId);
+      for (const pending of targets) {
+        if (pending.dispatched) {
+          this.deps.sendCancel?.(pending.wireId);
+        } else {
+          this.settleCancelled(pending);
+        }
+      }
       return true;
     }
     const completedWireId = this.completedVrmaLoops.get(externalId);
@@ -154,13 +175,63 @@ export class PetDirectiveRelay {
     this.completedVrmaLoops.clear();
     for (const pending of [...this.pending.values()]) {
       this.pending.delete(pending.wireId);
-      this.clearTimer(pending.timer);
+      if (pending.timer) this.clearTimer(pending.timer);
       pending.resolve({
         requestId: pending.requestId, ...association(pending.request),
         status: 'aborted', ok: false, startedAt: pending.startedAt,
         finishedAt: this.now(), reason: 'channel_offline', detail,
       });
     }
+  }
+
+  /** 当前桌宠渲染层已订阅指令通道：投递所有早期等待项。 */
+  markReady(): void {
+    if (!this.ready()) return;
+    // ready 由 manager 在当前 pet webContents 报到时置位；此处不再校验 sender。
+    for (const pending of [...this.pending.values()]) {
+      if (pending.dispatched) continue;
+      const wireRequest = {
+        ...pending.request, requestId: pending.wireId, rootRequestId: pending.requestId,
+      };
+      if (pending.timer) this.clearTimer(pending.timer);
+      pending.dispatched = true;
+      if (!this.deps.send(wireRequest)) {
+        this.settleOffline(pending, '桌宠未打开');
+        continue;
+      }
+      this.armExecutionTimeout(pending, wireRequest);
+    }
+  }
+
+  private armExecutionTimeout(pending: PendingDirective, wireRequest: PetPerformanceRequest): void {
+    const timer = this.setTimer(() => {
+      if (this.pending.get(pending.wireId) !== pending || pending.timer !== timer) return;
+      this.settleOffline(pending, '桌宠未在超时内回执');
+      this.deps.sendCancel?.(pending.wireId);
+    }, this.timeoutOverride ?? directiveTimeoutMs(wireRequest.command));
+    pending.timer = timer;
+  }
+
+  private settleOffline(pending: PendingDirective, detail: string): void {
+    if (this.pending.get(pending.wireId) !== pending) return;
+    this.pending.delete(pending.wireId);
+    if (pending.timer) this.clearTimer(pending.timer);
+    pending.resolve({
+      requestId: pending.requestId, ...association(pending.request),
+      status: 'rejected', ok: false, startedAt: pending.startedAt,
+      finishedAt: this.now(), reason: 'channel_offline', detail,
+    });
+  }
+
+  private settleCancelled(pending: PendingDirective): void {
+    if (this.pending.get(pending.wireId) !== pending) return;
+    this.pending.delete(pending.wireId);
+    if (pending.timer) this.clearTimer(pending.timer);
+    pending.resolve({
+      requestId: pending.requestId, ...association(pending.request),
+      status: 'aborted', ok: false, startedAt: pending.startedAt,
+      finishedAt: this.now(), reason: 'cancelled', detail: '表演已取消',
+    });
   }
 
   private findConflict(channels: readonly PetDirectiveChannel[]): PendingDirective | null {

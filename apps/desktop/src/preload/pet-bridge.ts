@@ -10,6 +10,7 @@ const PET_DIRECTIVE_CHANNEL = 'pet:directive';
 const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
 const PET_DIRECTIVE_RECEIPT_CHANNEL = 'pet:directive-receipt';
 const PET_DIRECTIVE_CANCEL_CHANNEL = 'pet:directive-cancel';
+const PET_DIRECTIVE_READY_CHANNEL = 'pet:directive-ready';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
 
@@ -73,6 +74,7 @@ export const petBridge: WbfmPetBridge = {
   perform: (request) => ipcRenderer.invoke(PET_DIRECTIVE_CHANNEL, request),
   cancelDirective: (requestId?: string) => ipcRenderer.invoke(PET_DIRECTIVE_CANCEL_CHANNEL, requestId) as Promise<boolean>,
   onDirective: (cb) => subscribe(PET_DIRECTIVE_REQUEST_CHANNEL, (payload) => cb(payload as Parameters<typeof cb>[0])),
+  reportDirectiveReady: () => ipcRenderer.send(PET_DIRECTIVE_READY_CHANNEL),
   onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, (payload) => cb(typeof payload === 'string' ? payload : undefined)),
   reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
 };

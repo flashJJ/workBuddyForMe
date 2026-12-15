@@ -17,6 +17,8 @@ export const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
 export const PET_DIRECTIVE_RECEIPT_CHANNEL = 'pet:directive-receipt';
 /** v6.3 M3b：主进程 → 桌宠窗，中断当前 sequence（导演台「停止」） */
 export const PET_DIRECTIVE_CANCEL_CHANNEL = 'pet:directive-cancel';
+/** 桌宠渲染层完成 onDirective 订阅后 → 主进程；仅当前 pet webContents 有效。 */
+export const PET_DIRECTIVE_READY_CHANNEL = 'pet:directive-ready';
 /** 单步请求-响应超时：say 最长 15s，留 5s 余量 */
 export const PET_DIRECTIVE_TIMEOUT_MS = 20_000;
 /** v6.3 M2：按命令估算时长后追加的余量（sequence 可达 30s） */

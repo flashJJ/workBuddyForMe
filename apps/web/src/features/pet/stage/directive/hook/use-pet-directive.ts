@@ -201,6 +201,8 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
         report(bridge, requestId, request, outcome, startedAt);
       })();
     });
+    // 必须在 onDirective 注册之后报到，主进程才可投递早期等待的请求。
+    bridge.reportDirectiveReady?.();
     return unsubscribe;
   }, [bridge, propPlan, registry, completedLoops]);
 

@@ -3,6 +3,7 @@ import { petPerformanceReceiptSchema } from '@wbfm/shared/schemas';
 import {
   PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_CHANNEL,
+  PET_DIRECTIVE_READY_CHANNEL,
   PET_DIRECTIVE_RECEIPT_CHANNEL,
 } from '@wbfm/shared/pet';
 import { registerPetIpc, type PetIpcActions } from '../pet-ipc';
@@ -33,6 +34,7 @@ function actions(): PetIpcActions {
     confirmModel: vi.fn(),
     performDirective: vi.fn(async () => completedReceipt()),
     confirmDirective: vi.fn(),
+    markDirectiveReady: vi.fn(),
     cancelDirective: vi.fn(() => true),
   };
 }
@@ -62,6 +64,14 @@ describe('v6.3 M1：pet:directive IPC', () => {
     expect(act.confirmDirective).not.toHaveBeenCalled();
     ipcKit.emit(PET_DIRECTIVE_RECEIPT_CHANNEL, pet, completedReceipt());
     expect(act.confirmDirective).toHaveBeenCalledWith(completedReceipt());
+  });
+
+  it('只有当前 pet sender 的 ready 才释放主进程等待', () => {
+    const { ipcKit, act, main, pet } = setup();
+    ipcKit.emit(PET_DIRECTIVE_READY_CHANNEL, main);
+    expect(act.markDirectiveReady).not.toHaveBeenCalled();
+    ipcKit.emit(PET_DIRECTIVE_READY_CHANNEL, pet);
+    expect(act.markDirectiveReady).toHaveBeenCalledTimes(1);
   });
 
   it('非主窗 invoke 返回拒绝回执，且不触达 relay', async () => {

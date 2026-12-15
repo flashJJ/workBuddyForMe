@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PET_DIRECTIVE_CANCEL_CHANNEL } from '@wbfm/shared/pet';
+import { PET_DIRECTIVE_CANCEL_CHANNEL, PET_DIRECTIVE_READY_CHANNEL } from '@wbfm/shared/pet';
 
 vi.mock('electron', () => ({ Menu: { buildFromTemplate: vi.fn(), popup: vi.fn() } }));
 
@@ -14,11 +14,12 @@ describe('PetManager directive IPC wiring', () => {
   let manager: PetManager;
   let ipcKit: ReturnType<typeof createFakeIpc>;
   let main: ReturnType<typeof createFakeMain>;
+  let pet: ReturnType<typeof createFakePetWindow>;
 
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-pet-directive-'));
     main = createFakeMain();
-    const pet = createFakePetWindow();
+    pet = createFakePetWindow();
     ipcKit = createFakeIpc();
     manager = new PetManager({
       userDataDir: dir,
@@ -42,6 +43,23 @@ describe('PetManager directive IPC wiring', () => {
     const cancel = vi.spyOn(manager, 'cancelDirective');
     expect(await ipcKit.invoke(PET_DIRECTIVE_CANCEL_CHANNEL, main.webContents, 'req-a')).toBe(false);
     expect(cancel).toHaveBeenCalledWith('req-a');
+  });
+
+  it('新窗口 ready 前请求等待，当前 pet ready 后才发送', async () => {
+    const request = { requestId: 'req-ready', command: { kind: 'say', text: '你好' } };
+    const pending = manager.performDirective(request);
+    expect(pet.wc.send).not.toHaveBeenCalledWith('pet:directive-request', expect.anything());
+
+    ipcKit.emit(PET_DIRECTIVE_READY_CHANNEL, main.webContents);
+    expect(pet.wc.send).not.toHaveBeenCalledWith('pet:directive-request', expect.anything());
+    ipcKit.emit(PET_DIRECTIVE_READY_CHANNEL, pet.wc);
+    await vi.waitFor(() => expect(pet.wc.send).toHaveBeenCalledWith(
+      'pet:directive-request', expect.objectContaining({ rootRequestId: 'req-ready' }),
+    ));
+    manager.confirmDirective({
+      requestId: 'a1', status: 'completed', ok: true, startedAt: 1, finishedAt: 2,
+    });
+    await expect(pending).resolves.toMatchObject({ requestId: 'req-ready', status: 'completed' });
   });
 
   it('perform 仍走 manager relay，并保持 IPC 入参不变', async () => {

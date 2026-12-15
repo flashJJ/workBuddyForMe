@@ -9,6 +9,7 @@
 import {
   PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_CHANNEL,
+  PET_DIRECTIVE_READY_CHANNEL,
   PET_DIRECTIVE_RECEIPT_CHANNEL,
 } from '@wbfm/shared/pet';
 import type { PetPerformanceReceipt } from '@wbfm/shared/schemas';
@@ -56,6 +57,8 @@ export interface PetIpcActions {
   performDirective(raw: unknown): Promise<PetPerformanceReceipt>;
   /** v6.3 M1：桌宠窗上报指令回执 */
   confirmDirective(raw: unknown): void;
+  /** 当前桌宠窗完成指令订阅，释放主进程早期等待请求。 */
+  markDirectiveReady(): void;
   /** v6.3 M3b：主窗请求停止表演；requestId 缺省停止全部活动 */
   cancelDirective(requestId?: string): boolean;
 }
@@ -145,6 +148,9 @@ export function registerPetIpc(
     // 只有缺省表示全部；null/数字等非法值不得被旧兼容写法变成广播。
     if (requestId !== undefined && typeof requestId !== 'string') return false;
     return actions.cancelDirective(requestId);
+  });
+  ipc.on(PET_DIRECTIVE_READY_CHANNEL, (event) => {
+    if (guards.fromPet(event.sender)) actions.markDirectiveReady();
   });
   ipc.on(PET_DIRECTIVE_RECEIPT_CHANNEL, (event, raw) => {
     if (guards.fromPet(event.sender)) actions.confirmDirective(raw);

@@ -69,6 +69,7 @@ export class PetManager {
   private readonly runtime: PetRuntime;
   /** v6.3 M1：表演指令中继（请求-响应 + 超时） */
   private readonly directives: PetDirectiveRelay;
+  private directiveReady = false;
   /** v6.4 M1：私聊独立窗打开器（由 index.ts 注入；缺省保持 v6.3 主窗路径） */
   private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
   /** v6.4 M2：语音出口判定（中继/表演指令只接受 owner） */
@@ -109,6 +110,7 @@ export class PetManager {
       getWorkArea: deps.getWorkArea,
     });
     this.directives = new PetDirectiveRelay({
+      ready: () => this.directiveReady,
       send: (request) => {
         const win = this.win;
         if (!win || win.isDestroyed()) return false;
@@ -139,6 +141,7 @@ export class PetManager {
       return this.swapModel(target);
     }
     const win = this.createWindow(target);
+    this.directiveReady = false;
     this.attachWindow(win);
     this.currentModelId = target;
     this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -177,6 +180,12 @@ export class PetManager {
   /** v6.3 M1：桌宠渲染层回执（IPC 已校验发送方） */
   confirmDirective(raw: unknown): void { this.directives.confirm(raw); }
 
+  markDirectiveReady(): void {
+    if (!this.isOpen()) return;
+    this.directiveReady = true;
+    this.directives.markReady();
+  }
+
   /**
    * v6.3 M3b：停止当前表演（导演台「停止」）。
    * 只有确实有未完成指令时才通知渲染层；返回是否发出中断。
@@ -199,6 +208,7 @@ export class PetManager {
     this.win = null; // 先摘引用：旧窗 closed 时身份不匹配，不会回收随后的新窗
     old.destroy();
     const win = this.createWindow(target);
+    this.directiveReady = false;
     this.attachWindow(win);
     this.currentModelId = target;
     this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -401,6 +411,7 @@ export class PetManager {
         confirmModel: (modelId) => this.confirmModel(modelId),
         performDirective: (raw) => this.performDirective(raw),
         confirmDirective: (raw) => this.confirmDirective(raw),
+        markDirectiveReady: () => this.markDirectiveReady(),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
       },
       {
@@ -458,6 +469,7 @@ export class PetManager {
     // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
     this.drag.end(null);
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
+    this.directiveReady = false;
     this.directives.cancel(); // v6.3 M1：未完成指令以 aborted 结束
     this.runtime.reset();
     this.hoverPoller.stop();
