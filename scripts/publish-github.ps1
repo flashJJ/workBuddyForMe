@@ -3,7 +3,7 @@
 #
 # 用法：
 #   pwsh -File scripts/publish-github.ps1                  # 只重放本地 public
-#   pwsh -File scripts/publish-github.ps1 -Push            # 重放并推 origin main
+#   pwsh -File scripts/publish-github.ps1 -Push            # 重放并推 github main
 #   pwsh -File scripts/publish-github.ps1 -Push -Tag v6.18.0   # 并把该快照打成发布 tag
 #
 # 排除规则：blog/ 全量剔除；docs/ 仅保留 docs/roadmap/（公开发行说明）。
@@ -165,10 +165,11 @@ if (-not $Push) {
   exit 0
 }
 
-Invoke-Git @('push', '--force', 'origin', 'refs/heads/public:refs/heads/main') | Out-Null
-Write-Host '已推送 origin main（GitHub）'
+# origin 已指向工蜂私有镜像；公开副本只能推送到显式命名的 github 远程。
+Invoke-Git @('push', '--force', 'github', 'refs/heads/public:refs/heads/main') | Out-Null
+Write-Host '已推送 github main（GitHub）'
 
 if ($Tag) {
-  Invoke-Git @('push', 'origin', "$($currentSha):refs/tags/$Tag") | Out-Null
+  Invoke-Git @('push', 'github', "$($currentSha):refs/tags/$Tag") | Out-Null
   Write-Host "已在 GitHub 创建 tag $Tag -> $currentSha"
 }
