@@ -77,7 +77,8 @@ export type { PetProgramStore };
 
 /** v6.3 M3：桌宠表演桥（由 web 容器注入；未提供时宠物工具明确不可用） */
 export interface PetToolBridge {
-  capabilities(): PetCapabilityManifest;
+  /** 允许 Web 侧查询当前 rig/目录；通道失败时由注入方回落静态清单。 */
+  capabilities(): PetCapabilityManifest | Promise<PetCapabilityManifest>;
   perform(
     command: PetPerformanceCommand,
     signal?: AbortSignal,

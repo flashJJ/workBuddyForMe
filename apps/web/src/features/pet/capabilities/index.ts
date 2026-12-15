@@ -5,4 +5,10 @@
  */
 export { getPetCapabilityManifest, sceneDurationMs, scenePropIds } from './manifest';
 export { withCatalogMotions } from './dynamic-manifest';
+export {
+  buildRigScopedPetManifest,
+  getCurrentPetCapabilityManifest,
+  type MotionManifestSource,
+} from './server-manifest';
 export { createPetPerformanceBridge } from './performance-bridge';
+export { createPetServerBridge } from './server-bridge';

@@ -8,15 +8,16 @@ import { createPetChannelClient, type PetProgramStore } from '@wbfm/core/pet';
 import type { PetToolBridge } from '@wbfm/core/tools';
 import { PET_PERFORM_REQUEST_TIMEOUT_MS } from '@wbfm/shared/pet';
 import type { PetPerformanceCommand, PetPerformanceReceipt } from '@wbfm/shared/schemas';
-import { getPetCapabilityManifest } from './manifest';
+import { getCurrentPetCapabilityManifest, type MotionManifestSource } from './server-manifest';
 
 export function createPetPerformanceBridge(options: {
   programs?: PetProgramStore;
-} = {}): PetToolBridge {
+  motions: MotionManifestSource;
+}): PetToolBridge {
   // 长序列表演可达 30s，不能沿用控制通道默认的 10s 超时
   const client = createPetChannelClient({ timeoutMs: PET_PERFORM_REQUEST_TIMEOUT_MS });
   return {
-    capabilities: () => getPetCapabilityManifest(),
+    capabilities: () => getCurrentPetCapabilityManifest({ motions: options.motions }),
     async perform(
       command: PetPerformanceCommand,
       signal?: AbortSignal,

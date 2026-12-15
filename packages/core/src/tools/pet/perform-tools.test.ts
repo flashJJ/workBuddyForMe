@@ -72,6 +72,14 @@ describe('v6.3 M3：桌宠内部工具', () => {
     expect(ctx.pet!.budget.calls).toBe(0);
   });
 
+  it('支持异步 capability provider，不把 Promise 当清单', async () => {
+    const { ctx } = context();
+    ctx.pet!.capabilities = async () => MANIFEST;
+    const result = await petCapabilitiesTool.run({ kind: 'motions' }, ctx);
+    expect(result.ok).toBe(true);
+    expect(JSON.parse(result.output)).toMatchObject({ digest: MANIFEST.digest });
+  });
+
   it('pet_say / pet_act 转成指令并执行', async () => {
     const { ctx, perform } = context();
     await petSayTool.run({ text: '你好' }, ctx);

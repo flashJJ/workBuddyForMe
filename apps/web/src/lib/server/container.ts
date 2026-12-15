@@ -56,7 +56,7 @@ import { registerExitCleanup } from './container-exit';
 import { ensureServerScheduler } from './server-scheduler';
 import { closeBrowserSession } from './browser-session-close';
 import { createToolBreaker, createToolRuntime } from '@wbfm/core/tools';
-import { createPetPerformanceBridge } from '@/features/pet/capabilities'; import { createPetProgramService } from '@wbfm/core/pet';
+import { createPetServerBridge } from '@/features/pet/capabilities';
 import { createWebCipher, type SecretCipher } from '@wbfm/core/secrets';
 import { createApprovalRegistry, createWorkSignalHub } from '@wbfm/core/work-signal';
 import { createRunCompletionService, createStagePlanService, createWorkPlanService } from '@wbfm/core/work-plan';
@@ -105,7 +105,8 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const taskGrants = createTaskGrantRegistry();
   const search = createSearchService({ db, cipher });
   const deps: ServiceDeps = { db, cipher, search, mcp, permissions, confirmations, approvals, skills, breakers, taskGrants };
-  deps.pet = createPetPerformanceBridge({ programs: createPetProgramService({ db }) });
+  const motionsService = createMotionService(db);
+  deps.pet = createPetServerBridge(db, motionsService);
   const attachments = createAttachmentService(deps); deps.artifacts = attachments;
   const audit = createAuditService(db); deps.audit = audit;
   deps.closeBrowserSession = closeBrowserSession;
@@ -166,8 +167,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   // v0.8：flow 运行服务（内部复用 runtime；回填 resolver 打破构造环，
   // resolveTool 仅在实际遇到 flow:<id> 时懒调用）
   const workflows = createWorkflowRepository(db);
-  // v2.11：能力包 effect 需要动作服务；同一实例供容器返回
-  const motionsService = createMotionService(db);
+  // v2.11：能力包 effect 需要动作服务；复用上方同一实例
   const capabilities = createCapabilityServiceForApp({ deps, skills, mcp, workflows, motions: motionsService });
   // v2.17 M4：能力目录复用同一能力服务（同一份安装/验签/回滚语义）
   deps.capabilityCatalog = createCapabilityCatalog({ capabilities });

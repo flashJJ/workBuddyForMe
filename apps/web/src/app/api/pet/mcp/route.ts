@@ -8,7 +8,7 @@ import {
 } from '@wbfm/core/mcp';
 import { readJsonBody } from '@/lib/server/validation';
 import { getServices } from '@/lib/server/container';
-import { getPetCapabilityManifest } from '@/features/pet/capabilities';
+import { getCurrentPetCapabilityManifest } from '@/features/pet/capabilities';
 import {
   assertLoopbackHost,
   authenticatePetEndpoint,
@@ -72,7 +72,10 @@ export async function POST(request: Request): Promise<Response> {
   }
   const context = createPetMcpContext({
     client,
-    capabilities: getPetCapabilityManifest,
+    capabilities: () => getCurrentPetCapabilityManifest({
+      motions: getServices().motions,
+      client,
+    }),
     // M3b：节目存 meta KV，服务无内部缓存，这里按请求取同一份数据
     programs: createPetProgramService({ db: getServices().db }),
   });

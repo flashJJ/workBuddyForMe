@@ -15,8 +15,8 @@ export const PET_MCP_SERVER_INFO = { name: 'wbfm-pet', version: '6.3.0' } as con
 
 export interface PetMcpContextDeps {
   client: PetChannelClient;
-  /** v6.3 M3：能力清单真源（web 注入；缺省时 pet_capabilities 返回不可用） */
-  capabilities?: () => PetCapabilityManifest;
+  /** v6.3 M3：能力清单真源（web 注入；支持当前 rig 异步投影） */
+  capabilities?: () => PetCapabilityManifest | Promise<PetCapabilityManifest>;
   /** v6.3 M3b：她的小节目（缺省时 programId 复用不可用） */
   programs?: PetProgramStore;
 }

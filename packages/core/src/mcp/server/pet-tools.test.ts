@@ -132,6 +132,13 @@ describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5）', () => {
     const result = await ctx.callTool('pet_capabilities', { kind: 'motions' });
     expect(textOf(result!)).toMatchObject({ digest: MANIFEST.digest, kind: 'motions' });
 
+    const asyncCtx = createPetMcpContext({
+      client: fakeClient(),
+      capabilities: async () => MANIFEST,
+    });
+    const asyncResult = await asyncCtx.callTool('pet_capabilities', { kind: 'motions' });
+    expect(textOf(asyncResult!)).toMatchObject({ digest: MANIFEST.digest });
+
     const missing = createPetMcpContext({ client: fakeClient() });
     const unavailable = await missing.callTool('pet_capabilities', {});
     expect(unavailable?.isError).toBe(true);

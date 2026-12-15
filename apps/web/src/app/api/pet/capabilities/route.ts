@@ -1,12 +1,8 @@
 import { ApiError } from '@wbfm/shared/errors';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
-import { getPetCapabilityManifest, withCatalogMotions } from '@/features/pet/capabilities';
-import {
-  normalizeRig,
-  projectUnifiedMotionCatalog,
-  type UnifiedRig,
-} from '@/features/avatar/motion/catalog';
+import { getPetCapabilityManifest, buildRigScopedPetManifest } from '@/features/pet/capabilities';
+import type { UnifiedRig } from '@/features/avatar/motion/catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,13 +18,7 @@ export const GET = defineRoute(async ({ request, services }) => {
   if (rawRig !== null && rawRig !== 'unknown' && !RIG_VALUES.includes(rawRig as UnifiedRig)) {
     throw new ApiError('VALIDATION_ERROR', 'rig 必须是 vrm0、vrm1、live2d 或 unknown');
   }
-  const base = getPetCapabilityManifest();
-  if (rawRig === null) return jsonOk(base);
-  const rig = rawRig === 'unknown' ? null : normalizeRig(rawRig) ?? null;
-  const catalog = projectUnifiedMotionCatalog({
-    motions: [],
-    motionAssets: services.motions.list(),
-    ...(rig ? { rig } : {}),
-  });
-  return jsonOk(withCatalogMotions(base, { rig, catalog }));
+  if (rawRig === null) return jsonOk(getPetCapabilityManifest());
+  const rig = rawRig === 'unknown' ? null : rawRig as UnifiedRig;
+  return jsonOk(buildRigScopedPetManifest(services.motions, rig));
 });

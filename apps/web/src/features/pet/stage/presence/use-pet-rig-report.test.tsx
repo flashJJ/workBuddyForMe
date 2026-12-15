@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { usePetRigReport } from './use-pet-rig-report';
 
@@ -11,7 +11,7 @@ vi.mock('@wbfm/shared/schemas', () => ({
   isVrmAvatarId: (id: string) => id.startsWith('vrm:'),
 }));
 
-afterEach(() => { reportRig.mockClear(); });
+afterEach(() => { reportRig.mockClear(); vi.useRealTimers(); });
 
 describe('usePetRigReport', () => {
   it('VRM ready 后读取真实控制器 rig；切换/卸载清空', () => {
@@ -27,9 +27,18 @@ describe('usePetRigReport', () => {
     expect(reportRig).toHaveBeenLastCalledWith(null, 'vrm:custom');
   });
 
-  it('VRM 控制器尚未提供 rig 时只上报 null，不按模型 ID 猜版本', () => {
+  it('VRM rig 尚未就绪时有限重试，读到后停止；卸载清理定时器', async () => {
+    vi.useFakeTimers();
     const controllerRef = { current: {} };
-    renderHook(() => usePetRigReport('vrm:custom', controllerRef, 0));
+    const { unmount } = renderHook(() => usePetRigReport('vrm:custom', controllerRef, 0));
+    expect(reportRig).toHaveBeenLastCalledWith(null, 'vrm:custom');
+    controllerRef.current = { rig: 'vrm0' };
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(reportRig).toHaveBeenLastCalledWith('vrm0', 'vrm:custom');
+    const calls = reportRig.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+    expect(reportRig).toHaveBeenCalledTimes(calls);
+    unmount();
     expect(reportRig).toHaveBeenLastCalledWith(null, 'vrm:custom');
   });
 

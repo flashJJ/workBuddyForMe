@@ -98,7 +98,7 @@ function receiptResult(
 
 export function createPetToolHandlers(
   client: PetChannelClient,
-  capabilities?: () => PetCapabilityManifest,
+  capabilities?: () => PetCapabilityManifest | Promise<PetCapabilityManifest>,
   programs?: PetProgramStore,
 ): Map<PetMcpToolName, PetToolHandler> {
   const command = (request: PetCommandRequest) => async () => text(await client.command(request));
@@ -117,7 +117,7 @@ export function createPetToolHandlers(
     // P1-3：未知能力附候选，MCP 客户端可自行重试一次
     const suggestions =
       receipt.status !== 'completed' && receipt.missing?.length && capabilities
-        ? suggestCapabilityIds(capabilities(), receipt.missing)
+        ? suggestCapabilityIds(await capabilities(), receipt.missing)
         : undefined;
     return receiptResult(receipt, { ...(program ? { program } : {}), suggestions });
   };
@@ -193,7 +193,9 @@ export function createPetToolHandlers(
             content: [{ type: 'text', text: '能力清单不可用（服务端未注入注册表）' }],
           };
         }
-        return text(filterPetCapabilityManifest(capabilities(), input, programs?.list() ?? []));
+        return text(filterPetCapabilityManifest(
+          await capabilities(), input, programs?.list() ?? [],
+        ));
       },
     ],
     ['pet_act', async (args) => perform(toActDirective(parse(petActInputSchema, args)))],

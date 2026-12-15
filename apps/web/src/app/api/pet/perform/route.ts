@@ -2,6 +2,7 @@ import { ApiError } from '@wbfm/shared/errors';
 import { petPerformanceCommandSchema } from '@wbfm/shared/schemas';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, readJsonBody } from '@/lib/server/validation';
+import { getServices } from '@/lib/server/container';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { createPetPerformanceBridge } from '@/features/pet/capabilities';
 
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
 export const POST = defineRoute(async ({ request }) => {
   const command = parseBody(petPerformanceCommandSchema, await readJsonBody(request));
   try {
-    const receipt = await createPetPerformanceBridge().perform(command);
+    const receipt = await createPetPerformanceBridge({ motions: getServices().motions }).perform(command);
     return jsonOk({ receipt });
   } catch (error) {
     const message = error instanceof Error ? error.message : '桌宠表演失败';

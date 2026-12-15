@@ -90,10 +90,9 @@ async function runCommand(
     const completed = receipt.status === 'completed';
     const reason = receipt.reason ? `：${receipt.reason}` : '';
     // P1-3：未知能力时附最接近的候选，让模型能自我修正一次
-    const suggestions =
-      !completed && receipt.missing?.length
-        ? suggestCapabilityIds(pet.capabilities(), receipt.missing)
-        : [];
+    const suggestions = !completed && receipt.missing?.length
+      ? suggestCapabilityIds(await pet.capabilities(), receipt.missing)
+      : [];
     return {
       ok: completed,
       output: JSON.stringify({
@@ -146,10 +145,10 @@ function tool(
   };
 }
 
-export const petCapabilitiesTool = tool('pet_capabilities', (raw, ctx) => {
+export const petCapabilitiesTool = tool('pet_capabilities', async (raw, ctx) => {
   const input = parse(petCapabilitiesInputSchema, raw);
   if (!ctx.pet) return unavailable();
-  const manifest = ctx.pet.capabilities();
+  const manifest = await ctx.pet.capabilities();
   return {
     ok: true,
     output: JSON.stringify(

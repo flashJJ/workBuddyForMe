@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
+import { getPetCapabilityManifest } from '@/features/pet/capabilities';
 
 const list = vi.fn(() => [] as unknown[]);
 vi.mock('@/lib/server/container', () => ({
@@ -30,6 +31,7 @@ describe('GET /api/pet/capabilities', () => {
   it('无 rig 保持静态清单；有效 rig 只追加 story 可播放目录动作', async () => {
     const staticBody = await (await GET(new Request('http://x/api/pet/capabilities'))).json();
     expect(staticBody.data.rig).toBeUndefined();
+    expect(staticBody.data.digest).toBe(getPetCapabilityManifest().digest);
     expect(staticBody.data.motions.some((motion: { id: string }) => motion.id === 'vrma:story')).toBe(false);
 
     const response = await GET(new Request('http://x/api/pet/capabilities?rig=vrm1'));
