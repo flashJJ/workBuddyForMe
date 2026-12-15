@@ -73,6 +73,19 @@ export type MeetingLiveAction =
   | { type: 'calibration'; needed: boolean }
   | { type: 'load_error'; value: boolean };
 
+/** SSE 副作用必须在 dispatch 前同步判定；React state 在同一批帧内尚未重渲染。 */
+export function shouldApplyMeetingTurnState(
+  state: MeetingLiveState,
+  event: { state: Exclude<MeetingTurnState, null>; revision?: number },
+): boolean {
+  return shouldApplyMeetingTurnEvent(
+    state.snapshotReady || state.idleRevision > 0
+      ? { active: state.turnBusy, revision: state.idleRevision, state: state.turnState }
+      : null,
+    event,
+  );
+}
+
 export function reduceMeetingLiveState(
   state: MeetingLiveState,
   action: MeetingLiveAction,
@@ -136,10 +149,7 @@ export function reduceMeetingLiveState(
         lastTurnEventAt: action.at ?? Date.now(),
       };
     case 'turn_state': {
-      if (action.revision !== undefined && !shouldApplyMeetingTurnEvent(
-        state.snapshotReady ? { active: state.turnBusy, revision: state.idleRevision, state: state.turnState } : null,
-        { revision: action.revision, state: action.state },
-      )) return state;
+      if (!shouldApplyMeetingTurnState(state, action)) return state;
       const revision = action.revision ?? (state.idleRevision + 1);
       if (action.revision === undefined && revision < state.idleRevision) return state;
       return {

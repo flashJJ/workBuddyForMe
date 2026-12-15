@@ -13,7 +13,12 @@ import {
   type MeetingAdapterState,
 } from '@wbfm/core/stage-client';
 import type { StageController } from './use-stage-controller';
-import { initialMeetingLiveState, reduceMeetingLiveState, type MeetingLiveState } from './meeting/meeting-live-state';
+import {
+  initialMeetingLiveState,
+  reduceMeetingLiveState,
+  type MeetingLiveAction,
+  type MeetingLiveState,
+} from './meeting/meeting-live-state';
 import { nextSseRetryDelay, waitForSseRetry } from './meeting/sse/meeting-sse-retry';
 
 export { nextSseRetryDelay, waitForSseRetry } from './meeting/sse/meeting-sse-retry';
@@ -32,7 +37,8 @@ const MEETING_EVENT_NAMES = new Set<RawSseEvent['event']>([
 const CALIBRATIONS_TO_RESET = 2;
 
 type MeetingFrame = Parameters<typeof adaptMeetingFrame>[1];
-type MeetingDispatch = React.Dispatch<Parameters<typeof reduceMeetingLiveState>[1]>;
+/** 返回 false 表示 turn_state 被 revision/状态顺序拒绝，调用方不得执行副作用。 */
+type MeetingDispatch = (action: MeetingLiveAction) => boolean;
 
 /** 开声后 speaker/字幕归 TTS 播放队列；焦点、动作和转录状态仍实时消费。 */
 export function dispatchMeetingDirections(
@@ -62,7 +68,10 @@ interface ConsumeContext {
 function consumeMeetingFrame(frame: MeetingFrame, context: ConsumeContext): void {
   const { dispatch, controller } = context;
   if (frame.event === 'meeting_turn_state') {
-    dispatch({ type: 'turn_state', state: frame.data.state, revision: frame.data.revision });
+    const accepted = dispatch({
+      type: 'turn_state', state: frame.data.state, revision: frame.data.revision,
+    });
+    if (!accepted) return;
     if (frame.data.state !== 'running') context.ignoreDeltaRef.current = true;
     if (frame.data.state === 'stopped' || frame.data.state === 'interrupted') controller.clearSpeech();
   } else if (frame.event === 'meeting_turn') {
@@ -108,7 +117,18 @@ export function useMeetingStage(
   overridesRef.current = avatarOverrides;
   const voiceEnabledRef = React.useRef(voiceEnabled);
   voiceEnabledRef.current = voiceEnabled;
-  const [state, dispatch] = React.useReducer(reduceMeetingLiveState, undefined, initialMeetingLiveState);
+  const [state, setState] = React.useState(initialMeetingLiveState);
+  const liveStateRef = React.useRef(state);
+  const dispatch = React.useCallback((action: MeetingLiveAction): boolean => {
+    const current = liveStateRef.current;
+    const next = reduceMeetingLiveState(current, action);
+    const accepted = action.type !== 'turn_state' || next !== current;
+    if (accepted) {
+      liveStateRef.current = next;
+      setState(next);
+    }
+    return accepted;
+  }, []);
   const [members, setMembers] = React.useState<MeetingDetailView['members']>([]);
   const memberCount = members.filter((m) => !m.missing).length;
   const [cast, setCast] = React.useState<StageController['cast']>([]);
@@ -131,7 +151,9 @@ export function useMeetingStage(
     appliedCastSignatureRef.current = '';
     setMembers([]);
     setCast([]);
-    dispatch({ type: 'reset' });
+    const reset = initialMeetingLiveState();
+    liveStateRef.current = reset;
+    setState(reset);
 
     const terminate = () => {
       terminal = true;
