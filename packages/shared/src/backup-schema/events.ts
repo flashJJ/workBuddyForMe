@@ -21,6 +21,8 @@ export const eventsTrackManifestSchema = z.object({
   modInstallCount: z.number().int().min(0).optional(),
   /** v2.0 M5：VRM 形象引用条数（vrmAvatars.json，仅元数据不带二进制；缺省 0） */
   vrmAvatarCount: z.number().int().min(0).optional(),
+  /** v7.4：VRMA 待机动作元数据引用条数（motionAssets.json，不含动作二进制；旧档缺省 0） */
+  motionAssetCount: z.number().int().min(0).optional(),
   /** v2.6：长期记忆条数（memories.json；v6 及更早缺省 0） */
   memoryCount: z.number().int().min(0).optional(),
   /** v2.6：会议结论条数（meetingConclusions.json；v6 及更早缺省 0） */

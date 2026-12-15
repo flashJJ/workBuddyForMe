@@ -27,7 +27,8 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
     'storyReviewSources.json',
   ];
   const hasEventsPayload =
-    files.has('events.json') || meetingMemoryFiles.some((name) => files.has(name));
+    files.has('events.json') || files.has('motionAssets.json') ||
+    meetingMemoryFiles.some((name) => files.has(name));
   if (
     hasEventsPayload &&
     ((manifest.tracks.events?.scheduleCount ?? 0) > 0 ||
@@ -43,6 +44,7 @@ export function determineTracks(manifest: BackupManifest, files: ReadonlyMap<str
       (manifest.tracks.events?.relationshipMilestoneCount ?? 0) > 0 ||
       (manifest.tracks.events?.modInstallCount ?? 0) > 0 ||
       (manifest.tracks.events?.vrmAvatarCount ?? 0) > 0 ||
+      (manifest.tracks.events?.motionAssetCount ?? 0) > 0 ||
       (manifest.tracks.events?.memoryCount ?? 0) > 0 ||
       // v5.3：只有工作区页面的归档也要恢复 events 轨
       (manifest.tracks.events?.workspaceFileCount ?? 0) > 0 ||

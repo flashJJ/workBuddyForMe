@@ -13,9 +13,16 @@ type NumericEventsManifestKey = {
   [K in keyof EventsManifest]-?: EventsManifest[K] extends number | undefined ? K : never;
 }[keyof EventsManifest];
 
-function isAfter(value: unknown, since: string): boolean {
+export function isAfter(value: unknown, since: string): boolean {
   if (typeof value !== 'string' || value.length === 0) return true;
-  return value > since;
+  // v032 默认 createdAt 是 SQLite UTC `YYYY-MM-DD HH:mm:ss`，不能直接与 ISO since 做字符串比较。
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
+    ? `${value.replace(' ', 'T')}Z`
+    : value;
+  const time = Date.parse(normalized);
+  const sinceTime = Date.parse(since);
+  if (Number.isNaN(time) || Number.isNaN(sinceTime)) return value > since;
+  return time > sinceTime;
 }
 
 function parseArray<T>(raw: string | undefined): T[] | null {
@@ -120,6 +127,7 @@ export function filterEventsFiles(
     ['relationshipMilestones.json', 'relationshipMilestoneCount'],
     ['modInstalls.json', 'modInstallCount'],
     ['vrmAvatars.json', 'vrmAvatarCount'],
+    ['motionAssets.json', 'motionAssetCount'],
     ['memories.json', 'memoryCount'],
     ['meetingConclusions.json', 'meetingConclusionCount'],
     ['meetingActionItems.json', 'meetingActionItemCount'],
@@ -264,6 +272,7 @@ export function eventsTotal(manifest: EventsManifest): number {
     (manifest.relationshipMilestoneCount ?? 0) +
     (manifest.modInstallCount ?? 0) +
     (manifest.vrmAvatarCount ?? 0) +
+    (manifest.motionAssetCount ?? 0) +
     (manifest.memoryCount ?? 0) +
     (manifest.meetingConclusionCount ?? 0) +
     (manifest.meetingActionItemCount ?? 0) +

@@ -5,7 +5,7 @@ import {
   STORY_THREAD_STATUSES,
 } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '@wbfm/database';
-import { restoreStoryReviews, type StoryReviewRestoreCounts } from './story-review';
+import { restoreStoryReviews, type StoryReviewRestoreCounts } from './story-line/review';
 
 const id = z.string().min(1).max(160);
 const timestamp = z.string().min(1);
