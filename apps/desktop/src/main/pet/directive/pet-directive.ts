@@ -39,8 +39,12 @@ interface PendingDirective {
   timer: ReturnType<typeof setTimeout>;
 }
 
+const COMPLETED_VRMA_LOOP_ROUTE_LIMIT = 16;
+
 export class PetDirectiveRelay {
   private readonly pending = new Map<string, PendingDirective>();
+  /** loop VRMA 回执即完成，但 clip 仍在播：保留外部 request → wire 的定向取消路由。 */
+  private readonly completedVrmaLoops = new Map<string, string>();
   private attempt = 0;
   private readonly timeoutOverride?: number;
   private readonly now: () => number;
@@ -109,6 +113,15 @@ export class PetDirectiveRelay {
     if (!pending) return;
     this.pending.delete(pending.wireId);
     this.clearTimer(pending.timer);
+    if (parsed.data.ok && isCompletedVrmaLoop(pending.request.command)) {
+      this.completedVrmaLoops.delete(pending.requestId);
+      this.completedVrmaLoops.set(pending.requestId, pending.wireId);
+      while (this.completedVrmaLoops.size > COMPLETED_VRMA_LOOP_ROUTE_LIMIT) {
+        const oldest = this.completedVrmaLoops.keys().next().value;
+        if (oldest === undefined) break;
+        this.completedVrmaLoops.delete(oldest);
+      }
+    }
     pending.resolve({
       ...association(pending.request), ...parsed.data, requestId: pending.requestId,
     });
@@ -117,20 +130,28 @@ export class PetDirectiveRelay {
   /** 导演台按外部 requestId 定向停止；缺省停止全部。 */
   requestCancel(requestId?: string): boolean {
     if (requestId === undefined) {
-      if (this.pending.size === 0) return false;
+      if (this.pending.size === 0 && this.completedVrmaLoops.size === 0) return false;
       this.deps.sendCancel?.();
+      this.completedVrmaLoops.clear();
       return true;
     }
     const externalId = requestId.trim();
     if (!externalId) return false;
     const targets = [...this.pending.values()].filter((item) => item.requestId === externalId);
-    if (targets.length === 0) return false;
-    for (const pending of targets) this.deps.sendCancel?.(pending.wireId);
+    if (targets.length > 0) {
+      for (const pending of targets) this.deps.sendCancel?.(pending.wireId);
+      return true;
+    }
+    const completedWireId = this.completedVrmaLoops.get(externalId);
+    if (!completedWireId) return false;
+    this.completedVrmaLoops.delete(externalId);
+    this.deps.sendCancel?.(completedWireId);
     return true;
   }
 
   /** 关窗/退出：全部立即 aborted；旧 wire 回执之后找不到 pending。 */
   cancel(detail = '桌宠窗口已关闭'): void {
+    this.completedVrmaLoops.clear();
     for (const pending of [...this.pending.values()]) {
       this.pending.delete(pending.wireId);
       this.clearTimer(pending.timer);
@@ -159,6 +180,16 @@ export class PetDirectiveRelay {
       startedAt: at, finishedAt: at, reason, detail,
     };
   }
+}
+
+function isCompletedVrmaLoop(command: PetPerformanceRequest['command']): boolean {
+  if (command.kind === 'motion') {
+    return command.loop === true && command.id.startsWith('vrma:');
+  }
+  return command.kind === 'sequence' && command.items.some((item) =>
+    item.directive.kind === 'motion' &&
+    item.directive.loop === true &&
+    item.directive.id.startsWith('vrma:'));
 }
 
 function association(request: PetPerformanceRequest) {

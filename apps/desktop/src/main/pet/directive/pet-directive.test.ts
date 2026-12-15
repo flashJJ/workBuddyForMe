@@ -100,6 +100,49 @@ describe('v6.3 M1：表演指令中继', () => {
     expect(sendCancel).toHaveBeenLastCalledWith(timeoutWire);
   });
 
+  it('已完成的 vrma loop 保留定向取消路由；普通 motion 不保留', async () => {
+    const send = vi.fn(() => true);
+    const sendCancel = vi.fn();
+    const relay = new PetDirectiveRelay({ send, sendCancel, now: () => 1_000 });
+    const looping = {
+      requestId: 'loop-1',
+      command: { kind: 'motion' as const, id: 'vrma:wave', loop: true },
+    };
+    const pending = relay.perform(looping);
+    const wireId = sentIds(send)[0]!;
+    relay.confirm(receipt(wireId));
+    await expect(pending).resolves.toMatchObject({ status: 'completed' });
+    expect(relay.busy).toBe(false);
+    expect(relay.requestCancel('loop-1')).toBe(true);
+    expect(sendCancel).toHaveBeenCalledWith(wireId);
+    // 路由是一次性的：再次取消不能重复发。
+    expect(relay.requestCancel('loop-1')).toBe(false);
+
+    const ordinary = relay.perform(request('say-1'));
+    const sayWire = sentIds(send)[1]!;
+    relay.confirm(receipt(sayWire));
+    await ordinary;
+    expect(relay.requestCancel('say-1')).toBe(false);
+  });
+
+  it('sequence 内的 vrma loop 完成后也保留定向取消路由', async () => {
+    const send = vi.fn(() => true);
+    const sendCancel = vi.fn();
+    const relay = new PetDirectiveRelay({ send, sendCancel, now: () => 1_000 });
+    const pending = relay.perform({
+      requestId: 'seq-loop',
+      command: {
+        kind: 'sequence', totalMs: 5_000,
+        items: [{ atMs: 0, directive: { kind: 'motion', id: 'vrma:wave', loop: true } }],
+      },
+    });
+    const wireId = sentIds(send)[0]!;
+    relay.confirm(receipt(wireId));
+    await pending;
+    expect(relay.requestCancel('seq-loop')).toBe(true);
+    expect(sendCancel).toHaveBeenCalledWith(wireId);
+  });
+
   it('桌宠未开/非法请求不进入 pending', async () => {
     const offline = new PetDirectiveRelay({ send: () => false, now: () => 1_000 });
     await expect(offline.perform(request())).resolves.toMatchObject({ reason: 'channel_offline' });
