@@ -9,6 +9,7 @@ import { API, QUERY_KEYS } from '@/lib/api/endpoints';
 import {
   buildMotionId,
   parseMotionId,
+  type MotionAsset,
   type MotionAssetListResponse,
   type VoiceSettings,
   type VoiceSettingsUpdateInput,
@@ -20,6 +21,7 @@ import {
 } from '@wbfm/shared/constants';
 import { AssetList } from './asset-list';
 import { NumberInput } from '@/components/ui/number-input';
+import { MotionReviewDialog } from './motion-review';
 
 /** 已导入待机动作列表管理：轮播设置 / 设为待机 / 恢复内置 / 删除 */
 export function MotionList() {
@@ -55,6 +57,7 @@ export function MotionList() {
   });
 
   const rotationEnabled = settings?.motionRotationEnabled ?? true;
+  const [reviewing, setReviewing] = React.useState<MotionAsset | null>(null);
   const [secondsDraft, setSecondsDraft] = React.useState(
     String(settings?.motionRotationSeconds ?? MOTION_ROTATION_SECONDS_DEFAULT),
   );
@@ -74,6 +77,7 @@ export function MotionList() {
   };
 
   return (
+    <>
     <AssetList
       sectionTitleKey="avatar.motion.sectionTitle"
       emptyKey="avatar.motion.empty"
@@ -148,6 +152,14 @@ export function MotionList() {
           secondary: `${Math.round(motion.byteLength / 1024)}KB`,
           actions: (
             <>
+              <button
+                type="button"
+                className="rounded-md border px-2 py-1 text-xs hover:bg-muted"
+                data-testid={`motion-review-${motion.id}`}
+                onClick={() => setReviewing(motion)}
+              >
+                评审
+              </button>
               {isCurrent ? (
                 <span className="rounded bg-primary px-1.5 py-0.5 text-primary-foreground">
                   {t('avatar.motion.currentIdle')}
@@ -178,5 +190,7 @@ export function MotionList() {
         };
       })}
     />
+      <MotionReviewDialog motion={reviewing} onClose={() => setReviewing(null)} />
+    </>
   );
 }
