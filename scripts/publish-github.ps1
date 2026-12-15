@@ -7,7 +7,8 @@
 #   pwsh -File scripts/publish-github.ps1 -Push -Tag v6.18.0   # 并把该快照打成发布 tag
 #
 # 排除规则：blog/ 全量剔除；docs/ 仅保留 docs/roadmap/（公开发行说明）。
-# 变更排除规则时必须同步 .githooks/pre-push。
+# Agent 内部控制面（.trae/.agent-memory/.cursor 与本地规则文件）同样不公开，
+# 但仍保留在 origin/tencent/gitea 私有历史。变更排除规则必须同步 .githooks/pre-push。
 
 [CmdletBinding()]
 param(
@@ -65,7 +66,12 @@ function Get-FilteredTree {
   param([string]$Commit)
   Invoke-Git @('read-tree', $Commit) | Out-Null
   # -f：自定义 index 与 HEAD 不一致时也必须允许仅从 index 移除
-  Invoke-Git @('rm', '-r', '-f', '--cached', '--quiet', '--ignore-unmatch', 'blog', 'docs') | Out-Null
+  Invoke-Git @(
+    'rm', '-r', '-f', '--cached', '--quiet', '--ignore-unmatch',
+    'blog', 'docs',
+    '.trae', '.agent-memory', '.cursor', '.claude', '.codex',
+    'AGENTS.md', 'CLAUDE.md', '.windsurfrules'
+  ) | Out-Null
   & git cat-file -e "$($Commit):docs/roadmap" 2>$null
   if ($LASTEXITCODE -eq 0) {
     Invoke-Git @('read-tree', '--prefix=docs/roadmap/', "$($Commit):docs/roadmap") | Out-Null
