@@ -25,6 +25,7 @@ import { directiveActionIntentContext, intentForDirectiveAction } from './action
 import { createDirectiveActivityTree } from './tree/activity-tree';
 import { DirectiveResourceLinks, type DirectiveResourceLink } from './tree/resource-links';
 import { parseScriptMotionReference } from '@/features/avatar';
+import { waitForDirectiveController } from './controller/controller-ready';
 
 export interface DirectiveRunOptions {
   quiet: boolean;
@@ -119,6 +120,17 @@ async function runCommand(
   if (unknownSlot) return { ok: false, reason: 'unknown_capability', detail: `未知槽位 ${unknownSlot}` };
 
   options.wake?.();
+  if (!options.controllerRef.current) {
+    await waitForDirectiveController({
+      controllerRef: options.controllerRef,
+      signal: activity.abortController.signal,
+      isCancelled: () => activity.cancelled,
+    });
+    if (activity.cancelled || activity.abortController.signal.aborted) {
+      return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' };
+    }
+  }
+  // 绑定本次活动的控制器；后续热换模型不得把清理/回执转到新实例。
   activity.controller = options.controllerRef.current as object | null;
   const frameId = () => {
     // 热换模型后，旧活动只能观察自己发起时的控制器；不能给新实例记 frameId。

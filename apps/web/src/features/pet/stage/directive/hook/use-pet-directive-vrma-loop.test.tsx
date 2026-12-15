@@ -32,6 +32,54 @@ describe('U3-3 completed vrma loop cancellation', () => {
     harness.unmount();
   });
 
+  it('controller 尚未挂载时短暂等待；挂载后首条 VRMA 正常执行', async () => {
+    const bridge = fakeBridge();
+    const harness = setup(bridge.bridge);
+    const controller = harness.controllerRef.current;
+    const playVrmaDirective = vi.fn(async () => ({ ok: true as const }));
+    Object.assign(controller, { playVrmaDirective });
+    (harness.controllerRef as { current: unknown }).current = null;
+
+    bridge.emit({
+      requestId: 'wire-late-controller',
+      rootRequestId: 'root-late-controller',
+      command: { kind: 'motion', id: 'vrma:wave', loop: true },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    harness.controllerRef.current = controller;
+
+    await vi.waitFor(() => expect(playVrmaDirective).toHaveBeenCalledTimes(1));
+    expect(bridge.report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'wire-late-controller', status: 'completed', ok: true,
+    }));
+    harness.unmount();
+  });
+
+  it('等待 controller 期间收到取消：不播放，回执 aborted', async () => {
+    const bridge = fakeBridge();
+    const harness = setup(bridge.bridge);
+    const controller = harness.controllerRef.current;
+    const playVrmaDirective = vi.fn(async () => ({ ok: true as const }));
+    Object.assign(controller, { playVrmaDirective });
+    (harness.controllerRef as { current: unknown }).current = null;
+
+    bridge.emit({
+      requestId: 'wire-cancel-before-controller',
+      rootRequestId: 'root-cancel-before-controller',
+      command: { kind: 'motion', id: 'vrma:wave', loop: true },
+    });
+    bridge.emitCancel('wire-cancel-before-controller');
+    await flush();
+    harness.controllerRef.current = controller;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(playVrmaDirective).not.toHaveBeenCalled();
+    expect(bridge.report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'wire-cancel-before-controller', status: 'aborted', ok: false,
+    }));
+    harness.unmount();
+  });
+
   it('sequence 完成后保留 loop key；取消只停 VRMA，不重清已完成的 pose/line/move', async () => {
     vi.useFakeTimers();
     const bridge = fakeBridge();
