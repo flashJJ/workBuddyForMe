@@ -1,14 +1,15 @@
 #!/bin/sh
-# GitHub（origin）是公开仓库：blog/ 与 docs/ 属于内部资料（唯一例外：docs/roadmap/ 发行说明）。
-# 任何被推送到 origin 的提交，其树都不得包含这些路径。
+# GitHub（远程名 github）是公开仓库：blog/ 与 docs/ 属于内部资料（唯一例外：docs/roadmap/ 发行说明）。
+# 任何被推送到 github 的提交，其树都不得包含这些路径。
 # 唯一放行通道：scripts/publish-github.ps1 生成的 public 快照分支。
+# origin / gitea / tencent 是完整私有镜像，不设资料路径限制。
 #
 # 启用方式（每个克隆一次）：git config core.hooksPath .githooks
 
 remote_name="$1"
 
-# 只约束 GitHub；gitea / tencent 是完整私有镜像，不设限
-if [ "$remote_name" != "origin" ]; then
+# 只约束名为 github 的公开远程；origin 已按用户要求指向工蜂。
+if [ "$remote_name" != "github" ]; then
   exit 0
 fi
 
@@ -69,8 +70,8 @@ done
 
 if [ "$status" -ne 0 ]; then
   echo "" >&2
-  echo "GitHub 是公开仓库，blog/ 与 docs/ 只保留在 gitea / tencent。" >&2
-  echo "常规推送：git push gitea main && git push tencent main" >&2
+  echo "GitHub 是公开仓库，blog/ 与 docs/ 只保留在 origin / gitea / tencent 私有镜像。" >&2
+  echo "常规推送：git push origin main && git push gitea main（origin/tencent 均为工蜂）" >&2
   echo "更新 GitHub 源码镜像：pwsh -File scripts/publish-github.ps1 -Push [-Tag vX.Y.Z]" >&2
 fi
 
