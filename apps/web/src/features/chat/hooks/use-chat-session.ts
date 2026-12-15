@@ -112,6 +112,7 @@ export function useChatSession(
   // 新的 conversationId，自动清空会抹掉正在进行的流式消息；改由页面显式 reset。
   const reset = React.useCallback(() => {
     taskTurn.reset();
+    streamStop();
     resetStream();
     setLive(null);
     setRecalledMemories([]);
@@ -120,7 +121,7 @@ export function useChatSession(
     setBudgetWarning(null);
     voice?.cancelPlayback?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voice, taskTurn, resetStream]);
+  }, [voice, taskTurn, resetStream, streamStop]);
 
   const baseMessages = live ?? historyQuery.data ?? [];
 

@@ -164,6 +164,66 @@ describe('useChatStream（TR-24.1）', () => {
     expect(result.current.streaming).toBe(false);
   });
 
+  it('stop 后即使 reader 继续交付旧 chunk，也不派发 delta/voice/done/error', async () => {
+    let enqueue!: (frame: string) => void;
+    let close!: () => void;
+    stubFetch(async () => new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          enqueue = (frame) => controller.enqueue(encoder.encode(frame));
+          close = () => controller.close();
+          // 故意不监听 signal：模拟底层已读数据/忽略 abort 的晚到回调。
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    ));
+    const handlers = {
+      onDelta: vi.fn(), onVoiceAudio: vi.fn(), onDone: vi.fn(), onError: vi.fn(),
+      onStreamingChange: vi.fn(),
+    };
+    const { result } = renderHook(() => useChatStream());
+    let sending!: Promise<void>;
+    act(() => {
+      sending = result.current.send({ assistantId: 'a1', content: 'old' }, handlers);
+    });
+    await waitFor(() => expect(enqueue).toBeTypeOf('function'));
+    enqueue('event: delta\ndata: {"content":"旧会话"}\n\n');
+    await waitFor(() => expect(handlers.onDelta).toHaveBeenCalledTimes(1));
+
+    act(() => result.current.stop());
+    enqueue([
+      'event: delta\ndata: {"content":"晚到"}\n\n',
+      'event: voice_audio\ndata: {"fragment":"","spoken":"旧句","audio":"wav","sampleRate":16000,"final":false}\n\n',
+      'event: done\ndata: {"content":"晚到","usage":null}\n\n',
+      'event: error\ndata: {"code":"NETWORK_ERROR","message":"旧错误"}\n\n',
+    ].join(''));
+    close();
+    await act(async () => { await sending; });
+
+    expect(handlers.onDelta).toHaveBeenCalledTimes(1);
+    expect(handlers.onVoiceAudio).not.toHaveBeenCalled();
+    expect(handlers.onDone).not.toHaveBeenCalled();
+    expect(handlers.onError).not.toHaveBeenCalled();
+    expect(result.current.streaming).toBe(false);
+    expect(handlers.onStreamingChange.mock.calls.at(-1)).toEqual([false]);
+  });
+
+  it('stop 后才返回的 HTTP 错误响应不触发旧 onError', async () => {
+    let respond!: (response: Response) => void;
+    stubFetch(() => new Promise<Response>((resolve) => { respond = resolve; }));
+    const onError = vi.fn();
+    const { result } = renderHook(() => useChatStream());
+    let sending!: Promise<void>;
+    act(() => { sending = result.current.send({ assistantId: 'a1', content: 'old' }, { onError }); });
+    await waitFor(() => expect(respond).toBeTypeOf('function'));
+    act(() => result.current.stop());
+    respond(new Response(JSON.stringify({ error: { code: 'NETWORK_ERROR', message: '晚到错误' } }), {
+      status: 500, headers: { 'content-type': 'application/json' },
+    }));
+    await act(async () => { await sending; });
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('错误事件透传 code/message', async () => {    stubFetch(async () =>
       sseResponse([
         'event: meta\ndata: {"messageId":"m","conversationId":"c"}\n\n',

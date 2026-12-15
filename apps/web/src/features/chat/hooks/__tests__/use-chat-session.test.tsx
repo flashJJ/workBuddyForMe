@@ -116,6 +116,43 @@ describe('useChatSession（TR-27.1）', () => {
     expect(cancelPlayback).toHaveBeenCalledTimes(2);
   });
 
+  it('reset 切会话后旧 SSE delta/voice 晚到不写入新 live、不入播放队列', async () => {
+    let enqueue!: (frame: string) => void;
+    let close!: () => void;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          enqueue = (frame) => controller.enqueue(encoder.encode(frame));
+          close = () => controller.close();
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )));
+    const cancelPlayback = vi.fn();
+    const enqueueVoice = vi.fn();
+    const voice = { ttsEnabled: true, cancelPlayback, enqueue: enqueueVoice };
+    const { result } = renderHook(
+      () => useChatSession('a1', 'c-old', vi.fn(), voice),
+      { wrapper: createWrapper() },
+    );
+    act(() => { void result.current.send('旧会话问题'); });
+    await waitFor(() => expect(enqueue).toBeTypeOf('function'));
+    enqueue('event: meta\ndata: {"messageId":"m-old","conversationId":"c-old"}\n\n');
+    enqueue('event: delta\ndata: {"content":"旧内容"}\n\n');
+    await waitFor(() => expect(result.current.messages.some((m) => m.content.includes('旧内容'))).toBe(true));
+
+    act(() => result.current.reset());
+    enqueue('event: delta\ndata: {"content":"晚到内容"}\n\n');
+    enqueue('event: voice_audio\ndata: {"fragment":"","spoken":"旧句","audio":"wav","sampleRate":16000,"final":false}\n\n');
+    enqueue('event: done\ndata: {"content":"晚到内容","usage":null}\n\n');
+    close();
+    await waitFor(() => expect(result.current.streaming).toBe(false));
+
+    expect(result.current.messages).toEqual([]);
+    expect(enqueueVoice).not.toHaveBeenCalled();
+    expect(cancelPlayback).toHaveBeenCalled();
+  });
+
   it('任务模式失败后 retry：重新发起协作，不追加重复用户消息、不走普通 chat/stream', async () => {
     const runSeq = { n: 0 };
     const jsonOk = (obj: unknown) =>

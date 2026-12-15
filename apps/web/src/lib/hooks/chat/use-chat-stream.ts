@@ -45,10 +45,18 @@ export interface ChatStreamInput {
 /** SSE 对话流：fetch + ReadableStream 增量解析，支持客户端主动中断 */
 export function useChatStream() {
   const controllerRef = React.useRef<AbortController | null>(null);
+  const handlersRef = React.useRef<ChatStreamHandlers | null>(null);
   const [streaming, setStreaming] = React.useState(false);
 
   const stop = React.useCallback(() => {
-    controllerRef.current?.abort();
+    const controller = controllerRef.current;
+    if (!controller) return;
+    // 立即失效：即使 fetch/reader 忽略 abort，已读出的旧 chunk 也不得再派发。
+    controllerRef.current = null;
+    setStreaming(false);
+    handlersRef.current?.onStreamingChange?.(false);
+    handlersRef.current = null;
+    controller.abort();
   }, []);
 
   const send = React.useCallback(
@@ -56,6 +64,7 @@ export function useChatStream() {
       controllerRef.current?.abort();
       const controller = new AbortController();
       controllerRef.current = controller;
+      handlersRef.current = handlers;
       setStreaming(true);
       handlers.onStreamingChange?.(true);
 
@@ -70,6 +79,7 @@ export function useChatStream() {
         if (controllerRef.current !== controller) return;
         setStreaming(false);
         handlers.onStreamingChange?.(false);
+        handlersRef.current = null;
       };
       /** 连接真正关闭时的资源清理（仅在未收到终态帧时补发一次流式结束通知） */
       const cleanup = () => {
@@ -93,6 +103,7 @@ export function useChatStream() {
           const payload = (await response.json().catch(() => null)) as
             | { error?: SsePayloadMap['error'] }
             | null;
+          if (controllerRef.current !== controller || controller.signal.aborted) return;
           handlers.onError?.(
             payload?.error ?? { code: 'INTERNAL_ERROR', message: '流式连接失败' },
           );
@@ -107,6 +118,8 @@ export function useChatStream() {
           const { done, value } = await reader.read();
           if (done) break;
           for (const raw of parser.feed(decoder.decode(value, { stream: true }))) {
+            // reset/stop/新流/卸载后，底层连接可能仍交付已读 chunk；逐事件拒绝旧代际。
+            if (controllerRef.current !== controller || controller.signal.aborted) return;
             // wire 边界单次窄化：事件名不在对话流白名单（task/flow/未知帧）则忽略
             const event = narrowChatSseEvent(raw);
             if (!event) continue;
@@ -164,7 +177,7 @@ export function useChatStream() {
       } catch (error) {
         // 主动 abort 时服务端会以 done(stopped) 收尾；已落终态后的中断也不报错；
         // 仅对真正的网络错误回调
-        if (!controller.signal.aborted && !settled) {
+        if (!controller.signal.aborted && !settled && controllerRef.current === controller) {
           handlers.onError?.(
             error instanceof ApiClientError
               ? { code: error.code, message: error.message }
@@ -178,7 +191,12 @@ export function useChatStream() {
     [],
   );
 
-  React.useEffect(() => () => controllerRef.current?.abort(), []);
+  React.useEffect(() => () => {
+    const controller = controllerRef.current;
+    controllerRef.current = null;
+    handlersRef.current = null;
+    controller?.abort();
+  }, []);
 
   return { send, stop, streaming };
 }
