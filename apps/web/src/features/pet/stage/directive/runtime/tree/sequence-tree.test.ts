@@ -3,7 +3,8 @@ import {
   petPerformanceCommandSchema,
   type PetSequenceDirective,
 } from '@wbfm/shared/schemas';
-import { startPetSequence } from '../../sequence';
+import { startPetSequence, type PetSequenceStepEvent } from '../../sequence';
+import type { PetDirectiveOutcome } from '../../execute';
 import { DirectiveActivityTree } from './activity-tree';
 
 function parse(input: unknown): PetSequenceDirective {
@@ -152,5 +153,85 @@ describe('A1 sequence child activity wiring', () => {
     expect(current.signal.aborted).toBe(false);
     expect(tree.markSettled(current)).toBe(true);
     expect(tree.openCount).toBe(0);
+  });
+
+  it('started 与 completed/failed/aborted/skipped 共用 index 的稳定 ID，skipped 不注册', async () => {
+    const events: PetSequenceStepEvent[] = [];
+    const releases: Array<(outcome: PetDirectiveOutcome) => void> = [];
+    const tree = new DirectiveActivityTree({
+      parentActivityId: 'parent', requestId: 'root', generation: 4,
+    });
+    const handle = startPetSequence(parse({
+      kind: 'sequence',
+      items: [
+        { atMs: 0, directive: { kind: 'say', text: '完成' } },
+        { atMs: 1, directive: { kind: 'say', text: '失败' } },
+        { atMs: 2, directive: { kind: 'say', text: '中止' } },
+        { atMs: 1_000, directive: { kind: 'say', text: '未启动' } },
+      ],
+      totalMs: 5_000,
+    }), {
+      activityTree: tree,
+      execute: () => new Promise((resolve) => { releases.push(resolve); }),
+      onStep: (event) => { events.push(event); },
+    });
+    await vi.waitFor(() => expect(releases).toHaveLength(3));
+
+    releases[0]!({ ok: true });
+    await vi.waitFor(() => expect(events.some((event) => (
+      event.index === 0 && event.status === 'completed'
+    ))).toBe(true));
+    releases[1]!({ ok: false, reason: 'unsupported_avatar', detail: '失败' });
+    await vi.waitFor(() => expect(events.some((event) => (
+      event.index === 3 && event.status === 'skipped'
+    ))).toBe(true));
+    releases[2]!({
+      ok: false, reason: 'unsupported_avatar', detail: '迟到退出', status: 'aborted',
+    });
+    await vi.waitFor(() => expect(events.some((event) => (
+      event.index === 2 && event.status === 'aborted'
+    ))).toBe(true));
+    await handle.done;
+
+    const expectedStatuses: Record<number, string[]> = {
+      0: ['started', 'completed'],
+      1: ['started', 'failed'],
+      2: ['started', 'aborted'],
+      3: ['skipped'],
+    };
+    for (const [rawIndex, statuses] of Object.entries(expectedStatuses)) {
+      const index = Number(rawIndex);
+      const stepEvents = events.filter((event) => event.index === index);
+      expect(stepEvents.map((event) => event.status)).toEqual(statuses);
+      for (const event of stepEvents) {
+        expect(event.activityId).toBe(`parent:step:${index}`);
+      }
+    }
+    expect(tree.snapshot().map((child) => child.index)).toEqual([0, 1, 2]);
+    expect(tree.activityIdFor(3)).toBe('parent:step:3');
+    expect(tree.snapshot().every((child) => child.status === 'settled')).toBe(true);
+  });
+
+  it('无 activityTree 时所有事件都不增加 activityId，保持旧字段形状', async () => {
+    const onStep = vi.fn();
+    const handle = startPetSequence(parse({
+      kind: 'sequence',
+      items: [{ atMs: 0, directive: { kind: 'say', text: '旧链路' } }],
+      totalMs: 5_000,
+    }), {
+      execute: async () => ({ ok: true as const }),
+      now: () => 1_234,
+      onStep,
+    });
+    await vi.waitFor(() => expect(onStep).toHaveBeenCalledTimes(2));
+    handle.abort('cancelled', '结束测试');
+    await handle.done;
+
+    const events = onStep.mock.calls.map(([event]) => event);
+    expect(events).toEqual([
+      { index: 0, atMs: 0, kind: 'say', status: 'started', at: 1_234 },
+      { index: 0, atMs: 0, kind: 'say', status: 'completed', at: 1_234 },
+    ]);
+    expect(events.every((event) => !Object.hasOwn(event, 'activityId'))).toBe(true);
   });
 });

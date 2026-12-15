@@ -274,6 +274,7 @@ function snapshotActivity(item: DirectiveActivity) {
     seatStarted: item.seatStarted,
     seatRevision: item.seatRevision,
     steps: item.steps.map((step) => ({ ...step })),
+    children: item.children?.snapshot() ?? [],
     result: item.result ? { ...item.result } : null,
   };
 }

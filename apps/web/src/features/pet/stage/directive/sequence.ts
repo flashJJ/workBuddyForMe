@@ -31,6 +31,8 @@ export interface PetSequenceStepEvent {
   reason?: PetPerformanceRejection;
   /** 仅 U2-1 已归一化的真实执行链提供；不包含 payload。 */
   intent?: PetSequenceStepIntentTrace;
+  /** 仅存在本地 child activity 树时提供；skipped 也使用同一计划派生 ID。 */
+  activityId?: string;
 }
 
 export interface PetSequenceDeps {
@@ -104,10 +106,12 @@ export function startPetSequence(
     if (!item || terminal.has(index)) return;
     if (status !== 'started') terminal.add(index);
     const intent = deps.intentForStep?.(index, item.directive);
+    const activityId = deps.activityTree?.activityIdFor(index);
     deps.onStep?.({
       index, atMs: item.atMs, kind: item.directive.kind, status, at: now(),
       ...(reason ? { reason } : {}),
       ...(intent ? { intent } : {}),
+      ...(activityId ? { activityId } : {}),
     });
   };
   const skipPending = (reason?: PetPerformanceRejection) => {

@@ -6,6 +6,7 @@ import {
   DirectiveActivityRegistry,
 } from './pet-directive-registry';
 import { directiveActionIntentContext, intentsForDirectiveCommand } from './action-intents';
+import { DirectiveActivityTree } from './tree/activity-tree';
 
 function activity(requestId: string, serial: number, channels: readonly PetDirectiveChannel[] = ['body']) {
   return createDirectiveActivity({
@@ -69,6 +70,78 @@ describe('pet directive activity registry', () => {
       channels: ['subtitle', 'face'], priority: 15, interruptPolicy: 'parallel', generation: 2,
     }]);
     expect(JSON.stringify(registry.snapshot())).not.toContain('机密台词');
+  });
+
+  it('activities/recent 投影 children 状态，不增加 root 数量或 session claims', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet-test' });
+    const registry = new DirectiveActivityRegistry(runtime);
+    const item = createDirectiveActivity({
+      requestId: 'children-1', activityId: 'root-activity',
+      channels: ['body'], generation: 4, serial: 8,
+    });
+    registry.register(item);
+    expect(registry.snapshot()).toHaveLength(1);
+    expect(registry.snapshot()[0]?.children).toEqual([]);
+    expect(runtime.getSnapshot().claims).toHaveLength(1);
+
+    const tree = new DirectiveActivityTree({
+      parentActivityId: item.activityId,
+      rootActivityId: item.activityId,
+      requestId: item.requestId,
+      generation: item.generation,
+    });
+    item.children = tree;
+    const completed = tree.registerStarted(0);
+    const aborted = tree.registerStarted(1);
+    tree.markSettled(completed);
+    tree.abortAll('cancelled');
+
+    const expectedIdentity = (index: number) => ({
+      activityId: `root-activity:step:${index}`,
+      parentActivityId: 'root-activity',
+      rootActivityId: 'root-activity',
+      requestId: 'children-1',
+      generation: 4,
+      index,
+    });
+    expect(registry.snapshot()).toHaveLength(1);
+    expect(registry.snapshot()[0]?.children).toEqual([
+      { ...expectedIdentity(0), status: 'settled', abortRequested: false },
+      { ...expectedIdentity(1), status: 'started', abortRequested: true },
+    ]);
+    expect(runtime.getSnapshot().claims).toHaveLength(1);
+    expect(registry.recent()).toEqual([]);
+
+    item.steps.push(
+      { index: 0, atMs: 0, kind: 'say', status: 'completed', at: 1_100 },
+      { index: 1, atMs: 0, kind: 'say', status: 'aborted', at: 1_200, reason: 'cancelled' },
+    );
+    registry.recordResult(item, {
+      ok: false, reason: 'cancelled', detail: '停止', status: 'aborted',
+    }, 1_200);
+    expect(registry.settle(item)).toBe(true);
+    expect(registry.recent()).toEqual([]); // abort 已请求不代表 child Promise 已退出
+    tree.markSettled(aborted);
+    registry.finalize(item);
+
+    expect(registry.snapshot()).toEqual([]);
+    expect(runtime.getSnapshot().claims).toEqual([]);
+    expect(registry.recent()).toHaveLength(1);
+    expect(registry.recent()[0]?.children).toEqual([
+      { ...expectedIdentity(0), status: 'settled', abortRequested: false },
+      { ...expectedIdentity(1), status: 'settled', abortRequested: true },
+    ]);
+    const recent = JSON.stringify(registry.recent());
+    expect(recent).not.toContain('AbortController');
+    expect(recent).not.toContain('controller');
+    expect(recent).not.toContain('signal');
+    expect(recent).not.toContain('台词正文');
+    for (const child of registry.recent()[0]?.children ?? []) {
+      expect(Object.keys(child).sort()).toEqual([
+        'abortRequested', 'activityId', 'generation', 'index',
+        'parentActivityId', 'requestId', 'rootActivityId', 'status',
+      ]);
+    }
   });
 
   it('长 request/root intent 派生 ID 有界且稳定，不突破 80 字符', () => {
