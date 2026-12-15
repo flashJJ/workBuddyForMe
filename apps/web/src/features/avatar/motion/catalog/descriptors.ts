@@ -6,6 +6,12 @@ const DESCRIPTOR_REQUIRED_KEYS = [
   'sourceKind', 'usage', 'distribution', 'license', 'rigCompatibility', 'access', 'reviewStatus',
 ] as const;
 
+/** performance_json 只允许表现/评审字段；身份、别名、文件与时间必须来自外层数据库列。 */
+const PERFORMANCE_KEYS = [
+  'sourceKind', 'usage', 'distribution', 'sourceUrl', 'author', 'license',
+  'durationMs', 'rigCompatibility', 'loopQuality', 'access', 'reviewStatus',
+] as const;
+
 function descriptorView(draft: MotionDraft, createdAt?: unknown): Record<string, unknown> {
   return {
     id: draft.id,
@@ -43,10 +49,34 @@ export function draftFromAssetInput(
   defaults: DraftDefaults,
   mode: 'legacy-row' | 'descriptor' | 'explicit',
 ): { draft?: MotionDraft; invalidId: boolean } {
-  const result = draftFromRecord(input, defaults);
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+  // 新 API 的表现字段嵌套在 performance 中；只复制白名单，绝不接受嵌套 id/legacyIds/checksum。
+  let projectedInput = input;
+  const performanceProvided: string[] = [];
+  if (mode === 'legacy-row' && isObject(input)) {
+    const performance = isObject(input.performance) ? input.performance : {};
+    projectedInput = { ...input };
+    for (const key of PERFORMANCE_KEYS) {
+      const outer = input[key];
+      if ((outer === undefined || outer === null) &&
+          performance[key] !== undefined && performance[key] !== null) {
+        (projectedInput as Record<string, unknown>)[key] = performance[key];
+        performanceProvided.push(key);
+      }
+    }
+  }
+  const result = draftFromRecord(projectedInput, defaults);
   if (!result.draft) return result;
   const draft = result.draft;
-  const record = input as Record<string, unknown>;
+  if (performanceProvided.length > 0) {
+    draft.provided = new Set([...draft.provided, ...performanceProvided]);
+  }
+  const record = projectedInput as Record<string, unknown>;
+  if (mode === 'legacy-row' && record.performanceValid === false) {
+    draft.metadataValid = false;
+    draft.issues.push('invalid-performance-json');
+  }
   if (mode === 'descriptor') {
     const missing = DESCRIPTOR_REQUIRED_KEYS.filter((key) => record[key] === undefined || record[key] === null);
     if (missing.length > 0) {

@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { getDataDir } from '@wbfm/config';
 import { MOTION_MAX_BYTES } from '@wbfm/shared/constants';
 import { ApiError } from '@wbfm/shared/errors';
@@ -32,6 +32,35 @@ interface MotionAssetRow {
   mood: string;
   min_relationship_level: number | null;
   created_at: string;
+  canonical_id: string | null;
+  checksum: string | null;
+  performance_json: string | null;
+  updated_at: string | null;
+}
+
+function normalizeCreatedAt(value: string): string {
+  // v032 默认值是 SQLite UTC `YYYY-MM-DD HH:MM:SS`；仅规范化这一确定格式。
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
+    const parsed = new Date(`${value.replace(' ', 'T')}Z`);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return value;
+}
+
+function readPerformanceJson(raw: string | null): {
+  performance: Record<string, unknown>;
+  performanceValid: boolean;
+} {
+  if (raw == null) return { performance: {}, performanceValid: true };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { performance: {}, performanceValid: false };
+    }
+    return { performance: parsed as Record<string, unknown>, performanceValid: true };
+  } catch {
+    return { performance: {}, performanceValid: false };
+  }
 }
 
 /**
@@ -42,10 +71,14 @@ function rowToMotion(row: MotionAssetRow): MotionAsset {
   const segment = motionSegmentSchema.safeParse(row.segment);
   const mood = motionMoodSchema.safeParse(row.mood);
   const level = relationshipLevelSchema.safeParse(row.min_relationship_level);
+  const performance = readPerformanceJson(row.performance_json);
   return {
+    ...performance,
     id: row.id,
     name: row.name,
     fileRef: row.file_ref,
+    canonicalId: row.canonical_id ?? undefined,
+    checksum: row.checksum ?? undefined,
     byteLength: row.byte_length,
     source: row.source ?? undefined,
     note: row.note ?? undefined,
@@ -53,7 +86,8 @@ function rowToMotion(row: MotionAssetRow): MotionAsset {
     segment: segment.success ? segment.data : DEFAULT_MOTION_SEGMENT,
     mood: mood.success ? mood.data : DEFAULT_MOTION_MOOD,
     minRelationshipLevel: level.success ? level.data : undefined,
-    createdAt: row.created_at,
+    createdAt: normalizeCreatedAt(row.created_at),
+    updatedAt: normalizeCreatedAt(row.updated_at ?? row.created_at),
   };
 }
 
@@ -64,9 +98,11 @@ export function createMotionService(db: Database) {
 
   const insertStmt = db.prepare(`
     INSERT INTO motion_assets
-      (id, name, file_ref, byte_length, source, note, entry_key, segment, mood, min_relationship_level)
+      (id, name, file_ref, byte_length, source, note, entry_key, segment, mood,
+       min_relationship_level, canonical_id, checksum, performance_json, created_at, updated_at)
     VALUES
-      (@id, @name, @file_ref, @byte_length, @source, @note, @entry_key, @segment, @mood, @min_relationship_level)
+      (@id, @name, @file_ref, @byte_length, @source, @note, @entry_key, @segment, @mood,
+       @min_relationship_level, @canonical_id, @checksum, @performance_json, @created_at, @updated_at)
   `);
   const listStmt = db.prepare('SELECT * FROM motion_assets ORDER BY created_at DESC');
   const getStmt = db.prepare('SELECT * FROM motion_assets WHERE id = ?');
@@ -112,6 +148,8 @@ export function createMotionService(db: Database) {
       const source = input.source?.trim() ? input.source.trim().slice(0, 200) : null;
       const note = input.note?.trim() ? input.note.trim().slice(0, 200) : null;
       const id = randomUUID();
+      const checksum = createHash('sha256').update(input.buffer).digest('hex');
+      const updatedAt = new Date().toISOString();
       const entryKey = input.entryKey?.trim()
         ? input.entryKey.trim().slice(0, MOTION_ENTRY_KEY_MAX)
         : null;
@@ -130,20 +168,20 @@ export function createMotionService(db: Database) {
         segment,
         mood,
         min_relationship_level: minLevel,
+        canonical_id: `vrma:${id}`,
+        checksum,
+        performance_json: JSON.stringify({
+          sourceKind: 'vrma',
+          usage: 'unknown',
+          distribution: 'user-import',
+          reviewStatus: 'acquired',
+          access: [],
+        }),
+        created_at: updatedAt,
+        updated_at: updatedAt,
       });
-      return {
-        id,
-        name: name.slice(0, 80),
-        fileRef,
-        byteLength: input.buffer.byteLength,
-        source: source ?? undefined,
-        note: note ?? undefined,
-        entryKey: entryKey ?? undefined,
-        segment,
-        mood,
-        minRelationshipLevel: minLevel ?? undefined,
-        createdAt: new Date().toISOString(),
-      };
+      const row = getStmt.get(id) as MotionAssetRow;
+      return rowToMotion(row);
     },
 
     list(): MotionAsset[] {

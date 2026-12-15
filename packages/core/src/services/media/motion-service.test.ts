@@ -98,6 +98,39 @@ describe('motion-service', () => {
     expect(svc.get(motion.id)).toMatchObject({ segment: 'b_loop', mood: 'good' });
   });
 
+  it('v074 上传生成 canonicalId/SHA-256 与保守初始表现元数据', () => {
+    const buffer = buildFakeVrma();
+    const motion = svc.importMotion({ filename: 'meta.vrma', buffer });
+    expect(motion.canonicalId).toBe(`vrma:${motion.id}`);
+    expect(motion.checksum).toMatch(/^[a-f0-9]{64}$/);
+    expect(motion.performance).toMatchObject({
+      sourceKind: 'vrma', usage: 'unknown', distribution: 'user-import',
+      reviewStatus: 'acquired', access: [],
+    });
+    expect(motion.createdAt).toBe(motion.updatedAt);
+    expect(Number.isNaN(Date.parse(motion.createdAt))).toBe(false);
+  });
+
+  it('损坏或空 performance JSON 只标记 performanceValid=false，旧字段仍可读', () => {
+    const motion = svc.importMotion({ filename: 'broken.vrma', buffer: buildFakeVrma() });
+    for (const raw of ['{not-json', '']) {
+      db.prepare('UPDATE motion_assets SET performance_json = ? WHERE id = ?').run(raw, motion.id);
+      expect(svc.get(motion.id)).toMatchObject({
+        id: motion.id, fileRef: motion.fileRef, performance: {}, performanceValid: false,
+      });
+    }
+  });
+
+  it('旧 SQLite 默认 createdAt 规范化为 ISO，updatedAt 缺失时回退该时间', () => {
+    const motion = svc.importMotion({ filename: 'old-time.vrma', buffer: buildFakeVrma() });
+    db.prepare(`UPDATE motion_assets SET created_at=?, updated_at=NULL WHERE id=?`)
+      .run('2026-01-02 03:04:05', motion.id);
+    expect(svc.get(motion.id)).toMatchObject({
+      createdAt: '2026-01-02T03:04:05.000Z',
+      updatedAt: '2026-01-02T03:04:05.000Z',
+    });
+  });
+
   it('库里出现词表外的段/档位/门槛时按缺省回落（读兼容，不炸整条记录）', () => {
     const motion = svc.importMotion({ filename: 'x.vrma', buffer: buildFakeVrma() });
     db.prepare(
