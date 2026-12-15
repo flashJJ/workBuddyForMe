@@ -21,6 +21,12 @@ export const petVoiceSettingsShape = {
   petOpacity: z.number().min(0.2).max(1).optional(),
   /** 安静模式（隐藏气泡/字幕/主动说话，不隐藏角色） */
   petQuietMode: z.boolean().optional(),
+  /** v7.9：后台低频只读观察默认关闭；单次 user_once 不依赖此开关。 */
+  petObservationEnabled: z.boolean().optional(),
+  petObservationIntervalSec: z.number().int().min(60).max(86_400).optional(),
+  /** 截图与云端视觉分别授权，不随后台 UIA 开关自动开启。 */
+  petObservationScreenshot: z.boolean().optional(),
+  petCloudVision: z.boolean().optional(),
 } as const;
 
 export const PET_VOICE_SETTINGS_REQUIRED = {
@@ -32,6 +38,10 @@ export const PET_VOICE_SETTINGS_REQUIRED = {
   petScale: true,
   petOpacity: true,
   petQuietMode: true,
+  petObservationEnabled: true,
+  petObservationIntervalSec: true,
+  petObservationScreenshot: true,
+  petCloudVision: true,
 } as const;
 
 export const PET_VOICE_SETTINGS_DEFAULTS = {
@@ -43,4 +53,8 @@ export const PET_VOICE_SETTINGS_DEFAULTS = {
   petScale: 1,
   petOpacity: 1,
   petQuietMode: false,
+  petObservationEnabled: false,
+  petObservationIntervalSec: 60,
+  petObservationScreenshot: false,
+  petCloudVision: false,
 };

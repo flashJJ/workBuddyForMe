@@ -2,3 +2,6 @@
 export * from './geometry';
 export * from './attention';
 export * from './target';
+export * from './observation-policy';
+export * from './target-registry';
+export * from './approach-anchor';

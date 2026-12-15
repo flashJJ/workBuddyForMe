@@ -53,6 +53,14 @@ export function readVoiceSettings(settings: SettingsRepository): VoiceSettings {
   ) {
     merged.motionRotationSeconds = DEFAULT_VOICE_SETTINGS.motionRotationSeconds;
   }
+  // v7.9：旧备份缺省由 DEFAULT 合并；损坏/越界值 fail closed，不能冒充已授权。
+  for (const key of ['petObservationEnabled', 'petObservationScreenshot', 'petCloudVision'] as const) {
+    if (typeof merged[key] !== 'boolean') merged[key] = DEFAULT_VOICE_SETTINGS[key];
+  }
+  if (!Number.isInteger(merged.petObservationIntervalSec) ||
+      merged.petObservationIntervalSec < 60 || merged.petObservationIntervalSec > 86_400) {
+    merged.petObservationIntervalSec = DEFAULT_VOICE_SETTINGS.petObservationIntervalSec;
+  }
   return merged;
 }
 
