@@ -79,6 +79,11 @@ export class DirectiveActivityTree {
     return count;
   }
 
+  /** 纯查询当前 index 的稳定派生 ID；skipped 步骤调用时不注册 started。 */
+  activityIdFor(index: number): string {
+    return boundedStepId(this.options.parentActivityId, index);
+  }
+
   /** 重复启动同一 index 返回原记录，不能替换其 controller 或取消状态。 */
   registerStarted(index: number): StartedPetChildActivity {
     const existing = this.entries.get(index);
@@ -86,7 +91,7 @@ export class DirectiveActivityTree {
 
     const controller = new AbortController();
     const identity = {
-      activityId: boundedStepId(this.options.parentActivityId, index),
+      activityId: this.activityIdFor(index),
       parentActivityId: this.options.parentActivityId,
       rootActivityId: this.rootActivityId,
       requestId: this.options.requestId,
