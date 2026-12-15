@@ -54,8 +54,9 @@ export function useChatStream() {
     // 立即失效：即使 fetch/reader 忽略 abort，已读出的旧 chunk 也不得再派发。
     controllerRef.current = null;
     setStreaming(false);
-    handlersRef.current?.onStreamingChange?.(false);
+    const handlers = handlersRef.current;
     handlersRef.current = null;
+    handlers?.onStreamingChange?.(false); // 回调可能同步 send 新流，之后不得再清 handlersRef。
     controller.abort();
   }, []);
 
@@ -78,8 +79,8 @@ export function useChatStream() {
         // 已被新流接管：旧流收尾不得重置新一轮的 streaming
         if (controllerRef.current !== controller) return;
         setStreaming(false);
-        handlers.onStreamingChange?.(false);
         handlersRef.current = null;
+        handlers.onStreamingChange?.(false); // 先解绑当前 handlers，允许回调同步启动新流。
       };
       /** 连接真正关闭时的资源清理（仅在未收到终态帧时补发一次流式结束通知） */
       const cleanup = () => {

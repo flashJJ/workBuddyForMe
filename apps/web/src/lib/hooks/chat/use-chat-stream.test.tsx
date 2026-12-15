@@ -224,6 +224,26 @@ describe('useChatStream（TR-24.1）', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  it('onStreamingChange(false) 内同步启动新流后，旧回调返回不清掉新 handlers', async () => {
+    const never = () => new Promise<Response>(() => {});
+    stubFetch(never);
+    const { result } = renderHook(() => useChatStream());
+    let stops = 0;
+    const startSecond = () => {
+      void result.current.send({ assistantId: 'a2', content: 'second' }, {
+        onStreamingChange: (streaming) => { if (!streaming) stops += 1; },
+      });
+    };
+    act(() => {
+      void result.current.send({ assistantId: 'a1', content: 'first' }, {
+        onStreamingChange: (streaming) => { if (!streaming) startSecond(); },
+      });
+    });
+    act(() => result.current.stop()); // 旧 false 回调同步启动第二流。
+    act(() => result.current.stop()); // 第二流仍必须有自己的 false 通知。
+    expect(stops).toBe(1);
+  });
+
   it('错误事件透传 code/message', async () => {    stubFetch(async () =>
       sseResponse([
         'event: meta\ndata: {"messageId":"m","conversationId":"c"}\n\n',

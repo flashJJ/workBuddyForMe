@@ -129,8 +129,8 @@ describe('useChatSession（TR-27.1）', () => {
       { status: 200, headers: { 'content-type': 'text/event-stream' } },
     )));
     const cancelPlayback = vi.fn();
-    const enqueueVoice = vi.fn();
-    const voice = { ttsEnabled: true, cancelPlayback, enqueue: enqueueVoice };
+    const onAudio = vi.fn();
+    const voice = { ttsEnabled: true, cancelPlayback, onAudio };
     const { result } = renderHook(
       () => useChatSession('a1', 'c-old', vi.fn(), voice),
       { wrapper: createWrapper() },
@@ -149,7 +149,7 @@ describe('useChatSession（TR-27.1）', () => {
     await waitFor(() => expect(result.current.streaming).toBe(false));
 
     expect(result.current.messages).toEqual([]);
-    expect(enqueueVoice).not.toHaveBeenCalled();
+    expect(onAudio).not.toHaveBeenCalled();
     expect(cancelPlayback).toHaveBeenCalled();
   });
 
