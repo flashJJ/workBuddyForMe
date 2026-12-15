@@ -99,5 +99,15 @@ describe('v6.3 M0：清单与运行时注册表一致', () => {
     expect(findMissingCapabilities(unknown, manifest)).toEqual([
       { kind: 'motion', id: 'motion.none' },
     ]);
+    for (const id of ['procedural:motion.wave', 'vrma:wave', 'motion:old.vrma']) {
+      const command = petPerformanceCommandSchema.parse({ kind: 'motion', id });
+      expect(findMissingCapabilities(command, manifest)).toEqual([]);
+    }
+    const unknownAlias = petPerformanceCommandSchema.parse({
+      kind: 'motion', id: 'procedural:motion.none',
+    });
+    expect(findMissingCapabilities(unknownAlias, manifest)).toEqual([
+      { kind: 'motion', id: 'procedural:motion.none' },
+    ]);
   });
 });

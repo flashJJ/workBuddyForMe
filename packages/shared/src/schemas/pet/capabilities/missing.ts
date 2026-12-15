@@ -59,12 +59,18 @@ export function findMissingCapabilities(
       case 'expression':
         if (!expressionIds.has(action.tag)) push('expression', action.tag);
         return;
-      case 'motion':
-        // vrma: 是动态目录引用；这里没有目录，不能提前判缺失。执行时重新做 story/rig 准入。
-        if (!isVrmaMotionReference(action.id) && !motionIds.has(action.id)) {
+      case 'motion': {
+        // vrma:/motion:<fileRef> 是动态目录引用；这里没有目录，不能提前判缺失。
+        // procedural: 只是显式别名，规范化后仍须命中现有清单。
+        const proceduralId = action.id.startsWith('procedural:')
+          ? action.id.slice('procedural:'.length).trim()
+          : action.id;
+        const legacyFileRef = action.id.startsWith('motion:') && action.id.length > 'motion:'.length;
+        if (!isVrmaMotionReference(action.id) && !legacyFileRef && !motionIds.has(proceduralId)) {
           push('motion', action.id);
         }
         return;
+      }
       case 'pose':
         if (!poseIds.has(action.id)) push('pose', action.id);
         return;
