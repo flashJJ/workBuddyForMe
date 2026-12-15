@@ -54,6 +54,20 @@ describe('cancelActivitySideEffects ownership', () => {
     expect(controller.standUpIfRevision).toHaveBeenCalledWith(7);
   });
 
+  it('vrma 按 requestKey 精确取消；不把动态资产 ID 当旧程序动作重复停止', () => {
+    const item = activity(['body']);
+    item.motionIds.add('motion.wave');
+    item.vrmaRequestKeys.add('vrma:pet-directive:root:1:1');
+    const controller = {
+      stopScriptMotion: vi.fn(() => true),
+      stopVrmaDirective: vi.fn(() => true),
+    };
+    cancelActivitySideEffects(item, controller);
+    expect(controller.stopVrmaDirective).toHaveBeenCalledWith('vrma:pet-directive:root:1:1');
+    expect(controller.stopScriptMotion).toHaveBeenCalledTimes(1);
+    expect(controller.stopScriptMotion).toHaveBeenCalledWith('motion.wave');
+  });
+
   it('门控原因保留 quiet，而不是被通用 cancelled 覆盖', () => {
     const item = activity();
     cancelActivitySideEffects(item, null, undefined, 'quiet', '安静模式开启');

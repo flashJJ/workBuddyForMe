@@ -39,6 +39,10 @@ export interface DirectiveActivity {
   serial: number;
   channels: readonly PetDirectiveChannel[];
   motionIds: Set<string>;
+  /** 实际开始加载/播放的 vrma request key；与资产 ID 分离，防旧活动停新播放。 */
+  vrmaRequestKeys: Set<string>;
+  /** 其中 command.loop=true 的 key；活动 settled 后仍需可精确停止。 */
+  vrmaLoopRequestKeys: Set<string>;
   poseIds: Set<string>;
   moves: number;
   /** 静态展开的单步 Intent；不是独立 activity，也不改变 root 冲突/取消边界。 */
@@ -100,6 +104,8 @@ export function createDirectiveActivity(args: {
     channels: args.channels,
     actionIntents: args.actionIntents ? [...args.actionIntents] : [],
     motionIds: new Set(),
+    vrmaRequestKeys: new Set(),
+    vrmaLoopRequestKeys: new Set(),
     poseIds: new Set(),
     moves: 0,
     moveRevisions: [],

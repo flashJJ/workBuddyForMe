@@ -60,6 +60,15 @@ export class HoldMotionScheduler {
     return true;
   }
 
+  /** 被更高优先级动作接管：只清调度状态，不触发 C 段或回 idle。 */
+  cancel(): THREE.AnimationAction | null {
+    const action = this.action;
+    this.entry = null;
+    this.action = null;
+    this.phase = null;
+    return action;
+  }
+
   /** 松手：播退场段 C（缺 C 直接回待机） */
   end(): void {
     const entry = this.entry;

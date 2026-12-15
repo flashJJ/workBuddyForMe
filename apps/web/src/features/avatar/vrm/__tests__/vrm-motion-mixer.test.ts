@@ -69,6 +69,74 @@ describe('MotionMixer 长按三段式调度', () => {
     expect(mixer.currentClipName).toBe('S');
   });
 
+  it('directive：旧 key 不能停新播放；assetId 兼容清理；自然结束发 settled', () => {
+    const idle = new THREE.AnimationClip('idle', 4, []);
+    const wave = new THREE.AnimationClip('wave', 1, []);
+    const nod = new THREE.AnimationClip('nod', 1, []);
+    const mixer = new MotionMixer(fakeVrm(), [], [poolEntry(idle, 'single', null)], null);
+    const settled: string[] = [];
+    mixer.onDirectiveSettled((key) => settled.push(key));
+
+    mixer.playDirectiveClip('request-1', 'vrma:wave', wave);
+    expect(mixer.directiveClipId).toBe('request-1');
+    expect(mixer.stopDirectiveClip('request-0')).toBe(false);
+    expect(mixer.directiveClipId).toBe('request-1');
+
+    mixer.playDirectiveClip('request-2', 'vrma:nod', nod);
+    expect(settled).toEqual(['request-1']);
+    expect(mixer.stopDirectiveClip('request-1')).toBe(false);
+    expect(mixer.directiveClipId).toBe('request-2');
+    expect(mixer.stopDirectiveClip('vrma:nod')).toBe(true);
+    expect(settled).toEqual(['request-1', 'request-2']);
+    expect(mixer.directiveClipId).toBeNull();
+    expect(mixer.idleClipName).toBe('idle');
+  });
+
+  it('directive 非循环 clip 播完回 idle；播放期间禁止轮播/长按/随机触摸手势', () => {
+    const idle = new THREE.AnimationClip('idle', 4, []);
+    const other = new THREE.AnimationClip('other', 4, []);
+    const wave = new THREE.AnimationClip('wave', 0.2, []);
+    const mixer = new MotionMixer(
+      fakeVrm(), [],
+      [poolEntry(idle, 'single', null), poolEntry(other, 'single', null)],
+      { enabled: true, seconds: 1 },
+    );
+    mixer.playDirectiveClip('request-wave', 'vrma:wave', wave);
+    expect(mixer.rotateIdleMotion()).toBe(false);
+    expect(mixer.beginHoldMotion()).toBe(false);
+    expect(mixer.playRandomGesture()).toBe(false);
+    mixer.tickRotation(5);
+    expect(mixer.directiveClipId).toBe('request-wave');
+    mixer.update(0.25);
+    expect(mixer.directiveClipId).toBeNull();
+    expect(mixer.idleClipName).toBe('idle');
+  });
+
+  it('VRMA 接管长按 A 段后，旧 action 停用且不参与后续 mixer', async () => {
+    const a = new THREE.AnimationClip('A', 4, []);
+    const b = new THREE.AnimationClip('B', 4, []);
+    const wave = new THREE.AnimationClip('wave', 0.2, []);
+    const mixer = new MotionMixer(
+      fakeVrm(), [],
+      [poolEntry(a, 'a_start', 'wave'), poolEntry(b, 'b_loop', 'wave')],
+      null,
+    );
+    mixer.beginHoldMotion(() => 0);
+    expect(mixer.isHolding).toBe(true);
+    const internal = (mixer as unknown as { mixer: THREE.AnimationMixer }).mixer;
+    expect((internal as unknown as { _actions: unknown[] })._actions.length).toBeGreaterThan(0);
+    const before = (internal as unknown as { _nActiveActions: number })._nActiveActions;
+    mixer.playDirectiveClip('request', 'vrma:wave', wave);
+    expect(mixer.isHolding).toBe(false);
+    mixer.update(0.01);
+    const afterTakeover = (internal as unknown as { _nActiveActions: number })._nActiveActions;
+    expect(afterTakeover).toBeLessThan(before + 1);
+    mixer.update(0.25);
+    expect(mixer.directiveClipId).toBeNull();
+    expect(mixer.isHolding).toBe(false);
+    expect(mixer.idleClipName).toBe('B');
+  });
+
   it('长按期间不轮播待机动作', () => {
     const a = new THREE.AnimationClip('A', 1, []);
     const b = new THREE.AnimationClip('B', 1, []);

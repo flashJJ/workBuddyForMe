@@ -18,6 +18,7 @@ export function cancelActivitySideEffects(
   activity.cancelDetail = detail;
   activity.abortController.abort();
   activity.handle?.abort(reason, detail);
+  for (const key of activity.vrmaRequestKeys) controller?.stopVrmaDirective?.(key);
   for (const id of activity.motionIds) controller?.stopScriptMotion?.(id);
   for (const id of activity.poseIds) controller?.clearPose?.(id);
   // 普通 move 按 revision 停止；即使同一 sequence 后续有 sit，也不能漏停

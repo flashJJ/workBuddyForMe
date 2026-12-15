@@ -15,5 +15,12 @@ export interface VrmControllerLike extends TouchControllerLike {
   playPose?(id: string, holdMs?: number): boolean;
   /** M0d T2.2：语义表情通道预览；null 释放 */
   setMorphChannels?(channels: Record<string, number> | null): void;
+  /** v7.71 U3-3：显式 vrma: 按需加载；requestKey 只用于精确停止。 */
+  playVrmaDirective?(
+    id: string,
+    requestKey: string,
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+  ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
+  stopVrmaDirective?(requestKey?: string): boolean;
   dispose(): void;
 }
