@@ -8,14 +8,15 @@ import {
   isWithinWalkable,
   type CameraPreset,
   type ExpressionTag,
-  type MissingCapability,
   type PetPerformanceAction,
-  type PetPerformanceRejection,
   type StageLightingPreset,
   type StagePoint,
 } from '@wbfm/shared/schemas';
 import { planPetPropAction, type PetStagePropPlacement } from './prop-plan';
 import { executeSeatDirective } from './seat-directive';
+import { executeMotionDirective } from './motion/execute-motion';
+import type { PetDirectiveOutcome } from './contracts/pet-directive-outcome';
+export type { PetDirectiveOutcome } from './contracts/pet-directive-outcome';
 import { clampToPetWalkable, petSlotToPoint } from './stage-points';
 
 /** 桌宠控制器的结构化最小面（VRM/Live2D 各自可选实现） */
@@ -29,6 +30,12 @@ export interface PetDirectiveController {
   moveRevision?(): number;
   stopMoveIfRevision?(revision: number): boolean;
   playScriptMotion?(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
+  playVrmaDirective?(
+    id: string,
+    requestKey: string,
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+  ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
+  stopVrmaDirective?(requestKey?: string): boolean;
   playPose?(id: string, holdMs?: number): boolean;
   attachProp?(id: string, on?: boolean, signal?: AbortSignal): Promise<boolean>;
   showProp?(id: string, on?: boolean, signal?: AbortSignal): Promise<boolean>;
@@ -70,31 +77,17 @@ export interface PetDirectiveEnv {
   propPlan?: PetPropPlanBridge | null;
   /** sequence 被用户/门控中止时为 true；座椅等待循环据此发起起身 */
   isCancelled?: () => boolean;
-  /** 活动取消时中止尚未完成的道具加载。 */
+  /** 活动取消时中止尚未完成的道具/动作加载。 */
   signal?: AbortSignal;
+  /** 本次 directive 播放的精确归属；不等同于 IPC requestId。 */
+  requestKey?: string;
+  /** 仅用于向 activity 登记本次精确播放 key，供取消时匹配。 */
+  onVrmaStarted?: (requestKey: string, loop: boolean) => void;
   /** sit 受理后回报当前座椅 revision，供取消时验证 ownership。 */
   onSitStarted?: (revision: number | null) => void;
   /** moveStageTo 成功后回报实际移动 revision。 */
   onMoveStarted?: (revision: number | null) => void;
 }
-
-export type PetDirectiveOutcome =
-  | {
-      ok: true;
-      /** v6.4 M4：场戏里被跳过的 cue/actor（只诊断，不影响 completed） */
-      skipped?: { kinds: string[]; actors: string[] };
-    }
-  | {
-      ok: false;
-      reason: PetPerformanceRejection;
-      detail: string;
-      /** v6.3 M3b：清单缺失项，供工具层给候选 */
-      missing?: MissingCapability[];
-      /** 默认 rejected；sequence 被门控打断时为 aborted */
-      status?: 'rejected' | 'aborted';
-      /** v6.4 M4：场戏跳过的 cue/actor */
-      skipped?: { kinds: string[]; actors: string[] };
-    };
 
 const SAY_MS_PER_CHAR = 120;
 const SAY_MIN_MS = 1_000;
@@ -233,14 +226,8 @@ export async function executePetDirective(
         intensityLevel(command.intensity),
       );
       return { ok: true };
-    case 'motion': {
-      if (!controller?.playScriptMotion) return unsupported('当前形象不支持动作指令');
-      const played = controller.playScriptMotion(command.id, {
-        loop: command.loop,
-        fadeMs: command.fadeMs,
-      });
-      return played ? { ok: true } : unsupported(`动作 ${command.id} 播放失败`);
-    }
+    case 'motion':
+      return executeMotionDirective(command, env);
     case 'pose': {
       if (!controller?.playPose) return unsupported('当前形象不支持姿势指令');
       const played = controller.playPose(command.id, command.holdMs ?? DEFAULT_POSE_HOLD_MS);

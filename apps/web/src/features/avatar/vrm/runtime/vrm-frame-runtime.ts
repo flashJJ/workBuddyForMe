@@ -1,0 +1,124 @@
+import type * as THREE from 'three';
+import type { VRM } from '@pixiv/three-vrm';
+import type { MotionMixer } from '../vrm-motion-mixer';
+import type { VrmFaceLayer } from '../vrm-face-layer';
+import type { VrmPoseLayer } from '../vrm-pose-layer';
+import type { InteractionPhase, VrmInteractionState } from '../vrm-interaction-state';
+import type { VrmFrameLedger } from '../overlay/vrm-frame-ledger';
+import type { VrmHandSettle } from '../vrm-hand-settle';
+import type { VrmAmbient } from '../overlay/vrm-ambient';
+import type { VrmTension } from '../overlay/vrm-tension';
+import type { VrmSeatControls } from '../overlay/seating/vrm-seat-controls';
+import type { VrmPropLayer } from '../props/vrm-prop-layer';
+import type { VrmTailLayer } from '../asset';
+import { sampleControllerTrace } from '../pose-trace-wiring';
+import type { VrmPoseTrace } from '../vrm-pose-trace';
+
+export interface VrmFrameRuntimeState {
+  readonly dt: number;
+  readonly t: number;
+  readonly speaking: boolean;
+  readonly listening: boolean;
+  readonly sleeping: boolean;
+  readonly faceAway: boolean;
+  readonly raised: boolean;
+  readonly interaction: VrmInteractionState;
+  readonly mixer: MotionMixer;
+  readonly pose: VrmPoseLayer;
+  readonly face: VrmFaceLayer;
+  readonly frames: VrmFrameLedger;
+  readonly handSettle: VrmHandSettle;
+  readonly ambient: VrmAmbient;
+  readonly tension: VrmTension;
+  readonly props: VrmPropLayer;
+  readonly seats: VrmSeatControls;
+  readonly tail: VrmTailLayer;
+  readonly poseTrace: VrmPoseTrace;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly vrm: VRM;
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: THREE.Scene;
+  readonly currentPhase: InteractionPhase;
+  readonly getLevel: () => number;
+  setLastPhase(phase: InteractionPhase): void;
+}
+
+/** 单帧写入顺序集中在一个行为轴；Controller 只提供状态与生命周期。 */
+export function updateVrmFrame(state: VrmFrameRuntimeState): void {
+  const { pose, mixer, interaction, face, props } = state;
+  interaction.tick();
+  const phase = interaction.currentPhase;
+  if (phase !== state.currentPhase) {
+    if (phase === 'loop') mixer.beginHoldMotion();
+    else if (phase === 'end') mixer.endHoldMotion();
+    state.setLastPhase(phase);
+  }
+  const snapshot = {
+    sleeping: state.sleeping,
+    raised: state.raised,
+    touching: pose.reacting || phase !== 'idle',
+    behavior: pose.behavior.id !== null,
+    speaking: state.speaking,
+    faceAway: state.faceAway,
+  };
+  pose.setLiveliness({ tension: state.tension.tick(state.dt, snapshot) });
+  pose.resetOverlayBones();
+  pose.rememberFrame();
+  pose.restoreMixerFrame();
+  mixer.update(state.dt);
+  pose.captureMixerPose();
+  pose.advanceFrame(state.dt);
+  mixer.tickRotation(state.dt);
+  pose.applySquash();
+  face.checkFlashExpiry();
+  const procedural = mixer.hasDirectiveClip || mixer.usesProceduralPose;
+  const gazeWeight = mixer.hasGesture || interaction.isLooping ? 0.25 : 1;
+  const propHold = props.hold;
+  pose.prepareAttentionTurn({ now: Date.now(), dt: state.dt, movementYaw: 0 });
+  pose.freezeOrientation(state.t, state.dt, procedural, gazeWeight);
+  pose.applyHeadOverlay(state.t, procedural, state.dt, gazeWeight, propHold?.hand ?? null);
+  const angles = interaction.overlayAngles();
+  pose.applyInteractionAngles(angles.yaw, angles.pitch);
+  const relaxable = !mixer.hasGesture && !interaction.isLooping && !state.raised &&
+    !pose.reacting && !pose.seated && pose.behavior.id === null && pose.accent === null &&
+    pose.scriptMotion === null;
+  const relaxWeight = !relaxable ? 0 : procedural ? 1 : mixer.idleClipAnimatesArms ? 0 : 1;
+  state.frames.beginFrame({
+    procedural, gazeWeight, relaxWeight, accent: pose.accent,
+    reaction: pose.reaction, propHold, scriptMotion: pose.scriptMotion,
+  });
+  if (relaxWeight > 0 && state.frames.allows('idle:relax')) pose.relaxArms(relaxWeight, state.t);
+  else if (relaxable && state.frames.allows('idle:relax')) pose.guardArmHang(state.t);
+  const limbBlocked = state.sleeping || state.faceAway || state.raised || pose.reacting ||
+    pose.seated || pose.previewing || pose.accent !== null || pose.behavior.id !== null ||
+    pose.scriptMotion !== null || mixer.hasGesture || phase !== 'idle' ||
+    pose.stageMove.moving || propHold !== null;
+  pose.applyBodyIdle(state.t, state.dt, interaction.isLooping, procedural, state.speaking);
+  props.syncRoot(pose.propAnchor, pose.propScale);
+  state.seats.updateSequence(state.dt * 1000);
+  pose.applyStageLimbFidget(performance.now(), limbBlocked);
+  state.handSettle.update({ pose, gesture: mixer.hasGesture, hasProp: propHold !== null, relaxable, relaxWeight });
+  if (propHold && state.frames.allows('prop:hold')) {
+    pose.applyPropHold(propHold.pose, propHold.hand);
+  }
+  state.frames.commit(performance.now());
+  state.ambient.tick(performance.now(), {
+    sleeping: state.sleeping,
+    away: state.faceAway,
+    speaking: state.speaking,
+    listening: state.listening,
+    gestureBusy: mixer.hasGesture,
+    scriptBusy: pose.scriptMotion !== null || pose.behavior.id !== null,
+    interactionBusy: phase !== 'idle',
+  });
+  pose.clampHeadComposite();
+  sampleControllerTrace(state.poseTrace, pose, state.camera, { t: state.t, dt: state.dt, propHold });
+  state.vrm.update(state.dt);
+  state.tail.update(state.t);
+  props.update(state.dt * 1000);
+  face.applyExpressionLayer(state.speaking, state.dt, pose.stageStanceEnabled);
+  face.applyLipSync(state.speaking, state.getLevel, state.dt);
+  face.applyBlink(state.dt, state.listening);
+  pose.applyMorph();
+  state.renderer.render(state.scene, state.camera);
+}

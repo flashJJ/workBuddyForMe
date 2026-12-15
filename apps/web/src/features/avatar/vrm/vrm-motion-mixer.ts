@@ -1,16 +1,6 @@
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
-import {
-  MOTION_ROTATION_SECONDS_DEFAULT,
-  MOTION_ROTATION_SECONDS_MAX,
-  MOTION_ROTATION_SECONDS_MIN,
-} from '@wbfm/shared/constants';
-import {
-  DEFAULT_MOTION_MOOD,
-  meetsLevelGate,
-  pickMotionCandidate,
-  type MotionSelectionContext,
-} from '@wbfm/shared/schemas';
+import { meetsLevelGate, type MotionSelectionContext } from '@wbfm/shared/schemas';
 import { entryLoopClip, groupMotionEntries, type MotionEntry, type MotionPoolEntry } from '../motion/motion-segments';
 import {
   allEntryClips,
@@ -21,13 +11,12 @@ import {
   startLoopAction,
 } from '../motion/motion-clips';
 import { HoldMotionScheduler } from '../motion/motion-hold';
+import { DirectiveActionChannel } from '../motion/directive/directive-action-channel';
+import { IdleRotationScheduler, type IdleRotationConfig } from '../motion/motion-idle-rotation';
 import { sampleAnimatedBounds } from '../motion/motion-fit-sampler';
 
-/** 待机动作轮播配置 */
-export interface MotionRotationConfig {
-  enabled: boolean;
-  seconds: number;
-}
+/** 待机动作轮播配置（公开名称保持兼容） */
+export type MotionRotationConfig = IdleRotationConfig;
 
 /**
  * 动作池 + 单 mixer 协作者（由 VrmController 外迁）。
@@ -54,18 +43,11 @@ export class MotionMixer {
   private currentIdleAction: THREE.AnimationAction | null = null;
   /** 正在播的一次性手势 action（非 null 时不打断轮播） */
   private gestureAction: THREE.AnimationAction | null = null;
+  /** 显式 directive VRMA；与触摸 gesture 分开，停止不能互相误杀。 */
+  private readonly directive: DirectiveActionChannel;
   private readonly hold: HoldMotionScheduler;
   /** v2.2 状态驱动挑选输入（情绪档位 + 关系等级）；由 VrmController 每帧同步 */
-  private preference: MotionSelectionContext = {
-    mood: DEFAULT_MOTION_MOOD,
-    relationshipLevel: 0,
-  };
-  private rotationConfig: MotionRotationConfig = {
-    enabled: true,
-    seconds: MOTION_ROTATION_SECONDS_DEFAULT,
-  };
-  /** 距下次轮播的累计秒数 */
-  private rotationElapsed = 0;
+  private readonly rotation = new IdleRotationScheduler();
   private sleeping = false; // v3.0 P1：睡眠时减速动作并暂停轮播
 
   constructor(
@@ -98,6 +80,11 @@ export class MotionMixer {
       getIdleAction: () => this.currentIdleAction,
       returnToIdle: (from) => this.returnToIdle(from),
     });
+    this.directive = new DirectiveActionChannel(
+      this.mixer,
+      () => this.currentIdleAction,
+      (from) => this.returnToIdle(from),
+    );
 
     const first = this.entries[0] ?? null;
     if (first) this.startIdleLoop(first);
@@ -121,10 +108,14 @@ export class MotionMixer {
     return this.currentIdleEntry?.loopClip.name ?? null;
   }
 
-  /** 是否正在播一次性手势 */
+  /** 是否正在播一次性手势或显式 directive */
   get hasGesture(): boolean {
-    return this.gestureAction !== null;
+    return this.gestureAction !== null || this.directive.hasClip;
   }
+
+  get hasDirectiveClip(): boolean { return this.directive.hasClip; }
+  get directiveClipId(): string | null { return this.directive.clipKey; }
+  get directiveMotionId(): string | null { return this.directive.motionId; }
 
   /** 是否正在长按段调度中 */
   get isHolding(): boolean {
@@ -138,14 +129,12 @@ export class MotionMixer {
   }
 
   /** 注入待机动作轮播配置（开关 + 间隔秒数，越界回落默认） */
-  setRotationConfig(config: MotionRotationConfig): void {
-    const seconds = Math.round(config.seconds);
-    const valid = Number.isFinite(seconds) && seconds >= MOTION_ROTATION_SECONDS_MIN && seconds <= MOTION_ROTATION_SECONDS_MAX;
-    this.rotationConfig = { enabled: config.enabled, seconds: valid ? seconds : MOTION_ROTATION_SECONDS_DEFAULT };
-  }
+  setRotationConfig(config: MotionRotationConfig): void { this.rotation.setConfig(config); }
 
   /** v2.2：注入状态驱动挑选输入（情绪档位 + 关系等级）；由 VrmController 每帧同步 */
-  setPreference(preference: MotionSelectionContext): void { this.preference = preference; }
+  setPreference(preference: MotionSelectionContext): void {
+    this.rotation.setPreference(preference);
+  }
 
   /** 推进 mixer 时间轴（每帧 Step 1） */
   update(dt: number): void { this.mixer.update(dt); }
@@ -158,27 +147,19 @@ export class MotionMixer {
 
   /** 到点随机换一个待机动作（手势/长按/睡眠期间跳过，避免打断） */
   tickRotation(dt: number): void {
-    if (this.sleeping) {
-      this.rotationElapsed = 0;
-      return;
-    }
-    if (!this.rotationConfig.enabled || this.entries.length < 2) return;
-    if (this.gestureAction || this.hold.isHolding) {
-      this.rotationElapsed = 0;
-      return;
-    }
-    this.rotationElapsed += dt;
-    if (this.rotationElapsed >= this.rotationConfig.seconds) {
-      this.rotationElapsed = 0;
-      this.rotateIdleMotion();
-    }
+    const due = this.rotation.tick(dt, {
+      sleeping: this.sleeping,
+      blocked: Boolean(this.gestureAction || this.directive.hasClip || this.hold.isHolding),
+      entryCount: this.entries.length,
+    });
+    if (due) this.rotateIdleMotion();
   }
 
   /** 从条目池按「情绪档位 + 关系门槛」换一个 ≠ 当前的待机动作；手势/长按中不打断 */
   rotateIdleMotion(): boolean {
-    if (this.gestureAction || this.hold.isHolding) return false;
+    if (this.gestureAction || this.directive.hasClip || this.hold.isHolding) return false;
     const current = this.currentIdleAction;
-    const next = this.pickIdleEntry();
+    const next = this.rotation.pickNext(this.currentIdleEntry, this.entries);
     if (!next || !current) return false;
 
     this.currentIdleAction = crossFadeLoopAction(this.mixer, current, entryLoopClip(next), 0.55, true);
@@ -186,22 +167,9 @@ export class MotionMixer {
     return true;
   }
 
-  /**
-   * v2.2 状态驱动挑选：剔除当前条目后**洗牌**，交给 shared 纯函数按「精确 → 更差 → 更好」档位顺序挑。
-   * 洗牌使同档位内保持随机（不丢 v2.1 的轮播变化）；关系门槛由纯函数一并过滤。
-   * 若除当前条目外无候选（含门槛全不满足）返回 null —— 不轮播，但内置条目无门槛故池非空时不会空手。
-   */
-  private pickIdleEntry(): MotionEntry | null {
-    const candidates = this.entries.filter((entry) => entry !== this.currentIdleEntry);
-    for (let i = candidates.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!];
-    }
-    return pickMotionCandidate(candidates, this.preference);
-  }
-
   /** 从条目池随机播一条一次性动作；池空（且无内嵌 tap clip）时返回 false 交给调用方回落 */
   playRandomGesture(): boolean {
+    if (this.directive.hasClip) return false;
     const entry = this.entries[Math.floor(Math.random() * this.entries.length)] ?? null;
     const clip = entry?.loopClip ?? this.tapClip;
     return clip ? this.playGestureOnce(clip) : false;
@@ -211,9 +179,9 @@ export class MotionMixer {
 
   /** 进入长按：播入场段 A（缺 A 直接进循环段）；手势播放中不打断，返回是否真的开始 */
   beginHoldMotion(rng: () => number = Math.random): boolean {
-    if (this.gestureAction) return false;
+    if (this.gestureAction || this.directive.hasClip) return false;
     const eligible = this.entries.filter((entry) =>
-      meetsLevelGate(entry, this.preference.relationshipLevel),
+      meetsLevelGate(entry, this.rotation.relationshipLevel()),
     );
     return this.hold.begin(eligible, rng);
   }
@@ -236,8 +204,13 @@ export class MotionMixer {
     return bounds;
   }
 
+  onDirectiveSettled(listener: (requestKey: string) => void): () => void {
+    return this.directive.onSettled(listener);
+  }
+
   dispose(): void {
     this.mixer.removeEventListener('finished', this.onActionFinished);
+    this.directive.dispose();
     this.mixer.stopAllAction();
   }
 
@@ -273,6 +246,33 @@ export class MotionMixer {
     if (isCurrentIdle) this.currentIdleAction = action;
     this.gestureAction = action;
     return true;
+  }
+
+  /** 显式 directive clip；requestKey 精确归属，assetId 供旧按 ID 清理。 */
+  playDirectiveClip(
+    requestKey: string,
+    assetId: string,
+    clip: THREE.AnimationClip,
+    options: { loop?: boolean; fadeMs?: number } = {},
+  ): boolean {
+    this.directive.stop();
+    const holdAction = this.hold.cancel();
+    if (holdAction && holdAction !== this.currentIdleAction) {
+      holdAction.fadeOut(0.15);
+      holdAction.stop();
+    }
+    const touch = this.gestureAction;
+    this.gestureAction = null;
+    if (touch && touch !== this.currentIdleAction) {
+      touch.fadeOut(0.15);
+      touch.stop();
+    }
+    return this.directive.play(requestKey, assetId, clip, options);
+  }
+
+  /** key 命中 requestKey 或 assetId；二者都不传才停当前 directive。 */
+  stopDirectiveClip(key?: string): boolean {
+    return this.directive.stop(key);
   }
 
   /** 从一次性 action 回到待机循环 */

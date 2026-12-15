@@ -138,21 +138,33 @@ async function runCommand(
     const intent = intentForDirectiveAction(action, index, intentContext)?.intent;
     return intent ? { intentId: intent.intentId, channels: [...intent.channels] } : null;
   };
+  let vrmaSerial = 0;
   const execute = async (action: PetPerformanceAction, childSignal?: AbortSignal) => {
     if (activity.cancelled || childSignal?.aborted) {
       return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' } as const;
     }
-    if (action.kind === 'motion') activity.motionIds.add(action.id);
+    if (action.kind === 'motion' && !action.id.startsWith('vrma:')) activity.motionIds.add(action.id);
     if (action.kind === 'pose') activity.poseIds.add(action.id);
     if (action.kind === 'move') activity.moves += 1;
     if (action.kind === 'prop' && (action.action === 'sit' || action.action === 'stand')) {
       activity.seat = true;
     }
-    const stepEnv = childSignal ? {
+    const requestKey = `vrma:${activity.owner}:${++vrmaSerial}`;
+    const vrma = action.kind === 'motion' && action.id.startsWith('vrma:') ? {
+      requestKey,
+      onVrmaStarted: (key: string, loop: boolean) => {
+        activity.vrmaRequestKeys.add(key);
+        if (loop) activity.vrmaLoopRequestKeys.add(key);
+      },
+    } : {};
+    const stepEnv = {
       ...env,
-      signal: childSignal,
-      isCancelled: () => activity.cancelled || childSignal.aborted,
-    } : env;
+      ...vrma,
+      ...(childSignal ? {
+        signal: childSignal,
+        isCancelled: () => activity.cancelled || childSignal.aborted,
+      } : {}),
+    };
     return executePetDirective(action, stepEnv);
   };
   if (command.kind !== 'sequence') {

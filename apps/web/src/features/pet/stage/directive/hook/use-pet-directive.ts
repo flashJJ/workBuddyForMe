@@ -19,6 +19,7 @@ import {
   type DirectiveActivity,
 } from '../runtime/pet-directive-registry';
 import { cancelActivitySideEffects } from '../runtime/cancel-activity';
+import { CompletedVrmaLoops, stopCompletedVrmaLoops } from './completed-vrma-loops';
 import { normalizeDirectiveReceipt } from '../runtime/receipt';
 import { directiveActionIntentContext, intentsForDirectiveCommand } from '../runtime/action-intents';
 import { boundedDirectiveId } from '../runtime/directive-ids';
@@ -69,6 +70,7 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
   }
   const session = options.session ?? ownSessionRef.current!;
   const registry = React.useMemo(() => new DirectiveActivityRegistry(session), [session]);
+  const completedLoops = React.useMemo(() => new CompletedVrmaLoops(), []);
   const planRef = React.useRef<readonly PetStagePropPlacement[]>([]);
   const propPlan = React.useMemo<PetPropPlanBridge>(() => ({
     get: () => planRef.current,
@@ -91,12 +93,18 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
     const current = latest.current.controllerRef.current as Parameters<typeof cancelActivitySideEffects>[1];
     // 热换模型后旧活动只能中止自己的加载 Promise，不能清理新控制器。
     const controller = activity.controller === current ? current : null;
+    const isSettledLoop = activity.settled && activity.result?.status === 'completed';
+    completedLoops.delete(activity.wireRequestId);
+    if (isSettledLoop) {
+      stopCompletedVrmaLoops(activity, controller);
+      return;
+    }
     cancelActivitySideEffects(activity, controller, latest.current.clearLine, reason, detail);
-  }, []);
+  }, [completedLoops]);
 
   const cancelAll = React.useCallback(() => {
-    for (const activity of registry.values()) cancel(activity);
-  }, [cancel, registry]);
+    for (const activity of [...registry.values(), ...completedLoops.values()]) cancel(activity);
+  }, [cancel, registry, completedLoops]);
 
   React.useEffect(
     () => installPetDirectiveDebug(registry, session),
@@ -182,6 +190,7 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
         }
         const currentGeneration = activity.generation === generation.current;
         registry.recordResult(activity, outcome, Math.max(activity.startedAt, Date.now()));
+        completedLoops.track(activity, outcome.ok && !activity.cancelled);
         if (!registry.settle(activity) || !currentGeneration) {
           registry.finalize(activity);
           return;
@@ -193,17 +202,18 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
       })();
     });
     return unsubscribe;
-  }, [bridge, propPlan, registry]);
+  }, [bridge, propPlan, registry, completedLoops]);
 
   React.useEffect(() => {
     if (!bridge || typeof bridge.onDirectiveCancel !== 'function') return;
     return bridge.onDirectiveCancel((requestId?: string) => {
       const targets = requestId !== undefined
-        ? [registry.get(requestId)].filter((item): item is DirectiveActivity => Boolean(item))
-        : registry.values();
+        ? [registry.get(requestId) ?? completedLoops.take(requestId)]
+          .filter((item): item is DirectiveActivity => Boolean(item))
+        : [...registry.values(), ...completedLoops.values()];
       for (const activity of targets) cancel(activity);
     });
-  }, [bridge, cancel, registry]);
+  }, [bridge, cancel, registry, completedLoops]);
 
   React.useEffect(() => {
     if (!options.quiet && !options.sleeping && !options.dnd) return;
@@ -211,19 +221,22 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
     if (gate && !gate.ok) {
       const reason = gate.reason === 'quiet' || gate.reason === 'sleeping' || gate.reason === 'dnd'
         ? gate.reason : 'cancelled';
-      for (const activity of registry.values()) cancel(activity, reason, gate.detail);
+      for (const activity of [...registry.values(), ...completedLoops.values()]) {
+        cancel(activity, reason, gate.detail);
+      }
     }
-  }, [options.quiet, options.sleeping, options.dnd, cancel, registry]);
+  }, [options.quiet, options.sleeping, options.dnd, cancel, registry, completedLoops]);
 
   React.useEffect(() => () => {
     generation.current += 1;
-    for (const activity of registry.values()) {
+    for (const activity of [...registry.values(), ...completedLoops.values()]) {
       cancel(activity);
       registry.settle(activity);
     }
+    completedLoops.clear();
     // 外部共享 session 还包含 script/presence，不能由 directive 卸载整体 reset。
     if (!options.session) session.reset();
-  }, [cancel, registry, session, options.session]);
+  }, [cancel, registry, session, options.session, completedLoops]);
 
   return cancelAll;
 }
