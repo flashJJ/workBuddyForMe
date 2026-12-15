@@ -47,10 +47,13 @@ const TERMINAL_RUN_STATUSES = new Set(['done', 'failed', 'cancelled', 'budget_ex
 const GRAPH_FRAME_TYPES = new Set(['agent_phase', 'agent_handoff', 'agent_review', 'done', 'error']);
 
 /** 终态权威对账：急停可能早于 SSE 建连，服务端收敛有短暂延迟，轮询至终态（上限 10s） */
-async function fetchTerminalDetail(runId: string): Promise<AgentRunDetail> {
+async function fetchTerminalDetail(
+  runId: string,
+  isCurrent: () => boolean = () => true,
+): Promise<AgentRunDetail> {
   const deadline = Date.now() + 10_000;
   let detail = await apiGet<AgentRunDetail>(API.agentRun(runId));
-  while (!TERMINAL_RUN_STATUSES.has(detail.run.status) && Date.now() < deadline) {
+  while (isCurrent() && !TERMINAL_RUN_STATUSES.has(detail.run.status) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 300));
     detail = await apiGet<AgentRunDetail>(API.agentRun(runId));
   }
@@ -62,6 +65,8 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
   const agentStream = useAgentRunStream();
   const [agentCards, setAgentCards] = React.useState<Record<string, AgentCardEntry>>({});
   const [streaming, setStreaming] = React.useState(false);
+  const generationRef = React.useRef(0);
+  const mountedRef = React.useRef(true);
 
   const patchCard = React.useCallback(
     (messageId: string, fn: (state: AgentCardState) => AgentCardState) => {
@@ -75,6 +80,8 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
 
   const start = React.useCallback(
     async (content: string, options?: { regenerate?: boolean }) => {
+      const generation = ++generationRef.current;
+      const isCurrent = () => mountedRef.current && generationRef.current === generation;
       const messageId = params.pushTurn(content, options?.regenerate ?? false);
       try {
         let convId = params.conversationId;
@@ -82,6 +89,7 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
           const conv = await conversationMutations.create.mutateAsync({
             assistantId: params.assistantId,
           });
+          if (!isCurrent()) return;
           convId = conv.id;
           params.onConversationCreated(conv.id);
         }
@@ -90,6 +98,11 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
           conversationId: convId,
           goal: content,
         });
+        if (!isCurrent()) {
+          // POST 不能撤销；reset 后才创建成功的 run 需尽力收敛，避免留下孤儿任务。
+          void apiPost(API.agentRunCancel(run.id), {}).catch(() => undefined);
+          return;
+        }
         setAgentCards((prev) => ({
           ...prev,
           [messageId]: { runId: run.id, state: initAgentCard(run.budget) },
@@ -105,8 +118,9 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
           });
         publishGraph('run_started', { runId: run.id });
         await agentStream.start(run.id, {
-          onStreamingChange: setStreaming,
+          onStreamingChange: (value) => { if (isCurrent()) setStreaming(value); },
           onFrame: (frame) => {
+            if (!isCurrent()) return;
             if (GRAPH_FRAME_TYPES.has(frame.event)) publishGraph(frame.event, frame.data);
             if (frame.event === 'agent_tool_confirm') {
               params.onGateConfirm({
@@ -120,8 +134,10 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
             patchCard(messageId, (state) => reduceAgentFrame(state, frame));
           },
         });
+        if (!isCurrent()) return;
         // 终态权威对账（SSE done 不含终态枚举；status/outcome/error 以 GET 为准）
-        const detail = await fetchTerminalDetail(run.id);
+        const detail = await fetchTerminalDetail(run.id, isCurrent);
+        if (!isCurrent()) return;
         patchCard(messageId, (state) => mergeRunView(state, detail.run));
         const outcome = detail.run.finalOutcome;
         const finalStatus: Message['status'] =
@@ -146,6 +162,7 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
         }
         params.onSettled();
       } catch (error) {
+        if (!isCurrent()) return;
         params.patchAssistant({
           status: 'error',
           errorCode: 'AGENT_START_FAILED',
@@ -177,9 +194,19 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
   }, []);
 
   const reset = React.useCallback(() => {
+    generationRef.current += 1;
     agentStream.stop();
+    setStreaming(false);
     setAgentCards({});
   }, [agentStream]);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      generationRef.current += 1;
+    };
+  }, []);
 
   return { agentCards, streaming, start, stop, clearGate, reset };
 }
