@@ -30,7 +30,7 @@ import {
   replaceStep,
   type DirectorStep,
 } from './timeline';
-import { useDirectorManifest } from './use-director-manifest';
+import { useDirectorManifest } from './rig/use-director-manifest';
 import { useDirectorPreview } from './use-director-preview';
 import { useDirectorPrograms } from './use-director-programs';
 

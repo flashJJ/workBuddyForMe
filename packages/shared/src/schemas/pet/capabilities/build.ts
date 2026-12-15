@@ -50,6 +50,8 @@ export interface PetCapabilitySceneInput {
 
 /** 清单输入：全部来自真实注册表 */
 export interface PetCapabilitySources {
+  /** 仅当前实例动态清单显式传入；静态注册表清单保持 undefined。 */
+  rig?: 'vrm0' | 'vrm1' | 'live2d' | null;
   motions: readonly PetCapabilityMotionInput[];
   poses: readonly string[];
   expressions?: readonly ExpressionTag[];
@@ -73,6 +75,7 @@ export function buildPetCapabilityManifest(sources: PetCapabilitySources): PetCa
   const expressions = [...(sources.expressions ?? EXPRESSION_TAGS)];
   const payload = {
     version: PET_CAPABILITY_MANIFEST_VERSION,
+    ...(sources.rig !== undefined ? { rig: sources.rig } : {}),
     motions: sources.motions.map((motion) => ({
       id: motion.id,
       durationMs: motion.durationMs,

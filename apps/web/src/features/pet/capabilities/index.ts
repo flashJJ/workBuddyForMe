@@ -4,4 +4,5 @@
  * 服务端路由 / 容器只从这里引用，避免跨域深引用 feature 内部文件。
  */
 export { getPetCapabilityManifest, sceneDurationMs, scenePropIds } from './manifest';
+export { withCatalogMotions } from './dynamic-manifest';
 export { createPetPerformanceBridge } from './performance-bridge';

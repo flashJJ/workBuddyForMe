@@ -11,14 +11,16 @@ import { CAMERA_PRESETS } from '../../script/cues/contracts';
 import { STAGE_LIGHTING_PRESETS } from '../../script/show';
 
 export const PET_CAPABILITY_MANIFEST_VERSION = 1;
-export const PET_CAPABILITY_SOURCES = ['builtin', 'pack'] as const;
+export const PET_CAPABILITY_SOURCES = ['builtin', 'pack', 'catalog'] as const;
 export type PetCapabilitySource = (typeof PET_CAPABILITY_SOURCES)[number];
 
 const entryIdSchema = z.string().trim().min(1).max(80);
+// 动态 VRMA 使用统一目录引用（最长 127）；其他条目仍沿用 80 上限。
+const motionIdSchema = z.string().trim().min(1).max(127);
 
 export const petCapabilityMotionSchema = z
   .object({
-    id: entryIdSchema,
+    id: motionIdSchema,
     durationMs: z.number().int().nonnegative(),
     loop: z.boolean(),
     source: z.enum(PET_CAPABILITY_SOURCES),
@@ -84,6 +86,8 @@ export const petCapabilityManifestSchema = z
   .object({
     version: z.number().int().positive(),
     digest: z.string().length(8),
+    /** 动态清单对应的当前实际 rig；静态内置清单不声明 rig。 */
+    rig: z.enum(['vrm0', 'vrm1', 'live2d']).nullable().optional(),
     motions: z.array(petCapabilityMotionSchema),
     poses: z.array(entryIdSchema),
     expressions: z.array(z.enum(EXPRESSION_TAGS)),
