@@ -77,11 +77,36 @@ describe('GET /api/motions/catalog', () => {
     expect(catalog.entries[0].playability.preview).toEqual({ ok: false, reason: 'rig-unknown' });
 
     const invalid = await getCatalog(new Request('http://x/api/motions/catalog?rig=vrm9'));
-    expect((await invalid.json()).data.catalog.rig).toBeNull();
+    const invalidBody = (await invalid.json()).data;
+    expect(invalidBody.catalog.rig).toBeNull();
+    expect(invalidBody.rigSource).toBe('unknown');
+
+    const explicit = await getCatalog(new Request('http://x/api/motions/catalog?rig=vrm0'));
+    expect((await explicit.json()).data).toMatchObject({
+      rigSource: 'explicit', catalog: { rig: 'vrm0' },
+    });
     const vrm1 = await getCatalog(new Request('http://x/api/motions/catalog?rig=vrm1'));
     const body = (await vrm1.json()).data.catalog;
     expect(body.rig).toBe('vrm1');
     expect(body.entries[0].playability.preview.ok).toBe(false);
+  });
+
+  it('modelId 从已导入 VRM 元数据推断 rig，并标明不是当前实例加载确认', async () => {
+    db.prepare(`INSERT INTO vrm_avatars(id,name,file_ref,byte_length,meta_json,created_at)
+      VALUES('avatar-vrm1','VRM1','vrm-catalog.vrm',1024,?,?)`)
+      .run(JSON.stringify({ name: 'VRM1', vrmVersion: '1.0' }), '2026-01-01T00:00:00.000Z');
+    const byRef = await getCatalog(new Request(
+      'http://x/api/motions/catalog?modelId=vrm%3Avrm-catalog.vrm',
+    ));
+    expect((await byRef.json()).data).toMatchObject({
+      rigSource: 'vrm-metadata', catalog: { rig: 'vrm1' },
+    });
+    const byId = await getCatalog(new Request(
+      'http://x/api/motions/catalog?modelId=vrm%3Aavatar-vrm1',
+    ));
+    expect((await byId.json()).data).toMatchObject({
+      rigSource: 'vrm-metadata', catalog: { rig: 'vrm1' },
+    });
   });
 
   it('删除后重新投影不再包含该资产，旧 motion:<fileRef> 解析也失效', async () => {

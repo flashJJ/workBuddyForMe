@@ -1,6 +1,9 @@
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
-import { projectUnifiedMotionCatalog } from '@/features/avatar/motion/catalog';
+import {
+  projectUnifiedMotionCatalog,
+  resolveCatalogRig,
+} from '@/features/avatar/motion/catalog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,14 +14,16 @@ export const dynamic = 'force-dynamic';
  * 默认只投影已导入 motion_assets，不自动混入内置 MOTIONS；rig 未知/缺省即无法判定播放。
  */
 export const GET = defineRoute(({ request, services }) => {
-  const rawRig = new URL(request.url).searchParams.get('rig');
-  const rig = rawRig === 'vrm0' || rawRig === 'vrm1' || rawRig === 'live2d'
-    ? rawRig
-    : undefined;
+  const url = new URL(request.url);
+  const rigResolution = resolveCatalogRig({
+    explicitRig: url.searchParams.get('rig'),
+    modelId: url.searchParams.get('modelId'),
+    avatars: services.vrmAvatars.list(),
+  });
   const catalog = projectUnifiedMotionCatalog({
     motions: [],
     motionAssets: services.motions.list(),
-    ...(rig ? { rig } : {}),
+    ...(rigResolution.rig ? { rig: rigResolution.rig } : {}),
   });
-  return jsonOk({ catalog });
+  return jsonOk({ catalog, rigSource: rigResolution.rigSource });
 });
