@@ -103,8 +103,11 @@ export function useStageRun(runId: string | null, controller: StageController): 
         const parser = new SseReader();
         for (;;) {
           const { done, value } = await reader.read();
+          // 旧 run 的 read() 可能忽略 abort 后继续 resolve；卸载/切 run 后不得再应用任何帧。
+          if (stopped || controllerSignal.signal.aborted) return;
           if (done) break;
           for (const raw of parser.feed(decoder.decode(value, { stream: true }))) {
+            if (stopped || controllerSignal.signal.aborted) return;
             const frame = narrow(raw);
             if (!frame) continue;
             for (const direction of adaptStageFrame(adapterRef.current, frame)) {
@@ -130,6 +133,7 @@ export function useStageRun(runId: string | null, controller: StageController): 
       if (terminal) return;
       try {
         const run = await apiGet<AgentRunView>(API.agentRun(runId));
+        if (stopped) return;
         const status = run.status;
         if (status === 'running') scheduleRetry(connect);
         else controller.setRunStatus(status === 'done' ? 'done' : 'failed');
