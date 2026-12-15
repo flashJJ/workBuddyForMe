@@ -141,6 +141,94 @@ describe('motion-service', () => {
     expect(read?.mood).toBe('normal');
     expect(read?.minRelationshipLevel).toBeUndefined();
   });
+
+  it('评审更新深合并 license/rig，保留身份、旧策略列和既有非白名单键', () => {
+    const before = svc.importMotion({
+      filename: 'review.vrma', buffer: buildFakeVrma(), source: '旧来源', note: '旧备注',
+      segment: 'b_loop', mood: 'good', entryKey: 'wave', minRelationshipLevel: 2,
+    });
+    db.prepare('UPDATE motion_assets SET performance_json = ? WHERE id = ?')
+      .run(JSON.stringify({
+        ...before.performance, auditKept: 'yes', license: null, rigCompatibility: null,
+      }), before.id);
+    const updated = svc.updatePerformance(before.id, {
+      usage: 'idle', access: ['preview', 'story'], reviewStatus: 'load-passed',
+      loopQuality: 'seamless', sourceUrl: 'https://example.test/a.vrma', author: '作者',
+      durationMs: 1200, license: { id: 'CC0-1.0', redistribution: 'yes' },
+      rigCompatibility: { vrm1: 'load-passed' },
+    });
+    expect(updated.updatedAt).not.toBe(before.updatedAt);
+    expect(Date.parse(updated.updatedAt!) > Date.parse(before.updatedAt!)).toBe(true);
+    expect(updated).toMatchObject({
+      id: before.id, canonicalId: before.canonicalId, checksum: before.checksum,
+      fileRef: before.fileRef, byteLength: before.byteLength, createdAt: before.createdAt,
+      source: '旧来源', note: '旧备注', segment: 'b_loop', mood: 'good',
+      entryKey: 'wave', minRelationshipLevel: 2, performanceValid: true,
+      performance: {
+        sourceKind: 'vrma', auditKept: 'yes', usage: 'idle', access: ['preview', 'story'],
+        reviewStatus: 'load-passed', loopQuality: 'seamless', durationMs: 1200,
+        license: {
+          id: 'CC0-1.0', redistribution: 'yes', commercial: 'unknown',
+          modification: 'unknown',
+        },
+        rigCompatibility: { vrm0: 'unknown', vrm1: 'load-passed', live2d: 'unknown' },
+      },
+    });
+    const second = svc.updatePerformance(before.id, {
+      license: { commercial: 'yes', evidenceRef: 'ledger#1' },
+      rigCompatibility: { vrm0: 'incompatible' },
+    });
+    expect(second.performance).toMatchObject({
+      license: { id: 'CC0-1.0', commercial: 'yes', redistribution: 'yes', evidenceRef: 'ledger#1' },
+      rigCompatibility: { vrm0: 'incompatible', vrm1: 'load-passed', live2d: 'unknown' },
+    });
+    expect(svc.list().find((item) => item.id === before.id)?.performance).toEqual(second.performance);
+  });
+
+  it('approved/builtin/capability-pack 与身份、旧字段、sourceKind 均不可通过 service 写入', () => {
+    const motion = svc.importMotion({ filename: 'guard.vrma', buffer: buildFakeVrma() });
+    const readRaw = () => db.prepare(
+      'SELECT performance_json, updated_at FROM motion_assets WHERE id = ?',
+    ).get(motion.id);
+    const before = readRaw();
+    const forbidden: Array<Record<string, unknown>> = [
+      { reviewStatus: 'approved' }, { distribution: 'builtin' },
+      { distribution: 'capability-pack' }, { sourceKind: 'procedural' },
+      { id: 'other' }, { name: 'other' }, { canonicalId: 'vrma:other' }, { fileRef: 'other.vrma' },
+      { checksum: 'b'.repeat(64) }, { byteLength: 1 }, { createdAt: '2020-01-01' },
+      { updatedAt: '2020-01-01' }, { performanceValid: false }, { segment: 'b_loop' },
+      { mood: 'good' }, { entryKey: 'x' }, { minRelationshipLevel: 3 },
+      { note: 'x' }, { source: 'x' }, { legacyIds: ['x'] }, { unknown: 'x' },
+    ];
+    for (const patch of forbidden) {
+      expect(() => svc.updatePerformance(motion.id, patch)).toThrow();
+    }
+    expect(readRaw()).toEqual(before);
+  });
+
+  it('expectedUpdatedAt 兼容 SQLite UTC 文本；冲突和不存在分别抛 409/404 且不覆盖', () => {
+    const motion = svc.importMotion({ filename: 'lock.vrma', buffer: buildFakeVrma() });
+    db.prepare('UPDATE motion_assets SET updated_at = ? WHERE id = ?')
+      .run('2026-01-02 03:04:05', motion.id);
+    const expected = '2026-01-02T03:04:05.000Z';
+    const updated = svc.updatePerformance(motion.id, { author: '第一次' }, expected);
+    expect(updated.performance).toMatchObject({ author: '第一次' });
+    expect(() => svc.updatePerformance(motion.id, { author: '覆盖' }, expected))
+      .toThrow(/已被其他操作更新/);
+    expect(svc.get(motion.id)?.performance).toMatchObject({ author: '第一次' });
+    expect(() => svc.updatePerformance('missing', { author: 'x' })).toThrow(/不存在/);
+  });
+
+  it('损坏 performance JSON 时拒绝覆盖，原文与 updated_at 不变', () => {
+    const motion = svc.importMotion({ filename: 'broken-update.vrma', buffer: buildFakeVrma() });
+    db.prepare('UPDATE motion_assets SET performance_json = ? WHERE id = ?')
+      .run('{broken', motion.id);
+    const before = db.prepare('SELECT performance_json, updated_at FROM motion_assets WHERE id = ?')
+      .get(motion.id);
+    expect(() => svc.updatePerformance(motion.id, { author: 'x' })).toThrow(/已损坏/);
+    expect(db.prepare('SELECT performance_json, updated_at FROM motion_assets WHERE id = ?')
+      .get(motion.id)).toEqual(before);
+  });
 });
 
 function buildFakeVrma(): Uint8Array {
