@@ -7,6 +7,7 @@ export * from './playability';
 export * from './identity';
 export * from './stats';
 export * from './legacy';
+export { resolveCatalogRig, type CatalogRigSource, type CatalogRigResolution } from './rig-source';
 export {
   projectUnifiedMotionCatalog,
   findCatalogReferences,
