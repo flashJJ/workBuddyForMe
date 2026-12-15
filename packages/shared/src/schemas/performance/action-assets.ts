@@ -21,7 +21,7 @@ export const LICENSE_VALUES = ['yes', 'no', 'unknown'] as const;
 const id = z.string().trim().min(1).max(127);
 const evidence = z.string().trim().min(1).max(500);
 const triState = z.enum(LICENSE_VALUES);
-const rigCompatibilitySchema = z.object({
+export const actionAssetRigCompatibilitySchema = z.object({
   vrm0: z.enum(CAPABILITY_VALUES).default('unknown'),
   vrm1: z.enum(CAPABILITY_VALUES).default('unknown'),
   live2d: z.enum(CAPABILITY_VALUES).default('unknown'),
@@ -48,7 +48,7 @@ export const actionAssetDescriptorSchema = z.object({
   checksum: z.string().regex(/^[a-f0-9]{64}$/i, 'sha256 必须是 64 位 hex').optional(),
   byteLength: z.number().int().positive().optional(),
   durationMs: z.number().int().nonnegative().optional(),
-  rigCompatibility: rigCompatibilitySchema,
+  rigCompatibility: actionAssetRigCompatibilitySchema,
   loopQuality: z.enum(LOOP_QUALITIES).default('unknown'),
   access: z.array(z.enum(ACTION_ACCESS)).min(1).max(3),
   reviewStatus: z.enum(REVIEW_STATUSES),
@@ -64,7 +64,7 @@ export const actionAssetDescriptorSchema = z.object({
   }
 });
 export type ActionAssetDescriptor = z.infer<typeof actionAssetDescriptorSchema>;
-export type ActionRig = keyof z.infer<typeof rigCompatibilitySchema>;
+export type ActionRig = keyof z.infer<typeof actionAssetRigCompatibilitySchema>;
 
 export interface ActionAssetUseContext {
   rig: ActionRig;

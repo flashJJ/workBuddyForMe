@@ -4,3 +4,4 @@ export * from './policy';
 export * from './adapters';
 export * from './capabilities';
 export * from './action-assets';
+export * from './motion-review-patch';

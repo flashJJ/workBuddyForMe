@@ -17,6 +17,7 @@ import {
 } from '@wbfm/shared/schemas';
 import type { Database } from 'better-sqlite3';
 import { sniffVrma } from './motion-sniff';
+import { mergeMotionPerformancePatch } from './motion-performance-patch';
 
 /** 待机动作记录（数据库行） */
 interface MotionAssetRow {
@@ -45,6 +46,20 @@ function normalizeCreatedAt(value: string): string {
     if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
   }
   return value;
+}
+
+function timestampMs(value: string | null): number | null {
+  if (value == null) return null;
+  // 带毫秒的 SQLite UTC 文本不能交给宿主本地时区解析。
+  const sqlite = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{3})?$/.test(value);
+  const parsed = Date.parse(sqlite ? `${value.replace(' ', 'T')}Z` : normalizeCreatedAt(value));
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function nextUpdatedAt(previous: string): string {
+  const now = Date.now();
+  const previousMs = timestampMs(previous);
+  return new Date(previousMs !== null && now <= previousMs ? previousMs + 1 : now).toISOString();
 }
 
 function readPerformanceJson(raw: string | null): {
@@ -107,6 +122,10 @@ export function createMotionService(db: Database) {
   const listStmt = db.prepare('SELECT * FROM motion_assets ORDER BY created_at DESC');
   const getStmt = db.prepare('SELECT * FROM motion_assets WHERE id = ?');
   const getByRefStmt = db.prepare('SELECT * FROM motion_assets WHERE file_ref = ?');
+  const updatePerformanceStmt = db.prepare(`
+    UPDATE motion_assets SET performance_json = ?, updated_at = ?
+    WHERE id = ? AND (? = 0 OR updated_at IS ?)
+  `);
   const deleteStmt = db.prepare('DELETE FROM motion_assets WHERE id = ?');
 
   return {
@@ -192,6 +211,44 @@ export function createMotionService(db: Database) {
     get(id: string): MotionAsset | null {
       const row = getStmt.get(id) as MotionAssetRow | undefined;
       return row ? rowToMotion(row) : null;
+    },
+
+    /** 受控更新 performance_json；身份列、旧策略列与 sourceKind 均不可由本方法修改。 */
+    updatePerformance(
+      id: string,
+      patch: unknown,
+      expectedUpdatedAt?: string,
+    ): MotionAsset {
+      const row = getStmt.get(id) as MotionAssetRow | undefined;
+      if (!row) throw ApiError.notFound('待机动作', id);
+      const currentUpdatedAt = row.updated_at ?? row.created_at;
+      if (expectedUpdatedAt !== undefined) {
+        if (typeof expectedUpdatedAt !== 'string') {
+          throw ApiError.validation('expectedUpdatedAt 必须是字符串');
+        }
+        const expected = timestampMs(expectedUpdatedAt);
+        const actual = timestampMs(currentUpdatedAt);
+        const matches = expected !== null && actual !== null
+          ? expected === actual
+          : normalizeCreatedAt(expectedUpdatedAt) === normalizeCreatedAt(currentUpdatedAt);
+        if (!matches) throw ApiError.conflict('动作元数据已被其他操作更新，请刷新后重试');
+      }
+      const current = readPerformanceJson(row.performance_json);
+      if (!current.performanceValid) {
+        throw ApiError.conflict('现有 performance JSON 已损坏，拒绝覆盖；请先修复或恢复备份');
+      }
+      const merged = mergeMotionPerformancePatch(current.performance, patch);
+      const updatedAt = nextUpdatedAt(currentUpdatedAt);
+      // 显式锁时，在 SQL 中再次比较原始 updated_at；未传锁则按本地管理 API 允许覆盖。
+      const result = updatePerformanceStmt.run(
+        JSON.stringify(merged), updatedAt, id, expectedUpdatedAt === undefined ? 0 : 1, row.updated_at,
+      );
+      if (result.changes !== 1) {
+        throw ApiError.conflict('动作元数据在更新期间发生变化，请刷新后重试');
+      }
+      const updatedRow = getStmt.get(id) as MotionAssetRow | undefined;
+      if (!updatedRow) throw ApiError.notFound('待机动作', id);
+      return rowToMotion(updatedRow);
     },
 
     getByFileRef(fileRef: string): MotionAsset | null {
