@@ -11,6 +11,7 @@ import {
   SEQUENCE_INTERRUPT_POLICIES,
 } from '../../script/cues/contracts';
 import { STAGE_LIGHTING_PRESETS } from '../../script/show';
+import { MOTION_REFERENCE_MAX } from '../../media/motion-asset';
 import {
   PET_PERFORMANCE_MAX_SEQUENCE_ITEMS,
   PET_PERFORMANCE_MAX_SEQUENCE_MS,
@@ -62,7 +63,7 @@ export const PET_PERFORM_TOOL_INPUT_SCHEMAS: Record<
     type: 'object',
     properties: {
       kind: { type: 'string', enum: ['motion', 'pose', 'expression'] },
-      id: { type: 'string', minLength: 1, maxLength: 80 },
+      id: { type: 'string', minLength: 1, maxLength: MOTION_REFERENCE_MAX },
       tag: { type: 'string', enum: [...EXPRESSION_TAGS] },
       intensity: { type: 'number', minimum: 0, maximum: 1 },
       holdMs: { type: 'integer', minimum: 0, maximum: PET_PERFORMANCE_MAX_SEQUENCE_MS },
@@ -71,6 +72,12 @@ export const PET_PERFORM_TOOL_INPUT_SCHEMAS: Record<
     },
     required: ['kind'],
     additionalProperties: false,
+    anyOf: [
+      {
+        if: { properties: { kind: { const: 'pose' } }, required: ['kind'] },
+        then: { properties: { id: { type: 'string', minLength: 1, maxLength: 80 } } },
+      },
+    ],
   },
   pet_prop: {
     type: 'object',

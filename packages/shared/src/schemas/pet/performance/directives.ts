@@ -12,6 +12,7 @@ import {
   SCRIPT_PROP_ACTIONS,
   SEQUENCE_INTERRUPT_POLICIES,
 } from '../../script/cues/contracts';
+import { MOTION_REFERENCE_MAX } from '../../media/motion-asset';
 import { beatsSchema } from '../../script/scene';
 import { STAGE_LIGHTING_PRESETS, stagePositionSchema } from '../../script/show';
 import {
@@ -23,6 +24,7 @@ import {
 } from './constants';
 
 const idSchema = z.string().trim().min(1).max(80);
+const motionIdSchema = z.string().trim().min(1).max(MOTION_REFERENCE_MAX);
 const holdMsSchema = z.number().int().min(0).max(PET_PERFORMANCE_MAX_SEQUENCE_MS);
 
 const sayDirectiveSchema = z
@@ -54,7 +56,7 @@ const expressionDirectiveSchema = z
 const motionDirectiveSchema = z
   .object({
     kind: z.literal('motion'),
-    id: idSchema,
+    id: motionIdSchema,
     fadeMs: z.number().int().min(0).max(2_000).optional(),
     loop: z.boolean().optional(),
   })

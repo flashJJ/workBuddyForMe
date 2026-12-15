@@ -52,6 +52,14 @@ export type MotionDirection = z.infer<typeof motionDirectionSchema>;
 
 /** 动作条目键长度上限 */
 export const MOTION_ENTRY_KEY_MAX = 80;
+/** 统一目录稳定引用上限：`vrma:` + 旧记录/稳定 ID。 */
+export const MOTION_REFERENCE_MAX = 127;
+export const VRMA_REFERENCE_PREFIX = 'vrma:';
+
+/** 显式 VRMA 引用只绕过静态内置能力清单；播放前仍须过运行时目录准入。 */
+export function isVrmaMotionReference(id: string): boolean {
+  return id.startsWith(VRMA_REFERENCE_PREFIX) && id.length > VRMA_REFERENCE_PREFIX.length;
+}
 
 // ── 记录与载荷 ──────────────────────────────────────────
 
