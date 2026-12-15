@@ -79,6 +79,13 @@ export async function precheckBackup(
     );
   }
 
+  const motionAssetCount = manifest.tracks.events?.motionAssetCount ?? 0;
+  if (motionAssetCount > 0) {
+    warnings.push(
+      `备份含 ${motionAssetCount} 个 VRMA 待机动作元数据引用；动作二进制不随备份携带，恢复后需重新导入对应 .vrma 文件`,
+    );
+  }
+
   // v5.11：自我数据按形象归属，恢复后需要选中对应形象才会生效
   const selfProfileCount = manifest.tracks.events?.selfProfileCount ?? 0;
   if (selfProfileCount > 0) {

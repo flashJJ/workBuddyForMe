@@ -54,6 +54,14 @@ export interface BackupVrmAvatarEntry {
   createdAt: string;
 }
 
+interface RawMotionRow {
+  id: string; name: string; file_ref: string; byte_length: number;
+  source: string | null; note: string | null; entry_key: string | null;
+  segment: string; mood: string; min_relationship_level: number | null;
+  created_at: string; canonical_id: string | null; checksum: string | null;
+  performance_json: string | null; updated_at: string | null;
+}
+
 export interface EventsTrackPayload {
   files: Record<string, string>;
   manifest: EventsTrackManifest;
@@ -84,6 +92,42 @@ function readVrmAvatarRefs(db: DatabaseInstance): BackupVrmAvatarEntry[] {
       meta,
       voiceSid: row.voice_sid ?? null,
       createdAt: row.created_at,
+    };
+  });
+}
+
+/** v7.4：仅导出动作元数据；坏 performance 标记无效，由恢复端安全跳过该行。 */
+function readMotionAssetRefs(db: DatabaseInstance) {
+  const rows = db.prepare(
+    `SELECT id, name, file_ref, byte_length, source, note, entry_key, segment, mood,
+            min_relationship_level, created_at, canonical_id, checksum,
+            performance_json, updated_at
+       FROM motion_assets ORDER BY created_at DESC`,
+  ).all() as RawMotionRow[];
+  return rows.map((row) => {
+    let performance: Record<string, unknown> = {};
+    let performanceValid = true;
+    try {
+      const raw = row.performance_json ?? '{}';
+      // 防止人工写入的超深/超大 JSON 在 JSON.stringify 整份归档时才抛 RangeError。
+      if (raw.length > 256_000) throw new Error('performance JSON too large');
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        performanceValid = false;
+      } else {
+        const candidate = parsed as Record<string, unknown>;
+        JSON.stringify(candidate);
+        performance = candidate;
+      }
+    } catch {
+      performanceValid = false;
+    }
+    return {
+      id: row.id, name: row.name, fileRef: row.file_ref, byteLength: row.byte_length,
+      source: row.source, note: row.note, entryKey: row.entry_key, segment: row.segment,
+      mood: row.mood, minRelationshipLevel: row.min_relationship_level, createdAt: row.created_at,
+      canonicalId: row.canonical_id, checksum: row.checksum,
+      performance, performanceValid, updatedAt: row.updated_at,
     };
   });
 }
@@ -132,6 +176,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
   const milestones = milestoneRepo.listAll();
   const modInstalls = modInstallRepo.listAll();
   const vrmAvatars = readVrmAvatarRefs(db);
+  const motionAssets = readMotionAssetRefs(db);
   const workspace = serializeWorkspaceTrack(db);
   // v5.11：她的自我（档案/记忆/心愿/反思/策略/纪念日）；审计流水不入档
   const self = serializeSelfTrack(db);
@@ -153,6 +198,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     'relationshipMilestones.json': JSON.stringify(milestones, null, 2),
     'modInstalls.json': JSON.stringify(modInstalls, null, 2),
     'vrmAvatars.json': JSON.stringify(vrmAvatars, null, 2),
+    'motionAssets.json': JSON.stringify(motionAssets, null, 2),
     'memories.json': JSON.stringify(memories, null, 2),
     'memoryWorkspace.json': workspace.json,
     'meetingConclusions.json': JSON.stringify(meetingConclusions, null, 2),
@@ -176,6 +222,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     relationshipMilestoneCount: milestones.length,
     modInstallCount: modInstalls.length,
     vrmAvatarCount: vrmAvatars.length,
+    motionAssetCount: motionAssets.length,
     memoryCount: memories.length,
     meetingConclusionCount: meetingConclusions.length,
     meetingActionItemCount: meetingActionItems.length,
@@ -214,6 +261,7 @@ export function serializeEventsTrack(db: DatabaseInstance): EventsTrackPayload {
     milestones.length +
     modInstalls.length +
     vrmAvatars.length +
+    motionAssets.length +
     memories.length +
     meetingConclusions.length +
     meetingActionItems.length +

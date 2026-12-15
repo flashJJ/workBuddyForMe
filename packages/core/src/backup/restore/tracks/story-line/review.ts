@@ -5,7 +5,7 @@ import {
   type StoryReviewSource,
 } from '@wbfm/shared/types';
 import { matchesReviewSourceIntegrity, type DatabaseInstance } from '@wbfm/database';
-import { inspectReviewSources } from '../../../story-line';
+import { inspectReviewSources } from '../../../../story-line';
 
 const id = z.string().min(1).max(160);
 const timestamp = z.string().min(1);

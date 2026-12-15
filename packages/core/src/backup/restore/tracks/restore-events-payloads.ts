@@ -3,6 +3,7 @@ import { readV19TrackPayloads } from './restore-meetings';
 import { readProvenancePayloads } from './restore-provenance';
 import { readRelationshipMilestonesPayload } from './restore-milestones';
 import { readModInstallsPayload, readVrmAvatarsPayload } from './restore-mod-installs';
+import { readMotionAssetsPayload } from './restore-motion-assets';
 import { readSelfTrackPayload } from './self';
 
 /**
@@ -16,6 +17,7 @@ export interface EventsOptionalPayloads {
   milestoneEntries: ReturnType<typeof readRelationshipMilestonesPayload>;
   modInstallEntries: ReturnType<typeof readModInstallsPayload>;
   vrmAvatarEntries: ReturnType<typeof readVrmAvatarsPayload>;
+  motionAssetEntries: ReturnType<typeof readMotionAssetsPayload>;
   selfPayload: ReturnType<typeof readSelfTrackPayload> | null;
 }
 
@@ -31,6 +33,7 @@ export function readEventsOptionalPayloads(
       milestoneEntries: [],
       modInstallEntries: [],
       vrmAvatarEntries: [],
+      motionAssetEntries: [],
       selfPayload: null,
     };
   }
@@ -48,6 +51,9 @@ export function readEventsOptionalPayloads(
       : [],
     vrmAvatarEntries: files.has('vrmAvatars.json')
       ? readVrmAvatarsPayload(files.get('vrmAvatars.json')!)
+      : [],
+    motionAssetEntries: files.has('motionAssets.json')
+      ? readMotionAssetsPayload(files.get('motionAssets.json')!)
       : [],
     selfPayload: files.has('self.json') ? readSelfTrackPayload(files.get('self.json')!) : null,
   };

@@ -27,6 +27,7 @@ import { restoreV19TrackData, v19TrackTotal } from './tracks/restore-meetings';
 import { restoreProvenance, provenanceTotal } from './tracks/restore-provenance';
 import { restoreRelationshipMilestones } from './tracks/restore-milestones';
 import { restoreModInstalls, restoreVrmAvatars } from './tracks/restore-mod-installs';
+import { restoreMotionAssets } from './tracks/restore-motion-assets';
 import { nullifyDanglingCardRefs, restoreCharacterCards } from './tracks/restore-cards';
 import { readEventsOptionalPayloads } from './tracks/restore-events-payloads';
 import {
@@ -98,6 +99,7 @@ export async function restoreBackup(
   const milestoneEntries = optional.milestoneEntries;
   const modInstallEntries = optional.modInstallEntries;
   const vrmAvatarEntries = optional.vrmAvatarEntries;
+  const motionAssetEntries = optional.motionAssetEntries;
   const selfPayload = optional.selfPayload;
 
   // VRM 引用恢复后在事务外拼 warning（模型文件不在备份中，引用预期悬空）
@@ -235,6 +237,7 @@ export async function restoreBackup(
       const modInstallCounts = restoreModInstalls(deps.db, modInstallEntries);
       const vrmCounts = restoreVrmAvatars(deps.db, vrmAvatarEntries);
       restoredVrmRefs = vrmCounts.importedRefs;
+      const motionCounts = restoreMotionAssets(deps.db, motionAssetEntries);
       // v5.11：她的自我（无外键依赖；档案按 self_key 幂等，其余保留 id）
       const selfCounts = selfPayload ? restoreSelfTrack(deps.db, selfPayload) : null;
       if (selfCounts) {
@@ -252,6 +255,7 @@ export async function restoreBackup(
         milestoneCounts.imported + milestoneCounts.skipped +
         modInstallCounts.imported + modInstallCounts.skipped +
         vrmCounts.imported + vrmCounts.skipped +
+        motionCounts.imported + motionCounts.skipped +
         (selfCounts ? selfTrackTotal(selfCounts) : 0);
       onProgress?.({
         track: 'events',
