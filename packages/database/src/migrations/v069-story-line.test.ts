@@ -16,7 +16,9 @@ describe('v069 故事线迁移', () => {
     expect(tables.has('story_threads')).toBe(true);
     expect(tables.has('story_migrations')).toBe(true);
     expect(applyMigrations(db, 69).applied).toEqual([]);
-    expect(applyMigrations(db).applied).toEqual([70, 71, 72, 73]);
+    expect(applyMigrations(db).applied).toEqual(
+      Array.from({ length: LATEST_SCHEMA_VERSION - 70 + 1 }, (_, index) => 70 + index),
+    );
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
     db.close();
   });

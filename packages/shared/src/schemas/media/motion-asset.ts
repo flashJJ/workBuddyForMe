@@ -62,6 +62,14 @@ export const motionAssetSchema = z.object({
   name: z.string().trim().min(1).max(80),
   /** 存储文件名（motion-<uuid>.vrma） */
   fileRef: z.string().trim().min(1).max(120),
+  /** v7.71：统一目录稳定 ID；旧行迁移为 vrma:<旧 row id>。 */
+  canonicalId: z.string().trim().min(1).max(127).optional(),
+  /** 文件内容 SHA-256；旧行可能尚未计算。 */
+  checksum: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
+  /** v7.71：许可、rig、access、review 等 additive 元数据；由目录投影逐项校验。 */
+  performance: z.record(z.string(), z.unknown()).optional(),
+  /** false 表示数据库中的 performance JSON 已损坏；列表仍保留旧字段。 */
+  performanceValid: z.boolean().optional(),
   /** 文件字节数 */
   byteLength: z.number().int().min(1),
   /** 来源备注（可选） */
@@ -79,7 +87,10 @@ export const motionAssetSchema = z.object({
   mood: motionMoodSchema.default(DEFAULT_MOTION_MOOD),
   /** v2.2 最低关系等级门槛（0 陌生 / 1 认识 / 2 搭档 / 3 挚友）；null = 无门槛 */
   minRelationshipLevel: relationshipLevelSchema.nullable().optional(),
-  createdAt: z.string().datetime(),
+  /** 读取时尽量将旧 SQLite datetime 规范化为 ISO；无法解析的历史文本保留但不冒充合法日期。 */
+  createdAt: z.string(),
+  /** 旧行回退 createdAt；与 createdAt 同样允许未知历史文本。 */
+  updatedAt: z.string().optional(),
 });
 export type MotionAsset = z.infer<typeof motionAssetSchema>;
 

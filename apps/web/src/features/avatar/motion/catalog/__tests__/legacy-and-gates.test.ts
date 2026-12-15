@@ -115,6 +115,67 @@ describe('A2 旧 motion ID 与旧记录', () => {
       .toContain('createdAt');
   });
 
+  it('v074 嵌套 performance 可投影，且不能覆盖外层 fileRef/checksum；坏 JSON 禁用播放', () => {
+    const checksum = 'a'.repeat(64);
+    const catalog = projectUnifiedMotionCatalog({
+      motions: [],
+      motionAssets: [
+        legacyRow({
+          canonicalId: 'vrma:nested', checksum,
+          performance: {
+            usage: 'idle', distribution: 'user-import', reviewStatus: 'approved',
+            access: ['preview'], sourceKind: 'vrma',
+          },
+        }),
+        legacyRow({ fileRef: 'broken.vrma', performanceValid: false, performance: {} }),
+      ],
+      rig: 'vrm1',
+    });
+    const nested = catalog.entries.find((entry) => entry.id === 'vrma:nested')!;
+    expect(nested).toMatchObject({
+      fileRef: 'motion-old.vrma', checksum, usage: 'idle', reviewStatus: 'approved',
+      distribution: 'user-import', access: ['preview'], metadataValid: true,
+    });
+    const broken = catalog.entries.find((entry) => entry.fileRef === 'broken.vrma')!;
+    expect(broken.playability.preview).toEqual({ ok: false, reason: 'metadata-invalid' });
+  });
+
+  it('嵌套 performance 不能注入 legacyIds/checksum/fileRef；JSON 往返后缺省外层值也不能被补', () => {
+    const raw = legacyRow({
+      canonicalId: 'vrma:outer', checksum: undefined, fileRef: 'outer.vrma',
+      performance: {
+        id: 'vrma:stolen', canonicalId: 'vrma:stolen', legacyIds: ['motion:stolen.vrma'],
+        checksum: SHA_B, fileRef: 'stolen.vrma', createdAt: '2020-01-01T00:00:00.000Z',
+        usage: 'idle', reviewStatus: 'approved', access: ['preview'],
+      },
+    });
+    const apiRow = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
+    const catalog = projectUnifiedMotionCatalog({ motions: [], motionAssets: [apiRow] });
+    const entry = catalog.entries[0]!;
+    expect(entry).toMatchObject({
+      id: 'vrma:outer', fileRef: 'outer.vrma', usage: 'idle',
+    });
+    expect(entry.checksum).toBeUndefined();
+    expect(entry.legacyIds).not.toContain('motion:stolen.vrma');
+    expect(resolveLegacyCatalogId(catalog, 'motion:stolen.vrma')).toBeUndefined();
+  });
+
+  it('嵌套 performance 的 null 表示未提供，不与另一来源的有效值制造假冲突', () => {
+    const catalog = projectUnifiedMotionCatalog({
+      motions: [],
+      motionAssets: [legacyRow({
+        canonicalId: 'vrma:nullable',
+        performance: { usage: null, reviewStatus: null, access: null },
+      })],
+      descriptors: [descriptor({
+        id: 'vrma:nullable', legacyIds: ['motion:motion-old.vrma'],
+        distribution: 'user-import', usage: 'idle',
+      })],
+    });
+    expect(catalog.entries).toHaveLength(1);
+    expect(catalog.entries[0]!.issues).not.toContain('metadata-conflict');
+  });
+
   it('坏枚举/非法 access/坏 SHA 逐字段回落并禁用播放，不拖垮整批', () => {
     const catalog = projectUnifiedMotionCatalog({
       motions: [],

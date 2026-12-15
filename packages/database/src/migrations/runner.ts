@@ -72,6 +72,7 @@ import { migrateV070 } from './v070-story-review';
 import { migrateV071 } from './v071-meeting-story-recall';
 import { migrateV072 } from './v072-meeting-turn-runtime';
 import { migrateV073 } from './v073-meeting-knowledge';
+import { migrateV074 } from './v074-motion-performance';
 
 interface Migration {
   version: number;
@@ -403,6 +404,11 @@ const MIGRATIONS: Migration[] = [
     version: 73,
     description: 'v7.3: 会议知识授权、来源与调用元数据（纯加法）',
     up: migrateV073,
+  },
+  {
+    version: 74,
+    description: 'v7.71: 动作稳定身份、指纹与表现元数据（纯加法）',
+    up: migrateV074,
   },
 ];
 

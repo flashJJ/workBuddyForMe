@@ -22,7 +22,8 @@ describe('v032 motion_assets', () => {
     applyMigrations(db);
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
     const cols = db.prepare('PRAGMA table_info(motion_assets)').all() as Array<{ name: string }>;
-    expect(cols.map((c) => c.name)).toEqual([
+    // v032/v033 的历史列保持原顺序；v074+ 只允许在末尾 additive 追加。
+    expect(cols.map((c) => c.name).slice(0, 11)).toEqual([
       'id',
       'name',
       'file_ref',

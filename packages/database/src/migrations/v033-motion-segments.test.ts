@@ -27,7 +27,8 @@ describe('v033 motion_assets 动作段与档位', () => {
     expect(getSchemaVersion(db)).toBe(LATEST_SCHEMA_VERSION);
 
     const cols = db.prepare('PRAGMA table_info(motion_assets)').all() as Array<{ name: string }>;
-    expect(cols.map((c) => c.name)).toEqual([
+    // 只断言 v033 当时的列顺序；后续迁移允许在末尾追加 additive 列。
+    expect(cols.map((c) => c.name).slice(0, 11)).toEqual([
       'id',
       'name',
       'file_ref',
