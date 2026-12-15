@@ -182,14 +182,14 @@ export class PetDirectiveRelay {
   }
 }
 
+function isVrmaLoopMotion(directive: { kind: string; id?: string; loop?: boolean }): boolean {
+  return directive.kind === 'motion' && directive.loop === true && Boolean(directive.id) &&
+    (directive.id!.startsWith('vrma:') || directive.id!.startsWith('motion:'));
+}
+
 function isCompletedVrmaLoop(command: PetPerformanceRequest['command']): boolean {
-  if (command.kind === 'motion') {
-    return command.loop === true && command.id.startsWith('vrma:');
-  }
-  return command.kind === 'sequence' && command.items.some((item) =>
-    item.directive.kind === 'motion' &&
-    item.directive.loop === true &&
-    item.directive.id.startsWith('vrma:'));
+  if (command.kind === 'motion') return isVrmaLoopMotion(command);
+  return command.kind === 'sequence' && command.items.some((item) => isVrmaLoopMotion(item.directive));
 }
 
 function association(request: PetPerformanceRequest) {

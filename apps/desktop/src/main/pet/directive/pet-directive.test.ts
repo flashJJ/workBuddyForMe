@@ -118,8 +118,18 @@ describe('v6.3 M1：表演指令中继', () => {
     // 路由是一次性的：再次取消不能重复发。
     expect(relay.requestCancel('loop-1')).toBe(false);
 
+    const legacy = relay.perform({
+      requestId: 'loop-legacy',
+      command: { kind: 'motion', id: 'motion:old.vrma', loop: true },
+    });
+    const legacyWire = sentIds(send)[1]!;
+    relay.confirm(receipt(legacyWire));
+    await legacy;
+    expect(relay.requestCancel('loop-legacy')).toBe(true);
+    expect(sendCancel).toHaveBeenCalledWith(legacyWire);
+
     const ordinary = relay.perform(request('say-1'));
-    const sayWire = sentIds(send)[1]!;
+    const sayWire = sentIds(send)[2]!;
     relay.confirm(receipt(sayWire));
     await ordinary;
     expect(relay.requestCancel('say-1')).toBe(false);
