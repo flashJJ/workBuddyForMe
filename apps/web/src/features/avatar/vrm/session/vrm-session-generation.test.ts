@@ -71,13 +71,13 @@ vi.mock('./vrm-session-scene', () => ({
 
 interface GltfFixture {
   scene: { id: string; traverse: (fn: (object: unknown) => void) => void };
-  userData: { vrm: { scene: unknown } };
+  userData: { vrm: { scene: unknown; meta: { metaVersion: '0' | '1' } } };
   animations: [];
 }
 
 function gltf(id: string): GltfFixture {
   const scene = { id, traverse: vi.fn() };
-  return { scene, userData: { vrm: { scene } }, animations: [] };
+  return { scene, userData: { vrm: { scene, meta: { metaVersion: '1' } } }, animations: [] };
 }
 
 function deferred<T>() {

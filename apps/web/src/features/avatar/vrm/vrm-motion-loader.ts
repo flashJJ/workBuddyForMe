@@ -18,6 +18,7 @@ import { BUILTIN_IDLE_MOTION_URL } from '@wbfm/shared/constants';
 import { apiGet, getManagedToken } from '@/lib/api/client';
 import type { MotionRotationConfig } from './vrm-motion-mixer';
 import type { MotionPoolEntry } from '../motion/motion-segments';
+import { projectUnifiedMotionCatalog } from '../motion/catalog';
 
 /**
  * 待机动作池装载（由 VrmCanvas 外迁）。
@@ -87,7 +88,7 @@ interface MotionDescriptor {
 export async function loadMotionPool(
   loader: GLTFLoader,
   vrm: import('@pixiv/three-vrm').VRM,
-  options: { builtinOnly?: boolean } = {},
+  options: { builtinOnly?: boolean; rig?: 'vrm0' | 'vrm1' } = {},
 ): Promise<MotionPoolEntry[]> {
   const token = getManagedToken();
   const fileUrl = (fileRef: string) =>
@@ -112,6 +113,15 @@ export async function loadMotionPool(
     try {
       const data = await apiGet<MotionAssetListResponse>('/api/motions');
       selectedRef = parseMotionId(data.selectedId);
+      // 显式 idleMotionId 是用户选择，继续按旧行为加载；其余导入项只是候选，
+      // 必须通过统一目录的 idlePool 门，不能把新导入的 unknown/story 动作随机播放。
+      const catalog = projectUnifiedMotionCatalog({
+        motions: [], motionAssets: data.motions, rig: options.rig,
+      });
+      const autoIdleRefs = new Set(catalog.entries.flatMap((entry) =>
+        entry.sourceKind === 'vrma' && entry.fileRef && entry.playability.idlePool.ok
+          ? [entry.fileRef]
+          : []));
       const describe = (motion: MotionAsset): MotionDescriptor => ({
         url: fileUrl(motion.fileRef),
         name: motion.name,
@@ -125,7 +135,9 @@ export async function loadMotionPool(
         if (selected) descriptors.push(describe(selected));
       }
       for (const motion of data.motions) {
-        if (motion.fileRef !== selectedRef) descriptors.push(describe(motion));
+        if (motion.fileRef !== selectedRef && autoIdleRefs.has(motion.fileRef)) {
+          descriptors.push(describe(motion));
+        }
       }
     } catch (e) {
       console.warn('[VrmCanvas] 读取待机动作列表失败，仅使用内置动作:', e);

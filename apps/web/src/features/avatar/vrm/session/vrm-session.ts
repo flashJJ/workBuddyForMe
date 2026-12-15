@@ -232,7 +232,7 @@ export function createVrmSession(deps: VrmSessionDeps): VrmSession {
       if (process.env.NODE_ENV !== 'production' && budget.capped > 0) console.info(`[VrmSession] 贴图降载 ${budget.capped}/${budget.total} 张，显存 ${budget.beforeMB}→${budget.afterMB}MB`);
 
       const [poolEntries, rotation] = await Promise.all([
-        loadMotionPool(loader, vrm, { builtinOnly: deps.getRuntime().builtinIdleOnly }),
+        loadMotionPool(loader, vrm, { builtinOnly: deps.getRuntime().builtinIdleOnly, rig: vrm.meta.metaVersion === '0' ? 'vrm0' : 'vrm1' }),
         loadRotationConfig(),
       ]);
       if (disposed || token !== swapToken) {
