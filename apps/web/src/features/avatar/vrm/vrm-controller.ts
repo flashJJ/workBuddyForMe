@@ -46,6 +46,8 @@ export type { VrmControllerLike } from './session/vrm-controller-like';
  */
 export class VrmController implements VrmControllerLike {
   private readonly vrm: VRM;
+  /** 当前实例的真实 VRM 版本，供能力目录按 rig 过滤，不根据模型 ID 猜测。 */
+  get rig(): 'vrm0' | 'vrm1' { return this.vrm.meta.metaVersion === '0' ? 'vrm0' : 'vrm1'; }
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly renderer: THREE.WebGLRenderer;

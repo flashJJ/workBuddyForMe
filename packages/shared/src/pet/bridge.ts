@@ -74,6 +74,10 @@ export interface WbfmPetBridge {
   onDirective(cb: (request: PetPerformanceRequest) => void): () => void;
   /** 桌宠窗完成指令订阅后通知主进程；旧 preload 可缺省。 */
   reportDirectiveReady?(): void;
+  /** 当前模型实际 rig；模型卸载/切换未知时上报 null。 */
+  reportRig?(rig: 'vrm0' | 'vrm1' | 'live2d' | null, modelId?: string): void;
+  /** 主窗读取当前 rig；旧主进程缺失时由调用方回落 unknown。 */
+  getRig?(): Promise<'vrm0' | 'vrm1' | 'live2d' | null>;
   /** 主窗：请求中断表演；requestId 缺省停止全部，返回是否找到活动请求 */
   cancelDirective(requestId?: string): Promise<boolean>;
   /** 桌宠窗订阅停止通知；requestId 缺省表示全部活动 */

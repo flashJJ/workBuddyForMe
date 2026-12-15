@@ -11,6 +11,8 @@ import {
   PET_DIRECTIVE_CHANNEL,
   PET_DIRECTIVE_READY_CHANNEL,
   PET_DIRECTIVE_RECEIPT_CHANNEL,
+  PET_RIG_QUERY_CHANNEL,
+  PET_RIG_REPORT_CHANNEL,
 } from '@wbfm/shared/pet';
 import type { PetPerformanceReceipt } from '@wbfm/shared/schemas';
 import { normalizeDirectiveRequestId } from './directive/request-id';
@@ -59,6 +61,8 @@ export interface PetIpcActions {
   confirmDirective(raw: unknown): void;
   /** 当前桌宠窗完成指令订阅，释放主进程早期等待请求。 */
   markDirectiveReady(): void;
+  reportRig(rig: 'vrm0' | 'vrm1' | 'live2d' | null, modelId?: string): void;
+  getRig(): 'vrm0' | 'vrm1' | 'live2d' | null;
   /** v6.3 M3b：主窗请求停止表演；requestId 缺省停止全部活动 */
   cancelDirective(requestId?: string): boolean;
 }
@@ -148,6 +152,15 @@ export function registerPetIpc(
     // 只有缺省表示全部；null/数字等非法值不得被旧兼容写法变成广播。
     if (requestId !== undefined && typeof requestId !== 'string') return false;
     return actions.cancelDirective(requestId);
+  });
+  ipc.handle(PET_RIG_QUERY_CHANNEL, (event) =>
+    isVoiceOwner(event.sender, guards) ? actions.getRig() : null);
+  ipc.on(PET_RIG_REPORT_CHANNEL, (event, rig, modelId) => {
+    if (!guards.fromPet(event.sender)) return;
+    const valid = rig === null || rig === 'vrm0' || rig === 'vrm1' || rig === 'live2d';
+    if (!valid || (modelId !== undefined && typeof modelId !== 'string')) return;
+    if (typeof modelId === 'string') actions.reportRig(rig, modelId);
+    else actions.reportRig(rig);
   });
   ipc.on(PET_DIRECTIVE_READY_CHANNEL, (event) => {
     if (guards.fromPet(event.sender)) actions.markDirectiveReady();

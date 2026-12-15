@@ -38,6 +38,8 @@ export const petStatusResponseSchema = z.object({
   modelId: z.string(),
   presenceEnabled: z.boolean(),
   presencePaused: z.boolean(),
+  /** 当前桌宠实例实际上报的 rig；尚未加载/旧渲染层为 null。 */
+  rig: z.enum(['vrm0', 'vrm1', 'live2d']).nullable().optional(),
 });
 export type PetStatusResponse = z.infer<typeof petStatusResponseSchema>;
 

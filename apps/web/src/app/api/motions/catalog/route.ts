@@ -3,7 +3,9 @@ import { jsonOk } from '@/lib/server/api-response';
 import {
   projectUnifiedMotionCatalog,
   resolveCatalogRig,
+  type UnifiedRig,
 } from '@/features/avatar/motion/catalog';
+import { createPetChannelClient } from '@wbfm/core/pet';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,13 +15,26 @@ export const dynamic = 'force-dynamic';
  * 只读元数据投影；不读取/解码动作文件，不改变能力清单、待机池或播放状态。
  * 默认只投影已导入 motion_assets，不自动混入内置 MOTIONS；rig 未知/缺省即无法判定播放。
  */
-export const GET = defineRoute(({ request, services }) => {
+export const GET = defineRoute(async ({ request, services }) => {
   const url = new URL(request.url);
-  const rigResolution = resolveCatalogRig({
-    explicitRig: url.searchParams.get('rig'),
-    modelId: url.searchParams.get('modelId'),
-    avatars: services.vrmAvatars.list(),
-  });
+  const requestedRig = url.searchParams.get('rig');
+  let rigResolution: { rig?: UnifiedRig; rigSource: string };
+  if (requestedRig === 'current-pet') {
+    try {
+      const status = await createPetChannelClient({ timeoutMs: 1_500 }).status();
+      rigResolution = status.rig
+        ? { rig: status.rig, rigSource: 'current-pet' }
+        : { rigSource: 'current-pet-unknown' };
+    } catch {
+      rigResolution = { rigSource: 'current-pet-unavailable' };
+    }
+  } else {
+    rigResolution = resolveCatalogRig({
+      explicitRig: requestedRig,
+      modelId: url.searchParams.get('modelId'),
+      avatars: services.vrmAvatars.list(),
+    });
+  }
   const catalog = projectUnifiedMotionCatalog({
     motions: [],
     motionAssets: services.motions.list(),

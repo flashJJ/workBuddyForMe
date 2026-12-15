@@ -62,6 +62,42 @@ describe('PetManager directive IPC wiring', () => {
     await expect(pending).resolves.toMatchObject({ requestId: 'req-ready', status: 'completed' });
   });
 
+  it('rig 上报后可查询；关窗清空且拒绝关窗后的迟到上报', async () => {
+    ipcKit.emit('pet:rig-report', pet.wc, 'vrm1', 'haru');
+    expect(manager.getStatus()).toMatchObject({ open: true, rig: 'vrm1' });
+    manager.reportRig('vrm0', 'vrm:old-model');
+    expect(manager.getRig()).toBe('vrm1');
+    await manager.close();
+    expect(manager.getStatus()).toMatchObject({ open: false, rig: null });
+    manager.reportRig('vrm0');
+    expect(manager.getRig()).toBeNull();
+  });
+
+  it('热切换接受目标模型先到的 rig，拒绝旧模型迟到消息且确认后保留', async () => {
+    await manager.open('haru');
+    const swapping = manager.open('wanko');
+    manager.reportRig('live2d', 'wanko');
+    manager.reportRig('vrm1', 'haru');
+    expect(manager.getRig()).toBe('live2d');
+    ipcKit.emit('pet:model-applied', pet.wc, 'wanko');
+    await expect(swapping).resolves.toBe(true);
+    expect(manager.modelId).toBe('wanko');
+    expect(manager.getRig()).toBe('live2d');
+  });
+
+  it('连续切换时旧请求不得清掉新目标，最终模型 rig 不被旧消息覆盖', async () => {
+    await manager.open('haru');
+    const first = manager.open('wanko');
+    const second = manager.open('hiyori');
+    manager.reportRig('live2d', 'hiyori');
+    manager.reportRig('vrm1', 'wanko');
+    expect(manager.getRig()).toBe('live2d');
+    ipcKit.emit('pet:model-applied', pet.wc, 'hiyori');
+    await Promise.all([first, second]);
+    expect(manager.modelId).toBe('hiyori');
+    expect(manager.getRig()).toBe('live2d');
+  });
+
   it('perform 仍走 manager relay，并保持 IPC 入参不变', async () => {
     const perform = vi.spyOn(manager, 'performDirective').mockResolvedValue({
       requestId: 'req-a', status: 'completed', ok: true, startedAt: 1, finishedAt: 2,

@@ -5,6 +5,8 @@ import {
   PET_DIRECTIVE_CHANNEL,
   PET_DIRECTIVE_READY_CHANNEL,
   PET_DIRECTIVE_RECEIPT_CHANNEL,
+  PET_RIG_QUERY_CHANNEL,
+  PET_RIG_REPORT_CHANNEL,
 } from '@wbfm/shared/pet';
 import { registerPetIpc, type PetIpcActions } from '../pet-ipc';
 import { createFakeIpc } from '../pet-test-fixtures';
@@ -35,11 +37,13 @@ function actions(): PetIpcActions {
     performDirective: vi.fn(async () => completedReceipt()),
     confirmDirective: vi.fn(),
     markDirectiveReady: vi.fn(),
+    reportRig: vi.fn(),
+    getRig: vi.fn(() => 'vrm1' as const),
     cancelDirective: vi.fn(() => true),
   };
 }
 
-function setup() {
+function setup(voiceOwner?: unknown) {
   const ipcKit = createFakeIpc();
   const act = actions();
   const main = { id: 'main' };
@@ -47,6 +51,7 @@ function setup() {
   registerPetIpc(ipcKit.ipc, act, {
     fromMain: (sender) => sender === main,
     fromPet: (sender) => sender === pet,
+    fromVoiceOwner: (sender) => sender === main || sender === voiceOwner,
   });
   return { ipcKit, act, main, pet };
 }
@@ -72,6 +77,29 @@ describe('v6.3 M1：pet:directive IPC', () => {
     expect(act.markDirectiveReady).not.toHaveBeenCalled();
     ipcKit.emit(PET_DIRECTIVE_READY_CHANNEL, pet);
     expect(act.markDirectiveReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('rig 上报只接受当前 pet 的合法枚举或 null', () => {
+    const { ipcKit, act, main, pet } = setup();
+    ipcKit.emit(PET_RIG_REPORT_CHANNEL, main, 'vrm1');
+    ipcKit.emit(PET_RIG_REPORT_CHANNEL, pet, 'vrm9');
+    expect(act.reportRig).not.toHaveBeenCalled();
+    ipcKit.emit(PET_RIG_REPORT_CHANNEL, pet, 'vrm1', 'vrm:current');
+    ipcKit.emit(PET_RIG_REPORT_CHANNEL, pet, null, 'vrm:current');
+    expect(vi.mocked(act.reportRig).mock.calls).toEqual([
+      ['vrm1', 'vrm:current'], [null, 'vrm:current'],
+    ]);
+  });
+
+  it('rig 查询接受主窗/语音出口，其他发送方得到 null', async () => {
+    const { ipcKit, act, main, pet } = setup();
+    expect(ipcKit.invoke(PET_RIG_QUERY_CHANNEL, main)).toBe('vrm1');
+    expect(ipcKit.invoke(PET_RIG_QUERY_CHANNEL, pet)).toBeNull();
+    expect(act.getRig).toHaveBeenCalledTimes(1);
+    const chat = { id: 'chat' };
+    const allowed = setup(chat);
+    expect(allowed.ipcKit.invoke(PET_RIG_QUERY_CHANNEL, chat)).toBe('vrm1');
+    expect(allowed.act.getRig).toHaveBeenCalledTimes(1);
   });
 
   it('非主窗 invoke 返回拒绝回执，且不触达 relay', async () => {

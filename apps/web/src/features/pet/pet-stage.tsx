@@ -36,6 +36,7 @@ import { useWorkSignals } from './use-work-signals';
 import { useWorkAlerts } from './use-work-alerts';
 import { usePetFrameMode } from './stage/use-pet-frame-mode';
 import { usePetSleep } from './stage/use-pet-sleep';
+import { usePetRigReport } from './stage/presence/use-pet-rig-report';
 import { reportPetUiRect, usePetHitProxy } from './stage/hit-proxy';
 import { usePetBackgroundHit } from './stage/settings/use-pet-background-hit';
 import { PetSubtitleBubble } from './stage/pet-subtitle-bubble';
@@ -126,6 +127,8 @@ export function PetStage({
   const typingActiveRef = React.useRef(false);
   const frameMode = usePetFrameMode(voiceState);
   const sleep = usePetSleep(voiceState, typingActiveRef); const sleeping = sleep.sleeping;
+  const [rigReadyTick, setRigReadyTick] = React.useState(0);
+  usePetRigReport(modelId, controllerRef, rigReadyTick);
   const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
   const runGeneration = generated.generate;
   const onScriptPanelRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('script-panel', rect, bridge), [bridge]); const onMotionMenuRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('motion-menu', rect, bridge), [bridge]);
@@ -370,6 +373,7 @@ export function PetStage({
           getLevel={getLevel}
           speaking={voiceState === 'speaking'}
           controllerRef={controllerRef}
+          onReady={() => setRigReadyTick((value) => value + 1)}
           interactive={true}
           mood={mood}
           relationshipLevel={relationshipLevel}

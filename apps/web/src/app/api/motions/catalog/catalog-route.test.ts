@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDatabase, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher } from '@wbfm/core/secrets';
@@ -10,6 +10,12 @@ import { GET as getCatalog } from './route';
 import { POST as uploadMotion } from '../route';
 import { DELETE as deleteMotion, GET as getMotion } from '../[id]/route';
 import { GET as getMotionFile } from '../[id]/file/route';
+
+const petStatus = vi.fn();
+vi.mock('@wbfm/core/pet', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@wbfm/core/pet')>(),
+  createPetChannelClient: () => ({ status: petStatus }),
+}));
 
 function buildFakeVrma(): Uint8Array {
   const json = JSON.stringify({
@@ -45,6 +51,7 @@ describe('GET /api/motions/catalog', () => {
     setDataRootForTest(tempRoot);
     db = createDatabase(':memory:');
     __buildContainerForTest(db, createWebCipher());
+    petStatus.mockReset();
   });
 
   afterEach(() => {
@@ -107,6 +114,20 @@ describe('GET /api/motions/catalog', () => {
     expect((await byId.json()).data).toMatchObject({
       rigSource: 'vrm-metadata', catalog: { rig: 'vrm1' },
     });
+  });
+
+  it('current-pet 区分控制通道 rig、未知与不可用，不伪造模型来源', async () => {
+    petStatus.mockResolvedValueOnce({ rig: 'vrm1' });
+    const hit = await getCatalog(new Request('http://x/api/motions/catalog?rig=current-pet'));
+    expect((await hit.json()).data).toMatchObject({ rigSource: 'current-pet', catalog: { rig: 'vrm1' } });
+
+    petStatus.mockResolvedValueOnce({ rig: null });
+    const unknown = await getCatalog(new Request('http://x/api/motions/catalog?rig=current-pet'));
+    expect((await unknown.json()).data).toMatchObject({ rigSource: 'current-pet-unknown' });
+
+    petStatus.mockRejectedValueOnce(new Error('MCP disabled'));
+    const unavailable = await getCatalog(new Request('http://x/api/motions/catalog?rig=current-pet'));
+    expect((await unavailable.json()).data).toMatchObject({ rigSource: 'current-pet-unavailable' });
   });
 
   it('删除后重新投影不再包含该资产，旧 motion:<fileRef> 解析也失效', async () => {

@@ -70,6 +70,10 @@ export class PetManager {
   /** v6.3 M1：表演指令中继（请求-响应 + 超时） */
   private readonly directives: PetDirectiveRelay;
   private directiveReady = false;
+  private currentRig: 'vrm0' | 'vrm1' | 'live2d' | null = null;
+  /** 热切换期间允许目标模型先上报；旧模型迟到消息仍拒绝。 */
+  private pendingModelId: string | null = null;
+  private modelSwapGeneration = 0;
   /** v6.4 M1：私聊独立窗打开器（由 index.ts 注入；缺省保持 v6.3 主窗路径） */
   private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
   /** v6.4 M2：语音出口判定（中继/表演指令只接受 owner） */
@@ -142,6 +146,8 @@ export class PetManager {
     }
     const win = this.createWindow(target);
     this.directiveReady = false;
+    this.currentRig = null;
+    this.pendingModelId = null;
     this.attachWindow(win);
     this.currentModelId = target;
     this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -156,16 +162,22 @@ export class PetManager {
   private async swapModel(target: string): Promise<boolean> {
     const old = this.win;
     if (!old || old.isDestroyed()) return this.open(target);
+    this.currentRig = null;
+    this.pendingModelId = target;
+    const generation = ++this.modelSwapGeneration;
     const hot = await this.modelSwitch.request(
       old,
       target,
       (win, modelId) => win.webContents.send(MODEL_CHANGED_CHANNEL, modelId),
       (win, modelId) => this.recreateWindow(win, modelId),
     );
-    if (hot) {
-      this.currentModelId = target;
-      this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
-    } // 换模型不广播 open-changed（桌宠一直开着）
+    if (generation === this.modelSwapGeneration) {
+      this.pendingModelId = null;
+      if (hot) {
+        this.currentModelId = target;
+        this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
+      }
+    } // 旧切换不得清掉连续切换的新目标；换模型不广播 open-changed
     return hot || this.isOpen();
   }
 
@@ -186,6 +198,20 @@ export class PetManager {
     this.directives.markReady();
   }
 
+  reportRig(rig: 'vrm0' | 'vrm1' | 'live2d' | null, modelId?: string): void {
+    if (!this.isOpen()) return;
+    // 热换模型时旧 effect 的迟到 cleanup/report 不得覆盖新模型状态。
+    if (modelId !== undefined) {
+      const expected = this.pendingModelId ?? this.currentModelId;
+      if (modelId !== expected) return;
+    }
+    this.currentRig = rig;
+  }
+
+  getRig(): 'vrm0' | 'vrm1' | 'live2d' | null {
+    return this.isOpen() ? this.currentRig : null;
+  }
+
   /**
    * v6.3 M3b：停止当前表演（导演台「停止」）。
    * 只有确实有未完成指令时才通知渲染层；返回是否发出中断。
@@ -199,6 +225,7 @@ export class PetManager {
   private recreateWindow(old: PetWindowLike, target: string): boolean {
     // 等待回执期间可能已关窗/退出：此时不能再建窗
     if (this.quitting || this.win !== old || old.isDestroyed()) return this.isOpen();
+    this.modelSwapGeneration += 1; // 旧 swap 请求不得再清理重建后的 pending/current。
     this.drag.end(null); // 旧窗 closed 会因 win 先置空而被忽略，重建路径必须自行清锚点。
     this.hoverPoller.stop();
     this.thrower.stop();
@@ -209,6 +236,8 @@ export class PetManager {
     old.destroy();
     const win = this.createWindow(target);
     this.directiveReady = false;
+    this.currentRig = null;
+    this.pendingModelId = null;
     this.attachWindow(win);
     this.currentModelId = target;
     this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -319,6 +348,7 @@ export class PetManager {
       modelId: this.currentModelId,
       presenceEnabled: this.runtime.isPresenceAvailable(),
       presencePaused: this.runtime.isPresencePaused(),
+      rig: this.getRig(),
     };
   }
 
@@ -412,6 +442,8 @@ export class PetManager {
         performDirective: (raw) => this.performDirective(raw),
         confirmDirective: (raw) => this.confirmDirective(raw),
         markDirectiveReady: () => this.markDirectiveReady(),
+        reportRig: (rig, modelId) => this.reportRig(rig, modelId),
+        getRig: () => this.getRig(),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
       },
       {
@@ -470,6 +502,9 @@ export class PetManager {
     this.drag.end(null);
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
     this.directiveReady = false;
+    this.currentRig = null;
+    this.pendingModelId = null;
+    this.modelSwapGeneration += 1;
     this.directives.cancel(); // v6.3 M1：未完成指令以 aborted 结束
     this.runtime.reset();
     this.hoverPoller.stop();

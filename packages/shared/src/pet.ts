@@ -32,6 +32,8 @@ export {
   PET_DIRECTIVE_TIMEOUT_MARGIN_MS,
   PET_DIRECTIVE_TIMEOUT_MS,
   PET_PERFORM_REQUEST_TIMEOUT_MS,
+  PET_RIG_QUERY_CHANNEL,
+  PET_RIG_REPORT_CHANNEL,
   directiveTimeoutMs,
 } from './pet/directive';
 export type { PetPerformanceReceipt, PetPerformanceRequest } from './schemas/pet/performance';
