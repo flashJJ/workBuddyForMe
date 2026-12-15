@@ -157,7 +157,9 @@ export function draftFromRecord(
       legacyIds,
       sourceIds: rawId && rawId !== id ? [rawId] : [],
       sourceKind: readEnum(input, 'sourceKind', ACTION_SOURCE_KINDS, defaults.sourceKind, issues),
-      usage: readEnum(input, 'usage', ACTION_USAGES, defaults.usage, issues),
+      usage: input.usage === 'unknown'
+        ? 'unknown'
+        : readEnum(input, 'usage', ACTION_USAGES, defaults.usage, issues),
       distribution: readEnum(input, 'distribution', ACTION_DISTRIBUTIONS, defaults.distribution, issues),
       access: input.access === undefined || input.access === null
         ? [...(defaults.access ?? [])]
