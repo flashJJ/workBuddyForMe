@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { useStageMotionCue } from './use-stage-motion-cue';
+
+function setup(hand: { hand: 'right' } | null = null) {
+  const playVrmaDirective = vi.fn(async (
+    _id: string, _key: string, _options?: { signal?: AbortSignal },
+  ) => ({ ok: true as const }));
+  const stopVrmaDirective = vi.fn(() => true);
+  const controller = {
+    playVrmaDirective, stopVrmaDirective, getHandProp: () => hand,
+  };
+  const controllerRef = { current: controller as never };
+  const cue = { kind: 'vrma' as const, id: 'vrma:wave', fadeMs: 120, loop: true };
+  const hook = renderHook(({ cueKey, active = true }: { cueKey: number; active?: boolean }) => useStageMotionCue({
+    enabled: true, slot: 'center', cue: active ? cue : null, cueKey, controllerRef,
+  }), { initialProps: { cueKey: 1, active: true } });
+  return { ...hook, playVrmaDirective, stopVrmaDirective, controllerRef };
+}
+
+describe('useStageMotionCue VRMA ownership', () => {
+  it('按当前 cue 发起播放；换 cueKey 先 abort/stop 旧 requestKey', () => {
+    const { rerender, playVrmaDirective, stopVrmaDirective } = setup();
+    const firstKey = playVrmaDirective.mock.calls[0]![1];
+    const firstSignal = playVrmaDirective.mock.calls[0]![2]?.signal;
+    rerender({ cueKey: 2, active: true });
+    const secondKey = playVrmaDirective.mock.calls[1]![1];
+    expect(firstKey).not.toBe(secondKey);
+    expect(firstSignal?.aborted).toBe(true);
+    expect(stopVrmaDirective).toHaveBeenCalledWith(firstKey);
+    expect(stopVrmaDirective).not.toHaveBeenCalledWith(secondKey);
+  });
+
+  it('收场清空 cue 但保留 key 时也停止循环请求', () => {
+    const { rerender, playVrmaDirective, stopVrmaDirective } = setup();
+    const key = playVrmaDirective.mock.calls[0]![1];
+    rerender({ cueKey: 1, active: false });
+    expect(stopVrmaDirective).toHaveBeenCalledExactlyOnceWith(key);
+  });
+
+  it('卸载只取消自己的 requestKey', () => {
+    const { unmount, playVrmaDirective, stopVrmaDirective } = setup();
+    const key = playVrmaDirective.mock.calls[0]![1];
+    unmount();
+    expect(stopVrmaDirective).toHaveBeenCalledExactlyOnceWith(key);
+  });
+
+  it('持物时不提交 VRMA，也不设置等待重试', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { playVrmaDirective, stopVrmaDirective } = setup({ hand: 'right' });
+    expect(playVrmaDirective).not.toHaveBeenCalled();
+    expect(stopVrmaDirective).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});

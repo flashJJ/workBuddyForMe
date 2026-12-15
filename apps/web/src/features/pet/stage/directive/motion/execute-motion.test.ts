@@ -20,8 +20,17 @@ describe('U3-3 executeMotionDirective', () => {
     expect(playScriptMotion).not.toHaveBeenCalled();
 
     await executeMotionDirective({ ...motion, id: 'motion.wave' }, { controller });
+    await executeMotionDirective({ ...motion, id: 'procedural:motion.bow' }, { controller });
     expect(playScriptMotion).toHaveBeenCalledWith('motion.wave', { loop: false, fadeMs: 120 });
+    expect(playScriptMotion).toHaveBeenCalledWith('motion.bow', { loop: false, fadeMs: 120 });
     expect(playVrmaDirective).toHaveBeenCalledTimes(1);
+
+    await executeMotionDirective({ ...motion, id: 'motion:old.vrma' }, {
+      controller, requestKey: 'request-old', onVrmaStarted,
+    });
+    expect(playVrmaDirective).toHaveBeenLastCalledWith('motion:old.vrma', 'request-old', {
+      loop: false, fadeMs: 120, signal: undefined,
+    });
   });
 
   it('目录/加载失败返回明确 unsupported detail；取消返回 aborted/cancelled', async () => {

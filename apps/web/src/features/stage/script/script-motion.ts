@@ -11,6 +11,7 @@ import {
   type Cue,
   type ScriptGesture,
 } from '@wbfm/shared/schemas';
+import { parseScriptMotionReference } from '@/features/avatar';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 
 /** 被舞台拒绝的 cue 类型（降级清单按它分组） */
@@ -66,8 +67,16 @@ export function resolveScriptMotion(cue: Cue): ScriptMotionResolution {
   switch (cue.kind) {
     case 'gesture':
       return motionResolution(GESTURE_MOTION[cue.gesture]);
-    case 'motion':
-      return motionResolution(cue.motion, cue.fadeMs);
+    case 'motion': {
+      const reference = parseScriptMotionReference(cue.motion);
+      if (reference?.kind === 'vrma') {
+        return {
+          cue: { kind: 'vrma', id: reference.id, fadeMs: cue.fadeMs, ...(cue.loop !== undefined ? { loop: cue.loop } : {}) },
+          degraded: null, degradedKind: null,
+        };
+      }
+      return motionResolution(reference?.kind === 'procedural' ? reference.id : cue.motion, cue.fadeMs);
+    }
     case 'behavior':
       return STAGE_SAFE_BEHAVIORS.includes(cue.behavior)
         ? { cue: { kind: 'behavior', id: cue.behavior }, degraded: null, degradedKind: null }

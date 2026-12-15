@@ -49,7 +49,7 @@ function cueLabel(cue: Cue): string {
     case 'gesture':
       return `gesture:${cue.gesture}`;
     case 'motion':
-      return `motion:${cue.motion.replace(/^motion[.:]/, '')}`;
+      return `motion:${cue.motion.replace(/^(?:motion\.|procedural:)/, '').replace(/^motion:/, 'file:')}`;
     case 'behavior':
       return `behavior:${cue.behavior.replace(/^behavior\./, '')}`;
     case 'prop':

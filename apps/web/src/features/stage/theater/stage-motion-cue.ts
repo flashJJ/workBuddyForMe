@@ -4,4 +4,5 @@
  */
 export type StageMotionCue =
   | { kind: 'motion'; id: string; fadeMs?: number }
+  | { kind: 'vrma'; id: string; fadeMs?: number; loop?: boolean }
   | { kind: 'behavior'; id: string };

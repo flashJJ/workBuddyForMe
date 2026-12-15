@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createVRMAnimationClip, VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
 import type { VRM } from '@pixiv/three-vrm';
 import { apiGet, getManagedToken } from '@/lib/api/client';
-import { isVrmaMotionReference } from '@wbfm/shared/schemas';
+import { buildMotionId, isVrmaMotionReference } from '@wbfm/shared/schemas';
 import {
   evaluateAccess,
   resolveCatalogReference,
@@ -62,10 +62,11 @@ export function resolvePlayableEntry(
   id: string,
   rig: 'vrm0' | 'vrm1' | 'live2d',
 ): { ok: true; entry: UnifiedMotionCatalogEntry } | { ok: false; reason: DirectiveMotionFailure; detail: string } {
-  if (!isVrmaMotionReference(id)) {
-    return { ok: false, reason: 'unknown-reference', detail: '不是 vrma: 显式动作引用' };
+  const legacyFileRef = id.startsWith('motion:') ? id.slice('motion:'.length).trim() : '';
+  if (!isVrmaMotionReference(id) && !legacyFileRef) {
+    return { ok: false, reason: 'unknown-reference', detail: '不是 vrma:/motion: 显式动作引用' };
   }
-  const entry = resolveCatalogReference(catalog, id);
+  const entry = resolveCatalogReference(catalog, legacyFileRef ? buildMotionId(legacyFileRef) : id);
   if (!entry) {
     return { ok: false, reason: 'ambiguous-reference', detail: `动作引用不存在或存在歧义：${id}` };
   }

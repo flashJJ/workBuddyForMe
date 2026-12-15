@@ -31,6 +31,13 @@ export interface ScriptControllerHandle {
     options?: { loop?: boolean; fadeMs?: number; direction?: MotionDirection },
   ): boolean;
   stopScriptMotion?(motion?: string): boolean;
+  playVrmaDirective?(
+    id: string,
+    requestKey: string,
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+  ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
+  stopVrmaDirective?(requestKey?: string): boolean;
+  getHandProp?(): { hand: 'left' | 'right' | 'both' } | null;
   /** M0c：L3 分层行为（behavior.*） */
   playBehavior?(behavior: string): boolean;
   /** P3：场景 cue 强制接管并清空行为队列 */
@@ -85,6 +92,13 @@ export function createScriptControllerTarget(
       opts?: { loop?: boolean; fadeMs?: number; direction?: MotionDirection },
     ) => getController()?.playScriptMotion?.(motion, opts) ?? getController()?.playMotion?.(motion, opts) ?? false,
     stopScriptMotion: (motion?: string) => getController()?.stopScriptMotion?.(motion) ?? false,
+    playVrmaDirective: (id, requestKey, options) => {
+      const controller = getController();
+      return controller?.playVrmaDirective?.(id, requestKey, options)
+        ?? Promise.resolve({ ok: false as const, reason: 'unsupported-rig', detail: '当前控制器不支持 VRMA' });
+    },
+    stopVrmaDirective: (requestKey?: string) => getController()?.stopVrmaDirective?.(requestKey) ?? false,
+    getHandProp: () => getController()?.getHandProp?.() ?? null,
     playBehavior: (behavior: string) => getController()?.playBehavior?.(behavior) ?? false,
     playBehaviorNow: (behavior: string) => getController()?.playBehaviorNow?.(behavior) ?? false,
     stopBehavior: (behavior?: string, clearQueue?: boolean) =>

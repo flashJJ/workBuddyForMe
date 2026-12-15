@@ -26,6 +26,15 @@ export interface VrmCueTarget {
   ): boolean;
   /** P8：停止剧本动作专用槽（按 id 匹配，避免抢停其他场景的循环动作） */
   stopScriptMotion?(motion?: string): boolean;
+  /** U3-3b：显式 VRMA 异步播放；requestKey 是场景内每次调用的精确归属。 */
+  playVrmaDirective?(
+    id: string,
+    requestKey: string,
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+  ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
+  stopVrmaDirective?(requestKey?: string): boolean;
+  /** 只读持物门：返回当前请求中的手持道具；不推断 VRMA 手部轨道。 */
+  getHandProp?(): { hand: 'left' | 'right' | 'both' } | null;
   /** M0c：L3 分层行为（behavior.*），由动效库推进 enter/loop/exit */
   playBehavior?(behavior: string): boolean;
   /** 场景 cue：强制接管并清空队列，避免连续点击/场景拥塞 */

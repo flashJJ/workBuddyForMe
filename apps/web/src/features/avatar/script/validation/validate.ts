@@ -24,11 +24,11 @@ import { MAX_PROPS_PER_SCENE } from '@wbfm/shared/schemas';
 import type { MotionContent } from '../../animation';
 import { PROP_PAIRS, type PropRegistry } from '../../vrm/props/prop-manifest';
 import { createScriptPrimitiveSets, type ScriptPrimitiveSets } from './registry';
+import { parseScriptMotionReference } from '../../motion/directive/motion-reference';
 
 const MAX_HOLD_MS = 60_000;
 const MAX_WAIT_MS = 600_000;
 const MAX_TEXT_LENGTH = 200;
-const MAX_ID_LENGTH = 160;
 
 export interface ValidateSceneOptions {
   /** 额外允许的 pose 预设（与适配器的 presets 保持一致） */
@@ -67,11 +67,10 @@ function textIssue(value: string | undefined, label: string): string | null {
 /** v6.0：sequence 步骤与单条 body cue 用同一套白名单 */
 function sequenceStepIssue(step: SequenceStep, primitives: ScriptPrimitiveSets): string | null {
   if (step.motion !== undefined) {
-    if (!step.motion.startsWith('motion:')) {
-      if (!primitives.motions.has(step.motion)) return `未登记 motion ${step.motion}`;
-    } else {
-      const fileRef = step.motion.slice('motion:'.length).trim();
-      if (!fileRef || fileRef.length > MAX_ID_LENGTH) return `VRMA motion fileRef 非法 ${step.motion}`;
+    const reference = parseScriptMotionReference(step.motion);
+    if (!reference) return `非法 motion 引用 ${step.motion}`;
+    if (reference.kind === 'procedural' && !primitives.motions.has(reference.id)) {
+      return `未登记 motion ${reference.id}`;
     }
   }
   if (
@@ -146,12 +145,10 @@ function cueIssue(cue: Cue, primitives: ScriptPrimitiveSets): string | null {
       if (!primitives.gestures.has(cue.gesture)) return `未知手势 ${cue.gesture}`;
       return rangeIssue(cue.intensity, 1, 'gesture intensity');
     case 'motion': {
-      if (cue.motion.startsWith('motion:')) {
-        const fileRef = cue.motion.slice('motion:'.length).trim();
-        if (!fileRef) return 'VRMA motion fileRef 为空';
-        return fileRef.length <= MAX_ID_LENGTH ? null : `VRMA motion fileRef 超过 ${MAX_ID_LENGTH} 字`;
-      }
-      return primitives.motions.has(cue.motion) ? null : `未登记 motion ${cue.motion}`;
+      const reference = parseScriptMotionReference(cue.motion);
+      if (!reference) return `非法 motion 引用 ${cue.motion}`;
+      if (reference.kind === 'vrma') return null;
+      return primitives.motions.has(reference.id) ? null : `未登记 motion ${reference.id}`;
     }
     case 'behavior':
       return primitives.behaviors.has(cue.behavior) ? null : `未登记 behavior ${cue.behavior}`;

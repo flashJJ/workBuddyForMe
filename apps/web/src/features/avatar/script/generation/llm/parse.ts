@@ -152,8 +152,8 @@ function sceneRules(scene: Scene): string[] {
     if (cue.kind === 'behavior' && GENERATED_BLOCKED_BEHAVIORS.has(cue.behavior)) {
       issues.push(`生成场景禁用 behavior: ${cue.behavior}`);
     }
-    if (cue.kind === 'motion' && cue.motion.startsWith('motion:')) {
-      issues.push('生成场景暂不支持 VRMA motion:<file>');
+    if (cue.kind === 'motion' && /^(?:motion|vrma):/.test(cue.motion)) {
+      issues.push('生成场景暂不支持显式 VRMA motion/vrma 引用');
     }
     if (cue.kind === 'prop' && !GENERATED_PROP_ACTIONS.has(cue.action)) {
       issues.push(`生成场景暂不支持道具动作: ${cue.action}`);

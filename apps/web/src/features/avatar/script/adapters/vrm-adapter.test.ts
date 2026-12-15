@@ -206,9 +206,9 @@ describe('VrmCueAdapter（cue → 现有控制器）', () => {
   it('gesture / motion 走控制器可选能力', () => {
     const { controller, adapter } = setup();
     adapter.execute(entryOf({ kind: 'gesture', gesture: 'tilt', intensity: 0.6 }), () => 0);
-    adapter.execute(entryOf({ kind: 'motion', motion: 'motion:wave.vrma', loop: true, fadeMs: 200 }), () => 0);
+    adapter.execute(entryOf({ kind: 'motion', motion: 'motion.wave', loop: true, fadeMs: 200 }), () => 0);
     expect(controller.gesture).toEqual({ gesture: 'tilt', intensity: 0.6 });
-    expect(controller.motion).toEqual({ motion: 'motion:wave.vrma', loop: true, fadeMs: 200 });
+    expect(controller.motion).toEqual({ motion: 'motion.wave', loop: true, fadeMs: 200 });
   });
 
   it('motion 随场景结束停止；共用同一动作时不抢停', () => {

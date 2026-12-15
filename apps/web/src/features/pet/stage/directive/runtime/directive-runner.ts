@@ -23,6 +23,8 @@ import { unknownSlotOf } from './directive-validation';
 import type { DirectiveActivity } from './pet-directive-registry';
 import { directiveActionIntentContext, intentForDirectiveAction } from './action-intents';
 import { createDirectiveActivityTree } from './tree/activity-tree';
+import { DirectiveResourceLinks, type DirectiveResourceLink } from './tree/resource-links';
+import { parseScriptMotionReference } from '@/features/avatar';
 
 export interface DirectiveRunOptions {
   quiet: boolean;
@@ -118,6 +120,33 @@ async function runCommand(
 
   options.wake?.();
   activity.controller = options.controllerRef.current as object | null;
+  const frameId = () => {
+    // 热换模型后，旧活动只能观察自己发起时的控制器；不能给新实例记 frameId。
+    if (options.controllerRef.current !== activity.controller) return null;
+    const controller = options.controllerRef.current as {
+      spatialDebug?: () => { frameId?: unknown } | null;
+    } | null;
+    const value = controller?.spatialDebug?.()?.frameId;
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+  };
+  activity.resources = new DirectiveResourceLinks(activity.activityId, frameId);
+  const startResource = (action: PetPerformanceAction, index: number | null): DirectiveResourceLink | null => {
+    if (action.kind === 'motion') {
+      const isVrma = parseScriptMotionReference(action.id)?.kind === 'vrma';
+      const link = activity.resources!.start(index, isVrma ? 'vrma' : 'procedural');
+      link.assetId = action.id;
+      if (isVrma) link.phase = 'requested';
+      return link;
+    }
+    if (action.kind === 'prop') {
+      const link = activity.resources!.start(index, 'prop');
+      link.propId = action.prop;
+      link.action = action.action;
+      return link;
+    }
+    if (action.kind === 'move') return activity.resources!.start(index, 'root');
+    return null;
+  };
   const env: PetDirectiveEnv = {
     controller: options.controllerRef.current as PetDirectiveController | null,
     showLine: options.showLine,
@@ -125,13 +154,6 @@ async function runCommand(
     propPlan: deps.propPlan,
     isCancelled: () => activity.cancelled,
     signal: activity.abortController.signal,
-    onSitStarted: (revision) => {
-      activity.seatStarted = true;
-      activity.seatRevision = revision;
-    },
-    onMoveStarted: (revision) => {
-      if (revision !== null) activity.moveRevisions.push(revision);
-    },
   };
   const intentContext = directiveActionIntentContext(activity);
   const traceIntent = (index: number, action: PetPerformanceAction) => {
@@ -139,33 +161,53 @@ async function runCommand(
     return intent ? { intentId: intent.intentId, channels: [...intent.channels] } : null;
   };
   let vrmaSerial = 0;
-  const execute = async (action: PetPerformanceAction, childSignal?: AbortSignal) => {
+  const execute = async (action: PetPerformanceAction, childSignal?: AbortSignal, index: number | null = null) => {
     if (activity.cancelled || childSignal?.aborted) {
       return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' } as const;
     }
-    if (action.kind === 'motion' && !action.id.startsWith('vrma:')) activity.motionIds.add(action.id);
+    const link = startResource(action, index);
+    if (action.kind === 'motion' && parseScriptMotionReference(action.id)?.kind !== 'vrma') {
+      activity.motionIds.add(parseScriptMotionReference(action.id)?.id ?? action.id);
+    }
     if (action.kind === 'pose') activity.poseIds.add(action.id);
     if (action.kind === 'move') activity.moves += 1;
     if (action.kind === 'prop' && (action.action === 'sit' || action.action === 'stand')) {
       activity.seat = true;
     }
     const requestKey = `vrma:${activity.owner}:${++vrmaSerial}`;
-    const vrma = action.kind === 'motion' && action.id.startsWith('vrma:') ? {
+    const vrma = action.kind === 'motion' && parseScriptMotionReference(action.id)?.kind === 'vrma' ? {
       requestKey,
       onVrmaStarted: (key: string, loop: boolean) => {
         activity.vrmaRequestKeys.add(key);
         if (loop) activity.vrmaLoopRequestKeys.add(key);
+        if (link) link.requestKey = key;
       },
     } : {};
     const stepEnv = {
       ...env,
       ...vrma,
+      onSitStarted: (revision: number | null) => {
+        activity.seatStarted = true;
+        activity.seatRevision = revision;
+        if (link) link.seatRevision = revision ?? undefined;
+      },
+      onMoveStarted: (revision: number | null) => {
+        if (revision !== null) activity.moveRevisions.push(revision);
+        if (link) link.moveRevision = revision ?? undefined;
+      },
       ...(childSignal ? {
         signal: childSignal,
         isCancelled: () => activity.cancelled || childSignal.aborted,
       } : {}),
     };
-    return executePetDirective(action, stepEnv);
+    try {
+      return await executePetDirective(action, stepEnv);
+    } finally {
+      if (link) {
+        if (link.kind === 'vrma') link.phase = 'execute-settled';
+        activity.resources?.finish(link);
+      }
+    }
   };
   if (command.kind !== 'sequence') {
     const intent = traceIntent(0, command) ?? undefined;

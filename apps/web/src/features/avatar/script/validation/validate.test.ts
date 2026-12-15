@@ -31,16 +31,19 @@ describe('剧本白名单校验（P8.1 前置）', () => {
     expect(result.dropped.join('\n')).toContain('道具动作与类型不匹配');
   });
 
-  it('内部 motion 与 VRMA motion: 区分', () => {
+  it('内部/procedural 与显式 VRMA motion:/vrma: 区分，空引用拒绝', () => {
     const result = validateScene(
       scene('test.scene', [
         { at: 0, cue: cue({ kind: 'motion', motion: 'motion.wave' }) },
+        { at: 0, cue: cue({ kind: 'motion', motion: 'procedural:motion.wave' }) },
         { at: 0, cue: cue({ kind: 'motion', motion: 'motion:foo.vrma' }) },
-        { at: 0, cue: cue({ kind: 'motion', motion: 'motion:' }) },
+        { at: 0, cue: cue({ kind: 'motion', motion: 'vrma:wave-01' }) },
+        { at: 0, cue: cue({ kind: 'motion', motion: 'vrma:' }) },
+        { at: 0, cue: cue({ kind: 'motion', motion: 'procedural:missing.wave' }) },
       ]),
     );
-    expect(result.scene.beats).toHaveLength(2);
-    expect(result.dropped).toHaveLength(1);
+    expect(result.scene.beats).toHaveLength(4);
+    expect(result.dropped).toHaveLength(2);
   });
 
   it('v4.0：内容包姿势/动作按注入快照通过白名单', () => {

@@ -1,4 +1,5 @@
 import type { PetPerformanceAction } from '@wbfm/shared/schemas';
+import { parseScriptMotionReference } from '@/features/avatar';
 import type { PetDirectiveOutcome } from '../contracts/pet-directive-outcome';
 
 export interface MotionDirectiveController {
@@ -32,7 +33,9 @@ export async function executeMotionDirective(
   env: MotionDirectiveEnv,
 ): Promise<PetDirectiveOutcome> {
   const controller = env.controller;
-  if (command.id.startsWith('vrma:')) {
+  const reference = parseScriptMotionReference(command.id);
+  if (!reference) return unsupported(`动作引用非法 ${command.id}`);
+  if (reference.kind === 'vrma') {
     if (!controller?.playVrmaDirective) return unsupported('当前形象不支持显式 VRMA 动作');
     if (env.isCancelled?.()) return cancelled();
     const requestKey = env.requestKey ?? `vrma:${command.id}`;
@@ -50,7 +53,7 @@ export async function executeMotionDirective(
     return env.isCancelled?.() ? cancelled() : { ok: true };
   }
   if (!controller?.playScriptMotion) return unsupported('当前形象不支持动作指令');
-  const played = controller.playScriptMotion(command.id, {
+  const played = controller.playScriptMotion(reference.id, {
     loop: command.loop,
     fadeMs: command.fadeMs,
   });

@@ -15,6 +15,7 @@ import type { PetSequenceHandle, PetSequenceStepEvent } from '../sequence';
 import type { PetDirectiveOutcome } from '../execute';
 import { boundedDirectiveId } from './directive-ids';
 import type { DirectiveActivityTree } from './tree/activity-tree';
+import { DirectiveResourceLinks } from './tree/resource-links';
 
 export interface DirectiveActivityResult {
   status: 'completed' | 'rejected' | 'aborted';
@@ -57,6 +58,8 @@ export interface DirectiveActivity {
   handle: PetSequenceHandle | null;
   /** sequence 步骤的本地 child 注册；不是全局 activity/IPC 注册表。 */
   children: DirectiveActivityTree | null;
+  /** U2-2c：资源 ID 只读关联；不参与取消、claim 或回执。 */
+  resources: DirectiveResourceLinks | null;
   cancelled: boolean;
   cancelReason: 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
   cancelDetail: string;
@@ -114,6 +117,7 @@ export function createDirectiveActivity(args: {
     seatRevision: null,
     handle: null,
     children: null,
+    resources: null,
     cancelled: false,
     cancelReason: 'cancelled',
     cancelDetail: '表演已取消',
@@ -281,6 +285,7 @@ function snapshotActivity(item: DirectiveActivity) {
     seatRevision: item.seatRevision,
     steps: item.steps.map((step) => ({ ...step })),
     children: item.children?.snapshot() ?? [],
+    resources: item.resources?.snapshot() ?? [],
     result: item.result ? { ...item.result } : null,
   };
 }

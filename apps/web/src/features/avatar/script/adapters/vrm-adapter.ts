@@ -9,7 +9,6 @@
 import {
   pickPetLine,
   type ExpressionTag,
-  type MotionDirection,
   type PetLinePoolId,
   type ScriptGesture,
   type ScriptLookTarget,
@@ -32,6 +31,7 @@ import type { ScriptCueSession } from '../intent/cue-session';
 import { errorName, recordCueDelivery } from './runtime/cue-execution';
 import { ClaimLeaseTimers } from './runtime/claim-leases';
 import { ScaleCueDriver } from './runtime/scale-cues';
+import { MotionCueDriver } from './runtime/motion-cues';
 
 export { BUILTIN_POSE_PRESETS };
 export type { PosePresetActions, VrmCueTarget };
@@ -66,8 +66,8 @@ export class VrmCueAdapter implements CueSink {
   private readonly propCues: PropCueDriver;
   /** v6.9：剧本场景组（整组出现/收起，按场景引用计数） */
   private readonly sceneCues: SceneCueDriver;
-  /** P8：场景 → 最近一次剧本动作；场景结束/被打断时停循环动作 */
-  private readonly motionByScene = new Map<string, string>();
+  /** P8/U3-3b：场景动作与 VRMA 加载归属；场景结束/被打断时精确停止 */
+  private readonly motionCues: MotionCueDriver;
   private readonly scaleCues: ScaleCueDriver;
   /** v6.0 M2：走位/镜头执行器（按场景回收） */
   private readonly stageCues: StageCueDriver;
@@ -80,6 +80,7 @@ export class VrmCueAdapter implements CueSink {
 
   constructor(private readonly options: VrmCueAdapterOptions) {
     this.claimLeases = new ClaimLeaseTimers(options.cueSession);
+    this.motionCues = new MotionCueDriver(options.controller, (message, ...args) => console.warn(message, ...args));
     this.scaleCues = new ScaleCueDriver(options.controller);
     this.stageCues = new StageCueDriver({
       controller: options.controller,
@@ -104,14 +105,7 @@ export class VrmCueAdapter implements CueSink {
     if (this.seatScenes.delete(sceneId)) this.options.controller.setSeat?.(null);
     this.propCues.end(sceneId);
     this.sceneCues.end(sceneId);
-    const motion = this.motionByScene.get(sceneId);
-    if (motion) {
-      this.motionByScene.delete(sceneId);
-      // 另一个场景仍在使用同一动作时不抢停
-      if (![...this.motionByScene.values()].includes(motion)) {
-        this.options.controller.stopScriptMotion?.(motion);
-      }
-    }
+    this.motionCues.end(sceneId);
     this.stageCues.end(sceneId);
     this.scaleCues.end(sceneId);
     const behavior = this.behaviorByScene.get(sceneId);
@@ -135,9 +129,13 @@ export class VrmCueAdapter implements CueSink {
       return;
     }
     try {
-      this.executeCue(entry, random);
+      const degradedReason = this.executeCue(entry, random);
       this.claimLeases.schedule(envelope);
-      recordCueDelivery({ log: this.deliveries, entry, envelope, status: 'dispatched' });
+      recordCueDelivery({
+        log: this.deliveries, entry, envelope,
+        status: degradedReason ? 'degraded' : 'dispatched',
+        ...(degradedReason ? { reason: degradedReason } : {}),
+      });
     } catch (error) {
       recordCueDelivery({
         log: this.deliveries, entry, envelope, status: 'failed', reason: errorName(error),
@@ -146,7 +144,7 @@ export class VrmCueAdapter implements CueSink {
     }
   }
 
-  private executeCue(entry: CueLogEntry, random: () => number): void {
+  private executeCue(entry: CueLogEntry, random: () => number): string | undefined {
     const { cue } = entry;
     switch (cue.kind) {
       case 'pose':
@@ -155,9 +153,13 @@ export class VrmCueAdapter implements CueSink {
       case 'gesture':
         this.gesture(cue.gesture, cue.intensity);
         break;
-      case 'motion':
-        this.motion(cue.motion, cue.loop, cue.fadeMs, entry.sceneId, cue.direction);
+      case 'motion': {
+        const reason = this.motionCues.play(cue.motion, {
+          loop: cue.loop, fadeMs: cue.fadeMs, direction: cue.direction,
+        }, entry.sceneId);
+        if (reason) return reason;
         break;
+      }
       case 'behavior':
         this.behavior(cue.behavior, entry.sceneId);
         break;
@@ -192,6 +194,7 @@ export class VrmCueAdapter implements CueSink {
         // wait/branch 由 Director 展开；sound/effect/emit 仍由 Director 过滤
         console.warn('[VrmCueAdapter] 未实现的 cue:', cue.kind);
     }
+    return undefined;
   }
 
   private applyPreset(id: string, sceneId: string): void {
@@ -224,20 +227,6 @@ export class VrmCueAdapter implements CueSink {
   private gesture(gesture: ScriptGesture, intensity?: number): void {
     if (this.options.controller.playGesture?.(gesture, intensity)) return;
     console.warn('[VrmCueAdapter] 控制器无程序化手势能力，跳过:', gesture);
-  }
-
-  private motion(
-    motion: string,
-    loop: boolean | undefined,
-    fadeMs: number | undefined,
-    sceneId: string,
-    direction?: MotionDirection,
-  ): void {
-    if (!this.options.controller.playMotion?.(motion, { loop, fadeMs, direction })) {
-      console.warn('[VrmCueAdapter] 控制器无指定动作能力，跳过:', motion, direction);
-      return;
-    }
-    this.motionByScene.set(sceneId, motion);
   }
 
   private behavior(behavior: string, sceneId: string): void {

@@ -49,8 +49,9 @@ function loaderMock() {
 }
 
 describe('vrma directive 引用与准入', () => {
-  it('只接受 vrma:，旧 motion ID 不走按需加载', () => {
+  it('接受 vrma: 与旧 motion:<fileRef>，普通 motion ID 不走按需加载', () => {
     expect(resolvePlayableEntry(catalog(), 'vrma:wave', 'vrm1')).toMatchObject({ ok: true });
+    expect(resolvePlayableEntry(catalog(), 'motion:wave.vrma', 'vrm1')).toMatchObject({ ok: true });
     expect(resolvePlayableEntry(catalog(), 'motion.wave', 'vrm1')).toMatchObject({
       ok: false, reason: 'unknown-reference',
     });

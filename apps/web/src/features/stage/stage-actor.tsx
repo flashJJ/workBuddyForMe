@@ -19,6 +19,7 @@ import { useActorSceneCue, useStopMovementOnGeneration } from './props/use-actor
 import type { StageMotionCue } from './theater/stage-motion-cue';
 import type { StagePropCue, StageSceneCue } from './script/script-prop';
 import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from './motion/stage-motion-menu';
+import { useStageMotionCue } from './motion/use-stage-motion-cue';
 import { StageActorNameplate } from './overlays/stage-actor-nameplate';
 
 interface StageActorProps {
@@ -84,33 +85,11 @@ export function StageActor(props: StageActorProps) {
   const dragRef = React.useRef<{ pointerId: number; startX: number; startY: number; moved: boolean; base: StageSlotPlacement } | null>(null);
   useStopMovementOnGeneration(isVrm, props.movementGeneration, controllerRef);
 
-  // 剧场 cue：只走剧本动作槽，不碰待机余兴；模型异步就绪后补播
-  React.useEffect(() => {
-    const cue = props.motionCue;
-    if (!isVrm || !cue || props.motionCueKey === undefined) return;
-    let cancelled = false;
-    let attempts = 0;
-    const play = (): boolean => {
-      const controller = controllerRef.current as unknown as {
-        playScriptMotion?(id: string, options?: { fadeMs?: number }): boolean;
-        playBehaviorNow?(id: string): boolean;
-      } | null;
-      if (!controller) return false;
-      if (cue.kind === 'behavior') return controller.playBehaviorNow?.(cue.id) ?? false;
-      return controller.playScriptMotion?.(cue.id, { fadeMs: cue.fadeMs }) ?? false;
-    };
-    if (play()) return;
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      if (cancelled || play() || attempts >= 20) window.clearInterval(timer);
-    }, 400);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-    // cue 对象每次渲染重建，触发只看序号；动作 id 在 effect 首帧固化
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.motionCueKey, isVrm]);
+  // 剧场 cue：只走剧本动作槽；VRMA 另有精确 requestKey 与卸载取消。
+  useStageMotionCue({
+    enabled: isVrm, slot: props.slot, cue: props.motionCue,
+    cueKey: props.motionCueKey, controllerRef,
+  });
 
   // v6.1 L1：剧本道具按 cueKey 触发，资产/控制器未就绪时小步重试
   useStagePropCue({

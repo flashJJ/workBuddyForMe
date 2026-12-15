@@ -224,6 +224,10 @@ export class VrmController implements VrmControllerLike {
       blink: () => this.face.triggerBlink(),
     });
   }
+  /** U3-3b：只读持物门；VRMA 无法推断手部轨道，有持物请求时整项安全跳过。 */
+  getHandProp(): { hand: 'left' | 'right' | 'both' } | null {
+    return this.disposed ? null : this.props.hold;
+  }
   /** P8 桥接点 3：剧本动作专用槽（全身体，独立于触摸反应）；返回 false = 未注册 */
   playScriptMotion(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean {
     const hold = this.props.hold;

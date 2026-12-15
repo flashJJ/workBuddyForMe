@@ -36,7 +36,7 @@ export interface PetSequenceStepEvent {
 }
 
 export interface PetSequenceDeps {
-  execute(action: PetPerformanceAction, signal?: AbortSignal): Promise<PetDirectiveOutcome>;
+  execute(action: PetPerformanceAction, signal?: AbortSignal, index?: number): Promise<PetDirectiveOutcome>;
   /** 可选的本地 child activity 注册表；未提供时保持旧 sequence 行为。 */
   activityTree?: DirectiveActivityTree;
   setTimeout?: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>;
@@ -159,7 +159,7 @@ export function startPetSequence(
     emit(index, 'started');
     pending += 1;
     void deps
-      .execute(action, child?.signal ?? localController?.signal)
+      .execute(action, child?.signal ?? localController?.signal, index)
       .then((outcome) => {
         pending -= 1;
         const externalReason = aborted?.reason ?? deps.cancelReason?.() ??
