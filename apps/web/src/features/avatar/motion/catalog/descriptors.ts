@@ -73,6 +73,7 @@ export function draftFromAssetInput(
     draft.provided = new Set([...draft.provided, ...performanceProvided]);
   }
   const record = projectedInput as Record<string, unknown>;
+  const outerRecord = input as Record<string, unknown>;
   if (mode === 'legacy-row' && record.performanceValid === false) {
     draft.metadataValid = false;
     draft.issues.push('invalid-performance-json');
@@ -85,8 +86,14 @@ export function draftFromAssetInput(
       return result;
     }
   }
+  // 嵌套 performance 是可选增量字段；不能因合并后“看起来齐全”就把旧行当完整 descriptor 严格拒绝。
   const complete = mode === 'descriptor' ||
-    DESCRIPTOR_REQUIRED_KEYS.every((key) => record[key] !== undefined && record[key] !== null);
+    (mode !== 'legacy-row' && DESCRIPTOR_REQUIRED_KEYS.every(
+      (key) => record[key] !== undefined && record[key] !== null,
+    )) ||
+    (mode === 'legacy-row' && DESCRIPTOR_REQUIRED_KEYS.every(
+      (key) => outerRecord[key] !== undefined && outerRecord[key] !== null,
+    ));
   if (!complete) return result;
 
   // 完整描述符必须满足 shared 的严格形状；canonicalId 只是旧行投影辅助字段，

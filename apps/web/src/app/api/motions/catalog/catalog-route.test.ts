@@ -1,0 +1,113 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createDatabase, type DatabaseInstance } from '@wbfm/database';
+import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
+import { createWebCipher } from '@wbfm/core/secrets';
+import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
+import { GET as getCatalog } from './route';
+import { POST as uploadMotion } from '../route';
+import { DELETE as deleteMotion, GET as getMotion } from '../[id]/route';
+import { GET as getMotionFile } from '../[id]/file/route';
+
+function buildFakeVrma(): Uint8Array {
+  const json = JSON.stringify({
+    asset: { version: '2.0' },
+    extensionsUsed: ['VRMC_vrm_animation'],
+    extensions: { VRMC_vrm_animation: { specVersion: '1.0' } },
+  });
+  const jsonBytes = new TextEncoder().encode(json);
+  const total = 20 + jsonBytes.length;
+  const buf = new ArrayBuffer(total);
+  const dv = new DataView(buf);
+  dv.setUint32(0, 0x46546c67, true);
+  dv.setUint32(4, 2, true);
+  dv.setUint32(8, total, true);
+  dv.setUint32(12, jsonBytes.length, true);
+  dv.setUint32(16, 0x4e4f534a, true);
+  new Uint8Array(buf).set(jsonBytes, 20);
+  return new Uint8Array(buf);
+}
+
+function uploadRequest(): Request {
+  const form = new FormData();
+  form.append('file', new Blob([buildFakeVrma() as unknown as BlobPart]), 'catalog.vrma');
+  return new Request('http://x/api/motions', { method: 'POST', body: form });
+}
+
+describe('GET /api/motions/catalog', () => {
+  let db: DatabaseInstance;
+  let tempRoot: string;
+
+  beforeEach(() => {
+    tempRoot = mkdtempSync(join(tmpdir(), 'wbfm-motion-catalog-'));
+    setDataRootForTest(tempRoot);
+    db = createDatabase(':memory:');
+    __buildContainerForTest(db, createWebCipher());
+  });
+
+  afterEach(() => {
+    __setContainerForTest(null);
+    db.close();
+    resetDataRootForTest();
+    rmSync(tempRoot, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+  });
+
+  it('真实上传行进入统一投影；无 rig 时不猜播放，非法 rig 同样为 null', async () => {
+    const uploaded = await uploadMotion(uploadRequest());
+    expect(uploaded.status).toBe(201);
+    const motion = (await uploaded.json()).data.motion;
+
+    const response = await getCatalog(new Request('http://x/api/motions/catalog'));
+    expect(response.status).toBe(200);
+    const catalog = (await response.json()).data.catalog;
+    expect(catalog.entries).toHaveLength(1);
+    expect(catalog.entries[0]).toMatchObject({
+      id: motion.canonicalId,
+      fileRef: motion.fileRef,
+      checksum: motion.checksum,
+      sourceKind: 'vrma',
+      distribution: 'user-import',
+      reviewStatus: 'acquired',
+      access: [],
+    });
+    expect(catalog.rig).toBeNull();
+    expect(catalog.entries[0]).toMatchObject({ metadataValid: true, issues: [] });
+    expect(catalog.entries[0].playability.preview).toEqual({ ok: false, reason: 'rig-unknown' });
+
+    const invalid = await getCatalog(new Request('http://x/api/motions/catalog?rig=vrm9'));
+    expect((await invalid.json()).data.catalog.rig).toBeNull();
+    const vrm1 = await getCatalog(new Request('http://x/api/motions/catalog?rig=vrm1'));
+    const body = (await vrm1.json()).data.catalog;
+    expect(body.rig).toBe('vrm1');
+    expect(body.entries[0].playability.preview.ok).toBe(false);
+  });
+
+  it('删除后重新投影不再包含该资产，旧 motion:<fileRef> 解析也失效', async () => {
+    const uploaded = await uploadMotion(uploadRequest());
+    const motion = (await uploaded.json()).data.motion;
+    const deleted = await deleteMotion(
+      new Request(`http://x/api/motions/${motion.id}`, { method: 'DELETE' }),
+      { params: Promise.resolve({ id: motion.id }) },
+    );
+    expect(deleted.status).toBe(200);
+
+    const response = await getCatalog(new Request('http://x/api/motions/catalog'));
+    const catalog = (await response.json()).data.catalog;
+    expect(catalog.entries).toEqual([]);
+    expect(catalog.stats.total).toBe(0);
+    expect(catalog.entries.some((entry: { legacyIds: string[] }) =>
+      entry.legacyIds.includes(`motion:${motion.fileRef}`),
+    )).toBe(false);
+    await expect(getMotion(
+      new Request(`http://x/api/motions/${motion.id}`),
+      { params: Promise.resolve({ id: motion.id }) },
+    )).resolves.toMatchObject({ status: 404 });
+    await expect(getMotionFile(
+      new Request(`http://x/api/motions/${motion.fileRef}/file`),
+      { params: Promise.resolve({ id: motion.fileRef }) },
+    )).resolves.toMatchObject({ status: 404 });
+    expect(existsSync(join(tempRoot, 'motions', motion.fileRef))).toBe(false);
+  });
+});
