@@ -29,17 +29,27 @@ export const PET_PERFORM_REQUEST_TIMEOUT_MS =
  * 主进程等待回执的超时：sequence 按时间轴总长，单步按动作估算；
  * 场戏尚无运行时估算，沿用单步基线。
  */
+function isExplicitVrma(command: PetPerformanceCommand): boolean {
+  return command.kind === 'motion' && command.loop !== true &&
+    (command.id.startsWith('vrma:') || command.id.startsWith('motion:'));
+}
+
 export function directiveTimeoutMs(command: PetPerformanceCommand): number {
   if (command.kind === 'sequence') {
     // 显式 totalMs 可用于预算收敛，但不能把长动作的真实等待截短：
     // 入座等异步步骤按 atMs + 估算时长兜底，避免主进程先于渲染层回超时。
     const estimatedEnd = Math.max(
       0,
-      ...command.items.map((item) => item.atMs + estimatePerformanceActionMs(item.directive)),
+      ...command.items.map((item) => item.atMs + (
+        isExplicitVrma(item.directive)
+          ? PET_PERFORMANCE_MAX_SEQUENCE_MS
+          : estimatePerformanceActionMs(item.directive)
+      )),
     );
     const timelineMs = Math.max(sequenceDirectiveDurationMs(command), estimatedEnd);
     return timelineMs + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
   }
   if (command.kind === 'scene') return PET_DIRECTIVE_TIMEOUT_MS;
+  if (isExplicitVrma(command)) return PET_PERFORMANCE_MAX_SEQUENCE_MS + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
   return estimatePerformanceActionMs(command) + PET_DIRECTIVE_TIMEOUT_MARGIN_MS;
 }
