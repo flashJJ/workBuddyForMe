@@ -26,6 +26,13 @@ const primary: DisplayGeometry = {
   boundsDip: { x: 0, y: 0, width: 2560, height: 1440 }, isPrimary: true,
 };
 
+const secondary125: DisplayGeometry = {
+  ...secondary, displayId: 'screen-left-125', scaleFactor: 1.25,
+  boundsPhysical: { x: -1600, y: 0, width: 1600, height: 900 },
+  workAreaPhysical: { x: -1600, y: 0, width: 1600, height: 860 },
+  boundsDip: { x: -1280, y: 0, width: 1280, height: 720 },
+};
+
 const image = {
   sourceRect: { x: 120, y: 80, width: 1600, height: 900 },
   imageScale: 0.5, imageWidth: 800, imageHeight: 450, geometryVersion: 4,
@@ -87,6 +94,23 @@ describe('display geometry math', () => {
     expect(converted).toEqual({ x: 320, y: 180, width: 80, height: 40 });
     const roundTrip = convertRect(converted, 'physicalInDisplay', 'image', secondary, image);
     expect(roundTrip).toEqual(rect);
+  });
+
+  it('125% 负原点屏点/矩形往返严格（方案 A 点容差，不含 Electron 舍入）', () => {
+    for (const point of [
+      { x: -1600, y: 0 },
+      { x: -1501, y: 333 },
+      { x: -17, y: 899 },
+    ]) {
+      const dip = convertPoint(point, 'physicalGlobal', 'dipGlobal', secondary125);
+      closePoint(convertPoint(dip, 'dipGlobal', 'physicalGlobal', secondary125), point, 1);
+      closePoint(convertPoint(point, 'physicalGlobal', 'dipGlobal', secondary125), dip, 1);
+    }
+    const rect = { x: -1500, y: 120, width: 320, height: 160 };
+    const dipRect = convertRect(rect, 'physicalGlobal', 'dipGlobal', secondary125);
+    expect(dipRect).toEqual({ x: -1200, y: 96, width: 256, height: 128 });
+    const back = convertRect(dipRect, 'dipGlobal', 'physicalGlobal', secondary125);
+    expect(back).toEqual(rect);
   });
 
   it('rejects missing image mapping, invalid scale and non-finite points', () => {
