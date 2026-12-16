@@ -165,4 +165,30 @@ describe('v7.8 Task 2 隔离步态工装（additive:false）', () => {
     expect(snapshotTransforms(nodes, touchedNames)).toEqual(baseline);
     workbench.dispose();
   });
+
+  it('single-pass 渲染模式：advance 不额外 render，渲染前恢复缓存姿态并只 update raw 一次', () => {
+    const { vrm, nodes } = makeRig();
+    const calls: Array<[string, number?]> = [];
+    const bridge = {
+      elapsed: () => 0,
+      update: (dt: number) => { calls.push(['update', dt]); },
+      render: () => { calls.push(['render']); },
+    };
+    const workbench = new GaitWorkbench(vrm, { render: bridge, manualStep: true, singlePass: true });
+    expect(workbench.start({ speed: 0.3 })).toBe(true);
+    calls.length = 0;
+    const snap = workbench.advance(1 / 30, { speed: 0.3 });
+    expect(snap?.renderMode).toBe('single-pass');
+    expect(calls).toEqual([]);
+    const gait = snapshotTransforms(nodes, ['hips', 'leftUpperLeg', 'leftFoot', 'leftUpperArm']);
+    for (const name of ['hips', 'leftUpperLeg', 'leftUpperLeg', 'leftFoot', 'leftUpperArm', 'rightUpperArm']) {
+      nodes[name]?.position.set(1.2, 3.4, 5.6);
+      nodes[name]?.quaternion.set(0, 0, 0, 1);
+    }
+    expect(workbench.prepareSinglePassRender()).toBe(true);
+    expect(calls).toEqual([['update', 0]]);
+    expect(snapshotTransforms(nodes, ['hips', 'leftUpperLeg', 'leftFoot', 'leftUpperArm'])).toEqual(gait);
+    expect(workbench.restore()).toBe(true);
+    workbench.dispose();
+  });
 });

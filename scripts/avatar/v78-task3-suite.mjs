@@ -11,7 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sanitizeSamplerText } from './idle-presence-sample.mjs';
 import {
-  collectTask3Run, ensureTask3Pet, waitForTask3Ready, wakePetFacing,
+  collectTask3Run, ensureTask3Pet, runTask3VisualLoopInPage, waitForTask3Ready, wakePetFacing,
 } from './v78-task3-sample.mjs';
 import { buildRunChecks } from './locomotion/v78-task3-metrics.mjs';
 import {
@@ -47,7 +47,7 @@ function parseArgs(argv) {
   const options = {
     cdp: 'http://127.0.0.1:43142', rawDir: path.join(os.tmpdir()),
     out: 'docs/plan/v7.8/evidence/task3-2026-12-17.json',
-    models: null,
+    models: null, campaign: null, renderMode: 'default',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const [key, inline] = argv[i].split('=', 2);
@@ -56,6 +56,8 @@ function parseArgs(argv) {
     else if (key === '--raw-dir') options.rawDir = value();
     else if (key === '--out') options.out = value();
     else if (key === '--models') options.models = value().split(',').map((s) => s.trim()).filter(Boolean);
+    else if (key === '--campaign') options.campaign = value();
+    else if (key === '--render-mode') options.renderMode = value();
     else throw new Error(`未知参数：${key}`);
   }
   return options;
@@ -68,7 +70,8 @@ function isResourceRun(scenarioName, mode) {
 
 function compactRunSummary(summary) {
   return {
-    label: summary.label, modelToken: summary.modelToken, mode: summary.mode,
+    label: summary.label, campaign: summary.campaign ?? null, renderMode: summary.renderMode ?? null,
+    modelToken: summary.modelToken, mode: summary.mode,
     scenario: summary.scenario, round: summary.round, movementId: summary.movementId,
     externalOriginSource: summary.externalOriginSource, model: summary.model,
     calibration: summary.calibration, timing: summary.timing, bounds: summary.bounds,
@@ -78,40 +81,67 @@ function compactRunSummary(summary) {
   };
 }
 
-async function captureVisualEvidence(page, rawDir, shortName) {
+async function captureVisualEvidence(page, rawDir, shortName, prefixBase, renderMode) {
   await wakePetFacing(page);
   await page.waitForTimeout(250);
   const screenshots = [];
   const shoot = async (name) => {
-    const file = path.join(rawDir, `wbfm-v78-t3-${shortName}-candidate-${name}.png`);
+    const file = path.join(rawDir, `${prefixBase}-candidate-${name}.png`);
     await page.screenshot({ path: file, type: 'png' });
     screenshots.push(path.basename(file));
   };
-  const start = await page.evaluate(() => window.__vrmGaitWorkbench.start({
+  const singlePass = renderMode === 'single-pass';
+  const startWalk = await page.evaluate((mode) => window.__vrmGaitWorkbench.start({
     actor: 0, command: { speed: 0.3, turnRate: 0 }, profile: {},
-  }));
-  if (start?.ok) {
-    await page.waitForTimeout(700);
-    await shoot('walk-t700');
-    await page.waitForTimeout(500);
-    await shoot('walk-t1200');
-    await page.waitForTimeout(500);
-    await shoot('walk-t1700');
+    manualStep: mode === 'single-pass', renderMode: mode,
+  }), renderMode);
+  if (startWalk?.ok) {
+    if (singlePass) {
+      const loop = page.evaluate(runTask3VisualLoopInPage, {
+        actor: 0, command: { speed: 0.3, turnRate: 0 }, durationMs: 2400,
+      });
+      await page.waitForTimeout(700);
+      await shoot('walk-t700');
+      await page.waitForTimeout(500);
+      await shoot('walk-t1200');
+      await page.waitForTimeout(500);
+      await shoot('walk-t1700');
+      await loop;
+    } else {
+      await page.waitForTimeout(700);
+      await shoot('walk-t700');
+      await page.waitForTimeout(500);
+      await shoot('walk-t1200');
+      await page.waitForTimeout(500);
+      await shoot('walk-t1700');
+    }
   }
   await page.evaluate(() => window.__vrmGaitWorkbench.stop({ actor: 0 }));
   await page.waitForTimeout(400);
-  const turn = await page.evaluate(() => window.__vrmGaitWorkbench.start({
+  const startTurn = await page.evaluate((mode) => window.__vrmGaitWorkbench.start({
     actor: 0, command: { speed: 0.15, turnRate: 1.0 }, profile: {},
-  }));
-  if (turn?.ok) {
-    await page.waitForTimeout(900);
-    await shoot('turn-t900');
-    await page.waitForTimeout(700);
-    await shoot('turn-t1600');
+    manualStep: mode === 'single-pass', renderMode: mode,
+  }), renderMode);
+  if (startTurn?.ok) {
+    if (singlePass) {
+      const loop = page.evaluate(runTask3VisualLoopInPage, {
+        actor: 0, command: { speed: 0.15, turnRate: 1.0 }, durationMs: 2200,
+      });
+      await page.waitForTimeout(900);
+      await shoot('turn-t900');
+      await page.waitForTimeout(700);
+      await shoot('turn-t1600');
+      await loop;
+    } else {
+      await page.waitForTimeout(900);
+      await shoot('turn-t900');
+      await page.waitForTimeout(700);
+      await shoot('turn-t1600');
+    }
   }
   await page.evaluate(() => window.__vrmGaitWorkbench.stop({ actor: 0 }));
   await page.waitForTimeout(400);
-  const baseFile = path.join(rawDir, `wbfm-v78-t3-${shortName}-baseline-idle.png`);
+  const baseFile = path.join(rawDir, `${prefixBase}-baseline-idle.png`);
   await page.screenshot({ path: baseFile, type: 'png' });
   screenshots.push(path.basename(baseFile));
   return screenshots;
@@ -129,6 +159,7 @@ async function main() {
   const runs = [];
   const visualEvidence = [];
   const errors = [];
+  const campaignTag = options.campaign ? `-${options.campaign}` : '';
   try {
     for (const model of selectedModels) {
       console.log(`[suite] 打开模型 ${model.short} (${model.token})`);
@@ -147,7 +178,7 @@ async function main() {
       for (let round = 1; round <= 2; round += 1) {
         for (const [scenarioName, mode] of roundOrders[round - 1]) {
           const scenario = getScenario(scenarioName);
-          const label = `wbfm-v78-t3-${model.short}-${scenarioName}-${mode}-r${round}`;
+          const label = `wbfm-v78-t3${campaignTag}-${model.short}-${scenarioName}-${mode}-r${round}`;
           const resource = isResourceRun(scenarioName, mode);
           await wakePetFacing(page);
           const startedAt = Date.now();
@@ -155,6 +186,7 @@ async function main() {
             const { summary, rawFile } = await collectTask3Run({
               page, actor: 0, modelToken: model.token, mode, scenarioName, round,
               rawDir, prefix: label, resource, cdpSession, label,
+              renderMode: options.renderMode, campaign: options.campaign,
             });
             summary.rawFile = rawFile;
             summaries.set(`${scenarioName}|${mode}|${round}`, summary);
@@ -193,8 +225,9 @@ async function main() {
         }
       }
       try {
-        const shots = await captureVisualEvidence(page, rawDir, model.short);
-        visualEvidence.push({ modelToken: model.token, short: model.short, screenshots: shots });
+        const prefixBase = `wbfm-v78-t3${campaignTag}-${model.short}`;
+        const shots = await captureVisualEvidence(page, rawDir, model.short, prefixBase, options.renderMode);
+        visualEvidence.push({ modelToken: model.token, short: model.short, renderMode: options.renderMode, screenshots: shots });
       } catch (error) {
         errors.push({ label: `visual-${model.short}`, message: sanitizeSamplerText(error?.message ?? String(error)) });
       }
@@ -234,10 +267,18 @@ async function main() {
     modelToken: item.modelToken, ok: item.ok, reason: item.reason ?? null,
     failedFields: item.failedFields ?? [], fields: item.fields,
   }));
+  const isRound2 = options.campaign === 'r2';
   const evidence = {
     schema: '7.8-task3-evidence-v1',
+    campaign: options.campaign,
+    renderMode: options.renderMode,
     capturedAt: new Date().toISOString(),
-    freeze: {
+    freeze: isRound2 ? {
+      ref: 'docs/plan/v7.8/freeze-2026-12-17-r2.md',
+      approvedAt: '2026-12-17T02:32:18+08:00',
+      approvedBy: 'user + independent-review (conditional PASS, P0 closed by user approval)',
+      thresholdsFrozen: true,
+    } : {
       ref: 'docs/plan/v7.8/freeze-2026-12-17.md',
       approvedAt: '2026-12-17T00:52:15+08:00',
       approvedBy: 'user + independent-review (conditional PASS, P1/P2 addressed)',
@@ -248,12 +289,14 @@ async function main() {
       cdp: options.cdp,
       rawDirLabel: 'D:/caches/temp (raw JSON/screenshots not committed)',
       externalOriginSource: 'virtual-forward-path',
+      renderMode: options.renderMode,
     },
     limitations: [
       '虚拟外部路径不是真实 BrowserWindow.setBounds / 主进程位移；不得作为 Task 4/7 真窗口证据。',
       'groundY/legLength 阈值固定用 Task 1 标定值；Task 3 采集的 modelScale/host/camera/dipToMeters 需与冻结表偏差 ≤0.5%。',
       'baseline 定义为同模型/窗口/机位/虚拟路径但不启动 __vrmGaitWorkbench（idle+插值），只提供滑移参照与数据完整性检查。',
       '原始脱敏 JSON 与截图保存在系统临时目录，仓内仅留本汇总。',
+      ...(isRound2 ? ['Round 2 仅把 dev 隔离工装渲染同步改为 single-pass（在现有产品 render 内注入步态姿态，不额外 render）；步态目标/参数/阈值/预算未改。'] : []),
     ],
     models: MODELS.map((m) => ({
       token: m.token, short: m.short, frozen: FROZEN_T3_MODELS[m.token] ?? null,

@@ -9,7 +9,10 @@ import type { VRM } from '@pixiv/three-vrm';
 import {
   captureGaitRig, GAIT_WORKBENCH_NODE_NAMES, type CapturedGaitRig, type GaitWorkbenchNodeKey,
 } from './locomotion-workbench-capture';
-import { applyGaitPose, resetOwnedBaseline } from './locomotion-workbench-pose';
+import {
+  applyGaitPose, resetOwnedBaseline, restoreOwnedPose, snapshotOwnedPose,
+  type GaitPoseSnapshot,
+} from './locomotion-workbench-pose';
 import {
   resolveLocomotionOwnership, type LocomotionOwnership, type LocomotionStubActivity,
 } from './compat/ownership';
@@ -48,6 +51,7 @@ export interface GaitWorkbenchSnapshot {
   baselineRestored: boolean | null;
   touchedBones: number;
   support: { left: boolean; right: boolean } | null;
+  renderMode: 'default' | 'single-pass';
   compatibility: {
     upperBodyYielded: boolean;
     activeStubs: string[];
@@ -78,6 +82,7 @@ export class GaitWorkbench {
   private lastSupport: { left: boolean; right: boolean } | null = null;
   private stubActivity: LocomotionStubActivity = {};
   private ownership: LocomotionOwnership = resolveLocomotionOwnership({});
+  private lastApplied: GaitPoseSnapshot | null = null;
 
   constructor(
     private readonly vrm: VRM,
@@ -86,6 +91,8 @@ export class GaitWorkbench {
       render?: GaitWorkbenchRenderBridge;
       manualStep?: boolean;
       stubActivity?: LocomotionStubActivity;
+      /** 单渲染通道：advance 不额外 render；由外部 render 钩子调用 prepareSinglePassRender。 */
+      singlePass?: boolean;
     } = {},
   ) {
     this.stubActivity = options.stubActivity ?? {};
@@ -123,9 +130,11 @@ export class GaitWorkbench {
     this.frameCount = 0; this.degradedFrames = 0; this.errors = 0; this.lastDegradedReason = null;
     this.kneeBend = { left: null, right: null };
     this.lastSupport = null;
+    this.lastApplied = null;
     this.active = true;
     this.step(0);
-    if (!this.options.manualStep && typeof requestAnimationFrame === 'function') this.startLoop();
+    if (!this.options.manualStep && !this.options.singlePass &&
+      typeof requestAnimationFrame === 'function') this.startLoop();
     return true;
   }
 
@@ -188,19 +197,29 @@ export class GaitWorkbench {
     this.degradedFrames += applied.degraded;
     if (applied.lastDegradedReason) this.lastDegradedReason = applied.lastDegradedReason;
     this.kneeBend = applied.kneeBend;
+    this.lastApplied = snapshotOwnedPose(captured, this.ownership);
     this.frameCount += 1;
     return this.snapshot();
   }
 
-  /** Task 3 手动步进：设命令、推进同 tick 的 dt，并把 normalized 姿态同步到 raw 后重绘一次。 */
+  /** Task 3 手动步进：设命令、推进同 tick 的 dt；默认模式同步 raw 后额外重绘一次。 */
   advance(dtSeconds: number, command?: GaitCommand): GaitWorkbenchSnapshot | null {
     if (command && !this.setCommand(command)) return null;
     const snap = this.step(dtSeconds);
-    if (snap && this.options.render) {
+    if (snap && this.options.render && !this.options.singlePass) {
       this.options.render.update(0);
       this.options.render.render();
     }
     return snap;
+  }
+
+  /** Round 2 single-pass：产品已有 render 调用前恢复最近步态姿态并仅同步一次 raw。 */
+  prepareSinglePassRender(): boolean {
+    if (!this.active || !this.options.singlePass || !this.lastApplied) return false;
+    restoreOwnedPose(this.lastApplied);
+    this.vrm.scene.updateMatrixWorld(true);
+    this.options.render?.update(0);
+    return true;
   }
 
   restore(): boolean {
@@ -209,6 +228,7 @@ export class GaitWorkbench {
     this.raf = 0;
     this.pendingSeconds = 0;
     const captured = this.captured;
+    this.lastApplied = null;
     if (!captured) return true;
     const maxDelta = resetOwnedBaseline(captured, this.ownership);
     this.vrm.scene.updateMatrixWorld(true);
@@ -244,6 +264,7 @@ export class GaitWorkbench {
       },
       baselineRestored: this.baselineRestored, touchedBones,
       support: this.lastSupport ? { ...this.lastSupport } : null,
+      renderMode: this.options.singlePass ? 'single-pass' : 'default',
       compatibility: {
         upperBodyYielded: this.ownership.upperBodyYielded,
         activeStubs: [...this.ownership.activeStubs],

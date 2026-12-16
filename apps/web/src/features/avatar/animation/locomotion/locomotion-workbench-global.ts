@@ -28,15 +28,50 @@ export function installLocomotionWorkbenchGlobal(): void {
   const host = window as unknown as WorkbenchHost;
   if (host.__vrmGaitWorkbench?.schema === '7.8-gait-workbench-global-v1') return;
   const map = new Map<number, GaitWorkbench>();
+  const singlePassHooks = new Map<number, {
+    renderer: { render?: (scene: unknown, camera: unknown) => void };
+    previous: ((scene: unknown, camera: unknown) => void) | undefined;
+    hadOwn: boolean;
+  }>();
   const actorOf = (options: { actor?: number } = {}) =>
     Number.isInteger(options.actor) && options.actor! >= 0 ? options.actor! : 0;
-  const make = (actor: number, manualStep?: boolean): GaitWorkbench | null => {
+  const removeSinglePassHook = (actor: number): void => {
+    const hook = singlePassHooks.get(actor);
+    if (!hook) return;
+    singlePassHooks.delete(actor);
+    if (hook.hadOwn) hook.renderer.render = hook.previous;
+    else delete hook.renderer.render;
+  };
+  const installSinglePassHook = (actor: number, probe: ProbeLike): boolean => {
+    removeSinglePassHook(actor);
+    const controller = probe.controller;
+    const renderer = controller?.renderer;
+    if (!renderer || typeof renderer.render !== 'function' || !controller?.scene || !controller?.camera) {
+      return false;
+    }
+    const target = renderer as { render?: (scene: unknown, camera: unknown) => void };
+    const previous = target.render;
+    const hadOwn = Object.prototype.hasOwnProperty.call(renderer, 'render');
+    const originalBound = previous!.bind(renderer);
+    target.render = (scene: unknown, camera: unknown) => {
+      const workbench = map.get(actor);
+      if (workbench && typeof workbench.prepareSinglePassRender === 'function') {
+        workbench.prepareSinglePassRender();
+      }
+      return originalBound(scene, camera);
+    };
+    singlePassHooks.set(actor, { renderer: target, previous, hadOwn });
+    return true;
+  };
+  const make = (actor: number, manualStep?: boolean, singlePass?: boolean): GaitWorkbench | null => {
     const probe = host.__vrmDebugAll?.[actor] ?? null;
     if (!probe?.vrm) return null;
     const controller = probe.controller;
     const renderer = controller?.renderer;
+    const originalRender = renderer && typeof renderer.render === 'function'
+      ? renderer.render.bind(renderer) : null;
     const render: GaitWorkbenchRenderBridge | undefined =
-      renderer && typeof renderer.render === 'function' && controller?.scene && controller?.camera
+      renderer && originalRender && controller?.scene && controller?.camera
         ? {
             elapsed: () => {
               const value = controller.clock?.elapsedTime;
@@ -44,7 +79,7 @@ export function installLocomotionWorkbenchGlobal(): void {
             },
             update: (dt: number) => { probe.vrm?.update(dt); },
             render: () => {
-              (renderer.render as (scene: unknown, camera: unknown) => void)(
+              (originalRender as (scene: unknown, camera: unknown) => void)(
                 controller.scene, controller.camera,
               );
             },
@@ -58,6 +93,7 @@ export function installLocomotionWorkbenchGlobal(): void {
       },
       render,
       manualStep: manualStep === true,
+      singlePass: singlePass === true,
     });
   };
   host.__vrmGaitWorkbench = {
@@ -65,18 +101,32 @@ export function installLocomotionWorkbenchGlobal(): void {
     start: (options: {
       actor?: number; command?: GaitCommand; profile?: Partial<GaitProfile>;
       manualStep?: boolean; stubActivity?: LocomotionStubActivity;
+      renderMode?: 'default' | 'single-pass';
     } = {}) => {
       const actor = actorOf(options);
-      map.get(actor)?.dispose();
-      const workbench = make(actor, options.manualStep);
+      const existing = map.get(actor);
+      if (existing) { existing.dispose(); map.delete(actor); }
+      removeSinglePassHook(actor);
+      const singlePass = options.renderMode === 'single-pass';
+      const workbench = make(actor, options.manualStep, singlePass);
       if (!workbench) return { ok: false, reason: 'no-vrm-probe' };
       if (options.stubActivity) workbench.setStubActivity(options.stubActivity);
       map.set(actor, workbench);
+      if (singlePass) {
+        const probe = host.__vrmDebugAll?.[actor] ?? null;
+        if (!probe || !installSinglePassHook(actor, probe)) {
+          map.delete(actor);
+          workbench.dispose();
+          return { ok: false, reason: 'single-pass-renderer-unavailable' };
+        }
+      }
       if (!workbench.start(options.command ?? { speed: 0 }, options.profile ?? {})) {
+        workbench.dispose();
         map.delete(actor);
+        removeSinglePassHook(actor);
         return { ok: false, reason: 'start-failed' };
       }
-      return { ok: true, snapshot: workbench.snapshot() };
+      return { ok: true, renderMode: singlePass ? 'single-pass' : 'default', snapshot: workbench.snapshot() };
     },
     advance: (options: { actor?: number; command?: GaitCommand; dt?: number } = {}) => {
       const workbench = map.get(actorOf(options));
@@ -94,8 +144,12 @@ export function installLocomotionWorkbenchGlobal(): void {
     stop: (options: { actor?: number } = {}) => {
       const actor = actorOf(options);
       const workbench = map.get(actor);
-      if (!workbench) return { ok: true, snapshot: null };
+      if (!workbench) {
+        removeSinglePassHook(actor);
+        return { ok: true, snapshot: null };
+      }
       workbench.dispose();
+      removeSinglePassHook(actor);
       const snapshot = workbench.snapshot();
       map.delete(actor);
       return { ok: true, snapshot };

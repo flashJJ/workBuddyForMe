@@ -41,6 +41,25 @@ export function resetOwnedBaseline(c: CapturedGaitRig, ownership: LocomotionOwne
   return maxDelta;
 }
 
+export type GaitPoseSnapshot = Map<THREE.Object3D, { position: THREE.Vector3; quaternion: THREE.Quaternion }>;
+
+/** single-pass 渲染：缓存已求解的 owned 骨姿态，渲染前恢复以避免重复 IK。 */
+export function snapshotOwnedPose(c: CapturedGaitRig, ownership: LocomotionOwnership): GaitPoseSnapshot {
+  const owned = ownedNodesOf(c, ownership);
+  const snapshot: GaitPoseSnapshot = new Map();
+  for (const node of owned) {
+    snapshot.set(node, { position: node.position.clone(), quaternion: node.quaternion.clone() });
+  }
+  return snapshot;
+}
+
+export function restoreOwnedPose(snapshot: GaitPoseSnapshot): void {
+  for (const [node, pose] of snapshot) {
+    node.position.copy(pose.position);
+    node.quaternion.copy(pose.quaternion);
+  }
+}
+
 function applyWorldDelta(node: THREE.Object3D, baseLocalQ: THREE.Quaternion, deltaWorld: THREE.Quaternion): void {
   const parentQ = node.parent ? node.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
   const localDelta = parentQ.clone().invert().multiply(deltaWorld).multiply(parentQ);

@@ -34,7 +34,9 @@ const percentile = (values, p) => {
 };
 
 /** 页面内主采样：候选用 manualStep 与虚拟路径同 tick；baseline 不启动 workbench。 */
-export async function runTask3SamplingInPage({ actor, mode, segments, durationSeconds, maxDtSeconds }) {
+export async function runTask3SamplingInPage({
+  actor, mode, segments, durationSeconds, maxDtSeconds, renderMode = 'default',
+}) {
   const probes = window.__vrmDebugAll ?? [];
   const probe = probes[actor] ?? null;
   if (!probe?.vrm) throw new Error(`缺少 probe[${actor}] 或 VRM`);
@@ -134,7 +136,10 @@ export async function runTask3SamplingInPage({ actor, mode, segments, durationSe
     if (!api || typeof api.start !== 'function' || typeof api.advance !== 'function') {
       throw new Error('gait workbench manual API 缺失');
     }
-    const started = api.start({ actor, command: { speed: 0, turnRate: 0 }, profile: {}, manualStep: true });
+    const started = api.start({
+      actor, command: { speed: 0, turnRate: 0 }, profile: {}, manualStep: true,
+      renderMode: renderMode === 'single-pass' ? 'single-pass' : 'default',
+    });
     if (!started?.ok) throw new Error(`workbench start 失败：${started?.reason ?? 'unknown'}`);
     workbenchStarted = true;
   }
@@ -187,6 +192,7 @@ export async function runTask3SamplingInPage({ actor, mode, segments, durationSe
       degradedFrames: snap.degradedFrames ?? null, errors: snap.errors ?? null,
       lastDegradedReason: snap.lastDegradedReason ?? null, kneeBendDeg: snap.kneeBendDeg ?? null,
       baselineRestored: snap.baselineRestored ?? null, rest: snap.rest ?? null,
+      renderMode: snap.renderMode ?? null,
       compatibility: snap.compatibility ?? null,
     };
   };
@@ -292,6 +298,7 @@ export async function runTask3SamplingInPage({ actor, mode, segments, durationSe
     samples,
     diagnostics: {
       duplicateFrames, ipcErrors, frameSeq, pathUpdates, timeout,
+      renderMode: mode === 'candidate' ? (renderMode === 'single-pass' ? 'single-pass' : 'default') : null,
       workbenchStarted: Boolean(workbenchStarted), finalSnapshot,
       rest: {
         hashBefore: restBefore, hashAfter: restAfter,
@@ -376,6 +383,30 @@ export function stopTask3RafWindowInPage({ bucketMs = 10000 } = {}) {
     maxMs: durations.length ? Math.max(...durations) : null,
     longTasks: longTasks.length, longTaskMaxMs: longTasks.length ? Math.max(...longTasks) : null,
   };
+}
+
+/** Round 2 single-pass 截图用：按 controller 渲染 tick 手动推进步态，由产品单次渲染显示。 */
+export async function runTask3VisualLoopInPage({ actor = 0, command, durationMs }) {
+  const api = window.__vrmGaitWorkbench;
+  const probe = (window.__vrmDebugAll ?? [])[actor] ?? null;
+  const controller = probe?.controller;
+  if (!api || typeof api.advance !== 'function') return false;
+  api.advance({ actor, command, dt: 0 });
+  let previous = Number.isFinite(controller?.clock?.elapsedTime) ? controller.clock.elapsedTime : null;
+  const start = performance.now();
+  await new Promise((resolve) => {
+    const tick = () => {
+      const elapsed = Number.isFinite(controller?.clock?.elapsedTime) ? controller.clock.elapsedTime : null;
+      if (elapsed !== null && previous !== null && elapsed !== previous) {
+        api.advance({ actor, command, dt: Math.min(0.1, Math.max(0, elapsed - previous)) });
+      }
+      if (elapsed !== null) previous = elapsed;
+      if (performance.now() - start >= durationMs) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  return true;
 }
 
 export function buildTask3CommandSegments(scenarioName) {
@@ -511,7 +542,7 @@ function summarizeBounds(rawSamples) {
 export async function collectTask3Run(options) {
   const {
     page, actor = 0, modelToken, mode, scenarioName, round: roundIndex = 1, rawDir,
-    prefix, resource = false, cdpSession = null,
+    prefix, resource = false, cdpSession = null, renderMode = 'default', campaign = null,
   } = options;
   if (!['baseline', 'candidate'].includes(mode)) throw new Error('mode 需为 baseline/candidate');
   const scenario = getScenario(scenarioName);
@@ -541,6 +572,7 @@ export async function collectTask3Run(options) {
     const wallStart = Date.now();
     const result = await page.evaluate(runTask3SamplingInPage, {
       actor, mode, segments, durationSeconds: scenario.durationSeconds, maxDtSeconds: 0.1,
+      renderMode,
     });
     const wallMs = Date.now() - wallStart;
     let rafStats = null;
@@ -634,6 +666,7 @@ export async function collectTask3Run(options) {
         virtualPathUpdates: updates,
         virtualPathUpdateRateHz: round(updateRateHz, 3),
         virtualPathUpdatePolicy: 'at-most-once-per-controller-render-tick',
+        renderMode: mode === 'candidate' ? (renderMode === 'single-pass' ? 'single-pass' : 'default') : null,
       };
     }
     const finalSnapshot = result.diagnostics.finalSnapshot?.snapshot ?? result.diagnostics.finalSnapshot ?? null;
@@ -641,11 +674,13 @@ export async function collectTask3Run(options) {
       active: finalSnapshot.active ?? null, degradedFrames: finalSnapshot.degradedFrames ?? null,
       errors: finalSnapshot.errors ?? null, rest: finalSnapshot.rest ?? null,
       baselineRestored: finalSnapshot.baselineRestored ?? null,
+      renderMode: finalSnapshot.renderMode ?? result.diagnostics.renderMode ?? null,
       compatibility: finalSnapshot.compatibility ?? null,
     } : null;
     const summary = {
       schema: TASK3_RUN_SCHEMA,
       label: options.label ?? prefix ?? null,
+      campaign, renderMode: result.diagnostics.renderMode ?? null,
       modelToken, mode, scenario: scenarioName, round: roundIndex, movementId,
       externalOriginSource: 'virtual-forward-path',
       model: {
@@ -690,7 +725,8 @@ export async function collectTask3Run(options) {
     await mkdir(path.dirname(out), { recursive: true });
     await writeFile(out, `${JSON.stringify({
       schema: TASK3_RAW_SCHEMA,
-      label: summary.label, modelToken, mode, scenario: scenarioName, round: roundIndex, movementId,
+      label: summary.label, campaign, renderMode: summary.renderMode,
+      modelToken, mode, scenario: scenarioName, round: roundIndex, movementId,
       externalOriginSource: 'virtual-forward-path',
       capability, calibration, diagnostics: {
         ...result.diagnostics,
@@ -709,6 +745,7 @@ function parseArgs(argv) {
   const options = {
     cdp: 'http://127.0.0.1:43142', model: null, mode: 'candidate', scenario: 'S1-const',
     round: 1, label: 'v78-t3', out: null, summaryOut: null, resource: false,
+    renderMode: 'default', campaign: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const [key, inline] = argv[i].split('=', 2);
@@ -722,6 +759,8 @@ function parseArgs(argv) {
     else if (key === '--out') options.out = value();
     else if (key === '--summary-out') options.summaryOut = value();
     else if (key === '--resource') options.resource = value() !== 'false';
+    else if (key === '--render-mode') options.renderMode = value();
+    else if (key === '--campaign') options.campaign = value();
     else throw new Error(`未知参数：${key}`);
   }
   return options;
@@ -752,7 +791,8 @@ async function main() {
     }
     const { summary, rawFile } = await collectTask3Run({
       page, actor: 0, modelToken, mode: options.mode, scenarioName: options.scenario,
-      round: options.round ?? 1, rawDir, prefix, resource: options.resource, cdpSession, label: options.label,
+      round: options.round ?? 1, rawDir, prefix, resource: options.resource, cdpSession,
+      label: options.label, renderMode: options.renderMode, campaign: options.campaign,
     });
     const summaryOut = path.resolve(options.summaryOut ?? path.join(rawDir, `${prefix}.summary.json`));
     await writeFile(summaryOut, `${JSON.stringify({ ...summary, rawFile }, null, 2)}\n`, 'utf8');
