@@ -9,6 +9,8 @@ import type {
   BrowserClickRequest,
   BrowserCloseRequest,
   BrowserCloseResponse,
+  BrowserObserveRequest,
+  BrowserObserveResponse,
   BrowserOpenRequest,
   BrowserOpenResponse,
   BrowserReadRequest,
@@ -57,6 +59,7 @@ export interface ComputerChannelHandlers {
   browserOpen?(args: BrowserOpenRequest): Promise<BrowserOpenResponse>;
   browserRead?(args: BrowserReadRequest): Promise<BrowserReadResponse>;
   browserSnapshot?(args: BrowserSnapshotRequest): Promise<BrowserSnapshotResponse>;
+  browserObserve?(args: BrowserObserveRequest): Promise<BrowserObserveResponse>;
   browserClick?(args: BrowserClickRequest): Promise<BrowserActionResponse>;
   browserType?(args: BrowserTypeRequest): Promise<BrowserActionResponse>;
   browserClose?(args: BrowserCloseRequest): Promise<BrowserCloseResponse>;

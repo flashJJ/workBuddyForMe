@@ -113,6 +113,25 @@ describe('computer channel client', () => {
     ).rejects.toBeInstanceOf(ChannelUnavailableError);
   });
 
+  it('browserObserve 走后向 /browser/observe 并传递参数', async () => {
+    fs.writeFileSync(infoPath, JSON.stringify(INFO));
+    let seenUrl = '';
+    let seenBody = '';
+    const fetchImpl: typeof fetch = (async (url: unknown, init?: RequestInit) => {
+      seenUrl = String(url);
+      seenBody = String(init?.body ?? '');
+      return new Response(JSON.stringify({
+        ok: true, domain: 'example.com', urlHash: 'h', frameId: 'main', pageGeneration: 1,
+        coordinateMapping: 'dom-only', elements: [],
+      }), { status: 200 });
+    }) as typeof fetch;
+    const client = createComputerChannelClient({ infoPath, fetchImpl });
+    const result = await client.browserObserve({ runId: 'r1', maxElements: 80 });
+    expect(seenUrl).toContain('/browser/observe');
+    expect(JSON.parse(seenBody)).toEqual({ runId: 'r1', maxElements: 80 });
+    expect(result).toMatchObject({ ok: true, frameId: 'main' });
+  });
+
   it('非法参数在发请求前被 schema 拒绝', async () => {
     fs.writeFileSync(infoPath, JSON.stringify(INFO));
     let called = false;

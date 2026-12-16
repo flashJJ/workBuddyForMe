@@ -67,6 +67,30 @@ describe('控制通道（M2 键鼠/窗口/UIA 路由）', () => {
     expect(res.json).toMatchObject({ ok: true, sessionId: 's1' });
   });
 
+  it('browser/observe 路由校验参数并返回只读观察结果', async () => {
+    const got: unknown[] = [];
+    channel = await startComputerChannel({
+      handlers: {
+        snapshot: async () => FAKE_SNAPSHOT,
+        browserObserve: async (args) => {
+          got.push(args);
+          return {
+            ok: true, domain: 'example.com', urlHash: 'h', frameId: 'main', pageGeneration: 1,
+            coordinateMapping: 'dom-only', elements: [], truncated: false,
+          };
+        },
+      },
+    });
+    const res = await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1' });
+    expect(res.status).toBe(200);
+    expect(got).toEqual([{ runId: 'r1', maxElements: 80 }]);
+    const invalid = await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1', maxElements: 999 });
+    expect(invalid.status).toBe(422);
+
+    channel = await startComputerChannel({ handlers: { snapshot: async () => FAKE_SNAPSHOT } });
+    expect((await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1' })).status).toBe(404);
+  });
+
   it('输入路由透传参数并返回 ok', async () => {
     const got: unknown[] = [];
     channel = await startComputerChannel({

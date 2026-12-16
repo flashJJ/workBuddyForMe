@@ -60,13 +60,14 @@ describe('工具运行时白名单', () => {
     expect(typeof ctx.retrieve).toBe('function');
   });
 
-  it('listDebugTools 返回 34 个内置工具，每个含 source/permission/description/parameters', () => {
+  it('listDebugTools 返回 36 个内置工具，每个含 source/permission/description/parameters', () => {
     const list = runtime.listDebugTools();
     expect(list.map((t) => t.name).sort()).toEqual([
       'app_launch',
       'artifact_write',
       'browser_click',
       'browser_close',
+      'browser_observe',
       'browser_open',
       'browser_read',
       'browser_snapshot',
@@ -75,6 +76,7 @@ describe('工具运行时白名单', () => {
       'capability_list',
       'capability_search',
       'current_time',
+      'desktop_observe',
       'diagram_render',
       'fetch_webpage',
       'keyboard_press',

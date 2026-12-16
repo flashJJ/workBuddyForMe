@@ -1,8 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { BrowserWindow, session } from 'electron';
 import type {
   BrowserActionResponse,
   BrowserCloseResponse,
+  BrowserObserveRequest,
+  BrowserObserveResponse,
   BrowserOpenRequest,
   BrowserOpenResponse,
   BrowserReadResponse,
@@ -11,6 +13,11 @@ import type {
   BrowserTypeRequest,
 } from '@wbfm/shared/schemas';
 import { evaluateBrowserUrl, type BrowserDomainRules } from './browser-guard';
+import {
+  observeBrowserWindow, trackBrowserPageGeneration,
+  type BrowserSessionManagerOptions,
+} from './browser-observe-run';
+import { urlInfo } from './browser-url';
 
 /**
  * v2.13 M5：隔离网页会话管理器（desktop 主进程）。
@@ -28,19 +35,9 @@ interface Entry {
   partition: string;
   window: BrowserWindow;
   blocked: { domain?: string; reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED' } | null;
-}
-
-function sha256(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
-function urlInfo(url: string): { domain: string; urlHash: string } {
-  try {
-    const parsed = new URL(url);
-    return { domain: parsed.hostname.toLowerCase(), urlHash: sha256(parsed.toString()) };
-  } catch {
-    return { domain: '', urlHash: sha256(url) };
-  }
+  /** v7.9 Task 4：导航/大 DOM 变更递增；elementRef 前缀绑定该代际。 */
+  pageGeneration: number;
+  lastSignature: string | null;
 }
 
 function rulesOf(request: BrowserOpenRequest): BrowserDomainRules {
@@ -51,13 +48,16 @@ export interface BrowserSessionManager {
   open(request: BrowserOpenRequest): Promise<BrowserOpenResponse>;
   read(request: { runId: string; maxChars: number }): Promise<BrowserReadResponse>;
   snapshot(request: BrowserSnapshotRequest): Promise<BrowserSnapshotResponse>;
+  observe(request: BrowserObserveRequest): Promise<BrowserObserveResponse>;
   click(request: { runId: string; selector?: string; text?: string }): Promise<BrowserActionResponse>;
   type(request: BrowserTypeRequest): Promise<BrowserActionResponse>;
   close(runId: string): Promise<BrowserCloseResponse>;
   closeAll(): void;
 }
 
-export function createBrowserSessionManager(): BrowserSessionManager {
+export function createBrowserSessionManager(
+  options: BrowserSessionManagerOptions = {},
+): BrowserSessionManager {
   const entries = new Map<string, Entry>();
 
   const destroy = async (entry: Entry): Promise<void> => {
@@ -90,13 +90,16 @@ export function createBrowserSessionManager(): BrowserSessionManager {
         sandbox: true,
       },
     });
-    const entry: Entry = { runId: request.runId, partition, window, blocked: null };
+    const entry: Entry = {
+      runId: request.runId, partition, window, blocked: null, pageGeneration: 1, lastSignature: null,
+    };
     const guard = (target: string): boolean => {
       const check = evaluateBrowserUrl(target, rules);
       if (check.allowed) return true;
       entry.blocked = { reason: check.reason, ...(check.domain ? { domain: check.domain } : {}) };
       return false;
     };
+    trackBrowserPageGeneration(window.webContents, entry);
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event, target) => {
       if (!guard(target)) event.preventDefault();
@@ -217,6 +220,16 @@ export function createBrowserSessionManager(): BrowserSessionManager {
           height: final.height,
         };
       });
+    },
+
+    observe(request) {
+      return withEntry<BrowserObserveResponse>(request.runId, () => ({ ok: false, error: 'NO_SESSION' }), (entry) =>
+        observeBrowserWindow(entry, request, {
+          info: urlInfo(entry.window.webContents.getURL()),
+          getGeometry: options.getGeometry,
+          now: options.now ?? Date.now,
+        }),
+      );
     },
 
     click(request) {

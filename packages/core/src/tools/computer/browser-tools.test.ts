@@ -3,6 +3,7 @@ import type { BrowserOpenRequest } from '@wbfm/shared/schemas';
 import { ChannelUnavailableError, type ComputerChannelClient } from '../../computer/channel-client';
 import type { ToolContext } from '../types';
 import {
+  createBrowserObserveTool,
   createBrowserOpenTool,
   createBrowserReadTool,
   createBrowserSnapshotTool,
@@ -49,6 +50,18 @@ function fakeClient(overrides: Partial<ComputerChannelClient> = {}): {
         mimeType: 'image/png',
         width: 800,
         height: 600,
+      };
+    }) as never,
+    browserObserve: (async (args: unknown) => {
+      calls.push({ route: 'observe', args });
+      return {
+        ok: true, domain: '8.8.8.8', urlHash: 'hash', frameId: 'main', pageGeneration: 1,
+        coordinateMapping: 'dom-only', gaps: { iframes: 1, canvases: 0, shadowRoots: 2 }, truncated: false,
+        scroll: { x: 0, y: 120 }, viewport: { width: 800, height: 600, dpr: 1, zoom: 1 },
+        elements: [{
+          elementRef: 'g1:abc', role: 'button', name: '保存',
+          rect: { x: 10, y: 20, width: 80, height: 24 }, visible: true, spatialRect: null,
+        }],
       };
     }) as never,
     browserClick: unavailable as never,
@@ -126,12 +139,30 @@ describe('隔离网页工具（v2.13 M5）', () => {
     expect(text.output).toContain('browser_read');
   });
 
-  it('完整工具组包含六个浏览器工具', () => {
+  it('browser_observe 只读返回 DOM/ARIA 摘要与 dom-only/未覆盖提示', async () => {
+    const { client, calls } = fakeClient();
+    const result = await createBrowserObserveTool(client).run({ maxElements: 20 }, ctx());
+    expect(result.ok).toBe(true);
+    expect(calls[0]).toEqual({ route: 'observe', args: { runId: 'run-1', maxElements: 20 } });
+    expect(result.output).toContain('模式=dom-only');
+    expect(result.output).toContain('[button] 保存 ref=g1:abc');
+    expect(result.output).toContain('iframe=1');
+    expect(result.output).toContain('shadow=2');
+
+    const missingRun = await createBrowserObserveTool(client).run({}, ctx({ runId: undefined }));
+    expect(missingRun.output).toContain('任务运行');
+    expect(calls).toHaveLength(1);
+    const offline = fakeClient({ browserObserve: unavailable as never });
+    expect((await createBrowserObserveTool(offline.client).run({}, ctx())).output).toContain('纯 Web 模式');
+  });
+
+  it('完整工具组包含七个浏览器工具', () => {
     const { client } = fakeClient();
     expect(createBrowserTools(client).map((tool) => tool.name)).toEqual([
       'browser_open',
       'browser_read',
       'browser_snapshot',
+      'browser_observe',
       'browser_click',
       'browser_type',
       'browser_close',

@@ -6,6 +6,7 @@ import {
   appLaunchArgsSchema,
   browserClickRequestSchema,
   browserCloseRequestSchema,
+  browserObserveRequestSchema,
   browserOpenRequestSchema,
   browserReadRequestSchema,
   browserSnapshotRequestSchema,
@@ -22,6 +23,7 @@ import {
   type AppLaunchArgs,
   type BrowserClickRequest,
   type BrowserCloseRequest,
+  type BrowserObserveRequest,
   type BrowserOpenRequest,
   type BrowserReadRequest,
   type BrowserSnapshotRequest,
@@ -121,6 +123,11 @@ export const ROUTES: Route[] = [
     path: '/browser/snapshot',
     schema: browserSnapshotRequestSchema,
     invoke: (h, a) => h.browserSnapshot?.(a as BrowserSnapshotRequest),
+  },
+  {
+    path: '/browser/observe',
+    schema: browserObserveRequestSchema,
+    invoke: (h, a) => h.browserObserve?.(a as BrowserObserveRequest),
   },
   {
     path: '/browser/click',

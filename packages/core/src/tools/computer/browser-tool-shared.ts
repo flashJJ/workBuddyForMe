@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   BROWSER_BLOCKED_OUTPUT,
+  BROWSER_OBSERVE_MAX_ELEMENTS,
   BROWSER_READ_MAX_CHARS,
   BROWSER_RUN_REQUIRED_OUTPUT,
   BROWSER_UNAVAILABLE_OUTPUT,
@@ -18,6 +19,9 @@ export const readArgsSchema = z.object({
   maxChars: z.number().int().min(1).max(BROWSER_READ_MAX_CHARS).optional(),
 });
 export const emptyArgsSchema = z.object({});
+export const observeArgsSchema = z.object({
+  maxElements: z.number().int().min(1).max(BROWSER_OBSERVE_MAX_ELEMENTS).optional(),
+});
 export const clickArgsSchema = z
   .object({
     selector: z.string().min(1).max(500).optional(),

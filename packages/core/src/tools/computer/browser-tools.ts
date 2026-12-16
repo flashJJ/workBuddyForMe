@@ -21,6 +21,8 @@ import {
   summaryOfOpen,
   typeArgsSchema,
 } from './browser-tool-shared';
+import { createBrowserObserveTool } from './browser-observe-tool';
+export { createBrowserObserveTool } from './browser-observe-tool';
 
 /**
  * v2.13 M5：隔离网页工具组。
@@ -258,6 +260,7 @@ export function createBrowserTools(client: ComputerChannelClient): Tool[] {
     createBrowserOpenTool(client),
     createBrowserReadTool(client),
     createBrowserSnapshotTool(client),
+    createBrowserObserveTool(client),
     createBrowserClickTool(client),
     createBrowserTypeTool(client),
     createBrowserCloseTool(client),

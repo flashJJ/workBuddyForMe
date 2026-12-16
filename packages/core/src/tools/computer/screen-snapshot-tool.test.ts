@@ -38,6 +38,7 @@ function clientWith(run: ComputerChannelClient['snapshot']): ComputerChannelClie
     browserOpen: unavailable,
     browserRead: unavailable,
     browserSnapshot: unavailable,
+    browserObserve: unavailable,
     browserClick: unavailable,
     browserType: unavailable,
     browserClose: unavailable,

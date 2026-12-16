@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { SpatialRect } from './spatial/geometry';
 
 /**
  * v2.13 M5：隔离网页会话契约（desktop 主进程控制通道 + core 浏览器工具）。
@@ -10,6 +11,10 @@ export const BROWSER_READ_MAX_CHARS = 20000;
 export const BROWSER_URL_MAX = 2048;
 export const BROWSER_TITLE_MAX = 200;
 export const BROWSER_TEXT_MAX = 20000;
+export const BROWSER_OBSERVE_DEFAULT_ELEMENTS = 80;
+export const BROWSER_OBSERVE_MAX_ELEMENTS = 200;
+export const BROWSER_OBSERVE_NAME_MAX = 120;
+export const BROWSER_OBSERVE_TEXT_MAX = 160;
 
 const runIdSchema = z.string().min(1);
 const domainRulesSchema = z.array(z.string().max(200)).max(100).default([]);
@@ -66,13 +71,26 @@ export type BrowserTypeRequest = z.infer<typeof browserTypeRequestSchema>;
 export const browserCloseRequestSchema = z.object({ runId: runIdSchema });
 export type BrowserCloseRequest = z.infer<typeof browserCloseRequestSchema>;
 
+/** v7.9 Task 4：只读 DOM/ARIA 观察；不改变页面输入、不点击、不导航。 */
+export const browserObserveRequestSchema = z.object({
+  runId: runIdSchema,
+  maxElements: z
+    .number()
+    .int()
+    .min(1)
+    .max(BROWSER_OBSERVE_MAX_ELEMENTS)
+    .default(BROWSER_OBSERVE_DEFAULT_ELEMENTS),
+});
+export type BrowserObserveRequest = z.infer<typeof browserObserveRequestSchema>;
+
 /* ---------------- 响应 ---------------- */
 
 export type BrowserErrorCode =
   | 'URL_REJECTED'
   | 'NAVIGATION_BLOCKED'
   | 'NO_SESSION'
-  | 'LOAD_FAILED';
+  | 'LOAD_FAILED'
+  | 'OBSERVE_FAILED';
 
 export interface BrowserOpenResponse {
   ok: boolean;
@@ -117,6 +135,34 @@ export interface BrowserActionResponse {
 
 export interface BrowserCloseResponse {
   ok: boolean;
+  error?: BrowserErrorCode;
+}
+
+/** v7.9 Task 4：只读元素摘要；rect 为视口 CSS 像素，spatialRect 仅在可可靠映射时给出。 */
+export interface BrowserObserveElement {
+  elementRef: string;
+  role: string;
+  name: string;
+  textSummary?: string;
+  rect: { x: number; y: number; width: number; height: number };
+  visible: boolean;
+  disabled?: boolean;
+  spatialRect?: SpatialRect | null;
+}
+
+export interface BrowserObserveResponse {
+  ok: boolean;
+  domain?: string;
+  urlHash?: string;
+  /** 顶层文档；iframe 内部暂不伪造为已覆盖 */
+  frameId?: string;
+  pageGeneration?: number;
+  scroll?: { x: number; y: number };
+  viewport?: { width: number; height: number; dpr: number; zoom: number };
+  elements?: BrowserObserveElement[];
+  truncated?: boolean;
+  coordinateMapping?: 'screen' | 'dom-only';
+  gaps?: { iframes: number; canvases: number; shadowRoots: number };
   error?: BrowserErrorCode;
 }
 

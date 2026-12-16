@@ -46,8 +46,10 @@ export async function startComputerControl(deps: {
   let overlay: ClickOverlay | null = null;
   let channel: ComputerChannel | null = null;
   let discoveryFile: string | null = null;
-  const browserSessions = createBrowserSessionManager();
   const displayGeometry = new DisplayGeometryRegistry();
+  const browserSessions = createBrowserSessionManager({
+    getGeometry: () => displayGeometry.getSnapshot(),
+  });
   deps.onGeometryReady?.(() => displayGeometry.getSnapshot());
 
   const shutdownSync = (): void => {
@@ -131,6 +133,7 @@ export async function startComputerControl(deps: {
       browserOpen: (a) => browserSessions.open(a),
       browserRead: (a) => browserSessions.read(a),
       browserSnapshot: (a) => browserSessions.snapshot(a),
+      browserObserve: (a) => browserSessions.observe(a),
       browserClick: (a) => browserSessions.click(a),
       browserType: (a) => browserSessions.type(a),
       browserClose: (a) => browserSessions.close(a.runId),

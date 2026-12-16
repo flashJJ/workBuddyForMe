@@ -33,9 +33,12 @@ export const COMPUTER_BUILTIN_TOOLS = [
   'browser_open',
   'browser_read',
   'browser_snapshot',
+  'browser_observe',
   'browser_click',
   'browser_type',
   'browser_close',
+  // v7.9：只读窗口/UIA 观察入口；不写、不激活
+  'desktop_observe',
 ] as const;
 
 export interface TaskLaunchArtifacts {

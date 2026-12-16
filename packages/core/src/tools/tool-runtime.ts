@@ -23,7 +23,9 @@ import { screenSnapshotTool } from './computer/screen-snapshot-tool';
 import { createInputTools } from './computer/input-tools';
 import { createWindowTools } from './computer/window-tools';
 import { createBrowserTools } from './computer/browser-tools';
+import { createDesktopObserveTool } from './computer/observation-tools';
 import { createComputerChannelClient } from '../computer/channel-client';
+import { WindowUiaObservationProvider } from '../computer/observation-provider';
 import { describeMcpTool, describeTool } from './descriptor';
 import { memoryTools, createMemoryWorkspaceBridge } from './memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
@@ -58,10 +60,12 @@ const ALL_TOOLS: Record<string, Tool> = {
 };
 
 // v0.7 M2：键鼠 / 窗口 / UIA 工具组（共用一个控制通道客户端）
+const computerChannel = createComputerChannelClient();
 for (const tool of [
-  ...createInputTools(createComputerChannelClient()),
-  ...createWindowTools(createComputerChannelClient()),
-  ...createBrowserTools(createComputerChannelClient()),
+  ...createInputTools(computerChannel),
+  ...createWindowTools(computerChannel),
+  ...createBrowserTools(computerChannel),
+  createDesktopObserveTool(new WindowUiaObservationProvider({ channel: computerChannel })),
 ]) {
   ALL_TOOLS[tool.name] = tool;
 }

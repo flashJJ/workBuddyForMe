@@ -3,6 +3,7 @@ import { resolveDataPath } from '@wbfm/config';
 import {
   browserClickRequestSchema,
   browserCloseRequestSchema,
+  browserObserveRequestSchema,
   browserOpenRequestSchema,
   browserReadRequestSchema,
   browserSnapshotRequestSchema,
@@ -24,6 +25,8 @@ import {
   type BrowserClickRequest,
   type BrowserCloseRequest,
   type BrowserCloseResponse,
+  type BrowserObserveRequest,
+  type BrowserObserveResponse,
   type BrowserOpenRequest,
   type BrowserOpenResponse,
   type BrowserReadRequest,
@@ -78,6 +81,11 @@ export interface ComputerChannelClient {
     args: BrowserSnapshotRequest,
     signal?: AbortSignal,
   ): Promise<BrowserSnapshotResponse>;
+  /** v7.9 Task 4：只读 DOM/ARIA 观察（不点击、不输入、不导航） */
+  browserObserve(
+    args: BrowserObserveRequest,
+    signal?: AbortSignal,
+  ): Promise<BrowserObserveResponse>;
   browserClick(args: BrowserClickRequest, signal?: AbortSignal): Promise<BrowserActionResponse>;
   browserType(args: BrowserTypeRequest, signal?: AbortSignal): Promise<BrowserActionResponse>;
   browserClose(args: BrowserCloseRequest, signal?: AbortSignal): Promise<BrowserCloseResponse>;
@@ -159,6 +167,8 @@ export function createComputerChannelClient(
     browserRead: (args, signal) => post('/browser/read', args, signal, browserReadRequestSchema),
     browserSnapshot: (args, signal) =>
       post('/browser/snapshot', args, signal, browserSnapshotRequestSchema),
+    browserObserve: (args, signal) =>
+      post('/browser/observe', args, signal, browserObserveRequestSchema),
     browserClick: (args, signal) =>
       post('/browser/click', args, signal, browserClickRequestSchema),
     browserType: (args, signal) => post('/browser/type', args, signal, browserTypeRequestSchema),
