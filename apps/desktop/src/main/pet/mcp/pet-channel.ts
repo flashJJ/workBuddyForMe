@@ -5,6 +5,7 @@
  * 不在协议内（schema 已拒绝）。桌宠未开时说话/播动作返回 409。
  */
 import {
+  PET_ATTENTION_TTL_DEFAULT_MS,
   type PetCommandRequest,
   type PetCommandResponse,
   type PetPerformanceReceipt,
@@ -27,6 +28,9 @@ export interface PetCommandTarget {
   performDirective(raw: unknown): Promise<PetPerformanceReceipt>;
   /** v6.3 M3b：停止当前表演（无进行中指令时为空操作） */
   cancelDirective(): boolean;
+  /** v7.7 Task 5：外部注意力目标（产品调用方经此写主进程通道）。 */
+  setExternalAttentionTarget(raw: unknown): boolean;
+  clearExternalAttentionTarget(): void;
   getStatus(): PetStatusResponse;
 }
 
@@ -58,6 +62,7 @@ export function createPetChannelHandlers(deps: {
 }): PetChannelHandlers {
   const now = deps.now ?? Date.now;
   const audit = deps.audit ?? appendPetAudit;
+  const attentionGenerations = new Map<string, number>();
 
   function manager(): PetCommandTarget {
     const target = deps.getManager();
@@ -110,6 +115,25 @@ export function createPetChannelHandlers(deps: {
           if (!target.isOpen()) closeError();
           target.cancelDirective();
           break;
+        case 'attention': {
+          if (!target.isOpen()) closeError();
+          if (action.target.action === 'clear') {
+            target.clearExternalAttentionTarget();
+            break;
+          }
+          const source = action.source ?? 'task';
+          const generation = (attentionGenerations.get(source) ?? 0) + 1;
+          attentionGenerations.set(source, generation);
+          const accepted = target.setExternalAttentionTarget({
+            kind: 'yaw', source, attentionId: `mcp-attention-${source}-${generation}`,
+            generation, yaw: action.target.yaw, observedAt: started,
+            expiresAt: started + (action.target.ttlMs ?? PET_ATTENTION_TTL_DEFAULT_MS),
+          });
+          if (!accepted) {
+            throw new PetChannelError(422, 'attention_rejected', '外部注意力目标被拒绝');
+          }
+          break;
+        }
       }
       const status = target.getStatus();
       audit(deps.auditDir, {

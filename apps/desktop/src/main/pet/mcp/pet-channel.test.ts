@@ -29,6 +29,8 @@ function target(open: boolean): PetCommandTarget {
     reportComfort: vi.fn(),
     performDirective: vi.fn(async () => RECEIPT),
     cancelDirective: vi.fn(() => true),
+    setExternalAttentionTarget: vi.fn(() => true),
+    clearExternalAttentionTarget: vi.fn(),
     getStatus: status,
   };
 }
@@ -104,6 +106,33 @@ describe('Pet MCP 桌面命令（v5.7）', () => {
     const closed = setup(false);
     await expect(
       closed.handlers.petCommand({ action: 'perform', command: { kind: 'say', text: 'hi' } }),
+    ).rejects.toMatchObject({ status: 409, code: 'pet_closed' });
+  });
+
+  it('attention：set 生成递增代际目标，clear 清除；关闭 409 / 拒绝 422', async () => {
+    const { manager, handlers } = setup();
+    await expect(
+      handlers.petCommand({ action: 'attention', target: { action: 'set', yaw: 0.6, ttlMs: 2000 } }),
+    ).resolves.toMatchObject({ ok: true, open: true });
+    expect(manager.setExternalAttentionTarget).toHaveBeenCalledWith({
+      kind: 'yaw', source: 'task', attentionId: 'mcp-attention-task-1', generation: 1,
+      yaw: 0.6, observedAt: 1_000, expiresAt: 3_000,
+    });
+    await handlers.petCommand({ action: 'attention', target: { action: 'set', yaw: -0.2 } });
+    expect(manager.setExternalAttentionTarget).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        attentionId: 'mcp-attention-task-2', generation: 2, yaw: -0.2, expiresAt: 61_000,
+      }),
+    );
+    await handlers.petCommand({ action: 'attention', target: { action: 'clear' } });
+    expect(manager.clearExternalAttentionTarget).toHaveBeenCalledTimes(1);
+    vi.mocked(manager.setExternalAttentionTarget).mockReturnValueOnce(false);
+    await expect(
+      handlers.petCommand({ action: 'attention', target: { action: 'set', yaw: 0.1 } }),
+    ).rejects.toMatchObject({ status: 422, code: 'attention_rejected' });
+    const closed = setup(false);
+    await expect(
+      closed.handlers.petCommand({ action: 'attention', target: { action: 'clear' } }),
     ).rejects.toMatchObject({ status: 409, code: 'pet_closed' });
   });
 

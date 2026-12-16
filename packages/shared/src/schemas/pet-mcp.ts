@@ -26,6 +26,8 @@ export const PET_MCP_TOOL_NAMES = [
   'pet_prop',
   'pet_stage',
   'pet_perform',
+  // v7.7 Task 5：真实产品外部注意力目标入口
+  'pet_attention',
 ] as const;
 export type PetMcpToolName = (typeof PET_MCP_TOOL_NAMES)[number];
 
@@ -75,8 +77,29 @@ const performCommand = z
     command: petPublicPerformanceCommandSchema,
   })
   .strict();
+/** v7.7 Task 5：外部注意力目标产品输入（水平 yaw 或清除）。 */
+export const PET_ATTENTION_MAX_YAW_RAD = Math.PI * 2;
+export const PET_ATTENTION_TTL_DEFAULT_MS = 60_000;
+export const PET_ATTENTION_TTL_MIN_MS = 100;
+export const PET_ATTENTION_TTL_MAX_MS = 3_600_000;
+export const petAttentionInputSchema = z.union([
+  z.object({
+    action: z.literal('set'),
+    yaw: z.number().finite().min(-PET_ATTENTION_MAX_YAW_RAD).max(PET_ATTENTION_MAX_YAW_RAD),
+    ttlMs: z.number().int().min(PET_ATTENTION_TTL_MIN_MS).max(PET_ATTENTION_TTL_MAX_MS).optional(),
+  }).strict(),
+  z.object({ action: z.literal('clear') }).strict(),
+]);
+export type PetAttentionInput = z.infer<typeof petAttentionInputSchema>;
+
 /** v6.3 M3b：停止当前表演（导演台试演的中断入口） */
 const stopCommand = z.object({ action: z.literal('stop') }).strict();
+/** v7.7 Task 5：MCP 产品调用方 → 主进程外部注意力通道。 */
+const attentionCommand = z.object({
+  action: z.literal('attention'),
+  source: z.enum(['user', 'speech', 'pointer', 'task', 'environment']).optional(),
+  target: petAttentionInputSchema,
+}).strict();
 
 export const petCommandRequestSchema = z
   .union([
@@ -88,6 +111,7 @@ export const petCommandRequestSchema = z
     modelCommand,
     performCommand,
     stopCommand,
+    attentionCommand,
   ])
   .refine(
     (value) =>
@@ -156,6 +180,27 @@ export const PET_MCP_INPUT_SCHEMAS: Record<PetMcpToolName, Record<string, unknow
   pet_prop: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_prop,
   pet_stage: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_stage,
   pet_perform: PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_perform,
+  pet_attention: {
+    // 与 zod union 对齐：set 必带 yaw；clear 不接受 yaw/ttlMs
+    anyOf: [
+      {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['set'] },
+          yaw: { type: 'number', minimum: -PET_ATTENTION_MAX_YAW_RAD, maximum: PET_ATTENTION_MAX_YAW_RAD },
+          ttlMs: { type: 'integer', minimum: PET_ATTENTION_TTL_MIN_MS, maximum: PET_ATTENTION_TTL_MAX_MS },
+        },
+        required: ['action', 'yaw'],
+        additionalProperties: false,
+      },
+      {
+        type: 'object',
+        properties: { action: { type: 'string', enum: ['clear'] } },
+        required: ['action'],
+        additionalProperties: false,
+      },
+    ],
+  },
 };
 
 export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
@@ -171,4 +216,5 @@ export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
   pet_prop: PET_PERFORM_TOOL_DESCRIPTIONS.pet_prop,
   pet_stage: PET_PERFORM_TOOL_DESCRIPTIONS.pet_stage,
   pet_perform: PET_PERFORM_TOOL_DESCRIPTIONS.pet_perform,
+  pet_attention: '让桌宠注意力朝向指定水平角（yaw 弧度，可选 ttlMs）或清除外部注意力目标',
 };

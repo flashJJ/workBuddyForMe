@@ -11,6 +11,7 @@ import {
   closestIds,
   filterPetCapabilityManifest,
   petActInputSchema,
+  petAttentionInputSchema,
   petCapabilitiesInputSchema,
   petPerformInputSchema,
   petPropInputSchema,
@@ -214,6 +215,13 @@ export function createPetToolHandlers(
           });
         }
         return perform(toPerformDirective(input));
+      },
+    ],
+    [
+      'pet_attention',
+      async (args) => {
+        const input = parse(petAttentionInputSchema, args);
+        return command({ action: 'attention', target: input })();
       },
     ],
   ]);

@@ -61,12 +61,12 @@ function textOf(result: { content: Array<{ text: string }> }): unknown {
   return JSON.parse(result.content[0]!.text);
 }
 
-describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5）', () => {
-  it('tools/list 固定 12 个且旧工具顺序不变', async () => {
+describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention）', () => {
+  it('tools/list 固定 13 个且旧工具顺序不变', async () => {
     const ctx = createPetMcpContext({ client: fakeClient() });
     const tools = await ctx.listTools();
     expect(tools.map((t) => t.name)).toEqual([...PET_MCP_TOOL_NAMES]);
-    expect(PET_MCP_TOOLS).toHaveLength(12);
+    expect(PET_MCP_TOOLS).toHaveLength(13);
     expect(tools.slice(0, 7).map((t) => t.name)).toEqual([
       'pet_status',
       'pet_open',
@@ -87,6 +87,16 @@ describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5）', () => {
 
     await ctx.callTool('pet_set_comfort', { scale: 1.2, quiet: true });
     expect(client.command).toHaveBeenCalledWith({ action: 'comfort', scale: 1.2, quiet: true });
+
+    await ctx.callTool('pet_attention', { action: 'set', yaw: 0.6, ttlMs: 5000 });
+    expect(client.command).toHaveBeenCalledWith({
+      action: 'attention',
+      target: { action: 'set', yaw: 0.6, ttlMs: 5000 },
+    });
+    await ctx.callTool('pet_attention', { action: 'clear' });
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'attention', target: { action: 'clear' },
+    });
   });
 
   it('非法参数抛 McpInvalidParamsError；presence 字段被拒绝', async () => {
@@ -106,6 +116,13 @@ describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5）', () => {
     await expect(ctx.callTool('pet_stage', { action: 'camera' })).rejects.toBeInstanceOf(
       McpInvalidParamsError,
     );
+    await expect(ctx.callTool('pet_attention', { action: 'set' })).rejects.toBeInstanceOf(
+      McpInvalidParamsError,
+    );
+    await expect(ctx.callTool('pet_attention', { action: 'set', yaw: 7 })).rejects.toBeInstanceOf(
+      McpInvalidParamsError,
+    );
+    await expect(ctx.callTool('pet_attention', { action: 'clear', yaw: 0.2 })).rejects.toBeInstanceOf(McpInvalidParamsError);
   });
 
   it('未知工具返回 null；通道不可用转 isError 文本', async () => {
