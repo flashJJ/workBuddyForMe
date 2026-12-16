@@ -30,7 +30,7 @@ export interface VrmDebugProbe {
   trace: VrmPoseTrace;
   /** v7.7：仅 dev/CDP 的 yaw 注意力注入；不开放网页任意 IPC。 */
   setAttentionYaw(yaw: number, options?: { ttlMs?: number; generation?: number; attentionId?: string }): boolean;
-  setAttentionScreenPoint?(point: { x: number; y: number; displayId: string; geometryVersion: number }, options?: { ttlMs?: number; generation?: number }): boolean;
+  setAttentionScreenPoint?(point: { x: number; y: number; displayId: string; geometryVersion: number; scaleFactor?: number }, options?: { ttlMs?: number; generation?: number }): boolean;
   clearAttention(): void;
   /** v7.7 TR-1.6：仅 dev/CDP 的 root yaw 注入；null 清除。 */
   setRootYawDebug(yaw: number | null): boolean;
@@ -70,8 +70,10 @@ export function installVrmDebugProbe(
       });
     },
     setAttentionScreenPoint: (point, options = {}) => {
+      const scaleFactor = point.scaleFactor ?? 1;
       if (![point.x, point.y].every(Number.isFinite) || !point.displayId ||
-          !Number.isSafeInteger(point.geometryVersion) || point.geometryVersion < 0) return false;
+          !Number.isSafeInteger(point.geometryVersion) || point.geometryVersion < 0 ||
+          !Number.isFinite(scaleFactor) || scaleFactor <= 0) return false;
       const now = Date.now();
       const generation = Math.max(attentionGeneration + 1, options.generation ?? 0);
       attentionGeneration = generation;
@@ -79,7 +81,8 @@ export function installVrmDebugProbe(
       setDevAttentionTarget({
         kind: 'screen-point', source: 'debug', attentionId: `debug-screen-${generation}`,
         generation, observedAt: now, expiresAt: now + ttlMs,
-        point: { ...point, space: 'dipGlobal', scaleFactor: 1, observedAt: now },
+        point: { x: point.x, y: point.y, displayId: point.displayId, geometryVersion: point.geometryVersion,
+          space: 'dipGlobal', scaleFactor, observedAt: now },
       });
       return true;
     },
@@ -112,6 +115,8 @@ export function installVrmDebugProbe(
       props: (controller as any)?.props?.debug ?? null,
       seat: controller.seatDebug,
       frames: (controller as any)?.frameDebug ?? null,
+      faceAway: Boolean((controller as unknown as { faceAway?: boolean }).faceAway),
+      ambient: (controller as unknown as { ambient?: { debug?: unknown } }).ambient?.debug ?? null,
       trace: controller.poseTrace.status(),
     }),
   };

@@ -184,7 +184,7 @@ export class VrmController implements VrmControllerLike {
     this.pose.clearAttention(source);
     if (!source) this.pose.setFaceAway(this.faceAway);
   }
-  spatialDebug(): Record<string, unknown> { return spatialDebugSnapshot(this.pose); }
+  spatialDebug(): Record<string, unknown> { return { ...spatialDebugSnapshot(this.pose), faceAway: this.faceAway, ambient: this.ambient.debug }; }
   /** v7.7 仅 dev 探针：注入非零 root yaw；生产拒绝。 */ setDevRootYaw(yaw: number | null): boolean { return !this.disposed && process.env.NODE_ENV !== 'production' && this.pose.setDevRootYaw(yaw); }
   setScriptBusy(busy: boolean): void { if (!this.disposed) this.pose.setScriptBusy(busy); } setStageStance(on: boolean): void { if (!this.disposed) this.pose.setStageStance(on); }
   /** 舞台相对位置朝向：左右角色向内微转（弧度，0 = 正向） */

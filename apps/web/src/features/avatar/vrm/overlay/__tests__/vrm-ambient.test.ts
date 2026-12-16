@@ -30,6 +30,9 @@ describe('VrmAmbient', () => {
     ambient.tick(36_200, idle);
     expect(blink).toHaveBeenCalledTimes(1);
     expect(gesture).not.toHaveBeenCalled();
+    expect(ambient.debug.actions).toBe(1);
+    expect(ambient.debug.lastAction?.at).toBe(36_200);
+    expect(ambient.debug.lastAction?.kind).toBeTruthy();
   });
 
   it('每次 blocked 都推进代际，旧排期不能在恢复后补触发', () => {

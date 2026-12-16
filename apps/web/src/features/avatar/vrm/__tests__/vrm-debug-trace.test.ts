@@ -6,6 +6,7 @@ import type { AttentionTarget } from '@wbfm/shared/schemas';
 import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '../vrm-debug';
 import { VrmPoseTrace } from '../vrm-pose-trace';
 import { spatialDebugSnapshot } from '../pose-trace-wiring';
+import { getDevAttentionTarget } from '../../performance/attention/dev-screen-store';
 
 /** T9.2：CDP 使用的 probe.trace 必须随每个演员实例独立暴露。 */
 afterEach(() => {
@@ -127,6 +128,9 @@ describe('VrmDebugProbe trace export', () => {
     expect(first.expiresAt! - first.observedAt).toBe(1000);
     expect(second.generation).toBe(2);
     expect(probe.spatialDebug()).toMatchObject({ frameId: 9, attentionYaw: 1.1, sceneRotationY: 3.2 });
+    expect(probe.setAttentionScreenPoint!({ x: 10, y: 20, displayId: 'd', geometryVersion: 3, scaleFactor: 1.5 })).toBe(true);
+    expect(getDevAttentionTarget()).toMatchObject({ point: { x: 10, y: 20, scaleFactor: 1.5, space: 'dipGlobal' } });
+    expect(probe.setAttentionScreenPoint!({ x: 10, y: 20, displayId: 'd', geometryVersion: 3, scaleFactor: 0 })).toBe(false);
     probe.clearAttention();
     expect(clearAttention).toHaveBeenCalledOnce();
     removeVrmDebugProbe(probe);

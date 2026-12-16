@@ -27,6 +27,8 @@ export function canScheduleAmbient(context: AmbientContext): boolean {
 export class VrmAmbient {
   private nextAt = 0;
   private generation = 0;
+  private actions = 0;
+  private last: { kind: AmbientBehavior; at: number } | null = null;
 
   constructor(
     private readonly blink: () => void,
@@ -47,6 +49,8 @@ export class VrmAmbient {
     if (now < this.nextAt) return;
     this.nextAt = now + 8000 + this.random() * 12_000;
     const behavior: AmbientBehavior = pickAmbientBehavior(this.random());
+    this.actions += 1;
+    this.last = { kind: behavior, at: now };
     if (behavior === 'blink') this.blink();
     else this.gesture(behavior);
   }
@@ -58,4 +62,8 @@ export class VrmAmbient {
   }
 
   get epoch(): number { return this.generation; }
+  /** v7.7 AC-2：只读遥测，供真机采样证明侧身期间环境动作仍可调度。 */
+  get debug(): { epoch: number; actions: number; lastAction: { kind: AmbientBehavior; at: number } | null } {
+    return { epoch: this.generation, actions: this.actions, lastAction: this.last ? { ...this.last } : null };
+  }
 }
