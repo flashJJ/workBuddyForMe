@@ -37,7 +37,6 @@ import type { ScreenDirection } from '../performance/attention/director';
 import type { RunnerSnapshot } from '../animation/behavior';
 import type { BehaviorDebugSnapshot } from '../animation/observability';
 import type { MorphDebugSnapshot } from '../animation/morph';
-
 export type { NormalizedBoneRef } from '../pose/bones';
 
 const OVERLAY_BONES = ['head', 'spine', 'neck'] as const;
@@ -158,6 +157,7 @@ export class VrmPoseLayer {
 
   /** v7.7：最近一次冻结的身体/手臂/道具共同朝向。 */
   get orientationFrame(): OrientationFrame | null { return this.orientation.frame; } get headOverlayDebug() { return this.headOverlay.debug; }
+  get restSummary() { const s = this.anim.skeleton; const d = s.restDigest(); return { bones: d.bones, hash: d.hash, drift: Number(s.restDrift().toFixed(6)) }; }
   get bodyYaw(): number { return this.vrm.scene.rotation.y; } // 采样只读 scene 实际回读角
 
   /** T1.8：行为观测快照（dev 预览面板 / __petDebug.behaviors） */

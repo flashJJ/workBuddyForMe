@@ -90,6 +90,23 @@ export class Skeleton {
     return maxRestDrift(this.base, this, names ?? this.base.keys());
   }
 
+  /** 只读 REST 摘要（FNV 仅日志关联，不含当前姿态）；用于核对 fit/refit/resize 不刷新 REST。 */
+  restDigest(names?: readonly string[]): { bones: number; hash: string } {
+    let hash = 2166136261;
+    let bones = 0;
+    for (const name of names ?? this.bones.keys()) {
+      const base = this.base.get(name);
+      if (!base) continue;
+      bones += 1;
+      const text = `${name}:${base.x.toFixed(6)},${base.y.toFixed(6)},${base.z.toFixed(6)},${base.w.toFixed(6)};`;
+      for (let i = 0; i < text.length; i += 1) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+    }
+    return { bones, hash: (hash >>> 0).toString(16).padStart(8, '0') };
+  }
+
   /** 捕获本帧叠加前的姿态；composer 每帧先 restoreFrame 再写入 */
   captureFrame(names?: readonly string[]): void {
     this.snapshotInto(this.frame, names);

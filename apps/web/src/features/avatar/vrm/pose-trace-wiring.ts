@@ -22,6 +22,7 @@ export interface PoseTraceState {
   bodyYaw?: number;
   attentionDecision?: unknown;
   headOverlayDebug?: unknown;
+  restSummary?: unknown;
 }
 
 /** dev/CDP 只读空间快照；仅含注意力 id/generation 与角度，不含屏幕原文、窗口标题或 provider 身份。 */
@@ -34,6 +35,7 @@ export function spatialDebugSnapshot(pose: PoseTraceState): Record<string, unkno
     rootYaw: frame?.rootYaw ?? null, delta: frame?.delta ?? null,
     effectiveBodyYaw: frame?.effectiveBodyYaw ?? null, sceneRotationY: pose.bodyYaw ?? null,
     decision: pose.attentionDecision ?? null, headOverlay: pose.headOverlayDebug ?? null,
+    rest: pose.restSummary ?? null,
   };
 }
 

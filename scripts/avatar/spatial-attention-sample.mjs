@@ -75,6 +75,13 @@ function normalizeHeadOverlay(input) {
   };
 }
 
+function normalizeRest(input) {
+  if (!input || typeof input !== 'object') return null;
+  const bones = Number.isInteger(input.bones) && input.bones >= 0 ? input.bones : null;
+  const hash = typeof input.hash === 'string' && /^[0-9a-f]{8}$/.test(input.hash) ? input.hash : null;
+  return { bones, hash, drift: finiteOrNull(input.drift) };
+}
+
 function normalizeSample(row) {
   const spatial = row?.spatial && typeof row.spatial === 'object' ? row.spatial : null;
   return {
@@ -92,6 +99,7 @@ function normalizeSample(row) {
       sceneRotationY: finiteOrNull(spatial.sceneRotationY),
       decision: normalizeDecision(spatial.decision),
       head: normalizeHeadOverlay(spatial.headOverlay),
+      rest: normalizeRest(spatial.rest),
     } : null,
   };
 }
@@ -122,6 +130,11 @@ export function summarizeSpatialSample(payload = {}) {
     return values.length ? Number(Math.max(...values.map(Math.abs)).toFixed(5)) : null;
   };
   const headSamples = withSpatial.filter((row) => row.spatial.head !== null).map((row) => row.spatial.head);
+  const restSamples = withSpatial.map((row) => row.spatial.rest).filter((rest) => rest !== null);
+  const restHashes = [...new Set(restSamples.map((rest) => rest.hash).filter((hash) => hash !== null))];
+  const restDrifts = restSamples.map((rest) => rest.drift).filter((drift) => drift !== null);
+  const firstRest = restSamples[0] ?? null;
+  const finalRest = [...restSamples].reverse().find((rest) => rest.hash !== null) ?? null;
   const timestamps = samples.map((row) => row.at).filter(Number.isFinite);
   const durationMs = timestamps.length >= 2 ? Math.round(timestamps.at(-1) - timestamps[0]) : null;
   const status = capability.vrm && capability.lookAt !== false && capability.headBone !== false ? 'ok' : 'degraded';
@@ -147,6 +160,15 @@ export function summarizeSpatialSample(payload = {}) {
         maxAbsHeadPitch: maxAbs('headPitch'),
         maxAbsSpineYaw: maxAbs('spineYaw'),
         gazeTargetSamples: headSamples.filter((head) => Array.isArray(head.gazeTarget)).length,
+      },
+      rest: {
+        samples: restSamples.length,
+        bones: firstRest?.bones ?? null,
+        initialHash: firstRest?.hash ?? null,
+        finalHash: finalRest?.hash ?? null,
+        distinctHashes: restHashes.slice(0, 16),
+        distinctHashCount: restHashes.length,
+        maxDrift: restDrifts.length ? Number(Math.max(...restDrifts).toFixed(5)) : null,
       },
       final: samples.length ? samples.at(-1) : null,
     },

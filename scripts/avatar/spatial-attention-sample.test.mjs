@@ -148,6 +148,46 @@ test('头颈叠加角与 lookAt 目标纳入采样；缺失/非法字段保持 n
   });
 });
 
+test('REST 摘要稳定时 summary.rest 只列一个 hash；缺失保持 null', () => {
+  const rest = { bones: 55, hash: 'a1b2c3d4', drift: 0.031 };
+  const report = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [
+      spatialSample({ frameId: 40, rest }),
+      spatialSample({ at: 100, frameId: 43, rest: { ...rest, drift: 0.07 } }),
+      spatialSample({ at: 200, frameId: 46, rest: null }),
+    ],
+    pageErrors: [],
+  });
+  assert.equal(report.samples[0].spatial.rest.hash, 'a1b2c3d4');
+  assert.equal(report.samples[2].spatial.rest, null);
+  assert.deepEqual(report.summary.rest, {
+    samples: 2, bones: 55, initialHash: 'a1b2c3d4', finalHash: 'a1b2c3d4',
+    distinctHashes: ['a1b2c3d4'], distinctHashCount: 1, maxDrift: 0.07,
+  });
+  const drifted = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [
+      spatialSample({ frameId: 50, rest }),
+      spatialSample({ at: 100, frameId: 53, rest: { ...rest, hash: 'deadbeef' } }),
+    ],
+    pageErrors: [],
+  });
+  assert.equal(drifted.summary.rest.distinctHashCount, 2);
+  assert.equal(drifted.summary.rest.finalHash, 'deadbeef');
+  const empty = summarizeSpatialSample({ capability: { vrm: true }, samples: [], pageErrors: [] });
+  assert.deepEqual(empty.summary.rest, {
+    samples: 0, bones: null, initialHash: null, finalHash: null,
+    distinctHashes: [], distinctHashCount: 0, maxDrift: null,
+  });
+  const malformed = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [spatialSample({ frameId: 60, rest: { bones: -1, hash: 'XYZ', drift: Number.NaN } })],
+    pageErrors: [],
+  });
+  assert.deepEqual(malformed.samples[0].spatial.rest, { bones: null, hash: null, drift: null });
+});
+
 test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱敏', () => {
   const report = summarizeSpatialSample({
     capability: { probeAvailable: true, vrm: true, lookAt: true, headBone: true, modelHash: 'C:\\bad' },

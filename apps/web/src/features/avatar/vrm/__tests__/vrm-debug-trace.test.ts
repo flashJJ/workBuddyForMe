@@ -59,12 +59,16 @@ describe('VrmDebugProbe trace export', () => {
       eyeSaccade: { yaw: 0.01, pitch: 0 }, headSaccade: { yaw: 0.02, pitch: -0.01 },
       lookAt: true, gazeTarget: [1, 2, 3],
     };
+    const restSummary = { bones: 55, hash: 'a1b2c3d4', drift: 0.03 };
     const snapshot = spatialDebugSnapshot({
       behavior: { id: null }, scriptMotion: null, orientationFrame: null,
-      bodyYaw: 0.5, attentionDecision: null, headOverlayDebug: headOverlay,
+      bodyYaw: 0.5, attentionDecision: null, headOverlayDebug: headOverlay, restSummary,
     });
     expect(snapshot.headOverlay).toEqual(headOverlay);
-    expect(spatialDebugSnapshot({ behavior: { id: null }, scriptMotion: null }).headOverlay).toBeNull();
+    expect(snapshot.rest).toEqual(restSummary);
+    const bare = spatialDebugSnapshot({ behavior: { id: null }, scriptMotion: null });
+    expect(bare.headOverlay).toBeNull();
+    expect(bare.rest).toBeNull();
   });
 
   it('dev yaw 注入校验范围、单调 generation 与 TTL，clear/spatialDebug 走当前 pose', () => {
