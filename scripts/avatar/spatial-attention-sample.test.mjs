@@ -67,7 +67,7 @@ test('正常 VRM 汇总帧推进、场景回读差和注意力能力', () => {
     },
     samples: [
       spatialSample({ at: 0 }),
-      spatialSample({ at: 100, frameId: 13, sceneRotationY: 0.72, delta: 0.7 }),
+      spatialSample({ at: 100, frameId: 13, sceneRotationY: 0.72, delta: 0.7, effectiveBodyYaw: 0.7 }),
     ],
     pageErrors: [],
   });
@@ -81,6 +81,22 @@ test('正常 VRM 汇总帧推进、场景回读差和注意力能力', () => {
   assert.deepEqual(report.summary.attentionCapabilities, ['full-body']);
   assert.equal(report.summary.final.spatial.decision.attentionId, 'a1');
   assert.equal(report.durationMs, 100);
+});
+
+test('VRM0 的 baseSceneRotationY=π 不计入 scene 回读误差', () => {
+  const report = summarizeSpatialSample({
+    capability: {
+      probeAvailable: true, vrm: true, rig: 'vrm0', lookAt: true, headBone: true,
+      neckBone: true, footBones: { left: true, right: true }, modelHash: 'b0a79f9b', actors: 1,
+    },
+    samples: [spatialSample({
+      frameId: 20, delta: 0.5, effectiveBodyYaw: Math.PI + 0.5, sceneRotationY: Math.PI + 0.5,
+    })],
+    pageErrors: [],
+  });
+  assert.equal(report.status, 'ok');
+  assert.equal(report.summary.maxSceneDeltaGap, 0);
+  assert.equal(report.samples[0].spatial.effectiveBodyYaw, Math.PI + 0.5);
 });
 
 test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱敏', () => {

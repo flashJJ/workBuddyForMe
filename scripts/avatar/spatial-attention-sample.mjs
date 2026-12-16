@@ -80,11 +80,14 @@ export function summarizeSpatialSample(payload = {}) {
   const samples = rawSamples.map(normalizeSample);
   const withSpatial = samples.filter((row) => row.spatial?.frameId !== null && row.spatial?.frameId !== undefined);
   const frames = withSpatial.map((row) => row.spatial.frameId).filter(Number.isFinite);
+  // scene 回读应与 effectiveBodyYaw（含 VRM0 baseSceneRotationY=π）一致；字段名沿用旧契约。
   const gaps = withSpatial
     .map((row) => {
       const scene = row.spatial.sceneRotationY;
-      const delta = row.spatial.delta;
-      return Number.isFinite(scene) && Number.isFinite(delta) ? Math.abs(scene - delta) : null;
+      const reference = Number.isFinite(row.spatial.effectiveBodyYaw)
+        ? row.spatial.effectiveBodyYaw
+        : row.spatial.delta;
+      return Number.isFinite(scene) && Number.isFinite(reference) ? Math.abs(scene - reference) : null;
     })
     .filter((value) => value !== null);
   const capabilities = [...new Set(samples
