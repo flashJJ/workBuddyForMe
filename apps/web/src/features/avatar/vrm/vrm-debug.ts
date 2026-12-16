@@ -124,6 +124,10 @@ export function installVrmDebugProbe(
   // v6.18：多演员舞台同页并存时，__vrmDebug 只保留最后一个；All 供 CDP 逐个排查
   const win = window as unknown as { __vrmDebugAll?: VrmDebugProbe[] };
   (win.__vrmDebugAll ??= []).push(probe);
+  // v7.8 Task 2：仅 dev 的隔离步态工装入口；不进入产品循环、不改 REST。
+  void import('../animation/locomotion/locomotion-workbench-global')
+    .then((mod) => mod.installLocomotionWorkbenchGlobal())
+    .catch(() => {});
   // T1.8：__petDebug.behaviors 的数据源（预览面板复用同一快照）
   setBehaviorDebugSource(() => (controller as any)?.pose?.behaviorDebug ?? null);
   return probe;
