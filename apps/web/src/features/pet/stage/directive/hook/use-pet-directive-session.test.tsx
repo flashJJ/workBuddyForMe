@@ -64,4 +64,20 @@ describe('usePetDirective shared pet session', () => {
     hook.unmount();
     expect(session.getSnapshot().claims.map((claim) => claim.key)).toEqual(['face']);
   });
+
+  it('外部 session 移除后回退自有 runtime，继续处理指令且不写旧 session', async () => {
+    const external = createPerformanceSessionRuntime({ scope: 'pet-a' });
+    const { bridge, report, emit } = fakeBridge();
+    const hook = setup(bridge, {}, external);
+    delete hook.options.session;
+    hook.rerender();
+    await act(async () => {
+      emit({ requestId: 'fallback-own', command: { kind: 'say', text: '自有回退' } });
+      await flush();
+    });
+    expect(hook.showLine).toHaveBeenCalled();
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'fallback-own' }));
+    expect(external.getSnapshot().claims).toHaveLength(0);
+    hook.unmount();
+  });
 });

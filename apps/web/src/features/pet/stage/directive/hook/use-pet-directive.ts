@@ -65,10 +65,11 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
   const generation = React.useRef(0);
   const activitySerial = React.useRef(0);
   const ownSessionRef = React.useRef<ReturnType<typeof createPerformanceSessionRuntime> | null>(null);
-  if (!ownSessionRef.current && !options.session) {
+  // 即使首帧传入外部 session 也准备自有回退，避免 options.session 被移除时读到 null。
+  if (!ownSessionRef.current) {
     ownSessionRef.current = createPerformanceSessionRuntime({ scope: 'pet-directive' });
   }
-  const session = options.session ?? ownSessionRef.current!;
+  const session = options.session ?? ownSessionRef.current;
   const registry = React.useMemo(() => new DirectiveActivityRegistry(session), [session]);
   const completedLoops = React.useMemo(() => new CompletedVrmaLoops(), []);
   const planRef = React.useRef<readonly PetStagePropPlacement[]>([]);

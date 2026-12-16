@@ -207,6 +207,32 @@ describe('performance session runtime scopes', () => {
     expect(runtime.getSnapshot().claims).toHaveLength(0);
   });
 
+  it('两个 scope 同 key 并发提交与 end 只影响自身 claims/entries', () => {
+    const a = createPerformanceSessionRuntime({ scope: 'a' });
+    const b = createPerformanceSessionRuntime({ scope: 'b' });
+    const claim = (id: string) => ({ ...propIntent(id), key: 'prop:shared' });
+    expect(a.submit(claim('a1')).accepted).toBe(true);
+    expect(b.submit(claim('b1')).accepted).toBe(true);
+    expect(a.getSnapshot().claims.map((c) => c.owner)).toEqual(['script']);
+    expect(b.getSnapshot().claims.map((c) => c.owner)).toEqual(['script']);
+    a.end('interrupt');
+    expect(a.getSnapshot().claims).toHaveLength(0);
+    expect(b.getSnapshot().claims).toHaveLength(1);
+  });
+
+  it('end/begin 后旧代际 cleanup 晚到不能清理新 claims', () => {
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet' });
+    runtime.begin('old');
+    const old = runtime.generation;
+    runtime.end('exit');
+    runtime.begin('new');
+    runtime.submit(propIntent('new-prop'));
+    expect(runtime.getSnapshot().claims).toHaveLength(1);
+    expect(runtime.endIfGeneration(old, 'exit')).toBe(false);
+    expect(runtime.resetIfGeneration(old)).toBe(false);
+    expect(runtime.getSnapshot().claims).toHaveLength(1);
+  });
+
   it('重复 missing-key/missing-regions 系统降级也回传稳定原因', () => {
     const runtime = createPerformanceSessionRuntime({ scope: 'stage' });
     for (const id of ['scene-1', 'scene-2']) {
