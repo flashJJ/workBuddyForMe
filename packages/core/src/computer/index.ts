@@ -4,3 +4,4 @@ export {
   ChannelUnavailableError,
   type ComputerChannelClient,
 } from './channel-client';
+export { selectObservationWindow, windowObservationTarget, type WindowObservationPlan } from './observation';
