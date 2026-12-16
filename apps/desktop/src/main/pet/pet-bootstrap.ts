@@ -43,6 +43,10 @@ export function createAppPetManager(
     getChatWindow: () => chatWindow,
   });
   manager.setVoiceOwnerGuard((sender) => voiceBroker?.isOwnerSender(sender) ?? false);
+  // v7.8 Task 7：仅显式隔离真机工装开启的主进程句柄（不参与生产路径）
+  if (process.env.WBFM_T7 === '1') {
+    (globalThis as { __wbfmPetManager?: PetManager }).__wbfmPetManager = manager;
+  }
   return manager;
 }
 

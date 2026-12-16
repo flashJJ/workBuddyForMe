@@ -68,7 +68,7 @@ export class RoamingGaitLayer {
   private readonly captured: CapturedGaitRig | null;
   private readonly profile: GaitProfile | null;
   private state: GaitState | null = null;
-  private readonly dipToMeters: number;
+  private readonly cameraRef: { fov?: number; position?: { z?: number } };
   private moving = false;
   private settling = false;
   private settleMs = 0;
@@ -79,12 +79,17 @@ export class RoamingGaitLayer {
   constructor(
     private readonly vrm: VRM,
     camera: { fov?: number; position?: { z?: number } },
-    hostHeight = 481,
+    private readonly hostHeight = 481,
   ) {
+    this.cameraRef = camera;
     this.captured = captureGaitRig(vrm);
     this.profile = this.captured ? createGaitProfile(this.captured.rig) : null;
     this.state = this.captured ? createGaitState(this.captured.rig) : null;
-    this.dipToMeters = deriveRoamingDipToMeters(camera, hostHeight);
+  }
+
+  /** 相机在构造后由取景改为 z=3 等，必须按当前相机重算，不能锁死预取景值。 */
+  private currentDipToMeters(): number {
+    return deriveRoamingDipToMeters(this.cameraRef, this.hostHeight);
   }
 
   get ready(): boolean {
@@ -113,7 +118,7 @@ export class RoamingGaitLayer {
       this.lastDirection = direction;
       this.lastYaw = direction > 0 ? Math.PI / 2 : -Math.PI / 2;
       const speedWorld = Math.min(this.profile.maxSpeed,
-        Math.max(0, motion.actualSpeedDip * this.dipToMeters));
+        Math.max(0, motion.actualSpeedDip * this.currentDipToMeters()));
       this.moving = true;
       this.settling = false;
       this.settleMs = 0;
@@ -144,7 +149,7 @@ export class RoamingGaitLayer {
       ready: this.ready, moving: this.moving, settling: this.settling,
       direction: this.lastDirection, yaw: this.lastYaw, speed: this.state?.speed ?? 0,
       phase: this.state?.phase ?? null, appliedFrames: this.appliedFrames,
-      dipToMeters: this.dipToMeters,
+      dipToMeters: this.currentDipToMeters(),
     };
   }
 

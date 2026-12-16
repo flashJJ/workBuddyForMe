@@ -58,6 +58,18 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     }
   });
 
+  it('相机取景后重标定：构造时预取景 z=2.5 不锁死 dipToMeters', () => {
+    const { vrm } = makeRig();
+    const camera = { fov: 35, position: { z: 2.5 } };
+    const layer = new RoamingGaitLayer(vrm, camera, 480);
+    const before = layer.snapshot().dipToMeters;
+    expect(before).toBeCloseTo(0.00328436, 6);
+    camera.position.z = 3;
+    const after = layer.snapshot().dipToMeters;
+    expect(after).toBeCloseTo(deriveRoamingDipToMeters({ fov: 35, position: { z: 3 } }, 480), 6);
+    expect(after).toBeGreaterThan(before * 1.15);
+  });
+
   it('仅写腿/脚/髋根（上半身保持基线）；停止后 ≤300ms 收敛且之后不再写骨', () => {
     const { vrm, nodes } = makeRig();
     const upperBefore = ['spine', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm']
