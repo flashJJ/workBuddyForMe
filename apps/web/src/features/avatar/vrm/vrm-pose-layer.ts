@@ -19,7 +19,7 @@ import { VrmScriptMotionOverlay, SCRIPT_MOTION_MASK, type ScriptMotionOptions } 
 import { excludeHeldArms } from '../animation/frame/regions';
 import { clampHeadChain } from '../pose/head-limit';
 import type { VrmPoseTrace } from './vrm-pose-trace';
-import { capturePoseBaseWithTrace } from './pose-trace-wiring';
+import { capturePoseBaseWithTrace, parentWorldYawOf } from './pose-trace-wiring';
 import { VrmLiveliness } from './overlay/vrm-liveliness';
 import { VrmHandClearance } from './overlay/vrm-hand-clearance';
 import { VrmStageFidgets } from './overlay/stage-fidget/vrm-stage-fidgets';
@@ -220,7 +220,7 @@ export class VrmPoseLayer {
       behaviorId: this.behavior.id,
       baseSceneRotationY: this.baseSceneRotationY,
       swayYaw: sway,
-      rootYaw: root.yaw,
+      rootYaw: root.yaw, parentWorldYaw: parentWorldYawOf(this.vrm.scene),
       dt,
       turn: this.turn,
       sceneFacing: this.sceneFacing,

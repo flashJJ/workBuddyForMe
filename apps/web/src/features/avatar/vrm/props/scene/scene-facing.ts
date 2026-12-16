@@ -81,6 +81,7 @@ export interface OrientationRuntimeInput {
   sceneFacing: SceneFacing;
   attentionYaw?: number | null;
   movementYaw?: number;
+  parentWorldYaw?: number | null;
 }
 
 /** 每帧只调用一次：推进 turn/SceneFacing 并冻结唯一 OrientationFrame。 */
@@ -106,6 +107,7 @@ export class OrientationRuntime {
       rootYaw: input.rootYaw,
       attentionYaw: input.attentionYaw,
       movementYaw: input.movementYaw,
+      parentWorldYaw: input.parentWorldYaw,
     });
     this.current = Object.freeze(frame);
     return this.current;

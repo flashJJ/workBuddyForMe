@@ -90,6 +90,7 @@ describe('VrmPoseLayer 同帧 OrientationFrame（v7.7 TR-1.6）', () => {
       layer.captureMixerPose();
       layer.advanceFrame(1 / 30);
       const frozen = layer.freezeOrientation(0, 1 / 30, true);
+      expect(armFrameAudit((layer as unknown as { normBones: Map<string, NormalizedBoneRef> }).normBones)).toBeUndefined();
       layer.applyHeadOverlay(0, true, 1 / 30, 1);
       const anim = (layer as unknown as { anim: { root: { yaw: number }; frameYaw: number; snapshot: { elapsedMs: number } } }).anim;
       const rootYaw = anim.root.yaw;
@@ -131,6 +132,27 @@ describe('VrmPoseLayer 同帧 OrientationFrame（v7.7 TR-1.6）', () => {
       if (previous) roots[rootId] = previous;
       else delete roots[rootId];
     }
+  });
+});
+
+describe('VrmPoseLayer 父节点旋转判伪（v7.7 TR-1.4）', () => {
+  it('无父节点时 parentWorldYaw=null；旋转父节点只被记录，不改变 scene.rotation.y 与 REST', () => {
+    const bare = makeRig(); bare.layer.captureBase(); bare.layer.advanceFrame(1 / 30);
+    expect(bare.layer.freezeOrientation(0, 1 / 30, true).parentWorldYaw).toBeNull();
+    const { layer, scene } = makeRig();
+    const parent = new THREE.Object3D(); parent.rotation.y = 0.35; parent.add(scene); parent.updateMatrixWorld(true);
+    layer.captureBase(true); layer.setSleeping(true);
+    const restBefore = layer.restSummary.hash;
+    layer.advanceFrame(1 / 30);
+    const frame = layer.freezeOrientation(0, 1 / 30, true);
+    layer.applyHeadOverlay(0, true, 1 / 30, 1); layer.applyBodyIdle(0, 1 / 30, false, true);
+    expect(frame.parentWorldYaw).toBeCloseTo(0.35, 6);
+    expect(frame.effectiveBodyYaw).toBeCloseTo(Math.PI + frame.delta, 6);
+    expect(scene.rotation.y).toBeCloseTo(frame.effectiveBodyYaw, 6);
+    expect(layer.restSummary.hash).toBe(restBefore);
+    const worldQ = scene.getWorldQuaternion(new THREE.Quaternion());
+    const expected = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35 + frame.effectiveBodyYaw, 0));
+    expect(worldQ.angleTo(expected)).toBeLessThan(1e-5);
   });
 });
 

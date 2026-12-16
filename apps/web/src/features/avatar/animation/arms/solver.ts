@@ -31,7 +31,11 @@ const PALM_ROLLS = new WeakMap<Map<string, NormalizedBoneRef>, Map<Side, PalmRol
 export interface ArmFrameAudit { frameId: number; yaw: number; upper: ArmVec; lower: ArmVec }
 const ARM_FRAMES = new WeakMap<Map<string, NormalizedBoneRef>, ArmFrameAudit>();
 const ARM_FRAME_IDS = new WeakMap<Map<string, NormalizedBoneRef>, number>();
-export function setArmFrameId(bones: Map<string, NormalizedBoneRef>, frameId: number): void { ARM_FRAME_IDS.set(bones, frameId); }
+export function setArmFrameId(bones: Map<string, NormalizedBoneRef>, frameId: number): void {
+  ARM_FRAME_IDS.set(bones, frameId);
+  // v7.7：新一帧开始即清空上次求解审计；本帧无手臂求解写入时保持 null，不把旧帧冒充当前帧。
+  ARM_FRAMES.delete(bones);
+}
 export function armFrameAudit(bones: Map<string, NormalizedBoneRef>): ArmFrameAudit | undefined { return ARM_FRAMES.get(bones); }
 
 function palmRollsOf(bones: Map<string, NormalizedBoneRef>): Map<Side, PalmRoll> {

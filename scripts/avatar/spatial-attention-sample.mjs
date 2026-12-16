@@ -109,6 +109,7 @@ function normalizeSample(row) {
       rootYaw: finiteOrNull(spatial.rootYaw),
       delta: finiteOrNull(spatial.delta),
       effectiveBodyYaw: finiteOrNull(spatial.effectiveBodyYaw),
+      parentWorldYaw: finiteOrNull(spatial.parentWorldYaw),
       sceneRotationY: finiteOrNull(spatial.sceneRotationY),
       decision: normalizeDecision(spatial.decision),
       head: normalizeHeadOverlay(spatial.headOverlay),
@@ -149,6 +150,9 @@ export function summarizeSpatialSample(payload = {}) {
   const restDrifts = restSamples.map((rest) => rest.drift).filter((drift) => drift !== null);
   const firstRest = restSamples[0] ?? null;
   const finalRest = [...restSamples].reverse().find((rest) => rest.hash !== null) ?? null;
+  const parentYaws = withSpatial
+    .map((row) => row.spatial.parentWorldYaw)
+    .filter((value) => value !== null);
   const armRows = withSpatial.filter((row) => row.spatial.arm !== null);
   const armFrameRows = armRows.filter((row) => row.spatial.arm.frameId !== null && row.spatial.frameId !== null);
   const armYawRows = armRows.filter((row) => row.spatial.arm.yaw !== null && row.spatial.delta !== null);
@@ -186,6 +190,11 @@ export function summarizeSpatialSample(payload = {}) {
         distinctHashes: restHashes.slice(0, 16),
         distinctHashCount: restHashes.length,
         maxDrift: restDrifts.length ? Number(Math.max(...restDrifts).toFixed(5)) : null,
+      },
+      parentWorld: {
+        samples: parentYaws.length,
+        distinct: [...new Set(parentYaws.map((value) => Number(value.toFixed(6))))].slice(0, 16),
+        maxAbs: parentYaws.length ? Number(Math.max(...parentYaws.map(Math.abs)).toFixed(6)) : null,
       },
       arm: {
         samples: armRows.length,

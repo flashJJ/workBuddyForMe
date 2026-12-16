@@ -228,6 +228,26 @@ test('手臂求解审计按同帧 frameId 与 delta 对齐，错配可检出', (
   assert.deepEqual(malformed.samples[0].spatial.arm, { frameId: null, yaw: null, upper: null, lower: null });
 });
 
+test('父节点世界 yaw 独立采样：缺失保持 null，非法归 null', () => {
+  const report = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [
+      spatialSample({ frameId: 70, parentWorldYaw: 0 }),
+      spatialSample({ at: 100, frameId: 73, parentWorldYaw: 0.35 }),
+      spatialSample({ at: 200, frameId: 76, parentWorldYaw: Number.NaN }),
+    ],
+    pageErrors: [],
+  });
+  assert.equal(report.samples[0].spatial.parentWorldYaw, 0);
+  assert.equal(report.samples[1].spatial.parentWorldYaw, 0.35);
+  assert.equal(report.samples[2].spatial.parentWorldYaw, null);
+  assert.deepEqual(report.summary.parentWorld, {
+    samples: 2, distinct: [0, 0.35], maxAbs: 0.35,
+  });
+  const empty = summarizeSpatialSample({ capability: { vrm: true }, samples: [], pageErrors: [] });
+  assert.deepEqual(empty.summary.parentWorld, { samples: 0, distinct: [], maxAbs: null });
+});
+
 test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱敏', () => {
   const report = summarizeSpatialSample({
     capability: { probeAvailable: true, vrm: true, lookAt: true, headBone: true, modelHash: 'C:\\bad' },

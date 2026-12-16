@@ -68,10 +68,16 @@ describe('VrmDebugProbe trace export', () => {
     expect(snapshot.headOverlay).toEqual(headOverlay);
     expect(snapshot.rest).toEqual(restSummary);
     expect(snapshot.arm).toEqual(armFrame);
+    const withParent = spatialDebugSnapshot({
+      behavior: { id: null }, scriptMotion: null,
+      orientationFrame: { parentWorldYaw: 0.35 } as never,
+    });
+    expect(withParent.parentWorldYaw).toBe(0.35);
     const bare = spatialDebugSnapshot({ behavior: { id: null }, scriptMotion: null });
     expect(bare.headOverlay).toBeNull();
     expect(bare.rest).toBeNull();
     expect(bare.arm).toBeNull();
+    expect(bare.parentWorldYaw).toBeNull();
   });
 
   it('dev yaw 注入校验范围、单调 generation 与 TTL，clear/spatialDebug 走当前 pose', () => {
