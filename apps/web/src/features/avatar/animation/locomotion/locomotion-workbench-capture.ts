@@ -8,11 +8,12 @@ import type { NormalizedBoneRef } from '../../pose/bones';
 import type { GaitRigGeometry } from './gait-trajectory';
 
 export const GAIT_WORKBENCH_NODE_NAMES = {
-  hips: 'hips', leftUpperLeg: 'leftUpperLeg', rightUpperLeg: 'rightUpperLeg',
+  spine: 'spine', hips: 'hips', leftUpperLeg: 'leftUpperLeg', rightUpperLeg: 'rightUpperLeg',
   leftLowerLeg: 'leftLowerLeg', rightLowerLeg: 'rightLowerLeg',
   leftFoot: 'leftFoot', rightFoot: 'rightFoot',
   leftToes: 'leftToes', rightToes: 'rightToes',
   leftUpperArm: 'leftUpperArm', rightUpperArm: 'rightUpperArm',
+  leftLowerArm: 'leftLowerArm', rightLowerArm: 'rightLowerArm',
 } as const;
 export type GaitWorkbenchNodeKey = keyof typeof GAIT_WORKBENCH_NODE_NAMES;
 export type GaitWorkbenchSide = 'left' | 'right';
@@ -99,6 +100,9 @@ export function captureGaitRig(vrm: VRM): CapturedGaitRig | null {
   const footForwardOffset = (baseLeft.z + baseRight.z) / 2;
   const touchedKeys: GaitWorkbenchNodeKey[] = ['hips', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg',
     'rightLowerLeg', 'leftFoot', 'rightFoot', 'leftUpperArm', 'rightUpperArm'];
+  if (nodes.spine) touchedKeys.push('spine');
+  if (nodes.leftLowerArm) touchedKeys.push('leftLowerArm');
+  if (nodes.rightLowerArm) touchedKeys.push('rightLowerArm');
   const touched = touchedKeys.map((key) => nodes[key]!);
   const baselineLocal = new Map<THREE.Object3D, { position: THREE.Vector3; quaternion: THREE.Quaternion }>();
   for (const node of touched) {

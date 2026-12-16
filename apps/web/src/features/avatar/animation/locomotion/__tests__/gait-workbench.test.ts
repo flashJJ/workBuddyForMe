@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
-import { GaitWorkbench } from './locomotion-workbench';
+import { GaitWorkbench } from '../locomotion-workbench';
 
 function makeRig(): {
   vrm: VRM;
@@ -20,13 +20,15 @@ function makeRig(): {
     return node;
   };
   const hips = add('hips', scene, 0, 0.8, 0);
+  const spine = add('spine', hips, 0, 0.1, 0);
   for (const side of ['left', 'right'] as const) {
     const x = side === 'left' ? 0.09 : -0.09;
     const upper = add(`${side}UpperLeg`, hips, x, 0, 0);
     const lower = add(`${side}LowerLeg`, upper, 0, -0.39, 0.09);
     const foot = add(`${side}Foot`, lower, 0, -0.39, -0.09);
     add(`${side}Toes`, foot, 0, 0, 0.07);
-    add(`${side}UpperArm`, scene, side === 'left' ? 0.2 : -0.2, 1.3, 0);
+    const arm = add(`${side}UpperArm`, spine, side === 'left' ? 0.2 : -0.2, 0.4, 0);
+    add(`${side}LowerArm`, arm, 0, -0.25, 0);
   }
   scene.updateMatrixWorld(true);
   const humanoid = {
@@ -37,7 +39,7 @@ function makeRig(): {
     scene,
     nodes: Object.fromEntries(map),
     touchedNames: ['hips', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg',
-      'leftFoot', 'rightFoot', 'leftUpperArm', 'rightUpperArm'],
+      'leftFoot', 'rightFoot', 'leftUpperArm', 'rightUpperArm', 'spine', 'leftLowerArm', 'rightLowerArm'],
   };
 }
 
@@ -57,10 +59,11 @@ describe('v7.8 Task 2 隔离步态工装（additive:false）', () => {
     const initial = workbench.snapshot();
     expect(initial.active).toBe(true);
     expect(initial.applyMode).toBe('additive:false-baseline-reset');
-    expect(initial.touchedBones).toBe(9);
+    expect(initial.touchedBones).toBe(12);
 
     let maxSwingY = -Infinity;
     let armSwingSeen = 0;
+    let spineTwistSeen = 0;
     for (let i = 0; i < 90; i += 1) {
       const snap = workbench.step(1 / 60)!;
       expect(snap).not.toBeNull();
@@ -83,9 +86,11 @@ describe('v7.8 Task 2 隔离步态工装（additive:false）', () => {
       const rightArm = nodes.rightUpperArm!.quaternion;
       expect(leftArm.x).toBeCloseTo(-rightArm.x, 6);
       expect(Number.isFinite(leftArm.x) && Number.isFinite(rightArm.x)).toBe(true);
+      if (Math.abs(nodes.spine!.quaternion.y) > 0.005) spineTwistSeen += 1;
     }
     expect(maxSwingY).toBeGreaterThan(0.02);
     expect(armSwingSeen).toBeGreaterThan(10);
+    expect(spineTwistSeen).toBeGreaterThan(5);
     expect(workbench.snapshot().rest.beforeEqualsNow).toBe(true);
     expect(workbench.restore()).toBe(true);
     expect(workbench.snapshot().baselineRestored).toBe(true);

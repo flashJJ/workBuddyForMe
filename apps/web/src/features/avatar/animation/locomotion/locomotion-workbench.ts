@@ -208,6 +208,12 @@ export class GaitWorkbench {
     };
   }
 
+  private applyWorldDelta(node: THREE.Object3D, baseLocalQ: THREE.Quaternion, deltaWorld: THREE.Quaternion): void {
+    const parentQ = node.parent ? node.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+    const localDelta = parentQ.clone().invert().multiply(deltaWorld).multiply(parentQ);
+    node.quaternion.copy(localDelta.multiply(baseLocalQ));
+  }
+
   private applyPose(c: CapturedGaitRig, pose: GaitPose): void {
     for (const [node, base] of c.baselineLocal) {
       node.position.copy(base.position);
@@ -224,12 +230,32 @@ export class GaitWorkbench {
       hips.position.copy(hips.parent.worldToLocal(c.hipsBaseWorld.clone().add(delta)));
     }
     this.vrm.scene.updateMatrixWorld(true);
+    const up = new THREE.Vector3(0, 1, 0);
+    const baseOf = (node: THREE.Object3D) => c.baselineLocal.get(node)!.quaternion;
+    if (pose.pelvisYawRad !== 0) {
+      this.applyWorldDelta(hips, baseOf(hips), new THREE.Quaternion().setFromAxisAngle(up, pose.pelvisYawRad));
+      this.vrm.scene.updateMatrixWorld(true);
+    }
+    const spine = c.nodes.spine;
+    if (spine && pose.chestYawRad !== pose.pelvisYawRad) {
+      // 脊柱相对骨盆反向扭转，使胸/肩总世界 yaw 达到 pose.chestYawRad。
+      this.applyWorldDelta(spine, baseOf(spine),
+        new THREE.Quaternion().setFromAxisAngle(up, pose.chestYawRad - pose.pelvisYawRad));
+      this.vrm.scene.updateMatrixWorld(true);
+    }
     for (const side of ['left', 'right'] as GaitWorkbenchSide[]) {
       const arm = c.nodes[`${side}UpperArm`]!;
-      const armParentQ = arm.parent ? arm.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
       const swingQ = new THREE.Quaternion().setFromAxisAngle(c.leftAxis, -pose.armSwing[side]);
-      const armWorld = swingQ.multiply(c.baselineArmWorldQuat[side].clone());
-      arm.quaternion.copy(armParentQ.clone().invert().multiply(armWorld));
+      this.applyWorldDelta(arm, baseOf(arm), swingQ);
+      const forearm = c.nodes[`${side}LowerArm`];
+      if (forearm) {
+        const forward = Math.max(0, Math.min(1, pose.armSwing[side] / 0.48));
+        if (forward > 1e-4) {
+          // 摆臂向前时肘部额外弯曲；随上臂/躯干继承，不独立改世界朝向。
+          this.applyWorldDelta(forearm, baseOf(forearm),
+            new THREE.Quaternion().setFromAxisAngle(c.leftAxis, -0.3 * forward));
+        }
+      }
       const target = pose.feet[side].target;
       const targetWorld = new THREE.Vector3(
         c.origin.x + c.leftAxis.x * target.x + c.forwardAxis.x * target.z,
@@ -256,8 +282,10 @@ export class GaitWorkbench {
       })) {
         this.errors += 1;
       }
+      const pitchQ = new THREE.Quaternion().setFromAxisAngle(c.leftAxis, -pose.feet[side].pitchRad);
+      const footWorldQ = pitchQ.multiply(c.baselineFootWorldQuat[side].clone());
       const footParentQ = foot.parent ? foot.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
-      foot.quaternion.copy(footParentQ.invert().multiply(c.baselineFootWorldQuat[side]));
+      foot.quaternion.copy(footParentQ.invert().multiply(footWorldQ));
     }
     this.vrm.scene.updateMatrixWorld(true);
     this.frameCount += 1;

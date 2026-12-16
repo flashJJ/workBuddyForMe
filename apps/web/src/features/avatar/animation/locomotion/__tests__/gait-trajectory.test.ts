@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalToRigPoint, createGaitProfile, createGaitState, stepGaitState,
   type GaitCommand, type GaitPose, type GaitProfile, type GaitState,
-} from './gait-trajectory';
-import { solveGaitLeg } from './gait-leg-solver';
+} from '../gait-trajectory';
+import { solveGaitLeg } from '../gait-leg-solver';
 
 const RIG = {
   hipHeight: 0.785, upperLegLength: 0.4, lowerLegLength: 0.4,
@@ -74,6 +74,10 @@ describe('v7.8 Task 2 程序化步态目标（TR-2.1）', () => {
       expect(pose.feet.right.target.y).toBe(RIG.ankleHeight);
       expect(pose.armSwing.left).toBeCloseTo(0, 12);
       expect(pose.armSwing.right).toBeCloseTo(0, 12);
+      expect(pose.pelvisYawRad).toBeCloseTo(0, 12);
+      expect(pose.chestYawRad).toBeCloseTo(0, 12);
+      expect(pose.feet.left.pitchRad).toBe(0);
+      expect(pose.feet.right.pitchRad).toBe(0);
       expectReachable(pose);
     }
   });
@@ -151,6 +155,30 @@ describe('v7.8 Task 2 程序化步态目标（TR-2.1）', () => {
     const after = runFrames(settled, { speed: 0 }, 20, profile);
     expect(after.state.phase).toBe(settled.phase);
     expect(after.state.root).toEqual(settled.root);
+  });
+
+  it('自然度细节：摆动脚踝俯仰、支撑脚跟放平、骨盆与胸部反向扭转', () => {
+    const { poses } = runFrames(createGaitState(RIG)!, { speed: 0.35 }, 120, profile);
+    let minPitch = Infinity, maxPitch = -Infinity, maxPelvis = 0, maxChest = 0;
+    for (const pose of poses) {
+      for (const side of ['left', 'right'] as const) {
+        const foot = pose.feet[side];
+        minPitch = Math.min(minPitch, foot.pitchRad);
+        maxPitch = Math.max(maxPitch, foot.pitchRad);
+        if (foot.stance && foot.localPhase > profile.heelSettlePhase + 1e-9) {
+          expect(foot.pitchRad).toBe(0);
+        }
+      }
+      expect(pose.pelvisYawRad).toBeCloseTo(
+        -pose.chestYawRad * (profile.pelvisYawRad / profile.chestYawRad), 10,
+      );
+      maxPelvis = Math.max(maxPelvis, Math.abs(pose.pelvisYawRad));
+      maxChest = Math.max(maxChest, Math.abs(pose.chestYawRad));
+    }
+    expect(minPitch).toBeLessThan(-profile.toeOffRad * 0.8);
+    expect(maxPitch).toBeGreaterThan(profile.heelStrikeRad * 0.8);
+    expect(maxPelvis).toBeGreaterThan(profile.pelvisYawRad * 0.9);
+    expect(maxChest).toBeGreaterThan(profile.chestYawRad * 0.9);
   });
 
   it('原地转向输入：yaw 推进、双脚交替摆动、目标仍可达', () => {

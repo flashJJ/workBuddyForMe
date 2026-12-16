@@ -1,122 +1,22 @@
 /**
  * v7.8 Task 2：程序化步态目标生成（纯逻辑，不依赖 three/VRM 控制器）。
- * 数学坐标：canonical ground frame，x 向左、y 向上（0 为站立踝基线）、z 向前；
+ * canonical ground frame：x 向左、y 向上（0 为站立踝基线）、z 向前；
  * 世界地面 x,z 用根位移与 yaw 合成；IK 由 gait-leg-solver 负责可达/软化。
  */
 import { gaitSupportEvents, normalizeGaitPhase } from './gait-phase';
+import {
+  LOCOMOTION_GAIT_SCHEMA,
+  type GaitCommand, type GaitFootState, type GaitPose, type GaitProfile,
+  type GaitRigGeometry, type GaitSide, type GaitState, type GaitVec2, type GaitVec3, type RigAxisSigns,
+} from './gait-types';
 
-export const LOCOMOTION_GAIT_SCHEMA = '7.8-gait-trajectory-v1';
-export type GaitSide = 'left' | 'right';
-
-export interface GaitVec3 { x: number; y: number; z: number }
-export interface GaitVec2 { x: number; z: number }
-export interface GaitRigGeometry {
-  hipHeight: number;
-  upperLegLength: number;
-  lowerLegLength: number;
-  footHalfWidth: number;
-  /** 站立时踝骨相对根中心的 z 偏移 */
-  footForwardOffset?: number;
-  /** 站立踝高；canonical y=0 为踝基线时保持 0 */
-  ankleHeight?: number;
-}
-export interface RigAxisSigns { forwardSign: 1 | -1; leftSign: 1 | -1 }
-export interface GaitProfile {
-  cadenceHz: number;
-  stanceDuty: number;
-  swingHeight: number;
-  hipBob: number;
-  hipSway: number;
-  armSwingRad: number;
-  maxSpeed: number;
-  acceleration: number;
-  deceleration: number;
-  maxTurnRate: number;
-  stopSpeed: number;
-  /** 停止收步时步频倍率，避免摆动脚长时间悬空 */
-  stopSwingSpeedup: number;
-}
-export interface GaitCommand { speed: number; turnRate?: number }
-
-export interface GaitFootState { plant: GaitVec2; swingFrom: GaitVec2 | null; swingTo: GaitVec2 | null }
-export interface GaitState {
-  schema: typeof LOCOMOTION_GAIT_SCHEMA;
-  atSeconds: number;
-  phase: number;
-  speed: number;
-  yaw: number;
-  turnRate: number;
-  root: GaitVec2;
-  feet: { left: GaitFootState; right: GaitFootState };
-}
-export interface GaitFootTarget {
-  stance: boolean;
-  localPhase: number;
-  target: GaitVec3;
-}
-export interface GaitPose {
-  schema: typeof LOCOMOTION_GAIT_SCHEMA;
-  atSeconds: number;
-  phase: number;
-  speed: number;
-  yaw: number;
-  turnRate: number;
-  root: GaitVec2;
-  hip: GaitVec3;
-  feet: { left: GaitFootTarget; right: GaitFootTarget };
-  armSwing: { left: number; right: number };
-  support: { left: { stance: boolean; swing: boolean }; right: { stance: boolean; swing: boolean } };
-}
+export * from './gait-types';
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smoothstep = (t: number): number => t * t * (3 - 2 * t);
 const wrapAngle = (value: number): number => Math.atan2(Math.sin(value), Math.cos(value));
-
-export function createGaitProfile(
-  rig: GaitRigGeometry,
-  overrides: Partial<GaitProfile> = {},
-): GaitProfile | null {
-  if (!rig || ![rig.hipHeight, rig.upperLegLength, rig.lowerLegLength, rig.footHalfWidth]
-    .every((value) => finite(value) && value > 0)) return null;
-  const leg = rig.upperLegLength + rig.lowerLegLength;
-  const profile: GaitProfile = {
-    cadenceHz: 1.0, stanceDuty: 0.6,
-    swingHeight: 0.08 * leg, hipBob: 0.02 * rig.hipHeight, hipSway: 0.012 * leg,
-    armSwingRad: 0.35, maxSpeed: 0.45, acceleration: 0.5, deceleration: 2.0,
-    maxTurnRate: 1.8, stopSpeed: 0.05, stopSwingSpeedup: 1.5,
-    ...overrides,
-  };
-  if (![profile.cadenceHz, profile.stanceDuty, profile.swingHeight, profile.hipBob, profile.hipSway,
-    profile.armSwingRad, profile.maxSpeed, profile.acceleration, profile.deceleration,
-    profile.maxTurnRate, profile.stopSpeed, profile.stopSwingSpeedup].every(finite)) return null;
-  if (!(profile.cadenceHz > 0 && profile.cadenceHz <= 2.5)) return null;
-  if (!(profile.stanceDuty >= 0.5 && profile.stanceDuty < 1)) return null;
-  if (profile.swingHeight < 0 || profile.hipBob < 0 || profile.hipSway < 0 || profile.armSwingRad < 0) return null;
-  if (!(profile.maxSpeed > 0 && profile.acceleration > 0 && profile.deceleration > 0 &&
-    profile.maxTurnRate > 0 && profile.stopSpeed > 0)) return null;
-  if (!(profile.stopSwingSpeedup >= 1 && profile.stopSwingSpeedup <= 3)) return null;
-  const forwardOffset = rig.footForwardOffset ?? 0;
-  const ankleHeight = rig.ankleHeight ?? 0;
-  if (!finite(forwardOffset) || !finite(ankleHeight)) return null;
-  return profile;
-}
-
-export function createGaitState(rig: GaitRigGeometry): GaitState | null {
-  if (!rig || !(finite(rig.footHalfWidth) && rig.footHalfWidth > 0)) return null;
-  const z = rig.footForwardOffset ?? 0;
-  if (!finite(z)) return null;
-  const half = rig.footHalfWidth;
-  return {
-    schema: LOCOMOTION_GAIT_SCHEMA, atSeconds: 0, phase: 0, speed: 0, yaw: 0, turnRate: 0,
-    root: { x: 0, z: 0 },
-    feet: {
-      left: { plant: { x: half, z }, swingFrom: null, swingTo: null },
-      right: { plant: { x: -half, z }, swingFrom: null, swingTo: null },
-    },
-  };
-}
 
 function localPhaseOf(phase: number, side: GaitSide): number {
   const normalized = normalizeGaitPhase(phase - (side === 'left' ? 0 : 0.5));
@@ -130,7 +30,20 @@ function worldToLocalXZ(world: GaitVec2, root: GaitVec2, yaw: number): GaitVec2 
   return { x: dx * c - dz * s, z: dx * s + dz * c };
 }
 
-/**  swung foot 落点预测：按当前 yaw/speed/turnRate 外推剩余摆动时间内的根位移与朝向。 */
+/** 摆动脚踝俯仰：蹬离跖屈 -> 中段背屈 -> 脚跟落地背屈。 */
+function swingPitch(u: number, profile: GaitProfile): number {
+  if (u < 0.18) return -profile.toeOffRad * smoothstep(u / 0.18);
+  if (u < 0.72) return lerp(-profile.toeOffRad, profile.dorsiflexRad, smoothstep((u - 0.18) / 0.54));
+  return lerp(profile.dorsiflexRad, profile.heelStrikeRad, smoothstep((u - 0.72) / 0.28));
+}
+
+/** 支撑初期脚跟放平：从 heelStrikeRad 平滑回到 0。 */
+function stancePitch(localPhase: number, profile: GaitProfile): number {
+  if (profile.heelSettlePhase <= 0 || localPhase >= profile.heelSettlePhase) return 0;
+  return profile.heelStrikeRad * (1 - smoothstep(localPhase / profile.heelSettlePhase));
+}
+
+/** 摆动脚落点预测：按当前 yaw/speed/turnRate 外推剩余摆动时间内的根位移与朝向。 */
 function predictPlant(
   side: GaitSide,
   state: Pick<GaitState, 'root' | 'yaw' | 'speed' | 'turnRate'>,
@@ -214,6 +127,7 @@ export function stepGaitState(
   const targetFeet = {} as GaitPose['feet'];
   const ankleHeight = rig.ankleHeight ?? 0;
   const duty = profile.stanceDuty;
+  const activity = clamp(Math.max(speed / profile.stopSpeed, Math.abs(turnRate) / 0.5), 0, 1);
   for (const side of ['left', 'right'] as const) {
     const prevLocal = localPhaseOf(previous.phase, side);
     const nextLocal = localPhaseOf(nextPhase, side);
@@ -246,6 +160,7 @@ export function stepGaitState(
       targetFeet[side] = {
         stance: true, localPhase: nextLocal,
         target: { x: local.x, y: ankleHeight, z: local.z },
+        pitchRad: stancePitch(nextLocal, profile) * activity,
       };
     } else {
       const u = clamp((nextLocal - duty) / (1 - duty), 0, 1);
@@ -258,14 +173,15 @@ export function stepGaitState(
       targetFeet[side] = {
         stance: false, localPhase: nextLocal,
         target: { x: local.x, y: ankleHeight + lift, z: local.z },
+        pitchRad: swingPitch(u, profile) * activity,
       };
     }
   }
-  const activity = clamp(Math.max(speed / profile.stopSpeed, Math.abs(turnRate) / 0.5), 0, 1);
   // 双支撑（phase 0/.5）髋部略低于站立高度，单支撑中期回到站立高度；便于前伸脚可达。
   const hipDrop = profile.hipBob * activity * (0.5 + 0.5 * Math.cos(4 * Math.PI * nextPhase));
   const sway = profile.hipSway * activity * Math.sin(2 * Math.PI * nextPhase);
   const armCos = profile.armSwingRad * activity * Math.cos(2 * Math.PI * nextPhase);
+  const twist = activity * Math.cos(2 * Math.PI * nextPhase);
   const armSwing = {
     left: armCos === 0 ? 0 : -armCos,
     right: armCos === 0 ? 0 : armCos,
@@ -277,8 +193,9 @@ export function stepGaitState(
   const pose: GaitPose = {
     schema: LOCOMOTION_GAIT_SCHEMA, atSeconds: state.atSeconds, phase: nextPhase, speed, yaw, turnRate, root,
     hip: { x: sway, y: rig.hipHeight - hipDrop, z: 0 },
-    feet: targetFeet,
-    armSwing,
+    feet: targetFeet, armSwing,
+    pelvisYawRad: -profile.pelvisYawRad * twist,
+    chestYawRad: profile.chestYawRad * twist,
     support: { left: { stance: nextSupport.left.stance, swing: nextSupport.left.swing },
       right: { stance: nextSupport.right.stance, swing: nextSupport.right.swing } },
   };
