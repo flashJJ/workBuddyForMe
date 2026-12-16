@@ -157,7 +157,7 @@ export class VrmPoseLayer {
   get behaviorClaims(): readonly BehaviorClaim[] { return this.anim.frameResult?.claims ?? []; }
 
   /** v7.7：最近一次冻结的身体/手臂/道具共同朝向。 */
-  get orientationFrame(): OrientationFrame | null { return this.orientation.frame; }
+  get orientationFrame(): OrientationFrame | null { return this.orientation.frame; } get headOverlayDebug() { return this.headOverlay.debug; }
   get bodyYaw(): number { return this.vrm.scene.rotation.y; } // 采样只读 scene 实际回读角
 
   /** T1.8：行为观测快照（dev 预览面板 / __petDebug.behaviors） */

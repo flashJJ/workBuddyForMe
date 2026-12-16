@@ -99,6 +99,55 @@ test('VRM0 的 baseSceneRotationY=π 不计入 scene 回读误差', () => {
   assert.equal(report.samples[0].spatial.effectiveBodyYaw, Math.PI + 0.5);
 });
 
+test('头颈叠加角与 lookAt 目标纳入采样；缺失/非法字段保持 null', () => {
+  const report = summarizeSpatialSample({
+    capability: {
+      probeAvailable: true, vrm: true, lookAt: true, headBone: true, neckBone: true,
+      footBones: { left: true, right: true }, modelHash: '1234abcd', actors: 1,
+    },
+    samples: [
+      spatialSample({
+        frameId: 30, attentionYaw: 0.5,
+        headOverlay: {
+          headYaw: 0.21, headPitch: -0.08, spineYaw: 0.04,
+          eyeSaccade: { yaw: 0.01, pitch: 0.002 },
+          headSaccade: { yaw: 0.02, pitch: -0.01 },
+          lookAt: true, gazeTarget: [1, 2, 3],
+        },
+      }),
+      spatialSample({
+        at: 100, frameId: 33, headOverlay: {
+          headYaw: Number.NaN, headPitch: Number.POSITIVE_INFINITY, spineYaw: 0.02,
+          lookAt: false, gazeTarget: [1, Number.NaN, 3],
+        },
+      }),
+      spatialSample({ at: 200, frameId: 36, headOverlay: null }),
+    ],
+    pageErrors: [],
+  });
+  assert.deepEqual(report.samples[0].spatial.head, {
+    headYaw: 0.21, headPitch: -0.08, spineYaw: 0.04,
+    eyeSaccade: { yaw: 0.01, pitch: 0.002 },
+    headSaccade: { yaw: 0.02, pitch: -0.01 },
+    lookAt: true, gazeTarget: [1, 2, 3],
+  });
+  assert.equal(report.samples[1].spatial.head.headYaw, null);
+  assert.equal(report.samples[1].spatial.head.headPitch, null);
+  assert.equal(report.samples[1].spatial.head.spineYaw, 0.02);
+  assert.equal(report.samples[1].spatial.head.gazeTarget, null);
+  assert.equal(report.samples[1].spatial.head.lookAt, false);
+  assert.equal(report.samples[2].spatial.head, null);
+  assert.deepEqual(report.summary.head, {
+    samples: 2, maxAbsHeadYaw: 0.21, maxAbsHeadPitch: 0.08,
+    maxAbsSpineYaw: 0.04, gazeTargetSamples: 1,
+  });
+  const empty = summarizeSpatialSample({ capability: { vrm: true }, samples: [], pageErrors: [] });
+  assert.deepEqual(empty.summary.head, {
+    samples: 0, maxAbsHeadYaw: null, maxAbsHeadPitch: null,
+    maxAbsSpineYaw: null, gazeTargetSamples: 0,
+  });
+});
+
 test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱敏', () => {
   const report = summarizeSpatialSample({
     capability: { probeAvailable: true, vrm: true, lookAt: true, headBone: true, modelHash: 'C:\\bad' },

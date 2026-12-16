@@ -45,6 +45,24 @@ export class VrmHeadOverlay {
 
   get rigPitch(): number { return this.pitchSign; }
 
+  /** v7.7 只读采样：头颈叠加角与眼睛目标（不写骨骼，不含 morph/文本）。 */
+  get debug(): {
+    headYaw: number; headPitch: number; spineYaw: number;
+    eyeSaccade: { yaw: number; pitch: number };
+    headSaccade: { yaw: number; pitch: number };
+    lookAt: boolean;
+    gazeTarget: [number, number, number] | null;
+  } {
+    const target = this.gazeTarget.position;
+    const targetValid = [target.x, target.y, target.z].every(Number.isFinite);
+    return {
+      headYaw: this.headYaw, headPitch: this.headPitch, spineYaw: this.spineYaw,
+      eyeSaccade: { ...this.eyeSaccade }, headSaccade: { ...this.headSaccade },
+      lookAt: Boolean(this.vrm.lookAt),
+      gazeTarget: this.vrm.lookAt && targetValid ? [target.x, target.y, target.z] : null,
+    };
+  }
+
   setGaze(nx: number, ny: number): void {
     const [x, y] = normalizeGaze(nx, ny);
     this.gazeNx = x;

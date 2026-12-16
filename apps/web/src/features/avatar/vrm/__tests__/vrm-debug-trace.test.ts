@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AttentionTarget } from '@wbfm/shared/schemas';
 import { installVrmDebugProbe, removeVrmDebugProbe, type VrmDebugProbe } from '../vrm-debug';
 import { VrmPoseTrace } from '../vrm-pose-trace';
+import { spatialDebugSnapshot } from '../pose-trace-wiring';
 
 /** T9.2：CDP 使用的 probe.trace 必须随每个演员实例独立暴露。 */
 afterEach(() => {
@@ -50,6 +51,20 @@ describe('VrmDebugProbe trace export', () => {
     expect(JSON.parse(JSON.stringify(probe?.trace.snapshot()))).toBeTruthy();
     removeVrmDebugProbe(probe);
     expect((window as any).__vrmDebugAll).toHaveLength(0);
+  });
+
+  it('spatialDebug 暴露头颈叠加与 lookAt 目标的只读快照', () => {
+    const headOverlay = {
+      headYaw: 0.21, headPitch: -0.08, spineYaw: 0.04,
+      eyeSaccade: { yaw: 0.01, pitch: 0 }, headSaccade: { yaw: 0.02, pitch: -0.01 },
+      lookAt: true, gazeTarget: [1, 2, 3],
+    };
+    const snapshot = spatialDebugSnapshot({
+      behavior: { id: null }, scriptMotion: null, orientationFrame: null,
+      bodyYaw: 0.5, attentionDecision: null, headOverlayDebug: headOverlay,
+    });
+    expect(snapshot.headOverlay).toEqual(headOverlay);
+    expect(spatialDebugSnapshot({ behavior: { id: null }, scriptMotion: null }).headOverlay).toBeNull();
   });
 
   it('dev yaw 注入校验范围、单调 generation 与 TTL，clear/spatialDebug 走当前 pose', () => {

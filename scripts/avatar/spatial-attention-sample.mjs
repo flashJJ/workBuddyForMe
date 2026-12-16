@@ -54,6 +54,27 @@ function normalizeDecision(decision) {
   };
 }
 
+function normalizePair(value) {
+  if (!value || typeof value !== 'object') return null;
+  return { yaw: finiteOrNull(value.yaw), pitch: finiteOrNull(value.pitch) };
+}
+
+function normalizeHeadOverlay(input) {
+  if (!input || typeof input !== 'object') return null;
+  const gaze = Array.isArray(input.gazeTarget) && input.gazeTarget.length === 3 &&
+    input.gazeTarget.every((value) => typeof value === 'number' && Number.isFinite(value))
+    ? [input.gazeTarget[0], input.gazeTarget[1], input.gazeTarget[2]] : null;
+  return {
+    headYaw: finiteOrNull(input.headYaw),
+    headPitch: finiteOrNull(input.headPitch),
+    spineYaw: finiteOrNull(input.spineYaw),
+    eyeSaccade: normalizePair(input.eyeSaccade),
+    headSaccade: normalizePair(input.headSaccade),
+    lookAt: typeof input.lookAt === 'boolean' ? input.lookAt : null,
+    gazeTarget: gaze,
+  };
+}
+
 function normalizeSample(row) {
   const spatial = row?.spatial && typeof row.spatial === 'object' ? row.spatial : null;
   return {
@@ -70,6 +91,7 @@ function normalizeSample(row) {
       effectiveBodyYaw: finiteOrNull(spatial.effectiveBodyYaw),
       sceneRotationY: finiteOrNull(spatial.sceneRotationY),
       decision: normalizeDecision(spatial.decision),
+      head: normalizeHeadOverlay(spatial.headOverlay),
     } : null,
   };
 }
@@ -93,6 +115,13 @@ export function summarizeSpatialSample(payload = {}) {
   const capabilities = [...new Set(samples
     .map((row) => row.spatial?.decision?.capability)
     .filter((value) => typeof value === 'string'))];
+  const maxAbs = (key) => {
+    const values = withSpatial
+      .map((row) => row.spatial.head?.[key])
+      .filter((value) => typeof value === 'number' && Number.isFinite(value));
+    return values.length ? Number(Math.max(...values.map(Math.abs)).toFixed(5)) : null;
+  };
+  const headSamples = withSpatial.filter((row) => row.spatial.head !== null).map((row) => row.spatial.head);
   const timestamps = samples.map((row) => row.at).filter(Number.isFinite);
   const durationMs = timestamps.length >= 2 ? Math.round(timestamps.at(-1) - timestamps[0]) : null;
   const status = capability.vrm && capability.lookAt !== false && capability.headBone !== false ? 'ok' : 'degraded';
@@ -112,6 +141,13 @@ export function summarizeSpatialSample(payload = {}) {
       frameAdvance: frames.length >= 2 ? frames.at(-1) - frames[0] : null,
       maxSceneDeltaGap: gaps.length ? Number(Math.max(...gaps).toFixed(5)) : null,
       attentionCapabilities: capabilities,
+      head: {
+        samples: headSamples.length,
+        maxAbsHeadYaw: maxAbs('headYaw'),
+        maxAbsHeadPitch: maxAbs('headPitch'),
+        maxAbsSpineYaw: maxAbs('spineYaw'),
+        gazeTargetSamples: headSamples.filter((head) => Array.isArray(head.gazeTarget)).length,
+      },
       final: samples.length ? samples.at(-1) : null,
     },
     samples,
