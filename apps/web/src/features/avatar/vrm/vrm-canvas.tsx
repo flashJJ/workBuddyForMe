@@ -21,8 +21,7 @@ import { useMotionContent } from '../animation/content/use-motion-content';
 import { usePropContent } from './props/use-prop-content';
 import type { PropRegistry } from './props/prop-manifest';
 import type { ScreenDirection } from '../performance/attention/director';
-import { useVrmAttention } from './session/use-vrm-attention'; import { syncAttentionController } from './session/attention-controller-sync';
-import { clearDevAttentionOnModelChange } from '../performance/attention/dev-screen-store';
+import { useVrmAttention } from './session/use-vrm-attention'; import { syncAttentionController } from './session/attention-controller-sync'; import { useClearDevAttentionOnModelChange as useClearDevAttention } from '../performance/attention';
 
 export type { VrmControllerLike };
 export type { VRM } from '@pixiv/three-vrm';
@@ -275,12 +274,10 @@ export function VrmCanvas({
     };
   }, [contentReady]);
 
-  // 模型切换（含首次）：同一 session 内热替换
+  useClearDevAttention(fileRef, contentReady);
   React.useEffect(() => {
     if (!contentReady || !fileRef) return;
-    clearDevAttentionOnModelChange();
     void sessionRef.current?.loadModel(fileRef);
-    return () => clearDevAttentionOnModelChange();
   }, [fileRef, contentReady]);
 
   const pointerClass = interactive ? '' : 'pointer-events-none';

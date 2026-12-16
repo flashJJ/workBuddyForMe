@@ -3,4 +3,5 @@ export {
   getDevAttentionTarget,
   setDevAttentionTarget,
   subscribeDevAttention,
+  useClearDevAttentionOnModelChange,
 } from './dev-screen-store';
