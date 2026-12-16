@@ -17,7 +17,7 @@ import { armFrameAudit, reapplyPalms } from '../animation/arms/solver';
 import { VrmIdleOverlay } from './overlay/vrm-idle-overlay';
 import { VrmScriptMotionOverlay, SCRIPT_MOTION_MASK, type ScriptMotionOptions } from './overlay/script-motion/vrm-script-motion';
 import { excludeHeldArms } from '../animation/frame/regions';
-import { clampHeadChain } from '../pose/head-limit';
+import { clampHeadChain, measureBoneComposite } from '../pose/head-limit';
 import type { VrmPoseTrace } from './vrm-pose-trace';
 import { capturePoseBaseWithTrace, parentWorldYawOf } from './pose-trace-wiring';
 import { VrmLiveliness } from './overlay/vrm-liveliness';
@@ -157,7 +157,7 @@ export class VrmPoseLayer {
 
   /** v7.7：最近一次冻结的身体/手臂/道具共同朝向。 */
   get orientationFrame(): OrientationFrame | null { return this.orientation.frame; } get headOverlayDebug() { return this.headOverlay.debug; }
-  get restSummary() { const s = this.anim.skeleton; const d = s.restDigest(); return { bones: d.bones, hash: d.hash, drift: Number(s.restDrift().toFixed(6)) }; } get armFrame() { const a = armFrameAudit(this.normBones); return a ? { frameId: a.frameId, yaw: a.yaw, upper: a.upper, lower: a.lower } : null; }
+  get restSummary() { const s = this.anim.skeleton; const d = s.restDigest(); return { bones: d.bones, hash: d.hash, drift: Number(s.restDrift().toFixed(6)) }; } get armFrame() { const a = armFrameAudit(this.normBones); return a ? { frameId: a.frameId, yaw: a.yaw, upper: a.upper, lower: a.lower } : null; } get boneDebug() { return measureBoneComposite(this.normBones, this.anim.skeleton.rigFrame); }
   get bodyYaw(): number { return this.vrm.scene.rotation.y; } // 采样只读 scene 实际回读角
 
   /** T1.8：行为观测快照（dev 预览面板 / __petDebug.behaviors） */

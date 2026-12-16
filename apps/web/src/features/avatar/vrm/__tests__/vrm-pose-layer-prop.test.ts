@@ -187,6 +187,9 @@ describe('VrmPoseLayer pet attention（v7.7 TR-4.1/4.6）', () => {
     const arm = armFrameAudit((layer as unknown as { normBones: Map<string, NormalizedBoneRef> }).normBones);
     expect(arm?.frameId).toBe(frame.frameId);
     expect(arm?.yaw).toBeCloseTo(frame.delta, 6);
+    const bone = layer.boneDebug;
+    expect(bone?.head?.quat.every(Number.isFinite)).toBe(true);
+    expect(bone?.chain).not.toBeNull();
   });
 
   it('100 次目标切换只执行一个 TurnState 目标，scene 与 frame 不累积额外圈数', () => {

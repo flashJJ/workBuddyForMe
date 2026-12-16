@@ -95,6 +95,30 @@ function normalizeArm(input) {
   };
 }
 
+function normalizeBoneAngle(input) {
+  if (!input || typeof input !== 'object') return null;
+  const quat = Array.isArray(input.quat) && input.quat.length === 4 &&
+    input.quat.every((value) => typeof value === 'number' && Number.isFinite(value))
+    ? [input.quat[0], input.quat[1], input.quat[2], input.quat[3]] : null;
+  return { yaw: finiteOrNull(input.yaw), pitch: finiteOrNull(input.pitch), roll: finiteOrNull(input.roll), quat };
+}
+
+function normalizeBoneComposite(input) {
+  if (!input || typeof input !== 'object') return null;
+  const chain = input.chain && typeof input.chain === 'object'
+    ? {
+      yaw: finiteOrNull(input.chain.yaw),
+      pitch: finiteOrNull(input.chain.pitch),
+      roll: finiteOrNull(input.chain.roll),
+    } : null;
+  return {
+    head: normalizeBoneAngle(input.head),
+    neck: normalizeBoneAngle(input.neck),
+    spine: normalizeBoneAngle(input.spine),
+    chain,
+  };
+}
+
 function normalizeSample(row) {
   const spatial = row?.spatial && typeof row.spatial === 'object' ? row.spatial : null;
   return {
@@ -115,6 +139,7 @@ function normalizeSample(row) {
       head: normalizeHeadOverlay(spatial.headOverlay),
       rest: normalizeRest(spatial.rest),
       arm: normalizeArm(spatial.arm),
+      boneComposite: normalizeBoneComposite(spatial.boneComposite),
     } : null,
   };
 }
@@ -153,6 +178,13 @@ export function summarizeSpatialSample(payload = {}) {
   const parentYaws = withSpatial
     .map((row) => row.spatial.parentWorldYaw)
     .filter((value) => value !== null);
+  const boneComposites = withSpatial
+    .map((row) => row.spatial.boneComposite)
+    .filter((bone) => bone !== null);
+  const boneMaxAbs = (pick) => {
+    const values = boneComposites.map(pick).filter((value) => typeof value === 'number' && Number.isFinite(value));
+    return values.length ? Number(Math.max(...values.map(Math.abs)).toFixed(5)) : null;
+  };
   const armRows = withSpatial.filter((row) => row.spatial.arm !== null);
   const armFrameRows = armRows.filter((row) => row.spatial.arm.frameId !== null && row.spatial.frameId !== null);
   const armYawRows = armRows.filter((row) => row.spatial.arm.yaw !== null && row.spatial.delta !== null);
@@ -195,6 +227,17 @@ export function summarizeSpatialSample(payload = {}) {
         samples: parentYaws.length,
         distinct: [...new Set(parentYaws.map((value) => Number(value.toFixed(6))))].slice(0, 16),
         maxAbs: parentYaws.length ? Number(Math.max(...parentYaws.map(Math.abs)).toFixed(6)) : null,
+      },
+      boneComposite: {
+        samples: boneComposites.length,
+        quatCoverage: boneComposites.filter((bone) => bone.head?.quat && bone.neck?.quat && bone.spine?.quat).length,
+        maxAbsHeadYaw: boneMaxAbs((bone) => bone.head?.yaw),
+        maxAbsHeadPitch: boneMaxAbs((bone) => bone.head?.pitch),
+        maxAbsNeckYaw: boneMaxAbs((bone) => bone.neck?.yaw),
+        maxAbsSpineYaw: boneMaxAbs((bone) => bone.spine?.yaw),
+        maxAbsChainYaw: boneMaxAbs((bone) => bone.chain?.yaw),
+        maxAbsChainPitch: boneMaxAbs((bone) => bone.chain?.pitch),
+        maxAbsChainRoll: boneMaxAbs((bone) => bone.chain?.roll),
       },
       arm: {
         samples: armRows.length,

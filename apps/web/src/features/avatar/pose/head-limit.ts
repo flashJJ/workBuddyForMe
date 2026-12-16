@@ -45,6 +45,53 @@ export function measureHeadChain(
   return { pitch: neckAngles.pitch + headAngles.pitch, roll: neckAngles.roll + headAngles.roll };
 }
 
+/** v7.7：实际骨骼四元数只读回读（相对 REST 的体轴角 + 当前局部四元数）。 */
+export interface BoneQuatReadback {
+  yaw: number;
+  pitch: number;
+  roll: number;
+  quat: [number, number, number, number];
+}
+
+export interface BoneCompositeReadback {
+  head: BoneQuatReadback | null;
+  neck: BoneQuatReadback | null;
+  spine: BoneQuatReadback | null;
+  /** neck+head 合成：pitch/roll 复用限位口径，yaw 为两骨相对 REST 的局部 yaw 之和 */
+  chain: { yaw: number; pitch: number; roll: number } | null;
+}
+
+function readBoneQuat(bone: NormalizedBoneRef, rigFrame: Readonly<RigFrame>): BoneQuatReadback {
+  DELTA.copy(bone.node.quaternion).multiply(BASE.copy(bone.baseQuat).invert());
+  EULER.setFromQuaternion(DELTA, EULER_ORDER);
+  const q = bone.node.quaternion;
+  return {
+    yaw: EULER.y,
+    pitch: EULER.x * rigFrame.x,
+    roll: EULER.z * rigFrame.z,
+    quat: [q.x, q.y, q.z, q.w],
+  };
+}
+
+/** 只读当前骨骼实际合成角；不写骨骼、不刷新 REST，缺失骨骼保持 null。 */
+export function measureBoneComposite(
+  bones: ReadonlyMap<string, NormalizedBoneRef>,
+  rigFrame: Readonly<RigFrame> = DEFAULT_RIG_FRAME,
+): BoneCompositeReadback {
+  const headBone = bones.get('head');
+  const neckBone = bones.get('neck');
+  const spineBone = bones.get('spine');
+  const head = headBone ? readBoneQuat(headBone, rigFrame) : null;
+  const neck = neckBone ? readBoneQuat(neckBone, rigFrame) : null;
+  const spine = spineBone ? readBoneQuat(spineBone, rigFrame) : null;
+  let chain: BoneCompositeReadback['chain'] = null;
+  if (headBone && neckBone && head && neck) {
+    const measured = measureHeadChain(neckBone, headBone, rigFrame);
+    chain = { yaw: head.yaw + neck.yaw, pitch: measured.pitch, roll: measured.roll };
+  }
+  return { head, neck, spine, chain };
+}
+
 /** 重写单骨骼的体轴俯仰/侧倾，保留 yaw */
 function writeAngles(
   bone: NormalizedBoneRef,

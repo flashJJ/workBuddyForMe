@@ -61,13 +61,20 @@ describe('VrmDebugProbe trace export', () => {
     };
     const restSummary = { bones: 55, hash: 'a1b2c3d4', drift: 0.03 };
     const armFrame = { frameId: 9, yaw: 0.4, upper: [0, -1, 0], lower: [0, -0.2, 1] };
+    const boneDebug = {
+      head: { yaw: 0.1, pitch: -0.05, roll: 0.02, quat: [0.02, 0.05, 0.01, 0.998] },
+      neck: { yaw: 0.03, pitch: 0.02, roll: 0, quat: [0.01, 0.015, 0, 0.9998] },
+      spine: { yaw: 0.12, pitch: 0, roll: 0, quat: [0, 0.06, 0, 0.9982] },
+      chain: { yaw: 0.13, pitch: -0.03, roll: 0.02 },
+    };
     const snapshot = spatialDebugSnapshot({
       behavior: { id: null }, scriptMotion: null, orientationFrame: null,
-      bodyYaw: 0.5, attentionDecision: null, headOverlayDebug: headOverlay, restSummary, armFrame,
+      bodyYaw: 0.5, attentionDecision: null, headOverlayDebug: headOverlay, restSummary, armFrame, boneDebug,
     });
     expect(snapshot.headOverlay).toEqual(headOverlay);
     expect(snapshot.rest).toEqual(restSummary);
     expect(snapshot.arm).toEqual(armFrame);
+    expect(snapshot.boneComposite).toEqual(boneDebug);
     const withParent = spatialDebugSnapshot({
       behavior: { id: null }, scriptMotion: null,
       orientationFrame: { parentWorldYaw: 0.35 } as never,
@@ -78,6 +85,7 @@ describe('VrmDebugProbe trace export', () => {
     expect(bare.rest).toBeNull();
     expect(bare.arm).toBeNull();
     expect(bare.parentWorldYaw).toBeNull();
+    expect(bare.boneComposite).toBeNull();
   });
 
   it('dev yaw 注入校验范围、单调 generation 与 TTL，clear/spatialDebug 走当前 pose', () => {

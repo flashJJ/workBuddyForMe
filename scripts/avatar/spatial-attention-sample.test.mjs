@@ -248,6 +248,44 @@ test('父节点世界 yaw 独立采样：缺失保持 null，非法归 null', ()
   assert.deepEqual(empty.summary.parentWorld, { samples: 0, distinct: [], maxAbs: null });
 });
 
+test('骨骼四元数实际合成角采样：四元数与角度保留、缺失/非法归一 null', () => {
+  const boneComposite = {
+    head: { yaw: 0.1, pitch: -0.05, roll: 0.02, quat: [0, 0.05, 0, 0.998] },
+    neck: { yaw: 0.03, pitch: 0.02, roll: 0.01, quat: [0.01, 0.015, 0, 0.999] },
+    spine: { yaw: 0.12, pitch: 0, roll: 0, quat: [0, 0.06, 0, 0.998] },
+    chain: { yaw: 0.13, pitch: -0.03, roll: 0.03 },
+  };
+  const report = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [
+      spatialSample({ frameId: 80, boneComposite }),
+      spatialSample({
+        at: 100, frameId: 83,
+        boneComposite: {
+          ...boneComposite,
+          head: { yaw: Number.NaN, pitch: 0.02, roll: 0.01, quat: [0, Number.POSITIVE_INFINITY, 0, 1] },
+        },
+      }),
+      spatialSample({ at: 200, frameId: 86, boneComposite: null }),
+    ],
+    pageErrors: [],
+  });
+  assert.deepEqual(report.samples[0].spatial.boneComposite, boneComposite);
+  assert.equal(report.samples[1].spatial.boneComposite.head.yaw, null);
+  assert.equal(report.samples[1].spatial.boneComposite.head.quat, null);
+  assert.equal(report.samples[1].spatial.boneComposite.head.pitch, 0.02);
+  assert.equal(report.samples[2].spatial.boneComposite, null);
+  assert.deepEqual(report.summary.boneComposite, {
+    samples: 2, quatCoverage: 1,
+    maxAbsHeadYaw: 0.1, maxAbsHeadPitch: 0.05, maxAbsNeckYaw: 0.03, maxAbsSpineYaw: 0.12,
+    maxAbsChainYaw: 0.13, maxAbsChainPitch: 0.03, maxAbsChainRoll: 0.03,
+  });
+  const empty = summarizeSpatialSample({ capability: { vrm: true }, samples: [], pageErrors: [] });
+  assert.equal(empty.summary.boneComposite.samples, 0);
+  assert.equal(empty.summary.boneComposite.quatCoverage, 0);
+  assert.equal(empty.summary.boneComposite.maxAbsChainYaw, null);
+});
+
 test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱敏', () => {
   const report = summarizeSpatialSample({
     capability: { probeAvailable: true, vrm: true, lookAt: true, headBone: true, modelHash: 'C:\\bad' },
