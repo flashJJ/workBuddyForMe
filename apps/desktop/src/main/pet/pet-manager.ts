@@ -40,6 +40,10 @@ import { requestPetChat } from './chat';
 import { PetModelSwitcher } from './switch/pet-model-switch';
 import { PetDirectiveRelay } from './directive/pet-directive';
 import { createPetMotionControllers } from './motion/pet-motion';
+import type { RoamSnapshot, RoamStartOptions, PetRoamingController } from './motion/pet-roaming';
+import type {
+  MotionStopReason, PetMotionArbiterSnapshot, PetMotionWindow, PetWindowMotionArbiter,
+} from './motion/pet-window-motion-arbiter';
 import {
   broadcastPetOpen,
   focusMainWindow,
@@ -64,6 +68,8 @@ export class PetManager {
   private readonly drag: PetDragController;
   private readonly thrower: PetThrowController;
   private readonly sit: PetSitController;
+  private readonly roam: PetRoamingController;
+  private readonly arbiter: PetWindowMotionArbiter;
   /** v3.0 P4：同窗口换模型协调（回执等待 / 超时回退 / 连续切换作废） */
   private readonly modelSwitch: PetModelSwitcher;
   /** 右键菜单勾选态：由桌宠窗上报 */
@@ -129,6 +135,8 @@ export class PetManager {
     this.drag = motion.drag;
     this.thrower = motion.thrower;
     this.sit = motion.sit;
+    this.roam = motion.roam;
+    this.arbiter = motion.arbiter;
     this.runtime = new PetRuntime({
       userDataDir: deps.userDataDir,
       getWindow: () => this.win,
@@ -216,8 +224,44 @@ export class PetManager {
   /** 渲染层回执（IPC 已做发送方校验）：modelId 匹配当前等待才视为成功 */
   confirmModel(modelId: string): void { this.modelSwitch.confirm(modelId); }
 
+  /** v7.8 Task 4：漫步入口（默认由设置关闭，Task 6 接线设置开关）；坐立/拖拽/抛掷中会被仲裁拒绝 */
+  startRoam(options: RoamStartOptions = {}): boolean {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return false;
+    return this.roam.start(win, options);
+  }
+
+  stopRoam(reason = 'stopped'): void {
+    this.roam.stop(reason);
+  }
+
+  pauseRoam(reason = 'paused'): boolean {
+    const paused = this.roam.pause(reason);
+    if (paused) this.arbiter.pause(reason);
+    return paused;
+  }
+
+  resumeRoam(): boolean {
+    const resumed = this.roam.resume();
+    if (resumed) this.arbiter.resume();
+    return resumed;
+  }
+
+  returnRoamHome(): boolean {
+    return this.roam.returnHome();
+  }
+
+  getRoamSnapshot(): RoamSnapshot {
+    return this.roam.snapshot();
+  }
+
+  getMotionSnapshot(): PetMotionArbiterSnapshot {
+    return this.arbiter.snapshot();
+  }
+
   /** v6.3 M1：主窗/主进程 → 桌宠渲染层的表演指令（请求-响应 + 超时） */
   performDirective(raw: unknown): Promise<PetPerformanceReceipt> {
+    this.stopRoam('directive');
     return this.directives.perform(raw);
   }
 
@@ -319,9 +363,8 @@ export class PetManager {
     this.clearExternalAttentionTarget();
     this.externalAttention.reset();
     this.modelSwapGeneration += 1; // 旧 swap 请求不得再清理重建后的 pending/current。
-    this.drag.end(null); // 旧窗 closed 会因 win 先置空而被忽略，重建路径必须自行清锚点。
+    this.stopMotionForLifecycle('window-changed');
     this.hoverPoller.stop();
-    this.thrower.stop();
     this.controller?.dispose();
     this.controller = null;
     this.state = persistPetBounds(this.deps.userDataDir, this.state, old); // 新窗据此定位
@@ -348,6 +391,7 @@ export class PetManager {
   private attachWindow(win: PetWindowLike): void {
     this.win = win;
     this.windowGeneration += 1;
+    this.arbiter.setWindow(win as unknown as PetMotionWindow, this.windowGeneration);
     this.sit.stop();
 
     this.controller = new PetClickThroughController({
@@ -381,7 +425,7 @@ export class PetManager {
       this.resetAfterClose();
       return;
     }
-    this.thrower.stop();
+    this.stopMotionForLifecycle('close');
     this.state = persistPetBounds(this.deps.userDataDir, this.state, win);
     this.pendingCloseReason = reason;
     let closed = this.closing.get(win);
@@ -450,12 +494,14 @@ export class PetManager {
   requestMenu(): void {
     const win = this.win;
     if (!win || win.isDestroyed()) return;
+    this.stopRoam('menu');
     this.controller?.force(false);
     this.showMenu(win);
   }
 
   /** 双击角色 / 关宠：唤回并聚焦主窗（最小化先还原）；可携带站内深链 */
   focusMain(path?: string): void {
+    this.stopRoam('focus-main');
     focusMainWindow(this.deps.getMainWindow(), path);
   }
 
@@ -502,7 +548,7 @@ export class PetManager {
   /** 应用退出前调用：置位（后续不再唤主窗）+ 持久化 + 立即销毁桌宠 */
   prepareQuit(): void {
     this.quitting = true;
-    this.thrower.stop();
+    this.stopMotionForLifecycle('quit');
     const win = this.win;
     if (win && !win.isDestroyed()) {
       this.state = persistPetBounds(this.deps.userDataDir, this.state, win);
@@ -593,9 +639,17 @@ export class PetManager {
     if (shouldFocusMain) this.focusMain();
   }
 
+  private stopMotionForLifecycle(reason: MotionStopReason): void {
+    this.arbiter.stopAll(reason);
+    this.drag.end(null);
+    this.thrower.stop();
+    this.sit.stop();
+    this.roam.stop(reason);
+  }
+
   private resetAfterClose(reason: PetCloseReason | null = null): void {
     // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
-    this.drag.end(null);
+    this.stopMotionForLifecycle('close');
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
     this.directiveReady = false;
     this.currentRig = null;
@@ -605,12 +659,11 @@ export class PetManager {
     this.directives.cancel(); // v6.3 M1：未完成指令以 aborted 结束
     this.runtime.reset();
     this.hoverPoller.stop();
-    this.thrower.stop();
-    this.sit.stop();
     this.controller?.dispose();
     this.controller = null;
     this.win = null;
     this.windowGeneration += 1;
+    this.arbiter.setWindow(null, this.windowGeneration);
     this.pendingCloseReason = null;
     broadcastPetOpen(this.deps.getMainWindow(), false, reason);
   }

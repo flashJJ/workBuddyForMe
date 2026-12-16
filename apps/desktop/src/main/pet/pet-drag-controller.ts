@@ -46,6 +46,14 @@ export interface PetDragHooks {
   onDragEnd?: (win: PetDragWindow, velocity: PetVelocity, dragDistance: number) => void;
   /** 拖拽开始时回调（manager 用于强制可交互，防轮询把穿透翻回来） */
   onDragStart?: () => void;
+  /** v7.8 Task 4：可选移动仲裁钩子（不传保持旧 direct 行为，兼容单测） */
+  beginMotion?: (win: PetDragWindow) => string | null;
+  endMotion?: (movementId: string) => void;
+  applyBounds?: (
+    win: PetDragWindow,
+    movementId: string,
+    bounds: { x: number; y: number; width: number; height: number },
+  ) => boolean;
 }
 
 /** 点击/抖动与真拖动的判定阈值（DIP）——两端统一值，避免 CSS/DIP 缩放下判定错位 */
@@ -66,6 +74,7 @@ export class PetDragController {
   private size: { width: number; height: number } | null = null;
   /** 光标速度采样（滚动窗口，仅保留最近 VELOCITY_WINDOW_MS） */
   private samples: { x: number; y: number; t: number }[] = [];
+  private motionId: string | null = null;
 
   constructor(private readonly hooks: PetDragHooks) {}
 
@@ -79,6 +88,11 @@ export class PetDragController {
     // 幂等：一次手势里重复 begin（重复 pointerdown/合成事件）会重锚 offset 与起点，
     // 让窗口按陈旧偏移「跳走」——正在拖拽时直接忽略新的 begin。
     if (this.offset || this.start) return;
+    if (this.hooks.beginMotion) {
+      const motionId = this.hooks.beginMotion(win);
+      if (!motionId) return;
+      this.motionId = motionId;
+    }
     const cursor = this.hooks.getCursor();
     const bounds = win.getBounds();
     this.offset = { x: cursor.x - bounds.x, y: cursor.y - bounds.y };
@@ -101,7 +115,11 @@ export class PetDragController {
     }
     const x = Math.round(cursor.x - this.offset.x);
     const y = Math.round(cursor.y - this.offset.y);
-    if (win.setBounds && this.size) {
+    if (this.hooks.applyBounds && this.motionId && this.size) {
+      this.hooks.applyBounds(win, this.motionId, {
+        x, y, width: this.size.width, height: this.size.height,
+      });
+    } else if (win.setBounds && this.size) {
       win.setBounds({ x, y, width: this.size.width, height: this.size.height });
     } else {
       win.setPosition(x, y);
@@ -116,6 +134,9 @@ export class PetDragController {
     this.offset = null;
     this.start = null;
     this.size = null;
+    const motionId = this.motionId;
+    this.motionId = null;
+    if (motionId) this.hooks.endMotion?.(motionId);
     if (win && !win.isDestroyed() && wasDrag) this.hooks.onDragEnd?.(win, velocity, dragDistance);
   }
 

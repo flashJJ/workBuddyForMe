@@ -35,6 +35,10 @@ export interface PetSitDeps {
   /** 首次吸附到位 / 跟随稳定后回调（manager 用于持久化位置） */
   onSettle?: (win: PetSitWindow) => void;
   log?: (message: string) => void;
+  /** v7.8 Task 4：移动仲裁钩子（不传保持旧 direct 行为） */
+  beginMotion?: (win: PetSitWindow) => string | null;
+  endMotion?: (movementId: string) => void;
+  applyBounds?: (win: PetSitWindow, movementId: string, bounds: SitRect) => boolean;
 }
 
 /** 脚底与边缘的最大探测距离（DIP） */
@@ -69,6 +73,7 @@ export class PetSitController {
   private target: SitTarget | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private settled = false;
+  private motionId: string | null = null;
 
   constructor(private readonly deps: PetSitDeps) {}
 
@@ -90,18 +95,26 @@ export class PetSitController {
     if (this.now() < this.cooldownUntil) return false;
     const target = this.findTarget(win);
     if (!target) return false;
+    if (this.deps.beginMotion) {
+      const motionId = this.deps.beginMotion(win);
+      if (!motionId) return false;
+      this.motionId = motionId;
+    }
     this.target = target;
     this.settled = false;
     this.deps.log?.(`sit ${target.kind} edge=${Math.round(target.edgeY)}`);
     this.follow(win);
-    this.startFollowing(win);
-    return true;
+    if (this.target) this.startFollowing(win);
+    return this.target !== null;
   }
 
   /** 停止跟随并清除目标（拖拽/换窗/关闭时调用；已吸附位置保持不动） */
   stop(): void {
     this.stopTimer();
     this.target = null;
+    const motionId = this.motionId;
+    this.motionId = null;
+    if (motionId) this.deps.endMotion?.(motionId);
   }
 
   private findTarget(win: PetSitWindow): SitTarget | null {
@@ -224,11 +237,11 @@ export class PetSitController {
     const nextX = Math.round(bounds.x + clamp(targetX - bounds.x, maxStep) * alpha);
     const nextY = Math.round(bounds.y + clamp(targetY - bounds.y, maxStep) * alpha);
     if (Math.abs(targetX - nextX) <= EPSILON && Math.abs(targetY - nextY) <= EPSILON) {
-      this.applyBounds(win, targetX, targetY, size);
+      if (!this.applyBounds(win, targetX, targetY, size)) { this.stop(); return; }
       this.settle(win);
       return;
     }
-    this.applyBounds(win, nextX, nextY, size);
+    if (!this.applyBounds(win, nextX, nextY, size)) this.stop();
   }
 
   private settle(win: PetSitWindow): void {
@@ -242,12 +255,16 @@ export class PetSitController {
     x: number,
     y: number,
     size: { width: number; height: number },
-  ): void {
+  ): boolean {
+    if (this.deps.applyBounds && this.motionId) {
+      return this.deps.applyBounds(win, this.motionId, { x, y, width: size.width, height: size.height });
+    }
     if (win.setBounds) {
       win.setBounds({ x, y, width: size.width, height: size.height });
     } else {
       win.setPosition(x, y);
     }
+    return true;
   }
 
   private now(): number {

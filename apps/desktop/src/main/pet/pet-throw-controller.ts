@@ -37,14 +37,35 @@ export interface PetThrowDeps {
   getFixedSize?: () => { width: number; height: number } | null;
   /** 可选调试输出（真机排查用；测试不传则静默） */
   log?: (message: string) => void;
+  /** v7.8 Task 4：移动仲裁钩子（不传保持旧 direct 行为） */
+  beginMotion?: (win: PetDragWindow) => string | null;
+  endMotion?: (movementId: string) => void;
+  applyBounds?: (
+    win: PetDragWindow,
+    movementId: string,
+    bounds: { x: number; y: number; width: number; height: number },
+  ) => boolean;
+  /** 物理/写窗帧间隔；默认 16ms，生产由仲裁预算传 34ms（≤30Hz） */
+  frameMs?: number;
 }
 
 export class PetThrowController {
   private timer: ReturnType<typeof setInterval> | null = null;
   private velocity: PetVelocity | null = null;
   private snapEdge: PetEdge | null = null;
+  private motionId: string | null = null;
 
   constructor(private readonly deps: PetThrowDeps) {}
+
+  private frameMs(): number {
+    return this.deps.frameMs && this.deps.frameMs > 0 ? this.deps.frameMs : THROW_FRAME_MS;
+  }
+
+  private releaseMotion(): void {
+    const id = this.motionId;
+    this.motionId = null;
+    if (id) this.deps.endMotion?.(id);
+  }
 
   isThrowing(): boolean {
     return this.timer !== null;
@@ -68,6 +89,11 @@ export class PetThrowController {
       this.deps.onSettle(win);
       return;
     }
+    if (this.deps.beginMotion) {
+      const motionId = this.deps.beginMotion(win);
+      if (!motionId) return;
+      this.motionId = motionId;
+    }
     const clamped = clampVelocity(velocity);
     if (velocitySpeed(clamped) < THROW_STOP_SPEED) {
       this.settle(win);
@@ -76,18 +102,21 @@ export class PetThrowController {
     this.velocity = clamped;
     this.snapEdge = null;
     const setter = this.deps.setInterval ?? setInterval;
-    this.timer = setter(() => this.tick(win), THROW_FRAME_MS);
+    this.timer = setter(() => this.tick(win), this.frameMs());
   }
 
   /** 强制停止（关窗/换模型/退出）：不落位、不回调 */
   stop(): void {
-    if (this.timer === null) return;
-    const clearer = this.deps.clearInterval ?? clearInterval;
-    clearer(this.timer);
+    const hadTimer = this.timer !== null;
+    if (this.timer !== null) {
+      const clearer = this.deps.clearInterval ?? clearInterval;
+      clearer(this.timer);
+    }
     this.timer = null;
     this.velocity = null;
     this.snapEdge = null;
-    this.deps.log?.('stop');
+    this.releaseMotion();
+    if (hadTimer) this.deps.log?.('stop');
   }
 
   /** 单帧推进：位移 + 阻尼 → 约束进工作区 → 贴边起意/维持 → 速度衰减到阈值即落位 */
@@ -110,9 +139,9 @@ export class PetThrowController {
       return;
     }
 
-    const stepped = stepThrow({ x: bounds.x, y: bounds.y }, velocity, THROW_FRAME_MS);
+    const stepped = stepThrow({ x: bounds.x, y: bounds.y }, velocity, this.frameMs());
     const point = clampIntoArea(stepped.position, size, area);
-    this.applyPosition(win, point, size);
+    if (!this.applyPosition(win, point, size)) { this.stop(); return; }
     this.velocity = stepped.velocity;
 
     const rect: Rect = { x: point.x, y: point.y, ...size };
@@ -152,6 +181,7 @@ export class PetThrowController {
         this.deps.log?.(`settle no-snap at=${rect.x},${rect.y}`);
       }
     }
+    this.releaseMotion();
     this.deps.onSettle(win);
   }
 
@@ -160,11 +190,15 @@ export class PetThrowController {
     win: PetDragWindow,
     point: { x: number; y: number },
     size: { width: number; height: number },
-  ): void {
+  ): boolean {
     const x = Math.round(point.x);
     const y = Math.round(point.y);
+    if (this.deps.applyBounds && this.motionId) {
+      return this.deps.applyBounds(win, this.motionId, { x, y, width: size.width, height: size.height });
+    }
     if (win.setBounds) win.setBounds({ x, y, width: size.width, height: size.height });
     else win.setPosition(x, y);
+    return true;
   }
 }
 

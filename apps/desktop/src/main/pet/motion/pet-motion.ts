@@ -8,6 +8,15 @@ import { PetThrowController } from '../pet-throw-controller';
 import { PetSitController, type PetSitWindow } from '../../pet-sit/pet-sit-controller';
 import { readDisplayBounds, readWorkArea } from '../../pet-sit/display-info';
 import type { PetManagerDeps } from '../pet-types';
+import type { Rect } from '../pet-state';
+import {
+  PET_MOTION_MIN_INTERVAL_MS, PET_MOTION_PRIORITY, PetWindowMotionArbiter,
+  type PetMotionSource, type PetMotionWindow,
+} from './pet-window-motion-arbiter';
+import {
+  PetRoamingController, type RoamMotionRequestInput, type RoamStartOptions,
+  type RoamStepEvent, type RoamTurnEvent,
+} from './pet-roaming';
 
 export interface PetMotionOptions {
   deps: PetManagerDeps;
@@ -17,44 +26,105 @@ export interface PetMotionOptions {
   forceInteractive(): void;
   /** 当前规范窗口尺寸（含舒适缩放）；缺省用基础尺寸 */
   getFixedSize?: () => { width: number; height: number };
+  onRoamTurn?: (event: RoamTurnEvent) => void;
+  onRoamStep?: (event: RoamStepEvent) => void;
 }
 
 export interface PetMotionControllers {
   drag: PetDragController;
   thrower: PetThrowController;
   sit: PetSitController;
+  roam: PetRoamingController;
+  arbiter: PetWindowMotionArbiter;
+  startRoam: (win: PetDragWindow | null, options?: RoamStartOptions) => boolean;
+  stopRoam: (reason?: string) => void;
 }
 
-/** 拖拽 / 抛掷 / 坐立装配：PetManager 只保留窗口生命周期与编排 */
+/** 拖拽 / 抛掷 / 坐立 / 漫步统一装配：所有写窗请求经仲裁者，单测可用注入窗口直接驱动。 */
 export function createPetMotionControllers(opts: PetMotionOptions): PetMotionControllers {
   const { deps } = opts;
   // 桌宠窗尺寸随舒适缩放变化：拖拽/滑行必须钉住当前规范尺寸，
   // 否则回写基础尺寸会把 130% 等缩放效果抹掉（v6.18 修复）。
   const fixedSize = opts.getFixedSize ?? (() => ({ width: PET_WINDOW_WIDTH, height: PET_WINDOW_HEIGHT }));
+  const toMotionWindow = (win: { isDestroyed(): boolean; getBounds(): Rect; setBounds?(b: Rect): void; setPosition?(x: number, y: number): void }): PetMotionWindow =>
+    win as PetMotionWindow;
+  const arbiter = new PetWindowMotionArbiter({
+    getFixedSize: fixedSize,
+    getWorkArea: (bounds) => readWorkArea(deps, bounds),
+    getDisplayId: deps.getWindowDisplayId ? (bounds) => deps.getWindowDisplayId!(bounds) : undefined,
+    now: deps.now,
+    setTimeout: deps.setTimeout,
+    clearTimeout: deps.clearTimeout,
+    log: (message) => process.stdout.write(`[pet-motion] ${message}\n`),
+  });
+  let seq = 0;
+  const nextId = (source: PetMotionSource) =>
+    `${source}-${arbiter.currentWindowGeneration()}-${++seq}`;
+  const acquire = (
+    source: PetMotionSource,
+    extra: {
+      movementId?: string; pathDip?: RoamMotionRequestInput['pathDip'];
+      speedDip?: number; allowedDisplayId?: string | null;
+    } = {},
+  ): string | null => {
+    const { movementId, ...requestExtra } = extra;
+    const id = movementId ?? nextId(source);
+    const result = arbiter.begin({
+      movementId: id,
+      windowGeneration: arbiter.currentWindowGeneration(),
+      source,
+      priority: PET_MOTION_PRIORITY[source],
+      ...requestExtra,
+    }, {
+      onStop: () => { arbiter.release(id); },
+    });
+    return result.ok ? id : null;
+  };
+  let drag!: PetDragController;
+  let thrower!: PetThrowController;
+  let sit!: PetSitController;
+  let roam!: PetRoamingController;
+  arbiter.registerStopHandler('drag', () => drag.end(null));
+  arbiter.registerStopHandler('throw', () => thrower.stop());
+  arbiter.registerStopHandler('sit', () => sit.stop());
+  arbiter.registerStopHandler('roam', () => roam.stop('preempted'));
 
-  const thrower = new PetThrowController({
+  thrower = new PetThrowController({
     setInterval: deps.setInterval, clearInterval: deps.clearInterval,
     getWorkArea: (bounds) => readWorkArea(deps, bounds),
     getFixedSize: fixedSize,
     onSettle: opts.persist,
+    frameMs: PET_MOTION_MIN_INTERVAL_MS,
+    beginMotion: () => acquire('throw'),
+    endMotion: (id) => { arbiter.release(id); },
+    applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     // 真机排查用（滑行/贴边的调用与坐标轨迹）
     log: (message) => process.stdout.write(`[pet-throw] ${message}\n`),
   });
-  const sit = new PetSitController({
+  sit = new PetSitController({
     getFixedSize: fixedSize,
     getWorkArea: (bounds) => readWorkArea(deps, bounds),
     getDisplayBounds: (bounds) => readDisplayBounds(deps, bounds),
     listWindows: deps.listWindows,
     setInterval: deps.setInterval, clearInterval: deps.clearInterval,
+    now: deps.now,
     onSettle: opts.persist,
+    beginMotion: () => acquire('sit'),
+    endMotion: (id) => { arbiter.release(id); },
+    applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     log: (message) => process.stdout.write(`[pet-sit] ${message}\n`),
   });
-  const drag = new PetDragController({
+  drag = new PetDragController({
     getCursor: opts.getCursor,
     getFixedSize: fixedSize,
+    now: deps.now,
+    beginMotion: () => acquire('drag'),
+    endMotion: (id) => { arbiter.release(id); },
+    applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     onDragStart: () => {
       thrower.stop();
       sit.beginDrag();
+      roam.stop('drag');
       process.stdout.write('[pet-drag] begin\n');
       opts.forceInteractive();
     },
@@ -67,5 +137,29 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
       if (!sitting) thrower.start(win, velocity, distance);
     },
   });
-  return { drag, thrower, sit };
+  roam = new PetRoamingController({
+    getFixedSize: fixedSize,
+    getWorkArea: (bounds) => readWorkArea(deps, bounds),
+    getDisplayId: deps.getWindowDisplayId ? (bounds) => deps.getWindowDisplayId!(bounds) : undefined,
+    beginMotion: (_win, request) => acquire('roam', {
+      movementId: request.movementId, pathDip: request.pathDip, speedDip: request.speedDip,
+      allowedDisplayId: request.allowedDisplayId,
+    }),
+    endMotion: (id) => { arbiter.release(id); },
+    writeBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
+    setInterval: deps.setInterval, clearInterval: deps.clearInterval,
+    now: deps.now,
+    onTurn: (event) => {
+      process.stdout.write(`[pet-roam] turn dir=${event.direction} at=${event.at.x},${event.at.y} endpoint=${event.endpoint}\n`);
+      opts.onRoamTurn?.(event);
+    },
+    onStep: opts.onRoamStep,
+    log: (message) => process.stdout.write(`[pet-roam] ${message}\n`),
+  });
+  const startRoam = (win: PetDragWindow | null, options: RoamStartOptions = {}): boolean => {
+    if (!win) return false;
+    return roam.start(win, options);
+  };
+  const stopRoam = (reason = 'stopped'): void => { roam.stop(reason); };
+  return { drag, thrower, sit, roam, arbiter, startRoam, stopRoam };
 }
