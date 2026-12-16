@@ -82,6 +82,19 @@ function normalizeRest(input) {
   return { bones, hash, drift: finiteOrNull(input.drift) };
 }
 
+function normalizeArm(input) {
+  if (!input || typeof input !== 'object') return null;
+  const vec = (value) => Array.isArray(value) && value.length === 3 &&
+    value.every((item) => typeof item === 'number' && Number.isFinite(item))
+    ? [value[0], value[1], value[2]] : null;
+  return {
+    frameId: Number.isInteger(input.frameId) && input.frameId >= 0 ? input.frameId : null,
+    yaw: finiteOrNull(input.yaw),
+    upper: vec(input.upper),
+    lower: vec(input.lower),
+  };
+}
+
 function normalizeSample(row) {
   const spatial = row?.spatial && typeof row.spatial === 'object' ? row.spatial : null;
   return {
@@ -100,6 +113,7 @@ function normalizeSample(row) {
       decision: normalizeDecision(spatial.decision),
       head: normalizeHeadOverlay(spatial.headOverlay),
       rest: normalizeRest(spatial.rest),
+      arm: normalizeArm(spatial.arm),
     } : null,
   };
 }
@@ -135,6 +149,9 @@ export function summarizeSpatialSample(payload = {}) {
   const restDrifts = restSamples.map((rest) => rest.drift).filter((drift) => drift !== null);
   const firstRest = restSamples[0] ?? null;
   const finalRest = [...restSamples].reverse().find((rest) => rest.hash !== null) ?? null;
+  const armRows = withSpatial.filter((row) => row.spatial.arm !== null);
+  const armFrameRows = armRows.filter((row) => row.spatial.arm.frameId !== null && row.spatial.frameId !== null);
+  const armYawRows = armRows.filter((row) => row.spatial.arm.yaw !== null && row.spatial.delta !== null);
   const timestamps = samples.map((row) => row.at).filter(Number.isFinite);
   const durationMs = timestamps.length >= 2 ? Math.round(timestamps.at(-1) - timestamps[0]) : null;
   const status = capability.vrm && capability.lookAt !== false && capability.headBone !== false ? 'ok' : 'degraded';
@@ -169,6 +186,17 @@ export function summarizeSpatialSample(payload = {}) {
         distinctHashes: restHashes.slice(0, 16),
         distinctHashCount: restHashes.length,
         maxDrift: restDrifts.length ? Number(Math.max(...restDrifts).toFixed(5)) : null,
+      },
+      arm: {
+        samples: armRows.length,
+        frameIdChecked: armFrameRows.length,
+        frameIdMismatches: armFrameRows.length
+          ? armFrameRows.filter((row) => row.spatial.arm.frameId !== row.spatial.frameId).length : null,
+        yawChecked: armYawRows.length,
+        yawMismatches: armYawRows.length
+          ? armYawRows.filter((row) => Math.abs(row.spatial.arm.yaw - row.spatial.delta) > 1e-6).length : null,
+        maxArmYawError: armYawRows.length
+          ? Number(Math.max(...armYawRows.map((row) => Math.abs(row.spatial.arm.yaw - row.spatial.delta))).toFixed(7)) : null,
       },
       final: samples.length ? samples.at(-1) : null,
     },

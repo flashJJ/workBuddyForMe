@@ -188,6 +188,46 @@ test('REST 摘要稳定时 summary.rest 只列一个 hash；缺失保持 null', 
   assert.deepEqual(malformed.samples[0].spatial.rest, { bones: null, hash: null, drift: null });
 });
 
+test('手臂求解审计按同帧 frameId 与 delta 对齐，错配可检出', () => {
+  const arm = { frameId: 10, yaw: 0.5, upper: [0, -1, 0], lower: [0, -0.2, 1] };
+  const report = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [
+      spatialSample({ frameId: 10, arm }),
+      spatialSample({ at: 100, frameId: 13, delta: 0.7, arm: { ...arm, frameId: 13, yaw: 0.7 } }),
+      spatialSample({ at: 200, frameId: 16, arm: null }),
+    ],
+    pageErrors: [],
+  });
+  assert.deepEqual(report.samples[0].spatial.arm, arm);
+  assert.equal(report.samples[2].spatial.arm, null);
+  assert.deepEqual(report.summary.arm, {
+    samples: 2, frameIdChecked: 2, frameIdMismatches: 0,
+    yawChecked: 2, yawMismatches: 0, maxArmYawError: 0,
+  });
+  const mismatch = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [
+      spatialSample({ frameId: 20, arm: { ...arm, frameId: 19, yaw: 0.6 } }),
+    ],
+    pageErrors: [],
+  });
+  assert.equal(mismatch.summary.arm.frameIdMismatches, 1);
+  assert.equal(mismatch.summary.arm.yawMismatches, 1);
+  assert.equal(mismatch.summary.arm.maxArmYawError, 0.1);
+  const empty = summarizeSpatialSample({ capability: { vrm: true }, samples: [], pageErrors: [] });
+  assert.deepEqual(empty.summary.arm, {
+    samples: 0, frameIdChecked: 0, frameIdMismatches: null,
+    yawChecked: 0, yawMismatches: null, maxArmYawError: null,
+  });
+  const malformed = summarizeSpatialSample({
+    capability: { vrm: true },
+    samples: [spatialSample({ arm: { frameId: -1, yaw: Number.NaN, upper: [0, 1], lower: null } })],
+    pageErrors: [],
+  });
+  assert.deepEqual(malformed.samples[0].spatial.arm, { frameId: null, yaw: null, upper: null, lower: null });
+});
+
 test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱敏', () => {
   const report = summarizeSpatialSample({
     capability: { probeAvailable: true, vrm: true, lookAt: true, headBone: true, modelHash: 'C:\\bad' },
