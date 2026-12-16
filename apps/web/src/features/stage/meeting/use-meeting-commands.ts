@@ -48,6 +48,10 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   const mountedRef = React.useRef(true);
   const onErrorRef = React.useRef(onError);
   onErrorRef.current = onError;
+  const meetingIdRef = React.useRef(meetingId);
+  meetingIdRef.current = meetingId;
+  const meetingGenerationRef = React.useRef(0);
+  const lastMeetingIdRef = React.useRef<string | null | undefined>(undefined);
 
   React.useEffect(() => {
     // StrictMode 会 setup→cleanup→setup；每次 setup 都必须重新标记为已挂载。
@@ -58,8 +62,34 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     };
   }, []);
 
+  React.useEffect(() => {
+    // 同一路径切会：旧 outbox、在途 POST 回调和退避计时器必须按会议代际失效。
+    if (lastMeetingIdRef.current === meetingId) return;
+    lastMeetingIdRef.current = meetingId;
+    meetingGenerationRef.current += 1;
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+    failuresRef.current = 0;
+    waitReasonRef.current = null;
+    setWaitReason(null);
+    idleBarrierRef.current = null;
+    setIdleBarrier(null);
+    sendingRef.current = false;
+    sendSettledRef.current = null;
+    endingRef.current = false;
+    setEnding(false);
+    setStopping(false);
+    const empty: MeetingOutboxState = { queued: [], sending: null };
+    outboxRef.current = empty;
+    setOutbox(empty);
+  }, [meetingId]);
+
   const sendNext = React.useCallback(async () => {
-    if (!meetingId || !active || endingRef.current || !calibrationReady || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
+    const meeting = meetingId;
+    if (!meeting || !active || endingRef.current || !calibrationReady || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
+    const generation = meetingGenerationRef.current;
     const barrier = idleBarrierRef.current;
     if (barrier !== null) {
       if (idleRevision <= barrier) return;
@@ -76,11 +106,13 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
     let settle!: (sent: boolean) => void;
     sendSettledRef.current = new Promise<boolean>((resolve) => { settle = resolve; });
     let sent = false;
+    const stale = () => meetingIdRef.current !== meeting || meetingGenerationRef.current !== generation;
     try {
-      const result = await apiPost<{ triggered: boolean; replayed?: boolean }>(API.meetingTurns(meetingId), {
+      const result = await apiPost<{ triggered: boolean; replayed?: boolean }>(API.meetingTurns(meeting), {
         content: item.content,
         clientRequestId: item.requestId,
       });
+      if (stale()) return;
       failuresRef.current = 0;
       waitReasonRef.current = null;
       setWaitReason(null);
@@ -97,7 +129,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
       setOutbox(next);
       sent = true;
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || stale()) return;
       const status = error instanceof ApiClientError ? error.status : 0;
       const next = returnTurnToQueue(outboxRef.current, item.key);
       outboxRef.current = next;
@@ -113,7 +145,7 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
           const delay = Math.min(8000, 500 * 2 ** (failuresRef.current - 1));
           retryTimerRef.current = setTimeout(() => {
             retryTimerRef.current = null;
-            if (!mountedRef.current) return;
+            if (!mountedRef.current || stale()) return;
             waitReasonRef.current = null;
             setWaitReason(null);
           }, delay);
@@ -124,8 +156,10 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
         }
       }
     } finally {
-      sendingRef.current = false;
-      sendSettledRef.current = null;
+      if (!stale()) {
+        sendingRef.current = false;
+        sendSettledRef.current = null;
+      }
       settle(sent);
     }
   }, [active, meetingId, idleRevision, calibrationReady]);
@@ -196,35 +230,46 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
 
   const stopTurn = React.useCallback(async () => {
     if (!meetingId || stopping) return;
+    const meeting = meetingId;
+    const generation = meetingGenerationRef.current;
+    const stale = () => meetingIdRef.current !== meeting || meetingGenerationRef.current !== generation;
     setStopping(true);
     try {
       // POST /turns 可能仍在读取请求体；先等它注册/失败，避免 stop 先到而漏掉新 turn。
       await sendSettledRef.current;
-      await apiPost(API.meetingStopTurn(meetingId));
+      if (stale()) return;
+      await apiPost(API.meetingStopTurn(meeting));
     } catch (error) {
-      onErrorRef.current?.(error instanceof Error ? error.message : '停止失败');
+      if (!stale()) onErrorRef.current?.(error instanceof Error ? error.message : '停止失败');
     } finally {
-      if (mountedRef.current) setStopping(false);
+      if (mountedRef.current && !stale()) setStopping(false);
     }
   }, [meetingId, stopping]);
 
   const finish = React.useCallback(async (abort = false) => {
     if (!meetingId || ending) return;
+    const meeting = meetingId;
+    const generation = meetingGenerationRef.current;
+    const stale = () => meetingIdRef.current !== meeting || meetingGenerationRef.current !== generation;
     endingRef.current = true;
     setEnding(true);
     try {
       // 等待在途 turns POST 注册完成；失败时保留队列并中止结束，避免“先 finish 后 turn 409”。
       const pending = sendSettledRef.current;
       if (pending && !(await pending)) return;
-      await apiPost(abort ? API.meetingAbort(meetingId) : API.meetingFinish(meetingId));
+      if (stale()) return;
+      await apiPost(abort ? API.meetingAbort(meeting) : API.meetingFinish(meeting));
+      if (stale()) return;
       const next = clearQueuedTurns(outboxRef.current);
       outboxRef.current = next;
       setOutbox(next);
     } catch (error) {
-      onErrorRef.current?.(error instanceof Error ? error.message : '结束会议失败');
+      if (!stale()) onErrorRef.current?.(error instanceof Error ? error.message : '结束会议失败');
     } finally {
-      endingRef.current = false;
-      if (mountedRef.current) setEnding(false);
+      if (!stale()) {
+        endingRef.current = false;
+        if (mountedRef.current) setEnding(false);
+      }
     }
   }, [ending, meetingId]);
 
