@@ -55,9 +55,10 @@ export function fitVrmToCamera(
   const hostH = host.offsetHeight || host.clientHeight || 400;
   const hostW = host.offsetWidth || host.clientWidth || 300;
   const aspect = hostW / hostH;
-  // 带 rig 时用固定基准 FOV 算缩放：各 preset 的模型大小一致，只改相机位置与 FOV
+  // 统一用基准 FOV 算缩放（与末尾写回的 fov 一致）；不能复用上一次 rig 留下的 camera.fov，
+  // 否则 rig → null 的首次 refit 会按旧 FOV 算缩放，模型大小与后续 refit 不一致。
   const rig = options?.rig;
-  const baseFov = rig ? VRM_BASE_FIT_FOV : camera.fov;
+  const baseFov = VRM_BASE_FIT_FOV;
   const fovRad = (baseFov * Math.PI) / 180;
   const DIST = 3.0;
   const visibleH = 2 * Math.tan(fovRad / 2) * DIST;
