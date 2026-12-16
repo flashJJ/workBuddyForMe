@@ -74,4 +74,20 @@ describe('cancelActivitySideEffects ownership', () => {
     expect(item.cancelReason).toBe('quiet');
     expect(item.cancelDetail).toBe('安静模式开启');
   });
+
+  it('按声明通道清理表情与字幕：say+expression 两者都清，纯 body 不清', () => {
+    const clearFlash = vi.fn();
+    const clearLine = vi.fn();
+    const controller = { clearFlash };
+    const sayWithExpression = activity(['subtitle', 'face']);
+    cancelActivitySideEffects(sayWithExpression, controller, clearLine);
+    expect(clearFlash).toHaveBeenCalledTimes(1);
+    expect(clearLine).toHaveBeenCalledTimes(1);
+
+    clearFlash.mockClear(); clearLine.mockClear();
+    const bodyOnly = activity(['body']);
+    cancelActivitySideEffects(bodyOnly, controller, clearLine);
+    expect(clearFlash).not.toHaveBeenCalled();
+    expect(clearLine).not.toHaveBeenCalled();
+  });
 });
