@@ -49,6 +49,6 @@
 | v6.9-01 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 已排期 | [v6.9 方案](../../plan/archive/v6/v6.9/README.md) |
 | v7.2-01 | v7.2 | 会议可靠性与性能体验并行；持久幂等、重启对账、SSE 重连与设置性能切片 | v7.2.0 已打私库 tag；GitHub 未发布；仅单 Web 实例 | [v7.2 方案](../../plan/v7.2/README.md) |
 | v7.3-15 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | v7.3.0 已打私库 tag；GitHub 未发布；pass-with-notes，原生选择器/清空恢复未覆盖 | [正式方案](../../plan/v7.3/README.md) · [来源候选](./v7.3-15-assistant-meeting-capability-matrix.md) · [发行说明](./v7.3.0-meeting-knowledge-tools.md) |
-| v7.4-16 | v7.4 | 角色待机自然度：非周期微动、头眼/眨眼与语音调度 | R2/R3 代码 pass-with-notes，整版 blocked/partial；已补旧代际/SPA/主窗隐藏证据，真实连续重放、完整会议切换、GPU/全资源、模型矩阵与 AC-6 双人前后未闭环，无独立 tag | [正式方案](../../plan/v7.4/README.md) · [来源候选](./v7.4-16-avatar-idle-presence.md) |
-| v7.5-17 | v7.5 | 舞台 locomotion M0：位移与脚底接触测量 | 测量/阈值已冻结；素材门 blocked、M1 no-go；同车代码/工具保留，无独立 tag | [正式规格](../../plan/v7.5/spec.md) · [任务](../../plan/v7.5/tasks.md) · [来源候选](./v7.5-17-stage-locomotion.md) |
+| v7.4-16 | v7.4 | 角色待机自然度：非周期微动、头眼/眨眼与语音调度 | 2026-12-16 收尾：Task 1–7 completed（带 blocked/限制）；AC-6 用户现有口径 after 4/5/5；补 SPA 切会/延迟/门禁归档，R5 复核入仓；无独立 tag | [正式方案](../../plan/v7.4/README.md) · [审查 R5](../../plan/v7.4/review.md) · [来源候选](./v7.4-16-avatar-idle-presence.md) |
+| v7.5-17 | v7.5 | 舞台 locomotion M0：位移与脚底接触测量 | 2026-12-16 收尾：M0 Task 1–4 completed、阈值冻结、素材矩阵与 no-go 结论收口；M1 保持 no-go/blocked；证据与 R1 复核入仓；无独立 tag | [正式规格](../../plan/v7.5/spec.md) · [任务](../../plan/v7.5/tasks.md) · [Review](../../plan/v7.5/review.md) · [来源候选](./v7.5-17-stage-locomotion.md) |
 | v7.6-18 | v7.6 | Windows 桌宠窗口漫游 | 决策门未通过，暂不实现 | [决策记录](../../plan/v7.6/README.md) · [来源候选](./v7.6-18-desktop-pet-roaming.md) |

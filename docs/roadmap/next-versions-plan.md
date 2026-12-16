@@ -181,7 +181,7 @@ v7.0 已把「授权事件 → 确认回顾 → 单聊回忆 → 来源失效」
 | **v7.2** | 会议可靠性与性能体验 | requestId 持久幂等；服务重启后的未决 turn 对账；SSE 有界重连；重复事件与迟到响应不覆盖新状态；生产构建导航/点击基线与最多三个高 ROI 优化；关键操作反馈收口；故障注入与恢复回归；**仅单 Web 实例共用 SQLite** | 不支持多进程/多实例共用数据目录；不做 DB 租约/进程代际（列入后续 O-1）；不新增知识/工具能力，不改变会议调度规则；不做无测量依据的全站重构，不自动重放收费模型 turn |
 | **v7.3（v7.3.0 已发私库）** | 会议级统一知识与只读工具试点 | 方案 A：一个知识库 + 一次会议级授权 + 只读 `knowledge_search`；授权版本、逐轮/检索前复核、`meetingId/speakerId/turnId` 归因、预算、取消、来源与审计；schema 73 / 备份 15；Task 1–7 完成、最终 Review pass-with-notes，原生选择器/清空恢复未覆盖 | 默认仍为共用模型、无知识/工具；不做逐次审批、完整逐角色矩阵、写操作或桌面控制 |
 | **v7.4（2026-12-16 收尾，带 blocked/限制）** | 角色待机自然度 | Task 1–7 收口 `completed`；AC-6 按用户确认现有口径采用 2026-12-10 after 评分 4/5/5（单评审/无 before 录像作为限制）；补真实会议 A→B SPA 无刷新切换、R4 事件延迟量化、全量门禁 21 条 exit 0 与证据摘要入仓（`docs/plan/v7.4/evidence/`）；R5 独立复核见 `docs/plan/v7.4/review.md`。保留 blocked/限制：30s listening 长跑与独立 stage 窗、真实第三方 TTS/多人同时发言、无 lookAt/expression-only 真机样本、全部 observer/cache 与 GPU 进程内存、VRM1/VRM0 代表模型限制；无 v7.4 独立 tag | 不做走位/脚部 IK/桌面漫游；不重写口型与 `speaker ≠ focus`；不承诺 Live2D 骨骼效果；不宣称全模型/全资源真机矩阵已验收 |
-| **v7.5（测量/阈值已冻结，素材门 blocked，M1 no-go）** | 舞台位移与脚底接触测量 | 统一坐标/尺度，量化根速度、支撑相脚滑、接地、起停与转向；VRM0/VRM1 高帧鞋底矩阵、CMU 回绕与 16_33 近景已评；M1 入场试验门已冻结。CMU 01_01 因脚滑和可见接缝拒绝为 loop，16_33 仅保留 stop 接点候选；同路径 candidate-vs-baseline 与完整素材组合仍缺 | 无合格 start/loop/stop/turn 素材不进入速度匹配、IK 和正式走停；不做 Motion Matching、多人避障或桌面窗口移动 |
+| **v7.5（2026-12-16 收尾：M0 completed，M1 no-go/blocked）** | 舞台位移与脚底接触测量 | M0 测量/采样工装、素材矩阵、阈值冻结与决策收口：VRM0/VRM1 直/短/停/转、鞋底/接触锚点双报告、CMU 01_01 拒绝为 loop、16_33 walk-stop 候选、Shapeweld 唯一本地 loop 候选（不入库/不发布）、WalkLoop 对照；全量门禁 21 条 exit 0，证据摘要与 R1 独立复核入仓（`docs/plan/v7.5/evidence/`、`review.md`）。M1 保持 no-go/blocked：无合格 start/loop/stop/turn、Shapeweld 再分发许可未明确、正式产品同路径 ≥70% 对照与接地视觉锚点未闭环 | 无合格素材不进入速度匹配、IK、正式走停与 M1–M3；不做 Motion Matching、多人避障或桌面窗口移动；不宣称正式走路已验收 |
 | **v7.6（原决策门未通过，编号保留）** | Windows 桌宠窗口漫游 | 仅保留主进程调度、DPI/多屏、资源与动画同步的重新评估条件；2026-12-11 用户已明确桌面漫步需求，但步态、资源与隐私门仍未通过 | 当前不实现窗口移动/IPC/开关；不做全屏透明覆盖层、跨应用遮挡、多宠物协同或 macOS/Linux 承诺；后续从 v7.7 起，不整体顺延编号 |
 
 #### 11.0.1 桌面空间 Agent 的后续建议（2026-12-11，实施中；2026-12-13 增加 v7.71 总纲）
@@ -198,7 +198,7 @@ v7.0 已把「授权事件 → 确认回顾 → 单聊回忆 → 来源失效」
 | v7.10 | 目标级授权的桌面任务执行 | 当前 R1 安全方案 **fail**，票据双消费/TOCTOU、信任边界、dev 引导、legacy 旁路和参数规范化未关闭；禁止开始 Task 0 或桌面写实现 | 不做无人值守全自主操作、绕过 UAC、默认接管日常 Chrome 或敏感写操作笼统批量授权 |
 | v7.11 | 窗口边缘栖居（另行决策） | 只有 v7.8 仲裁与 v7.9 锚点成立、且用户明确需要后才做 HWND spike | 不承诺真实跨应用遮挡、反重力攀爬或全屏透明覆盖层 |
 
-**计划入口**：[v7.7](../plan/v7.7/README.md)、[v7.8](../plan/v7.8/README.md)、[v7.9](../plan/v7.9/README.md)、[v7.10](../plan/v7.10/README.md)、[v7.11](../plan/v7.11/README.md)。统一从[桌面空间交付交接总表](../plan/desktop-spatial-delivery-handoff.md)领取任务；v7.4 已于 2026-12-16 按用户现有 AC-6 口径收尾（Task 1–7 completed，保留 blocked/限制，详见 [v7.4 README](../plan/v7.4/README.md) 与 [审查 R5](../plan/v7.4/review.md)），不被 v7.7 代码覆盖或视为全模型/全资源验收；v7.5 仍待收尾。
+**计划入口**：[v7.7](../plan/v7.7/README.md)、[v7.8](../plan/v7.8/README.md)、[v7.9](../plan/v7.9/README.md)、[v7.10](../plan/v7.10/README.md)、[v7.11](../plan/v7.11/README.md)。统一从[桌面空间交付交接总表](../plan/desktop-spatial-delivery-handoff.md)领取任务；v7.4 已于 2026-12-16 按用户现有 AC-6 口径收尾（Task 1–7 completed，保留 blocked/限制，详见 [v7.4 README](../plan/v7.4/README.md) 与 [审查 R5](../plan/v7.4/review.md)），不被 v7.7 代码覆盖或视为全模型/全资源验收；v7.5 已于 2026-12-16 收尾（M0 Task 1–4 completed、阈值冻结、M1 保持 no-go/blocked，详见 [v7.5 任务记录](../plan/v7.5/tasks.md) 与 [R1 复核](../plan/v7.5/review.md)）。
 
 外部 MCP 结论（2026-12-11 补充）：Windows-MCP 默认不整包接入，必须关闭 `ANONYMIZED_TELEMETRY` 并补参数模式级授权。Tools3000 仅作为可选三个只读搜索工具，需配置 `allowedRoots`，GPL-3.0 代码不直接并入核心。详见[候选 19](./candidates/19-desktop-spatial-presence-agent.md)。
 
