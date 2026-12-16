@@ -15,6 +15,7 @@ import type {
   PetPresenceSettings,
   PetPrivacyMode,
 } from './presence';
+import type { PetAttentionEnvelope } from './attention-target';
 
 export interface WbfmPetBridge {
   /** 主窗：打开桌宠（幂等）；modelId 非法/缺省回落 haru；返回当前是否打开 */
@@ -81,6 +82,10 @@ export interface WbfmPetBridge {
   getRig?(): Promise<'vrm0' | 'vrm1' | 'live2d' | null>;
   /** 桌宠窗：读取自身全局 DIP bounds 与显示代际；旧主进程缺省为 null。 */
   getSpatialContext?(): Promise<PetSpatialContextResult>;
+  /** v7.7：桌宠窗订阅主进程外部注意力目标（只读事件；target=null 表示清除）。 */
+  onAttentionTarget?(cb: (envelope: PetAttentionEnvelope) => void): () => void;
+  /** v7.7：桌宠窗读取当前绑定的外部注意力目标（仅当前 pet sender；旧主进程缺省 null）。 */
+  getAttentionTarget?(): Promise<PetAttentionEnvelope | null>;
   /** 主窗：请求中断表演；requestId 缺省停止全部，返回是否找到活动请求 */
   cancelDirective(requestId?: string): Promise<boolean>;
   /** 桌宠窗订阅停止通知；requestId 缺省表示全部活动 */

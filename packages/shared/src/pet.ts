@@ -105,6 +105,19 @@ export type {
   AppWindowRole,
 } from './pet/types';
 export { PET_HIT_PROXY_MAX_POINTS, PET_HIT_PROXY_MAX_POLYGONS, PET_SPATIAL_CONTEXT_CHANNEL, petSpatialContextSchema } from './pet/types';
+/** v7.7 Task 5：main→pet 外部注意力目标只读事件通道 */
+export {
+  PET_ATTENTION_MAX_ABS_COORD,
+  PET_ATTENTION_MAX_RECT_SIZE,
+  PET_ATTENTION_MAX_TTL_MS,
+  PET_ATTENTION_TARGET_CHANNEL,
+  PET_ATTENTION_TARGET_QUERY_CHANNEL,
+  PET_EXTERNAL_ATTENTION_SOURCES,
+  isStaleAttentionTarget,
+  petAttentionEnvelopeSchema,
+  sanitizeExternalAttentionTarget,
+} from './pet/attention-target';
+export type { PetAttentionEnvelope } from './pet/attention-target';
 
 const HIT_POLYGON_IDS = new Set<string>(['head', 'body', 'tail', 'ui']);
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { petPerformanceReceiptSchema } from '@wbfm/shared/schemas';
 import {
+  PET_ATTENTION_TARGET_QUERY_CHANNEL,
   PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_CHANNEL,
   PET_DIRECTIVE_READY_CHANNEL,
@@ -8,6 +9,7 @@ import {
   PET_RIG_QUERY_CHANNEL,
   PET_RIG_REPORT_CHANNEL,
   PET_SPATIAL_CONTEXT_CHANNEL,
+  type PetAttentionEnvelope,
 } from '@wbfm/shared/pet';
 import { registerPetIpc, type PetIpcActions } from '../pet-ipc';
 import { createFakeIpc } from '../pet-test-fixtures';
@@ -41,6 +43,7 @@ function actions(): PetIpcActions {
     reportRig: vi.fn(),
     getRig: vi.fn(() => 'vrm1' as const),
     getSpatialContext: vi.fn(() => null),
+    getAttentionTarget: vi.fn((): PetAttentionEnvelope | null => null),
     cancelDirective: vi.fn(() => true),
   };
 }
@@ -113,6 +116,17 @@ describe('v6.3 M1：pet:directive IPC', () => {
     const outsider = { id: 'outsider' };
     await ipcKit.invoke(PET_SPATIAL_CONTEXT_CHANNEL, outsider);
     expect(act.getSpatialContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('外部注意力目标查询只允许当前 pet 窗读取，主窗/其他 sender 为 null', async () => {
+    const { ipcKit, act, main, pet } = setup();
+    const envelope = { windowGeneration: 1, geometryVersion: 2, target: null };
+    vi.mocked(act.getAttentionTarget!).mockReturnValue(envelope);
+    expect(await ipcKit.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL, main)).toBeNull();
+    expect(await ipcKit.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL, { id: 'outsider' })).toBeNull();
+    expect(act.getAttentionTarget).not.toHaveBeenCalled();
+    expect(await ipcKit.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL, pet)).toEqual(envelope);
+    expect(act.getAttentionTarget).toHaveBeenCalledTimes(1);
   });
 
   it('非主窗 invoke 返回拒绝回执，且不触达 relay', async () => {

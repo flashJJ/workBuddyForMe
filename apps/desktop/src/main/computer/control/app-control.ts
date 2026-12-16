@@ -14,5 +14,6 @@ export async function startAppComputerControl(input: {
     getMainWindow: input.getMainWindow,
     getPetManager: input.getPetManager,
     onGeometryReady: (reader) => input.getPetManager()?.setDisplayGeometryReader(reader),
+    onGeometryChange: (subscribe) => input.getPetManager()?.setDisplayGeometrySubscriber(subscribe),
   });
 }

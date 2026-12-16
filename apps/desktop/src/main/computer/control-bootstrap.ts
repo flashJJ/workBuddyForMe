@@ -42,6 +42,8 @@ export async function startComputerControl(deps: {
   getPetManager?: () => PetCommandTarget | null;
   /** 共享同一显示几何 registry 给 pet 空间上下文；只读，不启动轮询。 */
   onGeometryReady?: (read: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) => void;
+  /** v7.7：显示几何刷新通知（供 pet 清理外部注意力目标）；退出期随 registry 释放。 */
+  onGeometryChange?: (subscribe: (listener: () => void) => () => void) => void;
 }): Promise<ComputerControl> {
   let overlay: ClickOverlay | null = null;
   let channel: ComputerChannel | null = null;
@@ -51,6 +53,7 @@ export async function startComputerControl(deps: {
     getGeometry: () => displayGeometry.getSnapshot(),
   });
   deps.onGeometryReady?.(() => displayGeometry.getSnapshot());
+  deps.onGeometryChange?.((listener) => displayGeometry.subscribe(listener));
 
   const shutdownSync = (): void => {
     displayGeometry.dispose();

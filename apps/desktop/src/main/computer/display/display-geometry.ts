@@ -35,6 +35,7 @@ export class DisplayGeometryRegistry {
   private snapshot: DisplayGeometrySnapshot | null = null;
   private disposed = false;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private readonly api: typeof screen;
   private readonly onChange = (): void => this.scheduleRefresh();
@@ -68,7 +69,15 @@ export class DisplayGeometryRegistry {
       observedAt,
       displays: displays.map((display) => ({ ...display, isPrimary: display.displayId === primaryId })),
     };
+    for (const listener of [...this.listeners]) listener();
     return this.snapshot;
+  }
+
+  /** v7.7：显式刷新成功后通知订阅者；dispose 时清空全部监听。 */
+  subscribe(listener: () => void): () => void {
+    if (this.disposed) return () => undefined;
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
   }
 
   getSnapshot(): DisplayGeometrySnapshot {
@@ -93,6 +102,7 @@ export class DisplayGeometryRegistry {
     this.api.off('display-added', this.onChange);
     this.api.off('display-removed', this.onChange);
     this.api.off('display-metrics-changed', this.onChange);
+    this.listeners.clear();
     this.snapshot = null;
   }
 }

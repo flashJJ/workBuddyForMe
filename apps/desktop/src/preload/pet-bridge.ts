@@ -1,5 +1,6 @@
 import { ipcRenderer } from 'electron';
 import type {
+  PetAttentionEnvelope,
   PetCloseReason,
   PetOpenChange,
   WbfmPetBridge,
@@ -14,6 +15,8 @@ const PET_DIRECTIVE_READY_CHANNEL = 'pet:directive-ready';
 const PET_RIG_REPORT_CHANNEL = 'pet:rig-report';
 const PET_RIG_QUERY_CHANNEL = 'pet:get-rig';
 const PET_SPATIAL_CONTEXT_CHANNEL = 'pet:get-spatial-context';
+const PET_ATTENTION_TARGET_CHANNEL = 'pet:attention-target';
+const PET_ATTENTION_TARGET_QUERY_CHANNEL = 'pet:get-attention-target';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
 
@@ -81,6 +84,8 @@ export const petBridge: WbfmPetBridge = {
   reportRig: (rig, modelId) => ipcRenderer.send(PET_RIG_REPORT_CHANNEL, rig, modelId),
   getRig: () => ipcRenderer.invoke(PET_RIG_QUERY_CHANNEL) as Promise<'vrm0' | 'vrm1' | 'live2d' | null>,
   getSpatialContext: () => ipcRenderer.invoke(PET_SPATIAL_CONTEXT_CHANNEL),
+  onAttentionTarget: (cb) => subscribe(PET_ATTENTION_TARGET_CHANNEL, (payload) => cb(payload as PetAttentionEnvelope)),
+  getAttentionTarget: () => ipcRenderer.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL) as Promise<PetAttentionEnvelope | null>,
   onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, (payload) => cb(typeof payload === 'string' ? payload : undefined)),
   reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
 };

@@ -69,4 +69,21 @@ describe('DisplayGeometryRegistry', () => {
     vi.advanceTimersByTime(200);
     expect(screen.api.getAllDisplays).toHaveBeenCalledTimes(1);
   });
+
+  it('notifies subscribers after refresh; unsubscribe/dispose release listeners', () => {
+    const screen = screenStub([display(1, 0, 1)]);
+    const registry = new DisplayGeometryRegistry({ screenApi: screen.api as never });
+    const listener = vi.fn();
+    const unsubscribe = registry.subscribe(listener);
+    registry.getSnapshot();
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    registry.refresh();
+    expect(listener).toHaveBeenCalledTimes(1);
+    registry.subscribe(listener);
+    registry.dispose();
+    expect(() => registry.refresh()).toThrowError('DisplayGeometryRegistry disposed');
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(typeof registry.subscribe(listener)).toBe('function');
+  });
 });

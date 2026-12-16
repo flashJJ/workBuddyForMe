@@ -39,6 +39,7 @@ import { usePetSleep } from './stage/use-pet-sleep';
 import { usePetRigReport } from './stage/presence/use-pet-rig-report';
 import { usePetScreenAttention } from './stage/spatial/use-pet-screen-attention';
 import { useDevAttentionTarget } from './stage/spatial/use-dev-attention-target';
+import { useExternalAttentionTarget } from './stage/spatial/use-external-attention-target';
 import { reportPetUiRect, usePetHitProxy } from './stage/hit-proxy';
 import { usePetBackgroundHit } from './stage/settings/use-pet-background-hit';
 import { PetSubtitleBubble } from './stage/pet-subtitle-bubble';
@@ -106,8 +107,9 @@ export function PetStage({
   resolveAttentionScreen,
 }: Props) {
   const { t } = useI18n();
+  const externalAttentionTarget = useExternalAttentionTarget(modelId);
   const devAttentionTarget = useDevAttentionTarget();
-  attentionTarget = attentionTarget ?? devAttentionTarget;
+  attentionTarget = attentionTarget ?? externalAttentionTarget ?? devAttentionTarget;
   const { data: settings } = useSettings();
   // v6.9.2：场景道具开关在语音设置（presence 分组），由道具层按行为绑定读取
   const { settings: voiceSettings } = useVoiceSettings();

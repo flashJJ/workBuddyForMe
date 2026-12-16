@@ -5,6 +5,7 @@
 import { screen } from 'electron';
 import {
   normalizeAvatarModelId,
+  PET_ATTENTION_TARGET_CHANNEL,
   PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_REQUEST_CHANNEL,
   PET_QUICK_ACTIONS,
@@ -19,6 +20,7 @@ import { PetClickThroughController } from './pet-penetration';
 import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
 import { readPetSpatialContext } from './spatial/context';
+import { ExternalAttentionRelay } from './spatial/external-target';
 import { PetDragController } from './pet-drag-controller';
 import { PetThrowController } from './pet-throw-controller';
 import { PetSitController } from '../pet-sit/pet-sit-controller';
@@ -76,6 +78,9 @@ export class PetManager {
   private pendingModelId: string | null = null;
   private modelSwapGeneration = 0;
   private windowGeneration = 0;
+  /** v7.7 Task 5：主进程外部注意力目标（绑定当前窗口/几何代际） */
+  private readonly externalAttention = new ExternalAttentionRelay();
+  private unsubscribeDisplayGeometry: (() => void) | null = null;
   /** v6.4 M1：私聊独立窗打开器（由 index.ts 注入；缺省保持 v6.3 主窗路径） */
   private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
   /** v6.4 M2：语音出口判定（中继/表演指令只接受 owner） */
@@ -84,6 +89,22 @@ export class PetManager {
 
   setDisplayGeometryReader(reader: (() => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) | null): void {
     this.displayGeometryReader = reader;
+  }
+
+  /** v7.7：显示几何变化时清理已绑定的外部目标；重复注入先释放旧订阅。 */
+  setDisplayGeometrySubscriber(subscribe: ((listener: () => void) => () => void) | null): void {
+    this.unsubscribeDisplayGeometry?.();
+    this.unsubscribeDisplayGeometry = subscribe
+      ? subscribe(() => this.handleDisplayGeometryChanged())
+      : null;
+  }
+
+  private readDisplayGeometry(): import('@wbfm/shared/schemas').DisplayGeometrySnapshot | null {
+    try {
+      return this.displayGeometryReader?.() ?? null;
+    } catch {
+      return null;
+    }
   }
 
   constructor(private readonly deps: PetManagerDeps) {
@@ -156,6 +177,7 @@ export class PetManager {
     this.directiveReady = false;
     this.currentRig = null;
     this.pendingModelId = null;
+    this.externalAttention.reset();
     this.attachWindow(win);
     this.currentModelId = target;
     this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -170,6 +192,8 @@ export class PetManager {
   private async swapModel(target: string): Promise<boolean> {
     const old = this.win;
     if (!old || old.isDestroyed()) return this.open(target);
+    this.clearExternalAttentionTarget();
+    this.externalAttention.reset();
     this.currentRig = null;
     this.pendingModelId = target;
     const generation = ++this.modelSwapGeneration;
@@ -227,13 +251,56 @@ export class PetManager {
       return readPetSpatialContext({
         win: this.win,
         windowGeneration: this.windowGeneration,
-        geometry: this.displayGeometryReader?.(),
+        geometry: this.readDisplayGeometry() ?? undefined,
         displayId: this.deps.getWindowDisplayId?.(bounds) ?? String(screen.getDisplayMatching(bounds).id),
         now: Date.now(),
       });
     } catch {
       return null;
     }
+  }
+
+  /**
+   * v7.7 Task 5：主进程外部注意力目标（只读推送给当前桌宠窗）。
+   * 校验 schema/TTL/坐标/几何绑定/旧代际；非法输入返回 false 且不改朝向。
+   */
+  setExternalAttentionTarget(raw: unknown): boolean {
+    if (!this.isOpen()) return false;
+    const accepted = this.externalAttention.set(raw, {
+      now: Date.now(),
+      windowGeneration: this.windowGeneration,
+      geometry: this.readDisplayGeometry(),
+    });
+    if (!accepted) return false;
+    this.sendAttentionEnvelope(this.externalAttention.current());
+    return true;
+  }
+
+  /** 当前桌宠窗绑定中的外部目标（供当前 pet sender 读取/测试）。 */
+  getExternalAttentionTarget(): import('@wbfm/shared/pet').PetAttentionEnvelope | null {
+    return this.isOpen() ? this.externalAttention.current() : null;
+  }
+
+  /** 清除外部目标并通知当前窗；关窗/换模型/显示几何变化共用，不关闭窗口。 */
+  clearExternalAttentionTarget(): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    const envelope = this.externalAttention.clear({
+      windowGeneration: this.windowGeneration,
+      geometry: this.readDisplayGeometry(),
+    });
+    win.webContents.send(PET_ATTENTION_TARGET_CHANNEL, envelope);
+  }
+
+  private sendAttentionEnvelope(envelope: import('@wbfm/shared/pet').PetAttentionEnvelope | null): void {
+    const win = this.win;
+    if (!envelope || !win || win.isDestroyed()) return;
+    win.webContents.send(PET_ATTENTION_TARGET_CHANNEL, envelope);
+  }
+
+  private handleDisplayGeometryChanged(): void {
+    if (!this.isOpen() || !this.externalAttention.current()) return;
+    this.clearExternalAttentionTarget();
   }
 
   /**
@@ -249,6 +316,8 @@ export class PetManager {
   private recreateWindow(old: PetWindowLike, target: string): boolean {
     // 等待回执期间可能已关窗/退出：此时不能再建窗
     if (this.quitting || this.win !== old || old.isDestroyed()) return this.isOpen();
+    this.clearExternalAttentionTarget();
+    this.externalAttention.reset();
     this.modelSwapGeneration += 1; // 旧 swap 请求不得再清理重建后的 pending/current。
     this.drag.end(null); // 旧窗 closed 会因 win 先置空而被忽略，重建路径必须自行清锚点。
     this.hoverPoller.stop();
@@ -470,6 +539,7 @@ export class PetManager {
         reportRig: (rig, modelId) => this.reportRig(rig, modelId),
         getRig: () => this.getRig(),
         getSpatialContext: () => this.getSpatialContext(),
+        getAttentionTarget: () => this.getExternalAttentionTarget(),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
       },
       {
@@ -531,6 +601,7 @@ export class PetManager {
     this.currentRig = null;
     this.pendingModelId = null;
     this.modelSwapGeneration += 1;
+    this.externalAttention.reset();
     this.directives.cancel(); // v6.3 M1：未完成指令以 aborted 结束
     this.runtime.reset();
     this.hoverPoller.stop();
