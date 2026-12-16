@@ -9,14 +9,14 @@ import {
   PET_PERFORMANCE_MAX_SEQUENCE_ITEMS,
   PET_PERFORMANCE_MAX_SEQUENCE_MS,
 } from './constants';
-import { petSequenceStepSchema } from './directives';
+import { petPublicSequenceStepSchema } from './directives';
 
 export const PET_PROGRAM_NAME_MAX_CHARS = 24;
 /** 最多保留的节目数；超出时服务端拒绝新保存，由用户先删旧节目 */
 export const PET_PERFORMANCE_MAX_PROGRAMS = 20;
 
 const programItemsSchema = z
-  .array(petSequenceStepSchema)
+  .array(petPublicSequenceStepSchema)
   .min(1)
   .max(PET_PERFORMANCE_MAX_SEQUENCE_ITEMS);
 

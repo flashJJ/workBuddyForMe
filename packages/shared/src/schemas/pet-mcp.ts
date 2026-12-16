@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { PET_QUICK_ACTIONS } from './pet/commands';
-import { petPerformanceCommandSchema, petPerformanceReceiptSchema } from './pet/performance';
+import { petPublicPerformanceCommandSchema, petPerformanceReceiptSchema } from './pet/performance';
 import {
   PET_PERFORM_TOOL_DESCRIPTIONS,
   PET_PERFORM_TOOL_INPUT_SCHEMAS,
@@ -72,7 +72,7 @@ const modelCommand = z.object({ action: z.literal('model'), modelId: modelIdSche
 const performCommand = z
   .object({
     action: z.literal('perform'),
-    command: petPerformanceCommandSchema,
+    command: petPublicPerformanceCommandSchema,
   })
   .strict();
 /** v6.3 M3b：停止当前表演（导演台试演的中断入口） */

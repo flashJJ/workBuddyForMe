@@ -57,6 +57,19 @@ describe('vrma directive 引用与准入', () => {
     });
   });
 
+  it('preview 用途按 preview 门放行 load-passed 预览资产，不冒用 story 门', () => {
+    const previewOnly = catalog({
+      usage: 'gesture', reviewStatus: 'load-passed', access: ['preview'],
+      rigCompatibility: { vrm0: 'unknown', vrm1: 'load-passed', live2d: 'unknown' },
+    });
+    expect(resolvePlayableEntry(previewOnly, 'vrma:wave', 'vrm1', 'preview'))
+      .toMatchObject({ ok: true });
+    expect(resolvePlayableEntry(previewOnly, 'vrma:wave', 'vrm1', 'story'))
+      .toMatchObject({ ok: false, reason: 'review-required' });
+    expect(resolvePlayableEntry(catalog({ access: ['story'] }), 'vrma:wave', 'vrm1', 'preview'))
+      .toMatchObject({ ok: false, reason: 'review-required' });
+  });
+
   it('未过 story 门、未知/不兼容 rig、缺失 ID 均拒绝', () => {
     expect(resolvePlayableEntry(catalog({ access: ['preview'] }), 'vrma:wave', 'vrm1'))
       .toMatchObject({ ok: false, reason: 'review-required' });
@@ -189,6 +202,24 @@ describe('createDirectiveMotionLoader', () => {
     releaseFile({ userData: { vrmAnimations: [{}] } });
     await expect(pending).resolves.toMatchObject({ ok: false, reason: 'cancelled' });
     expect(create.size()).toBe(0);
+  });
+
+  it('不同 purpose 的在途加载不共享：preview 结果不能绕过 story 门', async () => {
+    const { loader } = loaderMock();
+    const vrm = {} as VRM;
+    let releaseCatalog!: (value: UnifiedMotionCatalog) => void;
+    const catalogGate = new Promise<UnifiedMotionCatalog>((resolve) => { releaseCatalog = resolve; });
+    const create = createDirectiveMotionLoader({
+      loader, getVrm: () => vrm, getRig: () => 'vrm1', fetchCatalog: () => catalogGate,
+    });
+    const preview = create.load('vrma:wave', undefined, 'preview');
+    const story = create.load('vrma:wave', undefined, 'story');
+    releaseCatalog(catalog({
+      usage: 'gesture', reviewStatus: 'load-passed', access: ['preview'],
+      rigCompatibility: { vrm0: 'unknown', vrm1: 'load-passed', live2d: 'unknown' },
+    }));
+    await expect(preview).resolves.toMatchObject({ ok: true });
+    await expect(story).resolves.toMatchObject({ ok: false, reason: 'review-required' });
   });
 
   it('加载期间换 VRM：丢弃旧 clip，不写缓存', async () => {

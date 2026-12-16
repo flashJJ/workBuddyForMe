@@ -246,7 +246,7 @@ export class VrmController implements VrmControllerLike {
     return this.pose.stopScriptMotion(id) || stoppedClip;
   }
 
-  playVrmaDirective(id: string, requestKey: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal }) {
+  playVrmaDirective(id: string, requestKey: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' }) {
     return this.disposed
       ? Promise.resolve({ ok: false as const, reason: 'unsupported-rig', detail: 'VRM 已销毁' })
       : this.directivePlayer.play(id, requestKey, options);

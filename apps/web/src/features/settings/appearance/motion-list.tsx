@@ -22,6 +22,10 @@ import {
 import { AssetList } from './asset-list';
 import { NumberInput } from '@/components/ui/number-input';
 import { MotionReviewDialog } from './motion-review';
+import {
+  IdlePoolPanel, idlePoolStatus, useMotionPreview, type IdlePoolRig,
+} from './motion-idle-pool';
+import type { UnifiedMotionCatalog } from '@/features/avatar/motion/catalog';
 
 /** 已导入待机动作列表管理：轮播设置 / 设为待机 / 恢复内置 / 删除 */
 export function MotionList() {
@@ -43,6 +47,7 @@ export function MotionList() {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['motions'] });
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.voiceSettings });
+    void queryClient.invalidateQueries({ queryKey: ['motions-catalog'] });
   };
 
   /** idleMotionId 与轮播配置属语音设置域，经 /api/voice/settings 落库 */
@@ -55,6 +60,22 @@ export function MotionList() {
     mutationFn: (id: string) => apiDelete(`/api/motions/${id}`),
     onSuccess: invalidate,
   });
+
+  const catalogVrm0 = useVisibleQuery({
+    queryKey: ['motions-catalog', 'vrm0'],
+    queryFn: () => apiGet<{ catalog: UnifiedMotionCatalog }>('/api/motions/catalog?rig=vrm0'),
+    staleTime: 30_000,
+  });
+  const catalogVrm1 = useVisibleQuery({
+    queryKey: ['motions-catalog', 'vrm1'],
+    queryFn: () => apiGet<{ catalog: UnifiedMotionCatalog }>('/api/motions/catalog?rig=vrm1'),
+    staleTime: 30_000,
+  });
+  const catalogs: Partial<Record<IdlePoolRig, UnifiedMotionCatalog>> = {
+    ...(catalogVrm0.data ? { vrm0: catalogVrm0.data.catalog } : {}),
+    ...(catalogVrm1.data ? { vrm1: catalogVrm1.data.catalog } : {}),
+  };
+  const preview = useMotionPreview();
 
   const rotationEnabled = settings?.motionRotationEnabled ?? true;
   const [reviewing, setReviewing] = React.useState<MotionAsset | null>(null);
@@ -141,17 +162,57 @@ export function MotionList() {
               {t('avatar.motion.resetToBuiltin')}
             </button>
           </div>
+
+          <IdlePoolPanel motions={motions} catalogs={catalogs} onReview={setReviewing} />
+          {preview.message && (
+            <p
+              className="rounded border bg-ui-row p-2 text-xs text-muted-foreground"
+              role="status"
+              data-testid="motion-preview-status"
+            >
+              {preview.message}
+            </p>
+          )}
         </>
       }
       rows={motions.map((motion) => {
         const isCurrent = selectedRef === motion.fileRef;
+        const previewing = preview.activeMotionId === motion.id;
         return {
           key: motion.id,
           testId: `motion-row-${motion.id}`,
           primary: motion.name,
-          secondary: `${Math.round(motion.byteLength / 1024)}KB`,
+          secondary: (
+            <div className="space-y-0.5">
+              <div>{Math.round(motion.byteLength / 1024)}KB</div>
+              <div data-testid={`motion-idle-pool-${motion.id}`}>
+                待机池 vrm0: {idlePoolStatus(catalogs.vrm0, motion).label} · vrm1:{' '}
+                {idlePoolStatus(catalogs.vrm1, motion).label}
+              </div>
+            </div>
+          ),
           actions: (
             <>
+              <button
+                type="button"
+                className="rounded-md border px-2 py-1 text-xs hover:bg-muted disabled:opacity-50"
+                data-testid={`motion-preview-${motion.id}`}
+                disabled={!preview.canPreview}
+                title={!preview.canPreview ? '仅桌面端可预览' : '在桌宠窗口试播（preview 门）'}
+                onClick={() => void preview.preview(motion)}
+              >
+                预览
+              </button>
+              {previewing && (
+                <button
+                  type="button"
+                  className="rounded-md border px-2 py-1 text-xs hover:bg-muted"
+                  data-testid={`motion-preview-stop-${motion.id}`}
+                  onClick={() => void preview.stopPreview()}
+                >
+                  停止
+                </button>
+              )}
               <button
                 type="button"
                 className="rounded-md border px-2 py-1 text-xs hover:bg-muted"

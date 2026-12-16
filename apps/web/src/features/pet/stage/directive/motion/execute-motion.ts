@@ -7,7 +7,7 @@ export interface MotionDirectiveController {
   playVrmaDirective?(
     id: string,
     requestKey: string,
-    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' },
   ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
 }
 
@@ -44,6 +44,7 @@ export async function executeMotionDirective(
       loop: command.loop,
       fadeMs: command.fadeMs,
       signal: env.signal,
+      ...(command.purpose ? { purpose: command.purpose } : {}),
     });
     if (!result.ok) {
       return result.reason === 'cancelled' || env.isCancelled?.()

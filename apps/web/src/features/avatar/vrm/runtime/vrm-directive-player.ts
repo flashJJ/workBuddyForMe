@@ -10,6 +10,7 @@ export interface VrmDirectivePlayOptions {
   loop?: boolean;
   fadeMs?: number;
   signal?: AbortSignal;
+  purpose?: 'story' | 'preview';
 }
 
 export type VrmDirectivePlayResult =
@@ -41,7 +42,7 @@ export class VrmDirectivePlayer {
   ): Promise<VrmDirectivePlayResult> {
     if (this.disposed) return { ok: false, reason: 'unsupported-rig', detail: 'VRM 已销毁' };
     if (options.signal?.aborted) return { ok: false, reason: 'cancelled', detail: '表演已取消' };
-    const loaded = await this.loader.load(id, options.signal);
+    const loaded = await this.loader.load(id, options.signal, options.purpose);
     if (!loaded.ok) return { ok: false, reason: loaded.reason, detail: loaded.detail };
     if (this.disposed || options.signal?.aborted) {
       return { ok: false, reason: 'cancelled', detail: '表演已取消' };

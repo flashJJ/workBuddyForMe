@@ -83,6 +83,7 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
       pendingRef.current = null;
       setPendingGeneration(null);
       void queryClient.invalidateQueries({ queryKey: ['motions'] });
+      void queryClient.invalidateQueries({ queryKey: ['motions-catalog'] });
       onClose();
     },
     onError: (reason: unknown) => {
@@ -129,7 +130,7 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
         <DialogHeader>
           <DialogTitle>动作评审 · {motion?.name}</DialogTitle>
           <DialogDescription>
-            仅修改本地准入与许可元数据；不能自审为 approved，也不会触发播放或改变待机池。
+            仅修改本地准入与许可元数据；不能自审为 approved，也不会触发播放。保存后待机池资格按统一目录门重算（需 approved 与合格循环）。
           </DialogDescription>
         </DialogHeader>
         {motion && (

@@ -31,6 +31,13 @@ describe('U3-3 executeMotionDirective', () => {
     expect(playVrmaDirective).toHaveBeenLastCalledWith('motion:old.vrma', 'request-old', {
       loop: false, fadeMs: 120, signal: undefined,
     });
+
+    await executeMotionDirective({ ...motion, purpose: 'preview' }, {
+      controller, requestKey: 'request-preview',
+    });
+    expect(playVrmaDirective).toHaveBeenLastCalledWith('vrma:wave', 'request-preview', {
+      loop: false, fadeMs: 120, signal: undefined, purpose: 'preview',
+    });
   });
 
   it('目录/加载失败返回明确 unsupported detail；取消返回 aborted/cancelled', async () => {

@@ -1,5 +1,5 @@
 import { ApiError } from '@wbfm/shared/errors';
-import { petPerformanceCommandSchema } from '@wbfm/shared/schemas';
+import { petPublicPerformanceCommandSchema } from '@wbfm/shared/schemas';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, readJsonBody } from '@/lib/server/validation';
 import { getServices } from '@/lib/server/container';
@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * 回执与对话工具/MCP 完全同形；门控与预算仍由桌宠窗执行器单点判定。
  */
 export const POST = defineRoute(async ({ request }) => {
-  const command = parseBody(petPerformanceCommandSchema, await readJsonBody(request));
+  const command = parseBody(petPublicPerformanceCommandSchema, await readJsonBody(request));
   try {
     const receipt = await createPetPerformanceBridge({ motions: getServices().motions }).perform(command);
     return jsonOk({ receipt });

@@ -15,6 +15,8 @@ import {
   toStageDirective,
 } from './tool-inputs';
 import { PET_PERFORM_TOOL_INPUT_SCHEMAS } from './tool-schemas';
+import { petPublicPerformanceCommandSchema } from './directives';
+import { petPerformanceRequestSchema } from './receipt';
 
 const MANIFEST = buildPetCapabilityManifest({
   motions: [
@@ -30,6 +32,23 @@ const MANIFEST = buildPetCapabilityManifest({
     slots: ['left', 'center'],
     defaultMoveDurationMs: 1_200,
   },
+});
+
+describe('preview purpose 公共入口边界', () => {
+  it('模型工具/MCP/HTTP public schema 拒绝 motion purpose=preview；主窗 IPC 请求可携带', () => {
+    const step = { atMs: 0, directive: { kind: 'motion', id: 'vrma:x', purpose: 'preview' } };
+    expect(petPerformItemsSchema.safeParse({ items: [step] }).success).toBe(false);
+    expect(petPublicPerformanceCommandSchema.safeParse(step.directive).success).toBe(false);
+    expect(petPublicPerformanceCommandSchema.safeParse({
+      kind: 'sequence', items: [step],
+    }).success).toBe(false);
+    expect(petPerformanceRequestSchema.safeParse({
+      requestId: 'r1', command: { kind: 'motion', id: 'vrma:x', purpose: 'preview', loop: false },
+    }).success).toBe(true);
+    expect(petPublicPerformanceCommandSchema.safeParse({
+      kind: 'motion', id: 'vrma:x', loop: false,
+    }).success).toBe(true);
+  });
 });
 
 describe('v6.3 M3：工具入参 → 表演指令', () => {

@@ -24,7 +24,7 @@ import { MOTION_REFERENCE_MAX } from '../../media/motion-asset';
 import {
   petMoveDestinationSchema,
   petMoveFacingSchema,
-  petSequenceStepSchema,
+  petPublicSequenceStepSchema,
   type PetPerformanceAction,
   type PetSequenceDirective,
 } from './directives';
@@ -137,7 +137,7 @@ export type PetStageInput = z.infer<typeof petStageInputSchema>;
 /** 直接编排：items 与 programId 二选一 */
 export const petPerformItemsSchema = z
   .object({
-    items: z.array(petSequenceStepSchema).min(1).max(PET_PERFORMANCE_MAX_SEQUENCE_ITEMS),
+    items: z.array(petPublicSequenceStepSchema).min(1).max(PET_PERFORMANCE_MAX_SEQUENCE_ITEMS),
     totalMs: z.number().int().min(0).max(PET_PERFORMANCE_MAX_SEQUENCE_MS).optional(),
     interrupt: z.enum(SEQUENCE_INTERRUPT_POLICIES).optional(),
   })

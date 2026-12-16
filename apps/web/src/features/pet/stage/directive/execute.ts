@@ -33,7 +33,7 @@ export interface PetDirectiveController {
   playVrmaDirective?(
     id: string,
     requestKey: string,
-    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' },
   ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
   stopVrmaDirective?(requestKey?: string): boolean;
   playPose?(id: string, holdMs?: number): boolean;

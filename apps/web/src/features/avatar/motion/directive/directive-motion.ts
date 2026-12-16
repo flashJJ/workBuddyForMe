@@ -54,13 +54,14 @@ export function directiveMotionUrl(fileRef: string): string {
 }
 
 /**
- * 显式剧情调用要求 story 门通过；preview 可用不代表可进入剧情。
- * rig 由调用方根据当前实际实例提供，未知时不猜测可播放。
+ * 显式剧情调用默认要求 story 门通过；preview 仅用于动作库试播，按 preview 门单独判定，
+ * preview 可用不代表可进入剧情或待机池。rig 由调用方按当前实际实例提供。
  */
 export function resolvePlayableEntry(
   catalog: UnifiedMotionCatalog,
   id: string,
   rig: 'vrm0' | 'vrm1' | 'live2d',
+  purpose: 'story' | 'preview' = 'story',
 ): { ok: true; entry: UnifiedMotionCatalogEntry } | { ok: false; reason: DirectiveMotionFailure; detail: string } {
   const legacyFileRef = id.startsWith('motion:') ? id.slice('motion:'.length).trim() : '';
   if (!isVrmaMotionReference(id) && !legacyFileRef) {
@@ -83,13 +84,13 @@ export function resolvePlayableEntry(
     return { ok: false, reason: 'unsupported-rig', detail: `Live2D 不支持 VRMA：${id}` };
   }
   // 不用生成目录时的 playability：按当前实际 rig 重算 rig/review/usage/access + 许可。
-  const gate = evaluateAccess(entry as unknown as MotionDraft, 'story', rig);
+  const gate = evaluateAccess(entry as unknown as MotionDraft, purpose, rig);
   if (!gate.ok) {
     const reason: DirectiveMotionFailure =
       gate.reason === 'rig-incompatible' || gate.reason === 'rig-unknown' ? 'unsupported-rig'
         : gate.reason === 'metadata-conflict' || gate.reason === 'metadata-invalid' ? 'metadata-invalid'
           : 'review-required';
-    return { ok: false, reason, detail: `动作未通过 story 准入：${gate.reason}` };
+    return { ok: false, reason, detail: `动作未通过 ${purpose} 准入：${gate.reason}` };
   }
   return { ok: true, entry };
 }
@@ -108,27 +109,33 @@ export function createDirectiveMotionLoader(options: {
     (await apiGet<CatalogResponse>('/api/motions/catalog')).catalog);
   const now = options.now ?? Date.now;
 
-  async function load(id: string, signal?: AbortSignal): Promise<DirectiveMotionResult> {
+  async function load(
+    id: string,
+    signal?: AbortSignal,
+    purpose: 'story' | 'preview' = 'story',
+  ): Promise<DirectiveMotionResult> {
     if (signal?.aborted) {
       return { ok: false, reason: 'cancelled', detail: '表演已取消' };
     }
+    // 不同目的不共享在途任务：避免 preview 结果绕过 story 门返回给剧情调用。
+    const key = `${purpose}:${id}`;
     const waiter = { signal };
-    const existing = pending.get(id);
+    const existing = pending.get(key);
     if (existing) {
-      const signals = waiters.get(id) ?? new Set();
+      const signals = waiters.get(key) ?? new Set();
       signals.add(waiter);
-      waiters.set(id, signals);
+      waiters.set(key, signals);
       try {
         const result = await existing;
         return signal?.aborted
           ? { ok: false, reason: 'cancelled', detail: '表演已取消' }
           : result;
       } finally {
-        releaseWaiter(id, waiter);
+        releaseWaiter(key, waiter);
       }
     }
 
-    waiters.set(id, new Set([waiter]));
+    waiters.set(key, new Set([waiter]));
     const task = (async (): Promise<DirectiveMotionResult> => {
       const rig = options.getRig();
       const vrm = options.getVrm();
@@ -145,7 +152,7 @@ export function createDirectiveMotionLoader(options: {
       if (options.getVrm() !== vrm || options.getRig() !== rig) {
         return { ok: false, reason: 'unsupported-rig', detail: '读取目录期间 VRM 实例已变化' };
       }
-      const resolved = resolvePlayableEntry(catalog, id, rig);
+      const resolved = resolvePlayableEntry(catalog, id, rig, purpose);
       if (!resolved.ok) {
         cache.delete(id);
         return resolved;
@@ -174,7 +181,7 @@ export function createDirectiveMotionLoader(options: {
           return { ok: false, reason: 'unsupported-rig', detail: '加载期间 VRM 实例已变化' };
         }
         const entry = resolved.entry;
-        const hasActiveWaiter = [...(waiters.get(id) ?? [])]
+        const hasActiveWaiter = [...(waiters.get(key) ?? [])]
           .some((item) => !item.signal?.aborted);
         if (hasActiveWaiter) {
           cache.set(id, { entry, clip, vrm, rig, lastUsed: now() });
@@ -185,15 +192,15 @@ export function createDirectiveMotionLoader(options: {
         return { ok: false, reason: 'load-failed', detail: 'VRMA 文件加载或转换失败' };
       }
     })();
-    pending.set(id, task);
+    pending.set(key, task);
     try {
       const result = await task;
       // pending 可能由未取消的同 ID 调用共享；每个调用都要独立检查自己的 signal。
       if (signal?.aborted) return { ok: false, reason: 'cancelled', detail: '表演已取消' };
       return result;
     } finally {
-      releaseWaiter(id, waiter);
-      pending.delete(id);
+      releaseWaiter(key, waiter);
+      pending.delete(key);
     }
   }
 
