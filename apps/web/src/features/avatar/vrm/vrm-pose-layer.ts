@@ -70,7 +70,7 @@ export class VrmPoseLayer {
   /** 舞台朝向 + v6.18 场景锁（伏案期间不允许整个背对） */
   private readonly sceneFacing = new SceneFacing();
   private readonly orientation = new OrientationRuntime();
-  private pendingFrame: OrientationFrame | null = null;
+  private pendingFrame: OrientationFrame | null = null; private devRootYaw: number | null = null;
   private frameReady = false;
   private trace: VrmPoseTrace | null = null;
   constructor(
@@ -154,7 +154,7 @@ export class VrmPoseLayer {
 
   /** 帧台账：只读本次冻结的 claims，不随 runner 后续推进变化。 */
   get behaviorClaims(): readonly BehaviorClaim[] { return this.anim.frameResult?.claims ?? []; }
-
+  /** v7.7 TR-1.6 仅 dev 探针：注入非零 root yaw 验证同帧接线；null 恢复动画 root。 */ setDevRootYaw(yaw: number | null): boolean { if (yaw === null) { this.devRootYaw = null; return true; } if (!Number.isFinite(yaw) || Math.abs(yaw) > Math.PI * 2) return false; this.devRootYaw = yaw; return true; }
   /** v7.7：最近一次冻结的身体/手臂/道具共同朝向。 */
   get orientationFrame(): OrientationFrame | null { return this.orientation.frame; } get headOverlayDebug() { return this.headOverlay.debug; }
   get restSummary() { const s = this.anim.skeleton; const d = s.restDigest(); return { bones: d.bones, hash: d.hash, drift: Number(s.restDrift().toFixed(6)) }; } get armFrame() { const a = armFrameAudit(this.normBones); return a ? { frameId: a.frameId, yaw: a.yaw, upper: a.upper, lower: a.lower } : null; } get boneDebug() { return measureBoneComposite(this.normBones, this.anim.skeleton.rigFrame); }
@@ -220,7 +220,7 @@ export class VrmPoseLayer {
       behaviorId: this.behavior.id,
       baseSceneRotationY: this.baseSceneRotationY,
       swayYaw: sway,
-      rootYaw: root.yaw, parentWorldYaw: parentWorldYawOf(this.vrm.scene),
+      rootYaw: this.devRootYaw ?? root.yaw, parentWorldYaw: parentWorldYawOf(this.vrm.scene),
       dt,
       turn: this.turn,
       sceneFacing: this.sceneFacing,

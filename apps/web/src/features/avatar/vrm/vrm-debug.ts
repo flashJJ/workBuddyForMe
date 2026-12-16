@@ -32,6 +32,8 @@ export interface VrmDebugProbe {
   setAttentionYaw(yaw: number, options?: { ttlMs?: number; generation?: number; attentionId?: string }): boolean;
   setAttentionScreenPoint?(point: { x: number; y: number; displayId: string; geometryVersion: number }, options?: { ttlMs?: number; generation?: number }): boolean;
   clearAttention(): void;
+  /** v7.7 TR-1.6：仅 dev/CDP 的 root yaw 注入；null 清除。 */
+  setRootYawDebug(yaw: number | null): boolean;
   spatialDebug(): Record<string, unknown>;
   /** v7.71 U2-2：可选 pet directive 只读快照（由 pet 窗安装）。 */
   directives(): unknown;
@@ -82,6 +84,10 @@ export function installVrmDebugProbe(
       return true;
     },
     clearAttention: () => { setDevAttentionTarget(null); controller.clearAttention(); },
+    setRootYawDebug: (yaw) => {
+      if (yaw !== null && (!Number.isFinite(yaw) || Math.abs(yaw) > Math.PI * 2)) return false;
+      return controller.setDevRootYaw(yaw);
+    },
     spatialDebug: () => controller.spatialDebug(),
     directives: () => {
       const api = (window as Window & {
@@ -120,6 +126,8 @@ export function installVrmDebugProbe(
 
 export function removeVrmDebugProbe(probe: VrmDebugProbe | null): void {
   if (!probe) return;
+  // v7.7 TR-1.6：移除探针时清掉 dev root yaw，避免注入值残留在后续生命周期
+  probe.setRootYawDebug(null);
   const host = window as unknown as Record<string, unknown>;
   if (host.__vrmDebug === probe) {
     delete host.__vrmDebug;

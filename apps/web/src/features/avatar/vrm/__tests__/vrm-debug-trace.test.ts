@@ -26,6 +26,7 @@ describe('VrmDebugProbe trace export', () => {
       frames: null,
       setAttentionTarget: vi.fn(() => true),
       clearAttention: vi.fn(),
+      setDevRootYaw: vi.fn(() => true),
     };
     const probe = installVrmDebugProbe(
       { scene: new THREE.Scene() } as never,
@@ -103,12 +104,19 @@ describe('VrmDebugProbe trace export', () => {
         },
       },
       setAttentionTarget, clearAttention,
+      setDevRootYaw: vi.fn(() => true),
       spatialDebug: () => ({ frameId: 9, attentionYaw: 1.1, sceneRotationY: 3.2 }),
     };
     const probe = installVrmDebugProbe(
       { scene: new THREE.Scene() } as never, new THREE.PerspectiveCamera(),
       controller as never, [], document.createElement('div'),
     )!;
+    expect(probe.setRootYawDebug(Number.NaN)).toBe(false);
+    expect(probe.setRootYawDebug(7)).toBe(false);
+    expect(probe.setRootYawDebug(0.4)).toBe(true);
+    expect(probe.setRootYawDebug(null)).toBe(true);
+    expect(controller.setDevRootYaw).toHaveBeenNthCalledWith(1, 0.4);
+    expect(controller.setDevRootYaw).toHaveBeenNthCalledWith(2, null);
     expect(probe.setAttentionYaw(Number.NaN)).toBe(false);
     expect(probe.setAttentionYaw(7)).toBe(false);
     expect(probe.setAttentionYaw(1.1, { ttlMs: 1000 })).toBe(true);
@@ -122,5 +130,6 @@ describe('VrmDebugProbe trace export', () => {
     probe.clearAttention();
     expect(clearAttention).toHaveBeenCalledOnce();
     removeVrmDebugProbe(probe);
+    expect(controller.setDevRootYaw).toHaveBeenNthCalledWith(3, null);
   });
 });

@@ -243,6 +243,22 @@ function runE2() {
   return rounds;
 }
 
+describe('v7.7 TR-1.6 dev root yaw 注入', () => {
+  it('同帧进入 rootYaw/delta/scene，清除回 0，非法拒绝', () => {
+    const { scene, layer } = makeRig(); layer.setSleeping(true); const restHash = layer.restSummary.hash;
+    expect(layer.setDevRootYaw(Number.NaN)).toBe(false); expect(layer.setDevRootYaw(7)).toBe(false);
+    expect(layer.setDevRootYaw(0.35)).toBe(true);
+    layer.advanceFrame(1 / 30); const frame = layer.freezeOrientation(0, 1 / 30, true);
+    layer.applyHeadOverlay(0, true, 1 / 30, 1); layer.applyBodyIdle(0, 1 / 30, false, true);
+    expect(frame.rootYaw).toBeCloseTo(0.35, 6); expect(frame.delta).toBeCloseTo(0.35, 6);
+    expect(frame.effectiveBodyYaw).toBeCloseTo(0.35, 6); expect(scene.rotation.y).toBeCloseTo(0.35, 6); expect(layer.restSummary.hash).toBe(restHash);
+    expect(layer.setDevRootYaw(null)).toBe(true); layer.advanceFrame(1 / 30);
+    const next = layer.freezeOrientation(0, 1 / 30, true);
+    layer.applyHeadOverlay(0, true, 1 / 30, 1); layer.applyBodyIdle(0, 1 / 30, false, true);
+    expect(next.rootYaw).toBeCloseTo(0, 6); expect(scene.rotation.y).toBeCloseTo(0, 6);
+  });
+});
+
 describe('E0 umbrella grip / Skeleton.base lifecycle', () => {
   it('control: repeating the same grip without recapturing base is idempotent', () => {
     const result = runE0(false);
