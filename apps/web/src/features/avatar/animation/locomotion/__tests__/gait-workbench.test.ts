@@ -132,4 +132,37 @@ describe('v7.8 Task 2 隔离步态工装（additive:false）', () => {
     expect(workbench.restore()).toBe(true);
     expect(workbench.snapshot().active).toBe(false);
   });
+
+  it('pose.yaw 模型朝向映射：转身时髋/脚/摆臂随 yaw 旋转，无 degraded 且可恢复基线', () => {
+    const { vrm, nodes, touchedNames } = makeRig();
+    const baseline = snapshotTransforms(nodes, touchedNames);
+    const workbench = new GaitWorkbench(vrm);
+    expect(workbench.start({ speed: 0.15, turnRate: 1.0 }, {})).toBe(true);
+    let snap = workbench.snapshot();
+    const steps = 47;
+    for (let i = 0; i < steps; i += 1) snap = workbench.step(1 / 30)!;
+    const yaw = snap.yaw!;
+    expect(yaw).toBeGreaterThan(1.55);
+    expect(yaw).toBeLessThan(1.6);
+    expect(snap.degradedFrames).toBe(0);
+    expect(snap.errors).toBe(0);
+    const leftFoot = nodes.leftFoot!.getWorldPosition(new THREE.Vector3());
+    const rightFoot = nodes.rightFoot!.getWorldPosition(new THREE.Vector3());
+    const separation = leftFoot.clone().sub(rightFoot);
+    separation.y = 0;
+    separation.normalize();
+    const expectedLeft = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    // 摆动/支撑相位差会给脚前后分量，左右分离方向仍应贴近 yaw 旋转后的体侧轴。
+    expect(separation.dot(expectedLeft)).toBeGreaterThan(0.95);
+    const hips = nodes.hips!;
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(hips.getWorldQuaternion(new THREE.Quaternion()));
+    forward.y = 0;
+    forward.normalize();
+    const expectedForward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    expect(forward.dot(expectedForward)).toBeGreaterThan(0.99);
+    expect(workbench.restore()).toBe(true);
+    expect(workbench.snapshot().baselineRestored).toBe(true);
+    expect(snapshotTransforms(nodes, touchedNames)).toEqual(baseline);
+    workbench.dispose();
+  });
 });

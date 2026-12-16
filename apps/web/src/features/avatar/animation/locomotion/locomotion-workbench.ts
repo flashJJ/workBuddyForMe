@@ -1,19 +1,21 @@
 /**
- * v7.8 Task 2：隔离步态工装（仅 dev/CDP）。additive:false 独立姿态：
- * 每帧先把 touched 骨恢复为捕获基线，再写绝对目标；不修改 Skeleton REST、
- * VrmController 循环、mask、坐姿/持物或 scene 变换。渲染桥只在工装激活期
- * 把 normalized 姿态同步到 raw 并重绘一次，不替换产品 update/render。
+ * v7.8 Task 2/3：隔离步态工装（仅 dev/CDP）。additive:false 独立姿态：
+ * 每帧先把 owned 骨恢复为捕获基线，再写绝对目标；不修改 Skeleton REST、
+ * VrmController 循环、mask、坐姿/持物或 scene 变换。Task 3 增加 pose.yaw
+ * 模型朝向映射、兼容性 owned 集合与手动步进接口（manualStep）。
  */
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
-import { applyTwoBoneIk } from '../adapters/vrm-ik';
-import { solveGaitLeg } from './gait-leg-solver';
 import {
-  captureGaitRig, vecOf, type CapturedGaitRig, type GaitWorkbenchSide,
+  captureGaitRig, GAIT_WORKBENCH_NODE_NAMES, type CapturedGaitRig, type GaitWorkbenchNodeKey,
 } from './locomotion-workbench-capture';
+import { applyGaitPose, resetOwnedBaseline } from './locomotion-workbench-pose';
+import {
+  resolveLocomotionOwnership, type LocomotionOwnership, type LocomotionStubActivity,
+} from './compat/ownership';
 import {
   createGaitProfile, createGaitState, stepGaitState,
-  type GaitCommand, type GaitPose, type GaitProfile, type GaitState,
+  type GaitCommand, type GaitProfile, type GaitState,
 } from './gait-trajectory';
 
 export const GAIT_WORKBENCH_SCHEMA = '7.8-gait-workbench-v1';
@@ -46,6 +48,11 @@ export interface GaitWorkbenchSnapshot {
   baselineRestored: boolean | null;
   touchedBones: number;
   support: { left: boolean; right: boolean } | null;
+  compatibility: {
+    upperBodyYielded: boolean;
+    activeStubs: string[];
+    ownedBones: string[];
+  };
 }
 
 const finite = (value: unknown): value is number =>
@@ -69,18 +76,35 @@ export class GaitWorkbench {
   private restAfter: string | null = null;
   private baselineRestored: boolean | null = null;
   private lastSupport: { left: boolean; right: boolean } | null = null;
+  private stubActivity: LocomotionStubActivity = {};
+  private ownership: LocomotionOwnership = resolveLocomotionOwnership({});
 
   constructor(
     private readonly vrm: VRM,
     private readonly options: {
       readRest?: () => Record<string, unknown> | null;
       render?: GaitWorkbenchRenderBridge;
+      manualStep?: boolean;
+      stubActivity?: LocomotionStubActivity;
     } = {},
-  ) {}
+  ) {
+    this.stubActivity = options.stubActivity ?? {};
+    this.ownership = resolveLocomotionOwnership(this.stubActivity);
+  }
 
   private restHash(): string | null {
     const rest = this.options.readRest?.();
     return rest && typeof rest.hash === 'string' ? rest.hash : null;
+  }
+
+  setStubActivity(activity: LocomotionStubActivity): LocomotionOwnership {
+    this.stubActivity = activity && typeof activity === 'object' ? { ...activity } : {};
+    this.ownership = resolveLocomotionOwnership(this.stubActivity);
+    return this.ownership;
+  }
+
+  ownershipSnapshot(): LocomotionOwnership {
+    return this.ownership;
   }
 
   start(command: GaitCommand = { speed: 0 }, profileOverrides: Partial<GaitProfile> = {}): boolean {
@@ -101,7 +125,7 @@ export class GaitWorkbench {
     this.lastSupport = null;
     this.active = true;
     this.step(0);
-    if (typeof requestAnimationFrame === 'function') this.startLoop();
+    if (!this.options.manualStep && typeof requestAnimationFrame === 'function') this.startLoop();
     return true;
   }
 
@@ -150,7 +174,7 @@ export class GaitWorkbench {
     return true;
   }
 
-  /** 同步推进一步并写姿态；测试可脱离 rAF 调用。 */
+  /** 同步推进一步并写姿态；测试/手动步进可脱离 rAF 调用。 */
   step(dtSeconds: number): GaitWorkbenchSnapshot | null {
     const captured = this.captured, profile = this.profile, state = this.state;
     if (!captured || !profile || !state) return null;
@@ -159,8 +183,24 @@ export class GaitWorkbench {
     if (!next) return null;
     this.state = next.state;
     this.lastSupport = { left: next.pose.support.left.stance, right: next.pose.support.right.stance };
-    this.applyPose(captured, next.pose);
+    const applied = applyGaitPose(captured, this.vrm.scene, next.pose, this.ownership);
+    this.errors += applied.errors;
+    this.degradedFrames += applied.degraded;
+    if (applied.lastDegradedReason) this.lastDegradedReason = applied.lastDegradedReason;
+    this.kneeBend = applied.kneeBend;
+    this.frameCount += 1;
     return this.snapshot();
+  }
+
+  /** Task 3 手动步进：设命令、推进同 tick 的 dt，并把 normalized 姿态同步到 raw 后重绘一次。 */
+  advance(dtSeconds: number, command?: GaitCommand): GaitWorkbenchSnapshot | null {
+    if (command && !this.setCommand(command)) return null;
+    const snap = this.step(dtSeconds);
+    if (snap && this.options.render) {
+      this.options.render.update(0);
+      this.options.render.render();
+    }
+    return snap;
   }
 
   restore(): boolean {
@@ -170,13 +210,7 @@ export class GaitWorkbench {
     this.pendingSeconds = 0;
     const captured = this.captured;
     if (!captured) return true;
-    let maxDelta = 0;
-    for (const [node, base] of captured.baselineLocal) {
-      node.position.copy(base.position);
-      node.quaternion.copy(base.quaternion);
-      maxDelta = Math.max(maxDelta, node.position.distanceTo(base.position),
-        1 - Math.abs(node.quaternion.dot(base.quaternion)));
-    }
+    const maxDelta = resetOwnedBaseline(captured, this.ownership);
     this.vrm.scene.updateMatrixWorld(true);
     this.baselineRestored = maxDelta < 1e-9;
     this.restAfter = this.restHash();
@@ -191,6 +225,11 @@ export class GaitWorkbench {
 
   snapshot(): GaitWorkbenchSnapshot {
     const hashNow = this.restHash();
+    const owned = new Set(this.ownership.ownedBones);
+    const touchedBones = this.captured
+      ? (Object.keys(this.captured.nodes) as GaitWorkbenchNodeKey[]).filter((key) =>
+        Boolean(this.captured!.nodes[key]) && owned.has(GAIT_WORKBENCH_NODE_NAMES[key])).length
+      : 0;
     return {
       schema: GAIT_WORKBENCH_SCHEMA, active: this.active,
       applyMode: 'additive:false-baseline-reset', frameCount: this.frameCount,
@@ -203,91 +242,13 @@ export class GaitWorkbench {
         beforeEqualsNow: this.restBefore !== null && hashNow !== null ? this.restBefore === hashNow : null,
         unchanged: this.restBefore !== null && this.restAfter !== null ? this.restBefore === this.restAfter : null,
       },
-      baselineRestored: this.baselineRestored, touchedBones: this.captured?.touched.length ?? 0,
+      baselineRestored: this.baselineRestored, touchedBones,
       support: this.lastSupport ? { ...this.lastSupport } : null,
+      compatibility: {
+        upperBodyYielded: this.ownership.upperBodyYielded,
+        activeStubs: [...this.ownership.activeStubs],
+        ownedBones: [...this.ownership.ownedBones],
+      },
     };
-  }
-
-  private applyWorldDelta(node: THREE.Object3D, baseLocalQ: THREE.Quaternion, deltaWorld: THREE.Quaternion): void {
-    const parentQ = node.parent ? node.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
-    const localDelta = parentQ.clone().invert().multiply(deltaWorld).multiply(parentQ);
-    node.quaternion.copy(localDelta.multiply(baseLocalQ));
-  }
-
-  private applyPose(c: CapturedGaitRig, pose: GaitPose): void {
-    for (const [node, base] of c.baselineLocal) {
-      node.position.copy(base.position);
-      node.quaternion.copy(base.quaternion);
-    }
-    const delta = new THREE.Vector3(
-      c.leftAxis.x * pose.hip.x + c.forwardAxis.x * pose.hip.z,
-      pose.hip.y - c.standingHipHeight,
-      c.leftAxis.z * pose.hip.x + c.forwardAxis.z * pose.hip.z,
-    );
-    const hips = c.nodes.hips!;
-    if (hips.parent) {
-      hips.parent.updateWorldMatrix(true, false);
-      hips.position.copy(hips.parent.worldToLocal(c.hipsBaseWorld.clone().add(delta)));
-    }
-    this.vrm.scene.updateMatrixWorld(true);
-    const up = new THREE.Vector3(0, 1, 0);
-    const baseOf = (node: THREE.Object3D) => c.baselineLocal.get(node)!.quaternion;
-    if (pose.pelvisYawRad !== 0) {
-      this.applyWorldDelta(hips, baseOf(hips), new THREE.Quaternion().setFromAxisAngle(up, pose.pelvisYawRad));
-      this.vrm.scene.updateMatrixWorld(true);
-    }
-    const spine = c.nodes.spine;
-    if (spine && pose.chestYawRad !== pose.pelvisYawRad) {
-      // 脊柱相对骨盆反向扭转，使胸/肩总世界 yaw 达到 pose.chestYawRad。
-      this.applyWorldDelta(spine, baseOf(spine),
-        new THREE.Quaternion().setFromAxisAngle(up, pose.chestYawRad - pose.pelvisYawRad));
-      this.vrm.scene.updateMatrixWorld(true);
-    }
-    for (const side of ['left', 'right'] as GaitWorkbenchSide[]) {
-      const arm = c.nodes[`${side}UpperArm`]!;
-      const swingQ = new THREE.Quaternion().setFromAxisAngle(c.leftAxis, -pose.armSwing[side]);
-      this.applyWorldDelta(arm, baseOf(arm), swingQ);
-      const forearm = c.nodes[`${side}LowerArm`];
-      if (forearm) {
-        const forward = Math.max(0, Math.min(1, pose.armSwing[side] / 0.48));
-        if (forward > 1e-4) {
-          // 摆臂向前时肘部额外弯曲；随上臂/躯干继承，不独立改世界朝向。
-          this.applyWorldDelta(forearm, baseOf(forearm),
-            new THREE.Quaternion().setFromAxisAngle(c.leftAxis, -0.3 * forward));
-        }
-      }
-      const target = pose.feet[side].target;
-      const targetWorld = new THREE.Vector3(
-        c.origin.x + c.leftAxis.x * target.x + c.forwardAxis.x * target.z,
-        c.origin.y + target.y,
-        c.origin.z + c.leftAxis.z * target.x + c.forwardAxis.z * target.z,
-      );
-      const upper = c.nodes[`${side}UpperLeg`]!;
-      const lower = c.nodes[`${side}LowerLeg`]!;
-      const foot = c.nodes[`${side}Foot`]!;
-      const hipWorld = upper.getWorldPosition(new THREE.Vector3());
-      const kneeWorld = lower.getWorldPosition(new THREE.Vector3());
-      const poleWorld = kneeWorld.clone().addScaledVector(c.forwardAxis, 0.25);
-      const lengths = c.sideLengths[side];
-      const solved = solveGaitLeg({
-        hip: vecOf(hipWorld), target: vecOf(targetWorld), pole: vecOf(poleWorld),
-        upperLength: lengths.upper, lowerLength: lengths.lower, minBendDeg: 5, maxFlexDeg: 150,
-      });
-      if (!solved.ok) { this.errors += 1; continue; }
-      if (solved.degraded) { this.degradedFrames += 1; this.lastDegradedReason = solved.reason; }
-      this.kneeBend[side] = solved.kneeBendDeg;
-      if (!applyTwoBoneIk(c.boneRefs, {
-        upper: `${side}UpperLeg`, lower: `${side}LowerLeg`, end: `${side}Foot`,
-        target: solved.target, pole: vecOf(poleWorld), weight: 1, relax: 0,
-      })) {
-        this.errors += 1;
-      }
-      const pitchQ = new THREE.Quaternion().setFromAxisAngle(c.leftAxis, -pose.feet[side].pitchRad);
-      const footWorldQ = pitchQ.multiply(c.baselineFootWorldQuat[side].clone());
-      const footParentQ = foot.parent ? foot.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
-      foot.quaternion.copy(footParentQ.invert().multiply(footWorldQ));
-    }
-    this.vrm.scene.updateMatrixWorld(true);
-    this.frameCount += 1;
   }
 }
