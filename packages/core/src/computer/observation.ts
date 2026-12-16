@@ -3,19 +3,17 @@ import type { SpatialTarget, UiaElement, WindowInfo } from '@wbfm/shared/schemas
 /** v7.9：只读观察候选；不调用 focus/click/type/open，也不生成写授权。 */
 export type WindowObservationPlan =
   | { status: 'unique'; window: WindowInfo; candidates: WindowInfo[] }
-  | { status: 'needs_confirmation'; candidates: WindowInfo[] }
-  | { status: 'unavailable'; reason: 'empty' | 'ambiguous-title'; candidates: WindowInfo[] };
+  | { status: 'needs_confirmation'; reason: 'ambiguous-title'; candidates: WindowInfo[] }
+  | { status: 'unavailable'; reason: 'empty'; candidates: WindowInfo[] };
 
 export function selectObservationWindow(windows: readonly WindowInfo[], titleQuery: string): WindowObservationPlan {
   const query = titleQuery.trim().toLocaleLowerCase();
   if (!query) return { status: 'unavailable', reason: 'empty', candidates: [] };
   const candidates = windows.filter((win) => win.title.toLocaleLowerCase().includes(query));
   if (candidates.length === 1) return { status: 'unique', window: candidates[0]!, candidates };
-  return {
-    status: candidates.length === 0 ? 'unavailable' : 'needs_confirmation',
-    reason: candidates.length === 0 ? 'empty' : 'ambiguous-title',
-    candidates,
-  } as WindowObservationPlan;
+  return candidates.length === 0
+    ? { status: 'unavailable', reason: 'empty', candidates }
+    : { status: 'needs_confirmation', reason: 'ambiguous-title', candidates };
 }
 
 /**
@@ -24,7 +22,8 @@ export function selectObservationWindow(windows: readonly WindowInfo[], titleQue
  */
 export type UiaObservationPlan =
   | { status: 'unique'; element: UiaElement }
-  | { status: 'needs_confirmation' | 'unavailable'; reason: 'ambiguous-name' | 'result-truncated' | 'empty' | 'invalid-query' | 'identity-missing' | 'rect-unverified'; candidates: UiaElement[] };
+  | { status: 'needs_confirmation'; reason: 'ambiguous-name' | 'result-truncated'; candidates: UiaElement[] }
+  | { status: 'unavailable'; reason: 'empty' | 'invalid-query' | 'identity-missing' | 'rect-unverified'; candidates: UiaElement[] };
 
 const UIA_KINDS: Record<string, SpatialTarget['kind']> = {
   button: 'button', checkbox: 'button', radiobutton: 'button', hyperlink: 'link', link: 'link',
@@ -50,8 +49,9 @@ export function selectUiaObservationElement(
     (!name || element.name.toLocaleLowerCase() === name) &&
     (!controlType || element.controlType.toLocaleLowerCase() === controlType));
   if (matches.length !== 1) {
-    return { status: matches.length > 1 ? 'needs_confirmation' : 'unavailable',
-      reason: matches.length > 1 ? 'ambiguous-name' : 'empty', candidates: matches };
+    return matches.length > 1
+      ? { status: 'needs_confirmation', reason: 'ambiguous-name', candidates: matches }
+      : { status: 'unavailable', reason: 'empty', candidates: matches };
   }
   const element = matches[0]!;
   // totalNodes 是截断前节点数；超过已返回元素数时，无法排除未返回的同名项。
@@ -70,7 +70,10 @@ export function selectUiaObservationElement(
 
 export function uiaElementObservationTarget(
   element: UiaElement,
-  input: { targetId: string; generation: number; now: number; ttlMs?: number },
+  input: {
+    targetId: string; generation: number; now: number; ttlMs?: number;
+    verificationState?: 'verified' | 'unverified'; confidence?: number;
+  },
 ): SpatialTarget | null {
   if (!element.windowHandle || !Number.isSafeInteger(element.processId) ||
       (element.processId ?? 0) <= 0 || !element.runtimeId || !element.spatialRect ||
@@ -79,7 +82,8 @@ export function uiaElementObservationTarget(
     targetId: input.targetId, observationGeneration: input.generation,
     providerIdentity: { provider: 'uia', windowHandle: element.windowHandle,
       processId: element.processId!, uiaPath: element.runtimeId },
-    kind: uiaTargetKind(element.controlType), verificationState: 'verified', actionable: false, confidence: 0.8,
+    kind: uiaTargetKind(element.controlType), verificationState: input.verificationState ?? 'verified',
+    actionable: false, confidence: input.confidence ?? 0.8,
     targetRect: element.spatialRect, approachAnchor: null,
     observedAt: input.now, expiresAt: input.now + (input.ttlMs ?? 10_000),
   };
@@ -87,7 +91,10 @@ export function uiaElementObservationTarget(
 
 export function windowObservationTarget(
   win: WindowInfo,
-  input: { targetId: string; generation: number; now: number; ttlMs?: number; processId?: number },
+  input: {
+    targetId: string; generation: number; now: number; ttlMs?: number; processId?: number;
+    verificationState?: 'verified' | 'unverified'; confidence?: number;
+  },
 ): SpatialTarget | null {
   const rect = win.spatialRect;
   const pid = input.processId;
@@ -97,7 +104,8 @@ export function windowObservationTarget(
     targetId: input.targetId,
     observationGeneration: input.generation,
     providerIdentity: { provider: 'uia', windowHandle: win.handle, processId: pid!, uiaPath: 'window' },
-    kind: 'window', verificationState: 'verified', actionable: false, confidence: 0.8,
-    targetRect: rect, approachAnchor: null, observedAt: input.now, expiresAt,
+    kind: 'window', verificationState: input.verificationState ?? 'verified', actionable: false,
+    confidence: input.confidence ?? 0.8, targetRect: rect, approachAnchor: null,
+    observedAt: input.now, expiresAt,
   };
 }

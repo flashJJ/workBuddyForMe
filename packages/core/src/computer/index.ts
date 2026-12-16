@@ -8,3 +8,8 @@ export {
   selectObservationWindow, selectUiaObservationElement, uiaElementObservationTarget,
   windowObservationTarget, uiaTargetKind, type WindowObservationPlan, type UiaObservationPlan,
 } from './observation';
+export {
+  WindowUiaObservationProvider, type ObservationChannel, type DesktopObservationQuery,
+  type DesktopObservationOptions, type DesktopObservationResult, type ObservationAudit,
+  type ObservationCandidate, type DesktopObservationProviderOptions,
+} from './observation-provider';

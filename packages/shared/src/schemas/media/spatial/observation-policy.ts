@@ -71,7 +71,7 @@ export function observationAuditEvent(input: {
   at: number;
   provider: string;
   kind: ObservationKind;
-  decision: ObservationDecision;
+  decision: { allowed: boolean; reason: string };
   result: 'success' | 'empty' | 'unavailable' | 'invalid';
 }): Record<string, unknown> {
   return {

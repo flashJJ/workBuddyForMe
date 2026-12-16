@@ -8,7 +8,7 @@ export const OBSERVATION_PROVIDERS = ['uia', 'browser-dom', 'shell', 'screenshot
 export type ObservationProvider = (typeof OBSERVATION_PROVIDERS)[number];
 export const TARGET_KINDS = ['file', 'folder', 'window', 'button', 'link', 'text', 'point'] as const;
 export type TargetKind = (typeof TARGET_KINDS)[number];
-export const TARGET_VERIFICATION_STATES = ['verified', 'needs_confirmation', 'unlocated', 'stale'] as const;
+export const TARGET_VERIFICATION_STATES = ['verified', 'unverified', 'needs_confirmation', 'unlocated', 'stale'] as const;
 export type TargetVerificationState = (typeof TARGET_VERIFICATION_STATES)[number];
 
 const providerIdentitySchema = z.discriminatedUnion('provider', [

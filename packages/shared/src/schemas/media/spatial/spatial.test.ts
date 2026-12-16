@@ -131,6 +131,12 @@ describe('spatial target identity and action gates', () => {
     expect(spatialTargetSchema.safeParse(target({
       verificationState: 'unlocated', actionable: false, targetRect: null, approachAnchor: null,
     })).success).toBe(true);
+    expect(spatialTargetSchema.safeParse(target({
+      verificationState: 'unverified', actionable: false,
+    })).success).toBe(true);
+    expect(spatialTargetSchema.safeParse(target({
+      verificationState: 'unverified', actionable: true,
+    })).success).toBe(false);
   });
 
   it('rejects an approach anchor from another display generation', () => {
