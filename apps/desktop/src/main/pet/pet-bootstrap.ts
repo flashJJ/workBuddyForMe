@@ -4,6 +4,7 @@
  */
 import { app, ipcMain, type BrowserWindow } from 'electron';
 import type { WindowBootInfo } from '../window';
+import type { TrayDeps, TrayStageTarget } from '../tray/app-tray';
 import { PetManager } from './pet-manager';
 import type { PetChatWindowManager } from './chat-window/pet-chat-window-manager';
 import { createAppPetChatWindow } from './chat-window/pet-chat-window-bootstrap';
@@ -48,6 +49,32 @@ export function createAppPetManager(
 /** 主进程窗口身份判定使用；私聊窗尚未创建时为 null */
 export function getAppPetChatWindow(): PetChatWindowManager | null {
   return appChatWindow;
+}
+
+/** v7.8 Task 6：托盘依赖装配（含桌宠/陪伴/漫步控制），避免 main/index.ts 超过行数红线 */
+export function buildAppTrayDeps(input: {
+  getMainWindow: () => BrowserWindow | null;
+  getPetManager: () => PetManager | null;
+  openStage: (target?: TrayStageTarget) => void;
+  quit: () => void;
+}): TrayDeps {
+  const pet = () => input.getPetManager();
+  return {
+    getMainWindow: input.getMainWindow,
+    isPetOpen: () => pet()?.isOpen() ?? false,
+    openPet: () => void pet()?.open(),
+    closePet: () => void pet()?.close(),
+    openStage: input.openStage,
+    isPresenceAvailable: () => pet()?.isPresenceAvailable() ?? false,
+    isPresencePaused: () => pet()?.isPresencePaused() ?? false,
+    togglePresencePause: () => void pet()?.togglePresencePause(),
+    isRoamingAvailable: () => pet()?.isRoamingAvailable() ?? false,
+    isRoamingPaused: () => pet()?.isRoamingPaused() ?? false,
+    roamingCanReturn: () => pet()?.canReturnRoamHome() ?? false,
+    toggleRoamingPause: () => void pet()?.toggleRoamingPause(),
+    returnRoamHome: () => void pet()?.returnRoamHomeByUser(),
+    quit: input.quit,
+  };
 }
 
 /** v6.5 M2：主窗建好后按上次退出状态恢复私聊窗；延迟避开启动画面，失败静默 */

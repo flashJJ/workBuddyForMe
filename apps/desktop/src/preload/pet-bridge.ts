@@ -8,6 +8,8 @@ import type {
 } from '@wbfm/shared/pet';
 
 const PET_ROAMING_MOTION_CHANNEL = 'pet:roaming-motion';
+const PET_ROAMING_CONFIG_CHANNEL = 'pet:roaming-config';
+const PET_ROAMING_HOME_CHANNEL = 'pet:roaming-return-home';
 const PET_CHAT_REQUEST_CHANNEL = 'pet:chat-request';
 const PET_DIRECTIVE_CHANNEL = 'pet:directive';
 const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
@@ -123,6 +125,8 @@ export const petBridge: WbfmPetBridge = {
     const event = parseRoamingMotionPayload(payload);
     if (event) cb(event);
   }),
+  reportRoamingConfig: (settings) => ipcRenderer.send(PET_ROAMING_CONFIG_CHANNEL, settings),
+  returnRoamingHome: () => ipcRenderer.invoke(PET_ROAMING_HOME_CHANNEL) as Promise<boolean>,
   onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, (payload) => cb(typeof payload === 'string' ? payload : undefined)),
   reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
 };

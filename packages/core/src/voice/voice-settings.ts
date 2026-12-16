@@ -13,6 +13,10 @@ import {
   MOTION_ROTATION_SECONDS_MAX,
   MOTION_ROTATION_SECONDS_MIN,
 } from '@wbfm/shared/constants';
+import {
+  PET_ROAMING_PAUSE_POLICIES,
+  PET_ROAMING_SCOPES,
+} from '@wbfm/shared/pet';
 import type { SettingsRepository } from '@wbfm/database';
 
 const VOICE_SETTINGS_KEY = 'voice';
@@ -60,6 +64,16 @@ export function readVoiceSettings(settings: SettingsRepository): VoiceSettings {
   if (!Number.isInteger(merged.petObservationIntervalSec) ||
       merged.petObservationIntervalSec < 60 || merged.petObservationIntervalSec > 86_400) {
     merged.petObservationIntervalSec = DEFAULT_VOICE_SETTINGS.petObservationIntervalSec;
+  }
+  // v7.8：漫游默认关闭；旧备份缺省新字段时得到 false/默认范围，损坏值 fail closed
+  if (typeof merged.petRoamingEnabled !== 'boolean') {
+    merged.petRoamingEnabled = DEFAULT_VOICE_SETTINGS.petRoamingEnabled;
+  }
+  if (!(PET_ROAMING_SCOPES as readonly string[]).includes(merged.petRoamingScope)) {
+    merged.petRoamingScope = DEFAULT_VOICE_SETTINGS.petRoamingScope;
+  }
+  if (!(PET_ROAMING_PAUSE_POLICIES as readonly string[]).includes(merged.petRoamingPausePolicy)) {
+    merged.petRoamingPausePolicy = DEFAULT_VOICE_SETTINGS.petRoamingPausePolicy;
   }
   return merged;
 }

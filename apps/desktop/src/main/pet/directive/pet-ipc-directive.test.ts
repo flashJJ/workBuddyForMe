@@ -45,6 +45,8 @@ function actions(): PetIpcActions {
     getSpatialContext: vi.fn(() => null),
     getAttentionTarget: vi.fn((): PetAttentionEnvelope | null => null),
     cancelDirective: vi.fn(() => true),
+    reportRoamingConfig: vi.fn(),
+    returnRoamHome: vi.fn(() => false),
   };
 }
 

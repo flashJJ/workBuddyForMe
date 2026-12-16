@@ -30,6 +30,7 @@ import { enOnboarding } from './messages/onboarding';
 import { enHelp } from './messages/help';
 import { enFlowEditor } from './messages/flow-editor-en';
 import { enVoice } from './messages/voice-en';
+import { enVoiceRoaming } from './messages/voice-roaming';
 import { enAudio } from './messages/audio-en';
 import { enBackground } from './messages/background';
 import { enPet } from './messages/pet';
@@ -110,6 +111,7 @@ export const enUS: DeepPartialMessages<ZhDictionary> = {
   help: enHelp,
   flowEditor: enFlowEditor,
   voice: enVoice,
+  voiceRoaming: enVoiceRoaming,
   audio: enAudio,
   background: enBackground,
   pet: enPet,

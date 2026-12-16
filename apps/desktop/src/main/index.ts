@@ -32,7 +32,7 @@ import { startManagedServer, type ManagedServer } from './server-manager';
 import { captureWindowState, createMainWindow, registerWindowRoleIpc, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
 import { PetManager } from './pet/pet-manager';
-import { createAppPetManager, getAppPetChatWindow, openFirstRunPet, restoreAppPetChatWindow } from './pet/pet-bootstrap';
+import { buildAppTrayDeps, createAppPetManager, getAppPetChatWindow, openFirstRunPet, restoreAppPetChatWindow } from './pet/pet-bootstrap';
 import { StageManager } from './stage/stage-manager';
 import { createAppTray, type AppTray } from './tray/app-tray';
 import { installUpdater } from './updater-bootstrap';
@@ -186,22 +186,21 @@ async function start(): Promise<void> {
   });
   stageManager.registerIpc(ipcMain);
   installAppMenu(isDev, (target) => void stageManager?.open(target));
-  appTray = createAppTray({
+  appTray = createAppTray(buildAppTrayDeps({
     getMainWindow: () => mainWindow,
-    isPetOpen: () => petManager?.isOpen() ?? false,
-    openPet: () => void petManager?.open(),
-    closePet: () => void petManager?.close(),
+    getPetManager: () => petManager,
     openStage: (target) => void stageManager?.open(target),
-    isPresenceAvailable: () => petManager?.isPresenceAvailable() ?? false,
-    isPresencePaused: () => petManager?.isPresencePaused() ?? false,
-    togglePresencePause: () => void petManager?.togglePresencePause(),
     quit: () => app.quit(),
-  });
+  }));
   appTray.start();
   installUpdater(() => mainWindow);
   registerGlobalShortcuts({
     getMainWindow: () => mainWindow,
     getManagedServer: () => managedServer,
+    onEmergencyStop: () => {
+      petManager?.emergencyStopRoaming();
+      computerControl?.emergencyStopInputs();
+    },
   });
   computerControl = await startAppComputerControl({
     isPackaged: app.isPackaged,

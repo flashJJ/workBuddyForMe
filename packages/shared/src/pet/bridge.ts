@@ -17,6 +17,7 @@ import type {
 } from './presence';
 import type { PetAttentionEnvelope } from './attention-target';
 import type { PetRoamingMotionEvent } from './roaming/roaming-motion';
+import type { PetRoamingConfig } from './roaming/roaming-policy';
 
 export interface WbfmPetBridge {
   /** 主窗：打开桌宠（幂等）；modelId 非法/缺省回落 haru；返回当前是否打开 */
@@ -89,6 +90,10 @@ export interface WbfmPetBridge {
   getAttentionTarget?(): Promise<PetAttentionEnvelope | null>;
   /** v7.8 Task 5：桌宠窗订阅主进程漫游移动状态（只读白名单转发；非法载荷忽略）。 */
   onRoamingMotion?(cb: (event: PetRoamingMotionEvent) => void): () => void;
+  /** v7.8 Task 6：桌宠窗读取 voice settings 后上报漫游开关/范围/暂停策略（默认关闭） */
+  reportRoamingConfig?(settings: PetRoamingConfig): void;
+  /** v7.8 Task 6：主窗设置「停止并回到默认位置」→ 停止漫步并安全归位（返回是否已受理） */
+  returnRoamingHome?(): Promise<boolean>;
   /** 主窗：请求中断表演；requestId 缺省停止全部，返回是否找到活动请求 */
   cancelDirective(requestId?: string): Promise<boolean>;
   /** 桌宠窗订阅停止通知；requestId 缺省表示全部活动 */

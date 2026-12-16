@@ -20,6 +20,10 @@ export interface TrayState {
   /** v5.6：陪伴信号是否在设置中开启（关闭时不显示暂停项） */
   presenceAvailable?: boolean;
   presencePaused?: boolean;
+  /** v7.8 Task 6：漫游是否开启（关闭时不显示暂停/回原位项） */
+  roamingAvailable?: boolean;
+  roamingPaused?: boolean;
+  roamingCanReturn?: boolean;
 }
 
 export interface TrayStageTarget {
@@ -35,6 +39,8 @@ export interface TrayActions {
   togglePet: () => void;
   openStage: (target?: TrayStageTarget) => void;
   togglePresencePause?: () => void;
+  toggleRoamingPause?: () => void;
+  returnRoamHome?: () => void;
   quit: () => void;
 }
 
@@ -61,6 +67,21 @@ export function buildTrayMenuTemplate(
       checked: state.presencePaused === true,
       click: () => actions.togglePresencePause?.(),
     });
+  }
+  if (state.roamingAvailable && actions.toggleRoamingPause) {
+    items.push({
+      label: '暂停漫步',
+      type: 'checkbox',
+      checked: state.roamingPaused === true,
+      click: () => actions.toggleRoamingPause?.(),
+    });
+    if (actions.returnRoamHome) {
+      items.push({
+        label: '回到原位',
+        enabled: state.roamingCanReturn === true,
+        click: () => actions.returnRoamHome?.(),
+      });
+    }
   }
   if (state.hasStage) {
     items.push({
@@ -96,6 +117,11 @@ export interface TrayDeps {
   isPresenceAvailable?: () => boolean;
   isPresencePaused?: () => boolean;
   togglePresencePause?: () => void;
+  isRoamingAvailable?: () => boolean;
+  isRoamingPaused?: () => boolean;
+  roamingCanReturn?: () => boolean;
+  toggleRoamingPause?: () => void;
+  returnRoamHome?: () => void;
   quit: () => void;
   /** 测试注入托盘工厂；默认 Electron Tray */
   createTray?: (icon: string) => TrayLike;
@@ -168,6 +194,9 @@ export class AppTray {
       hasStage: Boolean(this.deps.openStage),
       presenceAvailable: this.deps.isPresenceAvailable?.() === true,
       presencePaused: this.deps.isPresencePaused?.() === true,
+      roamingAvailable: this.deps.isRoamingAvailable?.() === true,
+      roamingPaused: this.deps.isRoamingPaused?.() === true,
+      roamingCanReturn: this.deps.roamingCanReturn?.() === true,
     };
   }
 
@@ -182,6 +211,8 @@ export class AppTray {
       },
       openStage: (target) => this.deps.openStage?.(target),
       togglePresencePause: () => this.deps.togglePresencePause?.(),
+      toggleRoamingPause: () => this.deps.toggleRoamingPause?.(),
+      returnRoamHome: () => this.deps.returnRoamHome?.(),
       quit: () => this.deps.quit(),
     };
   }

@@ -9,6 +9,7 @@ import type { PetDragWindow } from './pet-drag-controller';
 import type { PetHoverWindow } from './pet-hover-poller';
 import type { ShowPetContextMenu } from './pet-menu';
 import type { WindowEdge } from '../pet-sit/win32-windows';
+import type { PetRoamingSignalSource } from './roaming/pet-roaming-signals';
 
 export interface PetWebContentsLike {
   on(channel: string, cb: (...args: unknown[]) => void): unknown;
@@ -82,6 +83,8 @@ export interface PetManagerDeps {
   /** v5.6：在场采样注入（默认 powerMonitor）；测试用 */
   getIdleSeconds?: () => number;
   isLocked?: () => boolean;
+  /** v7.8 Task 6：漫游暂停信号源注入（默认 powerMonitor + Win32 检测）；测试用 */
+  roamingSignals?: PetRoamingSignalSource;
   now?: () => number;
   /** 测试注入：换模型回执超时（默认全局 setTimeout/clearTimeout） */
   setTimeout?: typeof setTimeout;

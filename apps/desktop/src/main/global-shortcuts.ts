@@ -19,6 +19,8 @@ import type { ManagedServer } from './server-manager';
 export function registerGlobalShortcuts(deps: {
   getMainWindow: () => BrowserWindow | null;
   getManagedServer: () => ManagedServer | null;
+  /** v7.8 Task 6：急停本地联动（停止漫游与待执行输入队列；任务经 HTTP stop-all 停止） */
+  onEmergencyStop?: () => void;
 }): void {
   const registered = globalShortcut.register('CommandOrControl+K', () => {
     const win = deps.getMainWindow();
@@ -44,6 +46,11 @@ export function registerGlobalShortcuts(deps: {
   }
 
   const emergencyRegistered = globalShortcut.register('CommandOrControl+Alt+Escape', () => {
+    try {
+      deps.onEmergencyStop?.();
+    } catch (error) {
+      console.error('[wbfm] 急停本地联动失败:', error);
+    }
     void triggerEmergencyStop(deps.getManagedServer).catch((error) => {
       console.error('[wbfm] 急停热键调用失败:', error);
     });

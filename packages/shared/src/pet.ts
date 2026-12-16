@@ -133,6 +133,28 @@ export type {
   PetRoamingMotionKind,
   PetRoamingMotionState,
 } from './pet/roaming/roaming-motion';
+/** v7.8 Task 6：漫游配置与暂停矩阵（默认关闭；宽限恢复） */
+export {
+  DEFAULT_PET_ROAMING_CONFIG,
+  PET_ROAMING_PAUSE_POLICIES,
+  PET_ROAMING_RESUME_GRACE_MS,
+  PET_ROAMING_SCOPES,
+  createPetRoamingResumeGateState,
+  evaluatePetRoamingPause,
+  remainingPetRoamingGraceMs,
+  sanitizePetRoamingConfig,
+  stepPetRoamingResumeGate,
+} from './pet/roaming/roaming-policy';
+export type {
+  PetRoamingConfig,
+  PetRoamingPauseDecision,
+  PetRoamingPausePolicy,
+  PetRoamingPauseReason,
+  PetRoamingResumeGateState,
+  PetRoamingResumeGateStep,
+  PetRoamingScope,
+  PetRoamingSignalSnapshot,
+} from './pet/roaming/roaming-policy';
 
 const HIT_POLYGON_IDS = new Set<string>(['head', 'body', 'tail', 'ui']);
 

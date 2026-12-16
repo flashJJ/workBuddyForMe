@@ -9,6 +9,7 @@ import {
   getAvatarSpeakerId,
   parseVrmAvatarId,
   resolveAvatarVoice,
+  voiceSettingsSchema,
   voiceSettingsUpdateSchema,
   voiceTtsRequestSchema,
   vrmAvatarSchema,
@@ -162,6 +163,22 @@ describe('sid 契约边界', () => {
     expect(vrmAvatarVoiceUpdateSchema.safeParse({ voiceSid: null }).success).toBe(true);
     expect(vrmAvatarVoiceUpdateSchema.safeParse({ voiceSid: 103 }).success).toBe(false);
     expect(vrmAvatarVoiceUpdateSchema.safeParse({ voiceSid: 3, extra: true }).success).toBe(false);
+  });
+
+  it('v7.8 漫游字段默认关闭且 required/default 同步，拒绝未知枚举', () => {
+    expect(DEFAULT_VOICE_SETTINGS.petRoamingEnabled).toBe(false);
+    expect(DEFAULT_VOICE_SETTINGS.petRoamingScope).toBe('current-display');
+    expect(DEFAULT_VOICE_SETTINGS.petRoamingPausePolicy).toBe('conservative');
+    // 完整设置 schema 具备全部 required 字段（与默认值同步）
+    expect(voiceSettingsSchema.safeParse(DEFAULT_VOICE_SETTINGS).success).toBe(true);
+    expect(voiceSettingsUpdateSchema.safeParse({
+      petRoamingEnabled: true,
+      petRoamingScope: 'current-display',
+      petRoamingPausePolicy: 'standard',
+    }).success).toBe(true);
+    expect(voiceSettingsUpdateSchema.safeParse({ petRoamingScope: 'all-displays' }).success).toBe(false);
+    expect(voiceSettingsUpdateSchema.safeParse({ petRoamingPausePolicy: 'loose' }).success).toBe(false);
+    expect(voiceSettingsUpdateSchema.safeParse({ petRoamingEnabled: 'yes' }).success).toBe(false);
   });
 
   it('旧备份缺少 voiceSid 时按 null 读取', () => {

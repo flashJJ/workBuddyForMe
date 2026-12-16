@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { PET_PRESENCE_SENSITIVITIES, PET_PRIVACY_MODES } from '../../../pet/presence';
+import {
+  PET_ROAMING_PAUSE_POLICIES,
+  PET_ROAMING_SCOPES,
+} from '../../../pet/roaming/roaming-policy';
 
 /**
  * v5.6 桌宠陪伴/隐私/舒适设置（从 voice.ts 抽出，避免主 schema 继续膨胀）。
@@ -27,6 +31,12 @@ export const petVoiceSettingsShape = {
   /** 截图与云端视觉分别授权，不随后台 UIA 开关自动开启。 */
   petObservationScreenshot: z.boolean().optional(),
   petCloudVision: z.boolean().optional(),
+  /** v7.8：底部桌宠漫步（默认关闭；开启后仍受暂停矩阵约束） */
+  petRoamingEnabled: z.boolean().optional(),
+  /** 漫游范围（首版仅当前显示器底部安全通道） */
+  petRoamingScope: z.enum(PET_ROAMING_SCOPES).optional(),
+  /** 暂停策略（conservative=未识别全屏也暂停；standard=仅确认信号暂停） */
+  petRoamingPausePolicy: z.enum(PET_ROAMING_PAUSE_POLICIES).optional(),
 } as const;
 
 export const PET_VOICE_SETTINGS_REQUIRED = {
@@ -42,6 +52,9 @@ export const PET_VOICE_SETTINGS_REQUIRED = {
   petObservationIntervalSec: true,
   petObservationScreenshot: true,
   petCloudVision: true,
+  petRoamingEnabled: true,
+  petRoamingScope: true,
+  petRoamingPausePolicy: true,
 } as const;
 
 export const PET_VOICE_SETTINGS_DEFAULTS = {
@@ -57,4 +70,7 @@ export const PET_VOICE_SETTINGS_DEFAULTS = {
   petObservationIntervalSec: 60,
   petObservationScreenshot: false,
   petCloudVision: false,
+  petRoamingEnabled: false,
+  petRoamingScope: 'current-display' as const,
+  petRoamingPausePolicy: 'conservative' as const,
 };

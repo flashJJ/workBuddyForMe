@@ -16,6 +16,7 @@ import {
 import { captureScreenSnapshot } from './screen';
 import { DisplayGeometryRegistry, adaptUiaElements, adaptWindows } from './display';
 import { createNutInputBackend } from './input';
+import { createInputOperationQueue } from './control';
 import { listUiaElements } from './uia';
 import { focusWindow, launchApp, listWindows } from './windows';
 import { createSandboxPowerShellRunner } from './powershell/ps-sandbox';
@@ -32,6 +33,8 @@ export interface ComputerControl {
   shutdownSync(): void;
   /** 完整回收：shutdownSync 后再关闭通道服务 */
   close(): Promise<void>;
+  /** v7.8 Task 6：全局急停停止待执行输入队列（已发出的输入不可撤回） */
+  emergencyStopInputs(): number;
 }
 
 export async function startComputerControl(deps: {
@@ -45,6 +48,7 @@ export async function startComputerControl(deps: {
   /** v7.7：显示几何刷新通知（供 pet 清理外部注意力目标）；退出期随 registry 释放。 */
   onGeometryChange?: (subscribe: (listener: () => void) => () => void) => void;
 }): Promise<ComputerControl> {
+  const inputQueue = createInputOperationQueue();
   let overlay: ClickOverlay | null = null;
   let channel: ComputerChannel | null = null;
   let discoveryFile: string | null = null;
@@ -103,17 +107,31 @@ export async function startComputerControl(deps: {
         }
       },
       displaysList: async () => displayGeometry.getSnapshot(),
-      mouseMove: async ({ x, y }) => (await input.moveMouse(x, y), { ok: true as const }),
-      mouseClick: async ({ x, y, button, double }) => {
-        await input.moveMouse(x, y);
-        overlay?.showClick(x, y);
-        await input.click(button, double);
+      mouseMove: async ({ x, y }) => {
+        await inputQueue.enqueue((signal) => input.moveMouse(x, y, signal));
         return { ok: true as const };
       },
-      mouseScroll: async ({ dx, dy }) => (await input.scroll(dx, dy), { ok: true as const }),
+      mouseClick: async ({ x, y, button, double }) => {
+        await inputQueue.enqueue(async (signal) => {
+          await input.moveMouse(x, y, signal);
+          overlay?.showClick(x, y);
+          await input.click(button, double, signal);
+        });
+        return { ok: true as const };
+      },
+      mouseScroll: async ({ dx, dy }) => {
+        await inputQueue.enqueue((signal) => input.scroll(dx, dy, signal));
+        return { ok: true as const };
+      },
       mousePosition: () => input.getMousePosition(),
-      keyboardType: async ({ text }) => (await input.typeText(text), { ok: true as const }),
-      keyboardPress: async ({ keys }) => (await input.pressKeys(keys), { ok: true as const }),
+      keyboardType: async ({ text }) => {
+        await inputQueue.enqueue((signal) => input.typeText(text, signal));
+        return { ok: true as const };
+      },
+      keyboardPress: async ({ keys }) => {
+        await inputQueue.enqueue((signal) => input.pressKeys(keys, signal));
+        return { ok: true as const };
+      },
       windowList: async () => {
         const geometry = displayGeometry.getSnapshot();
         const result = await listWindows({ runner: psRunner });
@@ -167,9 +185,13 @@ export async function startComputerControl(deps: {
     shutdownSync,
     async close() {
       const active = channel;
+      inputQueue.emergencyStop();
       shutdownSync();
       channel = null;
       await active?.close();
+    },
+    emergencyStopInputs() {
+      return inputQueue.emergencyStop();
     },
   };
 }

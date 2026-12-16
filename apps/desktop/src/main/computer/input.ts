@@ -7,12 +7,25 @@ import type { KeyName, MouseButton } from '@wbfm/shared/schemas';
  * nut-js/libnut 在 DPI-aware 进程下使用物理像素，无需再做 DIP 换算。
  */
 export interface InputBackend {
-  moveMouse(x: number, y: number): Promise<void>;
+  moveMouse(x: number, y: number, signal?: AbortSignal): Promise<void>;
   getMousePosition(): Promise<{ x: number; y: number }>;
-  click(button: MouseButton, double: boolean): Promise<void>;
-  scroll(dx: number, dy: number): Promise<void>;
-  typeText(text: string): Promise<void>;
-  pressKeys(keys: KeyName[]): Promise<void>;
+  click(button: MouseButton, double: boolean, signal?: AbortSignal): Promise<void>;
+  scroll(dx: number, dy: number, signal?: AbortSignal): Promise<void>;
+  typeText(text: string, signal?: AbortSignal): Promise<void>;
+  pressKeys(keys: KeyName[], signal?: AbortSignal): Promise<void>;
+}
+
+/** v7.8 Task 6：急停取消的待执行输入；已发出的点击/按键无法撤回 */
+function inputAborted(): Error & { status?: number; code?: string } {
+  const error = new Error('input_aborted') as Error & { status?: number; code?: string };
+  error.name = 'AbortError';
+  error.status = 409;
+  error.code = 'input_aborted';
+  return error;
+}
+
+function ensureNotAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw inputAborted();
 }
 
 const BUTTON_MAP: Record<MouseButton, Button> = {
@@ -73,12 +86,50 @@ export function createNutInputBackend(options: NutInputOptions = {}): InputBacke
 
   keyboard.config.autoDelayMs = 20;
 
-  async function beforeAction(): Promise<void> {
-    if (delay > 0) await sleep(delay);
+  async function waitAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+    ensureNotAborted(signal);
+    if (ms <= 0) return;
+    if (!signal) {
+      await sleep(ms);
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        reject(inputAborted());
+      };
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+      void sleep(ms).then(
+        () => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener('abort', onAbort);
+          resolve();
+        },
+        (error) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener('abort', onAbort);
+          reject(error);
+        },
+      );
+    });
+  }
+
+  async function beforeAction(signal?: AbortSignal): Promise<void> {
+    await waitAbortable(delay, signal);
   }
 
   return {
-    async moveMouse(x, y) {
+    async moveMouse(x, y, signal) {
+      ensureNotAborted(signal);
       await mouse.setPosition(new Point(x, y));
     },
 
@@ -87,22 +138,25 @@ export function createNutInputBackend(options: NutInputOptions = {}): InputBacke
       return { x: Math.round(p.x), y: Math.round(p.y) };
     },
 
-    async click(button, double) {
-      await beforeAction();
+    async click(button, double, signal) {
+      await beforeAction(signal);
+      ensureNotAborted(signal);
       const b = BUTTON_MAP[button];
       if (double) await mouse.doubleClick(b);
       else await mouse.click(b);
     },
 
-    async scroll(dx, dy) {
+    async scroll(dx, dy, signal) {
+      ensureNotAborted(signal);
       if (dy > 0) await mouse.scrollUp(dy);
       if (dy < 0) await mouse.scrollDown(-dy);
       if (dx > 0) await mouse.scrollRight(dx);
       if (dx < 0) await mouse.scrollLeft(-dx);
     },
 
-    async typeText(text) {
-      await beforeAction();
+    async typeText(text, signal) {
+      await beforeAction(signal);
+      ensureNotAborted(signal);
       if (isAscii(text) || !setClipboard) {
         await keyboard.type(text);
         return;
@@ -110,12 +164,14 @@ export function createNutInputBackend(options: NutInputOptions = {}): InputBacke
       // 非 ASCII（中文等）：libnut 逐键输入不可靠，改走剪贴板粘贴
       // Electron 44 起 writeText 异步，必须等写入完成再按 Ctrl+V，否则粘贴到旧内容
       await setClipboard(text);
+      ensureNotAborted(signal);
       await keyboard.pressKey(Key.LeftControl, Key.V);
       await keyboard.releaseKey(Key.V, Key.LeftControl);
     },
 
-    async pressKeys(keys) {
-      await beforeAction();
+    async pressKeys(keys, signal) {
+      await beforeAction(signal);
+      ensureNotAborted(signal);
       const mapped = keys.map((k) => KEY_MAP[k] as Key);
       await keyboard.pressKey(...mapped);
       await keyboard.releaseKey(...[...mapped].reverse());

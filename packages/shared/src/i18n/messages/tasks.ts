@@ -109,7 +109,7 @@ export const zhTasks = {
     resume: '继续',
     stop: '终止',
     emergencyHint: '急停：Ctrl+Alt+Esc',
-    emergencyTitle: '桌面端急停热键',
+    emergencyTitle: '急停会停止任务、桌宠漫步和待执行输入；已经发生的点击/按键无法撤回',
   },
   timeline: {
     empty: '暂无步骤记录。',
@@ -237,7 +237,7 @@ export const enTasks = {
     resume: 'Resume',
     stop: 'Stop',
     emergencyHint: 'Emergency stop: Ctrl+Alt+Esc',
-    emergencyTitle: 'Desktop emergency-stop hotkey',
+    emergencyTitle: 'Emergency stop halts tasks, pet roaming and queued input; clicks/keys already sent cannot be undone',
   },
   timeline: {
     empty: 'No step records yet.',

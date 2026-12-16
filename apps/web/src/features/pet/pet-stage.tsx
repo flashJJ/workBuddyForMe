@@ -38,6 +38,7 @@ import { usePetFrameMode } from './stage/use-pet-frame-mode';
 import { usePetSleep } from './stage/use-pet-sleep';
 import { usePetRigReport } from './stage/presence/use-pet-rig-report';
 import { usePetRoamingMotion } from './stage/roaming/use-pet-roaming-motion';
+import { usePetRoamingConfig } from './stage/roaming/use-pet-roaming-config';
 import { usePetScreenAttention } from './stage/spatial/use-pet-screen-attention';
 import { useDevAttentionTarget } from './stage/spatial/use-dev-attention-target';
 import { useExternalAttentionTarget } from './stage/spatial/use-external-attention-target';
@@ -141,6 +142,7 @@ export function PetStage({
   const [rigReadyTick, setRigReadyTick] = React.useState(0);
   usePetRigReport(modelId, controllerRef, rigReadyTick);
   usePetRoamingMotion(controllerRef, modelId);
+  usePetRoamingConfig();
   const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
   const runGeneration = generated.generate;
   const onScriptPanelRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('script-panel', rect, bridge), [bridge]); const onMotionMenuRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('motion-menu', rect, bridge), [bridge]);

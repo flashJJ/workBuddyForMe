@@ -70,6 +70,10 @@ export interface PetIpcActions {
   getAttentionTarget?(): import('@wbfm/shared/pet').PetAttentionEnvelope | null;
   /** v6.3 M3b：主窗请求停止表演；requestId 缺省停止全部活动 */
   cancelDirective(requestId?: string): boolean;
+  /** v7.8 Task 6：桌宠窗上报漫游配置（默认关闭；未净化，由 manager 收口） */
+  reportRoamingConfig(raw: unknown): void;
+  /** v7.8 Task 6：主窗设置“停止并回到默认位置” */
+  returnRoamHome(): boolean;
 }
 
 export interface PetIpcGuards {
@@ -177,6 +181,12 @@ export function registerPetIpc(
   ipc.on(PET_DIRECTIVE_RECEIPT_CHANNEL, (event, raw) => {
     if (guards.fromPet(event.sender)) actions.confirmDirective(raw);
   });
+  // v7.8 Task 6：漫游配置由桌宠窗按 voice settings 上报；停止归位由主窗设置页触发
+  ipc.on('pet:roaming-config', (event, raw) => {
+    if (guards.fromPet(event.sender)) actions.reportRoamingConfig(raw);
+  });
+  ipc.handle('pet:roaming-return-home', (event) =>
+    guards.fromMain(event.sender) ? actions.returnRoamHome() : false);
 }
 
 /** v6.4 M2：中继/表演指令的发送方必须是当前语音出口（未注入回落主窗） */

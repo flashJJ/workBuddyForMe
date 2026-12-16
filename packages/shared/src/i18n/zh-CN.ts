@@ -29,6 +29,7 @@ import { zhOnboarding } from './messages/onboarding';
 import { zhHelp } from './messages/help';
 import { zhFlowEditor } from './messages/flow-editor';
 import { zhVoice } from './messages/voice';
+import { zhVoiceRoaming } from './messages/voice-roaming';
 import { zhAudio } from './messages/audio';
 import { zhBackground } from './messages/background';
 import { zhPet } from './messages/pet';
@@ -110,6 +111,7 @@ export const zhCN = {
   help: zhHelp,
   flowEditor: zhFlowEditor,
   voice: zhVoice,
+  voiceRoaming: zhVoiceRoaming,
   audio: zhAudio,
   background: zhBackground,
   pet: zhPet,

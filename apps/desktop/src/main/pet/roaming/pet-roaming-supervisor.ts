@@ -1,0 +1,293 @@
+/**
+ * v7.8 Task 6：桌宠漫游主管（默认关闭、暂停矩阵、恢复宽限、托盘与急停入口）。
+ * 真正移动由 PetRoamingController 执行；窗口/时钟/定时器/信号全部注入，核心决策可单测。
+ */
+import {
+  DEFAULT_PET_ROAMING_CONFIG,
+  PET_ROAMING_RESUME_GRACE_MS,
+  createPetRoamingResumeGateState,
+  evaluatePetRoamingPause,
+  remainingPetRoamingGraceMs,
+  sanitizePetRoamingConfig,
+  stepPetRoamingResumeGate,
+  type PetRoamingConfig,
+  type PetRoamingPauseReason,
+  type PetRoamingResumeGateState,
+} from '@wbfm/shared/pet';
+import type { PetRoamingExternalSignal } from './pet-roaming-signals';
+import {
+  ROAM_ACTIVE_STATES, ROAM_PAUSABLE_STATES, ROAM_RETURNABLE_STATES,
+  type PetRoamingSupervisorDeps, type PetRoamingSupervisorSnapshot,
+} from './pet-roaming-contracts';
+
+export * from './pet-roaming-contracts';
+
+export class PetRoamingSupervisor {
+  private config: PetRoamingConfig = { ...DEFAULT_PET_ROAMING_CONFIG };
+  private pausedByUser = false;
+  /** 用户/窗口刚就绪，尚未成功启动过一次漫游 */
+  private armed = false;
+  private gate: PetRoamingResumeGateState = createPetRoamingResumeGateState();
+  private detachSignals: (() => void) | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
+  private syncing = false;
+  private pendingSync: string | null = null;
+  private readonly graceMs: number;
+
+  constructor(private readonly deps: PetRoamingSupervisorDeps) {
+    this.graceMs = Math.max(0, deps.graceMs ?? PET_ROAMING_RESUME_GRACE_MS);
+  }
+
+  getConfig(): PetRoamingConfig {
+    return { ...this.config };
+  }
+
+  /** pet 窗口上报 voice settings 漫游字段；非法载荷忽略，重复广播幂等 */
+  reportConfig(raw: unknown): boolean {
+    if (this.disposed) return false;
+    const next = sanitizePetRoamingConfig(raw);
+    if (!next) return false;
+    const prev = this.config;
+    const changed = next.enabled !== prev.enabled || next.scope !== prev.scope ||
+      next.pausePolicy !== prev.pausePolicy;
+    this.config = next;
+    if (!next.enabled) {
+      this.pausedByUser = false;
+      this.armed = false;
+      this.resetGate();
+    } else if (!prev.enabled) {
+      // 用户刚打开开关：视作用户确认，清除手动暂停；条件满足时启动
+      this.pausedByUser = false;
+      this.resetGate();
+      this.armed = true;
+    }
+    if (changed) this.sync('config');
+    return true;
+  }
+
+  onWindowAttached(): void {
+    if (this.disposed) return;
+    this.clearTimer();
+    this.resetGate();
+    this.pausedByUser = false;
+    this.armed = this.config.enabled;
+    this.sync('window-attached');
+  }
+
+  onWindowClosed(): void {
+    if (this.disposed) return;
+    this.detach();
+    this.clearTimer();
+    this.resetGate();
+    this.armed = this.config.enabled;
+    if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState())) this.deps.host.stopRoam('window-closed');
+  }
+
+  sync(trigger = 'sync'): void {
+    if (this.disposed) return;
+    if (this.syncing) {
+      this.pendingSync = trigger;
+      return;
+    }
+    this.syncing = true;
+    try {
+      this.runSync();
+    } finally {
+      this.syncing = false;
+      const again = this.pendingSync;
+      this.pendingSync = null;
+      if (again !== null && !this.disposed) this.sync(again);
+    }
+  }
+
+  private runSync(): void {
+    const open = this.deps.host.isOpen();
+    if (!this.config.enabled || !open) {
+      this.detach();
+      this.clearTimer();
+      this.resetGate();
+      if (!open && this.config.enabled) {
+        this.armed = true;
+        return;
+      }
+      if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState())) {
+        this.deps.host.stopRoam(this.config.enabled ? 'window-closed' : 'disabled');
+      }
+      return;
+    }
+    this.attach();
+    const state = this.deps.host.getRoamState();
+    const decision = evaluatePetRoamingPause(this.deps.signals.read(), this.config.pausePolicy);
+    if (this.pausedByUser || decision.paused) {
+      this.gate = stepPetRoamingResumeGate(
+        this.gate,
+        { paused: true, reasons: decision.reasons },
+        this.now(),
+        this.graceMs,
+      ).state;
+      this.clearTimer();
+      // “回到原位”的安全归位途中不打断；到达后 idle 且保持手动暂停
+      if (ROAM_PAUSABLE_STATES.has(state)) {
+        this.deps.host.pauseRoam(decision.reasons[0] ?? 'manual');
+      }
+      return;
+    }
+    if (state === 'moving' || state === 'dwelling' || state === 'returning') {
+      this.resetGate();
+      this.clearTimer();
+      return;
+    }
+    if (this.gate.blocked) {
+      const step = stepPetRoamingResumeGate(this.gate, decision, this.now(), this.graceMs);
+      this.gate = step.state;
+      if (!step.shouldResume) {
+        this.scheduleGrace();
+        return;
+      }
+    }
+    if (state === 'paused') {
+      if (this.deps.host.resumeRoam()) {
+        this.armed = false;
+        this.resetGate();
+      }
+      return;
+    }
+    if (this.armed && this.deps.host.startRoam()) {
+      this.armed = false;
+      this.resetGate();
+    }
+  }
+
+  /** 托盘“暂停漫步”切换：手动暂停优先；系统阻塞期间点击保持暂停 */
+  toggleRoamPause(): boolean {
+    if (this.disposed || !this.config.enabled || !this.deps.host.isOpen()) return false;
+    if (this.pausedByUser) {
+      this.pausedByUser = false;
+      if (this.deps.host.getRoamState() !== 'paused') this.armed = true;
+      this.sync('tray-resume');
+      return true;
+    }
+    this.pausedByUser = true;
+    this.armed = false;
+    this.sync('tray-pause');
+    return true;
+  }
+
+  /** 设置页/托盘“停止并回到默认位置”：安全归位并保持暂停，不自动重启 */
+  returnHome(): boolean {
+    if (this.disposed || !this.config.enabled || !this.deps.host.isOpen()) return false;
+    this.pausedByUser = true;
+    this.armed = false;
+    this.clearTimer();
+    this.gate = { blocked: true, pendingSince: null, reasons: ['manual'] };
+    const state = this.deps.host.getRoamState();
+    if (ROAM_RETURNABLE_STATES.has(state)) return this.deps.host.returnRoamHome();
+    return false;
+  }
+
+  /** 全局急停：立即停止漫步与进行中的表演，保持手动暂停 */
+  emergencyStop(): void {
+    this.pausedByUser = true;
+    this.armed = false;
+    this.clearTimer();
+    this.gate = { blocked: true, pendingSince: null, reasons: ['manual'] };
+    try {
+      this.deps.host.cancelDirective?.();
+    } catch {
+      /* 表演取消失败不影响停止窗口移动 */
+    }
+    if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState())) this.deps.host.stopRoam('emergency');
+  }
+
+  setExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
+    this.deps.signals.setExternalSignal(name, active);
+  }
+
+  isAvailable(): boolean {
+    return !this.disposed && this.config.enabled && this.deps.host.isOpen();
+  }
+
+  isPaused(): boolean {
+    if (!this.config.enabled) return false;
+    const state = this.deps.host.getRoamState();
+    return this.pausedByUser || state === 'paused' || this.gate.blocked;
+  }
+
+  canReturnHome(): boolean {
+    return this.config.enabled && ROAM_RETURNABLE_STATES.has(this.deps.host.getRoamState());
+  }
+
+  getSnapshot(): PetRoamingSupervisorSnapshot {
+    const state = this.deps.host.getRoamState();
+    const decision = this.config.enabled && this.deps.host.isOpen()
+      ? evaluatePetRoamingPause(this.deps.signals.read(), this.config.pausePolicy)
+      : { paused: false, reasons: [] as PetRoamingPauseReason[] };
+    const reasons: PetRoamingPauseReason[] = [];
+    if (this.pausedByUser) reasons.push('manual');
+    for (const reason of decision.reasons) {
+      if (!reasons.includes(reason)) reasons.push(reason);
+    }
+    return {
+      config: this.getConfig(),
+      available: this.isAvailable(),
+      paused: this.isPaused(),
+      pausedByUser: this.pausedByUser,
+      reasons,
+      state,
+      canReturnHome: this.canReturnHome(),
+    };
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.detach();
+    this.clearTimer();
+    this.resetGate();
+    try {
+      this.deps.signals.dispose();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private attach(): void {
+    if (this.detachSignals) return;
+    // 先刷新一次快照再订阅，避免订阅回调重入当前 sync
+    this.deps.signals.refresh();
+    this.detachSignals = this.deps.signals.subscribe(() => this.sync('signal'));
+  }
+
+  private detach(): void {
+    this.detachSignals?.();
+    this.detachSignals = null;
+  }
+
+  private scheduleGrace(): void {
+    if (this.timer !== null) return;
+    const remaining = remainingPetRoamingGraceMs(this.gate, this.now(), this.graceMs);
+    const delay = Math.max(1, remaining);
+    const setter = this.deps.setTimeout ?? setTimeout;
+    this.timer = setter(() => {
+      this.timer = null;
+      this.sync('grace');
+    }, delay);
+    this.deps.log?.(`grace scheduled in ${delay}ms`);
+  }
+
+  private clearTimer(): void {
+    if (this.timer === null) return;
+    const clearer = this.deps.clearTimeout ?? clearTimeout;
+    clearer(this.timer);
+    this.timer = null;
+  }
+
+  private resetGate(): void {
+    this.gate = createPetRoamingResumeGateState();
+  }
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now();
+  }
+}

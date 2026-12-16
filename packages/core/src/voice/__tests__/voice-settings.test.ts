@@ -45,3 +45,44 @@ describe('voice observation settings read compatibility', () => {
     expect(next.ttsEngine).toBe(DEFAULT_VOICE_SETTINGS.ttsEngine);
   });
 });
+
+describe('v7.8 漫游设置读取兼容与旧备份恢复（TR-6.1）', () => {
+  it('旧备份缺少漫游字段时默认关闭、仅当前显示器、保守策略', () => {
+    const settings = readVoiceSettings(repo({ ttsEnabled: true, petEnabled: true }));
+    expect(settings.petRoamingEnabled).toBe(false);
+    expect(settings.petRoamingScope).toBe('current-display');
+    expect(settings.petRoamingPausePolicy).toBe('conservative');
+  });
+
+  it('损坏类型/未知枚举 fail closed，合法显式值保留', () => {
+    const broken = readVoiceSettings(repo({
+      petRoamingEnabled: 'true',
+      petRoamingScope: 'all-displays',
+      petRoamingPausePolicy: 'loose',
+    }));
+    expect(broken.petRoamingEnabled).toBe(false);
+    expect(broken.petRoamingScope).toBe('current-display');
+    expect(broken.petRoamingPausePolicy).toBe('conservative');
+
+    const valid = readVoiceSettings(repo({
+      petRoamingEnabled: true,
+      petRoamingScope: 'current-display',
+      petRoamingPausePolicy: 'standard',
+    }));
+    expect(valid.petRoamingEnabled).toBe(true);
+    expect(valid.petRoamingScope).toBe('current-display');
+    expect(valid.petRoamingPausePolicy).toBe('standard');
+  });
+
+  it('局部更新保留已开启漫游与暂停策略', () => {
+    const repository = repo({
+      ...DEFAULT_VOICE_SETTINGS,
+      petRoamingEnabled: true,
+      petRoamingPausePolicy: 'standard',
+    });
+    const next = patchVoiceSettings(repository, { petRoamingEnabled: false });
+    expect(next.petRoamingEnabled).toBe(false);
+    expect(next.petRoamingPausePolicy).toBe('standard');
+    expect(next.petRoamingScope).toBe('current-display');
+  });
+});

@@ -73,6 +73,22 @@ describe('nut-js 键鼠封装', () => {
     expect(calls).toEqual(['scrollDown:5', 'scrollRight:3', 'scrollUp:4', 'scrollLeft:2']);
   });
 
+  it('v7.8 急停 AbortSignal：动作前延迟期间中止则不发出点击', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const b = backend({ preActionDelayMs: 50, sleep: () => hold });
+    const controller = new AbortController();
+    const pending = b.click('left', false, controller.signal);
+    const assertion = expect(pending).rejects.toMatchObject({ name: 'AbortError', code: 'input_aborted' });
+    controller.abort();
+    await assertion;
+    release();
+    expect(calls).toEqual([]);
+    // 已中止的 signal 不会发出后续输入
+    await expect(b.moveMouse(1, 2, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toEqual([]);
+  });
+
   it('ASCII 文本走 keyboard.type', async () => {
     const b = backend({ setClipboard: async () => void calls.push('clipboard') });
     await b.typeText('hello world');

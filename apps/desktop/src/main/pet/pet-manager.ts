@@ -45,6 +45,10 @@ import type {
   MotionStopReason, PetMotionArbiterSnapshot, PetMotionWindow, PetWindowMotionArbiter,
 } from './motion/pet-window-motion-arbiter';
 import { PetRoamingMotionEmitter } from './motion/pet-roaming-motion-emitter';
+import { PetRoamingSupervisor } from './roaming/pet-roaming-supervisor';
+import {
+  createPetRoamingSignalSource, type PetRoamingExternalSignal,
+} from './roaming/pet-roaming-signals';
 import {
   PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
 } from '@wbfm/shared/pet';
@@ -75,6 +79,8 @@ export class PetManager {
   private readonly roam: PetRoamingController;
   private readonly arbiter: PetWindowMotionArbiter;
   private readonly roamMotion: PetRoamingMotionEmitter;
+  /** v7.8 Task 6：底部漫步配置（默认关闭）、暂停矩阵与恢复宽限主管 */
+  private readonly roamSupervisor: PetRoamingSupervisor;
   /** v3.0 P4：同窗口换模型协调（回执等待 / 超时回退 / 连续切换作废） */
   private readonly modelSwitch: PetModelSwitcher;
   /** 右键菜单勾选态：由桌宠窗上报 */
@@ -183,6 +189,26 @@ export class PetManager {
         win.webContents.send(PET_DIRECTIVE_CANCEL_CHANNEL, requestId);
       },
     });
+    this.roamSupervisor = new PetRoamingSupervisor({
+      host: {
+        isOpen: () => this.isOpen(),
+        getRoamState: () => this.roam.snapshot().state,
+        startRoam: () => this.startRoam(),
+        pauseRoam: (reason) => this.pauseRoam(reason),
+        resumeRoam: () => this.resumeRoam(),
+        stopRoam: (reason) => this.stopRoam(reason),
+        returnRoamHome: () => this.returnRoamHome(),
+        cancelDirective: () => {
+          this.cancelDirective();
+          this.directives.cancel();
+        },
+      },
+      signals: deps.roamingSignals ?? createPetRoamingSignalSource(),
+      now: deps.now,
+      setTimeout: deps.setTimeout,
+      clearTimeout: deps.clearTimeout,
+      log: (message) => process.stdout.write(`[pet-roam-gate] ${message}\n`),
+    });
   }
 
   isOpen(): boolean { return Boolean(this.win && !this.win.isDestroyed()); }
@@ -276,6 +302,26 @@ export class PetManager {
 
   getMotionSnapshot(): PetMotionArbiterSnapshot {
     return this.arbiter.snapshot();
+  }
+
+  /** v7.8 Task 6：桌宠窗上报漫游配置（默认关闭；非法载荷忽略） */
+  reportRoamingConfig(raw: unknown): void {
+    this.roamSupervisor.reportConfig(raw);
+  }
+
+  isRoamingAvailable(): boolean { return this.roamSupervisor.isAvailable(); }
+  isRoamingPaused(): boolean { return this.roamSupervisor.isPaused(); }
+  canReturnRoamHome(): boolean { return this.roamSupervisor.canReturnHome(); }
+  toggleRoamingPause(): boolean { return this.roamSupervisor.toggleRoamPause(); }
+  /** 托盘/设置“停止并回到默认位置”：安全归位并保持暂停 */
+  returnRoamHomeByUser(): boolean { return this.roamSupervisor.returnHome(); }
+  /** 全局急停：立即停止漫游窗口移动与进行中的表演 */
+  emergencyStopRoaming(): void { this.roamSupervisor.emergencyStop(); }
+  setRoamingExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
+    this.roamSupervisor.setExternalSignal(name, active);
+  }
+  getRoamingSnapshot(): import('./roaming/pet-roaming-supervisor').PetRoamingSupervisorSnapshot {
+    return this.roamSupervisor.getSnapshot();
   }
 
   private emitRoamMotion(
@@ -450,6 +496,7 @@ export class PetManager {
     win.on('closed', () => this.handleClosed(win));
     this.hoverPoller.start(win);
     this.runtime.onWindowAttached(win);
+    this.roamSupervisor.onWindowAttached();
   }
 
   /** 用户/UI 关闭：持久化位置后关窗；'closed' 事件里回收并唤回主窗 */
@@ -590,6 +637,7 @@ export class PetManager {
       win.destroy();
     }
     this.resetAfterClose('quit');
+    this.roamSupervisor.dispose();
   }
 
   /** 注册 pet:* IPC（身份校验：中继仅主窗、悬停/拖拽/菜单仅当前桌宠窗） */
@@ -622,6 +670,8 @@ export class PetManager {
         getSpatialContext: () => this.getSpatialContext(),
         getAttentionTarget: () => this.getExternalAttentionTarget(),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
+        reportRoamingConfig: (raw) => this.reportRoamingConfig(raw),
+        returnRoamHome: () => this.returnRoamHomeByUser(),
       },
       {
         fromMain: (s) => s === this.deps.getMainWindow()?.webContents,
@@ -697,6 +747,7 @@ export class PetManager {
     this.controller?.dispose();
     this.controller = null;
     this.win = null;
+    this.roamSupervisor.onWindowClosed();
     this.windowGeneration += 1;
     this.arbiter.setWindow(null, this.windowGeneration);
     this.pendingCloseReason = null;

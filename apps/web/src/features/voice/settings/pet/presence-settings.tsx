@@ -5,6 +5,7 @@ import type { VoiceSettings, VoiceSettingsUpdateInput } from '@wbfm/shared/schem
 import { Label } from '@/components/ui/label';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { PetRoamingSettings } from './roaming-settings';
 
 interface Props {
   settings: VoiceSettings;
@@ -171,6 +172,7 @@ export function PetPresenceSettings({ settings, onPatch }: Props) {
           />
         </label>
       </div>
+      <PetRoamingSettings settings={settings} onPatch={onPatch} />
     </>
   );
 }
