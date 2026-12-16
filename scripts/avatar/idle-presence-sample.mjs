@@ -265,16 +265,9 @@ async function main() {
   let page;
   try {
     const windows = await listWindowIdentities(browser);
-    let target;
-    if (options.role === 'main' || options.role === 'stage') {
-      target = findUniqueWindow(windows, options.role);
-      if (options.role === 'stage' && options.meeting && !target.url.includes(`meeting=${options.meeting}`)) {
-        throw new Error('唯一 stage 的 meeting 参数不匹配；禁止换用其他 target');
-      }
-    } else {
-      const matches = windows.filter((win) => win.role === options.role);
-      if (matches.length !== 1) throw new Error(`${options.role} 窗口数量必须为 1，实际 ${matches.length}`);
-      target = matches[0];
+    const target = findUniqueWindow(windows, options.role);
+    if (options.role === 'stage' && options.meeting && !target.url.includes(`meeting=${options.meeting}`)) {
+      throw new Error('唯一 stage 的 meeting 参数不匹配；禁止换用其他 target');
     }
     page = target.page;
     page.on('pageerror', (error) => {

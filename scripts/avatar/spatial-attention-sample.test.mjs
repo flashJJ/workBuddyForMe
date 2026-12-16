@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { summarizeSpatialSample, SPATIAL_SAMPLE_SCHEMA } from './spatial-attention-sample.mjs';
+
+function spatialSample({ at = 0, ...overrides } = {}) {
+  return {
+    at,
+    spatial: {
+      frameId: 10, attentionYaw: 0.5, movementYaw: 0, turnYaw: 0.5,
+      sceneFacingCurrent: 0, sceneFacingLock: 0, rootYaw: 0, delta: 0.5,
+      effectiveBodyYaw: 0.5, sceneRotationY: 0.5,
+      decision: {
+        attentionId: 'a1', generation: 1, expiresAt: 5000, bodyYawTarget: 0.5,
+        remainingHeadYaw: 0, remainingHeadPitch: 0.01, spineYaw: 0.02,
+        gazeWeight: 1, capability: 'full-body', explicitFaceAway: false, movementYaw: 0,
+      },
+      ...overrides,
+    },
+  };
+}
+
+test('无 VRM / 无探针时能力保持 null 且降级，不用 0 冒充', () => {
+  const report = summarizeSpatialSample({
+    capability: { probeAvailable: false }, samples: [], pageErrors: [],
+  });
+  assert.equal(report.schema, SPATIAL_SAMPLE_SCHEMA);
+  assert.equal(report.status, 'degraded');
+  assert.deepEqual({
+    lookAt: report.capability.lookAt,
+    headBone: report.capability.headBone,
+    neckBone: report.capability.neckBone,
+    footBones: report.capability.footBones,
+    modelHash: report.capability.modelHash,
+    rig: report.capability.rig,
+  }, {
+    lookAt: null, headBone: null, neckBone: null, footBones: null, modelHash: null, rig: null,
+  });
+  assert.equal(report.summary.frameStart, null);
+  assert.equal(report.summary.frameAdvance, null);
+  assert.equal(report.summary.maxSceneDeltaGap, null);
+  assert.equal(report.durationMs, null);
+});
+
+test('VRM 缺 lookAt/头骨/脚骨为 degraded 并保留布尔原值', () => {
+  const report = summarizeSpatialSample({
+    capability: {
+      probeAvailable: true, vrm: true, rig: 'vrm1', lookAt: false, headBone: false,
+      neckBone: true, footBones: { left: false, right: false }, modelHash: 'deadbeef', actors: 1,
+    },
+    samples: [spatialSample({ decision: null })],
+    pageErrors: [],
+  });
+  assert.equal(report.status, 'degraded');
+  assert.equal(report.capability.lookAt, false);
+  assert.equal(report.capability.headBone, false);
+  assert.deepEqual(report.capability.footBones, { left: false, right: false });
+  assert.equal(report.capability.actors, 1);
+  assert.equal(report.summary.attentionCapabilities.length, 0);
+});
+
+test('正常 VRM 汇总帧推进、场景回读差和注意力能力', () => {
+  const report = summarizeSpatialSample({
+    label: 'eight-0', role: 'pet', buildId: 'build-1',
+    capability: {
+      probeAvailable: true, vrm: true, rig: 'vrm1', lookAt: true, headBone: true,
+      neckBone: true, footBones: { left: true, right: true }, modelHash: '1234abcd', actors: 1,
+    },
+    samples: [
+      spatialSample({ at: 0 }),
+      spatialSample({ at: 100, frameId: 13, sceneRotationY: 0.72, delta: 0.7 }),
+    ],
+    pageErrors: [],
+  });
+  assert.equal(report.status, 'ok');
+  assert.equal(report.summary.sampleCount, 2);
+  assert.equal(report.summary.spatialSampleCount, 2);
+  assert.equal(report.summary.frameStart, 10);
+  assert.equal(report.summary.frameEnd, 13);
+  assert.equal(report.summary.frameAdvance, 3);
+  assert.equal(report.summary.maxSceneDeltaGap, 0.02);
+  assert.deepEqual(report.summary.attentionCapabilities, ['full-body']);
+  assert.equal(report.summary.final.spatial.decision.attentionId, 'a1');
+  assert.equal(report.durationMs, 100);
+});
+
+test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱敏', () => {
+  const report = summarizeSpatialSample({
+    capability: { probeAvailable: true, vrm: true, lookAt: true, headBone: true, modelHash: 'C:\\bad' },
+    samples: [spatialSample({
+      frameId: 9, delta: Number.NaN, sceneRotationY: Number.POSITIVE_INFINITY,
+      attentionYaw: Number.NaN,
+      decision: { attentionId: 'x'.repeat(80), generation: 1, bodyYawTarget: Number.NaN, capability: 'full-body' },
+    })],
+    pageErrors: ['load http://x/pet?token=abc&meeting=private at C:\\Users\\aa707\\secret.vrm'],
+  });
+  assert.equal(report.capability.modelHash, null);
+  assert.equal(report.samples[0].spatial.delta, null);
+  assert.equal(report.samples[0].spatial.sceneRotationY, null);
+  assert.equal(report.samples[0].spatial.attentionYaw, null);
+  assert.equal(report.samples[0].spatial.decision.attentionId.length, 64);
+  assert.equal(report.summary.maxSceneDeltaGap, null);
+  assert.equal(JSON.stringify(report).includes('NaN'), false);
+  assert.equal(report.pageErrors[0].includes('abc'), false);
+  assert.equal(report.pageErrors[0].includes('aa707'), false);
+  assert.match(report.pageErrors[0], /\[QUERY_REDACTED\]/);
+  assert.match(report.pageErrors[0], /\[LOCAL_PATH\]/);
+});
