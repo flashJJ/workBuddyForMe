@@ -40,12 +40,15 @@ export async function startComputerControl(deps: {
   getMainWindow: () => BrowserWindow | null;
   /** v5.7 Pet MCP：桌面端命令入口；未注入时 /pet/* 仍可鉴权但返回不可用 */
   getPetManager?: () => PetCommandTarget | null;
+  /** 共享同一显示几何 registry 给 pet 空间上下文；只读，不启动轮询。 */
+  onGeometryReady?: (read: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) => void;
 }): Promise<ComputerControl> {
   let overlay: ClickOverlay | null = null;
   let channel: ComputerChannel | null = null;
   let discoveryFile: string | null = null;
   const browserSessions = createBrowserSessionManager();
   const displayGeometry = new DisplayGeometryRegistry();
+  deps.onGeometryReady?.(() => displayGeometry.getSnapshot());
 
   const shutdownSync = (): void => {
     displayGeometry.dispose();

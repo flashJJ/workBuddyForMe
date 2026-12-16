@@ -26,7 +26,8 @@ if (process.env.WBFM_DEV) {
 import { DEV_SERVER_URL, resolveServerPath, resolveUserDataDir, resolveDataRoot } from './config';
 import { installAppMenu } from './menu';
 import { startCipherServer, type CipherEndpoint } from './cipher-server';
-import { startComputerControl, type ComputerControl } from './computer/control-bootstrap';
+import type { ComputerControl } from './computer/control-bootstrap';
+import { startAppComputerControl } from './computer/control/app-control';
 import { startManagedServer, type ManagedServer } from './server-manager';
 import { captureWindowState, createMainWindow, registerWindowRoleIpc, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
@@ -202,8 +203,7 @@ async function start(): Promise<void> {
     getMainWindow: () => mainWindow,
     getManagedServer: () => managedServer,
   });
-  computerControl = await startComputerControl({
-    userDataDir: app.getPath('userData'),
+  computerControl = await startAppComputerControl({
     isPackaged: app.isPackaged,
     getMainWindow: () => mainWindow,
     getPetManager: () => petManager,

@@ -6,6 +6,7 @@ import type { VrmController } from './vrm-controller';
 import type { VrmFitResult } from './vrm-fit';
 import { setBehaviorDebugSource } from '../animation/observability';
 import type { VrmPoseTrace } from './vrm-pose-trace';
+import { setDevAttentionTarget } from '../performance/attention/dev-screen-store';
 
 /** GPU 资源计数（换模型后应回到基线） */
 export interface VrmResourceSnapshot {
@@ -29,6 +30,7 @@ export interface VrmDebugProbe {
   trace: VrmPoseTrace;
   /** v7.7：仅 dev/CDP 的 yaw 注意力注入；不开放网页任意 IPC。 */
   setAttentionYaw(yaw: number, options?: { ttlMs?: number; generation?: number; attentionId?: string }): boolean;
+  setAttentionScreenPoint?(point: { x: number; y: number; displayId: string; geometryVersion: number }, options?: { ttlMs?: number; generation?: number }): boolean;
   clearAttention(): void;
   spatialDebug(): Record<string, unknown>;
   /** v7.71 U2-2：可选 pet directive 只读快照（由 pet 窗安装）。 */
@@ -65,7 +67,21 @@ export function installVrmDebugProbe(
         generation: attentionGeneration, yaw, observedAt: now, expiresAt: now + ttlMs,
       });
     },
-    clearAttention: () => controller.clearAttention(),
+    setAttentionScreenPoint: (point, options = {}) => {
+      if (![point.x, point.y].every(Number.isFinite) || !point.displayId ||
+          !Number.isSafeInteger(point.geometryVersion) || point.geometryVersion < 0) return false;
+      const now = Date.now();
+      const generation = Math.max(attentionGeneration + 1, options.generation ?? 0);
+      attentionGeneration = generation;
+      const ttlMs = Math.max(1, Math.min(3_600_000, options.ttlMs ?? 60_000));
+      setDevAttentionTarget({
+        kind: 'screen-point', source: 'debug', attentionId: `debug-screen-${generation}`,
+        generation, observedAt: now, expiresAt: now + ttlMs,
+        point: { ...point, space: 'dipGlobal', scaleFactor: 1, observedAt: now },
+      });
+      return true;
+    },
+    clearAttention: () => { setDevAttentionTarget(null); controller.clearAttention(); },
     spatialDebug: () => controller.spatialDebug(),
     directives: () => {
       const api = (window as Window & {

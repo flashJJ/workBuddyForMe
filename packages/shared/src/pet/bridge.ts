@@ -6,6 +6,7 @@ import type { PetOpenChange } from './close-reason';
 import type { PetChatPromptKey, PetQuickAction } from '../schemas/pet';
 import type { PetPerformanceReceipt, PetPerformanceRequest } from '../schemas/pet/performance';
 import type { PetCompanionSettings, PetHitProxy, PetPerformanceEvent } from './types';
+import type { PetSpatialContextResult } from './types';
 import type {
   PetComfortSettings,
   PetFirstInteraction,
@@ -78,6 +79,8 @@ export interface WbfmPetBridge {
   reportRig?(rig: 'vrm0' | 'vrm1' | 'live2d' | null, modelId?: string): void;
   /** 主窗读取当前 rig；旧主进程缺失时由调用方回落 unknown。 */
   getRig?(): Promise<'vrm0' | 'vrm1' | 'live2d' | null>;
+  /** 桌宠窗：读取自身全局 DIP bounds 与显示代际；旧主进程缺省为 null。 */
+  getSpatialContext?(): Promise<PetSpatialContextResult>;
   /** 主窗：请求中断表演；requestId 缺省停止全部，返回是否找到活动请求 */
   cancelDirective(requestId?: string): Promise<boolean>;
   /** 桌宠窗订阅停止通知；requestId 缺省表示全部活动 */

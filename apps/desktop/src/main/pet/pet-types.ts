@@ -71,6 +71,9 @@ export interface PetManagerDeps {
   getWorkArea?: (bounds: Rect) => Rect | null;
   /** 测试注入：显示器完整 bounds（任务栏判定），默认 screen.getDisplayMatching(bounds).bounds */
   getDisplayBounds?: (bounds: Rect) => Rect | null;
+  /** v7.7：复用桌面控制通道的显示几何快照；缺失时空间注意力降级。 */
+  getDisplayGeometry?: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot;
+  getWindowDisplayId?: (bounds: Rect) => string;
   /** 测试注入：可坐窗口列表（DIP），默认 koffi/Win32；非 Windows 返回空 */
   listWindows?: () => WindowEdge[];
   /** 测试注入：轮询定时器（默认 setInterval/clearInterval） */

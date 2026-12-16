@@ -48,6 +48,10 @@ export class VrmController implements VrmControllerLike {
   private readonly vrm: VRM;
   /** 当前实例的真实 VRM 版本，供能力目录按 rig 过滤，不根据模型 ID 猜测。 */
   get rig(): 'vrm0' | 'vrm1' { return this.vrm.meta.metaVersion === '0' ? 'vrm0' : 'vrm1'; }
+  /** v7.7：只读头部/相机投影，供屏幕目标方向解析；不写骨骼。 */
+  get attentionView(): { vrm: VRM; camera: THREE.PerspectiveCamera } {
+    return { vrm: this.vrm, camera: this.camera };
+  }
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly renderer: THREE.WebGLRenderer;

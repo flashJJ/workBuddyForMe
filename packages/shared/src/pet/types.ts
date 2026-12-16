@@ -4,6 +4,21 @@
  */
 import type { MotionMood } from '../schemas/media/motion-asset';
 import type { InteractionEvent } from '../schemas/interaction/interaction-events';
+import { z } from 'zod';
+
+export const petSpatialContextSchema = z.object({
+  windowGeneration: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  x: z.number().finite(), y: z.number().finite(),
+  width: z.number().finite().positive().max(4096),
+  height: z.number().finite().positive().max(4096),
+  displayId: z.string().trim().min(1).max(160),
+  geometryVersion: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  scaleFactor: z.number().finite().positive().max(8),
+  observedAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+}).strict();
+export type PetSpatialContext = z.infer<typeof petSpatialContextSchema>;
+export type PetSpatialContextResult = PetSpatialContext | null;
+export const PET_SPATIAL_CONTEXT_CHANNEL = 'pet:get-spatial-context';
 
 /** 桌宠表现状态机（与语音状态机取值对齐） */
 export type PetVoiceState = 'idle' | 'listening' | 'thinking' | 'speaking';

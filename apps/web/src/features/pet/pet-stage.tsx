@@ -37,6 +37,8 @@ import { useWorkAlerts } from './use-work-alerts';
 import { usePetFrameMode } from './stage/use-pet-frame-mode';
 import { usePetSleep } from './stage/use-pet-sleep';
 import { usePetRigReport } from './stage/presence/use-pet-rig-report';
+import { usePetScreenAttention } from './stage/spatial/use-pet-screen-attention';
+import { useDevAttentionTarget } from './stage/spatial/use-dev-attention-target';
 import { reportPetUiRect, usePetHitProxy } from './stage/hit-proxy';
 import { usePetBackgroundHit } from './stage/settings/use-pet-background-hit';
 import { PetSubtitleBubble } from './stage/pet-subtitle-bubble';
@@ -104,6 +106,8 @@ export function PetStage({
   resolveAttentionScreen,
 }: Props) {
   const { t } = useI18n();
+  const devAttentionTarget = useDevAttentionTarget();
+  attentionTarget = attentionTarget ?? devAttentionTarget;
   const { data: settings } = useSettings();
   // v6.9.2：场景道具开关在语音设置（presence 分组），由道具层按行为绑定读取
   const { settings: voiceSettings } = useVoiceSettings();
@@ -117,6 +121,10 @@ export function PetStage({
   const quiet = comfort.quiet;
   const bridge = getPetBridge(); usePetBackgroundHit(bridge);
   const controllerRef = React.useRef<Live2dController | null>(null); usePetPropDebug(controllerRef);
+  const getAttentionView = React.useCallback(() =>
+    (controllerRef.current as Live2dController & { attentionView?: unknown } | null)?.attentionView ?? null, []);
+  const screenAttentionResolver = usePetScreenAttention({ target: attentionTarget, getAttentionView });
+  const resolvedAttentionScreen = resolveAttentionScreen ?? screenAttentionResolver;
   const petSessionRef = React.useRef<ReturnType<typeof createPerformanceSessionRuntime> | null>(null);
   if (!petSessionRef.current) {
     petSessionRef.current = createPerformanceSessionRuntime({ scope: 'pet' });
@@ -382,7 +390,7 @@ export function PetStage({
           faceAway={faceAway}
           attentionEnabled={true}
           attentionTarget={attentionTarget}
-          resolveAttentionScreen={resolveAttentionScreen}
+          resolveAttentionScreen={resolvedAttentionScreen}
           petSize={petSize}
           chibi={chibi}
           scenePropsEnabled={voiceSettings?.petScenePropsEnabled !== false}

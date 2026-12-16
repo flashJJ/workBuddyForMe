@@ -18,6 +18,7 @@ import type { PetPerformanceReceipt, PetStatusResponse } from '@wbfm/shared/sche
 import { PetClickThroughController } from './pet-penetration';
 import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
+import { readPetSpatialContext } from './spatial/context';
 import { PetDragController } from './pet-drag-controller';
 import { PetThrowController } from './pet-throw-controller';
 import { PetSitController } from '../pet-sit/pet-sit-controller';
@@ -74,12 +75,19 @@ export class PetManager {
   /** 热切换期间允许目标模型先上报；旧模型迟到消息仍拒绝。 */
   private pendingModelId: string | null = null;
   private modelSwapGeneration = 0;
+  private windowGeneration = 0;
   /** v6.4 M1：私聊独立窗打开器（由 index.ts 注入；缺省保持 v6.3 主窗路径） */
   private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
   /** v6.4 M2：语音出口判定（中继/表演指令只接受 owner） */
   private voiceOwnerGuard: ((sender: unknown) => boolean) | null = null;
+  private displayGeometryReader: (() => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) | null = null;
+
+  setDisplayGeometryReader(reader: (() => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) | null): void {
+    this.displayGeometryReader = reader;
+  }
 
   constructor(private readonly deps: PetManagerDeps) {
+    this.displayGeometryReader = deps.getDisplayGeometry ?? null;
     this.state = loadPetState(deps.userDataDir);
     this.currentModelId = normalizeAvatarModelId(this.state.modelId);
     this.hoverPoller = new PetHoverPoller({
@@ -212,6 +220,22 @@ export class PetManager {
     return this.isOpen() ? this.currentRig : null;
   }
 
+  getSpatialContext(): import('@wbfm/shared/pet').PetSpatialContext | null {
+    if (!this.isOpen()) return null;
+    try {
+      const bounds = this.win!.getBounds();
+      return readPetSpatialContext({
+        win: this.win,
+        windowGeneration: this.windowGeneration,
+        geometry: this.displayGeometryReader?.(),
+        displayId: this.deps.getWindowDisplayId?.(bounds) ?? String(screen.getDisplayMatching(bounds).id),
+        now: Date.now(),
+      });
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * v6.3 M3b：停止当前表演（导演台「停止」）。
    * 只有确实有未完成指令时才通知渲染层；返回是否发出中断。
@@ -254,6 +278,7 @@ export class PetManager {
   /** 绑定穿透滞回、右键菜单、悬停轮询（新建/换模型共用） */
   private attachWindow(win: PetWindowLike): void {
     this.win = win;
+    this.windowGeneration += 1;
     this.sit.stop();
 
     this.controller = new PetClickThroughController({
@@ -444,6 +469,7 @@ export class PetManager {
         markDirectiveReady: () => this.markDirectiveReady(),
         reportRig: (rig, modelId) => this.reportRig(rig, modelId),
         getRig: () => this.getRig(),
+        getSpatialContext: () => this.getSpatialContext(),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
       },
       {
@@ -513,6 +539,7 @@ export class PetManager {
     this.controller?.dispose();
     this.controller = null;
     this.win = null;
+    this.windowGeneration += 1;
     this.pendingCloseReason = null;
     broadcastPetOpen(this.deps.getMainWindow(), false, reason);
   }

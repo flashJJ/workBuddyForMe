@@ -13,6 +13,7 @@ import {
   PET_DIRECTIVE_RECEIPT_CHANNEL,
   PET_RIG_QUERY_CHANNEL,
   PET_RIG_REPORT_CHANNEL,
+  PET_SPATIAL_CONTEXT_CHANNEL,
 } from '@wbfm/shared/pet';
 import type { PetPerformanceReceipt } from '@wbfm/shared/schemas';
 import { normalizeDirectiveRequestId } from './directive/request-id';
@@ -63,6 +64,7 @@ export interface PetIpcActions {
   markDirectiveReady(): void;
   reportRig(rig: 'vrm0' | 'vrm1' | 'live2d' | null, modelId?: string): void;
   getRig(): 'vrm0' | 'vrm1' | 'live2d' | null;
+  getSpatialContext?(): import('@wbfm/shared/pet').PetSpatialContext | null;
   /** v6.3 M3b：主窗请求停止表演；requestId 缺省停止全部活动 */
   cancelDirective(requestId?: string): boolean;
 }
@@ -155,6 +157,8 @@ export function registerPetIpc(
   });
   ipc.handle(PET_RIG_QUERY_CHANNEL, (event) =>
     isVoiceOwner(event.sender, guards) ? actions.getRig() : null);
+  ipc.handle(PET_SPATIAL_CONTEXT_CHANNEL, (event) =>
+    guards.fromPet(event.sender) ? actions.getSpatialContext?.() ?? null : null);
   ipc.on(PET_RIG_REPORT_CHANNEL, (event, rig, modelId) => {
     if (!guards.fromPet(event.sender)) return;
     const valid = rig === null || rig === 'vrm0' || rig === 'vrm1' || rig === 'live2d';

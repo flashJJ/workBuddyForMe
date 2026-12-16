@@ -100,9 +100,11 @@ export type {
   PetHitProxy,
   PetPerformanceEvent,
   PetVoiceState,
+  PetSpatialContext,
+  PetSpatialContextResult,
   AppWindowRole,
 } from './pet/types';
-export { PET_HIT_PROXY_MAX_POINTS, PET_HIT_PROXY_MAX_POLYGONS } from './pet/types';
+export { PET_HIT_PROXY_MAX_POINTS, PET_HIT_PROXY_MAX_POLYGONS, PET_SPATIAL_CONTEXT_CHANNEL, petSpatialContextSchema } from './pet/types';
 
 const HIT_POLYGON_IDS = new Set<string>(['head', 'body', 'tail', 'ui']);
 

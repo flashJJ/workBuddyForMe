@@ -17,11 +17,13 @@ let appChatWindow: PetChatWindowManager | null = null;
 export function createAppPetManager(
   boot: WindowBootInfo | null,
   getMainWindow: () => BrowserWindow | null,
+  getDisplayGeometry?: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot,
 ): PetManager {
   const manager = new PetManager({
     userDataDir: app.getPath('userData'),
     boot,
     getMainWindow,
+    getDisplayGeometry,
   });
   manager.registerIpc(ipcMain);
   // v6.4 M1/M2：私聊窗与语音出口仲裁一起装配（主窗级联由 manager 首次开窗时挂接）

@@ -13,6 +13,7 @@ const PET_DIRECTIVE_CANCEL_CHANNEL = 'pet:directive-cancel';
 const PET_DIRECTIVE_READY_CHANNEL = 'pet:directive-ready';
 const PET_RIG_REPORT_CHANNEL = 'pet:rig-report';
 const PET_RIG_QUERY_CHANNEL = 'pet:get-rig';
+const PET_SPATIAL_CONTEXT_CHANNEL = 'pet:get-spatial-context';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
 
@@ -79,6 +80,7 @@ export const petBridge: WbfmPetBridge = {
   reportDirectiveReady: () => ipcRenderer.send(PET_DIRECTIVE_READY_CHANNEL),
   reportRig: (rig, modelId) => ipcRenderer.send(PET_RIG_REPORT_CHANNEL, rig, modelId),
   getRig: () => ipcRenderer.invoke(PET_RIG_QUERY_CHANNEL) as Promise<'vrm0' | 'vrm1' | 'live2d' | null>,
+  getSpatialContext: () => ipcRenderer.invoke(PET_SPATIAL_CONTEXT_CHANNEL),
   onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, (payload) => cb(typeof payload === 'string' ? payload : undefined)),
   reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
 };

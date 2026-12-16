@@ -7,6 +7,7 @@ import {
   PET_DIRECTIVE_RECEIPT_CHANNEL,
   PET_RIG_QUERY_CHANNEL,
   PET_RIG_REPORT_CHANNEL,
+  PET_SPATIAL_CONTEXT_CHANNEL,
 } from '@wbfm/shared/pet';
 import { registerPetIpc, type PetIpcActions } from '../pet-ipc';
 import { createFakeIpc } from '../pet-test-fixtures';
@@ -39,6 +40,7 @@ function actions(): PetIpcActions {
     markDirectiveReady: vi.fn(),
     reportRig: vi.fn(),
     getRig: vi.fn(() => 'vrm1' as const),
+    getSpatialContext: vi.fn(() => null),
     cancelDirective: vi.fn(() => true),
   };
 }
@@ -100,6 +102,17 @@ describe('v6.3 M1：pet:directive IPC', () => {
     const allowed = setup(chat);
     expect(allowed.ipcKit.invoke(PET_RIG_QUERY_CHANNEL, chat)).toBe('vrm1');
     expect(allowed.act.getRig).toHaveBeenCalledTimes(1);
+  });
+
+  it('空间上下文只允许当前 pet 窗读取，主窗/其他 sender 为 null', async () => {
+    const { ipcKit, act, main, pet } = setup();
+    await ipcKit.invoke(PET_SPATIAL_CONTEXT_CHANNEL, main);
+    expect(act.getSpatialContext).not.toHaveBeenCalled();
+    await ipcKit.invoke(PET_SPATIAL_CONTEXT_CHANNEL, pet);
+    expect(act.getSpatialContext).toHaveBeenCalledTimes(1);
+    const outsider = { id: 'outsider' };
+    await ipcKit.invoke(PET_SPATIAL_CONTEXT_CHANNEL, outsider);
+    expect(act.getSpatialContext).toHaveBeenCalledTimes(1);
   });
 
   it('非主窗 invoke 返回拒绝回执，且不触达 relay', async () => {
