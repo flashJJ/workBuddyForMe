@@ -198,7 +198,7 @@ v7.0 已把「授权事件 → 确认回顾 → 单聊回忆 → 来源失效」
 | v7.10 | 目标级授权的桌面任务执行 | 当前 R1 安全方案 **fail**，票据双消费/TOCTOU、信任边界、dev 引导、legacy 旁路和参数规范化未关闭；禁止开始 Task 0 或桌面写实现 | 不做无人值守全自主操作、绕过 UAC、默认接管日常 Chrome 或敏感写操作笼统批量授权 |
 | v7.11 | 窗口边缘栖居（另行决策） | 只有 v7.8 仲裁与 v7.9 锚点成立、且用户明确需要后才做 HWND spike | 不承诺真实跨应用遮挡、反重力攀爬或全屏透明覆盖层 |
 
-**计划入口**：[v7.7](../plan/v7.7/README.md)、[v7.8](../plan/v7.8/README.md)、[v7.9](../plan/v7.9/README.md)、[v7.10](../plan/v7.10/README.md)、[v7.11](../plan/v7.11/README.md)。统一从[桌面空间交付交接总表](../plan/desktop-spatial-delivery-handoff.md)领取任务；v7.4 自身的生命周期/资源/真机缺口仍需单独收口，不能被 v7.7 代码覆盖或视为完成。
+**计划入口**：[v7.7](../plan/v7.7/README.md)、[v7.8](../plan/v7.8/README.md)、[v7.9](../plan/v7.9/README.md)、[v7.10](../plan/v7.10/README.md)、[v7.11](../plan/v7.11/README.md)。统一从[桌面空间交付交接总表](../plan/desktop-spatial-delivery-handoff.md)领取任务；v7.4 已于 2026-12-16 按用户现有 AC-6 口径收尾（Task 1–7 completed，保留 blocked/限制，详见 [v7.4 README](../plan/v7.4/README.md) 与 [审查 R5](../plan/v7.4/review.md)），不被 v7.7 代码覆盖或视为全模型/全资源验收；v7.5 仍待收尾。
 
 外部 MCP 结论（2026-12-11 补充）：Windows-MCP 默认不整包接入，必须关闭 `ANONYMIZED_TELEMETRY` 并补参数模式级授权。Tools3000 仅作为可选三个只读搜索工具，需配置 `allowedRoots`，GPL-3.0 代码不直接并入核心。详见[候选 19](./candidates/19-desktop-spatial-presence-agent.md)。
 
