@@ -39,7 +39,27 @@ describe('UIA 控件枚举（PowerShell 桥）', () => {
         return UIA_FIXTURE;
       },
     });
-    expect(got).toEqual(['记事', '50']);
+    expect(got).toEqual(['记事', '50', '']);
+  });
+
+  it('脚本保留 PowerShell \\d 正则并按 HWND 优先，不回退标题/前台', async () => {
+    let script = '';
+    await listUiaElements({ windowHandle: '1234', maxNodes: 10 }, {
+      runner: async (value) => { script = value; return UIA_FIXTURE; },
+    });
+    expect(script).toContain("$windowHandle -match '^\\d{1,15}$'");
+    expect(script.indexOf('FromHandle($hwnd)')).toBeLessThan(script.indexOf('$title.Length -gt 0'));
+  });
+
+  it('根窗口 HWND 回退补到子元素，显式子窗口句柄保留', async () => {
+    const payload = JSON.stringify({ windowTitle: '记事本', windowHandle: '1234', totalNodes: 2,
+      elements: [
+        { name: '保存', controlType: 'Button', automationId: '', processId: 42, runtimeId: '42.1', rect: { x: 1, y: 2, width: 3, height: 4 }, interactable: true },
+        { name: '菜单', controlType: 'MenuItem', automationId: '', processId: 42, runtimeId: '42.2', windowHandle: '0', rect: { x: 1, y: 2, width: 3, height: 4 }, interactable: true },
+      ] });
+    const res = await listUiaElements({ windowHandle: '1234', maxNodes: 10 },
+      { runner: async () => payload });
+    expect(res.elements.every((element) => element.windowHandle === '1234')).toBe(true);
   });
 
   it('PowerShell 失败向上抛错', async () => {

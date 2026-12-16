@@ -52,6 +52,7 @@ $cb = [WbfmWin+EnumProc]{
     handle = $h.ToInt64().ToString()
     title = $t
     processName = $pname
+    processId = [int]$procId
     rect = @{ x = $r.Left; y = $r.Top; width = $w; height = $hh }
     isForeground = ($h -eq $fg)
   })

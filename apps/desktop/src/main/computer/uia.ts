@@ -17,9 +17,13 @@ Add-Type -MemberDefinition $fgSig -Name Fg -Namespace WbfmPs
 
 $title = [string]$args[0]
 $maxNodes = [int]$args[1]
+$windowHandle = [string]$args[2]
 
 $root = $null
-if ($title.Length -gt 0) {
+if ($windowHandle -match '^\\d{1,15}$' -and $windowHandle -ne '0') {
+  $hwnd = [IntPtr][int64]$windowHandle
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+} elseif ($title.Length -gt 0) {
   $desktop = [System.Windows.Automation.AutomationElement]::RootElement
   $tops = $desktop.FindAll('Children', [System.Windows.Automation.Condition]::TrueCondition)
   foreach ($w in $tops) {
@@ -52,6 +56,9 @@ while ($stack.Count -gt 0 -and $list.Count -lt $maxNodes) {
         name = [string]$c.Name
         controlType = ([string]$c.ControlType.ProgrammaticName) -replace '^ControlType\\.',''
         automationId = [string]$c.AutomationId
+        processId = [int]$c.ProcessId
+        windowHandle = [string]$c.NativeWindowHandle
+        runtimeId = (($c.GetRuntimeId() | ForEach-Object { [string]$_ }) -join '.')
         rect = @{ x = [int][Math]::Round($r.X); y = [int][Math]::Round($r.Y); width = [int][Math]::Round($r.Width); height = [int][Math]::Round($r.Height) }
         interactable = [bool]$c.IsEnabled
       }
@@ -65,7 +72,7 @@ while ($stack.Count -gt 0 -and $list.Count -lt $maxNodes) {
   } catch { }
 }
 # elements 用 ToArray() 固定为数组形态（单元素时 List 直序列化可能退化为对象）
-[pscustomobject]@{ windowTitle = [string]$root.Current.Name; elements = $list.ToArray(); totalNodes = $total } | ConvertTo-Json -Compress -Depth 5
+[pscustomobject]@{ windowTitle = [string]$root.Current.Name; windowHandle = [string]$root.Current.NativeWindowHandle; elements = $list.ToArray(); totalNodes = $total } | ConvertTo-Json -Compress -Depth 5
 `.trim();
 
 export interface UiaBridgeOptions {
@@ -78,13 +85,19 @@ export async function listUiaElements(
   options: UiaBridgeOptions = {},
 ): Promise<UiaListResponse> {
   const runner = options.runner ?? createPowerShellRunner();
-  const stdout = await runner(UIA_LIST_SCRIPT, [args.windowTitle ?? '', String(args.maxNodes)]);
+  const stdout = await runner(UIA_LIST_SCRIPT, [args.windowTitle ?? '', String(args.maxNodes), args.windowHandle ?? '']);
   const parsed = JSON.parse(stdout.trim()) as {
     windowTitle: string;
+    windowHandle?: string;
     elements: UiaElement[] | UiaElement;
     totalNodes: number;
   };
   // ConvertTo-Json 单元素时退化为对象而非数组，统一规整
-  const elements = Array.isArray(parsed.elements) ? parsed.elements : [parsed.elements];
-  return { windowTitle: parsed.windowTitle, elements, totalNodes: parsed.totalNodes };
+  const elements = (Array.isArray(parsed.elements) ? parsed.elements : [parsed.elements]).map((element) => ({
+    ...element,
+    windowHandle: element.windowHandle && element.windowHandle !== '0'
+      ? element.windowHandle : parsed.windowHandle || args.windowHandle,
+  }));
+  return { windowTitle: parsed.windowTitle, windowHandle: parsed.windowHandle || args.windowHandle,
+    elements, totalNodes: parsed.totalNodes };
 }

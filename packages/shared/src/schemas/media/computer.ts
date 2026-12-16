@@ -137,6 +137,8 @@ export interface WindowInfo {
   handle: string;
   title: string;
   processName: string;
+  /** v7.9：Win32 PID；旧响应/测试夹具可缺省，不能据此构造可信 target。 */
+  processId?: number;
   rect: { x: number; y: number; width: number; height: number };
   spatialRect?: SpatialRect | null;
   isForeground: boolean;
@@ -171,6 +173,10 @@ export interface UiaElement {
   controlType: string;
   /** AutomationId（可能为空） */
   automationId: string;
+  /** v7.9：只读 provider 身份；旧响应可缺省。 */
+  runtimeId?: string;
+  processId?: number;
+  windowHandle?: string;
   /** 真实屏幕物理像素矩形（DPI 语义仍需真机矩阵确认） */
   rect: { x: number; y: number; width: number; height: number };
   /** v7.7：可确定唯一显示器时的空间标注；未知/跨屏/旧几何为 null。 */
@@ -180,8 +186,13 @@ export interface UiaElement {
 }
 
 export const uiaListArgsSchema = z.object({
-  /** 目标窗口标题子串（缺省取前台窗口） */
+  /** 目标窗口标题子串（缺省取前台窗口；同名歧义应由调用方先用 window_list 消歧） */
   windowTitle: z.string().min(1).optional(),
+  /** 精确 HWND（十进制字符串）；优先于标题，避免同名窗口取第一个。 */
+  windowHandle: z.string().regex(/^\d{1,32}$/).refine((value) => {
+    const handle = Number(value);
+    return Number.isSafeInteger(handle) && handle > 0;
+  }, 'windowHandle 必须是安全的正整数').optional(),
   /** 返回节点数上限（防控件树爆炸） */
   maxNodes: z.number().int().min(1).max(500).default(200),
 });
@@ -190,6 +201,8 @@ export type UiaListArgs = z.infer<typeof uiaListArgsSchema>;
 export interface UiaListResponse {
   /** 目标窗口标题（实际命中的窗口） */
   windowTitle: string;
+  /** 根窗口 HWND；旧响应可缺省。 */
+  windowHandle?: string;
   elements: UiaElement[];
   /** 控件树总节点数（截断前） */
   totalNodes: number;
