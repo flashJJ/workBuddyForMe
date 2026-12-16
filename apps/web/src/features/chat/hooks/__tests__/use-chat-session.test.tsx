@@ -3,9 +3,19 @@ import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { transferableAbortController } from 'node:util';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { useChatSession } from '../use-chat-session';
 
 const encoder = new TextEncoder();
+const server = setupMsw();
+// jsdom 的 AbortSignal 与 Node/undici 不是同一实现，MSW 拦截会因 instanceof 校验失败
+const nodeAbort = transferableAbortController();
+const stubNodeAbort = () => {
+  vi.stubGlobal('AbortController', nodeAbort.constructor);
+  vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
+};
+stubNodeAbort();
 
 function sseStream(signal: AbortSignal | null) {
   return new ReadableStream<Uint8Array>({
@@ -36,7 +46,7 @@ function createWrapper() {
 }
 
 describe('useChatSession（TR-27.1）', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); stubNodeAbort(); });
 
   it('首轮对话：乐观插入用户消息，delta 累积到助手消息，done 落定并回传新会话 ID', async () => {
     vi.stubGlobal(
@@ -88,15 +98,10 @@ describe('useChatSession（TR-27.1）', () => {
   });
 
   it('新一轮发送取消上一轮朗读，避免旧音频队列阻塞本轮语音', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) =>
-        new Response(sseStream(init?.signal ?? null), {
-          status: 200,
-          headers: { 'content-type': 'text/event-stream' },
-        }),
-      ),
-    );
+    server.use(http.post('*/api/chat/stream', ({ request }) => new HttpResponse(
+      sseStream(request.signal),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )));
     const cancelPlayback = vi.fn();
     const voice = { ttsEnabled: true, cancelPlayback };
     const { result } = renderHook(

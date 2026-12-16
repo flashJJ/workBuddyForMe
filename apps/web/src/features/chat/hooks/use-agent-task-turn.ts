@@ -100,7 +100,9 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
         });
         if (!isCurrent()) {
           // POST 不能撤销；reset 后才创建成功的 run 需尽力收敛，避免留下孤儿任务。
-          void apiPost(API.agentRunCancel(run.id), {}).catch(() => undefined);
+          void apiPost(API.agentRunCancel(run.id), {}).catch(() => {
+            /* 尽力取消孤儿 run 失败不影响本地 reset 状态 */
+          });
           return;
         }
         setAgentCards((prev) => ({

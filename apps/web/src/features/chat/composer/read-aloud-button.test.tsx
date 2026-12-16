@@ -3,9 +3,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Message } from '@wbfm/shared/types';
+import { transferableAbortController } from 'node:util';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { renderWithProviders } from '@/test/render';
 import type { VoicePlayback } from '@/features/voice/runtime';
 import { ReadAloudButton } from './read-aloud-button';
+
+const server = setupMsw();
+// jsdom 的 AbortSignal 与 Node/undici 不是同一实现，MSW 拦截会因 instanceof 校验失败
+const nodeAbort = transferableAbortController();
+const stubNodeAbort = () => {
+  vi.stubGlobal('AbortController', nodeAbort.constructor);
+  vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
+};
+stubNodeAbort();
 
 vi.mock('@/features/events/ui', () => ({
   wavToVoiceFrame: () => ({
@@ -62,7 +73,7 @@ const pendingDrain = () =>
   );
 
 describe('会话下栏朗读按钮（v2.35）', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { vi.unstubAllGlobals(); stubNodeAbort(); });
 
   it('无助手回复时禁用并提示暂无可朗读内容', () => {
     renderWithProviders(
@@ -93,8 +104,7 @@ describe('会话下栏朗读按钮（v2.35）', () => {
   });
 
   it('TTS 204 时跳过音频入队并正常结束，不提示失败', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', fetchMock);
+    server.use(http.post('*/api/voice/tts', () => new HttpResponse(null, { status: 204 })));
     const playback = fakePlayback();
     const user = userEvent.setup();
     renderWithProviders(

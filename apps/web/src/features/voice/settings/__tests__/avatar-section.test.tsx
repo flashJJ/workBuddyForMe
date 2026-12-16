@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { DEFAULT_VOICE_SETTINGS } from '@wbfm/shared/schemas';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { renderWithProviders } from '@/test/render';
 import { AvatarSection } from '../avatar-section';
 
@@ -18,21 +19,18 @@ vi.mock('@/features/pet/bridge', () => ({
 }));
 
 function ok(data: unknown) {
-  return new Response(JSON.stringify({ success: true, data }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
+  return HttpResponse.json({ success: true, data });
 }
+const server = setupMsw();
 
 describe('AvatarSection model selector', () => {
   beforeEach(() => {
     petOpenState.open = true;
-    vi.stubGlobal('fetch', vi.fn((url: string) => {
-      if (url.endsWith('/api/vrm-avatars')) return Promise.resolve(ok({ avatars: [] }));
-      return Promise.resolve(ok({}));
-    }));
+    server.use(
+      http.get('*/api/vrm-avatars', () => ok({ avatars: [] })),
+      http.all('*/api/*', () => ok({})),
+    );
   });
-  afterEach(() => vi.unstubAllGlobals());
 
   it('主窗形象关闭但桌宠开启时仍显示模型选择', async () => {
     renderWithProviders(

@@ -1,24 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { projectUnifiedMotionCatalog } from '../project';
 import { SHA_A, descriptor, legacyRow } from './fixtures';
 
 const loaderSpy = vi.fn();
-const fetchSpy = vi.fn();
+const server = setupMsw();
 
 vi.mock('@/features/avatar/vrm/vrm-motion-loader', () => ({
   loadMotionPool: loaderSpy,
 }));
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   loaderSpy.mockClear();
-  fetchSpy.mockClear();
 });
 
 describe('A2 纯元数据投影无加载副作用', () => {
   it('100 条 VRMA 元数据 + 100 条旧记录不 fetch、不调用 loader、不读取文件', () => {
-    fetchSpy.mockResolvedValue(new Response('{}'));
-    vi.stubGlobal('fetch', fetchSpy);
+    let fetched = false;
+    server.use(http.all('*', () => {
+      fetched = true;
+      return HttpResponse.json({});
+    }));
     const loadAsync = vi.fn(() => {
       throw new Error('projection must not decode or load GLB/VRMA');
     });
@@ -39,7 +41,7 @@ describe('A2 纯元数据投影无加载副作用', () => {
 
     expect(catalog.entries.length).toBeGreaterThanOrEqual(100);
     expect(catalog.stats.total).toBe(catalog.entries.length);
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(fetched).toBe(false);
     expect(loaderSpy).not.toHaveBeenCalled();
     expect(loadAsync).not.toHaveBeenCalled();
     expect(catalog.entries.every((entry) => !('clip' in entry) && !('objectUrl' in entry))).toBe(true);

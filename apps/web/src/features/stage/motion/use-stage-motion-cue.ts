@@ -69,7 +69,9 @@ export function useStageMotionCue(args: {
         if (result.reason !== 'cancelled') {
           console.warn('[StageActor] VRMA 加载/播放失败:', cue.id, result.reason ?? 'unknown');
         }
-      }).catch(() => undefined);
+      }).catch(() => {
+        /* VRMA 播放 Promise 已在 then 处理失败原因；此处忽略未处理的终止拒绝 */
+      });
       return true;
     };
     if (!play()) {

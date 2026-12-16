@@ -46,7 +46,9 @@ export function useExternalAttentionTarget(modelId: string): AttentionTarget | n
         if (applyExternalAttentionEnvelope(tracker, raw, context)) {
           setTarget(tracker.target);
         }
-      }).catch(() => undefined);
+      }).catch(() => {
+        /* 单条 envelope 应用失败保持当前目标，不阻塞后续事件链 */
+      });
     };
 
     const unsubscribe = bridge.onAttentionTarget?.((envelope) => {
@@ -60,7 +62,9 @@ export function useExternalAttentionTarget(modelId: string): AttentionTarget | n
         .then((raw) => {
           if (!cancelled && eventCount === 0 && raw !== null && raw !== undefined) enqueue(raw);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          /* 首次拉取失败不影响订阅事件后续到达 */
+        });
     }
     return () => {
       cancelled = true;

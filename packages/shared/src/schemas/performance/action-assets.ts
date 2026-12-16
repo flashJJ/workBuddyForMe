@@ -16,6 +16,8 @@ export const REVIEW_STATUSES = [
 export const CAPABILITY_VALUES = ['unknown', 'load-passed', 'dynamic-passed', 'incompatible'] as const;
 export const LOOP_QUALITIES = ['not-applicable', 'unknown', 'seamless', 'needs-transition', 'rejected'] as const;
 export const LICENSE_VALUES = ['yes', 'no', 'unknown'] as const;
+/** legacyIds 最多保留的旧引用数量。 */
+export const ACTION_ASSET_MAX_LEGACY_IDS = 32;
 
 // media/motion-asset 的 fileRef 最长 120，旧引用 `motion:<fileRef>` 最长 127。
 const id = z.string().trim().min(1).max(127);
@@ -38,7 +40,7 @@ export const actionAssetLicenseSchema = z.object({
 
 export const actionAssetDescriptorSchema = z.object({
   id,
-  legacyIds: z.array(id).max(32).optional(),
+  legacyIds: z.array(id).max(ACTION_ASSET_MAX_LEGACY_IDS).optional(),
   sourceKind: z.enum(ACTION_SOURCE_KINDS),
   usage: z.enum(ACTION_USAGES),
   distribution: z.enum(ACTION_DISTRIBUTIONS),

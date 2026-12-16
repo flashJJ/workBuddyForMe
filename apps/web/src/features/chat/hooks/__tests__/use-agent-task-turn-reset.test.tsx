@@ -2,7 +2,18 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRunStreamHandlers } from '@/features/agent-collab/use-agent-run-stream';
+import { transferableAbortController } from 'node:util';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { useAgentTaskTurn, type AgentTaskTurnParams } from '../use-agent-task-turn';
+
+const server = setupMsw();
+// jsdom 的 AbortSignal 与 Node/undici 不是同一实现，MSW 拦截会因 instanceof 校验失败
+const nodeAbort = transferableAbortController();
+const stubNodeAbort = () => {
+  vi.stubGlobal('AbortController', nodeAbort.constructor);
+  vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
+};
+stubNodeAbort();
 
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
@@ -30,12 +41,10 @@ vi.mock('@/features/run-graph', () => ({
   runGraphLiveBus: { publish: mocks.graphPublish },
 }));
 
-function jsonOk(data: unknown): Response {
-  return new Response(JSON.stringify({ success: true, data }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
+function jsonOk(data: unknown): ReturnType<typeof HttpResponse.json> {
+  return HttpResponse.json({ success: true, data });
 }
+type TestResponse = ReturnType<typeof jsonOk>;
 
 function run(id: string) {
   return { id, status: 'running', budget: { maxRounds: 3, maxSteps: 20, maxTotalTokens: 80000 } };
@@ -63,26 +72,31 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  stubNodeAbort();
   vi.restoreAllMocks();
 });
 
 describe('useAgentTaskTurn reset 代际', () => {
   it('run POST 未决时 reset：不启动旧 SSE，不写终态；run 晚到后尽力取消', async () => {
-    let resolveRun!: (response: Response) => void;
-    const runResponse = new Promise<Response>((resolve) => { resolveRun = resolve; });
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/api/agent/runs/run-old/cancel')) return jsonOk({});
-      if (url.endsWith('/api/agent/runs')) return runResponse;
-      return new Response('unmocked', { status: 500 });
-    });
-    vi.stubGlobal('fetch', fetchMock);
+    let resolveRun!: (response: TestResponse) => void;
+    const runResponse = new Promise<TestResponse>((resolve) => { resolveRun = resolve; });
+    const calls: string[] = [];
+    server.use(
+      http.post('*/api/agent/runs', async () => {
+        calls.push('runs');
+        return await runResponse;
+      }),
+      http.post('*/api/agent/runs/run-old/cancel', () => {
+        calls.push('cancel');
+        return jsonOk({});
+      }),
+    );
     const params = makeParams();
     const { result } = renderHook(() => useAgentTaskTurn(params));
     let starting!: Promise<void>;
 
     act(() => { starting = result.current.start('旧任务'); });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(calls).toEqual(['runs']));
     act(() => result.current.reset());
     await act(async () => {
       resolveRun(jsonOk(run('run-old')));
@@ -92,12 +106,11 @@ describe('useAgentTaskTurn reset 代际', () => {
     expect(mocks.start).not.toHaveBeenCalled();
     expect(params.patchAssistant).not.toHaveBeenCalled();
     expect(params.onSettled).not.toHaveBeenCalled();
-    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) =>
-      String(input).endsWith('/api/agent/runs/run-old/cancel'))).toBe(true));
+    await waitFor(() => expect(calls).toContain('cancel'));
   });
 
   it('SSE 中 reset 后迟到授权帧/streaming 不重新打开旧弹窗或状态', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => jsonOk(run('run-old'))));
+    server.use(http.post('*/api/agent/runs', () => jsonOk(run('run-old'))));
     let handlers: AgentRunStreamHandlers | undefined;
     mocks.start.mockImplementation(async (_id: string, value: AgentRunStreamHandlers) => {
       handlers = value;
@@ -128,19 +141,22 @@ describe('useAgentTaskTurn reset 代际', () => {
   });
 
   it('终态详情未决时 reset：晚到 done 不合并进新 live、不发成功事件', async () => {
-    let resolveDetail!: (response: Response) => void;
-    const detailResponse = new Promise<Response>((resolve) => { resolveDetail = resolve; });
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith('/api/agent/runs/run-old')) return detailResponse;
-      return jsonOk(run('run-old'));
-    }));
+    let resolveDetail!: (response: TestResponse) => void;
+    const detailResponse = new Promise<TestResponse>((resolve) => { resolveDetail = resolve; });
+    const detailGets: string[] = [];
+    server.use(
+      http.post('*/api/agent/runs', () => jsonOk(run('run-old'))),
+      http.get('*/api/agent/runs/run-old', async () => {
+        detailGets.push('detail');
+        return await detailResponse;
+      }),
+    );
     const params = makeParams();
     const { result } = renderHook(() => useAgentTaskTurn(params));
     let starting!: Promise<void>;
 
     await act(async () => { starting = result.current.start('旧任务'); });
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/agent/runs/run-old', expect.anything()));
+    await waitFor(() => expect(detailGets).toContain('detail'));
     act(() => result.current.reset());
     await act(async () => {
       resolveDetail(jsonOk({ run: { ...run('run-old'), status: 'done', finalOutcome: { summary: '旧结果' } } }));

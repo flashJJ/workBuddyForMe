@@ -71,7 +71,9 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
       return [rig, response.catalog] as const;
     })).then((entries) => {
       if (!cancelled) setCatalogs(Object.fromEntries(entries));
-    }).catch(() => {});
+    }).catch(() => {
+      /* 目录预加载失败保持空目录，由用户操作触发重试/错误提示 */
+    });
     return () => { cancelled = true; };
   }, [initialMotion]);
 
