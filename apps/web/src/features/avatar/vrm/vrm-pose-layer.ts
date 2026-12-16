@@ -52,8 +52,7 @@ export class VrmPoseLayer {
   private readonly headOverlay: VrmHeadOverlay;
   private readonly attention = new VrmAttentionRuntime();
   private sleeping = false;
-  private faceAway = false;
-  private readonly stageFidgets = new VrmStageFidgets(); private stageMode = false;
+  private faceAway = false; private roamingLock = false; private readonly stageFidgets = new VrmStageFidgets(); private stageMode = false;
   /** 俯仰旋转方向：VRM0 为 -1、VRM1 为 +1（按头部世界 X 轴标定） */
   private readonly pitchSign: number;
   /** 背对/转身（久无交互 → π，被交互 → 0） */
@@ -138,6 +137,7 @@ export class VrmPoseLayer {
   motionDuration(id: string): number { return this.anim.motions.get(id)?.durationMs ?? 0; }
   /** 久无交互背对 / 被交互转回 */
   setFaceAway(away: boolean): void { this.faceAway = away; if (away) this.headOverlay.resetGesture(); if (!this.attention.setFaceAway(away)) this.turn.setAway(away); }
+  setRoamingActive(active: boolean): void { this.roamingLock = active; } // v7.8 Task 5：漫游锁 base 朝向，方向与 attention/faceAway 分离
   setAttentionTarget(target: AttentionTarget, resolver?: (target: AttentionTarget, now: number) => ScreenDirection | null): boolean { return this.attention.setTarget(target, resolver); }
   clearAttention(source?: AttentionTarget['source']): void { if (source) this.attention.clear(source); else { this.attention.disable(); this.turn.setAway(this.faceAway); } }
   get attentionDecision() { return this.attention.current; } setScriptBusy(busy: boolean): void { this.idleOverlay.setScriptBusy(busy); } setStageStance(on: boolean): void { this.stageFidgets.setEnabled(on); this.stageMode = on; }
@@ -285,7 +285,7 @@ export class VrmPoseLayer {
     this.liveliness.update(dt, this.sleeping, speaking);
     // 呼吸只走胸廓/脊柱骨骼；root Y 留给剧本 root、raised 与坐姿，避免整个人上下漂浮。
     this.vrm.scene.position.y = this.baseSceneY + root.y - this.seating.depth;
-    this.vrm.scene.rotation.y = frame.effectiveBodyYaw;
+    this.vrm.scene.rotation.y = this.roamingLock ? this.baseSceneRotationY : frame.effectiveBodyYaw;
     this.vrm.scene.rotation.z = this.baseSceneRotationZ + root.roll;
     const legClaimed = this.behaviorClaims.some((claim) => maskIncludes(claim.mask, 'leftLeg') || maskIncludes(claim.mask, 'rightLeg'));
     this.stageFidgets.applyStance(this.normBones, legClaimed);

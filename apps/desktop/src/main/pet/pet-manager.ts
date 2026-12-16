@@ -44,6 +44,10 @@ import type { RoamSnapshot, RoamStartOptions, PetRoamingController } from './mot
 import type {
   MotionStopReason, PetMotionArbiterSnapshot, PetMotionWindow, PetWindowMotionArbiter,
 } from './motion/pet-window-motion-arbiter';
+import { PetRoamingMotionEmitter } from './motion/pet-roaming-motion-emitter';
+import {
+  PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
+} from '@wbfm/shared/pet';
 import {
   broadcastPetOpen,
   focusMainWindow,
@@ -70,6 +74,7 @@ export class PetManager {
   private readonly sit: PetSitController;
   private readonly roam: PetRoamingController;
   private readonly arbiter: PetWindowMotionArbiter;
+  private readonly roamMotion: PetRoamingMotionEmitter;
   /** v3.0 P4：同窗口换模型协调（回执等待 / 超时回退 / 连续切换作废） */
   private readonly modelSwitch: PetModelSwitcher;
   /** 右键菜单勾选态：由桌宠窗上报 */
@@ -125,12 +130,26 @@ export class PetManager {
       onForceInteractive: () => this.controller?.force(false),
     });
     this.modelSwitch = new PetModelSwitcher(deps);
+    this.roamMotion = new PetRoamingMotionEmitter({
+      send: (event) => this.sendRoamMotionEvent(event),
+      now: deps.now,
+    });
     const motion = createPetMotionControllers({
       deps,
       getCursor: () => this.readCursor(),
       persist: (win) => void (this.state = persistPetBounds(this.deps.userDataDir, this.state, win)),
       forceInteractive: () => this.controller?.force(false),
       getFixedSize: () => this.runtime.windowSize(),
+      onRoamStep: () => this.emitRoamMotion('walk'),
+      onRoamTurn: () => this.emitRoamMotion('turn'),
+      onRoamStateChange: (snapshot) => {
+        if (snapshot.state === 'paused') this.emitRoamMotion('stop', snapshot, true);
+        else if (snapshot.state === 'moving' || snapshot.state === 'dwelling') {
+          this.emitRoamMotion(snapshot.state === 'moving' ? 'start' : 'walk', snapshot);
+        } else if (snapshot.state === 'stopped' || snapshot.state === 'idle') {
+          this.emitRoamMotion(snapshot.state === 'idle' ? 'idle' : 'stop', snapshot);
+        }
+      },
     });
     this.drag = motion.drag;
     this.thrower = motion.thrower;
@@ -257,6 +276,21 @@ export class PetManager {
 
   getMotionSnapshot(): PetMotionArbiterSnapshot {
     return this.arbiter.snapshot();
+  }
+
+  private emitRoamMotion(
+    kind: 'idle' | 'start' | 'walk' | 'turn' | 'stop', snapshot?: RoamSnapshot, paused = false,
+  ): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    const snap = snapshot ?? this.roam.snapshot();
+    this.roamMotion.emit(kind, snap, win.getBounds(), this.windowGeneration, paused);
+  }
+
+  private sendRoamMotionEvent(event: PetRoamingMotionEvent): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    win.webContents.send(PET_ROAMING_MOTION_CHANNEL, event);
   }
 
   /** v6.3 M1：主窗/主进程 → 桌宠渲染层的表演指令（请求-响应 + 超时） */
@@ -391,6 +425,7 @@ export class PetManager {
   private attachWindow(win: PetWindowLike): void {
     this.win = win;
     this.windowGeneration += 1;
+    this.roamMotion.reset();
     this.arbiter.setWindow(win as unknown as PetMotionWindow, this.windowGeneration);
     this.sit.stop();
 

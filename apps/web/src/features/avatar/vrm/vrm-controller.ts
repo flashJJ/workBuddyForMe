@@ -26,6 +26,8 @@ import type { MotionContent } from '../animation'; import { motionUsesHand } fro
 import { VrmDirectivePlayer } from './runtime/vrm-directive-player';
 import { playVrmTapReaction } from './runtime/vrm-tap-reaction';
 import { updateVrmFrame } from './runtime/vrm-frame-runtime';
+import { RoamingGaitLayer } from '../animation/locomotion/roaming/roaming-gait-layer';
+import type { PetRoamingMotionState } from '@wbfm/shared/pet';
 
 export type { MotionRotationConfig } from './vrm-motion-mixer';
 export type { VrmControllerLike } from './session/vrm-controller-like';
@@ -61,6 +63,8 @@ export class VrmController implements VrmControllerLike {
   private readonly face: VrmFaceLayer;
   private readonly pose: VrmPoseLayer; private readonly props: VrmPropLayer; private readonly seats: VrmSeatControls;
   private readonly tail: VrmTailLayer;
+  private readonly roaming: RoamingGaitLayer;
+  private roamingMotion: PetRoamingMotionState | null = null;
   private readonly interaction = new VrmInteractionState();
   private lastPhase: InteractionPhase = 'idle';
   private readonly handSettle = new VrmHandSettle();
@@ -103,6 +107,7 @@ export class VrmController implements VrmControllerLike {
     const normBones = collectNormalizedBones(vrm);
 
     this.pose = new VrmPoseLayer(vrm, normBones, motionContent);
+    this.roaming = new RoamingGaitLayer(vrm, camera, renderer.domElement?.clientHeight ?? 481);
     this.pose.attachPoseTrace(this.poseTrace);
     this.frames = new VrmFrameLedger(this.pose);
     this.face = new VrmFaceLayer(vrm);
@@ -175,6 +180,9 @@ export class VrmController implements VrmControllerLike {
   }
   /** v3.5：久无交互背对 / 被交互转回（只影响 VRM；Live2D 无此 API） */
   setFaceAway(away: boolean): void { if (this.disposed) return; this.faceAway = away; this.pose.setFaceAway(away); }
+  /** v7.8 Task 5：主进程漫游移动状态（每帧由 use-pet-roaming-motion 经 ref 送入） */
+  setRoamingMotion(state: PetRoamingMotionState | null): void { if (!this.disposed) this.roamingMotion = state; }
+  get roamingDebug(): ReturnType<RoamingGaitLayer['snapshot']> { return this.roaming.snapshot(); }
   setAttentionTarget(target: AttentionTarget, resolver?: (target: AttentionTarget, now: number) => ScreenDirection | null): boolean {
     if (this.disposed || !this.pose.setAttentionTarget(target, resolver)) return false;
     this.pose.setFaceAway(this.faceAway); return true;
@@ -262,7 +270,7 @@ export class VrmController implements VrmControllerLike {
   setLipLevel(level: number): void { if (!this.disposed) this.face.setLipLevel(level); }
   setExpression(tag: ExpressionTag, intensity: 1 | 2 | 3 = 2): void { if (!this.disposed) this.face.setExpression(tag, intensity); }
   /** 注意：renderer 和 scene 的 dispose 由 vrm-canvas.tsx 的 disposeVrm 统一处理 */
-  dispose(): void { if (this.disposed) return; this.disposed = true; this.directivePlayer.dispose(); this.seats.dispose(); this.mixer.dispose(); this.props.dispose(); }
+  dispose(): void { if (this.disposed) return; this.disposed = true; this.roaming.dispose(); this.directivePlayer.dispose(); this.seats.dispose(); this.mixer.dispose(); this.props.dispose(); }
   update(speaking: boolean, getLevel: () => number, listening = false): void {
     if (this.disposed) return;
     const dt = Math.min(0.1, this.clock.getDelta());
@@ -273,6 +281,7 @@ export class VrmController implements VrmControllerLike {
       frames: this.frames, handSettle: this.handSettle, ambient: this.ambient,
       tension: this.tension, props: this.props, seats: this.seats, tail: this.tail,
       poseTrace: this.poseTrace, camera: this.camera, vrm: this.vrm,
+      roaming: this.roaming, roamingMotion: this.roamingMotion,
       renderer: this.renderer, scene: this.scene, currentPhase: this.lastPhase,
       setLastPhase: (phase) => { this.lastPhase = phase; },
     });

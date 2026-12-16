@@ -3,9 +3,11 @@ import type {
   PetAttentionEnvelope,
   PetCloseReason,
   PetOpenChange,
+  PetRoamingMotionEvent,
   WbfmPetBridge,
 } from '@wbfm/shared/pet';
 
+const PET_ROAMING_MOTION_CHANNEL = 'pet:roaming-motion';
 const PET_CHAT_REQUEST_CHANNEL = 'pet:chat-request';
 const PET_DIRECTIVE_CHANNEL = 'pet:directive';
 const PET_DIRECTIVE_REQUEST_CHANNEL = 'pet:directive-request';
@@ -28,6 +30,37 @@ function subscribe(channel: string, cb: (payload: unknown) => void): () => void 
 
 function isPetChatPromptKey(value: unknown): value is (typeof PET_CHAT_PROMPT_KEYS)[number] {
   return typeof value === 'string' && (PET_CHAT_PROMPT_KEYS as readonly string[]).includes(value);
+}
+
+/** preload 不引 shared 运行时（避免 bundle 拉入 zod）：内联与 shared 同口径的漫游事件校验。 */
+function parseRoamingMotionPayload(raw: unknown): PetRoamingMotionEvent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  if (!['idle', 'start', 'walk', 'turn', 'stop'].includes(r.kind as string)) return null;
+  if (r.movementId !== null && r.movementId !== undefined &&
+      (typeof r.movementId !== 'string' || !r.movementId.trim())) return null;
+  if (!Number.isInteger(r.windowGeneration) || (r.windowGeneration as number) < 0) return null;
+  if (r.direction !== -1 && r.direction !== 0 && r.direction !== 1) return null;
+  if (!finite(r.actualSpeedDip) || r.actualSpeedDip < 0 || r.actualSpeedDip > 400) return null;
+  if (!finite(r.targetSpeedDip) || r.targetSpeedDip < 0 || r.targetSpeedDip > 400) return null;
+  if (!finite(r.timestamp) || r.timestamp < 0) return null;
+  if (r.paused !== undefined && typeof r.paused !== 'boolean') return null;
+  const b = r.bounds as Record<string, unknown> | null | undefined;
+  if (b !== undefined && b !== null) {
+    if (typeof b !== 'object' || ![b.x, b.y, b.width, b.height].every(finite) ||
+        (b.width as number) <= 0 || (b.height as number) <= 0) return null;
+  }
+  return {
+    kind: r.kind as PetRoamingMotionEvent['kind'],
+    movementId: typeof r.movementId === 'string' ? r.movementId : null,
+    windowGeneration: r.windowGeneration as number,
+    direction: r.direction as -1 | 0 | 1,
+    actualSpeedDip: r.actualSpeedDip, targetSpeedDip: r.targetSpeedDip,
+    timestamp: r.timestamp,
+    ...(r.paused === true ? { paused: true } : {}),
+    bounds: b ? { x: b.x as number, y: b.y as number, width: b.width as number, height: b.height as number } : null,
+  };
 }
 
 /** 兼容旧主进程的 boolean 广播；新格式带上关闭原因供前端区分用户隐藏与崩溃 */
@@ -86,6 +119,10 @@ export const petBridge: WbfmPetBridge = {
   getSpatialContext: () => ipcRenderer.invoke(PET_SPATIAL_CONTEXT_CHANNEL),
   onAttentionTarget: (cb) => subscribe(PET_ATTENTION_TARGET_CHANNEL, (payload) => cb(payload as PetAttentionEnvelope)),
   getAttentionTarget: () => ipcRenderer.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL) as Promise<PetAttentionEnvelope | null>,
+  onRoamingMotion: (cb) => subscribe(PET_ROAMING_MOTION_CHANNEL, (payload) => {
+    const event = parseRoamingMotionPayload(payload);
+    if (event) cb(event);
+  }),
   onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, (payload) => cb(typeof payload === 'string' ? payload : undefined)),
   reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
 };

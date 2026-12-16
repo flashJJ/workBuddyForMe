@@ -80,6 +80,7 @@ export interface RoamSnapshot {
   pausedReason: string | null;
   distanceMovedDip: number;
   writeCount: number;
+  speedDip: number;
 }
 
 export const finiteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

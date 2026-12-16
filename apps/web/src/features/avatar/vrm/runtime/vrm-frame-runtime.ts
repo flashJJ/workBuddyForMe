@@ -13,6 +13,10 @@ import type { VrmPropLayer } from '../props/vrm-prop-layer';
 import type { VrmTailLayer } from '../asset';
 import { sampleControllerTrace } from '../pose-trace-wiring';
 import type { VrmPoseTrace } from '../vrm-pose-trace';
+import type { PetRoamingMotionState } from '@wbfm/shared/pet';
+import {
+  isRoamingGaitBlocked, type RoamingGaitLayer,
+} from '../../animation/locomotion/roaming/roaming-gait-layer';
 
 export interface VrmFrameRuntimeState {
   readonly dt: number;
@@ -39,6 +43,8 @@ export interface VrmFrameRuntimeState {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
   readonly currentPhase: InteractionPhase;
+  readonly roaming?: RoamingGaitLayer | null;
+  readonly roamingMotion?: PetRoamingMotionState | null;
   readonly getLevel: () => number;
   setLastPhase(phase: InteractionPhase): void;
 }
@@ -74,6 +80,14 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   const procedural = mixer.hasDirectiveClip || mixer.usesProceduralPose;
   const gazeWeight = mixer.hasGesture || interaction.isLooping ? 0.25 : 1;
   const propHold = props.hold;
+  const roamingMotion = state.roamingMotion ?? null;
+  const roamingBlocked = isRoamingGaitBlocked({
+    sleeping: state.sleeping, raised: state.raised, seated: pose.seated, previewing: pose.previewing,
+    scriptBusy: pose.scriptMotion !== null, behaviorBusy: pose.behavior.id !== null,
+    accentBusy: pose.accent !== null, reacting: pose.reacting, stageMoving: pose.stageMove.moving,
+    propHold: propHold !== null,
+  });
+  const roamingClaim = state.roaming?.willClaim(roamingMotion, roamingBlocked) ?? false;
   pose.prepareAttentionTurn({ now: Date.now(), dt: state.dt, movementYaw: 0 });
   pose.freezeOrientation(state.t, state.dt, procedural, gazeWeight);
   pose.applyHeadOverlay(state.t, procedural, state.dt, gazeWeight, propHold?.hand ?? null);
@@ -85,7 +99,7 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   const relaxWeight = !relaxable ? 0 : procedural ? 1 : mixer.idleClipAnimatesArms ? 0 : 1;
   state.frames.beginFrame({
     procedural, gazeWeight, relaxWeight, accent: pose.accent,
-    reaction: pose.reaction, propHold, scriptMotion: pose.scriptMotion,
+    reaction: pose.reaction, propHold, scriptMotion: pose.scriptMotion, locomotion: roamingClaim,
   });
   if (relaxWeight > 0 && state.frames.allows('idle:relax')) pose.relaxArms(relaxWeight, state.t);
   else if (relaxable && state.frames.allows('idle:relax')) pose.guardArmHang(state.t);
@@ -93,7 +107,9 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
     pose.seated || pose.previewing || pose.accent !== null || pose.behavior.id !== null ||
     pose.scriptMotion !== null || mixer.hasGesture || phase !== 'idle' ||
     pose.stageMove.moving || propHold !== null;
+  pose.setRoamingActive(roamingClaim);
   pose.applyBodyIdle(state.t, state.dt, interaction.isLooping, procedural, state.speaking);
+  state.roaming?.applyFrame(state.dt, roamingMotion, roamingBlocked);
   props.syncRoot(pose.propAnchor, pose.propScale);
   state.seats.updateSequence(state.dt * 1000);
   pose.applyStageLimbFidget(performance.now(), limbBlocked);

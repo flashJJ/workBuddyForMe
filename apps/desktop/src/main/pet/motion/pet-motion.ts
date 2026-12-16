@@ -14,8 +14,8 @@ import {
   type PetMotionSource, type PetMotionWindow,
 } from './pet-window-motion-arbiter';
 import {
-  PetRoamingController, type RoamMotionRequestInput, type RoamStartOptions,
-  type RoamStepEvent, type RoamTurnEvent,
+  PetRoamingController, type RoamMotionRequestInput, type RoamSnapshot,
+  type RoamStartOptions, type RoamStepEvent, type RoamTurnEvent,
 } from './pet-roaming';
 
 export interface PetMotionOptions {
@@ -28,6 +28,7 @@ export interface PetMotionOptions {
   getFixedSize?: () => { width: number; height: number };
   onRoamTurn?: (event: RoamTurnEvent) => void;
   onRoamStep?: (event: RoamStepEvent) => void;
+  onRoamStateChange?: (snapshot: RoamSnapshot) => void;
 }
 
 export interface PetMotionControllers {
@@ -154,6 +155,7 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
       opts.onRoamTurn?.(event);
     },
     onStep: opts.onRoamStep,
+    onStateChange: opts.onRoamStateChange,
     log: (message) => process.stdout.write(`[pet-roam] ${message}\n`),
   });
   const startRoam = (win: PetDragWindow | null, options: RoamStartOptions = {}): boolean => {

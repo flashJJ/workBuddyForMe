@@ -161,6 +161,7 @@ export class PetRoamingController {
       home: { ...this.home }, path: this.path.map((p) => ({ ...p })), targetIndex: this.targetIndex,
       direction: this.direction, turns: this.turns, stopReason: this.stopReason,
       pausedReason: this.pausedReason, distanceMovedDip: this.distanceMovedDip, writeCount: this.writeCount,
+      speedDip: this.speedDip,
     };
   }
 

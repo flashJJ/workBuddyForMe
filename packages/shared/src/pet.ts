@@ -118,6 +118,21 @@ export {
   sanitizeExternalAttentionTarget,
 } from './pet/attention-target';
 export type { PetAttentionEnvelope } from './pet/attention-target';
+/** v7.8 Task 5：main→pet 漫游移动只读事件与幂等归约 */
+export {
+  PET_ROAMING_MOTION_CHANNEL,
+  PET_ROAMING_MOTION_MAX_SPEED_DIP,
+  PET_ROAMING_MOTION_STALE_MS,
+  PetRoamingMotionTracker,
+  createIdleRoamingMotionState,
+  parsePetRoamingMotionEvent,
+} from './pet/roaming/roaming-motion';
+export type {
+  PetRoamingMotionBounds,
+  PetRoamingMotionEvent,
+  PetRoamingMotionKind,
+  PetRoamingMotionState,
+} from './pet/roaming/roaming-motion';
 
 const HIT_POLYGON_IDS = new Set<string>(['head', 'body', 'tail', 'ui']);
 
