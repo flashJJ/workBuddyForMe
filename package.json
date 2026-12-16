@@ -38,7 +38,7 @@
     "check:cycles": "node scripts/check-cycles.mjs",
     "check:msw": "node scripts/check-msw.mjs",
     "test:contracts": "pnpm --filter @wbfm/core exec vitest run src/tools/contract",
-    "test:scripts": "node --test scripts/avatar/locomotion-metrics.test.mjs scripts/avatar/locomotion/support-phase.test.mjs scripts/avatar/locomotion/gait-phase.test.mjs scripts/avatar/idle-presence-sample.test.mjs scripts/avatar/spatial-attention-sample.test.mjs scripts/avatar/vrma-ledger.test.mjs scripts/cdp-window-identity.test.mjs scripts/motion/__tests__/bvh-to-vrma.test.mjs",
+    "test:scripts": "node --test scripts/avatar/locomotion-metrics.test.mjs scripts/avatar/locomotion/support-phase.test.mjs scripts/avatar/locomotion/gait-phase.test.mjs scripts/avatar/locomotion/v78-sample.test.mjs scripts/avatar/idle-presence-sample.test.mjs scripts/avatar/spatial-attention-sample.test.mjs scripts/avatar/vrma-ledger.test.mjs scripts/cdp-window-identity.test.mjs scripts/motion/__tests__/bvh-to-vrma.test.mjs",
     "test:eval": "node --test scripts/eval/lib/replay-report.test.mjs scripts/eval/lib/replay-history.test.mjs scripts/eval/lib/memory-task-report.test.mjs scripts/eval/lib/report-files.test.mjs",
     "test:perf": "node --test scripts/perf/lib/chat-perf-report.test.mjs",
     "perf:chat-report": "node scripts/perf/chat-report.mjs",
