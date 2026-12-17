@@ -3,7 +3,10 @@
  * 仅由 Web 容器 / Pet MCP 路由引用，不能打进桌宠客户端包。
  */
 import { createPetChannelClient, type PetChannelClient } from '@wbfm/core/pet';
-import type { PetCapabilityManifest } from '@wbfm/shared/schemas';
+import {
+  buildPetCapabilityManifest,
+  type PetCapabilityManifest,
+} from '@wbfm/shared/schemas';
 import {
   normalizeRig,
   projectUnifiedMotionCatalog,
@@ -22,12 +25,26 @@ export function buildRigScopedPetManifest(
   motions: MotionManifestSource,
   rig: UnifiedRig | null,
 ): PetCapabilityManifest {
+  const base = getPetCapabilityManifest();
+  // Live2D 桌宠控制器仅支持台词/表情等声明能力；不把 VRM 动作/姿势/道具/场戏当成可播放。
+  if (rig === 'live2d') {
+    return buildPetCapabilityManifest({
+      rig,
+      motions: [],
+      poses: [],
+      expressions: base.expressions,
+      props: [],
+      scenes: [],
+      stage: base.stage,
+      say: base.say,
+    });
+  }
   const catalog = projectUnifiedMotionCatalog({
     motions: [],
     motionAssets: motions.list(),
     ...(rig ? { rig } : {}),
   });
-  return withCatalogMotions(getPetCapabilityManifest(), { rig, catalog });
+  return withCatalogMotions(base, { rig, catalog });
 }
 
 /** 通道不可用/旧桌面无 rig 时不猜模型；只有状态查询失败才回退静态清单。 */

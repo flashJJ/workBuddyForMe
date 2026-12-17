@@ -73,4 +73,21 @@ describe('getCurrentPetCapabilityManifest', () => {
     });
     expect(manifest.rig).toBeNull();
   });
+
+  it('rig=live2d 仅报告声明能力：不列出动作/姿势/道具/场戏与目录 VRMA', async () => {
+    const manifest = await getCurrentPetCapabilityManifest({
+      motions: { list: () => [motion] },
+      client: client(async () => ({
+        open: true, modelId: 'haru', presenceEnabled: false, presencePaused: false, rig: 'live2d',
+      })),
+    });
+    expect(manifest.rig).toBe('live2d');
+    expect(manifest.motions).toEqual([]);
+    expect(manifest.poses).toEqual([]);
+    expect(manifest.props).toEqual([]);
+    expect(manifest.scenes).toEqual([]);
+    expect(manifest.expressions.length).toBeGreaterThan(0);
+    expect(manifest.stage.camera.length).toBeGreaterThan(0);
+    expect(manifest.say.expressions.length).toBeGreaterThan(0);
+  });
 });
