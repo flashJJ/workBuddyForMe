@@ -36,6 +36,12 @@ export interface PerformanceIntent {
   ttlMs?: number;
   generation: number;
   createdAt: number;
+  /** v7.71 U4-1：空间/移动关联由可信适配器写入；移动与 attention 不共享 root-local。 */
+  attentionId?: string;
+  targetId?: string;
+  observationGeneration?: number;
+  movementId?: string;
+  windowGeneration?: number;
 }
 
 export interface CancelRequest {

@@ -166,4 +166,19 @@ describe('v7.8 Task 4 窗口移动仲裁者（TR-4.1/4.3）', () => {
       }
     }
   });
+
+  it('v7.8 no-go 未 begin 时 writeBounds 拒绝且 setBounds=0；旧 movementId 不能释放/写入新移动', () => {
+    const h = createHarness();
+    expect(h.arbiter.writeBounds(h.win, 'roam-no-go', { x: 100, y: 600, ...SIZE })).toBe(false);
+    expect(h.writes).toHaveLength(0);
+    expect(h.arbiter.begin({ movementId: 'roam-a', windowGeneration: 3, source: 'roam' }).ok).toBe(true);
+    expect(h.arbiter.release('roam-a')).toBe(true);
+    expect(h.arbiter.begin({ movementId: 'roam-b', windowGeneration: 3, source: 'roam' }).ok).toBe(true);
+    expect(h.arbiter.release('roam-a')).toBe(false);
+    expect(h.arbiter.writeBounds(h.win, 'roam-a', { x: 120, y: 600, ...SIZE })).toBe(false);
+    expect(h.writes).toHaveLength(0);
+    expect(h.arbiter.activeRequest()?.movementId).toBe('roam-b');
+    expect(h.arbiter.writeBounds(h.win, 'roam-b', { x: 140, y: 600, ...SIZE })).toBe(true);
+    expect(h.writes).toEqual([{ x: 140, y: 552, ...SIZE }]);
+  });
 });
