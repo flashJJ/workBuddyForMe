@@ -11,7 +11,7 @@ export class DirectiveActionChannel {
   private requestKey: string | null = null;
   private assetId: string | null = null;
   private clip: THREE.AnimationClip | null = null;
-  private readonly listeners = new Set<(requestKey: string) => void>();
+  private readonly listeners = new Set<(requestKey: string, reason: 'completed' | 'stopped') => void>();
 
   constructor(
     private readonly mixer: THREE.AnimationMixer,
@@ -56,11 +56,11 @@ export class DirectiveActionChannel {
     action.stop();
     this.returnToIdle(action);
     if (clip) this.releaseClip(clip, action);
-    if (requestKey) this.notify(requestKey);
+    if (requestKey) this.notify(requestKey, 'stopped');
     return true;
   }
 
-  onSettled(listener: (requestKey: string) => void): () => void {
+  onSettled(listener: (requestKey: string, reason: 'completed' | 'stopped') => void): () => void {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   }
@@ -73,7 +73,7 @@ export class DirectiveActionChannel {
     this.clear();
     if (action) action.stop();
     if (clip) this.releaseClip(clip, action);
-    if (requestKey) this.notify(requestKey);
+    if (requestKey) this.notify(requestKey, 'stopped');
     this.listeners.clear();
   }
 
@@ -93,8 +93,8 @@ export class DirectiveActionChannel {
     });
   }
 
-  private notify(requestKey: string): void {
-    for (const listener of this.listeners) listener(requestKey);
+  private notify(requestKey: string, reason: 'completed' | 'stopped'): void {
+    for (const listener of this.listeners) listener(requestKey, reason);
   }
 
   private readonly onFinished = (event: { action?: THREE.AnimationAction }): void => {
@@ -105,6 +105,6 @@ export class DirectiveActionChannel {
     this.clear();
     this.returnToIdle(action);
     if (clip) this.releaseClip(clip, action);
-    if (requestKey) this.notify(requestKey);
+    if (requestKey) this.notify(requestKey, 'completed');
   };
 }

@@ -18,11 +18,25 @@ export const SCRIPT_MOTION_MASK: BoneMask = {
 /** 淡入/淡出默认时长；与 M1 过渡矩阵同口径，cue.fadeMs 可覆盖 */
 const DEFAULT_FADE_MS = DEFAULT_CROSSFADE_MS;
 
+export interface ScriptMotionSettlementInfo {
+  requestedId: string;
+  resolvedId: string;
+  durationMs: number;
+  loop: boolean;
+  reason: 'completed' | 'stopped';
+}
+
+export type ScriptMotionDirectiveResult =
+  | { ok: true; resolvedId: string; durationMs: number; completion: 'completed' | 'stopped' | 'loop-started' }
+  | { ok: false; reason?: 'cancelled' | 'unsupported'; detail: string };
+
 export interface ScriptMotionOptions {
   loop?: boolean;
   fadeMs?: number;
   /** v6.0：方向变体；变体缺失时回退基础动作 */
   direction?: MotionDirection;
+  /** U2-2：非循环动作自然结束或被停止时回报，供 directive 完成回执。 */
+  onSettled?: (info: ScriptMotionSettlementInfo) => void;
 }
 
 interface ScriptMotionState {
@@ -34,6 +48,7 @@ interface ScriptMotionState {
   durationMs: number;
   loop: boolean;
   fadeMs: number;
+  onSettled?: (info: ScriptMotionSettlementInfo) => void;
 }
 
 export class VrmScriptMotionOverlay {
@@ -45,6 +60,7 @@ export class VrmScriptMotionOverlay {
   play(id: string, options: ScriptMotionOptions = {}): boolean {
     const motion = this.anim.motions.resolve(id, options.direction);
     if (!(motion && motion.durationMs > 0)) return false;
+    if (this.current) this.settle(this.current, 'stopped');
     this.current = {
       requestedId: id,
       id: motion.id,
@@ -52,16 +68,75 @@ export class VrmScriptMotionOverlay {
       durationMs: motion.durationMs,
       loop: options.loop ?? false,
       fadeMs: Math.max(0, options.fadeMs ?? DEFAULT_FADE_MS),
+      onSettled: options.onSettled,
     };
     return true;
+  }
+
+  /** U2-2：directive 用完成回执；非 loop 等待自然结束/停止，loop 启动即返回。 */
+  async playDirective(
+    id: string,
+    options: ScriptMotionOptions & { signal?: AbortSignal } = {},
+  ): Promise<ScriptMotionDirectiveResult> {
+    if (options.signal?.aborted) {
+      return { ok: false, reason: 'cancelled', detail: '表演已取消' };
+    }
+    const loop = options.loop === true;
+    let resolveSettled: ((info: ScriptMotionSettlementInfo) => void) | null = null;
+    const settled = loop ? null : new Promise<ScriptMotionSettlementInfo>((resolve) => {
+      resolveSettled = resolve;
+    });
+    const played = this.play(id, {
+      loop: options.loop,
+      fadeMs: options.fadeMs,
+      direction: options.direction,
+      ...(resolveSettled ? { onSettled: resolveSettled } : {}),
+    });
+    if (!played) return { ok: false, reason: 'unsupported', detail: `动作 ${id} 播放失败` };
+    const resolvedId = this.current?.id ?? id;
+    const durationMs = this.current?.durationMs ?? 0;
+    if (!settled) return { ok: true, resolvedId, durationMs, completion: 'loop-started' };
+    const onAbort = () => { this.stop(id); };
+    options.signal?.addEventListener('abort', onAbort, { once: true });
+    if (options.signal?.aborted) this.stop(id);
+    try {
+      const info = await settled;
+      if (options.signal?.aborted) {
+        return { ok: false, reason: 'cancelled', detail: '表演已取消' };
+      }
+      return {
+        ok: true,
+        resolvedId: info.resolvedId,
+        durationMs: info.durationMs,
+        completion: info.reason === 'completed' ? 'completed' : 'stopped',
+      };
+    } finally {
+      options.signal?.removeEventListener('abort', onAbort);
+    }
   }
 
   /** 停止；传 id 时只在当前动作匹配时停止（多场景共用时不抢停） */
   stop(id?: string): boolean {
     if (!this.current) return false;
     if (id !== undefined && id !== this.current.id && id !== this.current.requestedId) return false;
+    const stopped = this.current;
     this.current = null;
+    this.settle(stopped, 'stopped');
     return true;
+  }
+
+  private settle(state: ScriptMotionState, reason: 'completed' | 'stopped'): void {
+    try {
+      state.onSettled?.({
+        requestedId: state.requestedId,
+        resolvedId: state.id,
+        durationMs: state.durationMs,
+        loop: state.loop,
+        reason,
+      });
+    } catch {
+      // 完成回调不能阻断动画帧或停止流程。
+    }
   }
 
   get active(): boolean {
@@ -80,6 +155,7 @@ export class VrmScriptMotionOverlay {
     // 非循环动作：时长 + 淡出结束后释放，交给待机层重新排期
     if (!cur.loop && cur.elapsedMs >= cur.durationMs + cur.fadeMs) {
       this.current = null;
+      this.settle(cur, 'completed');
       return false;
     }
     const weight = this.weight(cur);

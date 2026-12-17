@@ -15,7 +15,7 @@ import {
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { BUILT_IN_SCENES } from '@/features/avatar/registry';
 import { getPetCapabilityManifest } from '../../../capabilities/manifest';
-import { executePetDirective, type PetDirectiveController, type PetDirectiveEnv, type PetDirectiveOutcome } from '../execute';
+import { executePetDirective, type MotionCompletionReceipt, type PetDirectiveController, type PetDirectiveEnv, type PetDirectiveOutcome } from '../execute';
 import type { PetPropPlanBridge } from '../execute';
 import { planPetScene, type PetScenePlan, type PetSceneSkipped } from '../scene';
 import {
@@ -216,6 +216,7 @@ async function runCommand(
         if (revision !== null) activity.moveRevisions.push(revision);
         if (link) link.moveRevision = revision ?? undefined;
       },
+      onMotionReceipt: (receipt: MotionCompletionReceipt) => { if (link) link.completion = receipt; },
       ...(childSignal ? {
         signal: childSignal,
         isCancelled: () => activity.cancelled || childSignal.aborted,

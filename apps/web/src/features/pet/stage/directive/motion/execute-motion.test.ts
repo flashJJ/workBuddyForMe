@@ -59,6 +59,90 @@ describe('U3-3 executeMotionDirective', () => {
     });
   });
 
+  it('VRMA/程序化分别产生统一完成回执，旧同步槽如实标 started', async () => {
+    const receipts: unknown[] = [];
+    const onMotionReceipt = (receipt: unknown) => { receipts.push(receipt); };
+    const controller = {
+      playVrmaDirective: vi.fn(async () => ({
+        ok: true as const, completion: 'completed' as const, clipName: 'Wave', durationMs: 1500.4,
+      })),
+      playScriptMotionDirective: vi.fn(async () => ({
+        ok: true as const, resolvedId: 'motion.wave-right', durationMs: 800,
+      })),
+      playScriptMotion: vi.fn(() => true),
+    };
+    await executeMotionDirective(motion, { controller, onMotionReceipt });
+    expect(receipts.at(-1)).toEqual({
+      backend: 'vrma', assetId: 'vrma:wave', resolvedId: 'Wave', clipName: 'Wave',
+      durationMs: 1500, loop: false, state: 'completed',
+    });
+
+    await executeMotionDirective({ ...motion, loop: true }, {
+      controller: {
+        playVrmaDirective: vi.fn(async () => ({
+          ok: true as const, completion: 'loop-started' as const, clipName: null, durationMs: null,
+        })),
+      },
+      onMotionReceipt,
+    });
+    expect(receipts.at(-1)).toEqual({
+      backend: 'vrma', assetId: 'vrma:wave', resolvedId: 'vrma:wave', loop: true, state: 'loop-started',
+    });
+
+    await executeMotionDirective({ ...motion, id: 'motion.wave' }, { controller, onMotionReceipt });
+    expect(controller.playScriptMotionDirective).toHaveBeenCalledWith('motion.wave', {
+      loop: false, fadeMs: 120, signal: undefined,
+    });
+    expect(controller.playScriptMotion).not.toHaveBeenCalled();
+    expect(receipts.at(-1)).toEqual({
+      backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave-right',
+      durationMs: 800, loop: false, state: 'completed',
+    });
+
+    await executeMotionDirective({ ...motion, id: 'motion.wave' }, {
+      controller: { playScriptMotion: controller.playScriptMotion }, onMotionReceipt,
+    });
+    expect(receipts.at(-1)).toEqual({
+      backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave',
+      loop: false, state: 'started',
+    });
+
+    await executeMotionDirective({ ...motion, id: 'motion.wave' }, {
+      controller: {
+        playScriptMotionDirective: vi.fn(async () => ({
+          ok: true as const, resolvedId: 'motion.wave', durationMs: 1_000,
+          completion: 'stopped' as const,
+        })),
+      },
+      onMotionReceipt,
+    });
+    expect(receipts.at(-1)).toMatchObject({
+      backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave', state: 'stopped',
+    });
+  });
+
+  it('动作失败或取消时回执状态准确，不伪装 completed', async () => {
+    const receipts: unknown[] = [];
+    const onMotionReceipt = (receipt: unknown) => { receipts.push(receipt); };
+    const controller = {
+      playScriptMotionDirective: vi.fn(async () => ({
+        ok: false as const, reason: 'cancelled', detail: '表演已取消',
+      })),
+    };
+    await expect(executeMotionDirective({ ...motion, id: 'motion.wave' }, {
+      controller, onMotionReceipt,
+    })).resolves.toMatchObject({ ok: false, reason: 'cancelled', status: 'aborted' });
+    expect(receipts.at(-1)).toMatchObject({
+      backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave', state: 'cancelled',
+    });
+    await expect(executeMotionDirective(motion, {
+      controller: { playScriptMotionDirective: vi.fn() }, onMotionReceipt,
+    })).resolves.toMatchObject({ ok: false, reason: 'unsupported_avatar' });
+    expect(receipts.at(-1)).toMatchObject({
+      backend: 'vrma', assetId: 'vrma:wave', resolvedId: 'vrma:wave', state: 'failed',
+    });
+  });
+
   it('已取消或 signal 已 abort 时不开始加载；缺少 VRM 能力时明确拒绝', async () => {
     const playVrmaDirective = vi.fn();
     const isCancelled = () => true;

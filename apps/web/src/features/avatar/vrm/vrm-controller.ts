@@ -255,6 +255,13 @@ export class VrmController implements VrmControllerLike {
     const stoppedClip = id === undefined ? this.directivePlayer.stop() : false;
     return this.pose.stopScriptMotion(id) || stoppedClip;
   }
+  /** U2-2：程序化动作完成回执；非 loop 等自然结束/停止，loop 启动即返回。 */
+  playScriptMotionDirective(id: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal }) {
+    const hold = this.props.hold;
+    if (this.disposed) return Promise.resolve({ ok: false as const, reason: 'unsupported' as const, detail: 'VRM 已销毁' });
+    if (hold && motionUsesHand(id, hold.hand)) return Promise.resolve({ ok: false as const, reason: 'unsupported' as const, detail: `动作 ${id} 被持物手占用` });
+    return this.pose.playScriptMotionDirective(id, options);
+  }
 
   playVrmaDirective(id: string, requestKey: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' }) {
     return this.disposed

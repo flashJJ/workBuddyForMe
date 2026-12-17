@@ -56,6 +56,10 @@ describe('U2-2c directive readonly resource links', () => {
       index: -1, activityId: 'act-root', kind: 'vrma', assetId: 'vrma:wave',
       phase: 'execute-settled', observedStartFrameId: 40, observedEndFrameId: 40,
       lipAssociation: 'unavailable-without-speech-id',
+      completion: {
+        backend: 'vrma', assetId: 'vrma:wave', resolvedId: 'vrma:wave',
+        loop: false, state: 'completed',
+      },
     });
     expect(resources[0]?.requestKey).toBe('vrma:pet-directive:resources-1:1:1:1');
     expect(resources[0]).not.toHaveProperty('clipId');
@@ -109,6 +113,28 @@ describe('U2-2c directive readonly resource links', () => {
     const snapshot = harness.registry.snapshot()[0]!;
     expect(snapshot.children[0]?.activityId.length).toBeLessThanOrEqual(80);
     expect(snapshot.resources[0]?.activityId).toBe(snapshot.children[0]?.activityId);
+  });
+
+  it('程序化 motion 完成回执写入资源关联：新槽 completed，旧同步槽如实 started', async () => {
+    const legacy = setup();
+    Object.assign(legacy.controller, { playScriptMotion: vi.fn(() => true) });
+    await legacy.run({ kind: 'motion', id: 'motion.wave' });
+    expect(legacy.registry.snapshot()[0]?.resources[0]?.completion).toEqual({
+      backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave',
+      loop: false, state: 'started',
+    });
+
+    const current = setup();
+    Object.assign(current.controller, {
+      playScriptMotionDirective: vi.fn(async () => ({
+        ok: true as const, resolvedId: 'motion.wave-right', durationMs: 800, completion: 'completed' as const,
+      })),
+    });
+    await current.run({ kind: 'motion', id: 'motion.wave' });
+    expect(current.registry.snapshot()[0]?.resources[0]?.completion).toEqual({
+      backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave-right',
+      durationMs: 800, loop: false, state: 'completed',
+    });
   });
 
   it('seat 记录 seatRevision；不同活动的 link 表互不共享', async () => {

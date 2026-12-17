@@ -9,6 +9,22 @@ export interface PetDirectiveDegradation {
   reason: PetPerformanceRejection;
 }
 
+export type MotionBackend = 'vrma' | 'procedural';
+export type MotionCompletionState =
+  | 'started' | 'completed' | 'loop-started' | 'stopped' | 'cancelled' | 'failed';
+
+/** U2-2：VRMA 与程序化动作共用的完成回执；loop-started/started 不是播放完成。 */
+export interface MotionCompletionReceipt {
+  backend: MotionBackend;
+  assetId: string;
+  /** VRMA 为实际 clip.name（缺失回退 assetId）；程序化为实际解析的动作 ID。 */
+  resolvedId: string;
+  clipName?: string;
+  durationMs?: number;
+  loop: boolean;
+  state: MotionCompletionState;
+}
+
 export type PetDirectiveOutcome =
   | {
       ok: true;

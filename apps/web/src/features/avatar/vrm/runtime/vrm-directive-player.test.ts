@@ -3,15 +3,15 @@ import * as THREE from 'three';
 import { VrmDirectivePlayer } from './vrm-directive-player';
 
 function mixerFake() {
-  let settled: ((key: string) => void) | null = null;
+  let settled: ((key: string, reason: 'completed' | 'stopped') => void) | null = null;
   return {
     playDirectiveClip: vi.fn(),
     stopDirectiveClip: vi.fn(() => true),
-    onDirectiveSettled: vi.fn((listener: (key: string) => void) => {
+    onDirectiveSettled: vi.fn((listener: (key: string, reason: 'completed' | 'stopped') => void) => {
       settled = listener;
       return () => { settled = null; };
     }),
-    finish: (key: string) => settled?.(key),
+    finish: (key: string, reason: 'completed' | 'stopped' = 'completed') => settled?.(key, reason),
   };
 }
 
@@ -53,12 +53,24 @@ describe('VrmDirectivePlayer', () => {
     mixer.finish('other-key');
     expect(mixer.stopDirectiveClip).not.toHaveBeenCalled();
     mixer.finish('key-once');
-    await expect(pending).resolves.toEqual({ ok: true });
+    await expect(pending).resolves.toEqual({
+      ok: true, completion: 'completed', clipName: 'wave', durationMs: 1_000,
+    });
 
     await expect(player.play('vrma:wave', 'key-loop', { loop: true }))
-      .resolves.toEqual({ ok: true });
+      .resolves.toEqual({
+        ok: true, completion: 'loop-started', clipName: 'wave', durationMs: 1_000,
+      });
     expect(mixer.onDirectiveSettled).toHaveBeenCalledTimes(1);
     player.stop('key-loop');
     expect(mixer.stopDirectiveClip).toHaveBeenCalledWith('key-loop');
+
+    const stopping = player.play('vrma:wave', 'key-stop');
+    await Promise.resolve();
+    await Promise.resolve();
+    mixer.finish('key-stop', 'stopped');
+    await expect(stopping).resolves.toEqual({
+      ok: true, completion: 'stopped', clipName: 'wave', durationMs: 1_000,
+    });
   });
 });

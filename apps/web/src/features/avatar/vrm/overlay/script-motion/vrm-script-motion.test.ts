@@ -112,6 +112,34 @@ describe('VrmScriptMotionOverlay 剧本动作层', () => {
     expect(applied[0]?.mask.include).toEqual(['spine', 'head', 'leftArm', 'leftLeg', 'rightLeg']);
   });
 
+  it('playDirective 统一完成回执：非 loop 等自然结束，loop 启动即返回，abort 取消', async () => {
+    const { runtime } = fakeRuntime();
+    const overlay = new VrmScriptMotionOverlay(runtime);
+    const once = overlay.playDirective('motion.wave', { fadeMs: 200 });
+    await expect(Promise.race([once, Promise.resolve('pending')])).resolves.toBe('pending');
+    overlay.update(DURATION_MS);
+    overlay.update(200);
+    await expect(once).resolves.toEqual({
+      ok: true, resolvedId: 'motion.wave', durationMs: DURATION_MS, completion: 'completed',
+    });
+
+    await expect(overlay.playDirective('motion.wave', { loop: true }))
+      .resolves.toEqual({
+        ok: true, resolvedId: 'motion.wave', durationMs: DURATION_MS, completion: 'loop-started',
+      });
+
+    const stopping = overlay.playDirective('motion.wave');
+    overlay.stop('motion.wave');
+    await expect(stopping).resolves.toEqual({
+      ok: true, resolvedId: 'motion.wave', durationMs: DURATION_MS, completion: 'stopped',
+    });
+
+    const controller = new AbortController();
+    const aborting = overlay.playDirective('motion.wave', { signal: controller.signal });
+    controller.abort();
+    await expect(aborting).resolves.toMatchObject({ ok: false, reason: 'cancelled' });
+  });
+
   it('循环动作不自动释放；stop 只停当前匹配的动作', () => {    const { runtime } = fakeRuntime();
     const overlay = new VrmScriptMotionOverlay(runtime);
     overlay.play('motion.wave', { loop: true });

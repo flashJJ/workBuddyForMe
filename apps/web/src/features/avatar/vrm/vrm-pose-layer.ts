@@ -128,7 +128,7 @@ export class VrmPoseLayer {
   /** P8 桥接点 3：剧本动作专用槽位（全身体，不与触摸反应互抢）；返回 false = 未注册 */
   playScriptMotion(id: string, options?: ScriptMotionOptions): boolean { this.previewPose.clear(); return this.scriptMotionOverlay.play(id, options); }
   stopScriptMotion(id?: string): boolean { return this.scriptMotionOverlay.stop(id); }
-
+  playScriptMotionDirective(id: string, options?: ScriptMotionOptions & { signal?: AbortSignal }) { this.previewPose.clear(); return this.scriptMotionOverlay.playDirective(id, options); }
   /** T2.6：自然度参数；tension 由 VrmController 每帧按交互状态派生（Step 0.6） */
   setLiveliness(patch: Partial<LivelinessParams>): void { this.liveliness.setParams(patch); }
   get reacting(): boolean { return this.idleOverlay.reacting; }

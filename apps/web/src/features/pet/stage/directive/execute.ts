@@ -15,8 +15,14 @@ import {
 import { planPetPropAction, type PetStagePropPlacement } from './prop-plan';
 import { executeSeatDirective } from './seat-directive';
 import { executeMotionDirective } from './motion/execute-motion';
-import type { PetDirectiveOutcome } from './contracts/pet-directive-outcome';
-export type { PetDirectiveDegradation, PetDirectiveOutcome } from './contracts/pet-directive-outcome';
+import type { MotionCompletionReceipt, PetDirectiveOutcome } from './contracts/pet-directive-outcome';
+export type {
+  MotionBackend,
+  MotionCompletionReceipt,
+  MotionCompletionState,
+  PetDirectiveDegradation,
+  PetDirectiveOutcome,
+} from './contracts/pet-directive-outcome';
 import { clampToPetWalkable, petSlotToPoint } from './stage-points';
 
 /** 桌宠控制器的结构化最小面（VRM/Live2D 各自可选实现） */
@@ -30,11 +36,21 @@ export interface PetDirectiveController {
   moveRevision?(): number;
   stopMoveIfRevision?(revision: number): boolean;
   playScriptMotion?(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
+  playScriptMotionDirective?(
+    id: string,
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+  ): Promise<
+    | { ok: true; resolvedId: string; durationMs: number; completion?: 'completed' | 'stopped' | 'loop-started' }
+    | { ok: false; reason?: string; detail: string }
+  >;
   playVrmaDirective?(
     id: string,
     requestKey: string,
     options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' },
-  ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
+  ): Promise<
+    | { ok: true; completion?: 'completed' | 'loop-started' | 'stopped'; clipName?: string | null; durationMs?: number | null }
+    | { ok: false; reason?: string; detail: string }
+  >;
   stopVrmaDirective?(requestKey?: string): boolean;
   playPose?(id: string, holdMs?: number): boolean;
   attachProp?(id: string, on?: boolean, signal?: AbortSignal): Promise<boolean>;
@@ -87,6 +103,8 @@ export interface PetDirectiveEnv {
   onSitStarted?: (revision: number | null) => void;
   /** moveStageTo 成功后回报实际移动 revision。 */
   onMoveStarted?: (revision: number | null) => void;
+  /** U2-2：VRMA/程序化动作完成回执，写入资源关联而非外部 receipt。 */
+  onMotionReceipt?: (receipt: MotionCompletionReceipt) => void;
 }
 
 const SAY_MS_PER_CHAR = 120;

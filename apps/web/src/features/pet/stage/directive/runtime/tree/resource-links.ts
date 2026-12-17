@@ -1,5 +1,6 @@
 /** U2-2c：child/root 到已知资源 ID 的只读关联；不代表逐帧归属或播放完成。 */
 import { stepIntentId } from '../directive-ids';
+import type { MotionCompletionReceipt } from '../../contracts/pet-directive-outcome';
 
 export type DirectiveResourceKind = 'vrma' | 'procedural' | 'prop' | 'root' | 'lip';
 /** execute Promise 的阶段；execute-settled 不等于循环动画播放完成。 */
@@ -13,6 +14,8 @@ export interface DirectiveResourceLink {
   assetId?: string;
   requestKey?: string;
   phase?: VrmaResourcePhase;
+  /** U2-2：VRMA/程序化统一完成回执；started/loop-started 表示已受理但未自然结束。 */
+  completion?: MotionCompletionReceipt;
   propId?: string;
   action?: string;
   moveRevision?: number;

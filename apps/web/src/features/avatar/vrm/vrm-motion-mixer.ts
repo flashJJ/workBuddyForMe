@@ -204,7 +204,7 @@ export class MotionMixer {
     return bounds;
   }
 
-  onDirectiveSettled(listener: (requestKey: string) => void): () => void {
+  onDirectiveSettled(listener: (requestKey: string, reason: 'completed' | 'stopped') => void): () => void {
     return this.directive.onSettled(listener);
   }
 

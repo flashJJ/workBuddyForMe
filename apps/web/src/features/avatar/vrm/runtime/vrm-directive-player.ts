@@ -14,7 +14,12 @@ export interface VrmDirectivePlayOptions {
 }
 
 export type VrmDirectivePlayResult =
-  | { ok: true }
+  | {
+      ok: true;
+      completion: 'completed' | 'loop-started' | 'stopped';
+      clipName: string | null;
+      durationMs: number | null;
+    }
   | { ok: false; reason?: string; detail: string };
 
 /** 显式 vrma: 的加载/播放/取消编排；不负责目录 UI 或随机待机池。 */
@@ -48,28 +53,37 @@ export class VrmDirectivePlayer {
       return { ok: false, reason: 'cancelled', detail: '表演已取消' };
     }
     this.mixer.playDirectiveClip(requestKey, id, loaded.clip, options);
-    if (options.loop) return { ok: true };
+    const clipName = loaded.clip.name.trim() ? loaded.clip.name : null;
+    const durationMs = Number.isFinite(loaded.clip.duration) && loaded.clip.duration > 0
+      ? Math.round(loaded.clip.duration * 1000)
+      : null;
+    if (options.loop) {
+      return { ok: true, completion: 'loop-started', clipName, durationMs };
+    }
 
+    let settleReason: 'completed' | 'stopped' = 'stopped';
     await new Promise<void>((resolve) => {
       let settled = false;
-      const finish = (settledKey?: string) => {
+      const finish = (settledKey?: string, reason?: 'completed' | 'stopped') => {
         if (settled || (settledKey !== undefined && settledKey !== requestKey)) return;
         settled = true;
+        if (reason) settleReason = reason;
         options.signal?.removeEventListener('abort', onAbort);
         unsubscribe();
         resolve();
       };
       const onAbort = () => {
         this.stop(requestKey);
-        finish(requestKey);
+        finish(requestKey, 'stopped');
       };
       const unsubscribe = this.mixer.onDirectiveSettled(finish);
       if (options.signal?.aborted) onAbort();
       else options.signal?.addEventListener('abort', onAbort, { once: true });
     });
-    return options.signal?.aborted
-      ? { ok: false, reason: 'cancelled', detail: '表演已取消' }
-      : { ok: true };
+    if (options.signal?.aborted) {
+      return { ok: false, reason: 'cancelled', detail: '表演已取消' };
+    }
+    return { ok: true, completion: settleReason, clipName, durationMs };
   }
 
   /** requestKey 精确匹配；旧调用只给资产 ID 时由 mixer 按 assetId 匹配。 */
