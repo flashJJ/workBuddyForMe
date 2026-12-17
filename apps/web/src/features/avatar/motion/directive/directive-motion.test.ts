@@ -239,4 +239,27 @@ describe('createDirectiveMotionLoader', () => {
     expect(result).toMatchObject({ ok: false, reason: 'unsupported-rig' });
     expect(create.size()).toBe(0);
   });
+
+  it('文件加载中所有调用取消：立即 abort 传输并返回 cancelled，随后可重试', async () => {
+    const vrm = {} as VRM;
+    let observedSignal: AbortSignal | undefined;
+    const loadGltf = vi.fn<(_url: string, signal: AbortSignal) => Promise<unknown>>((_url, signal) => new Promise((_resolve, reject) => {
+      observedSignal = signal;
+      signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    }));
+    const create = createDirectiveMotionLoader({
+      loader: loaderMock().loader, getVrm: () => vrm, getRig: () => 'vrm1',
+      fetchCatalog: async () => catalog(), loadGltf,
+    });
+    const controller = new AbortController();
+    const pending = create.load('vrma:wave', controller.signal);
+    await vi.waitFor(() => expect(loadGltf).toHaveBeenCalledTimes(1));
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ ok: false, reason: 'cancelled' });
+    expect(observedSignal?.aborted).toBe(true);
+    expect(create.size()).toBe(0);
+
+    loadGltf.mockResolvedValueOnce({ userData: { vrmAnimations: [{}] } });
+    await expect(create.load('vrma:wave')).resolves.toMatchObject({ ok: true });
+  });
 });

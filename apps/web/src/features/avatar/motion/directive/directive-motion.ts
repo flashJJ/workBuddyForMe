@@ -95,16 +95,38 @@ export function resolvePlayableEntry(
   return { ok: true, entry };
 }
 
+type GltfLike = { userData: { vrmAnimations?: import('@pixiv/three-vrm-animation').VRMAnimation[] } };
+
+async function loadGltfWithSignal(
+  loader: GLTFLoader,
+  url: string,
+  signal: AbortSignal,
+  override?: (url: string, signal: AbortSignal) => Promise<unknown>,
+): Promise<GltfLike> {
+  if (override) return await override(url, signal) as GltfLike;
+  const parseAsync = (loader as Partial<Pick<GLTFLoader, 'parseAsync'>>).parseAsync;
+  if (typeof fetch === 'function' && typeof parseAsync === 'function') {
+    const response = await fetch(url, { signal, credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const buffer = await response.arrayBuffer();
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+    return await parseAsync.call(loader, buffer, '') as GltfLike;
+  }
+  return await loader.loadAsync(url) as GltfLike;
+}
+
 export function createDirectiveMotionLoader(options: {
   loader: GLTFLoader;
   getVrm: () => VRM | null;
   getRig: () => 'vrm0' | 'vrm1' | 'live2d' | undefined;
   fetchCatalog?: () => Promise<UnifiedMotionCatalog>;
   now?: () => number;
+  loadGltf?: (url: string, signal: AbortSignal) => Promise<unknown>;
 }) {
   const cache = new Map<string, CacheEntry>();
   const pending = new Map<string, Promise<DirectiveMotionResult>>();
-  const waiters = new Map<string, Set<{ signal?: AbortSignal }>>();
+  const controllers = new Map<string, AbortController>();
+  const waiters = new Map<string, Set<{ signal?: AbortSignal; onAbort?: () => void }>>();
   const fetchCatalog = options.fetchCatalog ?? (async () =>
     (await apiGet<CatalogResponse>('/api/motions/catalog')).catalog);
   const now = options.now ?? Date.now;
@@ -119,12 +141,22 @@ export function createDirectiveMotionLoader(options: {
     }
     // 不同目的不共享在途任务：避免 preview 结果绕过 story 门返回给剧情调用。
     const key = `${purpose}:${id}`;
-    const waiter = { signal };
+    const waiter: { signal?: AbortSignal; onAbort?: () => void } = { signal };
+    const attachAbort = () => {
+      if (!signal) return;
+      waiter.onAbort = () => {
+        const set = waiters.get(key);
+        if (!set || set.size === 0) return;
+        if ([...set].every((item) => item.signal?.aborted)) controllers.get(key)?.abort();
+      };
+      signal.addEventListener('abort', waiter.onAbort, { once: true });
+    };
     const existing = pending.get(key);
     if (existing) {
       const signals = waiters.get(key) ?? new Set();
       signals.add(waiter);
       waiters.set(key, signals);
+      attachAbort();
       try {
         const result = await existing;
         return signal?.aborted
@@ -136,6 +168,9 @@ export function createDirectiveMotionLoader(options: {
     }
 
     waiters.set(key, new Set([waiter]));
+    const controller = new AbortController();
+    controllers.set(key, controller);
+    attachAbort();
     const task = (async (): Promise<DirectiveMotionResult> => {
       const rig = options.getRig();
       const vrm = options.getVrm();
@@ -166,10 +201,10 @@ export function createDirectiveMotionLoader(options: {
       }
       cache.delete(id);
       try {
-        const gltf = await options.loader.loadAsync(directiveMotionUrl(resolved.entry.fileRef!));
-        const animations = gltf.userData.vrmAnimations as
-          | import('@pixiv/three-vrm-animation').VRMAnimation[]
-          | undefined;
+        const gltf = await loadGltfWithSignal(
+          options.loader, directiveMotionUrl(resolved.entry.fileRef!), controller.signal, options.loadGltf,
+        );
+        const animations = gltf.userData.vrmAnimations;
         const source = animations?.[0];
         if (!source) return { ok: false, reason: 'load-failed', detail: 'VRMA 不含动画数据' };
         const clip = createVRMAnimationClip(source, vrm);
@@ -201,10 +236,12 @@ export function createDirectiveMotionLoader(options: {
     } finally {
       releaseWaiter(key, waiter);
       pending.delete(key);
+      if (controllers.get(key) === controller) controllers.delete(key);
     }
   }
 
-  function releaseWaiter(id: string, waiter: { signal?: AbortSignal }): void {
+  function releaseWaiter(id: string, waiter: { signal?: AbortSignal; onAbort?: () => void }): void {
+    if (waiter.signal && waiter.onAbort) waiter.signal.removeEventListener('abort', waiter.onAbort);
     const set = waiters.get(id);
     set?.delete(waiter);
     if (!set || set.size === 0) waiters.delete(id);
