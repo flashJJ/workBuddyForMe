@@ -53,4 +53,27 @@ describe('useStageMotionCue VRMA ownership', () => {
     expect(stopVrmaDirective).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it('VRMA 带 direction 时警告忽略且不伪造变体 ID；procedural cue 走 motion 槽并透传 direction', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const playVrmaDirective = vi.fn(async () => ({ ok: true as const }));
+    const playScriptMotion = vi.fn(() => true);
+    const controllerRef = {
+      current: { playVrmaDirective, playScriptMotion, getHandProp: () => null } as never,
+    };
+    type TestCue = typeof vrmaCue | { kind: 'motion'; id: string; fadeMs?: number; direction?: 'left' };
+    const vrmaCue = { kind: 'vrma' as const, id: 'vrma:stage-wave', fadeMs: 120, direction: 'left' as const };
+    const hook = renderHook(({ cue, cueKey }: { cue: TestCue; cueKey: number }) => (
+      useStageMotionCue({ enabled: true, slot: 'center', cue, cueKey, controllerRef })
+    ), { initialProps: { cue: vrmaCue as TestCue, cueKey: 1 } });
+    expect(playVrmaDirective).toHaveBeenCalledWith(
+      'vrma:stage-wave', expect.any(String), expect.objectContaining({ fadeMs: 120 }),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      '[StageActor] VRMA 暂无 direction 变体，已忽略方向:', 'vrma:stage-wave', 'left',
+    );
+    hook.rerender({ cue: { kind: 'motion', id: 'motion.clap', fadeMs: 90, direction: 'left' }, cueKey: 2 });
+    expect(playScriptMotion).toHaveBeenCalledWith('motion.clap', { fadeMs: 90, direction: 'left' });
+    warn.mockRestore();
+  });
 });

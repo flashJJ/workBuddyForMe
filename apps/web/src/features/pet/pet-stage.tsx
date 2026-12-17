@@ -296,6 +296,7 @@ export function PetStage({
   const faceAway = faceAwayState.away;
   // v6.3 M1/M2/M3：外部表演指令；执行前先把背对状态转回来
   const cancelDirectives = usePetDirective({
+    modelId,
     controllerRef,
     showLine: showPerformanceLine,
     clearLine: clearPerformanceLine,

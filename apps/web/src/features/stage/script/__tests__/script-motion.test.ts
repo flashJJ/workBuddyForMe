@@ -35,6 +35,27 @@ describe('v6.0 M5：剧本 cue → 舞台动作', () => {
     expect(unknown).toMatchObject({ degraded: 'motion.side-stretch-x', degradedKind: 'motion' });
   });
 
+  it('procedural 别名规范化进同一白名单，direction 在动作与 VRMA 上只保留不伪造变体', () => {
+    expect(resolveScriptMotion(cue({
+      kind: 'motion', motion: 'procedural:motion.clap', fadeMs: 90, direction: 'left',
+    }))).toEqual({
+      cue: { kind: 'motion', id: 'motion.clap', fadeMs: 90, direction: 'left' },
+      degraded: null, degradedKind: null,
+    });
+    expect(resolveScriptMotion(cue({ kind: 'motion', motion: 'procedural:motion.unknown' }))).toMatchObject({
+      cue: null, degraded: 'motion.unknown', degradedKind: 'motion',
+    });
+    expect(resolveScriptMotion(cue({
+      kind: 'motion', motion: 'vrma:stage-wave', loop: false, fadeMs: 120, direction: 'right',
+    }))).toEqual({
+      cue: { kind: 'vrma', id: 'vrma:stage-wave', fadeMs: 120, loop: false, direction: 'right' },
+      degraded: null, degradedKind: null,
+    });
+    expect(resolveScriptMotion(cue({
+      kind: 'motion', motion: 'procedural:motion.shy',
+    })).cue).toEqual({ kind: 'motion', id: 'motion.shy', fadeMs: 160 });
+  });
+
   it('v6.11 行为白名单扩容；状态类行为仍降级，pose 无舞台对应', () => {
     for (const behavior of [
       'behavior.bow',

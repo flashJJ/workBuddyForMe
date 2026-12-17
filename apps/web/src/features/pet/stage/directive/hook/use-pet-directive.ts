@@ -32,28 +32,22 @@ import { installPetDirectiveDebug } from '../runtime/debug';
 import type { PetStagePropPlacement } from '../prop-plan';
 
 export interface PetDirectiveOptions extends DirectiveRunOptions {
-  quiet: boolean;
-  sleeping: boolean;
-  dnd: boolean;
+  quiet: boolean; sleeping: boolean; dnd: boolean;
   bridge?: WbfmPetBridge | null;
   translate?: DirectiveRunOptions['translate'];
-  /** 只清表演字幕桶；缺省时无法主动隐藏已有气泡。 */
-  clearLine?: () => void;
-  /** PetStage 共享 session；缺省自建 pet-directive runtime 供独立调用/测试。 */
-  session?: ReturnType<typeof createPerformanceSessionRuntime>;
+  /** 只清表演字幕桶；缺省时无法主动隐藏已有气泡。 */ clearLine?: () => void;
+  /** 共享 session；缺省自建 independent runtime 供独立调用/测试。 */ session?: ReturnType<typeof createPerformanceSessionRuntime>;
+  /** 模型切换时取消残留活动，避免旧模型 Promise 悬挂。 */ modelId?: string;
 }
 
 export type DirectiveCancelReason = 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
 
 function readRequestId(raw: unknown): string {
-  if (typeof raw === 'object' && raw !== null) {
-    const id = (raw as { requestId?: unknown }).requestId;
-    if (typeof id === 'string') {
-      const normalized = id.trim();
-      if (normalized.length > 0 && normalized.length <= 64) return normalized;
-    }
-  }
-  return 'unknown';
+  const id = typeof raw === 'object' && raw !== null
+    ? (raw as { requestId?: unknown }).requestId : undefined;
+  if (typeof id !== 'string') return 'unknown';
+  const normalized = id.trim();
+  return normalized.length > 0 && normalized.length <= 64 ? normalized : 'unknown';
 }
 
 function rejected(
@@ -121,10 +115,16 @@ export function usePetDirective(
     }
   }, [cancel, registry, completedLoops]);
 
-  React.useEffect(
-    () => installPetDirectiveDebug(registry, session),
-    [registry, session],
-  );
+  React.useEffect(() => installPetDirectiveDebug(registry, session), [registry, session]);
+
+  const modelIdRef = React.useRef(options.modelId);
+  React.useEffect(() => {
+    if (modelIdRef.current === options.modelId) return;
+    modelIdRef.current = options.modelId;
+    for (const activity of [...registry.values(), ...completedLoops.values()]) {
+      cancel(activity, 'cancelled', '切换模型');
+    }
+  }, [options.modelId, cancel, registry, completedLoops]);
 
   React.useEffect(() => {
     if (!bridge || typeof bridge.onDirective !== 'function') return;

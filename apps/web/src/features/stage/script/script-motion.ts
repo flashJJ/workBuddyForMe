@@ -9,6 +9,7 @@ import {
   SCRIPT_STAGE_MOTIONS,
   STAGE_SAFE_BEHAVIORS,
   type Cue,
+  type MotionDirection,
   type ScriptGesture,
 } from '@wbfm/shared/schemas';
 import { parseScriptMotionReference } from '@/features/avatar';
@@ -55,9 +56,16 @@ export interface ScriptMotionResolution {
   degradedKind: DegradedCueKind | null;
 }
 
-function motionResolution(id: string, fadeMs?: number): ScriptMotionResolution {
+function motionResolution(
+  id: string,
+  fadeMs?: number,
+  direction?: MotionDirection,
+): ScriptMotionResolution {
   if (SCRIPT_STAGE_MOTIONS.includes(id)) {
-    return { cue: { kind: 'motion', id, fadeMs: fadeMs ?? 160 }, degraded: null, degradedKind: null };
+    return {
+      cue: { kind: 'motion', id, fadeMs: fadeMs ?? 160, ...(direction ? { direction } : {}) },
+      degraded: null, degradedKind: null,
+    };
   }
   return { cue: null, degraded: id, degradedKind: 'motion' };
 }
@@ -71,11 +79,19 @@ export function resolveScriptMotion(cue: Cue): ScriptMotionResolution {
       const reference = parseScriptMotionReference(cue.motion);
       if (reference?.kind === 'vrma') {
         return {
-          cue: { kind: 'vrma', id: reference.id, fadeMs: cue.fadeMs, ...(cue.loop !== undefined ? { loop: cue.loop } : {}) },
+          cue: {
+            kind: 'vrma', id: reference.id, fadeMs: cue.fadeMs,
+            ...(cue.loop !== undefined ? { loop: cue.loop } : {}),
+            ...(cue.direction ? { direction: cue.direction } : {}),
+          },
           degraded: null, degradedKind: null,
         };
       }
-      return motionResolution(reference?.kind === 'procedural' ? reference.id : cue.motion, cue.fadeMs);
+      return motionResolution(
+        reference?.kind === 'procedural' ? reference.id : cue.motion,
+        cue.fadeMs,
+        cue.direction,
+      );
     }
     case 'behavior':
       return STAGE_SAFE_BEHAVIORS.includes(cue.behavior)

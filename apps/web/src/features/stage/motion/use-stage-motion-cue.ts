@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import type { StageSlot } from '@wbfm/shared/schemas';
+import type { MotionDirection, StageSlot } from '@wbfm/shared/schemas';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 
 interface StageMotionController {
-  playScriptMotion?(id: string, options?: { fadeMs?: number }): boolean;
+  playScriptMotion?(id: string, options?: { fadeMs?: number; direction?: MotionDirection }): boolean;
   playBehaviorNow?(id: string): boolean;
   playVrmaDirective?(
     id: string,
@@ -52,7 +52,12 @@ export function useStageMotionCue(args: {
       if (!controller) return false;
       if (cue.kind === 'behavior') return controller.playBehaviorNow?.(cue.id) ?? false;
       if (cue.kind === 'motion') {
-        return controller.playScriptMotion?.(cue.id, { fadeMs: cue.fadeMs }) ?? false;
+        const options: { fadeMs?: number; direction?: MotionDirection } = { fadeMs: cue.fadeMs };
+        if (cue.direction) options.direction = cue.direction;
+        return controller.playScriptMotion?.(cue.id, options) ?? false;
+      }
+      if (cue.direction) {
+        console.warn('[StageActor] VRMA 暂无 direction 变体，已忽略方向:', cue.id, cue.direction);
       }
       if (controller.getHandProp?.()) {
         console.warn('[StageActor] 持物期间跳过 VRMA；BoneMask 融合尚未启用:', cue.id);
