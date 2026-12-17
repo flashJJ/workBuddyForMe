@@ -64,6 +64,9 @@ export class DirectiveResourceLinks {
   }
 
   snapshot(): DirectiveResourceLink[] {
-    return this.items.map((item) => ({ ...item }));
+    return this.items.map((item) => ({
+      ...item,
+      ...(item.completion ? { completion: { ...item.completion } } : {}),
+    }));
   }
 }

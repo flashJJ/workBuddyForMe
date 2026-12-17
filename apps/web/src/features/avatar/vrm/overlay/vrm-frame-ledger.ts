@@ -57,6 +57,10 @@ export class VrmFrameLedger {
     this.frameAudit.record(sample);
   }
 
+  get frameAuditEnabled(): boolean {
+    return this.frameAudit.enabled;
+  }
+
   get frameAssociations(): VrmDirectiveFrameSample[] {
     return this.frameAudit.snapshot();
   }

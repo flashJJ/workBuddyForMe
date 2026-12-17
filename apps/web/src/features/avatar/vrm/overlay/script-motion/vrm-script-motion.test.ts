@@ -145,6 +145,21 @@ describe('VrmScriptMotionOverlay 剧本动作层', () => {
     await expect(aborting).resolves.toMatchObject({ ok: false, reason: 'cancelled' });
   });
 
+  it('旧 directive 的 abort 只按 requestKey 停止，不误停同 ID 的新动作', async () => {
+    const { runtime } = fakeRuntime();
+    const overlay = new VrmScriptMotionOverlay(runtime);
+    const firstAbort = new AbortController();
+    const first = overlay.playDirective('motion.wave', {
+      requestKey: 'k-first', signal: firstAbort.signal,
+    });
+    const second = overlay.playDirective('motion.wave', { requestKey: 'k-second' });
+    firstAbort.abort();
+    await expect(first).resolves.toMatchObject({ ok: false, reason: 'cancelled' });
+    expect(overlay.directiveInfo?.key).toBe('k-second');
+    overlay.update(10_000);
+    await expect(second).resolves.toMatchObject({ ok: true, completion: 'completed' });
+  });
+
   it('循环动作不自动释放；stop 只停当前匹配的动作', () => {    const { runtime } = fakeRuntime();
     const overlay = new VrmScriptMotionOverlay(runtime);
     overlay.play('motion.wave', { loop: true });

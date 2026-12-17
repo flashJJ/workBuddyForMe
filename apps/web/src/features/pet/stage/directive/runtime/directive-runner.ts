@@ -187,23 +187,23 @@ async function runCommand(
       return { ok: false, reason: 'cancelled', detail: '表演已取消', status: 'aborted' } as const;
     }
     const link = startResource(action, index);
-    if (action.kind === 'motion' && parseScriptMotionReference(action.id)?.kind !== 'vrma') {
-      activity.motionIds.add(parseScriptMotionReference(action.id)?.id ?? action.id);
-    }
+    const motionRef = action.kind === 'motion' ? parseScriptMotionReference(action.id) : null;
+    const isVrma = motionRef?.kind === 'vrma';
+    if (action.kind === 'motion' && !isVrma) activity.motionIds.add(motionRef?.id ?? action.id);
     if (action.kind === 'pose') activity.poseIds.add(action.id);
     if (action.kind === 'move') activity.moves += 1;
     if (action.kind === 'prop' && (action.action === 'sit' || action.action === 'stand')) {
       activity.seat = true;
     }
-    const requestKey = `vrma:${activity.owner}:${++vrmaSerial}`;
-    const vrma = action.kind === 'motion' && parseScriptMotionReference(action.id)?.kind === 'vrma' ? {
+    const requestKey = `${isVrma ? 'vrma' : 'motion'}:${activity.owner}:${++vrmaSerial}`;
+    const vrma = isVrma ? {
       requestKey,
       onVrmaStarted: (key: string, loop: boolean) => {
         activity.vrmaRequestKeys.add(key);
         if (loop) activity.vrmaLoopRequestKeys.add(key);
         if (link) link.requestKey = key;
       },
-    } : {};
+    } : motionRef ? { requestKey } : {};
     const stepEnv = {
       ...env,
       ...vrma,

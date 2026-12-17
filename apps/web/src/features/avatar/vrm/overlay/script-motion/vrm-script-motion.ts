@@ -101,9 +101,12 @@ export class VrmScriptMotionOverlay {
     const resolvedId = this.current?.id ?? id;
     const durationMs = this.current?.durationMs ?? 0;
     if (!settled) return { ok: true, resolvedId, durationMs, completion: 'loop-started' };
-    const onAbort = () => { this.stop(id); };
+    const onAbort = () => {
+      if (options.requestKey) this.stopDirective(options.requestKey);
+      else this.stop(id);
+    };
     options.signal?.addEventListener('abort', onAbort, { once: true });
-    if (options.signal?.aborted) this.stop(id);
+    if (options.signal?.aborted) onAbort();
     try {
       const info = await settled;
       if (options.signal?.aborted) {
@@ -124,6 +127,15 @@ export class VrmScriptMotionOverlay {
   stop(id?: string): boolean {
     if (!this.current) return false;
     if (id !== undefined && id !== this.current.id && id !== this.current.requestedId) return false;
+    const stopped = this.current;
+    this.current = null;
+    this.settle(stopped, 'stopped');
+    return true;
+  }
+
+  /** 仅停止仍由指定 directive key 持有的动作；旧 abort 不误停同 ID 的新动作。 */
+  stopDirective(key: string): boolean {
+    if (this.current?.directiveKey !== key) return false;
     const stopped = this.current;
     this.current = null;
     this.settle(stopped, 'stopped');

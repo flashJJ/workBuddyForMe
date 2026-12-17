@@ -22,10 +22,12 @@ const DEFAULT_CAPACITY = 240;
 export class DirectiveFrameAudit {
   private readonly samples: VrmDirectiveFrameSample[] = [];
   private readonly capacity: number;
-  private readonly enabled: boolean;
+  readonly enabled: boolean;
 
   constructor(options: { capacity?: number; enabled?: boolean } = {}) {
-    this.capacity = Math.max(1, Math.min(720, options.capacity ?? DEFAULT_CAPACITY));
+    const requested = options.capacity ?? DEFAULT_CAPACITY;
+    const capacity = Number.isFinite(requested) ? Math.floor(requested) : DEFAULT_CAPACITY;
+    this.capacity = Math.max(1, Math.min(720, capacity));
     this.enabled = options.enabled ?? process.env.NODE_ENV !== 'production';
   }
 

@@ -66,6 +66,8 @@ describe('U2-2c directive readonly resource links', () => {
     expect(resources[0]?.requestKey).toBe('vrma:pet-directive:resources-1:1:1:1');
     expect(resources[0]).not.toHaveProperty('clipId');
     expect(JSON.stringify(resources)).not.toContain('AbortController');
+    resources[0]!.completion!.state = 'failed';
+    expect(harness.registry.snapshot()[0]?.resources[0]?.completion?.state).toBe('completed');
   });
 
   it('并发 sequence 的 prop/root 记录按 index/activityId 隔离，move revision 不串', async () => {
@@ -123,9 +125,9 @@ describe('U2-2c directive readonly resource links', () => {
     await legacy.run({ kind: 'motion', id: 'motion.wave' });
     expect(legacy.registry.snapshot()[0]?.resources[0]?.completion).toEqual({
       backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave',
-      requestKey: 'motion:motion.wave', loop: false, state: 'started',
+      requestKey: 'motion:pet-directive:resources-1:1:1:1', loop: false, state: 'started',
     });
-    expect(legacy.registry.snapshot()[0]?.resources[0]?.requestKey).toBe('motion:motion.wave');
+    expect(legacy.registry.snapshot()[0]?.resources[0]?.requestKey).toBe('motion:pet-directive:resources-1:1:1:1');
 
     const current = setup();
     Object.assign(current.controller, {
@@ -136,8 +138,38 @@ describe('U2-2c directive readonly resource links', () => {
     await current.run({ kind: 'motion', id: 'motion.wave' });
     expect(current.registry.snapshot()[0]?.resources[0]?.completion).toEqual({
       backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave-right',
-      requestKey: 'motion:motion.wave', durationMs: 800, loop: false, state: 'completed',
+      requestKey: 'motion:pet-directive:resources-1:1:1:1', durationMs: 800, loop: false, state: 'completed',
     });
+  });
+
+  it('同活动重复程序化动作的 requestKey 按执行唯一，逐帧可对齐到各自 intent', async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = setup();
+      Object.assign(harness.controller, { playScriptMotion: vi.fn(() => true) });
+      const pending = harness.run({
+        kind: 'sequence',
+        items: [
+          { atMs: 0, directive: { kind: 'motion', id: 'motion.wave' } },
+          { atMs: 0, directive: { kind: 'motion', id: 'motion.wave' } },
+        ],
+        totalMs: 100,
+      });
+      await vi.advanceTimersByTimeAsync(2_500);
+      await pending;
+      const resources = harness.registry.snapshot()[0]?.resources ?? [];
+      expect(resources.map((item) => item.requestKey)).toEqual([
+        'motion:pet-directive:resources-1:1:1:1',
+        'motion:pet-directive:resources-1:1:1:2',
+      ]);
+      expect(resources.map((item) => item.intentId)).toEqual([
+        'pet-intent:resources-1:step:0',
+        'pet-intent:resources-1:step:1',
+      ]);
+      expect(resources.every((item) => item.completion?.requestKey === item.requestKey)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('seat 记录 seatRevision；不同活动的 link 表互不共享', async () => {
