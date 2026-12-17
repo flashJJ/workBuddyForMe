@@ -33,7 +33,7 @@ export interface VrmCueTarget {
     options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
   ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
   stopVrmaDirective?(requestKey?: string): boolean;
-  /** 只读持物门：返回当前请求中的手持道具；不推断 VRMA 手部轨道。 */
+  /** 只读持物状态：返回当前请求中的手持道具；VRMA 由帧运行时 BoneMask 与 prop:hold 融合。 */
   getHandProp?(): { hand: 'left' | 'right' | 'both' } | null;
   /** M0c：L3 分层行为（behavior.*），由动效库推进 enter/loop/exit */
   playBehavior?(behavior: string): boolean;

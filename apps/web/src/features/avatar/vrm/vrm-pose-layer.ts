@@ -16,7 +16,7 @@ import { relaxIdleArms } from '../animation/arms/relax'; import { guardArmHang a
 import { armFrameAudit, reapplyPalms } from '../animation/arms/solver';
 import { VrmIdleOverlay } from './overlay/vrm-idle-overlay';
 import { VrmScriptMotionOverlay, SCRIPT_MOTION_MASK, type ScriptMotionOptions } from './overlay/script-motion/vrm-script-motion';
-import { excludeHeldArms } from '../animation/frame/regions';
+import { excludeHeldArms, heldArmMask } from '../animation/frame/regions';
 import { clampHeadChain, measureBoneComposite } from '../pose/head-limit';
 import type { VrmPoseTrace } from './vrm-pose-trace';
 import { capturePoseBaseWithTrace, parentWorldYawOf } from './pose-trace-wiring';
@@ -40,7 +40,6 @@ import type { MorphDebugSnapshot } from '../animation/morph';
 export type { NormalizedBoneRef } from '../pose/bones';
 
 const OVERLAY_BONES = ['head', 'spine', 'neck'] as const;
-
 /** 姿态叠加层：squash / 头部叠加（视线/手势/转身）/ 呼吸与身体微摆，全部叠加在动画之上 */
 export class VrmPoseLayer {
   private readonly vrm: VRM;
@@ -265,6 +264,7 @@ export class VrmPoseLayer {
   /** v6.3：idle clip 手臂外张时按偏离量补足垂臂（容差内的正常摆臂不动） */
   guardArmHang(t: number, weight = 1): void { guardIdleArmHang(this.normBones, weight, t, this.sceneFacing.delta); }
   applyPropHold(poseId: string, hand: 'left' | 'right' | 'both' = 'right'): void { this.anim.applyPose(poseForHold(poseId, hand, this.behaviorClaims), 1, 0, false); }
+  /** 持物手 BoneMask：VRMA/混音写入后回退持物臂，交给 prop:hold 后置写入。 */ maskMixerHeldArm(hand: 'left' | 'right' | 'both'): void { this.anim.skeleton.resetMask(heldArmMask(hand)); }
   /** 预览接管手部；待机手部补正见 animation/arms/settle.ts（不在此展开，守住 300 行门禁） */
   get previewing(): boolean { return this.previewPose.active; } /** v6.11：舞台站姿是否启用（帧台账用） */ get stageStanceEnabled(): boolean { return this.stageMode; }
   settleHands(weight = 1): void { settleIdleHands(this.normBones, this.sceneFacing.delta, weight, this.anim.handRig); }

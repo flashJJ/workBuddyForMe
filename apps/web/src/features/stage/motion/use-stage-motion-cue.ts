@@ -13,7 +13,6 @@ interface StageMotionController {
     options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
   ): Promise<{ ok: true } | { ok: false; reason?: string; detail: string }>;
   stopVrmaDirective?(requestKey?: string): boolean;
-  getHandProp?(): { hand: 'left' | 'right' | 'both' } | null;
 }
 
 let stageVrmaSerial = 0;
@@ -58,10 +57,6 @@ export function useStageMotionCue(args: {
       }
       if (cue.direction) {
         console.warn('[StageActor] VRMA 暂无 direction 变体，已忽略方向:', cue.id, cue.direction);
-      }
-      if (controller.getHandProp?.()) {
-        console.warn('[StageActor] 持物期间跳过 VRMA；BoneMask 融合尚未启用:', cue.id);
-        return true; // 不等待持物消失后突然播放。
       }
       if (!controller.playVrmaDirective) return true;
       const requestKey = `stage-vrma:${args.slot}:${++stageVrmaSerial}`;

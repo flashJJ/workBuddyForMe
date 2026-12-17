@@ -48,6 +48,12 @@ export function regionsForMask(mask: BoneMask): BodyRegion[] {
   return BODY_REGIONS.filter((region) => maskIncludes(mask, region));
 }
 
+/** 持物手对应的手臂区域：prop:hold 独占，供 VRMA/mixer 后置裁剪。 */
+export function heldArmMask(hand: 'left' | 'right' | 'both'): BoneMask {
+  if (hand === 'both') return { include: ['leftArm', 'rightArm'] };
+  return { include: [hand === 'left' ? 'leftArm' : 'rightArm'] };
+}
+
 /**
  * v6.18 B-123：低优先级写者避让持物手。
  * prop:hold（优先级 20）占据的手臂区域从更低的 mask（剧本动作 15 等）中剔除，
@@ -55,7 +61,6 @@ export function regionsForMask(mask: BoneMask): BodyRegion[] {
  */
 export function excludeHeldArms(mask: BoneMask, hand: 'left' | 'right' | 'both' | null): BoneMask {
   if (!hand) return mask;
-  const drop: readonly string[] =
-    hand === 'both' ? ['leftArm', 'rightArm'] : [hand === 'left' ? 'leftArm' : 'rightArm'];
+  const drop = heldArmMask(hand).include;
   return { ...mask, include: mask.include.filter((group) => !drop.includes(group)) };
 }

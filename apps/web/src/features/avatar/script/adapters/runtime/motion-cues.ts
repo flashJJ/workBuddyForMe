@@ -79,17 +79,12 @@ export class MotionCueDriver {
     if (options.direction) {
       this.warn('[VrmCueAdapter] VRMA 暂无 direction 变体，已忽略方向:', id, options.direction);
     }
-    // 无法从资产 ID 推断手部轨道；有任何持物请求/实例时整项跳过，绝不覆盖 prop:hold。
-    const hold = this.controller.getHandProp?.() ?? null;
-    if (hold) {
-      this.warn('[VrmCueAdapter] 持物期间安全降级，跳过 VRMA（BoneMask 融合尚未启用）:', id, hold.hand);
-      return 'prop-hold';
-    }
+    // 持物手由帧运行时按 prop:hold 的 BoneMask 裁剪，VRMA 与持物可以共存。
     if (!this.controller.playVrmaDirective) {
       this.warn('[VrmCueAdapter] 当前形象不支持显式 VRMA，跳过:', id);
       return 'unsupported-vrma';
     }
-    // 新请求已通过持物/能力门后才替换旧动作；失败跳过时保留旧归属。
+    // 新请求已通过能力门后才替换旧动作；失败跳过时保留旧归属。
     this.end(sceneId);
     const requestKey = `script-vrma:${++nextScriptVrmaSerial}`;
     const abort = new AbortController();

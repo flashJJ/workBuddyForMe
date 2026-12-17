@@ -46,11 +46,14 @@ describe('useStageMotionCue VRMA ownership', () => {
     expect(stopVrmaDirective).toHaveBeenCalledExactlyOnceWith(key);
   });
 
-  it('持物时不提交 VRMA，也不设置等待重试', () => {
+  it('持物时仍提交 VRMA（帧运行时 BoneMask 裁剪），不等待持物消失', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { playVrmaDirective, stopVrmaDirective } = setup({ hand: 'right' });
-    expect(playVrmaDirective).not.toHaveBeenCalled();
+    expect(playVrmaDirective).toHaveBeenCalledTimes(1);
+    expect(playVrmaDirective.mock.calls[0]![0]).toBe('vrma:wave');
+    expect(playVrmaDirective.mock.calls[0]![2]?.signal?.aborted).toBe(false);
     expect(stopVrmaDirective).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 

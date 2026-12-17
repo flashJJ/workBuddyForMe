@@ -52,6 +52,7 @@ export interface VrmFrameRuntimeState {
 /** 单帧写入顺序集中在一个行为轴；Controller 只提供状态与生命周期。 */
 export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   const { pose, mixer, interaction, face, props } = state;
+  const propHold = props.hold;
   interaction.tick();
   const phase = interaction.currentPhase;
   if (phase !== state.currentPhase) {
@@ -72,6 +73,8 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   pose.rememberFrame();
   pose.restoreMixerFrame();
   mixer.update(state.dt);
+  // 持物手 BoneMask 融合：VRMA 写入 mixer 后回退持物臂，由后置 prop:hold 独占。
+  if (propHold && mixer.hasDirectiveClip) pose.maskMixerHeldArm(propHold.hand);
   pose.captureMixerPose();
   pose.advanceFrame(state.dt);
   mixer.tickRotation(state.dt);
@@ -79,7 +82,6 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   face.checkFlashExpiry();
   const procedural = mixer.hasDirectiveClip || mixer.usesProceduralPose;
   const gazeWeight = mixer.hasGesture || interaction.isLooping ? 0.25 : 1;
-  const propHold = props.hold;
   const roamingMotion = state.roamingMotion ?? null;
   const roamingBlocked = isRoamingGaitBlocked({
     sleeping: state.sleeping, raised: state.raised, seated: pose.seated, previewing: pose.previewing,
@@ -105,6 +107,7 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
     procedural, gazeWeight, relaxWeight: frameRelaxWeight, accent: pose.accent,
     reaction: pose.reaction, propHold, scriptMotion: pose.scriptMotion, locomotion: roamingClaim,
     locomotionArms: roamingArms,
+    vrma: mixer.hasDirectiveClip ? (mixer.directiveMotionId ?? 'vrma') : null,
   });
   if (!roamingArms) {
     if (frameRelaxWeight > 0 && state.frames.allows('idle:relax')) pose.relaxArms(frameRelaxWeight, state.t);

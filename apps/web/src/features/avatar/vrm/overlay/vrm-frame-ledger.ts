@@ -37,6 +37,8 @@ export interface FrameRecordContext {
   reaction: string | null;
   /** P8：剧本动作 id（独立槽位，全身接管）；null = 没有剧本动作 */
   scriptMotion?: string | null;
+  /** 显式 VRMA directive id；claim 与写入共用 excludeHeldArms 裁剪 */
+  vrma?: string | null;
   /** S1 持物手型：只 claim 持物那只手，高于垂臂/行为 */
   propHold?: PropHold | null;
   /** v7.8：漫游步态活跃时 claim 左右腿/脚；无手势时额外 claim 双臂摆动 */
@@ -102,6 +104,13 @@ export class VrmFrameLedger {
         priority: FRAME_PRIORITY.script,
         weight: 1,
         intent: ctx.scriptMotion,
+      });
+    }
+    if (ctx.vrma) {
+      // VRMA 与剧本动作同级：持物臂从 claim 剔除，写入侧由帧运行时回退后交给 prop:hold。
+      this.ledger.claimMask(excludeHeldArms(ALL_BODY, ctx.propHold?.hand ?? null), {
+        owner: 'script:vrma', layer: 'motion', mode: 'override',
+        priority: FRAME_PRIORITY.script, weight: 1, intent: ctx.vrma,
       });
     }
     if (ctx.relaxWeight > 0) {

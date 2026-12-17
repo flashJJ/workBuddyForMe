@@ -108,25 +108,24 @@ describe('VrmCueAdapter U3-3b motion references', () => {
     expect(controller.vrmaPlays).toHaveLength(1);
   });
 
-  it('VRMA 被跳过时保留上一个程序化动作及其场景归属', () => {
+  it('能力缺失跳过 VRMA 时保留上一个程序化动作及其场景归属', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { controller, adapter } = setup();
+    (controller as Partial<VrmCueTarget>).playVrmaDirective = undefined;
     adapter.execute(entry('motion.wave'), () => 0);
-    controller.hand = { hand: 'left' };
     adapter.execute(entry('vrma:blocked'), () => 0);
     adapter.end('scene.a', 'complete');
     expect(controller.stopped).toEqual(['motion.wave']);
     expect(controller.vrmaStops).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('不支持显式 VRMA'), 'vrma:blocked');
     warn.mockRestore();
   });
 
-  it('持物时明确降级且不调用 VRMA，不影响后续非 motion cue', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('持物时 VRMA 仍播放（帧运行时 BoneMask 融合），delivery 不记降级', () => {
     const { controller, adapter } = setup();
     controller.hand = { hand: 'right' };
     adapter.execute(entry('vrma:wave'), () => 0);
-    expect(controller.vrmaPlays).toEqual([]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('持物期间安全降级'), 'vrma:wave', 'right');
+    expect(controller.vrmaPlays.map((item) => item.id)).toEqual(['vrma:wave']);
     const cue = entry('vrma:wave').cue;
     const envelope: IntentEnvelope = adaptCueToIntent(cue, {
       intentId: 'intent-hold', activityId: 'activity-hold', sceneId: 'scene.a',
@@ -136,9 +135,9 @@ describe('VrmCueAdapter U3-3b motion references', () => {
     const delivered = setup();
     delivered.controller.hand = { hand: 'right' };
     delivered.adapter.execute(entry('vrma:wave'), () => 0, envelope);
+    expect(delivered.controller.vrmaPlays).toHaveLength(1);
     expect(delivered.adapter.getDeliveries()).toEqual([expect.objectContaining({
-      status: 'degraded', reason: 'prop-hold', activityId: 'activity-hold',
+      status: 'dispatched', activityId: 'activity-hold',
     })]);
-    warn.mockRestore();
   });
 });

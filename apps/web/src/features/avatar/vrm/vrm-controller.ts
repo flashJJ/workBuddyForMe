@@ -240,7 +240,7 @@ export class VrmController implements VrmControllerLike {
       blink: () => this.face.triggerBlink(),
     });
   }
-  /** U3-3b：只读持物门；VRMA 无法推断手部轨道，有持物请求时整项安全跳过。 */
+  /** U3-3b：只读持物状态；VRMA 由帧运行时按持物手 BoneMask 与 prop:hold 融合，不再整项跳过。 */
   getHandProp(): { hand: 'left' | 'right' | 'both' } | null {
     return this.disposed ? null : this.props.hold;
   }
