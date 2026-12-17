@@ -4,6 +4,7 @@ import { createVRMAnimationClip, VRMAnimationLoaderPlugin } from '@pixiv/three-v
 import type { VRM } from '@pixiv/three-vrm';
 import { apiGet, getManagedToken } from '@/lib/api/client';
 import { buildMotionId, isVrmaMotionReference } from '@wbfm/shared/schemas';
+import { bundledMotionPublicUrl, isBundledMotionFileRef } from '../builtin-booth';
 import {
   evaluateAccess,
   resolveCatalogReference,
@@ -48,6 +49,8 @@ export function createVrmaGltfLoader(): GLTFLoader {
 }
 
 export function directiveMotionUrl(fileRef: string): string {
+  // v7.71 U3-4：随安装包分发的 BOOTH 内置文件直接走 Next public 静态路径
+  if (isBundledMotionFileRef(fileRef)) return bundledMotionPublicUrl(fileRef);
   const token = getManagedToken();
   const query = token ? `?token=${encodeURIComponent(token)}` : '';
   return `/api/motions/${encodeURIComponent(fileRef)}/file${query}`;

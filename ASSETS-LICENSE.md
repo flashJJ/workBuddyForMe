@@ -24,6 +24,16 @@ WorkBuddyForMe 源代码采用 **PolyForm Noncommercial License 1.0.0**（见根
 
 Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sample Content License，声明见 `apps/web/src/features/avatar/ui/avatar-models.ts` 与设置页「关于」。
 
+### 内置动作（BOOTH CC0）
+
+- 文件：`apps/web/public/motions/booth/*.vrma`（8 条，随安装包内置，`vrma:booth-*`）
+  - `001_motion_pose.vrma`、`002_dogeza.vrma`、`003_humidai.vrma`、`004_hello_1.vrma`、`005_smartphone.vrma`、`006_drinkwater.vrma`、`007_gekirei.vrma`、`008_gatan.vrma`
+- 来源：BOOTH 5527394「VRMA アニメーションパック」<https://booth.pm/ja/items/5527394>
+- 作者：へすい/rerofumi
+- 许可：**CC0 1.0 / public domain**（原始 `README.txt` L25–30 明确可任意使用、可修改、可再分发、无需署名；独立于项目代码许可）
+- 评审：v7.71 U3-4 动态评审通过；详见 `apps/web/public/motions/booth/README.md` 与 `docs/plan/v7.71/evidence/u3-4-booth8-dynamic.json`
+- 边界：仅 BOOTH 8 内置；Shapeweld 30 为 `local-trial-only`，不得复制进本目录/内容包/安装包；不自动进入默认待机池
+
 ### CMU 动捕片段
 
 - 文件：`apps/web/public/motions/cmu/*.vrma`（idle / stand / stretch / walk 四条，各 3 秒）

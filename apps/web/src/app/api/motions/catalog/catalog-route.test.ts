@@ -69,7 +69,17 @@ describe('GET /api/motions/catalog', () => {
     const response = await getCatalog(new Request('http://x/api/motions/catalog'));
     expect(response.status).toBe(200);
     const catalog = (await response.json()).data.catalog;
-    expect(catalog.entries).toHaveLength(1);
+    const userEntries = catalog.entries.filter(
+      (entry: { distribution: string }) => entry.distribution === 'user-import',
+    );
+    const builtinEntries = catalog.entries.filter(
+      (entry: { distribution: string }) => entry.distribution === 'builtin',
+    );
+    expect(userEntries).toHaveLength(1);
+    expect(builtinEntries).toHaveLength(8);
+    expect(builtinEntries.every((entry: { id: string; fileRef: string; bundle: { ok: boolean } }) =>
+      entry.id.startsWith('vrma:booth-') && entry.fileRef.startsWith('booth/') && entry.bundle.ok,
+    )).toBe(true);
     expect(catalog.entries[0]).toMatchObject({
       id: motion.canonicalId,
       fileRef: motion.fileRef,
@@ -141,8 +151,11 @@ describe('GET /api/motions/catalog', () => {
 
     const response = await getCatalog(new Request('http://x/api/motions/catalog'));
     const catalog = (await response.json()).data.catalog;
-    expect(catalog.entries).toEqual([]);
-    expect(catalog.stats.total).toBe(0);
+    expect(catalog.entries.filter(
+      (entry: { distribution: string }) => entry.distribution === 'user-import',
+    )).toEqual([]);
+    expect(catalog.entries).toHaveLength(8);
+    expect(catalog.stats.total).toBe(8);
     expect(catalog.entries.some((entry: { legacyIds: string[] }) =>
       entry.legacyIds.includes(`motion:${motion.fileRef}`),
     )).toBe(false);

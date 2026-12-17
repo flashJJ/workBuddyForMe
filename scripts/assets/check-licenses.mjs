@@ -20,6 +20,7 @@ const SCOPES = [
   { dir: 'apps/web/public/vrm/models', ext: /\.(vrm|glb)$/i, label: '内置 VRM' },
   { dir: 'apps/web/public/props', ext: /\.glb$/i, label: '道具 GLB' },
   { dir: 'apps/web/public/audio/music', ext: /\.(mp3|ogg|wav)$/i, label: '背景音乐' },
+  { dir: 'apps/web/public/motions/booth', ext: /\.vrma$/i, label: '内置 VRMA（BOOTH CC0）' },
 ];
 
 function main() {
