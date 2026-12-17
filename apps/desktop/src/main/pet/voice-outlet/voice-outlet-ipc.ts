@@ -30,8 +30,9 @@ export function registerVoiceOutletIpc(ipc: IpcMainLike, deps: VoiceOutletIpcDep
   });
   ipc.handle(VOICE_RELEASE_CHANNEL, (event, raw) => {
     const role = deps.resolveRole(event.sender);
-    if (!role || !voiceReleaseRequestSchema.safeParse(raw).success) return;
-    deps.broker.release(role);
+    const parsed = voiceReleaseRequestSchema.safeParse(raw);
+    if (!role || !parsed.success) return;
+    deps.broker.release(role, parsed.data.epoch);
   });
   ipc.handle(VOICE_STATE_CHANNEL, () => deps.broker.getState());
 }

@@ -32,7 +32,7 @@ import { startManagedServer, type ManagedServer } from './server-manager';
 import { captureWindowState, createMainWindow, registerWindowRoleIpc, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
 import { PetManager } from './pet/pet-manager';
-import { buildAppTrayDeps, createAppPetManager, getAppPetChatWindow, openFirstRunPet, restoreAppPetChatWindow } from './pet/pet-bootstrap';
+import { buildAppTrayDeps, createAppPetManager, getAppPetChatWindow, handleAppVoiceWindowClosed, openFirstRunPet, restoreAppPetChatWindow } from './pet/pet-bootstrap';
 import { StageManager } from './stage/stage-manager';
 import { createAppTray, type AppTray } from './tray/app-tray';
 import { installUpdater } from './updater-bootstrap';
@@ -145,7 +145,7 @@ async function start(): Promise<void> {
   const boot = await startManagedStack();
 
   // v5.6 M3：首启先见到桌宠，再创建主窗/onboarding；无 Key 也能摸、能看。
-  petManager = createAppPetManager(boot, () => mainWindow);
+  petManager = createAppPetManager(boot, () => mainWindow, undefined, () => stageManager?.getWebContents() ?? null);
   await openFirstRunPet(petManager, app.getPath('userData'));
 
   await createWindow(boot);
@@ -183,6 +183,7 @@ async function start(): Promise<void> {
     userDataDir: app.getPath('userData'),
     getMainWindow: () => mainWindow,
     petManager,
+    onClosed: () => handleAppVoiceWindowClosed('stage'),
   });
   stageManager.registerIpc(ipcMain);
   installAppMenu(isDev, (target) => void stageManager?.open(target));

@@ -125,4 +125,41 @@ describe('useStageRun 旧订阅异步边界', () => {
     expect(stage.setRunStatus).not.toHaveBeenCalledWith('done');
     unmount();
   });
+
+  it('v7.71 U6-1：切 run 重置适配器 seq，新 run 首句从 seq 1 开始', async () => {
+    const oldStream = controlledStream();
+    const newStream = controlledStream();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      String(input).includes('/r1/') ? oldStream.response : newStream.response);
+    const stage = controller();
+    const { rerender, unmount } = renderHook(({ runId }) => useStageRun(runId, stage), {
+      initialProps: { runId: 'r1' },
+    });
+    await waitFor(() => expect(stage.setRunStatus).toHaveBeenCalledWith('running'));
+    await act(async () => {
+      oldStream.emit(
+        sse('agent_delta', { runId: 'r1', role: 'planner', content: '旧场第一句' }) +
+          sse('agent_delta', { runId: 'r1', role: 'planner', content: '旧场第二句' }),
+      );
+      await Promise.resolve();
+    });
+    const oldSpeech = vi.mocked(stage.applyDirection).mock.calls
+      .map((call) => call[0])
+      .filter((direction) => direction.t === 'speech');
+    expect(oldSpeech.at(-1)).toMatchObject({ seq: 2 });
+
+    rerender({ runId: 'r2' });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(stage.setRunStatus).toHaveBeenLastCalledWith('running'));
+    vi.mocked(stage.applyDirection).mockClear();
+    await act(async () => {
+      newStream.emit(sse('agent_delta', { runId: 'r2', role: 'planner', content: '新场第一句' }));
+      await Promise.resolve();
+    });
+    const newSpeech = vi.mocked(stage.applyDirection).mock.calls
+      .map((call) => call[0])
+      .filter((direction) => direction.t === 'speech');
+    expect(newSpeech[0]).toMatchObject({ slot: 'left', text: '新场第一句', seq: 1 });
+    unmount();
+  });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { VoiceOwnerEvent, VoiceWindowRole, WbfmVoiceBridge } from '@wbfm/shared/pet';
 import { useStageVoice } from './use-stage-voice';
 
 const playback = vi.hoisted(() => ({
@@ -31,9 +32,27 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete window.wbfm?.voice;
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
+
+function makeVoiceBridge() {
+  let onOwner: ((event: VoiceOwnerEvent) => void) | null = null;
+  const claim = vi.fn(async () => ({
+    granted: true, ownerId: 'stage' as VoiceWindowRole, epoch: 1,
+  }));
+  const bridge: WbfmVoiceBridge = {
+    claim,
+    release: vi.fn(async () => undefined),
+    getState: vi.fn(async () => ({ ownerId: 'main' as VoiceWindowRole, epoch: 0 })),
+    onOwner: vi.fn((cb) => {
+      onOwner = cb;
+      return () => { onOwner = null; };
+    }),
+  };
+  return { bridge, claim, emit: (event: VoiceOwnerEvent) => onOwner?.(event) };
+}
 
 describe('useStageVoice failure release', () => {
   it('网络 reject、TTS 非 2xx 与空 WAV 都返回 failed，不向调用方抛出', async () => {
@@ -83,5 +102,43 @@ describe('useStageVoice failure release', () => {
     expect(playback.cancel).toHaveBeenCalled();
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(init.signal?.aborted).toBe(true);
+  });
+});
+
+describe('v7.71 U6-1：舞台跨窗语音出口租约', () => {
+  it('打开舞台即 claim；被拒绝时发言返回 failed 且不请求 TTS/不入队', async () => {
+    const fake = makeVoiceBridge();
+    fake.claim.mockResolvedValue({ granted: false, ownerId: 'main', epoch: 0 });
+    window.wbfm = { ...window.wbfm, voice: fake.bridge };
+    fetchMock.mockResolvedValue(response(true));
+    const { result } = renderHook(() => useStageVoice());
+    await act(async () => { await Promise.resolve(); });
+    expect(fake.claim).toHaveBeenCalled();
+
+    await expect(result.current.speak('被拒台词', 'vrm:a')).resolves.toBe('failed');
+    expect(fake.claim).toHaveBeenCalledWith(expect.objectContaining({ reason: 'send' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(playback.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('其他窗口抢占出口时中止在途合成并停播，旧请求返回 canceled', async () => {
+    const fake = makeVoiceBridge();
+    window.wbfm = { ...window.wbfm, voice: fake.bridge };
+    let rejectFetch!: (error: unknown) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectFetch = reject; }));
+    const { result } = renderHook(() => useStageVoice());
+    await act(async () => { await Promise.resolve(); });
+
+    const speaking = result.current.speak('被抢占的台词', 'vrm:a');
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    act(() => fake.emit({ ownerId: 'main', epoch: 2, state: 'revoked' }));
+    expect(playback.cancel).toHaveBeenCalled();
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.signal?.aborted).toBe(true);
+    rejectFetch(new DOMException('Aborted', 'AbortError'));
+    await expect(speaking).resolves.toBe('canceled');
   });
 });

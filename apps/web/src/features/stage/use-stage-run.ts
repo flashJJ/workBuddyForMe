@@ -51,6 +51,8 @@ export function useStageRun(runId: string | null, controller: StageController): 
     let attempt = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const controllerSignal = new AbortController();
+    // v7.71 U6-1：切 run 时重置适配器 seq/lastEdge；同一 run 重连续看仍保留幂等状态
+    adapterRef.current = { ...INITIAL_STAGE_ADAPTER_STATE };
 
     // 开场演员表（场景 cast 覆盖 M3 会议再接，M2 用角色默认形象）
     // runId 在水合后才就绪，mode 会经历 mock→run 翻转，初始 state 不重算，

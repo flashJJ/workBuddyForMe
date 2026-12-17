@@ -102,6 +102,8 @@ export class PetManager {
   private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
   /** v6.4 M2：语音出口判定（中继/表演指令只接受 owner） */
   private voiceOwnerGuard: ((sender: unknown) => boolean) | null = null;
+  /** v7.71 U6-1：stage↔pet 窗口互斥；开桌宠前先关舞台且不触发自动恢复 */
+  private stageGuard: { isActive(): boolean; closeForPet(): Promise<void> | void } | null = null;
   private displayGeometryReader: (() => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) | null = null;
 
   setDisplayGeometryReader(reader: (() => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) | null): void {
@@ -220,6 +222,7 @@ export class PetManager {
     // close() 的 Promise 可能仍在等 closed；先让旧窗完成身份清理，避免 open 被误判为幂等。
     const closing = this.win ? this.closing.get(this.win) : undefined;
     if (closing) await closing;
+    if (this.stageGuard?.isActive()) await this.stageGuard.closeForPet();
     // 托盘/命令面板等入口不带 modelId：沿用上次展示的模型，避免回落默认 haru
     const target = normalizeAvatarModelId(modelId ?? this.state.modelId);
     if (this.isOpen()) {
@@ -595,6 +598,11 @@ export class PetManager {
   /** v6.4 M2：注入语音出口判定；未注入时中继/指令仍只接受主窗 */
   setVoiceOwnerGuard(guard: (sender: unknown) => boolean): void {
     this.voiceOwnerGuard = guard;
+  }
+
+  /** v7.71 U6-1：由 StageManager 注入反向互斥；开桌宠时先关舞台 */
+  setStageGuard(guard: { isActive(): boolean; closeForPet(): Promise<void> | void } | null): void {
+    this.stageGuard = guard;
   }
 
   /** v6.4 M1：sender 是否为当前桌宠窗（私聊窗 IPC 校验用） */

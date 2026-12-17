@@ -40,17 +40,17 @@ function readBridge(): WbfmVoiceBridge | null {
  * - 卸载时 best-effort 释放（关窗由主进程兜底）。
  */
 export function useVoiceOutlet(role: VoiceWindowRole): VoiceOutletRuntime {
-  const [bridge, setBridge] = React.useState<WbfmVoiceBridge | null>(null);
+  const [bridge] = React.useState<WbfmVoiceBridge | null>(() => readBridge());
   const [isOwner, setIsOwner] = React.useState(role === 'main');
   const [epoch, setEpoch] = React.useState(0);
   const isOwnerRef = React.useRef(role === 'main');
-
-  React.useEffect(() => {
-    setBridge(readBridge());
-  }, []);
+  const epochRef = React.useRef(0);
 
   const apply = React.useCallback(
     (state: VoiceOwnerSnapshot) => {
+      // v7.71 U6-1：乱序/迟到的旧 epoch 快照不得覆盖新 owner 结果
+      if (state.epoch < epochRef.current) return;
+      epochRef.current = state.epoch;
       const owner = resolveVoiceOwner(role, state.ownerId, true);
       isOwnerRef.current = owner;
       setIsOwner(owner);
@@ -93,7 +93,7 @@ export function useVoiceOutlet(role: VoiceWindowRole): VoiceOutletRuntime {
   const release = React.useCallback(async (): Promise<void> => {
     if (!bridge) return;
     try {
-      await bridge.release({ requestId: nextRequestId() });
+      await bridge.release({ requestId: nextRequestId(), epoch: epochRef.current });
     } catch {
       /* 已关闭/崩溃：主进程会兜底释放 */
     }
@@ -103,7 +103,7 @@ export function useVoiceOutlet(role: VoiceWindowRole): VoiceOutletRuntime {
   React.useEffect(() => {
     if (!bridge) return;
     return () => {
-      void bridge.release({ requestId: nextRequestId() }).catch(() => {
+      void bridge.release({ requestId: nextRequestId(), epoch: epochRef.current }).catch(() => {
         /* 卸载竞态：窗口已销毁时 IPC 会拒绝，主进程按 closed 兜底释放 */
       });
     };

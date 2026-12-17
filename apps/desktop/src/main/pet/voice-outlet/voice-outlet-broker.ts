@@ -15,6 +15,8 @@ export interface VoiceOutletBrokerDeps {
   send(role: VoiceWindowRole, event: VoiceOwnerEvent): void;
   /** 当前角色窗口的 webContents（sender 判定用）；未打开返回 null */
   getSender(role: VoiceWindowRole): unknown | null;
+  /** v7.71 U6-1：出口易主（含关窗释放）时通知表层清理旧场景表现。 */
+  onOwnerChanged?: (ownerId: VoiceWindowRole, previous: VoiceWindowRole) => void;
 }
 
 export class VoiceOutletBroker {
@@ -30,25 +32,29 @@ export class VoiceOutletBroker {
     this.ownerId = role;
     if (previous !== role) {
       this.deps.send(previous, { ownerId: role, epoch: this.epoch, state: 'revoked' });
+      this.deps.onOwnerChanged?.(role, previous);
     }
     this.deps.send(role, { ownerId: role, epoch: this.epoch, state: 'granted' });
     return { granted: true, ownerId: role, epoch: this.epoch };
   }
 
-  /** 仅当前 owner 有效；释放后回落主窗 */
-  release(role: VoiceWindowRole): void {
+  /** 仅当前 owner 有效；携带 epoch 时旧代际 release 忽略；释放后回落主窗 */
+  release(role: VoiceWindowRole, epoch?: number): void {
     if (role !== this.ownerId) return;
+    if (epoch !== undefined && epoch !== this.epoch) return;
+    const previous = this.ownerId;
     this.epoch += 1;
     this.ownerId = 'main';
     this.deps.send(role, { ownerId: 'main', epoch: this.epoch, state: 'released' });
     if (role !== 'main') {
       this.deps.send('main', { ownerId: 'main', epoch: this.epoch, state: 'granted' });
+      this.deps.onOwnerChanged?.('main', previous);
     }
   }
 
-  /** 私聊窗关闭/崩溃：等价释放，避免 owner 悬空 */
+  /** 私聊窗/舞台窗关闭或崩溃：等价释放，避免 owner 悬空 */
   handleWindowClosed(role: VoiceWindowRole): void {
-    if (role === 'pet-chat') this.release('pet-chat');
+    if (role !== 'main') this.release(role);
   }
 
   getState(): VoiceOwnerSnapshot {

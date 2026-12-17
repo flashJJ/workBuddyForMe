@@ -18,6 +18,9 @@ interface SenderLike {
 export interface AppVoiceOutletDeps {
   getMainWindow: () => BrowserWindow | null;
   getChatWindow: () => PetChatWindowManager | null;
+  /** v7.71 U6-1：舞台窗 webContents（与 main / pet-chat 共用唯一语音出口租约） */
+  getStageWebContents?: () => unknown | null;
+  onOwnerChanged?: (ownerId: VoiceWindowRole, previous: VoiceWindowRole) => void;
   ipc?: IpcMainLike;
 }
 
@@ -26,6 +29,7 @@ function senderOf(role: VoiceWindowRole, deps: AppVoiceOutletDeps): SenderLike |
     const win = deps.getMainWindow();
     return win && !win.isDestroyed() ? (win.webContents as unknown as SenderLike) : null;
   }
+  if (role === 'stage') return (deps.getStageWebContents?.() as SenderLike | null) ?? null;
   return (deps.getChatWindow()?.getWebContents() as SenderLike | null) ?? null;
 }
 
@@ -39,6 +43,7 @@ export function createAppVoiceOutletBroker(deps: AppVoiceOutletDeps): VoiceOutle
       }
     },
     getSender: (role) => senderOf(role, deps),
+    ...(deps.onOwnerChanged ? { onOwnerChanged: deps.onOwnerChanged } : {}),
   });
   registerVoiceOutletIpc(deps.ipc ?? ipcMain, {
     broker,
@@ -46,6 +51,7 @@ export function createAppVoiceOutletBroker(deps: AppVoiceOutletDeps): VoiceOutle
       if (sender === null || sender === undefined) return null;
       if (sender === senderOf('main', deps)) return 'main';
       if (sender === senderOf('pet-chat', deps)) return 'pet-chat';
+      if (sender === senderOf('stage', deps)) return 'stage';
       return null;
     },
   });

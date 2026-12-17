@@ -6,6 +6,7 @@ import { withManagedHeaders } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
 import { wavToVoiceFrame } from '@/features/events/ui';
 import { useVoicePlayback } from '@/features/voice/runtime';
+import { useVoiceOutlet } from '@/features/voice/outlet';
 
 /** 单句合成上限（voiceTtsRequestSchema 的 2000 字上限内留余量） */
 const TTS_TEXT_MAX = 1800;
@@ -36,7 +37,11 @@ export interface StageVoice {
  */
 export function useStageVoice(): StageVoice {
   const { enqueue, cancel, waitDrained, getLevel, unlock, speaking } = useVoicePlayback();
+  // v7.71 U6-1：舞台与主窗/私聊窗共用唯一语音出口租约，避免跨窗同时出声/抢麦
+  const outlet = useVoiceOutlet('stage');
+  const { isOwner, isOwnerRef, claim } = outlet;
   const abortRef = React.useRef<AbortController | null>(null);
+  const hadOwnedRef = React.useRef(false);
 
   const stop = React.useCallback(() => {
     abortRef.current?.abort();
@@ -44,12 +49,33 @@ export function useStageVoice(): StageVoice {
     cancel();
   }, [cancel]);
 
+  // 被其他窗口抢占出口：立即停播并中止在途合成，旧场景不继续出声
+  React.useEffect(() => {
+    if (isOwner) {
+      hadOwnedRef.current = true;
+      return;
+    }
+    if (!hadOwnedRef.current) return;
+    hadOwnedRef.current = false;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    cancel();
+  }, [isOwner, cancel]);
+
+  // 打开舞台即接管语音出口：隐藏的主窗/私聊窗旧 TTS 立即让位，不让旧场景继续出声
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.wbfm?.voice) return;
+    if (isOwnerRef.current) return;
+    void claim('send').catch(() => false);
+  }, [claim, isOwnerRef]);
+
   const speak = React.useCallback(
     async (
       text: string,
       avatarModelId: string,
       speakerSid?: number | null,
     ): Promise<StageSpeakResult> => {
+      if (!isOwnerRef.current && !(await claim('send'))) return 'failed';
       stop();
       const clean = text.trim().slice(0, TTS_TEXT_MAX);
       if (!clean) return 'silent';
@@ -83,7 +109,7 @@ export function useStageVoice(): StageVoice {
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [enqueue, stop, waitDrained],
+    [claim, enqueue, isOwnerRef, stop, waitDrained],
   );
 
   React.useEffect(

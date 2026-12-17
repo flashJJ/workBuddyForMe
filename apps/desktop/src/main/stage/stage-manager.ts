@@ -21,7 +21,12 @@ export interface StageManagerDeps {
   boot: WindowBootInfo | null;
   userDataDir: string;
   getMainWindow: () => BrowserWindow | null;
-  petManager: Pick<PetManager, 'isOpen' | 'close' | 'open' | 'modelId'>;
+  petManager: Pick<PetManager, 'isOpen' | 'close' | 'open' | 'modelId'> & {
+    /** v7.71 U6-1：登记 stage↔pet 对称互斥守卫（开桌宠先关舞台且不自动恢复） */
+    setStageGuard?: (guard: { isActive(): boolean; closeForPet(): Promise<void> }) => void;
+  };
+  /** v7.71 U6-1：舞台窗关闭/崩溃后释放共用语音出口等跨窗资源 */
+  onClosed?: () => void;
 }
 
 export class StageManager {
@@ -38,11 +43,40 @@ export class StageManager {
   /** 因开舞台而临时关掉的桌宠，舞台关闭后恢复 */
   private petWasOpen = false;
   private petModelId: string | null = null;
+  /** v7.71 U6-1：本次关闭由开桌宠触发，结束后不得自动恢复桌宠 */
+  private skipPetRestore = false;
 
-  constructor(private readonly deps: StageManagerDeps) {}
+  constructor(private readonly deps: StageManagerDeps) {
+    deps.petManager.setStageGuard?.({
+      isActive: () => this.isActive(),
+      closeForPet: () => this.closeForPet(),
+    });
+  }
 
   isOpen(): boolean {
     return Boolean(this.win && !this.win.isDestroyed());
+  }
+
+  /** 窗口已开或正在关闭桌宠准备开窗：开桌宠请求据此避让 */
+  isActive(): boolean {
+    return this.isOpen() || this.openingTickets.size > 0;
+  }
+
+  /** 当前舞台窗 webContents（语音出口租约 sender 判定）；未开返回 null */
+  getWebContents(): unknown | null {
+    const win = this.win;
+    return win && !win.isDestroyed() ? win.webContents : null;
+  }
+
+  /** 打开桌宠时反向关舞台：跳过桌宠自动恢复，由调用方继续开桌宠 */
+  async closeForPet(): Promise<void> {
+    this.skipPetRestore = true;
+    try {
+      await this.close();
+    } catch (error) {
+      this.skipPetRestore = false;
+      throw error;
+    }
   }
 
   async open(target?: StageOpenTarget): Promise<boolean> {
@@ -223,12 +257,19 @@ export class StageManager {
   }
 
   private handleClosed(): void {
-    const restorePet = this.petWasOpen && !this.reopenPending;
+    const skipRestore = this.skipPetRestore;
+    this.skipPetRestore = false;
+    const restorePet = this.petWasOpen && !this.reopenPending && !skipRestore;
     const modelId = this.petModelId ?? undefined;
+    if (skipRestore) {
+      this.petWasOpen = false;
+      this.petModelId = null;
+    }
     this.win = null;
     this.closingWin = null;
     this.reopenPending = false;
     this.broadcast(false);
+    this.deps.onClosed?.();
     if (this.quitting || !restorePet) return;
 
     this.petWasOpen = false;

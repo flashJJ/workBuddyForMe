@@ -6,7 +6,11 @@ import { registerVoiceOutletIpc } from './voice-outlet-ipc';
 
 function setup() {
   const kit = createFakeIpc();
-  const senders: Record<VoiceWindowRole, object> = { main: { id: 'main' }, 'pet-chat': { id: 'chat' } };
+  const senders: Record<VoiceWindowRole, object> = {
+    main: { id: 'main' },
+    'pet-chat': { id: 'chat' },
+    stage: { id: 'stage' },
+  };
   const sent: Array<{ role: VoiceWindowRole; event: VoiceOwnerEvent }> = [];
   const broker = new VoiceOutletBroker({
     send: (role, event) => sent.push({ role, event }),
@@ -17,6 +21,7 @@ function setup() {
     resolveRole: (sender) => {
       if (sender === senders.main) return 'main';
       if (sender === senders['pet-chat']) return 'pet-chat';
+      if (sender === senders.stage) return 'stage';
       return null;
     },
   });
@@ -53,5 +58,19 @@ describe('v6.4 M2：voice:* IPC', () => {
     broker.claim('pet-chat');
     await kit.invoke('voice:release', senders['pet-chat'], { requestId: 'r' });
     expect(await kit.invoke('voice:state', senders.main)).toEqual({ ownerId: 'main', epoch: 2 });
+  });
+
+  it('v7.71 U6-1：舞台窗 claim 由 sender 判定为 stage，未知窗口仍拒绝', async () => {
+    const { kit, broker, senders } = setup();
+    expect(await kit.invoke('voice:claim', senders.stage, { requestId: 's1', reason: 'send' }))
+      .toEqual({ granted: true, ownerId: 'stage', epoch: 1 });
+    expect(broker.isOwnerSender(senders.stage)).toBe(true);
+    // 旧页面携带过时 epoch 的 release 被忽略
+    await kit.invoke('voice:release', senders.stage, { requestId: 's2', epoch: 0 });
+    expect(broker.getState()).toEqual({ ownerId: 'stage', epoch: 1 });
+    await kit.invoke('voice:release', senders.stage, { requestId: 's3', epoch: 1 });
+    expect(broker.getState()).toEqual({ ownerId: 'main', epoch: 2 });
+    expect(await kit.invoke('voice:claim', { id: 'other' }, { requestId: 'x', reason: 'send' }))
+      .toEqual({ granted: false, ownerId: 'main', epoch: 2 });
   });
 });

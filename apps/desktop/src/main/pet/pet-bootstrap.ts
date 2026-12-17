@@ -3,6 +3,7 @@
  * v1.1 M2 从 pet-manager 抽出，控制 index.ts 与 manager 本身体积。
  */
 import { app, ipcMain, type BrowserWindow } from 'electron';
+import type { VoiceWindowRole } from '@wbfm/shared/pet';
 import type { WindowBootInfo } from '../window';
 import type { TrayDeps, TrayStageTarget } from '../tray/app-tray';
 import { PetManager } from './pet-manager';
@@ -14,11 +15,14 @@ import { markPetFirstRunOpened, shouldOpenPetOnFirstRun } from './presence';
 
 /** v6.5 M2：启动恢复需要在主窗 ready 后拿到私聊窗管理器 */
 let appChatWindow: PetChatWindowManager | null = null;
+/** v7.71 U6-1：舞台窗关闭时释放共用的语音出口租约 */
+let appVoiceBroker: VoiceOutletBroker | null = null;
 
 export function createAppPetManager(
   boot: WindowBootInfo | null,
   getMainWindow: () => BrowserWindow | null,
   getDisplayGeometry?: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot,
+  getStageWebContents?: () => unknown | null,
 ): PetManager {
   const manager = new PetManager({
     userDataDir: app.getPath('userData'),
@@ -41,7 +45,11 @@ export function createAppPetManager(
   voiceBroker = createAppVoiceOutletBroker({
     getMainWindow,
     getChatWindow: () => chatWindow,
+    ...(getStageWebContents ? { getStageWebContents } : {}),
+    // 出口易主时清理桌宠旧场景（字幕/口型/表情），新 owner 再按需中继
+    onOwnerChanged: () => manager.relayPerformance({ kind: 'conversation' }),
   });
+  appVoiceBroker = voiceBroker;
   manager.setVoiceOwnerGuard((sender) => voiceBroker?.isOwnerSender(sender) ?? false);
   // v7.8 Task 7：仅显式隔离真机工装开启的主进程句柄（不参与生产路径）
   if (process.env.WBFM_T7 === '1') {
@@ -53,6 +61,11 @@ export function createAppPetManager(
 /** 主进程窗口身份判定使用；私聊窗尚未创建时为 null */
 export function getAppPetChatWindow(): PetChatWindowManager | null {
   return appChatWindow;
+}
+
+/** 舞台/私聊等参与语音出口的窗口关闭时释放租约（未持有的角色为 no-op） */
+export function handleAppVoiceWindowClosed(role: VoiceWindowRole): void {
+  appVoiceBroker?.handleWindowClosed(role);
 }
 
 /** v7.8 Task 6：托盘依赖装配（含桌宠/陪伴/漫步控制），避免 main/index.ts 超过行数红线 */

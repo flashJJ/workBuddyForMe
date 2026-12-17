@@ -12,7 +12,7 @@ export const VOICE_OWNER_CHANNEL = 'voice:owner';
 /** v6.4 M2：读写当前 owner（挂载对齐，不抢占） */
 export const VOICE_STATE_CHANNEL = 'voice:state';
 
-export const VOICE_WINDOW_ROLES = ['main', 'pet-chat'] as const;
+export const VOICE_WINDOW_ROLES = ['main', 'pet-chat', 'stage'] as const;
 export type VoiceWindowRole = (typeof VOICE_WINDOW_ROLES)[number];
 
 export const VOICE_CLAIM_REASONS = ['send', 'asr'] as const;
@@ -32,6 +32,8 @@ export type VoiceClaimRequest = z.infer<typeof voiceClaimRequestSchema>;
 export const voiceReleaseRequestSchema = z
   .object({
     requestId: z.string().trim().min(1).max(64),
+    /** v7.71 U6-1：携带已知 owner epoch；旧页面迟到的 release 不得释放新所有者的租约 */
+    epoch: z.number().int().nonnegative().optional(),
   })
   .strict();
 export type VoiceReleaseRequest = z.infer<typeof voiceReleaseRequestSchema>;

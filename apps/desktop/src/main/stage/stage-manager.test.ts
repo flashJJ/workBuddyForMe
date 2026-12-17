@@ -61,12 +61,13 @@ vi.mock('./stage-window', () => ({
 
 import { StageManager } from './stage-manager';
 
-function setup() {
+function setup(onClosed?: () => void) {
   const pet = {
     isOpen: vi.fn(() => m.petOpen),
     close: m.closePet,
     open: m.openPet,
     modelId: 'vrm:builtin:feibi',
+    setStageGuard: vi.fn(),
   };
   const main = { webContents: { send: vi.fn() }, isDestroyed: () => false };
   const manager = new StageManager({
@@ -74,6 +75,7 @@ function setup() {
     userDataDir: 'test',
     getMainWindow: () => main as never,
     petManager: pet,
+    ...(onClosed ? { onClosed } : {}),
   });
   return { manager, pet, main };
 }
@@ -223,5 +225,51 @@ describe('StageManager 窗口代际（B-126）', () => {
     await manager.close();
     expect(newWin.closed).toBe(true);
     expect(m.openPet).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('v7.71 U6-1：stage↔pet 互斥守卫与边界资源', () => {
+  it('构造时注册守卫；isActive 覆盖开窗等待期与已打开，关窗后回落', async () => {
+    m.petOpen = true;
+    const { manager, pet } = setup();
+    const guard = pet.setStageGuard.mock.calls[0]![0] as { isActive(): boolean; closeForPet(): Promise<void> };
+    expect(guard.isActive()).toBe(false);
+    const pending = deferredPetClose();
+    const opening = manager.open();
+    await Promise.resolve();
+    expect(guard.isActive()).toBe(true);
+    pending.resolve();
+    expect(await opening).toBe(true);
+    expect(manager.isActive()).toBe(true);
+    await manager.close();
+    expect(guard.isActive()).toBe(false);
+  });
+
+  it('closeForPet 关闭舞台且不自动恢复桌宠；后续开关不再恢复旧状态', async () => {
+    m.petOpen = true;
+    const { manager } = setup();
+    await manager.open();
+    expect(m.closePet).toHaveBeenCalledTimes(1);
+    await manager.closeForPet();
+    expect(manager.isOpen()).toBe(false);
+    expect(m.openPet).not.toHaveBeenCalled();
+    // 旧 petWasOpen 已清理：未开桌宠时再开舞台不关宠，关舞台也不恢复
+    m.petOpen = false;
+    await manager.open();
+    expect(m.closePet).toHaveBeenCalledTimes(1);
+    await manager.close();
+    expect(m.openPet).not.toHaveBeenCalled();
+  });
+
+  it('getWebContents 仅返回当前舞台窗；onClosed 在关闭时通知一次', async () => {
+    const onClosed = vi.fn();
+    const { manager } = setup(onClosed);
+    expect(manager.getWebContents()).toBeNull();
+    await manager.open();
+    const win = m.windows[0]!;
+    expect(manager.getWebContents()).toBe(win.webContents);
+    await manager.close();
+    expect(manager.getWebContents()).toBeNull();
+    expect(onClosed).toHaveBeenCalledTimes(1);
   });
 });
