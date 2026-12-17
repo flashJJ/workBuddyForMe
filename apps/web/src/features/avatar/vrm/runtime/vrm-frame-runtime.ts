@@ -141,6 +141,28 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   props.update(state.dt * 1000);
   face.applyExpressionLayer(state.speaking, state.dt, pose.stageStanceEnabled);
   face.applyLipSync(state.speaking, state.getLevel, state.dt);
+  const motionDirective = pose.scriptMotionDirective;
+  const propDebug = props.debug;
+  state.frames.recordAssociation?.({
+    frameId: pose.orientationFrame?.frameId ?? null,
+    t: state.t,
+    directiveKey: mixer.directiveClipId ?? motionDirective?.key ?? null,
+    backend: mixer.hasDirectiveClip ? 'vrma' : motionDirective ? 'procedural' : null,
+    clipName: mixer.hasDirectiveClip
+      ? mixer.directiveClipName
+      : motionDirective?.resolvedId ?? mixer.currentClipName,
+    assetId: mixer.directiveMotionId ?? motionDirective?.assetId ?? null,
+    scriptMotion: pose.scriptMotion,
+    behavior: pose.behavior.id,
+    lip: face.lipDebug ?? { speaking: false, level: 0 },
+    prop: { ids: propDebug?.ids ?? [], pose: propHold?.pose ?? null, hand: propHold?.hand ?? null },
+    root: {
+      yaw: pose.orientationFrame?.rootYaw ?? null,
+      sceneRotationY: pose.bodyYaw ?? null,
+      x: pose.stageMove?.point?.x ?? 0,
+      z: pose.stageMove?.point?.z ?? 0,
+    },
+  });
   face.applyBlink(state.dt, state.listening);
   pose.applyMorph();
   state.renderer.render(state.scene, state.camera);

@@ -116,6 +116,7 @@ export class MotionMixer {
   get hasDirectiveClip(): boolean { return this.directive.hasClip; }
   get directiveClipId(): string | null { return this.directive.clipKey; }
   get directiveMotionId(): string | null { return this.directive.motionId; }
+  get directiveClipName(): string | null { return this.directive.clipName; }
 
   /** 是否正在长按段调度中 */
   get isHolding(): boolean {

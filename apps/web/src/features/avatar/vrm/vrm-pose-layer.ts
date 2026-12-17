@@ -133,7 +133,7 @@ export class VrmPoseLayer {
   setLiveliness(patch: Partial<LivelinessParams>): void { this.liveliness.setParams(patch); }
   get reacting(): boolean { return this.idleOverlay.reacting; }
   get reaction(): string | null { return this.idleOverlay.reactionId; }
-  get accent(): string | null { return this.idleOverlay.accentId; } get scriptMotion(): string | null { return this.scriptMotionOverlay.motionId; }
+  get accent(): string | null { return this.idleOverlay.accentId; } get scriptMotion(): string | null { return this.scriptMotionOverlay.motionId; } get scriptMotionDirective() { return this.scriptMotionOverlay.directiveInfo; }
   motionDuration(id: string): number { return this.anim.motions.get(id)?.durationMs ?? 0; }
   /** 久无交互背对 / 被交互转回 */
   setFaceAway(away: boolean): void { this.faceAway = away; if (away) this.headOverlay.resetGesture(); if (!this.attention.setFaceAway(away)) this.turn.setAway(away); }

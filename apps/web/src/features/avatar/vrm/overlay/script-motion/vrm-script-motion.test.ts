@@ -115,13 +115,18 @@ describe('VrmScriptMotionOverlay 剧本动作层', () => {
   it('playDirective 统一完成回执：非 loop 等自然结束，loop 启动即返回，abort 取消', async () => {
     const { runtime } = fakeRuntime();
     const overlay = new VrmScriptMotionOverlay(runtime);
-    const once = overlay.playDirective('motion.wave', { fadeMs: 200 });
+    const once = overlay.playDirective('motion.wave', { fadeMs: 200, requestKey: 'k-once' });
+    expect(overlay.directiveInfo).toEqual({
+      key: 'k-once', assetId: 'motion.wave', resolvedId: 'motion.wave',
+      loop: false, durationMs: DURATION_MS,
+    });
     await expect(Promise.race([once, Promise.resolve('pending')])).resolves.toBe('pending');
     overlay.update(DURATION_MS);
     overlay.update(200);
     await expect(once).resolves.toEqual({
       ok: true, resolvedId: 'motion.wave', durationMs: DURATION_MS, completion: 'completed',
     });
+    expect(overlay.directiveInfo).toBeNull();
 
     await expect(overlay.playDirective('motion.wave', { loop: true }))
       .resolves.toEqual({

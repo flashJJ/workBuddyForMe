@@ -24,6 +24,7 @@ export class DirectiveActionChannel {
   get hasClip(): boolean { return this.action !== null; }
   get clipKey(): string | null { return this.requestKey; }
   get motionId(): string | null { return this.assetId; }
+  get clipName(): string | null { return this.clip?.name ?? null; }
 
   play(requestKey: string, assetId: string, clip: THREE.AnimationClip, options: DirectivePlayOptions = {}): boolean {
     if (this.action) this.stop();

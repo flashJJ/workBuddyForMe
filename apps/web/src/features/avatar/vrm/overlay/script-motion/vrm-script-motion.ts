@@ -35,6 +35,8 @@ export interface ScriptMotionOptions {
   fadeMs?: number;
   /** v6.0：方向变体；变体缺失时回退基础动作 */
   direction?: MotionDirection;
+  /** U2-2：directive requestKey；供逐帧审计把真实 motion 帧关联回 resource link。 */
+  requestKey?: string;
   /** U2-2：非循环动作自然结束或被停止时回报，供 directive 完成回执。 */
   onSettled?: (info: ScriptMotionSettlementInfo) => void;
 }
@@ -48,6 +50,7 @@ interface ScriptMotionState {
   durationMs: number;
   loop: boolean;
   fadeMs: number;
+  directiveKey: string | null;
   onSettled?: (info: ScriptMotionSettlementInfo) => void;
 }
 
@@ -68,6 +71,7 @@ export class VrmScriptMotionOverlay {
       durationMs: motion.durationMs,
       loop: options.loop ?? false,
       fadeMs: Math.max(0, options.fadeMs ?? DEFAULT_FADE_MS),
+      directiveKey: options.requestKey ?? null,
       onSettled: options.onSettled,
     };
     return true;
@@ -90,6 +94,7 @@ export class VrmScriptMotionOverlay {
       loop: options.loop,
       fadeMs: options.fadeMs,
       direction: options.direction,
+      requestKey: options.requestKey,
       ...(resolveSettled ? { onSettled: resolveSettled } : {}),
     });
     if (!played) return { ok: false, reason: 'unsupported', detail: `动作 ${id} 播放失败` };
@@ -145,6 +150,24 @@ export class VrmScriptMotionOverlay {
 
   get motionId(): string | null {
     return this.current?.id ?? null;
+  }
+
+  get directiveKey(): string | null {
+    return this.current?.directiveKey ?? null;
+  }
+
+  get directiveInfo(): {
+    key: string; assetId: string; resolvedId: string; loop: boolean; durationMs: number;
+  } | null {
+    const cur = this.current;
+    if (!cur?.directiveKey) return null;
+    return {
+      key: cur.directiveKey,
+      assetId: cur.requestedId,
+      resolvedId: cur.id,
+      loop: cur.loop,
+      durationMs: cur.durationMs,
+    };
   }
 
   /** 每帧推进；mask 可裁剪被更高优先级（prop:hold）占据的区域 */

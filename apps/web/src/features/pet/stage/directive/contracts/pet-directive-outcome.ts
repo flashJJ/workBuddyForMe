@@ -19,6 +19,8 @@ export interface MotionCompletionReceipt {
   assetId: string;
   /** VRMA 为实际 clip.name（缺失回退 assetId）；程序化为实际解析的动作 ID。 */
   resolvedId: string;
+  /** 本次动作的归属 key；与 resource link.requestKey / 逐帧 directiveKey 对齐。 */
+  requestKey?: string;
   clipName?: string;
   durationMs?: number;
   loop: boolean;

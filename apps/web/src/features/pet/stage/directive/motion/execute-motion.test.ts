@@ -74,7 +74,7 @@ describe('U3-3 executeMotionDirective', () => {
     await executeMotionDirective(motion, { controller, onMotionReceipt });
     expect(receipts.at(-1)).toEqual({
       backend: 'vrma', assetId: 'vrma:wave', resolvedId: 'Wave', clipName: 'Wave',
-      durationMs: 1500, loop: false, state: 'completed',
+      durationMs: 1500, loop: false, state: 'completed', requestKey: 'vrma:vrma:wave',
     });
 
     await executeMotionDirective({ ...motion, loop: true }, {
@@ -87,16 +87,17 @@ describe('U3-3 executeMotionDirective', () => {
     });
     expect(receipts.at(-1)).toEqual({
       backend: 'vrma', assetId: 'vrma:wave', resolvedId: 'vrma:wave', loop: true, state: 'loop-started',
+      requestKey: 'vrma:vrma:wave',
     });
 
     await executeMotionDirective({ ...motion, id: 'motion.wave' }, { controller, onMotionReceipt });
     expect(controller.playScriptMotionDirective).toHaveBeenCalledWith('motion.wave', {
-      loop: false, fadeMs: 120, signal: undefined,
+      loop: false, fadeMs: 120, signal: undefined, requestKey: 'motion:motion.wave',
     });
     expect(controller.playScriptMotion).not.toHaveBeenCalled();
     expect(receipts.at(-1)).toEqual({
       backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave-right',
-      durationMs: 800, loop: false, state: 'completed',
+      durationMs: 800, loop: false, state: 'completed', requestKey: 'motion:motion.wave',
     });
 
     await executeMotionDirective({ ...motion, id: 'motion.wave' }, {
@@ -104,7 +105,7 @@ describe('U3-3 executeMotionDirective', () => {
     });
     expect(receipts.at(-1)).toEqual({
       backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave',
-      loop: false, state: 'started',
+      loop: false, state: 'started', requestKey: 'motion:motion.wave',
     });
 
     await executeMotionDirective({ ...motion, id: 'motion.wave' }, {
@@ -134,6 +135,7 @@ describe('U3-3 executeMotionDirective', () => {
     })).resolves.toMatchObject({ ok: false, reason: 'cancelled', status: 'aborted' });
     expect(receipts.at(-1)).toMatchObject({
       backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave', state: 'cancelled',
+      requestKey: 'motion:motion.wave',
     });
     await expect(executeMotionDirective(motion, {
       controller: { playScriptMotionDirective: vi.fn() }, onMotionReceipt,

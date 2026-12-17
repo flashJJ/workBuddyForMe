@@ -1,4 +1,7 @@
-/** U2-2c：child/root 到已知资源 ID 的只读关联；不代表逐帧归属或播放完成。 */
+/**
+ * U2-2c：child/root 到已知资源 ID 的只读关联。
+ * 逐帧样本见 VRM directiveFrames（按 requestKey 对齐）；completion 才是完成回执。
+ */
 import { stepIntentId } from '../directive-ids';
 import type { MotionCompletionReceipt } from '../../contracts/pet-directive-outcome';
 
@@ -10,6 +13,8 @@ export interface DirectiveResourceLink {
   /** sequence step index；root 单步为 -1，activityId 仍为 root。 */
   index: number;
   activityId: string;
+  /** 与 action Intent 对齐的稳定 ID，供 frame/clip/lip 样本关联回 intent。 */
+  intentId?: string;
   kind: DirectiveResourceKind;
   assetId?: string;
   requestKey?: string;
@@ -34,12 +39,14 @@ export class DirectiveResourceLinks {
   constructor(
     private readonly rootActivityId: string,
     private readonly frameId: () => number | null | undefined,
+    private readonly rootIntentId?: string,
   ) {}
 
   start(index: number | null, kind: DirectiveResourceKind): DirectiveResourceLink {
     const link: DirectiveResourceLink = {
       index: index ?? -1,
       activityId: index === null ? this.rootActivityId : stepIntentId(this.rootActivityId, index),
+      ...(this.rootIntentId ? { intentId: stepIntentId(this.rootIntentId, index ?? 0) } : {}),
       kind,
       observedStartFrameId: this.frameId() ?? null,
       observedEndFrameId: null,

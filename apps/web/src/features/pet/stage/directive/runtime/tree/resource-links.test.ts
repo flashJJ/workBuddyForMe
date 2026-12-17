@@ -58,8 +58,10 @@ describe('U2-2c directive readonly resource links', () => {
       lipAssociation: 'unavailable-without-speech-id',
       completion: {
         backend: 'vrma', assetId: 'vrma:wave', resolvedId: 'vrma:wave',
+        requestKey: 'vrma:pet-directive:resources-1:1:1:1',
         loop: false, state: 'completed',
       },
+      intentId: 'pet-intent:resources-1:step:0',
     });
     expect(resources[0]?.requestKey).toBe('vrma:pet-directive:resources-1:1:1:1');
     expect(resources[0]).not.toHaveProperty('clipId');
@@ -121,8 +123,9 @@ describe('U2-2c directive readonly resource links', () => {
     await legacy.run({ kind: 'motion', id: 'motion.wave' });
     expect(legacy.registry.snapshot()[0]?.resources[0]?.completion).toEqual({
       backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave',
-      loop: false, state: 'started',
+      requestKey: 'motion:motion.wave', loop: false, state: 'started',
     });
+    expect(legacy.registry.snapshot()[0]?.resources[0]?.requestKey).toBe('motion:motion.wave');
 
     const current = setup();
     Object.assign(current.controller, {
@@ -133,7 +136,7 @@ describe('U2-2c directive readonly resource links', () => {
     await current.run({ kind: 'motion', id: 'motion.wave' });
     expect(current.registry.snapshot()[0]?.resources[0]?.completion).toEqual({
       backend: 'procedural', assetId: 'motion.wave', resolvedId: 'motion.wave-right',
-      durationMs: 800, loop: false, state: 'completed',
+      requestKey: 'motion:motion.wave', durationMs: 800, loop: false, state: 'completed',
     });
   });
 

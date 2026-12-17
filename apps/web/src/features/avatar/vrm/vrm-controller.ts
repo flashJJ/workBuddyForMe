@@ -193,7 +193,7 @@ export class VrmController implements VrmControllerLike {
     this.pose.clearAttention(source);
     if (!source) this.pose.setFaceAway(this.faceAway);
   }
-  spatialDebug(): Record<string, unknown> { return { ...spatialDebugSnapshot(this.pose), faceAway: this.faceAway, ambient: this.ambient.debug }; }
+  spatialDebug(): Record<string, unknown> { return { ...spatialDebugSnapshot(this.pose), faceAway: this.faceAway, ambient: this.ambient.debug, directiveFrames: this.frames.frameAssociations }; }
   /** v7.7 仅 dev 探针：注入非零 root yaw；生产拒绝。 */ setDevRootYaw(yaw: number | null): boolean { return !this.disposed && process.env.NODE_ENV !== 'production' && this.pose.setDevRootYaw(yaw); }
   setScriptBusy(busy: boolean): void { if (!this.disposed) this.pose.setScriptBusy(busy); } setStageStance(on: boolean): void { if (!this.disposed) this.pose.setStageStance(on); }
   /** 舞台相对位置朝向：左右角色向内微转（弧度，0 = 正向） */
@@ -256,7 +256,7 @@ export class VrmController implements VrmControllerLike {
     return this.pose.stopScriptMotion(id) || stoppedClip;
   }
   /** U2-2：程序化动作完成回执；非 loop 等自然结束/停止，loop 启动即返回。 */
-  playScriptMotionDirective(id: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal }) {
+  playScriptMotionDirective(id: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; requestKey?: string }) {
     const hold = this.props.hold;
     if (this.disposed) return Promise.resolve({ ok: false as const, reason: 'unsupported' as const, detail: 'VRM 已销毁' });
     if (hold && motionUsesHand(id, hold.hand)) return Promise.resolve({ ok: false as const, reason: 'unsupported' as const, detail: `动作 ${id} 被持物手占用` });

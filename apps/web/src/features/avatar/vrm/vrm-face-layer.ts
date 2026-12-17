@@ -123,6 +123,11 @@ export class VrmFaceLayer {
     this.lipLevel = level;
   }
 
+  /** U2-2：逐帧审计读取实际写入的口型值；不是 speech ID。 */
+  get lipDebug(): { speaking: boolean; level: number } {
+    return { speaking: this.blinkSpeaking, level: Number(this.lipCurrent.toFixed(4)) };
+  }
+
   /** v3.0 P1：睡眠（闭眼 + 放松表情）；唤醒后恢复常驻表情与随机眨眼 */
   setSleeping(sleeping: boolean): void {
     this.sleeping = sleeping;

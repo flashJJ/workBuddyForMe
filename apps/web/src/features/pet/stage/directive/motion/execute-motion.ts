@@ -6,7 +6,7 @@ export interface MotionDirectiveController {
   playScriptMotion?(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
   playScriptMotionDirective?(
     id: string,
-    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; requestKey?: string },
   ): Promise<
     | { ok: true; resolvedId: string; durationMs: number; completion?: 'completed' | 'stopped' | 'loop-started' }
     | { ok: false; reason?: string; detail: string }
@@ -56,9 +56,10 @@ export async function executeMotionDirective(
   const reference = parseScriptMotionReference(command.id);
   if (!reference) return unsupported(`动作引用非法 ${command.id}`);
   const loop = command.loop === true;
+  const requestKey = env.requestKey ?? `${reference.kind === 'vrma' ? 'vrma' : 'motion'}:${command.id}`;
   if (reference.kind === 'vrma') {
     const failReceipt = (state: 'failed' | 'cancelled'): MotionCompletionReceipt => ({
-      backend: 'vrma', assetId: command.id, resolvedId: command.id, loop, state,
+      backend: 'vrma', assetId: command.id, resolvedId: command.id, requestKey, loop, state,
     });
     if (!controller?.playVrmaDirective) {
       emit(env, failReceipt('failed'));
@@ -68,7 +69,6 @@ export async function executeMotionDirective(
       emit(env, failReceipt('cancelled'));
       return cancelled();
     }
-    const requestKey = env.requestKey ?? `vrma:${command.id}`;
     env.onVrmaStarted?.(requestKey, loop);
     const result = await controller.playVrmaDirective(command.id, requestKey, {
       loop: command.loop,
@@ -94,6 +94,7 @@ export async function executeMotionDirective(
       backend: 'vrma',
       assetId: command.id,
       resolvedId: clipName ?? command.id,
+      requestKey,
       ...(clipName ? { clipName } : {}),
       ...(durationMs !== undefined ? { durationMs } : {}),
       loop,
@@ -103,7 +104,7 @@ export async function executeMotionDirective(
   }
 
   const failReceipt = (state: 'failed' | 'cancelled'): MotionCompletionReceipt => ({
-    backend: 'procedural', assetId: command.id, resolvedId: reference.id, loop, state,
+    backend: 'procedural', assetId: command.id, resolvedId: reference.id, requestKey, loop, state,
   });
   if (!controller?.playScriptMotionDirective && !controller?.playScriptMotion) {
     emit(env, failReceipt('failed'));
@@ -118,6 +119,7 @@ export async function executeMotionDirective(
       loop: command.loop,
       fadeMs: command.fadeMs,
       signal: env.signal,
+      requestKey,
     });
     if (!result.ok) {
       const isCancelled = result.reason === 'cancelled' || env.isCancelled?.();
@@ -133,6 +135,7 @@ export async function executeMotionDirective(
       backend: 'procedural',
       assetId: command.id,
       resolvedId: result.resolvedId,
+      requestKey,
       durationMs: result.durationMs,
       loop,
       state,
@@ -151,6 +154,7 @@ export async function executeMotionDirective(
     backend: 'procedural',
     assetId: command.id,
     resolvedId: reference.id,
+    requestKey,
     loop,
     // 旧同步槽没有完成通知：如实标 started，不冒充 completed；loop 仍可标 loop-started。
     state: env.isCancelled?.() ? 'cancelled' : (loop ? 'loop-started' : 'started'),

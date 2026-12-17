@@ -38,7 +38,7 @@ export interface PetDirectiveController {
   playScriptMotion?(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
   playScriptMotionDirective?(
     id: string,
-    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal },
+    options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; requestKey?: string },
   ): Promise<
     | { ok: true; resolvedId: string; durationMs: number; completion?: 'completed' | 'stopped' | 'loop-started' }
     | { ok: false; reason?: string; detail: string }

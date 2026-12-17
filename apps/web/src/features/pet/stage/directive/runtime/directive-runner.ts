@@ -150,7 +150,7 @@ async function runCommand(
     const value = controller?.spatialDebug?.()?.frameId;
     return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
   };
-  activity.resources = new DirectiveResourceLinks(activity.activityId, frameId);
+  activity.resources = new DirectiveResourceLinks(activity.activityId, frameId, activity.intentId);
   const startResource = (action: PetPerformanceAction, index: number | null): DirectiveResourceLink | null => {
     if (action.kind === 'motion') {
       const isVrma = parseScriptMotionReference(action.id)?.kind === 'vrma';
@@ -216,7 +216,7 @@ async function runCommand(
         if (revision !== null) activity.moveRevisions.push(revision);
         if (link) link.moveRevision = revision ?? undefined;
       },
-      onMotionReceipt: (receipt: MotionCompletionReceipt) => { if (link) link.completion = receipt; },
+      onMotionReceipt: (receipt: MotionCompletionReceipt) => { if (link) { link.completion = receipt; if (receipt.requestKey) link.requestKey = receipt.requestKey; } },
       ...(childSignal ? {
         signal: childSignal,
         isCancelled: () => activity.cancelled || childSignal.aborted,

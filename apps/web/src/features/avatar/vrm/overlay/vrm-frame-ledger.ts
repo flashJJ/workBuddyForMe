@@ -4,6 +4,7 @@ import { FramePlan } from '../../animation/frame/plan';
 import { excludeHeldArms } from '../../animation/frame/regions';
 import type { PropHold } from '../props/vrm-prop-layer';
 import type { VrmPoseLayer } from '../vrm-pose-layer';
+import { DirectiveFrameAudit, type VrmDirectiveFrameSample } from '../runtime/directive-frame-audit';
 
 /**
  * VRM 帧台账接线：把现有的「基础 clip / 行为 / 待机 / 叠加层」写入记录。
@@ -46,9 +47,19 @@ export interface FrameRecordContext {
 
 export class VrmFrameLedger {
   private readonly ledger = new FrameLedger();
+  private readonly frameAudit = new DirectiveFrameAudit();
   private plan: FramePlan | null = null;
 
   constructor(private readonly pose: VrmPoseLayer) {}
+
+  /** U2-2：写入一帧真实 frame/clip/lip/prop/root 关联；仅 dev 保留有界环形样本。 */
+  recordAssociation(sample: VrmDirectiveFrameSample): void {
+    this.frameAudit.record(sample);
+  }
+
+  get frameAssociations(): VrmDirectiveFrameSample[] {
+    return this.frameAudit.snapshot();
+  }
 
   /** 写入前：收集 claim 并决议，供 relax 等写者查询是否被拒绝 */
   beginFrame(ctx: FrameRecordContext): void {
