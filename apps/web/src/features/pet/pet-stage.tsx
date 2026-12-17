@@ -322,7 +322,7 @@ export function PetStage({
     speak: showLine,
   });
 
-  const interactionCoordinator = useInteractionIntentCoordinator(modelId);
+  const interactionCoordinator = useInteractionIntentCoordinator(modelId, petSession);
   const lastVoiceResetRef = React.useRef(voiceResetRevision);
   if (lastVoiceResetRef.current !== voiceResetRevision) {
     lastVoiceResetRef.current = voiceResetRevision;

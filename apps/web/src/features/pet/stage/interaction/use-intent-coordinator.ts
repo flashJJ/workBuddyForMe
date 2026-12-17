@@ -4,6 +4,7 @@ import * as React from 'react';
 import {
   InteractionIntentCoordinator,
   type InteractionCoordinatorSnapshot,
+  type InteractionSessionRuntimeLike,
 } from './intent-coordinator';
 
 export interface PetInteractionDebugApi {
@@ -12,14 +13,19 @@ export interface PetInteractionDebugApi {
 
 type DebugWindow = Window & { __petInteractionDebug?: PetInteractionDebugApi };
 
-/** 每个 PetStage 一个协调器；换模型时作废旧 generation，卸载恢复旧全局调试值。 */
-export function useInteractionIntentCoordinator(modelId: string): InteractionIntentCoordinator {
-  const ref = React.useRef<InteractionIntentCoordinator | null>(null);
-  if (!ref.current) ref.current = new InteractionIntentCoordinator();
-  const coordinator = ref.current;
+/** 每个 PetStage 一个协调器；换模型时作废旧 generation，卸载恢复旧全局调试值并释放 session claims。 */
+export function useInteractionIntentCoordinator(
+  modelId: string,
+  session?: InteractionSessionRuntimeLike,
+): InteractionIntentCoordinator {
+  const coordinator = React.useMemo(
+    () => new InteractionIntentCoordinator(session ? { session } : undefined),
+    [session],
+  );
 
   React.useEffect(() => {
     coordinator.reset();
+    return () => coordinator.dispose();
   }, [coordinator, modelId]);
 
   React.useEffect(() => {

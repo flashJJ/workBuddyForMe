@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InteractionEvent } from '@wbfm/shared/schemas';
 import { TriggerBus } from '@/features/interaction';
+import { createPerformanceSessionRuntime } from '@/features/stage/session';
 import { InteractionIntentCoordinator } from '../intent-coordinator';
 import { usePetInteractionDispatch, type PetInteractionDispatchOptions } from '../use-pet-interaction-dispatch';
 
@@ -18,8 +19,16 @@ vi.mock('../../../pet-bridge', () => ({
 
 const tap: InteractionEvent = { kind: 'touch', region: 'head', gesture: 'tap' };
 
-function setup(playEvent = vi.fn(() => false), onVoiceStart = vi.fn(), onDragBegin = vi.fn(), onAvailabilityEnter = vi.fn()) {
-  const coordinator = new InteractionIntentCoordinator({ now: () => 1_000, createId: () => 'event-1' });
+function setup(
+  playEvent = vi.fn(() => false),
+  onVoiceStart = vi.fn(),
+  onDragBegin = vi.fn(),
+  onAvailabilityEnter = vi.fn(),
+  provided?: InteractionIntentCoordinator,
+) {
+  const coordinator = provided ?? new InteractionIntentCoordinator({
+    now: () => 1_000, createId: () => 'event-1',
+  });
   const executor = { dispatchAction: vi.fn() };
   const markActivity = vi.fn();
   const reportFirstTouch = vi.fn();
@@ -51,6 +60,7 @@ function setup(playEvent = vi.fn(() => false), onVoiceStart = vi.fn(), onDragBeg
 
 afterEach(() => {
   performanceHandler = null;
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -146,7 +156,40 @@ describe('usePetInteractionDispatch', () => {
     });
     expect(first.markActivity).toHaveBeenCalledTimes(1);
     expect(first.reportFirstTouch).not.toHaveBeenCalled();
+    expect(first.coordinator.snapshot().recent[0]).toMatchObject({
+      route: 'resolver', origin: 'relay',
+    });
     first.unmount();
     expect(performanceHandler).toBeNull();
+  });
+
+  it('主窗中继动作与本地事件共用 petSession claims，origin 可区分来源', () => {
+    // 主窗 relationship::up → cheer（tap / expression / subtitle），与本地触摸同一 claim 表。
+    vi.useFakeTimers();
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet' });
+    const coordinator = new InteractionIntentCoordinator({
+      session: runtime, now: () => 1_000, createId: () => 'relay-evt',
+    });
+    const { executor, markActivity } = setup(
+      vi.fn(() => false), vi.fn(), vi.fn(), vi.fn(), coordinator,
+    );
+    act(() => {
+      performanceHandler?.({
+        kind: 'interaction',
+        event: { kind: 'relationship', level: 'partner', delta: 1 },
+      });
+    });
+    expect(markActivity).toHaveBeenCalledTimes(1);
+    expect(executor.dispatchAction.mock.calls.map(([action]) => action.type)).toEqual([
+      'controller.tap', 'controller.flashExpression', 'subtitle.pick',
+    ]);
+    expect(coordinator.snapshot().recent[0]).toMatchObject({
+      route: 'resolver', event: 'relationship:up', origin: 'relay',
+    });
+    expect(runtime.getSnapshot().claims.map((claim) => claim.key).sort()).toEqual([
+      'body:upperBody', 'face', 'subtitle',
+    ]);
+    coordinator.dispose();
+    expect(runtime.getSnapshot().claims).toEqual([]);
   });
 });

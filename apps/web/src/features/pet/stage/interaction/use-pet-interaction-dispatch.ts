@@ -11,7 +11,7 @@ import {
 import { TriggerBus, type ActionExecutor } from '@/features/interaction';
 import type { useScriptDirector } from '@/features/avatar';
 import { getPetBridge } from '../../pet-bridge';
-import type { InteractionIntentCoordinator } from './intent-coordinator';
+import type { InteractionIntentCoordinator, InteractionOrigin } from './intent-coordinator';
 
 type ScriptDirectorHandle = ReturnType<typeof useScriptDirector>;
 
@@ -38,13 +38,15 @@ export interface PetInteractionDispatchOptions {
   reportFirstTouch: () => void;
 }
 
-/** 触摸/系统/关系事件的统一入口：保留旧 graph 与 director 优先级，只增加 Intent 轨迹和动作级仲裁。 */
-export function usePetInteractionDispatch(options: PetInteractionDispatchOptions): (event: InteractionEvent) => void {
+/** 触摸/系统/关系事件的统一入口：本地指针与主窗中继共用 graph、轨迹和共享 session claims。 */
+export function usePetInteractionDispatch(
+  options: PetInteractionDispatchOptions,
+): (event: InteractionEvent, origin?: InteractionOrigin) => void {
   const latest = React.useRef(options);
   latest.current = options;
   const lastTriggerAtRef = React.useRef<Record<string, number>>({});
 
-  const dispatch = React.useCallback((event: InteractionEvent) => {
+  const dispatch = React.useCallback((event: InteractionEvent, origin: InteractionOrigin = 'local') => {
     const current = latest.current;
     if (!current.coordinator.shouldProcess(event)) return;
     if (event.kind !== 'drag' && event.kind !== 'availability') current.markActivity();
@@ -54,9 +56,9 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
     if (event.kind === 'availability') {
       if (event.active) {
         current.onAvailabilityEnter(event.source);
-        current.coordinator.recordTakeover(event, event.source);
+        current.coordinator.recordTakeover(event, event.source, origin);
       } else {
-        current.coordinator.recordLifecycle(event);
+        current.coordinator.recordLifecycle(event, origin);
       }
       TriggerBus.emit(event);
       return;
@@ -64,9 +66,9 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
     if (event.kind === 'drag') {
       if (event.phase === 'begin') {
         current.onDragBegin();
-        current.coordinator.recordTakeover(event, 'drag');
+        current.coordinator.recordTakeover(event, 'drag', origin);
       } else {
-        current.coordinator.recordLifecycle(event);
+        current.coordinator.recordLifecycle(event, origin);
       }
       TriggerBus.emit(event);
       return;
@@ -103,7 +105,7 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
       faceAway: current.faceAway,
     };
     if (current.script.playEvent(event, scriptContext)) {
-      current.coordinator.recordDirector(event, voiceTakeover ? 'voice' : undefined);
+      current.coordinator.recordDirector(event, voiceTakeover ? 'voice' : undefined, origin);
       TriggerBus.emit(event);
       return;
     }
@@ -115,9 +117,12 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
         (action) => current.executorRef.current?.dispatchAction(action),
         chain.priority,
         voiceTakeover ? 'voice' : undefined,
+        origin,
       );
     } else {
-      current.coordinator.dispatch(event, [], () => undefined, 'normal', voiceTakeover ? 'voice' : undefined);
+      current.coordinator.dispatch(
+        event, [], () => undefined, 'normal', voiceTakeover ? 'voice' : undefined, origin,
+      );
     }
     TriggerBus.emit(event);
   }, []);
@@ -128,7 +133,7 @@ export function usePetInteractionDispatch(options: PetInteractionDispatchOptions
     const bridge = getPetBridge();
     if (!bridge) return;
     return bridge.onPerformance((message) => {
-      if (message.kind === 'interaction') dispatchRef.current(message.event);
+      if (message.kind === 'interaction') dispatchRef.current(message.event, 'relay');
     });
   }, []);
 
