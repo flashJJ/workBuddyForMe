@@ -116,7 +116,7 @@ export function PetStage({
   const externalAttentionTarget = useExternalAttentionTarget(modelId);
   const devAttentionTarget = useDevAttentionTarget();
   attentionTarget = attentionTarget ?? externalAttentionTarget ?? devAttentionTarget;
-  const { data: settings } = useSettings();
+  const settingsQuery = useSettings(); const settings = settingsQuery.data;
   // v6.9.2：场景道具开关在语音设置（presence 分组），由道具层按行为绑定读取
   const { settings: voiceSettings } = useVoiceSettings();
   const petSize = usePetSize();
@@ -144,6 +144,7 @@ export function PetStage({
   const frameMode = usePetFrameMode(voiceState);
   const sleep = usePetSleep(voiceState, typingActiveRef); const sleeping = sleep.sleeping;
   const [rigReadyTick, setRigReadyTick] = React.useState(0);
+  const directiveReady = settingsQuery.status !== 'pending' && (!isVrmAvatarId(modelId) || rigReadyTick > 0);
   usePetRigReport(modelId, controllerRef, rigReadyTick);
   usePetRoamingMotion(controllerRef, modelId);
   usePetRoamingConfig();
@@ -297,6 +298,8 @@ export function PetStage({
   // v6.3 M1/M2/M3：外部表演指令；执行前先把背对状态转回来
   const cancelDirectives = usePetDirective({
     modelId,
+    // 窗口级 ready：设置已解析（未知门控不误判）+ VRM 模型已就绪（Live2D 立即可用）。
+    ready: directiveReady,
     controllerRef,
     showLine: showPerformanceLine,
     clearLine: clearPerformanceLine,

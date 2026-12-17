@@ -133,6 +133,21 @@ describe('v6.3 M1：表演指令中继', () => {
     expect(relay.busy).toBe(false);
   });
 
+  it('冷启动默认等待 ready 超过 10s；设置/模型就绪后补发首条指令', async () => {
+    vi.useFakeTimers();
+    const send = vi.fn(() => true);
+    let ready = false;
+    const relay = new PetDirectiveRelay({ send, ready: () => ready, now: () => 1_000 });
+    const pending = relay.perform(request('cold-boot'));
+    vi.advanceTimersByTime(25_000);
+    expect(send).not.toHaveBeenCalled();
+    ready = true;
+    relay.markReady();
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ rootRequestId: 'cold-boot' }));
+    relay.confirm(receipt(sentIds(send)[0]!));
+    await expect(pending).resolves.toMatchObject({ requestId: 'cold-boot', status: 'completed' });
+  });
+
   it('ready 超时返回 channel_offline 并释放通道；迟到 ready 不投递', async () => {
     vi.useFakeTimers();
     const send = vi.fn(() => true);

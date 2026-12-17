@@ -38,7 +38,7 @@ export async function flush(): Promise<void> {
 
 export function setup(
   bridge: WbfmPetBridge,
-  initial: { quiet?: boolean; sleeping?: boolean; dnd?: boolean } = {},
+  initial: { quiet?: boolean; sleeping?: boolean; dnd?: boolean; ready?: boolean } = {},
   session?: PerformanceSessionRuntime,
 ) {
   const showLine = vi.fn();
@@ -81,6 +81,7 @@ export function setup(
     quiet: initial.quiet ?? false,
     sleeping: initial.sleeping ?? false,
     dnd: initial.dnd ?? false,
+    ready: initial.ready ?? true,
     stage: { setCameraPreset, setLightingPreset },
     wake,
     bridge,

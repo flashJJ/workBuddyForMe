@@ -60,7 +60,8 @@ export class PetDirectiveRelay {
   constructor(private readonly deps: PetDirectiveRelayDeps) {
     this.timeoutOverride = deps.timeoutMs;
     this.ready = deps.ready ?? (() => true);
-    this.readyTimeoutMs = deps.readyTimeoutMs ?? 10_000;
+    // 冷启动桌宠窗需完成首次设置拉取与模型/控制器加载；慢机/首次编译可达十余秒。
+    this.readyTimeoutMs = deps.readyTimeoutMs ?? 30_000;
     this.now = deps.now ?? Date.now;
     this.setTimer = deps.setTimeout ?? setTimeout;
     this.clearTimer = deps.clearTimeout ?? clearTimeout;

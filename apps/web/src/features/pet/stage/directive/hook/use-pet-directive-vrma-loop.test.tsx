@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fakeBridge, flush, setup } from '../directive-test-fixtures';
+import { act, fakeBridge, flush, setup } from '../directive-test-fixtures';
 
 describe('U3-3 completed vrma loop cancellation', () => {
   afterEach(() => vi.useRealTimers());
@@ -10,6 +10,32 @@ describe('U3-3 completed vrma loop cancellation', () => {
     bridge.bridge.reportDirectiveReady = reportReady;
     const harness = setup(bridge.bridge);
     expect(reportReady).toHaveBeenCalledTimes(1);
+    harness.unmount();
+  });
+
+  it('ready=false 时订阅已挂但不上报；设置/控制器就绪后仅上报一次并投递首条指令', async () => {
+    const bridge = fakeBridge();
+    const reportReady = vi.fn();
+    bridge.bridge.reportDirectiveReady = reportReady;
+    const harness = setup(bridge.bridge, { ready: false });
+    expect(reportReady).not.toHaveBeenCalled();
+    harness.options.ready = true;
+    await act(async () => {
+      harness.rerender();
+      await flush();
+    });
+    expect(reportReady).toHaveBeenCalledTimes(1);
+    harness.rerender();
+    expect(reportReady).toHaveBeenCalledTimes(1);
+    bridge.emit({
+      requestId: 'wire-cold-ready',
+      rootRequestId: 'root-cold-ready',
+      command: { kind: 'say', text: '冷启动首指令' },
+    });
+    await flush();
+    expect(bridge.report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'wire-cold-ready', status: 'completed', ok: true,
+    }));
     harness.unmount();
   });
 

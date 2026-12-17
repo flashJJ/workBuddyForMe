@@ -38,6 +38,7 @@ export interface PetDirectiveOptions extends DirectiveRunOptions {
   /** 只清表演字幕桶；缺省时无法主动隐藏已有气泡。 */ clearLine?: () => void;
   /** 共享 session；缺省自建 independent runtime 供独立调用/测试。 */ session?: ReturnType<typeof createPerformanceSessionRuntime>;
   /** 模型切换时取消残留活动，避免旧模型 Promise 悬挂。 */ modelId?: string;
+  /** 设置/控制器就绪后才上报 directive ready；缺省 true 兼容旧调用方。 */ ready?: boolean;
 }
 
 export type DirectiveCancelReason = 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
@@ -224,11 +225,14 @@ export function usePetDirective(
         report(bridge, requestId, request, outcome, startedAt);
       })();
     });
-    // 必须在 onDirective 注册之后报到，主进程才可投递早期等待的请求。
-    bridge.reportDirectiveReady?.();
     return unsubscribe;
   }, [bridge, propPlan, registry, completedLoops]);
 
+  const ready = options.ready !== false;
+  React.useEffect(() => {
+    // 订阅 effect 先注册 onDirective；设置与控制器就绪后才上报，避免冷启动首指令被默认门控拒绝。
+    if (ready && bridge && typeof bridge.onDirective === 'function') bridge.reportDirectiveReady?.();
+  }, [bridge, ready]);
   React.useEffect(() => {
     if (!bridge || typeof bridge.onDirectiveCancel !== 'function') return;
     return bridge.onDirectiveCancel((requestId?: string) => {
@@ -239,7 +243,6 @@ export function usePetDirective(
       for (const activity of targets) cancel(activity);
     });
   }, [bridge, cancel, registry, completedLoops]);
-
   React.useEffect(() => {
     if (!options.quiet && !options.sleeping && !options.dnd) return;
     const gate = gateOutcome(options);
@@ -251,7 +254,6 @@ export function usePetDirective(
       }
     }
   }, [options.quiet, options.sleeping, options.dnd, cancel, registry, completedLoops]);
-
   React.useEffect(() => () => {
     generation.current += 1;
     for (const activity of [...registry.values(), ...completedLoops.values()]) {
@@ -262,7 +264,6 @@ export function usePetDirective(
     // 外部共享 session 还包含 script/presence，不能由 directive 卸载整体 reset。
     if (!options.session) session.reset();
   }, [cancel, registry, session, options.session, completedLoops]);
-
   return cancelAll;
 }
 
