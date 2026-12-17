@@ -17,7 +17,7 @@ import { BUILT_IN_SCENES } from '@/features/avatar/registry';
 import { getPetCapabilityManifest } from '../../../capabilities/manifest';
 import { executePetDirective, type PetDirectiveController, type PetDirectiveEnv, type PetDirectiveOutcome } from '../execute';
 import type { PetPropPlanBridge } from '../execute';
-import { planPetScene, type PetSceneSkipped } from '../scene';
+import { planPetScene, type PetScenePlan, type PetSceneSkipped } from '../scene';
 import { startPetSequence, type PetSequenceStepEvent, type PetSequenceStepStatus } from '../sequence';
 import { unknownSlotOf } from './directive-validation';
 import type { DirectiveActivity } from './pet-directive-registry';
@@ -45,6 +45,8 @@ export interface DirectiveRunDeps {
   options: () => DirectiveRunOptions;
   propPlan: PetPropPlanBridge;
   activity: DirectiveActivity;
+  /** U2-1：hook 注册根 claim 前已解析的场戏计划；复用同一计划避免重复翻译/随机。 */
+  scenePlan?: PetScenePlan | null;
   finalizeTrace?: (activity: DirectiveActivity) => void;
 }
 
@@ -84,7 +86,7 @@ async function runCommand(
         missing: [{ kind: 'scene', id: command.sceneId }],
       };
     }
-    const plan = planPetScene(scene, { translate: options.translate });
+    const plan = deps.scenePlan ?? planPetScene(scene, { translate: options.translate });
     if (plan.steps.length === 0) {
       return withSceneSkipped(
         { ok: false, reason: 'unsupported_avatar', detail: '场戏没有当前角色可执行的 cue' },

@@ -9,6 +9,8 @@ import {
   type PetPerformanceCommand,
   type PerformanceIntent,
 } from '@wbfm/shared/schemas';
+import { BUILT_IN_SCENES } from '@/features/avatar/registry';
+import { planPetScene, type PetScenePlan, type PetScenePlanOptions } from '../scene';
 import type { DirectiveActivity } from './pet-directive-registry';
 import { stepIntentId } from './directive-ids';
 
@@ -48,15 +50,31 @@ export function intentForDirectiveAction(
   });
 }
 
-/** scene 需先由 runner 展开，注册前不伪造其子步骤；sequence 在此静态展开。 */
+/** scene 注册根 claim 前按真实计划解析；inline/未知场戏返回 null，交 runner 保持原拒绝回执。 */
+export function planDirectiveSceneCommand(
+  command: PetPerformanceCommand,
+  options: PetScenePlanOptions = {},
+): PetScenePlan | null {
+  if (command.kind !== 'scene' || 'beats' in command) return null;
+  const scene = BUILT_IN_SCENES.find((item) => item.id === command.sceneId);
+  return scene ? planPetScene(scene, options) : null;
+}
+
+/** sequence/scene 均按真实计划逐项展开；未提供有效 plan 时不伪造 scene 子步骤。 */
 export function intentsForDirectiveCommand(
   command: PetPerformanceCommand,
   ctx: DirectiveActionIntentContext,
+  scenePlan: PetScenePlan | null = null,
 ): PerformanceIntent[] {
-  if (command.kind === 'scene') return [];
-  const actions = command.kind === 'sequence'
-    ? command.items.map((item) => item.directive)
-    : [command];
+  let actions: readonly PetPerformanceAction[];
+  if (command.kind === 'scene') {
+    if (!scenePlan) return [];
+    actions = scenePlan.steps.map((step) => step.directive);
+  } else {
+    actions = command.kind === 'sequence'
+      ? command.items.map((item) => item.directive)
+      : [command];
+  }
   return actions.flatMap((action, index) => {
     const intent = intentForDirectiveAction(action, index, ctx)?.intent;
     return intent ? [intent] : [];

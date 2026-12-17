@@ -3,6 +3,7 @@
 import * as React from 'react';
 import type { WbfmPetBridge } from '@wbfm/shared/pet';
 import {
+  PET_PERFORMANCE_MAX_SEQUENCE_MS,
   petCommandChannels,
   petPerformanceRequestSchema,
   type PetPerformanceRejection,
@@ -21,7 +22,11 @@ import {
 import { cancelActivitySideEffects } from '../runtime/cancel-activity';
 import { CompletedVrmaLoops, stopCompletedVrmaLoops } from './completed-vrma-loops';
 import { normalizeDirectiveReceipt } from '../runtime/receipt';
-import { directiveActionIntentContext, intentsForDirectiveCommand } from '../runtime/action-intents';
+import {
+  directiveActionIntentContext,
+  intentsForDirectiveCommand,
+  planDirectiveSceneCommand,
+} from '../runtime/action-intents';
 import { boundedDirectiveId } from '../runtime/directive-ids';
 import { installPetDirectiveDebug } from '../runtime/debug';
 import type { PetStagePropPlacement } from '../prop-plan';
@@ -142,9 +147,6 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
         controller: latest.current.controllerRef.current as object | null,
         now: startedAt,
       });
-      activity.actionIntents = intentsForDirectiveCommand(
-        request.command, directiveActionIntentContext(activity),
-      );
       const existing = registry.findByRoot(rootRequestId);
       if (existing) {
         // 即使旧 attempt 的取消通知晚到，新 attempt 也能凭 root ID 先接管。
@@ -161,6 +163,16 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
         }, startedAt);
         return;
       }
+      // scene 根 claim 在注册前按真实计划逐项展开；门控/预检未过的计划不伪造关联。
+      const gate = gateOutcome(latest.current);
+      const scenePlan = gate ? null : planDirectiveSceneCommand(
+        request.command, { translate: latest.current.translate },
+      );
+      const runnableScene = scenePlan && scenePlan.steps.length > 0 &&
+        scenePlan.durationMs <= PET_PERFORMANCE_MAX_SEQUENCE_MS ? scenePlan : null;
+      activity.actionIntents = intentsForDirectiveCommand(
+        request.command, directiveActionIntentContext(activity), runnableScene,
+      );
       const decisions = registry.register(activity);
       const blocked = decisions.find((decision) => !decision.accepted);
       if (blocked) {
@@ -181,6 +193,7 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
             options: () => latest.current,
             propPlan,
             activity,
+            ...(scenePlan ? { scenePlan } : {}),
             finalizeTrace: (item) => registry.finalize(item),
           });
         } catch {

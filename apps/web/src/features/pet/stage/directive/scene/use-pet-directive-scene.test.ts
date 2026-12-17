@@ -3,6 +3,7 @@ import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getPetCapabilityManifest } from '../../../capabilities/manifest';
 import { fakeBridge, flush, setup } from '../directive-test-fixtures';
+import type { PetDirectiveDebugApi } from '../runtime/debug';
 
 describe('v6.4 M4：场戏指令', () => {
   afterEach(() => {
@@ -61,6 +62,91 @@ describe('v6.4 M4：场戏指令', () => {
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ requestId: 'scene-long', reason: 'budget_exceeded' }),
     );
+    const debugWindow = window as Window & { __petDirectiveDebug?: PetDirectiveDebugApi };
+    const recent = debugWindow.__petDirectiveDebug?.snapshot().recent.at(-1);
+    expect(recent).toMatchObject({ requestId: 'scene-long', intents: [] });
+    expect(debugWindow.__petDirectiveDebug?.snapshot().session.claims).toEqual([]);
+  });
+
+  it('合法场戏的根 claims 逐项关联计划 Intent，并与步骤轨迹同源', async () => {
+    vi.useFakeTimers();
+    const { bridge, report, emit } = fakeBridge();
+    const { options } = setup(bridge);
+    const translate = vi.fn(() => '秘密台词');
+    options.translate = translate;
+    await act(async () => {
+      emit({
+        requestId: 'scene-claims',
+        intentId: 'root-scene',
+        activityId: 'act-scene',
+        command: { kind: 'scene', sceneId: 'pool.morning-tea' },
+      });
+      await flush();
+    });
+    const debugWindow = window as Window & { __petDirectiveDebug?: PetDirectiveDebugApi };
+    const active = debugWindow.__petDirectiveDebug?.snapshot();
+    const expectedChannels = [
+      ['prop'],
+      ['prop'],
+      ['face'],
+      ['subtitle'],
+      ['prop'],
+      ['prop'],
+    ];
+    expect(active?.activities[0]).toMatchObject({
+      requestId: 'scene-claims',
+      intentId: 'root-scene',
+      activityId: 'act-scene',
+      intents: expectedChannels.map((channels, index) => expect.objectContaining({
+        intentId: `root-scene:step:${index}`,
+        activityId: 'act-scene',
+        channels,
+        generation: 0,
+      })),
+    });
+    const claims = active?.session.claims ?? [];
+    expect(claims.map((claim) => claim.key)).toEqual([
+      'subtitle', 'face', 'body:upperBody', 'prop', 'root-local', 'camera', 'lighting',
+    ]);
+    expect(claims.map((claim) => claim.intentId)).toEqual([
+      'root-scene:subtitle', 'root-scene:face', 'root-scene:body', 'root-scene:prop',
+      'root-scene:root-local', 'root-scene:camera', 'root-scene:lighting',
+    ]);
+    expect(Object.fromEntries(claims.map((claim) => [
+      claim.key,
+      (claim.payload as { intentIds: string[] }).intentIds,
+    ]))).toEqual({
+      subtitle: ['root-scene:step:3'],
+      face: ['root-scene:step:2'],
+      'body:upperBody': [],
+      prop: ['root-scene:step:0', 'root-scene:step:1', 'root-scene:step:4', 'root-scene:step:5'],
+      'root-local': [],
+      camera: [],
+      lighting: [],
+    });
+    expect(JSON.stringify(active)).not.toContain('秘密台词');
+    expect(translate).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(35_000);
+      await flush();
+    });
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId: 'scene-claims', status: 'completed', ok: true }),
+    );
+    const closed = debugWindow.__petDirectiveDebug?.snapshot();
+    expect(closed?.session.claims).toEqual([]);
+    const recent = closed?.recent.find((item) => item.requestId === 'scene-claims');
+    expect(recent?.steps).toHaveLength(12);
+    for (const step of recent?.steps ?? []) {
+      expect(step.intent).toEqual({
+        intentId: `root-scene:step:${step.index}`,
+        channels: expectedChannels[step.index],
+      });
+    }
+    expect(new Set(recent?.steps.filter((step) => step.status === 'completed')
+      .map((step) => step.index))).toEqual(new Set([0, 1, 2, 3, 4, 5]));
+    expect(translate).toHaveBeenCalledTimes(1);
   });
 
   it('清单内场戏执行完回 completed，且可带 skipped 诊断', async () => {
