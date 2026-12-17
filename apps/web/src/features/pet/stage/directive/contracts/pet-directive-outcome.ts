@@ -3,11 +3,19 @@ import type {
   PetPerformanceRejection,
 } from '@wbfm/shared/schemas';
 
+export interface PetDirectiveDegradation {
+  index: number;
+  kind: string;
+  reason: PetPerformanceRejection;
+}
+
 export type PetDirectiveOutcome =
   | {
       ok: true;
       /** v6.4 M4：场戏里被跳过的 cue/actor（只诊断，不影响 completed） */
       skipped?: { kinds: string[]; actors: string[] };
+      /** v7.71 U2-2：按策略降级的失败子步骤（只诊断，不代表执行完成） */
+      degraded?: PetDirectiveDegradation[];
     }
   | {
       ok: false;
@@ -19,4 +27,6 @@ export type PetDirectiveOutcome =
       status?: 'rejected' | 'aborted';
       /** v6.4 M4：场戏跳过的 cue/actor */
       skipped?: { kinds: string[]; actors: string[] };
+      /** v7.71 U2-2：失败前已降级的子步骤 */
+      degraded?: PetDirectiveDegradation[];
     };

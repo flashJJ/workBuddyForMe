@@ -37,4 +37,17 @@ describe('normalizeDirectiveReceipt', () => {
     expect(receipt.skipped?.kinds).toHaveLength(16);
     expect(petPerformanceReceiptSchema.safeParse(receipt).success).toBe(true);
   });
+
+  it('completed 可携带截断后的降级步骤清单并通过 schema', () => {
+    const degraded = Array.from({ length: 20 }, (_, i) => ({
+      index: i, kind: 'motion', reason: 'unsupported_avatar' as const,
+    }));
+    const receipt = normalizeDirectiveReceipt({
+      requestId: 'd1', status: 'completed', ok: true, startedAt: 1, finishedAt: 2, degraded,
+    });
+    expect(receipt.degraded).toHaveLength(16);
+    expect(petPerformanceReceiptSchema.safeParse(receipt).success).toBe(true);
+    expect(petPerformanceReceiptSchema.safeParse({ ...receipt, status: 'completed', ok: false }).success)
+      .toBe(false);
+  });
 });

@@ -282,12 +282,14 @@ function report(
     ? {
         requestId, ...association, status: 'completed', ok: true, startedAt, finishedAt,
         ...(outcome.skipped ? { skipped: outcome.skipped } : {}),
+        ...(outcome.degraded?.length ? { degraded: outcome.degraded } : {}),
       }
     : {
         requestId, ...association, status: outcome.status ?? 'rejected', ok: false,
         startedAt, finishedAt, reason: outcome.reason, detail: outcome.detail,
         ...(outcome.missing?.length ? { missing: outcome.missing } : {}),
         ...(outcome.skipped ? { skipped: outcome.skipped } : {}),
+        ...(outcome.degraded?.length ? { degraded: outcome.degraded } : {}),
       };
   try {
     bridge.reportDirectiveReceipt?.(normalizeDirectiveReceipt(receipt));

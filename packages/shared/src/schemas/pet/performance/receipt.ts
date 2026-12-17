@@ -56,6 +56,19 @@ export const petPerformanceReceiptSchema = z
       })
       .strict()
       .optional(),
+    /** v7.71 U2-2：按策略降级的失败子步骤（只诊断，不代表对应动作执行完成） */
+    degraded: z
+      .array(
+        z
+          .object({
+            index: z.number().int().min(0).max(10_000),
+            kind: z.string().trim().min(1).max(40),
+            reason: z.enum(PET_PERFORMANCE_REJECTIONS),
+          })
+          .strict(),
+      )
+      .max(16)
+      .optional(),
   })
   .strict()
   .superRefine((receipt, ctx) => {

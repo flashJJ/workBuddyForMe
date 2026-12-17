@@ -18,7 +18,12 @@ import { getPetCapabilityManifest } from '../../../capabilities/manifest';
 import { executePetDirective, type PetDirectiveController, type PetDirectiveEnv, type PetDirectiveOutcome } from '../execute';
 import type { PetPropPlanBridge } from '../execute';
 import { planPetScene, type PetScenePlan, type PetSceneSkipped } from '../scene';
-import { startPetSequence, type PetSequenceStepEvent, type PetSequenceStepStatus } from '../sequence';
+import {
+  startPetSequence,
+  type PetSequenceFailurePolicy,
+  type PetSequenceStepEvent,
+  type PetSequenceStepStatus,
+} from '../sequence';
 import { unknownSlotOf } from './directive-validation';
 import type { DirectiveActivity } from './pet-directive-registry';
 import { directiveActionIntentContext, intentForDirectiveAction } from './action-intents';
@@ -47,6 +52,8 @@ export interface DirectiveRunDeps {
   activity: DirectiveActivity;
   /** U2-1：hook 注册根 claim 前已解析的场戏计划；复用同一计划避免重复翻译/随机。 */
   scenePlan?: PetScenePlan | null;
+  /** U2-2：显式传入时覆盖子失败策略；场戏默认按 degrade 跳过可降级步骤。 */
+  sequenceFailurePolicy?: PetSequenceFailurePolicy;
   finalizeTrace?: (activity: DirectiveActivity) => void;
 }
 
@@ -102,7 +109,7 @@ async function runCommand(
     }
     const outcome = await runCommand(
       { ...request, command: { kind: 'sequence', items: plan.steps, totalMs: plan.durationMs } },
-      deps,
+      { ...deps, sequenceFailurePolicy: deps.sequenceFailurePolicy ?? 'degrade' },
     );
     return withSceneSkipped(outcome, plan.skipped);
   }
@@ -255,6 +262,7 @@ async function runCommand(
     cancelReason: () => activity.cancelled ? activity.cancelReason : undefined,
     onStep: (event) => { activity.steps.push(event); },
     intentForStep: traceIntent,
+    ...(deps.sequenceFailurePolicy ? { failurePolicy: deps.sequenceFailurePolicy } : {}),
     onTraceIdle: () => deps.finalizeTrace?.(activity),
   });
   activity.handle = handle;

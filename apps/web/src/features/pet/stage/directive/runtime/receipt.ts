@@ -14,6 +14,7 @@ export function normalizeDirectiveReceipt(receipt: PetPerformanceReceipt): PetPe
     finishedAt: Math.max(receipt.finishedAt, receipt.startedAt),
     ...(receipt.detail !== undefined ? { detail: receipt.detail.slice(0, 200) } : {}),
     ...(receipt.missing ? { missing: receipt.missing.slice(0, 16) } : {}),
+    ...(receipt.degraded ? { degraded: receipt.degraded.slice(0, 16) } : {}),
     ...(receipt.skipped ? {
       skipped: {
         kinds: receipt.skipped.kinds.slice(0, 16),

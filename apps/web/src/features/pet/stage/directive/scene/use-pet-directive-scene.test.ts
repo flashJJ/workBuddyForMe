@@ -149,6 +149,30 @@ describe('v6.4 M4：场戏指令', () => {
     expect(translate).toHaveBeenCalledTimes(1);
   });
 
+  it('场戏按 degrade 策略跳过单步能力失败并继续，completed 携带 degraded', async () => {
+    vi.useFakeTimers();
+    const { bridge, report, emit } = fakeBridge();
+    const { controllerRef } = setup(bridge);
+    controllerRef.current.playScriptMotion.mockReturnValue(false);
+    await act(async () => {
+      emit({
+        requestId: 'scene-degrade',
+        command: { kind: 'scene', sceneId: 'pool.desk-stretch' },
+      });
+      await flush();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(35_000);
+      await flush();
+    });
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'scene-degrade',
+      status: 'completed',
+      ok: true,
+      degraded: [{ index: 0, kind: 'motion', reason: 'unsupported_avatar' }],
+    }));
+  });
+
   it('清单内场戏执行完回 completed，且可带 skipped 诊断', async () => {
     vi.useFakeTimers();
     const { bridge, report, emit } = fakeBridge();

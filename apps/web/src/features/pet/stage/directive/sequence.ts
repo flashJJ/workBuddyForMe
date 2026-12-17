@@ -12,10 +12,24 @@ import {
   type PetPerformanceRejection,
   type PetSequenceDirective,
 } from '@wbfm/shared/schemas';
-import type { PetDirectiveOutcome } from './execute';
+import type { PetDirectiveDegradation, PetDirectiveOutcome } from './execute';
 import type { DirectiveActivityTree } from './runtime/tree/activity-tree';
 
 export type PetSequenceStepStatus = 'started' | 'completed' | 'failed' | 'aborted' | 'skipped';
+export type PetSequenceFailurePolicy = 'abort' | 'degrade';
+
+const TERMINAL_STEP_FAILURES: ReadonlySet<PetPerformanceRejection> = new Set([
+  'cancelled', 'quiet', 'sleeping', 'dnd', 'busy', 'channel_offline', 'budget_exceeded',
+]);
+
+/** 子失败策略：默认旧语义 abort；degrade 仅跳过步骤级能力失败，不吞门控/取消/传输失败。 */
+export function sequenceFailureDecision(
+  outcome: Extract<PetDirectiveOutcome, { ok: false }>,
+  policy: PetSequenceFailurePolicy = 'abort',
+): 'abort' | 'degrade' {
+  if (policy !== 'degrade' || outcome.status === 'aborted') return 'abort';
+  return TERMINAL_STEP_FAILURES.has(outcome.reason) ? 'abort' : 'degrade';
+}
 
 export interface PetSequenceStepIntentTrace {
   intentId: string;
@@ -51,6 +65,8 @@ export interface PetSequenceDeps {
   now?: () => number;
   /** 为真实 runner 的步骤附加稳定子 Intent 关联；返回 null 时不伪造映射。 */
   intentForStep?: (index: number, action: PetPerformanceAction) => PetSequenceStepIntentTrace | null;
+  /** 子步骤失败策略；缺省保持旧 fail-fast。 */
+  failurePolicy?: PetSequenceFailurePolicy;
 }
 
 export interface PetSequenceHandle {
@@ -101,6 +117,11 @@ export function startPetSequence(
     deps.onTraceIdle?.();
   };
   const now = deps.now ?? Date.now;
+  const failurePolicy = deps.failurePolicy ?? 'abort';
+  const degraded: PetDirectiveDegradation[] = [];
+  const degradedList = () => [...degraded].sort((left, right) => left.index - right.index);
+  let completedSteps = 0;
+  let firstDegradedFailure: Extract<PetDirectiveOutcome, { ok: false }> | null = null;
   const emit = (index: number, status: PetSequenceStepStatus, reason?: PetPerformanceRejection) => {
     const item = sequence.items[index];
     if (!item || terminal.has(index)) return;
@@ -133,7 +154,14 @@ export function startPetSequence(
     // 不能在旧代际迟到收尾时再次 abortAll，误伤 beginGeneration 后的新记录。
     if (cancelInFlight && !outcome.ok) abortChildren(outcome.reason);
     // 保持旧时序：父结果先回执；recent/trace idle 仍等 pending 归零。
-    resolveDone(outcome);
+    let finalOutcome: PetDirectiveOutcome = degraded.length > 0
+      ? { ...outcome, degraded: degradedList() }
+      : outcome;
+    // 全部步骤都失败时不能伪装 completed：保留首个真实失败原因。
+    if (finalOutcome.ok && degraded.length > 0 && completedSteps === 0 && firstDegradedFailure) {
+      finalOutcome = { ...firstDegradedFailure, degraded: degradedList() };
+    }
+    resolveDone(finalOutcome);
     notifyTraceIdle();
   };
 
@@ -176,10 +204,18 @@ export function startPetSequence(
         }
         if (finished) { notifyTraceIdle(); return; }
         if (!outcome.ok) {
+          if (sequenceFailureDecision(outcome, failurePolicy) === 'degrade') {
+            firstDegradedFailure ??= outcome;
+            degraded.push({ index, kind: action.kind, reason: outcome.reason });
+            maybeDone();
+            notifyTraceIdle();
+            return;
+          }
           finish(outcome, true);
           notifyTraceIdle();
           return;
         }
+        if (!stepAborted) completedSteps += 1;
         maybeDone();
         notifyTraceIdle();
       })
@@ -192,7 +228,11 @@ export function startPetSequence(
         settleChild();
         if (aborted) maybeDone();
         else if (finished) { /* 父终态已固定；只更新 idle。 */ }
-        else finish(outcome, true);
+        else if (sequenceFailureDecision(outcome, failurePolicy) === 'degrade') {
+          firstDegradedFailure ??= outcome;
+          degraded.push({ index, kind: action.kind, reason: outcome.reason });
+          maybeDone();
+        } else finish(outcome, true);
         notifyTraceIdle();
       });
   };

@@ -16,7 +16,7 @@ import { planPetPropAction, type PetStagePropPlacement } from './prop-plan';
 import { executeSeatDirective } from './seat-directive';
 import { executeMotionDirective } from './motion/execute-motion';
 import type { PetDirectiveOutcome } from './contracts/pet-directive-outcome';
-export type { PetDirectiveOutcome } from './contracts/pet-directive-outcome';
+export type { PetDirectiveDegradation, PetDirectiveOutcome } from './contracts/pet-directive-outcome';
 import { clampToPetWalkable, petSlotToPoint } from './stage-points';
 
 /** 桌宠控制器的结构化最小面（VRM/Live2D 各自可选实现） */
