@@ -34,16 +34,18 @@ function setup(enabled = true): {
   session: ReturnType<typeof createPerformanceSessionRuntime>;
   flash: ReturnType<typeof vi.fn>;
   showLine: ReturnType<typeof vi.fn>;
+  clearLine: ReturnType<typeof vi.fn>;
 } {
   const session = createPerformanceSessionRuntime({ scope: 'pet' });
   const flash = vi.fn();
   const showLine = vi.fn();
+  const clearLine = vi.fn();
   return {
     options: {
       enabled, session, controllerRef: { current: { flashExpression: flash } },
-      showLine, t: (key) => String(key), now: () => NOW, random: () => 0,
+      showLine, clearLine, t: (key) => String(key), now: () => NOW, random: () => 0,
     },
-    session, flash, showLine,
+    session, flash, showLine, clearLine,
   };
 }
 
@@ -118,5 +120,25 @@ describe('v7.71 U2-1 PetStage 重逢接入统一会话', () => {
     hook.rerender({ ...options, enabled: true });
     expect(showLine).toHaveBeenCalledOnce();
     expect(flash).toHaveBeenCalledOnce();
+  });
+
+  it('活跃问候遇到门控关闭或 cancel 时立即释放 claims、清定时器并清空台词', () => {
+    const { options, session, clearLine } = setup();
+    options.clearLine = clearLine;
+    const hook = renderHook((value: PetReunionGreetingOptions) => usePetReunionGreeting(value), {
+      initialProps: options,
+    });
+    expect(session.getSnapshot().claims).toHaveLength(2);
+    act(() => { hook.rerender({ ...options, enabled: false }); });
+    expect(session.getSnapshot().claims).toEqual([]);
+    expect(clearLine).toHaveBeenCalledTimes(1);
+    act(() => { vi.advanceTimersByTime(PET_REUNION_LINE_MS); });
+    expect(clearLine).toHaveBeenCalledTimes(1);
+    window.localStorage.clear();
+    act(() => { hook.rerender({ ...options, enabled: true }); });
+    expect(session.getSnapshot().claims).toHaveLength(2);
+    act(() => { hook.result.current.cancel(); });
+    expect(session.getSnapshot().claims).toEqual([]);
+    expect(clearLine).toHaveBeenCalledTimes(2);
   });
 });

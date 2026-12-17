@@ -49,6 +49,33 @@ describe('U1-3 cancellation outcome regressions', () => {
     expect(report).toHaveBeenCalledTimes(1);
   });
 
+  it('跨源接管取消可显式传原因与 detail，回执与活动结果一致', async () => {
+    vi.useFakeTimers();
+    const { bridge, report, emit } = fakeBridge();
+    const { result } = setup(bridge);
+    await act(async () => {
+      emit({
+        requestId: 'takeover-quiet',
+        command: {
+          kind: 'sequence',
+          items: [
+            { atMs: 0, directive: { kind: 'say', text: '继续演' } },
+            { atMs: 1_000, directive: { kind: 'lighting', preset: 'warm' } },
+          ],
+          totalMs: 5_000,
+        },
+      });
+      await flush();
+    });
+    await act(async () => {
+      result.current('quiet', '安静模式开启');
+      await flush();
+    });
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'takeover-quiet', status: 'aborted', reason: 'quiet', detail: '安静模式开启',
+    }));
+  });
+
   it('sit 等待中进入 quiet：最终回执保留 quiet，并完成 standUp', async () => {
     const { bridge, report, emit } = fakeBridge();
     const { rerender, options, controllerRef } = setup(bridge);

@@ -68,6 +68,9 @@ export class InteractionIntentCoordinator {
     this.current.clear();
   }
 
+  /** 运行时接管：释放当前互动 claims/定时器，保留最近轨迹与去重状态。 */
+  cancelActive(): void { this.dispose(); }
+
   /** 同一语音轮次的 IPC 中继与本地状态边沿只处理一次；voice-end 后允许下一轮。 */
   resetVoice(): void {
     // conversation 复位不能清掉已处理 end 的墓碑，否则同轮迟到 IPC end 会再走旧路由。

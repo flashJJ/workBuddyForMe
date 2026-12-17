@@ -20,11 +20,19 @@ export interface PetReunionGreetingOptions {
   session: PerformanceSessionRuntime;
   controllerRef: React.RefObject<unknown>;
   showLine: (text: string, durationMs: number) => void;
+  clearLine?: () => void;
   t: (key: MessageKey) => string;
   now?: () => number;
   random?: () => number;
   lineMs?: number;
   flashMs?: number;
+}
+
+export interface PetReunionGreetingHandle {
+  /** 指针重新进入命中区时手动触发判定 */
+  poke: () => void;
+  /** 接管/门控关闭时立即释放仍占用的 face/subtitle claim 与定时器 */
+  cancel: () => void;
 }
 
 /**
@@ -35,24 +43,32 @@ export interface PetReunionGreetingOptions {
  * 返回 poke：桌宠窗自身写入 storage 不会触发本窗 storage 事件，指针重新进入
  * 桌宠时需由调用方直接调用它触发判定。
  */
-export function usePetReunionGreeting(options: PetReunionGreetingOptions): () => void {
+export function usePetReunionGreeting(options: PetReunionGreetingOptions): PetReunionGreetingHandle {
   const latest = React.useRef(options);
   latest.current = options;
   const activeIdsRef = React.useRef<Set<string>>(new Set());
   const timersRef = React.useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const serialRef = React.useRef(0);
 
+  const cancel = React.useCallback(() => {
+    const hadActive = activeIdsRef.current.size > 0 || timersRef.current.size > 0;
+    for (const handle of timersRef.current) clearTimeout(handle);
+    timersRef.current.clear();
+    for (const id of activeIdsRef.current) latest.current.session.releaseIntent(id);
+    activeIdsRef.current.clear();
+    if (hadActive) latest.current.clearLine?.();
+  }, []);
+
   React.useEffect(
-    () => () => {
-      for (const handle of timersRef.current) clearTimeout(handle);
-      timersRef.current.clear();
-      for (const id of activeIdsRef.current) latest.current.session.releaseIntent(id);
-      activeIdsRef.current.clear();
-    },
-    [],
+    () => () => cancel(),
+    [cancel],
   );
 
-  return useReunionGreeting({
+  React.useEffect(() => {
+    if (!options.enabled) cancel();
+  }, [options.enabled, cancel]);
+
+  const poke = useReunionGreeting({
     enabled: options.enabled,
     now: options.now,
     random: options.random,
@@ -98,4 +114,6 @@ export function usePetReunionGreeting(options: PetReunionGreetingOptions): () =>
       timersRef.current.add(timer);
     },
   });
+
+  return React.useMemo(() => ({ poke, cancel }), [poke, cancel]);
 }

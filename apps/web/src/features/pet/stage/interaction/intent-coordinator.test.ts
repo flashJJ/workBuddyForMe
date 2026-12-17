@@ -134,6 +134,43 @@ describe('InteractionIntentCoordinator', () => {
     coordinator.dispose();
   });
 
+  it('cancelActive 释放当前互动 claims 与旧定时器，保留最近轨迹且不触碰其他 owner', () => {
+    vi.useFakeTimers();
+    const runtime = createPerformanceSessionRuntime({ scope: 'pet' });
+    runtime.submit({
+      id: 'script-subtitle', owner: 'pet-script:a1', channel: 'subtitle', key: 'subtitle',
+      at: 0, priority: 15,
+    }, { runWriter: false });
+    let serial = 0;
+    const coordinator = new InteractionIntentCoordinator({
+      session: runtime, now: () => 1_000, createId: () => `ev-${++serial}`,
+    });
+    const execute = vi.fn();
+    coordinator.dispatch(tap, [
+      { type: 'controller.flashExpression', tag: 'joy', durationMs: 4_000 },
+      { type: 'controller.tap' },
+    ], execute, 'normal');
+    expect(runtime.getSnapshot().claims.map((claim) => claim.key).sort()).toEqual([
+      'body:upperBody', 'face', 'subtitle',
+    ]);
+    coordinator.cancelActive();
+    expect(runtime.getSnapshot().claims.map((claim) => claim.key)).toEqual(['subtitle']);
+    expect(coordinator.snapshot().current).toEqual([]);
+    expect(coordinator.snapshot().recent).toHaveLength(1);
+
+    coordinator.dispatch(tap, [
+      { type: 'controller.flashExpression', tag: 'surprise', durationMs: 5_000 },
+    ], execute, 'normal');
+    expect(runtime.getSnapshot().claims.find((claim) => claim.key === 'face')?.owner)
+      .toBe('pet-interaction:ev-2');
+    vi.advanceTimersByTime(4_100);
+    expect(runtime.getSnapshot().claims.find((claim) => claim.key === 'face')?.owner)
+      .toBe('pet-interaction:ev-2');
+    vi.advanceTimersByTime(1_000);
+    expect(runtime.getSnapshot().claims.map((claim) => claim.key)).toEqual(['subtitle']);
+    coordinator.dispose();
+  });
+
   it('同一次触摸共享 event/activity，子 Intent 保留顺序、通道、TTL 且不记录台词', () => {
     const coordinator = new InteractionIntentCoordinator({ now: () => 1_000, createId: () => 'root-1' });
     const execute = vi.fn();

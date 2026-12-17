@@ -43,6 +43,8 @@ export interface PetDirectiveOptions extends DirectiveRunOptions {
   session?: ReturnType<typeof createPerformanceSessionRuntime>;
 }
 
+export type DirectiveCancelReason = 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
+
 function readRequestId(raw: unknown): string {
   if (typeof raw === 'object' && raw !== null) {
     const id = (raw as { requestId?: unknown }).requestId;
@@ -62,8 +64,10 @@ function rejected(
   return { ok: false, reason, detail, ...(status ? { status } : {}) };
 }
 
-/** 桌宠窗订阅表演指令；返回本窗活动取消器，供拖拽等本地接管直接调用。 */
-export function usePetDirective(options: PetDirectiveOptions): () => void {
+/** 桌宠窗订阅表演指令；返回本窗活动取消器，供跨源接管传原因并直接调用。 */
+export function usePetDirective(
+  options: PetDirectiveOptions,
+): (reason?: DirectiveCancelReason, detail?: string) => void {
   const bridge = options.bridge === undefined ? getPetBridge() : options.bridge;
   const latest = React.useRef(options);
   latest.current = options;
@@ -108,8 +112,13 @@ export function usePetDirective(options: PetDirectiveOptions): () => void {
     cancelActivitySideEffects(activity, controller, latest.current.clearLine, reason, detail);
   }, [completedLoops]);
 
-  const cancelAll = React.useCallback(() => {
-    for (const activity of [...registry.values(), ...completedLoops.values()]) cancel(activity);
+  const cancelAll = React.useCallback((
+    reason: DirectiveCancelReason = 'cancelled',
+    detail = '表演已取消',
+  ) => {
+    for (const activity of [...registry.values(), ...completedLoops.values()]) {
+      cancel(activity, reason, detail);
+    }
   }, [cancel, registry, completedLoops]);
 
   React.useEffect(

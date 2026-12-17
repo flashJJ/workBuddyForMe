@@ -56,7 +56,10 @@ import { usePetDirective } from './stage/directive/hook/use-pet-directive';
 import { usePetStageRigs } from './stage/directive/use-pet-stage-rigs';
 import { resolvePetSubtitle } from './stage/subtitle';
 import { useCurrentHour, useInteractionPreemption } from './stage/interaction/use-preemption';
-import { isVoiceActive, preemptPetDrag } from './stage/interaction/preemption';
+import {
+  applyPetPreempt, availabilityPreemptSource, isVoiceActive,
+  type PetPreemptSource,
+} from './stage/interaction/preemption';
 import { useInteractionIntentCoordinator } from './stage/interaction/use-intent-coordinator';
 import { usePetInteractionDispatch } from './stage/interaction/use-pet-interaction-dispatch';
 import { usePetReunionGreeting } from './stage/interaction/use-pet-reunion-greeting';
@@ -152,6 +155,11 @@ export function PetStage({
     setLine(text);
     if (lineTimerRef.current) clearTimeout(lineTimerRef.current);
     lineTimerRef.current = setTimeout(() => setLine(''), durationMs);
+  }, []);
+  const clearLocalLine = React.useCallback(() => {
+    if (lineTimerRef.current) clearTimeout(lineTimerRef.current);
+    lineTimerRef.current = null;
+    setLine('');
   }, []);
   // v6.3 M4：表演台词单独分桶，优先级高于语音字幕与本地短句
   const [performanceLine, setPerformanceLine] = React.useState('');
@@ -328,6 +336,23 @@ export function PetStage({
     lastVoiceResetRef.current = voiceResetRevision;
     interactionCoordinator.resetVoice();
   }
+  // v7.71 U2-1：桌宠打开时由本窗承接久别重逢，经 petSession 的 face/subtitle 通道提交并精确释放
+  const reunion = usePetReunionGreeting({
+    enabled: linesEnabled && emotionEnabled && !inDnd && !sleeping && voiceState === 'idle' && !script.isPlaying(),
+    session: petSession, controllerRef, showLine, clearLine: clearLocalLine, t,
+  });
+  // 跨源接管统一走同一取消表：脚本、指令、互动 claims、重逢 claims，再清瞬态表现回安全 idle
+  const applyTakeover = React.useCallback((source: PetPreemptSource) => {
+    applyPetPreempt(source, {
+      script: (reason) => script.cancel(reason),
+      directive: (reason, detail) => cancelDirectives(reason, detail),
+      interaction: () => interactionCoordinator.cancelActive(),
+      reunion: () => reunion.cancel(),
+    });
+    (controllerRef.current as { clearFlash?: () => void } | null)?.clearFlash?.();
+    clearPerformanceLine();
+    clearLocalLine();
+  }, [cancelDirectives, clearLocalLine, clearPerformanceLine, interactionCoordinator, reunion, script]);
   const resolveAndDispatch = usePetInteractionDispatch({
     coordinator: interactionCoordinator,
     executorRef,
@@ -344,16 +369,13 @@ export function PetStage({
     sleeping,
     faceAway,
     getHasTapClip: () => Boolean((controllerRef.current as any)?.tapClip),
-    onVoiceStart: () => script.cancel('voice'),
-    onAvailabilityEnter: () => script.cancel('sleep'),
-    onDragBegin: () => preemptPetDrag(script.cancel, cancelDirectives),
+    onVoiceStart: () => applyTakeover('voice'),
+    onAvailabilityEnter: (source) => applyTakeover(
+      availabilityPreemptSource(source, { sleeping, quiet, dnd: inDnd }),
+    ),
+    onDragBegin: () => applyTakeover('drag'),
     markActivity,
     reportFirstTouch,
-  });
-  // v7.71 U2-1：桌宠打开时由本窗承接久别重逢，经 petSession 的 face/subtitle 通道提交并精确释放
-  const pokeReunion = usePetReunionGreeting({
-    enabled: linesEnabled && emotionEnabled && !inDnd && !sleeping && voiceState === 'idle' && !script.isPlaying(),
-    session: petSession, controllerRef, showLine, t,
   });
   const voiceActive = isVoiceActive(voiceState);
   const onLocalVoiceEdge = React.useCallback((active: boolean) => {
@@ -383,7 +405,7 @@ export function PetStage({
   }, [resolveAndDispatch]);
 
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
-  usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled, onReenter: pokeReunion });
+  usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled, onReenter: reunion.poke });
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-transparent" data-presence={presenceState} data-typing={typing ? '1' : '0'}>
       <div className="absolute inset-0"><PetBackground />
