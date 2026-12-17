@@ -130,6 +130,7 @@ export function ChatPage({
     ttsEnabled: companion.ttsGated, // v6.5 M3：窗口静音/失焦降级后事件脚本不再申请 TTS
     ttsReady: Boolean(companion.voiceModelStatus?.ttsReady),
     convLocked: session.streaming || handsfree.voiceState !== 'idle',
+    petOpen,
     ttsSpeaking: companion.playback.speaking,
     playback: companion.playback,
   });

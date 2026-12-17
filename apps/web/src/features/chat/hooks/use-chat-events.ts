@@ -21,6 +21,8 @@ export interface UseChatEventsArgs {
   ttsEnabled: boolean;
   ttsReady: boolean;
   convLocked: boolean;
+  /** v7.71 U2-1：桌宠窗已打开时由 PetStage 承接久别重逢，主窗不同时触发 */
+  petOpen?: boolean;
   /** TTS 播放队列正在出声 */
   ttsSpeaking: boolean;
   /** 复用 v1.6 唯一 AudioPlaybackQueue 的三个稳定回调 */
@@ -73,7 +75,8 @@ export function useChatEvents(args: UseChatEventsArgs): ChatEventState {
     enabled: args.hasChatModel && hasOutlet && eventsEnabled,
     reunionEnabled:
       args.settings?.emotionEnabled !== false &&
-      args.settings?.interactionLinesEnabled !== false,
+      args.settings?.interactionLinesEnabled !== false &&
+      !args.petOpen,
     assistantId: args.assistantId,
     intimacy: emotionState?.relation.intimacy ?? 0,
     emotionState,

@@ -59,6 +59,7 @@ import { useCurrentHour, useInteractionPreemption } from './stage/interaction/us
 import { isVoiceActive, preemptPetDrag } from './stage/interaction/preemption';
 import { useInteractionIntentCoordinator } from './stage/interaction/use-intent-coordinator';
 import { usePetInteractionDispatch } from './stage/interaction/use-pet-interaction-dispatch';
+import { usePetReunionGreeting } from './stage/interaction/use-pet-reunion-greeting';
 import { createPerformanceSessionRuntime } from '@/features/stage/session';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
@@ -349,6 +350,11 @@ export function PetStage({
     markActivity,
     reportFirstTouch,
   });
+  // v7.71 U2-1：桌宠打开时由本窗承接久别重逢，经 petSession 的 face/subtitle 通道提交并精确释放
+  const pokeReunion = usePetReunionGreeting({
+    enabled: linesEnabled && emotionEnabled && !inDnd && !sleeping && voiceState === 'idle' && !script.isPlaying(),
+    session: petSession, controllerRef, showLine, t,
+  });
   const voiceActive = isVoiceActive(voiceState);
   const onLocalVoiceEdge = React.useCallback((active: boolean) => {
     resolveAndDispatch({ kind: 'system', signal: active ? 'voice-start' : 'voice-end' });
@@ -377,7 +383,7 @@ export function PetStage({
   }, [resolveAndDispatch]);
 
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
-  usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled });
+  usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled, onReenter: pokeReunion });
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-transparent" data-presence={presenceState} data-typing={typing ? '1' : '0'}>
       <div className="absolute inset-0"><PetBackground />
