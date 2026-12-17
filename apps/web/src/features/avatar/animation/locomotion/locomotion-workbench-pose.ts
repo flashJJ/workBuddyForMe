@@ -105,7 +105,7 @@ export function applyGaitPose(
     applyWorldDelta(hips, baseOf(hips), new THREE.Quaternion().setFromAxisAngle(up, totalYaw));
     scene.updateMatrixWorld(true);
   }
-  if (ownership.upperBody) {
+  if (ownership.spine) {
     const spine = c.nodes.spine;
     if (spine && pose.chestYawRad !== pose.pelvisYawRad) {
       // 脊柱相对骨盆反向扭转，使胸/肩总世界 yaw 达到 pose.yaw + pose.chestYawRad。
@@ -113,6 +113,8 @@ export function applyGaitPose(
         new THREE.Quaternion().setFromAxisAngle(up, pose.chestYawRad - pose.pelvisYawRad));
       scene.updateMatrixWorld(true);
     }
+  }
+  if (ownership.arms) {
     for (const side of ['left', 'right'] as const) {
       const arm = c.nodes[`${side}UpperArm`]!;
       const swingQ = new THREE.Quaternion().setFromAxisAngle(bodyLeft, -pose.armSwing[side]);

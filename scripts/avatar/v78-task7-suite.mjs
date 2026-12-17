@@ -589,7 +589,7 @@ async function destroyFocusHelper(app) {
   }).catch(() => null);
 }
 
-async function focusMainWindow(app) {
+export async function focusMainWindow(app) {
   const hwndResult = await app.evaluate(({ BrowserWindow, app: electronApp, screen }) => {
     const main = BrowserWindow.getAllWindows().find((w) => {
       const url = w.webContents.getURL();

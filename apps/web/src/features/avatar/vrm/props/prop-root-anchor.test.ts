@@ -49,7 +49,7 @@ describe('v7.7 控制器同帧顺序', () => {
       propAnchor: { x: 0.75, y: 0.5, z: 0, yaw: 0.2 }, propScale: 1,
       setLiveliness() {}, resetOverlayBones() {}, rememberFrame() {}, restoreMixerFrame() {},
       captureMixerPose() {}, advanceFrame() { events.push('advance'); }, applySquash() {},
-      prepareAttentionTurn() {}, freezeOrientation() { events.push('orientation'); }, applyHeadOverlay() {},
+      prepareAttentionTurn() {}, setRoamingActive() {}, freezeOrientation() { events.push('orientation'); }, applyHeadOverlay() {},
       applyInteractionAngles() {}, relaxArms() {}, applyBodyIdle() { scene.position.x = 0.75; events.push('body'); },
       applyStageLimbFidget() {}, applyPropHold() {}, clampHeadComposite() {}, applyMorph() {},
     };

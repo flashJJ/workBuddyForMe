@@ -58,10 +58,49 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     }
   });
 
+  it('场景缩放/位移后 recapture 使用真实世界腿长与地面，不沿用未取景基准', () => {
+    const { vrm, nodes } = makeRig();
+    const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
+    layer.recapture();
+    const before = layer.captureDebug!;
+    expect(before.rig.upperLegLength).toBeGreaterThan(0.38);
+    vrm.scene.scale.set(0.5, 0.5, 0.5);
+    vrm.scene.position.set(2, -0.1, 3);
+    vrm.scene.updateMatrixWorld(true);
+    expect(layer.recapture()).toBe(true);
+    const after = layer.captureDebug!;
+    expect(after.rig.upperLegLength).toBeCloseTo(before.rig.upperLegLength * 0.5, 6);
+    expect(after.origin.y).toBeCloseTo(before.origin.y * 0.5 - 0.1, 6);
+    expect(after.hipsBaseWorld.x).toBeCloseTo(before.hipsBaseWorld.x * 0.5 + 2, 6);
+    expect(nodes.leftUpperLeg!.getWorldPosition(new THREE.Vector3()).x)
+      .toBeCloseTo(after.hipsBaseWorld.x + 0.045, 6);
+  });
+
+  it('行走中 fit/chibi 重捕获保留相位与 idle 基线，不把迈步姿态写成基准', () => {
+    const { vrm, nodes } = makeRig();
+    const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
+    layer.recapture();
+    const motion = moving({ movementId: 'roam-resize' });
+    for (let i = 0; i < 8; i += 1) layer.applyFrame(1 / 30, motion, false);
+    const phaseBefore = layer.snapshot().phase;
+    const speedBefore = layer.snapshot().speed;
+    const idleLegQ = layer.captureDebug!.baselineLocal.get(nodes.leftUpperLeg!)!.quaternion.clone();
+    expect(nodes.leftUpperLeg!.quaternion.angleTo(idleLegQ)).toBeGreaterThan(1e-5);
+    vrm.scene.scale.set(0.9, 0.9, 0.9);
+    vrm.scene.updateMatrixWorld(true);
+    expect(layer.recapture()).toBe(true);
+    expect(layer.snapshot().phase).toBeCloseTo(phaseBefore!, 8);
+    expect(layer.snapshot().speed).toBeCloseTo(speedBefore, 8);
+    expect(layer.baselineMovement).toBe('roam-resize');
+    expect(layer.captureDebug!.baselineLocal.get(nodes.leftUpperLeg!)!.quaternion.angleTo(idleLegQ))
+      .toBeLessThan(1e-6);
+  });
+
   it('相机取景后重标定：构造时预取景 z=2.5 不锁死 dipToMeters', () => {
     const { vrm } = makeRig();
     const camera = { fov: 35, position: { z: 2.5 } };
     const layer = new RoamingGaitLayer(vrm, camera, 480);
+    layer.recapture();
     const before = layer.snapshot().dipToMeters;
     expect(before).toBeCloseTo(0.00328436, 6);
     camera.position.z = 3;
@@ -70,14 +109,28 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     expect(after).toBeGreaterThan(before * 1.15);
   });
 
-  it('仅写腿/脚/髋根（上半身保持基线）；停止后 ≤300ms 收敛且之后不再写骨', () => {
+  it('写腿/脚/髋根与手臂反向摆动，脊柱保持基线；停止后 ≤300ms 收敛且之后不再写骨', () => {
     const { vrm, nodes } = makeRig();
-    const upperBefore = ['spine', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm']
-      .map((name) => nodes[name]!.quaternion.toArray());
+    const spineBefore = nodes.spine!.quaternion.toArray();
+    const armBefore = ['leftUpperArm', 'rightUpperArm'].map((name) => nodes[name]!.quaternion.toArray());
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
+    expect(layer.ready).toBe(false);
+    expect(layer.recapture()).toBe(true);
     expect(layer.ready).toBe(true);
     const motion = moving();
     expect(layer.willClaim(motion, false)).toBe(true);
+    nodes.leftUpperArm!.quaternion.setFromEuler(new THREE.Euler(0, 0, 1.1));
+    const idleArmQ = nodes.leftUpperArm!.quaternion.clone();
+    layer.applyFrame(1 / 30, { ...motion, movementId: 'roam-idle-baseline' }, false);
+    expect(layer.baselineMovement).toBe('roam-idle-baseline');
+    const capturedArmBase = layer.captureDebug?.baselineLocal.get(nodes.leftUpperArm!)?.quaternion;
+    expect(capturedArmBase).toBeDefined();
+    expect(capturedArmBase!.angleTo(idleArmQ)).toBeLessThan(1e-6);
+    const baselineAfterStart = capturedArmBase!.clone();
+    layer.applyFrame(1 / 30, { ...motion, movementId: 'roam-continues' }, false);
+    expect(layer.baselineMovement).toBe('roam-continues');
+    expect(layer.captureDebug?.baselineLocal.get(nodes.leftUpperArm!)?.quaternion)
+      .toEqual(baselineAfterStart);
     const hipBefore = nodes.hips!.position.toArray();
     const footBefore = nodes.leftFoot!.getWorldPosition(new THREE.Vector3()).toArray();
     let applied = 0;
@@ -91,9 +144,9 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
       nodes.leftFoot!.getWorldPosition(new THREE.Vector3()).toArray()
         .some((v, i) => Math.abs(v - footBefore[i]!) > 1e-5);
     expect(moved).toBe(true);
-    const upperAfter = ['spine', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm']
-      .map((name) => nodes[name]!.quaternion.toArray());
-    expect(upperAfter).toEqual(upperBefore);
+    expect(nodes.spine!.quaternion.toArray()).toEqual(spineBefore);
+    const armAfter = ['leftUpperArm', 'rightUpperArm'].map((name) => nodes[name]!.quaternion.toArray());
+    expect(armAfter.some((q, i) => q.some((v, j) => Math.abs(v - (armBefore[i]?.[j] ?? 0)) > 1e-6))).toBe(true);
 
     const stopMotion = stopped();
     let frames = 0;
@@ -112,13 +165,19 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     layer.dispose();
   });
 
-  it('让位时 willClaim=false 且不写骨；帧台账仅 claim 左右腿/脚，不覆盖上半身', () => {
+  it('让位时 willClaim=false 且不写骨；帧台账按实际写者 claim 腿和双臂', () => {
     const { vrm, nodes } = makeRig();
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
+    layer.recapture();
     const before = nodes.hips!.position.toArray();
     expect(layer.willClaim(moving(), true)).toBe(false);
+    layer.applyFrame(1 / 30, moving({ movementId: 'roam-before-block' }), false);
+    expect(layer.snapshot().speed).toBeGreaterThan(0);
     expect(layer.applyFrame(1 / 30, moving(), true)).toBe(false);
-    expect(nodes.hips!.position.toArray()).toEqual(before);
+    expect(nodes.hips!.position.toArray()).not.toEqual(before);
+    expect(layer.snapshot().speed).toBe(0);
+    expect(layer.baselineMovement).toBeNull();
+    expect(layer.willClaim(moving(), false)).toBe(true);
 
     const poseStub = {
       behavior: { id: null, weight: 0 }, behaviorClaims: [], stageStanceEnabled: false,
@@ -127,7 +186,7 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     const ledger = new VrmFrameLedger(poseStub as never);
     ledger.beginFrame({
       procedural: true, gazeWeight: 1, relaxWeight: 0, accent: null, reaction: null,
-      propHold: null, scriptMotion: null, locomotion: true,
+      propHold: null, scriptMotion: null, locomotion: true, locomotionArms: true,
     });
     ledger.commit(0);
     const snap = ledger.snapshot;
@@ -135,9 +194,20 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     expect(winner('leftLeg')).toBe('locomotion:gait');
     expect(winner('rightLeg')).toBe('locomotion:gait');
     expect(winner('spine')).not.toBe('locomotion:gait');
-    expect(winner('leftArm')).not.toBe('locomotion:gait');
-    expect(winner('rightArm')).not.toBe('locomotion:gait');
+    expect(winner('leftArm')).toBe('locomotion:gait');
+    expect(winner('rightArm')).toBe('locomotion:gait');
     expect(snap.conflictCount).toBe(0);
+
+    const gestureLedger = new VrmFrameLedger(poseStub as never);
+    gestureLedger.beginFrame({
+      procedural: true, gazeWeight: 1, relaxWeight: 0, accent: null, reaction: null,
+      propHold: null, scriptMotion: null, locomotion: true, locomotionArms: false,
+    });
+    gestureLedger.commit(0);
+    const gestureWinner = (region: string) => gestureLedger.snapshot.regions
+      .find((r) => r.region === region)?.winner?.owner ?? null;
+    expect(gestureWinner('leftLeg')).toBe('locomotion:gait');
+    expect(gestureWinner('leftArm')).not.toBe('locomotion:gait');
 
     // 持物/坐姿/scriptBusy 时即使误传 locomotion 也不 claim 腿
     const propLedger = new VrmFrameLedger({ ...poseStub, seated: true } as never);

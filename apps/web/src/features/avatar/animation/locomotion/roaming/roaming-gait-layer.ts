@@ -1,24 +1,35 @@
 /**
  * v7.8 Task 5：产品渲染层漫游步态（仅拥有腿/脚/髋根，复用 Task 2/3 步态与 IK）。
  * - 输入来自主进程实测 bounds 速度（经 PetRoamingMotionTracker 校验）而非只信目标速度；
- * - 上半身/脊柱/手臂完全不写，由 face/gaze/gesture/prop/script/sit 通道负责；
+ * - 脊柱继续让给 gaze/pose；手臂在无 gesture/prop/script 时由本层反向摆动；
  * - 持物/坐姿/scriptBusy/行为/睡眠/抬起/预览/舞台移动时整层让位；
  * - 停止后按冻结 300ms 窗口收敛回 idle，之后不再写骨，交还正常待机。
  */
 import type { VRM } from '@pixiv/three-vrm';
 import type { PetRoamingMotionState } from '@wbfm/shared/pet';
 import { captureGaitRig, type CapturedGaitRig } from '../locomotion-workbench-capture';
-import { applyGaitPose, resetOwnedBaseline } from '../locomotion-workbench-pose';
+import {
+  applyGaitPose, resetOwnedBaseline, restoreOwnedPose, snapshotOwnedPose,
+} from '../locomotion-workbench-pose';
 import {
   createGaitProfile, createGaitState, stepGaitState,
   type GaitProfile, type GaitState,
 } from '../gait-trajectory';
-import { LOCOMOTION_ROOT_BONES, type LocomotionOwnership } from '../compat/ownership';
+import { LOCOMOTION_ROOT_BONES, LOCOMOTION_UPPER_BONES, type LocomotionOwnership } from '../compat/ownership';
 
 export const ROAMING_STOP_MAX_MS = 300;
-const LOWER_BODY_OWNERSHIP: LocomotionOwnership = {
+/**
+ * 产品帧里 gaze/attention 可能常驻：脊柱仍让给 gaze/pose 通道；
+ * 但手臂没有 prop/script/gesture（blocked 已排除），允许反向摆动。
+ */
+const LEGS_ONLY_OWNERSHIP: LocomotionOwnership = {
   legs: true, hipsRoot: true, upperBody: false, spine: false, arms: false,
   upperBodyYielded: true, activeStubs: ['upperBodyGesture'], ownedBones: [...LOCOMOTION_ROOT_BONES],
+};
+const ARMS_SWING_OWNERSHIP: LocomotionOwnership = {
+  ...LEGS_ONLY_OWNERSHIP,
+  upperBody: true, arms: true, activeStubs: ['gaze'],
+  ownedBones: [...LOCOMOTION_ROOT_BONES, ...LOCOMOTION_UPPER_BONES.filter((name) => name !== 'spine')],
 };
 
 export interface RoamingBlockInput {
@@ -65,8 +76,8 @@ export interface RoamingGaitSnapshot {
 }
 
 export class RoamingGaitLayer {
-  private readonly captured: CapturedGaitRig | null;
-  private readonly profile: GaitProfile | null;
+  private captured: CapturedGaitRig | null = null;
+  private profile: GaitProfile | null = null;
   private state: GaitState | null = null;
   private readonly cameraRef: { fov?: number; position?: { z?: number } };
   private moving = false;
@@ -75,6 +86,7 @@ export class RoamingGaitLayer {
   private lastDirection: 1 | -1 = 1;
   private lastYaw = 0;
   private appliedFrames = 0;
+  private baselineMovementId: string | null = null;
 
   constructor(
     private readonly vrm: VRM,
@@ -82,9 +94,35 @@ export class RoamingGaitLayer {
     private readonly hostHeight = 481,
   ) {
     this.cameraRef = camera;
-    this.captured = captureGaitRig(vrm);
-    this.profile = this.captured ? createGaitProfile(this.captured.rig) : null;
-    this.state = this.captured ? createGaitState(this.captured.rig) : null;
+  }
+
+  /**
+   * 必须在 scene.add + fitVrmToCamera/chibi 之后调用：捕获的是场景缩放/位移后的
+   * 世界坐标、骨长和地面。构造时 scene 尚未入场景，提前捕获会把未缩放坐标带入 IK。
+   */
+  recapture(options: { refreshLocalBaseline?: boolean } = {}): boolean {
+    const previous = this.captured;
+    const previousState = this.state;
+    const previousMovement = this.baselineMovementId;
+    const active = this.moving || this.settling || (previousState?.speed ?? 0) > 1e-6;
+    // fit/chibi 重捕获不能把当前迈步或手势姿态变成 idle 基线：先暂存当前姿态，
+    // 复位到上一基线后测量，再还原。只有静止 idle 起步才显式采样当前姿态。
+    const preserveBaseline = Boolean(previous) && options.refreshLocalBaseline !== true;
+    const currentPose = preserveBaseline && previous
+      ? snapshotOwnedPose(previous, ARMS_SWING_OWNERSHIP) : null;
+    if (currentPose && previous) resetOwnedBaseline(previous, ARMS_SWING_OWNERSHIP);
+    const captured = captureGaitRig(this.vrm);
+    if (!captured) {
+      if (currentPose) restoreOwnedPose(currentPose);
+      return false;
+    }
+    if (currentPose) restoreOwnedPose(currentPose);
+    this.captured = captured;
+    this.profile = createGaitProfile(captured.rig);
+    this.state = active && previousState ? previousState : createGaitState(captured.rig);
+    this.lastSupportBoth = false;
+    this.baselineMovementId = active ? previousMovement : null;
+    return Boolean(this.profile && this.state);
   }
 
   /** 相机在构造后由取景改为 z=3 等，必须按当前相机重算，不能锁死预取景值。 */
@@ -96,33 +134,59 @@ export class RoamingGaitLayer {
     return Boolean(this.captured && this.profile && this.state);
   }
 
+  /** 供真机排查读取只读捕获基准；生产逻辑不依赖它。 */
+  get captureDebug(): CapturedGaitRig | null { return this.captured; }
+
+  /** 只读：当前 movementId 是否已按 idle 基线重捕获。 */
+  get baselineMovement(): string | null { return this.baselineMovementId; }
+
   /** 当前帧是否将写腿/脚/髋根（供帧台账 claim；被占时让位不 claim）。 */
   willClaim(motion: PetRoamingMotionState | null, blocked: boolean): boolean {
     if (!this.ready || blocked) return false;
     return Boolean(motion?.moving) || this.moving || this.settling;
   }
 
-  /** 在 VrmPoseLayer 写完身体后调用；返回本帧是否写入了 locomotion 通道。 */
-  applyFrame(dt: number, motion: PetRoamingMotionState | null, blocked: boolean): boolean {
+  /** 在 VrmPoseLayer 写完身体后调用；armsAllowed=false 时只写腿，手势/互动继续拥有双臂。 */
+  applyFrame(dt: number, motion: PetRoamingMotionState | null, blocked: boolean, armsAllowed = true): boolean {
     if (!this.ready || !this.captured || !this.profile || !this.state) return false;
     if (blocked) {
-      // 让位：不 reset 其它层已写的腿（坐姿/剧本会自己写），下一帧从当前状态安全退出
+      // 让位：不 reset 其它层已写的腿（坐姿/剧本会自己写），下一帧从当前状态安全退出。
+      // 速度必须归零，否则恢复时会沿用阻塞前速度；清 movementId 让下次起步重捕 idle 手臂基线。
       this.moving = false;
       this.settling = false;
       this.settleMs = 0;
+      this.baselineMovementId = null;
+      if (this.state) this.state = { ...this.state, speed: 0, turnRate: 0 };
       return false;
     }
     const stepDt = Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
     if (motion?.moving) {
+      // 仅从静止 idle 起步时刷新 local 基线（此时 idle 手臂已写入，不是首帧前
+      // T/A-pose）。连续行走中换 movementId 不能把当前迈步姿态误捕成腿部基线。
+      if (this.baselineMovementId !== motion.movementId) {
+        const startingFromIdle = !this.moving && !this.settling && (this.state?.speed ?? 0) <= 1e-6;
+        if (startingFromIdle) {
+          const phase = this.state?.phase ?? 0;
+          const root = this.state?.root ?? { x: 0, z: 0 };
+          const yaw = this.lastYaw;
+          if (this.recapture({ refreshLocalBaseline: true }) && this.state) {
+            // 保留相位/根位移进度，只替换几何与 local 姿态基线。
+            this.state = { ...this.state, phase, root, yaw };
+          }
+        }
+        this.baselineMovementId = motion.movementId;
+      }
       const direction: 1 | -1 = motion.direction === 0 ? this.lastDirection : motion.direction;
       this.lastDirection = direction;
+      // VRM0 已由 VRMUtils.rotateVRM0 旋转归一化，captured.forwardAxis 与
+      // VRM1 同为局部 +Z；窗口向右（世界 +X）对应 +π/2，向左 -π/2。
       this.lastYaw = direction > 0 ? Math.PI / 2 : -Math.PI / 2;
       const speedWorld = Math.min(this.profile.maxSpeed,
         Math.max(0, motion.actualSpeedDip * this.currentDipToMeters()));
       this.moving = true;
       this.settling = false;
       this.settleMs = 0;
-      return this.stepAndApply(stepDt, speedWorld);
+      return this.stepAndApply(stepDt, speedWorld, armsAllowed);
     }
     if (this.moving || this.settling) {
       this.moving = false;
@@ -133,7 +197,7 @@ export class RoamingGaitLayer {
         this.settleMs = 0;
         return false;
       }
-      const applied = this.stepAndApply(stepDt, 0);
+      const applied = this.stepAndApply(stepDt, 0, armsAllowed);
       if (this.state.speed <= 1e-4 && this.state.speed === 0) {
         // 姿态已到双支撑 / speed=0：本帧写完，下一帧交还待机（≤300ms）
         const settled = applied && this.lastPoseSupportBoth();
@@ -157,7 +221,7 @@ export class RoamingGaitLayer {
     this.moving = false;
     this.settling = false;
     if (this.captured) {
-      resetOwnedBaseline(this.captured, LOWER_BODY_OWNERSHIP);
+      resetOwnedBaseline(this.captured, ARMS_SWING_OWNERSHIP);
       this.vrm.scene.updateMatrixWorld(true);
     }
   }
@@ -168,14 +232,15 @@ export class RoamingGaitLayer {
     return this.lastSupportBoth;
   }
 
-  private stepAndApply(dt: number, targetSpeed: number): boolean {
+  private stepAndApply(dt: number, targetSpeed: number, armsAllowed: boolean): boolean {
     if (!this.captured || !this.profile || !this.state) return false;
     const seeded: GaitState = { ...this.state, yaw: this.lastYaw };
     const next = stepGaitState(seeded, { speed: targetSpeed, turnRate: 0 }, dt, this.captured.rig, this.profile);
     if (!next) return false;
     this.state = next.state;
     this.lastSupportBoth = Boolean(next.pose.support.left.stance && next.pose.support.right.stance);
-    const applied = applyGaitPose(this.captured, this.vrm.scene, next.pose, LOWER_BODY_OWNERSHIP);
+    const ownership = armsAllowed ? ARMS_SWING_OWNERSHIP : LEGS_ONLY_OWNERSHIP;
+    const applied = applyGaitPose(this.captured, this.vrm.scene, next.pose, ownership);
     if (applied.errors === 0) this.appliedFrames += 1;
     return applied.errors === 0;
   }

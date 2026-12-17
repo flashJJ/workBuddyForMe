@@ -88,6 +88,8 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
     propHold: propHold !== null,
   });
   const roamingClaim = state.roaming?.willClaim(roamingMotion, roamingBlocked) ?? false;
+  // 台词/动作手势与交互期间只让步双臂；腿仍可步行，脊柱继续由现有姿态通道拥有。
+  const roamingArms = roamingClaim && !mixer.hasGesture && phase === 'idle';
   pose.prepareAttentionTurn({ now: Date.now(), dt: state.dt, movementYaw: 0 });
   pose.freezeOrientation(state.t, state.dt, procedural, gazeWeight);
   pose.applyHeadOverlay(state.t, procedural, state.dt, gazeWeight, propHold?.hand ?? null);
@@ -97,19 +99,24 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
     !pose.reacting && !pose.seated && pose.behavior.id === null && pose.accent === null &&
     pose.scriptMotion === null;
   const relaxWeight = !relaxable ? 0 : procedural ? 1 : mixer.idleClipAnimatesArms ? 0 : 1;
+  // 摆臂与 idle:relax 同属 motion 优先级；漫游帧直接不启用垂臂 claim，避免假冲突。
+  const frameRelaxWeight = roamingArms ? 0 : relaxWeight;
   state.frames.beginFrame({
-    procedural, gazeWeight, relaxWeight, accent: pose.accent,
+    procedural, gazeWeight, relaxWeight: frameRelaxWeight, accent: pose.accent,
     reaction: pose.reaction, propHold, scriptMotion: pose.scriptMotion, locomotion: roamingClaim,
+    locomotionArms: roamingArms,
   });
-  if (relaxWeight > 0 && state.frames.allows('idle:relax')) pose.relaxArms(relaxWeight, state.t);
-  else if (relaxable && state.frames.allows('idle:relax')) pose.guardArmHang(state.t);
+  if (!roamingArms) {
+    if (frameRelaxWeight > 0 && state.frames.allows('idle:relax')) pose.relaxArms(frameRelaxWeight, state.t);
+    else if (relaxable && state.frames.allows('idle:relax')) pose.guardArmHang(state.t);
+  }
   const limbBlocked = state.sleeping || state.faceAway || state.raised || pose.reacting ||
     pose.seated || pose.previewing || pose.accent !== null || pose.behavior.id !== null ||
     pose.scriptMotion !== null || mixer.hasGesture || phase !== 'idle' ||
     pose.stageMove.moving || propHold !== null;
   pose.setRoamingActive(roamingClaim);
   pose.applyBodyIdle(state.t, state.dt, interaction.isLooping, procedural, state.speaking);
-  state.roaming?.applyFrame(state.dt, roamingMotion, roamingBlocked);
+  state.roaming?.applyFrame(state.dt, roamingMotion, roamingBlocked, roamingArms);
   props.syncRoot(pose.propAnchor, pose.propScale);
   state.seats.updateSequence(state.dt * 1000);
   pose.applyStageLimbFidget(performance.now(), limbBlocked);

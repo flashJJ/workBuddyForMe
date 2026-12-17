@@ -38,8 +38,10 @@ export interface FrameRecordContext {
   scriptMotion?: string | null;
   /** S1 持物手型：只 claim 持物那只手，高于垂臂/行为 */
   propHold?: PropHold | null;
-  /** v7.8 Task 5：漫游步态活跃时只 claim 左右腿/脚（上半身仍归其它通道） */
+  /** v7.8：漫游步态活跃时 claim 左右腿/脚；无手势时额外 claim 双臂摆动 */
   locomotion?: boolean;
+  /** 本帧步态层是否真的写双臂（mixer.hasGesture/交互时为 false） */
+  locomotionArms?: boolean;
 }
 
 export class VrmFrameLedger {
@@ -173,14 +175,16 @@ export class VrmFrameLedger {
       });
     }
     if (ctx.locomotion && !ctx.propHold && !this.pose.seated && !ctx.scriptMotion) {
+      const owner = 'locomotion:gait';
       this.ledger.claimMask(LEGS, {
-        owner: 'locomotion:gait',
-        layer: 'motion',
-        mode: 'override',
-        priority: FRAME_PRIORITY.motion,
-        weight: 1,
-        intent: 'roam',
+        owner, layer: 'motion', mode: 'override', priority: FRAME_PRIORITY.motion, weight: 1, intent: 'roam',
       });
+      if (ctx.locomotionArms) {
+        this.ledger.claimMask(ARMS, {
+          owner, layer: 'motion', mode: 'override', priority: FRAME_PRIORITY.motion,
+          weight: 1, intent: 'roam-arm-swing',
+        });
+      }
     }
 
     this.plan = new FramePlan(this.ledger.resolve());
