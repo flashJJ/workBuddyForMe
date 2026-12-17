@@ -61,6 +61,16 @@ export function parseCapabilityZip(
   } catch {
     throw ApiError.validation(`${CAPABILITY_MANIFEST_FILE} 不是合法 JSON`);
   }
+  // v7.71 U6-2：越权桌面 capability 默认拒绝（即使未来扩展权限枚举也不得经由清单放行）
+  const rawPermissions = raw && typeof raw === 'object'
+    ? (raw as { permissions?: unknown }).permissions
+    : undefined;
+  if (Array.isArray(rawPermissions)) {
+    const forbidden = rawPermissions.find(
+      (item) => typeof item === 'string' && /^desktop[:.-]/i.test(item),
+    );
+    if (forbidden) throw ApiError.validation(`能力包不允许声明桌面能力：${String(forbidden)}`);
+  }
   const parsed = capabilityManifestSchema.safeParse(raw);
   if (!parsed.success) {
     throw ApiError.validation(
@@ -127,6 +137,7 @@ const ENTRY_SIZE_LIMITS: Partial<Record<CapabilityKind, number>> = {
   'pet-action': 32 * 1024,
   'motion-pack': 256 * 1024,
   'scene-pack': 512 * 1024,
+  'content-pack': 256 * 1024,
   'prop-pack': 64 * 1024,
 };
 

@@ -81,6 +81,66 @@ describe('scene-content-service（v4.3 M2）', () => {
     expect(first).not.toBe(second);
   });
 
+  it('v7.71 U6-2：统一内容包的场景与交互链进入快照，停用后撤回', () => {
+    const manifest = {
+      id: 'com.test.content-pack',
+      version: '1.0.0',
+      kind: 'content-pack',
+      name: '统一内容包',
+      description: '',
+      permissions: ['content:pack'],
+      entry: 'payload/content-pack.json',
+      dependencies: [],
+      checksums: {},
+    } as unknown as CapabilityManifest;
+    createCapabilityRepository(db).create({ manifest, status: 'enabled', effectRef: 'com.test.content-pack' });
+    mkdirSync(join(root, 'com.test.content-pack', 'payload'), { recursive: true });
+    writeFileSync(
+      join(root, 'com.test.content-pack', 'payload/content-pack.json'),
+      JSON.stringify({
+        name: '统一内容包',
+        actions: ['procedural:motion.wave'],
+        interactions: [
+          {
+            id: 'pack.test.hello', triggerKey: 'touch::head::tap', priority: 'normal', cooldownMs: 500,
+            actions: [{ type: 'controller.flashExpression', tag: 'joy', durationMs: 1000 }],
+          },
+        ],
+        scenes: [
+          {
+            id: 'pack.test.content-nod',
+            triggers: ['touch::head::tap'],
+            beats: [{ at: 0, cue: { kind: 'gesture', gesture: 'nod' } }],
+          },
+        ],
+      }),
+    );
+    const service = createSceneContentService({ db, rootDir: root });
+    const content = service.get();
+    expect(content.scenes.map((scene) => scene.id)).toEqual(['pack.test.content-nod']);
+    expect(content.interactions?.map((item) => item.id)).toEqual(['pack.test.hello']);
+    expect(content.version).toMatch(/^packs:/);
+
+    createCapabilityRepository(db).update('com.test.content-pack', { status: 'disabled', effectRef: null });
+    expect(service.get()).toEqual({ version: 'none', scenes: [] });
+  });
+
+  it('v7.71 U6-2：跨包统一内容包交互链/场景冲突拒绝合并', () => {
+    const source = {
+      id: 'com.test.content-a', version: '1.0.0',
+      scenes: [{
+        id: 'pack.test.same', triggers: [], priority: 2 as const, cooldownMs: 0, interrupt: 'all' as const,
+        beats: [{ at: 0, cue: { kind: 'gesture' as const, gesture: 'nod' as const } }],
+      }],
+      interactions: [{
+        id: 'pack.test.chain', triggerKey: 'touch::head::tap', priority: 'normal' as const, cooldownMs: 1,
+        actions: [{ type: 'controller.tap' as const }],
+      }],
+    };
+    expect(() => mergeSceneContent([], [source])).not.toThrow();
+    expect(() => mergeSceneContent([], [source, { ...source, id: 'com.test.content-b' }])).toThrow(/冲突/);
+  });
+
   it('跨包 id 冲突拒绝合并', () => {
     const source: ScenePackSource = {
       id: 'a',

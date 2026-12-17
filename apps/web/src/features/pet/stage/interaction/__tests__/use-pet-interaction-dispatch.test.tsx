@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { InteractionEvent } from '@wbfm/shared/schemas';
+import {
+  buildInteractionGraph,
+  compileContentPackInteractions,
+  type InteractionEvent,
+} from '@wbfm/shared/schemas';
 import { TriggerBus } from '@/features/interaction';
 import { createPerformanceSessionRuntime } from '@/features/stage/session';
 import { InteractionIntentCoordinator } from '../intent-coordinator';
@@ -25,6 +29,7 @@ function setup(
   onDragBegin = vi.fn(),
   onAvailabilityEnter = vi.fn(),
   provided?: InteractionIntentCoordinator,
+  extra?: Partial<PetInteractionDispatchOptions>,
 ) {
   const coordinator = provided ?? new InteractionIntentCoordinator({
     now: () => 1_000, createId: () => 'event-1',
@@ -53,6 +58,7 @@ function setup(
     onDragBegin,
     markActivity,
     reportFirstTouch,
+    ...extra,
   };
   const hook = renderHook((value) => usePetInteractionDispatch(value), { initialProps: options });
   return { ...hook, coordinator, executor, playEvent, onVoiceStart, onDragBegin, onAvailabilityEnter, markActivity, reportFirstTouch };
@@ -191,5 +197,28 @@ describe('usePetInteractionDispatch', () => {
     ]);
     coordinator.dispose();
     expect(runtime.getSnapshot().claims).toEqual([]);
+  });
+
+  it('v7.71 U6-2：统一内容包 pack.* 交互链可被统一 resolver 命中并执行', () => {
+    const compiled = compileContentPackInteractions([
+      {
+        id: 'pack.test.hello',
+        triggerKey: 'touch::head::tap',
+        priority: 'normal',
+        cooldownMs: 1,
+        actions: [{ type: 'controller.flashExpression', tag: 'joy', durationMs: 1000 }],
+      },
+    ]);
+    const { result, executor, coordinator } = setup(
+      vi.fn(() => false), vi.fn(), vi.fn(), vi.fn(), undefined, {
+        interactionGraph: buildInteractionGraph(compiled.entries),
+        interactionChains: compiled.chains,
+      },
+    );
+    act(() => result.current(tap));
+    expect(executor.dispatchAction.mock.calls.map(([action]) => action.type)).toEqual([
+      'controller.flashExpression',
+    ]);
+    expect(coordinator.snapshot().recent[0]).toMatchObject({ route: 'resolver' });
   });
 });

@@ -80,6 +80,15 @@ export interface InteractionGraphEntry {
   chainId: ActionChainId;
 }
 
+/** v7.71 U6-2：内容包交互链条目（chainId 使用 pack.* 命名空间，由内容快照提供链）。 */
+export interface PackInteractionGraphEntry {
+  id?: string;
+  key: string;
+  condition?: InteractionGraphCondition;
+  chainId: `pack.${string}`;
+}
+export type RuntimeInteractionGraphEntry = InteractionGraphEntry | PackInteractionGraphEntry;
+
 /** 匹配上下文：当前关系等级 + 情绪档位 + 小时 */
 export interface InteractionGraphContext {
   relationshipLevel: RelationshipLevel;
@@ -87,7 +96,7 @@ export interface InteractionGraphContext {
   hour: number;
 }
 
-function conditionMatches(entry: InteractionGraphEntry, ctx: InteractionGraphContext): boolean {
+function conditionMatches(entry: RuntimeInteractionGraphEntry, ctx: InteractionGraphContext): boolean {
   const condition = entry.condition;
   if (!condition) return true;
   if (condition.minLevel && !levelAtLeast(ctx.relationshipLevel, condition.minLevel)) return false;
@@ -102,10 +111,10 @@ function conditionMatches(entry: InteractionGraphEntry, ctx: InteractionGraphCon
 
 /** 按触发键 + 状态挑条目的纯函数；全不中返回 null */
 export function resolveInteractionEntry(
-  entries: readonly InteractionGraphEntry[],
+  entries: readonly RuntimeInteractionGraphEntry[],
   key: string,
   ctx: InteractionGraphContext,
-): InteractionGraphEntry | null {
+): RuntimeInteractionGraphEntry | null {
   const sameKey = entries.filter((entry) => entry.key === key);
   if (sameKey.length === 0) return null;
 
@@ -204,9 +213,9 @@ export function isBuiltinEntryId(id: string): boolean {
  * 该交互不再有任何动作（这正是「停用」的预期）。
  */
 export function buildInteractionGraph(
-  overrides?: readonly InteractionGraphEntry[] | null,
+  overrides?: readonly RuntimeInteractionGraphEntry[] | null,
   disabledEntryIds?: readonly string[] | null,
-): readonly InteractionGraphEntry[] {
+): readonly RuntimeInteractionGraphEntry[] {
   const hasOverrides = Boolean(overrides && overrides.length > 0);
   const hasDisabled = Boolean(disabledEntryIds && disabledEntryIds.length > 0);
   if (!hasOverrides && !hasDisabled) return DEFAULT_INTERACTION_GRAPH;

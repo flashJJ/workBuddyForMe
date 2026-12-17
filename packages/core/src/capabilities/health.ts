@@ -12,6 +12,7 @@ import type {
 import { capabilityManifestSchema } from '@wbfm/shared/schemas';
 import type { CapabilityRepository } from '@wbfm/database';
 import type { CapabilityEffectDeps } from './effects/index';
+import { readContentPackPayload, validateContentPackPayload } from './effects/content-pack';
 import { verifyCapabilitySignature } from './signature';
 import { dependencyIssues, findDependencyCycle, installedDependencyNodes } from './deps';
 
@@ -100,10 +101,32 @@ function checkEffect(
   view: CapabilityView,
   manifest: CapabilityManifest,
   effects: CapabilityEffectDeps,
+  packDir: string,
 ): CapabilityHealthIssue[] {
   if (view.status !== 'enabled') return [];
   const ref = view.effectRef;
   if (!ref) return [issue('effect_missing', 'error', '包已启用但未记录 effect 句柄')];
+
+  if (manifest.kind === 'content-pack') {
+    try {
+      const payload = readContentPackPayload(packDir);
+      const errors = validateContentPackPayload(payload, effects.motions);
+      if (errors.length > 0) {
+        return [
+          issue('content_missing', 'error', `内容包声明缺失能力：${errors.join('；')}`),
+        ];
+      }
+    } catch (error) {
+      return [
+        issue(
+          'content_missing',
+          'error',
+          '内容包声明无法解析',
+          error instanceof Error ? error.message : String(error),
+        ),
+      ];
+    }
+  }
 
   if (manifest.kind === 'skill') {
     const listed = effects.skills.list().some((item) => item.name === ref);
@@ -176,7 +199,7 @@ function scanPack(
     if (existsSync(packDir)) issues.push(...checkChecksums(packDir, manifest));
     issues.push(...dependencyIssues(manifest, installed, cycle));
     try {
-      issues.push(...checkEffect(view, manifest, input.effects));
+      issues.push(...checkEffect(view, manifest, input.effects, packDir));
     } catch (error) {
       issues.push(
         issue(

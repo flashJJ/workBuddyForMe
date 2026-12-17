@@ -18,6 +18,7 @@ import type { PetVoiceState } from '@wbfm/shared/pet';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import {
   buildInteractionGraph,
+  compileContentPackInteractions,
   DEFAULT_DO_NOT_DISTURB,
   isDoNotDisturbHour,
   isVrmAvatarId,
@@ -244,9 +245,17 @@ export function PetStage({
   // v2.3：交互动画图 = 用户覆盖条目（排前）+ 内置图（剔除被停用条目）
   const graphOverrides = settings?.interactionGraphOverrides;
   const graphDisabled = settings?.interactionGraphDisabledEntryIds;
+  const packInteractions = React.useMemo(
+    () => compileContentPackInteractions(scenePacks.interactions ?? []),
+    [scenePacks.interactions],
+  );
   const interactionGraph = React.useMemo(
-    () => buildInteractionGraph(graphOverrides, graphDisabled),
-    [graphOverrides, graphDisabled],
+    () =>
+      buildInteractionGraph(
+        [...(graphOverrides ?? []), ...packInteractions.entries],
+        graphDisabled,
+      ),
+    [graphOverrides, graphDisabled, packInteractions.entries],
   );
 
   // v2.7：工作汇报（独立于主窗页面的 SSE）
@@ -362,6 +371,7 @@ export function PetStage({
     executorRef,
     script,
     interactionGraph,
+    interactionChains: packInteractions.chains,
     relationshipLevel,
     emotionEnabled,
     linesEnabled,

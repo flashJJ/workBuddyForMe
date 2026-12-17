@@ -5,6 +5,7 @@ import {
   relationshipLevelName,
   resolveInteraction,
   touchTriggerKey,
+  type ActionChain,
   type InteractionEvent,
   type MotionMood,
 } from '@wbfm/shared/schemas';
@@ -20,6 +21,8 @@ export interface PetInteractionDispatchOptions {
   executorRef: React.MutableRefObject<ActionExecutor | null>;
   script: ScriptDirectorHandle;
   interactionGraph: Parameters<typeof resolveInteraction>[2];
+  /** v7.71 U6-2：统一内容包声明的 pack.* 动作链 */
+  interactionChains?: Readonly<Record<string, ActionChain>>;
   relationshipLevel: number;
   emotionEnabled: boolean;
   linesEnabled: boolean;
@@ -109,7 +112,12 @@ export function usePetInteractionDispatch(
       TriggerBus.emit(event);
       return;
     }
-    const chain = resolveInteraction(event, ctx, current.interactionGraph);
+    const chain = resolveInteraction(
+      event,
+      ctx,
+      current.interactionGraph,
+      current.interactionChains,
+    );
     if (chain) {
       current.coordinator.dispatch(
         event,

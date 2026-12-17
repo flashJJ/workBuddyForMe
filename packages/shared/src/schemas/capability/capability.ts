@@ -25,6 +25,7 @@ export const CAPABILITY_KINDS = [
   'scene-pack',
   'prop-pack',
   'wallpaper-pack',
+  'content-pack',
 ] as const;
 export type CapabilityKind = (typeof CAPABILITY_KINDS)[number];
 
@@ -39,6 +40,7 @@ export const CAPABILITY_PERMISSIONS = [
   'scene:pack',
   'prop:pack',
   'wallpaper:pack',
+  'content:pack',
 ] as const;
 export type CapabilityPermission = (typeof CAPABILITY_PERMISSIONS)[number];
 
@@ -145,6 +147,7 @@ export const CAPABILITY_REQUIRED_PERMISSION: Record<CapabilityKind, CapabilityPe
   'scene-pack': 'scene:pack',
   'prop-pack': 'prop:pack',
   'wallpaper-pack': 'wallpaper:pack',
+  'content-pack': 'content:pack',
 };
 
 /** 当前已接入 effect 的 kind（其余安装时明确拒绝） */
@@ -159,6 +162,7 @@ export const CAPABILITY_SUPPORTED_KINDS: CapabilityKind[] = [
   'scene-pack',
   'prop-pack',
   'wallpaper-pack',
+  'content-pack',
 ];
 
 /** v2.17：能力目录来源与安装策略（目录只收录内置精选包与 MCP 预置） */
@@ -200,6 +204,7 @@ export const CAPABILITY_ENTRY_BY_KIND: Record<CapabilityKind, string> = {
   'scene-pack': 'payload/scene-pack.json',
   'prop-pack': 'payload/prop-pack.json',
   'wallpaper-pack': 'payload/wallpaper-pack.json',
+  'content-pack': 'payload/content-pack.json',
 };
 
 /** v2.11：workflow 能力包 payload */

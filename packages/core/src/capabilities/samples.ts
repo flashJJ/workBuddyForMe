@@ -2,6 +2,7 @@ import { strToU8 } from 'fflate';
 import { ApiError } from '@wbfm/shared/errors';
 import type { CapabilityKind } from '@wbfm/shared/schemas';
 import { buildSampleScenePack } from './samples/scene-pack';
+import { buildSampleContentPack } from './samples/content-pack';
 import { buildSamplePropPack } from './samples/prop-pack';
 import { buildSampleWallpaperPack } from './samples/wallpaper-pack';
 import { buildSampleZip, type SamplePackFile } from './samples/zip';
@@ -271,6 +272,7 @@ export function buildSamplePack(
     );
   }
   if (kind === 'scene-pack') return buildSampleScenePack();
+  if (kind === 'content-pack') return buildSampleContentPack();
   if (kind === 'prop-pack') return buildSamplePropPack();
   if (kind === 'wallpaper-pack') return buildSampleWallpaperPack();
   return sampleMcpTemplate();

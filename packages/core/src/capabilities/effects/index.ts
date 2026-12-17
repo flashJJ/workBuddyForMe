@@ -44,6 +44,7 @@ import {
   type ReportWidgetEffectDeps,
 } from './report-widget';
 import { disableMotionPack, enableMotionPack } from './motion-pack';
+import { disableContentPack, enableContentPack } from './content-pack';
 import { disableScenePack, enableScenePack } from './scene-pack';
 import { disablePropPack, enablePropPack } from './prop-pack';
 import { disableWallpaperPack, enableWallpaperPack } from './wallpaper-pack';
@@ -131,6 +132,10 @@ const BUILTIN_EFFECT_HANDLERS: Record<CapabilityKind, CapabilityEffectHandler> =
   'scene-pack': {
     enable: (manifest, packDir) => enableScenePack(manifest, packDir),
     disable: () => disableScenePack(),
+  },
+  'content-pack': {
+    enable: (manifest, packDir, deps) => enableContentPack(manifest, packDir, deps),
+    disable: () => disableContentPack(),
   },
   'prop-pack': {
     enable: (manifest, packDir) => enablePropPack(manifest, packDir),

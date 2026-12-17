@@ -112,9 +112,25 @@ export const ACTION_CHAINS: Record<ActionChainId, () => ActionChain> = {
   }),
 };
 
-/** 条目 → 动作链（条目引用目录内 id） */
-export function chainOf(entry: { chainId: ActionChainId }): ActionChain {
-  return ACTION_CHAINS[entry.chainId]();
+/** 条目 → 动作链（条目引用目录内 id；v7.71 U6-2 支持内容包 pack.* 链） */
+export function chainOf(entry: { chainId: ActionChainId }): ActionChain;
+export function chainOf(
+  entry: { chainId: string },
+  extraChains?: Readonly<Record<string, ActionChain>>,
+): ActionChain | null;
+export function chainOf(
+  entry: { chainId: string },
+  extraChains?: Readonly<Record<string, ActionChain>>,
+): ActionChain | null {
+  const builtin = (ACTION_CHAINS as Record<string, (() => ActionChain) | undefined>)[entry.chainId];
+  if (builtin) return builtin();
+  const custom = extraChains?.[entry.chainId];
+  if (!custom) return null;
+  return {
+    actions: [...custom.actions],
+    priority: custom.priority,
+    cooldownMs: custom.cooldownMs,
+  };
 }
 
 /** 冷却 per region（ms）：触摸事件的门控口径 */

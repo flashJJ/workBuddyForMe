@@ -23,7 +23,7 @@ import {
   eventTriggerKey,
   isHourInWindow,
   resolveInteractionEntry,
-  type InteractionGraphEntry,
+  type RuntimeInteractionGraphEntry,
 } from './interaction-graph';
 
 export { touchTriggerKey } from './interaction-events';
@@ -88,7 +88,8 @@ export interface ResolverContext {
 export function resolveInteraction(
   event: InteractionEvent,
   ctx: ResolverContext,
-  graph: readonly InteractionGraphEntry[] = DEFAULT_INTERACTION_GRAPH,
+  graph: readonly RuntimeInteractionGraphEntry[] = DEFAULT_INTERACTION_GRAPH,
+  extraChains?: Readonly<Record<string, ActionChain>>,
 ): ActionChain | null {
   // 勿扰时段——只有 system.voice-end 放行
   if (isDoNotDisturbHour(ctx.hour, ctx.doNotDisturb)) {
@@ -112,5 +113,5 @@ export function resolveInteraction(
     mood: ctx.mood,
     hour: ctx.hour,
   });
-  return entry ? chainOf(entry) : null;
+  return entry ? chainOf(entry, extraChains) : null;
 }

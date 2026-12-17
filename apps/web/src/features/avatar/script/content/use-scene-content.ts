@@ -2,16 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import type { SceneContent } from '@wbfm/core/services';
-import type { Scene } from '@wbfm/shared/schemas';
+import type { ContentPackInteraction, Scene } from '@wbfm/shared/schemas';
 import { apiGet } from '@/lib/api/client';
 import { recordSceneContentVersion } from '../../content-version';
 
 const EMPTY: SceneContent = { version: 'none', scenes: [] };
+const EMPTY_INTERACTIONS: readonly ContentPackInteraction[] = [];
 
 /** v4.3 M2：每次挂载读取一次场景包快照；安装/停用后下一次挂载生效 */
 /** v6.14 M1：加载失败/格式非法写 problems，供体检面板展示 */
+/** v7.71 U6-2：统一内容包声明的交互链随同一快照下发 */
 export function useSceneContent(enabled: boolean): {
   scenes: readonly Scene[];
+  interactions: readonly ContentPackInteraction[];
   version: string;
   ready: boolean;
   problems: readonly string[];
@@ -51,6 +54,7 @@ export function useSceneContent(enabled: boolean): {
   const current = content ?? EMPTY;
   return {
     scenes: current.scenes,
+    interactions: current.interactions ?? EMPTY_INTERACTIONS,
     version: current.version,
     ready: content !== null,
     problems,

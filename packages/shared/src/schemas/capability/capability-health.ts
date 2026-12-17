@@ -14,6 +14,7 @@ export const CAPABILITY_HEALTH_ISSUE_CODES = [
   'dependency_cycle',
   'effect_missing',
   'effect_status_mismatch',
+  'content_missing',
   'signature_invalid',
   'signature_untrusted',
 ] as const;
