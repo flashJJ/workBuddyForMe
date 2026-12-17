@@ -221,4 +221,41 @@ describe('usePetInteractionDispatch', () => {
     ]);
     expect(coordinator.snapshot().recent[0]).toMatchObject({ route: 'resolver' });
   });
+
+  it('v7.71 U2-1：reset 后 availability 同源重报仍生效，恢复后新互动可进入', () => {
+    const onAvailabilityEnter = vi.fn();
+    const { result, coordinator, executor } = setup(
+      vi.fn(() => false), vi.fn(), vi.fn(), onAvailabilityEnter,
+    );
+    const on = { kind: 'availability', source: 'sleep', active: true } as const;
+    act(() => result.current(on));
+    act(() => result.current(on));
+    expect(onAvailabilityEnter).toHaveBeenCalledTimes(1);
+
+    act(() => coordinator.reset());
+    act(() => result.current(on));
+    expect(onAvailabilityEnter).toHaveBeenCalledTimes(2);
+
+    act(() => result.current({ kind: 'availability', source: 'sleep', active: false }));
+    act(() => result.current(tap));
+    expect(executor.dispatchAction.mock.calls.map(([action]) => action.type)).toContain('controller.tap');
+    expect(coordinator.snapshot().recent.at(-1)?.route).toBe('resolver');
+  });
+
+  it('v7.71 U2-1：reset 后语音重新进入，新轮 start 仍可接管而不被旧轮墓碑阻断', () => {
+    const { result, coordinator, onVoiceStart } = setup();
+    const start: InteractionEvent = { kind: 'system', signal: 'voice-start' };
+    const end: InteractionEvent = { kind: 'system', signal: 'voice-end' };
+    act(() => result.current(start));
+    act(() => result.current(end));
+    act(() => result.current(start));
+    expect(onVoiceStart).toHaveBeenCalledTimes(2);
+
+    act(() => coordinator.reset());
+    act(() => result.current(start));
+    expect(onVoiceStart).toHaveBeenCalledTimes(3);
+    expect(
+      coordinator.snapshot().recent.filter((item) => item.event === 'system:voice-start'),
+    ).toHaveLength(3);
+  });
 });
