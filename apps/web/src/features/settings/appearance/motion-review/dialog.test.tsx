@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -102,5 +103,38 @@ describe('MotionReviewDialog', () => {
     await user.click(screen.getByTestId('motion-review-save'));
     await waitFor(() => expect(apiPatch).toHaveBeenLastCalledWith('/api/motions/row-1',
       expect.objectContaining({ expectedUpdatedAt: '2026-01-03T00:00:00Z' })));
+  });
+
+  it('目录加载中显示占位，Escape 关闭后焦点归还触发按钮', async () => {
+    let releaseCatalog!: (value: { catalog: { entries: never[] } }) => void;
+    const pendingCatalog = new Promise<{ catalog: { entries: never[] } }>((resolve) => {
+      releaseCatalog = resolve;
+    });
+    apiGet.mockReturnValue(pendingCatalog);
+    function Harness() {
+      const [current, setCurrent] = React.useState<MotionAsset | null>(null);
+      return (
+        <>
+          <button data-testid="review-trigger" onClick={() => setCurrent(motion)}>打开评审</button>
+          <MotionReviewDialog motion={current} onClose={() => setCurrent(null)} />
+        </>
+      );
+    }
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    const trigger = screen.getByTestId('review-trigger');
+    await user.click(trigger);
+    expect(screen.getByTestId('motion-review-playability').textContent).toContain('目录加载中');
+    releaseCatalog({ catalog: { entries: [] } });
+    await waitFor(() => expect(screen.getByTestId('motion-review-playability').textContent)
+      .not.toContain('目录加载中'));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('motion-review-dialog')).toBeNull());
+    expect(document.activeElement).toBe(trigger);
   });
 });

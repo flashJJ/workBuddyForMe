@@ -50,10 +50,11 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
   const [draft, setDraft] = React.useState<ReviewDraft | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [conflict, setConflict] = React.useState(false);
-  const [catalogs, setCatalogs] = React.useState<Partial<Record<'vrm0' | 'vrm1', UnifiedMotionCatalog>>>({});
+  const [catalogs, setCatalogs] = React.useState<Partial<Record<'vrm0' | 'vrm1', UnifiedMotionCatalog>> | null>(null);
   const generation = React.useRef(0);
   const [pendingGeneration, setPendingGeneration] = React.useState<number | null>(null);
   const pendingRef = React.useRef<number | null>(null);
+  const returnFocusRef = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {
     generation.current += 1;
@@ -63,7 +64,7 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
     setConflict(false);
     pendingRef.current = null;
     setPendingGeneration(null);
-    setCatalogs({});
+    setCatalogs(null);
     if (!initialMotion) return;
     let cancelled = false;
     void Promise.all((['vrm0', 'vrm1'] as const).map(async (rig) => {
@@ -72,7 +73,7 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
     })).then((entries) => {
       if (!cancelled) setCatalogs(Object.fromEntries(entries));
     }).catch(() => {
-      /* 目录预加载失败保持空目录，由用户操作触发重试/错误提示 */
+      if (!cancelled) setCatalogs({});
     });
     return () => { cancelled = true; };
   }, [initialMotion]);
@@ -128,7 +129,21 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
 
   return (
     <Dialog open={Boolean(initialMotion)} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent data-testid="motion-review-dialog">
+      <DialogContent
+        data-testid="motion-review-dialog"
+        onOpenAutoFocus={() => {
+          const active = document.activeElement;
+          returnFocusRef.current = active instanceof HTMLElement ? active : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusRef.current;
+          returnFocusRef.current = null;
+          if (target?.isConnected) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>动作评审 · {motion?.name}</DialogTitle>
           <DialogDescription>
@@ -137,7 +152,9 @@ export function MotionReviewDialog({ motion: initialMotion, onClose }: {
         </DialogHeader>
         {motion && (
           <div className="grid gap-1 rounded border bg-ui-row p-2 text-xs" data-testid="motion-review-playability">
-            {(['vrm0', 'vrm1'] as const).map((rig) => (
+            {catalogs === null ? (
+              <span className="text-muted-foreground">目录加载中…</span>
+            ) : (['vrm0', 'vrm1'] as const).map((rig) => (
               <span key={rig}>{playabilityLabel(findCatalogEntry(catalogs[rig], motion), rig)}</span>
             ))}
           </div>

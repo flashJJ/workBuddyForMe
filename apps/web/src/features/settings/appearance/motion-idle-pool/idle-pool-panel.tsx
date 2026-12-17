@@ -19,7 +19,7 @@ export function IdlePoolPanel({ motions, catalogs, onReview }: IdlePoolPanelProp
       data-testid="idle-pool-panel"
     >
       <div>
-        <div className="font-medium">待机池管理</div>
+        <h5 className="font-medium">待机池管理</h5>
         <p className="text-muted-foreground">
           只有通过 idlePool 门的动作才会参与自动轮播；显式“设为待机动作”仍按旧行为优先加载。
         </p>
