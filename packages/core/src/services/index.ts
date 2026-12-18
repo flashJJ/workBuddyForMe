@@ -6,6 +6,7 @@ export * from './assistant';
 export * from './knowledge';
 export * from './settings';
 export * from './task';
+export * from './action-tickets';
 export * from './permission';
 export * from './media';
 export * from './script';

@@ -109,7 +109,12 @@ export function createTaskRunnerService(
         policyHash: latest.policyHash,
         outcome: latest.stopReason ? `${latest.status}:${latest.stopReason}` : latest.status,
       });
-      void deps.closeBrowserSession?.(latest.id);
+      try {
+        // v7.10 R1-4：终态清理异步非阻塞、失败吞错，不得阻断终态投递
+        void deps.closeBrowserSession?.(latest.id)?.catch(() => {});
+      } catch {
+        // 同步异常同样吞掉
+      }
       extra.onComplete?.(latest);
     }
   };

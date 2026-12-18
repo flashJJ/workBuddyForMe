@@ -5,6 +5,12 @@ export {
   type ComputerChannelClient,
 } from './channel-client';
 export {
+  captureInternalControlTokenFromEnv,
+  getInternalControlToken,
+  closeRunBrowserSession,
+  type CloseRunBrowserSessionOptions,
+} from './internal';
+export {
   selectObservationWindow, selectUiaObservationElement, uiaElementObservationTarget,
   windowObservationTarget, uiaTargetKind, type WindowObservationPlan, type UiaObservationPlan,
 } from './observation';

@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { mkdtempSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDatabase, createTaskRunRepository, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import type { TaskRunView } from '@wbfm/shared/schemas';
@@ -195,5 +195,38 @@ describe('TaskRunnerService（v2.8 服务端持有）', () => {
     await drain(svc.start({ run, planner, allowedTools: [], visionCapable: false }));
     await svc.awaitCompletion(run.id);
     expect(latest(run.id).status).toBe('failed');
+  });
+
+  it('终态清理隔离浏览器会话：清理失败/超时不阻断终态投递', async () => {
+    const closeBrowserSession = vi.fn(() => new Promise<void>((_resolve, reject) => {
+      setTimeout(() => reject(new Error('cleanup timeout')), 5);
+    }));
+    const deps: ServiceDeps = {
+      db, cipher: createWebCipher(), taskGrants: createTaskGrantRegistry(), closeBrowserSession,
+    };
+    const svc = createTaskRunnerService(
+      deps, makeRuntime({ screen_snapshot: mockTool('screen_snapshot', 'read', okObserve) }),
+    );
+    const planner = constantPlanner({ action: 'done', reason: '完成', message: 'done' });
+    const frame = await drain(svc.start({ run, planner, allowedTools: [], visionCapable: false }));
+    await svc.awaitCompletion(run.id);
+    expect(latest(run.id).status).toBe('completed');
+    expect(frame.some((item) => item.event === 'task')).toBe(true);
+    await vi.waitFor(() => expect(closeBrowserSession).toHaveBeenCalledWith(run.id));
+  });
+
+  it('终态清理隔离浏览器会话：清理永不返回也不阻塞终态完成', async () => {
+    const closeBrowserSession = vi.fn(() => new Promise<void>(() => {}));
+    const deps: ServiceDeps = {
+      db, cipher: createWebCipher(), taskGrants: createTaskGrantRegistry(), closeBrowserSession,
+    };
+    const svc = createTaskRunnerService(
+      deps, makeRuntime({ screen_snapshot: mockTool('screen_snapshot', 'read', okObserve) }),
+    );
+    const planner = constantPlanner({ action: 'done', reason: '完成', message: 'done' });
+    await drain(svc.start({ run, planner, allowedTools: [], visionCapable: false }));
+    await svc.awaitCompletion(run.id);
+    expect(latest(run.id).status).toBe('completed');
+    expect(closeBrowserSession).toHaveBeenCalledWith(run.id);
   });
 });
