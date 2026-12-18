@@ -218,6 +218,8 @@ describe('read-only observation custom-drawn / virtualized / offscreen fail-clos
       .toMatchObject({ status: 'unavailable', reason: 'custom-drawn', candidates: [] });
     expect(selectUiaObservationElement([], { name: '保存', customDrawn: true }))
       .toMatchObject({ status: 'unavailable', reason: 'custom-drawn', candidates: [] });
+    expect(selectUiaObservationElement([{ ...uiaElement, name: '文档', controlType: 'Document' }],
+      { name: '文档', controlType: 'document' }).status).toBe('unique');
   });
 
   it('无匹配时按虚拟化/离屏节点计数区分 reason，普通空树仍为 empty', () => {

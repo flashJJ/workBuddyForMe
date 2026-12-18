@@ -212,7 +212,11 @@ export function observationErrorReason(error: unknown): string {
   return 'channel-unavailable';
 }
 
-/** 元素级遮挡与前台联合决定验证态：只有前台且遮挡明确可见（或旧响应缺省）才 verified。 */
+/**
+ * 元素级遮挡与前台联合决定验证态：只有前台且遮挡明确可见（或旧响应缺省）才 verified。
+ * 遮挡信号仅比较命中点顶层根 HWND 与目标根 HWND，不覆盖同窗裁剪、兄弟控件覆盖或 owned popup 归属；
+ * 仅作用于元素级目标，窗口级 kind='window' 不建模遮挡。
+ */
 export function uiaObservationVerification(
   foreground: boolean,
   element: Pick<UiaElement, 'occlusion'>,

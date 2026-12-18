@@ -97,6 +97,56 @@ describe('UIA 控件枚举（PowerShell 桥）', () => {
     ]) expect(script).toContain(token);
   });
 
+  it('自绘判定仅把 Pane/Custom/Window/Group 视为容器，Document 属语义节点', async () => {
+    let script = '';
+    await listUiaElements({ windowHandle: '1234', maxNodes: 10 }, {
+      runner: async (value) => { script = value; return UIA_FIXTURE; },
+    });
+    expect(script).toContain("$containerTypes = @('Pane', 'Custom', 'Window', 'Group')");
+    expect(script).not.toContain("'Document'");
+    expect(script).toContain('$semanticNodes -eq 0 -and ($customNodes -gt 0 -or $total -eq 0)');
+  });
+
+  it('离屏与零矩形节点互斥计入 offscreenNodes，避免漏计或重复', async () => {
+    let script = '';
+    await listUiaElements({ windowHandle: '1234', maxNodes: 10 }, {
+      runner: async (value) => { script = value; return UIA_FIXTURE; },
+    });
+    expect(script).toContain('$zeroRect = -not ($r.Width -gt 0 -and $r.Height -gt 0)');
+    expect(script).toContain('if ($offscreen -or $zeroRect) { $offscreenNodes++ }');
+    expect(script).toContain('if (-not $offscreen -and -not $zeroRect) {');
+    expect(script).not.toContain('if ($offscreen) { $offscreenNodes++ }');
+  });
+
+  it('异常分类优先异常类型/HResult，消息正则仅兜底且错误 payload 只输出脱敏 errorCode', async () => {
+    let script = '';
+    await listUiaElements({ windowHandle: '1234', maxNodes: 10 }, {
+      runner: async (value) => { script = value; return UIA_FIXTURE; },
+    });
+    expect(script).toContain('function Get-UiaExceptionCode($err)');
+    expect(script).toContain('UnauthorizedAccessException$|SecurityException$');
+    expect(script).toContain('ElementNotAvailableException$');
+    expect(script).toContain('0x80070005L');
+    expect(script).toContain('0x80040201L');
+    expect(script.indexOf('$hr -eq 0x80070005L')).toBeLessThan(script.indexOf('$msg -match $accessPattern'));
+    expect(script.indexOf('$hr -eq 0x80040201L')).toBeLessThan(script.indexOf('$msg -match $windowMissingPattern'));
+    expect(script).toContain('[pscustomobject]@{ ok = $false; errorCode = $code }');
+    expect(script).not.toContain('errorCode = $msg');
+  });
+
+  it('错误详情不随 UiaBridgeError 泄露消息/标题/路径', async () => {
+    const payload = JSON.stringify({
+      ok: false, errorCode: 'permission_denied',
+      message: '拒绝访问 C:\\secret\\path', windowTitle: '机密窗口', path: 'C:\\secret',
+    });
+    const error = await listUiaElements({ windowHandle: '1234', maxNodes: 10 }, {
+      runner: async () => payload,
+    }).catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ code: 'uia_permission_denied', status: 403, message: 'uia_permission_denied' });
+    expect(String((error as Error).message)).not.toContain('secret');
+    expect(String((error as Error).message)).not.toContain('机密窗口');
+  });
+
   it('透传自绘/离屏/虚拟化树信号与元素级遮挡字段', async () => {
     const payload = JSON.stringify({
       ok: true, windowTitle: '记事本', windowHandle: '1234', totalNodes: 4, truncated: false,

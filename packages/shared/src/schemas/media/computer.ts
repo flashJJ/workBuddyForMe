@@ -165,7 +165,11 @@ export const appLaunchArgsSchema = z.object({
 });
 export type AppLaunchArgs = z.infer<typeof appLaunchArgsSchema>;
 
-/** v7.9 Task 2：元素级遮挡命中测试结果（只读 WindowFromPoint，不激活/点击目标）。 */
+/**
+ * v7.9 Task 2：元素级遮挡命中测试结果（只读 WindowFromPoint，不激活/点击目标）。
+ * 模型只比较命中点所属顶层根 HWND 与目标根 HWND，不覆盖同窗裁剪、兄弟控件覆盖或 owned popup 归属；
+ * 仅用于元素级目标，窗口级 kind='window' 不建模遮挡。
+ */
 export const UIA_ELEMENT_OCCLUSIONS = ['visible', 'partial', 'occluded', 'unknown'] as const;
 export type UiaElementOcclusion = (typeof UIA_ELEMENT_OCCLUSIONS)[number];
 
@@ -191,7 +195,7 @@ export interface UiaElement {
   occlusion?: UiaElementOcclusion;
   /** v7.9：UIA IsOffscreen；仅用于识别离屏项，不据此伪造矩形。 */
   isOffscreen?: boolean;
-  /** v7.9：元素支持 VirtualizedItemPattern（虚拟化占位项），探测不调用 Realize()。 */
+  /** v7.9：元素支持 VirtualizedItemPattern 占位项或 ItemContainerPattern 容器（后者可能含未实现项），探测不调用 Realize()。 */
   virtualized?: boolean;
 }
 
@@ -218,11 +222,11 @@ export interface UiaListResponse {
   totalNodes: number;
   /** 达到返回上限时仍有未遍历节点；旧响应缺省时由调用方按 totalNodes 兼容推断。 */
   truncated?: boolean;
-  /** v7.9：控件树只暴露自绘/非语义容器且无可操作控件时标记；旧响应缺省。 */
+  /** v7.9：控件树为空或只暴露 Pane/Custom/Window/Group 容器且无任何语义控件（Document 视为语义节点）时标记；旧响应缺省。 */
   customDrawn?: boolean;
-  /** v7.9：被过滤的离屏/零矩形节点数；旧响应缺省。 */
+  /** v7.9：被过滤的离屏/零矩形（宽或高非正）节点数，互斥计数不重复；旧响应缺省。 */
   offscreenNodes?: number;
-  /** v7.9：支持 VirtualizedItemPattern 的节点数（含被过滤项）；旧响应缺省。 */
+  /** v7.9：支持 VirtualizedItemPattern 或 ItemContainerPattern 的节点数（含被过滤项）；旧响应缺省。 */
   virtualizedNodes?: number;
 }
 

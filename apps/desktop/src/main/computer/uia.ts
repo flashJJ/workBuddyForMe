@@ -31,9 +31,36 @@ $title = [string]$args[0]
 $maxNodes = [int]$args[1]
 $windowHandle = [string]$args[2]
 $accessPattern = 'Access is denied|拒绝访问|0x80070005|UnauthorizedAccess|access denied'
+$windowMissingPattern = 'ElementNotAvailable|0x80040201|未找到标题|目标窗口不可用|无前台窗口|element not available'
 
 function Write-UiaError([string]$code) {
   [pscustomobject]@{ ok = $false; errorCode = $code } | ConvertTo-Json -Compress
+}
+
+function Get-UiaExceptionCode($err) {
+  # 优先按异常类型/HResult 分类，消息正则只作兜底；只返回脱敏错误码，不回传异常消息。
+  $ex = $err
+  while ($null -ne $ex) {
+    $typeName = ''
+    $hr = 0
+    try {
+      $t = $ex.GetType()
+      if ($null -ne $t) { $typeName = [string]$t.FullName }
+    } catch { }
+    try { $hr = ([int64]$ex.HResult) -band 0xFFFFFFFFL } catch { }
+    if ($typeName -match 'UnauthorizedAccessException$|SecurityException$' -or $hr -eq 0x80070005L) {
+      return 'permission_denied'
+    }
+    if ($typeName -match 'ElementNotAvailableException$' -or $hr -eq 0x80040201L) {
+      return 'window_not_available'
+    }
+    $msg = ''
+    try { $msg = [string]$ex.Message } catch { }
+    if ($msg -match $accessPattern) { return 'permission_denied' }
+    if ($msg -match $windowMissingPattern) { return 'window_not_available' }
+    $ex = $ex.InnerException
+  }
+  return $null
 }
 
 try {
@@ -74,7 +101,8 @@ try {
   $customNodes = 0
   $semanticNodes = 0
   $permissionDenied = $false
-  $containerTypes = @('Pane', 'Custom', 'Window', 'Group', 'Document')
+  # Document 视为语义节点：普通文档窗口可能只暴露单个 Document/Pane，不应整窗判为自绘。
+  $containerTypes = @('Pane', 'Custom', 'Window', 'Group')
   while ($stack.Count -gt 0) {
     if ($list.Count -ge $maxNodes) { $truncated = $true; break }
     $el = $stack.Pop()
@@ -85,6 +113,7 @@ try {
       $ct = ([string]$c.ControlType.ProgrammaticName) -replace '^ControlType\\.',''
       $offscreen = [bool]$c.IsOffscreen
       $virtualized = $false
+      # virtualized 标记包含 VirtualizedItemPattern 占位项与 ItemContainerPattern 容器（容器内项可能尚未实现）。
       try {
         $vpat = $null
         if ($el.TryGetCurrentPattern([System.Windows.Automation.VirtualizedItemPattern]::Pattern, [ref]$vpat)) {
@@ -101,12 +130,16 @@ try {
       }
       if ($containerTypes -contains $ct) { $customNodes++ } else { $semanticNodes++ }
       if ($virtualized) { $virtualizedNodes++ }
-      if ($offscreen) { $offscreenNodes++ }
       $r = $c.BoundingRectangle
-      if (-not $offscreen -and $r.Width -gt 0 -and $r.Height -gt 0) {
+      # 离屏与零矩形（宽/高非正）节点都会被过滤并统一计入 offscreenNodes；二者互斥不重复计数。
+      $zeroRect = -not ($r.Width -gt 0 -and $r.Height -gt 0)
+      if ($offscreen -or $zeroRect) { $offscreenNodes++ }
+      if (-not $offscreen -and -not $zeroRect) {
         $rx = [int][Math]::Round($r.X); $ry = [int][Math]::Round($r.Y)
         $rw = [int][Math]::Round($r.Width); $rh = [int][Math]::Round($r.Height)
         # 5 点只读命中测试（中心 + 四角内缩 2px；过小矩形只测中心）
+        # 遮挡模型只比较命中点所属顶层根 HWND 与目标根 HWND 是否一致：
+        # 不建模同窗裁剪、兄弟控件覆盖或 owned popup 归属，也不对窗口级 kind='window' 目标建模。
         $pts = New-Object System.Collections.Generic.List[object]
         $pts.Add(@{ X = $rx + [int]($rw / 2); Y = $ry + [int]($rh / 2) })
         if ($rw -ge 8 -and $rh -ge 8) {
@@ -152,8 +185,7 @@ try {
         $list.Add($item)
       }
     } catch {
-      $msg = [string]$_.Exception.Message
-      if ($msg -match $accessPattern) { $permissionDenied = $true; break }
+      if ((Get-UiaExceptionCode $_.Exception) -eq 'permission_denied') { $permissionDenied = $true; break }
     }
     try {
       $child = $walker.GetFirstChild($el)
@@ -162,15 +194,15 @@ try {
         $child = $walker.GetNextSibling($child)
       }
     } catch {
-      $msg = [string]$_.Exception.Message
-      if ($msg -match $accessPattern) { $permissionDenied = $true; break }
+      if ((Get-UiaExceptionCode $_.Exception) -eq 'permission_denied') { $permissionDenied = $true; break }
     }
   }
   if ($permissionDenied) {
     Write-UiaError 'permission_denied'
   } else {
     $rootMinimized = ($rootPtr -ne [IntPtr]::Zero -and [WbfmUiaHit]::IsIconic($rootPtr))
-    # 自绘/无 UIA 语义树的窗口（含纯 Canvas/DrawingVisual）ControlView 可能为空或只有容器节点。
+    # 自绘/无 UIA 语义树的窗口（含纯 Canvas/DrawingVisual）ControlView 可能为空或只有 Pane/Custom/Window/Group 容器节点；
+    # Document 视为语义节点，仅空树或仅容器且无语义控件（非最小化）才标记 customDrawn。
     $customDrawn = (-not $rootMinimized) -and ($semanticNodes -eq 0 -and ($customNodes -gt 0 -or $total -eq 0))
     # elements 用 ToArray() 固定为数组形态（单元素时 List 直序列化可能退化为对象）
     [pscustomobject]@{
@@ -186,13 +218,8 @@ try {
     } | ConvertTo-Json -Compress -Depth 5
   }
 } catch {
-  $msg = [string]$_.Exception.Message
-  $code = 'uia_unavailable'
-  if ($msg -match $accessPattern) {
-    $code = 'permission_denied'
-  } elseif ($msg -match 'ElementNotAvailable|0x80040201|未找到标题|目标窗口不可用|无前台窗口|element not available') {
-    $code = 'window_not_available'
-  }
+  $code = Get-UiaExceptionCode $_.Exception
+  if ($null -eq $code) { $code = 'uia_unavailable' }
   Write-UiaError $code
 }
 `.trim();

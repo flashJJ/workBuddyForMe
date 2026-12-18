@@ -134,6 +134,8 @@ export function selectUiaObservationElement(
     return { status: 'unavailable', reason: 'invalid-query', candidates: [] };
   }
   // 自绘 UI 的 UIA 树不具备可信语义控件：整窗不可用，绝不把容器矩形当控件目标。
+  // desktop 侧仅把 Pane/Custom/Window/Group 视为非语义容器；Document 视为语义节点，
+  // 仅暴露单个 Document/Pane 的普通文档窗口不会因此被整窗误判为自绘。
   if (query.customDrawn === true) {
     return { status: 'unavailable', reason: 'custom-drawn', candidates: [] };
   }
