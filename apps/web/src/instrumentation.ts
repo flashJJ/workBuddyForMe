@@ -9,6 +9,10 @@
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
 
+  // v7.10 Task 0：内部核销凭证在启动阶段读入闭包后立即删除 env（早于任何请求处理）
+  const { captureInternalControlTokenFromEnv } = await import('@wbfm/core/computer');
+  captureInternalControlTokenFromEnv();
+
   // v6.0：每日剧场心跳由 ensureServerScheduler 在服务端常驻调度中注册（见 lib/server/server-scheduler.ts），
   // 不在这里 import container：instrumentation 会被 Edge 编译，原生依赖无法打包。
 

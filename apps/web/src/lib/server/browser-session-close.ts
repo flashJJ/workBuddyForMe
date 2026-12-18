@@ -1,11 +1,10 @@
-import { createComputerChannelClient } from '@wbfm/core/computer';
+import { closeRunBrowserSession } from '@wbfm/core/computer';
 
-/** v2.13 M5：任务运行终态关闭隔离网页会话（纯 Web / 通道不可用时静默忽略） */
+/** v2.13 M5 / v7.10 R1-4：任务运行终态关闭隔离网页会话（走内部清理入口，失败吞错不阻断终态） */
 export async function closeBrowserSession(runId: string): Promise<void> {
   try {
-    const client = createComputerChannelClient();
-    await client.browserClose({ runId });
+    await closeRunBrowserSession(runId);
   } catch {
-    // 没有会话 / 非桌面端：无需清理
+    // 没有会话 / 非桌面端 / 内部清理不可用：无需清理
   }
 }
