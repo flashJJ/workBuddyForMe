@@ -1,5 +1,5 @@
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('main', 'blocker', 'custom', 'virtualized')][string]$Mode,
+  [Parameter(Mandatory = $true)][ValidateSet('main', 'blocker', 'custom', 'virtualized', 'text', 'button', 'bottom')][string]$Mode,
   [Parameter(Mandatory = $true)][string]$Title,
   [int]$X = 80,
   [int]$Y = 80,
@@ -92,6 +92,79 @@ if ($Mode -eq 'main') {
   </StackPanel>
 </Window>
 '@
+} elseif ($Mode -eq 'text') {
+  # v7.9 Task 7 AC-5 target type: high-position TextBlock (synthetic WPF fixture only).
+  $xamlText = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WBFM-TITLE" Width="540" Height="260"
+        WindowStartupLocation="Manual" Left="0" Top="0"
+        ResizeMode="NoResize" ShowInTaskbar="True" Background="#F5F5F5">
+  <StackPanel Margin="20">
+    <TextBlock AutomationProperties.AutomationId="highTextTarget"
+               Text="High Section Heading" FontSize="22" FontWeight="SemiBold"/>
+    <TextBlock AutomationProperties.AutomationId="highTextCaption"
+               Text="Synthetic text target for UIA read-only acceptance"
+               Foreground="#666666" Margin="0,10,0,0"/>
+  </StackPanel>
+</Window>
+'@
+} elseif ($Mode -eq 'button') {
+  # v7.9 Task 7 AC-5 target type: middle-position Button (synthetic WPF fixture only).
+  $xamlText = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WBFM-TITLE" Width="540" Height="320"
+        WindowStartupLocation="Manual" Left="0" Top="0"
+        ResizeMode="NoResize" ShowInTaskbar="True" Background="#F5F5F5">
+  <StackPanel Margin="20">
+    <TextBlock AutomationProperties.AutomationId="buttonFixtureCaption"
+               Text="Synthetic button target fixture" Foreground="#666666"/>
+    <Button AutomationProperties.AutomationId="middleButtonTarget"
+            AutomationProperties.Name="Middle Action Button"
+            Content="Middle Action Button" Width="220" Height="44"
+            HorizontalAlignment="Center" Margin="0,36,0,0"/>
+  </StackPanel>
+</Window>
+'@
+} elseif ($Mode -eq 'bottom') {
+  # v7.9 Task 7 AC-5 target type: bottom-position synthetic targets.
+  # Clearly labeled synthetic controls; NOT real Explorer/file icons or user files.
+  $xamlText = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WBFM-TITLE" Width="580" Height="440"
+        WindowStartupLocation="Manual" Left="0" Top="0"
+        ResizeMode="NoResize" ShowInTaskbar="True" Background="#F5F5F5">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <TextBlock Grid.Row="0" AutomationProperties.AutomationId="bottomSyntheticCaption"
+               Text="SYNTHETIC bottom targets - not real Explorer or file icons" FontSize="13"/>
+    <TextBlock Grid.Row="1" AutomationProperties.AutomationId="bottomSpacerNote"
+               Text="Synthetic placeholder area" Foreground="#999999"
+               VerticalAlignment="Center" HorizontalAlignment="Center"/>
+    <StackPanel Grid.Row="2" Orientation="Horizontal">
+      <Button AutomationProperties.AutomationId="bottomSyntheticIconButton"
+              AutomationProperties.Name="Synthetic Icon Button (not a real file icon)"
+              Content="&#x25A3;" Width="64" Height="52" FontSize="22"
+              VerticalAlignment="Bottom" Margin="0,0,16,0"/>
+      <ListBox AutomationProperties.AutomationId="bottomSyntheticList"
+               Width="400" Height="96" VerticalAlignment="Bottom">
+        <ListBoxItem AutomationProperties.AutomationId="bottomSyntheticFileItem"
+                     AutomationProperties.Name="Synthetic File Row A (not a real file)"
+                     Content="Synthetic File Row A (not a real file)" Height="32"/>
+        <ListBoxItem AutomationProperties.AutomationId="bottomSyntheticFileItemB"
+                     AutomationProperties.Name="Synthetic File Row B (not a real file)"
+                     Content="Synthetic File Row B (not a real file)" Height="32"/>
+      </ListBox>
+    </StackPanel>
+  </Grid>
+</Window>
+'@
 } else {
   $xamlText = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -109,8 +182,9 @@ if ($Mode -eq 'main') {
 $xamlText = $xamlText.Replace('WBFM-TITLE', $Title)
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xamlText)
 $window = [System.Windows.Markup.XamlReader]::Load($reader)
-$window.Left = 0
-$window.Top = 0
+$window.WindowStartupLocation = 'Manual'
+$window.Left = $X
+$window.Top = $Y
 if ($Mode -eq 'virtualized') {
   $virtualList = $window.FindName('FixtureVirtualList')
   if ($null -ne $virtualList) {
