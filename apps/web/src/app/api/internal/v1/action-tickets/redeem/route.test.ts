@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { INTERNAL_CONTROL_TOKEN_HEADER } from '@wbfm/shared/schemas';
 import { TicketStore } from '@wbfm/core/services';
 import { captureInternalControlTokenFromEnv } from '@wbfm/core/computer';
-import { setActionTicketStoreForTest } from '@/lib/server/internal';
+import { setActionTicketAuditSinkForTest, setActionTicketStoreForTest } from '@/lib/server/internal';
 import { POST } from './route';
 
 const TOKEN = 'r'.repeat(64);
@@ -41,6 +41,7 @@ describe('内部 redeem 路由接线（v7.10 Task 0）', () => {
 
   afterEach(() => {
     setActionTicketStoreForTest(null);
+    setActionTicketAuditSinkForTest(null);
     captureInternalControlTokenFromEnv({ NODE_ENV: 'test' });
   });
 
@@ -54,12 +55,26 @@ describe('内部 redeem 路由接线（v7.10 Task 0）', () => {
     runGeneration: 1,
   };
 
-  it('持有内部凭证的请求到达共享 TicketStore，默认 fail-closed 拒绝 allow', async () => {
+  it('持有内部凭证的请求到达共享 TicketStore，默认 fail-closed 拒绝 allow 并写全局审计', async () => {
+    const events: Array<Record<string, unknown>> = [];
+    setActionTicketAuditSinkForTest({
+      safeAppend: (input) => {
+        events.push(input as unknown as Record<string, unknown>);
+        return null;
+      },
+    });
     const res = await POST(makeRequest(body, { [INTERNAL_CONTROL_TOKEN_HEADER]: TOKEN }));
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({
       decision: 'deny', errorCode: 'ticket_denied', reasonCode: 'RECHECK_FAILED',
     });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      kind: 'action_ticket_denied',
+      decision: 'deny',
+      reasonCode: 'RECHECK_FAILED',
+    });
+    expect(JSON.stringify(events[0])).not.toContain('route-ticket');
   });
 
   it('仅持公开 token 或浏览器头无法调用内部 redeem 路由', async () => {

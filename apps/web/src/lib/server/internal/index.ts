@@ -9,6 +9,12 @@ export {
   setActionTicketStoreForTest,
 } from './action-ticket-store';
 export {
+  getActionTicketAuditSink,
+  setActionTicketAuditSink,
+  setActionTicketAuditSinkForTest,
+  type ActionTicketAuditSink,
+} from './action-ticket-audit';
+export {
   createActionTicketRedeemHandler,
   handleActionTicketRedeem,
   failClosedRedeemRecheck,

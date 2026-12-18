@@ -41,6 +41,7 @@ import { createEndpointService, createRateLimiter } from '@wbfm/core/serving';
 import { createFlowRuntimeWiring } from './flows/flow-runtime-wiring';
 import { createFlowRunnerWiring } from './flows/flow-runner-wiring';
 import { createFileSafetyWiring } from './flows/file-safety-wiring';
+import { setActionTicketAuditSink } from './internal/action-ticket-audit';
 import { seedFlowDefaults } from './flows/seed-flow-defaults';
 import { createIngestionPipeline } from '@wbfm/core/ingestion';
 import { createCompileRunnerService, createKnowledgeGovernanceService } from '@wbfm/core/knowledge';
@@ -88,7 +89,7 @@ function resolveCipher(): SecretCipher {
   return createWebCipher();
 }
 function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
-  reconcileStoryLineOnStartup(db); const audit = createAuditService(db);
+  reconcileStoryLineOnStartup(db); const audit = createAuditService(db); setActionTicketAuditSink(audit);
   // v2.8：进程启动即收敛上次残留的非终态运行，避免幽灵 running/queued（v7.10：先建审计供 outcome_unknown 写入）
   const recovered = recoverInterruptedRunJobs(db, audit);
   if (recovered.tasks > 0 || recovered.agents > 0) {
@@ -114,8 +115,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   // v5.2 M5：沙箱运行时（策略/健康/审计），供外部代理与状态 API 复用
   const sandbox = createSandboxRuntime({ db, audit, settings: settingsService });
   deps.agentPolicy = () => settingsService.get().agentPolicy!;
-  const sessionLog = createSessionLogService(deps);
-  deps.events = sessionLog;
+  const sessionLog = createSessionLogService(deps); deps.events = sessionLog;
   const sessionExport = createSessionExportService(deps, sessionLog);
   const subagentProviders = createSubagentProviderRegistry();
   const runtime = createToolRuntime(deps);
