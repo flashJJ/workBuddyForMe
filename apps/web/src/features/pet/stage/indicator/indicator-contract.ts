@@ -159,7 +159,7 @@ export interface TargetIndicatorController {
   cancel: (reason?: string) => void; invalidate: (reason: IndicatorInvalidationReason) => void;
 }
 
-/** 会话键：session + epoch + hook generation 绑定同一代目标；任一变化即新会话。 */
+/** 会话键：session + epoch 绑定同一会话；事件 generation 只用于陈旧回调，不重置已确认/已取消状态。 */
 export function deriveIndicatorSessionKey(
   snapshot: ApproachStateSnapshot | null | undefined,
   generation: number,
@@ -169,7 +169,7 @@ export function deriveIndicatorSessionKey(
   if (!ACTIVE_PHASES.has(snapshot.phase)) return null;
   if (!Number.isSafeInteger(snapshot.epoch) || snapshot.epoch < 0) return null;
   if (!Number.isSafeInteger(generation) || generation < 0) return null;
-  return `${snapshot.sessionId}:${snapshot.epoch}:${generation}`;
+  return `${snapshot.sessionId}:${snapshot.epoch}`;
 }
 
 /** 读取当前可显示目标；stale/unlocated/非法目标一律返回 null。 */
@@ -249,7 +249,8 @@ export function resolveTargetIndicatorView(input: IndicatorViewInput): TargetInd
     candidates,
     selectedCandidateId: selected ? selected.candidateId : null,
     confirmed,
-    promptVisible: !confirmed,
+    promptVisible: !confirmed &&
+      (input.snapshot.phase === 'arrived' || input.snapshot.phase === 'indicating' || input.snapshot.phase === 'looking'),
     expiresAt,
     rect,
     copy,

@@ -8,7 +8,7 @@ const BRIDGE_CONTEXT_POLL_MS = 500;
 
 /**
  * v7.9 Task 6：仅在指示会话活跃时低频读取 pet 窗口 bounds（全局 DIP + 显示代际）。
- * 无会话/显式传入 context/卸载时停止轮询并清理；读取失败保留上一有效上下文。
+ * 无会话/显式传入 context/卸载时停止轮询并清理；读取失败 fail-closed 清空上下文。
  */
 export function useIndicatorSpatialContext(active: boolean, enabled: boolean): PetSpatialContext | null {
   const [context, setContext] = React.useState<PetSpatialContext | null>(null);
@@ -28,7 +28,8 @@ export function useIndicatorSpatialContext(active: boolean, enabled: boolean): P
         const parsed = petSpatialContextSchema.safeParse(await bridge.getSpatialContext?.());
         if (!cancelled) setContext(parsed.success ? parsed.data : null);
       } catch {
-        /* 读取失败保留上一有效上下文；几何校验会再次把关。 */
+        /* fail-closed：读取失败清空上下文，避免用旧 bounds 投影。 */
+        if (!cancelled) setContext(null);
       }
     };
     void read();

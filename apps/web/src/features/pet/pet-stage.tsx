@@ -322,12 +322,20 @@ export function PetStage({
     },
     actions: {
       onConfirm: () => {
-        if (approachAttention.phase === 'arrived') approachAttention.confirmArrival();
+        if (approachAttention.phase === 'arrived' || approachAttention.phase === 'indicating' ||
+            approachAttention.phase === 'looking') approachAttention.confirmArrival();
       },
       onReselect: () => { approachAttention.cancel('reselect'); },
       onCancel: ({ reason }) => { approachAttention.cancel(reason); },
     },
   });
+  React.useEffect(() => {
+    const prompt = approachIndicator.view?.promptVisible ? approachIndicator.promptPlacement : null;
+    reportPetUiRect('target-confirm-prompt', prompt
+      ? { x: prompt.x, y: prompt.y, width: prompt.width, height: prompt.height }
+      : null, bridge);
+    return () => { reportPetUiRect('target-confirm-prompt', null, bridge); };
+  }, [approachIndicator.view?.promptVisible, approachIndicator.promptPlacement, bridge]);
   React.useEffect(() => {
     if (typing) sleep.wake();
   }, [typing, sleep.wake]);

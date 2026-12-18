@@ -123,7 +123,7 @@ describe('v7.9 Task 6 指示会话 hook 生命周期', () => {
     act(() => { accepted = result.current.confirm(); });
     expect(accepted).toBe(true);
     expect(actions.onConfirm).toHaveBeenCalledWith({
-      sessionKey: 'target-1@4:s1:1:1',
+      sessionKey: 'target-1@4:s1:1',
       generation: 1,
       targetId: 'target-b',
       observationGeneration: 4,
@@ -139,7 +139,7 @@ describe('v7.9 Task 6 指示会话 hook 生命周期', () => {
 
     act(() => { result.current.cancel('user-cancelled'); });
     expect(actions.onCancel).toHaveBeenCalledWith(expect.objectContaining({
-      sessionKey: 'target-1@4:s1:1:1',
+      sessionKey: 'target-1@4:s1:1',
       reason: 'user-cancelled',
     }));
     expect(result.current.view).toBeNull();
@@ -184,7 +184,7 @@ describe('v7.9 Task 6 指示会话 hook 生命周期', () => {
       target: makeTarget({ observationGeneration: 5, targetRect: { ...rect, x: 250 } }),
     });
     rerender({ snapshot: updated, generation: 2 });
-    expect(result.current.view?.sessionKey).toBe('target-1@5:s2:2:2');
+    expect(result.current.view?.sessionKey).toBe('target-1@5:s2:2');
     expect(result.current.view?.rect).toEqual({ ...rect, x: 250 });
 
     await act(async () => {

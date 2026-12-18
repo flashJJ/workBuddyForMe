@@ -125,7 +125,7 @@ describe('v7.9 Task 6 指示视图解析与歧义/低置信文案', () => {
   it('活跃会话生成确定语气视图；无会话/停止/过期/门控拒绝均返回 null', () => {
     const view = resolveTargetIndicatorView(baseInput);
     expect(view).toMatchObject({
-      sessionKey: 'target-1@4:s1:1:1',
+      sessionKey: 'target-1@4:s1:1',
       tone: 'confident',
       requiresSelection: false,
       confirmed: false,
@@ -134,7 +134,7 @@ describe('v7.9 Task 6 指示视图解析与歧义/低置信文案', () => {
       overlayLabel: '目标位置',
       rect: { x: 600, y: 300, width: 120, height: 80 },
     });
-    expect(deriveIndicatorSessionKey(makeSnapshot(), 2)).toBe('target-1@4:s1:1:2');
+    expect(deriveIndicatorSessionKey(makeSnapshot(), 2)).toBe('target-1@4:s1:1');
     expect(deriveIndicatorSessionKey(makeSnapshot(), -1)).toBeNull();
     expect(resolveTargetIndicatorView({ ...baseInput, snapshot: null })).toBeNull();
     expect(resolveTargetIndicatorView({
@@ -222,18 +222,24 @@ describe('v7.9 Task 6 指示视图解析与歧义/低置信文案', () => {
     });
   });
 
-  it('确认/取消绑定同一会话键；旧会话键不命中新 generation；TTL 与 attention 上限一致', () => {
+  it('确认/取消绑定 session+epoch；同会话 generation 变化不重置；TTL 与 attention 上限一致', () => {
     const key = deriveIndicatorSessionKey(makeSnapshot(), 1)!;
     const confirmed = resolveTargetIndicatorView({
       ...baseInput, confirmedSessionKey: key,
     });
     expect(confirmed).toMatchObject({ confirmed: true, promptVisible: false, tone: 'confident' });
     expect(resolveTargetIndicatorView({ ...baseInput, dismissedSessionKey: key })).toBeNull();
-    const nextGeneration = resolveTargetIndicatorView({
+    // 同一 session+epoch 的事件 generation 递增不得让已确认/已取消状态失效。
+    expect(resolveTargetIndicatorView({
       ...baseInput, generation: 2, dismissedSessionKey: key,
+    })).toBeNull();
+    expect(resolveTargetIndicatorView({
+      ...baseInput, generation: 2, confirmedSessionKey: key,
+    })).toMatchObject({ confirmed: true, promptVisible: false });
+    const newEpoch = resolveTargetIndicatorView({
+      ...baseInput, snapshot: makeSnapshot({ epoch: 2 }), dismissedSessionKey: key,
     });
-    expect(nextGeneration).not.toBeNull();
-    expect(nextGeneration?.generation).toBe(2);
+    expect(newEpoch).not.toBeNull();
 
     const longTtl = makeSnapshot({
       target: makeTarget({ expiresAt: 1000 + PET_ATTENTION_MAX_TTL_MS + 60_000 }),
