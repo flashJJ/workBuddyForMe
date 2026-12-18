@@ -6,6 +6,7 @@ export {
   parseStrictJsonObject,
   isPlainObject,
   validateJsonTree,
+  findTrustedFieldPath,
   type StrictJsonErrorCode,
   type StrictJsonParseResult,
 } from './desktop-action-json';
