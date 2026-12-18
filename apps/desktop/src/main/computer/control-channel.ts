@@ -7,7 +7,7 @@ import { ROUTES, type Route } from './control';
 import { handleInternalCloseRequest } from './internal';
 import { isWriteRoutePath } from './control/routes';
 import {
-  handleWriteRequest,
+  createWriteGuard,
   sendWriteError,
   type DesktopWriteChannelPolicy,
 } from './control/write-guard';
@@ -39,6 +39,7 @@ export function startComputerChannel(options: {
   writeChannelPolicy?: DesktopWriteChannelPolicy;
 }): Promise<ComputerChannel> {
   const token = options.token ?? randomBytes(24).toString('hex');
+  const handleWrite = createWriteGuard({ internalToken: options.internalToken });
   const server = http.createServer((req, res) => {
     const requestUrl = req.url ?? '';
     const pathname = requestUrl.split('?')[0] ?? '';
@@ -64,8 +65,8 @@ export function startComputerChannel(options: {
         return sendJson(res, 401, { error: 'unauthorized' });
       }
       if (isWrite) {
-        // v7.10 Task 0：写路由默认拒绝，不解析 body、不调用 handler/input
-        handleWriteRequest(req, res, options.writeChannelPolicy);
+        // v7.10 Task 0：写路由默认拒绝；E2E 仅在线 redeem 预检，任何策略均不调用 handler/input
+        handleWrite(req, res, options.writeChannelPolicy);
         return;
       }
     }

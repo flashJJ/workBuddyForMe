@@ -34,12 +34,15 @@ function fullEnv(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
 }
 
 describe('v7.10 Task 0：隔离 E2E 启动矩阵（TR-0.7）', () => {
-  it('全部硬条件满足：构造 E2E boot、日志不含凭证、写仍保持 fail-closed 待在线核销', () => {
+  it('全部硬条件满足：构造 E2E boot、日志不含凭证、策略为 redeem-only（Dispatch 仍关闭）', () => {
     const decision = evaluateWriteChannelStartup(fullEnv(), DEPS);
     expect(decision.e2eAllowed).toBe(true);
-    expect(decision.reasonCode).toBe('E2E_MATRIX_SATISFIED_PENDING_REDEEM');
+    expect(decision.reasonCode).toBe('E2E_MATRIX_SATISFIED_REDEEM_ONLY');
     expect(decision.boot).toEqual({ url: 'http://127.0.0.1:43210', token: TOKEN });
-    expect(decision.policy).toEqual({ state: 'e2e_unavailable_pending_redeem' });
+    expect(decision.policy).toEqual({
+      state: 'e2e_redeem_only',
+      coreUrl: 'http://127.0.0.1:43210',
+    });
     const logs = decision.logLines.join('\n');
     expect(logs).not.toContain(TOKEN);
     expect(logs).not.toContain(INTERNAL);

@@ -97,15 +97,15 @@ describe('v7.10 Task 0：控制通道写守卫启动策略映射（TR-0.7）', (
     expect(spies.windowFocus).not.toHaveBeenCalled();
   });
 
-  it('隔离 E2E 条件满足但在线 redeem 未接线：仍 503 fail-closed 且不调用写 handler', async () => {
-    const spies = await start({ state: 'e2e_unavailable_pending_redeem' });
+  it('隔离 E2E redeem-only：缺票头 403 ticket_required 且不调用写 handler', async () => {
+    const spies = await start({ state: 'e2e_redeem_only', coreUrl: 'http://127.0.0.1:1' });
     const res = await post(`${channel!.url}/input/mouse-click`, channel!.token, { x: 1, y: 2 });
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(403);
     expect(res.json).toEqual({
       ok: false,
       phase: 'pre_execution',
-      errorCode: 'write_channel_unavailable',
-      reasonCode: 'E2E_WRITE_REDEEM_NOT_WIRED',
+      errorCode: 'ticket_required',
+      reasonCode: 'TICKET_REQUIRED',
     });
     expect(spies.mouseClick).not.toHaveBeenCalled();
   });

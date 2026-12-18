@@ -101,7 +101,7 @@ function hasUsableToken(env: NodeJS.ProcessEnv, key: string): boolean {
 /**
  * 纯函数启动矩阵（TR-0.7）：不修改 env、不发起网络/文件操作，便于全矩阵单测。
  * Task 0 只做到「评估 + 默认拒绝/打包伪造拒绝/非回环拒绝」；满足 E2E 硬条件也仅构造
- * boot 信息并把写路径保持 fail-closed（在线 redeem 未接线），不开放真实桌面写。
+ * boot 信息并进入 redeem-only 预检（Dispatch 关闭），不开放真实桌面写。
  */
 export function evaluateWriteChannelStartup(
   env: NodeJS.ProcessEnv,
@@ -197,15 +197,15 @@ export function evaluateWriteChannelStartup(
     return disabled('E2E_USER_DATA_DIR_NOT_ISOLATED', 'WBFM_USER_DATA_DIR not under tmpdir');
   }
 
-  // 6) 全部硬条件满足：仅构造 boot 信息；Task 0 写路由仍 fail-closed（在线 redeem 未接线）
+  // 6) 全部硬条件满足：仅构造 boot 信息并允许在线 redeem 预检；Dispatch 仍关闭（handler 永不调用）
   const token = env.WBFM_TOKEN as string;
   return {
-    policy: { state: 'e2e_unavailable_pending_redeem' },
+    policy: { state: 'e2e_redeem_only', coreUrl: coreUrl.url },
     boot: { url: coreUrl.url, token },
     e2eAllowed: true,
-    reasonCode: 'E2E_MATRIX_SATISFIED_PENDING_REDEEM',
+    reasonCode: 'E2E_MATRIX_SATISFIED_REDEEM_ONLY',
     logLines: [
-      `[wbfm] write channel matrix: ${'E2E_MATRIX_SATISFIED_PENDING_REDEEM'} (boot constructed; write remains fail-closed)`,
+      `[wbfm] write channel matrix: ${'E2E_MATRIX_SATISFIED_REDEEM_ONLY'} (boot constructed; redeem-only, dispatch disabled)`,
     ],
   };
 }
