@@ -4,9 +4,13 @@ export { describeMcpTool, describeTool } from './descriptor';
 export {
   executeToolCall,
   executeCall,
+  executeEntryToolCall,
+  executeEntryCall,
   parseToolArgs,
   summarizeArgs,
   clipSummary,
+  type EntryToolErrorCode,
+  type EntryToolExecutionOptions,
 } from './tool-executor';
 export {
   toToolDefinitions,
@@ -82,4 +86,11 @@ export {
   type GuardedToolErrorCode,
   type GuardedToolExecutionInput,
   type GuardedToolExecutionResult,
+  TOOL_ENTRY_IDS,
+  TOOL_ENTRY_MATRIX,
+  getToolEntryDescriptor,
+  isToolEntryId,
+  type ToolEntryId,
+  type ToolEntryDescriptor,
+  type DesktopWriteEntryMode,
 } from './guard';

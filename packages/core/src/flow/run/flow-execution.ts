@@ -8,7 +8,7 @@ import type { ServiceDeps } from '../../services/base/deps';
 import type { ToolRuntime } from '../../tools/tool-runtime';
 import type { RetrievalService } from '../../retrieval/retrieval-service';
 import type { WorkflowRunRepository } from '@wbfm/database';
-import { executeToolCall } from '../../tools/tool-executor';
+import { executeEntryToolCall } from '../../tools/tool-executor';
 import {
   createToolTurnBudget,
   recordToolBudgetUsage,
@@ -147,7 +147,7 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
         executeTool: (tool, args) => {
           const denial = toolBudgetExceeded(toolBudget, tool.name);
           if (denial) return Promise.resolve(denial);
-          return executeToolCall(tool, args, toolContext).then((result) => {
+          return executeEntryToolCall('flow', tool, args, toolContext).then((result) => {
             recordToolBudgetUsage(toolBudget, result.output);
             return result;
           });

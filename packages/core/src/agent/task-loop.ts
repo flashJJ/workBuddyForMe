@@ -3,7 +3,7 @@ import { MANDATORY_RETRIEVAL_GRACE } from '@wbfm/shared/constants';
 import type { TaskRunView } from '@wbfm/shared/schemas';
 import { createTaskRunRepository } from '@wbfm/database';
 import type { ToolContext } from '../tools/types';
-import { executeToolCall, summarizeArgs } from '../tools/tool-executor';
+import { executeEntryToolCall, summarizeArgs } from '../tools/tool-executor';
 import { gateToolPermission } from '../chat/tools/tool-permission-gate';
 import type { TaskPlanDecision } from './types';
 import { createTaskLoopRuntime, createToolGovernanceContext, stopForPolicyLimit } from './task-loop-runtime';
@@ -277,7 +277,7 @@ export async function* runTaskLoop(
     }
 
     const startedAt = Date.now();
-    const result = await executeToolCall(resolved.tool, decision.args ?? {}, toolCtx);
+    const result = await executeEntryToolCall('task_loop', resolved.tool, decision.args ?? {}, toolCtx);
     const durationMs = Date.now() - startedAt;
     deps.breakers?.recordResult(toolName, result.ok);
     repo.finishStep(actionStep.id, {

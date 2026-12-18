@@ -1,9 +1,22 @@
 import { TOOL_TIMEOUT_MS } from '@wbfm/shared/constants';
+import { isDesktopWriteTool } from '../governance/policy';
 import type { Tool, ToolContext, ToolResult } from './types';
 import { ToolArgError } from './types';
 import { maybeSpillOutput } from './spill';
+import { getToolEntryDescriptor, type ToolEntryId } from './guard/entry-matrix';
+import type { ActionContext } from './guard/action-context';
+import { authorizeAndExecuteToolCall, type GuardedToolErrorCode } from './guard/guarded-tool-executor';
 
 const SUMMARY_MAX_LENGTH = 120;
+
+/** 入口层拒绝码：GuardedToolExecutor 错误码 + 入口显式 disabled */
+export type EntryToolErrorCode = GuardedToolErrorCode | 'desktop_write_disabled_entry';
+
+export interface EntryToolExecutionOptions {
+  /** 仅 core 服务端可信域可提供；Task 0 所有入口默认不传，仍失败关闭 */
+  actionContext?: ActionContext | null;
+  now?: () => number;
+}
 
 /** 界面摘要统一裁剪，避免超长结果撑爆工具卡片 */
 export function clipSummary(text: string): string {
@@ -11,13 +24,28 @@ export function clipSummary(text: string): string {
   return compact.length > SUMMARY_MAX_LENGTH ? `${compact.slice(0, SUMMARY_MAX_LENGTH)}…` : compact;
 }
 
+function entryDeniedResult(
+  toolName: string,
+  errorCode: EntryToolErrorCode,
+  message: string,
+): ToolResult {
+  return {
+    ok: false,
+    output: `工具 ${toolName} 被拒绝执行（${errorCode}）：${message}`,
+    summary: `已拒绝：${errorCode}`,
+    evidence: {
+      source: toolName,
+      coverage: '未执行',
+      limitations: [`${errorCode}：${message}`],
+      capturedAt: new Date().toISOString(),
+    },
+  };
+}
+
 /**
- * 执行一次工具调用：
- * - 参数错误/执行异常均归一为 ok:false 文本（回灌模型，允许其自我纠正）；
- * - 单工具超时（默认 15s）与用户中断信号联动；
- * - 未知工具名由编排器处理，不进本函数。
+ * 底层工具调用核心：只负责超时、异常归一与溢出；不判定权限，不得作为桌面写入口直接调用。
  */
-export async function executeToolCall(
+async function runToolCallCore(
   tool: Tool,
   rawArgs: unknown,
   ctx: ToolContext,
@@ -79,6 +107,42 @@ export async function executeToolCall(
   }
 }
 
+/**
+ * v7.10 Task 0 唯一入口执行适配层（TR-0.1）：
+ * - 入口矩阵 disabled 的桌面写工具直接拒绝（desktop_write_disabled_entry）；
+ * - 其余一律经 authorizeAndExecuteToolCall；桌面写工具无 ActionContext 默认拒绝，
+ *   有合法上下文也因 AttemptGrant/RouteTicket/在线 redeem 未接线而 desktop_write_unavailable；
+ * - 非桌面写工具（含只读桌面工具）保持既有超时/参数错误/结果归一行为。
+ */
+export async function executeEntryToolCall(
+  entry: ToolEntryId,
+  tool: Tool,
+  rawArgs: unknown,
+  ctx: ToolContext,
+  timeoutMs?: number,
+  options?: EntryToolExecutionOptions,
+): Promise<ToolResult> {
+  const descriptor = getToolEntryDescriptor(entry);
+  if (descriptor.desktopWrite === 'disabled' && isDesktopWriteTool(tool.name)) {
+    return entryDeniedResult(
+      tool.name,
+      'desktop_write_disabled_entry',
+      `入口 ${entry}（${descriptor.label}）禁止执行桌面写工具：${descriptor.note}`,
+    );
+  }
+  const guarded = await authorizeAndExecuteToolCall({
+    toolName: tool.name,
+    rawArgs,
+    context: options?.actionContext ?? null,
+    execute: (args) => runToolCallCore(tool, args, ctx, timeoutMs),
+    ...(options?.now ? { now: options.now } : {}),
+  });
+  if (!guarded.ok) {
+    return entryDeniedResult(tool.name, guarded.errorCode, guarded.message);
+  }
+  return guarded.result;
+}
+
 /** 解析上游工具调用的 JSON 参数；非法 JSON 抛 ToolArgError */
 export function parseToolArgs(call: { function: { arguments: string } }): unknown {
   const raw = call.function.arguments?.trim();
@@ -90,12 +154,17 @@ export function parseToolArgs(call: { function: { arguments: string } }): unknow
   }
 }
 
-/** 便捷入口：直接接收上游 ToolCall，参数解析失败也归一为 ok:false 结果 */
-export async function executeCall(
+/**
+ * 入口执行适配层的 ToolCall 便捷版：先解析 JSON 参数，再进 executeEntryToolCall。
+ * 参数解析失败同样归一为 ok:false 结果；桌面写入口语义与 executeEntryToolCall 一致。
+ */
+export async function executeEntryCall(
+  entry: ToolEntryId,
   tool: Tool,
   call: { function: { arguments: string } },
   ctx: ToolContext,
   timeoutMs?: number,
+  options?: EntryToolExecutionOptions,
 ): Promise<ToolResult> {
   let args: unknown = {};
   try {
@@ -108,7 +177,30 @@ export async function executeCall(
       summary: '参数错误',
     };
   }
-  return executeToolCall(tool, args, ctx, timeoutMs);
+  return executeEntryToolCall(entry, tool, args, ctx, timeoutMs, options);
+}
+
+/**
+ * 兼容入口：底层只读测试/内部调用。
+ * 按入口矩阵 legacy_direct（disabled）处理，桌面写工具一律拒绝，不能作为写入口。
+ */
+export async function executeToolCall(
+  tool: Tool,
+  rawArgs: unknown,
+  ctx: ToolContext,
+  timeoutMs?: number,
+): Promise<ToolResult> {
+  return executeEntryToolCall('legacy_direct', tool, rawArgs, ctx, timeoutMs);
+}
+
+/** 兼容入口：同 executeToolCall，按 legacy_direct（disabled）拒绝桌面写工具 */
+export async function executeCall(
+  tool: Tool,
+  call: { function: { arguments: string } },
+  ctx: ToolContext,
+  timeoutMs?: number,
+): Promise<ToolResult> {
+  return executeEntryCall('legacy_direct', tool, call, ctx, timeoutMs);
 }
 
 /** 界面用参数摘要：取关键字段拼接，长度受控（内置工具给重点字段，其余整体 JSON） */

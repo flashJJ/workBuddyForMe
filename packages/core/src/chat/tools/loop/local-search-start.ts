@@ -1,5 +1,5 @@
 import type { ToolResult } from '../../../tools/types';
-import { executeCall } from '../../../tools/tool-executor';
+import { executeEntryCall } from '../../../tools/tool-executor';
 import type { OrchestratorEvent } from '../../base/types';
 import type { ReadyToolCall, ToolStepContext } from './tool-call-step';
 
@@ -44,5 +44,5 @@ export async function* maybeStartLocalSearch(input: {
   }
 
   // 设置可能已随部署更新（端口变化），search 服务每次调用都会重读设置
-  return executeCall(prepared.tool, prepared.call, ctx.toolCtx);
+  return executeEntryCall('chat', prepared.tool, prepared.call, ctx.toolCtx);
 }

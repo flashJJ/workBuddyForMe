@@ -1,5 +1,5 @@
 import { TOOL_TIMEOUT_MS } from '@wbfm/shared/constants';
-import { executeToolCall } from './tool-executor';
+import { executeEntryToolCall } from './tool-executor';
 import type { ToolResult } from './types';
 import type { ToolRuntime } from './tool-runtime';
 
@@ -38,5 +38,5 @@ export async function debugExecuteTool(params: DebugExecuteParams): Promise<Tool
     resolved.source === 'builtin'
       ? (resolved.tool.timeoutMs ?? TOOL_TIMEOUT_MS)
       : DEBUG_MCP_TIMEOUT_MS;
-  return executeToolCall(resolved.tool, args, ctx, timeoutMs);
+  return executeEntryToolCall('debug_executor', resolved.tool, args, ctx, timeoutMs);
 }

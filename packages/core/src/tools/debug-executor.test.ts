@@ -92,6 +92,23 @@ describe('debug-executor（v0.6 M4）', () => {
     expect(result.output).toContain('缺少 q');
   });
 
+  it('v7.10 Task 0：桌面写工具在调试台一律拒绝且不调用底层 run', async () => {
+    const run = vi.fn(async () => ({ ok: true, output: 'clicked', summary: '已点击' }));
+    const desktopTool: Tool = {
+      name: 'mouse_click',
+      description: '点击',
+      parameters: { type: 'object', properties: {} },
+      permission: 'danger',
+      run,
+    };
+    const runtime = makeRuntime({ tool: desktopTool, source: 'builtin' }, desktopTool);
+    const result = await debugExecuteTool({ runtime, name: 'mouse_click', args: { x: 1, y: 2 } });
+    expect(result.ok).toBe(false);
+    expect(result.summary).toContain('desktop_write_disabled_entry');
+    expect(result.output).toContain('debug_executor');
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('调用 runtime.resolveTool + createDebugToolContext', async () => {
     const tool = makeTool();
     const resolveSpy = vi.fn(() => ({ tool, source: 'builtin' } as ResolvedTool));

@@ -99,19 +99,20 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     let call = 0;
     const runtime = makeRuntime({
       screen_snapshot: mockTool('screen_snapshot', 'read', okObserve),
-      mouse_click: mockTool('mouse_click', 'danger', () => {
+      // v7.10 Task 0：桌面写工具默认拒绝，无法产生成功结果，改用只读桌面工具验证失败计数复位
+      window_list: mockTool('window_list', 'read', () => {
         call += 1;
         return Promise.resolve({ ok: call % 2 === 0, output: '', summary: call % 2 === 0 ? 'ok' : 'bad' });
       }),
     });
     const planner = sequencePlanner([
-      { action: 'tool', tool: 'mouse_click', reason: '1' },
-      { action: 'tool', tool: 'mouse_click', reason: '2' },
-      { action: 'tool', tool: 'mouse_click', reason: '3' },
+      { action: 'tool', tool: 'window_list', reason: '1' },
+      { action: 'tool', tool: 'window_list', reason: '2' },
+      { action: 'tool', tool: 'window_list', reason: '3' },
       { action: 'done', reason: '收尾', message: '完成' },
     ]);
 
-    const { final } = await collect(runTaskLoop({ deps, runtime, planner, run, allowedTools: ['mouse_click'], visionCapable: false }));
+    const { final } = await collect(runTaskLoop({ deps, runtime, planner, run, allowedTools: ['window_list'], visionCapable: false }));
 
     expect(final.status).toBe('completed');
     expect(final.failureCount).toBe(2);
@@ -196,7 +197,7 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     expect(final.status).toBe('completed'); // 第二个决策为默认 done
   });
 
-  it('任务级批量授权：taskGrants 命中免确认直接执行', async () => {
+  it('任务级批量授权：门控免确认但最终仍受 GuardedToolExecutor 默认拒绝（v7.10 Task 0）', async () => {
     const base = setup();
     const taskGrants = createTaskGrantRegistry();
     const deps: ServiceDeps = {
@@ -214,7 +215,11 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     const { events, final } = await collect(runTaskLoop({ deps, runtime, planner, run, allowedTools: ['app_launch'], visionCapable: false }));
 
     expect(events.some((e) => e.event === 'tool_confirmation_required')).toBe(false);
-    expect(runtime.resolveTool('app_launch')?.tool.run).toHaveBeenCalledTimes(1);
+    // v7.10 Task 0：旧 task grant 不得放行桌面写；无 ActionContext 在入口执行器默认拒绝且零副作用
+    expect(runtime.resolveTool('app_launch')?.tool.run).not.toHaveBeenCalled();
+    const denied = stepsOf().find((s) => s.kind === 'action');
+    expect(denied?.status).toBe('failed');
+    expect(toModelText(denied?.error ?? '')).toContain('action_context_required');
     expect(final.status).toBe('completed');
     expect(taskGrants.isGranted('app_launch', run.id)).toBe(false); // 终态清空任务授权
   });

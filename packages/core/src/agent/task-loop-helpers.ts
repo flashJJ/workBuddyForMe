@@ -12,7 +12,7 @@ import { createAttachmentService } from '../services/assistant/attachment-servic
 import type { ServiceDeps } from '../services/base/deps';
 import type { ToolRuntime } from '../tools/tool-runtime';
 import type { ToolContext } from '../tools/types';
-import { executeToolCall } from '../tools/tool-executor';
+import { executeEntryToolCall } from '../tools/tool-executor';
 import type { TaskLoopEvent } from './control';
 import type { TaskObservation, TaskPlanDecision } from './types';
 
@@ -110,7 +110,7 @@ export async function runObservation(
 ): Promise<TaskObservation | null> {
   const resolved = runtime.resolveTool(toolName);
   if (!resolved) return null;
-  const result = await executeToolCall(resolved.tool, {}, ctx);
+  const result = await executeEntryToolCall('task_loop_observe', resolved.tool, {}, ctx);
   deps.breakers?.recordResult(toolName, result.ok);
   if (!result.ok) return null;
   const image = result.images?.[0];

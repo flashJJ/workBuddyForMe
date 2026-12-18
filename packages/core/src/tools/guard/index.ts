@@ -11,6 +11,15 @@ export {
   type CreateActionContextInput,
 } from './action-context';
 export {
+  TOOL_ENTRY_IDS,
+  TOOL_ENTRY_MATRIX,
+  getToolEntryDescriptor,
+  isToolEntryId,
+  type ToolEntryId,
+  type ToolEntryDescriptor,
+  type DesktopWriteEntryMode,
+} from './entry-matrix';
+export {
   authorizeAndExecuteToolCall,
   createGuardedToolExecutor,
   type GuardedToolExecutor,

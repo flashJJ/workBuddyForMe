@@ -1,7 +1,7 @@
 import { traceAsync, type ToolCall } from '@wbfm/ai';
 import type { Citation, ToolSubstep } from '@wbfm/shared/types';
 import type { ToolContext } from '../../tools/types';
-import { executeCall } from '../../tools/tool-executor';
+import { executeEntryCall } from '../../tools/tool-executor';
 import { createToolTurnBudget, type ToolTurnBudget } from '../../tools/budget/turn-budget';
 import { createSubstepQueue } from '../turns/substep-queue';
 import type { OrchestratorEvent } from '../base/types';
@@ -58,7 +58,7 @@ async function* runSingleCall(
       inputs: { callId: prepared.call.id, arguments: prepared.args, argsSummary: prepared.argsSummary },
       metadata: { tool: prepared.call.function.name, source: prepared.source, permission: prepared.permission },
     },
-    () => executeCall(prepared.tool!, prepared.call, callToolCtx),
+    () => executeEntryCall('chat', prepared.tool!, prepared.call, callToolCtx),
     (value) => ({ ok: value.ok, summary: value.summary, durationMs: Date.now() - prepared.startedAt }),
   ).finally(() => queue.close());
 
@@ -96,7 +96,7 @@ async function* runParallelBatch(
     ready.map((prepared) =>
       prepared.immediate
         ? Promise.resolve(prepared.immediate)
-        : executeCall(prepared.tool!, prepared.call, ctx.toolCtx),
+        : executeEntryCall('chat', prepared.tool!, prepared.call, ctx.toolCtx),
     ),
   );
   for (let index = 0; index < ready.length; index += 1) {
