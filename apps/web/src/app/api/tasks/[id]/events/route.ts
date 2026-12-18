@@ -49,7 +49,7 @@ export const GET = defineRoute(async ({ request, params, services }) => {
 
   if (run.status !== 'queued') {
     // 非活跃但仍 running/paused：服务重启或容器重载遗留，明确收敛而非继续假装运行
-    convergeOrphanTaskRun(services.db, id);
+    convergeOrphanTaskRun(services.db, id, services.audit);
     const latest = repo.getRun(id) ?? run;
     return replayTerminalRun(latest, repo.listSteps(id));
   }

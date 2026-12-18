@@ -88,9 +88,9 @@ function resolveCipher(): SecretCipher {
   return createWebCipher();
 }
 function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
-  reconcileStoryLineOnStartup(db);
-  // v2.8：进程启动即收敛上次残留的非终态运行，避免幽灵 running/queued
-  const recovered = recoverInterruptedRunJobs(db);
+  reconcileStoryLineOnStartup(db); const audit = createAuditService(db);
+  // v2.8：进程启动即收敛上次残留的非终态运行，避免幽灵 running/queued（v7.10：先建审计供 outcome_unknown 写入）
+  const recovered = recoverInterruptedRunJobs(db, audit);
   if (recovered.tasks > 0 || recovered.agents > 0) {
     console.info(`[recovery] 已收敛中断运行：任务 ${recovered.tasks} 个，协作 ${recovered.agents} 个`);
   }
@@ -108,7 +108,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const motionsService = createMotionService(db);
   deps.pet = createPetServerBridge(db, motionsService);
   const attachments = createAttachmentService(deps); deps.artifacts = attachments;
-  const audit = createAuditService(db); deps.audit = audit;
+  deps.audit = audit;
   deps.closeBrowserSession = closeBrowserSession;
   const settingsService = createSettingsService(deps);
   // v5.2 M5：沙箱运行时（策略/健康/审计），供外部代理与状态 API 复用
