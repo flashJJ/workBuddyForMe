@@ -11,6 +11,13 @@ export {
   type CreateActionContextInput,
 } from './action-context';
 export {
+  buildTaskStepDispatchEnvelope,
+  persistTaskStepDispatchMarker,
+  ticketHashPrefix,
+  type BuildDispatchEnvelopeInput,
+  type PersistDispatchMarkerResult,
+} from './dispatch-envelope';
+export {
   TOOL_ENTRY_IDS,
   TOOL_ENTRY_MATRIX,
   getToolEntryDescriptor,

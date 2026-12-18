@@ -93,4 +93,9 @@ export {
   type ToolEntryId,
   type ToolEntryDescriptor,
   type DesktopWriteEntryMode,
+  buildTaskStepDispatchEnvelope,
+  persistTaskStepDispatchMarker,
+  ticketHashPrefix,
+  type BuildDispatchEnvelopeInput,
+  type PersistDispatchMarkerResult,
 } from './guard';

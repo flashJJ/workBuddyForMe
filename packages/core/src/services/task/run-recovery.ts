@@ -1,15 +1,65 @@
 import {
   createAgentRunRepository,
   createTaskRunRepository,
+  parseTaskStepDispatchEnvelope,
+  TASK_STEP_INTERRUPTED_BEFORE_DISPATCH_ERROR,
+  TASK_STEP_OUTCOME_UNKNOWN_ERROR,
   type DatabaseInstance,
+  type TaskRunRepository,
 } from '@wbfm/database';
+import type { AuditService } from '../../governance/audit';
+
+/**
+ * v7.10 Task 0（TR-0.5）：收敛孤儿运行前结算 running action 步骤。
+ * - 有 wbfmDispatch 提交点信封 → 可能已执行：标 ACTION_OUTCOME_UNKNOWN 并保留信封，写 action_outcome_unknown 审计，不重放；
+ * - 无提交点信封 → 确定未发出 fetch：标 INTERRUPTED_BEFORE_DISPATCH（不伪造成功）。
+ */
+function settleOrphanActionSteps(
+  repo: TaskRunRepository,
+  runId: string,
+  audit?: AuditService,
+): void {
+  for (const step of repo.listSteps(runId)) {
+    if (step.kind !== 'action' || step.status !== 'running') continue;
+    const envelope = parseTaskStepDispatchEnvelope(step.resultJson);
+    if (!envelope) {
+      repo.finishStep(step.id, {
+        status: 'failed',
+        error: TASK_STEP_INTERRUPTED_BEFORE_DISPATCH_ERROR,
+      });
+      continue;
+    }
+    // finishStep 未传 resultJson 时保留既有提交点信封，供回放/审计确认结果未知
+    repo.finishStep(step.id, { status: 'failed', error: TASK_STEP_OUTCOME_UNKNOWN_ERROR });
+    audit?.safeAppend({
+      kind: 'action_outcome_unknown',
+      actor: 'system',
+      runId,
+      tool: step.toolName,
+      reasonCode: 'INTERRUPTED_AFTER_DISPATCH',
+      outcome: [
+        'source:recovery',
+        `attempt:${envelope.attemptId}`,
+        `route:${envelope.route}`,
+        `ticket:${envelope.ticketHashPrefix}`,
+        `body:${envelope.bodyHashPrefix}`,
+        `generation:${envelope.runGeneration}`,
+        `stopEpoch:${envelope.stopEpoch}`,
+      ].join(';'),
+    });
+  }
+}
 
 /**
  * v2.8：服务重启恢复。进程内 job 全部丢失，DB 中的非终态运行不能保留为
  * running/queued 幽灵；统一收敛为 interrupted（不伪造成功）。
+ * v7.10：同步结算孤儿 action 步骤，含 dispatched 标记的按 outcome_unknown 处理。
  * 幂等：只处理非终态行，重复调用无副作用。
  */
-export function recoverInterruptedRunJobs(db: DatabaseInstance): {
+export function recoverInterruptedRunJobs(
+  db: DatabaseInstance,
+  audit?: AuditService,
+): {
   tasks: number;
   agents: number;
 } {
@@ -21,7 +71,10 @@ export function recoverInterruptedRunJobs(db: DatabaseInstance): {
   for (const run of taskRepo.listNonTerminalRuns()) {
     const updated = taskRepo.updateRunStatus(run.id, 'stopped', 'interrupted');
     taskRepo.clearLease(run.id);
-    if (updated) tasks += 1;
+    if (updated) {
+      settleOrphanActionSteps(taskRepo, run.id, audit);
+      tasks += 1;
+    }
   }
 
   for (const run of agentRepo.listRunning()) {
@@ -41,6 +94,7 @@ export function recoverInterruptedRunJobs(db: DatabaseInstance): {
 export function convergeOrphanTaskRun(
   db: DatabaseInstance,
   runId: string,
+  audit?: AuditService,
 ): boolean {
   const repo = createTaskRunRepository(db);
   const run = repo.getRun(runId);
@@ -50,5 +104,7 @@ export function convergeOrphanTaskRun(
   }
   const updated = repo.updateRunStatus(runId, 'stopped', 'interrupted');
   repo.clearLease(runId);
-  return Boolean(updated);
+  if (!updated) return false;
+  settleOrphanActionSteps(repo, runId, audit);
+  return true;
 }
