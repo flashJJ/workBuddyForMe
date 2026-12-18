@@ -11,12 +11,20 @@ import type { DatabaseInstance } from '../../client';
 import { newId, nowIso } from '../ops/mappers';
 import {
   mapTaskStep,
+  serializeTaskStepDispatchEnvelope,
   type TaskStepAddFields,
+  type TaskStepDispatchEnvelope,
   type TaskStepFinishFields,
   type TaskStepRow,
 } from './task-run-types';
 
 export type { TaskStepAddFields, TaskStepFinishFields } from './task-run-types';
+export {
+  TASK_STEP_DISPATCH_SCHEMA, TASK_STEP_DISPATCH_STATE,
+  TASK_STEP_OUTCOME_UNKNOWN_ERROR, TASK_STEP_INTERRUPTED_BEFORE_DISPATCH_ERROR,
+  isValidTaskStepDispatchEnvelope, parseTaskStepDispatchEnvelope,
+  serializeTaskStepDispatchEnvelope, type TaskStepDispatchEnvelope,
+} from './task-run-types';
 
 export interface TaskRunRow {
   id: string;
@@ -252,6 +260,21 @@ export function createTaskRunRepository(db: DatabaseInstance) {
           fields.citations !== undefined ? JSON.stringify(fields.citations) : row.citations_json,
       });
       return mapTaskStep(this.getStepRow(id)!);
+    },
+
+    /**
+     * v7.10 Task 0（TR-0.5）：fetch 前同步写入 action 步提交点保留信封。
+     * 仅 running 且 result_json 为空的 action 步可写；false/异常表示未确认落库，调用方必须禁止 fetch。
+     */
+    markStepDispatched(stepId: string, envelope: TaskStepDispatchEnvelope): boolean {
+      const resultJson = serializeTaskStepDispatchEnvelope(envelope);
+      const result = db
+        .prepare(
+          `UPDATE task_steps SET result_json = @resultJson
+           WHERE id = @id AND kind = 'action' AND status = 'running' AND result_json = ''`,
+        )
+        .run({ id: stepId, resultJson });
+      return result.changes > 0;
     },
 
     getStepRow(id: string): TaskStepRow | null {
