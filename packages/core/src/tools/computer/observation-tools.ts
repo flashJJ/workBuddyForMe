@@ -4,6 +4,16 @@ import type { DesktopObservationQuery, WindowUiaObservationProvider } from '../.
 import type { Tool, ToolResult } from '../types';
 import { ToolArgError } from '../types';
 
+const areaSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  width: z.number().finite().positive(),
+  height: z.number().finite().positive(),
+  space: z.enum(['dipGlobal', 'physicalGlobal']),
+  displayId: z.string().trim().min(1).max(160).optional(),
+  geometryVersion: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+}).strict();
+
 const argsSchema = z.object({
   target: z.enum(['window', 'uia-element']),
   targetId: z.string().trim().min(1).max(160).optional(),
@@ -14,6 +24,7 @@ const argsSchema = z.object({
   controlType: z.string().trim().min(1).max(40).optional(),
   maxNodes: z.number().int().min(1).max(500).optional(),
   ttlMs: z.number().int().min(100).max(60_000).optional(),
+  area: areaSchema.optional(),
 }).strict().superRefine((value, ctx) => {
   if (value.target === 'window' && !value.titleQuery) {
     ctx.addIssue({
@@ -38,6 +49,7 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
     name: 'desktop_observe',
     description:
       '只读观察桌面窗口或指定窗口的 UIA 元素（返回只读状态、矩形与脱敏摘要，actionable 恒为 false）。' +
+      '支持按名称/类型/区域（area，与 spatialRect 同坐标空间相交）筛选；同名多义按确定性顺序返回候选并要求确认。' +
       '不激活窗口、不点击、不输入、不启动应用；多义/无身份/坐标不可验证时要求确认或返回不可用。',
     permission: 'read',
     parameters: {
@@ -52,6 +64,23 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
         controlType: { type: 'string', description: 'uia-element：控件类型（如 Button / Edit）' },
         maxNodes: { type: 'integer', minimum: 1, maximum: 500 },
         ttlMs: { type: 'integer', minimum: 100, maximum: 60000 },
+        area: {
+          type: 'object',
+          description:
+            '可选区域筛选：仅匹配存在且同坐标空间、同 displayId/geometryVersion（如提供）并与该矩形相交的 spatialRect' +
+            '（window 按窗口 spatialRect，uia-element 按元素 spatialRect；width/height 必须为正数；不匹配则 outside-area）',
+          properties: {
+            x: { type: 'number' },
+            y: { type: 'number' },
+            width: { type: 'number', description: '宽度（>0）' },
+            height: { type: 'number', description: '高度（>0）' },
+            space: { type: 'string', enum: ['dipGlobal', 'physicalGlobal'] },
+            displayId: { type: 'string', description: '可选显示器 ID（精确匹配）' },
+            geometryVersion: { type: 'integer', minimum: 0, description: '可选显示几何版本（精确匹配）' },
+          },
+          required: ['x', 'y', 'width', 'height', 'space'],
+          additionalProperties: false,
+        },
       },
       required: ['target'],
       additionalProperties: false,
@@ -64,6 +93,7 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
         ? {
             kind: 'window', titleQuery: data.titleQuery!,
             ...(data.targetId ? { targetId: data.targetId } : {}),
+            ...(data.area ? { area: data.area } : {}),
           }
         : {
             kind: 'uia-element',
@@ -73,6 +103,7 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
             ...(data.name ? { name: data.name } : {}),
             ...(data.controlType ? { controlType: data.controlType } : {}),
             ...(data.maxNodes ? { maxNodes: data.maxNodes } : {}),
+            ...(data.area ? { area: data.area } : {}),
           };
       const result = await provider.observe(query, {
         mode: 'user_once',
@@ -95,10 +126,11 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
       }
       if (result.status === 'needs_confirmation') {
         const lines = result.candidates.map((item, index) =>
-          `${index + 1}. ${item.label || '(无标题)'}（${item.detail}${item.foreground ? '，前台' : ''}）`);
+          `${index + 1}. ${item.label || '(无标题)'}` +
+          `（${item.detail}${item.foreground ? '，前台' : ''}，置信度 ${item.confidence.toFixed(2)}）`);
         return {
           ok: true,
-          output: `需要用户确认（${result.reason}）：\n${lines.join('\n')}`,
+          output: `需要用户确认（${result.reason}，actionable=false）：\n${lines.join('\n')}`,
           summary: '只读观察需要消歧确认',
         };
       }

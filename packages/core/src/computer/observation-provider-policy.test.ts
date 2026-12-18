@@ -125,3 +125,102 @@ describe('WindowUiaObservationProvider policy gate and clear', () => {
     expect(provider.recentAudit()).toEqual([]);
   });
 });
+
+describe('WindowUiaObservationProvider area filter and candidate ordering', () => {
+  const area = { x: 0, y: 100, width: 50, height: 50, space: 'dipGlobal' as const };
+
+  it('窗口区域筛选：相交唯一、不相交 outside-area、非法区域/额外字段 invalid-query 且零调用', async () => {
+    const near = win();
+    const far = win({ handle: '5678', title: '计划 - 记事本', spatialRect: { ...spatialRect, x: 1000 } });
+    const channel = makeChannel({ windowList: vi.fn(async () => ({ windows: [far, near] })) });
+    const provider = makeProvider(channel);
+    const result = unique(await provider.observe({ kind: 'window', titleQuery: '记事', area }));
+    expect(result.target).toMatchObject({ targetId: 'window:1234', actionable: false });
+    expect(await provider.observe({
+      kind: 'window', titleQuery: '记事', area: { ...area, x: 900 },
+    })).toMatchObject({
+      status: 'unavailable', reason: 'outside-area', audit: { allowed: true, result: 'unavailable' },
+    });
+
+    const freshChannel = makeChannel();
+    const fresh = makeProvider(freshChannel);
+    const invalidQueries: unknown[] = [
+      { kind: 'window', titleQuery: '记事', area: { ...area, width: 0 } },
+      { kind: 'window', titleQuery: '记事', area: { ...area, space: 'image' } },
+      { kind: 'window', titleQuery: '记事', area: { ...area, extra: 1 } },
+      { kind: 'window', titleQuery: '记事', extra: 1 },
+      { kind: 'uia-element', windowHandle: '1234', name: '保存', area: { ...area, height: -1 } },
+    ];
+    for (const query of invalidQueries) {
+      expect(await fresh.observe(query as never)).toMatchObject({
+        status: 'unavailable', reason: 'invalid-query',
+        audit: { allowed: false, reason: 'invalid-query', result: 'invalid' },
+      });
+    }
+    expect(freshChannel.windowList).not.toHaveBeenCalled();
+    expect(freshChannel.uiaList).not.toHaveBeenCalled();
+  });
+
+  it('同名窗口候选截断前按前台优先排序，候选置信度低于 unverified 唯一目标', async () => {
+    const back = win({ handle: '200', title: '计划 - 记事本', isForeground: false,
+      rect: { x: 10, y: 10, width: 800, height: 600 } });
+    const front = win({ handle: '100', title: '计划 - 记事本', isForeground: true,
+      rect: { x: 50, y: 90, width: 800, height: 600 } });
+    const provider = new WindowUiaObservationProvider({
+      channel: makeChannel({ windowList: vi.fn(async () => ({ windows: [back, front] })) }),
+      now: () => 1000, maxCandidates: 1,
+    });
+    const ambiguous = await provider.observe({ kind: 'window', titleQuery: '计划' });
+    expect(ambiguous).toMatchObject({ status: 'needs_confirmation', reason: 'ambiguous-title' });
+    if (ambiguous.status !== 'needs_confirmation') throw new Error('expected confirmation');
+    expect(ambiguous.candidates).toEqual([{
+      label: '计划 - 记事本', detail: 'notepad', handle: '100', foreground: true,
+      confidence: 0.4, rect: { x: 50, y: 90, width: 800, height: 600 },
+    }]);
+  });
+
+  it('UIA 区域+名称/类型组合筛选、同名候选排序、截断仍要求确认', async () => {
+    const detailArea = { ...area, displayId: 'left', geometryVersion: 3 };
+    const late = element({ runtimeId: '42.7.9', rect: { x: 30, y: 30, width: 20, height: 20 } });
+    const early = element({ runtimeId: '42.7.8', rect: { x: 10, y: 10, width: 20, height: 20 } });
+    const outside = element({ runtimeId: '42.7.7', spatialRect: { ...spatialRect, x: 5000 },
+      rect: { x: 10, y: 10, width: 20, height: 20 } });
+    const channel = makeChannel({
+      uiaList: vi.fn(async () => ({
+        windowTitle: '记事本', windowHandle: '1234', totalNodes: 3,
+        elements: [late, outside, early],
+      })),
+    });
+    const provider = makeProvider(channel);
+    const ambiguous = await provider.observe({
+      kind: 'uia-element', windowHandle: '1234', name: '保存', controlType: 'button', area: detailArea,
+    });
+    expect(ambiguous).toMatchObject({ status: 'needs_confirmation', reason: 'ambiguous-name' });
+    if (ambiguous.status !== 'needs_confirmation') throw new Error('expected confirmation');
+    expect(ambiguous.candidates.map((item) => item.rect.y)).toEqual([10, 30]);
+    expect(ambiguous.candidates.map((item) => item.confidence)).toEqual([0.4, 0.4]);
+
+    expect(await provider.observe({
+      kind: 'uia-element', windowHandle: '1234', name: '保存', area: { ...detailArea, x: 900 },
+    })).toMatchObject({ status: 'unavailable', reason: 'outside-area' });
+
+    const truncated = makeProvider(makeChannel({
+      uiaList: vi.fn(async () => ({
+        windowTitle: '记事本', windowHandle: '1234', totalNodes: 10, truncated: true,
+        elements: [early],
+      })),
+    }));
+    expect(await truncated.observe({
+      kind: 'uia-element', windowHandle: '1234', name: '保存', area: detailArea,
+    })).toMatchObject({ status: 'needs_confirmation', reason: 'result-truncated' });
+
+    const exact = await makeProvider(makeChannel({
+      uiaList: vi.fn(async () => ({
+        windowTitle: '记事本', windowHandle: '1234', totalNodes: 1, elements: [early],
+      })),
+    })).observe({
+      kind: 'uia-element', windowHandle: '1234', name: '保存', controlType: 'button', area: detailArea,
+    });
+    expect(exact.status).toBe('unique');
+  });
+});

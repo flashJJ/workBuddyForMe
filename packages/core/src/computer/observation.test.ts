@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { WindowInfo } from '@wbfm/shared/schemas';
-import { selectObservationWindow, selectUiaObservationElement, uiaElementObservationTarget, windowObservationTarget } from './observation';
+import {
+  isObservationArea, selectObservationWindow, selectUiaObservationElement, spatialRectInArea,
+  uiaElementObservationTarget, windowObservationTarget, type ObservationArea,
+} from './observation';
 
 const spatialRect = {
   space: 'dipGlobal' as const, x: -400, y: 20, width: 800, height: 600,
@@ -85,5 +88,126 @@ describe('read-only window observation', () => {
       { targetId: 't', generation: 1, now: 1, processId: 42 })).toBeNull();
     expect(windowObservationTarget({ ...win('1'), spatialRect: { ...spatialRect, space: 'image' } as never },
       { targetId: 't', generation: 1, now: 1, processId: 42 })).toBeNull();
+  });
+});
+
+const area: ObservationArea = { x: 0, y: 100, width: 50, height: 50, space: 'dipGlobal' };
+
+describe('read-only observation area filter', () => {
+  it('isObservationArea 拒绝非法类型/非正尺寸/额外字段/非匹配元数据', () => {
+    expect(isObservationArea(area)).toBe(true);
+    expect(isObservationArea({ ...area, displayId: 'left', geometryVersion: 3 })).toBe(true);
+    const bad: unknown[] = [
+      null, [], 'area',
+      { ...area, width: 0 }, { ...area, height: -1 }, { ...area, x: Number.NaN },
+      { ...area, y: Number.POSITIVE_INFINITY }, { ...area, space: 'image' },
+      { ...area, space: 'physicalInDisplay' }, { ...area, extra: 1 },
+      { ...area, displayId: '' }, { ...area, displayId: ' left' }, { ...area, displayId: 7 },
+      { ...area, geometryVersion: -1 }, { ...area, geometryVersion: 1.5 },
+    ];
+    for (const value of bad) expect(isObservationArea(value)).toBe(false);
+  });
+
+  it('spatialRectInArea 只在同 space、display/geometry 匹配且严格相交时命中', () => {
+    const rect = {
+      space: 'physicalGlobal' as const, x: 100, y: 100, width: 50, height: 50,
+      displayId: 'd1', scaleFactor: 1, geometryVersion: 2, observedAt: 1,
+    };
+    const probe: ObservationArea = { x: 0, y: 0, width: 1000, height: 1000, space: 'physicalGlobal' };
+    expect(spatialRectInArea(rect, probe)).toBe(true);
+    expect(spatialRectInArea(rect, { ...probe, x: 149, y: 149, width: 10, height: 10 })).toBe(true);
+    expect(spatialRectInArea(rect, { ...probe, x: 150, y: 100, width: 10, height: 10 })).toBe(false);
+    expect(spatialRectInArea(rect, { ...probe, x: 0, y: 0, width: 100, height: 100 })).toBe(false);
+    expect(spatialRectInArea(rect, { ...probe, space: 'dipGlobal' })).toBe(false);
+    expect(spatialRectInArea(rect, { ...probe, displayId: 'd2' })).toBe(false);
+    expect(spatialRectInArea(rect, { ...probe, geometryVersion: 3 })).toBe(false);
+    expect(spatialRectInArea(null, probe)).toBe(false);
+    expect(spatialRectInArea({ ...rect, space: 'image', imageWidth: 10, imageHeight: 10,
+      sourceRect: { x: 0, y: 0, width: 10, height: 10 } } as never, probe)).toBe(false);
+  });
+
+  it('窗口区域筛选：同标题按相交缩小为唯一；不相交/缺矩形/非法区域 fail-closed', () => {
+    const other = { ...win('2'), spatialRect: { ...spatialRect, x: 1000 } };
+    const narrowed = selectObservationWindow([win('1'), other], '记事', area);
+    expect(narrowed.status).toBe('unique');
+    if (narrowed.status !== 'unique') throw new Error('expected unique');
+    expect(narrowed.window.handle).toBe('1');
+
+    expect(selectObservationWindow([other], '记事', area)).toMatchObject({
+      status: 'unavailable', reason: 'outside-area', candidates: [],
+    });
+    expect(selectObservationWindow([{ ...win('1'), spatialRect: null }], '记事', area))
+      .toMatchObject({ status: 'unavailable', reason: 'outside-area' });
+    expect(selectObservationWindow([win('1')], '记事', { ...area, displayId: 'right' }).status)
+      .toBe('unavailable');
+    expect(selectObservationWindow([win('1')], '记事', { ...area, geometryVersion: 4 }).status)
+      .toBe('unavailable');
+    expect(selectObservationWindow([win('1')], '记事', { ...area, space: 'physicalGlobal' }).status)
+      .toBe('unavailable');
+    expect(selectObservationWindow([win('1')], '记事', { ...area, width: 0 })).toMatchObject({
+      status: 'unavailable', reason: 'invalid-query', candidates: [],
+    });
+  });
+
+  it('UIA 区域+名称/类型组合筛选；空结果/不同 space/缺矩形/非法区域明确区分，截断与身份不回退', () => {
+    const hitSpot = { ...spatialRect, x: 0, y: 0, width: 100, height: 200 };
+    const elementAt = (patch: Record<string, unknown> = {}) => ({
+      ...uiaElement, spatialRect: hitSpot, ...patch,
+    });
+    expect(selectUiaObservationElement([elementAt()], {
+      name: '保存', controlType: 'button', area,
+    }).status).toBe('unique');
+    expect(selectUiaObservationElement([elementAt({ spatialRect: { ...hitSpot, x: 500, y: 500 } })], {
+      name: '保存', area,
+    })).toMatchObject({ status: 'unavailable', reason: 'outside-area', candidates: [] });
+    expect(selectUiaObservationElement([elementAt({ spatialRect: null })], { name: '保存', area }))
+      .toMatchObject({ status: 'unavailable', reason: 'outside-area' });
+    expect(selectUiaObservationElement([elementAt({ spatialRect: { ...hitSpot, space: 'physicalGlobal' } })], {
+      name: '保存', area,
+    }).status).toBe('unavailable');
+    expect(selectUiaObservationElement([elementAt()], {
+      name: '保存', controlType: 'edit', area,
+    })).toMatchObject({ status: 'unavailable', reason: 'empty', candidates: [] });
+    expect(selectUiaObservationElement([elementAt()], {
+      name: '保存', area: { ...area, width: -1 },
+    })).toMatchObject({ status: 'unavailable', reason: 'invalid-query' });
+    expect(selectUiaObservationElement([elementAt()], {
+      name: '保存', area, totalNodes: 50, truncated: true,
+    })).toMatchObject({ status: 'needs_confirmation', reason: 'result-truncated' });
+    expect(selectUiaObservationElement([elementAt({ runtimeId: undefined })], {
+      name: '保存', area,
+    })).toMatchObject({ status: 'unavailable', reason: 'identity-missing' });
+  });
+});
+
+describe('read-only ambiguous candidate ordering', () => {
+  it('同名窗口候选按前台优先、rect y/x、句柄排序，与输入顺序无关', () => {
+    const back1 = { ...win('200'), isForeground: false, rect: { x: 10, y: 10, width: 100, height: 100 } };
+    const back2 = { ...win('100'), isForeground: false, rect: { x: 10, y: 10, width: 100, height: 100 } };
+    const back3 = { ...win('300'), isForeground: false, rect: { x: 5, y: 40, width: 100, height: 100 } };
+    const front = { ...win('900'), isForeground: true, rect: { x: 50, y: 90, width: 100, height: 100 } };
+    for (const input of [
+      [back1, back2, back3, front],
+      [front, back3, back2, back1],
+    ]) {
+      const plan = selectObservationWindow(input, '记事');
+      expect(plan.status).toBe('needs_confirmation');
+      if (plan.status !== 'needs_confirmation') throw new Error('expected ambiguous');
+      expect(plan.candidates.map((item) => item.handle)).toEqual(['900', '100', '200', '300']);
+    }
+  });
+
+  it('同名 UIA 候选按 rect y/x、runtimeId 稳定排序且不降为 unique', () => {
+    const make = (runtimeId: string, x: number, y: number) => ({
+      ...uiaElement, runtimeId, rect: { x, y, width: 20, height: 20 },
+    });
+    const input = [make('42.7.9', 30, 10), make('42.7.7', 10, 20), make('42.7.8', 30, 10)];
+    for (const elements of [input, [...input].reverse()]) {
+      const plan = selectUiaObservationElement(elements, { name: '保存' });
+      expect(plan.status).toBe('needs_confirmation');
+      if (plan.status !== 'needs_confirmation') throw new Error('expected ambiguous');
+      expect(plan.reason).toBe('ambiguous-name');
+      expect(plan.candidates.map((item) => item.runtimeId)).toEqual(['42.7.8', '42.7.9', '42.7.7']);
+    }
   });
 });

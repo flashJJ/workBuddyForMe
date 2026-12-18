@@ -23,6 +23,7 @@ export type {
   DesktopObservationOptions, DesktopObservationProviderOptions, DesktopObservationQuery,
   DesktopObservationResult, ObservationCandidate, ObservationAudit, ObservationChannel,
 } from './observation-provider-support';
+export type { ObservationArea } from './observation';
 
 /** 只读窗口/UIA 观察编排：授权门 → 只读路由 → 身份/前台复核 → 目标代际登记 → 脱敏审计。 */
 export class WindowUiaObservationProvider {
@@ -125,7 +126,7 @@ export class WindowUiaObservationProvider {
     if (!titleQuery) return { status: 'unavailable', reason: 'invalid-query' };
     const windows = readWindowListPayload(await this.channel.windowList(options.signal));
     if (!windows) return { status: 'unavailable', reason: 'invalid-response' };
-    const plan = selectObservationWindow(windows, titleQuery);
+    const plan = selectObservationWindow(windows, titleQuery, query.area);
     if (plan.status === 'needs_confirmation') {
       return { status: 'needs_confirmation', reason: plan.reason,
         candidates: plan.candidates.slice(0, this.maxCandidates).map(windowCandidate) };
@@ -175,7 +176,7 @@ export class WindowUiaObservationProvider {
       if (!match) return { status: 'unavailable', reason: 'window-not-available' };
       win = match;
     } else {
-      const plan = selectObservationWindow(windows, titleQuery);
+      const plan = selectObservationWindow(windows, titleQuery, query.area);
       if (plan.status === 'needs_confirmation') {
         return { status: 'needs_confirmation', reason: plan.reason,
           candidates: plan.candidates.slice(0, this.maxCandidates).map(windowCandidate) };
@@ -196,6 +197,7 @@ export class WindowUiaObservationProvider {
     const plan = selectUiaObservationElement(payload.elements, {
       name: query.name, controlType: query.controlType, totalNodes: payload.totalNodes,
       ...(payload.truncated !== undefined ? { truncated: payload.truncated } : {}),
+      ...(query.area !== undefined ? { area: query.area } : {}),
     });
     if (plan.status !== 'unique') {
       return {

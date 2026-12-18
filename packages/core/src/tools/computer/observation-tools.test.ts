@@ -71,4 +71,60 @@ describe('desktop_observe 只读工具入口', () => {
     const result = await tool.run({ target: 'window', titleQuery: '记事' }, ctx);
     expect(result.output).toContain('只读观察不可用：rect-unverified');
   });
+
+  it('area 区域筛选透传：只命中相交窗口/元素，室外返回 outside-area', async () => {
+    const far = win({ handle: '5678', title: '计划 - 记事本', spatialRect: { ...spatialRect, x: 1000 } });
+    const { tool, channel } = setup([win(), far], [
+      element(),
+      element({ runtimeId: '42.7.9', spatialRect: { ...spatialRect, x: 1000 } }),
+    ]);
+    const area = { x: 0, y: 100, width: 50, height: 50, space: 'dipGlobal' };
+    const windowResult = await tool.run({ target: 'window', titleQuery: '记事', area }, ctx);
+    expect(windowResult.output).toContain('只读观察成功');
+    expect(windowResult.output).toContain('actionable=false');
+
+    const uiaResult = await tool.run({
+      target: 'uia-element', windowHandle: '1234', name: '保存', controlType: 'Button', area,
+    }, ctx);
+    expect(uiaResult.output).toContain('只读观察成功');
+    expect(channel.uiaList).toHaveBeenCalledTimes(1);
+
+    const outside = await tool.run({
+      target: 'uia-element', windowHandle: '1234', name: '保存', area: { ...area, x: 900 },
+    }, ctx);
+    expect(outside.output).toContain('只读观察不可用：outside-area');
+  });
+
+  it('非法 area、非正尺寸、未知字段与额外顶层字段直接拒绝且不访问通道', async () => {
+    const { tool, channel } = setup();
+    const invalid: unknown[] = [
+      { target: 'window', titleQuery: '记事', area: { x: 0, y: 0, width: 0, height: 10, space: 'dipGlobal' } },
+      { target: 'window', titleQuery: '记事', area: { x: 0, y: 0, width: 10, height: 10, space: 'image' } },
+      { target: 'window', titleQuery: '记事', area: { x: 0, y: 0, width: 10, height: 10 } },
+      { target: 'window', titleQuery: '记事', area: { x: 0, y: 0, width: 10, height: 10, space: 'dipGlobal', extra: 1 } },
+      { target: 'window', titleQuery: '记事', area: { x: 0, y: 0, width: 10, height: 10, space: 'dipGlobal' }, extra: 1 },
+      { target: 'window', titleQuery: '记事', area: { x: 0, y: 0, width: 10, height: 10, space: 'dipGlobal', displayId: ' ' } },
+    ];
+    for (const args of invalid) {
+      await expect(tool.run(args, ctx)).rejects.toThrow();
+    }
+    expect(channel.windowList).not.toHaveBeenCalled();
+    expect(channel.uiaList).not.toHaveBeenCalled();
+  });
+
+  it('多义候选按确定性顺序并要求确认，带低置信度与 actionable=false，不暴露句柄', async () => {
+    const back = win({ handle: '200', title: '计划 - 记事本', isForeground: false });
+    const front = win({ handle: '100', title: '计划 - 记事本', isForeground: true });
+    const { tool } = setup([back, front]);
+    const result = await tool.run({ target: 'window', titleQuery: '计划' }, ctx);
+    expect(result.output).toContain('需要用户确认（ambiguous-title，actionable=false）');
+    const lines = result.output.split('\n');
+    expect(lines[1]).toContain('计划 - 记事本');
+    expect(lines[1]).toContain('前台');
+    expect(lines[1]).toContain('置信度 0.40');
+    expect(lines[2]).toContain('计划 - 记事本');
+    expect(lines[2]).not.toContain('前台');
+    expect(result.output).not.toContain('200');
+    expect(result.output).not.toContain('100');
+  });
 });
