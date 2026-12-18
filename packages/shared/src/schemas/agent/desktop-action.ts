@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import { canonicalJson } from '../base/canonical-json';
 import {
-  BROWSER_OBSERVE_DEFAULT_ELEMENTS,
   BROWSER_OBSERVE_MAX_ELEMENTS,
-  BROWSER_READ_DEFAULT_CHARS,
   BROWSER_READ_MAX_CHARS,
   BROWSER_URL_MAX,
 } from '../media/browser';
@@ -22,7 +20,7 @@ export const DESKTOP_ACTION_DEFAULTS = Object.freeze({
   mouseClickButton: 'left', mouseClickDouble: false,
   mouseScrollDx: 0, mouseScrollDy: 0,
   appLaunchArgs: Object.freeze([] as string[]), browserTypeClear: false,
-  browserReadMaxChars: BROWSER_READ_DEFAULT_CHARS, browserObserveMaxElements: BROWSER_OBSERVE_DEFAULT_ELEMENTS,
+  browserReadMaxChars: 8000, browserObserveMaxElements: 80,
   browserOpenAllowDomains: Object.freeze([] as string[]), browserOpenDenyDomains: Object.freeze([] as string[]),
   screenSnapshotScope: 'fullscreen', uiaListMaxNodes: 200,
 } as const);

@@ -12,10 +12,10 @@ describe('computer schemas（v0.7 M1 屏幕感知）', () => {
     expect(SCREENSHOT_MAX_EDGE).toBe(1568);
   });
 
-  it('scope 默认 fullscreen，region 可缺省', () => {
-    const parsed = screenSnapshotArgsSchema.parse({});
-    expect(parsed.scope).toBe('fullscreen');
-    expect(parsed.region).toBeUndefined();
+  it('线缆严格 schema 不补默认：缺 scope/未知字段拒绝，显式 scope 通过', () => {
+    expect(screenSnapshotArgsSchema.safeParse({}).success).toBe(false);
+    expect(screenSnapshotArgsSchema.safeParse({ scope: 'fullscreen', extra: true }).success).toBe(false);
+    expect(screenSnapshotArgsSchema.parse({ scope: 'fullscreen' })).toEqual({ scope: 'fullscreen' });
     // fullscreen 显式携带 region 也允许（desktop 侧忽略）
     expect(
       screenSnapshotArgsSchema.safeParse({ scope: 'fullscreen', region: { x: 0, y: 0, width: 100, height: 100 } })

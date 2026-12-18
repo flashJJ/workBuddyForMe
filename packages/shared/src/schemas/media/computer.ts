@@ -21,14 +21,15 @@ export const screenSnapshotRegionSchema = z.object({
   y: z.number().int().min(0),
   width: z.number().int().min(1),
   height: z.number().int().min(1),
-});
+}).strict();
 export type ScreenSnapshotRegion = z.infer<typeof screenSnapshotRegionSchema>;
 
 export const screenSnapshotArgsSchema = z
   .object({
-    scope: z.enum(SCREEN_SNAPSHOT_SCOPES).default('fullscreen'),
+    scope: z.enum(SCREEN_SNAPSHOT_SCOPES),
     region: screenSnapshotRegionSchema.optional(),
   })
+  .strict()
   .refine((v) => v.scope !== 'region' || v.region !== undefined, {
     message: 'scope=region 时必须提供 region',
     path: ['region'],
@@ -76,12 +77,13 @@ export interface ScreenSnapshotResponse {
 
 /* ---------------- v0.7 M2 键鼠 / 窗口 / UIA 契约 ---------------- */
 
+/* v7.10 R1-5：线缆严格 schema 不补默认值、不剥离未知字段；默认值仅在 desktop-action.ts 唯一来源。 */
 /** 键鼠坐标一律为真实屏幕物理像素（与截图换算后的坐标系一致） */
 export const mouseMoveArgsSchema = z.object({
   // 物理全局坐标允许负原点副屏；仍必须是有限整数，不能传 NaN/Infinity。
   x: z.number().int().finite(),
   y: z.number().int().finite(),
-});
+}).strict();
 export type MouseMoveArgs = z.infer<typeof mouseMoveArgsSchema>;
 
 export const MOUSE_BUTTONS = ['left', 'right', 'middle'] as const;
@@ -90,22 +92,22 @@ export type MouseButton = (typeof MOUSE_BUTTONS)[number];
 export const mouseClickArgsSchema = z.object({
   x: z.number().int().finite(),
   y: z.number().int().finite(),
-  button: z.enum(MOUSE_BUTTONS).default('left'),
-  double: z.boolean().default(false),
-});
+  button: z.enum(MOUSE_BUTTONS),
+  double: z.boolean(),
+}).strict();
 export type MouseClickArgs = z.infer<typeof mouseClickArgsSchema>;
 
 export const mouseScrollArgsSchema = z.object({
   /** 垂直滚动量：正向上负向下（行数） */
-  dy: z.number().int().default(0),
+  dy: z.number().int(),
   /** 水平滚动量：正向右负向左 */
-  dx: z.number().int().default(0),
-});
+  dx: z.number().int(),
+}).strict();
 export type MouseScrollArgs = z.infer<typeof mouseScrollArgsSchema>;
 
 export const keyboardTypeArgsSchema = z.object({
   text: z.string().min(1).max(4000),
-});
+}).strict();
 export type KeyboardTypeArgs = z.infer<typeof keyboardTypeArgsSchema>;
 
 /** 组合键可用键名（desktop 侧映射到 nut-js Key 枚举） */
@@ -122,7 +124,7 @@ export type KeyName = (typeof KEY_NAMES)[number];
 export const keyboardPressArgsSchema = z.object({
   /** 按键序列，如 ['control','s']；一次性按下再整体释放 */
   keys: z.array(z.enum(KEY_NAMES)).min(1).max(5),
-});
+}).strict();
 export type KeyboardPressArgs = z.infer<typeof keyboardPressArgsSchema>;
 
 /** 鼠标当前位置响应（校准与测试用） */
@@ -152,7 +154,7 @@ export const windowFocusArgsSchema = z.object({
   /** 按标题子串匹配（不区分大小写），与 handle 二选一 */
   title: z.string().min(1).optional(),
   handle: z.string().min(1).optional(),
-}).refine((v) => v.title !== undefined || v.handle !== undefined, {
+}).strict().refine((v) => v.title !== undefined || v.handle !== undefined, {
   message: 'title 与 handle 至少提供一个',
 });
 export type WindowFocusArgs = z.infer<typeof windowFocusArgsSchema>;
@@ -161,8 +163,8 @@ export const appLaunchArgsSchema = z.object({
   /** 可执行文件名（notepad）或完整路径；不支持参数注入（禁止 shell 拼接） */
   target: z.string().min(1).max(260),
   /** 启动参数白名单：仅简单字符串，逐个传递不经过 shell */
-  args: z.array(z.string().max(260)).max(8).default([]),
-});
+  args: z.array(z.string().max(260)).max(8),
+}).strict();
 export type AppLaunchArgs = z.infer<typeof appLaunchArgsSchema>;
 
 /**
@@ -208,8 +210,8 @@ export const uiaListArgsSchema = z.object({
     return Number.isSafeInteger(handle) && handle > 0;
   }, 'windowHandle 必须是安全的正整数').optional(),
   /** 返回节点数上限（防控件树爆炸） */
-  maxNodes: z.number().int().min(1).max(500).default(200),
-});
+  maxNodes: z.number().int().min(1).max(500),
+}).strict();
 export type UiaListArgs = z.infer<typeof uiaListArgsSchema>;
 
 export interface UiaListResponse {

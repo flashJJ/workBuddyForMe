@@ -6,40 +6,34 @@ import type { SpatialRect } from './spatial/geometry';
  * runId 用于「每次任务运行一个独立 session」；域名规则由 core 传入，desktop 在导航 / 重定向时复核。
  */
 
-export const BROWSER_READ_DEFAULT_CHARS = 8000;
 export const BROWSER_READ_MAX_CHARS = 20000;
 export const BROWSER_URL_MAX = 2048;
 export const BROWSER_TITLE_MAX = 200;
 export const BROWSER_TEXT_MAX = 20000;
-export const BROWSER_OBSERVE_DEFAULT_ELEMENTS = 80;
 export const BROWSER_OBSERVE_MAX_ELEMENTS = 200;
 export const BROWSER_OBSERVE_NAME_MAX = 120;
 export const BROWSER_OBSERVE_TEXT_MAX = 160;
 
 const runIdSchema = z.string().min(1);
-const domainRulesSchema = z.array(z.string().max(200)).max(100).default([]);
+const domainRulesSchema = z.array(z.string().max(200)).max(100);
 
+/* v7.10 R1-5：线缆严格 schema 不补默认值、不剥离未知字段；默认值仅在 desktop-action.ts 唯一来源。 */
 export const browserOpenRequestSchema = z.object({
   runId: runIdSchema,
   url: z.string().min(1).max(BROWSER_URL_MAX),
   /** 域名 allow/deny（deny 优先；allow 非空时仅允许命中） */
   allowDomains: domainRulesSchema,
   denyDomains: domainRulesSchema,
-});
+}).strict();
 export type BrowserOpenRequest = z.infer<typeof browserOpenRequestSchema>;
 
 export const browserReadRequestSchema = z.object({
   runId: runIdSchema,
-  maxChars: z
-    .number()
-    .int()
-    .min(1)
-    .max(BROWSER_READ_MAX_CHARS)
-    .default(BROWSER_READ_DEFAULT_CHARS),
-});
+  maxChars: z.number().int().min(1).max(BROWSER_READ_MAX_CHARS),
+}).strict();
 export type BrowserReadRequest = z.infer<typeof browserReadRequestSchema>;
 
-export const browserSnapshotRequestSchema = z.object({ runId: runIdSchema });
+export const browserSnapshotRequestSchema = z.object({ runId: runIdSchema }).strict();
 export type BrowserSnapshotRequest = z.infer<typeof browserSnapshotRequestSchema>;
 
 export const browserClickRequestSchema = z
@@ -48,6 +42,7 @@ export const browserClickRequestSchema = z
     selector: z.string().min(1).max(500).optional(),
     text: z.string().min(1).max(500).optional(),
   })
+  .strict()
   .refine((value) => value.selector !== undefined || value.text !== undefined, {
     message: 'selector 与 text 至少提供一个',
     path: ['selector'],
@@ -60,27 +55,23 @@ export const browserTypeRequestSchema = z
     selector: z.string().min(1).max(500).optional(),
     text: z.string().min(1).max(500).optional(),
     value: z.string().min(1).max(4000),
-    clear: z.boolean().default(false),
+    clear: z.boolean(),
   })
+  .strict()
   .refine((input) => input.selector !== undefined || input.text !== undefined, {
     message: 'selector 与 text 至少提供一个',
     path: ['selector'],
   });
 export type BrowserTypeRequest = z.infer<typeof browserTypeRequestSchema>;
 
-export const browserCloseRequestSchema = z.object({ runId: runIdSchema });
+export const browserCloseRequestSchema = z.object({ runId: runIdSchema }).strict();
 export type BrowserCloseRequest = z.infer<typeof browserCloseRequestSchema>;
 
 /** v7.9 Task 4：只读 DOM/ARIA 观察；不改变页面输入、不点击、不导航。 */
 export const browserObserveRequestSchema = z.object({
   runId: runIdSchema,
-  maxElements: z
-    .number()
-    .int()
-    .min(1)
-    .max(BROWSER_OBSERVE_MAX_ELEMENTS)
-    .default(BROWSER_OBSERVE_DEFAULT_ELEMENTS),
-});
+  maxElements: z.number().int().min(1).max(BROWSER_OBSERVE_MAX_ELEMENTS),
+}).strict();
 export type BrowserObserveRequest = z.infer<typeof browserObserveRequestSchema>;
 
 /* ---------------- 响应 ---------------- */
