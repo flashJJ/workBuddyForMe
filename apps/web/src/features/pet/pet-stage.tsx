@@ -43,6 +43,8 @@ import { usePetRoamingConfig } from './stage/roaming/use-pet-roaming-config';
 import { usePetScreenAttention } from './stage/spatial/use-pet-screen-attention';
 import { useDevAttentionTarget } from './stage/spatial/use-dev-attention-target';
 import { useExternalAttentionTarget } from './stage/spatial/use-external-attention-target';
+import { usePetApproachAttention, type PetApproachAttentionRequest } from './stage/approach/use-pet-approach-attention';
+import { selectPetStageAttentionTarget } from './stage/approach/pet-stage-attention';
 import { reportPetUiRect, usePetHitProxy } from './stage/hit-proxy';
 import { usePetBackgroundHit } from './stage/settings/use-pet-background-hit';
 import { PetSubtitleBubble } from './stage/pet-subtitle-bubble';
@@ -88,6 +90,8 @@ interface Props {
   mood: MotionMood;
   /** v7.7：可选 pet 注意力目标；默认 null，不改变旧 pointer/away 行为。 */
   attentionTarget?: import('@wbfm/shared/schemas').AttentionTarget | null;
+  /** v7.9 Task 5：可选 approach 声明式请求；缺省不改变既有 attention 行为。 */
+  approachRequest?: PetApproachAttentionRequest | null;
   resolveAttentionScreen?: (target: import('@wbfm/shared/schemas').AttentionTarget, now: number) => import('@/features/avatar').ScreenDirection | null;
 }
 
@@ -111,12 +115,12 @@ export function PetStage({
   relationshipLevel,
   mood,
   attentionTarget = null,
+  approachRequest,
   resolveAttentionScreen,
 }: Props) {
   const { t } = useI18n();
   const externalAttentionTarget = useExternalAttentionTarget(modelId);
   const devAttentionTarget = useDevAttentionTarget();
-  attentionTarget = attentionTarget ?? externalAttentionTarget ?? devAttentionTarget;
   const settingsQuery = useSettings(); const settings = settingsQuery.data;
   // v6.9.2：场景道具开关在语音设置（presence 分组），由道具层按行为绑定读取
   const { settings: voiceSettings } = useVoiceSettings();
@@ -132,8 +136,6 @@ export function PetStage({
   const controllerRef = React.useRef<Live2dController | null>(null); usePetPropDebug(controllerRef);
   const getAttentionView = React.useCallback(() =>
     (controllerRef.current as Live2dController & { attentionView?: unknown } | null)?.attentionView ?? null, []);
-  const screenAttentionResolver = usePetScreenAttention({ target: attentionTarget, getAttentionView });
-  const resolvedAttentionScreen = resolveAttentionScreen ?? screenAttentionResolver;
   const petSessionRef = React.useRef<ReturnType<typeof createPerformanceSessionRuntime> | null>(null);
   if (!petSessionRef.current) {
     petSessionRef.current = createPerformanceSessionRuntime({ scope: 'pet' });
@@ -144,6 +146,22 @@ export function PetStage({
   const typingActiveRef = React.useRef(false);
   const frameMode = usePetFrameMode(voiceState);
   const sleep = usePetSleep(voiceState, typingActiveRef); const sleeping = sleep.sleeping;
+  // v7.9 Task 5：approach 派生 attention 接线；modelId/sleeping/quiet 触发清理，优先级见 selector。
+  const approachAttention = usePetApproachAttention({
+    modelId,
+    request: approachRequest,
+    sleeping,
+    quiet,
+  });
+  const approachUserTakeover = approachAttention.onUserTakeover;
+  const effectiveAttentionTarget = selectPetStageAttentionTarget({
+    explicit: attentionTarget,
+    external: externalAttentionTarget,
+    approach: approachAttention.attentionTarget,
+    dev: devAttentionTarget,
+  });
+  const screenAttentionResolver = usePetScreenAttention({ target: effectiveAttentionTarget, getAttentionView });
+  const resolvedAttentionScreen = resolveAttentionScreen ?? screenAttentionResolver;
   const [rigReadyTick, setRigReadyTick] = React.useState(0);
   const directiveReady = settingsQuery.status !== 'pending' && (!isVrmAvatarId(modelId) || rigReadyTick > 0);
   usePetRigReport(modelId, controllerRef, rigReadyTick);
@@ -356,6 +374,7 @@ export function PetStage({
   });
   // 跨源接管统一走同一取消表：脚本、指令、互动 claims、重逢 claims，再清瞬态表现回安全 idle
   const applyTakeover = React.useCallback((source: PetPreemptSource) => {
+    approachUserTakeover();
     applyPetPreempt(source, {
       script: (reason) => script.cancel(reason),
       directive: (reason, detail) => cancelDirectives(reason, detail),
@@ -365,7 +384,7 @@ export function PetStage({
     (controllerRef.current as { clearFlash?: () => void } | null)?.clearFlash?.();
     clearPerformanceLine();
     clearLocalLine();
-  }, [cancelDirectives, clearLocalLine, clearPerformanceLine, interactionCoordinator, reunion, script]);
+  }, [approachUserTakeover, cancelDirectives, clearLocalLine, clearPerformanceLine, interactionCoordinator, reunion, script]);
   const resolveAndDispatch = usePetInteractionDispatch({
     coordinator: interactionCoordinator,
     executorRef,
@@ -437,7 +456,7 @@ export function PetStage({
           sleeping={sleeping}
           faceAway={faceAway}
           attentionEnabled={true}
-          attentionTarget={attentionTarget}
+          attentionTarget={effectiveAttentionTarget}
           resolveAttentionScreen={resolvedAttentionScreen}
           petSize={petSize}
           chibi={chibi}
