@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PetHitBody, PetHitHead } from '../pet-hit-regions';
 
 vi.mock('@/lib/i18n/use-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
@@ -27,14 +27,18 @@ function setup(Component: typeof PetHitBody | typeof PetHitHead) {
   const box = result.container.firstElementChild as HTMLElement;
   // jsdom 的 PointerEvent 未稳定携带 screen/button/buttons，使用 MouseEvent 显式构造。
   let screen = { x: 100, y: 100 };
-  const firePointer = (type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', buttons: number) => {
+  const firePointer = (
+    type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+    buttons: number,
+    pointerId = 1,
+  ) => {
     const event = new MouseEvent(type, { bubbles: true, cancelable: true });
     Object.defineProperties(event, {
       screenX: { configurable: true, value: screen.x },
       screenY: { configurable: true, value: screen.y },
       button: { configurable: true, value: 0 },
       buttons: { configurable: true, value: buttons },
-      pointerId: { configurable: true, value: 1 },
+      pointerId: { configurable: true, value: pointerId },
     });
     fireEvent(box, event);
   };
@@ -50,12 +54,20 @@ function setup(Component: typeof PetHitBody | typeof PetHitHead) {
       });
       fireEvent(box, event);
     },
-    pointerMove: (x: number) => { screen = { x, y: 100 }; firePointer('pointermove', 1); },
-    pointerUp: () => firePointer('pointerup', 0),
-    pointerCancel: () => firePointer('pointercancel', 0),
+    pointerMove: (x: number, pointerId = 1) => {
+      screen = { x, y: 100 };
+      firePointer('pointermove', 1, pointerId);
+    },
+    pointerUp: (pointerId = 1) => firePointer('pointerup', 0, pointerId),
+    pointerCancel: (pointerId = 1) => firePointer('pointercancel', 0, pointerId),
     releaseWithoutUp: () => firePointer('pointermove', 0),
   };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('pet hit region drag preemption', () => {
   it.each([PetHitBody, PetHitHead])('仅越过阈值的真实拖拽触发 onDragBegin', (Component) => {
@@ -137,5 +149,49 @@ describe('pet hit region drag preemption', () => {
     expect(onDragEnd).toHaveBeenLastCalledWith('cancel');
     pointerCancel();
     expect(onDragEnd).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([PetHitBody, PetHitHead])('第二根手指的 move/up/cancel 不接管也不结束主拖拽', (Component) => {
+    const { bridge, onDragBegin, onDragEnd, pointerDown, pointerMove, pointerUp, pointerCancel } = setup(Component);
+    pointerDown(100, 1);
+    pointerMove(110, 1);
+    expect(bridge.dragBegin).toHaveBeenCalledTimes(1);
+    expect(onDragBegin).toHaveBeenCalledTimes(1);
+
+    pointerDown(200, 2);
+    pointerMove(250, 2);
+    pointerUp(2);
+    pointerCancel(2);
+    expect(onDragBegin).toHaveBeenCalledTimes(1);
+    expect(onDragEnd).not.toHaveBeenCalled();
+    expect(bridge.dragEnd).not.toHaveBeenCalled();
+
+    pointerMove(112, 1);
+    expect(bridge.dragTo).toHaveBeenCalled();
+    pointerUp(1);
+    expect(onDragEnd).toHaveBeenCalledTimes(1);
+    expect(onDragEnd).toHaveBeenLastCalledWith('end');
+  });
+
+  it.each([
+    [PetHitBody, 'body'],
+    [PetHitHead, 'head'],
+  ] as const)('按住 500ms 触发一次长按并跳过 tap；第二指点按不重置主计时', (Component, region) => {
+    vi.useFakeTimers();
+    const { box, resolveAndDispatch, pointerDown, pointerUp, unmount } = setup(Component);
+    pointerDown(100, 1);
+    act(() => { vi.advanceTimersByTime(499); });
+    expect(resolveAndDispatch).not.toHaveBeenCalled();
+    pointerDown(200, 2);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(resolveAndDispatch).toHaveBeenCalledTimes(1);
+    expect(resolveAndDispatch).toHaveBeenCalledWith({ kind: 'touch', region, gesture: 'longpress' });
+    pointerUp(2);
+    pointerUp(1);
+    fireEvent.click(box, { detail: 1 });
+    expect(resolveAndDispatch).toHaveBeenCalledTimes(1);
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(resolveAndDispatch).toHaveBeenCalledTimes(1);
+    unmount();
   });
 });

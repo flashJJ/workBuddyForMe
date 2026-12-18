@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildInteractionGraph,
@@ -30,6 +31,7 @@ function setup(
   onAvailabilityEnter = vi.fn(),
   provided?: InteractionIntentCoordinator,
   extra?: Partial<PetInteractionDispatchOptions>,
+  wrapper?: typeof StrictMode,
 ) {
   const coordinator = provided ?? new InteractionIntentCoordinator({
     now: () => 1_000, createId: () => 'event-1',
@@ -60,7 +62,10 @@ function setup(
     reportFirstTouch,
     ...extra,
   };
-  const hook = renderHook((value) => usePetInteractionDispatch(value), { initialProps: options });
+  const hook = renderHook((value) => usePetInteractionDispatch(value), {
+    initialProps: options,
+    ...(wrapper ? { wrapper } : {}),
+  });
   return { ...hook, coordinator, executor, playEvent, onVoiceStart, onDragBegin, onAvailabilityEnter, markActivity, reportFirstTouch };
 }
 
@@ -257,5 +262,30 @@ describe('usePetInteractionDispatch', () => {
     expect(
       coordinator.snapshot().recent.filter((item) => item.event === 'system:voice-start'),
     ).toHaveLength(3);
+  });
+
+  it('v7.71 U2-1：长按经统一入口走默认高优链，不执行 tap 动作', () => {
+    const { result, executor, coordinator, markActivity, reportFirstTouch } = setup();
+    act(() => result.current({ kind: 'touch', region: 'head', gesture: 'longpress' }));
+    expect(markActivity).toHaveBeenCalledTimes(1);
+    expect(reportFirstTouch).toHaveBeenCalledTimes(1);
+    expect(executor.dispatchAction.mock.calls.map(([action]) => action.type)).toEqual([
+      'interaction.start', 'controller.playSquash', 'controller.flashExpression', 'subtitle.pick',
+    ]);
+    expect(coordinator.snapshot().recent[0]).toMatchObject({
+      route: 'resolver', event: 'touch:head:longpress',
+    });
+  });
+
+  it('v7.71 U2-1：StrictMode 挂载后中继订阅可用且事件只派发一次', () => {
+    const first = setup(vi.fn(() => false), vi.fn(), vi.fn(), vi.fn(), undefined, undefined, StrictMode);
+    expect(performanceHandler).not.toBeNull();
+    act(() => {
+      performanceHandler?.({ kind: 'interaction', event: { kind: 'touch', region: 'head', gesture: 'tap' } });
+    });
+    expect(first.executor.dispatchAction).toHaveBeenCalledTimes(5);
+    expect(first.coordinator.snapshot().recent).toHaveLength(1);
+    first.unmount();
+    expect(performanceHandler).toBeNull();
   });
 });

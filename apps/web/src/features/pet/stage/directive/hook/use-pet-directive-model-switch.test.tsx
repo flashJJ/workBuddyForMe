@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { fakeBridge, flush, setup } from '../directive-test-fixtures';
 
 describe('usePetDirective model switch cancellation', () => {
@@ -73,6 +74,45 @@ describe('usePetDirective model switch cancellation', () => {
     expect(stopVrmaDirective).toHaveBeenCalledWith(requestKey);
     bridge.emitCancel('wire-loop-switch');
     expect(stopVrmaDirective).toHaveBeenCalledTimes(1);
+    harness.unmount();
+  });
+
+  it('StrictMode 下换模型只取消一次并回执一次 aborted/cancelled', async () => {
+    const bridge = fakeBridge();
+    const harness = setup(bridge.bridge, {}, undefined, StrictMode);
+    const options = harness.options as typeof harness.options & { modelId?: string };
+    const playVrmaDirective = vi.fn<(
+      id: string, key: string, opts?: { signal?: AbortSignal },
+    ) => Promise<{ ok: true } | { ok: false; reason: string; detail: string }>>(
+      (_id, _key, opts) => new Promise((resolve) => {
+        opts?.signal?.addEventListener('abort', () => resolve({
+          ok: false, reason: 'cancelled', detail: 'aborted',
+        }), { once: true });
+      }),
+    );
+    const stopVrmaDirective = vi.fn(() => true);
+    Object.assign(harness.controllerRef.current, { playVrmaDirective, stopVrmaDirective });
+    options.modelId = 'vrm:model-a';
+    harness.rerender();
+    await act(async () => {
+      bridge.emit({
+        requestId: 'wire-strict-switch',
+        rootRequestId: 'root-strict-switch',
+        command: { kind: 'motion', id: 'vrma:wave', loop: false },
+      });
+      await flush();
+    });
+    expect(playVrmaDirective).toHaveBeenCalledTimes(1);
+
+    options.modelId = 'vrm:model-b';
+    harness.rerender();
+    await act(async () => { await flush(); });
+    expect(stopVrmaDirective).toHaveBeenCalledTimes(1);
+    expect(bridge.report).toHaveBeenCalledTimes(1);
+    expect(bridge.report).toHaveBeenCalledWith(expect.objectContaining({
+      requestId: 'wire-strict-switch', status: 'aborted', ok: false,
+      reason: 'cancelled', detail: '切换模型',
+    }));
     harness.unmount();
   });
 });
