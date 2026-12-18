@@ -11,7 +11,12 @@ export { matchesDomainRule };
 
 /** v2.13 M2：策略求值（deny wins；纯函数，不做 IO） */
 
-const DESKTOP_CONTROL_TOOLS = [
+/**
+ * v7.10 R1-4：全部 11 个桌面写工具（覆盖 input/window/app/browser 写路由）。
+ * 这些工具不得因 permission='read'、tools.allow、dangerAllow 或旧 grant 自动 allow；
+ * 仅 2026-12-18 决策 5 的 mode='full_access' 可由模式 allow 跳过 HITL（票据/在线 redeem/目标复核另由执行链强制）。
+ */
+export const DESKTOP_WRITE_TOOLS = [
   'mouse_move',
   'mouse_click',
   'mouse_scroll',
@@ -19,10 +24,22 @@ const DESKTOP_CONTROL_TOOLS = [
   'keyboard_press',
   'window_focus',
   'app_launch',
+  'browser_open',
+  'browser_click',
+  'browser_type',
+  'browser_close',
 ] as const;
 
+/** 兼容别名：旧名 DESKTOP_CONTROL_TOOLS 与 DESKTOP_WRITE_TOOLS 为同一集合 */
+export const DESKTOP_CONTROL_TOOLS = DESKTOP_WRITE_TOOLS;
+
+export function isDesktopWriteTool(toolName: string): boolean {
+  return (DESKTOP_WRITE_TOOLS as readonly string[]).includes(toolName);
+}
+
+/** 兼容旧调用方：与 isDesktopWriteTool 等价 */
 export function isDesktopControlTool(toolName: string): boolean {
-  return (DESKTOP_CONTROL_TOOLS as readonly string[]).includes(toolName);
+  return isDesktopWriteTool(toolName);
 }
 
 export function matchesToolRule(rule: string, toolName: string): boolean {
@@ -92,6 +109,12 @@ export function evaluateAgentPolicy(input: {
   domain?: string;
 }): AgentPolicyDecision {
   const { policy, toolName, permission, mode } = input;
+  const desktopWrite = isDesktopWriteTool(toolName);
+  // v7.10 R1-4 防御性加固：桌面写工具一律按 danger 求值。
+  // 即使调用方误传 permission='read' 或工具误配 permission='write'，也不会进入 read/tools.allow 自动 allow 分支。
+  // 注意：mode='full_access' 的 allow 仅为策略层模式放行（2026-12-18 决策 5），
+  // 不代表跳过 AttemptGrant/RouteTicket/在线 redeem/目标与代际复核（由 GuardedToolExecutor 等后续链路强制）。
+  const effectivePermission = desktopWrite ? 'danger' : permission;
 
   const deniedTool = findMatch(policy.tools.deny, toolName, matchesToolRule);
   if (deniedTool) return deny('POLICY_DENY', 'policy', `tool:${deniedTool}`);
@@ -105,16 +128,16 @@ export function evaluateAgentPolicy(input: {
     }
   }
 
-  if (permission !== 'read' && mode === 'plan_only') return deny('MODE_DENY', 'mode');
+  if (effectivePermission !== 'read' && mode === 'plan_only') return deny('MODE_DENY', 'mode');
 
   const pathDecision = checkPaths(input);
   if (pathDecision) return pathDecision;
 
-  if (permission === 'read') return allow('MODE_ALLOW', 'mode');
+  if (effectivePermission === 'read') return allow('MODE_ALLOW', 'mode');
 
   if (mode === 'full_access') return allow('MODE_ALLOW', 'mode');
   if (mode === 'confirm_each') {
-    if (permission === 'write' && policy.tools.allow.length > 0) {
+    if (effectivePermission === 'write' && policy.tools.allow.length > 0) {
       const allowedTool = findMatch(policy.tools.allow, toolName, matchesToolRule);
       if (allowedTool) return allow('POLICY_ALLOW', 'policy', `tool:${allowedTool}`);
     }
@@ -122,7 +145,7 @@ export function evaluateAgentPolicy(input: {
   }
 
   // auto_edits / smart_approve
-  if (permission === 'write') {
+  if (effectivePermission === 'write') {
     if (input.workspacePath && (input.pathTargets?.length ?? 0) > 0) {
       return allow('MODE_ALLOW', 'mode');
     }
@@ -133,8 +156,8 @@ export function evaluateAgentPolicy(input: {
     return ask('MODE_ASK', 'mode');
   }
 
-  // danger
-  if (!isDesktopControlTool(toolName) && policy.tools.dangerAllow.length > 0) {
+  // danger：桌面写工具不得进入 dangerAllow 自动放行
+  if (!desktopWrite && policy.tools.dangerAllow.length > 0) {
     const allowedDanger = findMatch(policy.tools.dangerAllow, toolName, matchesToolRule);
     if (allowedDanger) return allow('POLICY_ALLOW', 'policy', `tool:${allowedDanger}`);
   }

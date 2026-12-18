@@ -120,9 +120,10 @@ describe('窗口 / UIA / 启动工具组', () => {
     expect(calls[0]!.args).toEqual({ target: 'notepad', args: [] });
   });
 
-  it('window_focus 通道不可用时降级 ok:true', async () => {
+  it('window_focus 为 danger 级且通道不可用时降级 ok:true', async () => {
     const { client } = fakeClient('unavailable');
     const tool = createWindowTools(client).find((t) => t.name === 'window_focus')!;
+    expect(tool.permission).toBe('danger');
     const res = await tool.run({ title: '记事本' }, CTX);
     expect(res.ok).toBe(true);
     expect(res.output).toContain('纯 Web 模式');

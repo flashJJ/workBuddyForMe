@@ -66,3 +66,20 @@ export {
   parseIpv6,
   SsrfBlockedError,
 } from './ssrf-guard';
+export {
+  ActionContextError,
+  createActionContext,
+  validateActionContext,
+  authorizeAndExecuteToolCall,
+  createGuardedToolExecutor,
+  type ActionContext,
+  type ActionContextErrorCode,
+  type ActionContextValidation,
+  type ActionApproval,
+  type ActionProviderIdentity,
+  type CreateActionContextInput,
+  type GuardedToolExecutor,
+  type GuardedToolErrorCode,
+  type GuardedToolExecutionInput,
+  type GuardedToolExecutionResult,
+} from './guard';

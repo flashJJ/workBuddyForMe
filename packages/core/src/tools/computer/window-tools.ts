@@ -8,7 +8,7 @@ import type { Tool, ToolResult } from '../types';
 import { ToolArgError } from '../types';
 import { DESKTOP_UNAVAILABLE_OUTPUT } from './input-tools';
 
-/** v0.7 M2 窗口 / UIA / 应用启动工具组（window_list、uia_list 为 read 级，其余 danger） */
+/** v0.7 M2 窗口 / UIA / 应用启动工具组（window_list、uia_list 为 read 级，window_focus、app_launch 为 danger） */
 
 function argError(issues: { message: string }[]): ToolArgError {
   return new ToolArgError(issues.map((i) => i.message).join('；'));
@@ -85,7 +85,8 @@ export function createWindowFocusTool(client: ComputerChannelClient): Tool {
   return {
     name: 'window_focus',
     description: '把指定窗口激活到前台（最小化则还原）。按标题子串或句柄指定，句柄可先用 window_list 获取。',
-    permission: 'read',
+    // v7.10 R1-4：窗口激活属于桌面写路由（/windows/focus），冻结为 danger，不得被 read 策略自动放行
+    permission: 'danger',
     parameters: {
       type: 'object',
       properties: {

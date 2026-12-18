@@ -238,7 +238,8 @@ export function createBrowserCloseTool(client: ComputerChannelClient): Tool {
   return {
     name: 'browser_close',
     description: '关闭当前运行的隔离网页会话并清理临时缓存。',
-    permission: 'read',
+    // v7.10 R1-4：关闭隔离会话属于桌面写路由（/browser/close），冻结为 danger，不得被 read 策略自动放行
+    permission: 'danger',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     async run(rawArgs, ctx): Promise<ToolResult> {
       if (!ctx.runId) return noRun();

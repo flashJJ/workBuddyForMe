@@ -46,6 +46,25 @@ describe('flowUnattendedPolicySchema（v0.9 无人值守策略）', () => {
     // eslint 真机能跑通也只是第二道保险，schema 是第一道
     expect(FLOW_DESKTOP_CONTROL_TOOLS).toContain('mouse_click');
   });
+
+  it('v7.10 R1-4：browser 写工具纳入禁用清单并拒绝无人值守白名单', () => {
+    const browserWriteTools = ['browser_open', 'browser_click', 'browser_type', 'browser_close'];
+    expect(FLOW_DESKTOP_CONTROL_TOOLS).toEqual(expect.arrayContaining(browserWriteTools));
+    for (const banned of browserWriteTools) {
+      expect(
+        flowUnattendedPolicySchema.safeParse({
+          mode: 'allowlist',
+          allowed: ['fetch_webpage', banned],
+        }).success,
+      ).toBe(false);
+      expect(
+        flowUnattendedPolicySchema.safeParse({
+          mode: 'allowlist',
+          allowed: [banned],
+        }).success,
+      ).toBe(false);
+    }
+  });
 });
 
 describe('flowEndpointUpsertSchema（v0.9 端点配置）', () => {

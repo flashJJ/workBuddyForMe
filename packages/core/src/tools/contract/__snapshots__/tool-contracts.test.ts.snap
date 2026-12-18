@@ -5,7 +5,7 @@ exports[`工具契约快照 > 内置工具的权限/确认/必填参数与快照
   "app_launch|permission=danger|alwaysConfirm=false|required=target",
   "artifact_write|permission=write|alwaysConfirm=false|required=title,filename,format,content",
   "browser_click|permission=danger|alwaysConfirm=false|required=",
-  "browser_close|permission=read|alwaysConfirm=false|required=",
+  "browser_close|permission=danger|alwaysConfirm=false|required=",
   "browser_observe|permission=read|alwaysConfirm=false|required=",
   "browser_open|permission=danger|alwaysConfirm=false|required=url",
   "browser_read|permission=read|alwaysConfirm=false|required=",
@@ -36,7 +36,7 @@ exports[`工具契约快照 > 内置工具的权限/确认/必填参数与快照
   "todo_write|permission=read|alwaysConfirm=false|required=todos",
   "uia_list|permission=read|alwaysConfirm=false|required=",
   "web_search|permission=read|alwaysConfirm=false|required=query",
-  "window_focus|permission=read|alwaysConfirm=false|required=",
+  "window_focus|permission=danger|alwaysConfirm=false|required=",
   "window_list|permission=read|alwaysConfirm=false|required=",
 ]
 `;

@@ -10,7 +10,7 @@ import { FLOW_UNATTENDED_POLICY_MODES } from '../../types/flow';
 export const FLOW_ENDPOINT_SYNC_TIMEOUT = { min: 5_000, max: 120_000, default: 60_000 } as const;
 export const FLOW_ENDPOINT_RATE_LIMIT = { min: 1, max: 600, default: 30 } as const;
 
-/** 桌面控制类工具：任何无人值守策略都不允许自动放行（需有人链路操作） */
+/** 桌面控制类工具：任何无人值守策略都不允许自动放行（需有人链路操作）；v7.10 补齐 browser 写工具 */
 export const FLOW_DESKTOP_CONTROL_TOOLS = [
   'screen_snapshot',
   'mouse_move',
@@ -22,6 +22,10 @@ export const FLOW_DESKTOP_CONTROL_TOOLS = [
   'window_focus',
   'uia_list',
   'app_launch',
+  'browser_open',
+  'browser_click',
+  'browser_type',
+  'browser_close',
 ] as const;
 
 const toolNameSchema = z

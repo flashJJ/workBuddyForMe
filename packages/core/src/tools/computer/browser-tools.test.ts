@@ -168,4 +168,15 @@ describe('隔离网页工具（v2.13 M5）', () => {
       'browser_close',
     ]);
   });
+
+  it('v7.10 R1-4：browser 写工具均为 danger，只读工具保持 read', () => {
+    const tools = createBrowserTools(fakeClient().client);
+    const permissionOf = (name: string) => tools.find((tool) => tool.name === name)?.permission;
+    for (const name of ['browser_open', 'browser_click', 'browser_type', 'browser_close']) {
+      expect(permissionOf(name)).toBe('danger');
+    }
+    for (const name of ['browser_read', 'browser_snapshot', 'browser_observe']) {
+      expect(permissionOf(name)).toBe('read');
+    }
+  });
 });
