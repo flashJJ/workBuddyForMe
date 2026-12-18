@@ -25,6 +25,9 @@ import { createClickOverlay, type ClickOverlay } from './overlay';
 import { createBrowserSessionManager } from '../browser/browser-session';
 import { createPetChannelHandlers, type PetCommandTarget } from '../pet/mcp/pet-channel';
 import { createPetEndpointAuth, resolvePetEndpointsFile } from '../pet/mcp/pet-token';
+import { createDesktopApproachReobserver } from '../pet/approach/approach-desktop-reobserve';
+import type { ApproachReobserveFn } from '../pet/approach/approach-reobserve';
+import type { UiaListArgs, UiaListResponse, WindowListResponse } from '@wbfm/shared/schemas';
 
 export interface ComputerControl {
   /** 通道服务；启动失败降级时为 null（决定退出期是否需要异步回收） */
@@ -42,7 +45,9 @@ export async function startComputerControl(deps: {
   isPackaged: boolean;
   getMainWindow: () => BrowserWindow | null;
   /** v5.7 Pet MCP：桌面端命令入口；未注入时 /pet/* 仍可鉴权但返回不可用 */
-  getPetManager?: () => PetCommandTarget | null;
+  getPetManager?: () => (PetCommandTarget & {
+    setApproachReobserveTarget?(reobserve: ApproachReobserveFn | null): void;
+  }) | null;
   /** 共享同一显示几何 registry 给 pet 空间上下文；只读，不启动轮询。 */
   onGeometryReady?: (read: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) => void;
   /** v7.7：显示几何刷新通知（供 pet 清理外部注意力目标）；退出期随 registry 释放。 */
@@ -87,6 +92,26 @@ export async function startComputerControl(deps: {
       getManager: () => deps.getPetManager?.() ?? null,
       auditDir: path.join(path.dirname(petEndpointsFile), 'logs'),
     });
+    const readWindowList = async (): Promise<WindowListResponse> => {
+      const geometry = displayGeometry.getSnapshot();
+      const result = await listWindows({ runner: psRunner });
+      return {
+        ...result,
+        windows: adaptWindows(result.windows, geometry.displays, geometry.geometryVersion, geometry.observedAt),
+      };
+    };
+    const readUiaList = async (a: UiaListArgs): Promise<UiaListResponse> => {
+      const geometry = displayGeometry.getSnapshot();
+      const result = await listUiaElements(a, { runner: psRunner });
+      return {
+        ...result,
+        elements: adaptUiaElements(result.elements, geometry.displays, geometry.geometryVersion, geometry.observedAt),
+      };
+    };
+    // v7.9 Task 5/6 P2：approach 到达/出行前只读复核复用既有 /windows/list + /uia/list 能力
+    deps.getPetManager?.()?.setApproachReobserveTarget?.(
+      createDesktopApproachReobserver({ windowList: readWindowList, uiaList: readUiaList }),
+    );
     const handlers: ComputerChannelHandlers = {
       // 截图前最小化主窗口，避免把 WorkBuddyForMe 自身截进画面干扰模型定位
       snapshot: async (args) => {
@@ -132,24 +157,10 @@ export async function startComputerControl(deps: {
         await inputQueue.enqueue((signal) => input.pressKeys(keys, signal));
         return { ok: true as const };
       },
-      windowList: async () => {
-        const geometry = displayGeometry.getSnapshot();
-        const result = await listWindows({ runner: psRunner });
-        return {
-          ...result,
-          windows: adaptWindows(result.windows, geometry.displays, geometry.geometryVersion, geometry.observedAt),
-        };
-      },
+      windowList: readWindowList,
       windowFocus: async (a) => (await focusWindow(a, { runner: psRunner }), { ok: true as const }),
       appLaunch: async (a) => (await launchApp(a), { ok: true as const }),
-      uiaList: async (a) => {
-        const geometry = displayGeometry.getSnapshot();
-        const result = await listUiaElements(a, { runner: psRunner });
-        return {
-          ...result,
-          elements: adaptUiaElements(result.elements, geometry.displays, geometry.geometryVersion, geometry.observedAt),
-        };
-      },
+      uiaList: readUiaList,
       // v2.13 M5：隔离网页（每个 runId 独立临时 session；closeAll 由 shutdownSync 回收）
       browserOpen: (a) => browserSessions.open(a),
       browserRead: (a) => browserSessions.read(a),

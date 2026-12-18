@@ -85,6 +85,8 @@ export interface PetManagerDeps {
   isLocked?: () => boolean;
   /** v7.8 Task 6：漫游暂停信号源注入（默认 powerMonitor + Win32 检测）；测试用 */
   roamingSignals?: PetRoamingSignalSource;
+  /** v7.9 Task 5/6 P2：只读到达前复核（可选；未注入时保持旧行为）。 */
+  reobserveTarget?: import('./approach/approach-reobserve').ApproachReobserveFn;
   now?: () => number;
   /** 测试注入：换模型回执超时（默认全局 setTimeout/clearTimeout） */
   setTimeout?: typeof setTimeout;

@@ -9,6 +9,7 @@ import type {
 } from '@wbfm/shared/pet';
 import type { Rect } from '../pet-state';
 import type { ApproachPoint } from './approach-context';
+import type { ApproachReobserveFn } from './approach-reobserve';
 
 export interface ApproachMoveStart {
   movementId: string;
@@ -33,5 +34,7 @@ export interface ApproachCoordinatorDeps {
   startMove: (move: ApproachMoveStart) => boolean;
   stopMove: (reason: string) => void;
   sendEvent: (event: PetApproachEvent) => void;
+  /** v7.9 Task 5/6 P2：可选只读到达前复核；缺省保持原行为。 */
+  reobserveTarget?: ApproachReobserveFn;
   log?: (message: string) => void;
 }

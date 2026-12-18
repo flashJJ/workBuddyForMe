@@ -59,6 +59,7 @@ import {
 import { readWorkArea } from '../pet-sit/display-info';
 import { ApproachCoordinator } from './approach/approach-coordinator';
 import { windowPosition } from './approach/approach-context';
+import type { ApproachReobserveFn } from './approach/approach-reobserve';
 import {
   PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
 } from '@wbfm/shared/pet';
@@ -255,6 +256,7 @@ export class PetManager {
         const win = this.win;
         if (win && !win.isDestroyed()) win.webContents.send(PET_APPROACH_EVENT_CHANNEL, event);
       },
+      ...(deps.reobserveTarget ? { reobserveTarget: deps.reobserveTarget } : {}),
     });
   }
 
@@ -386,6 +388,11 @@ export class PetManager {
       target, origin: 'user-request', ...(roamingAllowed !== undefined ? { roamingAllowed } : {}),
       ...(candidates !== undefined ? { candidates } : {}),
     });
+  }
+
+  /** v7.9 Task 5/6 P2：注入/撤销只读到达前复核（control-bootstrap 默认接线；null 关闭）。 */
+  setApproachReobserveTarget(reobserve: ApproachReobserveFn | null): void {
+    this.approach?.setReobserveTarget(reobserve);
   }
 
   /** v7.9 Task 5：当前窗口绑定的 approach 状态快照（仅当前 pet sender 经 IPC 读取）。 */
