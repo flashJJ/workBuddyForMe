@@ -2,6 +2,14 @@
 export * from './agent';
 export * from './agent-binding';
 export * from './desktop-action';
+export {
+  parseStrictJsonObject,
+  isPlainObject,
+  validateJsonTree,
+  type StrictJsonErrorCode,
+  type StrictJsonParseResult,
+} from './desktop-action-json';
+export * from './internal/control';
 export * from './agent-permission';
 export * from './agent-policy';
 export * from './subagent';
