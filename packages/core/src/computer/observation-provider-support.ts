@@ -147,6 +147,7 @@ export interface UiaListPayload {
   windowHandle?: string;
   elements: UiaElement[];
   totalNodes: number;
+  truncated?: boolean;
 }
 
 export function readUiaListPayload(value: unknown): UiaListPayload | null {
@@ -154,10 +155,12 @@ export function readUiaListPayload(value: unknown): UiaListPayload | null {
   const payload = value as Record<string, unknown>;
   if (typeof payload.windowTitle !== 'string' ||
       (payload.windowHandle !== undefined && typeof payload.windowHandle !== 'string') ||
+      (payload.truncated !== undefined && typeof payload.truncated !== 'boolean') ||
       !Number.isSafeInteger(payload.totalNodes) || (payload.totalNodes as number) < 0 ||
       !Array.isArray(payload.elements) || !payload.elements.every(isUiaElement)) return null;
   return {
     windowTitle: payload.windowTitle, windowHandle: payload.windowHandle as string | undefined,
     elements: payload.elements as UiaElement[], totalNodes: payload.totalNodes as number,
+    ...(payload.truncated !== undefined ? { truncated: payload.truncated as boolean } : {}),
   };
 }

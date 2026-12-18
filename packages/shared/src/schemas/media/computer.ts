@@ -206,6 +206,8 @@ export interface UiaListResponse {
   elements: UiaElement[];
   /** 控件树总节点数（截断前） */
   totalNodes: number;
+  /** 达到返回上限时仍有未遍历节点；旧响应缺省时由调用方按 totalNodes 兼容推断。 */
+  truncated?: boolean;
 }
 
 /** 输入类路由统一成功响应 */

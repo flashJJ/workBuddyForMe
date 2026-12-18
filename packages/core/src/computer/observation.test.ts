@@ -37,6 +37,12 @@ describe('read-only UIA element observation', () => {
     expect(truncated.status).toBe('needs_confirmation');
     if (truncated.status === 'unique') throw new Error('expected truncation');
     expect(truncated.reason).toBe('result-truncated');
+    expect(selectUiaObservationElement([uiaElement], {
+      name: '保存', totalNodes: 50, truncated: false,
+    }).status).toBe('unique');
+    expect(selectUiaObservationElement([uiaElement], {
+      name: '保存', totalNodes: 1, truncated: true,
+    })).toMatchObject({ status: 'needs_confirmation', reason: 'result-truncated' });
     const edit = { ...uiaElement, controlType: 'Edit' };
     const target = uiaElementObservationTarget(edit, { targetId: 'e', generation: 1, now: 1 });
     expect(target?.kind).toBe('text');

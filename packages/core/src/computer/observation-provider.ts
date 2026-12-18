@@ -195,6 +195,7 @@ export class WindowUiaObservationProvider {
     if (payload.elements.length === 0) return { status: 'unavailable', reason: 'empty' };
     const plan = selectUiaObservationElement(payload.elements, {
       name: query.name, controlType: query.controlType, totalNodes: payload.totalNodes,
+      ...(payload.truncated !== undefined ? { truncated: payload.truncated } : {}),
     });
     if (plan.status !== 'unique') {
       return {

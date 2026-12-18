@@ -51,6 +51,29 @@ describe('UIA 控件枚举（PowerShell 桥）', () => {
     expect(script.indexOf('FromHandle($hwnd)')).toBeLessThan(script.indexOf('$title.Length -gt 0'));
   });
 
+  it('脚本取 $el 的 RuntimeId、枚举根级全部兄弟，并透传 truncated 标志', async () => {
+    let script = '';
+    const res = await listUiaElements({ windowHandle: '1234', maxNodes: 2 }, {
+      runner: async (value) => {
+        script = value;
+        return JSON.stringify({
+          windowTitle: '记事本', windowHandle: '1234', totalNodes: 10, truncated: true,
+          elements: [{ name: '保存', controlType: 'Button', automationId: '', processId: 42, runtimeId: '42.1',
+            rect: { x: 1, y: 2, width: 3, height: 4 }, interactable: true }],
+        });
+      },
+    });
+    expect(script).toContain('$el.GetRuntimeId()');
+    expect(script).not.toContain('$c.GetRuntimeId()');
+    expect(script).toContain('$first = $walker.GetFirstChild($root)');
+    expect(script).toContain('$first = $walker.GetNextSibling($first)');
+    expect(script).toContain('$truncated = $true');
+    expect(script).toContain('truncated = $truncated');
+    expect(res.truncated).toBe(true);
+    const legacy = await listUiaElements({ maxNodes: 100 }, { runner: async () => UIA_FIXTURE });
+    expect(legacy.truncated).toBe(false);
+  });
+
   it('根窗口 HWND 回退补到子元素，显式子窗口句柄保留', async () => {
     const payload = JSON.stringify({ windowTitle: '记事本', windowHandle: '1234', totalNodes: 2,
       elements: [

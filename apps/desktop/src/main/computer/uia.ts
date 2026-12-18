@@ -39,11 +39,19 @@ if ($null -eq $root) { throw '目标窗口不可用' }
 
 $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
 $stack = New-Object System.Collections.Generic.Stack[System.Windows.Automation.AutomationElement]
-$stack.Push($walker.GetFirstChild($root))
+# 根级所有兄弟都要入栈（只推第一个子节点会漏掉后续兄弟）。
+$first = $walker.GetFirstChild($root)
+while ($null -ne $first) {
+  $stack.Push($first)
+  $first = $walker.GetNextSibling($first)
+}
 $list = New-Object System.Collections.Generic.List[object]
 $total = 0
-while ($stack.Count -gt 0 -and $list.Count -lt $maxNodes) {
+$truncated = $false
+while ($stack.Count -gt 0) {
+  if ($list.Count -ge $maxNodes) { $truncated = $true; break }
   $el = $stack.Pop()
+  if ($null -eq $el) { continue }
   $total++
   try {
     $c = $el.Current
@@ -58,12 +66,14 @@ while ($stack.Count -gt 0 -and $list.Count -lt $maxNodes) {
         automationId = [string]$c.AutomationId
         processId = [int]$c.ProcessId
         windowHandle = [string]$c.NativeWindowHandle
-        runtimeId = (($c.GetRuntimeId() | ForEach-Object { [string]$_ }) -join '.')
+        runtimeId = (($el.GetRuntimeId() | ForEach-Object { [string]$_ }) -join '.')
         rect = @{ x = [int][Math]::Round($r.X); y = [int][Math]::Round($r.Y); width = [int][Math]::Round($r.Width); height = [int][Math]::Round($r.Height) }
         interactable = [bool]$c.IsEnabled
       }
       $list.Add($item)
     }
+  } catch { }
+  try {
     $child = $walker.GetFirstChild($el)
     while ($null -ne $child) {
       $stack.Push($child)
@@ -72,7 +82,7 @@ while ($stack.Count -gt 0 -and $list.Count -lt $maxNodes) {
   } catch { }
 }
 # elements 用 ToArray() 固定为数组形态（单元素时 List 直序列化可能退化为对象）
-[pscustomobject]@{ windowTitle = [string]$root.Current.Name; windowHandle = [string]$root.Current.NativeWindowHandle; elements = $list.ToArray(); totalNodes = $total } | ConvertTo-Json -Compress -Depth 5
+[pscustomobject]@{ windowTitle = [string]$root.Current.Name; windowHandle = [string]$root.Current.NativeWindowHandle; elements = $list.ToArray(); totalNodes = $total; truncated = $truncated } | ConvertTo-Json -Compress -Depth 5
 `.trim();
 
 export interface UiaBridgeOptions {
@@ -91,6 +101,7 @@ export async function listUiaElements(
     windowHandle?: string;
     elements: UiaElement[] | UiaElement;
     totalNodes: number;
+    truncated?: boolean;
   };
   // ConvertTo-Json 单元素时退化为对象而非数组，统一规整
   const elements = (Array.isArray(parsed.elements) ? parsed.elements : [parsed.elements]).map((element) => ({
@@ -99,5 +110,5 @@ export async function listUiaElements(
       ? element.windowHandle : parsed.windowHandle || args.windowHandle,
   }));
   return { windowTitle: parsed.windowTitle, windowHandle: parsed.windowHandle || args.windowHandle,
-    elements, totalNodes: parsed.totalNodes };
+    elements, totalNodes: parsed.totalNodes, truncated: parsed.truncated === true };
 }

@@ -37,7 +37,7 @@ export function uiaTargetKind(controlType: string): SpatialTarget['kind'] {
 
 export function selectUiaObservationElement(
   elements: readonly UiaElement[],
-  query: { name?: string; controlType?: string; totalNodes?: number },
+  query: { name?: string; controlType?: string; totalNodes?: number; truncated?: boolean },
 ): UiaObservationPlan {
   if ((query.name !== undefined && !query.name.trim()) ||
       (query.controlType !== undefined && !query.controlType.trim())) {
@@ -54,8 +54,11 @@ export function selectUiaObservationElement(
       : { status: 'unavailable', reason: 'empty', candidates: matches };
   }
   const element = matches[0]!;
-  // totalNodes 是截断前节点数；超过已返回元素数时，无法排除未返回的同名项。
-  if (query.totalNodes !== undefined && query.totalNodes > elements.length) {
+  // 新响应带显式 truncated 标志（totalNodes 含被过滤的离屏/零矩形节点，不能直接与元素数比较）；
+  // 旧响应缺省时保留 totalNodes > elements.length 的兼容推断。
+  const truncated = query.truncated === true ||
+    (query.truncated === undefined && query.totalNodes !== undefined && query.totalNodes > elements.length);
+  if (truncated) {
     return { status: 'needs_confirmation', reason: 'result-truncated', candidates: [element] };
   }
   if (!element.windowHandle || !Number.isSafeInteger(element.processId) ||

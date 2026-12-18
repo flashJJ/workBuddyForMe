@@ -206,6 +206,37 @@ describe('WindowUiaObservationProvider UIA observation', () => {
     expect(conflictProvider.registry.size).toBe(0);
   });
 
+  it('显式 truncated 标志优先：过滤离屏节点不误判截断，真截断仍要求确认，畸形类型拒绝', async () => {
+    const untruncated = makeProvider(makeChannel({
+      uiaList: vi.fn(async () => ({
+        windowTitle: '记事本', windowHandle: '1234', totalNodes: 10, truncated: false,
+        elements: [element()],
+      })),
+    }));
+    const observed = unique(await untruncated.observe({
+      kind: 'uia-element', windowHandle: '1234', name: '保存',
+    }));
+    expect(observed.target.observationGeneration).toBe(1);
+
+    const explicitTruncated = makeProvider(makeChannel({
+      uiaList: vi.fn(async () => ({
+        windowTitle: '记事本', windowHandle: '1234', totalNodes: 1, truncated: true,
+        elements: [element()],
+      })),
+    }));
+    expect(await explicitTruncated.observe({ kind: 'uia-element', windowHandle: '1234', name: '保存' }))
+      .toMatchObject({ status: 'needs_confirmation', reason: 'result-truncated' });
+
+    const malformedFlag = makeProvider(makeChannel({
+      uiaList: vi.fn(async () => ({
+        windowTitle: '记事本', windowHandle: '1234', totalNodes: 1, truncated: 'yes',
+        elements: [element()],
+      } as never)),
+    }));
+    expect(await malformedFlag.observe({ kind: 'uia-element', windowHandle: '1234', name: '保存' }))
+      .toMatchObject({ status: 'unavailable', reason: 'invalid-response' });
+  });
+
   it('非法查询直接拒绝且不访问控制通道', async () => {
     const channel = makeChannel();
     const provider = makeProvider(channel);
