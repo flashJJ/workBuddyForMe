@@ -21,6 +21,7 @@ import { DEV_SERVER_URL, resolveServerPath, resolveUserDataDir, resolveDataRoot 
 import { installAppMenu } from './menu';
 import { startCipherServer, type CipherEndpoint } from './cipher-server';
 import { captureDesktopInternalControlToken } from './computer/internal';
+import { captureWriteChannelBootstrap } from './computer/control/write-channel-bootstrap';
 import type { ComputerControl } from './computer/control-bootstrap';
 import { startAppComputerControl } from './computer/control/app-control';
 import { startManagedServer, type ManagedServer } from './server-manager';
@@ -45,6 +46,7 @@ import {
 } from './splash/session-reset';
 
 const isDev = !app.isPackaged || process.env.WBFM_DEV === '1';
+const writeChannelBootstrap = captureWriteChannelBootstrap(process.env, { defaultApp: (process as { defaultApp?: boolean }).defaultApp === true });
 captureDesktopInternalControlToken(); // v7.10 R1-2：启动早期捕获并立即从 env 删除
 
 // 测试隔离：userData 覆盖必须发生在单实例锁之前（锁基于 userData 路径）
@@ -203,11 +205,13 @@ async function start(): Promise<void> {
     isPackaged: app.isPackaged,
     getMainWindow: () => mainWindow,
     getPetManager: () => petManager,
+    writeChannelPolicy: writeChannelBootstrap.policy,
   });
 }
 
 /** 打包态启动密码桥与托管 Next 服务；开发态直连 Next dev，不托管 token */
 async function startManagedStack(): Promise<WindowBootInfo | null> {
+  if (writeChannelBootstrap.boot) return writeChannelBootstrap.boot; // v7.10 R1-3：隔离 E2E boot（token 已从 env 删除）
   if (isDev) return null;
   if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error('系统密钥链不可用，无法启动（safeStorage unavailable）');

@@ -13,7 +13,18 @@ export type WriteGuardErrorCode =
   | 'method_not_allowed'
   | 'unsupported_media_type'
   | 'body_too_large'
-  | 'write_channel_disabled';
+  | 'write_channel_disabled'
+  | 'write_channel_unavailable'
+  | 'e2e_write_forbidden_packaged'
+  | 'internal_listen_non_loopback';
+
+/** v7.10 Task 0（TR-0.7）：启动矩阵评估后的写通道策略；默认/缺省一律 disabled */
+export type DesktopWriteChannelPolicy =
+  | { state: 'disabled'; reasonCode?: string }
+  /** 隔离 E2E 硬条件满足但 Task 0 在线 redeem 未接线：保持 503 fail-closed */
+  | { state: 'e2e_unavailable_pending_redeem'; reasonCode?: string }
+  | { state: 'e2e_forbidden_packaged' }
+  | { state: 'internal_listen_non_loopback' };
 
 export interface WriteGuardErrorResponse {
   ok: false;
@@ -76,7 +87,11 @@ function readRawBodyWithinLimit(req: http.IncomingMessage, maxBytes: number): Pr
  * 顺序：方法 405 → content-type 415 → body 上限 413 → 默认关闭 403。
  * 即使 body 非法/缺字段也不 parse、不调用 handler（Task 0 默认拒绝）。
  */
-export function handleWriteRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
+export function handleWriteRequest(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  policy: DesktopWriteChannelPolicy = { state: 'disabled' },
+): void {
   if (req.method !== 'POST') {
     sendWriteError(res, 405, 'method_not_allowed');
     return;
@@ -90,6 +105,19 @@ export function handleWriteRequest(req: http.IncomingMessage, res: http.ServerRe
       sendWriteError(res, 413, 'body_too_large');
       return;
     }
-    sendWriteError(res, 403, 'write_channel_disabled', 'DESKTOP_WRITE_DISABLED');
+    // v7.10 Task 0：启动矩阵拒绝原因映射写协议错误信封；任何状态均不调用 handler/input
+    if (policy.state === 'e2e_forbidden_packaged') {
+      sendWriteError(res, 403, 'e2e_write_forbidden_packaged', 'E2E_WRITE_FORBIDDEN_PACKAGED');
+      return;
+    }
+    if (policy.state === 'internal_listen_non_loopback') {
+      sendWriteError(res, 503, 'internal_listen_non_loopback', 'INTERNAL_LISTEN_NON_LOOPBACK');
+      return;
+    }
+    if (policy.state === 'e2e_unavailable_pending_redeem') {
+      sendWriteError(res, 503, 'write_channel_unavailable', 'E2E_WRITE_REDEEM_NOT_WIRED');
+      return;
+    }
+    sendWriteError(res, 403, 'write_channel_disabled', policy.reasonCode ?? 'DESKTOP_WRITE_DISABLED');
   });
 }

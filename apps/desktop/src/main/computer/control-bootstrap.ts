@@ -29,6 +29,7 @@ import { createPetEndpointAuth, resolvePetEndpointsFile } from '../pet/mcp/pet-t
 import { createDesktopApproachReobserver } from '../pet/approach/approach-desktop-reobserve';
 import type { ApproachReobserveFn } from '../pet/approach/approach-reobserve';
 import type { UiaListArgs, UiaListResponse, WindowListResponse } from '@wbfm/shared/schemas';
+import type { DesktopWriteChannelPolicy } from './control/write-guard';
 
 export interface ComputerControl {
   /** 通道服务；启动失败降级时为 null（决定退出期是否需要异步回收） */
@@ -46,6 +47,8 @@ export async function startComputerControl(deps: {
   isPackaged: boolean;
   /** v7.10 R1-2：内部清理路由双凭证之一（仅 main 闭包传入） */
   internalToken?: string;
+  /** v7.10 Task 0（TR-0.7）：启动矩阵策略（缺省写路由 403 disabled） */
+  writeChannelPolicy?: DesktopWriteChannelPolicy;
   getMainWindow: () => BrowserWindow | null;
   /** v5.7 Pet MCP：桌面端命令入口；未注入时 /pet/* 仍可鉴权但返回不可用 */
   getPetManager?: () => (PetCommandTarget & {
@@ -183,6 +186,7 @@ export async function startComputerControl(deps: {
       internalCloseBrowserSession: async (runId) => {
         await browserSessions.close(runId);
       },
+      writeChannelPolicy: deps.writeChannelPolicy,
     });
     discoveryFile = resolveComputerChannelFile(deps.userDataDir, deps.isPackaged);
     writeChannelDiscovery(discoveryFile, {

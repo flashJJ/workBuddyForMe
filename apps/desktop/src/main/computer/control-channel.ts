@@ -6,7 +6,11 @@ import { INTERNAL_BROWSER_SESSION_CLOSE_PATH, type ComputerChannelInfo } from '@
 import { ROUTES, type Route } from './control';
 import { handleInternalCloseRequest } from './internal';
 import { isWriteRoutePath } from './control/routes';
-import { handleWriteRequest, sendWriteError } from './control/write-guard';
+import {
+  handleWriteRequest,
+  sendWriteError,
+  type DesktopWriteChannelPolicy,
+} from './control/write-guard';
 import type { ComputerChannelHandlers, PetChannelAuth } from './control/types';
 
 export type { ComputerChannelHandlers, PetChannelAuth } from './control/types';
@@ -31,6 +35,8 @@ export function startComputerChannel(options: {
   internalToken?: string;
   /** v7.10 R1-4：仅关闭指定 runId 隔离会话（不触发 input/写 handler） */
   internalCloseBrowserSession?: (runId: string) => Promise<void> | void;
+  /** v7.10 Task 0（TR-0.7）：启动矩阵评估结果；缺省 disabled 403 */
+  writeChannelPolicy?: DesktopWriteChannelPolicy;
 }): Promise<ComputerChannel> {
   const token = options.token ?? randomBytes(24).toString('hex');
   const server = http.createServer((req, res) => {
@@ -59,7 +65,7 @@ export function startComputerChannel(options: {
       }
       if (isWrite) {
         // v7.10 Task 0：写路由默认拒绝，不解析 body、不调用 handler/input
-        handleWriteRequest(req, res);
+        handleWriteRequest(req, res, options.writeChannelPolicy);
         return;
       }
     }
