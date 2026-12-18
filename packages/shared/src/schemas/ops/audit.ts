@@ -49,6 +49,13 @@ export const AUDIT_EVENT_KINDS = [
   'story_review_invalidated',
   'meeting_capability_updated',
   'meeting_tool_denied',
+  // v7.10 Task 0：桌面票/在线核销/结果未知与审批 resolve 审计（加法枚举，无表/列变更）
+  'action_ticket_issued',
+  'action_ticket_redeemed',
+  'action_ticket_denied',
+  'action_ticket_cancelled',
+  'action_outcome_unknown',
+  'approval_resolved',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];
