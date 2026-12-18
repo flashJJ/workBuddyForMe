@@ -1,0 +1,35 @@
+/**
+ * v7.9 Task 5：主进程 approach 编排注入契约（窗口/时钟/信号/移动全部注入，核心可单测）。
+ */
+import type {
+  PetApproachEvent,
+  PetRoamingSignalSnapshot,
+  PetSpatialContext,
+} from '@wbfm/shared/pet';
+import type { Rect } from '../pet-state';
+import type { ApproachPoint } from './approach-context';
+
+export interface ApproachMoveStart {
+  movementId: string;
+  pathDip: ApproachPoint[];
+  allowedDisplayId: string;
+}
+
+export interface ApproachCoordinatorDeps {
+  now?: () => number;
+  setTimeout?: typeof setTimeout;
+  clearTimeout?: typeof clearTimeout;
+  getWindowGeneration: () => number;
+  getSpatialContext: () => PetSpatialContext | null;
+  getWorkArea: (bounds: Rect) => Rect | null;
+  getPetSize: () => { width: number; height: number };
+  getWindow: () => { isDestroyed(): boolean; getBounds(): Rect } | null;
+  getSignals: () => PetRoamingSignalSnapshot;
+  subscribeSignals: (listener: () => void) => () => void;
+  refreshSignals?: () => void;
+  isPrivacyActive: () => boolean;
+  startMove: (move: ApproachMoveStart) => boolean;
+  stopMove: (reason: string) => void;
+  sendEvent: (event: PetApproachEvent) => void;
+  log?: (message: string) => void;
+}

@@ -5,17 +5,23 @@
 import { screen } from 'electron';
 import {
   normalizeAvatarModelId,
+  PET_APPROACH_EVENT_CHANNEL,
   PET_ATTENTION_TARGET_CHANNEL,
   PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_REQUEST_CHANNEL,
   PET_QUICK_ACTIONS,
   sanitizePetEvent,
+  type PetApproachEvent,
   type PetChatPromptKey,
   type PetCloseReason,
   type PetPerformanceEvent,
   type PetQuickAction,
 } from '@wbfm/shared/pet';
-import type { PetPerformanceReceipt, PetStatusResponse } from '@wbfm/shared/schemas';
+import {
+  petApproachInputSchema,
+  type PetPerformanceReceipt,
+  type PetStatusResponse,
+} from '@wbfm/shared/schemas';
 import { PetClickThroughController } from './pet-penetration';
 import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
@@ -47,8 +53,10 @@ import type {
 import { PetRoamingMotionEmitter } from './motion/pet-roaming-motion-emitter';
 import { PetRoamingSupervisor } from './roaming/pet-roaming-supervisor';
 import {
-  createPetRoamingSignalSource, type PetRoamingExternalSignal,
+  createPetRoamingSignalSource, type PetRoamingExternalSignal, type PetRoamingSignalSource,
 } from './roaming/pet-roaming-signals';
+import { readWorkArea } from '../pet-sit/display-info';
+import { ApproachCoordinator } from './approach/approach-coordinator';
 import {
   PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
 } from '@wbfm/shared/pet';
@@ -81,6 +89,10 @@ export class PetManager {
   private readonly roamMotion: PetRoamingMotionEmitter;
   /** v7.8 Task 6：底部漫步配置（默认关闭）、暂停矩阵与恢复宽限主管 */
   private readonly roamSupervisor: PetRoamingSupervisor;
+  /** v7.9 Task 5：与漫游主管共享同一暂停信号源，不复制第二套检测 */
+  private readonly roamSignals: PetRoamingSignalSource;
+  /** v7.9 Task 5：接近会话（真实移动走既有 roam/arbiter；仅持有状态与生命周期） */
+  private approach: ApproachCoordinator | null = null;
   /** v3.0 P4：同窗口换模型协调（回执等待 / 超时回退 / 连续切换作废） */
   private readonly modelSwitch: PetModelSwitcher;
   /** 右键菜单勾选态：由桌宠窗上报 */
@@ -151,6 +163,7 @@ export class PetManager {
       onRoamStep: () => this.emitRoamMotion('walk'),
       onRoamTurn: () => this.emitRoamMotion('turn'),
       onRoamStateChange: (snapshot) => {
+        this.approach?.handleRoamState(snapshot);
         if (snapshot.state === 'paused') this.emitRoamMotion('stop', snapshot, true);
         else if (snapshot.state === 'moving' || snapshot.state === 'dwelling') {
           this.emitRoamMotion(snapshot.state === 'moving' ? 'start' : 'walk', snapshot);
@@ -191,6 +204,8 @@ export class PetManager {
         win.webContents.send(PET_DIRECTIVE_CANCEL_CHANNEL, requestId);
       },
     });
+    const roamSignals = deps.roamingSignals ?? createPetRoamingSignalSource();
+    this.roamSignals = roamSignals;
     this.roamSupervisor = new PetRoamingSupervisor({
       host: {
         isOpen: () => this.isOpen(),
@@ -205,11 +220,38 @@ export class PetManager {
           this.directives.cancel();
         },
       },
-      signals: deps.roamingSignals ?? createPetRoamingSignalSource(),
+      signals: roamSignals,
       now: deps.now,
       setTimeout: deps.setTimeout,
       clearTimeout: deps.clearTimeout,
       log: (message) => process.stdout.write(`[pet-roam-gate] ${message}\n`),
+    });
+    this.approach = new ApproachCoordinator({
+      now: deps.now,
+      setTimeout: deps.setTimeout,
+      clearTimeout: deps.clearTimeout,
+      getWindowGeneration: () => this.windowGeneration,
+      getSpatialContext: () => this.getSpatialContext(),
+      getWorkArea: (bounds) => readWorkArea(this.deps, bounds),
+      getPetSize: () => this.runtime.windowSize(),
+      getWindow: () => this.win,
+      getSignals: () => this.roamSignals.read(),
+      subscribeSignals: (listener) => this.roamSignals.subscribe(listener),
+      refreshSignals: () => this.roamSignals.refresh(),
+      isPrivacyActive: () => this.runtime.isPrivacyActive(),
+      startMove: (move) => {
+        const win = this.win;
+        if (!win || win.isDestroyed()) return false;
+        return this.roam.start(win, {
+          movementId: move.movementId, pathDip: move.pathDip,
+          allowedDisplayId: move.allowedDisplayId, oneWay: true,
+        });
+      },
+      stopMove: (reason) => { this.roam.stop(reason); },
+      sendEvent: (event) => {
+        const win = this.win;
+        if (win && !win.isDestroyed()) win.webContents.send(PET_APPROACH_EVENT_CHANNEL, event);
+      },
     });
   }
 
@@ -250,6 +292,7 @@ export class PetManager {
     if (!old || old.isDestroyed()) return this.open(target);
     this.clearExternalAttentionTarget();
     this.externalAttention.reset();
+    this.approach?.reset('model-change');
     this.currentRig = null;
     this.pendingModelId = target;
     const generation = ++this.modelSwapGeneration;
@@ -325,6 +368,25 @@ export class PetManager {
   }
   getRoamingSnapshot(): import('./roaming/pet-roaming-supervisor').PetRoamingSupervisorSnapshot {
     return this.roamSupervisor.getSnapshot();
+  }
+
+  /** v7.9 Task 5：MCP/产品入口 → 接近会话（set 走 controller+既有漫游；clear 取消）。 */
+  setApproachTarget(raw: unknown): boolean {
+    const parsed = petApproachInputSchema.safeParse(raw);
+    if (!parsed.success || !this.isOpen() || !this.approach) return false;
+    if (parsed.data.action === 'clear') {
+      this.approach.clear('cleared');
+      return true;
+    }
+    const { target, roamingAllowed } = parsed.data;
+    return this.approach.requestApproach({
+      target, ...(roamingAllowed !== undefined ? { roamingAllowed } : {}),
+    });
+  }
+
+  /** v7.9 Task 5：当前窗口绑定的 approach 状态快照（仅当前 pet sender 经 IPC 读取）。 */
+  getApproachEvent(): PetApproachEvent | null {
+    return this.isOpen() ? this.approach?.currentEvent() ?? null : null;
   }
 
   private emitRoamMotion(
@@ -475,6 +537,7 @@ export class PetManager {
     this.win = win;
     this.windowGeneration += 1;
     this.roamMotion.reset();
+    this.approach?.reset();
     this.arbiter.setWindow(win as unknown as PetMotionWindow, this.windowGeneration);
     this.sit.stop();
 
@@ -541,7 +604,10 @@ export class PetManager {
 
   /** v5.6：在场/隐私/首次互动/舒适参数统一交给 PetRuntime（净化在其内部完成） */
   reportPresenceConfig(raw: unknown): void { this.runtime.reportPresenceConfig(raw); }
-  reportPrivacy(raw: unknown): void { this.runtime.reportPrivacy(raw); }
+  reportPrivacy(raw: unknown): void {
+    this.runtime.reportPrivacy(raw);
+    this.approach?.checkPauseSignals();
+  }
   reportFirstInteraction(raw: unknown): void { this.runtime.reportFirstInteraction(raw); }
   reportComfort(raw: unknown): void { this.runtime.reportComfort(raw); }
   isPresenceAvailable(): boolean { return this.runtime.isPresenceAvailable(); }
@@ -645,6 +711,7 @@ export class PetManager {
       win.destroy();
     }
     this.resetAfterClose('quit');
+    this.approach?.dispose();
     this.roamSupervisor.dispose();
   }
 
@@ -677,6 +744,7 @@ export class PetManager {
         getRig: () => this.getRig(),
         getSpatialContext: () => this.getSpatialContext(),
         getAttentionTarget: () => this.getExternalAttentionTarget(),
+        getApproachEvent: () => this.getApproachEvent(),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
         reportRoamingConfig: (raw) => this.reportRoamingConfig(raw),
         returnRoamHome: () => this.returnRoamHomeByUser(),
@@ -755,6 +823,7 @@ export class PetManager {
     this.controller?.dispose();
     this.controller = null;
     this.win = null;
+    this.approach?.onWindowClosed();
     this.roamSupervisor.onWindowClosed();
     this.windowGeneration += 1;
     this.arbiter.setWindow(null, this.windowGeneration);

@@ -31,6 +31,7 @@ function target(open: boolean): PetCommandTarget {
     cancelDirective: vi.fn(() => true),
     setExternalAttentionTarget: vi.fn(() => true),
     clearExternalAttentionTarget: vi.fn(),
+    setApproachTarget: vi.fn(() => true),
     getStatus: status,
   };
 }
@@ -133,6 +134,26 @@ describe('Pet MCP 桌面命令（v5.7）', () => {
     const closed = setup(false);
     await expect(
       closed.handlers.petCommand({ action: 'attention', target: { action: 'clear' } }),
+    ).rejects.toMatchObject({ status: 409, code: 'pet_closed' });
+  });
+
+  it('v7.9 approach：set/clear 仅走 manager 接近入口；拒绝 422、关闭 409', async () => {
+    const { manager, handlers } = setup();
+    const input = { action: 'set' as const, target: { targetId: 't1' }, roamingAllowed: true };
+    await expect(handlers.petCommand({ action: 'approach', target: input as never }))
+      .resolves.toMatchObject({ ok: true, open: true });
+    expect(manager.setApproachTarget).toHaveBeenCalledWith(input);
+    await expect(
+      handlers.petCommand({ action: 'approach', target: { action: 'clear' } }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(manager.setApproachTarget).toHaveBeenLastCalledWith({ action: 'clear' });
+    vi.mocked(manager.setApproachTarget).mockReturnValueOnce(false);
+    await expect(
+      handlers.petCommand({ action: 'approach', target: input as never }),
+    ).rejects.toMatchObject({ status: 422, code: 'approach_rejected' });
+    const closed = setup(false);
+    await expect(
+      closed.handlers.petCommand({ action: 'approach', target: { action: 'clear' } }),
     ).rejects.toMatchObject({ status: 409, code: 'pet_closed' });
   });
 

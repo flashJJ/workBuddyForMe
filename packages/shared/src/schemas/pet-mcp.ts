@@ -5,6 +5,7 @@
  * 协议内（`.strict()` 会把未知字段判为非法）。
  */
 import { z } from 'zod';
+import { spatialTargetSchema } from './media/spatial/target';
 import { PET_QUICK_ACTIONS } from './pet/commands';
 import { petPublicPerformanceCommandSchema, petPerformanceReceiptSchema } from './pet/performance';
 import {
@@ -28,6 +29,8 @@ export const PET_MCP_TOOL_NAMES = [
   'pet_perform',
   // v7.7 Task 5：真实产品外部注意力目标入口
   'pet_attention',
+  // v7.9 Task 5：目标接近（go 可达时经既有漫游移动，否则原地注视）
+  'pet_approach',
 ] as const;
 export type PetMcpToolName = (typeof PET_MCP_TOOL_NAMES)[number];
 
@@ -92,6 +95,17 @@ export const petAttentionInputSchema = z.union([
 ]);
 export type PetAttentionInput = z.infer<typeof petAttentionInputSchema>;
 
+/** v7.9 Task 5：目标接近输入（set 提供目标观察；roamingAllowed 默认 false 走原地注视）。 */
+export const petApproachInputSchema = z.union([
+  z.object({
+    action: z.literal('set'),
+    target: spatialTargetSchema,
+    roamingAllowed: z.boolean().optional(),
+  }).strict(),
+  z.object({ action: z.literal('clear') }).strict(),
+]);
+export type PetApproachInput = z.infer<typeof petApproachInputSchema>;
+
 /** v6.3 M3b：停止当前表演（导演台试演的中断入口） */
 const stopCommand = z.object({ action: z.literal('stop') }).strict();
 /** v7.7 Task 5：MCP 产品调用方 → 主进程外部注意力通道。 */
@@ -99,6 +113,11 @@ const attentionCommand = z.object({
   action: z.literal('attention'),
   source: z.enum(['user', 'speech', 'pointer', 'task', 'environment']).optional(),
   target: petAttentionInputSchema,
+}).strict();
+/** v7.9 Task 5：MCP 产品调用方 → 主进程接近会话通道。 */
+const approachCommand = z.object({
+  action: z.literal('approach'),
+  target: petApproachInputSchema,
 }).strict();
 
 export const petCommandRequestSchema = z
@@ -112,6 +131,7 @@ export const petCommandRequestSchema = z
     performCommand,
     stopCommand,
     attentionCommand,
+    approachCommand,
   ])
   .refine(
     (value) =>
@@ -201,6 +221,50 @@ export const PET_MCP_INPUT_SCHEMAS: Record<PetMcpToolName, Record<string, unknow
       },
     ],
   },
+  pet_approach: {
+    // 与 zod union 对齐：set 必带完整只读 SpatialTarget；clear 不接受额外字段
+    anyOf: [
+      {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['set'] },
+          target: {
+            type: 'object',
+            properties: {
+              targetId: { type: 'string' },
+              observationGeneration: { type: 'integer', minimum: 0 },
+              providerIdentity: { type: 'object' },
+              kind: { type: 'string', enum: ['file', 'folder', 'window', 'button', 'link', 'text', 'point'] },
+              verificationState: {
+                type: 'string',
+                enum: ['verified', 'unverified', 'needs_confirmation', 'unlocated', 'stale'],
+              },
+              actionable: { type: 'boolean' },
+              confidence: { type: 'number', minimum: 0, maximum: 1 },
+              targetRect: { oneOf: [{ type: 'object' }, { type: 'null' }] },
+              approachAnchor: { oneOf: [{ type: 'object' }, { type: 'null' }] },
+              observedAt: { type: 'integer', minimum: 0 },
+              expiresAt: { type: 'integer', minimum: 1 },
+            },
+            required: [
+              'targetId', 'observationGeneration', 'providerIdentity', 'kind', 'verificationState',
+              'actionable', 'confidence', 'targetRect', 'approachAnchor', 'observedAt', 'expiresAt',
+            ],
+            additionalProperties: false,
+          },
+          roamingAllowed: { type: 'boolean' },
+        },
+        required: ['action', 'target'],
+        additionalProperties: false,
+      },
+      {
+        type: 'object',
+        properties: { action: { type: 'string', enum: ['clear'] } },
+        required: ['action'],
+        additionalProperties: false,
+      },
+    ],
+  },
 };
 
 export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
@@ -217,4 +281,5 @@ export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
   pet_stage: PET_PERFORM_TOOL_DESCRIPTIONS.pet_stage,
   pet_perform: PET_PERFORM_TOOL_DESCRIPTIONS.pet_perform,
   pet_attention: '让桌宠注意力朝向指定水平角（yaw 弧度，可选 ttlMs）或清除外部注意力目标',
+  pet_approach: '请求桌宠接近已观察目标（仅 verified/actionable 且 roamingAllowed=true 时走既有漫游移动；否则原地注视），或清除接近会话',
 };

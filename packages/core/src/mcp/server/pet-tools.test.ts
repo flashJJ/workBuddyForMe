@@ -61,12 +61,12 @@ function textOf(result: { content: Array<{ text: string }> }): unknown {
   return JSON.parse(result.content[0]!.text);
 }
 
-describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention）', () => {
-  it('tools/list 固定 13 个且旧工具顺序不变', async () => {
+describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention + v7.9 approach）', () => {
+  it('tools/list 固定 14 个且旧工具顺序不变', async () => {
     const ctx = createPetMcpContext({ client: fakeClient() });
     const tools = await ctx.listTools();
     expect(tools.map((t) => t.name)).toEqual([...PET_MCP_TOOL_NAMES]);
-    expect(PET_MCP_TOOLS).toHaveLength(13);
+    expect(PET_MCP_TOOLS).toHaveLength(14);
     expect(tools.slice(0, 7).map((t) => t.name)).toEqual([
       'pet_status',
       'pet_open',
@@ -99,11 +99,32 @@ describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention）', () => {
     });
   });
 
+  it('v7.9：pet_approach 映射到 approach 动作；go 标记与目标原样透传，clear 幂等', async () => {
+    const client = fakeClient();
+    const ctx = createPetMcpContext({ client });
+    const target = {
+      targetId: 'target-1', observationGeneration: 4,
+      providerIdentity: { provider: 'uia' as const, windowHandle: '0xA', processId: 42, uiaPath: 'window/button' },
+      kind: 'button' as const, verificationState: 'verified' as const, actionable: true, confidence: 0.9,
+      targetRect: {
+        space: 'dipGlobal' as const, x: 600, y: 300, width: 120, height: 80,
+        displayId: '1', scaleFactor: 1, geometryVersion: 2, observedAt: 1_000,
+      },
+      approachAnchor: null, observedAt: 1_000, expiresAt: 5_000,
+    };
+    await ctx.callTool('pet_approach', { action: 'set', target, roamingAllowed: true });
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'approach', target: { action: 'set', target, roamingAllowed: true },
+    });
+    await ctx.callTool('pet_approach', { action: 'set', target });
+    expect(client.command).toHaveBeenLastCalledWith({ action: 'approach', target: { action: 'set', target } });
+    await ctx.callTool('pet_approach', { action: 'clear' });
+    expect(client.command).toHaveBeenLastCalledWith({ action: 'approach', target: { action: 'clear' } });
+  });
+
   it('非法参数抛 McpInvalidParamsError；presence 字段被拒绝', async () => {
     const ctx = createPetMcpContext({ client: fakeClient() });
-    await expect(ctx.callTool('pet_say', { text: '' })).rejects.toBeInstanceOf(
-      McpInvalidParamsError,
-    );
+    await expect(ctx.callTool('pet_say', { text: '' })).rejects.toBeInstanceOf(McpInvalidParamsError);
     await expect(
       ctx.callTool('pet_set_comfort', { quiet: true, presenceEnabled: true }),
     ).rejects.toBeInstanceOf(McpInvalidParamsError);
@@ -123,6 +144,11 @@ describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention）', () => {
       McpInvalidParamsError,
     );
     await expect(ctx.callTool('pet_attention', { action: 'clear', yaw: 0.2 })).rejects.toBeInstanceOf(McpInvalidParamsError);
+    await expect(ctx.callTool('pet_approach', { action: 'set' })).rejects.toBeInstanceOf(McpInvalidParamsError);
+    await expect(ctx.callTool('pet_approach', { action: 'set', target: { targetId: 'x' } }))
+      .rejects.toBeInstanceOf(McpInvalidParamsError);
+    await expect(ctx.callTool('pet_approach', { action: 'clear', roamingAllowed: true }))
+      .rejects.toBeInstanceOf(McpInvalidParamsError);
   });
 
   it('未知工具返回 null；通道不可用转 isError 文本', async () => {

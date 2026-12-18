@@ -114,6 +114,11 @@ export class PetRuntime {
     return this.paused;
   }
 
+  /** v7.9 Task 5：隐私模式（manual/auto）作为接近会话的外部暂停信号。 */
+  isPrivacyActive(): boolean {
+    return this.privacyMode !== 'off';
+  }
+
   /** 右键菜单切换：暂停时立即停采；恢复时仅在已启用且非隐私模式下重启 */
   togglePresencePause(): boolean {
     this.paused = !this.paused;

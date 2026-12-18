@@ -35,6 +35,7 @@ export class PetRoamingController {
   private readonly dwellMs: number;
   private areaSnapshot: Rect | null = null;
   private allowedDisplayId: string | null = null;
+  private oneWay = false;
   private seq = 0;
 
   constructor(private readonly deps: PetRoamingDeps) {
@@ -98,6 +99,7 @@ export class PetRoamingController {
     this.writeCount = 0;
     this.dwellRemainingMs = 0;
     this.dwellOverride = options.dwellMs;
+    this.oneWay = options.oneWay === true;
     this.speedDip = speed;
     this.pausedFrom = null;
     this.pausedReason = null;
@@ -245,6 +247,7 @@ export class PetRoamingController {
     });
     if (!reached) return;
     if (returning) { this.finish('returned', true); return; }
+    if (this.oneWay && this.targetIndex >= this.path.length - 1) { this.finish('arrived'); return; }
     if (this.targetIndex === 0 || this.targetIndex === this.path.length - 1) {
       this.state = 'dwelling';
       this.dwellRemainingMs = this.dwellOverride ?? this.dwellMs;

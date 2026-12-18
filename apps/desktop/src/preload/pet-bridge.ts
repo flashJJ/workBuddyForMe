@@ -1,5 +1,6 @@
 import { ipcRenderer } from 'electron';
 import type {
+  PetApproachEvent,
   PetAttentionEnvelope,
   PetCloseReason,
   PetOpenChange,
@@ -21,6 +22,8 @@ const PET_RIG_QUERY_CHANNEL = 'pet:get-rig';
 const PET_SPATIAL_CONTEXT_CHANNEL = 'pet:get-spatial-context';
 const PET_ATTENTION_TARGET_CHANNEL = 'pet:attention-target';
 const PET_ATTENTION_TARGET_QUERY_CHANNEL = 'pet:get-attention-target';
+const PET_APPROACH_EVENT_CHANNEL = 'pet:approach-event';
+const PET_APPROACH_QUERY_CHANNEL = 'pet:get-approach';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
 
@@ -121,6 +124,8 @@ export const petBridge: WbfmPetBridge = {
   getSpatialContext: () => ipcRenderer.invoke(PET_SPATIAL_CONTEXT_CHANNEL),
   onAttentionTarget: (cb) => subscribe(PET_ATTENTION_TARGET_CHANNEL, (payload) => cb(payload as PetAttentionEnvelope)),
   getAttentionTarget: () => ipcRenderer.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL) as Promise<PetAttentionEnvelope | null>,
+  onApproachEvent: (cb) => subscribe(PET_APPROACH_EVENT_CHANNEL, (payload) => cb(payload as PetApproachEvent)),
+  getApproachEvent: () => ipcRenderer.invoke(PET_APPROACH_QUERY_CHANNEL) as Promise<PetApproachEvent | null>,
   onRoamingMotion: (cb) => subscribe(PET_ROAMING_MOTION_CHANNEL, (payload) => {
     const event = parseRoamingMotionPayload(payload);
     if (event) cb(event);

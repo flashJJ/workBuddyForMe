@@ -11,6 +11,7 @@ import {
   closestIds,
   filterPetCapabilityManifest,
   petActInputSchema,
+  petApproachInputSchema,
   petAttentionInputSchema,
   petCapabilitiesInputSchema,
   petPerformInputSchema,
@@ -222,6 +223,13 @@ export function createPetToolHandlers(
       async (args) => {
         const input = parse(petAttentionInputSchema, args);
         return command({ action: 'attention', target: input })();
+      },
+    ],
+    [
+      'pet_approach',
+      async (args) => {
+        const input = parse(petApproachInputSchema, args);
+        return command({ action: 'approach', target: input })();
       },
     ],
   ]);

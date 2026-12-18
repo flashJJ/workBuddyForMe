@@ -16,6 +16,7 @@ import type {
   PetPrivacyMode,
 } from './presence';
 import type { PetAttentionEnvelope } from './attention-target';
+import type { PetApproachEvent } from './approach/contract';
 import type { PetRoamingMotionEvent } from './roaming/roaming-motion';
 import type { PetRoamingConfig } from './roaming/roaming-policy';
 
@@ -94,6 +95,10 @@ export interface WbfmPetBridge {
   reportRoamingConfig?(settings: PetRoamingConfig): void;
   /** v7.8 Task 6：主窗设置「停止并回到默认位置」→ 停止漫步并安全归位（返回是否已受理） */
   returnRoamingHome?(): Promise<boolean>;
+  /** v7.9 Task 5：桌宠窗订阅主进程 approach 会话状态（只读快照；不写窗口）。 */
+  onApproachEvent?(cb: (event: PetApproachEvent) => void): () => void;
+  /** v7.9 Task 5：桌宠窗读取当前绑定中的 approach 状态快照（仅当前 pet sender）。 */
+  getApproachEvent?(): Promise<PetApproachEvent | null>;
   /** 主窗：请求中断表演；requestId 缺省停止全部，返回是否找到活动请求 */
   cancelDirective(requestId?: string): Promise<boolean>;
   /** 桌宠窗订阅停止通知；requestId 缺省表示全部活动 */

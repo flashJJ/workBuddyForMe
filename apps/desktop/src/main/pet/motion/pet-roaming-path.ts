@@ -34,6 +34,8 @@ export interface RoamStartOptions {
   pathDip?: RoamPoint[];
   allowedDisplayId?: string | null;
   dwellMs?: number;
+  /** v7.9 Task 5：单程到达终点后停止并上报 arrived，不折返停留。 */
+  oneWay?: boolean;
 }
 export interface RoamMotionRequestInput {
   movementId?: string;

@@ -1,0 +1,81 @@
+/**
+ * v7.9 Task 5：main → pet 的 approach 会话状态事件契约（只读推送，无写/激活语义）。
+ * 主进程持有生产 ApproachController 与移动线程；渲染层仅消费快照派生 attention。
+ */
+import type {
+  ApproachDecision,
+  ApproachStateSnapshot,
+} from '../../schemas/performance/spatial/approach-controller-support';
+
+export const PET_APPROACH_EVENT_CHANNEL = 'pet:approach-event';
+export const PET_APPROACH_QUERY_CHANNEL = 'pet:get-approach';
+
+export interface PetApproachDisplay {
+  displayId: string;
+  geometryVersion: number;
+  scaleFactor: number;
+}
+
+export interface PetApproachEvent {
+  windowGeneration: number;
+  geometryVersion: number;
+  generation: number;
+  display: PetApproachDisplay;
+  snapshot: ApproachStateSnapshot;
+  decision: ApproachDecision | null;
+}
+
+const PHASES: readonly string[] = ['idle', 'approaching', 'looking', 'arrived', 'indicating', 'stopped'];
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const nonNegInt = (value: unknown): value is number =>
+  finite(value) && Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function validDisplay(raw: unknown, geometryVersion: number): PetApproachDisplay | null {
+  if (!record(raw)) return null;
+  if (typeof raw.displayId !== 'string' || !raw.displayId.trim() || raw.displayId.length > 160) return null;
+  if (!nonNegInt(raw.geometryVersion) || raw.geometryVersion !== geometryVersion) return null;
+  if (!finite(raw.scaleFactor) || raw.scaleFactor <= 0 || raw.scaleFactor > 8) return null;
+  return { displayId: raw.displayId, geometryVersion: raw.geometryVersion, scaleFactor: raw.scaleFactor };
+}
+
+function validSnapshot(raw: unknown): ApproachStateSnapshot | null {
+  if (!record(raw)) return null;
+  if (typeof raw.phase !== 'string' || !PHASES.includes(raw.phase)) return null;
+  if (!nonNegInt(raw.epoch)) return null;
+  if (raw.sessionId !== null && (typeof raw.sessionId !== 'string' || !raw.sessionId.trim())) return null;
+  if (raw.activityId !== undefined && raw.activityId !== null && typeof raw.activityId !== 'string') return null;
+  if (raw.target !== null && !record(raw.target)) return null;
+  if (raw.plan !== null && !record(raw.plan)) return null;
+  if (raw.indication !== undefined && raw.indication !== null && !record(raw.indication)) return null;
+  if (raw.movementId !== undefined && raw.movementId !== null && typeof raw.movementId !== 'string') return null;
+  if (raw.windowGeneration !== undefined && raw.windowGeneration !== null && !nonNegInt(raw.windowGeneration)) return null;
+  if (raw.lastPosition !== undefined && raw.lastPosition !== null && !record(raw.lastPosition)) return null;
+  if (raw.stopReason !== undefined && raw.stopReason !== null && typeof raw.stopReason !== 'string') return null;
+  if (raw.intents !== undefined && !Array.isArray(raw.intents)) return null;
+  return raw as unknown as ApproachStateSnapshot;
+}
+
+function validDecision(raw: unknown): ApproachDecision | null | 'invalid' {
+  if (raw === null || raw === undefined) return null;
+  if (!record(raw)) return 'invalid';
+  if (typeof raw.outcome !== 'string' || typeof raw.phase !== 'string' || typeof raw.accepted !== 'boolean') {
+    return 'invalid';
+  }
+  return raw as unknown as ApproachDecision;
+}
+
+/** 严格校验主进程事件：字段非法、geometry 不一致或 decision 畸形一律丢弃。 */
+export function parsePetApproachEvent(raw: unknown): PetApproachEvent | null {
+  if (!record(raw)) return null;
+  const { windowGeneration, geometryVersion, generation } = raw;
+  if (!nonNegInt(windowGeneration) || !nonNegInt(geometryVersion) || !nonNegInt(generation)) return null;
+  const display = validDisplay(raw.display, geometryVersion);
+  if (!display) return null;
+  const snapshot = validSnapshot(raw.snapshot);
+  if (!snapshot) return null;
+  const decision = validDecision(raw.decision);
+  if (decision === 'invalid') return null;
+  return { windowGeneration, geometryVersion, generation, display, snapshot, decision };
+}

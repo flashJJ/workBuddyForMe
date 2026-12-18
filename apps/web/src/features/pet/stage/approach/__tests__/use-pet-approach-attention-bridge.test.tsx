@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PetApproachEvent, WbfmPetBridge } from '@wbfm/shared/pet';
+import { usePetApproachAttention } from '../use-pet-approach-attention';
+import { displayRef, startApproach } from './approach-fixtures';
+
+function makeEvent(snapshot: unknown, decision: unknown, generation = 1): PetApproachEvent {
+  return {
+    windowGeneration: 3, geometryVersion: 7, generation,
+    display: { ...displayRef },
+    snapshot: snapshot as PetApproachEvent['snapshot'],
+    decision: decision as PetApproachEvent['decision'],
+  };
+}
+
+function installBridge(overrides: Partial<WbfmPetBridge> = {}) {
+  let listener: ((event: unknown) => void) | null = null;
+  const unsubscribe = vi.fn();
+  const bridge = {
+    onApproachEvent: vi.fn((cb: (event: unknown) => void) => {
+      listener = cb;
+      return () => { listener = null; unsubscribe(); };
+    }),
+    getApproachEvent: vi.fn(async () => null),
+    ...overrides,
+  };
+  (window as unknown as { wbfm?: { pet?: unknown } }).wbfm = { pet: bridge };
+  return {
+    bridge, emit: (event: unknown) => { listener?.(event); }, unsubscribe,
+    listenerCount: () => (listener ? 1 : 0),
+  };
+}
+
+afterEach(() => {
+  delete (window as unknown as { wbfm?: unknown }).wbfm;
+});
+
+describe('v7.9 usePetApproachAttention 主进程 approach 事件订阅', () => {
+  it('只读快照驱动 attentionTarget；非法事件丢弃；停止事件清空', () => {
+    const kit = installBridge();
+    const clock = { now: 1200 };
+    const { result, unmount } = renderHook(() =>
+      usePetApproachAttention({ modelId: 'haru', now: () => clock.now }));
+    expect(result.current.attentionTarget).toBeNull();
+    expect(kit.bridge.onApproachEvent).toHaveBeenCalledTimes(1);
+
+    const { controller, decision, snapshot } = startApproach();
+    act(() => { kit.emit(makeEvent(snapshot, decision, 1)); });
+    expect(result.current.phase).toBe('approaching');
+    expect(result.current.generation).toBe(1);
+    expect(result.current.attentionTarget).toMatchObject({
+      kind: 'screen-rect', generation: 1, rect: { x: 600, y: 300, width: 120, height: 80 },
+    });
+
+    act(() => { kit.emit({ ...makeEvent(snapshot, decision, 2), geometryVersion: 99 }); });
+    expect(result.current.phase).toBe('approaching');
+    expect(result.current.attentionTarget).toMatchObject({ generation: 1 });
+
+    controller.cancel('done');
+    act(() => { kit.emit(makeEvent(controller.snapshot(), null, 3)); });
+    expect(result.current.phase).toBe('stopped');
+    expect(result.current.attentionTarget).toBeNull();
+    unmount();
+    expect(kit.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('挂载时拉取当前快照（迟到渲染）；modelId 切换重置远端状态', async () => {
+    const { snapshot, decision } = startApproach();
+    const current = makeEvent(snapshot, decision, 5);
+    const kit = installBridge({
+      getApproachEvent: vi.fn().mockResolvedValueOnce(current).mockResolvedValue(null),
+    });
+    const clock = { now: 1200 };
+    const { result, rerender } = renderHook(
+      (props: { modelId: string }) => usePetApproachAttention({ modelId: props.modelId, now: () => clock.now }),
+      { initialProps: { modelId: 'haru' } },
+    );
+    await waitFor(() => {
+      expect(result.current.attentionTarget).not.toBeNull();
+    });
+    expect(result.current.generation).toBe(5);
+    expect(result.current.phase).toBe('approaching');
+
+    rerender({ modelId: 'vrm:other' });
+    expect(result.current.attentionTarget).toBeNull();
+    expect(result.current.phase).toBe('idle');
+    expect(kit.listenerCount()).toBe(1);
+  });
+});

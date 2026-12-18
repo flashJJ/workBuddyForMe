@@ -13,6 +13,8 @@ import {
   type ApproachWindowPosition,
   type AttentionTarget,
 } from '@wbfm/shared/schemas';
+import { parsePetApproachEvent } from '@wbfm/shared/pet';
+import { getPetBridge } from '../../pet-bridge';
 import {
   adaptApproachSnapshotToAttentionTarget,
   readApproachAttentionDisplay,
@@ -61,14 +63,8 @@ interface ApproachHookState {
 
 function approachRequestSignature(request: PetApproachAttentionRequest): string {
   const raw = request as unknown as {
-    target?: {
-      targetId?: unknown; observationGeneration?: unknown; expiresAt?: unknown;
-      targetRect?: Record<string, unknown> | null;
-    };
-    approach?: {
-      display?: Record<string, unknown>; petSize?: unknown; roamingAllowed?: unknown;
-      gapDip?: unknown; clearRadiusDip?: unknown;
-    };
+    target?: { targetId?: unknown; observationGeneration?: unknown; expiresAt?: unknown; targetRect?: Record<string, unknown> | null };
+    approach?: { display?: Record<string, unknown>; petSize?: unknown; roamingAllowed?: unknown; gapDip?: unknown; clearRadiusDip?: unknown };
     context?: Record<string, unknown>;
     movement?: Record<string, unknown>;
   } | null;
@@ -95,6 +91,7 @@ function readRequestDisplay(request: unknown): ApproachAttentionDisplay | null {
 /**
  * v7.9 Task 5：在桌宠渲染层持有 ApproachController 并派生 AttentionTarget。
  * 无定时器：TTL/过期在渲染与调用时校验；modelId 切换/卸载/取消/暂停/接管/关窗均清理。
+ * 生产路径订阅主进程只读 approach 事件（主进程持有移动线程与暂停信号），保持公开返回兼容。
  */
 export function usePetApproachAttention(options: UsePetApproachAttentionOptions): PetApproachAttention {
   const controllerRef = React.useRef<ApproachController | null>(null);
@@ -109,44 +106,32 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
   latestOptions.current = options;
 
   const [state, setState] = React.useState<ApproachHookState>(() => ({
-    snapshot: initialController.snapshot(),
-    decision: null,
-    generation: 0,
-    display: null,
+    snapshot: initialController.snapshot(), decision: null, generation: 0, display: null,
   }));
+  const [remote, setRemote] = React.useState<ApproachHookState | null>(null);
 
   const readNow = React.useCallback((): number => {
     const clock = latestOptions.current.now;
     return clock ? clock() : Date.now();
   }, []);
 
-  const commit = React.useCallback((
-    decision: ApproachDecision,
-    nextDisplay?: ApproachAttentionDisplay | null,
-  ): ApproachDecision => {
+  const commit = React.useCallback((decision: ApproachDecision, nextDisplay?: ApproachAttentionDisplay | null): ApproachDecision => {
     const controller = controllerRef.current as ApproachController;
     if (nextDisplay !== undefined) displayRef.current = nextDisplay;
     const snapshot = controller.snapshot();
     const activeKey = snapshot.sessionId !== null ? `${snapshot.sessionId}:${snapshot.epoch}` : null;
-    if (activeKey === null) {
-      sessionKeyRef.current = null;
-    } else if (activeKey !== sessionKeyRef.current) {
+    if (activeKey === null) sessionKeyRef.current = null;
+    else if (activeKey !== sessionKeyRef.current) {
       sessionKeyRef.current = activeKey;
       generationRef.current += 1;
     }
-    setState({
-      snapshot,
-      decision,
-      generation: generationRef.current,
-      display: displayRef.current,
-    });
+    setRemote(null);
+    setState({ snapshot, decision, generation: generationRef.current, display: displayRef.current });
     return decision;
   }, []);
 
   const begin = React.useCallback((input: ApproachBeginInput): ApproachDecision => {
-    const controller = controllerRef.current as ApproachController;
-    const decision = controller.begin(input);
-    return commit(decision, readRequestDisplay(input));
+    return commit((controllerRef.current as ApproachController).begin(input), readRequestDisplay(input));
   }, [commit]);
 
   const onTarget = React.useCallback((target: unknown, now?: number): ApproachDecision => {
@@ -162,16 +147,14 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
   }, [commit, readNow]);
 
   const onPosition = React.useCallback((
-    position: ApproachWindowPosition,
-    observation?: ApproachObservationOptions,
+    position: ApproachWindowPosition, observation?: ApproachObservationOptions,
   ): ApproachDecision => {
     const optionsWithNow = { ...(observation ?? {}), now: observation?.now ?? readNow() };
     return commit((controllerRef.current as ApproachController).onPosition(position, optionsWithNow));
   }, [commit, readNow]);
 
   const confirmArrival = React.useCallback((
-    position?: ApproachWindowPosition | null,
-    observation?: ApproachObservationOptions,
+    position?: ApproachWindowPosition | null, observation?: ApproachObservationOptions,
   ): ApproachDecision => {
     const optionsWithNow = { ...(observation ?? {}), now: observation?.now ?? readNow() };
     return commit((controllerRef.current as ApproachController).confirmArrival(position, optionsWithNow));
@@ -202,12 +185,34 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     displayRef.current = null;
     sessionKeyRef.current = null;
     requestSignatureRef.current = null;
-    setState({
-      snapshot: next.snapshot(),
-      decision: null,
-      generation: generationRef.current,
-      display: null,
-    });
+    setRemote(null);
+    setState({ snapshot: next.snapshot(), decision: null, generation: generationRef.current, display: null });
+  }, [options.modelId]);
+
+  // 生产路径：只读订阅主进程 approach 会话快照（不含写窗口能力）；事件字段非法则丢弃。
+  React.useEffect(() => {
+    const bridge = getPetBridge();
+    if (!bridge?.onApproachEvent) return;
+    let cancelled = false;
+    let eventCount = 0;
+    const apply = (raw: unknown) => {
+      if (cancelled) return;
+      const event = parsePetApproachEvent(raw);
+      if (!event) return;
+      eventCount += 1;
+      setRemote({
+        snapshot: event.snapshot, decision: event.decision,
+        generation: event.generation, display: event.display,
+      });
+    };
+    const unsubscribe = bridge.onApproachEvent(apply);
+    const initial = bridge.getApproachEvent?.();
+    if (initial) {
+      void Promise.resolve(initial).then((raw) => {
+        if (!cancelled && eventCount === 0 && raw) apply(raw);
+      }).catch(() => undefined);
+    }
+    return () => { cancelled = true; unsubscribe?.(); };
   }, [options.modelId]);
 
   // 可用生命周期信号：睡眠/安静模式停止当前接近会话。
@@ -252,31 +257,24 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     requestSignatureRef.current = null;
   }, []);
 
+  const view = remote ?? state;
   const clockNow = options.now ? options.now() : Date.now();
-  const attentionTarget: AttentionTarget | null = state.display
-    ? adaptApproachSnapshotToAttentionTarget(state.snapshot, {
+  const attentionTarget: AttentionTarget | null = view.display
+    ? adaptApproachSnapshotToAttentionTarget(view.snapshot, {
         now: clockNow,
-        display: state.display,
-        generation: state.generation,
+        display: view.display,
+        generation: view.generation,
         ...(options.source !== undefined ? { source: options.source } : {}),
       })
     : null;
 
   return {
     attentionTarget,
-    phase: state.snapshot.phase,
-    decision: state.decision,
-    snapshot: state.snapshot,
-    generation: state.generation,
-    begin,
-    onTarget,
-    reobserve,
-    onArrival,
-    onPosition,
-    confirmArrival,
-    cancel,
-    pause,
-    onUserTakeover,
-    onWindowClosed,
+    phase: view.snapshot.phase,
+    decision: view.decision,
+    snapshot: view.snapshot,
+    generation: view.generation,
+    begin, onTarget, reobserve, onArrival, onPosition, confirmArrival,
+    cancel, pause, onUserTakeover, onWindowClosed,
   };
 }

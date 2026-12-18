@@ -31,6 +31,8 @@ export interface PetCommandTarget {
   /** v7.7 Task 5：外部注意力目标（产品调用方经此写主进程通道）。 */
   setExternalAttentionTarget(raw: unknown): boolean;
   clearExternalAttentionTarget(): void;
+  /** v7.9 Task 5：目标接近请求（set/clear；只走既有宠物移动，不扩大桌面写权限）。 */
+  setApproachTarget(raw: unknown): boolean;
   getStatus(): PetStatusResponse;
 }
 
@@ -131,6 +133,13 @@ export function createPetChannelHandlers(deps: {
           });
           if (!accepted) {
             throw new PetChannelError(422, 'attention_rejected', '外部注意力目标被拒绝');
+          }
+          break;
+        }
+        case 'approach': {
+          if (!target.isOpen()) closeError();
+          if (!target.setApproachTarget(action.target)) {
+            throw new PetChannelError(422, 'approach_rejected', '接近请求被拒绝');
           }
           break;
         }
