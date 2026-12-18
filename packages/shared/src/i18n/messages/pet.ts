@@ -72,6 +72,21 @@ export const zhPet = {
     line1: '写了这么多，记得歇一下手腕。',
     line2: '你忙你的，我安静看着。',
   },
+  /** v7.9 Task 6：目标指示/歧义确认文案（低置信/多义不使用确定宣称） */
+  indicator: {
+    promptTitle: '是这个吗？',
+    uncertainPromptTitle: '可能是这个，是吗？',
+    ambiguousPromptTitle: '可能是指下面哪一个？',
+    candidatesUnavailableTitle: '暂时无法列出候选',
+    confirmLabel: '是这个',
+    reselectLabel: '重选',
+    cancelLabel: '取消',
+    uncertainHint: '不确定，请由你点选确认',
+    candidatesUnavailableHint: '未能列出候选，可重选或取消',
+    overlayLabel: '目标位置',
+    uncertainOverlayLabel: '可能在这附近',
+    promptAriaLabel: '目标确认',
+  },
 };
 
 export const enPet = {
@@ -145,5 +160,19 @@ export const enPet = {
     line0: "You're typing so earnestly. I'm right here with you.",
     line1: 'That is a lot of writing. Remember to rest your wrists.',
     line2: "You do your thing. I'll watch quietly.",
+  },
+  indicator: {
+    promptTitle: 'Is it this one?',
+    uncertainPromptTitle: 'Maybe this one?',
+    ambiguousPromptTitle: 'Which one of these could it be?',
+    candidatesUnavailableTitle: 'Candidates unavailable',
+    confirmLabel: 'This one',
+    reselectLabel: 'Reselect',
+    cancelLabel: 'Cancel',
+    uncertainHint: 'Not sure — please confirm by clicking',
+    candidatesUnavailableHint: 'Could not list candidates; reselect or cancel',
+    overlayLabel: 'Target location',
+    uncertainOverlayLabel: 'Maybe around here',
+    promptAriaLabel: 'Target confirmation',
   },
 };

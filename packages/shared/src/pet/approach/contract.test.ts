@@ -46,6 +46,15 @@ describe('v7.9 approach bridge 事件契约', () => {
     });
   });
 
+  it('origin：旧事件缺省向后兼容为 user-request；background 透传；非法 origin 丢弃', () => {
+    expect(parsePetApproachEvent(event())?.origin).toBe('user-request');
+    expect(parsePetApproachEvent(event({ origin: 'user-request' }))?.origin).toBe('user-request');
+    expect(parsePetApproachEvent(event({ origin: 'background' }))?.origin).toBe('background');
+    expect(parsePetApproachEvent(event({ origin: 'scheduled' }))).toBeNull();
+    expect(parsePetApproachEvent(event({ origin: null }))).toBeNull();
+    expect(parsePetApproachEvent(event({ origin: 1 }))).toBeNull();
+  });
+
   it('非法 geometry/display/phase/generation/decision 一律丢弃', () => {
     expect(parsePetApproachEvent(null)).toBeNull();
     expect(parsePetApproachEvent(event({ geometryVersion: 8 }))).toBeNull();

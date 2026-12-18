@@ -8,10 +8,11 @@ import type {
   SpatialTarget,
 } from '@wbfm/shared/schemas';
 import { spatialTargetSchema } from '@wbfm/shared/schemas';
-import { PET_ATTENTION_MAX_TTL_MS, type PetSpatialContext } from '@wbfm/shared/pet';
+import { PET_ATTENTION_MAX_TTL_MS, type PetApproachOrigin, type PetSpatialContext } from '@wbfm/shared/pet';
+import { zhCN, type MessageKey, type MessageVars } from '@wbfm/shared/i18n';
 import type { IndicatorGeometry, IndicatorPromptPlacement } from './indicator-geometry';
 
-export type IndicatorOrigin = 'user-request' | 'background';
+export type IndicatorOrigin = PetApproachOrigin;
 
 export type IndicatorInvalidationReason =
   | 'occluded'
@@ -108,33 +109,56 @@ export function normalizeIndicatorCandidates(raw: unknown): IndicatorCandidate[]
 
 export interface IndicatorCopy {
   promptTitle: string; uncertainPromptTitle: string; ambiguousPromptTitle: string;
+  candidatesUnavailableTitle: string;
   confirmLabel: string; reselectLabel: string; cancelLabel: string;
-  uncertainHint: string; overlayLabel: string; uncertainOverlayLabel: string;
+  uncertainHint: string; candidatesUnavailableHint: string;
+  overlayLabel: string; uncertainOverlayLabel: string; promptAriaLabel: string;
 }
 
-/** 低置信/多义一律使用不确定语气，不使用“已识别/就是这个”等确定宣称。 */
-export const INDICATOR_COPY: IndicatorCopy = {
-  promptTitle: '是这个吗？', uncertainPromptTitle: '可能是这个，是吗？',
-  ambiguousPromptTitle: '可能是指下面哪一个？', confirmLabel: '是这个',
-  reselectLabel: '重选', cancelLabel: '取消', uncertainHint: '不确定，请由你点选确认',
-  overlayLabel: '目标位置', uncertainOverlayLabel: '可能在这附近',
+export type IndicatorCopyLookup = (key: MessageKey, vars?: MessageVars) => string;
+
+/** 纯契约默认使用 zh 词典（与 i18n 单一真源一致）；组件/Hook 经 useI18n 切换 en/zh。 */
+export const INDICATOR_COPY: IndicatorCopy = { ...zhCN.pet.indicator };
+
+export const INDICATOR_COPY_KEYS: Readonly<Record<keyof IndicatorCopy, MessageKey>> = {
+  promptTitle: 'pet.indicator.promptTitle',
+  uncertainPromptTitle: 'pet.indicator.uncertainPromptTitle',
+  ambiguousPromptTitle: 'pet.indicator.ambiguousPromptTitle',
+  candidatesUnavailableTitle: 'pet.indicator.candidatesUnavailableTitle',
+  confirmLabel: 'pet.indicator.confirmLabel',
+  reselectLabel: 'pet.indicator.reselectLabel',
+  cancelLabel: 'pet.indicator.cancelLabel',
+  uncertainHint: 'pet.indicator.uncertainHint',
+  candidatesUnavailableHint: 'pet.indicator.candidatesUnavailableHint',
+  overlayLabel: 'pet.indicator.overlayLabel',
+  uncertainOverlayLabel: 'pet.indicator.uncertainOverlayLabel',
+  promptAriaLabel: 'pet.indicator.promptAriaLabel',
 };
+
+/** 通过任意 t()/翻译器解析当前语言文案；缺键由调用方 translator 兜底。 */
+export function resolveIndicatorCopy(t: IndicatorCopyLookup): IndicatorCopy {
+  const entries = Object.entries(INDICATOR_COPY_KEYS) as Array<[keyof IndicatorCopy, MessageKey]>;
+  const copy = {} as IndicatorCopy;
+  for (const [field, key] of entries) copy[field] = t(key);
+  return copy;
+}
 
 export interface TargetIndicatorView {
   sessionKey: string; generation: number; phase: ApproachPhase;
   targetId: string; observationGeneration: number; confidence: number;
-  tone: 'confident' | 'uncertain'; requiresSelection: boolean;
+  tone: 'confident' | 'uncertain'; requiresSelection: boolean; confirmDisabled: boolean;
+  candidatesUnavailable: boolean;
   candidates: readonly IndicatorCandidate[]; selectedCandidateId: string | null;
   confirmed: boolean; promptVisible: boolean; expiresAt: number;
   rect: NonNullable<SpatialTarget['targetRect']>; copy: IndicatorCopy;
-  promptTitle: string; overlayLabel: string;
+  promptTitle: string; promptHint: string; overlayLabel: string;
 }
 
 export interface IndicatorViewInput {
   snapshot: ApproachStateSnapshot | null | undefined; generation: number; now: number;
   gate?: IndicatorGateDecision | IndicatorGateInput | null; candidates?: unknown;
   selectedCandidateId?: string | null; confirmedSessionKey?: string | null;
-  dismissedSessionKey?: string | null;
+  dismissedSessionKey?: string | null; copy?: IndicatorCopy;
 }
 
 export interface TargetIndicatorActionPayload {
@@ -221,19 +245,29 @@ export function resolveTargetIndicatorView(input: IndicatorViewInput): TargetInd
   const selected = typeof input.selectedCandidateId === 'string'
     ? candidates.find((candidate) => candidate.candidateId === input.selectedCandidateId) ?? null
     : null;
-  const ambiguous = candidates.length > 1 || target.verificationState === 'needs_confirmation';
+  const needsConfirmation = target.verificationState === 'needs_confirmation';
+  // 需确认但候选为空：无法列候选时不允许确认单一不明目标，只允许重选/取消。
+  const candidatesUnavailable = needsConfirmation && candidates.length === 0;
+  const ambiguous = candidates.length > 1 || needsConfirmation;
   const lowConfidence = target.confidence < INDICATOR_LOW_CONFIDENCE;
   const uncertain = ambiguous || lowConfidence || target.verificationState === 'unverified';
   const tone: TargetIndicatorView['tone'] = uncertain ? 'uncertain' : 'confident';
+  // 多候选必须显式选择其一，绝不自动选第一个；单候选仍需用户显式按确认，不自动选中。
   const requiresSelection = candidates.length > 1;
+  const confirmDisabled = candidatesUnavailable || (requiresSelection && !selected);
   const confirmed = input.confirmedSessionKey === sessionKey;
   const rect = selected?.target.targetRect ?? baseRect;
   if (rect.space !== 'dipGlobal' || !(rect.width > 0 && rect.height > 0)) return null;
 
-  const copy = INDICATOR_COPY;
-  const promptTitle = ambiguous
-    ? copy.ambiguousPromptTitle
-    : uncertain ? copy.uncertainPromptTitle : copy.promptTitle;
+  const copy = input.copy ?? INDICATOR_COPY;
+  const promptTitle = candidatesUnavailable
+    ? copy.candidatesUnavailableTitle
+    : candidates.length > 1
+      ? copy.ambiguousPromptTitle
+      : uncertain ? copy.uncertainPromptTitle : copy.promptTitle;
+  const promptHint = candidatesUnavailable
+    ? copy.candidatesUnavailableHint
+    : uncertain ? copy.uncertainHint : '';
 
   return {
     sessionKey,
@@ -246,6 +280,8 @@ export function resolveTargetIndicatorView(input: IndicatorViewInput): TargetInd
     confidence: selected ? selected.confidence : target.confidence,
     tone,
     requiresSelection,
+    confirmDisabled,
+    candidatesUnavailable,
     candidates,
     selectedCandidateId: selected ? selected.candidateId : null,
     confirmed,
@@ -255,6 +291,7 @@ export function resolveTargetIndicatorView(input: IndicatorViewInput): TargetInd
     rect,
     copy,
     promptTitle,
+    promptHint,
     overlayLabel: tone === 'uncertain' ? copy.uncertainOverlayLabel : copy.overlayLabel,
   };
 }

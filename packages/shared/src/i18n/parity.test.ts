@@ -42,6 +42,17 @@ describe('i18n 字典 zh/en 结构对齐', () => {
     expect(missing).toEqual([]);
   });
 
+  it('v7.9 pet.indicator 文案 zh/en 键集合一致且非空', () => {
+    const zh = zhCN.pet.indicator;
+    const en = enUS.pet?.indicator;
+    expect(en).toBeTruthy();
+    expect(Object.keys(en ?? {}).sort()).toEqual(Object.keys(zh).sort());
+    for (const key of Object.keys(zh) as Array<keyof typeof zh>) {
+      expect(zh[key].trim(), `zh:${key}`).not.toBe('');
+      expect(en?.[key]?.trim(), `en:${key}`).not.toBe('');
+    }
+  });
+
   it('每个叶子值都是非空字符串（含纯空格视为不合格）', () => {
     const bad: string[] = [];
     const walk = (node: MessageNode, dictName: string, prefix = '') => {

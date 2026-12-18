@@ -120,11 +120,12 @@ export {
 export type { PetAttentionEnvelope } from './pet/attention-target';
 /** v7.9 Task 5：main→pet approach 会话状态事件与只读查询通道 */
 export {
-  PET_APPROACH_CONTROL_CHANNEL, PET_APPROACH_EVENT_CHANNEL, PET_APPROACH_QUERY_CHANNEL,
-  parsePetApproachControlRequest, parsePetApproachEvent,
+  PET_APPROACH_CONTROL_CHANNEL, PET_APPROACH_EVENT_CHANNEL, PET_APPROACH_ORIGINS,
+  PET_APPROACH_QUERY_CHANNEL, parsePetApproachControlRequest, parsePetApproachEvent,
 } from './pet/approach/contract';
 export type {
   PetApproachControlAction, PetApproachControlRequest, PetApproachDisplay, PetApproachEvent,
+  PetApproachOrigin,
 } from './pet/approach/contract';
 /** v7.8 Task 5：main→pet 漫游移动只读事件与幂等归约 */
 export {

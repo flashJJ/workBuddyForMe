@@ -13,12 +13,16 @@ import {
   type ApproachWindowPosition,
   type AttentionTarget,
 } from '@wbfm/shared/schemas';
-import { parsePetApproachEvent, type PetApproachControlAction } from '@wbfm/shared/pet';
+import {
+  parsePetApproachEvent, type PetApproachControlAction, type PetApproachOrigin,
+} from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
-import { forwardRemoteApproachControl, REJECTED_REMOTE_APPROACH_DECISION } from './approach-remote-control';
+import {
+  approachRequestSignature, forwardRemoteApproachControl, readRequestDisplay,
+  REJECTED_REMOTE_APPROACH_DECISION,
+} from './approach-remote-control';
 import {
   adaptApproachSnapshotToAttentionTarget,
-  readApproachAttentionDisplay,
   type ApproachAttentionDisplay,
   type ApproachAttentionSource,
 } from './approach-attention';
@@ -33,6 +37,8 @@ export interface UsePetApproachAttentionOptions {
   sleeping?: boolean;
   quiet?: boolean;
   source?: ApproachAttentionSource;
+  /** 本地/命令式会话来源；缺省 user-request。生产远端会话以主进程事件的 origin 为准。 */
+  origin?: PetApproachOrigin;
   /** 渲染/默认操作时间源；缺省 Date.now，不创建定时器。 */
   now?: () => number;
 }
@@ -43,6 +49,8 @@ export interface PetApproachAttention {
   decision: ApproachDecision | null;
   snapshot: ApproachStateSnapshot;
   generation: number;
+  /** 当前会话来源：显式请求可直接展示，后台建议受 speaking/typing/busy 等门控。 */
+  origin: PetApproachOrigin;
   begin: (input: ApproachBeginInput) => ApproachDecision;
   onTarget: (target: unknown, now?: number) => ApproachDecision;
   reobserve: (target: unknown, now?: number) => ApproachDecision;
@@ -57,34 +65,7 @@ export interface PetApproachAttention {
 
 interface ApproachHookState {
   snapshot: ApproachStateSnapshot; decision: ApproachDecision | null;
-  generation: number; display: ApproachAttentionDisplay | null;
-}
-
-function approachRequestSignature(request: PetApproachAttentionRequest): string {
-  const raw = request as unknown as {
-    target?: { targetId?: unknown; observationGeneration?: unknown; expiresAt?: unknown; targetRect?: Record<string, unknown> | null };
-    approach?: { display?: Record<string, unknown>; petSize?: unknown; roamingAllowed?: unknown; gapDip?: unknown; clearRadiusDip?: unknown };
-    context?: Record<string, unknown>;
-    movement?: Record<string, unknown>;
-  } | null;
-  const rect = raw?.target?.targetRect;
-  return JSON.stringify([
-    raw?.target?.targetId, raw?.target?.observationGeneration, raw?.target?.expiresAt,
-    rect?.x, rect?.y, rect?.width, rect?.height, rect?.space,
-    rect?.displayId, rect?.geometryVersion, rect?.scaleFactor,
-    raw?.approach?.display?.displayId, raw?.approach?.display?.geometryVersion,
-    raw?.approach?.display?.scaleFactor, raw?.approach?.petSize, raw?.approach?.roamingAllowed,
-    raw?.approach?.gapDip, raw?.approach?.clearRadiusDip,
-    raw?.context?.intentId, raw?.context?.activityId, raw?.context?.generation, raw?.context?.createdAt,
-    raw?.movement?.movementId, raw?.movement?.windowGeneration,
-    raw?.movement?.movementSource, raw?.movement?.allowedDisplayId,
-  ]);
-}
-
-function readRequestDisplay(request: unknown): ApproachAttentionDisplay | null {
-  if (!request || typeof request !== 'object') return null;
-  const approach = (request as { approach?: { display?: unknown } }).approach;
-  return readApproachAttentionDisplay(approach?.display);
+  generation: number; display: ApproachAttentionDisplay | null; origin: PetApproachOrigin;
 }
 
 /**
@@ -106,6 +87,7 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
 
   const [state, setState] = React.useState<ApproachHookState>(() => ({
     snapshot: initialController.snapshot(), decision: null, generation: 0, display: null,
+    origin: 'user-request',
   }));
   const [remote, setRemote] = React.useState<ApproachHookState | null>(null);
   const remoteActiveRef = React.useRef(false);
@@ -134,8 +116,9 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
       generationRef.current += 1;
     }
     if (snapshot.sessionId !== null) remoteActiveRef.current = false;
+    const origin: PetApproachOrigin = latestOptions.current.origin === 'background' ? 'background' : 'user-request';
     setRemote(null);
-    setState({ snapshot, decision, generation: generationRef.current, display: displayRef.current });
+    setState({ snapshot, decision, generation: generationRef.current, display: displayRef.current, origin });
     return decision;
   }, []);
 
@@ -198,7 +181,10 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     requestSignatureRef.current = null;
     remoteActiveRef.current = false;
     setRemote(null);
-    setState({ snapshot: next.snapshot(), decision: null, generation: generationRef.current, display: null });
+    setState({
+      snapshot: next.snapshot(), decision: null, generation: generationRef.current, display: null,
+      origin: 'user-request',
+    });
   }, [options.modelId]);
 
   // 生产路径：只读订阅主进程 approach 会话快照（不含写窗口能力）；事件字段非法则丢弃。
@@ -215,7 +201,7 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
       remoteActiveRef.current = event.snapshot.phase !== 'stopped' && event.snapshot.phase !== 'idle';
       setRemote({
         snapshot: event.snapshot, decision: event.decision,
-        generation: event.generation, display: event.display,
+        generation: event.generation, display: event.display, origin: event.origin,
       });
     };
     const unsubscribe = bridge.onApproachEvent(apply);
@@ -294,6 +280,7 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     decision: view.decision,
     snapshot: view.snapshot,
     generation: view.generation,
+    origin: view.origin,
     begin, onTarget, reobserve, onArrival, onPosition, confirmArrival,
     cancel, pause, onUserTakeover, onWindowClosed,
   };

@@ -187,7 +187,11 @@ describe('v7.9 Task 6 指示视图解析与歧义/低置信文案', () => {
         target: makeTarget({ verificationState: 'needs_confirmation', actionable: false }),
       }),
     });
-    expect(ambiguous).toMatchObject({ tone: 'uncertain', promptTitle: '可能是指下面哪一个？' });
+    expect(ambiguous).toMatchObject({
+      tone: 'uncertain', promptTitle: '暂时无法列出候选', candidatesUnavailable: true,
+      confirmDisabled: true, requiresSelection: false,
+    });
+    expect(ambiguous?.promptHint).toBe('未能列出候选，可重选或取消');
   });
 
   it('多义候选要求显式选择，不自动选第一个；选中候选后视图/矩形跟随该候选', () => {

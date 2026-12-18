@@ -119,7 +119,7 @@ describe('v7.9 ApproachCoordinator 真实移动接线', () => {
     });
     const last = h.events.at(-1)!;
     expect(last).toMatchObject({
-      windowGeneration: 3, geometryVersion: 7,
+      windowGeneration: 3, geometryVersion: 7, origin: 'user-request',
       snapshot: { phase: 'approaching', movementId: move.movementId, windowGeneration: 3 },
       decision: { outcome: 'approach', accepted: true, phase: 'approaching' },
     });

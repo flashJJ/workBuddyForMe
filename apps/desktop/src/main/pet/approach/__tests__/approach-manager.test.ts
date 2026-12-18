@@ -166,6 +166,8 @@ describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有�
       phase: 'approaching', windowGeneration: 1,
     });
     expect(manager.getApproachEvent()?.snapshot.phase).toBe('approaching');
+    expect(manager.getApproachEvent()?.origin).toBe('user-request');
+    expect(eventsOf(pet.wc)[0]?.origin).toBe('user-request');
 
     clock.advance(9_000);
     expect(pet.state).toMatchObject({ x: 525, y: 528, width: 270, height: 480 });

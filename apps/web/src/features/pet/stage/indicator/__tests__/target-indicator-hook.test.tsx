@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
+import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApproachStateSnapshot, SpatialTarget } from '@wbfm/shared/schemas';
 import type { PetSpatialContext } from '@wbfm/shared/pet';
+import { I18nProvider } from '@/lib/i18n/i18n-context';
 import {
   useTargetIndicator,
   type IndicatorCandidate,
@@ -251,5 +253,31 @@ describe('v7.9 Task 6 指示会话 hook 生命周期', () => {
       snapshot: makeSnapshot(), origin: 'user-request', gate: { sleeping: true },
     });
     expect(sleeping.result.current.view).toBeNull();
+  });
+
+  it('needs_confirmation 空候选时 confirm() 拒绝确认；I18nProvider en 下解析英文文案', () => {
+    const actions = { onConfirm: vi.fn(), onReselect: vi.fn(), onCancel: vi.fn() };
+    const needs = makeSnapshot({
+      target: makeTarget({ verificationState: 'needs_confirmation', actionable: false }),
+    });
+    const { result } = setup(actions, { snapshot: needs, origin: 'user-request' });
+    expect(result.current.view).toMatchObject({ confirmDisabled: true, candidatesUnavailable: true });
+    expect(result.current.confirm()).toBe(false);
+    expect(actions.onConfirm).not.toHaveBeenCalled();
+
+    const en = renderHook(() => useTargetIndicator({
+      snapshot: needs, generation: 1, spatialContext: context, viewport, origin: 'user-request',
+    }), {
+      wrapper: ({ children }) => (
+        <I18nProvider skipHydration initialLocale="en-US">{children}</I18nProvider>
+      ),
+    });
+    expect(en.result.current.view).toMatchObject({
+      promptTitle: 'Candidates unavailable',
+      promptHint: 'Could not list candidates; reselect or cancel',
+      confirmDisabled: true,
+    });
+    expect(en.result.current.view?.copy.promptAriaLabel).toBe('Target confirmation');
+    expect(en.result.current.view?.copy.reselectLabel).toBe('Reselect');
   });
 });

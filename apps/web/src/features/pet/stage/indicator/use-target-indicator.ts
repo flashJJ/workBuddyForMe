@@ -1,12 +1,15 @@
 'use client';
 
 import * as React from 'react';
+import { useI18nOptional } from '@/lib/i18n/i18n-context';
 import {
+  INDICATOR_COPY,
   deriveIndicatorSessionKey,
   evaluateIndicatorGate,
   normalizeIndicatorCandidates,
   readIndicatorExpiresAt,
   readIndicatorTarget,
+  resolveIndicatorCopy,
   resolveTargetIndicatorView,
   type IndicatorInvalidationReason,
   type TargetIndicatorActionPayload,
@@ -43,6 +46,11 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
 
   const gate = evaluateIndicatorGate({ origin: options.origin ?? 'background', ...(options.gate ?? {}) });
   const now = readNow();
+  const i18n = useI18nOptional();
+  const copy = React.useMemo(
+    () => (i18n ? resolveIndicatorCopy(i18n.t) : INDICATOR_COPY),
+    [i18n],
+  );
   const candidates = normalizeIndicatorCandidates(options.candidates);
   const selectedCandidateId = selection && selection.sessionKey === sessionKey &&
     candidates.some((candidate) => candidate.candidateId === selection.candidateId)
@@ -57,6 +65,7 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
     selectedCandidateId,
     confirmedSessionKey: confirmedKey,
     dismissedSessionKey: dismissedKey,
+    copy,
   });
   const viewport = options.viewport ?? (typeof window !== 'undefined'
     ? { width: window.innerWidth, height: window.innerHeight }
@@ -151,8 +160,8 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
   const confirm = React.useCallback((): boolean => {
     const current = stateRef.current;
     const currentView = current.view;
-    if (!currentView || currentView.confirmed) return false;
-    // 多义候选必须由用户显式选择，绝不自动选第一个。
+    if (!currentView || currentView.confirmed || currentView.confirmDisabled) return false;
+    // 多义候选必须由用户显式选择，绝不自动选第一个；候选不可用时禁止确认。
     if (currentView.requiresSelection && !current.selectedCandidateId) return false;
     const payload = buildPayload(currentView, current.selectedCandidateId);
     actionEpochRef.current += 1;

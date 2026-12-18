@@ -313,7 +313,7 @@ export function PetStage({
     snapshot: approachAttention.snapshot,
     generation: approachAttention.generation,
     candidates: approachCandidates,
-    origin: approachIndicatorOrigin ?? (approachRequest ? 'user-request' : 'background'),
+    origin: approachIndicatorOrigin ?? approachAttention.origin,
     gate: {
       sleeping, quiet, dnd: inDnd,
       voiceActive: voiceState !== 'idle',

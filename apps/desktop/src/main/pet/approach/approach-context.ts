@@ -12,13 +12,20 @@ import {
   type SpatialTarget,
 } from '@wbfm/shared/schemas';
 import { PET_ATTENTION_MAX_TTL_MS } from '@wbfm/shared/pet';
-import type { PetRoamingSignalSnapshot, PetSpatialContext } from '@wbfm/shared/pet';
+import type { PetApproachOrigin, PetRoamingSignalSnapshot, PetSpatialContext } from '@wbfm/shared/pet';
 import { convertRect } from '../../computer/display/display-geometry-math';
 import { PET_EDGE_MARGIN, type Rect } from '../pet-state';
 
 export interface ApproachRequestInput {
   target: SpatialTarget;
   roamingAllowed?: boolean;
+  /** 会话来源：显式请求缺省 user-request；后台观察可传 background 以受渲染层门控。 */
+  origin?: PetApproachOrigin;
+}
+
+/** 仅接受白名单 origin；缺省/非法回落 user-request（向后兼容显式请求入口）。 */
+export function normalizeApproachOrigin(value: unknown): PetApproachOrigin {
+  return value === 'background' ? 'background' : 'user-request';
 }
 
 export interface ApproachPoint { x: number; y: number }

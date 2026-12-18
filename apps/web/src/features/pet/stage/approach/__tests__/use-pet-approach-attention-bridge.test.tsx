@@ -5,9 +5,12 @@ import type { PetApproachEvent, WbfmPetBridge } from '@wbfm/shared/pet';
 import { usePetApproachAttention } from '../use-pet-approach-attention';
 import { displayRef, startApproach } from './approach-fixtures';
 
-function makeEvent(snapshot: unknown, decision: unknown, generation = 1): PetApproachEvent {
+function makeEvent(
+  snapshot: unknown, decision: unknown, generation = 1,
+  origin: PetApproachEvent['origin'] = 'user-request',
+): PetApproachEvent {
   return {
-    windowGeneration: 3, geometryVersion: 7, generation,
+    windowGeneration: 3, geometryVersion: 7, generation, origin,
     display: { ...displayRef },
     snapshot: snapshot as PetApproachEvent['snapshot'],
     decision: decision as PetApproachEvent['decision'],
@@ -114,5 +117,27 @@ describe('v7.9 usePetApproachAttention 主进程 approach 事件订阅', () => {
     expect(result.current.attentionTarget).toBeNull();
     expect(result.current.phase).toBe('idle');
     expect(kit.listenerCount()).toBe(1);
+  });
+
+  it('origin：旧事件缺省回落 user-request；background 事件透传并在停止后保持', () => {
+    const kit = installBridge();
+    const { result, unmount } = renderHook(() =>
+      usePetApproachAttention({ modelId: 'haru', now: () => 1200 }));
+    expect(result.current.origin).toBe('user-request');
+    const { controller, decision, snapshot } = startApproach();
+    const legacy = { ...makeEvent(snapshot, decision, 1) } as Record<string, unknown>;
+    delete legacy.origin;
+    act(() => { kit.emit(legacy); });
+    expect(result.current.phase).toBe('approaching');
+    expect(result.current.origin).toBe('user-request');
+
+    act(() => { kit.emit(makeEvent(snapshot, decision, 2, 'background')); });
+    expect(result.current.origin).toBe('background');
+
+    controller.cancel('done');
+    act(() => { kit.emit(makeEvent(controller.snapshot(), null, 3, 'background')); });
+    expect(result.current.phase).toBe('stopped');
+    expect(result.current.origin).toBe('background');
+    unmount();
   });
 });

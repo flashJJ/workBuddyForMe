@@ -27,6 +27,7 @@ describe('v7.9 usePetApproachAttention 命令式生命周期', () => {
     const { result } = setup(clock);
     expect(result.current.attentionTarget).toBeNull();
     expect(result.current.phase).toBe('idle');
+    expect(result.current.origin).toBe('user-request');
 
     let started: ApproachDecision = null!;
     act(() => { started = result.current.begin(makeRequest()); });
@@ -178,6 +179,16 @@ describe('v7.9 usePetApproachAttention 命令式生命周期', () => {
     } finally {
       cancelSpy.mockRestore();
     }
+  });
+
+  it('本地会话 origin：缺省 user-request，显式 background 透传', () => {
+    const clock = { now: 1200 };
+    const bg = setup(clock, { origin: 'background' });
+    act(() => { bg.result.current.begin(makeRequest()); });
+    expect(bg.result.current.origin).toBe('background');
+    const dflt = setup(clock);
+    act(() => { dflt.result.current.begin(makeRequest()); });
+    expect(dflt.result.current.origin).toBe('user-request');
   });
 
   it('非法 begin / 无有效几何输入 fail-closed，不产生 attentionTarget', () => {

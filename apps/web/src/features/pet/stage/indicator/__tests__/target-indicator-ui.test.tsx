@@ -4,10 +4,11 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApproachStateSnapshot, SpatialTarget } from '@wbfm/shared/schemas';
 import type { PetSpatialContext } from '@wbfm/shared/pet';
+import { createTranslator, enUS, zhCN, type MessageNode } from '@wbfm/shared/i18n';
 import {
   TargetConfirmPrompt, TargetHighlightLayer, evaluateIndicatorGate, projectIndicatorGeometry,
-  resolveIndicatorPromptPlacement, resolveTargetIndicatorView, useTargetIndicator,
-  type IndicatorCandidate, type TargetIndicatorView,
+  resolveIndicatorCopy, resolveIndicatorPromptPlacement, resolveTargetIndicatorView, useTargetIndicator,
+  type IndicatorCandidate, type IndicatorCopy, type TargetIndicatorView,
 } from '..';
 
 const BASE_TIME = 1_700_000_000_000;
@@ -48,6 +49,7 @@ function makeCandidate(id: string, x: number): IndicatorCandidate {
 
 type ViewInput = {
   snapshot?: ApproachStateSnapshot; candidates?: IndicatorCandidate[]; selectedCandidateId?: string | null;
+  copy?: IndicatorCopy;
 };
 
 function makeView(input: ViewInput = {}): TargetIndicatorView {
@@ -55,6 +57,7 @@ function makeView(input: ViewInput = {}): TargetIndicatorView {
     snapshot: input.snapshot ?? makeSnapshot(), generation: 1, now: BASE_TIME,
     gate: evaluateIndicatorGate({ origin: 'user-request' }),
     candidates: input.candidates, selectedCandidateId: input.selectedCandidateId ?? null,
+    ...(input.copy ? { copy: input.copy } : {}),
   });
   if (!view) throw new Error('expected indicator view');
   return view;
@@ -173,6 +176,50 @@ describe('v7.9 Task 6 TargetConfirmPrompt 最小确认交互', () => {
     const confirmed = makeView({ snapshot: makeSnapshot(), selectedCandidateId: null });
     rerender(<TargetConfirmPrompt view={{ ...confirmed, confirmed: true, promptVisible: false }} placement={placement} {...handlers} />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it('needs_confirmation 空候选：禁止确认、无候选列表、仅提示重选/取消；en 文案可切换', () => {
+    const needs = makeSnapshot({
+      target: makeTarget({ verificationState: 'needs_confirmation', actionable: false }),
+    });
+    const view = makeView({ snapshot: needs });
+    const placement = resolveIndicatorPromptPlacement({ viewport, avoid: null });
+    const handlers = {
+      selectedCandidateId: null, onSelectCandidate: () => true, onConfirm: vi.fn(() => true),
+      onReselect: vi.fn(() => true), onCancel: vi.fn(),
+    };
+    const { rerender, container } = render(
+      <TargetConfirmPrompt view={view} placement={placement} {...handlers} />,
+    );
+    const root = screen.getByTestId('pet-target-confirm-prompt');
+    expect(root.getAttribute('aria-label')).toBe('目标确认');
+    expect(root.getAttribute('data-indicator-candidates-unavailable')).toBe('true');
+    expect(screen.getByTestId('pet-target-confirm-title').textContent).toBe('暂时无法列出候选');
+    expect(screen.getByTestId('pet-target-confirm-hint').textContent).toContain('未能列出候选');
+    expect(screen.queryByTestId('pet-target-candidate-list')).toBeNull();
+    const confirm = screen.getByTestId('pet-target-confirm') as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(handlers.onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('pet-target-reselect'));
+    fireEvent.click(screen.getByTestId('pet-target-cancel'));
+    expect(handlers.onReselect).toHaveBeenCalledTimes(1);
+    expect(handlers.onCancel).toHaveBeenCalledTimes(1);
+    expect(container.firstChild).not.toBeNull();
+
+    const enCopy = resolveIndicatorCopy(createTranslator(enUS as MessageNode, {
+      fallbackDict: zhCN as MessageNode,
+    }));
+    const enView = makeView({ snapshot: needs, copy: enCopy });
+    rerender(<TargetConfirmPrompt view={enView} placement={placement} {...handlers} />);
+    expect(screen.getByTestId('pet-target-confirm-prompt').getAttribute('aria-label'))
+      .toBe('Target confirmation');
+    expect(screen.getByTestId('pet-target-confirm-title').textContent).toBe('Candidates unavailable');
+    expect(screen.getByTestId('pet-target-confirm-hint').textContent)
+      .toBe('Could not list candidates; reselect or cancel');
+    expect((screen.getByTestId('pet-target-confirm') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('pet-target-reselect').textContent).toBe('Reselect');
+    expect(screen.getByTestId('pet-target-cancel').textContent).toBe('Cancel');
   });
 });
 

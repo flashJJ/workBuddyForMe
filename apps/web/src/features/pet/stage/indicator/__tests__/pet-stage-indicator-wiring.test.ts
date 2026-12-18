@@ -39,6 +39,7 @@ describe('v7.9 Task 6 indicator 生产接线静态边界', () => {
     const stage = read('pet-stage.tsx');
     expect(stage).toContain("from './stage/indicator'");
     expect(stage).toMatch(/useTargetIndicator\(\{[\s\S]*?snapshot: approachAttention\.snapshot,[\s\S]*?generation: approachAttention\.generation,[\s\S]*?candidates: approachCandidates,/);
+    expect(stage).toContain('origin: approachIndicatorOrigin ?? approachAttention.origin,');
     expect(stage).toMatch(/sleeping, quiet, dnd: inDnd,[\s\S]*?voiceActive: voiceState !== 'idle',[\s\S]*?speaking: voiceState === 'speaking',[\s\S]*?busy: typing \|\| workView\.base === 'working'/);
     expect(stage).toContain('onReselect: () => { approachAttention.cancel(\'reselect\'); }');
     expect(stage).toContain('onCancel: ({ reason }) => { approachAttention.cancel(reason); }');

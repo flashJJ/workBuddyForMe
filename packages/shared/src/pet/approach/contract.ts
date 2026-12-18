@@ -39,10 +39,15 @@ export interface PetApproachDisplay {
   scaleFactor: number;
 }
 
+/** 会话来源：显式用户/工具请求可直接展示；后台观察建议受说话/忙碌等门控。 */
+export const PET_APPROACH_ORIGINS = ['user-request', 'background'] as const;
+export type PetApproachOrigin = (typeof PET_APPROACH_ORIGINS)[number];
+
 export interface PetApproachEvent {
   windowGeneration: number;
   geometryVersion: number;
   generation: number;
+  origin: PetApproachOrigin;
   display: PetApproachDisplay;
   snapshot: ApproachStateSnapshot;
   decision: ApproachDecision | null;
@@ -80,6 +85,12 @@ function validSnapshot(raw: unknown): ApproachStateSnapshot | null {
   return raw as unknown as ApproachStateSnapshot;
 }
 
+/** 旧事件缺省 origin 向后兼容视为显式 user-request；出现非法值一律判为无效事件。 */
+function validOrigin(raw: unknown): PetApproachOrigin | null {
+  if (raw === undefined) return 'user-request';
+  return raw === 'user-request' || raw === 'background' ? raw : null;
+}
+
 function validDecision(raw: unknown): ApproachDecision | null | 'invalid' {
   if (raw === null || raw === undefined) return null;
   if (!record(raw)) return 'invalid';
@@ -94,11 +105,13 @@ export function parsePetApproachEvent(raw: unknown): PetApproachEvent | null {
   if (!record(raw)) return null;
   const { windowGeneration, geometryVersion, generation } = raw;
   if (!nonNegInt(windowGeneration) || !nonNegInt(geometryVersion) || !nonNegInt(generation)) return null;
+  const origin = validOrigin(raw.origin);
+  if (!origin) return null;
   const display = validDisplay(raw.display, geometryVersion);
   if (!display) return null;
   const snapshot = validSnapshot(raw.snapshot);
   if (!snapshot) return null;
   const decision = validDecision(raw.decision);
   if (decision === 'invalid') return null;
-  return { windowGeneration, geometryVersion, generation, display, snapshot, decision };
+  return { windowGeneration, geometryVersion, generation, origin, display, snapshot, decision };
 }

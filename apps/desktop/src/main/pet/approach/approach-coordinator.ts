@@ -4,12 +4,13 @@
  * 不直接调用窗口写方法，不调用桌面输入/激活路由。
  */
 import { ApproachController, type ApproachDecision, type ApproachPauseReason, type ApproachWindowPosition } from '@wbfm/shared/schemas';
-import type { PetApproachEvent, PetSpatialContext } from '@wbfm/shared/pet';
+import type { PetApproachEvent, PetApproachOrigin, PetSpatialContext } from '@wbfm/shared/pet';
 import type { RoamSnapshot } from '../motion/pet-roaming';
 import type { Rect } from '../pet-state';
 import {
   approachAnchorTopLeft, buildApproachBeginInput, isApproachTargetTravelSafe, isApproachTtlAllowed,
-  mapRoamPauseReason, normalizeApproachTarget, positionMatchesAnchor, readApproachPauseReason,
+  mapRoamPauseReason, normalizeApproachOrigin, normalizeApproachTarget, positionMatchesAnchor,
+  readApproachPauseReason,
   windowPosition, type ApproachRequestInput,
 } from './approach-context';
 import type { ApproachCoordinatorDeps } from './approach-contracts';
@@ -24,6 +25,7 @@ export class ApproachCoordinator {
   private expiryTimer: ReturnType<typeof setTimeout> | null = null;
   private detachSignals: (() => void) | null = null;
   private controlMove = false;
+  private origin: PetApproachOrigin = 'user-request';
   private lastEvent: PetApproachEvent | null = null;
 
   constructor(private readonly deps: ApproachCoordinatorDeps) {}
@@ -59,6 +61,7 @@ export class ApproachCoordinator {
       input: { ...request, target, roamingAllowed }, ctx, workArea, petSize,
       sequence: ++this.sequence, now, displayGeometry,
     });
+    this.origin = normalizeApproachOrigin(request.origin);
     const decision = this.controller.begin(begin);
     if (!decision.accepted) {
       this.emit(decision);
@@ -276,6 +279,7 @@ export class ApproachCoordinator {
       windowGeneration: ctx.windowGeneration,
       geometryVersion: ctx.geometryVersion,
       generation: ++this.generation,
+      origin: this.origin,
       display: {
         displayId: ctx.displayId, geometryVersion: ctx.geometryVersion, scaleFactor: ctx.scaleFactor,
       },

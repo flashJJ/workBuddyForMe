@@ -7,6 +7,7 @@ export { useTargetIndicator } from './use-target-indicator';
 export { useIndicatorSpatialContext } from './use-indicator-spatial-context';
 export {
   INDICATOR_COPY,
+  INDICATOR_COPY_KEYS,
   INDICATOR_LOW_CONFIDENCE,
   INDICATOR_MAX_CANDIDATES,
   deriveIndicatorSessionKey,
@@ -14,11 +15,13 @@ export {
   normalizeIndicatorCandidates,
   readIndicatorExpiresAt,
   readIndicatorTarget,
+  resolveIndicatorCopy,
   resolveTargetIndicatorView,
 } from './indicator-contract';
 export type {
   IndicatorCandidate,
   IndicatorCopy,
+  IndicatorCopyLookup,
   IndicatorGateDecision,
   IndicatorGateInput,
   IndicatorInvalidationReason,

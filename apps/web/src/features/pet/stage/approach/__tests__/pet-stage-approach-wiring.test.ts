@@ -26,7 +26,7 @@ describe('v7.9 approach attention 生产接线静态边界', () => {
   it('hook 暴露受控操作与 lifecycle 清理入口', () => {
     const hook = read('stage/approach/use-pet-approach-attention.ts');
     for (const method of [
-      'attentionTarget', 'begin', 'onTarget', 'reobserve', 'onArrival', 'onPosition',
+      'attentionTarget', 'origin', 'begin', 'onTarget', 'reobserve', 'onArrival', 'onPosition',
       'confirmArrival', 'cancel', 'pause', 'onUserTakeover', 'onWindowClosed',
     ]) {
       expect(hook).toContain(method);

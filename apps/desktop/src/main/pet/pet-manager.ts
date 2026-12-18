@@ -383,7 +383,7 @@ export class PetManager {
     }
     const { target, roamingAllowed } = parsed.data;
     return this.approach.requestApproach({
-      target, ...(roamingAllowed !== undefined ? { roamingAllowed } : {}),
+      target, origin: 'user-request', ...(roamingAllowed !== undefined ? { roamingAllowed } : {}),
     });
   }
 

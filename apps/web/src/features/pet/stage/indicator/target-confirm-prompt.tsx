@@ -32,7 +32,8 @@ export function TargetConfirmPrompt({
   onCancel,
 }: TargetConfirmPromptProps) {
   if (!placement || !view.promptVisible) return null;
-  const confirmDisabled = view.requiresSelection && view.candidates.length > 0 && !selectedCandidateId;
+  // 空候选不可确认；多候选必须显式选中（优先采用实时 prop，避免父级只更新选择态时受旧 view 影响）。
+  const confirmDisabled = view.candidatesUnavailable || (view.requiresSelection && !selectedCandidateId);
 
   return (
     <div
@@ -40,18 +41,19 @@ export function TargetConfirmPrompt({
       data-indicator-session={view.sessionKey}
       data-indicator-tone={view.tone}
       data-indicator-requires-selection={view.requiresSelection ? 'true' : 'false'}
+      data-indicator-candidates-unavailable={view.candidatesUnavailable ? 'true' : 'false'}
       data-pet-indicator-interactive="true"
       role="group"
-      aria-label="目标确认"
+      aria-label={view.copy.promptAriaLabel}
       className="pointer-events-auto absolute z-30 rounded-xl border border-border/70 bg-background/95 p-2 text-xs text-foreground shadow-md backdrop-blur-sm"
       style={{ left: placement.x, top: placement.y, width: placement.width, pointerEvents: 'auto' }}
     >
       <div data-testid="pet-target-confirm-title" className="text-xs font-medium">
         {view.promptTitle}
       </div>
-      {view.tone === 'uncertain' && (
+      {view.promptHint && (
         <div data-testid="pet-target-confirm-hint" className="mt-0.5 text-[10px] text-muted-foreground">
-          {view.copy.uncertainHint}
+          {view.promptHint}
         </div>
       )}
       {view.candidates.length > 0 && (
