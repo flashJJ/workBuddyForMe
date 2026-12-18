@@ -1,5 +1,5 @@
 param(
-  [Parameter(Mandatory = $true)][ValidateSet('main', 'blocker')][string]$Mode,
+  [Parameter(Mandatory = $true)][ValidateSet('main', 'blocker', 'custom', 'virtualized')][string]$Mode,
   [Parameter(Mandatory = $true)][string]$Title,
   [int]$X = 80,
   [int]$Y = 80,
@@ -53,6 +53,45 @@ if ($Mode -eq 'main') {
   </StackPanel>
 </Window>
 '@
+} elseif ($Mode -eq 'custom') {
+  $xamlText = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WBFM-TITLE" Width="460" Height="280"
+        WindowStartupLocation="Manual" Left="0" Top="0"
+        ResizeMode="NoResize" ShowInTaskbar="True" Background="#F5F5F5">
+  <Grid Margin="16">
+    <Canvas AutomationProperties.AutomationId="fixtureCustomSurface"
+            AutomationProperties.Name="Custom Drawn Surface"
+            Width="400" Height="200" Background="#EEF2F7"
+            HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Rectangle Width="140" Height="48" Fill="#4F46E5" Canvas.Left="24" Canvas.Top="24"/>
+      <Ellipse Width="96" Height="96" Fill="#10B981" Canvas.Left="220" Canvas.Top="40"/>
+    </Canvas>
+  </Grid>
+</Window>
+'@
+} elseif ($Mode -eq 'virtualized') {
+  $xamlText = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WBFM-TITLE" Width="460" Height="340"
+        WindowStartupLocation="Manual" Left="0" Top="0"
+        ResizeMode="NoResize" ShowInTaskbar="True" Background="#F5F5F5">
+  <StackPanel Margin="16">
+    <TextBlock AutomationProperties.AutomationId="virtualizedStatusLabel"
+               Text="Virtualized Fixture List" Margin="0,0,0,8"/>
+    <ListBox x:Name="FixtureVirtualList" Height="180" Width="360"
+             HorizontalAlignment="Left"
+             AutomationProperties.AutomationId="fixtureVirtualList"
+             VirtualizingPanel.IsVirtualizing="True"
+             VirtualizingPanel.VirtualizationMode="Recycling"
+             ScrollViewer.CanContentScroll="True"/>
+    <TextBlock AutomationProperties.AutomationId="virtualizedFooterLabel"
+               Text="Virtualized Fixture Footer" Margin="0,8,0,0"/>
+  </StackPanel>
+</Window>
+'@
 } else {
   $xamlText = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -72,6 +111,16 @@ $reader = New-Object System.Xml.XmlNodeReader ([xml]$xamlText)
 $window = [System.Windows.Markup.XamlReader]::Load($reader)
 $window.Left = 0
 $window.Top = 0
+if ($Mode -eq 'virtualized') {
+  $virtualList = $window.FindName('FixtureVirtualList')
+  if ($null -ne $virtualList) {
+    $virtualItems = New-Object System.Collections.Generic.List[string]
+    for ($i = 0; $i -lt 200; $i++) {
+      $virtualItems.Add(('Fixture Virtual Item {0:D3}' -f $i))
+    }
+    $virtualList.ItemsSource = $virtualItems
+  }
+}
 
 $script:showTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:showTimer.Interval = [TimeSpan]::FromMilliseconds(250)
