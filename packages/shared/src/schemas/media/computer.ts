@@ -165,6 +165,10 @@ export const appLaunchArgsSchema = z.object({
 });
 export type AppLaunchArgs = z.infer<typeof appLaunchArgsSchema>;
 
+/** v7.9 Task 2：元素级遮挡命中测试结果（只读 WindowFromPoint，不激活/点击目标）。 */
+export const UIA_ELEMENT_OCCLUSIONS = ['visible', 'partial', 'occluded', 'unknown'] as const;
+export type UiaElementOcclusion = (typeof UIA_ELEMENT_OCCLUSIONS)[number];
+
 /** UIA 控件节点（UI Automation 树拍平后的元素） */
 export interface UiaElement {
   /** 控件名称（按钮文本 / 编辑框标签等，可能为空） */
@@ -183,6 +187,12 @@ export interface UiaElement {
   spatialRect?: SpatialRect | null;
   /** 是否可交互（IsEnabled && !IsOffscreen） */
   interactable: boolean;
+  /** v7.9：元素级遮挡信号；旧响应缺省。 */
+  occlusion?: UiaElementOcclusion;
+  /** v7.9：UIA IsOffscreen；仅用于识别离屏项，不据此伪造矩形。 */
+  isOffscreen?: boolean;
+  /** v7.9：元素支持 VirtualizedItemPattern（虚拟化占位项），探测不调用 Realize()。 */
+  virtualized?: boolean;
 }
 
 export const uiaListArgsSchema = z.object({
@@ -208,6 +218,12 @@ export interface UiaListResponse {
   totalNodes: number;
   /** 达到返回上限时仍有未遍历节点；旧响应缺省时由调用方按 totalNodes 兼容推断。 */
   truncated?: boolean;
+  /** v7.9：控件树只暴露自绘/非语义容器且无可操作控件时标记；旧响应缺省。 */
+  customDrawn?: boolean;
+  /** v7.9：被过滤的离屏/零矩形节点数；旧响应缺省。 */
+  offscreenNodes?: number;
+  /** v7.9：支持 VirtualizedItemPattern 的节点数（含被过滤项）；旧响应缺省。 */
+  virtualizedNodes?: number;
 }
 
 /** 输入类路由统一成功响应 */

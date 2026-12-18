@@ -113,6 +113,17 @@ describe('computer channel client', () => {
     ).rejects.toBeInstanceOf(ChannelUnavailableError);
   });
 
+  it('HTTP 错误响应携带脱敏 error code 与状态（如 uia_permission_denied → 403）', async () => {
+    fs.writeFileSync(infoPath, JSON.stringify(INFO));
+    const denied: typeof fetch = (async () => new Response(
+      '{"error":"uia_permission_denied"}', { status: 403 },
+    )) as typeof fetch;
+    const err = await createComputerChannelClient({ infoPath, fetchImpl: denied })
+      .uiaList({ windowHandle: '1234', maxNodes: 10 }).catch((error: unknown) => error);
+    expect(err).toBeInstanceOf(ChannelUnavailableError);
+    expect(err).toMatchObject({ status: 403, code: 'uia_permission_denied' });
+  });
+
   it('browserObserve 走后向 /browser/observe 并传递参数', async () => {
     fs.writeFileSync(infoPath, JSON.stringify(INFO));
     let seenUrl = '';

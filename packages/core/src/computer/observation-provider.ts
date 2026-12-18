@@ -12,8 +12,9 @@ import {
   windowObservationTarget,
 } from './observation';
 import {
-  AUDIT_PROVIDER, boundedTargetId, isDesktopObservationQuery, positiveInt, readUiaListPayload,
-  readWindowListPayload, uiaCandidate, windowCandidate,
+  AUDIT_PROVIDER, boundedTargetId, isDesktopObservationQuery, observationErrorReason,
+  positiveInt, readUiaListPayload, readWindowListPayload, uiaCandidate, uiaObservationVerification,
+  windowCandidate,
   type AuditDecision, type DesktopObservationOptions, type DesktopObservationProviderOptions,
   type DesktopObservationQuery, type DesktopObservationResult, type ObservationAudit,
   type ObservationChannel, type Outcome, type RequestContext, type ResolvedOutcome,
@@ -101,8 +102,8 @@ export class WindowUiaObservationProvider {
       outcome = query.kind === 'window'
         ? await this.observeWindow(query, safe, now, explicitTargetId)
         : await this.observeUia(query, safe, now, explicitTargetId);
-    } catch {
-      outcome = { status: 'unavailable', reason: 'channel-unavailable' };
+    } catch (error) {
+      outcome = { status: 'unavailable', reason: observationErrorReason(error) };
     }
     const resolved = this.resolveOutcome(outcome, { epoch, seq, now });
     if (resolved.status !== 'unique' && explicitTargetId && epoch === this.epoch &&
@@ -193,10 +194,12 @@ export class WindowUiaObservationProvider {
     if (payload.windowHandle === undefined || payload.windowHandle !== win.handle) {
       return { status: 'unavailable', reason: 'identity-mismatch' };
     }
-    if (payload.elements.length === 0) return { status: 'unavailable', reason: 'empty' };
     const plan = selectUiaObservationElement(payload.elements, {
       name: query.name, controlType: query.controlType, totalNodes: payload.totalNodes,
       ...(payload.truncated !== undefined ? { truncated: payload.truncated } : {}),
+      ...(payload.customDrawn !== undefined ? { customDrawn: payload.customDrawn } : {}),
+      ...(payload.offscreenNodes !== undefined ? { offscreenNodes: payload.offscreenNodes } : {}),
+      ...(payload.virtualizedNodes !== undefined ? { virtualizedNodes: payload.virtualizedNodes } : {}),
       ...(query.area !== undefined ? { area: query.area } : {}),
     });
     if (plan.status !== 'unique') {
@@ -210,15 +213,14 @@ export class WindowUiaObservationProvider {
     // 目标身份固定为根窗口 HWND + PID + RuntimeId；子控件自有 HWND 不改变根归属。
     const rootElement = { ...element, windowHandle: win.handle };
     const targetId = explicitTargetId ?? boundedTargetId('uia', `${win.handle}:${element.runtimeId}`);
-    const verified = win.isForeground === true;
+    const verification = uiaObservationVerification(win.isForeground === true, element);
     const ttlMs = options.ttlMs ?? this.ttlMs;
     return {
       status: 'unique',
       pending: {
         targetId,
         build: (generation) => uiaElementObservationTarget(rootElement, {
-          targetId, generation, now, ttlMs,
-          verificationState: verified ? 'verified' : 'unverified', confidence: verified ? 0.8 : 0.5,
+          targetId, generation, now, ttlMs, ...verification,
         }),
       },
     };

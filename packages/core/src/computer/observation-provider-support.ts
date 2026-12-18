@@ -1,6 +1,7 @@
-import type {
-  ObservationContext, ObservationSettings, SpatialTarget, SpatialTargetRegistry, UiaElement,
-  WindowInfo,
+import {
+  UIA_ELEMENT_OCCLUSIONS,
+  type ObservationContext, type ObservationSettings, type SpatialTarget,
+  type SpatialTargetRegistry, type UiaElement, type WindowInfo,
 } from '@wbfm/shared/schemas';
 import type { ComputerChannelClient } from './channel-client';
 import { isObservationArea, type ObservationArea } from './observation';
@@ -95,9 +96,16 @@ export function isWindowInfo(value: unknown): value is WindowInfo {
 export function isUiaElement(value: unknown): value is UiaElement {
   if (!value || typeof value !== 'object') return false;
   const element = value as Record<string, unknown>;
-  return typeof element.name === 'string' && typeof element.controlType === 'string' &&
+  if (!(typeof element.name === 'string' && typeof element.controlType === 'string' &&
     typeof element.automationId === 'string' && finiteRect(element.rect) &&
-    typeof element.interactable === 'boolean';
+    typeof element.interactable === 'boolean')) return false;
+  if (element.occlusion !== undefined &&
+      !UIA_ELEMENT_OCCLUSIONS.includes(element.occlusion as (typeof UIA_ELEMENT_OCCLUSIONS)[number])) {
+    return false;
+  }
+  if (element.isOffscreen !== undefined && typeof element.isOffscreen !== 'boolean') return false;
+  if (element.virtualized !== undefined && typeof element.virtualized !== 'boolean') return false;
+  return true;
 }
 
 export function windowCandidate(win: WindowInfo): ObservationCandidate {
@@ -160,6 +168,13 @@ export interface UiaListPayload {
   elements: UiaElement[];
   totalNodes: number;
   truncated?: boolean;
+  customDrawn?: boolean;
+  offscreenNodes?: number;
+  virtualizedNodes?: number;
+}
+
+function nonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 export function readUiaListPayload(value: unknown): UiaListPayload | null {
@@ -168,11 +183,42 @@ export function readUiaListPayload(value: unknown): UiaListPayload | null {
   if (typeof payload.windowTitle !== 'string' ||
       (payload.windowHandle !== undefined && typeof payload.windowHandle !== 'string') ||
       (payload.truncated !== undefined && typeof payload.truncated !== 'boolean') ||
-      !Number.isSafeInteger(payload.totalNodes) || (payload.totalNodes as number) < 0 ||
+      (payload.customDrawn !== undefined && typeof payload.customDrawn !== 'boolean') ||
+      (payload.offscreenNodes !== undefined && !nonNegativeInt(payload.offscreenNodes)) ||
+      (payload.virtualizedNodes !== undefined && !nonNegativeInt(payload.virtualizedNodes)) ||
+      !nonNegativeInt(payload.totalNodes) ||
       !Array.isArray(payload.elements) || !payload.elements.every(isUiaElement)) return null;
   return {
     windowTitle: payload.windowTitle, windowHandle: payload.windowHandle as string | undefined,
     elements: payload.elements as UiaElement[], totalNodes: payload.totalNodes as number,
     ...(payload.truncated !== undefined ? { truncated: payload.truncated as boolean } : {}),
+    ...(payload.customDrawn !== undefined ? { customDrawn: payload.customDrawn as boolean } : {}),
+    ...(payload.offscreenNodes !== undefined ? { offscreenNodes: payload.offscreenNodes as number } : {}),
+    ...(payload.virtualizedNodes !== undefined ? { virtualizedNodes: payload.virtualizedNodes as number } : {}),
   };
+}
+
+/** 控制通道/UIA 错误映射到脱敏观察原因；权限不足与关闭窗口单独区分，其余归通道不可用。 */
+export function observationErrorReason(error: unknown): string {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  const message = error instanceof Error ? error.message
+    : (typeof error === 'string' ? error : '');
+  if (code === 'uia_permission_denied' || message.includes('uia_permission_denied')) {
+    return 'permission-denied';
+  }
+  if (code === 'uia_window_not_available' || message.includes('uia_window_not_available')) {
+    return 'window-not-available';
+  }
+  return 'channel-unavailable';
+}
+
+/** 元素级遮挡与前台联合决定验证态：只有前台且遮挡明确可见（或旧响应缺省）才 verified。 */
+export function uiaObservationVerification(
+  foreground: boolean,
+  element: Pick<UiaElement, 'occlusion'>,
+): { verificationState: 'verified' | 'unverified'; confidence: number } {
+  const occlusionClear = element.occlusion === undefined || element.occlusion === 'visible';
+  return foreground && occlusionClear
+    ? { verificationState: 'verified', confidence: 0.8 }
+    : { verificationState: 'unverified', confidence: 0.5 };
 }

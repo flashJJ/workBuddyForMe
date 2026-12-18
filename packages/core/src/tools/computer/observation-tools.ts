@@ -50,7 +50,8 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
     description:
       '只读观察桌面窗口或指定窗口的 UIA 元素（返回只读状态、矩形与脱敏摘要，actionable 恒为 false）。' +
       '支持按名称/类型/区域（area，与 spatialRect 同坐标空间相交）筛选；同名多义按确定性顺序返回候选并要求确认。' +
-      '不激活窗口、不点击、不输入、不启动应用；多义/无身份/坐标不可验证时要求确认或返回不可用。',
+      '不激活窗口、不点击、不输入、不启动应用；自绘 UI/离屏/虚拟化/权限不足返回 unavailable，' +
+      '元素级遮挡或非前台降为 unverified；多义/无身份/坐标不可验证时要求确认或返回不可用。',
     permission: 'read',
     parameters: {
       type: 'object',

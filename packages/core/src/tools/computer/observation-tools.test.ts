@@ -72,6 +72,27 @@ describe('desktop_observe 只读工具入口', () => {
     expect(result.output).toContain('只读观察不可用：rect-unverified');
   });
 
+  it('自绘/虚拟化/权限不足以脱敏原因返回不可用，不输出目标坐标', async () => {
+    const custom = setup([win()], [element({ controlType: 'Custom' })]);
+    (custom.channel.uiaList as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      windowTitle: '无标题 - 记事本', windowHandle: '1234', elements: [], totalNodes: 1, customDrawn: true,
+    });
+    const customResult = await custom.tool.run({
+      target: 'uia-element', windowHandle: '1234', name: 'Custom Drawn Surface',
+    }, ctx);
+    expect(customResult.output).toContain('只读观察不可用：custom-drawn');
+    expect(customResult.output).not.toContain('矩形');
+
+    const denied = setup();
+    (denied.channel.uiaList as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      Object.assign(new Error('HTTP 403'), { code: 'uia_permission_denied', status: 403 }),
+    );
+    const deniedResult = await denied.tool.run({
+      target: 'uia-element', windowHandle: '1234', name: '保存',
+    }, ctx);
+    expect(deniedResult.output).toContain('只读观察不可用：permission-denied');
+  });
+
   it('area 区域筛选透传：只命中相交窗口/元素，室外返回 outside-area', async () => {
     const far = win({ handle: '5678', title: '计划 - 记事本', spatialRect: { ...spatialRect, x: 1000 } });
     const { tool, channel } = setup([win(), far], [

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { listUiaElements } from './uia';
+import { UiaBridgeError, listUiaElements } from './uia';
 import { focusWindow, launchApp, listWindows } from './windows';
 
 const UIA_FIXTURE = JSON.stringify({
@@ -83,6 +83,51 @@ describe('UIA 控件枚举（PowerShell 桥）', () => {
     const res = await listUiaElements({ windowHandle: '1234', maxNodes: 10 },
       { runner: async () => payload });
     expect(res.elements.every((element) => element.windowHandle === '1234')).toBe(true);
+  });
+
+  it('脚本包含元素级遮挡/虚拟化/自绘探测与结构化权限错误输出', async () => {
+    let script = '';
+    await listUiaElements({ windowHandle: '1234', maxNodes: 10 }, {
+      runner: async (value) => { script = value; return UIA_FIXTURE; },
+    });
+    for (const token of [
+      'WindowFromPoint', 'GetAncestor', 'VirtualizedItemPattern', 'occlusion = $occlusion',
+      'customDrawn = $customDrawn', 'offscreenNodes = $offscreenNodes', 'virtualizedNodes = $virtualizedNodes',
+      'Write-UiaError', 'permission_denied', 'window_not_available',
+    ]) expect(script).toContain(token);
+  });
+
+  it('透传自绘/离屏/虚拟化树信号与元素级遮挡字段', async () => {
+    const payload = JSON.stringify({
+      ok: true, windowTitle: '记事本', windowHandle: '1234', totalNodes: 4, truncated: false,
+      customDrawn: true, offscreenNodes: 2, virtualizedNodes: 1,
+      elements: [{ name: '保存', controlType: 'Button', automationId: '', processId: 42, runtimeId: '42.1',
+        rect: { x: 1, y: 2, width: 3, height: 4 }, interactable: true,
+        isOffscreen: false, virtualized: true, occlusion: 'occluded' }],
+    });
+    const res = await listUiaElements({ windowHandle: '1234', maxNodes: 10 },
+      { runner: async () => payload });
+    expect(res).toMatchObject({
+      customDrawn: true, offscreenNodes: 2, virtualizedNodes: 1,
+      elements: [{ virtualized: true, isOffscreen: false, occlusion: 'occluded' }],
+    });
+  });
+
+  it('权限不足/窗口不可用/畸形输出映射为结构化脱敏错误码与 HTTP 状态', async () => {
+    const cases = [
+      [{ ok: false, errorCode: 'permission_denied' }, 'uia_permission_denied', 403],
+      [{ ok: false, errorCode: 'window_not_available' }, 'uia_window_not_available', 404],
+      [{ ok: false, errorCode: 'other' }, 'uia_unavailable', 503],
+    ] as const;
+    for (const [payload, code, status] of cases) {
+      const err = await listUiaElements({ windowHandle: '1234', maxNodes: 10 }, {
+        runner: async () => JSON.stringify(payload),
+      }).catch((error: unknown) => error);
+      expect(err).toBeInstanceOf(UiaBridgeError);
+      expect(err).toMatchObject({ code, status });
+    }
+    await expect(listUiaElements({ maxNodes: 10 }, { runner: async () => 'not-json' }))
+      .rejects.toMatchObject({ code: 'uia_unavailable', status: 503 });
   });
 
   it('PowerShell 失败向上抛错', async () => {

@@ -53,9 +53,14 @@ import type { ZodType } from 'zod';
 
 /** 桌面端控制通道不可用（纯 Web 模式 / 通道未就绪 / 请求失败） */
 export class ChannelUnavailableError extends Error {
-  constructor(message: string) {
+  /** HTTP 状态与脱敏错误码（如 uia_permission_denied）；网络错误缺省。 */
+  status?: number;
+  code?: string;
+  constructor(message: string, status?: number, code?: string) {
     super(message);
     this.name = 'ChannelUnavailableError';
+    if (status !== undefined) this.status = status;
+    if (code !== undefined) this.code = code;
   }
 }
 
@@ -144,7 +149,14 @@ export function createComputerChannelClient(
     }
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ChannelUnavailableError(`控制通道返回 HTTP ${res.status}：${text.slice(0, 200)}`);
+      let code: string | undefined;
+      try {
+        const body = JSON.parse(text) as { error?: unknown };
+        if (typeof body?.error === 'string' && body.error.length <= 80) code = body.error;
+      } catch {
+        code = undefined;
+      }
+      throw new ChannelUnavailableError(`控制通道返回 HTTP ${res.status}：${text.slice(0, 200)}`, res.status, code);
     }
     return (await res.json()) as T;
   }

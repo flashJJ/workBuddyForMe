@@ -211,3 +211,46 @@ describe('read-only ambiguous candidate ordering', () => {
     }
   });
 });
+
+describe('read-only observation custom-drawn / virtualized / offscreen fail-closed', () => {
+  it('自绘 UI 即使存在同名节点也返回 custom-drawn，不生成目标', () => {
+    expect(selectUiaObservationElement([uiaElement], { name: '保存', customDrawn: true }))
+      .toMatchObject({ status: 'unavailable', reason: 'custom-drawn', candidates: [] });
+    expect(selectUiaObservationElement([], { name: '保存', customDrawn: true }))
+      .toMatchObject({ status: 'unavailable', reason: 'custom-drawn', candidates: [] });
+  });
+
+  it('无匹配时按虚拟化/离屏节点计数区分 reason，普通空树仍为 empty', () => {
+    expect(selectUiaObservationElement([], { name: '保存', virtualizedNodes: 2, offscreenNodes: 3 }))
+      .toMatchObject({ status: 'unavailable', reason: 'virtualized', candidates: [] });
+    expect(selectUiaObservationElement([], { name: '保存', offscreenNodes: 3 }))
+      .toMatchObject({ status: 'unavailable', reason: 'offscreen', candidates: [] });
+    expect(selectUiaObservationElement([], { name: '保存' }))
+      .toMatchObject({ status: 'unavailable', reason: 'empty', candidates: [] });
+  });
+
+  it('仅命中离屏/虚拟化占位项时返回不可用；混有可见项时忽略隐藏项', () => {
+    const offscreen = { ...uiaElement, runtimeId: '42.7.10', isOffscreen: true };
+    const virtualized = { ...uiaElement, runtimeId: '42.7.11', virtualized: true };
+    expect(selectUiaObservationElement([offscreen], { name: '保存' }))
+      .toMatchObject({ status: 'unavailable', reason: 'offscreen', candidates: [] });
+    expect(selectUiaObservationElement([virtualized], { name: '保存' }))
+      .toMatchObject({ status: 'unavailable', reason: 'virtualized', candidates: [] });
+    expect(selectUiaObservationElement([virtualized, offscreen], { name: '保存' }))
+      .toMatchObject({ status: 'unavailable', reason: 'virtualized' });
+    const plan = selectUiaObservationElement([offscreen, uiaElement], { name: '保存' });
+    expect(plan.status).toBe('unique');
+    if (plan.status === 'unique') expect(plan.element.runtimeId).toBe('42.7.8');
+  });
+
+  it('非法树信号类型/负计数返回 invalid-query', () => {
+    const bad: Array<Record<string, unknown>> = [
+      { customDrawn: 'yes' }, { offscreenNodes: -1 }, { offscreenNodes: 1.5 },
+      { virtualizedNodes: Number.NaN }, { virtualizedNodes: '2' },
+    ];
+    for (const patch of bad) {
+      expect(selectUiaObservationElement([uiaElement], { name: '保存', ...patch } as never))
+        .toMatchObject({ status: 'unavailable', reason: 'invalid-query', candidates: [] });
+    }
+  });
+});

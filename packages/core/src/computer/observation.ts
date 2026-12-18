@@ -100,7 +100,9 @@ export type UiaObservationPlan =
   | { status: 'needs_confirmation'; reason: 'ambiguous-name' | 'result-truncated'; candidates: UiaElement[] }
   | {
       status: 'unavailable';
-      reason: 'empty' | 'invalid-query' | 'identity-missing' | 'rect-unverified' | 'outside-area';
+      reason:
+        | 'empty' | 'invalid-query' | 'identity-missing' | 'rect-unverified' | 'outside-area'
+        | 'custom-drawn' | 'offscreen' | 'virtualized';
       candidates: UiaElement[];
     };
 
@@ -118,23 +120,42 @@ export function selectUiaObservationElement(
   elements: readonly UiaElement[],
   query: {
     name?: string; controlType?: string; totalNodes?: number; truncated?: boolean;
-    area?: ObservationArea;
+    area?: ObservationArea; customDrawn?: boolean; offscreenNodes?: number; virtualizedNodes?: number;
   },
 ): UiaObservationPlan {
   if ((query.name !== undefined && !query.name.trim()) ||
       (query.controlType !== undefined && !query.controlType.trim()) ||
-      (query.area !== undefined && !isObservationArea(query.area))) {
+      (query.area !== undefined && !isObservationArea(query.area)) ||
+      (query.customDrawn !== undefined && typeof query.customDrawn !== 'boolean') ||
+      (query.offscreenNodes !== undefined &&
+        (!Number.isSafeInteger(query.offscreenNodes) || query.offscreenNodes < 0)) ||
+      (query.virtualizedNodes !== undefined &&
+        (!Number.isSafeInteger(query.virtualizedNodes) || query.virtualizedNodes < 0))) {
     return { status: 'unavailable', reason: 'invalid-query', candidates: [] };
+  }
+  // 自绘 UI 的 UIA 树不具备可信语义控件：整窗不可用，绝不把容器矩形当控件目标。
+  if (query.customDrawn === true) {
+    return { status: 'unavailable', reason: 'custom-drawn', candidates: [] };
   }
   const name = query.name?.trim().toLocaleLowerCase();
   const controlType = query.controlType?.trim().toLocaleLowerCase();
   const byName = elements.filter((element) =>
     (!name || element.name.toLocaleLowerCase() === name) &&
     (!controlType || element.controlType.toLocaleLowerCase() === controlType));
-  if (byName.length === 0) return { status: 'unavailable', reason: 'empty', candidates: [] };
+  if (byName.length === 0) {
+    if ((query.virtualizedNodes ?? 0) > 0) return { status: 'unavailable', reason: 'virtualized', candidates: [] };
+    if ((query.offscreenNodes ?? 0) > 0) return { status: 'unavailable', reason: 'offscreen', candidates: [] };
+    return { status: 'unavailable', reason: 'empty', candidates: [] };
+  }
+  // 离屏/虚拟化占位项没有可信矩形：若只命中这类节点，返回不可用而不是把它当唯一目标。
+  const usable = byName.filter((element) => element.isOffscreen !== true && element.virtualized !== true);
+  if (usable.length === 0) {
+    const reason = byName.some((element) => element.virtualized === true) ? 'virtualized' : 'offscreen';
+    return { status: 'unavailable', reason, candidates: [] };
+  }
   const matched = query.area === undefined
-    ? byName
-    : byName.filter((element) => spatialRectInArea(element.spatialRect, query.area!));
+    ? usable
+    : usable.filter((element) => spatialRectInArea(element.spatialRect, query.area!));
   if (matched.length === 0) return { status: 'unavailable', reason: 'outside-area', candidates: [] };
   const matches = [...matched].sort(compareUiaElements);
   if (matches.length > 1) {
