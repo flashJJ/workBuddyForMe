@@ -1,6 +1,7 @@
 /**
  * v7.9 Task 5：主进程 approach 编排注入契约（窗口/时钟/信号/移动全部注入，核心可单测）。
  */
+import type { DisplayGeometrySnapshot } from '@wbfm/shared/schemas';
 import type {
   PetApproachEvent,
   PetRoamingSignalSnapshot,
@@ -21,6 +22,7 @@ export interface ApproachCoordinatorDeps {
   clearTimeout?: typeof clearTimeout;
   getWindowGeneration: () => number;
   getSpatialContext: () => PetSpatialContext | null;
+  getDisplayGeometry?: () => DisplayGeometrySnapshot | null;
   getWorkArea: (bounds: Rect) => Rect | null;
   getPetSize: () => { width: number; height: number };
   getWindow: () => { isDestroyed(): boolean; getBounds(): Rect } | null;

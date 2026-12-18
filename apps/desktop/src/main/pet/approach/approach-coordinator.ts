@@ -3,23 +3,14 @@
  * 移动只经注入的 startMove（生产为 PetRoamingController 单程 pathDip → PetWindowMotionArbiter 唯一写窗）；
  * 不直接调用窗口写方法，不调用桌面输入/激活路由。
  */
-import {
-  ApproachController,
-  type ApproachDecision,
-  type ApproachPauseReason,
-  type ApproachWindowPosition,
-} from '@wbfm/shared/schemas';
+import { ApproachController, type ApproachDecision, type ApproachPauseReason, type ApproachWindowPosition } from '@wbfm/shared/schemas';
 import type { PetApproachEvent, PetSpatialContext } from '@wbfm/shared/pet';
 import type { RoamSnapshot } from '../motion/pet-roaming';
 import type { Rect } from '../pet-state';
 import {
-  approachAnchorTopLeft,
-  buildApproachBeginInput,
-  mapRoamPauseReason,
-  positionMatchesAnchor,
-  readApproachPauseReason,
-  windowPosition,
-  type ApproachRequestInput,
+  approachAnchorTopLeft, buildApproachBeginInput, isApproachTargetTravelSafe, isApproachTtlAllowed,
+  mapRoamPauseReason, normalizeApproachTarget, positionMatchesAnchor, readApproachPauseReason,
+  windowPosition, type ApproachRequestInput,
 } from './approach-context';
 import type { ApproachCoordinatorDeps } from './approach-contracts';
 
@@ -59,8 +50,14 @@ export class ApproachCoordinator {
 
     this.stopActiveMove('replaced');
     this.releaseTransport();
+    const displayGeometry = this.deps.getDisplayGeometry?.() ?? null;
+    const target = normalizeApproachTarget(request.target, displayGeometry);
+    if (!isApproachTtlAllowed(target, now)) return false;
+    const roamingAllowed = request.roamingAllowed === true &&
+      isApproachTargetTravelSafe(target, ctx, displayGeometry);
     const begin = buildApproachBeginInput({
-      input: request, ctx, workArea, petSize, sequence: ++this.sequence, now,
+      input: { ...request, target, roamingAllowed }, ctx, workArea, petSize,
+      sequence: ++this.sequence, now, displayGeometry,
     });
     const decision = this.controller.begin(begin);
     if (!decision.accepted) {
@@ -172,13 +169,13 @@ export class ApproachCoordinator {
   }
 
   reset(reason = 'window-changed'): void {
-    this.activeMovementId = null; this.releaseTransport(); this.lastEvent = null;
-    this.controller.cancel(reason);
+    this.stopActiveMove(reason); this.activeMovementId = null;
+    this.releaseTransport(); this.lastEvent = null; this.controller.cancel(reason);
   }
 
   dispose(): void {
-    this.activeMovementId = null; this.releaseTransport(); this.lastEvent = null;
-    this.controller.cancel('quit');
+    this.stopActiveMove('quit'); this.activeMovementId = null;
+    this.releaseTransport(); this.lastEvent = null; this.controller.cancel('quit');
   }
 
   private startApproachMovement(

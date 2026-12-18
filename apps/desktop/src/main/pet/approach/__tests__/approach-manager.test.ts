@@ -221,6 +221,21 @@ describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有�
     expect(manager.getRoamSnapshot().state).not.toBe('moving');
   });
 
+  it('渲染层 controlApproach 仅接受白名单载荷并可取消主进程移动', async () => {
+    const { manager, clock, windows } = createManager();
+    await manager.open('haru');
+    expect(manager.setApproachTarget({ action: 'set', target, roamingAllowed: true })).toBe(true);
+    clock.advance(100);
+    expect(windows[0]!.setBounds).toHaveBeenCalled();
+    expect(manager.controlApproach({ action: 'cancel', reason: 'user-cancelled', target })).toBe(false);
+    expect(manager.controlApproach({ action: 'confirm' })).toBe(false);
+    expect(manager.controlApproach({ action: 'cancel', reason: 'user-cancelled' })).toBe(true);
+    expect(eventsOf(windows[0]!.wc).at(-1)!.snapshot).toMatchObject({ phase: 'stopped' });
+    const writes = windows[0]!.setBounds.mock.calls.length;
+    clock.advance(1_000);
+    expect(windows[0]!.setBounds.mock.calls.length).toBe(writes);
+  });
+
   it('窗口关闭清理 approach 会话与事件，重开窗口不接收旧状态', async () => {
     const { manager, clock, windows } = createManager();
     await manager.open('haru');

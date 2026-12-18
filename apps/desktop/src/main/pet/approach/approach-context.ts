@@ -8,10 +8,13 @@ import {
   type ApproachPauseReason,
   type ApproachPlan,
   type ApproachWindowPosition,
+  type DisplayGeometrySnapshot,
   type SpatialTarget,
 } from '@wbfm/shared/schemas';
+import { PET_ATTENTION_MAX_TTL_MS } from '@wbfm/shared/pet';
 import type { PetRoamingSignalSnapshot, PetSpatialContext } from '@wbfm/shared/pet';
-import type { Rect } from '../pet-state';
+import { convertRect } from '../../computer/display/display-geometry-math';
+import { PET_EDGE_MARGIN, type Rect } from '../pet-state';
 
 export interface ApproachRequestInput {
   target: SpatialTarget;
@@ -47,6 +50,65 @@ export function mapRoamPauseReason(reason: string | null | undefined): ApproachP
   }
 }
 
+/**
+ * 真实 UIA/窗口观察返回 physicalGlobal；按同一 DisplayGeometry 规范化成 dipGlobal 后才进入锚点解析。
+ * 任一字段不匹配/换算失败保持原目标，由 resolveApproachAnchor fail-closed。
+ */
+export function normalizeApproachTarget(
+  target: SpatialTarget,
+  displayGeometry: DisplayGeometrySnapshot | null | undefined,
+): SpatialTarget {
+  const rect = target.targetRect;
+  if (!rect || rect.space !== 'physicalGlobal' || !displayGeometry) return target;
+  const display = displayGeometry.displays.find((candidate) =>
+    candidate.displayId === rect.displayId &&
+    candidate.geometryVersion === rect.geometryVersion &&
+    candidate.geometryVersion === displayGeometry.geometryVersion &&
+    candidate.scaleFactor === rect.scaleFactor);
+  if (!display) return target;
+  try {
+    const converted = convertRect(rect, 'physicalGlobal', 'dipGlobal', display);
+    return {
+      ...target,
+      targetRect: {
+        ...converted, space: 'dipGlobal', displayId: display.displayId,
+        scaleFactor: display.scaleFactor, geometryVersion: display.geometryVersion,
+        observedAt: rect.observedAt,
+      },
+    };
+  } catch {
+    return target;
+  }
+}
+
+/** TTL 不超过与 attention/指示共用的上限，避免超长 timer 溢出或两端口径不一致。 */
+export function isApproachTtlAllowed(target: SpatialTarget, now: number): boolean {
+  return target.expiresAt - target.observedAt <= PET_ATTENTION_MAX_TTL_MS &&
+    target.expiresAt - now <= PET_ATTENTION_MAX_TTL_MS;
+}
+
+/** 只读接近不升级写信任：仅 actionable=true、同显现代际 dipGlobal 且落在显示器 bounds 内才允许移动。 */
+export function isApproachTargetTravelSafe(
+  target: SpatialTarget,
+  ctx: PetSpatialContext,
+  displayGeometry: DisplayGeometrySnapshot | null | undefined,
+): boolean {
+  const rect = target.targetRect;
+  if (target.actionable !== true || !rect || rect.space !== 'dipGlobal' ||
+      rect.displayId !== ctx.displayId || rect.geometryVersion !== ctx.geometryVersion ||
+      rect.scaleFactor !== ctx.scaleFactor ||
+      !(rect.width > 0 && rect.height > 0) ||
+      ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)) return false;
+  const display = displayGeometry?.displays.find((candidate) =>
+    candidate.displayId === rect.displayId && candidate.geometryVersion === rect.geometryVersion &&
+    candidate.scaleFactor === rect.scaleFactor);
+  if (!display) return false;
+  const bounds = display.boundsDip;
+  return rect.x >= bounds.x && rect.y >= bounds.y &&
+    rect.x + rect.width <= bounds.x + bounds.width &&
+    rect.y + rect.height <= bounds.y + bounds.height;
+}
+
 /** 组装 controller 输入：display 用当前窗口所在显示器 DIP 工作区，movement 绑定当前窗口代际。 */
 export function buildApproachBeginInput(args: {
   input: ApproachRequestInput;
@@ -55,17 +117,23 @@ export function buildApproachBeginInput(args: {
   petSize: { width: number; height: number };
   sequence: number;
   now: number;
+  displayGeometry?: DisplayGeometrySnapshot | null;
 }): ApproachBeginInput {
   const { input, ctx, workArea, petSize, sequence, now } = args;
   const base = `approach-${ctx.windowGeneration}-${sequence}`;
+  const target = normalizeApproachTarget(input.target, args.displayGeometry);
+  // 水平内缩与漫游 clamp 的 PET_EDGE_MARGIN 同口径，避免边缘目标到点后因 clamp 被误判 position-mismatch。
+  const laneWidth = Math.max(0, workArea.width - PET_EDGE_MARGIN * 2);
   return {
-    target: input.target,
+    target,
     approach: {
       display: {
         displayId: ctx.displayId,
         geometryVersion: ctx.geometryVersion,
         scaleFactor: ctx.scaleFactor,
-        workAreaDip: { x: workArea.x, y: workArea.y, width: workArea.width, height: workArea.height },
+        workAreaDip: {
+          x: workArea.x + PET_EDGE_MARGIN, y: workArea.y, width: laneWidth, height: workArea.height,
+        },
       },
       petSize: { width: petSize.width, height: petSize.height },
       roamingAllowed: input.roamingAllowed === true,

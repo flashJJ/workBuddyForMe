@@ -9,6 +9,29 @@ import type {
 
 export const PET_APPROACH_EVENT_CHANNEL = 'pet:approach-event';
 export const PET_APPROACH_QUERY_CHANNEL = 'pet:get-approach';
+export const PET_APPROACH_CONTROL_CHANNEL = 'pet:approach-control';
+
+export type PetApproachControlAction = 'cancel' | 'reselect' | 'pause' | 'takeover' | 'confirm';
+
+export interface PetApproachControlRequest {
+  action: PetApproachControlAction;
+  reason?: string;
+}
+
+const CONTROL_ACTIONS: readonly string[] = ['cancel', 'reselect', 'pause', 'takeover', 'confirm'];
+
+/** 渲染层 → 主进程的受控 approach 操作（仅当前 pet sender 可用；不携带任意目标/坐标）。 */
+export function parsePetApproachControlRequest(raw: unknown): PetApproachControlRequest | null {
+  if (!record(raw)) return null;
+  if (Object.keys(raw).some((key) => key !== 'action' && key !== 'reason')) return null;
+  if (typeof raw.action !== 'string' || !CONTROL_ACTIONS.includes(raw.action)) return null;
+  if (raw.reason !== undefined &&
+      (typeof raw.reason !== 'string' || !/^[a-z0-9-]{1,40}$/.test(raw.reason))) return null;
+  return {
+    action: raw.action as PetApproachControlAction,
+    ...(raw.reason !== undefined ? { reason: raw.reason } : {}),
+  };
+}
 
 export interface PetApproachDisplay {
   displayId: string;

@@ -6,6 +6,7 @@ import { screen } from 'electron';
 import {
   normalizeAvatarModelId,
   PET_APPROACH_EVENT_CHANNEL,
+  parsePetApproachControlRequest,
   PET_ATTENTION_TARGET_CHANNEL,
   PET_DIRECTIVE_CANCEL_CHANNEL,
   PET_DIRECTIVE_REQUEST_CHANNEL,
@@ -57,6 +58,7 @@ import {
 } from './roaming/pet-roaming-signals';
 import { readWorkArea } from '../pet-sit/display-info';
 import { ApproachCoordinator } from './approach/approach-coordinator';
+import { windowPosition } from './approach/approach-context';
 import {
   PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
 } from '@wbfm/shared/pet';
@@ -232,6 +234,7 @@ export class PetManager {
       clearTimeout: deps.clearTimeout,
       getWindowGeneration: () => this.windowGeneration,
       getSpatialContext: () => this.getSpatialContext(),
+      getDisplayGeometry: () => this.readDisplayGeometry(),
       getWorkArea: (bounds) => readWorkArea(this.deps, bounds),
       getPetSize: () => this.runtime.windowSize(),
       getWindow: () => this.win,
@@ -387,6 +390,27 @@ export class PetManager {
   /** v7.9 Task 5：当前窗口绑定的 approach 状态快照（仅当前 pet sender 经 IPC 读取）。 */
   getApproachEvent(): PetApproachEvent | null {
     return this.isOpen() ? this.approach?.currentEvent() ?? null : null;
+  }
+
+  /** v7.9 Task 5：渲染层取消/暂停/确认/接管当前主进程 approach 会话（仅当前 pet sender）。 */
+  controlApproach(raw: unknown): boolean {
+    const parsed = parsePetApproachControlRequest(raw);
+    const approach = this.approach;
+    const win = this.win;
+    if (!parsed || !this.isOpen() || !approach || !win) return false;
+    const event = approach.currentEvent();
+    if (!event || event.snapshot.phase === 'stopped' || event.snapshot.phase === 'idle') return false;
+    if (parsed.action === 'pause') { approach.pause('user-paused'); return true; }
+    if (parsed.action !== 'confirm') {
+      approach.cancel(parsed.action === 'reselect' ? 'reselect'
+        : parsed.action === 'takeover' ? 'user-takeover' : (parsed.reason ?? 'cancelled'));
+      return true;
+    }
+    if (event.snapshot.phase === 'indicating') return true;
+    const ctx = this.getSpatialContext();
+    if (event.snapshot.phase !== 'arrived' || !event.snapshot.movementId || !ctx) return false;
+    approach.handleArrival(event.snapshot.movementId, windowPosition(win.getBounds(), ctx));
+    return true;
   }
 
   private emitRoamMotion(
@@ -745,6 +769,7 @@ export class PetManager {
         getSpatialContext: () => this.getSpatialContext(),
         getAttentionTarget: () => this.getExternalAttentionTarget(),
         getApproachEvent: () => this.getApproachEvent(),
+        controlApproach: (raw) => this.controlApproach(raw),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
         reportRoamingConfig: (raw) => this.reportRoamingConfig(raw),
         returnRoamHome: () => this.returnRoamHomeByUser(),

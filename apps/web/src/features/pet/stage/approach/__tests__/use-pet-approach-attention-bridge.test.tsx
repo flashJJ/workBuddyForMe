@@ -65,6 +65,34 @@ describe('v7.9 usePetApproachAttention 主进程 approach 事件订阅', () => {
     expect(kit.unsubscribe).toHaveBeenCalledTimes(1);
   });
 
+  it('远端会话下取消/确认/睡眠/卸载转发主进程控制，本地 rejected 不清空远端状态', () => {
+    const controlApproach = vi.fn(async () => true);
+    const kit = installBridge({ controlApproach });
+    const { result, rerender, unmount } = renderHook(
+      (props: { sleeping: boolean }) => usePetApproachAttention({
+        modelId: 'haru', sleeping: props.sleeping, now: () => 1200,
+      }),
+      { initialProps: { sleeping: false } },
+    );
+    const { decision, snapshot } = startApproach();
+    act(() => { kit.emit(makeEvent(snapshot, decision, 1)); });
+    expect(result.current.phase).toBe('approaching');
+
+    act(() => { result.current.cancel('user-cancelled'); });
+    expect(controlApproach).toHaveBeenCalledWith({ action: 'cancel', reason: 'user-cancelled' });
+    expect(result.current.phase).toBe('approaching');
+    expect(result.current.attentionTarget).not.toBeNull();
+
+    act(() => { result.current.confirmArrival(); });
+    expect(controlApproach).toHaveBeenCalledWith({ action: 'confirm' });
+
+    rerender({ sleeping: true });
+    expect(controlApproach).toHaveBeenCalledWith({ action: 'pause', reason: 'sleeping' });
+
+    unmount();
+    expect(controlApproach).toHaveBeenCalledWith({ action: 'cancel', reason: 'unmounted' });
+  });
+
   it('挂载时拉取当前快照（迟到渲染）；modelId 切换重置远端状态', async () => {
     const { snapshot, decision } = startApproach();
     const current = makeEvent(snapshot, decision, 5);

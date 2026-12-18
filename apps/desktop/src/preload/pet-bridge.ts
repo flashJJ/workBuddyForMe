@@ -24,6 +24,7 @@ const PET_ATTENTION_TARGET_CHANNEL = 'pet:attention-target';
 const PET_ATTENTION_TARGET_QUERY_CHANNEL = 'pet:get-attention-target';
 const PET_APPROACH_EVENT_CHANNEL = 'pet:approach-event';
 const PET_APPROACH_QUERY_CHANNEL = 'pet:get-approach';
+const PET_APPROACH_CONTROL_CHANNEL = 'pet:approach-control';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
 
@@ -126,6 +127,7 @@ export const petBridge: WbfmPetBridge = {
   getAttentionTarget: () => ipcRenderer.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL) as Promise<PetAttentionEnvelope | null>,
   onApproachEvent: (cb) => subscribe(PET_APPROACH_EVENT_CHANNEL, (payload) => cb(payload as PetApproachEvent)),
   getApproachEvent: () => ipcRenderer.invoke(PET_APPROACH_QUERY_CHANNEL) as Promise<PetApproachEvent | null>,
+  controlApproach: (request) => ipcRenderer.invoke(PET_APPROACH_CONTROL_CHANNEL, request) as Promise<boolean>,
   onRoamingMotion: (cb) => subscribe(PET_ROAMING_MOTION_CHANNEL, (payload) => {
     const event = parseRoamingMotionPayload(payload);
     if (event) cb(event);

@@ -13,8 +13,9 @@ import {
   type ApproachWindowPosition,
   type AttentionTarget,
 } from '@wbfm/shared/schemas';
-import { parsePetApproachEvent } from '@wbfm/shared/pet';
+import { parsePetApproachEvent, type PetApproachControlAction } from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
+import { forwardRemoteApproachControl, REJECTED_REMOTE_APPROACH_DECISION } from './approach-remote-control';
 import {
   adaptApproachSnapshotToAttentionTarget,
   readApproachAttentionDisplay,
@@ -55,10 +56,8 @@ export interface PetApproachAttention {
 }
 
 interface ApproachHookState {
-  snapshot: ApproachStateSnapshot;
-  decision: ApproachDecision | null;
-  generation: number;
-  display: ApproachAttentionDisplay | null;
+  snapshot: ApproachStateSnapshot; decision: ApproachDecision | null;
+  generation: number; display: ApproachAttentionDisplay | null;
 }
 
 function approachRequestSignature(request: PetApproachAttentionRequest): string {
@@ -109,22 +108,32 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     snapshot: initialController.snapshot(), decision: null, generation: 0, display: null,
   }));
   const [remote, setRemote] = React.useState<ApproachHookState | null>(null);
+  const remoteActiveRef = React.useRef(false);
 
   const readNow = React.useCallback((): number => {
     const clock = latestOptions.current.now;
     return clock ? clock() : Date.now();
   }, []);
 
+  const forwardRemoteControl = React.useCallback(
+    (action: PetApproachControlAction, reason?: string): boolean =>
+      forwardRemoteApproachControl(remoteActiveRef.current, action, reason),
+    [],
+  );
+
   const commit = React.useCallback((decision: ApproachDecision, nextDisplay?: ApproachAttentionDisplay | null): ApproachDecision => {
     const controller = controllerRef.current as ApproachController;
     if (nextDisplay !== undefined) displayRef.current = nextDisplay;
     const snapshot = controller.snapshot();
+    // 生产会话由主进程持有：本地无会话的 rejected 命令不得清掉主进程事件状态。
+    if (decision.accepted === false && snapshot.sessionId === null && remoteActiveRef.current) return decision;
     const activeKey = snapshot.sessionId !== null ? `${snapshot.sessionId}:${snapshot.epoch}` : null;
     if (activeKey === null) sessionKeyRef.current = null;
     else if (activeKey !== sessionKeyRef.current) {
       sessionKeyRef.current = activeKey;
       generationRef.current += 1;
     }
+    if (snapshot.sessionId !== null) remoteActiveRef.current = false;
     setRemote(null);
     setState({ snapshot, decision, generation: generationRef.current, display: displayRef.current });
     return decision;
@@ -134,17 +143,14 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     return commit((controllerRef.current as ApproachController).begin(input), readRequestDisplay(input));
   }, [commit]);
 
-  const onTarget = React.useCallback((target: unknown, now?: number): ApproachDecision => {
-    return commit((controllerRef.current as ApproachController).onTarget(target, now ?? readNow()));
-  }, [commit, readNow]);
+  const onTarget = React.useCallback((target: unknown, now?: number): ApproachDecision =>
+    commit((controllerRef.current as ApproachController).onTarget(target, now ?? readNow())), [commit, readNow]);
 
-  const reobserve = React.useCallback((target: unknown, now?: number): ApproachDecision => {
-    return commit((controllerRef.current as ApproachController).reobserve(target, now ?? readNow()));
-  }, [commit, readNow]);
+  const reobserve = React.useCallback((target: unknown, now?: number): ApproachDecision =>
+    commit((controllerRef.current as ApproachController).reobserve(target, now ?? readNow())), [commit, readNow]);
 
-  const onArrival = React.useCallback((callback: ApproachArrivalCallback, now?: number): ApproachDecision => {
-    return commit((controllerRef.current as ApproachController).onArrival(callback, now ?? readNow()));
-  }, [commit, readNow]);
+  const onArrival = React.useCallback((callback: ApproachArrivalCallback, now?: number): ApproachDecision =>
+    commit((controllerRef.current as ApproachController).onArrival(callback, now ?? readNow())), [commit, readNow]);
 
   const onPosition = React.useCallback((
     position: ApproachWindowPosition, observation?: ApproachObservationOptions,
@@ -156,25 +162,30 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
   const confirmArrival = React.useCallback((
     position?: ApproachWindowPosition | null, observation?: ApproachObservationOptions,
   ): ApproachDecision => {
+    if (forwardRemoteControl('confirm')) return REJECTED_REMOTE_APPROACH_DECISION;
     const optionsWithNow = { ...(observation ?? {}), now: observation?.now ?? readNow() };
     return commit((controllerRef.current as ApproachController).confirmArrival(position, optionsWithNow));
-  }, [commit, readNow]);
+  }, [commit, readNow, forwardRemoteControl]);
 
   const cancel = React.useCallback((reason?: string): ApproachDecision => {
+    const action: PetApproachControlAction = reason === 'reselect' ? 'reselect' : 'cancel';
+    if (forwardRemoteControl(action, reason)) return REJECTED_REMOTE_APPROACH_DECISION;
     return commit((controllerRef.current as ApproachController).cancel(reason));
-  }, [commit]);
+  }, [commit, forwardRemoteControl]);
 
-  const pause = React.useCallback((reason?: ApproachPauseReason): ApproachDecision => {
-    return commit((controllerRef.current as ApproachController).pause(reason));
-  }, [commit]);
+  const pause = React.useCallback((reason?: ApproachPauseReason): ApproachDecision =>
+    forwardRemoteControl('pause', reason) ? REJECTED_REMOTE_APPROACH_DECISION
+      : commit((controllerRef.current as ApproachController).pause(reason)), [commit, forwardRemoteControl]);
 
   const onUserTakeover = React.useCallback((): ApproachDecision => {
+    if (forwardRemoteControl('takeover')) return REJECTED_REMOTE_APPROACH_DECISION;
     return commit((controllerRef.current as ApproachController).onUserTakeover());
-  }, [commit]);
+  }, [commit, forwardRemoteControl]);
 
   const onWindowClosed = React.useCallback((windowGeneration?: number): ApproachDecision => {
+    if (forwardRemoteControl('cancel', 'window-closed')) return REJECTED_REMOTE_APPROACH_DECISION;
     return commit((controllerRef.current as ApproachController).onWindowClosed(windowGeneration));
-  }, [commit]);
+  }, [commit, forwardRemoteControl]);
 
   // modelId 切换：替换控制器并清空状态/派生目标，旧回调找不到新会话。
   React.useEffect(() => {
@@ -185,6 +196,7 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     displayRef.current = null;
     sessionKeyRef.current = null;
     requestSignatureRef.current = null;
+    remoteActiveRef.current = false;
     setRemote(null);
     setState({ snapshot: next.snapshot(), decision: null, generation: generationRef.current, display: null });
   }, [options.modelId]);
@@ -200,6 +212,7 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
       const event = parsePetApproachEvent(raw);
       if (!event) return;
       eventCount += 1;
+      remoteActiveRef.current = event.snapshot.phase !== 'stopped' && event.snapshot.phase !== 'idle';
       setRemote({
         snapshot: event.snapshot, decision: event.decision,
         generation: event.generation, display: event.display,
@@ -215,15 +228,20 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     return () => { cancelled = true; unsubscribe?.(); };
   }, [options.modelId]);
 
-  // 可用生命周期信号：睡眠/安静模式停止当前接近会话。
+  // 可用生命周期信号：睡眠/安静模式停止当前接近会话（本地或主进程远端会话均生效）。
   React.useEffect(() => {
     const sleeping = options.sleeping === true;
     const quiet = options.quiet === true;
     if (!sleeping && !quiet) return;
     const controller = controllerRef.current as ApproachController;
-    if (!controller.snapshot().sessionId) return;
+    const hasLocal = Boolean(controller.snapshot().sessionId);
+    if (!hasLocal && !remoteActiveRef.current) return;
+    if (remoteActiveRef.current) {
+      forwardRemoteControl(sleeping ? 'pause' : 'cancel', sleeping ? 'sleeping' : 'quiet');
+      return;
+    }
     commit(sleeping ? controller.pause('sleeping') : controller.cancel('quiet'));
-  }, [options.sleeping, options.quiet, commit]);
+  }, [options.sleeping, options.quiet, commit, forwardRemoteControl]);
 
   // 声明式请求：签名变化才重新开始；null 清除；睡眠/安静期间不启动。
   React.useEffect(() => {
@@ -251,11 +269,13 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
 
   // 卸载：清理当前会话与派生输入，旧回调无法继续驱动。
   React.useEffect(() => () => {
+    forwardRemoteControl('cancel', 'unmounted');
     controllerRef.current?.cancel('unmounted');
+    remoteActiveRef.current = false;
     displayRef.current = null;
     sessionKeyRef.current = null;
     requestSignatureRef.current = null;
-  }, []);
+  }, [forwardRemoteControl]);
 
   const view = remote ?? state;
   const clockNow = options.now ? options.now() : Date.now();

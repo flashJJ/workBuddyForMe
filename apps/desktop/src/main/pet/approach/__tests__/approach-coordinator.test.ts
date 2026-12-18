@@ -66,6 +66,12 @@ function setup() {
     }) as typeof clearTimeout,
     getWindowGeneration: () => 3,
     getSpatialContext: () => (destroyed ? null : CTX),
+    getDisplayGeometry: () => ({ geometryVersion: 7, observedAt: 1_000, displays: [{
+      displayId: 'd1', geometryVersion: 7, scaleFactor: 1.5, isPrimary: true,
+      boundsPhysical: { x: 0, y: 0, width: 2880, height: 1560 },
+      workAreaPhysical: { x: 0, y: 0, width: 2880, height: 1560 },
+      boundsDip: { x: 0, y: 0, width: 1920, height: 1040 }, observedAt: 1_000,
+    }] }),
     getWorkArea: () => WORK_AREA,
     getPetSize: () => PET_SIZE,
     getWindow: () => ({ isDestroyed: () => destroyed, getBounds: () => ({ ...BOUNDS }) }),

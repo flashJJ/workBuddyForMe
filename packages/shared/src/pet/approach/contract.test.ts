@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsePetApproachControlRequest } from './contract';
 import { petApproachInputSchema } from '../../schemas/pet-mcp';
 import {
   PET_APPROACH_EVENT_CHANNEL,
@@ -55,6 +56,18 @@ describe('v7.9 approach bridge 事件契约', () => {
     expect(parsePetApproachEvent(event({ snapshot: { ...snapshot, epoch: 1.5 } }))).toBeNull();
     expect(parsePetApproachEvent(event({ snapshot: { ...snapshot, intents: 'bad' } }))).toBeNull();
     expect(parsePetApproachEvent(event({ decision: { outcome: 1 } }))).toBeNull();
+  });
+});
+
+describe('v7.9 approach 控制契约', () => {
+  it('只允许白名单 action 与安全 reason；目标/坐标等额外字段一律拒绝', () => {
+    expect(parsePetApproachControlRequest({ action: 'cancel', reason: 'user-cancelled' }))
+      .toEqual({ action: 'cancel', reason: 'user-cancelled' });
+    expect(parsePetApproachControlRequest({ action: 'confirm' })).toEqual({ action: 'confirm' });
+    expect(parsePetApproachControlRequest({ action: 'set', target })).toBeNull();
+    expect(parsePetApproachControlRequest({ action: 'cancel', reason: '../x' })).toBeNull();
+    expect(parsePetApproachControlRequest({ action: 'cancel', target })).toBeNull();
+    expect(parsePetApproachControlRequest(null)).toBeNull();
   });
 });
 

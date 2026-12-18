@@ -227,6 +227,8 @@ describe('ApproachAnchorResolver', () => {
     const noGo = resolveApproachAnchor(target(), { ...anchorOptions, roamingAllowed: false });
     expect(noGo).toMatchObject({ status: 'look_in_place', movement: { required: false } });
     expect(noGo.anchor).toBeNull();
+    // 只读接近仍要求 actionable=true，避免把未确认/仅展示矩形直接升级为移动目标。
+    expect(resolveApproachAnchor(target({ actionable: false }), anchorOptions).status).toBe('unavailable');
   });
 
   it('多义/低置信/过期/非 DIP 或跨代际目标不生成可信移动锚点', () => {
