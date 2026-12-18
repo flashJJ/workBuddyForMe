@@ -1,27 +1,28 @@
 import {
   BROWSER_BLOCKED_OUTPUT,
-  BROWSER_READ_DEFAULT_CHARS,
   BROWSER_READ_MAX_CHARS,
+  DESKTOP_ACTION_DEFAULTS,
+  type BrowserClickRequest,
+  type BrowserCloseRequest,
+  type BrowserOpenRequest,
+  type BrowserReadRequest,
+  type BrowserSnapshotRequest,
+  type BrowserTypeRequest,
 } from '@wbfm/shared/schemas';
 import type { ComputerChannelClient } from '../../computer/channel-client';
 import { assertSafeUrlLiteral, ipv4ToInt, resolveAndAssertHost, SsrfBlockedError } from '../ssrf-guard';
 import type { Tool, ToolResult } from '../types';
 import {
-  argError,
   auditBlocked,
   browserFailure,
   call,
-  clickArgsSchema,
   degraded,
-  emptyArgsSchema,
   noRun,
   noSession,
-  openArgsSchema,
-  readArgsSchema,
   summaryOfOpen,
-  typeArgsSchema,
 } from './browser-tool-shared';
 import { createBrowserObserveTool } from './browser-observe-tool';
+import { normalizeToolAction } from './normalize-action';
 export { createBrowserObserveTool } from './browser-observe-tool';
 
 /**
@@ -29,6 +30,7 @@ export { createBrowserObserveTool } from './browser-observe-tool';
  * - 仅桌面端（控制通道）可用；纯 Web 模式降级不误计熔断失败；
  * - 会话按 runId 隔离（desktop 临时 session 分区）；
  * - 域名策略由门控与 desktop 导航复核双重执行；SSRF 在 core 侧先校验。
+ * v7.10 R1-5：所有参数统一经 normalizeDesktopAction（runId/policyDomains 仅来自 trustedContext）。
  */
 
 export function createBrowserOpenTool(client: ComputerChannelClient): Tool {
@@ -46,13 +48,16 @@ export function createBrowserOpenTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      if (!ctx.runId) return noRun();
-      const parsed = openArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
+      const runId = ctx.runId;
+      if (!runId) return noRun();
+      const args = normalizeToolAction('browser_open', rawArgs, {
+        runId,
+        ...(ctx.policyDomains ? { policyDomains: ctx.policyDomains } : {}),
+      }).normalized as unknown as BrowserOpenRequest;
 
       let safeUrl: URL;
       try {
-        safeUrl = assertSafeUrlLiteral(parsed.data.url);
+        safeUrl = assertSafeUrlLiteral(args.url);
         const host = safeUrl.hostname.replace(/^\[|\]$/g, '');
         // 域名需 DNS 校验；IP 字面量已在 assertSafeUrlLiteral 中判定
         if (ipv4ToInt(host) === null && !host.includes(':')) await resolveAndAssertHost(host);
@@ -62,17 +67,7 @@ export function createBrowserOpenTool(client: ComputerChannelClient): Tool {
         return { ok: false, output: `${BROWSER_BLOCKED_OUTPUT}（${reason}）`, summary: '网页目标被拒绝' };
       }
 
-      const response = await call(() =>
-        client.browserOpen(
-          {
-            runId: ctx.runId!,
-            url: safeUrl.toString(),
-            allowDomains: ctx.policyDomains?.allow ?? [],
-            denyDomains: ctx.policyDomains?.deny ?? [],
-          },
-          ctx.signal,
-        ),
-      );
+      const response = await call(() => client.browserOpen(args, ctx.signal));
       if (!response) return degraded();
       if (!response.ok) {
         auditBlocked(ctx, response.error ?? 'URL_REJECTED', response.blockedDomain);
@@ -92,7 +87,7 @@ export function createBrowserOpenTool(client: ComputerChannelClient): Tool {
 export function createBrowserReadTool(client: ComputerChannelClient): Tool {
   return {
     name: 'browser_read',
-    description: '读取隔离网页当前页面的纯文本内容（默认 8000 字符，最多 20000）。',
+    description: `读取隔离网页当前页面的纯文本内容（默认 ${DESKTOP_ACTION_DEFAULTS.browserReadMaxChars} 字符，最多 ${BROWSER_READ_MAX_CHARS}）。`,
     permission: 'read',
     parameters: {
       type: 'object',
@@ -101,21 +96,17 @@ export function createBrowserReadTool(client: ComputerChannelClient): Tool {
           type: 'integer',
           minimum: 1,
           maximum: BROWSER_READ_MAX_CHARS,
-          description: `返回字符上限，默认 ${BROWSER_READ_DEFAULT_CHARS}`,
+          description: `返回字符上限，默认 ${DESKTOP_ACTION_DEFAULTS.browserReadMaxChars}`,
         },
       },
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      if (!ctx.runId) return noRun();
-      const parsed = readArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const response = await call(() =>
-        client.browserRead(
-          { runId: ctx.runId!, maxChars: parsed.data.maxChars ?? BROWSER_READ_DEFAULT_CHARS },
-          ctx.signal,
-        ),
-      );
+      const runId = ctx.runId;
+      if (!runId) return noRun();
+      const args = normalizeToolAction('browser_read', rawArgs, { runId })
+        .normalized as unknown as BrowserReadRequest;
+      const response = await call(() => client.browserRead(args, ctx.signal));
       if (!response) return degraded();
       if (!response.ok) {
         return response.error === 'NO_SESSION' ? noSession() : browserFailure(response.error);
@@ -136,10 +127,11 @@ export function createBrowserSnapshotTool(client: ComputerChannelClient): Tool {
     permission: 'read',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      if (!ctx.runId) return noRun();
-      const parsed = emptyArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const response = await call(() => client.browserSnapshot({ runId: ctx.runId! }, ctx.signal));
+      const runId = ctx.runId;
+      if (!runId) return noRun();
+      const args = normalizeToolAction('browser_snapshot', rawArgs, { runId })
+        .normalized as unknown as BrowserSnapshotRequest;
+      const response = await call(() => client.browserSnapshot(args, ctx.signal));
       if (!response) return degraded();
       if (!response.ok) {
         return response.error === 'NO_SESSION' ? noSession() : browserFailure(response.error);
@@ -176,12 +168,11 @@ export function createBrowserClickTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      if (!ctx.runId) return noRun();
-      const parsed = clickArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const response = await call(() =>
-        client.browserClick({ runId: ctx.runId!, ...parsed.data }, ctx.signal),
-      );
+      const runId = ctx.runId;
+      if (!runId) return noRun();
+      const args = normalizeToolAction('browser_click', rawArgs, { runId })
+        .normalized as unknown as BrowserClickRequest;
+      const response = await call(() => client.browserClick(args, ctx.signal));
       if (!response) return degraded();
       if (!response.ok) {
         return response.error === 'NO_SESSION' ? noSession() : browserFailure(response.error);
@@ -212,15 +203,11 @@ export function createBrowserTypeTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      if (!ctx.runId) return noRun();
-      const parsed = typeArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const response = await call(() =>
-        client.browserType(
-          { runId: ctx.runId!, ...parsed.data, clear: parsed.data.clear ?? false },
-          ctx.signal,
-        ),
-      );
+      const runId = ctx.runId;
+      if (!runId) return noRun();
+      const args = normalizeToolAction('browser_type', rawArgs, { runId })
+        .normalized as unknown as BrowserTypeRequest;
+      const response = await call(() => client.browserType(args, ctx.signal));
       if (!response) return degraded();
       if (!response.ok) {
         return response.error === 'NO_SESSION' ? noSession() : browserFailure(response.error);
@@ -242,10 +229,11 @@ export function createBrowserCloseTool(client: ComputerChannelClient): Tool {
     permission: 'danger',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      if (!ctx.runId) return noRun();
-      const parsed = emptyArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const response = await call(() => client.browserClose({ runId: ctx.runId! }, ctx.signal));
+      const runId = ctx.runId;
+      if (!runId) return noRun();
+      const args = normalizeToolAction('browser_close', rawArgs, { runId })
+        .normalized as unknown as BrowserCloseRequest;
+      const response = await call(() => client.browserClose(args, ctx.signal));
       if (!response) return degraded();
       return {
         ok: true,

@@ -1,18 +1,10 @@
-import {
-  appLaunchArgsSchema,
-  uiaListArgsSchema,
-  windowFocusArgsSchema,
-} from '@wbfm/shared/schemas';
+import type { AppLaunchArgs, UiaListArgs, WindowFocusArgs } from '@wbfm/shared/schemas';
 import { ChannelUnavailableError, type ComputerChannelClient } from '../../computer/channel-client';
 import type { Tool, ToolResult } from '../types';
-import { ToolArgError } from '../types';
 import { DESKTOP_UNAVAILABLE_OUTPUT } from './input-tools';
+import { normalizeToolAction } from './normalize-action';
 
 /** v0.7 M2 窗口 / UIA / 应用启动工具组（window_list、uia_list 为 read 级，window_focus、app_launch 为 danger） */
-
-function argError(issues: { message: string }[]): ToolArgError {
-  return new ToolArgError(issues.map((i) => i.message).join('；'));
-}
 
 export function createWindowListTool(client: ComputerChannelClient): Tool {
   return {
@@ -20,7 +12,8 @@ export function createWindowListTool(client: ComputerChannelClient): Tool {
     description: '列出当前所有可见顶层窗口（标题、进程名、物理像素矩形、是否前台）。用于定位目标应用窗口。',
     permission: 'read',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
-    async run(_rawArgs, ctx): Promise<ToolResult> {
+    async run(rawArgs, ctx): Promise<ToolResult> {
+      normalizeToolAction('window_list', rawArgs);
       try {
         const { windows } = await client.windowList(ctx.signal);
         if (windows.length === 0) return { ok: true, output: '当前没有可见窗口。', summary: '窗口列表为空' };
@@ -54,10 +47,9 @@ export function createUiaListTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = uiaListArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
+      const args = normalizeToolAction('uia_list', rawArgs).normalized as unknown as UiaListArgs;
       try {
-        const res = await client.uiaList(parsed.data, ctx.signal);
+        const res = await client.uiaList(args, ctx.signal);
         if (res.elements.length === 0) {
           return { ok: true, output: `窗口 "${res.windowTitle}" 未枚举到可见控件（可能是自绘 UI，可改用 screen_snapshot 视觉定位）。`, summary: '无 UIA 控件' };
         }
@@ -96,11 +88,10 @@ export function createWindowFocusTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = windowFocusArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
+      const args = normalizeToolAction('window_focus', rawArgs).normalized as unknown as WindowFocusArgs;
       try {
-        await client.windowFocus(parsed.data, ctx.signal);
-        return { ok: true, output: `窗口已激活到前台（${parsed.data.title ?? `句柄 ${parsed.data.handle}`}）。`, summary: '窗口已激活' };
+        await client.windowFocus(args, ctx.signal);
+        return { ok: true, output: `窗口已激活到前台（${args.title ?? `句柄 ${args.handle}`}）。`, summary: '窗口已激活' };
       } catch (error) {
         if (error instanceof ChannelUnavailableError) {
           return { ok: true, output: DESKTOP_UNAVAILABLE_OUTPUT, summary: '窗口激活不可用（纯 Web 模式）' };
@@ -126,11 +117,10 @@ export function createAppLaunchTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = appLaunchArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
+      const args = normalizeToolAction('app_launch', rawArgs).normalized as unknown as AppLaunchArgs;
       try {
-        await client.appLaunch(parsed.data, ctx.signal);
-        return { ok: true, output: `已启动应用 "${parsed.data.target}"。窗口出现可能需要几秒，可用 window_list 确认后再操作。`, summary: `已启动 ${parsed.data.target}` };
+        await client.appLaunch(args, ctx.signal);
+        return { ok: true, output: `已启动应用 "${args.target}"。窗口出现可能需要几秒，可用 window_list 确认后再操作。`, summary: `已启动 ${args.target}` };
       } catch (error) {
         if (error instanceof ChannelUnavailableError) {
           return { ok: true, output: DESKTOP_UNAVAILABLE_OUTPUT, summary: '应用启动不可用（纯 Web 模式）' };

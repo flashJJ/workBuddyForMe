@@ -193,14 +193,16 @@ describe('控制通道（只读路由保留既有行为）', () => {
         },
       },
     });
-    const res = await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1' });
+    const res = await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1', maxElements: 80 });
     expect(res.status).toBe(200);
     expect(got).toEqual([{ runId: 'r1', maxElements: 80 }]);
+    // v7.10 R1-5：desktop 读路由不补默认值，缺默认字段拒绝
+    expect((await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1' })).status).toBe(422);
     expect((await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1', maxElements: 999 })).status).toBe(422);
 
     await channel.close();
     channel = await startComputerChannel({ handlers: { snapshot: async () => FAKE_SNAPSHOT } });
-    expect((await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1' })).status).toBe(404);
+    expect((await post(`${channel.url}/browser/observe`, channel.token, { runId: 'r1', maxElements: 80 })).status).toBe(404);
   });
 
   it('只读输入路由 /input/mouse-position 返回当前位置', async () => {
@@ -246,7 +248,7 @@ describe('控制通道（只读路由保留既有行为）', () => {
     channel = await startComputerChannel({
       handlers: { snapshot: async () => { throw new Error('boom'); } },
     });
-    expect((await post(`${channel.url}/screen/snapshot`, channel.token, {})).status).toBe(500);
+    expect((await post(`${channel.url}/screen/snapshot`, channel.token, { scope: 'fullscreen' })).status).toBe(500);
   });
 
   it('发现文件写入后可读回、删除后不存在', async () => {
@@ -260,7 +262,7 @@ describe('控制通道（只读路由保留既有行为）', () => {
     expect(info.url).toBe(channel.url);
     expect(info.token).toBe(channel.token);
     // 用读回的 token 实际调用一次只读路由，验证发现文件端到端可用
-    expect((await post(`${info.url}/screen/snapshot`, info.token, {})).status).toBe(200);
+    expect((await post(`${info.url}/screen/snapshot`, info.token, { scope: 'fullscreen' })).status).toBe(200);
 
     removeChannelDiscovery(file);
     expect(fs.existsSync(file)).toBe(false);

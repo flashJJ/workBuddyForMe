@@ -143,18 +143,18 @@ describe('computer channel client', () => {
     expect(result).toMatchObject({ ok: true, frameId: 'main' });
   });
 
-  it('非法参数在发请求前被 schema 拒绝', async () => {
+  it('v7.10 R1-5：协议层不二次 parse/补默认，缺少字段的 body 原样发送', async () => {
     fs.writeFileSync(infoPath, JSON.stringify(INFO));
-    let called = false;
-    const fetchImpl: typeof fetch = (async () => {
-      called = true;
+    let called = 0;
+    let seenBody = '';
+    const fetchImpl: typeof fetch = (async (_url: unknown, init?: RequestInit) => {
+      called += 1;
+      seenBody = String(init?.body ?? '');
       return new Response('{}', { status: 200 });
     }) as typeof fetch;
     const client = createComputerChannelClient({ infoPath, fetchImpl });
-    // 类型层面 region 可选，故意缺 region 验证运行时 refine 校验
-    await expect(
-      client.snapshot({ scope: 'region' } as never),
-    ).rejects.toThrow();
-    expect(called).toBe(false);
+    await client.snapshot({ scope: 'region' } as never);
+    expect(called).toBe(1);
+    expect(JSON.parse(seenBody)).toEqual({ scope: 'region' });
   });
 });

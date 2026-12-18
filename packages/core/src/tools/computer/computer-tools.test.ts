@@ -79,7 +79,13 @@ describe('键鼠工具组（danger 级）', () => {
   it('通道不可用时返回 ok:true 降级说明（不误计熔断）', async () => {
     const { client } = fakeClient('unavailable');
     for (const tool of createInputTools(client)) {
-      const args = tool.name === 'keyboard_type' ? { text: 'x' } : tool.name === 'keyboard_press' ? { keys: ['enter'] } : { x: 1, y: 1 };
+      const args = tool.name === 'keyboard_type'
+        ? { text: 'x' }
+        : tool.name === 'keyboard_press'
+          ? { keys: ['enter'] }
+          : tool.name === 'mouse_scroll'
+            ? { dx: 0, dy: 0 }
+            : { x: 1, y: 1 };
       const res = await tool.run(args, CTX);
       expect(res.ok).toBe(true);
       expect(res.output).toContain('纯 Web 模式');
@@ -90,6 +96,19 @@ describe('键鼠工具组（danger 级）', () => {
     const { client } = fakeClient();
     const tool = createInputTools(client).find((t) => t.name === 'keyboard_press')!;
     await expect(tool.run({ keys: ['win'] }, CTX)).rejects.toBeInstanceOf(ToolArgError);
+  });
+
+  it('v7.10 R1-5：工具层拒绝伪造受信任字段与未知字段，且不调用通道', async () => {
+    const { client, calls } = fakeClient();
+    const click = createInputTools(client).find((t) => t.name === 'mouse_click')!;
+    await expect(click.run({ x: 1, y: 2, ticketId: 'forged' }, CTX)).rejects.toBeInstanceOf(ToolArgError);
+    await expect(click.run({ x: 1, y: 2, extra: true }, CTX)).rejects.toBeInstanceOf(ToolArgError);
+    expect(calls).toHaveLength(0);
+    // 显式默认值与省略默认值均规范化到同一完整对象
+    await click.run({ x: 1, y: 2, button: 'left', double: false }, CTX);
+    expect(calls[0]).toEqual({
+      route: '/input/mouse-click', args: { x: 1, y: 2, button: 'left', double: false },
+    });
   });
 });
 

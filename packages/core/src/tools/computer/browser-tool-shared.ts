@@ -1,49 +1,13 @@
-import { z } from 'zod';
 import {
   BROWSER_BLOCKED_OUTPUT,
-  BROWSER_OBSERVE_MAX_ELEMENTS,
-  BROWSER_READ_MAX_CHARS,
   BROWSER_RUN_REQUIRED_OUTPUT,
   BROWSER_UNAVAILABLE_OUTPUT,
-  BROWSER_URL_MAX,
   type BrowserOpenResponse,
 } from '@wbfm/shared/schemas';
 import { ChannelUnavailableError } from '../../computer/channel-client';
 import type { ToolContext, ToolResult } from '../types';
-import { ToolArgError } from '../types';
 
-/** v2.13 M5：浏览器工具共享参数与降级/拒绝输出（外迁守行数门禁） */
-
-export const openArgsSchema = z.object({ url: z.string().min(1).max(BROWSER_URL_MAX) });
-export const readArgsSchema = z.object({
-  maxChars: z.number().int().min(1).max(BROWSER_READ_MAX_CHARS).optional(),
-});
-export const emptyArgsSchema = z.object({});
-export const observeArgsSchema = z.object({
-  maxElements: z.number().int().min(1).max(BROWSER_OBSERVE_MAX_ELEMENTS).optional(),
-});
-export const clickArgsSchema = z
-  .object({
-    selector: z.string().min(1).max(500).optional(),
-    text: z.string().min(1).max(500).optional(),
-  })
-  .refine((value) => value.selector !== undefined || value.text !== undefined, {
-    message: 'selector 与 text 至少提供一个',
-  });
-export const typeArgsSchema = z
-  .object({
-    selector: z.string().min(1).max(500).optional(),
-    text: z.string().min(1).max(500).optional(),
-    value: z.string().min(1).max(4000),
-    clear: z.boolean().optional(),
-  })
-  .refine((value) => value.selector !== undefined || value.text !== undefined, {
-    message: 'selector 与 text 至少提供一个',
-  });
-
-export function argError(issues: { message: string }[]): ToolArgError {
-  return new ToolArgError(issues.map((issue) => issue.message).join('；'));
-}
+/** v2.13 M5：浏览器工具共享降级/拒绝输出（外迁守行数门禁）；v7.10 起参数校验统一由 normalizeDesktopAction 负责 */
 
 export function degraded(): ToolResult {
   return { ok: true, output: BROWSER_UNAVAILABLE_OUTPUT, summary: '隔离网页不可用（纯 Web 模式）' };

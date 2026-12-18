@@ -156,6 +156,22 @@ describe('隔离网页工具（v2.13 M5）', () => {
     expect((await createBrowserObserveTool(offline.client).run({}, ctx())).output).toContain('纯 Web 模式');
   });
 
+  it('v7.10 R1-5：只读工具经统一规范化补默认，模型伪造 runId/受信任字段被拒绝', async () => {
+    const { client, calls } = fakeClient();
+    const read = createBrowserReadTool(client);
+    await expect(read.run({ runId: 'forged' }, ctx())).rejects.toThrow();
+    await expect(read.run({ maxChars: 10, ticketId: 'forged' }, ctx())).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+    await read.run({}, ctx());
+    expect(calls[0]).toEqual({ route: 'read', args: { runId: 'run-1', maxChars: 8000 } });
+    const observe = createBrowserObserveTool(client);
+    await observe.run({}, ctx());
+    expect(calls[1]).toEqual({ route: 'observe', args: { runId: 'run-1', maxElements: 80 } });
+    const open = createBrowserOpenTool(client);
+    await expect(open.run({ url: 'https://8.8.8.8', allowDomains: [] }, ctx())).rejects.toThrow();
+    expect(calls).toHaveLength(2);
+  });
+
   it('完整工具组包含七个浏览器工具', () => {
     const { client } = fakeClient();
     expect(createBrowserTools(client).map((tool) => tool.name)).toEqual([

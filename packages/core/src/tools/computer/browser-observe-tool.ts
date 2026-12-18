@@ -1,9 +1,14 @@
-import { BROWSER_OBSERVE_MAX_ELEMENTS } from '@wbfm/shared/schemas';
+import {
+  BROWSER_OBSERVE_MAX_ELEMENTS,
+  DESKTOP_ACTION_DEFAULTS,
+  type BrowserObserveRequest,
+} from '@wbfm/shared/schemas';
 import type { ComputerChannelClient } from '../../computer/channel-client';
 import type { Tool, ToolResult } from '../types';
 import {
-  argError, browserFailure, call, degraded, noRun, noSession, observeArgsSchema,
+  browserFailure, call, degraded, noRun, noSession,
 } from './browser-tool-shared';
+import { normalizeToolAction } from './normalize-action';
 
 const OUTPUT_ELEMENT_LIMIT = 60;
 
@@ -32,18 +37,17 @@ export function createBrowserObserveTool(client: ComputerChannelClient): Tool {
           type: 'integer',
           minimum: 1,
           maximum: BROWSER_OBSERVE_MAX_ELEMENTS,
-          description: `最多返回元素数（默认 80，上限 ${BROWSER_OBSERVE_MAX_ELEMENTS}）`,
+          description: `最多返回元素数（默认 ${DESKTOP_ACTION_DEFAULTS.browserObserveMaxElements}，上限 ${BROWSER_OBSERVE_MAX_ELEMENTS}）`,
         },
       },
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      if (!ctx.runId) return noRun();
-      const parsed = observeArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const response = await call(() =>
-        client.browserObserve({ runId: ctx.runId!, maxElements: parsed.data.maxElements ?? 80 }, ctx.signal),
-      );
+      const runId = ctx.runId;
+      if (!runId) return noRun();
+      const args = normalizeToolAction('browser_observe', rawArgs, { runId })
+        .normalized as unknown as BrowserObserveRequest;
+      const response = await call(() => client.browserObserve(args, ctx.signal));
       if (!response) return degraded();
       if (!response.ok) {
         return response.error === 'NO_SESSION' ? noSession() : browserFailure(response.error);

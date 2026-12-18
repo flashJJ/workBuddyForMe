@@ -1,13 +1,13 @@
-import { screenSnapshotArgsSchema, type ScreenSnapshotResponse } from '@wbfm/shared/schemas';
+import type { ScreenSnapshotArgs, ScreenSnapshotResponse } from '@wbfm/shared/schemas';
 import type { ComputerChannelClient } from '../../computer/channel-client';
 import { ChannelUnavailableError, createComputerChannelClient } from '../../computer/channel-client';
 import type { Tool, ToolResult } from '../types';
-import { ToolArgError } from '../types';
+import { normalizeToolAction } from './normalize-action';
 
 /**
  * v0.7 M1 屏幕感知工具：经 desktop 控制通道截取屏幕，供视觉模型解读。
  * 纯 Web 模式（无桌面端）返回 ok:true 的降级说明——属环境缺失而非工具失败，
- * 避免熔断器误计失败次数。
+ * 避免熔断器误计失败次数。v7.10 R1-5：参数经 normalizeDesktopAction 统一规范化（默认 scope=fullscreen）。
  */
 export function createScreenSnapshotTool(client: ComputerChannelClient): Tool {
   return {
@@ -39,14 +39,10 @@ export function createScreenSnapshotTool(client: ComputerChannelClient): Tool {
     },
 
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = screenSnapshotArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) {
-        throw new ToolArgError(parsed.error.issues.map((i) => i.message).join('；'));
-      }
-
+      const args = normalizeToolAction('screen_snapshot', rawArgs).normalized as unknown as ScreenSnapshotArgs;
       let snapshot: ScreenSnapshotResponse;
       try {
-        snapshot = await client.snapshot(parsed.data, ctx.signal);
+        snapshot = await client.snapshot(args, ctx.signal);
       } catch (error) {
         if (error instanceof ChannelUnavailableError) {
           return {

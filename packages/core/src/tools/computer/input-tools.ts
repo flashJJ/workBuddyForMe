@@ -1,26 +1,23 @@
 import {
-  keyboardPressArgsSchema,
-  keyboardTypeArgsSchema,
   KEY_NAMES,
-  mouseClickArgsSchema,
-  mouseMoveArgsSchema,
-  mouseScrollArgsSchema,
+  type KeyboardPressArgs,
+  type KeyboardTypeArgs,
+  type MouseClickArgs,
+  type MouseMoveArgs,
+  type MouseScrollArgs,
 } from '@wbfm/shared/schemas';
 import { ChannelUnavailableError, type ComputerChannelClient } from '../../computer/channel-client';
 import type { Tool, ToolResult } from '../types';
-import { ToolArgError } from '../types';
+import { normalizeToolAction } from './normalize-action';
 
 /**
  * v0.7 M2 键鼠工具组（全部 danger 级，走 HITL 确认）。
  * 坐标为真实屏幕物理像素（通常由 screen_snapshot 换算或 UIA 矩形中心点得出）。
+ * v7.10 R1-5：默认值与严格校验统一来自 normalizeDesktopAction，不再在工具层 safeParse/补默认。
  * 纯 Web 模式（通道不可用）返回 ok:true 降级说明，避免误计熔断失败。
  */
 export const DESKTOP_UNAVAILABLE_OUTPUT =
   '当前为纯 Web 模式（无桌面端运行）或桌面端控制通道未就绪，该桌面操作不可用。请告知用户：桌面 Agent 能力仅在桌面端运行时提供。';
-
-function argError(issues: { message: string }[]): ToolArgError {
-  return new ToolArgError(issues.map((i) => i.message).join('；'));
-}
 
 async function guard(fn: () => Promise<unknown>): Promise<string | null> {
   try {
@@ -51,11 +48,10 @@ export function createMouseMoveTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = mouseMoveArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const unavailable = await guard(() => client.mouseMove(parsed.data, ctx.signal));
+      const args = normalizeToolAction('mouse_move', rawArgs).normalized as unknown as MouseMoveArgs;
+      const unavailable = await guard(() => client.mouseMove(args, ctx.signal));
       if (unavailable) return degraded('鼠标移动不可用（纯 Web 模式）');
-      return { ok: true, output: `鼠标已移动到 (${parsed.data.x}, ${parsed.data.y})。`, summary: '鼠标已移动' };
+      return { ok: true, output: `鼠标已移动到 (${args.x}, ${args.y})。`, summary: '鼠标已移动' };
     },
   };
 }
@@ -78,11 +74,10 @@ export function createMouseClickTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = mouseClickArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const unavailable = await guard(() => client.mouseClick(parsed.data, ctx.signal));
+      const args = normalizeToolAction('mouse_click', rawArgs).normalized as unknown as MouseClickArgs;
+      const unavailable = await guard(() => client.mouseClick(args, ctx.signal));
       if (unavailable) return degraded('鼠标点击不可用（纯 Web 模式）');
-      const { x, y, button, double } = parsed.data;
+      const { x, y, button, double } = args;
       return {
         ok: true,
         output: `已在 (${x}, ${y}) 执行${double ? '双击' : '单击'}（${button}）。`,
@@ -106,11 +101,10 @@ export function createMouseScrollTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = mouseScrollArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const unavailable = await guard(() => client.mouseScroll(parsed.data, ctx.signal));
+      const args = normalizeToolAction('mouse_scroll', rawArgs).normalized as unknown as MouseScrollArgs;
+      const unavailable = await guard(() => client.mouseScroll(args, ctx.signal));
       if (unavailable) return degraded('滚动不可用（纯 Web 模式）');
-      return { ok: true, output: `已滚动（dy=${parsed.data.dy}, dx=${parsed.data.dx}）。`, summary: '滚轮已滚动' };
+      return { ok: true, output: `已滚动（dy=${args.dy}, dx=${args.dx}）。`, summary: '滚轮已滚动' };
     },
   };
 }
@@ -130,12 +124,11 @@ export function createKeyboardTypeTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = keyboardTypeArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const unavailable = await guard(() => client.keyboardType(parsed.data, ctx.signal));
+      const args = normalizeToolAction('keyboard_type', rawArgs).normalized as unknown as KeyboardTypeArgs;
+      const unavailable = await guard(() => client.keyboardType(args, ctx.signal));
       if (unavailable) return degraded('键盘输入不可用（纯 Web 模式）');
-      const preview = parsed.data.text.length > 50 ? `${parsed.data.text.slice(0, 50)}…` : parsed.data.text;
-      return { ok: true, output: `已输入 ${parsed.data.text.length} 个字符："${preview}"`, summary: `输入 ${parsed.data.text.length} 字符` };
+      const preview = args.text.length > 50 ? `${args.text.slice(0, 50)}…` : args.text;
+      return { ok: true, output: `已输入 ${args.text.length} 个字符："${preview}"`, summary: `输入 ${args.text.length} 字符` };
     },
   };
 }
@@ -160,11 +153,10 @@ export function createKeyboardPressTool(client: ComputerChannelClient): Tool {
       additionalProperties: false,
     },
     async run(rawArgs, ctx): Promise<ToolResult> {
-      const parsed = keyboardPressArgsSchema.safeParse(rawArgs);
-      if (!parsed.success) throw argError(parsed.error.issues);
-      const unavailable = await guard(() => client.keyboardPress(parsed.data, ctx.signal));
+      const args = normalizeToolAction('keyboard_press', rawArgs).normalized as unknown as KeyboardPressArgs;
+      const unavailable = await guard(() => client.keyboardPress(args, ctx.signal));
       if (unavailable) return degraded('组合键不可用（纯 Web 模式）');
-      return { ok: true, output: `已按下组合键：${parsed.data.keys.join('+')}。`, summary: `按键 ${parsed.data.keys.join('+')}` };
+      return { ok: true, output: `已按下组合键：${args.keys.join('+')}。`, summary: `按键 ${args.keys.join('+')}` };
     },
   };
 }

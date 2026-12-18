@@ -1,25 +1,9 @@
 import fs from 'node:fs';
 import { resolveDataPath } from '@wbfm/config';
 import {
-  browserClickRequestSchema,
-  browserCloseRequestSchema,
-  browserObserveRequestSchema,
-  browserOpenRequestSchema,
-  browserReadRequestSchema,
-  browserSnapshotRequestSchema,
-  browserTypeRequestSchema,
   COMPUTER_CHANNEL_FILE,
-  appLaunchArgsSchema,
   computerChannelInfoSchema,
-  keyboardPressArgsSchema,
-  keyboardTypeArgsSchema,
-  mouseClickArgsSchema,
-  mouseMoveArgsSchema,
-  mouseScrollArgsSchema,
-  screenSnapshotArgsSchema,
   displayGeometrySnapshotSchema,
-  uiaListArgsSchema,
-  windowFocusArgsSchema,
   type AppLaunchArgs,
   type BrowserActionResponse,
   type BrowserClickRequest,
@@ -49,7 +33,6 @@ import {
   type WindowFocusArgs,
   type WindowListResponse,
 } from '@wbfm/shared/schemas';
-import type { ZodType } from 'zod';
 
 /** 桌面端控制通道不可用（纯 Web 模式 / 通道未就绪 / 请求失败） */
 export class ChannelUnavailableError extends Error {
@@ -123,13 +106,16 @@ export function createComputerChannelClient(
     }
   }
 
-  async function post<T>(route: string, body: unknown, signal: AbortSignal | undefined, schema?: ZodType): Promise<T> {
+  /**
+   * v7.10 R1-5：协议层不再二次 parse/补默认/改写参数；参数已由 core 侧 normalizeDesktopAction 规范化，
+   * 直接发送给定对象，由 desktop 严格 schema 校验（不产生第二默认值来源）。
+   */
+  async function post<T>(route: string, body: unknown, signal: AbortSignal | undefined): Promise<T> {
     const info = getInfo();
     if (!info) {
       throw new ChannelUnavailableError('未检测到桌面端控制通道（发现文件缺失或无效）');
     }
-    // fail-fast：发请求前先过参数 schema，非法参数不占用网络往返
-    const payload = schema ? schema.parse(body ?? {}) : (body ?? {});
+    const payload = body ?? {};
     const timeout = AbortSignal.timeout(timeoutMs);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     let res: Response;
@@ -163,28 +149,24 @@ export function createComputerChannelClient(
 
   return {
     getInfo,
-    snapshot: (args, signal) => post('/screen/snapshot', args, signal, screenSnapshotArgsSchema),
+    snapshot: (args, signal) => post('/screen/snapshot', args, signal),
     displaysList: async (signal) => displayGeometrySnapshotSchema.parse(
       await post('/displays/list', {}, signal)),
-    mouseMove: (args, signal) => post('/input/mouse-move', args, signal, mouseMoveArgsSchema),
-    mouseClick: (args, signal) => post('/input/mouse-click', args, signal, mouseClickArgsSchema),
-    mouseScroll: (args, signal) => post('/input/mouse-scroll', args, signal, mouseScrollArgsSchema),
-    keyboardType: (args, signal) => post('/input/keyboard-type', args, signal, keyboardTypeArgsSchema),
-    keyboardPress: (args, signal) => post('/input/keyboard-press', args, signal, keyboardPressArgsSchema),
+    mouseMove: (args, signal) => post('/input/mouse-move', args, signal),
+    mouseClick: (args, signal) => post('/input/mouse-click', args, signal),
+    mouseScroll: (args, signal) => post('/input/mouse-scroll', args, signal),
+    keyboardType: (args, signal) => post('/input/keyboard-type', args, signal),
+    keyboardPress: (args, signal) => post('/input/keyboard-press', args, signal),
     windowList: (signal) => post('/windows/list', {}, signal),
-    windowFocus: (args, signal) => post('/windows/focus', args, signal, windowFocusArgsSchema),
-    appLaunch: (args, signal) => post('/app/launch', args, signal, appLaunchArgsSchema),
-    uiaList: (args, signal) => post('/uia/list', args, signal, uiaListArgsSchema),
-    browserOpen: (args, signal) => post('/browser/open', args, signal, browserOpenRequestSchema),
-    browserRead: (args, signal) => post('/browser/read', args, signal, browserReadRequestSchema),
-    browserSnapshot: (args, signal) =>
-      post('/browser/snapshot', args, signal, browserSnapshotRequestSchema),
-    browserObserve: (args, signal) =>
-      post('/browser/observe', args, signal, browserObserveRequestSchema),
-    browserClick: (args, signal) =>
-      post('/browser/click', args, signal, browserClickRequestSchema),
-    browserType: (args, signal) => post('/browser/type', args, signal, browserTypeRequestSchema),
-    browserClose: (args, signal) =>
-      post('/browser/close', args, signal, browserCloseRequestSchema),
+    windowFocus: (args, signal) => post('/windows/focus', args, signal),
+    appLaunch: (args, signal) => post('/app/launch', args, signal),
+    uiaList: (args, signal) => post('/uia/list', args, signal),
+    browserOpen: (args, signal) => post('/browser/open', args, signal),
+    browserRead: (args, signal) => post('/browser/read', args, signal),
+    browserSnapshot: (args, signal) => post('/browser/snapshot', args, signal),
+    browserObserve: (args, signal) => post('/browser/observe', args, signal),
+    browserClick: (args, signal) => post('/browser/click', args, signal),
+    browserType: (args, signal) => post('/browser/type', args, signal),
+    browserClose: (args, signal) => post('/browser/close', args, signal),
   };
 }
