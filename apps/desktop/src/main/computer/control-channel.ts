@@ -2,8 +2,9 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import type { ComputerChannelInfo } from '@wbfm/shared/schemas';
+import { INTERNAL_BROWSER_SESSION_CLOSE_PATH, type ComputerChannelInfo } from '@wbfm/shared/schemas';
 import { ROUTES, type Route } from './control';
+import { handleInternalCloseRequest } from './internal';
 import { isWriteRoutePath } from './control/routes';
 import { handleWriteRequest, sendWriteError } from './control/write-guard';
 import type { ComputerChannelHandlers, PetChannelAuth } from './control/types';
@@ -26,10 +27,24 @@ export function startComputerChannel(options: {
   token?: string;
   handlers: ComputerChannelHandlers;
   pet?: PetChannelAuth;
+  /** v7.10 R1-2：内部清理路由验证方的内部核销凭证（仅 main 持有；缺省清理路由 fail-closed） */
+  internalToken?: string;
+  /** v7.10 R1-4：仅关闭指定 runId 隔离会话（不触发 input/写 handler） */
+  internalCloseBrowserSession?: (runId: string) => Promise<void> | void;
 }): Promise<ComputerChannel> {
   const token = options.token ?? randomBytes(24).toString('hex');
   const server = http.createServer((req, res) => {
     const requestUrl = req.url ?? '';
+    const pathname = requestUrl.split('?')[0] ?? '';
+    // v7.10：内部清理路由不进入公开 ROUTES，带 query 也先命中（供 forbidden context 拦截）
+    if (pathname === INTERNAL_BROWSER_SESSION_CLOSE_PATH) {
+      handleInternalCloseRequest(req, res, {
+        computerToken: token,
+        internalToken: options.internalToken,
+        closeBrowserSession: options.internalCloseBrowserSession,
+      });
+      return;
+    }
     const route = ROUTES.find((r) => r.path === requestUrl);
     const isPetRoute = requestUrl.startsWith('/pet/') === true;
     if (isPetRoute) {

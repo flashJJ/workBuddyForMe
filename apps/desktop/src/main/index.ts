@@ -9,13 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  app,
-  BrowserWindow,
-  dialog,
-  globalShortcut,
-  ipcMain,
-  powerMonitor,
-  safeStorage,
+  app, BrowserWindow, dialog, globalShortcut, ipcMain, powerMonitor, safeStorage,
 } from 'electron';
 
 // Dev 调试：暴露 CDP 端口让 electron-mcp-server / Puppeteer 能连进来
@@ -26,6 +20,7 @@ if (process.env.WBFM_DEV) {
 import { DEV_SERVER_URL, resolveServerPath, resolveUserDataDir, resolveDataRoot } from './config';
 import { installAppMenu } from './menu';
 import { startCipherServer, type CipherEndpoint } from './cipher-server';
+import { captureDesktopInternalControlToken } from './computer/internal';
 import type { ComputerControl } from './computer/control-bootstrap';
 import { startAppComputerControl } from './computer/control/app-control';
 import { startManagedServer, type ManagedServer } from './server-manager';
@@ -50,6 +45,7 @@ import {
 } from './splash/session-reset';
 
 const isDev = !app.isPackaged || process.env.WBFM_DEV === '1';
+captureDesktopInternalControlToken(); // v7.10 R1-2：启动早期捕获并立即从 env 删除
 
 // 测试隔离：userData 覆盖必须发生在单实例锁之前（锁基于 userData 路径）
 const customUserData = resolveUserDataDir();

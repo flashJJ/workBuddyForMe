@@ -56,10 +56,12 @@ describe('server-manager 生命周期（TR-30.1）', () => {
     const onForked = vi.fn();
     const onHealthy = vi.fn();
 
+    const internalToken = 'a'.repeat(64);
     const server = await startManagedServer({
       userDataDir,
       serverPath: '/fake/server.js',
       cipher: { url: 'http://127.0.0.1:53000', token: 'cipher-tok' },
+      internalToken,
       forkImpl,
       waitImpl,
       portPicker: async () => 51999,
@@ -78,12 +80,39 @@ describe('server-manager 生命周期（TR-30.1）', () => {
     expect(options.env?.HOSTNAME).toBe('127.0.0.1');
     expect(options.env?.WBFM_SERVER_MANAGED).toBe('1');
     expect(options.env?.WBFM_TOKEN).toBe(server.token);
+    expect(options.env?.WBFM_INTERNAL_CONTROL_TOKEN).toBe(internalToken);
     expect(options.env?.WBFM_DATA_ROOT).toBe(path.join(userDataDir, 'data'));
     expect(options.execArgv?.some((a) => String(a).includes('cipher-bootstrap.cjs'))).toBe(true);
 
     const bootstrap = readFileSync(path.join(userDataDir, 'cipher-bootstrap.cjs'), 'utf8');
     expect(bootstrap).toContain('http://127.0.0.1:53000');
     expect(bootstrap).toContain('cipher-tok');
+  });
+
+  it('监听契约：即使 process.env.HOSTNAME 非回环也强制 127.0.0.1，并生成 32 字节内部凭证', async () => {
+    const userDataDir = makeDir();
+    const { child } = makeFakeChild();
+    const previousHostname = process.env.HOSTNAME;
+    process.env.HOSTNAME = '0.0.0.0';
+    let forkOptions: ForkOptions | undefined;
+    try {
+      await startManagedServer({
+        userDataDir,
+        serverPath: '/fake/server.js',
+        cipher: { url: 'http://127.0.0.1:53000', token: 'cipher-tok' },
+        forkImpl: (_p, _a, options) => {
+          forkOptions = options;
+          return child;
+        },
+        waitImpl: async () => undefined,
+        portPicker: async () => 52001,
+      });
+    } finally {
+      if (previousHostname === undefined) delete process.env.HOSTNAME;
+      else process.env.HOSTNAME = previousHostname;
+    }
+    expect(forkOptions?.env?.HOSTNAME).toBe('127.0.0.1');
+    expect(forkOptions?.env?.WBFM_INTERNAL_CONTROL_TOKEN).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('健康检查失败时回收已 fork 的服务子进程（不留孤儿）', async () => {

@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { fork, spawn, type ChildProcess, type ForkOptions } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  INTERNAL_CONTROL_TOKEN_ENV,
+  INTERNAL_CONTROL_TOKEN_MIN_LENGTH,
+} from '@wbfm/shared/schemas';
 import { HEALTH_TIMEOUT_MS, HEALTH_INTERVAL_MS, STOP_TIMEOUT_MS, resolveDataRoot, resolveNodeRuntimePath } from './config';
+import { getDesktopInternalControlToken } from './computer/internal';
 import { renderCipherBootstrap } from './cipher-bootstrap';
 import { getFreePort, waitForServer } from './wait-for-server';
 
@@ -14,10 +19,15 @@ export interface CipherRef {
   token: string;
 }
 
+/** 托管 fork 监听契约（v7.10 R1-2）：强制绑定回环，非回环写能力 fail-closed */
+export const MANAGED_LOOPBACK_HOST = '127.0.0.1';
+
 export interface StartServerOptions {
   userDataDir: string;
   serverPath: string;
   cipher: CipherRef;
+  /** v7.10：desktop main 持有的内部核销凭证（仅注入 core 闭包；不落盘/不进发现文件） */
+  internalToken?: string;
   /** 应用版本（主进程 app.getVersion()）；注入给托管服务供 health/system API 读取 */
   appVersion?: string;
   /** v4.5：启动画面阶段打点 */
@@ -53,7 +63,10 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
 
   const port = await pickPort();
   const token = randomBytes(24).toString('hex');
-  const url = `http://127.0.0.1:${port}`;
+  const internalToken = options.internalToken && options.internalToken.length >= INTERNAL_CONTROL_TOKEN_MIN_LENGTH
+    ? options.internalToken
+    : getDesktopInternalControlToken();
+  const url = `http://${MANAGED_LOOPBACK_HOST}:${port}`;
 
   const bootstrapPath = path.join(userDataDir, 'cipher-bootstrap.cjs');
   fs.mkdirSync(userDataDir, { recursive: true });
@@ -74,9 +87,11 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
       ...process.env,
       NODE_ENV: 'production',
       PORT: String(port),
-      HOSTNAME: '127.0.0.1',
+      // v7.10 R1-2 监听契约：覆盖 process.env.HOSTNAME，固定回环绑定
+      HOSTNAME: MANAGED_LOOPBACK_HOST,
       WBFM_SERVER_MANAGED: '1',
       WBFM_TOKEN: token,
+      [INTERNAL_CONTROL_TOKEN_ENV]: internalToken,
       WBFM_DATA_ROOT: resolveDataRoot(userDataDir),
       // 内置 node 直接 spawn 时没有 npm_package_version，显式注入防安装版 health 报 0.1.0
       APP_VERSION: options.appVersion ?? process.env.npm_package_version ?? '0.0.0-dev',

@@ -24,6 +24,7 @@ import { createPowerShellRunner } from './ps';
 import { createClickOverlay, type ClickOverlay } from './overlay';
 import { createBrowserSessionManager } from '../browser/browser-session';
 import { createPetChannelHandlers, type PetCommandTarget } from '../pet/mcp/pet-channel';
+import { getDesktopInternalControlToken } from './internal';
 import { createPetEndpointAuth, resolvePetEndpointsFile } from '../pet/mcp/pet-token';
 import { createDesktopApproachReobserver } from '../pet/approach/approach-desktop-reobserve';
 import type { ApproachReobserveFn } from '../pet/approach/approach-reobserve';
@@ -43,6 +44,8 @@ export interface ComputerControl {
 export async function startComputerControl(deps: {
   userDataDir: string;
   isPackaged: boolean;
+  /** v7.10 R1-2：内部清理路由双凭证之一（仅 main 闭包传入） */
+  internalToken?: string;
   getMainWindow: () => BrowserWindow | null;
   /** v5.7 Pet MCP：桌面端命令入口；未注入时 /pet/* 仍可鉴权但返回不可用 */
   getPetManager?: () => (PetCommandTarget & {
@@ -172,7 +175,15 @@ export async function startComputerControl(deps: {
       petStatus: petHandlers.petStatus,
       petCommand: petHandlers.petCommand,
     };
-    channel = await startComputerChannel({ handlers, pet: petAuth });
+    channel = await startComputerChannel({
+      handlers,
+      pet: petAuth,
+      internalToken: deps.internalToken ?? getDesktopInternalControlToken(),
+      // v7.10 R1-4：仅回收指定 runId 隔离会话，不触碰 input/click/type
+      internalCloseBrowserSession: async (runId) => {
+        await browserSessions.close(runId);
+      },
+    });
     discoveryFile = resolveComputerChannelFile(deps.userDataDir, deps.isPackaged);
     writeChannelDiscovery(discoveryFile, {
       version: 1,
