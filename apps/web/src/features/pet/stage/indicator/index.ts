@@ -1,0 +1,42 @@
+/** v7.9 Task 6：非拦截目标指示/歧义确认/生命周期（pet 渲染层安全裁剪，无桌面 overlay 写入） */
+export { TargetHighlightLayer } from './target-highlight-layer';
+export type { TargetHighlightLayerProps } from './target-highlight-layer';
+export { TargetConfirmPrompt } from './target-confirm-prompt';
+export type { TargetConfirmPromptProps } from './target-confirm-prompt';
+export { useTargetIndicator } from './use-target-indicator';
+export { useIndicatorSpatialContext } from './use-indicator-spatial-context';
+export {
+  INDICATOR_COPY,
+  INDICATOR_LOW_CONFIDENCE,
+  INDICATOR_MAX_CANDIDATES,
+  deriveIndicatorSessionKey,
+  evaluateIndicatorGate,
+  normalizeIndicatorCandidates,
+  readIndicatorExpiresAt,
+  readIndicatorTarget,
+  resolveTargetIndicatorView,
+} from './indicator-contract';
+export type {
+  IndicatorCandidate,
+  IndicatorCopy,
+  IndicatorGateDecision,
+  IndicatorGateInput,
+  IndicatorInvalidationReason,
+  IndicatorOrigin,
+  IndicatorViewInput,
+  TargetIndicatorActionPayload,
+  TargetIndicatorActions,
+  TargetIndicatorController,
+  TargetIndicatorView,
+  UseTargetIndicatorOptions,
+} from './indicator-contract';
+export {
+  projectIndicatorGeometry,
+  resolveIndicatorPromptPlacement,
+} from './indicator-geometry';
+export type {
+  IndicatorEdge,
+  IndicatorGeometry,
+  IndicatorPromptPlacement,
+  IndicatorRect,
+} from './indicator-geometry';

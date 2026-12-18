@@ -1,0 +1,242 @@
+// @vitest-environment jsdom
+import * as React from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApproachStateSnapshot, SpatialTarget } from '@wbfm/shared/schemas';
+import type { PetSpatialContext } from '@wbfm/shared/pet';
+import {
+  TargetConfirmPrompt, TargetHighlightLayer, evaluateIndicatorGate, projectIndicatorGeometry,
+  resolveIndicatorPromptPlacement, resolveTargetIndicatorView, useTargetIndicator,
+  type IndicatorCandidate, type TargetIndicatorView,
+} from '..';
+
+const BASE_TIME = 1_700_000_000_000;
+const viewport = { width: 270, height: 480 };
+const context: PetSpatialContext = {
+  windowGeneration: 3, x: 100, y: 100, width: 270, height: 480,
+  displayId: 'd1', geometryVersion: 7, scaleFactor: 1.5, observedAt: BASE_TIME,
+};
+const rect = {
+  space: 'dipGlobal' as const, x: 200, y: 250, width: 120, height: 80,
+  displayId: 'd1', scaleFactor: 1.5, geometryVersion: 7, observedAt: BASE_TIME,
+};
+
+function makeTarget(overrides: Partial<SpatialTarget> = {}): SpatialTarget {
+  return {
+    targetId: 'target-1', observationGeneration: 4,
+    providerIdentity: { provider: 'uia', windowHandle: '0xA', processId: 42, uiaPath: 'window/button' },
+    kind: 'button', verificationState: 'verified', actionable: true, confidence: 0.95,
+    targetRect: { ...rect }, approachAnchor: null,
+    observedAt: BASE_TIME, expiresAt: BASE_TIME + 5000, ...overrides,
+  };
+}
+
+function makeSnapshot(overrides: Partial<ApproachStateSnapshot> = {}): ApproachStateSnapshot {
+  return {
+    phase: 'indicating', epoch: 1, sessionId: 'target-1@4:s1', activityId: 'activity-1:s1',
+    target: makeTarget(), plan: null, indication: null, movementId: 'roam-1:s1',
+    windowGeneration: 3, lastPosition: null, stopReason: null, intents: [], ...overrides,
+  };
+}
+
+function makeCandidate(id: string, x: number): IndicatorCandidate {
+  return {
+    candidateId: id, labelSummary: `候选 ${id}`, confidence: 0.8,
+    target: makeTarget({ targetId: `target-${id}`, targetRect: { ...rect, x } }),
+  };
+}
+
+type ViewInput = {
+  snapshot?: ApproachStateSnapshot; candidates?: IndicatorCandidate[]; selectedCandidateId?: string | null;
+};
+
+function makeView(input: ViewInput = {}): TargetIndicatorView {
+  const view = resolveTargetIndicatorView({
+    snapshot: input.snapshot ?? makeSnapshot(), generation: 1, now: BASE_TIME,
+    gate: evaluateIndicatorGate({ origin: 'user-request' }),
+    candidates: input.candidates, selectedCandidateId: input.selectedCandidateId ?? null,
+  });
+  if (!view) throw new Error('expected indicator view');
+  return view;
+}
+
+function geometryFor(view: TargetIndicatorView) {
+  return projectIndicatorGeometry({ rect: view.rect, viewport, context });
+}
+
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(BASE_TIME); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('v7.9 Task 6 TargetHighlightLayer 非拦截边界', () => {
+  it('根节点与所有装饰 pointer-events:none，无焦点/可聚焦控件或新窗口', () => {
+    const view = makeView();
+    const geometry = geometryFor(view);
+    expect(geometry?.frame).not.toBeNull();
+    const { container } = render(<TargetHighlightLayer view={view} geometry={geometry} />);
+    const root = screen.getByTestId('pet-target-highlight-layer');
+    expect(root.getAttribute('aria-hidden')).toBe('true');
+    expect(root.getAttribute('data-indicator-session')).toBe(view.sessionKey);
+    expect(root.getAttribute('data-indicator-tone')).toBe('confident');
+    const all: HTMLElement[] = [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))];
+    expect(all).toHaveLength(container.querySelectorAll('*').length);
+    for (const element of all) expect(element.style.pointerEvents).toBe('none');
+    expect(root.querySelectorAll(
+      'button, a, input, select, textarea, [tabindex], [autofocus], [contenteditable="true"]',
+    )).toHaveLength(0);
+    expect(screen.getByTestId('pet-target-highlight-frame')).toBeTruthy();
+    expect(screen.getByTestId('pet-target-highlight-leader')).toBeTruthy();
+    expect(screen.getByTestId('pet-target-highlight-marker')).toBeTruthy();
+    expect(screen.getByTestId('pet-target-highlight-label')).toBeTruthy();
+  });
+
+  it('无几何上下文时不伪造框/标记/引线，仅保留不确定范围标签；低置信使用不确定文案', () => {
+    const low = makeView({
+      snapshot: makeSnapshot({
+        target: makeTarget({ confidence: 0.5, actionable: false, verificationState: 'unverified' }),
+      }),
+    });
+    expect(low.tone).toBe('uncertain');
+    const { container } = render(<TargetHighlightLayer view={low} geometry={null} />);
+    expect(container.querySelector('[data-testid="pet-target-highlight-frame"]')).toBeNull();
+    expect(container.querySelector('[data-testid="pet-target-highlight-leader"]')).toBeNull();
+    expect(container.querySelector('[data-testid="pet-target-highlight-marker"]')).toBeNull();
+    const label = screen.getByTestId('pet-target-highlight-label');
+    expect(label.textContent).toBe('可能在这附近');
+    expect(label.style.pointerEvents).toBe('none');
+  });
+});
+
+describe('v7.9 Task 6 TargetConfirmPrompt 最小确认交互', () => {
+  it('多义候选列出全部且不自动选第一个；确认需显式选择；按钮不自动聚焦', () => {
+    const candidates = [makeCandidate('a', 200), makeCandidate('b', 250)];
+    const view = makeView({ candidates });
+    const geometry = geometryFor(view);
+    const placement = resolveIndicatorPromptPlacement({
+      viewport, avoid: geometry?.frame ?? null, candidateCount: view.candidates.length,
+    });
+    const onSelectCandidate = vi.fn(() => true);
+    const onConfirm = vi.fn(() => true);
+    const onReselect = vi.fn(() => true);
+    const onCancel = vi.fn();
+    const props = { view, placement, onSelectCandidate, onConfirm, onReselect, onCancel };
+    const { rerender, container } = render(<TargetConfirmPrompt {...props} selectedCandidateId={null} />);
+    const root = screen.getByTestId('pet-target-confirm-prompt');
+    expect(root.getAttribute('data-pet-indicator-interactive')).toBe('true');
+    expect(root.getAttribute('data-indicator-requires-selection')).toBe('true');
+    expect(root.style.pointerEvents).toBe('auto');
+    expect(screen.getByTestId('pet-target-confirm-title').textContent).toBe('可能是指下面哪一个？');
+    const candidateA = screen.getByTestId('pet-target-candidate-a');
+    const candidateB = screen.getByTestId('pet-target-candidate-b');
+    expect(candidateA.getAttribute('data-selected')).toBe('false');
+    expect(candidateB.getAttribute('data-selected')).toBe('false');
+    const confirm = screen.getByTestId('pet-target-confirm') as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(candidateB);
+    expect(onSelectCandidate).toHaveBeenCalledWith('b');
+    expect(container.querySelector('[autofocus]')).toBeNull();
+    for (const button of Array.from(root.querySelectorAll('button'))) {
+      expect(button.getAttribute('tabindex')).toBe('-1');
+      expect(button.getAttribute('autofocus')).toBeNull();
+    }
+    rerender(<TargetConfirmPrompt {...props} selectedCandidateId="b" />);
+    expect(screen.getByTestId('pet-target-candidate-b').getAttribute('data-selected')).toBe('true');
+    const enabledConfirm = screen.getByTestId('pet-target-confirm') as HTMLButtonElement;
+    expect(enabledConfirm.disabled).toBe(false);
+    fireEvent.click(enabledConfirm);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('pet-target-reselect'));
+    expect(onReselect).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('pet-target-cancel'));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('低置信单目标使用不确定语气；无 placement 或已确认时不渲染', () => {
+    const low = makeView({
+      snapshot: makeSnapshot({ target: makeTarget({ confidence: 0.4, actionable: false }) }),
+    });
+    const placement = resolveIndicatorPromptPlacement({ viewport, avoid: null });
+    const handlers = {
+      selectedCandidateId: null, onSelectCandidate: () => true, onConfirm: () => true,
+      onReselect: () => true, onCancel: () => undefined,
+    };
+    const { rerender, container } = render(
+      <TargetConfirmPrompt view={low} placement={placement} {...handlers} />,
+    );
+    expect(screen.getByTestId('pet-target-confirm-title').textContent).toBe('可能是这个，是吗？');
+    expect(screen.getByTestId('pet-target-confirm-hint').textContent).toContain('不确定');
+    expect(screen.queryByTestId('pet-target-candidate-list')).toBeNull();
+    expect(container.textContent).not.toContain('已识别');
+    rerender(<TargetConfirmPrompt view={low} placement={null} {...handlers} />);
+    expect(container.firstChild).toBeNull();
+    const confirmed = makeView({ snapshot: makeSnapshot(), selectedCandidateId: null });
+    rerender(<TargetConfirmPrompt view={{ ...confirmed, confirmed: true, promptVisible: false }} placement={placement} {...handlers} />);
+    expect(container.firstChild).toBeNull();
+  });
+});
+
+function IndicatorHarness({
+  snapshot,
+  onConfirm,
+  onCancel,
+}: {
+  snapshot: ApproachStateSnapshot | null;
+  onConfirm: () => void;
+  onCancel: (payload: { reason: string }) => void;
+}) {
+  const indicator = useTargetIndicator({
+    snapshot,
+    generation: 1,
+    spatialContext: context,
+    viewport,
+    actions: { onConfirm, onCancel },
+  });
+  return (
+    <>
+      {indicator.view && (
+        <TargetHighlightLayer view={indicator.view} geometry={indicator.geometry} />
+      )}
+      {indicator.view?.promptVisible && (
+        <TargetConfirmPrompt
+          view={indicator.view}
+          placement={indicator.promptPlacement}
+          selectedCandidateId={indicator.selectedCandidateId}
+          onSelectCandidate={indicator.selectCandidate}
+          onConfirm={indicator.confirm}
+          onReselect={indicator.reselect}
+          onCancel={() => indicator.cancel('user-cancelled')}
+        />
+      )}
+    </>
+  );
+}
+
+describe('v7.9 Task 6 PetStage 渲染条件集成（无会话不渲染）', () => {
+  it('无会话时无高亮/无确认；有会话时确认隐藏提示保留高亮，取消移除全部', () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    const { container, rerender } = render(
+      <IndicatorHarness snapshot={null} onConfirm={onConfirm} onCancel={onCancel} />,
+    );
+    expect(container.firstChild).toBeNull();
+
+    rerender(<IndicatorHarness snapshot={makeSnapshot()} onConfirm={onConfirm} onCancel={onCancel} />);
+    expect(screen.getByTestId('pet-target-highlight-layer')).toBeTruthy();
+    expect(screen.getByTestId('pet-target-confirm-prompt')).toBeTruthy();
+
+    fireEvent.pointerDown(screen.getByTestId('pet-target-confirm'));
+    expect(screen.getByTestId('pet-target-confirm-prompt')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('pet-target-confirm'));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('pet-target-confirm-prompt')).toBeNull();
+    expect(screen.getByTestId('pet-target-highlight-layer')).toBeTruthy();
+
+    rerender(<IndicatorHarness snapshot={makeSnapshot({ epoch: 2, sessionId: 'target-1@5:s2' })} onConfirm={onConfirm} onCancel={onCancel} />);
+    expect(screen.getByTestId('pet-target-confirm-prompt')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('pet-target-cancel'));
+    expect(onCancel).toHaveBeenCalledWith(expect.objectContaining({ reason: 'user-cancelled' }));
+    expect(screen.queryByTestId('pet-target-highlight-layer')).toBeNull();
+    expect(screen.queryByTestId('pet-target-confirm-prompt')).toBeNull();
+  });
+});

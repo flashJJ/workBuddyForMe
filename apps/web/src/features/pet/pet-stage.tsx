@@ -45,6 +45,10 @@ import { useDevAttentionTarget } from './stage/spatial/use-dev-attention-target'
 import { useExternalAttentionTarget } from './stage/spatial/use-external-attention-target';
 import { usePetApproachAttention, type PetApproachAttentionRequest } from './stage/approach/use-pet-approach-attention';
 import { selectPetStageAttentionTarget } from './stage/approach/pet-stage-attention';
+import {
+  TargetConfirmPrompt, TargetHighlightLayer, useTargetIndicator,
+  type IndicatorCandidate, type IndicatorOrigin,
+} from './stage/indicator';
 import { reportPetUiRect, usePetHitProxy } from './stage/hit-proxy';
 import { usePetBackgroundHit } from './stage/settings/use-pet-background-hit';
 import { PetSubtitleBubble } from './stage/pet-subtitle-bubble';
@@ -92,6 +96,10 @@ interface Props {
   attentionTarget?: import('@wbfm/shared/schemas').AttentionTarget | null;
   /** v7.9 Task 5：可选 approach 声明式请求；缺省不改变既有 attention 行为。 */
   approachRequest?: PetApproachAttentionRequest | null;
+  /** v7.9 Task 6：指示来源；缺省有 approachRequest 视为用户明确请求，否则按后台建议门控。 */
+  approachIndicatorOrigin?: IndicatorOrigin;
+  /** v7.9 Task 6：可选多义候选（typed 输入）；缺省无候选来源，不自动推断。 */
+  approachCandidates?: readonly IndicatorCandidate[];
   resolveAttentionScreen?: (target: import('@wbfm/shared/schemas').AttentionTarget, now: number) => import('@/features/avatar').ScreenDirection | null;
 }
 
@@ -116,6 +124,8 @@ export function PetStage({
   mood,
   attentionTarget = null,
   approachRequest,
+  approachIndicatorOrigin,
+  approachCandidates,
   resolveAttentionScreen,
 }: Props) {
   const { t } = useI18n();
@@ -298,6 +308,26 @@ export function PetStage({
     session: petSession,
   });
   typingActiveRef.current = typing;
+  // v7.9 Task 6：指示/确认只在 approach 会话活跃时出现；无会话 view 恒 null，不改变既有渲染。
+  const approachIndicator = useTargetIndicator({
+    snapshot: approachAttention.snapshot,
+    generation: approachAttention.generation,
+    candidates: approachCandidates,
+    origin: approachIndicatorOrigin ?? (approachRequest ? 'user-request' : 'background'),
+    gate: {
+      sleeping, quiet, dnd: inDnd,
+      voiceActive: voiceState !== 'idle',
+      speaking: voiceState === 'speaking',
+      busy: typing || workView.base === 'working' || workView.base === 'thinking',
+    },
+    actions: {
+      onConfirm: () => {
+        if (approachAttention.phase === 'arrived') approachAttention.confirmArrival();
+      },
+      onReselect: () => { approachAttention.cancel('reselect'); },
+      onCancel: ({ reason }) => { approachAttention.cancel(reason); },
+    },
+  });
   React.useEffect(() => {
     if (typing) sleep.wake();
   }, [typing, sleep.wake]);
@@ -505,6 +535,21 @@ export function PetStage({
         voiceState={voiceState}
         shifted={workVisible}
       />
+      {/* v7.9 Task 6：非拦截目标高亮与最小确认（仅 approach 会话活跃时渲染） */}
+      {approachIndicator.view && (
+        <TargetHighlightLayer view={approachIndicator.view} geometry={approachIndicator.geometry} />
+      )}
+      {approachIndicator.view?.promptVisible && (
+        <TargetConfirmPrompt
+          view={approachIndicator.view}
+          placement={approachIndicator.promptPlacement}
+          selectedCandidateId={approachIndicator.selectedCandidateId}
+          onSelectCandidate={approachIndicator.selectCandidate}
+          onConfirm={approachIndicator.confirm}
+          onReselect={approachIndicator.reselect}
+          onCancel={() => approachIndicator.cancel('user-cancelled')}
+        />
+      )}
       {/* v5.7：连续输入指示（Live2D/VRM 都可见；安静模式隐藏） */}
       {typing && !quiet && (
         <div

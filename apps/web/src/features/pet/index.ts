@@ -15,3 +15,16 @@ export type {
 } from './stage/approach/use-pet-approach-attention';
 export { selectPetStageAttentionTarget } from './stage/approach/pet-stage-attention';
 export type { PetStageAttentionSources } from './stage/approach/pet-stage-attention';
+/** v7.9 Task 6：非拦截目标指示/歧义确认/生命周期生产 API */
+export { TargetHighlightLayer, TargetConfirmPrompt, useTargetIndicator } from './stage/indicator';
+export { evaluateIndicatorGate, resolveTargetIndicatorView } from './stage/indicator';
+export type {
+  IndicatorCandidate,
+  IndicatorGateInput,
+  IndicatorInvalidationReason,
+  IndicatorOrigin,
+  TargetIndicatorActions,
+  TargetIndicatorController,
+  TargetIndicatorView,
+  UseTargetIndicatorOptions,
+} from './stage/indicator';
