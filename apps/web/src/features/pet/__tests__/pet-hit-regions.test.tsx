@@ -194,4 +194,44 @@ describe('pet hit region drag preemption', () => {
     expect(resolveAndDispatch).toHaveBeenCalledTimes(1);
     unmount();
   });
+
+  it('跨命中盒单主指门控：双指同按 head+body 只由首指触发一次长按，释放后可正常点按', () => {
+    vi.useFakeTimers();
+    const resolve = vi.fn();
+    const bridge = { dragBegin: vi.fn(), dragTo: vi.fn(), dragEnd: vi.fn() };
+    const view = render(
+      <>
+        <PetHitBody bridge={bridge as never} controllerRef={controller} resolveAndDispatch={resolve} />
+        <PetHitHead bridge={bridge as never} controllerRef={controller} resolveAndDispatch={resolve} />
+      </>,
+    );
+    const body = view.container.children[0] as HTMLElement;
+    const head = view.container.children[1] as HTMLElement;
+    const fire = (el: HTMLElement, type: string, pointerId: number, buttons: number) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+      Object.defineProperties(event, {
+        screenX: { configurable: true, value: 100 }, screenY: { configurable: true, value: 100 },
+        button: { configurable: true, value: 0 }, buttons: { configurable: true, value: buttons },
+        pointerId: { configurable: true, value: pointerId },
+      });
+      fireEvent(el, event);
+    };
+    fire(head, 'pointerdown', 1, 1);
+    act(() => { vi.advanceTimersByTime(300); });
+    fire(body, 'pointerdown', 2, 1);
+    act(() => { vi.advanceTimersByTime(250); });
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledWith({ kind: 'touch', region: 'head', gesture: 'longpress' });
+    fire(body, 'pointerup', 2, 0);
+    fire(head, 'pointerup', 1, 0);
+    fireEvent.click(body, { detail: 1 });
+    expect(resolve).toHaveBeenCalledTimes(1);
+
+    fire(body, 'pointerdown', 3, 1);
+    fire(body, 'pointerup', 3, 0);
+    fireEvent.click(body, { detail: 1 });
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(resolve).toHaveBeenLastCalledWith({ kind: 'touch', region: 'body', gesture: 'tap' });
+    view.unmount();
+  });
 });

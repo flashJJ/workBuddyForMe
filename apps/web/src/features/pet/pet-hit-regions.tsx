@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { useRaisedGesture } from './stage/use-pet-raised';
 import { usePetDragLifecycle } from './stage/interaction/use-pet-drag-lifecycle';
 import { BODY_HIT_STYLE, HEAD_HIT_STYLE } from './stage/interaction/pet-hit-region-styles';
+import { useHitRegionGate } from './hit-region/pet-hit-region-gate';
 
 /**
  * 桌宠交互命中盒（由 PetStage 外迁）。
@@ -44,6 +45,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
   const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = React.useRef<boolean>(false);
   const raised = useRaisedGesture(controllerRef, resolveAndDispatch);
+  const gate = useHitRegionGate();
   React.useEffect(
     () => () => {
       if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
@@ -57,6 +59,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
       className="absolute cursor-grab"
       onPointerDown={(e) => {
         if (e.button !== 0 || (pointerDownRef.current && pointerIdRef.current !== e.pointerId)) return;
+        if (!gate.claim()) return;
         if (bridgeActiveRef.current) drag.finish('cancel');
         pointerIdRef.current = e.pointerId;
         // 指针捕获：拖出命中盒/甩出窗口后仍能收到 pointerup（否则 endInteraction 丢失、姿势卡住）
@@ -76,7 +79,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         }, LONGPRESS_THRESHOLD_MS);
       }}
       onPointerMove={(e) => {
-        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
+        if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
         // 自愈：OS 层面左键已松开（buttons=0）时，任何指针移动都不能算拖拽。
         // 命中盒的 pointerup 在指针移出盒子/丢指针捕获时可能收不到，会留下「幽灵按下」状态，
         // 之后仅悬停就会持续 dragBegin/dragTo，把窗口按陈旧偏移一路带着走
@@ -86,7 +89,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
           else (controllerRef.current as any)?.endInteraction?.();
           raised.release();
           pointerDownRef.current = pressMovedRef.current = false;
-          pointerIdRef.current = null;
+          pointerIdRef.current = null; gate.release();
           return;
         }
         // 穿透态 forward=true 时 pointermove 也会到达渲染层，但没有 pointerdown——
@@ -124,7 +127,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
           return;
         }
         // 拖拽松手后浏览器仍会补发 click：位移超过阈值时不能再算 tap
-        if (pressMovedRef.current) return;
+        if (gate.consumeRejectedClick() || pressMovedRef.current) return;
         // 纯点击（pointerdown → pointerup 间 move ≤ 3px）→ body-touch
         if (!bridgeActiveRef.current) {
           resolveAndDispatch({ kind: 'touch', region: 'body', gesture: 'tap' });
@@ -137,8 +140,8 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         }
       }}
       onPointerUp={(e) => {
-        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
-        pointerIdRef.current = null;
+        if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
         if (bridgeActiveRef.current) drag.finish('end');
         else (controllerRef.current as any)?.endInteraction?.();
@@ -148,8 +151,8 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         }
       }}
       onPointerCancel={(e) => {
-        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
-        pointerIdRef.current = null;
+        if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
         if (bridgeActiveRef.current) drag.finish('cancel');
         (controllerRef.current as any)?.endInteraction?.();
@@ -178,6 +181,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
   const longPressTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = React.useRef<boolean>(false); // 长按已触发过 → 挡 onClick tap
   const raised = useRaisedGesture(controllerRef, resolveAndDispatch);
+  const gate = useHitRegionGate();
   React.useEffect(
     () => () => {
       if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
@@ -193,6 +197,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
       title={t('pet.stage.headHint')}
       onPointerDown={(e) => {
         if (e.button !== 0 || (pointerDownRef.current && pointerIdRef.current !== e.pointerId)) return;
+        if (!gate.claim()) return;
         if (bridgeActiveRef.current) drag.finish('cancel');
         pointerIdRef.current = e.pointerId;
         try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 指针已释放 */ }
@@ -212,7 +217,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         }, LONGPRESS_THRESHOLD_MS);
       }}
       onPointerMove={(e) => {
-        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
+        if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
         // 自愈：OS 层面左键已松开（buttons=0）时，任何指针移动都不能算拖拽。
         // 命中盒的 pointerup 在指针移出盒子/丢指针捕获时可能收不到，会留下「幽灵按下」状态，
         // 之后仅悬停就会持续 dragBegin/dragTo，把窗口按陈旧偏移一路带着走
@@ -222,7 +227,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
           else (controllerRef.current as any)?.endInteraction?.();
           raised.release();
           pointerDownRef.current = pressMovedRef.current = false;
-          pointerIdRef.current = null;
+          pointerIdRef.current = null; gate.release();
           return;
         }
         // 穿透态 forward=true 时 pointermove 也会到达渲染层，但没有 pointerdown——
@@ -258,12 +263,12 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
           return;
         }
         // 双击的第二下交给 onDoubleClick（回主窗）；拖拽松手补发的 click 也不算摸头
-        if (e.detail > 1 || pressMovedRef.current) return;
+        if (gate.consumeRejectedClick() || e.detail > 1 || pressMovedRef.current) return;
         resolveAndDispatch({ kind: 'touch', region: 'head', gesture: 'tap' });
       }}
       onPointerUp={(e) => {
-        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
-        pointerIdRef.current = null;
+        if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
         (controllerRef.current as any)?.endInteraction?.();
         if (bridgeActiveRef.current) drag.finish('end');
@@ -273,8 +278,8 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         }
       }}
       onPointerCancel={(e) => {
-        if (pointerDownRef.current && pointerIdRef.current !== e.pointerId) return;
-        pointerIdRef.current = null;
+        if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
+        pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
         (controllerRef.current as any)?.endInteraction?.();
         if (bridgeActiveRef.current) drag.finish('cancel');
