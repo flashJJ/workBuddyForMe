@@ -11,6 +11,14 @@ export {
   type CreateActionContextInput,
 } from './action-context';
 export {
+  classifyWriteResponse,
+  isWriteConfirmedSucceeded,
+  type ClassifyWriteResponseInput,
+  type WriteDispatchClassification,
+  type WriteDispatchOutcome,
+  type WriteDispatchPhase,
+} from './write-response';
+export {
   buildTaskStepDispatchEnvelope,
   persistTaskStepDispatchMarker,
   ticketHashPrefix,
