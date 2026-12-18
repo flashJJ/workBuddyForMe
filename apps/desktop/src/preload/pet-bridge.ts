@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron';
 import type {
   PetApproachEvent,
+  PetApproachExternalSignal,
   PetAttentionEnvelope,
   PetCloseReason,
   PetOpenChange,
@@ -25,8 +26,10 @@ const PET_ATTENTION_TARGET_QUERY_CHANNEL = 'pet:get-attention-target';
 const PET_APPROACH_EVENT_CHANNEL = 'pet:approach-event';
 const PET_APPROACH_QUERY_CHANNEL = 'pet:get-approach';
 const PET_APPROACH_CONTROL_CHANNEL = 'pet:approach-control';
+const PET_APPROACH_EXTERNAL_SIGNAL_CHANNEL = 'pet:approach-external-signal';
 const PET_CHAT_PROMPT_KEYS = ['greet', 'comfort', 'play'] as const;
 const PET_CLOSE_REASONS = ['user', 'crash', 'quit', 'unknown'] as const;
+const APPROACH_EXTERNAL_REASONS = ['occluded', 'window-closed', 'scroll-gone', 'user-clicked-elsewhere'] as const;
 
 function subscribe(channel: string, cb: (payload: unknown) => void): () => void {
   const handler = (_event: unknown, payload: unknown) => cb(payload);
@@ -67,6 +70,19 @@ function parseRoamingMotionPayload(raw: unknown): PetRoamingMotionEvent | null {
     ...(r.paused === true ? { paused: true } : {}),
     bounds: b ? { x: b.x as number, y: b.y as number, width: b.width as number, height: b.height as number } : null,
   };
+}
+
+/** preload 内联严格校验外部失效信号：仅白名单字段，非法载荷整条丢弃（不引 shared 运行时）。 */
+function parseApproachExternalSignalPayload(raw: unknown): PetApproachExternalSignal | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (Object.keys(r).some((key) => key !== 'type' && key !== 'sessionKey' && key !== 'reason')) return null;
+  if (r.type !== 'invalidation') return null;
+  if (typeof r.sessionKey !== 'string' || r.sessionKey.length === 0 || r.sessionKey.length > 200 ||
+      r.sessionKey.trim() !== r.sessionKey) return null;
+  if (typeof r.reason !== 'string' ||
+      !(APPROACH_EXTERNAL_REASONS as readonly string[]).includes(r.reason)) return null;
+  return { type: 'invalidation', sessionKey: r.sessionKey, reason: r.reason as PetApproachExternalSignal['reason'] };
 }
 
 /** 兼容旧主进程的 boolean 广播；新格式带上关闭原因供前端区分用户隐藏与崩溃 */
@@ -126,6 +142,10 @@ export const petBridge: WbfmPetBridge = {
   onAttentionTarget: (cb) => subscribe(PET_ATTENTION_TARGET_CHANNEL, (payload) => cb(payload as PetAttentionEnvelope)),
   getAttentionTarget: () => ipcRenderer.invoke(PET_ATTENTION_TARGET_QUERY_CHANNEL) as Promise<PetAttentionEnvelope | null>,
   onApproachEvent: (cb) => subscribe(PET_APPROACH_EVENT_CHANNEL, (payload) => cb(payload as PetApproachEvent)),
+  onApproachExternalSignal: (cb) => subscribe(PET_APPROACH_EXTERNAL_SIGNAL_CHANNEL, (payload) => {
+    const signal = parseApproachExternalSignalPayload(payload);
+    if (signal) cb(signal);
+  }),
   getApproachEvent: () => ipcRenderer.invoke(PET_APPROACH_QUERY_CHANNEL) as Promise<PetApproachEvent | null>,
   controlApproach: (request) => ipcRenderer.invoke(PET_APPROACH_CONTROL_CHANNEL, request) as Promise<boolean>,
   onRoamingMotion: (cb) => subscribe(PET_ROAMING_MOTION_CHANNEL, (payload) => {

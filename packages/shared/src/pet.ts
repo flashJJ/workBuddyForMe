@@ -127,6 +127,8 @@ export type {
   PetApproachControlAction, PetApproachControlRequest, PetApproachDisplay, PetApproachEvent,
   PetApproachOrigin,
 } from './pet/approach/contract';
+export { isValidApproachExternalSessionKey, parsePetApproachExternalSignal, PET_APPROACH_EXTERNAL_INVALIDATION_REASONS, PET_APPROACH_EXTERNAL_SIGNAL_CHANNEL } from './pet/approach/external-signal';
+export type { PetApproachExternalInvalidationReason, PetApproachExternalSignal } from './pet/approach/external-signal';
 /** v7.9 Task 6：多义候选严格校验与类型（只读展示建议） */
 export { APPROACH_MAX_CANDIDATES, parseApproachCandidates, validateApproachCandidates } from './pet/approach/candidates';
 export type { ApproachCandidateContext, ApproachCandidateDisplay, PetApproachCandidate } from './pet/approach/candidates';

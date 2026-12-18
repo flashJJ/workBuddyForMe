@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { getPetBridge } from '../../pet-bridge';
 import {
   normalizeExternalGateSignals,
   resolveExternalIndicatorSignal,
@@ -27,6 +28,18 @@ export interface ExternalIndicatorSignalController {
 
 interface IngestedGateState extends IndicatorExternalGateSignals {
   sessionKey: string | null;
+}
+
+/** 未显式注入 subscribe 时默认订阅 preload 暴露的只读外部信号；非桌面/旧桥为 no-op。 */
+function subscribeViaBridge(emit: (raw: unknown) => void): (() => void) | void {
+  const bridge = getPetBridge();
+  const onSignal = bridge?.onApproachExternalSignal;
+  if (!bridge || typeof onSignal !== 'function') return;
+  try {
+    return onSignal.call(bridge, emit);
+  } catch {
+    return;
+  }
 }
 
 /**
@@ -95,7 +108,7 @@ export function useExternalIndicatorSignals(
     return true;
   }, []);
 
-  const subscribe = options.subscribe;
+  const subscribe = typeof options.subscribe === 'function' ? options.subscribe : subscribeViaBridge;
   React.useEffect(() => {
     if (typeof subscribe !== 'function' || !sessionKey) return;
     const epoch = ++epochRef.current;

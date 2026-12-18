@@ -59,6 +59,13 @@ import {
 import { readWorkArea } from '../pet-sit/display-info';
 import { ApproachCoordinator } from './approach/approach-coordinator';
 import { windowPosition } from './approach/approach-context';
+import {
+  createApproachOverlayBridge, type ApproachOverlayBridge,
+} from './overlay/approach-overlay-bridge';
+import {
+  ApproachExternalSignalsController, createApproachExternalSignalSender,
+  createRectPointHitTest,
+} from './approach/external-signals';
 import type { ApproachReobserveFn } from './approach/approach-reobserve';
 import {
   PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
@@ -96,6 +103,10 @@ export class PetManager {
   private readonly roamSignals: PetRoamingSignalSource;
   /** v7.9 Task 5：接近会话（真实移动走既有 roam/arbiter；仅持有状态与生命周期） */
   private approach: ApproachCoordinator | null = null;
+  /** v7.9 Task 6：全屏桌面目标框旁路（只消费事件，不改 coordinator/渲染层载荷） */
+  private readonly approachOverlay: ApproachOverlayBridge;
+  /** v7.9 Task 6：外部只读信号监控（会话绑定；无 active 会话不装钩子/轮询） */
+  private readonly approachExternalSignals: ApproachExternalSignalsController;
   /** v3.0 P4：同窗口换模型协调（回执等待 / 超时回退 / 连续切换作废） */
   private readonly modelSwitch: PetModelSwitcher;
   /** 右键菜单勾选态：由桌宠窗上报 */
@@ -229,6 +240,25 @@ export class PetManager {
       clearTimeout: deps.clearTimeout,
       log: (message) => process.stdout.write(`[pet-roam-gate] ${message}\n`),
     });
+    this.approachOverlay = createApproachOverlayBridge({
+      ...(deps.targetHighlightOverlay ? { overlay: deps.targetHighlightOverlay } : {}),
+      getDisplayGeometry: () => this.readDisplayGeometry(),
+    });
+    this.approachExternalSignals = new ApproachExternalSignalsController({
+      send: createApproachExternalSignalSender(() => {
+        const win = this.win;
+        return win && !win.isDestroyed() ? win.webContents : null;
+      }),
+      isPointInsidePet: createRectPointHitTest(() => this.getBounds()),
+      isPointInsideTarget: (x, y) => {
+        const rect = this.approach?.currentEvent()?.snapshot.target?.targetRect;
+        if (!rect || rect.space !== 'dipGlobal') return false;
+        return x >= rect.x && x <= rect.x + rect.width &&
+          y >= rect.y && y <= rect.y + rect.height;
+      },
+      getDisplayGeometry: () => this.readDisplayGeometry(),
+      ...(deps.reobserveTarget ? { reobserve: deps.reobserveTarget } : {}),
+    });
     this.approach = new ApproachCoordinator({
       now: deps.now,
       setTimeout: deps.setTimeout,
@@ -254,7 +284,14 @@ export class PetManager {
       stopMove: (reason) => { this.roam.stop(reason); },
       sendEvent: (event) => {
         const win = this.win;
-        if (win && !win.isDestroyed()) win.webContents.send(PET_APPROACH_EVENT_CHANNEL, event);
+        if (!win || win.isDestroyed()) {
+          this.approachOverlay.clear();
+          this.approachExternalSignals.stop();
+          return;
+        }
+        win.webContents.send(PET_APPROACH_EVENT_CHANNEL, event);
+        this.approachOverlay.sync(event);
+        this.approachExternalSignals.sync(event);
       },
       ...(deps.reobserveTarget ? { reobserveTarget: deps.reobserveTarget } : {}),
     });
@@ -298,6 +335,8 @@ export class PetManager {
     this.clearExternalAttentionTarget();
     this.externalAttention.reset();
     this.approach?.reset('model-change');
+    this.approachOverlay.clear();
+    this.approachExternalSignals.stop();
     this.currentRig = null;
     this.pendingModelId = target;
     const generation = ++this.modelSwapGeneration;
@@ -393,6 +432,7 @@ export class PetManager {
   /** v7.9 Task 5/6 P2：注入/撤销只读到达前复核（control-bootstrap 默认接线；null 关闭）。 */
   setApproachReobserveTarget(reobserve: ApproachReobserveFn | null): void {
     this.approach?.setReobserveTarget(reobserve);
+    this.approachExternalSignals.setReobserve(reobserve);
   }
 
   /** v7.9 Task 5：当前窗口绑定的 approach 状态快照（仅当前 pet sender 经 IPC 读取）。 */
@@ -520,6 +560,8 @@ export class PetManager {
   }
 
   private handleDisplayGeometryChanged(): void {
+    this.approachOverlay.clear();
+    this.approachExternalSignals.stop();
     if (!this.isOpen() || !this.externalAttention.current()) return;
     this.clearExternalAttentionTarget();
   }
@@ -570,6 +612,8 @@ export class PetManager {
     this.windowGeneration += 1;
     this.roamMotion.reset();
     this.approach?.reset();
+    this.approachOverlay.clear();
+    this.approachExternalSignals.stop();
     this.arbiter.setWindow(win as unknown as PetMotionWindow, this.windowGeneration);
     this.sit.stop();
 
@@ -744,6 +788,8 @@ export class PetManager {
     }
     this.resetAfterClose('quit');
     this.approach?.dispose();
+    this.approachOverlay.close();
+    this.approachExternalSignals.dispose();
     this.roamSupervisor.dispose();
   }
 
@@ -857,6 +903,8 @@ export class PetManager {
     this.controller = null;
     this.win = null;
     this.approach?.onWindowClosed();
+    this.approachOverlay.clear();
+    this.approachExternalSignals.stop();
     this.roamSupervisor.onWindowClosed();
     this.windowGeneration += 1;
     this.arbiter.setWindow(null, this.windowGeneration);

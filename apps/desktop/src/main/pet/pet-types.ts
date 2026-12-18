@@ -10,6 +10,7 @@ import type { PetHoverWindow } from './pet-hover-poller';
 import type { ShowPetContextMenu } from './pet-menu';
 import type { WindowEdge } from '../pet-sit/win32-windows';
 import type { PetRoamingSignalSource } from './roaming/pet-roaming-signals';
+import type { TargetHighlightOverlay } from './overlay/target-highlight-overlay';
 
 export interface PetWebContentsLike {
   on(channel: string, cb: (...args: unknown[]) => void): unknown;
@@ -87,6 +88,8 @@ export interface PetManagerDeps {
   roamingSignals?: PetRoamingSignalSource;
   /** v7.9 Task 5/6 P2：只读到达前复核（可选；未注入时保持旧行为）。 */
   reobserveTarget?: import('./approach/approach-reobserve').ApproachReobserveFn;
+  /** v7.9 Task 6：全屏桌面目标框（测试注入；缺省首次显示时创建真实透明窗口）。 */
+  targetHighlightOverlay?: TargetHighlightOverlay;
   now?: () => number;
   /** 测试注入：换模型回执超时（默认全局 setTimeout/clearTimeout） */
   setTimeout?: typeof setTimeout;

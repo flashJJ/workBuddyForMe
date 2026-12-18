@@ -17,6 +17,7 @@ import type {
 } from './presence';
 import type { PetAttentionEnvelope } from './attention-target';
 import type { PetApproachControlRequest, PetApproachEvent } from './approach/contract';
+import type { PetApproachExternalSignal } from './approach/external-signal';
 import type { PetRoamingMotionEvent } from './roaming/roaming-motion';
 import type { PetRoamingConfig } from './roaming/roaming-policy';
 
@@ -101,6 +102,8 @@ export interface WbfmPetBridge {
   getApproachEvent?(): Promise<PetApproachEvent | null>;
   /** v7.9 Task 5：桌宠窗取消/暂停/确认当前主进程 approach 会话（仅当前 pet sender）。 */
   controlApproach?(request: PetApproachControlRequest): Promise<boolean>;
+  /** v7.9 Task 6：桌宠窗订阅主进程外部只读失效信号（仅白名单 reason/当前会话；非法载荷忽略）。 */
+  onApproachExternalSignal?(cb: (signal: PetApproachExternalSignal) => void): () => void;
   /** 主窗：请求中断表演；requestId 缺省停止全部，返回是否找到活动请求 */
   cancelDirective(requestId?: string): Promise<boolean>;
   /** 桌宠窗订阅停止通知；requestId 缺省表示全部活动 */
