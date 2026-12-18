@@ -38,7 +38,7 @@ export const GET = defineRoute(async ({ request, services }) => {
   }
   const catalog = projectUnifiedMotionCatalog({
     motions: [],
-    // v7.71 U3-4：BOOTH 8 为随包内置资产，与用户导入行一起进入统一目录（DB 行在前）
+    // v7.71 U3-4/U3-4b：BOOTH CC0 内置资产（BOOTH 8 + 精选 21）与用户导入行一起进入统一目录（DB 行在前）
     motionAssets: [...services.motions.list(), ...BUILTIN_BOOTH_RECORDS],
     ...(rigResolution.rig ? { rig: rigResolution.rig } : {}),
   });

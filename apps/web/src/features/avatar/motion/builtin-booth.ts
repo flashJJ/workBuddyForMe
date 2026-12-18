@@ -1,10 +1,13 @@
 /**
- * v7.71 U3-4：随安装包分发的 BOOTH CC0 内置 VRMA 清单。
+ * v7.71 U3-4 / U3-4b：随安装包分发的 BOOTH CC0 内置 VRMA 清单。
  *
- * 来源：BOOTH 5527394（へすい/rerofumi），README.txt L25–30 明确 CC0、可修改/再分发。
- * 仅登记已通过 U3-4 动态评审的 8 个片段；不进入默认待机池（access 不含 idlePool）。
+ * 来源：BOOTH 5527394（U3-4，8 条，へすい/rerofumi）+ BOOTH 9262554 / 6412084 / 7861818
+ * （U3-4b 精选 21 条，長生万屋 / sashii）；三包许可均明确 CC0、可修改/再分发。
+ * 仅登记已通过双 rig 动态评审并确认的片段；不进入默认待机池（access 不含 idlePool）。
  * 文件位于 apps/web/public/motions/booth/，静态 URL 由 directiveMotionUrl 直出。
  */
+import { BUILTIN_BOOTH_ROUND2_RECORDS } from './builtin-booth-round2';
+
 export const BOOTH_BUILTIN_PREFIX = 'booth/';
 export const BOOTH_BUILTIN_SOURCE_URL = 'https://booth.pm/ja/items/5527394';
 export const BOOTH_BUILTIN_AUTHOR = 'へすい/rerofumi';
@@ -17,7 +20,7 @@ export const BOOTH_BUILTIN_LICENSE = {
 } as const;
 
 /** 以 `motionAssets` 扁平行形状提供：projectUnifiedMotionCatalog 可据此产出完整 descriptor + fileRef。 */
-export const BUILTIN_BOOTH_RECORDS = [
+const BOOTH_ROUND1_RECORDS = [
   {
     id: 'builtin-booth-001_motion_pose',
     canonicalId: 'vrma:booth-001_motion_pose',
@@ -170,6 +173,12 @@ export const BUILTIN_BOOTH_RECORDS = [
     access: ['preview', 'story'],
     reviewStatus: 'approved',
   },
+] as const;
+
+/** U3-4 BOOTH 8 + U3-4b 精选 21 条；均随安装包内置，仅 preview/story，不进入默认待机池。 */
+export const BUILTIN_BOOTH_RECORDS = [
+  ...BOOTH_ROUND1_RECORDS,
+  ...BUILTIN_BOOTH_ROUND2_RECORDS,
 ] as const;
 
 export function isBundledMotionFileRef(fileRef: string): boolean {

@@ -26,13 +26,29 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 
 ### 内置动作（BOOTH CC0）
 
-- 文件：`apps/web/public/motions/booth/*.vrma`（8 条，随安装包内置，`vrma:booth-*`）
-  - `001_motion_pose.vrma`、`002_dogeza.vrma`、`003_humidai.vrma`、`004_hello_1.vrma`、`005_smartphone.vrma`、`006_drinkwater.vrma`、`007_gekirei.vrma`、`008_gatan.vrma`
+- 文件：`apps/web/public/motions/booth/*.vrma`（共 29 条，随安装包内置，`vrma:booth-*`；`access` 仅 `preview,story`，不进入默认待机池）
+- 边界：仅下列 U3-4 BOOTH 8 与 U3-4b 精选 21 条内置；Shapeweld 30 为 `local-trial-only`，不得复制进本目录/内容包/安装包；用户上传 `f2k_motion_pack01` 与其余未选入候选仅保留台账/本地试用，不随包分发，未改为内置/approved。
+
+#### U3-4：BOOTH 8（BOOTH 5527394）
+
+- 文件：`001_motion_pose.vrma`、`002_dogeza.vrma`、`003_humidai.vrma`、`004_hello_1.vrma`、`005_smartphone.vrma`、`006_drinkwater.vrma`、`007_gekirei.vrma`、`008_gatan.vrma`
 - 来源：BOOTH 5527394「VRMA アニメーションパック」<https://booth.pm/ja/items/5527394>
 - 作者：へすい/rerofumi
 - 许可：**CC0 1.0 / public domain**（原始 `README.txt` L25–30 明确可任意使用、可修改、可再分发、无需署名；独立于项目代码许可）
 - 评审：v7.71 U3-4 动态评审通过；详见 `apps/web/public/motions/booth/README.md` 与 `docs/plan/v7.71/evidence/u3-4-booth8-dynamic.json`
-- 边界：仅 BOOTH 8 内置；Shapeweld 30 为 `local-trial-only`，不得复制进本目录/内容包/安装包；不自动进入默认待机池
+
+#### U3-4b：BOOTH CC0 追加精选 21 条（2026-12-18 用户确认）
+
+- 文件（原文件内容未修改，SHA-256 与合并台账一致）：
+  - BOOTH 9262554（14）：`r2_926_explain.vrma`、`r2_926_shy.vrma`、`r2_926_bow.vrma`、`r2_926_wave.vrma`、`r2_926_clap.vrma`、`r2_926_heart.vrma`、`r2_926_surprise.vrma`、`r2_926_cheer.vrma`、`r2_926_sit_nod.vrma`、`r2_926_sit_smile.vrma`、`r2_926_dance_soft.vrma`、`r2_926_dance_upbeat.vrma`、`r2_926_walk.vrma`、`r2_926_run.vrma`
+  - BOOTH 6412084（4）：`r2_641_wave.vrma`、`r2_641_point.vrma`、`r2_641_happy.vrma`、`r2_641_idle.vrma`
+  - BOOTH 7861818（3）：`r2_786_run.vrma`、`r2_786_slowrun.vrma`、`r2_786_walk.vrma`
+- 来源 / 作者 / 许可（三包均 **CC0 1.0**，明确可商用、修改、再分发、无需署名；独立于项目代码许可）：
+  - BOOTH 9262554「【無料：CC0】VRMA（VRM用モーションファイル77個詰合せ）」<https://booth.pm/ja/items/9262554>，作者 長生万屋（ながいきよろずや）；商品页：「CC0で個人・法人問わず商用フリー」
+  - BOOTH 6412084「[CC0]Sachi VRMA 1」<https://booth.pm/ja/items/6412084>，作者 sashii；商品页 + `README.txt` 声明 CC0（作者自述品质较低）
+  - BOOTH 7861818「[CC0]retargetingしたVRMアニメーション」<https://booth.pm/ja/items/7861818>，作者 sashii；商品页 + `README_ja.txt` 沿用原 CC0（itch.io Josie 源页确认 CC0）
+- 评审：U3-4b 全量动态评审 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均 VRM0/VRM1 `completed/ok`；详见 `apps/web/public/motions/booth/README.md`、`docs/plan/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json` 与 `docs/plan/v7.71/evidence/u3-4-cc0-round2-dynamic-sample.json`
+- 排除：6412084 的 `CC0animationidle01`、`CC0animationunknown5`、`CC0animation3airplane05`、`CC0animationruru01` 4 条 >35s 片段因 35s directive 回执超时未通过，不入内置；其余 99 条动态通过但未选入本内置子集，仅保留 U3-1/U3-4 台账候选，不随包分发。
 
 ### CMU 动捕片段
 
