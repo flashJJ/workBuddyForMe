@@ -46,8 +46,10 @@ import { useExternalAttentionTarget } from './stage/spatial/use-external-attenti
 import { usePetApproachAttention, type PetApproachAttentionRequest } from './stage/approach/use-pet-approach-attention';
 import { selectPetStageAttentionTarget } from './stage/approach/pet-stage-attention';
 import {
-  TargetConfirmPrompt, TargetHighlightLayer, useTargetIndicator,
-  type IndicatorCandidate, type IndicatorOrigin,
+  TargetConfirmPrompt, TargetHighlightLayer, deriveExternalGateSignalsFromReadonlyState,
+  deriveIndicatorSessionKey, mergeExternalGateSignals, useExternalIndicatorSignals,
+  useTargetIndicator,
+  type IndicatorCandidate, type IndicatorInvalidationReason, type IndicatorOrigin,
 } from './stage/indicator';
 import { reportPetUiRect, usePetHitProxy } from './stage/hit-proxy';
 import { usePetBackgroundHit } from './stage/settings/use-pet-background-hit';
@@ -308,18 +310,30 @@ export function PetStage({
     session: petSession,
   });
   typingActiveRef.current = typing;
+  // v7.9 Task 6：外部只读信号（meeting/game 门控与 session 失效）适配；无真实源时保持 false。
+  const indicatorSessionKey = deriveIndicatorSessionKey(approachAttention.snapshot, approachAttention.generation);
+  const indicatorInvalidateRef = React.useRef<((reason: IndicatorInvalidationReason) => void) | null>(null);
+  const meetingWorkActive = Boolean(work.snapshot?.signals?.some((signal) =>
+    signal.source === 'meeting' && (signal.outcome === 'running' || signal.outcome === 'waiting')));
+  const externalIndicator = useExternalIndicatorSignals({
+    sessionKey: indicatorSessionKey,
+    onInvalidate: (reason) => { indicatorInvalidateRef.current?.(reason); },
+    gateSignals: deriveExternalGateSignalsFromReadonlyState({
+      meeting: { status: meetingWorkActive ? 'active' : 'idle' },
+    }),
+  });
   // v7.9 Task 6：指示/确认只在 approach 会话活跃时出现；无会话 view 恒 null，不改变既有渲染。
   const approachIndicator = useTargetIndicator({
     snapshot: approachAttention.snapshot,
     generation: approachAttention.generation,
-    candidates: approachCandidates,
+    candidates: approachCandidates ?? approachAttention.candidates,
     origin: approachIndicatorOrigin ?? approachAttention.origin,
-    gate: {
+    gate: mergeExternalGateSignals({
       sleeping, quiet, dnd: inDnd,
       voiceActive: voiceState !== 'idle',
       speaking: voiceState === 'speaking',
       busy: typing || workView.base === 'working' || workView.base === 'thinking',
-    },
+    }, externalIndicator.gateSignals),
     actions: {
       onConfirm: () => {
         if (approachAttention.phase === 'arrived' || approachAttention.phase === 'indicating' ||
@@ -329,6 +343,10 @@ export function PetStage({
       onCancel: ({ reason }) => { approachAttention.cancel(reason); },
     },
   });
+  React.useEffect(() => {
+    indicatorInvalidateRef.current = approachIndicator.invalidate;
+    return () => { indicatorInvalidateRef.current = null; };
+  }, [approachIndicator.invalidate]);
   React.useEffect(() => {
     const prompt = approachIndicator.view?.promptVisible ? approachIndicator.promptPlacement : null;
     reportPetUiRect('target-confirm-prompt', prompt

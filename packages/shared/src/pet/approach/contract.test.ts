@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SpatialTarget } from '../../schemas/media/spatial/target';
 import { parsePetApproachControlRequest } from './contract';
 import { petApproachInputSchema } from '../../schemas/pet-mcp';
 import {
@@ -6,6 +7,7 @@ import {
   PET_APPROACH_QUERY_CHANNEL,
   parsePetApproachEvent,
 } from './contract';
+import { parseApproachCandidates, validateApproachCandidates } from './candidates';
 
 const snapshot = {
   phase: 'approaching', epoch: 1, sessionId: 'target-1@4:s1', activityId: 'a1',
@@ -22,7 +24,7 @@ function event(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const target = {
+const target: SpatialTarget = {
   targetId: 'target-1', observationGeneration: 4,
   providerIdentity: { provider: 'uia', windowHandle: '0xA', processId: 42, uiaPath: 'window/button' },
   kind: 'button', verificationState: 'verified', actionable: true, confidence: 0.9,
@@ -68,6 +70,99 @@ describe('v7.9 approach bridge 事件契约', () => {
   });
 });
 
+describe('v7.9 approach 多义候选契约', () => {
+  const candidateTarget = {
+    ...target,
+    targetId: 'target-a', observationGeneration: 4,
+    providerIdentity: { provider: 'uia', windowHandle: '0xA', processId: 42, uiaPath: 'window/button-a' },
+    verificationState: 'needs_confirmation', actionable: false, confidence: 0.4,
+    targetRect: {
+      space: 'dipGlobal', x: 700, y: 320, width: 100, height: 60,
+      displayId: 'd1', scaleFactor: 1.5, geometryVersion: 7, observedAt: 1_000,
+    },
+    approachAnchor: null, observedAt: 1_000, expiresAt: 4_800,
+  };
+  const candidate = { candidateId: 'c1', labelSummary: '按钮 A', confidence: 0.4, target: candidateTarget };
+  const withCandidates = (candidates: unknown) =>
+    event({ snapshot: { ...snapshot, target }, candidates });
+
+  it('合法候选随事件下发；缺省/空候选不改变旧事件形状', () => {
+    expect(parsePetApproachEvent(event())?.candidates).toBeUndefined();
+    expect(parsePetApproachEvent(event({ candidates: [] }))?.candidates).toBeUndefined();
+    const parsed = parsePetApproachEvent(withCandidates([candidate]));
+    expect(parsed?.candidates).toHaveLength(1);
+    expect(parsed?.candidates?.[0]).toMatchObject({
+      candidateId: 'c1', labelSummary: '按钮 A', confidence: 0.4,
+      target: { targetId: 'target-a', actionable: false, verificationState: 'needs_confirmation' },
+    });
+    expect(parseApproachCandidates(undefined)).toEqual([]);
+    expect(parseApproachCandidates([candidate])).toHaveLength(1);
+  });
+
+  it('非法/伪造可信字段/身份或代际不一致/超限候选整组拒绝事件', () => {
+    const nine = Array.from({ length: 9 }, (_, index) => ({
+      ...candidate, candidateId: `c${index}`,
+      target: { ...candidateTarget, targetId: `target-${index}` },
+    }));
+    const forgedActionable = {
+      ...candidate, target: { ...candidateTarget, verificationState: 'verified', actionable: true },
+    };
+    const forgedVerified = { ...candidate, target: { ...candidateTarget, verificationState: 'verified' } };
+    const withAnchor = {
+      ...candidate,
+      target: {
+        ...candidateTarget,
+        approachAnchor: {
+          x: 1, y: 1, space: 'dipGlobal', displayId: 'd1', scaleFactor: 1.5, geometryVersion: 7, observedAt: 1_000,
+        },
+      },
+    };
+    const otherWindow = {
+      ...candidate,
+      target: {
+        ...candidateTarget,
+        providerIdentity: { provider: 'uia', windowHandle: '0xB', processId: 42, uiaPath: 'window/button-a' },
+      },
+    };
+    const cases: unknown[] = [
+      'not-array',
+      nine,
+      [forgedActionable],
+      [forgedVerified],
+      [withAnchor],
+      [otherWindow],
+      [{ ...candidate, confidence: 1.5 }],
+      [{ ...candidate, extra: true }],
+      [candidate, { ...candidate, candidateId: 'c1', target: { ...candidateTarget, targetId: 'target-b' } }],
+      [candidate, { ...candidate, candidateId: 'c2' }],
+      [{ ...candidate, target: { ...candidateTarget, observationGeneration: 3 } }],
+      [{ ...candidate, target: { ...candidateTarget, expiresAt: 6_000 } }],
+      [{ ...candidate, target: { ...candidateTarget, targetRect: { ...candidateTarget.targetRect, displayId: 'd2' } } }],
+      [{ ...candidate, target: { ...candidateTarget, targetRect: { ...candidateTarget.targetRect, geometryVersion: 6 } } }],
+      [{ ...candidate, target: { ...candidateTarget, targetRect: { ...candidateTarget.targetRect, scaleFactor: 1 } } }],
+      [{ ...candidate, target: { ...candidateTarget, targetRect: { ...candidateTarget.targetRect, space: 'physicalGlobal' } } }],
+    ];
+    for (const raw of cases) {
+      expect(parsePetApproachEvent(withCandidates(raw)), JSON.stringify(raw).slice(0, 80)).toBeNull();
+    }
+    expect(validateApproachCandidates([candidate], {
+      target, display: { displayId: 'd1', geometryVersion: 7, scaleFactor: 1.5 }, now: 2_000,
+      displayBounds: { x: 0, y: 0, width: 1920, height: 1040 },
+    })).toHaveLength(1);
+    expect(validateApproachCandidates([candidate], {
+      target, display: { displayId: 'd1', geometryVersion: 7, scaleFactor: 1.5 }, now: 2_000,
+      displayBounds: { x: 0, y: 0, width: 700, height: 600 },
+    })).toBeNull();
+    expect(validateApproachCandidates([candidate], {
+      target, display: { displayId: 'd1', geometryVersion: 7, scaleFactor: 1.5 }, now: 2_000, displayBounds: null,
+    })).toBeNull();
+    expect(validateApproachCandidates([candidate], {
+      target, display: { displayId: 'd1', geometryVersion: 7, scaleFactor: 1.5 }, now: 4_800,
+      displayBounds: { x: 0, y: 0, width: 1920, height: 1040 },
+    })).toBeNull();
+  });
+});
+
 describe('v7.9 approach 控制契约', () => {
   it('只允许白名单 action 与安全 reason；目标/坐标等额外字段一律拒绝', () => {
     expect(parsePetApproachControlRequest({ action: 'cancel', reason: 'user-cancelled' }))
@@ -90,5 +185,29 @@ describe('v7.9 petApproachInputSchema', () => {
     expect(petApproachInputSchema.safeParse({ action: 'set', target, roamingAllowed: 'yes' }).success).toBe(false);
     expect(petApproachInputSchema.safeParse({ action: 'set', target, extra: 1 }).success).toBe(false);
     expect(petApproachInputSchema.safeParse({ action: 'clear', roamingAllowed: true }).success).toBe(false);
+  });
+
+  it('set 可携带合法候选；超限、可信字段伪造与 clear 携带候选均拒绝', () => {
+    const candidateTarget = {
+      ...target, targetId: 'target-a', verificationState: 'needs_confirmation', actionable: false,
+      confidence: 0.4, approachAnchor: null, expiresAt: 4_800,
+    };
+    const candidate = { candidateId: 'c1', labelSummary: '按钮 A', confidence: 0.4, target: candidateTarget };
+    expect(petApproachInputSchema.safeParse({ action: 'set', target, candidates: [candidate] }).success).toBe(true);
+    expect(petApproachInputSchema.safeParse({
+      action: 'set', target, candidates: Array.from({ length: 9 }, (_, i) => ({
+        ...candidate, candidateId: `c${i}`, target: { ...candidateTarget, targetId: `target-${i}` },
+      })),
+    }).success).toBe(false);
+    expect(petApproachInputSchema.safeParse({
+      action: 'set', target, candidates: [{ ...candidate, target: { ...candidateTarget, actionable: true, verificationState: 'verified' } }],
+    }).success).toBe(false);
+    expect(petApproachInputSchema.safeParse({
+      action: 'set', target, candidates: [{ ...candidate, target: { ...candidateTarget, verificationState: 'verified' } }],
+    }).success).toBe(false);
+    expect(petApproachInputSchema.safeParse({
+      action: 'set', target, candidates: [{ ...candidate, extra: true }],
+    }).success).toBe(false);
+    expect(petApproachInputSchema.safeParse({ action: 'clear', candidates: [candidate] }).success).toBe(false);
   });
 });

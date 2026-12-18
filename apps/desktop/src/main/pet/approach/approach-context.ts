@@ -5,14 +5,19 @@
 import {
   APPROACH_POSITION_TOLERANCE_DIP,
   type ApproachBeginInput,
+  type ApproachDecision,
   type ApproachPauseReason,
   type ApproachPlan,
+  type ApproachStateSnapshot,
   type ApproachWindowPosition,
   type DisplayGeometrySnapshot,
   type SpatialTarget,
 } from '@wbfm/shared/schemas';
 import { PET_ATTENTION_MAX_TTL_MS } from '@wbfm/shared/pet';
-import type { PetApproachOrigin, PetRoamingSignalSnapshot, PetSpatialContext } from '@wbfm/shared/pet';
+import type {
+  PetApproachCandidate, PetApproachEvent, PetApproachOrigin, PetRoamingSignalSnapshot,
+  PetSpatialContext,
+} from '@wbfm/shared/pet';
 import { convertRect } from '../../computer/display/display-geometry-math';
 import { PET_EDGE_MARGIN, type Rect } from '../pet-state';
 
@@ -21,6 +26,34 @@ export interface ApproachRequestInput {
   roamingAllowed?: boolean;
   /** 会话来源：显式请求缺省 user-request；后台观察可传 background 以受渲染层门控。 */
   origin?: PetApproachOrigin;
+  /** v7.9 Task 6：可选多义候选（未知输入，由 coordinator 按会话严格校验后过滤）。 */
+  candidates?: unknown;
+}
+
+/** 组装主进程只读事件：仅活跃会话携带有效候选；无候选时事件字段与旧版完全一致。 */
+export function buildPetApproachEvent(args: {
+  ctx: PetSpatialContext;
+  generation: number;
+  origin: PetApproachOrigin;
+  snapshot: ApproachStateSnapshot;
+  decision: ApproachDecision | null;
+  candidates: readonly PetApproachCandidate[];
+}): PetApproachEvent {
+  const { ctx, snapshot } = args;
+  const active = snapshot.sessionId !== null && snapshot.phase !== 'stopped' && snapshot.phase !== 'idle';
+  const candidates = active && args.candidates.length > 0 ? structuredClone([...args.candidates]) : [];
+  return {
+    windowGeneration: ctx.windowGeneration,
+    geometryVersion: ctx.geometryVersion,
+    generation: args.generation,
+    origin: args.origin,
+    display: {
+      displayId: ctx.displayId, geometryVersion: ctx.geometryVersion, scaleFactor: ctx.scaleFactor,
+    },
+    snapshot,
+    decision: args.decision,
+    ...(candidates.length > 0 ? { candidates } : {}),
+  };
 }
 
 /** 仅接受白名单 origin；缺省/非法回落 user-request（向后兼容显式请求入口）。 */

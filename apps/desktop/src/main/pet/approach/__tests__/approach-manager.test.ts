@@ -238,6 +238,32 @@ describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有�
     expect(windows[0]!.setBounds.mock.calls.length).toBe(writes);
   });
 
+  it('多义候选经 setApproachTarget 严格校验后进入事件；伪造可信字段整包拒绝', async () => {
+    const { manager, windows } = createManager();
+    await manager.open('haru');
+    const candidate = {
+      candidateId: 'c1', labelSummary: '按钮 A', confidence: 0.4,
+      target: {
+        ...target, targetId: 'ta', verificationState: 'needs_confirmation' as const, actionable: false,
+        confidence: 0.4, expiresAt: 20_000,
+        providerIdentity: { provider: 'uia' as const, windowHandle: '0xA', processId: 42, uiaPath: 'window/button-a' },
+        targetRect: {
+          space: 'dipGlobal' as const, x: 700, y: 320, width: 80, height: 40,
+          displayId: '1', scaleFactor: 1, geometryVersion: 2, observedAt: 0,
+        },
+      },
+    };
+    expect(manager.setApproachTarget({
+      action: 'set', target, roamingAllowed: false, candidates: [candidate],
+    })).toBe(true);
+    expect(eventsOf(windows[0]!.wc).at(-1)?.candidates).toHaveLength(1);
+    expect(manager.getApproachEvent()?.candidates?.[0]?.candidateId).toBe('c1');
+    expect(manager.setApproachTarget({
+      action: 'set', target, roamingAllowed: false,
+      candidates: [{ ...candidate, target: { ...candidate.target, verificationState: 'verified', actionable: true } }],
+    })).toBe(false);
+  });
+
   it('窗口关闭清理 approach 会话与事件，重开窗口不接收旧状态', async () => {
     const { manager, clock, windows } = createManager();
     await manager.open('haru');

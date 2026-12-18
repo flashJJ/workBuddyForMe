@@ -381,9 +381,10 @@ export class PetManager {
       this.approach.clear('cleared');
       return true;
     }
-    const { target, roamingAllowed } = parsed.data;
+    const { target, roamingAllowed, candidates } = parsed.data;
     return this.approach.requestApproach({
       target, origin: 'user-request', ...(roamingAllowed !== undefined ? { roamingAllowed } : {}),
+      ...(candidates !== undefined ? { candidates } : {}),
     });
   }
 

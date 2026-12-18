@@ -6,6 +6,7 @@ import type {
   ApproachDecision,
   ApproachStateSnapshot,
 } from '../../schemas/performance/spatial/approach-controller-support';
+import { validateApproachCandidates, type PetApproachCandidate } from './candidates';
 
 export const PET_APPROACH_EVENT_CHANNEL = 'pet:approach-event';
 export const PET_APPROACH_QUERY_CHANNEL = 'pet:get-approach';
@@ -51,6 +52,8 @@ export interface PetApproachEvent {
   display: PetApproachDisplay;
   snapshot: ApproachStateSnapshot;
   decision: ApproachDecision | null;
+  /** v7.9 Task 6：可选多义候选（仅只读展示建议，不参与移动/动作信任判定）。 */
+  candidates?: PetApproachCandidate[];
 }
 
 const PHASES: readonly string[] = ['idle', 'approaching', 'looking', 'arrived', 'indicating', 'stopped'];
@@ -113,5 +116,14 @@ export function parsePetApproachEvent(raw: unknown): PetApproachEvent | null {
   if (!snapshot) return null;
   const decision = validDecision(raw.decision);
   if (decision === 'invalid') return null;
-  return { windowGeneration, geometryVersion, generation, origin, display, snapshot, decision };
+  let candidates: PetApproachCandidate[] = [];
+  if (raw.candidates !== undefined) {
+    const parsed = validateApproachCandidates(raw.candidates, { target: snapshot.target, display });
+    if (parsed === null) return null;
+    candidates = parsed;
+  }
+  return {
+    windowGeneration, geometryVersion, generation, origin, display, snapshot, decision,
+    ...(candidates.length > 0 ? { candidates } : {}),
+  };
 }

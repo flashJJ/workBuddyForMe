@@ -119,6 +119,37 @@ describe('v7.9 usePetApproachAttention 主进程 approach 事件订阅', () => {
     expect(kit.listenerCount()).toBe(1);
   });
 
+  it('多义候选：合法候选随事件暴露并按当前时钟过滤过期；非法候选整事件丢弃', () => {
+    const kit = installBridge();
+    const clock = { now: 1200 };
+    const { result, unmount } = renderHook(() =>
+      usePetApproachAttention({ modelId: 'haru', now: () => clock.now }));
+    const { decision, snapshot } = startApproach();
+    const primary = snapshot.target!;
+    const candidateTarget = {
+      ...primary, targetId: 'target-a', observationGeneration: primary.observationGeneration,
+      verificationState: 'needs_confirmation', actionable: false, confidence: 0.4,
+      expiresAt: 4_800,
+      providerIdentity: { ...primary.providerIdentity, provider: 'uia', uiaPath: 'window/button-a' },
+      targetRect: { ...primary.targetRect!, x: 700, y: 320, width: 100, height: 60 },
+    } as NonNullable<typeof primary>;
+    const candidate = { candidateId: 'c1', labelSummary: '按钮 A', confidence: 0.4, target: candidateTarget };
+    const withCandidates = (candidates: unknown) => ({ ...makeEvent(snapshot, decision, 1), candidates });
+    act(() => { kit.emit(withCandidates([candidate])); });
+    expect(result.current.candidates.map((item) => item.candidateId)).toEqual(['c1']);
+    expect(result.current.snapshot.target?.targetId).toBe('target-1');
+    expect(result.current.candidates[0]?.target.actionable).toBe(false);
+
+    act(() => { kit.emit(withCandidates([{ ...candidate, target: { ...candidateTarget, actionable: true, verificationState: 'verified' } }])); });
+    expect(result.current.candidates.map((item) => item.candidateId)).toEqual(['c1']);
+
+    clock.now = 4_900;
+    act(() => { kit.emit(withCandidates([candidate])); });
+    expect(result.current.candidates).toEqual([]);
+    expect(result.current.phase).toBe('approaching');
+    unmount();
+  });
+
   it('origin：旧事件缺省回落 user-request；background 事件透传并在停止后保持', () => {
     const kit = installBridge();
     const { result, unmount } = renderHook(() =>

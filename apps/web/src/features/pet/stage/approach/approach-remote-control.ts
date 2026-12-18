@@ -1,5 +1,5 @@
 import type { ApproachBeginInput, ApproachDecision } from '@wbfm/shared/schemas';
-import type { PetApproachControlAction } from '@wbfm/shared/pet';
+import type { PetApproachCandidate, PetApproachControlAction } from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
 import { readApproachAttentionDisplay, type ApproachAttentionDisplay } from './approach-attention';
 
@@ -46,4 +46,13 @@ export function readRequestDisplay(request: unknown): ApproachAttentionDisplay |
   if (!request || typeof request !== 'object') return null;
   const approach = (request as { approach?: { display?: unknown } }).approach;
   return readApproachAttentionDisplay(approach?.display);
+}
+
+/** v7.9 Task 6：按当前时钟过滤已过期候选；事件已校验候选 TTL 不超过主目标与上限。 */
+export function selectLiveApproachCandidates(
+  candidates: readonly PetApproachCandidate[] | undefined,
+  now: number,
+): readonly PetApproachCandidate[] {
+  if (!Array.isArray(candidates) || candidates.length === 0 || !Number.isFinite(now)) return [];
+  return candidates.filter((candidate) => Boolean(candidate?.target) && candidate.target.expiresAt > now);
 }

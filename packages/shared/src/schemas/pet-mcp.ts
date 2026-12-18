@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { spatialTargetSchema } from './media/spatial/target';
+import { APPROACH_MAX_CANDIDATES, petApproachCandidateSchema } from '../pet/approach/candidates';
 import { PET_QUICK_ACTIONS } from './pet/commands';
 import { petPublicPerformanceCommandSchema, petPerformanceReceiptSchema } from './pet/performance';
 import {
@@ -101,6 +102,7 @@ export const petApproachInputSchema = z.union([
     action: z.literal('set'),
     target: spatialTargetSchema,
     roamingAllowed: z.boolean().optional(),
+    candidates: z.array(petApproachCandidateSchema).max(APPROACH_MAX_CANDIDATES).optional(),
   }).strict(),
   z.object({ action: z.literal('clear') }).strict(),
 ]);
@@ -151,6 +153,26 @@ export const petCommandResponseSchema = z.object({
   receipt: petPerformanceReceiptSchema.optional(),
 });
 export type PetCommandResponse = z.infer<typeof petCommandResponseSchema>;
+
+const approachTargetJsonSchema = {
+  type: 'object',
+  properties: {
+    targetId: { type: 'string' },
+    observationGeneration: { type: 'integer', minimum: 0 },
+    providerIdentity: { type: 'object' },
+    kind: { type: 'string', enum: ['file', 'folder', 'window', 'button', 'link', 'text', 'point'] },
+    verificationState: { type: 'string', enum: ['verified', 'unverified', 'needs_confirmation', 'unlocated', 'stale'] },
+    actionable: { type: 'boolean' },
+    confidence: { type: 'number', minimum: 0, maximum: 1 },
+    targetRect: { oneOf: [{ type: 'object' }, { type: 'null' }] },
+    approachAnchor: { oneOf: [{ type: 'object' }, { type: 'null' }] },
+    observedAt: { type: 'integer', minimum: 0 },
+    expiresAt: { type: 'integer', minimum: 1 },
+  },
+  required: ['targetId', 'observationGeneration', 'providerIdentity', 'kind', 'verificationState',
+    'actionable', 'confidence', 'targetRect', 'approachAnchor', 'observedAt', 'expiresAt'],
+  additionalProperties: false,
+};
 
 /** MCP tools/list 的 inputSchema（JSON Schema，保持与 zod 校验一致） */
 export const PET_MCP_INPUT_SCHEMAS: Record<PetMcpToolName, Record<string, unknown>> = {
@@ -222,37 +244,28 @@ export const PET_MCP_INPUT_SCHEMAS: Record<PetMcpToolName, Record<string, unknow
     ],
   },
   pet_approach: {
-    // 与 zod union 对齐：set 必带完整只读 SpatialTarget；clear 不接受额外字段
+    // 与 zod union 对齐：set 必带完整只读 SpatialTarget；candidates 仅只读候选；clear 不接受额外字段
     anyOf: [
       {
         type: 'object',
         properties: {
           action: { type: 'string', enum: ['set'] },
-          target: {
-            type: 'object',
-            properties: {
-              targetId: { type: 'string' },
-              observationGeneration: { type: 'integer', minimum: 0 },
-              providerIdentity: { type: 'object' },
-              kind: { type: 'string', enum: ['file', 'folder', 'window', 'button', 'link', 'text', 'point'] },
-              verificationState: {
-                type: 'string',
-                enum: ['verified', 'unverified', 'needs_confirmation', 'unlocated', 'stale'],
-              },
-              actionable: { type: 'boolean' },
-              confidence: { type: 'number', minimum: 0, maximum: 1 },
-              targetRect: { oneOf: [{ type: 'object' }, { type: 'null' }] },
-              approachAnchor: { oneOf: [{ type: 'object' }, { type: 'null' }] },
-              observedAt: { type: 'integer', minimum: 0 },
-              expiresAt: { type: 'integer', minimum: 1 },
-            },
-            required: [
-              'targetId', 'observationGeneration', 'providerIdentity', 'kind', 'verificationState',
-              'actionable', 'confidence', 'targetRect', 'approachAnchor', 'observedAt', 'expiresAt',
-            ],
-            additionalProperties: false,
-          },
+          target: approachTargetJsonSchema,
           roamingAllowed: { type: 'boolean' },
+          candidates: {
+            type: 'array',
+            maxItems: APPROACH_MAX_CANDIDATES,
+            items: {
+              type: 'object',
+              properties: {
+                candidateId: { type: 'string', minLength: 1, maxLength: 120 },
+                labelSummary: { type: 'string', minLength: 1, maxLength: 80 },
+                confidence: { type: 'number', minimum: 0, maximum: 1 },
+                target: approachTargetJsonSchema,
+              },
+              required: ['candidateId', 'labelSummary', 'confidence', 'target'], additionalProperties: false,
+            },
+          },
         },
         required: ['action', 'target'],
         additionalProperties: false,

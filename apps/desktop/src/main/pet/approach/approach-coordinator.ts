@@ -4,11 +4,13 @@
  * 不直接调用窗口写方法，不调用桌面输入/激活路由。
  */
 import { ApproachController, type ApproachDecision, type ApproachPauseReason, type ApproachWindowPosition } from '@wbfm/shared/schemas';
-import type { PetApproachEvent, PetApproachOrigin, PetSpatialContext } from '@wbfm/shared/pet';
+import type { PetApproachCandidate, PetApproachEvent, PetApproachOrigin, PetSpatialContext } from '@wbfm/shared/pet';
 import type { RoamSnapshot } from '../motion/pet-roaming';
 import type { Rect } from '../pet-state';
+import { normalizeApproachSessionCandidates } from './approach-candidates';
 import {
-  approachAnchorTopLeft, buildApproachBeginInput, isApproachTargetTravelSafe, isApproachTtlAllowed,
+  approachAnchorTopLeft, buildApproachBeginInput, buildPetApproachEvent,
+  isApproachTargetTravelSafe, isApproachTtlAllowed,
   mapRoamPauseReason, normalizeApproachOrigin, normalizeApproachTarget, positionMatchesAnchor,
   readApproachPauseReason,
   windowPosition, type ApproachRequestInput,
@@ -26,6 +28,7 @@ export class ApproachCoordinator {
   private detachSignals: (() => void) | null = null;
   private controlMove = false;
   private origin: PetApproachOrigin = 'user-request';
+  private candidates: PetApproachCandidate[] = [];
   private lastEvent: PetApproachEvent | null = null;
 
   constructor(private readonly deps: ApproachCoordinatorDeps) {}
@@ -52,9 +55,11 @@ export class ApproachCoordinator {
 
     this.stopActiveMove('replaced');
     this.releaseTransport();
+    this.candidates = [];
     const displayGeometry = this.deps.getDisplayGeometry?.() ?? null;
     const target = normalizeApproachTarget(request.target, displayGeometry);
     if (!isApproachTtlAllowed(target, now)) return false;
+    const candidates = normalizeApproachSessionCandidates(request.candidates, { target, ctx, displayGeometry, now });
     const roamingAllowed = request.roamingAllowed === true &&
       isApproachTargetTravelSafe(target, ctx, displayGeometry);
     const begin = buildApproachBeginInput({
@@ -67,6 +72,7 @@ export class ApproachCoordinator {
       this.emit(decision);
       return false;
     }
+    this.candidates = candidates;
     const blocked = readApproachPauseReason(this.deps.getSignals(), this.deps.isPrivacyActive());
     if (blocked) {
       this.emit(this.controller.pause(blocked));
@@ -275,17 +281,10 @@ export class ApproachCoordinator {
   private emit(decision: ApproachDecision | null): void {
     const ctx = this.deps.getSpatialContext();
     if (!ctx || ctx.windowGeneration !== this.deps.getWindowGeneration()) return;
-    const event: PetApproachEvent = {
-      windowGeneration: ctx.windowGeneration,
-      geometryVersion: ctx.geometryVersion,
-      generation: ++this.generation,
-      origin: this.origin,
-      display: {
-        displayId: ctx.displayId, geometryVersion: ctx.geometryVersion, scaleFactor: ctx.scaleFactor,
-      },
-      snapshot: this.controller.snapshot(),
-      decision,
-    };
+    const event = buildPetApproachEvent({
+      ctx, generation: ++this.generation, origin: this.origin, decision,
+      snapshot: this.controller.snapshot(), candidates: this.candidates,
+    });
     this.lastEvent = event;
     this.deps.sendEvent(event);
   }

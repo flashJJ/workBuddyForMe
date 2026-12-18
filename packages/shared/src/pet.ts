@@ -127,6 +127,9 @@ export type {
   PetApproachControlAction, PetApproachControlRequest, PetApproachDisplay, PetApproachEvent,
   PetApproachOrigin,
 } from './pet/approach/contract';
+/** v7.9 Task 6：多义候选严格校验与类型（只读展示建议） */
+export { APPROACH_MAX_CANDIDATES, parseApproachCandidates, validateApproachCandidates } from './pet/approach/candidates';
+export type { ApproachCandidateContext, ApproachCandidateDisplay, PetApproachCandidate } from './pet/approach/candidates';
 /** v7.8 Task 5：main→pet 漫游移动只读事件与幂等归约 */
 export {
   PET_ROAMING_MOTION_CHANNEL,
