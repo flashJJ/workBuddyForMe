@@ -4,6 +4,8 @@ import http from 'node:http';
 import path from 'node:path';
 import type { ComputerChannelInfo } from '@wbfm/shared/schemas';
 import { ROUTES, type Route } from './control';
+import { isWriteRoutePath } from './control/routes';
+import { handleWriteRequest, sendWriteError } from './control/write-guard';
 import type { ComputerChannelHandlers, PetChannelAuth } from './control/types';
 
 export type { ComputerChannelHandlers, PetChannelAuth } from './control/types';
@@ -27,15 +29,26 @@ export function startComputerChannel(options: {
 }): Promise<ComputerChannel> {
   const token = options.token ?? randomBytes(24).toString('hex');
   const server = http.createServer((req, res) => {
-    const isPetRoute = req.url?.startsWith('/pet/') === true;
+    const requestUrl = req.url ?? '';
+    const route = ROUTES.find((r) => r.path === requestUrl);
+    const isPetRoute = requestUrl.startsWith('/pet/') === true;
     if (isPetRoute) {
       if (!options.pet?.enabled()) return sendJson(res, 404, { error: 'not_found' });
       if (!options.pet.authenticate(req)) return sendJson(res, 401, { error: 'unauthorized' });
-    } else if (!authorized(req, token)) {
-      return sendJson(res, 401, { error: 'unauthorized' });
+    } else {
+      const isWrite = route?.access === 'write' || isWriteRoutePath(requestUrl);
+      if (!authorized(req, token)) {
+        // v7.10 Task 0：写路由未授权也使用写协议错误信封（带 phase=pre_execution）
+        if (isWrite) return sendWriteError(res, 401, 'unauthorized');
+        return sendJson(res, 401, { error: 'unauthorized' });
+      }
+      if (isWrite) {
+        // v7.10 Task 0：写路由默认拒绝，不解析 body、不调用 handler/input
+        handleWriteRequest(req, res);
+        return;
+      }
     }
     if (req.method !== 'POST') return sendJson(res, 404, { error: 'not_found' });
-    const route = ROUTES.find((r) => r.path === req.url);
     if (!route) return sendJson(res, 404, { error: 'not_found' });
 
     readJson(req)
