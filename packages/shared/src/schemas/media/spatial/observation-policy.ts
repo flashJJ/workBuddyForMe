@@ -52,7 +52,8 @@ export function evaluateObservationRequest(input: {
       return { allowed: false, reason: 'scheduled-disabled' };
     }
     const interval = settings.petObservationIntervalSec;
-    if (interval !== undefined && (!Number.isFinite(interval) || interval < 60 || interval > 86_400)) {
+    // 与 schema 的 int 边界一致：非整数/NaN/Infinity 与越界同样拒绝。
+    if (interval !== undefined && (!Number.isInteger(interval) || interval < 60 || interval > 86_400)) {
       return { allowed: false, reason: 'interval-invalid' };
     }
   }
@@ -66,6 +67,8 @@ export function evaluateObservationRequest(input: {
   return { allowed: true, reason: input.mode === 'scheduled' ? 'scheduled' : 'user-once' };
 }
 
+const AUDIT_TOKEN = /^[a-z0-9.:-]{1,40}$/;
+
 /** 只保留枚举/计数；provider 结果、标题、正文、URL 和路径不进入审计摘要。 */
 export function observationAuditEvent(input: {
   at: number;
@@ -74,12 +77,15 @@ export function observationAuditEvent(input: {
   decision: { allowed: boolean; reason: string };
   result: 'success' | 'empty' | 'unavailable' | 'invalid';
 }): Record<string, unknown> {
+  const reason = typeof input.decision?.reason === 'string' && AUDIT_TOKEN.test(input.decision.reason)
+    ? input.decision.reason : 'invalid-reason';
   return {
     at: Number.isFinite(input.at) ? input.at : null,
-    provider: /^[\w.:-]{1,40}$/.test(input.provider) ? input.provider : 'invalid-provider',
+    provider: typeof input.provider === 'string' && AUDIT_TOKEN.test(input.provider)
+      ? input.provider : 'invalid-provider',
     kind: input.kind,
-    allowed: input.decision.allowed,
-    reason: input.decision.reason,
+    allowed: input.decision.allowed === true,
+    reason,
     result: input.result,
   };
 }

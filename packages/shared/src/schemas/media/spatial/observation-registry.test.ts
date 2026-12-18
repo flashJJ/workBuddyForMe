@@ -6,6 +6,8 @@ import {
 import { SpatialTargetRegistry } from './target-registry';
 import { resolveApproachAnchor, type ApproachAnchorOptions } from './approach-anchor';
 import { DEFAULT_VOICE_SETTINGS, voiceSettingsUpdateSchema } from '../voice';
+import { zhCN } from '../../../i18n/zh-CN';
+import { enUS } from '../../../i18n/en-US';
 import type { SpatialTarget } from './target';
 
 const identity = {
@@ -66,6 +68,82 @@ describe('v7.9 observation policy', () => {
     }))).not.toContain('secret');
   });
 
+  it('暂停上下文全部拒绝且互不绕过；定时间隔只接受 60–86400 整数', () => {
+    const enabled = { petObservationEnabled: true, petObservationIntervalSec: 60 };
+    const pauses = [
+      [{ locked: true }, 'locked'], [{ sleeping: true }, 'sleeping'], [{ meeting: true }, 'meeting'],
+      [{ fullscreen: true }, 'fullscreen'], [{ privacy: true }, 'privacy'],
+      [{ userPaused: true }, 'user-paused'], [{ lowBattery: true }, 'low-battery'],
+      [{ sensitiveApp: true }, 'sensitive-app'],
+    ] as const;
+    for (const [context, reason] of pauses) {
+      expect(evaluateObservationRequest({ kind: 'uia_tree', mode: 'user_once', settings: enabled, context }))
+        .toEqual({ allowed: false, reason });
+      expect(evaluateObservationRequest({ kind: 'uia_tree', mode: 'scheduled', settings: enabled, context }))
+        .toEqual({ allowed: false, reason });
+    }
+    expect(evaluateObservationRequest({ kind: 'uia_tree', mode: 'scheduled', settings: enabled }))
+      .toEqual({ allowed: true, reason: 'scheduled' });
+    expect(evaluateObservationRequest({
+      kind: 'uia_tree', mode: 'scheduled',
+      settings: { petObservationEnabled: true, petObservationIntervalSec: 86_400 },
+    })).toEqual({ allowed: true, reason: 'scheduled' });
+    for (const interval of [59, 59.5, 60.5, 86_401, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(evaluateObservationRequest({
+        kind: 'uia_tree', mode: 'scheduled',
+        settings: { petObservationEnabled: true, petObservationIntervalSec: interval },
+      })).toEqual({ allowed: false, reason: 'interval-invalid' });
+    }
+  });
+
+  it('截图/云端视觉各自授权，不随后台开关自动放行，也不能绕过定时总开关或暂停', () => {
+    expect(evaluateObservationRequest({
+      kind: 'screenshot', mode: 'user_once', settings: { petObservationScreenshot: true },
+    })).toEqual({ allowed: true, reason: 'user-once' });
+    expect(evaluateObservationRequest({
+      kind: 'cloud_vision', mode: 'user_once', settings: { petCloudVision: true },
+    })).toEqual({ allowed: true, reason: 'user-once' });
+    expect(evaluateObservationRequest({
+      kind: 'screenshot', mode: 'user_once', settings: { petCloudVision: true },
+    })).toEqual({ allowed: false, reason: 'screenshot-disabled' });
+    expect(evaluateObservationRequest({
+      kind: 'cloud_vision', mode: 'user_once', settings: { petObservationScreenshot: true },
+    })).toEqual({ allowed: false, reason: 'cloud-disabled' });
+    expect(evaluateObservationRequest({
+      kind: 'screenshot', mode: 'scheduled', settings: { petObservationScreenshot: true },
+    })).toEqual({ allowed: false, reason: 'scheduled-disabled' });
+    expect(evaluateObservationRequest({
+      kind: 'cloud_vision', mode: 'scheduled', settings: { petCloudVision: true },
+    })).toEqual({ allowed: false, reason: 'scheduled-disabled' });
+    expect(evaluateObservationRequest({
+      kind: 'screenshot', mode: 'user_once',
+      settings: { petObservationScreenshot: true }, context: { privacy: true },
+    })).toEqual({ allowed: false, reason: 'privacy' });
+  });
+
+  it('审计只保留安全 token，路径/URL/标题/token/正文无法经 provider 或 reason 回显', () => {
+    const leaked = observationAuditEvent({
+      at: 1, provider: 'C:\\secret\\note.txt https://x.test/?token=abc',
+      kind: 'uia_tree', result: 'success',
+      decision: { allowed: true, reason: 'window 标题 token=abc 正文' },
+    });
+    expect(leaked).toEqual({
+      at: 1, provider: 'invalid-provider', kind: 'uia_tree', allowed: true,
+      reason: 'invalid-reason', result: 'success',
+    });
+    const serialized = JSON.stringify(leaked);
+    for (const secret of ['secret', 'token', 'https://', '正文', '标题']) {
+      expect(serialized).not.toContain(secret);
+    }
+    expect(observationAuditEvent({
+      at: Number.NaN, provider: 'uia', kind: 'uia_tree', result: 'success',
+      decision: { allowed: false, reason: 'user-paused' },
+    })).toEqual({
+      at: null, provider: 'uia', kind: 'uia_tree', allowed: false,
+      reason: 'user-paused', result: 'success',
+    });
+  });
+
   it('旧 voice 设置经默认合并后观察关闭，非法短间隔被 update schema 拒绝', () => {
     const parsed = { ...DEFAULT_VOICE_SETTINGS, ...voiceSettingsUpdateSchema.parse({}) };
     expect(parsed.petObservationEnabled).toBe(false);
@@ -73,6 +151,10 @@ describe('v7.9 observation policy', () => {
     expect(parsed.petCloudVision).toBe(false);
     expect(parsed.petObservationIntervalSec).toBe(60);
     expect(voiceSettingsUpdateSchema.safeParse({ petObservationIntervalSec: 10 }).success).toBe(false);
+    expect(voiceSettingsUpdateSchema.safeParse({ petObservationIntervalSec: 60.5 }).success).toBe(false);
+    expect(voiceSettingsUpdateSchema.safeParse({ petObservationIntervalSec: 86_401 }).success).toBe(false);
+    expect(zhCN.voiceObservation.title).toBeTruthy();
+    expect(enUS.voiceObservation?.title).toBeTruthy();
   });
 });
 

@@ -52,13 +52,14 @@ export class WindowUiaObservationProvider {
     return this.audits.map((entry) => ({ ...entry }));
   }
 
-  /** 清除短期目标与在途观察；只清内存，不新增持久化。 */
+  /** 清除短期目标、在途观察与脱敏审计摘要；只清内存，不新增持久化。 */
   clearTargets(): void {
     this.epoch += 1;
     this.registry.clear();
     this.active.clear();
     this.generations.clear();
     this.latestSeq.clear();
+    this.audits.length = 0;
   }
 
   async observe(
