@@ -11,9 +11,14 @@ describe('v7.10 Task 5：DesktopRunControlRegistry 运行控制代际', () => {
     expect(registry.beginRun('run-1')).toEqual(initial);
     expect(registry.checkTicket({ runId: 'run-1', runGeneration: 1, stopEpoch: 1 }))
       .toEqual({ ok: true });
-    // 未登记 runId（chat/flow）不在此层判定
+    // v7.10 P2-4：未登记 runId fail-closed（task/chat/flow/subagent 均须入口 beginRun 登记）
     expect(registry.checkTicket({ runId: 'chat-run', runGeneration: 1, stopEpoch: 1 }))
-      .toEqual({ ok: true });
+      .toEqual({ ok: false, reasonCode: 'RUN_NOT_REGISTERED' });
+    const chat = registry.beginRun('chat-run');
+    expect(registry.checkTicket({
+      runId: 'chat-run', runGeneration: chat.runGeneration, stopEpoch: chat.stopEpoch,
+    })).toEqual({ ok: true });
+    registry.releaseRun('chat-run', chat.runGeneration);
 
     const stopped = registry.stopRun('run-1');
     expect(stopped).toMatchObject({ stopped: true, stopEpoch: 2, runGeneration: 1 });

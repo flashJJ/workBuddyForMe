@@ -40,8 +40,8 @@ function webDesktopActionHolder(): WebDesktopActionHolder {
 
 export interface DesktopActionRedeemRecheckInput {
   registry: Pick<SpatialTargetRegistry, 'get'> | null;
-  /** v7.10 Task 5：运行控制代际（stop/stopAll/急停推进 stopEpoch）；缺省仅校验目标 */
-  runControl?: Pick<DesktopRunControlRegistry, 'checkTicket'> | null;
+  /** v7.10 Task 5/P2-4：运行控制代际（必需；null 或未登记 runId 一律 fail-closed） */
+  runControl: Pick<DesktopRunControlRegistry, 'checkTicket'> | null;
   now?: () => number;
 }
 
@@ -51,12 +51,13 @@ export function createDesktopActionRedeemRecheck(
   const now = input.now ?? Date.now;
   return (ticket) => {
     if (!input.registry) return { ok: false, reasonCode: 'RECHECK_FAILED' };
-    const runCheck = input.runControl?.checkTicket({
+    if (!input.runControl) return { ok: false, reasonCode: 'RUN_NOT_REGISTERED' };
+    const runCheck = input.runControl.checkTicket({
       runId: ticket.runId,
       runGeneration: ticket.runGeneration,
       stopEpoch: ticket.stopEpoch,
     });
-    if (runCheck && !runCheck.ok) return { ok: false, reasonCode: runCheck.reasonCode };
+    if (!runCheck.ok) return { ok: false, reasonCode: runCheck.reasonCode };
     const target = input.registry.get(ticket.targetId, ticket.observationGeneration, now());
     if (!target) {
       if (
@@ -81,6 +82,19 @@ export function getWebDesktopActionRuntime(options?: {
   if (options?.runControl !== undefined) {
     webDesktopActionHolder()[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY] = options.runControl;
   }
+  // v7.10 P2-4：每次从 holder 动态读取 runControl（不在构造期快照）；缺失/未登记 runId fail-closed
+  setActionTicketRedeemRecheck(
+    createDesktopActionRedeemRecheck({
+      registry: computerObservationProvider.registry,
+      runControl: {
+        checkTicket: (ticketInput) => {
+          const current = webDesktopActionHolder()[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY];
+          if (!current) return { ok: false, reasonCode: 'RUN_NOT_REGISTERED' };
+          return current.checkTicket(ticketInput);
+        },
+      },
+    }),
+  );
   const existing = webDesktopActionHolder()[WEB_DESKTOP_RUNTIME_GLOBAL_KEY];
   if (existing) return existing;
   const attemptGrants = new AttemptGrantStore();
@@ -125,12 +139,6 @@ export function getWebDesktopActionRuntime(options?: {
   };
   webDesktopActionHolder()[WEB_DESKTOP_RUNTIME_GLOBAL_KEY] = built;
   setDesktopActionRuntime(built);
-  setActionTicketRedeemRecheck(
-    createDesktopActionRedeemRecheck({
-      registry: computerObservationProvider.registry,
-      runControl: webDesktopActionHolder()[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY] ?? null,
-    }),
-  );
   return built;
 }
 

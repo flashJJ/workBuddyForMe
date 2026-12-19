@@ -40,7 +40,8 @@ describe('v7.10 Task 4：web 容器级只读端口 + 真实写 dispatch 装配',
         targetId === 't1' && generation === 2 && time === now ? verifiedTarget : undefined,
       ),
     } as never;
-    const recheck = createDesktopActionRedeemRecheck({ registry, now: () => now });
+    const passRunControl = { checkTicket: () => ({ ok: true as const }) };
+    const recheck = createDesktopActionRedeemRecheck({ registry, runControl: passRunControl, now: () => now });
     const ticket = { targetId: 't1', observationGeneration: 2 } as never;
     expect(recheck(ticket)).toEqual({ ok: true });
     expect(recheck({ targetId: 't1', observationGeneration: 3 } as never)).toEqual({
@@ -56,12 +57,51 @@ describe('v7.10 Task 4：web 容器级只读端口 + 真实写 dispatch 装配',
       get: () => ({ ...verifiedTarget, verificationState: 'stale' }),
     } as never;
     expect(
-      createDesktopActionRedeemRecheck({ registry: staleRegistry, now: () => now })(ticket),
+      createDesktopActionRedeemRecheck({ registry: staleRegistry, runControl: passRunControl, now: () => now })(ticket),
     ).toEqual({ ok: false, reasonCode: 'TARGET_STALE' });
-    expect(createDesktopActionRedeemRecheck({ registry: null, now: () => now })(ticket)).toEqual({
+    expect(
+      createDesktopActionRedeemRecheck({ registry: null, runControl: passRunControl, now: () => now })(ticket),
+    ).toEqual({
       ok: false,
       reasonCode: 'RECHECK_FAILED',
     });
+  });
+
+  it('v7.10 P2-4：复核闭包动态读取 runControl、缺失或未登记 runId fail-closed', () => {
+    const now = 1_000;
+    const registry = { get: () => undefined } as never;
+    const derivedTicket = {
+      ticketId: 'tk-dyn', runId: 'run-dyn', runGeneration: 1, stopEpoch: 1,
+      route: '/app/launch', targetId: 'app:notepad.exe', observationGeneration: 0,
+    } as never;
+    // 显式无 runControl → fail-closed
+    expect(createDesktopActionRedeemRecheck({ registry, runControl: null, now: () => now })(derivedTicket))
+      .toEqual({ ok: false, reasonCode: 'RUN_NOT_REGISTERED' });
+    // 先无 runControl 构造运行时 → 全局复核 fail-closed；随后注入 runControl，既有闭包动态生效
+    const runtime = getWebDesktopActionRuntime();
+    expect(getActionTicketRedeemRecheck()(derivedTicket))
+      .toEqual({ ok: false, reasonCode: 'RUN_NOT_REGISTERED' });
+    const runControl = new DesktopRunControlRegistry();
+    const state = runControl.beginRun('run-dyn');
+    expect(getWebDesktopActionRuntime({ runControl })).toBe(runtime);
+    const liveTicket = {
+      ...(derivedTicket as Record<string, unknown>),
+      runGeneration: state.runGeneration, stopEpoch: state.stopEpoch,
+    } as never;
+    expect(getActionTicketRedeemRecheck()(liveTicket)).toEqual({ ok: true });
+    // 未登记 runId fail-closed；已登记 chat/flow 入口放行，stop 后拒绝
+    expect(getActionTicketRedeemRecheck()({
+      ...(liveTicket as Record<string, unknown>), runId: 'chat-unregistered',
+    } as never)).toEqual({ ok: false, reasonCode: 'RUN_NOT_REGISTERED' });
+    const chat = runControl.beginRun('chat-registered');
+    const chatTicket = {
+      ...(liveTicket as Record<string, unknown>), runId: 'chat-registered',
+      runGeneration: chat.runGeneration, stopEpoch: chat.stopEpoch,
+    } as never;
+    expect(getActionTicketRedeemRecheck()(chatTicket)).toEqual({ ok: true });
+    runControl.stopRun('chat-registered');
+    expect(getActionTicketRedeemRecheck()(chatTicket))
+      .toEqual({ ok: false, reasonCode: 'STOP_EPOCH_CHANGED' });
   });
 
   it('在线 redeem 复核包含停播代际：stop/stopAll 后拒绝，旧代际 release 不误伤新代际', () => {

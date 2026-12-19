@@ -8,7 +8,10 @@
 
 export type RunControlTicketCheck =
   | { ok: true }
-  | { ok: false; reasonCode: 'RUN_CANCELLED' | 'STOP_EPOCH_CHANGED' | 'GENERATION_MISMATCH' };
+  | {
+      ok: false;
+      reasonCode: 'RUN_CANCELLED' | 'RUN_NOT_REGISTERED' | 'STOP_EPOCH_CHANGED' | 'GENERATION_MISMATCH';
+    };
 
 export interface DesktopRunControlState {
   runId: string;
@@ -171,16 +174,16 @@ export class DesktopRunControlRegistry {
   }
 
   /**
-   * 在线 redeem 复核：run 已停止（RUN_CANCELLED）、stopEpoch 变化（STOP_EPOCH_CHANGED）
-   * 或 runGeneration 不匹配（GENERATION_MISMATCH）均拒绝。
-   * 未登记 runId（chat/flow 非任务入口）不在此层判定，仍受目标复核与票据状态机约束。
+   * 在线 redeem 复核：run 已停止（RUN_CANCELLED）、stopEpoch 变化（STOP_EPOCH_CHANGED）、
+   * runGeneration 不匹配（GENERATION_MISMATCH）或未登记 runId（RUN_NOT_REGISTERED）均拒绝。
+   * v7.10 P2-4：task/chat/flow/subagent 均须在入口 beginRun 登记；未登记视为代际失效 fail-closed。
    */
   checkTicket(input: DesktopRunControlTicketInput): RunControlTicketCheck {
     const runId = requireRunId(input.runId);
     const runGeneration = requireGeneration(input.runGeneration, 'runGeneration');
     const stopEpoch = requireGeneration(input.stopEpoch, 'stopEpoch');
     const state = this.states.get(runId);
-    if (!state) return { ok: true };
+    if (!state) return { ok: false, reasonCode: 'RUN_NOT_REGISTERED' };
     if (state.runGeneration !== runGeneration) {
       return { ok: false, reasonCode: 'GENERATION_MISMATCH' };
     }
