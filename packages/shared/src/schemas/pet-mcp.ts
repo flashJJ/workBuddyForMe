@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { spatialTargetSchema } from './media/spatial/target';
 import { APPROACH_MAX_CANDIDATES, petApproachCandidateSchema } from '../pet/approach/candidates';
+import { PET_APPROACH_TOOL_JSON_SCHEMA } from './pet/approach-tool-input';
 import { PET_QUICK_ACTIONS } from './pet/commands';
 import { petPublicPerformanceCommandSchema, petPerformanceReceiptSchema } from './pet/performance';
 import {
@@ -96,7 +97,7 @@ export const petAttentionInputSchema = z.union([
 ]);
 export type PetAttentionInput = z.infer<typeof petAttentionInputSchema>;
 
-/** v7.9 Task 5：目标接近输入（set 提供目标观察；roamingAllowed 默认 false 走原地注视）。 */
+/** v7.9 Task 5：内部 /pet/command 目标接近载荷（已由服务端可信引用解析；模型面输入见 petApproachToolInputSchema）。 */
 export const petApproachInputSchema = z.union([
   z.object({
     action: z.literal('set'),
@@ -153,26 +154,6 @@ export const petCommandResponseSchema = z.object({
   receipt: petPerformanceReceiptSchema.optional(),
 });
 export type PetCommandResponse = z.infer<typeof petCommandResponseSchema>;
-
-const approachTargetJsonSchema = {
-  type: 'object',
-  properties: {
-    targetId: { type: 'string' },
-    observationGeneration: { type: 'integer', minimum: 0 },
-    providerIdentity: { type: 'object' },
-    kind: { type: 'string', enum: ['file', 'folder', 'window', 'button', 'link', 'text', 'point'] },
-    verificationState: { type: 'string', enum: ['verified', 'unverified', 'needs_confirmation', 'unlocated', 'stale'] },
-    actionable: { type: 'boolean' },
-    confidence: { type: 'number', minimum: 0, maximum: 1 },
-    targetRect: { oneOf: [{ type: 'object' }, { type: 'null' }] },
-    approachAnchor: { oneOf: [{ type: 'object' }, { type: 'null' }] },
-    observedAt: { type: 'integer', minimum: 0 },
-    expiresAt: { type: 'integer', minimum: 1 },
-  },
-  required: ['targetId', 'observationGeneration', 'providerIdentity', 'kind', 'verificationState',
-    'actionable', 'confidence', 'targetRect', 'approachAnchor', 'observedAt', 'expiresAt'],
-  additionalProperties: false,
-};
 
 /** MCP tools/list 的 inputSchema（JSON Schema，保持与 zod 校验一致） */
 export const PET_MCP_INPUT_SCHEMAS: Record<PetMcpToolName, Record<string, unknown>> = {
@@ -243,41 +224,7 @@ export const PET_MCP_INPUT_SCHEMAS: Record<PetMcpToolName, Record<string, unknow
       },
     ],
   },
-  pet_approach: {
-    // 与 zod union 对齐：set 必带完整只读 SpatialTarget；candidates 仅只读候选；clear 不接受额外字段
-    anyOf: [
-      {
-        type: 'object',
-        properties: {
-          action: { type: 'string', enum: ['set'] },
-          target: approachTargetJsonSchema,
-          roamingAllowed: { type: 'boolean' },
-          candidates: {
-            type: 'array',
-            maxItems: APPROACH_MAX_CANDIDATES,
-            items: {
-              type: 'object',
-              properties: {
-                candidateId: { type: 'string', minLength: 1, maxLength: 120 },
-                labelSummary: { type: 'string', minLength: 1, maxLength: 80 },
-                confidence: { type: 'number', minimum: 0, maximum: 1 },
-                target: approachTargetJsonSchema,
-              },
-              required: ['candidateId', 'labelSummary', 'confidence', 'target'], additionalProperties: false,
-            },
-          },
-        },
-        required: ['action', 'target'],
-        additionalProperties: false,
-      },
-      {
-        type: 'object',
-        properties: { action: { type: 'string', enum: ['clear'] } },
-        required: ['action'],
-        additionalProperties: false,
-      },
-    ],
-  },
+  pet_approach: PET_APPROACH_TOOL_JSON_SCHEMA,
 };
 
 export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
@@ -294,5 +241,5 @@ export const PET_MCP_TOOL_DESCRIPTIONS: Record<PetMcpToolName, string> = {
   pet_stage: PET_PERFORM_TOOL_DESCRIPTIONS.pet_stage,
   pet_perform: PET_PERFORM_TOOL_DESCRIPTIONS.pet_perform,
   pet_attention: '让桌宠注意力朝向指定水平角（yaw 弧度，可选 ttlMs）或清除外部注意力目标',
-  pet_approach: '请求桌宠接近已观察目标（仅 verified/actionable 且 roamingAllowed=true 时走既有漫游移动；否则原地注视），或清除接近会话',
+  pet_approach: '请求桌宠接近已观察目标：先调用 desktop_observe，再传其输出的一次性 targetRef（不填坐标）；仅目标可移动且 roamingAllowed=true 时经既有漫游移动，否则原地注视；或清除接近会话',
 };

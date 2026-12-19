@@ -127,8 +127,15 @@ describe('v7.9 desktop 只读 reobserve adapter', () => {
     const wrongPid = createDesktopApproachReobserver(source({ elements: [element({ processId: 43 })] }));
     expect(await wrongPid(request)).toMatchObject({ available: false, reason: 'identity-mismatch' });
 
-    const wrongHandle = createDesktopApproachReobserver(source({ elements: [element({ windowHandle: '11' })] }));
-    expect(await wrongHandle(request)).toMatchObject({ available: false, reason: 'identity-mismatch' });
+    const childHandle = createDesktopApproachReobserver(source({ elements: [element({ windowHandle: '11' })] }));
+    const childObs = await childHandle(request);
+    expect(childObs).toMatchObject({
+      available: true, verificationState: 'verified',
+      providerIdentity: { provider: 'uia', windowHandle: '10', processId: 42, uiaPath: uiaIdentity.uiaPath },
+    });
+    expect(checkApproachReobservation({
+      target, ctx: CTX, displayGeometry: GEOMETRY, observation: childObs, now: 1_200,
+    })).toMatchObject({ ok: true });
 
     const missing = createDesktopApproachReobserver(source({ elements: [element({ runtimeId: '42.999' })] }));
     expect(await missing(request)).toMatchObject({ available: false, reason: 'target-not-found' });
@@ -151,6 +158,13 @@ describe('v7.9 desktop 只读 reobserve adapter', () => {
     };
     expect(await invalidHandle({ ...request, target: invalidTarget }))
       .toMatchObject({ available: false, reason: 'invalid-window-handle' });
+
+    const unsupportedTarget: SpatialTarget = {
+      ...target,
+      providerIdentity: { provider: 'browser-dom', runId: 'r1', frameId: 'f1', elementRef: 'e1', pageGeneration: 1 },
+    };
+    const unsupported = await createDesktopApproachReobserver(source({}))({ ...request, target: unsupportedTarget });
+    expect(unsupported).toMatchObject({ available: false, reason: 'unsupported-provider' });
   });
 
   it('窗口级目标仅只读 windowList，不调用 uiaList', async () => {

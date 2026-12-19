@@ -67,7 +67,8 @@ export type ApproachReobserveFailureReason =
   | 'target-occluded'
   | 'display-geometry-changed'
   | 'target-out-of-bounds'
-  | 'target-moved';
+  | 'target-moved'
+  | 'unsupported-provider';
 
 export type ApproachReobserveCheck =
   | { ok: true; observation: ApproachTargetObservation }
@@ -81,6 +82,7 @@ function unavailableReason(reason: unknown): ApproachReobserveFailureReason {
     return 'window-unavailable';
   }
   if (reason === 'identity-mismatch' || reason === 'identity-missing') return 'target-mismatch';
+  if (reason === 'unsupported-provider') return 'unsupported-provider';
   if (reason === 'reobserve-failed') return 'reobserve-failed';
   return 'target-unavailable';
 }

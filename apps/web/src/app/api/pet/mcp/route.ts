@@ -1,4 +1,9 @@
-import { createPetChannelClient, createPetProgramService } from '@wbfm/core/pet';
+import {
+  createPetChannelClient,
+  createPetProgramService,
+  getSharedApproachTargetRefStore,
+} from '@wbfm/core/pet';
+import { computerObservationProvider } from '@wbfm/core/tools';
 import { PET_PERFORM_REQUEST_TIMEOUT_MS } from '@wbfm/shared/pet';
 import {
   createPetMcpContext,
@@ -72,6 +77,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const context = createPetMcpContext({
     client,
+    approachTargetRefs: getSharedApproachTargetRefStore(computerObservationProvider.registry),
     capabilities: () => getCurrentPetCapabilityManifest({
       motions: getServices().motions,
       client,

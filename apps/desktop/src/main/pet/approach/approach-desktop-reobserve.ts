@@ -102,9 +102,8 @@ export function createDesktopApproachReobserver(
       if (matches.length === 0) return unavailable('target-not-found', observedAt);
       if (matches.length > 1) return unavailable('ambiguous-identity', observedAt);
       const element = matches[0]!;
-      if (element.windowHandle && element.windowHandle !== identity.windowHandle) {
-        return unavailable('identity-mismatch', observedAt);
-      }
+      // D2：WinUI/子控件的 NativeWindowHandle 可能不是根窗口句柄；查询已限定根窗口 payload，
+      // 且下面校验元素 PID 与根窗口一致，因此按根窗口身份归一化，不对子句柄做拒绝。
       const elementPid = positivePid(element.processId);
       if (elementPid === null) return unavailable('identity-missing', observedAt);
       if (elementPid !== windowPid) return unavailable('identity-mismatch', observedAt);

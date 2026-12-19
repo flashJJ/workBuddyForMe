@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { summarizeSpatialTarget } from '@wbfm/shared/schemas';
 import type { DesktopObservationQuery, WindowUiaObservationProvider } from '../../computer/observation-provider';
 import type { DesktopObservedTargetBinding } from '../../computer/browser-observation/types';
+import {
+  getSharedApproachTargetRefStore,
+  type ApproachTargetRefStore,
+} from '../../pet/approach-target-refs';
 import type { Tool, ToolResult } from '../types';
 import { ToolArgError } from '../types';
 
@@ -45,12 +49,17 @@ function argError(error: z.ZodError): ToolArgError {
 }
 
 /** v7.9 Task 2：窗口/UIA 只读观察工具入口；仅观察，不激活窗口、不点击、不输入。 */
-export function createDesktopObserveTool(provider: WindowUiaObservationProvider): Tool {
+export function createDesktopObserveTool(
+  provider: WindowUiaObservationProvider,
+  targetRefs?: Pick<ApproachTargetRefStore, 'issue'> | null,
+): Tool {
+  const refs = targetRefs === undefined ? getSharedApproachTargetRefStore(provider.registry) : targetRefs;
   return {
     name: 'desktop_observe',
     description:
       '只读观察桌面窗口或指定窗口的 UIA 元素（返回只读状态、矩形与脱敏摘要，actionable 恒为 false）。' +
       '支持按名称/类型/区域（area，与 spatialRect 同坐标空间相交）筛选；同名多义按确定性顺序返回候选并要求确认。' +
+      '唯一观察会在输出中附带一次性 targetRef，可传给 pet_approach（不填坐标）；' +
       '不激活窗口、不点击、不输入、不启动应用；自绘 UI/离屏/虚拟化/权限不足返回 unavailable，' +
       '元素级遮挡或非前台降为 unverified；多义/无身份/坐标不可验证时要求确认或返回不可用。',
     permission: 'read',
@@ -117,6 +126,7 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
         const rect = summary.rect
           ? `${summary.rect.x},${summary.rect.y},${summary.rect.width}x${summary.rect.height}`
           : '无';
+        const issued = refs ? refs.issue(result.target, result.meta) : null;
         const identity = result.target.providerIdentity;
         const binding: DesktopObservedTargetBinding = {
           target: result.target,
@@ -131,7 +141,8 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
           output:
             `只读观察成功：${summary.kind}（${summary.verificationState}，actionable=false）；` +
             `矩形 ${rect}；显示几何 v${summary.geometryVersion ?? '?'}；摘要 ${summary.digest}；` +
-            `过期于 ${summary.expiresAt}。`,
+            `过期于 ${summary.expiresAt}。` +
+            (issued ? `接近引用 targetRef=${issued.ref}（一次性，供 pet_approach 使用；不提供坐标）。` : ''),
           summary: `只读观察 ${summary.kind}（${summary.verificationState}）`,
           desktopObservation: { targets: [binding] },
         };

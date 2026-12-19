@@ -11,7 +11,7 @@ import {
   closestIds,
   filterPetCapabilityManifest,
   petActInputSchema,
-  petApproachInputSchema,
+  petApproachToolInputSchema,
   petAttentionInputSchema,
   petCapabilitiesInputSchema,
   petPerformInputSchema,
@@ -34,6 +34,10 @@ import type { McpToolDescriptor } from './describe-tool';
 import { McpInvalidParamsError, type McpCallResult } from './mcp-server-core';
 import type { PetChannelClient } from '../../pet/channel-client';
 import type { PetProgramStore } from '../../pet/program-service';
+import {
+  resolvePetApproachToolInput,
+  type PetApproachTargetRefResolver,
+} from './pet-approach-refs';
 
 export const PET_MCP_TOOLS: McpToolDescriptor[] = PET_MCP_TOOL_NAMES.map((name) => ({
   name,
@@ -102,6 +106,7 @@ export function createPetToolHandlers(
   client: PetChannelClient,
   capabilities?: () => PetCapabilityManifest | Promise<PetCapabilityManifest>,
   programs?: PetProgramStore,
+  approachTargetRefs?: PetApproachTargetRefResolver | null,
 ): Map<PetMcpToolName, PetToolHandler> {
   const command = (request: PetCommandRequest) => async () => text(await client.command(request));
   const perform = async (
@@ -228,8 +233,18 @@ export function createPetToolHandlers(
     [
       'pet_approach',
       async (args) => {
-        const input = parse(petApproachInputSchema, args);
-        return command({ action: 'approach', target: input })();
+        const input = parse(petApproachToolInputSchema, args);
+        const resolved = resolvePetApproachToolInput(input, approachTargetRefs);
+        if (!resolved.ok) {
+          return {
+            isError: true,
+            content: [{
+              type: 'text',
+              text: JSON.stringify({ ok: false, status: 'rejected', reason: resolved.reason }),
+            }],
+          };
+        }
+        return command({ action: 'approach', target: resolved.target })();
       },
     ],
   ]);

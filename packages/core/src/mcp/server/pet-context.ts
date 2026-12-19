@@ -10,6 +10,7 @@ import type { PetChannelClient } from '../../pet/channel-client';
 import type { PetProgramStore } from '../../pet/program-service';
 import type { McpCallResult, McpServerContext } from './mcp-server-core';
 import { PET_MCP_TOOLS, createPetToolHandlers } from './pet-tools';
+import type { PetApproachTargetRefResolver } from './pet-approach-refs';
 
 export const PET_MCP_SERVER_INFO = { name: 'wbfm-pet', version: '6.3.0' } as const;
 
@@ -19,6 +20,8 @@ export interface PetMcpContextDeps {
   capabilities?: () => PetCapabilityManifest | Promise<PetCapabilityManifest>;
   /** v6.3 M3b：她的小节目（缺省时 programId 复用不可用） */
   programs?: PetProgramStore;
+  /** v7.9 Task 5 D1-A：受信任观察签发的一次性 targetRef 解析；缺省时 pet_approach 拒绝 */
+  approachTargetRefs?: PetApproachTargetRefResolver | null;
 }
 
 function messageOf(error: unknown): string {
@@ -29,8 +32,9 @@ export function createPetMcpContext({
   client,
   capabilities,
   programs,
+  approachTargetRefs,
 }: PetMcpContextDeps): McpServerContext {
-  const handlers = createPetToolHandlers(client, capabilities, programs);
+  const handlers = createPetToolHandlers(client, capabilities, programs, approachTargetRefs);
   return {
     serverInfo: { ...PET_MCP_SERVER_INFO },
     async listTools() {

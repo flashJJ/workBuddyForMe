@@ -18,3 +18,10 @@ export {
   PET_PROGRAMS_META_KEY, PetProgramLimitError, createPetProgramService,
   type PetProgramService, type PetProgramStore,
 } from './program-service';
+/** v7.9 Task 5 D1-A：服务端一次性接近目标引用 */
+export {
+  APPROACH_TARGET_REF_MAX, ApproachTargetRefStore, getSharedApproachTargetRefStore,
+  type ApproachTargetRefFailureReason, type ApproachTargetRefMeta,
+  type ApproachTargetRefRedeemResult, type ApproachTargetRefStoreOptions,
+  type IssuedApproachTargetRef,
+} from './approach-target-refs';

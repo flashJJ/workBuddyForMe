@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { UiaElement, WindowInfo } from '@wbfm/shared/schemas';
 import { WindowUiaObservationProvider } from '../../computer/observation-provider';
+import {
+  ApproachTargetRefStore,
+  getSharedApproachTargetRefStore,
+} from '../../pet/approach-target-refs';
 import type { ToolContext } from '../types';
 import { createDesktopObserveTool } from './observation-tools';
 
@@ -34,18 +38,29 @@ function setup(windows: WindowInfo[] = [win()], elements: UiaElement[] = [elemen
     })),
   };
   const provider = new WindowUiaObservationProvider({ channel, now: () => 1000, ttlMs: 5000 });
-  return { tool: createDesktopObserveTool(provider), provider, channel };
+  let tokenSeq = 0;
+  const refs = new ApproachTargetRefStore({
+    registry: provider.registry, now: () => 1000, issueToken: () => `apr_test_${++tokenSeq}`,
+  });
+  return { tool: createDesktopObserveTool(provider, refs), provider, channel, refs };
 }
 
 describe('desktop_observe 只读工具入口', () => {
-  it('窗口/UIA 唯一观察只返回脱敏摘要与 actionable=false', async () => {
-    const { tool, channel } = setup();
+  it('窗口/UIA 唯一观察只返回脱敏摘要与 actionable=false，并签发一次性 targetRef', async () => {
+    const { tool, channel, refs } = setup();
     const observed = await tool.run({ target: 'window', titleQuery: '记事', targetId: 'w1' }, ctx);
     expect(observed.ok).toBe(true);
     expect(observed.output).toContain('actionable=false');
     expect(observed.output).toContain('只读观察成功');
+    expect(observed.output).toContain('targetRef=apr_test_1');
     expect(observed.output).not.toContain('记事本');
     expect(observed.output).not.toContain('1234');
+    const redeemed = refs.redeem('apr_test_1');
+    expect(redeemed.ok).toBe(true);
+    if (redeemed.ok) {
+      expect(redeemed.target).toMatchObject({ targetId: 'w1', actionable: false, verificationState: 'verified' });
+    }
+    expect(refs.redeem('apr_test_1')).toEqual({ ok: false, reason: 'ref-consumed' });
 
     const elementResult = await tool.run({
       target: 'uia-element', windowHandle: '1234', name: '保存', controlType: 'Button',
@@ -54,12 +69,29 @@ describe('desktop_observe 只读工具入口', () => {
     expect(channel.uiaList).toHaveBeenCalledTimes(1);
   });
 
+  it('未注入引用存储时使用共享 targetRef 存储，输出可被兑换且不回显原始句柄', async () => {
+    const channel = {
+      windowList: vi.fn(async () => ({ windows: [win()] })),
+      uiaList: vi.fn(async () => ({ windowTitle: '无标题 - 记事本', windowHandle: '1234', elements: [], totalNodes: 0 })),
+    };
+    const provider = new WindowUiaObservationProvider({ channel });
+    const tool = createDesktopObserveTool(provider);
+    const observed = await tool.run({ target: 'window', titleQuery: '记事', targetId: 'w9' }, ctx);
+    const matched = observed.output.match(/targetRef=(apr_[A-Za-z0-9_-]+)/);
+    expect(matched?.[1]).toBeTruthy();
+    expect(observed.output).not.toContain('1234');
+    const redeemed = getSharedApproachTargetRefStore(provider.registry).redeem(matched![1]!);
+    expect(redeemed.ok).toBe(true);
+    if (redeemed.ok) expect(redeemed.target.targetId).toBe('w9');
+  });
+
   it('同名多候选要求确认，缺参/非法组合拒绝且不调用通道', async () => {
     const { tool, channel } = setup([win(), win({ handle: '5678', title: '计划 - 记事本' })]);
     const ambiguous = await tool.run({ target: 'window', titleQuery: '记事' }, ctx);
     expect(ambiguous.output).toContain('需要用户确认');
     expect(ambiguous.output).toContain('无标题 - 记事本');
     expect(ambiguous.output).toContain('计划 - 记事本');
+    expect(ambiguous.output).not.toContain('targetRef=');
     expect(channel.uiaList).not.toHaveBeenCalled();
 
     await expect(tool.run({ target: 'uia-element', name: '保存' }, ctx)).rejects.toThrow('windowHandle');
