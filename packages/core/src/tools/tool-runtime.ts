@@ -60,12 +60,14 @@ const ALL_TOOLS: Record<string, Tool> = {
 };
 
 // v0.7 M2：键鼠 / 窗口 / UIA 工具组（共用一个控制通道客户端）
-const computerChannel = createComputerChannelClient();
+export const computerChannel = createComputerChannelClient();
+/** v7.10 Task 4：桌面观察工具与目标复核共用的 registry 宿主（只读观察登记目标代际） */
+export const computerObservationProvider = new WindowUiaObservationProvider({ channel: computerChannel });
 for (const tool of [
   ...createInputTools(computerChannel),
   ...createWindowTools(computerChannel),
   ...createBrowserTools(computerChannel),
-  createDesktopObserveTool(new WindowUiaObservationProvider({ channel: computerChannel })),
+  createDesktopObserveTool(computerObservationProvider),
 ]) {
   ALL_TOOLS[tool.name] = tool;
 }

@@ -19,3 +19,15 @@ export type {
   TaskPlanDecision,
   TaskObservation,
 } from './types';
+export {
+  createDesktopActionReadOnlyPorts,
+  createBasicDesktopActionVerifyPlanResolver,
+  createChannelDesktopActionVerifier,
+  type DesktopActionReadOnlyChannel,
+  type DesktopActionReadOnlyPorts,
+  type DesktopActionReadOnlyPortsInput,
+  type DesktopActionVerifyPlan,
+  type DesktopActionVerifyPlanResolver,
+  type ReadOnlyDesktopVerifyChannel,
+  type ChannelDesktopActionVerifierOptions,
+} from './desktop-action/index';

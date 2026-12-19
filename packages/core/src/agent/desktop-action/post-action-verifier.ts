@@ -56,6 +56,9 @@ export function evaluatePostActionExpectation(
       if (expectation.present !== undefined && present !== expectation.present) {
         return fail(present ? 'WINDOW_UNEXPECTEDLY_PRESENT' : 'WINDOW_MISSING');
       }
+      if (expectation.handle !== undefined && data.handle !== expectation.handle) {
+        return fail('WINDOW_HANDLE_MISMATCH');
+      }
       if (expectation.titleContains !== undefined && !text(data.title).includes(expectation.titleContains)) {
         return fail('WINDOW_TITLE_MISMATCH');
       }
@@ -88,8 +91,20 @@ export function evaluatePostActionExpectation(
       if (expectation.urlContains !== undefined && !text(data.url).includes(expectation.urlContains)) {
         return fail('WEB_URL_MISMATCH');
       }
+      if (expectation.urlHash !== undefined && text(data.urlHash) !== expectation.urlHash) {
+        return fail('WEB_URL_HASH_MISMATCH');
+      }
+      if (expectation.domainContains !== undefined && !text(data.domain).includes(expectation.domainContains)) {
+        return fail('WEB_DOMAIN_MISMATCH');
+      }
+      if (expectation.titleContains !== undefined && !text(data.title).includes(expectation.titleContains)) {
+        return fail('WEB_TITLE_MISMATCH');
+      }
       if (expectation.textContains !== undefined && !text(data.text).includes(expectation.textContains)) {
         return fail('WEB_TEXT_MISMATCH');
+      }
+      if (expectation.domContains !== undefined && !text(data.domText).includes(expectation.domContains)) {
+        return fail('WEB_DOM_MISMATCH');
       }
       if (expectation.inputValue !== undefined && text(data.inputValue) !== expectation.inputValue) {
         return fail('WEB_INPUT_VALUE_MISMATCH');

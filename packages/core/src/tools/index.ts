@@ -1,5 +1,11 @@
 /** @域 barrel 工具运行时/内置工具/熔断（v1.1 M2 域子路径化） */
-export { createToolRuntime, type ToolRuntime, type ResolvedTool } from './tool-runtime';
+export {
+  createToolRuntime,
+  computerChannel,
+  computerObservationProvider,
+  type ToolRuntime,
+  type ResolvedTool,
+} from './tool-runtime';
 export { describeMcpTool, describeTool } from './descriptor';
 export {
   executeToolCall,
@@ -126,6 +132,7 @@ export {
   createChannelTargetReobservePorts,
   evaluateActionTargetGuard,
   createDesktopActionTargetRevalidator,
+  createChannelDesktopActionTargetRevalidator,
   planDesktopActionExecution,
   executeDesktopAction,
   type ActionTargetReobservePort,
@@ -136,6 +143,8 @@ export {
   type TargetGuardFailureCode,
   type TargetReobserveResult,
   type DesktopActionTargetRevalidatorOptions,
+  type ChannelDesktopActionTargetRevalidatorInput,
+  type ReadOnlyDesktopTargetChannel,
   type DesktopActionChannel,
   type DesktopActionChannelPlan,
   type DesktopActionExecutionInput,

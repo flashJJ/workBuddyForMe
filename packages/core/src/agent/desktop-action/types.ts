@@ -97,6 +97,8 @@ export type PostActionExpectation =
   | {
       kind: 'window';
       present?: boolean;
+      /** 精确窗口句柄（十进制字符串）；与 titleContains/processId 可组合 */
+      handle?: string;
       titleContains?: string;
       processId?: number;
       foreground?: boolean;
@@ -110,7 +112,13 @@ export type PostActionExpectation =
   | {
       kind: 'web';
       urlContains?: string;
+      /** 隐私保留 URL 校验：与通道返回的 URL 哈希精确匹配 */
+      urlHash?: string;
+      domainContains?: string;
+      titleContains?: string;
       textContains?: string;
+      /** 仅可见 DOM/ARIA 元素摘要文本（role/name/textSummary），不含表单输入值 */
+      domContains?: string;
       inputValue?: string;
       errorHintAbsent?: boolean;
       errorHintContains?: string;
@@ -129,6 +137,7 @@ export interface PostActionObservation {
   observationGeneration?: number;
   window?: {
     present?: boolean;
+    handle?: string;
     title?: string;
     processId?: number;
     foreground?: boolean;
@@ -136,7 +145,11 @@ export interface PostActionObservation {
   process?: { present?: boolean; processId?: number; name?: string };
   web?: {
     url?: string;
+    urlHash?: string;
+    domain?: string;
+    title?: string;
     text?: string;
+    domText?: string;
     inputValue?: string;
     errorHint?: string | null;
   };
