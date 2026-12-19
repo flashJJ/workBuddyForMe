@@ -36,3 +36,4 @@ export {
   type AuditArchiveDeps,
 } from './audit-archive';
 export { verifyAuditAnchor } from './audit-anchor';
+export * from './desktop';

@@ -4,7 +4,11 @@ import type {
   AgentPolicy,
   AgentPolicyDecision,
 } from '@wbfm/shared/schemas';
-import { canonicalJson, matchesDomainRule } from '@wbfm/shared/schemas';
+import {
+  DESKTOP_WRITE_TOOL_NAMES,
+  canonicalJson,
+  matchesDomainRule,
+} from '@wbfm/shared/schemas';
 import { isPathInside, isSensitivePath } from './workspace';
 
 export { matchesDomainRule };
@@ -13,22 +17,11 @@ export { matchesDomainRule };
 
 /**
  * v7.10 R1-4：全部 11 个桌面写工具（覆盖 input/window/app/browser 写路由）。
+ * 由 shared 路由↔工具 permission/风险元数据单一来源派生（DESKTOP_ACTION_META），不再独立维护名单。
  * 这些工具不得因 permission='read'、tools.allow、dangerAllow 或旧 grant 自动 allow；
  * 仅 2026-12-18 决策 5 的 mode='full_access' 可由模式 allow 跳过 HITL（票据/在线 redeem/目标复核另由执行链强制）。
  */
-export const DESKTOP_WRITE_TOOLS = [
-  'mouse_move',
-  'mouse_click',
-  'mouse_scroll',
-  'keyboard_type',
-  'keyboard_press',
-  'window_focus',
-  'app_launch',
-  'browser_open',
-  'browser_click',
-  'browser_type',
-  'browser_close',
-] as const;
+export const DESKTOP_WRITE_TOOLS = DESKTOP_WRITE_TOOL_NAMES;
 
 /** 兼容别名：旧名 DESKTOP_CONTROL_TOOLS 与 DESKTOP_WRITE_TOOLS 为同一集合 */
 export const DESKTOP_CONTROL_TOOLS = DESKTOP_WRITE_TOOLS;
