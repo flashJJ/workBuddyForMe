@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   INTERNAL_BROWSER_SESSION_CLOSE_PATH,
   INTERNAL_CONTROL_TOKEN_ENV,
@@ -102,6 +102,14 @@ describe('core 内部凭证闭包（v7.10 R1-2）', () => {
     const env: NodeJS.ProcessEnv = { [INTERNAL_CONTROL_TOKEN_ENV]: '' };
     expect(captureInternalControlTokenFromEnv(env)).toBeNull();
     expect(env[INTERNAL_CONTROL_TOKEN_ENV]).toBeUndefined();
+  });
+
+  it('跨模块副本共享：Next standalone 多 route chunk 各自打包本模块时仍读同一 globalThis 凭证', async () => {
+    captureInternalControlTokenFromEnv({ [INTERNAL_CONTROL_TOKEN_ENV]: INTERNAL_TOKEN });
+    delete process.env[INTERNAL_CONTROL_TOKEN_ENV];
+    vi.resetModules();
+    const fresh = await import('./internal-control');
+    expect(fresh.getInternalControlToken()).toBe(INTERNAL_TOKEN);
   });
 });
 
