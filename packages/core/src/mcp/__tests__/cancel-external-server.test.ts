@@ -9,7 +9,7 @@ import { spawnStdioTransport } from '../stdio-transport';
 /**
  * v7.10 Task 7：真实外部 MCP 服务器（@modelcontextprotocol/server-filesystem 2026.8.31）矩阵补证。
  * 验证真实第三方 stdio 服务器的工具发现、真实读写、预中止零调用、写超时 outcome_unknown 语义。
- * 仅覆盖 filesystem 服务器；其他厂商/HTTP 真实服务器矩阵仍待补/登记。
+ * 与 cancel-external-memory.test.ts 共同覆盖两个官方真实外部 stdio 服务器（filesystem/memory）；其他厂商/HTTP 真实服务器矩阵登记为 blocked。
  */
 const require = createRequire(import.meta.url);
 const SERVER_PATH = require.resolve('@modelcontextprotocol/server-filesystem/dist/index.js');
