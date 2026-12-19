@@ -892,7 +892,9 @@ async function main() {
     const windowsRes = await callChannel('/windows/list', {});
     const wins = Array.isArray(windowsRes.json?.windows) ? windowsRes.json.windows : [];
     const win = wins.find((w) => String(w.handle) === String(mainInfo.handle)) ?? null;
+    const uiaStartedAt = Date.now();
     const uiaRes = await callChannel('/uia/list', { windowHandle: mainInfo.handle, maxNodes: 200 });
+    const uiaLatencyMs = Date.now() - uiaStartedAt;
     const json = uiaRes.json ?? {};
     const elements = Array.isArray(json.elements) ? json.elements : [];
     const el = elements.find((e) => e?.controlType === 'Button' && e?.name === 'Primary Action') ?? null;
@@ -936,6 +938,7 @@ async function main() {
         totalNodes: typeof json.totalNodes === 'number' ? json.totalNodes : null,
         elementCount: elements.length,
         controlTypes,
+        uiaLatencyMs,
       },
       element: el ? {
         controlType: el.controlType,
@@ -1335,6 +1338,280 @@ async function main() {
       out.details.externalForegroundRetryCount = externalAttempts.length;
     }
     return out;
+  }
+
+  // v7.9 T5-2：真实 approach 进行中变更 fixture/前台/遮挡/最小化/关闭，验证到达前只读 reobserve 取消且无指示/无继续写入。
+  async function runReobserveMutationScenario({
+    key, label, targetId, fixturePos, mutate, allowedReasons, settleBeforeMs = 280,
+  }) {
+    const preClear = await clearApproach(`reobs-${key}-preclear`);
+    if (fixturePos) await moveFixtureTo(fixturePos, `reobs-${key}-fixture-move`);
+    const obs = await observeFixture(`reobs-${key}-observe`);
+    const s = obs.summary;
+    if (!s.window.listed || !s.element || !s.dipRect) {
+      return { ok: false, details: { key, label, targetId, reason: 'fixture-observation-failed', preClear, observation: s } };
+    }
+    const predicted = predictApproachAnchor(s.dipRect, workAreaDip, { width: petWidth, height: petHeight });
+    if (predicted.status !== 'reachable' || !predicted.anchor) {
+      return { ok: false, details: { key, label, targetId, reason: 'predicted-unreachable', preClear, observation: s, predicted } };
+    }
+    const anchorTopY = Math.round(predicted.anchor.y - petHeight);
+    const targetCenterX = s.dipRect.x + s.dipRect.width / 2;
+    const minCenter = workAreaDip.x + 8 + petWidth / 2;
+    const maxCenter = workAreaDip.x + workAreaDip.width - 8 - petWidth / 2;
+    const rawCenter = predicted.anchor.x <= targetCenterX ? predicted.anchor.x - 260 : predicted.anchor.x + 260;
+    const centerX = Math.min(maxCenter, Math.max(minCenter, rawCenter));
+    const startY = Math.min(workAreaDip.y + workAreaDip.height - petHeight - 8, Math.max(workAreaDip.y + 8, anchorTopY));
+    const startRect = { x: Math.round(centerX - petWidth / 2), y: Math.round(startY), width: petWidth, height: petHeight };
+    const placed = await setupPetBounds(startRect);
+    await sleep(280);
+    const boundsBefore = await petBoundsNow();
+    const activationAttempts = [];
+    let activation = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      activation = await fgHelper.activateOwn(mainInfo.hwnd);
+      await sleep(240);
+      const fg = win32.fg();
+      activationAttempts.push({
+        attempt, activation, fgDigest: digestHandle(fg),
+        fixtureForeground: fg === mainInfo.hwnd,
+      });
+      if (activation?.ok === true && fg === mainInfo.hwnd) break;
+      await sleep(900);
+    }
+    const fgBefore = win32.fg();
+    const fixtureForegroundBefore = fgBefore === mainInfo.hwnd;
+    await resetStats();
+    await setCapture({ captureWrites: true, captureStacks: true });
+    await resetRendererEvents();
+    const fixtureRectBefore = win32.windowRect(mainInfo.hwnd);
+    const now = Date.now();
+    const target = buildHarnessTarget({ targetId, observationGeneration: 1, obs, observedAt: now, expiresAt: now + 60_000 });
+    const tCmd = Date.now();
+    const res = await callPet('/pet/command', {
+      action: 'approach', target: { action: 'set', target, roamingAllowed: true },
+    });
+    const trace = [];
+    let lastKey = null;
+    const pushTrace = async (ev) => {
+      const key2 = `${ev?.snapshot?.phase ?? 'none'}:${ev?.snapshot?.sessionId ?? ''}:${ev?.snapshot?.stopReason ?? ''}`;
+      if (key2 === lastKey) return;
+      lastKey = key2;
+      trace.push({
+        atMs: Date.now() - tCmd, phase: ev?.snapshot?.phase ?? null,
+        sessionId: ev?.snapshot?.sessionId ?? null,
+        decisionReason: ev?.decision?.reason ?? null,
+        stopReason: ev?.snapshot?.stopReason ?? null,
+        targetId: ev?.snapshot?.target?.targetId ?? null,
+        observationGeneration: ev?.snapshot?.target?.observationGeneration ?? null,
+        fgDigest: digestHandle(win32.fg()), bounds: await petBoundsNow().catch(() => null),
+      });
+    };
+    let approachedAt = null;
+    const approachDeadline = Date.now() + 8000;
+    while (Date.now() < approachDeadline) {
+      const ev = await mainEvent().catch(() => null);
+      await pushTrace(ev);
+      if (ev?.snapshot?.phase === 'approaching') { approachedAt = Date.now(); break; }
+      if (ev?.snapshot?.phase === 'stopped' && ev?.snapshot?.sessionId === null) break;
+      await sleep(80);
+    }
+    if (approachedAt === null) {
+      return {
+        ok: false,
+        details: {
+          key, label, targetId, reason: 'approach-not-started', preClear, observation: s,
+          activationAttempts, fixtureForegroundBefore, trace,
+          command: { status: res.status, ok: res.json?.ok ?? false },
+        },
+      };
+    }
+    await sleep(settleBeforeMs);
+    const mutatedAt = Date.now();
+    const mutation = await mutate();
+    let terminal = null;
+    const stopDeadline = Date.now() + 14_000;
+    while (Date.now() < stopDeadline) {
+      const ev = await mainEvent().catch(() => null);
+      await pushTrace(ev);
+      if (ev?.snapshot?.phase === 'stopped' && ev?.snapshot?.sessionId === null) { terminal = ev; break; }
+      if (ev?.snapshot?.phase === 'indicating') { terminal = ev; break; }
+      await sleep(80);
+    }
+    const stoppedAt = Date.now();
+    const boundsAtStop = await petBoundsNow();
+    const statsAtStop = await readStats();
+    const fgAtStop = win32.fg();
+    await sleep(900);
+    const boundsAfterWait = await petBoundsNow();
+    const statsAfterWait = await readStats();
+    const fgAfterWait = win32.fg();
+    const dom = await inspectIndicatorDom(petPage);
+    const rendererEvents = await readRendererEvents();
+    const finalPhase = terminal?.snapshot?.phase ?? null;
+    const stopReason = terminal?.snapshot?.stopReason ?? terminal?.decision?.reason ?? null;
+    const stoppedCleanly = finalPhase === 'stopped' && terminal?.snapshot?.sessionId === null;
+    const reasonAccepted = stoppedCleanly && allowedReasons.includes(stopReason);
+    const noIndicating = !trace.some((x) => x.phase === 'indicating');
+    const productCountAtStop = statsAtStop?.stats?.productCount ?? null;
+    const productCountAfterWait = statsAfterWait?.stats?.productCount ?? null;
+    const writesAfterStopZero = productCountAtStop !== null && productCountAtStop === productCountAfterWait;
+    const boundsFrozenAfterStop = sameRect(boundsAtStop, boundsAfterWait, 0.5);
+    const checks = {
+      httpOk: res.status === 200 && res.json?.ok === true,
+      fixtureForegroundBefore,
+      stoppedCleanly,
+      reasonAccepted,
+      noIndicating,
+      writesAfterStopZero,
+      boundsFrozenAfterStop,
+      layerGoneAfter: dom?.present !== true,
+    };
+    return {
+      ok: Object.values(checks).every(Boolean),
+      details: {
+        key, label, targetId, preClear, observation: s, routeUiaLatencyMs: s.route?.uiaLatencyMs ?? null,
+        predictedAnchor: predicted, startRect, placed, boundsBefore,
+        activationAttempts, fixtureForegroundBefore, fixtureRectBefore,
+        mutation, trace: [...trace],
+        finalPhase, stopReason,
+        approachToStopMs: terminal ? stoppedAt - tCmd : null,
+        mutationToStopMs: terminal ? stoppedAt - mutatedAt : null,
+        fgAtStopDigest: digestHandle(fgAtStop), fgAfterWaitDigest: digestHandle(fgAfterWait),
+        boundsAtStop, boundsAfterWait,
+        writes: {
+          productCountAtStop, productCountAfterWait, writesAfterStopZero,
+          outsideArbiterAtStop: statsAtStop?.stats?.outsideArbiter ?? null,
+          sizeKeysAtStop: statsAtStop?.stats?.sizeKeys ?? null,
+        },
+        domPresentAfter: dom?.present ?? null,
+        rendererEventsAfter: summarizeRendererEvents(rendererEvents),
+        allowedReasons, checks,
+      },
+    };
+  }
+
+  // v7.9 T5-2：同一 targetId 新 generation 请求替换旧会话；旧代际/旧回调不得在最终指示中复活。
+  async function runStaleGenerationScenario({ key, label, targetId, fixturePos }) {
+    const preClear = await clearApproach(`stale-${key}-preclear`);
+    if (fixturePos) await moveFixtureTo(fixturePos, `stale-${key}-fixture-move`);
+    await fgHelper.activateOwn(mainInfo.hwnd);
+    await sleep(220);
+    const obs = await observeFixture(`stale-${key}-observe`);
+    const s = obs.summary;
+    if (!s.window.listed || !s.element || !s.dipRect) {
+      return { ok: false, details: { key, reason: 'fixture-observation-failed', observation: s } };
+    }
+    const predicted = predictApproachAnchor(s.dipRect, workAreaDip, { width: petWidth, height: petHeight });
+    if (predicted.status !== 'reachable' || !predicted.anchor) {
+      return { ok: false, details: { key, reason: 'predicted-unreachable', predicted } };
+    }
+    const anchorTopY = Math.round(predicted.anchor.y - petHeight);
+    const targetCenterX = s.dipRect.x + s.dipRect.width / 2;
+    const minCenter = workAreaDip.x + 8 + petWidth / 2;
+    const maxCenter = workAreaDip.x + workAreaDip.width - 8 - petWidth / 2;
+    const rawCenter = predicted.anchor.x <= targetCenterX ? predicted.anchor.x - 260 : predicted.anchor.x + 260;
+    const centerX = Math.min(maxCenter, Math.max(minCenter, rawCenter));
+    const startY = Math.min(workAreaDip.y + workAreaDip.height - petHeight - 8, Math.max(workAreaDip.y + 8, anchorTopY));
+    const startRect = { x: Math.round(centerX - petWidth / 2), y: Math.round(startY), width: petWidth, height: petHeight };
+    await setupPetBounds(startRect);
+    await sleep(260);
+    await fgHelper.activateOwn(mainInfo.hwnd);
+    await sleep(220);
+    await resetStats();
+    await setCapture({ captureWrites: true, captureStacks: true });
+    await resetRendererEvents();
+    const tCmd = Date.now();
+    const target1 = buildHarnessTarget({ targetId, observationGeneration: 1, obs, observedAt: tCmd, expiresAt: tCmd + 60_000 });
+    const res1 = await callPet('/pet/command', { action: 'approach', target: { action: 'set', target: target1, roamingAllowed: true } });
+    const timeline = [];
+    let lastKey = null;
+    const push = (ev) => {
+      const k2 = `${ev?.generation ?? 'none'}:${ev?.snapshot?.phase ?? 'none'}:${ev?.snapshot?.sessionId ?? ''}:${ev?.snapshot?.target?.observationGeneration ?? ''}`;
+      if (k2 === lastKey) return false;
+      lastKey = k2;
+      timeline.push({
+        atMs: Date.now() - tCmd, generation: ev?.generation ?? null,
+        phase: ev?.snapshot?.phase ?? null, sessionId: ev?.snapshot?.sessionId ?? null,
+        targetId: ev?.snapshot?.target?.targetId ?? null,
+        observationGeneration: ev?.snapshot?.target?.observationGeneration ?? null,
+        decisionReason: ev?.decision?.reason ?? null,
+        movementId: ev?.snapshot?.movementId ?? null,
+      });
+      return true;
+    };
+    let firstApproachingSeen = false;
+    const firstDeadline = Date.now() + 7000;
+    while (Date.now() < firstDeadline) {
+      const ev = await mainEvent().catch(() => null);
+      push(ev);
+      if (ev?.snapshot?.phase === 'approaching') { firstApproachingSeen = true; break; }
+      await sleep(70);
+    }
+    if (!firstApproachingSeen) {
+      return { ok: false, details: { key, label, targetId, reason: 'first-approach-not-started', preClear, observation: s, timeline } };
+    }
+    await sleep(260);
+    const tSecond = Date.now();
+    const target2 = buildHarnessTarget({ targetId, observationGeneration: 2, obs, observedAt: tSecond, expiresAt: tSecond + 60_000 });
+    const res2 = await callPet('/pet/command', { action: 'approach', target: { action: 'set', target: target2, roamingAllowed: true } });
+    let terminal = null;
+    const secondDeadline = Date.now() + 16_000;
+    while (Date.now() < secondDeadline) {
+      const ev = await mainEvent().catch(() => null);
+      push(ev);
+      if (ev?.snapshot?.phase === 'indicating' && ev?.snapshot?.target?.targetId === targetId &&
+          ev?.snapshot?.target?.observationGeneration === 2) { terminal = ev; break; }
+      if (ev?.snapshot?.phase === 'looking' || (ev?.snapshot?.phase === 'stopped' && ev?.snapshot?.sessionId === null)) {
+        terminal = ev; break;
+      }
+      await sleep(70);
+    }
+    const finalAt = Date.now() - tCmd;
+    await sleep(900);
+    const finalEv = await mainEvent().catch(() => null);
+    push(finalEv);
+    const rendererEventsFinal = await readRendererEvents();
+    const finalSnap = finalEv?.snapshot ?? null;
+    const finalSession = finalSnap?.sessionId ?? null;
+    const oldSessions = new Set(timeline
+      .filter((x) => x.observationGeneration === 1 && x.sessionId && x.sessionId !== finalSession)
+      .map((x) => x.sessionId));
+    const finalIsGen2Indicating = finalSnap?.phase === 'indicating' &&
+      finalSnap?.target?.targetId === targetId && finalSnap?.target?.observationGeneration === 2 &&
+      typeof finalSession === 'string' && finalSession.includes('@2:');
+    const lateEntries = timeline.filter((x) => x.atMs > finalAt);
+    const noStaleAfterFinal = lateEntries.every((x) =>
+      x.observationGeneration === 2 && x.sessionId === finalSession && x.phase === 'indicating');
+    const sawOldSession = timeline.some((x) => x.observationGeneration === 1 && typeof x.sessionId === 'string');
+    const checks = {
+      httpOk: res1.status === 200 && res1.json?.ok === true && res2.status === 200 && res2.json?.ok === true,
+      sawOldSession,
+      finalIsGen2Indicating,
+      noStaleAfterFinal,
+      rendererEndsIndicating: (() => {
+        const last = rendererEventsFinal[rendererEventsFinal.length - 1];
+        return last?.phase === 'indicating' && last?.decisionOutcome === 'indicate';
+      })(),
+    };
+    return {
+      ok: Object.values(checks).every(Boolean),
+      details: {
+        key, label, targetId, preClear, observation: s, routeUiaLatencyMs: s.route?.uiaLatencyMs ?? null,
+        predictedAnchor: predicted, startRect,
+        firstCommand: { status: res1.status, ok: res1.json?.ok ?? false },
+        secondCommand: { status: res2.status, ok: res2.json?.ok ?? false },
+        timeline, oldSessions: [...oldSessions], finalSession, finalAt,
+        finalSnapshot: finalSnap ? {
+          phase: finalSnap.phase, sessionId: finalSnap.sessionId,
+          targetId: finalSnap.target?.targetId ?? null,
+          observationGeneration: finalSnap.target?.observationGeneration ?? null,
+          movementId: finalSnap.movementId ?? null,
+        } : null,
+        rendererEventsTail: summarizeRendererEvents(rendererEventsFinal.slice(-6)),
+        checks,
+      },
+    };
   }
 
   async function runUntrustedApproach({ label, rawTarget, startRect }) {
@@ -2237,6 +2514,123 @@ async function main() {
       return { status: pass ? 'PASS' : 'FAIL', details };
     });
 
+    await step('reobserve-negative-during-approach', async () => {
+      const subcases = [];
+      const restoreFixture = async (label, { restoreMinimized = false } = {}) => {
+        if (restoreMinimized) {
+          try { win32.showWindow(mainInfo.hwnd, 9); } catch { /* ignore */ }
+          await sleep(350);
+        }
+        await moveFixtureTo(occlFixturePos, `${label}-fixture-restore`);
+        await fgHelper.activateOwn(mainInfo.hwnd);
+        await sleep(200);
+      };
+      const blockerAway = {
+        x: Math.round(workAreaPhys.x + 16), y: Math.round(workAreaPhys.y + 16), width: 420, height: 300,
+      };
+      if (blockerInfo) {
+        win32.setPos(blockerInfo.hwnd, win32.HWND_NOTOPMOST, blockerAway.x, blockerAway.y,
+          blockerAway.width, blockerAway.height, win32.SWP_SHOWWINDOW | win32.SWP_NOACTIVATE);
+      }
+      await restoreFixture('reobs-initial');
+      const recordSub = (name, out) => subcases.push({ name, ok: out.ok, details: out.details });
+
+      {
+        const out = await runReobserveMutationScenario({
+          key: 'foreground-changed', label: '移动中换前台', targetId: 'v79-t7-ac5-reobs-foreground',
+          fixturePos: occlFixturePos,
+          mutate: async () => {
+            const r = await fgHelper.activateOwn(blockerInfo.hwnd);
+            return {
+              kind: 'foreground-own-blocker', blockerForeground: win32.fg() === blockerInfo.hwnd, activation: r,
+            };
+          },
+          allowedReasons: ['target-unverified'],
+        });
+        recordSub('foreground-changed', out);
+        await restoreFixture('reobs-after-fg');
+      }
+
+      {
+        const out = await runReobserveMutationScenario({
+          key: 'occluded', label: '移动中遮挡', targetId: 'v79-t7-ac5-reobs-occluded',
+          fixturePos: occlFixturePos,
+          mutate: async () => {
+            const r = win32.windowRect(mainInfo.hwnd) ?? { x: 0, y: 0, width: 0, height: 0 };
+            const rect = { x: r.x - 40, y: r.y - 40, width: r.width + 80, height: r.height + 80 };
+            const set = win32.setPos(blockerInfo.hwnd, win32.HWND_TOPMOST, rect.x, rect.y,
+              rect.width, rect.height, win32.SWP_SHOWWINDOW | win32.SWP_NOACTIVATE);
+            return { kind: 'occlude-by-own-blocker', set, blockerRect: rect };
+          },
+          allowedReasons: ['target-occluded', 'occluded', 'target-unverified'],
+        });
+        recordSub('occluded', out);
+        if (blockerInfo) {
+          win32.setPos(blockerInfo.hwnd, win32.HWND_NOTOPMOST, blockerAway.x, blockerAway.y,
+            blockerAway.width, blockerAway.height, win32.SWP_SHOWWINDOW | win32.SWP_NOACTIVATE);
+        }
+        await restoreFixture('reobs-after-occluded');
+      }
+
+      {
+        const out = await runReobserveMutationScenario({
+          key: 'moved', label: '移动中目标移动', targetId: 'v79-t7-ac5-reobs-moved',
+          fixturePos: occlFixturePos,
+          mutate: async () => {
+            const before = win32.windowRect(mainInfo.hwnd);
+            const dx = 300;
+            win32.setPos(mainInfo.hwnd, win32.HWND_TOP, before.x + dx, before.y, 0, 0,
+              win32.SWP_NOSIZE | win32.SWP_NOZORDER | win32.SWP_NOACTIVATE);
+            await sleep(220);
+            return {
+              kind: 'move-fixture-during-approach', dx, before,
+              after: win32.windowRect(mainInfo.hwnd), fgStillFixture: win32.fg() === mainInfo.hwnd,
+            };
+          },
+          allowedReasons: ['target-moved'],
+        });
+        recordSub('moved', out);
+        await restoreFixture('reobs-after-moved');
+      }
+
+      {
+        const out = await runReobserveMutationScenario({
+          key: 'minimized', label: '移动中最小化', targetId: 'v79-t7-ac5-reobs-minimized',
+          fixturePos: occlFixturePos,
+          mutate: async () => {
+            const ok = win32.showWindow(mainInfo.hwnd, 6);
+            await sleep(160);
+            return { kind: 'minimize-fixture', ok, fgAfterMutationDigest: digestHandle(win32.fg()) };
+          },
+          allowedReasons: [
+            'window-unavailable', 'target-unavailable', 'window-closed',
+            'target-unverified', 'user-clicked-elsewhere', 'target-occluded',
+          ],
+        });
+        recordSub('minimized', out);
+        await restoreFixture('reobs-after-minimized', { restoreMinimized: true });
+      }
+
+      {
+        const out = await runStaleGenerationScenario({
+          key: 'stale-generation', label: '旧 generation 替换', targetId: 'v79-t7-ac5-reobs-stale',
+          fixturePos: occlFixturePos,
+        });
+        recordSub('stale-generation', out);
+        await clearApproach('reobs-after-stale');
+        await restoreFixture('reobs-after-stale-restore');
+      }
+
+      const pass = subcases.length === 5 && subcases.every((c) => c.ok === true);
+      return {
+        status: pass ? 'PASS' : 'FAIL',
+        details: {
+          note: '真实 /uia/list + 生产到达前只读 reobserve（pre-move/pre-arrival）与外置只读信号监控；场景中只操作自有 fixture/blocker，不操作用户窗口；route.uiaLatencyMs 记录真实 PowerShell UIA 只读路由耗时；stale-generation 真机为同 targetId 新 generation 替换旧会话，旧 Promise 晚到丢弃由 approach-reobserve.test / approach-manager-reobserve.test 覆盖。',
+          blockerAway, subcases,
+        },
+      };
+    });
+
     await step('approach-untrusted-target-zero-move', async () => {
       const startRect = {
         x: Math.round(workAreaDip.x + 8 + 180),
@@ -2286,8 +2680,28 @@ async function main() {
         preCloseProvider = { id: 'occl-preclose', ok: false, error: sanitizeError(error) };
       }
       const listedBefore = (await callChannel('/windows/list', {})).json?.windows?.some?.((w) => String(w.handle) === String(mainInfo.handle)) ?? false;
-      fixtureMainCleanup = await closeFixture(fixtureMain, mainInfo, win32);
-      fixtureMain = null;
+      let closeReobserve = null;
+      if (fixtureMain) {
+        closeReobserve = await runReobserveMutationScenario({
+          key: 'close', label: '移动中关闭 fixture', targetId: 'v79-t7-ac5-reobs-close',
+          fixturePos: occlFixturePos,
+          mutate: async () => {
+            const cleanup = await closeFixture(fixtureMain, mainInfo, win32);
+            fixtureMain = null;
+            fixtureMainCleanup = cleanup;
+            await sleep(120);
+            return { kind: 'close-fixture-during-approach', cleanup };
+          },
+          allowedReasons: [
+            'window-unavailable', 'target-unavailable', 'window-closed',
+            'target-unverified', 'target-occluded', 'user-clicked-elsewhere',
+          ],
+        });
+      }
+      if (fixtureMain) {
+        fixtureMainCleanup = await closeFixture(fixtureMain, mainInfo, win32);
+        fixtureMain = null;
+      }
       await sleep(300);
       const listAfter = await callChannel('/windows/list', {});
       const winsAfter = Array.isArray(listAfter.json?.windows) ? listAfter.json.windows : [];
@@ -2324,11 +2738,13 @@ async function main() {
         await clearApproach('post-untrusted-after-close');
       }
       const noMoveAfterClose = Boolean(untrustedAfterClose && untrustedAfterClose.ok);
-      const pass = listedBefore && listedAfter === false && staleRouteSafe && providerUnavailable &&
-        !afterCloseErr && noMoveAfterClose;
+      const closeDuringApproachOk = closeReobserve?.ok === true;
+      const pass = listedBefore && closeDuringApproachOk && listedAfter === false && staleRouteSafe &&
+        providerUnavailable && !afterCloseErr && noMoveAfterClose;
       closedDetails = {
         preCloseProvider,
         listedBefore,
+        reobserveCloseDuringApproach: closeReobserve ? { ok: closeReobserve.ok, details: closeReobserve.details } : null,
         fixtureCleanup: fixtureMainCleanup,
         listedAfter,
         staleUiaRoute: {
@@ -2340,8 +2756,12 @@ async function main() {
         afterCloseErr,
         providerUnavailable,
         untrustedAfterClose: untrustedAfterClose ? untrustedAfterClose.details : null,
-        checks: { listedBefore, listedAfterGone: listedAfter === false, staleRouteNoElements: staleRouteSafe, providerUnavailable, noMoveAfterClose },
-        note: '关闭 fixture 后观察 unavailable/window-not-available；approach 使用关闭前真实 provider 原始目标（actionable=false）验证零移动/降级。主进程 approach 不重新观察 provider，若调用方自报 actionable=true 已关闭窗口目标属既有 P2 边界。',
+        checks: {
+          listedBefore, closeDuringApproachCancelled: closeDuringApproachOk,
+          listedAfterGone: listedAfter === false, staleRouteNoElements: staleRouteSafe,
+          providerUnavailable, noMoveAfterClose,
+        },
+        note: '关闭 fixture 后观察 unavailable/window-not-available；关闭前经真实 actionable 目标验证“移动中关闭”被到达前只读 reobserve 取消（同时覆盖在 reobserve-negative-during-approach 的 close 子例）；untrustedAfterClose 仍验证原始 provider actionable=false 目标零移动/降级。',
       };
       return { status: pass ? 'PASS' : 'FAIL', details: closedDetails };
     });
