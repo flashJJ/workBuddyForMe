@@ -38,7 +38,25 @@ export {
   authorizeAndExecuteToolCall,
   createGuardedToolExecutor,
   type GuardedToolExecutor,
+  type GuardedToolDispatchInput,
   type GuardedToolErrorCode,
   type GuardedToolExecutionInput,
   type GuardedToolExecutionResult,
 } from './guarded-tool-executor';
+export {
+  buildServerActionContext,
+  type BuildServerActionContextInput,
+} from './action-context-builder';
+export {
+  authorizeDesktopExecution,
+  type AuthorizeDesktopExecutionInput,
+  type DesktopAuthorizationErrorCode,
+  type DesktopAuthorizationFailure,
+  type DesktopAuthorizationResult,
+  type DesktopAuthorizationSuccess,
+  type DesktopExecutionAuthorization,
+  type DesktopRunState,
+  type DesktopRunStateProvider,
+  type DesktopTargetRevalidator,
+  type TargetRecheckResult,
+} from './desktop-execution-authorizer';

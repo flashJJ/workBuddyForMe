@@ -15,6 +15,11 @@ export interface RegisterApprovalInput {
   argsSummary?: string | null;
   bindingSummary?: string | null;
   policyReason?: string | null;
+  /** v7.10 Task 2：审批展示的目标/动作/范围/不可撤回提示 */
+  actionSummary?: string | null;
+  targetSummary?: string | null;
+  scopeSummary?: string | null;
+  irreversibleHint?: string | null;
   runId?: string | null;
   conversationId?: string | null;
   createdAt?: string;
@@ -73,6 +78,10 @@ export function createApprovalRegistry(): ApprovalRegistry {
         argsSummary: input.argsSummary ?? null,
         bindingSummary: input.bindingSummary ?? null,
         policyReason: input.policyReason ?? null,
+        actionSummary: input.actionSummary ?? null,
+        targetSummary: input.targetSummary ?? null,
+        scopeSummary: input.scopeSummary ?? null,
+        irreversibleHint: input.irreversibleHint ?? null,
         runId: input.runId ?? null,
         conversationId: input.conversationId ?? null,
         createdAt: input.createdAt ?? new Date().toISOString(),

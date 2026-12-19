@@ -1,6 +1,12 @@
 import type { ChatMessage } from '@wbfm/ai';
 import type { PermissionLevel, ToolTraceEntry } from '@wbfm/shared/types';
-import type { AgentPermissionMode, AgentPolicy } from '@wbfm/shared/schemas';
+import type {
+  ActionPolicyDecision,
+  ActionRequest,
+  AgentPermissionMode,
+  AgentPolicy,
+  OperationBinding,
+} from '@wbfm/shared/schemas';
 import type { ServiceDeps } from '../../services/base/deps';
 import type { Tool } from '../../tools/types';
 
@@ -52,6 +58,19 @@ export interface ToolGateParams {
   policy?: AgentPolicy;
   /** v2.30：能力安装审批详情（仅 capability_install 填充） */
   details?: ToolConfirmationDetails;
+  /** v7.10 Task 2：显式执行后端标识（缺省取 source：'builtin' | 'mcp:<server>'） */
+  server?: string;
+  /** v7.10 Task 2：受信任的 runId（浏览器工具 trustedContext 所需；由服务端注入） */
+  runId?: string | null;
+  /** v7.10 Task 2：受信任目标绑定（来自目标 registry/观察；模型不可提供） */
+  target?: { targetId: string; generation: number; source?: string } | null;
+  /** v7.10 Task 2：受信任 Origin（服务端观察结果） */
+  origin?: string;
+  /** v7.10 Task 2：run 代际与停止代际（ActionBinding 授权匹配用） */
+  runGeneration?: number;
+  stopEpoch?: number;
+  /** v7.10 Task 2：可注入时钟（毫秒），默认 Date.now */
+  now?: () => number;
 }
 
 export interface ToolGateResult {
@@ -60,4 +79,8 @@ export interface ToolGateResult {
   traceEntry?: ToolTraceEntry;
   /** denied=true 时回灌给模型的「用户拒绝」tool 消息（调用方负责 push 到出站消息） */
   toolMessage?: ChatMessage;
+  /** v7.10 Task 2：桌面写动作的授权请求/策略结论（执行链 Task 4 消费；含 normalized hash，不含 ticketId） */
+  actionRequest?: ActionRequest;
+  actionPolicyDecision?: ActionPolicyDecision;
+  approvalBinding?: OperationBinding;
 }

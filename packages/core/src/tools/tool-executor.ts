@@ -1,11 +1,17 @@
 import { TOOL_TIMEOUT_MS } from '@wbfm/shared/constants';
+import type { DesktopTrustedContext } from '@wbfm/shared/schemas';
 import { isDesktopWriteTool } from '../governance/policy';
 import type { Tool, ToolContext, ToolResult } from './types';
 import { ToolArgError } from './types';
 import { maybeSpillOutput } from './spill';
 import { getToolEntryDescriptor, type ToolEntryId } from './guard/entry-matrix';
 import type { ActionContext } from './guard/action-context';
-import { authorizeAndExecuteToolCall, type GuardedToolErrorCode } from './guard/guarded-tool-executor';
+import type { DesktopExecutionAuthorization } from './guard/desktop-execution-authorizer';
+import {
+  authorizeAndExecuteToolCall,
+  type GuardedToolDispatchInput,
+  type GuardedToolErrorCode,
+} from './guard/guarded-tool-executor';
 
 const SUMMARY_MAX_LENGTH = 120;
 
@@ -13,9 +19,13 @@ const SUMMARY_MAX_LENGTH = 120;
 export type EntryToolErrorCode = GuardedToolErrorCode | 'desktop_write_disabled_entry';
 
 export interface EntryToolExecutionOptions {
-  /** 仅 core 服务端可信域可提供；Task 0 所有入口默认不传，仍失败关闭 */
+  /** 仅 core 服务端可信域可提供；默认不传时桌面写失败关闭 */
   actionContext?: ActionContext | null;
   now?: () => number;
+  /** v7.10 Task 2：服务端最终授权链与受信分发（仅测试/后续接线显式注入；缺省仍失败关闭） */
+  authorization?: DesktopExecutionAuthorization | null;
+  dispatch?: (input: GuardedToolDispatchInput) => Promise<ToolResult> | ToolResult;
+  trustedContext?: DesktopTrustedContext | null;
 }
 
 /** 界面摘要统一裁剪，避免超长结果撑爆工具卡片 */
@@ -135,6 +145,10 @@ export async function executeEntryToolCall(
     rawArgs,
     context: options?.actionContext ?? null,
     execute: (args) => runToolCallCore(tool, args, ctx, timeoutMs),
+    ...(options?.authorization ? { authorization: options.authorization } : {}),
+    ...(options?.dispatch ? { dispatch: options.dispatch } : {}),
+    ...(options?.trustedContext ? { trustedContext: options.trustedContext } : {}),
+    ...(ctx.signal ? { signal: ctx.signal } : {}),
     ...(options?.now ? { now: options.now } : {}),
   });
   if (!guarded.ok) {

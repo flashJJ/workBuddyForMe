@@ -115,6 +115,13 @@ export function createTaskRunnerService(
       } catch {
         // 同步异常同样吞掉
       }
+      try {
+        // v7.10 Task 2：终态/失败收敛清理任务授权与未用票据，失败不得阻断终态
+        deps.taskGrants?.clear(latest.id);
+        deps.cancelRunTickets?.(latest.id);
+      } catch {
+        // 清理异常吞掉
+      }
       extra.onComplete?.(latest);
     }
   };

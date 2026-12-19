@@ -3,13 +3,23 @@
  * 等待 /api/tools/confirm 端点 resolve；超时或客户端中断自动拒绝。
  * 进程内存实现（单实例本地应用），无需持久化。
  */
+import type { ActionRequest } from '@wbfm/shared/schemas';
+
 export type ConfirmationDecision = 'allow' | 'deny';
 /** v2.13 M3：结算原因（timeout / abort 与显式拒绝区分，供审计） */
 export type ConfirmationSettlement = 'allow' | 'deny' | 'timeout' | 'abort';
 
+/** v7.10 Task 2：挂起确认附带的服务器生成授权上下文（供 remember=task 创建 ActionBinding grant） */
+export interface PendingConfirmationMeta {
+  actionRequest?: ActionRequest;
+  runGeneration?: number;
+  stopEpoch?: number;
+}
+
 interface PendingEntry {
   resolve: (decision: ConfirmationDecision) => void;
   timer: ReturnType<typeof setTimeout>;
+  meta?: PendingConfirmationMeta;
 }
 
 export interface PendingConfirmations {
@@ -18,9 +28,12 @@ export interface PendingConfirmations {
     callId: string,
     signal?: AbortSignal,
     onSettled?: (settlement: ConfirmationSettlement) => void,
+    meta?: PendingConfirmationMeta,
   ): Promise<ConfirmationDecision>;
   /** 确认端点调用；返回 false 表示 callId 不存在或已超时 */
   resolve(callId: string, decision: ConfirmationDecision): boolean;
+  /** v7.10 Task 2：resolve 前读取服务器生成的授权上下文（resolve 后清除） */
+  getMeta(callId: string): PendingConfirmationMeta | undefined;
   /** 当前挂起数量（测试/观测用） */
   size(): number;
   /** 清理全部挂起（测试） */
@@ -35,7 +48,7 @@ export function createPendingConfirmations(
   const pending = new Map<string, PendingEntry>();
 
   return {
-    request(callId, signal, onSettled) {
+    request(callId, signal, onSettled, meta) {
       // 防御：重复 callId 直接拒绝旧条目（正常流程不会触发）
       pending.get(callId)?.resolve('deny');
       return new Promise<ConfirmationDecision>((resolvePromise) => {
@@ -60,7 +73,11 @@ export function createPendingConfirmations(
         // 不阻止进程退出（测试/桌面进程收尾）
         (timer as { unref?: () => void }).unref?.();
         const onAbort = () => finish('deny', 'abort');
-        pending.set(callId, { resolve: (decision) => finish(decision, decision), timer });
+        pending.set(callId, {
+          resolve: (decision) => finish(decision, decision),
+          timer,
+          ...(meta ? { meta } : {}),
+        });
         signal?.addEventListener('abort', onAbort, { once: true });
       });
     },
@@ -70,6 +87,10 @@ export function createPendingConfirmations(
       if (!entry) return false;
       entry.resolve(decision);
       return true;
+    },
+
+    getMeta(callId) {
+      return pending.get(callId)?.meta;
     },
 
     size() {

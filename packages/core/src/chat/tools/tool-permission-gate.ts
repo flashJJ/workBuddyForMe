@@ -1,5 +1,4 @@
 import { DEFAULT_AGENT_POLICY, type OperationBinding } from '@wbfm/shared/schemas';
-import type { ServiceDeps } from '../../services/base/deps';
 import type { ConfirmationSettlement } from '../../services/task/pending-confirmations';
 import {
   agentPolicyHash,
@@ -14,20 +13,22 @@ import {
 import type { OrchestratorEvent } from '../base/types';
 import type { ToolGateParams, ToolGateResult } from './tool-gate-types';
 import { deniedWithEvent } from './tool-gate-denial';
+import { evaluateDesktopGate } from './gate/desktop-gate';
+import { redactApprovalSummary } from './gate/approval-redaction';
+import {
+  bindingFromDesktop,
+  desktopApprovalExtras,
+  desktopGateInput,
+  hasExplicitToolDeny,
+  pendingConfirmationMeta,
+  recomputeDesktopBinding,
+} from './gate/gate-desktop-binding';
 
 export type { ApprovalContext, ToolGateParams, ToolGateResult } from './tool-gate-types';
 
-function explicitDeny(deps: ServiceDeps, toolName: string, assistantId: string): boolean {
-  if (!deps.permissions) return false;
-  const global = deps.permissions.getPermission(toolName, 'all');
-  if (global?.action === 'deny') return true;
-  const scoped = deps.permissions.getPermission(toolName, `assistant:${assistantId}`);
-  return scoped?.action === 'deny';
-}
-
 /**
- * v0.6 M2 权限门控 + v2.13 策略 / 审批绑定：
- * 策略 deny → 显式授权 deny → 模式 allow → 持久授权 → HITL。
+ * v0.6 M2 权限门控 + v2.13 策略 / 审批绑定 + v7.10 Task 2 桌面参数策略：
+ * 策略 deny → 显式授权 deny → 桌面参数策略（规范化/路径/Origin/风险）→ 模式/授权记录（桌面写仅 full_access 或 ActionBinding grant）→ HITL。
  * 关键时序：先调 confirmations.request() 注册挂起项，再 yield
  * tool_confirmation_required 事件（Promise executor 同步注册）。
  */
@@ -38,6 +39,7 @@ export async function* gateToolPermission(
   const policy = params.policy ?? deps.agentPolicy?.() ?? DEFAULT_AGENT_POLICY;
   const mode = params.mode ?? policy.defaultMode;
   const args = params.args ?? {};
+  const nowFn = params.now ?? Date.now;
 
   const decision = evaluateAgentPolicy({
     policy,
@@ -58,7 +60,7 @@ export async function* gateToolPermission(
     policyHash,
   };
 
-  if (explicitDeny(deps, toolName, assistantId)) {
+  if (hasExplicitToolDeny(deps, toolName, assistantId)) {
     auditCritical(deps.audit, {
       ...auditBase,
       kind: 'policy_denied',
@@ -82,25 +84,70 @@ export async function* gateToolPermission(
     return yield* deniedWithEvent(params, `工具 ${toolName} 被策略拒绝：${reason}`);
   }
 
+  // v7.10 Task 2：在策略判定与 task grant/审批查询之间接入桌面参数策略（规范化/路径/Origin/风险）
+  const desktopGate = evaluateDesktopGate(desktopGateInput(params, policy, nowFn(), deps.taskGrants ?? null));
+  if (desktopGate.applicable && desktopGate.denied) {
+    const reason = desktopGate.denied.matchedRule
+      ? `${desktopGate.denied.reasonCode}（${desktopGate.denied.matchedRule}）`
+      : desktopGate.denied.reasonCode;
+    auditCritical(deps.audit, {
+      ...auditBase,
+      kind: 'policy_denied',
+      decision: 'deny',
+      reasonCode: desktopGate.denied.reasonCode,
+      outcome: desktopGate.denied.matchedRule ?? null,
+    });
+    return yield* deniedWithEvent(params, `工具 ${toolName} 被参数策略拒绝：${reason}`);
+  }
+  const desktopEvaluated = desktopGate.applicable ? desktopGate : null;
+  const effectiveArgsSummary = desktopEvaluated
+    ? desktopEvaluated.approval.argsSummary
+    : redactApprovalSummary(params.argsSummary);
+
   // v2.17：alwaysConfirm 工具跳过一切自动放行（full_access / 策略 allow / 持久授权）
   const requiresApproval = tool?.alwaysConfirm === true;
-  const grantedByRecord =
-    !requiresApproval &&
-    (decision.decision === 'allow' ||
-      !tool ||
-      !deps.permissions ||
-      deps.permissions.isAllowed(toolName, permission, `assistant:${assistantId}`) ||
-      Boolean(taskScope && deps.taskGrants?.isGranted(toolName, taskScope)));
-  if (grantedByRecord) return { denied: false };
-  const approvalReason = requiresApproval ? 'HITL_REQUIRED' : decision.reasonCode;
+  let grantedByRecord: boolean;
+  if (desktopEvaluated) {
+    // 桌面写工具：忽略 read/tools.allow/dangerAllow/旧 task grant/持久权限；
+    // 仅参数策略 allow（内置 full_access 或 Windows-MCP 只读）或匹配 ActionBinding grant 可免 HITL。
+    grantedByRecord =
+      !requiresApproval &&
+      (desktopEvaluated.policyDecision.decision === 'allow' ||
+        desktopEvaluated.matchingActionGrant !== null);
+  } else {
+    grantedByRecord =
+      !requiresApproval &&
+      (decision.decision === 'allow' ||
+        !tool ||
+        !deps.permissions ||
+        deps.permissions.isAllowed(toolName, permission, `assistant:${assistantId}`) ||
+        Boolean(taskScope && deps.taskGrants?.isLegacyGrantUsable(toolName, taskScope)));
+  }
+  if (grantedByRecord) {
+    if (!desktopEvaluated) return { denied: false };
+    const binding = bindingFromDesktop(params, desktopEvaluated, policyHash);
+    return {
+      denied: false,
+      actionRequest: desktopEvaluated.actionRequest,
+      actionPolicyDecision: desktopEvaluated.policyDecision,
+      approvalBinding: binding,
+    };
+  }
+  const approvalReason = requiresApproval
+    ? 'HITL_REQUIRED'
+    : desktopEvaluated
+      ? desktopEvaluated.policyDecision.reasonCode
+      : decision.reasonCode;
 
-  const binding: OperationBinding = computeOperationBinding({
-    tool: toolName,
-    args,
-    cwd: params.workspacePath ?? null,
-    policyHash,
-  });
-  const bindingSummary = summarizeBinding(binding, params.argsSummary);
+  const binding: OperationBinding = desktopEvaluated
+    ? bindingFromDesktop(params, desktopEvaluated, policyHash)
+    : computeOperationBinding({
+        tool: toolName,
+        args,
+        cwd: params.workspacePath ?? null,
+        policyHash,
+      });
+  const bindingSummary = summarizeBinding(binding, effectiveArgsSummary);
 
   if (
     !auditCritical(deps.audit, {
@@ -156,9 +203,8 @@ export async function* gateToolPermission(
     }
   };
 
-  const decisionPromise = deps.confirmations
-    ? deps.confirmations.request(callId, signal, recordSettlement)
-    : null;
+  const confirmMeta = desktopEvaluated ? pendingConfirmationMeta(params, desktopEvaluated) : undefined;
+  const decisionPromise = deps.confirmations ? deps.confirmations.request(callId, signal, recordSettlement, confirmMeta) : null;
   const approval =
     deps.confirmations && deps.approvals
       ? deps.approvals.register(
@@ -168,9 +214,10 @@ export async function* gateToolPermission(
             title: `工具授权：${toolName}`,
             tool: toolName,
             permission,
-            argsSummary: params.argsSummary,
+            argsSummary: effectiveArgsSummary,
             bindingSummary,
             policyReason: approvalReason,
+            ...(desktopEvaluated ? desktopApprovalExtras(desktopEvaluated) : {}),
             runId: approvalContext?.runId ?? null,
             conversationId: approvalContext?.conversationId ?? null,
             deepLink: approvalContext?.deepLink ?? '/approvals',
@@ -189,8 +236,9 @@ export async function* gateToolPermission(
       callId,
       tool: toolName,
       permission,
-      argsSummary: params.argsSummary,
+      argsSummary: effectiveArgsSummary,
       ...(params.details ? { details: params.details } : {}),
+      ...(desktopEvaluated ? desktopApprovalExtras(desktopEvaluated) : {}),
     },
   };
   const resolved = decisionPromise ? await decisionPromise : 'deny';
@@ -202,6 +250,16 @@ export async function* gateToolPermission(
       );
     }
     try {
+      if (desktopEvaluated) {
+        const current = recomputeDesktopBinding(params, policy, policyHash, nowFn());
+        assertBindingMatches(binding, current.binding);
+        return {
+          denied: false,
+          actionRequest: current.evaluated.actionRequest,
+          actionPolicyDecision: current.evaluated.policyDecision,
+          approvalBinding: current.binding,
+        };
+      }
       const actual = computeOperationBinding({
         tool: toolName,
         args,

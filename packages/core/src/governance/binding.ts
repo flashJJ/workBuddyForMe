@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ApiError } from '@wbfm/shared/errors';
-import type { OperationBinding } from '@wbfm/shared/schemas';
+import type { ActionRisk, OperationBinding } from '@wbfm/shared/schemas';
 import { canonicalJson } from '@wbfm/shared/schemas';
 
 /** v2.13 M2：审批绑定计算与比对（只存哈希，不落完整参数 / 环境变量） */
@@ -9,14 +9,27 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+export interface ComputeBindingActionMeta {
+  actionId?: string;
+  mode?: string;
+  risk?: ActionRisk;
+  targetId?: string;
+  targetGeneration?: number;
+  origin?: string;
+  paths?: readonly string[];
+}
+
 export interface ComputeBindingInput {
   tool: string;
+  /** 桌面工具必须传 normalizeDesktopAction 后的 normalized 参数，保证 argsHash 与规范化单源一致 */
   args?: unknown;
   cwd?: string | null;
   env?: Record<string, string> | null;
   fileOperands?: string[];
   target?: { windowId?: string; processName?: string } | null;
   policyHash?: string | null;
+  /** v7.10 Task 2：桌面动作策略绑定字段（可选；不改变 argsHash 计算对象） */
+  actionBinding?: ComputeBindingActionMeta | null;
 }
 
 export function computeOperationBinding(input: ComputeBindingInput): OperationBinding {
@@ -36,6 +49,16 @@ export function computeOperationBinding(input: ComputeBindingInput): OperationBi
     };
   }
   if (input.policyHash) binding.policyHash = input.policyHash;
+  const ab = input.actionBinding;
+  if (ab) {
+    if (ab.actionId) binding.actionId = ab.actionId;
+    if (ab.mode) binding.mode = ab.mode;
+    if (ab.risk) binding.risk = ab.risk;
+    if (ab.targetId) binding.targetId = ab.targetId;
+    if (ab.targetGeneration !== undefined) binding.targetGeneration = ab.targetGeneration;
+    if (ab.origin) binding.origin = ab.origin;
+    if (ab.paths && ab.paths.length > 0) binding.paths = [...ab.paths];
+  }
   return binding;
 }
 
@@ -65,5 +88,9 @@ export function summarizeBinding(binding: OperationBinding, argsSummary: string)
   if (binding.cwd) parts.push(`cwd=${binding.cwd}`);
   if (binding.target?.processName) parts.push(`process=${binding.target.processName}`);
   if (binding.target?.windowId) parts.push(`window=${binding.target.windowId}`);
+  if (binding.actionId) parts.push(`action=${binding.actionId}`);
+  if (binding.mode) parts.push(`mode=${binding.mode}`);
+  if (binding.targetId) parts.push(`target=${binding.targetId}#${binding.targetGeneration ?? 0}`);
+  if (binding.origin) parts.push(`origin=${binding.origin}`);
   return parts.join(' · ').slice(0, 240);
 }

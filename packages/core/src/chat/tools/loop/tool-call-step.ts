@@ -117,6 +117,7 @@ export async function* prepareToolCall(
       signal: ctx.signal,
       source,
       permission,
+      runId: ctx.toolCtx.runId ?? null,
       ...(details ? { details } : {}),
       ...(ctx.approvalContext ? { approvalContext: ctx.approvalContext } : {}),
     });

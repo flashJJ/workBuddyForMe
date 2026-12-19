@@ -197,7 +197,7 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     expect(final.status).toBe('completed'); // 第二个决策为默认 done
   });
 
-  it('任务级批量授权：门控免确认但最终仍受 GuardedToolExecutor 默认拒绝（v7.10 Task 0）', async () => {
+  it('v7.10 Task 2：旧任务级批量授权对桌面写不生效，仍进入 HITL 并拒绝且零副作用', async () => {
     const base = setup();
     const taskGrants = createTaskGrantRegistry();
     const deps: ServiceDeps = {
@@ -214,12 +214,12 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
 
     const { events, final } = await collect(runTaskLoop({ deps, runtime, planner, run, allowedTools: ['app_launch'], visionCapable: false }));
 
-    expect(events.some((e) => e.event === 'tool_confirmation_required')).toBe(false);
-    // v7.10 Task 0：旧 task grant 不得放行桌面写；无 ActionContext 在入口执行器默认拒绝且零副作用
+    // TR-2.4/TR-2.6：旧 scope→Set<toolName> 命中也不能跳过桌面写审批
+    expect(events.some((e) => e.event === 'tool_confirmation_required')).toBe(true);
     expect(runtime.resolveTool('app_launch')?.tool.run).not.toHaveBeenCalled();
     const denied = stepsOf().find((s) => s.kind === 'action');
     expect(denied?.status).toBe('failed');
-    expect(toModelText(denied?.error ?? '')).toContain('action_context_required');
+    expect(toModelText(denied?.error ?? '')).toContain('用户拒绝授权');
     expect(final.status).toBe('completed');
     expect(taskGrants.isGranted('app_launch', run.id)).toBe(false); // 终态清空任务授权
   });

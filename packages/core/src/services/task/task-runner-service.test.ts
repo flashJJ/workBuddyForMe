@@ -6,6 +6,7 @@ import { createDatabase, createTaskRunRepository, type DatabaseInstance } from '
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import type { TaskRunView } from '@wbfm/shared/schemas';
 import { createWebCipher } from '../../secrets/cipher';
+import { TicketStore } from '../action-tickets/index';
 import { createTaskGrantRegistry } from './task-grants';
 import type { ServiceDeps } from '../base/deps';
 import type { Tool, ToolResult } from '../../tools/types';
@@ -228,5 +229,39 @@ describe('TaskRunnerService（v2.8 服务端持有）', () => {
     await svc.awaitCompletion(run.id);
     expect(latest(run.id).status).toBe('completed');
     expect(closeBrowserSession).toHaveBeenCalledWith(run.id);
+  });
+
+  it('v7.10 Task 2：终态清理任务授权与未用票据，清理抛错不阻断终态', async () => {
+    const taskGrants = createTaskGrantRegistry();
+    taskGrants.grant('window_list', run.id);
+    taskGrants.grantAction({
+      grantId: 'ag-finish', scope: run.id, toolName: 'mouse_click', actionId: 'mouse_click',
+      mode: 'default', targetId: 'target-1', targetGeneration: 1, argsHash: 'a'.repeat(64),
+      issuedAt: Date.now(), expiresAt: Date.now() + 60_000,
+    });
+    const ticketStore = new TicketStore();
+    const issued = ticketStore.issue({
+      grantId: 'ag-finish', runId: run.id, callId: 'c1', attemptId: 'a1',
+      route: '/input/mouse-click', bodyHash: 'a'.repeat(64), targetId: 'target-1',
+      observationGeneration: 1, stopEpoch: 1, runGeneration: 1,
+    });
+    const cancelRunTickets = vi.fn((runId: string) => {
+      ticketStore.cancelRun(runId);
+      throw new Error('ticket cleanup boom');
+    });
+    const deps: ServiceDeps = { db, cipher: createWebCipher(), taskGrants, cancelRunTickets };
+    const svc = createTaskRunnerService(
+      deps, makeRuntime({ screen_snapshot: mockTool('screen_snapshot', 'read', okObserve) }),
+    );
+    const planner: TaskPlanner = {
+      decide: async () => { throw new Error('planner boom'); },
+    };
+    await drain(svc.start({ run, planner, allowedTools: [], visionCapable: false }));
+    await svc.awaitCompletion(run.id);
+    expect(latest(run.id).status).toBe('failed');
+    expect(cancelRunTickets).toHaveBeenCalledWith(run.id);
+    expect(ticketStore.get(issued.ticketId)?.state).toBe('cancelled');
+    expect(taskGrants.isGranted('window_list', run.id)).toBe(false);
+    expect(taskGrants.listActionGrants(run.id)).toEqual([]);
   });
 });

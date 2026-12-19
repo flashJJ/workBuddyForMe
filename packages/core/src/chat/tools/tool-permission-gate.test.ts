@@ -40,15 +40,21 @@ function auditKinds(deps: ServiceDeps): string[] {
 
 async function collect(
   deps: ServiceDeps,
-  overrides: { toolName?: string; permission?: 'read' | 'write' | 'danger'; mode?: AgentPolicy['defaultMode'] } = {},
+  overrides: {
+    toolName?: string;
+    permission?: 'read' | 'write' | 'danger';
+    mode?: AgentPolicy['defaultMode'];
+    args?: unknown;
+    argsSummary?: string;
+  } = {},
 ) {
   const generator = gateToolPermission({
     deps,
     tool,
     toolName: overrides.toolName ?? 'keyboard_type',
     callId: 'c1',
-    argsSummary: 'x=1',
-    args: { x: 1 },
+    argsSummary: overrides.argsSummary ?? 'text=x',
+    args: overrides.args ?? { text: 'x' },
     assistantId: 'a1',
     source: 'builtin',
     permission: overrides.permission ?? 'danger',
@@ -88,8 +94,8 @@ describe('工具门控策略与绑定（v2.13 M2）', () => {
       tool,
       toolName: 'keyboard_type',
       callId: 'c2',
-      argsSummary: 'x=1',
-      args: { x: 1 },
+      argsSummary: 'text=x',
+      args: { text: 'x' },
       assistantId: 'a1',
       source: 'builtin',
       permission: 'danger',
@@ -204,8 +210,8 @@ describe('工具门控策略与绑定（v2.13 M2）', () => {
       tool,
       toolName: 'keyboard_type',
       callId: 'c3',
-      argsSummary: 'x=1',
-      args: { x: 1 },
+      argsSummary: 'text=x',
+      args: { text: 'x' },
       assistantId: 'a1',
       source: 'builtin',
       permission: 'danger',
@@ -225,8 +231,8 @@ describe('工具门控策略与绑定（v2.13 M2）', () => {
       tool,
       toolName: 'keyboard_type',
       callId: 'c4',
-      argsSummary: 'x=1',
-      args: { x: 1 },
+      argsSummary: 'text=x',
+      args: { text: 'x' },
       assistantId: 'a1',
       source: 'builtin',
       permission: 'danger',
@@ -244,13 +250,13 @@ describe('工具门控策略与绑定（v2.13 M2）', () => {
 
   it('审批后参数漂移写 binding_drift 并拒绝执行', async () => {
     const deps = makeDeps(DEFAULT_AGENT_POLICY);
-    const args: Record<string, unknown> = { x: 1 };
+    const args: Record<string, unknown> = { text: 'a' };
     const generator = gateToolPermission({
       deps,
       tool,
       toolName: 'keyboard_type',
       callId: 'c5',
-      argsSummary: 'x=1',
+      argsSummary: 'text=a',
       args,
       assistantId: 'a1',
       source: 'builtin',
@@ -258,7 +264,7 @@ describe('工具门控策略与绑定（v2.13 M2）', () => {
       mode: 'confirm_each',
     });
     await generator.next();
-    args.x = 2;
+    args.text = 'b';
     deps.confirmations!.resolve('c5', 'allow');
     let next = await generator.next();
     while (!next.done) next = await generator.next();
