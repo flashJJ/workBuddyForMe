@@ -4,9 +4,9 @@
  * 目标：每个执行入口要么经唯一 GuardedToolExecutor（executeEntryToolCall），
  * 要么在入口层显式 disabled，不存在未登记旁路。
  * - guarded：桌面写工具进入 GuardedToolExecutor；无可信 ActionContext 一律
- *   action_context_required，持有上下文也因在线 redeem 链未接线而 desktop_write_unavailable；
+ *   action_context_required，未注入在线 redeem/dispatch 链时仍 desktop_write_unavailable；
  * - disabled：入口层直接拒绝桌面写工具（desktop_write_disabled_entry），不进入底层工具。
- * 本矩阵只描述结构与接线事实，不开放任何真实桌面写执行。
+ * 本矩阵只描述结构与接线事实；Task 4 已接入在线 redeem 与真实写 dispatch（受审批/票据/复核约束）。
  */
 
 export const TOOL_ENTRY_IDS = [
@@ -118,7 +118,7 @@ export const TOOL_ENTRY_MATRIX: Readonly<Record<ToolEntryId, ToolEntryDescriptor
     entrypoint: 'apps/desktop/src/main/computer/control-channel.ts + control/write-guard.ts',
     desktopWrite: 'disabled',
     wiredExecutorCall: false,
-    note: '11 写路由默认 403 write_channel_disabled（pre_execution），不解析 body、不调用 handler/input；在线 redeem 接线前保持 disabled',
+    note: '11 写路由无有效票据/在线 redeem 时 403 write_channel_disabled（pre_execution），不解析 body、不调用 handler/input；Task 4 已接入有效票据在线 redeem 后的真实 dispatch',
   },
   pet_ipc: {
     id: 'pet_ipc',

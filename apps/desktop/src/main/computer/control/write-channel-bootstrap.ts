@@ -100,8 +100,8 @@ function hasUsableToken(env: NodeJS.ProcessEnv, key: string): boolean {
 
 /**
  * 纯函数启动矩阵（TR-0.7）：不修改 env、不发起网络/文件操作，便于全矩阵单测。
- * Task 0 只做到「评估 + 默认拒绝/打包伪造拒绝/非回环拒绝」；满足 E2E 硬条件也仅构造
- * boot 信息并进入 redeem-only 预检（Dispatch 关闭），不开放真实桌面写。
+ * 仅评估启动条件 + 默认拒绝/打包伪造拒绝/非回环拒绝；满足硬条件后构造 boot 信息，
+ * 由 Task 4 在线 redeem 预检与有效票据写路由承接真实 dispatch（本函数不直接开放写）。
  */
 export function evaluateWriteChannelStartup(
   env: NodeJS.ProcessEnv,
