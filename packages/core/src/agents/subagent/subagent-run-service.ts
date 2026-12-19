@@ -23,6 +23,14 @@ import type { AuditService } from '../../governance/audit';
 import { authorizeSubagentRun } from './subagent-run-approval';
 import { recordSubagentPermission, recordSubagentPermissionRequested } from './subagent-audit';
 import { finalizeInternalFailure } from './subagent-internal-failure';
+import {
+  attachSubagentRunScope,
+  cancelAllSubagentPending,
+  cancelSubagentPending,
+  finishSubagentRunScope,
+  type SubagentPendingRun,
+} from './subagent-run-scope';
+import type { DesktopRunControlRegistry } from '../../services/action-tickets/run-control';
 
 /**
  * v2.11 外部代理运行服务：
@@ -32,10 +40,7 @@ import { finalizeInternalFailure } from './subagent-internal-failure';
 
 const APPROVAL_TIMEOUT_MS = 5 * 60_000;
 
-interface PendingRun {
-  controller: AbortController;
-  cancelled: boolean;
-}
+type PendingRun = SubagentPendingRun;
 
 export interface SubagentRunServiceDeps {
   db: DatabaseInstance;
@@ -56,6 +61,10 @@ export interface SubagentRunServiceDeps {
   audit?: AuditService;
   /** 应用数据根目录（禁止作为 cwd） */
   dataRoot: string;
+  /** v7.10 Task 5：统一 runControl（与 task/chat/flow 同一停止代际） */
+  desktopRunControl?: DesktopRunControlRegistry;
+  /** v7.10 Task 5：终态按代际清理未用票据 */
+  cancelRunTickets?: (runId: string, runGeneration?: number) => void;
   /** 测试注入：替换真实 CLI 提供方 */
   providerFactory?: (options: CliSubagentProviderOptions) => SubagentProvider;
   /** 测试注入：审批等待上限 */
@@ -80,12 +89,8 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
       unregister?.();
       unregister = null;
       registeredSignature = null;
-      // 关闭即取消在途运行（审批等待与运行中一并收敛为 cancelled）
-      for (const [id, entry] of pending) {
-        entry.cancelled = true;
-        deps.approvals.resolve(id, { action: 'deny' });
-        entry.controller.abort();
-      }
+      // 关闭即取消在途运行（审批等待与运行中一并收敛为 cancelled；推进统一 runControl 代际）
+      for (const [id, entry] of pending) cancelSubagentPending(deps, id, entry);
       return;
     }
     const signature = JSON.stringify([
@@ -128,7 +133,9 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
       errorMessage: result.status === 'done' ? null : (result.error ?? null),
       outputBytes: result.outputBytes ?? 0,
     });
+    const pendingEntry = pending.get(run.id);
     pending.delete(run.id);
+    finishSubagentRunScope(pendingEntry);
     if (updated) {
       deps.sessionLog.record({
         scope: 'agent',
@@ -162,6 +169,7 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
   ): Promise<void> {
     const entry: PendingRun = { controller: new AbortController(), cancelled: false };
     pending.set(run.id, entry);
+    attachSubagentRunScope(deps, run.id, entry);
     deps.workSignals.ingestSubagent(subagentWorkSignal(run, 'waiting', '等待运行审批', null));
     const approval = await authorizeSubagentRun({
       run,
@@ -264,12 +272,14 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
       if (!run) throw ApiError.notFound('外部代理运行', id);
       if (isTerminalSubagentRun(run.status)) return run;
       const entry = pending.get(id);
-      if (entry) {
-        entry.cancelled = true;
-        deps.approvals.resolve(id, { action: 'deny' });
-        entry.controller.abort();
-      }
+      // v7.10 Task 5：取消推进统一 runControl 代际并使在途票据/redeem 失效
+      if (entry) cancelSubagentPending(deps, id, entry);
       return repo.get(id) ?? run;
+    },
+
+    /** v7.10 Task 5：急停全部在途外部代理运行（与 runControl.stopAll 同代际） */
+    cancelAll(): number {
+      return cancelAllSubagentPending(deps, pending);
     },
 
     /** 测试/内部等待终态（不含超时；调用方自行控制） */

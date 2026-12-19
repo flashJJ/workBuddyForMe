@@ -28,6 +28,14 @@ export interface DesktopRunControlRegistryOptions {
   maxStates?: number;
 }
 
+/** v7.10 Task 5：运行停止时的中止回调（chat/flow/subagent 注册；由 stopRun/stopAll 同步触发） */
+export type DesktopRunAbortHandler = (reason: string) => void;
+
+interface AbortBinding {
+  runGeneration: number;
+  handler: DesktopRunAbortHandler;
+}
+
 function requireRunId(value: unknown): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new Error('runId 必须是非空字符串');
@@ -48,6 +56,7 @@ function snapshot(state: DesktopRunControlState): DesktopRunControlState {
 
 export class DesktopRunControlRegistry {
   private readonly states = new Map<string, DesktopRunControlState>();
+  private readonly aborts = new Map<string, AbortBinding>();
   private readonly maxStates: number;
 
   constructor(options: DesktopRunControlRegistryOptions = {}) {
@@ -84,15 +93,32 @@ export class DesktopRunControlRegistry {
     return state ? snapshot(state) : null;
   }
 
+  /**
+   * 登记运行代际的停止回调；返回注销函数（只清理自身代际绑定，旧 finally 不误触新代际）。
+   * 同一 runId 新代际覆盖旧绑定；旧代际注销函数调用时不会删除新绑定。
+   */
+  registerAbort(runId: string, runGeneration: number, handler: DesktopRunAbortHandler): () => void {
+    const id = requireRunId(runId);
+    const gen = requireGeneration(runGeneration, 'runGeneration');
+    if (typeof handler !== 'function') throw new Error('handler 必须是函数');
+    const binding: AbortBinding = { runGeneration: gen, handler };
+    this.aborts.set(id, binding);
+    return () => {
+      if (this.aborts.get(id) === binding) this.aborts.delete(id);
+    };
+  }
+
   /** 单任务停止/急停：停止并递增 stopEpoch；未登记 run 也写入停止墓碑（基线 epoch=1 失效） */
   stopRun(runId: string, options: { runGeneration?: number } = {}): DesktopRunControlState {
     const id = requireRunId(runId);
     const existing = this.states.get(id);
     if (existing) {
-      if (!existing.stopped) {
+      const firstStop = !existing.stopped;
+      if (firstStop) {
         existing.stopped = true;
         existing.stopEpoch += 1;
       }
+      if (firstStop) this.invokeAbort(id, existing.runGeneration, 'run_stopped');
       return snapshot(existing);
     }
     const state: DesktopRunControlState = {
@@ -106,6 +132,7 @@ export class DesktopRunControlRegistry {
     };
     this.states.set(id, state);
     this.trim();
+    this.invokeAbort(id, state.runGeneration, 'run_stopped');
     return snapshot(state);
   }
 
@@ -117,6 +144,10 @@ export class DesktopRunControlRegistry {
       state.stopped = true;
       state.stopEpoch += 1;
       stopped.push(state.runId);
+    }
+    for (const runId of stopped) {
+      const state = this.states.get(runId);
+      if (state) this.invokeAbort(runId, state.runGeneration, 'stop_all');
     }
     return stopped;
   }
@@ -134,6 +165,8 @@ export class DesktopRunControlRegistry {
       state.stopped = true;
       state.stopEpoch += 1;
     }
+    const binding = this.aborts.get(id);
+    if (binding && binding.runGeneration === gen) this.aborts.delete(id);
     return true;
   }
 
@@ -158,11 +191,24 @@ export class DesktopRunControlRegistry {
     return { ok: true };
   }
 
+  private invokeAbort(runId: string, runGeneration: number, reason: string): void {
+    const binding = this.aborts.get(runId);
+    if (!binding || binding.runGeneration !== runGeneration) return;
+    try {
+      binding.handler(reason);
+    } catch {
+      // 中止回调失败不阻断停止状态推进
+    }
+  }
+
   private trim(): void {
     if (this.states.size <= this.maxStates) return;
     for (const [runId, state] of this.states) {
       if (this.states.size <= this.maxStates) break;
-      if (state.stopped) this.states.delete(runId);
+      if (state.stopped) {
+        this.states.delete(runId);
+        this.aborts.delete(runId);
+      }
     }
   }
 }

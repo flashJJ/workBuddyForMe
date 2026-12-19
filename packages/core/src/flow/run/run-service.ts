@@ -261,6 +261,14 @@ export function createFlowRunService(serviceDeps: FlowRunServiceDeps): FlowRunSe
     cancel(runId) {
       const entry = active.get(runId);
       if (!entry) return false;
+      // v7.10 Task 5：显式取消推进 runControl 代际（stopEpoch 变化使在途 redeem 失效并触发中止）
+      const state = deps.desktopRunControl?.get(runId);
+      deps.desktopRunControl?.stopRun(runId);
+      try {
+        deps.cancelRunTickets?.(runId, state?.runGeneration);
+      } catch {
+        // 清理失败不阻断取消
+      }
       entry.abort.abort();
       return true;
     },

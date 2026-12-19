@@ -60,6 +60,8 @@ export interface ServiceDeps {
   closeBrowserSession?: (runId: string) => Promise<void>;
   /** v7.10 Task 2/5：运行终态/停止时取消未使用 RouteTicket 并按代际清理（失败不阻断终态） */
   cancelRunTickets?: (runId: string, runGeneration?: number) => void;
+  /** v7.10 Task 5：统一运行控制代际（task/chat/flow/subagent 共用；停止时推进 stopEpoch 并触发中止回调） */
+  desktopRunControl?: import('../action-tickets/index').DesktopRunControlRegistry;
   /**
    * v0.8 M1：flow 工具第三来源解析器（已发布工作流 → Tool）。
    * 懒解析：仅在 resolveTool 遇到 flow:<id> 时调用，避免与 FlowRunService 的构造环。

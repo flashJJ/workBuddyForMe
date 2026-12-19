@@ -28,6 +28,7 @@ import { coerceHumanDecision, type FlowWaitRegistry } from './wait-registry';
 import { createFlowDesktopToolExecutor } from './flow-desktop-tool';
 import { isDesktopWriteTool } from '../../governance/policy';
 import { getDesktopActionRuntime, type DesktopActionRuntime } from '../../agent/desktop-action/types';
+import { beginRunControlScope } from '../../services/action-tickets/run-scope';
 
 export interface FlowExecutionParams {
   runId: string;
@@ -103,7 +104,14 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
   ): AsyncGenerator<FlowEventPayload> {
     const { runId, workflowId, version, input, trigger, interactive, unattendedPolicy } = params;
     const abort = new AbortController();
-    const signal = abort.signal;
+    // v7.10 Task 5：flow run 登记到统一 runControl 代际（stop-all/单 run 取消推进 stopEpoch 并中止）
+    const runScope = beginRunControlScope({
+      runControl: deps.desktopRunControl,
+      runId,
+      abortController: abort,
+      ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}),
+    });
+    const signal = runScope.signal;
     active.set(runId, { abort });
     runs.startRun(runId);
 
@@ -162,6 +170,8 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
           deps,
           runtime: desktopActions ?? getDesktopActionRuntime(),
           runId,
+          runGeneration: runScope.runGeneration,
+          stopEpoch: runScope.stopEpoch,
           toolCtx: toolContext,
           signal,
         }),
@@ -254,6 +264,7 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
       } finally {
         active.delete(runId);
         deps.taskGrants?.clear(runId);
+        runScope.finish();
       }
     })();
   }

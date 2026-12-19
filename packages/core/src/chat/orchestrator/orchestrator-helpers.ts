@@ -5,6 +5,8 @@ import type { SsePayloadMap, TokenUsage } from '@wbfm/shared/api';
 import { ProviderError, isContextOverflowError, type ChatMessage, type ToolCall } from '@wbfm/ai';
 import { parseToolArgs } from '../../tools/tool-executor';
 import type { ToolResult } from '../../tools/types';
+import { beginRunControlScope } from '../../services/action-tickets/run-scope';
+import type { DesktopRunControlRegistry } from '../../services/action-tickets/run-control';
 
 export const ROUND_LIMIT_FALLBACK =
   '（工具调用已达轮数上限，未能形成回答，请换个问法再试一次。）';
@@ -113,6 +115,23 @@ export interface FetchDegradeTracker {
  * v2.27：抓取降级追踪——同一 URL 连续失败达上限后不再重试，
  * 收尾轮提示模型基于已获搜索摘要作答、明确说明未取到全文。
  */
+/** v7.10 Task 5：chat 回合登记统一 runControl（runId=conversationId）；stop-all/客户端断开同步中止 */
+export function beginChatRunScope(
+  deps: {
+    desktopRunControl?: DesktopRunControlRegistry;
+    cancelRunTickets?: (runId: string, runGeneration?: number) => void;
+  },
+  conversationId: string,
+  baseSignal?: AbortSignal,
+) {
+  return beginRunControlScope({
+    runControl: deps.desktopRunControl,
+    runId: conversationId,
+    ...(baseSignal ? { baseSignal } : {}),
+    ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}),
+  });
+}
+
 export function createFetchDegradeTracker(): FetchDegradeTracker {
   const seen = new Set<string>();
   return {

@@ -14,7 +14,7 @@ import { createProactiveTurn } from '../turns/proactive-turn';
 import { tryReminderTurn } from '../turns/reminder-turn';
 import { createEmotionGate } from '../turns/emotion-gate';
 import type { OrchestratorEvent, StreamChatInput } from '../base/types';
-import { createFetchDegradeTracker, normalizeFailure } from './orchestrator-helpers';
+import { beginChatRunScope, createFetchDegradeTracker, normalizeFailure } from './orchestrator-helpers';
 import { checkConversationBudget } from './budget';
 import { finalizeSuccessfulTurn } from './finalize';
 import { finishWithSynthesis } from './round-synthesis';
@@ -129,13 +129,14 @@ export function createChatOrchestrator(deps: ServiceDeps) {
       let full = '';
       let usage: TokenUsage | null = null;
       let turnError: unknown = null;
+      const runScope = beginChatRunScope(deps, conversationId, input.signal);
 
       try {
         const retrieval = yield* runAlwaysRetrieval({
           assistant,
           userContent,
           retrieve: input.retrieve,
-          signal: input.signal,
+          signal: runScope.signal,
           traceParent: turnTrace,
           assistantMessageId: assistantMessage.id,
           conversations,
@@ -157,7 +158,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
           userContent,
           retrieved,
           intent,
-          signal: input.signal,
+          signal: runScope.signal,
           traceParent: turnTrace,
           target,
         });
@@ -176,7 +177,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
               assistant,
               messages: outgoing,
               tools: toolDefs,
-              signal: input.signal,
+              signal: runScope.signal,
               traceParent: turnTrace,
               hasOutput: full.length > 0,
               onSwitch: (event) => deps.events?.recordChat(conversationId, 'model_switched', event),
@@ -217,7 +218,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
               deps,
               runtime,
               assistantId: assistant.id,
-              taskScope: conversationId,
+              taskScope: conversationId, desktopRun: { runGeneration: runScope.runGeneration, stopEpoch: runScope.stopEpoch },
               approvalContext: { conversationId, deepLink: `/chat?conversation=${conversationId}` },
               turnTrace,
               trace,
@@ -227,7 +228,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
               contextWindow,
               researchDepth,
               fetchFailures: fetchDegrade.failures,
-              signal: input.signal,
+              signal: runScope.signal,
               onAbort: () => {
                 conversations.stopMessage(
                   assistantMessage.id,
@@ -245,12 +246,12 @@ export function createChatOrchestrator(deps: ServiceDeps) {
             }
           }
           const finished = yield* finishWithSynthesis({
-            target, assistant, outgoing, full, hitRoundLimit, signal: input.signal, traceParent: turnTrace,
+            target, assistant, outgoing, full, hitRoundLimit, signal: runScope.signal, traceParent: turnTrace,
           });
           full = finished.content;
           if (finished.usage) usage = finished.usage;
         } catch (error) {
-          if (input.signal?.aborted) {
+          if (runScope.signal.aborted) {
             // 中止不记录情绪；但持久化前剥离可能已流出的半截尾块
             const abortedContent = emotionEnabled ? stripEmotionSignalBlock(full) : full;
             conversations.stopMessage(assistantMessage.id, abortedContent);
@@ -277,16 +278,17 @@ export function createChatOrchestrator(deps: ServiceDeps) {
           deps, conversations, attachments, assistant, conversation,
           target, toolDefs, memory, emotion, emotionEnabled,
           assistantMessageId: assistantMessage.id, userContent,
-          citations, intentNotices, trace, fastChitchat, signal: input.signal,
+          citations, intentNotices, trace, fastChitchat, signal: runScope.signal,
           state: finalState, schedule: backgroundJobs.schedule,
         });
         full = finalState.full;
         usage = finalState.usage;
       } finally {
         await turnTrace?.end(
-          { content: full, usage, aborted: Boolean(input.signal?.aborted) },
+          { content: full, usage, aborted: Boolean(runScope.signal.aborted) },
           turnError ?? undefined,
         );
+        runScope.finish();
       }
     },
 

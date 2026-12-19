@@ -19,6 +19,9 @@ export function createFlowDesktopToolExecutor(input: {
   deps: ServiceDeps;
   runtime?: DesktopActionRuntime | null;
   runId: string;
+  /** v7.10 Task 5：与 runControl 登记一致的代际/停止纪元 */
+  runGeneration?: number;
+  stopEpoch?: number;
   toolCtx: ToolContext;
   signal?: AbortSignal;
 }): NonNullable<FlowExecutionContext['executeDesktopTool']> {
@@ -39,6 +42,8 @@ export function createFlowDesktopToolExecutor(input: {
       workspacePath: null,
       runId: input.runId,
       taskScope: input.runId,
+      ...(input.runGeneration !== undefined ? { runGeneration: input.runGeneration } : {}),
+      ...(input.stopEpoch !== undefined ? { stopEpoch: input.stopEpoch } : {}),
       actionGrants: null,
       now,
     });
@@ -77,8 +82,8 @@ export function createFlowDesktopToolExecutor(input: {
       gate,
       scope: {
         runId: input.runId,
-        runGeneration: 1,
-        stopEpoch: 1,
+        runGeneration: input.runGeneration ?? 1,
+        stopEpoch: input.stopEpoch ?? 1,
         source: 'flow',
         ...(trusted.value ? { trustedContext: trusted.value } : {}),
         isStopped: () => input.signal?.aborted === true,
