@@ -144,6 +144,8 @@ export interface WindowInfo {
   rect: { x: number; y: number; width: number; height: number };
   spatialRect?: SpatialRect | null;
   isForeground: boolean;
+  /** v7.10 Task 3：窗口是否最小化（只读，供执行前目标复核阻止输入）；旧响应缺省视为未知/非最小化 */
+  isMinimized?: boolean;
 }
 
 export interface WindowListResponse {

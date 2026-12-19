@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { spatialPointSchema, spatialRectSchema } from './geometry';
+import { spatialRectSchema } from './geometry';
 
 const id = z.string().trim().min(1).max(160);
 const generation = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -11,7 +11,7 @@ export type TargetKind = (typeof TARGET_KINDS)[number];
 export const TARGET_VERIFICATION_STATES = ['verified', 'unverified', 'needs_confirmation', 'unlocated', 'stale'] as const;
 export type TargetVerificationState = (typeof TARGET_VERIFICATION_STATES)[number];
 
-const providerIdentitySchema = z.discriminatedUnion('provider', [
+export const providerIdentitySchema = z.discriminatedUnion('provider', [
   z.object({
     provider: z.literal('uia'),
     windowHandle: id,
@@ -40,6 +40,8 @@ const providerIdentitySchema = z.discriminatedUnion('provider', [
     pickId: id,
   }).strict(),
 ]);
+
+export type ProviderIdentity = z.infer<typeof providerIdentitySchema>;
 
 export const approachAnchorSchema = z.object({
   x: z.number().finite(),
