@@ -9,6 +9,7 @@ import type {
 } from '@wbfm/shared/schemas';
 import type { ServiceDeps } from '../../services/base/deps';
 import type { Tool } from '../../tools/types';
+import type { ActionApproval } from '../../tools/guard/action-context';
 
 /** v2.13 M3：门控类型外迁（守住 300 行门禁；对外仍从 tool-permission-gate 再导出） */
 
@@ -83,4 +84,8 @@ export interface ToolGateResult {
   actionRequest?: ActionRequest;
   actionPolicyDecision?: ActionPolicyDecision;
   approvalBinding?: OperationBinding;
+  /** v7.10 Task 4：服务端审批来源摘要（mode_allow/action_grant/hitl）与规范化结果/target 摘要（不落 ticketId） */
+  actionApproval?: ActionApproval;
+  actionNormalized?: { route: string; normalized: Readonly<Record<string, unknown>> };
+  actionTargetSummary?: string;
 }

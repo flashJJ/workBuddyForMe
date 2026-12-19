@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Citation } from '../../types/domain';
+import type { ActionRequest } from '../agent/desktop/action-contract';
 import {
   agentPermissionModeSchema,
   AGENT_WORKSPACE_PATH_MAX,
@@ -124,4 +125,7 @@ export interface TaskEventPayload {
   conversationId: string;
   run?: TaskRunView;
   step?: TaskStepView;
+  /** v7.10 Task 4：桌面写动作请求（不含 ticketId）与目标摘要，仅桌面动作步骤携带 */
+  actionRequest?: ActionRequest;
+  targetSummary?: string;
 }

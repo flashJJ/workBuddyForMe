@@ -26,6 +26,8 @@ export interface EntryToolExecutionOptions {
   authorization?: DesktopExecutionAuthorization | null;
   dispatch?: (input: GuardedToolDispatchInput) => Promise<ToolResult> | ToolResult;
   trustedContext?: DesktopTrustedContext | null;
+  /** v7.10 Task 4：入口/GuardedToolExecutor 拒绝时回报错误码（便于执行链记录真实结果码） */
+  onGuardDenied?: (errorCode: EntryToolErrorCode, message: string) => void;
 }
 
 /** 界面摘要统一裁剪，避免超长结果撑爆工具卡片 */
@@ -134,11 +136,9 @@ export async function executeEntryToolCall(
 ): Promise<ToolResult> {
   const descriptor = getToolEntryDescriptor(entry);
   if (descriptor.desktopWrite === 'disabled' && isDesktopWriteTool(tool.name)) {
-    return entryDeniedResult(
-      tool.name,
-      'desktop_write_disabled_entry',
-      `入口 ${entry}（${descriptor.label}）禁止执行桌面写工具：${descriptor.note}`,
-    );
+    const message = `入口 ${entry}（${descriptor.label}）禁止执行桌面写工具：${descriptor.note}`;
+    options?.onGuardDenied?.('desktop_write_disabled_entry', message);
+    return entryDeniedResult(tool.name, 'desktop_write_disabled_entry', message);
   }
   const guarded = await authorizeAndExecuteToolCall({
     toolName: tool.name,
@@ -152,6 +152,7 @@ export async function executeEntryToolCall(
     ...(options?.now ? { now: options.now } : {}),
   });
   if (!guarded.ok) {
+    options?.onGuardDenied?.(guarded.errorCode, guarded.message);
     return entryDeniedResult(tool.name, guarded.errorCode, guarded.message);
   }
   return guarded.result;

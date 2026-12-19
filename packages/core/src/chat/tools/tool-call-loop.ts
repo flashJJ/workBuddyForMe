@@ -1,8 +1,8 @@
 import { traceAsync, type ToolCall } from '@wbfm/ai';
 import type { Citation, ToolSubstep } from '@wbfm/shared/types';
 import type { ToolContext } from '../../tools/types';
-import { executeEntryCall } from '../../tools/tool-executor';
 import { createToolTurnBudget, type ToolTurnBudget } from '../../tools/budget/turn-budget';
+import { executeChatPreparedTool } from './loop/chat-desktop-action';
 import { createSubstepQueue } from '../turns/substep-queue';
 import type { OrchestratorEvent } from '../base/types';
 import type { ToolCallLoopOutcome, ToolCallLoopParams } from './tool-call-loop-types';
@@ -58,7 +58,7 @@ async function* runSingleCall(
       inputs: { callId: prepared.call.id, arguments: prepared.args, argsSummary: prepared.argsSummary },
       metadata: { tool: prepared.call.function.name, source: prepared.source, permission: prepared.permission },
     },
-    () => executeEntryCall('chat', prepared.tool!, prepared.call, callToolCtx),
+    () => executeChatPreparedTool(ctx, prepared, callToolCtx),
     (value) => ({ ok: value.ok, summary: value.summary, durationMs: Date.now() - prepared.startedAt }),
   ).finally(() => queue.close());
 
@@ -96,7 +96,7 @@ async function* runParallelBatch(
     ready.map((prepared) =>
       prepared.immediate
         ? Promise.resolve(prepared.immediate)
-        : executeEntryCall('chat', prepared.tool!, prepared.call, ctx.toolCtx),
+        : executeChatPreparedTool(ctx, prepared, ctx.toolCtx),
     ),
   );
   for (let index = 0; index < ready.length; index += 1) {
@@ -153,6 +153,8 @@ export async function* runToolCallLoop(
     ...(params.signal ? { signal: params.signal } : {}),
     ...(params.taskScope ? { taskScope: params.taskScope } : {}),
     ...(params.approvalContext ? { approvalContext: params.approvalContext } : {}),
+    ...(params.desktopActions !== undefined ? { desktopActions: params.desktopActions } : {}),
+    ...(params.desktopRun ? { desktopRun: params.desktopRun } : {}),
   };
 
   let citations = params.citations;

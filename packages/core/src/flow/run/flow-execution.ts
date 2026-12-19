@@ -25,6 +25,9 @@ import { runFlow } from '../engine/engine';
 import { createFlowRunStore } from './run-store';
 import { evaluateUnattendedPolicy } from '../policy/policy-gate';
 import { coerceHumanDecision, type FlowWaitRegistry } from './wait-registry';
+import { createFlowDesktopToolExecutor } from './flow-desktop-tool';
+import { isDesktopWriteTool } from '../../governance/policy';
+import type { DesktopActionRuntime } from '../../agent/desktop-action/types';
 
 export interface FlowExecutionParams {
   runId: string;
@@ -59,6 +62,8 @@ export interface FlowExecutorDeps {
   active: Map<string, ActiveEntry>;
   /** v1.4：agent 节点协作运行服务 */
   agentRuns?: AgentRunService;
+  /** v7.10 Task 4：服务端桌面动作运行时（缺省不开放桌面写，flow 桌面写经受控生命周期） */
+  desktopActions?: DesktopActionRuntime | null;
 }
 
 export interface FlowExecutor {
@@ -90,7 +95,7 @@ function resolveFlowBudgetScope(deps: ServiceDeps): { contextWindow: number; dep
 }
 
 export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor {
-  const { deps, runtime, runs, waiters, retrieval, active, agentRuns } = executorDeps;
+  const { deps, runtime, runs, waiters, retrieval, active, agentRuns, desktopActions } = executorDeps;
 
   function execute(
     compiled: CompiledFlow,
@@ -152,6 +157,14 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
             return result;
           });
         },
+        // v7.10 Task 4：桌面写工具仅经交互式授权后走受控生命周期（仍失败关闭，缺 dispatch 不写）
+        executeDesktopTool: createFlowDesktopToolExecutor({
+          deps,
+          runtime: desktopActions ?? null,
+          runId,
+          toolCtx: toolContext,
+          signal,
+        }),
         // v0.9：api/mcp 用创建 run 时固化的端点策略快照裁决（纯函数，不读 DB/不挂起）
         ...(unattendedPolicy
           ? {
@@ -191,7 +204,8 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
           if (approval) void pending.finally(() => approval.remove());
           return pending.then((payload) => {
             const allowed = payload === true;
-            if (allowed) deps.taskGrants?.grant(req.toolName, runId);
+            // v7.10 Task 4：桌面写工具不写旧工具名 grant（仅交互式逐次确认 + 执行链）
+            if (allowed && !isDesktopWriteTool(req.toolName)) deps.taskGrants?.grant(req.toolName, runId);
             return allowed;
           });
         },

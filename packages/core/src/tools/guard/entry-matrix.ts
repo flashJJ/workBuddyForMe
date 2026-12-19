@@ -70,7 +70,7 @@ export const TOOL_ENTRY_MATRIX: Readonly<Record<ToolEntryId, ToolEntryDescriptor
     entrypoint: 'packages/core/src/flow/run/flow-execution.ts + flow/handlers/tool.ts',
     desktopWrite: 'guarded',
     wiredExecutorCall: true,
-    note: 'flow 节点经 ctx.executeTool → executeEntryToolCall(flow, ...)；unattended 策略不豁免最终拦截',
+    note: 'flow 节点经 ctx.executeTool/executeDesktopTool → executeEntryToolCall(flow, ...)；桌面写仅交互式确认且不豁免执行链/无人值守默认拒绝',
   },
   mcp: {
     id: 'mcp',

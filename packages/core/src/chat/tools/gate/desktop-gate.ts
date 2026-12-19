@@ -6,7 +6,6 @@ import {
   type AgentPermissionMode,
   type AgentPolicy,
   type DesktopActionErrorCode,
-  type DesktopTrustedContext,
   type NormalizedDesktopAction,
 } from '@wbfm/shared/schemas';
 import { evaluateDesktopActionPolicy } from '../../../governance/desktop/desktop-action-policy';
@@ -15,6 +14,7 @@ import type {
   ActionGrantRecord,
   TaskGrantRegistry,
 } from '../../../services/task/task-grants';
+import { buildDesktopTrustedContext } from '../../../tools/guard/desktop-trusted-context';
 import { redactApprovalSummary } from './approval-redaction';
 import {
   buildApprovalMeta,
@@ -131,23 +131,9 @@ export function evaluateDesktopGate(input: DesktopGateInput): DesktopGateResult 
   let normalized: NormalizedDesktopAction | undefined;
   let policyArgs: unknown = input.args;
   if (isBuiltin) {
-    const runId = input.runId;
-    let trustedContext: DesktopTrustedContext | undefined;
-    if (input.toolName.startsWith('browser_')) {
-      if (typeof runId !== 'string' || runId.length === 0) {
-        return deny('INVALID_ARGS', `浏览器工具 ${input.toolName} 缺少受信任的 runId`);
-      }
-      trustedContext = input.toolName === 'browser_open'
-        ? {
-            runId,
-            policyDomains: {
-              allow: [...input.policy.domains.allow],
-              deny: [...input.policy.domains.deny],
-            },
-          }
-        : { runId };
-    }
-    const normalizedResult = normalizeDesktopAction(input.toolName, input.args, trustedContext);
+    const trusted = buildDesktopTrustedContext(input.toolName, input.runId, input.policy);
+    if (!trusted.ok) return deny('INVALID_ARGS', trusted.message);
+    const normalizedResult = normalizeDesktopAction(input.toolName, input.args, trusted.value);
     if (!normalizedResult.ok) {
       return deny(NORMALIZE_ERROR_CODES[normalizedResult.errorCode], normalizedResult.message);
     }

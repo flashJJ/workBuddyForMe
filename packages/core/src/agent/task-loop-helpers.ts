@@ -7,6 +7,7 @@ import {
   type TaskStepView,
   type TaskStopReason,
 } from '@wbfm/shared/schemas';
+import type { TaskStepActionMeta } from './desktop-action/types';
 import { createTaskRunRepository } from '@wbfm/database';
 import { createAttachmentService } from '../services/assistant/attachment-service';
 import type { ServiceDeps } from '../services/base/deps';
@@ -19,13 +20,14 @@ import type { TaskObservation, TaskPlanDecision } from './types';
 /** 落库 resultJson 截断上限（UIA 清单等长输出防爆行） */
 export const STEP_RESULT_MAX_CHARS = 4000;
 
-/** 主循环可变状态（事件/收尾/护栏闭包共享） */
+/** 主循环可变状态（事件/收尾/护栏闭包共享）；desktopRecoveryUsed=v7.10 有界只读恢复是否已用 */
 export interface TaskLoopState {
   run: TaskRunView;
   stepIndex: number;
   consecutiveFailures: number;
   /** 零检索即收尾的强制纠正已用次数（≤ MANDATORY_RETRIEVAL_GRACE） */
   correctionViolations: number;
+  desktopRecoveryUsed?: boolean;
 }
 
 type TaskRunRepository = ReturnType<typeof createTaskRunRepository>;
@@ -251,14 +253,26 @@ export function createTaskLoopInternals(params: {
   state: TaskLoopState;
 }) {
   const { repo, deps, state } = params;
-  const taskEvent = (type: TaskEventType, step?: TaskStepView): TaskLoopEvent => ({
+  const taskEvent = (
+    type: TaskEventType,
+    step?: TaskStepView,
+    actionMeta?: TaskStepActionMeta,
+  ): TaskLoopEvent => ({
     event: 'task',
-    data: { type, runId: state.run.id, conversationId: state.run.conversationId, run: state.run, ...(step ? { step } : {}) },
+    data: {
+      type,
+      runId: state.run.id,
+      conversationId: state.run.conversationId,
+      run: state.run,
+      ...(step ? { step } : {}),
+      ...(actionMeta ?? {}),
+    },
   });
-  const stepStarted = (step: TaskStepView) => taskEvent('step_started', step);
-  const stepFinished = (stepId: string) => {
+  const stepStarted = (step: TaskStepView, actionMeta?: TaskStepActionMeta) =>
+    taskEvent('step_started', step, actionMeta);
+  const stepFinished = (stepId: string, actionMeta?: TaskStepActionMeta) => {
     const fresh = repo.listSteps(state.run.id).find((s) => s.id === stepId);
-    return fresh ? taskEvent('step_finished', fresh) : null;
+    return fresh ? taskEvent('step_finished', fresh, actionMeta) : null;
   };
   const finalize = (status: TaskRunStatus, stopReason: TaskStopReason) => {
     const updated = repo.updateRunStatus(state.run.id, status, stopReason) ?? state.run;

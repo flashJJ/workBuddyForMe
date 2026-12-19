@@ -5,6 +5,8 @@ import type { ServiceDeps } from '../services/base/deps';
 import type { ToolRuntime } from '../tools/tool-runtime';
 import type { ToolContext } from '../tools/types';
 import type { TaskPlanner } from './types';
+import type { ActionProviderIdentity } from '../tools/guard/action-context';
+import type { DesktopActionRuntime } from './desktop-action/types';
 
 /** 循环对外事件：task 时间线事件（wire 真源派生）+ 门控/工具事件（透传 SSE） */
 export type TaskLoopEvent = SseEvent<'task'> | OrchestratorEvent;
@@ -92,4 +94,17 @@ export interface TaskLoopParams {
   knowledgeBaseNames?: string[];
   /** v4.7：会话上下文块（注入每个决策回合） */
   contextBlock?: string;
+  /** v7.10 Task 4：服务端桌面动作运行时（缺省取 deps.desktopActions；仍缺 dispatch 则真实写关闭） */
+  desktopActions?: DesktopActionRuntime;
+  /** v7.10 Task 4：服务端可信目标绑定（来自目标 registry/观察；模型不可提供） */
+  desktopTarget?: {
+    targetId: string;
+    generation: number;
+    source?: string;
+    origin?: string;
+    providerIdentity?: ActionProviderIdentity;
+  };
+  /** v7.10 Task 4：运行代际/停止代际（ActionBinding 与 AttemptGrant 绑定用，缺省 1） */
+  runGeneration?: number;
+  stopEpoch?: number;
 }

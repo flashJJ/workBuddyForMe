@@ -1,4 +1,5 @@
 import type { FlowNodeHandler } from '../graph/types';
+import { isDesktopWriteTool } from '../../governance/policy';
 
 /**
  * tool 节点：执行一个内置/MCP/flow 工具。
@@ -26,7 +27,13 @@ export const toolNodeHandler: FlowNodeHandler<ToolNodeConfig, ToolNodeOutputs> =
     const tool = ctx.activeTool;
     if (!tool) throw new Error('工具尚未解析（引擎未注入 activeTool）');
     if (!ctx.executeTool) throw new Error('当前运行环境未配置工具执行能力');
-    const result = await ctx.executeTool(tool, config.args ?? {});
+    const args = config.args ?? {};
+    const result =
+      ctx.activeToolApproval === 'hitl' &&
+      ctx.executeDesktopTool &&
+      isDesktopWriteTool(tool.name)
+        ? await ctx.executeDesktopTool({ tool, args, approval: ctx.activeToolApproval })
+        : await ctx.executeTool(tool, args);
     return {
       ok: result.ok,
       output: result.output,

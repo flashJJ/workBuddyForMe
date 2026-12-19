@@ -5,6 +5,7 @@ import { resolveFlowNodePolicy } from '@wbfm/shared/schemas';
 import { toolNodeHandler, type ToolNodeConfig } from '../handlers/tool';
 import { runAgentNode } from './engine-agent';
 import { policyDenyText, type PolicyDecisionReason } from '../policy/policy-gate';
+import { isDesktopWriteTool } from '../../governance/policy';
 import type { FlowExecutionContext, FlowHandlerRegistry } from '../graph/types';
 
 /**
@@ -76,9 +77,35 @@ async function* runToolNodeWithGate(
   const permission = tool.permission ?? 'read';
   let allowed = true;
   let denyReason: string | undefined;
+  let approval: 'hitl' | undefined;
   // v4.24/v4.25：api/mcp/定时/事件触发同属无人值守，写/危险工具默认拒绝
   const unattended = isUnattendedFlowTrigger(ctx.trigger);
-  if (permission !== 'read') {
+  if (isDesktopWriteTool(toolName)) {
+    // v7.10 Task 4：桌面写不走 checkToolAllowed/旧 grant/full_access 旁路；仅交互式逐次显式确认
+    if (unattended) {
+      // 无人值守：即使端点策略快照 allow 也永久拒绝，保留既有策略拒绝文案供审计
+      allowed = false;
+      const decision = ctx.evaluateUnattended?.(toolName, permission);
+      denyReason =
+        decision && !decision.allowed
+          ? policyDenyText(decision.reason as PolicyDecisionReason, toolName)
+          : '桌面写工具在无人值守流程中默认拒绝';
+    } else if (!ctx.interactive || !ctx.requestToolConfirmation) {
+      allowed = false;
+      denyReason = '桌面写工具需要交互式授权确认';
+    } else {
+      // 先注册等待再 yield 事件，避免观察者提交落空
+      const pending = ctx.requestToolConfirmation({
+        nodeId,
+        toolName,
+        permission,
+        argsSummary: JSON.stringify(toolConfig.args ?? {}).slice(0, 200),
+      });
+      yield { type: 'node_waiting_human', ...base, nodeId };
+      allowed = await pending;
+      if (allowed) approval = 'hitl';
+    }
+  } else if (permission !== 'read') {
     if (unattended && ctx.evaluateUnattended) {
       // v0.9 无人值守：端点策略快照裁决，永不挂起等待人工
       const decision = ctx.evaluateUnattended(toolName, permission);
@@ -106,7 +133,7 @@ async function* runToolNodeWithGate(
 
   const result = await toolNodeHandler.run(
     config as unknown as ToolNodeConfig,
-    { ...ctx, activeTool: tool },
+    { ...ctx, activeTool: tool, ...(approval ? { activeToolApproval: approval } : {}) },
   );
   return result as Record<string, unknown>;
 }

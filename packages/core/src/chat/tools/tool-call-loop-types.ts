@@ -4,7 +4,18 @@ import type { ResearchDepth } from '@wbfm/shared/constants';
 import type { ServiceDeps } from '../../services/base/deps';
 import type { ToolContext, ToolMap } from '../../tools/types';
 import type { ToolRuntime } from '../../tools/tool-runtime';
+import type { ActionProviderIdentity } from '../../tools/guard/action-context';
+import type { DesktopActionRuntime } from '../../agent/desktop-action/types';
 import type { ApprovalContext } from './tool-permission-gate';
+
+/** v7.10 Task 4：聊天入口的服务端桌面运行作用域（模型不可注入） */
+export interface ChatDesktopRunScope {
+  runGeneration?: number;
+  stopEpoch?: number;
+  target?: { targetId: string; generation: number; source?: string } | null;
+  origin?: string;
+  providerIdentity?: ActionProviderIdentity;
+}
 
 export interface ToolCallLoopParams {
   calls: ToolCall[];
@@ -37,6 +48,10 @@ export interface ToolCallLoopParams {
   fetchFailures?: Map<string, number>;
   /** 中断收尾：stopMessage + saveMessageToolTrace（由编排器注入） */
   onAbort: () => void;
+  /** v7.10 Task 4：桌面动作运行时（缺省取 deps.desktopActions；缺 dispatch 时真实写仍关闭） */
+  desktopActions?: DesktopActionRuntime | null;
+  /** v7.10 Task 4：服务端可信运行作用域（目标/代际/Provider 身份） */
+  desktopRun?: ChatDesktopRunScope;
 }
 
 export interface ToolCallLoopOutcome {

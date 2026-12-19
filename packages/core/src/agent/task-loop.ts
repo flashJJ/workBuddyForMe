@@ -3,8 +3,14 @@ import { MANDATORY_RETRIEVAL_GRACE } from '@wbfm/shared/constants';
 import type { TaskRunView } from '@wbfm/shared/schemas';
 import { createTaskRunRepository } from '@wbfm/database';
 import type { ToolContext } from '../tools/types';
-import { executeEntryToolCall, summarizeArgs } from '../tools/tool-executor';
 import { gateToolPermission } from '../chat/tools/tool-permission-gate';
+import {
+  actionStepEventMeta,
+  buildTaskLoopGateRequest,
+  buildTaskLoopStepFinish,
+  createTaskLoopActionStep,
+  executeTaskLoopAction,
+} from './desktop-action/index';
 import type { TaskPlanDecision } from './types';
 import { createTaskLoopRuntime, createToolGovernanceContext, stopForPolicyLimit } from './task-loop-runtime';
 import { createTaskLoopControl, type TaskLoopEvent, type TaskLoopParams } from './control';
@@ -37,7 +43,11 @@ export async function* runTaskLoop(
     stepIndex: 0,
     consecutiveFailures: 0,
     correctionViolations: 0,
+    desktopRecoveryUsed: false,
   };
+  const desktopRuntime = params.desktopActions ?? null;
+  const runGeneration = params.runGeneration ?? 1;
+  const stopEpoch = params.stopEpoch ?? 1;
   let pendingCorrection: string | undefined;
   const { toolCatalog, subtaskContext, runtimeLimits } = createTaskLoopRuntime({
     deps,
@@ -197,15 +207,7 @@ export async function* runTaskLoop(
     /* ---- 工具动作 ---- */
     const toolName = decision.tool ?? '';
     const resolved = runtime.resolveTool(toolName);
-    state.stepIndex += 1;
-    const actionStep = repo.addStep({
-      runId: state.run.id,
-      stepIndex: state.stepIndex,
-      kind: 'action',
-      toolName: toolName || null,
-      reason: decision.reason,
-      argsJson: JSON.stringify(decision.args ?? {}).slice(0, STEP_RESULT_MAX_CHARS),
-    });
+    const actionStep = createTaskLoopActionStep(repo, state, toolName, decision);
     yield stepStarted(actionStep);
 
     if (!resolved || !allowedTools.includes(toolName)) {
@@ -242,23 +244,14 @@ export async function* runTaskLoop(
       yield fin.event;
       return fin.run;
     }
-    const callId = `task-${randomUUID()}`;
-    const gate = yield* gateToolPermission({
-      deps,
-      tool: resolved.tool,
-      toolName,
-      callId,
-      argsSummary: summarizeArgs(toolName, decision.args ?? {}),
-      args: decision.args ?? {},
-      mode: state.run.permissionMode,
-      workspacePath: state.run.workspacePath,
-      assistantId: state.run.assistantId,
-      taskScope: state.run.id,
-      signal,
-      source: resolved.source,
-      permission: resolved.tool.permission ?? 'read',
-      approvalContext: { runId: state.run.id, conversationId: state.run.conversationId, deepLink: `/tasks?run=${state.run.id}` },
-    });
+    const gate = yield* gateToolPermission(
+      buildTaskLoopGateRequest({
+        deps, tool: resolved.tool, toolName, callId: `task-${randomUUID()}`,
+        decisionArgs: decision.args ?? {}, run: state.run, signal, source: resolved.source,
+        permission: resolved.tool.permission ?? 'read', runGeneration, stopEpoch,
+        ...(params.desktopTarget ? { desktopTarget: params.desktopTarget } : {}),
+      }),
+    );
     if (gate.denied) {
       if (signal?.aborted) {
         const fin = finalize('stopped', 'user_stop');
@@ -277,17 +270,24 @@ export async function* runTaskLoop(
     }
 
     const startedAt = Date.now();
-    const result = await executeEntryToolCall('task_loop', resolved.tool, decision.args ?? {}, toolCtx);
-    const durationMs = Date.now() - startedAt;
-    deps.breakers?.recordResult(toolName, result.ok);
-    repo.finishStep(actionStep.id, {
-      status: result.ok ? 'completed' : 'failed',
-      resultJson: JSON.stringify({ summary: result.summary, output: result.output.slice(0, STEP_RESULT_MAX_CHARS) }),
-      ...(result.ok ? {} : { error: result.summary }),
-      durationMs,
-      ...(result.citations ? { citations: result.citations } : {}),
+    const executed = await executeTaskLoopAction({
+      deps, toolName, tool: resolved.tool, rawArgs: decision.args ?? {}, toolCtx, gate,
+      runId: state.run.id, runGeneration, stopEpoch, runtime: desktopRuntime,
+      ...(params.desktopTarget ? { desktopTarget: params.desktopTarget } : {}),
+      ...(signal ? { signal } : {}),
+      isStopped: () => control.state === 'stopped' || signal?.aborted === true,
+      remainingSteps: Math.max(0, state.run.maxSteps - state.run.stepCount),
+      recoveryUsed: state.desktopRecoveryUsed === true,
     });
-    const actFinished = stepFinished(actionStep.id);
+    const durationMs = Date.now() - startedAt;
+    const result = executed.result;
+    state.desktopRecoveryUsed = executed.recoveryConsumed;
+    deps.breakers?.recordResult(toolName, result.ok);
+    repo.finishStep(
+      actionStep.id,
+      buildTaskLoopStepFinish(result, executed.desktopStep, durationMs, STEP_RESULT_MAX_CHARS),
+    );
+    const actFinished = stepFinished(actionStep.id, actionStepEventMeta(executed.desktopStep));
     if (actFinished) yield actFinished;
     state.consecutiveFailures = result.ok ? 0 : state.consecutiveFailures + 1;
     state.run = repo.incrementRunCounters(state.run.id, { failed: !result.ok }) ?? state.run;

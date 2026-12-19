@@ -18,7 +18,9 @@ import { redactApprovalSummary } from './gate/approval-redaction';
 import {
   bindingFromDesktop,
   desktopApprovalExtras,
+  desktopAutoApproval,
   desktopGateInput,
+  desktopGateOutcome,
   hasExplicitToolDeny,
   pendingConfirmationMeta,
   recomputeDesktopBinding,
@@ -125,12 +127,9 @@ export async function* gateToolPermission(
   }
   if (grantedByRecord) {
     if (!desktopEvaluated) return { denied: false };
-    const binding = bindingFromDesktop(params, desktopEvaluated, policyHash);
     return {
       denied: false,
-      actionRequest: desktopEvaluated.actionRequest,
-      actionPolicyDecision: desktopEvaluated.policyDecision,
-      approvalBinding: binding,
+      ...desktopGateOutcome(params, desktopEvaluated, policyHash, desktopAutoApproval(desktopEvaluated)),
     };
   }
   const approvalReason = requiresApproval
@@ -255,9 +254,10 @@ export async function* gateToolPermission(
         assertBindingMatches(binding, current.binding);
         return {
           denied: false,
-          actionRequest: current.evaluated.actionRequest,
-          actionPolicyDecision: current.evaluated.policyDecision,
-          approvalBinding: current.binding,
+          ...desktopGateOutcome(params, current.evaluated, policyHash, {
+            kind: 'hitl',
+            decision: 'allow',
+          }),
         };
       }
       const actual = computeOperationBinding({

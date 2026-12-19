@@ -102,6 +102,17 @@ export interface FlowExecutionContext {
   resolveTool?(name: string): Promise<Tool | null> | Tool | null;
   executeTool?(tool: Tool, args: unknown): Promise<ToolResult>;
   /**
+   * v7.10 Task 4：桌面写工具专用执行回调（仅交互式显式授权后由 tool 节点调用）。
+   * 缺省回落 executeTool（仍被 GuardedToolExecutor 拒绝），绝不因 flow 授权别名绕过执行链。
+   */
+  executeDesktopTool?(input: {
+    tool: Tool;
+    args: unknown;
+    approval: 'hitl';
+  }): Promise<ToolResult>;
+  /** v7.10 Task 4：节点级桌面写授权来源（仅引擎注入，不来自节点配置/模型） */
+  activeToolApproval?: 'hitl';
+  /**
    * 工具节点当前已解析并通过门控的工具（仅引擎执行 tool 节点时注入）。
    * 工具处理器据此调用，避免二次解析。
    */

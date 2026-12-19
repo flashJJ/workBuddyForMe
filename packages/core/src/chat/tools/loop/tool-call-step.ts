@@ -2,6 +2,9 @@ import type { ChatMessage, ToolCall, TraceHandle } from '@wbfm/ai';
 import type { Citation, PermissionLevel, ToolSubstep, ToolTraceEntry } from '@wbfm/shared/types';
 import { createAttachmentService } from '../../../services/assistant/attachment-service';
 import type { ServiceDeps } from '../../../services/base/deps';
+import type { DesktopActionGateMeta, DesktopActionRuntime } from '../../../agent/desktop-action/types';
+import { desktopGateMetaFromGate } from '../../../agent/desktop-action/gate-meta';
+import type { ChatDesktopRunScope } from '../tool-call-loop-types';
 import type { Tool, ToolContext, ToolMap, ToolResult } from '../../../tools/types';
 import { compactToolOutput, normalizeToolSource } from '../../../tools/tool-result-compact';
 import type { ToolRuntime } from '../../../tools/tool-runtime';
@@ -54,6 +57,9 @@ export interface ToolStepContext {
   budget: ToolTurnBudget;
   /** v4.16：本轮是否已提示并启动过本地搜索（多个并发搜索只弹一次） */
   localSearchStarted: boolean;
+  /** v7.10 Task 4：服务端桌面动作运行时与运行作用域 */
+  desktopActions?: DesktopActionRuntime | null;
+  desktopRun?: ChatDesktopRunScope;
 }
 
 /** 已通过门控、可以执行的调用（immediate 存在时无需真正执行） */
@@ -71,6 +77,8 @@ export interface ReadyToolCall {
   countBudget: boolean;
   fetchUrl: string | null;
   skippedByDegrade: boolean;
+  /** v7.10 Task 4：门控放行后的桌面动作授权元数据（仅桌面工具、无 ticketId） */
+  desktopGate?: DesktopActionGateMeta;
 }
 
 export type PreparedToolCall =
@@ -120,6 +128,10 @@ export async function* prepareToolCall(
       runId: ctx.toolCtx.runId ?? null,
       ...(details ? { details } : {}),
       ...(ctx.approvalContext ? { approvalContext: ctx.approvalContext } : {}),
+      ...(ctx.desktopRun?.runGeneration !== undefined ? { runGeneration: ctx.desktopRun.runGeneration } : {}),
+      ...(ctx.desktopRun?.stopEpoch !== undefined ? { stopEpoch: ctx.desktopRun.stopEpoch } : {}),
+      ...(ctx.desktopRun?.target ? { target: ctx.desktopRun.target } : {}),
+      ...(ctx.desktopRun?.origin ? { origin: ctx.desktopRun.origin } : {}),
     });
   if (gate.denied) {
     ctx.trace.push(gate.traceEntry!);
@@ -149,6 +161,7 @@ export async function* prepareToolCall(
   // 派发前预占次数：并发批次内多个抓取都在结果返回前检查预算，必须提前占位
   if (!budgetDenial) reserveToolBudget(ctx.budget, name);
 
+  const desktopGate = desktopGateMetaFromGate(gate) ?? undefined;
   return {
     kind: 'ready',
     call,
@@ -162,6 +175,7 @@ export async function* prepareToolCall(
     countBudget: !budgetDenial,
     fetchUrl,
     skippedByDegrade,
+    ...(desktopGate ? { desktopGate } : {}),
   };
 }
 

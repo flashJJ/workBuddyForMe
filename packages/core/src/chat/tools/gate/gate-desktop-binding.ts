@@ -1,7 +1,8 @@
 import type { OperationBinding } from '@wbfm/shared/schemas';
 import { computeOperationBinding } from '../../../governance/index';
 import type { ServiceDeps } from '../../../services/base/deps';
-import type { ToolGateParams } from '../tool-gate-types';
+import type { ActionApproval } from '../../../tools/guard/action-context';
+import type { ToolGateParams, ToolGateResult } from '../tool-gate-types';
 import { evaluateDesktopGate, type DesktopGateEvaluated } from './desktop-gate';
 
 /** v7.10 Task 2：门控与桌面策略/绑定之间的适配（审批前后共用同一规范化/绑定计算）。 */
@@ -80,6 +81,50 @@ export function desktopApprovalExtras(evaluated: DesktopGateEvaluated) {
     ...(evaluated.approval.irreversibleHint
       ? { irreversibleHint: evaluated.approval.irreversibleHint }
       : {}),
+  };
+}
+
+/** v7.10 Task 4：免 HITL 放行时的服务端审批来源摘要（不含明文参数/ticketId） */
+export function desktopAutoApproval(evaluated: DesktopGateEvaluated): ActionApproval {
+  if (evaluated.skipHitlByMode) {
+    return { kind: 'mode_allow', mode: evaluated.policyDecision.binding.mode };
+  }
+  if (evaluated.matchingActionGrant) {
+    return { kind: 'action_grant', grantId: evaluated.matchingActionGrant.grantId };
+  }
+  return { kind: 'gate_allow' };
+}
+
+/** v7.10 Task 4：门控放行时返回给执行链的桌面动作元数据（ActionRequest/策略结论/绑定/审批/规范化/target 摘要） */
+export function desktopGateOutcome(
+  params: ToolGateParams,
+  evaluated: DesktopGateEvaluated,
+  policyHash: string,
+  approval: ActionApproval,
+): Pick<
+  ToolGateResult,
+  | 'actionRequest'
+  | 'actionPolicyDecision'
+  | 'approvalBinding'
+  | 'actionApproval'
+  | 'actionNormalized'
+  | 'actionTargetSummary'
+> {
+  const binding = bindingFromDesktop(params, evaluated, policyHash);
+  return {
+    actionRequest: evaluated.actionRequest,
+    actionPolicyDecision: evaluated.policyDecision,
+    approvalBinding: binding,
+    actionApproval: approval,
+    ...(evaluated.normalized
+      ? {
+          actionNormalized: {
+            route: evaluated.normalized.route,
+            normalized: evaluated.normalized.normalized,
+          },
+        }
+      : {}),
+    actionTargetSummary: evaluated.approval.targetSummary,
   };
 }
 
