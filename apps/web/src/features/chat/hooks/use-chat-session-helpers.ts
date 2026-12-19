@@ -86,6 +86,11 @@ export function confirmationFromPayload(
     permission: data.permission,
     argsSummary: data.argsSummary,
     ...(data.details ? { details: data.details } : {}),
+    ...(data.actionSummary ? { actionSummary: data.actionSummary } : {}),
+    ...(data.targetSummary ? { targetSummary: data.targetSummary } : {}),
+    ...(data.scopeSummary ? { scopeSummary: data.scopeSummary } : {}),
+    ...(data.expiresAt ? { expiresAt: data.expiresAt } : {}),
+    ...(data.irreversibleHint ? { irreversibleHint: data.irreversibleHint } : {}),
   };
 }
 

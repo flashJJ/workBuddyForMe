@@ -110,6 +110,31 @@ export function ApprovalsPage() {
                   {t('approvals.policyReason')}：{approval.policyReason}
                 </p>
               )}
+              {approval.actionSummary && (
+                <p className="text-xs text-muted-foreground">
+                  {t('approvals.action')}：{approval.actionSummary}
+                </p>
+              )}
+              {approval.targetSummary && (
+                <p className="text-xs text-muted-foreground">
+                  {t('approvals.target')}：{approval.targetSummary}
+                </p>
+              )}
+              {approval.scopeSummary && (
+                <p className="text-xs text-muted-foreground">
+                  {t('approvals.scope')}：{approval.scopeSummary}
+                </p>
+              )}
+              {approval.expiresAt && (
+                <p className="text-xs text-muted-foreground">
+                  {t('approvals.expiresAt')}：{approval.expiresAt}
+                </p>
+              )}
+              {approval.irreversibleHint && (
+                <p className="text-xs text-destructive">
+                  {t('approvals.irreversible')}：{approval.irreversibleHint}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {approval.runId ? (
                   <span className="inline-flex items-center gap-1">

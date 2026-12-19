@@ -22,6 +22,12 @@ interface Props {
   argsSummary: string;
   /** v2.30：能力安装审批详情（仅 capability_install） */
   details?: SsePayloadMap['tool_confirmation_required']['details'];
+  /** v7.10 Task 2：桌面动作审批展示字段 */
+  actionSummary?: string;
+  targetSummary?: string;
+  scopeSummary?: string;
+  expiresAt?: string;
+  irreversibleHint?: string;
   submitting: boolean;
   /** v0.7 M2：是否存在任务作用域（对话已建立），决定「本任务内允许」按钮可用性 */
   taskScopeAvailable: boolean;
@@ -34,7 +40,7 @@ interface Props {
   onSubmit: (action: 'allow' | 'deny', remember?: 'assistant' | 'all' | 'task') => Promise<boolean>;
 }
 
-export function ToolConfirmDialog({ open, tool, permission, argsSummary, details, submitting, taskScopeAvailable, origin, hideAllowAlways, onOpenChange, onSubmit }: Props) {
+export function ToolConfirmDialog({ open, tool, permission, argsSummary, details, actionSummary, targetSummary, scopeSummary, expiresAt, irreversibleHint, submitting, taskScopeAvailable, origin, hideAllowAlways, onOpenChange, onSubmit }: Props) {
   const { t } = useI18n();
   // 未知权限等级回退展示枚举原值（write/danger 走本地化文案）
   const permissionVariant = permission === 'danger' ? 'danger' : 'warning';
@@ -123,6 +129,28 @@ export function ToolConfirmDialog({ open, tool, permission, argsSummary, details
             <div className="text-sm text-muted-foreground space-y-1">
               <div className="text-xs font-medium text-foreground">{t('chat.toolConfirm.argsSummaryLabel')}</div>
               <div className="rounded-md bg-muted/60 p-2 break-all">{argsSummary}</div>
+            </div>
+          )}
+          {(actionSummary || targetSummary || scopeSummary || expiresAt || irreversibleHint) && (
+            <div
+              data-testid="tool-confirm-desktop-details"
+              className="space-y-1 rounded-md border bg-muted/40 p-2 text-xs text-muted-foreground"
+            >
+              {actionSummary && (
+                <p><span className="font-medium text-foreground">{t('chat.toolConfirm.actionLabel')}：</span>{actionSummary}</p>
+              )}
+              {targetSummary && (
+                <p><span className="font-medium text-foreground">{t('chat.toolConfirm.targetLabel')}：</span>{targetSummary}</p>
+              )}
+              {scopeSummary && (
+                <p><span className="font-medium text-foreground">{t('chat.toolConfirm.scopeLabel')}：</span>{scopeSummary}</p>
+              )}
+              {expiresAt && (
+                <p><span className="font-medium text-foreground">{t('chat.toolConfirm.expiresAtLabel')}：</span>{expiresAt}</p>
+              )}
+              {irreversibleHint && (
+                <p className="text-destructive"><span className="font-medium">{t('chat.toolConfirm.irreversibleLabel')}：</span>{irreversibleHint}</p>
+              )}
             </div>
           )}
         </div>

@@ -135,3 +135,31 @@ describe('ToolConfirmDialog 能力安装详情（v2.30）', () => {
     expect(screen.queryByTestId('capability-install-details')).not.toBeInTheDocument();
   });
 });
+
+describe('ToolConfirmDialog v7.10 Task 2 桌面审批展示', () => {
+  it('展示动作/目标/影响范围/有效期/不可撤回提示', () => {
+    renderWithProviders(
+      <ToolConfirmDialog
+        open
+        tool="mouse_click"
+        permission="danger"
+        argsSummary="x=1,y=2"
+        actionSummary="点击鼠标（mouse_click · mode=default · 风险 high）"
+        targetSummary="目标 target-1（第 2 代 · window）"
+        scopeSummary="坐标：(1, 2)"
+        expiresAt="2026-12-19T00:02:00.000Z"
+        irreversibleHint="发出后不可撤回"
+        submitting={false}
+        taskScopeAvailable
+        onOpenChange={() => undefined}
+        onSubmit={async () => true}
+      />,
+    );
+    const panel = screen.getByTestId('tool-confirm-desktop-details');
+    expect(panel.textContent).toContain('点击鼠标');
+    expect(panel.textContent).toContain('目标 target-1');
+    expect(panel.textContent).toContain('坐标：(1, 2)');
+    expect(panel.textContent).toContain('2026-12-19T00:02:00.000Z');
+    expect(panel.textContent).toContain('发出后不可撤回');
+  });
+});

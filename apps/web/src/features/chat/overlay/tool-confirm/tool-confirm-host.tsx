@@ -40,6 +40,11 @@ export function ToolConfirmHost({
       permission={session.pendingConfirmation?.permission ?? 'write'}
       argsSummary={session.pendingConfirmation?.argsSummary ?? ''}
       details={session.pendingConfirmation?.details}
+      actionSummary={session.pendingConfirmation?.actionSummary}
+      targetSummary={session.pendingConfirmation?.targetSummary}
+      scopeSummary={session.pendingConfirmation?.scopeSummary}
+      expiresAt={session.pendingConfirmation?.expiresAt}
+      irreversibleHint={session.pendingConfirmation?.irreversibleHint}
       submitting={submitting}
       taskScopeAvailable={Boolean(conversationId || session.pendingConfirmation?.taskScope)}
       origin={session.pendingConfirmation?.taskScope ? 'agent' : undefined}
