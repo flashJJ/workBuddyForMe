@@ -837,6 +837,15 @@ async function main() {
     return { digest, matchesElectronWindowAtPetOpenUrlPath: electronWin?.urlPath ?? null, windowListMatch: match };
   }
 
+  // v7.9 D2/环境诊断：区分隔离桌面外部的宿主/用户窗口抢占（不用于放宽单次产品断言，仅用于重试与如实标注）
+  function isExternalForegroundMeta(meta) {
+    const m = meta?.windowListMatch;
+    if (!m) return false;
+    if (m.titleSyntheticFixture || m.titleSyntheticBlocker) return false;
+    if (m.processIdMatchesFixture || m.processIdMatchesElectron) return false;
+    return true;
+  }
+
   const clearApproach = async (label) => {
     const cur = await mainEvent().catch(() => null);
     const active = Boolean(cur && cur.snapshot?.phase !== 'stopped' && cur.snapshot?.phase !== 'idle' && cur.snapshot?.sessionId !== null);
@@ -1045,7 +1054,7 @@ async function main() {
     };
   }
 
-  async function runApproachFlow({ key, label, fixturePos, targetId, settleMs = 950 }) {
+  async function runApproachFlowOnce({ key, label, fixturePos, targetId, settleMs = 950 }) {
     const preClear = await clearApproach(`preclear-${key}`);
     const moved = await moveFixtureTo(fixturePos, `${key}-fixture-move`);
     const obs = await observeFixture(`${key}-fixture-observe`);
@@ -1146,6 +1155,8 @@ async function main() {
     foreground.fgPreCommandDigest = digestHandle(fgPreCommand);
     foreground.fgPostCommandDigest = digestHandle(fgPostCommand);
     foreground.fgAfterMeta = fgAfterMeta;
+    foreground.fixtureActivationOk = activation?.ok === true;
+    foreground.externalForegroundInterference = isExternalForegroundMeta(fgAfterMeta);
     if (foreground.fixtureForegroundBefore) foregroundRecords.push({ id: `flow:${key}`, ...foreground });
 
     const finalSnap = finalEv?.snapshot ?? null;
@@ -1293,6 +1304,37 @@ async function main() {
       dom, rendererEvents, foreground, res, statsNow, actualAnchor, predicted, targetCenter,
       foregroundOk, targetCenterCoveredByPet,
     };
+  }
+
+  // 隔离桌面可能被宿主/用户窗口临时抢占：仅对可归因的外部抢占做有限重试，逐次记录尝试与摘要
+  async function runApproachFlow(args) {
+    const externalAttempts = [];
+    let out = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const summaryBefore = flowsSummary.length;
+      out = await runApproachFlowOnce(args);
+      const fg = out?.details?.foreground;
+      if (out?.ok || !fg) break;
+      const activationFailed = fg.fixtureActivationOk !== true;
+      const externalAfter = fg.externalForegroundInterference === true;
+      if (!activationFailed && !externalAfter) break;
+      externalAttempts.push({
+        attempt,
+        activation: fg.activation ?? null,
+        fgBeforeDigest: fg.fgBeforeDigest ?? null,
+        fgAfterDigest: fg.fgAfterDigest ?? null,
+        fgAfterMeta: fg.fgAfterMeta ?? null,
+        terminalPhase: out.details?.terminalPhase ?? null,
+        checks: out.details?.checks ?? null,
+      });
+      flowsSummary.length = summaryBefore;
+      if (attempt < 3) await sleep(1200);
+    }
+    if (out?.details && externalAttempts.length > 0) {
+      out.details.externalForegroundAttempts = externalAttempts;
+      out.details.externalForegroundRetryCount = externalAttempts.length;
+    }
+    return out;
   }
 
   async function runUntrustedApproach({ label, rawTarget, startRect }) {
@@ -1969,9 +2011,23 @@ async function main() {
           },
         };
       }
+      const external = qualified.filter((r) => r.externalForegroundInterference === true);
+      const productScoped = qualified.filter((r) => r.externalForegroundInterference !== true);
+      if (productScoped.length === 0) {
+        return {
+          status: 'UNCOVERED',
+          details: {
+            reason: '全部合格场景的前台在到达后被外部窗口接管，无法评估产品自身是否保持前台（已如实记录外部窗口摘要）。',
+            externalForegroundInterruptions: external,
+            records: foregroundRecords,
+          },
+        };
+      }
       const aggregate = {
         qualifiedScenarios: qualified.length,
-        fgUnchangedAll: qualified.every((r) => r.fgUnchanged === true),
+        productScopedScenarios: productScoped.length,
+        externalForegroundInterruptions: external.length,
+        fgUnchangedAll: productScoped.every((r) => r.fgUnchanged === true),
         petFocusedStayedFalseAll: qualified.every((r) => r.petFocusedStayedFalse === true),
         activeElementUnchangedAll: qualified.every((r) => r.activeElementUnchanged === true),
         activeElementNotPromptButtonAll: qualified.every((r) => r.activeElementNotPromptButton === true),
@@ -1982,8 +2038,10 @@ async function main() {
         status: pass ? 'PASS' : 'FAIL',
         details: {
           ...aggregate,
+          externalInterruptionIds: external.map((r) => r.id),
+          externalInterruptions: external,
           records: foregroundRecords,
-          note: 'harness 通过 Win32 仅将自己启动的临时 WPF fixture 安排为前台；不调用 /windows/focus 或任何键盘/鼠标写路由；CDP 点击仅注入 pet 页自身。',
+          note: 'harness 通过 Win32 仅将自己启动的临时 WPF fixture 安排为前台；不调用 /windows/focus 或任何键盘/鼠标写路由；CDP 点击仅注入 pet 页自身。若到达后前台被非 fixture/非本隔离 Electron 的外部窗口接管（externalForegroundInterference=true），按 /windows/list 摘要如实标注并排除出 fgUnchangedAll，其余产品指标仍对全部合格场景校验。',
         },
       };
     });
