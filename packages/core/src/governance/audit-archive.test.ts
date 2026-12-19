@@ -152,4 +152,42 @@ describe('v2.15 审计归档与外部锚点', () => {
       truncated: true,
     });
   });
+
+  it('v7.10：新增动作票据/结果未知/审批审计 kind 入链并随归档导出，锚点校验通过', () => {
+    const kinds = [
+      'action_ticket_issued',
+      'action_ticket_redeemed',
+      'action_ticket_denied',
+      'action_ticket_cancelled',
+      'action_outcome_unknown',
+      'approval_resolved',
+    ] as const;
+    kinds.forEach((kind, index) => {
+      audit.append({
+        kind,
+        actor: 'agent',
+        runId: 'run-v710',
+        tool: 'mouse_click',
+        decision: kind === 'action_ticket_denied' ? 'deny' : 'allow',
+        reasonCode: kind === 'action_outcome_unknown' ? 'DISPATCH_RESULT_UNKNOWN' : null,
+        outcome: `ticket:abcd1234;attempt:${index}`,
+        createdAt: new Date(BASE + (index + 1) * 500).toISOString(),
+      });
+    });
+    expect(audit.verify({ record: false })).toMatchObject({ ok: true, checked: 6 });
+    const bundle = archive();
+    const lines = bundle.eventsJsonl
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { kind: string; outcome: string });
+    expect(lines.map((row) => row.kind)).toEqual([...kinds]);
+    expect(lines.every((row) => row.outcome.startsWith('ticket:abcd1234;attempt:'))).toBe(true);
+    expect(bundle.anchor.range).toMatchObject({
+      count: 6,
+      firstSeq: 1,
+      lastSeq: 6,
+      chain: { ok: true },
+    });
+    expect(verifyAuditAnchor(db, bundle.anchor)).toMatchObject({ ok: true, code: 'ANCHOR_OK' });
+  });
 });

@@ -195,4 +195,35 @@ describe('tasks 轨备份恢复（v0.7 M4）', () => {
     expect(result.imported.agentHandoffs).toBe(0);
     expect((dstDb.prepare('SELECT COUNT(*) AS n FROM agent_runs').get() as { n: number }).n).toBe(0);
   });
+
+  it('v7.10：task_steps 提交点信封与结果未知字段随 tasks 轨原样恢复', async () => {
+    ensureSeedData(srcDb);
+    const convRepo = createConversationRepository(srcDb);
+    const taskRepo = createTaskRunRepository(srcDb);
+    const conv = convRepo.create({ assistantId: 'builtin-general', title: 'v7.10 任务' });
+    const run = taskRepo.createRun({
+      conversationId: conv.id,
+      assistantId: 'builtin-general',
+      goal: '打开测试文件',
+      maxSteps: 5,
+    });
+    const step = taskRepo.addStep({ runId: run.id, stepIndex: 1, kind: 'action', reason: '执行桌面写' });
+    const resultJson = JSON.stringify({
+      actionRequest: { actionId: 'window_focus', toolName: 'window_focus' },
+      wbfmDispatch: { ticketHashPrefix: 'abcd1234', dispatched: true },
+      desktopAction: { outcome: 'outcome_unknown', grantState: 'outcome_unknown' },
+      outcomeUnknown: true,
+    });
+    taskRepo.finishStep(step.id, { status: 'failed', resultJson, durationMs: 30 });
+
+    const { archive } = await exportBackup({ db: srcDb, cipher: createWebCipher() }, {
+      tracks: ['tasks', 'conversations'],
+    });
+    const restored = await restoreBackup({ db: dstDb, cipher: createWebCipher() }, archive);
+    expect(restored.imported.tasks).toBe(1);
+    const dstSteps = createTaskRunRepository(dstDb).listSteps(run.id);
+    expect(dstSteps).toHaveLength(1);
+    expect(dstSteps[0]!.resultJson).toBe(resultJson);
+    expect(dstSteps[0]!.status).toBe('failed');
+  });
 });
