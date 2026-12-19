@@ -119,4 +119,17 @@ describe('v7.10 Task 0：控制通道写守卫启动策略映射（TR-0.7）', (
     expect((res.json as unknown as ScreenSnapshotResponse).mimeType).toBe('image/png');
     expect(spies.snapshot).toHaveBeenCalledTimes(1);
   });
+
+  it('v7.10 Task 5：dev 默认写关闭且本地急停 epoch 推进后只读路由仍正常', async () => {
+    const mousePosition = vi.fn(async () => ({ x: 7, y: 8 }));
+    channel = await startComputerChannel({
+      handlers: { ...createWriteSpies(), mousePosition } as unknown as ComputerChannelHandlers,
+      localStopEpoch: () => 3,
+    });
+    const write = await post(`${channel.url}/input/mouse-click`, channel.token, { x: 1, y: 2 });
+    expect(write.status).toBe(403);
+    const read = await post(`${channel.url}/input/mouse-position`, channel.token, {});
+    expect(read.status).toBe(200);
+    expect(read.json).toEqual({ x: 7, y: 8 });
+  });
 });
