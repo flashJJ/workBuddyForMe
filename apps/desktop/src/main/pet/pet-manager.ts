@@ -406,7 +406,7 @@ export class PetManager {
   /** 托盘/设置“停止并回到默认位置”：安全归位并保持暂停 */
   returnRoamHomeByUser(): boolean { return this.roamSupervisor.returnHome(); }
   /** 全局急停：立即停止漫游窗口移动与进行中的表演 */
-  emergencyStopRoaming(): void { this.roamSupervisor.emergencyStop(); }
+  emergencyStopRoaming(): void { this.deps.onLocalStop?.('pet_emergency_stop'); this.roamSupervisor.emergencyStop(); }
   setRoamingExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
     this.roamSupervisor.setExternalSignal(name, active);
   }
@@ -880,6 +880,7 @@ export class PetManager {
   }
 
   private stopMotionForLifecycle(reason: MotionStopReason): void {
+    this.deps.onLocalStop?.(`pet_motion_${reason}`);
     this.arbiter.stopAll(reason);
     this.drag.end(null);
     this.thrower.stop();

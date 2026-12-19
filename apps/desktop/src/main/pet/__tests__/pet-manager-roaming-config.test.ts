@@ -58,7 +58,7 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     vi.clearAllMocks();
   });
 
-  function createManager() {
+  function createManager(onLocalStop?: (reason: string) => void) {
     const clock = createClock();
     const main = createFakeMain();
     const ipc = createFakeIpc();
@@ -112,6 +112,7 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
       clearInterval: clock.clearInterval as unknown as typeof clearInterval,
       setTimeout: clock.setTimeout as unknown as typeof setTimeout,
       clearTimeout: clock.clearTimeout as unknown as typeof clearTimeout,
+      ...(onLocalStop ? { onLocalStop } : {}),
     });
     manager.registerIpc(ipc.ipc);
     const setSignal = (patch: Partial<PetRoamingSignalSnapshot>) => {
@@ -152,7 +153,8 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
   });
 
   it('系统阻塞暂停并由宽限恢复；托盘暂停/回原位；急停停止窗口与移动事件', async () => {
-    const { manager, ipc, windows, clock, setSignal, main } = createManager();
+    const localStops: string[] = [];
+    const { manager, ipc, windows, clock, setSignal, main } = createManager((reason) => localStops.push(reason));
     await manager.open('haru');
     const petSender = windows[0]!.wc;
     const mainSender = main.webContents;
@@ -191,6 +193,8 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     expect(manager.getRoamSnapshot().state).toBe('stopped');
     expect(manager.getMotionSnapshot().active).toBeNull();
     expect(manager.isRoamingPaused()).toBe(true);
+    // v7.10 Task 5：急停同步通知本地 stop epoch（与 input 队列/写守卫同一代际）
+    expect(localStops).toContain('pet_emergency_stop');
     const sendMock = vi.mocked(windows[0]!.wc.send);
     expect(sendMock.mock.calls.some(([channel, event]) =>
       channel === 'pet:roaming-motion' && (event as { kind?: string } | undefined)?.kind === 'stop')).toBe(true);

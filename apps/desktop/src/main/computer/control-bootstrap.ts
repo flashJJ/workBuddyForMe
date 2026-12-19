@@ -101,6 +101,7 @@ export async function startComputerControl(deps: {
     const petHandlers = createPetChannelHandlers({
       getManager: () => deps.getPetManager?.() ?? null,
       auditDir: path.join(path.dirname(petEndpointsFile), 'logs'),
+      onLocalStop: () => { inputQueue.emergencyStop(); },
     });
     const readWindowList = async (): Promise<WindowListResponse> => {
       const geometry = displayGeometry.getSnapshot();

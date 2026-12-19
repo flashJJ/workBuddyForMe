@@ -61,6 +61,8 @@ export function createPetChannelHandlers(deps: {
   auditDir: string;
   now?: () => number;
   audit?: (logDir: string, entry: PetAuditEntry) => void;
+  /** v7.10 Task 5：pet 停止命令与本地 stop epoch 对齐（input 队列/写守卫同一代际） */
+  onLocalStop?: (reason: string) => void;
 }): PetChannelHandlers {
   const now = deps.now ?? Date.now;
   const audit = deps.audit ?? appendPetAudit;
@@ -114,6 +116,8 @@ export function createPetChannelHandlers(deps: {
           });
           break;
         case 'stop':
+          // v7.10 Task 5：即使桌宠未打开也推进本地 stop epoch（停止队列输入，与任务停止同一代际）
+          deps.onLocalStop?.('pet_stop_command');
           if (!target.isOpen()) closeError();
           target.cancelDirective();
           break;

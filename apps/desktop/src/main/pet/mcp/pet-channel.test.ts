@@ -36,7 +36,7 @@ function target(open: boolean): PetCommandTarget {
   };
 }
 
-function setup(open = true) {
+function setup(open = true, onLocalStop?: (reason: string) => void) {
   const manager = target(open);
   const audit = vi.fn<(dir: string, entry: PetAuditEntry) => void>();
   const handlers = createPetChannelHandlers({
@@ -44,6 +44,7 @@ function setup(open = true) {
     auditDir: 'C:/tmp/logs',
     now: () => 1_000,
     audit,
+    ...(onLocalStop ? { onLocalStop } : {}),
   });
   return { manager, audit, handlers };
 }
@@ -157,15 +158,21 @@ describe('Pet MCP 桌面命令（v5.7）', () => {
     ).rejects.toMatchObject({ status: 409, code: 'pet_closed' });
   });
 
-  it('stop：桌宠打开时通知中断；关闭时 409', async () => {
-    const { manager, handlers } = setup();
+  it('stop：桌宠打开时通知中断并同步本地 stop epoch；关闭时 409 不触发本地停止', async () => {
+    const onLocalStop = vi.fn();
+    const { manager, handlers } = setup(true, onLocalStop);
     await expect(handlers.petCommand({ action: 'stop' })).resolves.toMatchObject({ ok: true });
     expect(manager.cancelDirective).toHaveBeenCalledTimes(1);
+    expect(onLocalStop).toHaveBeenCalledWith('pet_stop_command');
+    expect(onLocalStop).toHaveBeenCalledTimes(1);
 
-    const closed = setup(false);
+    const closedStop = vi.fn();
+    const closed = setup(false, closedStop);
     await expect(closed.handlers.petCommand({ action: 'stop' })).rejects.toMatchObject({
       status: 409,
       code: 'pet_closed',
     });
+    expect(closed.manager.cancelDirective).not.toHaveBeenCalled();
+    expect(closedStop).toHaveBeenCalledWith('pet_stop_command');
   });
 });

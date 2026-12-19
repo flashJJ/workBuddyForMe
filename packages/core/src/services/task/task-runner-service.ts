@@ -97,6 +97,15 @@ export function createTaskRunnerService(
     entry?.bus.publish(event);
   };
 
+  /** v7.10 Task 5：停止/急停任务时同步停止角色移动（尽力而为，失败不阻断停止） */
+  const stopPetMovement = (): void => {
+    try {
+      void deps.pet?.stop?.().catch(() => undefined);
+    } catch {
+      // 桌宠停止失败不阻断任务停止
+    }
+  };
+
   const finish = (runId: string): void => {
     const entry = active.get(runId);
     if (!entry) return;
@@ -221,6 +230,7 @@ export function createTaskRunnerService(
       } catch {
         // 取消失败不阻断停止
       }
+      stopPetMovement();
       entry.control.stop();
       entry.abort.abort();
       return true;
@@ -242,6 +252,7 @@ export function createTaskRunnerService(
 
     stopAll() {
       const count = active.size;
+      stopPetMovement();
       for (const [runId, entry] of active) {
         extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration });
         try {
