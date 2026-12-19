@@ -9,9 +9,15 @@ import type { AddressInfo } from 'node:net';
  * - 点击提交后页面把输入值 POST 回 `/collect`，供真机外部断言输入值正确。
  */
 
+interface FakeDecisionBase {
+  reason?: string;
+  /** 测试钩子：在返回该决策给 TaskLoop 前执行（用于在观察与写动作之间改变外部窗口/页面状态） */
+  beforeRespond?: () => Promise<void> | void;
+}
+
 export type FakeDecision =
-  | { action: 'tool'; tool: string; args?: Record<string, unknown>; reason?: string }
-  | { action: 'done'; message?: string; reason?: string };
+  | ({ action: 'tool'; tool: string; args?: Record<string, unknown> } & FakeDecisionBase)
+  | ({ action: 'done'; message?: string } & FakeDecisionBase);
 
 export interface FakePlannerServer {
   baseUrl: string;
@@ -119,25 +125,35 @@ export async function startFakePlannerServer(): Promise<FakePlannerServer> {
         }
         const userText = lastUserText(payload.messages);
         // 只认当前注册的脚本键：会话上下文可能带入上一轮 goal 的旧 marker，不能按插入顺序误匹配
-        let decision: FakeDecision = { action: 'done', reason: '未匹配脚本', message: '脚本缺失' };
+        let raw: FakeDecision = { action: 'done', reason: '未匹配脚本', message: '脚本缺失' };
         if (activeKey && userText.includes(`[v710task:${activeKey}]`)) {
           const index = activeCounter;
           activeCounter += 1;
-          decision = activeTurns[Math.min(index, activeTurns.length - 1)] ?? { action: 'done', message: '完成' };
+          raw = activeTurns[Math.min(index, activeTurns.length - 1)] ?? { action: 'done', message: '完成' };
         }
-        const content = JSON.stringify({
-          ...decision,
-          reason: decision.reason ?? (decision.action === 'tool' ? 'fixture 脚本' : 'fixture 完成'),
-        });
-        res.writeHead(200, {
-          'content-type': 'text/event-stream; charset=utf-8',
-          'cache-control': 'no-cache',
-          connection: 'keep-alive',
-        });
-        res.write(sseChunk({ content }, null));
-        res.write(sseChunk({}, 'stop'));
-        res.write('data: [DONE]\n\n');
-        res.end();
+        const { beforeRespond, ...decision } = raw;
+        void (async () => {
+          if (beforeRespond) {
+            try {
+              await beforeRespond();
+            } catch {
+              // 钩子异常不阻断脚本决策返回
+            }
+          }
+          const content = JSON.stringify({
+            ...decision,
+            reason: decision.reason ?? (decision.action === 'tool' ? 'fixture 脚本' : 'fixture 完成'),
+          });
+          res.writeHead(200, {
+            'content-type': 'text/event-stream; charset=utf-8',
+            'cache-control': 'no-cache',
+            connection: 'keep-alive',
+          });
+          res.write(sseChunk({ content }, null));
+          res.write(sseChunk({}, 'stop'));
+          res.write('data: [DONE]\n\n');
+          res.end();
+        })();
         return;
       }
       if (req.method === 'GET' && url.endsWith('/v1/models')) {
