@@ -1061,6 +1061,8 @@ async function main() {
       winX = Math.min(maxX, Math.max(waPhys.x, winX));
       winY = Math.min(maxY, Math.max(waPhys.y, winY));
       const moved = await moveFixtureWindow(entry, winX, winY);
+      // 自有 fixture 先置前再探测遮挡，避免宿主普通窗口叠在上面把候选误判为 occluded
+      await fgHelper.activateOwn(entry.info.hwnd);
       await sleep(260);
       const probe = await observeTarget(entry, selector, `zone-candidate-${ratio}`);
       const ps = probe.summary;
@@ -1104,6 +1106,7 @@ async function main() {
   async function placeFixtureOnSecondary(entry, selector, display, waDip) {
     const waPhys = dipRectToPhysical(display, waDip);
     const first = await moveFixtureWindow(entry, waPhys.x + 160, waPhys.y + 120);
+    await fgHelper.activateOwn(entry.info.hwnd);
     await sleep(520);
     const pre = await observeTarget(entry, selector, 'secondary-calibration');
     const s = pre.summary;
@@ -1228,6 +1231,8 @@ async function main() {
     targetId, providerQuery, placementInfo, settleMs = 950,
   }) {
     const preClear = await clearApproach(`preclear-${key}`);
+    await fgHelper.activateOwn(entry.info.hwnd);
+    await sleep(140);
     const obs = await observeTarget(entry, selector, `${key}-fixture-observe`);
     const s = obs.summary;
     const harnessNormalization = harnessNormalizationFor(obs, selector, expectedKind, display);
@@ -1947,6 +1952,8 @@ async function main() {
         const neutral = await placePetNeutral(secondaryDisplay, secondaryWorkAreaDip);
         secFixture = await startFixture({ mode: SECONDARY_SPEC.fixtureMode, title: SECONDARY_SPEC.fixtureTitle, label: SECONDARY_SPEC.fixtureLabel });
         secPlacement = await placeFixtureOnSecondary(secFixture, SECONDARY_SPEC.selector, secondaryDisplay, secondaryWorkAreaDip);
+        await fgHelper.activateOwn(secFixture.info.hwnd);
+        await sleep(160);
         secObs = await observeTarget(secFixture, SECONDARY_SPEC.selector, 'secondary-fixture-observe');
         const s = secObs.summary;
         const raw = s.element?.spatialRect ?? null;
