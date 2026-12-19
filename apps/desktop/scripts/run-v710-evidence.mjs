@@ -24,7 +24,7 @@ const specs = [
 
 const result = spawnSync(
   'pnpm',
-  ['exec', 'playwright', 'test', ...specs, '--reporter=list'],
+  ['exec', 'playwright', 'test', ...specs],
   {
     cwd: desktopDir,
     shell: process.platform === 'win32',
