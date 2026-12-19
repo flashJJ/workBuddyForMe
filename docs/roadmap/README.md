@@ -184,7 +184,7 @@
 | v7.6 | Windows 桌宠窗口漫游 | ⏸ 原决策门未通过、暂不实现；桌面漫步需求已明确，后续从 v7.7 拆分推进，v7.6 保留历史编号 | — | [决策记录](../plan/v7.6/README.md) · [来源方案](./scheduled/v7.6-18-desktop-pet-roaming.md) | — | — | — |
 | v7.7 | 360° 空间注意力与坐标底座 | ✅ 2026-12-16 收尾：Task 1A–6 completed，第 2 轮独立 Review 有条件通过并关闭 5 项放行条件（Task 2/5 保留 blocked 环境项）；随 v7.10.0 同车发布 | 2026-12-16 | [方案](../plan/v7.7/README.md) · [Review](../plan/v7.7/review.md) | — | — | 随 `v7.10.0` |
 | v7.8 | 程序化步态判伪与底部短距漫游 | ✅ 2026-12-17 收尾：Task 1–7 completed（带 blocked/未覆盖环境项，Task 3 Round 2 单渲染通道 go）；随 v7.10.0 同车发布 | 2026-12-17 | [方案](../plan/v7.8/README.md) | — | — | 随 `v7.10.0` |
-| v7.9 | 低频只读观察、目标接近与指示 | 🚧 规划草案/部分切片：Task 1/2/4 completed，Task 5/6/7 仍 in_progress；目标 registry/坐标底座作为 v7.10 前置随 v7.10.0 同车，不宣称 v7.9 完整验收 | 2026-12-19 | [方案](../plan/v7.9/README.md) | — | — | 随 `v7.10.0`（部分） |
+| v7.9 | 低频只读观察、目标接近与指示 | 🚧 规划草案/部分切片：Task 1/2/4 completed，Task 5/6/7 仍 in_progress；2026-12-20 已立 [收口计划](../plan/v7.9/closure-plan.md)（不改变状态）；目标 registry/坐标底座作为 v7.10 前置随 v7.10.0 同车，不宣称 v7.9 完整验收 | 2026-12-19 | [方案](../plan/v7.9/README.md) · [收口计划](../plan/v7.9/closure-plan.md) | — | — | 随 `v7.10.0`（部分） |
 | v7.10 | 目标级授权的桌面任务执行 | ✅ v7.10.0 已合入 `main` 并打私库 tag；GitHub 未发布；Task 0–5/7 completed、独立 Review PASS（P2 全关闭，AC-7 4/5）；schema 74、备份 15 | 2026-12-20 | [方案](../plan/v7.10/README.md) · [规格](../plan/v7.10/spec.md) · [任务](../plan/v7.10/tasks.md) · [Review](../plan/v7.10/review.md) | [发行说明](./scheduled/v7.10.0-targeted-desktop-tasks.md) | [blog/v7.10](../../blog/v7.10/) 4 篇 | `v7.10.0`（仅私库） |
 | v7.11 | 窗口边缘栖居（可选） | ⏸ 规划草案/待技术与产品决策，未实现，不阻塞本列 | — | [方案](../plan/v7.11/README.md) | — | — | — |
 
