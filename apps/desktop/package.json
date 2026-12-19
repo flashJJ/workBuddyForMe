@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:e2e": "node scripts/run-e2e.mjs",
+    "e2e:v710:evidence": "node scripts/run-v710-evidence.mjs",
     "dist:win": "pnpm -w run build:web && pnpm build && node scripts/prepare-server.mjs && electron-builder --win --x64 --publish never",
     "pack:dir": "pnpm -w run build:web && pnpm build && node scripts/prepare-server.mjs && electron-builder --dir --x64 --publish never",
     "perf:baseline": "node scripts/perf-baseline.mjs"
