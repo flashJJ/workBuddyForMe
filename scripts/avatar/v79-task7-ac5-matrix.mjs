@@ -166,7 +166,7 @@ async function loadWin32() {
     const GetWindowThreadProcessId = user32.func('uint32_t __stdcall GetWindowThreadProcessId(uintptr_t h, _Out_ uint32_t* pid)');
     const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(uintptr_t h)');
     const IsIconic = user32.func('bool __stdcall IsIconic(uintptr_t h)');
-    const ShowWindow = user32.func('bool __stdcall ShowWindow(uintptr_t h, int cmd)');
+    const ShowWindow = user32.func('int __stdcall ShowWindow(uintptr_t h, int cmd)');
     const SetWindowPos = user32.func('bool __stdcall SetWindowPos(uintptr_t h, intptr_t after, int x, int y, int cx, int cy, uint flags)');
     const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(uintptr_t h)');
     const PostMessageW = user32.func('bool __stdcall PostMessageW(uintptr_t h, uint msg, uintptr_t w, intptr_t l)');
@@ -190,6 +190,8 @@ async function loadWin32() {
       SWP_NOACTIVATE: 0x0010,
       SWP_SHOWWINDOW: 0x0040,
       WM_CLOSE: 0x0010,
+      WM_SYSCOMMAND: 0x0112,
+      SC_MINIMIZE: 0xF020,
       fg: () => hwnd(GetForegroundWindow()),
       windowRect: (h) => {
         const buf = Buffer.alloc(16);
@@ -202,12 +204,13 @@ async function loadWin32() {
       },
       isVisible: (h) => Boolean(IsWindowVisible(h)),
       isIconic: (h) => Boolean(IsIconic(h)),
-      showWindow: (h, cmd) => Boolean(ShowWindow(h, cmd)),
+      showWindow: (h, cmd) => ShowWindow(h, cmd) !== 0,
       setPos: (h, after, x, y, cx, cy, flags) => Boolean(SetWindowPos(h, after, x, y, cx, cy, flags)),
       setForeground: (h) => Boolean(SetForegroundWindow(h)),
       bringToTop: (h) => Boolean(BringWindowToTop(h)),
       switchToWindow: (h) => { try { SwitchToThisWindow(h, true); } catch { /* ignore */ } },
       postClose: (h) => Boolean(PostMessageW(h, 0x0010, 0, 0)),
+      sendSysCommand: (h, cmd) => Boolean(PostMessageW(h, 0x0112, cmd, 0)),
       rootAt: (x, y) => {
         const win = hwnd(WindowFromPoint({ x: Math.round(x), y: Math.round(y) }));
         if (!win) return 0;
@@ -1343,6 +1346,7 @@ async function main() {
   // v7.9 T5-2：真实 approach 进行中变更 fixture/前台/遮挡/最小化/关闭，验证到达前只读 reobserve 取消且无指示/无继续写入。
   async function runReobserveMutationScenario({
     key, label, targetId, fixturePos, mutate, allowedReasons, settleBeforeMs = 280,
+    waitForMovement = false, mutationCheck = null,
   }) {
     const preClear = await clearApproach(`reobs-${key}-preclear`);
     if (fixturePos) await moveFixtureTo(fixturePos, `reobs-${key}-fixture-move`);
@@ -1426,9 +1430,34 @@ async function main() {
         },
       };
     }
-    await sleep(settleBeforeMs);
+    let movementStart = { waited: false, started: false };
+    if (waitForMovement) {
+      const moveDeadline = Date.now() + 8000;
+      while (Date.now() < moveDeadline) {
+        const ev = await mainEvent().catch(() => null);
+        await pushTrace(ev);
+        if (ev?.snapshot?.phase !== 'approaching') {
+          movementStart = { waited: true, started: false, phase: ev?.snapshot?.phase ?? null };
+          break;
+        }
+        const statsNow = await readStats();
+        const writesNow = statsNow?.stats?.productCount ?? 0;
+        if (writesNow > 0) {
+          movementStart = {
+            waited: true, started: true, productWritesBeforeMutation: writesNow,
+            boundsBeforeMutation: await petBoundsNow().catch(() => null),
+          };
+          break;
+        }
+        await sleep(70);
+      }
+    }
+    if (waitForMovement) await sleep(40);
+    else await sleep(settleBeforeMs);
     const mutatedAt = Date.now();
     const mutation = await mutate();
+    const mutationAccepted = mutationCheck ? Boolean(mutationCheck(mutation)) : true;
+    const movementStartedOk = !waitForMovement || movementStart.started === true;
     let terminal = null;
     const stopDeadline = Date.now() + 14_000;
     while (Date.now() < stopDeadline) {
@@ -1460,6 +1489,8 @@ async function main() {
     const checks = {
       httpOk: res.status === 200 && res.json?.ok === true,
       fixtureForegroundBefore,
+      movementStartedOk,
+      mutationAccepted,
       stoppedCleanly,
       reasonAccepted,
       noIndicating,
@@ -1473,7 +1504,8 @@ async function main() {
         key, label, targetId, preClear, observation: s, routeUiaLatencyMs: s.route?.uiaLatencyMs ?? null,
         predictedAnchor: predicted, startRect, placed, boundsBefore,
         activationAttempts, fixtureForegroundBefore, fixtureRectBefore,
-        mutation, trace: [...trace],
+        movementStart, mutationPhase: movementStart.started ? 'moving' : 'pre-move-reobserve-in-flight',
+        mutation, mutationAccepted, trace: [...trace],
         finalPhase, stopReason,
         approachToStopMs: terminal ? stoppedAt - tCmd : null,
         mutationToStopMs: terminal ? stoppedAt - mutatedAt : null,
@@ -2546,6 +2578,8 @@ async function main() {
             };
           },
           allowedReasons: ['target-unverified'],
+          waitForMovement: true,
+          mutationCheck: (m) => m?.blockerForeground === true,
         });
         recordSub('foreground-changed', out);
         await restoreFixture('reobs-after-fg');
@@ -2560,9 +2594,15 @@ async function main() {
             const rect = { x: r.x - 40, y: r.y - 40, width: r.width + 80, height: r.height + 80 };
             const set = win32.setPos(blockerInfo.hwnd, win32.HWND_TOPMOST, rect.x, rect.y,
               rect.width, rect.height, win32.SWP_SHOWWINDOW | win32.SWP_NOACTIVATE);
-            return { kind: 'occlude-by-own-blocker', set, blockerRect: rect };
+            await sleep(140);
+            const after = win32.windowRect(blockerInfo.hwnd);
+            const applied = Boolean(after && ['x', 'y', 'width', 'height']
+              .every((k) => Math.abs(after[k] - rect[k]) <= 3));
+            return { kind: 'occlude-by-own-blocker', set, blockerRect: rect, blockerRectAfter: after, applied };
           },
           allowedReasons: ['target-occluded', 'occluded', 'target-unverified'],
+          waitForMovement: true,
+          mutationCheck: (m) => m?.applied === true,
         });
         recordSub('occluded', out);
         if (blockerInfo) {
@@ -2582,12 +2622,16 @@ async function main() {
             win32.setPos(mainInfo.hwnd, win32.HWND_TOP, before.x + dx, before.y, 0, 0,
               win32.SWP_NOSIZE | win32.SWP_NOZORDER | win32.SWP_NOACTIVATE);
             await sleep(220);
+            const after = win32.windowRect(mainInfo.hwnd);
             return {
-              kind: 'move-fixture-during-approach', dx, before,
-              after: win32.windowRect(mainInfo.hwnd), fgStillFixture: win32.fg() === mainInfo.hwnd,
+              kind: 'move-fixture-during-approach', dx, before, after,
+              fgStillFixture: win32.fg() === mainInfo.hwnd,
+              applied: Boolean(after && Math.abs(after.x - before.x) >= 250),
             };
           },
           allowedReasons: ['target-moved'],
+          waitForMovement: true,
+          mutationCheck: (m) => m?.applied === true,
         });
         recordSub('moved', out);
         await restoreFixture('reobs-after-moved');
@@ -2598,14 +2642,33 @@ async function main() {
           key: 'minimized', label: '移动中最小化', targetId: 'v79-t7-ac5-reobs-minimized',
           fixturePos: occlFixturePos,
           mutate: async () => {
-            const ok = win32.showWindow(mainInfo.hwnd, 6);
-            await sleep(160);
-            return { kind: 'minimize-fixture', ok, fgAfterMutationDigest: digestHandle(win32.fg()) };
+            const beforeIconic = win32.isIconic(mainInfo.hwnd);
+            const showRet = win32.showWindow(mainInfo.hwnd, 6);
+            let afterIconic = false;
+            const deadline = Date.now() + 1400;
+            while (Date.now() < deadline) {
+              afterIconic = win32.isIconic(mainInfo.hwnd);
+              if (afterIconic) break;
+              await sleep(60);
+            }
+            let fallbackUsed = false;
+            if (!afterIconic) {
+              fallbackUsed = true;
+              win32.sendSysCommand(mainInfo.hwnd, win32.SC_MINIMIZE);
+              await sleep(260);
+              afterIconic = win32.isIconic(mainInfo.hwnd);
+            }
+            return {
+              kind: 'minimize-fixture', beforeIconic, showRet, fallbackUsed, afterIconic,
+              fgAfterMutationDigest: digestHandle(win32.fg()),
+            };
           },
           allowedReasons: [
             'window-unavailable', 'target-unavailable', 'window-closed',
             'target-unverified', 'user-clicked-elsewhere', 'target-occluded',
           ],
+          waitForMovement: true,
+          mutationCheck: (m) => m?.beforeIconic === false && m?.afterIconic === true,
         });
         recordSub('minimized', out);
         await restoreFixture('reobs-after-minimized', { restoreMinimized: true });
@@ -2643,19 +2706,65 @@ async function main() {
           subcases.push({ name, available: false, status: 'UNCOVERED', reason: '缺少该分支的真实产品 provider 目标输出' });
           return;
         }
+        if (!(typeof rawTarget.expiresAt === 'number' && rawTarget.expiresAt > Date.now())) {
+          subcases.push({ name, available: false, status: 'UNCOVERED', reason: '真实 provider 目标已过期，不能作为未升级降级证据' });
+          return;
+        }
         const out = await runUntrustedApproach({ label: `untrusted-${name}`, rawTarget, startRect });
         await clearApproach(`post-untrusted-${name}`);
-        subcases.push({ name, available: true, status: out.ok ? 'PASS' : 'FAIL', details: out.details });
+        subcases.push({ name, available: true, status: out.ok ? 'PASS' : 'FAIL', details: { ...out.details, targetExpired: false } });
       };
-      await runCase('nonForegroundProviderTarget', nonFgProviderRaw);
-      await runCase('foregroundOccludedProviderTarget', fgProviderRaw);
+      const captureFreshRaw = async (id, targetId) => {
+        try {
+          const raw = await runProviderCallsRaw({
+            rawDir, discovery,
+            calls: [{
+              id, query: { kind: 'uia-element', targetId, windowHandle: mainInfo.handle, name: 'Primary Action', controlType: 'Button' },
+            }],
+          });
+          const target = raw[0]?.ok ? (raw[0].result?.target ?? null) : null;
+          providerCallsLog.push({ phase: `untrusted-${id}`, provider: raw[0] ? sanitizeProviderResult(raw[0], mainInfo.pid) : null });
+          return target;
+        } catch (error) {
+          providerCallsLog.push({ phase: `untrusted-${id}`, provider: { id, ok: false, error: sanitizeError(error) } });
+          return null;
+        }
+      };
+      const rectNow = win32?.windowRect(mainInfo.hwnd) ?? null;
+      const cover = rectNow ? {
+        x: rectNow.x - 40, y: rectNow.y - 40, width: rectNow.width + 80, height: rectNow.height + 80,
+      } : null;
+      if (blockerInfo && cover) {
+        win32.setPos(blockerInfo.hwnd, win32.HWND_TOPMOST, cover.x, cover.y, cover.width, cover.height,
+          win32.SWP_SHOWWINDOW | win32.SWP_NOACTIVATE);
+        await fgHelper.activateOwn(blockerInfo.hwnd);
+        await sleep(260);
+        const freshNonFg = await captureFreshRaw('nonfg', 'v79-t7-ac5-untrusted-nonfg');
+        await runCase('nonForegroundProviderTarget', freshNonFg);
+        win32.setPos(blockerInfo.hwnd, win32.HWND_TOPMOST, cover.x, cover.y, cover.width, cover.height,
+          win32.SWP_SHOWWINDOW | win32.SWP_NOACTIVATE);
+        await fgHelper.activateOwn(mainInfo.hwnd);
+        await sleep(260);
+        const freshFgOccluded = await captureFreshRaw('fgoccl', 'v79-t7-ac5-untrusted-fgoccl');
+        await runCase('foregroundOccludedProviderTarget', freshFgOccluded);
+        const away = {
+          x: Math.round(workAreaPhys.x + 16), y: Math.round(workAreaPhys.y + 16), width: 420, height: 300,
+        };
+        win32.setPos(blockerInfo.hwnd, win32.HWND_NOTOPMOST, away.x, away.y, away.width, away.height,
+          win32.SWP_SHOWWINDOW | win32.SWP_NOACTIVATE);
+        await fgHelper.activateOwn(mainInfo.hwnd);
+        await sleep(240);
+      } else {
+        await runCase('nonForegroundProviderTarget', nonFgProviderRaw);
+        await runCase('foregroundOccludedProviderTarget', fgProviderRaw);
+      }
       const available = subcases.filter((c) => c.available);
-      const pass = available.length > 0 && available.every((c) => c.status === 'PASS');
+      const pass = available.length === 2 && available.every((c) => c.status === 'PASS');
       const status = available.length === 0 ? 'UNCOVERED' : (pass ? 'PASS' : 'FAIL');
       return {
         status,
         details: {
-          note: '使用产品 WindowUiaObservationProvider 实际输出的未经 harness 升级的目标（actionable=false / unverified），验证 approach 降级且零窗口写/零移动。',
+          note: '使用本 step 内新鲜重新观察的真实 WindowUiaObservationProvider 未经 harness 升级的目标（actionable=false / unverified，未过期），验证 approach 降级且零窗口写/零移动；过期目标会被标记 UNCOVERED 而不是假通过。',
           startRect,
           subcases,
         },
@@ -2690,12 +2799,17 @@ async function main() {
             fixtureMain = null;
             fixtureMainCleanup = cleanup;
             await sleep(120);
-            return { kind: 'close-fixture-during-approach', cleanup };
+            return {
+              kind: 'close-fixture-during-approach', cleanup,
+              applied: cleanup?.aliveAfter === false,
+            };
           },
           allowedReasons: [
             'window-unavailable', 'target-unavailable', 'window-closed',
             'target-unverified', 'target-occluded', 'user-clicked-elsewhere',
           ],
+          waitForMovement: true,
+          mutationCheck: (m) => m?.applied === true,
         });
       }
       if (fixtureMain) {
@@ -2808,8 +2922,8 @@ async function main() {
     await step('boundary-fullscreen-desktop-frame', async () => ({
       status: 'UNCOVERED',
       details: {
-        reason: 'Task 6 仅实现 pet 窗口内安全裁剪高亮层（TargetHighlightLayer，projectIndicatorGeometry 投影到 pet 窗口可见区，窗口外仅边缘标记/引线）；全屏桌面目标框需 desktop overlay 窗口，未实现。',
-        task6BoundaryRef: 'docs/plan/v7.9/tasks.md Task 6 Completion Evidence 边界（未实现全屏桌面目标框，需 desktop overlay 窗口）',
+        reason: 'Task 6 全屏目标指示层已经旁路桥接接入生产（TargetHighlightOverlay），但真机可见/穿透/焦点/多屏/清理验证属波次 2 T6-1 新增 overlay 真机矩阵；本矩阵不覆盖全屏桌面目标框（pet 窗口内裁剪高亮层由 approach-indicator 验证）。',
+        task6BoundaryRef: 'docs/plan/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵，波次 2）',
         observedTestId: 'pet-target-highlight-layer',
         projectionScope: 'pet-window-local-clipped',
       },
@@ -2918,8 +3032,8 @@ async function main() {
       '移动写窗仅通过既有 PetRoamingController 单程路径与 PetWindowMotionArbiter；写计数/调用栈由 v78-task7-probes.task7MainPatch 仅工装统计（WBFM_T7=1）；每位置核对写窗全部经仲裁者、outsideArbiter=0、尺寸不变、到点后 0 写。',
       '本机 node_modules/electron/dist ACL 问题沿用既有可重复绕过：运行前复制既有 Electron 二进制到隔离临时目录启动；未改 ACL/依赖/系统环境/hosts。',
       '环境与工作区：隔离 Next dev 42351 / Electron CDP 43151 / 数据根 D:/caches/temp/wbfm-v79-task7-ac5；运行前更新 ignored dist（pnpm --filter @wbfm/shared build && pnpm --filter @wbfm/desktop build）；未修改任何产品源码/既有脚本/既有证据。',
-      '未覆盖/边界：全屏桌面目标框（Task 6 边界，UNCOVERED）；外部 provider（Tools3000/Windows-MCP 未安装对照，UNCOVERED）；副屏/多显示器位置、记事本/Explorer/自绘应用等其他目标类别与 AC-7 主观评分不在本轮覆盖范围。',
-      '已知产品边界如实保留：主进程 approach 消费调用方提供的目标，不重新观察 provider（Task 5 P2 到达前 reobserve 未接 provider）；本脚本在遮挡/关闭分支使用未经升级的真实 provider 目标（actionable=false）验证零移动/降级，未以 harness 升级的已关闭窗口目标作为通过条件。',
+      '未覆盖/边界：全屏桌面目标框（Task 6 波次 2 T6-1 overlay 真机矩阵覆盖，本矩阵 UNCOVERED）；外部 provider（Tools3000/Windows-MCP 未安装对照，UNCOVERED）；副屏/多显示器位置、记事本/Explorer/自绘应用等其他目标类别与 AC-7 主观评分不在本轮覆盖范围。',
+      '已知产品边界如实保留：模型面 pet_approach 已按 D1-A 仅接受受信任一次性 targetRef（本脚本真机走内部本地 Bearer /pet/command 使用 harness 规范化 actionable=true 目标做移动/指示验收）；到达前只读 reobserve 已接生产并由 reobserve-negative-during-approach 与 fixture-closed 子例覆盖真实负例；遮挡/关闭分支使用未经升级的真实 provider 目标（actionable=false）验证零移动/降级。',
     ];
     // 脱敏扫描与清理确认（在写入前执行；扫描覆盖完整 evidence，含 notes）
     const rawJsonBeforeCleanup = JSON.stringify(evidence);

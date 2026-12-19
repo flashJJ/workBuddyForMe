@@ -2293,7 +2293,7 @@ async function main() {
         findings.push({
           id: 'winui-uia-elements-non-root-window-handle',
           severity: 'needs-review',
-          message: `真实应用观测：${notepadEntry.app}（Windows 11 WinUI Notepad）UIA 元素中 ${s.elements.nonRootWindowHandleCount}/${s.elements.rootWindowHandleCount + s.elements.nonRootWindowHandleCount} 个元素的 NativeWindowHandle 不是所查询顶级窗口句柄（如 Pane/Document 暴露子 HWND）；产品 WindowUiaObservationProvider 元素目标沿用 element.windowHandle，而 approach 到达前只读 reobserver 要求 providerIdentity.windowHandle 命中 /windows/list 顶层窗口且与命中元素 windowHandle 一致，若选中这类元素会以 window-unavailable/target-mismatch 停止。本脚本仅选择顶级句柄一致的语义元素或窗口级目标验证主链路，并在 provider 查询中显式过滤非顶级句柄元素；未修改产品代码。`,
+          message: `真实应用观测：${notepadEntry.app}（Windows 11 WinUI Notepad）UIA 元素中 ${s.elements.nonRootWindowHandleCount}/${s.elements.rootWindowHandleCount + s.elements.nonRootWindowHandleCount} 个元素的 NativeWindowHandle 不是所查询顶级窗口句柄（如 Pane/Document 暴露子 HWND）。产品 WindowUiaObservationProvider 已把目标 providerIdentity 归一为查询根窗口句柄（observation-provider rootElement），T5-2 的 desktop reobserve adapter 也已接受同 PID 根查询下返回子 HWND 的元素；本脚本仍选择顶级句柄一致的语义元素或窗口级目标验证主链路，并显式过滤非顶级句柄元素；真实 WinUI 非根元素经 provider→approach→reobserve 端到端仍未单独覆盖（已登记边界）。`,
         });
       }
       const placementOk = Boolean(notepadEntry.placement && notepadEntry.placement.attempts.some((a) => a.targetMode));

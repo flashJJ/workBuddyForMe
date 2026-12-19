@@ -1491,12 +1491,12 @@ async function main() {
       };
     });
 
-    // ── 10) 全屏桌面目标框：Task 6 边界（未实现，标注 UNCOVERED）──────────
+    // ── 10) 全屏桌面目标框：Task 6 边界（波次 2 T6-1 真机矩阵，标注 UNCOVERED）──────────
     await step('indicator-fullscreen-desktop-frame', async () => ({
       status: 'UNCOVERED',
       details: {
-        reason: 'Task 6 仅实现 pet 窗口内安全裁剪高亮层（TargetHighlightLayer，projectIndicatorGeometry 投影到 pet 窗口可见区，窗口外仅边缘标记/引线）；全屏桌面目标框需 desktop overlay 窗口，未实现。',
-        task6BoundaryRef: 'docs/plan/v7.9/tasks.md Task 6 Completion Evidence 边界（未实现全屏桌面目标框，需 desktop overlay 窗口）',
+        reason: 'Task 6 全屏目标指示层已经旁路桥接接入生产（TargetHighlightOverlay），但真机可见/穿透/焦点/多屏/清理验证属波次 2 T6-1 新增 overlay 真机矩阵；本脚本仅覆盖 pet 窗口内安全裁剪高亮层（TargetHighlightLayer）。',
+        task6BoundaryRef: 'docs/plan/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵，波次 2）',
         observedTestId: 'pet-target-highlight-layer',
         projectionScope: 'pet-window-local-clipped',
       },
@@ -1551,7 +1551,7 @@ async function main() {
       };
     });
 
-    notes.push('仅通过隔离 Electron 控制通道调用只读 /displays/list、/windows/list、/uia/list；桌宠命令只调用 /pet/status 与 /pet/command（真实 pet Bearer，等价 MCP pet_approach -> desktop pet-channel approach 白名单路径）。');
+    notes.push('仅通过隔离 Electron 控制通道调用只读 /displays/list、/windows/list、/uia/list；桌宠命令只调用 /pet/status 与 /pet/command（真实 pet Bearer）；模型面 MCP pet_approach 现已按 D1-A 只接受受信任一次性 targetRef，本脚本为桌面内部链路验收使用 harness 规范化 actionable=true 目标直连 /pet/command 白名单。');
     notes.push('固定 WPF UIA fixture 由本脚本临时启动/关闭，仅含固定合成控件；位置与前台由 harness 通过 Win32 仅对自有 fixture 安排，未对用户应用发送任何输入。');
     notes.push('目标为真实 /uia/list 观测的 Primary Action（rect/spatialRect physicalGlobal）；harness 将其按 DisplayGeometry 规范化为 dipGlobal 并显式设为 verified/actionable=true（证据标注 harness 规范化，不冒充原始 provider 输出）。');
     notes.push('移动写窗仅通过既有 PetRoamingController 单程路径与 PetWindowMotionArbiter；写计数/调用栈由 v78-task7-probes.task7MainPatch 在隔离主进程原型级统计（仅工装使用）。');
@@ -1617,7 +1617,7 @@ async function main() {
       taskReferences: {
         task2Evidence: 'docs/plan/v7.9/evidence/task2-uia-fixture-20261218.json',
         task4Evidence: 'docs/plan/v7.9/evidence/task4-browser-observe-20261218.json',
-        task5Task6Notes: 'docs/plan/v7.9/tasks.md Task 5/Task 6 边界（全屏桌面目标框未实现）',
+        task5Task6Notes: 'docs/plan/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵属波次 2）；本脚本仅验证 pet 窗口内裁剪高亮层',
       },
       observations: {
         fixtureObservation: uiaCallSummary,
@@ -1652,6 +1652,30 @@ async function main() {
       findings,
       notes,
     };
+    // 机器脱敏扫描（token/原始 fixture 句柄/PID/本地用户路径）；失败则证据整体标 failed
+    const preRedactionJson = JSON.stringify(evidence);
+    const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const containsRawNumber = (value) => Boolean(value &&
+      new RegExp(`(^|[^0-9])${escapeRegExp(value)}([^0-9]|$)`).test(preRedactionJson));
+    const userProfile = process.env.USERPROFILE ?? '';
+    const redaction = {
+      tokenAbsent: !petToken || !preRedactionJson.includes(petToken),
+      rawHandleAbsent: !containsRawNumber(mainInfo?.handle ? String(mainInfo.handle) : null),
+      rawPidAbsent: !containsRawNumber(fixturePid ? String(fixturePid) : null),
+      localUserPathAbsent: !userProfile || !preRedactionJson.toLowerCase().includes(userProfile.toLowerCase()),
+    };
+    redaction.passed = redaction.tokenAbsent && redaction.rawHandleAbsent &&
+      redaction.rawPidAbsent && redaction.localUserPathAbsent;
+    evidence.redaction = redaction;
+    if (!redaction.passed) {
+      evidence.passed = false;
+      evidence.status = 'failed';
+      evidence.failures.push({ id: 'evidence-redaction', status: 'FAIL', details: redaction });
+      evidence.findings.push({
+        id: 'evidence-redaction-failed', severity: 'blocker',
+        message: '证据脱敏扫描失败（原始句柄/PID/token/本地用户路径检出）。',
+      });
+    }
     await writeFile(path.join(rawDir, 'task7-raw-details.json'), `${JSON.stringify({ go: goDetails, noGoDom, goDom, foreground: foregroundEvidence }, null, 2)}\n`, 'utf8');
     await mkdir(path.dirname(outPath), { recursive: true });
     await writeFile(outPath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');

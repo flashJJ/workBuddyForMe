@@ -7,6 +7,8 @@ import {
 } from '../../pet/approach-target-refs';
 import type { ToolContext } from '../types';
 import { createDesktopObserveTool } from './observation-tools';
+import { createPetMcpContext } from '../../mcp/server/pet-context';
+import type { PetChannelClient } from '../../pet/channel-client';
 
 const ctx: ToolContext = { knowledgeBaseIds: [], retrieve: async () => [] };
 
@@ -83,6 +85,31 @@ describe('desktop_observe 只读工具入口', () => {
     const redeemed = getSharedApproachTargetRefStore(provider.registry).redeem(matched![1]!);
     expect(redeemed.ok).toBe(true);
     if (redeemed.ok) expect(redeemed.target.targetId).toBe('w9');
+  });
+
+  it('D1-A 集成：desktop_observe 签发 targetRef 经 pet MCP pet_approach 解析下发完整目标', async () => {
+    const { provider, refs } = setup();
+    const tool = createDesktopObserveTool(provider, refs);
+    const observed = await tool.run({ target: 'window', titleQuery: '记事', targetId: 'w40' }, ctx);
+    const matched = observed.output.match(/targetRef=([A-Za-z0-9_-]+)/);
+    expect(matched?.[1]).toBeTruthy();
+    const command = vi.fn(async (request: unknown) => ({ ok: true, open: true, modelId: 'haru', request }));
+    const client: PetChannelClient = {
+      getInfo: () => ({ version: 1, url: 'http://127.0.0.1:1', token: 't', pid: 1, startedAt: '' }),
+      getToken: () => 'token',
+      status: async () => ({ open: true, modelId: 'haru', presenceEnabled: false, presencePaused: false }),
+      command: command as unknown as PetChannelClient['command'],
+    };
+    const mcp = createPetMcpContext({ client, approachTargetRefs: refs });
+    const res = await mcp.callTool('pet_approach', { action: 'set', targetRef: matched![1] });
+    expect(res?.isError).toBeUndefined();
+    expect(command).toHaveBeenCalledTimes(1);
+    const sent = command.mock.calls[0]![0] as {
+      action: string; target: { action: string; target: Record<string, unknown> };
+    };
+    expect(sent.action).toBe('approach');
+    expect(sent.target.action).toBe('set');
+    expect(sent.target.target).toMatchObject({ targetId: 'w40', actionable: false, verificationState: 'verified' });
   });
 
   it('同名多候选要求确认，缺参/非法组合拒绝且不调用通道', async () => {
