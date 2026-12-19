@@ -22,7 +22,7 @@
  *   产品 provider 原始映射另以 tsx 只读复核，不伪造 provider 结论；
  * - 证据仅保留脱敏摘要（token/原始 HWND/PID/本地用户路径均不落盘）。
  *
- * 用法：
+ * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task7-ac5-target-types.mjs
  *     [--out=docs/plan/v7.9/evidence/task7-ac5-target-types-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task7-ac5-types]
@@ -1007,7 +1007,15 @@ async function main() {
         boundsDip: display.boundsDip, boundsPhysical: display.boundsPhysical,
       } : null,
     };
-    return { summary };
+    return {
+      summary,
+      raw: el ? {
+        runtimeId: el.runtimeId ?? null,
+        automationId: el.automationId ?? null,
+        windowHandle: el.windowHandle ?? null,
+        processId: el.processId ?? null,
+      } : null,
+    };
   }
 
   async function placePetNeutral(display, waDip) {
@@ -1116,7 +1124,7 @@ async function main() {
   }
 
   function buildHarnessTarget({ entry, targetId, observationGeneration, obs, observedAt, expiresAt, kind, display }) {
-    const raw = obs.summary.element;
+    const raw = obs.raw ?? {};
     return {
       targetId,
       observationGeneration,

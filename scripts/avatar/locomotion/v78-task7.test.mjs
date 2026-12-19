@@ -1,9 +1,11 @@
+/* global globalThis */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   analyzeLongRun, evaluateTask7ResourceBudgets, evaluateWriteStats,
   summarizeCloseOpenRecords, summarizeCycleRecords, summarizeTakeoverRecords,
 } from './v78-task7-metrics.mjs';
+import { task7MainPatch } from './v78-task7-probes.mjs';
 
 const writeStats = (overrides = {}) => ({
   productCount: 300, setupCount: 1, minGapMs: 34, maxGapMs: 40, maxWritesIn1s: 29,
@@ -127,4 +129,64 @@ test('起停/反向、接管、关开换模型汇总：不足与失败样本保�
   }));
   assert.equal(summarizeCloseOpenRecords(closeOpen, 10).status, 'pass');
   assert.equal(summarizeCloseOpenRecords(closeOpen.map((r, i) => (i === 0 ? { ...r, modelReady: false } : r)), 10).status, 'fail');
+});
+
+test('v7.9 波次 0：task7MainPatch 按窗口身份单列 overlay 写窗，pet 统计与 rawStats 分离', () => {
+  class FakeBrowserWindow {
+    constructor(title, url = '') {
+      this.title = title;
+      this.url = url;
+      this.bounds = { x: 0, y: 0, width: 270, height: 480 };
+      this.webContents = { getURL: () => this.url };
+    }
+    getTitle() { return this.title; }
+    getBounds() { return { ...this.bounds }; }
+    setBounds(bounds) { this.bounds = { ...this.bounds, ...bounds }; }
+    setPosition(x, y) { this.bounds = { ...this.bounds, x, y }; }
+  }
+  const electron = {
+    BrowserWindow: FakeBrowserWindow,
+    powerMonitor: { on() {}, emit() {} },
+    screen: { getPrimaryDisplay: () => ({ scaleFactor: 1.5 }) },
+  };
+  globalThis.__wbfmT7 = undefined;
+  assert.equal(task7MainPatch(electron, Date.now()), true);
+  const pet = new FakeBrowserWindow('WorkBuddy Pet');
+  const overlay = new FakeBrowserWindow('Target Highlight');
+  const overlayByUrl = new FakeBrowserWindow(
+    'Other',
+    'data:text/html;charset=utf-8,%3Ctitle%3ETarget%20Highlight%3C%2Ftitle%3E',
+  );
+  overlayByUrl.bounds = { x: 0, y: 0, width: 800, height: 600 };
+  const t = globalThis.__wbfmT7;
+  t.setCapture({ captureWrites: true });
+  pet.setBounds({ x: 100, y: 200, width: 270, height: 480 });
+  overlay.setBounds({ x: 0, y: 0, width: 1707, height: 1067 });
+  overlayByUrl.setPosition(0, 0);
+  const snap = t.snapshot();
+  assert.equal(snap.productCount, 1);
+  assert.equal(snap.outsideArbiter, 1);
+  assert.equal(snap.setPositionCount, 0);
+  assert.equal(snap.overlayCount, 2);
+  assert.equal(snap.overlaySetPositionCount, 1);
+  assert.equal(snap.overlayWrites.length, 2);
+  assert.equal(snap.overlayWrites.every((w) => w.source === 'overlay' && w.arbiter === false), true);
+  assert.equal(t.writesSnapshot().length, 1);
+  assert.equal(t.writesSnapshot()[0].width, 270);
+  assert.equal(t.overlayWritesSnapshot().length, 2);
+  assert.equal(snap.rawStats.productCount, 3);
+  assert.equal(snap.rawStats.outsideArbiter, 3);
+  assert.equal(snap.rawStats.setPositionCount, 1);
+  assert.equal(snap.rawStats.sizeKeys['270x480'], 1);
+  assert.equal(snap.rawStats.sizeKeys['1707x1067'], 1);
+  assert.equal(snap.rawStats.sizeKeys['800x600'], 1);
+  assert.equal(snap.rawStats.sources.unknown, 3);
+  assert.equal(snap.rawStats.overlayCount, 2);
+  t.reset();
+  const reset = t.snapshot();
+  assert.equal(reset.productCount, 0);
+  assert.equal(reset.overlayCount, 0);
+  assert.equal(reset.rawStats.productCount, 0);
+  assert.equal(t.overlayWritesSnapshot().length, 0);
+  delete globalThis.__wbfmT7;
 });

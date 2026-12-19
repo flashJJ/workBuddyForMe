@@ -18,13 +18,13 @@
  * - 渲染层点击仅通过 CDP Input.dispatchMouseEvent 注入到 pet 窗口自身页面坐标（非 OS 硬件点击、不向目标应用发送输入）；
  * - 证据仅保留脱敏摘要（句柄/PID/token/用户路径均不落盘）。
  *
- * 用法：
+ * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task7-ac5-matrix.mjs
  *     [--out=docs/plan/v7.9/evidence/task7-ac5-matrix-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task7-ac5]
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -43,6 +43,12 @@ const DEBUG_PORT = 43151;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task7-ac5';
 const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task7-ac5-matrix-20261218.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
+function currentHeadShort() {
+  try {
+    const out = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true });
+    return out.status === 0 ? String(out.stdout).trim() : null;
+  } catch { return null; }
+}
 const TSX_CLI = path.join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const MAIN_TITLE = 'WBFM V79 Task2 UIA Fixture';
 const BLOCKER_TITLE = 'WBFM V79 Task7 AC5 Occluder';
@@ -1906,7 +1912,7 @@ async function main() {
       localHour: localHourAtStart,
       dataRootLabel: 'D:/caches/temp/wbfm-v79-task7-ac5/data',
       rawDirLabel: 'D:/caches/temp/wbfm-v79-task7-ac5',
-      repoHeadAtStart: '9fcf1c4ea',
+      repoHeadAtStart: currentHeadShort(),
       desktopDistNote: '由本轮运行前 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build 更新的 ignored dist',
     };
 

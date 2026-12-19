@@ -232,10 +232,34 @@ export function task7MainPatch(electron, epoch) {
     minGapMs: null, maxGapMs: null, maxWritesIn1s: 0, lastProductAt: null, recent: [],
     sizeKeys: {}, sources: {}, perSecond: {}, firstAt: null, lastAt: null,
     writes: [], primaryScaleFactor: initialDisplay,
+    // v7.9 Task 6 全屏目标高亮 overlay：按窗口身份单列，不计入 pet 仲裁统计（rawStats 保留总和）
+    overlayCount: 0, overlaySetPositionCount: 0, overlayWrites: [], overlaySizeKeys: {},
   };
   const proto = BrowserWindow.prototype;
   const originalSetBounds = proto.setBounds;
   const originalSetPosition = proto.setPosition;
+  const isOverlayWindow = (win) => {
+    try {
+      if (typeof win?.getTitle === 'function' && win.getTitle() === 'Target Highlight') return true;
+      const url = win?.webContents?.getURL?.();
+      return typeof url === 'string' && url.startsWith('data:text/html') && url.includes('Target%20Highlight');
+    } catch {
+      return false;
+    }
+  };
+  const recordOverlayWrite = (kind, payload, stack) => {
+    state.overlayCount += 1;
+    if (kind === 'setPosition') state.overlaySetPositionCount += 1;
+    const sizeKey = `${payload.width}x${payload.height}`;
+    state.overlaySizeKeys[sizeKey] = (state.overlaySizeKeys[sizeKey] ?? 0) + 1;
+    if (state.overlayWrites.length < 1000) {
+      state.overlayWrites.push({
+        t: Date.now(), kind, x: payload.x, y: payload.y, width: payload.width, height: payload.height,
+        source: 'overlay', arbiter: false,
+        stackTop: stack ? stack.split('\n').slice(1, 4).map((line) => line.trim().slice(0, 180)) : [],
+      });
+    }
+  };
   const classify = (stack) => {
     let source = 'unknown';
     if (stack.includes('PetRoamingController')) source = 'roam';
@@ -279,8 +303,12 @@ export function task7MainPatch(electron, epoch) {
       return originalSetBounds.call(this, bounds);
     }
     const stack = state.captureStacks ? (new Error().stack ?? '') : '';
-    recordProductWrite('setBounds', bounds ?? {}, stack);
-    state.productCount += 1;
+    if (isOverlayWindow(this)) {
+      recordOverlayWrite('setBounds', bounds ?? {}, stack);
+    } else {
+      recordProductWrite('setBounds', bounds ?? {}, stack);
+      state.productCount += 1;
+    }
     return originalSetBounds.call(this, bounds);
   };
   proto.setPosition = function patchedSetPosition(x, y) {
@@ -288,28 +316,55 @@ export function task7MainPatch(electron, epoch) {
       globalThis.__wbfmT7.setupCount += 1;
       return originalSetPosition.call(this, x, y);
     }
-    state.setPositionCount += 1;
     const b = typeof this.getBounds === 'function' ? this.getBounds() : { width: 0, height: 0 };
     const stack = state.captureStacks ? (new Error().stack ?? '') : '';
-    recordProductWrite('setPosition', { x, y, width: b.width, height: b.height }, stack);
-    state.productCount += 1;
+    if (isOverlayWindow(this)) {
+      recordOverlayWrite('setPosition', { x, y, width: b.width, height: b.height }, stack);
+    } else {
+      state.setPositionCount += 1;
+      recordProductWrite('setPosition', { x, y, width: b.width, height: b.height }, stack);
+      state.productCount += 1;
+    }
     return originalSetPosition.call(this, x, y);
   };
-  state.snapshot = () => ({
-    installed: true, epoch: state.epoch, now: Date.now(),
-    productCount: state.productCount, setupCount: state.setupCount,
-    setPositionCount: state.setPositionCount, outsideArbiter: state.outsideArbiter,
-    minGapMs: state.minGapMs, maxGapMs: state.maxGapMs, maxWritesIn1s: state.maxWritesIn1s,
-    sizeKeys: { ...state.sizeKeys }, sources: { ...state.sources },
-    perSecond: { ...state.perSecond }, firstAt: state.firstAt, lastAt: state.lastAt,
-    primaryScaleFactor: state.primaryScaleFactor,
-  });
+  state.snapshot = () => {
+    const rawSources = { ...state.sources };
+    if (state.overlayCount > 0) rawSources.unknown = (rawSources.unknown ?? 0) + state.overlayCount;
+    const rawSizeKeys = { ...state.sizeKeys };
+    for (const [key, count] of Object.entries(state.overlaySizeKeys)) {
+      rawSizeKeys[key] = (rawSizeKeys[key] ?? 0) + count;
+    }
+    return {
+      installed: true, epoch: state.epoch, now: Date.now(),
+      productCount: state.productCount, setupCount: state.setupCount,
+      setPositionCount: state.setPositionCount, outsideArbiter: state.outsideArbiter,
+      minGapMs: state.minGapMs, maxGapMs: state.maxGapMs, maxWritesIn1s: state.maxWritesIn1s,
+      sizeKeys: { ...state.sizeKeys }, sources: { ...state.sources },
+      perSecond: { ...state.perSecond }, firstAt: state.firstAt, lastAt: state.lastAt,
+      primaryScaleFactor: state.primaryScaleFactor,
+      // v7.9 波次 0：overlay 窗口写单列，pet 统计不再混入全屏目标框；rawStats 保留两者总和
+      overlayCount: state.overlayCount,
+      overlaySetPositionCount: state.overlaySetPositionCount,
+      overlayWrites: state.overlayWrites.map((row) => ({ ...row })),
+      rawStats: {
+        productCount: state.productCount + state.overlayCount,
+        setupCount: state.setupCount,
+        setPositionCount: state.setPositionCount + state.overlaySetPositionCount,
+        outsideArbiter: state.outsideArbiter + state.overlayCount,
+        sizeKeys: rawSizeKeys,
+        sources: rawSources,
+        overlayCount: state.overlayCount,
+        overlaySetPositionCount: state.overlaySetPositionCount,
+      },
+    };
+  };
   state.reset = () => {
     state.productCount = 0; state.setupCount = 0; state.setPositionCount = 0;
     state.outsideArbiter = 0; state.minGapMs = null; state.maxGapMs = null;
     state.maxWritesIn1s = 0; state.lastProductAt = null; state.recent = [];
     state.sizeKeys = {}; state.sources = {}; state.perSecond = {};
     state.firstAt = null; state.lastAt = null; state.writes = [];
+    state.overlayCount = 0; state.overlaySetPositionCount = 0; state.overlayWrites = []; state.overlaySizeKeys = {};
   };
   state.setCapture = (options = {}) => {
     if (typeof options.captureStacks === 'boolean') state.captureStacks = options.captureStacks;
@@ -322,6 +377,8 @@ export function task7MainPatch(electron, epoch) {
     try { originalSetBounds.call(win, bounds); return true; } finally { state.setupDepth -= 1; }
   };
   state.writesSnapshot = (sinceMs = null, untilMs = null) => state.writes.filter((row) =>
+    (sinceMs === null || row.t >= sinceMs) && (untilMs === null || row.t <= untilMs));
+  state.overlayWritesSnapshot = (sinceMs = null, untilMs = null) => state.overlayWrites.filter((row) =>
     (sinceMs === null || row.t >= sinceMs) && (untilMs === null || row.t <= untilMs));
   state.emitPower = (channel) => {
     try { powerMonitor.emit(channel); return true; } catch (error) { return String(error?.message ?? error); }

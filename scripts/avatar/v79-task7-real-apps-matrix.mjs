@@ -1699,15 +1699,11 @@ async function main() {
         w.bounds.width === displayDipBounds.width && w.bounds.height === displayDipBounds.height
       )));
     const stats = statsNow?.stats ?? null;
-    const writes = Array.isArray(statsNow?.writes) ? statsNow.writes : [];
+    // v7.9 波次 0：task7MainPatch 已按窗口身份把 overlay 写窗单列，pet writes/stats 不再混入 overlay
+    const petWrites = Array.isArray(statsNow?.writes) ? statsNow.writes : [];
+    const overlayWrites = Array.isArray(stats?.overlayWrites) ? stats.overlayWrites : [];
     const sizeKey = `${petWidth}x${petHeight}`;
     const arbiterSources = new Set(['roam', 'arbiter-coalesced']);
-    const isOverlayWrite = (w) => overlayWindowDetected && w.kind === 'setBounds' &&
-      w.x === displayDipBounds.x && w.y === displayDipBounds.y &&
-      w.width === displayDipBounds.width && w.height === displayDipBounds.height &&
-      `${w.width}x${w.height}` !== sizeKey;
-    const overlayWrites = writes.filter(isOverlayWrite);
-    const petWrites = writes.filter((w) => !isOverlayWrite(w));
     const petSources = {};
     const petSizeKeys = {};
     let petOutsideArbiter = 0;
@@ -1802,12 +1798,12 @@ async function main() {
       overlayWindowDetected,
       writes: {
         rawStatsAllBrowserWindows: {
-          productWrites: stats?.productCount ?? null,
-          setupCount: stats?.setupCount ?? null,
-          setPositionCount: stats?.setPositionCount ?? null,
-          outsideArbiter: stats?.outsideArbiter ?? null,
-          sources: stats?.sources ?? null,
-          sizeKeys: stats?.sizeKeys ?? null,
+          productWrites: stats?.rawStats?.productCount ?? stats?.productCount ?? null,
+          setupCount: stats?.rawStats?.setupCount ?? stats?.setupCount ?? null,
+          setPositionCount: stats?.rawStats?.setPositionCount ?? stats?.setPositionCount ?? null,
+          outsideArbiter: stats?.rawStats?.outsideArbiter ?? stats?.outsideArbiter ?? null,
+          sources: stats?.rawStats?.sources ?? stats?.sources ?? null,
+          sizeKeys: stats?.rawStats?.sizeKeys ?? stats?.sizeKeys ?? null,
           minGapMs: round(stats?.minGapMs ?? null, 2),
           maxWritesIn1s: stats?.maxWritesIn1s ?? null,
         },
@@ -1819,7 +1815,7 @@ async function main() {
         overlayWindowDetected,
         overlayWritesCount: overlayWrites.length,
         overlayWritesAfterArrival: overlayWritesAfterArrival.length,
-        overlayWriteClassificationNote: 'task7MainPatch 全局拦截 BrowserWindow.setBounds，因此全屏目标高亮 overlay 窗口（title=Target Highlight / data 静态页，bounds=display.boundsDip）的 setBounds 会以 source=unknown/arbiter=false 计入 rawStatsAllBrowserWindows；本脚本按 overlay 窗口存在 + 显示 bounds 精确匹配将其单列为 overlayWrites，pet 移动写仅以 petMovementWrites 校验全经仲裁者。',
+        overlayWriteClassificationNote: 'v7.9 波次 0 起 task7MainPatch 按窗口身份（title=Target Highlight / data 静态页 URL）识别全屏目标高亮 overlay，将其 setBounds 单列到 overlayWrites 与 rawStats，不再计入 pet productCount/outsideArbiter/writes；pet 移动写以 petMovementWrites/petOutsideArbiter 校验全经仲裁者，rawStatsAllBrowserWindows 保留 pet+overlay 原始总和。',
         samplePetWrites: petWrites.length ? [petWrites[0], petWrites[Math.floor(petWrites.length / 2)], petWrites[petWrites.length - 1]].map((w) => ({
           tOffsetMs: w.t - tCmd, kind: w.kind, x: w.x, y: w.y, width: w.width, height: w.height, source: w.source, arbiter: w.arbiter,
         })) : [],
@@ -1835,13 +1831,6 @@ async function main() {
       foreground,
       checks: checksObj,
     };
-    if (overlayWrites.length > 0 && !findings.some((f) => f.id === 'harness-main-patch-counts-overlay-window-write')) {
-      findings.push({
-        id: 'harness-main-patch-counts-overlay-window-write',
-        severity: 'needs-review',
-        message: '真机观测：v7.9 Task 6 全屏目标高亮 overlay（独立 BrowserWindow，title=Target Highlight，target-highlight-overlay.ts 中 setBounds(displayBoundsDip)）在 approach/indicating 期间产生 1 次全屏 setBounds；既有 v78 task7MainPatch 全局拦截 BrowserWindow.prototype.setBounds 且未区分窗口归属，将其以 source=unknown/arbiter=false 计入 productCount/outsideArbiter。该写不是 pet 移动写（pet 移动写全部经仲裁者、尺寸 270x480）；本脚本已在 writes 中单列 overlayWrites 并保留 rawStatsAllBrowserWindows，未改产品源码或既有 main patch。',
-      });
-    }
     flowsSummary.push({
       app: entry.app,
       targetMode: mode,

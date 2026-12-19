@@ -12,13 +12,13 @@
  * - 临时 WPF UIA fixture 由本脚本启动/关闭；前台/位置只由 harness 对自有 fixture 安排；
  * - 证据仅保留脱敏摘要（句柄/PID/token 均不落盘）。
  *
- * 用法：
+ * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task7-approach-indicator.mjs
  *     [--out=docs/plan/v7.9/evidence/task7-approach-indicator-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task7]
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -43,6 +43,12 @@ const APPROACH_TOLERANCE_DIP = 4;
 const POSITION_TOLERANCE = 4;
 const READ_ONLY_CHANNEL_ROUTES = new Set(['/displays/list', '/windows/list', '/uia/list', '/browser/observe']);
 const PET_ROUTES = new Set(['/pet/status', '/pet/command']);
+function currentHeadShort() {
+  try {
+    const out = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8', windowsHide: true });
+    return out.status === 0 ? String(out.stdout).trim() : null;
+  } catch { return null; }
+}
 const FORBIDDEN_ROUTES = new Set([
   '/windows/focus', '/input/mouse-move', '/input/mouse-click', '/input/mouse-scroll',
   '/input/keyboard-type', '/input/keyboard-press', '/app/launch',
@@ -694,8 +700,8 @@ async function main() {
       localHour: new Date().getHours(),
       dataRootLabel: 'D:/caches/temp/wbfm-v79-task7/data',
       rawDirLabel: 'D:/caches/temp/wbfm-v79-task7',
-      repoHeadAtStart: '25c3ef4f6',
-      desktopDistNote: '由本轮运行前 pnpm --filter @wbfm/desktop build 生成的 ignored dist（含工作区进行中的 approach 目标规范化补丁）',
+      repoHeadAtStart: currentHeadShort(),
+      desktopDistNote: '由本轮运行前 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build 更新的 ignored dist',
     };
 
     // ── 1) 固定 WPF UIA fixture 真实只读观察 ──────────────────────────────
