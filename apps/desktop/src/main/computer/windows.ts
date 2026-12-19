@@ -24,6 +24,7 @@ public class WbfmWin {
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder sb, int max);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -55,6 +56,7 @@ $cb = [WbfmWin+EnumProc]{
     processId = [int]$procId
     rect = @{ x = $r.Left; y = $r.Top; width = $w; height = $hh }
     isForeground = ($h -eq $fg)
+    isMinimized = [WbfmWin]::IsIconic($h)
   })
   return $true
 }
