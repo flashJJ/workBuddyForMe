@@ -26,6 +26,7 @@ function fakeClient(behavior: 'ok' | 'unavailable' = 'ok'): { client: ComputerCh
   };
   const client: ComputerChannelClient = {
     getInfo: () => null,
+    dispatchWrite: (async () => ({})) as never,
     snapshot: record('/screen/snapshot') as never,
     displaysList: record('/displays/list') as never,
     mouseMove: record('/input/mouse-move') as never,

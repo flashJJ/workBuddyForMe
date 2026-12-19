@@ -21,6 +21,7 @@ function fakeClient(overrides: Partial<ComputerChannelClient> = {}): {
   const calls: Array<{ route: string; args: unknown }> = [];
   const client: ComputerChannelClient = {
     getInfo: () => null,
+    dispatchWrite: unavailable as never,
     snapshot: unavailable as never,
     displaysList: unavailable as never,
     mouseMove: unavailable as never,

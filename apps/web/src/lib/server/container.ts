@@ -1,6 +1,5 @@
 import {
-  initDatabase, createEventUsageRepository,
-  createWorkflowRepository,
+  initDatabase, createWorkflowRepository,
   createWorkflowEndpointRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
@@ -41,7 +40,8 @@ import { createEndpointService, createRateLimiter } from '@wbfm/core/serving';
 import { createFlowRuntimeWiring } from './flows/flow-runtime-wiring';
 import { createFlowRunnerWiring } from './flows/flow-runner-wiring';
 import { createFileSafetyWiring } from './flows/file-safety-wiring';
-import { getActionTicketStore, setActionTicketAuditSink } from './internal';
+import { setActionTicketAuditSink } from './internal';
+import { getWebDesktopActionRuntime, cancelWebDesktopActionRun } from './desktop-action';
 import { seedFlowDefaults } from './flows/seed-flow-defaults';
 import { createIngestionPipeline } from '@wbfm/core/ingestion';
 import { createCompileRunnerService, createKnowledgeGovernanceService } from '@wbfm/core/knowledge';
@@ -110,7 +110,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   deps.pet = createPetServerBridge(db, motionsService);
   const attachments = createAttachmentService(deps); deps.artifacts = attachments;
   deps.audit = audit;
-  deps.closeBrowserSession = closeBrowserSession; deps.cancelRunTickets = (runId) => getActionTicketStore().cancelRun(runId);
+  deps.closeBrowserSession = closeBrowserSession; deps.cancelRunTickets = cancelWebDesktopActionRun; getWebDesktopActionRuntime();
   const settingsService = createSettingsService(deps);
   // v5.2 M5：沙箱运行时（策略/健康/审计），供外部代理与状态 API 复用
   const sandbox = createSandboxRuntime({ db, audit, settings: settingsService });
@@ -138,8 +138,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     },
     { ownerId, onComplete: (run) => completions.completeTask(run) },
   );
-  // v1.4：协作角色生产通道（三级模型回落 + executor task-loop 适配器）。
-  // 必须在 flowRunner 前构造——agent 节点执行经 startFlowNode 发起协作。
+  // v1.4：协作角色生产通道（须在 flowRunner 前构造——agent 节点执行经 startFlowNode 发起协作）
   const assistants = createAssistantsService(deps);
   // v2.17 M4：能力安装成功后回写助手白名单（下一轮 buildTools 生效）
   deps.bindAssistantTools = (assistantId, enabledTools) => assistants.update(assistantId, { enabledTools });

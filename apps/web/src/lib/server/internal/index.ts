@@ -18,6 +18,8 @@ export {
   createActionTicketRedeemHandler,
   handleActionTicketRedeem,
   failClosedRedeemRecheck,
+  setActionTicketRedeemRecheck,
+  getActionTicketRedeemRecheck,
   type ActionTicketRedeemDeps,
   type ActionTicketRedeemHandler,
 } from './internal-action-ticket-redeem';

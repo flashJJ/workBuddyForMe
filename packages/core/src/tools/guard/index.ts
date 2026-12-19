@@ -48,6 +48,11 @@ export {
   type BuildServerActionContextInput,
 } from './action-context-builder';
 export {
+  createDesktopActionDispatch,
+  type DesktopWriteDispatchFn,
+  type DesktopWriteDispatchOptions,
+} from './desktop-write-dispatch';
+export {
   authorizeDesktopExecution,
   type AuthorizeDesktopExecutionInput,
   type DesktopAuthorizationErrorCode,

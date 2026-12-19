@@ -24,6 +24,7 @@ function clientWith(run: ComputerChannelClient['snapshot']): ComputerChannelClie
   const unavailable = () => Promise.reject(new ChannelUnavailableError('stub'));
   return {
     getInfo: () => null,
+    dispatchWrite: unavailable,
     snapshot: run,
     displaysList: unavailable,
     mouseMove: unavailable,

@@ -3,6 +3,7 @@ import type { ToolContext, ToolResult } from '../../../tools/types';
 import { executeEntryCall } from '../../../tools/tool-executor';
 import { buildDesktopTrustedContext } from '../../../tools/guard/desktop-trusted-context';
 import { runDesktopActionLifecycle } from '../../../agent/desktop-action/task-action-flow';
+import { getDesktopActionRuntime } from '../../../agent/desktop-action/types';
 import type { ToolStepContext, ReadyToolCall } from './tool-call-step';
 
 /**
@@ -45,7 +46,7 @@ export async function executeChatPreparedTool(
       ...(trustedContext ? { trustedContext } : {}),
       isStopped: () => ctx.signal?.aborted === true,
     },
-    runtime: ctx.desktopActions ?? null,
+    runtime: ctx.desktopActions ?? getDesktopActionRuntime(),
     ...(ctx.signal ? { signal: ctx.signal } : {}),
     remainingSteps: 0,
     recoveryUsed: false,

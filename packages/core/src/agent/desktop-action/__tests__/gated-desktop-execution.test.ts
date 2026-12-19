@@ -27,7 +27,7 @@ describe('v7.10 Task 4：受控桌面动作执行（AttemptGrant/ActionContext/G
       outcome: 'succeeded',
       dispatched: true,
       route: '/input/mouse-click',
-      grantState: 'ticket_issued',
+      grantState: 'succeeded',
       targetSummary: gate.targetSummary,
     });
     expect(record.result).toMatchObject({ ok: true, output: 'dispatch-ok' });
@@ -50,7 +50,7 @@ describe('v7.10 Task 4：受控桌面动作执行（AttemptGrant/ActionContext/G
     expect('ticketId' in dispatched.context).toBe(false);
     expect(JSON.stringify(dispatched.context)).not.toContain('ticketId');
     expect(JSON.stringify(record)).not.toContain('ticket-test-');
-    expect(fixture.attemptGrants.get(record.grantId)?.state).toBe('ticket_issued');
+    expect(fixture.attemptGrants.get(record.grantId)?.state).toBe('succeeded');
   });
 
   it('授权后改参数 / 伪造受信任字段 / runId 作用域不一致均拒绝，dispatch 与裸工具均为 0', async () => {

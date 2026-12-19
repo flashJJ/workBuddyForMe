@@ -6,6 +6,7 @@ import { INTERNAL_CONTROL_TOKEN_ENV } from '@wbfm/shared/schemas';
 import {
   captureWriteChannelBootstrap,
   evaluateWriteChannelStartup,
+  resolveManagedWritePolicy,
   WRITE_CHANNEL_STARTUP_ENV_KEYS,
   type WriteChannelStartupDeps,
 } from './write-channel-bootstrap';
@@ -34,19 +35,56 @@ function fullEnv(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
 }
 
 describe('v7.10 Task 0：隔离 E2E 启动矩阵（TR-0.7）', () => {
-  it('全部硬条件满足：构造 E2E boot、日志不含凭证、策略为 redeem-only（Dispatch 仍关闭）', () => {
+  it('全部硬条件满足：构造 E2E boot、日志不含凭证、策略为在线 redeem 后真实写 dispatch', () => {
     const decision = evaluateWriteChannelStartup(fullEnv(), DEPS);
     expect(decision.e2eAllowed).toBe(true);
-    expect(decision.reasonCode).toBe('E2E_MATRIX_SATISFIED_REDEEM_ONLY');
+    expect(decision.reasonCode).toBe('E2E_MATRIX_SATISFIED_DISPATCH_ENABLED');
     expect(decision.boot).toEqual({ url: 'http://127.0.0.1:43210', token: TOKEN });
     expect(decision.policy).toEqual({
-      state: 'e2e_redeem_only',
+      state: 'dispatch_enabled',
       coreUrl: 'http://127.0.0.1:43210',
     });
     const logs = decision.logLines.join('\n');
     expect(logs).not.toContain(TOKEN);
     expect(logs).not.toContain(INTERNAL);
     expect(logs).not.toContain('43210');
+  });
+
+  it('打包托管写策略：仅普通 packaged pending + 回环托管 URL + 内部凭证才升级 dispatch_enabled', () => {
+    const pending = { state: 'disabled', reasonCode: 'PACKAGED_MANAGED_WRITE_PENDING' } as const;
+    expect(
+      resolveManagedWritePolicy({
+        defaultApp: false,
+        managedCoreUrl: 'http://127.0.0.1:45678',
+        internalTokenAvailable: true,
+        fallback: pending,
+      }),
+    ).toEqual({
+      state: 'dispatch_enabled',
+      coreUrl: 'http://127.0.0.1:45678',
+      reasonCode: 'PACKAGED_MANAGED_DISPATCH_ENABLED',
+    });
+    // 伪造打包 E2E env 的 forbidden 结论不被覆盖
+    expect(
+      resolveManagedWritePolicy({
+        defaultApp: false,
+        managedCoreUrl: 'http://127.0.0.1:45678',
+        internalTokenAvailable: true,
+        fallback: { state: 'e2e_forbidden_packaged' },
+      }),
+    ).toEqual({ state: 'e2e_forbidden_packaged' });
+    // dev 默认/非回环 URL/缺内部凭证保持 fallback
+    for (const input of [
+      { defaultApp: true, managedCoreUrl: 'http://127.0.0.1:45678', internalTokenAvailable: true },
+      { defaultApp: false, managedCoreUrl: 'http://192.168.1.15:45678', internalTokenAvailable: true },
+      { defaultApp: false, managedCoreUrl: null, internalTokenAvailable: true },
+      { defaultApp: false, managedCoreUrl: 'http://127.0.0.1:45678', internalTokenAvailable: false },
+    ]) {
+      expect(
+        resolveManagedWritePolicy({ ...input, fallback: pending }),
+        JSON.stringify(input),
+      ).toEqual(pending);
+    }
   });
 
   it('dev 默认与打包/托管默认写关闭；打包伪造 E2E env 明确拒绝 e2e_write_forbidden_packaged', () => {

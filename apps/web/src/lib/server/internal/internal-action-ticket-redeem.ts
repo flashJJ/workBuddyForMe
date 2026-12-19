@@ -34,11 +34,22 @@ const FORBIDDEN_INJECTED_FIELDS = new Set<string>(
   TRUSTED_ARG_FIELDS.filter((field) => !ALLOWED_ENVELOPE_FIELDS.has(field)),
 );
 
-/** Task 0 默认 fail-closed 复核：真实目标/停止/代际复核由 Task 2/3 接线前不允许 allow */
+/** Task 0 默认 fail-closed 复核：未注册生产复核前不允许 allow */
 export const failClosedRedeemRecheck: RedeemRecheck = () => ({
   ok: false,
   reasonCode: 'RECHECK_FAILED',
 });
+
+let configuredRedeemRecheck: RedeemRecheck | null = null;
+
+/** v7.10 Task 4：容器装配完成后注册在线 redeem 复核（目标/状态复核）；null 回到 fail-closed */
+export function setActionTicketRedeemRecheck(recheck: RedeemRecheck | null): void {
+  configuredRedeemRecheck = recheck;
+}
+
+export function getActionTicketRedeemRecheck(): RedeemRecheck {
+  return configuredRedeemRecheck ?? failClosedRedeemRecheck;
+}
 
 export interface ActionTicketRedeemDeps {
   store?: TicketStore;
@@ -78,10 +89,10 @@ function bindingOf(body: { route: string; bodyHash: string }, targetId?: string)
 export function createActionTicketRedeemHandler(
   deps: ActionTicketRedeemDeps = {},
 ): ActionTicketRedeemHandler {
-  const recheck = deps.recheck ?? failClosedRedeemRecheck;
   const getExpectedToken = deps.getExpectedToken ?? getInternalControlToken;
   return async (request: Request): Promise<Response> => {
-    // 每次请求解析共享存储/审计 sink：测试/后续装配可替换单例，且不在模块加载期固化
+    // 每次请求解析共享存储/审计 sink/复核：测试/容器装配可动态替换且不在模块加载期固化
+    const recheck = deps.recheck ?? getActionTicketRedeemRecheck();
     const store = deps.store ?? getActionTicketStore();
     const auditSink = deps.audit === undefined ? getActionTicketAuditSink() : deps.audit;
     const guarded = await guardInternalRequest(request, getExpectedToken());

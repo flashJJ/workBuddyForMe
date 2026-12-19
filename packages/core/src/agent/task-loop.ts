@@ -9,7 +9,7 @@ import {
   buildTaskLoopGateRequest,
   buildTaskLoopStepFinish,
   createTaskLoopActionStep,
-  executeTaskLoopAction,
+  executeTaskLoopAction, getDesktopActionRuntime,
 } from './desktop-action/index';
 import type { TaskPlanDecision } from './types';
 import { createTaskLoopRuntime, createToolGovernanceContext, stopForPolicyLimit } from './task-loop-runtime';
@@ -45,7 +45,7 @@ export async function* runTaskLoop(
     correctionViolations: 0,
     desktopRecoveryUsed: false,
   };
-  const desktopRuntime = params.desktopActions ?? null;
+  const desktopRuntime = params.desktopActions ?? getDesktopActionRuntime();
   const runGeneration = params.runGeneration ?? 1;
   const stopEpoch = params.stopEpoch ?? 1;
   let pendingCorrection: string | undefined;
@@ -272,7 +272,7 @@ export async function* runTaskLoop(
     const startedAt = Date.now();
     const executed = await executeTaskLoopAction({
       deps, toolName, tool: resolved.tool, rawArgs: decision.args ?? {}, toolCtx, gate,
-      runId: state.run.id, runGeneration, stopEpoch, runtime: desktopRuntime,
+      runId: state.run.id, runGeneration, stopEpoch, runtime: desktopRuntime, dispatchMarker: { repo, stepId: actionStep.id },
       ...(params.desktopTarget ? { desktopTarget: params.desktopTarget } : {}),
       ...(signal ? { signal } : {}),
       isStopped: () => control.state === 'stopped' || signal?.aborted === true,
@@ -285,7 +285,7 @@ export async function* runTaskLoop(
     deps.breakers?.recordResult(toolName, result.ok);
     repo.finishStep(
       actionStep.id,
-      buildTaskLoopStepFinish(result, executed.desktopStep, durationMs, STEP_RESULT_MAX_CHARS),
+      buildTaskLoopStepFinish(result, executed.desktopStep, durationMs, STEP_RESULT_MAX_CHARS, executed.dispatchEnvelope),
     );
     const actFinished = stepFinished(actionStep.id, actionStepEventMeta(executed.desktopStep));
     if (actFinished) yield actFinished;

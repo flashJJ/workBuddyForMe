@@ -27,7 +27,7 @@ import { evaluateUnattendedPolicy } from '../policy/policy-gate';
 import { coerceHumanDecision, type FlowWaitRegistry } from './wait-registry';
 import { createFlowDesktopToolExecutor } from './flow-desktop-tool';
 import { isDesktopWriteTool } from '../../governance/policy';
-import type { DesktopActionRuntime } from '../../agent/desktop-action/types';
+import { getDesktopActionRuntime, type DesktopActionRuntime } from '../../agent/desktop-action/types';
 
 export interface FlowExecutionParams {
   runId: string;
@@ -160,7 +160,7 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
         // v7.10 Task 4：桌面写工具仅经交互式授权后走受控生命周期（仍失败关闭，缺 dispatch 不写）
         executeDesktopTool: createFlowDesktopToolExecutor({
           deps,
-          runtime: desktopActions ?? null,
+          runtime: desktopActions ?? getDesktopActionRuntime(),
           runId,
           toolCtx: toolContext,
           signal,

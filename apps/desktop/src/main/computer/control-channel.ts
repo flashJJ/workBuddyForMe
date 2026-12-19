@@ -9,6 +9,7 @@ import { isWriteRoutePath } from './control/routes';
 import {
   createWriteGuard,
   sendWriteError,
+  sendWritePostDispatchError,
   type DesktopWriteChannelPolicy,
 } from './control/write-guard';
 import type { ComputerChannelHandlers, PetChannelAuth } from './control/types';
@@ -39,7 +40,12 @@ export function startComputerChannel(options: {
   writeChannelPolicy?: DesktopWriteChannelPolicy;
 }): Promise<ComputerChannel> {
   const token = options.token ?? randomBytes(24).toString('hex');
-  const handleWrite = createWriteGuard({ internalToken: options.internalToken });
+  const handleWrite = createWriteGuard({
+    internalToken: options.internalToken,
+    onAuthorizedWrite: async ({ route, args, res }) => {
+      await executeAuthorizedWrite(route, args, options.handlers, res);
+    },
+  });
   const server = http.createServer((req, res) => {
     const requestUrl = req.url ?? '';
     const pathname = requestUrl.split('?')[0] ?? '';
@@ -96,6 +102,43 @@ export function startComputerChannel(options: {
       });
     });
   });
+}
+
+/**
+ * v7.10 Task 4：dispatch_enabled 下在线 redeem allow 后执行真实写路由。
+ * 仅写路由 + 严格 schema 校验 + handler 调用；handler 抛错返回 500 post_dispatch（core 归 outcome_unknown）。
+ */
+async function executeAuthorizedWrite(
+  routePath: string,
+  args: Record<string, unknown>,
+  handlers: ComputerChannelHandlers,
+  res: http.ServerResponse,
+): Promise<void> {
+  const route = ROUTES.find((r) => r.path === routePath);
+  if (!route || route.access !== 'write') {
+    sendWriteError(res, 404, 'write_channel_disabled', 'UNKNOWN_WRITE_ROUTE');
+    return;
+  }
+  let parsedArgs: unknown = args;
+  if (route.schema) {
+    const parsed = route.schema.safeParse(args);
+    if (!parsed.success) {
+      sendWriteError(res, 422, 'invalid_args', 'INVALID_ARGS');
+      return;
+    }
+    parsedArgs = parsed.data;
+  }
+  try {
+    const result = await route.invoke(handlers, parsedArgs);
+    if (result === undefined) {
+      sendWriteError(res, 503, 'write_channel_unavailable', 'CAPABILITY_UNAVAILABLE');
+      return;
+    }
+    sendJson(res, 200, result);
+  } catch (error) {
+    console.error(`[wbfm] 控制通道写路由 ${route.path} 执行失败:`, error);
+    sendWritePostDispatchError(res);
+  }
 }
 
 async function dispatch(

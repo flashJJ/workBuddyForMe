@@ -9,6 +9,7 @@ import {
 } from '../../tools/tool-executor';
 import {
   cancelIfPending,
+  createGuardedDispatchWrapper,
   expiryOf,
   outcomeForGuardCode,
   toolFailure,
@@ -207,6 +208,8 @@ export async function executeGatedDesktopAction(
   let guardErrorCode: EntryToolErrorCode | undefined;
   let result: ToolResult | undefined;
   let thrown: unknown;
+  const guarded = createGuardedDispatchWrapper({ runtime, scope, grantId, toolName });
+  const guardedDispatch = guarded.dispatch;
   try {
     result = await executeEntryToolCall(
       input.entry,
@@ -222,7 +225,7 @@ export async function executeGatedDesktopAction(
           ...(runtime.revalidateTarget ? { revalidateTarget: runtime.revalidateTarget } : {}),
           getRunState,
         },
-        ...(runtime.dispatch ? { dispatch: runtime.dispatch } : {}),
+        ...(guardedDispatch ? { dispatch: guardedDispatch } : {}),
         ...(scope.trustedContext ? { trustedContext: scope.trustedContext } : {}),
         now: nowFn,
         onGuardDenied: (code) => { guardErrorCode = code; },
@@ -252,6 +255,17 @@ export async function executeGatedDesktopAction(
   }
 
   const resolved = result as ToolResult;
+  if (guarded.wasBlocked()) {
+    return base({
+      attemptId,
+      grantId,
+      route: normalized.route,
+      grantState: runtime.attemptGrants.get(grantId)?.state ?? null,
+      dispatched: false,
+      outcome: 'failed',
+      result: resolved,
+    });
+  }
   if (guardErrorCode !== undefined) {
     cancelIfPending(runtime, grantId, `GUARD_${guardErrorCode}`);
     return base({

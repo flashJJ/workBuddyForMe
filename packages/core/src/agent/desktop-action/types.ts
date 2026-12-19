@@ -2,17 +2,20 @@ import type {
   ActionPolicyDecision,
   ActionRequest,
   DesktopTrustedContext,
+  NormalizedDesktopAction,
   OperationBinding,
 } from '@wbfm/shared/schemas';
 import type {
   AttemptGrantState,
   AttemptGrantStore,
+  RouteTicket,
   TicketStore,
 } from '../../services/action-tickets/index';
 import type { ToolResult } from '../../tools/types';
 import type { ToolEntryId } from '../../tools/guard/entry-matrix';
 import type {
   ActionApproval,
+  ActionContext,
   ActionProviderIdentity,
 } from '../../tools/guard/action-context';
 import type {
@@ -50,7 +53,7 @@ export interface DesktopActionGateMeta {
 /** 服务端注入的桌面动作运行时（生产未注入 dispatch 时真实写保持关闭） */
 export interface DesktopActionRuntime {
   attemptGrants: AttemptGrantStore;
-  ticketStore: Pick<TicketStore, 'issue' | 'get'>;
+  ticketStore: Pick<TicketStore, 'issue' | 'get' | 'cancel' | 'markOutcomeUnknown'>;
   revalidateTarget?: DesktopTargetRevalidator;
   getRunState?: DesktopRunStateProvider;
   /** 受信分发回调；缺省时 GuardedToolExecutor 返回 desktop_write_unavailable，绝不调用裸工具 */
@@ -216,6 +219,19 @@ export interface DesktopActionExecutionRecord {
   stopEpoch: number;
 }
 
+export interface DesktopActionDispatchCommitInput {
+  normalized: NormalizedDesktopAction;
+  ticket: RouteTicket;
+  context: ActionContext;
+}
+
+export type DesktopActionBeforeDispatch = (
+  input: DesktopActionDispatchCommitInput,
+) =>
+  | { ok: true }
+  | { ok: false; reasonCode?: string }
+  | Promise<{ ok: true } | { ok: false; reasonCode?: string }>;
+
 export interface DesktopActionRunScope {
   runId: string;
   runGeneration: number;
@@ -225,6 +241,8 @@ export interface DesktopActionRunScope {
   approval?: ActionApproval | null;
   trustedContext?: DesktopTrustedContext | null;
   isStopped?: () => boolean;
+  /** v7.10 Task 4：fetch 前提交点持久化钩子（TaskLoop 写入 task_steps dispatched 信封；失败禁止 fetch） */
+  beforeDispatch?: DesktopActionBeforeDispatch;
 }
 
 export interface DesktopActionLifecycleReport {
@@ -243,4 +261,19 @@ export class DesktopActionOutcomeUnknownError extends Error {
     super(message);
     this.name = 'DesktopActionOutcomeUnknownError';
   }
+}
+
+/**
+ * v7.10 Task 4：容器级运行时注册表（单进程单实例）。
+ * web 容器装配完成后注册唯一 runtime，TaskLoop/chat/flow 未显式注入 params 时读取同一实例；
+ * 测试/关闭时显式置 null，避免跨用例串用授权链。
+ */
+let hostDesktopActionRuntime: DesktopActionRuntime | null = null;
+
+export function setDesktopActionRuntime(runtime: DesktopActionRuntime | null): void {
+  hostDesktopActionRuntime = runtime;
+}
+
+export function getDesktopActionRuntime(): DesktopActionRuntime | null {
+  return hostDesktopActionRuntime;
 }

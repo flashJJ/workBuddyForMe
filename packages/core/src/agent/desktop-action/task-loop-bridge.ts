@@ -1,7 +1,8 @@
 import { DEFAULT_AGENT_POLICY } from '@wbfm/shared/schemas';
 import type { PermissionLevel } from '@wbfm/shared/types';
 import type { TaskRunView, TaskStepView } from '@wbfm/shared/schemas';
-import type { TaskRunRepository } from '@wbfm/database';
+import type { TaskRunRepository, TaskStepDispatchEnvelope } from '@wbfm/database';
+import { persistTaskStepDispatchMarker } from '../../tools/guard/dispatch-envelope';
 import type { ToolGateParams, ToolGateResult } from '../../chat/tools/tool-permission-gate';
 import type { ServiceDeps } from '../../services/base/deps';
 import type { Tool, ToolContext, ToolResult } from '../../tools/types';
@@ -15,6 +16,7 @@ import { buildDesktopActionStepSummary, type DesktopActionStepSummary } from './
 import { STEP_RESULT_MAX_CHARS, type TaskLoopState } from '../task-loop-helpers';
 import type { TaskPlanDecision } from '../types';
 import type {
+  DesktopActionBeforeDispatch,
   DesktopActionGateMeta,
   DesktopActionLifecycleReport,
   DesktopActionRuntime,
@@ -97,6 +99,7 @@ export interface RunTaskLoopDesktopToolInput {
   isStopped: () => boolean;
   remainingSteps: number;
   recoveryUsed: boolean;
+  beforeDispatch?: DesktopActionBeforeDispatch;
 }
 
 export async function runTaskLoopDesktopTool(
@@ -123,6 +126,7 @@ export async function runTaskLoopDesktopTool(
         : {}),
       ...(trustedContext ? { trustedContext } : {}),
       isStopped: input.isStopped,
+      ...(input.beforeDispatch ? { beforeDispatch: input.beforeDispatch } : {}),
     },
     runtime: input.runtime,
     ...(input.signal ? { signal: input.signal } : {}),
@@ -147,12 +151,15 @@ export interface ExecuteTaskLoopActionInput {
   isStopped: () => boolean;
   remainingSteps: number;
   recoveryUsed: boolean;
+  /** TaskLoop 提交点持久化（fetch 前写入 task_steps dispatched 信封） */
+  dispatchMarker?: { repo: Pick<TaskRunRepository, 'markStepDispatched'>; stepId: string };
 }
 
 export interface ExecuteTaskLoopActionResult {
   result: ToolResult;
   desktopStep: DesktopActionStepSummary | null;
   recoveryConsumed: boolean;
+  dispatchEnvelope: TaskStepDispatchEnvelope | null;
 }
 
 /** 动作执行统一入口：桌面写走受控生命周期，其余工具仍经唯一 executeEntryToolCall */
@@ -161,6 +168,27 @@ export async function executeTaskLoopAction(
 ): Promise<ExecuteTaskLoopActionResult> {
   const gateMeta = desktopGateMetaFromGate(input.gate);
   if (isDesktopWriteTool(input.toolName) && gateMeta) {
+    let dispatchEnvelope: TaskStepDispatchEnvelope | null = null;
+    const marker = input.dispatchMarker;
+    const beforeDispatch: DesktopActionBeforeDispatch | undefined = marker
+      ? (commit) => {
+          const persisted = persistTaskStepDispatchMarker(
+            marker.repo,
+            marker.stepId,
+            {
+              attemptId: commit.context.attemptId,
+              route: commit.normalized.route,
+              ticketId: commit.ticket.ticketId,
+              bodyHash: commit.ticket.bodyHash,
+              runGeneration: commit.context.runGeneration,
+              stopEpoch: commit.context.stopEpoch,
+            },
+          );
+          if (!persisted.ok) return { ok: false, reasonCode: persisted.errorCode };
+          dispatchEnvelope = persisted.envelope;
+          return { ok: true };
+        }
+      : undefined;
     const report = await runTaskLoopDesktopTool({
       deps: input.deps,
       tool: input.tool,
@@ -176,15 +204,17 @@ export async function executeTaskLoopAction(
       isStopped: input.isStopped,
       remainingSteps: input.remainingSteps,
       recoveryUsed: input.recoveryUsed,
+      ...(beforeDispatch ? { beforeDispatch } : {}),
     });
     return {
       result: report.result,
       desktopStep: buildDesktopActionStepSummary(report),
       recoveryConsumed: report.recoveryConsumed,
+      dispatchEnvelope,
     };
   }
   const result = await executeEntryToolCall('task_loop', input.tool, input.rawArgs, input.toolCtx);
-  return { result, desktopStep: null, recoveryConsumed: input.recoveryUsed };
+  return { result, desktopStep: null, recoveryConsumed: input.recoveryUsed, dispatchEnvelope: null };
 }
 
 /** 传入 repo.finishStep 的步骤收尾数据（resultJson 含 ActionRequest/target 摘要/验证结果，不含 ticketId） */
@@ -193,6 +223,7 @@ export function buildTaskLoopStepFinish(
   desktopStep: DesktopActionStepSummary | null,
   durationMs: number,
   maxChars: number,
+  dispatchEnvelope?: TaskStepDispatchEnvelope | null,
 ): {
   status: 'completed' | 'failed';
   resultJson: string;
@@ -212,6 +243,7 @@ export function buildTaskLoopStepFinish(
             desktopAction: desktopStep,
           }
         : {}),
+      ...(dispatchEnvelope ? { wbfmDispatch: dispatchEnvelope } : {}),
     }),
     ...(result.ok ? {} : { error: result.summary }),
     durationMs,

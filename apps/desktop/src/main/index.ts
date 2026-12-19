@@ -205,7 +205,7 @@ async function start(): Promise<void> {
     isPackaged: app.isPackaged,
     getMainWindow: () => mainWindow,
     getPetManager: () => petManager,
-    writeChannelPolicy: writeChannelBootstrap.policy,
+    writeChannelPolicy: writeChannelBootstrap.policy, managedCoreUrl: managedServer?.url ?? null,
   });
 }
 

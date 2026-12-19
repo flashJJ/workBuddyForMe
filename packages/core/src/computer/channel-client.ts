@@ -47,9 +47,26 @@ export class ChannelUnavailableError extends Error {
   }
 }
 
+/** v7.10 Task 4：真实写 dispatch 传输结果（由 classifyWriteResponse 归类，不在传输层判定成功） */
+export interface WriteDispatchTransportResult {
+  status?: number;
+  bodyText?: string;
+  /** 仅当可证明请求未建立（ECONNREFUSED）时为 true */
+  connectionRefused?: boolean;
+  preDispatchError?: 'channel_info_unavailable' | 'invalid_request';
+}
+
 export interface ComputerChannelClient {
   /** 读发现文件；文件缺失/损坏/契约不符一律返回 null（视为纯 Web 模式） */
   getInfo(): ComputerChannelInfo | null;
+  /**
+   * v7.10 Task 4：唯一写路由传输（带一次性票头与已规范化 canonical body）。
+   * 不重试、不补默认、不记录 ticket/token 日志；结果交给 classifyWriteResponse 归类。
+   */
+  dispatchWrite(
+    args: { route: string; canonicalBody: string; ticketId: string },
+    signal?: AbortSignal,
+  ): Promise<WriteDispatchTransportResult>;
   /** 调用屏幕截图；通道缺失或请求失败抛 ChannelUnavailableError */
   snapshot(args: ScreenSnapshotArgs, signal?: AbortSignal): Promise<ScreenSnapshotResponse>;
   displaysList(signal?: AbortSignal): Promise<DisplayGeometrySnapshot>;
@@ -88,6 +105,16 @@ export interface ComputerChannelClientOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
+const MAX_WRITE_RESPONSE_BYTES = 64 * 1024;
+const WRITE_ROUTE_RE = /^\/[A-Za-z0-9/_-]{1,120}$/;
+const ACTION_TICKET_RE = /^[A-Za-z0-9_-]{16,128}$/;
+
+function isConnectionRefusedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const direct = (error as { code?: unknown }).code;
+  const cause = (error as { cause?: { code?: unknown } }).cause;
+  return direct === 'ECONNREFUSED' || cause?.code === 'ECONNREFUSED';
+}
 
 export function createComputerChannelClient(
   options: ComputerChannelClientOptions = {},
@@ -147,8 +174,48 @@ export function createComputerChannelClient(
     return (await res.json()) as T;
   }
 
+  async function dispatchWrite(
+    args: { route: string; canonicalBody: string; ticketId: string },
+    signal?: AbortSignal,
+  ): Promise<WriteDispatchTransportResult> {
+    const info = getInfo();
+    if (!info) return { preDispatchError: 'channel_info_unavailable' };
+    if (!WRITE_ROUTE_RE.test(args.route) || !ACTION_TICKET_RE.test(args.ticketId)) {
+      return { preDispatchError: 'invalid_request' };
+    }
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    let res: Response;
+    try {
+      res = await doFetch(`${info.url}${args.route}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${info.token}`,
+          'x-wbfm-action-ticket': args.ticketId,
+        },
+        body: args.canonicalBody,
+        signal: combined,
+      });
+    } catch (error) {
+      if (isConnectionRefusedError(error)) return { connectionRefused: true };
+      return {};
+    }
+    let bodyText: string;
+    try {
+      bodyText = await res.text();
+    } catch {
+      return { status: res.status };
+    }
+    if (Buffer.byteLength(bodyText, 'utf8') > MAX_WRITE_RESPONSE_BYTES) {
+      return { status: res.status };
+    }
+    return { status: res.status, bodyText };
+  }
+
   return {
     getInfo,
+    dispatchWrite,
     snapshot: (args, signal) => post('/screen/snapshot', args, signal),
     displaysList: async (signal) => displayGeometrySnapshotSchema.parse(
       await post('/displays/list', {}, signal)),

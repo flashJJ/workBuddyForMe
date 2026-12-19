@@ -122,6 +122,8 @@ describe('v7.10 Task 4：TaskLoop 经真实只读通道复核与验证（无真�
       dispatched: true,
       verification: { status: 'matched' },
     });
+    expect(parsed.wbfmDispatch).toMatchObject({ route: '/input/mouse-click', state: 'dispatched' });
+    expect((parsed.wbfmDispatch as { ticketHashPrefix: string }).ticketHashPrefix).toMatch(/^[0-9a-f]{8}$/);
     expect(fake.mocks.windowList.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(fake.mocks.uiaList).toHaveBeenCalledTimes(1);
     expect(fake.mocks.displaysList).toHaveBeenCalledTimes(1);

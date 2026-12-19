@@ -134,9 +134,9 @@ export function evaluateWriteChannelStartup(
     };
   }
 
-  // 2) 正常打包/托管链路：Task 0 写路径仍默认关闭（在线 redeem 接线前不开放）
+  // 2) 正常打包/托管链路：capture 阶段尚无托管 URL，先 pending；托管启动后经 resolveManagedWritePolicy 启用
   if (!defaultApp) {
-    return disabled('PACKAGED_MANAGED_WRITE_PENDING', 'packaged managed, Task 0 write disabled');
+    return disabled('PACKAGED_MANAGED_WRITE_PENDING', 'packaged managed, awaiting managed core url');
   }
 
   // 3) 开发壳默认（WBFM_DEV=1/defaultApp 但未显式要求隔离 E2E 写引导）
@@ -197,16 +197,44 @@ export function evaluateWriteChannelStartup(
     return disabled('E2E_USER_DATA_DIR_NOT_ISOLATED', 'WBFM_USER_DATA_DIR not under tmpdir');
   }
 
-  // 6) 全部硬条件满足：仅构造 boot 信息并允许在线 redeem 预检；Dispatch 仍关闭（handler 永不调用）
+  // 6) 全部硬条件满足：构造 boot 信息并允许在线 redeem 后真实写 dispatch（v7.10 Task 4）
   const token = env.WBFM_TOKEN as string;
   return {
-    policy: { state: 'e2e_redeem_only', coreUrl: coreUrl.url },
+    policy: { state: 'dispatch_enabled', coreUrl: coreUrl.url },
     boot: { url: coreUrl.url, token },
     e2eAllowed: true,
-    reasonCode: 'E2E_MATRIX_SATISFIED_REDEEM_ONLY',
+    reasonCode: 'E2E_MATRIX_SATISFIED_DISPATCH_ENABLED',
     logLines: [
-      `[wbfm] write channel matrix: ${'E2E_MATRIX_SATISFIED_REDEEM_ONLY'} (boot constructed; redeem-only, dispatch disabled)`,
+      `[wbfm] write channel matrix: ${'E2E_MATRIX_SATISFIED_DISPATCH_ENABLED'} (boot constructed; online redeem dispatch enabled)`,
     ],
+  };
+}
+
+/**
+ * v7.10 Task 4：打包/托管可信链路写策略解析（仅在托管服务已启动且回环 + 内部凭证可用时启用）。
+ * 仅当启动矩阵结论仍是普通打包 pending（未伪造 E2E env）才升级；伪造 env 的 forbidden 结论不被覆盖。
+ */
+export function resolveManagedWritePolicy(input: {
+  defaultApp: boolean;
+  managedCoreUrl: string | null;
+  internalTokenAvailable: boolean;
+  fallback: DesktopWriteChannelPolicy;
+}): DesktopWriteChannelPolicy {
+  if (
+    input.defaultApp ||
+    !input.managedCoreUrl ||
+    !input.internalTokenAvailable ||
+    input.fallback.state !== 'disabled' ||
+    input.fallback.reasonCode !== 'PACKAGED_MANAGED_WRITE_PENDING'
+  ) {
+    return input.fallback;
+  }
+  const parsed = parseE2eCoreUrl(input.managedCoreUrl);
+  if (!parsed.ok) return input.fallback;
+  return {
+    state: 'dispatch_enabled',
+    coreUrl: parsed.url,
+    reasonCode: 'PACKAGED_MANAGED_DISPATCH_ENABLED',
   };
 }
 

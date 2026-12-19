@@ -1,9 +1,10 @@
 /**
- * v7.10 Task 0：桌面写通道路由默认拒绝守卫。
- * - 默认/打包/非回环策略下直接拒绝，不 parse body、不调用任何 handler/input；
- * - 隔离 E2E 矩阵满足时仅做“票头 + 严格 JSON + canonical + 在线 redeem”预检，
- *   即使 core 返回 allow 仍不调用写 handler（Task 0 不开放真实桌面写，待 Task 2/3/4 与独立复核）。
- * 所有写路由错误响应固定为 { ok:false, phase:'pre_execution', errorCode, reasonCode? }。
+ * v7.10 Task 0/4：桌面写通道守卫。
+ * - 默认/打包伪造/非回环策略直接拒绝，不 parse body、不调用任何 handler/input；
+ * - 隔离 E2E / 打包托管可信链路（dispatch_enabled）：票头 + 严格 JSON + canonical + 在线 redeem；
+ *   redeem allow 且 lease 未过期才调用 onAuthorizedWrite 执行真实写 handler；
+ * - e2e_redeem_only 保留 Task 0 预检语义（allow 也不调用 handler）。
+ * 所有预检错误固定 { ok:false, phase:'pre_execution', errorCode, reasonCode? }。
  */
 import { createHash } from 'node:crypto';
 import type http from 'node:http';
@@ -18,45 +19,42 @@ import {
   redeemActionTicket,
   type RedeemActionTicketFn,
 } from './redeem-client';
+import {
+  isJsonContentType,
+  readRawBodyWithinLimit,
+  rememberTicket,
+  sendWriteError,
+  sendWritePostDispatchError,
+} from './guard/write-guard-http';
+
+export {
+  sendWriteError,
+  sendWritePostDispatchError,
+  type WriteGuardErrorCode,
+  type WriteGuardErrorResponse,
+} from './guard/write-guard-http';
 
 /** v7.10 Task 0 冻结：写请求体上限 64 KiB */
 export const DESKTOP_WRITE_MAX_BODY_BYTES = 64 * 1024;
 const ACTION_TICKET_HEADER = 'x-wbfm-action-ticket';
 const TICKET_RE = /^[A-Za-z0-9_-]{16,128}$/;
 const TRUSTED_SET: ReadonlySet<string> = new Set<string>(TRUSTED_ARG_FIELDS);
-const MAX_SEEN_TICKETS = 1024;
-
-export type WriteGuardErrorCode =
-  | 'unauthorized'
-  | 'method_not_allowed'
-  | 'unsupported_media_type'
-  | 'body_too_large'
-  | 'write_channel_disabled'
-  | 'write_channel_unavailable'
-  | 'e2e_write_forbidden_packaged'
-  | 'internal_listen_non_loopback'
-  | 'ticket_required'
-  | 'invalid_json'
-  | 'duplicate_json_key'
-  | 'invalid_args'
-  | 'trusted_field_injected'
-  | 'non_canonical_body'
-  | 'ticket_denied'
-  | 'ticket_in_use';
 
 /** v7.10 Task 0（TR-0.7）：启动矩阵评估后的写通道策略；默认/缺省一律 disabled */
 export type DesktopWriteChannelPolicy =
   | { state: 'disabled'; reasonCode?: string }
-  /** 隔离 E2E 硬条件满足：仅允许在线 redeem 预检，Dispatch 仍关闭（handler 永不调用） */
+  /** Task 0 预检保留态：只在线 redeem，allow 也不调用 handler */
   | { state: 'e2e_redeem_only'; coreUrl: string; reasonCode?: string }
+  /** v7.10 Task 4：在线 redeem allow 且 lease 未过期后允许执行真实写 handler */
+  | { state: 'dispatch_enabled'; coreUrl: string; reasonCode?: string }
   | { state: 'e2e_forbidden_packaged' }
   | { state: 'internal_listen_non_loopback' };
 
-export interface WriteGuardErrorResponse {
-  ok: false;
-  phase: 'pre_execution';
-  errorCode: WriteGuardErrorCode;
-  reasonCode?: string;
+export interface AuthorizedWriteInput {
+  route: string;
+  args: Record<string, unknown>;
+  leaseUntil: number;
+  res: http.ServerResponse;
 }
 
 export interface WriteGuardRuntime {
@@ -66,6 +64,8 @@ export interface WriteGuardRuntime {
   redeem?: RedeemActionTicketFn;
   /** 通道级防重集合；缺省新建，跨请求保留 */
   seenTickets?: Set<string>;
+  /** v7.10 Task 4：dispatch_enabled 下 redeem allow 后的真实写执行回调（control-channel 注入） */
+  onAuthorizedWrite?: (input: AuthorizedWriteInput) => Promise<void> | void;
 }
 
 export type WriteGuardHandler = (
@@ -74,78 +74,10 @@ export type WriteGuardHandler = (
   policy?: DesktopWriteChannelPolicy,
 ) => void;
 
-function sendWriteJson(res: http.ServerResponse, status: number, body: WriteGuardErrorResponse): void {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, {
-    'content-type': 'application/json; charset=utf-8',
-    'content-length': Buffer.byteLength(payload),
-  });
-  res.end(payload);
-}
-
-/** 写守卫本地预检错误：始终携带 phase='pre_execution'，避免被归类为 outcome_unknown */
-export function sendWriteError(
-  res: http.ServerResponse,
-  status: number,
-  errorCode: WriteGuardErrorCode,
-  reasonCode?: string,
-): void {
-  sendWriteJson(res, status, {
-    ok: false,
-    phase: 'pre_execution',
-    errorCode,
-    ...(reasonCode ? { reasonCode } : {}),
-  });
-}
-
-function isJsonContentType(value: string | string[] | undefined): boolean {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (typeof raw !== 'string') return false;
-  return raw.split(';')[0]?.trim().toLowerCase() === 'application/json';
-}
-
-type RawBodyResult = { ok: true; raw: Buffer } | { ok: false };
-
-/** 读取原始 body 并执行大小上限；超限后不再缓存，返回 false（不解析 JSON） */
-function readRawBodyWithinLimit(req: http.IncomingMessage, maxBytes: number): Promise<RawBodyResult> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
-    let total = 0;
-    let overflow = false;
-    let settled = false;
-    const settle = (result: RawBodyResult) => {
-      if (settled) return;
-      settled = true;
-      resolve(result);
-    };
-    req.on('data', (chunk: Buffer) => {
-      if (overflow) return;
-      total += chunk.length;
-      if (total > maxBytes) {
-        overflow = true;
-        chunks.length = 0;
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => settle(overflow ? { ok: false } : { ok: true, raw: Buffer.concat(chunks) }));
-    req.on('error', () => settle({ ok: false }));
-  });
-}
-
-function rememberTicket(seen: Set<string>, ticketId: string): void {
-  if (seen.size >= MAX_SEEN_TICKETS) {
-    const oldest = seen.values().next().value;
-    if (oldest !== undefined) seen.delete(oldest);
-  }
-  seen.add(ticketId);
-}
-
-/** E2E 在线 redeem 预检：任何失败都 fail-closed，allow 后仍因 Dispatch 关闭返回 503 */
-async function handleRedeemOnly(
+async function handleRedeem(
   req: http.IncomingMessage,
   res: http.ServerResponse,
-  policy: Extract<DesktopWriteChannelPolicy, { state: 'e2e_redeem_only' }>,
+  policy: Extract<DesktopWriteChannelPolicy, { state: 'e2e_redeem_only' | 'dispatch_enabled' }>,
   raw: Buffer,
   runtime: WriteGuardRuntime,
   seen: Set<string>,
@@ -217,8 +149,31 @@ async function handleRedeemOnly(
     return;
   }
   if (result.kind === 'allow') {
-    // v7.10 Task 0：不开放真实桌面写；即使核销 allow 也不调用 handler/input
-    sendWriteError(res, 503, 'write_channel_unavailable', 'E2E_WRITE_DISPATCH_DISABLED_TASK0');
+    if (policy.state === 'e2e_redeem_only') {
+      sendWriteError(res, 503, 'write_channel_unavailable', 'E2E_WRITE_DISPATCH_DISABLED_TASK0');
+      return;
+    }
+    if (Date.now() > result.leaseUntil) {
+      sendWriteError(res, 503, 'write_channel_unavailable', 'LEASE_EXPIRED');
+      return;
+    }
+    if (!runtime.onAuthorizedWrite) {
+      sendWriteError(res, 503, 'write_channel_unavailable', 'DISPATCH_UNAVAILABLE');
+      return;
+    }
+    try {
+      await runtime.onAuthorizedWrite({
+        route,
+        args: parsed.value,
+        leaseUntil: result.leaseUntil,
+        res,
+      });
+    } catch {
+      if (!res.writableEnded) {
+        // 已进入写分发阶段：保守 post_dispatch，由 core 归 outcome_unknown
+        sendWritePostDispatchError(res);
+      }
+    }
     return;
   }
   if (result.kind === 'deny') {
@@ -262,8 +217,8 @@ export function createWriteGuard(runtime: WriteGuardRuntime = {}): WriteGuardHan
         sendWriteError(res, 503, 'internal_listen_non_loopback', 'INTERNAL_LISTEN_NON_LOOPBACK');
         return;
       }
-      if (policy.state === 'e2e_redeem_only') {
-        void handleRedeemOnly(req, res, policy, body.raw, heldRuntime, seen);
+      if (policy.state === 'e2e_redeem_only' || policy.state === 'dispatch_enabled') {
+        void handleRedeem(req, res, policy, body.raw, heldRuntime, seen);
         return;
       }
       sendWriteError(res, 403, 'write_channel_disabled', policy.reasonCode ?? 'DESKTOP_WRITE_DISABLED');
