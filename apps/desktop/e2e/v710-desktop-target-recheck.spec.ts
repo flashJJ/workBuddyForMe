@@ -78,6 +78,17 @@ async function waitWindows(
   return rows;
 }
 
+/** 观察步截图会恢复并聚焦主窗口；在 planner 返回 desktop_observe 决策前重新把目标窗口置前 */
+async function focusTargetForeground(handle: string, targetTitle: string): Promise<void> {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    await activateWindow(handle);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const row = (await listWindows()).find((item) => item.title.includes(targetTitle));
+    if (row?.isForeground && row.isMinimized !== true) return;
+  }
+  throw new Error(`目标窗口未在前台：${targetTitle}`);
+}
+
 test('TR-3.3 真机 DPI/副屏：副屏负坐标窗口观察→window_focus 绑定已验证目标并前台验证 matched', async () => {
   test.setTimeout(180_000);
   const displays = await listDisplays();
@@ -118,7 +129,12 @@ test('TR-3.3 真机 DPI/副屏：副屏负坐标窗口观察→window_focus 绑�
     '聚焦副屏测试文件窗口 [v710task:secondary-focus]',
     'secondary-focus',
     [
-      { action: 'tool', tool: 'desktop_observe', args: { target: 'window', titleQuery: targetTitle, ttlMs: 30_000 }, reason: '只读观察副屏窗口目标' },
+      {
+        action: 'tool', tool: 'desktop_observe',
+        args: { target: 'window', titleQuery: targetTitle, ttlMs: 30_000 },
+        reason: '只读观察副屏窗口目标',
+        beforeRespond: () => focusTargetForeground(handle, targetTitle),
+      },
       { action: 'tool', tool: 'window_focus', args: { title: targetTitle }, reason: '聚焦副屏目标窗口' },
       { action: 'done', message: '已聚焦副屏窗口', reason: '目标窗口已确认' },
     ],
@@ -212,7 +228,14 @@ test('TR-3.1 真机目标失效：观察后窗口最小化/移动/关闭 → win
         `目标失效负例 ${mode} [v710task:${scriptKey}]`,
         scriptKey,
         [
-          { action: 'tool', tool: 'desktop_observe', args: { target: 'window', titleQuery: targetTitle, ttlMs: 30_000 }, reason: '只读观察目标窗口' },
+          {
+            action: 'tool', tool: 'desktop_observe',
+            args: { target: 'window', titleQuery: targetTitle, ttlMs: 30_000 },
+            reason: '只读观察目标窗口',
+            beforeRespond: async () => {
+              await activateForeground();
+            },
+          },
           {
             action: 'tool', tool: 'window_focus', args: { title: targetTitle }, reason: '目标状态变化后聚焦',
             beforeRespond: () => mutateByMode[mode]!(before),
