@@ -171,7 +171,9 @@ export function createTaskGrantRegistry(options: TaskGrantRegistryOptions = {}):
       grants.delete(scope);
       for (const [grantId, record] of actionGrants) {
         if (record.scope !== scope) continue;
-        if (record.runGeneration === runGeneration) actionGrants.delete(grantId);
+        if (record.runGeneration === undefined || record.runGeneration === runGeneration) {
+          actionGrants.delete(grantId);
+        }
       }
     },
   };

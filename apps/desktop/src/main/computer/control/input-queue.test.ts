@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInputOperationQueue } from './input-queue';
 
 function deferred<T>() {
@@ -67,5 +67,34 @@ describe('v7.8 Task 6 桌面输入串行队列与急停（TR-6.3）', () => {
     await first.catch(() => undefined);
     await expect(queue.enqueue(async () => 'ok')).resolves.toBe('ok');
     expect(queue.pendingCount()).toBe(0);
+  });
+
+  it('v7.10 Task 5：入队 deadline 过期在真正执行前拒绝；急停同步递增 stop epoch 且旧任务不跨代执行', async () => {
+    const queue = createInputOperationQueue();
+    expect(queue.currentStopEpoch()).toBe(0);
+    const expiredRan = vi.fn();
+    await expect(
+      queue.enqueue(async () => { expiredRan(); return 'x'; }, { deadline: Date.now() - 1 }),
+    ).rejects.toMatchObject({ code: 'input_lease_expired', status: 503 });
+    expect(expiredRan).not.toHaveBeenCalled();
+    await expect(
+      queue.enqueue(async () => 'fresh', { deadline: Date.now() + 5_000 }),
+    ).resolves.toBe('fresh');
+
+    const gate = deferred<void>();
+    const order: string[] = [];
+    const active = queue.enqueue(async () => {
+      order.push('a-start');
+      await gate.promise;
+    });
+    const queued = queue.enqueue(async () => { order.push('b'); return 'b'; });
+    queue.emergencyStop();
+    expect(queue.currentStopEpoch()).toBe(1);
+    gate.resolve();
+    await active.catch(() => undefined);
+    await expect(queued).rejects.toMatchObject({ code: 'input_aborted', status: 409 });
+    expect(order).toEqual(['a-start']);
+    await expect(queue.enqueue(async () => 'after-stop')).resolves.toBe('after-stop');
+    expect(queue.currentStopEpoch()).toBe(1);
   });
 });

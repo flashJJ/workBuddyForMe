@@ -38,11 +38,20 @@ export function startComputerChannel(options: {
   internalCloseBrowserSession?: (runId: string) => Promise<void> | void;
   /** v7.10 Task 0（TR-0.7）：启动矩阵评估结果；缺省 disabled 403 */
   writeChannelPolicy?: DesktopWriteChannelPolicy;
+  /** v7.10 Task 5：桌面本地急停 stop epoch（redeem 窗口内变化→pre_execution 拒绝） */
+  localStopEpoch?: () => number;
+  /** v7.10 Task 5：dispatch_enabled 授权写开始前通知 leaseUntil（input 队列 deadline 与之一致） */
+  onWriteLease?: (leaseUntil: number) => void;
+  /** 可注入时钟（毫秒）；缺省 Date.now */
+  now?: () => number;
 }): Promise<ComputerChannel> {
   const token = options.token ?? randomBytes(24).toString('hex');
   const handleWrite = createWriteGuard({
     internalToken: options.internalToken,
-    onAuthorizedWrite: async ({ route, args, res }) => {
+    ...(options.localStopEpoch ? { localStopEpoch: options.localStopEpoch } : {}),
+    ...(options.now ? { now: options.now } : {}),
+    onAuthorizedWrite: async ({ route, args, res, leaseUntil }) => {
+      options.onWriteLease?.(leaseUntil);
       await executeAuthorizedWrite(route, args, options.handlers, res);
     },
   });
@@ -136,6 +145,17 @@ async function executeAuthorizedWrite(
     }
     sendJson(res, 200, result);
   } catch (error) {
+    // v7.10 Task 5：队列在真正调用 nut-js 前拒绝（停止/超租约）→ 明确 pre_execution，不谎称结果未知
+    const code = (error as { code?: unknown }).code;
+    const status = (error as { status?: unknown }).status;
+    if (
+      typeof code === 'string' &&
+      typeof status === 'number' &&
+      (code === 'input_aborted' || code === 'input_lease_expired' || code === 'input_stop_epoch_changed')
+    ) {
+      sendWriteError(res, status, 'write_channel_unavailable', code.toUpperCase());
+      return;
+    }
     console.error(`[wbfm] 控制通道写路由 ${route.path} 执行失败:`, error);
     sendWritePostDispatchError(res);
   }

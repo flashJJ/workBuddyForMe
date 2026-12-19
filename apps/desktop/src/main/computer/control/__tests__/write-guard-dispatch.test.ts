@@ -193,4 +193,89 @@ describe('v7.10 Task 4：dispatch_enabled 写路由在线 redeem 后执行真实
     expect(fakeCore.requests).toHaveLength(0);
     expect(mouseClick).not.toHaveBeenCalled();
   });
+
+  it('v7.10 Task 5：本地急停 stop epoch 在 redeem 窗口内变化 → 403 ticket_denied pre_execution，不调用 handler', async () => {
+    const fakeCore = await startFakeCore(200, { decision: 'allow', leaseUntil: Date.now() + 5_000 });
+    const handler = vi.fn(async () => ({ ok: true as const }));
+    let calls = 0;
+    channel = await startComputerChannel({
+      handlers: { mouseClick: handler } as unknown as ComputerChannelHandlers,
+      internalToken: INTERNAL,
+      writeChannelPolicy: { state: 'dispatch_enabled', coreUrl: fakeCore.url },
+      localStopEpoch: () => (++calls === 1 ? 0 : 1),
+    });
+    const normalized = normalizedClick();
+    const res = await fetch(`${channel.url}${normalized.route}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${channel.token}`,
+        'x-wbfm-action-ticket': TICKET,
+      },
+      body: normalized.canonical,
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      ok: false,
+      phase: 'pre_execution',
+      errorCode: 'ticket_denied',
+      reasonCode: 'STOP_EPOCH_CHANGED',
+    });
+    expect(handler).not.toHaveBeenCalled();
+    expect(calls).toBe(2);
+  });
+
+  it('v7.10 Task 5：输入队列在 nut-js 前拒绝（停止/超租约）→ pre_execution 而非 post_dispatch', async () => {
+    const fakeCore = await startFakeCore(200, { decision: 'allow', leaseUntil: Date.now() + 5_000 });
+    const aborted = vi.fn(async () => {
+      const error = new Error('input_aborted') as Error & { status?: number; code?: string };
+      error.status = 409;
+      error.code = 'input_aborted';
+      throw error;
+    });
+    const started = await startChannel(fakeCore.url, { mouseClick: aborted });
+    const normalized = normalizedClick();
+    const res = await fetch(`${started.url}${normalized.route}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${started.token}`,
+        'x-wbfm-action-ticket': TICKET,
+      },
+      body: normalized.canonical,
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      ok: false,
+      phase: 'pre_execution',
+      errorCode: 'write_channel_unavailable',
+      reasonCode: 'INPUT_ABORTED',
+    });
+  });
+
+  it('v7.10 Task 5：onWriteLease 在 handler 调用前收到 redeem leaseUntil（输入队列 deadline 同源）', async () => {
+    const leaseUntil = Date.now() + 5_000;
+    const fakeCore = await startFakeCore(200, { decision: 'allow', leaseUntil });
+    const leases: number[] = [];
+    const handler = vi.fn(async () => ({ ok: true as const }));
+    channel = await startComputerChannel({
+      handlers: { mouseClick: handler } as unknown as ComputerChannelHandlers,
+      internalToken: INTERNAL,
+      writeChannelPolicy: { state: 'dispatch_enabled', coreUrl: fakeCore.url },
+      onWriteLease: (until) => leases.push(until),
+    });
+    const normalized = normalizedClick();
+    const res = await fetch(`${channel.url}${normalized.route}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${channel.token}`,
+        'x-wbfm-action-ticket': TICKET,
+      },
+      body: normalized.canonical,
+    });
+    expect(res.status).toBe(200);
+    expect(leases).toEqual([leaseUntil]);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
 });

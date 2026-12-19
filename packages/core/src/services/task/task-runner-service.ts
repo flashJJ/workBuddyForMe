@@ -6,6 +6,7 @@ import { runTaskLoop } from '../../agent/task-loop';
 import { createTaskLoopControl, type TaskLoopControl, type TaskLoopEvent, type TaskLoopParams } from '../../agent/control';
 import type { TaskPlanner } from '../../agent/types';
 import { createRunEventBus, type RunEventBus } from '../../agents/runtime/run-event-bus';
+import type { DesktopRunControlRegistry } from '../action-tickets/index';
 
 /**
  * v2.8：任务运行改为服务端持有（server-owned job）。
@@ -24,6 +25,8 @@ interface ActiveRun {
   done: Promise<void>;
   /** 当前已广播帧数（= seq 上界） */
   seq: number;
+  /** v7.10 Task 5：本 run 控制代际（stopEpoch/runGeneration 由 runControl 统一推进） */
+  runGeneration: number;
 }
 
 export interface TaskStartParams {
@@ -63,6 +66,8 @@ export interface TaskRunnerDeps {
   ownerId?: string;
   /** v2.8：终端回调（完成回投；只调用一次） */
   onComplete?: (run: TaskRunView) => void;
+  /** v7.10 Task 5：运行控制代际（stop/stopAll/急停推进 stopEpoch，redeem 复核同一来源） */
+  runControl?: DesktopRunControlRegistry;
 }
 
 const TERMINAL = new Set(['completed', 'failed', 'stopped']);
@@ -116,9 +121,10 @@ export function createTaskRunnerService(
         // 同步异常同样吞掉
       }
       try {
-        // v7.10 Task 2：终态/失败收敛清理任务授权与未用票据，失败不得阻断终态
-        deps.taskGrants?.clear(latest.id);
-        deps.cancelRunTickets?.(latest.id);
+        // v7.10 Task 2/5：终态/失败收敛仅清理自身 runId+runGeneration 的授权与未用票据
+        extra.runControl?.releaseRun(latest.id, entry.runGeneration);
+        deps.taskGrants?.clearRun(latest.id, entry.runGeneration);
+        deps.cancelRunTickets?.(latest.id, entry.runGeneration);
       } catch {
         // 清理异常吞掉
       }
@@ -133,12 +139,17 @@ export function createTaskRunnerService(
       const control = createTaskLoopControl();
       const abort = new AbortController();
       const bus = createRunEventBus<TaskLoopEvent>();
+      const runState = extra.runControl?.beginRun(params.run.id) ?? {
+        runGeneration: 1,
+        stopEpoch: 1,
+      };
       const entry: ActiveRun = {
         control,
         abort,
         bus,
         seq: 0,
         done: Promise.resolve(),
+        runGeneration: runState.runGeneration,
       };
       active.set(params.run.id, entry);
       repo.setLease(
@@ -163,6 +174,8 @@ export function createTaskRunnerService(
         visionCapable: params.visionCapable,
         signal: abort.signal,
         control,
+        runGeneration: runState.runGeneration,
+        stopEpoch: runState.stopEpoch,
         ...(params.observeToolName ? { observeToolName: params.observeToolName } : {}),
         ...(params.knowledgeBaseIds !== undefined
           ? { knowledgeBaseIds: params.knowledgeBaseIds }
@@ -202,6 +215,12 @@ export function createTaskRunnerService(
     stop(runId) {
       const entry = active.get(runId);
       if (!entry) return false;
+      extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration });
+      try {
+        deps.cancelRunTickets?.(runId, entry.runGeneration);
+      } catch {
+        // 取消失败不阻断停止
+      }
       entry.control.stop();
       entry.abort.abort();
       return true;
@@ -223,7 +242,13 @@ export function createTaskRunnerService(
 
     stopAll() {
       const count = active.size;
-      for (const entry of active.values()) {
+      for (const [runId, entry] of active) {
+        extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration });
+        try {
+          deps.cancelRunTickets?.(runId, entry.runGeneration);
+        } catch {
+          // 取消失败不阻断急停
+        }
         entry.control.stop();
         entry.abort.abort();
       }

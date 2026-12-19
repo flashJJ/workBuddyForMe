@@ -64,6 +64,10 @@ export interface WriteGuardRuntime {
   redeem?: RedeemActionTicketFn;
   /** 通道级防重集合；缺省新建，跨请求保留 */
   seenTickets?: Set<string>;
+  /** v7.10 Task 5：桌面本地急停 stop epoch（redeem 期间变化→拒绝执行 handler，pre_execution） */
+  localStopEpoch?: () => number;
+  /** 可注入时钟（毫秒）；缺省 Date.now */
+  now?: () => number;
   /** v7.10 Task 4：dispatch_enabled 下 redeem allow 后的真实写执行回调（control-channel 注入） */
   onAuthorizedWrite?: (input: AuthorizedWriteInput) => Promise<void> | void;
 }
@@ -137,6 +141,8 @@ async function handleRedeem(
   rememberTicket(seen, ticketId);
   const bodyHash = createHash('sha256').update(raw).digest('hex');
   const redeem = runtime.redeem ?? redeemActionTicket;
+  const now = runtime.now ?? Date.now;
+  const stopEpochAtStart = runtime.localStopEpoch?.() ?? 0;
   let result;
   try {
     result = await redeem({
@@ -153,7 +159,12 @@ async function handleRedeem(
       sendWriteError(res, 503, 'write_channel_unavailable', 'E2E_WRITE_DISPATCH_DISABLED_TASK0');
       return;
     }
-    if (Date.now() > result.leaseUntil) {
+    // v7.10 Task 5：本地急停（Ctrl+Alt+Esc）同步递增 stop epoch；redeem 窗口内变化则拒绝执行 handler
+    if ((runtime.localStopEpoch?.() ?? 0) !== stopEpochAtStart) {
+      sendWriteError(res, 403, 'ticket_denied', 'STOP_EPOCH_CHANGED');
+      return;
+    }
+    if (now() > result.leaseUntil) {
       sendWriteError(res, 503, 'write_channel_unavailable', 'LEASE_EXPIRED');
       return;
     }

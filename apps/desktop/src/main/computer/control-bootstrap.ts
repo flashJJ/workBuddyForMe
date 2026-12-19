@@ -60,6 +60,10 @@ export async function startComputerControl(deps: {
   onGeometryChange?: (subscribe: (listener: () => void) => () => void) => void;
 }): Promise<ComputerControl> {
   const inputQueue = createInputOperationQueue();
+  // v7.10 Task 5：最近一次授权写的 leaseUntil，作为输入队列 deadline（与 redeem allow 的 1000ms 租约一致）
+  let activeLeaseDeadline: number | undefined;
+  const leaseOptions = () =>
+    activeLeaseDeadline !== undefined ? { deadline: activeLeaseDeadline } : undefined;
   let overlay: ClickOverlay | null = null;
   let channel: ComputerChannel | null = null;
   let discoveryFile: string | null = null;
@@ -139,7 +143,7 @@ export async function startComputerControl(deps: {
       },
       displaysList: async () => displayGeometry.getSnapshot(),
       mouseMove: async ({ x, y }) => {
-        await inputQueue.enqueue((signal) => input.moveMouse(x, y, signal));
+        await inputQueue.enqueue((signal) => input.moveMouse(x, y, signal), leaseOptions());
         return { ok: true as const };
       },
       mouseClick: async ({ x, y, button, double }) => {
@@ -147,20 +151,20 @@ export async function startComputerControl(deps: {
           await input.moveMouse(x, y, signal);
           overlay?.showClick(x, y);
           await input.click(button, double, signal);
-        });
+        }, leaseOptions());
         return { ok: true as const };
       },
       mouseScroll: async ({ dx, dy }) => {
-        await inputQueue.enqueue((signal) => input.scroll(dx, dy, signal));
+        await inputQueue.enqueue((signal) => input.scroll(dx, dy, signal), leaseOptions());
         return { ok: true as const };
       },
       mousePosition: () => input.getMousePosition(),
       keyboardType: async ({ text }) => {
-        await inputQueue.enqueue((signal) => input.typeText(text, signal));
+        await inputQueue.enqueue((signal) => input.typeText(text, signal), leaseOptions());
         return { ok: true as const };
       },
       keyboardPress: async ({ keys }) => {
-        await inputQueue.enqueue((signal) => input.pressKeys(keys, signal));
+        await inputQueue.enqueue((signal) => input.pressKeys(keys, signal), leaseOptions());
         return { ok: true as const };
       },
       windowList: readWindowList,
@@ -187,6 +191,10 @@ export async function startComputerControl(deps: {
         await browserSessions.close(runId);
       },
       writeChannelPolicy: deps.writeChannelPolicy,
+      localStopEpoch: () => inputQueue.currentStopEpoch(),
+      onWriteLease: (leaseUntil) => {
+        activeLeaseDeadline = leaseUntil;
+      },
     });
     discoveryFile = resolveComputerChannelFile(deps.userDataDir, deps.isPackaged);
     writeChannelDiscovery(discoveryFile, {

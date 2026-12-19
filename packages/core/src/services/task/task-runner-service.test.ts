@@ -259,7 +259,7 @@ describe('TaskRunnerService（v2.8 服务端持有）', () => {
     await drain(svc.start({ run, planner, allowedTools: [], visionCapable: false }));
     await svc.awaitCompletion(run.id);
     expect(latest(run.id).status).toBe('failed');
-    expect(cancelRunTickets).toHaveBeenCalledWith(run.id);
+    expect(cancelRunTickets).toHaveBeenCalledWith(run.id, 1);
     expect(ticketStore.get(issued.ticketId)?.state).toBe('cancelled');
     expect(taskGrants.isGranted('window_list', run.id)).toBe(false);
     expect(taskGrants.listActionGrants(run.id)).toEqual([]);
