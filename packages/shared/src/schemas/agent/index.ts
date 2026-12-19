@@ -2,6 +2,7 @@
 export * from './agent';
 export * from './agent-binding';
 export * from './desktop-action';
+export * from './desktop/action-contract';
 export {
   parseStrictJsonObject,
   isPlainObject,

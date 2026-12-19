@@ -8,9 +8,19 @@ import {
 import { KEY_NAMES, MOUSE_BUTTONS, SCREEN_SNAPSHOT_SCOPES } from '../media/computer';
 import { sha256Utf8 } from './desktop-action-hash';
 import {
+  DESKTOP_ACTION_META,
+  type DesktopActionAccess,
+  type DesktopActionToolName,
+} from './desktop/action-meta';
+import {
   deepFreeze, findTrustedFieldPath, hasLoneSurrogate, isPlainObject,
   parseStrictJsonObject, validateJsonTree,
 } from './desktop-action-json';
+export {
+  DESKTOP_ACTION_META, DESKTOP_FLOW_BANNED_TOOLS, DESKTOP_READ_TOOL_NAMES, DESKTOP_WRITE_TOOL_NAMES,
+  type DesktopActionAccess, type DesktopActionMeta, type DesktopActionReadToolName,
+  type DesktopActionToolName, type DesktopActionWriteToolName,
+} from './desktop/action-meta';
 /**
  * v7.10 Task 0：桌面动作唯一规范化/默认值/严格校验来源（契约见 r1-design-closure §5）。
  * 所有桌面工具（含只读）统一经 normalizeDesktopAction；本文件保持浏览器可导入，不依赖 node:crypto。
@@ -31,44 +41,6 @@ export const TRUSTED_ARG_FIELDS = Object.freeze([
   'leaseUntil', 'allowDomains', 'denyDomains',
 ] as const);
 const TRUSTED_ARG_FIELD_SET: ReadonlySet<string> = new Set<string>(TRUSTED_ARG_FIELDS);
-/** 读/写桌面工具 → 路由（读工具 access=read/permission=read；写工具 access=write/permission=danger）。 */
-const READ_TOOL_ROUTES = {
-  screen_snapshot: '/screen/snapshot', window_list: '/windows/list', uia_list: '/uia/list',
-  browser_read: '/browser/read', browser_snapshot: '/browser/snapshot', browser_observe: '/browser/observe',
-} as const;
-const WRITE_TOOL_ROUTES = {
-  mouse_move: '/input/mouse-move', mouse_click: '/input/mouse-click', mouse_scroll: '/input/mouse-scroll',
-  keyboard_type: '/input/keyboard-type', keyboard_press: '/input/keyboard-press', window_focus: '/windows/focus',
-  app_launch: '/app/launch', browser_open: '/browser/open', browser_click: '/browser/click',
-  browser_type: '/browser/type', browser_close: '/browser/close',
-} as const;
-export type DesktopActionReadToolName = keyof typeof READ_TOOL_ROUTES;
-export type DesktopActionWriteToolName = keyof typeof WRITE_TOOL_ROUTES;
-export type DesktopActionToolName = DesktopActionReadToolName | DesktopActionWriteToolName;
-export type DesktopActionAccess = 'read' | 'write';
-export interface DesktopActionMeta {
-  readonly toolName: DesktopActionToolName;
-  readonly route: string;
-  readonly access: DesktopActionAccess;
-  readonly permission: 'read' | 'danger';
-}
-function buildMeta(
-  routes: Record<string, string>,
-  access: DesktopActionAccess,
-): Record<string, DesktopActionMeta> {
-  const permission = access === 'read' ? ('read' as const) : ('danger' as const);
-  const entries = Object.entries(routes).map(([toolName, route]) => [
-    toolName,
-    Object.freeze({ toolName: toolName as DesktopActionToolName, route, access, permission }),
-  ]);
-  return Object.fromEntries(entries) as Record<string, DesktopActionMeta>;
-}
-/** 17 个桌面工具的元数据（6 只读 + 11 写；写工具一律 danger）。 */
-export const DESKTOP_ACTION_META: Readonly<Record<DesktopActionToolName, DesktopActionMeta>> =
-  Object.freeze({
-    ...buildMeta(READ_TOOL_ROUTES, 'read'),
-    ...buildMeta(WRITE_TOOL_ROUTES, 'write'),
-  }) as Record<DesktopActionToolName, DesktopActionMeta>;
 /** 受信任上下文：仅 core 服务端构造；runId 仅 browser_* 消费，policyDomains 仅 browser_open 消费。 */
 export interface DesktopTrustedContext {
   runId?: string;

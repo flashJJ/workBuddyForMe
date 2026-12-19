@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FLOW_UNATTENDED_POLICY_MODES } from '../../types/flow';
+import { DESKTOP_FLOW_BANNED_TOOLS } from '../agent/desktop/action-meta';
 
 /**
  * v0.9 Flow Serving 契约：对外端点配置与无人值守策略。
@@ -10,23 +11,8 @@ import { FLOW_UNATTENDED_POLICY_MODES } from '../../types/flow';
 export const FLOW_ENDPOINT_SYNC_TIMEOUT = { min: 5_000, max: 120_000, default: 60_000 } as const;
 export const FLOW_ENDPOINT_RATE_LIMIT = { min: 1, max: 600, default: 30 } as const;
 
-/** 桌面控制类工具：任何无人值守策略都不允许自动放行（需有人链路操作）；v7.10 补齐 browser 写工具 */
-export const FLOW_DESKTOP_CONTROL_TOOLS = [
-  'screen_snapshot',
-  'mouse_move',
-  'mouse_click',
-  'mouse_scroll',
-  'keyboard_type',
-  'keyboard_press',
-  'window_list',
-  'window_focus',
-  'uia_list',
-  'app_launch',
-  'browser_open',
-  'browser_click',
-  'browser_type',
-  'browser_close',
-] as const;
+/** 桌面控制类工具：任何无人值守策略都不允许自动放行（v7.10 由路由↔工具元数据单一来源派生） */
+export const FLOW_DESKTOP_CONTROL_TOOLS = DESKTOP_FLOW_BANNED_TOOLS;
 
 const toolNameSchema = z
   .string()
