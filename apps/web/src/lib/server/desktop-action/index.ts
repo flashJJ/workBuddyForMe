@@ -74,6 +74,16 @@ export function getWebDesktopActionRuntime(options?: {
     revalidateTarget: ports.revalidateTarget,
     verifier: ports.verifier,
     dispatch,
+    // v7.10 Task 5：task/chat/flow/subagent 统一 runControl 代际（已登记 run 必须活跃且代际匹配）
+    getRunState: ({ runId, runGeneration }) => {
+      const state = runControlRef?.get(runId);
+      if (!state) return null;
+      return {
+        stopped: state.stopped || state.runGeneration !== runGeneration,
+        stopEpoch: state.stopEpoch,
+        runGeneration: state.runGeneration,
+      };
+    },
   };
   setDesktopActionRuntime(runtime);
   setActionTicketRedeemRecheck(

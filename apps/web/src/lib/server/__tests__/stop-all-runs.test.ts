@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from 'vitest';
+import { DesktopRunControlRegistry } from '@wbfm/core/services';
+import { createStopAllRuns } from '../desktop-action/stop-all-runs';
+
+describe('v7.10 Task 5：stop-all 统一停止 task/chat/flow/subagent', () => {
+  it('推进全部已登记 run 的 stopEpoch、触发中止回调、按代际取消票据并停止角色/流程/外部代理', () => {
+    const desktopRunControl = new DesktopRunControlRegistry();
+    const chat = desktopRunControl.beginRun('chat-1');
+    const flow = desktopRunControl.beginRun('flow-1');
+    const subagent = desktopRunControl.beginRun('subagent-1');
+    const aborts: string[] = [];
+    desktopRunControl.registerAbort('chat-1', chat.runGeneration, (reason) => aborts.push(`chat:${reason}`));
+    desktopRunControl.registerAbort('flow-1', flow.runGeneration, (reason) => aborts.push(`flow:${reason}`));
+    desktopRunControl.registerAbort('subagent-1', subagent.runGeneration, (reason) =>
+      aborts.push(`subagent:${reason}`),
+    );
+    const cancelRunTickets = vi.fn();
+    const taskStopAll = vi.fn(() => 2);
+    const flowCancel = vi.fn(() => true);
+    const subagentCancelAll = vi.fn(() => 1);
+    const stopAll = createStopAllRuns({
+      desktopRunControl,
+      cancelRunTickets,
+      taskRunner: { stopAll: taskStopAll },
+      flowRunner: { activeRunIds: () => ['flow-1'], cancel: flowCancel },
+      subagentRuns: { cancelAll: subagentCancelAll },
+    });
+
+    expect(stopAll()).toBe(3);
+    expect(aborts.sort()).toEqual(['chat:stop_all', 'flow:stop_all', 'subagent:stop_all']);
+    expect(cancelRunTickets).toHaveBeenCalledWith('chat-1', chat.runGeneration);
+    expect(cancelRunTickets).toHaveBeenCalledWith('flow-1', flow.runGeneration);
+    expect(cancelRunTickets).toHaveBeenCalledWith('subagent-1', subagent.runGeneration);
+    expect(taskStopAll).toHaveBeenCalledTimes(1);
+    expect(flowCancel).toHaveBeenCalledWith('flow-1');
+    expect(subagentCancelAll).toHaveBeenCalledTimes(1);
+    for (const id of ['chat-1', 'flow-1', 'subagent-1']) {
+      expect(desktopRunControl.checkTicket({
+        runId: id, runGeneration: 1, stopEpoch: 1,
+      })).toEqual({ ok: false, reasonCode: 'STOP_EPOCH_CHANGED' });
+    }
+    // 幂等：无活跃运行再次急停不重复推进/报错
+    expect(createStopAllRuns({
+      desktopRunControl,
+      taskRunner: { stopAll: () => 0 },
+      flowRunner: { activeRunIds: () => [], cancel: () => false },
+      subagentRuns: { cancelAll: () => 0 },
+    })()).toBe(0);
+  });
+});

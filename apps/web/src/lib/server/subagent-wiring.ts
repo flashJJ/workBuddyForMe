@@ -48,6 +48,8 @@ export function createSubagentRunsForApp(input: SubagentWiringInput) {
     settings: createSettingsService(input.deps),
     audit: input.deps.audit,
     dataRoot,
+    ...(input.deps.desktopRunControl ? { desktopRunControl: input.deps.desktopRunControl } : {}),
+    ...(input.deps.cancelRunTickets ? { cancelRunTickets: input.deps.cancelRunTickets } : {}),
     providerFactory,
   });
 }

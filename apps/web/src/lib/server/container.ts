@@ -29,6 +29,7 @@ import {
 import { createChatOrchestrator, createContextCompactionService } from '@wbfm/core/chat';
 import { createCapabilityServiceForApp } from './capability-wiring';
 import { createSubagentRunsForApp } from './subagent-wiring';
+import { createStopAllRuns } from './desktop-action/stop-all-runs';
 import { createSandboxRuntime } from './sandbox';
 import { createMilestoneService } from '@wbfm/core/emotion';
 import { createAgentRunService, createSubagentProviderRegistry } from '@wbfm/core/agents';
@@ -110,7 +111,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   deps.pet = createPetServerBridge(db, motionsService);
   const attachments = createAttachmentService(deps); deps.artifacts = attachments; deps.audit = audit;
   const desktopRunControl = new DesktopRunControlRegistry();
-  deps.closeBrowserSession = closeBrowserSession; deps.cancelRunTickets = cancelWebDesktopActionRun; getWebDesktopActionRuntime({ runControl: desktopRunControl });
+  deps.closeBrowserSession = closeBrowserSession; deps.cancelRunTickets = cancelWebDesktopActionRun; deps.desktopRunControl = desktopRunControl; getWebDesktopActionRuntime({ runControl: desktopRunControl });
   const settingsService = createSettingsService(deps);
   // v5.2 M5：沙箱运行时（策略/健康/审计），供外部代理与状态 API 复用
   const sandbox = createSandboxRuntime({ db, audit, settings: settingsService });
@@ -200,8 +201,9 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const rateLimiter = createRateLimiter();
   const stageScenes = createStageSceneService(deps);
   const modPacks = createModPackService({ db, stageScenes }); const schedules = createSchedulesService(deps);
-  const meetingClosure = createMeetingClosureService({ db, workflows, flowRunner, schedules });
-  const branches = createRecoveredBranchService(deps);
+  const meetingClosure = createMeetingClosureService({ db, workflows, flowRunner, schedules }); const branches = createRecoveredBranchService(deps);
+  const subagentRuns = createSubagentRunsForApp({ deps, providers: subagentProviders, approvals, workSignals, sessionLog, completions, sandbox });
+  const stopAllRuns = createStopAllRuns({ desktopRunControl, ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}), taskRunner, flowRunner, subagentRuns });
   const runtimeWiring = createFlowRuntimeWiring({
     db,
     workflows,
@@ -228,8 +230,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     sessionExport,
     runGraph: createRunGraphService(deps),
     capabilities,
-    subagentProviders,
-    subagentRuns: createSubagentRunsForApp({ deps, providers: subagentProviders, approvals, workSignals, sessionLog, completions, sandbox }),
+    subagentProviders, subagentRuns, stopAllRuns,
     sandbox,
     skills,
     breakers,

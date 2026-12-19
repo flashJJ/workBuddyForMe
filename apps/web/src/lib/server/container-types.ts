@@ -113,6 +113,8 @@ export interface ServiceContainer {
   breakers: ReturnType<typeof createToolBreaker>;
   taskGrants: ReturnType<typeof createTaskGrantRegistry>;
   taskRunner: ReturnType<typeof createTaskRunnerService>;
+  /** v7.10 Task 5：统一急停全部活跃运行（task/chat/flow/外部代理） */
+  stopAllRuns: () => number;
   agentRuns: ReturnType<typeof createAgentRunService>;
   relationshipMilestones: ReturnType<typeof createMilestoneService>;
   meetings: ReturnType<typeof createMeetingService>;
