@@ -15,6 +15,7 @@ import {
   toolFailure,
   validateDesktopActionArgs,
 } from './execution-support';
+import type { DesktopRunStateProvider } from '../../tools/guard/desktop-execution-authorizer';
 import type {
   DesktopActionExecutionRecord,
   DesktopActionGateMeta,
@@ -197,13 +198,16 @@ export async function executeGatedDesktopAction(
     });
   }
 
-  const getRunState =
-    runtime.getRunState ??
-    (({ runGeneration }: { runId: string; runGeneration: number }) => ({
-      stopped: scope.isStopped?.() === true || input.signal?.aborted === true,
-      stopEpoch: scope.stopEpoch,
-      runGeneration,
-    }));
+  // v7.10 P2-5：动态运行态 provider 必需（缺失 → authorizer 失败关闭 desktop_run_state_unavailable）；
+  // 不再用静态 scope.stopEpoch 兜底，避免复核等待期间仅 stopEpoch 变化时漏检。
+  const provider = runtime.getRunState as DesktopRunStateProvider | undefined;
+  const getRunState: DesktopRunStateProvider | undefined = provider
+    ? (query) => {
+        const state = provider(query);
+        if (!state) return null;
+        return { ...state, stopped: state.stopped || scope.isStopped?.() === true || input.signal?.aborted === true };
+      }
+    : undefined;
 
   let guardErrorCode: EntryToolErrorCode | undefined;
   let result: ToolResult | undefined;
@@ -223,7 +227,7 @@ export async function executeGatedDesktopAction(
           attemptGrants: runtime.attemptGrants,
           ticketStore: runtime.ticketStore,
           ...(runtime.revalidateTarget ? { revalidateTarget: runtime.revalidateTarget } : {}),
-          getRunState,
+          ...(getRunState ? { getRunState } : {}),
         },
         ...(guardedDispatch ? { dispatch: guardedDispatch } : {}),
         ...(scope.trustedContext ? { trustedContext: scope.trustedContext } : {}),

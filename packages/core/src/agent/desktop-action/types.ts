@@ -64,7 +64,8 @@ export interface DesktopActionRuntime {
   attemptGrants: AttemptGrantStore;
   ticketStore: Pick<TicketStore, 'issue' | 'get' | 'cancel' | 'markOutcomeUnknown'>;
   revalidateTarget?: DesktopTargetRevalidator;
-  getRunState?: DesktopRunStateProvider;
+  /** v7.10 P2-5：运行态/停止代际 provider 必需；缺失时执行链失败关闭，不再回退静态 scope.stopEpoch */
+  getRunState: DesktopRunStateProvider;
   /** 受信分发回调；缺省时 GuardedToolExecutor 返回 desktop_write_unavailable，绝不调用裸工具 */
   dispatch?: (input: GuardedToolDispatchInput) => Promise<ToolResult> | ToolResult;
   indicator?: TaskActionIndicator;

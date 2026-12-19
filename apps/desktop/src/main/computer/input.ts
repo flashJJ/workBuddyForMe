@@ -9,10 +9,36 @@ import type { KeyName, MouseButton } from '@wbfm/shared/schemas';
 export interface InputBackend {
   moveMouse(x: number, y: number, signal?: AbortSignal): Promise<void>;
   getMousePosition(): Promise<{ x: number; y: number }>;
-  click(button: MouseButton, double: boolean, signal?: AbortSignal): Promise<void>;
+  /** 可中止的发送前等待（不产生任何物理副作用；点击编排在移动光标前先等待） */
+  waitBeforeAction(signal?: AbortSignal): Promise<void>;
+  click(
+    button: MouseButton,
+    double: boolean,
+    signal?: AbortSignal,
+    options?: { skipPreActionDelay?: boolean },
+  ): Promise<void>;
   scroll(dx: number, dy: number, signal?: AbortSignal): Promise<void>;
   typeText(text: string, signal?: AbortSignal): Promise<void>;
   pressKeys(keys: KeyName[], signal?: AbortSignal): Promise<void>;
+}
+
+/**
+ * v7.10 P2-2：鼠标点击编排统一入口。
+ * 发送前等待先于任何物理副作用：等待期间急停 → 不移动光标/不显示指示/不点击（可诚实归 pre_execution）。
+ * 等待结束即进入已发送阶段：moveMouse + onBeforeClick + click 连续执行，不再在两步之间因 abort 只做一半。
+ */
+export async function clickAtPoint(
+  input: Pick<InputBackend, 'waitBeforeAction' | 'moveMouse' | 'click'>,
+  point: { x: number; y: number },
+  button: MouseButton,
+  double: boolean,
+  signal?: AbortSignal,
+  onBeforeClick?: (x: number, y: number) => void,
+): Promise<void> {
+  await input.waitBeforeAction(signal);
+  await input.moveMouse(point.x, point.y);
+  onBeforeClick?.(point.x, point.y);
+  await input.click(button, double, undefined, { skipPreActionDelay: true });
 }
 
 /** v7.8 Task 6：急停取消的待执行输入；已发出的点击/按键无法撤回 */
@@ -138,9 +164,15 @@ export function createNutInputBackend(options: NutInputOptions = {}): InputBacke
       return { x: Math.round(p.x), y: Math.round(p.y) };
     },
 
-    async click(button, double, signal) {
+    async waitBeforeAction(signal) {
       await beforeAction(signal);
-      ensureNotAborted(signal);
+    },
+
+    async click(button, double, signal, options) {
+      if (!options?.skipPreActionDelay) {
+        await beforeAction(signal);
+        ensureNotAborted(signal);
+      }
       const b = BUTTON_MAP[button];
       if (double) await mouse.doubleClick(b);
       else await mouse.click(b);

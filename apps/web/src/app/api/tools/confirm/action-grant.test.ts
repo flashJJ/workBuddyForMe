@@ -120,4 +120,51 @@ describe('v7.10 Task 2：工具确认端点 ActionBinding 任务授权', () => {
     expect(services.taskGrants.isGranted('window_focus', 'conv-mismatch')).toBe(false);
     expect(services.taskGrants.listActionGrants('conv-mismatch')).toEqual([]);
   });
+
+  it('v7.10 P2-3：客户端 taskScope 与服务端挂起元数据不一致 → 422 且不消费挂起/不写授权', async () => {
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const pending = services.confirmations.request('call-scope-mismatch', undefined, undefined, {
+      actionRequest: {
+        runId: 'run-1',
+        callId: 'call-scope-mismatch',
+        target: { targetId: 'target-1', generation: 1, source: 'window' },
+        action: {
+          server: 'builtin', toolName: 'mouse_click', actionId: 'mouse_click', mode: 'default',
+          risk: 'high', argsHash: 'a'.repeat(64),
+        },
+        requestedAt: new Date().toISOString(),
+        expiresAt,
+        policyHash: 'b'.repeat(64),
+      },
+    });
+    const rejected = await confirmTool(
+      jsonRequest({
+        callId: 'call-scope-mismatch',
+        tool: 'mouse_click',
+        action: 'allow',
+        remember: 'task',
+        taskScope: 'conv-other',
+      }),
+    );
+    expect(rejected.status).toBe(422);
+    expect(services.taskGrants.listActionGrants('conv-other')).toEqual([]);
+    expect(services.taskGrants.listActionGrants('run-1')).toEqual([]);
+
+    // 挂起项未被消费：使用服务端作用域（runId）仍可完成审批并写入精确授权
+    const accepted = await confirmTool(
+      jsonRequest({
+        callId: 'call-scope-mismatch',
+        tool: 'mouse_click',
+        action: 'allow',
+        remember: 'task',
+        taskScope: 'run-1',
+      }),
+    );
+    expect(accepted.status).toBe(200);
+    await expect(pending).resolves.toBe('allow');
+    expect(services.taskGrants.listActionGrants('run-1')).toMatchObject([
+      { scope: 'run-1', toolName: 'mouse_click', targetId: 'target-1', targetGeneration: 1 },
+    ]);
+    expect(services.taskGrants.listActionGrants('conv-other')).toEqual([]);
+  });
 });

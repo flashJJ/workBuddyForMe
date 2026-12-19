@@ -10,6 +10,13 @@ export const POST = defineRoute(async ({ request, services }) => {
   const input = parseBody(toolConfirmSchema, await readJsonBody(request));
   // v7.10 Task 2：resolve 前读取服务器生成的桌面 ActionRequest（用于 remember=task 创建精确 ActionBinding grant）
   const meta = services.confirmations.getMeta(input.callId);
+  const pendingAction =
+    input.action === 'allow' && input.remember === 'task' ? meta?.actionRequest : undefined;
+  const serverScope = pendingAction ? (pendingAction.taskScope ?? pendingAction.runId) : undefined;
+  // v7.10 P2-3：桌面动作 remember=task 的作用域只能取服务端挂起元数据；客户端 taskScope 不一致直接拒绝且不消费挂起项
+  if (pendingAction?.action.toolName === input.tool && (!serverScope || input.taskScope !== serverScope)) {
+    throw ApiError.validation('taskScope 与挂起桌面动作的服务端作用域不一致');
+  }
 
   // 1. 先 resolve 挂起项（返回 false 说明 callId 不存在或已超时）
   const ok = services.confirmations.resolve(input.callId, input.action);
@@ -22,12 +29,13 @@ export const POST = defineRoute(async ({ request, services }) => {
     if (input.remember === 'task') {
       const actionRequest = meta?.actionRequest;
       if (actionRequest) {
-        // 桌面写：只写精确 ActionBinding grant（旧 scope→Set<toolName> 不再自动放行）
-        if (actionRequest.action.toolName === input.tool) {
+        // 桌面写：只写精确 ActionBinding grant（旧 scope→Set<toolName> 不再自动放行）；scope 以服务端元数据为准
+        const bindingScope = actionRequest.taskScope ?? actionRequest.runId;
+        if (actionRequest.action.toolName === input.tool && bindingScope) {
           const expiresAt = Date.parse(actionRequest.expiresAt);
           if (Number.isFinite(expiresAt)) {
             services.taskGrants.grantAction({
-              scope: input.taskScope!,
+              scope: bindingScope,
               server: actionRequest.action.server,
               toolName: actionRequest.action.toolName,
               actionId: actionRequest.action.actionId,

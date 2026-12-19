@@ -41,7 +41,7 @@ vi.mock('@nut-tree-fork/nut-js', () => {
   };
 });
 
-import { createNutInputBackend } from './input';
+import { clickAtPoint, createNutInputBackend } from './input';
 
 describe('nut-js 键鼠封装', () => {
   beforeEach(() => {
@@ -133,5 +133,30 @@ describe('nut-js 键鼠封装', () => {
     await b.moveMouse(1, 1);
     await b.scroll(0, 1);
     expect(slept).toEqual([300]);
+  });
+
+  it('v7.10 P2-2：mouse_click 前置等待期间急停不移动光标/不显示指示/不点击', async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const b = backend({ preActionDelayMs: 50, sleep: () => hold });
+    const controller = new AbortController();
+    const indicator = vi.fn();
+    const pending = clickAtPoint(b, { x: 10, y: 20 }, 'left', false, controller.signal, indicator);
+    const assertion = expect(pending).rejects.toMatchObject({ name: 'AbortError', code: 'input_aborted' });
+    controller.abort();
+    await assertion;
+    release();
+    expect(calls).toEqual([]);
+    expect(indicator).not.toHaveBeenCalled();
+  });
+
+  it('v7.10 P2-2：等待结束后的 moveMouse + 指示 + click 连续执行且只等待一次', async () => {
+    const slept: number[] = [];
+    const b = backend({ preActionDelayMs: 30, sleep: async (ms) => void slept.push(ms) });
+    const indicator = vi.fn();
+    await clickAtPoint(b, { x: 3, y: 4 }, 'right', true, undefined, indicator);
+    expect(slept).toEqual([30]);
+    expect(indicator).toHaveBeenCalledWith(3, 4);
+    expect(calls).toEqual(['setPosition:3,4', 'doubleClick:1']);
   });
 });

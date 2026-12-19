@@ -115,7 +115,9 @@ describe('v7.10 Task 4：多入口桌面写矩阵（TR-4.5）', () => {
     expect(forged.dispatch).not.toHaveBeenCalled();
     expect(forgedResult.tool.run).not.toHaveBeenCalled();
 
-    const allowed = makeDesktopRuntime();
+    const allowed = makeDesktopRuntime({
+      getRunState: () => ({ stopped: false, stopEpoch: 3, runGeneration: 2 }),
+    });
     const ok = await runChat({ mode: 'full_access', args: { x: 5, y: 6 }, fixture: allowed });
     expect(allowed.dispatch).toHaveBeenCalledTimes(1);
     expect(ok.tool.run).not.toHaveBeenCalled();

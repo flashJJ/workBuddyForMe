@@ -209,6 +209,29 @@ describe('v7.10 Task 4：受控桌面动作执行（AttemptGrant/ActionContext/G
     expect(recheckFixture.dispatch).not.toHaveBeenCalled();
   });
 
+  it('v7.10 P2-5：运行时缺少 getRunState 时不回退静态 stopEpoch，失败关闭且零 dispatch', async () => {
+    const fixture = makeDesktopRuntime();
+    delete (fixture.runtime as { getRunState?: unknown }).getRunState;
+    const record = await executeGatedDesktopAction({
+      entry: 'task_loop',
+      tool: makeTool('mouse_click'),
+      rawArgs: { x: 5, y: 6 },
+      toolCtx: makeToolCtx(),
+      gate: makeGateMeta('mouse_click', { x: 5, y: 6 }),
+      scope: baseScope(),
+      runtime: fixture.runtime,
+      now: () => NOW,
+    });
+    expect(record).toMatchObject({
+      outcome: 'denied',
+      dispatched: false,
+      guardErrorCode: 'desktop_run_state_unavailable',
+    });
+    expect(record.grantState).toBe('cancelled');
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    expect(makeTool('mouse_click').run).not.toHaveBeenCalled();
+  });
+
   it('浏览器工具在受信任 runId 范围内执行；伪造的 allowDomains/runId 字段不能进入参数', async () => {
     const fixture = makeDesktopRuntime();
     const gate: DesktopActionGateMeta = makeGateMeta(

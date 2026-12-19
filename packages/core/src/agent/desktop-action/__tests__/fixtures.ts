@@ -121,7 +121,7 @@ export function makeDesktopRuntime(
     now,
     ...(options.verifier ? { verifier: options.verifier } : {}),
     ...(options.indicator ? { indicator: options.indicator } : {}),
-    ...(options.getRunState ? { getRunState: options.getRunState } : {}),
+    getRunState: options.getRunState ?? (() => ({ stopped: false, stopEpoch: 1, runGeneration: 1 })),
   };
   return { runtime, dispatch, revalidateTarget, attemptGrants, ticketStore };
 }

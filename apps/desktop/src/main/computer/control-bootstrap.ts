@@ -15,7 +15,7 @@ import {
 } from './control-channel';
 import { captureScreenSnapshot } from './screen';
 import { DisplayGeometryRegistry, adaptUiaElements, adaptWindows } from './display';
-import { createNutInputBackend } from './input';
+import { clickAtPoint, createNutInputBackend } from './input';
 import { createInputOperationQueue } from './control';
 import { listUiaElements } from './uia';
 import { focusWindow, launchApp, listWindows } from './windows';
@@ -148,11 +148,10 @@ export async function startComputerControl(deps: {
         return { ok: true as const };
       },
       mouseClick: async ({ x, y, button, double }) => {
-        await inputQueue.enqueue(async (signal) => {
-          await input.moveMouse(x, y, signal);
-          overlay?.showClick(x, y);
-          await input.click(button, double, signal);
-        }, leaseOptions());
+        await inputQueue.enqueue(
+          (signal) => clickAtPoint(input, { x, y }, button, double, signal, (px, py) => overlay?.showClick(px, py)),
+          leaseOptions(),
+        );
         return { ok: true as const };
       },
       mouseScroll: async ({ dx, dy }) => {
