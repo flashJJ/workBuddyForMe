@@ -40,6 +40,32 @@ const ACTION_TICKET_HEADER = 'x-wbfm-action-ticket';
 const TICKET_RE = /^[A-Za-z0-9_-]{16,128}$/;
 const TRUSTED_SET: ReadonlySet<string> = new Set<string>(TRUSTED_ARG_FIELDS);
 
+/**
+ * v7.10 Task 7：浏览器写路由的 canonical 体按 normalizeDesktopAction 单源合法携带受信任字段
+ * （browser_open：runId/allowDomains/denyDomains；其余 browser 写：runId）；
+ * 仅允许这些顶层字段，嵌套或其他受信任字段一律拒绝。
+ */
+const ROUTE_ALLOWED_TRUSTED_TOP_LEVEL: Readonly<Record<string, readonly string[]>> = {
+  '/browser/open': ['runId', 'allowDomains', 'denyDomains'],
+  '/browser/click': ['runId'],
+  '/browser/type': ['runId'],
+  '/browser/close': ['runId'],
+};
+
+function hasDisallowedTrustedField(
+  value: Record<string, unknown>,
+  route: string,
+): boolean {
+  const allowed = ROUTE_ALLOWED_TRUSTED_TOP_LEVEL[route];
+  if (!allowed || allowed.length === 0) return findTrustedFieldPath(value, TRUSTED_SET) !== null;
+  const allowedSet = new Set(allowed);
+  const rest: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (!allowedSet.has(key)) rest[key] = item;
+  }
+  return findTrustedFieldPath(rest, TRUSTED_SET) !== null;
+}
+
 /** v7.10 Task 0（TR-0.7）：启动矩阵评估后的写通道策略；默认/缺省一律 disabled */
 export type DesktopWriteChannelPolicy =
   | { state: 'disabled'; reasonCode?: string }
@@ -109,7 +135,8 @@ async function handleRedeem(
     );
     return;
   }
-  if (findTrustedFieldPath(parsed.value, TRUSTED_SET) !== null) {
+  const route = (req.url ?? '').split('?')[0] ?? '';
+  if (hasDisallowedTrustedField(parsed.value, route)) {
     sendWriteError(res, 422, 'trusted_field_injected', 'ARG_TRUSTED_FIELD_INJECTED');
     return;
   }
@@ -124,7 +151,6 @@ async function handleRedeem(
     sendWriteError(res, 422, 'non_canonical_body', 'NON_CANONICAL_BODY');
     return;
   }
-  const route = (req.url ?? '').split('?')[0] ?? '';
   if (!isWriteRoutePath(route)) {
     sendWriteError(res, 403, 'write_channel_disabled', 'UNKNOWN_WRITE_ROUTE');
     return;

@@ -132,7 +132,11 @@ async function observeProcess(
   if (processId === undefined && nameContains === undefined) return null;
   let candidates = windows;
   if (processId !== undefined) candidates = candidates.filter((item) => item.processId === processId);
-  if (nameContains !== undefined) candidates = candidates.filter((item) => item.processName.includes(nameContains));
+  if (nameContains !== undefined) {
+    // Windows 进程名大小写不敏感（Get-Process 可返回 Notepad，而参数常为 notepad）
+    const needle = nameContains.toLowerCase();
+    candidates = candidates.filter((item) => item.processName.toLowerCase().includes(needle));
+  }
   const win = candidates[0];
   return {
     kind: 'process',

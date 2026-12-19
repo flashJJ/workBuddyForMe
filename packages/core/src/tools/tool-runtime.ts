@@ -62,8 +62,10 @@ const ALL_TOOLS: Record<string, Tool> = {
 
 // v0.7 M2：键鼠 / 窗口 / UIA 工具组（共用一个控制通道客户端）
 export const computerChannel = createComputerChannelClient();
-/** v7.10 Task 4：桌面观察工具与目标复核共用的 registry 宿主（只读观察登记目标代际） */
-export const computerObservationProvider = new WindowUiaObservationProvider({ channel: computerChannel });
+/** v7.10 Task 4：桌面观察与目标复核共用的 registry 宿主（Next 多 route chunk 经 globalThis 单例共享） */
+const obsGlobal = globalThis as { __WBFM_COMPUTER_OBSERVATION_PROVIDER__?: WindowUiaObservationProvider };
+obsGlobal.__WBFM_COMPUTER_OBSERVATION_PROVIDER__ ??= new WindowUiaObservationProvider({ channel: computerChannel });
+export const computerObservationProvider = obsGlobal.__WBFM_COMPUTER_OBSERVATION_PROVIDER__!;
 /** v7.10 Task 4：隔离浏览器 DOM 观察目标登记（与窗口/UIA 共用同一 SpatialTargetRegistry） */
 export const computerBrowserObservationProvider = new BrowserDomObservationProvider({ registry: computerObservationProvider.registry });
 for (const tool of [

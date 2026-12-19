@@ -40,15 +40,19 @@ export const failClosedRedeemRecheck: RedeemRecheck = () => ({
   reasonCode: 'RECHECK_FAILED',
 });
 
-let configuredRedeemRecheck: RedeemRecheck | null = null;
+const REDEEM_RECHECK_GLOBAL_KEY = '__WBFM_ACTION_TICKET_REDEEM_RECHECK__' as const;
+type RedeemRecheckHolder = { [REDEEM_RECHECK_GLOBAL_KEY]?: RedeemRecheck | null };
+function recheckHolder(): RedeemRecheckHolder {
+  return globalThis as RedeemRecheckHolder;
+}
 
-/** v7.10 Task 4：容器装配完成后注册在线 redeem 复核（目标/状态复核）；null 回到 fail-closed */
+/** v7.10 Task 4：容器装配完成后注册在线 redeem 复核（跨 route chunk 共享）；null 回到 fail-closed */
 export function setActionTicketRedeemRecheck(recheck: RedeemRecheck | null): void {
-  configuredRedeemRecheck = recheck;
+  recheckHolder()[REDEEM_RECHECK_GLOBAL_KEY] = recheck;
 }
 
 export function getActionTicketRedeemRecheck(): RedeemRecheck {
-  return configuredRedeemRecheck ?? failClosedRedeemRecheck;
+  return recheckHolder()[REDEEM_RECHECK_GLOBAL_KEY] ?? failClosedRedeemRecheck;
 }
 
 export interface ActionTicketRedeemDeps {

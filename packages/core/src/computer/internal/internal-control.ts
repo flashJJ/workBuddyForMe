@@ -9,8 +9,12 @@ import { ChannelUnavailableError, createComputerChannelClient } from '../channel
 /** v7.10 Task 0：core 内部受信任通道客户端（R1-2/R1-4）；默认清理超时有界 */
 const DEFAULT_INTERNAL_CLEANUP_TIMEOUT_MS = 5_000;
 
-/** 模块闭包（core 进程内唯一）；undefined 表示尚未从 env 捕获 */
-let capturedInternalToken: string | null | undefined;
+/** 进程级持有（Next standalone 各 route chunk 会打包多份模块副本，必须经 globalThis 共享） */
+const INTERNAL_TOKEN_GLOBAL_KEY = '__WBFM_INTERNAL_CONTROL_TOKEN__' as const;
+type InternalTokenHolder = { [INTERNAL_TOKEN_GLOBAL_KEY]?: string | null };
+function tokenHolder(): InternalTokenHolder {
+  return globalThis as InternalTokenHolder;
+}
 
 /**
  * 启动阶段读入内部核销凭证并立即从 env 删除；空值视为未配置（fail-closed）。
@@ -21,19 +25,23 @@ export function captureInternalControlTokenFromEnv(
 ): string | null {
   const value = env[INTERNAL_CONTROL_TOKEN_ENV];
   delete env[INTERNAL_CONTROL_TOKEN_ENV];
-  capturedInternalToken = typeof value === 'string' && value.length > 0 ? value : null;
-  return capturedInternalToken;
+  const token = typeof value === 'string' && value.length > 0 ? value : null;
+  tokenHolder()[INTERNAL_TOKEN_GLOBAL_KEY] = token;
+  return token;
 }
 
-/** 获取闭包内内部凭证（未初始化时惰性捕获一次；缺失返回 null） */
+/** 获取进程级内部凭证（未初始化时惰性捕获一次；缺失返回 null） */
 export function getInternalControlToken(): string | null {
-  if (capturedInternalToken === undefined) return captureInternalControlTokenFromEnv();
-  return capturedInternalToken;
+  const holder = tokenHolder();
+  if (!Object.prototype.hasOwnProperty.call(holder, INTERNAL_TOKEN_GLOBAL_KEY)) {
+    return captureInternalControlTokenFromEnv();
+  }
+  return holder[INTERNAL_TOKEN_GLOBAL_KEY] ?? null;
 }
 
-/** 仅测试：清除闭包记忆，便于验证惰性捕获与缺失 fail-closed */
+/** 仅测试：清除全局记忆，便于验证惰性捕获与缺失 fail-closed */
 export function resetInternalControlTokenForTest(): void {
-  capturedInternalToken = undefined;
+  delete tokenHolder()[INTERNAL_TOKEN_GLOBAL_KEY];
 }
 
 export interface CloseRunBrowserSessionOptions {

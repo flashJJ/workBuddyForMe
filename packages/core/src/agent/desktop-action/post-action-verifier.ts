@@ -80,7 +80,10 @@ export function evaluatePostActionExpectation(
       if (expectation.processId !== undefined && data.processId !== expectation.processId) {
         return fail('PROCESS_ID_MISMATCH');
       }
-      if (expectation.nameContains !== undefined && !text(data.name).includes(expectation.nameContains)) {
+      if (
+        expectation.nameContains !== undefined &&
+        !text(data.name).toLowerCase().includes(expectation.nameContains.toLowerCase())
+      ) {
         return fail('PROCESS_NAME_MISMATCH');
       }
       return { ok: true };

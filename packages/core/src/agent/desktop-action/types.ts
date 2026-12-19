@@ -273,16 +273,17 @@ export class DesktopActionOutcomeUnknownError extends Error {
 }
 
 /**
- * v7.10 Task 4：容器级运行时注册表（单进程单实例）。
+ * v7.10 Task 4：容器级运行时注册表（单进程单实例，经 globalThis 跨 route chunk 共享）。
  * web 容器装配完成后注册唯一 runtime，TaskLoop/chat/flow 未显式注入 params 时读取同一实例；
  * 测试/关闭时显式置 null，避免跨用例串用授权链。
  */
-let hostDesktopActionRuntime: DesktopActionRuntime | null = null;
+const HOST_RUNTIME_GLOBAL_KEY = '__WBFM_DESKTOP_ACTION_RUNTIME__' as const;
+type HostRuntimeHolder = { [HOST_RUNTIME_GLOBAL_KEY]?: DesktopActionRuntime | null };
 
 export function setDesktopActionRuntime(runtime: DesktopActionRuntime | null): void {
-  hostDesktopActionRuntime = runtime;
+  (globalThis as HostRuntimeHolder)[HOST_RUNTIME_GLOBAL_KEY] = runtime;
 }
 
 export function getDesktopActionRuntime(): DesktopActionRuntime | null {
-  return hostDesktopActionRuntime;
+  return (globalThis as HostRuntimeHolder)[HOST_RUNTIME_GLOBAL_KEY] ?? null;
 }

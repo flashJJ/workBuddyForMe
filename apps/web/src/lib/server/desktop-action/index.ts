@@ -13,6 +13,7 @@ import {
   type DesktopRunControlRegistry,
   type RedeemRecheck,
 } from '@wbfm/core/services';
+import { isServerDerivedDesktopTarget, isServerDerivedDesktopTicket } from '@wbfm/core/governance';
 import type { SpatialTargetRegistry } from '@wbfm/shared/schemas';
 import {
   getActionTicketStore,
@@ -27,8 +28,15 @@ import {
  *   未注册时 internal redeem 保持 fail-closed；
  * - 不新增持久化/密钥落盘；测试可 reset 清理全局引用。
  */
-let runtime: DesktopActionRuntime | null = null;
-let runControlRef: DesktopRunControlRegistry | null = null;
+const WEB_DESKTOP_RUNTIME_GLOBAL_KEY = '__WBFM_WEB_DESKTOP_ACTION_RUNTIME__' as const;
+const WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY = '__WBFM_WEB_DESKTOP_ACTION_RUN_CONTROL__' as const;
+interface WebDesktopActionHolder {
+  [WEB_DESKTOP_RUNTIME_GLOBAL_KEY]?: DesktopActionRuntime | null;
+  [WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY]?: DesktopRunControlRegistry | null;
+}
+function webDesktopActionHolder(): WebDesktopActionHolder {
+  return globalThis as WebDesktopActionHolder;
+}
 
 export interface DesktopActionRedeemRecheckInput {
   registry: Pick<SpatialTargetRegistry, 'get'> | null;
@@ -50,7 +58,18 @@ export function createDesktopActionRedeemRecheck(
     });
     if (runCheck && !runCheck.ok) return { ok: false, reasonCode: runCheck.reasonCode };
     const target = input.registry.get(ticket.targetId, ticket.observationGeneration, now());
-    if (!target) return { ok: false, reasonCode: 'TARGET_STALE' };
+    if (!target) {
+      if (
+        isServerDerivedDesktopTicket({
+          route: ticket.route,
+          targetId: ticket.targetId,
+          observationGeneration: ticket.observationGeneration,
+        })
+      ) {
+        return { ok: true };
+      }
+      return { ok: false, reasonCode: 'TARGET_STALE' };
+    }
     if (target.verificationState !== 'verified') return { ok: false, reasonCode: 'TARGET_STALE' };
     return { ok: true };
   };
@@ -59,24 +78,43 @@ export function createDesktopActionRedeemRecheck(
 export function getWebDesktopActionRuntime(options?: {
   runControl?: DesktopRunControlRegistry | null;
 }): DesktopActionRuntime {
-  if (options?.runControl !== undefined) runControlRef = options.runControl;
-  if (runtime) return runtime;
+  if (options?.runControl !== undefined) {
+    webDesktopActionHolder()[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY] = options.runControl;
+  }
+  const existing = webDesktopActionHolder()[WEB_DESKTOP_RUNTIME_GLOBAL_KEY];
+  if (existing) return existing;
   const attemptGrants = new AttemptGrantStore();
   const ticketStore = getActionTicketStore();
   const ports = createDesktopActionReadOnlyPorts({
     channel: computerChannel,
     registry: computerObservationProvider.registry,
+    // 真实只读验证含 PowerShell windowList 与冷启动应用窗口出现，默认 2s 易误报 VERIFY_TIMEOUT
+    verifierTimeoutMs: 8_000,
   });
   const dispatch = createDesktopActionDispatch({ channel: computerChannel });
-  runtime = {
+  const spatialRevalidate = ports.revalidateTarget;
+  const revalidateTarget: NonNullable<DesktopActionRuntime['revalidateTarget']> = async (input) => {
+    if (
+      isServerDerivedDesktopTarget({
+        toolName: input.context.toolName,
+        targetId: input.context.targetId,
+        observationGeneration: input.context.observationGeneration,
+        normalizedArgs: input.normalized.normalized,
+      })
+    ) {
+      return { ok: true };
+    }
+    return spatialRevalidate(input);
+  };
+  const built: DesktopActionRuntime = {
     attemptGrants,
     ticketStore,
-    revalidateTarget: ports.revalidateTarget,
+    revalidateTarget,
     verifier: ports.verifier,
     dispatch,
     // v7.10 Task 5：task/chat/flow/subagent 统一 runControl 代际（已登记 run 必须活跃且代际匹配）
     getRunState: ({ runId, runGeneration }) => {
-      const state = runControlRef?.get(runId);
+      const state = webDesktopActionHolder()[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY]?.get(runId);
       if (!state) return null;
       return {
         stopped: state.stopped || state.runGeneration !== runGeneration,
@@ -85,14 +123,15 @@ export function getWebDesktopActionRuntime(options?: {
       };
     },
   };
-  setDesktopActionRuntime(runtime);
+  webDesktopActionHolder()[WEB_DESKTOP_RUNTIME_GLOBAL_KEY] = built;
+  setDesktopActionRuntime(built);
   setActionTicketRedeemRecheck(
     createDesktopActionRedeemRecheck({
       registry: computerObservationProvider.registry,
-      runControl: runControlRef,
+      runControl: webDesktopActionHolder()[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY] ?? null,
     }),
   );
-  return runtime;
+  return built;
 }
 
 /** run 终态清理：按 runId(+runGeneration) 取消未用票并清理未提交 AttemptGrant（只影响自身代际） */
@@ -103,15 +142,16 @@ export function cancelWebDesktopActionRun(runId: string, runGeneration?: number)
     // 清理失败不阻断终态
   }
   try {
-    runtime?.attemptGrants.cleanupRun(runId, runGeneration);
+    webDesktopActionHolder()[WEB_DESKTOP_RUNTIME_GLOBAL_KEY]?.attemptGrants.cleanupRun(runId, runGeneration);
   } catch {
     // 清理失败不阻断终态
   }
 }
 
 export function resetWebDesktopActionForTest(): void {
-  runtime = null;
-  runControlRef = null;
+  const holder = webDesktopActionHolder();
+  holder[WEB_DESKTOP_RUNTIME_GLOBAL_KEY] = null;
+  holder[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY] = null;
   setDesktopActionRuntime(null);
   setActionTicketRedeemRecheck(null);
 }
