@@ -54,6 +54,7 @@ export type DesktopTargetRevalidator = (input: {
   normalized: NormalizedDesktopAction;
   route: string;
   now: number;
+  signal?: AbortSignal;
 }) => TargetRecheckResult | Promise<TargetRecheckResult>;
 
 export interface DesktopRunState {
@@ -251,6 +252,7 @@ export async function authorizeDesktopExecution(
       normalized,
       route: normalized.route,
       now,
+      ...(input.signal ? { signal: input.signal } : {}),
     });
   } catch {
     recheck = { ok: false, reasonCode: 'RECHECK_FAILED' };

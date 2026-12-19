@@ -90,7 +90,8 @@ export function isWindowInfo(value: unknown): value is WindowInfo {
   const win = value as Record<string, unknown>;
   return typeof win.handle === 'string' && win.handle.length > 0 &&
     typeof win.title === 'string' && typeof win.processName === 'string' &&
-    finiteRect(win.rect) && typeof win.isForeground === 'boolean';
+    finiteRect(win.rect) && typeof win.isForeground === 'boolean' &&
+    (win.isMinimized === undefined || typeof win.isMinimized === 'boolean');
 }
 
 export function isUiaElement(value: unknown): value is UiaElement {
