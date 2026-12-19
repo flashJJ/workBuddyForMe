@@ -18,4 +18,11 @@ export {
   WindowUiaObservationProvider, type ObservationChannel, type DesktopObservationQuery,
   type DesktopObservationOptions, type DesktopObservationResult, type ObservationAudit,
   type ObservationCandidate, type DesktopObservationProviderOptions,
+  type ObservationTargetMeta,
 } from './observation-provider';
+export {
+  BrowserDomObservationProvider, browserElementKind,
+  type BrowserDomObservationProviderOptions,
+  type DesktopObservedTargetBinding,
+  type DesktopObservationPayload,
+} from './browser-observation';

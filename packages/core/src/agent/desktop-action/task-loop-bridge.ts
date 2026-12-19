@@ -6,7 +6,6 @@ import { persistTaskStepDispatchMarker } from '../../tools/guard/dispatch-envelo
 import type { ToolGateParams, ToolGateResult } from '../../chat/tools/tool-permission-gate';
 import type { ServiceDeps } from '../../services/base/deps';
 import type { Tool, ToolContext, ToolResult } from '../../tools/types';
-import type { ActionProviderIdentity } from '../../tools/guard/action-context';
 import { buildDesktopTrustedContext } from '../../tools/guard/desktop-trusted-context';
 import { executeEntryToolCall, summarizeArgs } from '../../tools/tool-executor';
 import { isDesktopWriteTool } from '../../governance/policy';
@@ -20,18 +19,13 @@ import type {
   DesktopActionGateMeta,
   DesktopActionLifecycleReport,
   DesktopActionRuntime,
+  TaskLoopDesktopTarget,
   TaskStepActionMeta,
 } from './types';
 
-/** v7.10 Task 4：TaskLoop 与桌面动作执行链之间的桥接（保持主循环文件在行数门禁内）。 */
+export type { TaskLoopDesktopTarget } from './types';
 
-export interface TaskLoopDesktopTarget {
-  targetId: string;
-  generation: number;
-  source?: string;
-  origin?: string;
-  providerIdentity?: ActionProviderIdentity;
-}
+/** v7.10 Task 4：TaskLoop 与桌面动作执行链之间的桥接（保持主循环文件在行数门禁内）。 */
 
 /** TaskLoop 服务端可信门控参数（目标/代际/runId，模型不可提供） */
 export function buildTaskLoopGateRequest(input: {

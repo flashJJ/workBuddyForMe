@@ -85,6 +85,9 @@ async function runToolCallCore(
       ...(result.needsLocalSearchStart
         ? { needsLocalSearchStart: result.needsLocalSearchStart }
         : {}),
+      ...(result.desktopObservation && result.desktopObservation.targets.length > 0
+        ? { desktopObservation: result.desktopObservation }
+        : {}),
     };
   } catch (error) {
     const durationMs = Date.now() - start;

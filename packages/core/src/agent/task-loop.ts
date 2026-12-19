@@ -5,14 +5,17 @@ import { createTaskRunRepository } from '@wbfm/database';
 import type { ToolContext } from '../tools/types';
 import { gateToolPermission } from '../chat/tools/tool-permission-gate';
 import {
+  DesktopObservationBinder,
   actionStepEventMeta,
   buildTaskLoopGateRequest,
   buildTaskLoopStepFinish,
   createTaskLoopActionStep,
   executeTaskLoopAction, getDesktopActionRuntime,
+  resolveTaskLoopDesktopTarget,
+  updateTaskLoopObservation,
 } from './desktop-action/index';
 import type { TaskPlanDecision } from './types';
-import { createTaskLoopRuntime, createToolGovernanceContext, stopForPolicyLimit } from './task-loop-runtime';
+import { createTaskLoopRuntime, createTaskLoopToolContext, stopForPolicyLimit } from './task-loop-runtime';
 import { createTaskLoopControl, type TaskLoopEvent, type TaskLoopParams } from './control';
 import { STEP_RESULT_MAX_CHARS, addFinalStep, createTaskLoopInternals, produceObserveStep, mandatoryRetrievalCorrection, type TaskLoopState } from './task-loop-helpers';
 import { sys } from '../i18n/system-text';
@@ -25,18 +28,12 @@ import { sys } from '../i18n/system-text';
 export async function* runTaskLoop(
   params: TaskLoopParams,
 ): AsyncGenerator<TaskLoopEvent, TaskRunView> {
-  const { deps, runtime, planner, allowedTools, visionCapable, signal } = params;
+  const { deps, runtime, planner, allowedTools, signal } = params;
   const control = params.control ?? createTaskLoopControl();
   const observeMode = params.observeMode ?? 'screen';
   const repo = createTaskRunRepository(deps.db);
   const observeToolName = params.observeToolName ?? 'screen_snapshot';
-  const toolCtx: ToolContext = {
-    ...createToolGovernanceContext(deps, params.run.id),
-    signal,
-    knowledgeBaseIds: params.knowledgeBaseIds ?? [],
-    visionCapable,
-    retrieve: params.retrieve ?? (async () => []),
-  };
+  const toolCtx: ToolContext = createTaskLoopToolContext(deps, params);
 
   const state: TaskLoopState = {
     run: repo.updateRunStatus(params.run.id, 'running') ?? params.run,
@@ -46,6 +43,7 @@ export async function* runTaskLoop(
     desktopRecoveryUsed: false,
   };
   const desktopRuntime = params.desktopActions ?? getDesktopActionRuntime();
+  const observationBinder = new DesktopObservationBinder();
   const runGeneration = params.runGeneration ?? 1;
   const stopEpoch = params.stopEpoch ?? 1;
   let pendingCorrection: string | undefined;
@@ -59,7 +57,7 @@ export async function* runTaskLoop(
       : {}),
   });
   const { taskEvent, stepStarted, stepFinished, finalize, checkLimits, failStep, afterFail } =
-    createTaskLoopInternals({ repo, deps, state });
+    createTaskLoopInternals({ repo, deps, state, runGeneration });
 
   yield taskEvent('run_started');
 
@@ -244,12 +242,13 @@ export async function* runTaskLoop(
       yield fin.event;
       return fin.run;
     }
+    const desktopTarget = resolveTaskLoopDesktopTarget(observationBinder, params.desktopTarget, { toolName, args: decision.args ?? {}, runId: state.run.id });
     const gate = yield* gateToolPermission(
       buildTaskLoopGateRequest({
         deps, tool: resolved.tool, toolName, callId: `task-${randomUUID()}`,
         decisionArgs: decision.args ?? {}, run: state.run, signal, source: resolved.source,
         permission: resolved.tool.permission ?? 'read', runGeneration, stopEpoch,
-        ...(params.desktopTarget ? { desktopTarget: params.desktopTarget } : {}),
+        ...(desktopTarget ? { desktopTarget } : {}),
       }),
     );
     if (gate.denied) {
@@ -273,7 +272,7 @@ export async function* runTaskLoop(
     const executed = await executeTaskLoopAction({
       deps, toolName, tool: resolved.tool, rawArgs: decision.args ?? {}, toolCtx, gate,
       runId: state.run.id, runGeneration, stopEpoch, runtime: desktopRuntime, dispatchMarker: { repo, stepId: actionStep.id },
-      ...(params.desktopTarget ? { desktopTarget: params.desktopTarget } : {}),
+      ...(desktopTarget ? { desktopTarget } : {}),
       ...(signal ? { signal } : {}),
       isStopped: () => control.state === 'stopped' || signal?.aborted === true,
       remainingSteps: Math.max(0, state.run.maxSteps - state.run.stepCount),
@@ -281,6 +280,7 @@ export async function* runTaskLoop(
     });
     const durationMs = Date.now() - startedAt;
     const result = executed.result;
+    updateTaskLoopObservation(observationBinder, toolName, result);
     state.desktopRecoveryUsed = executed.recoveryConsumed;
     deps.breakers?.recordResult(toolName, result.ok);
     repo.finishStep(

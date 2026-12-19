@@ -38,8 +38,14 @@ export interface ObservationCandidate {
 
 export type ObservationAudit = Record<string, unknown>;
 
+/** v7.10 Task 4：唯一观察目标的只读绑定元数据（仅 core 服务端参数↔目标绑定用，不进入工具文本） */
+export interface ObservationTargetMeta {
+  label?: string;
+  role?: string;
+}
+
 export type DesktopObservationResult =
-  | { status: 'unique'; target: SpatialTarget; audit: ObservationAudit }
+  | { status: 'unique'; target: SpatialTarget; meta?: ObservationTargetMeta; audit: ObservationAudit }
   | { status: 'needs_confirmation'; reason: string; candidates: ObservationCandidate[]; audit: ObservationAudit }
   | { status: 'unavailable'; reason: string; candidates: ObservationCandidate[]; audit: ObservationAudit };
 
@@ -55,6 +61,7 @@ export interface DesktopObservationProviderOptions {
 export interface PendingTarget {
   targetId: string;
   build: (generation: number) => SpatialTarget | null;
+  meta?: ObservationTargetMeta;
 }
 
 export interface Outcome {
@@ -65,7 +72,7 @@ export interface Outcome {
 }
 
 export type ResolvedOutcome =
-  | { status: 'unique'; target: SpatialTarget }
+  | { status: 'unique'; target: SpatialTarget; meta?: ObservationTargetMeta }
   | { status: 'needs_confirmation'; reason: string; candidates: ObservationCandidate[] }
   | { status: 'unavailable'; reason: string; candidates?: ObservationCandidate[] };
 

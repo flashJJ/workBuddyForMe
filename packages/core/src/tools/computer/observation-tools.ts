@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { summarizeSpatialTarget } from '@wbfm/shared/schemas';
 import type { DesktopObservationQuery, WindowUiaObservationProvider } from '../../computer/observation-provider';
+import type { DesktopObservedTargetBinding } from '../../computer/browser-observation/types';
 import type { Tool, ToolResult } from '../types';
 import { ToolArgError } from '../types';
 
@@ -116,6 +117,15 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
         const rect = summary.rect
           ? `${summary.rect.x},${summary.rect.y},${summary.rect.width}x${summary.rect.height}`
           : '无';
+        const identity = result.target.providerIdentity;
+        const binding: DesktopObservedTargetBinding = {
+          target: result.target,
+          ...(result.meta?.label ? { label: result.meta.label } : {}),
+          ...(result.meta?.role ? { role: result.meta.role } : {}),
+          ...(identity.provider === 'uia'
+            ? { windowHandle: identity.windowHandle, uiaPath: identity.uiaPath }
+            : {}),
+        };
         return {
           ok: true,
           output:
@@ -123,6 +133,7 @@ export function createDesktopObserveTool(provider: WindowUiaObservationProvider)
             `矩形 ${rect}；显示几何 v${summary.geometryVersion ?? '?'}；摘要 ${summary.digest}；` +
             `过期于 ${summary.expiresAt}。`,
           summary: `只读观察 ${summary.kind}（${summary.verificationState}）`,
+          desktopObservation: { targets: [binding] },
         };
       }
       if (result.status === 'needs_confirmation') {

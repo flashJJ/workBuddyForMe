@@ -10,6 +10,7 @@ import {
   type BrowserTypeRequest,
 } from '@wbfm/shared/schemas';
 import type { ComputerChannelClient } from '../../computer/channel-client';
+import type { BrowserDomObservationProvider } from '../../computer/browser-observation/provider';
 import { assertSafeUrlLiteral, ipv4ToInt, resolveAndAssertHost, SsrfBlockedError } from '../ssrf-guard';
 import type { Tool, ToolResult } from '../types';
 import {
@@ -244,12 +245,15 @@ export function createBrowserCloseTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createBrowserTools(client: ComputerChannelClient): Tool[] {
+export function createBrowserTools(
+  client: ComputerChannelClient,
+  observation?: BrowserDomObservationProvider,
+): Tool[] {
   return [
     createBrowserOpenTool(client),
     createBrowserReadTool(client),
     createBrowserSnapshotTool(client),
-    createBrowserObserveTool(client),
+    createBrowserObserveTool(client, observation),
     createBrowserClickTool(client),
     createBrowserTypeTool(client),
     createBrowserCloseTool(client),

@@ -23,6 +23,7 @@ import {
 export type {
   DesktopObservationOptions, DesktopObservationProviderOptions, DesktopObservationQuery,
   DesktopObservationResult, ObservationCandidate, ObservationAudit, ObservationChannel,
+  ObservationTargetMeta,
 } from './observation-provider-support';
 export type { ObservationArea } from './observation';
 
@@ -149,6 +150,7 @@ export class WindowUiaObservationProvider {
           targetId, generation, now, ttlMs, processId: win.processId,
           verificationState: verified ? 'verified' : 'unverified', confidence: verified ? 0.8 : 0.5,
         }),
+        meta: { label: win.title.slice(0, 200) },
       },
     };
   }
@@ -222,6 +224,10 @@ export class WindowUiaObservationProvider {
         build: (generation) => uiaElementObservationTarget(rootElement, {
           targetId, generation, now, ttlMs, ...verification,
         }),
+        meta: {
+          label: element.name.slice(0, 200),
+          role: element.controlType.slice(0, 60),
+        },
       },
     };
   }
@@ -247,7 +253,7 @@ export class WindowUiaObservationProvider {
     if (!stored.ok) return { status: 'unavailable', reason: stored.reason };
     this.active.set(target.targetId, generation);
     this.latestSeq.set(target.targetId, ctx.seq);
-    return { status: 'unique', target: stored.target };
+    return { status: 'unique', target: stored.target, ...(pending.meta ? { meta: pending.meta } : {}) };
   }
 
   private nextGeneration(targetId: string): number {
@@ -283,7 +289,7 @@ export class WindowUiaObservationProvider {
     if (this.audits.length > this.auditLimit) this.audits.shift();
     const publicAudit = { ...audit };
     if (outcome.status === 'unique') {
-      return { status: 'unique', target: outcome.target, audit: publicAudit };
+      return { status: 'unique', target: outcome.target, ...(outcome.meta ? { meta: outcome.meta } : {}), audit: publicAudit };
     }
     return {
       status: outcome.status, reason: outcome.reason,

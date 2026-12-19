@@ -16,6 +16,7 @@ import type {
 import type { ToolDefinition } from '@wbfm/ai';
 import type { StoryRecallInput } from '@wbfm/shared/schemas';
 import type { RetrievedChunk } from '../retrieval/retrieval-service';
+import type { DesktopObservationPayload } from '../computer/browser-observation/types';
 import type {
   CapabilityCatalogInstallResult,
   CapabilityCatalogSearchItem,
@@ -201,6 +202,8 @@ export interface ToolResult {
   degraded?: boolean;
   /** v4.16：本机搜索服务未运行，编排器可询问用户一键启动后重试 */
   needsLocalSearchStart?: { endpoint: string };
+  /** v7.10 Task 4：只读观察产出的结构化目标（仅 core 服务端绑定用；不入模型、不落库） */
+  desktopObservation?: DesktopObservationPayload;
 }
 
 /** 工具统一接口（v0.6：内置与 MCP 工具同构；name 为全局限定名） */

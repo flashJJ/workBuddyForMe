@@ -3,6 +3,7 @@ export {
   createToolRuntime,
   computerChannel,
   computerObservationProvider,
+  computerBrowserObservationProvider,
   type ToolRuntime,
   type ResolvedTool,
 } from './tool-runtime';

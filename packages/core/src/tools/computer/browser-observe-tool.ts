@@ -4,6 +4,7 @@ import {
   type BrowserObserveRequest,
 } from '@wbfm/shared/schemas';
 import type { ComputerChannelClient } from '../../computer/channel-client';
+import type { BrowserDomObservationProvider } from '../../computer/browser-observation/provider';
 import type { Tool, ToolResult } from '../types';
 import {
   browserFailure, call, degraded, noRun, noSession,
@@ -22,8 +23,15 @@ function formatElement(element: {
   return `- [${element.role}] ${element.name || '(未命名)'} ref=${element.elementRef} rect=${rect}${element.visible ? '' : ' hidden'}${screen}`;
 }
 
-/** v7.9 Task 4：隔离网页只读 DOM/ARIA 观察工具；仅 read，不执行点击/输入/导航。 */
-export function createBrowserObserveTool(client: ComputerChannelClient): Tool {
+/**
+ * v7.9 Task 4：隔离网页只读 DOM/ARIA 观察工具；仅 read，不执行点击/输入/导航。
+ * v7.10 Task 4：注入 BrowserDomObservationProvider 时把真实响应目标登记到共享 registry，
+ * 并通过 ToolResult.desktopObservation 交给 core 服务端做后续动作目标绑定（不入模型文本）。
+ */
+export function createBrowserObserveTool(
+  client: ComputerChannelClient,
+  observation?: BrowserDomObservationProvider,
+): Tool {
   return {
     name: 'browser_observe',
     description:
@@ -65,10 +73,12 @@ export function createBrowserObserveTool(client: ComputerChannelClient): Tool {
         `gen=${response.pageGeneration ?? 0} 模式=${response.coordinateMapping ?? 'dom-only'} ` +
         `滚动=${Math.round(response.scroll?.x ?? 0)},${Math.round(response.scroll?.y ?? 0)}` +
         `${response.truncated ? '（元素已截断）' : ''}${gaps}`;
+      const observedTargets = observation?.register(runId, response) ?? [];
       return {
         ok: true,
         output: [header, ...lines].join('\n') + more,
         summary: `网页只读观察 ${elements.length} 个元素`,
+        ...(observedTargets.length > 0 ? { desktopObservation: { targets: observedTargets } } : {}),
       };
     },
   };

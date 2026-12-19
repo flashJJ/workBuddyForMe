@@ -26,6 +26,7 @@ import { createBrowserTools } from './computer/browser-tools';
 import { createDesktopObserveTool } from './computer/observation-tools';
 import { createComputerChannelClient } from '../computer/channel-client';
 import { WindowUiaObservationProvider } from '../computer/observation-provider';
+import { BrowserDomObservationProvider } from '../computer/browser-observation';
 import { describeMcpTool, describeTool } from './descriptor';
 import { memoryTools, createMemoryWorkspaceBridge } from './memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
@@ -63,14 +64,14 @@ const ALL_TOOLS: Record<string, Tool> = {
 export const computerChannel = createComputerChannelClient();
 /** v7.10 Task 4：桌面观察工具与目标复核共用的 registry 宿主（只读观察登记目标代际） */
 export const computerObservationProvider = new WindowUiaObservationProvider({ channel: computerChannel });
+/** v7.10 Task 4：隔离浏览器 DOM 观察目标登记（与窗口/UIA 共用同一 SpatialTargetRegistry） */
+export const computerBrowserObservationProvider = new BrowserDomObservationProvider({ registry: computerObservationProvider.registry });
 for (const tool of [
   ...createInputTools(computerChannel),
   ...createWindowTools(computerChannel),
-  ...createBrowserTools(computerChannel),
+  ...createBrowserTools(computerChannel, computerBrowserObservationProvider),
   createDesktopObserveTool(computerObservationProvider),
-]) {
-  ALL_TOOLS[tool.name] = tool;
-}
+]) { ALL_TOOLS[tool.name] = tool; }
 
 // v6.3 M3：桌宠表演工具（deps.pet 存在时自动注入对话）
 for (const tool of PET_PERFORM_TOOLS) ALL_TOOLS[tool.name] = tool;

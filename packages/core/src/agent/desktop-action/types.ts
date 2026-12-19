@@ -32,6 +32,15 @@ import type {
  * 约束：不持有 ticketId 明文；模型/flow/subagent 输入不能注入这里的字段。
  */
 
+/** v7.10 Task 4：TaskLoop 服务端可信目标绑定（来自目标 registry/观察；模型不可提供） */
+export interface TaskLoopDesktopTarget {
+  targetId: string;
+  generation: number;
+  source?: string;
+  origin?: string;
+  providerIdentity?: ActionProviderIdentity;
+}
+
 /** v7.10 Task 4：步骤事件携带的桌面动作摘要（ActionRequest 不含 ticketId） */
 export interface TaskStepActionMeta {
   actionRequest?: ActionRequest;

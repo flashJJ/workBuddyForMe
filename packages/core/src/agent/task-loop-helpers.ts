@@ -187,11 +187,7 @@ export function buildToolObservation(goal: string, steps: TaskStepView[]): TaskO
 /** 解析 action 步落库结果 {summary, output}（坏 JSON 容错为空对象） */
 export function readActionResult(resultJson: string | null): { summary?: string; output?: string } {
   if (!resultJson) return {};
-  try {
-    return JSON.parse(resultJson) as { summary?: string; output?: string };
-  } catch {
-    return {};
-  }
+  try { return JSON.parse(resultJson) as { summary?: string; output?: string }; } catch { return {}; }
 }
 
 /**
@@ -251,6 +247,7 @@ export function createTaskLoopInternals(params: {
   repo: TaskRunRepository;
   deps: ServiceDeps;
   state: TaskLoopState;
+  runGeneration?: number;
 }) {
   const { repo, deps, state } = params;
   const taskEvent = (
@@ -276,7 +273,8 @@ export function createTaskLoopInternals(params: {
   };
   const finalize = (status: TaskRunStatus, stopReason: TaskStopReason) => {
     const updated = repo.updateRunStatus(state.run.id, status, stopReason) ?? state.run;
-    deps.taskGrants?.clear(state.run.id);
+    if (params.runGeneration === undefined) deps.taskGrants?.clear(state.run.id);
+    else deps.taskGrants?.clearRun(state.run.id, params.runGeneration);
     return { run: updated, event: { event: 'task', data: { type: 'run_finished', runId: updated.id, conversationId: updated.conversationId, run: updated } } as TaskLoopEvent };
   };
   const checkLimits = (): { run: TaskRunView; event: TaskLoopEvent } | null => {

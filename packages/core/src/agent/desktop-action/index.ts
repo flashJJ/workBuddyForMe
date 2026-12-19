@@ -10,3 +10,4 @@ export * from './task-action-flow';
 export * from './step-summary';
 export * from './task-loop-bridge';
 export * from './execution-support';
+export * from './observation';

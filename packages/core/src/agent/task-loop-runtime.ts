@@ -1,10 +1,22 @@
 import type { TaskRunView } from '@wbfm/shared/schemas';
 import { DEFAULT_AGENT_POLICY } from '@wbfm/shared/schemas';
 import type { TaskRunRepository } from '@wbfm/database';
-import type { TaskLoopEvent } from './control';
+import type { TaskLoopEvent, TaskLoopParams } from './control';
 import type { ServiceDeps } from '../services/base/deps';
 import type { ToolRuntime } from '../tools/tool-runtime';
+import type { ToolContext } from '../tools/types';
 import { createRuntimeLimits, type RuntimeLimits } from './runtime-limits';
+
+/** v7.10 Task 4：TaskLoop 工具上下文装配（外迁守行数门禁） */
+export function createTaskLoopToolContext(deps: ServiceDeps, params: TaskLoopParams): ToolContext {
+  return {
+    ...createToolGovernanceContext(deps, params.run.id),
+    signal: params.signal,
+    knowledgeBaseIds: params.knowledgeBaseIds ?? [],
+    visionCapable: params.visionCapable,
+    retrieve: params.retrieve ?? (async () => []),
+  };
+}
 
 /** v2.13 M4：任务循环的运行时限额 / 工具目录装配（外迁守行数门禁） */
 
