@@ -154,6 +154,12 @@ export type SsePayloadMap = {
       effects: string[];
       toolNames: string[];
     };
+    /** v7.10 Task 2：桌面写动作审批展示（目标/动作/影响范围/有效期/不可撤回提示；旧客户端忽略） */
+    actionSummary?: string;
+    targetSummary?: string;
+    scopeSummary?: string;
+    expiresAt?: string;
+    irreversibleHint?: string;
   };
   /**
    * v4.16：本地搜索未运行。客户端确认启动（或手动启动）后

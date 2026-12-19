@@ -72,6 +72,14 @@ export interface WorkApproval {
   bindingSummary?: string | null;
   /** v2.13：策略决策来源，如 MODE_ASK / POLICY_DENY */
   policyReason?: string | null;
+  /** v7.10 Task 2：动作摘要（做什么 + action/mode/风险） */
+  actionSummary?: string | null;
+  /** v7.10 Task 2：目标摘要（targetId/generation 或窗口/应用） */
+  targetSummary?: string | null;
+  /** v7.10 Task 2：影响范围（路径/Origin/窗口/坐标） */
+  scopeSummary?: string | null;
+  /** v7.10 Task 2：不可撤回提示（桌面写/高危动作） */
+  irreversibleHint?: string | null;
   runId: string | null;
   conversationId: string | null;
   createdAt: string;

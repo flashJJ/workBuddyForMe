@@ -16,6 +16,11 @@ export const zhApprovals = {
   conversation: '对话',
   binding: '审批绑定',
   policyReason: '策略来源',
+  action: '动作',
+  target: '目标',
+  scope: '影响范围',
+  expiresAt: '有效期至',
+  irreversible: '不可撤回',
   noContext: '无关联运行',
   refresh: '刷新',
 };
@@ -37,6 +42,11 @@ export const enApprovals = {
   conversation: 'Conversation',
   binding: 'Approval binding',
   policyReason: 'Policy source',
+  action: 'Action',
+  target: 'Target',
+  scope: 'Scope',
+  expiresAt: 'Valid until',
+  irreversible: 'Irreversible',
   noContext: 'No linked run',
   refresh: 'Refresh',
 };
