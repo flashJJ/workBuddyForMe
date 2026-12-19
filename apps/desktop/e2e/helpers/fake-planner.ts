@@ -24,7 +24,11 @@ export interface FakePlannerServer {
   pageUrl: string;
   /** 两个同名「提交」按钮（用于目标歧义负例：不绑定、不点击、无副作用） */
   ambiguousPageUrl: string;
+  /** 导航离开测试页（观察后导航失效测试用） */
+  otherPageUrl: string;
   registerScript(key: string, turns: FakeDecision[]): void;
+  /** 通知测试页跳转到 /other-page，并等待浏览器真实请求该页面 */
+  triggerPageNavigation(): Promise<void>;
   collected(): Array<{ value: string }>;
   close(): Promise<void>;
 }
@@ -47,6 +51,11 @@ document.getElementById('submit').addEventListener('click', function () {
     body: JSON.stringify({ value: value }),
   });
 });
+setInterval(function () {
+  fetch('/page-command', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d && d.command === 'navigate') { location.href = '/other-page'; }
+  }).catch(function () {});
+}, 100);
 </script>
 </body>
 </html>`;
@@ -109,6 +118,8 @@ export async function startFakePlannerServer(): Promise<FakePlannerServer> {
   let activeKey: string | null = null;
   let activeTurns: FakeDecision[] = [];
   let activeCounter = 0;
+  let pageCommand = 'idle';
+  let otherPageRequested = false;
   const collected: Array<{ value: string }> = [];
 
   const server = http.createServer((req, res) => {
@@ -171,6 +182,17 @@ export async function startFakePlannerServer(): Promise<FakePlannerServer> {
         res.end(AMBIGUOUS_PAGE_HTML);
         return;
       }
+      if (req.method === 'GET' && url === '/page-command') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ command: pageCommand }));
+        return;
+      }
+      if (req.method === 'GET' && url === '/other-page') {
+        otherPageRequested = true;
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>已离开测试页</title></head><body><h1>已离开测试页</h1></body></html>');
+        return;
+      }
       if (req.method === 'POST' && url === '/collect') {
         try {
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { value?: unknown };
@@ -196,10 +218,22 @@ export async function startFakePlannerServer(): Promise<FakePlannerServer> {
     // lvh.me（DNS 解析到 127.0.0.1，仍由本机夹具服务响应），不改变私网阻断策略。
     pageUrl: `http://lvh.me:${address.port}/test-page`,
     ambiguousPageUrl: `http://lvh.me:${address.port}/ambiguous-page`,
+    otherPageUrl: `http://lvh.me:${address.port}/other-page`,
     registerScript(key, turns) {
       activeKey = key;
       activeTurns = turns;
       activeCounter = 0;
+      pageCommand = 'idle';
+      otherPageRequested = false;
+    },
+    async triggerPageNavigation() {
+      pageCommand = 'navigate';
+      const deadline = Date.now() + 8_000;
+      while (Date.now() < deadline) {
+        if (otherPageRequested) return;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      throw new Error('测试页未在 8s 内导航到 /other-page');
     },
     collected() {
       return collected;

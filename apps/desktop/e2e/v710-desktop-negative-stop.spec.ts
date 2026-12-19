@@ -162,3 +162,30 @@ test('TR-5.4 急停热键：打包 GUI Ctrl+Alt+Esc 终止等待审批任务且�
   expect((windows.json as { windows: Array<{ title: string }> }).windows
     .some((item) => item.title.includes('v710-e2e-hotkey-1.txt'))).toBe(false);
 });
+
+test('TR-3.1 负例：观察后页面导航 → browser_click 复核拒绝且零点击零回传零核销', async () => {
+  test.setTimeout(180_000);
+  const before = wb.planner.collected().length;
+  const { detail } = await wb.runTask(
+    '导航测试页后点击提交 [v710task:neg-nav]',
+    'neg-nav',
+    [
+      { action: 'tool', tool: 'browser_open', args: { url: wb.planner.pageUrl }, reason: '打开测试页' },
+      { action: 'tool', tool: 'browser_observe', args: { maxElements: 80 }, reason: '只读观察页面' },
+      {
+        action: 'tool', tool: 'browser_click', args: { text: '提交' }, reason: '导航后点击提交',
+        beforeRespond: () => wb.planner.triggerPageNavigation(),
+      },
+      { action: 'done', message: '导航负例结束', reason: '页面代际变化不执行' },
+    ],
+  );
+  expect(actionStep(detail, 'browser_observe')?.status).toBe('completed');
+  const clickStep = actionStep(detail, 'browser_click');
+  expect(clickStep?.status, JSON.stringify(clickStep)).toBe('failed');
+  expect(clickStep?.resultJson ?? '', JSON.stringify(clickStep)).toContain('desktop_target_recheck_failed');
+  expect(clickStep?.resultJson ?? '', JSON.stringify(clickStep)).toContain('DOM_NAVIGATED');
+  expect(desktopAction(clickStep)).toMatchObject({ outcome: 'denied', dispatched: false });
+  expect(wb.planner.collected()).toHaveLength(before);
+  expect((await wb.auditEvents(detail.run.id))
+    .some((item) => item.kind === 'action_ticket_redeemed' && item.tool === '/browser/click')).toBe(false);
+});
