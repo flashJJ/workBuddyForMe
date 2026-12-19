@@ -16,6 +16,8 @@ export type FakeDecision =
 export interface FakePlannerServer {
   baseUrl: string;
   pageUrl: string;
+  /** 两个同名「提交」按钮（用于目标歧义负例：不绑定、不点击、无副作用） */
+  ambiguousPageUrl: string;
   registerScript(key: string, turns: FakeDecision[]): void;
   collected(): Array<{ value: string }>;
   close(): Promise<void>;
@@ -39,6 +41,31 @@ document.getElementById('submit').addEventListener('click', function () {
     body: JSON.stringify({ value: value }),
   });
 });
+</script>
+</body>
+</html>`;
+
+const AMBIGUOUS_PAGE_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>V710 歧义测试网页</title></head>
+<body>
+<h1>V710 歧义测试网页</h1>
+<input id="name" aria-label="姓名" placeholder="姓名" autocomplete="off" />
+<button id="submit-a" type="button">提交</button>
+<button id="submit-b" type="button">提交</button>
+<div id="result">未提交</div>
+<script>
+function report() {
+  var value = document.getElementById('name').value;
+  document.getElementById('result').textContent = value + ' 已提交';
+  fetch('/collect', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ value: value }),
+  });
+}
+document.getElementById('submit-a').addEventListener('click', report);
+document.getElementById('submit-b').addEventListener('click', report);
 </script>
 </body>
 </html>`;
@@ -123,6 +150,11 @@ export async function startFakePlannerServer(): Promise<FakePlannerServer> {
         res.end(PAGE_HTML);
         return;
       }
+      if (req.method === 'GET' && url === '/ambiguous-page') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(AMBIGUOUS_PAGE_HTML);
+        return;
+      }
       if (req.method === 'POST' && url === '/collect') {
         try {
           const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { value?: unknown };
@@ -147,6 +179,7 @@ export async function startFakePlannerServer(): Promise<FakePlannerServer> {
     // 隔离浏览器按 v7.9 安全边界拒绝私网字面量（127.0.0.1/localhost）；固定测试网页用公开通配域名
     // lvh.me（DNS 解析到 127.0.0.1，仍由本机夹具服务响应），不改变私网阻断策略。
     pageUrl: `http://lvh.me:${address.port}/test-page`,
+    ambiguousPageUrl: `http://lvh.me:${address.port}/ambiguous-page`,
     registerScript(key, turns) {
       activeKey = key;
       activeTurns = turns;
