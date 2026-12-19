@@ -250,7 +250,7 @@ export async function executeGatedDesktopAction(
       grantState: runtime.attemptGrants.get(grantId)?.state ?? current?.state ?? null,
       dispatched: true,
       outcome: 'outcome_unknown',
-      result: { ok: false, output: `桌面动作结果未知：${message}`, summary: '结果未知（可能已执行）' },
+      result: { ok: false, output: `桌面动作结果未知：${message}`, summary: '结果未知（可能已执行）', outcomeUnknown: true },
     });
   }
 

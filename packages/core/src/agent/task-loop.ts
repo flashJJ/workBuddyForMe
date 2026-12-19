@@ -12,10 +12,9 @@ import {
   createTaskLoopActionStep,
   executeTaskLoopAction, getDesktopActionRuntime,
   resolveTaskLoopDesktopTarget,
-  updateTaskLoopObservation,
 } from './desktop-action/index';
 import type { TaskPlanDecision } from './types';
-import { createTaskLoopRuntime, createTaskLoopToolContext, stopForPolicyLimit } from './task-loop-runtime';
+import { TaskLoopWriteFence, createObserveStep, createTaskLoopRuntime, createTaskLoopToolContext, recordTaskLoopActionResult, stopForPolicyLimit } from './task-loop-runtime';
 import { createTaskLoopControl, type TaskLoopEvent, type TaskLoopParams } from './control';
 import { STEP_RESULT_MAX_CHARS, addFinalStep, createTaskLoopInternals, produceObserveStep, mandatoryRetrievalCorrection, type TaskLoopState } from './task-loop-helpers';
 import { sys } from '../i18n/system-text';
@@ -43,9 +42,8 @@ export async function* runTaskLoop(
     desktopRecoveryUsed: false,
   };
   const desktopRuntime = params.desktopActions ?? getDesktopActionRuntime();
-  const observationBinder = new DesktopObservationBinder();
-  const runGeneration = params.runGeneration ?? 1;
-  const stopEpoch = params.stopEpoch ?? 1;
+  const observationBinder = new DesktopObservationBinder(); const writeFence = new TaskLoopWriteFence();
+  const runGeneration = params.runGeneration ?? 1; const stopEpoch = params.stopEpoch ?? 1;
   let pendingCorrection: string | undefined;
   const { toolCatalog, subtaskContext, runtimeLimits } = createTaskLoopRuntime({
     deps,
@@ -85,16 +83,7 @@ export async function* runTaskLoop(
 
     /* ---- 观察（screen=截图；tool=合成工具观察，不截图；correction=强制纠正文本） ---- */
     state.stepIndex += 1;
-    const observeStep = repo.addStep({
-      runId: state.run.id,
-      stepIndex: state.stepIndex,
-      kind: 'observe',
-      reason: pendingCorrection
-        ? sys('agentTrace.step.retrievalCorrection')
-        : observeMode === 'tool'
-          ? sys('agentTrace.step.toolObserve')
-          : sys('agentTrace.step.screenObserve'),
-    });
+    const observeStep = createObserveStep(repo, state, observeMode, pendingCorrection);
     yield stepStarted(observeStep);
     const observed = await produceObserveStep({
       mode: observeMode,
@@ -242,6 +231,14 @@ export async function* runTaskLoop(
       yield fin.event;
       return fin.run;
     }
+    if (writeFence.blocked(toolName, decision.args ?? {})) {
+      repo.finishStep(actionStep.id, { status: 'failed', error: '结果未知的写调用禁止自动重放（请先只读确认结果）' });
+      const replayBlocked = stepFinished(actionStep.id);
+      if (replayBlocked) yield replayBlocked;
+      const hit = afterFail();
+      if (hit) { yield hit.event; return hit.run; }
+      continue;
+    }
     const desktopTarget = resolveTaskLoopDesktopTarget(observationBinder, params.desktopTarget, { toolName, args: decision.args ?? {}, runId: state.run.id });
     const gate = yield* gateToolPermission(
       buildTaskLoopGateRequest({
@@ -280,7 +277,7 @@ export async function* runTaskLoop(
     });
     const durationMs = Date.now() - startedAt;
     const result = executed.result;
-    updateTaskLoopObservation(observationBinder, toolName, result);
+    recordTaskLoopActionResult({ binder: observationBinder, fence: writeFence, deps, runId: state.run.id, toolName, args: decision.args ?? {}, result, desktopAudited: Boolean(executed.desktopStep) });
     state.desktopRecoveryUsed = executed.recoveryConsumed;
     deps.breakers?.recordResult(toolName, result.ok);
     repo.finishStep(

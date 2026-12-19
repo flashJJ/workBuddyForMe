@@ -207,6 +207,14 @@ export async function executeTaskLoopAction(
       dispatchEnvelope,
     };
   }
+  if (input.signal?.aborted || input.isStopped()) {
+    return {
+      result: { ok: false, output: '任务已停止，未执行工具调用。', summary: '已停止（未执行）' },
+      desktopStep: null,
+      recoveryConsumed: input.recoveryUsed,
+      dispatchEnvelope: null,
+    };
+  }
   const result = await executeEntryToolCall('task_loop', input.tool, input.rawArgs, input.toolCtx);
   return { result, desktopStep: null, recoveryConsumed: input.recoveryUsed, dispatchEnvelope: null };
 }
@@ -238,6 +246,7 @@ export function buildTaskLoopStepFinish(
           }
         : {}),
       ...(dispatchEnvelope ? { wbfmDispatch: dispatchEnvelope } : {}),
+      ...(result.outcomeUnknown ? { outcomeUnknown: true } : {}),
     }),
     ...(result.ok ? {} : { error: result.summary }),
     durationMs,

@@ -1,4 +1,5 @@
 import {
+  MCP_CANCEL_GRACE_MS,
   MCP_CONNECT_TIMEOUT_MS,
   MCP_LIST_TIMEOUT_MS,
   MCP_MAX_TOOLS_PER_SERVER,
@@ -9,6 +10,13 @@ import { APP_VERSION } from '@wbfm/shared/version';
 import { MCP_PROTOCOL_VERSION } from './jsonrpc';
 import type { McpClient, McpServerCapabilities } from './client';
 import { deriveMcpToolPermission, uniqueToolName } from './client';
+import {
+  McpRequestError,
+  classifyMcpCallFailure,
+  type McpCallOptions,
+  type McpRequestOptions,
+} from './call/result';
+import { fetchWithCancel } from './call/http-attempt';
 
 export interface McpHttpClientOptions {
   url: string;
@@ -18,6 +26,8 @@ export interface McpHttpClientOptions {
     headers(): Promise<Record<string, string>>;
     refresh(): Promise<Record<string, string> | null>;
   };
+  /** v7.10 Task 5：取消通知后等待服务端确认的宽限（缺省 MCP_CANCEL_GRACE_MS） */
+  cancelGraceMs?: number;
 }
 
 /**
@@ -50,6 +60,10 @@ function httpError(status: number, body: string): Error {
 /** MCP over HTTP：Streamable HTTP 最小子集（JSON 或 SSE 回包 + 会话头）。 */
 export function createMcpHttpClient(options: McpHttpClientOptions): McpClient {
   const { url, headers = {}, auth } = options;
+  const cancelGraceMs =
+    Number.isFinite(options.cancelGraceMs) && (options.cancelGraceMs as number) >= 0
+      ? (options.cancelGraceMs as number)
+      : MCP_CANCEL_GRACE_MS;
   let seq = 0;
   let sessionId: string | null = null;
   let negotiatedVersion: string | null = null;
@@ -109,44 +123,68 @@ export function createMcpHttpClient(options: McpHttpClientOptions): McpClient {
     return (record.result ?? {}) as T;
   }
 
-  async function post<T>(method: string, params: unknown, timeoutMs: number): Promise<T> {
+  /** v7.10 Task 5：取消通知（best-effort，不阻塞本地停止流程） */
+  async function sendCancelNotification(id: number, reason: string): Promise<void> {
+    try {
+      await fetch(url, {
+        method: 'POST',
+        headers: await requestHeaders(),
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          method: 'notifications/cancelled',
+          params: { requestId: id, reason },
+        }),
+        signal: AbortSignal.timeout(500),
+      });
+    } catch {
+      // 服务端不支持/不可达时忽略：由有界宽限收敛
+    }
+  }
+
+  async function post<T>(
+    method: string,
+    params: unknown,
+    timeoutMs: number,
+    requestOptions?: McpRequestOptions,
+  ): Promise<T> {
+    const signal = requestOptions?.signal;
+    if (signal?.aborted) {
+      throw new McpRequestError('mcp_aborted', `MCP HTTP 请求 ${method} 已取消（未发送）`, false);
+    }
     const id = ++seq;
     const body = JSON.stringify({ jsonrpc: '2.0', id, method, params });
     const deadline = Date.now() + timeoutMs;
     let refreshedHeaders: Record<string, string> | null = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const remaining = Math.max(1, deadline - Date.now());
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), remaining);
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: await requestHeaders(refreshedHeaders),
-          body,
-          signal: controller.signal,
-        });
-        // 会话建立：initialize 响应头里可能带 Mcp-Session-Id
-        const nextSession = response.headers.get('mcp-session-id');
-        if (nextSession) sessionId = nextSession;
-        if (response.status === 401 && auth && attempt === 0) {
-          // 令牌过期/被撤销：刷新一次后重试同一请求
-          await response.text().catch(() => '');
-          const refreshed = await auth.refresh().catch(() => null);
-          if (refreshed) {
-            refreshedHeaders = refreshed;
-            continue;
-          }
-        }
-        if (!response.ok) throw httpError(response.status, await response.text().catch(() => ''));
-        return await readResult<T>(response, id);
-      } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') {
-          throw new Error(`MCP HTTP 请求 ${method} 超时（${Math.round(timeoutMs / 1000)}s）`);
-        }
-        throw error;
-      } finally {
-        clearTimeout(timer);
+      const resolvedHeaders = await requestHeaders(refreshedHeaders);
+      if (signal?.aborted) {
+        throw new McpRequestError('mcp_aborted', `MCP HTTP 请求 ${method} 已取消（未发送）`, false);
       }
+      const response = await fetchWithCancel({
+        method,
+        timeoutMs: Math.max(1, deadline - Date.now()),
+        cancelGraceMs,
+        ...(signal ? { signal } : {}),
+        send: (abortSignal) =>
+          fetch(url, { method: 'POST', headers: resolvedHeaders, body, signal: abortSignal }),
+        onCancel: () => {
+          void sendCancelNotification(id, 'client_cancelled');
+        },
+      });
+      // 会话建立：initialize 响应头里可能带 Mcp-Session-Id
+      const nextSession = response.headers.get('mcp-session-id');
+      if (nextSession) sessionId = nextSession;
+      if (response.status === 401 && auth && attempt === 0) {
+        // 令牌过期/被撤销：刷新一次后重试同一请求
+        await response.text().catch(() => '');
+        const refreshed = await auth.refresh().catch(() => null);
+        if (refreshed) {
+          refreshedHeaders = refreshed;
+          continue;
+        }
+      }
+      if (!response.ok) throw httpError(response.status, await response.text().catch(() => ''));
+      return await readResult<T>(response, id);
     }
     throw new Error(`MCP HTTP 请求 ${method} 鉴权失败`);
   }
@@ -208,22 +246,35 @@ export function createMcpHttpClient(options: McpHttpClientOptions): McpClient {
       return tools;
     },
 
-    async callTool(name, args, timeoutMs) {
-      const result = await post<{ content?: unknown[]; isError?: unknown }>(
-        'tools/call',
-        // 模型侧看到的是安全名；真正发给服务器必须用原始名
-        { name: rawNameBySafe.get(name) ?? name, arguments: args ?? {} },
-        timeoutMs,
-      );
-      const output = ((result.content ?? []) as Array<{ text?: unknown }>)
-        .map((part) => (typeof part.text === 'string' ? part.text : ''))
-        .filter((text) => text !== '')
-        .join('\n');
-      return {
-        ok: result.isError !== true,
-        isError: result.isError === true,
-        output: output || '（工具无文本输出）',
-      };
+    async callTool(name, args, timeoutMs, callOptions?: McpCallOptions) {
+      if (callOptions?.signal?.aborted) {
+        return {
+          ok: false,
+          isError: true,
+          status: 'cancelled',
+          output: 'MCP 工具调用已取消（请求未发送，未执行）。',
+        };
+      }
+      try {
+        const result = await post<{ content?: unknown[]; isError?: unknown }>(
+          'tools/call',
+          // 模型侧看到的是安全名；真正发给服务器必须用原始名
+          { name: rawNameBySafe.get(name) ?? name, arguments: args ?? {} },
+          timeoutMs,
+          callOptions?.signal ? { signal: callOptions.signal } : undefined,
+        );
+        const output = ((result.content ?? []) as Array<{ text?: unknown }>)
+          .map((part) => (typeof part.text === 'string' ? part.text : ''))
+          .filter((text) => text !== '')
+          .join('\n');
+        return {
+          ok: result.isError !== true,
+          isError: result.isError === true,
+          output: output || '（工具无文本输出）',
+        };
+      } catch (error) {
+        return classifyMcpCallFailure(error, callOptions);
+      }
     },
 
     async close() {

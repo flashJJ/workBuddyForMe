@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { MCP_EXIT_GRACE_MS } from '@wbfm/shared/constants';
+import { MCP_CANCEL_GRACE_MS, MCP_EXIT_GRACE_MS } from '@wbfm/shared/constants';
 import {
   decodeMessage,
   encodeMessage,
@@ -8,35 +8,20 @@ import {
   type JsonRpcMessage,
   type JsonRpcResponse,
 } from './jsonrpc';
+import { McpRequestError } from './call/result';
+import { buildSpawnCommand, buildStdioEnv } from './call/stdio-spawn';
 import type { McpTransport } from './transport';
 import { LineDecoder } from './line-decoder';
 
 export { LineDecoder };
-
-/** stdio 子进程继承的最小环境（白名单，阻断 NODE_OPTIONS 等注入面） */
-const INHERITED_ENV_KEYS = [
-  'PATH',
-  'PATHEXT',
-  'COMSPEC',
-  'SYSTEMROOT',
-  'SYSTEMDRIVE',
-  'WINDIR',
-  'TEMP',
-  'TMP',
-  'APPDATA',
-  'LOCALAPPDATA',
-  'PROGRAMFILES',
-  'HOMEDRIVE',
-  'HOMEPATH',
-  'USERPROFILE',
-  'USERNAME',
-  'USERDOMAIN',
-] as const;
+export { buildSpawnCommand } from './call/stdio-spawn';
 
 interface PendingRequest {
+  requestId: JsonRpcId;
   resolve: (response: JsonRpcResponse) => void;
   reject: (error: Error) => void;
-  timer: NodeJS.Timeout;
+  /** 清理定时器与 abort 监听（不 settle） */
+  dispose: () => void;
 }
 
 export interface StdioTransportOptions {
@@ -47,50 +32,11 @@ export interface StdioTransportOptions {
   onClose?: (detail: { code: number | null; signal: NodeJS.Signals | null }) => void;
   /** 进程 stderr（诊断日志用） */
   onStderr?: (line: string) => void;
+  /** v7.10 Task 5：取消通知后等待服务端确认的宽限（缺省 MCP_CANCEL_GRACE_MS） */
+  cancelGraceMs?: number;
 }
 
 export type StdioTransport = McpTransport;
-
-/** Windows 引号规则：反斜杠遇引号/结尾需成对（node child_process 同款规则） */
-function escapeWindowsArgument(arg: string): string {
-  let escaped = arg.replace(/(\\*)"/g, '$1$1\\"');
-  escaped = escaped.replace(/(\\*)$/, '$1$1');
-  return `"${escaped}"`;
-}
-
-/**
- * 构造 spawn 参数。Windows 上 .cmd/.bat（如全局安装的 npx）不能直接 spawn
- * （Node 安全变更后直接 EINVAL），需经 cmd /d /s /c 包装；.exe/.com 直启。
- */
-export function buildSpawnCommand(
-  command: string,
-  args: string[],
-): { file: string; args: string[]; windowsVerbatimArguments: boolean } {
-  if (process.platform !== 'win32') return { file: command, args, windowsVerbatimArguments: false };
-  if (/\.(exe|com)$/i.test(command)) {
-    return { file: command, args, windowsVerbatimArguments: false };
-  }
-  // 裸命令名（npx / uvx）不能加引号：cmd 会把带引号的命令当成当前目录下的文件，
-  // npx.cmd 内的 %~dp0 随之指向项目目录并找不到 npm 自身模块，进程直接退出。
-  // 只有含空格/引号的路径才需要引号。
-  const commandPart = /[\s"]/.test(command) ? escapeWindowsArgument(command) : command;
-  const cmdline = [commandPart, ...args.map(escapeWindowsArgument)].join(' ');
-  return {
-    file: process.env.comspec ?? 'cmd.exe',
-    args: ['/d', '/s', '/c', `"${cmdline}"`],
-    windowsVerbatimArguments: true,
-  };
-}
-
-function buildEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
-  const base: Record<string, string> = {};
-  for (const key of INHERITED_ENV_KEYS) {
-    const value = process.env[key];
-    if (value !== undefined) base[key] = value;
-  }
-  // 断言而非推断：web 侧 next-env 会给 ProcessEnv 增补必填 NODE_ENV，字面量缺省会被误报
-  return { ...base, ...extra } as NodeJS.ProcessEnv;
-}
 
 export function spawnStdioTransport(options: StdioTransportOptions): StdioTransport {
   const { file, args, windowsVerbatimArguments } = buildSpawnCommand(
@@ -101,7 +47,7 @@ export function spawnStdioTransport(options: StdioTransportOptions): StdioTransp
   try {
     child = spawn(file, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: buildEnv(options.env ?? {}),
+      env: buildStdioEnv(options.env ?? {}),
       windowsHide: true,
       windowsVerbatimArguments,
     }) as ChildProcessWithoutNullStreams;
@@ -113,14 +59,33 @@ export function spawnStdioTransport(options: StdioTransportOptions): StdioTransp
 
   const pending = new Map<JsonRpcId, PendingRequest>();
   const decoder = new LineDecoder();
+  const cancelGraceMs =
+    Number.isFinite(options.cancelGraceMs) && (options.cancelGraceMs as number) >= 0
+      ? (options.cancelGraceMs as number)
+      : MCP_CANCEL_GRACE_MS;
   let closed = false;
   let stopped = false;
   let messageHandler: ((message: JsonRpcMessage) => void) | null = null;
 
+  /** v7.10 Task 5：MCP 取消通知（best-effort；服务端忽略时由有界宽限收敛） */
+  const writeCancel = (requestId: JsonRpcId, reason: string): void => {
+    if (closed || !child.stdin.writable) return;
+    try {
+      child.stdin.write(
+        encodeMessage({
+          jsonrpc: '2.0',
+          method: 'notifications/cancelled',
+          params: { requestId, reason },
+        }),
+      );
+    } catch {
+      // 取消通知写入失败不阻断本地停止
+    }
+  };
+
   const failAllPending = (message: string) => {
-    for (const entry of pending.values()) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error(message));
+    for (const entry of [...pending.values()]) {
+      entry.reject(new McpRequestError('mcp_disconnected', message, true));
     }
     pending.clear();
   };
@@ -132,11 +97,7 @@ export function spawnStdioTransport(options: StdioTransportOptions): StdioTransp
       // id=null（服务端解析失败帧）无法匹配挂起请求：客户端忽略即可
       if (message.id === null) return;
       const entry = pending.get(message.id);
-      if (entry) {
-        pending.delete(message.id);
-        clearTimeout(entry.timer);
-        entry.resolve(message);
-      }
+      if (entry) entry.resolve(message);
       return;
     }
     messageHandler?.(message);
@@ -176,23 +137,75 @@ export function spawnStdioTransport(options: StdioTransportOptions): StdioTransp
       messageHandler = handler;
     },
 
-    async request(method, params, timeoutMs) {
+    async request(method, params, timeoutMs, options) {
       if (closed || !child.stdin.writable) {
-        throw new Error('MCP 进程未运行');
+        throw new McpRequestError('mcp_disconnected', 'MCP 进程未运行', false);
+      }
+      const signal = options?.signal;
+      if (signal?.aborted) {
+        throw new McpRequestError('mcp_aborted', `MCP 请求 ${method} 已取消（未发送）`, false);
       }
       const id = nextRequestId();
       const message = encodeMessage({ jsonrpc: '2.0', id, method, params });
       return new Promise<JsonRpcResponse>((resolve, reject) => {
-        const timer = setTimeout(() => {
+        let settled = false;
+        const state: {
+          timer?: NodeJS.Timeout;
+          graceTimer?: NodeJS.Timeout;
+          onAbort?: () => void;
+        } = {};
+        const dispose = () => {
+          if (state.timer) clearTimeout(state.timer);
+          if (state.graceTimer) clearTimeout(state.graceTimer);
+          if (state.onAbort) signal?.removeEventListener('abort', state.onAbort);
+        };
+        const finish = (settle: () => void) => {
+          if (settled) return;
+          settled = true;
           pending.delete(id);
-          reject(new Error(`MCP 请求 ${method} 超时（${Math.round(timeoutMs / 1000)}s）`));
+          dispose();
+          settle();
+        };
+        state.timer = setTimeout(() => {
+          finish(() =>
+            reject(
+              new McpRequestError(
+                'mcp_timeout',
+                `MCP 请求 ${method} 超时（${Math.round(timeoutMs / 1000)}s）`,
+                true,
+              ),
+            ),
+          );
         }, timeoutMs);
-        pending.set(id, { resolve, reject, timer });
+        state.onAbort = () => {
+          if (settled) return;
+          // 已发出请求：发取消通知并在有界宽限内等待服务端响应（真实响应优先）
+          if (state.timer) clearTimeout(state.timer);
+          writeCancel(id, 'client_cancelled');
+          state.graceTimer = setTimeout(() => {
+            finish(() =>
+              reject(
+                new McpRequestError(
+                  'mcp_cancelled',
+                  `MCP 请求 ${method} 未在宽限期内获得服务端确认`,
+                  true,
+                ),
+              ),
+            );
+          }, cancelGraceMs);
+        };
+        pending.set(id, {
+          requestId: id,
+          resolve: (response) => finish(() => resolve(response)),
+          reject: (error) => finish(() => reject(error)),
+          dispose,
+        });
+        if (signal) signal.addEventListener('abort', state.onAbort, { once: true });
         child.stdin.write(message, (error) => {
           if (error) {
-            pending.delete(id);
-            clearTimeout(timer);
-            reject(new Error(`MCP 请求写入失败：${error.message}`));
+            finish(() =>
+              reject(new McpRequestError('mcp_write_failed', `MCP 请求写入失败：${error.message}`, false)),
+            );
           }
         });
       });

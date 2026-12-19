@@ -13,7 +13,20 @@ import {
   isRequest,
   type JsonRpcMessage,
 } from './jsonrpc';
+import {
+  classifyMcpCallFailure,
+  type McpCallOptions,
+  type McpRequestOptions,
+  type McpToolCallOutcome,
+} from './call/result';
 import type { StdioTransport } from './stdio-transport';
+
+export {
+  classifyMcpCallFailure,
+  type McpCallOptions,
+  type McpToolCallOutcome,
+  type McpToolCallStatus,
+} from './call/result';
 
 /** MCP 服务器 initialize 响应中的能力与信息（M1 仅登记，不做能力协商分支） */
 export interface McpServerCapabilities {
@@ -36,19 +49,19 @@ export interface McpClient {
   initialize(): Promise<McpServerCapabilities>;
   /** 发现工具（跟随分页游标，受每服务器上限保护）；qualifiedName 用 serverName 构建 */
   listTools(serverName: string): Promise<McpToolInfo[]>;
-  /** 调用工具；返回文本聚合结果，isError 透传 */
-  callTool(name: string, args: unknown, timeoutMs: number): Promise<McpToolCallOutcome>;
+  /** 调用工具；返回文本聚合结果，isError 透传；v7.10 Task 5 支持 signal 取消与 outcome_unknown 分类 */
+  callTool(
+    name: string,
+    args: unknown,
+    timeoutMs: number,
+    options?: McpCallOptions,
+  ): Promise<McpToolCallOutcome>;
   /** 处理服务端请求/通知（由 transport 订阅转发；ping 回应，其余 method-not-found） */
   handleMessage(message: JsonRpcMessage): void;
   close(): Promise<void>;
 }
 
-export interface McpToolCallOutcome {
-  ok: boolean;
-  /** text content 聚合（供回灌模型） */
-  output: string;
-  isError: boolean;
-}
+/** v7.10 Task 5：MCP 调用取消/副作用语义契约与分类外迁 call/result（client 再导出保持兼容） */
 
 interface RawTool {
   name?: unknown;
@@ -183,33 +196,49 @@ export function createMcpClient(options: McpClientOptions): McpClient {
       return tools;
     },
 
-    async callTool(name, args, timeoutMs) {
-      const response = await transport.request(
-        'tools/call',
-        // 模型侧看到的是安全名；真正发给服务器必须用原始名
-        { name: rawNameBySafe.get(name) ?? name, arguments: args ?? {} },
-        timeoutMs,
-      );
-      if (response.error) {
+    async callTool(name, args, timeoutMs, options) {
+      if (options?.signal?.aborted) {
         return {
           ok: false,
           isError: true,
-          output: `MCP 工具调用失败：${response.error.message}`,
+          status: 'cancelled',
+          output: 'MCP 工具调用已取消（请求未发送，未执行）。',
         };
       }
-      const result = (response.result ?? {}) as {
-        content?: Array<{ type?: unknown; text?: unknown }>;
-        isError?: unknown;
-      };
-      const output = (result.content ?? [])
-        .map((part) => (typeof part.text === 'string' ? part.text : ''))
-        .filter((text) => text !== '')
-        .join('\n');
-      return {
-        ok: result.isError !== true,
-        isError: result.isError === true,
-        output: output || '（工具无文本输出）',
-      };
+      const requestOptions: McpRequestOptions | undefined = options?.signal
+        ? { signal: options.signal }
+        : undefined;
+      try {
+        const response = await transport.request(
+          'tools/call',
+          // 模型侧看到的是安全名；真正发给服务器必须用原始名
+          { name: rawNameBySafe.get(name) ?? name, arguments: args ?? {} },
+          timeoutMs,
+          requestOptions,
+        );
+        if (response.error) {
+          return {
+            ok: false,
+            isError: true,
+            output: `MCP 工具调用失败：${response.error.message}`,
+          };
+        }
+        const result = (response.result ?? {}) as {
+          content?: Array<{ type?: unknown; text?: unknown }>;
+          isError?: unknown;
+        };
+        const output = (result.content ?? [])
+          .map((part) => (typeof part.text === 'string' ? part.text : ''))
+          .filter((text) => text !== '')
+          .join('\n');
+        return {
+          ok: result.isError !== true,
+          isError: result.isError === true,
+          output: output || '（工具无文本输出）',
+        };
+      } catch (error) {
+        return classifyMcpCallFailure(error, options);
+      }
     },
 
     async close() {

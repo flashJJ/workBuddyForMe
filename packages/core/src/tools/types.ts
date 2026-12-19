@@ -204,6 +204,8 @@ export interface ToolResult {
   needsLocalSearchStart?: { endpoint: string };
   /** v7.10 Task 4：只读观察产出的结构化目标（仅 core 服务端绑定用；不入模型、不落库） */
   desktopObservation?: DesktopObservationPayload;
+  /** v7.10 Task 5：外部调用可能已产生副作用但无法确认结果（outcome_unknown；禁止自动重试） */
+  outcomeUnknown?: boolean;
 }
 
 /** 工具统一接口（v0.6：内置与 MCP 工具同构；name 为全局限定名） */

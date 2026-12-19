@@ -128,7 +128,12 @@ describe('MCP 注册表（注入客户端）', () => {
     const { registry } = await setupRegistry([createStdioServer('fs')], client);
     const result = await registry.callTool('mcp:fs:search_files', { query: '周报' }, 1000);
     expect(result).toEqual({ ok: true, output: 'done' });
-    expect(client.callTool).toHaveBeenCalledWith('search_files', { query: '周报' }, 1000);
+    expect(client.callTool).toHaveBeenCalledWith(
+      'search_files',
+      { query: '周报' },
+      1000,
+      expect.objectContaining({ sideEffecting: true }),
+    );
   });
 
   it('disconnectAll 关闭全部客户端', async () => {

@@ -126,6 +126,8 @@ export const MCP_CONNECT_TIMEOUT_MS = 60_000;
 export const MCP_LIST_TIMEOUT_MS = 10_000;
 /** MCP 工具调用默认超时（覆盖内置 TOOL_TIMEOUT_MS；文件检索类操作可能较慢） */
 export const MCP_CALL_TIMEOUT_MS = 60_000;
+/** v7.10 Task 5：MCP 取消通知后等待服务端确认的有界宽限（超时后写调用记 outcome_unknown） */
+export const MCP_CANCEL_GRACE_MS = 500;
 /** stdio 子进程优雅退出等待（超时后强杀） */
 export const MCP_EXIT_GRACE_MS = 3_000;
 /** 单服务器工具数上限（防御异常服务器刷爆工具列表） */

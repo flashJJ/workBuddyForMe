@@ -9,6 +9,11 @@ import {
   type McpServerUpdateFields,
 } from '@wbfm/database';
 import { createMcpClient, type McpClient } from './client';
+import {
+  classifyMcpCallFailure,
+  type McpCallOptions,
+  type McpToolCallStatus,
+} from './call/result';
 import { createMcpHttpClient } from './http-transport';
 import { spawnStdioTransport } from './stdio-transport';
 import {
@@ -19,6 +24,15 @@ import {
   type RegistryEntry,
 } from './registry-entry';
 import { connectEntry, disconnectEntry } from './registry/connection';
+
+export interface McpRegistryCallOutcome {
+  ok: boolean;
+  output: string;
+  /** v7.10 Task 5：取消/未知/失败分类（缺省成功/普通服务端响应不额外标注） */
+  status?: McpToolCallStatus;
+  /** v7.10 Task 5：写调用可能已生效，结果未知（禁止自动重试） */
+  outcomeUnknown?: boolean;
+}
 
 export interface McpRegistry {
   /** 按仓储现状对齐连接：新增/修改/删除/启停都收敛（异步连接，不阻塞） */
@@ -38,12 +52,13 @@ export interface McpRegistry {
   getServerInfos(): McpServerInfo[];
   /** 已连接服务器的全部工具（助手表单/工具运行时使用） */
   getTools(): McpToolInfo[];
-  /** 调用指定限定名工具；服务器未连接或工具不存在返回 null 供上层兜底 */
+  /** 调用指定限定名工具；服务器未连接或工具不存在返回 null 供上层兜底；v7.10 Task 5 传递 signal */
   callTool(
     qualifiedName: string,
     args: unknown,
     timeoutMs: number,
-  ): Promise<{ ok: boolean; output: string } | null>;
+    options?: McpCallOptions,
+  ): Promise<McpRegistryCallOutcome | null>;
   /** 优雅断开全部子进程（应用退出/测试收尾） */
   disconnectAll(): Promise<void>;
 }
@@ -232,7 +247,7 @@ export function createMcpRegistry(
       return collectConnectedTools(entries.values());
     },
 
-    async callTool(qualifiedName, args, timeoutMs) {
+    async callTool(qualifiedName, args, timeoutMs, options) {
       if (!isMcpToolName(qualifiedName)) return null;
       const parsed = parseMcpToolName(qualifiedName);
       if (!parsed) return null;
@@ -240,8 +255,34 @@ export function createMcpRegistry(
       if (!entry || entry.status !== 'connected' || !entry.client) return null;
       const tool = entry.tools.find((t) => t.qualifiedName === qualifiedName);
       if (!tool) return null;
-      const outcome = await entry.client.callTool(tool.name, args, timeoutMs);
-      return { ok: outcome.ok, output: outcome.output };
+      const callOptions: McpCallOptions = {
+        ...(options?.signal ? { signal: options.signal } : {}),
+        sideEffecting: options?.sideEffecting ?? (tool.permission ?? 'write') !== 'read',
+      };
+      if (callOptions.signal?.aborted) {
+        return {
+          ok: false,
+          output: 'MCP 工具调用已取消（请求未发送，未执行）。',
+          status: 'cancelled',
+        };
+      }
+      try {
+        const outcome = await entry.client.callTool(tool.name, args, timeoutMs, callOptions);
+        return {
+          ok: outcome.ok,
+          output: outcome.output,
+          ...(outcome.status ? { status: outcome.status } : {}),
+          ...(outcome.outcomeUnknown ? { outcomeUnknown: true } : {}),
+        };
+      } catch (error) {
+        const classified = classifyMcpCallFailure(error, callOptions);
+        return {
+          ok: classified.ok,
+          output: classified.output,
+          ...(classified.status ? { status: classified.status } : {}),
+          ...(classified.outcomeUnknown ? { outcomeUnknown: true } : {}),
+        };
+      }
     },
 
     async disconnectAll() {

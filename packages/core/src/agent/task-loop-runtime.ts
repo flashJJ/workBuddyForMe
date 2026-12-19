@@ -1,11 +1,86 @@
 import type { TaskRunView } from '@wbfm/shared/schemas';
-import { DEFAULT_AGENT_POLICY } from '@wbfm/shared/schemas';
+import { DEFAULT_AGENT_POLICY, canonicalJson } from '@wbfm/shared/schemas';
 import type { TaskRunRepository } from '@wbfm/database';
 import type { TaskLoopEvent, TaskLoopParams } from './control';
 import type { ServiceDeps } from '../services/base/deps';
 import type { ToolRuntime } from '../tools/tool-runtime';
-import type { ToolContext } from '../tools/types';
+import type { ToolContext, ToolResult } from '../tools/types';
 import { createRuntimeLimits, type RuntimeLimits } from './runtime-limits';
+import { sys } from '../i18n/system-text';
+import type { TaskLoopState } from './task-loop-helpers';
+import type { DesktopObservationBinder } from './desktop-action/observation';
+import { updateTaskLoopObservation } from './desktop-action/observation';
+
+/** v7.10 Task 5：结果未知的写调用禁止自动重放（同工具+同规范化参数键） */
+export class TaskLoopWriteFence {
+  private readonly uncertain = new Set<string>();
+
+  blocked(toolName: string, args: unknown): boolean {
+    return this.uncertain.has(this.key(toolName, args));
+  }
+
+  record(toolName: string, args: unknown, result: ToolResult): boolean {
+    if (!result.outcomeUnknown) return false;
+    this.uncertain.add(this.key(toolName, args));
+    return true;
+  }
+
+  private key(toolName: string, args: unknown): string {
+    try {
+      return `${toolName}:${canonicalJson(args ?? {})}`;
+    } catch {
+      return `${toolName}:${JSON.stringify(args ?? {})}`;
+    }
+  }
+}
+
+/** TaskLoop：观察快照更新 + outcomeUnknown 写调用围栏 + 审计落账（外迁守 300 行门禁） */
+export function recordTaskLoopActionResult(input: {
+  binder: DesktopObservationBinder;
+  fence: TaskLoopWriteFence;
+  deps: Pick<ServiceDeps, 'audit'>;
+  runId: string;
+  toolName: string;
+  args: unknown;
+  result: ToolResult;
+  /** 桌面写动作已由 task-action-flow 审计 action_outcome_unknown，避免重复落账 */
+  desktopAudited?: boolean;
+}): void {
+  updateTaskLoopObservation(input.binder, input.toolName, input.result);
+  if (!input.fence.record(input.toolName, input.args, input.result)) return;
+  if (input.desktopAudited) return;
+  try {
+    input.deps.audit?.safeAppend({
+      kind: 'action_outcome_unknown',
+      actor: 'agent',
+      runId: input.runId,
+      tool: input.toolName,
+      reasonCode: 'OUTCOME_UNKNOWN',
+      outcome: 'outcome_unknown',
+    });
+  } catch {
+    // 审计失败不阻断动作收尾
+  }
+}
+
+/** TaskLoop：观察步落库记录构造（外迁守 300 行门禁） */
+export function createObserveStep(
+  repo: Pick<TaskRunRepository, 'addStep'>,
+  state: TaskLoopState,
+  observeMode: 'screen' | 'tool' | undefined,
+  pendingCorrection: string | undefined,
+) {
+  return repo.addStep({
+    runId: state.run.id,
+    stepIndex: state.stepIndex,
+    kind: 'observe',
+    reason: pendingCorrection
+      ? sys('agentTrace.step.retrievalCorrection')
+      : observeMode === 'tool'
+        ? sys('agentTrace.step.toolObserve')
+        : sys('agentTrace.step.screenObserve'),
+  });
+}
 
 /** v7.10 Task 4：TaskLoop 工具上下文装配（外迁守行数门禁） */
 export function createTaskLoopToolContext(deps: ServiceDeps, params: TaskLoopParams): ToolContext {

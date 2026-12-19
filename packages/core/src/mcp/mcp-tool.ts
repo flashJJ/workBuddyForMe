@@ -15,23 +15,50 @@ function describeSource(info: McpToolInfo): string {
  * - 超时用 MCP_CALL_TIMEOUT_MS（文件检索类操作较慢）。
  */
 export function createMcpTool(info: McpToolInfo, registry: McpRegistry): Tool {
+  const permission = info.permission ?? 'write';
+  const sideEffecting = permission !== 'read';
   return {
     name: info.qualifiedName,
     description: `${info.description || 'MCP 工具'}${describeSource(info)}`,
     // 服务器未声明 annotations 时按 write 处理：read 会跳过 HITL 与 plan_only 限制
-    permission: info.permission ?? 'write',
+    permission,
     parameters: info.inputSchema,
-    async run(rawArgs: unknown, _ctx: ToolContext): Promise<ToolResult> {
+    // v7.10 Task 5：工具级超时与 MCP 调用超时对齐，避免外层提前 abort 造成误分类
+    timeoutMs: MCP_CALL_TIMEOUT_MS,
+    async run(rawArgs: unknown, ctx: ToolContext): Promise<ToolResult> {
+      if (ctx.signal?.aborted) {
+        return {
+          ok: false,
+          output: `MCP 工具调用已取消：收到停止信号，未发送请求（${info.qualifiedName}）。`,
+          summary: '已取消（请求未发送）',
+        };
+      }
       const outcome = await registry.callTool(
         info.qualifiedName,
         rawArgs,
         MCP_CALL_TIMEOUT_MS,
+        { ...(ctx.signal ? { signal: ctx.signal } : {}), sideEffecting },
       );
       if (!outcome) {
         return {
           ok: false,
           output: `MCP 工具 ${info.qualifiedName} 所在服务器未连接或工具已下线。`,
           summary: 'MCP 服务器未连接',
+        };
+      }
+      if (outcome.outcomeUnknown || outcome.status === 'outcome_unknown') {
+        return {
+          ok: false,
+          output: outcome.output,
+          summary: '结果未知（可能已执行）',
+          outcomeUnknown: true,
+        };
+      }
+      if (outcome.status === 'cancelled') {
+        return {
+          ok: false,
+          output: outcome.output,
+          summary: '已取消',
         };
       }
       return {

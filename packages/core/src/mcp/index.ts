@@ -26,14 +26,24 @@ export {
   type McpClient,
   type McpClientOptions,
   type McpServerCapabilities,
-  type McpToolCallOutcome,
 } from './client';
+export {
+  McpRequestError,
+  classifyMcpCallFailure,
+  type McpCallOptions,
+  type McpRequestErrorCode,
+  type McpRequestOptions,
+  type McpToolCallOutcome,
+  type McpToolCallStatus,
+} from './call/result';
+export type { McpTransport } from './transport';
 export { createMcpHttpClient, parseSseDataFrames } from './http-transport';
 export { checkMcpRuntime, findChromePath } from './runtime/runtime-check';
 export {
   createMcpRegistry,
   type McpOAuthProvider,
   type McpRegistry,
+  type McpRegistryCallOutcome,
   type McpRegistryOptions,
 } from './registry';
 export {

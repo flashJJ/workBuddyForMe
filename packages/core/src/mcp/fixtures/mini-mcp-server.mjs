@@ -28,9 +28,20 @@ const TOOLS = [
     description: '验证工具名规整化',
     inputSchema: { type: 'object', properties: {} },
   },
+  {
+    name: 'slow_ack',
+    description: '等待取消通知并确认（v7.10 Task 5）',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'hang',
+    description: '忽略取消通知永不响应（v7.10 Task 5）',
+    inputSchema: { type: 'object', properties: {} },
+  },
 ];
 
 let initialized = false;
+const pendingAcks = new Set();
 
 rl.on('line', (line) => {
   const trimmed = line.trim();
@@ -41,7 +52,20 @@ rl.on('line', (line) => {
   } catch {
     return;
   }
-  if (message.id === undefined || message.id === null) return; // 忽略通知
+  if (message.id === undefined || message.id === null) {
+    // v7.10 Task 5：收到取消通知时，对 slow_ack 立即回执（真实响应优先于宽限期超时）
+    if (message.method === 'notifications/cancelled') {
+      const requestId = message.params?.requestId;
+      if (pendingAcks.has(requestId)) {
+        pendingAcks.delete(requestId);
+        reply(requestId, {
+          content: [{ type: 'text', text: `cancel-ack:${requestId}` }],
+          isError: false,
+        });
+      }
+    }
+    return; // 忽略其他通知
+  }
 
   switch (message.method) {
     case 'initialize':
@@ -71,6 +95,10 @@ rl.on('line', (line) => {
           content: [{ type: 'text', text: `echo: ${text}` }],
           isError: false,
         });
+      } else if (name === 'slow_ack') {
+        pendingAcks.add(message.id);
+      } else if (name === 'hang') {
+        // 故意不回复，验证有界宽限后 outcome_unknown
       } else {
         reply(message.id, {
           content: [{ type: 'text', text: `未知工具 ${name}` }],

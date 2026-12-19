@@ -243,6 +243,7 @@ export async function runDesktopActionLifecycle(
         ok: false,
         output: `${record.result.output}\n执行后验证${label}（${verification.reasonCode}），结果未知且不得自动重试。`,
         summary: verification.status === 'timeout' ? '执行后验证超时，结果未知' : '执行后结果未知',
+        outcomeUnknown: true,
       };
       record.outcome = 'outcome_unknown';
       record.result = finalResult;
