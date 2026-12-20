@@ -58,6 +58,8 @@ export const ANCHOR_MIN_CONTACT_SPAN_DIP = 48;
 /** 角色接触点距目标边缘端点的安全边距（DIP）。 */
 export const ANCHOR_CONTACT_MARGIN_DIP = 8;
 
+export type AnchorBudgetApproval = 'pending-product-tech-approval' | 'approved-product-tech';
+
 export interface AnchorBudgetProposal {
   readonly contactToleranceDip: number;
   readonly maxCatchUpMs: number;
@@ -73,13 +75,16 @@ export interface AnchorBudgetProposal {
     readonly timerCountMax: number;
     readonly setBoundsRateHzMax: number;
   };
-  readonly approval: 'pending-product-tech-approval';
+  readonly approval: AnchorBudgetApproval;
+  readonly approvedAt?: string;
+  readonly approvalNote?: string;
 }
 
 /**
- * V711-R0-4：在候选结果揭晓前冻结的建议值。
+ * V711-R0-4：在候选结果揭晓前冻结的建议值；阈值未因结果调整。
  * 资源上限沿用 v7.8 freeze-2026-12-17 的移动预算（CPU +8pp、GPU 3D +5pp、帧间隔 P95≤45ms、
- * heap ≤+48MB）；setBounds 频率上限为 v7.11 窗边跟随新增建议。未获产品/技术批准前不得判正式 go。
+ * heap ≤+48MB）；setBounds 频率上限为 v7.11 窗边跟随新增建议。
+ * 2026-12-20 用户决策弹框批准冻结建议值（approval=approved-product-tech）。
  */
 export const ANCHOR_BUDGET_PROPOSAL: AnchorBudgetProposal = Object.freeze({
   contactToleranceDip: 8,
@@ -96,7 +101,9 @@ export const ANCHOR_BUDGET_PROPOSAL: AnchorBudgetProposal = Object.freeze({
     timerCountMax: 2,
     setBoundsRateHzMax: 20,
   }),
-  approval: 'pending-product-tech-approval',
+  approval: 'approved-product-tech',
+  approvedAt: '2026-12-20',
+  approvalNote: '用户 2026-12-20 决策弹框批准冻结建议值；阈值未改动',
 });
 
 export function finite(value: unknown): value is number {

@@ -199,7 +199,7 @@ describe('v7.11 Task 1：窗口锚点几何、资格与冻结建议（TR-1.1/TR-
       .toBeNull();
   });
 
-  it('V711-R0-4：预算建议值在任何结果前冻结为待批准，不被运行结果改写', () => {
+  it('V711-R0-4：预算建议值在任何结果前冻结，2026-12-20 用户批准且阈值未被结果改写', () => {
     expect(ANCHOR_BUDGET_PROPOSAL).toMatchObject({
       contactToleranceDip: 8, maxCatchUpMs: 500, maxRetries: 2, lagThresholdDip: 32,
       minTopSpaceDip: 4, followIntervalMs: 50,
@@ -207,7 +207,7 @@ describe('v7.11 Task 1：窗口锚点几何、资格与冻结建议（TR-1.1/TR-
         cpuDeltaPpMax: 8, gpu3dDeltaPpMax: 5, frameIntervalP95MsMax: 45,
         heapDeltaMbMax: 48, timerCountMax: 2, setBoundsRateHzMax: 20,
       },
-      approval: 'pending-product-tech-approval',
+      approval: 'approved-product-tech', approvedAt: '2026-12-20',
     });
     expect(Object.isFrozen(ANCHOR_BUDGET_PROPOSAL)).toBe(true);
     expect(Object.isFrozen(ANCHOR_BUDGET_PROPOSAL.resource)).toBe(true);
