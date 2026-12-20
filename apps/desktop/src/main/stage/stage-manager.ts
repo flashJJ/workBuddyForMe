@@ -27,8 +27,9 @@ export interface StageManagerDeps {
   };
   /** v7.71 U6-1：舞台窗关闭/崩溃后释放共用语音出口等跨窗资源 */
   onClosed?: () => void;
+  /** v7.71 U5-2：关窗/与桌宠互斥切换时同步请求停止活跃运行与演出（非阻塞；失败不阻断） */
+  stopActiveRuns?: (reason: 'stage-mutex' | 'close') => void;
 }
-
 export class StageManager {
   private win: BrowserWindow | null = null;
   /** 每次 open/close 递增，使等待桌宠或旧窗的过期请求失效 */
@@ -70,6 +71,7 @@ export class StageManager {
 
   /** 打开桌宠时反向关舞台：跳过桌宠自动恢复，由调用方继续开桌宠 */
   async closeForPet(): Promise<void> {
+    this.notifyStopActiveRuns('stage-mutex');
     this.skipPetRestore = true;
     try {
       await this.close();
@@ -78,7 +80,6 @@ export class StageManager {
       throw error;
     }
   }
-
   async open(target?: StageOpenTarget): Promise<boolean> {
     const ticket = ++this.generation;
     this.closeRequested = false;
@@ -259,6 +260,7 @@ export class StageManager {
   private handleClosed(): void {
     const skipRestore = this.skipPetRestore;
     this.skipPetRestore = false;
+    const hadWindow = this.win !== null || this.closingWin !== null;
     const restorePet = this.petWasOpen && !this.reopenPending && !skipRestore;
     const modelId = this.petModelId ?? undefined;
     if (skipRestore) {
@@ -268,6 +270,7 @@ export class StageManager {
     this.win = null;
     this.closingWin = null;
     this.reopenPending = false;
+    if (hadWindow && !skipRestore && !this.quitting) this.notifyStopActiveRuns('close');
     this.broadcast(false);
     this.deps.onClosed?.();
     if (this.quitting || !restorePet) return;
@@ -281,6 +284,9 @@ export class StageManager {
     });
   }
 
+  private notifyStopActiveRuns(reason: 'stage-mutex' | 'close'): void {
+    try { this.deps.stopActiveRuns?.(reason); } catch { /* 停止通知失败不阻断窗口生命周期 */ }
+  }
   private broadcast(open: boolean): void {
     const main = this.deps.getMainWindow();
     if (main && !main.isDestroyed?.()) {

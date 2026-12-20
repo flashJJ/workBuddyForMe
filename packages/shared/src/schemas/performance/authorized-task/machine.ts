@@ -193,6 +193,7 @@ export function applyTrustedEvent(
     case 'verification': {
       if (state.stage !== 'verifying') return reject(state, 'invalid-phase');
       if (trusted.readonly !== true) return reject(state, 'verification-not-readonly');
+      if (trusted.unresolved === true) return advance(state, 'trusted:verification:unresolved', { stage: 'result-expression', verification: 'skipped', resolution: 'outcome-unknown', reason: trusted.reason ?? 'verification-unresolved' });
       if (typeof trusted.ok !== 'boolean') return reject(state, 'invalid-event');
       if (trusted.ok) {
         return advance(state, 'trusted:verification:passed', {

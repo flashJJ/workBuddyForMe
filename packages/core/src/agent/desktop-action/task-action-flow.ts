@@ -8,6 +8,7 @@ import {
   waitForActionIndicatorWindow,
 } from './action-indicator';
 import { executeGatedDesktopAction } from './gated-desktop-execution';
+import type { TaskPerformanceHandle } from './performance-feedback/types';
 import type {
   DesktopActionExecutionRecord,
   DesktopActionGateMeta,
@@ -68,9 +69,11 @@ function cancelledReport(
   input: RunDesktopActionLifecycleInput,
   indicator: TaskActionIndicatorOutcome,
   reason: string,
+  perf: TaskPerformanceHandle | null,
 ): DesktopActionLifecycleReport {
   const request = input.gate.actionRequest;
   const targetSummary = input.gate.targetSummary ?? request.target.targetId;
+  perf?.cancel({ source: 'run-cancel', reason });
   const result: ToolResult = {
     ok: false,
     output: '桌面动作已取消：收到停止信号，未执行任何写操作。',
@@ -96,7 +99,7 @@ function cancelledReport(
   appendAudit(input.deps, 'action_ticket_cancelled', input.scope.runId, request.action.toolName, {
     decision: 'deny',
     reasonCode: reason,
-    outcome: `phase:indicator_window;target:${request.target.targetId};generation:${request.target.generation}`,
+    outcome: `phase:indicator_window;target:${request.target.targetId};generation:${request.target.generation}${perf?.auditSuffix ?? ''}`,
   });
   return {
     entry: input.entry,
@@ -146,6 +149,10 @@ export async function runDesktopActionLifecycle(
     runtime?.indicatorWindowMs ??
     DEFAULT_ACTION_INDICATOR_WINDOW_MS;
 
+  // v7.71 U5-2：仅存在真实受信 dispatch 时开启角色反馈会话（预动作同步发出、不阻塞、不改变安全判定）
+  const perf = runtime?.dispatch && runtime.performance
+    ? runtime.performance.begin({ gate: input.gate, scope, hasDispatch: true })
+    : null;
   // 仅当存在真实受信 dispatch 时才展示动作前提示，避免对必然不可用的动作制造虚假指示
   const indicator = runtime?.dispatch
     ? runtime.indicator ?? (input.deps.pet ? createPetTaskActionIndicator(input.deps) : undefined)
@@ -162,7 +169,7 @@ export async function runDesktopActionLifecycle(
       ...(scope.isStopped ? { isStopped: scope.isStopped } : {}),
     });
     if (indicatorOutcome.cancelled) {
-      return cancelledReport(input, indicatorOutcome, indicatorOutcome.reason ?? 'STOP_SIGNAL');
+      return cancelledReport(input, indicatorOutcome, indicatorOutcome.reason ?? 'STOP_SIGNAL', perf);
     }
   } else {
     indicatorOutcome = {
@@ -173,9 +180,10 @@ export async function runDesktopActionLifecycle(
     };
   }
   if (input.signal?.aborted || scope.isStopped?.()) {
-    return cancelledReport(input, indicatorOutcome, 'STOP_SIGNAL');
+    return cancelledReport(input, indicatorOutcome, 'STOP_SIGNAL', perf);
   }
 
+  perf?.beginAttempt();
   const record = await executeGatedDesktopAction({
     entry: input.entry,
     tool: input.tool,
@@ -189,7 +197,7 @@ export async function runDesktopActionLifecycle(
     ...(input.now ? { now: input.now } : {}),
   });
 
-  const auditOutcome = `target:${request.target.targetId};generation:${request.target.generation};route:${record.route}`;
+  const auditOutcome = `target:${request.target.targetId};generation:${request.target.generation};route:${record.route}${perf?.auditSuffix ?? ''}`;
   if (record.outcome === 'denied' || record.outcome === 'unavailable') {
     appendAudit(input.deps, 'policy_denied', scope.runId, request.action.toolName, {
       decision: 'deny',
@@ -208,6 +216,7 @@ export async function runDesktopActionLifecycle(
   let recoveryConsumed = input.recoveryUsed;
   const verifier = runtime?.verifier;
   if (record.dispatched && record.result.ok && verifier) {
+    perf?.beginVerifying(record);
     verification = await runVerificationOnce(input, verifier, record, nowFn);
     if (verification.status === 'mismatch' && input.remainingSteps > 1 && !input.recoveryUsed) {
       // 一次有界恢复：仅在剩余步数允许时做只读复验，绝不重新执行写操作
@@ -254,6 +263,8 @@ export async function runDesktopActionLifecycle(
     }
   }
 
+  // v7.71 U5-2：在 verification 归类之后完成角色反馈（结果只来自可信记录与只读复核，发送失败不改写执行事实）
+  perf?.complete(record, verification);
   return {
     entry: input.entry,
     record,

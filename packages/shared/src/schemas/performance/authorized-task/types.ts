@@ -94,6 +94,8 @@ export type TaskPerformanceTrustedEvent =
       identity: TaskPerformanceIdentity;
       ok: boolean;
       readonly: true;
+      /** v7.71 U5-2：只读复核超时/未知/缺失时如实落 outcome-unknown（不伪造 passed/failed）。 */
+      unresolved?: true;
       reason?: string;
     }
   | {

@@ -15,18 +15,22 @@ describe('v7.10 Task 5：stop-all 统一停止 task/chat/flow/subagent', () => {
       aborts.push(`subagent:${reason}`),
     );
     const cancelRunTickets = vi.fn();
+    const stopPerformance = vi.fn();
     const taskStopAll = vi.fn(() => 2);
     const flowCancel = vi.fn(() => true);
     const subagentCancelAll = vi.fn(() => 1);
     const stopAll = createStopAllRuns({
       desktopRunControl,
       cancelRunTickets,
+      stopPerformance,
       taskRunner: { stopAll: taskStopAll },
       flowRunner: { activeRunIds: () => ['flow-1'], cancel: flowCancel },
       subagentRuns: { cancelAll: subagentCancelAll },
     });
 
     expect(stopAll()).toBe(3);
+    expect(stopPerformance).toHaveBeenCalledTimes(1);
+    expect(stopPerformance).toHaveBeenCalledWith('stop_all');
     expect(aborts.sort()).toEqual(['chat:stop_all', 'flow:stop_all', 'subagent:stop_all']);
     expect(cancelRunTickets).toHaveBeenCalledWith('chat-1', chat.runGeneration);
     expect(cancelRunTickets).toHaveBeenCalledWith('flow-1', flow.runGeneration);

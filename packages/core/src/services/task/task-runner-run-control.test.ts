@@ -52,7 +52,10 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
     resetDataRootForTest();
   });
 
-  function makeService(cancelRunTickets?: (runId: string, runGeneration?: number) => void) {
+  function makeService(
+    cancelRunTickets?: (runId: string, runGeneration?: number) => void,
+    stopPerformance?: (input: { runId?: string; runGeneration?: number; reason: string }) => void,
+  ) {
     const runControl = new DesktopRunControlRegistry();
     const petStop = vi.fn(async () => undefined);
     const deps: ServiceDeps = {
@@ -66,14 +69,15 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
       deps,
       makeRuntime({}),
       undefined,
-      { runControl },
+      { runControl, ...(stopPerformance ? { stopPerformance } : {}) },
     );
     return { service, runControl, petStop };
   }
 
   it('start 登记代际；stop 同步推进 stopEpoch、按 runGeneration 清理未用票，旧 finally 不触碰新代际', async () => {
     const cancelRunTickets = vi.fn();
-    const { service, runControl, petStop } = makeService(cancelRunTickets);
+    const stopPerformance = vi.fn();
+    const { service, runControl, petStop } = makeService(cancelRunTickets, stopPerformance);
     const planner: TaskPlanner = {
       decide: (_input, signal) =>
         new Promise((resolve) => {
@@ -93,6 +97,9 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
     expect(runControl.get(run.id)).toMatchObject({ stopped: true, stopEpoch: 2 });
     expect(cancelRunTickets).toHaveBeenCalledWith(run.id, 1);
     expect(petStop).toHaveBeenCalledTimes(1);
+    expect(stopPerformance).toHaveBeenCalledWith({
+      runId: run.id, runGeneration: 1, reason: 'run_stopped',
+    });
     expect(runControl.checkTicket({ runId: run.id, runGeneration: 1, stopEpoch: 1 }))
       .toEqual({ ok: false, reasonCode: 'STOP_EPOCH_CHANGED' });
 
@@ -111,7 +118,8 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
 
   it('stopAll 对所有活跃 run 推进同一 stopEpoch 并逐个取消票据', async () => {
     const cancelRunTickets = vi.fn();
-    const { service, runControl, petStop } = makeService(cancelRunTickets);
+    const stopPerformance = vi.fn();
+    const { service, runControl, petStop } = makeService(cancelRunTickets, stopPerformance);
     const makeRun = (goal: string) =>
       createTaskRunRepository(db).createRun({
         conversationId: 'c1', assistantId: 'a1', goal, maxSteps: 5,
@@ -136,6 +144,7 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
     }
     expect(cancelRunTickets).toHaveBeenCalledTimes(2);
     expect(petStop).toHaveBeenCalledTimes(1);
+    expect(stopPerformance).toHaveBeenCalledWith({ reason: 'stop_all' });
     await Promise.all([a, b]);
     await Promise.all([service.awaitCompletion(run.id), service.awaitCompletion(run2.id)]);
     expect(service.activeRunIds()).toEqual([]);

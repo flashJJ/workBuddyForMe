@@ -1,7 +1,10 @@
 import {
   createDesktopActionReadOnlyPorts,
+  createPetTaskPerformancePort,
+  createTaskPerformanceOrchestrator,
   setDesktopActionRuntime,
   type DesktopActionRuntime,
+  type TaskPerformanceFeedbackOrchestrator,
 } from '@wbfm/core/agent';
 import {
   computerChannel,
@@ -12,6 +15,7 @@ import {
   AttemptGrantStore,
   type DesktopRunControlRegistry,
   type RedeemRecheck,
+  type ServiceDeps,
 } from '@wbfm/core/services';
 import { isServerDerivedDesktopTarget, isServerDerivedDesktopTicket } from '@wbfm/core/governance';
 import type { SpatialTargetRegistry } from '@wbfm/shared/schemas';
@@ -78,6 +82,8 @@ export function createDesktopActionRedeemRecheck(
 
 export function getWebDesktopActionRuntime(options?: {
   runControl?: DesktopRunControlRegistry | null;
+  /** v7.71 U5-2：服务端角色反馈编排器（仅消费可信生命周期、发非写通道 Intent） */
+  performance?: TaskPerformanceFeedbackOrchestrator | null;
 }): DesktopActionRuntime {
   if (options?.runControl !== undefined) {
     webDesktopActionHolder()[WEB_DESKTOP_RUN_CONTROL_GLOBAL_KEY] = options.runControl;
@@ -96,7 +102,12 @@ export function getWebDesktopActionRuntime(options?: {
     }),
   );
   const existing = webDesktopActionHolder()[WEB_DESKTOP_RUNTIME_GLOBAL_KEY];
-  if (existing) return existing;
+  if (existing) {
+    if (options?.performance !== undefined) {
+      existing.performance = options.performance ?? undefined;
+    }
+    return existing;
+  }
   const attemptGrants = new AttemptGrantStore();
   const ticketStore = getActionTicketStore();
   const ports = createDesktopActionReadOnlyPorts({
@@ -136,6 +147,7 @@ export function getWebDesktopActionRuntime(options?: {
         runGeneration: state.runGeneration,
       };
     },
+    ...(options?.performance ? { performance: options.performance } : {}),
   };
   webDesktopActionHolder()[WEB_DESKTOP_RUNTIME_GLOBAL_KEY] = built;
   setDesktopActionRuntime(built);
@@ -154,6 +166,49 @@ export function cancelWebDesktopActionRun(runId: string, runGeneration?: number)
   } catch {
     // 清理失败不阻断终态
   }
+}
+
+/** v7.71 U5-2：角色反馈停止钩子入参（runId 缺省表示全部停止） */
+export interface TaskPerformanceStopHookInput {
+  runId?: string;
+  runGeneration?: number;
+  reason: string;
+}
+
+/**
+ * v7.71 U5-2：web 容器级角色反馈闭环装配（单进程单实例）。
+ * 与 v7.10 唯一执行链共享同一 desktopRunControl 代际：停止监听同步取消演出会话，
+ * 只发非写通道 Intent（pet 表演桥），不新增执行/票据/路由/凭证入口。
+ */
+export function wireDesktopPerformance(
+  deps: ServiceDeps,
+  runControl: DesktopRunControlRegistry,
+): {
+  orchestrator: TaskPerformanceFeedbackOrchestrator;
+  stopPerformance: (input: TaskPerformanceStopHookInput) => void;
+} {
+  const orchestrator = createTaskPerformanceOrchestrator({
+    port: createPetTaskPerformancePort(deps),
+    runControl,
+  });
+  orchestrator.attachRunControl(runControl);
+  getWebDesktopActionRuntime({ runControl, performance: orchestrator });
+  const stopPerformance = (input: TaskPerformanceStopHookInput): void => {
+    try {
+      if (input.runId) {
+        orchestrator.stopRun(input.runId, {
+          source: 'run-cancel',
+          reason: input.reason,
+          ...(input.runGeneration !== undefined ? { runGeneration: input.runGeneration } : {}),
+        });
+      } else {
+        orchestrator.stopAll({ source: 'emergency-stop', reason: input.reason });
+      }
+    } catch {
+      // 演出停止失败不阻断停止根路径
+    }
+  };
+  return { orchestrator, stopPerformance };
 }
 
 export function resetWebDesktopActionForTest(): void {

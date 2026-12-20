@@ -12,3 +12,4 @@ export * from './task-loop-bridge';
 export * from './execution-support';
 export * from './observation';
 export * from './windows-mcp';
+export * from './performance-feedback';

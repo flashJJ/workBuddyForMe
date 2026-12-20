@@ -64,9 +64,11 @@ export function registerGlobalShortcuts(deps: {
  * 急停 HTTP 调用：POST /api/tasks/stop-all。
  * 打包态用 managedServer.url+token；开发态回落 DEV_SERVER_URL，无 token。
  * dev server 未启动时 fetch 会失败，仅记录不阻断（急停是兜底动作，无任务时也安全）。
+ * v7.71 U5-2：导出供关窗/舞台互斥停止入口复用同一 HTTP 根路径（非阻塞）。
  */
-async function triggerEmergencyStop(getManagedServer: () => ManagedServer | null): Promise<void> {
-  const managedServer = getManagedServer();
+export async function requestServerStopAll(
+  managedServer: ManagedServer | null,
+): Promise<{ stopped: number } | null> {
   const url = managedServer?.url ?? DEV_SERVER_URL;
   const headers: Record<string, string> = {};
   if (managedServer) headers['x-wbfm-token'] = managedServer.token;
@@ -77,13 +79,19 @@ async function triggerEmergencyStop(getManagedServer: () => ManagedServer | null
     });
     if (!res.ok) {
       console.error(`[wbfm] 急停 stop-all 返回 ${res.status}`);
-      return;
+      return null;
     }
     const body = (await res.json().catch(() => ({}))) as { data?: { stopped?: number } };
     const stopped = body?.data?.stopped ?? 0;
     console.error(`[wbfm] 急停完成，中断任务数=${stopped}`);
+    return { stopped };
   } catch (error) {
     // 开发态 dev server 未启动时属正常情况，仅记录
     if (managedServer) console.error('[wbfm] 急停 HTTP 调用失败:', error);
+    return null;
   }
+}
+
+async function triggerEmergencyStop(getManagedServer: () => ManagedServer | null): Promise<void> {
+  await requestServerStopAll(getManagedServer());
 }

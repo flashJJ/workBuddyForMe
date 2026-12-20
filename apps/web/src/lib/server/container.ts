@@ -42,7 +42,7 @@ import { createFlowRuntimeWiring } from './flows/flow-runtime-wiring';
 import { createFlowRunnerWiring } from './flows/flow-runner-wiring';
 import { createFileSafetyWiring } from './flows/file-safety-wiring';
 import { setActionTicketAuditSink } from './internal';
-import { getWebDesktopActionRuntime, cancelWebDesktopActionRun } from './desktop-action';
+import { cancelWebDesktopActionRun, wireDesktopPerformance } from './desktop-action';
 import { seedFlowDefaults } from './flows/seed-flow-defaults';
 import { createIngestionPipeline } from '@wbfm/core/ingestion';
 import { createCompileRunnerService, createKnowledgeGovernanceService } from '@wbfm/core/knowledge';
@@ -111,7 +111,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   deps.pet = createPetServerBridge(db, motionsService);
   const attachments = createAttachmentService(deps); deps.artifacts = attachments; deps.audit = audit;
   const desktopRunControl = new DesktopRunControlRegistry();
-  deps.closeBrowserSession = closeBrowserSession; deps.cancelRunTickets = cancelWebDesktopActionRun; deps.desktopRunControl = desktopRunControl; getWebDesktopActionRuntime({ runControl: desktopRunControl });
+  deps.closeBrowserSession = closeBrowserSession; deps.cancelRunTickets = cancelWebDesktopActionRun; deps.desktopRunControl = desktopRunControl; const { stopPerformance } = wireDesktopPerformance(deps, desktopRunControl);
   const settingsService = createSettingsService(deps);
   // v5.2 M5：沙箱运行时（策略/健康/审计），供外部代理与状态 API 复用
   const sandbox = createSandboxRuntime({ db, audit, settings: settingsService });
@@ -137,7 +137,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
         payload: event.data,
       });
     },
-    { ownerId, onComplete: (run) => completions.completeTask(run), runControl: desktopRunControl },
+    { ownerId, onComplete: (run) => completions.completeTask(run), runControl: desktopRunControl, stopPerformance },
   );
   // v1.4：协作角色生产通道（须在 flowRunner 前构造——agent 节点执行经 startFlowNode 发起协作）
   const assistants = createAssistantsService(deps);
@@ -203,7 +203,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const modPacks = createModPackService({ db, stageScenes }); const schedules = createSchedulesService(deps);
   const meetingClosure = createMeetingClosureService({ db, workflows, flowRunner, schedules }); const branches = createRecoveredBranchService(deps);
   const subagentRuns = createSubagentRunsForApp({ deps, providers: subagentProviders, approvals, workSignals, sessionLog, completions, sandbox });
-  const stopAllRuns = createStopAllRuns({ desktopRunControl, ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}), taskRunner, flowRunner, subagentRuns });
+  const stopAllRuns = createStopAllRuns({ desktopRunControl, ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}), taskRunner, flowRunner, subagentRuns, stopPerformance: (reason) => stopPerformance({ reason }) });
   const runtimeWiring = createFlowRuntimeWiring({
     db,
     workflows,

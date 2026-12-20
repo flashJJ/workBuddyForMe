@@ -61,7 +61,7 @@ vi.mock('./stage-window', () => ({
 
 import { StageManager } from './stage-manager';
 
-function setup(onClosed?: () => void) {
+function setup(onClosed?: () => void, stopActiveRuns?: (reason: string) => void) {
   const pet = {
     isOpen: vi.fn(() => m.petOpen),
     close: m.closePet,
@@ -76,6 +76,7 @@ function setup(onClosed?: () => void) {
     getMainWindow: () => main as never,
     petManager: pet,
     ...(onClosed ? { onClosed } : {}),
+    ...(stopActiveRuns ? { stopActiveRuns: (reason) => stopActiveRuns(reason) } : {}),
   });
   return { manager, pet, main };
 }
@@ -271,5 +272,29 @@ describe('v7.71 U6-1：stage↔pet 互斥守卫与边界资源', () => {
     await manager.close();
     expect(manager.getWebContents()).toBeNull();
     expect(onClosed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('v7.71 U5-2：关窗/舞台互斥停止钩子（P0-5/P1-6）', () => {
+  it('closeForPet 通知 stage-mutex 一次；普通关窗/窗口直接关闭通知 close 一次', async () => {
+    const stopActiveRuns = vi.fn();
+    const first = setup(undefined, stopActiveRuns);
+    await first.manager.open();
+    await first.manager.closeForPet();
+    expect(stopActiveRuns.mock.calls).toEqual([['stage-mutex']]);
+    const second = setup(undefined, stopActiveRuns);
+    await second.manager.open();
+    await second.manager.close();
+    expect(stopActiveRuns.mock.calls).toEqual([['stage-mutex'], ['close']]);
+    stopActiveRuns.mockClear();
+    await second.manager.open();
+    m.windows.at(-1)!.close();
+    expect(stopActiveRuns.mock.calls).toEqual([['close']]);
+  });
+  it('停止钩子抛错不阻断窗口关闭/互斥切换', async () => {
+    const { manager } = setup(undefined, () => { throw new Error('stop hook failed'); });
+    await manager.open();
+    await expect(manager.closeForPet()).resolves.toBeUndefined();
+    expect(manager.isOpen()).toBe(false);
   });
 });

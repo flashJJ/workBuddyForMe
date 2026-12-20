@@ -33,6 +33,7 @@ import { StageManager } from './stage/stage-manager';
 import { createAppTray, type AppTray } from './tray/app-tray';
 import { installUpdater } from './updater-bootstrap';
 import { registerGlobalShortcuts } from './global-shortcuts';
+import { createStageStopActiveRuns, runLocalEmergencyStop } from './stage/stop-active-runs';
 import { registerNotifyIpc } from './notify-ipc';
 import { registerDialogIpc } from './dialog-ipc';
 import { registerBackgroundIpc } from './background/background-ipc';
@@ -182,6 +183,7 @@ async function start(): Promise<void> {
     getMainWindow: () => mainWindow,
     petManager,
     onClosed: () => handleAppVoiceWindowClosed('stage'),
+    stopActiveRuns: createStageStopActiveRuns({ pet: () => petManager, computer: () => computerControl, getManagedServer: () => managedServer }),
   });
   stageManager.registerIpc(ipcMain);
   installAppMenu(isDev, (target) => void stageManager?.open(target));
@@ -196,10 +198,7 @@ async function start(): Promise<void> {
   registerGlobalShortcuts({
     getMainWindow: () => mainWindow,
     getManagedServer: () => managedServer,
-    onEmergencyStop: () => {
-      petManager?.emergencyStopRoaming();
-      computerControl?.emergencyStopInputs();
-    },
+    onEmergencyStop: () => runLocalEmergencyStop({ pet: () => petManager, computer: () => computerControl }),
   });
   computerControl = await startAppComputerControl({
     isPackaged: app.isPackaged,

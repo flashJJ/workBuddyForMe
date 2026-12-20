@@ -26,6 +26,7 @@ import type {
   GuardedToolDispatchInput,
   GuardedToolErrorCode,
 } from '../../tools/guard/guarded-tool-executor';
+import type { TaskPerformanceFeedbackOrchestrator } from './performance-feedback/types';
 
 /**
  * v7.10 Task 4：TaskLoop/chat/flow 共用的桌面动作执行链契约。
@@ -77,6 +78,8 @@ export interface DesktopActionRuntime {
     targetId: string;
     generation: number;
   }) => ActionProviderIdentity | null;
+  /** v7.71 U5-2：可选角色反馈编排器（只消费可信生命周期、发非写通道 Intent；不参与执行/授权判定） */
+  performance?: TaskPerformanceFeedbackOrchestrator;
 }
 
 export interface TaskActionIndicatorInput {

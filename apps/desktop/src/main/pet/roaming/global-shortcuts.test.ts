@@ -46,6 +46,24 @@ describe('全局快捷键急停联动（v7.8 TR-6.3）', () => {
     );
   });
 
+  it('本地急停同步先于 HTTP stop-all（输入队列/漫游/角色指令先停，不等待远端）', async () => {
+    const order: string[] = [];
+    const fetchMock = vi.fn(async () => {
+      order.push('fetch');
+      return { ok: true, json: async () => ({ data: { stopped: 1 } }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    registerGlobalShortcuts({
+      getMainWindow: () => null,
+      getManagedServer: () => null,
+      onEmergencyStop: () => order.push('local'),
+    });
+    handlerFor('CommandOrControl+Alt+Escape')();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(order).toEqual(['local', 'fetch']);
+  });
+
   it('本地联动抛错不阻止任务急停 HTTP 调用', async () => {
     const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ data: { stopped: 0 } }) }));
     vi.stubGlobal('fetch', fetchMock);

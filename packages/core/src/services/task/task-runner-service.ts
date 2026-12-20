@@ -68,6 +68,8 @@ export interface TaskRunnerDeps {
   onComplete?: (run: TaskRunView) => void;
   /** v7.10 Task 5：运行控制代际（stop/stopAll/急停推进 stopEpoch，redeem 复核同一来源） */
   runControl?: DesktopRunControlRegistry;
+  /** v7.71 U5-2：停止根路径同步触发的演出/观察停止（幂等、非阻塞；失败吞错） */
+  stopPerformance?: (input: { runId?: string; runGeneration?: number; reason: string }) => void;
 }
 
 const TERMINAL = new Set(['completed', 'failed', 'stopped']);
@@ -103,6 +105,15 @@ export function createTaskRunnerService(
       void deps.pet?.stop?.().catch(() => undefined);
     } catch {
       // 桌宠停止失败不阻断任务停止
+    }
+  };
+
+  /** v7.71 U5-2：同步通知演出/观察停止（不等待动画清理，失败不阻断停止） */
+  const stopPerformance = (input: { runId?: string; runGeneration?: number; reason: string }): void => {
+    try {
+      extra.stopPerformance?.(input);
+    } catch {
+      // 演出停止失败不阻断任务停止
     }
   };
 
@@ -225,6 +236,7 @@ export function createTaskRunnerService(
       const entry = active.get(runId);
       if (!entry) return false;
       extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration });
+      stopPerformance({ runId, runGeneration: entry.runGeneration, reason: 'run_stopped' });
       try {
         deps.cancelRunTickets?.(runId, entry.runGeneration);
       } catch {
@@ -253,6 +265,7 @@ export function createTaskRunnerService(
     stopAll() {
       const count = active.size;
       stopPetMovement();
+      stopPerformance({ reason: 'stop_all' });
       for (const [runId, entry] of active) {
         extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration });
         try {

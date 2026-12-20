@@ -10,6 +10,8 @@ import type { DesktopRunControlRegistry } from '@wbfm/core/services';
 export interface StopAllRunsInput {
   desktopRunControl: DesktopRunControlRegistry;
   cancelRunTickets?: (runId: string, runGeneration?: number) => void;
+  /** v7.71 U5-2：同步停止演出 Intent/观察定时器（在 stopAll 推进代际后立即触发，幂等、不等待异步清理） */
+  stopPerformance?: (reason: string) => void;
   taskRunner: { stopAll(): number };
   flowRunner: { activeRunIds(): string[]; cancel(runId: string): boolean };
   subagentRuns: { cancelAll(): number };
@@ -18,6 +20,11 @@ export interface StopAllRunsInput {
 export function createStopAllRuns(input: StopAllRunsInput): () => number {
   return () => {
     const stoppedIds = input.desktopRunControl.stopAll();
+    try {
+      input.stopPerformance?.('stop_all');
+    } catch {
+      // 演出/观察停止失败不阻断急停
+    }
     for (const runId of stoppedIds) {
       try {
         const state = input.desktopRunControl.get(runId);
