@@ -18,6 +18,7 @@ export interface WindowMotionRequest {
   priority?: number;
   pathDip?: MotionPoint[];
   speedDip?: number;
+  crossDisplay?: boolean;
   allowedDisplayId?: string | null;
 }
 

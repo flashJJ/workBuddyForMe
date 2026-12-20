@@ -10,8 +10,8 @@ import {
   createStandingRoamingState, shapeRoamingGaitPose, type RoamingArmBias,
 } from './roaming-gait-shape';
 
-/** 起走前原地转身时长（ms）：避免从待机正面瞬间切到行走侧面。 */
-export const ROAMING_TURN_MS = 420;
+/** 起走前原地转身时长（ms）：放慢到肉眼清晰的转身动作，避免从正面瞬间切到行走侧面。 */
+export const ROAMING_TURN_MS = 700;
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 const smoothstep = (value: number): number => {
@@ -70,16 +70,20 @@ export function buildStandingPivotPose(
   profile: GaitProfile,
   yaw: number,
   armBias: RoamingArmBias,
+  standingHipHeight: number,
 ): StandingPivotPose | null {
   const state = createStandingRoamingState(rig, yaw);
   if (!state) return null;
   const stepped = stepGaitState(state, { speed: 0, turnRate: 0 }, 0, rig, profile);
   if (!stepped) return null;
+  // 原地转身是站立姿态：髋高用捕获的站立髋高（不套用步态 0.985×腿长的下沉量，避免多轮转身累计下沉）
+  const pose: GaitPose = {
+    ...stepped.pose,
+    hip: { ...stepped.pose.hip, y: standingHipHeight },
+  };
   return {
     state: stepped.state,
-    pose: shapeRoamingGaitPose({
-      pose: stepped.pose, state: stepped.state, rig, profile, armBias,
-    }),
+    pose: shapeRoamingGaitPose({ pose, state: stepped.state, rig, profile, armBias }),
   };
 }
 
@@ -92,7 +96,7 @@ export function applyStandingPivotPose(
   armBias: RoamingArmBias,
   ownership: LocomotionOwnership,
 ): { state: GaitState; applied: boolean } | null {
-  const built = buildStandingPivotPose(captured.rig, profile, yaw, armBias);
+  const built = buildStandingPivotPose(captured.rig, profile, yaw, armBias, captured.standingHipHeight);
   if (!built) return null;
   const result = applyGaitPose(captured, scene, built.pose, ownership);
   return { state: built.state, applied: result.errors === 0 };

@@ -86,6 +86,7 @@ export class RoamingGaitLayer {
   private blocked = false;
   private baselineMovementId: string | null = null;
   private armBias: RoamingArmBias = { left: 0, right: 0 };
+  private idleBaselineCaptured = false;
   private readonly yawPivot = new RoamingYawPivot();
   private turnBack = false;
   private turnBackFromYaw = 0;
@@ -184,11 +185,13 @@ export class RoamingGaitLayer {
       this.settling = false;
       this.settleMs = 0;
       this.turnBack = false;
-      if (startingFromIdle && this.recapture({ refreshLocalBaseline: true }) && this.captured) {
-        // 从 idle 正面起走：先把双脚对齐 idle 朝向，再原地平滑转到行走朝向，避免瞬间切侧面。
-        this.state = createStandingRoamingState(this.captured.rig, 0) ?? this.state;
-        this.lastYaw = 0;
-        this.yawPivot.start(0, targetYaw);
+      if (startingFromIdle) {
+        // 只在首次静止起步捕获 idle 基线；多轮起停复用原基线，避免重复捕获步态下沉量导致鞋子逐渐沉出窗口
+        if (!this.idleBaselineCaptured && this.recapture({ refreshLocalBaseline: true })) this.idleBaselineCaptured = true;
+        if (this.captured) {
+          this.state = createStandingRoamingState(this.captured.rig, 0) ?? this.state;
+          this.lastYaw = 0; this.yawPivot.start(0, targetYaw);
+        }
       }
       this.baselineMovementId = motion.movementId;
       if (this.yawPivot.active) {
@@ -204,8 +207,7 @@ export class RoamingGaitLayer {
       return this.stepAndApply(stepDt, speedWorld, armsAllowed);
     }
     if (this.moving || this.settling || this.yawPivot.active) {
-      this.moving = false;
-      this.settling = true;
+      this.moving = false; this.settling = true;
       if (this.yawPivot.active) {
         this.yawPivot.reset();
         this.turnBack = Math.abs(this.lastYaw) > 0.01;
@@ -267,7 +269,6 @@ export class RoamingGaitLayer {
   private lastPoseSupportBoth(): boolean {
     return this.lastSupportBoth;
   }
-
   private applyStandingPivot(yaw: number, armsAllowed: boolean): boolean {
     if (!this.captured || !this.profile) return false;
     const ownership = armsAllowed ? ARMS_SWING_OWNERSHIP : LEGS_ONLY_OWNERSHIP;

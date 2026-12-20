@@ -65,7 +65,7 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     source: PetMotionSource,
     extra: {
       movementId?: string; pathDip?: RoamMotionRequestInput['pathDip'];
-      speedDip?: number; allowedDisplayId?: string | null;
+      speedDip?: number; crossDisplay?: boolean; allowedDisplayId?: string | null;
     } = {},
   ): string | null => {
     const { movementId, ...requestExtra } = extra;
@@ -147,7 +147,7 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     getDisplayId: deps.getWindowDisplayId ? (bounds) => deps.getWindowDisplayId!(bounds) : undefined,
     beginMotion: (_win, request) => acquire('roam', {
       movementId: request.movementId, pathDip: request.pathDip, speedDip: request.speedDip,
-      allowedDisplayId: request.allowedDisplayId,
+      crossDisplay: request.crossDisplay, allowedDisplayId: request.allowedDisplayId,
     }),
     endMotion: (id) => { arbiter.release(id); },
     writeBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),

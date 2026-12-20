@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Rect } from '../pet-state';
 import {
-  buildBottomRoamPath, clampRoamPoint, PetRoamingController, type PetRoamingDeps,
+  buildBottomRoamPath, buildCrossDisplayRoamPath, clampRoamPoint, displayWorkAreasDip,
+  PetRoamingController, type PetRoamingDeps,
 } from './pet-roaming';
 
 const SIZE = { width: 271, height: 480 };
@@ -76,6 +77,30 @@ describe('v7.8 Task 4 底部安全通道漫步（TR-4.2）', () => {
       pathDip: [{ x: 100, y: 500 }, { x: 200, y: 500 }], speedDip: 1000,
     }));
     expect(h.controller.snapshot()).toMatchObject({ state: 'moving', movementId: 'roam-1', turns: 0 });
+  });
+
+  it('跨屏路径覆盖三台显示器的合并工作区，且 controller/arbiter 不被单屏边界夹紧', () => {
+    expect(displayWorkAreasDip([{
+      scaleFactor: 2, boundsPhysical: { x: 0, y: 0, width: 3840, height: 2160 },
+      workAreaPhysical: { x: 0, y: 0, width: 3840, height: 2080 },
+      boundsDip: { x: 0, y: 0, width: 1920, height: 1080 },
+    }])[0]).toEqual({ x: 0, y: 0, width: 1920, height: 1040 });
+    const areas = [0, 1920, 3840].map((x) => ({ ...AREA, x }));
+    const path = buildCrossDisplayRoamPath({ x: 2500, y: 500, ...SIZE }, SIZE, areas)!;
+    expect(path[0]!.x).toBe(8); expect(path.at(-1)!.x).toBe(5760 - SIZE.width - 8);
+    expect(path.length).toBe(6);
+    // 不同高度的显示器按各自底部通道形成折线航点
+    const mixed = buildCrossDisplayRoamPath({ x: 100, y: 500, ...SIZE }, SIZE, [
+      { ...AREA, x: 0, height: 1040 }, { ...AREA, x: 1920, height: 866, y: 7 },
+    ])!;
+    expect(mixed.at(-1)!.y).toBe(7 + 866 - SIZE.height - 8);
+    expect(mixed.length).toBeGreaterThanOrEqual(3);
+    const h = createHarness();
+    expect(h.controller.start(h.win, {
+      pathDip: path, crossDisplay: true, allowedDisplayId: null, speedDip: 1000,
+    })).toBe(true);
+    for (let i = 0; i < 120; i += 1) h.tick();
+    expect(Math.max(...h.writes.map((w) => w.x))).toBeGreaterThan(3000);
   });
 
   it('往返移动、端点停留 100ms 后转向并发出 turn 事件，全部写入固定尺寸', () => {

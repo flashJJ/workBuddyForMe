@@ -203,7 +203,8 @@ export class PetWindowMotionArbiter {
     if (!(width > 0 && height > 0) || !finite(width) || !finite(height)) return null;
     let x = Math.round(requested.x);
     let y = Math.round(requested.y);
-    const area = this.deps.getWorkArea?.(win.getBounds()) ?? null;
+    const area = this.active?.request.crossDisplay === true
+      ? null : this.deps.getWorkArea?.(win.getBounds()) ?? null;
     if (area && finite(area.x) && finite(area.y) && area.width > 0 && area.height > 0) {
       const minX = area.x + PET_EDGE_MARGIN;
       const maxX = area.x + area.width - width - PET_EDGE_MARGIN;

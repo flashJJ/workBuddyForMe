@@ -24,7 +24,7 @@ import {
   type PetStatusResponse,
 } from '@wbfm/shared/schemas';
 import { PetClickThroughController } from './pet-penetration';
-import { loadPetState, savePetState, type PetState } from './pet-state';
+import { loadPetState, savePetState, type PetState, type Rect } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
 import { readPetSpatialContext } from './spatial/context';
 import { ExternalAttentionRelay } from './spatial/external-target';
@@ -49,6 +49,7 @@ import { PetDirectiveRelay } from './directive/pet-directive';
 import { createPetMotionControllers } from './motion/pet-motion';
 import type { RoamSnapshot, RoamStartOptions, PetRoamingController } from './motion/pet-roaming';
 import {
+  buildCrossDisplayRoamPath, displayWorkAreasDip,
   ROAMING_PRODUCT_SPAN_DIP, ROAMING_PRODUCT_SPEED_DIP_PER_S,
 } from './motion/pet-roaming-path';
 import type {
@@ -153,6 +154,20 @@ export class PetManager {
     } catch {
       return null;
     }
+  }
+
+  /** 全部显示器 DIP 工作区：优先共享 geometry，缺省回退 Electron screen（生产 index 未传 reader）。 */
+  private readCrossDisplayAreas(): Rect[] {
+    const fromGeometry = displayWorkAreasDip(this.readDisplayGeometry()?.displays);
+    if (fromGeometry.length) return fromGeometry;
+    try {
+      if (typeof screen?.getAllDisplays === 'function') {
+        return screen.getAllDisplays().map((d) => ({
+          x: d.workArea.x, y: d.workArea.y, width: d.workArea.width, height: d.workArea.height,
+        }));
+      }
+    } catch { /* 测试/无屏环境回退单屏 */ }
+    return [];
   }
 
   constructor(private readonly deps: PetManagerDeps) {
@@ -376,7 +391,13 @@ export class PetManager {
   startRoam(options: RoamStartOptions = {}): boolean {
     const win = this.win;
     if (!win || win.isDestroyed()) return false;
-    return this.roam.start(win, options);
+    let next = options;
+    if (!options.pathDip) {
+      // 多显示器时自动扩成跨屏底部安全通道（单屏仍用 buildBottomRoamPath/spanDip）
+      const cross = buildCrossDisplayRoamPath(win.getBounds(), this.runtime.windowSize(), this.readCrossDisplayAreas());
+      if (cross) next = { ...options, pathDip: cross, crossDisplay: true, allowedDisplayId: null };
+    }
+    return this.roam.start(win, next);
   }
 
   stopRoam(reason = 'stopped'): void {

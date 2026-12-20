@@ -38,6 +38,8 @@ export interface RoamStartOptions {
   /** 自动生成底部往返路径时的左右跨度（dip）；不传用 deps/默认 96。 */
   spanDip?: number;
   pathDip?: RoamPoint[];
+  /** 跨屏漫步：允许路径/窗口跨多显示器，跳过单屏工作区夹紧与 display-changed 检查 */
+  crossDisplay?: boolean;
   allowedDisplayId?: string | null;
   dwellMs?: number;
   /** v7.9 Task 5：单程到达终点后停止并上报 arrived，不折返停留。 */
@@ -47,6 +49,7 @@ export interface RoamMotionRequestInput {
   movementId?: string;
   pathDip: RoamPoint[];
   speedDip: number;
+  crossDisplay?: boolean;
   allowedDisplayId?: string | null;
 }
 export interface PetRoamWindow {
@@ -129,6 +132,106 @@ export function buildBottomRoamPath(
   if (right - left < 1) { left = minX; right = maxX; }
   if (right - left < 1) return null;
   return [{ x: Math.round(left), y: laneY }, { x: Math.round(right), y: laneY }];
+}
+
+/** 解析本次 roam 的路径：显式 pathDip（可 crossDisplay）或按 spanDip 生成单屏底部路径。 */
+export function resolveRoamPath(
+  bounds: Rect, size: { width: number; height: number }, area: Rect, options: RoamStartOptions,
+): { path: RoamPoint[]; crossDisplay: boolean } | null {
+  let path: RoamPoint[] | null = null;
+  let crossDisplay = false;
+  if (options.pathDip && options.pathDip.length >= 2 &&
+      options.pathDip.every((p) => p && finiteNumber(p.x) && finiteNumber(p.y))) {
+    crossDisplay = options.crossDisplay === true;
+    path = crossDisplay
+      ? options.pathDip.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+      : options.pathDip.map((p) => clampRoamPoint(p, size, area));
+    if (path.every((p) => p.x === path![0]!.x && p.y === path![0]!.y)) path = null;
+  } else {
+    const requestedSpan = options.spanDip ?? ROAM_DEFAULT_SPAN_DIP;
+    const spanDip = finiteNumber(requestedSpan) && requestedSpan > 0 ? requestedSpan : ROAM_DEFAULT_SPAN_DIP;
+    path = buildBottomRoamPath(bounds, size, area, spanDip);
+  }
+  return path && path.length >= 2 ? { path, crossDisplay } : null;
+}
+
+/** 跨屏多段路径初始目标：从离 home 最近的路径点出发，朝相邻点走，折返后覆盖全程。 */
+export function initialCrossDisplayTarget(
+  path: readonly RoamPoint[], home: RoamPoint,
+): { targetIndex: number; direction: 1 | -1 } {
+  let nearest = 0; let best = Infinity;
+  for (let i = 0; i < path.length; i += 1) {
+    const d = Math.hypot(path[i]!.x - home.x, path[i]!.y - home.y);
+    if (d < best) { best = d; nearest = i; }
+  }
+  const targetIndex = nearest === 0 ? 1 : nearest >= path.length - 1 ? path.length - 2 : nearest + 1;
+  return { targetIndex, direction: targetIndex > nearest ? 1 : -1 };
+}
+
+export interface DisplayWorkAreaGeometry {
+  scaleFactor: number;
+  boundsPhysical: Rect;
+  workAreaPhysical: Rect;
+  boundsDip: Rect;
+}
+
+/** 把各显示器 workAreaPhysical 按 scaleFactor 换算成全局 DIP 工作区。 */
+export function displayWorkAreasDip(
+  displays: readonly DisplayWorkAreaGeometry[] | null | undefined,
+): Rect[] {
+  const out: Rect[] = [];
+  for (const d of displays ?? []) {
+    const s = d?.scaleFactor;
+    if (!finiteNumber(s) || s <= 0) continue;
+    const rect = {
+      x: d.boundsDip.x + (d.workAreaPhysical.x - d.boundsPhysical.x) / s,
+      y: d.boundsDip.y + (d.workAreaPhysical.y - d.boundsPhysical.y) / s,
+      width: d.workAreaPhysical.width / s,
+      height: d.workAreaPhysical.height / s,
+    };
+    if (finiteNumber(rect.x) && finiteNumber(rect.y) && rect.width > 0 && rect.height > 0) out.push(rect);
+  }
+  return out;
+}
+
+/**
+ * 跨屏底部安全通道：在窗口当前底行（同一水平带）合并相邻显示器工作区，
+ * 返回横跨所有可通行显示器的路径端点；单屏/不相邻时回落 null 由单屏路径处理。
+ */
+export function buildCrossDisplayRoamPath(
+  bounds: Rect,
+  size: { width: number; height: number },
+  areas: readonly Rect[],
+): RoamPoint[] | null {
+  const usable = areas
+    .filter((a) => a.width >= size.width + 2 * PET_EDGE_MARGIN && a.height >= size.height + 2 * PET_EDGE_MARGIN)
+    .slice()
+    .sort((a, b) => a.x - b.x);
+  if (usable.length < 2) return null;
+  const cx = bounds.x + size.width / 2;
+  const cy = bounds.y + size.height / 2;
+  const curIdx = Math.max(0, usable.findIndex(
+    (a) => cx >= a.x && cx <= a.x + a.width && cy >= a.y && cy <= a.y + a.height,
+  ));
+  // 只合并与当前屏水平连续的显示器（相邻边界误差 ≤2dip）
+  let first = curIdx; let last = curIdx;
+  while (first > 0 && usable[first]!.x - (usable[first - 1]!.x + usable[first - 1]!.width) <= 2) first -= 1;
+  while (last < usable.length - 1 && usable[last + 1]!.x - (usable[last]!.x + usable[last]!.width) <= 2) last += 1;
+  const group = usable.slice(first, last + 1);
+  if (group.length < 2) return null;
+  const points: RoamPoint[] = [];
+  const push = (x: number, y: number) => {
+    const p = { x: Math.round(x), y: Math.round(y) };
+    const prev = points[points.length - 1];
+    if (!prev || prev.x !== p.x || prev.y !== p.y) points.push(p);
+  };
+  for (const a of group) {
+    const leftX = a.x + PET_EDGE_MARGIN;
+    const rightX = a.x + a.width - size.width - PET_EDGE_MARGIN;
+    const laneY = a.y + a.height - size.height - PET_EDGE_MARGIN;
+    push(leftX, laneY); push(rightX, laneY);
+  }
+  return points.length >= 2 ? points : null;
 }
 
 export function sameRoamRect(a: Rect, b: Rect): boolean {

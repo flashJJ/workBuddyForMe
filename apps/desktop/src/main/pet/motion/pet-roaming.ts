@@ -4,8 +4,8 @@
  */
 import type { Rect } from '../pet-state';
 import {
-  buildBottomRoamPath, clampRoamPoint, clampValue, finiteNumber, ROAM_DEFAULT_DWELL_MS,
-  ROAM_DEFAULT_SPEED_DIP_PER_S, ROAM_DEFAULT_SPAN_DIP, sameRoamRect, ROAM_TICK_MS,
+  clampRoamPoint, clampValue, finiteNumber, initialCrossDisplayTarget, resolveRoamPath,
+  ROAM_DEFAULT_DWELL_MS, ROAM_DEFAULT_SPEED_DIP_PER_S, sameRoamRect, ROAM_TICK_MS,
   type PetRoamWindow, type PetRoamingDeps, type RoamMotionRequestInput, type RoamPoint,
   type RoamSnapshot, type RoamStartOptions, type RoamState,
 } from './pet-roaming-path';
@@ -35,7 +35,7 @@ export class PetRoamingController {
   private readonly dwellMs: number;
   private areaSnapshot: Rect | null = null;
   private allowedDisplayId: string | null = null;
-  private oneWay = false;
+  private crossDisplay = false; private oneWay = false;
   private seq = 0;
 
   constructor(private readonly deps: PetRoamingDeps) {
@@ -65,22 +65,17 @@ export class PetRoamingController {
     }
     const speed = options.speedDip ?? this.deps.speedDip ?? ROAM_DEFAULT_SPEED_DIP_PER_S;
     if (!finiteNumber(speed) || speed <= 0) return false;
-    let path: RoamPoint[] | null = null;
-    if (options.pathDip && options.pathDip.length >= 2 &&
-        options.pathDip.every((p) => p && finiteNumber(p.x) && finiteNumber(p.y))) {
-      path = options.pathDip.map((p) => clampRoamPoint(p, size, area));
-      if (path.every((p) => p.x === path![0]!.x && p.y === path![0]!.y)) path = null;
-    } else {
-      const requestedSpan = options.spanDip ?? this.deps.spanDip;
-      const spanDip = finiteNumber(requestedSpan) && requestedSpan > 0
-        ? requestedSpan : ROAM_DEFAULT_SPAN_DIP;
-      path = buildBottomRoamPath(bounds, size, area, spanDip);
-    }
-    if (!path || path.length < 2) return false;
-    const home = clampRoamPoint({ x: bounds.x, y: bounds.y }, size, area);
+    const resolved = resolveRoamPath(bounds, size, area, {
+      ...options, spanDip: options.spanDip ?? this.deps.spanDip,
+    });
+    if (!resolved) return false;
+    const { path, crossDisplay } = resolved;
+    const home = crossDisplay
+      ? { x: Math.round(bounds.x), y: Math.round(bounds.y) }
+      : clampRoamPoint({ x: bounds.x, y: bounds.y }, size, area);
     const request: RoamMotionRequestInput = {
-      movementId: options.movementId, pathDip: path, speedDip: speed, allowedDisplayId: requestedDisplay,
-    };
+      movementId: options.movementId, pathDip: path, speedDip: speed,
+      crossDisplay: crossDisplay || undefined, allowedDisplayId: crossDisplay ? null : requestedDisplay };
     let id: string | null;
     if (this.deps.beginMotion) {
       id = this.deps.beginMotion(win, request);
@@ -90,13 +85,15 @@ export class PetRoamingController {
     }
     this.win = win;
     this.movementId = id;
-    this.allowedDisplayId = requestedDisplay;
-    this.areaSnapshot = area;
+    this.crossDisplay = crossDisplay; this.allowedDisplayId = crossDisplay ? null : requestedDisplay;
+    this.areaSnapshot = crossDisplay ? null : area;
     this.position = home;
     this.home = home;
     this.path = path;
-    this.targetIndex = 1;
-    this.direction = 1;
+    if (crossDisplay) {
+      const start = initialCrossDisplayTarget(path, home);
+      this.targetIndex = start.targetIndex; this.direction = start.direction;
+    } else { this.targetIndex = 1; this.direction = 1; }
     this.turns = 0;
     this.distanceMovedDip = 0;
     this.writeCount = 0;
@@ -237,7 +234,7 @@ export class PetRoamingController {
       };
       reached = false;
     }
-    const clamped = clampRoamPoint(next, size, area);
+    const clamped = this.crossDisplay ? next : clampRoamPoint(next, size, area);
     const moved = Math.hypot(clamped.x - this.position.x, clamped.y - this.position.y);
     const rect: Rect = { x: clamped.x, y: clamped.y, width: size.width, height: size.height };
     if (!this.write(win, rect)) { this.finish('write-rejected'); return; }

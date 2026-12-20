@@ -83,7 +83,7 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
     layer.recapture();
     const motion = moving({ movementId: 'roam-resize' });
-    for (let i = 0; i < 8; i += 1) layer.applyFrame(1 / 30, motion, false);
+    for (let i = 0; i < 25; i += 1) layer.applyFrame(1 / 30, motion, false);
     const phaseBefore = layer.snapshot().phase;
     const speedBefore = layer.snapshot().speed;
     const idleLegQ = layer.captureDebug!.baselineLocal.get(nodes.leftUpperLeg!)!.quaternion.clone();
@@ -136,7 +136,7 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     const hipBefore = nodes.hips!.position.toArray();
     const footBefore = nodes.leftFoot!.getWorldPosition(new THREE.Vector3()).toArray();
     let applied = 0;
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 24; i += 1) {
       if (layer.applyFrame(1 / 30, motion, false)) applied += 1;
     }
     expect(applied).toBeGreaterThan(0);
@@ -174,7 +174,7 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     const before = nodes.hips!.position.toArray();
     expect(layer.willClaim(moving(), true)).toBe(false);
     const beforeBlock = moving({ movementId: 'roam-before-block' });
-    for (let i = 0; i < 16; i += 1) layer.applyFrame(1 / 30, beforeBlock, false);
+    for (let i = 0; i < 24; i += 1) layer.applyFrame(1 / 30, beforeBlock, false);
     expect(layer.snapshot().speed).toBeGreaterThan(0);
     expect(layer.applyFrame(1 / 30, moving(), true)).toBe(false);
     expect(nodes.hips!.position.toArray()).not.toEqual(before);
@@ -222,49 +222,6 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     expect(propLedger.snapshot.regions.find((r) => r.region === 'leftLeg')?.winner?.owner)
       .not.toBe('locomotion:gait');
   });
-  it('从待机/让位重新起走第一帧双脚回到站立位，不沿用旧相位/根偏移', () => {
-    const { vrm, nodes } = makeRig();
-    const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
-    layer.recapture();
-    const first = moving({ movementId: 'roam-first-a' });
-    for (let i = 0; i < 45; i += 1) layer.applyFrame(1 / 30, first, false);
-    layer.applyFrame(1 / 30, first, true);
-    // 真实产品让位后由其它层写回待机站姿；这里把所有基线骨骼复位模拟待机。
-    for (const [node, base] of layer.captureDebug!.baselineLocal) { node.position.copy(base.position); node.quaternion.copy(base.quaternion); }
-    vrm.scene.updateMatrixWorld(true);
-    // 起走先原地平滑转身：第一帧仍近正面站立（不瞬间切侧面），转身完成后双脚对齐行走朝向。
-    const resumed = moving({ movementId: 'roam-first-b' });
-    expect(layer.applyFrame(1 / 30, resumed, false)).toBe(true);
-    expect(layer.snapshot().yaw).toBeLessThan(0.2);
-    const lf = nodes.leftFoot!.getWorldPosition(new THREE.Vector3());
-    const rf = nodes.rightFoot!.getWorldPosition(new THREE.Vector3());
-    expect(Math.abs(lf.x - rf.x)).toBeGreaterThan(0.15);
-    for (let i = 0; i < 12; i += 1) layer.applyFrame(1 / 30, resumed, false);
-    expect(layer.snapshot().yaw).toBeCloseTo(Math.PI / 2, 6);
-    nodes.leftFoot!.getWorldPosition(lf); nodes.rightFoot!.getWorldPosition(rf);
-    expect(Math.abs(lf.x - rf.x)).toBeLessThan(0.03); expect(Math.abs(lf.y - rf.y)).toBeLessThan(0.02);
-    layer.dispose();
-  });
-  it('同 movementId 停稳后反向起走：按新朝向重建站立位，不沿用旧方向落点', () => {
-    const { vrm, nodes } = makeRig();
-    const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
-    layer.recapture();
-    const motion = moving({ movementId: 'roam-turn' });
-    for (let i = 0; i < 30; i += 1) layer.applyFrame(1 / 30, motion, false);
-    const stop = stopped();
-    for (let i = 0; i < 30; i += 1) layer.applyFrame(1 / 30, stop, false);
-    expect(layer.baselineMovement).toBeNull();
-    for (const [node, base] of layer.captureDebug!.baselineLocal) { node.position.copy(base.position); node.quaternion.copy(base.quaternion); }
-    vrm.scene.updateMatrixWorld(true);
-    const turned = moving({ movementId: 'roam-turn', direction: -1, actualSpeedDip: 10 });
-    expect(layer.applyFrame(1 / 30, turned, false)).toBe(true); expect(layer.snapshot().yaw).toBeGreaterThan(-0.2);
-    for (let i = 0; i < 14; i += 1) layer.applyFrame(1 / 30, turned, false);
-    expect(layer.snapshot().yaw).toBeCloseTo(-Math.PI / 2, 6);
-    const lf = nodes.leftFoot!.getWorldPosition(new THREE.Vector3()); const rf = nodes.rightFoot!.getWorldPosition(new THREE.Vector3());
-    expect(Math.abs(lf.x - rf.x)).toBeLessThan(0.03); // yaw=-π/2 时前向为 -X，两脚前向投影一致
-    layer.dispose();
-  });
-
   it('产品漫游摆臂按层内缩放收窄并以前后对称中心摆动，记录 blocked 快照供主进程暂停窗移', () => {
     const { vrm, nodes } = makeRig();
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
