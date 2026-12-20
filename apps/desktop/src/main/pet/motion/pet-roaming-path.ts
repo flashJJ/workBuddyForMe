@@ -7,6 +7,8 @@ export const ROAM_TICK_MS = 34;
 export const ROAM_DEFAULT_DWELL_MS = 1200;
 /** Task 1/3 标定：0.30 world/s ÷ 0.00393304 world/DIP ≈ 76.28 DIP/s */
 export const ROAM_DEFAULT_SPEED_DIP_PER_S = 76.28;
+/** 产品漫步窗速：与步频 0.9Hz 配套提速（按实际计时/取整换算目标约 136–140，实测窗速约 104dip/s），approach 仍用默认标定窗速。 */
+export const ROAMING_PRODUCT_SPEED_DIP_PER_S = 140;
 export const ROAM_DEFAULT_SPAN_DIP = 96;
 
 export interface RoamPoint { x: number; y: number }

@@ -82,11 +82,11 @@ describe('产品漫游步态外形修正（roaming-gait-shape）', () => {
     const slow = resolveRoamingGaitProfile(base, rig, 0.2);
     expect(slow.cadenceHz).toBeCloseTo(base.cadenceHz * ROAMING_CADENCE_SCALE, 6);
     expect(0.2 / slow.cadenceHz).toBeGreaterThan(0.2 / base.cadenceHz);
-    const fast = resolveRoamingGaitProfile(base, rig, 0.35);
+    const fast = resolveRoamingGaitProfile(base, rig, 0.45);
     const maxStride = (rig.upperLegLength + rig.lowerLegLength) * ROAMING_MAX_STRIDE_RATIO;
     expect(fast.cadenceHz).toBeGreaterThan(slow.cadenceHz);
-    expect(fast.cadenceHz).toBeLessThanOrEqual(base.cadenceHz);
-    expect(0.35 / fast.cadenceHz).toBeLessThanOrEqual(maxStride + 1e-9);
+    expect(fast.cadenceHz).toBeLessThanOrEqual(2.5);
+    expect(0.45 / fast.cadenceHz).toBeLessThanOrEqual(maxStride + 1e-9);
   });
 
   it('起走站立态按新朝向摆放双脚、相位双脚支撑且第一帧不前后错位/不踮脚', () => {

@@ -7,6 +7,7 @@ import type { PetRoamingSignalSnapshot } from '@wbfm/shared/pet';
 vi.mock('electron', () => ({ Menu: { buildFromTemplate: vi.fn() } }));
 
 import { PetManager } from '../pet-manager';
+import { ROAMING_PRODUCT_SPEED_DIP_PER_S } from '../motion/pet-roaming-path';
 import type { PetRoamingSignalSource } from '../roaming/pet-roaming-signals';
 import { createFakeIpc, createFakeMain, createFakePetWindow } from '../pet-test-fixtures';
 
@@ -137,6 +138,7 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     expect(manager.getRoamSnapshot().state).toBe('idle');
     ipc.emit('pet:roaming-config', petSender, enabled);
     expect(manager.getRoamSnapshot().state).toBe('moving');
+    expect(manager.getRoamSnapshot().speedDip).toBe(ROAMING_PRODUCT_SPEED_DIP_PER_S);
     expect(manager.isRoamingAvailable()).toBe(true);
     clock.advance(34);
     expect(windows[0]!.setBounds).toHaveBeenCalled();
