@@ -35,9 +35,9 @@ if ($Mode -eq 'main') {
         WindowStartupLocation="Manual" Left="0" Top="0"
         ResizeMode="CanMinimize" ShowInTaskbar="True" Background="#F5F5F5">
   <StackPanel Margin="16">
-    <TextBlock AutomationProperties.AutomationId="fixtureStatusLabel"
+    <TextBlock x:Name="FixtureStatusLabel" AutomationProperties.AutomationId="fixtureStatusLabel"
                Text="Fixture Status Text" Margin="0,0,0,12"/>
-    <Button AutomationProperties.AutomationId="primaryButton"
+    <Button x:Name="FixturePrimaryButton" AutomationProperties.AutomationId="primaryButton"
             Content="Primary Action" Width="180" Height="34"
             HorizontalAlignment="Left" Margin="0,0,0,8"/>
     <Button AutomationProperties.AutomationId="duplicateButtonA"
@@ -185,6 +185,29 @@ $window = [System.Windows.Markup.XamlReader]::Load($reader)
 $window.WindowStartupLocation = 'Manual'
 $window.Left = $X
 $window.Top = $Y
+if ($Mode -eq 'main') {
+  # v7.9 Task 6 T6-1：记录穿透全屏 overlay 到达本合成夹具的真实点击（仅夹具自身事件）。
+  $script:fixtureClickLog = $ReadyFile + '.clicks'
+  if ([System.IO.File]::Exists($script:fixtureClickLog)) {
+    [System.IO.File]::Delete($script:fixtureClickLog)
+  }
+  $fixturePrimaryButton = $window.FindName('FixturePrimaryButton')
+  if ($null -ne $fixturePrimaryButton) {
+    $fixturePrimaryButton.Add_Click({
+      try {
+        $clickCount = 0
+        if ([System.IO.File]::Exists($script:fixtureClickLog)) {
+          $clickCount = [System.IO.File]::ReadAllLines($script:fixtureClickLog).Count
+        }
+        [System.IO.File]::AppendAllText($script:fixtureClickLog, "click`n")
+        $statusLabel = $window.FindName('FixtureStatusLabel')
+        if ($null -ne $statusLabel) {
+          $statusLabel.Text = 'Primary Clicked: ' + [string]($clickCount + 1)
+        }
+      } catch { }
+    })
+  }
+}
 if ($Mode -eq 'virtualized') {
   $virtualList = $window.FindName('FixtureVirtualList')
   if ($null -ne $virtualList) {
