@@ -3,9 +3,9 @@
  */
 import type { Rect } from '../pet-state';
 
-export type PetMotionSource = 'drag' | 'throw' | 'sit' | 'roam' | 'task';
+export type PetMotionSource = 'drag' | 'throw' | 'sit' | 'transition' | 'task' | 'roam';
 export const PET_MOTION_PRIORITY: Record<PetMotionSource, number> = {
-  drag: 100, throw: 80, sit: 60, task: 40, roam: 20,
+  drag: 100, throw: 80, sit: 60, transition: 50, task: 40, roam: 20,
 };
 export const PET_MOTION_MIN_INTERVAL_MS = 34;
 
@@ -70,7 +70,7 @@ export interface PetMotionArbiterSnapshot {
 }
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const SOURCES: PetMotionSource[] = ['drag', 'throw', 'sit', 'roam', 'task'];
+const SOURCES: PetMotionSource[] = ['drag', 'throw', 'sit', 'transition', 'roam', 'task'];
 
 export function validMotionRequest(request: WindowMotionRequest): string | null {
   if (!request || typeof request !== 'object') return 'invalid-request';

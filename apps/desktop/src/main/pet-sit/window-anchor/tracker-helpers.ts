@@ -247,6 +247,7 @@ export function buildAnchorSnapshot(input: {
   anchor: WindowAnchorRecord | null;
   anchorCounter: number;
   lastPetGeneration: number | null;
+  movementId: string | null;
   retries: number;
   identityVerified: boolean;
   lastBounds: DipRect | null;
@@ -261,6 +262,7 @@ export function buildAnchorSnapshot(input: {
     hwnd: anchor?.hwnd ?? null,
     edge: anchor?.edge ?? null,
     offsetDip: anchor ? { ...anchor.offsetDip } : null,
+    movementId: input.movementId,
     coordinateVersion: anchor ? { ...anchor.coordinateVersion } : null,
     retries: input.retries,
     identityVerified: input.identityVerified,

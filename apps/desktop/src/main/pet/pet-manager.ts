@@ -73,7 +73,9 @@ import {
 import type { ApproachReobserveFn } from './approach/approach-reobserve';
 import {
   PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
+  PET_WINDOW_ANCHOR_STATE_CHANNEL, type PetWindowAnchorReason, type PetWindowAnchorStateEvent,
 } from '@wbfm/shared/pet';
+import { WindowAnchorStateEmitter } from './anchor/window-anchor-state-emitter';
 import {
   broadcastPetOpen,
   focusMainWindow,
@@ -99,8 +101,10 @@ export class PetManager {
   private readonly thrower: PetThrowController;
   private readonly sit: PetSitController;
   private readonly roam: PetRoamingController;
+  private readonly transition: import('../pet-sit/window-anchor').WindowEdgeTransitionDriver;
   private readonly arbiter: PetWindowMotionArbiter;
   private readonly roamMotion: PetRoamingMotionEmitter;
+  private readonly anchorState: WindowAnchorStateEmitter;
   /** v7.8 Task 6：底部漫步配置（默认关闭）、暂停矩阵与恢复宽限主管 */
   private readonly roamSupervisor: PetRoamingSupervisor;
   /** v7.9 Task 5：与漫游主管共享同一暂停信号源，不复制第二套检测 */
@@ -186,12 +190,25 @@ export class PetManager {
       send: (event) => this.sendRoamMotionEvent(event),
       now: deps.now,
     });
+    this.anchorState = new WindowAnchorStateEmitter({
+      send: (event) => this.sendWindowAnchorState(event),
+      now: deps.now,
+    });
     const motion = createPetMotionControllers({
       deps,
       getCursor: () => this.readCursor(),
       persist: (win) => void (this.state = persistPetBounds(this.deps.userDataDir, this.state, win)),
       forceInteractive: () => this.controller?.force(false),
       getFixedSize: () => this.runtime.windowSize(),
+      onAnchorStateChange: (snapshot) => {
+        this.anchorState.emitSnapshot(snapshot);
+      },
+      onTransitionState: (event) => {
+        this.anchorState.emitTransition(event);
+      },
+      fadeWindow: (win, opacity) => {
+        try { (win as unknown as { setOpacity?: (value: number) => void }).setOpacity?.(opacity); } catch { /* 忽略淡出失败 */ }
+      },
       onRoamStep: () => this.emitRoamMotion('walk'),
       onRoamTurn: () => this.emitRoamMotion('turn'),
       onRoamStateChange: (snapshot) => {
@@ -212,6 +229,7 @@ export class PetManager {
     this.thrower = motion.thrower;
     this.sit = motion.sit;
     this.roam = motion.roam;
+    this.transition = motion.transition;
     this.arbiter = motion.arbiter;
     this.runtime = new PetRuntime({
       userDataDir: deps.userDataDir,
@@ -450,8 +468,17 @@ export class PetManager {
   toggleRoamingPause(): boolean { return this.roamSupervisor.toggleRoamPause(); }
   /** 托盘/设置“停止并回到默认位置”：安全归位并保持暂停 */
   returnRoamHomeByUser(): boolean { return this.roamSupervisor.returnHome(); }
-  /** 全局急停：立即停止漫游窗口移动与进行中的表演 */
-  emergencyStopRoaming(): void { this.deps.onLocalStop?.('pet_emergency_stop'); this.roamSupervisor.emergencyStop(); }
+  /** 全局急停：立即停止漫游/转场/锚点跟随/拖拽/抛掷与进行中的表演（v7.11 Task 3 统一取消） */
+  emergencyStopRoaming(): void {
+    this.deps.onLocalStop?.('pet_emergency_stop');
+    this.transition.stop('stopped');
+    this.drag.end(null);
+    this.thrower.stop();
+    this.sit.stop();
+    // 漫游留给 supervisor 以 emergency 原因停止；其他未知来源（如未来 task 移动）一并停掉
+    if (this.arbiter.activeRequest()?.source !== 'roam') this.arbiter.stopAll('stopped');
+    this.roamSupervisor.emergencyStop();
+  }
   setRoamingExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
     this.roamSupervisor.setExternalSignal(name, active);
   }
@@ -519,6 +546,14 @@ export class PetManager {
     const win = this.win;
     if (!win || win.isDestroyed()) return;
     win.webContents.send(PET_ROAMING_MOTION_CHANNEL, event);
+  }
+
+  /** v7.11 Task 3：仅向当前窗口代际的桌宠窗发送锚点/转场状态（只读白名单事件，无标题/正文/路径）。 */
+  private sendWindowAnchorState(event: PetWindowAnchorStateEvent): void {
+    const win = this.win;
+    if (!win || win.isDestroyed()) return;
+    if (event.petWindowGeneration !== this.windowGeneration) return;
+    win.webContents.send(PET_WINDOW_ANCHOR_STATE_CHANNEL, event);
   }
 
   /** v6.3 M1：主窗/主进程 → 桌宠渲染层的表演指令（请求-响应 + 超时） */
@@ -660,7 +695,9 @@ export class PetManager {
     this.approachOverlay.clear();
     this.approachExternalSignals.stop();
     this.arbiter.setWindow(win as unknown as PetMotionWindow, this.windowGeneration);
+    this.transition.stop('window-generation-change');
     this.sit.stop();
+    this.anchorState.reset();
 
     this.controller = new PetClickThroughController({
       setPenetrating: (penetrating) => {
@@ -766,15 +803,26 @@ export class PetManager {
   requestMenu(): void {
     const win = this.win;
     if (!win || win.isDestroyed()) return;
-    this.stopRoam('menu');
+    this.stopAllMotionForUserTakeover('menu');
     this.controller?.force(false);
     this.showMenu(win);
   }
 
   /** 双击角色 / 关宠：唤回并聚焦主窗（最小化先还原）；可携带站内深链 */
   focusMain(path?: string): void {
-    this.stopRoam('focus-main');
+    this.stopAllMotionForUserTakeover('focus-main');
     focusMainWindow(this.deps.getMainWindow(), path);
+  }
+
+  /** v7.11 Task 3：点击/菜单/私聊等用户接管立即抢占或取消全部桌宠移动（拖拽/抛掷/坐边/转场/漫游）。 */
+  private stopAllMotionForUserTakeover(roamReason: string): void {
+    // 先显式停转场以保留 user-takeover 原因，再统一停其余移动源。
+    this.transition.stop('user-takeover');
+    this.arbiter.stopAll('stopped');
+    this.drag.end(null);
+    this.thrower.stop();
+    this.sit.stop();
+    this.roam.stop(roamReason);
   }
 
   /** v6.4 M1：注入私聊窗打开器；未注入时「聊两句」仍走主窗预填草稿 */
@@ -899,6 +947,7 @@ export class PetManager {
       togglePresencePause: () => this.runtime.togglePresencePause(),
       quickAction: (action: PetQuickAction) => win.webContents.send(QUICK_ACTION_CHANNEL, action),
       requestChat: (key) => {
+        this.stopAllMotionForUserTakeover('chat');
         if (this.chatWindowOpener) {
           void this.chatWindowOpener(key).catch(() => this.focusMain('/chat?pet=1'));
           return;
@@ -928,6 +977,14 @@ export class PetManager {
 
   private stopMotionForLifecycle(reason: MotionStopReason): void {
     this.deps.onLocalStop?.(`pet_motion_${reason}`);
+    const anchorReason: PetWindowAnchorReason = reason === 'close'
+      ? 'window-closed'
+      : reason === 'window-changed'
+        ? 'window-generation-change'
+        : reason === 'display-changed'
+          ? 'display-changed'
+          : reason === 'quit' ? 'stopped' : 'user-takeover';
+    this.transition.stop(anchorReason);
     this.arbiter.stopAll(reason);
     this.drag.end(null);
     this.thrower.stop();

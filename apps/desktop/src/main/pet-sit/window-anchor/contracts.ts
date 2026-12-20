@@ -89,6 +89,7 @@ export interface WindowAnchorSnapshot {
   hwnd: number | null;
   edge: AnchorEdge | null;
   offsetDip: DipPoint | null;
+  movementId: string | null;
   coordinateVersion: WindowAnchorCoordinateVersion | null;
   retries: number;
   identityVerified: boolean;

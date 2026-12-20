@@ -155,6 +155,7 @@ export class WindowAnchorTracker {
       anchor: this.anchor,
       anchorCounter: this.anchorCounter,
       lastPetGeneration: this.lastPetGeneration,
+      movementId: this.motionId,
       retries: this.retries,
       identityVerified: this.identityVerified,
       lastBounds: this.lastBounds,

@@ -20,6 +20,7 @@ import type { PetApproachControlRequest, PetApproachEvent } from './approach/con
 import type { PetApproachExternalSignal } from './approach/external-signal';
 import type { PetRoamingMotionEvent } from './roaming/roaming-motion';
 import type { PetRoamingConfig } from './roaming/roaming-policy';
+import type { PetWindowAnchorStateEvent } from './anchor/window-anchor-state';
 
 export interface WbfmPetBridge {
   /** 主窗：打开桌宠（幂等）；modelId 非法/缺省回落 haru；返回当前是否打开 */
@@ -92,6 +93,8 @@ export interface WbfmPetBridge {
   getAttentionTarget?(): Promise<PetAttentionEnvelope | null>;
   /** v7.8 Task 5：桌宠窗订阅主进程漫游移动状态（只读白名单转发；非法载荷忽略）。 */
   onRoamingMotion?(cb: (event: PetRoamingMotionEvent) => void): () => void;
+  /** v7.11 Task 3：桌宠窗订阅主进程窗口锚点/转场状态（只读白名单转发；非法载荷忽略）。 */
+  onWindowAnchorState?(cb: (event: PetWindowAnchorStateEvent) => void): () => void;
   /** v7.8 Task 6：桌宠窗读取 voice settings 后上报漫游开关/范围/暂停策略（默认关闭） */
   reportRoamingConfig?(settings: PetRoamingConfig): void;
   /** 桌宠窗模型/舞台加载完成（true）或卸载/重载中（false）：加载完成前主进程不得启动窗移/动作 */

@@ -169,7 +169,7 @@ export type {
   PetRoamingScope,
   PetRoamingSignalSnapshot,
 } from './pet/roaming/roaming-policy';
-
+export * from './pet/anchor'; // v7.11 Task 3：窗口锚点/转场状态只读事件与幂等归约
 const HIT_POLYGON_IDS = new Set<string>(['head', 'body', 'tail', 'ui']);
 
 export type { PetCloseReason, PetOpenChange } from './pet/close-reason';

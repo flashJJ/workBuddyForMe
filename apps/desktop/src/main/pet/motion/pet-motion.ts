@@ -7,7 +7,18 @@ import { PetDragController, type PetDragWindow } from '../pet-drag-controller';
 import { PetThrowController } from '../pet-throw-controller';
 import { PetSitController, type PetSitWindow } from '../../pet-sit/pet-sit-controller';
 import { readDisplayBounds, readWorkArea } from '../../pet-sit/display-info';
-import { resolveAnchorProbeDeps } from '../../pet-sit/window-anchor';
+import {
+  WindowEdgeTransitionDriver,
+  mapMotionStopToAnchorReason,
+  planWindowEdgeTransition,
+  resolveAnchorProbeDeps,
+  type EdgeTransitionPlanInput,
+  type TransitionStartMeta,
+  type TransitionDriveWindow,
+  type WindowAnchorSnapshot,
+  type WindowEdgeTransitionEvent,
+} from '../../pet-sit/window-anchor';
+import type { PetWindowAnchorReason } from '@wbfm/shared/pet';
 import type { PetManagerDeps } from '../pet-types';
 import type { Rect } from '../pet-state';
 import {
@@ -30,6 +41,11 @@ export interface PetMotionOptions {
   onRoamTurn?: (event: RoamTurnEvent) => void;
   onRoamStep?: (event: RoamStepEvent) => void;
   onRoamStateChange?: (snapshot: RoamSnapshot) => void;
+  /** v7.11 Task 3：窗口锚点/转场状态（由 PetManager 经 pet IPC 广播） */
+  onAnchorStateChange?: (snapshot: WindowAnchorSnapshot) => void;
+  onTransitionState?: (event: WindowEdgeTransitionEvent) => void;
+  /** v7.11 Task 3：跨屏转场淡出/淡入（缺省跳过视觉淡出） */
+  fadeWindow?: (win: PetDragWindow, opacity: number) => void;
 }
 
 export interface PetMotionControllers {
@@ -37,9 +53,16 @@ export interface PetMotionControllers {
   thrower: PetThrowController;
   sit: PetSitController;
   roam: PetRoamingController;
+  transition: WindowEdgeTransitionDriver;
   arbiter: PetWindowMotionArbiter;
   startRoam: (win: PetDragWindow | null, options?: RoamStartOptions) => boolean;
   stopRoam: (reason?: string) => void;
+  startEdgeTransition: (
+    win: PetDragWindow | null,
+    input: Omit<EdgeTransitionPlanInput, 'currentBounds' | 'petSize'>,
+    meta: TransitionStartMeta,
+  ) => boolean;
+  stopEdgeTransition: (reason?: PetWindowAnchorReason) => void;
 }
 
 /** 拖拽 / 抛掷 / 坐立 / 漫步统一装配：所有写窗请求经仲裁者，单测可用注入窗口直接驱动。 */
@@ -88,11 +111,13 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     thrower: PetThrowController;
     sit: PetSitController;
     roam: PetRoamingController;
+    transition: WindowEdgeTransitionDriver;
   };
   arbiter.registerStopHandler('drag', () => ctl.drag.end(null));
   arbiter.registerStopHandler('throw', () => ctl.thrower.stop());
   arbiter.registerStopHandler('sit', () => ctl.sit.stop());
   arbiter.registerStopHandler('roam', () => ctl.roam.stop('preempted'));
+  arbiter.registerStopHandler('transition', (reason) => ctl.transition.stop(mapMotionStopToAnchorReason(reason)));
 
   ctl.thrower = new PetThrowController({
     setInterval: deps.setInterval, clearInterval: deps.clearInterval,
@@ -133,10 +158,24 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     setInterval: deps.setInterval, clearInterval: deps.clearInterval,
     now: deps.now,
     onSettle: opts.persist,
+    ...(opts.onAnchorStateChange ? { onAnchorStateChange: opts.onAnchorStateChange } : {}),
     beginMotion: () => acquire('sit'),
     endMotion: (id) => { arbiter.release(id); },
     applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     log: (message) => process.stdout.write(`[pet-sit] ${message}\n`),
+  });
+  ctl.transition = new WindowEdgeTransitionDriver({
+    beginMotion: () => acquire('transition'),
+    endMotion: (id) => { arbiter.release(id); },
+    applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
+    ...(opts.fadeWindow ? {
+      fadeOut: (win) => opts.fadeWindow?.(win as unknown as PetDragWindow, 0.35),
+      fadeIn: (win) => opts.fadeWindow?.(win as unknown as PetDragWindow, 1),
+    } : {}),
+    getPetWindowGeneration: () => arbiter.currentWindowGeneration(),
+    setInterval: deps.setInterval, clearInterval: deps.clearInterval,
+    now: deps.now,
+    ...(opts.onTransitionState ? { onStateChange: opts.onTransitionState } : {}),
   });
   ctl.drag = new PetDragController({
     getCursor: opts.getCursor,
@@ -147,6 +186,7 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     onDragStart: () => {
       ctl.thrower.stop();
+      ctl.transition.stop('user-takeover');
       ctl.sit.beginDrag();
       ctl.roam.stop('drag');
       process.stdout.write('[pet-drag] begin\n');
@@ -186,5 +226,26 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     return ctl.roam.start(win, options);
   };
   const stopRoam = (reason = 'stopped'): void => { ctl.roam.stop(reason); };
-  return { drag: ctl.drag, thrower: ctl.thrower, sit: ctl.sit, roam: ctl.roam, arbiter, startRoam, stopRoam };
+  const startEdgeTransition: PetMotionControllers['startEdgeTransition'] = (win, input, meta) => {
+    if (!win) return false;
+    const currentBounds = win.getBounds();
+    const plan = planWindowEdgeTransition({ ...input, currentBounds, petSize: fixedSize() });
+    if (plan.status !== 'planned') {
+      const reason: PetWindowAnchorReason = plan.reason === 'target-expired'
+        ? 'target-expired'
+        : plan.reason === 'display-changed'
+          ? 'display-changed'
+          : plan.reason === 'user-takeover'
+            ? 'user-takeover'
+            : 'transition-unreachable';
+      ctl.transition.reportRejected(toMotionWindow(win) as TransitionDriveWindow, meta, reason);
+      return false;
+    }
+    return ctl.transition.start(toMotionWindow(win) as TransitionDriveWindow, plan, meta);
+  };
+  const stopEdgeTransition = (reason: PetWindowAnchorReason = 'stopped'): void => { ctl.transition.stop(reason); };
+  return {
+    drag: ctl.drag, thrower: ctl.thrower, sit: ctl.sit, roam: ctl.roam,
+    transition: ctl.transition, arbiter, startRoam, stopRoam, startEdgeTransition, stopEdgeTransition,
+  };
 }

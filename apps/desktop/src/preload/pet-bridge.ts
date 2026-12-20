@@ -6,10 +6,13 @@ import type {
   PetCloseReason,
   PetOpenChange,
   PetRoamingMotionEvent,
+  PetWindowAnchorStateEvent,
   WbfmPetBridge,
 } from '@wbfm/shared/pet';
+import { parseWindowAnchorStatePayload } from './window-anchor-state-parse';
 
 const PET_ROAMING_MOTION_CHANNEL = 'pet:roaming-motion';
+const PET_WINDOW_ANCHOR_STATE_CHANNEL = 'pet:window-anchor-state';
 const PET_ROAMING_CONFIG_CHANNEL = 'pet:roaming-config';
 const PET_ROAMING_READY_CHANNEL = 'pet:roaming-ready';
 const PET_ROAMING_BLOCKED_CHANNEL = 'pet:roaming-blocked';
@@ -153,6 +156,10 @@ export const petBridge: WbfmPetBridge = {
   onRoamingMotion: (cb) => subscribe(PET_ROAMING_MOTION_CHANNEL, (payload) => {
     const event = parseRoamingMotionPayload(payload);
     if (event) cb(event);
+  }),
+  onWindowAnchorState: (cb) => subscribe(PET_WINDOW_ANCHOR_STATE_CHANNEL, (payload) => {
+    const event = parseWindowAnchorStatePayload(payload);
+    if (event) cb(event as PetWindowAnchorStateEvent);
   }),
   reportRoamingConfig: (settings) => ipcRenderer.send(PET_ROAMING_CONFIG_CHANNEL, settings),
   reportRoamingReady: (ready) => ipcRenderer.send(PET_ROAMING_READY_CHANNEL, ready === true),
