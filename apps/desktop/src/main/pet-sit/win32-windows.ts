@@ -19,11 +19,13 @@ export interface ListWindowEdgesOptions {
   ownPid?: number;
   /** Win32 物理像素 → Electron DIP；测试可注入 identity */
   toDip?: (point: { x: number; y: number }) => { x: number; y: number };
+  /** 测试/隔离 spike 注入：null 模拟非 Windows 或 FFI 失败；缺省使用平台加载。 */
+  api?: Win32WindowApi | null;
 }
 
 type NativeFn = (...args: unknown[]) => unknown;
 
-interface Win32Api {
+export interface Win32WindowApi {
   EnumWindows: NativeFn;
   EnumWindowsProc: TypeObject;
   GetWindowRect: NativeFn;
@@ -34,6 +36,8 @@ interface Win32Api {
   GetLayeredWindowAttributes: NativeFn;
   DwmGetWindowAttribute: NativeFn;
 }
+
+type Win32Api = Win32WindowApi;
 
 const GWL_EXSTYLE = -20;
 const WS_EX_TOOLWINDOW = 0x00000080;
@@ -105,7 +109,7 @@ function isFadedLayeredWindow(api: Win32Api, hwnd: unknown, exStyle: number): bo
 
 /** 枚举可作为「坐面」的顶层窗口（DIP）；失败返回空数组 */
 export function listWindowEdges(options: ListWindowEdgesOptions = {}): WindowEdge[] {
-  const api = getApi();
+  const api = 'api' in options ? options.api ?? null : getApi();
   if (!api) return [];
   const ownPid = options.ownPid ?? process.pid;
   const toDip = options.toDip ?? ((point) => screen.screenToDipPoint(point));
