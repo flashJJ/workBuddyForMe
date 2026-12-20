@@ -128,9 +128,19 @@ describe('v7.9 Task 6 确认提示安全落位', () => {
     expect(overlaps(bottom!, avoidTop)).toBe(false);
   });
 
-  it('候选列表高度随候选数增长；目标覆盖整个窗口时取最小重叠并显式标记（边界）', () => {
+  it('候选列表高度随候选数增长且底部按钮保持在 270×480 视口内；目标覆盖整个窗口时取最小重叠并显式标记（边界）', () => {
+    const one = resolveIndicatorPromptPlacement({ viewport, avoid: null, candidateCount: 1 });
+    expect(one?.height).toBe(96 + 42);
     const withCandidates = resolveIndicatorPromptPlacement({ viewport, avoid: null, candidateCount: 2 });
-    expect(withCandidates?.height).toBe(76 + 2 * 34);
+    expect(withCandidates?.height).toBe(96 + 2 * 42 + 4);
+    expect(withCandidates!.y + withCandidates!.height).toBeLessThanOrEqual(480 - 8 + 1e-6);
+    for (const count of [1, 2, 5, 8]) {
+      const placed = resolveIndicatorPromptPlacement({ viewport, avoid: null, candidateCount: count });
+      expect(placed).not.toBeNull();
+      expect(placed!.y).toBeGreaterThanOrEqual(8);
+      expect(placed!.y + placed!.height).toBeLessThanOrEqual(480 - 8 + 1e-6);
+    }
+    expect(resolveIndicatorPromptPlacement({ viewport, avoid: null, candidateCount: 8 })?.height).toBe(96 + 160);
 
     const full: IndicatorRect = { x: 0, y: 0, width: 270, height: 480 };
     const fallback = resolveIndicatorPromptPlacement({ viewport, avoid: full });

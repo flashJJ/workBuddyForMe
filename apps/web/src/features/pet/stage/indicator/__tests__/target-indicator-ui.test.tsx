@@ -127,6 +127,7 @@ describe('v7.9 Task 6 TargetConfirmPrompt 最小确认交互', () => {
     expect(root.getAttribute('data-pet-indicator-interactive')).toBe('true');
     expect(root.getAttribute('data-indicator-requires-selection')).toBe('true');
     expect(root.style.pointerEvents).toBe('auto');
+    expect(root.style.zIndex).toBe('60');
     expect(screen.getByTestId('pet-target-confirm-title').textContent).toBe('可能是指下面哪一个？');
     const candidateA = screen.getByTestId('pet-target-candidate-a');
     const candidateB = screen.getByTestId('pet-target-candidate-b');

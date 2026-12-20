@@ -154,9 +154,14 @@ export function resolveIndicatorPromptPlacement(input: {
   const candidateCount = typeof input.candidateCount === 'number' && Number.isFinite(input.candidateCount)
     ? Math.max(0, Math.floor(input.candidateCount))
     : 0;
+  // 候选列表按真实行高/间距/最大高度估算（max-h-40=160），并保留标题/提示/按钮/内边距安全余量；
+  // 旧估算 76+n*34 在 2 候选（实际约 178.7px）时低估约 35px，导致 270×480 桌宠窗内底部按钮被裁出视口。
+  const candidateListHeight = candidateCount > 0
+    ? Math.min(160, candidateCount * 42 + (candidateCount - 1) * 4)
+    : 0;
   const desiredHeight = finite(input.promptHeight)
     ? input.promptHeight
-    : candidateCount > 0 ? 76 + Math.min(candidateCount, 5) * 34 : 108;
+    : candidateCount > 0 ? 96 + candidateListHeight : 108;
   const height = Math.max(0, Math.min(desiredHeight, vh - margin * 2));
   const x = clamp((vw - width) / 2, margin, Math.max(margin, vw - width - margin));
   const slots: { slot: IndicatorPromptPlacement['slot']; y: number }[] = [

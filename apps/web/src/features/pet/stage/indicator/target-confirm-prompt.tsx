@@ -45,8 +45,8 @@ export function TargetConfirmPrompt({
       data-pet-indicator-interactive="true"
       role="group"
       aria-label={view.copy.promptAriaLabel}
-      className="pointer-events-auto absolute z-30 rounded-xl border border-border/70 bg-background/95 p-2 text-xs text-foreground shadow-md backdrop-blur-sm"
-      style={{ left: placement.x, top: placement.y, width: placement.width, pointerEvents: 'auto' }}
+      className="pointer-events-auto absolute rounded-xl border border-border/70 bg-background/95 p-2 text-xs text-foreground shadow-md backdrop-blur-sm"
+      style={{ left: placement.x, top: placement.y, width: placement.width, pointerEvents: 'auto', zIndex: 60 }}
     >
       <div data-testid="pet-target-confirm-title" className="text-xs font-medium">
         {view.promptTitle}
