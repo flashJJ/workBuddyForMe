@@ -150,4 +150,36 @@ describe('WindowUiaObservationProvider custom-drawn / virtualized / permission /
       })).toMatchObject({ status: 'unavailable', reason: 'invalid-response' });
     }
   });
+
+  it('TR-7.3 边界：通道超时/断开/畸形响应即使带敏感正文也只返回脱敏原因，且后续内置观察可恢复', async () => {
+    const canary = 'token=sk-canary-tr73; C:\\Users\\private\\note.txt; body=机密正文';
+    let attempt = 0;
+    const provider = makeProvider(makeChannel({
+      uiaList: vi.fn(async () => {
+        attempt += 1;
+        if (attempt === 1) {
+          throw Object.assign(new Error(`connect timeout: ${canary}`), { name: 'TimeoutError' });
+        }
+        if (attempt === 2) return { windowTitle: '记事本', error: canary } as never;
+        return { windowTitle: '记事本', windowHandle: '1234', totalNodes: 1, elements: [element()] };
+      }),
+    }));
+    const timedOut = await provider.observe({
+      kind: 'uia-element', targetId: 'tr73', windowHandle: '1234', name: '保存',
+    });
+    expect(timedOut).toMatchObject({ status: 'unavailable', reason: 'channel-unavailable' });
+    const malformed = await provider.observe({
+      kind: 'uia-element', targetId: 'tr73', windowHandle: '1234', name: '保存',
+    });
+    expect(malformed).toMatchObject({ status: 'unavailable', reason: 'invalid-response' });
+    expect(provider.registry.size).toBe(0);
+    const serialized = JSON.stringify({ timedOut, malformed, audits: provider.recentAudit() });
+    expect(serialized).not.toContain('sk-canary-tr73');
+    expect(serialized).not.toContain('private');
+    expect(serialized).not.toContain('机密正文');
+    const recovered = unique(await provider.observe({
+      kind: 'uia-element', targetId: 'tr73', windowHandle: '1234', name: '保存',
+    }));
+    expect(recovered.target).toMatchObject({ actionable: false, verificationState: 'verified' });
+  });
 });
