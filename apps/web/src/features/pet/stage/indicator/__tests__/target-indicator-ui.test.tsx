@@ -135,7 +135,10 @@ describe('v7.9 Task 6 TargetHighlightLayer 非拦截边界', () => {
     const hint = screen.getByTestId('pet-target-highlight-confirmed-hint');
     expect(hint.textContent).toBe('已确认 · 点击别处可取消');
     expect(hint.style.pointerEvents).toBe('none');
-    const all: HTMLElement[] = [container.firstElementChild!, ...Array.from(container.querySelectorAll<HTMLElement>('*'))];
+    const all: HTMLElement[] = [
+      container.firstElementChild as HTMLElement,
+      ...Array.from(container.querySelectorAll<HTMLElement>('*')),
+    ];
     for (const element of all) expect(element.style.pointerEvents).toBe('none');
   });
 });
