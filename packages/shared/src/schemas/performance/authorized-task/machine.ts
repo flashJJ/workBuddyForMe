@@ -3,9 +3,11 @@
  * 演出侧只能上报 pre-action-finished / result-expressed；授权、执行回执、只读复核与过期
  * 只能由独立的可信事件入口推进。本模块不接桌面写路由、input handler，也不签发票据。
  */
-import { TRUSTED_ARG_FIELDS } from '../../agent/desktop-action';
 import { findTrustedFieldPath } from '../../agent/desktop-action-json';
 import {
+  TASK_CANCEL_SOURCES,
+  TASK_PERFORMANCE_FORGERY_FIELDS,
+  TASK_PERFORMANCE_MAX_HISTORY,
   identityFromAssociation,
   isTaskPerformanceTerminal,
   validTrustedIdentity,
@@ -18,9 +20,7 @@ import {
   type TaskPerformanceTrustedEvent,
 } from './types';
 
-const FORBIDDEN_EVENT_FIELDS: ReadonlySet<string> = new Set<string>([
-  ...TRUSTED_ARG_FIELDS, 'grantRef', 'ticketRef', 'desktopWrites', 'inputDispatches',
-]);
+const FORBIDDEN_EVENT_FIELDS: ReadonlySet<string> = new Set<string>(TASK_PERFORMANCE_FORGERY_FIELDS);
 
 function reject(state: TaskPerformanceState, reason: string): TaskPerformanceStepResult {
   return { state, outcome: 'rejected', reason };
@@ -46,7 +46,7 @@ function advance(state: TaskPerformanceState, event: string, patch: StatePatch):
         applied: true,
         ...(rest.reason !== undefined ? { reason: rest.reason } : {}),
       },
-    ],
+    ].slice(-TASK_PERFORMANCE_MAX_HISTORY),
   };
   return { state: next, outcome: 'applied' };
 }
@@ -143,16 +143,10 @@ export function applyTrustedEvent(
           reason: trusted.reason ?? 'authorization-denied',
         });
       }
-      const grantRef = typeof trusted.grantRef === 'string' && trusted.grantRef.trim()
-        ? trusted.grantRef : undefined;
-      const ticketRef = typeof trusted.ticketRef === 'string' && trusted.ticketRef.trim()
-        ? trusted.ticketRef : undefined;
       return advance(state, 'trusted:authorization:approved', {
         stage: 'executing',
         authorization: 'approved',
         execution: 'started',
-        ...(grantRef ? { grantRef } : {}),
-        ...(ticketRef ? { ticketRef } : {}),
       });
     }
     case 'execution-receipt': {
@@ -242,6 +236,10 @@ export function cancelTaskPerformance(
       typeof cancel.reason !== 'string' || !cancel.reason.trim()) {
     return reject(state, 'invalid-cancel');
   }
+  if (cancel.source !== undefined &&
+      !(TASK_CANCEL_SOURCES as readonly string[]).includes(cancel.source)) {
+    return reject(state, 'invalid-cancel-source');
+  }
   const association = state.association;
   if (cancel.runId !== undefined && cancel.runId !== association.runId) {
     return reject(state, 'stale-identity');
@@ -277,20 +275,22 @@ export function cancelTaskPerformance(
       reason: cancel.reason,
     });
   }
-  if (state.execution === 'started') {
+  if (state.execution === 'not-started') {
+    // 只有可证明未发出的动作才允许记 cancelled。
     return advance(state, event, {
       stage: 'result-expression',
-      execution: 'outcome-unknown',
       verification: 'skipped',
-      resolution: 'outcome-unknown',
+      resolution: 'cancelled',
       ...(associationPatch ? { association: associationPatch } : {}),
       reason: cancel.reason,
     });
   }
+  // 已启动或已执行（含 verifying 中已收到 completed 回执但未通过复核）：
+  // 不得声称未执行，保持 execution 原值并如实标记 outcome-unknown。
   return advance(state, event, {
     stage: 'result-expression',
     verification: 'skipped',
-    resolution: 'cancelled',
+    resolution: 'outcome-unknown',
     ...(associationPatch ? { association: associationPatch } : {}),
     reason: cancel.reason,
   });

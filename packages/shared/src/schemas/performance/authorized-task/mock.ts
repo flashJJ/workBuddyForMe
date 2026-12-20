@@ -1,9 +1,8 @@
 /**
  * v7.71 U5-1：安全门前的授权任务角色反馈契约 mock（提交校验与 Intent 工厂）。
  * 不接真实桌面写路由、input handler 或票据签发；伪造 trusted 字段一律拒绝，
- * 表现层只允许 gaze/face/subtitle 等非写通道。
+ * 表现层只允许 gaze/face/subtitle 等非写通道；结果表达 outcome 只从可信状态派生。
  */
-import { TRUSTED_ARG_FIELDS } from '../../agent/desktop-action';
 import { isPlainObject } from '../../agent/desktop-action-json';
 import {
   PERFORMANCE_PRIORITY,
@@ -11,17 +10,14 @@ import {
   type PerformanceIntent,
   type PerformanceSource,
 } from '../intent';
+import { resolveTaskPerformanceOutcome } from './resolve';
 import {
-  TASK_PERFORMANCE_TERMINALS,
+  TASK_PERFORMANCE_FORGERY_FIELDS,
   validTaskPerformanceAssociation,
   type TaskPerformanceAssociation,
-  type TaskPerformanceTerminal,
+  type TaskPerformanceState,
 } from './types';
 
-/** 演出/模型侧 payload 不得出现的可信字段（复用 v7.10 denylist，另含审批/票据别名）。 */
-export const TASK_PERFORMANCE_FORGERY_FIELDS = Object.freeze([
-  ...TRUSTED_ARG_FIELDS, 'grantRef', 'ticketRef',
-] as const);
 const FORGERY_FIELD_SET: ReadonlySet<string> = new Set<string>(TASK_PERFORMANCE_FORGERY_FIELDS);
 
 /** 本契约允许表现层使用的通道；desktop-write 永不允许。 */
@@ -32,6 +28,10 @@ const ALLOWED_CHANNELS = {
 
 export type TaskPerformanceSubmissionKind = keyof typeof ALLOWED_CHANNELS;
 
+interface PreActionPayload {
+  lookAt?: string;
+}
+
 export interface TaskPerformanceSubmissionCheck {
   accepted: boolean;
   reason?: string;
@@ -39,27 +39,51 @@ export interface TaskPerformanceSubmissionCheck {
   cleaned: Record<string, unknown>;
 }
 
-function collectForgedFields(root: unknown, found: string[] = [], path = '', depth = 0): string[] {
-  if (depth > 8 || found.length >= 16) return found;
+function collectForgedFields(
+  root: unknown,
+  found: string[] = [],
+  path = '',
+  ancestors: Set<object> = new Set<object>(),
+): string[] {
   if (Array.isArray(root)) {
-    root.forEach((item, index) => collectForgedFields(item, found, `${path}[${index}]`, depth + 1));
+    if (ancestors.has(root)) return found;
+    ancestors.add(root);
+    root.forEach((item, index) => collectForgedFields(item, found, `${path}[${index}]`, ancestors));
+    ancestors.delete(root);
     return found;
   }
   if (!isPlainObject(root)) return found;
+  if (ancestors.has(root)) return found;
+  ancestors.add(root);
   for (const key of Object.keys(root)) {
     if (FORGERY_FIELD_SET.has(key)) found.push(path === '' ? key : `${path}.${key}`);
   }
   for (const key of Object.keys(root)) {
     if (!FORGERY_FIELD_SET.has(key)) {
-      collectForgedFields(root[key], found, path === '' ? key : `${path}.${key}`, depth + 1);
+      collectForgedFields(root[key], found, path === '' ? key : `${path}.${key}`, ancestors);
     }
   }
+  ancestors.delete(root);
   return found;
+}
+
+function validPreActionPayload(payload: unknown): PreActionPayload | null {
+  if (!isPlainObject(payload)) return null;
+  for (const key of Object.keys(payload)) {
+    if (key !== 'lookAt') return null;
+  }
+  if (payload.lookAt !== undefined) {
+    if (typeof payload.lookAt !== 'string' || !payload.lookAt.trim() ||
+        payload.lookAt.length > 128) return null;
+    return { lookAt: payload.lookAt };
+  }
+  return {};
 }
 
 /**
  * 校验演出侧提交：只接受 pre-action / result-expression，禁止 desktop-write 通道，
- * 任何位置出现受信任字段（approved/grantId/ticketId/...）一律拒绝而非静默剥离。
+ * 任何位置（不限深度、含数组/循环保护）出现受信任字段一律拒绝而非静默剥离；
+ * payload 走最小白名单，结果表达不接受任何不可信载荷覆盖。
  */
 export function checkTaskPerformanceSubmission(submission: unknown): TaskPerformanceSubmissionCheck {
   const deny = (reason: string, forgedFields: string[] = []): TaskPerformanceSubmissionCheck => ({
@@ -86,7 +110,14 @@ export function checkTaskPerformanceSubmission(submission: unknown): TaskPerform
   if (forgedFields.length > 0) return deny('forged-trusted-fields', forgedFields);
   const payload = record.payload === undefined ? {} : record.payload;
   if (!isPlainObject(payload)) return deny('invalid-payload');
-  return { accepted: true, forgedFields: [], cleaned: { ...payload } };
+  if (record.kind === 'result-expression') {
+    return Object.keys(payload).length === 0
+      ? { accepted: true, forgedFields: [], cleaned: {} }
+      : deny('payload-field-not-allowed');
+  }
+  const cleaned = validPreActionPayload(payload);
+  if (!cleaned) return deny('payload-field-not-allowed');
+  return { accepted: true, forgedFields: [], cleaned: { ...cleaned } };
 }
 
 export interface TaskIntentContext {
@@ -112,6 +143,17 @@ export function validIntentContext(context: unknown): context is TaskIntentConte
     return false;
   }
   return true;
+}
+
+function sameAssociation(
+  left: TaskPerformanceAssociation,
+  right: TaskPerformanceAssociation,
+): boolean {
+  return left.runId === right.runId && left.callId === right.callId &&
+    left.intentId === right.intentId && left.activityId === right.activityId &&
+    left.targetId === right.targetId &&
+    left.observationGeneration === right.observationGeneration &&
+    left.generation === right.generation && left.stopEpoch === right.stopEpoch;
 }
 
 function taskIntentBase(
@@ -143,31 +185,40 @@ function taskIntentBase(
   };
 }
 
-/** 预动作 Intent：只含 gaze/face，不带任何可信授权字段或 desktop-write 通道。 */
+/** 预动作 Intent：只含 gaze/face，payload 仅允许不透明 lookAt，不带可信字段或写通道。 */
 export function createTaskPreActionIntent(
   association: TaskPerformanceAssociation,
   context: TaskIntentContext,
-  payload: Record<string, unknown> = {},
+  payload: unknown = {},
 ): PerformanceIntent | null {
   if (!validTaskPerformanceAssociation(association) || !validIntentContext(context)) return null;
+  if (collectForgedFields(payload).length > 0) return null;
+  const cleaned = validPreActionPayload(payload);
+  if (!cleaned) return null;
   return taskIntentBase(
     association,
     context,
     `${association.intentId}:pre-action`,
     'task.pre-action',
-    { ...payload, phase: 'pre-action' },
+    { ...cleaned, phase: 'pre-action' },
     ['gaze', 'face'],
   );
 }
 
-/** 结果表达 Intent：只按真实 resolution 表达，payload 仅 outcome/tone，不含文案或凭证。 */
+/**
+ * 结果表达 Intent：outcome 只能由服务端状态解析（resolveTaskPerformanceOutcome），
+ * 不接受调用方直接指定；payload 仅 outcome/tone，不含文案或凭证。
+ */
 export function createTaskResultExpressionIntent(
   association: TaskPerformanceAssociation,
   context: TaskIntentContext,
-  outcome: TaskPerformanceTerminal,
+  state: TaskPerformanceState,
 ): PerformanceIntent | null {
   if (!validTaskPerformanceAssociation(association) || !validIntentContext(context)) return null;
-  if (!(TASK_PERFORMANCE_TERMINALS as readonly string[]).includes(outcome)) return null;
+  if (!state || typeof state !== 'object' || state.stage !== 'result-expression') return null;
+  if (!sameAssociation(association, state.association)) return null;
+  const outcome = resolveTaskPerformanceOutcome(state);
+  if (!outcome) return null;
   const tone = outcome === 'completed' ? 'success'
     : outcome === 'failed' || outcome === 'denied' || outcome === 'expired' ? 'failure'
       : 'neutral';

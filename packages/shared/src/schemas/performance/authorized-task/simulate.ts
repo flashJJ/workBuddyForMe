@@ -22,7 +22,6 @@ import {
   type TaskPerformanceAssociation,
   type TaskPerformanceCancel,
   type TaskPerformanceState,
-  type TaskPerformanceTerminal,
 } from './types';
 
 /** 将 mock 状态映射为既有统一回执：未执行/取消/失败绝不写成 completed。 */
@@ -106,11 +105,6 @@ export interface TaskPerformanceMockResult {
   sideEffects: TaskPerformanceMockSideEffects;
 }
 
-function finalOutcomeOf(state: TaskPerformanceState): TaskPerformanceTerminal {
-  if (state.resolution !== 'pending') return state.resolution;
-  return state.execution === 'completed' && state.verification === 'passed' ? 'completed' : 'failed';
-}
-
 /** 端到端模拟：预动作 → 等待授权 → 执行 → 复核 → 结果表达；无任何真实写/票据副作用。 */
 export function simulateTaskPerformance(scenario: TaskPerformanceMockScenario): TaskPerformanceMockResult {
   const sideEffects: TaskPerformanceMockSideEffects = { ...TASK_PERFORMANCE_MOCK_SIDE_EFFECTS };
@@ -160,9 +154,7 @@ export function simulateTaskPerformance(scenario: TaskPerformanceMockScenario): 
     state = step.state;
   }
   if (state.stage === 'result-expression' && scenario.expressResult !== false) {
-    const resultIntent = createTaskResultExpressionIntent(
-      association, scenario.context, finalOutcomeOf(state),
-    );
+    const resultIntent = createTaskResultExpressionIntent(association, scenario.context, state);
     if (!resultIntent) return fail('result-intent-rejected');
     intents.push(resultIntent);
     const step = applyPerformanceReport(state, { type: 'result-expressed' });

@@ -3,6 +3,13 @@
  * 仅定义 run/call/intent/target/activity 关联与“预动作 → 等待授权 → 执行 → 复核 → 结果表达”阶段；
  * 不接真实桌面写路由、input handler 或票据签发，不生成或信任 approved/grantId/ticket。
  */
+import { TRUSTED_ARG_FIELDS } from '../../agent/desktop-action';
+
+/** 演出/模型侧提交与可信事件中不得出现的受信任/服务端字段（单一来源，含 v7.10 denylist）。 */
+export const TASK_PERFORMANCE_FORGERY_FIELDS = Object.freeze([
+  ...TRUSTED_ARG_FIELDS, 'grantRef', 'ticketRef', 'trusted', 'identity', 'decision',
+] as const);
+export const TASK_PERFORMANCE_MAX_HISTORY = 64;
 
 export const TASK_PERFORMANCE_PHASES = [
   'pre-action', 'awaiting-authorization', 'executing', 'verifying', 'result-expression',
@@ -53,9 +60,7 @@ export interface TaskPerformanceState {
   verification: TaskPerformanceVerification;
   resolution: TaskPerformanceResolution;
   reason?: string;
-  /** 仅回显 v7.10 可信审批/票据引用用于关联；本契约从不签发。 */
-  grantRef?: string;
-  ticketRef?: string;
+  /** 不持有 real ticketId/grantId 明文或可还原凭证；关联仅用服务端不透明 ID。 */
   history: readonly TaskPerformanceTransition[];
 }
 
@@ -74,8 +79,6 @@ export type TaskPerformanceTrustedEvent =
       trusted: true;
       identity: TaskPerformanceIdentity;
       decision: 'approved' | 'denied';
-      grantRef?: string;
-      ticketRef?: string;
       reason?: string;
     }
   | {
