@@ -5,6 +5,7 @@
  * - 旧 finally/release 只按自身 runId+runGeneration 清理，不触碰新代际；
  * - 纯内存、同步 CAS（单线程无 await 区间），不落盘。
  */
+import { TASK_CANCEL_SOURCES, type TaskCancelSource } from '@wbfm/shared/schemas';
 
 export type RunControlTicketCheck =
   | { ok: true }
@@ -42,9 +43,21 @@ export interface DesktopRunStopEvent {
   runGeneration: number;
   stopEpoch: number;
   reason: DesktopRunStopReason;
+  source: TaskCancelSource;
 }
 
 export type DesktopRunStopListener = (event: DesktopRunStopEvent) => void;
+
+function requireCancelSource(
+  value: TaskCancelSource | undefined,
+  fallback: TaskCancelSource,
+): TaskCancelSource {
+  if (value === undefined) return fallback;
+  if (!(TASK_CANCEL_SOURCES as readonly string[]).includes(value)) {
+    throw new Error(`非法取消来源：${String(value)}`);
+  }
+  return value;
+}
 
 interface AbortBinding {
   runGeneration: number;
@@ -134,8 +147,12 @@ export class DesktopRunControlRegistry {
   }
 
   /** 单任务停止/急停：停止并递增 stopEpoch；未登记 run 也写入停止墓碑（基线 epoch=1 失效） */
-  stopRun(runId: string, options: { runGeneration?: number } = {}): DesktopRunControlState {
+  stopRun(
+    runId: string,
+    options: { runGeneration?: number; source?: TaskCancelSource } = {},
+  ): DesktopRunControlState {
     const id = requireRunId(runId);
+    const source = requireCancelSource(options.source, 'run-cancel');
     const existing = this.states.get(id);
     if (existing) {
       const firstStop = !existing.stopped;
@@ -145,7 +162,7 @@ export class DesktopRunControlRegistry {
       }
       if (firstStop) {
         this.invokeAbort(id, existing.runGeneration, 'run_stopped');
-        this.notifyStopped(existing, 'run_stopped');
+        this.notifyStopped(existing, 'run_stopped', source);
       }
       return snapshot(existing);
     }
@@ -161,12 +178,13 @@ export class DesktopRunControlRegistry {
     this.states.set(id, state);
     this.trim();
     this.invokeAbort(id, state.runGeneration, 'run_stopped');
-    this.notifyStopped(state, 'run_stopped');
+    this.notifyStopped(state, 'run_stopped', source);
     return snapshot(state);
   }
 
   /** 全局急停：所有仍活跃的已登记 run 停止并递增各自 stopEpoch；返回被停止的 runId 列表 */
-  stopAll(): string[] {
+  stopAll(source?: TaskCancelSource): string[] {
+    const cancelSource = requireCancelSource(source, 'emergency-stop');
     const stopped: string[] = [];
     for (const state of this.states.values()) {
       if (state.stopped) continue;
@@ -178,7 +196,7 @@ export class DesktopRunControlRegistry {
       const state = this.states.get(runId);
       if (state) {
         this.invokeAbort(runId, state.runGeneration, 'stop_all');
-        this.notifyStopped(state, 'stop_all');
+        this.notifyStopped(state, 'stop_all', cancelSource);
       }
     }
     return stopped;
@@ -233,12 +251,17 @@ export class DesktopRunControlRegistry {
     }
   }
 
-  private notifyStopped(state: DesktopRunControlState, reason: DesktopRunStopReason): void {
+  private notifyStopped(
+    state: DesktopRunControlState,
+    reason: DesktopRunStopReason,
+    source: TaskCancelSource,
+  ): void {
     const event: DesktopRunStopEvent = {
       runId: state.runId,
       runGeneration: state.runGeneration,
       stopEpoch: state.stopEpoch,
       reason,
+      source,
     };
     for (const listener of [...this.stopListeners]) {
       try {

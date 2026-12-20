@@ -24,7 +24,7 @@ export const POST = defineRoute(async ({ request, params, services }) => {
   const ok = (() => {
     if (input.action === 'pause') return services.taskRunner.pause(id);
     if (input.action === 'resume') return services.taskRunner.resume(id);
-    return services.taskRunner.stop(id);
+    return services.taskRunner.stop(id, { source: 'user' });
   })();
   if (!ok) throw ApiError.conflict('任务状态切换失败（可能刚结束）');
   return jsonOk({ id, action: input.action, ok: true });

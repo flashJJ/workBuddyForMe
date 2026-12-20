@@ -98,7 +98,7 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
     expect(cancelRunTickets).toHaveBeenCalledWith(run.id, 1);
     expect(petStop).toHaveBeenCalledTimes(1);
     expect(stopPerformance).toHaveBeenCalledWith({
-      runId: run.id, runGeneration: 1, reason: 'run_stopped',
+      runId: run.id, runGeneration: 1, reason: 'run_stopped', source: 'run-cancel',
     });
     expect(runControl.checkTicket({ runId: run.id, runGeneration: 1, stopEpoch: 1 }))
       .toEqual({ ok: false, reasonCode: 'STOP_EPOCH_CHANGED' });
@@ -116,10 +116,35 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
     expect(runControl.get(run.id)).toMatchObject({ runGeneration: 2, stopped: false });
   });
 
+  it('单任务 stop 支持来源透传（用户停止 user），默认仍 run-cancel', async () => {
+    const stopPerformance = vi.fn();
+    const { service, runControl } = makeService(undefined, stopPerformance);
+    const sources: string[] = [];
+    runControl.registerStopListener((event) => sources.push(event.source));
+    const planner: TaskPlanner = {
+      decide: (_input, signal) =>
+        new Promise((resolve) => {
+          signal?.addEventListener('abort', () =>
+            resolve({ action: 'done', reason: 'aborted', message: 'aborted' }),
+          );
+        }),
+    };
+    const draining = drain(service.start({ run, planner, allowedTools: [], visionCapable: false }));
+    expect(service.stop(run.id, { source: 'user' })).toBe(true);
+    expect(sources).toEqual(['user']);
+    expect(stopPerformance).toHaveBeenCalledWith({
+      runId: run.id, runGeneration: 1, reason: 'run_stopped', source: 'user',
+    });
+    await draining;
+    await service.awaitCompletion(run.id);
+  });
+
   it('stopAll 对所有活跃 run 推进同一 stopEpoch 并逐个取消票据', async () => {
     const cancelRunTickets = vi.fn();
-    const stopPerformance = vi.fn();
+    const order: string[] = [];
+    const stopPerformance = vi.fn(() => { order.push('perf'); });
     const { service, runControl, petStop } = makeService(cancelRunTickets, stopPerformance);
+    runControl.registerStopListener((event) => order.push(`stop:${event.source}:${event.stopEpoch}`));
     const makeRun = (goal: string) =>
       createTaskRunRepository(db).createRun({
         conversationId: 'c1', assistantId: 'a1', goal, maxSteps: 5,
@@ -144,7 +169,10 @@ describe('v7.10 Task 5：TaskRunnerService 停播代际与旧清理隔离', () =
     }
     expect(cancelRunTickets).toHaveBeenCalledTimes(2);
     expect(petStop).toHaveBeenCalledTimes(1);
-    expect(stopPerformance).toHaveBeenCalledWith({ reason: 'stop_all' });
+    expect(stopPerformance).toHaveBeenCalledWith({ reason: 'stop_all', source: 'emergency-stop' });
+    // stopAll 先推进 runControl.stopEpoch（来源 emergency-stop），再触发演出停止钩子
+    expect(order.slice(0, 2)).toEqual(['stop:emergency-stop:2', 'stop:emergency-stop:2']);
+    expect(order[2]).toBe('perf');
     await Promise.all([a, b]);
     await Promise.all([service.awaitCompletion(run.id), service.awaitCompletion(run2.id)]);
     expect(service.activeRunIds()).toEqual([]);

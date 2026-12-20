@@ -29,7 +29,7 @@ export interface PackagedWorkbench {
   waitTerminal(runId: string, timeoutMs?: number): Promise<TaskDetail>;
   waitApproval(runId: string, timeoutMs?: number): Promise<PendingApproval>;
   runTask(goal: string, scriptKey: string, turns: FakeDecision[]): Promise<{ detail: TaskDetail; approvals: string[] }>;
-  auditEvents(runId: string): Promise<Array<{ kind: string; tool: string | null }>>;
+  auditEvents(runId: string): Promise<Array<{ kind: string; tool: string | null; outcome?: string; reasonCode?: string }>>;
   close(): Promise<void>;
 }
 
@@ -208,7 +208,7 @@ export async function launchPackagedWorkbench(input: LaunchInput): Promise<Packa
   };
 
   const auditEvents: PackagedWorkbench['auditEvents'] = async (runId) => {
-    const res = await api<{ events: Array<{ kind: string; tool: string | null }> }>(
+    const res = await api<{ events: Array<{ kind: string; tool: string | null; outcome?: string; reasonCode?: string }> }>(
       'GET', `/api/audit/events?runId=${encodeURIComponent(runId)}&limit=100`,
     );
     return res.events;

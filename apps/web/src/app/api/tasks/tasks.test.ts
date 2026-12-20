@@ -101,10 +101,14 @@ describe('任务 API（v0.7 M3-4b）', () => {
     });
     expect(ctrl.status).toBe(404);
 
-    // POST /api/tasks/stop-all → stopped=0
+    // POST /api/tasks/stop-all → stopped=0（空体/带来源/非法来源均安全）
     const stopResp = await stopAll(new Request('http://127.0.0.1/x', { method: 'POST' }));
     const stopData = (await stopResp.json()).data;
     expect(stopData.stopped).toBe(0);
+    for (const source of ['stage-mutex', 'close', 'bogus']) {
+      const withSource = await stopAll(jsonRequest({ source }));
+      expect((await withSource.json()).data.stopped).toBe(0);
+    }
   });
 
   it('POST /api/tasks 默认 confirm_each、无工作目录', async () => {

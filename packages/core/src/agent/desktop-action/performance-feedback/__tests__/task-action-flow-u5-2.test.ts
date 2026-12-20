@@ -27,6 +27,7 @@ describe('v7.71 U5-2：v7.10 生命周期 → 角色反馈真实闭环（仅非�
       },
     });
     const prepareSpy = vi.spyOn(fixture.attemptGrants, 'prepare');
+    const approveSpy = vi.spyOn(fixture.attemptGrants, 'approve');
     const issueSpy = vi.spyOn(fixture.ticketStore, 'issue');
     const runtime = wirePerf(fixture, perf);
     const { deps } = makeDeps();
@@ -39,6 +40,7 @@ describe('v7.71 U5-2：v7.10 生命周期 → 角色反馈真实闭环（仅非�
     ]);
     expect(fixture.dispatch).toHaveBeenCalledTimes(1);
     expect(prepareSpy).toHaveBeenCalledTimes(1);
+    expect(approveSpy).toHaveBeenCalledTimes(1);
     expect(issueSpy).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(gate.actionRequest)).toBe(gateSnapshot);
     expect(report.record.outcome).toBe('succeeded');
@@ -134,7 +136,8 @@ describe('v7.71 U5-2：v7.10 生命周期 → 角色反馈真实闭环（仅非�
     const cancelledAudit = audits.find((item) => item.kind === 'action_ticket_cancelled');
     expect(cancelledAudit?.outcome).toContain('perfIntent:tp:');
     expect(cancelledAudit?.outcome).toContain('perfActivity:ta:');
-    expect(cancelledAudit?.outcome).toContain('perfCall:call-1');
+    expect(cancelledAudit?.outcome).toMatch(/perfCall:[0-9a-f]{8}/);
+    expect(cancelledAudit?.outcome).not.toContain('call-1');
     expect(JSON.stringify(audits)).not.toMatch(/ticket-test-|grantId|ticketId|WBFM_TOKEN|Bearer/);
   });
 

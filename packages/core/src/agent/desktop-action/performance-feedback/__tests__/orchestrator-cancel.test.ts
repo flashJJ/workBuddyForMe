@@ -175,9 +175,9 @@ describe('v7.71 U5-2：编排器关联最小化、取消诚实性与停止根路
   it('runControl 停止监听：同步触发、幂等解绑、异常不阻断；releaseRun 自然终态不触发停止', () => {
     const runControl = new DesktopRunControlRegistry();
     const state = runControl.beginRun('run-1');
-    const events: Array<{ runId: string; reason: string; stopEpoch: number }> = [];
+    const events: Array<{ runId: string; reason: string; stopEpoch: number; source: string }> = [];
     const detach = runControl.registerStopListener((event) => {
-      events.push({ runId: event.runId, reason: event.reason, stopEpoch: event.stopEpoch });
+      events.push({ runId: event.runId, reason: event.reason, stopEpoch: event.stopEpoch, source: event.source });
     });
     const throwing = runControl.registerStopListener(() => {
       throw new Error('listener boom');
@@ -190,14 +190,17 @@ describe('v7.71 U5-2：编排器关联最小化、取消诚实性与停止根路
     runControl.stopRun('run-1');
     const elapsed = Date.now() - t0;
     expect(elapsed).toBeLessThan(50);
-    expect(events).toEqual([{ runId: 'run-1', reason: 'run_stopped', stopEpoch: second.stopEpoch + 1 }]);
+    expect(events).toEqual([{
+      runId: 'run-1', reason: 'run_stopped', stopEpoch: second.stopEpoch + 1, source: 'run-cancel',
+    }]);
     // 幂等：已停止再次 stopRun 不重复触发
     runControl.stopRun('run-1');
     expect(events).toHaveLength(1);
     detach();
     throwing();
-    runControl.stopAll();
+    runControl.stopAll('stage-mutex');
     expect(events).toHaveLength(1);
+    expect(() => runControl.stopAll('bogus' as never)).toThrow(/非法取消来源/);
   });
 
   it('隐私/最小化：Intent/状态/审计关联仅不透明 ID 与最小载荷，不含票据/授权/正文/路径/标题', () => {
@@ -238,6 +241,15 @@ describe('v7.71 U5-2：编排器关联最小化、取消诚实性与停止根路
     for (const forbidden of ['grantRef', 'ticketRef', 'ticketId', 'grantId', 'approved: true']) {
       expect(serialized).not.toContain(forbidden);
     }
+    // reason 为自由/敏感文本时被清洗为固定短 code，不进入状态/Intent
+    const h2 = setup();
+    const handle2 = beginOrThrow(h2);
+    h2.orchestrator.stopRun('run-1', {
+      source: 'user', reason: 'https://secret.example/path?token=WBFM_TOKEN',
+    });
+    expect(handle2.snapshot()?.reason).toBe('cancelled');
+    expect(JSON.stringify({ snap: handle2.snapshot(), intents: h2.intents }))
+      .not.toContain('WBFM_TOKEN');
     expect(handle.snapshot()?.association).toMatchObject({
       runId: 'run-1',
       callId: 'call-1',
@@ -250,6 +262,8 @@ describe('v7.71 U5-2：编排器关联最小化、取消诚实性与停止根路
     expect(handle.activityId).toMatch(/^ta:/);
     expect(handle.auditSuffix).toContain('perfIntent:tp:');
     expect(handle.auditSuffix).toContain('perfActivity:ta:');
+    expect(handle.auditSuffix).toMatch(/perfCall:[0-9a-f]{8}/);
+    expect(handle.auditSuffix).not.toContain('call-1');
     expect(handle.auditSuffix).not.toContain('ticket');
     expect(handle.auditSuffix).not.toContain('grant');
 

@@ -39,16 +39,24 @@ export interface TaskPerformanceSubmissionCheck {
   cleaned: Record<string, unknown>;
 }
 
+const MAX_SCAN_NODES = 512;
+
 function collectForgedFields(
   root: unknown,
   found: string[] = [],
   path = '',
   ancestors: Set<object> = new Set<object>(),
+  budget: { nodes: number } = { nodes: 0 },
 ): string[] {
+  budget.nodes += 1;
+  if (budget.nodes > MAX_SCAN_NODES) {
+    found.push(path === '' ? '[limit]' : `${path}.[limit]`);
+    return found;
+  }
   if (Array.isArray(root)) {
     if (ancestors.has(root)) return found;
     ancestors.add(root);
-    root.forEach((item, index) => collectForgedFields(item, found, `${path}[${index}]`, ancestors));
+    root.forEach((item, index) => collectForgedFields(item, found, `${path}[${index}]`, ancestors, budget));
     ancestors.delete(root);
     return found;
   }
@@ -60,7 +68,7 @@ function collectForgedFields(
   }
   for (const key of Object.keys(root)) {
     if (!FORGERY_FIELD_SET.has(key)) {
-      collectForgedFields(root[key], found, path === '' ? key : `${path}.${key}`, ancestors);
+      collectForgedFields(root[key], found, path === '' ? key : `${path}.${key}`, ancestors, budget);
     }
   }
   ancestors.delete(root);

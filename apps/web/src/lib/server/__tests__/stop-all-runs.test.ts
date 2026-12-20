@@ -28,9 +28,12 @@ describe('v7.10 Task 5：stop-all 统一停止 task/chat/flow/subagent', () => {
       subagentRuns: { cancelAll: subagentCancelAll },
     });
 
+    const stopSources: string[] = [];
+    desktopRunControl.registerStopListener((event) => stopSources.push(event.source));
     expect(stopAll()).toBe(3);
     expect(stopPerformance).toHaveBeenCalledTimes(1);
-    expect(stopPerformance).toHaveBeenCalledWith('stop_all');
+    expect(stopPerformance).toHaveBeenCalledWith('emergency-stop', 'stop_all');
+    expect(stopSources.every((source) => source === 'emergency-stop')).toBe(true);
     expect(aborts.sort()).toEqual(['chat:stop_all', 'flow:stop_all', 'subagent:stop_all']);
     expect(cancelRunTickets).toHaveBeenCalledWith('chat-1', chat.runGeneration);
     expect(cancelRunTickets).toHaveBeenCalledWith('flow-1', flow.runGeneration);
@@ -50,5 +53,26 @@ describe('v7.10 Task 5：stop-all 统一停止 task/chat/flow/subagent', () => {
       flowRunner: { activeRunIds: () => [], cancel: () => false },
       subagentRuns: { cancelAll: () => 0 },
     })()).toBe(0);
+
+    // 关窗/stage-mutex 来源透传到 runControl 停止监听与演出停止钩子，非法来源回落急停
+    const rc = new DesktopRunControlRegistry();
+    rc.beginRun('run-x');
+    const seen: string[] = [];
+    const perf = vi.fn();
+    const stopBySource = createStopAllRuns({
+      desktopRunControl: rc,
+      stopPerformance: perf,
+      taskRunner: { stopAll: () => 0 },
+      flowRunner: { activeRunIds: () => [], cancel: () => false },
+      subagentRuns: { cancelAll: () => 0 },
+    });
+    rc.registerStopListener((event) => seen.push(event.source));
+    stopBySource('stage-mutex');
+    expect(seen).toEqual(['stage-mutex']);
+    expect(perf).toHaveBeenCalledWith('stage-mutex', 'stop_all');
+    rc.beginRun('run-x');
+    stopBySource('bogus' as never);
+    expect(seen).toEqual(['stage-mutex', 'emergency-stop']);
+    expect(perf).toHaveBeenLastCalledWith('emergency-stop', 'stop_all');
   });
 });

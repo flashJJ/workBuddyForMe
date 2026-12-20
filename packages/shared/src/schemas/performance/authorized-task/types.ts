@@ -110,6 +110,16 @@ export const TASK_CANCEL_SOURCES = [
 ] as const;
 export type TaskCancelSource = (typeof TASK_CANCEL_SOURCES)[number];
 
+/** P1-3 停止来源优先级：用户/急停 > 关窗/stage-mutex > run/activity 取消。 */
+export const TASK_CANCEL_SOURCE_PRIORITY = Object.freeze({
+  user: 3,
+  'emergency-stop': 3,
+  close: 2,
+  'stage-mutex': 2,
+  'run-cancel': 1,
+  'activity-cancel': 1,
+} as const satisfies Record<TaskCancelSource, number>);
+
 export interface TaskPerformanceCancel {
   reason: string;
   runId?: string;

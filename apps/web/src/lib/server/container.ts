@@ -203,7 +203,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const modPacks = createModPackService({ db, stageScenes }); const schedules = createSchedulesService(deps);
   const meetingClosure = createMeetingClosureService({ db, workflows, flowRunner, schedules }); const branches = createRecoveredBranchService(deps);
   const subagentRuns = createSubagentRunsForApp({ deps, providers: subagentProviders, approvals, workSignals, sessionLog, completions, sandbox });
-  const stopAllRuns = createStopAllRuns({ desktopRunControl, ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}), taskRunner, flowRunner, subagentRuns, stopPerformance: (reason) => stopPerformance({ reason }) });
+  const stopAllRuns = createStopAllRuns({ desktopRunControl, ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}), taskRunner, flowRunner, subagentRuns, stopPerformance: (source, reason) => stopPerformance({ source, reason }) });
   const runtimeWiring = createFlowRuntimeWiring({
     db,
     workflows,

@@ -1,3 +1,4 @@
+import { TASK_CANCEL_SOURCES, type TaskCancelSource } from '@wbfm/shared/schemas';
 import type { DesktopRunControlRegistry } from '@wbfm/core/services';
 
 /**
@@ -11,17 +12,21 @@ export interface StopAllRunsInput {
   desktopRunControl: DesktopRunControlRegistry;
   cancelRunTickets?: (runId: string, runGeneration?: number) => void;
   /** v7.71 U5-2：同步停止演出 Intent/观察定时器（在 stopAll 推进代际后立即触发，幂等、不等待异步清理） */
-  stopPerformance?: (reason: string) => void;
+  stopPerformance?: (source: TaskCancelSource, reason: string) => void;
   taskRunner: { stopAll(): number };
   flowRunner: { activeRunIds(): string[]; cancel(runId: string): boolean };
   subagentRuns: { cancelAll(): number };
 }
 
-export function createStopAllRuns(input: StopAllRunsInput): () => number {
-  return () => {
-    const stoppedIds = input.desktopRunControl.stopAll();
+export function createStopAllRuns(input: StopAllRunsInput): (source?: TaskCancelSource) => number {
+  return (source) => {
+    const cancelSource: TaskCancelSource =
+      source && (TASK_CANCEL_SOURCES as readonly string[]).includes(source)
+        ? source
+        : 'emergency-stop';
+    const stoppedIds = input.desktopRunControl.stopAll(cancelSource);
     try {
-      input.stopPerformance?.('stop_all');
+      input.stopPerformance?.(cancelSource, 'stop_all');
     } catch {
       // 演出/观察停止失败不阻断急停
     }

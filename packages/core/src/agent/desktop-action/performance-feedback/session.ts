@@ -3,7 +3,9 @@
  * 只把进程内真实 v7.10 生命周期对象经映射函数转换为 U5-1 可信事件；
  * 仅向端口发出 gaze/face（预动作）或 subtitle/face（结果表达）Intent，不接触任何写能力。
  */
+import { createHash } from 'node:crypto';
 import {
+  TASK_CANCEL_SOURCES,
   applyPerformanceReport,
   applyTrustedEvent,
   cancelTaskPerformance,
@@ -65,8 +67,9 @@ export class TaskPerformanceSession implements TaskPerformanceHandle {
     this.callId = this.association.callId;
     this.intentId = this.association.intentId;
     this.activityId = this.association.activityId;
+    const callRef = createHash('sha256').update(this.association.callId).digest('hex').slice(0, 8);
     this.auditSuffix =
-      `;perfIntent:${this.association.intentId};perfActivity:${this.association.activityId};perfCall:${this.association.callId}`;
+      `;perfIntent:${this.association.intentId};perfActivity:${this.association.activityId};perfCall:${callRef}`;
     this.state = createTaskPerformanceState(this.association);
   }
 
@@ -160,6 +163,7 @@ export class TaskPerformanceSession implements TaskPerformanceHandle {
   /** 取消/急停：仅未执行可 cancelled；已尝试执行/复核中一律 outcome-unknown 并保留 execution 原值。 */
   cancel(options: TaskPerformanceCancelOptions): void {
     if (this.finished) return;
+    if (!(TASK_CANCEL_SOURCES as readonly string[]).includes(options.source)) return;
     if (
       options.runGeneration !== undefined &&
       options.runGeneration !== this.association.generation

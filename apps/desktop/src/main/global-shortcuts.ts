@@ -68,14 +68,21 @@ export function registerGlobalShortcuts(deps: {
  */
 export async function requestServerStopAll(
   managedServer: ManagedServer | null,
+  source?: string,
 ): Promise<{ stopped: number } | null> {
   const url = managedServer?.url ?? DEV_SERVER_URL;
   const headers: Record<string, string> = {};
   if (managedServer) headers['x-wbfm-token'] = managedServer.token;
+  let requestBody: string | undefined;
+  if (source) {
+    headers['content-type'] = 'application/json';
+    requestBody = JSON.stringify({ source });
+  }
   try {
     const res = await fetch(`${url}/api/tasks/stop-all`, {
       method: 'POST',
       headers,
+      ...(requestBody !== undefined ? { body: requestBody } : {}),
     });
     if (!res.ok) {
       console.error(`[wbfm] 急停 stop-all 返回 ${res.status}`);

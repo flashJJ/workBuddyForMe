@@ -184,7 +184,9 @@ export async function runDesktopActionLifecycle(
   }
 
   perf?.beginAttempt();
-  const record = await executeGatedDesktopAction({
+  let record: DesktopActionExecutionRecord;
+  try {
+    record = await executeGatedDesktopAction({
     entry: input.entry,
     tool: input.tool,
     rawArgs: input.rawArgs,
@@ -196,6 +198,10 @@ export async function runDesktopActionLifecycle(
     ...(input.signal ? { signal: input.signal } : {}),
     ...(input.now ? { now: input.now } : {}),
   });
+  } catch (error) {
+    perf?.cancel({ source: 'run-cancel', reason: 'execution-error' });
+    throw error;
+  }
 
   const auditOutcome = `target:${request.target.targetId};generation:${request.target.generation};route:${record.route}${perf?.auditSuffix ?? ''}`;
   if (record.outcome === 'denied' || record.outcome === 'unavailable') {

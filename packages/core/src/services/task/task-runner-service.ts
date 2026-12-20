@@ -1,5 +1,5 @@
 import { createTaskRunRepository } from '@wbfm/database';
-import { type TaskRunView } from '@wbfm/shared/schemas';
+import { type TaskCancelSource, type TaskRunView } from '@wbfm/shared/schemas';
 import type { ServiceDeps } from '../base/deps';
 import type { ToolRuntime } from '../../tools/tool-runtime';
 import { runTaskLoop } from '../../agent/task-loop';
@@ -54,7 +54,7 @@ export interface TaskRunnerService {
   observe(runId: string, sinceSeq?: number): AsyncIterableIterator<TaskLoopEvent> | null;
   /** 等待运行结束（测试 / 完成回投用；非活跃立即 resolve） */
   awaitCompletion(runId: string): Promise<void>;
-  stop(runId: string): boolean;
+  stop(runId: string, options?: { source?: TaskCancelSource }): boolean;
   pause(runId: string): boolean;
   resume(runId: string): boolean;
   stopAll(): number;
@@ -69,7 +69,7 @@ export interface TaskRunnerDeps {
   /** v7.10 Task 5：运行控制代际（stop/stopAll/急停推进 stopEpoch，redeem 复核同一来源） */
   runControl?: DesktopRunControlRegistry;
   /** v7.71 U5-2：停止根路径同步触发的演出/观察停止（幂等、非阻塞；失败吞错） */
-  stopPerformance?: (input: { runId?: string; runGeneration?: number; reason: string }) => void;
+  stopPerformance?: (input: { runId?: string; runGeneration?: number; reason: string; source?: TaskCancelSource }) => void;
 }
 
 const TERMINAL = new Set(['completed', 'failed', 'stopped']);
@@ -109,12 +109,8 @@ export function createTaskRunnerService(
   };
 
   /** v7.71 U5-2：同步通知演出/观察停止（不等待动画清理，失败不阻断停止） */
-  const stopPerformance = (input: { runId?: string; runGeneration?: number; reason: string }): void => {
-    try {
-      extra.stopPerformance?.(input);
-    } catch {
-      // 演出停止失败不阻断任务停止
-    }
+  const stopPerformance = (input: { runId?: string; runGeneration?: number; reason: string; source?: TaskCancelSource }): void => {
+    try { extra.stopPerformance?.(input); } catch { /* 演出停止失败不阻断任务停止 */ }
   };
 
   const finish = (runId: string): void => {
@@ -232,11 +228,12 @@ export function createTaskRunnerService(
       return active.get(runId)?.done ?? Promise.resolve();
     },
 
-    stop(runId) {
+    stop(runId, options = {}) {
       const entry = active.get(runId);
       if (!entry) return false;
-      extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration });
-      stopPerformance({ runId, runGeneration: entry.runGeneration, reason: 'run_stopped' });
+      const source: TaskCancelSource = options.source ?? 'run-cancel';
+      extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration, source });
+      stopPerformance({ runId, runGeneration: entry.runGeneration, reason: 'run_stopped', source });
       try {
         deps.cancelRunTickets?.(runId, entry.runGeneration);
       } catch {
@@ -265,9 +262,11 @@ export function createTaskRunnerService(
     stopAll() {
       const count = active.size;
       stopPetMovement();
-      stopPerformance({ reason: 'stop_all' });
       for (const [runId, entry] of active) {
-        extra.runControl?.stopRun(runId, { runGeneration: entry.runGeneration });
+        extra.runControl?.stopRun(runId, {
+          runGeneration: entry.runGeneration,
+          source: 'emergency-stop',
+        });
         try {
           deps.cancelRunTickets?.(runId, entry.runGeneration);
         } catch {
@@ -276,6 +275,7 @@ export function createTaskRunnerService(
         entry.control.stop();
         entry.abort.abort();
       }
+      stopPerformance({ reason: 'stop_all', source: 'emergency-stop' });
       return count;
     },
 

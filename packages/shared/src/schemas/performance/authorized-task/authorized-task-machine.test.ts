@@ -6,7 +6,7 @@ import {
   createTaskPerformanceState,
 } from './machine';
 import { resolveTaskPerformanceOutcome } from './resolve';
-import type { TaskPerformanceAssociation, TaskPerformanceState } from './types';
+import { TASK_CANCEL_SOURCE_PRIORITY, type TaskPerformanceAssociation, type TaskPerformanceState } from './types';
 
 const ASSOC: TaskPerformanceAssociation = {
   runId: 'run-1', callId: 'call-1', intentId: 'intent-1', activityId: 'activity-1',
@@ -256,5 +256,22 @@ describe('v7.71 U5-1：授权任务反馈状态机（安全门前 mock）', () =
       .toMatchObject({ outcome: 'rejected', reason: 'invalid-report' });
     expect(applyTrustedEvent(createTaskPerformanceState(ASSOC), null))
       .toMatchObject({ outcome: 'rejected', reason: 'invalid-event' });
+  });
+
+  it('演出报告拒绝结果字段伪造；停止来源优先级为 用户/急停 > 关窗/stage-mutex > run/activity', () => {
+    const base = createTaskPerformanceState(ASSOC);
+    for (const report of [
+      { type: 'pre-action-finished', outcome: 'completed' },
+      { type: 'pre-action-finished', resolution: 'completed' },
+      { type: 'pre-action-finished', verification: 'passed' },
+      { type: 'result-expressed', outcome: 'completed' },
+    ]) {
+      expect(applyPerformanceReport(base, report))
+        .toMatchObject({ outcome: 'rejected', reason: 'forged-trusted-fields' });
+    }
+    expect(TASK_CANCEL_SOURCE_PRIORITY['emergency-stop']).toBeGreaterThan(TASK_CANCEL_SOURCE_PRIORITY['stage-mutex']);
+    expect(TASK_CANCEL_SOURCE_PRIORITY.user).toBeGreaterThan(TASK_CANCEL_SOURCE_PRIORITY.close);
+    expect(TASK_CANCEL_SOURCE_PRIORITY.close).toBeGreaterThan(TASK_CANCEL_SOURCE_PRIORITY['run-cancel']);
+    expect(TASK_CANCEL_SOURCE_PRIORITY['stage-mutex']).toBeGreaterThan(TASK_CANCEL_SOURCE_PRIORITY['activity-cancel']);
   });
 });

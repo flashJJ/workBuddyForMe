@@ -89,4 +89,32 @@ describe('v7.71 U5-2：web 容器角色反馈装配（非写通道 + 统一停�
     expect(orchestrator.activeCount()).toBe(0);
     expect(JSON.stringify(perform.mock.calls)).not.toContain('desktop-write');
   });
+
+  it('停止不等待演出异步清理：pet.perform 挂起时 stop 仍同步落终态；非法来源不生效', () => {
+    const perform = vi.fn((_command: unknown) => new Promise(() => undefined));
+    const deps = {
+      pet: { capabilities: async () => ({}), perform },
+    } as unknown as ServiceDeps;
+    const runControl = new DesktopRunControlRegistry();
+    const state = runControl.beginRun('run-1', { runGeneration: 1 });
+    const { orchestrator, stopPerformance } = wireDesktopPerformance(deps, runControl);
+    const scope = { runId: 'run-1', runGeneration: state.runGeneration, stopEpoch: state.stopEpoch };
+    const gate = {
+      actionRequest: {
+        runId: 'run-1', callId: 'call-1', target: { targetId: 'target-opaque', generation: 2 },
+      },
+    };
+    const handle = orchestrator.begin({ gate, scope, hasDispatch: true });
+    if (!handle) throw new Error('begin failed');
+    handle.beginAttempt();
+    stopPerformance({ source: 'bogus' as never, reason: 'bogus', runId: 'run-1' });
+    expect(handle.snapshot()?.stage).toBe('awaiting-authorization');
+    const started = Date.now();
+    stopPerformance({ runId: 'run-1', source: 'user', reason: 'user_cancel' });
+    expect(Date.now() - started).toBeLessThan(50);
+    expect(handle.snapshot()).toMatchObject({
+      stage: 'outcome-unknown', execution: 'started', resolution: 'outcome-unknown',
+    });
+    expect(orchestrator.activeCount()).toBe(0);
+  });
 });

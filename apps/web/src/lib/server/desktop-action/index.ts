@@ -18,7 +18,7 @@ import {
   type ServiceDeps,
 } from '@wbfm/core/services';
 import { isServerDerivedDesktopTarget, isServerDerivedDesktopTicket } from '@wbfm/core/governance';
-import type { SpatialTargetRegistry } from '@wbfm/shared/schemas';
+import type { SpatialTargetRegistry, TaskCancelSource } from '@wbfm/shared/schemas';
 import {
   getActionTicketStore,
   setActionTicketRedeemRecheck,
@@ -173,6 +173,7 @@ export interface TaskPerformanceStopHookInput {
   runId?: string;
   runGeneration?: number;
   reason: string;
+  source?: TaskCancelSource;
 }
 
 /**
@@ -195,14 +196,15 @@ export function wireDesktopPerformance(
   getWebDesktopActionRuntime({ runControl, performance: orchestrator });
   const stopPerformance = (input: TaskPerformanceStopHookInput): void => {
     try {
+      const source = input.source ?? (input.runId ? 'run-cancel' : 'emergency-stop');
       if (input.runId) {
         orchestrator.stopRun(input.runId, {
-          source: 'run-cancel',
+          source,
           reason: input.reason,
           ...(input.runGeneration !== undefined ? { runGeneration: input.runGeneration } : {}),
         });
       } else {
-        orchestrator.stopAll({ source: 'emergency-stop', reason: input.reason });
+        orchestrator.stopAll({ source, reason: input.reason });
       }
     } catch {
       // 演出停止失败不阻断停止根路径

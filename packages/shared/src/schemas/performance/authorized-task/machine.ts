@@ -73,10 +73,11 @@ export function applyPerformanceReport(
 ): TaskPerformanceStepResult {
   if (isTaskPerformanceTerminal(state.stage)) return reject(state, 'terminal-immutable');
   if (!report || typeof report !== 'object' || Array.isArray(report)) return reject(state, 'invalid-report');
-  if (findTrustedFieldPath(report, FORBIDDEN_EVENT_FIELDS) !== null) {
-    return reject(state, 'forged-trusted-fields');
-  }
-  const type = (report as Record<string, unknown>).type;
+  if (findTrustedFieldPath(report, FORBIDDEN_EVENT_FIELDS) !== null) return reject(state, 'forged-trusted-fields');
+  const recordReport = report as Record<string, unknown>;
+  const type = recordReport.type;
+  if (type !== 'pre-action-finished' && type !== 'result-expressed') return reject(state, 'untrusted-report');
+  if (Object.keys(recordReport).some((key) => key !== 'type')) return reject(state, 'forged-trusted-fields');
   if (type === 'pre-action-finished') {
     if (state.stage !== 'pre-action') return reject(state, 'invalid-phase');
     return advance(state, 'report:pre-action-finished', { stage: 'awaiting-authorization' });

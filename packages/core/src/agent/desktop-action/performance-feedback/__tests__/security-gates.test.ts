@@ -1,10 +1,15 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { checkTaskPerformanceSubmission, PET_PERFORMANCE_SAY_MAX_CHARS } from '@wbfm/shared/schemas';
 import type { PerformanceIntent } from '@wbfm/shared/schemas';
 import { TOOL_ENTRY_IDS, TOOL_ENTRY_MATRIX } from '../../../../tools/guard/entry-matrix';
+import * as toolExecutor from '../../../../tools/tool-executor';
+import { AttemptGrantStore, TicketStore } from '../../../../services/action-tickets/index';
+import { DesktopRunControlRegistry } from '../../../../services/action-tickets/run-control';
+import * as gatedExecution from '../../gated-desktop-execution';
+import { createTaskPerformanceOrchestrator } from '../orchestrator';
 import { createPetTaskPerformancePort, performanceIntentToPetCommand } from '../pet-port';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -67,6 +72,50 @@ describe('v7.71 U5-2：唯一执行链不可旁路与入口矩阵门禁（门禁
     expect(TOOL_ENTRY_MATRIX.pet_ipc.desktopWrite).toBe('disabled');
   });
 
+  it('desktop 写路由表未新增：routes.ts 仍为 11 条 write 路由', () => {
+    let dir = HERE;
+    let routePath = '';
+    for (let i = 0; i < 10; i += 1) {
+      const candidate = join(dir, 'apps/desktop/src/main/computer/control/routes.ts');
+      if (existsSync(candidate)) { routePath = candidate; break; }
+      dir = join(dir, '..');
+    }
+    expect(routePath).not.toBe('');
+    const routes = readFileSync(routePath, 'utf8');
+    expect((routes.match(/access: 'write'/g) ?? [])).toHaveLength(11);
+  });
+
+  it('性能反馈路径运行时 spy：执行器/dispatch/AttemptGrant/TicketStore/redeem 调用数恒为 0', () => {
+    const executeEntrySpy = vi.spyOn(toolExecutor, 'executeEntryToolCall');
+    const gatedSpy = vi.spyOn(gatedExecution, 'executeGatedDesktopAction');
+    const grants = new AttemptGrantStore();
+    const prepareSpy = vi.spyOn(grants, 'prepare');
+    const approveSpy = vi.spyOn(grants, 'approve');
+    const tickets = new TicketStore();
+    const issueSpy = vi.spyOn(tickets, 'issue');
+    const redeemSpy = vi.spyOn(tickets, 'redeem');
+    const dispatchSpy = vi.fn();
+    const runControl = new DesktopRunControlRegistry();
+    const state = runControl.beginRun('run-1');
+    const orchestrator = createTaskPerformanceOrchestrator({
+      port: { emit: vi.fn(), cancel: vi.fn() },
+      runControl,
+      now: () => 100,
+    });
+    const handle = orchestrator.begin({
+      gate: { actionRequest: { runId: 'run-1', callId: 'call-1', target: { targetId: 't1', generation: 1 } } },
+      scope: { runId: 'run-1', runGeneration: state.runGeneration, stopEpoch: state.stopEpoch },
+      hasDispatch: true,
+    });
+    if (!handle) throw new Error('begin failed');
+    handle.beginAttempt();
+    orchestrator.stopRun('run-1', { source: 'emergency-stop', reason: 'stop_all' });
+    for (const spy of [executeEntrySpy, gatedSpy, prepareSpy, approveSpy, issueSpy, redeemSpy, dispatchSpy]) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+    vi.restoreAllMocks();
+  });
+
   it('提交门禁保持：深层/数组/服务端字段/非白名单通道与载荷一律拒绝（P1-1）', () => {
     const deep = checkTaskPerformanceSubmission({
       kind: 'pre-action',
@@ -85,6 +134,11 @@ describe('v7.71 U5-2：唯一执行链不可旁路与入口矩阵门禁（门禁
       .toMatchObject({ accepted: false, reason: 'channel-not-allowed' });
     expect(checkTaskPerformanceSubmission({ kind: 'pre-action', payload: { outcome: 'completed' } }))
       .toMatchObject({ accepted: false, reason: 'payload-field-not-allowed' });
+    // 极端深层输入超节点预算 fail-closed（不栈溢出、不放行）
+    let huge: Record<string, unknown> = { ticketId: 'deep-limit' };
+    for (let i = 0; i < 5000; i += 1) huge = { child: huge };
+    expect(checkTaskPerformanceSubmission({ kind: 'pre-action', payload: huge }))
+      .toMatchObject({ accepted: false });
   });
 
   it('pet 端口仅接受白名单通道/最小载荷，固定枚举文案不含敏感内容；通道失败吞错不重试', async () => {

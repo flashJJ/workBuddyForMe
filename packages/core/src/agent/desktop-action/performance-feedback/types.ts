@@ -61,6 +61,7 @@ export interface TaskPerformanceRunStopEvent {
   runGeneration: number;
   stopEpoch: number;
   reason: 'run_stopped' | 'stop_all';
+  source: TaskCancelSource;
 }
 
 export interface TaskPerformanceRunControlView {

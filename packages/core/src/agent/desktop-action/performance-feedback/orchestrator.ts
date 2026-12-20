@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  TASK_CANCEL_SOURCES,
   validTaskPerformanceAssociation,
   type TaskIntentContext,
   type TaskPerformanceAssociation,
@@ -29,6 +30,7 @@ interface ActiveSession {
   session: TaskPerformanceSession;
   runId: string;
   generation: number;
+  createdAt: number;
 }
 
 export function createTaskPerformanceOrchestrator(
@@ -70,7 +72,17 @@ export function createTaskPerformanceOrchestrator(
     return true;
   };
 
+  const pruneExpired = (): void => {
+    const cutoff = now() - FEEDBACK_TTL_MS;
+    for (const [key, entry] of [...active.entries()]) {
+      if (entry.createdAt <= cutoff) {
+        cancelEntry(key, entry, { source: 'run-cancel', reason: 'session-expired' });
+      }
+    }
+  };
+
   const begin = (input: TaskPerformanceBeginInput): TaskPerformanceHandle | null => {
+    pruneExpired();
     if (!input?.hasDispatch || !input.gate?.actionRequest || !input.scope) return null;
     const request = input.gate.actionRequest;
     const scope = input.scope;
@@ -113,12 +125,18 @@ export function createTaskPerformanceOrchestrator(
         pushTerminal(session?.snapshot() ?? null);
       },
     });
-    active.set(key, { session, runId: association.runId, generation: association.generation });
+    active.set(key, {
+      session,
+      runId: association.runId,
+      generation: association.generation,
+      createdAt: now(),
+    });
     session.preAction();
     return session;
   };
 
   const stopRun = (runId: string, cancelOptions: TaskPerformanceCancelOptions): number => {
+    if (!(TASK_CANCEL_SOURCES as readonly string[]).includes(cancelOptions.source)) return 0;
     let count = 0;
     for (const [key, entry] of [...active.entries()]) {
       if (entry.runId !== runId) continue;
@@ -134,6 +152,7 @@ export function createTaskPerformanceOrchestrator(
   };
 
   const stopAll = (cancelOptions: TaskPerformanceCancelOptions): number => {
+    if (!(TASK_CANCEL_SOURCES as readonly string[]).includes(cancelOptions.source)) return 0;
     let count = 0;
     for (const [key, entry] of [...active.entries()]) {
       if (cancelEntry(key, entry, cancelOptions)) count += 1;
@@ -146,7 +165,7 @@ export function createTaskPerformanceOrchestrator(
     const detach = registry.registerStopListener((event) => {
       const stopAllReason = event.reason === 'stop_all';
       stopRun(event.runId, {
-        source: stopAllReason ? 'emergency-stop' : 'run-cancel',
+        source: event.source,
         reason: stopAllReason ? 'stop_all' : 'run_stopped',
         runGeneration: event.runGeneration,
         stopEpoch: event.stopEpoch,

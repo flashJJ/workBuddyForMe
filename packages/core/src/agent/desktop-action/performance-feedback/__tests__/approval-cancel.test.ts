@@ -71,6 +71,7 @@ describe('v7.71 U5-2：审批取消/拒绝路径不产生预动作与演出会�
       now: () => Date.now(),
     });
     orchestrator.attachRunControl(runControl);
+    runControl.registerAbort(run.id, state.runGeneration, () => controller.abort());
     fixture.runtime.performance = orchestrator;
     const clickTool = mockTool('mouse_click', 'danger', async () => ({
       ok: true, output: 'raw', summary: 'raw',
@@ -101,9 +102,8 @@ describe('v7.71 U5-2：审批取消/拒绝路径不产生预动作与演出会�
       if (next.done) break;
       const value = next.value;
       if (value.event === 'tool_confirmation_required') {
-        const data = value.data as { callId: string };
-        expect(confirmations.resolve(data.callId, 'deny')).toBe(true);
-        controller.abort();
+        // 走统一停止根路径：stopRun 推进 stopEpoch/墓碑并触发中止回调，待审批请求随之 abort 拒绝
+        runControl.stopRun(run.id, { runGeneration: state.runGeneration, source: 'user' });
       }
     }
     expect(fixture.dispatch).not.toHaveBeenCalled();
