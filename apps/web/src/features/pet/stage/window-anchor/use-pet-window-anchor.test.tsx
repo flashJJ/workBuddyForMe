@@ -76,7 +76,7 @@ describe('usePetWindowAnchor：IPC→renderer 窗口锚点姿态接线（v7.11 T
     send(anchorEvent());
     step();
     expect(controller.setWindowEdgeAnchor).toHaveBeenLastCalledWith(expect.objectContaining({
-      kind: 'sit', edge: 'top', anchor: { mode: 'sill', dropRatio: 0.18 },
+      kind: 'sit', edge: 'top', anchor: { mode: 'sill' },
       anchorGeneration: 1, petWindowGeneration: 1, movementId: 'sit-1-2',
     }));
     const sitCalls = controller.setWindowEdgeAnchor.mock.calls.length;

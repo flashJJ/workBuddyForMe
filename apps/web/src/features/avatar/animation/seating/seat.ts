@@ -2,9 +2,10 @@
  * 坐姿高度锚点与脚踝端点目标（纯数学）。
  *
  * 只解决两件事，不碰骨骼：
- * 1. 髋部要下沉多少：按站立髋高的比例，随模型缩放自适应；
- * 2. 脚踝端点在哪：坐窗沿悬空（垂到腿长以内）/ 坐桌沿落地（回到站立脚踝高）。
- *    脚踝的 x/z 沿用当前坐姿的位置，避免依赖模型朝向的正负号。
+ * 1. 髋部要下沉多少：sill 缺省按小腿长把髋落到「踝高 + 小腿长」，使小腿垂直落地；
+ *    显式 dropRatio 时按比例覆盖；desk 仍按髋高比例。
+ * 2. 脚踝端点在哪：sill 为真实坐姿几何（大腿水平前伸、双膝并拢、小腿垂直向下），
+ *    desk 为站立脚踝高并收水平距离。
  */
 
 export type SeatMode = 'sill' | 'desk';
@@ -15,18 +16,16 @@ export interface SeatAnchor {
   dropRatio?: number;
 }
 
-/** 默认下沉比例：按雪团比例标定；换模型可用 dropRatio 覆盖 */
-/** 默认下沉比例：按雪团比例标定；换模型可用 dropRatio 覆盖
- *  上限受宠物窗口取景余量约束（下沉过多脚会出画），实测 >0.24 就开始裁脚 */
+/** 显式 dropRatio 缺省兜底：sill 已改为按小腿长自动下沉（落到踝高+小腿），desk 仍按髋高比例 */
 export const DEFAULT_DROP_RATIO: Readonly<Record<SeatMode, number>> = {
   sill: 0.18,
   desk: 0.2,
 };
 
-/** 悬空时脚踝垂到腿长的多少（留一点屈膝余量） */
-const DANGLE_RATIO = 0.9;
 /** 目标距离上限：不允许超过腿长，避免 IK 强行拉直 */
 const MAX_REACH_RATIO = 0.98;
+/** 坐窗沿脚底离宠物窗底留白（按髋高比例）：小腿垂直向下并前伸后避免透视把鞋尖推到窗口底外 */
+export const SEAT_FOOT_CLEARANCE_RATIO = 0.12;
 
 export interface SeatRig {
   /** 站立髋高（模型局部） */
@@ -35,6 +34,14 @@ export interface SeatRig {
   ankleLocalY: number;
   /** 髋 → 膝 → 踝两段长度之和 */
   legLengthM: number;
+  /** 站立髋关节高（leftUpperLeg/rightUpperLeg 局部 y；缺省回退 hipLocalY） */
+  hipJointLocalY?: number;
+  /** 髋 → 膝长度（缺省按腿长一半近似） */
+  thighLengthM?: number;
+  /** 膝 → 踝长度（缺省按腿长减大腿长近似） */
+  shinLengthM?: number;
+  /** 演员局部坐标中前方：VRM0 通常 -1，VRM1 +1；缺省 +1 */
+  forwardZ?: 1 | -1;
 }
 
 export interface SeatVec3 {
@@ -108,9 +115,13 @@ export function clampToReach(target: SeatVec3, hip: SeatVec3, legLengthM: number
   return { x: hip.x + dx * k, y: hip.y + dy * k, z: hip.z + dz * k };
 }
 
+function positive(value: number | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
 /**
  * @param hips 当前髋部（模型局部）
- * @param ankles 当前坐姿下的脚踝（模型局部），只借 x/z 作为落脚方位
+ * @param ankles 当前坐姿下的脚踝（模型局部），sill 仅借左右 x 方位决定双腿并拢方向
  */
 export function computeSeatPlacement(
   anchor: SeatAnchor,
@@ -118,21 +129,52 @@ export function computeSeatPlacement(
   hips: SeatVec3,
   ankles: SeatFootTargets,
 ): SeatPlacement {
-  const ratio = clamp01(anchor.dropRatio ?? DEFAULT_DROP_RATIO[anchor.mode], 0.8);
-  const rootDropM = Math.max(0, rig.hipLocalY * ratio);
-  const hipY = hips.y;
-  const frame = { x: hips.x, y: hipY - rootDropM, z: hips.z };
-  const footY =
-    anchor.mode === 'sill' ? frame.y - rig.legLengthM * DANGLE_RATIO : rig.ankleLocalY;
-  const feet: SeatFootTargets = {
-    left: anchor.mode === 'desk'
-      ? groundFoot(ankles.left, frame, footY, rig.legLengthM)
-      : clampToReach({ x: ankles.left.x, y: footY, z: ankles.left.z }, frame, rig.legLengthM),
-    right: anchor.mode === 'desk'
-      ? groundFoot(ankles.right, frame, footY, rig.legLengthM)
-      : clampToReach({ x: ankles.right.x, y: footY, z: ankles.right.z }, frame, rig.legLengthM),
+  if (anchor.mode === 'desk') {
+    const ratio = clamp01(anchor.dropRatio ?? DEFAULT_DROP_RATIO.desk, 0.8);
+    const rootDropM = Math.max(0, rig.hipLocalY * ratio);
+    const frame = { x: hips.x, y: hips.y - rootDropM, z: hips.z };
+    const feet: SeatFootTargets = {
+      left: groundFoot(ankles.left, frame, rig.ankleLocalY, rig.legLengthM),
+      right: groundFoot(ankles.right, frame, rig.ankleLocalY, rig.legLengthM),
+    };
+    return { rootDropM, feet };
+  }
+  // sill 真实坐姿：大腿水平前伸、小腿垂直向下；双膝并拢但不外扩
+  const legTotal = Math.max(1e-6, rig.legLengthM);
+  const thigh = positive(rig.thighLengthM) ? rig.thighLengthM : legTotal * 0.5;
+  const shin = positive(rig.shinLengthM) ? rig.shinLengthM : Math.max(1e-6, legTotal - thigh);
+  const explicitRatio = anchor.dropRatio !== undefined && Number.isFinite(anchor.dropRatio)
+    ? clamp01(anchor.dropRatio, 0.8) : null;
+  const hipJointY = positive(rig.hipJointLocalY) ? rig.hipJointLocalY : rig.hipLocalY;
+  const footClearance = rig.hipLocalY * SEAT_FOOT_CLEARANCE_RATIO;
+  const rootDropM = explicitRatio !== null
+    ? Math.max(0, rig.hipLocalY * explicitRatio)
+    : Math.min(rig.hipLocalY * 0.8,
+      Math.max(0, hipJointY - (Math.max(0, rig.ankleLocalY) + shin) - footClearance));
+  // feet 是注入前的模型局部坐标；root 下沉由姿态层统一叠加到 scene.position.y。
+  // 大腿水平：踝目标 y = 髋关节局部 y - 小腿长（膝与髋同高）；自动下沉后脚世界高落回站立踝高。
+  const footY = hipJointY - shin;
+  const forwardZ = rig.forwardZ ?? 1;
+  const leftDelta = ankles.left.x - hips.x;
+  const rightDelta = ankles.right.x - hips.x;
+  const leftSign = Math.abs(leftDelta) > 1e-4
+    ? Math.sign(leftDelta)
+    : (Math.abs(rightDelta) > 1e-4 ? -Math.sign(rightDelta) : -1);
+  const rawSpread = Math.max(Math.abs(leftDelta), Math.abs(rightDelta));
+  const spread = Math.min(rawSpread > 1e-4 ? rawSpread : rig.hipLocalY * 0.04, rig.hipLocalY * 0.055);
+  const hipRoot: SeatVec3 = { x: hips.x, y: hipJointY, z: hips.z };
+  const sideFor = (side: -1 | 1): SeatVec3 => clampToReach({
+    x: hips.x + side * spread,
+    y: footY,
+    z: hips.z + forwardZ * thigh,
+  }, hipRoot, rig.legLengthM);
+  return {
+    rootDropM,
+    feet: {
+      left: sideFor(leftSign < 0 ? -1 : 1),
+      right: sideFor(leftSign < 0 ? 1 : -1),
+    },
   };
-  return { rootDropM, feet };
 }
 
 /**

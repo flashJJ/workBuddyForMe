@@ -4,7 +4,7 @@ import {
   EDGE_LEAN_BASE_RAD, EDGE_LEAN_MASK, EDGE_LEAN_MAX_RAD, EDGE_LEAN_SAFE_REACH_RATIO,
   canSitOnWindowEdge, computeEdgeLeanPlacement, mapWindowAnchorToEdgePose,
 } from './window-edge';
-import { computeSeatPlacement, computeSeatProp, type SeatRig } from './seat';
+import { SEAT_FOOT_CLEARANCE_RATIO, computeSeatPlacement, computeSeatProp, type SeatRig } from './seat';
 
 function attached(overrides: Partial<PetWindowAnchorStateEvent> = {}): PetWindowAnchorStateEvent {
   return {
@@ -20,7 +20,7 @@ describe('v7.11 Task 4：窗口锚点→坐/靠参数纯映射（TR-4.1/TR-4.3�
   it('attached 顶框→sill SeatAnchor；左右边→朝窗口方向侧靠；保留接触/代际/移动标识', () => {
     expect(mapWindowAnchorToEdgePose(attached())).toEqual({
       kind: 'sit', edge: 'top',
-      anchor: { mode: 'sill', dropRatio: 0.18 },
+      anchor: { mode: 'sill' },
       contact: { offsetX: 40, offsetY: -480, toleranceDip: 8 },
       anchorGeneration: 3, petWindowGeneration: 2, movementId: 'sit-1-2',
     });
@@ -141,21 +141,28 @@ describe('v7.11 Task 4：坐顶框脚端可达与缩放（复用 SeatAnchor 数�
         left: { x: -0.1, y: rig.ankleLocalY, z: 0 },
         right: { x: 0.1, y: rig.ankleLocalY, z: 0 },
       };
-      const placement = computeSeatPlacement({ mode: 'sill', dropRatio: 0.18 }, rig, hips, ankles);
-      expect(placement.rootDropM).toBeCloseTo(rig.hipLocalY * 0.18, 8);
-      const frameHip = { x: hips.x, y: hips.y - placement.rootDropM, z: hips.z };
-      expect(feetReach(placement.feet, frameHip)).toBeLessThanOrEqual(rig.legLengthM * 0.98 + 1e-9);
+      const placement = computeSeatPlacement({ mode: 'sill' }, rig, hips, ankles);
+      expect(placement.rootDropM).toBeCloseTo(
+        rig.hipLocalY - (rig.ankleLocalY + rig.legLengthM * 0.5) - rig.hipLocalY * SEAT_FOOT_CLEARANCE_RATIO, 6,
+      );
+      // 局部目标相对髋部（IK 根）不超过 0.98 腿长；小腿垂直（y 差=小腿长，z 差=大腿长）
+      expect(feetReach(placement.feet, hips)).toBeLessThanOrEqual(rig.legLengthM * 0.98 + 1e-9);
+      expect(hips.y - placement.feet.left.y).toBeCloseTo(rig.legLengthM * 0.5, 8);
+      expect(placement.feet.left.z - hips.z).toBeCloseTo(rig.legLengthM * 0.5, 8);
+      expect(placement.feet.left.y - placement.rootDropM).toBeCloseTo(
+        rig.ankleLocalY + rig.hipLocalY * SEAT_FOOT_CLEARANCE_RATIO, 8,
+      );
       const prop = computeSeatProp('sill', rig);
       expect(prop.width).toBeCloseTo(rig.hipLocalY * 0.92, 8);
       // 整体缩放 2×：比例保持，脚端仍不超过安全腿长
       const scaled = computeSeatPlacement(
-        { mode: 'sill', dropRatio: 0.18 },
-        { ...rig, hipLocalY: rig.hipLocalY * 2, legLengthM: rig.legLengthM * 2 },
+        { mode: 'sill' },
+        { ...rig, hipLocalY: rig.hipLocalY * 2, legLengthM: rig.legLengthM * 2, ankleLocalY: rig.ankleLocalY * 2 },
         { ...hips, y: hips.y * 2 },
         { left: { ...ankles.left, x: ankles.left.x * 2, y: ankles.left.y * 2 }, right: { ...ankles.right, x: ankles.right.x * 2, y: ankles.right.y * 2 } },
       );
       expect(scaled.rootDropM).toBeCloseTo(placement.rootDropM * 2, 8);
-      expect(feetReach(scaled.feet, { x: 0, y: hips.y * 2 - scaled.rootDropM, z: 0 }))
+      expect(feetReach(scaled.feet, { x: 0, y: hips.y * 2, z: 0 }))
         .toBeLessThanOrEqual(rig.legLengthM * 2 * 0.98 + 1e-9);
     }
   });

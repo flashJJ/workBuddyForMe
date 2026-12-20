@@ -3,6 +3,7 @@ export {
   DEFAULT_DROP_RATIO,
   computeSeatPlacement,
   computeSeatProp,
+  SEAT_FOOT_CLEARANCE_RATIO,
   type SeatAnchor,
   type SeatFootTargets,
   type SeatMode,

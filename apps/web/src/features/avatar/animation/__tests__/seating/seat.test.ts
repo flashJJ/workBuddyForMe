@@ -3,10 +3,14 @@ import {
   DEFAULT_DROP_RATIO,
   computeSeatPlacement,
   computeSeatProp,
+  SEAT_FOOT_CLEARANCE_RATIO,
   type SeatRig,
 } from '../../seating';
 
-const RIG: SeatRig = { hipLocalY: 0.7, ankleLocalY: 0.06, legLengthM: 0.65 };
+const RIG: SeatRig = {
+  hipLocalY: 0.7, ankleLocalY: 0.06, legLengthM: 0.65,
+  thighLengthM: 0.32, shinLengthM: 0.33, forwardZ: 1,
+};
 const HIPS = { x: 0, y: 0.7, z: 0 };
 const ANKLES = {
   left: { x: -0.08, y: 0.32, z: 0.18 },
@@ -27,13 +31,36 @@ describe('computeSeatPlacement（坐姿高度锚点）', () => {
     expect(p.feet.right.z).toBeCloseTo(0.18, 5);
   });
 
-  it('坐窗沿：脚踝垂到髋部下方，且不超过腿长', () => {
+  it('坐窗沿：大腿水平前伸、小腿垂直向下、双膝并拢；自动下沉后脚落回站立踝高并留窗口底安全余量', () => {
     const p = computeSeatPlacement({ mode: 'sill' }, RIG, HIPS, ANKLES);
-    expect(p.rootDropM).toBeCloseTo(0.7 * DEFAULT_DROP_RATIO.sill, 5);
-    const hip = { x: HIPS.x, y: HIPS.y - p.rootDropM, z: HIPS.z };
-    expect(p.feet.left.y).toBeLessThan(hip.y - RIG.legLengthM * 0.5);
-    expect(distance(p.feet.left, hip)).toBeLessThanOrEqual(RIG.legLengthM * 0.98 + 1e-6);
-    expect(distance(p.feet.right, hip)).toBeLessThanOrEqual(RIG.legLengthM * 0.98 + 1e-6);
+    // 自动下沉：髋高 - (踝高 + 小腿长) - 12% 髋高脚底留白（避免前伸透视把鞋尖推到窗口底外）
+    expect(p.rootDropM).toBeCloseTo(
+      RIG.hipLocalY - (RIG.ankleLocalY + RIG.shinLengthM!) - RIG.hipLocalY * SEAT_FOOT_CLEARANCE_RATIO, 5,
+    );
+    // 局部目标：踝在髋下方「小腿长」处（膝与髋同高，大腿水平）；root 下沉后世界高回到站立踝高 + 留白
+    expect(HIPS.y - p.feet.left.y).toBeCloseTo(RIG.shinLengthM!, 5);
+    expect(HIPS.y - p.feet.right.y).toBeCloseTo(RIG.shinLengthM!, 5);
+    expect(p.feet.left.y - p.rootDropM).toBeCloseTo(RIG.ankleLocalY + RIG.hipLocalY * SEAT_FOOT_CLEARANCE_RATIO, 5);
+    // 大腿水平前伸：前后差 = 大腿长（forwardZ=+1）
+    expect(p.feet.left.z - HIPS.z).toBeCloseTo(RIG.thighLengthM!, 5);
+    expect(p.feet.right.z - HIPS.z).toBeCloseTo(RIG.thighLengthM!, 5);
+    // 双膝并拢：左右脚比站立更靠近中线，且不越过髋侧上限
+    expect(Math.abs(p.feet.left.x)).toBeLessThanOrEqual(RIG.hipLocalY * 0.055 + 1e-9);
+    expect(p.feet.right.x).toBeCloseTo(-p.feet.left.x, 8);
+    expect(Math.abs(p.feet.left.x)).toBeLessThan(Math.abs(ANKLES.left.x));
+    // 脚端目标不超过冻结腿长安全比例
+    expect(distance(p.feet.left, HIPS)).toBeLessThanOrEqual(RIG.legLengthM * 0.98 + 1e-6);
+    expect(distance(p.feet.right, HIPS)).toBeLessThanOrEqual(RIG.legLengthM * 0.98 + 1e-6);
+  });
+
+  it('坐窗沿：显式 dropRatio 只改变整体下沉，不破坏大腿水平/小腿垂直几何', () => {
+    const p = computeSeatPlacement({ mode: 'sill', dropRatio: 0.18 }, RIG, HIPS, ANKLES);
+    expect(p.rootDropM).toBeCloseTo(RIG.hipLocalY * 0.18, 5);
+    expect(HIPS.y - p.feet.left.y).toBeCloseTo(RIG.shinLengthM!, 5);
+    expect(p.feet.left.z - HIPS.z).toBeCloseTo(RIG.thighLengthM!, 5);
+    // VRM0 前向 -1 时朝模型局部 -Z 伸出
+    const vrm0 = computeSeatPlacement({ mode: 'sill' }, { ...RIG, forwardZ: -1 }, HIPS, ANKLES);
+    expect(vrm0.feet.left.z - HIPS.z).toBeCloseTo(-RIG.thighLengthM!, 5);
   });
 
   it('目标过远时只收水平距离，脚仍保持地面高度', () => {

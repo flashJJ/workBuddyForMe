@@ -8,7 +8,7 @@
  */
 import type { PetWindowAnchorStateEvent } from '@wbfm/shared/pet';
 import type { BoneMask } from '../contracts';
-import { DEFAULT_DROP_RATIO, type SeatAnchor, type SeatRig } from './seat';
+import type { SeatAnchor, SeatRig } from './seat';
 
 /** 淡入/淡出权重时长（秒）：沿用 VrmSeating BLEND_S 冻结值 */
 export const EDGE_LEAN_FADE_S = 0.35;
@@ -20,15 +20,17 @@ export const EDGE_LEAN_MAX_RAD = 0.26;
 export const EDGE_SEAT_SAFE_REACH_RATIO = 0.98;
 export const EDGE_LEAN_SAFE_REACH_RATIO = EDGE_SEAT_SAFE_REACH_RATIO;
 
-/** 站立髋-踝直线跨度相对两段腿长之和的允许上限（正常骨架由三角不等式 ≤1，异常短腿模型拒绝坐姿） */
-const EDGE_SEAT_RIG_MAX_SPAN_RATIO = 0.995;
+/** 站立髋-踝竖直跨度相对两段腿长之和的允许上限（由三角不等式恒 ≤ 腿长；异常短腿模型拒绝坐姿） */
+const EDGE_SEAT_RIG_MAX_SPAN_RATIO = 1;
 
 /** 坐顶框前能力校验：rig 必须有效且站立跨度不超过腿长之和；异常模型回退站立不强行拉伸。 */
 export function canSitOnWindowEdge(rig: SeatRig | null | undefined): boolean {
   if (!rig || !finite(rig.hipLocalY) || !finite(rig.ankleLocalY) || !finite(rig.legLengthM)) return false;
   if (rig.hipLocalY <= 0 || rig.legLengthM <= 0) return false;
-  const standingSpan = Math.max(0, rig.hipLocalY - rig.ankleLocalY);
-  return standingSpan <= rig.legLengthM * EDGE_SEAT_RIG_MAX_SPAN_RATIO;
+  const hipJointY = rig.hipJointLocalY !== undefined && finite(rig.hipJointLocalY) && rig.hipJointLocalY > 0
+    ? rig.hipJointLocalY : rig.hipLocalY;
+  const standingSpan = Math.max(0, hipJointY - rig.ankleLocalY);
+  return standingSpan <= rig.legLengthM * EDGE_SEAT_RIG_MAX_SPAN_RATIO + 1e-6;
 }
 /** 明确 lean 拥有的骨骼组 mask（与坐姿同域；root 仍由 VrmPoseLayer 写） */
 export const EDGE_LEAN_MASK: BoneMask = {
@@ -119,7 +121,8 @@ export function mapWindowAnchorToEdgePose(
     movementId: typeof state.movementId === 'string' ? state.movementId : null,
   };
   if (edge === 'top') {
-    return { kind: 'sit', edge: 'top', anchor: { mode: 'sill', dropRatio: DEFAULT_DROP_RATIO.sill }, ...base };
+    // 不写死 dropRatio：由坐姿数学按小腿长自动下沉，使小腿垂直落地、大腿水平前伸
+    return { kind: 'sit', edge: 'top', anchor: { mode: 'sill' }, ...base };
   }
   return {
     kind: 'lean',

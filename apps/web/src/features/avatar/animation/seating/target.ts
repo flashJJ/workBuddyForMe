@@ -31,6 +31,9 @@ export interface ChairSeatRig {
   legLengthM: number;
   /** 演员局部坐标中膝盖/脚尖的前向：VRM0 通常 -1，VRM1 +1。 */
   forwardZ?: 1 | -1;
+  hipJointLocalY?: number;
+  thighLengthM?: number;
+  shinLengthM?: number;
 }
 
 export interface ChairPlacement {

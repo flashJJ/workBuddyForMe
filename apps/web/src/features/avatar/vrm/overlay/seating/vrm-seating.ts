@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import type { NormalizedBoneRef } from '../../../pose/bones';
 import type { VrmAnimationRuntime } from '../../../animation/adapters/vrm';
-import { applyTwoBoneIk } from '../../../animation/adapters/vrm-ik';
 import { VrmSeatProp } from '../vrm-seat-prop';
 import { SeatMetricsReader, type SeatBoneMetrics } from './vrm-seat-metrics';
-import { ChairLegSolver } from './vrm-seat-legs';
+import { ChairLegSolver, applySeatLegIk } from './vrm-seat-legs';
 import { ChairArmSolver } from './vrm-seat-arms';
 import { VrmEdgeLean } from './vrm-edge-lean';
 import {
@@ -28,8 +27,6 @@ const POSE_BY_MODE: Readonly<Record<SeatMode, string>> = {
   desk: 'pose.sit-desk',
 };
 const BLEND_S = 0.35;
-/** 软 IK：越高越保留坐姿原形；下沉变深后要更硬，腿才会真的折起来 */
-const IK_RELAX: Readonly<Record<SeatMode, number>> = { sill: 0.5, desk: 0.4 };
 const LEGS = [
   { upper: 'leftUpperLeg', lower: 'leftLowerLeg', end: 'leftFoot', key: 'left' },
   { upper: 'rightUpperLeg', lower: 'rightLowerLeg', end: 'rightFoot', key: 'right' },
@@ -68,13 +65,13 @@ export class VrmSeating {
   private legsDirty = false;
   private rig: SeatRig | null;
   private chairRig: ChairSeatRig | null;
+  private readonly footRest: { left: THREE.Quaternion; right: THREE.Quaternion } | null;
   private readonly prop: VrmSeatProp;
   private readonly edgeLean: VrmEdgeLean;
   private windowSeatActive = false;
   private readonly inv = new THREE.Matrix4();
   private readonly hipsLocal = new THREE.Vector3();
   private readonly world = new THREE.Vector3();
-  private readonly ikTarget = new THREE.Vector3();
 
 
   /** 背向单位向量（模型局部），用于把坐垫推到身体后方 */
@@ -90,6 +87,7 @@ export class VrmSeating {
     this.chairArms = new ChairArmSolver(vrm, bones);
     this.chairRig = this.metrics.captureRig();
     this.rig = this.chairRig;
+    this.footRest = this.metrics.captureFootModelQuats();
     this.prop = new VrmSeatProp(vrm);
     this.edgeLean = new VrmEdgeLean(vrm, bones, () => this.chairRig);
   }
@@ -199,7 +197,8 @@ export class VrmSeating {
       ? computeChairPlacement(chair, this.chairRig, chairMetrics.unrootedHips, chairMetrics.ankles)
       : null;
     const placement = chairPlacement ?? this.measure(anchor!, this.rig);
-    this.dropM = placement.rootDropM * this.weight * (chair ? rootScaleY : 1);
+    // root 位移写在 scene.position（世界/父级单位），而 rig 测量是 scene 局部单位：必须乘 scene.scale.y
+    this.dropM = placement.rootDropM * this.weight * rootScaleY;
     if (chairPlacement) {
       this.chairReasons = chairPlacement.reasons;
       this.lastChairPlacement = chairPlacement;
@@ -222,19 +221,11 @@ export class VrmSeating {
       );
       return;
     }
-    for (const leg of LEGS) {
-      const local = placement.feet[leg.key];
-      this.ikTarget.set(local.x, local.y, local.z)
-        .applyMatrix4(this.vrm.scene.matrixWorld);
-      applyTwoBoneIk(this.bones, {
-        upper: leg.upper,
-        lower: leg.lower,
-        end: leg.end,
-        target: { x: this.ikTarget.x, y: this.ikTarget.y, z: this.ikTarget.z },
-        weight: this.weight,
-        relax: IK_RELAX[anchor!.mode],
-      });
-    }
+    applySeatLegIk({
+      vrm: this.vrm, bones: this.bones, anchor: anchor!, rig: this.rig!,
+      placement, weight: this.weight, footRest: this.footRest,
+      hipsLocal: { x: this.hipsLocal.x, y: this.hipsLocal.y, z: this.hipsLocal.z },
+    });
   }
 
   private measureHips(): { hips: SeatVec3; ankles: { left: SeatVec3; right: SeatVec3 } } {

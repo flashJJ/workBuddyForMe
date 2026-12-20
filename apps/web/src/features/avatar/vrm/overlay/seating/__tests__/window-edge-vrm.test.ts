@@ -56,7 +56,7 @@ function makeSeating(baseRotationY = 0, withLegs = true) {
 }
 
 const SIT_POSE: WindowEdgeSeatPose = {
-  kind: 'sit', edge: 'top', anchor: { mode: 'sill', dropRatio: 0.18 },
+  kind: 'sit', edge: 'top', anchor: { mode: 'sill' },
   contact: { offsetX: 40, offsetY: -480, toleranceDip: 8 },
   anchorGeneration: 1, petWindowGeneration: 1, movementId: 'sit-1-1',
 };
@@ -70,6 +70,9 @@ describe('v7.11 Task 4：窗口边缘坐/靠在 VrmSeating 的接线（TR-4.1/TR
   it('顶框 attached→sill：root 下沉/座垫/腿部 IK 复用现有入口；脱离 350ms 内淡出并只恢复一次腿骨', () => {
     const { bones, seating, anim, scene } = makeSeating();
     const prop = scene.getObjectByName('pet-seat-prop')!;
+    const standingFootQ = new THREE.Quaternion();
+    scene.updateMatrixWorld(true);
+    bones.get('leftFoot')!.node.getWorldQuaternion(standingFootQ);
     seating.setWindowEdgeAnchor(SIT_POSE);
     for (let i = 0; i < 20; i += 1) seating.update(0.05);
     expect(seating.active).toBe(true);
@@ -81,6 +84,31 @@ describe('v7.11 Task 4：窗口边缘坐/靠在 VrmSeating 的接线（TR-4.1/TR
     expect(anim.applyPose).toHaveBeenCalledWith('pose.sit-sill', 1, expect.any(Number), false);
     const leftUpper = bones.get('leftUpperLeg')!;
     expect(leftUpper.node.quaternion.angleTo(leftUpper.baseQuat)).toBeGreaterThan(0.01);
+    // 真实坐姿几何：大腿水平前伸、小腿垂直向下、身体与小腿水平相距约大腿长；坐面位于髋后方
+    const rigInfo = seating.debug.rig as { thighLengthM: number; shinLengthM: number; forwardZ: 1 | -1 };
+    scene.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert();
+    const localOf = (name: string) => {
+      const v = new THREE.Vector3();
+      bones.get(name)!.node.getWorldPosition(v);
+      return v.applyMatrix4(inv);
+    };
+    const hip = localOf('leftUpperLeg');
+    const knee = localOf('leftLowerLeg');
+    const ankle = localOf('leftFoot');
+    expect(Math.abs(knee.y - hip.y)).toBeLessThan(0.06);
+    expect(hip.z === knee.z || rigInfo.forwardZ * (knee.z - hip.z) > 0).toBe(true);
+    expect(rigInfo.forwardZ * (knee.z - hip.z)).toBeGreaterThan(rigInfo.thighLengthM * 0.85);
+    expect(Math.abs(ankle.z - knee.z)).toBeLessThan(0.05);
+    expect(knee.y - ankle.y).toBeGreaterThan(rigInfo.shinLengthM * 0.9);
+    expect(rigInfo.forwardZ * (ankle.z - hip.z)).toBeGreaterThan(rigInfo.thighLengthM * 0.85);
+    // 坐面在髋后方（人物往后坐），前缘不超过髋中心
+    expect(prop.position.z + prop.scale.z / 2).toBeLessThanOrEqual(hip.z + 1e-6);
+    expect(prop.position.z).toBeLessThan(hip.z - prop.scale.z / 4);
+    // 脚掌保持站立时的世界朝向（鞋底不被小腿旋转带歪）
+    const sittingFootQ = new THREE.Quaternion();
+    bones.get('leftFoot')!.node.getWorldQuaternion(sittingFootQ);
+    expect(sittingFootQ.angleTo(standingFootQ)).toBeLessThan(1e-3);
 
     seating.setWindowEdgeAnchor(null);
     const copySpy = vi.spyOn(leftUpper.node.quaternion, 'copy');
