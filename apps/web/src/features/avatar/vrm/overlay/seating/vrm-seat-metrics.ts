@@ -2,6 +2,18 @@ import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import type { ChairSeatRig, SeatVec3 } from '../../../animation/seating';
 
+export interface SeatLegRest {
+  /** 绑定姿态下小腿相对 scene 的朝向 */
+  lowerQuat: THREE.Quaternion;
+  /** 绑定姿态下膝→踝方向（scene 局部单位向量） */
+  lowerDir: THREE.Vector3;
+}
+
+export interface SeatLegRestSet {
+  left: SeatLegRest;
+  right: SeatLegRest;
+}
+
 export interface SeatBoneMetrics {
   hips: SeatVec3;
   knees: { left: SeatVec3; right: SeatVec3 };
@@ -67,6 +79,35 @@ export class SeatMetricsReader {
       worldAnkles: { left: this.world(ankles.left), right: this.world(ankles.right) },
       forwardZ,
     };
+  }
+
+  /** 站立时小腿/脚掌的模型内基准：用于 IK 后消除小腿绕轴扭转，避免脚掌反向和踝部蒙皮塌陷。 */
+  captureLegRest(): SeatLegRestSet | null {
+    this.vrm.scene.updateMatrixWorld(true);
+    const sceneQ = new THREE.Quaternion();
+    this.vrm.scene.getWorldQuaternion(sceneQ);
+    const invQ = sceneQ.clone().invert();
+    const read = (lowerName: 'leftLowerLeg' | 'rightLowerLeg', endName: 'leftFoot' | 'rightFoot'): SeatLegRest | null => {
+      const lower = this.vrm.humanoid?.getNormalizedBoneNode(lowerName as never) ?? this.node(lowerName);
+      const end = this.vrm.humanoid?.getNormalizedBoneNode(endName as never) ?? this.node(endName);
+      if (!lower || !end) return null;
+      lower.updateWorldMatrix(true, false);
+      end.updateWorldMatrix(true, false);
+      const lowerPos = new THREE.Vector3();
+      const endPos = new THREE.Vector3();
+      lower.getWorldPosition(lowerPos);
+      end.getWorldPosition(endPos);
+      const dirWorld = endPos.sub(lowerPos).normalize();
+      const lowerWorld = new THREE.Quaternion();
+      lower.getWorldQuaternion(lowerWorld);
+      return {
+        lowerQuat: invQ.clone().multiply(lowerWorld),
+        lowerDir: dirWorld.applyQuaternion(invQ),
+      };
+    };
+    const left = read('leftLowerLeg', 'leftFoot');
+    const right = read('rightLowerLeg', 'rightFoot');
+    return left && right ? { left, right } : null;
   }
 
   /** 绑定姿态下测一次：髋高、踝高、两段腿长（左右平均）。 */

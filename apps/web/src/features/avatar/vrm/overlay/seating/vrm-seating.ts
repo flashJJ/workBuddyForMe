@@ -3,7 +3,7 @@ import type { VRM } from '@pixiv/three-vrm';
 import type { NormalizedBoneRef } from '../../../pose/bones';
 import type { VrmAnimationRuntime } from '../../../animation/adapters/vrm';
 import { VrmSeatProp } from '../vrm-seat-prop';
-import { SeatMetricsReader, type SeatBoneMetrics } from './vrm-seat-metrics';
+import { SeatMetricsReader, type SeatBoneMetrics, type SeatLegRestSet } from './vrm-seat-metrics';
 import { ChairLegSolver, applySeatLegIk } from './vrm-seat-legs';
 import { ChairArmSolver } from './vrm-seat-arms';
 import { VrmEdgeLean } from './vrm-edge-lean';
@@ -65,6 +65,7 @@ export class VrmSeating {
   private legsDirty = false;
   private rig: SeatRig | null;
   private chairRig: ChairSeatRig | null;
+  private readonly legRest: SeatLegRestSet | null;
   private readonly prop: VrmSeatProp;
   private readonly edgeLean: VrmEdgeLean;
   private windowSeatActive = false;
@@ -86,6 +87,7 @@ export class VrmSeating {
     this.chairArms = new ChairArmSolver(vrm, bones);
     this.chairRig = this.metrics.captureRig();
     this.rig = this.chairRig;
+    this.legRest = this.metrics.captureLegRest();
     this.prop = new VrmSeatProp(vrm);
     this.edgeLean = new VrmEdgeLean(vrm, bones, () => this.chairRig);
   }
@@ -221,7 +223,7 @@ export class VrmSeating {
     }
     applySeatLegIk({
       vrm: this.vrm, bones: this.bones, anchor: anchor!, rig: this.rig!,
-      placement, weight: this.weight,
+      placement, weight: this.weight, legRest: this.legRest,
       hipsLocal: { x: this.hipsLocal.x, y: this.hipsLocal.y, z: this.hipsLocal.z },
     });
   }

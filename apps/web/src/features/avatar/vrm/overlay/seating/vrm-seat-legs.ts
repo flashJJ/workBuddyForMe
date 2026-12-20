@@ -5,7 +5,7 @@ import type {
   ChairPlacement, SeatAnchor, SeatPlacement, SeatRig, SeatVec3,
 } from '../../../animation/seating';
 import { applyTwoBoneIk } from '../../../animation/adapters/vrm-ik';
-import type { SeatBoneMetrics } from './vrm-seat-metrics';
+import type { SeatBoneMetrics, SeatLegRestSet } from './vrm-seat-metrics';
 
 export interface SeatLegIkArgs {
   vrm: VRM;
@@ -15,6 +15,7 @@ export interface SeatLegIkArgs {
   placement: SeatPlacement;
   hipsLocal: SeatVec3;
   weight: number;
+  legRest?: SeatLegRestSet | null;
 }
 
 /**
@@ -48,8 +49,36 @@ export function applySeatLegIk(args: SeatLegIkArgs): void {
       relax: args.anchor.mode === 'sill' ? 0 : 0.4,
     });
     if (args.anchor.mode === 'sill') {
-      // 脚掌只回绑定局部朝向：避免用世界朝向强扭踝关节导致蒙皮在踝部塌陷变细
+      // 消除小腿绕骨轴扭转（IK 最短弧可能带滚转，导致脚掌反向/踝部蒙皮塌陷）：
+      // 以站立小腿方向为基准做最小摆动，把小腿世界朝向拉回无扭转解，再让脚掌回绑定局部朝向。
       const foot = args.bones.get(leg.end);
+      const lower = args.bones.get(leg.lower);
+      const rest = args.legRest?.[leg.key];
+      if (foot && lower && rest) {
+        lower.node.updateWorldMatrix(true, false);
+        foot.node.updateWorldMatrix(true, false);
+        const kneePos = new THREE.Vector3();
+        const anklePos = new THREE.Vector3();
+        lower.node.getWorldPosition(kneePos);
+        foot.node.getWorldPosition(anklePos);
+        const curDir = anklePos.sub(kneePos).normalize();
+        const sceneQ = new THREE.Quaternion();
+        args.vrm.scene.getWorldQuaternion(sceneQ);
+        const restDir = rest.lowerDir.clone().applyQuaternion(sceneQ);
+        if (curDir.lengthSq() > 0.5 && restDir.lengthSq() > 0.5) {
+          const swing = new THREE.Quaternion().setFromUnitVectors(restDir, curDir);
+          const restWorld = new THREE.Quaternion().copy(sceneQ).multiply(rest.lowerQuat);
+          const desired = swing.multiply(restWorld);
+          const parent = lower.node.parent;
+          if (parent) {
+            parent.updateWorldMatrix(true, false);
+            const parentQ = new THREE.Quaternion();
+            parent.getWorldQuaternion(parentQ);
+            lower.node.quaternion.copy(parentQ.invert().multiply(desired));
+            lower.node.updateWorldMatrix(false, true);
+          }
+        }
+      }
       if (foot) foot.node.quaternion.copy(foot.baseQuat);
     }
   }

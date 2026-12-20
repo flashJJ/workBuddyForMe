@@ -70,6 +70,9 @@ describe('v7.11 Task 4：窗口边缘坐/靠在 VrmSeating 的接线（TR-4.1/TR
   it('顶框 attached→sill：root 下沉/座垫/腿部 IK 复用现有入口；脱离 350ms 内淡出并只恢复一次腿骨', () => {
     const { bones, seating, anim, scene } = makeSeating();
     const prop = scene.getObjectByName('pet-seat-prop')!;
+    scene.updateMatrixWorld(true);
+    const standingFootQ = new THREE.Quaternion();
+    bones.get('leftFoot')!.node.getWorldQuaternion(standingFootQ);
     seating.setWindowEdgeAnchor(SIT_POSE);
     for (let i = 0; i < 20; i += 1) seating.update(0.05);
     expect(seating.active).toBe(true);
@@ -102,9 +105,12 @@ describe('v7.11 Task 4：窗口边缘坐/靠在 VrmSeating 的接线（TR-4.1/TR
     // 坐面在髋后方（人物往后坐），前缘不超过髋中心
     expect(prop.position.z + prop.scale.z / 2).toBeLessThanOrEqual(hip.z + 1e-6);
     expect(prop.position.z).toBeLessThan(hip.z - prop.scale.z / 4);
-    // 脚掌本地回到绑定朝向，不使用世界朝向强扭踝关节（避免蒙皮在踝部塌陷变细）
+    // 脚掌本地回到绑定朝向；小腿已消除绕轴扭转，脚掌世界朝向接近站立（朝前）且不扭转踝部
     const leftFoot = bones.get('leftFoot')!;
     expect(leftFoot.node.quaternion.angleTo(leftFoot.baseQuat)).toBeLessThan(1e-6);
+    const sittingFootQ = new THREE.Quaternion();
+    leftFoot.node.getWorldQuaternion(sittingFootQ);
+    expect(sittingFootQ.angleTo(standingFootQ)).toBeLessThan(0.06);
 
     seating.setWindowEdgeAnchor(null);
     const copySpy = vi.spyOn(leftUpper.node.quaternion, 'copy');
