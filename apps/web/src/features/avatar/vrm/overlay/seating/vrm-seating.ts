@@ -65,7 +65,6 @@ export class VrmSeating {
   private legsDirty = false;
   private rig: SeatRig | null;
   private chairRig: ChairSeatRig | null;
-  private readonly footRest: { left: THREE.Quaternion; right: THREE.Quaternion } | null;
   private readonly prop: VrmSeatProp;
   private readonly edgeLean: VrmEdgeLean;
   private windowSeatActive = false;
@@ -87,7 +86,6 @@ export class VrmSeating {
     this.chairArms = new ChairArmSolver(vrm, bones);
     this.chairRig = this.metrics.captureRig();
     this.rig = this.chairRig;
-    this.footRest = this.metrics.captureFootModelQuats();
     this.prop = new VrmSeatProp(vrm);
     this.edgeLean = new VrmEdgeLean(vrm, bones, () => this.chairRig);
   }
@@ -223,7 +221,7 @@ export class VrmSeating {
     }
     applySeatLegIk({
       vrm: this.vrm, bones: this.bones, anchor: anchor!, rig: this.rig!,
-      placement, weight: this.weight, footRest: this.footRest,
+      placement, weight: this.weight,
       hipsLocal: { x: this.hipsLocal.x, y: this.hipsLocal.y, z: this.hipsLocal.z },
     });
   }

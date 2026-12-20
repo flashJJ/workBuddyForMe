@@ -15,8 +15,6 @@ export interface SeatLegIkArgs {
   placement: SeatPlacement;
   hipsLocal: SeatVec3;
   weight: number;
-  /** 站立时脚掌相对 scene 的朝向；缺省退回 normalized 绑定朝向 */
-  footRest?: { left: THREE.Quaternion; right: THREE.Quaternion } | null;
 }
 
 /**
@@ -50,22 +48,9 @@ export function applySeatLegIk(args: SeatLegIkArgs): void {
       relax: args.anchor.mode === 'sill' ? 0 : 0.4,
     });
     if (args.anchor.mode === 'sill') {
-      // 小腿旋转后把脚掌还原到站立时的模型内朝向，避免鞋尖随小腿旋转被拖出窗口底
+      // 脚掌只回绑定局部朝向：避免用世界朝向强扭踝关节导致蒙皮在踝部塌陷变细
       const foot = args.bones.get(leg.end);
-      if (!foot) continue;
-      const rest = leg.key === 'left' ? args.footRest?.left : args.footRest?.right;
-      const parent = foot.node.parent;
-      if (rest && parent) {
-        const sceneQ = new THREE.Quaternion();
-        args.vrm.scene.getWorldQuaternion(sceneQ);
-        const desired = sceneQ.multiply(rest);
-        parent.updateWorldMatrix(true, false);
-        const parentQ = new THREE.Quaternion();
-        parent.getWorldQuaternion(parentQ);
-        foot.node.quaternion.copy(parentQ.invert().multiply(desired));
-      } else {
-        foot.node.quaternion.copy(foot.baseQuat);
-      }
+      if (foot) foot.node.quaternion.copy(foot.baseQuat);
     }
   }
 }

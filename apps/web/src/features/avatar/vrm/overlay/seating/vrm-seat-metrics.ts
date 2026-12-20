@@ -69,25 +69,6 @@ export class SeatMetricsReader {
     };
   }
 
-  /** 站立时脚掌相对 scene 的朝向（构造期一次）：坐姿小腿旋转后用它把鞋底还原为站立水平朝向。 */
-  captureFootModelQuats(): { left: THREE.Quaternion; right: THREE.Quaternion } | null {
-    this.vrm.scene.updateMatrixWorld(true);
-    const sceneQ = new THREE.Quaternion();
-    this.vrm.scene.getWorldQuaternion(sceneQ);
-    sceneQ.invert();
-    const read = (name: 'leftFoot' | 'rightFoot'): THREE.Quaternion | null => {
-      const node = this.vrm.humanoid?.getNormalizedBoneNode(name as never) ?? this.node(name);
-      if (!node) return null;
-      node.updateWorldMatrix(true, false);
-      const q = new THREE.Quaternion();
-      node.getWorldQuaternion(q);
-      return q.premultiply(sceneQ);
-    };
-    const left = read('leftFoot');
-    const right = read('rightFoot');
-    return left && right ? { left, right } : null;
-  }
-
   /** 绑定姿态下测一次：髋高、踝高、两段腿长（左右平均）。 */
   captureRig(): ChairSeatRig | null {
     const measured = this.read();
