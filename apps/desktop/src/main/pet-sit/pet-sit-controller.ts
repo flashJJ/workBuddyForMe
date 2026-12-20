@@ -1,11 +1,26 @@
 /**
- * 桌宠窗口坐立（v3.0 P1）。
- *
- * 拖拽 ≥1s 后松手，若脚底落在某个可见窗口顶边 / 底部任务栏上沿 ±24 DIP 内，
- * 则吸附到该边缘并每 125ms 跟随（目标窗口移动、任务栏位置变化）。
- * 再次拖拽立即解除；坐标全部为 DIP，与 Electron screen API 一致。
+ * 桌宠窗口坐立（v3.0 P1 起；v7.11 Task 2 起窗口跟随改用 WindowAnchorTracker）。
+ * - 窗口目标：显式拖拽落点后缓存 HWND + 按需矩形读取 + 低频身份复核（50ms 跟随/500ms 复核），
+ *   不再每 125ms 全量枚举窗口；身份可疑/最小化/关闭/失去空间/落后超时立即安全脱离；
+ * - 任务栏目标保留既有轻量跟随路径（见 taskbar-sit.ts，不做窗口枚举）；
+ * - 坐标全部为 DIP；写窗经注入的仲裁钩子与规范宽高。
  */
 import { listWindowEdges, type WindowEdge } from './win32-windows';
+import {
+  ANCHOR_BUDGET_PROPOSAL,
+  type AnchorBudgetProposal,
+  type AnchorEdge,
+  type DipPoint,
+  type MonitorGeometry,
+} from './window-anchor-types';
+import {
+  WindowAnchorTracker,
+  resolveAnchorProbeDeps,
+  type WindowAnchorDetachReason,
+  type WindowAnchorObservation,
+  type WindowAnchorSnapshot,
+} from './window-anchor';
+import { TASKBAR_SIT_FOLLOW_MS, TaskbarSit, type TaskbarTarget } from './taskbar-sit';
 
 export interface SitRect {
   x: number;
@@ -27,8 +42,20 @@ export interface PetSitDeps {
   getWorkArea: (bounds: SitRect) => SitRect | null;
   /** 显示器完整 bounds（判定底部任务栏）；缺省时不做任务栏坐立 */
   getDisplayBounds?: (bounds: SitRect) => SitRect | null;
-  /** 可坐窗口列表（DIP）；缺省/空数组时只做任务栏 */
+  /** 可坐窗口列表（DIP）；仅初始拖拽落点枚举使用，跟随 tick 不再全量枚举 */
   listWindows?: () => WindowEdge[];
+  /** v7.11 Task 2 注入：按需 HWND 观测 / 矩形读取 / 显示器几何（缺省走生产 Win32+screen 或测试折算） */
+  probeWindow?: (hwnd: number) => WindowAnchorObservation | null;
+  readWindowRect?: (hwnd: number) => SitRect | null;
+  resolveMonitor?: (rectDip: SitRect) => MonitorGeometry | null;
+  getOwnPid?: () => number;
+  getPetWindowGeneration?: () => number;
+  getWindowDisplayId?: (bounds: SitRect) => string;
+  budget?: AnchorBudgetProposal;
+  followIntervalMs?: number;
+  identityRecheckMs?: number;
+  exclusionZonesDip?: readonly SitRect[];
+  onAnchorStateChange?: (snapshot: WindowAnchorSnapshot) => void;
   setInterval?: typeof setInterval;
   clearInterval?: typeof clearInterval;
   now?: () => number;
@@ -47,39 +74,85 @@ export const SIT_PROBE_PX = 24;
 export const SIT_MIN_DRAG_MS = 1000;
 /** 解除吸附后的冷却（ms） */
 export const SIT_RELEASE_COOLDOWN_MS = 300;
-/** 跟随刷新间隔（约 8fps，足够跟随窗口拖动） */
-export const SIT_FOLLOW_MS = 125;
-/** 吸附平滑时间与最大速度 */
-export const SIT_SMOOTH_TIME_MS = 120;
-export const SIT_MAX_SPEED_PX_S = 6000;
-/** 水平方向至少要有多少像素落在平台内才算可坐 */
+/** 任务栏跟随刷新间隔（ms）；窗口锚点跟随使用冻结预算 50ms */
+export const SIT_FOLLOW_MS = TASKBAR_SIT_FOLLOW_MS;
 const SIDE_MARGIN = 8;
-const EPSILON = 2;
 
-interface SitTarget {
-  /** null = 任务栏；数字 = Win32 HWND */
-  handle: number | null;
-  kind: 'window' | 'taskbar';
-  edgeY: number;
-  left: number;
-  right: number;
-  /** 坐下时桌宠相对平台左边的偏移，窗口横移时带着桌宠走 */
-  offsetX: number;
+interface WindowCandidate {
+  handle: number;
+  edge: AnchorEdge;
+  preferredOffsetDip: DipPoint;
+  distance: number;
 }
 
 export class PetSitController {
   private dragStartedAt = -1;
   private cooldownUntil = 0;
-  private target: SitTarget | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private settled = false;
-  private motionId: string | null = null;
+  private readonly tracker: WindowAnchorTracker;
+  private readonly taskbar: TaskbarSit;
 
-  constructor(private readonly deps: PetSitDeps) {}
+  constructor(private readonly deps: PetSitDeps) {
+    const fixtures = !deps.probeWindow && deps.listWindows
+      ? {
+          listWindows: deps.listWindows,
+          getWorkArea: (bounds: SitRect) => deps.getWorkArea(bounds),
+          getDisplayBounds: (bounds: SitRect) => deps.getDisplayBounds?.(bounds) ?? null,
+          ...(deps.getWindowDisplayId ? { getDisplayId: deps.getWindowDisplayId } : {}),
+        }
+      : {};
+    const resolved = resolveAnchorProbeDeps({
+      ...(deps.probeWindow ? { probeWindow: deps.probeWindow } : {}),
+      ...(deps.readWindowRect ? { readWindowRect: (hwnd) => deps.readWindowRect?.(hwnd) ?? null } : {}),
+      ...(deps.resolveMonitor ? { resolveMonitor: deps.resolveMonitor } : {}),
+      fixtures,
+    });
+    this.tracker = new WindowAnchorTracker({
+      probeWindow: resolved.probeWindow,
+      readRect: resolved.readRect,
+      resolveMonitor: resolved.resolveMonitor,
+      getFixedSize: deps.getFixedSize,
+      ...(deps.getOwnPid ? { getOwnPid: deps.getOwnPid } : {}),
+      ...(deps.getPetWindowGeneration ? { getPetWindowGeneration: deps.getPetWindowGeneration } : {}),
+      budget: deps.budget ?? ANCHOR_BUDGET_PROPOSAL,
+      ...(deps.followIntervalMs ? { followIntervalMs: deps.followIntervalMs } : {}),
+      ...(deps.identityRecheckMs ? { identityRecheckMs: deps.identityRecheckMs } : {}),
+      ...(deps.exclusionZonesDip ? { exclusionZonesDip: deps.exclusionZonesDip } : {}),
+      ...(deps.now ? { now: deps.now } : {}),
+      ...(deps.setInterval ? { setInterval: deps.setInterval } : {}),
+      ...(deps.clearInterval ? { clearInterval: deps.clearInterval } : {}),
+      ...(deps.beginMotion ? { beginMotion: (win) => deps.beginMotion?.(win as PetSitWindow) ?? null } : {}),
+      ...(deps.endMotion ? { endMotion: (id) => deps.endMotion?.(id) } : {}),
+      ...(deps.applyBounds ? { applyBounds: (win, id, bounds) => deps.applyBounds?.(win as PetSitWindow, id, bounds) ?? false } : {}),
+      ...(deps.onSettle ? { onSettle: (win) => deps.onSettle?.(win as PetSitWindow) } : {}),
+      ...(deps.onAnchorStateChange ? { onStateChange: deps.onAnchorStateChange } : {}),
+      ...(deps.log ? { log: deps.log } : {}),
+    });
+    this.taskbar = new TaskbarSit({
+      getFixedSize: deps.getFixedSize,
+      getWorkArea: deps.getWorkArea,
+      ...(deps.getDisplayBounds ? { getDisplayBounds: deps.getDisplayBounds } : {}),
+      ...(deps.setInterval ? { setInterval: deps.setInterval } : {}),
+      ...(deps.clearInterval ? { clearInterval: deps.clearInterval } : {}),
+      ...(deps.now ? { now: deps.now } : {}),
+      ...(deps.onSettle ? { onSettle: (win) => deps.onSettle?.(win as PetSitWindow) } : {}),
+      ...(deps.beginMotion ? { beginMotion: (win) => deps.beginMotion?.(win as PetSitWindow) ?? null } : {}),
+      ...(deps.endMotion ? { endMotion: (id) => deps.endMotion?.(id) } : {}),
+      ...(deps.applyBounds ? { applyBounds: (win, id, bounds) => deps.applyBounds?.(win as PetSitWindow, id, bounds) ?? false } : {}),
+      ...(deps.log ? { log: deps.log } : {}),
+    });
+  }
 
   isSitting(): boolean {
-    return this.target !== null;
+    return this.tracker.isActive() || this.taskbar.isSitting();
   }
+
+  /** v7.11 Task 2：当前窗口锚点诊断快照（无标题/正文/路径）。 */
+  getAnchorSnapshot(): WindowAnchorSnapshot {
+    return this.tracker.getSnapshot();
+  }
+
+  pauseAnchor(reason: WindowAnchorDetachReason = 'paused'): boolean { return this.tracker.pause(reason); }
+  resumeAnchor(): boolean { return this.tracker.resume(); }
 
   /** 拖拽开始：解除跟随并进入 0.3s 冷却，同时记录拖拽起点 */
   beginDrag(): void {
@@ -93,185 +166,88 @@ export class PetSitController {
     if (this.dragStartedAt < 0 || win.isDestroyed()) return false;
     if (this.now() - this.dragStartedAt < SIT_MIN_DRAG_MS) return false;
     if (this.now() < this.cooldownUntil) return false;
-    const target = this.findTarget(win);
-    if (!target) return false;
-    if (this.deps.beginMotion) {
-      const motionId = this.deps.beginMotion(win);
-      if (!motionId) return false;
-      this.motionId = motionId;
+    const bounds = win.getBounds();
+    const windowCand = this.findWindowCandidate(bounds);
+    const taskbar = this.taskbar.probe(bounds);
+    if (windowCand && (!taskbar || windowCand.distance <= taskbar.distance)) {
+      const attached = this.tracker.attach({
+        win,
+        hwnd: windowCand.handle,
+        edge: windowCand.edge,
+        preferredOffsetDip: windowCand.preferredOffsetDip,
+        petWindowGeneration: this.deps.getPetWindowGeneration?.() ?? 0,
+      });
+      if (attached) {
+        this.deps.log?.(`sit anchor edge=${windowCand.edge}`);
+        return true;
+      }
+      if (!taskbar) return false;
     }
-    this.target = target;
-    this.settled = false;
-    this.deps.log?.(`sit ${target.kind} edge=${Math.round(target.edgeY)}`);
-    this.follow(win);
-    if (this.target) this.startFollowing(win);
-    return this.target !== null;
+    if (!taskbar) return false;
+    return this.startTaskbar(win, taskbar);
   }
 
   /** 停止跟随并清除目标（拖拽/换窗/关闭时调用；已吸附位置保持不动） */
   stop(): void {
-    this.stopTimer();
-    this.target = null;
-    const motionId = this.motionId;
-    this.motionId = null;
-    if (motionId) this.deps.endMotion?.(motionId);
+    this.tracker.stop();
+    this.taskbar.stop();
   }
 
-  private findTarget(win: PetSitWindow): SitTarget | null {
-    const bounds = win.getBounds();
+  private startTaskbar(win: PetSitWindow, target: TaskbarTarget): boolean {
+    const started = this.taskbar.start(win as never, target);
+    if (started) this.deps.log?.(`sit taskbar edge=${Math.round(target.edgeY)}`);
+    return started;
+  }
+
+  /** 拖拽落点单次枚举：识别顶框/左侧/右侧邻边候选（之后跟随不再全量枚举）。 */
+  private findWindowCandidate(bounds: SitRect): WindowCandidate | null {
     const feet = bounds.y + bounds.height;
     const centerX = bounds.x + bounds.width / 2;
-    const displayTop = this.deps.getDisplayBounds?.(bounds)?.y ?? -Infinity;
-    const candidates: SitTarget[] = [];
+    const centerY = bounds.y + bounds.height / 2;
+    const petRight = bounds.x + bounds.width;
+    let best: WindowCandidate | null = null;
     for (const edge of this.listEdges()) {
-      const { rect } = edge;
-      // 角色必须完整落在屏幕内：顶边太高的窗口不坐（否则窗口会被推到屏幕外）
-      if (rect.y - bounds.height < displayTop) continue;
-      if (centerX < rect.x + SIDE_MARGIN || centerX > rect.x + rect.width - SIDE_MARGIN) continue;
-      if (Math.abs(rect.y - feet) > SIT_PROBE_PX) continue;
-      candidates.push({
-        handle: edge.handle,
-        kind: 'window',
-        edgeY: rect.y,
-        left: rect.x,
-        right: rect.x + rect.width,
-        offsetX: bounds.x - rect.x,
-      });
+      const { rect, handle } = edge;
+      const consider = (candidate: WindowCandidate): void => {
+        if (!best || candidate.distance < best.distance) best = candidate;
+      };
+      if (
+        centerX >= rect.x + SIDE_MARGIN &&
+        centerX <= rect.x + rect.width - SIDE_MARGIN &&
+        Math.abs(rect.y - feet) <= SIT_PROBE_PX
+      ) {
+        consider({
+          handle, edge: 'top', distance: Math.abs(rect.y - feet),
+          preferredOffsetDip: { x: bounds.x - rect.x, y: 0 },
+        });
+      }
+      if (
+        centerY >= rect.y && centerY <= rect.y + rect.height &&
+        Math.abs(rect.x - petRight) <= SIT_PROBE_PX
+      ) {
+        consider({
+          handle, edge: 'left', distance: Math.abs(rect.x - petRight),
+          preferredOffsetDip: { x: 0, y: bounds.y - rect.y },
+        });
+      }
+      if (
+        centerY >= rect.y && centerY <= rect.y + rect.height &&
+        Math.abs(rect.x + rect.width - bounds.x) <= SIT_PROBE_PX
+      ) {
+        consider({
+          handle, edge: 'right', distance: Math.abs(rect.x + rect.width - bounds.x),
+          preferredOffsetDip: { x: 0, y: bounds.y - rect.y },
+        });
+      }
     }
-    const taskbar = this.taskbarTarget(bounds);
-    if (taskbar) candidates.push(taskbar);
-    return (
-      candidates.sort((a, b) => Math.abs(a.edgeY - feet) - Math.abs(b.edgeY - feet))[0] ?? null
-    );
-  }
-
-  /** 底部任务栏：工作区底边低于显示器底边时，把任务栏上沿当作坐面 */
-  private taskbarTarget(bounds: SitRect): SitTarget | null {
-    const workArea = this.deps.getWorkArea(bounds);
-    const display = this.deps.getDisplayBounds?.(bounds) ?? null;
-    if (!workArea || !display) return null;
-    const taskbarHeight = display.y + display.height - (workArea.y + workArea.height);
-    if (taskbarHeight <= 0) return null;
-    const edgeY = workArea.y + workArea.height;
-    if (Math.abs(edgeY - (bounds.y + bounds.height)) > SIT_PROBE_PX) return null;
-    return {
-      handle: null,
-      kind: 'taskbar',
-      edgeY,
-      left: workArea.x,
-      right: workArea.x + workArea.width,
-      offsetX: bounds.x - workArea.x,
-    };
-  }
-
-  private startFollowing(win: PetSitWindow): void {
-    this.stopTimer();
-    const setter = this.deps.setInterval ?? setInterval;
-    this.timer = setter(() => this.tick(win), SIT_FOLLOW_MS);
-  }
-
-  private stopTimer(): void {
-    if (!this.timer) return;
-    const clearer = this.deps.clearInterval ?? clearInterval;
-    clearer(this.timer);
-    this.timer = null;
-  }
-
-  private tick(win: PetSitWindow): void {
-    if (!this.target || win.isDestroyed()) {
-      this.stop();
-      return;
-    }
-    const refreshed = this.refreshTarget(win);
-    if (!refreshed) {
-      // 目标窗口消失：停止跟随，桌宠留在当前位置
-      this.stop();
-      return;
-    }
-    this.target = refreshed;
-    this.follow(win);
-  }
-
-  private refreshTarget(win: PetSitWindow): SitTarget | null {
-    const current = this.target;
-    if (!current) return null;
-    if (current.handle === null) return this.taskbarTarget(win.getBounds());
-    const edge = this.listEdges().find((item) => item.handle === current.handle);
-    if (!edge) return null;
-    return {
-      ...current,
-      edgeY: edge.rect.y,
-      left: edge.rect.x,
-      right: edge.rect.x + edge.rect.width,
-    };
+    return best;
   }
 
   private listEdges(): WindowEdge[] {
     return (this.deps.listWindows ?? listWindowEdges)();
   }
 
-  /** 向目标边缘平滑移动；到位后回调一次 onSettle */
-  private follow(win: PetSitWindow): void {
-    const target = this.target;
-    if (!target) return;
-    const size = this.deps.getFixedSize();
-    const bounds = win.getBounds();
-    const display = this.deps.getDisplayBounds?.(bounds) ?? null;
-    const targetY = target.edgeY - size.height;
-    if (display && targetY < display.y) {
-      // 目标窗口上移/最大化后没有站立空间：解除跟随，留在当前位置
-      this.stop();
-      return;
-    }
-    const minX = Math.max(target.left + SIDE_MARGIN, display?.x ?? -Infinity);
-    const maxX = Math.min(
-      target.right - SIDE_MARGIN - size.width,
-      display ? display.x + display.width - SIDE_MARGIN - size.width : Infinity,
-    );
-    const targetX =
-      maxX >= minX
-        ? Math.min(maxX, Math.max(minX, target.left + target.offsetX))
-        : Math.round((target.left + target.right - size.width) / 2);
-    const alpha = 1 - Math.exp(-SIT_FOLLOW_MS / SIT_SMOOTH_TIME_MS);
-    const maxStep = SIT_MAX_SPEED_PX_S * (SIT_FOLLOW_MS / 1000);
-    const nextX = Math.round(bounds.x + clamp(targetX - bounds.x, maxStep) * alpha);
-    const nextY = Math.round(bounds.y + clamp(targetY - bounds.y, maxStep) * alpha);
-    if (Math.abs(targetX - nextX) <= EPSILON && Math.abs(targetY - nextY) <= EPSILON) {
-      if (!this.applyBounds(win, targetX, targetY, size)) { this.stop(); return; }
-      this.settle(win);
-      return;
-    }
-    if (!this.applyBounds(win, nextX, nextY, size)) this.stop();
-  }
-
-  private settle(win: PetSitWindow): void {
-    if (this.settled) return;
-    this.settled = true;
-    this.deps.onSettle?.(win);
-  }
-
-  private applyBounds(
-    win: PetSitWindow,
-    x: number,
-    y: number,
-    size: { width: number; height: number },
-  ): boolean {
-    if (this.deps.applyBounds && this.motionId) {
-      return this.deps.applyBounds(win, this.motionId, { x, y, width: size.width, height: size.height });
-    }
-    if (win.setBounds) {
-      win.setBounds({ x, y, width: size.width, height: size.height });
-    } else {
-      win.setPosition(x, y);
-    }
-    return true;
-  }
-
   private now(): number {
     return this.deps.now?.() ?? Date.now();
   }
-}
-
-function clamp(value: number, limit: number): number {
-  return Math.max(-limit, Math.min(limit, value));
 }

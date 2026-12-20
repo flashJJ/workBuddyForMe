@@ -9,6 +9,8 @@ import type { PetDragWindow } from './pet-drag-controller';
 import type { PetHoverWindow } from './pet-hover-poller';
 import type { ShowPetContextMenu } from './pet-menu';
 import type { WindowEdge } from '../pet-sit/win32-windows';
+import type { WindowAnchorObservation } from '../pet-sit/window-anchor/contracts';
+import type { DipRect, MonitorGeometry } from '../pet-sit/window-anchor-types';
 import type { PetRoamingSignalSource } from './roaming/pet-roaming-signals';
 import type { TargetHighlightOverlay } from './overlay/target-highlight-overlay';
 
@@ -76,8 +78,12 @@ export interface PetManagerDeps {
   /** v7.7：复用桌面控制通道的显示几何快照；缺失时空间注意力降级。 */
   getDisplayGeometry?: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot;
   getWindowDisplayId?: (bounds: Rect) => string;
-  /** 测试注入：可坐窗口列表（DIP），默认 koffi/Win32；非 Windows 返回空 */
+  /** 测试注入：可坐窗口列表（DIP），默认 koffi/Win32；非 Windows 返回空（仅拖拽落点初始枚举） */
   listWindows?: () => WindowEdge[];
+  /** v7.11 Task 2：窗口锚点注入（缺省走生产 Win32 观测 / Electron 显示器几何） */
+  probeWindowAnchor?: (hwnd: number) => WindowAnchorObservation | null;
+  readWindowAnchorRect?: (hwnd: number) => DipRect | null;
+  resolveAnchorMonitor?: (rectDip: DipRect) => MonitorGeometry | null;
   /** 测试注入：轮询定时器（默认 setInterval/clearInterval） */
   setInterval?: typeof setInterval;
   clearInterval?: typeof clearInterval;

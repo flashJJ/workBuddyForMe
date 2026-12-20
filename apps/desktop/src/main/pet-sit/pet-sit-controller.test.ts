@@ -143,8 +143,13 @@ describe('PetSitController（v3.0 P1 窗口坐立）', () => {
     clock.advance(SIT_MIN_DRAG_MS);
     expect(h.controller.trySit(fake.win)).toBe(true);
     h.setWindows([]);
+    // v7.11 Task 2：矩形/身份读取失败有界重试（预算 maxRetries=2），第 3 次仍失败才安全脱离。
+    h.tick();
+    h.tick();
+    expect(h.controller.isSitting()).toBe(true);
     h.tick();
     expect(h.controller.isSitting()).toBe(false);
+    expect(h.controller.getAnchorSnapshot().reason).toBe('read-failed');
   });
 
   it('跟随间隔为 125ms（约 8fps）', () => {

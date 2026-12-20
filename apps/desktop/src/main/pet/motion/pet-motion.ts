@@ -7,6 +7,7 @@ import { PetDragController, type PetDragWindow } from '../pet-drag-controller';
 import { PetThrowController } from '../pet-throw-controller';
 import { PetSitController, type PetSitWindow } from '../../pet-sit/pet-sit-controller';
 import { readDisplayBounds, readWorkArea } from '../../pet-sit/display-info';
+import { resolveAnchorProbeDeps } from '../../pet-sit/window-anchor';
 import type { PetManagerDeps } from '../pet-types';
 import type { Rect } from '../pet-state';
 import {
@@ -105,11 +106,30 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     // 真机排查用（滑行/贴边的调用与坐标轨迹）
     log: (message) => process.stdout.write(`[pet-throw] ${message}\n`),
   });
+  const anchorFixtures = deps.listWindows
+    ? {
+        listWindows: deps.listWindows,
+        getWorkArea: (bounds: Rect) => readWorkArea(deps, bounds),
+        getDisplayBounds: (bounds: Rect) => readDisplayBounds(deps, bounds),
+        ...(deps.getWindowDisplayId ? { getDisplayId: deps.getWindowDisplayId } : {}),
+      }
+    : {};
+  const anchorDeps = resolveAnchorProbeDeps({
+    ...(deps.probeWindowAnchor ? { probeWindow: deps.probeWindowAnchor } : {}),
+    ...(deps.readWindowAnchorRect ? { readWindowRect: deps.readWindowAnchorRect } : {}),
+    ...(deps.resolveAnchorMonitor ? { resolveMonitor: deps.resolveAnchorMonitor } : {}),
+    fixtures: anchorFixtures,
+  });
   ctl.sit = new PetSitController({
     getFixedSize: fixedSize,
     getWorkArea: (bounds) => readWorkArea(deps, bounds),
     getDisplayBounds: (bounds) => readDisplayBounds(deps, bounds),
     listWindows: deps.listWindows,
+    probeWindow: anchorDeps.probeWindow,
+    readWindowRect: anchorDeps.readRect,
+    resolveMonitor: anchorDeps.resolveMonitor,
+    getPetWindowGeneration: () => arbiter.currentWindowGeneration(),
+    ...(deps.getWindowDisplayId ? { getWindowDisplayId: deps.getWindowDisplayId } : {}),
     setInterval: deps.setInterval, clearInterval: deps.clearInterval,
     now: deps.now,
     onSettle: opts.persist,
