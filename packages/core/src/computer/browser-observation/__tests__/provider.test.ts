@@ -92,7 +92,8 @@ describe('v7.10 Task 4：BrowserDomObservationProvider 目标登记', () => {
     expect(provider.register('run-1', { ok: false, error: 'NO_SESSION' })).toEqual([]);
     // TR-7.3 边界：失败响应即使带敏感文本也不登记目标、不回显错误正文
     expect(provider.register('run-1', {
-      ok: false, error: 'timeout token=sk-canary path=C:\\Users\\private\\note.txt body=机密正文',
+      ok: false,
+      error: 'timeout token=sk-canary path=C:\\Users\\private\\note.txt body=机密正文' as never,
     })).toEqual([]);
     expect(provider.register('run-1', { ok: true, elements: [] })).toEqual([]);
     expect(browserElementKind('textbox')).toBe('text');
