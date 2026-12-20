@@ -2,19 +2,11 @@
  * v7.9 Task 6：目标指示的纯契约（门控、候选、会话键、视图解析）。
  * 无 React/定时器/窗口依赖；只读消费 approach 快照，不写桌面也不激活目标窗口。
  */
-import type {
-  ApproachPhase,
-  ApproachStateSnapshot,
-  SpatialTarget,
-} from '@wbfm/shared/schemas';
+import type { ApproachPhase, ApproachStateSnapshot, SpatialTarget } from '@wbfm/shared/schemas';
 import { spatialTargetSchema } from '@wbfm/shared/schemas';
 import { PET_ATTENTION_MAX_TTL_MS, type PetApproachOrigin, type PetSpatialContext } from '@wbfm/shared/pet';
 import { zhCN, type MessageKey, type MessageVars } from '@wbfm/shared/i18n';
-import type {
-  IndicatorGeometry,
-  IndicatorLabelPlacement,
-  IndicatorPromptPlacement,
-} from './indicator-geometry';
+import type { IndicatorGeometry, IndicatorLabelPlacement, IndicatorPromptPlacement } from './indicator-geometry';
 
 export type IndicatorOrigin = PetApproachOrigin;
 

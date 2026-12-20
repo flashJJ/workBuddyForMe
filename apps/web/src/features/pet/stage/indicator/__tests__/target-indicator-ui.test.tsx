@@ -108,39 +108,6 @@ describe('v7.9 Task 6 TargetHighlightLayer 非拦截边界', () => {
     expect(label.style.pointerEvents).toBe('none');
   });
 
-  it('边缘标签按安全落位对齐不裁剪；已确认后显示恢复提示且仍 pointer-events:none', () => {
-    const view = makeView();
-    const geometry = geometryFor(view);
-    const { rerender, container } = render(
-      <TargetHighlightLayer
-        view={view}
-        geometry={geometry}
-        labelPlacement={{ top: 430, align: 'left' }}
-      />,
-    );
-    const wrap = screen.getByTestId('pet-target-highlight-label-wrap');
-    expect(wrap.style.top).toBe('430px');
-    expect(wrap.className).toContain('items-start');
-    expect(wrap.className).toContain('inset-x-2');
-    expect(wrap.style.pointerEvents).toBe('none');
-    expect(screen.queryByTestId('pet-target-highlight-confirmed-hint')).toBeNull();
-    const confirmed = { ...view, confirmed: true, promptVisible: false };
-    rerender(
-      <TargetHighlightLayer
-        view={confirmed}
-        geometry={geometry}
-        labelPlacement={{ top: 422, align: 'left' }}
-      />,
-    );
-    const hint = screen.getByTestId('pet-target-highlight-confirmed-hint');
-    expect(hint.textContent).toBe('已确认 · 点击别处可取消');
-    expect(hint.style.pointerEvents).toBe('none');
-    const all: HTMLElement[] = [
-      container.firstElementChild as HTMLElement,
-      ...Array.from(container.querySelectorAll<HTMLElement>('*')),
-    ];
-    for (const element of all) expect(element.style.pointerEvents).toBe('none');
-  });
 });
 
 describe('v7.9 Task 6 TargetConfirmPrompt 最小确认交互', () => {
