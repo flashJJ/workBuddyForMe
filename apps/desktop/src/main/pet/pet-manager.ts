@@ -250,6 +250,7 @@ export class PetManager {
           const phase = this.approach?.currentEvent()?.snapshot.phase;
           return phase === undefined || phase === 'idle' || phase === 'stopped';
         },
+        isApproachMovementActive: () => this.approach?.currentEvent()?.snapshot.phase === 'approaching',
         startRoam: () => this.startRoam({
           speedDip: ROAMING_PRODUCT_SPEED_DIP_PER_S, spanDip: ROAMING_PRODUCT_SPAN_DIP,
         }),

@@ -9,6 +9,8 @@ export interface PetRoamingHost {
   isOpen(): boolean;
   getRoamState(): RoamState;
   canStartRoam?(): boolean;
+  /** v7.9 Task 6：approach 内部移动占用时，漫游关闭的 sync 不得按 disabled 误停该移动。 */
+  isApproachMovementActive?(): boolean;
   startRoam(): boolean;
   pauseRoam(reason: string): boolean;
   resumeRoam(): boolean;

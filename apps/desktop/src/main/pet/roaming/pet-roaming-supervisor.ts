@@ -115,7 +115,7 @@ export class PetRoamingSupervisor {
         this.armed = true;
         return;
       }
-      if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState())) {
+      if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState()) && !(this.deps.host.isApproachMovementActive?.() ?? false)) {
         this.deps.host.stopRoam(this.config.enabled ? 'window-closed' : 'disabled');
       }
       return;
