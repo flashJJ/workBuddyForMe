@@ -48,7 +48,9 @@ import { PetModelSwitcher } from './switch/pet-model-switch';
 import { PetDirectiveRelay } from './directive/pet-directive';
 import { createPetMotionControllers } from './motion/pet-motion';
 import type { RoamSnapshot, RoamStartOptions, PetRoamingController } from './motion/pet-roaming';
-import { ROAMING_PRODUCT_SPEED_DIP_PER_S } from './motion/pet-roaming-path';
+import {
+  ROAMING_PRODUCT_SPAN_DIP, ROAMING_PRODUCT_SPEED_DIP_PER_S,
+} from './motion/pet-roaming-path';
 import type {
   MotionStopReason, PetMotionArbiterSnapshot, PetMotionWindow, PetWindowMotionArbiter,
 } from './motion/pet-window-motion-arbiter';
@@ -233,7 +235,9 @@ export class PetManager {
           const phase = this.approach?.currentEvent()?.snapshot.phase;
           return phase === undefined || phase === 'idle' || phase === 'stopped';
         },
-        startRoam: () => this.startRoam({ speedDip: ROAMING_PRODUCT_SPEED_DIP_PER_S }),
+        startRoam: () => this.startRoam({
+          speedDip: ROAMING_PRODUCT_SPEED_DIP_PER_S, spanDip: ROAMING_PRODUCT_SPAN_DIP,
+        }),
         pauseRoam: (reason) => this.pauseRoam(reason),
         resumeRoam: () => this.resumeRoam(),
         stopRoam: (reason) => this.stopRoam(reason),

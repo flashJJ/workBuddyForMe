@@ -3,9 +3,10 @@ import { createGaitProfile, createGaitState, stepGaitState } from '../gait-traje
 import {
   computeRoamingArmBias, createStandingRoamingState, resolveRoamingGaitProfile,
   ROAMING_ARM_SWING_SCALE, ROAMING_CADENCE_SCALE, ROAMING_MAX_STRIDE_RATIO,
-  ROAMING_STANCE_START_PHASE, ROAMING_SWING_LIFT_PEAK, ROAMING_SWING_LIFT_SCALE,
-  shapeRoamingGaitPose,
+  ROAMING_STANCE_START_PHASE, ROAMING_SWING_EASE_POWER, ROAMING_SWING_LIFT_PEAK,
+  ROAMING_SWING_LIFT_SCALE, shapeRoamingGaitPose,
 } from './roaming-gait-shape';
+import { ROAMING_GAIT_PRESETS } from './roaming-gait-presets';
 
 const rig = {
   hipHeight: 0.5308, upperLegLength: 0.2573, lowerLegLength: 0.2816,
@@ -26,6 +27,21 @@ function sampleCycle(speed = 0.23) {
 }
 
 describe('产品漫游步态外形修正（roaming-gait-shape）', () => {
+  it('步态预设存档：当前生效常量来自 walk，march 收录最初踏步参数', () => {
+    expect(ROAMING_GAIT_PRESETS.walk).toMatchObject({
+      cadenceScale: ROAMING_CADENCE_SCALE, armSwingScale: ROAMING_ARM_SWING_SCALE,
+      armCenter: true, swingLiftScale: ROAMING_SWING_LIFT_SCALE,
+      swingLiftPeak: ROAMING_SWING_LIFT_PEAK, swingEasePower: ROAMING_SWING_EASE_POWER,
+      maxStrideRatio: ROAMING_MAX_STRIDE_RATIO,
+    });
+    expect(ROAMING_GAIT_PRESETS.march).toMatchObject({
+      cadenceScale: 1, armSwingScale: 1, armCenter: false,
+      swingLiftScale: 1, swingLiftPeak: 0.5, swingEasePower: 1, maxStrideRatio: null,
+    });
+    expect(ROAMING_GAIT_PRESETS.stroll.cadenceScale).toBeLessThan(ROAMING_GAIT_PRESETS.walk.cadenceScale);
+    expect(ROAMING_GAIT_PRESETS.brisk.cadenceScale).toBeGreaterThan(ROAMING_GAIT_PRESETS.walk.cadenceScale);
+  });
+
   it('垂臂基线决定摆臂中心偏置：手线越前倾偏置越大', () => {
     const forward = { x: 0, y: 0, z: 1 };
     const straight = { shoulder: { x: 0.2, y: 0.5, z: 0 }, hand: { x: 0.2, y: 0.1, z: 0 } };

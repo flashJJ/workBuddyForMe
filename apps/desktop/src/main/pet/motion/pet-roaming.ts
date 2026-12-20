@@ -71,7 +71,10 @@ export class PetRoamingController {
       path = options.pathDip.map((p) => clampRoamPoint(p, size, area));
       if (path.every((p) => p.x === path![0]!.x && p.y === path![0]!.y)) path = null;
     } else {
-      path = buildBottomRoamPath(bounds, size, area, this.deps.spanDip ?? ROAM_DEFAULT_SPAN_DIP);
+      const requestedSpan = options.spanDip ?? this.deps.spanDip;
+      const spanDip = finiteNumber(requestedSpan) && requestedSpan > 0
+        ? requestedSpan : ROAM_DEFAULT_SPAN_DIP;
+      path = buildBottomRoamPath(bounds, size, area, spanDip);
     }
     if (!path || path.length < 2) return false;
     const home = clampRoamPoint({ x: bounds.x, y: bounds.y }, size, area);

@@ -8,16 +8,18 @@ import { createGaitState } from '../gait-trajectory';
 import type {
   GaitFootTarget, GaitPose, GaitProfile, GaitRigGeometry, GaitSide, GaitState,
 } from '../gait-trajectory';
+import { ROAMING_GAIT_PRESETS } from './roaming-gait-presets';
 
-export const ROAMING_ARM_SWING_SCALE = 0.4;
-export const ROAMING_SWING_LIFT_SCALE = 1.45;
+const ACTIVE_PRESET = ROAMING_GAIT_PRESETS.walk;
+export const ROAMING_ARM_SWING_SCALE = ACTIVE_PRESET.armSwingScale;
+export const ROAMING_SWING_LIFT_SCALE = ACTIVE_PRESET.swingLiftScale;
 /** 摆动脚抬升峰值位置：快速抬起保证蹬离后小腿有屈曲空间，峰值后稳降形成收拢扇形。 */
-export const ROAMING_SWING_LIFT_PEAK = 0.6;
-export const ROAMING_SWING_EASE_POWER = 1.35;
-/** 产品漫游步频缩放：与产品窗速 104dip/s 配套，保持长步幅同时避免步频过慢像慢动作。 */
-export const ROAMING_CADENCE_SCALE = 0.9;
+export const ROAMING_SWING_LIFT_PEAK = ACTIVE_PRESET.swingLiftPeak;
+export const ROAMING_SWING_EASE_POWER = ACTIVE_PRESET.swingEasePower;
+/** 产品漫游步频缩放：与产品窗速 140dip/s 配套，保持长步幅同时避免步频过慢像慢动作。 */
+export const ROAMING_CADENCE_SCALE = ACTIVE_PRESET.cadenceScale;
 /** 最大步幅占腿长比例：保证蹬离与落脚两端都留在 IK 可达范围内。 */
-export const ROAMING_MAX_STRIDE_RATIO = 0.74;
+export const ROAMING_MAX_STRIDE_RATIO = ACTIVE_PRESET.maxStrideRatio ?? 0.74;
 /** 起走站立相位：双脚均在支撑期且已过脚跟放平（pitch=0），从静止起步不出现第一帧脚尖倾斜。 */
 export const ROAMING_STANCE_START_PHASE = 0.595;
 /** 摆臂中心偏置由「肩摆 ±A + 仅前摆屈肘」极值对称推导：b = 0.7619θ0 + 0.2381A。 */

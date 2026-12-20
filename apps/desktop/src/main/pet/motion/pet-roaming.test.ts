@@ -64,6 +64,9 @@ describe('v7.8 Task 4 底部安全通道漫步（TR-4.2）', () => {
   it('路径与越界值规范化：底部安全通道、固定尺寸、有限整数与工作区夹紧', () => {
     const path = buildBottomRoamPath({ x: 100, y: 500, ...SIZE }, SIZE, AREA, 96);
     expect(path).toEqual([{ x: 52, y: 552 }, { x: 148, y: 552 }]);
+    // 窗口已在右边缘时，请求跨度向左侧可用空间补足（不再是半程折返）
+    expect(buildBottomRoamPath({ x: 1641, y: 500, ...SIZE }, SIZE, AREA, 360))
+      .toEqual([{ x: 1281, y: 552 }, { x: 1641, y: 552 }]);
     expect(buildBottomRoamPath({ x: 100, y: 500, ...SIZE }, SIZE, { ...AREA, width: 250 }, 96)).toBeNull();
     expect(clampRoamPoint({ x: -100, y: 9999 }, SIZE, AREA)).toEqual({ x: 8, y: 552 });
     expect(clampRoamPoint({ x: 5000, y: -50 }, SIZE, AREA)).toEqual({ x: 1641, y: 8 });

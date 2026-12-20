@@ -224,13 +224,15 @@ export class RoamingGaitLayer {
       if (this.settleMs >= ROAMING_STOP_MAX_MS) {
         this.settling = false;
         this.settleMs = 0;
+        this.baselineMovementId = null;
         return false;
       }
       const applied = this.stepAndApply(stepDt, 0, armsAllowed);
       if (this.state.speed <= 1e-4 && this.state.speed === 0) {
         // 姿态已到双支撑 / speed=0：本帧写完，下一帧交还待机（≤300ms）
         const settled = applied && this.lastPoseSupportBoth();
-        if (settled) { this.settling = false; this.settleMs = 0; }
+        // 停稳释放后清 movementId：下次起走（含同 movementId 转向）按新朝向重建站立态与手臂基线。
+        if (settled) { this.settling = false; this.settleMs = 0; this.baselineMovementId = null; }
       }
       return applied;
     }
