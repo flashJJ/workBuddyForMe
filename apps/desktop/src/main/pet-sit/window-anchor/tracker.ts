@@ -103,6 +103,11 @@ export class WindowAnchorTracker {
     this.lastBounds = safeBounds(input.win);
     this.lastTarget = { ...prepared.candidate.petRectDip };
     this.lastPetGeneration = petWindowGeneration;
+    if (this.shouldPause()) { // 暂停矩阵命中：保留锚点但不写窗，条件解除后再恢复。
+      this.status = 'paused'; this.reason = 'paused';
+      this.deps.log?.(`anchor attach paused edge=${prepared.candidate.edge} gen=${generation}`);
+      this.emitState(); return true;
+    }
     this.status = 'attached';
     this.reason = null;
     this.deps.log?.(`anchor attach edge=${prepared.candidate.edge} gen=${generation}`);
@@ -110,7 +115,7 @@ export class WindowAnchorTracker {
     this.startTimer(generation);
     // 复用旧坐边控制器语义：吸附后立即对齐一次，之后按 50ms 跟随。
     this.tick(generation);
-    return this.status === 'attached';
+    return this.status === 'attached' || this.status === 'paused';
   }
   pause(reason: WindowAnchorDetachReason = 'paused'): boolean {
     if (this.status !== 'attached' || !this.anchor) return false;
@@ -122,21 +127,16 @@ export class WindowAnchorTracker {
   }
   resume(): boolean {
     if (this.status !== 'paused' || !this.anchor) return false;
+    if (this.shouldPause()) return false;
     const anchor = this.anchor;
     const check = validateResumeObservation(
-      this.deps.probeWindow(anchor.hwnd),
-      anchor.identity,
-      this.ownPid(),
-      this.deps.resolveMonitor,
+      this.deps.probeWindow(anchor.hwnd), anchor.identity, this.ownPid(), this.deps.resolveMonitor,
     );
     if (!check.ok) return this.detachAndFalse(check.reason);
     this.currentMonitorKey = check.monitorKey;
     this.nextIdentityCheckAt = this.now() + this.identityRecheckMs;
-    this.retries = 0;
-    this.unsettledSince = null;
-    this.lagSince = null;
-    this.status = 'attached';
-    this.reason = null;
+    this.retries = 0; this.unsettledSince = null; this.lagSince = null;
+    this.status = 'attached'; this.reason = null;
     this.emitState();
     this.startTimer(anchor.anchorGeneration);
     return true;
@@ -150,16 +150,9 @@ export class WindowAnchorTracker {
   isPaused(): boolean { return this.status === 'paused' && this.anchor !== null; }
   getSnapshot(): WindowAnchorSnapshot {
     return buildAnchorSnapshot({
-      status: this.status,
-      reason: this.reason,
-      anchor: this.anchor,
-      anchorCounter: this.anchorCounter,
-      lastPetGeneration: this.lastPetGeneration,
-      movementId: this.motionId,
-      retries: this.retries,
-      identityVerified: this.identityVerified,
-      lastBounds: this.lastBounds,
-      lastTarget: this.lastTarget,
+      status: this.status, reason: this.reason, anchor: this.anchor, anchorCounter: this.anchorCounter,
+      lastPetGeneration: this.lastPetGeneration, movementId: this.motionId, retries: this.retries,
+      identityVerified: this.identityVerified, lastBounds: this.lastBounds, lastTarget: this.lastTarget,
     });
   }
   private tick(generation: number): void {
@@ -173,6 +166,7 @@ export class WindowAnchorTracker {
     const now = this.now();
     if (now >= this.nextIdentityCheckAt) {
       this.nextIdentityCheckAt = now + this.identityRecheckMs;
+      if (this.shouldPause()) { this.pause('paused'); return; }
       const obs = this.deps.probeWindow(anchor.hwnd);
       if (!obs) return this.failRead(generation, 'window-invalid');
       const check = recheckAnchorObservation(obs, anchor.identity, this.ownPid());
@@ -291,6 +285,10 @@ export class WindowAnchorTracker {
   }
   private emitState(): void {
     try { this.deps.onStateChange?.(this.getSnapshot()); } catch { /* 诊断回调失败不影响锚点状态机 */ }
+  }
+  /** 暂停判定失败按保守策略暂停，避免在未知环境下继续移动。 */
+  private shouldPause(): boolean {
+    try { return this.deps.shouldPause?.() === true; } catch { return true; }
   }
   private ownPid(): number { return this.deps.getOwnPid?.() ?? process.pid; }
   private now(): number { return this.deps.now?.() ?? Date.now(); }

@@ -30,6 +30,7 @@ import { zhHelp } from './messages/help';
 import { zhFlowEditor } from './messages/flow-editor';
 import { zhVoice } from './messages/voice';
 import { zhVoiceRoaming } from './messages/voice-roaming';
+import { zhVoiceWindowEdge } from './messages/voice-window-edge';
 import { zhVoiceObservation } from './messages/voice-observation';
 import { zhAudio } from './messages/audio';
 import { zhBackground } from './messages/background';
@@ -113,6 +114,7 @@ export const zhCN = {
   flowEditor: zhFlowEditor,
   voice: zhVoice,
   voiceRoaming: zhVoiceRoaming,
+  voiceWindowEdge: zhVoiceWindowEdge,
   voiceObservation: zhVoiceObservation,
   audio: zhAudio,
   background: zhBackground,

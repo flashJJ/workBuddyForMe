@@ -51,6 +51,8 @@ export interface PetSitDeps {
   getOwnPid?: () => number;
   getPetWindowGeneration?: () => number;
   getWindowDisplayId?: (bounds: SitRect) => string;
+  /** v7.11 Task 5：暂停矩阵判定（锁屏/全屏/会议等暂停跟随，不新增定时器） */
+  shouldPauseAnchor?: () => boolean;
   budget?: AnchorBudgetProposal;
   followIntervalMs?: number;
   identityRecheckMs?: number;
@@ -125,6 +127,7 @@ export class PetSitController {
       ...(deps.applyBounds ? { applyBounds: (win, id, bounds) => deps.applyBounds?.(win as PetSitWindow, id, bounds) ?? false } : {}),
       ...(deps.onSettle ? { onSettle: (win) => deps.onSettle?.(win as PetSitWindow) } : {}),
       ...(deps.onAnchorStateChange ? { onStateChange: deps.onAnchorStateChange } : {}),
+      ...(deps.shouldPauseAnchor ? { shouldPause: deps.shouldPauseAnchor } : {}),
       ...(deps.log ? { log: deps.log } : {}),
     });
     this.taskbar = new TaskbarSit({

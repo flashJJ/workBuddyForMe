@@ -134,5 +134,10 @@ export interface WindowAnchorTrackerDeps {
   applyBounds?: (win: WindowAnchorTrackWindow, movementId: string, bounds: DipRect) => boolean;
   onStateChange?: (snapshot: WindowAnchorSnapshot) => void;
   onSettle?: (win: WindowAnchorTrackWindow) => void;
+  /**
+   * v7.11 Task 5：暂停矩阵判定（锁屏/睡眠/全屏/会议/演示/电池/远程会话）。
+   * 只在低频身份复核 tick 与恢复前调用，不新增独立定时器。
+   */
+  shouldPause?: () => boolean;
   log?: (message: string) => void;
 }

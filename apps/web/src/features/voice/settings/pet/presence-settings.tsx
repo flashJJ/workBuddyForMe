@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { PetRoamingSettings } from './roaming-settings';
+import { PetWindowEdgeSettings } from './window-edge-settings';
 import { PetObservationSettings } from './observation-settings';
 
 interface Props {
@@ -174,6 +175,7 @@ export function PetPresenceSettings({ settings, onPatch }: Props) {
         </label>
       </div>
       <PetRoamingSettings settings={settings} onPatch={onPatch} />
+      <PetWindowEdgeSettings />
       <PetObservationSettings settings={settings} onPatch={onPatch} />
     </>
   );

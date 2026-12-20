@@ -43,6 +43,8 @@ export interface PetMotionOptions {
   onRoamStateChange?: (snapshot: RoamSnapshot) => void;
   /** v7.11 Task 3：窗口锚点/转场状态（由 PetManager 经 pet IPC 广播） */
   onAnchorStateChange?: (snapshot: WindowAnchorSnapshot) => void;
+  /** v7.11 Task 5：暂停矩阵判定（由 PetManager 注入，复用漫游暂停信号源） */
+  shouldPauseAnchor?: () => boolean;
   onTransitionState?: (event: WindowEdgeTransitionEvent) => void;
   /** v7.11 Task 3：跨屏转场淡出/淡入（缺省跳过视觉淡出） */
   fadeWindow?: (win: PetDragWindow, opacity: number) => void;
@@ -159,6 +161,7 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     now: deps.now,
     onSettle: opts.persist,
     ...(opts.onAnchorStateChange ? { onAnchorStateChange: opts.onAnchorStateChange } : {}),
+    ...(opts.shouldPauseAnchor ? { shouldPauseAnchor: opts.shouldPauseAnchor } : {}),
     beginMotion: () => acquire('sit'),
     endMotion: (id) => { arbiter.release(id); },
     applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),

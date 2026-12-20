@@ -4,6 +4,7 @@
  */
 import { screen } from 'electron';
 import {
+  evaluatePetRoamingPause,
   normalizeAvatarModelId,
   PET_APPROACH_EVENT_CHANNEL,
   parsePetApproachControlRequest,
@@ -109,6 +110,9 @@ export class PetManager {
   private readonly roamSupervisor: PetRoamingSupervisor;
   /** v7.9 Task 5：与漫游主管共享同一暂停信号源，不复制第二套检测 */
   private readonly roamSignals: PetRoamingSignalSource;
+  /** v7.11 Task 5：锚点暂停期间才订阅信号源（避免常驻轮询定时器），恢复/脱离即退订 */
+  private anchorPauseUnsubscribe: (() => void) | null = null;
+  private anchorPauseResuming = false;
   /** v7.9 Task 5：接近会话（真实移动走既有 roam/arbiter；仅持有状态与生命周期） */
   private approach: ApproachCoordinator | null = null;
   /** v7.9 Task 6：全屏桌面目标框旁路（只消费事件，不改 coordinator/渲染层载荷） */
@@ -202,7 +206,9 @@ export class PetManager {
       getFixedSize: () => this.runtime.windowSize(),
       onAnchorStateChange: (snapshot) => {
         this.anchorState.emitSnapshot(snapshot);
+        this.syncAnchorPauseWatch(snapshot.status);
       },
+      shouldPauseAnchor: () => this.readAnchorPauseReason(),
       onTransitionState: (event) => {
         this.anchorState.emitTransition(event);
       },
@@ -481,9 +487,59 @@ export class PetManager {
   }
   setRoamingExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
     this.roamSupervisor.setExternalSignal(name, active);
+    this.syncAnchorPauseState();
   }
   getRoamingSnapshot(): import('./roaming/pet-roaming-supervisor').PetRoamingSupervisorSnapshot {
     return this.roamSupervisor.getSnapshot();
+  }
+
+  /** v7.11 Task 5：锚点跟随复用 v7.8 已批准暂停矩阵（保守策略：未确认全屏也暂停）。 */
+  private readAnchorPauseReason(): boolean {
+    try {
+      this.roamSignals.refresh();
+      return evaluatePetRoamingPause(this.roamSignals.read(), 'conservative').paused;
+    } catch {
+      return true; // 检测失败按保守策略暂停，避免未知环境下继续移动
+    }
+  }
+
+  /** 锚点进入 paused 时才订阅信号源（带动 1s 轮询），attached/detached/idle 立即退订。 */
+  private syncAnchorPauseWatch(status: import('../pet-sit/window-anchor').WindowAnchorStatus): void {
+    if (status === 'paused') {
+      if (!this.anchorPauseUnsubscribe) {
+        this.anchorPauseUnsubscribe = this.roamSignals.subscribe(() => this.tryResumePausedAnchor());
+      }
+      return;
+    }
+    this.releaseAnchorPauseWatch();
+  }
+
+  private releaseAnchorPauseWatch(): void {
+    const unsubscribe = this.anchorPauseUnsubscribe;
+    this.anchorPauseUnsubscribe = null;
+    try { unsubscribe?.(); } catch { /* 退订失败不影响状态机 */ }
+  }
+
+  private tryResumePausedAnchor(): void {
+    if (this.anchorPauseResuming) return;
+    if (this.sit.getAnchorSnapshot().status !== 'paused') return;
+    this.anchorPauseResuming = true;
+    try {
+      if (this.readAnchorPauseReason()) return;
+      this.sit.resumeAnchor();
+    } finally {
+      this.anchorPauseResuming = false;
+    }
+  }
+
+  /** 外部会议/演示信号变化时立即同步锚点暂停/恢复，不等下一次低频复核。 */
+  private syncAnchorPauseState(): void {
+    const status = this.sit.getAnchorSnapshot().status;
+    if (status === 'attached' && this.readAnchorPauseReason()) {
+      this.sit.pauseAnchor('paused');
+    } else if (status === 'paused') {
+      this.tryResumePausedAnchor();
+    }
   }
 
   /** v7.9 Task 5：MCP/产品入口 → 接近会话（set 走 controller+既有漫游；clear 取消）。 */
@@ -883,6 +939,7 @@ export class PetManager {
     this.approach?.dispose();
     this.approachOverlay.close();
     this.approachExternalSignals.dispose();
+    this.releaseAnchorPauseWatch();
     this.roamSupervisor.dispose();
   }
 
@@ -995,6 +1052,7 @@ export class PetManager {
   private resetAfterClose(reason: PetCloseReason | null = null): void {
     // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
     this.stopMotionForLifecycle('close');
+    this.releaseAnchorPauseWatch();
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
     this.directiveReady = false;
     this.currentRig = null;
