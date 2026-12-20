@@ -26,6 +26,8 @@ export interface PerformanceIntent {
   sceneId?: string;
   runId?: string;
   requestId?: string;
+  /** v7.71 U5-1：v7.10 工具调用关联；仅可信适配器写入，不读取模型 payload。 */
+  callId?: string;
   activityId?: string;
   kind: string;
   /** 旧 cue/action 原样保留；适配器不得改写其时间、文本、道具或坐标。 */
