@@ -27,7 +27,8 @@ function makeRig(): { vrm: VRM; nodes: Record<string, THREE.Object3D> } {
     const foot = add(`${side}Foot`, lower, 0, -0.39, -0.04);
     add(`${side}Toes`, foot, 0, 0, 0.07);
     const arm = add(`${side}UpperArm`, spine, side === 'left' ? 0.2 : -0.2, 0.4, 0);
-    add(`${side}LowerArm`, arm, 0, -0.25, 0);
+    const lowerArm = add(`${side}LowerArm`, arm, 0, -0.25, 0);
+    add(`${side}Hand`, lowerArm, 0, -0.2, 0);
   }
   scene.updateMatrixWorld(true);
   return {
@@ -221,7 +222,7 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
       .not.toBe('locomotion:gait');
   });
 
-  it('产品漫游摆臂按层内缩放收窄（避免踏正步），并记录 blocked 快照供主进程暂停窗移', () => {
+  it('产品漫游摆臂按层内缩放收窄并以前后对称中心摆动，记录 blocked 快照供主进程暂停窗移', () => {
     const { vrm, nodes } = makeRig();
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
     layer.recapture();
@@ -229,13 +230,24 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     const motion = moving({ movementId: 'roam-arm-scale' });
     layer.applyFrame(1 / 30, motion, false);
     let maxAngle = 0;
+    let maxForward = 0;
+    let minForward = 0;
     for (let i = 0; i < 90; i += 1) {
       layer.applyFrame(1 / 30, motion, false);
       maxAngle = Math.max(maxAngle, nodes.leftUpperArm!.quaternion.angleTo(baseline));
+      // yaw=+π/2 时身体前向为 +X；手腕相对肩的前向位移应前后对称（含中心偏置）。
+      const shoulder = nodes.leftUpperArm!.getWorldPosition(new THREE.Vector3());
+      const hand = nodes.leftHand!.getWorldPosition(new THREE.Vector3());
+      const forward = hand.x - shoulder.x;
+      maxForward = Math.max(maxForward, forward);
+      minForward = Math.min(minForward, forward);
     }
     expect(maxAngle).toBeGreaterThan(0.08);
-    expect(maxAngle).toBeLessThanOrEqual(0.48 * ROAMING_ARM_SWING_SCALE + 0.03);
+    expect(maxAngle).toBeLessThanOrEqual(0.48 * ROAMING_ARM_SWING_SCALE + 0.08);
     expect(ROAMING_ARM_SWING_SCALE).toBeLessThan(0.5);
+    expect(maxForward).toBeGreaterThan(0.04);
+    expect(minForward).toBeLessThan(-0.04);
+    expect(Math.abs(maxForward + minForward)).toBeLessThan(0.03);
     layer.applyFrame(1 / 30, motion, true);
     expect(layer.snapshot().blocked).toBe(true);
     layer.applyFrame(1 / 30, motion, false);

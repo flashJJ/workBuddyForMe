@@ -16,10 +16,13 @@ import {
   type GaitProfile, type GaitState,
 } from '../gait-trajectory';
 import { LOCOMOTION_ROOT_BONES, LOCOMOTION_UPPER_BONES, type LocomotionOwnership } from '../compat/ownership';
+import {
+  computeRoamingArmBias, ROAMING_ARM_SWING_SCALE, shapeRoamingGaitPose,
+  type RoamingArmBias, type RoamingArmEndpoints,
+} from './roaming-gait-shape';
 
+export { ROAMING_ARM_SWING_SCALE };
 export const ROAMING_STOP_MAX_MS = 300;
-/** 产品漫游层摆臂缩放：冻结工装 profile 0.48rad 对桌宠观感过大（像踏正步），仅本层收窄，不改冻结阈值。 */
-export const ROAMING_ARM_SWING_SCALE = 0.4;
 /**
  * 产品帧里 gaze/attention 可能常驻：脊柱仍让给 gaze/pose 通道；
  * 但手臂没有 prop/script/gesture（blocked 已排除），允许反向摆动。
@@ -91,6 +94,7 @@ export class RoamingGaitLayer {
   private appliedFrames = 0;
   private blocked = false;
   private baselineMovementId: string | null = null;
+  private armBias: RoamingArmBias = { left: 0, right: 0 };
 
   constructor(
     private readonly vrm: VRM,
@@ -126,7 +130,31 @@ export class RoamingGaitLayer {
     this.state = active && previousState ? previousState : createGaitState(captured.rig);
     this.lastSupportBoth = false;
     this.baselineMovementId = active ? previousMovement : null;
+    // 只有新捕获的 idle 基线才重新量垂臂手线；行走中 resize 重捕获保留旧中心偏置。
+    if (!previous || options.refreshLocalBaseline === true) {
+      this.armBias = this.measureArmBias(captured.forwardAxis);
+    }
     return Boolean(this.profile && this.state);
+  }
+
+  private measureArmBias(forward: { x: number; y: number; z: number }): RoamingArmBias {
+    const point = (name: string): { x: number; y: number; z: number } | null => {
+      const node = this.vrm.humanoid?.getNormalizedBoneNode?.(name as never);
+      if (!node) return null;
+      node.updateWorldMatrix(true, false);
+      const e = node.matrixWorld.elements;
+      return { x: e[12]!, y: e[13]!, z: e[14]! };
+    };
+    const arm = (side: 'left' | 'right'): RoamingArmEndpoints | null => {
+      const shoulder = point(`${side}UpperArm`);
+      const hand = point(`${side}Hand`);
+      return shoulder && hand ? { shoulder, hand } : null;
+    };
+    return computeRoamingArmBias(
+      forward,
+      { left: arm('left'), right: arm('right') },
+      this.profile?.armSwingRad ?? 0.48,
+    );
   }
 
   /** 相机在构造后由取景改为 z=3 等，必须按当前相机重算，不能锁死预取景值。 */
@@ -245,13 +273,10 @@ export class RoamingGaitLayer {
     this.state = next.state;
     this.lastSupportBoth = Boolean(next.pose.support.left.stance && next.pose.support.right.stance);
     const ownership = armsAllowed ? ARMS_SWING_OWNERSHIP : LEGS_ONLY_OWNERSHIP;
-    const pose = {
-      ...next.pose,
-      armSwing: {
-        left: next.pose.armSwing.left * ROAMING_ARM_SWING_SCALE,
-        right: next.pose.armSwing.right * ROAMING_ARM_SWING_SCALE,
-      },
-    };
+    const pose = shapeRoamingGaitPose({
+      pose: next.pose, state: next.state, rig: this.captured.rig,
+      profile: this.profile, armBias: this.armBias,
+    });
     const applied = applyGaitPose(this.captured, this.vrm.scene, pose, ownership);
     if (applied.errors === 0) this.appliedFrames += 1;
     return applied.errors === 0;
