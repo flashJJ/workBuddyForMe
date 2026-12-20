@@ -174,10 +174,11 @@ export function PetStage({
   });
   const screenAttentionResolver = usePetScreenAttention({ target: effectiveAttentionTarget, getAttentionView });
   const resolvedAttentionScreen = resolveAttentionScreen ?? screenAttentionResolver;
-  const [rigReadyTick, setRigReadyTick] = React.useState(0);
+  const [rigReady, setRigReady] = React.useState<{ modelId: string; tick: number } | null>(null);
+  const rigReadyTick = rigReady && rigReady.modelId === modelId ? rigReady.tick : 0;
   const directiveReady = settingsQuery.status !== 'pending' && (!isVrmAvatarId(modelId) || rigReadyTick > 0);
   usePetRigReport(modelId, controllerRef, rigReadyTick);
-  usePetRoamingMotion(controllerRef, modelId);
+  usePetRoamingMotion(controllerRef, modelId, directiveReady);
   usePetRoamingConfig();
   const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
   const runGeneration = generated.generate;
@@ -303,7 +304,7 @@ export function PetStage({
   const { presenceState, typing, reportFirstTouch } = usePetStageRuntime({
     workState: workView.base,
     // 勿扰只压主动搭话与演出：打字/工作态是非语言反馈，用户在场时应保留
-    canPlay: voiceState === 'idle' && !sleeping,
+    canPlay: directiveReady && voiceState === 'idle' && !sleeping,
     quiet,
     isScriptPlaying: () => script.isPlaying(),
     controllerRef,
@@ -504,7 +505,7 @@ export function PetStage({
           getLevel={getLevel}
           speaking={voiceState === 'speaking'}
           controllerRef={controllerRef}
-          onReady={() => setRigReadyTick((value) => value + 1)}
+          onReady={() => setRigReady((prev) => ({ modelId, tick: (prev?.modelId === modelId ? prev.tick : 0) + 1 }))}
           interactive={true}
           mood={mood}
           relationshipLevel={relationshipLevel}

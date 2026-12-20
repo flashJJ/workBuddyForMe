@@ -18,9 +18,12 @@ interface RoamingControllerLike {
 export function usePetRoamingMotion(
   controllerRef: { readonly current: unknown },
   modelId: string,
+  ready = true,
 ): void {
   const trackerRef = React.useRef<PetRoamingMotionTracker | null>(null);
   if (!trackerRef.current) trackerRef.current = new PetRoamingMotionTracker();
+  const readyRef = React.useRef(ready);
+  readyRef.current = ready;
   React.useEffect(() => {
     const tracker = trackerRef.current!;
     tracker.reset();
@@ -31,13 +34,17 @@ export function usePetRoamingMotion(
     let raf = 0;
     let reportedBlocked: boolean | null = null;
     const sync = () => {
-      const state = tracker.read(performance.now());
       const controller = controllerRef.current as RoamingControllerLike | null;
-      controller?.setRoamingMotion?.(state);
-      const blocked = Boolean(controller?.roamingDebug?.blocked);
-      if (blocked !== reportedBlocked) {
-        reportedBlocked = blocked;
-        bridge?.reportRoamingBlocked?.(blocked);
+      if (!readyRef.current) {
+        // 页面/模型未加载完：不驱动步态，等待 ready=true 后再恢复
+        controller?.setRoamingMotion?.(null);
+      } else {
+        controller?.setRoamingMotion?.(tracker.read(performance.now()));
+        const blocked = Boolean(controller?.roamingDebug?.blocked);
+        if (blocked !== reportedBlocked) {
+          reportedBlocked = blocked;
+          bridge?.reportRoamingBlocked?.(blocked);
+        }
       }
       raf = requestAnimationFrame(sync);
     };
@@ -46,8 +53,12 @@ export function usePetRoamingMotion(
       if (raf) cancelAnimationFrame(raf);
       unsubscribe?.();
       if (reportedBlocked === true) bridge?.reportRoamingBlocked?.(false);
+      bridge?.reportRoamingReady?.(false);
       const controller = controllerRef.current as RoamingControllerLike | null;
       controller?.setRoamingMotion?.(null);
     };
   }, [controllerRef, modelId]);
+  React.useEffect(() => {
+    getPetBridge()?.reportRoamingReady?.(ready);
+  }, [ready]);
 }

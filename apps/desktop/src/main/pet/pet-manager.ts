@@ -412,6 +412,11 @@ export class PetManager {
     this.roamSupervisor.reportConfig(raw);
   }
 
+  /** 渲染层/模型加载完成状态：未完成前不启动（并在被重新加载时暂停）漫步窗移 */
+  reportRoamingReady(ready: boolean): void {
+    this.roamSupervisor.setRendererReady(ready);
+  }
+
   /** 渲染层步态因行为/脚本/手势/坐姿等让位时暂停窗移，避免“窗口在走但角色待机” */
   reportRoamingBlocked(blocked: boolean): void {
     this.roamSupervisor.setRendererBlocked(blocked);
@@ -844,6 +849,7 @@ export class PetManager {
         controlApproach: (raw) => this.controlApproach(raw),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
         reportRoamingConfig: (raw) => this.reportRoamingConfig(raw),
+        reportRoamingReady: (ready) => this.reportRoamingReady(ready),
         reportRoamingBlocked: (blocked) => this.reportRoamingBlocked(blocked),
         returnRoamHome: () => this.returnRoamHomeByUser(),
       },

@@ -120,6 +120,7 @@ describe('v7.8 Task 6 漫游主管（TR-6.1/6.2/6.3）', () => {
     expect(h.listeners.size).toBe(0);
     expect(h.supervisor.reportConfig({ enabled: 'yes', scope: 'current-display', pausePolicy: 'conservative' })).toBe(false);
     expect(h.calls).toEqual([]);
+    h.supervisor.setRendererReady(true);
 
     expect(h.config(true)).toBe(true);
     expect(h.calls).toEqual(['start']);
@@ -240,6 +241,8 @@ describe('v7.8 Task 6 漫游主管（TR-6.1/6.2/6.3）', () => {
     h.setOpen(true);
     h.setState('stopped');
     h.supervisor.onWindowAttached();
+    expect(h.calls.at(-1)).not.toBe('start');
+    h.supervisor.setRendererReady(true);
     expect(h.calls.at(-1)).toBe('start');
     expect(h.listeners.size).toBe(1);
   });
@@ -263,6 +266,13 @@ describe('v7.8 Task 6 漫游主管（TR-6.1/6.2/6.3）', () => {
     h.clock.advance(PET_ROAMING_RESUME_GRACE_MS * 2);
     expect(h.calls.filter((c) => c === 'start')).toHaveLength(2);
   });
+
+  it('渲染层未就绪不启动/暂停漫游，就绪后直接启动或恢复', () => {
+    const h = createHarness(); h.supervisor.onWindowAttached(); h.config(true); expect(h.calls).toEqual([]);
+    h.supervisor.setRendererReady(true); expect(h.calls).toEqual(['start']);
+    h.setState('moving'); h.supervisor.setRendererReady(false); expect(h.calls).toEqual(['start', 'pause:busy']);
+    h.supervisor.setRendererReady(true); expect(h.calls).toEqual(['start', 'pause:busy', 'resume']);
+    expect(h.supervisor.getSnapshot().reasons).not.toContain('busy'); });
 
   it('渲染层步态让位（busy）暂停窗移，解除后经宽限恢复；未开启/重复上报幂等', () => {
     const h = createHarness();

@@ -24,6 +24,7 @@ export class PetRoamingSupervisor {
   private pausedByUser = false;
   /** 渲染层报告步态因行为/脚本/手势/坐姿等让位：暂停窗移，待让位解除并宽限后恢复 */
   private rendererBlocked = false;
+  private rendererReady = true;
   /** 用户/窗口刚就绪，尚未成功启动过一次漫游 */
   private armed = false;
   private gate: PetRoamingResumeGateState = createPetRoamingResumeGateState();
@@ -71,6 +72,7 @@ export class PetRoamingSupervisor {
     this.resetGate();
     this.pausedByUser = false;
     this.rendererBlocked = false;
+    this.rendererReady = false;
     this.armed = this.config.enabled;
     this.sync('window-attached');
   }
@@ -81,6 +83,7 @@ export class PetRoamingSupervisor {
     this.clearTimer();
     this.resetGate();
     this.rendererBlocked = false;
+    this.rendererReady = false;
     this.armed = this.config.enabled;
     if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState())) this.deps.host.stopRoam('window-closed');
   }
@@ -119,6 +122,12 @@ export class PetRoamingSupervisor {
     }
     this.attach();
     const state = this.deps.host.getRoamState();
+    if (!this.rendererReady) { // 加载未完成：不启动，正在走则暂停；就绪后直接启动/恢复
+      this.clearTimer(); this.resetGate();
+      this.armed = this.config.enabled && !this.pausedByUser;
+      if (ROAM_PAUSABLE_STATES.has(state)) this.deps.host.pauseRoam('busy');
+      return;
+    }
     const decision = evaluatePetRoamingPause(this.deps.signals.read(), this.config.pausePolicy);
     if (this.pausedByUser || this.rendererBlocked || decision.paused) {
       const reasons: PetRoamingPauseReason[] = [...decision.reasons];
@@ -202,6 +211,12 @@ export class PetRoamingSupervisor {
     if (this.disposed || this.rendererBlocked === blocked) return;
     this.rendererBlocked = blocked;
     this.sync('renderer-block');
+  }
+
+  /** 渲染层/模型加载完成状态（去重；加载完成前不启动/暂停窗移） */
+  setRendererReady(ready: boolean): void {
+    if (this.disposed || this.rendererReady === ready) return;
+    this.rendererReady = ready; this.sync('renderer-ready');
   }
 
   isAvailable(): boolean {

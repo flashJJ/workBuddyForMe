@@ -94,6 +94,8 @@ export interface WbfmPetBridge {
   onRoamingMotion?(cb: (event: PetRoamingMotionEvent) => void): () => void;
   /** v7.8 Task 6：桌宠窗读取 voice settings 后上报漫游开关/范围/暂停策略（默认关闭） */
   reportRoamingConfig?(settings: PetRoamingConfig): void;
+  /** 桌宠窗模型/舞台加载完成（true）或卸载/重载中（false）：加载完成前主进程不得启动窗移/动作 */
+  reportRoamingReady?(ready: boolean): void;
   /** 桌宠窗上报步态因行为/脚本/手势/坐姿等让位（主进程据此暂停窗移，避免窗口空走） */
   reportRoamingBlocked?(blocked: boolean): void;
   /** v7.8 Task 6：主窗设置「停止并回到默认位置」→ 停止漫步并安全归位（返回是否已受理） */

@@ -17,12 +17,13 @@ import {
 } from '../gait-trajectory';
 import { LOCOMOTION_ROOT_BONES, LOCOMOTION_UPPER_BONES, type LocomotionOwnership } from '../compat/ownership';
 import {
-  computeRoamingArmBias, createStandingRoamingState, resolveRoamingGaitProfile,
-  ROAMING_ARM_SWING_SCALE, shapeRoamingGaitPose,
-  type RoamingArmBias, type RoamingArmEndpoints,
+  createStandingRoamingState, deriveRoamingDipToMeters, resolveRoamingGaitProfile,
+  ROAMING_ARM_SWING_SCALE, shapeRoamingGaitPose, type RoamingArmBias,
 } from './roaming-gait-shape';
+import { measureRoamingArmBias } from './roaming-arm-bias';
+import { applyStandingPivotPose, pivotYaw, RoamingYawPivot } from './roaming-turn';
 
-export { ROAMING_ARM_SWING_SCALE };
+export { deriveRoamingDipToMeters, ROAMING_ARM_SWING_SCALE };
 export const ROAMING_STOP_MAX_MS = 300;
 /**
  * 产品帧里 gaze/attention 可能常驻：脊柱仍让给 gaze/pose 通道；
@@ -58,17 +59,6 @@ export function isRoamingGaitBlocked(input: RoamingBlockInput): boolean {
     input.stageMoving || input.propHold;
 }
 
-/** 与 Task 1 相机投影标定同式：dipToMeters = 1 / (hostH / (2|z|tan(fov/2)))。 */
-export function deriveRoamingDipToMeters(
-  camera: { fov?: number; position?: { z?: number } }, hostHeight = 481,
-): number {
-  const fov = ((camera?.fov && camera.fov > 0 ? camera.fov : 35) * Math.PI) / 180;
-  const z = Math.abs(camera?.position?.z ?? 3) || 3;
-  const height = hostHeight > 0 ? hostHeight : 481;
-  const pixels = height / (2 * z * Math.tan(fov / 2));
-  return pixels > 0 ? 1 / pixels : 0.00393304;
-}
-
 export interface RoamingGaitSnapshot {
   ready: boolean;
   moving: boolean;
@@ -96,6 +86,10 @@ export class RoamingGaitLayer {
   private blocked = false;
   private baselineMovementId: string | null = null;
   private armBias: RoamingArmBias = { left: 0, right: 0 };
+  private readonly yawPivot = new RoamingYawPivot();
+  private turnBack = false;
+  private turnBackFromYaw = 0;
+  private turnBackStartMs = 0;
 
   constructor(
     private readonly vrm: VRM,
@@ -133,29 +127,9 @@ export class RoamingGaitLayer {
     this.baselineMovementId = active ? previousMovement : null;
     // 只有新捕获的 idle 基线才重新量垂臂手线；行走中 resize 重捕获保留旧中心偏置。
     if (!previous || options.refreshLocalBaseline === true) {
-      this.armBias = this.measureArmBias(captured.forwardAxis);
+      this.armBias = measureRoamingArmBias(this.vrm, captured.forwardAxis, this.profile?.armSwingRad ?? 0.48);
     }
     return Boolean(this.profile && this.state);
-  }
-
-  private measureArmBias(forward: { x: number; y: number; z: number }): RoamingArmBias {
-    const point = (name: string): { x: number; y: number; z: number } | null => {
-      const node = this.vrm.humanoid?.getNormalizedBoneNode?.(name as never);
-      if (!node) return null;
-      node.updateWorldMatrix(true, false);
-      const e = node.matrixWorld.elements;
-      return { x: e[12]!, y: e[13]!, z: e[14]! };
-    };
-    const arm = (side: 'left' | 'right'): RoamingArmEndpoints | null => {
-      const shoulder = point(`${side}UpperArm`);
-      const hand = point(`${side}Hand`);
-      return shoulder && hand ? { shoulder, hand } : null;
-    };
-    return computeRoamingArmBias(
-      forward,
-      { left: arm('left'), right: arm('right') },
-      this.profile?.armSwingRad ?? 0.48,
-    );
   }
 
   /** 相机在构造后由取景改为 z=3 等，必须按当前相机重算，不能锁死预取景值。 */
@@ -190,6 +164,10 @@ export class RoamingGaitLayer {
       this.settling = false;
       this.settleMs = 0;
       this.baselineMovementId = null;
+      this.yawPivot.reset();
+      this.turnBack = false;
+      this.turnBackStartMs = 0;
+      this.lastYaw = 0;
       if (this.state) this.state = { ...this.state, speed: 0, turnRate: 0 };
       return false;
     }
@@ -199,40 +177,67 @@ export class RoamingGaitLayer {
       this.lastDirection = direction;
       // VRM0 已由 VRMUtils.rotateVRM0 旋转归一化，captured.forwardAxis 与
       // VRM1 同为局部 +Z；窗口向右（世界 +X）对应 +π/2，向左 -π/2。
-      this.lastYaw = direction > 0 ? Math.PI / 2 : -Math.PI / 2;
-      // 仅从静止 idle 起步时刷新 local 基线（此时 idle 手臂已写入，不是首帧前
-      // T/A-pose）。连续行走中换 movementId 不能把当前迈步姿态误捕成腿部基线。
-      if (this.baselineMovementId !== motion.movementId) {
-        const startingFromIdle = !this.moving && !this.settling && (this.state?.speed ?? 0) <= 1e-6;
-        if (startingFromIdle && this.recapture({ refreshLocalBaseline: true }) && this.captured) {
-          // 起走回到双脚站立位并按新朝向写落点；不能沿用上一段遗留的相位/根位移。
-          this.state = createStandingRoamingState(this.captured.rig, this.lastYaw) ?? this.state;
-        }
-        this.baselineMovementId = motion.movementId;
-      }
-      const speedWorld = Math.min(this.profile.maxSpeed,
-        Math.max(0, motion.actualSpeedDip * this.currentDipToMeters()));
+      const targetYaw = direction > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const startingFromIdle = !this.moving && !this.settling && !this.yawPivot.active &&
+        (this.state?.speed ?? 0) <= 1e-6;
       this.moving = true;
       this.settling = false;
       this.settleMs = 0;
+      this.turnBack = false;
+      if (startingFromIdle && this.recapture({ refreshLocalBaseline: true }) && this.captured) {
+        // 从 idle 正面起走：先把双脚对齐 idle 朝向，再原地平滑转到行走朝向，避免瞬间切侧面。
+        this.state = createStandingRoamingState(this.captured.rig, 0) ?? this.state;
+        this.lastYaw = 0;
+        this.yawPivot.start(0, targetYaw);
+      }
+      this.baselineMovementId = motion.movementId;
+      if (this.yawPivot.active) {
+        if (Math.abs(this.yawPivot.target - targetYaw) > 1e-4) this.yawPivot.start(this.lastYaw, targetYaw);
+        const pivot = this.yawPivot.advance(stepDt * 1000);
+        this.lastYaw = pivot.done ? targetYaw : pivot.yaw;
+        const applied = this.applyStandingPivot(pivot.yaw, armsAllowed);
+        return applied;
+      }
+      this.lastYaw = targetYaw;
+      const speedWorld = Math.min(this.profile.maxSpeed,
+        Math.max(0, motion.actualSpeedDip * this.currentDipToMeters()));
       return this.stepAndApply(stepDt, speedWorld, armsAllowed);
     }
-    if (this.moving || this.settling) {
+    if (this.moving || this.settling || this.yawPivot.active) {
       this.moving = false;
       this.settling = true;
+      if (this.yawPivot.active) {
+        this.yawPivot.reset();
+        this.turnBack = Math.abs(this.lastYaw) > 0.01;
+        this.turnBackFromYaw = this.lastYaw;
+        this.turnBackStartMs = this.settleMs;
+      }
       this.settleMs += stepDt * 1000;
-      if (this.settleMs >= ROAMING_STOP_MAX_MS) {
-        this.settling = false;
-        this.settleMs = 0;
-        this.baselineMovementId = null;
+      if (!this.turnBack && this.settleMs >= ROAMING_STOP_MAX_MS) {
+        this.settling = false; this.settleMs = 0; this.baselineMovementId = null; this.lastYaw = 0;
         return false;
       }
+      if (this.turnBack) {
+        // 停稳后在 ≤300ms 总预算内把朝向平滑转回待机正面，避免瞬间切回 idle。
+        const span = Math.max(1, ROAMING_STOP_MAX_MS - this.turnBackStartMs);
+        const yaw = pivotYaw(this.turnBackFromYaw, 0, (this.settleMs - this.turnBackStartMs) / span);
+        this.lastYaw = yaw;
+        const applied = this.applyStandingPivot(yaw, armsAllowed);
+        if (this.settleMs >= ROAMING_STOP_MAX_MS || Math.abs(yaw) < 1e-3) {
+          this.turnBack = false; this.settling = false; this.settleMs = 0;
+          this.lastYaw = 0; this.baselineMovementId = null;
+        }
+        return applied;
+      }
       const applied = this.stepAndApply(stepDt, 0, armsAllowed);
-      if (this.state.speed <= 1e-4 && this.state.speed === 0) {
-        // 姿态已到双支撑 / speed=0：本帧写完，下一帧交还待机（≤300ms）
-        const settled = applied && this.lastPoseSupportBoth();
-        // 停稳释放后清 movementId：下次起走（含同 movementId 转向）按新朝向重建站立态与手臂基线。
-        if (settled) { this.settling = false; this.settleMs = 0; this.baselineMovementId = null; }
+      if (this.state.speed <= 1e-4 && this.state.speed === 0 && applied && this.lastPoseSupportBoth()) {
+        if (Math.abs(this.lastYaw) > 0.01 && this.settleMs < ROAMING_STOP_MAX_MS) {
+          this.turnBack = true;
+          this.turnBackFromYaw = this.lastYaw;
+          this.turnBackStartMs = this.settleMs;
+          return applied;
+        }
+        this.settling = false; this.settleMs = 0; this.baselineMovementId = null; this.lastYaw = 0;
       }
       return applied;
     }
@@ -261,6 +266,17 @@ export class RoamingGaitLayer {
 
   private lastPoseSupportBoth(): boolean {
     return this.lastSupportBoth;
+  }
+
+  private applyStandingPivot(yaw: number, armsAllowed: boolean): boolean {
+    if (!this.captured || !this.profile) return false;
+    const ownership = armsAllowed ? ARMS_SWING_OWNERSHIP : LEGS_ONLY_OWNERSHIP;
+    const pivot = applyStandingPivotPose(this.captured, this.vrm.scene, this.profile, yaw, this.armBias, ownership);
+    if (!pivot) return false;
+    this.state = pivot.state;
+    this.lastSupportBoth = true;
+    if (pivot.applied) this.appliedFrames += 1;
+    return pivot.applied;
   }
 
   private stepAndApply(dt: number, targetSpeed: number, armsAllowed: boolean): boolean {

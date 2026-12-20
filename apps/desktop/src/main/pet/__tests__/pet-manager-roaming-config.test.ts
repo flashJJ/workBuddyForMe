@@ -139,6 +139,12 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     ipc.emit('pet:roaming-config', mainSender, enabled);
     expect(manager.getRoamSnapshot().state).toBe('idle');
     ipc.emit('pet:roaming-config', petSender, enabled);
+    // 渲染层尚未加载完成：不启动窗移
+    expect(manager.getRoamSnapshot().state).toBe('idle');
+    ipc.emit('pet:roaming-ready', mainSender, true);
+    ipc.emit('pet:roaming-ready', petSender, 'yes');
+    expect(manager.getRoamSnapshot().state).toBe('idle');
+    ipc.emit('pet:roaming-ready', petSender, true);
     expect(manager.getRoamSnapshot().state).toBe('moving');
     expect(manager.getRoamSnapshot().speedDip).toBe(ROAMING_PRODUCT_SPEED_DIP_PER_S);
     const roamPath = manager.getRoamSnapshot().path;
@@ -162,6 +168,7 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     const { manager, ipc, windows, clock, main } = createManager();
     await manager.open('haru');
     const petSender = windows[0]!.wc;
+    ipc.emit('pet:roaming-ready', petSender, true);
     ipc.emit('pet:roaming-config', petSender, { enabled: true, scope: 'current-display', pausePolicy: 'conservative' });
     expect(manager.getRoamSnapshot().state).toBe('moving');
     ipc.emit('pet:roaming-blocked', main.webContents, true);
@@ -187,6 +194,7 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     await manager.open('haru');
     const petSender = windows[0]!.wc;
     const mainSender = main.webContents;
+    ipc.emit('pet:roaming-ready', petSender, true);
     ipc.emit('pet:roaming-config', petSender, {
       enabled: true, scope: 'current-display', pausePolicy: 'conservative',
     });
@@ -231,10 +239,12 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     clock.advance(1000);
     expect(windows[0]!.setBounds).toHaveBeenCalledTimes(writes);
 
-    // 关闭再打开：已开启配置保留，新窗口继续漫游且尺寸固定
+    // 关闭再打开：已开启配置保留，但新窗口加载完成前不移动，ready 后继续漫游且尺寸固定
     await manager.close();
     await manager.open('haru');
     expect(windows).toHaveLength(2);
+    expect(manager.getRoamSnapshot().state).not.toBe('moving');
+    ipc.emit('pet:roaming-ready', windows[1]!.wc, true);
     expect(manager.getRoamSnapshot().state).toBe('moving');
   });
 });

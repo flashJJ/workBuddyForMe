@@ -173,7 +173,8 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     layer.recapture();
     const before = nodes.hips!.position.toArray();
     expect(layer.willClaim(moving(), true)).toBe(false);
-    layer.applyFrame(1 / 30, moving({ movementId: 'roam-before-block' }), false);
+    const beforeBlock = moving({ movementId: 'roam-before-block' });
+    for (let i = 0; i < 16; i += 1) layer.applyFrame(1 / 30, beforeBlock, false);
     expect(layer.snapshot().speed).toBeGreaterThan(0);
     expect(layer.applyFrame(1 / 30, moving(), true)).toBe(false);
     expect(nodes.hips!.position.toArray()).not.toEqual(before);
@@ -221,7 +222,6 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     expect(propLedger.snapshot.regions.find((r) => r.region === 'leftLeg')?.winner?.owner)
       .not.toBe('locomotion:gait');
   });
-
   it('从待机/让位重新起走第一帧双脚回到站立位，不沿用旧相位/根偏移', () => {
     const { vrm, nodes } = makeRig();
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
@@ -230,21 +230,21 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     for (let i = 0; i < 45; i += 1) layer.applyFrame(1 / 30, first, false);
     layer.applyFrame(1 / 30, first, true);
     // 真实产品让位后由其它层写回待机站姿；这里把所有基线骨骼复位模拟待机。
-    for (const [node, base] of layer.captureDebug!.baselineLocal) {
-      node.position.copy(base.position);
-      node.quaternion.copy(base.quaternion);
-    }
+    for (const [node, base] of layer.captureDebug!.baselineLocal) { node.position.copy(base.position); node.quaternion.copy(base.quaternion); }
     vrm.scene.updateMatrixWorld(true);
-    // 起走第一帧：yaw=+π/2 时身体前向为 +X，两脚前向投影应一致且不踮脚。
+    // 起走先原地平滑转身：第一帧仍近正面站立（不瞬间切侧面），转身完成后双脚对齐行走朝向。
     const resumed = moving({ movementId: 'roam-first-b' });
     expect(layer.applyFrame(1 / 30, resumed, false)).toBe(true);
+    expect(layer.snapshot().yaw).toBeLessThan(0.2);
     const lf = nodes.leftFoot!.getWorldPosition(new THREE.Vector3());
     const rf = nodes.rightFoot!.getWorldPosition(new THREE.Vector3());
-    expect(Math.abs(lf.x - rf.x)).toBeLessThan(0.03);
-    expect(Math.abs(lf.y - rf.y)).toBeLessThan(0.02);
+    expect(Math.abs(lf.x - rf.x)).toBeGreaterThan(0.15);
+    for (let i = 0; i < 12; i += 1) layer.applyFrame(1 / 30, resumed, false);
+    expect(layer.snapshot().yaw).toBeCloseTo(Math.PI / 2, 6);
+    nodes.leftFoot!.getWorldPosition(lf); nodes.rightFoot!.getWorldPosition(rf);
+    expect(Math.abs(lf.x - rf.x)).toBeLessThan(0.03); expect(Math.abs(lf.y - rf.y)).toBeLessThan(0.02);
     layer.dispose();
   });
-
   it('同 movementId 停稳后反向起走：按新朝向重建站立位，不沿用旧方向落点', () => {
     const { vrm, nodes } = makeRig();
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
@@ -257,11 +257,11 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     for (const [node, base] of layer.captureDebug!.baselineLocal) { node.position.copy(base.position); node.quaternion.copy(base.quaternion); }
     vrm.scene.updateMatrixWorld(true);
     const turned = moving({ movementId: 'roam-turn', direction: -1, actualSpeedDip: 10 });
-    expect(layer.applyFrame(1 / 30, turned, false)).toBe(true);
-    const lf = nodes.leftFoot!.getWorldPosition(new THREE.Vector3());
-    const rf = nodes.rightFoot!.getWorldPosition(new THREE.Vector3());
-    // yaw=-π/2 时前向为 -X，两脚前向投影应一致（不因旧落点扭转）
-    expect(Math.abs(lf.x - rf.x)).toBeLessThan(0.03);
+    expect(layer.applyFrame(1 / 30, turned, false)).toBe(true); expect(layer.snapshot().yaw).toBeGreaterThan(-0.2);
+    for (let i = 0; i < 14; i += 1) layer.applyFrame(1 / 30, turned, false);
+    expect(layer.snapshot().yaw).toBeCloseTo(-Math.PI / 2, 6);
+    const lf = nodes.leftFoot!.getWorldPosition(new THREE.Vector3()); const rf = nodes.rightFoot!.getWorldPosition(new THREE.Vector3());
+    expect(Math.abs(lf.x - rf.x)).toBeLessThan(0.03); // yaw=-π/2 时前向为 -X，两脚前向投影一致
     layer.dispose();
   });
 

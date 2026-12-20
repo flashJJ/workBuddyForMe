@@ -26,6 +26,17 @@ export const ROAMING_STANCE_START_PHASE = 0.595;
 export const ARM_CENTER_BASE_WEIGHT = 0.7619;
 export const ARM_CENTER_SWING_WEIGHT = 0.2381;
 
+/** 与 Task 1 相机投影标定同式：dipToMeters = 1 / (hostH / (2|z|tan(fov/2)))。 */
+export function deriveRoamingDipToMeters(
+  camera: { fov?: number; position?: { z?: number } }, hostHeight = 481,
+): number {
+  const fov = ((camera?.fov && camera.fov > 0 ? camera.fov : 35) * Math.PI) / 180;
+  const z = Math.abs(camera?.position?.z ?? 3) || 3;
+  const height = hostHeight > 0 ? hostHeight : 481;
+  const pixels = height / (2 * z * Math.tan(fov / 2));
+  return pixels > 0 ? 1 / pixels : 0.00393304;
+}
+
 export interface RoamingVec3 { x: number; y: number; z: number }
 export interface RoamingArmEndpoints { shoulder: RoamingVec3; hand: RoamingVec3 }
 export interface RoamingArmBias { left: number; right: number }
