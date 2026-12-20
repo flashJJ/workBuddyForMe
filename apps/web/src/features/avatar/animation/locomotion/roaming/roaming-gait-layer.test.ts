@@ -222,6 +222,29 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
       .not.toBe('locomotion:gait');
   });
 
+  it('从待机/让位重新起走第一帧双脚回到站立位，不沿用旧相位/根偏移', () => {
+    const { vrm, nodes } = makeRig();
+    const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
+    layer.recapture();
+    const first = moving({ movementId: 'roam-first-a' });
+    for (let i = 0; i < 45; i += 1) layer.applyFrame(1 / 30, first, false);
+    layer.applyFrame(1 / 30, first, true);
+    // 真实产品让位后由其它层写回待机站姿；这里把所有基线骨骼复位模拟待机。
+    for (const [node, base] of layer.captureDebug!.baselineLocal) {
+      node.position.copy(base.position);
+      node.quaternion.copy(base.quaternion);
+    }
+    vrm.scene.updateMatrixWorld(true);
+    // 起走第一帧：yaw=+π/2 时身体前向为 +X，两脚前向投影应一致且不踮脚。
+    const resumed = moving({ movementId: 'roam-first-b' });
+    expect(layer.applyFrame(1 / 30, resumed, false)).toBe(true);
+    const lf = nodes.leftFoot!.getWorldPosition(new THREE.Vector3());
+    const rf = nodes.rightFoot!.getWorldPosition(new THREE.Vector3());
+    expect(Math.abs(lf.x - rf.x)).toBeLessThan(0.03);
+    expect(Math.abs(lf.y - rf.y)).toBeLessThan(0.02);
+    layer.dispose();
+  });
+
   it('产品漫游摆臂按层内缩放收窄并以前后对称中心摆动，记录 blocked 快照供主进程暂停窗移', () => {
     const { vrm, nodes } = makeRig();
     const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);

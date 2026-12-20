@@ -17,7 +17,8 @@ import {
 } from '../gait-trajectory';
 import { LOCOMOTION_ROOT_BONES, LOCOMOTION_UPPER_BONES, type LocomotionOwnership } from '../compat/ownership';
 import {
-  computeRoamingArmBias, ROAMING_ARM_SWING_SCALE, shapeRoamingGaitPose,
+  computeRoamingArmBias, createStandingRoamingState, resolveRoamingGaitProfile,
+  ROAMING_ARM_SWING_SCALE, shapeRoamingGaitPose,
   type RoamingArmBias, type RoamingArmEndpoints,
 } from './roaming-gait-shape';
 
@@ -194,26 +195,21 @@ export class RoamingGaitLayer {
     }
     const stepDt = Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
     if (motion?.moving) {
-      // 仅从静止 idle 起步时刷新 local 基线（此时 idle 手臂已写入，不是首帧前
-      // T/A-pose）。连续行走中换 movementId 不能把当前迈步姿态误捕成腿部基线。
-      if (this.baselineMovementId !== motion.movementId) {
-        const startingFromIdle = !this.moving && !this.settling && (this.state?.speed ?? 0) <= 1e-6;
-        if (startingFromIdle) {
-          const phase = this.state?.phase ?? 0;
-          const root = this.state?.root ?? { x: 0, z: 0 };
-          const yaw = this.lastYaw;
-          if (this.recapture({ refreshLocalBaseline: true }) && this.state) {
-            // 保留相位/根位移进度，只替换几何与 local 姿态基线。
-            this.state = { ...this.state, phase, root, yaw };
-          }
-        }
-        this.baselineMovementId = motion.movementId;
-      }
       const direction: 1 | -1 = motion.direction === 0 ? this.lastDirection : motion.direction;
       this.lastDirection = direction;
       // VRM0 已由 VRMUtils.rotateVRM0 旋转归一化，captured.forwardAxis 与
       // VRM1 同为局部 +Z；窗口向右（世界 +X）对应 +π/2，向左 -π/2。
       this.lastYaw = direction > 0 ? Math.PI / 2 : -Math.PI / 2;
+      // 仅从静止 idle 起步时刷新 local 基线（此时 idle 手臂已写入，不是首帧前
+      // T/A-pose）。连续行走中换 movementId 不能把当前迈步姿态误捕成腿部基线。
+      if (this.baselineMovementId !== motion.movementId) {
+        const startingFromIdle = !this.moving && !this.settling && (this.state?.speed ?? 0) <= 1e-6;
+        if (startingFromIdle && this.recapture({ refreshLocalBaseline: true }) && this.captured) {
+          // 起走回到双脚站立位并按新朝向写落点；不能沿用上一段遗留的相位/根位移。
+          this.state = createStandingRoamingState(this.captured.rig, this.lastYaw) ?? this.state;
+        }
+        this.baselineMovementId = motion.movementId;
+      }
       const speedWorld = Math.min(this.profile.maxSpeed,
         Math.max(0, motion.actualSpeedDip * this.currentDipToMeters()));
       this.moving = true;
@@ -268,14 +264,15 @@ export class RoamingGaitLayer {
   private stepAndApply(dt: number, targetSpeed: number, armsAllowed: boolean): boolean {
     if (!this.captured || !this.profile || !this.state) return false;
     const seeded: GaitState = { ...this.state, yaw: this.lastYaw };
-    const next = stepGaitState(seeded, { speed: targetSpeed, turnRate: 0 }, dt, this.captured.rig, this.profile);
+    const profile = resolveRoamingGaitProfile(this.profile, this.captured.rig, targetSpeed);
+    const next = stepGaitState(seeded, { speed: targetSpeed, turnRate: 0 }, dt, this.captured.rig, profile);
     if (!next) return false;
     this.state = next.state;
     this.lastSupportBoth = Boolean(next.pose.support.left.stance && next.pose.support.right.stance);
     const ownership = armsAllowed ? ARMS_SWING_OWNERSHIP : LEGS_ONLY_OWNERSHIP;
     const pose = shapeRoamingGaitPose({
       pose: next.pose, state: next.state, rig: this.captured.rig,
-      profile: this.profile, armBias: this.armBias,
+      profile, armBias: this.armBias,
     });
     const applied = applyGaitPose(this.captured, this.vrm.scene, pose, ownership);
     if (applied.errors === 0) this.appliedFrames += 1;

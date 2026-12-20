@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createGaitProfile, createGaitState, stepGaitState } from '../gait-trajectory';
 import {
-  computeRoamingArmBias, ROAMING_ARM_SWING_SCALE,
-  ROAMING_SWING_LIFT_SCALE, ROAMING_SWING_LIFT_PEAK_DELAY, shapeRoamingGaitPose,
+  computeRoamingArmBias, createStandingRoamingState, resolveRoamingGaitProfile,
+  ROAMING_ARM_SWING_SCALE, ROAMING_CADENCE_SCALE, ROAMING_MAX_STRIDE_RATIO,
+  ROAMING_STANCE_START_PHASE, ROAMING_SWING_LIFT_PEAK, ROAMING_SWING_LIFT_SCALE,
+  shapeRoamingGaitPose,
 } from './roaming-gait-shape';
 
 const rig = {
@@ -72,6 +74,38 @@ describe('产品漫游步态外形修正（roaming-gait-shape）', () => {
     expect(after.y).toBeGreaterThan(before.y);
     expect(after.z).toBeLessThan(before.z);
     expect(after.y).toBeLessThanOrEqual(profile.swingHeight * ROAMING_SWING_LIFT_SCALE + 1e-6);
-    expect(ROAMING_SWING_LIFT_PEAK_DELAY).toBeGreaterThan(1);
+    expect(ROAMING_SWING_LIFT_PEAK).toBeGreaterThan(0.5);
+  });
+
+  it('步频放慢拉长步幅，且速度超过可达步幅上限时自动提速', () => {
+    const base = createGaitProfile(rig)!;
+    const slow = resolveRoamingGaitProfile(base, rig, 0.2);
+    expect(slow.cadenceHz).toBeCloseTo(base.cadenceHz * ROAMING_CADENCE_SCALE, 6);
+    expect(0.2 / slow.cadenceHz).toBeGreaterThan(0.2 / base.cadenceHz);
+    const fast = resolveRoamingGaitProfile(base, rig, 0.35);
+    const maxStride = (rig.upperLegLength + rig.lowerLegLength) * ROAMING_MAX_STRIDE_RATIO;
+    expect(fast.cadenceHz).toBeGreaterThan(slow.cadenceHz);
+    expect(fast.cadenceHz).toBeLessThanOrEqual(base.cadenceHz);
+    expect(0.35 / fast.cadenceHz).toBeLessThanOrEqual(maxStride + 1e-9);
+  });
+
+  it('起走站立态按新朝向摆放双脚、相位双脚支撑且第一帧不前后错位/不踮脚', () => {
+    const profile = createGaitProfile(rig)!;
+    for (const yaw of [Math.PI / 2, -Math.PI / 2]) {
+      const state = createStandingRoamingState(rig, yaw)!;
+      expect(state.phase).toBe(ROAMING_STANCE_START_PHASE);
+      expect(state.root).toEqual({ x: 0, z: 0 });
+      // 世界落点按 yaw 旋转后，局部仍回到站立位：两脚前向相同、左右对称。
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      const local = (p: { x: number; z: number }) => ({ x: p.x * c - p.z * s, z: p.x * s + p.z * c });
+      const l = local(state.feet.left.plant), r = local(state.feet.right.plant);
+      expect(l.z).toBeCloseTo(rig.footForwardOffset, 6);
+      expect(r.z).toBeCloseTo(rig.footForwardOffset, 6);
+      expect(l.x - r.x).toBeCloseTo(rig.footHalfWidth * 2, 6);
+      const next = stepGaitState(state, { speed: 0.2 }, 0, rig, profile)!;
+      expect(next.pose.feet.left.pitchRad).toBe(0);
+      expect(next.pose.feet.right.pitchRad).toBe(0);
+      expect(Math.abs(next.pose.feet.left.target.z - next.pose.feet.right.target.z)).toBeLessThan(0.03);
+    }
   });
 });

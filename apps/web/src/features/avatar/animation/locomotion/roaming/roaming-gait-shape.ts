@@ -4,14 +4,22 @@
  * - 小腿：延后摆动脚的抬升峰值并放大抬腿、延迟前送，让小腿在落地前呈扇形收拢再落地。
  */
 import { normalizeGaitPhase } from '../gait-phase';
+import { createGaitState } from '../gait-trajectory';
 import type {
   GaitFootTarget, GaitPose, GaitProfile, GaitRigGeometry, GaitSide, GaitState,
 } from '../gait-trajectory';
 
 export const ROAMING_ARM_SWING_SCALE = 0.4;
 export const ROAMING_SWING_LIFT_SCALE = 1.45;
-export const ROAMING_SWING_LIFT_PEAK_DELAY = 1.8;
-export const ROAMING_SWING_EASE_POWER = 1.7;
+/** 摆动脚抬升峰值位置：快速抬起保证蹬离后小腿有屈曲空间，峰值后稳降形成收拢扇形。 */
+export const ROAMING_SWING_LIFT_PEAK = 0.6;
+export const ROAMING_SWING_EASE_POWER = 1.35;
+/** 产品漫游步频缩放：冻结 1Hz 下慢窗速步幅过短（落脚点短、像原地踏），放慢步频拉大前后步幅。 */
+export const ROAMING_CADENCE_SCALE = 0.58;
+/** 最大步幅占腿长比例：保证蹬离与落脚两端都留在 IK 可达范围内。 */
+export const ROAMING_MAX_STRIDE_RATIO = 0.78;
+/** 起走站立相位：双脚均在支撑期且已过脚跟放平（pitch=0），从静止起步不出现第一帧脚尖倾斜。 */
+export const ROAMING_STANCE_START_PHASE = 0.595;
 /** 摆臂中心偏置由「肩摆 ±A + 仅前摆屈肘」极值对称推导：b = 0.7619θ0 + 0.2381A。 */
 export const ARM_CENTER_BASE_WEIGHT = 0.7619;
 export const ARM_CENTER_SWING_WEIGHT = 0.2381;
@@ -59,6 +67,46 @@ export interface RoamingPoseShapeInput {
   armBias: RoamingArmBias;
 }
 
+/** 按当前速度解析产品步频：默认放慢到 0.62×，只有速度超过可达步幅上限时才提速。 */
+export function resolveRoamingGaitProfile(
+  profile: GaitProfile,
+  rig: GaitRigGeometry,
+  speed: number,
+): GaitProfile {
+  const leg = rig.upperLegLength + rig.lowerLegLength;
+  const maxStride = Math.max(1e-3, leg * ROAMING_MAX_STRIDE_RATIO);
+  const wanted = profile.cadenceHz * ROAMING_CADENCE_SCALE;
+  const reachable = Math.max(1e-3, Math.max(0, speed)) / maxStride;
+  const cadenceHz = Math.min(profile.cadenceHz, Math.max(wanted, reachable));
+  return cadenceHz === profile.cadenceHz ? profile : { ...profile, cadenceHz };
+}
+
+/**
+ * 起走站立态：双脚回到待机站立位（体侧 ±footHalfWidth、前向 footForwardOffset），
+ * 根位移/相位清零并按新朝向写世界落点；避免沿用上一段漫游的旧根偏移造成第一帧双脚前移。
+ */
+export function createStandingRoamingState(rig: GaitRigGeometry, yaw: number): GaitState | null {
+  const base = createGaitState(rig);
+  if (!base) return null;
+  const half = rig.footHalfWidth;
+  const z = rig.footForwardOffset ?? 0;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const plant = (lx: number) => ({ x: lx * c + z * s, z: -lx * s + z * c });
+  return {
+    ...base,
+    phase: ROAMING_STANCE_START_PHASE,
+    speed: 0,
+    turnRate: 0,
+    root: { x: 0, z: 0 },
+    yaw,
+    feet: {
+      left: { plant: plant(half), swingFrom: null, swingTo: null },
+      right: { plant: plant(-half), swingFrom: null, swingTo: null },
+    },
+  };
+}
+
 export function shapeRoamingGaitPose(input: RoamingPoseShapeInput): GaitPose {
   const { pose, state, rig, profile, armBias } = input;
   const activity = clamp(
@@ -98,8 +146,11 @@ function shapeSwingFoot(
   const s = Math.sin(pose.yaw);
   const dx = worldX - pose.root.x;
   const dz = worldZ - pose.root.z;
-  const lift = profile.swingHeight * ROAMING_SWING_LIFT_SCALE *
-    Math.sin(Math.PI * Math.pow(u, ROAMING_SWING_LIFT_PEAK_DELAY));
+  const peak = ROAMING_SWING_LIFT_PEAK;
+  const arc = u < peak
+    ? Math.sin((Math.PI / 2) * (u / peak))
+    : Math.cos((Math.PI / 2) * ((u - peak) / (1 - peak)));
+  const lift = profile.swingHeight * ROAMING_SWING_LIFT_SCALE * arc;
   return {
     ...foot,
     target: {
