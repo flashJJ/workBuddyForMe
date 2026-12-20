@@ -3,7 +3,11 @@
 import * as React from 'react';
 import type { CSSProperties } from 'react';
 import type { TargetIndicatorView } from './indicator-contract';
-import type { IndicatorGeometry } from './indicator-geometry';
+import {
+  resolveIndicatorLabelPlacement,
+  type IndicatorGeometry,
+  type IndicatorLabelPlacement,
+} from './indicator-geometry';
 
 const NO_POINTER: CSSProperties = { pointerEvents: 'none' };
 
@@ -11,6 +15,8 @@ export interface TargetHighlightLayerProps {
   view: TargetIndicatorView;
   /** 由 pet 窗口 bounds 与目标 dipGlobal 矩形投影得到；null 时只显示提示标签，不伪造坐标。 */
   geometry: IndicatorGeometry | null;
+  /** 标签安全落位（生产由 hook 按真实视口计算；缺省按 270×480 桌宠视口兜底，测试兼容）。 */
+  labelPlacement?: IndicatorLabelPlacement | null;
 }
 
 /**
@@ -18,7 +24,7 @@ export interface TargetHighlightLayerProps {
  * 根节点与所有装饰 pointer-events:none，不创建可聚焦控件、不建新窗口、不写桌面。
  * 完整全屏桌面框需 desktop overlay，本组件只投影到 pet 窗口可见区域（窗口外仅边缘标记/引线）。
  */
-export function TargetHighlightLayer({ view, geometry }: TargetHighlightLayerProps) {
+export function TargetHighlightLayer({ view, geometry, labelPlacement }: TargetHighlightLayerProps) {
   const uncertain = view.tone === 'uncertain';
   const frameClass = uncertain ? 'border-amber-400/80 bg-amber-300/10' : 'border-sky-400/90 bg-sky-300/10';
   const markerClass = uncertain ? 'bg-amber-400 ring-amber-400/40' : 'bg-sky-400 ring-sky-400/40';
@@ -26,6 +32,15 @@ export function TargetHighlightLayer({ view, geometry }: TargetHighlightLayerPro
   const anchor = geometry?.marker ?? (geometry?.frame
     ? { x: geometry.frame.x + geometry.frame.width / 2, y: geometry.frame.y + geometry.frame.height }
     : null);
+  const rows = view.confirmed ? 2 : 1;
+  const placement = labelPlacement ?? resolveIndicatorLabelPlacement({
+    anchor,
+    viewport: { width: 270, height: 480 },
+    rows,
+  });
+  const alignClass = placement?.align === 'left'
+    ? 'items-start'
+    : placement?.align === 'right' ? 'items-end' : 'items-center';
 
   return (
     <div
@@ -81,16 +96,29 @@ export function TargetHighlightLayer({ view, geometry }: TargetHighlightLayerPro
         />
       )}
       <div
-        data-testid="pet-target-highlight-label"
+        data-testid="pet-target-highlight-label-wrap"
         aria-hidden="true"
-        className={`pointer-events-none absolute max-w-[70%] rounded bg-background/80 px-1.5 py-0.5 text-[10px] text-foreground/80 ${
-          anchor ? '-translate-x-1/2' : 'left-1/2 top-[30%] -translate-x-1/2'
-        }`}
-        style={anchor
-          ? { ...NO_POINTER, left: anchor.x, top: anchor.y + 8 }
-          : { ...NO_POINTER }}
+        className={`pointer-events-none absolute inset-x-2 flex flex-col gap-0.5 ${alignClass}`}
+        style={{ ...NO_POINTER, top: placement?.top ?? 8 }}
       >
-        {view.overlayLabel}
+        <span
+          data-testid="pet-target-highlight-label"
+          aria-hidden="true"
+          className="pointer-events-none max-w-full truncate rounded bg-background/80 px-1.5 py-0.5 text-[10px] text-foreground/80"
+          style={NO_POINTER}
+        >
+          {view.overlayLabel}
+        </span>
+        {view.confirmed && (
+          <span
+            data-testid="pet-target-highlight-confirmed-hint"
+            aria-hidden="true"
+            className="pointer-events-none max-w-full truncate rounded bg-background/70 px-1.5 py-0.5 text-[9px] text-muted-foreground"
+            style={NO_POINTER}
+          >
+            {view.copy.confirmedOverlayHint}
+          </span>
+        )}
       </div>
     </div>
   );

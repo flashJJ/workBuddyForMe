@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PetSpatialContext } from '@wbfm/shared/pet';
 import {
   projectIndicatorGeometry,
+  resolveIndicatorLabelPlacement,
   resolveIndicatorPromptPlacement,
   type IndicatorRect,
 } from '../indicator-geometry';
@@ -151,5 +152,33 @@ describe('v7.9 Task 6 确认提示安全落位', () => {
 
     expect(resolveIndicatorPromptPlacement({ viewport: { width: 0, height: 480 } })).toBeNull();
     expect(resolveIndicatorPromptPlacement({ viewport: { width: Number.NaN, height: 480 } })).toBeNull();
+  });
+});
+
+describe('v7.9 Task 6 高亮标签安全落位（边缘不裁剪）', () => {
+  it('左/右缘按三分之一对齐避免裁剪；底部自动上移并容纳已确认恢复提示行', () => {
+    expect(resolveIndicatorLabelPlacement({ anchor: { x: 8, y: 120 }, viewport })).toEqual({
+      top: 130, align: 'left',
+    });
+    expect(resolveIndicatorLabelPlacement({ anchor: { x: 262, y: 120 }, viewport })).toEqual({
+      top: 130, align: 'right',
+    });
+    expect(resolveIndicatorLabelPlacement({ anchor: { x: 135, y: 120 }, viewport })).toEqual({
+      top: 130, align: 'center',
+    });
+    const bottom = resolveIndicatorLabelPlacement({ anchor: { x: 135, y: 472 }, viewport });
+    expect(bottom?.align).toBe('center');
+    expect(bottom!.top).toBeGreaterThanOrEqual(8);
+    expect(bottom!.top + 20).toBeLessThanOrEqual(480 - 8);
+
+    const bottomConfirmed = resolveIndicatorLabelPlacement({
+      anchor: { x: 8, y: 472 }, viewport, rows: 2,
+    });
+    expect(bottomConfirmed?.align).toBe('left');
+    expect(bottomConfirmed!.top + 42).toBeLessThanOrEqual(480 - 8);
+
+    expect(resolveIndicatorLabelPlacement({ anchor: null, viewport })).toEqual({ top: 144, align: 'center' });
+    expect(resolveIndicatorLabelPlacement({ anchor: { x: 8, y: 8 }, viewport })?.top).toBe(18);
+    expect(resolveIndicatorLabelPlacement({ anchor: { x: 8, y: 8 }, viewport: { width: 0, height: 480 } })).toBeNull();
   });
 });

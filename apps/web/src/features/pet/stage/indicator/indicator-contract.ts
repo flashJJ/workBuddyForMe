@@ -10,7 +10,11 @@ import type {
 import { spatialTargetSchema } from '@wbfm/shared/schemas';
 import { PET_ATTENTION_MAX_TTL_MS, type PetApproachOrigin, type PetSpatialContext } from '@wbfm/shared/pet';
 import { zhCN, type MessageKey, type MessageVars } from '@wbfm/shared/i18n';
-import type { IndicatorGeometry, IndicatorPromptPlacement } from './indicator-geometry';
+import type {
+  IndicatorGeometry,
+  IndicatorLabelPlacement,
+  IndicatorPromptPlacement,
+} from './indicator-geometry';
 
 export type IndicatorOrigin = PetApproachOrigin;
 
@@ -112,7 +116,8 @@ export interface IndicatorCopy {
   candidatesUnavailableTitle: string;
   confirmLabel: string; reselectLabel: string; cancelLabel: string;
   uncertainHint: string; candidatesUnavailableHint: string;
-  overlayLabel: string; uncertainOverlayLabel: string; promptAriaLabel: string;
+  overlayLabel: string; uncertainOverlayLabel: string; confirmedOverlayHint: string;
+  promptAriaLabel: string;
 }
 
 export type IndicatorCopyLookup = (key: MessageKey, vars?: MessageVars) => string;
@@ -132,6 +137,7 @@ export const INDICATOR_COPY_KEYS: Readonly<Record<keyof IndicatorCopy, MessageKe
   candidatesUnavailableHint: 'pet.indicator.candidatesUnavailableHint',
   overlayLabel: 'pet.indicator.overlayLabel',
   uncertainOverlayLabel: 'pet.indicator.uncertainOverlayLabel',
+  confirmedOverlayHint: 'pet.indicator.confirmedOverlayHint',
   promptAriaLabel: 'pet.indicator.promptAriaLabel',
 };
 
@@ -178,7 +184,9 @@ export interface UseTargetIndicatorOptions {
 }
 export interface TargetIndicatorController {
   view: TargetIndicatorView | null; geometry: IndicatorGeometry | null;
-  promptPlacement: IndicatorPromptPlacement | null; selectedCandidateId: string | null;
+  promptPlacement: IndicatorPromptPlacement | null;
+  labelPlacement: IndicatorLabelPlacement | null;
+  selectedCandidateId: string | null;
   selectCandidate: (candidateId: string) => boolean; confirm: () => boolean; reselect: () => boolean;
   cancel: (reason?: string) => void; invalidate: (reason: IndicatorInvalidationReason) => void;
 }

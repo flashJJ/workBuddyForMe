@@ -564,7 +564,11 @@ export function PetStage({
       />
       {/* v7.9 Task 6：非拦截目标高亮与最小确认（仅 approach 会话活跃时渲染） */}
       {approachIndicator.view && (
-        <TargetHighlightLayer view={approachIndicator.view} geometry={approachIndicator.geometry} />
+        <TargetHighlightLayer
+          view={approachIndicator.view}
+          geometry={approachIndicator.geometry}
+          labelPlacement={approachIndicator.labelPlacement}
+        />
       )}
       {approachIndicator.view?.promptVisible && (
         <TargetConfirmPrompt

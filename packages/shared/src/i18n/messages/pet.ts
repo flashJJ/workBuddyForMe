@@ -85,6 +85,7 @@ export const zhPet = {
     candidatesUnavailableHint: '未能列出候选，可重选或取消',
     overlayLabel: '目标位置',
     uncertainOverlayLabel: '可能在这附近',
+    confirmedOverlayHint: '已确认 · 点击别处可取消',
     promptAriaLabel: '目标确认',
   },
 };
@@ -173,6 +174,7 @@ export const enPet = {
     candidatesUnavailableHint: 'Could not list candidates; reselect or cancel',
     overlayLabel: 'Target location',
     uncertainOverlayLabel: 'Maybe around here',
+    confirmedOverlayHint: 'Confirmed · click elsewhere to cancel',
     promptAriaLabel: 'Target confirmation',
   },
 };

@@ -90,6 +90,7 @@ describe('v7.9 Task 6 indicator 文案 i18n zh/en', () => {
     expect(enCopy).toMatchObject({
       confirmLabel: 'This one', cancelLabel: 'Cancel', promptAriaLabel: 'Target confirmation',
       candidatesUnavailableTitle: 'Candidates unavailable',
+      confirmedOverlayHint: 'Confirmed · click elsewhere to cancel',
     });
     expect(enCopy.candidatesUnavailableHint).toContain('candidates');
     expect(Object.values(enCopy).every((value) => value.trim().length > 0)).toBe(true);

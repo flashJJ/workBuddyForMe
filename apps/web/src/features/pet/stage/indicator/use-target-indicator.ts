@@ -17,7 +17,11 @@ import {
   type TargetIndicatorView,
   type UseTargetIndicatorOptions,
 } from './indicator-contract';
-import { projectIndicatorGeometry, resolveIndicatorPromptPlacement } from './indicator-geometry';
+import {
+  projectIndicatorGeometry,
+  resolveIndicatorLabelPlacement,
+  resolveIndicatorPromptPlacement,
+} from './indicator-geometry';
 import { useIndicatorSpatialContext } from './use-indicator-spatial-context';
 
 /**
@@ -78,6 +82,16 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
         viewport,
         avoid: geometry?.frame ?? null,
         candidateCount: view.candidates.length,
+      })
+    : null;
+  const labelAnchor = geometry?.marker ?? (geometry?.frame
+    ? { x: geometry.frame.x + geometry.frame.width / 2, y: geometry.frame.y + geometry.frame.height }
+    : null);
+  const labelPlacement = view
+    ? resolveIndicatorLabelPlacement({
+        anchor: labelAnchor,
+        viewport,
+        rows: view.confirmed ? 2 : 1,
       })
     : null;
 
@@ -258,6 +272,7 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
     view,
     geometry,
     promptPlacement,
+    labelPlacement,
     selectedCandidateId: view ? view.selectedCandidateId : null,
     selectCandidate,
     confirm,

@@ -31,6 +31,11 @@ export interface IndicatorPromptPlacement {
   overlapsTarget: boolean;
 }
 
+export interface IndicatorLabelPlacement {
+  top: number;
+  align: 'left' | 'center' | 'right';
+}
+
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
@@ -124,6 +129,49 @@ export function projectIndicatorGeometry(input: {
     : null;
 
   return { frame, leader, marker, clipped };
+}
+
+/**
+ * 高亮层标签在 pet 窗口内的安全落位（避免旧实现用 -translate-x-1/2 在左右缘被裁剪或被 overflow-hidden 切掉）：
+ * - 横向按标记位于左/中/右三分之一选择左对齐/居中/右对齐（容器两边保留 margin，不越界）；
+ * - 纵向优先放在标记下方，靠近底部时自动上移使整块标签（含可选已确认恢复提示）留在窗口内；
+ * - 无几何锚点时居中放在窗口 30% 高度。
+ */
+export function resolveIndicatorLabelPlacement(input: {
+  anchor?: { x: number; y: number } | null;
+  viewport: { width: number; height: number };
+  rows?: number;
+  margin?: number;
+}): IndicatorLabelPlacement | null {
+  if (!input || typeof input !== 'object') return null;
+  const { viewport } = input;
+  if (!viewport || !finite(viewport.width) || !finite(viewport.height)) return null;
+  if (!(viewport.width > 0) || !(viewport.height > 0)) return null;
+  const margin = finite(input.margin) && input.margin >= 0 ? input.margin : 8;
+  const rows = input.rows === 2 ? 2 : 1;
+  const rowHeight = 20;
+  const rowGap = 2;
+  const blockHeight = rows * rowHeight + (rows - 1) * rowGap;
+  const maxTop = Math.max(margin, viewport.height - margin - blockHeight);
+  const anchorX = input.anchor && finite(input.anchor.x) ? input.anchor.x : null;
+  const anchorY = input.anchor && finite(input.anchor.y) ? input.anchor.y : null;
+  if (anchorX === null || anchorY === null) {
+    return {
+      top: Math.round(clamp(viewport.height * 0.3, margin, maxTop)),
+      align: 'center',
+    };
+  }
+  const belowTop = anchorY + 10;
+  const preferredTop = belowTop + blockHeight <= viewport.height - margin
+    ? belowTop
+    : anchorY - 8 - blockHeight;
+  const align: IndicatorLabelPlacement['align'] = anchorX < viewport.width / 3
+    ? 'left'
+    : anchorX > (viewport.width * 2) / 3 ? 'right' : 'center';
+  return {
+    top: Math.round(clamp(preferredTop, margin, maxTop)),
+    align,
+  };
 }
 
 function overlapArea(a: IndicatorRect, b: IndicatorRect): number {

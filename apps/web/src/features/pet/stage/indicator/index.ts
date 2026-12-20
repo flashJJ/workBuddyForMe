@@ -58,11 +58,13 @@ export type {
 } from './indicator-contract';
 export {
   projectIndicatorGeometry,
+  resolveIndicatorLabelPlacement,
   resolveIndicatorPromptPlacement,
 } from './indicator-geometry';
 export type {
   IndicatorEdge,
   IndicatorGeometry,
+  IndicatorLabelPlacement,
   IndicatorPromptPlacement,
   IndicatorRect,
 } from './indicator-geometry';

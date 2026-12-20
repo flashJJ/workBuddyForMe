@@ -47,7 +47,7 @@ describe('v7.9 Task 6 indicator 生产接线静态边界', () => {
     expect(stage).toContain('onReselect: () => { approachAttention.cancel(\'reselect\'); }');
     expect(stage).toContain('onCancel: ({ reason }) => { approachAttention.cancel(reason); }');
     expect(stage).toContain('approachIndicator.view && (');
-    expect(stage).toContain('<TargetHighlightLayer view={approachIndicator.view} geometry={approachIndicator.geometry} />');
+    expect(stage).toMatch(/<TargetHighlightLayer[\s\S]*?view=\{approachIndicator\.view\}[\s\S]*?geometry=\{approachIndicator\.geometry\}[\s\S]*?labelPlacement=\{approachIndicator\.labelPlacement\}[\s\S]*?\/>/);
     expect(stage).toContain('approachIndicator.view?.promptVisible && (');
     expect(stage).toContain('<TargetConfirmPrompt');
     expect(stage).toContain('onCancel={() => approachIndicator.cancel(\'user-cancelled\')}');

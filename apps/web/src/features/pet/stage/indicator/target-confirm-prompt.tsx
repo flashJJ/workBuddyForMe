@@ -61,7 +61,7 @@ export function TargetConfirmPrompt({
           data-testid="pet-target-candidate-list"
           className="mt-1.5 flex max-h-40 flex-col gap-1 overflow-y-auto"
         >
-          {view.candidates.map((candidate) => {
+          {view.candidates.map((candidate, index) => {
             const selected = candidate.candidateId === selectedCandidateId;
             return (
               <button
@@ -71,15 +71,27 @@ export function TargetConfirmPrompt({
                 aria-pressed={selected}
                 data-testid={`pet-target-candidate-${candidate.candidateId}`}
                 data-selected={selected ? 'true' : 'false'}
+                data-candidate-index={index + 1}
                 onMouseDown={preventFocus}
                 onClick={() => onSelectCandidate(candidate.candidateId)}
                 className={`pointer-events-auto rounded-md border px-2 py-1 text-left text-[11px] ${
                   selected ? 'border-primary bg-primary/10 font-medium' : 'border-border/60 bg-background/70'
                 }`}
               >
-                <span className="line-clamp-2">{candidate.labelSummary}</span>
-                <span className="ml-1 text-[10px] text-muted-foreground">
-                  {Math.round(candidate.confidence * 100)}%
+                <span className="flex items-start gap-1.5">
+                  <span
+                    data-testid={`pet-target-candidate-index-${index + 1}`}
+                    aria-hidden="true"
+                    className="mt-px inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-medium text-muted-foreground"
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2">{candidate.labelSummary}</span>
+                    <span className="ml-1 text-[10px] text-muted-foreground">
+                      {Math.round(candidate.confidence * 100)}%
+                    </span>
+                  </span>
                 </span>
               </button>
             );
