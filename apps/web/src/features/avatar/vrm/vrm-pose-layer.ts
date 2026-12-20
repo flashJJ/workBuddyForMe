@@ -26,7 +26,7 @@ import { VrmStageFidgets } from './overlay/stage-fidget/vrm-stage-fidgets';
 import { VrmSquash } from './overlay/vrm-squash';
 import { VrmSeating } from './overlay/seating/vrm-seating'; import { VrmStageMove } from './overlay/stage';
 import { VrmPreviewPose } from './overlay/preview/vrm-preview-pose';
-import type { SeatAnchor, SeatTarget } from '../animation/seating';
+import type { SeatAnchor, SeatTarget, WindowEdgeSeatPose } from '../animation/seating';
 import { rigFrameOf } from '../animation/adapters/vrm-skeleton';
 import { DEFAULT_LIVELINESS, type LivelinessParams } from '../animation/liveliness';
 import { createVrmMorphExecutor } from '../animation/adapters/vrm-morph';
@@ -100,7 +100,7 @@ export class VrmPoseLayer {
   attachPoseTrace(trace: VrmPoseTrace): void { this.trace = trace; trace.bindBones(this.normBones); trace.bindSkeleton(this.anim.skeleton); }
   /** scene 基准捕获（squash/呼吸/走位）；T9.4 起不再刷新骨骼 REST（仅构造时捕获） */
   captureBase(fromFit = false): void {
-    const capture = () => { this.squash.captureBase(fromFit); this.baseSceneY = this.vrm.scene.position.y; this.stageMove.captureBasePosition(this.vrm.scene.position.x); };
+    const capture = () => { this.squash.captureBase(fromFit); this.baseSceneY = this.vrm.scene.position.y + this.seating.depth; this.stageMove.captureBasePosition(this.vrm.scene.position.x); };
     capturePoseBaseWithTrace(this.trace, fromFit, capture);
   }
   playSquash(): void { this.squash.play(); } setPerformanceScale(to: number, durationMs?: number): void { this.squash.setScale(to, durationMs); } get performanceScale(): number { return this.squash.scale; } get propScale(): number { return this.squash.sceneScale; } setFacing(yaw: number): void { this.sceneFacing.setFacing(yaw); } get facingTarget(): number { return this.sceneFacing.target; } get facingSettled(): boolean { return this.sceneFacing.settled; }
@@ -181,11 +181,11 @@ export class VrmPoseLayer {
   setSeat(anchor: SeatAnchor | null): void {
     this.seating.setAnchor(anchor);
   }
-  setSeatTarget(target: SeatTarget | null): string | null { return this.seating.setTarget(target); } get seatDebug(): Record<string, unknown> { return this.seating.debug; } get seatDepth(): number { return this.seating.depth; }
+  setSeatTarget(target: SeatTarget | null): string | null { return this.seating.setTarget(target); } setWindowEdgeAnchor(pose: WindowEdgeSeatPose | null): void { this.seating.setWindowEdgeAnchor(pose); } get seatDebug(): Record<string, unknown> { return this.seating.debug; } get seatDepth(): number { return this.seating.depth; }
   /** v3.0 P4：Q 版缩放后重测坐姿尺寸 */
   refreshSeating(): void { this.seating.refreshRig(); }
 
-  get seated(): boolean { return this.seating.active; }
+  get seated(): boolean { return this.seating.active; } get edgeLeanSeated(): boolean { return this.seating.edgeLeanActive; }
 
   /** 新帧入口：runner 只推进/采集一次，随后由 freezeOrientation 冻结朝向。 */
   advanceFrame(dt: number): void { this.anim.advanceFrame(dt * 1000); this.frameReady = true; this.pendingFrame = null; }

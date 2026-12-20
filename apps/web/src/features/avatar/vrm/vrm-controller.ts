@@ -19,6 +19,7 @@ import { VrmFrameLedger } from './overlay/vrm-frame-ledger';
 import { VrmHandSettle } from './vrm-hand-settle';
 import { VrmPoseTrace } from './vrm-pose-trace';
 import { VrmSeatControls, type SitResult } from './overlay/seating/vrm-seat-controls';
+import type { WindowEdgeSeatPose } from '../animation/seating';
 import { spatialDebugSnapshot } from './pose-trace-wiring';
 import { collectNormalizedBones } from './norm-bones';
 import { VrmPropLayer } from './props/vrm-prop-layer'; import type { StagePropPlacement } from './props/prop-asset'; import type { PropRegistry } from './props/prop-manifest';
@@ -208,6 +209,7 @@ export class VrmController implements VrmControllerLike {
   playBehaviorNow(id: string): boolean { if (this.disposed) return false; this.seats.cancelSequence('behavior'); return this.pose.playBehaviorNow(id); }
   stopBehavior(id?: string, clearQueue = false): boolean { return !this.disposed && this.pose.stopBehavior(id, clearQueue); }
   /** 旧窗沿/桌沿与真实座椅共用姿态层；null 恢复站立 */ setSeat(mode: 'sill' | 'desk' | null): void { if (!this.disposed) { this.seats.cancelSequence('legacy-seat'); this.seats.clearSeatTarget(); this.pose.setSeat(mode ? { mode } : null); } }
+  /** v7.11 Task 4：主进程窗口边缘锚点（顶框坐/侧边受控靠）；null 在冻结淡出时限内交还站立 */ setWindowEdgeAnchor(pose: WindowEdgeSeatPose | null): void { if (!this.disposed) { this.seats.cancelSequence('window-edge'); this.pose.setWindowEdgeAnchor(pose); } }
   sitOnProp(id: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnProp(id); }
   sitOnDebug(y: number, floor: number, z?: number): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitOnDebug(y, floor, z); }
   /** S2：走近入座；失败原因见 seatDebug.sequence */ sitAtProp(idOrInstance: string): SitResult { return this.disposed ? { ok: false, reasons: ['disposed'] } : this.seats.sitAt(idOrInstance); }

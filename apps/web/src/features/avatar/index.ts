@@ -24,6 +24,11 @@ export type { Live2dController } from './live2d/live2d-controller';
 export { Live2dMicrodynamics } from './live2d/live2d-microdynamics';
 export { loadCubismCore } from './live2d/live2d-core';
 export type { VrmControllerLike } from './vrm/vrm-controller';
+export {
+  mapWindowAnchorToEdgePose,
+  type WindowEdgeContactPose,
+  type WindowEdgeSeatPose,
+} from './animation/seating/window-edge';
 export type { VrmOutfitId } from './vrm/session/vrm-outfit';
 export {
   PET_SCRIPT_ENABLED,

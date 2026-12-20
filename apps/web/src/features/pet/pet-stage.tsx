@@ -39,6 +39,7 @@ import { usePetFrameMode } from './stage/use-pet-frame-mode';
 import { usePetSleep } from './stage/use-pet-sleep';
 import { usePetRigReport } from './stage/presence/use-pet-rig-report';
 import { usePetRoamingMotion } from './stage/roaming/use-pet-roaming-motion';
+import { usePetWindowAnchor } from './stage/window-anchor/use-pet-window-anchor';
 import { usePetRoamingConfig } from './stage/roaming/use-pet-roaming-config';
 import { usePetScreenAttention } from './stage/spatial/use-pet-screen-attention';
 import { useDevAttentionTarget } from './stage/spatial/use-dev-attention-target';
@@ -179,6 +180,7 @@ export function PetStage({
   const directiveReady = settingsQuery.status !== 'pending' && (!isVrmAvatarId(modelId) || rigReadyTick > 0);
   usePetRigReport(modelId, controllerRef, rigReadyTick);
   usePetRoamingMotion(controllerRef, modelId, directiveReady);
+  usePetWindowAnchor(controllerRef, modelId, directiveReady);
   usePetRoamingConfig();
   const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
   const runGeneration = generated.generate;

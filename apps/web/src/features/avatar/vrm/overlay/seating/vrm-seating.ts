@@ -7,10 +7,12 @@ import { VrmSeatProp } from '../vrm-seat-prop';
 import { SeatMetricsReader, type SeatBoneMetrics } from './vrm-seat-metrics';
 import { ChairLegSolver } from './vrm-seat-legs';
 import { ChairArmSolver } from './vrm-seat-arms';
+import { VrmEdgeLean } from './vrm-edge-lean';
 import {
   computeSeatPlacement,
   computeChairPlacement,
   validateSeatTarget,
+  canSitOnWindowEdge,
   type ChairSeatRig,
   type SeatAnchor,
   type SeatMode,
@@ -18,6 +20,7 @@ import {
   type SeatRig,
   type SeatTarget,
   type SeatVec3,
+  type WindowEdgeSeatPose,
 } from '../../../animation/seating';
 
 const POSE_BY_MODE: Readonly<Record<SeatMode, string>> = {
@@ -66,6 +69,8 @@ export class VrmSeating {
   private rig: SeatRig | null;
   private chairRig: ChairSeatRig | null;
   private readonly prop: VrmSeatProp;
+  private readonly edgeLean: VrmEdgeLean;
+  private windowSeatActive = false;
   private readonly inv = new THREE.Matrix4();
   private readonly hipsLocal = new THREE.Vector3();
   private readonly world = new THREE.Vector3();
@@ -86,6 +91,7 @@ export class VrmSeating {
     this.chairRig = this.metrics.captureRig();
     this.rig = this.chairRig;
     this.prop = new VrmSeatProp(vrm);
+    this.edgeLean = new VrmEdgeLean(vrm, bones, () => this.chairRig);
   }
 
   setAnchor(anchor: SeatAnchor | null): void {
@@ -95,7 +101,16 @@ export class VrmSeating {
       this.lastAnchor = anchor;
       this.chairTarget = null;
       this.lastChairTarget = null;
+      this.windowSeatActive = false; this.edgeLean.releaseImmediate();
     }
+  }
+
+  /** v7.11 Task 4：窗口边缘锚点（顶框→sill 坐姿；左右→受控侧靠）；缺腿骨或非坐/靠状态回退站立。 */
+  setWindowEdgeAnchor(pose: WindowEdgeSeatPose | null): void {
+    const canSit = canSitOnWindowEdge(this.rig) && LEGS.every((leg) => this.bones.has(leg.upper) && this.bones.has(leg.lower) && this.bones.has(leg.end));
+    if (pose?.kind === 'sit' && canSit) { this.edgeLean.releaseImmediate(); this.setAnchor(pose.anchor); this.windowSeatActive = true; return; }
+    if (this.windowSeatActive) { this.windowSeatActive = false; this.setAnchor(null); }
+    this.edgeLean.setTarget(pose?.kind === 'lean' ? pose.lean : null);
   }
 
   /** 真实椅子目标；与旧 sill/desk 互斥。返回预检失败原因。 */
@@ -112,6 +127,7 @@ export class VrmSeating {
       this.lastChairTarget = target;
       this.anchor = null;
       this.lastAnchor = null;
+      this.windowSeatActive = false; this.edgeLean.releaseImmediate();
     }
     return null;
   }
@@ -126,19 +142,17 @@ export class VrmSeating {
       reasons: this.chairReasons,
       placement: this.lastChairPlacement,
       rig: this.chairRig,
-      bones,
+      bones, lean: this.edgeLean.debug, windowSeat: this.windowSeatActive,
     };
   }
 
   get active(): boolean {
     // 淡出期间仍需让待机重心/垂臂让位，直到权重归零
-    return this.anchor !== null || this.chairTarget !== null || this.weight > 0;
+    return this.anchor !== null || this.chairTarget !== null || this.weight > 0 || this.edgeLean.active;
   }
 
   /** 当前下沉量（米），由姿态层叠加到场景 Y 上；不在 anim.root 上做增量，避免逐帧累积 */
-  get depth(): number {
-    return this.dropM;
-  }
+  get depth(): number { return this.dropM; } get edgeLeanActive(): boolean { return this.edgeLean.active; }
 
   update(dt: number): void {
     const goal = this.anchor || this.chairTarget ? 1 : 0;
@@ -150,10 +164,9 @@ export class VrmSeating {
     const anchor = this.anchor ?? this.lastAnchor;
     const chair = this.chairTarget ?? this.lastChairTarget;
     if (!anchor && !chair) {
-      this.dropM = 0;
-      this.lastChairPlacement = null;
-      this.prop.hide();
-      this.restoreLegs();
+      this.weight = 0; this.dropM = 0; this.lastChairPlacement = null; this.prop.hide();
+      this.edgeLean.update(dt);
+      if (!this.edgeLean.active) { this.lastAnchor = null; this.lastChairTarget = null; this.restoreLegs(); }
       return;
     }
     if (this.weight <= 0) {
@@ -178,7 +191,7 @@ export class VrmSeating {
       this.prop.hide();
       return;
     }
-    const measured = this.measureHips();
+    this.measureHips();
     const rootScaleY = Math.max(1e-6, this.vrm.scene.scale.y);
     const chairMetrics = chair ? this.metrics.read() : null;
     this.lastMetrics = chairMetrics;

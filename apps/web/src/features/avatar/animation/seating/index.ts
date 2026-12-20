@@ -20,6 +20,26 @@ export {
 } from './target';
 export { planSeatApproach, type SeatApproachInput, type SeatApproachPlan } from './approach';
 export {
+  EDGE_LEAN_BASE_RAD,
+  EDGE_LEAN_FADE_S,
+  EDGE_LEAN_MASK,
+  EDGE_LEAN_MAX_RAD,
+  EDGE_LEAN_SAFE_REACH_RATIO,
+  EDGE_SEAT_SAFE_REACH_RATIO,
+  canSitOnWindowEdge,
+  computeEdgeLeanPlacement,
+  mapWindowAnchorToEdgePose,
+  type EdgeLeanFallback,
+  type EdgeLeanPlacement,
+  type EdgeLeanRig,
+  type EdgeLeanTarget,
+  type WindowEdgeContactPose,
+  type WindowEdgeLeanDirection,
+  type WindowEdgeLeanPose,
+  type WindowEdgeSeatPose,
+  type WindowEdgeSitPose,
+} from './window-edge';
+export {
   SeatSequence,
   type SeatSequenceCommand,
   type SeatSequenceCommandType,

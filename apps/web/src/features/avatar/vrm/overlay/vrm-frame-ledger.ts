@@ -172,7 +172,7 @@ export class VrmFrameLedger {
         mode: 'override',
         priority: FRAME_PRIORITY.seat,
         weight: 1,
-        intent: 'pose.sit-ready',
+        intent: this.pose.edgeLeanSeated ? 'pose.edge-lean' : 'pose.sit-ready',
       });
     }
     if (ctx.propHold) {
