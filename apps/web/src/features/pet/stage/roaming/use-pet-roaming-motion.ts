@@ -8,6 +8,7 @@ import { getPetBridge } from '../../pet-bridge';
 
 interface RoamingControllerLike {
   setRoamingMotion?: (state: PetRoamingMotionState | null) => void;
+  roamingDebug?: { blocked?: boolean };
 }
 
 /**
@@ -28,16 +29,23 @@ export function usePetRoamingMotion(
       tracker.apply(event, performance.now());
     });
     let raf = 0;
+    let reportedBlocked: boolean | null = null;
     const sync = () => {
       const state = tracker.read(performance.now());
       const controller = controllerRef.current as RoamingControllerLike | null;
       controller?.setRoamingMotion?.(state);
+      const blocked = Boolean(controller?.roamingDebug?.blocked);
+      if (blocked !== reportedBlocked) {
+        reportedBlocked = blocked;
+        bridge?.reportRoamingBlocked?.(blocked);
+      }
       raf = requestAnimationFrame(sync);
     };
     raf = requestAnimationFrame(sync);
     return () => {
       if (raf) cancelAnimationFrame(raf);
       unsubscribe?.();
+      if (reportedBlocked === true) bridge?.reportRoamingBlocked?.(false);
       const controller = controllerRef.current as RoamingControllerLike | null;
       controller?.setRoamingMotion?.(null);
     };

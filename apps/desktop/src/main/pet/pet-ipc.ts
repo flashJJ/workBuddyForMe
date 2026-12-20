@@ -78,6 +78,8 @@ export interface PetIpcActions {
   cancelDirective(requestId?: string): boolean;
   /** v7.8 Task 6：桌宠窗上报漫游配置（默认关闭；未净化，由 manager 收口） */
   reportRoamingConfig(raw: unknown): void;
+  /** 桌宠窗上报步态因行为/脚本/坐姿等让位（布尔；未实现时忽略） */
+  reportRoamingBlocked?(blocked: boolean): void;
   /** v7.8 Task 6：主窗设置“停止并回到默认位置” */
   returnRoamHome(): boolean;
 }
@@ -194,6 +196,9 @@ export function registerPetIpc(
   // v7.8 Task 6：漫游配置由桌宠窗按 voice settings 上报；停止归位由主窗设置页触发
   ipc.on('pet:roaming-config', (event, raw) => {
     if (guards.fromPet(event.sender)) actions.reportRoamingConfig(raw);
+  });
+  ipc.on('pet:roaming-blocked', (event, raw) => {
+    if (guards.fromPet(event.sender) && typeof raw === 'boolean') actions.reportRoamingBlocked?.(raw);
   });
   ipc.handle('pet:roaming-return-home', (event) =>
     guards.fromMain(event.sender) ? actions.returnRoamHome() : false);

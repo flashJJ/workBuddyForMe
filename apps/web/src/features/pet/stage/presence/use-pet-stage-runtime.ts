@@ -17,7 +17,11 @@ export interface PetStageRuntime {
   reportFirstTouch: () => void;
 }
 
-type BehaviorController = { playBehavior?: (behavior: string) => boolean } | null;
+type BehaviorController = {
+  playBehavior?: (behavior: string) => boolean;
+  playBehaviorNow?: (behavior: string) => boolean;
+  stopBehavior?: (id?: string, clearQueue?: boolean) => boolean;
+} | null;
 
 /** v5.6：把在场/首次互动从 PetStage 编排中抽出，减少舞台组件体积 */
 export function usePetStageRuntime(options: {
@@ -41,7 +45,14 @@ export function usePetStageRuntime(options: {
       session.bind({
         body: (intent) => {
           const controller = options.controllerRef.current as BehaviorController;
-          if (typeof intent.payload === 'string') controller?.playBehavior?.(intent.payload);
+          if (typeof intent.payload !== 'string') return;
+          if (intent.owner === 'presence') {
+            // presence 常驻状态：回 idle 用 stop 释放行为（避免 behavior.idle 循环抢占/阻塞漫游步态），
+            // 切到其它行为须抢占，否则 work-focus 等循环行为会把后一个行为永久排队。
+            if (intent.payload === 'behavior.idle') controller?.stopBehavior?.();
+            else if (controller?.playBehaviorNow) controller.playBehaviorNow(intent.payload);
+            else controller?.playBehavior?.(intent.payload);
+          } else controller?.playBehavior?.(intent.payload);
         },
       }),
     [options.controllerRef, session],

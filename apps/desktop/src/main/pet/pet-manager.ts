@@ -184,6 +184,10 @@ export class PetManager {
         } else if (snapshot.state === 'stopped' || snapshot.state === 'idle') {
           this.emitRoamMotion(snapshot.state === 'idle' ? 'idle' : 'stop', snapshot);
         }
+        // 被拖拽/抛掷/菜单等抢占停止后通知主管重新排队（避免只走一轮）；moving/dwelling 不触发
+        if (snapshot.state === 'stopped' || snapshot.state === 'idle') {
+          queueMicrotask(() => this.roamSupervisor.sync('roam-state'));
+        }
       },
     });
     this.drag = motion.drag;
@@ -224,6 +228,10 @@ export class PetManager {
       host: {
         isOpen: () => this.isOpen(),
         getRoamState: () => this.roam.snapshot().state,
+        canStartRoam: () => {
+          const phase = this.approach?.currentEvent()?.snapshot.phase;
+          return phase === undefined || phase === 'idle' || phase === 'stopped';
+        },
         startRoam: () => this.startRoam(),
         pauseRoam: (reason) => this.pauseRoam(reason),
         resumeRoam: () => this.resumeRoam(),
@@ -397,6 +405,11 @@ export class PetManager {
   /** v7.8 Task 6：桌宠窗上报漫游配置（默认关闭；非法载荷忽略） */
   reportRoamingConfig(raw: unknown): void {
     this.roamSupervisor.reportConfig(raw);
+  }
+
+  /** 渲染层步态因行为/脚本/手势/坐姿等让位时暂停窗移，避免“窗口在走但角色待机” */
+  reportRoamingBlocked(blocked: boolean): void {
+    this.roamSupervisor.setRendererBlocked(blocked);
   }
 
   isRoamingAvailable(): boolean { return this.roamSupervisor.isAvailable(); }
@@ -826,6 +839,7 @@ export class PetManager {
         controlApproach: (raw) => this.controlApproach(raw),
         cancelDirective: (requestId) => this.cancelDirective(requestId),
         reportRoamingConfig: (raw) => this.reportRoamingConfig(raw),
+        reportRoamingBlocked: (blocked) => this.reportRoamingBlocked(blocked),
         returnRoamHome: () => this.returnRoamHomeByUser(),
       },
       {

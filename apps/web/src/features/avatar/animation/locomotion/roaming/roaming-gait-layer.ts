@@ -18,6 +18,8 @@ import {
 import { LOCOMOTION_ROOT_BONES, LOCOMOTION_UPPER_BONES, type LocomotionOwnership } from '../compat/ownership';
 
 export const ROAMING_STOP_MAX_MS = 300;
+/** 产品漫游层摆臂缩放：冻结工装 profile 0.48rad 对桌宠观感过大（像踏正步），仅本层收窄，不改冻结阈值。 */
+export const ROAMING_ARM_SWING_SCALE = 0.4;
 /**
  * 产品帧里 gaze/attention 可能常驻：脊柱仍让给 gaze/pose 通道；
  * 但手臂没有 prop/script/gesture（blocked 已排除），允许反向摆动。
@@ -73,6 +75,7 @@ export interface RoamingGaitSnapshot {
   phase: number | null;
   appliedFrames: number;
   dipToMeters: number;
+  blocked: boolean;
 }
 
 export class RoamingGaitLayer {
@@ -86,6 +89,7 @@ export class RoamingGaitLayer {
   private lastDirection: 1 | -1 = 1;
   private lastYaw = 0;
   private appliedFrames = 0;
+  private blocked = false;
   private baselineMovementId: string | null = null;
 
   constructor(
@@ -148,6 +152,7 @@ export class RoamingGaitLayer {
 
   /** 在 VrmPoseLayer 写完身体后调用；armsAllowed=false 时只写腿，手势/互动继续拥有双臂。 */
   applyFrame(dt: number, motion: PetRoamingMotionState | null, blocked: boolean, armsAllowed = true): boolean {
+    this.blocked = blocked;
     if (!this.ready || !this.captured || !this.profile || !this.state) return false;
     if (blocked) {
       // 让位：不 reset 其它层已写的腿（坐姿/剧本会自己写），下一帧从当前状态安全退出。
@@ -213,7 +218,7 @@ export class RoamingGaitLayer {
       ready: this.ready, moving: this.moving, settling: this.settling,
       direction: this.lastDirection, yaw: this.lastYaw, speed: this.state?.speed ?? 0,
       phase: this.state?.phase ?? null, appliedFrames: this.appliedFrames,
-      dipToMeters: this.currentDipToMeters(),
+      dipToMeters: this.currentDipToMeters(), blocked: this.blocked,
     };
   }
 
@@ -240,7 +245,14 @@ export class RoamingGaitLayer {
     this.state = next.state;
     this.lastSupportBoth = Boolean(next.pose.support.left.stance && next.pose.support.right.stance);
     const ownership = armsAllowed ? ARMS_SWING_OWNERSHIP : LEGS_ONLY_OWNERSHIP;
-    const applied = applyGaitPose(this.captured, this.vrm.scene, next.pose, ownership);
+    const pose = {
+      ...next.pose,
+      armSwing: {
+        left: next.pose.armSwing.left * ROAMING_ARM_SWING_SCALE,
+        right: next.pose.armSwing.right * ROAMING_ARM_SWING_SCALE,
+      },
+    };
+    const applied = applyGaitPose(this.captured, this.vrm.scene, pose, ownership);
     if (applied.errors === 0) this.appliedFrames += 1;
     return applied.errors === 0;
   }

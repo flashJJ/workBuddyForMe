@@ -34,7 +34,8 @@ export type PetRoamingPauseReason =
   | 'meeting'
   | 'presentation'
   | 'battery'
-  | 'remote-session';
+  | 'remote-session'
+  | 'busy';
 
 export interface PetRoamingSignalSnapshot {
   locked: boolean;

@@ -152,6 +152,29 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     expect(manager.isRoamingAvailable()).toBe(false);
   });
 
+  it('渲染层步态让位 IPC：仅接受当前 pet sender 布尔值，暂停窗移并在解除后经宽限恢复', async () => {
+    const { manager, ipc, windows, clock, main } = createManager();
+    await manager.open('haru');
+    const petSender = windows[0]!.wc;
+    ipc.emit('pet:roaming-config', petSender, { enabled: true, scope: 'current-display', pausePolicy: 'conservative' });
+    expect(manager.getRoamSnapshot().state).toBe('moving');
+    ipc.emit('pet:roaming-blocked', main.webContents, true);
+    ipc.emit('pet:roaming-blocked', petSender, 'yes');
+    expect(manager.getRoamSnapshot().state).toBe('moving');
+    ipc.emit('pet:roaming-blocked', petSender, true);
+    expect(manager.getRoamSnapshot().state).toBe('paused');
+    expect(manager.isRoamingPaused()).toBe(true);
+    const writes = windows[0]!.setBounds.mock.calls.length;
+    clock.advance(2000);
+    expect(windows[0]!.setBounds).toHaveBeenCalledTimes(writes);
+    ipc.emit('pet:roaming-blocked', petSender, false);
+    clock.advance(2999);
+    expect(manager.getRoamSnapshot().state).toBe('paused');
+    clock.advance(1);
+    expect(manager.getRoamSnapshot().state).toBe('moving');
+    expect(manager.isRoamingPaused()).toBe(false);
+  });
+
   it('系统阻塞暂停并由宽限恢复；托盘暂停/回原位；急停停止窗口与移动事件', async () => {
     const localStops: string[] = [];
     const { manager, ipc, windows, clock, setSignal, main } = createManager((reason) => localStops.push(reason));

@@ -1,7 +1,4 @@
-/**
- * v7.8 Task 6：桌宠漫游主管（默认关闭、暂停矩阵、恢复宽限、托盘与急停入口）。
- * 真正移动由 PetRoamingController 执行；窗口/时钟/定时器/信号全部注入，核心决策可单测。
- */
+/** v7.8 Task 6：桌宠漫游主管（默认关闭、暂停矩阵、恢复宽限、抢占后重排队；全部依赖注入可单测）。 */
 import {
   DEFAULT_PET_ROAMING_CONFIG,
   PET_ROAMING_RESUME_GRACE_MS,
@@ -25,6 +22,8 @@ export * from './pet-roaming-contracts';
 export class PetRoamingSupervisor {
   private config: PetRoamingConfig = { ...DEFAULT_PET_ROAMING_CONFIG };
   private pausedByUser = false;
+  /** 渲染层报告步态因行为/脚本/手势/坐姿等让位：暂停窗移，待让位解除并宽限后恢复 */
+  private rendererBlocked = false;
   /** 用户/窗口刚就绪，尚未成功启动过一次漫游 */
   private armed = false;
   private gate: PetRoamingResumeGateState = createPetRoamingResumeGateState();
@@ -71,6 +70,7 @@ export class PetRoamingSupervisor {
     this.clearTimer();
     this.resetGate();
     this.pausedByUser = false;
+    this.rendererBlocked = false;
     this.armed = this.config.enabled;
     this.sync('window-attached');
   }
@@ -80,6 +80,7 @@ export class PetRoamingSupervisor {
     this.detach();
     this.clearTimer();
     this.resetGate();
+    this.rendererBlocked = false;
     this.armed = this.config.enabled;
     if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState())) this.deps.host.stopRoam('window-closed');
   }
@@ -119,43 +120,39 @@ export class PetRoamingSupervisor {
     this.attach();
     const state = this.deps.host.getRoamState();
     const decision = evaluatePetRoamingPause(this.deps.signals.read(), this.config.pausePolicy);
-    if (this.pausedByUser || decision.paused) {
-      this.gate = stepPetRoamingResumeGate(
-        this.gate,
-        { paused: true, reasons: decision.reasons },
-        this.now(),
-        this.graceMs,
-      ).state;
+    if (this.pausedByUser || this.rendererBlocked || decision.paused) {
+      const reasons: PetRoamingPauseReason[] = [...decision.reasons];
+      if (this.rendererBlocked) reasons.push('busy');
+      this.gate = stepPetRoamingResumeGate(this.gate, { paused: true, reasons }, this.now(), this.graceMs).state;
       this.clearTimer();
       // “回到原位”的安全归位途中不打断；到达后 idle 且保持手动暂停
-      if (ROAM_PAUSABLE_STATES.has(state)) {
-        this.deps.host.pauseRoam(decision.reasons[0] ?? 'manual');
-      }
+      if (ROAM_PAUSABLE_STATES.has(state)) this.deps.host.pauseRoam(reasons[0] ?? 'manual');
       return;
     }
     if (state === 'moving' || state === 'dwelling' || state === 'returning') {
-      this.resetGate();
-      this.clearTimer();
-      return;
+      this.resetGate(); this.clearTimer(); return;
     }
     if (this.gate.blocked) {
       const step = stepPetRoamingResumeGate(this.gate, decision, this.now(), this.graceMs);
       this.gate = step.state;
-      if (!step.shouldResume) {
-        this.scheduleGrace();
-        return;
-      }
+      if (!step.shouldResume) { this.scheduleGrace(); return; }
     }
     if (state === 'paused') {
-      if (this.deps.host.resumeRoam()) {
-        this.armed = false;
-        this.resetGate();
-      }
+      if (this.deps.host.resumeRoam()) { this.armed = false; this.resetGate(); }
       return;
     }
-    if (this.armed && this.deps.host.startRoam()) {
-      this.armed = false;
-      this.resetGate();
+    // 自然结束 / 被拖拽、抛掷、菜单等抢占停止后重新排队，经宽限冷却再启动（用户暂停/归位/急停不进入）。
+    if ((state === 'stopped' || state === 'idle') && !this.armed) {
+      this.armed = true;
+      this.gate = { blocked: true, pendingSince: this.now(), reasons: [] };
+      this.scheduleGrace();
+      return;
+    }
+    if (this.armed && (this.deps.host.canStartRoam?.() ?? true) && this.deps.host.startRoam()) {
+      this.armed = false; this.resetGate();
+    } else if (this.armed) {
+      // 拖拽/抛掷/仲裁仍占用导致启动失败：保留 armed 并稍后重试，避免“只走一轮”
+      this.gate = { blocked: true, pendingSince: this.now(), reasons: [] }; this.scheduleGrace();
     }
   }
 
@@ -192,16 +189,19 @@ export class PetRoamingSupervisor {
     this.armed = false;
     this.clearTimer();
     this.gate = { blocked: true, pendingSince: null, reasons: ['manual'] };
-    try {
-      this.deps.host.cancelDirective?.();
-    } catch {
-      /* 表演取消失败不影响停止窗口移动 */
-    }
+    try { this.deps.host.cancelDirective?.(); } catch { /* 取消失败不影响停止移动 */ }
     if (ROAM_ACTIVE_STATES.has(this.deps.host.getRoamState())) this.deps.host.stopRoam('emergency');
   }
 
   setExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
     this.deps.signals.setExternalSignal(name, active);
+  }
+
+  /** 渲染层上报步态让位状态（去重；状态变化才同步主管） */
+  setRendererBlocked(blocked: boolean): void {
+    if (this.disposed || this.rendererBlocked === blocked) return;
+    this.rendererBlocked = blocked;
+    this.sync('renderer-block');
   }
 
   isAvailable(): boolean {
@@ -211,7 +211,7 @@ export class PetRoamingSupervisor {
   isPaused(): boolean {
     if (!this.config.enabled) return false;
     const state = this.deps.host.getRoamState();
-    return this.pausedByUser || state === 'paused' || this.gate.blocked;
+    return this.pausedByUser || this.rendererBlocked || state === 'paused' || this.gate.blocked;
   }
 
   canReturnHome(): boolean {
@@ -225,9 +225,8 @@ export class PetRoamingSupervisor {
       : { paused: false, reasons: [] as PetRoamingPauseReason[] };
     const reasons: PetRoamingPauseReason[] = [];
     if (this.pausedByUser) reasons.push('manual');
-    for (const reason of decision.reasons) {
-      if (!reasons.includes(reason)) reasons.push(reason);
-    }
+    for (const reason of decision.reasons) if (!reasons.includes(reason)) reasons.push(reason);
+    if (this.rendererBlocked && !reasons.includes('busy')) reasons.push('busy');
     return {
       config: this.getConfig(),
       available: this.isAvailable(),
@@ -245,11 +244,7 @@ export class PetRoamingSupervisor {
     this.detach();
     this.clearTimer();
     this.resetGate();
-    try {
-      this.deps.signals.dispose();
-    } catch {
-      /* ignore */
-    }
+    try { this.deps.signals.dispose(); } catch { /* ignore */ }
   }
 
   private attach(): void {
@@ -269,10 +264,7 @@ export class PetRoamingSupervisor {
     const remaining = remainingPetRoamingGraceMs(this.gate, this.now(), this.graceMs);
     const delay = Math.max(1, remaining);
     const setter = this.deps.setTimeout ?? setTimeout;
-    this.timer = setter(() => {
-      this.timer = null;
-      this.sync('grace');
-    }, delay);
+    this.timer = setter(() => { this.timer = null; this.sync('grace'); }, delay);
     this.deps.log?.(`grace scheduled in ${delay}ms`);
   }
 

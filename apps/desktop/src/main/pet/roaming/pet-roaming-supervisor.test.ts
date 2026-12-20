@@ -37,11 +37,13 @@ function createHarness(initialSignals: Partial<PetRoamingSignalSnapshot> = {}) {
   const clock = createClock();
   const calls: string[] = [];
   let open = true;
+  let busy = false;
   let state: RoamState = 'idle';
   const host = {
     isOpen: () => open,
     getRoamState: () => state,
     startRoam: () => {
+      if (busy) return false;
       calls.push('start');
       if (state === 'moving' || state === 'paused') return false;
       state = 'moving';
@@ -103,7 +105,10 @@ function createHarness(initialSignals: Partial<PetRoamingSignalSnapshot> = {}) {
   const setState = (next: RoamState) => { state = next; };
   const config = (enabled: boolean, pausePolicy: 'conservative' | 'standard' = 'conservative') =>
     supervisor.reportConfig({ enabled, scope: 'current-display', pausePolicy });
-  return { clock, calls, host, supervisor, fire, setState, config, listeners, open: () => open, setOpen: (v: boolean) => { open = v; } };
+  return {
+    clock, calls, host, supervisor, fire, setState, config, listeners,
+    open: () => open, setOpen: (v: boolean) => { open = v; }, setBusy: (v: boolean) => { busy = v; },
+  };
 }
 
 describe('v7.8 Task 6 漫游主管（TR-6.1/6.2/6.3）', () => {
@@ -237,5 +242,49 @@ describe('v7.8 Task 6 漫游主管（TR-6.1/6.2/6.3）', () => {
     h.supervisor.onWindowAttached();
     expect(h.calls.at(-1)).toBe('start');
     expect(h.listeners.size).toBe(1);
+  });
+
+  it('被抢占/自然停止后重新排队并经宽限重启；拖拽占用失败会重试；急停不自动重启', () => {
+    const h = createHarness();
+    h.config(true);
+    expect(h.calls).toEqual(['start']);
+    h.setState('stopped');
+    h.supervisor.sync('roam-state');
+    h.clock.advance(PET_ROAMING_RESUME_GRACE_MS - 1);
+    expect(h.calls).toEqual(['start']);
+    h.setBusy(true);
+    h.clock.advance(1);
+    expect(h.calls).toEqual(['start']);
+    h.setBusy(false);
+    h.clock.advance(PET_ROAMING_RESUME_GRACE_MS);
+    expect(h.calls).toEqual(['start', 'start']);
+    expect(h.host.getRoamState()).toBe('moving');
+    h.supervisor.emergencyStop();
+    h.clock.advance(PET_ROAMING_RESUME_GRACE_MS * 2);
+    expect(h.calls.filter((c) => c === 'start')).toHaveLength(2);
+  });
+
+  it('渲染层步态让位（busy）暂停窗移，解除后经宽限恢复；未开启/重复上报幂等', () => {
+    const h = createHarness();
+    h.supervisor.setRendererBlocked(true);
+    h.config(true);
+    expect(h.calls).toEqual([]);
+    h.supervisor.setRendererBlocked(false);
+    h.clock.advance(PET_ROAMING_RESUME_GRACE_MS);
+    expect(h.calls).toEqual(['start']);
+    h.setState('moving');
+    h.supervisor.setRendererBlocked(true);
+    expect(h.calls).toEqual(['start', 'pause:busy']);
+    expect(h.supervisor.isPaused()).toBe(true);
+    expect(h.supervisor.getSnapshot().reasons).toContain('busy');
+    h.supervisor.setRendererBlocked(true);
+    h.clock.advance(PET_ROAMING_RESUME_GRACE_MS * 2);
+    expect(h.calls).toEqual(['start', 'pause:busy']);
+    h.supervisor.setRendererBlocked(false);
+    h.clock.advance(PET_ROAMING_RESUME_GRACE_MS - 1);
+    expect(h.calls.at(-1)).toBe('pause:busy');
+    h.clock.advance(1);
+    expect(h.calls.at(-1)).toBe('resume');
+    expect(h.supervisor.getSnapshot().reasons).not.toContain('busy');
   });
 });

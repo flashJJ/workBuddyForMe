@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { VRM } from '@pixiv/three-vrm';
 import type { PetRoamingMotionState } from '@wbfm/shared/pet';
 import {
-  deriveRoamingDipToMeters, isRoamingGaitBlocked, RoamingGaitLayer, ROAMING_STOP_MAX_MS,
+  deriveRoamingDipToMeters, isRoamingGaitBlocked, RoamingGaitLayer,
+  ROAMING_ARM_SWING_SCALE, ROAMING_STOP_MAX_MS,
 } from './roaming-gait-layer';
 import { VrmFrameLedger } from '../../../vrm/overlay/vrm-frame-ledger';
 
@@ -218,5 +219,27 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     propLedger.commit(0);
     expect(propLedger.snapshot.regions.find((r) => r.region === 'leftLeg')?.winner?.owner)
       .not.toBe('locomotion:gait');
+  });
+
+  it('产品漫游摆臂按层内缩放收窄（避免踏正步），并记录 blocked 快照供主进程暂停窗移', () => {
+    const { vrm, nodes } = makeRig();
+    const layer = new RoamingGaitLayer(vrm, { fov: 35, position: { z: 3 } }, 481);
+    layer.recapture();
+    const baseline = layer.captureDebug!.baselineLocal.get(nodes.leftUpperArm!)!.quaternion.clone();
+    const motion = moving({ movementId: 'roam-arm-scale' });
+    layer.applyFrame(1 / 30, motion, false);
+    let maxAngle = 0;
+    for (let i = 0; i < 90; i += 1) {
+      layer.applyFrame(1 / 30, motion, false);
+      maxAngle = Math.max(maxAngle, nodes.leftUpperArm!.quaternion.angleTo(baseline));
+    }
+    expect(maxAngle).toBeGreaterThan(0.08);
+    expect(maxAngle).toBeLessThanOrEqual(0.48 * ROAMING_ARM_SWING_SCALE + 0.03);
+    expect(ROAMING_ARM_SWING_SCALE).toBeLessThan(0.5);
+    layer.applyFrame(1 / 30, motion, true);
+    expect(layer.snapshot().blocked).toBe(true);
+    layer.applyFrame(1 / 30, motion, false);
+    expect(layer.snapshot().blocked).toBe(false);
+    layer.dispose();
   });
 });

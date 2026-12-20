@@ -8,6 +8,7 @@ import type { PetRoamingSignalSource } from './pet-roaming-signals';
 export interface PetRoamingHost {
   isOpen(): boolean;
   getRoamState(): RoamState;
+  canStartRoam?(): boolean;
   startRoam(): boolean;
   pauseRoam(reason: string): boolean;
   resumeRoam(): boolean;

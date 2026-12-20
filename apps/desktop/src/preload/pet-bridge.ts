@@ -11,6 +11,7 @@ import type {
 
 const PET_ROAMING_MOTION_CHANNEL = 'pet:roaming-motion';
 const PET_ROAMING_CONFIG_CHANNEL = 'pet:roaming-config';
+const PET_ROAMING_BLOCKED_CHANNEL = 'pet:roaming-blocked';
 const PET_ROAMING_HOME_CHANNEL = 'pet:roaming-return-home';
 const PET_CHAT_REQUEST_CHANNEL = 'pet:chat-request';
 const PET_DIRECTIVE_CHANNEL = 'pet:directive';
@@ -153,6 +154,7 @@ export const petBridge: WbfmPetBridge = {
     if (event) cb(event);
   }),
   reportRoamingConfig: (settings) => ipcRenderer.send(PET_ROAMING_CONFIG_CHANNEL, settings),
+  reportRoamingBlocked: (blocked) => ipcRenderer.send(PET_ROAMING_BLOCKED_CHANNEL, blocked === true),
   returnRoamingHome: () => ipcRenderer.invoke(PET_ROAMING_HOME_CHANNEL) as Promise<boolean>,
   onDirectiveCancel: (cb) => subscribe(PET_DIRECTIVE_CANCEL_CHANNEL, (payload) => cb(typeof payload === 'string' ? payload : undefined)),
   reportDirectiveReceipt: (receipt) => ipcRenderer.send(PET_DIRECTIVE_RECEIPT_CHANNEL, receipt),
