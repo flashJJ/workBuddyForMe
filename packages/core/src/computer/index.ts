@@ -26,3 +26,4 @@ export {
   type DesktopObservedTargetBinding,
   type DesktopObservationPayload,
 } from './browser-observation';
+export * from './external';

@@ -3,4 +3,5 @@ export * from './spatial-types';
 export * from './spatial-intents';
 export * from './spatial-approach';
 export * from './spatial-policy';
+export * from './spatial-readonly';
 export * from './approach-controller';
