@@ -218,7 +218,7 @@ v6.16.0 发布验证：`pnpm check`、`pnpm test`、`pnpm sync-version:check` �
 > 本仓库对外的公开镜像只包含代码与 `docs/roadmap/` 发行说明；`blog/` 与 `docs/` 的其余内容属于内部资料，不随公开仓库分发。完整的架构、接口、模块与开发文档在私有镜像中维护。
 
 - 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v6.21.0](docs/roadmap/archive/v6/v6.21.0-release-notes.md) ｜ [v6.19.0](docs/roadmap/archive/v6/v6.19.0-release-notes.md) ｜ [v6.18.0](docs/roadmap/archive/v6/v6.18.0-release-notes.md)
-- 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [下一批版本规划](./docs/roadmap/next-versions-plan.md)
+- 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [v6.14 起历史计划（已过期，仅存档）](./docs/roadmap/archive/next-versions-plan-v6.14-plus.md)
 - 架构总览：见上方「架构」段落；依赖方向由 ESLint `import/no-restricted-paths` 机械强制
 - 开发与测试：命令见上方「测试与质量」，细则文档在私有镜像 `docs/development.md`
 - 桌宠实现教学：Electron 透明窗、Live2D / VRM 渲染与可配置行为（私有镜像 `docs/learn/desktop-pet-implementation.md`）

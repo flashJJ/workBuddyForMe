@@ -2,7 +2,7 @@
 /**
  * v4.11 P1-1：测试网络 mock 门禁（MSW 收敛）
  *
- * 规则：新增测试统一用 `tests/msw/server.ts` 的 handler；不再新增
+ * 规则：新增测试统一用 `@wbfm/ai/testing/msw` 的 handler；不再新增
  * `vi.stubGlobal('fetch', ...)`。存量文件按出现次数登记在基线，
  * 只允许减少（迁移到 MSW 后运行 --update 下调基线）。
  *
@@ -87,7 +87,7 @@ for (const [file, allowed] of Object.entries(baseline)) {
 }
 
 if (violations.length > 0) {
-  console.error('MSW 收敛门禁失败：新增测试请使用 tests/msw/server.ts 的 handler');
+  console.error('MSW 收敛门禁失败：新增测试请使用 @wbfm/ai/testing/msw 的 handler');
   for (const item of violations) console.error(`  - ${item}`);
   process.exit(1);
 }

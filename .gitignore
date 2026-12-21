@@ -56,6 +56,9 @@ apps/web/assets-src/**
 /.tmp-*
 # 宣传/参赛材料（本地保留，不入库）
 deliverables/
+# v7.21 根目录本地残留（用户本地产物，只补忽略与 dry-run 统计，脚本不自动删除）
+.trae-html-share-packages/
+.screenshots/
 
 # OCR 调试/真机实测临时产物
 .tmp-ocr/
