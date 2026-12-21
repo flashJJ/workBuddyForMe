@@ -33,6 +33,7 @@ test-results/
 .env
 .env.local
 *.local
+.agent-collab/
 
 # os / editor
 .DS_Store
