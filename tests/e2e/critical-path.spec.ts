@@ -30,7 +30,8 @@ const TINY_PNG = Buffer.from(
 
 test.describe.serial('WorkBuddyForMe 关键路径', () => {
   test('① 配置供应商与模型，连接测试成功', async ({ page }) => {
-    await page.goto('/settings');
+    // v7.14 普通模式默认 6 卡：深链直达供应商面板（自动切高级并挂载 base 分组）
+    await page.goto('/settings#panel-providers');
     await waitForHydrated(page);
 
     await page.getByRole('button', { name: '新增供应商' }).click();
@@ -153,7 +154,8 @@ test.describe.serial('WorkBuddyForMe 关键路径', () => {
   });
 
   test('⑥ 视觉对话：添加视觉模型并附加图片，mock 识别图片', async ({ page }) => {
-    await page.goto('/settings');
+    // v7.14 普通模式默认 6 卡：深链直达供应商面板
+    await page.goto('/settings#panel-providers');
 
     // 新增同时具备对话/视觉能力的模型（默认勾「对话」，再勾「视觉」）
     await page.locator('[id^="model-id-"]').last().fill('mock-vision');

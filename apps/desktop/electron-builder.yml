@@ -43,8 +43,8 @@ extraResources:
   # v4.5 启动画面（本地 HTML/CSS/JS + 首启视频）
   - from: resources/splash
     to: splash
-  # v5.2 M4：沙箱宿主脚本（桌面控制 PowerShell 的 AppContainer 入口）
-  - from: resources/sandbox
+  # v5.2 M4：沙箱宿主脚本（prepare-server 归集到 resources/server/sandbox/host.mjs，挂载为 resources/sandbox）
+  - from: resources/server/sandbox
     to: sandbox
   # v7.14 形态 A：安装器内置本地语音模型（Melo TTS + ASR，约 400MB）
   # 构建前把模型目录放到 apps/desktop/resources/voice-models/<modelId>/；

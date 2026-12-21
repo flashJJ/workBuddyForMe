@@ -83,7 +83,7 @@ const sandboxHostTo = path.join(target, 'sandbox', 'host.mjs');
 if (fs.existsSync(sandboxHostFrom)) {
   fs.mkdirSync(path.dirname(sandboxHostTo), { recursive: true });
   fs.copyFileSync(sandboxHostFrom, sandboxHostTo);
-  console.log('已归集沙箱宿主脚本 → resources/sandbox/host.mjs');
+  console.log('已归集沙箱宿主脚本 → resources/server/sandbox/host.mjs');
 } else {
   missing.push(`沙箱宿主脚本（${path.relative(repoRoot, sandboxHostFrom)}）`);
 }
