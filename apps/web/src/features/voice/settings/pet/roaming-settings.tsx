@@ -32,7 +32,7 @@ export function PetRoamingSettings({ settings, onPatch }: Props) {
     if (!bridge?.returnRoamingHome) return;
     setHomePending(true);
     void Promise.resolve(bridge.returnRoamingHome())
-      .catch(() => undefined)
+      .catch(() => { /* 归位失败仅恢复按钮状态，错误不阻断设置页交互 */ })
       .finally(() => setHomePending(false));
   }, []);
   return (

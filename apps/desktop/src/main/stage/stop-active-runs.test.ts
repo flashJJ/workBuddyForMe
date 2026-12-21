@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
 
 vi.mock('electron', () => ({
   globalShortcut: { register: () => true, unregisterAll: () => undefined },
@@ -6,12 +8,25 @@ vi.mock('electron', () => ({
 
 import { createStageStopActiveRuns, runLocalEmergencyStop } from './stop-active-runs';
 
-describe('v7.71 U5-2：desktop 本地急停/舞台停止通知（门禁 11/12）', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
+const server = setupServer();
 
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  server.resetHandlers();
+  vi.restoreAllMocks();
+});
+afterAll(() => server.close());
+
+async function waitFor(check: () => boolean, timeoutMs = 2000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('等待异步 stop-all 断言超时');
+}
+
+describe('v7.71 U5-2：desktop 本地急停/舞台停止通知（门禁 11/12）', () => {
   it('本地急停先停输入队列，再停漫游/指令，三步各自异常隔离', () => {
     const order: string[] = [];
     runLocalEmergencyStop({
@@ -51,13 +66,20 @@ describe('v7.71 U5-2：desktop 本地急停/舞台停止通知（门禁 11/12）
     expect(inputs).toHaveBeenCalledTimes(1);
   });
 
-  it('舞台互斥/关窗：本地同步停止先于非阻塞 HTTP stop-all，并透传 stage-mutex/close 来源', () => {
+  it('舞台互斥/关窗：本地同步停止先于非阻塞 HTTP stop-all，并透传 stage-mutex/close 来源', async () => {
     const order: string[] = [];
-    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
+    const requests: Array<{ url: string; method: string; token: string | null; contentType: string | null; body: string }> = [];
+    server.use(http.post('*/api/tasks/stop-all', async ({ request }) => {
       order.push('fetch');
-      return { ok: true, json: async () => ({ data: { stopped: 2 } }) } as Response;
-    });
-    vi.stubGlobal('fetch', fetchMock);
+      requests.push({
+        url: request.url,
+        method: request.method,
+        token: request.headers.get('x-wbfm-token'),
+        contentType: request.headers.get('content-type'),
+        body: await request.text(),
+      });
+      return HttpResponse.json({ data: { stopped: 2 } });
+    }));
     const managed = { url: 'http://127.0.0.1:42399', token: 'tok-test' } as never;
     const hook = createStageStopActiveRuns({
       computer: () => ({ emergencyStopInputs: () => order.push('inputs') }),
@@ -69,28 +91,26 @@ describe('v7.71 U5-2：desktop 本地急停/舞台停止通知（门禁 11/12）
     });
 
     hook('stage-mutex');
+    expect(order).toEqual(['inputs', 'roam', 'cancel']);
+    await waitFor(() => requests.length === 1);
     expect(order).toEqual(['inputs', 'roam', 'cancel', 'fetch']);
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:42399/api/tasks/stop-all',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ source: 'stage-mutex' }),
-        headers: expect.objectContaining({
-          'x-wbfm-token': 'tok-test',
-          'content-type': 'application/json',
-        }),
-      }),
-    );
+    expect(requests[0]).toEqual({
+      url: 'http://127.0.0.1:42399/api/tasks/stop-all',
+      method: 'POST',
+      token: 'tok-test',
+      contentType: 'application/json',
+      body: JSON.stringify({ source: 'stage-mutex' }),
+    });
 
     order.length = 0;
-    fetchMock.mockClear();
     hook('close');
+    await waitFor(() => requests.length === 2);
     expect(order).toEqual(['inputs', 'roam', 'cancel', 'fetch']);
-    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ source: 'close' }) });
+    expect(requests[1]!.body).toBe(JSON.stringify({ source: 'close' }));
   });
 
   it('HTTP 停止在 4xx/网络异常时不抛出且不影响本地同步停止（非阻塞）', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500 }) as Response));
+    server.use(http.post('*/api/tasks/stop-all', () => HttpResponse.json({}, { status: 500 })));
     const inputs = vi.fn();
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const hook = createStageStopActiveRuns({
@@ -100,8 +120,7 @@ describe('v7.71 U5-2：desktop 本地急停/舞台停止通知（门禁 11/12）
     });
     expect(() => hook('close')).not.toThrow();
     expect(inputs).toHaveBeenCalledTimes(1);
-    await Promise.resolve();
-    await Promise.resolve();
+    await waitFor(() => consoleSpy.mock.calls.length > 0);
     expect(consoleSpy).toHaveBeenCalled();
   });
 });

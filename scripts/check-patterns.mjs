@@ -62,12 +62,12 @@ const RULES = [
   },
   {
     id: 'P2-spawn-without-kill',
-    hint: '子进程需在成功/失败/超时三条路径回收，脚本结尾显式 process.exit',
+    hint: '子进程需在成功/失败/超时三条路径回收（kill / killProcess / killTree），脚本结尾显式 process.exit 或 process.exitCode',
     roots: ['scripts', 'apps/desktop/src'],
     file: /\.(mjs|js|ts)$/,
     skip: /\.test\.ts$/,
     scan: (content) =>
-      scanMissing(content, /(?:^|[^\w.])(?:spawn|exec|execFile)\(/m, /\bkill(?:Process)?\s*\(/),
+      scanMissing(content, /(?:^|[^\w.])(?:spawn|exec|execFile)\(/m, /\bkill(?:Process|Tree)?\s*\(/),
   },
   {
     id: 'P3-interval-without-clear',

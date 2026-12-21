@@ -102,7 +102,7 @@ export function createTaskRunnerService(
   /** v7.10 Task 5：停止/急停任务时同步停止角色移动（尽力而为，失败不阻断停止） */
   const stopPetMovement = (): void => {
     try {
-      void deps.pet?.stop?.().catch(() => undefined);
+      void deps.pet?.stop?.().catch(() => { /* 桌宠停止失败不阻断任务停止 */ });
     } catch {
       // 桌宠停止失败不阻断任务停止
     }
@@ -132,7 +132,7 @@ export function createTaskRunnerService(
       });
       try {
         // v7.10 R1-4：终态清理异步非阻塞、失败吞错，不得阻断终态投递
-        void deps.closeBrowserSession?.(latest.id)?.catch(() => {});
+        void deps.closeBrowserSession?.(latest.id)?.catch(() => { /* 终态浏览器清理异步非阻塞，失败不阻断终态投递 */ });
       } catch {
         // 同步异常同样吞掉
       }

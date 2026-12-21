@@ -214,7 +214,7 @@ export function usePetApproachAttention(options: UsePetApproachAttentionOptions)
     if (initial) {
       void Promise.resolve(initial).then((raw) => {
         if (!cancelled && eventCount === 0 && raw) apply(raw);
-      }).catch(() => undefined);
+      }).catch(() => { /* 初始接近事件读取失败时等待后续事件即可 */ });
     }
     return () => { cancelled = true; unsubscribe?.(); };
   }, [options.modelId]);

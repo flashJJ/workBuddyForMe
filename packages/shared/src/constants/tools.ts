@@ -250,3 +250,10 @@ export const SANDBOX_DEFAULTS = {
   network: true,
   hostIdleMs: SANDBOX_HOST_IDLE_MS,
 } as const;
+
+/** v7.19：桌面动作 / 能力内容包的用户可选上限（schema、提交体与 UI 引用同一常量） */
+export const DESKTOP_ACTION_APP_LAUNCH_ARGS_MAX = 8;
+export const DESKTOP_ACTION_APP_LAUNCH_ARG_MAX_CHARS = 260;
+export const DESKTOP_ACTION_DOMAIN_RULES_MAX = 100;
+export const DESKTOP_ACTION_DOMAIN_RULE_MAX_CHARS = 200;
+export const CONTENT_PACK_MAX_REQUIRES = 20;

@@ -1,11 +1,32 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { transferableAbortController } from 'node:util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { renderWithProviders } from '@/test/render';
 import { MusicProvider } from '@/features/music';
 import { SettingsPage } from './settings-page';
+
+const server = setupMsw();
+const nodeAbort = transferableAbortController();
+vi.stubGlobal('AbortController', nodeAbort.constructor);
+vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
+
+// jsdom 无 IntersectionObserver：默认不触发交叉，高级视图只挂载首屏分组占位（除非搜索/深链强制挂载）
+class NoopIntersectionObserver {
+  root = null;
+  rootMargin = '';
+  thresholds: number[] = [];
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+}
+vi.stubGlobal('IntersectionObserver', NoopIntersectionObserver);
 
 function renderSettings() {
   return renderWithProviders(
@@ -21,10 +42,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 function ok(data: unknown) {
-  return new Response(JSON.stringify({ success: true, data }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
+  return HttpResponse.json({ success: true, data });
 }
 
 const READINESS = {
@@ -67,52 +85,37 @@ const VOICE_STATUS = {
   },
 };
 
-function mockBaseFetch(fetchMock: ReturnType<typeof vi.fn>, overrides: Record<string, unknown> = {}) {
-  fetchMock.mockImplementation(async (url: string) => {
-    if (url === '/api/settings') {
-      return ok({
-        defaultChatModelId: null,
-        defaultEmbeddingModelId: null,
-        theme: 'light',
-        language: 'zh-CN',
-        hasOnboarded: true,
-        ...overrides,
-      });
-    }
-    if (url === '/api/providers') return ok([]);
-    if (url.startsWith('/api/capabilities/readiness')) return ok(READINESS);
-    if (url === '/api/voice/settings') return ok(VOICE_SETTINGS);
-    if (url === '/api/voice/models/status') return ok(VOICE_STATUS);
-    if (url === '/api/system/info') return ok({ dataDir: '/tmp/wbfm' });
-    return ok([]);
-  });
-}
-
 describe('v7.14 设置减法：普通 6 卡 + 高级模式', () => {
-  let fetchMock: ReturnType<typeof vi.fn>;
+  let putSettingsBodies: unknown[];
 
   beforeEach(() => {
-    fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-    // jsdom 无 IntersectionObserver：默认不触发交叉，高级视图只挂载首屏分组占位（除非搜索/深链强制挂载）
-    class NoopIntersectionObserver {
-      root = null;
-      rootMargin = '';
-      thresholds: number[] = [];
-      observe(): void {}
-      unobserve(): void {}
-      disconnect(): void {}
-      takeRecords(): IntersectionObserverEntry[] {
-        return [];
-      }
-    }
-    vi.stubGlobal('IntersectionObserver', NoopIntersectionObserver);
+    putSettingsBodies = [];
+    const baseSettings = (overrides: Record<string, unknown>) => ({
+      defaultChatModelId: null,
+      defaultEmbeddingModelId: null,
+      theme: 'light',
+      language: 'zh-CN',
+      hasOnboarded: true,
+      ...overrides,
+    });
+    server.use(
+      http.get('*/api/settings', () => ok(baseSettings({}))),
+      http.put('*/api/settings', async ({ request }) => {
+        const body = await request.json();
+        putSettingsBodies.push(body);
+        return ok(baseSettings(body as Record<string, unknown>));
+      }),
+      http.get('*/api/providers', () => ok([])),
+      http.get('*/api/capabilities/readiness', () => ok(READINESS)),
+      http.get('*/api/voice/settings', () => ok(VOICE_SETTINGS)),
+      http.get('*/api/voice/models/status', () => ok(VOICE_STATUS)),
+      http.get('*/api/system/info', () => ok({ dataDir: '/tmp/wbfm' })),
+      http.all('*/api/*', () => ok([])),
+    );
     window.location.hash = '';
   });
-  afterEach(() => vi.unstubAllGlobals());
 
   it('默认普通模式：体检卡 + 6 张结果卡，不展示旧面板', async () => {
-    mockBaseFetch(fetchMock);
     renderSettings();
     expect(await screen.findByTestId('settings-simple')).toBeInTheDocument();
     expect(await screen.findByTestId('capability-health-card')).toBeInTheDocument();
@@ -126,21 +129,18 @@ describe('v7.14 设置减法：普通 6 卡 + 高级模式', () => {
   });
 
   it('切到高级模式：写 settingsMode 并展示模式条与高级面板', async () => {
-    mockBaseFetch(fetchMock);
     const user = userEvent.setup();
     renderSettings();
     await user.click(await screen.findByTestId('settings-switch-advanced'));
     await waitFor(() => expect(screen.getByTestId('settings-mode-bar')).toBeInTheDocument());
     expect(screen.queryByTestId('settings-simple')).toBeNull();
-    const putCall = (fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).find(
-      ([url, init]) => url === '/api/settings' && init?.method === 'PUT',
-    );
-    expect(JSON.parse(String(putCall![1]!.body))).toMatchObject({ settingsMode: 'advanced' });
+    await waitFor(() => expect(
+      putSettingsBodies.some((body) => (body as { settingsMode?: string }).settingsMode === 'advanced'),
+    ).toBe(true));
   });
 
   it('深链 #panel-providers 在普通模式下自动切高级并定位旧面板', async () => {
     window.location.hash = '#panel-providers';
-    mockBaseFetch(fetchMock);
     renderSettings();
     await waitFor(() => expect(screen.getByTestId('settings-mode-bar')).toBeInTheDocument());
     expect(screen.queryByTestId('settings-simple')).toBeNull();

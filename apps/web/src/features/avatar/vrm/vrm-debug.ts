@@ -127,7 +127,7 @@ export function installVrmDebugProbe(
   // v7.8 Task 2：仅 dev 的隔离步态工装入口；不进入产品循环、不改 REST。
   void import('../animation/locomotion/locomotion-workbench-global')
     .then((mod) => mod.installLocomotionWorkbenchGlobal())
-    .catch(() => {});
+    .catch(() => { /* dev-only 步态工装入口加载失败不阻断调试探针 */ });
   // T1.8：__petDebug.behaviors 的数据源（预览面板复用同一快照）
   setBehaviorDebugSource(() => (controller as any)?.pose?.behaviorDebug ?? null);
   return probe;

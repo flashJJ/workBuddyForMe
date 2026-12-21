@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { transferableAbortController } from 'node:util';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -7,14 +8,17 @@ import {
   DEFAULT_VOICE_SETTINGS,
   type VoiceProfilesView,
 } from '@wbfm/shared/schemas';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { renderWithProviders } from '@/test/render';
 import { CharacterVoiceCards } from './character-voice-cards';
 
+const server = setupMsw();
+const nodeAbort = transferableAbortController();
+vi.stubGlobal('AbortController', nodeAbort.constructor);
+vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
+
 function ok(data: unknown) {
-  return new Response(JSON.stringify({ success: true, data }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
+  return HttpResponse.json({ success: true, data });
 }
 
 function view(profiles: VoiceProfilesView['profiles'] = {}): VoiceProfilesView {
@@ -35,31 +39,25 @@ function view(profiles: VoiceProfilesView['profiles'] = {}): VoiceProfilesView {
 describe('v7.13 CharacterVoiceCards', () => {
   let savedProfiles: VoiceProfilesView['profiles'];
   let putBodies: Array<{ avatarModelId: string; profile: unknown }>;
-  let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     savedProfiles = {};
     putBodies = [];
-    fetchMock = vi.fn((url: string, init?: RequestInit) => {
-      if (url.endsWith('/api/voice/profiles') && init?.method === 'PUT') {
-        const body = JSON.parse(String(init.body)) as {
+    server.use(
+      http.get('*/api/voice/profiles', () => ok(view(savedProfiles))),
+      http.put('*/api/voice/profiles', async ({ request }) => {
+        const body = await request.json() as {
           avatarModelId: string;
           profile: Record<string, unknown> | null;
         };
         putBodies.push(body);
         if (body.profile === null) delete savedProfiles[body.avatarModelId];
         else savedProfiles[body.avatarModelId] = body.profile as never;
-        return Promise.resolve(ok(view(savedProfiles)));
-      }
-      if (url.endsWith('/api/voice/profiles')) {
-        return Promise.resolve(ok(view(savedProfiles)));
-      }
-      return Promise.resolve(ok({}));
-    });
-    vi.stubGlobal('fetch', fetchMock);
+        return ok(view(savedProfiles));
+      }),
+      http.all('*/api/*', () => ok({})),
+    );
   });
-
-  afterEach(() => vi.unstubAllGlobals());
 
   it('Kokoro 下展示角色音色与语速；保存/恢复默认调用 PUT', async () => {
     const user = userEvent.setup();
@@ -90,7 +88,7 @@ describe('v7.13 CharacterVoiceCards', () => {
   });
 
   it('Melo 单声模型显示说明但仍可调角色语速；响应格式异常不崩溃', async () => {
-    fetchMock.mockImplementation(() => Promise.resolve(ok({ presets: 'broken' })));
+    server.use(http.all('*/api/*', () => ok({ presets: 'broken' })));
     renderWithProviders(
       <CharacterVoiceCards settings={{ ...DEFAULT_VOICE_SETTINGS, ttsModel: 'melo' }} ttsReady={false} />,
     );

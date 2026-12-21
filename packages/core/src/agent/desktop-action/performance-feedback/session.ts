@@ -238,7 +238,7 @@ export class TaskPerformanceSession implements TaskPerformanceHandle {
     try {
       const pending = cancel.call(this.port, this.preIntentId);
       if (pending && typeof (pending as Promise<void>).then === 'function') {
-        void (pending as Promise<void>).catch(() => undefined);
+        void (pending as Promise<void>).catch(() => { /* 取消预动作失败不影响停止结论 */ });
       }
     } catch {
       // 取消预动作失败不影响停止结论
@@ -250,7 +250,7 @@ export class TaskPerformanceSession implements TaskPerformanceHandle {
     try {
       const pending = this.port.emit(intent);
       if (pending && typeof (pending as Promise<void>).then === 'function') {
-        void (pending as Promise<void>).catch(() => undefined);
+        void (pending as Promise<void>).catch(() => { /* 结果表达/预动作发送失败不改写执行事实 */ });
       }
     } catch {
       // 结果表达/预动作发送失败不改写执行事实

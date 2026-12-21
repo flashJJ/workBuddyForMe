@@ -220,7 +220,7 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
     try {
       const result = action(payload);
       if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
-        void Promise.resolve(result).catch(() => undefined);
+        void Promise.resolve(result).catch(() => { /* 上层停止通知失败不影响本地高亮清理 */ });
       }
     } catch {
       /* 回调异常不影响本地高亮清理。 */

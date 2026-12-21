@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { transferableAbortController } from 'node:util';
+import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { createDefaultLifeBook, type LifeDecisionLog } from '@wbfm/shared/pet-life';
+import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
 import { renderWithProviders } from '@/test/render';
 import { LifeBookCard } from './life-book-card';
 
-const ok = (data: unknown) => new Response(JSON.stringify({ success: true, data }), {
-  status: 200,
-  headers: { 'content-type': 'application/json' },
-});
+const server = setupMsw();
+const nodeAbort = transferableAbortController();
+vi.stubGlobal('AbortController', nodeAbort.constructor);
+vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
 
 describe('v7.12 她的一生：最近的小互动', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
   it('用自然中文展示动作与结果，不把内部 id/outcome 直接暴露给用户', async () => {
     const book = createDefaultLifeBook('vrm:builtin:xuetuan', '2026-12-21T08:00:00.000Z');
     const log: LifeDecisionLog = {
@@ -25,12 +25,11 @@ describe('v7.12 她的一生：最近的小互动', () => {
         { id: 'd3', at: '2026-12-21T08:00:00.000Z', actionId: 'chat-invite', outcome: 'declined', score: 0.2, reasons: [], note: null },
       ],
     };
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith('/api/self/life/book')) return ok({ book });
-      if (url.startsWith('/api/self/life/decisions')) return ok({ log });
-      return ok({});
-    }));
+    server.use(
+      http.get('*/api/self/life/book', () => HttpResponse.json({ success: true, data: { book } })),
+      http.get('*/api/self/life/decisions', () => HttpResponse.json({ success: true, data: { log } })),
+      http.all('*/api/*', () => HttpResponse.json({ success: true, data: {} })),
+    );
 
     renderWithProviders(<LifeBookCard />);
 

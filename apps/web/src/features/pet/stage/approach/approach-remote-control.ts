@@ -16,7 +16,7 @@ export function forwardRemoteApproachControl(
   if (!remoteActive) return false;
   const bridge = getPetBridge();
   if (!bridge?.controlApproach) return false;
-  void bridge.controlApproach({ action, ...(reason !== undefined ? { reason } : {}) }).catch(() => undefined);
+  void bridge.controlApproach({ action, ...(reason !== undefined ? { reason } : {}) }).catch(() => { /* 远端接近控制为尽力转发，失败不阻断本地交互 */ });
   return true;
 }
 

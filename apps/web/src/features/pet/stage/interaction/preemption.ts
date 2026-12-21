@@ -64,7 +64,7 @@ function runSafely(run: () => unknown): void {
   try {
     const result = run();
     if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') {
-      void Promise.resolve(result).catch(() => undefined);
+      void Promise.resolve(result).catch(() => { /* 单个来源异步取消失败不阻断其余来源清理 */ });
     }
   } catch {
     // 单个来源取消失败不得阻断其余来源清理或主链路。

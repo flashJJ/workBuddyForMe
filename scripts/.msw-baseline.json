@@ -25,7 +25,7 @@
   "apps/web/src/features/chat/overlay/artifact-card.test.tsx": 1,
   "apps/web/src/features/chat/page/chat-page.test.tsx": 1,
   "apps/web/src/features/document-viewer/document-viewer-dialog.test.tsx": 1,
-  "apps/web/src/features/events/player/use-event-player.test.tsx": 3,
+  "apps/web/src/features/events/player/use-event-player.test.tsx": 2,
   "apps/web/src/features/knowledge/document-compare/document-compare-dialog.test.tsx": 1,
   "apps/web/src/features/knowledge/knowledge.test.tsx": 1,
   "apps/web/src/features/knowledge/__tests__/content-pack-section.test.tsx": 1,

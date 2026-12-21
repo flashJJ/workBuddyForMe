@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  DESKTOP_ACTION_APP_LAUNCH_ARGS_MAX,
+  DESKTOP_ACTION_APP_LAUNCH_ARG_MAX_CHARS,
+  DESKTOP_ACTION_DOMAIN_RULE_MAX_CHARS,
+  DESKTOP_ACTION_DOMAIN_RULES_MAX,
+} from '../../constants';
 import { canonicalJson } from '../base/canonical-json';
 import {
   BROWSER_OBSERVE_MAX_ELEMENTS,
@@ -123,10 +129,10 @@ const windowFocusArgsSchema = z.object({
   path: ['title'],
 });
 const appLaunchArgsSchema = z.object({
-  target: z.string().min(1).max(260),
-  args: z.array(z.string().max(260)).max(8).default(() => [...DESKTOP_ACTION_DEFAULTS.appLaunchArgs]),
+  target: z.string().min(1).max(DESKTOP_ACTION_APP_LAUNCH_ARG_MAX_CHARS),
+  args: z.array(z.string().max(DESKTOP_ACTION_APP_LAUNCH_ARG_MAX_CHARS)).max(DESKTOP_ACTION_APP_LAUNCH_ARGS_MAX).default(() => [...DESKTOP_ACTION_DEFAULTS.appLaunchArgs]),
 }).strict();
-const domainRulesSchema = z.array(z.string().max(200)).max(100);
+const domainRulesSchema = z.array(z.string().max(DESKTOP_ACTION_DOMAIN_RULE_MAX_CHARS)).max(DESKTOP_ACTION_DOMAIN_RULES_MAX);
 const policyDomainsSchema = z.object({ allow: domainRulesSchema, deny: domainRulesSchema }).strict();
 const browserOpenArgsSchema = z.object({ url: z.string().min(1).max(BROWSER_URL_MAX) }).strict();
 const browserReadArgsSchema = z.object({

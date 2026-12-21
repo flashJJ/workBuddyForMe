@@ -7,6 +7,7 @@
  * - 运行时缺失/降级评估与交互链编译见 `content-pack-report.ts`。
  */
 import { z } from 'zod';
+import { CONTENT_PACK_MAX_REQUIRES } from '../../constants';
 import { RELATIONSHIP_LEVEL_NAMES } from '../chat/relationship-level';
 import { EXPRESSION_TAGS } from '../emotion/expression';
 import { isValidTriggerKey } from '../interaction/interaction-graph';
@@ -179,7 +180,7 @@ export const contentPackPayloadSchema = z
     name: z.string().trim().min(1).max(60),
     description: z.string().trim().max(200).default(''),
     actions: z.array(contentPackActionRefSchema).max(CONTENT_PACK_MAX_ACTIONS).default([]),
-    requires: z.array(contentPackRequirementSchema).max(20).default([]),
+    requires: z.array(contentPackRequirementSchema).max(CONTENT_PACK_MAX_REQUIRES).default([]),
     interactions: z.array(contentPackInteractionSchema).max(CONTENT_PACK_MAX_INTERACTIONS).default([]),
     scenes: z.array(contentPackSceneSchema).max(CONTENT_PACK_MAX_SCENES).default([]),
   })

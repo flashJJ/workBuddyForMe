@@ -152,7 +152,7 @@ export function usePetProposal(options: UsePetProposalOptions): PetProposalHandl
     const now = readNow();
     availableAtRef.current[candidate.id] = now + candidate.cooldownMs;
     close();
-    const acceptedDecision = Promise.resolve(notifyDecision(candidate, 'accepted')).catch(() => undefined);
+    const acceptedDecision = Promise.resolve(notifyDecision(candidate, 'accepted')).catch(() => { /* 决策落账失败不阻断后续动作执行 */ });
     // 先让 accepted 落账（最多等 350ms，服务不可用不阻塞动作），避免小剧场等关窗动作落账乱序/丢失
     const acceptedSettled = Promise.race([
       acceptedDecision,
