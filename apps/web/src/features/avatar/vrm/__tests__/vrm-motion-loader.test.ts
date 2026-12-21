@@ -123,6 +123,18 @@ describe('动作池装载（M4 舞台待机）', () => {
     ]);
   });
 
+  it('瞬时加载失败自动重试一次：daiji 首次失败后仍入池，不再静默得到空动作池', async () => {
+    apiGet.mockReset();
+    const loadAsync = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('network blip'))
+      .mockResolvedValue({ userData: { vrmAnimations: [{}] } });
+    const entries = await loadMotionPool({ loadAsync } as never, vrm as never, { builtinOnly: true });
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.name).toBe('daiji');
+  });
+
   it('builtinOnly 只加载内置 daiji，并按 humanoid 映射剔除腿脚/手指轨道', async () => {
     apiGet.mockReset();
     const { loader, loadAsync } = fakeLoader();

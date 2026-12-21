@@ -260,9 +260,9 @@ export class VrmController implements VrmControllerLike {
   }
 
   playVrmaDirective(id: string, requestKey: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' }) {
-    return this.disposed
-      ? Promise.resolve({ ok: false as const, reason: 'unsupported-rig', detail: 'VRM 已销毁' })
-      : this.directivePlayer.play(id, requestKey, options);
+    if (this.disposed) return Promise.resolve({ ok: false as const, reason: 'unsupported-rig', detail: 'VRM 已销毁' });
+    this.pose.stopReaction(); // v7.14 隐藏风险加固：VRMA 指令抢占时收掉触摸叠加反应，避免与混音器 clip 同时写手臂
+    return this.directivePlayer.play(id, requestKey, options);
   }
 
   stopVrmaDirective(requestKey?: string): boolean {

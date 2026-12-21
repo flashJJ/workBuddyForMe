@@ -25,6 +25,9 @@ function createHarness() {
     cancelGesture: () => {
       calls.push('mixer.cancelGesture');
     },
+    cancelHold: () => {
+      calls.push('mixer.cancelHold');
+    },
     playGestureClip: () => {
       calls.push('mixer.playGestureClip');
       return true;
@@ -41,23 +44,23 @@ function createHarness() {
 }
 
 describe('v7.14 点击动作通道协调（防动作串在一起）', () => {
-  it('内置反应抢占前先取消正在播的导入手势', () => {
+  it('内置反应抢占前先取消正在播的导入手势与长按段', () => {
     const { host, calls } = createHarness();
     expect(host.playReactionTimed('motion.nod', 900)).toBe(true);
-    expect(calls).toEqual(['mixer.cancelGesture', 'pose.playReaction']);
+    expect(calls).toEqual(['mixer.cancelGesture', 'mixer.cancelHold', 'pose.playReaction']);
   });
 
-  it('导入 VRMA 抢占前先收掉叠加反应', () => {
+  it('导入 VRMA 抢占前先收掉叠加反应与长按段', () => {
     const { host, calls } = createHarness();
     const clip = new THREE.AnimationClip('vrma-wave', 1, []);
     expect(host.playImportedClip(clip)).toBe(true);
-    expect(calls).toEqual(['pose.stopReaction', 'mixer.playGestureClip']);
+    expect(calls).toEqual(['pose.stopReaction', 'mixer.cancelHold', 'mixer.playGestureClip']);
   });
 
-  it('程序化头部手势抢占前同时收掉另一通道', () => {
+  it('程序化头部手势抢占前同时收掉另一通道与长按段', () => {
     const { host, calls } = createHarness();
     host.playGesture('nod');
-    expect(calls).toEqual(['mixer.cancelGesture', 'pose.stopReaction', 'pose.playGesture']);
+    expect(calls).toEqual(['mixer.cancelGesture', 'mixer.cancelHold', 'pose.stopReaction', 'pose.playGesture']);
   });
 
   it('nudgeHead/blink 与候选透传保持原行为', () => {

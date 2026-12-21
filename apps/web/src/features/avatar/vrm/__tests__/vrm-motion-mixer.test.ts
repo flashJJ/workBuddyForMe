@@ -173,6 +173,25 @@ describe('MotionMixer 长按三段式调度', () => {
     expect(afterCancel.idle).toBeGreaterThan(0.9);
   });
 
+  it('v7.14 慢点击/长按抢占：cancelHold 清空长按调度并平滑回待机', () => {
+    const idle = armClip('idle', 4);
+    const alt = armClip('alt', 1);
+    const mixer = new MotionMixer(
+      fakeVrm(), [],
+      [poolEntry(idle, 'single', 'g-idle'), poolEntry(alt, 'single', 'g-alt')],
+      null,
+    );
+    expect(mixer.beginHoldMotion(() => 0)).toBe(true);
+    mixer.update(0.15);
+    expect(mixer.isHolding).toBe(true);
+    mixer.cancelHold();
+    expect(mixer.isHolding).toBe(false);
+    mixer.update(0.4);
+    const weights = activeWeights(mixer);
+    expect(weights.idle).toBeGreaterThan(0.9);
+    expect(Object.entries(weights).filter(([name]) => name !== 'idle').every(([, value]) => value < 0.01)).toBe(true);
+  });
+
   it('directive 非循环 clip 播完回 idle；播放期间禁止轮播/长按/随机触摸手势', () => {
     const idle = new THREE.AnimationClip('idle', 4, []);
     const other = new THREE.AnimationClip('other', 4, []);

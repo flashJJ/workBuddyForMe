@@ -17,6 +17,7 @@ import { DirectiveFrameAudit, type VrmDirectiveFrameSample } from '../runtime/di
 const ALL_BODY: BoneMask = { include: ['spine', 'head', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'] };
 const ARMS: BoneMask = { include: ['leftArm', 'rightArm'] };
 const REACT: BoneMask = { include: ['spine', 'head', 'leftArm', 'rightArm'] };
+const REACT_HEAD: BoneMask = { include: ['spine', 'head'] };
 const SWAY: BoneMask = { include: ['spine', 'leftLeg', 'rightLeg'] };
 const LEGS: BoneMask = { include: ['leftLeg', 'rightLeg'] };
 const GAZE: BoneMask = { include: ['head', 'spine'] };
@@ -135,7 +136,8 @@ export class VrmFrameLedger {
       });
     }
     if (this.pose.reacting && behavior.id === null) {
-      this.ledger.claimMask(REACT, {
+      // 头-only 反应不写手臂：只 claim 脊柱/头，避免与垂臂层误报双臂冲突（v7.14）
+      this.ledger.claimMask(this.pose.reactingArms ? REACT : REACT_HEAD, {
         owner: 'idle:react',
         layer: 'motion',
         mode: 'override',

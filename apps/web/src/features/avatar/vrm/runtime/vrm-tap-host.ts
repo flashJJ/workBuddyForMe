@@ -13,6 +13,7 @@ export interface VrmTapHostDeps {
   mixer: {
     gestureEntries: readonly MotionEntry[];
     cancelGesture(fadeSeconds?: number): void;
+    cancelHold(fadeSeconds?: number): void;
     playGestureClip(clip: MotionEntry['loopClip']): boolean;
   };
   blink(): void;
@@ -28,15 +29,18 @@ export function createVrmTapReactionHost(deps: VrmTapHostDeps): TapReactionHost 
     motionDuration: (id) => deps.pose.motionDuration(id),
     playReactionTimed: (id, duration) => {
       deps.mixer.cancelGesture();
+      deps.mixer.cancelHold();
       return deps.pose.playReaction(id, duration);
     },
     importedGestureEntries: () => deps.mixer.gestureEntries,
     playImportedClip: (clip) => {
       deps.pose.stopReaction();
+      deps.mixer.cancelHold();
       return deps.mixer.playGestureClip(clip);
     },
     playGesture: (kind) => {
       deps.mixer.cancelGesture();
+      deps.mixer.cancelHold();
       deps.pose.stopReaction();
       deps.pose.playGesture(kind);
     },

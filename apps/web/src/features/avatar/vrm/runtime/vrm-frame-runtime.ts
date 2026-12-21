@@ -56,7 +56,7 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   interaction.tick();
   const phase = interaction.currentPhase;
   if (phase !== state.currentPhase) {
-    if (phase === 'loop') mixer.beginHoldMotion();
+    if (phase === 'loop') { if (mixer.beginHoldMotion()) pose.stopReaction(); }
     else if (phase === 'end') mixer.endHoldMotion();
     state.setLastPhase(phase);
   }

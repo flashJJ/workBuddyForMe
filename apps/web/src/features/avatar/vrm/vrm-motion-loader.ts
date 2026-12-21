@@ -159,38 +159,56 @@ export async function loadMotionPool(
   if (!targets.some((d) => d.url === builtin.url)) targets.splice(targets.length - 1, 1, builtin);
 
   const entries = await Promise.all(
-    targets.map(async (d): Promise<MotionPoolEntry | null> => {
-      try {
-        const gltf = await loader.loadAsync(d.url);
-        const anims = gltf.userData.vrmAnimations as
-          | import('@pixiv/three-vrm-animation').VRMAnimation[]
-          | undefined;
-        if (!anims || anims.length === 0) {
-          console.warn('[VrmCanvas] VRMA 里没有动画数据: ' + d.url);
-          return null;
-        }
-        const created = anims[0] ? createVRMAnimationClip(anims[0], vrm) : null;
-        if (!created) return null;
-        const clip = options.builtinOnly ? stageIdleClip(created, vrm) : created;
-        // 读兼容（与 core 的 rowToMotion 同口径）：服务端版本落后/字段缺失或词表外的值一律回落缺省，
-        // 绝不因一条动作的坏元数据让整个动作池搭不起来。
-        const segment = motionSegmentSchema.safeParse(d.segment);
-        const mood = motionMoodSchema.safeParse(d.mood);
-        return {
-          clip,
-          name: d.name,
-          segment: segment.success ? segment.data : DEFAULT_MOTION_SEGMENT,
-          entryKey: d.entryKey,
-          mood: mood.success ? mood.data : DEFAULT_MOTION_MOOD,
-          minRelationshipLevel: d.minRelationshipLevel,
-        };
-      } catch (e) {
-        console.warn('[VrmCanvas] VRMA 加载失败，跳过: ' + d.url, e);
+    targets.map((d) => loadMotionTarget(loader, vrm, d, options.builtinOnly === true)),
+  );
+  const pool = entries.filter((entry): entry is MotionPoolEntry => entry !== null);
+  if (pool.length === 0) {
+    console.error('[VrmCanvas] 动效池为空：待机/点击动作不可用，将以程序化姿态运行（请刷新页面重试）');
+  }
+  return pool;
+}
+
+/** 单条 VRMA 装载（含一次瞬时失败重试，避免 dev 服务重启/网络抖动后整池为空并长期锁死初始姿态） */
+async function loadMotionTarget(
+  loader: GLTFLoader,
+  vrm: import('@pixiv/three-vrm').VRM,
+  d: MotionDescriptor,
+  builtinOnly: boolean,
+): Promise<MotionPoolEntry | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const gltf = await loader.loadAsync(d.url);
+      const anims = gltf.userData.vrmAnimations as
+        | import('@pixiv/three-vrm-animation').VRMAnimation[]
+        | undefined;
+      if (!anims || anims.length === 0) {
+        console.warn('[VrmCanvas] VRMA 里没有动画数据: ' + d.url);
         return null;
       }
-    }),
-  );
-  return entries.filter((entry): entry is MotionPoolEntry => entry !== null);
+      const created = anims[0] ? createVRMAnimationClip(anims[0], vrm) : null;
+      if (!created) return null;
+      const clip = builtinOnly ? stageIdleClip(created, vrm) : created;
+      // 读兼容（与 core 的 rowToMotion 同口径）：服务端版本落后/字段缺失或词表外的值一律回落缺省，
+      // 绝不因一条动作的坏元数据让整个动作池搭不起来。
+      const segment = motionSegmentSchema.safeParse(d.segment);
+      const mood = motionMoodSchema.safeParse(d.mood);
+      return {
+        clip,
+        name: d.name,
+        segment: segment.success ? segment.data : DEFAULT_MOTION_SEGMENT,
+        entryKey: d.entryKey,
+        mood: mood.success ? mood.data : DEFAULT_MOTION_MOOD,
+        minRelationshipLevel: d.minRelationshipLevel,
+      };
+    } catch (e) {
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        continue;
+      }
+      console.warn('[VrmCanvas] VRMA 加载失败，跳过: ' + d.url, e);
+    }
+  }
+  return null;
 }
 
 /** 读取待机动作轮播配置（失败回落默认值） */

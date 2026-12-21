@@ -242,6 +242,8 @@ export class MotionMixer {
   }
   /** v7.14：取消一次性手势并平滑回待机（叠加反应/程序化手势抢占时调用，防动作串在同一骨骼） */
   cancelGesture(fadeSeconds?: number): void { const gesture = this.gestureAction; if (!gesture) return; this.gestureAction = null; cancelGestureAction({ idleAction: this.currentIdleAction, gesture, fadeSeconds }); }
+  /** v7.14 隐藏风险加固：取消长按段调度并回待机（慢点击/长按与点击反应互斥，避免 A/B/C 与反应叠加） */
+  cancelHold(fadeSeconds?: number): void { const action = this.hold.cancel(); if (action) cancelGestureAction({ idleAction: this.currentIdleAction, gesture: action, fadeSeconds }); }
 
   /** 显式 directive clip；requestKey 精确归属，assetId 供旧按 ID 清理。 */
   playDirectiveClip(
