@@ -12,10 +12,12 @@
 
 ## 当前已排期
 
+> v7.12–v7.21 为连续迭代版本（无来源候选文件），已合并随 `v7.21.0` 发布，见 [v7.21.0 发行说明](./v7.21.0-merged-release.md)。
+
 | 编号 | 版本 | 主题 | 状态 | 正式方案 |
 |---|---|---|---|---|
-| v2.17-01 | v2.17 | 内置联网工具与能力代理 | 已排期 | [v2.17 方案](../../plan/archive/v2/v2.17/README.md) |
-| v2.17-02 | v2.17 | 多厂商兼容 | 已排期 | 同上 |
+| v2.17-01 | v2.17 | 内置联网工具与能力代理 | 已发布（v2.17.0） | [v2.17 方案](../../plan/archive/v2/v2.17/README.md) |
+| v2.17-02 | v2.17 | 多厂商兼容 | 已发布（v2.17.0） | 同上 |
 | v2.18-01 | v2.18 | 可交付产物与内容包 | 已发布 | [v2.18 方案](../../plan/archive/v2/v2.18/README.md) |
 | v2.19-01 | v2.19 | 深度文档解析与可信 RAG | 已发布 | [v2.19 方案](../../plan/archive/v2/v2.19/README.md) |
 | v2.20-01 | v2.20 | Lancer 借鉴：过程可视化与阶段化会话 | 已发布 | [v2.20 方案](../../plan/archive/v2/v2.20/README.md) |
@@ -36,17 +38,17 @@
 | v4.1-11 | v4.1 | 性能预算与长跑门禁：4h 基线 + 10 分钟短跑（A+B） | 已发布（v4.1.0） | 同上 |
 | v4.2-10 | v4.2 | 统一音频导演：优先级、duck、全局静音与统一解锁（方案 B） | 已发布（v4.2.0） | [v4.2 方案](../../plan/archive/v4/v4.2/README.md) |
 | v4.3-08 | v4.3 | 资产体积预算：模型、贴图、morph 与安装包门槛（方案 A+B） | 已落地 | [v4.3 方案](../../plan/archive/v4/v4.3/README.md) |
-| v4.4-12 | v4.4 | 背景与壁纸：内置背景、本地图片/视频与 `wallpaper-pack` | 开发中 | [v4.4 方案](../../plan/archive/v4/v4.4/README.md) |
+| v4.4-12 | v4.4 | 背景与壁纸：内置背景、本地图片/视频与 `wallpaper-pack` | 已发布（v4.4.0） | [v4.4 方案](../../plan/archive/v4/v4.4/README.md) |
 | v4.25-01 | v4.25 | 事件触发：Webhook 与本地文件监听 | 已发布（v4.25.0） | [v4.25 方案](../../plan/archive/v4/v4.25/README.md) |
 | v4.26-01 | v4.26 | 会排班：一流程多定时与 Webhook Secret 轮换 | 已发布（v4.26.0） | [v4.26 方案](../../plan/archive/v4/v4.26/README.md) |
 | v5.0-01 | v5.0 | 会兜底：失败补偿、运行快照、运行治理、Agent 门控与 Webhook HMAC | 已发布（v5.0.1） | [v5.0 方案](../../plan/archive/v5/v5.0/README.md) |
 | v5.3-01 | v5.3 | 会记事：受控自由记忆工作区 | 已发布 | [v5.3 方案](../../plan/archive/v5/v5.3/README.md) |
 | v5.4-01 | v5.4 | 记得准：规则与证据、任务级评测、工作区收口 | 已发布 | [v5.4 方案](../../plan/archive/v5/v5.4/README.md) |
-| v5.5-13 | v5.5 | 信得过：对话内确认、变更追溯、T2 扩展与冲突可见 | 已排期 | [v5.5 方案](../../plan/archive/v5/v5.5/README.md) |
+| v5.5-13 | v5.5 | 信得过：对话内确认、变更追溯、T2 扩展与冲突可见 | 已发布（v5.5.0） | [v5.5 方案](../../plan/archive/v5/v5.5/README.md) |
 | v5.6-14 | v5.6 / v5.7 | 在身边：桌宠输入态陪伴与可集成端点 | 已随 v5.7.0 发布 | [v5.6 方案](../../plan/archive/v5/v5.6/README.md) · [v5.7 方案](../../plan/archive/v5/v5.7/README.md) |
-| v6.7-01 | v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | 已排期 | [v6.7 方案](../../plan/archive/v6/v6.7/README.md) |
-| v6.8-01 | v6.8 | 有张桌子：场景组与课桌，工作态自动出现/收起 | 已排期 | [v6.8 方案](../../plan/archive/v6/v6.8/README.md) |
-| v6.9-01 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 已排期 | [v6.9 方案](../../plan/archive/v6/v6.9/README.md) |
+| v6.7-01 | v6.7 | 有据可依：参考驱动的动作库补全、预览白名单与动作目录 | 已随 v6.9.0 发布 | [v6.7 方案](../../plan/archive/v6/v6.7/README.md) |
+| v6.8-01 | v6.8 | 有张桌子：场景组与课桌，工作态自动出现/收起 | 已随 v6.9.0 发布 | [v6.8 方案](../../plan/archive/v6/v6.8/README.md) |
+| v6.9-01 | v6.9 | 串得起来：presence / 剧本 / 舞台全链路接入场景与行为 | 已随 v6.9.0 发布 | [v6.9 方案](../../plan/archive/v6/v6.9/README.md) |
 | v7.2-01 | v7.2 | 会议可靠性与性能体验并行；持久幂等、重启对账、SSE 重连与设置性能切片 | v7.2.0 已打私库 tag；GitHub 未发布；仅单 Web 实例 | [v7.2 方案](../../plan/archive/v7/v7.2/README.md) |
 | v7.3-15 | v7.3 | 会议级统一知识库与只读工具包垂直试点 | v7.3.0 已打私库 tag；GitHub 未发布；pass-with-notes，原生选择器/清空恢复未覆盖 | [正式方案](../../plan/archive/v7/v7.3/README.md) · [来源候选](./v7.3-15-assistant-meeting-capability-matrix.md) · [发行说明](./v7.3.0-meeting-knowledge-tools.md) |
 | v7.4-16 | v7.4 | 角色待机自然度：非周期微动、头眼/眨眼与语音调度 | 2026-12-16 收尾：Task 1–7 completed（带 blocked/限制）；AC-6 用户现有口径 after 4/5/5；补 SPA 切会/延迟/门禁归档，R5 复核入仓；随 v7.10.0 同车发布，无独立 tag | [正式方案](../../plan/archive/v7/v7.4/README.md) · [审查 R5](../../plan/archive/v7/v7.4/review.md) · [来源候选](./v7.4-16-avatar-idle-presence.md) |
