@@ -185,7 +185,8 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     getCursor: opts.getCursor,
     getFixedSize: fixedSize,
     now: deps.now,
-    beginMotion: () => acquire('drag'),
+    // 手动拖拽必须允许跨显示器（历史多屏行为）：不受旧显示器工作区夹取，由光标与固定尺寸约束。
+    beginMotion: () => acquire('drag', { crossDisplay: true }),
     endMotion: (id) => { arbiter.release(id); },
     applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     onDragStart: () => {

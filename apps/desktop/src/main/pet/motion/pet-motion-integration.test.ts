@@ -96,14 +96,25 @@ describe('v7.8 Task 4 移动控制器仲裁集成（TR-4.1/4.2/4.3）', () => {
     // 用户拖拽抢占漫游
     h.setCursor(350, 550);
     h.motion.drag.begin(h.win);
-    expect(h.motion.arbiter.activeRequest()?.source).toBe('drag');
+    expect(h.motion.arbiter.activeRequest()).toMatchObject({ source: 'drag', crossDisplay: true });
     expect(h.motion.roam.snapshot().state).toBe('stopped');
     expect(h.intervalCount()).toBe(0);
     expect(h.motion.startRoam(h.win)).toBe(false); // 拖拽中低优先级漫步被拒
+    // 多屏拖拽：光标移到负坐标副屏（AREA 之外）不得被旧显示器工作区夹取
+    h.setCursor(-1200, 500);
+    h.advance(40);
+    h.motion.drag.dragTo(h.win);
+    const crossScreen = h.writes.at(-1)!;
+    expect(crossScreen.x).toBeLessThan(-1000); // AREA 之外（旧显示器工作区夹取会钳到 x>=8）
+    expect(crossScreen.y).toBeLessThan(490);
+    expect(crossScreen.width).toBe(SIZE.width);
+    expect(crossScreen.height).toBe(SIZE.height);
+    expect(h.writes.length).toBeGreaterThan(roamWritesBefore);
     h.setCursor(380, 570);
     h.advance(40);
     h.motion.drag.dragTo(h.win);
-    expect(h.writes.length).toBeGreaterThan(roamWritesBefore);
+    expect(h.writes.at(-1)!.x).toBeGreaterThan(300);
+    expect(h.writes.at(-1)!.y).toBeGreaterThan(500);
     // 拖动 ≥1s 松手落在窗口顶边：坐立经仲裁跟随
     h.advance(1100);
     h.setWindows([{ handle: 1, rect: { x: 260, y: 570, width: 500, height: 400 } }]);
