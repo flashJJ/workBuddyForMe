@@ -163,4 +163,24 @@ describe('v7.11 Task 2：锚点生命周期跟随、缓存按需读取与跨 DPI
     }
     expect([...sizes]).toEqual([`${PET_SIZE.width}x${PET_SIZE.height}`]);
   });
+
+  it('目标未移动且实际已在位时跳过冗余写入；尺寸漂移或目标移动后重新写规范尺寸', () => {
+    const h = createTrackerHarness();
+    expect(attachTop(h)).toBe(true);
+    const afterAttach = h.writes.length;
+    for (let i = 0; i < 10; i += 1) { h.advance(50); h.tick(); }
+    expect(h.writes.length).toBe(afterAttach);
+    // OS 尺寸漂移超过 ±2 DIP 容差 → 重写钉住规范宽高
+    h.setPetBounds({ ...h.petBounds(), width: PET_SIZE.width + 3 });
+    h.advance(50);
+    h.tick();
+    expect(h.writes.length).toBe(afterAttach + 1);
+    expect(h.petBounds().width).toBe(PET_SIZE.width);
+    // 目标移动 → 立即重写跟随
+    h.setObs(makeObservation({ rectDip: { x: 500, y: 640, width: 500, height: 400 } }));
+    h.advance(50);
+    h.tick();
+    expect(h.writes.length).toBe(afterAttach + 2);
+    expect(h.petBounds().y).toBe(340);
+  });
 });

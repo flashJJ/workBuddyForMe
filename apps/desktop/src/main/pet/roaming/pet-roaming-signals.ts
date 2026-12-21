@@ -13,6 +13,11 @@ export interface PetRoamingSignalSource {
   read(): PetRoamingSignalSnapshot;
   refresh(): void;
   subscribe(listener: () => void): () => void;
+  /**
+   * v7.11 Task 5：仅挂载 powerMonitor 事件监听（锁屏/睡眠/电源）供锚点跟随感知，
+   * 不启动 1s 轮询定时器；返回释放函数，可重复调用安全。
+   */
+  retainPowerEvents?(): () => void;
   setExternalSignal(name: PetRoamingExternalSignal, active: boolean): void;
   setPowerMonitor(pm: PetRoamingPowerMonitorLike | null): void;
   dispose(): void;
@@ -70,6 +75,7 @@ export function createPetRoamingSignalSource(
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setInterval> | null = null;
   let powerBound = false;
+  let powerRetainers = 0;
   const bound: Array<[string, () => void]> = [];
 
   const notify = (): void => {
@@ -180,8 +186,19 @@ export function createPetRoamingSignalSource(
             clearTimer(timer as unknown as ReturnType<typeof setInterval>);
             timer = null;
           }
-          detachPower();
+          if (powerRetainers === 0) detachPower();
         }
+      };
+    },
+    retainPowerEvents() {
+      powerRetainers += 1;
+      attachPower();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        powerRetainers = Math.max(0, powerRetainers - 1);
+        if (powerRetainers === 0 && listeners.size === 0) detachPower();
       };
     },
     setExternalSignal(name, active) {

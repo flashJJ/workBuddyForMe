@@ -170,6 +170,18 @@ export function diagnoseTickFailure(
   return check.ok ? fallback : check.reason;
 }
 
+/** v7.11 Task 5：目标与上次写入完全一致时跳过冗余 setBounds（避免 20Hz 空转重排 GPU 合成）。 */
+export function sameAnchorTarget(a: DipRect | null, b: DipRect): boolean {
+  return Boolean(a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
+}
+
+/** 实际窗口已在目标位置（允许 OS 取整 ±2 DIP）时无需重写；超出则重写钉住规范尺寸。 */
+export function isNearAnchorTarget(actual: DipRect | null, target: DipRect): boolean {
+  if (!actual) return false;
+  return Math.abs(actual.x - target.x) <= 0.5 && Math.abs(actual.y - target.y) <= 0.5 &&
+    Math.abs(actual.width - target.width) <= 2 && Math.abs(actual.height - target.height) <= 2;
+}
+
 export function validateResumeObservation(
   obs: WindowAnchorObservation | null,
   expectedIdentity: WindowAnchorIdentitySnapshot,

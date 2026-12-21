@@ -7,6 +7,7 @@ vi.mock('electron', () => ({ Menu: { buildFromTemplate: vi.fn(), popup: vi.fn() 
 
 import {
   PET_WINDOW_ANCHOR_STATE_CHANNEL,
+  PetWindowAnchorStateTracker,
   parsePetWindowAnchorStateEvent,
   type PetWindowAnchorStateEvent,
 } from '@wbfm/shared/pet';
@@ -153,6 +154,39 @@ describe('v7.11 Task 3：PetManager 锚点状态广播、用户接管与生命�
     expect(sentCalls(attached.pet.wc).length).toBe(before);
     internals.sendWindowAnchorState(validEvent(1));
     expect(sentCalls(attached.pet.wc).length).toBe(before + 1);
+  });
+
+  it('附着期间每 500ms 心跳 attached，渲染层 1500ms stale 守卫不会误清空坐姿', async () => {
+    const h = setup();
+    await h.manager.open('haru');
+    const attached = h.attachCurrent();
+    const timer = attached.timer;
+    expect(timer).not.toBeNull();
+    const renderer = new PetWindowAnchorStateTracker();
+    let seen = 0;
+    let now = 0;
+    const pump = () => {
+      const events = anchorEvents(attached.pet.wc);
+      for (; seen < events.length; seen += 1) renderer.apply(events[seen], now);
+      return events;
+    };
+    pump();
+    // 模拟 3.2s 的真实跟随 tick（50ms）：足以越过 1500ms stale 窗口多次。
+    for (let i = 0; i < 64; i += 1) {
+      h.advance(50);
+      now += 50;
+      timer!();
+      pump();
+      expect(renderer.read(now).status).toBe('attached');
+    }
+    const attachedEvents = pump().filter((e) => e.status === 'attached');
+    expect(attachedEvents.length).toBeGreaterThanOrEqual(6);
+    let maxGap = 0;
+    for (let i = 1; i < attachedEvents.length; i += 1) {
+      maxGap = Math.max(maxGap, attachedEvents[i]!.timestamp - attachedEvents[i - 1]!.timestamp);
+    }
+    expect(maxGap).toBeLessThanOrEqual(600);
+    expect(renderer.read(now + 1000).status).toBe('attached');
   });
 
   it('急停：立即取消锚点跟随/转场并保留仲裁无活动请求，旧 timer 不再写入', async () => {

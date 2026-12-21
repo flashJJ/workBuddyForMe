@@ -162,7 +162,8 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     onSettle: opts.persist,
     ...(opts.onAnchorStateChange ? { onAnchorStateChange: opts.onAnchorStateChange } : {}),
     ...(opts.shouldPauseAnchor ? { shouldPauseAnchor: opts.shouldPauseAnchor } : {}),
-    beginMotion: () => acquire('sit'),
+    // 窗边锚点目标可能随目标窗口跨显示移动；合法性由 tracker 按目标显示器几何校验，仲裁层不再按旧显示工作区裁剪。
+    beginMotion: () => acquire('sit', { crossDisplay: true }),
     endMotion: (id) => { arbiter.release(id); },
     applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     log: (message) => process.stdout.write(`[pet-sit] ${message}\n`),

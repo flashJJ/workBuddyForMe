@@ -117,6 +117,13 @@ describe('v7.8 Task 4 移动控制器仲裁集成（TR-4.1/4.2/4.3）', () => {
     expect(h.readBounds().width).toBe(SIZE.width);
     expect(h.readBounds().height).toBe(SIZE.height);
     expect(h.motion.sit.isSitting()).toBe(true);
+    // v7.11 Task 5：坐立跟随目标跨显示移动，仲裁层不得按旧显示工作区裁剪坐标（由 tracker 按目标显示器校验）
+    const sitRequest = h.motion.arbiter.activeRequest()!;
+    expect(sitRequest.crossDisplay).toBe(true);
+    h.advance(60);
+    expect(h.motion.arbiter.writeBounds(h.win as never, sitRequest.movementId, { x: -1400, y: 200, ...SIZE })).toBe(true);
+    expect(h.writes.at(-1)!.x).toBe(-1400);
+    expect(h.writes.at(-1)!.width).toBe(SIZE.width);
     // 再次拖拽抢占坐立
     h.motion.drag.begin(h.win);
     expect(h.motion.arbiter.activeRequest()?.source).toBe('drag');

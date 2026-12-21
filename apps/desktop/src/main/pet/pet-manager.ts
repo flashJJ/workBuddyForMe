@@ -112,6 +112,7 @@ export class PetManager {
   private readonly roamSignals: PetRoamingSignalSource;
   /** v7.11 Task 5：锚点暂停期间才订阅信号源（避免常驻轮询定时器），恢复/脱离即退订 */
   private anchorPauseUnsubscribe: (() => void) | null = null;
+  private anchorPowerRelease: (() => void) | null = null;
   private anchorPauseResuming = false;
   /** v7.9 Task 5：接近会话（真实移动走既有 roam/arbiter；仅持有状态与生命周期） */
   private approach: ApproachCoordinator | null = null;
@@ -503,15 +504,33 @@ export class PetManager {
     }
   }
 
-  /** 锚点进入 paused 时才订阅信号源（带动 1s 轮询），attached/detached/idle 立即退订。 */
+  /**
+   * 锚点 attached 时仅保留 powerMonitor 事件监听（锁屏/睡眠/电源，不启动轮询定时器）；
+   * 进入 paused 才额外订阅信号源（带动 1s 轮询以等待解除），detached/idle 全部释放。
+   */
   private syncAnchorPauseWatch(status: import('../pet-sit/window-anchor').WindowAnchorStatus): void {
     if (status === 'paused') {
+      this.retainAnchorPower();
       if (!this.anchorPauseUnsubscribe) {
         this.anchorPauseUnsubscribe = this.roamSignals.subscribe(() => this.tryResumePausedAnchor());
       }
       return;
     }
     this.releaseAnchorPauseWatch();
+    if (status === 'attached') this.retainAnchorPower();
+    else this.releaseAnchorPower();
+  }
+
+  private retainAnchorPower(): void {
+    if (this.anchorPowerRelease) return;
+    if (!this.roamSignals.retainPowerEvents) return;
+    try { this.anchorPowerRelease = this.roamSignals.retainPowerEvents(); } catch { this.anchorPowerRelease = null; }
+  }
+
+  private releaseAnchorPower(): void {
+    const release = this.anchorPowerRelease;
+    this.anchorPowerRelease = null;
+    try { release?.(); } catch { /* 释放失败不影响状态机 */ }
   }
 
   private releaseAnchorPauseWatch(): void {
@@ -940,6 +959,7 @@ export class PetManager {
     this.approachOverlay.close();
     this.approachExternalSignals.dispose();
     this.releaseAnchorPauseWatch();
+    this.releaseAnchorPower();
     this.roamSupervisor.dispose();
   }
 
@@ -1053,6 +1073,7 @@ export class PetManager {
     // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
     this.stopMotionForLifecycle('close');
     this.releaseAnchorPauseWatch();
+    this.releaseAnchorPower();
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
     this.directiveReady = false;
     this.currentRig = null;

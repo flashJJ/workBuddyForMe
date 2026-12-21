@@ -11,13 +11,9 @@ import { boundsLag } from './identity';
 import {
   buildAnchorSnapshot,
   createAnchorRecord,
-  diagnoseTickFailure,
-  evaluateLag,
-  prepareAnchorAttach,
+  diagnoseTickFailure, evaluateLag, isNearAnchorTarget, prepareAnchorAttach,
   recheckAnchorObservation,
-  resolveTickTarget,
-  safeWindowBounds as safeBounds,
-  validateResumeObservation,
+  resolveTickTarget, safeWindowBounds as safeBounds, sameAnchorTarget, validateResumeObservation,
 } from './tracker-helpers';
 import type {
   WindowAnchorAttachInput,
@@ -29,6 +25,7 @@ import type {
   WindowAnchorTrackerDeps,
 } from './contracts';
 const DEFAULT_IDENTITY_RECHECK_MS = 500;
+const HEARTBEAT_MS = 500;
 export class WindowAnchorTracker {
   private readonly budget: AnchorBudgetProposal;
   private readonly followIntervalMs: number;
@@ -40,9 +37,10 @@ export class WindowAnchorTracker {
   private timer: ReturnType<typeof setInterval> | null = null; private motionId: string | null = null;
   private retries = 0; private nextIdentityCheckAt = 0; private monitorVersion = 1;
   private currentMonitorKey = ''; private settledEmitted = false; private identityVerified = false;
+  private nextHeartbeatAt = 0;
   private unsettledSince: number | null = null; private lagSince: number | null = null;
   private lastBounds: DipRect | null = null; private lastTarget: DipRect | null = null;
-  private lastPetGeneration: number | null = null;
+  private lastPetGeneration: number | null = null; private lastWrittenTarget: DipRect | null = null;
   constructor(private readonly deps: WindowAnchorTrackerDeps) {
     this.budget = deps.budget ?? ANCHOR_BUDGET_PROPOSAL;
     this.followIntervalMs = Math.max(1, deps.followIntervalMs ?? this.budget.followIntervalMs);
@@ -101,7 +99,7 @@ export class WindowAnchorTracker {
     this.currentMonitorKey = prepared.monitorKey;
     this.nextIdentityCheckAt = this.now() + this.identityRecheckMs;
     this.lastBounds = safeBounds(input.win);
-    this.lastTarget = { ...prepared.candidate.petRectDip };
+    this.lastTarget = { ...prepared.candidate.petRectDip }; this.lastWrittenTarget = null;
     this.lastPetGeneration = petWindowGeneration;
     if (this.shouldPause()) { // 暂停矩阵命中：保留锚点但不写窗，条件解除后再恢复。
       this.status = 'paused'; this.reason = 'paused';
@@ -112,6 +110,7 @@ export class WindowAnchorTracker {
     this.reason = null;
     this.deps.log?.(`anchor attach edge=${prepared.candidate.edge} gen=${generation}`);
     this.emitState();
+    this.nextHeartbeatAt = this.now() + HEARTBEAT_MS;
     this.startTimer(generation);
     // 复用旧坐边控制器语义：吸附后立即对齐一次，之后按 50ms 跟随。
     this.tick(generation);
@@ -135,9 +134,10 @@ export class WindowAnchorTracker {
     if (!check.ok) return this.detachAndFalse(check.reason);
     this.currentMonitorKey = check.monitorKey;
     this.nextIdentityCheckAt = this.now() + this.identityRecheckMs;
-    this.retries = 0; this.unsettledSince = null; this.lagSince = null;
+    this.retries = 0; this.unsettledSince = null; this.lagSince = null; this.lastWrittenTarget = null;
     this.status = 'attached'; this.reason = null;
     this.emitState();
+    this.nextHeartbeatAt = this.now() + HEARTBEAT_MS;
     this.startTimer(anchor.anchorGeneration);
     return true;
   }
@@ -196,14 +196,19 @@ export class WindowAnchorTracker {
     if (!next.ok) return this.detach(diagnoseTickFailure(this.deps.probeWindow(anchor.hwnd), anchor.identity, this.ownPid(), next.reason));
     this.monitorVersion = next.nextMonitorVersion;
     this.currentMonitorKey = next.nextMonitorKey;
-    anchor.coordinateVersion = { ...next.coordinateVersion };
-    anchor.petSize = { width: fixed.width, height: fixed.height };
-    if (!this.writeBounds(next.target)) return this.detach('write-failed');
-    const actual = safeBounds(this.win);
-    this.lastBounds = actual;
-    this.lastTarget = { ...next.target };
+    anchor.coordinateVersion = { ...next.coordinateVersion }; anchor.petSize = { width: fixed.width, height: fixed.height };
+    const sameTarget = sameAnchorTarget(this.lastWrittenTarget, next.target);
+    let actual = safeBounds(this.win);
+    if (!sameTarget || !isNearAnchorTarget(actual, next.target)) { // 目标未变且实际已在位时跳过冗余写入
+      if (!this.writeBounds(next.target)) return this.detach('write-failed');
+      this.lastWrittenTarget = { ...next.target }; actual = safeBounds(this.win);
+    }
+    this.lastBounds = actual; this.lastTarget = { ...next.target };
     if (!actual) return this.detach('window-closed');
     this.trackLag(actual, next.target, now);
+    if (this.status === 'attached' && now >= this.nextHeartbeatAt) {
+      this.nextHeartbeatAt = now + HEARTBEAT_MS; this.emitState(); // 供渲染层 1.5s stale 守卫续期
+    }
   }
   private trackLag(actual: DipRect, target: DipRect, now: number): void {
     const next = evaluateLag(
@@ -216,9 +221,7 @@ export class WindowAnchorTracker {
     this.lagSince = next.state.lagSince;
     if (next.detach) return this.detach(next.detach);
     if (next.settled && !this.settledEmitted) {
-      this.settledEmitted = true;
-      this.deps.onSettle?.(this.win!);
-      this.emitState();
+      this.settledEmitted = true; this.deps.onSettle?.(this.win!); this.emitState();
     }
   }
   private failRead(generation: number, reason: WindowAnchorDetachReason): void {
@@ -266,7 +269,7 @@ export class WindowAnchorTracker {
     if (win && !win.isDestroyed()) this.lastBounds = safeBounds(win) ?? this.lastBounds;
     this.lastPetGeneration = this.anchor?.petWindowGeneration ?? this.lastPetGeneration;
     this.anchor = null;
-    this.candidate = null;
+    this.candidate = null; this.lastWrittenTarget = null;
     this.win = null;
     this.retries = 0;
     this.unsettledSince = null;
@@ -287,9 +290,7 @@ export class WindowAnchorTracker {
     try { this.deps.onStateChange?.(this.getSnapshot()); } catch { /* 诊断回调失败不影响锚点状态机 */ }
   }
   /** 暂停判定失败按保守策略暂停，避免在未知环境下继续移动。 */
-  private shouldPause(): boolean {
-    try { return this.deps.shouldPause?.() === true; } catch { return true; }
-  }
+  private shouldPause(): boolean { try { return this.deps.shouldPause?.() === true; } catch { return true; } }
   private ownPid(): number { return this.deps.getOwnPid?.() ?? process.pid; }
   private now(): number { return this.deps.now?.() ?? Date.now(); }
 }
