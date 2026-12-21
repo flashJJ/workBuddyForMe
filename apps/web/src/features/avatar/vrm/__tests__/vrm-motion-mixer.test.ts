@@ -32,6 +32,18 @@ function armClip(name: string, duration: number): THREE.AnimationClip {
   return new THREE.AnimationClip(name, duration, [track('leftUpperArm'), track('rightUpperArm')]);
 }
 
+function activeWeights(mixer: MotionMixer): Record<string, number> {
+  const internal = (mixer as unknown as { mixer: THREE.AnimationMixer & { _actions: THREE.AnimationAction[] } }).mixer;
+  const out: Record<string, number> = {};
+  for (const action of internal._actions) {
+    const weight = action.getEffectiveWeight();
+    if (weight <= 0.001) continue;
+    const name = action.getClip().name;
+    out[name] = Math.max(out[name] ?? 0, weight);
+  }
+  return out;
+}
+
 describe('MotionMixer 长按三段式调度', () => {
   it('A 播完自动进 B（循环维持），松手播 C，C 播完回待机', () => {
     const a = new THREE.AnimationClip('A', 1, []);
@@ -120,6 +132,45 @@ describe('MotionMixer 长按三段式调度', () => {
     expect(mixer.playGestureClip(armless)).toBe(true);
     expect(mixer.gestureControlsArms).toBe(false);
     expect(mixer.activeClipAnimatesArms).toBe(false);
+  });
+
+  it('v7.14 连续点击串动作：旧手势淡出、抢占取消回待机，不残留权重 1 的旧 action', () => {
+    const idle = armClip('idle', 4);
+    const first = armClip('first', 0.3);
+    const second = armClip('second', 1);
+    const mixer = new MotionMixer(
+      fakeVrm(), [],
+      [poolEntry(idle, 'single', 'g-idle'), poolEntry(first, 'single', 'g-first'), poolEntry(second, 'single', 'g-second')],
+      null,
+    );
+    expect(mixer.playGestureClip(first)).toBe(true);
+    mixer.update(0.2);
+    // first 尚未播完（0.3s）就再次点击切到 second
+    expect(mixer.playGestureClip(second)).toBe(true);
+    mixer.update(0.5);
+    const during = activeWeights(mixer);
+    expect(during.first ?? 0).toBeLessThan(0.01);
+    expect(during.second).toBeGreaterThan(0.5);
+    // second 播完回待机并完成交叉淡出：不得残留旧手势权重
+    mixer.update(0.8);
+    mixer.update(0.7);
+    const settled = activeWeights(mixer);
+    expect(settled.first ?? 0).toBeLessThan(0.01);
+    expect(settled.second ?? 0).toBeLessThan(0.01);
+    expect(settled.idle).toBeGreaterThan(0.9);
+
+    // 叠加反应抢占：取消手势后平滑回待机
+    mixer.playGestureClip(first);
+    mixer.update(0.1);
+    mixer.cancelGesture();
+    mixer.update(0.05);
+    const cancelling = activeWeights(mixer);
+    expect(cancelling.first ?? 0).toBeLessThan(0.99);
+    expect(cancelling.idle).toBeGreaterThan(0.01);
+    mixer.update(0.4);
+    const afterCancel = activeWeights(mixer);
+    expect(afterCancel.first ?? 0).toBeLessThan(0.01);
+    expect(afterCancel.idle).toBeGreaterThan(0.9);
   });
 
   it('directive 非循环 clip 播完回 idle；播放期间禁止轮播/长按/随机触摸手势', () => {

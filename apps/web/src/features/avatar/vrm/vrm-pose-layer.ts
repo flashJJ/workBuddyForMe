@@ -123,7 +123,7 @@ export class VrmPoseLayer {
   captureMixerPose(): void { this.anim.captureFrame(); } restoreMixerFrame(): void { this.anim.restoreMixerFrame(); } rememberFrame(): void { this.anim.rememberFrame(); }
   nudgeHead(): void { this.headOverlay.nudge(); } playGesture(kind: ProceduralGestureKind): void { this.headOverlay.playGesture(kind); }
   /** 触摸反应（L2 一次性动作）；返回 false 表示动作缺失，可回退其他手势 */
-  playReaction(id: string, durationMs = 720): boolean { return this.idleOverlay.playReaction(id, durationMs); }
+  playReaction(id: string, durationMs = 720): boolean { return this.idleOverlay.playReaction(id, durationMs); } stopReaction(): void { this.idleOverlay.stopReaction(); }
   /** P8 桥接点 3：剧本动作专用槽位（全身体，不与触摸反应互抢）；返回 false = 未注册 */
   playScriptMotion(id: string, options?: ScriptMotionOptions): boolean { this.previewPose.clear(); return this.scriptMotionOverlay.play(id, options); }
   stopScriptMotion(id?: string): boolean { return this.scriptMotionOverlay.stop(id); }

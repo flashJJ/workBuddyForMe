@@ -26,6 +26,7 @@ import { VrmPropLayer } from './props/vrm-prop-layer'; import type { StagePropPl
 import type { MotionContent } from '../animation'; import { motionUsesHand } from './motion-hand';
 import { VrmDirectivePlayer } from './runtime/vrm-directive-player';
 import { playVrmTapReaction } from './runtime/vrm-tap-reaction';
+import { createVrmTapReactionHost } from './runtime/vrm-tap-host';
 import { updateVrmFrame } from './runtime/vrm-frame-runtime';
 import { RoamingGaitLayer } from '../animation/locomotion/roaming/roaming-gait-layer';
 import type { PetRoamingMotionState } from '@wbfm/shared/pet';
@@ -228,18 +229,12 @@ export class VrmController implements VrmControllerLike {
   attachProp(id: string, on = true, signal?: AbortSignal): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.attach(id, signal) : Promise.resolve(this.props.detach(id)); }
   showProp(id: string, on = true, signal?: AbortSignal): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.show(id, signal) : Promise.resolve(this.props.hide(id)); }
   useProp(id: string): boolean { return !this.disposed && this.props.use(id); } syncStageProps(placements: readonly StagePropPlacement[]): void { if (!this.disposed) this.props.syncStage(placements); } syncStageScene(owner: string, placements: readonly StagePropPlacement[] | null): void { if (!this.disposed) this.props.syncStageScene(owner, placements); }
-  /** 点击触发：动作池路由（内置动作 / 导入 VRMA / 程序化兜底） */
+  /** 点击触发：动作池路由（内置动作 / 导入 VRMA / 程序化兜底；通道互斥防串动作） */
   tap(): void {
     if (this.disposed) return;
-    playVrmTapReaction({
-      motionDuration: (id) => this.pose.motionDuration(id),
-      playReactionTimed: (id, duration) => this.pose.playReaction(id, duration),
-      importedGestureEntries: () => this.mixer.gestureEntries,
-      playImportedClip: (clip) => this.mixer.playGestureClip(clip),
-      playGesture: (id) => this.pose.playGesture(id),
-      nudgeHead: () => this.pose.nudgeHead(),
-      blink: () => this.face.triggerBlink(),
-    }, this);
+    playVrmTapReaction(createVrmTapReactionHost({
+      pose: this.pose, mixer: this.mixer, blink: () => this.face.triggerBlink(),
+    }), this);
   }
   /** U3-3b：只读持物状态；VRMA 由帧运行时按持物手 BoneMask 与 prop:hold 融合，不再整项跳过。 */
   getHandProp(): { hand: 'left' | 'right' | 'both' } | null {

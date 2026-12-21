@@ -15,6 +15,7 @@ import { HoldMotionScheduler } from '../motion/motion-hold';
 import { DirectiveActionChannel } from '../motion/directive/directive-action-channel';
 import { IdleRotationScheduler, type IdleRotationConfig } from '../motion/motion-idle-rotation';
 import { sampleAnimatedBounds } from '../motion/motion-fit-sampler';
+import { cancelGestureAction, startGestureAction } from '../motion/gesture-action';
 
 /** 待机动作轮播配置（公开名称保持兼容） */
 export type MotionRotationConfig = IdleRotationConfig;
@@ -234,20 +235,13 @@ export class MotionMixer {
   /** 从条目池播一次手势；播完由 onActionFinished 回到待机（v7.13 点击动作池按条目 clip 指定播放） */
   playGestureClip(clip: THREE.AnimationClip): boolean {
     if (this.directive.hasClip) return false;
-    const from = this.currentIdleAction;
-    const action = this.mixer.clipAction(clip);
-    const isCurrentIdle = action === from;
-    action.reset();
-    action.setLoop(THREE.LoopOnce, 1);
-    action.clampWhenFinished = true;
-    action.setEffectiveWeight(1);
-    action.play();
-    // 与待机交叉淡入（复用同一个 action 时无需淡入）
-    if (!isCurrentIdle && from) from.crossFadeTo(action, 0.35, false);
-    if (isCurrentIdle) this.currentIdleAction = action;
+    const action = startGestureAction({ mixer: this.mixer, idleAction: this.currentIdleAction, previousGesture: this.gestureAction, clip });
+    if (action === this.currentIdleAction) this.currentIdleAction = action;
     this.gestureAction = action;
     return true;
   }
+  /** v7.14：取消一次性手势并平滑回待机（叠加反应/程序化手势抢占时调用，防动作串在同一骨骼） */
+  cancelGesture(fadeSeconds?: number): void { const gesture = this.gestureAction; if (!gesture) return; this.gestureAction = null; cancelGestureAction({ idleAction: this.currentIdleAction, gesture, fadeSeconds }); }
 
   /** 显式 directive clip；requestKey 精确归属，assetId 供旧按 ID 清理。 */
   playDirectiveClip(

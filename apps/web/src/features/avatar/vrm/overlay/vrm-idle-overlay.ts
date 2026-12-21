@@ -51,6 +51,11 @@ export class VrmIdleOverlay {
     return true;
   }
 
+  /** v7.14：被其他点击通道抢占时立即收掉反应（避免叠加反应与手势 clip 同时写手臂） */
+  stopReaction(): void {
+    this.reaction = null;
+  }
+
   get reacting(): boolean {
     return this.reaction !== null;
   }
