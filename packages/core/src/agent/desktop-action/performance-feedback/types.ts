@@ -110,6 +110,8 @@ export interface TaskPerformanceOrchestratorOptions {
   generateId?: () => string;
   /** 终态诊断快照上限（仅脱敏状态，不落盘、不含票据/授权引用）。 */
   maxTerminalSnapshots?: number;
+  /** 活动会话 TTL 定时清扫间隔（毫秒，默认 60_000；unref，活动表清空或 dispose 即停止）。 */
+  pruneIntervalMs?: number;
 }
 
 export interface TaskPerformanceFeedbackOrchestrator {

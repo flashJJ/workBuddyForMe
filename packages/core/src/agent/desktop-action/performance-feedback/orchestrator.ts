@@ -25,6 +25,7 @@ import type {
 
 const DEFAULT_MAX_TERMINALS = 32;
 const FEEDBACK_TTL_MS = 300_000;
+const DEFAULT_PRUNE_INTERVAL_MS = 60_000;
 
 interface ActiveSession {
   session: TaskPerformanceSession;
@@ -44,9 +45,21 @@ export function createTaskPerformanceOrchestrator(
     Number.isInteger(options.maxTerminalSnapshots) && (options.maxTerminalSnapshots as number) > 0
       ? (options.maxTerminalSnapshots as number)
       : DEFAULT_MAX_TERMINALS;
+  const pruneIntervalMs =
+    Number.isInteger(options.pruneIntervalMs) && (options.pruneIntervalMs as number) > 0
+      ? (options.pruneIntervalMs as number)
+      : DEFAULT_PRUNE_INTERVAL_MS;
   const active = new Map<string, ActiveSession>();
   const terminals: TaskPerformanceState[] = [];
   const detachers: Array<() => void> = [];
+  let pruneTimer: ReturnType<typeof setInterval> | null = null;
+
+  const stopPruneTimerIfIdle = (): void => {
+    if (active.size === 0 && pruneTimer !== null) {
+      clearInterval(pruneTimer);
+      pruneTimer = null;
+    }
+  };
 
   const keyOf = (runId: string, callId: string): string => `${runId}\u0000${callId}`;
 
@@ -64,6 +77,7 @@ export function createTaskPerformanceOrchestrator(
     if (!active.has(key)) return false;
     // 先摘除再取消：重入/重复停止幂等，迟到事件无法再推进已结束会话。
     active.delete(key);
+    stopPruneTimerIfIdle();
     try {
       entry.session.cancel(cancelOptions);
     } catch {
@@ -79,6 +93,14 @@ export function createTaskPerformanceOrchestrator(
         cancelEntry(key, entry, { source: 'run-cancel', reason: 'session-expired' });
       }
     }
+  };
+
+  /** 活动表非空时启用 unref 定时清扫（不再只依赖下一次 begin），清空即停表避免常驻 timer。 */
+  const ensurePruneTimer = (): void => {
+    if (pruneTimer !== null || active.size === 0) return;
+    pruneTimer = setInterval(() => pruneExpired(), pruneIntervalMs);
+    const timer = pruneTimer as unknown as { unref?: () => void };
+    if (typeof timer.unref === 'function') timer.unref();
   };
 
   const begin = (input: TaskPerformanceBeginInput): TaskPerformanceHandle | null => {
@@ -122,6 +144,7 @@ export function createTaskPerformanceOrchestrator(
       port,
       onFinalize: () => {
         active.delete(key);
+        stopPruneTimerIfIdle();
         pushTerminal(session?.snapshot() ?? null);
       },
     });
@@ -131,6 +154,7 @@ export function createTaskPerformanceOrchestrator(
       generation: association.generation,
       createdAt: now(),
     });
+    ensurePruneTimer();
     session.preAction();
     return session;
   };
@@ -189,6 +213,10 @@ export function createTaskPerformanceOrchestrator(
     activeCount: () => active.size,
     terminalSnapshots: () => terminals.map((state) => JSON.parse(JSON.stringify(state)) as TaskPerformanceState),
     dispose: () => {
+      if (pruneTimer !== null) {
+        clearInterval(pruneTimer);
+        pruneTimer = null;
+      }
       stopAll({ source: 'run-cancel', reason: 'dispose' });
       for (const detach of detachers.splice(0)) {
         try {

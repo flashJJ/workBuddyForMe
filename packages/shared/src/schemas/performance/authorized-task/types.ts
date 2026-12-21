@@ -142,6 +142,17 @@ export function isTaskPerformanceTerminal(stage: TaskPerformanceStage): stage is
   return (TASK_PERFORMANCE_TERMINALS as readonly string[]).includes(stage);
 }
 
+/** 最近一次已应用的取消来源（用于 result-expression 非终态阶段防止低优先级停止覆盖高优先级原因）。 */
+export function lastTaskCancelSource(history: readonly TaskPerformanceTransition[]): TaskCancelSource | null {
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    const event = history[i]!.event;
+    if (!event.startsWith('cancel:')) continue;
+    const source = event.slice('cancel:'.length) as TaskCancelSource;
+    if ((TASK_CANCEL_SOURCES as readonly string[]).includes(source)) return source;
+  }
+  return null;
+}
+
 function nonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }

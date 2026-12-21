@@ -5,19 +5,11 @@
  */
 import { findTrustedFieldPath } from '../../agent/desktop-action-json';
 import {
-  TASK_CANCEL_SOURCES,
-  TASK_PERFORMANCE_FORGERY_FIELDS,
-  TASK_PERFORMANCE_MAX_HISTORY,
-  identityFromAssociation,
-  isTaskPerformanceTerminal,
-  validTrustedIdentity,
-  type TaskPerformanceAssociation,
-  type TaskPerformanceCancel,
-  type TaskPerformanceIdentity,
-  type TaskPerformanceStage,
-  type TaskPerformanceState,
-  type TaskPerformanceStepResult,
-  type TaskPerformanceTrustedEvent,
+  TASK_CANCEL_SOURCES, TASK_CANCEL_SOURCE_PRIORITY, TASK_PERFORMANCE_FORGERY_FIELDS,
+  TASK_PERFORMANCE_MAX_HISTORY, identityFromAssociation, isTaskPerformanceTerminal,
+  lastTaskCancelSource, validTrustedIdentity, type TaskPerformanceAssociation,
+  type TaskPerformanceCancel, type TaskPerformanceIdentity, type TaskPerformanceStage,
+  type TaskPerformanceState, type TaskPerformanceStepResult, type TaskPerformanceTrustedEvent,
 } from './types';
 
 const FORBIDDEN_EVENT_FIELDS: ReadonlySet<string> = new Set<string>(TASK_PERFORMANCE_FORGERY_FIELDS);
@@ -265,6 +257,11 @@ export function cancelTaskPerformance(
   const event = `cancel:${cancel.source ?? 'unknown'}`;
 
   if (state.stage === 'result-expression') {
+    const previousSource = lastTaskCancelSource(state.history);
+    if (previousSource && cancel.source &&
+        TASK_CANCEL_SOURCE_PRIORITY[cancel.source] < TASK_CANCEL_SOURCE_PRIORITY[previousSource]) {
+      return { state, outcome: 'noop', reason: 'lower-cancel-priority' };
+    }
     let resolution = state.resolution;
     if (resolution === 'pending') {
       resolution = state.execution === 'completed' && state.verification === 'passed'

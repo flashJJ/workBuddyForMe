@@ -273,5 +273,20 @@ describe('v7.71 U5-1：授权任务反馈状态机（安全门前 mock）', () =
     expect(TASK_CANCEL_SOURCE_PRIORITY.user).toBeGreaterThan(TASK_CANCEL_SOURCE_PRIORITY.close);
     expect(TASK_CANCEL_SOURCE_PRIORITY.close).toBeGreaterThan(TASK_CANCEL_SOURCE_PRIORITY['run-cancel']);
     expect(TASK_CANCEL_SOURCE_PRIORITY['stage-mutex']).toBeGreaterThan(TASK_CANCEL_SOURCE_PRIORITY['activity-cancel']);
+
+    // P2 清理：result-expression 非终态阶段，迟到低优先级停止不得降级覆盖高优先级取消原因。
+    const firstUser = cancelTaskPerformance(awaiting(), { reason: 'user-stop', source: 'user' });
+    expect(firstUser.state.stage).toBe('result-expression');
+    const downgraded = cancelTaskPerformance(firstUser.state, { reason: 'late-run', source: 'run-cancel' });
+    expect(downgraded).toMatchObject({ outcome: 'noop', reason: 'lower-cancel-priority' });
+    expect(downgraded.state.reason).toBe('user-stop');
+    const equalPriority = cancelTaskPerformance(firstUser.state, { reason: 'emergency-stop', source: 'emergency-stop' });
+    expect(equalPriority.outcome).toBe('applied');
+    expect(equalPriority.state).toMatchObject({
+      stage: 'cancelled', resolution: 'cancelled', reason: 'emergency-stop',
+    });
+    // 终态仍不可变（首停定案，迟到的更高优先级停止也不回改写终态）。
+    expect(cancelTaskPerformance(equalPriority.state, { reason: 'late-user', source: 'user' }))
+      .toMatchObject({ outcome: 'rejected', reason: 'terminal-immutable' });
   });
 });
