@@ -4,7 +4,7 @@
  * 隔离运行：独立 Next dev 42356 / Electron CDP 43156 / 数据根 D:/caches/temp/wbfm-v79-task6-overlay/data；
  * 不改 hosts/依赖/ACL/系统环境；不操作用户应用。
  *
- * 覆盖（对应 docs/plan/v7.9/closure-plan.md 波次 2 T6-1）：
+ * 覆盖（对应 docs/plan/archive/v7/v7.9/closure-plan.md 波次 2 T6-1）：
  * 1) 3 屏 / 150%·175% 缩放 / 副屏负坐标：overlay 窗口出现在正确显示器，目标框位置与裁剪（含部分越界与完全越界隐藏）正确；
  * 2) looking / arrived / indicating 显示；取消、TTL 过期、换模型、窗口关闭、显示几何变化隐藏；
  * 3) overlay 根与装饰 pointer-events:none、无脚本/可聚焦元素；真实 Win32 点击穿透到自有 fixture 按钮；
@@ -24,7 +24,7 @@
  *
  * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task6-overlay-matrix.mjs
- *     [--out=docs/plan/v7.9/evidence/task6-overlay-matrix-20261220.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task6-overlay-matrix-20261220.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task6-overlay]
  */
 /* global document, window, getComputedStyle, location, globalThis */
@@ -46,7 +46,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42356;
 const DEBUG_PORT = 43156;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task6-overlay';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task6-overlay-matrix-20261220.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task6-overlay-matrix-20261220.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 const MAIN_TITLE = 'WBFM V79 Task6 Overlay Fixture';
 const MODEL_ID = 'vrm:builtin:feibi';

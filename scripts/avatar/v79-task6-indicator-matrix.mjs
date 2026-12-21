@@ -4,7 +4,7 @@
  * 隔离运行：独立 Next dev 42358 / Electron CDP 43158 / 数据根 D:/caches/temp/wbfm-v79-task6-indicator；
  * 不改 hosts/依赖/ACL/系统环境；不操作用户应用。
  *
- * 覆盖（对应 docs/plan/v7.9/closure-plan.md 波次 2 T6-3）：
+ * 覆盖（对应 docs/plan/archive/v7/v7.9/closure-plan.md 波次 2 T6-3）：
  * 1) 候选严格契约：真实 /pet/command 拒绝非法候选（actionable=true / 额外字段 / 超过 8 个 → 422），
  *    重复 candidateId / 窗口身份不一致整组丢弃 fail-closed（不伪造、不自动补全）；
  * 2) 多义候选：真实 needs_confirmation 会话 + 2 个真实 Duplicate Action 候选，展示全部候选、不自动选一、
@@ -33,7 +33,7 @@
  *
  * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task6-indicator-matrix.mjs
- *     [--out=docs/plan/v7.9/evidence/task6-indicator-matrix-20261220.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task6-indicator-matrix-20261220.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task6-indicator]
  */
 /* global globalThis, document, location, window, getComputedStyle */
@@ -54,7 +54,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42358;
 const DEBUG_PORT = 43158;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task6-indicator';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task6-indicator-matrix-20261220.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task6-indicator-matrix-20261220.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 const MAIN_TITLE = 'WBFM V79 Task6 Indicator Fixture';
 const MODEL_ID = 'vrm:builtin:feibi';

@@ -1,6 +1,6 @@
 // v7.10 Task 7（P2-6）：打包真机 E2E 原始报告归档脚本。
 // 运行前先构建打包目录（pnpm --filter @wbfm/desktop pack:dir）；本脚本把 Playwright JSON 报告与可读日志
-// 写入 docs/plan/v7.10/evidence/，供发布审计核对每一轮结果。
+// 写入 docs/plan/archive/v7/v7.10/evidence/，供发布审计核对每一轮结果。
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

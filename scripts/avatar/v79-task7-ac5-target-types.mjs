@@ -24,7 +24,7 @@
  *
  * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task7-ac5-target-types.mjs
- *     [--out=docs/plan/v7.9/evidence/task7-ac5-target-types-20261218.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task7-ac5-target-types-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task7-ac5-types]
  */
 import { createHash, randomBytes } from 'node:crypto';
@@ -45,7 +45,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42353;
 const DEBUG_PORT = 43153;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task7-ac5-types';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task7-ac5-target-types-20261218.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task7-ac5-target-types-20261218.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 const TSX_CLI = path.join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const MODEL_ID = 'vrm:builtin:feibi';
@@ -2190,10 +2190,10 @@ async function main() {
         note: '移动/指示场景：真实 /uia/list physicalGlobal rect 按同一 DisplayGeometry 转 dipGlobal，并由 harness 显式设 verificationState=verified、actionable=true；产品 provider 原始映射另以 tsx 只读复核（actionable=false 属产品既有只读观察设计，见 targetType.providerResult）。',
       },
       taskReferences: {
-        existingTask7Evidence: 'docs/plan/v7.9/evidence/task7-ac5-matrix-20261218.json',
-        existingTask7ApproachEvidence: 'docs/plan/v7.9/evidence/task7-approach-indicator-20261218.json',
-        task2Evidence: 'docs/plan/v7.9/evidence/task2-uia-fixture-20261218.json',
-        tasksDoc: 'docs/plan/v7.9/tasks.md Task 7 与 AC-5',
+        existingTask7Evidence: 'docs/plan/archive/v7/v7.9/evidence/task7-ac5-matrix-20261218.json',
+        existingTask7ApproachEvidence: 'docs/plan/archive/v7/v7.9/evidence/task7-approach-indicator-20261218.json',
+        task2Evidence: 'docs/plan/archive/v7/v7.9/evidence/task2-uia-fixture-20261218.json',
+        tasksDoc: 'docs/plan/archive/v7/v7.9/tasks.md Task 7 与 AC-5',
       },
       observations: {
         flows: flowsSummary,

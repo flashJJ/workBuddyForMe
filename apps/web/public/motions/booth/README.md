@@ -8,7 +8,7 @@ v7.71 U3-4 / U3-4b：共 29 个 VRMA 片段随安装包内置，仅用于角色�
 - 作者：へすい/rerofumi
 - 许可：**CC0 / public domain**（原始 `README.txt` L25–30：任意用途、可修改、可再分发、无需署名）
 - 登记：`ASSETS-LICENSE.md`「内置动作（BOOTH CC0）」；`pnpm check:assets` 逐文件校验已登记
-- 评审：U3-4 动态评审记录见 `docs/plan/v7.71/evidence/u3-4-booth8-dynamic.json`；U3-4 批仅 BOOTH 8 内置，Shapeweld 30 仍为 local-trial-only 不在此目录
+- 评审：U3-4 动态评审记录见 `docs/plan/archive/v7/v7.71/evidence/u3-4-booth8-dynamic.json`；U3-4 批仅 BOOTH 8 内置，Shapeweld 30 仍为 local-trial-only 不在此目录
 
 | 文件 | SHA-256 |
 |---|---|
@@ -25,7 +25,7 @@ v7.71 U3-4 / U3-4b：共 29 个 VRMA 片段随安装包内置，仅用于角色�
 
 ## 二、U3-4b：BOOTH CC0 追加精选 21 条（2026-12-18 用户确认）
 
-三包均明确 **CC0 1.0**（可商用、修改、再分发、无需署名）；以下 21 条由原包文件改名为 `r2_<包>_*.vrma` 后内置，**文件内容未修改**，SHA-256 与合并台账 `D:/caches/temp/vrma-acceptance/u3-1-merged-162-ledger.json` 及 `docs/plan/v7.71/evidence/u3-4-cc0-round2-inventory.json` 一致。`access` 仅 `preview,story`，`usage` 为 `gesture/reaction/story/locomotion`，不进入默认待机池。
+三包均明确 **CC0 1.0**（可商用、修改、再分发、无需署名）；以下 21 条由原包文件改名为 `r2_<包>_*.vrma` 后内置，**文件内容未修改**，SHA-256 与合并台账 `D:/caches/temp/vrma-acceptance/u3-1-merged-162-ledger.json` 及 `docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-inventory.json` 一致。`access` 仅 `preview,story`，`usage` 为 `gesture/reaction/story/locomotion`，不进入默认待机池。
 
 ### 来源与许可
 
@@ -63,7 +63,7 @@ v7.71 U3-4 / U3-4b：共 29 个 VRMA 片段随安装包内置，仅用于角色�
 
 ### 评审与边界
 
-- 动态评审：U3-4b 完成剩余 114 行 / 112 唯一 SHA 双 rig 单次播放；全量 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均在 VRM0/VRM1 `completed/ok`（证据 `docs/plan/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json`、`u3-4-cc0-round2-dynamic-sample.json`）。
+- 动态评审：U3-4b 完成剩余 114 行 / 112 唯一 SHA 双 rig 单次播放；全量 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均在 VRM0/VRM1 `completed/ok`（证据 `docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json`、`u3-4-cc0-round2-dynamic-sample.json`）。
 - 未选入：其余 99 条已通过动态评审但仅保留 U3-1/U3-4 台账候选，不随包分发，未改为内置/approved。
 - 未通过：6412084 的 `CC0animationidle01`（35.375s）、`CC0animationunknown5`（43.708s）、`CC0animation3airplane05`（43.708s）、`CC0animationruru01`（49.958s）超 35s directive 回执时限，不内置。
 - 其他：Shapeweld 30 保持 `local-trial-only`；用户上传 `f2k_motion_pack01` 不进入内置；未修改原文件内容，若替换须同步 `ASSETS-LICENSE.md`、本表与 `builtin-booth.ts` / `builtin-booth-round2.ts`。

@@ -20,7 +20,7 @@
  *
  * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task6-ac7-visual-capture.mjs
- *     [--out=docs/plan/v7.9/evidence/ac7-visual-capture-20261220.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/ac7-visual-capture-20261220.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task6-ac7-visual]
  */
 /* global globalThis, document, location, window, getComputedStyle, requestAnimationFrame */
@@ -41,7 +41,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42359;
 const DEBUG_PORT = 43159;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task6-ac7-visual';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/ac7-visual-capture-20261220.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/ac7-visual-capture-20261220.json';
 const FRAMES_DIRNAME = 'ac7-visual-20261220';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 const MODEL_ID = 'vrm:builtin:feibi';
@@ -1474,7 +1474,7 @@ async function main() {
           displayId: primaryDisplay.displayId, scaleFactor: primaryDisplay.scaleFactor,
           boundsDip: primaryDisplay.boundsDip, boundsPhysical: primaryDisplay.boundsPhysical,
         } : null,
-        framesDir: `docs/plan/v7.9/evidence/${FRAMES_DIRNAME}`,
+        framesDir: `docs/plan/archive/v7/v7.9/evidence/${FRAMES_DIRNAME}`,
         rawDirLabel: 'D:/caches/temp/wbfm-v79-task6-ac7-visual',
       },
       ports: { nextDev: DEV_PORT, electronDebug: DEBUG_PORT },

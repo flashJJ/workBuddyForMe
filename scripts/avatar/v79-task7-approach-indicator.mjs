@@ -14,7 +14,7 @@
  *
  * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task7-approach-indicator.mjs
- *     [--out=docs/plan/v7.9/evidence/task7-approach-indicator-20261218.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task7-approach-indicator-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task7]
  */
 import { createHash, randomBytes } from 'node:crypto';
@@ -35,7 +35,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42350;
 const DEBUG_PORT = 43150;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task7';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task7-approach-indicator-20261218.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task7-approach-indicator-20261218.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 const MAIN_TITLE = 'WBFM V79 Task2 UIA Fixture';
 const MODEL_ID = 'vrm:builtin:feibi';
@@ -1496,7 +1496,7 @@ async function main() {
       status: 'UNCOVERED',
       details: {
         reason: 'Task 6 全屏目标指示层已经旁路桥接接入生产（TargetHighlightOverlay），但真机可见/穿透/焦点/多屏/清理验证属波次 2 T6-1 新增 overlay 真机矩阵；本脚本仅覆盖 pet 窗口内安全裁剪高亮层（TargetHighlightLayer）。',
-        task6BoundaryRef: 'docs/plan/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵，波次 2）',
+        task6BoundaryRef: 'docs/plan/archive/v7/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵，波次 2）',
         observedTestId: 'pet-target-highlight-layer',
         projectionScope: 'pet-window-local-clipped',
       },
@@ -1615,9 +1615,9 @@ async function main() {
       },
       harnessNormalization,
       taskReferences: {
-        task2Evidence: 'docs/plan/v7.9/evidence/task2-uia-fixture-20261218.json',
-        task4Evidence: 'docs/plan/v7.9/evidence/task4-browser-observe-20261218.json',
-        task5Task6Notes: 'docs/plan/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵属波次 2）；本脚本仅验证 pet 窗口内裁剪高亮层',
+        task2Evidence: 'docs/plan/archive/v7/v7.9/evidence/task2-uia-fixture-20261218.json',
+        task4Evidence: 'docs/plan/archive/v7/v7.9/evidence/task4-browser-observe-20261218.json',
+        task5Task6Notes: 'docs/plan/archive/v7/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵属波次 2）；本脚本仅验证 pet 窗口内裁剪高亮层',
       },
       observations: {
         fixtureObservation: uiaCallSummary,

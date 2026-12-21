@@ -9,7 +9,7 @@
  *
  * 用法：
  *   node scripts/avatar/v79-task2-uia-matrix.mjs
- *     [--out=docs/plan/v7.9/evidence/task2-uia-fixture-20261218.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task2-uia-fixture-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task2-uia]
  */
 import { createHash } from 'node:crypto';
@@ -29,7 +29,7 @@ import {
 const DEV_PORT = 42349;
 const DEBUG_PORT = 43149;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task2-uia';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task2-uia-fixture-20261218.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task2-uia-fixture-20261218.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 const TSX_CLI = path.join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const MAIN_TITLE = 'WBFM V79 Task2 UIA Fixture';

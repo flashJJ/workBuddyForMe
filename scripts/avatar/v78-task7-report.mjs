@@ -4,7 +4,7 @@
  * 用法：
  *   node scripts/avatar/v78-task7-report.mjs --raw-dir=D:/caches/temp/... \
  *     --short=short-summary.json --long=long-summary.json \
- *     --out=docs/plan/v7.8/evidence/task7-2026-12-17.json [--gates=...json]
+ *     --out=docs/plan/archive/v7/v7.8/evidence/task7-2026-12-17.json [--gates=...json]
  * 输出明确标注 awaiting-independent-review，不写最终 PASS；TR-7.3 待用户评分。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ function parseArgs(argv) {
     rawDir: 'D:/caches/temp/wbfm-v78-t7-final2',
     short: 'short-summary.json',
     long: 'long-summary.json',
-    out: 'docs/plan/v7.8/evidence/task7-2026-12-17.json',
+    out: 'docs/plan/archive/v7/v7.8/evidence/task7-2026-12-17.json',
     gates: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -199,7 +199,7 @@ function main() {
     date: '2026-12-17',
     overallStatus: 'awaiting-independent-review',
     selfCertifiedPass: false,
-    freezeRef: 'docs/plan/v7.8/freeze-2026-12-17-r2.md',
+    freezeRef: 'docs/plan/archive/v7/v7.8/freeze-2026-12-17-r2.md',
     acceptanceAddressed: ['AC-1', 'AC-2', 'AC-3', 'AC-4', 'AC-5', 'AC-6'],
     testRequirements: {
       'TR-7.1': {

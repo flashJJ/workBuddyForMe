@@ -10,7 +10,7 @@
  * appLaunch/browserClick/browserType；不触碰用户日常 Chrome / Cookie / 真实数据。
  * 用法：
  *   node scripts/avatar/v79-task4-browser-observe.mjs
- *     [--out=docs/plan/v7.9/evidence/task4-browser-observe-20261218.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task4-browser-observe-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task4]
  */
 import http from 'node:http';
@@ -29,7 +29,7 @@ const DEV_PORT = 42347;
 const DEBUG_PORT = 43147;
 const FIXTURE_PORT = 42357;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task4';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task4-browser-observe-20261218.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task4-browser-observe-20261218.json';
 const SECRET_VALUES = ['fixture-secret-value-123', 'fixture-password-value-456'];
 
 function fixtureScript() {

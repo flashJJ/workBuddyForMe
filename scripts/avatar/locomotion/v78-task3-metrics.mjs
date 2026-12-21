@@ -34,7 +34,7 @@ export const FROZEN_T3_THRESHOLDS = Object.freeze({
   minCycles: { 'S1-const': 5, 'S5-walk30s': 20 },
 });
 
-export const TASK3_FREEZE_REF = 'docs/plan/v7.8/freeze-2026-12-17.md';
+export const TASK3_FREEZE_REF = 'docs/plan/archive/v7/v7.8/freeze-2026-12-17.md';
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const positive = (value) => finite(value) && value > 0 ? value : null;

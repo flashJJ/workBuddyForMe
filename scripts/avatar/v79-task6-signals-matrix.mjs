@@ -4,7 +4,7 @@
  * 隔离运行：独立 Next dev 42357 / Electron CDP 43157 / 数据根 D:/caches/temp/wbfm-v79-task6-signals；
  * 不改 hosts/依赖/ACL/系统环境；不操作用户应用。
  *
- * 覆盖（对应 docs/plan/v7.9/closure-plan.md 波次 2 T6-2）：
+ * 覆盖（对应 docs/plan/archive/v7/v7.9/closure-plan.md 波次 2 T6-2）：
  * 1) 钩子只在 active approach 会话存在：会话开始安装（真实 koffi WH_MOUSE_LL 句柄）、清除/停止卸载并清理定时器；
  *    停止后真实点击无信号、无回调残留；
  * 2) 不记录坐标/内容：捕获主进程 → preload 的信号载荷仅白名单 {type,sessionKey,reason}，且主进程日志扫描无坐标/目标文本；
@@ -29,7 +29,7 @@
  *
  * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task6-signals-matrix.mjs
- *     [--out=docs/plan/v7.9/evidence/task6-signals-matrix-20261220.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task6-signals-matrix-20261220.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task6-signals]
  */
 /* global globalThis, document, location */
@@ -50,7 +50,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42357;
 const DEBUG_PORT = 43157;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task6-signals';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task6-signals-matrix-20261220.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task6-signals-matrix-20261220.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 const MAIN_TITLE = 'WBFM V79 Task6 Signals Fixture';
 const VIRTUAL_TITLE = 'WBFM V79 Task6 Signals Virtual Fixture';

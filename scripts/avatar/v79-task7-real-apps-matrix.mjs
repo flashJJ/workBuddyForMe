@@ -28,7 +28,7 @@
  *
  * 用法：
  *   node scripts/avatar/v79-task7-real-apps-matrix.mjs
- *     [--out=docs/plan/v7.9/evidence/task7-real-apps-20261218.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task7-real-apps-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task7-real-apps]
  */
 import { createHash, randomBytes } from 'node:crypto';
@@ -49,7 +49,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42355;
 const DEBUG_PORT = 43155;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task7-real-apps';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task7-real-apps-20261218.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task7-real-apps-20261218.json';
 const TSX_CLI = path.join(REPO_ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const MODEL_ID = 'vrm:builtin:feibi';
 const APPROACH_TOLERANCE_DIP = 4;
@@ -2881,10 +2881,10 @@ async function main() {
       note: '真实应用 observation provider 只读恒 actionable=false；移动/指示场景中，真实 /uia/list 元素或 /windows/list 窗口 physicalGlobal 矩形按同一 DisplayGeometry 转 dipGlobal，并由 harness 显式设 verificationState=verified、actionable=true（已在各目标步骤如实标注），产品 provider 原始结果另见 providerObservation。',
     },
     taskReferences: {
-      existingTask7Evidence: 'docs/plan/v7.9/evidence/task7-ac5-matrix-20261218.json',
-      existingTask7TargetTypesEvidence: 'docs/plan/v7.9/evidence/task7-ac5-target-types-20261218.json',
-      existingTask7ApproachEvidence: 'docs/plan/v7.9/evidence/task7-approach-indicator-20261218.json',
-      tasksDoc: 'docs/plan/v7.9/tasks.md Task 7 与 AC-5',
+      existingTask7Evidence: 'docs/plan/archive/v7/v7.9/evidence/task7-ac5-matrix-20261218.json',
+      existingTask7TargetTypesEvidence: 'docs/plan/archive/v7/v7.9/evidence/task7-ac5-target-types-20261218.json',
+      existingTask7ApproachEvidence: 'docs/plan/archive/v7/v7.9/evidence/task7-approach-indicator-20261218.json',
+      tasksDoc: 'docs/plan/archive/v7/v7.9/tasks.md Task 7 与 AC-5',
     },
     observations: {
       flows: flowsSummary,

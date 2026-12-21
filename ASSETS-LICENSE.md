@@ -35,7 +35,7 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 - 来源：BOOTH 5527394「VRMA アニメーションパック」<https://booth.pm/ja/items/5527394>
 - 作者：へすい/rerofumi
 - 许可：**CC0 1.0 / public domain**（原始 `README.txt` L25–30 明确可任意使用、可修改、可再分发、无需署名；独立于项目代码许可）
-- 评审：v7.71 U3-4 动态评审通过；详见 `apps/web/public/motions/booth/README.md` 与 `docs/plan/v7.71/evidence/u3-4-booth8-dynamic.json`
+- 评审：v7.71 U3-4 动态评审通过；详见 `apps/web/public/motions/booth/README.md` 与 `docs/plan/archive/v7/v7.71/evidence/u3-4-booth8-dynamic.json`
 
 #### U3-4b：BOOTH CC0 追加精选 21 条（2026-12-18 用户确认）
 
@@ -47,7 +47,7 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
   - BOOTH 9262554「【無料：CC0】VRMA（VRM用モーションファイル77個詰合せ）」<https://booth.pm/ja/items/9262554>，作者 長生万屋（ながいきよろずや）；商品页：「CC0で個人・法人問わず商用フリー」
   - BOOTH 6412084「[CC0]Sachi VRMA 1」<https://booth.pm/ja/items/6412084>，作者 sashii；商品页 + `README.txt` 声明 CC0（作者自述品质较低）
   - BOOTH 7861818「[CC0]retargetingしたVRMアニメーション」<https://booth.pm/ja/items/7861818>，作者 sashii；商品页 + `README_ja.txt` 沿用原 CC0（itch.io Josie 源页确认 CC0）
-- 评审：U3-4b 全量动态评审 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均 VRM0/VRM1 `completed/ok`；详见 `apps/web/public/motions/booth/README.md`、`docs/plan/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json` 与 `docs/plan/v7.71/evidence/u3-4-cc0-round2-dynamic-sample.json`
+- 评审：U3-4b 全量动态评审 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均 VRM0/VRM1 `completed/ok`；详见 `apps/web/public/motions/booth/README.md`、`docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json` 与 `docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-sample.json`
 - 排除：6412084 的 `CC0animationidle01`、`CC0animationunknown5`、`CC0animation3airplane05`、`CC0animationruru01` 4 条 >35s 片段因 35s directive 回执超时未通过，不入内置；其余 99 条动态通过但未选入本内置子集，仅保留 U3-1/U3-4 台账候选，不随包分发。
 
 ### CMU 动捕片段

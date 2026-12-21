@@ -7,7 +7,7 @@
  *
  * 用法：
  *   node scripts/avatar/v79-task2-window-uia-probe.mjs
- *     [--out=docs/plan/v7.9/evidence/task2-window-uia-probe-20261218.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task2-window-uia-probe-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task2]
  */
 import { createHash } from 'node:crypto';
@@ -24,7 +24,7 @@ import {
 const DEV_PORT = 42348;
 const DEBUG_PORT = 43148;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task2';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task2-window-uia-probe-20261218.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task2-window-uia-probe-20261218.json';
 
 function digestHandle(handle) {
   if (!handle) return null;

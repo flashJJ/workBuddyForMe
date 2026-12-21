@@ -20,7 +20,7 @@
  *
  * 用法（运行前先 pnpm --filter @wbfm/shared build 与 pnpm --filter @wbfm/desktop build）：
  *   node scripts/avatar/v79-task7-ac5-matrix.mjs
- *     [--out=docs/plan/v7.9/evidence/task7-ac5-matrix-20261218.json]
+ *     [--out=docs/plan/archive/v7/v7.9/evidence/task7-ac5-matrix-20261218.json]
  *     [--raw-dir=D:/caches/temp/wbfm-v79-task7-ac5]
  */
 import { createHash, randomBytes } from 'node:crypto';
@@ -41,7 +41,7 @@ import { task7MainPatch } from './locomotion/v78-task7-probes.mjs';
 const DEV_PORT = 42351;
 const DEBUG_PORT = 43151;
 const DEFAULT_RAW_DIR = 'D:/caches/temp/wbfm-v79-task7-ac5';
-const DEFAULT_OUT = 'docs/plan/v7.9/evidence/task7-ac5-matrix-20261218.json';
+const DEFAULT_OUT = 'docs/plan/archive/v7/v7.9/evidence/task7-ac5-matrix-20261218.json';
 const FIXTURE_SCRIPT = path.join(REPO_ROOT, 'scripts', 'avatar', 'v79-task2-uia-fixture.ps1');
 function currentHeadShort() {
   try {
@@ -2923,7 +2923,7 @@ async function main() {
       status: 'UNCOVERED',
       details: {
         reason: 'Task 6 全屏目标指示层已经旁路桥接接入生产（TargetHighlightOverlay），但真机可见/穿透/焦点/多屏/清理验证属波次 2 T6-1 新增 overlay 真机矩阵；本矩阵不覆盖全屏桌面目标框（pet 窗口内裁剪高亮层由 approach-indicator 验证）。',
-        task6BoundaryRef: 'docs/plan/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵，波次 2）',
+        task6BoundaryRef: 'docs/plan/archive/v7/v7.9/closure-plan.md T6-1（全屏 overlay 真机矩阵，波次 2）',
         observedTestId: 'pet-target-highlight-layer',
         projectionScope: 'pet-window-local-clipped',
       },
@@ -2932,7 +2932,7 @@ async function main() {
       status: 'UNCOVERED',
       details: {
         reason: '本轮仅验收内置 UIA/窗口只读 provider 与桌宠主链路；外部 provider（Tools3000/Windows-MCP）未安装/未启用对照，遵守边界未自动安装或修改用户环境。',
-        taskRef: 'docs/plan/v7.9/tasks.md Task 3（可选只读适配器，非窄切片前置）',
+        taskRef: 'docs/plan/archive/v7/v7.9/tasks.md Task 3（可选只读适配器，非窄切片前置）',
       },
     }));
 
@@ -2994,10 +2994,10 @@ async function main() {
         note: '移动/指示场景：真实 /uia/list physicalGlobal rect 按 DisplayGeometry 转 dipGlobal，并由 harness 显式设 verificationState=verified、actionable=true；遮挡/关闭/不可信分支使用未经升级的真实产品 provider 输出（actionable=false）。',
       },
       taskReferences: {
-        existingTask7Evidence: 'docs/plan/v7.9/evidence/task7-approach-indicator-20261218.json',
-        task2Evidence: 'docs/plan/v7.9/evidence/task2-uia-fixture-20261218.json',
-        task4Evidence: 'docs/plan/v7.9/evidence/task4-browser-observe-20261218.json',
-        tasksDoc: 'docs/plan/v7.9/tasks.md Task 5/Task 6/Task 7 与 AC-5/AC-6/AC-7',
+        existingTask7Evidence: 'docs/plan/archive/v7/v7.9/evidence/task7-approach-indicator-20261218.json',
+        task2Evidence: 'docs/plan/archive/v7/v7.9/evidence/task2-uia-fixture-20261218.json',
+        task4Evidence: 'docs/plan/archive/v7/v7.9/evidence/task4-browser-observe-20261218.json',
+        tasksDoc: 'docs/plan/archive/v7/v7.9/tasks.md Task 5/Task 6/Task 7 与 AC-5/AC-6/AC-7',
       },
       observations: {
         fixtureCalibration: calibration,

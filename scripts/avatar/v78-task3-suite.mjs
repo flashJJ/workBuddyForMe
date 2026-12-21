@@ -3,7 +3,7 @@
  * v7.8 Task 3 全矩阵采样套件：两模型 × baseline/候选 × 2 轮 × 全场景 + 资源测量 + 截图。
  * 单次 CDP 会话顺序采集；原始 JSON 写临时目录，仓内只写汇总证据 JSON。
  * 用法：node scripts/avatar/v78-task3-suite.mjs --cdp=http://127.0.0.1:43142 \
- *   --raw-dir=D:/caches/temp --out=docs/plan/v7.8/evidence/task3-2026-12-17.json
+ *   --raw-dir=D:/caches/temp --out=docs/plan/archive/v7/v7.8/evidence/task3-2026-12-17.json
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -46,7 +46,7 @@ const ROUND2_ORDER = [
 function parseArgs(argv) {
   const options = {
     cdp: 'http://127.0.0.1:43142', rawDir: path.join(os.tmpdir()),
-    out: 'docs/plan/v7.8/evidence/task3-2026-12-17.json',
+    out: 'docs/plan/archive/v7/v7.8/evidence/task3-2026-12-17.json',
     models: null, campaign: null, renderMode: 'default',
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -274,12 +274,12 @@ async function main() {
     renderMode: options.renderMode,
     capturedAt: new Date().toISOString(),
     freeze: isRound2 ? {
-      ref: 'docs/plan/v7.8/freeze-2026-12-17-r2.md',
+      ref: 'docs/plan/archive/v7/v7.8/freeze-2026-12-17-r2.md',
       approvedAt: '2026-12-17T02:32:18+08:00',
       approvedBy: 'user + independent-review (conditional PASS, P0 closed by user approval)',
       thresholdsFrozen: true,
     } : {
-      ref: 'docs/plan/v7.8/freeze-2026-12-17.md',
+      ref: 'docs/plan/archive/v7/v7.8/freeze-2026-12-17.md',
       approvedAt: '2026-12-17T00:52:15+08:00',
       approvedBy: 'user + independent-review (conditional PASS, P1/P2 addressed)',
       thresholdsFrozen: true,
