@@ -68,6 +68,20 @@ export function clipAnimatesArms(
   return animated;
 }
 
+/**
+ * v7.14：clip 是否覆盖双上臂 quaternion 轨道（并不要求有摆动）。
+ * 导入 VRMA/内嵌 clip 缺手臂轨道时，一旦压制垂臂层就会露出绑定 T-pose；
+ * 点击动作池与垂臂让位判定用本函数，不把无臂条目交给一次性手势播放。
+ */
+export function clipCoversArms(
+  clip: THREE.AnimationClip,
+  armNodes: readonly string[] = ['leftUpperArm', 'rightUpperArm'],
+): boolean {
+  const nodes = armNodes.length >= 2 ? armNodes : ['leftUpperArm', 'rightUpperArm'];
+  const tracks = new Set(clip.tracks.map((track) => track.name));
+  return nodes.every((node) => tracks.has(`${node}.quaternion`));
+}
+
 /** 动作池为空时，从模型内嵌 AnimationClip 里挑 idle（名匹配或最长）与 tap（名匹配） */
 export function selectEmbeddedClips(clips: THREE.AnimationClip[]): EmbeddedClips {
   if (clips.length === 0) return { idleClip: null, tapClip: null };

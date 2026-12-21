@@ -35,14 +35,19 @@ export const SHY_MOTION: MotionDefinition = {
   ],
 };
 
-/** 伸懒腰：双臂上举、脊柱后展，缓慢起落（工作久坐/刚醒来） */
+/**
+ * 伸懒腰：垂臂 → 前平举 → 双臂上举 → 经过前平举落回（v7.14 修复）。
+ * 关键帧加入前平举中间姿势，避免世界方向意图从垂臂直插上举时横向穿过 T-pose。
+ */
 export const STRETCH_UP: MotionDefinition = {
   id: 'motion.stretch-up',
   durationMs: 3000,
   keys: [
     { at: 0, pose: 'pose.idle-body' },
+    { at: 350, pose: 'pose.stance-stretch-forward', easing: 'easeInOut' },
     { at: 900, pose: 'pose.stance-stretch-up', easing: 'easeInOut' },
     { at: 2000, pose: 'pose.stance-stretch-up' },
+    { at: 2550, pose: 'pose.stance-stretch-forward', easing: 'easeInOut' },
     { at: 3000, pose: 'pose.idle-body', easing: 'easeInOut' },
   ],
 };

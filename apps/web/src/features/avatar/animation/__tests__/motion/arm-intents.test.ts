@@ -134,6 +134,21 @@ describe('动作采样接管手臂意图', () => {
   it('伸懒腰：上举姿势走意图，不再靠欧拉抬臂', () => {
     expectMotionArms('motion.stretch-up', 1500, 'pose.stance-stretch-up');
   });
+
+  it('伸懒腰全段经前平举过渡，双臂不横向张开成 T-pose', () => {
+    for (const ms of [0, 120, 250, 350, 520, 700, 850, 2300, 2450, 2550, 2700, 2850, 2950]) {
+      const { scene, bones } = makeRig();
+      const runtime = new VrmAnimationRuntime(bones);
+      runtime.captureBase();
+      runtime.applyMotion('motion.stretch-up', ms, 1, 0, ACCENT);
+      scene.updateMatrixWorld(true);
+      const left = worldDir(bones, 'leftUpperArm', 'leftLowerArm');
+      const right = worldDir(bones, 'rightUpperArm', 'rightLowerArm');
+      // T-pose 上臂方向 |x|≈1；经前平举过渡后 |x| 保持在 0.6 以内
+      expect(Math.abs(left.x), `left@${ms}`).toBeLessThan(0.6);
+      expect(Math.abs(right.x), `right@${ms}`).toBeLessThan(0.6);
+    }
+  });
 });
 
 const DEG = Math.PI / 180;

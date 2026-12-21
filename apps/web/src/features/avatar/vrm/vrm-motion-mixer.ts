@@ -5,6 +5,7 @@ import { entryLoopClip, groupMotionEntries, type MotionEntry, type MotionPoolEnt
 import {
   allEntryClips,
   clipAnimatesArms,
+  clipCoversArms,
   crossFadeLoopAction,
   embeddedSingleEntry,
   selectEmbeddedClips,
@@ -91,27 +92,26 @@ export class MotionMixer {
   }
 
   /** 是否无任何 clip 可用（VrmController 据此走程序化姿态） */
-  get usesProceduralPose(): boolean {
-    return this.currentIdleEntry === null;
-  }
+  get usesProceduralPose(): boolean { return this.currentIdleEntry === null; }
 
   /** 当前待机 clip 自带手臂动画（自带时垂臂层让位） */
-  get idleClipAnimatesArms(): boolean {
-    return this.currentIdleEntry ? clipAnimatesArms(this.currentIdleEntry.loopClip, this.armTrackNodes) : false;
-  }
+  get idleClipAnimatesArms(): boolean { return this.currentIdleEntry ? clipAnimatesArms(this.currentIdleEntry.loopClip, this.armTrackNodes) : false; }
 
   /** 动作条目数 */
   get poolSize(): number { return this.entries.length; }
-  /** v7.13：点击动作池可选的已导入动作条目（只读） */
-  get gestureEntries(): readonly MotionEntry[] { return this.entries; }
+  /** v7.13：点击动作池可选的已导入动作条目（只读）；v7.14 仅保留覆盖双上臂轨道的条目，避免无臂 clip 露出 T-pose */
+  get gestureEntries(): readonly MotionEntry[] { return this.armTrackNodes.length < 2 ? this.entries : this.entries.filter((entry) => clipCoversArms(entry.loopClip, this.armTrackNodes)); }
+
+  /** v7.14：当前手势/显式动作是否占用双臂（无臂轨道或头-only 动作不压制垂臂层） */
+  get gestureControlsArms(): boolean { if (this.directive.hasClip) return true; if (!this.gestureAction) return false; return this.armTrackNodes.length < 2 ? true : clipCoversArms(this.gestureAction.getClip(), this.armTrackNodes); }
+  /** v7.14：当前主导 clip 是否自带手臂动画（手势优先，否则沿用待机判定） */
+  get activeClipAnimatesArms(): boolean { if (!this.gestureAction) return this.idleClipAnimatesArms; if (this.armTrackNodes.length < 2) return true; const clip = this.gestureAction.getClip(); return clipCoversArms(clip, this.armTrackNodes) && clipAnimatesArms(clip, this.armTrackNodes); }
 
   /** 当前待机 clip 名（调试钩子用） */
   get idleClipName(): string | null { return this.currentIdleEntry?.loopClip.name ?? null; }
 
   /** 是否正在播一次性手势或显式 directive */
-  get hasGesture(): boolean {
-    return this.gestureAction !== null || this.directive.hasClip;
-  }
+  get hasGesture(): boolean { return this.gestureAction !== null || this.directive.hasClip; }
 
   get hasDirectiveClip(): boolean { return this.directive.hasClip; }
   get directiveClipId(): string | null { return this.directive.clipKey; }

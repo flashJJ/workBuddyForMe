@@ -26,7 +26,7 @@ const ACCENT_GAP_JITTER_MS = 15_000;
  * 都在头部叠加之前写入，视线/微倾仍可在其之上合成。
  */
 export class VrmIdleOverlay {
-  private reaction: { id: string; startedAt: number; durationMs: number } | null = null;
+  private reaction: { id: string; startedAt: number; durationMs: number; arms: boolean } | null = null;
   private accent: { id: string; startedAt: number } | null = null;
   private nextAccentAt = 0;
   /** 剧本场景播放期间：待机余兴/重心摆动让位 */
@@ -46,12 +46,18 @@ export class VrmIdleOverlay {
     // 反应优先：清掉余兴，避免两个同优先级写者同时存在
     this.accent = null;
     this.nextAccentAt = 0;
-    this.reaction = { id, startedAt: performance.now(), durationMs };
+    const arms = typeof this.anim.motionWritesArms === 'function' ? this.anim.motionWritesArms(id) : true;
+    this.reaction = { id, startedAt: performance.now(), durationMs, arms };
     return true;
   }
 
   get reacting(): boolean {
     return this.reaction !== null;
+  }
+
+  /** v7.14：当前触摸反应是否写手臂（头-only 反应不应让垂臂层让位） */
+  get reactingArms(): boolean {
+    return this.reaction?.arms ?? false;
   }
 
   /** 当前反应动作 id；null = 没有反应 */

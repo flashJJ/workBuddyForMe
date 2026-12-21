@@ -130,7 +130,7 @@ export class VrmPoseLayer {
   playScriptMotionDirective(id: string, options?: ScriptMotionOptions & { signal?: AbortSignal }) { this.previewPose.clear(); return this.scriptMotionOverlay.playDirective(id, options); }
   /** T2.6：自然度参数；tension 由 VrmController 每帧按交互状态派生（Step 0.6） */
   setLiveliness(patch: Partial<LivelinessParams>): void { this.liveliness.setParams(patch); }
-  get reacting(): boolean { return this.idleOverlay.reacting; }
+  get reacting(): boolean { return this.idleOverlay.reacting; } get reactingArms(): boolean { return this.idleOverlay.reactingArms; }
   get reaction(): string | null { return this.idleOverlay.reactionId; }
   get accent(): string | null { return this.idleOverlay.accentId; } get scriptMotion(): string | null { return this.scriptMotionOverlay.motionId; } get scriptMotionDirective() { return this.scriptMotionOverlay.directiveInfo; }
   motionDuration(id: string): number { return this.anim.motions.get(id)?.durationMs ?? 0; }

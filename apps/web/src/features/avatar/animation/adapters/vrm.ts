@@ -30,6 +30,7 @@ import { VrmMotionApplier } from './vrm-motion-apply';
 import { ROOT_MOTIONS } from './vrm-root';
 import { createVrmSkeleton } from './vrm-skeleton';
 import type { NormalizedBoneRef } from '../../pose/bones';
+import { motionWritesArms } from '../arms/motion-arm-coverage';
 
 export { createVrmSkeleton } from './vrm-skeleton';
 
@@ -278,6 +279,7 @@ export class VrmAnimationRuntime {
   hasMotion(id: string): boolean {
     return this.motions.has(id);
   }
+  motionWritesArms(id: string): boolean { return motionWritesArms(id, this.motions, this.poses); }
 
   /** 舞台低频微动作：从本帧基准 override，禁止逐帧累积。 */
   applyPoseDefinition(pose: PoseDefinition): number { return applyPose(this.skeleton, pose, { weight: 1, additive: false }); }

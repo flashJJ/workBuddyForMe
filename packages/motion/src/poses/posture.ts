@@ -89,6 +89,16 @@ export const STANCE_HANDS_POCKET: PoseDefinition = {
   },
 };
 
+/**
+ * 伸懒腰中间站姿：双臂前平举（v7.14 修复）。
+ * 垂臂直接插值到上举会横向穿过 T-pose；动作关键帧经此前平举姿势过渡。
+ */
+export const STANCE_STRETCH_FORWARD: PoseDefinition = {
+  id: 'pose.stance-stretch-forward',
+  mask: ALL_BODY,
+  bones: { spine: { x: -0.04 }, neck: { x: -0.02 }, head: { x: -0.04 }, leftUpperLeg: {}, leftLowerLeg: {}, leftFoot: {}, rightUpperLeg: {}, rightLowerLeg: {}, rightFoot: {} },
+};
+
 /** 伸懒腰收势：双臂上举成 V 形、脊柱后展 */
 export const STANCE_STRETCH_UP: PoseDefinition = {
   id: 'pose.stance-stretch-up',

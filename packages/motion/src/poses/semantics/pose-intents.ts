@@ -6,6 +6,7 @@ import {
   EAT_HOLD,
   GUARD_HEAD,
   HANG,
+  STRETCH_FORWARD,
   YAWN_RIGHT,
 } from './intents';
 import { DESK_POSE_ARM_INTENTS } from './desk-intents';
@@ -234,6 +235,7 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
     },
     right: HANG.right,
   },
+  'pose.stance-stretch-forward': STRETCH_FORWARD,
   'pose.stance-stretch-up': {
     left: {
       upper: [0.35, 0.9, 0.2],

@@ -9,9 +9,11 @@ import type { MotionPoolEntry } from '../../motion/motion-segments';
  * 因此可在 node 环境直接验证 A → B → C 的播放时序与缺段退化。
  */
 function fakeVrm(): VRM {
+  const armNode = (name: string) =>
+    name === 'leftUpperArm' || name === 'rightUpperArm' ? ({ name } as THREE.Object3D) : null;
   return {
     scene: new THREE.Object3D(),
-    humanoid: null,
+    humanoid: { getNormalizedBoneNode: armNode },
     update: () => {},
   } as unknown as VRM;
 }
@@ -22,6 +24,12 @@ function poolEntry(
   entryKey: string | null,
 ): MotionPoolEntry {
   return { clip, name: clip.name, segment, entryKey, mood: 'normal', minRelationshipLevel: null };
+}
+
+function armClip(name: string, duration: number): THREE.AnimationClip {
+  const track = (node: string) =>
+    new THREE.QuaternionKeyframeTrack(`${node}.quaternion`, [0, duration], [0, 0, 0, 1, 0, 0, 0, 1]);
+  return new THREE.AnimationClip(name, duration, [track('leftUpperArm'), track('rightUpperArm')]);
 }
 
 describe('MotionMixer 长按三段式调度', () => {
@@ -92,19 +100,26 @@ describe('MotionMixer 长按三段式调度', () => {
     expect(mixer.idleClipName).toBe('idle');
   });
 
-  it('v7.13 gestureEntries 暴露导入条目；playGestureClip 指定 clip 播一次后回待机', () => {
-    const idle = new THREE.AnimationClip('idle', 4, []);
-    const dance = new THREE.AnimationClip('dance', 1, []);
+  it('v7.13 gestureEntries 暴露导入条目；v7.14 过滤无手臂轨道条目，playGestureClip 播完回待机', () => {
+    const idle = armClip('idle', 4);
+    const dance = armClip('dance', 1);
+    const armless = new THREE.AnimationClip('armless', 1, []);
     const mixer = new MotionMixer(
       fakeVrm(), [],
-      [poolEntry(idle, 'single', 'g-idle'), poolEntry(dance, 'single', 'g-dance')],
+      [poolEntry(idle, 'single', 'g-idle'), poolEntry(dance, 'single', 'g-dance'), poolEntry(armless, 'single', 'g-armless')],
       null,
     );
     expect(mixer.gestureEntries.map((entry) => entry.key)).toEqual(['g-idle', 'g-dance']);
     expect(mixer.playGestureClip(dance)).toBe(true);
     expect(mixer.currentClipName).toBe('dance');
+    expect(mixer.gestureControlsArms).toBe(true);
     mixer.update(1.1);
     expect(mixer.currentClipName).toBe('idle');
+
+    // 无手臂轨道的 clip 即使被显式播放也不占用双臂（垂臂层可接手，避免 T-pose）
+    expect(mixer.playGestureClip(armless)).toBe(true);
+    expect(mixer.gestureControlsArms).toBe(false);
+    expect(mixer.activeClipAnimatesArms).toBe(false);
   });
 
   it('directive 非循环 clip 播完回 idle；播放期间禁止轮播/长按/随机触摸手势', () => {

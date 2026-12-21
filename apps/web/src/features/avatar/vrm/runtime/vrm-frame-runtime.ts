@@ -97,10 +97,12 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
   pose.applyHeadOverlay(state.t, procedural, state.dt, gazeWeight, propHold?.hand ?? null);
   const angles = interaction.overlayAngles();
   pose.applyInteractionAngles(angles.yaw, angles.pitch);
-  const relaxable = !mixer.hasGesture && !interaction.isLooping && !state.raised &&
-    !pose.reacting && !pose.seated && pose.behavior.id === null && pose.accent === null &&
+  const gestureBlocksArms = typeof mixer.gestureControlsArms === 'boolean' ? mixer.gestureControlsArms : mixer.hasGesture;
+  const relaxable = !gestureBlocksArms && !(pose.reacting && pose.reactingArms) && !interaction.isLooping && !state.raised &&
+    !pose.seated && pose.behavior.id === null && pose.accent === null &&
     pose.scriptMotion === null;
-  const relaxWeight = !relaxable ? 0 : procedural ? 1 : mixer.idleClipAnimatesArms ? 0 : 1;
+  const activeAnimatesArms = typeof mixer.activeClipAnimatesArms === 'boolean' ? mixer.activeClipAnimatesArms : mixer.idleClipAnimatesArms;
+  const relaxWeight = !relaxable ? 0 : procedural || !activeAnimatesArms ? 1 : 0;
   // 摆臂与 idle:relax 同属 motion 优先级；漫游帧直接不启用垂臂 claim，避免假冲突。
   const frameRelaxWeight = roamingArms ? 0 : relaxWeight;
   state.frames.beginFrame({
