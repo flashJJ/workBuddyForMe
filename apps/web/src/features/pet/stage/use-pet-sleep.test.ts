@@ -61,4 +61,28 @@ describe('usePetSleep（v3.0 P1）', () => {
     act(() => result.current.wake());
     expect(result.current.sleeping).toBe(false);
   });
+
+  it('v7.8：漫游开启期间保持清醒，开启时唤醒已睡着的状态；关闭后恢复入睡', () => {
+    const { result, rerender } = renderHook(
+      ({ keepAwake }: { keepAwake: boolean }) => usePetSleep('idle', undefined, keepAwake),
+      { initialProps: { keepAwake: false } },
+    );
+    act(() => {
+      vi.advanceTimersByTime(PET_SLEEP_AFTER_MS + 30_000);
+    });
+    expect(result.current.sleeping).toBe(true);
+
+    rerender({ keepAwake: true });
+    expect(result.current.sleeping).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(PET_SLEEP_AFTER_MS + 120_000);
+    });
+    expect(result.current.sleeping).toBe(false);
+
+    rerender({ keepAwake: false });
+    act(() => {
+      vi.advanceTimersByTime(PET_SLEEP_AFTER_MS + 30_000);
+    });
+    expect(result.current.sleeping).toBe(true);
+  });
 });

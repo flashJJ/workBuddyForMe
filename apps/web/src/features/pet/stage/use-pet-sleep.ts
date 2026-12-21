@@ -19,11 +19,14 @@ export interface PetSleepState {
  * - 指针移动/按下、语音非 idle → 立即唤醒并刷新活跃时间；
  * - 连续 10min 无交互 → 入睡（由渲染器切换闭眼/低头表现）；
  * - P8.8：主动播放前可调用 wake()，避免睡着演出；
- * - v5.7：用户在打字（activeRef 为 true）期间保持清醒，不进入睡眠。
+ * - v5.7：用户在打字（activeRef 为 true）期间保持清醒，不进入睡眠；
+ * - v7.8 修正：底部漫游开启期间保持清醒（睡眠会阻塞漫游步态，导致「开了却一直不走」），
+ *   关闭漫游后恢复原睡眠计时。
  */
 export function usePetSleep(
   voiceState: PetVoiceState,
   activeRef?: { current: boolean },
+  keepAwake = false,
 ): PetSleepState {
   const [sleeping, setSleeping] = React.useState(false);
   const lastActiveRef = React.useRef(Date.now());
@@ -42,7 +45,7 @@ export function usePetSleep(
     window.addEventListener('pointermove', onActivity, { passive: true });
     window.addEventListener('pointerdown', onActivity, { passive: true });
     const timer = setInterval(() => {
-      if (activeRef?.current) {
+      if (activeRef?.current || keepAwake) {
         lastActiveRef.current = Date.now();
         return;
       }
@@ -56,7 +59,17 @@ export function usePetSleep(
       window.removeEventListener('pointerdown', onActivity);
       clearInterval(timer);
     };
-  }, [activeRef, wake]);
+  }, [activeRef, keepAwake, wake]);
+
+  // 打开漫游时若已睡着（或切换开关时刚睡下）：立即唤醒并重置静默计时
+  React.useEffect(() => {
+    if (!keepAwake) return;
+    lastActiveRef.current = Date.now();
+    if (sleepingRef.current) {
+      sleepingRef.current = false;
+      setSleeping(false);
+    }
+  }, [keepAwake]);
 
   React.useEffect(() => {
     if (voiceState !== 'idle') wake();

@@ -1,5 +1,8 @@
 /** v5.8 桌宠自我体系：英文文案（结构必须与 self.ts 一致） */
+import { enSelfLife } from './self-life';
+
 export const enSelf = {
+  life: enSelfLife,
   title: 'Her self',
   description: 'What she remembers, wants and has learned — stored locally, editable and removable.',
   loadError: 'Failed to load her self profile',
@@ -17,7 +20,7 @@ export const enSelf = {
     reflect: 'Offline reflection',
     reflectHint: 'Consolidates recent experiences into a new narrative once per day.',
     idle: 'Idle gestures',
-    idleHint: 'After a long idle she makes a gesture and says one line, at most daily 6.',
+    idleHint: 'After a long idle she makes a gesture and says one line (min 20 min apart, at most 6/day); requires an open wish in Her Self with intensity ≥0.6 — without one nothing triggers.',
     initiative: 'Self-initiated',
     initiativeHint: 'Reaches out from her desires, proposing only. Requires proactive chat.',
     proactiveOff: 'Proactive chat is off, so self-initiated turns stay inactive.',

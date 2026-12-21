@@ -84,6 +84,10 @@ export interface PetIpcActions {
   reportRoamingBlocked?(blocked: boolean): void;
   /** v7.8 Task 6：主窗设置“停止并回到默认位置” */
   returnRoamHome(): boolean;
+  /** v7.12：桌宠主动提议“现在去散步”（仅已开启漫步时生效） */
+  requestRoamingNow?(): boolean;
+  /** v7.12：桌宠主动提议“去小剧场” */
+  openTheater?(): void;
 }
 
 export interface PetIpcGuards {
@@ -207,6 +211,11 @@ export function registerPetIpc(
   });
   ipc.handle('pet:roaming-return-home', (event) =>
     guards.fromMain(event.sender) ? actions.returnRoamHome() : false);
+  ipc.handle('pet:roaming-request-start', (event) =>
+    guards.fromPet(event.sender) ? actions.requestRoamingNow?.() ?? false : false);
+  ipc.on('pet:open-theater', (event) => {
+    if (guards.fromPet(event.sender)) actions.openTheater?.();
+  });
 }
 
 /** v6.4 M2：中继/表演指令的发送方必须是当前语音出口（未注入回落主窗） */

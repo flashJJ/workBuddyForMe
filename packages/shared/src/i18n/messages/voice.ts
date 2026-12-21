@@ -200,7 +200,7 @@ export const zhVoice = {
   proactive: {
     title: 'AI 主动说话',
     toggleLabel: '空闲时主动搭话',
-    toggleHint: '空闲达到阈值后，角色会主动说一句简短的话（不写入对话历史）',
+    toggleHint: '空闲达到阈值后，角色会主动说一句简短的话（不写入对话历史；主窗需停留在对话页计时）',
     toggleHintNoOutlet: '需先在下方「Live2D 形象」开启形象栏或桌宠模式，搭话才有展示出口',
     idleLabel: '空闲阈值',
     idleMinutes: '{minutes} 分钟',

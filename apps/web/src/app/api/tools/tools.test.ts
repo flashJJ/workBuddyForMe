@@ -224,6 +224,7 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
       'mouse_move',
       'mouse_scroll',
       'pet_act',
+      'pet_approach',
       'pet_capabilities',
       'pet_perform',
       'pet_prop',

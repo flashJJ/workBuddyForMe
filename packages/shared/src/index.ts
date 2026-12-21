@@ -15,6 +15,7 @@ export * from './script/index';
 export * from './backup';
 export * from './updater';
 export * from './pet';
+export * from './pet/life';
 export * from './notify';
 // v2.7 工作信号与审批信封（task/flow/agent → 桌宠聚合）
 export * from './work-signal';

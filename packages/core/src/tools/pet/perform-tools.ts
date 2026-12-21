@@ -29,6 +29,7 @@ import {
   type PetPerformanceCommand,
 } from '@wbfm/shared/schemas';
 import { ToolArgError, type Tool, type ToolContext, type ToolResult } from '../types';
+import { petApproachTool } from './approach-tool';
 
 /** 每轮表演类调用上限（能力清单不计入） */
 const MAX_CALLS = PET_PERFORMANCE_MAX_CALLS_PER_TURN;
@@ -199,6 +200,7 @@ export const PET_PERFORM_TOOLS: Tool[] = [
   petPropTool,
   petStageTool,
   petPerformTool,
+  petApproachTool,
 ];
 
 /** 自动注入对话工具表（不覆盖显式白名单） */

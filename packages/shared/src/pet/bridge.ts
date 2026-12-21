@@ -103,6 +103,10 @@ export interface WbfmPetBridge {
   reportRoamingBlocked?(blocked: boolean): void;
   /** v7.8 Task 6：主窗设置「停止并回到默认位置」→ 停止漫步并安全归位（返回是否已受理） */
   returnRoamingHome?(): Promise<boolean>;
+  /** v7.12：桌宠主动提议“现在去散步”（仅用户已在设置开启漫步时生效） */
+  requestRoamingNow?(): Promise<boolean>;
+  /** v7.12：桌宠主动提议“去小剧场”（经主进程舞台窗；旧主进程可缺省） */
+  openTheater?(): void;
   /** v7.9 Task 5：桌宠窗订阅主进程 approach 会话状态（只读快照；不写窗口）。 */
   onApproachEvent?(cb: (event: PetApproachEvent) => void): () => void;
   /** v7.9 Task 5：桌宠窗读取当前绑定中的 approach 状态快照（仅当前 pet sender）。 */

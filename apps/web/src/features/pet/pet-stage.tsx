@@ -73,6 +73,7 @@ import {
 import { useInteractionIntentCoordinator } from './stage/interaction/use-intent-coordinator';
 import { usePetInteractionDispatch } from './stage/interaction/use-pet-interaction-dispatch';
 import { usePetReunionGreeting } from './stage/interaction/use-pet-reunion-greeting';
+import { PetProposalCard, reportProposalDecision, usePetLifeContext, usePetProposal, usePetProposalActions } from './stage/proposal';
 import { createPerformanceSessionRuntime } from '@/features/stage/session';
 
 /** 连续输入触发陪伴短句后的冷却（避免反复打断） */
@@ -158,7 +159,7 @@ export function PetStage({
   // v5.7：打字期间保持清醒（睡眠/背对都让位给「用户在场」）
   const typingActiveRef = React.useRef(false);
   const frameMode = usePetFrameMode(voiceState);
-  const sleep = usePetSleep(voiceState, typingActiveRef); const sleeping = sleep.sleeping;
+  const sleep = usePetSleep(voiceState, typingActiveRef, voiceSettings?.petRoamingEnabled === true); const sleeping = sleep.sleeping;
   // v7.9 Task 5：approach 派生 attention 接线；modelId/sleeping/quiet 触发清理，优先级见 selector。
   const approachAttention = usePetApproachAttention({
     modelId,
@@ -185,6 +186,7 @@ export function PetStage({
   const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
   const runGeneration = generated.generate;
   const onScriptPanelRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('script-panel', rect, bridge), [bridge]); const onMotionMenuRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('motion-menu', rect, bridge), [bridge]);
+  const onProposalRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('interaction-proposal', rect, bridge), [bridge]);
   const [line, setLine] = React.useState<string>(''); const lineTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const showLine = React.useCallback((text: string, durationMs: number) => {
     setLine(text);
@@ -272,6 +274,48 @@ export function PetStage({
     enabled: dndEnabled,
     startHour: dndStartHour,
     endHour: dndEndHour,
+  });
+  // v7.12：点击/触碰交互网关——instant 微反应后按候选弹出第一人称征询，同意才执行
+  const playableScene = React.useMemo(
+    () => generated.scenes.find((scene) => scene.id.startsWith('gen.') && !scene.showType) ?? null,
+    [generated.scenes],
+  );
+  const executeProposal = usePetProposalActions({
+    t,
+    showLine,
+    playScene: script.playScene,
+    improvise: generateScript,
+    requestRoamingNow: () => bridge?.requestRoamingNow?.() ?? Promise.resolve(false),
+    openTheater: () => { bridge?.openTheater?.(); },
+    inviteChat: () => openPetChatWindow('greet'),
+    selfKey: modelId,
+    flashExpression: (tag, ms) => (controllerRef.current as { flashExpression?: (t: typeof tag, d: number) => void } | null)?.flashExpression?.(tag, ms),
+  });
+  const [lifeRevision, setLifeRevision] = React.useState(0);
+  const lifeContext = usePetLifeContext({ relationshipLevel, mood }, modelId, lifeRevision);
+  const proposal = usePetProposal({
+    blocked: quiet || inDnd || sleeping || voiceState !== 'idle' || script.isPlaying(),
+    life: lifeContext,
+    availability: {
+      'scene-play': scriptReady && Boolean(playableScene) && !generated.loading,
+      'scene-improvise': scriptReady && !generated.loading,
+      'roam-walk': voiceSettings?.petRoamingEnabled === true && typeof bridge?.requestRoamingNow === 'function',
+      'theater-open': typeof bridge?.openTheater === 'function',
+      'memory-share': linesEnabled && settings?.selfMemoryEnabled !== false,
+      'desire-share': linesEnabled && settings?.selfMemoryEnabled !== false,
+      'chat-invite': true,
+      'builtin-eat': scriptReady,
+      'builtin-fat': scriptReady,
+    },
+    playableScene: playableScene
+      ? { id: playableScene.id, title: generated.sceneMeta?.[playableScene.id]?.theme ?? null }
+      : null,
+    execute: executeProposal,
+    onDeclined: () => showLine(t('pet.proposal.declinedAck'), 2400),
+    onDecision: (event) => {
+      setLifeRevision((value) => value + 1);
+      return reportProposalDecision(modelId, event);
+    },
   });
   // P8.8：空闲主动播放（扣预算 → 唤醒 → 演出）；交互时刷新空闲计时。
   // M3 Utility 需要工作信号，调用点移到 workView 之后。
@@ -496,6 +540,11 @@ export function PetStage({
     resolveAndDispatch({ kind: 'drag', region: 'head', phase });
   }, [resolveAndDispatch]);
 
+  const { offer: offerProposal } = proposal;
+  const handleHitInteraction = React.useCallback((event: Parameters<typeof resolveAndDispatch>[0]) => {
+    resolveAndDispatch(event);
+    if (event.kind === 'touch') offerProposal();
+  }, [offerProposal, resolveAndDispatch]);
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
   usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled, onReenter: reunion.poke });
   return (
@@ -530,7 +579,7 @@ export function PetStage({
       <PetHitBody
         bridge={bridge}
         controllerRef={controllerRef}
-        resolveAndDispatch={resolveAndDispatch}
+        resolveAndDispatch={handleHitInteraction}
         onDragBegin={onDragBegin}
         onDragEnd={onBodyDragEnd}
       />
@@ -538,7 +587,7 @@ export function PetStage({
       <PetHitHead
         bridge={bridge}
         controllerRef={controllerRef}
-        resolveAndDispatch={resolveAndDispatch}
+        resolveAndDispatch={handleHitInteraction}
         onDragBegin={onHeadDragBegin}
         onDragEnd={onHeadDragEnd}
         onActivate={() => openPetChatWindow()}
@@ -598,6 +647,16 @@ export function PetStage({
             />
           ))}
         </div>
+      )}
+      {proposal.proposal && (
+        <PetProposalCard
+          proposal={proposal.proposal}
+          onAccept={proposal.accept}
+          onDecline={proposal.decline}
+          onNext={proposal.next}
+          onDismiss={proposal.dismiss}
+          onRectChange={onProposalRect}
+        />
       )}
       <PetMotionMenu controllerRef={controllerRef} onRectChange={onMotionMenuRect} />{process.env.NEXT_PUBLIC_WBFM_MOTION_PREVIEW === '1' && <MotionPreviewOverlay controllerRef={controllerRef} />}
       {PET_SCRIPT_ENABLED && <ScriptDebugPanel onRectChange={onScriptPanelRect} onGenerate={generated.generate} generating={generated.loading} generationMessage={generated.message} usage={generated.usage} story={generated.story} schedule={generated.schedule} onToggleSchedule={generated.toggleSchedule} />}

@@ -25,6 +25,7 @@ exports[`工具契约快照 > 内置工具的权限/确认/必填参数与快照
   "mouse_move|permission=danger|alwaysConfirm=false|required=x,y",
   "mouse_scroll|permission=danger|alwaysConfirm=false|required=",
   "pet_act|permission=read|alwaysConfirm=false|required=kind",
+  "pet_approach|permission=read|alwaysConfirm=false|required=",
   "pet_capabilities|permission=read|alwaysConfirm=false|required=",
   "pet_perform|permission=read|alwaysConfirm=false|required=",
   "pet_prop|permission=read|alwaysConfirm=false|required=prop,action",

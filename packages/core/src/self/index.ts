@@ -16,3 +16,4 @@ export * from './import';
 export * from './relation';
 export * from './temporal';
 export * from './operator';
+export * from './life';

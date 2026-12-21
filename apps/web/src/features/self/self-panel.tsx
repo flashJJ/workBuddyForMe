@@ -19,6 +19,7 @@ import { SelfReviewCard } from './temporal/self-review-card';
 import { SelfDateList } from './temporal/self-date-list';
 import { SelfTimeline } from './temporal/self-timeline';
 import { SelfOperatorCard, SelfOperatorSearchCard } from './operator';
+import { CharacterBibleCard, LifeBookCard } from './life';
 
 /** 设置页「她的自我」：开关、档案、叙事、记忆、心愿、策略、审计与危险区 */
 export function SelfPanel() {
@@ -129,6 +130,8 @@ export function SelfPanel() {
             narrative={data.profile.narrative}
             version={data.profile.narrativeVersion}
           />
+          <CharacterBibleCard />
+          <LifeBookCard />
 
           <SelfDateList initiativeEnabled={reminderActive} />
           <div className="grid gap-4 xl:grid-cols-2">

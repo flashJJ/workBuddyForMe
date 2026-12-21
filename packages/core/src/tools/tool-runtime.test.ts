@@ -27,6 +27,11 @@ describe('工具运行时白名单', () => {
     expect([...map.keys()].sort()).toEqual(['current_time', 'fetch_webpage', 'read_fetched']);
   });
 
+  it('deps.pet 注入 pet_approach 与 desktop_observe', () => {
+    const map = createToolRuntime({ pet: { capabilities: async () => { throw new Error('unused'); }, perform: async () => { throw new Error('unused'); } } } as unknown as ServiceDeps).buildTools(assistantWith(['current_time']), true);
+    expect(map.has('pet_approach') && map.has('desktop_observe')).toBe(true);
+  });
+
   it('模型不支持工具调用时一律返回空映射', () => {
     const map = runtime.buildTools(assistantWith(['current_time']), false);
     expect(map.size).toBe(0);
@@ -60,7 +65,7 @@ describe('工具运行时白名单', () => {
     expect(typeof ctx.retrieve).toBe('function');
   });
 
-  it('listDebugTools 返回 36 个内置工具，每个含 source/permission/description/parameters', () => {
+  it('listDebugTools 返回 37 个内置工具，每个含 source/permission/description/parameters', () => {
     const list = runtime.listDebugTools();
     expect(list.map((t) => t.name).sort()).toEqual([
       'app_launch',
@@ -86,6 +91,7 @@ describe('工具运行时白名单', () => {
       'mouse_move',
       'mouse_scroll',
       'pet_act',
+      'pet_approach',
       'pet_capabilities',
       'pet_perform',
       'pet_prop',

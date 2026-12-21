@@ -199,7 +199,7 @@ export const enVoice = {
   proactive: {
     title: 'AI proactive speech',
     toggleLabel: 'Proactively chat when idle',
-    toggleHint: 'After idle time reaches the threshold, the character says a short line on its own (not written to chat history)',
+    toggleHint: 'After idle time reaches the threshold, the character says a short line on its own (not written to chat history; timed while the main window stays on the chat page)',
     toggleHintNoOutlet: 'Enable the avatar rail or pet mode under “Live2D avatar” below first — proactive speech needs a display outlet',
     idleLabel: 'Idle threshold',
     idleMinutes: '{minutes} min',

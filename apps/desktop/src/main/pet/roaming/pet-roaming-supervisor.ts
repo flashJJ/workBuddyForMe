@@ -52,28 +52,16 @@ export class PetRoamingSupervisor {
     const changed = next.enabled !== prev.enabled || next.scope !== prev.scope ||
       next.pausePolicy !== prev.pausePolicy;
     this.config = next;
-    if (!next.enabled) {
-      this.pausedByUser = false;
-      this.armed = false;
-      this.resetGate();
-    } else if (!prev.enabled) {
-      // 用户刚打开开关：视作用户确认，清除手动暂停；条件满足时启动
-      this.pausedByUser = false;
-      this.resetGate();
-      this.armed = true;
-    }
+    if (!next.enabled) { this.pausedByUser = false; this.armed = false; this.resetGate(); }
+    else if (!prev.enabled) { this.pausedByUser = false; this.resetGate(); this.armed = true; }
     if (changed) this.sync('config');
     return true;
   }
 
   onWindowAttached(): void {
     if (this.disposed) return;
-    this.clearTimer();
-    this.resetGate();
-    this.pausedByUser = false;
-    this.rendererBlocked = false;
-    this.rendererReady = false;
-    this.armed = this.config.enabled;
+    this.clearTimer(); this.resetGate(); this.pausedByUser = false;
+    this.rendererBlocked = false; this.rendererReady = false; this.armed = this.config.enabled;
     this.sync('window-attached');
   }
 
@@ -163,6 +151,12 @@ export class PetRoamingSupervisor {
       // 拖拽/抛掷/仲裁仍占用导致启动失败：保留 armed 并稍后重试，避免“只走一轮”
       this.gate = { blocked: true, pendingSince: this.now(), reasons: [] }; this.scheduleGrace();
     }
+  }
+
+  /** v7.12：交互网关征询通过后请求“现在去散步”；清除手动暂停并重新评估 */
+  requestStartNow(): boolean {
+    if (this.disposed || !this.config.enabled || !this.deps.host.isOpen()) return false;
+    this.pausedByUser = false; this.armed = true; this.resetGate(); this.sync('user-request'); return true;
   }
 
   /** 托盘“暂停漫步”切换：手动暂停优先；系统阻塞期间点击保持暂停 */

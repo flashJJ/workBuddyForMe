@@ -9,6 +9,7 @@ import type {
 import type { WebSearchInput, WebSearchResponse } from '@wbfm/shared/types';
 import type { CapabilityKind, WorkStepStatus } from '@wbfm/shared/schemas';
 import type {
+  PetApproachInput,
   PetCapabilityManifest,
   PetPerformanceCommand,
   PetPerformanceReceipt,
@@ -84,6 +85,11 @@ export interface PetToolBridge {
     command: PetPerformanceCommand,
     signal?: AbortSignal,
   ): Promise<PetPerformanceReceipt>;
+  /** v7.9：经桌面控制通道请求桌宠接近/指向已观察目标（pet_approach 复用同一通道） */
+  approach?(
+    input: PetApproachInput,
+    signal?: AbortSignal,
+  ): Promise<{ ok: boolean; open?: boolean; modelId?: string }>;
   /** v6.3 M3b：她的小节目（缺省时 programId 复用不可用） */
   programs?: PetProgramStore;
   /** v6.3 M3b：停止当前表演（导演台停止入口） */

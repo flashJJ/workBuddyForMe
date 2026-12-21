@@ -73,6 +73,12 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./pet-life": {
+      "types": "./src/pet/life/index.ts",
+      "development": "./src/pet/life/index.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
     "./stage": {
       "types": "./src/stage.ts",
       "development": "./src/stage.ts",

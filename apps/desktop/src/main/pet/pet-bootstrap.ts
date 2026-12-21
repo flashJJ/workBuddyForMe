@@ -24,6 +24,7 @@ export function createAppPetManager(
   getDisplayGeometry?: () => import('@wbfm/shared/schemas').DisplayGeometrySnapshot,
   getStageWebContents?: () => unknown | null,
   onLocalStop?: (reason: string) => void,
+  openStage?: (target?: TrayStageTarget) => void,
 ): PetManager {
   const manager = new PetManager({
     userDataDir: app.getPath('userData'),
@@ -31,6 +32,7 @@ export function createAppPetManager(
     getMainWindow,
     getDisplayGeometry,
     ...(onLocalStop ? { onLocalStop } : {}),
+    ...(openStage ? { openStage } : {}),
   });
   manager.registerIpc(ipcMain);
   // v6.4 M1/M2：私聊窗与语音出口仲裁一起装配（主窗级联由 manager 首次开窗时挂接）

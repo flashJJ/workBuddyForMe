@@ -144,7 +144,7 @@ async function start(): Promise<void> {
   const boot = await startManagedStack();
 
   // v5.6 M3：首启先见到桌宠，再创建主窗/onboarding；无 Key 也能摸、能看。
-  petManager = createAppPetManager(boot, () => mainWindow, undefined, () => stageManager?.getWebContents() ?? null, () => { computerControl?.emergencyStopInputs(); });
+  petManager = createAppPetManager(boot, () => mainWindow, undefined, () => stageManager?.getWebContents() ?? null, () => { computerControl?.emergencyStopInputs(); }, (target) => void stageManager?.open(target));
   await openFirstRunPet(petManager, app.getPath('userData'));
 
   await createWindow(boot);

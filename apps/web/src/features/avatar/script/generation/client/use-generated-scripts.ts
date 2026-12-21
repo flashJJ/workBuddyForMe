@@ -17,7 +17,9 @@ import { apiGet, apiPost } from '@/lib/api/client';
  * P8.3–P8.5：生成剧本队列（客户端）。
  *
  * - 启动时 GET 队列/用量/剧情/调度，并 tick 一次（到期才生成）；
- * - 之后每小时 tick 一次；页面关闭即停，不建服务端常驻定时器；
+ * - 之后每小时 tick 一次、每分钟轻量 GET 刷新：服务端 15 分钟心跳生成的新场景
+ *   必须及时进入桌宠窗，否则主动播放会一直拿着旧队列等到下一小时；
+ * - 页面关闭即停，不建服务端常驻定时器；
  * - `generate()` 手动生成；`toggleSchedule` 开/关每日自动（默认关）。
  * - 队列/剧情变化会让 useScriptDirector 重建 Director（生成发生在空闲时）。
  */
@@ -38,6 +40,8 @@ export interface GeneratedScriptsState {
 }
 
 const TICK_MS = 60 * 60 * 1000;
+/** 与服务端 15 分钟自动生成心跳对齐：桌宠窗每分钟拉一次当前队列/排期/用量 */
+const REFRESH_MS = 60_000;
 
 export function useGeneratedScripts(enabled: boolean): GeneratedScriptsState {
   const [scenes, setScenes] = React.useState<Scene[]>([]);
@@ -127,8 +131,12 @@ export function useGeneratedScripts(enabled: boolean): GeneratedScriptsState {
     if (!enabled) return;
     void refresh();
     void tick();
-    const timer = setInterval(() => void tick(), TICK_MS);
-    return () => clearInterval(timer);
+    const tickTimer = setInterval(() => void tick(), TICK_MS);
+    const refreshTimer = setInterval(() => void refresh(), REFRESH_MS);
+    return () => {
+      clearInterval(tickTimer);
+      clearInterval(refreshTimer);
+    };
   }, [enabled, refresh, tick]);
 
   const tickOnce = React.useCallback(async () => {

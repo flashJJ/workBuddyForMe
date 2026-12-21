@@ -1,5 +1,8 @@
 /** v5.8 桌宠自我体系：设置页「她的自我」面板文案（中文为结构真源，英文见 self-en.ts） */
+import { zhSelfLife } from './self-life';
+
 export const zhSelf = {
+  life: zhSelfLife,
   title: '她的自我',
   description: '她自己记得的事、想做的事与学会的做法，全部保存在本机，可改可删。',
   loadError: '自我档案加载失败',
@@ -17,7 +20,7 @@ export const zhSelf = {
     reflect: '离线反思',
     reflectHint: '空闲时把最近的经历整理成新的自我叙事，每日最多一次。',
     idle: '自发小动作',
-    idleHint: '待机久了会做一个动作并说一句话，最低 20 分钟一次、每日 ≤6 次。',
+    idleHint: '待机久了会做一个动作并说一句话，最低 20 分钟一次、每日 ≤6 次；需要「她的自我」里至少有一条未完成心愿（强度 ≥0.6），没有心愿时不会触发。',
     initiative: '主动发起',
     initiativeHint: '用心愿驱动主动找你，只提议不执行；需要先开启「主动搭话」。',
     proactiveOff: '「主动搭话」当前关闭，开启后这里的主动发起才会生效。',

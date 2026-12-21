@@ -198,8 +198,8 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
           }
         }
       }
-      // v6.3 M3：桌宠工具自动注入，不要求逐项勾选
-      if (deps.pet) injectPetTools(map);
+      // v6.3 M3：桌宠工具自动注入；pet_approach 依赖 desktop_observe 的 targetRef
+      if (deps.pet) { injectPetTools(map); if (!map.has('desktop_observe')) map.set('desktop_observe', ALL_TOOLS.desktop_observe!); }
       return map;
     },
 

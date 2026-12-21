@@ -102,4 +102,6 @@ export interface PetManagerDeps {
   clearTimeout?: typeof clearTimeout;
   /** v7.10 Task 5：pet 急停/移动停止/关窗时同步本地 stop epoch（input 队列/写守卫同一代际） */
   onLocalStop?: (reason: string) => void;
+  /** v7.12：桌宠第一人称征询通过后打开小剧场（由 index 注入 StageManager） */
+  openStage?: (target?: import('../tray/app-tray').TrayStageTarget) => void;
 }

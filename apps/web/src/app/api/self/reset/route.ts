@@ -1,5 +1,5 @@
 import { ApiError } from '@wbfm/shared/errors';
-import { resetSelfProfile } from '@wbfm/core';
+import { resetSelfProfile, resetPetLifeData } from '@wbfm/core';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, readJsonBody } from '@/lib/server/validation';
@@ -13,6 +13,7 @@ export const POST = defineRoute(async ({ request, services }) => {
   const input = parseBody(selfResetSchema, await readJsonBody(request));
   const result = resetSelfProfile(deps, input.selfKey);
   if (!result) throw ApiError.notFound('自我档案', input.selfKey);
+  resetPetLifeData(deps, input.selfKey);
   return jsonOk({
     archivedMemories: result.archivedMemories,
     archivedDesires: result.expiredDesires,

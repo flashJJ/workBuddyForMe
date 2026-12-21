@@ -31,6 +31,10 @@ export function createPetPerformanceBridge(options: {
     async stop(): Promise<void> {
       await client.command({ action: 'stop' });
     },
+    async approach(input, signal): Promise<{ ok: boolean; open?: boolean; modelId?: string }> {
+      const response = await client.command({ action: 'approach', target: input }, signal);
+      return { ok: response.ok, open: response.open, modelId: response.modelId };
+    },
     ...(options.programs ? { programs: options.programs } : {}),
   };
 }

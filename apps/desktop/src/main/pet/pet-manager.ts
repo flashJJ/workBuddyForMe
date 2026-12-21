@@ -459,6 +459,16 @@ export class PetManager {
     this.roamSupervisor.reportConfig(raw);
   }
 
+  /** v7.12：交互网关征询通过后立即尝试开始/恢复漫步（仍受设置与暂停矩阵约束） */
+  requestRoamingNow(): boolean {
+    return this.roamSupervisor.requestStartNow();
+  }
+
+  /** v7.12：交互网关征询通过后打开小剧场（主进程舞台窗与桌宠互斥由既有逻辑处理） */
+  openTheaterFromPet(): void {
+    this.deps.openStage?.({ theater: true });
+  }
+
   /** 渲染层/模型加载完成状态：未完成前不启动（并在被重新加载时暂停）漫步窗移 */
   reportRoamingReady(ready: boolean): void {
     this.roamSupervisor.setRendererReady(ready);
@@ -999,6 +1009,8 @@ export class PetManager {
         reportRoamingReady: (ready) => this.reportRoamingReady(ready),
         reportRoamingBlocked: (blocked) => this.reportRoamingBlocked(blocked),
         returnRoamHome: () => this.returnRoamHomeByUser(),
+        requestRoamingNow: () => this.requestRoamingNow(),
+        openTheater: () => this.openTheaterFromPet(),
       },
       {
         fromMain: (s) => s === this.deps.getMainWindow()?.webContents,
