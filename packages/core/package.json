@@ -121,6 +121,12 @@
             "import": "./dist/index.mjs",
             "require": "./dist/index.cjs"
         },
+        "./capability-center": {
+            "types": "./src/capability-center/index.ts",
+            "development": "./src/capability-center/index.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.cjs"
+        },
         "./governance": {
             "types": "./src/governance/index.ts",
             "development": "./src/governance/index.ts",

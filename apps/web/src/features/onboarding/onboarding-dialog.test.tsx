@@ -6,7 +6,6 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/render';
 import { OnboardingDialog } from './onboarding-dialog';
 
-// v2.4 M1 T6：firstAsk 步内部用 useRouter 跳转 /chat
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/chat',
@@ -19,38 +18,18 @@ function ok(data: unknown, status = 200) {
   });
 }
 
-function fail(body: unknown, status = 502) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
-const VOICE_STATUS = {
-  asrReady: false,
-  ttsReady: false,
-  asrMissing: [],
-  ttsMissing: [],
-  asrTotalBytes: 0,
-  ttsTotalBytes: 0,
-  activeTtsModel: 'melo',
-  ttsModels: [],
-  downloads: {
-    asr: { active: false, status: 'missing', bytesTotal: 0, bytesDone: 0, error: null },
-    tts: { active: false, status: 'missing', bytesTotal: 0, bytesDone: 0, error: null },
-    ttsByModel: {},
-  },
+const READINESS = {
+  manifestVersion: 1,
+  capabilities: [],
+  blocked: [],
+  degraded: [],
+  generatedAt: 1,
+  appliedPacks: { version: 1, applied: {} },
+  pendingUpgrades: [],
+  packs: [],
 };
 
-function mockVoiceEndpoints(fetchMock: ReturnType<typeof vi.fn>) {
-  fetchMock.mockImplementation(async (url: string) => {
-    if (url === '/api/voice/settings') return ok({ ttsModel: 'melo' });
-    if (url === '/api/voice/models/status') return ok(VOICE_STATUS);
-    return ok(null);
-  });
-}
-
-describe('首启向导 OnboardingDialog（v1.2 M5）', () => {
+describe('首启向导 v2（v7.14 一屏傻瓜包）', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -59,39 +38,70 @@ describe('首启向导 OnboardingDialog（v1.2 M5）', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('欢迎→供应商→语音→完成线性前进，进入应用时回调', async () => {
-    fetchMock.mockImplementation(async (url: string) => {
-      if (url === '/api/providers') return ok([]);
-      if (url === '/api/voice/settings') return ok({ ttsModel: 'melo' });
-      if (url === '/api/voice/models/status') return ok(VOICE_STATUS);
-      return ok(null);
+  it('云端一 Key 路径：自动建供应商/加模型/修复/陪伴包，完成后进入应用', async () => {
+    const repairCalls: Array<{ capabilityId: string; action: string }> = [];
+    const modelCalls: string[] = [];
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/system/ollama') return ok({ available: false });
+      if (url === '/api/providers' && init?.method === 'POST') {
+        return ok({ id: 'p1', name: 'DeepSeek', protocol: 'openai-compatible', enabled: true });
+      }
+      if (url === '/api/providers/p1/models' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { modelId: string };
+        modelCalls.push(body.modelId);
+        return ok({ id: `m-${modelCalls.length}` });
+      }
+      if (url === '/api/providers/p1/test' && init?.method === 'POST') return ok({ ok: true });
+      if (url === '/api/capabilities/repair' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { capabilityId: string; action: string };
+        repairCalls.push({ capabilityId: body.capabilityId, action: body.action });
+        return ok({ result: { capabilityId: body.capabilityId, action: body.action, changed: true }, readiness: READINESS });
+      }
+      if (url === '/api/capabilities/packs/apply' && init?.method === 'POST') {
+        return ok({ result: { changed: true, appliedFields: [] }, readiness: READINESS });
+      }
+      if (url.startsWith('/api/capabilities/readiness')) return ok(READINESS);
+      return ok([]);
     });
+
     const onComplete = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(<OnboardingDialog open onComplete={onComplete} />);
 
-    expect(screen.getByTestId('onboarding-welcome')).toBeInTheDocument();
-    await user.click(screen.getByTestId('ob-next'));
-    expect(screen.getByTestId('onboarding-provider')).toBeInTheDocument();
+    // 无 Ollama：云端默认选中，试玩第三项并明确标注本地模拟
+    expect(screen.getByTestId('ob2-source-cloud')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('ob2-source-demo')).toHaveTextContent(/本地模拟/);
 
-    // 上一步/下一步
+    const form = screen.getByTestId('ob2-cloud-form');
+    await user.type(within(form).getByLabelText('API Key'), 'sk-test-key');
     await user.click(screen.getByTestId('ob-next'));
-    await expect(screen.getByTestId('onboarding-voice')).toBeInTheDocument();
-    await user.click(screen.getByTestId('ob-back'));
-    expect(screen.getByTestId('onboarding-provider')).toBeInTheDocument();
 
-    await user.click(screen.getByTestId('ob-next'));
-    await user.click(screen.getByTestId('ob-next'));
-    expect(screen.getByTestId('onboarding-firstask')).toBeInTheDocument();
-    await user.click(screen.getByTestId('ob-next'));
-    expect(screen.getByTestId('onboarding-finish')).toBeInTheDocument();
-    expect(screen.queryByTestId('ob-skip')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('onboarding-done')).toBeInTheDocument(), {
+      timeout: 5000,
+    });
+    // 推荐模型自动全部添加（DeepSeek 2 个 chat）
+    expect(modelCalls).toEqual(['deepseek-chat', 'deepseek-reasoner']);
+    expect(repairCalls).toEqual([
+      { capabilityId: 'chat', action: 'bind-default-model' },
+      { capabilityId: 'embedding', action: 'add-embedding-model' },
+      { capabilityId: 'tts', action: 'start-offline-voice-pack' },
+      { capabilityId: 'pet', action: 'open-pet-window' },
+    ]);
+    const packCall = (fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).find(
+      ([url, init]) => url === '/api/capabilities/packs/apply' && init?.method === 'POST',
+    );
+    expect(JSON.parse(String(packCall![1]!.body))).toMatchObject({ packId: 'desktop-companion' });
+
+    for (const id of ['connect', 'defaults', 'voice', 'companion']) {
+      expect(screen.getByTestId(`ob2-step-${id}`)).toHaveAttribute('data-status', 'done');
+    }
+
     await user.click(screen.getByTestId('ob-enter'));
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
-  it('欢迎页跳过直接完成回调', async () => {
-    fetchMock.mockResolvedValue(ok([]));
+  it('跳过：直接回调完成（由宿主写 hasOnboarded，胶囊兜底未完成项）', async () => {
+    fetchMock.mockResolvedValue(ok({ available: false }));
     const onComplete = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(<OnboardingDialog open onComplete={onComplete} />);
@@ -99,101 +109,63 @@ describe('首启向导 OnboardingDialog（v1.2 M5）', () => {
     expect(onComplete).toHaveBeenCalledOnce();
   });
 
-  it('云端面板：创建供应商并测试成功', async () => {
-    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (url === '/api/providers' && init?.method === 'GET') return ok([]);
-      if (url === '/api/providers' && init?.method === 'POST')
-        return ok({ id: 'p9', name: 'Mine', protocol: 'openai-compatible', enabled: true });
-      if (url === '/api/providers/p9/test' && init?.method === 'POST') return ok({ ok: true });
+  it('Ollama 在线时本地来源置顶并默认选中', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/system/ollama') return ok({ available: true });
+      if (url === '/api/providers') return ok([]);
       return ok(null);
+    });
+    renderWithProviders(<OnboardingDialog open onComplete={() => undefined} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('ob2-source-local')).toHaveAttribute('data-active', 'true'),
+    );
+    expect(screen.getByTestId('onboarding-ollama')).toBeInTheDocument();
+  });
+
+  it('云端未填 Key：第一步失败并给出人话原因，不创建供应商', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/system/ollama') return ok({ available: false });
+      return ok([]);
     });
     const user = userEvent.setup();
     renderWithProviders(<OnboardingDialog open onComplete={() => undefined} />);
     await user.click(screen.getByTestId('ob-next'));
-
-    // v2.4 M1：第 2 步默认聚焦演示模式，云端面板需显式切换页签
-    await user.click(screen.getByTestId('ob-tab-cloud'));
-    const cloud = screen.getByTestId('onboarding-cloud');
-    await user.type(within(cloud).getByLabelText('名称'), 'Mine');
-    await user.type(within(cloud).getByLabelText('Base URL'), 'https://api.example.com/v1');
-    await user.click(within(cloud).getByTestId('ob-cloud-submit'));
-
     await waitFor(() =>
-      expect(within(cloud).getByRole('status')).toHaveTextContent('连接成功，供应商已添加。'),
+      expect(screen.getByTestId('ob2-step-connect')).toHaveAttribute('data-status', 'failed'),
     );
+    expect(screen.getByTestId('ob2-step-connect')).toHaveTextContent(/请先填写 API Key/);
     const createCall = (fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).find(
       ([url, init]) => url === '/api/providers' && init?.method === 'POST',
     );
-    expect(createCall).toBeTruthy();
+    expect(createCall).toBeUndefined();
   });
 
-  it('云端面板：选厂商预设自动填名称与 Base URL，并给 Key 申请直达（T3）', async () => {
-    fetchMock.mockImplementation(async (url: string) =>
-      url === '/api/providers' ? ok([]) : ok(null),
-    );
-    const user = userEvent.setup();
-    renderWithProviders(<OnboardingDialog open onComplete={() => undefined} />);
-    await user.click(screen.getByTestId('ob-next'));
-    await user.click(screen.getByTestId('ob-tab-cloud'));
-
-    const cloud = screen.getByTestId('onboarding-cloud');
-    await user.click(within(cloud).getByTestId('ob-preset-deepseek'));
-
-    expect((within(cloud).getByLabelText('名称') as HTMLInputElement).value).toBe('DeepSeek');
-    expect((within(cloud).getByLabelText('Base URL') as HTMLInputElement).value).toBe(
-      'https://api.deepseek.com/v1',
-    );
-    expect(within(cloud).getByTestId('ob-preset-key-link')).toHaveAttribute(
-      'href',
-      'https://platform.deepseek.com/api_keys',
-    );
-  });
-
-  it('Ollama 面板：首次检测失败给安装指引，再次成功后可添加发现的模型', async () => {
-    mockVoiceEndpoints(fetchMock);
-    let testAttempt = 0;
+  it('试玩路径明确标注模拟并调用演示模式开关', async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (url === '/api/providers' && init?.method === 'GET') return ok([]);
-      if (url === '/api/providers' && init?.method === 'POST')
-        return ok({ id: 'oll', name: 'Ollama', protocol: 'ollama', enabled: true });
-      if (url === '/api/providers/oll/test' && init?.method === 'POST') {
-        testAttempt += 1;
-        return testAttempt === 1
-          ? fail({ success: false, error: { code: 'PROVIDER_ERROR', message: 'ECONNREFUSED' } })
-          : ok({ ok: true });
+      if (url === '/api/system/ollama') return ok({ available: false });
+      if (url === '/api/settings' && init?.method === 'PUT') {
+        return ok({ demoModeEnabled: true });
       }
-      if (url === '/api/providers/oll/models?remote=1')
-        return ok([{ id: 'qwen2.5:7b', contextLength: 32768 }]);
-      if (url === '/api/providers/oll/models' && init?.method === 'POST')
-        return ok({ id: 'm1', modelId: 'qwen2.5:7b' });
-      if (url === '/api/voice/settings') return ok({ ttsModel: 'melo' });
-      if (url === '/api/voice/models/status') return ok(VOICE_STATUS);
-      return ok(null);
+      if (url === '/api/capabilities/repair' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { capabilityId: string; action: string };
+        return ok({ result: { capabilityId: body.capabilityId, action: body.action, changed: true }, readiness: READINESS });
+      }
+      if (url === '/api/capabilities/packs/apply' && init?.method === 'POST') {
+        return ok({ result: { changed: true, appliedFields: [] }, readiness: READINESS });
+      }
+      return ok([]);
     });
-
     const user = userEvent.setup();
     renderWithProviders(<OnboardingDialog open onComplete={() => undefined} />);
+    await user.click(screen.getByTestId('ob2-source-demo'));
+    expect(screen.getByTestId('onboarding-demo')).toBeInTheDocument();
     await user.click(screen.getByTestId('ob-next'));
-    await user.click(screen.getByTestId('ob-tab-ollama'));
-
-    const panel = screen.getByTestId('onboarding-ollama');
-    await user.click(within(panel).getByTestId('ob-ollama-detect'));
-    await waitFor(() =>
-      expect(within(panel).getByRole('alert')).toHaveTextContent(/ollama\.com\/download/),
-    );
-
-    await user.click(within(panel).getByTestId('ob-ollama-detect'));
-    const chip = await within(panel).findByRole('button', { name: '+ qwen2.5:7b' });
-    await user.click(chip);
-    await waitFor(() =>
-      expect(within(panel).getByRole('button', { name: /✓ qwen2\.5:7b/ })).toBeDisabled(),
-    );
-    const addCall = (fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).find(
-      ([url, init]) => url === '/api/providers/oll/models' && init?.method === 'POST',
-    );
-    expect(JSON.parse((addCall![1] as RequestInit).body as string)).toMatchObject({
-      modelId: 'qwen2.5:7b',
-      capabilities: ['chat'],
+    await waitFor(() => expect(screen.getByTestId('onboarding-done')).toBeInTheDocument(), {
+      timeout: 5000,
     });
+    const putCall = (fetchMock.mock.calls as Array<[string, RequestInit | undefined]>).find(
+      ([url, init]) => url === '/api/settings' && init?.method === 'PUT',
+    );
+    expect(JSON.parse(String(putCall![1]!.body))).toMatchObject({ demoModeEnabled: true });
   });
 });

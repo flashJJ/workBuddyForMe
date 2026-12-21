@@ -68,6 +68,8 @@ import { zhSubagent } from './messages/subagent';
 import { zhMusic } from './messages/music';
 import { zhBoot } from './messages/boot';
 import { zhSelf } from './messages/self';
+import { zhCapabilityCenter } from './messages/capability-center';
+import { zhSettingsSimple } from './messages/settings-simple';
 
 /**
  * 简体中文完整字典（i18n 结构唯一真源）。按 namespace 拆分到 messages/*，
@@ -146,6 +148,8 @@ export const zhCN = {
   music: zhMusic,
   boot: zhBoot,
   self: zhSelf,
+  capabilityCenter: zhCapabilityCenter,
+  settingsSimple: zhSettingsSimple,
 } satisfies MessageNode;
 
 export type ZhDictionary = typeof zhCN;

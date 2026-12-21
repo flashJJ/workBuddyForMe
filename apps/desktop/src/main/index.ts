@@ -39,6 +39,7 @@ import { registerDialogIpc } from './dialog-ipc';
 import { registerBackgroundIpc } from './background/background-ipc';
 import { registerSearchIpc } from './search/search-ipc';
 import { registerAwarenessIpc } from './awareness/awareness-ipc';
+import { seedBundledVoiceModelsForApp } from './voice/voice-models';
 import { createBootSession, type BootSession } from './splash/boot-session';
 import {
   clearSessionIfVersionChanged,
@@ -140,6 +141,7 @@ async function start(): Promise<void> {
 
   console.error('[wbfm] boot: isDev=', isDev, 'serverPath=', isDev ? '(dev)' : resolveServerPath());
   installAppMenu(isDev);
+  seedBundledVoiceModelsForApp({ resourcesPath: process.resourcesPath, dataRoot: resolveDataRoot(app.getPath('userData')), isPackaged: !isDev });
 
   const boot = await startManagedStack();
 

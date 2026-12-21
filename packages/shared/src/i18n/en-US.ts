@@ -69,6 +69,8 @@ import { enSubagent } from './messages/subagent';
 import { enMusic } from './messages/music';
 import { enBoot } from './messages/boot-en';
 import { enSelf } from './messages/self-en';
+import { enCapabilityCenter } from './messages/capability-center';
+import { enSettingsSimple } from './messages/settings-simple';
 
 /**
  * English dictionary (DeepPartial of zh-CN structure).
@@ -146,6 +148,8 @@ export const enUS: DeepPartialMessages<ZhDictionary> = {
   music: enMusic,
   boot: enBoot,
   self: enSelf,
+  capabilityCenter: enCapabilityCenter,
+  settingsSimple: enSettingsSimple,
 };
 
 export type EnDictionary = typeof enUS;

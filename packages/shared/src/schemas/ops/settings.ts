@@ -120,6 +120,8 @@ export const settingsUpdateSchema = z.object({
   themeId: z.enum(THEME_IDS).optional(),
   language: z.enum(LANGUAGES).optional(),
   hasOnboarded: z.boolean().optional(),
+  // v7.14 设置页模式：simple=普通 6 卡（缺省）/ advanced=全部旧面板
+  settingsMode: z.enum(['simple', 'advanced']).optional(),
   // v1.3 知识检索（缺省由 core 检索层给默认值：混合开/阈值 0.55/上限 8）
   hybridRetrievalEnabled: z.boolean().optional(),
   retrievalMinSimilarity: z.number().min(0).max(1).optional(),
@@ -283,5 +285,8 @@ export const settingsUpdateSchema = z.object({
   firstModelReadyAt: z.number().int().nonnegative().nullable().optional(),
   firstAnswerAt: z.number().int().nonnegative().nullable().optional(),
   ttfvMs: z.number().int().nullable().optional(),
+  // v7.14：陪伴里程碑（仅时间戳；显式传 null 即清除）
+  firstPetReadyAt: z.number().int().nonnegative().nullable().optional(),
+  firstVoiceHeardAt: z.number().int().nonnegative().nullable().optional(),
 });
 export type SettingsUpdateInput = z.infer<typeof settingsUpdateSchema>;

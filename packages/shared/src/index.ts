@@ -10,6 +10,8 @@ export * from './errors/index';
 export * from './api/index';
 export * from './types/index';
 export * from './schemas/index';
+// v7.14 能力清单单一真源（傻瓜包/就绪中心/修复动作）
+export * from './capabilities/index';
 // v4.1 Utility 打分与排序契约（web 与离线评测共用）
 export * from './script/index';
 export * from './backup';

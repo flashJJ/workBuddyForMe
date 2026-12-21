@@ -3,24 +3,79 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { PawPrint } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronRight, PawPrint } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { getPetBridge } from '@/features/pet/bridge';
+import { useCapabilityReadiness } from '@/features/capability-center';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { DemoModeBadge } from './demo-mode-badge';
-import { NAV_ITEMS } from './nav-config';
+import {
+  PRIMARY_NAV_ITEMS,
+  WORKBENCH_NAV_ITEMS,
+  WORKBENCH_NAV_STORAGE_KEY,
+  type NavItem,
+} from './nav-config';
 
-/** 应用侧边栏：品牌区 + 模块导航 + 桌宠入口（桌面端）+ 主题切换 */
+/** 应用侧边栏：品牌区 + 4 主入口 + 可折叠工作台分组 + 桌宠入口（桌面端）+ 主题切换 */
 export function AppSidebar() {
   const pathname = usePathname();
   const { t } = useI18n();
   // 仅桌面端注入 pet 桥；首帧按 Web 处理，挂载后再显示入口
   const [petReady, setPetReady] = React.useState(false);
+  const [workbenchOpen, setWorkbenchOpen] = React.useState(false);
+  const { data: readiness } = useCapabilityReadiness();
 
   React.useEffect(() => {
     setPetReady(Boolean(getPetBridge()));
   }, []);
+
+  // 默认折叠；workbench 包已应用时默认展开，用户手动开合后以本地记忆为准
+  React.useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(WORKBENCH_NAV_STORAGE_KEY);
+      if (stored === '1') setWorkbenchOpen(true);
+      else if (stored === '0') setWorkbenchOpen(false);
+      else if (readiness?.appliedPacks?.applied?.workbench) setWorkbenchOpen(true);
+    } catch {
+      // localStorage 不可用时保持折叠
+    }
+  }, [readiness]);
+
+  const toggleWorkbench = () => {
+    setWorkbenchOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(WORKBENCH_NAV_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // 忽略写入失败
+      }
+      return next;
+    });
+  };
+
+  const renderItem = (item: NavItem) => {
+    const active = pathname.startsWith(item.href);
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        title={t(item.labelKey)}
+        draggable={false}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'flex items-center justify-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors md:justify-start md:px-3',
+          active
+            ? 'bg-primary text-primary-foreground'
+            : 'text-foreground/80 hover:bg-accent hover:text-accent-foreground',
+        )}
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+        <span className="hidden md:inline">{t(item.labelKey)}</span>
+      </Link>
+    );
+  };
 
   return (
     <aside
@@ -31,29 +86,33 @@ export function AppSidebar() {
         <p className="hidden text-base font-semibold tracking-tight md:block">{t('common.appName')}</p>
         <p className="hidden text-xs text-muted-foreground md:block">{t('common.brandTagline')}</p>
       </div>
-      <nav className="flex-1 space-y-1 px-2 md:px-3" aria-label={t('nav.mainNav')}>
-        {NAV_ITEMS.map((item) => {
-          const active = pathname.startsWith(item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              title={t(item.labelKey)}
-              draggable={false}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex items-center justify-center gap-3 rounded-md px-2 py-2 text-sm font-medium transition-colors md:justify-start md:px-3',
-                active
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-foreground/80 hover:bg-accent hover:text-accent-foreground',
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="hidden md:inline">{t(item.labelKey)}</span>
-            </Link>
-          );
-        })}
+      <nav className="flex-1 space-y-1 overflow-y-auto px-2 md:px-3" aria-label={t('nav.mainNav')}>
+        {PRIMARY_NAV_ITEMS.map(renderItem)}
+
+        <button
+          type="button"
+          onClick={toggleWorkbench}
+          aria-expanded={workbenchOpen}
+          aria-label={t(workbenchOpen ? 'nav.workbenchCollapse' : 'nav.workbenchExpand')}
+          title={t('nav.workbench')}
+          data-testid="sidebar-workbench-toggle"
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-md px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:justify-between md:px-3"
+        >
+          <span className="flex items-center gap-2">
+            <Boxes className="h-4 w-4 shrink-0" />
+            <span className="hidden md:inline">{t('nav.workbench')}</span>
+          </span>
+          {workbenchOpen ? (
+            <ChevronDown className="hidden h-3.5 w-3.5 md:block" />
+          ) : (
+            <ChevronRight className="hidden h-3.5 w-3.5 md:block" />
+          )}
+        </button>
+        {workbenchOpen && (
+          <div className="space-y-1" data-testid="sidebar-workbench-group">
+            {WORKBENCH_NAV_ITEMS.map(renderItem)}
+          </div>
+        )}
       </nav>
       <div className="flex flex-col items-center gap-2 px-2 py-4 text-xs text-muted-foreground md:flex-row md:justify-between md:px-5">
         <span className="hidden md:inline">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
@@ -77,4 +136,3 @@ export function AppSidebar() {
     </aside>
   );
 }
-

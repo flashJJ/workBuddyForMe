@@ -5,13 +5,14 @@ import type { Provider } from '@wbfm/shared/types';
 import { DEMO_PROVIDER_ID } from '@wbfm/shared/constants';
 import { Button } from '@/components/ui/button';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
-import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
-import { useProviders, useSettings } from '@/lib/hooks/provider';
+import { EmptyState } from '@/components/common/state';
+import { useProviders, useSettings, useUpdateSettings } from '@/lib/hooks/provider';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { cn } from '@/lib/utils';
-import { ProviderCard } from '../providers/provider-card';
+import { CapabilityHealthCard } from '@/features/capability-center';
 import { ProviderFormDialog } from '../providers/provider-form-dialog';
-import { ProviderHealthPanel } from '../providers/provider-health-panel';
+import { SimpleSettings } from '../simple';
+import { SettingsModeBar, SettingsProviderList, SettingsSearchBar } from './settings-extras';
 import {
   SETTINGS_PANELS,
   SETTINGS_SECTIONS,
@@ -44,6 +45,8 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
   const { t } = useI18n();
   const { data: providers, isLoading, isError, refetch } = useProviders();
   const { data: settings } = useSettings();
+  const updateSettings = useUpdateSettings();
+  const [modeOverride, setModeOverride] = React.useState<'simple' | 'advanced' | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Provider | null>(null);
   const [query, setQuery] = React.useState('');
@@ -71,33 +74,24 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
   const searching = query.trim().length > 0;
   const resolvedHash = resolveSettingsHash(activeHash);
   const hashSection = resolvedHash.section;
+  const mode = modeOverride ?? (settings?.settingsMode === 'advanced' ? 'advanced' : 'simple');
+
+  const switchMode = (next: 'simple' | 'advanced') => {
+    setModeOverride(next);
+    updateSettings.mutate({ settingsMode: next });
+  };
 
   const providerListNode = (
-    <>
-      {mounted && isLoading && <Spinner />}
-      {mounted && isError && (
-        <ErrorState message={t('settings.loadError')} onRetry={() => void refetch()} />
-      )}
-      {mounted && !isLoading && !isError && visibleProviders && (
-        <div className="space-y-4" data-testid="provider-list">
-          {visibleProviders.length === 0 && !demoEnabled && (
-            <EmptyState
-              title={t('settings.empty.title')}
-              description={t('settings.empty.description')}
-              action={
-                <Button type="button" onClick={openCreate}>
-                  {t('settings.empty.action')}
-                </Button>
-              }
-            />
-          )}
-          {visibleProviders.map((provider) => (
-            <ProviderCard key={provider.id} provider={provider} onEdit={openEdit} />
-          ))}
-        </div>
-      )}
-      {mounted && !isLoading && !isError && <ProviderHealthPanel />}
-    </>
+    <SettingsProviderList
+      mounted={mounted}
+      isLoading={isLoading}
+      isError={isError}
+      providers={visibleProviders}
+      demoEnabled={demoEnabled}
+      onCreate={openCreate}
+      onEdit={openEdit}
+      onRetry={() => void refetch()}
+    />
   );
 
   const matched = new Set<SettingsPanelId>();
@@ -126,6 +120,8 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
       const hash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
       setActiveHash(hash);
       if (!hash) return;
+      // 深链指向旧面板/分组：自动切到高级视图，保证 #panel-* / #setting-* 永远可达
+      if (hash.startsWith('panel-') || hash.startsWith('setting-')) setModeOverride('advanced');
       // 搜索过滤可能隐藏目标面板，先清空再滚动
       setQuery('');
       if (scrollTimer) clearTimeout(scrollTimer);
@@ -175,6 +171,13 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
     }
   };
 
+  /** 普通模式卡片直达高级面板：切高级（持久化）并打开目标锚点 */
+  const openAdvanced = (id: SettingsPanelId) => {
+    setModeOverride('advanced');
+    updateSettings.mutate({ settingsMode: 'advanced' });
+    openPanel(id);
+  };
+
   return (
     <PageShell
       header={
@@ -189,38 +192,23 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
         />
       }
     >
+      {mode === 'simple' && !searching ? (
+        <div className="mx-auto w-full max-w-4xl space-y-4">
+          <SettingsSearchBar query={query} onQueryChange={setQuery} matchedCount={matched.size} />
+          <SimpleSettings
+            onOpenAdvanced={openAdvanced}
+            onSwitchToAdvanced={() => switchMode('advanced')}
+          />
+          <ProviderFormDialog open={dialogOpen} onOpenChange={setDialogOpen} provider={editing} />
+        </div>
+      ) : (
       <div className="mx-auto flex w-full max-w-6xl gap-8">
         {/* 左侧：设置主内容 */}
         <div className="min-w-0 flex-1 space-y-8">
+          <CapabilityHealthCard />
+          <SettingsModeBar mode={mode} onSwitch={switchMode} disabled={updateSettings.isPending} />
           {/* 页内搜索：按标题 / 描述 / 中英别名过滤面板 */}
-          <div className="sticky top-0 z-10 space-y-2 rounded-lg border bg-ui-card p-4 backdrop-blur">
-            <div className="flex items-center gap-2">
-              <input
-                id="settings-search"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('settings.registry.search.placeholder')}
-                aria-label={t('settings.registry.search.label')}
-                data-testid="settings-search"
-                className="w-full rounded-lg border bg-ui-control px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground"
-              />
-              {searching && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="shrink-0 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-                >
-                  {t('settings.registry.search.clear')}
-                </button>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              {searching
-                ? t('settings.registry.search.count', { count: matched.size })
-                : t('settings.registry.search.hint')}
-            </p>
-          </div>
+          <SettingsSearchBar query={query} onQueryChange={setQuery} matchedCount={matched.size} />
 
           {!searching && shortcuts.ids.length > 0 && (
             <SettingsShortcuts ids={shortcuts.ids} onOpen={openPanel} />
@@ -289,6 +277,7 @@ export function SettingsPage({ autoCreateCard = false }: { autoCreateCard?: bool
 
         <SettingsSectionNav onJump={jumpToSection} />
       </div>
+      )}
     </PageShell>
   );
 }

@@ -3,7 +3,12 @@ import { createSettingsRepository, type DatabaseInstance } from '@wbfm/database'
 const SETTINGS_KEY = 'app-settings';
 
 /** v2.4 M1 T7：本地 TTFV 里程碑字段（仅时间戳，不含任何对话内容） */
-export type TtfvMilestone = 'firstLaunchAt' | 'firstModelReadyAt' | 'firstAnswerAt';
+export type TtfvMilestone =
+  | 'firstLaunchAt'
+  | 'firstModelReadyAt'
+  | 'firstAnswerAt'
+  | 'firstPetReadyAt'
+  | 'firstVoiceHeardAt';
 
 /**
  * 首写优先的里程碑记录：只记第一次，重复调用直接返回（幂等，可放心在热路径调用）。

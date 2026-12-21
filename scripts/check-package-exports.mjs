@@ -44,6 +44,16 @@ const checks = [
     subpath: './relationship-client',
     names: ['levelFromScore', 'isRelationshipUnlocked'],
   },
+  {
+    pkgDir: 'packages/shared',
+    subpath: './capabilities',
+    names: ['CAPABILITIES', 'CAPABILITY_PACKS', 'FIX_ACTIONS', 'evaluateCapabilityReadiness', 'buildPackPatch'],
+  },
+  {
+    pkgDir: 'packages/core',
+    subpath: './capability-center',
+    names: ['createCapabilityCenterService', 'executeRepairAction', 'readPacksState'],
+  },
 ];
 
 for (const check of checks) {

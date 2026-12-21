@@ -17,4 +17,10 @@ export interface LocalModeSettingsFields {
   firstAnswerAt?: number | null;
   /** 首次启动 → 首次回答的用时（毫秒；两个时间戳齐备时补算） */
   ttfvMs?: number | null;
+  /** v7.14：设置页模式（缺省 simple=普通 6 卡 + 折叠高级；advanced=原 44 面板全展开） */
+  settingsMode?: 'simple' | 'advanced';
+  /** v7.14：首次桌宠就绪（打开桌宠窗/应用陪伴包）时间戳；仅时间，不含内容 */
+  firstPetReadyAt?: number | null;
+  /** v7.14：首次语音合成成功（听到她说话）时间戳；仅时间，不含内容 */
+  firstVoiceHeardAt?: number | null;
 }

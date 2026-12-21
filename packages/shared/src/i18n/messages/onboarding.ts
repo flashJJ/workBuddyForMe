@@ -1,3 +1,5 @@
+import { zhOnboardingV2, enOnboardingV2 } from './onboarding-v2';
+
 /** onboarding 命名空间：v1.2 M5 首启向导（4 步：欢迎/供应商/语音/完成），中英双语同步 */
 export const zhOnboarding = {
   title: '首次使用向导',
@@ -119,6 +121,8 @@ export const zhOnboarding = {
   },
   /** 重放后已配置供应商/语音的提示态 */
   configuredNotice: '检测到你已完成相关配置，可直接浏览各步骤或退出向导。',
+  /** v7.14 一屏傻瓜包向导（文案见 onboarding-v2.ts） */
+  v2: zhOnboardingV2,
 };
 
 export const enOnboarding = {
@@ -240,4 +244,5 @@ export const enOnboarding = {
     enter: 'Enter the app',
   },
   configuredNotice: 'Your setup looks complete. Browse the steps or exit the wizard.',
+  v2: enOnboardingV2,
 };

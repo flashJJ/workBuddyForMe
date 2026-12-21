@@ -1,6 +1,9 @@
 /** nav 命名空间：侧边栏模块导航（与 nav-config 键一一对应） */
 export const zhNav = {
   mainNav: '主导航',
+  workbench: '工作台',
+  workbenchExpand: '展开工作台入口',
+  workbenchCollapse: '收起工作台入口',
   theme: {
     switchToLight: '切换到浅色模式',
     switchToDark: '切换到深色模式',
@@ -22,6 +25,9 @@ export const zhNav = {
 
 export const enNav = {
   mainNav: 'Main navigation',
+  workbench: 'Workbench',
+  workbenchExpand: 'Expand workbench entries',
+  workbenchCollapse: 'Collapse workbench entries',
   theme: {
     switchToLight: 'Switch to light mode',
     switchToDark: 'Switch to dark mode',

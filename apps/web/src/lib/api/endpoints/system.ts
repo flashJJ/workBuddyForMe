@@ -51,6 +51,10 @@ export const systemApi = {
   capabilityHealthCleanup: '/api/capabilities/health/cleanup',
   capability: (id: string) => `/api/capabilities/${encodeURIComponent(id)}`,
   capabilitySample: '/api/capabilities/sample',
+  /** v7.14：能力就绪/傻瓜包/一键修复（全局统一管控） */
+  capabilityReadiness: '/api/capabilities/readiness',
+  capabilityPackApply: '/api/capabilities/packs/apply',
+  capabilityRepair: '/api/capabilities/repair',
   mcpServers: '/api/mcp/servers',
   mcpServer: (id: string) => `/api/mcp/servers/${id}`,
   /** v2.24：安装前运行环境探测 */

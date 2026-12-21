@@ -2,3 +2,4 @@
 export { VoicePreferencePanel } from './settings';
 export { AvatarVoicePreview } from './settings/avatar-voice-preview';
 export { useVoiceSettings } from './use-voice-settings';
+export { VoiceQuickStart } from './voice-quick-start';

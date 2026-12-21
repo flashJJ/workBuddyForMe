@@ -86,6 +86,7 @@ export const QUERY_KEYS = {
   subagentRuns: ['subagent-runs'] as const,
   capabilities: ['capabilities'] as const,
   capabilityHealth: ['capabilities', 'health'] as const,
+  capabilityReadiness: ['capability-readiness'] as const,
   events: (scope: string, scopeId: string) => ['events', scope, scopeId] as const,
   runGraph: (kind: 'conversation' | 'meeting', id: string) => ['run-graph', kind, id] as const,
   stagePlan: (id: string) => ['stage-plan', id] as const,

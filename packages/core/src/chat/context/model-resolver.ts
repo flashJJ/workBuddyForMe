@@ -25,26 +25,42 @@ export function resolveChatTargetForModelId(
   { db, cipher }: ServiceDepsLike,
   modelId: string | null,
 ): ResolvedChatTarget {
-  const effectiveModelId =
-    modelId ||
-    createSettingsRepository(db).getJson<{ defaultChatModelId?: string | null }>(SETTINGS_KEY, {})
-      .defaultChatModelId ||
-    null;
-  if (!effectiveModelId) {
-    throw new ApiError(
-      'VALIDATION_ERROR',
-      '未配置对话模型：请在节点或设置中选择默认对话模型',
-    );
+  const modelRepo = createModelRepository(db);
+  const providerRepo = createProviderRepository(db);
+  // v7.14：显式指定模型（会话/助手/节点）保持严格校验；全局默认缺失/悬空/停用时回退首个可用模型
+  if (modelId) {
+    const model = modelRepo.findById(modelId);
+    if (!model) throw new ApiError('VALIDATION_ERROR', `对话模型不存在：${modelId}`);
+    const providerRecord = providerRepo.get(model.providerId);
+    if (!providerRecord) throw new ApiError('VALIDATION_ERROR', '模型所属供应商不存在');
+    if (!providerRecord.enabled) throw new ApiError('VALIDATION_ERROR', '供应商已停用');
+    return { provider: buildProvider(db, cipher, providerRecord), model };
   }
 
-  const model = createModelRepository(db).findById(effectiveModelId);
-  if (!model) throw new ApiError('VALIDATION_ERROR', `对话模型不存在：${effectiveModelId}`);
+  const defaultId =
+    createSettingsRepository(db).getJson<{ defaultChatModelId?: string | null }>(SETTINGS_KEY, {})
+      .defaultChatModelId ?? null;
+  if (defaultId) {
+    const model = modelRepo.findById(defaultId);
+    const providerRecord = model ? providerRepo.get(model.providerId) : null;
+    if (model && providerRecord?.enabled) {
+      return { provider: buildProvider(db, cipher, providerRecord), model };
+    }
+  }
 
-  const providerRecord = createProviderRepository(db).get(model.providerId);
-  if (!providerRecord) throw new ApiError('VALIDATION_ERROR', '模型所属供应商不存在');
-  if (!providerRecord.enabled) throw new ApiError('VALIDATION_ERROR', '供应商已停用');
+  // 自动兜底：默认未绑定/被删/供应商停用时，取第一个启用供应商下的 chat 模型
+  const fallback = modelRepo
+    .listByCapability('chat')
+    .find((model) => providerRepo.get(model.providerId)?.enabled === true);
+  if (fallback) {
+    const providerRecord = providerRepo.get(fallback.providerId)!;
+    return { provider: buildProvider(db, cipher, providerRecord), model: fallback };
+  }
 
-  return { provider: buildProvider(db, cipher, providerRecord), model };
+  throw new ApiError(
+    'VALIDATION_ERROR',
+    '未配置对话模型：请在节点或设置中选择默认对话模型',
+  );
 }
 
 /** 仅保留本文件需要的依赖形状（与 ServiceDeps 结构兼容） */

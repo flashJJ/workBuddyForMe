@@ -43,6 +43,12 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./capabilities": {
+      "types": "./src/capabilities/index.ts",
+      "development": "./src/capabilities/index.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
     "./script": {
       "types": "./src/script/index.ts",
       "development": "./src/script/index.ts",

@@ -7,6 +7,7 @@ import { CommandPaletteHost } from '@/features/command-palette';
 import { GlobalSearchHost } from '@/features/global-search';
 import { ShortcutsHost } from '@/features/shortcuts';
 import { OnboardingHost } from '@/features/onboarding';
+import { ReadinessPill } from '@/features/capability-center';
 import { ReunionSignalHost } from '@/features/avatar';
 import { DeepLinkHost, PetChatWindowGuard, useAppWindowRole } from '@/features/navigation';
 import { MusicMiniPlayer, MusicProvider } from '@/features/music';
@@ -52,6 +53,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           <GlobalSearchHost />
           <ShortcutsHost />
           <OnboardingHost />
+          <ReadinessPill />
           <ReunionSignalHost />
           <DeepLinkHost />
           <PetChatWindowGuard />

@@ -46,6 +46,13 @@ extraResources:
   # v5.2 M4：沙箱宿主脚本（桌面控制 PowerShell 的 AppContainer 入口）
   - from: resources/sandbox
     to: sandbox
+  # v7.14 形态 A：安装器内置本地语音模型（Melo TTS + ASR，约 400MB）
+  # 构建前把模型目录放到 apps/desktop/resources/voice-models/<modelId>/；
+  # 目录缺失/为空时不内置模型，运行期自动降级 Edge 在线音色并支持一键下载离线语音包。
+  - from: resources/voice-models
+    to: voice-models
+    filter:
+      - "**/*"
 
 asar: true
 asarUnpack:

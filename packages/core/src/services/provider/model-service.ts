@@ -2,7 +2,7 @@ import { ApiError } from '@wbfm/shared/errors';
 import { type DiscoveredModel, type ProviderModel } from '@wbfm/shared/types';
 import { type ModelCapability } from '@wbfm/shared/constants';
 import { type ModelCreateInput } from '@wbfm/shared/schemas';
-import { createModelRepository, createProviderRepository } from '@wbfm/database';
+import { createModelRepository, createProviderRepository, createSettingsRepository } from '@wbfm/database';
 import {
   ProviderError,
   findVendorByBaseUrl,
@@ -11,6 +11,36 @@ import {
 import type { ServiceDeps } from '../base/deps';
 import { buildProvider, toApiError } from './provider-adapter';
 import { clearDefaultModelReferences } from '../settings/model-reference-cleanup';
+import { recordMilestone } from '../base/milestones';
+
+const SETTINGS_KEY = 'app-settings';
+
+/**
+ * v7.14：新模型自动默认（仅对应默认值为空时绑定，不覆盖用户已有选择）。
+ * 需在模型创建完成后调用，且仅当所属供应商启用。
+ */
+export function autoBindDefaultModel(
+  { db }: Pick<ServiceDeps, 'db'>,
+  model: ProviderModel,
+): void {
+  const provider = createProviderRepository(db).get(model.providerId);
+  if (!provider?.enabled) return;
+  const settings = createSettingsRepository(db);
+  const current = settings.getJson<{
+    defaultChatModelId?: string | null;
+    defaultEmbeddingModelId?: string | null;
+  }>(SETTINGS_KEY, {});
+  const patch: Record<string, string> = {};
+  if (model.capabilities.includes('chat') && !current.defaultChatModelId) {
+    patch.defaultChatModelId = model.id;
+  }
+  if (model.capabilities.includes('embedding') && !current.defaultEmbeddingModelId) {
+    patch.defaultEmbeddingModelId = model.id;
+  }
+  if (Object.keys(patch).length === 0) return;
+  settings.setJson(SETTINGS_KEY, { ...current, ...patch });
+  recordMilestone(db, 'firstModelReadyAt');
+}
 
 export function createModelService({ db, cipher }: ServiceDeps) {
   const providers = createProviderRepository(db);
@@ -42,13 +72,15 @@ export function createModelService({ db, cipher }: ServiceDeps) {
       if (models.exists(providerId, input.modelId)) {
         throw ApiError.conflict(`模型已存在：${input.modelId}`);
       }
-      return models.create({
+      const created = models.create({
         providerId,
         modelId: input.modelId,
         displayName: input.displayName,
         capabilities: input.capabilities,
         contextWindow: input.contextWindow ?? null,
       });
+      autoBindDefaultModel({ db }, created);
+      return created;
     },
 
     delete(id: string): void {

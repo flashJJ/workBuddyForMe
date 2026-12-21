@@ -61,6 +61,8 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       themeId: 'stellar',
       language: 'zh-CN',
       hasOnboarded: false,
+      // v7.14：设置页默认普通模式（6 张结果卡）
+      settingsMode: 'simple',
       autoCompile: true,
       compileWithLlm: false,
       compileModelId: null,
@@ -78,6 +80,9 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       firstModelReadyAt: null,
       firstAnswerAt: null,
       ttfvMs: null,
+      // v7.14：陪伴里程碑（桌宠就绪/首次听到她说话）缺省为空
+      firstPetReadyAt: null,
+      firstVoiceHeardAt: null,
       // v2.3：动画图覆盖条目与停用列表缺省为空（服务端钳制产出，保证字段恒存在）
       interactionGraphOverrides: [],
       interactionGraphDisabledEntryIds: [],

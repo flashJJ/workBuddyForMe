@@ -40,6 +40,7 @@ describe('应用外壳（TR-23.1）', () => {
     routerReplace.mockClear();
     usePathname.mockReturnValue('/chat');
     document.documentElement.classList.remove('dark');
+    window.localStorage.clear();
   });
 
   afterEach(() => {
@@ -69,10 +70,12 @@ describe('应用外壳（TR-23.1）', () => {
     expect(screen.queryByTestId('main-workspace-glass')).toBeNull();
   });
 
-  it('侧边栏：十三个模块导航，当前路由高亮，切换路径更新高亮', () => {
+  it('侧边栏：4 主入口 + 可折叠工作台分组，当前路由高亮，切换路径更新高亮', () => {
     // v2.4 M1：侧栏含演示模式徽标（读 settings），需 QueryClient 上下文
     const { rerender } = renderWithProviders(<AppSidebar />);
-    expect(screen.getAllByRole('link')).toHaveLength(13);
+    // v7.14：默认只展示 4 个主入口，其余 9 个收进可折叠工作台分组
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+    expect(screen.getByTestId('sidebar-workbench-toggle')).toHaveAttribute('aria-expanded', 'false');
     // B-66：导航链接不允许原生拖拽，否则拖动时会弹出本地 URL 预览浮层
     expect(screen.getByRole('link', { name: /对话/ })).toHaveAttribute('draggable', 'false');
     expect(screen.getByRole('link', { name: /对话/ })).toHaveAttribute(
@@ -81,6 +84,10 @@ describe('应用外壳（TR-23.1）', () => {
     );
     // 纯浏览器无 pet 桥：不显示桌宠入口
     expect(screen.queryByTestId('sidebar-pet-entry')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('sidebar-workbench-toggle'));
+    expect(screen.getByTestId('sidebar-workbench-toggle')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('link')).toHaveLength(13);
 
     usePathname.mockReturnValue('/knowledge');
     rerender(<AppSidebar />);

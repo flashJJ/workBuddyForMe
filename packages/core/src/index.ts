@@ -36,6 +36,7 @@ export * from './work-plan/index';
 export * from './session-log/index';
 export * from './branch/index';
 export * from './capabilities/index';
+export * from './capability-center/index';
 export * from './governance/index';
 export * from './workspace/index';
 export * from './diagnostics/index';

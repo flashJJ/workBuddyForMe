@@ -25,12 +25,22 @@ export function resolveEmbeddingTarget(
     {},
   );
   const modelId = appSettings.defaultEmbeddingModelId ?? null;
-  if (!modelId) return null;
+  const models = createModelRepository(db);
+  const providers = createProviderRepository(db);
+  const usable = (model: ProviderModel | null): model is ProviderModel => {
+    if (!model || !model.capabilities.includes('embedding')) return false;
+    const provider = providers.get(model.providerId);
+    return Boolean(provider?.enabled);
+  };
 
-  const model = createModelRepository(db).findById(modelId);
-  if (!model || !model.capabilities.includes('embedding')) return null;
+  // v7.14 自愈：默认值缺失/悬空时回退第一个启用供应商下的 embedding 模型
+  let model = modelId ? models.findById(modelId) : null;
+  if (!usable(model)) {
+    model = models.listByCapability('embedding').find((candidate) => usable(candidate)) ?? null;
+  }
+  if (!model) return null;
 
-  const providerRecord = createProviderRepository(db).get(model.providerId);
+  const providerRecord = providers.get(model.providerId);
   if (!providerRecord || !providerRecord.enabled) return null;
 
   return { provider: buildProvider(db, cipher, providerRecord), model };

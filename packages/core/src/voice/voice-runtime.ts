@@ -34,6 +34,8 @@ import { VoiceModelDownloads } from './downloads/voice-model-downloads';
 import { VoiceCloudTts } from './cloud/voice-cloud-tts';
 import type { SecretCipher } from '../secrets/cipher';
 import { requireAudio, type SynthResult, type TranscribeResult } from './voice-runtime-types';
+import { synthesizeLocalWithEdgeFallback } from './runtime/local-synthesis';
+import { markVoiceHeard } from './runtime/voice-milestone';
 
 /**
  * 进程内语音运行时：模型状态、下载任务、TTS/ASR 引擎单例与短句缓存。
@@ -64,13 +66,8 @@ export class VoiceRuntime {
     this.cloud = new VoiceCloudTts(db, cipher);
   }
 
-  private get settings(): VoiceSettings {
-    return readVoiceSettings(this.settingsRepo);
-  }
-
-  private ttsSpec(ttsModel?: VoiceSettings['ttsModel']) {
-    return this.downloads.ttsSpec(ttsModel);
-  }
+  private get settings(): VoiceSettings { return readVoiceSettings(this.settingsRepo); }
+  private ttsSpec(ttsModel?: VoiceSettings['ttsModel']) { return this.downloads.ttsSpec(ttsModel); }
 
   /** 检查模型文件齐备性（以磁盘为准，DB 状态仅作展示补充）；路由 GET models/status 调用 */
   async getModelStatus(): Promise<VoiceModelFileStatus> {
@@ -90,24 +87,17 @@ export class VoiceRuntime {
   getDownloadInfo(kind: VoiceModelKind, ttsModel?: VoiceSettings['ttsModel']) {
     return this.downloads.getDownloadInfo(kind, ttsModel);
   }
-
   /** 启动后台下载；已有同 kind 任务（含另一套 TTS）时返回 false。tts 可指定模型 */
   startDownload(kind: VoiceModelKind, ttsModel?: VoiceSettings['ttsModel']): boolean {
     return this.downloads.startDownload(kind, ttsModel);
   }
-
   /** 取消下载（tts 可指定模型；只中止规格匹配的活动任务） */
   cancelDownload(kind: VoiceModelKind, ttsModel?: VoiceSettings['ttsModel']): void {
     this.downloads.cancelDownload(kind, ttsModel);
   }
 
   /** 单句合成：显式 sid → 角色卡/绑定 → 默认；短句命中缓存。v7.13 支持按角色上下文取声。 */
-  async synthesize(
-    text: string,
-    speakerId?: number,
-    speed?: number,
-    avatarModelId?: string,
-  ): Promise<SynthResult> {
+  async synthesize(text: string, speakerId?: number, speed?: number, avatarModelId?: string): Promise<SynthResult> {
     return this.synthesizeInternal(text, speakerId, speed, undefined, undefined, avatarModelId);
   }
 
@@ -156,7 +146,10 @@ export class VoiceRuntime {
       sink,
       signal,
     });
-    if (onlineResult) return onlineResult;
+    if (onlineResult) {
+      markVoiceHeard(this.db);
+      return onlineResult;
+    }
     const spec = this.ttsSpec(settings.ttsModel);
     // 单声模型（Melo/Matcha）固定 sid=0；Kokoro 按角色卡/预设/绑定
     const sid =
@@ -170,22 +163,27 @@ export class VoiceRuntime {
     if (cached) {
       requireAudio(cached);
       sink?.(cached);
+      markVoiceHeard(this.db);
       return cached;
     }
 
-    const engine = await this.ensureTts();
-    if (signal?.aborted) throw new VoiceEngineError('tts', '合成已取消');
     const synthOpts: TtsSynthOptions = {
       speakerId: sid,
       speed: synthSpeed,
       ...(signal ? { signal } : {}),
     };
-    const result = engine.synthesizeStream
-      ? await engine.synthesizeStream(text, synthOpts, chunk => { if (chunk.samples.length > 0) sink?.(chunk); })
-      : await engine.synthesize(text, synthOpts);
-    requireAudio(result);
-    if (!engine.synthesizeStream) sink?.(result);
+    const result = await synthesizeLocalWithEdgeFallback({
+      ensureLocal: () => this.ensureTts(),
+      cloud: this.cloud,
+      settings,
+      selected,
+      text,
+      synthOpts,
+      sink,
+      signal,
+    });
     this.synthesisCache.set(cacheKey, result, text);
+    markVoiceHeard(this.db);
     return result;
   }
 
@@ -278,9 +276,7 @@ export class VoiceRuntime {
     this.synthesisCache.clear();
   }
 
-  invalidateAsr(): void {
-    this.asrConfigKey = '';
-  }
+  invalidateAsr(): void { this.asrConfigKey = ''; }
 
   private async ensureAsr(): Promise<AsrEngine> {
     const s = this.settings;
