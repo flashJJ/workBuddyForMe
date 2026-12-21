@@ -88,7 +88,7 @@ describe('buildAgentView（Flow agent 节点子泳道视图）', () => {
     expect(view.state.rounds[0]!.outcome?.toolCalls).toEqual(['knowledge_search']);
     // 预算取节点配置覆盖（maxRounds=2），其余回落默认
     expect(view.state.budget?.maxRounds).toBe(2);
-    expect(view.state.budget?.maxSteps).toBe(20);
+    expect(view.state.budget?.maxSteps).toBe(100);
   });
 
   it('失败终态：无内部帧也能构出 failed 卡', () => {

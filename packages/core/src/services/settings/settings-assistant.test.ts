@@ -64,7 +64,7 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       autoCompile: true,
       compileWithLlm: false,
       compileModelId: null,
-      contextMessageCount: 20,
+      contextMessageCount: 100,
       contextPreflightCompactEnabled: true,
       // v4.8：小模型意图识别默认关、跟随默认模型
       intentClassifierEnabled: false,
@@ -125,20 +125,20 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       memoryWorkspaceAutoApproveT1: true,
       memoryWorkspaceT1ReviewHours: 24,
       memoryWorkspaceDreamingEnabled: true,
-      memoryWorkspaceDailyTokenBudget: 20_000,
-      memoryWorkspaceDashboardMaxTokens: 400,
-      memoryWorkspaceRecallMaxTokens: 400,
-      // v5.4：工作区四档限额与版本保留
-      memoryWorkspaceMaxFileBytes: 65_536,
-      memoryWorkspaceMaxTotalBytes: 2_097_152,
-      memoryWorkspaceMaxFiles: 200,
-      memoryWorkspaceRevisionRetention: 50,
+      memoryWorkspaceDailyTokenBudget: 200_000,
+      memoryWorkspaceDashboardMaxTokens: 2_000,
+      memoryWorkspaceRecallMaxTokens: 2_000,
+      // v5.4：工作区四档限额与版本保留（v7.13 放大）
+      memoryWorkspaceMaxFileBytes: 262_144,
+      memoryWorkspaceMaxTotalBytes: 8_388_608,
+      memoryWorkspaceMaxFiles: 1_000,
+      memoryWorkspaceRevisionRetention: 200,
       // v5.8：自我记忆/反思/自发小动作默认开启；主动发起默认关闭
       selfMemoryEnabled: true,
       selfReflectEnabled: true,
       selfIdleExpressionEnabled: true,
       selfInitiativeEnabled: false,
-      selfInitiativeDailyLimit: 3,
+      selfInitiativeDailyLimit: 15,
       selfInitiativeMinGapMinutes: 180,
     });
     const updated = settings.update({ theme: 'dark' });

@@ -28,7 +28,7 @@ describe('resolveEffectiveContextWindow：生效上下文窗口', () => {
 
   it('未知模型回落保守默认', () => {
     expect(resolveEffectiveContextWindow({ modelId: 'some-local-model', contextWindow: null })).toMatchObject({
-      effective: 8_192,
+      effective: 65_536,
       source: 'default',
     });
   });

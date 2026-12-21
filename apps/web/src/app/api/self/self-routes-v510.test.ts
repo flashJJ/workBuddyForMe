@@ -98,13 +98,13 @@ describe('/api/self v5.10（纪念日、时间线、回顾）', () => {
     const invalid = await createDate(jsonRequest({ title: '不存在', month: 2, day: 30 }));
     expect(invalid.status).toBe(422);
 
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 100; i += 1) {
       const response = await createDate(
         jsonRequest({ title: `日子 ${i}`, month: 1, day: 1 }),
       );
       expect(response.status).toBe(201);
     }
-    const over = await createDate(jsonRequest({ title: '第二十一条', month: 1, day: 1 }));
+    const over = await createDate(jsonRequest({ title: '第一百零一条', month: 1, day: 1 }));
     expect(over.status).toBe(422);
   });
 

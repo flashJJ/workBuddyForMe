@@ -45,18 +45,19 @@ export const AGENT_LIMITS = {
 // ---------------------------------------------------------------------------
 
 export const AGENT_BUDGET_DEFAULTS = {
+  /* v7.13 分类放大 5× */
   /** 规划-执行-审查完整轮次上限（返工一次即消耗一轮） */
-  maxRounds: 3,
+  maxRounds: 15,
   /** 单执行角色步数上限（沿用 task-loop max_steps 语义） */
-  maxSteps: 20,
+  maxSteps: 100,
   /** 单次协作运行总 token 上限 */
-  maxTotalTokens: 80_000,
+  maxTotalTokens: 400_000,
 } as const;
 
 export const AGENT_BUDGET_BOUNDS = {
-  maxRounds: { min: 1, max: 5 },
-  maxSteps: { min: 1, max: 50 },
-  maxTotalTokens: { min: 10_000, max: 200_000 },
+  maxRounds: { min: 1, max: 25 },
+  maxSteps: { min: 1, max: 250 },
+  maxTotalTokens: { min: 10_000, max: 1_000_000 },
 } as const;
 
 export const agentBudgetSchema = z

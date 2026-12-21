@@ -186,15 +186,14 @@ describe('v4.18 模型备用切换', () => {
     expect(onSwitch).toHaveBeenCalledTimes(2);
   });
 
-  it('v4.19：单轮最多两次切换，第三个备用不再尝试', async () => {
+  it('v7.13：单轮最多 10 次切换，后续备用不再尝试', async () => {
     const failure = () =>
       failing(new ProviderError({ code: 'PROVIDER_ERROR', message: 'boom', status: 503 }));
-    const { input, onSwitch } = params(target('primary', failure()), [
-      target('f1', failure()),
-      target('f2', failure()),
-      target('f3', ok('不应到达')),
-    ]);
+    const backups = Array.from({ length: 11 }, (_, index) =>
+      target(`f${index + 1}`, index === 10 ? ok('不应到达') : failure()),
+    );
+    const { input, onSwitch } = params(target('primary', failure()), backups);
     await expect(drain(runProviderTurnWithModelFallback(input))).rejects.toThrow('boom');
-    expect(onSwitch).toHaveBeenCalledTimes(2);
+    expect(onSwitch).toHaveBeenCalledTimes(10);
   });
 });

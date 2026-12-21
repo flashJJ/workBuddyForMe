@@ -16,7 +16,7 @@ import type { CompiledSeed, KnowledgeEnhancer, KnowledgeEntitySeed } from './kno
 
 const VALID_KINDS = new Set(['concept', 'person', 'org', 'product', 'number', 'other']);
 const DEFAULT_MAX_INPUT_CHARS = 12_000;
-const DEFAULT_MAX_OUTPUT_TOKENS = 1200;
+const DEFAULT_MAX_OUTPUT_TOKENS = 6000;
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 const SYSTEM_PROMPT = [

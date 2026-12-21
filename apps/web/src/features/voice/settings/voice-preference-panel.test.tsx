@@ -82,6 +82,29 @@ describe('VoicePreferencePanel', () => {
       if (url.endsWith('/api/voice/models/status')) {
         return Promise.resolve(ok(statusFixture()));
       }
+      if (url.endsWith('/api/voice/profiles')) {
+        return Promise.resolve(
+          ok({
+            presets: [
+              {
+                avatarModelId: 'haru',
+                speakerSid: 3,
+                edgeVoice: 'zh-CN-XiaoxiaoNeural',
+                tencentVoiceType: null,
+              },
+            ],
+            profiles: {},
+            appDefaults: {
+              ttsEngine: DEFAULT_VOICE_SETTINGS.ttsEngine,
+              ttsModel: DEFAULT_VOICE_SETTINGS.ttsModel,
+              ttsSpeed: DEFAULT_VOICE_SETTINGS.ttsSpeed,
+              ttsSpeakerId: DEFAULT_VOICE_SETTINGS.ttsSpeakerId,
+              edgeVoice: DEFAULT_VOICE_SETTINGS.edgeVoice,
+              tencentVoiceType: DEFAULT_VOICE_SETTINGS.tencentVoiceType,
+            },
+          }),
+        );
+      }
       return Promise.resolve(ok({}));
     });
     vi.stubGlobal('fetch', fetchMock);

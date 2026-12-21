@@ -152,13 +152,13 @@ export function SelfSwitches({ settings }: Props) {
           <input
             type="number"
             min={1}
-            max={10}
+            max={80}
             value={dailyLimit}
             data-testid="self-initiative-limit"
             className="w-full rounded-lg border bg-ui-control px-2 py-1.5 text-sm"
             onChange={(event) => setDailyLimit(Number(event.target.value))}
             onBlur={() => {
-              const next = Math.min(10, Math.max(1, Math.round(dailyLimit) || 3));
+              const next = Math.min(80, Math.max(1, Math.round(dailyLimit) || 15));
               setDailyLimit(next);
               if (next !== settings.selfInitiativeDailyLimit) {
                 void patch({ selfInitiativeDailyLimit: next });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Scene } from '@wbfm/shared/schemas';
+import { PET_SCRIPT_PLAYBACK_LIMITS, type Scene } from '@wbfm/shared/schemas';
 import {
   markPlayback,
   playbackBlockReason,
@@ -27,9 +27,14 @@ function memoryStore(initial: unknown = null) {
 }
 
 describe('主动播放预算（P8.8）', () => {
-  it('默认每日 3 场、空闲 10 分钟；跨天重置且保留配置', () => {
+  it('默认每日 24 场、空闲 10 分钟；跨天重置且保留配置', () => {
     const fresh = resolvePlaybackState(null, DATE);
-    expect(fresh).toMatchObject({ perDay: 3, idleMinutes: 10, playsToday: 0, playedSceneIds: [] });
+    expect(fresh).toMatchObject({
+      perDay: PET_SCRIPT_PLAYBACK_LIMITS.defaultPerDay,
+      idleMinutes: 10,
+      playsToday: 0,
+      playedSceneIds: [],
+    });
 
     const before = {
       ...fresh,
@@ -52,9 +57,11 @@ describe('主动播放预算（P8.8）', () => {
     });
   });
 
-  it('配置超界时收敛到 0–10 / 1–120', () => {
+  it('配置超界时收敛到 0–80 / 1–120', () => {
     const state = resolvePlaybackState(null, DATE);
-    expect(setPlaybackPerDay(state, 99).perDay).toBe(10);
+    expect(setPlaybackPerDay(state, PET_SCRIPT_PLAYBACK_LIMITS.maxPerDay + 1).perDay).toBe(
+      PET_SCRIPT_PLAYBACK_LIMITS.maxPerDay,
+    );
     expect(setPlaybackPerDay(state, -1).perDay).toBe(0);
     expect(setPlaybackIdleMinutes(state, 0).idleMinutes).toBe(1);
     expect(setPlaybackIdleMinutes(state, 999).idleMinutes).toBe(120);
@@ -67,7 +74,7 @@ describe('主动播放预算（P8.8）', () => {
     expect(
       playbackBlockReason(state, 'gen.a', 23, { enabled: true, startHour: 23, endHour: 6 }),
     ).toBe('quiet-hours');
-    expect(playbackBlockReason({ ...state, playsToday: 3 }, 'gen.a', 10, null)).toBe('daily-cap');
+    expect(playbackBlockReason({ ...state, playsToday: state.perDay }, 'gen.a', 10, null)).toBe('daily-cap');
     expect(
       playbackBlockReason({ ...state, playedSceneIds: ['gen.a'] }, 'gen.a', 10, null),
     ).toBe('duplicate');

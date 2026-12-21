@@ -78,7 +78,7 @@ describe('v5.10 自测：时间感与纪念日', () => {
     expect(buildTimeLines(deps, { selfKey: KEY, now: NOW })[0]).toContain('第 9 天');
   });
 
-  it('[纪念日额度] 独立日额度且不扣心愿额度', () => {
+  it('[纪念日额度] 独立日额度（v7.13：每日 5 条）且不扣心愿额度', () => {
     enable();
     for (const title of ['生日', '纪念日']) {
       repo.dates.add({
@@ -94,10 +94,13 @@ describe('v5.10 自测：时间感与纪念日', () => {
     expect(first.ok && first.source).toBe('date');
     if (first.ok && first.source === 'date') first.commit();
     const second = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
-    expect(second.ok && second.source).toBe('desire');
+    expect(second.ok && second.source).toBe('date');
+    if (second.ok && second.source === 'date') second.commit();
+    const third = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(third.ok && third.source).toBe('desire');
     expect(
       repo.events.countSince(KEY, ['date.remind'], startOfLocalDayIso(NOW)),
-    ).toBe(1);
+    ).toBe(2);
   });
 
   it('[周一回顾] 每周一次并占心愿额度', () => {

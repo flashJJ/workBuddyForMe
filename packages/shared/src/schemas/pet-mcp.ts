@@ -36,9 +36,9 @@ export const PET_MCP_TOOL_NAMES = [
 ] as const;
 export type PetMcpToolName = (typeof PET_MCP_TOOL_NAMES)[number];
 
-export const PET_SAY_MAX_LENGTH = 120;
+export const PET_SAY_MAX_LENGTH = 600;
 export const PET_SAY_MIN_DURATION_MS = 1_000;
-export const PET_SAY_MAX_DURATION_MS = 15_000;
+export const PET_SAY_MAX_DURATION_MS = 30_000;
 
 export const petStatusResponseSchema = z.object({
   open: z.boolean(),

@@ -5,6 +5,7 @@ import {
   petPerformanceProgramInputSchema,
   petPerformanceProgramSchema,
 } from './program';
+import { PET_PERFORMANCE_MAX_SEQUENCE_ITEMS } from './constants';
 
 const ITEMS = [
   { atMs: 0, directive: { kind: 'say' as const, text: '来了' } },
@@ -23,10 +24,10 @@ describe('v6.3 M3b：她的小节目', () => {
         updatedAt: 2,
       }).success,
     ).toBe(true);
-    expect(PET_PERFORMANCE_MAX_PROGRAMS).toBe(20);
+    expect(PET_PERFORMANCE_MAX_PROGRAMS).toBe(100);
   });
 
-  it('名称超长 / 空条目 / 超过 8 步时拒绝', () => {
+  it('名称超长 / 空条目 / 超过 40 步时拒绝', () => {
     expect(
       petPerformanceProgramInputSchema.safeParse({
         name: 'x'.repeat(PET_PROGRAM_NAME_MAX_CHARS + 1),
@@ -36,11 +37,11 @@ describe('v6.3 M3b：她的小节目', () => {
     expect(petPerformanceProgramInputSchema.safeParse({ name: '空', items: [] }).success).toBe(
       false,
     );
-    const nine = Array.from({ length: 9 }, (_, index) => ({
+    const tooMany = Array.from({ length: PET_PERFORMANCE_MAX_SEQUENCE_ITEMS + 1 }, (_, index) => ({
       atMs: index * 100,
       directive: { kind: 'expression' as const, tag: 'joy' as const },
     }));
-    expect(petPerformanceProgramInputSchema.safeParse({ name: '多', items: nine }).success).toBe(
+    expect(petPerformanceProgramInputSchema.safeParse({ name: '多', items: tooMany }).success).toBe(
       false,
     );
   });

@@ -64,7 +64,7 @@ describe('协作运行 API（v1.4 M1 骨架）', () => {
     expect(created.status).toBe(201);
     const run = (await created.json()).data;
     expect(run.status).toBe('running');
-    expect(run.budget).toMatchObject({ maxRounds: 3, maxSteps: 20, maxTotalTokens: 80_000 });
+    expect(run.budget).toMatchObject({ maxRounds: 15, maxSteps: 100, maxTotalTokens: 400_000 });
 
     const listResp = await listRuns(new Request('http://127.0.0.1/x'));
     expect((await listResp.json()).data).toHaveLength(1);

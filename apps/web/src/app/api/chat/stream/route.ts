@@ -25,17 +25,29 @@ export const POST = defineRoute(async ({ request, services }) => {
   // 缺省（voice 缺省/tts=false）直接返回原事件流，行为与 v0.9 一致。
   if (input.voice?.tts) {
     const runtime = getVoiceRuntime();
+    const avatarModelId = input.voice.avatarModelId;
+    const explicitSid = input.voice.speakerId;
     return sseResponse(
       withVoice(events, {
-        // 未显式带 sid 时，runtime 按当前 avatarModelId 的角色绑定声线合成
+        // v7.13：未显式带 sid 时按 avatarModelId（缺省当前角色）的角色卡/预设解析声线
         tts: {
           synthesize: (text: string, opts?: TtsSynthOptions) =>
-            runtime.synthesize(text, opts?.speakerId ?? input.voice?.speakerId, opts?.speed),
+            runtime.synthesize(
+              text,
+              opts?.speakerId ?? explicitSid,
+              opts?.speed,
+              avatarModelId,
+            ),
           synthesizeStream: (
             text: string,
             opts: TtsSynthOptions | undefined,
             sink: TtsChunkSink,
-          ) => runtime.synthesizeStream(text, opts, sink),
+          ) => runtime.synthesizeStream(
+            text,
+            explicitSid !== undefined ? { ...opts, speakerId: explicitSid } : opts,
+            sink,
+            avatarModelId,
+          ),
         },
         signal: request.signal,
       }),

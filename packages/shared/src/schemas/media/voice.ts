@@ -186,12 +186,10 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   ttsModel: 'melo',
   // 兜底 sid：Haru 绑定的 zf_001（对话合成默认走角色绑定，见 AVATAR_TTS_VOICES）
   ttsSpeakerId: 3,
-  ttsSpeed: 1,
-  ttsNumThreads: 4,
+  ttsSpeed: 1, ttsNumThreads: 4,
   tencentRegion: 'ap-guangzhou',
   tencentVoiceType: 101001,
-  tencentModelType: 1,
-  tencentSampleRate: 16000,
+  tencentModelType: 1, tencentSampleRate: 16000,
   edgeVoice: DEFAULT_EDGE_VOICE,
   asrEnabled: false,
   asrEngine: 'sherpa_onnx',
@@ -232,12 +230,12 @@ export const voiceAsrResponseSchema = z.object({
 });
 export type VoiceAsrResponse = z.infer<typeof voiceAsrResponseSchema>;
 
-/** POST /api/voice/tts（单句合成，非流式调试/回放用） */
+/** POST /api/voice/tts（单句合成；v7.13 支持按角色取声） */
 export const voiceTtsRequestSchema = z.object({
   text: z.string().min(1).max(2000),
-  /** 角色试听显式指定音色；缺省服务端按当前 avatarModelId 绑定解析 */
   speakerId: z.number().int().min(0).max(102).optional(),
   speed: z.number().min(0.5).max(2).optional(),
+  avatarModelId: z.string().trim().min(1).max(128).optional(),
 });
 export type VoiceTtsRequest = z.infer<typeof voiceTtsRequestSchema>;
 
@@ -293,6 +291,9 @@ export type VoiceModelStatus = z.infer<typeof voiceModelStatusSchema>;
 export * from './voice/cloud';
 // 微软 Edge 在线朗读音色快捷项
 export { DEFAULT_EDGE_VOICE, EDGE_TTS_VOICES } from './voice/edge';
+
+// v7.13：按角色声音参数卡（应用级 + 角色级分层）
+export * from './voice/character-profiles';
 
 // v2.25：PTT 识别文本润色（独立子域，避免语音设置 schema 持续膨胀）
 export * from './polish';

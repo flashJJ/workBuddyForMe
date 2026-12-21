@@ -17,11 +17,12 @@ export const POST = defineRoute(async ({ request }) => {
   try {
     if (chunkForTts(input.text).length === 0) return new Response(null, { status: 204 });
     const runtime = getVoiceRuntime();
-    // speakerId 缺省时 runtime 按当前角色绑定声线合成（设置页角色试听显式传入）
+    // speakerId 缺省时 runtime 按 avatarModelId（缺省当前角色）的角色卡/预设解析声线
     const { samples, sampleRate } = await runtime.synthesize(
       input.text,
       input.speakerId,
       input.speed,
+      input.avatarModelId,
     );
     const wav = encodePcm16Wav(samples, sampleRate);
     return new Response(new Uint8Array(wav), {

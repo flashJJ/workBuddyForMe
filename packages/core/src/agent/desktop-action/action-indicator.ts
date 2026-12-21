@@ -30,7 +30,8 @@ export function buildActionIndicatorPrompt(input: {
   const target = compact(input.targetSummary, 48);
   const action = compact(input.actionSummary, 40);
   const raw = `准备执行 ${tool}${target ? `，目标 ${target}` : ''}${action ? `（${action}）` : ''}`;
-  const max = PET_PERFORMANCE_SAY_MAX_CHARS;
+  // 动作前提示保持短句（不超过 120 字），且不突破 say 契约上限
+  const max = Math.min(PET_PERFORMANCE_SAY_MAX_CHARS, 120);
   return raw.length > max ? `${raw.slice(0, max - 1)}…` : raw;
 }
 

@@ -6,6 +6,12 @@ import { TencentTtsEngine } from './tencent-tts-engine';
 import { EdgeTtsEngine } from './edge-tts-engine';
 import type { SecretCipher } from '../../secrets/cipher';
 
+/** v7.13：按角色声音卡覆盖在线音色（缺省回落应用级设置） */
+export interface VoiceCloudOverrides {
+  edgeVoice?: string;
+  tencentVoiceType?: number;
+}
+
 /**
  * 在线 TTS 引擎管理（从 VoiceRuntime 拆出，保持单文件行数上限）。
  * 腾讯云看凭据、微软 Edge 免密钥；配置变化时惰性重建，无长驻资源。
@@ -26,23 +32,27 @@ export class VoiceCloudTts {
     return false;
   }
 
-  /** 按引擎配置复用实例；非在线引擎/腾讯云缺凭据返回 null */
-  ensure(settings: VoiceSettings): TtsEngine | null {
-    if (settings.ttsEngine === 'edge') return this.ensureEdge(settings);
-    if (settings.ttsEngine === 'tencent') return this.ensureTencent(settings);
+  /** 按引擎配置复用实例；非在线引擎/腾讯云缺凭据返回 null（v7.13 支持角色级音色覆盖） */
+  ensure(settings: VoiceSettings, overrides?: VoiceCloudOverrides): TtsEngine | null {
+    if (settings.ttsEngine === 'edge') {
+      return this.ensureEdge(settings, overrides?.edgeVoice?.trim() || settings.edgeVoice);
+    }
+    if (settings.ttsEngine === 'tencent') {
+      return this.ensureTencent(settings, overrides?.tencentVoiceType ?? settings.tencentVoiceType);
+    }
     return null;
   }
 
-  private ensureEdge(settings: VoiceSettings): TtsEngine {
-    const key = `edge|${settings.edgeVoice}`;
+  private ensureEdge(_settings: VoiceSettings, voice: string): TtsEngine {
+    const key = `edge|${voice}`;
     if (this.engine && this.configKey === key) return this.engine;
     void this.engine?.dispose();
-    this.engine = new EdgeTtsEngine({ voice: settings.edgeVoice });
+    this.engine = new EdgeTtsEngine({ voice });
     this.configKey = key;
     return this.engine;
   }
 
-  private ensureTencent(settings: VoiceSettings): TtsEngine | null {
+  private ensureTencent(settings: VoiceSettings, voiceType: number): TtsEngine | null {
     const credentials = this.store?.get();
     if (!credentials) return null;
     const key = [
@@ -50,7 +60,7 @@ export class VoiceCloudTts {
       credentials.secretId,
       credentials.secretKey,
       credentials.region,
-      settings.tencentVoiceType,
+      voiceType,
       settings.tencentModelType,
       settings.tencentSampleRate,
     ].join('|');
@@ -60,7 +70,7 @@ export class VoiceCloudTts {
       secretId: credentials.secretId,
       secretKey: credentials.secretKey,
       region: credentials.region,
-      voiceType: settings.tencentVoiceType,
+      voiceType,
       modelType: settings.tencentModelType,
       sampleRate: settings.tencentSampleRate,
       speed: settings.ttsSpeed,

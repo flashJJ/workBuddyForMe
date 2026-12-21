@@ -36,6 +36,7 @@ export class PetRoamingController {
   private areaSnapshot: Rect | null = null;
   private allowedDisplayId: string | null = null;
   private crossDisplay = false; private oneWay = false;
+  private maxTurns = Number.POSITIVE_INFINITY;
   private seq = 0;
 
   constructor(private readonly deps: PetRoamingDeps) {
@@ -100,6 +101,8 @@ export class PetRoamingController {
     this.dwellRemainingMs = 0;
     this.dwellOverride = options.dwellMs;
     this.oneWay = options.oneWay === true;
+    this.maxTurns = finiteNumber(options.maxTurns) && options.maxTurns >= 0
+      ? Math.floor(options.maxTurns) : Number.POSITIVE_INFINITY;
     this.speedDip = speed;
     this.pausedFrom = null;
     this.pausedReason = null;
@@ -207,6 +210,11 @@ export class PetRoamingController {
       if (this.dwellRemainingMs > 0) return;
       const atIndex = this.targetIndex;
       const endpoint: 'start' | 'end' = atIndex === 0 ? 'start' : 'end';
+      if (this.turns >= this.maxTurns) {
+        this.state = 'returning';
+        this.emitState();
+        return;
+      }
       this.direction = this.direction === 1 ? -1 : 1;
       this.targetIndex = clampValue(atIndex + this.direction, 0, this.path.length - 1);
       this.state = 'moving';

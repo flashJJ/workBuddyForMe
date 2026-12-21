@@ -33,8 +33,8 @@ import { petApproachTool } from './approach-tool';
 
 /** 每轮表演类调用上限（能力清单不计入） */
 const MAX_CALLS = PET_PERFORMANCE_MAX_CALLS_PER_TURN;
-/** 每轮最多一段 sequence，避免连续长表演抢焦点 */
-const MAX_SEQUENCES = 1;
+/** 每轮 sequence 段数上限（v7.13：1 → 5，避免一次尝试就被“编排次数已用完”卡住） */
+const MAX_SEQUENCES = 5;
 
 function parse<T>(schema: ZodType<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw ?? {});
@@ -188,7 +188,7 @@ export const petPerformTool = tool(
     }
     return runCommand(ctx, toPerformDirective(input));
   },
-  // 一段 sequence 最长 30s，给控制通道留 5s 余量
+  // 一段 sequence 最长 120s，给控制通道留 5s 余量
   PET_PERFORMANCE_MAX_SEQUENCE_MS + 5_000,
 );
 

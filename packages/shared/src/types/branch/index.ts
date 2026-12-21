@@ -26,17 +26,18 @@ export const BRANCH_TERMINAL_STATUSES = [
 
 /** 四项上限默认值；设置页可覆盖（M2 接线） */
 export const BRANCH_LIMITS = {
-  maxConcurrent: 3,
-  maxDepth: 2,
-  maxChildren: 6,
-  maxTreeTokens: 200_000,
+  /* v7.13 分类放大 5× */
+  maxConcurrent: 15,
+  maxDepth: 10,
+  maxChildren: 30,
+  maxTreeTokens: 1_000_000,
 } as const;
 
 export const BRANCH_LIMIT_RANGES = {
-  maxConcurrent: { min: 1, max: 10 },
-  maxDepth: { min: 1, max: 4 },
-  maxChildren: { min: 1, max: 20 },
-  maxTreeTokens: { min: 10_000, max: 1_000_000 },
+  maxConcurrent: { min: 1, max: 50 },
+  maxDepth: { min: 1, max: 20 },
+  maxChildren: { min: 1, max: 100 },
+  maxTreeTokens: { min: 10_000, max: 5_000_000 },
 } as const;
 
 export interface BranchArtifactRef {

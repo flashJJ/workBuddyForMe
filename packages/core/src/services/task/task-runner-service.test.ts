@@ -187,15 +187,21 @@ describe('TaskRunnerService（v2.8 服务端持有）', () => {
   });
 
   it('生成器抛错时收敛为 failed，不留下幽灵 running', async () => {
+    const failingRun = createTaskRunRepository(db).createRun({
+      conversationId: 'c1',
+      assistantId: 'a1',
+      goal: '测试',
+      maxSteps: 20,
+    });
     const svc = makeService({ screen_snapshot: mockTool('screen_snapshot', 'read', okObserve) });
     const planner: TaskPlanner = {
       decide: async () => {
         throw new Error('planner boom');
       },
     };
-    await drain(svc.start({ run, planner, allowedTools: [], visionCapable: false }));
-    await svc.awaitCompletion(run.id);
-    expect(latest(run.id).status).toBe('failed');
+    await drain(svc.start({ run: failingRun, planner, allowedTools: [], visionCapable: false }));
+    await svc.awaitCompletion(failingRun.id);
+    expect(latest(failingRun.id).status).toBe('failed');
   });
 
   it('终态清理隔离浏览器会话：清理失败/超时不阻断终态投递', async () => {
@@ -232,6 +238,9 @@ describe('TaskRunnerService（v2.8 服务端持有）', () => {
   });
 
   it('v7.10 Task 2：终态清理任务授权与未用票据，清理抛错不阻断终态', async () => {
+    // v7.13：默认连续失败上限放宽到 15，给本用例 20 步以触达 failed（而非 max_steps）
+    db.prepare('UPDATE task_runs SET max_steps = 20 WHERE id = ?').run(run.id);
+    run.maxSteps = 20;
     const taskGrants = createTaskGrantRegistry();
     taskGrants.grant('window_list', run.id);
     taskGrants.grantAction({

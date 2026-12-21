@@ -1,11 +1,31 @@
 'use client';
 
 import * as React from 'react';
-import type { LifeBookAction, LifeChapter, LifeThread } from '@wbfm/shared/pet-life';
+import type { MessageKey } from '@wbfm/shared/i18n';
+import type { LifeBookAction, LifeChapter, LifeDecisionRecord, LifeThread } from '@wbfm/shared/pet-life';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useDecisionLog, useLifeBook, useLifeMutations } from './use-life';
+
+const DECISION_ACTION_KEYS: Record<LifeDecisionRecord['actionId'], MessageKey> = {
+  'scene-play': 'self.life.decisionActions.scenePlay',
+  'scene-improvise': 'self.life.decisionActions.sceneImprovise',
+  'roam-walk': 'self.life.decisionActions.roamWalk',
+  'theater-open': 'self.life.decisionActions.theaterOpen',
+  'memory-share': 'self.life.decisionActions.memoryShare',
+  'desire-share': 'self.life.decisionActions.desireShare',
+  'chat-invite': 'self.life.decisionActions.chatInvite',
+  'builtin-eat': 'self.life.decisionActions.builtinEat',
+  'builtin-fat': 'self.life.decisionActions.builtinFat',
+};
+
+const DECISION_OUTCOME_KEYS: Record<LifeDecisionRecord['outcome'], MessageKey> = {
+  accepted: 'self.life.decisionOutcomes.accepted',
+  completed: 'self.life.decisionOutcomes.completed',
+  declined: 'self.life.decisionOutcomes.declined',
+  interrupted: 'self.life.decisionOutcomes.interrupted',
+};
 
 /** v7.12 人生之书：持续连载章节、伏笔与共同事件（可开启/收束章节、埋线/推进/回收/放弃）。 */
 export function LifeBookCard() {
@@ -151,8 +171,7 @@ export function LifeBookCard() {
           <ul className="space-y-1 text-xs text-muted-foreground">
             {recentDecisions.map((entry) => (
               <li key={entry.id}>
-                {entry.actionId} · {entry.outcome}
-                {typeof entry.score === 'number' ? ` · ${entry.score.toFixed(2)}` : ''}
+                {t(DECISION_ACTION_KEYS[entry.actionId])} · {t(DECISION_OUTCOME_KEYS[entry.outcome])}
               </li>
             ))}
           </ul>

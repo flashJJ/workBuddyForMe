@@ -5,11 +5,11 @@
 import { z } from 'zod';
 import type { PetScriptGenerationView } from './generated';
 
-/** v6.0 M5：每日自动生成默认开启、每天 2 场、20:00 后进入当日窗口 */
+/** v6.0 M5：每日自动生成默认开启、20:00 后进入当日窗口；v7.13 每日场次 8×（2 → 16，上限 24 → 192） */
 export const PET_SCRIPT_SCHEDULE_LIMITS = {
-  defaultPerDay: 2,
+  defaultPerDay: 16,
   minPerDay: 0,
-  maxPerDay: 24,
+  maxPerDay: 192,
   defaultWindowHour: 20,
   minWindowHour: 0,
   maxWindowHour: 23,

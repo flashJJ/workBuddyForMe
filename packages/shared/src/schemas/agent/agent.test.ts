@@ -117,9 +117,9 @@ describe('v1.4 协作契约：预算与创建请求', () => {
 
   it.each([
     ['轮次为 0', { maxRounds: 0 }],
-    ['轮次超 5', { maxRounds: 6 }],
+    ['轮次超 25', { maxRounds: 26 }],
     ['步数为 0', { maxSteps: 0 }],
-    ['步数超 50', { maxSteps: 51 }],
+    ['步数超 250', { maxSteps: 251 }],
     ['token 低于下限', { maxTotalTokens: AGENT_BUDGET_BOUNDS.maxTotalTokens.min - 1 }],
     ['token 超上限', { maxTotalTokens: AGENT_BUDGET_BOUNDS.maxTotalTokens.max + 1 }],
   ])('非法预算被拒：%s', (_name, override) => {

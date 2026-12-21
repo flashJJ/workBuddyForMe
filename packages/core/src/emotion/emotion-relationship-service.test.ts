@@ -68,19 +68,19 @@ describe('v2.0 emotion-service 关系接线（v5.13 全局归属）', () => {
     close();
   });
 
-  it('日上限：同日多次 praise 后亲密 +6/信任 +3 截断，但事件流水一条不少', () => {
+  it('日上限：同日多次 praise 后亲密 +30/信任 +15 截断，但事件流水一条不少', () => {
     const { deps, close } = setup();
     const service = createEmotionService(deps);
     const now = Date.UTC(2026, 9, 15, 8, 0, 0);
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       service.record('a1', { type: 'praise', source: 'model' }, now + i * 1000);
     }
     const state = service.view(now + 60_000);
-    expect(state.relation).toEqual({ intimacy: 26, trust: 33 });
-    expect(state.relationship.dailyGain).toMatchObject({ intimacy: 6, trust: 3 });
-    // 6 条 soul 流水 + 1 条 level_up（仅第一次跨阈）
-    const events = service.viewWithEvents(20, now + 60_000).events;
-    expect(events.filter((e) => e.type === 'praise')).toHaveLength(6);
+    expect(state.relation).toEqual({ intimacy: 50, trust: 45 });
+    expect(state.relationship.dailyGain).toMatchObject({ intimacy: 30, trust: 15 });
+    // 20 条 soul 流水 + 1 条 level_up（仅第一次跨阈）
+    const events = service.viewWithEvents(40, now + 60_000).events;
+    expect(events.filter((e) => e.type === 'praise')).toHaveLength(20);
     expect(events.filter((e) => e.type === 'level_up')).toHaveLength(1);
     close();
   });

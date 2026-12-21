@@ -14,13 +14,13 @@ const evidenceSchema = {
 export const dreamActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('update_dashboard'),
-    content: z.string().max(65_536),
+    content: z.string().max(262_144),
     reason: z.string().max(200).default(''),
   }),
   z.object({
     action: z.literal('upsert_page'),
     path: workspacePathSchema,
-    content: z.string().max(65_536),
+    content: z.string().max(262_144),
     reason: z.string().max(200).default(''),
   }),
   z.object({
@@ -37,7 +37,7 @@ export const dreamActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('correct_note'),
     path: workspacePathSchema,
-    content: z.string().max(65_536),
+    content: z.string().max(262_144),
     ...evidenceSchema,
     reason: z.string().max(200).default(''),
   }),

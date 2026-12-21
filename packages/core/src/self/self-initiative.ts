@@ -151,7 +151,7 @@ export function claimSelfInitiative(
   }
 
   const sendActions = ['initiative.send', 'review.remind'] as const;
-  const dailyLimit = clampInt(settings.selfInitiativeDailyLimit, 1, 10, 3);
+  const dailyLimit = clampInt(settings.selfInitiativeDailyLimit, 1, 80, 15);
   if (repo.events.countSince(selfKey, sendActions, dayStart) >= dailyLimit) {
     return block(deps, selfKey, 'quota', now);
   }

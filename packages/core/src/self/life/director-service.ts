@@ -21,16 +21,41 @@ import { recordLifeDecision } from './decision-service';
  * - 人生事件通过 applyLifeBook 写入；完成时按关键词推进一条 setup 伏笔；
  * - 完成时复用 applySelfExtraction 写入记忆候选/经历（遵守自我记忆开关与红线门禁）。
  */
-const ACTION_LABELS: Record<LifeActionId, string> = {
+/** 借飞书口播稿的短句口语节奏：先问一句日常话，再记成她自己的小日记。 */
+const ACTION_ASK: Record<LifeActionId, string> = {
   'scene-play': '看一段小剧场',
-  'scene-improvise': '即兴演一小段',
-  'roam-walk': '去桌面散散步',
-  'theater-open': '打开小剧场',
-  'memory-share': '分享最近的回忆',
-  'desire-share': '聊聊她的心愿',
-  'chat-invite': '聊聊天',
-  'builtin-eat': '干饭',
-  'builtin-fat': '炸毛一下',
+  'scene-improvise': '现编一小段故事',
+  'roam-walk': '去屏幕边散散步',
+  'theater-open': '去小剧场演一场',
+  'memory-share': '讲一件最近记着的小事',
+  'desire-share': '说说小心愿',
+  'chat-invite': '聊两句',
+  'builtin-eat': '去干饭',
+  'builtin-fat': '炸一小下毛',
+};
+
+const ACTION_DONE: Record<LifeActionId, string> = {
+  'scene-play': '看了一段小剧场',
+  'scene-improvise': '现编了一小段故事',
+  'roam-walk': '去屏幕边散了散步',
+  'theater-open': '去小剧场演了一场',
+  'memory-share': '一起提起一件最近记着的小事',
+  'desire-share': '聊了聊小心愿',
+  'chat-invite': '聊了两句',
+  'builtin-eat': '一起干饭，吃得香喷喷',
+  'builtin-fat': '看她炸了一小下毛，都笑了',
+};
+
+const ACTION_MEMORY_LINES: Record<LifeActionId, string> = {
+  'scene-play': '今天和主人看了段小剧场，我到现在还在偷偷乐。',
+  'scene-improvise': '今天现编了段小故事讲给主人听，我讲得可认真了。',
+  'roam-walk': '今天沿着屏幕边散了散步，主人看着我走，我可神气了。',
+  'theater-open': '今天去小剧场演了一场，主人在台下，我一点都没怯场。',
+  'memory-share': '今天我把一件记着的小事讲给主人听，说着说着心里软软的。',
+  'desire-share': '今天我把小心愿说给主人听了，说完轻松多啦。',
+  'chat-invite': '今天和主人聊了两句，我开心了好一阵。',
+  'builtin-eat': '今天和主人一起干饭，我吃得可香了。',
+  'builtin-fat': '今天故意炸了一小下毛，主人居然笑了，我也有点想笑。',
 };
 
 const THREAD_MATCHERS: Record<LifeActionId, RegExp> = {
@@ -57,16 +82,15 @@ export interface LifeOutcomeResult {
 }
 
 function eventSummary(actionId: LifeActionId, outcome: LifeDecisionOutcome): string {
-  const label = ACTION_LABELS[actionId];
   switch (outcome) {
     case 'accepted':
-      return `她提议${label}，得到了同意。`;
+      return `她问能不能${ACTION_ASK[actionId]}，你说好呀。`;
     case 'declined':
-      return `她提议${label}，被温柔地婉拒了。`;
+      return `她问能不能${ACTION_ASK[actionId]}，你说改天吧，她就乖乖等着了。`;
     case 'completed':
-      return `我们一起${label}，又留下了一小段回忆。`;
+      return `你们${ACTION_DONE[actionId]}，她又悄悄记下了一笔。`;
     case 'interrupted':
-      return `她本想${label}，中途被打断了。`;
+      return `她刚想${ACTION_ASK[actionId]}，就被手头的事打断了。`;
   }
 }
 
@@ -94,7 +118,7 @@ function recordCompletedMemory(
     extracted: {
       memories: [{
         kind: 'experience',
-        content: `今天我和主人一起${ACTION_LABELS[actionId]}，我把它记在心里了。`,
+        content: ACTION_MEMORY_LINES[actionId],
         importance: 0.45,
         confidence: 0.75,
         subjectKey: `proposal:${actionId}:${day}`,

@@ -89,6 +89,29 @@ describe('VoiceRuntime 角色声线解析', () => {
     expect(h.synth).toHaveBeenLastCalledWith('未绑定', { speakerId: 3, speed: 1 });
   });
 
+  it('v7.13：按角色声音卡解析（卡覆盖预设/语速），显式参数仍优先', async () => {
+    const settings = {
+      ...DEFAULT_VOICE_SETTINGS,
+      avatarModelId: 'mark',
+      ttsModel: 'kokoro' as const,
+      modelsDir: '/tmp/wbfm-voice-runtime-test',
+    };
+    const profiles = { version: 1, profiles: { mark: { speakerSid: 18, speed: 1.4 } } };
+    const settingsRepo = {
+      getJson: vi.fn((key: string) => (key === 'voice-profiles' ? profiles : settings)),
+      setJson: vi.fn(),
+    } as unknown as SettingsRepository;
+    const runtime = new VoiceRuntime({} as DatabaseInstance, settingsRepo);
+
+    await runtime.synthesize('按角色卡');
+    expect(h.synth).toHaveBeenLastCalledWith('按角色卡', { speakerId: 18, speed: 1.4 });
+    await runtime.synthesize('显式优先', 58, 0.9);
+    expect(h.synth).toHaveBeenLastCalledWith('显式优先', { speakerId: 58, speed: 0.9 });
+    // 显式切换目标角色：haru 用内置预设 sid 3，不串用 mark 的卡
+    await runtime.synthesize('换角色', undefined, undefined, 'haru');
+    expect(h.synth).toHaveBeenLastCalledWith('换角色', { speakerId: 3, speed: 1 });
+  });
+
   it('改语速不重建引擎，下一句按新速度合成', async () => {
     const { runtime, settings } = makeRuntime('haru', 'kokoro');
     await runtime.synthesize('第一句');

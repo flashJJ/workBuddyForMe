@@ -80,10 +80,10 @@ describe('memory workspace service', () => {
       service.write({
         assistantId: 'a1',
         path: '/memory/topics/too-big.md',
-        content: 'x'.repeat(65_537),
+        content: 'x'.repeat(262_145),
         actor: 'agent',
       }),
-    ).toThrow(/64KB/);
+    ).toThrow(/256KB/);
     expect(() =>
       service.write({
         assistantId: 'a1',

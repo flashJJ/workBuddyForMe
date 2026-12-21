@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { GLOBAL_APPEND_PROMPT_MAX, CONTEXT_MESSAGES_MAX, CONTEXT_MESSAGES_MIN } from '@wbfm/shared/constants';
+import { GLOBAL_APPEND_PROMPT_MAX, CONTEXT_MESSAGES_MAX, CONTEXT_MESSAGES_MIN, DEFAULT_CONTEXT_MESSAGES } from '@wbfm/shared/constants';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/common/toast';
@@ -9,14 +9,14 @@ import { errorText } from '@/lib/i18n/resolve-error';
 import { useSettings, useUpdateSettings } from '@/lib/hooks/provider';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
-/** v1.8 G4/G5：全局追加提示词开关+文本，以及上下文条数 2–50（均为全局设置） */
+/** v1.8 G4/G5：全局追加提示词开关+文本，以及上下文条数（v7.13：2–250，默认 100） */
 export function GlobalAppendSection() {
   const { t } = useI18n();
   const toast = useToast();
   const { data: settings } = useSettings();
   const updateSettings = useUpdateSettings();
   const [text, setText] = React.useState('');
-  const [count, setCount] = React.useState(20);
+  const [count, setCount] = React.useState(DEFAULT_CONTEXT_MESSAGES);
   const [preflight, setPreflight] = React.useState(true);
   // 乐观开关：受控勾选框直绑服务端数据时，PUT→失效→重拉窗口内点击会被 React
   // 回弹为原态（Playwright check 报「点击未改变状态」），故本地先翻值，失败回落
@@ -24,7 +24,7 @@ export function GlobalAppendSection() {
 
   React.useEffect(() => {
     setText(settings?.globalAppendPrompt ?? '');
-    setCount(settings?.contextMessageCount ?? 20);
+    setCount(settings?.contextMessageCount ?? DEFAULT_CONTEXT_MESSAGES);
     setPreflight(settings?.contextPreflightCompactEnabled !== false);
   }, [settings?.globalAppendPrompt, settings?.contextMessageCount, settings?.contextPreflightCompactEnabled]);
 
@@ -46,7 +46,7 @@ export function GlobalAppendSection() {
   };
 
   const commitCount = (next: number) => {
-    const clamped = Math.min(CONTEXT_MESSAGES_MAX, Math.max(CONTEXT_MESSAGES_MIN, Math.round(next) || 20));
+    const clamped = Math.min(CONTEXT_MESSAGES_MAX, Math.max(CONTEXT_MESSAGES_MIN, Math.round(next) || DEFAULT_CONTEXT_MESSAGES));
     setCount(clamped);
     if (clamped !== settings?.contextMessageCount) void save({ contextMessageCount: clamped });
   };

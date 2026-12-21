@@ -114,5 +114,6 @@ export const QUERY_KEYS = {
   flowSchedule: (id: string) => ['flow-schedule', id] as const,
   flowTriggers: (id: string) => ['flow-triggers', id] as const,
   voiceSettings: ['voice-settings'] as const,
+  voiceProfiles: ['voice-profiles'] as const,
   voiceModelStatus: ['voice-model-status'] as const,
 };

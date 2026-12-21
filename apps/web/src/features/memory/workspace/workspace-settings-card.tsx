@@ -70,31 +70,31 @@ export function WorkspaceSettingsCard() {
       </label>
       <LimitInput
         label={t('memory.workspace.settingsMaxFileKb')}
-        value={Math.round((settings.memoryWorkspaceMaxFileBytes ?? 65536) / 1024)}
+        value={Math.round((settings.memoryWorkspaceMaxFileBytes ?? 262144) / 1024)}
         min={4}
-        max={256}
+        max={1024}
         onCommit={(value) => void save({ memoryWorkspaceMaxFileBytes: value * 1024 })}
       />
       <LimitInput
         label={t('memory.workspace.settingsMaxTotalKb')}
-        value={Math.round((settings.memoryWorkspaceMaxTotalBytes ?? 2_097_152) / 1024)}
+        value={Math.round((settings.memoryWorkspaceMaxTotalBytes ?? 8_388_608) / 1024)}
         min={64}
-        max={8192}
+        max={32768}
         step={64}
         onCommit={(value) => void save({ memoryWorkspaceMaxTotalBytes: value * 1024 })}
       />
       <LimitInput
         label={t('memory.workspace.settingsMaxFiles')}
-        value={settings.memoryWorkspaceMaxFiles ?? 200}
+        value={settings.memoryWorkspaceMaxFiles ?? 1000}
         min={20}
-        max={1000}
+        max={5000}
         onCommit={(value) => void save({ memoryWorkspaceMaxFiles: value })}
       />
       <LimitInput
         label={t('memory.workspace.settingsRevisionRetention')}
-        value={settings.memoryWorkspaceRevisionRetention ?? 50}
+        value={settings.memoryWorkspaceRevisionRetention ?? 200}
         min={10}
-        max={200}
+        max={1000}
         onCommit={(value) => void save({ memoryWorkspaceRevisionRetention: value })}
       />
     </div>

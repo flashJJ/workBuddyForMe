@@ -11,9 +11,9 @@ export const DEFAULT_TOP_K = 4;
 
 /**
  * v0.5 Token 预算（对话历史按预算组装）：
- * 模型未配置 contextWindow 时的兜底上下文预算。
+ * 模型未配置 contextWindow 时的兜底上下文预算（v7.13：8192 → 65536）。
  */
-export const DEFAULT_CONTEXT_TOKEN_BUDGET = 8192;
+export const DEFAULT_CONTEXT_TOKEN_BUDGET = 65536;
 /**
  * 预算安全系数：字符粗估与模型真实 tokenizer 存在偏差（中文/JSON/代码普遍低估），
  * 所有区块按 contextWindow×0.9 做硬上限，给真实分词与消息结构留余量。
@@ -28,15 +28,15 @@ export const RAG_CHUNK_MIN_TOKENS = 96;
  * 4096 窗口发 3 万 token 请求触发 exceed_context_size_error。
  */
 export const OLLAMA_DEFAULT_CONTEXT_WINDOW = 4096;
-/** 历史条数安全帽：token 预算裁剪之外的极端长会话兜底 */
-export const HISTORY_MESSAGE_SAFETY_CAP = 200;
+/** 历史条数安全帽：token 预算裁剪之外的极端长会话兜底（v7.13：200 → 1000） */
+export const HISTORY_MESSAGE_SAFETY_CAP = 1000;
 /**
  * v1.8 M3：上下文条数（用户设置，服务端钳制为准）。
  * 条数裁剪先于 token 预算裁剪：先取最近 N 条，再在窗口内做 token 双保险。
  */
-export const DEFAULT_CONTEXT_MESSAGES = 20;
+export const DEFAULT_CONTEXT_MESSAGES = 100;
 export const CONTEXT_MESSAGES_MIN = 2;
-export const CONTEXT_MESSAGES_MAX = 50;
+export const CONTEXT_MESSAGES_MAX = 250;
 /** v1.8 M3：全局追加提示词长度上限 */
 export const GLOBAL_APPEND_PROMPT_MAX = 2000;
 /** 为模型回答预留的输出 token（无上次真实 usage 时使用） */
@@ -100,8 +100,8 @@ export const INTENT_CLASSIFIER_TIMEOUT_MS = 2_500;
 /** 预判压缩水位：历史估算占可用窗口比例超过该值时，先压缩再请求 */
 export const CONTEXT_PREFLIGHT_TRIGGER_RATIO = 0.85;
 
-/** 单会话结构化事实保留上限（按 kind 分组后按更新时间截断） */
-export const CONVERSATION_FACT_MAX_ITEMS = 30;
+/** 单会话结构化事实保留上限（按 kind 分组后按更新时间截断；v7.13：30 → 150） */
+export const CONVERSATION_FACT_MAX_ITEMS = 150;
 /** 工作记忆检查点 TTL（分钟）：任务无推进则自动过期归档 */
 export const TASK_CHECKPOINT_TTL_MINUTES = 120;
 /** 工作记忆检查点注入 system 的硬限长 */

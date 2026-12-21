@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SELF_RELATION_DAILY_MAX } from '@wbfm/shared/constants';
 import {
   createAssistantRepository,
   createDatabase,
@@ -57,10 +58,21 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
     expect(events[0]).toMatchObject({ action: 'memory.relation', actor: 'self' });
   });
 
-  it('每日上限：同一天第二次返回 daily-limit', () => {
+  it('每日上限：同一天达到 5 次后返回 daily-limit', () => {
     achieve('day_1');
-    achieve('day_30');
-    expect(runSelfRelationWrite(deps, { selfKey: KEY, now: T0 }).reason).toBe('ok');
+    const repo = createSelfRepository(db);
+    for (let index = 0; index < SELF_RELATION_DAILY_MAX; index += 1) {
+      repo.memories.add({
+        selfKey: KEY,
+        kind: 'experience',
+        content: `关系记忆 ${index}`,
+        importance: 0.7,
+        confidence: 0.85,
+        source: 'relation',
+        subjectKey: `relation:seed:${index}`,
+        occurredAt: T0.toISOString(),
+      });
+    }
     expect(runSelfRelationWrite(deps, { selfKey: KEY, now: T0 }).reason).toBe('daily-limit');
   });
 

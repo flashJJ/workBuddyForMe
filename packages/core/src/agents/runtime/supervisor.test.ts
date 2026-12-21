@@ -53,14 +53,18 @@ describe('agents/supervisor 正常路径转移', () => {
 });
 
 describe('agents/supervisor 轮次预算', () => {
-  it('默认 3 轮：第 0、1 轮 revise 可返工，第 2 轮 revise 超预算终态', () => {
-    const t1 = transition(advanceToReviewing(0), { type: 'reviewed', verdict: 'revise' });
-    expect(t1.state.phase).toBe('planning');
-    const t2 = transition(advanceToReviewing(1), { type: 'reviewed', verdict: 'revise' });
-    expect(t2.state.phase).toBe('planning');
-    const t3 = transition(advanceToReviewing(2), { type: 'reviewed', verdict: 'revise' });
-    expect(t3.state.phase).toBe('failed');
-    expect(t3.terminal).toBe('budget_exceeded');
+  it('默认 15 轮：前 14 轮 revise 可返工，第 15 轮 revise 超预算终态', () => {
+    for (let round = 0; round < AGENT_BUDGET_DEFAULTS.maxRounds - 1; round += 1) {
+      const t = transition(advanceToReviewing(round), { type: 'reviewed', verdict: 'revise' });
+      expect(t.state.phase).toBe('planning');
+      expect(t.state.round).toBe(round + 1);
+    }
+    const last = transition(advanceToReviewing(AGENT_BUDGET_DEFAULTS.maxRounds - 1), {
+      type: 'reviewed',
+      verdict: 'revise',
+    });
+    expect(last.state.phase).toBe('failed');
+    expect(last.terminal).toBe('budget_exceeded');
   });
 
   it('maxRounds=1：首轮 revise 即超预算', () => {

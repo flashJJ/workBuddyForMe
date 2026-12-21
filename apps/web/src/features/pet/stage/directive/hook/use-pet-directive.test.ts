@@ -187,7 +187,9 @@ describe('v6.3 M2：sequence 编排与舞台指令', () => {
         requestId: 'seq-budget',
         command: {
           kind: 'sequence',
-          items: [{ atMs: 30_000, directive: { kind: 'say', text: '好' } }],
+          items: [
+            { atMs: 120_000, directive: { kind: 'say', text: '好', durationMs: 30_000 } },
+          ],
         },
       });
       await flush();

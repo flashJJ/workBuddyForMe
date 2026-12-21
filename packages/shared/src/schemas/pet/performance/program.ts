@@ -11,9 +11,9 @@ import {
 } from './constants';
 import { petPublicSequenceStepSchema } from './directives';
 
-export const PET_PROGRAM_NAME_MAX_CHARS = 24;
-/** 最多保留的节目数；超出时服务端拒绝新保存，由用户先删旧节目 */
-export const PET_PERFORMANCE_MAX_PROGRAMS = 20;
+export const PET_PROGRAM_NAME_MAX_CHARS = 60;
+/** 最多保留的节目数；超出时服务端拒绝新保存，由用户先删旧节目（v7.13：20 → 100） */
+export const PET_PERFORMANCE_MAX_PROGRAMS = 100;
 
 const programItemsSchema = z
   .array(petPublicSequenceStepSchema)

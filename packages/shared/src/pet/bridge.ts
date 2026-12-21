@@ -105,6 +105,8 @@ export interface WbfmPetBridge {
   returnRoamingHome?(): Promise<boolean>;
   /** v7.12：桌宠主动提议“现在去散步”（仅用户已在设置开启漫步时生效） */
   requestRoamingNow?(): Promise<boolean>;
+  /** v7.13：点击/征询期间暂缓漫步窗移（毫秒；0 提前解除） */
+  holdRoaming?(durationMs: number): void;
   /** v7.12：桌宠主动提议“去小剧场”（经主进程舞台窗；旧主进程可缺省） */
   openTheater?(): void;
   /** v7.9 Task 5：桌宠窗订阅主进程 approach 会话状态（只读快照；不写窗口）。 */

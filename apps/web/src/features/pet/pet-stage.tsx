@@ -39,6 +39,7 @@ import { usePetFrameMode } from './stage/use-pet-frame-mode';
 import { usePetSleep } from './stage/use-pet-sleep';
 import { usePetRigReport } from './stage/presence/use-pet-rig-report';
 import { usePetRoamingMotion } from './stage/roaming/use-pet-roaming-motion';
+import { usePetRoamingHold } from './stage/roaming/use-pet-roaming-hold';
 import { usePetWindowAnchor } from './stage/window-anchor/use-pet-window-anchor';
 import { usePetRoamingConfig } from './stage/roaming/use-pet-roaming-config';
 import { usePetScreenAttention } from './stage/spatial/use-pet-screen-attention';
@@ -317,6 +318,7 @@ export function PetStage({
       return reportProposalDecision(modelId, event);
     },
   });
+  const holdRoaming = usePetRoamingHold(Boolean(proposal.proposal));
   // P8.8：空闲主动播放（扣预算 → 唤醒 → 演出）；交互时刷新空闲计时。
   // M3 Utility 需要工作信号，调用点移到 workView 之后。
   // v2.3：交互动画图 = 用户覆盖条目（排前）+ 内置图（剔除被停用条目）
@@ -542,9 +544,10 @@ export function PetStage({
 
   const { offer: offerProposal } = proposal;
   const handleHitInteraction = React.useCallback((event: Parameters<typeof resolveAndDispatch>[0]) => {
+    holdRoaming();
     resolveAndDispatch(event);
     if (event.kind === 'touch') offerProposal();
-  }, [offerProposal, resolveAndDispatch]);
+  }, [holdRoaming, offerProposal, resolveAndDispatch]);
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
   usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled, onReenter: reunion.poke });
   return (

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SELF_DESIRE_MAX_PER_TURN, SELF_MEMORY_MAX_PER_TURN } from '@wbfm/shared/constants';
 import type { ResolvedChatTarget } from '../../chat/context/model-resolver';
 import type { SelfProfile } from '@wbfm/shared/types';
 import {
@@ -54,37 +55,38 @@ describe('v5.8 自我抽取提示词与解析', () => {
   });
 
   it('容忍代码围栏，单条非法丢弃，超出上限截断', () => {
-    const raw = [
-      '```json',
-      JSON.stringify({
-        memories: [
-          {
-            kind: 'experience',
-            content: '我陪他把报错追到深夜。',
-            importance: 0.8,
-            subjectKey: 'experience:debug-night',
-          },
-          { kind: 'unknown', content: '非法类别' },
-          { kind: 'feeling', content: '我有点骄傲。' },
-          { kind: 'experience', content: '我学会了先看日志。' },
-          { kind: 'experience', content: '第四条应被截断。' },
-        ],
-        desires: [
-          { kind: 'curiosity', content: '我想知道他后来睡够没有。', intensity: 0.7 },
-          { kind: 'want', content: '我想学着找缓存问题。' },
-          { kind: 'plan', content: '第三条应被截断。' },
-        ],
-      }),
-      '```',
-    ].join('\n');
+    const memories = [
+      {
+        kind: 'experience',
+        content: '我陪他把报错追到深夜。',
+        importance: 0.8,
+        subjectKey: 'experience:debug-night',
+      },
+      { kind: 'unknown', content: '非法类别' },
+      { kind: 'feeling', content: '我有点骄傲。' },
+      { kind: 'experience', content: '我学会了先看日志。' },
+      ...Array.from({ length: SELF_MEMORY_MAX_PER_TURN }, (_, index) => ({
+        kind: 'experience',
+        content: `补充记忆 ${index}`,
+      })),
+    ];
+    const desires = [
+      { kind: 'curiosity', content: '我想知道他后来睡够没有。', intensity: 0.7 },
+      { kind: 'want', content: '我想学着找缓存问题。' },
+      ...Array.from({ length: SELF_DESIRE_MAX_PER_TURN }, (_, index) => ({
+        kind: 'want',
+        content: `补充心愿 ${index}`,
+      })),
+    ];
+    const raw = ['```json', JSON.stringify({ memories, desires }), '```'].join('\n');
     const parsed = parseSelfExtraction(raw);
-    expect(parsed.memories).toHaveLength(3);
+    expect(parsed.memories).toHaveLength(SELF_MEMORY_MAX_PER_TURN);
     expect(parsed.memories[0]).toMatchObject({
       kind: 'experience',
       subjectKey: 'experience:debug-night',
       importance: 0.8,
     });
-    expect(parsed.desires).toHaveLength(2);
+    expect(parsed.desires).toHaveLength(SELF_DESIRE_MAX_PER_TURN);
     expect(parsed.desires[0]).toMatchObject({ kind: 'curiosity', intensity: 0.7 });
   });
 

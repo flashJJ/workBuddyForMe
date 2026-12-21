@@ -79,6 +79,8 @@ export const systemApi = {
   diagnosticsExport: '/api/diagnostics/export',
   // v1.0 语音
   voiceSettings: '/api/voice/settings',
+  /** v7.13：按角色声音参数卡（GET 视图 / PUT 单角色覆盖或恢复预设） */
+  voiceProfiles: '/api/voice/profiles',
   voiceTts: '/api/voice/tts',
   voiceAsr: '/api/voice/asr',
   /** v2.25：PTT 识别结果润色（无模型/超时回退原文） */

@@ -40,22 +40,22 @@ describe('v6.3 M3b：她的小节目服务', () => {
     expect(service.list()).toHaveLength(1);
   });
 
-  it('超过 20 条时拒绝新增，但删除后可继续保存', () => {
+  it('超过 100 条时拒绝新增，但删除后可继续保存', () => {
     let index = 0;
     const service = createPetProgramService({
       db,
       createId: () => `pp_${index++}`,
       now: () => index,
     });
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 100; i += 1) {
       service.save({ name: `节目 ${i}`, items: ITEMS });
     }
-    expect(() => service.save({ name: '第 21 个', items: ITEMS })).toThrow(PetProgramLimitError);
+    expect(() => service.save({ name: '第 101 个', items: ITEMS })).toThrow(PetProgramLimitError);
 
     expect(service.remove('pp_0')).toBe(true);
     expect(service.remove('pp_0')).toBe(false);
-    expect(service.save({ name: '第 21 个', items: ITEMS }).name).toBe('第 21 个');
-    expect(service.list()).toHaveLength(20);
+    expect(service.save({ name: '第 101 个', items: ITEMS }).name).toBe('第 101 个');
+    expect(service.list()).toHaveLength(100);
   });
 
   it('坏 JSON / 坏条目直接跳过，不抛错', () => {

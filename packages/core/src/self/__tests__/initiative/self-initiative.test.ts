@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SELF_DATE_REMIND_DAILY_MAX } from '@wbfm/shared/constants';
 import { createDatabase, createAssistantRepository, createSelfRepository } from '@wbfm/database';
 import type { DatabaseInstance } from '@wbfm/database';
 import { createWebCipher } from '../../../secrets/cipher';
@@ -184,27 +185,29 @@ describe('v5.8 心愿驱动主动发起', () => {
     expect(second.source).toBe('desire');
   });
 
-  it('纪念日同日最多一条；第二个日期不再占用当天', () => {
+  it('纪念日同日额度（v7.13：5 条）用尽后回落心愿', () => {
     enable();
-    for (const title of ['第一个', '第二个']) {
+    for (let index = 0; index <= SELF_DATE_REMIND_DAILY_MAX; index += 1) {
       repo.dates.add({
         selfKey: KEY,
         kind: 'custom',
-        title,
+        title: `纪念日 ${index}`,
         month: 11,
         day: 28,
         leadDays: 0,
       });
     }
-    const first = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
-    expect(first.ok && first.source).toBe('date');
-    if (first.ok && first.source === 'date') first.commit();
-    const second = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
-    expect(second.ok && second.source).toBe('desire');
+    for (let index = 0; index < SELF_DATE_REMIND_DAILY_MAX; index += 1) {
+      const claim = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+      expect(claim.ok && claim.source).toBe('date');
+      if (claim.ok && claim.source === 'date') claim.commit();
+    }
+    const next = claimSelfInitiative(deps, { selfKey: KEY, now: NOW });
+    expect(next.ok && next.source).toBe('desire');
     const dateReminds = repo.events
-      .list(KEY, 50)
+      .list(KEY, 100)
       .filter((event) => event.action === 'date.remind');
-    expect(dateReminds).toHaveLength(1);
+    expect(dateReminds).toHaveLength(SELF_DATE_REMIND_DAILY_MAX);
   });
 
   it('日期提醒未提交（被打断）：额度保留，下一次心跳仍可提起', () => {

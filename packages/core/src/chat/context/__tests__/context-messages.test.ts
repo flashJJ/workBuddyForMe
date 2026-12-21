@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@wbfm/shared/types';
-import { DEFAULT_CONTEXT_MESSAGES } from '@wbfm/shared/constants';
+import { CONTEXT_MESSAGES_MAX, DEFAULT_CONTEXT_MESSAGES } from '@wbfm/shared/constants';
 import { applyContextMessageCap, buildTurnMessages } from '../turn-context';
 import type { ChatMessage } from '@wbfm/ai';
 
@@ -91,18 +91,19 @@ describe('v1.8 M3 上下文条数钳制', () => {
   // 小窗口由 50 条输入二分标定：恰好只能容纳 42 条
   const winSmall = smallWindowFor42(makeHistory(60).slice(-50));
 
-  it('纯函数：取最近 N 条；越界/非整数/空值回落默认 20', () => {
-    const all = makeHistory(60);
+  it('纯函数：取最近 N 条；越界/非整数/空值回落默认 100', () => {
+    const all = makeHistory(300);
     expect(applyContextMessageCap(all, 2)).toHaveLength(2);
     expect(applyContextMessageCap(all, 50)).toHaveLength(50);
-    expect(applyContextMessageCap(all, 51)).toHaveLength(DEFAULT_CONTEXT_MESSAGES);
+    expect(applyContextMessageCap(all, CONTEXT_MESSAGES_MAX + 1)).toHaveLength(DEFAULT_CONTEXT_MESSAGES);
     expect(applyContextMessageCap(all, 1)).toHaveLength(DEFAULT_CONTEXT_MESSAGES);
     expect(applyContextMessageCap(all, 2.5)).toHaveLength(DEFAULT_CONTEXT_MESSAGES);
     expect(applyContextMessageCap(all, null)).toHaveLength(DEFAULT_CONTEXT_MESSAGES);
     expect(applyContextMessageCap(all, undefined)).toHaveLength(DEFAULT_CONTEXT_MESSAGES);
     // 不修改原数组、保留时间正序
-    const capped = applyContextMessageCap(all, 5);
-    expect(all).toHaveLength(60);
+    const sixty = makeHistory(60);
+    const capped = applyContextMessageCap(sixty, 5);
+    expect(sixty).toHaveLength(60);
     expect(capped.map((m) => m.id)).toEqual(['m55', 'm56', 'm57', 'm58', 'm59']);
   });
 

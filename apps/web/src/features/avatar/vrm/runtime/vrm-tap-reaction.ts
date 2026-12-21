@@ -1,27 +1,19 @@
-import { pickMotionGesture, pickTapGesture, type ProceduralGestureKind } from '../../performance/gesture';
+import { TapActionRouter, type TapReactionHost } from './vrm-tap-action-pool';
 
-interface TapReactionHost {
-  playReaction(id: string): boolean;
-  motionDuration(id: string): number;
-  playReactionTimed(id: string, durationMs: number): boolean;
-  poolSize: number;
-  playRandomGesture(): boolean;
-  playGesture(id: ProceduralGestureKind): void;
-  nudgeHead(): void;
-  blink(): void;
-}
+export type { TapReactionHost } from './vrm-tap-action-pool';
 
-/** 点击的旧优先级：触摸反应 → 池内手势 → 内部 MOTION → 程序化 Gesture。 */
-export function playVrmTapReaction(host: TapReactionHost): void {
-  const reacted = host.playReaction('motion.react-flinch');
-  if (!reacted && host.poolSize > 1 && host.playRandomGesture()) return;
-  const motionId = pickMotionGesture();
-  const duration = host.motionDuration(motionId);
-  if (!reacted && duration > 0 && host.playReactionTimed(motionId, duration)) {
-    host.blink();
-    return;
+const routers = new WeakMap<object, TapActionRouter>();
+
+/** v7.13：点击走动作池路由（内置动作 / 导入 VRMA / 程序化兜底），不再固定只播 react-flinch。 */
+export function playVrmTapReaction(host: TapReactionHost, key?: object): string | null {
+  const routerKey = key ?? host;
+  let router = routers.get(routerKey);
+  if (!router) {
+    router = new TapActionRouter();
+    routers.set(routerKey, router);
   }
-  if (!reacted) host.playGesture(pickTapGesture());
+  const picked = router.play(host);
   host.nudgeHead();
   host.blink();
+  return picked;
 }

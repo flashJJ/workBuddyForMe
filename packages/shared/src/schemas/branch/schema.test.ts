@@ -43,7 +43,7 @@ describe('v2.21 分支 Schema', () => {
 
   it('四项上限在范围内且默认值合法', () => {
     expect(branchLimitsSchema.parse(BRANCH_LIMITS)).toEqual(BRANCH_LIMITS);
-    expect(branchLimitsSchema.safeParse({ ...BRANCH_LIMITS, maxDepth: 5 }).success).toBe(false);
+    expect(branchLimitsSchema.safeParse({ ...BRANCH_LIMITS, maxDepth: 21 }).success).toBe(false);
     expect(branchLimitsSchema.safeParse({ ...BRANCH_LIMITS, maxTreeTokens: 5000 }).success).toBe(false);
   });
 });

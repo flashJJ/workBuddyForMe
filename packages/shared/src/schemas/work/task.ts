@@ -49,8 +49,8 @@ export type TaskStepStatus = (typeof TASK_STEP_STATUSES)[number];
 export const taskCreateSchema = z.object({
   conversationId: z.string().min(1),
   goal: z.string().min(1).max(2000),
-  /** 步数上限可下调（默认 TASK_MAX_STEPS，硬上限 50 防失控） */
-  maxSteps: z.number().int().min(1).max(50).optional(),
+  /** 步数上限可下调（默认 TASK_MAX_STEPS=100，硬上限 250 防失控） */
+  maxSteps: z.number().int().min(1).max(250).optional(),
   /** v2.13：执行模式（缺省由策略 defaultMode 决定） */
   permissionMode: agentPermissionModeSchema.optional(),
   /** v2.13：工作目录（可选；文件/命令类操作限定在目录内） */

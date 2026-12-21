@@ -23,9 +23,9 @@ export const PET_DIRECTIVE_READY_CHANNEL = 'pet:directive-ready';
 export const PET_RIG_REPORT_CHANNEL = 'pet:rig-report';
 /** 主窗只读查询当前 rig；不依赖 Pet MCP/HTTP 端点是否启用。 */
 export const PET_RIG_QUERY_CHANNEL = 'pet:get-rig';
-/** 单步请求-响应超时：say 最长 15s，留 5s 余量 */
-export const PET_DIRECTIVE_TIMEOUT_MS = 20_000;
-/** v6.3 M2：按命令估算时长后追加的余量（sequence 可达 30s） */
+/** 单步请求-响应超时：v7.13 放大到 60s（say 最长 30s，留 30s 余量） */
+export const PET_DIRECTIVE_TIMEOUT_MS = 60_000;
+/** v6.3 M2：按命令估算时长后追加的余量（v7.13 起 sequence 可达 120s） */
 export const PET_DIRECTIVE_TIMEOUT_MARGIN_MS = 5_000;
 /** 控制通道 HTTP 单次 perform 的上限（含序列总时长与余量） */
 export const PET_PERFORM_REQUEST_TIMEOUT_MS =

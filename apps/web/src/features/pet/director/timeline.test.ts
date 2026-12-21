@@ -27,18 +27,18 @@ describe('v6.3 M3b：导演台时间轴', () => {
     expect(built.overflow).toBe(false);
   });
 
-  it('超过 30s 或超过 8 步时标记 overflow 并截断尾部', () => {
+  it('超过 120s 或超过 40 步时标记 overflow 并截断尾部', () => {
     const longSay = (index: number) =>
-      step(`s${index}`, { kind: 'say', text: '很长的一句台词', durationMs: 15_000 });
-    const overTime = buildTimeline([longSay(0), longSay(1), longSay(2)]);
+      step(`s${index}`, { kind: 'say', text: '很长的一句台词', durationMs: 30_000 });
+    const overTime = buildTimeline([longSay(0), longSay(1), longSay(2), longSay(3), longSay(4)]);
     expect(overTime.overflow).toBe(true);
-    expect(overTime.reason).toContain('30s');
-    expect(overTime.totalMs).toBeLessThanOrEqual(30_000);
+    expect(overTime.reason).toContain('120s');
+    expect(overTime.totalMs).toBeLessThanOrEqual(120_000);
 
-    const nine = Array.from({ length: 9 }, (_, index) =>
+    const tooMany = Array.from({ length: 41 }, (_, index) =>
       step(`e${index}`, { kind: 'expression', tag: 'joy', holdMs: 500 }),
     );
-    expect(buildTimeline(nine).reason).toContain('8 步');
+    expect(buildTimeline(tooMany).reason).toContain('40 步');
   });
 
   it('增删移动替换', () => {

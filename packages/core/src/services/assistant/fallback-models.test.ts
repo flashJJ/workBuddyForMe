@@ -72,7 +72,7 @@ describe('v4.19 备用模型链与会话覆盖', () => {
       assistantCreateSchema.parse(input) as AssistantCreateInput,
     );
 
-  it('v4.20 备用链上限放宽到 5：第六条被 schema 拒绝', () => {
+  it('v7.13 备用链上限放宽到 25：第 26 条被 schema 拒绝', () => {
     const models = createModelRepository(db);
     const addModel = (modelId: string) =>
       models.create({
@@ -82,22 +82,27 @@ describe('v4.19 备用模型链与会话覆盖', () => {
         capabilities: ['chat'],
         contextWindow: 8192,
       }).id;
-    const five = [f1, f2, f3, addModel('mock-f4'), addModel('mock-f5')];
+    const chain = [
+      f1,
+      f2,
+      f3,
+      ...Array.from({ length: 22 }, (_, index) => addModel(`mock-extra-${index}`)),
+    ];
 
     const created = createAssistant({
-      name: '五链助手',
+      name: '25链助手',
       modelId: primaryId,
-      fallbackModelIds: five,
+      fallbackModelIds: chain,
     });
-    expect(created.fallbackModelIds).toEqual(five);
+    expect(created.fallbackModelIds).toEqual(chain);
 
     expect(() =>
       assistantCreateSchema.parse({
-        name: '六链助手',
+        name: '26链助手',
         modelId: primaryId,
-        fallbackModelIds: [...five, addModel('mock-f6')],
+        fallbackModelIds: [...chain, addModel('mock-26')],
       }),
-    ).toThrow(/最多 5/);
+    ).toThrow(/最多 25/);
   });
 
   it('链写入去重、剔除主模型，旧单值键同步为首项', () => {

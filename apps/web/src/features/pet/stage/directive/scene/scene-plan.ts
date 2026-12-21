@@ -187,7 +187,7 @@ function mapCue(
  * 场戏 → 指令序列。
  *
  * 当前 actor 取 `cast[0]`；cue.actor 缺省或等于当前 actor 才执行。
- * `durationMs` 按最后一步 at + 动作估算，供 30s 预算判断。
+ * `durationMs` 按最后一步 at + 动作估算，供 sequence 预算判断（v7.13 起 120s）。
  */
 export function planPetScene(scene: Scene, options: PetScenePlanOptions = {}): PetScenePlan {
   const steps: PetSequenceStep[] = [];

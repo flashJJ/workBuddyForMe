@@ -6,6 +6,14 @@
  */
 export { VoiceRuntime } from './voice-runtime';
 export { readVoiceSettings, patchVoiceSettings } from './voice-settings';
+export {
+  VOICE_PROFILES_KEY,
+  VoiceProfileLimitError,
+  readVoiceProfilesState,
+  readCharacterVoiceProfile,
+  updateCharacterVoiceProfile,
+  buildVoiceProfilesView,
+} from './character';
 export { getVoiceModelsRoot, getModelDir } from './model-paths';
 export {
   createVoiceCloudCredentialStore,

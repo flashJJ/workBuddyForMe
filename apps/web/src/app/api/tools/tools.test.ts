@@ -158,10 +158,8 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
     const empty = await listBreakers(new Request('http://x'));
     expect((await empty.json()).data).toEqual([]);
 
-    // 造一条熔断记录：连续 3 次失败（默认阈值）
-    services.breakers.recordResult('fetch_webpage', false);
-    services.breakers.recordResult('fetch_webpage', false);
-    services.breakers.recordResult('fetch_webpage', false);
+    // 造一条熔断记录：连续 15 次失败（v7.13 默认阈值）
+    for (let i = 0; i < 15; i += 1) services.breakers.recordResult('fetch_webpage', false);
     expect(services.breakers.isTripped('fetch_webpage')).toBe(true);
 
     const tripped = await listBreakers(new Request('http://x'));
@@ -169,7 +167,7 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].name).toBe('fetch_webpage');
     expect(rows[0].status).toBe('open');
-    expect(rows[0].failures).toBe(3);
+    expect(rows[0].failures).toBe(15);
 
     // 重置
     const reset = await resetBreaker(jsonRequest({ name: 'fetch_webpage' }));

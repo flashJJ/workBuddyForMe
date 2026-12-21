@@ -14,7 +14,7 @@ import {
 } from '@wbfm/voice';
 import type { DatabaseInstance, SettingsRepository } from '@wbfm/database';
 import {
-  getAvatarSpeakerId,
+  resolveCharacterVoice,
   type VoiceModelFileStatus,
   type VoiceSettings,
 } from '@wbfm/shared/schemas';
@@ -27,6 +27,8 @@ import {
   ttsConfigKey,
 } from './voice-engine-config';
 import { readVrmVoiceOverride } from './voice-avatar-override';
+import { readCharacterVoiceProfile } from './character';
+import { trySynthesizeOnline } from './cloud/online-synthesis';
 import { SynthesisCache, synthesisCacheKey } from './synthesis-cache';
 import { VoiceModelDownloads } from './downloads/voice-model-downloads';
 import { VoiceCloudTts } from './cloud/voice-cloud-tts';
@@ -99,9 +101,14 @@ export class VoiceRuntime {
     this.downloads.cancelDownload(kind, ttsModel);
   }
 
-  /** 单句合成：显式 sid → 角色绑定（含导入 VRM）→ 默认；短句命中缓存。 */
-  async synthesize(text: string, speakerId?: number, speed?: number): Promise<SynthResult> {
-    return this.synthesizeInternal(text, speakerId, speed);
+  /** 单句合成：显式 sid → 角色卡/绑定 → 默认；短句命中缓存。v7.13 支持按角色上下文取声。 */
+  async synthesize(
+    text: string,
+    speakerId?: number,
+    speed?: number,
+    avatarModelId?: string,
+  ): Promise<SynthResult> {
+    return this.synthesizeInternal(text, speakerId, speed, undefined, undefined, avatarModelId);
   }
 
   /**
@@ -112,8 +119,9 @@ export class VoiceRuntime {
     text: string,
     opts: TtsSynthOptions | undefined,
     sink: TtsChunkSink,
+    avatarModelId?: string,
   ): Promise<SynthResult> {
-    return this.synthesizeInternal(text, opts?.speakerId, opts?.speed, sink, opts?.signal);
+    return this.synthesizeInternal(text, opts?.speakerId, opts?.speed, sink, opts?.signal, avatarModelId);
   }
 
   private async synthesizeInternal(
@@ -122,47 +130,39 @@ export class VoiceRuntime {
     speed?: number,
     sink?: TtsChunkSink,
     signal?: AbortSignal,
+    avatarModelId?: string,
   ): Promise<SynthResult> {
     if (signal?.aborted) throw new VoiceEngineError('tts', '合成已取消');
     const settings = this.settings;
     if (settings.ttsEngine === 'none') {
       throw new VoiceEngineError('tts', '朗读已关闭', '在语音设置中开启朗读或选择本地引擎');
     }
+    // v7.13：按目标角色解析声音卡（角色卡 > 内置预设 > 导入 voice_sid > 应用默认）
+    const targetAvatar = avatarModelId ?? settings.avatarModelId;
+    const selected = resolveCharacterVoice({
+      settings,
+      avatarModelId: targetAvatar,
+      override: readVrmVoiceOverride(this.db, targetAvatar),
+      profile: readCharacterVoiceProfile(this.settingsRepo, targetAvatar),
+    });
+    const synthSpeed = speed ?? selected.speed;
     // 在线引擎优先：逐句 HTTPS 合成，失败自动回退本地（离线兜底）
-    const online = this.cloud.ensure(settings);
-    if (online) {
-      // v4.20：在线引擎支持流式时边收边下发；已下发过分片则不回退，避免重复朗读
-      let emitted = false;
-      const onlineSink: TtsChunkSink = (chunk) => {
-        if (chunk.samples.length > 0) { emitted = true; sink?.(chunk); }
-      };
-      try {
-        const opts = {
-          speed: speed ?? settings.ttsSpeed,
-          ...(signal ? { signal } : {}),
-        };
-        if (online.synthesizeStream) {
-          return requireAudio(await online.synthesizeStream(text, opts, onlineSink));
-        }
-        const result = requireAudio(await online.synthesize(text, opts));
-        onlineSink(result);
-        return result;
-      } catch (error) {
-        if (signal?.aborted || emitted) throw error;
-        console.warn(
-          '[voice:tts] 在线合成失败，回退本地引擎：',
-          (error as Error).message,
-        );
-      }
-    }
+    const onlineResult = await trySynthesizeOnline({
+      cloud: this.cloud,
+      settings,
+      selected,
+      text,
+      synthSpeed,
+      sink,
+      signal,
+    });
+    if (onlineResult) return onlineResult;
     const spec = this.ttsSpec(settings.ttsModel);
-    const avatarModelId = settings.avatarModelId;
-    // 单声模型（Melo/Matcha）固定 sid=0；Kokoro 按角色绑定
+    // 单声模型（Melo/Matcha）固定 sid=0；Kokoro 按角色卡/预设/绑定
     const sid =
       spec.engine === 'melo' || spec.engine === 'matcha'
         ? 0
-        : speakerId ?? getAvatarSpeakerId(avatarModelId, readVrmVoiceOverride(this.db, avatarModelId));
-    const synthSpeed = speed ?? settings.ttsSpeed;
+        : speakerId ?? selected.speakerSid;
 
     // 短句优先命中缓存：与引擎加载无关，试听/问候/剧场重复句可零合成返回
     const cacheKey = synthesisCacheKey(spec.id, sid, synthSpeed, text);

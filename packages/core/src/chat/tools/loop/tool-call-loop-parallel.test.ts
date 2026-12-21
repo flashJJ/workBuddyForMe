@@ -78,7 +78,7 @@ describe('runToolCallLoop：v4.11 同轮联网并发', () => {
     ]);
   });
 
-  it('派发前预占次数：单轮第 4 个抓取被预算直接拒绝', async () => {
+  it('派发前预占次数：单轮第 16 个抓取被预算直接拒绝', async () => {
     let runs = 0;
     const tool = fetchTool((url) => {
       runs += 1;
@@ -87,15 +87,15 @@ describe('runToolCallLoop：v4.11 同轮联网并发', () => {
     const outgoing: ChatMessage[] = [];
     await drain(
       runLoop(
-        callsOf(['a', 'b', 'c', 'd'].map((host) => `https://${host}.com`)),
+        callsOf(Array.from({ length: 16 }, (_, index) => `https://h${index}.com`)),
         tool,
         outgoing,
-        // 节省档：单轮 3 次抓取上限，第 4 个应被预算拒绝
+        // 节省档（v7.13：单轮 15 次抓取上限），第 16 个应被预算拒绝
         { contextWindow: 8_192, researchDepth: 'frugal' },
       ),
     );
 
-    expect(runs).toBe(3);
+    expect(runs).toBe(15);
     expect(outgoing.filter((m) => m.role === 'tool').at(-1)?.content).toContain('已达上限');
   });
 });

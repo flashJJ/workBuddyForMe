@@ -1,4 +1,6 @@
 /** voice 命名空间：语音设置面板 / PTT 与免手麦克风 / 模型下载 / 自检（en 见 voice-en.ts） */
+import { zhVoiceCharacter } from './voice-character';
+
 export const zhVoice = {
   toggle: {
     unavailable: '语音朗读不可用：请在设置中下载离线语音模型',
@@ -119,8 +121,7 @@ export const zhVoice = {
     note: '密钥以密文存本机；朗读文本会发送到腾讯云。网络失败时自动回退本地引擎。',
   },
   preview: {
-    label: '试听',
-    play: '播放',
+    label: '试听', play: '播放',
     defaultText: '你好，我是你的本地语音助手，所有语音都在本机完成。',
     synthFailed: '合成失败（HTTP {status}）',
     playbackFailed: '试听播放失败',
@@ -144,8 +145,7 @@ export const zhVoice = {
     meloNote:
       '当前朗读引擎为单声线模型（MeloTTS / Matcha）：所有角色共用同一中文女声；需要角色专属声线时请在上方「朗读引擎」切回 Kokoro',
     voiceBinding: '绑定声线：Kokoro {voice}（{gender}，sid {sid}/102）· 对话朗读自动使用该声线',
-    femaleVoice: '中文女声',
-    maleVoice: '中文男声',
+    femaleVoice: '中文女声', maleVoice: '中文男声',
     customVoice: '自定义声线',
     modelsNote: '均为 Live2D 官方样本角色（免费素材许可，仅内置不可导入外部模型）；切换后即时生效',
     resourceNote:
@@ -157,9 +157,7 @@ export const zhVoice = {
     petModeNote: '桌宠打开时主窗形象栏自动让位；关闭主窗口不会退出应用，双击桌宠可唤回',
     petSizeLabel: '桌宠大小',
     petSizeHint: '调整桌宠在桌面上的显示大小，切换后立即生效',
-    petSizeSm: '小',
-    petSizeMd: '中',
-    petSizeLg: '大',
+    petSizeSm: '小', petSizeMd: '中', petSizeLg: '大',
     petPresenceTitle: '陪伴与隐私',
     petPresenceLabel: '陪伴信号（实验）',
     petPresenceHint: '只读取鼠标活动、系统空闲与锁屏，不读取键值、窗口标题或屏幕内容；默认关闭，可随时暂停',
@@ -197,6 +195,7 @@ export const zhVoice = {
     chibiLabel: 'Q 版比例',
     chibiHint: '放大头部、缩短腿部（仅 VRM 形象），切换后立即生效',
   },
+  characterVoices: zhVoiceCharacter,
   proactive: {
     title: 'AI 主动说话',
     toggleLabel: '空闲时主动搭话',

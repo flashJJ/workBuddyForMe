@@ -50,30 +50,29 @@ describe('v2.0 关系等级内核（03 契约）', () => {
     expect(levelUps).toBe(1);
   });
 
-  it('日增量上限：intimacy +6/日、trust +3/日后截断，事件仍演算但数值不增', () => {
+  it('日增量上限：intimacy +30/日、trust +15/日后截断，事件仍演算但数值不增', () => {
     let block = defaultRelationshipBlock();
     let relation = R(20, 30);
-    // praise 增量 +2/+1：4 次后 trust 已达 +4 但只给 +3
+    // v7.13 放大为 30/15：三次 (20,10) 请求 → 实际 [20,10]、[10,5]、[0,0]
     const grants: Array<[number, number]> = [];
-    for (let i = 0; i < 4; i++) {
-      const out = applyRelationshipEvent(block, relation, R(2, 1), '2026-10-15');
+    for (let i = 0; i < 3; i++) {
+      const out = applyRelationshipEvent(block, relation, R(20, 10), '2026-10-15');
       grants.push([out.granted.intimacy, out.granted.trust]);
       block = out.block;
       relation = out.relation;
     }
-    expect(grants.map((g) => g[1])).toEqual([1, 1, 1, 0]); // trust 第 4 次被截
-    expect(relation.trust).toBe(33);
-    expect(relation.intimacy).toBe(26); // 4×2=8 请求量，日上限 +6 截断
-    expect(block.dailyGain).toMatchObject({ dayKey: '2026-10-15', trust: 3, intimacy: 6 });
+    expect(grants).toEqual([[20, 10], [10, 5], [0, 0]]);
+    expect(relation).toEqual({ intimacy: 50, trust: 45 });
+    expect(block.dailyGain).toMatchObject({ dayKey: '2026-10-15', trust: 15, intimacy: 30 });
   });
 
   it('跨天 rollover：次日增量重新放行', () => {
     const block = defaultRelationshipBlock();
-    const r1 = applyRelationshipEvent(block, R(50, 50), R(6, 3), '2026-10-15');
-    expect(r1.granted).toEqual({ intimacy: 6, trust: 3 });
-    const capped = applyRelationshipEvent(r1.block, R(56, 53), R(2, 1), '2026-10-15');
-    expect(capped.granted).toEqual({ intimacy: 0, trust: 0 });
-    const nextDay = applyRelationshipEvent(r1.block, R(56, 53), R(2, 1), '2026-10-16');
+    const r1 = applyRelationshipEvent(block, R(50, 50), R(25, 12), '2026-10-15');
+    expect(r1.granted).toEqual({ intimacy: 25, trust: 12 });
+    const capped = applyRelationshipEvent(r1.block, R(75, 62), R(10, 10), '2026-10-15');
+    expect(capped.granted).toEqual({ intimacy: 5, trust: 3 });
+    const nextDay = applyRelationshipEvent(capped.block, R(80, 65), R(2, 1), '2026-10-16');
     expect(nextDay.granted).toEqual({ intimacy: 2, trust: 1 });
     expect(nextDay.block.dailyGain.dayKey).toBe('2026-10-16');
   });
@@ -87,13 +86,13 @@ describe('v2.0 关系等级内核（03 契约）', () => {
 
   it('升级实时发生并抬地板/最高纪录（挚友双门槛：先搭档，次日 trust 补到位再升挚友）', () => {
     const block = defaultRelationshipBlock();
-    // 第一天：84/55 +(6,3) → 90/58。score=77.2 已过 75 但 trust 58<60 → 只到搭档
-    const out = applyRelationshipEvent(block, R(84, 55), R(8, 8), '2026-10-15');
-    expect(out.relation).toEqual({ intimacy: 90, trust: 58 });
+    // v7.13 日上限 30/15：第一天 56/49 + (30,10) → 86/59。score=75.2 已过 75 但 trust 59<60 → 只到搭档
+    const out = applyRelationshipEvent(block, R(56, 49), R(30, 10), '2026-10-15');
+    expect(out.relation).toEqual({ intimacy: 86, trust: 59 });
     expect(displayLevelOf(out.block, out.relation)).toBe(2);
-    // 第二天：trust +3 → 61，双门槛齐 → 挚友
-    const out2 = applyRelationshipEvent(out.block, out.relation, R(0, 3), '2026-10-16');
-    expect(out2.relation.trust).toBe(61);
+    // 第二天：trust +1 → 60，双门槛齐 → 挚友
+    const out2 = applyRelationshipEvent(out.block, out.relation, R(0, 1), '2026-10-16');
+    expect(out2.relation.trust).toBe(60);
     expect(displayLevelOf(out2.block, out2.relation)).toBe(3);
     expect(out2.block.highestLevelEver).toBe(3);
   });

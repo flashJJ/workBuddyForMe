@@ -17,11 +17,11 @@ import {
 const at = (hour: number, minute = 0): Date => new Date(2026, 10, 13, hour, minute);
 
 describe('每日自动生成调度（v6.0 M5：默认开启 + 每日窗口）', () => {
-  it('默认开启、每天 2 场、20:00 窗口；跨天保留配置并清零今日进度', () => {
+  it('默认开启、每天 16 场、20:00 窗口；跨天保留配置并清零今日进度', () => {
     expect(resolveScheduleState(null, '2026-11-13')).toEqual({
       date: '2026-11-13',
       enabled: true,
-      perDay: 2,
+      perDay: PET_SCRIPT_SCHEDULE_LIMITS.defaultPerDay,
       windowHour: 20,
       runsToday: 0,
       lastRunAt: null,
@@ -46,7 +46,7 @@ describe('每日自动生成调度（v6.0 M5：默认开启 + 每日窗口）', 
       lastRunAt: null,
     });
 
-    expect(resolveScheduleState({ perDay: 99 }, 'd').perDay).toBe(
+    expect(resolveScheduleState({ perDay: PET_SCRIPT_SCHEDULE_LIMITS.maxPerDay + 1 }, 'd').perDay).toBe(
       PET_SCRIPT_SCHEDULE_LIMITS.maxPerDay,
     );
     expect(resolveScheduleState({ perDay: -3 }, 'd').perDay).toBe(
@@ -68,7 +68,7 @@ describe('每日自动生成调度（v6.0 M5：默认开启 + 每日窗口）', 
     const state = setScheduleWindowHour(resolveScheduleState(null, 'd'), 0);
     expect(scheduleSummary(state)).toEqual({
       enabled: true,
-      perDay: 2,
+      perDay: PET_SCRIPT_SCHEDULE_LIMITS.defaultPerDay,
       runsToday: 0,
       windowHour: 0,
     });
@@ -85,12 +85,14 @@ describe('每日自动生成调度（v6.0 M5：默认开启 + 每日窗口）', 
 
   it('达到每日次数后当天不再触发', () => {
     let state = setScheduleWindowHour(resolveScheduleState(null, 'd'), 0);
-    for (let index = 0; index < 2; index += 1) {
-      expect(isScheduleDue(state, at(10, index * 40))).toBe(true);
-      state = markScheduleRun(state, at(10, index * 40));
+    const total = state.perDay;
+    for (let index = 0; index < total; index += 1) {
+      const time = new Date(at(0).getTime() + index * 40 * 60_000);
+      expect(isScheduleDue(state, time)).toBe(true);
+      state = markScheduleRun(state, time);
     }
-    expect(state.runsToday).toBe(2);
-    expect(isScheduleDue(state, at(23, 59))).toBe(false);
+    expect(state.runsToday).toBe(total);
+    expect(isScheduleDue(state, new Date(at(0).getTime() + (total + 1) * 40 * 60_000))).toBe(false);
   });
 
   it('次数可配置：调到 1 时当天最多 1 次；调到 0 不再触发', () => {

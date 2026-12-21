@@ -12,6 +12,9 @@ export const ROAMING_PRODUCT_SPEED_DIP_PER_S = 140;
 export const ROAM_DEFAULT_SPAN_DIP = 96;
 /** 产品漫步单程距离：96dip 只够半步，拉长到约 360dip（日常步态 0.9Hz 下约 3 个完整步态周期/6 步）便于观察与连续行走。 */
 export const ROAMING_PRODUCT_SPAN_DIP = 360;
+/** 产品漫步端点歇脚时长与单次出门的折返上限：走两段后回原位休息，不再无限来回。 */
+export const ROAMING_PRODUCT_DWELL_MS = 2400;
+export const ROAMING_PRODUCT_MAX_TURNS = 2;
 
 export interface RoamPoint { x: number; y: number }
 export type RoamState = 'idle' | 'moving' | 'dwelling' | 'paused' | 'returning' | 'stopped';
@@ -44,6 +47,8 @@ export interface RoamStartOptions {
   dwellMs?: number;
   /** v7.9 Task 5：单程到达终点后停止并上报 arrived，不折返停留。 */
   oneWay?: boolean;
+  /** 到达端点后允许转向的次数上限；达到后自动返航 home 并结束（不传=无限往返）。 */
+  maxTurns?: number;
 }
 export interface RoamMotionRequestInput {
   movementId?: string;

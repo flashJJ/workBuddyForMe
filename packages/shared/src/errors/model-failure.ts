@@ -28,8 +28,8 @@ export const MODEL_FAILURE_AUTO_SWITCH: Record<ModelFailureCode, boolean> = {
   unknown: false,
 };
 
-/** 单轮最多自动切换次数（目标为助手配置的唯一备用模型） */
-export const MAX_MODEL_SWITCH_ATTEMPTS = 2;
+/** 单轮最多自动切换次数（目标为助手配置的备用模型链；v7.13：2 → 10） */
+export const MAX_MODEL_SWITCH_ATTEMPTS = 10;
 
 export type ModelFailurePhase = 'before_first_token' | 'after_first_token';
 

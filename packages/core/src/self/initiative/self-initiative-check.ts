@@ -50,7 +50,7 @@ export function canInitiate(
   }
   const dayStart = startOfLocalDayIso(now);
   const sendActions = ['initiative.send', 'review.remind'] as const;
-  const dailyLimit = clampInt(settings.selfInitiativeDailyLimit, 1, 10, 3);
+  const dailyLimit = clampInt(settings.selfInitiativeDailyLimit, 1, 80, 15);
   if (repo.events.countSince(selfKey, sendActions, dayStart) >= dailyLimit) {
     return { allowed: false, reason: 'quota' };
   }

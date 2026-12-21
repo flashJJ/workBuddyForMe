@@ -14,7 +14,7 @@ export function createPetPerformanceBridge(options: {
   programs?: PetProgramStore;
   motions: MotionManifestSource;
 }): PetToolBridge {
-  // 长序列表演可达 30s，不能沿用控制通道默认的 10s 超时
+  // 长序列表演可达 120s（v7.13），不能沿用控制通道默认的 10s 超时
   const client = createPetChannelClient({ timeoutMs: PET_PERFORM_REQUEST_TIMEOUT_MS });
   return {
     capabilities: () => getCurrentPetCapabilityManifest({ motions: options.motions }),

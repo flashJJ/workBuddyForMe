@@ -1,4 +1,6 @@
 /** voice 命名空间英文文案（键结构须与 voice.ts 的 zhVoice 严格一致） */
+import { enVoiceCharacter } from './voice-character-en';
+
 export const enVoice = {
   toggle: {
     unavailable: 'Voice readout unavailable: download the offline voice models in Settings',
@@ -119,8 +121,7 @@ export const enVoice = {
     note: 'Credentials are encrypted locally; readout text is sent to Tencent Cloud. Falls back to the local engine on network failure.',
   },
   preview: {
-    label: 'Preview',
-    play: 'Play',
+    label: 'Preview', play: 'Play',
     defaultText: 'Hi, I am your local voice assistant. All speech is synthesized on this machine.',
     synthFailed: 'Synthesis failed (HTTP {status})',
     playbackFailed: 'Failed to play the preview',
@@ -144,8 +145,7 @@ export const enVoice = {
     meloNote:
       'Current TTS engine is a single-voice model (MeloTTS / Matcha): all characters share the same Chinese female voice. To get per-character voices, switch back to Kokoro under “TTS engine” above',
     voiceBinding: 'Bound voice: Kokoro {voice} ({gender}, sid {sid}/102) · Chat readout uses this voice automatically',
-    femaleVoice: 'Chinese female voice',
-    maleVoice: 'Chinese male voice',
+    femaleVoice: 'Chinese female voice', maleVoice: 'Chinese male voice',
     customVoice: 'custom voice',
     modelsNote: 'All are official Live2D sample characters (free material license, built-in only, no external imports); changes take effect immediately',
     resourceNote:
@@ -157,9 +157,7 @@ export const enVoice = {
     petModeNote: 'While the pet is open the main-window avatar rail yields automatically; closing the main window does not quit the app — double-click the pet to bring it back',
     petSizeLabel: 'Pet size',
     petSizeHint: 'Adjust how large the desktop pet appears; applies immediately',
-    petSizeSm: 'Small',
-    petSizeMd: 'Medium',
-    petSizeLg: 'Large',
+    petSizeSm: 'Small', petSizeMd: 'Medium', petSizeLg: 'Large',
     petPresenceTitle: 'Presence & privacy',
     petPresenceLabel: 'Presence signal (experimental)',
     petPresenceHint: 'Reads only mouse activity, system idle time and lock state — never key values, window titles or screen content. Off by default; pause anytime',
@@ -196,6 +194,7 @@ export const enVoice = {
     chibiLabel: 'Chibi proportions',
     chibiHint: 'Bigger head and shorter legs (VRM avatars only); applies immediately',
   },
+  characterVoices: enVoiceCharacter,
   proactive: {
     title: 'AI proactive speech',
     toggleLabel: 'Proactively chat when idle',

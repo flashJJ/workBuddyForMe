@@ -92,6 +92,21 @@ describe('MotionMixer 长按三段式调度', () => {
     expect(mixer.idleClipName).toBe('idle');
   });
 
+  it('v7.13 gestureEntries 暴露导入条目；playGestureClip 指定 clip 播一次后回待机', () => {
+    const idle = new THREE.AnimationClip('idle', 4, []);
+    const dance = new THREE.AnimationClip('dance', 1, []);
+    const mixer = new MotionMixer(
+      fakeVrm(), [],
+      [poolEntry(idle, 'single', 'g-idle'), poolEntry(dance, 'single', 'g-dance')],
+      null,
+    );
+    expect(mixer.gestureEntries.map((entry) => entry.key)).toEqual(['g-idle', 'g-dance']);
+    expect(mixer.playGestureClip(dance)).toBe(true);
+    expect(mixer.currentClipName).toBe('dance');
+    mixer.update(1.1);
+    expect(mixer.currentClipName).toBe('idle');
+  });
+
   it('directive 非循环 clip 播完回 idle；播放期间禁止轮播/长按/随机触摸手势', () => {
     const idle = new THREE.AnimationClip('idle', 4, []);
     const other = new THREE.AnimationClip('other', 4, []);

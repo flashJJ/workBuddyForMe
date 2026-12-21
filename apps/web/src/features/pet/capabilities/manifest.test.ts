@@ -31,7 +31,7 @@ describe('v6.3 M0：清单与运行时注册表一致', () => {
     expect(manifest.scenes.map((scene) => scene.id)).toEqual(PLAYABLE_SCENES.map((scene) => scene.id));
   });
 
-  it('M4：清单内场戏都能 plan 出步骤、能力齐全且不超过 30s', () => {
+  it('M4：清单内场戏都能 plan 出步骤、能力齐全且不超过 sequence 时长上限', () => {
     for (const entry of manifest.scenes) {
       const scene = BUILT_IN_SCENES.find((item) => item.id === entry.id);
       expect(scene, entry.id).toBeTruthy();

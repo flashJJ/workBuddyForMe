@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { FolderOpen, Send, X } from 'lucide-react';
 import type { AgentPermissionMode } from '@wbfm/shared/schemas';
+import { TASK_MAX_STEPS } from '@wbfm/shared/constants';
 import type { Conversation } from '@wbfm/shared/types';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { Button } from '@/components/ui/button';
@@ -61,7 +62,7 @@ export function TaskStartForm({
   const mutations = useTaskMutations();
   const { data: settings } = useSettings();
   const [goal, setGoal] = React.useState('');
-  const [maxSteps, setMaxSteps] = React.useState(20);
+  const [maxSteps, setMaxSteps] = React.useState(TASK_MAX_STEPS);
   const [mode, setMode] = React.useState<AgentPermissionMode>('confirm_each');
   const [workspacePath, setWorkspacePath] = React.useState('');
   const [fullAccessAck, setFullAccessAck] = React.useState(false);
@@ -175,7 +176,7 @@ export function TaskStartForm({
               value={maxSteps}
               onValueChange={setMaxSteps}
               min={1}
-              max={50}
+              max={250}
               className="shrink-0"
             />
             <Button className="shrink-0" onClick={submit} disabled={mutations.create.isPending}>

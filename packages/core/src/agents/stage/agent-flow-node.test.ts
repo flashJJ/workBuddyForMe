@@ -103,7 +103,7 @@ describe('agent-run-service.startFlowNode（Flow agent 节点）', () => {
     expect(final!.nodeExecutionId).toBe('ag_1');
     expect(final!.conversationId).toBeNull();
     expect(final!.budget.maxRounds).toBe(2);
-    expect(final!.budget.maxSteps).toBe(20); // 未覆盖回落默认
+    expect(final!.budget.maxSteps).toBe(100); // 未覆盖回落默认（v7.13）
     expect(final!.goal).toBe('查证报销制度');
 
     expect(seen[0]!.overrides).toEqual({

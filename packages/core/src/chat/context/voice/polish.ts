@@ -57,7 +57,7 @@ export async function polishWithTarget(
     model: target.model.modelId,
     messages: buildVoicePolishMessages(text),
     temperature: 0,
-    maxTokens: 1024,
+    maxTokens: 4096,
     ...(signal ? { signal } : {}),
   });
   let raw = '';

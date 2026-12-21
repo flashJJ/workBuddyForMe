@@ -100,7 +100,7 @@ function planHasMissingCapability(plan: ReturnType<typeof planPetScene>): boolea
   });
 }
 
-/** v6.4 M4：清单只列桌宠能演出来的场戏（≤30s、至少一步、能力齐全） */
+/** v6.4 M4：清单只列桌宠能演出来的场戏（不超过 sequence 上限、至少一步、能力齐全） */
 export function isPetPlayableScene(scene: Scene): boolean {
   if (sceneDurationMs(scene) > PET_PERFORMANCE_MAX_SEQUENCE_MS) return false;
   const plan = planPetScene(scene, { translate: () => '台词' });

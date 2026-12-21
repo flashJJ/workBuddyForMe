@@ -96,8 +96,8 @@ export const ASSISTANT_ENABLED_TOOLS_MAX = 128;
 export const ASSISTANT_SKILL_NAMES_MAX = 20;
 export const ASSISTANT_KNOWLEDGE_BASES_MAX = 10;
 
-/** v4.19：助手级备用模型链上限（顺序即切换顺序）；v4.20 由 3 放宽到 5 */
-export const ASSISTANT_FALLBACK_MODELS_MAX = 5;
+/** v4.19：助手级备用模型链上限（顺序即切换顺序）；v4.20 由 3 放宽到 5；v7.13 放宽到 25 */
+export const ASSISTANT_FALLBACK_MODELS_MAX = 25;
 
 /**
  * v0.6 M3 本地技能包（声明式 Skill）：
@@ -124,8 +124,8 @@ export const SKILL_MAX_EXAMPLES = 10;
 export const MCP_CONNECT_TIMEOUT_MS = 60_000;
 /** tools/list 超时 */
 export const MCP_LIST_TIMEOUT_MS = 10_000;
-/** MCP 工具调用默认超时（覆盖内置 TOOL_TIMEOUT_MS；文件检索类操作可能较慢） */
-export const MCP_CALL_TIMEOUT_MS = 60_000;
+/** MCP 工具调用默认超时（覆盖内置 TOOL_TIMEOUT_MS；v7.13：60s → 120s） */
+export const MCP_CALL_TIMEOUT_MS = 120_000;
 /** v7.10 Task 5：MCP 取消通知后等待服务端确认的有界宽限（超时后写调用记 outcome_unknown） */
 export const MCP_CANCEL_GRACE_MS = 500;
 /** stdio 子进程优雅退出等待（超时后强杀） */
@@ -158,11 +158,11 @@ export const ARTIFACT_EXTENSION_BY_FORMAT: Record<ArtifactFormat, string> = {
   md: 'md',
 };
 
-/** 工具调用安全护栏常量 */
-export const MAX_TOOL_ROUNDS = 5;
-export const TOOL_TIMEOUT_MS = 15_000;
-/** v0.6 M4：熔断——连续失败超过此值后自动停用工具 */
-export const TOOL_BREAKER_FAILURE_THRESHOLD = 3;
+/** 工具调用安全护栏常量（v7.13 分类放大：轮数 8×、熔断阈值 5×、超时 2×） */
+export const MAX_TOOL_ROUNDS = 40;
+export const TOOL_TIMEOUT_MS = 30_000;
+/** v0.6 M4：熔断——连续失败超过此值后自动停用工具（v7.13：3 → 15） */
+export const TOOL_BREAKER_FAILURE_THRESHOLD = 15;
 /** v0.6 M4：熔断冷却时间（5 分钟后半开重试） */
 export const TOOL_BREAKER_COOLDOWN_MS = 5 * 60_000;
 /**
@@ -191,19 +191,20 @@ export interface ResearchDepthPreset {
 }
 
 export const RESEARCH_DEPTH_PRESETS: Record<ResearchDepth, ResearchDepthPreset> = {
-  frugal: { toolResultRatio: 0.08, maxWebSearch: 2, maxFetch: 3, perPageChars: 8_000 },
-  standard: { toolResultRatio: 0.15, maxWebSearch: 4, maxFetch: 6, perPageChars: 12_000 },
-  deep: { toolResultRatio: 0.3, maxWebSearch: 8, maxFetch: 12, perPageChars: 16_000 },
+  // v7.13：检索次数 5×、单页字符 2×（窗口占比保持不变）
+  frugal: { toolResultRatio: 0.08, maxWebSearch: 10, maxFetch: 15, perPageChars: 16_000 },
+  standard: { toolResultRatio: 0.15, maxWebSearch: 20, maxFetch: 30, perPageChars: 24_000 },
+  deep: { toolResultRatio: 0.3, maxWebSearch: 40, maxFetch: 60, perPageChars: 32_000 },
 };
 
-/** 工具结果 token 预算绝对上限：1M 窗口下也不无限放大成本 */
-export const TOOL_RESULT_TOKEN_CAP = 200_000;
+/** 工具结果 token 预算绝对上限：1M 窗口下也不无限放大成本（v7.13：200k → 1M） */
+export const TOOL_RESULT_TOKEN_CAP = 1_000_000;
 /** 硬保险丝倍数：累计超过预算 ×3 才拒绝新的联网调用（防护 MCP 巨量输出） */
 export const TOOL_RESULT_HARD_MULTIPLIER = 3;
 
-/** 回合级网页缓存上限：单页字符数与页数（LRU） */
-export const WEB_PAGE_CACHE_MAX_CHARS = 200_000;
-export const WEB_PAGE_CACHE_MAX_PAGES = 12;
+/** 回合级网页缓存上限：单页字符数与页数（LRU；v7.13：20 万→100 万字符、12→60 页） */
+export const WEB_PAGE_CACHE_MAX_CHARS = 1_000_000;
+export const WEB_PAGE_CACHE_MAX_PAGES = 60;
 /** 分层抓取首块默认字符数（未配置档位时） */
 export const WEB_FETCH_FIRST_CHUNK_CHARS = 8_000;
 

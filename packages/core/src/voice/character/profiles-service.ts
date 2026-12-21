@@ -1,0 +1,89 @@
+/**
+ * v7.13：按角色声音参数卡服务（settings_kv 的 voice-profiles 键，无 schema 迁移）。
+ * 负责读取/净化、单角色覆盖更新/恢复默认、以及 GET/PUT 视图组装。
+ */
+import type { SettingsRepository } from '@wbfm/database';
+import {
+  BUILTIN_CHARACTER_VOICE_PRESETS,
+  CHARACTER_VOICE_PROFILE_LIMITS,
+  sanitizeCharacterVoiceProfile,
+  sanitizeVoiceProfilesState,
+  voiceProfileUpdateSchema,
+  type CharacterVoiceProfile,
+  type CharacterVoiceProfileInput,
+  type VoiceProfilesState,
+  type VoiceProfilesView,
+  type VoiceSettings,
+} from '@wbfm/shared/schemas';
+
+export const VOICE_PROFILES_KEY = 'voice-profiles';
+
+/** 超过最多 64 条角色卡上限 */
+export class VoiceProfileLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'VoiceProfileLimitError';
+  }
+}
+
+export function readVoiceProfilesState(repo: SettingsRepository): VoiceProfilesState {
+  const raw = repo.getJson<unknown>(VOICE_PROFILES_KEY, {});
+  return sanitizeVoiceProfilesState(raw);
+}
+
+export function readCharacterVoiceProfile(
+  repo: SettingsRepository,
+  avatarModelId: string | null | undefined,
+): CharacterVoiceProfile | null {
+  const key = avatarModelId?.trim();
+  if (!key) return null;
+  return readVoiceProfilesState(repo).profiles[key] ?? null;
+}
+
+export function updateCharacterVoiceProfile(
+  repo: SettingsRepository,
+  input: { avatarModelId: string; profile: CharacterVoiceProfileInput | null },
+  now: number = Date.now(),
+): VoiceProfilesState {
+  const parsed = voiceProfileUpdateSchema.parse(input);
+  const current = readVoiceProfilesState(repo);
+  const profiles = { ...current.profiles };
+  const existing = profiles[parsed.avatarModelId];
+  if (parsed.profile === null) {
+    delete profiles[parsed.avatarModelId];
+  } else {
+    const cleaned = sanitizeCharacterVoiceProfile(parsed.profile);
+    if (!cleaned) {
+      delete profiles[parsed.avatarModelId];
+    } else {
+      if (!existing && Object.keys(profiles).length >= CHARACTER_VOICE_PROFILE_LIMITS.maxProfiles) {
+        throw new VoiceProfileLimitError(
+          `最多保存 ${CHARACTER_VOICE_PROFILE_LIMITS.maxProfiles} 个角色声音卡`,
+        );
+      }
+      profiles[parsed.avatarModelId] = { ...cleaned, updatedAt: now };
+    }
+  }
+  const next: VoiceProfilesState = { version: 1, profiles };
+  repo.setJson(VOICE_PROFILES_KEY, next);
+  return next;
+}
+
+export function buildVoiceProfilesView(
+  repo: SettingsRepository,
+  settings: VoiceSettings,
+): VoiceProfilesView {
+  const state = readVoiceProfilesState(repo);
+  return {
+    presets: BUILTIN_CHARACTER_VOICE_PRESETS,
+    profiles: state.profiles,
+    appDefaults: {
+      ttsEngine: settings.ttsEngine,
+      ttsModel: settings.ttsModel,
+      ttsSpeed: settings.ttsSpeed,
+      ttsSpeakerId: settings.ttsSpeakerId,
+      edgeVoice: settings.edgeVoice,
+      tencentVoiceType: settings.tencentVoiceType,
+    },
+  };
+}

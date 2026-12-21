@@ -88,7 +88,10 @@ describe('v7.12 自我人生服务', () => {
     }, { now: NOW });
     expect(result.memoryRecorded).toBe(false);
     expect(result.record).toMatchObject({ actionId: 'chat-invite', outcome: 'declined', score: 0.2 });
-    expect(result.book.events.at(-1)).toMatchObject({ kind: 'interaction:declined' });
+    expect(result.book.events.at(-1)).toMatchObject({
+      kind: 'interaction:declined',
+      summary: '她问能不能聊两句，你说改天吧，她就乖乖等着了。',
+    });
     expect(getDecisionLog(deps, { selfKey: KEY }).entries).toHaveLength(1);
 
     recordLifeDecision(deps, { actionId: 'roam-walk', outcome: 'accepted' }, { selfKey: 'other-self', now: NOW });
@@ -111,16 +114,40 @@ describe('v7.12 自我人生服务', () => {
     expect(thread.status).toBe('developing');
     expect(thread.relatedEventIds).toHaveLength(1);
     const event = completed.book.events.at(-1)!;
-    expect(event).toMatchObject({ kind: 'interaction:completed', threadId });
+    expect(event).toMatchObject({
+      kind: 'interaction:completed',
+      threadId,
+      summary: '你们一起干饭，吃得香喷喷，她又悄悄记下了一笔。',
+    });
     const memories = listSelfMemories(deps, { selfKey: KEY }).memories;
     expect(memories).toHaveLength(1);
     expect(memories[0]).toMatchObject({ kind: 'experience', source: 'extract', status: 'active' });
-    expect(memories[0]!.content).toContain('干饭');
+    expect(memories[0]!.content).toBe('今天和主人一起干饭，我吃得可香了。');
 
     createSettingsService(deps).update({ selfMemoryEnabled: false });
     const silent = recordLifeOutcome(deps, { actionId: 'builtin-eat', outcome: 'completed' }, { now: NOW });
     expect(silent.memoryRecorded).toBe(false);
     expect(listSelfMemories(deps, { selfKey: KEY }).memories).toHaveLength(1);
     expect(getDecisionLog(deps).entries).toHaveLength(2);
+  });
+
+  it('每个动作完成后的口语化记忆都通过第一人称/长度门禁', () => {
+    ensureSelfProfile(deps, { selfKey: KEY });
+    const actionIds = [
+      'scene-play', 'scene-improvise', 'roam-walk', 'theater-open',
+      'memory-share', 'desire-share', 'chat-invite', 'builtin-eat', 'builtin-fat',
+    ] as const;
+    for (const actionId of actionIds) {
+      const result = recordLifeOutcome(deps, { actionId, outcome: 'completed' }, { now: NOW });
+      expect(result.memoryRecorded).toBe(true);
+      expect(result.book.events.at(-1)!.summary).toMatch(/^你们.+，她又悄悄记下了一笔。$/);
+    }
+    const memories = listSelfMemories(deps, { selfKey: KEY }).memories;
+    expect(memories).toHaveLength(actionIds.length);
+    for (const memory of memories) {
+      expect(memory.content.startsWith('今天')).toBe(true);
+      expect(memory.content).toContain('我');
+      expect(memory.content.length).toBeLessThanOrEqual(80);
+    }
   });
 });

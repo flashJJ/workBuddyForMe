@@ -8,6 +8,8 @@ import type { PetRoamingSignalSource } from './pet-roaming-signals';
 export interface PetRoamingHost {
   isOpen(): boolean;
   getRoamState(): RoamState;
+  /** v7.13：最近一次停步原因（用于自然归位后进入休息冷却） */
+  getRoamStopReason?(): string | null;
   canStartRoam?(): boolean;
   /** v7.9 Task 6：approach 内部移动占用时，漫游关闭的 sync 不得按 disabled 误停该移动。 */
   isApproachMovementActive?(): boolean;

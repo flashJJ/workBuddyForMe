@@ -73,7 +73,7 @@ export class TencentTtsEngine implements TtsEngine {
     const chunks: Float32Array[] = [];
     for (const part of parts) {
       if (opts?.signal?.aborted) throw new VoiceEngineError('tts', '合成已取消');
-      chunks.push(await this.request(part, opts?.signal));
+      chunks.push(await this.request(part, opts?.signal, opts?.speed ?? this.speed));
     }
     return { samples: concatChunks(chunks), sampleRate: this.sampleRate };
   }
@@ -82,13 +82,13 @@ export class TencentTtsEngine implements TtsEngine {
     /* 无长驻资源 */
   }
 
-  private async request(text: string, signal?: AbortSignal): Promise<Float32Array> {
+  private async request(text: string, signal?: AbortSignal, speed: number = this.speed): Promise<Float32Array> {
     const body = JSON.stringify({
       Text: text,
       SessionId: randomUUID(),
       VoiceType: this.voiceType,
       ModelType: this.modelType,
-      Speed: mapTencentSpeed(this.speed),
+      Speed: mapTencentSpeed(speed),
       Volume: 0,
       PrimaryLanguage: 1,
       SampleRate: this.sampleRate,

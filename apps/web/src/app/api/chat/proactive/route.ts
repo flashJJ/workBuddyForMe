@@ -54,7 +54,13 @@ export const POST = defineRoute(async ({ request, services }) => {
     return sseResponse(
       withVoice(events, {
         tts: {
-          synthesize: (text: string) => runtime.synthesize(text, input.voice?.speakerId),
+          synthesize: (text: string) =>
+            runtime.synthesize(
+              text,
+              input.voice?.speakerId,
+              undefined,
+              input.voice?.avatarModelId,
+            ),
         },
         signal: request.signal,
       }),

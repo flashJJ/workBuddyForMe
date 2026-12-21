@@ -2,9 +2,10 @@
  * v6.3 M3b：导演台时间轴（纯逻辑，可单测）。
  *
  * 用户只排「步骤顺序」，atMs 由本模块按动作估算累积；
- * 超出 30s 的尾部步骤会被截断，UI 据此禁用试演。
+ * 超出 sequence 上限（120s / 40 步）的尾部步骤会被截断，UI 据此禁用试演。
  */
 import {
+  PET_PERFORMANCE_MAX_SEQUENCE_ITEMS,
   PET_PERFORMANCE_MAX_SEQUENCE_MS,
   estimatePerformanceActionMs,
   type PetPerformanceAction,
@@ -22,7 +23,7 @@ export interface DirectorStep {
 export interface BuiltTimeline {
   items: PetSequenceStep[];
   totalMs: number;
-  /** 超出 30s / 超 8 步 / 有步骤被截断 */
+  /** 超出 sequence 时长 / 步数上限 / 有步骤被截断 */
   overflow: boolean;
   reason: string | null;
 }
@@ -58,7 +59,7 @@ export function moveStep(
   return next;
 }
 
-/** 按顺序累积 atMs；截断到 30s，并给出可读原因 */
+/** 按顺序累积 atMs；截断到 sequence 上限，并给出可读原因 */
 export function buildTimeline(steps: readonly DirectorStep[]): BuiltTimeline {
   const items: PetSequenceStep[] = [];
   let cursor = 0;
@@ -78,10 +79,10 @@ export function buildTimeline(steps: readonly DirectorStep[]): BuiltTimeline {
     items.length === 0 ? 0 : cursor + DIRECTOR_TAIL_MS,
   );
   const reason =
-    steps.length > 8
-      ? '最多 8 步，请删减'
+    steps.length > PET_PERFORMANCE_MAX_SEQUENCE_ITEMS
+      ? `最多 ${PET_PERFORMANCE_MAX_SEQUENCE_ITEMS} 步，请删减`
       : truncated || cursor + DIRECTOR_TAIL_MS > PET_PERFORMANCE_MAX_SEQUENCE_MS
-        ? '总时长超过 30s，请删减'
+        ? `总时长超过 ${Math.round(PET_PERFORMANCE_MAX_SEQUENCE_MS / 1000)}s，请删减`
         : null;
   return { items, totalMs, overflow: reason !== null, reason };
 }

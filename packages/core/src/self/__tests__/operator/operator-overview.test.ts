@@ -103,7 +103,7 @@ describe('v5.12 操作者近况：跨助手会话概况', () => {
     expect(block).toContain('别的会话');
   });
 
-  it('最多列出 5 条，且整块不超过字符上限', () => {
+  it('列出近况条目（v7.13 上限 25 条），且整块不超过字符上限', () => {
     const selfAssistantId = createAssistantRepository(db).list()[0]!.id;
     for (let i = 0; i < 8; i += 1) {
       seedConversation(selfAssistantId, `会话${i}`, `2026-11-${20 + i}T09:00:00.000Z`, {
@@ -112,7 +112,7 @@ describe('v5.12 操作者近况：跨助手会话概况', () => {
     }
     const block = buildOperatorOverview(deps, { now: NOW })!;
     const items = block.split('\n').filter((line) => line.startsWith('- '));
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(8);
     expect(block.length).toBeLessThanOrEqual(OPERATOR_OVERVIEW_MAX_CHARS);
   });
 

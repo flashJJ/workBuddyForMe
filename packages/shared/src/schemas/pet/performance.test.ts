@@ -142,12 +142,12 @@ describe('v6.3 M0：表演指令契约', () => {
 });
 
 describe('v6.3 M0：表演预算', () => {
-  it('动作时长估算：say 按字数夹在 1s–15s，动作查表兜底', () => {
+  it('动作时长估算：say 按字数夹在 1s–30s，动作查表兜底', () => {
     const short = petPerformanceCommandSchema.parse({ kind: 'say', text: '嗯' });
-    const long = petPerformanceCommandSchema.parse({ kind: 'say', text: '字'.repeat(120) });
+    const long = petPerformanceCommandSchema.parse({ kind: 'say', text: '字'.repeat(300) });
     if (short.kind !== 'say' || long.kind !== 'say') throw new Error('unreachable');
     expect(estimatePerformanceActionMs(short)).toBe(1_000);
-    expect(estimatePerformanceActionMs(long)).toBe(14_400);
+    expect(estimatePerformanceActionMs(long)).toBe(30_000);
 
     const motion = petPerformanceCommandSchema.parse({ kind: 'motion', id: 'motion.wave' });
     if (motion.kind !== 'motion') throw new Error('unreachable');
@@ -155,10 +155,15 @@ describe('v6.3 M0：表演预算', () => {
     expect(estimatePerformanceActionMs(motion, { motionMs: () => 3_000 })).toBe(3_000);
   });
 
-  it('超出 30s 的 sequence 判定 budget_exceeded，显式 totalMs 可收敛', () => {
+  it('超出 120s 的 sequence 判定 budget_exceeded，显式 totalMs 可收敛', () => {
     const loose = petPerformanceCommandSchema.parse({
       kind: 'sequence',
-      items: [{ atMs: 29_000, directive: { kind: 'say', text: '好久不见', durationMs: 15_000 } }],
+      items: [
+        {
+          atMs: PET_PERFORMANCE_MAX_SEQUENCE_MS - 1_000,
+          directive: { kind: 'say', text: '好久不见', durationMs: 30_000 },
+        },
+      ],
     }) as PetSequenceDirective;
     expect(checkPerformanceBudget(loose)).toMatchObject({ reason: 'budget_exceeded' });
     expect(

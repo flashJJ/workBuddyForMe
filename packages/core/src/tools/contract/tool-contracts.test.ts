@@ -59,11 +59,11 @@ describe('策略与预算常量快照', () => {
     expect(DEFAULT_AGENT_POLICY.defaultMode).toBe('confirm_each');
   });
 
-  it('检索深度三档数值固定', () => {
+  it('检索深度三档数值固定（v7.13：次数 5×、单页 2×）', () => {
     expect(RESEARCH_DEPTH_PRESETS).toEqual({
-      frugal: { toolResultRatio: 0.08, maxWebSearch: 2, maxFetch: 3, perPageChars: 8_000 },
-      standard: { toolResultRatio: 0.15, maxWebSearch: 4, maxFetch: 6, perPageChars: 12_000 },
-      deep: { toolResultRatio: 0.3, maxWebSearch: 8, maxFetch: 12, perPageChars: 16_000 },
+      frugal: { toolResultRatio: 0.08, maxWebSearch: 10, maxFetch: 15, perPageChars: 16_000 },
+      standard: { toolResultRatio: 0.15, maxWebSearch: 20, maxFetch: 30, perPageChars: 24_000 },
+      deep: { toolResultRatio: 0.3, maxWebSearch: 40, maxFetch: 60, perPageChars: 32_000 },
     });
   });
 
@@ -71,7 +71,7 @@ describe('策略与预算常量快照', () => {
     expect(resolveToolTurnLimits(8_192, 'standard').toolResultTokens).toBe(2_880);
     expect(resolveToolTurnLimits(128_000, 'standard').toolResultTokens).toBe(17_280);
     expect(resolveToolTurnLimits(1_000_000, 'standard').toolResultTokens).toBe(135_000);
-    // 深度档 1M 理论 270K，被 200K 硬顶截断
-    expect(resolveToolTurnLimits(1_000_000, 'deep').toolResultTokens).toBe(200_000);
+    // 深度档 1M 理论 270K，低于 1M 硬顶（v7.13 放大）
+    expect(resolveToolTurnLimits(1_000_000, 'deep').toolResultTokens).toBe(270_000);
   });
 });

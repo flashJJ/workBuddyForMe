@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Scene } from '@wbfm/shared/schemas';
+import { BUILT_IN_SCENES } from '@/features/avatar/registry';
 import { getPetCapabilityManifest } from '../../../capabilities/manifest';
 import { fakeBridge, flush, setup } from '../directive-test-fixtures';
 import type { PetDirectiveDebugApi } from '../runtime/debug';
@@ -49,23 +51,37 @@ describe('v6.4 M4：场戏指令', () => {
     );
   });
 
-  it('超出 30s 的场戏回 budget_exceeded', async () => {
-    const { bridge, report, emit } = fakeBridge();
-    setup(bridge);
-    await act(async () => {
-      emit({
-        requestId: 'scene-long',
-        command: { kind: 'scene', sceneId: 'show.dialogue.sample' },
-      });
-      await flush();
+  it('超出 120s 的场戏回 budget_exceeded，且不登记 claims', async () => {
+    const scenes = BUILT_IN_SCENES as unknown as Scene[];
+    const base = scenes.find((scene) => scene.id === 'show.dialogue.sample');
+    if (!base?.beats) throw new Error('missing show.dialogue.sample');
+    // v7.13：预算放大到 120s，90s 内置样例已可执行；用平移 beats 的合成场戏覆盖超预算分支
+    scenes.push({
+      ...base,
+      id: 'scene.over-budget',
+      beats: base.beats.map((beat) => ({ ...beat, at: beat.at + 125_000 })),
     });
-    expect(report).toHaveBeenCalledWith(
-      expect.objectContaining({ requestId: 'scene-long', reason: 'budget_exceeded' }),
-    );
-    const debugWindow = window as Window & { __petDirectiveDebug?: PetDirectiveDebugApi };
-    const recent = debugWindow.__petDirectiveDebug?.snapshot().recent.at(-1);
-    expect(recent).toMatchObject({ requestId: 'scene-long', intents: [] });
-    expect(debugWindow.__petDirectiveDebug?.snapshot().session.claims).toEqual([]);
+    try {
+      const { bridge, report, emit } = fakeBridge();
+      setup(bridge);
+      await act(async () => {
+        emit({
+          requestId: 'scene-long',
+          command: { kind: 'scene', sceneId: 'scene.over-budget' },
+        });
+        await flush();
+      });
+      expect(report).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: 'scene-long', reason: 'budget_exceeded' }),
+      );
+      const debugWindow = window as Window & { __petDirectiveDebug?: PetDirectiveDebugApi };
+      const recent = debugWindow.__petDirectiveDebug?.snapshot().recent.at(-1);
+      expect(recent).toMatchObject({ requestId: 'scene-long', intents: [] });
+      expect(debugWindow.__petDirectiveDebug?.snapshot().session.claims).toEqual([]);
+    } finally {
+      const index = scenes.findIndex((scene) => scene.id === 'scene.over-budget');
+      if (index >= 0) scenes.splice(index, 1);
+    }
   });
 
   it('合法场戏的根 claims 逐项关联计划 Intent，并与步骤轨迹同源', async () => {

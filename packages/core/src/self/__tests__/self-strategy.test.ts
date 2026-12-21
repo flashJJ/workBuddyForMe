@@ -121,17 +121,17 @@ describe('v5.8 自学习策略落库', () => {
     expect(actions).toContain('strategy.retire');
   });
 
-  it('active 超过 12 条时退役最弱一条', () => {
-    for (let i = 0; i < 12; i += 1) {
+  it('active 超过 60 条时退役最弱一条', () => {
+    for (let i = 0; i < 60; i += 1) {
       repo.strategies.upsert({
         selfKey: KEY,
         domain: 'topic',
         key: `topic:${i}`,
         statement: `做法 ${i}`,
-        confidence: 0.5 + i * 0.01,
+        confidence: 0.5 + i * 0.001,
       });
     }
-    expect(repo.strategies.countActive(KEY)).toBe(12);
+    expect(repo.strategies.countActive(KEY)).toBe(60);
     recordStrategyOutcome(deps, {
       selfKey: KEY,
       domain: 'timing',
@@ -139,7 +139,7 @@ describe('v5.8 自学习策略落库', () => {
       statement: '新做法。',
       success: true,
     });
-    expect(repo.strategies.countActive(KEY)).toBe(12);
+    expect(repo.strategies.countActive(KEY)).toBe(60);
     expect(repo.strategies.findByKey(KEY, 'topic', 'topic:0')!.status).toBe('retired');
   });
 

@@ -53,6 +53,8 @@ export const chatRequestSchema = z
         tts: z.boolean(),
         /** M4.5：按当前虚拟角色选择说话人 sid（多说话人 TTS）；缺省用全局设置 */
         speakerId: z.number().int().min(0).max(102).optional(),
+        /** v7.13：目标角色上下文（按角色声音卡取声；缺省用当前 avatarModelId） */
+        avatarModelId: z.string().trim().min(1).max(128).optional(),
       })
       .optional(),
   })
@@ -73,6 +75,8 @@ export const proactiveRequestSchema = z.object({
     .object({
       tts: z.boolean(),
       speakerId: z.number().int().min(0).max(102).optional(),
+      /** v7.13：目标角色上下文（按角色声音卡取声；缺省用当前 avatarModelId） */
+      avatarModelId: z.string().trim().min(1).max(128).optional(),
     })
     .optional(),
   /** v5.8：客户端已知的静默上下文（安静/专注/睡眠）；服务端仍以开关与配额为准 */

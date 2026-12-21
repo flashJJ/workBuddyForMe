@@ -25,7 +25,7 @@ export type MotionRotationConfig = IdleRotationConfig;
  * - 动作池 = 内置 daiji + 全部已导入 VRMA（由 vrm-canvas 的 loadMotionPool 组装成
  *   `MotionPoolEntry[]`，再按 `entryKey` 聚合成 `MotionEntry[]`）。
  * - `currentIdleEntry` 是池内当前循环播放的条目；`rotateIdleMotion()` 随机换一条（crossFade）。
- * - `playRandomGesture()` 从池里随机播一条一次性动作（LoopOnce → 播完回待机）。
+ * - `playRandomGesture()/playGestureClip()` 从池里播一次性动作（LoopOnce → 播完回待机）。
  * - **v2.2 M1 段调度**：长按三段式（A → B → C）外迁给 `HoldMotionScheduler`。
  * 只用单 mixer 是必须的：两个 mixer 会争同一批 normalized bone，权重无法混合。
  *
@@ -102,11 +102,11 @@ export class MotionMixer {
 
   /** 动作条目数 */
   get poolSize(): number { return this.entries.length; }
+  /** v7.13：点击动作池可选的已导入动作条目（只读） */
+  get gestureEntries(): readonly MotionEntry[] { return this.entries; }
 
   /** 当前待机 clip 名（调试钩子用） */
-  get idleClipName(): string | null {
-    return this.currentIdleEntry?.loopClip.name ?? null;
-  }
+  get idleClipName(): string | null { return this.currentIdleEntry?.loopClip.name ?? null; }
 
   /** 是否正在播一次性手势或显式 directive */
   get hasGesture(): boolean {
@@ -170,10 +170,9 @@ export class MotionMixer {
 
   /** 从条目池随机播一条一次性动作；池空（且无内嵌 tap clip）时返回 false 交给调用方回落 */
   playRandomGesture(): boolean {
-    if (this.directive.hasClip) return false;
     const entry = this.entries[Math.floor(Math.random() * this.entries.length)] ?? null;
     const clip = entry?.loopClip ?? this.tapClip;
-    return clip ? this.playGestureOnce(clip) : false;
+    return clip ? this.playGestureClip(clip) : false;
   }
 
   // ======= v2.2 M1：长按三段式（A → B → C，委托 HoldMotionScheduler） =======
@@ -232,8 +231,9 @@ export class MotionMixer {
     this.hold.handleFinished(action);
   };
 
-  /** 从条目池播一次手势；播完由 onActionFinished 回到待机 */
-  private playGestureOnce(clip: THREE.AnimationClip): boolean {
+  /** 从条目池播一次手势；播完由 onActionFinished 回到待机（v7.13 点击动作池按条目 clip 指定播放） */
+  playGestureClip(clip: THREE.AnimationClip): boolean {
+    if (this.directive.hasClip) return false;
     const from = this.currentIdleAction;
     const action = this.mixer.clipAction(clip);
     const isCurrentIdle = action === from;

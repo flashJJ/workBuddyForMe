@@ -8,6 +8,7 @@ import { VoiceEngineParams } from './voice-engine-params';
 import { VoiceInputSection } from './voice-input-section';
 import { VoiceQuickStart } from '../voice-quick-start';
 import { AvatarSection } from './avatar-section';
+import { CharacterVoiceCards } from './character/character-voice-cards';
 import { ProactiveSection } from './proactive-section';
 import { MicSelfTest } from './mic-self-test';
 import { Button } from '@/components/ui/button';
@@ -217,6 +218,10 @@ export function VoicePreferencePanel() {
           asrReady={!!modelStatus?.asrReady}
           onPatch={patch}
         />
+      )}
+
+      {mounted && settings && (
+        <CharacterVoiceCards settings={settings} ttsReady={!!modelStatus?.ttsReady} />
       )}
 
       {mounted && settings && (

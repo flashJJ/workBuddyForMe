@@ -39,19 +39,19 @@ describe('v1.8 M3 调优设置：上下文条数 + 全局追加', () => {
     resetDataRootForTest();
   });
 
-  it('默认值：条数 20、追加空串且开关关', () => {
+  it('默认值：条数 100、追加空串且开关关', () => {
     const settings = createSettingsService({ db, cipher }).get();
     expect(settings.contextMessageCount).toBe(DEFAULT_CONTEXT_MESSAGES);
     expect(settings.globalAppendPrompt).toBe('');
     expect(settings.globalAppendPromptEnabled).toBe(false);
   });
 
-  it('边界 2/50 可存；越界 422；超长追加 422', () => {
+  it('边界 2/250 可存；越界 422；超长追加 422', () => {
     const service = createSettingsService({ db, cipher });
     expect(service.update({ contextMessageCount: CONTEXT_MESSAGES_MIN }).contextMessageCount).toBe(2);
-    expect(service.update({ contextMessageCount: CONTEXT_MESSAGES_MAX }).contextMessageCount).toBe(50);
+    expect(service.update({ contextMessageCount: CONTEXT_MESSAGES_MAX }).contextMessageCount).toBe(250);
     expect(settingsUpdateSchema.safeParse({ contextMessageCount: 1 }).success).toBe(false);
-    expect(settingsUpdateSchema.safeParse({ contextMessageCount: 51 }).success).toBe(false);
+    expect(settingsUpdateSchema.safeParse({ contextMessageCount: 251 }).success).toBe(false);
     expect(settingsUpdateSchema.safeParse({ contextMessageCount: 20.5 }).success).toBe(false);
     expect(
       settingsUpdateSchema.safeParse({ globalAppendPrompt: 'x'.repeat(GLOBAL_APPEND_PROMPT_MAX + 1) })
@@ -72,8 +72,9 @@ describe('v1.8 M3 调优设置：上下文条数 + 全局追加', () => {
   it('resolveContextMessageCount 纯函数：非法形态回落默认', () => {
     expect(resolveContextMessageCount(2)).toBe(2);
     expect(resolveContextMessageCount(50)).toBe(50);
+    expect(resolveContextMessageCount(CONTEXT_MESSAGES_MAX)).toBe(CONTEXT_MESSAGES_MAX);
     expect(resolveContextMessageCount(1)).toBe(DEFAULT_CONTEXT_MESSAGES);
-    expect(resolveContextMessageCount(51)).toBe(DEFAULT_CONTEXT_MESSAGES);
+    expect(resolveContextMessageCount(CONTEXT_MESSAGES_MAX + 1)).toBe(DEFAULT_CONTEXT_MESSAGES);
     expect(resolveContextMessageCount(2.4)).toBe(DEFAULT_CONTEXT_MESSAGES);
     expect(resolveContextMessageCount(null)).toBe(DEFAULT_CONTEXT_MESSAGES);
     expect(resolveContextMessageCount(undefined)).toBe(DEFAULT_CONTEXT_MESSAGES);

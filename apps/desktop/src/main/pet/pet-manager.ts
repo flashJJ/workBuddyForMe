@@ -25,7 +25,7 @@ import {
   type PetStatusResponse,
 } from '@wbfm/shared/schemas';
 import { PetClickThroughController } from './pet-penetration';
-import { loadPetState, savePetState, type PetState, type Rect } from './pet-state';
+import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
 import { readPetSpatialContext } from './spatial/context';
 import { ExternalAttentionRelay } from './spatial/external-target';
@@ -50,7 +50,7 @@ import { PetDirectiveRelay } from './directive/pet-directive';
 import { createPetMotionControllers } from './motion/pet-motion';
 import type { RoamSnapshot, RoamStartOptions, PetRoamingController } from './motion/pet-roaming';
 import {
-  buildCrossDisplayRoamPath, displayWorkAreasDip,
+  ROAMING_PRODUCT_DWELL_MS, ROAMING_PRODUCT_MAX_TURNS,
   ROAMING_PRODUCT_SPAN_DIP, ROAMING_PRODUCT_SPEED_DIP_PER_S,
 } from './motion/pet-roaming-path';
 import type {
@@ -165,20 +165,6 @@ export class PetManager {
     }
   }
 
-  /** 全部显示器 DIP 工作区：优先共享 geometry，缺省回退 Electron screen（生产 index 未传 reader）。 */
-  private readCrossDisplayAreas(): Rect[] {
-    const fromGeometry = displayWorkAreasDip(this.readDisplayGeometry()?.displays);
-    if (fromGeometry.length) return fromGeometry;
-    try {
-      if (typeof screen?.getAllDisplays === 'function') {
-        return screen.getAllDisplays().map((d) => ({
-          x: d.workArea.x, y: d.workArea.y, width: d.workArea.width, height: d.workArea.height,
-        }));
-      }
-    } catch { /* 测试/无屏环境回退单屏 */ }
-    return [];
-  }
-
   constructor(private readonly deps: PetManagerDeps) {
     this.displayGeometryReader = deps.getDisplayGeometry ?? null;
     this.state = loadPetState(deps.userDataDir);
@@ -271,6 +257,7 @@ export class PetManager {
       host: {
         isOpen: () => this.isOpen(),
         getRoamState: () => this.roam.snapshot().state,
+        getRoamStopReason: () => this.roam.snapshot().stopReason,
         canStartRoam: () => {
           const phase = this.approach?.currentEvent()?.snapshot.phase;
           return phase === undefined || phase === 'idle' || phase === 'stopped';
@@ -278,6 +265,7 @@ export class PetManager {
         isApproachMovementActive: () => this.approach?.currentEvent()?.snapshot.phase === 'approaching',
         startRoam: () => this.startRoam({
           speedDip: ROAMING_PRODUCT_SPEED_DIP_PER_S, spanDip: ROAMING_PRODUCT_SPAN_DIP,
+          dwellMs: ROAMING_PRODUCT_DWELL_MS, maxTurns: ROAMING_PRODUCT_MAX_TURNS,
         }),
         pauseRoam: (reason) => this.pauseRoam(reason),
         resumeRoam: () => this.resumeRoam(),
@@ -417,13 +405,8 @@ export class PetManager {
   startRoam(options: RoamStartOptions = {}): boolean {
     const win = this.win;
     if (!win || win.isDestroyed()) return false;
-    let next = options;
-    if (!options.pathDip) {
-      // 多显示器时自动扩成跨屏底部安全通道（单屏仍用 buildBottomRoamPath/spanDip）
-      const cross = buildCrossDisplayRoamPath(win.getBounds(), this.runtime.windowSize(), this.readCrossDisplayAreas());
-      if (cross) next = { ...options, pathDip: cross, crossDisplay: true, allowedDisplayId: null };
-    }
-    return this.roam.start(win, next);
+    // v7.13：严格按 current-display 在当前显示器内漫步，不再自动扩成跨屏通道
+    return this.roam.start(win, options);
   }
 
   stopRoam(reason = 'stopped'): void {
@@ -477,6 +460,11 @@ export class PetManager {
   /** 渲染层步态因行为/脚本/手势/坐姿等让位时暂停窗移，避免“窗口在走但角色待机” */
   reportRoamingBlocked(blocked: boolean): void {
     this.roamSupervisor.setRendererBlocked(blocked);
+  }
+
+  /** v7.13：点击/征询期间暂缓漫步窗移；0 提前解除 */
+  holdRoaming(durationMs: number): void {
+    this.roamSupervisor.setInteractionHold(durationMs);
   }
 
   isRoamingAvailable(): boolean { return this.roamSupervisor.isAvailable(); }
@@ -1008,6 +996,7 @@ export class PetManager {
         reportRoamingConfig: (raw) => this.reportRoamingConfig(raw),
         reportRoamingReady: (ready) => this.reportRoamingReady(ready),
         reportRoamingBlocked: (blocked) => this.reportRoamingBlocked(blocked),
+        holdRoaming: (durationMs) => this.holdRoaming(durationMs),
         returnRoamHome: () => this.returnRoamHomeByUser(),
         requestRoamingNow: () => this.requestRoamingNow(),
         openTheater: () => this.openTheaterFromPet(),

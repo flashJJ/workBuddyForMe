@@ -1,4 +1,4 @@
-import { AGENT_BUDGET_DEFAULTS } from '@wbfm/shared/schemas';
+import { AGENT_BUDGET_BOUNDS, AGENT_BUDGET_DEFAULTS } from '@wbfm/shared/schemas';
 import { describe, expect, it } from 'vitest';
 import {
   advanceRound,
@@ -42,14 +42,18 @@ describe('agents/budget 三重预算纯函数', () => {
     expect(s.promptTokens).toBe(99);
   });
 
-  it('轮次触顶：默认 3 轮，进入第 3 轮序号即停', () => {
+  it('轮次触顶：默认 15 轮，进入第 15 轮序号即停', () => {
     let s = createBudgetState();
     expect(exceededReason(s)).toBeNull();
-    s = advanceRound(s); // 1
-    s = advanceRound(s); // 2
-    expect(shouldStop(s)).toBe(false);
-    s = advanceRound(s); // 3（=maxRounds）
-    expect(exceededReason(s)).toEqual({ kind: 'rounds', used: 3, limit: 3 });
+    for (let round = 1; round <= AGENT_BUDGET_DEFAULTS.maxRounds; round += 1) {
+      s = advanceRound(s);
+      if (round < AGENT_BUDGET_DEFAULTS.maxRounds) expect(shouldStop(s)).toBe(false);
+    }
+    expect(exceededReason(s)).toEqual({
+      kind: 'rounds',
+      used: AGENT_BUDGET_DEFAULTS.maxRounds,
+      limit: AGENT_BUDGET_DEFAULTS.maxRounds,
+    });
   });
 
   it('步数触顶：达到上限即停', () => {
@@ -88,13 +92,20 @@ describe('agents/budget 三重预算纯函数', () => {
   it('isBudgetWithinBounds 拒绝越界配置', () => {
     expect(isBudgetWithinBounds(AGENT_BUDGET_DEFAULTS)).toBe(true);
     expect(isBudgetWithinBounds({ ...AGENT_BUDGET_DEFAULTS, maxRounds: 0 })).toBe(false);
-    expect(isBudgetWithinBounds({ ...AGENT_BUDGET_DEFAULTS, maxRounds: 6 })).toBe(false);
-    expect(isBudgetWithinBounds({ ...AGENT_BUDGET_DEFAULTS, maxSteps: 51 })).toBe(false);
+    expect(
+      isBudgetWithinBounds({ ...AGENT_BUDGET_DEFAULTS, maxRounds: AGENT_BUDGET_BOUNDS.maxRounds.max + 1 }),
+    ).toBe(false);
+    expect(
+      isBudgetWithinBounds({ ...AGENT_BUDGET_DEFAULTS, maxSteps: AGENT_BUDGET_BOUNDS.maxSteps.max + 1 }),
+    ).toBe(false);
     expect(
       isBudgetWithinBounds({ ...AGENT_BUDGET_DEFAULTS, maxTotalTokens: 999 }),
     ).toBe(false);
     expect(
-      isBudgetWithinBounds({ ...AGENT_BUDGET_DEFAULTS, maxTotalTokens: 200_001 }),
+      isBudgetWithinBounds({
+        ...AGENT_BUDGET_DEFAULTS,
+        maxTotalTokens: AGENT_BUDGET_BOUNDS.maxTotalTokens.max + 1,
+      }),
     ).toBe(false);
   });
 });

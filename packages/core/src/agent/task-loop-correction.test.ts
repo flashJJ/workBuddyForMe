@@ -78,7 +78,7 @@ describe('task-loop 零检索收尾强制纠正', () => {
     expect(runtime.resolveTool('knowledge_search')?.tool.run).toHaveBeenCalledTimes(1);
   });
 
-  it('纠正达宽限上限（2 次）后仍坚持 fail：尊重终态，防死循环', async () => {
+  it('纠正达宽限上限（10 次）后仍坚持 fail：尊重终态，防死循环', async () => {
     const runtime = makeRuntime({
       knowledge_search: mockTool('knowledge_search', 'read', async () => ({
         ok: true,
@@ -106,7 +106,7 @@ describe('task-loop 零检索收尾强制纠正', () => {
 
     expect(final.status).toBe('failed');
     const steps = createTaskRunRepository(db).listSteps(run.id);
-    expect(steps.filter((s) => toModelText(s.reason).includes('强制纠正'))).toHaveLength(2);
+    expect(steps.filter((s) => toModelText(s.reason).includes('强制纠正'))).toHaveLength(10);
     expect(runtime.resolveTool('knowledge_search')?.tool.run).not.toHaveBeenCalled();
   });
 

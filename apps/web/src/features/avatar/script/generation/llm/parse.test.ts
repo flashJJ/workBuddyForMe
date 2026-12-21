@@ -106,7 +106,7 @@ describe('生成场景解析（P8.3）', () => {
     };
     expect(parseGeneratedScene(JSON.stringify(short)).issues.join('')).toContain('不能早于');
 
-    const long = withBeat({ at: 200_000 }, VALID.beats.length - 1);
+    const long = withBeat({ at: 310_000 }, VALID.beats.length - 1);
     expect(parseGeneratedScene(JSON.stringify(long)).scene).toBeNull();
 
     const shortCooldown = clone({ cooldownMs: 60_000 });

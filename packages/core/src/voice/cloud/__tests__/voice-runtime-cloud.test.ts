@@ -136,7 +136,7 @@ describe('VoiceRuntime 在线 TTS 选择与回退', () => {
     const result = await runtime.synthesize('你好');
 
     expect(result.samples[0]).toBeCloseTo(0.4);
-    expect(h.edgeOptions[0]).toMatchObject({ voice: DEFAULT_VOICE_SETTINGS.edgeVoice });
+    expect(h.edgeOptions[0]).toMatchObject({ voice: 'zh-CN-YunxiNeural' });
     expect(h.cloudSynth).not.toHaveBeenCalled();
     expect(h.createLocal).not.toHaveBeenCalled();
     await expect(runtime.getModelStatus()).resolves.toMatchObject({

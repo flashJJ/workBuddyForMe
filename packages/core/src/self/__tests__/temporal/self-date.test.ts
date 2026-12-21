@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SELF_DATE_MAX_TOTAL } from '@wbfm/shared/constants';
 import { createDatabase, type DatabaseInstance } from '@wbfm/database';
 import { createWebCipher } from '../../../secrets/cipher';
 import type { ServiceDeps } from '../../../services/base/deps';
@@ -100,12 +101,12 @@ describe('v5.10 纪念日 CRUD', () => {
     ).toThrow();
   });
 
-  it('上限 20 条：第 21 条返回 limit', () => {
-    for (let i = 0; i < 20; i += 1) {
+  it('上限 100 条（v7.13）：超出返回 limit', () => {
+    for (let i = 0; i < SELF_DATE_MAX_TOTAL; i += 1) {
       createSelfDate(deps, { title: `日子 ${i}`, month: 1, day: 1 }, { selfKey: KEY });
     }
     try {
-      createSelfDate(deps, { title: '第 21 条', month: 1, day: 1 }, { selfKey: KEY });
+      createSelfDate(deps, { title: '超出上限', month: 1, day: 1 }, { selfKey: KEY });
       throw new Error('should throw');
     } catch (error) {
       expect((error as { details?: { reason?: string } }).details?.reason).toBe('limit');

@@ -13,18 +13,18 @@ import { showTypeSchema } from './show';
 export const PET_SCRIPT_GENERATED_PREFIX = 'gen.';
 
 export const PET_SCRIPT_GENERATION_LIMITS = {
-  /** 每日最多调用次数（失败也计数） */
-  dailyCalls: 8,
-  /** 每日估算 token 上限（按字符数粗略折算） */
-  dailyTokens: 60_000,
-  /** 单场 beat 数下限/上限（1–3 分钟需要足够多的节点） */
+  /** 每日最多调用次数（失败也计数；v7.13：8 → 64，8×） */
+  dailyCalls: 64,
+  /** 每日估算 token 上限（按字符数粗略折算；v7.13：60,000 → 480,000） */
+  dailyTokens: 480_000,
+  /** 单场 beat 数下限/上限（v7.13：上限 80 → 200） */
   minBeats: 8,
-  maxBeats: 80,
-  /** 单场时长下限/上限：最后一条 beat 必须落在这个区间 */
+  maxBeats: 200,
+  /** 单场时长下限/上限：最后一条 beat 必须落在这个区间（v7.13：上限 180s → 300s） */
   minDurationMs: 60_000,
-  maxDurationMs: 180_000,
-  /** 队列里最多保留的生成场景数 */
-  maxQueue: 10,
+  maxDurationMs: 300_000,
+  /** 队列里最多保留的生成场景数（v7.13：10 → 50，5×） */
+  maxQueue: 50,
 } as const;
 
 export const petScriptGenerationRequestSchema = z.object({
@@ -189,9 +189,10 @@ export interface PetScriptJournalDay {
 
 /** P8.8：主动播放预算（空闲触发、每日场次上限、勿扰与去重） */
 export const PET_SCRIPT_PLAYBACK_LIMITS = {
-  defaultPerDay: 3,
+  /* v7.13：每日场次 8×（3 → 24，可配上限 10 → 80），空闲门槛保持 */
+  defaultPerDay: 24,
   minPerDay: 0,
-  maxPerDay: 10,
+  maxPerDay: 80,
   defaultIdleMinutes: 10,
   minIdleMinutes: 1,
   maxIdleMinutes: 120,

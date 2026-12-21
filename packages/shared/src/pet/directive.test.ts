@@ -26,15 +26,15 @@ describe('v6.3 M2：指令超时估算', () => {
     expect(directiveTimeoutMs({ kind: 'motion', id: 'motion.wave' })).toBe(7_000);
   });
 
-  it('长 once VRMA 按 30s 上限留余量；loop 与普通 motion 保持原预算', () => {
-    expect(directiveTimeoutMs({ kind: 'motion', id: 'vrma:long' })).toBe(35_000);
-    expect(directiveTimeoutMs({ kind: 'motion', id: 'motion:long.vrma' })).toBe(35_000);
+  it('长 once VRMA 按 120s 上限留余量；loop 与普通 motion 保持原预算', () => {
+    expect(directiveTimeoutMs({ kind: 'motion', id: 'vrma:long' })).toBe(125_000);
+    expect(directiveTimeoutMs({ kind: 'motion', id: 'motion:long.vrma' })).toBe(125_000);
     expect(directiveTimeoutMs({ kind: 'motion', id: 'vrma:loop', loop: true })).toBe(7_000);
     expect(directiveTimeoutMs({ kind: 'motion', id: 'motion.wave' })).toBe(7_000);
     expect(directiveTimeoutMs({
       kind: 'sequence', totalMs: 2_000,
       items: [{ atMs: 0, directive: { kind: 'motion', id: 'vrma:long' } }],
-    })).toBe(35_000);
+    })).toBe(125_000);
   });
 
   it('显式 totalMs 不能截短 sit 的主进程等待预算', () => {

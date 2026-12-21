@@ -82,6 +82,8 @@ export interface PetIpcActions {
   reportRoamingReady?(ready: boolean): void;
   /** 桌宠窗上报步态因行为/脚本/坐姿等让位（布尔；未实现时忽略） */
   reportRoamingBlocked?(blocked: boolean): void;
+  /** v7.13：点击/征询期间暂缓窗移（毫秒；0 提前解除） */
+  holdRoaming?(durationMs: number): void;
   /** v7.8 Task 6：主窗设置“停止并回到默认位置” */
   returnRoamHome(): boolean;
   /** v7.12：桌宠主动提议“现在去散步”（仅已开启漫步时生效） */
@@ -208,6 +210,9 @@ export function registerPetIpc(
   });
   ipc.on('pet:roaming-blocked', (event, raw) => {
     if (guards.fromPet(event.sender) && typeof raw === 'boolean') actions.reportRoamingBlocked?.(raw);
+  });
+  ipc.on('pet:roaming-hold', (event, raw) => {
+    if (guards.fromPet(event.sender) && typeof raw === 'number' && Number.isFinite(raw)) actions.holdRoaming?.(raw);
   });
   ipc.handle('pet:roaming-return-home', (event) =>
     guards.fromMain(event.sender) ? actions.returnRoamHome() : false);

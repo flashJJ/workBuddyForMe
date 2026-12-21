@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildPetCapabilityManifest,
+  PET_PERFORMANCE_MAX_CALLS_PER_TURN,
+  PET_PERFORMANCE_MAX_SEQUENCE_MS,
   type PetPerformanceCommand,
   type PetPerformanceReceipt,
 } from '@wbfm/shared/schemas';
@@ -102,32 +104,41 @@ describe('v6.3 M3：桌宠内部工具', () => {
     expect(JSON.parse(result.output)).toMatchObject({ reason: 'unknown_capability' });
   });
 
-  it('每轮最多 3 次表演调用', async () => {
+  it('每轮最多 24 次表演调用', async () => {
     const { ctx, perform } = context();
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < PET_PERFORMANCE_MAX_CALLS_PER_TURN; index += 1) {
       expect((await petSayTool.run({ text: `第${index}次` }, ctx)).ok).toBe(true);
     }
-    const fourth = await petSayTool.run({ text: '第四次' }, ctx);
-    expect(fourth.ok).toBe(false);
-    expect(fourth.output).toContain('上限');
-    expect(perform).toHaveBeenCalledTimes(3);
+    const over = await petSayTool.run({ text: '超限' }, ctx);
+    expect(over.ok).toBe(false);
+    expect(over.output).toContain('上限');
+    expect(perform).toHaveBeenCalledTimes(PET_PERFORMANCE_MAX_CALLS_PER_TURN);
   });
 
-  it('每轮最多 1 段 sequence；超预算在执行前拒绝', async () => {
+  it('每轮最多 5 段 sequence；超预算在执行前拒绝', async () => {
     const { ctx, perform } = context();
     const sequence = { items: [{ atMs: 0, directive: { kind: 'say', text: '开演' } }] };
-    expect((await petPerformTool.run(sequence, ctx)).ok).toBe(true);
-    const second = await petPerformTool.run(sequence, ctx);
-    expect(second.ok).toBe(false);
-    expect(second.output).toContain('sequence');
+    for (let index = 0; index < 5; index += 1) {
+      expect((await petPerformTool.run(sequence, ctx)).ok).toBe(true);
+    }
+    const sixth = await petPerformTool.run(sequence, ctx);
+    expect(sixth.ok).toBe(false);
+    expect(sixth.output).toContain('sequence');
 
     const over = await petPerformTool.run(
-      { items: [{ atMs: 30_000, directive: { kind: 'say', text: '好' } }] },
+      {
+        items: [
+          {
+            atMs: PET_PERFORMANCE_MAX_SEQUENCE_MS,
+            directive: { kind: 'say', text: '好', durationMs: 30_000 },
+          },
+        ],
+      },
       ctx,
     );
     expect(over.ok).toBe(false);
     expect(over.output).toContain('budget_exceeded');
-    expect(perform).toHaveBeenCalledTimes(1);
+    expect(perform).toHaveBeenCalledTimes(5);
   });
 
   it('v6.3 M3b：programId 复用节目，缺失时给候选', async () => {

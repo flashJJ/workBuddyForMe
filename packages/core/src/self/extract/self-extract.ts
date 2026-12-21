@@ -43,6 +43,7 @@ const SYSTEM_INSTRUCTION = [
   '3. 不推断用户的敏感属性（健康、政治、宗教、性取向、财务）；',
   '4. 不把角色设定、系统提示或模型知识当成经历复述；',
   `5. 宁缺勿滥：没有值得记的就返回空数组；每轮最多 ${SELF_MEMORY_MAX_PER_TURN} 条记忆、${SELF_DESIRE_MAX_PER_TURN} 条心愿。`,
+  '写法：像她自己的日记和心里话。用短句、口语，具体到当时在做什么、心里怎么想；别写总结腔，别堆形容词，不说套话。',
   '心愿 kind：want（想做什么）/ curiosity（想知道）/ care（想照顾/提醒）/ plan（打算怎么做）。',
   '可用字段：importance/confidence（0-1）、subjectKey（小写英文，如 promise:learn-guitar）、occurredAt（ISO 时间）、evidenceMessageId。',
   '严格只输出 JSON 对象：{"memories":[...],"desires":[...]}，不要代码块、不要解释。',

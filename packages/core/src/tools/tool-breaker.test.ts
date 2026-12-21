@@ -102,11 +102,10 @@ describe('工具熔断器', () => {
     expect(breaker.listTripped()[0]!.status).toBe('half-open');
   });
 
-  it('默认参数：threshold=3 / cooldown=5min 来自 shared 常量', () => {
+  it('默认参数：threshold=15 / cooldown=5min 来自 shared 常量', () => {
     const breaker = createToolBreaker();
-    // 直接行为断言：未注入 threshold 时，3 次连续失败即 trip
-    breaker.recordResult('t', false);
-    breaker.recordResult('t', false);
+    // 直接行为断言：未注入 threshold 时，15 次连续失败才 trip
+    for (let i = 0; i < 14; i += 1) breaker.recordResult('t', false);
     expect(breaker.isTripped('t')).toBe(false);
     breaker.recordResult('t', false);
     expect(breaker.isTripped('t')).toBe(true);

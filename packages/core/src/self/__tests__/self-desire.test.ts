@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SELF_EXPRESSION_DAILY_MAX } from '@wbfm/shared/constants';
 import { createDatabase, createSelfRepository } from '@wbfm/database';
 import type { DatabaseInstance } from '@wbfm/database';
 import { createWebCipher } from '../../secrets/cipher';
@@ -87,9 +88,9 @@ describe('v5.8 心愿与自发表达', () => {
     expect(claimSelfExpression(deps, { selfKey: KEY, now: later })).not.toBeNull();
   });
 
-  it('每日 6 次上限：额度用尽后静默', () => {
+  it('每日 48 次上限：额度用尽后静默', () => {
     seedDesire();
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < SELF_EXPRESSION_DAILY_MAX; i += 1) {
       repo.events.record({
         selfKey: KEY,
         actor: 'self',

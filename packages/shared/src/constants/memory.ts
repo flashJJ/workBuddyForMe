@@ -12,12 +12,12 @@
  *   视为同一记忆，更新合并而非新建；
  * - MEMORY_BLOCK_RESERVE 为注入 system 的记忆块预留空间。
  */
-export const MEMORY_TOP_K = 3;
+export const MEMORY_TOP_K = 15;
 export const MEMORY_RECALL_MAX_DISTANCE = 1.05;
 export const MEMORY_DUPLICATE_MAX_DISTANCE = 0.35;
-export const MEMORY_BLOCK_RESERVE_TOKENS = 512;
-/** 单次回合提取候选记忆的上限，防止小模型输出失控 */
-export const MEMORY_EXTRACT_MAX_ITEMS = 5;
+export const MEMORY_BLOCK_RESERVE_TOKENS = 2048;
+/** 单次回合提取候选记忆的上限，防止小模型输出失控（v7.13：5 → 25） */
+export const MEMORY_EXTRACT_MAX_ITEMS = 25;
 /** 重要性取值范围（模型打分） */
 export const MEMORY_IMPORTANCE_MIN = 0;
 export const MEMORY_IMPORTANCE_MAX = 1;
@@ -69,14 +69,14 @@ export const MEMORY_EVENT_ROLLUP_META_KEY = 'memory_event_rollup_last_at';
  *   每轮最多注入 MEMORY_PINNED_LIMIT 条；
  * - 新鲜度半衰期：事实/偏好 180 天，事件 60 天，共同经历 365 天，约束不衰减。
  */
-export const MEMORY_HYBRID_CANDIDATES = 20;
+export const MEMORY_HYBRID_CANDIDATES = 100;
 export const MEMORY_SEMANTIC_WEIGHT = 0.55;
 export const MEMORY_LEXICAL_WEIGHT = 0.2;
 export const MEMORY_IMPORTANCE_WEIGHT = 0.15;
 export const MEMORY_RECENCY_WEIGHT = 0.1;
 export const MEMORY_RECALL_MIN_SCORE = 0.5;
 export const MEMORY_PINNED_MIN_SCORE = 0.9;
-export const MEMORY_PINNED_LIMIT = 3;
+export const MEMORY_PINNED_LIMIT = 15;
 /** 实时硬约束写入的重要性下限（不调用 LLM，规则命中即高置信） */
 export const MEMORY_CONSTRAINT_MIN_IMPORTANCE = 0.95;
 
@@ -98,8 +98,8 @@ export const MEMORY_HALF_LIFE_DAYS: Record<string, number> = {
  */
 export const MEMORY_EDGE_SAME_SOURCE_WEIGHT = 0.8;
 export const MEMORY_EDGE_CO_TURN_WEIGHT = 0.65;
-export const MEMORY_NEIGHBOR_SEED_LIMIT = 2;
-export const MEMORY_NEIGHBOR_LIMIT = 2;
+export const MEMORY_NEIGHBOR_SEED_LIMIT = 10;
+export const MEMORY_NEIGHBOR_LIMIT = 10;
 
 /** v2.31 观测：邻居召回累计次数与最近一次整理时间（meta 表键） */
 export const MEMORY_NEIGHBOR_META_KEY = 'memory_neighbor_total';
@@ -112,29 +112,29 @@ export const MEMORY_CONSOLIDATE_SCAN_LIMIT = 1000;
  * 路径只允许固定目录；正文存数据库，不落真实文件。
  */
 export const MEMORY_WORKSPACE_ROOT = '/memory';
-export const MEMORY_WORKSPACE_MAX_FILE_BYTES = 65_536;
-export const MEMORY_WORKSPACE_MAX_TOTAL_BYTES = 2_097_152;
-export const MEMORY_WORKSPACE_MAX_FILES = 200;
+export const MEMORY_WORKSPACE_MAX_FILE_BYTES = 262_144;
+export const MEMORY_WORKSPACE_MAX_TOTAL_BYTES = 8_388_608;
+export const MEMORY_WORKSPACE_MAX_FILES = 1_000;
 export const MEMORY_WORKSPACE_MAX_PATH_LENGTH = 160;
 export const MEMORY_WORKSPACE_MAX_DEPTH = 3;
-export const MEMORY_WORKSPACE_MAX_TOOL_OUTPUT_BYTES = 8_192;
+export const MEMORY_WORKSPACE_MAX_TOOL_OUTPUT_BYTES = 32_768;
 export const MEMORY_WORKSPACE_DASHBOARD_MAX_LINES = 200;
 export const MEMORY_WORKSPACE_DASHBOARD_MAX_BYTES = 25_600;
-export const MEMORY_WORKSPACE_DASHBOARD_MAX_TOKENS = 400;
+export const MEMORY_WORKSPACE_DASHBOARD_MAX_TOKENS = 2_000;
 export const MEMORY_WORKSPACE_TOC_MAX_ITEMS = 30;
 export const MEMORY_WORKSPACE_TOC_MAX_TOKENS = 100;
-export const MEMORY_WORKSPACE_RECALL_MAX_ITEMS = 2;
-export const MEMORY_WORKSPACE_RECALL_MAX_TOKENS = 400;
+export const MEMORY_WORKSPACE_RECALL_MAX_ITEMS = 10;
+export const MEMORY_WORKSPACE_RECALL_MAX_TOKENS = 2_000;
 export const MEMORY_WORKSPACE_SNIPPET_MAX_CHARS = 200;
-export const MEMORY_WORKSPACE_REVISION_RETENTION = 50;
+export const MEMORY_WORKSPACE_REVISION_RETENTION = 200;
 export const MEMORY_WORKSPACE_BACKUP_REVISION_LIMIT = 10;
 export const MEMORY_WORKSPACE_EVENT_RETENTION = 1_000;
-export const MEMORY_WORKSPACE_DREAM_MAX_ACTIONS = 10;
+export const MEMORY_WORKSPACE_DREAM_MAX_ACTIONS = 50;
 export const MEMORY_WORKSPACE_DREAM_INTERVAL_MS = 24 * 60 * 60 * 1000;
-export const MEMORY_WORKSPACE_DREAM_MAX_INPUT_TOKENS = 4_000;
-export const MEMORY_WORKSPACE_DREAM_MAX_OUTPUT_TOKENS = 1_000;
+export const MEMORY_WORKSPACE_DREAM_MAX_INPUT_TOKENS = 20_000;
+export const MEMORY_WORKSPACE_DREAM_MAX_OUTPUT_TOKENS = 5_000;
 export const MEMORY_WORKSPACE_DREAM_TIMEOUT_MS = 60_000;
-export const MEMORY_WORKSPACE_DAILY_TOKEN_BUDGET = 20_000;
+export const MEMORY_WORKSPACE_DAILY_TOKEN_BUDGET = 200_000;
 export const MEMORY_WORKSPACE_T1_REVIEW_HOURS = 24;
 export const MEMORY_WORKSPACE_T2_REVIEW_HOURS = 168;
 /** v5.4：Markdown 导入单次最多文件数（zip 内同算） */

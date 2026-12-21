@@ -76,6 +76,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   selfReflectEnabled: true,
   selfIdleExpressionEnabled: true,
   selfInitiativeEnabled: false,
-  selfInitiativeDailyLimit: 3,
+  selfInitiativeDailyLimit: 15,
   selfInitiativeMinGapMinutes: 180,
 };

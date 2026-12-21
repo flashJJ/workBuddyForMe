@@ -189,7 +189,7 @@ export function createLlmPlanner(
         model: target.model.modelId,
         messages: fitted.messages,
         temperature: 0,
-        maxTokens: 1024,
+        maxTokens: 4096,
         ...(signal ? { signal } : {}),
       });
       for await (const chunk of stream) {

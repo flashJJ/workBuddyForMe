@@ -79,7 +79,7 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     expect(final.stepCount).toBe(2);
   });
 
-  it('连续失败上限：动作连续失败 3 次终止，stop_reason=max_failures', async () => {
+  it('连续失败上限：动作连续失败 15 次终止，stop_reason=max_failures', async () => {
     const deps = setup();
     const runtime = makeRuntime({
       screen_snapshot: mockTool('screen_snapshot', 'read', okObserve),
@@ -91,7 +91,7 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
 
     expect(final.status).toBe('failed');
     expect(final.stopReason).toBe('max_failures');
-    expect(final.failureCount).toBe(3);
+    expect(final.failureCount).toBe(15);
   });
 
   it('成功复位连续失败计数（失败→成功→失败不触顶）', async () => {
@@ -250,8 +250,8 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
 
     expect(final.status).toBe('failed');
     expect(final.stopReason).toBe('max_failures');
-    expect(final.failureCount).toBe(3);
-    expect(stepsOf().filter((s) => toModelText(s.error).includes('决策失败'))).toHaveLength(3);
+    expect(final.failureCount).toBe(15);
+    expect(stepsOf().filter((s) => toModelText(s.error).includes('决策失败'))).toHaveLength(15);
   });
 
   it('tool 模式：工具返回正文注入下一次决策观察，模型不再盲调', async () => {

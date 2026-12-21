@@ -39,8 +39,8 @@ describe('v4.18 模型失败分类契约', () => {
     expect(canAutoSwitchModel({ code: 'auth_failed', phase: 'before_first_token' })).toBe(false);
   });
 
-  it('最多自动切换 2 次', () => {
-    expect(MAX_MODEL_SWITCH_ATTEMPTS).toBe(2);
+  it('最多自动切换 10 次', () => {
+    expect(MAX_MODEL_SWITCH_ATTEMPTS).toBe(10);
   });
 
   it('只接受已知错误码', () => {

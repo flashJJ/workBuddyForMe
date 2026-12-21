@@ -95,8 +95,8 @@ describe('M3 记忆提取器', () => {
     ).toThrow();
   });
 
-  it('超过 5 条拒绝（由上游静默）', () => {
-    const items = Array.from({ length: 6 }, () => ({
+  it('超过 25 条拒绝（由上游静默）', () => {
+    const items = Array.from({ length: 26 }, () => ({
       kind: 'fact' as const,
       content: '一条记忆',
       importance: 0.5,

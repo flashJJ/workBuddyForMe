@@ -46,8 +46,8 @@ export type ScriptPropAction = (typeof SCRIPT_PROP_ACTIONS)[number];
 export const M0_IGNORED_CUE_KINDS = ['sound', 'effect', 'emit'] as const;
 export type M0IgnoredCueKind = (typeof M0_IGNORED_CUE_KINDS)[number];
 
-/** v6.0：动作段落上限（超过 8 步建议拆成多条 sequence） */
-export const SEQUENCE_MAX_STEPS = 8;
+/** v6.0：动作段落上限；v7.13 放大到 40 步（与 PET_PERFORMANCE_MAX_SEQUENCE_ITEMS 同口径） */
+export const SEQUENCE_MAX_STEPS = 40;
 export const SEQUENCE_MAX_MS = 180_000;
 export const SEQUENCE_INTERRUPT_POLICIES = ['all', 'none'] as const;
 export type SequenceInterruptPolicy = (typeof SEQUENCE_INTERRUPT_POLICIES)[number];

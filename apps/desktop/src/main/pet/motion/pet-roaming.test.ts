@@ -149,6 +149,27 @@ describe('v7.8 Task 4 底部安全通道漫步（TR-4.2）', () => {
     expect(h.hasTimer()).toBe(false);
   });
 
+  it('v7.13 maxTurns 到点后不无限折返：安全回到 home 并 idle/returned 结束', () => {
+    const h = createHarness();
+    h.setBounds({ x: 150, y: 500, ...SIZE });
+    expect(h.controller.start(h.win, {
+      pathDip: [{ x: 100, y: 500 }, { x: 200, y: 500 }], maxTurns: 1,
+    })).toBe(true);
+    h.tick();
+    expect(h.controller.snapshot().state).toBe('dwelling');
+    h.tick(); h.tick();
+    expect(h.controller.snapshot()).toMatchObject({ state: 'moving', turns: 1, direction: -1 });
+    h.tick();
+    h.tick();
+    expect(h.controller.snapshot().state).toBe('dwelling');
+    h.tick(); h.tick();
+    expect(h.controller.snapshot().state).toBe('returning');
+    h.tick();
+    expect(h.controller.snapshot()).toMatchObject({ state: 'idle', stopReason: 'returned' });
+    expect(h.onReturned).toHaveBeenCalledTimes(1);
+    expect(h.writes.at(-1)).toEqual({ x: 150, y: 500, ...SIZE });
+  });
+
   it('显示/工作区变更、窗口销毁、写入被拒或失效参数 → 安全停止且不崩溃', () => {
     const area = createHarness();
     expect(area.controller.start(area.win, { pathDip: [{ x: 100, y: 500 }, { x: 200, y: 500 }] })).toBe(true);

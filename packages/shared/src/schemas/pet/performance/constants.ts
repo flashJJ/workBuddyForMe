@@ -19,15 +19,15 @@ export const PET_PERFORMANCE_REJECTIONS = [
 ] as const;
 export type PetPerformanceRejection = (typeof PET_PERFORMANCE_REJECTIONS)[number];
 
-export const PET_PERFORMANCE_SAY_MAX_CHARS = 120;
+export const PET_PERFORMANCE_SAY_MAX_CHARS = 600;
 export const PET_PERFORMANCE_SAY_MIN_DURATION_MS = 1_000;
-export const PET_PERFORMANCE_SAY_MAX_DURATION_MS = 15_000;
-/** 单段 sequence 上限：桌宠一次表演不该长到抢走工作焦点 */
-export const PET_PERFORMANCE_MAX_SEQUENCE_MS = 30_000;
-/** 与剧本 `SEQUENCE_MAX_STEPS` 同口径 */
-export const PET_PERFORMANCE_MAX_SEQUENCE_ITEMS = 8;
-/** 单轮对话最多几条表演指令（M3 工具门控消费） */
-export const PET_PERFORMANCE_MAX_CALLS_PER_TURN = 3;
+export const PET_PERFORMANCE_SAY_MAX_DURATION_MS = 30_000;
+/** 单段 sequence 上限：v7.13 分类放大 4×（30s → 120s） */
+export const PET_PERFORMANCE_MAX_SEQUENCE_MS = 120_000;
+/** 与剧本 `SEQUENCE_MAX_STEPS` 同口径（v7.13：8 → 40） */
+export const PET_PERFORMANCE_MAX_SEQUENCE_ITEMS = 40;
+/** 单轮对话最多几条表演指令（v7.13：3 → 24，8×） */
+export const PET_PERFORMANCE_MAX_CALLS_PER_TURN = 24;
 /** 动作时长无法从指令推导时的保守估算（毫秒） */
 export const PET_PERFORMANCE_DEFAULT_MOTION_MS = 2_000;
 /** v6.4 M0：内联 scene beats 在 v6.4 不执行，回执 detail 用它区分「未支持」与「未知」 */

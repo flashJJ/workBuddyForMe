@@ -236,20 +236,20 @@ export const settingsUpdateSchema = z.object({
   memoryWorkspaceDreamingEnabled: z.boolean().optional(),
   memoryWorkspaceAutoApproveT1: z.boolean().optional(),
   memoryWorkspaceT1ReviewHours: z.number().int().min(0).max(168).optional(),
-  memoryWorkspaceDailyTokenBudget: z.number().int().min(1000).max(200_000).optional(),
-  memoryWorkspaceDashboardMaxTokens: z.number().int().min(100).max(1000).optional(),
-  memoryWorkspaceRecallMaxTokens: z.number().int().min(100).max(1000).optional(),
+  memoryWorkspaceDailyTokenBudget: z.number().int().min(1000).max(2_000_000).optional(),
+  memoryWorkspaceDashboardMaxTokens: z.number().int().min(100).max(10_000).optional(),
+  memoryWorkspaceRecallMaxTokens: z.number().int().min(100).max(10_000).optional(),
   // v5.4：工作区限额与版本保留（缺省由 core 读常量）
-  memoryWorkspaceMaxFileBytes: z.number().int().min(4096).max(262144).optional(),
-  memoryWorkspaceMaxTotalBytes: z.number().int().min(65536).max(8388608).optional(),
-  memoryWorkspaceMaxFiles: z.number().int().min(20).max(1000).optional(),
-  memoryWorkspaceRevisionRetention: z.number().int().min(10).max(200).optional(),
+  memoryWorkspaceMaxFileBytes: z.number().int().min(4096).max(1_048_576).optional(),
+  memoryWorkspaceMaxTotalBytes: z.number().int().min(65536).max(33_554_432).optional(),
+  memoryWorkspaceMaxFiles: z.number().int().min(20).max(5000).optional(),
+  memoryWorkspaceRevisionRetention: z.number().int().min(10).max(1000).optional(),
   // v5.8 桌宠自我：记忆/反思/自发小动作/主动发起（缺省由 core 常量兜底）
   selfMemoryEnabled: z.boolean().optional(),
   selfReflectEnabled: z.boolean().optional(),
   selfIdleExpressionEnabled: z.boolean().optional(),
   selfInitiativeEnabled: z.boolean().optional(),
-  selfInitiativeDailyLimit: z.number().int().min(1).max(10).optional(),
+  selfInitiativeDailyLimit: z.number().int().min(1).max(80).optional(),
   selfInitiativeMinGapMinutes: z.number().int().min(30).max(1440).optional(),
   // v2.21 分支四项上限（缺省由 core 读 BRANCH_LIMITS；范围见 BRANCH_LIMIT_RANGES）
   branchMaxConcurrent: z

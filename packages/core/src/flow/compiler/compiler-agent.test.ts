@@ -41,16 +41,16 @@ describe('compiler：v1.4 agent 节点校验', () => {
   });
 
   it('预算越界（轮次/步数/token）→ 阻断错误；合法值通过', () => {
-    expect(codes(graphWith({ goal: 'g', maxRounds: 6 })).errors).toContain('flow/agent-budget-range');
+    expect(codes(graphWith({ goal: 'g', maxRounds: 26 })).errors).toContain('flow/agent-budget-range');
     expect(codes(graphWith({ goal: 'g', maxRounds: 0 })).errors).toContain('flow/agent-budget-range');
-    expect(codes(graphWith({ goal: 'g', maxSteps: 51 })).errors).toContain('flow/agent-budget-range');
+    expect(codes(graphWith({ goal: 'g', maxSteps: 251 })).errors).toContain('flow/agent-budget-range');
     expect(codes(graphWith({ goal: 'g', maxTotalTokens: 9999 })).errors).toContain(
       'flow/agent-budget-range',
     );
-    expect(codes(graphWith({ goal: 'g', maxTotalTokens: 200001 })).errors).toContain(
+    expect(codes(graphWith({ goal: 'g', maxTotalTokens: 1000001 })).errors).toContain(
       'flow/agent-budget-range',
     );
-    const valid = codes(graphWith({ goal: 'g', maxRounds: 5, maxSteps: 50, maxTotalTokens: 200000 }));
+    const valid = codes(graphWith({ goal: 'g', maxRounds: 25, maxSteps: 250, maxTotalTokens: 1000000 }));
     expect(valid.ok).toBe(true);
   });
 

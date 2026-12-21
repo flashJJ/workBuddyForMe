@@ -56,7 +56,7 @@ export function buildShowDraftPrompt(input: ShowDraftInput): { system: string; u
     '输出结构：{"title":"短标题","theme":"主题指纹","lines":["台词1","台词2"]}',
     '硬性规则：',
     '1) title ≤ 20 字；theme 是 2–8 字的主题指纹；不要重复标题。',
-    `2) lines 需要 ${LINE_RANGE[showType]}，按角色轮流说；每条 ≤ 60 字，口语化。`,
+    `2) lines 需要 ${LINE_RANGE[showType]}，按角色轮流说；每条 ≤ 60 字，说人话：短句，一句一个意思；先接对方的话，再带一点情绪；少用书面词和总结腔，不用「大家好」这类套话。`,
     '3) 只写角色说出口的话：不要写动作说明、括号旁白、舞台指令，也不要提到 AI/模型。',
     `4) 演出类型：${SHOW_NAMES[showType]}。${STYLE_HINT[showType]}`,
     '5) 若提供「今日话题」，可以轻量影射，但不要复述标题或原文；不碰灾难/伤亡/政治/军事/犯罪。',

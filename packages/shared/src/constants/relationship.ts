@@ -22,8 +22,8 @@ export const RELATIONSHIP_SCORE_CONFIDANT = 75;
 export const RELATIONSHIP_CONFIDANT_TRUST_MIN = 60;
 
 // ── 防刷：每助手每自然日正向增量上限（负向事件不受限） ──
-export const RELATIONSHIP_DAILY_INTIMACY_CAP = 6;
-export const RELATIONSHIP_DAILY_TRUST_CAP = 3;
+export const RELATIONSHIP_DAILY_INTIMACY_CAP = 30;
+export const RELATIONSHIP_DAILY_TRUST_CAP = 15;
 
 // ── 回落保底（非实时、检查点制、永不清零） ──────────────
 /** 连续零正向事件多少天后，每日检查点才允许评估地板降档 */
