@@ -189,6 +189,9 @@ export function createCanvasFit(deps: CanvasFitDeps) {
       const h = deps.host.offsetHeight || deps.host.clientHeight;
       if (!w || !h) return;
       if (w === lastW && h === lastH) return;
+      // v7.11 Task 5：透明窗跨 DPI/移动时 OS 取整会让宿主尺寸 ±1 DIP 抖动，
+      // 忽略该级抖动避免反复重建 WebGL 缓冲造成 CPU/GPU 尖峰（视觉差 1px 不可见）。
+      if (fitted && Math.abs(w - lastW) <= 1 && Math.abs(h - lastH) <= 1) return;
       lastW = w;
       lastH = h;
       deps.renderer.setSize(w, h, false);

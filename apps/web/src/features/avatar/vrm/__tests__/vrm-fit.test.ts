@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CAMERA_RIG_VIEWS } from '@wbfm/shared/schemas';
 import { createCanvasFit, fitVrmToCamera, PET_SIZE_SCALE } from '../vrm-fit';
 
@@ -95,7 +95,47 @@ describe('createCanvasFit 桌宠大小与机位 refit（v7.7 TR-4.2/6）', () =>
     expect(fitCount).toBe(6);
     fit.dispose();
   });
+
+  it('v7.11 Task 5：宿主尺寸 ±1 DIP 抖动不重建 Canvas，超过 1 DIP 才 resize', () => {
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { cb(0); return 0; });
+    const dims = { w: 270, h: 480 };
+    const mutableHost = {
+      get offsetWidth() { return dims.w; },
+      get offsetHeight() { return dims.h; },
+      get clientWidth() { return dims.w; },
+      get clientHeight() { return dims.h; },
+    } as HTMLElement;
+    const setSize = vi.fn();
+    const scene = new THREE.Group();
+    const camera = new THREE.PerspectiveCamera(35, 270 / 480, 0.1, 100);
+    const fit = createCanvasFit({
+      host: mutableHost,
+      camera,
+      renderer: { setSize, domElement: { style: {} } } as never,
+      getVrm: () => ({ scene } as unknown as Parameters<typeof fitVrmToCamera>[0]),
+      getController: () => ({ primeForFit: () => BOUNDS, captureBaseScale: () => {} }),
+      getPetSize: () => 'md',
+      isPet: () => true,
+      getCameraRig: () => null,
+      onFit: () => {},
+    });
+    fit.resize();
+    expect(setSize).toHaveBeenCalledTimes(1);
+    expect(setSize).toHaveBeenLastCalledWith(270, 480, false);
+    // 透明窗移动/跨 DPI 时 OS 取整造成 1 DIP 抖动：忽略，不反复重建 WebGL 缓冲
+    dims.w = 271; fit.resize();
+    dims.h = 481; fit.resize();
+    expect(setSize).toHaveBeenCalledTimes(1);
+    // 真实尺寸变化（>1 DIP）仍正常 resize 并更新相机比例
+    dims.w = 274; dims.h = 481; fit.resize();
+    expect(setSize).toHaveBeenCalledTimes(2);
+    expect(setSize).toHaveBeenLastCalledWith(274, 481, false);
+    expect(camera.aspect).toBeCloseTo(274 / 481, 6);
+    fit.dispose();
+  });
 });
+
+afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('v6.2 M1：舞台相机 rig', () => {
   it('close 拉近相机并收窄 FOV', () => {
