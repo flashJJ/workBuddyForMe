@@ -1,10 +1,18 @@
 import { execFile } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { waitForMainWindow } from './helpers/main-window';
 import { startFakePlannerServer, type FakePlannerServer } from './helpers/fake-planner';
+import {
+  closeTestNotepads,
+  ensureElectronHost,
+  parseActionStep,
+  type PendingApproval,
+  type TaskDetail,
+  type WbfmBridge,
+} from './helpers/v710-write-harness';
 
 /**
  * v7.10 Task 7 / TR-4.1：打包/托管可信链路正向写 E2E（AC-4 主证据）。
@@ -22,23 +30,6 @@ const officialElectron = path.join(__dirname, '..', '..', '..', 'node_modules', 
 const packagedServerPath = path.join(releaseDir, 'resources', 'server', 'apps', 'web', 'server.js');
 const useOfficialElectron = process.env.WBFM_SAC_BLOCKED === '1';
 
-interface WbfmBridge {
-  token: string;
-  baseUrl: string;
-  isManaged: boolean;
-}
-
-interface TaskDetail {
-  run: { id: string; status: string; stopReason?: string | null };
-  steps: Array<{ kind: string; toolName: string | null; status: string; resultJson: string; error?: string }>;
-}
-
-interface PendingApproval {
-  id: string;
-  runId: string | null;
-  tool?: string;
-}
-
 let electronApp: ElectronApplication;
 let page: Page;
 let bridge: WbfmBridge;
@@ -48,15 +39,6 @@ let fileDir = '';
 let providerId = '';
 let assistantId = '';
 let conversationId = '';
-
-function ensureElectronHost(): string {
-  const hostExe = path.join(releaseDir, 'WbfmElectronHost.exe');
-  if (!existsSync(hostExe)) {
-    // 与 smoke.spec 相同的 SAC 降级宿主（仅 WBFM_SAC_BLOCKED=1 时使用）
-    copyFileSync(officialElectron, hostExe);
-  }
-  return hostExe;
-}
 
 async function api<T>(
   method: 'GET' | 'POST' | 'DELETE',
@@ -146,36 +128,13 @@ async function runTask(
   return { detail, approvals };
 }
 
-function parseActionStep(detail: TaskDetail, toolName: string): Record<string, Record<string, unknown>> {
-  const raw = detail.steps.find((item) => item.kind === 'action' && item.toolName === toolName);
-  const step = raw?.status === 'completed' ? raw : undefined;
-  if (!step) {
-    throw new Error(`未找到成功的 ${toolName} 步骤：${JSON.stringify({
-      steps: detail.steps.map((s) => ({ tool: s.toolName, status: s.status, error: s.error })),
-      raw: raw?.resultJson,
-    })}`);
-  }
-  return JSON.parse(step.resultJson) as Record<string, Record<string, unknown>>;
-}
-
-async function closeTestNotepads(): Promise<void> {
-  await new Promise<void>((resolve) => {
-    execFile(
-      'powershell',
-      ['-NoProfile', '-Command',
-        "Get-Process notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*v710-e2e-file-*' } | Stop-Process -Force"],
-      () => resolve(),
-    );
-  });
-}
-
 test.beforeAll(async () => {
   planner = await startFakePlannerServer();
   dataRoot = mkdtempSync(path.join(tmpdir(), 'wbfm-v710-data-'));
   fileDir = mkdtempSync(path.join(tmpdir(), 'wbfm-v710-files-'));
   const userData = mkdtempSync(path.join(tmpdir(), 'wbfm-v710-user-'));
   electronApp = await _electron.launch({
-    executablePath: useOfficialElectron ? ensureElectronHost() : packagedExe,
+    executablePath: useOfficialElectron ? ensureElectronHost(releaseDir, officialElectron) : packagedExe,
     // 隔离实例直连本地夹具服务，绕过系统代理（不改变系统设置）
     args: [...(useOfficialElectron ? [asarPath] : []), '--no-proxy-server'],
     timeout: 120_000,

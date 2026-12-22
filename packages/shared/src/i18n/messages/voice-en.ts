@@ -1,5 +1,6 @@
 /** voice 命名空间英文文案（键结构须与 voice.ts 的 zhVoice 严格一致） */
 import { enVoiceCharacter } from './voice-character-en';
+import { enVoiceAvatar } from './voice-avatar-messages';
 
 export const enVoice = {
   toggle: {
@@ -135,65 +136,7 @@ export const enVoice = {
     hint: 'Only effective with the Kokoro multi-voice engine; MeloTTS / Matcha have a single voice.',
     saveFailed: 'Failed to save voice binding',
   },
-  avatar: {
-    previewText: 'Hi, this is a preview of the voice bound to the current character. All speech is synthesized locally.',
-    previewButton: 'Preview voice',
-    title: 'Live2D avatar',
-    chatToggleLabel: 'Show virtual avatar on the chat page',
-    chatToggleHint: 'A Live2D character appears on the right; the mouth moves with readout and expressions change with replies',
-    modelLabel: 'Virtual character',
-    meloNote:
-      'Current TTS engine is a single-voice model (MeloTTS / Matcha): all characters share the same Chinese female voice. To get per-character voices, switch back to Kokoro under “TTS engine” above',
-    voiceBinding: 'Bound voice: Kokoro {voice} ({gender}, sid {sid}/102) · Chat readout uses this voice automatically',
-    femaleVoice: 'Chinese female voice', maleVoice: 'Chinese male voice',
-    customVoice: 'custom voice',
-    modelsNote: 'All are official Live2D sample characters (free material license, built-in only, no external imports); changes take effect immediately',
-    resourceNote:
-      'Avatar assets (~0.7–4.8MB textures/models + Cubism runtime, ~157KB gzip) load on demand only when enabled; ' +
-      'nothing downloads or initializes while disabled',
-    petModeLabel: 'Pet mode (desktop)',
-    petModeHint:
-      'The character sits on your desktop in a transparent always-on-top window: drag the body, double-click to return to the main window, right-click to toggle mouse pass-through; pet mouth/subtitles sync during readout',
-    petModeNote: 'While the pet is open the main-window avatar rail yields automatically; closing the main window does not quit the app — double-click the pet to bring it back',
-    petSizeLabel: 'Pet size',
-    petSizeHint: 'Adjust how large the desktop pet appears; applies immediately',
-    petSizeXxs: 'Mini', petSizeXs: 'Extra small', petSizeSm: 'Small', petSizeMd: 'Medium', petSizeLg: 'Large',
-    petPresenceTitle: 'Presence & privacy',
-    petPresenceLabel: 'Presence signal (experimental)',
-    petPresenceHint: 'Reads only mouse activity, system idle time and lock state — never key values, window titles or screen content. Off by default; pause anytime',
-    petPresenceSensitivityLabel: 'Sensitivity',
-    petPresenceSensitivityLow: 'Low (quieter)',
-    petPresenceSensitivityBalanced: 'Balanced',
-    petPresenceSensitivityHigh: 'High (more sensitive)',
-    petTypingLabel: 'Typing rhythm (experimental)',
-    petTypingHint: 'Counts keystrokes and continuous typing duration only — never key values or content. Requires presence signal',
-    petScenePropsLabel: 'Work scene props (experimental)',
-    petScenePropsHint: 'Shows a desk, laptop and papers while working at the desk; turn off to fall back to desk-less leaning',
-    petPrivacyLabel: 'Privacy mode',
-    petPrivacyHint: 'Manual protection hides bubbles/subtitles and stops proactive speech; password-field auto detection is still experimental, so only the manual switch ships',
-    petPrivacyOff: 'Off',
-    petPrivacyManual: 'Manual protection',
-    petPrivacyAuto: 'Auto (reserved)',
-    petComfortTitle: 'Comfort controls',
-    petComfortHint: 'Only affects the pet window visuals; character and workbench settings stay unchanged',
-    petScaleLabel: 'Scale',
-    petOpacityLabel: 'Opacity',
-    petQuietLabel: 'Quiet mode',
-    petQuietHint: 'Pauses auto read-aloud and proactive chat, hides bubbles/subtitles; manual read-aloud still works',
-    petEndpointsTitle: 'External endpoints (experimental)',
-    petEndpointsHint: 'Off by default; local-only when enabled, and tokens can be rotated anytime',
-    petMcpLabel: 'Pet MCP',
-    petMcpHint: 'Seven tools for external AI to control the pet; presence/privacy switches stay read-only',
-    petObsLabel: 'OBS transparent source',
-    petObsHint: 'Read-only visuals without bubbles, subtitles or menus',
-    petEndpointCopy: 'Copy URL',
-    petEndpointCopyToken: 'Copy token',
-    petEndpointCopied: 'Copied',
-    petEndpointRotate: 'Rotate token',
-    petEndpointSaveModel: 'Save model',
-    chibiLabel: 'Chibi proportions',
-    chibiHint: 'Bigger head and shorter legs (VRM avatars only); applies immediately',
-  },
+  ...enVoiceAvatar,
   characterVoices: enVoiceCharacter,
   proactive: {
     title: 'AI proactive speech',

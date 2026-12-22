@@ -2,6 +2,7 @@
 import { enFlowEditorEndpoint } from './flow-editor-endpoint';
 import { enFlowEditorSchedule } from './flow-editor-schedule-en';
 import { enFlowEditorTrigger } from './flow-editor-trigger-en';
+import { enFlowEditorForm } from './flow-editor-form';
 
 export const enFlowEditor = {
   editor: {
@@ -173,113 +174,7 @@ export const enFlowEditor = {
     jsonNotObject: 'Args must be a JSON object',
     jsonInvalid: 'Invalid JSON',
   },
-  form: {
-    panelTitle: '{name} node',
-    nodeName: 'Node name',
-    deleteNode: 'Delete node',
-    start: {
-      inputsLabel: 'Flow inputs',
-      inputsHint: 'Parameters required for test runs and chat calls',
-      namePlaceholder: 'Parameter name (starts with a letter)',
-      required: 'Required',
-      descPlaceholder: 'Parameter description (optional)',
-      addInput: 'Add input',
-      inputsLimit: 'Up to {max} inputs; remove some before adding more',
-    },
-    human: {
-      promptLabel: 'Review instructions',
-      promptHint:
-        'Approve/reject inline during test runs; rejection can branch via downstream condition nodes',
-      promptPlaceholder: 'e.g. Please confirm the retrieved material can be used for the weekly report.',
-    },
-    end: {
-      outputLabel: 'Output',
-      outputHint: 'Bind a variable directly, or compose text with a template; leave empty to output null',
-      outputPlaceholder: 'e.g. {{$nodes.llm_1.outputs.text}}',
-    },
-    llm: {
-      modelLabel: 'Model',
-      modelHint: 'Leave empty to follow the default chat model',
-      modelDefault: 'Follow default model',
-      systemLabel: 'System prompt (optional)',
-      systemPlaceholder: 'Set the role and constraints, e.g. You are a rigorous research assistant.',
-      userLabel: 'User prompt',
-      userPlaceholder:
-        'Variables supported, e.g. Answer based on the following material: {{$nodes.kb.outputs.context}}',
-      temperatureLabel: 'Sampling temperature (optional 0–2)',
-    },
-    knowledge: {
-      kbLabel: 'Knowledge base',
-      kbPlaceholder: 'Select a knowledge base',
-      queryLabel: 'Query',
-      queryHint: 'Supports start inputs or upstream node variables',
-      queryPlaceholder: 'e.g. {{$nodes.start.params.topic}}',
-      topKLabel: 'Top-K results',
-    },
-    tool: {
-      toolLabel: 'Tool',
-      toolPlaceholder: 'Select a tool',
-      argsLabel: 'Tool arguments (JSON)',
-      argsHint:
-        'Values can be reference strings; they are interpolated before runs. High-risk tools request authorization inline during test runs',
-      groupBuiltin: 'Built-in tools',
-      groupFlows: 'Flow tools',
-      flowDesc: 'Published flow: {name}',
-      permission: {
-        read: 'Read-only',
-        write: 'Write (auth required)',
-        danger: 'High-risk (auth required)',
-      },
-    },
-    condition: {
-      matchLabel: 'Match mode',
-      matchAll: 'All rules match (AND)',
-      matchAny: 'Any rule matches (OR)',
-      ruleIndex: 'Rule {index}',
-      leftPlaceholder: 'Left value (paste {{$nodes.…}})',
-      rightPlaceholder: 'Right value',
-      addRule: 'Add rule',
-      op: {
-        eq: 'Equals ==',
-        neq: 'Not equals !=',
-        contains: 'Contains',
-        notContains: 'Does not contain',
-        startsWith: 'Starts with',
-        endsWith: 'Ends with',
-        gt: 'Greater than >',
-        lt: 'Less than <',
-        isEmpty: 'Is empty',
-      },
-    },
-    agent: {
-      goalLabel: 'Collaboration goal',
-      goalHint: 'Upstream node variables supported; Planner breaks this into subtasks',
-      goalPlaceholder: 'e.g. Summarize this week’s expense approvals from the retrieved material',
-      assistantLabel: 'Linked assistant',
-      assistantHint: 'Inherits the assistant’s role models and knowledge base; optional',
-      assistantDefault: 'None (use explicit settings below)',
-      kbLabel: 'Knowledge bases (multi-select)',
-      kbDefault: 'Follow assistant / none',
-      kbMultiHint: 'Multi-select; empty falls back to assistant bindings; cross-KB results are fused',
-      kbLimitHint: 'Up to {max} knowledge bases; uncheck some before selecting more',
-      kbEmpty: 'No knowledge base yet',
-      scopesLabel: 'Tool scopes',
-      scopesHint: 'Executor can only call tools within the declared scopes (whitelist enforced)',
-      scopeKnowledge: 'Knowledge retrieval',
-      scopeDesktop: 'Desktop control (vision)',
-      scopeDesktopWarning:
-        'Desktop scope only works in manual canvas test runs; API/MCP unattended calls are policy-denied',
-      budgetTitle: 'Budget overrides (empty = collaboration defaults)',
-      budgetRounds: 'Max rounds',
-      budgetSteps: 'Max steps',
-      budgetTokens: 'Max tokens',
-      rolePlanner: 'Planner model',
-      roleExecutor: 'Executor model',
-      roleReviewer: 'Reviewer model',
-      roleModelHint: 'Empty falls back: node → assistant role → assistant default → system default',
-      roleModelDefault: 'Follow fallback',
-    },
-  },
+  ...enFlowEditorForm,
   run: {
     title: 'Test run',
     description: 'Fill in the inputs declared by the start node; the flow runs from the start node.',

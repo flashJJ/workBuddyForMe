@@ -1,5 +1,6 @@
 /** voice 命名空间：语音设置面板 / PTT 与免手麦克风 / 模型下载 / 自检（en 见 voice-en.ts） */
 import { zhVoiceCharacter } from './voice-character';
+import { zhVoiceAvatar } from './voice-avatar-messages';
 
 export const zhVoice = {
   toggle: {
@@ -135,66 +136,7 @@ export const zhVoice = {
     hint: '仅 Kokoro 多角色引擎生效；MeloTTS / Matcha 为单声线。',
     saveFailed: '声线保存失败',
   },
-  avatar: {
-    previewText: '你好，这是当前角色绑定声线的试听，所有语音都在本机合成。',
-    previewButton: '试听声线',
-    title: 'Live2D 形象',
-    chatToggleLabel: '对话页显示虚拟形象',
-    chatToggleHint: '右侧出现 Live2D 角色；说话时口型随朗读张合、表情随回复切换',
-    modelLabel: '虚拟角色',
-    meloNote:
-      '当前朗读引擎为单声线模型（MeloTTS / Matcha）：所有角色共用同一中文女声；需要角色专属声线时请在上方「朗读引擎」切回 Kokoro',
-    voiceBinding: '绑定声线：Kokoro {voice}（{gender}，sid {sid}/102）· 对话朗读自动使用该声线',
-    femaleVoice: '中文女声', maleVoice: '中文男声',
-    customVoice: '自定义声线',
-    modelsNote: '均为 Live2D 官方样本角色（免费素材许可，仅内置不可导入外部模型）；切换后即时生效',
-    resourceNote:
-      '形象资源（约 0.7–4.8MB 贴图/模型 + Cubism 渲染库，gzip 约 157KB）仅在开启后按需加载，' +
-      '关闭时不下载、不初始化',
-    petModeLabel: '桌宠模式（桌面端）',
-    petModeHint:
-      '角色以透明置顶小窗陪在桌面：身体区拖动、双击回主窗、右键切换鼠标穿透；朗读时桌宠口型/字幕同步',
-    petModeNote: '桌宠打开时主窗形象栏自动让位；关闭主窗口不会退出应用，双击桌宠可唤回',
-    petSizeLabel: '桌宠大小',
-    petSizeHint: '调整桌宠在桌面上的显示大小，切换后立即生效',
-    petSizeXxs: '迷你', petSizeXs: '超小', petSizeSm: '小', petSizeMd: '中', petSizeLg: '大',
-    petPresenceTitle: '陪伴与隐私',
-    petPresenceLabel: '陪伴信号（实验）',
-    petPresenceHint: '只读取鼠标活动、系统空闲与锁屏，不读取键值、窗口标题或屏幕内容；默认关闭，可随时暂停',
-    petPresenceSensitivityLabel: '灵敏度',
-    petPresenceSensitivityLow: '低（更安静）',
-    petPresenceSensitivityBalanced: '均衡',
-    petPresenceSensitivityHigh: '高（更敏感）',
-    petTypingLabel: '打字节奏（实验）',
-    petTypingHint: '只统计按键次数与连续输入时长，不读取键值或内容；需先开启陪伴信号',
-    petScenePropsLabel: '工作态场景道具（实验）',
-    petScenePropsHint: '伏案工作时显示课桌、笔记本与纸张；关闭后回到无桌伏案',
-    petPrivacyLabel: '隐私模式',
-    petPrivacyHint:
-      '手动保护时隐藏气泡/字幕并停止主动说话；密码框自动识别仍在实验，默认只提供手动开关',
-    petPrivacyOff: '关闭',
-    petPrivacyManual: '手动保护',
-    petPrivacyAuto: '自动（预留）',
-    petComfortTitle: '舒适控制',
-    petComfortHint: '只影响桌宠窗口的视觉，不改变角色与工作台设置',
-    petScaleLabel: '缩放',
-    petOpacityLabel: '不透明度',
-    petQuietLabel: '安静模式',
-    petQuietHint: '暂停自动朗读与主动搭话，隐藏气泡/字幕；手动朗读仍可用',
-    petEndpointsTitle: '外部端点（实验）',
-    petEndpointsHint: '默认关闭；开启后仅本机可访问，token 可随时轮换',
-    petMcpLabel: 'Pet MCP',
-    petMcpHint: '7 个工具，供外部 AI 控制桌宠；不能修改陪伴/隐私开关',
-    petObsLabel: 'OBS 透明源',
-    petObsHint: '只读画面，无气泡/字幕/菜单',
-    petEndpointCopy: '复制地址',
-    petEndpointCopyToken: '复制 token',
-    petEndpointCopied: '已复制',
-    petEndpointRotate: '轮换 token',
-    petEndpointSaveModel: '保存模型',
-    chibiLabel: 'Q 版比例',
-    chibiHint: '放大头部、缩短腿部（仅 VRM 形象），切换后立即生效',
-  },
+  ...zhVoiceAvatar,
   characterVoices: zhVoiceCharacter,
   proactive: {
     title: 'AI 主动说话',

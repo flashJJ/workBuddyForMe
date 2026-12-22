@@ -13,6 +13,14 @@ import {
   launchPackagedWorkbench,
   type PackagedWorkbench,
 } from './helpers/packaged-harness';
+import {
+  desktopAction,
+  focusTargetForeground,
+  listDisplays,
+  listWindows,
+  waitWindows,
+  type WindowRow,
+} from './helpers/v710-recheck-harness';
 
 /**
  * v7.10 Task 7 / AC-3 真机目标复核补证（打包/托管链路，受控脚本模型）：
@@ -35,63 +43,9 @@ test.afterAll(async () => {
   await wb?.close();
 });
 
-function desktopAction(step: { resultJson: string } | undefined): Record<string, unknown> {
-  if (!step) throw new Error('未找到目标步骤');
-  return (JSON.parse(step.resultJson) as { desktopAction: Record<string, unknown> }).desktopAction;
-}
-
-interface WindowRow {
-  handle: string;
-  title: string;
-  isForeground: boolean;
-  isMinimized?: boolean;
-  rect: { x: number; y: number; width: number; height: number };
-}
-
-interface DisplayRow {
-  displayId: string;
-  boundsPhysical: { x: number; y: number; width: number; height: number };
-  scaleFactor: number;
-}
-
-async function listDisplays(): Promise<DisplayRow[]> {
-  const res = await wb.channelPost('/displays/list', {});
-  return (res.json as { displays: DisplayRow[] }).displays;
-}
-
-async function listWindows(): Promise<WindowRow[]> {
-  const res = await wb.channelPost('/windows/list', {});
-  return (res.json as { windows: WindowRow[] }).windows;
-}
-
-async function waitWindows(
-  predicate: (rows: WindowRow[]) => boolean,
-  timeoutMs = 6_000,
-): Promise<WindowRow[]> {
-  const deadline = Date.now() + timeoutMs;
-  let rows: WindowRow[] = [];
-  while (Date.now() < deadline) {
-    rows = await listWindows();
-    if (predicate(rows)) return rows;
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  }
-  return rows;
-}
-
-/** 观察步截图会恢复并聚焦主窗口；在 planner 返回 desktop_observe 决策前重新把目标窗口置前 */
-async function focusTargetForeground(handle: string, targetTitle: string): Promise<void> {
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    await activateWindow(handle);
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const row = (await listWindows()).find((item) => item.title.includes(targetTitle));
-    if (row?.isForeground && row.isMinimized !== true) return;
-  }
-  throw new Error(`目标窗口未在前台：${targetTitle}`);
-}
-
 test('TR-3.3 真机 DPI/副屏：副屏负坐标窗口观察→window_focus 绑定已验证目标并前台验证 matched', async () => {
   test.setTimeout(180_000);
-  const displays = await listDisplays();
+  const displays = await listDisplays(wb);
   const secondary = displays.find((item) => item.boundsPhysical.x < 0);
   test.skip(!secondary, '需要带负坐标副屏的多显示器环境');
   const file = path.join(wb.fileDir, 'v710-e2e-secondary-1.txt');
@@ -133,7 +87,7 @@ test('TR-3.3 真机 DPI/副屏：副屏负坐标窗口观察→window_focus 绑�
         action: 'tool', tool: 'desktop_observe',
         args: { target: 'window', titleQuery: targetTitle, ttlMs: 30_000 },
         reason: '只读观察副屏窗口目标',
-        beforeRespond: () => focusTargetForeground(handle, targetTitle),
+        beforeRespond: () => focusTargetForeground(wb, handle, targetTitle),
       },
       { action: 'tool', tool: 'window_focus', args: { title: targetTitle }, reason: '聚焦副屏目标窗口' },
       { action: 'done', message: '已聚焦副屏窗口', reason: '目标窗口已确认' },
@@ -158,7 +112,7 @@ test('TR-3.3 真机 DPI/副屏：副屏负坐标窗口观察→window_focus 绑�
     verification: { status: 'matched' },
     actionRequest: { target: { targetId: expect.stringMatching(/^window:\d+$/), generation: 1, source: 'uia' } },
   });
-  const win = (await listWindows()).find((item) => item.title.includes(targetTitle));
+  const win = (await listWindows(wb)).find((item) => item.title.includes(targetTitle));
   expect(win).toBeTruthy();
   expect(win!.rect.x).toBeLessThan(-1000);
   expect(win!.isForeground).toBe(true);
@@ -177,19 +131,19 @@ test('TR-3.1 真机目标失效：观察后窗口最小化/移动/关闭 → win
       for (let attempt = 0; attempt < 12; attempt += 1) {
         await activateWindow(handle);
         await new Promise((resolve) => setTimeout(resolve, 250));
-        row = (await listWindows()).find((item) => item.title.includes(targetTitle));
+        row = (await listWindows(wb)).find((item) => item.title.includes(targetTitle));
         if (row?.isForeground && row.isMinimized !== true) break;
       }
       expect(row?.isForeground, JSON.stringify(row)).toBe(true);
       return row!;
     };
 
-    const displays = await listDisplays();
+    const displays = await listDisplays(wb);
     let movedRect: WindowRow['rect'] | null = null;
     const mutateByMode: Record<string, (row: WindowRow) => Promise<void>> = {
       minimized: async () => {
         await minimizeWindow(handle);
-        const rows = await waitWindows((items) =>
+        const rows = await waitWindows(wb, (items) =>
           items.some((item) => item.handle === handle && item.isMinimized === true));
         expect(rows.find((item) => item.handle === handle)?.isMinimized).toBe(true);
       },
@@ -204,7 +158,7 @@ test('TR-3.1 真机目标失效：观察后窗口最小化/移动/关闭 → win
         const dx = row.rect.x + row.rect.width + 120 <= b.x + b.width ? 120 : -120;
         const dy = row.rect.y + row.rect.height + 80 <= b.y + b.height ? 80 : -80;
         await moveWindow(handle, row.rect.x + dx, row.rect.y + dy, row.rect.width, row.rect.height);
-        const rows = await waitWindows((items) =>
+        const rows = await waitWindows(wb, (items) =>
           items.some((item) => item.handle === handle && item.rect.x !== row.rect.x));
         const moved = rows.find((item) => item.handle === handle);
         expect(moved?.rect.x).not.toBe(row.rect.x);
@@ -212,7 +166,7 @@ test('TR-3.1 真机目标失效：观察后窗口最小化/移动/关闭 → win
       },
       closed: async () => {
         await closeWindow(handle);
-        const rows = await waitWindows((items) => items.every((item) => item.handle !== handle));
+        const rows = await waitWindows(wb, (items) => items.every((item) => item.handle !== handle));
         expect(rows.some((item) => item.handle === handle)).toBe(false);
       },
     };
@@ -261,7 +215,7 @@ test('TR-3.1 真机目标失效：观察后窗口最小化/移动/关闭 → win
       expect(focusAction.actionRequest.target.generation).toBeGreaterThanOrEqual(1);
       expect((await wb.auditEvents(detail.run.id))
         .some((item) => item.kind === 'action_ticket_redeemed' && item.tool === '/windows/focus')).toBe(false);
-      const afterRows = await listWindows();
+      const afterRows = await listWindows(wb);
       const after = afterRows.find((item) => item.handle === handle);
       if (mode === 'minimized') expect(after?.isMinimized).toBe(true);
       if (mode === 'moved') expect(after?.rect).toEqual(movedRect);
