@@ -1,7 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDatabase,
@@ -11,97 +10,21 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import {
-  capabilityManifestSchema,
-  capabilitySignaturePayload,
-  type CapabilityTrustedKey,
-} from '@wbfm/shared/schemas';
+import type { CapabilityTrustedKey } from '@wbfm/shared/schemas';
 import { createMotionService } from '../../services/media/motion-service';
 import { createSceneContentService } from '../../services/script/scene-content-service';
 import { createSkillService } from '../../skills/skill-service';
 import type { McpRegistry } from '../../mcp/registry';
 import { createCapabilityService } from '../capability-service';
-import { buildFakeVrma, buildTestPack, ed25519Pair, hashOf, trustedKey } from '../capability-test-helpers';
+import { buildFakeVrma, ed25519Pair, trustedKey } from '../capability-test-helpers';
 import { readContentPackPayload } from '../effects/content-pack';
 import { parseCapabilityZip } from '../manifest';
 import { buildSamplePack } from '../samples';
-
-function contentPayload(over: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    name: '测试统一内容包',
-    description: '',
-    actions: ['procedural:motion.wave'],
-    requires: ['body'],
-    interactions: [
-      {
-        id: 'pack.test-hello',
-        triggerKey: 'touch::head::tap',
-        priority: 'normal',
-        cooldownMs: 500,
-        actions: [{ type: 'controller.flashExpression', tag: 'joy', durationMs: 1000 }],
-      },
-    ],
-    scenes: [
-      {
-        id: 'pack.test.nod',
-        triggers: ['touch::head::tap'],
-        beats: [{ at: 0, cue: { kind: 'gesture', gesture: 'nod' } }],
-      },
-    ],
-    ...over,
-  };
-}
-
-function contentPackZip(
-  payload: Record<string, unknown>,
-  options: { id?: string; version?: string; permissions?: string[]; extraManifest?: Record<string, unknown> } = {},
-): Uint8Array {
-  const body = JSON.stringify(payload, null, 2);
-  return buildTestPack(
-    {
-      id: options.id ?? 'com.test.content-pack',
-      version: options.version ?? '1.0.0',
-      kind: 'content-pack',
-      name: '测试统一内容包',
-      description: 'U6-2 测试包',
-      permissions: options.permissions ?? ['content:pack'],
-      entry: 'payload/content-pack.json',
-      dependencies: [],
-      checksums: { 'payload/content-pack.json': hashOf(body) },
-      ...(options.extraManifest ?? {}),
-    },
-    { 'payload/content-pack.json': body },
-  );
-}
-
-function signedPack(
-  payload: Record<string, unknown>,
-  privateKey: ReturnType<typeof generateKeyPairSync>['privateKey'],
-  keyId: string,
-): Uint8Array {
-  const body = JSON.stringify(payload, null, 2);
-  const manifest = capabilityManifestSchema.parse({
-    id: 'com.test.signed-content',
-    version: '1.0.0',
-    kind: 'content-pack',
-    name: '签名统一内容包',
-    description: '',
-    permissions: ['content:pack'],
-    entry: 'payload/content-pack.json',
-    dependencies: [],
-    checksums: { 'payload/content-pack.json': hashOf(body) },
-    signatureKeyId: keyId,
-  });
-  const signature = cryptoSign(
-    null,
-    Buffer.from(capabilitySignaturePayload(manifest)),
-    privateKey,
-  ).toString('base64');
-  return buildTestPack(
-    { ...manifest, signature },
-    { 'payload/content-pack.json': body },
-  );
-}
+import {
+  contentPackZip,
+  contentPayload,
+  signedPack,
+} from './content-pack-fixtures';
 
 describe('v7.71 U6-2：统一内容包能力与降级', () => {
   let db: DatabaseInstance;

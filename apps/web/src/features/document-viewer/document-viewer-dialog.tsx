@@ -20,6 +20,7 @@ import { ChapterTree } from './chapter-tree';
 import { FigurePanel } from './figure-panel';
 import { TablePanel } from './table-panel';
 import { sameSectionPath, type DocumentViewerFocus } from './types';
+import { StructureNotices } from './structure-notices';
 
 type Block = DocumentStructureView['blocks'][number];
 
@@ -139,35 +140,7 @@ export function DocumentViewerDialog({
           <Spinner />
         ) : data ? (
           <div className="max-h-[62vh] space-y-4 overflow-y-auto pr-1 text-sm">
-            {data.warnings.length > 0 && (
-              <div
-                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
-                data-testid="structure-warnings"
-              >
-                <p className="mb-1 font-medium">{t('documentViewer.warnings')}</p>
-                <ul className="list-inside list-disc space-y-0.5">
-                  {data.warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {data.quality?.unrebuildable ? (
-              <p
-                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
-                data-testid="quality-unrebuildable"
-              >
-                {t('documentViewer.qualityUnrebuildable')}
-              </p>
-            ) : data.quality?.pendingReparse ? (
-              <p
-                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
-                data-testid="quality-pending-reparse"
-              >
-                {t('documentViewer.qualityPending')}
-              </p>
-            ) : null}
+            <StructureNotices warnings={data.warnings} quality={data.quality} />
 
             {!data.structureAvailable ? (
               <p className="rounded-md border bg-muted/40 px-3 py-4 text-muted-foreground">
