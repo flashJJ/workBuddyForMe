@@ -4,7 +4,6 @@ import {
   PET_ROAMING_RESUME_GRACE_MS,
   createPetRoamingResumeGateState,
   evaluatePetRoamingPause,
-  remainingPetRoamingGraceMs,
   sanitizePetRoamingConfig,
   stepPetRoamingResumeGate,
   type PetRoamingConfig,
@@ -12,6 +11,10 @@ import {
   type PetRoamingResumeGateState,
 } from '@wbfm/shared/pet';
 import type { PetRoamingExternalSignal } from './pet-roaming-signals';
+import {
+  attachSupervisorSignals, buildSupervisorSnapshot, canSupervisorReturnHome,
+  clearSupervisorTimer, isSupervisorPaused, scheduleSupervisorGrace,
+} from './pet-roaming-supervisor-support';
 import { PetRoamingPacing } from './pet-roaming-pacing';
 import {
   ROAM_ACTIVE_STATES, ROAM_PAUSABLE_STATES, ROAM_RETURNABLE_STATES,
@@ -224,34 +227,12 @@ export class PetRoamingSupervisor {
     return !this.disposed && this.config.enabled && this.deps.host.isOpen();
   }
 
-  isPaused(): boolean {
-    if (!this.config.enabled) return false;
-    const state = this.deps.host.getRoamState();
-    return this.pausedByUser || this.rendererBlocked || state === 'paused' || this.gate.blocked;
-  }
+  isPaused(): boolean { return isSupervisorPaused({ config: this.config, pausedByUser: this.pausedByUser, rendererBlocked: this.rendererBlocked, gate: this.gate, host: this.deps.host }); }
 
-  canReturnHome(): boolean {
-    return this.config.enabled && ROAM_RETURNABLE_STATES.has(this.deps.host.getRoamState());
-  }
+  canReturnHome(): boolean { return canSupervisorReturnHome(this.config, this.deps.host); }
 
   getSnapshot(): PetRoamingSupervisorSnapshot {
-    const state = this.deps.host.getRoamState();
-    const decision = this.config.enabled && this.deps.host.isOpen()
-      ? evaluatePetRoamingPause(this.deps.signals.read(), this.config.pausePolicy)
-      : { paused: false, reasons: [] as PetRoamingPauseReason[] };
-    const reasons: PetRoamingPauseReason[] = [];
-    if (this.pausedByUser) reasons.push('manual');
-    for (const reason of decision.reasons) if (!reasons.includes(reason)) reasons.push(reason);
-    if (this.rendererBlocked && !reasons.includes('busy')) reasons.push('busy');
-    return {
-      config: this.getConfig(),
-      available: this.isAvailable(),
-      paused: this.isPaused(),
-      pausedByUser: this.pausedByUser,
-      reasons,
-      state,
-      canReturnHome: this.canReturnHome(),
-    };
+    return buildSupervisorSnapshot({ config: this.config, pausedByUser: this.pausedByUser, rendererBlocked: this.rendererBlocked, gate: this.gate, host: this.deps.host, signals: this.deps.signals, isAvailable: () => this.isAvailable(), isPaused: () => this.isPaused(), canReturnHome: () => this.canReturnHome() });
   }
 
   dispose(): void {
@@ -261,30 +242,15 @@ export class PetRoamingSupervisor {
     try { this.deps.signals.dispose(); } catch { /* ignore */ }
   }
 
-  private attach(): void {
-    if (this.detachSignals) return;
-    // 先刷新一次快照再订阅，避免订阅回调重入当前 sync
-    this.deps.signals.refresh();
-    this.detachSignals = this.deps.signals.subscribe(() => this.sync('signal'));
-  }
+  private attach(): void { if (this.detachSignals) return; this.detachSignals = attachSupervisorSignals(this.deps, () => this.sync('signal')); }
 
   private detach(): void { this.detachSignals?.(); this.detachSignals = null; }
 
   private scheduleGrace(delayMs?: number): void {
-    if (this.timer !== null) return;
-    const remaining = delayMs ?? remainingPetRoamingGraceMs(this.gate, this.now(), this.graceMs);
-    const delay = Math.max(1, remaining);
-    const setter = this.deps.setTimeout ?? setTimeout;
-    this.timer = setter(() => { this.timer = null; this.sync('grace'); }, delay);
-    this.deps.log?.(`grace scheduled in ${delay}ms`);
+    this.timer = scheduleSupervisorGrace({ deps: this.deps, gate: this.gate, graceMs: this.graceMs, now: this.now(), existing: this.timer, delayMs, onFire: () => { this.timer = null; this.sync('grace'); } });
   }
 
-  private clearTimer(): void {
-    if (this.timer === null) return;
-    const clearer = this.deps.clearTimeout ?? clearTimeout;
-    clearer(this.timer);
-    this.timer = null;
-  }
+  private clearTimer(): void { this.timer = clearSupervisorTimer(this.deps, this.timer); }
 
   private resetGate(): void { this.gate = createPetRoamingResumeGateState(); }
   private now(): number { return this.deps.now?.() ?? Date.now(); }
