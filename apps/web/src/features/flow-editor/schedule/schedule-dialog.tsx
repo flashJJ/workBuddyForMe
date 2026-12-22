@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { FlowScheduleLastStatus, FlowScheduleView } from '@wbfm/shared/types';
 import { FLOW_SCHEDULE_LIMIT } from '@wbfm/shared/schemas';
 import { Button } from '@/components/ui/button';
@@ -19,11 +19,10 @@ import { useFlowScheduleMutations, useFlowSchedules } from '@/lib/hooks/flows';
 import { ScheduleForm } from './schedule-form';
 import {
   EMPTY_SCHEDULE_DRAFT,
-  formatScheduleTime,
-  scheduleLabel,
   timezoneOptionsFor,
   type ScheduleDraft,
 } from './schedule-helpers';
+import { ScheduleRow } from './schedule-row';
 
 export interface ScheduleDialogProps {
   open: boolean;
@@ -184,73 +183,21 @@ export function ScheduleDialog({ open, workflowId, published, onClose }: Schedul
             <p className="py-2 text-xs text-muted-foreground">{t('flowEditor.schedule.empty')}</p>
           )}
           {schedules.map((schedule) => (
-            <div key={schedule.id} className="space-y-1 rounded border px-2 py-1.5 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-medium">{scheduleLabel(schedule)}</span>
-                <code className="text-[11px] text-muted-foreground">{schedule.cron}</code>
-                <span className="text-[11px] text-muted-foreground">{schedule.timezone}</span>
-                <label className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    checked={schedule.enabled}
-                    disabled={!published || editingId !== null}
-                    onChange={() => void toggle(schedule)}
-                  />
-                  {t('flowEditor.schedule.enabled')}
-                </label>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                <span>
-                  {schedule.enabled
-                    ? t('flowEditor.schedule.rowNextRun', {
-                        time: formatScheduleTime(schedule.nextRunAt, schedule.timezone),
-                      })
-                    : t('flowEditor.schedule.status.disabled')}
-                </span>
-                <span>
-                  {schedule.lastRunAt
-                    ? t('flowEditor.schedule.rowLastRun', {
-                        time: formatScheduleTime(schedule.lastRunAt, schedule.timezone),
-                        status: statusText(schedule.lastStatus),
-                      })
-                    : t('flowEditor.schedule.rowNever')}
-                </span>
-                <div className="ml-auto flex items-center gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 px-2"
-                    title={t('flowEditor.schedule.runNow')}
-                    onClick={() => void runNow(schedule)}
-                    disabled={!published || mutations.runNow.isPending}
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 px-2"
-                    title={t('flowEditor.schedule.edit')}
-                    onClick={() => startEdit(schedule)}
-                    disabled={!published || saving}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 px-2"
-                    onClick={() => void remove(schedule)}
-                    disabled={mutations.remove.isPending}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    {confirmId === schedule.id
-                      ? t('flowEditor.schedule.removeInlineConfirm')
-                      : t('flowEditor.schedule.remove')}
-                  </Button>
-                </div>
-              </div>
-            </div>
+            <ScheduleRow
+              key={schedule.id}
+              schedule={schedule}
+              published={published}
+              editing={editingId !== null}
+              confirming={confirmId === schedule.id}
+              saving={saving}
+              runNowPending={mutations.runNow.isPending}
+              removePending={mutations.remove.isPending}
+              statusText={statusText}
+              onToggle={(item) => void toggle(item)}
+              onRunNow={(item) => void runNow(item)}
+              onEdit={startEdit}
+              onRemove={(item) => void remove(item)}
+            />
           ))}
         </div>
 

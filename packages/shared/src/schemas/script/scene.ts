@@ -11,13 +11,14 @@ import { cueSchema, type Cue } from './cues';
 import { conditionSchema } from './conditions';
 import { showTypeSchema, stagePresetSchema } from './show';
 import { BEAT_MAX_MS, idSchema } from './scene/limits';
-import { guestSchema, SCENE_MAX_GUESTS, type SceneGuest } from './scene/guests';
+import { guestSchema, SCENE_MAX_GUESTS } from './scene/guests';
 import { sceneActsSchema, sceneActIssues } from './scene/acts';
 import { checkSceneActors } from './scene/cast-check';
 import {
   sceneDirectorSchema,
   validateDirectorPlan,
 } from './scene/director';
+import { sceneRequiresV2 } from './scene/version-gate';
 
 /** 轨道：body / world 独占，其余可并行（09 文档 §2）；camera 为 v6.0 新增 */
 export const SCRIPT_TRACKS = ['body', 'face', 'look', 'voice', 'ui', 'world', 'camera'] as const;
@@ -35,35 +36,7 @@ export function sceneSchemaVersion(scene: { schemaVersion?: number }): number {
 /** v6.0 M5：收集 cue（含 branch 递归）声明的执行角色 */
 export { collectCueActors } from './scene/cast-check';
 
-/** 该 cue 是否使用了 v2 才有的能力（用于 schema 版本门禁） */
-export function cueRequiresV2(cue: Cue): boolean {
-  switch (cue.kind) {
-    case 'sequence':
-    case 'camera':
-      return true;
-    case 'scale':
-      return true;
-    case 'motion':
-      return cue.direction !== undefined;
-    case 'move':
-      return cue.to !== undefined || cue.facing !== undefined || cue.speed !== undefined;
-    case 'prop':
-      return (
-        cue.pair !== undefined ||
-        (cue.action !== 'attach' &&
-          cue.action !== 'detach' &&
-          cue.action !== 'show' &&
-          cue.action !== 'hide')
-      );
-    case 'branch':
-      return (
-        cue.then.some((child) => cueRequiresV2(child)) ||
-        (cue.else?.some((child) => cueRequiresV2(child)) ?? false)
-      );
-    default:
-      return false;
-  }
-}
+export { cueRequiresV2 } from './scene/version-gate';
 
 export const EXCLUSIVE_TRACKS: ReadonlySet<ScriptTrack> = new Set(['body', 'world']);
 
@@ -146,28 +119,6 @@ export const beatsSchema = z
       }
     });
   });
-
-/** 场景级 v2 能力（用于 schema 版本门禁） */
-function sceneRequiresV2(scene: {
-  showType?: unknown;
-  cast?: unknown;
-  stage?: unknown;
-  guests?: unknown;
-  director?: unknown;
-  acts?: unknown;
-  beats: Scene['beats'];
-}): string | null {
-  if (scene.showType !== undefined) return 'showType';
-  if (scene.cast !== undefined) return 'cast';
-  if (scene.stage !== undefined) return 'stage';
-  if (scene.guests !== undefined) return 'guests';
-  if (scene.director !== undefined) return 'director';
-  if (scene.acts !== undefined) return 'acts';
-  for (const beat of scene.beats) {
-    if (cueRequiresV2(beat.cue)) return beat.cue.kind;
-  }
-  return null;
-}
 
 export const sceneSchema = z
   .object({
