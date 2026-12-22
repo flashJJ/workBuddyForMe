@@ -1,60 +1,19 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDatabase, createTaskRunRepository, type DatabaseInstance } from '@wbfm/database';
-import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import { DEFAULT_AGENT_POLICY, type TaskRunView } from '@wbfm/shared/schemas';
-import { createWebCipher } from '../../../secrets/cipher';
-import { createTaskGrantRegistry } from '../../../services/task/task-grants';
-import { createAuditService } from '../../../governance/audit';
-import type { ServiceDeps } from '../../../services/base/deps';
 import { runTaskLoop } from '../../task-loop';
 import { collect, makeRuntime, mockTool, okObserve, sequencePlanner } from '../../task-loop.helpers';
 import { createReadOnlyDesktopActionVerifier } from '../post-action-verifier';
 import { makeDesktopRuntime } from './fixtures';
+import {
+  disposeTask4Database, makeTask4Deps, makeTask4Run, setupTask4Database, task4ActionSteps,
+} from './task-loop/task-loop-fixtures';
 
 describe('v7.10 Task 4：TaskLoop 桌面动作接入（TR-4.1/4.2 确定性场景）', () => {
-  let db: DatabaseInstance;
-
-  beforeEach(() => {
-    setDataRootForTest(mkdtempSync(join(tmpdir(), 'wbfm-task4-')));
-    db = createDatabase();
-    const ts = '2026-12-19T00:00:00.000Z';
-    db.prepare(`INSERT INTO assistants(id, name, created_at, updated_at) VALUES ('a1', 'A', ?, ?)`).run(ts, ts);
-    db.prepare(`INSERT INTO conversations(id, assistant_id, title, created_at, updated_at) VALUES ('c1', 'a1', 'T', ?, ?)`).run(ts, ts);
-  });
-
-  afterEach(() => {
-    db.close();
-    resetDataRootForTest();
-  });
-
-  function makeDeps(): ServiceDeps {
-    return {
-      db,
-      cipher: createWebCipher(),
-      agentPolicy: () => DEFAULT_AGENT_POLICY,
-      audit: createAuditService(db),
-      taskGrants: createTaskGrantRegistry(),
-    };
-  }
-
-  function makeRun(goal: string, maxSteps = 12): TaskRunView {
-    return createTaskRunRepository(db).createRun({
-      conversationId: 'c1',
-      assistantId: 'a1',
-      goal,
-      maxSteps,
-      permissionMode: 'full_access',
-    });
-  }
-
-  function actionSteps(runId: string) {
-    return createTaskRunRepository(db)
-      .listSteps(runId)
-      .filter((step) => step.kind === 'action');
-  }
+  let db: ReturnType<typeof setupTask4Database>;
+  beforeEach(() => { db = setupTask4Database(); });
+  afterEach(() => disposeTask4Database(db));
+  const makeDeps = () => makeTask4Deps(db);
+  const makeRun = (goal: string, maxSteps = 12) => makeTask4Run(db, goal, maxSteps);
+  const actionSteps = (runId: string) => task4ActionSteps(db, runId);
 
   it('临时文件“打开”：两轮重复成功，step/事件携带 ActionRequest 与 target 摘要，验证匹配', async () => {
     for (let round = 0; round < 2; round += 1) {

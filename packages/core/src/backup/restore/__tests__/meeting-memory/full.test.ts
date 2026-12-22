@@ -1,73 +1,33 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createAssistantRepository,
-  createDatabase,
   createMeetingMemoryCandidateRepo,
   createMeetingMemorySettingsRepo,
   createMeetingMemorySourceRepo,
   createMeetingRepository,
   createMemoryRepository,
-  type DatabaseInstance,
 } from '@wbfm/database';
-import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { exportBackup } from '../../../export/export';
 import { precheckBackup, restoreBackup } from '../../restore';
 import { packGzipArchive } from '../../restore.helpers';
 import { determineTracks } from '../../restore-track-select';
 import { eventsTotal, filterEventsFiles } from '../../../portability/export/incremental-filter';
-import {
-  readMeetingMemoryPayloads,
-  restoreMeetingMemory,
-} from '../../tracks/meeting-memory/restore';
+import { readMeetingMemoryPayloads, restoreMeetingMemory } from '../../tracks/meeting-memory/restore';
 import { createWebCipher } from '../../../../secrets/cipher';
-import { ensureSeedData } from '../../../../services/base/seed';
-
-const NOW = '2026-12-08T08:00:00.000Z';
-const EMPTY = {
-  meetingMemorySettings: [], meetingMemoryBatches: [], meetingMemoryCandidates: [],
-  meetingMemorySources: [], meetingMemoryGrants: [],
-};
-
-function candidate(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'c1', batchId: 'b1', meetingId: 'm1', sourceEventKey: 'decision:1',
-    sourceEventId: 'evt1', eventType: 'decision', kind: 'fact', content: '周五发布',
-    importance: 0.8, confidence: 0.9, evidence: [], createdAt: NOW, updatedAt: NOW,
-    ...overrides,
-  };
-}
-
-function source(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 's1', memoryId: '1', meetingId: 'm1', sourceEventKey: 'decision:1',
-    sourceEventId: 'evt1', eventType: 'decision', evidence: [], createdAt: NOW,
-    ...overrides,
-  };
-}
+import {
+  EMPTY, NOW, candidate, createMeetingMemoryRestoreHarness, source, type MeetingMemoryRestoreHarness,
+} from './meeting-memory-fixtures';
 
 describe('v11 会议记忆备份恢复', () => {
-  let srcDb: DatabaseInstance;
-  let dstDb: DatabaseInstance;
-  let tempRoot: string;
+  let srcDb: MeetingMemoryRestoreHarness['srcDb'];
+  let dstDb: MeetingMemoryRestoreHarness['dstDb'];
+  let dispose: MeetingMemoryRestoreHarness['dispose'];
 
   beforeEach(() => {
-    tempRoot = mkdtempSync(join(tmpdir(), 'wbfm-v11-memory-backup-'));
-    setDataRootForTest(tempRoot);
-    srcDb = createDatabase(':memory:');
-    dstDb = createDatabase(':memory:');
-    ensureSeedData(srcDb);
-    ensureSeedData(dstDb);
+    ({ srcDb, dstDb, dispose } = createMeetingMemoryRestoreHarness());
   });
 
-  afterEach(() => {
-    srcDb.close();
-    dstDb.close();
-    resetDataRootForTest();
-    rmSync(tempRoot, { recursive: true, force: true });
-  });
+  afterEach(() => dispose());
 
   it('roundtrip 保留完整字段与授权，预检/进度同步，二次恢复不重复也不覆盖', async () => {
     createAssistantRepository(srcDb).create({
