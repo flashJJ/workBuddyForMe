@@ -8,8 +8,6 @@ import {
   DEFAULT_AGENT_POLICY,
   type BrowserObserveResponse,
   type TaskRunView,
-  type UiaElement,
-  type WindowInfo,
 } from '@wbfm/shared/schemas';
 import { createWebCipher } from '../../../../secrets/cipher';
 import { createTaskGrantRegistry } from '../../../../services/task/task-grants';
@@ -23,31 +21,7 @@ import { createDesktopObserveTool } from '../../../../tools/computer/observation
 import { runTaskLoop } from '../../../task-loop';
 import { collect, makeRuntime, mockTool, okObserve, sequencePlanner } from '../../../task-loop.helpers';
 import { makeDesktopRuntime } from '../../__tests__/fixtures';
-
-const NOW = Date.now();
-
-function physicalRect(x: number, y: number, width: number, height: number) {
-  return {
-    space: 'physicalGlobal' as const, x, y, width, height,
-    displayId: 'main', scaleFactor: 1, geometryVersion: 1, observedAt: NOW,
-  };
-}
-
-function win(): WindowInfo {
-  return {
-    handle: '100', title: '目标 - 记事本', processName: 'notepad', processId: 42,
-    rect: { x: 10, y: 20, width: 800, height: 600 },
-    spatialRect: physicalRect(10, 20, 800, 600), isForeground: true,
-  };
-}
-
-function element(): UiaElement {
-  return {
-    name: '保存', controlType: 'Button', automationId: 'save', runtimeId: '42.7.8',
-    windowHandle: '100', processId: 42, rect: { x: 100, y: 120, width: 80, height: 40 },
-    spatialRect: physicalRect(100, 120, 80, 40), interactable: true,
-  };
-}
+import { NOW, element, win } from './task-loop-binding-fixtures';
 
 describe('v7.10 Task 4：TaskLoop 观察→目标绑定（真实观察工具 + 只读 registry 复核）', () => {
   let db: DatabaseInstance;

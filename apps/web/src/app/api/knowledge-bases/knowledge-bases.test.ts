@@ -17,29 +17,12 @@ import { createWebCipher } from '@wbfm/core/secrets';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
 import { GET as listKb, POST as createKb } from './route';
 import { GET as getKb, PATCH, DELETE } from './[id]/route';
-import { GET as listDocs, POST as uploadDoc } from './[id]/documents/route';
+import { GET as listDocs } from './[id]/documents/route';
 import { POST as clipDoc } from './[id]/clip/route';
 import { GET as getDoc, DELETE as deleteDoc } from '../documents/[id]/route';
 import { GET as getStructure } from '../documents/[id]/structure/route';
 import { POST as reparseDoc } from '../documents/[id]/reparse/route';
-
-const jsonRequest = (body: unknown, method = 'POST') =>
-  new Request('http://127.0.0.1/x', {
-    method,
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function uploadForm(id: string, filename: string, content: string) {
-  const form = new FormData();
-  form.append('file', new Blob([content], { type: 'text/plain' }), filename);
-  return uploadDoc(new Request(`http://x/api/knowledge-bases/${id}/documents`, {
-    method: 'POST',
-    body: form,
-  }), { params: Promise.resolve({ id }) });
-}
+import { jsonRequest, sleep, uploadForm } from './__tests__/knowledge-bases-fixtures';
 
 describe('知识库与文档路由（TR-22.1）', () => {
   let db: DatabaseInstance;

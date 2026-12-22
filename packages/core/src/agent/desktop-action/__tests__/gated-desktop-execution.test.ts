@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { executeGatedDesktopAction } from '../gated-desktop-execution';
-import type { DesktopActionGateMeta, DesktopActionRunScope } from '../types';
+import type { DesktopActionGateMeta } from '../types';
 import { makeDesktopRuntime, makeGateMeta, makeTool, makeToolCtx, NOW } from './fixtures';
-
-function baseScope(overrides: Partial<DesktopActionRunScope> = {}): DesktopActionRunScope {
-  return { runId: 'run-1', runGeneration: 1, stopEpoch: 1, source: 'task_loop', ...overrides };
-}
+import { baseScope } from './gated/gated-fixtures';
 
 describe('v7.10 Task 4：受控桌面动作执行（AttemptGrant/ActionContext/GuardedToolExecutor）', () => {
   it('正例：门控放行 + 完整授权链 + dispatch → 签发 ticket 并交给 dispatch，绝不调用裸 tool.run', async () => {
