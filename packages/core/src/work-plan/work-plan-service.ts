@@ -12,12 +12,21 @@ import type {
   GoalUpdateInput,
   WorkPlanCreateInput,
   WorkPlanReviewInput,
-  WorkPlanStatus,
   WorkPlanStepUpdateInput,
   WorkPlanUpdateInput,
   WorkPlanView,
 } from '@wbfm/shared/schemas';
 import type { ServiceDeps } from '../services/base/deps';
+import {
+  assertReviewAction,
+  assertStepIdsBelongToPlan,
+  assertStepTransition,
+  isPlanEditable,
+  isPlanFinished,
+  resolveCreatedPlanStatus,
+  selectActiveContext,
+  stepsAllTerminal,
+} from './work-plan-helpers';
 
 /**
  * v2.8 会话目标 / 计划 / 待办服务。
@@ -32,21 +41,6 @@ import type { ServiceDeps } from '../services/base/deps';
 export interface TodoInput {
   title: string;
   status?: 'pending' | 'running' | 'done' | 'skipped' | 'blocked';
-}
-
-const EDITABLE: WorkPlanStatus[] = ['draft', 'pending_review', 'rejected'];
-const STEP_TERMINAL = new Set(['done', 'skipped', 'blocked']);
-
-const STEP_RANK = { pending: 0, running: 1, done: 2, skipped: 2, blocked: 2 } as const;
-
-function assertStepTransition(
-  from: WorkPlanStepUpdateInput['status'],
-  to: WorkPlanStepUpdateInput['status'],
-): void {
-  if (!from || !to || from === to) return;
-  if (STEP_TERMINAL.has(from) || STEP_RANK[to] < STEP_RANK[from]) {
-    throw ApiError.validation('步骤状态只能前进，不能回退');
-  }
 }
 
 export interface WorkPlanServiceHooks {
@@ -75,26 +69,7 @@ export function createWorkPlanService(deps: ServiceDeps, hooks: WorkPlanServiceH
     return plan;
   };
 
-  /** 当前目标 + 最近计划 + 活跃 Todo（对话装配与检查点共用） */
-  const readActiveContext = (conversationId: string): {
-    goal: ConversationGoalView | null;
-    plan: WorkPlanView | null;
-    todo: WorkPlanView | null;
-  } => {
-    const goals = repo.listGoals(conversationId);
-    const goal = goals.find((item) => item.status === 'active') ?? null;
-    const plans = repo.listPlans(conversationId).filter((item) => item.kind === 'plan');
-    const plan =
-      plans.find(
-        (item) =>
-          item.status === 'approved' ||
-          item.status === 'running' ||
-          item.status === 'pending_review' ||
-          item.status === 'draft',
-      ) ?? null;
-    const todo = repo.findActiveTodo(conversationId);
-    return { goal, plan, todo };
-  };
+  const readActiveContext = (conversationId: string) => selectActiveContext(repo, conversationId);
 
   return {
     /* ---------------- goals ---------------- */
@@ -136,9 +111,7 @@ export function createWorkPlanService(deps: ServiceDeps, hooks: WorkPlanServiceH
       }
       const kind = input.kind ?? 'plan';
       const origin = input.origin ?? 'user';
-      // Todo 即轻量已批准清单；模型提出的正式计划进入待评审
-      const status: WorkPlanStatus =
-        kind === 'todo' ? 'approved' : origin === 'model' ? 'pending_review' : 'draft';
+      const status = resolveCreatedPlanStatus(kind, origin);
       return emit(
         repo.createPlan({
           conversationId: input.conversationId,
@@ -154,18 +127,12 @@ export function createWorkPlanService(deps: ServiceDeps, hooks: WorkPlanServiceH
 
     updatePlan(id: string, patch: WorkPlanUpdateInput): WorkPlanView {
       const plan = requirePlan(id);
-      if (!EDITABLE.includes(plan.status)) {
+      if (!isPlanEditable(plan.status)) {
         throw ApiError.validation('只有草稿/待评审/已驳回的计划可以改写');
       }
       if (patch.steps) {
-        const input = patch.steps;
-        // 校验步骤 id 属于该计划
-        for (const step of input) {
-          if (step.id && !plan.steps.some((existing) => existing.id === step.id)) {
-            throw ApiError.validation('步骤不属于当前计划');
-          }
-        }
-        const updated = repo.replaceSteps(id, input);
+        assertStepIdsBelongToPlan(plan, patch.steps);
+        const updated = repo.replaceSteps(id, patch.steps);
         if (patch.title) return emit(repo.updatePlan(id, { title: patch.title })!);
         return emit(updated!);
       }
@@ -174,16 +141,11 @@ export function createWorkPlanService(deps: ServiceDeps, hooks: WorkPlanServiceH
 
     reviewPlan(id: string, input: WorkPlanReviewInput): WorkPlanView {
       const plan = requirePlan(id);
+      assertReviewAction(plan, input.action);
       if (input.action === 'submit') {
-        if (plan.status !== 'draft' && plan.status !== 'rejected') {
-          throw ApiError.validation('只有草稿/已驳回计划可以提交评审');
-        }
         return emit(repo.updatePlan(id, { status: 'pending_review' })!);
       }
       if (input.action === 'approve') {
-        if (plan.status !== 'pending_review') {
-          throw ApiError.validation('只有待评审计划可以批准');
-        }
         return emit(
           repo.updatePlan(id, {
             status: 'approved',
@@ -191,15 +153,12 @@ export function createWorkPlanService(deps: ServiceDeps, hooks: WorkPlanServiceH
           })!,
         );
       }
-      if (plan.status === 'done' || plan.status === 'abandoned') {
-        throw ApiError.validation('计划已结束，无法驳回');
-      }
       return emit(repo.updatePlan(id, { status: 'rejected' })!);
     },
 
     updateStep(planId: string, stepId: string, patch: WorkPlanStepUpdateInput): WorkPlanView {
       const plan = requirePlan(planId);
-      if (plan.status === 'done' || plan.status === 'abandoned') {
+      if (isPlanFinished(plan.status)) {
         throw ApiError.validation('计划已结束，不能更新步骤');
       }
       const step = plan.steps.find((item) => item.id === stepId);
@@ -209,8 +168,7 @@ export function createWorkPlanService(deps: ServiceDeps, hooks: WorkPlanServiceH
       const updated = requirePlan(planId);
       if (
         (updated.status === 'approved' || updated.status === 'running') &&
-        updated.steps.length > 0 &&
-        updated.steps.every((item) => STEP_TERMINAL.has(item.status))
+        stepsAllTerminal(updated.steps)
       ) {
         return emit(repo.updatePlan(planId, { status: 'done' })!);
       }

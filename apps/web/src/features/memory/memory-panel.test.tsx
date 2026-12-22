@@ -3,10 +3,9 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Memory } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
 import { MemoryPanel } from './memory-panel';
-
+import { EMPTY_STATS, makeMemory, ok } from './__tests__/memory-panel-fixtures';
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...props}>
@@ -14,55 +13,6 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-
-function makeMemory(partial: Partial<Memory> & { id: string; content: string }): Memory {
-  return {
-    kind: 'fact',
-    importance: 0.5,
-    sourceConversationId: null,
-    sourceMessageId: null,
-    recallCount: 0,
-    status: 'active',
-    createdAt: '2025-01-01T00:00:00.000Z',
-    updatedAt: '2025-01-02T00:00:00.000Z',
-    lastAccessedAt: null,
-    scope: 'global',
-    assistantId: null,
-    source: 'legacy',
-    pinned: false,
-    confidence: 1,
-    subjectKey: null,
-    version: 1,
-    supersededBy: null,
-    validFrom: null,
-    validTo: null,
-    ttlAt: null,
-    lastConfirmedAt: null,
-    verificationStatus: 'unverified',
-    evidence: null,
-    verifiedAt: null,
-    ...partial,
-  };
-}
-
-function ok(data: unknown, status = 200) {
-  return new Response(JSON.stringify({ success: true, data }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
-
-const EMPTY_STATS = {
-  total: 0,
-  active: 0,
-  archived: 0,
-  superseded: 0,
-  supersededRatio: 0,
-  recallTotal: 0,
-  zeroRecallRate: 0,
-  userCorrections: 0,
-  recentEvents: [],
-};
 
 describe('长期记忆管理面板（M4）', () => {
   let fetchMock: ReturnType<typeof vi.fn>;

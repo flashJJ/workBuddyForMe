@@ -14,16 +14,12 @@ import { SimpleSelect } from '@/components/ui/simple-select';
 import { useToast } from '@/components/common/toast';
 import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import type { MessageKey } from '@wbfm/shared/i18n';
 import { useAssistants } from '@/lib/hooks/assistant';
 import { useReminderMutations } from './use-reminders';
 import { AgentTaskFields } from './agent-task-fields';
-import { parseTimeValue, WEEKDAY_ORDER } from './schedule-format';
-import {
-  buildReminderForm,
-  type ReminderFormState,
-  type ReminderKind,
-} from './reminder-form-state';
+import { ReminderScheduleFields } from './reminder-schedule-fields';
+import { parseTimeValue } from './schedule-format';
+import { buildReminderForm, type ReminderFormState } from './reminder-form-state';
 
 interface Props {
   open: boolean;
@@ -33,14 +29,6 @@ interface Props {
   /** 新建时默认选中的助手 */
   defaultAssistantId?: string;
 }
-
-type Kind = ReminderKind;
-
-const KINDS: ReadonlyArray<{ id: Kind; labelKey: MessageKey }> = [
-  { id: 'once', labelKey: 'reminders.kindOnce' },
-  { id: 'daily', labelKey: 'reminders.kindDaily' },
-  { id: 'weekly', labelKey: 'reminders.kindWeekly' },
-];
 
 export function ReminderFormDialog({ open, onOpenChange, reminder, defaultAssistantId = '' }: Props) {
   const { t } = useI18n();
@@ -144,104 +132,7 @@ export function ReminderFormDialog({ open, onOpenChange, reminder, defaultAssist
               ))}
             </SimpleSelect>
           </label>
-          <div className="space-y-1">
-            <span className="text-sm font-medium">{t('reminders.taskTypeLabel')}</span>
-            <div className="flex gap-1.5" role="radiogroup">
-              {(
-                [
-                  { id: 'reminder', labelKey: 'reminders.taskTypeReminder' },
-                  { id: 'agent_task', labelKey: 'reminders.taskTypeAgent' },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={form.mode === item.id}
-                  disabled={Boolean(reminder)}
-                  data-testid={`reminder-type-${item.id}`}
-                  onClick={() => update({ mode: item.id })}
-                  className={`rounded-md border px-2.5 py-1 text-xs disabled:opacity-60 ${
-                    form.mode === item.id
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'text-muted-foreground hover:bg-muted'
-                  }`}
-                >
-                  {t(item.labelKey)}
-                </button>
-              ))}
-            </div>
-            {reminder && (
-              <p className="text-[11px] text-muted-foreground">{t('reminders.taskTypeLocked')}</p>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <span className="text-sm font-medium">{t('reminders.repeatLabel')}</span>
-            <div className="flex gap-1.5" role="radiogroup">
-              {KINDS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={form.kind === item.id}
-                  data-testid={`reminder-kind-${item.id}`}
-                  onClick={() => update({ kind: item.id })}
-                  className={`rounded-md border px-2.5 py-1 text-xs ${
-                    form.kind === item.id
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'text-muted-foreground hover:bg-muted'
-                  }`}
-                >
-                  {t(item.labelKey)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex gap-2">
-            <label className="space-y-1">
-              <span className="text-sm font-medium">{t('reminders.timeLabel')}</span>
-              <input
-                type="time"
-                value={form.time}
-                required
-                data-testid="reminder-time"
-                onChange={(e) => update({ time: e.target.value })}
-                className="block rounded-md border bg-ui-control px-2 py-1.5 text-sm"
-              />
-            </label>
-            {form.kind === 'weekly' && (
-              <label className="space-y-1">
-                <span className="text-sm font-medium">{t('reminders.weekdayLabel')}</span>
-                <SimpleSelect
-                  value={String(form.weekday)}
-                  data-testid="reminder-weekday"
-                  onValueChange={(v) => update({ weekday: Number(v) })}
-                  className="block rounded-md border bg-ui-control px-2 py-1.5 text-sm"
-                >
-                  {WEEKDAY_ORDER.map((day) => (
-                    <option key={day} value={day}>
-                      {t(`reminders.weekdayShort${day}` as MessageKey)}
-                    </option>
-                  ))}
-                </SimpleSelect>
-              </label>
-            )}
-            {form.kind === 'once' && (
-              <label className="space-y-1">
-                <span className="text-sm font-medium">{t('reminders.dateLabel')}</span>
-                <input
-                  type="date"
-                  value={form.atDate}
-                  required
-                  data-testid="reminder-date"
-                  onChange={(e) => update({ atDate: e.target.value })}
-                  className="block rounded-md border bg-ui-control px-2 py-1.5 text-sm"
-                />
-              </label>
-            )}
-          </div>
+          <ReminderScheduleFields form={form} locked={Boolean(reminder)} onUpdate={update} />
 
           <label className="block space-y-1">
             <span className="text-sm font-medium">{t('reminders.textLabel')}</span>

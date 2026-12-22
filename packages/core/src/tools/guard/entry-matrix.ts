@@ -51,7 +51,7 @@ export const TOOL_ENTRY_MATRIX: Readonly<Record<ToolEntryId, ToolEntryDescriptor
   task_loop_observe: {
     id: 'task_loop_observe',
     label: 'TaskLoop 观察',
-    entrypoint: 'packages/core/src/agent/task-loop-helpers.ts#runObservation',
+    entrypoint: 'packages/core/src/agent/loop/task-loop-observe.ts#runObservation',
     desktopWrite: 'guarded',
     wiredExecutorCall: true,
     note: '观察工具经 executeEntryToolCall(task_loop_observe, ...)；只读工具透传，误配写工具同样被 Guarded 拒绝',

@@ -7,53 +7,13 @@ import { useToast } from '@/components/common/toast';
 import { useConfirm } from '@/components/common/confirm-dialog';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useSelfMutations } from './use-self';
+import { SelfProfileFields } from './profile-card/self-profile-fields';
+import { joinList, splitList, summarizeImport } from './profile-card/self-profile-utils';
 
 interface Props {
   profile: SelfProfile;
   /** 自我记忆总开关：关闭时不自动触发首次自述 */
   enabled: boolean;
-}
-
-const splitList = (value: string): string[] =>
-  value
-    .split(/[,，、\n]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .slice(0, 8);
-
-const joinList = (value: string[]): string => value.join('\n');
-
-/** 客户端预检：只接受本应用导出格式，并给出摘要供确认 */
-function summarizeImport(raw: unknown): {
-  source: string;
-  memories: number;
-  desires: number;
-  strategies: number;
-  dates: number;
-} | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  const data = raw as {
-    format?: unknown;
-    version?: unknown;
-    self?: { selfKey?: unknown; displayName?: unknown };
-    memories?: unknown;
-    desires?: unknown;
-    strategies?: unknown;
-    dates?: unknown;
-  };
-  if (data.format !== 'wbfm-self-export' || data.version !== 1) return null;
-  if (typeof data.self?.selfKey !== 'string' || !data.self.selfKey.trim()) return null;
-  const count = (value: unknown) => (Array.isArray(value) ? value.length : 0);
-  return {
-    source:
-      typeof data.self.displayName === 'string' && data.self.displayName.trim()
-        ? data.self.displayName.trim()
-        : data.self.selfKey,
-    memories: count(data.memories),
-    desires: count(data.desires),
-    strategies: count(data.strategies),
-    dates: count(data.dates),
-  };
 }
 
 /** 自我档案：名字、自称、来历与四组清单；首次进入自动触发一次「觉醒」 */
@@ -166,18 +126,6 @@ export function SelfProfileCard({ profile, enabled }: Props) {
         ? 'self.profile.statusArchived'
         : 'self.profile.statusActive';
 
-  const listFields = [
-    { label: t('self.profile.traits'), value: traits, set: setTraits, testId: 'self-profile-traits' },
-    { label: t('self.profile.likes'), value: likes, set: setLikes, testId: 'self-profile-likes' },
-    { label: t('self.profile.dislikes'), value: dislikes, set: setDislikes, testId: 'self-profile-dislikes' },
-    {
-      label: t('self.profile.boundaries'),
-      value: boundaries,
-      set: setBoundaries,
-      testId: 'self-profile-boundaries',
-    },
-  ];
-
   return (
     <div className="space-y-3 rounded-lg border bg-ui-control/40 p-3" data-testid="self-profile-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -188,59 +136,18 @@ export function SelfProfileCard({ profile, enabled }: Props) {
         </span>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1">
-          <span className="block text-xs text-muted-foreground">{t('self.profile.displayName')}</span>
-          <input
-            value={displayName}
-            maxLength={30}
-            data-testid="self-profile-name"
-            className="w-full rounded-lg border bg-ui-control px-2 py-1.5 text-sm"
-            onChange={(event) => setDisplayName(event.target.value)}
-          />
-        </label>
-        <label className="space-y-1">
-          <span className="block text-xs text-muted-foreground">
-            {t('self.profile.selfReference')}
-          </span>
-          <input
-            value={selfReference}
-            maxLength={20}
-            data-testid="self-profile-reference"
-            className="w-full rounded-lg border bg-ui-control px-2 py-1.5 text-sm"
-            onChange={(event) => setSelfReference(event.target.value)}
-          />
-        </label>
-      </div>
-
-      <label className="block space-y-1">
-        <span className="block text-xs text-muted-foreground">{t('self.profile.origin')}</span>
-        <textarea
-          value={origin}
-          rows={3}
-          maxLength={300}
-          data-testid="self-profile-origin"
-          placeholder={t('self.profile.originEmpty')}
-          className="w-full rounded-lg border bg-ui-control px-2 py-1.5 text-sm"
-          onChange={(event) => setOrigin(event.target.value)}
-        />
-      </label>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        {listFields.map((field) => (
-          <label key={field.testId} className="space-y-1">
-            <span className="block text-xs text-muted-foreground">{field.label}</span>
-            <textarea
-              value={field.value}
-              rows={2}
-              data-testid={field.testId}
-              placeholder={t('self.profile.listHint')}
-              className="w-full rounded-lg border bg-ui-control px-2 py-1.5 text-sm"
-              onChange={(event) => field.set(event.target.value)}
-            />
-          </label>
-        ))}
-      </div>
+      <SelfProfileFields
+        values={{ displayName, selfReference, origin, traits, likes, dislikes, boundaries }}
+        onChange={(patch) => {
+          if (patch.displayName !== undefined) setDisplayName(patch.displayName);
+          if (patch.selfReference !== undefined) setSelfReference(patch.selfReference);
+          if (patch.origin !== undefined) setOrigin(patch.origin);
+          if (patch.traits !== undefined) setTraits(patch.traits);
+          if (patch.likes !== undefined) setLikes(patch.likes);
+          if (patch.dislikes !== undefined) setDislikes(patch.dislikes);
+          if (patch.boundaries !== undefined) setBoundaries(patch.boundaries);
+        }}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="sm" disabled={updateProfile.isPending} onClick={() => void save()}>
