@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SELF_DESIRE_MAX_OPEN, SELF_REFLECTION_RETENTION } from '@wbfm/shared/constants';
 import { createDatabase, createSelfRepository, type DatabaseInstance } from '../../../index';
 
 /** 固定基准时间，避免测试依赖真实时钟 */
@@ -86,7 +87,7 @@ describe('v5.8 自我体系仓储', () => {
       content: '我想学着找一次缓存问题。',
       intensity: 0.2,
     });
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < SELF_DESIRE_MAX_OPEN; i += 1) {
       self.desires.add({
         selfKey: key,
         kind: 'curiosity',
@@ -94,7 +95,7 @@ describe('v5.8 自我体系仓储', () => {
         intensity: 0.5,
       });
     }
-    expect(self.desires.countOpen(key)).toBe(20);
+    expect(self.desires.countOpen(key)).toBe(SELF_DESIRE_MAX_OPEN);
     expect(self.desires.findById(first.id)!.status).toBe('expired');
 
     const picked = self.desires.add({
@@ -122,7 +123,7 @@ describe('v5.8 自我体系仓储', () => {
 
   it('反思：版本落库、状态流转、只保留最近 N 条', () => {
     const key = 'self-a';
-    for (let i = 0; i < 23; i += 1) {
+    for (let i = 0; i < SELF_REFLECTION_RETENTION + 3; i += 1) {
       self.reflections.add({
         selfKey: key,
         kind: 'daily',
@@ -133,9 +134,9 @@ describe('v5.8 自我体系仓储', () => {
       });
     }
     const list = self.reflections.list(key, 100);
-    expect(list).toHaveLength(20);
+    expect(list).toHaveLength(SELF_REFLECTION_RETENTION);
     const newest = list[0]!;
-    expect(newest.narrativeVersion).toBe(23);
+    expect(newest.narrativeVersion).toBe(SELF_REFLECTION_RETENTION + 3);
     expect(self.reflections.updateStatus(newest.id, 'pending')!.status).toBe('pending');
   });
 

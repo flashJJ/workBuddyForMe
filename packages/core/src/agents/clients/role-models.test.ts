@@ -97,7 +97,14 @@ describe('resolveRoleTarget 角色模型三级回落（T2.4）', () => {
   });
 
   it('全无配置时抛 422；视觉门控按 capabilities 判断', () => {
-    expect(() => resolveRoleTarget(deps(), makeAssistant(), 'planner')).toThrow(ApiError);
+    const emptyDb = createDatabase(':memory:');
+    try {
+      expect(() =>
+        resolveRoleTarget({ db: emptyDb, cipher: createWebCipher() }, makeAssistant(), 'planner'),
+      ).toThrow(ApiError);
+    } finally {
+      emptyDb.close();
+    }
     expect(targetHasVision(resolveRoleTarget(deps(), makeAssistant({ executorModelId: 'm-vision' }), 'executor')))
       .toBe(true);
     expect(targetHasVision(resolveRoleTarget(deps(), makeAssistant({ modelId: 'm-general' }), 'executor')))
