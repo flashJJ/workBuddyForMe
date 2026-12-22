@@ -4,35 +4,39 @@ import { transferableAbortController } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { StoryReview } from '@wbfm/shared/types';
-import { http, HttpResponse, setupMsw } from '@wbfm/ai/testing/msw';
+import { setupMsw } from '@wbfm/ai/testing/msw';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
 import { StoryReviewSection } from './story-review-section';
 import { currentWeekKey } from './use-story-reviews';
+import {
+  installStoryReviewHandlers,
+  storyReviewDraft,
+  type StoryReviewTestState,
+} from './story-review-fixtures';
 
-const at = '2026-12-09T12:00:00.000Z';
 const defaultWeekKey = currentWeekKey();
-const draft: StoryReview = {
-  id: 'r1', assistantId: 'a', weekKey: '2026-12-07', weekStart: 's', weekEnd: 'e',
-  status: 'draft', title: '一周', content: '草案正文', version: 1, generation: {},
-  invalidReason: null, sources: [{ eventId: 'e1', memoryId: null, sourceKey: 'k', meetingId: null }],
-  createdAt: at, updatedAt: at, confirmedAt: null, discardedAt: null,
-};
 const nodeAbort = transferableAbortController();
 vi.stubGlobal('AbortController', nodeAbort.constructor);
 vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
-const state = vi.hoisted(() => ({ review: null as StoryReview | null, conflict: false,
-  invalidateOnConflict: false, gets: 0, reviews: {} as Record<string, StoryReview>,
-  holdConfirm: false, releaseConfirm: null as null | (() => void),
-  getUrls: [] as string[],
-  holdNextGet: false, releaseGet: null as null | (() => void),
+const state = vi.hoisted((): StoryReviewTestState => ({
+  review: null,
+  conflict: false,
+  invalidateOnConflict: false,
+  gets: 0,
+  reviews: {},
+  holdConfirm: false,
+  releaseConfirm: null,
+  getUrls: [],
+  holdNextGet: false,
+  releaseGet: null,
   failGetsAfterMutation: false,
-  posts: [] as Array<{ method: string; url: string; body: unknown }> }));
+  posts: [],
+}));
 const server = setupMsw();
 
 describe('StoryReviewSection', () => {
   beforeEach(() => {
-    state.review = { ...draft };
+    state.review = { ...storyReviewDraft };
     state.conflict = false;
     state.invalidateOnConflict = false;
     state.gets = 0;
@@ -44,72 +48,7 @@ describe('StoryReviewSection', () => {
     state.releaseGet = null;
     state.failGetsAfterMutation = false;
     state.posts = [];
-    const record = async ({ request }: { request: Request }) => {
-      const url = new URL(request.url);
-      const body = request.method === 'GET' ? null : await request.json().catch(() => null);
-      state.posts.push({ method: request.method, url: url.pathname, body });
-      return null;
-    };
-    server.use(
-      http.get('*/api/assistants', () => HttpResponse.json({ success: true, data: [
-        { id: 'a', name: '助手 A' }, { id: 'b', name: '助手 B' },
-      ] })),
-      http.get('*/api/story-line/reviews', async ({ request }) => {
-        state.gets++;
-        state.getUrls.push(request.url);
-        await record({ request });
-        const assistant = new URL(request.url).searchParams.get('assistantId') ?? 'a';
-        const review = state.reviews[assistant] ?? state.review;
-        const payload = { items: review ? [{ ...review }] : [], nextCursor: null };
-        if (state.holdNextGet) {
-          state.holdNextGet = false;
-          await new Promise<void>((resolve) => { state.releaseGet = resolve; });
-        }
-        if (state.failGetsAfterMutation && state.gets >= 2) {
-          return HttpResponse.json({ success: false,
-            error: { code: 'INTERNAL_ERROR', message: 'offline' } }, { status: 500 });
-        }
-        return HttpResponse.json({ success: true, data: payload });
-      }),
-      http.post('*/api/story-line/reviews', async ({ request }) => {
-        await record({ request });
-        state.review = { ...draft, id: 'generated', version: 1 };
-        return HttpResponse.json({ success: true, data: state.review }, { status: 201 });
-      }),
-      http.patch('*/api/story-line/reviews/*', async ({ request }) => {
-        const body = await request.json() as Partial<StoryReview>;
-        state.posts.push({ method: 'PATCH', url: new URL(request.url).pathname, body });
-        if (state.conflict) return HttpResponse.json({ success: false,
-          error: { code: 'CONFLICT', message: '版本冲突，请刷新' } }, { status: 409 });
-        state.review = { ...state.review!, ...body, version: 2 };
-        return HttpResponse.json({ success: true, data: state.review });
-      }),
-      http.post('*/api/story-line/reviews/*', async ({ request }) => {
-        await record({ request });
-        if (state.holdConfirm && request.url.includes('/confirm')) {
-          await new Promise<void>((resolve) => { state.releaseConfirm = resolve; });
-        }
-        if (state.conflict) {
-          if (state.invalidateOnConflict) {
-            state.review = { ...draft, status: 'invalidated', title: '', content: '',
-              invalidReason: 'source-access-revoked', version: 2 };
-            const assistant = new URL(request.url).searchParams.get('assistantId') ?? 'a';
-            state.reviews[assistant] = { ...state.review };
-          }
-          return HttpResponse.json({ success: false,
-            error: {
-              code: state.invalidateOnConflict ? 'STORY_REVIEW_SOURCE_INVALID' : 'CONFLICT',
-              message: state.invalidateOnConflict
-                ? '来源已失效，回顾正文已清除：source-access-revoked' : '版本冲突，请刷新',
-              ...(state.invalidateOnConflict ? { details: { review: state.review } } : {}),
-            } }, { status: 409 });
-        }
-        const action = request.url.includes('/confirm/') ? 'confirmed' : 'discarded';
-        state.review = { ...state.review!, status: action as StoryReview['status'], version: 2,
-          ...(action === 'discarded' ? { title: '', content: '' } : {}) };
-        return HttpResponse.json({ success: true, data: state.review });
-      }),
-    );
+    installStoryReviewHandlers(server, state);
   });
 
   it('懒加载助手与草案，可生成、查看来源、编辑并确认', async () => {
@@ -139,7 +78,7 @@ describe('StoryReviewSection', () => {
     await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));
     await screen.findByRole('alert');
     expect(screen.getByText(/版本冲突/)).toBeTruthy();
-    state.review = { ...draft, status: 'invalidated', title: '', content: '',
+    state.review = { ...storyReviewDraft, status: 'invalidated', title: '', content: '',
       invalidReason: 'source-access-revoked', version: 3 };
     await userEvent.click(screen.getByRole('button', { name: '刷新' }));
     const article = await screen.findByTestId('story-review');
@@ -169,8 +108,8 @@ describe('StoryReviewSection', () => {
     state.holdConfirm = true;
     state.conflict = true;
     state.invalidateOnConflict = true;
-    state.reviews.a = { ...draft };
-    state.reviews.b = { ...draft, id: 'rb', title: 'B 标题', content: 'B 正文' };
+    state.reviews.a = { ...storyReviewDraft };
+    state.reviews.b = { ...storyReviewDraft, id: 'rb', title: 'B 标题', content: 'B 正文' };
     renderWithProviders(<StoryReviewSection enabled />);
     await screen.findByText('草案正文');
     await userEvent.click(screen.getByRole('button', { name: '确认回顾' }));

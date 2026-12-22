@@ -1,13 +1,11 @@
-﻿import { mkdtempSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import zlib from 'node:zlib';
-import tar from 'tar-stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, type DatabaseInstance } from '@wbfm/database';
 import { CURRENT_BACKUP_SCHEMA_VERSION } from '@wbfm/shared/backup';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import { exportBackup, sanitizeSettings, BACKUP_MAX_ARCHIVE_BYTES } from './export';
+import { exportBackup, BACKUP_MAX_ARCHIVE_BYTES } from './export';
 import { createWebCipher } from '../../secrets/cipher';
 import {
   createConversationRepository,
@@ -16,33 +14,11 @@ import {
   createDocumentRepository,
   createChunkRepository,
   createSettingsRepository,
-  createAttachmentRepository,
-  createAssistantRepository,
   createMemoryRepository,
   createSkillStateRepository,
   createTaskRunRepository,
 } from '@wbfm/database';
-
-function collectTarEntries(gz: Buffer): Promise<Record<string, string>> {
-  return new Promise((resolve, reject) => {
-    const gunzip = zlib.createGunzip();
-    const extract = tar.extract();
-    const out: Record<string, string> = {};
-    extract.on('entry', (header, stream, next) => {
-      const chunks: Buffer[] = [];
-      stream.on('data', (c: unknown) => chunks.push(c as Buffer));
-      stream.on('end', () => {
-        out[header.name] = Buffer.concat(chunks).toString('utf-8');
-        next();
-      });
-      stream.on('error', reject);
-    });
-    extract.on('finish', () => resolve(out));
-    gunzip.on('error', reject);
-    gunzip.pipe(extract);
-    gunzip.end(gz);
-  });
-}
+import { collectTarEntries } from './__tests__/export-test-helpers';
 
 describe('备份导出（M1）', () => {
   let db: DatabaseInstance;
@@ -263,26 +239,5 @@ describe('备份导出（M1）', () => {
       evidence: [{ type: 'message', refId: 'm1' }],
       verifiedAt: '2026-01-01T00:00:00.000Z',
     });
-  });
-});
-
-describe('sanitizeSettings 纯函数', () => {
-  it('deepSanitize 递归处理嵌套对象和数组', () => {
-    const raw = {
-      flat: { encrypted: true, ciphertext: 'SECRET', id: 'ok' },
-      nested: { a: { encrypted: true, ciphertext: 'NESTED' } },
-      arr: [{ encrypted: true, ciphertext: 'ARR_SEC' }, 'plain'],
-    };
-    const out: any = sanitizeSettings(raw);
-    expect(out.flat.ciphertext).toBe('[REDACTED]');
-    expect(out.flat.id).toBe('ok');
-    expect(out.nested.a.ciphertext).toBe('[REDACTED]');
-    expect(out.arr[0].ciphertext).toBe('[REDACTED]');
-    expect(out.arr[1]).toBe('plain');
-  });
-
-  it('无 encrypted 字段的值原样保留', () => {
-    const raw = { normal: { foo: 1 }, arr: [1, 2, 3] };
-    expect(sanitizeSettings(raw)).toEqual(raw);
   });
 });

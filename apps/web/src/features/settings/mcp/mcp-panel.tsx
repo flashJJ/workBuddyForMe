@@ -1,10 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import type { McpOAuthStatus, McpServerInfo } from '@wbfm/shared/types';
-import type { McpServerStatus } from '@wbfm/shared/constants';
+import type { McpServerInfo } from '@wbfm/shared/types';
 import type { McpCatalogEntry } from '@wbfm/shared/constants';
-import type { MessageKey } from '@wbfm/shared/i18n';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/common/toast';
 import { useConfirm } from '@/components/common/confirm-dialog';
@@ -12,39 +10,9 @@ import { errorText } from '@/lib/i18n/resolve-error';
 import { useMcpMutations, useMcpOAuthMutations, useMcpOAuthStatuses, useMcpServers, openOAuthUrl } from '@/lib/hooks/capability';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { McpCatalog } from './mcp-catalog';
-import { McpOAuthRow } from './mcp-oauth-row';
 import { McpServerFormDialog } from './mcp-server-form-dialog';
-
-const STATUS_KEYS: Record<McpServerStatus, MessageKey> = {
-  connected: 'settingsMcp.mcp.status.connected',
-  connecting: 'settingsMcp.mcp.status.connecting',
-  disconnected: 'settingsMcp.mcp.status.disconnected',
-  error: 'settingsMcp.mcp.status.error',
-};
-
-const STATUS_STYLES: Record<McpServerStatus, string> = {
-  connected: 'border-success/30 bg-success-background text-success',
-  connecting: 'border-warning/30 bg-warning-background text-warning',
-  disconnected: 'border-muted bg-muted text-muted-foreground',
-  error: 'border-destructive/30 bg-destructive/10 text-destructive',
-};
-
-function commandSummary(server: McpServerInfo): string {
-  if (server.transport === 'http') return server.url || '—';
-  const parts = [server.command, ...(server.args ?? [])].filter(Boolean);
-  return parts.join(' ');
-}
-
-/** 自带 Authorization（PAT）的服务器不需要也不应展示 OAuth 授权入口 */
-function hasStaticAuthHeader(server: McpServerInfo): boolean {
-  return Object.keys(server.headers ?? {}).some((key) => key.toLowerCase() === 'authorization');
-}
-
-/** 只有已授权或明确因 401 失败的服务器才展示 OAuth 行，避免对普通远程服务器造成误解 */
-function needsOAuth(server: McpServerInfo, status: McpOAuthStatus | undefined): boolean {
-  if (status?.authorized) return true;
-  return server.status === 'error' && /鉴权|401|oauth/i.test(server.statusDetail ?? '');
-}
+import { STATUS_KEYS } from './mcp-panel-helpers';
+import { McpServerItem } from './mcp-server-item';
 
 /** 设置页 MCP 服务器管理面板（v0.6 M1：stdio 传输最小闭环） */
 export function McpPanel() {
@@ -202,77 +170,19 @@ export function McpPanel() {
       {mounted && servers && servers.length > 0 && (
         <ul className="space-y-2" data-testid="mcp-server-list">
           {servers.map((server) => (
-            <li
+            <McpServerItem
               key={server.id}
-              className="flex items-center justify-between gap-3 rounded-md border bg-ui-row p-3"
-              data-testid="mcp-server-item"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{server.name}</span>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_STYLES[server.status]}`}
-                    title={server.statusDetail ?? undefined}
-                  >
-                    {t(STATUS_KEYS[server.status]!)}
-                  </span>
-                  {server.toolCount > 0 && (
-                    <span className="text-xs text-muted-foreground">
-                      {t('settingsMcp.mcp.toolCount', { count: server.toolCount })}
-                    </span>
-                  )}
-                </div>
-                <p className="truncate font-mono text-xs text-muted-foreground">
-                  {commandSummary(server) || '—'}
-                </p>
-                {server.status === 'error' && server.statusDetail && (
-                  <p className="text-xs text-destructive">{server.statusDetail}</p>
-                )}
-                {server.transport === 'http' &&
-                  !hasStaticAuthHeader(server) &&
-                  needsOAuth(server, oauthStatuses?.[server.id]) && (
-                    <McpOAuthRow
-                      status={oauthStatuses?.[server.id]}
-                      busy={oauth.start.isPending || oauth.clear.isPending}
-                      onAuthorize={() => void authorize(server.id)}
-                      onClear={() => clearOAuth(server.id)}
-                    />
-                  )}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <label className="flex cursor-pointer items-center gap-1 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4"
-                    checked={server.enabled}
-                    onChange={() => toggleEnabled(server)}
-                  />
-                  {t('common.actions.enable')}
-                </label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  data-testid={`mcp-test-${server.id}`}
-                  disabled={mutations.test.isPending}
-                  onClick={() => testConnection(server)}
-                >
-                  {t('common.actions.testConnection')}
-                </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => openEdit(server)}>
-                  {t('common.actions.edit')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => remove(server)}
-                >
-                  {t('common.actions.delete')}
-                </Button>
-              </div>
-            </li>
+              server={server}
+              oauthStatus={oauthStatuses?.[server.id]}
+              testPending={mutations.test.isPending}
+              oauthBusy={oauth.start.isPending || oauth.clear.isPending}
+              onToggle={toggleEnabled}
+              onTest={testConnection}
+              onAuthorize={(id) => void authorize(id)}
+              onClearOAuth={clearOAuth}
+              onEdit={openEdit}
+              onRemove={(server) => void remove(server)}
+            />
           ))}
         </ul>
       )}
