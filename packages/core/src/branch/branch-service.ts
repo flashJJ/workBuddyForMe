@@ -13,15 +13,21 @@ import { createConversationService, deriveTitle } from '../services/assistant/co
 import { createChatOrchestrator } from '../chat/orchestrator/chat-orchestrator';
 import {
   BRANCH_REJECTION_TEXT,
-  evaluateBranchAdmission,
   reserveBranchTokens,
+  readTreeUsage,
+  resolveBranchTree,
 } from './branch-limits';
 import { createBranchEventRecorder } from './branch-events';
 import { buildBranchEvidence, collectBranchArtifacts } from './branch-evidence';
 import { readBranchLimits } from './branch-settings';
 import { recoverInterruptedBranches, markBranchRunFailure } from './branch-recovery';
-import { readTreeUsage, resolveBranchTree } from './branch-limits';
 import { runBranchChat, type BranchRunResult, type BranchChatRunner } from './branch-runner';
+import {
+  assertBranchConcurrency,
+  assertBranchCreateAdmission,
+  cancelTerminalBranch,
+  finalizeBranchRun,
+} from './service/branch-service-support';
 
 const START_RESERVATION_TOKENS = 1000;
 
@@ -62,44 +68,15 @@ export function createBranchService(deps: ServiceDeps, options: BranchServiceOpt
       status,
     );
 
-  const finalize = (branchId: string, result: BranchRunResult): void => {
-    const branch = branchRepo.get(branchId);
-    if (!branch) return;
-    const limits = readLimits();
-    const usage = treeUsage(branch.rootConversationId);
-    // v2.22：结算时熔断——成功结果若使会话树越过 Token 上限，改判预算超限
-    const breached =
-      result.status === 'succeeded' &&
-      usage.usedTokens + usage.reservedTokens > limits.maxTreeTokens;
-    const status = breached ? 'budget_exceeded' : result.status;
-    const reason = breached
-      ? `会话树 Token 超限：已用 ${usage.usedTokens} / 上限 ${limits.maxTreeTokens}`
-      : result.status === 'failed'
-        ? result.errorMessage ?? '分支运行失败'
-        : result.status === 'cancelled'
-          ? '分支已取消'
-          : null;
-    const evidence = evidenceFor(branch, result, status);
-    const updated = branchRepo.patch(branchId, {
-      status,
-      statusReason: reason,
-      evidence,
-      reservedTokens: 0,
-      endedAt: new Date().toISOString(),
-    });
-    if (!updated) return;
-    events.status(updated, status, reason);
-    events.returned(updated, status, evidence, reason);
-  };
+  const finalize = (branchId: string, result: BranchRunResult): void =>
+    finalizeBranchRun({ branchId, result, repo: branchRepo, events, readLimits, treeUsage, evidenceFor });
 
   const run = (branch: ConversationBranch): ConversationBranch => {
     const controller = new AbortController();
     const limits = readLimits();
     const usage = treeUsage(branch.rootConversationId);
     // 创建时只校验一次并发；排队分支集中启动时必须复检，避免越过 running+waiting 上限
-    if (usage.activeCount >= limits.maxConcurrent) {
-      throw ApiError.validation(`分支准入拒绝：${BRANCH_REJECTION_TEXT.BRANCH_CONCURRENCY_EXCEEDED}`);
-    }
+    assertBranchConcurrency(usage, limits);
     const reservation = reserveBranchTokens(
       START_RESERVATION_TOKENS,
       limits,
@@ -165,21 +142,12 @@ export function createBranchService(deps: ServiceDeps, options: BranchServiceOpt
       const tree = resolveBranchTree(branchRepo, parentConversationId);
       const limits = readLimits();
       const usage = treeUsage(tree.rootConversationId);
-      const admission = evaluateBranchAdmission(
-        {
-          ancestorIds: tree.ancestorIds,
-          childConversationId: 'pending',
-          depth: tree.depth,
-          activeCount: usage.activeCount,
-          childCount: branchRepo.listByParent(parentConversationId).length,
-          usedTokens: usage.usedTokens,
-          reservedTokens: usage.reservedTokens,
-        },
+      assertBranchCreateAdmission({
+        tree,
         limits,
-      );
-      if (!admission.ok) {
-        throw ApiError.validation(`分支准入拒绝：${BRANCH_REJECTION_TEXT[admission.code]}`);
-      }
+        usage,
+        childCount: branchRepo.listByParent(parentConversationId).length,
+      });
       const title = parsed.title ?? deriveTitle(parsed.goal);
       let childConversationId = '';
       const branch = deps.db.transaction(() => {
@@ -219,26 +187,7 @@ export function createBranchService(deps: ServiceDeps, options: BranchServiceOpt
         active.controller.abort();
         return branchRepo.get(id) ?? branch;
       }
-      const reason = '分支已取消';
-      const cancelled = branchRepo.patch(id, {
-        status: 'cancelled',
-        statusReason: reason,
-        reservedTokens: 0,
-        endedAt: new Date().toISOString(),
-      })!;
-      // v2.22：无运行结果的终态也写回传，父会话不再「静默结束」
-      const empty: BranchRunResult = {
-        status: 'cancelled',
-        content: '',
-        usage: null,
-        errorCode: null,
-        errorMessage: null,
-      };
-      const evidence = evidenceFor(cancelled, empty, 'cancelled');
-      const withEvidence = branchRepo.patch(id, { evidence })!;
-      events.status(withEvidence, 'cancelled', reason);
-      events.returned(withEvidence, 'cancelled', evidence, reason);
-      return withEvidence;
+      return cancelTerminalBranch({ id, repo: branchRepo, events, evidenceFor });
     },
 
     archive(id: string): ConversationBranch {

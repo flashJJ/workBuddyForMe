@@ -11,8 +11,8 @@ import { zhCN } from '@wbfm/shared/i18n';
 import type { RunEventBus } from '../agents/runtime/run-event-bus';
 import type { MeetingServiceDeps } from './meeting-types';
 import type { MeetingEvent } from './meeting-types';
-import { readRunnerKnowledge } from './knowledge/runner-budget';
-import { createRunnerTurnCurrent, runnerContextsCurrent } from './turn/runner-turn-current';
+import { createRunnerTurnCurrent } from './turn/runner-turn-current';
+import { speakMeetingTurn } from './runner/speak-turn';
 import {
   buildMeetingSystem,
   buildTranscriptLines,
@@ -161,86 +161,31 @@ export async function runMeetingTurn(
       memoryBlock,
     });
 
-    let raw = '';
-    let storyContext: import('./meeting-types').MeetingStoryRecallContext | null = null;
-    let storyRefs: import('@wbfm/shared/types').MeetingStoryRef[] | undefined;
-    let knowledgeContext: import('./meeting-types').MeetingKnowledgeContext | null = null;
-    let knowledgeRefs: import('@wbfm/shared/types').MeetingKnowledgeRef[] | undefined;
-    try {
-      if (deps.readMeetingStory && !signal.aborted) {
-        try {
-          storyContext = deps.readMeetingStory({
-            meetingId: meeting.id, speakerId, memberIds: speakerIds, signal,
-          });
-        } catch {
-          storyContext = null;
-        }
-      }
-      knowledgeContext = readRunnerKnowledge(deps, knowledgeBudget, {
-        meetingId: meeting.id, speakerId, memberIds: speakerIds,
-        turnId: options.turnId, revision: options.turnRevision, signal,
-        isTurnCurrent: options.isTurnCurrent,
-      });
-      const target = deps.resolveTarget(meeting.modelId);
-      const speaker = deps.createSpeaker(target, speakerId);
-      const result = await speaker.speak({
-        system,
-        userContent,
-        signal,
-        ...(storyContext ? { storyRecall: storyContext } : {}),
-        ...(knowledgeContext ? { knowledge: knowledgeContext } : {}),
-        ...(options.turnId && options.turnRevision !== undefined
-          ? { turn: { id: options.turnId, revision: options.turnRevision,
-            ...(options.isTurnCurrent ? { isCurrent: options.isTurnCurrent } : {}) } } : {}),
-        onKnowledgePhase: (phase) => {
-          if (signal.aborted || knowledgeContext?.isCurrent() === false) return;
-          emit({ event: 'meeting_story_recall',
-            data: { meetingId: meeting.id, speakerId, phase, kind: 'knowledge' } });
-        },
-        onKnowledgeDiagnostic: (diagnostic) => {
-          console.warn('[meeting:knowledge]', { meetingId: meeting.id, speakerId,
-            turnId: options.turnId, turnRevision: options.turnRevision, ...diagnostic });
-        },
-        onRecallPhase: (phase) => {
-          if (signal.aborted || storyContext?.isCurrent() === false) return;
-          emit({
-            event: 'meeting_story_recall',
-            data: { meetingId: meeting.id, speakerId, phase },
-          });
-        },
-        onRecallDiagnostic: (diagnostic) => {
-          console.warn('[meeting:story-recall]', {
-            meetingId: meeting.id, speakerId, turnRevision: options.turnRevision, ...diagnostic,
-          });
-        },
-        onDelta: (full) => {
-          if (signal.aborted || !turnCurrent() || storyContext?.isCurrent() === false
-            || knowledgeContext?.isCurrent() === false) return;
-          emit({
-            event: 'meeting_delta',
-            data: { meetingId: meeting.id, speakerId, content: full },
-          });
-        },
-      });
-      if (!runnerContextsCurrent(turnCurrent, storyContext, knowledgeContext)) {
-        endedChain = true;
-        break;
-      }
-      // 某些 provider/测试传输会忽略 abort 并晚到成功响应；停止后不得再落库或继续下一位。
-      if (signal.aborted) throw new Error('aborted');
-      raw = result.content;
-      storyRefs = result.storyRefs;
-      knowledgeRefs = result.knowledgeRefs;
-    } catch (error) {
-      if (signal.aborted) throw error;
-      if (!runnerContextsCurrent(turnCurrent, storyContext, knowledgeContext)) {
-        endedChain = true;
-        break;
-      }
-      options.onSpeakerError(speakerId, error instanceof Error ? error.message : '模型调用失败');
+    const spoken = await speakMeetingTurn({
+      deps,
+      meeting,
+      speakerId,
+      speakerIds,
+      system,
+      userContent,
+      signal,
+      turnCurrent,
+      knowledgeBudget,
+      emit,
+      turnId: options.turnId,
+      turnRevision: options.turnRevision,
+      isTurnCurrent: options.isTurnCurrent,
+    });
+    if (spoken.kind === 'stale') { endedChain = true; break; }
+    if (spoken.kind === 'aborted') throw spoken.error;
+    if (spoken.kind === 'speaker-error') {
+      options.onSpeakerError(speakerId, spoken.message);
       endedChain = mode === 'auto';
       break;
     }
+    const raw = spoken.raw;
+    const storyRefs = spoken.storyRefs;
+    const knowledgeRefs = spoken.knowledgeRefs;
 
     if (!turnCurrent() || signal.aborted) { endedChain = true; break; }
     // auto：剥离尾部 JSON 建议后再落库（标记块不是发言内容）

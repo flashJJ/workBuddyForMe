@@ -1,78 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { BrowserWindowConstructorOptions } from 'electron';
-import type { TargetHighlightRectDip, TargetHighlightState } from '../target-highlight-contract';
+import { createTargetHighlightOverlay } from '../target-highlight-overlay';
 import {
-  createTargetHighlightOverlay,
-  type TargetHighlightWindowLike,
-} from '../target-highlight-overlay';
-
-const DISPLAY = { x: 0, y: 0, width: 1920, height: 1080 };
-
-function state(overrides: Partial<TargetHighlightState> = {}): TargetHighlightState {
-  return {
-    displayBoundsDip: DISPLAY,
-    targetRectDip: { x: 100, y: 120, width: 300, height: 200 },
-    ...overrides,
-  };
-}
-
-interface FakeWindow extends TargetHighlightWindowLike {
-  bounds: TargetHighlightRectDip[];
-  ignore: boolean[];
-  top: Array<{ flag: boolean; level?: string }>;
-  urls: string[];
-  counts: { showInactive: number; hide: number; close: number; show: number; focus: number };
-  destroyed: boolean;
-  show(): void;
-  focus(): void;
-}
-
-function fakeWindow(): FakeWindow {
-  const win: FakeWindow = {
-    bounds: [],
-    ignore: [],
-    top: [],
-    urls: [],
-    counts: { showInactive: 0, hide: 0, close: 0, show: 0, focus: 0 },
-    destroyed: false,
-    setBounds(bounds) {
-      win.bounds.push(bounds);
-    },
-    setIgnoreMouseEvents(ignore) {
-      win.ignore.push(ignore);
-    },
-    setAlwaysOnTop(flag, level) {
-      win.top.push({ flag, level });
-    },
-    loadURL(url) {
-      win.urls.push(url);
-    },
-    showInactive() {
-      win.counts.showInactive += 1;
-    },
-    show() {
-      win.counts.show += 1;
-    },
-    focus() {
-      win.counts.focus += 1;
-    },
-    hide() {
-      win.counts.hide += 1;
-    },
-    close() {
-      win.counts.close += 1;
-    },
-    isDestroyed() {
-      return win.destroyed;
-    },
-  };
-  return win;
-}
-
-function lastHtml(win: FakeWindow): string {
-  const url = win.urls[win.urls.length - 1] ?? '';
-  return decodeURIComponent(url.slice('data:text/html;charset=utf-8,'.length));
-}
+  DISPLAY, fakeWindow, lastHtml, state, type FakeWindow,
+} from './target-highlight-overlay-fixtures';
 
 describe('桌面目标框控制器：窗口安全', () => {
   it('使用透明点击穿透安全参数创建整屏窗口并以 showInactive 显示', () => {

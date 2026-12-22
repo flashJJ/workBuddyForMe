@@ -4,18 +4,14 @@
  * 与 script/directive/presence 的跨来源通道互斥，不持有 controller/Promise。
  */
 import {
-  adaptInteractionActionToIntent,
   evaluateIntent,
   type InteractionAction,
   type InteractionEvent,
-  type AvailabilitySource,
   type PerformanceIntent,
 } from '@wbfm/shared/schemas';
 import {
   INTERACTION_CHAIN_PRIORITY,
   InteractionSessionClaims,
-  interactionActionTtl,
-  interactionEventLabel,
   interactionSessionOwner,
   type InteractionCoordinatorSnapshot,
   type InteractionEventTrace,
@@ -23,6 +19,11 @@ import {
   type InteractionRoute,
   type InteractionSessionRuntimeLike,
 } from './interaction-session';
+import {
+  InteractionSignalGate,
+  adaptCoordinatorAction,
+  beginInteractionTrace,
+} from './coordinator/intent-coordinator-support';
 
 export type {
   InteractionActionStatus, InteractionActionTrace, InteractionCoordinatorSnapshot,
@@ -43,8 +44,7 @@ export class InteractionIntentCoordinator {
   private readonly current = new Map<string, CurrentRecord>();
   private readonly recent: InteractionEventTrace[] = [];
   private readonly claims: InteractionSessionClaims;
-  private voicePhase: 'idle' | 'active' | 'ended' = 'idle';
-  private readonly availability = new Map<AvailabilitySource, boolean>();
+  private readonly signals = new InteractionSignalGate();
 
   constructor(private readonly options: {
     now?: () => number;
@@ -58,8 +58,7 @@ export class InteractionIntentCoordinator {
   reset(): void {
     this.dispose();
     this.generation += 1;
-    this.voicePhase = 'idle';
-    this.availability.clear();
+    this.signals.reset();
   }
 
   /** 释放本协调器持有的共享 session claims 与计时器；不推进 generation。 */
@@ -73,29 +72,11 @@ export class InteractionIntentCoordinator {
 
   /** 同一语音轮次的 IPC 中继与本地状态边沿只处理一次；voice-end 后允许下一轮。 */
   resetVoice(): void {
-    // conversation 复位不能清掉已处理 end 的墓碑，否则同轮迟到 IPC end 会再走旧路由。
-    if (this.voicePhase === 'active') this.voicePhase = 'idle';
+    this.signals.resetVoice();
   }
 
   shouldProcess(event: InteractionEvent): boolean {
-    if (event.kind === 'availability') {
-      const previous = this.availability.get(event.source);
-      if (previous === event.active) return false;
-      this.availability.set(event.source, event.active);
-      return true;
-    }
-    if (event.kind !== 'system') return true;
-    if (event.signal === 'voice-start') {
-      if (this.voicePhase === 'active') return false;
-      this.voicePhase = 'active';
-      return true;
-    }
-    if (event.signal === 'voice-end') {
-      // 首次孤立 end 仍交给旧 graph；同一轮重复 end 抑制，start 后恢复。
-      if (this.voicePhase === 'ended') return false;
-      this.voicePhase = 'ended';
-    }
-    return true;
+    return this.signals.shouldProcess(event);
   }
 
   recordDirector(
@@ -141,7 +122,7 @@ export class InteractionIntentCoordinator {
     const priority = INTERACTION_CHAIN_PRIORITY[chainPriority];
     const now = this.now();
     actions.forEach((action, index) => {
-      const adapted = this.adapt(action, trace, index, now, priority);
+      const adapted = adaptCoordinatorAction(action, trace, index, now, priority);
       if (!adapted) {
         trace.actions.push({
           index, type: action.type, intentId: null, channels: [], status: 'lifecycle',
@@ -229,40 +210,9 @@ export class InteractionIntentCoordinator {
     takeover?: InteractionEventTrace['takeover'],
     origin?: InteractionOrigin,
   ): InteractionEventTrace {
-    const intentId = this.id();
-    return {
-      intentId,
-      activityId: intentId,
-      source: event.kind === 'touch' || event.kind === 'drag' ? 'touch' : 'system',
-      event: interactionEventLabel(event),
-      route,
-      ...(takeover ? { takeover } : {}),
-      ...(origin ? { origin } : {}),
-      generation: this.generation,
-      at: this.now(),
-      actions: [],
-    };
-  }
-
-  private adapt(
-    action: InteractionAction,
-    trace: InteractionEventTrace,
-    index: number,
-    now: number,
-    priority: number,
-  ) {
-    const ttlMs = interactionActionTtl(action);
-    const adapted = adaptInteractionActionToIntent(action, {
-      intentId: `${trace.intentId}:action:${index}`,
-      activityId: trace.activityId,
-      requestId: trace.intentId,
-      generation: trace.generation,
-      createdAt: now,
-      source: trace.source,
-      ...(ttlMs !== undefined ? { ttlMs } : {}),
+    return beginInteractionTrace({
+      event, route, takeover, origin, generation: this.generation, now: this.now(), id: this.id(),
     });
-    if (adapted) adapted.intent.priority = priority;
-    return adapted;
   }
 
   private dropRecord(key: string, record: CurrentRecord): void {
