@@ -2,70 +2,22 @@
 import * as React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApproachStateSnapshot, SpatialTarget } from '@wbfm/shared/schemas';
-import type { PetSpatialContext } from '@wbfm/shared/pet';
+import type { ApproachStateSnapshot } from '@wbfm/shared/schemas';
 import { createTranslator, enUS, zhCN, type MessageNode } from '@wbfm/shared/i18n';
 import {
-  TargetConfirmPrompt, TargetHighlightLayer, evaluateIndicatorGate, projectIndicatorGeometry,
-  resolveIndicatorCopy, resolveIndicatorPromptPlacement, resolveTargetIndicatorView, useTargetIndicator,
-  type IndicatorCandidate, type IndicatorCopy, type TargetIndicatorView,
+  TargetConfirmPrompt, TargetHighlightLayer, resolveIndicatorCopy, resolveIndicatorPromptPlacement,
+  useTargetIndicator,
 } from '..';
-
-const BASE_TIME = 1_700_000_000_000;
-const viewport = { width: 270, height: 480 };
-const context: PetSpatialContext = {
-  windowGeneration: 3, x: 100, y: 100, width: 270, height: 480,
-  displayId: 'd1', geometryVersion: 7, scaleFactor: 1.5, observedAt: BASE_TIME,
-};
-const rect = {
-  space: 'dipGlobal' as const, x: 200, y: 250, width: 120, height: 80,
-  displayId: 'd1', scaleFactor: 1.5, geometryVersion: 7, observedAt: BASE_TIME,
-};
-
-function makeTarget(overrides: Partial<SpatialTarget> = {}): SpatialTarget {
-  return {
-    targetId: 'target-1', observationGeneration: 4,
-    providerIdentity: { provider: 'uia', windowHandle: '0xA', processId: 42, uiaPath: 'window/button' },
-    kind: 'button', verificationState: 'verified', actionable: true, confidence: 0.95,
-    targetRect: { ...rect }, approachAnchor: null,
-    observedAt: BASE_TIME, expiresAt: BASE_TIME + 5000, ...overrides,
-  };
-}
-
-function makeSnapshot(overrides: Partial<ApproachStateSnapshot> = {}): ApproachStateSnapshot {
-  return {
-    phase: 'indicating', epoch: 1, sessionId: 'target-1@4:s1', activityId: 'activity-1:s1',
-    target: makeTarget(), plan: null, indication: null, movementId: 'roam-1:s1',
-    windowGeneration: 3, lastPosition: null, stopReason: null, intents: [], ...overrides,
-  };
-}
-
-function makeCandidate(id: string, x: number): IndicatorCandidate {
-  return {
-    candidateId: id, labelSummary: `候选 ${id}`, confidence: 0.8,
-    target: makeTarget({ targetId: `target-${id}`, targetRect: { ...rect, x } }),
-  };
-}
-
-type ViewInput = {
-  snapshot?: ApproachStateSnapshot; candidates?: IndicatorCandidate[]; selectedCandidateId?: string | null;
-  copy?: IndicatorCopy;
-};
-
-function makeView(input: ViewInput = {}): TargetIndicatorView {
-  const view = resolveTargetIndicatorView({
-    snapshot: input.snapshot ?? makeSnapshot(), generation: 1, now: BASE_TIME,
-    gate: evaluateIndicatorGate({ origin: 'user-request' }),
-    candidates: input.candidates, selectedCandidateId: input.selectedCandidateId ?? null,
-    ...(input.copy ? { copy: input.copy } : {}),
-  });
-  if (!view) throw new Error('expected indicator view');
-  return view;
-}
-
-function geometryFor(view: TargetIndicatorView) {
-  return projectIndicatorGeometry({ rect: view.rect, viewport, context });
-}
+import {
+  BASE_TIME,
+  context,
+  geometryFor,
+  makeCandidate,
+  makeSnapshot,
+  makeTarget,
+  makeView,
+  viewport,
+} from './support/target-indicator-fixtures';
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(BASE_TIME); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });

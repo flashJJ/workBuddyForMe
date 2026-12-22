@@ -9,78 +9,8 @@ import {
 import { DesktopRunControlRegistry } from '../../../../services/action-tickets/run-control';
 import { createTaskPerformanceOrchestrator } from '../orchestrator';
 import { mapDesktopLifecycleToPerformancePlan } from '../mapping';
-import type {
-  TaskPerformanceFeedbackPort,
-  TaskPerformanceRecordView,
-  TaskPerformanceVerificationView,
-} from '../types';
-
-function makeHarness() {
-  const runControl = new DesktopRunControlRegistry();
-  const state = runControl.beginRun('run-1', { runGeneration: 1 });
-  const intents: PerformanceIntent[] = [];
-  const cancelled: string[] = [];
-  const port: TaskPerformanceFeedbackPort = {
-    emit: vi.fn((intent: PerformanceIntent) => {
-      intents.push(intent);
-    }),
-    cancel: vi.fn((intentId: string) => {
-      cancelled.push(intentId);
-    }),
-  };
-  let seq = 0;
-  const orchestrator = createTaskPerformanceOrchestrator({
-    port,
-    runControl,
-    now: () => 1000,
-    generateId: () => `opaque-${++seq}`,
-  });
-  orchestrator.attachRunControl(runControl);
-  const gate = {
-    actionRequest: {
-      runId: 'run-1',
-      callId: 'call-1',
-      target: { targetId: 'target-1', generation: 3 },
-    },
-  };
-  const scope = {
-    runId: 'run-1',
-    runGeneration: state.runGeneration,
-    stopEpoch: state.stopEpoch,
-  };
-  return { runControl, state, intents, cancelled, port, orchestrator, gate, scope };
-}
-
-const OK_VERIFY: TaskPerformanceVerificationView = {
-  status: 'matched',
-  reasonCode: 'EXPECTATION_MATCHED',
-};
-
-const SUCCEEDED: TaskPerformanceRecordView = {
-  outcome: 'succeeded',
-  grantState: 'succeeded',
-  dispatched: true,
-};
-
-function runMappingCase(
-  record: TaskPerformanceRecordView,
-  verification: TaskPerformanceVerificationView | null,
-  options: { verifying?: boolean } = {},
-): { state: TaskPerformanceState; resultIntent: PerformanceIntent | undefined; intents: PerformanceIntent[] } {
-  const h = makeHarness();
-  const handle = h.orchestrator.begin({ gate: h.gate, scope: h.scope, hasDispatch: true });
-  if (!handle) throw new Error('begin failed');
-  if (options.verifying) {
-    handle.beginAttempt();
-    handle.beginVerifying({ ...SUCCEEDED });
-  }
-  handle.complete(record, verification);
-  return {
-    state: handle.snapshot() as TaskPerformanceState,
-    resultIntent: h.intents[1],
-    intents: h.intents,
-  };
-}
+import type { TaskPerformanceFeedbackPort } from '../types';
+import { OK_VERIFY, SUCCEEDED, runMappingCase } from './mapping-matrix-fixtures';
 
 describe('v7.71 U5-2：v7.10 结果 → U5-2 状态/结果表达完整映射（P1-5 / 门禁 14）', () => {
   it('未 dispatch：仅 cancelled 为 cancelled；denied/unavailable/failed/未知/矛盾 succeeded 均不写 completed', () => {

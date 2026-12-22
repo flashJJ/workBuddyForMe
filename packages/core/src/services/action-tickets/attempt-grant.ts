@@ -8,18 +8,22 @@ import {
   requireInt,
 } from './grant-helpers';
 import {
+  applyTransitionResult,
+  illegalTransition,
+  notFoundTransition,
+  rejectTransition,
+  runIssueTicket,
+} from './attempt-grant-transitions';
+import {
   ATTEMPT_GRANT_REASON_CODES,
   ATTEMPT_GRANT_TTL_MS,
-  ROUTE_TICKET_TTL_MS,
   type AttemptGrant,
   type AttemptGrantCleanupResult,
-  type AttemptGrantErrorCode,
   type AttemptGrantInput,
   type AttemptGrantState,
   type AttemptGrantStoreOptions,
   type AttemptGrantTransitionResult,
   type IssueTicketParams,
-  type RouteTicketIssueInput,
 } from './types';
 
 /**
@@ -106,9 +110,9 @@ export class AttemptGrantStore {
   /** prepared/approved/ticket_issued → expired（需达到 expiresAt，使用注入 now） */
   expire(grantId: string): AttemptGrantTransitionResult {
     const grant = this.grants.get(grantId);
-    if (!grant) return this.notFound();
-    if (!ALLOWED_TRANSITIONS[grant.state].includes('expired')) return this.illegal(grant);
-    if (this.now() < grant.expiresAt) return this.reject(grant, 'grant_not_expired');
+    if (!grant) return notFoundTransition();
+    if (!ALLOWED_TRANSITIONS[grant.state].includes('expired')) return illegalTransition(grant);
+    if (this.now() < grant.expiresAt) return rejectTransition(grant, 'grant_not_expired');
     return this.applyTransition(grantId, 'expired', ATTEMPT_GRANT_REASON_CODES.grantExpired);
   }
 
@@ -123,10 +127,12 @@ export class AttemptGrantStore {
    */
   commitStarted(grantId: string): AttemptGrantTransitionResult {
     const grant = this.grants.get(grantId);
-    if (!grant) return this.notFound();
+    if (!grant) return notFoundTransition();
     const key = attemptKey(grant.runId, grant.runGeneration, grant.attemptId);
-    if (this.consumedAttempts.has(key)) return this.reject(grant, 'attempt_already_consumed');
-    if (!ALLOWED_TRANSITIONS[grant.state].includes('commit_started')) return this.illegal(grant);
+    if (this.consumedAttempts.has(key)) return rejectTransition(grant, 'attempt_already_consumed');
+    if (!ALLOWED_TRANSITIONS[grant.state].includes('commit_started')) {
+      return illegalTransition(grant);
+    }
     grant.state = 'commit_started';
     this.consumedAttempts.set(key, grant.grantId);
     return { ok: true, state: grant.state, grant: cloneGrant(grant) };
@@ -139,66 +145,9 @@ export class AttemptGrantStore {
    */
   issueTicket(grantId: string, params: IssueTicketParams): AttemptGrantTransitionResult {
     const grant = this.grants.get(grantId);
-    if (!grant) return this.notFound();
-    if (grant.state !== 'commit_started') return this.illegal(grant);
-
-    const now = params.now ?? this.now();
-    // 1) 停止类优先：即使同时 TTL 到期/参数失败也记 cancelled
-    if (params.stopSignal) {
-      const reason =
-        typeof params.stopSignal === 'string' && params.stopSignal.length > 0
-          ? params.stopSignal
-          : ATTEMPT_GRANT_REASON_CODES.stopSignal;
-      return this.settleIssue(grant, 'cancelled', 'issue_stopped', reason);
-    }
-    // 2) 非停止类校验失败 → failed
-    if (now >= grant.expiresAt) {
-      return this.failIssue(grant, ATTEMPT_GRANT_REASON_CODES.grantExpired);
-    }
-    if (params.bodyHash !== grant.argsHash) {
-      return this.failIssue(grant, ATTEMPT_GRANT_REASON_CODES.argsHashMismatch);
-    }
-    if (params.targetId !== grant.targetId) {
-      return this.failIssue(grant, ATTEMPT_GRANT_REASON_CODES.targetMismatch);
-    }
-    // 3) 签发 RouteTicket（异常/绑定不一致按 failed 收敛）
-    let ticketId: string;
-    try {
-      const ttlMs = params.ticketTtlMs ?? ROUTE_TICKET_TTL_MS;
-      const ticketInput: RouteTicketIssueInput = {
-        grantId: grant.grantId,
-        runId: grant.runId,
-        callId: grant.callId,
-        attemptId: grant.attemptId,
-        route: grant.route,
-        bodyHash: params.bodyHash,
-        targetId: params.targetId,
-        observationGeneration: grant.observationGeneration,
-        stopEpoch: grant.stopEpoch,
-        runGeneration: grant.runGeneration,
-        issuedAt: now,
-        expiresAt: now + ttlMs,
-      };
-      const ticket = params.issuer.issue(ticketInput);
-      if (
-        !ticket ||
-        typeof ticket.ticketId !== 'string' ||
-        ticket.ticketId.length === 0 ||
-        ticket.grantId !== grant.grantId ||
-        ticket.route !== grant.route ||
-        ticket.bodyHash !== params.bodyHash ||
-        ticket.targetId !== grant.targetId
-      ) {
-        throw new Error('RouteTicket 签发结果与绑定不一致');
-      }
-      ticketId = ticket.ticketId;
-    } catch {
-      return this.failIssue(grant, ATTEMPT_GRANT_REASON_CODES.ticketIssueFailed);
-    }
-    grant.state = 'ticket_issued';
-    grant.ticketId = ticketId;
-    delete grant.reasonCode;
-    return { ok: true, state: grant.state, grant: cloneGrant(grant) };
+    if (!grant) return notFoundTransition();
+    if (grant.state !== 'commit_started') return illegalTransition(grant);
+    return runIssueTicket(grant, params, params.now ?? this.now());
   }
 
   /** ticket_issued → dispatched（提交点持久化成功后、fetch 之前） */
@@ -214,8 +163,8 @@ export class AttemptGrantStore {
   /** dispatched → failed（明确 pre_execution 未执行）；其他状态不适用 */
   markFailed(grantId: string, reasonCode?: string): AttemptGrantTransitionResult {
     const grant = this.grants.get(grantId);
-    if (!grant) return this.notFound();
-    if (grant.state !== 'dispatched') return this.illegal(grant);
+    if (!grant) return notFoundTransition();
+    if (grant.state !== 'dispatched') return illegalTransition(grant);
     return this.applyTransition(grantId, 'failed', reasonCode);
   }
 
@@ -249,49 +198,6 @@ export class AttemptGrantStore {
     reasonCode?: string,
   ): AttemptGrantTransitionResult {
     const grant = this.grants.get(grantId);
-    if (!grant) return this.notFound();
-    if (!ALLOWED_TRANSITIONS[grant.state].includes(next)) return this.illegal(grant);
-    grant.state = next;
-    if (reasonCode !== undefined) grant.reasonCode = reasonCode;
-    return { ok: true, state: grant.state, grant: cloneGrant(grant) };
-  }
-
-  private failIssue(grant: AttemptGrant, reasonCode: string): AttemptGrantTransitionResult {
-    return this.settleIssue(grant, 'failed', 'issue_failed', reasonCode);
-  }
-
-  private settleIssue(
-    grant: AttemptGrant,
-    next: 'cancelled' | 'failed',
-    errorCode: AttemptGrantErrorCode,
-    reasonCode: string,
-  ): AttemptGrantTransitionResult {
-    if (!ALLOWED_TRANSITIONS[grant.state].includes(next)) return this.illegal(grant);
-    grant.state = next;
-    grant.reasonCode = reasonCode;
-    return {
-      ok: false,
-      state: grant.state,
-      grant: cloneGrant(grant),
-      errorCode,
-      reasonCode,
-    };
-  }
-
-  private notFound(): AttemptGrantTransitionResult {
-    return { ok: false, state: null, grant: null, errorCode: 'grant_not_found' };
-  }
-
-  private illegal(grant: AttemptGrant): AttemptGrantTransitionResult {
-    return {
-      ok: false,
-      state: grant.state,
-      grant: cloneGrant(grant),
-      errorCode: 'illegal_transition',
-    };
-  }
-
-  private reject(grant: AttemptGrant, errorCode: AttemptGrantErrorCode): AttemptGrantTransitionResult {
-    return { ok: false, state: grant.state, grant: cloneGrant(grant), errorCode };
+    return grant ? applyTransitionResult(grant, next, reasonCode) : notFoundTransition();
   }
 }

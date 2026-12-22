@@ -1,8 +1,37 @@
 import type { PoseDefinition } from '../contracts';
 import { withArmSemantics } from './semantics';
-import { ARMS_HANG, ARMS_LIMP, GESTURE_HANG, WAVE_IN, WAVE_OUT, WAVE_RAISED } from './arms';
-import { BOW, CHIN_REST, EAT_BITE, EAT_CYCLE, EAT_HOLD, HANDS_ON_HIPS, HUG, YAWN } from './daily';
-import {
+import { BASE_POSES } from './registry/base-poses';
+
+export {
+  FINGER_SEGMENTS,
+  HAND_SHAPES,
+  type FingerName,
+  type FingerPose,
+  type HandShape,
+  type HandShapeName,
+} from './hands';
+
+export {
+  ARMS_HANG,
+  ARMS_LIMP,
+  GESTURE_HANG,
+  WAVE_IN,
+  WAVE_OUT,
+  WAVE_RAISED,
+} from './arms';
+
+export {
+  BOW,
+  CHIN_REST,
+  EAT_BITE,
+  EAT_CYCLE,
+  EAT_HOLD,
+  HANDS_ON_HIPS,
+  HUG,
+  YAWN,
+} from './daily';
+
+export {
   HAND_LEFT_CUP_HOLD,
   HAND_LEFT_FIST,
   HAND_LEFT_OPEN,
@@ -18,7 +47,8 @@ import {
   HAND_RIGHT_SUPPORT,
   PROP_HOLD,
 } from './hands';
-import {
+
+export {
   HEAD_DOWN,
   HEAD_GLANCE_LEFT,
   HEAD_GLANCE_RIGHT,
@@ -32,9 +62,19 @@ import {
   HEAD_TILT_RIGHT,
   HEAD_UP,
 } from './head';
-import { LEGS_DANGLE, LEGS_STAND, STOMP_DOWN, STOMP_LIFT } from './legs';
-import { LIFT_STRUGGLE } from './lift';
-import {
+
+export {
+  LEGS_DANGLE,
+  LEGS_STAND,
+  STOMP_DOWN,
+  STOMP_LIFT,
+} from './legs';
+
+export {
+  LIFT_STRUGGLE,
+} from './lift';
+
+export {
   IDLE_BODY,
   IDLE_TORSO,
   SCOLD_HUFF,
@@ -52,7 +92,8 @@ import {
   STANCE_WEIGHT_RIGHT,
   STRETCH_CYCLE,
 } from './posture';
-import {
+
+export {
   REACT_DODGE_LEFT,
   REACT_FLINCH,
   REACT_GUARD_HEAD,
@@ -60,7 +101,8 @@ import {
   REACT_NUZZLE,
   REACT_STARTLE,
 } from './react';
-import {
+
+export {
   CROUCH,
   KNEEL,
   LEAN_DESK,
@@ -69,7 +111,8 @@ import {
   SIT_FLOOR,
   SIT_SILL,
 } from './sitting';
-import {
+
+export {
   CLAP,
   CLAP_OPEN,
   COVER_MOUTH,
@@ -82,213 +125,17 @@ import {
   SIDE_STRETCH,
   STRUM,
   TIDY_HEM,
-  WRITE,
   WATCH,
   WAVE_LEFT_IN,
   WAVE_LEFT_OUT,
   WAVE_LEFT_RAISED,
+  WRITE,
 } from './perform';
-import { LAND_SETTLE, SCRUFF_ARCH } from './torso';
-import { DESK_POSES } from './desk';
 
 export {
-  FINGER_SEGMENTS,
-  HAND_SHAPES,
-  type FingerName,
-  type FingerPose,
-  type HandShape,
-  type HandShapeName,
-} from './hands';
-
-export {
-  ARMS_HANG,
-  ARMS_LIMP,
-  BOW,
-  CHIN_REST,
-  CLAP,
-  CLAP_OPEN,
-  COVER_MOUTH,
-  CROUCH,
-  OFFER_HAND,
-  PALM_UP,
-  POINT_FRONT,
-  POINT_LEFT,
-  POINT_RIGHT,
-  SALUTE,
-  SIDE_STRETCH,
-  STRUM,
-  TIDY_HEM,
-  WATCH,
-  WAVE_LEFT_IN,
-  WAVE_LEFT_OUT,
-  WAVE_LEFT_RAISED,
-  WRITE,
-  EAT_BITE,
-  EAT_CYCLE,
-  EAT_HOLD,
-  GESTURE_HANG,
-  HAND_LEFT_CUP_HOLD,
-  HAND_LEFT_FIST,
-  HAND_LEFT_OPEN,
-  HAND_LEFT_RELAXED,
-  HAND_LEFT_STEM_GRIP,
-  HAND_LEFT_SUPPORT,
-  HAND_POSES,
-  HAND_RIGHT_CUP_HOLD,
-  HAND_RIGHT_FIST,
-  HAND_RIGHT_OPEN,
-  HAND_RIGHT_RELAXED,
-  HAND_RIGHT_STEM_GRIP,
-  HAND_RIGHT_SUPPORT,
-  HANDS_ON_HIPS,
-  HUG,
-  PROP_HOLD,
-  HEAD_DOWN,
-  HEAD_GLANCE_LEFT,
-  HEAD_GLANCE_RIGHT,
-  HEAD_LIFT,
-  HEAD_LOOK_UP_LEFT,
-  HEAD_LOOK_UP_RIGHT,
-  HEAD_NEUTRAL,
-  HEAD_SHAKE_LEFT,
-  HEAD_SHAKE_RIGHT,
-  HEAD_TILT_LEFT,
-  HEAD_TILT_RIGHT,
-  HEAD_UP,
-  IDLE_BODY,
-  IDLE_TORSO,
-  KNEEL,
   LAND_SETTLE,
-  LEAN_DESK,
-  LEGS_DANGLE,
-  LEGS_STAND,
-  LIFT_STRUGGLE,
-  REACT_DODGE_LEFT,
-  REACT_FLINCH,
-  REACT_GUARD_HEAD,
-  REACT_LEAN_BACK,
-  REACT_NUZZLE,
-  REACT_STARTLE,
-  SCOLD_HUFF,
   SCRUFF_ARCH,
-  SHY,
-  SIT_CROSS_LEGGED,
-  SIT_DESK,
-  SIT_FLOOR,
-  SIT_READY,
-  SIT_SILL,
-  STANCE_ARMS_CROSSED,
-  STANCE_HANDS_FRONT,
-  STANCE_HANDS_POCKET,
-  STANCE_LEAN_WALL,
-  STANCE_NEUTRAL,
-  STANCE_STRETCH_FORWARD,
-  STANCE_STRETCH_UP,
-  STANCE_TIPTOE,
-  STANCE_WEIGHT_LEFT,
-  STANCE_WEIGHT_RIGHT,
-  STRETCH_CYCLE,
-  STOMP_DOWN,
-  STOMP_LIFT,
-  WAVE_IN,
-  WAVE_OUT,
-  WAVE_RAISED,
-  YAWN,
-};
-
-/** 内置姿势注册表；动作/行为只引用这里的 id */
-const BASE_POSES: readonly PoseDefinition[] = [
-  HEAD_NEUTRAL,
-  HEAD_DOWN,
-  HEAD_TILT_LEFT,
-  HEAD_TILT_RIGHT,
-  HEAD_GLANCE_LEFT,
-  HEAD_GLANCE_RIGHT,
-  HEAD_LIFT,
-  ARMS_HANG,
-  GESTURE_HANG,
-  ARMS_LIMP,
-  LEGS_STAND,
-  LEGS_DANGLE,
-  LIFT_STRUGGLE,
-  SCRUFF_ARCH,
-  LAND_SETTLE,
-  // v3.5 T2.5：待机身体与触摸反应批次
-  STANCE_WEIGHT_LEFT,
-  STANCE_WEIGHT_RIGHT,
-  STANCE_HANDS_FRONT,
-  STANCE_ARMS_CROSSED,
-  STANCE_HANDS_POCKET,
-  STANCE_STRETCH_FORWARD,
-  STANCE_STRETCH_UP,
-  STANCE_LEAN_WALL,
-  STANCE_TIPTOE,
-  STANCE_NEUTRAL,
-  IDLE_TORSO,
-  STRETCH_CYCLE,
-  SIT_READY,
-  // T2.5 第二批：坐姿变体 / 蹲姿 / 撑桌
-  SIT_SILL,
-  SIT_DESK,
-  SIT_CROSS_LEGGED,
-  SIT_FLOOR,
-  CROUCH,
-  KNEEL,
-  LEAN_DESK,
-  // T2.5 第一批：触摸反应
-  REACT_FLINCH,
-  REACT_GUARD_HEAD,
-  REACT_LEAN_BACK,
-  REACT_DODGE_LEFT,
-  REACT_NUZZLE,
-  REACT_STARTLE,
-  ...HAND_POSES,
-  PROP_HOLD,
-  // v3.0 内容扩容：头/手/腿中立与社交、干饭、生气
-  HEAD_UP,
-  HEAD_SHAKE_LEFT,
-  HEAD_SHAKE_RIGHT,
-  HEAD_LOOK_UP_LEFT,
-  HEAD_LOOK_UP_RIGHT,
-  WAVE_RAISED,
-  WAVE_OUT,
-  WAVE_IN,
-  STOMP_LIFT,
-  STOMP_DOWN,
-  IDLE_BODY,
-  SHY,
-  SCOLD_HUFF,
-  EAT_HOLD,
-  EAT_BITE,
-  EAT_CYCLE,
-  // P5.5 行为姿势：鞠躬 / 叉腰 / 托腮 / 打哈欠
-  BOW,
-  HANDS_ON_HIPS,
-  CHIN_REST,
-  YAWN,
-  HUG,
-  // v6.0 M1：表演姿势（指 / 摊手 / 鼓掌 / 看表 / 敬礼 / 左手挥手 / 侧伸展）
-  POINT_RIGHT,
-  POINT_LEFT,
-  POINT_FRONT,
-  PALM_UP,
-  CLAP,
-  CLAP_OPEN,
-  WATCH,
-  TIDY_HEM,
-  SALUTE,
-  COVER_MOUTH,
-  OFFER_HAND,
-  WAVE_LEFT_RAISED,
-  WAVE_LEFT_OUT,
-  WAVE_LEFT_IN,
-  SIDE_STRETCH,
-  // v6.0 M3：道具使用姿势
-  WRITE,
-  STRUM,
-  // v6.7：桌边动作组（打字 / 看纸 / 翻页 / 托腮 / 够桌角 / 看屏幕 / 离桌 / 拿杯 / 重心）
-  ...DESK_POSES,
-];
+} from './torso';
 
 /** v6.6：POSES 是唯一对外的姿势快照；带意图的姿势自动携带 arms 并去掉手臂欧拉 */
 export const POSES: readonly PoseDefinition[] = withArmSemantics(BASE_POSES);

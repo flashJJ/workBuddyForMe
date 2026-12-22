@@ -2,18 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createAssistantRepository,
   createConversationRepository,
-  createDatabase,
   createRelationshipMilestoneRepository,
-  createSelfRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
-import { createWebCipher } from '../../../secrets/cipher';
 import type { ServiceDeps } from '../../../services/base/deps';
-import { ensureSeedData } from '../../../services/base/seed';
 import { createSettingsService } from '../../../services/settings/settings-service';
-import { createSettingsRepository } from '@wbfm/database';
-import { patchVoiceSettings } from '../../../voice/voice-settings';
-import { ensureSelfProfile } from '../../self-profile';
 import {
   INITIATIVE_IGNORE_STREAK,
   claimSelfInitiative,
@@ -23,39 +16,23 @@ import { buildSelfTimeline } from '../../temporal/self-timeline';
 import { buildTimeLines, daysTogether, resolveCompanionStartIso } from '../../temporal/self-time';
 import { startOfLocalDayIso } from '../../temporal/self-date-math';
 import { buildOperatorSearchBlock, buildOperatorSnapshot } from '../../operator';
-
-const KEY = 'vrm:builtin:xuetuan';
-const NOW = new Date(2026, 10, 28, 12, 0, 0);
+import {
+  createTemporalSelfHarness,
+  seedOtherAssistant,
+  SELFTEST_KEY as KEY,
+  SELFTEST_NOW as NOW,
+  type TemporalSelfHarness,
+} from './selftest-temporal-fixtures';
 
 describe('v5.10 自测：时间感与纪念日', () => {
   let db: DatabaseInstance;
   let deps: ServiceDeps;
-  let repo: ReturnType<typeof createSelfRepository>;
+  let repo: TemporalSelfHarness['repo'];
+  let enable: TemporalSelfHarness['enable'];
 
   beforeEach(() => {
-    db = createDatabase(':memory:');
-    deps = { db, cipher: createWebCipher() };
-    repo = createSelfRepository(db);
-    ensureSeedData(db);
-    ensureSelfProfile(deps, { selfKey: KEY });
+    ({ db, deps, repo, enable } = createTemporalSelfHarness());
   });
-
-  function enable(now = NOW): void {
-    createSettingsService(deps).update({
-      selfInitiativeEnabled: true,
-      selfInitiativeDailyLimit: 3,
-      selfInitiativeMinGapMinutes: 180,
-    });
-    patchVoiceSettings(createSettingsRepository(db), { proactiveEnabled: true });
-    repo.desires.add({
-      selfKey: KEY,
-      kind: 'care',
-      content: '我想问他昨晚睡够没有。',
-      intensity: 0.8,
-      source: 'extract',
-      expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    });
-  }
 
   it('[时间感口径] day_1 优先，缺里程碑时回落档案创建日', () => {
     const assistantId = createAssistantRepository(db).list()[0]!.id;
@@ -199,24 +176,8 @@ describe('v5.10 自测：时间感与纪念日', () => {
   });
 
   it('[全局视野] 跨助手近况与检索；关闭自我记忆时不注入', () => {
-    const assistants = createAssistantRepository(db);
-    const firstId = assistants.list()[0]!.id;
-    const other = assistants.create({
-      id: 'a-other',
-      name: '工作助理',
-      emoji: null,
-      color: null,
-      systemPrompt: '',
-      temperature: 0.7,
-      topP: 1,
-      maxTokens: null,
-      modelId: null,
-      knowledgeBaseIds: [],
-      enabledTools: [],
-      retrieveAlways: false,
-      isBuiltin: false,
-      sortOrder: 99,
-    });
+    const firstId = createAssistantRepository(db).list()[0]!.id;
+    const other = seedOtherAssistant(db, { id: 'a-other', name: '工作助理' });
     const conversations = createConversationRepository(db);
     const current = conversations.create({ assistantId: firstId, title: '当前会话' });
     conversations.touch(current.id, NOW.toISOString());
@@ -254,23 +215,7 @@ describe('v5.10 自测：时间感与纪念日', () => {
       `INSERT INTO conversations(id, assistant_id, created_at, updated_at)
        VALUES('c-self', ?, 't', 't')`,
     ).run(assistantId);
-    createAssistantRepository(db).create({
-      id: 'a-other',
-      name: '另一个她',
-      emoji: null,
-      color: null,
-      systemPrompt: '',
-      temperature: 0.7,
-      topP: 1,
-      maxTokens: null,
-      modelId: null,
-      knowledgeBaseIds: [],
-      enabledTools: [],
-      retrieveAlways: false,
-      memoryEnabled: false,
-      isBuiltin: false,
-      sortOrder: 99,
-    });
+    seedOtherAssistant(db, { id: 'a-other', name: '另一个她', memoryEnabled: false });
     db.prepare(
       `INSERT INTO conversations(id, assistant_id, created_at, updated_at)
        VALUES('c-other', 'a-other', 't', 't')`,
