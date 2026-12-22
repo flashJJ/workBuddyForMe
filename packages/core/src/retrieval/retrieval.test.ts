@@ -6,35 +6,32 @@ import { assistantCreateSchema } from '@wbfm/shared/schemas';
 import {
   createDatabase,
   createDocumentRepository,
-  createKnowledgeRepository,
-  createModelRepository,
-  createProviderRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher, type SecretCipher } from '../secrets/cipher';
-import { createSettingsService } from '../services/settings/settings-service';
 import { createAssistantsService } from '../services/assistant/assistant-service';
 import { createIngestionPipeline } from '../ingestion/ingestion-pipeline';
 import { createRetrievalService } from './retrieval-service';
 import { createRagRetriever } from './rag-retriever';
 import { formatContextBlock, toCitableChunks, toCitations } from './context-formatter';
+import { createRetrievalSeeder } from './retrieval-test-fixtures';
 
 const encoder = new TextEncoder();
 
 describe('检索与 RAG 编排（TR-17.1）', () => {
   let db: DatabaseInstance;
   let cipher: SecretCipher;
-  let tempRoot: string;
   let fetchMock: ReturnType<typeof vi.fn>;
+  let seeder: ReturnType<typeof createRetrievalSeeder>;
 
   beforeEach(() => {
-    tempRoot = mkdtempSync(join(tmpdir(), 'wbfm-t17-'));
-    setDataRootForTest(tempRoot);
+    setDataRootForTest(mkdtempSync(join(tmpdir(), 'wbfm-t17-')));
     db = createDatabase(':memory:');
     cipher = createWebCipher();
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
+    seeder = createRetrievalSeeder({ db, cipher, fetchMock });
   });
 
   afterEach(() => {
@@ -43,87 +40,8 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
     resetDataRootForTest();
   });
 
-  async function seedIndex() {
-    mockEmbeddings();
-    const provider = createProviderRepository(db).create({
-      name: '嵌入供应',
-      protocol: 'openai-compatible',
-      baseUrl: 'https://api.example.com/v1',
-      apiKeyCipher: '',
-      enabled: true,
-      sortOrder: 0,
-    });
-    const model = createModelRepository(db).create({
-      providerId: provider.id,
-      modelId: 'embed-test',
-      capabilities: ['embedding'],
-      contextWindow: null,
-    });
-    // 本文件专测检索管线，关闭 v1.3 自动编译避免编译产物影响断言
-    createSettingsService({ db, cipher }).update({
-      defaultEmbeddingModelId: model.id,
-      autoCompile: false,
-    });
-
-    const kb = createKnowledgeRepository(db).create({
-      name: '资料库',
-      chunkSize: 200,
-      chunkOverlap: 20,
-    });
-    const documentId = createDocumentRepository(db).create({
-      knowledgeBaseId: kb.id,
-      filename: 'fruits.txt',
-      fileType: '.txt',
-      byteSize: 1,
-      contentHash: 'h1',
-    }).id;
-    const content = `${'苹果是红色的水果。'.repeat(14)}\n\n${'香蕉是黄色的水果。'.repeat(14)}`;
-    await createIngestionPipeline({ db, cipher }).ingest({
-      documentId,
-      buffer: encoder.encode(content),
-    });
-    return kb.id;
-  }
-
-  /** 第二个库：制度文档（与 seedIndex 同 embedding mock，各产出约 2 个分片） */
-  async function seedSecondKb() {
-    const kb = createKnowledgeRepository(db).create({
-      name: '制度库',
-      chunkSize: 200,
-      chunkOverlap: 20,
-    });
-    const documentId = createDocumentRepository(db).create({
-      knowledgeBaseId: kb.id,
-      filename: 'vacation.txt',
-      fileType: '.txt',
-      byteSize: 1,
-      contentHash: 'h2',
-    }).id;
-    const content = '年假制度规定入职满一年可休年假五天。'.repeat(20);
-    await createIngestionPipeline({ db, cipher }).ingest({
-      documentId,
-      buffer: encoder.encode(content),
-    });
-    return kb.id;
-  }
-
-  /** 摄入请求按分片数返回固定向量（偶数索引「苹果方向」，奇数正交方向）；查询为苹果方向 */
-  function mockEmbeddings() {
-    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
-      const body = JSON.parse((init?.body as string) ?? '{}') as { input: string[] };
-      const data =
-        body.input.length === 1
-          ? [{ index: 0, embedding: [1, 0] }]
-          : body.input.map((_text, i) => ({
-              index: i,
-              embedding: i % 2 === 0 ? [1, 0] : [0, 1],
-            }));
-      return new Response(JSON.stringify({ data }), { status: 200 });
-    });
-  }
-
   it('query embedding → top-k 按距离排序，空查询/未配置模型安全退化', async () => {
-    const kbId = await seedIndex();
+    const kbId = await seeder.seedIndex();
 
     const hits = await createRetrievalService({ db, cipher }).retrieve({
       knowledgeBaseId: kbId,
@@ -144,7 +62,7 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
   });
 
   it('切换嵌入模型维度不一致：混合检索降级为关键词，纯向量路径返回空且不抛错', async () => {
-    const kbId = await seedIndex(); // 旧索引为 2 维向量
+    const kbId = await seeder.seedIndex(); // 旧索引为 2 维向量
     // 新嵌入模型返回 3 维查询向量
     fetchMock.mockImplementation(
       async () =>
@@ -167,8 +85,8 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
   });
 
   it('retrieveMany：跨多库一次融合召回，空库数组零成本返回 []', async () => {
-    const kb1 = await seedIndex();
-    const kb2 = await seedSecondKb();
+    const kb1 = await seeder.seedIndex();
+    const kb2 = await seeder.seedSecondKb();
 
     const retrieval = createRetrievalService({ db, cipher });
     expect(await retrieval.retrieveMany({ knowledgeBaseIds: [], query: '年假' })).toEqual([]);
@@ -189,8 +107,8 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
   });
 
   it('RAG 钩子：多库助手的引用跨库汇聚；无绑定返回 null', async () => {
-    const kb1 = await seedIndex();
-    const kb2 = await seedSecondKb();
+    const kb1 = await seeder.seedIndex();
+    const kb2 = await seeder.seedSecondKb();
 
     const assistants = createAssistantsService({ db, cipher });
     const assistant = assistants.create(
@@ -211,7 +129,7 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
   });
 
   it('RAG 钩子（单库）：组装 contextBlock 与 citations', async () => {
-    const kbId = await seedIndex();
+    const kbId = await seeder.seedIndex();
     const assistants = createAssistantsService({ db, cipher });
     const assistant = assistants.create(
       assistantCreateSchema.parse({ name: '库助手', systemPrompt: '基于资料回答', knowledgeBaseIds: [kbId] }),
@@ -227,7 +145,7 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
   });
 
   it('v2.19 表格分片检索：章节路径与表号/行范围进入检索结果与引用', async () => {
-    const kbId = await seedIndex();
+    const kbId = await seeder.seedIndex();
     const documentId = createDocumentRepository(db).create({
       knowledgeBaseId: kbId,
       filename: 'contract.md',

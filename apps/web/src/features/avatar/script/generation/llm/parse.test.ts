@@ -1,37 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseGeneratedScene } from './parse';
-
-const VALID = {
-  id: 'gen.tea-hello',
-  triggers: ['touch::body::tap'],
-  priority: 2,
-  cooldownMs: 180_000,
-  interrupt: 'all',
-  beats: [
-    { at: 0, cue: { kind: 'look', target: 'camera' } },
-    { at: 0, cue: { kind: 'expression', tag: 'joy', holdMs: 3000 } },
-    { at: 0, cue: { kind: 'line', pool: 'head-tap' } },
-    { at: 8000, cue: { kind: 'wait', ms: 2000 } },
-    { at: 12000, cue: { kind: 'motion', motion: 'motion.stance-sway' } },
-    { at: 18000, cue: { kind: 'prop', prop: 'teacup', action: 'attach' } },
-    { at: 26000, cue: { kind: 'line', pool: 'ambient' } },
-    { at: 42000, cue: { kind: 'wait', ms: 2500 } },
-    { at: 52000, cue: { kind: 'prop', prop: 'teacup', action: 'detach' } },
-    { at: 64000, cue: { kind: 'gesture', gesture: 'nod', intensity: 0.5 } },
-    { at: 78000, cue: { kind: 'line', pool: 'work-rest' } },
-    { at: 90000, cue: { kind: 'look', target: 'camera' } },
-  ],
-};
-
-function clone(patch: Record<string, unknown> = {}): unknown {
-  return { ...VALID, ...patch, beats: VALID.beats };
-}
-
-function withBeat(patch: Record<string, unknown>, index = 0): unknown {
-  const beats = VALID.beats.map((beat, i) => (i === index ? { ...beat, ...patch } : beat));
-  return { ...VALID, beats };
-}
-
+import { VALID, clone, withBeat } from './parse-fixtures';
 describe('生成场景解析（P8.3）', () => {
   it('合法 JSON 保留，代码围栏也能解析', () => {
     const parsed = parseGeneratedScene('```json\n' + JSON.stringify(VALID) + '\n```');
@@ -236,54 +205,5 @@ describe('生成场景解析（P8.3）', () => {
 
     const bad = JSON.stringify({ story: { title: '' }, scene: VALID });
     expect(parseGeneratedScene(bad).scene).toBeNull();
-  });
-
-  it('v6.13 M2：未登记 actor / 未声明客串 / 未登记模型整条拒绝', () => {
-    const ghostActor = parseGeneratedScene(
-      JSON.stringify(clone({ schemaVersion: 2, cast: ['actor:ghost'] })),
-    );
-    expect(ghostActor.scene).toBeNull();
-    expect(ghostActor.issues.join('')).toContain('actor:unknown');
-
-    const undeclaredGuest = parseGeneratedScene(
-      JSON.stringify(clone({ schemaVersion: 2, cast: ['guest:neighbor'] })),
-    );
-    expect(undeclaredGuest.scene).toBeNull();
-    expect(undeclaredGuest.issues.join('')).toContain('未声明的客串');
-
-    const unknownModel = parseGeneratedScene(
-      JSON.stringify(
-        clone({
-          schemaVersion: 2,
-          cast: ['guest:neighbor'],
-          guests: [{ id: 'neighbor', model: 'vrm:builtin:ghost' }],
-        }),
-      ),
-    );
-    expect(unknownModel.scene).toBeNull();
-    expect(unknownModel.issues.join('')).toContain('guest:model:unknown');
-  });
-
-  it('阶段 3：弱偏好非法时只丢弃提示，不影响场次校验', () => {
-    const invalid = JSON.stringify({
-      story: { title: '夜读', theme: '夜读陪伴', tags: ['书页'], moods: 'bad', hours: 'bad' },
-      scene: VALID,
-    });
-    const parsed = parseGeneratedScene(invalid);
-    expect(parsed.scene?.id).toBe('gen.tea-hello');
-    expect(parsed.story?.moods).toBeUndefined();
-    expect(parsed.story?.hours).toBeUndefined();
-
-    const valid = JSON.stringify({
-      story: {
-        title: '夜读',
-        theme: '夜读陪伴',
-        tags: ['书页'],
-        moods: ['low'],
-        hours: [{ from: 21, to: 23 }],
-      },
-      scene: VALID,
-    });
-    expect(parseGeneratedScene(valid).story?.moods).toEqual(['low']);
   });
 });

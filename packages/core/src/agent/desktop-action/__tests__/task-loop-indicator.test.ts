@@ -1,71 +1,33 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDatabase, createTaskRunRepository, type DatabaseInstance } from '@wbfm/database';
-import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import { DEFAULT_AGENT_POLICY, type TaskRunView } from '@wbfm/shared/schemas';
-import { createWebCipher } from '../../../secrets/cipher';
-import { createTaskGrantRegistry } from '../../../services/task/task-grants';
 import { createPendingConfirmations } from '../../../services/task/pending-confirmations';
 import { createApprovalRegistry } from '../../../work-signal/approval-registry';
-import { createAuditService, type AuditService } from '../../../governance/audit';
-import type { ServiceDeps } from '../../../services/base/deps';
 import { runTaskLoop } from '../../task-loop';
 import type { TaskLoopEvent } from '../../control';
 import { collect, makeRuntime, mockTool, okObserve, sequencePlanner } from '../../task-loop.helpers';
 import { createReadOnlyDesktopActionVerifier } from '../post-action-verifier';
 import type { TaskActionIndicatorInput } from '../types';
 import { makeDesktopRuntime } from './fixtures';
+import {
+  createIndicatorTestContext,
+  type IndicatorTestContext,
+} from './task-loop/task-loop-indicator-fixtures';
 
 describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/默认拒绝（TR-4.2/4.3）', () => {
-  let db: DatabaseInstance;
-  let audit: AuditService;
+  let ctx: IndicatorTestContext;
 
   beforeEach(() => {
-    setDataRootForTest(mkdtempSync(join(tmpdir(), 'wbfm-task4i-')));
-    db = createDatabase();
-    const ts = '2026-12-19T00:00:00.000Z';
-    db.prepare(`INSERT INTO assistants(id, name, created_at, updated_at) VALUES ('a1', 'A', ?, ?)`).run(ts, ts);
-    db.prepare(`INSERT INTO conversations(id, assistant_id, title, created_at, updated_at) VALUES ('c1', 'a1', 'T', ?, ?)`).run(ts, ts);
-    audit = createAuditService(db);
+    ctx = createIndicatorTestContext();
   });
 
   afterEach(() => {
-    db.close();
-    resetDataRootForTest();
+    ctx.dispose();
   });
-
-  function makeDeps(extra: Partial<ServiceDeps> = {}): ServiceDeps {
-    return {
-      db,
-      cipher: createWebCipher(),
-      agentPolicy: () => DEFAULT_AGENT_POLICY,
-      audit,
-      taskGrants: createTaskGrantRegistry(),
-      ...extra,
-    };
-  }
-
-  function makeRun(goal: string, mode: 'confirm_each' | 'full_access'): TaskRunView {
-    return createTaskRunRepository(db).createRun({
-      conversationId: 'c1',
-      assistantId: 'a1',
-      goal,
-      maxSteps: 12,
-      permissionMode: mode,
-    });
-  }
-
-  function actionStep(runId: string) {
-    return createTaskRunRepository(db).listSteps(runId).find((step) => step.kind === 'action');
-  }
 
   it('HITL 审批目标与动作指示一致：先审批 allow，再指示，再 dispatch', async () => {
     const order: string[] = [];
     const confirmations = createPendingConfirmations();
-    const deps = makeDeps({ confirmations, approvals: createApprovalRegistry() });
-    const run = makeRun('打开目标文件', 'confirm_each');
+    const deps = ctx.makeDeps({ confirmations, approvals: createApprovalRegistry() });
+    const run = ctx.makeRun('打开目标文件', 'confirm_each');
     let shown: TaskActionIndicatorInput | null = null;
     const indicator = {
       show: vi.fn(async (input: TaskActionIndicatorInput) => {
@@ -128,7 +90,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
     expect(shown!.actionRequest.action).toEqual((metaActionRequest as { action: unknown }).action);
     expect(shown!.targetSummary).toBe(approvalTargetSummary);
     expect(fixture.dispatch).toHaveBeenCalledTimes(1);
-    const step = actionStep(run.id)!;
+    const step = ctx.actionStep(run.id)!;
     expect(step.status).toBe('completed');
     const parsed = JSON.parse(step.resultJson) as Record<string, Record<string, unknown>>;
     expect(parsed.desktopAction).toMatchObject({
@@ -152,14 +114,14 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
       screen_snapshot: mockTool('screen_snapshot', 'read', okObserve),
       mouse_click: clickTool,
     });
-    const run = makeRun('停止窗口测试', 'full_access');
+    const run = ctx.makeRun('停止窗口测试', 'full_access');
     const planner = sequencePlanner([
       { action: 'tool', tool: 'mouse_click', args: { x: 10, y: 20 }, reason: '点击' },
     ]);
 
     const { final } = await collect(
       runTaskLoop({
-        deps: makeDeps(),
+        deps: ctx.makeDeps(),
         runtime,
         planner,
         run,
@@ -176,10 +138,10 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
     expect(fixture.dispatch).not.toHaveBeenCalled();
     expect(clickTool.run).not.toHaveBeenCalled();
     expect(indicator.cancel).toHaveBeenCalledTimes(1);
-    const step = actionStep(run.id)!;
+    const step = ctx.actionStep(run.id)!;
     expect(step.status).toBe('failed');
     expect(step.error).toContain('已取消');
-    expect(audit.list({ kind: 'action_ticket_cancelled', limit: 10 }).events).toHaveLength(1);
+    expect(ctx.audit.list({ kind: 'action_ticket_cancelled', limit: 10 }).events).toHaveLength(1);
   });
 
   it('执行后验证超时：如实落库 outcome_unknown，不重试写操作并写 action_outcome_unknown 审计', async () => {
@@ -192,7 +154,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
       screen_snapshot: mockTool('screen_snapshot', 'read', okObserve),
       mouse_click: mockTool('mouse_click', 'danger', async () => ({ ok: true, output: 'raw', summary: 'raw' })),
     });
-    const run = makeRun('验证超时', 'full_access');
+    const run = ctx.makeRun('验证超时', 'full_access');
     const planner = sequencePlanner([
       { action: 'tool', tool: 'mouse_click', args: { x: 10, y: 20 }, reason: '点击' },
       { action: 'done', reason: '结束', message: '结束' },
@@ -200,7 +162,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
 
     await collect(
       runTaskLoop({
-        deps: makeDeps(),
+        deps: ctx.makeDeps(),
         runtime,
         planner,
         run,
@@ -212,7 +174,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
     );
 
     expect(fixture.dispatch).toHaveBeenCalledTimes(1);
-    const step = actionStep(run.id)!;
+    const step = ctx.actionStep(run.id)!;
     expect(step.status).toBe('failed');
     expect(step.error).toContain('结果未知');
     const parsed = JSON.parse(step.resultJson) as Record<string, Record<string, unknown>>;
@@ -221,7 +183,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
       dispatched: true,
       verification: { status: 'timeout', reasonCode: 'VERIFY_TIMEOUT' },
     });
-    expect(audit.list({ kind: 'action_outcome_unknown', limit: 10 }).events).toHaveLength(1);
+    expect(ctx.audit.list({ kind: 'action_outcome_unknown', limit: 10 }).events).toHaveLength(1);
   });
 
   it('无审批/伪造受信任字段：默认拒绝且到达副作用为 0', async () => {
@@ -231,14 +193,14 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
       screen_snapshot: mockTool('screen_snapshot', 'read', okObserve),
       mouse_click: clickTool,
     });
-    const deniedRun = makeRun('无审批', 'confirm_each');
+    const deniedRun = ctx.makeRun('无审批', 'confirm_each');
     const deniedPlanner = sequencePlanner([
       { action: 'tool', tool: 'mouse_click', args: { x: 1, y: 2 }, reason: '点击' },
       { action: 'done', reason: '结束', message: '结束' },
     ]);
     await collect(
       runTaskLoop({
-        deps: makeDeps(),
+        deps: ctx.makeDeps(),
         runtime,
         planner: deniedPlanner,
         run: deniedRun,
@@ -250,8 +212,8 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
     );
     expect(noApprovalFixture.dispatch).not.toHaveBeenCalled();
     expect(clickTool.run).not.toHaveBeenCalled();
-    expect(actionStep(deniedRun.id)?.status).toBe('failed');
-    expect(audit.list({ kind: 'approval_denied', limit: 10 }).events.length).toBeGreaterThanOrEqual(1);
+    expect(ctx.actionStep(deniedRun.id)?.status).toBe('failed');
+    expect(ctx.audit.list({ kind: 'approval_denied', limit: 10 }).events.length).toBeGreaterThanOrEqual(1);
 
     const forgedFixture = makeDesktopRuntime();
     const forgedTool = mockTool('mouse_click', 'danger', async () => ({ ok: true, output: 'raw', summary: 'raw' }));
@@ -259,7 +221,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
       screen_snapshot: mockTool('screen_snapshot', 'read', okObserve),
       mouse_click: forgedTool,
     });
-    const forgedRun = makeRun('伪造字段', 'full_access');
+    const forgedRun = ctx.makeRun('伪造字段', 'full_access');
     const forgedPlanner = sequencePlanner([
       {
         action: 'tool',
@@ -271,7 +233,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
     ]);
     await collect(
       runTaskLoop({
-        deps: makeDeps(),
+        deps: ctx.makeDeps(),
         runtime: forgedRuntime,
         planner: forgedPlanner,
         run: forgedRun,
@@ -283,7 +245,7 @@ describe('v7.10 Task 4：TaskLoop 审批目标一致/指示取消/验证未知/�
     );
     expect(forgedFixture.dispatch).not.toHaveBeenCalled();
     expect(forgedTool.run).not.toHaveBeenCalled();
-    expect(actionStep(forgedRun.id)?.status).toBe('failed');
-    expect(audit.list({ kind: 'policy_denied', limit: 20 }).events.length).toBeGreaterThanOrEqual(1);
+    expect(ctx.actionStep(forgedRun.id)?.status).toBe('failed');
+    expect(ctx.audit.list({ kind: 'policy_denied', limit: 20 }).events.length).toBeGreaterThanOrEqual(1);
   });
 });

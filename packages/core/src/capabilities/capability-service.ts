@@ -1,32 +1,16 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { getDataDir } from '@wbfm/config';
-import { createCapabilityRepository, type DatabaseInstance } from '@wbfm/database';
+import { createCapabilityRepository } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import type {
   CapabilityKind,
-  CapabilityManifest,
-  CapabilitySignaturePolicy,
-  CapabilityTrustedKey,
   CapabilityView,
   CapabilityHealthReport,
   CapabilityCleanupResult,
 } from '@wbfm/shared/schemas';
-import type { AppSettings } from '@wbfm/shared/types';
-import type {
-  InstalledEventScriptRepository,
-  ReportWidgetRepository,
-  WorkflowRepository,
-} from '@wbfm/database';
-import type { McpRegistry } from '../mcp/registry';
-import type { SkillService } from '../skills/skill-service';
-import type { MotionService } from '../services/media/motion-service';
 import { buildSamplePack } from './samples';
 import { parseCapabilityZip } from './manifest';
-import {
-  assertCapabilitySignatureAllowed,
-  verifyCapabilitySignature,
-} from './signature';
 import {
   disableCapabilityEffect,
   enableCapabilityEffect,
@@ -42,60 +26,20 @@ import {
   cleanupCapabilityArtifacts,
   scanCapabilitiesHealth,
 } from './health';
+import {
+  annotateCapabilityView,
+  assertManifestSignature,
+  errorMessage,
+  signatureContext,
+  type CapabilityServiceDeps,
+} from './service/capability-support';
+
+export type { CapabilityServiceDeps };
 
 /**
  * v2.10 能力包服务：安装（校验+落盘）、启停（effect 注册/撤销）、卸载（清理磁盘与记录）。
  * fail-closed：任一步失败都不留下半启用状态；依赖/冲突在安装前拒绝。
  */
-
-export interface CapabilityServiceDeps {
-  db: DatabaseInstance;
-  skills: SkillService;
-  mcp: McpRegistry;
-  /** v2.11：workflow effect 使用 */
-  workflows: WorkflowRepository;
-  /** v2.11：pet-action effect 使用 */
-  motions: MotionService;
-  /** v2.11：event-script / report-widget effect 使用 */
-  eventScripts: InstalledEventScriptRepository;
-  reportWidgets: ReportWidgetRepository;
-  /** v2.12：签名策略与信任库（按请求实时读取 settings，不做进程内缓存） */
-  settings: {
-    get(): Pick<AppSettings, 'capabilitySignaturePolicy' | 'capabilityTrustedKeys'>;
-  };
-  /** 测试注入：能力包根目录（默认 <dataDir>/capabilities） */
-  rootDir?: string;
-  /** 测试注入：技能目录（默认 <dataDir>/skills） */
-  skillsDir?: string;
-  /** v2.11：示例动作素材读取器（缺失时示例包返回 422） */
-  sampleMotionAsset?: () => Uint8Array | null;
-}
-
-interface SignatureContext {
-  policy: CapabilitySignaturePolicy;
-  keys: CapabilityTrustedKey[];
-}
-
-function signatureContext(deps: CapabilityServiceDeps): SignatureContext {
-  const settings = deps.settings.get();
-  return {
-    policy: settings.capabilitySignaturePolicy ?? 'warn',
-    keys: settings.capabilityTrustedKeys ?? [],
-  };
-}
-
-/** 安装/启用入口的 fail-closed 签名裁决（off 跳过计算） */
-function assertManifestSignature(manifest: CapabilityManifest, context: SignatureContext): void {
-  if (context.policy === 'off') return;
-  assertCapabilitySignatureAllowed(
-    verifyCapabilitySignature(manifest, context.keys),
-    context.policy,
-  );
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export function createCapabilityService(deps: CapabilityServiceDeps) {
   const repo = createCapabilityRepository(deps.db);
@@ -113,26 +57,12 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
 
   const packDir = (id: string): string => join(rootDir, id);
 
-  /** v2.12：给视图补签名徽章；off 策略显示「未校验」 */
-  const annotate = (
-    view: CapabilityView,
-    context: SignatureContext,
-    manifest: CapabilityManifest | null,
-  ): CapabilityView => {
-    if (context.policy === 'off') return { ...view, signatureStatus: 'unchecked' };
-    if (!manifest) return view;
-    return {
-      ...view,
-      signatureStatus: verifyCapabilitySignature(manifest, context.keys).status,
-    };
-  };
-
   return {
     list(): CapabilityView[] {
       const context = signatureContext(deps);
       return repo
         .list()
-        .map((view) => annotate(view, context, repo.getManifest(view.id)));
+        .map((view) => annotateCapabilityView(view, context, repo.getManifest(view.id)));
     },
 
     /** 安装 ZIP：校验清单/校验和/签名/权限/依赖 → 落盘 → 建行 → 自动启用（失败回滚） */
@@ -168,7 +98,7 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
       const context = signatureContext(deps);
       const manifest = repo.getManifest(id);
       if (capability.status === 'enabled') {
-        return annotate(capability, context, manifest);
+        return annotateCapabilityView(capability, context, manifest);
       }
       if (!manifest) throw ApiError.validation('能力包清单损坏，请重新安装');
       const dir = packDir(id);
@@ -178,7 +108,7 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
 
       try {
         const effectRef = enableCapabilityEffect(manifest, dir, effects);
-        return annotate(
+        return annotateCapabilityView(
           repo.update(id, {
             status: 'enabled',
             effectRef,
@@ -204,7 +134,7 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
       if (!capability) throw ApiError.notFound('能力包', id);
       const context = signatureContext(deps);
       const manifest = repo.getManifest(id);
-      if (capability.status === 'disabled') return annotate(capability, context, manifest);
+      if (capability.status === 'disabled') return annotateCapabilityView(capability, context, manifest);
       try {
         if (manifest && capability.effectRef) {
           disableCapabilityEffect(manifest, capability.effectRef, effects);
@@ -213,7 +143,7 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
         repo.update(id, { lastError: errorMessage(error) });
         throw ApiError.validation(`能力包停用失败：${errorMessage(error)}`);
       }
-      return annotate(
+      return annotateCapabilityView(
         repo.update(id, {
           status: 'disabled',
           effectRef: null,
@@ -258,7 +188,7 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
         hooks: {
           assertSignature: (manifest) =>
             assertManifestSignature(manifest, signatureContext(deps)),
-          annotate: (view, manifest) => annotate(view, signatureContext(deps), manifest),
+          annotate: (view, manifest) => annotateCapabilityView(view, signatureContext(deps), manifest),
         },
       });
     },

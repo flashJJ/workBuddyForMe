@@ -1,13 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { ActionTicketValidationError } from './errors';
-import {
-  cloneTicket,
-  denyResult,
-  inUseResult,
-  isPromiseLike,
-  requireField,
-  requireInt,
-} from './ticket-helpers';
+import { cloneTicket, denyResult, isPromiseLike, requireField, requireInt } from './ticket-helpers';
+import { bindingMismatch, resultForNonIssued } from './route-ticket-results';
 import {
   LEASE_UNTIL_MS,
   ROUTE_TICKET_TTL_MS,
@@ -172,11 +166,11 @@ export class TicketStore {
     if (!ticket) return Promise.resolve({ status: 404, errorCode: 'ticket_not_found' });
 
     // 在进入 redeeming 前先按唯一规则分流（同步 CAS，无 await）
-    if (ticket.state !== 'issued') return Promise.resolve(this.resultForNonIssued(ticket));
+    if (ticket.state !== 'issued') return Promise.resolve(resultForNonIssued(ticket));
 
     ticket.state = 'redeeming';
     const now = input.now ?? this.now();
-    const mismatch = this.bindingMismatch(ticket, input, now);
+    const mismatch = bindingMismatch(ticket, input, now);
     if (mismatch !== null) {
       ticket.state = 'denied';
       ticket.reasonCode = mismatch;
@@ -211,53 +205,13 @@ export class TicketStore {
     this.inFlight.set(ticket.ticketId, pending);
     return pending;
   }
-
-  private resultForNonIssued(ticket: RouteTicket): RedeemResult {
-    switch (ticket.state) {
-      case 'cancelled':
-        return denyResult('TICKET_CANCELLED');
-      case 'expired':
-        return denyResult('TICKET_EXPIRED');
-      case 'redeeming':
-        return inUseResult('TICKET_IN_USE');
-      case 'redeemed':
-        return inUseResult('TICKET_ALREADY_REDEEMED');
-      case 'denied':
-        return inUseResult('TICKET_ALREADY_DENIED');
-      case 'outcome_unknown':
-        return inUseResult('TICKET_OUTCOME_UNKNOWN');
-      default:
-        return denyResult('TICKET_CANCELLED');
-    }
-  }
-
-  private bindingMismatch(ticket: RouteTicket, input: RedeemInput, now: number): string | null {
-    if (input.route !== ticket.route) return 'ROUTE_MISMATCH';
-    if (input.bodyHash !== ticket.bodyHash) return 'BODY_HASH_MISMATCH';
-    if (input.targetId !== undefined && input.targetId !== ticket.targetId) return 'TARGET_STALE';
-    if (
-      input.observationGeneration !== undefined &&
-      input.observationGeneration !== ticket.observationGeneration
-    ) {
-      return 'GENERATION_MISMATCH';
-    }
-    if (input.runGeneration !== undefined && input.runGeneration !== ticket.runGeneration) {
-      return 'GENERATION_MISMATCH';
-    }
-    if (input.stopEpoch !== undefined && input.stopEpoch !== ticket.stopEpoch) {
-      return 'STOP_EPOCH_CHANGED';
-    }
-    if (now >= ticket.expiresAt) return 'TICKET_EXPIRED';
-    return null;
-  }
-
   private completeRedeem(
     ticket: RouteTicket,
     outcome: RedeemRecheckResult,
     input: RedeemInput,
   ): RedeemResult {
     // recheck 等待期间票被改为 outcome_unknown 等：不得回退/覆盖，绝不 allow
-    if (ticket.state !== 'redeeming') return this.resultForNonIssued(ticket);
+    if (ticket.state !== 'redeeming') return resultForNonIssued(ticket);
     const now = input.now ?? this.now();
     if (now >= ticket.expiresAt) {
       ticket.state = 'denied';
@@ -281,7 +235,7 @@ export class TicketStore {
   }
 
   private rejectException(ticket: RouteTicket): RedeemResult {
-    if (ticket.state !== 'redeeming') return this.resultForNonIssued(ticket);
+    if (ticket.state !== 'redeeming') return resultForNonIssued(ticket);
     ticket.state = 'denied';
     ticket.reasonCode = 'RECHECK_FAILED';
     return denyResult('RECHECK_FAILED');
