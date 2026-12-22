@@ -4,7 +4,6 @@ import * as React from 'react';
 import type { Assistant } from '@wbfm/shared/types';
 import {
   ASSISTANT_ENABLED_TOOLS_MAX,
-  ASSISTANT_KNOWLEDGE_BASES_MAX,
   ASSISTANT_SKILL_NAMES_MAX,
 } from '@wbfm/shared/constants';
 import { Button } from '@/components/ui/button';
@@ -18,7 +17,6 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { SimpleSelect } from '@/components/ui/simple-select';
 import { useToast } from '@/components/common/toast';
 import { errorText } from '@/lib/i18n/resolve-error';
 import { useAllModels } from '@/lib/hooks/provider';
@@ -35,8 +33,8 @@ import { buildAssistantBody, type AssistantFormShape } from './assistant-form-bo
 import { toForm, presetToForm, type AssistantPreset } from './assistant-form-state';
 import { AssistantIdentityFields } from './assistant-identity-fields';
 import { AssistantCardField } from './assistant-card-field';
-import { AssistantFallbackField } from './fields/assistant-fallback-field';
-import { NumberField } from '@/components/ui/number-field';
+import { AssistantGenerationFields } from './fields/assistant-generation-fields';
+import { AssistantKnowledgeField } from './fields/assistant-knowledge-field';
 
 interface Props {
   open: boolean;
@@ -66,7 +64,6 @@ export function AssistantFormDialog({ open, onOpenChange, assistant, preset }: P
 
   const update = (patch: Partial<FormState>) => setForm((prev) => ({ ...prev, ...patch }));
   const chatModels = (models ?? []).filter((model) => model.capabilities.includes('chat'));
-  const kbAtLimit = form.knowledgeBaseIds.length >= ASSISTANT_KNOWLEDGE_BASES_MAX;
 
   const toggleTool = (tool: string) => {
     setForm((prev) => {
@@ -148,102 +145,23 @@ export function AssistantFormDialog({ open, onOpenChange, assistant, preset }: P
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <NumberField
-              id="assistant-temperature"
-              label={t('assistants.form.temperatureLabel')}
-              value={form.temperature}
-              step="0.1"
-              min="0"
-              max="2"
-              onChange={(value) => update({ temperature: value })}
-            />
-            <NumberField
-              id="assistant-topp"
-              label={t('assistants.form.topPLabel')}
-              value={form.topP}
-              step="0.05"
-              min="0"
-              max="1"
-              onChange={(value) => update({ topP: value })}
-            />
-            <NumberField
-              id="assistant-maxtokens"
-              label={t('assistants.form.maxTokensLabel')}
-              value={form.maxTokens}
-              step="100"
-              min="1"
-              onChange={(value) => update({ maxTokens: value })}
-            />
-            <div className="space-y-1.5">
-              <Label htmlFor="assistant-model">{t('assistants.form.modelLabel')}</Label>
-              <SimpleSelect
-                id="assistant-model"
-                value={form.modelId}
-                onValueChange={(v) => update({ modelId: v })}
-              >
-                <option value="">{t('assistants.form.modelFollowDefault')}</option>
-                {chatModels.map((model) => (
-                  <option key={model.id} value={model.id}>
-                    {t('assistants.form.modelOption', {
-                      displayName: model.displayName,
-                      modelId: model.modelId,
-                    })}
-                  </option>
-                ))}
-              </SimpleSelect>
-            </div>
-            <AssistantFallbackField
-              models={chatModels}
-              primaryModelId={form.modelId}
-              value={form.fallbackModelIds}
-              onChange={(fallbackModelIds) => update({ fallbackModelIds })}
-            />
-          </div>
+          <AssistantGenerationFields
+            values={{
+              temperature: form.temperature,
+              topP: form.topP,
+              maxTokens: form.maxTokens,
+              modelId: form.modelId,
+              fallbackModelIds: form.fallbackModelIds,
+            }}
+            models={chatModels}
+            onUpdate={update}
+          />
 
-          <div className="space-y-1.5">
-            <Label>{t('assistants.form.kbLabel')}</Label>
-            {knowledgeBases && knowledgeBases.length > 0 ? (
-              <div
-                className="space-y-1 rounded-md border bg-ui-row p-2.5"
-                role="group"
-                aria-label={t('assistants.form.kbLabel')}
-              >
-                {knowledgeBases.map((kb) => {
-                  const checked = form.knowledgeBaseIds.includes(kb.id);
-                  const disabled = kbAtLimit && !checked;
-                  return (
-                    <label
-                      key={kb.id}
-                      className={`flex items-center gap-2 text-sm ${
-                        disabled ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer'
-                      }`}
-                      data-testid={`assistant-kb-option-${kb.id}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4"
-                        checked={checked}
-                        disabled={disabled}
-                        onChange={() => toggleKnowledgeBase(kb.id)}
-                      />
-                      <span>{kb.name}</span>
-                    </label>
-                  );
-                })}
-                <p className="pt-0.5 text-[11px] text-muted-foreground">
-                  {t('assistants.form.kbMultiHint')}
-                </p>
-                {kbAtLimit && (
-                  <p className="text-[11px] text-muted-foreground">
-                    {t('assistants.form.kbLimitHint', { max: ASSISTANT_KNOWLEDGE_BASES_MAX })}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">{t('assistants.form.kbEmpty')}</p>
-            )}
-          </div>
+          <AssistantKnowledgeField
+            knowledgeBases={knowledgeBases ?? []}
+            selectedIds={form.knowledgeBaseIds}
+            onToggle={toggleKnowledgeBase}
+          />
 
           <AssistantToolsField
             enabledTools={form.enabledTools}

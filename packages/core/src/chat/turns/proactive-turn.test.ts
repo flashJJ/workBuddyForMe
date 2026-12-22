@@ -1,21 +1,13 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  createDatabase,
   createMeetingMemorySourceRepo,
   createMemoryRepository,
-  createModelRepository,
-  createProviderRepository,
   createSettingsRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
-import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import { createWebCipher, type SecretCipher } from '../../secrets/cipher';
+import type { SecretCipher } from '../../secrets/cipher';
 import { createAssistantsService } from '../../services/assistant/assistant-service';
 import { createConversationService } from '../../services/assistant/conversation-service';
-import { createSettingsService } from '../../services/settings/settings-service';
 import { patchVoiceSettings } from '../../voice/voice-settings';
 import { ensureSelfProfile } from '../../self/self-profile';
 import { createChatOrchestrator } from '../orchestrator/chat-orchestrator';
@@ -25,68 +17,35 @@ import {
   PROACTIVE_TRIGGER_PROMPT,
 } from './proactive-turn';
 import type { OrchestratorEvent } from '../base/types';
+import {
+  createProactiveHarness,
+  drain,
+  type ProactiveHarness,
+} from './__tests__/proactive-turn-fixtures';
 
 const encoder = new TextEncoder();
-
-const SSE_BODY =
-  'data: {"choices":[{"delta":{"content":"嗨，还记得我们刚才聊的 AI 入门吗？"}}]}\n\n' +
-  'data: {"choices":[{"delta":{}}],"usage":{"prompt_tokens":80,"completion_tokens":12,"total_tokens":92}}\n\n' +
-  'data: [DONE]\n\n';
-
-async function drain(generator: AsyncGenerator<OrchestratorEvent>) {
-  const events: OrchestratorEvent[] = [];
-  for await (const event of generator) events.push(event);
-  return events;
-}
 
 describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
   let db: DatabaseInstance;
   let cipher: SecretCipher;
-  let tempRoot: string;
   let fetchMock: ReturnType<typeof vi.fn>;
+  let harness: ProactiveHarness;
+  const seed = () => harness.seed();
+  const mockSse = (body?: string) => harness.mockSse(body);
 
   beforeEach(() => {
-    tempRoot = mkdtempSync(join(tmpdir(), 'wbfm-proactive-'));
-    setDataRootForTest(tempRoot);
-    db = createDatabase(':memory:');
-    cipher = createWebCipher();
-    fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    harness = createProactiveHarness();
+    db = harness.db;
+    cipher = harness.cipher;
+    fetchMock = harness.fetchMock;
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
-    db.close();
-    resetDataRootForTest();
+    harness.dispose();
   });
-
-  function seed() {
-    const providers = createProviderRepository(db);
-    const models = createModelRepository(db);
-    const provider = providers.create({
-      name: '测试供应',
-      protocol: 'openai-compatible',
-      baseUrl: 'https://api.example.com/v1',
-      apiKeyCipher: '',
-      enabled: true,
-      sortOrder: 0,
-    });
-    const model = models.create({
-      providerId: provider.id,
-      modelId: 'gpt-test',
-      displayName: '测试模型',
-      capabilities: ['chat'],
-      contextWindow: 4096,
-    });
-    createSettingsService({ db, cipher }).update({ defaultChatModelId: model.id });
-    return createAssistantsService({ db, cipher }).list()[0]!;
-  }
-
   it('meta 带 proactive 标记与临时 id；事件序 meta→delta→done', async () => {
     const assistant = seed();
-    fetchMock.mockResolvedValue(
-      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
-    );
+    mockSse();
 
     const events = await drain(
       createChatOrchestrator({ db, cipher }).streamProactive({ assistantId: assistant.id }),
@@ -104,9 +63,7 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
 
   it('skip-history：不创建会话、不写任何消息，请求含主动指令且无工具声明', async () => {
     const assistant = seed();
-    fetchMock.mockResolvedValue(
-      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
-    );
+    mockSse();
 
     await drain(
       createChatOrchestrator({ db, cipher }).streamProactive({ assistantId: assistant.id }),
@@ -131,9 +88,7 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
     const conv = conversations.create(assistant.id, '预热会话');
     conversations.appendMessage({ conversationId: conv.id, role: 'user', content: '我想学 Python', status: 'completed' });
     conversations.appendMessage({ conversationId: conv.id, role: 'assistant', content: '好的，建议从基础语法开始。', status: 'completed' });
-    fetchMock.mockResolvedValue(
-      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
-    );
+    mockSse();
 
     const events = await drain(
       createChatOrchestrator({ db, cipher }).streamProactive({
@@ -163,9 +118,7 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
 
   it('降级：会话已删除/不存在时退化为无历史开场，不阻断', async () => {
     const assistant = seed();
-    fetchMock.mockResolvedValue(
-      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
-    );
+    mockSse();
 
     const events = await drain(
       createChatOrchestrator({ db, cipher }).streamProactive({
@@ -198,9 +151,7 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
     const emptyBody =
       'data: {"choices":[{"delta":{}}],"usage":{"prompt_tokens":10,"completion_tokens":0,"total_tokens":10}}\n\n' +
       'data: [DONE]\n\n';
-    fetchMock.mockResolvedValue(
-      new Response(emptyBody, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
-    );
+    mockSse(emptyBody);
 
     const events = await drain(
       createChatOrchestrator({ db, cipher }).streamProactive({ assistantId: assistant.id }),
@@ -217,9 +168,7 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
     patchVoiceSettings(createSettingsRepository(db), { avatarModelId: 'vrm:builtin:xuetuan' });
     ensureSelfProfile(deps, { selfKey: 'vrm:builtin:xuetuan' });
     createAssistantsService(deps).update(assistant.id, { memoryEnabled: false });
-    fetchMock.mockResolvedValue(
-      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
-    );
+    mockSse();
 
     await drain(
       createChatOrchestrator(deps).streamProactive({ assistantId: assistant.id }),
@@ -250,9 +199,7 @@ describe('F8 主动说话 streamProactive（skip-history 轻量轮）', () => {
     });
     createMeetingMemorySourceRepo(db).replaceGrants(granted.id, [assistant.id]);
     createMeetingMemorySourceRepo(db).replaceGrants(unauthorized.id, ['other-assistant']);
-    fetchMock.mockResolvedValue(
-      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
-    );
+    mockSse();
 
     await drain(
       createChatOrchestrator({ db, cipher }).streamProactive({ assistantId: assistant.id }),

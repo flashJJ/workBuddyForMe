@@ -16,7 +16,14 @@ import {
 import type { TaskPlanDecision } from './types';
 import { TaskLoopWriteFence, createObserveStep, createTaskLoopRuntime, createTaskLoopToolContext, recordTaskLoopActionResult, stopForPolicyLimit } from './task-loop-runtime';
 import { createTaskLoopControl, type TaskLoopEvent, type TaskLoopParams } from './control';
-import { STEP_RESULT_MAX_CHARS, addFinalStep, createTaskLoopInternals, produceObserveStep, mandatoryRetrievalCorrection, type TaskLoopState } from './task-loop-helpers';
+import { STEP_RESULT_MAX_CHARS, createTaskLoopInternals, produceObserveStep, mandatoryRetrievalCorrection, type TaskLoopState } from './task-loop-helpers';
+import {
+  buildObserveFinishPayload,
+  buildTaskDecisionInput,
+  failActionStep,
+  finishByDecision,
+  finishStoppedByUser,
+} from './loop/task-loop-steps';
 import { sys } from '../i18n/system-text';
 /**
  * 任务 Agent 循环：观察 → 决策 → 门控 → 执行 → 再观察。
@@ -61,18 +68,14 @@ export async function* runTaskLoop(
 
   for (;;) {
     if (signal?.aborted || control.state === 'stopped') {
-      const fin = finalize('stopped', 'user_stop');
-      yield fin.event;
-      return fin.run;
+      return yield* finishStoppedByUser(finalize);
     }
     if (control.state === 'paused') {
       state.run = repo.updateRunStatus(state.run.id, 'paused') ?? state.run;
       yield taskEvent('run_paused');
       await control.waitIfPaused();
       if ((control.state as string) === 'stopped' || signal?.aborted) {
-        const fin = finalize('stopped', 'user_stop');
-        yield fin.event;
-        return fin.run;
+        return yield* finishStoppedByUser(finalize);
       }
       state.run = repo.updateRunStatus(state.run.id, 'running') ?? state.run;
       yield taskEvent('run_resumed');
@@ -101,13 +104,7 @@ export async function* runTaskLoop(
       stepIndex: state.stepIndex,
     });
     const observation = observed.observation;
-    repo.finishStep(observeStep.id, {
-      status: observed.status,
-      resultJson: observed.resultJson,
-      ...(observed.error ? { error: observed.error } : {}),
-      durationMs: observed.durationMs,
-      ...(observed.screenshotPath ? { screenshotPath: observed.screenshotPath } : {}),
-    });
+    repo.finishStep(observeStep.id, buildObserveFinishPayload(observed));
     const obsFinished = stepFinished(observeStep.id);
     if (obsFinished) yield obsFinished;
     if (!observation && observeMode === 'screen') {
@@ -119,33 +116,21 @@ export async function* runTaskLoop(
       continue;
     }
     if (signal?.aborted) {
-      const fin = finalize('stopped', 'user_stop');
-      yield fin.event;
-      return fin.run;
+      return yield* finishStoppedByUser(finalize);
     }
 
     /* ---- 决策 ---- */
     let decision: TaskPlanDecision;
     try {
-      decision = await planner.decide(
-        {
-          goal: state.run.goal,
-          steps: repo.listSteps(state.run.id),
-          observation,
-          allowedTools,
-          observeMode,
-          ...(subtaskContext ? { subtask: subtaskContext } : {}),
-          ...(params.knowledgeBaseNames?.length ? { knowledgeBaseNames: params.knowledgeBaseNames } : {}),
-          toolCatalog, maxSteps: state.run.maxSteps,
-          ...(params.contextBlock ? { contextBlock: params.contextBlock } : {}),
-        },
-        signal,
-      );
+      const decisionInput = buildTaskDecisionInput({
+        goal: state.run.goal, steps: repo.listSteps(state.run.id), observation, allowedTools,
+        observeMode, subtaskContext, knowledgeBaseNames: params.knowledgeBaseNames, toolCatalog,
+        maxSteps: state.run.maxSteps, contextBlock: params.contextBlock,
+      });
+      decision = await planner.decide(decisionInput, signal);
     } catch (error) {
       if (signal?.aborted) {
-        const fin = finalize('stopped', 'user_stop');
-        yield fin.event;
-        return fin.run;
+        return yield* finishStoppedByUser(finalize);
       }
       const message = error instanceof Error ? error.message : String(error);
       const s = failStep(
@@ -162,9 +147,7 @@ export async function* runTaskLoop(
       continue;
     }
     if (signal?.aborted) {
-      const fin = finalize('stopped', 'user_stop');
-      yield fin.event;
-      return fin.run;
+      return yield* finishStoppedByUser(finalize);
     }
 
     /* ---- 零检索收尾门控：授权知识库且未成功检索前，done/fail 驳回为强制纠正 ---- */
@@ -182,13 +165,7 @@ export async function* runTaskLoop(
 
     /* ---- 完成 / 宣告失败 ---- */
     if (decision.action !== 'tool') {
-      const finalStep = addFinalStep(repo, state, decision);
-      yield stepStarted(finalStep);
-      const finalFinished = stepFinished(finalStep.id);
-      if (finalFinished) yield finalFinished;
-      const fin = decision.action === 'done' ? finalize('completed', 'completed') : finalize('failed', 'error');
-      yield fin.event;
-      return fin.run;
+      return yield* finishByDecision({ repo, state, decision, stepStarted, stepFinished, finalize });
     }
 
     /* ---- 工具动作 ---- */
@@ -198,27 +175,16 @@ export async function* runTaskLoop(
     yield stepStarted(actionStep);
 
     if (!resolved || !allowedTools.includes(toolName)) {
-      repo.finishStep(actionStep.id, {
-        status: 'failed',
+      const hit = yield* failActionStep({
+        repo, stepId: actionStep.id, stepFinished, afterFail,
         error: sys('agentTrace.step.toolNotAllowed', { tool: toolName }),
       });
-      const bad = stepFinished(actionStep.id);
-      if (bad) yield bad;
-      const hit = afterFail();
-      if (hit) {
-        yield hit.event;
-        return hit.run;
-      }
+      if (hit) { yield hit.event; return hit.run; }
       continue;
     }
     const runtimeLimit = runtimeLimits.checkTool(resolved.tool, resolved.source);
     if (!runtimeLimit.allowed) {
-      return yield* stopForPolicyLimit({
-        repo,
-        finalize,
-        actionStepId: actionStep.id,
-        error: `策略限额：${runtimeLimit.reason}`,
-      });
+      return yield* stopForPolicyLimit({ repo, finalize, actionStepId: actionStep.id, error: `策略限额：${runtimeLimit.reason}` });
     }
     if (deps.breakers?.isTripped(toolName)) {
       repo.finishStep(actionStep.id, {
@@ -232,10 +198,10 @@ export async function* runTaskLoop(
       return fin.run;
     }
     if (writeFence.blocked(toolName, decision.args ?? {})) {
-      repo.finishStep(actionStep.id, { status: 'failed', error: '结果未知的写调用禁止自动重放（请先只读确认结果）' });
-      const replayBlocked = stepFinished(actionStep.id);
-      if (replayBlocked) yield replayBlocked;
-      const hit = afterFail();
+      const hit = yield* failActionStep({
+        repo, stepId: actionStep.id, stepFinished, afterFail,
+        error: '结果未知的写调用禁止自动重放（请先只读确认结果）',
+      });
       if (hit) { yield hit.event; return hit.run; }
       continue;
     }
@@ -250,18 +216,13 @@ export async function* runTaskLoop(
     );
     if (gate.denied) {
       if (signal?.aborted) {
-        const fin = finalize('stopped', 'user_stop');
-        yield fin.event;
-        return fin.run;
+        return yield* finishStoppedByUser(finalize);
       }
-      repo.finishStep(actionStep.id, { status: 'failed', error: sys('agentTrace.step.denied') });
-      const denied = stepFinished(actionStep.id);
-      if (denied) yield denied;
-      const hit = afterFail();
-      if (hit) {
-        yield hit.event;
-        return hit.run;
-      }
+      const hit = yield* failActionStep({
+        repo, stepId: actionStep.id, stepFinished, afterFail,
+        error: sys('agentTrace.step.denied'),
+      });
+      if (hit) { yield hit.event; return hit.run; }
       continue;
     }
 
@@ -280,10 +241,8 @@ export async function* runTaskLoop(
     recordTaskLoopActionResult({ binder: observationBinder, fence: writeFence, deps, runId: state.run.id, toolName, args: decision.args ?? {}, result, desktopAudited: Boolean(executed.desktopStep) });
     state.desktopRecoveryUsed = executed.recoveryConsumed;
     deps.breakers?.recordResult(toolName, result.ok);
-    repo.finishStep(
-      actionStep.id,
-      buildTaskLoopStepFinish(result, executed.desktopStep, durationMs, STEP_RESULT_MAX_CHARS, executed.dispatchEnvelope),
-    );
+    repo.finishStep(actionStep.id, buildTaskLoopStepFinish(
+      result, executed.desktopStep, durationMs, STEP_RESULT_MAX_CHARS, executed.dispatchEnvelope));
     const actFinished = stepFinished(actionStep.id, actionStepEventMeta(executed.desktopStep));
     if (actFinished) yield actFinished;
     state.consecutiveFailures = result.ok ? 0 : state.consecutiveFailures + 1;

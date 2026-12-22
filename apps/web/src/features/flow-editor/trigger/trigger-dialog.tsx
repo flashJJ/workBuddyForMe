@@ -1,10 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { Copy, FolderOpen, Plus, Webhook } from 'lucide-react';
+import { Copy, Plus } from 'lucide-react';
 import type { FlowTriggerView } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +17,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { ApiClientError } from '@/lib/api/client';
 import { useFlowTriggerMutations, useFlowTriggers } from '@/lib/hooks/flows';
 import { TriggerList } from './trigger-list';
+import { TriggerFormFields } from './trigger-form-fields';
 import { buildWebhookUrl, parseExtensions } from './trigger-dialog-helpers';
 
 export interface TriggerDialogProps {
@@ -214,77 +214,19 @@ export function TriggerDialog({ open, workflowId, published, onClose }: TriggerD
           onAuthChange={(trigger, authMode) => void changeAuth(trigger, authMode)}
         />
 
-        <div className="space-y-2 rounded border p-3">
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant={kind === 'webhook' ? 'default' : 'outline'}
-              onClick={() => setKind('webhook')}
-            >
-              <Webhook className="h-3.5 w-3.5" />
-              {t('flowEditor.trigger.kindWebhook')}
-            </Button>
-            <Button
-              size="sm"
-              variant={kind === 'file' ? 'default' : 'outline'}
-              onClick={() => setKind('file')}
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              {t('flowEditor.trigger.kindFile')}
-            </Button>
-          </div>
-
-          <label className="block space-y-1">
-            <span className="text-xs font-medium">{t('flowEditor.trigger.nameLabel')}</span>
-            <Input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder={t('flowEditor.trigger.namePlaceholder')}
-              disabled={!published}
-            />
-          </label>
-
-          {kind === 'file' ? (
-            <>
-              <label className="block space-y-1">
-                <span className="text-xs font-medium">{t('flowEditor.trigger.pathLabel')}</span>
-                <Input
-                  value={path}
-                  onChange={(event) => setPath(event.target.value)}
-                  placeholder={t('flowEditor.trigger.pathPlaceholder')}
-                  disabled={!published}
-                  spellCheck={false}
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-medium">{t('flowEditor.trigger.extensionsLabel')}</span>
-                <Input
-                  value={extensions}
-                  onChange={(event) => setExtensions(event.target.value)}
-                  placeholder="md,txt"
-                  disabled={!published}
-                  spellCheck={false}
-                />
-                <span className="block text-[11px] text-muted-foreground">
-                  {t('flowEditor.trigger.extensionsHint')}
-                </span>
-              </label>
-              <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={recursive}
-                  disabled={!published}
-                  onChange={(event) => setRecursive(event.target.checked)}
-                />
-                {t('flowEditor.trigger.recursive')}
-              </label>
-            </>
-          ) : (
-            <p className="text-[11px] text-muted-foreground">
-              {t('flowEditor.trigger.webhookHint')}
-            </p>
-          )}
-        </div>
+        <TriggerFormFields
+          kind={kind}
+          name={name}
+          path={path}
+          extensions={extensions}
+          recursive={recursive}
+          published={published}
+          onKindChange={setKind}
+          onNameChange={setName}
+          onPathChange={setPath}
+          onExtensionsChange={setExtensions}
+          onRecursiveChange={setRecursive}
+        />
 
         <DialogFooter>
           <Button size="sm" onClick={() => void create()} disabled={!published || mutations.create.isPending}>

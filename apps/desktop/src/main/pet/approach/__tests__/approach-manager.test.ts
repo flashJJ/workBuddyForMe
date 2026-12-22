@@ -105,7 +105,7 @@ describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有�
     }> = [];
     const createWindow = vi.fn(() => {
       const base = createFakePetWindow();
-      const state = { x: 100, y: 400, width: 270, height: 480 };
+      const state = { x: 100, y: 400, width: 320, height: 480 };
       const setBounds = vi.fn((next: typeof state) => { Object.assign(state, next); });
       base.win.getBounds = vi.fn(() => ({ ...state }));
       base.win.setBounds = setBounds;
@@ -170,7 +170,7 @@ describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有�
     expect(eventsOf(pet.wc)[0]?.origin).toBe('user-request');
 
     clock.advance(9_000);
-    expect(pet.state).toMatchObject({ x: 525, y: 528, width: 270, height: 480 });
+    expect(pet.state).toMatchObject({ x: 500, y: 528, width: 320, height: 480 });
     const last = eventsOf(pet.wc).at(-1)!;
     expect(last.snapshot.phase).toBe('indicating');
     expect(last.snapshot.indication).toMatchObject({ targetId: 't1', observationGeneration: 4 });
