@@ -53,7 +53,7 @@ export interface VrmCanvasProps {
   attentionEnabled?: boolean;
   resolveAttentionScreen?: (target: AttentionTarget, now: number) => ScreenDirection | null;
   /** v3.5：桌宠大小（只影响取景比例；主窗形象栏忽略） */
-  petSize?: 'sm' | 'md' | 'lg';
+  petSize?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
   /** v6.2 M1：舞台运镜 rig（脚本模式下发；变化时重新取景） */
   cameraRig?: CameraRigView | null;
   /** v6.2 M2：场景灯光 rig（脚本模式下发；变化时只改灯，不重建场景） */
@@ -124,7 +124,7 @@ export function VrmCanvas({
   const propRegistryRef = React.useRef<PropRegistry>(propRegistry);
   const hostRef = React.useRef<HTMLDivElement | null>(null);
   const sessionRef = React.useRef<VrmSession | null>(null);
-  const petSizeRef = React.useRef<'sm' | 'md' | 'lg'>(petSize ?? 'md');
+  const petSizeRef = React.useRef<'xxs' | 'xs' | 'sm' | 'md' | 'lg'>(petSize ?? 'md');
   const cameraRigRef = React.useRef<CameraRigView | null>(cameraRig);
   const lightingRigRef = React.useRef<StageLightingRig | null>(lightingRig);
   const outfitRef = React.useRef<VrmOutfitId | null>(outfit);

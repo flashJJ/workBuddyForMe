@@ -96,7 +96,7 @@ export const voiceSettingsUpdateSchema = z
     petEnabled: z.boolean().optional(),
     /** 桌宠默认鼠标穿透 */
     petClickThrough: z.boolean().optional(),
-    petSize: z.enum(['sm', 'md', 'lg']).optional(),
+    petSize: z.enum(['xxs', 'xs', 'sm', 'md', 'lg']).optional(),
     ...petVoiceSettingsShape,
     /** v3.0 P4：Q 版（头身比放大 + 腿缩短；仅 VRM） */
     avatarChibi: z.boolean().optional(),

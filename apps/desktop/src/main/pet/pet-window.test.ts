@@ -89,6 +89,12 @@ describe('buildPetWindowOptions 透明窗安全配置', () => {
     expect(options.webPreferences?.preload).toMatch(/preload/);
   });
 
+  it('v7.22 加宽：桌宠窗为 320×480（2:3），给尾巴与漫步摆幅留横向余量', () => {
+    expect(PET_WINDOW_WIDTH).toBe(320);
+    expect(PET_WINDOW_HEIGHT).toBe(480);
+    expect(PET_WINDOW_WIDTH / PET_WINDOW_HEIGHT).toBeGreaterThanOrEqual(2 / 3);
+  });
+
   it('生产态透传 token/baseUrl 注入参数', () => {
     const options = buildPetWindowOptions(0, 0, {
       url: 'http://127.0.0.1:59999',

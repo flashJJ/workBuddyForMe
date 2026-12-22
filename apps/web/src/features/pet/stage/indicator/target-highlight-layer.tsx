@@ -15,7 +15,7 @@ export interface TargetHighlightLayerProps {
   view: TargetIndicatorView;
   /** 由 pet 窗口 bounds 与目标 dipGlobal 矩形投影得到；null 时只显示提示标签，不伪造坐标。 */
   geometry: IndicatorGeometry | null;
-  /** 标签安全落位（生产由 hook 按真实视口计算；缺省按 270×480 桌宠视口兜底，测试兼容）。 */
+  /** 标签安全落位（生产由 hook 按真实视口计算；缺省按 320×480 桌宠视口兜底，测试兼容）。 */
   labelPlacement?: IndicatorLabelPlacement | null;
 }
 
@@ -35,7 +35,7 @@ export function TargetHighlightLayer({ view, geometry, labelPlacement }: TargetH
   const rows = view.confirmed ? 2 : 1;
   const placement = labelPlacement ?? resolveIndicatorLabelPlacement({
     anchor,
-    viewport: { width: 270, height: 480 },
+    viewport: { width: 320, height: 480 },
     rows,
   });
   const alignClass = placement?.align === 'left'

@@ -45,7 +45,7 @@ describe('createCanvasFit 桌宠大小与机位 refit（v7.7 TR-4.2/6）', () =>
   it('同容器切换 petSize/cameraRig 触发 refit，scale/FOV/相机按配置变化且只 primeForFit 一次', () => {
     const scene = new THREE.Group();
     const camera = new THREE.PerspectiveCamera(35, 270 / 480, 0.1, 100);
-    let size: 'sm' | 'md' | 'lg' = 'md';
+    let size: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' = 'md';
     let rig: import('@wbfm/shared/schemas').CameraRigView | null = null;
     let primeCalls = 0;
     let fitCount = 0;
@@ -83,6 +83,13 @@ describe('createCanvasFit 桌宠大小与机位 refit（v7.7 TR-4.2/6）', () =>
     size = 'sm';
     fit.refit();
     expect(scene.scale.x / mdScale).toBeCloseTo(PET_SIZE_SCALE.sm, 6);
+    // v7.22：新增两档更小尺寸（超小 xs / 迷你 xxs）按取景比例缩放
+    size = 'xs';
+    fit.refit();
+    expect(scene.scale.x / mdScale).toBeCloseTo(PET_SIZE_SCALE.xs, 6);
+    size = 'xxs';
+    fit.refit();
+    expect(scene.scale.x / mdScale).toBeCloseTo(PET_SIZE_SCALE.xxs, 6);
     size = 'lg';
     fit.refit();
     expect(scene.scale.x).toBeGreaterThan(mdScale);
@@ -92,8 +99,15 @@ describe('createCanvasFit 桌宠大小与机位 refit（v7.7 TR-4.2/6）', () =>
     expect(camera.fov).toBe(35);
     expect(camera.position.z).toBeCloseTo(3, 6);
     expect(primeCalls).toBe(1);
-    expect(fitCount).toBe(6);
+    expect(fitCount).toBe(8);
     fit.dispose();
+  });
+
+  it('v7.22 桌宠大小五档取景比例：迷你 < 超小 < 小 < 中 < 大', () => {
+    expect(PET_SIZE_SCALE.xxs).toBeLessThan(PET_SIZE_SCALE.xs);
+    expect(PET_SIZE_SCALE.xs).toBeLessThan(PET_SIZE_SCALE.sm);
+    expect(PET_SIZE_SCALE.sm).toBeLessThan(PET_SIZE_SCALE.md);
+    expect(PET_SIZE_SCALE.md).toBeLessThan(PET_SIZE_SCALE.lg);
   });
 
   it('v7.11 Task 5：宿主尺寸 ±1 DIP 抖动不重建 Canvas，超过 1 DIP 才 resize', () => {

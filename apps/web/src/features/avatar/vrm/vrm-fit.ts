@@ -109,8 +109,11 @@ export function fitVrmToCamera(
   };
 }
 
-/** 桌宠大小 → 取景比例（md 为原尺寸） */
-export const PET_SIZE_SCALE: Record<'sm' | 'md' | 'lg', number> = { sm: 0.8, md: 1, lg: 1.2 };
+/** 桌宠大小（v7.22 增补更小的 xxs/xs 两档） */
+export type PetSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+
+/** 桌宠大小 → 取景比例（md 为原尺寸；v7.22 新增迷你 xxs / 超小 xs） */
+export const PET_SIZE_SCALE: Record<PetSize, number> = { xxs: 0.45, xs: 0.6, sm: 0.8, md: 1, lg: 1.2 };
 
 /** 取景所需的最小控制器表面（避免与 VrmController 直接耦合） */
 export interface CanvasFitTarget {
@@ -124,7 +127,7 @@ export interface CanvasFitDeps {
   renderer: THREE.WebGLRenderer;
   getVrm: () => VRM | null;
   getController: () => CanvasFitTarget | null;
-  getPetSize: () => 'sm' | 'md' | 'lg';
+  getPetSize: () => PetSize;
   /** 桌宠路由：脚底贴底 + 头顶余量；主窗保持居中 */
   isPet?: () => boolean;
   /** v6.2 M1：当前运镜 rig（舞台脚本模式提供；桌宠不传） */

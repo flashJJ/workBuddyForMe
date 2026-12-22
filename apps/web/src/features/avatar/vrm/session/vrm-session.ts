@@ -47,7 +47,7 @@ export interface VrmSessionRuntime {
 
 export interface VrmSessionDeps {
   host: HTMLElement;
-  getPetSize: () => 'sm' | 'md' | 'lg';
+  getPetSize: () => 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
   /** 桌宠路由：脚底贴底 + 头顶余量；主窗保持居中 */
   isPet?: () => boolean;
   /** v6.2 M1：舞台运镜 rig（脚本模式提供；桌宠/主窗不传） */

@@ -157,7 +157,7 @@ export const zhVoice = {
     petModeNote: '桌宠打开时主窗形象栏自动让位；关闭主窗口不会退出应用，双击桌宠可唤回',
     petSizeLabel: '桌宠大小',
     petSizeHint: '调整桌宠在桌面上的显示大小，切换后立即生效',
-    petSizeSm: '小', petSizeMd: '中', petSizeLg: '大',
+    petSizeXxs: '迷你', petSizeXs: '超小', petSizeSm: '小', petSizeMd: '中', petSizeLg: '大',
     petPresenceTitle: '陪伴与隐私',
     petPresenceLabel: '陪伴信号（实验）',
     petPresenceHint: '只读取鼠标活动、系统空闲与锁屏，不读取键值、窗口标题或屏幕内容；默认关闭，可随时暂停',

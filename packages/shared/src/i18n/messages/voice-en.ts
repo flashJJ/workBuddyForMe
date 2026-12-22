@@ -157,7 +157,7 @@ export const enVoice = {
     petModeNote: 'While the pet is open the main-window avatar rail yields automatically; closing the main window does not quit the app — double-click the pet to bring it back',
     petSizeLabel: 'Pet size',
     petSizeHint: 'Adjust how large the desktop pet appears; applies immediately',
-    petSizeSm: 'Small', petSizeMd: 'Medium', petSizeLg: 'Large',
+    petSizeXxs: 'Mini', petSizeXs: 'Extra small', petSizeSm: 'Small', petSizeMd: 'Medium', petSizeLg: 'Large',
     petPresenceTitle: 'Presence & privacy',
     petPresenceLabel: 'Presence signal (experimental)',
     petPresenceHint: 'Reads only mouse activity, system idle time and lock state — never key values, window titles or screen content. Off by default; pause anytime',

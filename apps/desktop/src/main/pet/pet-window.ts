@@ -20,8 +20,11 @@ import type { WindowBootInfo } from '../window';
 import { loadWithDevRetry } from '../wait-for-server';
 import { clampIntoDisplay, type PetState } from './pet-state';
 
-/** 桌宠窗固定尺寸（DIP）：9:16 竖屏，便于生成同比例背景图/视频；高度留出拎起空间 */
-export const PET_WINDOW_WIDTH = 270;
+/**
+ * 桌宠窗固定尺寸（DIP）：v7.22 起 320×480（2:3）。在 9:16 基础上适当加宽，
+ * 给尾巴与漫步摆幅留横向余量（菲比走路时尾巴会被窗口裁剪）；高度仍留出拎起空间。
+ */
+export const PET_WINDOW_WIDTH = 320;
 export const PET_WINDOW_HEIGHT = 480;
 
 /**

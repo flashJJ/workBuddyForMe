@@ -238,11 +238,12 @@ export function AvatarSection({ settings, ttsReady, onPatch }: Props) {
           <div className="mt-3 space-y-1.5" data-testid="pet-size-row">
             <Label htmlFor="pet-size">{t('voice.avatar.petSizeLabel')}</Label>
             <SimpleSelect
-              id="pet-size"
-              data-testid="pet-size"
+              id="pet-size" data-testid="pet-size"
               value={settings.petSize ?? 'md'}
-              onValueChange={(next) => void onPatch({ petSize: next as 'sm' | 'md' | 'lg' })}
+              onValueChange={(next) => void onPatch({ petSize: next as 'xxs' | 'xs' | 'sm' | 'md' | 'lg' })}
             >
+              <option value="xxs">{t('voice.avatar.petSizeXxs')}</option>
+              <option value="xs">{t('voice.avatar.petSizeXs')}</option>
               <option value="sm">{t('voice.avatar.petSizeSm')}</option>
               <option value="md">{t('voice.avatar.petSizeMd')}</option>
               <option value="lg">{t('voice.avatar.petSizeLg')}</option>
