@@ -15,7 +15,7 @@ const TIMERS = /\bsetTimeout\b|\bsetInterval\b|\bsetImmediate\b|\brequestAnimati
 
 describe('v7.9 approach attention 生产接线静态边界', () => {
   it('approach 生产源码不含窗口写入/桌面激活调用，也不新增定时器或工作线程', () => {
-    expect(approachProductionFiles.length).toBe(4);
+    expect(approachProductionFiles.length).toBe(5);
     for (let index = 0; index < approachSources.length; index += 1) {
       const source = approachSources[index]!;
       expect(source, approachProductionFiles[index]).not.toMatch(FORBIDDEN);

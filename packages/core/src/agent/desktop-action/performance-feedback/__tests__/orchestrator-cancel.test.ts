@@ -1,47 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { PerformanceIntent, TaskPerformanceState } from '@wbfm/shared/schemas';
+import { describe, expect, it } from 'vitest';
+import type { TaskPerformanceState } from '@wbfm/shared/schemas';
 import { DesktopRunControlRegistry } from '../../../../services/action-tickets/run-control';
-import { createTaskPerformanceOrchestrator } from '../orchestrator';
-import type { TaskPerformanceFeedbackPort, TaskPerformanceHandle } from '../types';
-
-const GATE = {
-  actionRequest: {
-    runId: 'run-1',
-    callId: 'call-1',
-    target: { targetId: 'target-opaque-1', generation: 3 },
-  },
-};
-
-function setup() {
-  const runControl = new DesktopRunControlRegistry();
-  const state = runControl.beginRun('run-1', { runGeneration: 1 });
-  const intents: PerformanceIntent[] = [];
-  const cancelled: string[] = [];
-  const port: TaskPerformanceFeedbackPort = {
-    emit: vi.fn((intent: PerformanceIntent) => {
-      intents.push(intent);
-    }),
-    cancel: vi.fn((intentId: string) => {
-      cancelled.push(intentId);
-    }),
-  };
-  let seq = 0;
-  const orchestrator = createTaskPerformanceOrchestrator({
-    port,
-    runControl,
-    now: () => 2000,
-    generateId: () => `opaque-${++seq}`,
-  });
-  orchestrator.attachRunControl(runControl);
-  const scope = { runId: 'run-1', runGeneration: state.runGeneration, stopEpoch: state.stopEpoch };
-  return { runControl, state, intents, cancelled, port, orchestrator, scope };
-}
-
-function beginOrThrow(h: ReturnType<typeof setup>): TaskPerformanceHandle {
-  const handle = h.orchestrator.begin({ gate: GATE, scope: h.scope, hasDispatch: true });
-  if (!handle) throw new Error('begin failed');
-  return handle;
-}
+import { GATE, beginOrThrow, setup } from './orchestrator-fixtures';
 
 describe('v7.71 U5-2：编排器关联最小化、取消诚实性与停止根路径（门禁 10/11/13/17/18）', () => {
   it('begin fail-closed：无 dispatch、未登记/已停止 run、代际或 stopEpoch 不一致、重复 call 均不产生会话/Intent', () => {

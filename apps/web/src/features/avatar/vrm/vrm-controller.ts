@@ -11,7 +11,7 @@ import { VrmInteractionState, type InteractionPhase } from './vrm-interaction-st
 import { VrmPoseLayer } from './vrm-pose-layer';
 import { VrmAmbient } from './overlay/vrm-ambient';
 import { VrmTension } from './overlay/vrm-tension';
-import { prepareVrmModel, VrmTailLayer } from './asset';
+import { VrmTailLayer } from './asset';
 import type { MotionPoolEntry } from '../motion/motion-segments';
 import type { VrmControllerLike } from './session/vrm-controller-like';
 import { applyChibi, groundFeet } from './chibi/apply-chibi';
@@ -21,16 +21,15 @@ import { VrmPoseTrace } from './vrm-pose-trace';
 import { VrmSeatControls, type SitResult } from './overlay/seating/vrm-seat-controls';
 import type { WindowEdgeSeatPose } from '../animation/seating';
 import { spatialDebugSnapshot } from './pose-trace-wiring';
-import { collectNormalizedBones } from './norm-bones';
 import { VrmPropLayer } from './props/vrm-prop-layer'; import type { StagePropPlacement } from './props/prop-asset'; import type { PropRegistry } from './props/prop-manifest';
-import type { MotionContent } from '../animation'; import { motionUsesHand } from './motion-hand';
+import type { MotionContent } from '../animation';
 import { VrmDirectivePlayer } from './runtime/vrm-directive-player';
-import { playVrmTapReaction } from './runtime/vrm-tap-reaction';
-import { createVrmTapReactionHost } from './runtime/vrm-tap-host';
 import { updateVrmFrame } from './runtime/vrm-frame-runtime';
 import { RoamingGaitLayer } from '../animation/locomotion/roaming/roaming-gait-layer';
 import type { PetRoamingMotionState } from '@wbfm/shared/pet';
 
+import { createVrmRuntimeParts } from './controller/vrm-runtime-parts';
+import { createVrmMotionActions } from './controller/vrm-motion-actions';
 export type { MotionRotationConfig } from './vrm-motion-mixer';
 export type { VrmControllerLike } from './session/vrm-controller-like';
 
@@ -83,6 +82,11 @@ export class VrmController implements VrmControllerLike {
   private sleeping = false;
   private faceAway = false;
   private disposed = false;
+  private readonly motionActions = createVrmMotionActions({
+    isDisposed: () => this.disposed, pose: () => this.pose, props: () => this.props,
+    directivePlayer: () => this.directivePlayer, face: () => this.face, mixer: () => this.mixer,
+    controller: () => this,
+  });
   constructor(
     vrm: VRM,
     gltfAnimations: THREE.AnimationClip[] | undefined,
@@ -101,30 +105,12 @@ export class VrmController implements VrmControllerLike {
     this.renderer = renderer;
     this.clock = new THREE.Clock();
 
-    // 资产兜底：布料双面 + 重复弹簧冻结（必须在首次 update 之前）
-    prepareVrmModel(vrm);
-
-    // 初始化 normalized bone（只读，供 gaze/wiggle 叠加用）
-    vrm.update(0.016);
-    const normBones = collectNormalizedBones(vrm);
-
-    this.pose = new VrmPoseLayer(vrm, normBones, motionContent);
-    this.roaming = new RoamingGaitLayer(vrm, camera, renderer.domElement?.clientHeight ?? 481);
-    this.roaming.recapture();
-    this.pose.attachPoseTrace(this.poseTrace);
-    this.frames = new VrmFrameLedger(this.pose);
-    this.face = new VrmFaceLayer(vrm);
-    this.tail = new VrmTailLayer(vrm);
-    this.mixer = new MotionMixer(vrm, gltfAnimations, motionPool, rotationConfig);
-    this.directivePlayer = new VrmDirectivePlayer(
-      this.mixer,
-      () => this.disposed ? null : this.vrm,
-      () => vrm.meta.metaVersion === '0' ? 'vrm0' : 'vrm1',
-    );
-    this.props = new VrmPropLayer(vrm, scene, (pose, hand) => this.pose.applyPropHold(pose, hand), undefined, propRegistry);
-    this.seats = new VrmSeatControls(vrm, this.props, this.pose);
-    this.props.onTrace = (kind, detail) => this.poseTrace.event(kind, detail);
-    this.props.onSeatReleased = (id) => this.seats.onPropReleased(id);
+    const parts = createVrmRuntimeParts({
+      vrm, gltfAnimations, renderer, scene, camera, motionPool, rotationConfig, motionContent, propRegistry, poseTrace: this.poseTrace,
+      isDisposed: () => this.disposed,
+    });
+    this.pose = parts.pose; this.roaming = parts.roaming; this.frames = parts.frames; this.face = parts.face; this.tail = parts.tail;
+    this.mixer = parts.mixer; this.directivePlayer = parts.directivePlayer; this.props = parts.props; this.seats = parts.seats;
   }
 
   // ======= VrmControllerLike 公开方法 =======
@@ -230,47 +216,21 @@ export class VrmController implements VrmControllerLike {
   showProp(id: string, on = true, signal?: AbortSignal): Promise<boolean> { return this.disposed ? Promise.resolve(false) : on ? this.props.show(id, signal) : Promise.resolve(this.props.hide(id)); }
   useProp(id: string): boolean { return !this.disposed && this.props.use(id); } syncStageProps(placements: readonly StagePropPlacement[]): void { if (!this.disposed) this.props.syncStage(placements); } syncStageScene(owner: string, placements: readonly StagePropPlacement[] | null): void { if (!this.disposed) this.props.syncStageScene(owner, placements); }
   /** 点击触发：动作池路由（内置动作 / 导入 VRMA / 程序化兜底；通道互斥防串动作） */
-  tap(): void {
-    if (this.disposed) return;
-    playVrmTapReaction(createVrmTapReactionHost({
-      pose: this.pose, mixer: this.mixer, blink: () => this.face.triggerBlink(),
-    }), this);
-  }
+  tap(): void { this.motionActions.tap(); }
   /** U3-3b：只读持物状态；VRMA 由帧运行时按持物手 BoneMask 与 prop:hold 融合，不再整项跳过。 */
   getHandProp(): { hand: 'left' | 'right' | 'both' } | null {
     return this.disposed ? null : this.props.hold;
   }
   /** P8 桥接点 3：剧本动作专用槽（全身体，独立于触摸反应）；返回 false = 未注册 */
-  playScriptMotion(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean {
-    const hold = this.props.hold;
-    return !this.disposed && !(hold && motionUsesHand(id, hold.hand)) && this.pose.playScriptMotion(id, options);
-  }
-  stopScriptMotion(id?: string): boolean {
-    if (this.disposed) return false;
-    if (id?.startsWith('vrma:')) return this.directivePlayer.stop(id);
-    const stoppedClip = id === undefined ? this.directivePlayer.stop() : false;
-    return this.pose.stopScriptMotion(id) || stoppedClip;
-  }
+  playScriptMotion(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean { return this.motionActions.playScriptMotion(id, options); }
+  stopScriptMotion(id?: string): boolean { return this.motionActions.stopScriptMotion(id); }
   /** U2-2：程序化动作完成回执；非 loop 等自然结束/停止，loop 启动即返回。 */
-  playScriptMotionDirective(id: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; requestKey?: string }) {
-    const hold = this.props.hold;
-    if (this.disposed) return Promise.resolve({ ok: false as const, reason: 'unsupported' as const, detail: 'VRM 已销毁' });
-    if (hold && motionUsesHand(id, hold.hand)) return Promise.resolve({ ok: false as const, reason: 'unsupported' as const, detail: `动作 ${id} 被持物手占用` });
-    return this.pose.playScriptMotionDirective(id, options);
-  }
-
-  playVrmaDirective(id: string, requestKey: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' }) {
-    if (this.disposed) return Promise.resolve({ ok: false as const, reason: 'unsupported-rig', detail: 'VRM 已销毁' });
-    this.pose.stopReaction(); // v7.14 隐藏风险加固：VRMA 指令抢占时收掉触摸叠加反应，避免与混音器 clip 同时写手臂
-    return this.directivePlayer.play(id, requestKey, options);
-  }
-
-  stopVrmaDirective(requestKey?: string): boolean {
-    return !this.disposed && this.directivePlayer.stop(requestKey);
-  }
+  playScriptMotionDirective(id: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; requestKey?: string }) { return this.motionActions.playScriptMotionDirective(id, options); }
+  playVrmaDirective(id: string, requestKey: string, options?: { loop?: boolean; fadeMs?: number; signal?: AbortSignal; purpose?: 'story' | 'preview' }) { return this.motionActions.playVrmaDirective(id, requestKey, options); }
+  stopVrmaDirective(requestKey?: string): boolean { return this.motionActions.stopVrmaDirective(requestKey); }
   /** v4.0：内容包姿势预览（限时叠加）；clearPose 按 id 匹配。 */
-  playPose(id: string, holdMs = 2400): boolean { return !this.disposed && this.pose.playPose(id, holdMs); }
-  clearPose(id?: string): void { if (!this.disposed) this.pose.clearPose(id); }
+  playPose(id: string, holdMs = 2400): boolean { return this.motionActions.playPose(id, holdMs); }
+  clearPose(id?: string): void { this.motionActions.clearPose(id); }
   setLipLevel(level: number): void { if (!this.disposed) this.face.setLipLevel(level); }
   setExpression(tag: ExpressionTag, intensity: 1 | 2 | 3 = 2): void { if (!this.disposed) this.face.setExpression(tag, intensity); }
   /** 注意：renderer 和 scene 的 dispose 由 vrm-canvas.tsx 的 disposeVrm 统一处理 */

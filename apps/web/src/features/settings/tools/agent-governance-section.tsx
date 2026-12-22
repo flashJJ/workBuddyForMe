@@ -6,68 +6,13 @@ import {
   AGENT_UNATTENDED_MODES,
   DEFAULT_AGENT_POLICY,
 } from '@wbfm/shared/schemas';
-import type { MessageKey } from '@wbfm/shared/i18n';
 import { Button } from '@/components/ui/button';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useSettings, useUpdateSettings } from '@/lib/hooks/provider';
 import { ListField } from './list-field';
-
-const INPUT = 'h-9 w-full rounded-md border bg-ui-control px-2 text-sm';
-
-/** 与 agentPolicySchema.limits 的区间保持一致；输入即钳制，避免提交被 400 拒绝 */
-const LIMIT_RANGES = {
-  maxSteps: { min: 1, max: 50 },
-  maxRuntimeMinutes: { min: 1, max: 60 },
-  maxWritesPerRun: { min: 1, max: 1000 },
-  maxExternalCallsPerRun: { min: 1, max: 200 },
-} as const;
-
-function clampInt(value: string, min: number, max: number): number {
-  const parsed = Math.round(Number(value));
-  if (!Number.isFinite(parsed)) return min;
-  return Math.min(max, Math.max(min, parsed));
-}
-
-/** 数值型限额输入：输入即钳制到合法区间，保证提交的策略能通过 schema 校验 */
-function LimitField(props: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {props.label}
-      <input
-        className={INPUT}
-        type="number"
-        min={props.min}
-        max={props.max}
-        value={props.value}
-        onChange={(event) => props.onChange(clampInt(event.target.value, props.min, props.max))}
-      />
-    </label>
-  );
-}
-
-const MODE_KEYS: Record<AgentPermissionMode, MessageKey> = {
-  confirm_each: 'tasks.governance.modes.confirm_each',
-  auto_edits: 'tasks.governance.modes.auto_edits',
-  smart_approve: 'tasks.governance.modes.smart_approve',
-  plan_only: 'tasks.governance.modes.plan_only',
-  full_access: 'tasks.governance.modes.full_access',
-};
-
-const MODES: AgentPermissionMode[] = [
-  'confirm_each',
-  'auto_edits',
-  'smart_approve',
-  'plan_only',
-  'full_access',
-];
+import { LIMIT_RANGES, MODE_KEYS, MODES, LimitField } from './governance/governance-fields';
 
 /** v2.13 M2：Agent 治理策略（settings JSON；deny wins） */
 export function AgentGovernanceSection() {

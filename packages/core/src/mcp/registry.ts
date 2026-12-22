@@ -8,22 +8,23 @@ import {
   type McpServerRepository,
   type McpServerUpdateFields,
 } from '@wbfm/database';
-import { createMcpClient, type McpClient } from './client';
+import type { McpClient } from './client';
 import {
   classifyMcpCallFailure,
   type McpCallOptions,
   type McpToolCallStatus,
 } from './call/result';
-import { createMcpHttpClient } from './http-transport';
-import { spawnStdioTransport } from './stdio-transport';
 import {
   buildServerInfo,
   collectConnectedTools,
-  configSignature,
   createRegistryEntry,
   type RegistryEntry,
 } from './registry-entry';
 import { connectEntry, disconnectEntry } from './registry/connection';
+import { defaultClientFactory, type McpOAuthProvider } from './registry/default-client';
+import { reconcileRegistryEntries } from './registry/reconcile';
+
+export type { McpOAuthProvider } from './registry/default-client';
 
 export interface McpRegistryCallOutcome {
   ok: boolean;
@@ -73,44 +74,6 @@ export interface McpRegistryOptions {
   oauth?: McpOAuthProvider;
 }
 
-/** 注册表只依赖最小 OAuth 能力，避免与具体服务实现耦合 */
-export interface McpOAuthProvider {
-  authorizationHeaders(serverId: string): Promise<Record<string, string>>;
-  refresh(serverId: string): Promise<Record<string, string> | null>;
-  clear(serverId: string): void;
-}
-
-function defaultClientFactory(
-  config: McpServerConfig,
-  hooks: {
-    onToolsChanged: () => void;
-    onClose: (detail: { code: number | null; signal: NodeJS.Signals | null }) => void;
-  },
-  oauth?: McpOAuthProvider,
-): McpClient {
-  if (config.transport === 'http') {
-    return createMcpHttpClient({
-      url: config.url,
-      headers: config.headers,
-      auth: oauth
-        ? {
-            headers: () => oauth.authorizationHeaders(config.id),
-            refresh: () => oauth.refresh(config.id),
-          }
-        : undefined,
-    });
-  }
-  const transport = spawnStdioTransport({
-    command: config.command,
-    args: config.args,
-    env: config.env,
-    onClose: hooks.onClose,
-  });
-  const client = createMcpClient({ transport, onToolsChanged: hooks.onToolsChanged });
-  transport.setMessageHandler((message) => client.handleMessage(message));
-  return client;
-}
-
 export function createMcpRegistry(
   db: DatabaseInstance,
   options: McpRegistryOptions = {},
@@ -123,61 +86,7 @@ export function createMcpRegistry(
   const connect = (entry: RegistryEntry) => connectEntry(entry, factory);
   const disconnect = (entry: RegistryEntry) => disconnectEntry(entry);
 
-  function reconcileAll(): void {
-    const servers = repo.list();
-    const seen = new Set<string>();
-
-    for (const server of servers) {
-      seen.add(server.id);
-      if (!server.enabled) {
-        const existing = entries.get(server.id);
-        if (existing) {
-          void disconnect(existing);
-          // 必须移除条目：configSignature 刻意忽略 enabled，
-          // 留着旧条目会让「禁用→再启用」命中签名相同分支而永不重连
-          entries.delete(server.id);
-        }
-        continue;
-      }
-      const existing = entries.get(server.id);
-      if (existing && existing.config.name !== server.name) {
-        // 命名空间变更：旧连接立即失效
-        void disconnect(existing);
-        entries.delete(server.id);
-      }
-      const entry = entries.get(server.id);
-      if (entry && configSignature(entry.config) === configSignature(server)) continue;
-      if (entry) {
-        // 配置变化：重启进程（同样的连接去重护栏）
-        entry.config = server;
-        if (!entry.refreshing) {
-          entry.refreshing = (async () => {
-            await disconnect(entry);
-            await connect(entry);
-          })().finally(() => {
-            entry.refreshing = null;
-          });
-        }
-        continue;
-      }
-      const fresh = createRegistryEntry(server);
-      entries.set(server.id, fresh);
-      // 连接去重：进行中不重复发起
-      if (!fresh.refreshing) {
-        fresh.refreshing = connect(fresh).finally(() => {
-          fresh.refreshing = null;
-        });
-      }
-    }
-
-    // 已删除的服务器
-    for (const [id, entry] of entries) {
-      if (!seen.has(id)) {
-        void disconnect(entry);
-        entries.delete(id);
-      }
-    }
-  }
+  const reconcileAll = (): void => reconcileRegistryEntries({ repo, entries, connect, disconnect });
 
   function assertNameFree(name: string, excludeId?: string): void {
     const existing = repo.getByName(name);
