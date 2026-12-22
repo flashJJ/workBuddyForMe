@@ -1,55 +1,25 @@
-import http from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { normalizeDesktopAction } from '@wbfm/shared/schemas';
 import {
   startComputerChannel,
   type ComputerChannel,
   type ComputerChannelHandlers,
 } from '../../control-channel';
-
-const INTERNAL = 'i'.repeat(64);
-const TICKET = 'ticket-dispatch-0001';
+import {
+  INTERNAL,
+  TICKET,
+  closeFakeCore,
+  normalizedClick,
+  startFakeCore,
+} from './write-guard-dispatch-fixtures';
 
 let channel: ComputerChannel | null = null;
-let core: http.Server | null = null;
 
 afterEach(async () => {
   await channel?.close();
   channel = null;
-  await new Promise<void>((resolve) => {
-    if (!core) return resolve();
-    core.close(() => resolve());
-  });
-  core = null;
+  await closeFakeCore();
 });
 
-async function startFakeCore(status: number, body: unknown) {
-  const requests: Array<{ url: string; body: string; token: string | undefined }> = [];
-  core = http.createServer((req, res) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => {
-      requests.push({
-        url: req.url ?? '',
-        body: Buffer.concat(chunks).toString('utf8'),
-        token: req.headers['x-wbfm-internal-token'] as string | undefined,
-      });
-      const payload = Buffer.from(JSON.stringify(body), 'utf8');
-      res.writeHead(status, { 'content-type': 'application/json', 'content-length': payload.length });
-      res.end(payload);
-    });
-  });
-  await new Promise<void>((resolve) => core!.listen(0, '127.0.0.1', () => resolve()));
-  const addr = core.address();
-  if (!addr || typeof addr === 'string') throw new Error('core bind failed');
-  return { url: `http://127.0.0.1:${addr.port}`, requests };
-}
-
-function normalizedClick() {
-  const normalized = normalizeDesktopAction('mouse_click', { x: 1, y: 2 });
-  if (!normalized.ok) throw new Error(normalized.message);
-  return normalized;
-}
 
 async function startChannel(coreUrl: string, handlers: Record<string, unknown>) {
   channel = await startComputerChannel({

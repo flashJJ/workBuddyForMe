@@ -1,42 +1,9 @@
-import { MEMORY_WORKSPACE_MAX_TOOL_OUTPUT_BYTES } from '@wbfm/shared/constants';
 import { wrapNoteData } from '../../workspace/memory/workspace-render';
-import { ToolArgError, type Tool, type ToolContext, type ToolResult } from '../types';
+import { ToolArgError, type Tool } from '../types';
 import { memoryProposeChangeTool } from './memory-propose-tool';
+import { bridge, fail, num, ok, str } from './memory-tool-helpers';
 
 /** v5.3 工作区工具：只写笔记/wiki，不碰结构化事实、约束与权限。 */
-
-function bridge(ctx: ToolContext) {
-  if (!ctx.memoryWorkspace) {
-    throw new ToolArgError('记忆工作区未启用');
-  }
-  return ctx.memoryWorkspace;
-}
-
-function ok(output: string, summary: string): ToolResult {
-  return { ok: true, output: clip(output), summary };
-}
-
-function fail(message: string): ToolResult {
-  return { ok: false, output: message, summary: message };
-}
-
-function clip(text: string): string {
-  if (Buffer.byteLength(text, 'utf8') <= MEMORY_WORKSPACE_MAX_TOOL_OUTPUT_BYTES) return text;
-  return `${Buffer.from(text, 'utf8').subarray(0, MEMORY_WORKSPACE_MAX_TOOL_OUTPUT_BYTES).toString('utf8')}\n…（输出已截断，请用 memory_read 分段读取）`;
-}
-
-function str(raw: unknown, key: string): string {
-  if (!raw || typeof raw !== 'object') throw new ToolArgError('参数必须是对象');
-  const value = (raw as Record<string, unknown>)[key];
-  if (typeof value !== 'string' || !value.trim()) throw new ToolArgError(`缺少参数 ${key}`);
-  return value;
-}
-
-function num(raw: unknown, key: string): number | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const value = (raw as Record<string, unknown>)[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
 
 export const memoryListTool: Tool = {
   name: 'memory_list',

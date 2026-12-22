@@ -1,61 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canonicalToRigPoint, createGaitProfile, createGaitState, stepGaitState,
-  type GaitCommand, type GaitPose, type GaitProfile, type GaitState,
+  canonicalToRigPoint,
+  createGaitState,
+  stepGaitState,
+  type GaitState,
 } from '../gait-trajectory';
 import { solveGaitLeg } from '../gait-leg-solver';
-
-const RIG = {
-  hipHeight: 0.785, upperLegLength: 0.4, lowerLegLength: 0.4,
-  footHalfWidth: 0.09, footForwardOffset: 0, ankleHeight: 0,
-};
-const DT = 1 / 60;
-
-function profileOf(overrides: Partial<GaitProfile> = {}): GaitProfile {
-  const profile = createGaitProfile(RIG, overrides);
-  expect(profile).not.toBeNull();
-  return profile!;
-}
-
-function runFrames(
-  start: GaitState,
-  command: GaitCommand,
-  frames: number,
-  profile: GaitProfile,
-): { state: GaitState; poses: GaitPose[] } {
-  let state = start;
-  const poses: GaitPose[] = [];
-  for (let i = 0; i < frames; i += 1) {
-    const next = stepGaitState(state, command, DT, RIG, profile);
-    expect(next).not.toBeNull();
-    state = next!.state;
-    poses.push(next!.pose);
-  }
-  return { state, poses };
-}
-
-function worldFoot(pose: GaitPose, side: 'left' | 'right'): { x: number; z: number } {
-  const target = pose.feet[side].target;
-  const c = Math.cos(pose.yaw), s = Math.sin(pose.yaw);
-  return { x: pose.root.x + target.x * c + target.z * s, z: pose.root.z - target.x * s + target.z * c };
-}
-
-function expectReachable(pose: GaitPose): void {
-  for (const side of ['left', 'right'] as const) {
-    const target = pose.feet[side].target;
-    const hip = pose.hip;
-    const solution = solveGaitLeg({
-      hip, target, pole: { x: hip.x, y: hip.y, z: hip.z + 1 },
-      upperLength: RIG.upperLegLength, lowerLength: RIG.lowerLegLength,
-    });
-    expect(solution.ok).toBe(true);
-    expect(solution.degraded).toBe(false);
-    expect(Number.isFinite(solution.kneeBendDeg)).toBe(true);
-    expect(solution.interiorKneeDeg).toBeGreaterThan(30);
-    expect(solution.interiorKneeDeg).toBeLessThan(179);
-    for (const value of Object.values(target)) expect(Number.isFinite(value)).toBe(true);
-  }
-}
+import {
+  DT,
+  RIG,
+  expectReachable,
+  profileOf,
+  runFrames,
+  worldFoot,
+} from './gait-trajectory-fixtures';
 
 describe('v7.8 Task 2 程序化步态目标（TR-2.1）', () => {
   const profile = profileOf();
