@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { DisplayGeometrySnapshot, SpatialTarget } from '@wbfm/shared/schemas';
 import {
   PET_APPROACH_EVENT_CHANNEL,
   PET_APPROACH_QUERY_CHANNEL,
@@ -15,71 +14,7 @@ vi.mock('electron', () => ({ Menu: { buildFromTemplate: vi.fn() } }));
 import { PetManager } from '../../pet-manager';
 import type { PetRoamingSignalSource } from '../../roaming/pet-roaming-signals';
 import { createFakeIpc, createFakeMain, createFakePetWindow } from '../../pet-test-fixtures';
-
-const geometry: DisplayGeometrySnapshot = {
-  geometryVersion: 2, observedAt: 1,
-  displays: [{
-    displayId: '1', geometryVersion: 2, scaleFactor: 1, isPrimary: true,
-    boundsPhysical: { x: 0, y: 0, width: 1920, height: 1080 },
-    workAreaPhysical: { x: 0, y: 0, width: 1920, height: 1040 },
-    boundsDip: { x: 0, y: 0, width: 1920, height: 1080 }, observedAt: 1,
-  }],
-};
-const workArea = { x: 0, y: 0, width: 1920, height: 1040 };
-const target: SpatialTarget = {
-  targetId: 't1', observationGeneration: 4,
-  providerIdentity: { provider: 'uia', windowHandle: '0xA', processId: 42, uiaPath: 'window/button' },
-  kind: 'button', verificationState: 'verified', actionable: true, confidence: 0.95,
-  targetRect: {
-    space: 'dipGlobal', x: 600, y: 300, width: 120, height: 80,
-    displayId: '1', scaleFactor: 1, geometryVersion: 2, observedAt: 0,
-  },
-  approachAnchor: null, observedAt: 0, expiresAt: 30_000,
-};
-
-function createClock() {
-  let now = 0;
-  let seq = 0;
-  const timers = new Map<number, { fn: () => void; at: number; every?: number }>();
-  const setIntervalFake = vi.fn((fn: () => void, interval?: number) => {
-    const id = ++seq;
-    timers.set(id, { fn, at: now + (interval ?? 0), every: Math.max(1, interval ?? 1) });
-    return id as unknown as ReturnType<typeof setInterval>;
-  });
-  const clearIntervalFake = vi.fn((id: ReturnType<typeof setInterval>) => {
-    timers.delete(id as unknown as number);
-  });
-  const setTimeoutFake = vi.fn((fn: () => void, delay?: number) => {
-    const id = ++seq;
-    timers.set(id, { fn, at: now + (delay ?? 0) });
-    return id as unknown as ReturnType<typeof setTimeout>;
-  });
-  const clearTimeoutFake = vi.fn((id: ReturnType<typeof setTimeout>) => {
-    timers.delete(id as unknown as number);
-  });
-  const advance = (ms: number) => {
-    const end = now + ms;
-    for (let guard = 0; guard < 100_000; guard += 1) {
-      let nextId: number | null = null;
-      let nextAt = Infinity;
-      for (const [id, timer] of timers) {
-        if (timer.at <= end && timer.at < nextAt) { nextAt = timer.at; nextId = id; }
-      }
-      if (nextId === null) break;
-      const timer = timers.get(nextId)!;
-      now = Math.max(now, timer.at);
-      if (timer.every) timer.at += timer.every;
-      else timers.delete(nextId);
-      timer.fn();
-    }
-    now = end;
-  };
-  return {
-    now: () => now, advance,
-    setInterval: setIntervalFake, clearInterval: clearIntervalFake,
-    setTimeout: setTimeoutFake, clearTimeout: clearTimeoutFake,
-  };
-}
+import { createClock, geometry, target, workArea } from './approach-manager-fixtures';
 
 describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有漫游移动）', () => {
   let dir: string;

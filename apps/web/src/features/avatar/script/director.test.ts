@@ -1,65 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { sceneSchema, type Scene } from '@wbfm/shared/schemas';
+import { ScriptDirector } from './director';
 import {
-  ScriptDirector,
-  type CueLogEntry,
-  type CueSink,
-  type SceneEndReason,
-  type ScriptContext,
-} from './director';
+  createSink,
+  ctx,
+  heldScene,
+  makeScene,
+} from './__tests__/director/director-fixtures';
 import { deriveSeed, mulberry32, sceneRandom } from './random';
-
-function ctx(over: Partial<ScriptContext> = {}): ScriptContext {
-  return {
-    hour: 12,
-    relationshipLevel: 'partner',
-    mood: 'normal',
-    emotionEnabled: true,
-    linesEnabled: true,
-    doNotDisturb: { enabled: true, startHour: 23, endHour: 6 },
-    busy: false,
-    sleeping: false,
-    faceAway: false,
-    random: () => 0.5,
-    ...over,
-  };
-}
-
-function makeScene(id: string, over: Record<string, unknown> = {}): Scene {
-  return sceneSchema.parse({
-    id,
-    beats: [{ at: 0, cue: { kind: 'gesture', gesture: 'nod' } }],
-    ...over,
-  });
-}
-
-function createSink(): {
-  sink: CueSink;
-  executed: Array<{ entry: CueLogEntry; random: () => number }>;
-  ended: Array<[string, SceneEndReason]>;
-} {
-  const executed: Array<{ entry: CueLogEntry; random: () => number }> = [];
-  const ended: Array<[string, SceneEndReason]> = [];
-  return {
-    executed,
-    ended,
-    sink: {
-      execute: (entry, random) => executed.push({ entry, random }),
-      end: (sceneId, reason) => ended.push([sceneId, reason]),
-    },
-  };
-}
-
-/** 持续 1s 的 body 场景（两条 beat，避免 play 即结束） */
-function heldScene(id: string, over: Record<string, unknown> = {}): Scene {
-  return makeScene(id, {
-    beats: [
-      { at: 0, cue: { kind: 'gesture', gesture: 'nod' } },
-      { at: 1000, cue: { kind: 'gesture', gesture: 'tilt' } },
-    ],
-    ...over,
-  });
-}
 
 describe('random（确定性随机）', () => {
   it('mulberry32 同 seed 同序列，输出落在 [0,1)', () => {

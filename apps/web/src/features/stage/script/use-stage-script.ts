@@ -17,7 +17,6 @@ import { buildScriptCast } from './script-cast';
 import { initialStagePositions } from './script-position';
 import {
   countSceneLines,
-  mergeDegradedCue,
   mergeDegradedReason,
   type StageDegradedCue,
 } from './script-motion';
@@ -29,14 +28,13 @@ import { useStageDirector } from './director';
 import type { StageScriptPlayer } from './stage-script-player';
 import { useStageGuests } from './cues/use-stage-guests';
 import { createStageCueSink } from './cues/stage-cue-sink';
-import { useStageSessionWriters } from './cues/use-stage-session-writers';
+import { useGuestFailureDegradation, useStageScriptWriters } from './cues/use-stage-script-writers';
 import { castProblemsToIntents, usePerformanceSession } from '../session';
 import { useCueDeliveryLog } from './cues/use-cue-delivery-log';
 import { useStageCueEffects } from './cues/use-stage-cue-effects';
 
 export type { StageScriptPlayer } from './stage-script-player';
 
-function emptyCues<T>(): Partial<Record<StageSlot, T>> { return {}; }
 
 export function useStageScript(args: {
   enabled: boolean;
@@ -73,54 +71,31 @@ export function useStageScript(args: {
   const [motionCues, setMotionCues] = React.useState<Partial<Record<StageSlot, StageMotionCue>>>({});
   const [motionKeys, setMotionKeys] = React.useState<Partial<Record<StageSlot, number>>>({});
   // v6.17：道具镜头解析席位需要 cast（VRM 渲染席位）
-  const props = useScriptProps(cast.members); const applyPropCue = props.apply;
-  /** v6.3：换场/重播/收场都走 clear，把手持件与共享道具一起收掉 */
-  const clearProps = props.clear;
+  const props = useScriptProps(cast.members);
   const [soundCue, setSoundCue] = React.useState<ScriptSoundCue | null>(null);
   const [positions, setPositions] = React.useState<Partial<Record<StageSlot, StageSlotPlacement>>>({}); const [propLabel, setPropLabel] = React.useState<string | null>(null);
   const lineSeqRef = React.useRef(0); const soundSeqRef = React.useRef(0);
   const cueDeliveryLog = useCueDeliveryLog();
   const sceneCues = useStageSceneCues(); const scaleCues = useStageScaleCues();
-  const { show: showSceneCue, hide: hideSceneCue } = sceneCues;
   const guests = useStageGuests({ guests: cast.guests, applyScale: scaleCues.apply });
   const { tick: tickGuests, enterAct: enterGuests } = guests;
-  const applyCameraCue = director.applyCameraCue;
   const cueEffects = useStageCueEffects({
     controllerRef, lineSeqRef, setIndex, setCurrent, setPositions,
   });
   // v6.13 M2：剧本只提交意图；写入由会话裁决后回调 writer 执行
-  const writers = useStageSessionWriters({
-    applyMotion: React.useCallback((slot: StageSlot, cue: StageMotionCue) => {
-      setMotionCues((prev) => ({ ...prev, [slot]: cue }));
-      setMotionKeys((prev) => ({ ...prev, [slot]: (prev[slot] ?? 0) + 1 }));
-    }, []),
-    applyExpression: cueEffects.applyExpression,
-    applySubtitle: cueEffects.applySubtitle,
-    applyRootMove: cueEffects.applyRootMove,
-    applyScene: React.useCallback((slot: StageSlot, sceneId: string | null) => {
-      if (sceneId) showSceneCue(slot, sceneId);
-      else hideSceneCue(slot);
-    }, [showSceneCue, hideSceneCue]),
-    applyProp: React.useCallback((cue, castArg, label) => {
-      setPropLabel(label);
-      applyPropCue(cue, castArg);
-    }, [applyPropCue]),
-    applyScale: scaleCues.apply,
-    applyCamera: React.useCallback((preset, target) => {
-      applyCameraCue(preset, target);
-      if (target) controllerRef.current.applyDirection({ t: 'focus', slot: target });
-    }, [applyCameraCue]),
-    applyAudio: React.useCallback((sound: string, volume?: number) => {
-      soundSeqRef.current += 1;
-      setSoundCue({ id: sound, volume: volume ?? 0.3, key: soundSeqRef.current });
-    }, []),
-    clearBody: React.useCallback(() => { setMotionCues(emptyCues()); setMotionKeys(emptyCues()); }, []),
-    targets: {
-      props: { clear: clearProps },
-      scenes: { clear: sceneCues.clear },
-      scales: { end: scaleCues.end, clear: scaleCues.clear },
-      guests: { end: guests.end, reset: guests.reset },
-    },
+  const writers = useStageScriptWriters({
+    controllerRef,
+    cueEffects,
+    sceneCues,
+    scaleCues,
+    guests,
+    props,
+    director,
+    soundSeqRef,
+    setMotionCues,
+    setMotionKeys,
+    setSoundCue,
+    setPropLabel,
   });
   const session = usePerformanceSession(scene?.id, writers);
   const [playing, setPlaying] = React.useState(true);
@@ -156,27 +131,13 @@ export function useStageScript(args: {
 
   // v6.13 M2：客串模型加载失败 → 记 degraded(guest)，席位保留（台词画外音），模型不渲染
   const failedSlotsKey = readiness.failedSlots.join('|');
-  React.useEffect(() => {
-    const failed = failedSlotsKey
-      ? cast.guests.filter((guest) => failedSlotsKey.split('|').includes(guest.slot))
-      : [];
-    if (failed.length === 0) return;
-    controllerRef.current.applyDirection({
-      t: 'cast',
-      members: cast.members.filter((member) => !failed.some((guest) => guest.slot === member.slot)),
-    });
-    for (const guest of failed) {
-      session.submit({
-        id: `guest-failed:${guest.id}`,
-        owner: 'script',
-        channel: 'cast',
-        key: 'cast',
-        at: 0,
-        degraded: { reason: `guest:${guest.id}` },
-      });
-      setDegradedCues((prev) => mergeDegradedCue(prev, 'guest', guest.id));
-    }
-  }, [failedSlotsKey, cast, session]);
+  useGuestFailureDegradation({
+    failedSlotsKey,
+    cast,
+    session,
+    controllerRef,
+    setDegradedCues,
+  });
 
   // 模型就绪后开演；单时钟推进 Director，暂停时 dt 归零
   React.useEffect(() => {

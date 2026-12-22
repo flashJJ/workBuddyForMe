@@ -1,76 +1,28 @@
 import { RESEARCH_DEPTH_DEFAULT, type ResearchDepth } from '@wbfm/shared/constants';
 import { PET_CHAT_SYSTEM_PROMPT } from '@wbfm/shared/schemas';
-import type { Assistant, Citation, Conversation, ToolTraceEntry } from '@wbfm/shared/types';
-import type { TurnIntent } from '@wbfm/shared/schemas';
-import type { ChatMessage, ToolDefinition, TraceHandle } from '@wbfm/ai';
-import type { ServiceDeps } from '../../services/base/deps';
-import type { AttachmentService } from '../../services/assistant/attachment-service';
-import type { ConversationService } from '../../services/assistant/conversation-service';
-import type { MemoryService } from '../../memory/memory-service';
-import { safeRecallEvent } from '../../memory/turn-memory';
-import { createMemoryWorkspaceService } from '../../workspace/memory';
+import type { ToolTraceEntry } from '@wbfm/shared/types';
 import { resolveEffectiveContextWindow } from './window/effective-window';
 import { buildContextPlan, isChitchatFastPath } from './context-plan';
 import { resolveToolMessageBudget } from './context-budget';
 import { resolveToolTurnLimits } from '../../tools/budget/turn-budget';
-import type { OrchestratorEvent, RagContext } from '../base/types';
-import type { ResolvedChatTarget } from './model-resolver';
-import type { ToolRuntime } from '../../tools/tool-runtime';
-import type { ToolContext, ToolMap } from '../../tools/types';
+import { safeRecallEvent } from '../../memory/turn-memory';
+import type { OrchestratorEvent } from '../base/types';
 import { createSettingsService, resolveGlobalAppendPrompt } from '../../services/settings/settings-service';
-import {
-  buildEmotionStateBlock,
-  EMOTION_DIRECTIVE_BLOCK,
-  type EmotionService,
-} from '../../emotion/index';
+import { buildEmotionStateBlock, EMOTION_DIRECTIVE_BLOCK } from '../../emotion/index';
 import { loadTurnHistory } from './assembly/history';
 import { assemblePromptBlocks } from './assembly/prompt';
 import { assembleTurnMessages } from './assembly/tools';
+import { recallWorkspaceSnippets } from './assembly/workspace-recall';
 import { recordBudgetSpan } from './turn-context';
 import { toPetChatAssistant } from './pet';
-
-export interface PrepareTurnContextParams {
-  deps: ServiceDeps;
-  runtime: ToolRuntime;
-  assistant: Assistant;
-  conversations: ConversationService;
-  attachments: Pick<AttachmentService, 'loadImages'>;
-  memory: MemoryService;
-  /** v1.6：情绪服务（读当前情绪/关系状态）；未提供时本轮不注入情绪段 */
-  emotion?: EmotionService;
-  conversationId: string;
-  assistantMessageId: string;
-  userContent: string;
-  retrieved: RagContext | null;
-  /** v4.8：本轮意图（由编排器规则识别，装配据此分配块配额） */
-  intent: TurnIntent;
-  signal?: AbortSignal;
-  traceParent: TraceHandle | null;
-  target: ResolvedChatTarget;
-}
-
-export interface PreparedTurnContext {
-  conversation: Conversation;
-  toolMap: ToolMap;
-  toolDefs: ToolDefinition[];
-  outgoing: ChatMessage[];
-  toolCtx: ToolContext;
-  /**
-   * v1.6：本轮情绪功能是否生效（总开关 && 助手表情开关 && 情绪服务可用）。
-   * 编排器据此决定回复后是否解析尾块/记录情绪；仅装配时计算一次。
-   */
-  emotionEnabled: boolean;
-  /** v1.1：每条工具消息的入模 token 预算（context-budget 装配时下发） */
-  toolMessageBudgetTokens: number;
-  /** v4.11：本轮生效的检索深度（工具结果预算按档位缩放） */
-  researchDepth: ResearchDepth;
-  contextWindow: number;
-  /** 工具调用追踪（交由工具循环 push 条目） */
-  trace: ToolTraceEntry[];
-  citations: Citation[];
-  /** v4.20：本轮是否命中寒暄快路径（收尾据此跳过回合后记忆提取） */
-  fastChitchat: boolean;
-}
+import type {
+  PreparedTurnContext,
+  PrepareTurnContextParams,
+} from './assembly/turn-assembly-types';
+export type {
+  PreparedTurnContext,
+  PrepareTurnContextParams,
+} from './assembly/turn-assembly-types';
 
 /**
  * 回合上下文装配：历史/记忆召回（yield memories）→ 技能注入 → 工具声明/预算 → 出站消息。
@@ -152,30 +104,7 @@ export async function* prepareTurnContext(
   // v5.3：工作区笔记片段召回；失败静默，不影响结构化记忆与回答
   let workspaceSnippetsBlock: string | null = null;
   if (chatAssistant.memoryEnabled && !fastChitchat) {
-    try {
-      const workspace = createMemoryWorkspaceService(deps);
-      const workspaceRecall = workspace.recall(assistant.id, userContent);
-      workspaceSnippetsBlock = workspaceRecall.block;
-      if (workspaceRecall.items.length > 0) {
-        yield {
-          event: 'workspaceMemories',
-          data: {
-            memories: workspaceRecall.items.map((item) => ({
-              path: item.path,
-              title: item.title,
-              snippet: item.snippet,
-              score: item.score,
-            })),
-          },
-        };
-      }
-    } catch (error) {
-      console.warn(
-        `[wbfm] 工作区片段召回失败，本轮不注入：${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    }
+    workspaceSnippetsBlock = yield* recallWorkspaceSnippets(deps, assistant.id, userContent);
   }
 
   // v5.12：本轮最后一条用户消息，供跨会话片段检索
