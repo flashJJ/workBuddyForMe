@@ -3,7 +3,6 @@ import type { VRM } from '@pixiv/three-vrm';
 import { meetsLevelGate, type MotionSelectionContext } from '@wbfm/shared/schemas';
 import { entryLoopClip, groupMotionEntries, type MotionEntry, type MotionPoolEntry } from '../motion/motion-segments';
 import {
-  allEntryClips,
   clipAnimatesArms,
   clipCoversArms,
   crossFadeLoopAction,
@@ -14,9 +13,9 @@ import {
 import { HoldMotionScheduler } from '../motion/motion-hold';
 import { DirectiveActionChannel } from '../motion/directive/directive-action-channel';
 import { IdleRotationScheduler, type IdleRotationConfig } from '../motion/motion-idle-rotation';
-import { sampleAnimatedBounds } from '../motion/motion-fit-sampler';
 import { cancelGestureAction, startGestureAction } from '../motion/gesture-action';
 
+import { playMixerDirectiveClip, primeMixerForFit, returnMixerToIdle } from './mixer/motion-mixer-actions';
 /** 待机动作轮播配置（公开名称保持兼容） */
 export type MotionRotationConfig = IdleRotationConfig;
 
@@ -193,17 +192,7 @@ export class MotionMixer {
   }
 
   /** fitVrmToCamera 之前调：采样**动作池里每一条 clip** 全程包围盒并集返回给 fit 取景 */
-  primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null {
-    const prevAction = this.currentIdleAction;
-    prevAction?.stop();
-    const bounds = sampleAnimatedBounds(this.mixer, this.vrm, allEntryClips(this.entries));
-    if (prevAction) {
-      prevAction.reset();
-      prevAction.setLoop(THREE.LoopRepeat, Infinity);
-      prevAction.play();
-    }
-    return bounds;
-  }
+  primeForFit(): { min: THREE.Vector3; max: THREE.Vector3 } | null { return primeMixerForFit(this.mixer, this.vrm, this.entries, this.currentIdleAction); }
 
   onDirectiveSettled(listener: (requestKey: string, reason: 'completed' | 'stopped') => void): () => void {
     return this.directive.onSettled(listener);
@@ -252,19 +241,11 @@ export class MotionMixer {
     clip: THREE.AnimationClip,
     options: { loop?: boolean; fadeMs?: number } = {},
   ): boolean {
-    this.directive.stop();
-    const holdAction = this.hold.cancel();
-    if (holdAction && holdAction !== this.currentIdleAction) {
-      holdAction.fadeOut(0.15);
-      holdAction.stop();
-    }
-    const touch = this.gestureAction;
-    this.gestureAction = null;
-    if (touch && touch !== this.currentIdleAction) {
-      touch.fadeOut(0.15);
-      touch.stop();
-    }
-    return this.directive.play(requestKey, assetId, clip, options);
+    return playMixerDirectiveClip({
+      directive: this.directive, hold: this.hold, currentIdleAction: this.currentIdleAction,
+      gestureAction: this.gestureAction, onGestureCleared: () => { this.gestureAction = null; },
+      requestKey, assetId, clip, options,
+    });
   }
 
   /** key 命中 requestKey 或 assetId；二者都不传才停当前 directive。 */
@@ -273,23 +254,5 @@ export class MotionMixer {
   }
 
   /** 从一次性 action 回到待机循环 */
-  private returnToIdle(from: THREE.AnimationAction | null): void {
-    this.gestureAction = null;
-    const idle = this.currentIdleAction;
-    if (!idle) {
-      from?.fadeOut(0.3);
-      return;
-    }
-    idle.reset();
-    idle.setLoop(THREE.LoopRepeat, Infinity);
-    idle.setEffectiveWeight(1);
-    idle.play();
-    if (!from) return;
-    if (from === idle) {
-      // 手势/长按复用了待机 action：直接恢复循环即可
-      idle.clampWhenFinished = false;
-      return;
-    }
-    from.crossFadeTo(idle, 0.55, false);
-  }
+  private returnToIdle(from: THREE.AnimationAction | null): void { this.gestureAction = null; returnMixerToIdle(this.currentIdleAction, from); }
 }

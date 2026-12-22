@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Tool, ToolContext, ToolResult } from '../../tools/types';
-import type { ToolEntryId } from '../../tools/guard/entry-matrix';
+import type { ToolResult } from '../../tools/types';
 import { buildServerActionContext } from '../../tools/guard/action-context-builder';
 import type { ActionContext } from '../../tools/guard/action-context';
 import {
@@ -15,13 +14,14 @@ import {
   toolFailure,
   validateDesktopActionArgs,
 } from './execution-support';
-import type { DesktopRunStateProvider } from '../../tools/guard/desktop-execution-authorizer';
-import type {
-  DesktopActionExecutionRecord,
-  DesktopActionGateMeta,
-  DesktopActionRunScope,
-  DesktopActionRuntime,
-} from './types';
+import type { DesktopActionExecutionRecord } from './types';
+import {
+  bindRunStateProvider, buildDeniedExecutionRecord, buildExecutionRecordBase,
+  type ExecuteGatedDesktopActionInput, type ExecutionRecordOverrides,
+} from './execution/execution-record';
+
+export type { ExecuteGatedDesktopActionInput } from './execution/execution-record';
+
 
 /**
  * v7.10 Task 4：受控桌面动作执行（所有入口共用）。
@@ -29,19 +29,6 @@ import type {
  * 唯一 GuardedToolExecutor（authorizeDesktopExecution + 受信 dispatch）→ 结果归类。
  * 不消费 RouteTicket、不接触 ticketId 明文；dispatch 缺失/异常一律失败关闭或 outcome_unknown。
  */
-
-export interface ExecuteGatedDesktopActionInput {
-  entry: ToolEntryId;
-  tool: Tool;
-  rawArgs: unknown;
-  toolCtx: ToolContext;
-  gate: DesktopActionGateMeta;
-  scope: DesktopActionRunScope;
-  runtime?: DesktopActionRuntime | null;
-  timeoutMs?: number;
-  signal?: AbortSignal;
-  now?: () => number;
-}
 
 export async function executeGatedDesktopAction(
   input: ExecuteGatedDesktopActionInput,
@@ -53,35 +40,10 @@ export async function executeGatedDesktopAction(
   const now = nowFn();
   const policyHash = request.policyHash ?? gate.actionPolicyDecision.policyHash;
   const policyVersion = request.policyVersion ?? gate.actionPolicyDecision.policyVersion;
-  const base = (
-    overrides: Partial<DesktopActionExecutionRecord> &
-      Pick<DesktopActionExecutionRecord, 'result' | 'outcome'>,
-  ): DesktopActionExecutionRecord => ({
-    actionRequest: request,
-    targetSummary: gate.targetSummary ?? request.target.targetId,
-    policyDecision: gate.actionPolicyDecision,
-    approval: scope.approval ?? gate.actionApproval ?? null,
-    attemptId: '',
-    grantId: '',
-    route: gate.normalizedRoute ?? '',
-    grantState: null,
-    dispatched: false,
-    normalizedArgsHash: request.action.argsHash,
-    observationGeneration: request.target.generation,
-    runGeneration: scope.runGeneration,
-    stopEpoch: scope.stopEpoch,
-    ...overrides,
-  });
-  const denied = (
-    reason: string,
-    extra: Partial<DesktopActionExecutionRecord> = {},
-  ): DesktopActionExecutionRecord =>
-    base({
-      result: toolFailure(toolName, 'desktop_args_mismatch', reason),
-      outcome: 'denied',
-      guardErrorCode: 'desktop_args_mismatch',
-      ...extra,
-    });
+  const base = (overrides: ExecutionRecordOverrides): DesktopActionExecutionRecord =>
+    buildExecutionRecordBase(input, overrides);
+  const denied = (reason: string, extra: Partial<DesktopActionExecutionRecord> = {}): DesktopActionExecutionRecord =>
+    buildDeniedExecutionRecord(base, toolName, reason, extra);
 
   // 未注入服务端运行时：仍经唯一入口，由 GuardedToolExecutor 默认拒绝（不调用底层工具）
   if (!runtime) {
@@ -200,14 +162,7 @@ export async function executeGatedDesktopAction(
 
   // v7.10 P2-5：动态运行态 provider 必需（缺失 → authorizer 失败关闭 desktop_run_state_unavailable）；
   // 不再用静态 scope.stopEpoch 兜底，避免复核等待期间仅 stopEpoch 变化时漏检。
-  const provider = runtime.getRunState as DesktopRunStateProvider | undefined;
-  const getRunState: DesktopRunStateProvider | undefined = provider
-    ? (query) => {
-        const state = provider(query);
-        if (!state) return null;
-        return { ...state, stopped: state.stopped || scope.isStopped?.() === true || input.signal?.aborted === true };
-      }
-    : undefined;
+  const getRunState = bindRunStateProvider(runtime, scope, input.signal);
 
   let guardErrorCode: EntryToolErrorCode | undefined;
   let result: ToolResult | undefined;

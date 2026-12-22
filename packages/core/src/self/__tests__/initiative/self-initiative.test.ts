@@ -1,71 +1,24 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SELF_DATE_REMIND_DAILY_MAX } from '@wbfm/shared/constants';
-import { createDatabase, createAssistantRepository, createSelfRepository } from '@wbfm/database';
-import type { DatabaseInstance } from '@wbfm/database';
-import { createWebCipher } from '../../../secrets/cipher';
-import type { ServiceDeps } from '../../../services/base/deps';
-import { ensureSeedData } from '../../../services/base/seed';
-import { createSettingsService } from '../../../services/settings/settings-service';
 import { createSettingsRepository } from '@wbfm/database';
+import { createSettingsService } from '../../../services/settings/settings-service';
 import { patchVoiceSettings } from '../../../voice/voice-settings';
-import { ensureSelfProfile } from '../../self-profile';
-import {
-  INITIATIVE_IGNORE_STREAK,
-  claimSelfInitiative,
-} from '../../self-initiative';
+import { INITIATIVE_IGNORE_STREAK, claimSelfInitiative } from '../../self-initiative';
 import { canInitiate } from '../../initiative';
-
-const KEY = 'vrm:builtin:xuetuan';
-const NOW = new Date('2026-11-28T12:00:00.000Z');
-const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
+import {
+  HOUR, KEY, MINUTE, NOW, createSelfInitiativeHarness, type SelfInitiativeHarness,
+} from './self-initiative-fixtures';
 
 describe('v5.8 心愿驱动主动发起', () => {
-  let db: DatabaseInstance;
-  let deps: ServiceDeps;
-  let repo: ReturnType<typeof createSelfRepository>;
+  let db: SelfInitiativeHarness['db'];
+  let deps: SelfInitiativeHarness['deps'];
+  let repo: SelfInitiativeHarness['repo'];
+  let enable: SelfInitiativeHarness['enable'];
+  let recordEvent: SelfInitiativeHarness['recordEvent'];
 
   beforeEach(() => {
-    db = createDatabase(':memory:');
-    deps = { db, cipher: createWebCipher() };
-    repo = createSelfRepository(db);
-    ensureSeedData(db);
-    ensureSelfProfile(deps, { selfKey: KEY });
-    const assistantId = createAssistantRepository(db).list()[0]!.id;
-    db.prepare(
-      `INSERT INTO conversations(id, assistant_id, created_at, updated_at)
-       VALUES('c1', ?, 't', 't')`,
-    ).run(assistantId);
+    ({ db, deps, repo, enable, recordEvent } = createSelfInitiativeHarness());
   });
-
-  function enable(): void {
-    createSettingsService(deps).update({
-      selfInitiativeEnabled: true,
-      selfInitiativeDailyLimit: 3,
-      selfInitiativeMinGapMinutes: 180,
-    });
-    patchVoiceSettings(createSettingsRepository(db), { proactiveEnabled: true });
-    repo.desires.add({
-      selfKey: KEY,
-      kind: 'care',
-      content: '我想问他昨晚睡够没有。',
-      intensity: 0.8,
-      source: 'extract',
-      expiresAt: new Date(NOW.getTime() + 7 * 24 * HOUR).toISOString(),
-    });
-  }
-
-  function recordEvent(action: 'initiative.send' | 'initiative.ignored', at: Date): void {
-    repo.events.record({
-      selfKey: KEY,
-      actor: 'system',
-      action,
-      targetKind: 'desire',
-      targetId: '1',
-      summary: '测试',
-      createdAt: at.toISOString(),
-    });
-  }
 
   it('默认关闭；开启后仍需 proactiveEnabled', () => {
     expect(claimSelfInitiative(deps, { selfKey: KEY, now: NOW })).toEqual({

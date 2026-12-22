@@ -22,6 +22,7 @@ import type {
   FlowRunServiceDeps,
 } from './run-service-types';
 
+import { createSignalingEventBus, executeQueuedRun } from './service/run-service-support';
 export type { CreateRunParams, FlowRunService, FlowRunServiceDeps } from './run-service-types';
 
 interface ActiveEntry {
@@ -40,23 +41,7 @@ export function createFlowRunService(serviceDeps: FlowRunServiceDeps): FlowRunSe
   const retrieval = createRetrievalService(deps);
   const active = new Map<string, ActiveEntry>();
   const rawBus: FlowEventBus = createFlowEventBus();
-  // v2.7：所有写入总线的帧（队列执行 + chat 触发）都同步给工作信号 hub；
-  // 观察者与执行生命周期不受影响。
-  const bus: FlowEventBus = {
-    ...rawBus,
-    publish(runId, event) {
-      rawBus.publish(runId, event);
-      if (!serviceDeps.onEvent) return;
-      try {
-        const run = runs.getRun(runId);
-        if (!run) return;
-        const title = workflows.getWorkflow(run.workflowId)?.name ?? '工作流';
-        serviceDeps.onEvent(run, event, title);
-      } catch (error) {
-        console.warn('[flow] 工作信号摄取失败：', error);
-      }
-    },
-  };
+  const bus = createSignalingEventBus(rawBus, serviceDeps, runs, workflows);
   /** 运行期附加参数（策略快照/重放闭包，见 run-options.ts），执行结束即删除 */
   const runOverrides = new Map<string, RunRuntimeOverrides>();
 
@@ -76,47 +61,7 @@ export function createFlowRunService(serviceDeps: FlowRunServiceDeps): FlowRunSe
 
   /** 队列执行体：认领后的 run → 载图（快照优先）→ 编译 → 执行 → 事件发布到总线 */
   async function runQueued(run: WorkflowRunView): Promise<void> {
-    try {
-      const loaded = loadRunGraph({ run, workflows, runs });
-      const compiled = compileGraph(loaded.graph);
-      const overrides = runOverrides.get(run.id);
-      const generator = executor.execute(compiled, {
-        runId: run.id,
-        workflowId: run.workflowId,
-        version: run.version,
-        input: run.input ?? {},
-        trigger: run.trigger,
-        interactive: run.trigger === 'manual',
-        ...(overrides ?? {}),
-      });
-      for await (const event of generator) bus.publish(run.id, event);
-    } catch (error) {
-      // 编译/执行体异常必须收敛终态：认领时 DB 已置 running，
-      // 不落终态会让运行永久停在 running（只能靠重启恢复扫描）。
-      const message = error instanceof Error ? error.message : String(error);
-      const graphUnavailable = message.includes('flow/run-graph-unavailable');
-      try {
-        runs.finishRun(run.id, graphUnavailable ? 'interrupted' : 'failed', {
-          error: {
-            code: graphUnavailable ? 'flow/run-graph-unavailable' : 'flow/run-failed',
-            message,
-          },
-        });
-        bus.publish(run.id, {
-          type: 'run_failed',
-          runId: run.id,
-          workflowId: run.workflowId,
-          message,
-        });
-      } catch {
-        /* 兜底落账/发布失败：不让队列 tick 变成未处理拒绝 */
-      }
-      throw error;
-    } finally {
-      runOverrides.delete(run.id);
-      // 终态后回收事件缓冲：否则本进程每跑一次流程就永久保留一份事件数组
-      bus.dispose(run.id);
-    }
+    await executeQueuedRun({ run, workflows, runs, executor, bus, runOverrides });
   }
 
   const queue = createFlowRunQueue({
