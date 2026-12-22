@@ -4,11 +4,11 @@
  */
 import type { Rect } from '../pet-state';
 import {
-  clampRoamPoint, clampValue, finiteNumber, initialCrossDisplayTarget, resolveRoamPath,
-  ROAM_DEFAULT_DWELL_MS, ROAM_DEFAULT_SPEED_DIP_PER_S, sameRoamRect, ROAM_TICK_MS,
-  type PetRoamWindow, type PetRoamingDeps, type RoamMotionRequestInput, type RoamPoint,
+  clampValue, ROAM_DEFAULT_DWELL_MS, ROAM_DEFAULT_SPEED_DIP_PER_S, ROAM_TICK_MS,
+  type PetRoamWindow, type PetRoamingDeps, type RoamPoint,
   type RoamSnapshot, type RoamStartOptions, type RoamState,
 } from './pet-roaming-path';
+import { guardRoamTick, planDwellTick, planRoamStart, planRoamStep } from './pet-roaming-plan';
 
 export * from './pet-roaming-path';
 
@@ -51,59 +51,37 @@ export class PetRoamingController {
   start(win: PetRoamWindow | null, options: RoamStartOptions = {}): boolean {
     if (!win || win.isDestroyed()) return false;
     if (this.isActive()) this.stop('restart');
-    const bounds = win.getBounds();
-    if (![bounds.x, bounds.y, bounds.width, bounds.height].every(finiteNumber)) return false;
-    const size = this.deps.getFixedSize();
-    if (!size || !(size.width > 0 && size.height > 0)) return false;
-    const area = this.deps.getWorkArea(bounds);
-    if (!area) return false;
-    const readDisplay = this.deps.getDisplayId;
-    const requestedDisplay = options.allowedDisplayId !== undefined
-      ? options.allowedDisplayId : readDisplay?.(bounds) ?? null;
-    if (requestedDisplay && readDisplay) {
-      const current = readDisplay(bounds);
-      if (current && current !== requestedDisplay) return false;
-    }
-    const speed = options.speedDip ?? this.deps.speedDip ?? ROAM_DEFAULT_SPEED_DIP_PER_S;
-    if (!finiteNumber(speed) || speed <= 0) return false;
-    const resolved = resolveRoamPath(bounds, size, area, {
-      ...options, spanDip: options.spanDip ?? this.deps.spanDip,
-    });
-    if (!resolved) return false;
-    const { path, crossDisplay } = resolved;
-    const home = crossDisplay
-      ? { x: Math.round(bounds.x), y: Math.round(bounds.y) }
-      : clampRoamPoint({ x: bounds.x, y: bounds.y }, size, area);
-    const request: RoamMotionRequestInput = {
-      movementId: options.movementId, pathDip: path, speedDip: speed,
-      crossDisplay: crossDisplay || undefined, allowedDisplayId: crossDisplay ? null : requestedDisplay };
+    const plan = planRoamStart(
+      win.getBounds(),
+      () => this.deps.getFixedSize(),
+      (bounds) => this.deps.getWorkArea(bounds),
+      options,
+      this.deps,
+    );
+    if (!plan) return false;
     let id: string | null;
     if (this.deps.beginMotion) {
-      id = this.deps.beginMotion(win, request);
+      id = this.deps.beginMotion(win, plan.request);
       if (!id) return false;
     } else {
       id = options.movementId ?? `roam-local-${++this.seq}`;
     }
     this.win = win;
     this.movementId = id;
-    this.crossDisplay = crossDisplay; this.allowedDisplayId = crossDisplay ? null : requestedDisplay;
-    this.areaSnapshot = crossDisplay ? null : area;
-    this.position = home;
-    this.home = home;
-    this.path = path;
-    if (crossDisplay) {
-      const start = initialCrossDisplayTarget(path, home);
-      this.targetIndex = start.targetIndex; this.direction = start.direction;
-    } else { this.targetIndex = 1; this.direction = 1; }
+    this.crossDisplay = plan.crossDisplay; this.allowedDisplayId = plan.crossDisplay ? null : plan.requestedDisplay;
+    this.areaSnapshot = plan.crossDisplay ? null : plan.area;
+    this.position = plan.home;
+    this.home = plan.home;
+    this.path = plan.path;
+    this.targetIndex = plan.targetIndex; this.direction = plan.direction;
     this.turns = 0;
     this.distanceMovedDip = 0;
     this.writeCount = 0;
     this.dwellRemainingMs = 0;
     this.dwellOverride = options.dwellMs;
     this.oneWay = options.oneWay === true;
-    this.maxTurns = finiteNumber(options.maxTurns) && options.maxTurns >= 0
-      ? Math.floor(options.maxTurns) : Number.POSITIVE_INFINITY;
-    this.speedDip = speed;
+    this.maxTurns = plan.maxTurns;
+    this.speedDip = plan.speed;
     this.pausedFrom = null;
     this.pausedReason = null;
     this.stopReason = null;
@@ -191,37 +169,22 @@ export class PetRoamingController {
 
   private tick(): void {
     if (this.state === 'idle' || this.state === 'stopped' || this.state === 'paused') return;
-    const win = this.win;
-    if (!win || win.isDestroyed()) { this.finish('window-destroyed'); return; }
-    const bounds = win.getBounds();
-    if (![bounds.x, bounds.y, bounds.width, bounds.height].every(finiteNumber)) { this.finish('invalid-bounds'); return; }
-    const area = this.deps.getWorkArea(bounds);
-    if (!area) { this.finish('work-area-unavailable'); return; }
-    if (this.areaSnapshot && !sameRoamRect(area, this.areaSnapshot)) { this.finish('display-changed'); return; }
-    const readDisplay = this.deps.getDisplayId;
-    if (this.allowedDisplayId && readDisplay) {
-      const current = readDisplay(bounds);
-      if (current && current !== this.allowedDisplayId) { this.finish('display-changed'); return; }
-    }
-    const size = this.deps.getFixedSize();
-    if (!size || !(size.width > 0 && size.height > 0)) { this.finish('invalid-size'); return; }
+    const guard = guardRoamTick(this.win, this.deps, this.areaSnapshot, this.allowedDisplayId);
+    if (!guard.ok) { this.finish(guard.reason); return; }
+    const { win, area, size } = guard;
     if (this.state === 'dwelling') {
-      this.dwellRemainingMs -= this.tickMs;
-      if (this.dwellRemainingMs > 0) return;
-      const atIndex = this.targetIndex;
-      const endpoint: 'start' | 'end' = atIndex === 0 ? 'start' : 'end';
-      if (this.turns >= this.maxTurns) {
-        this.state = 'returning';
-        this.emitState();
-        return;
-      }
-      this.direction = this.direction === 1 ? -1 : 1;
-      this.targetIndex = clampValue(atIndex + this.direction, 0, this.path.length - 1);
-      this.state = 'moving';
-      this.turns += 1;
+      const dwell = planDwellTick(
+        this.dwellRemainingMs, this.tickMs, this.targetIndex,
+        this.direction, this.turns, this.maxTurns, this.path.length,
+      );
+      this.dwellRemainingMs = dwell.remainingMs;
+      if (dwell.kind === 'wait') return;
+      if (dwell.kind === 'return') { this.state = 'returning'; this.emitState(); return; }
+      this.direction = dwell.direction; this.targetIndex = dwell.targetIndex;
+      this.state = 'moving'; this.turns = dwell.turns;
       this.deps.onTurn?.({
         type: 'turn', movementId: this.movementId ?? '', direction: this.direction,
-        endpoint, at: { ...this.position }, atMs: this.now(),
+        endpoint: dwell.endpoint, at: { ...this.position }, atMs: this.now(),
       });
       this.emitState();
       return;
@@ -229,31 +192,16 @@ export class PetRoamingController {
     const returning = this.state === 'returning';
     const target = returning ? this.home : this.path[this.targetIndex];
     if (!target) { this.finish('path-missing'); return; }
-    const dx = target.x - this.position.x;
-    const dy = target.y - this.position.y;
-    const distance = Math.hypot(dx, dy);
-    const step = this.speedDip * (this.tickMs / 1000);
-    let next = target;
-    let reached = true;
-    if (distance > step && distance > 0.001) {
-      next = {
-        x: Math.round(this.position.x + (dx / distance) * step),
-        y: Math.round(this.position.y + (dy / distance) * step),
-      };
-      reached = false;
-    }
-    const clamped = this.crossDisplay ? next : clampRoamPoint(next, size, area);
-    const moved = Math.hypot(clamped.x - this.position.x, clamped.y - this.position.y);
-    const rect: Rect = { x: clamped.x, y: clamped.y, width: size.width, height: size.height };
-    if (!this.write(win, rect)) { this.finish('write-rejected'); return; }
-    this.position = clamped;
-    this.distanceMovedDip += moved;
+    const step = planRoamStep(this.position, target, this.speedDip, this.tickMs, this.crossDisplay, size, area);
+    if (!this.write(win, step.rect)) { this.finish('write-rejected'); return; }
+    this.position = step.position;
+    this.distanceMovedDip += step.moved;
     this.writeCount += 1;
     this.deps.onStep?.({
-      type: 'step', movementId: this.movementId ?? '', position: { ...clamped },
+      type: 'step', movementId: this.movementId ?? '', position: { ...step.position },
       direction: this.direction, state: this.state, atMs: this.now(),
     });
-    if (!reached) return;
+    if (!step.reached) return;
     if (returning) { this.finish('returned', true); return; }
     if (this.oneWay && this.targetIndex >= this.path.length - 1) { this.finish('arrived'); return; }
     if (this.targetIndex === 0 || this.targetIndex === this.path.length - 1) {

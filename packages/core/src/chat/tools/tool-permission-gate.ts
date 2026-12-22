@@ -2,7 +2,6 @@ import { DEFAULT_AGENT_POLICY, type OperationBinding } from '@wbfm/shared/schema
 import type { ConfirmationSettlement } from '../../services/task/pending-confirmations';
 import {
   agentPolicyHash,
-  assertBindingMatches,
   auditCritical,
   computeOperationBinding,
   evaluateAgentPolicy,
@@ -22,9 +21,13 @@ import {
   desktopGateInput,
   desktopGateOutcome,
   hasExplicitToolDeny,
-  pendingConfirmationMeta,
-  recomputeDesktopBinding,
 } from './gate/gate-desktop-binding';
+import {
+  buildDecisionSnapshot,
+  openApprovalChannel,
+  recordApprovalSettlement,
+  resolveApprovedExecution,
+} from './gate/approval-flow';
 
 export type { ApprovalContext, ToolGateParams, ToolGateResult } from './tool-gate-types';
 
@@ -37,7 +40,7 @@ export type { ApprovalContext, ToolGateParams, ToolGateResult } from './tool-gat
 export async function* gateToolPermission(
   params: ToolGateParams,
 ): AsyncGenerator<OrchestratorEvent, ToolGateResult> {
-  const { deps, tool, toolName, callId, assistantId, signal, permission, taskScope, approvalContext } = params;
+  const { deps, tool, toolName, callId, assistantId, permission, taskScope, approvalContext } = params;
   const policy = params.policy ?? deps.agentPolicy?.() ?? DEFAULT_AGENT_POLICY;
   const mode = params.mode ?? policy.defaultMode;
   const args = params.args ?? {};
@@ -165,70 +168,22 @@ export async function* gateToolPermission(
   }
 
   let auditFailed = false;
-  // v2.30：能力安装的 allow/deny 决策附带目录快照（仅字符串，不新增字段/表）
-  const decisionSnapshot = params.details
-    ? `${params.details.catalogId}@${params.details.version} · 来源 ${params.details.source} · effects ${
-        params.details.effects.length > 0 ? params.details.effects.join('、') : '无'
-      }`
-    : null;
+  const decisionSnapshot = buildDecisionSnapshot(params.details);
   const recordSettlement = (settlement: ConfirmationSettlement): void => {
-    const kind =
-      settlement === 'allow'
-        ? 'approval_granted'
-        : settlement === 'timeout'
-          ? 'approval_timeout'
-          : 'approval_denied';
-    const reasonCode =
-      settlement === 'timeout'
-        ? 'APPROVAL_TIMEOUT'
-        : settlement === 'abort'
-          ? 'APPROVAL_ABORTED'
-          : null;
-    const outcome =
-      decisionSnapshot && (settlement === 'allow' || settlement === 'deny')
-        ? `${settlement} · ${decisionSnapshot}`
-        : settlement;
-    if (
-      !auditCritical(deps.audit, {
-        ...auditBase,
-        kind,
-        decision: settlement === 'allow' ? 'allow' : 'deny',
-        reasonCode,
-        binding,
-        outcome,
-      })
-    ) {
-      auditFailed = true;
-    }
+    const ok = recordApprovalSettlement({ audit: deps.audit, auditBase, binding, decisionSnapshot, settlement });
+    if (!ok) auditFailed = true;
   };
 
-  const confirmMeta = desktopEvaluated ? pendingConfirmationMeta(params, desktopEvaluated) : undefined;
-  const decisionPromise = deps.confirmations ? deps.confirmations.request(callId, signal, recordSettlement, confirmMeta) : null;
-  const approval =
-    deps.confirmations && deps.approvals
-      ? deps.approvals.register(
-          {
-            id: `tool:${callId}`,
-            source: 'tool',
-            title: `工具授权：${toolName}`,
-            tool: toolName,
-            permission,
-            argsSummary: effectiveArgsSummary,
-            bindingSummary,
-            policyReason: approvalReason,
-            ...(desktopEvaluated ? desktopApprovalExtras(desktopEvaluated) : {}),
-            runId: approvalContext?.runId ?? null,
-            conversationId: approvalContext?.conversationId ?? null,
-            deepLink: approvalContext?.deepLink ?? '/approvals',
-          },
-          (decisionInput) => {
-            deps.confirmations?.resolve(callId, decisionInput.action);
-          },
-        )
-      : null;
-  if (decisionPromise && approval) {
-    void decisionPromise.finally(() => approval.remove());
-  }
+  const decisionPromise = openApprovalChannel({
+    params,
+    deps,
+    permission,
+    effectiveArgsSummary,
+    bindingSummary,
+    approvalReason,
+    desktopEvaluated,
+    recordSettlement,
+  });
   yield {
     event: 'tool_confirmation_required',
     data: {
@@ -248,38 +203,26 @@ export async function* gateToolPermission(
         `审计账本不可用（AUDIT_UNAVAILABLE），工具 ${toolName} 已按安全策略拒绝。`,
       );
     }
-    try {
-      if (desktopEvaluated) {
-        const current = recomputeDesktopBinding(params, policy, policyHash, nowFn());
-        assertBindingMatches(binding, current.binding);
-        return {
-          denied: false,
-          ...desktopGateOutcome(params, current.evaluated, policyHash, {
-            kind: 'hitl',
-            decision: 'allow',
-          }),
-        };
-      }
-      const actual = computeOperationBinding({
-        tool: toolName,
-        args,
-        cwd: params.workspacePath ?? null,
-        policyHash,
-      });
-      assertBindingMatches(binding, actual);
-      return { denied: false };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '审批绑定已变化';
-      auditCritical(deps.audit, {
-        ...auditBase,
-        kind: 'binding_drift',
-        decision: 'deny',
-        reasonCode: 'APPROVAL_BINDING_DRIFT',
-        binding,
-        outcome: message,
-      });
-      return yield* deniedWithEvent(params, message);
-    }
+    const approved = resolveApprovedExecution({
+      params,
+      policy,
+      policyHash,
+      nowFn,
+      toolName,
+      args,
+      binding,
+      desktopEvaluated,
+    });
+    if (approved.kind === 'allow') return approved.result;
+    auditCritical(deps.audit, {
+      ...auditBase,
+      kind: 'binding_drift',
+      decision: 'deny',
+      reasonCode: 'APPROVAL_BINDING_DRIFT',
+      binding,
+      outcome: approved.message,
+    });
+    return yield* deniedWithEvent(params, approved.message);
   }
 
   if (!decisionPromise) {
