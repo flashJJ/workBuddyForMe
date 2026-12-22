@@ -1,14 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { Loader2, Play } from 'lucide-react';
 import {
   BUILTIN_CHARACTER_VOICE_PRESETS,
   KOKORO_VOICE_OPTIONS,
   type CharacterVoiceProfileInput,
   type VoiceSettings,
 } from '@wbfm/shared/schemas';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import { useToast } from '@/components/common/toast';
@@ -20,6 +18,8 @@ import {
   speedOptionValues,
 } from './character-voice-helpers';
 import { useCharacterVoiceProfiles } from './use-character-voices';
+
+import { CharacterVoiceActions } from './character-voice-actions';
 
 interface Props {
   settings: VoiceSettings;
@@ -239,43 +239,14 @@ export function CharacterVoiceCards({ settings, ttsReady }: Props) {
             </SimpleSelect>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving}
-              onClick={() => void runSave(buildInput())}
-              data-testid="character-voice-save"
-            >
-              {saving ? t('voice.characterVoices.saving') : t('voice.characterVoices.save')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={saving}
-              onClick={() => void runSave(null)}
-              data-testid="character-voice-reset"
-            >
-              {t('voice.characterVoices.reset')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={saving || playing || !ttsReady}
-              onClick={() => void playPreview()}
-              data-testid="character-voice-preview"
-            >
-              {playing ? (
-                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="mr-1 h-3.5 w-3.5" />
-              )}
-              {playing ? t('voice.characterVoices.previewing') : t('voice.characterVoices.preview')}
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">{t('voice.characterVoices.note')}</p>
+          <CharacterVoiceActions
+            saving={saving}
+            playing={playing}
+            ttsReady={ttsReady}
+            onSave={() => void runSave(buildInput())}
+            onReset={() => void runSave(null)}
+            onPreview={() => void playPreview()}
+          />
         </>
       )}
     </div>

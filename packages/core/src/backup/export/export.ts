@@ -1,11 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
-import {
-  CURRENT_BACKUP_SCHEMA_VERSION,
-  backupManifestSchema,
-  type BackupManifest,
-} from '@wbfm/shared/backup';
 import type { ServiceDeps } from '../../services/base/deps';
 import {
   createConversationBranchRepository,
@@ -24,20 +18,16 @@ import { serializeAgentRunsTrack, serializeAgentHandoffsTrack } from '../portabi
 import { serializeAttachmentsTrack } from '../portability/export/export-attachments';
 import { createExportReporter, payloadBytes } from '../portability/export/export-report';
 import { serializeEventsTrack } from './export-events-track';
-import { getAppVersion } from '../app-version';
-import { ApiError } from '@wbfm/shared/errors';
 import { getDataRoot } from '@wbfm/config';
-import { packTarGz } from './export-archive';
-import { sealArchive } from '../portability/archive-cipher';
-import { chainInfoFromManifest } from '../portability/chain/chain-info';
-import { appendBackupHistory, requireIncrementalParent } from '../portability/chain/backup-registry';
+import { requireIncrementalParent } from '../portability/chain/backup-registry';
 import { sanitizeSettings } from './export-sanitize';
-import { BACKUP_MAX_ARCHIVE_BYTES } from '../export-types';
 import type { BackupExportOptions, BackupExportResult } from '../export-types';
+import type { BackupManifest } from '@wbfm/shared/backup';
+import { finalizeBackupExport } from './support/export-finalize';
 
 // 既有域 barrel 导出名原位保留（实现已拆至 kebab-case 纯函数模块，exportBackup 主流程不变）
 export { sanitizeSettings };
-export { BACKUP_MAX_ARCHIVE_BYTES, type BackupExportOptions, type BackupExportResult };
+export { BACKUP_MAX_ARCHIVE_BYTES, type BackupExportOptions, type BackupExportResult } from '../export-types';
 
 /**
  * 备份导出：全量或增量（v2.34）JSON 序列化 + tar.gz 归档。
@@ -233,52 +223,17 @@ export async function exportBackup(
     onProgress?.({ track: 'attachments', processed: track.entryCount, total: track.totalCount });
   }
 
-  // 3. 打包成 tar.gz
-  const archiveId = randomUUID();
-  const chainId = parent?.chainId ?? archiveId;
-  const sequence = parent ? parent.sequence + 1 : 0;
-  const manifest: BackupManifest = backupManifestSchema.parse({
-    backupSchemaVersion: CURRENT_BACKUP_SCHEMA_VERSION,
-    appVersion: getAppVersion(),
-    createdAt: new Date().toISOString(),
+  // 3. 打包成 tar.gz 并完成归档/加密/落盘/历史登记
+  return finalizeBackupExport({
+    deps,
+    options,
+    files,
+    attachmentsToPack,
+    manifestPartial,
     startedAt,
-    sourceDataRoot: dataRoot,
-    archiveId,
-    kind: mode,
-    chainId,
-    sequence,
-    ...(parent ? { parentArchiveId: parent.archiveId } : {}),
-    tracks: manifestPartial,
+    dataRoot,
+    mode,
+    parent,
+    reporter,
   });
-
-  const packed = await packTarGz(files, attachmentsToPack, manifest);
-
-  // 上限按加密前的归档大小判断（加密在整包缓冲上完成，不引入流式依赖）
-  if (packed.length > BACKUP_MAX_ARCHIVE_BYTES) {
-    throw new ApiError(
-      'VALIDATION_ERROR',
-      `归档大小 ${(packed.length / 1024 / 1024).toFixed(1)}MB 超过上限 ${BACKUP_MAX_ARCHIVE_BYTES / 1024 / 1024}MB，请分批导出`,
-    );
-  }
-
-  const encrypted = typeof options.password === 'string' && options.password.length > 0;
-  const archive = encrypted ? sealArchive(packed, options.password!) : packed;
-
-  if (options.outputPath) {
-    fs.mkdirSync(path.dirname(options.outputPath), { recursive: true });
-    fs.writeFileSync(options.outputPath, archive);
-  }
-
-  const report = reporter.finish(archive.length, encrypted);
-  const chain = chainInfoFromManifest(manifest);
-  // v2.34：登记到 meta（不进入备份），供下一次增量取基线、设置页展示历史
-  appendBackupHistory(deps.db, {
-    ...chain,
-    at: manifest.createdAt,
-    trackCount: report.tracks.length,
-    totalBytes: report.totalBytes,
-    encrypted,
-  });
-
-  return { archive, manifest, size: archive.length, encrypted, report, chain };
 }

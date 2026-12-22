@@ -10,16 +10,18 @@
 
 import * as React from 'react';
 import type {
-  Cue,
   PetScriptGenerationUsage,
   PetScriptScheduleSummary,
   PetScriptStorySummary,
 } from '@wbfm/shared/schemas';
 import { getPetScriptDebug, type PetScriptDebugApi } from '../debug';
-
-const POLL_MS = 300;
-const LOG_LIMIT = 12;
-const GROUP_ORDER = ['gen', 'pool', 'moment', 'touch', 'ambient', 'state'] as const;
+import {
+  GROUP_ORDER,
+  LOG_LIMIT,
+  POLL_MS,
+  cueLabel,
+  groupOf,
+} from './script-debug-model';
 
 export interface ScriptDebugPanelProps {
   getDebug?: () => PetScriptDebugApi | null;
@@ -36,39 +38,6 @@ export interface ScriptDebugPanelProps {
   /** P8.5：每日自动生成开关与今日次数 */
   schedule?: PetScriptScheduleSummary | null;
   onToggleSchedule?: (enabled: boolean) => void;
-}
-
-function groupOf(sceneId: string): string {
-  return sceneId.split('.')[0] ?? sceneId;
-}
-
-function cueLabel(cue: Cue): string {
-  switch (cue.kind) {
-    case 'pose':
-      return `pose:${cue.preset}`;
-    case 'gesture':
-      return `gesture:${cue.gesture}`;
-    case 'motion':
-      return `motion:${cue.motion.replace(/^(?:motion\.|procedural:)/, '').replace(/^motion:/, 'file:')}`;
-    case 'behavior':
-      return `behavior:${cue.behavior.replace(/^behavior\./, '')}`;
-    case 'prop':
-      return `prop:${cue.prop}/${cue.action}`;
-    case 'expression':
-      return `expr:${cue.tag}`;
-    case 'look':
-      return `look:${cue.target}`;
-    case 'line':
-      return `line:${cue.pool}`;
-    case 'speak':
-      return `speak:${cue.text ?? cue.pool ?? ''}`;
-    case 'wait':
-      return `wait:${cue.ms}ms`;
-    case 'branch':
-      return 'branch';
-    default:
-      return cue.kind;
-  }
 }
 
 export function ScriptDebugPanel({
