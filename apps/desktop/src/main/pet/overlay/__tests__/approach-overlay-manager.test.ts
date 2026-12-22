@@ -127,7 +127,7 @@ describe('v7.9 Task 6 PetManager approach 事件 → 桌面目标框旁路', () 
     }> = [];
     const createWindow = vi.fn(() => {
       const base = createFakePetWindow();
-      const state = { x: 100, y: 400, width: 270, height: 480 };
+      const state = { x: 100, y: 400, width: 320, height: 480 };
       base.win.getBounds = vi.fn(() => ({ ...state }));
       base.win.setBounds = vi.fn((next: typeof state) => { Object.assign(state, next); });
       base.win.setPosition = vi.fn((x: number, y: number) => { state.x = x; state.y = y; });
@@ -185,7 +185,7 @@ describe('v7.9 Task 6 PetManager approach 事件 → 桌面目标框旁路', () 
     expect(spy.updates.at(-1)).toBeNull();
     expect(spy.isVisible()).toBe(false);
     clock.advance(9_000);
-    expect(windows[0]!.state).toMatchObject({ x: 525, y: 528 });
+    expect(windows[0]!.state).toMatchObject({ x: 500, y: 528 });
     expect(eventsOf(windows[0]!.wc).at(-1)!.snapshot.phase).toBe('indicating');
     expect(spy.updates.at(-1)).toEqual(expected);
     expect(Object.keys(spy.updates.at(-1)!).sort()).toEqual(['displayBoundsDip', 'targetRectDip', 'tone']);
@@ -247,7 +247,7 @@ describe('v7.9 Task 6 PetManager approach 事件 → 桌面目标框旁路', () 
     spy.setFailUpdate(true);
     expect(manager.setApproachTarget({ action: 'set', target, roamingAllowed: true })).toBe(true);
     clock.advance(9_000);
-    expect(windows[0]!.state).toMatchObject({ x: 525, y: 528 });
+    expect(windows[0]!.state).toMatchObject({ x: 500, y: 528 });
     const last = eventsOf(windows[0]!.wc).at(-1)!;
     expect(last.snapshot.phase).toBe('indicating');
     expect(last.snapshot.indication).toMatchObject({ targetId: 't1', observationGeneration: 4 });
