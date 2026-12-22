@@ -13,9 +13,11 @@ import {
   mergeMeetingMessages,
   mergeMeetingTurnSnapshot,
   shouldApplyMeetingTurnEvent,
-  type MeetingTurnSnapshot,
 } from '@/lib/api/meeting-view';
 import { runGraphLiveBus } from '@/features/run-graph';
+
+import { createInitialMeetingRoomState, type MeetingRoomState } from './room/meeting-room-state';
+export type { MeetingRoomState } from './room/meeting-room-state';
 
 /**
  * v1.9 M3 会场数据：详情初始化 + 会议事件 SSE 增量。
@@ -31,31 +33,9 @@ const NAMES = new Set([
   'error',
 ]);
 
-export interface MeetingRoomState {
-  meeting: MeetingDetailView['meeting'] | null;
-  members: MeetingDetailView['members'];
-  messages: MeetingMessageRecord[];
-  speaking: { speakerId: string; text: string } | null;
-  recall: { speakerId: string; phase: MeetingRecallPhase; kind?: 'story' | 'knowledge' } | null;
-  loading: boolean;
-  snapshotReady: boolean;
-  turn: MeetingTurnSnapshot | null;
-  connection: 'connecting' | 'live' | 'retrying' | 'offline';
-}
-
 export function useMeetingRoom(meetingId: string | null) {
   const toast = useToast();
-  const [state, setState] = React.useState<MeetingRoomState>({
-    meeting: null,
-    members: [],
-    messages: [],
-    speaking: null,
-    recall: null,
-    loading: true,
-    snapshotReady: false,
-    turn: null,
-    connection: 'connecting',
-  });
+  const [state, setState] = React.useState<MeetingRoomState>(createInitialMeetingRoomState);
   const upsertMessage = React.useCallback((message: MeetingMessageRecord) => {
     setState((s) => ({ ...s, messages: mergeMeetingMessages(s.messages, [message]) }));
   }, []);
@@ -67,17 +47,7 @@ export function useMeetingRoom(meetingId: string | null) {
     let streamStarted = false;
     let detailRequestSeq = 0;
     const signal = new AbortController();
-    setState({
-      meeting: null,
-      members: [],
-      messages: [],
-      speaking: null,
-      recall: null,
-      loading: true,
-      snapshotReady: false,
-      turn: null,
-      connection: 'connecting',
-    });
+    setState(createInitialMeetingRoomState());
     const publishGraph = (type: string, payload: unknown) =>
       runGraphLiveBus.publish({
         rootKind: 'meeting',

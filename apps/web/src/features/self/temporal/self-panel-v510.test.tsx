@@ -2,80 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { SelfDateView, SelfProfile } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
 import { SelfPanel } from '../self-panel';
 import { SelfReviewCard } from './self-review-card';
+import { DATE, OVERVIEW, ok, withinCard } from './self-panel-v510-fixtures';
 
 // v5.19：自我面板内嵌「回到原对话」入口，需要 Next 路由上下文
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
-
-function makeProfile(): SelfProfile {
-  return {
-    id: '1',
-    selfKey: 'vrm:builtin:xuetuan',
-    displayName: '雪团',
-    selfReference: '我',
-    origin: '我是从一张设定卡里醒过来的。',
-    narrative: '我是雪团。',
-    narrativeVersion: 2,
-    traits: [],
-    likes: [],
-    dislikes: [],
-    boundaries: [],
-    status: 'active',
-    originStoryAt: '2026-01-01T00:00:00.000Z',
-    lastReflectedAt: null,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-02T00:00:00.000Z',
-  };
-}
-
-const DATE: SelfDateView = {
-  id: '9',
-  selfKey: 'vrm:builtin:xuetuan',
-  kind: 'birthday',
-  title: '她的生日',
-  month: 12,
-  day: 1,
-  year: 2024,
-  leadDays: 1,
-  enabled: true,
-  lastAnnouncedOn: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  daysUntil: 3,
-  ordinal: 3,
-  nextOn: '2026-12-01',
-};
-
-const OVERVIEW = {
-  profile: makeProfile(),
-  counts: { memories: 0, candidates: 0, desires: 0, strategies: 0 },
-  settings: {
-    selfMemoryEnabled: true,
-    selfReflectEnabled: true,
-    selfIdleExpressionEnabled: true,
-    selfInitiativeEnabled: false,
-    selfInitiativeDailyLimit: 3,
-    selfInitiativeMinGapMinutes: 180,
-  },
-  temporal: {
-    daysTogether: 45,
-    lastChatAt: null,
-    nextDate: DATE,
-    weekly: { memories: 2, milestones: 1, initiatives: 3, replies: 2 },
-  },
-};
-
-function ok(data: unknown, status = 200) {
-  return new Response(JSON.stringify({ success: true, data }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
 
 describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
@@ -266,12 +201,3 @@ describe('她的自我面板 v5.10（这一周、纪念日、时间线）', () =
     expect(screen.getByText('第一页')).toBeTruthy();
   });
 });
-
-function withinCard(root: HTMLElement, text: string): HTMLInputElement | HTMLButtonElement {
-  const element = Array.from(root.querySelectorAll('input,button')).find((node) => {
-    const input = node as HTMLInputElement;
-    return input.placeholder === text || node.textContent?.trim() === text;
-  });
-  if (!element) throw new Error(`找不到控件：${text}`);
-  return element as HTMLInputElement | HTMLButtonElement;
-}

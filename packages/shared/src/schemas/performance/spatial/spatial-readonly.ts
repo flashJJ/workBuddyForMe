@@ -1,122 +1,28 @@
-/**
- * v7.71 U4-2：只读观察与非拦截指示组合（纯契约）。
- * 复用 v7.9 观察授权策略（evaluateObservationRequest）与 U4-1 空间 Intent 适配器；
- * 不新增第二套 target registry / 观察策略 / 授权或写路径，不生成任何桌面写意图。
- * observe / attention / highlight / subtitle / approach 共享同 targetId + observationGeneration + activityId。
- */
-import {
-  evaluateObservationRequest,
-  type ObservationContext, type ObservationKind, type ObservationSettings,
-} from '../../media/spatial/observation-policy';
-import { spatialTargetSchema, type SpatialTarget } from '../../media/spatial/target';
+/** v7.71 U4-2：只读观察与非拦截指示组合（类型契约见 ./readonly/spatial-readonly-model）。 */
+import { evaluateObservationRequest } from '../../media/spatial/observation-policy';
+import { spatialTargetSchema } from '../../media/spatial/target';
 import type { PerformanceChannel, PerformanceIntent } from '../intent';
-import { adaptSpatialTargetToIntents, type SpatialApproachOptions } from './spatial-approach';
+import { adaptSpatialTargetToIntents } from './spatial-approach';
 import { adaptSpatialTargetToIntent } from './spatial-intents';
-import { READ_ONLY_PRIORITY, validSpatialContext, type SpatialIntentContext } from './spatial-types';
-
-export type ReadonlySubActivityKind = 'observe' | 'attention' | 'highlight' | 'subtitle' | 'approach';
-
-export interface ReadonlySubActivity {
-  kind: ReadonlySubActivityKind;
-  intentId: string;
-  activityId: string;
-  targetId: string;
-  observationGeneration: number;
-  channels: readonly PerformanceChannel[];
-  state: 'active' | 'awaiting-selection' | 'degraded';
-  tone?: 'confident' | 'uncertain';
-  /** 仅 highlight 使用：指示层必须不拦截鼠标/不抢焦点（由 UI 层能力声明）。 */
-  nonIntercepting?: boolean;
-}
-
-export interface ReadonlyIndicatorSurface {
-  pointerEventsNone: boolean;
-  focusable: boolean;
-}
-
-export interface ReadonlyObservationAuthorization {
-  kind: ObservationKind;
-  mode: 'user_once' | 'scheduled';
-  settings?: ObservationSettings;
-  context?: ObservationContext;
-}
-
-export interface ReadonlyTargetCompositionInput {
-  context: SpatialIntentContext;
-  target: SpatialTarget;
-  /** 省略表示未授权/未请求观察 → 默认 fail-closed，observe 子活动数量为 0。 */
-  observation?: ReadonlyObservationAuthorization;
-  /** 指示层安全能力；不满足不拦截鼠标/不抢焦点时 fail-closed。 */
-  indicator?: ReadonlyIndicatorSurface;
-  approach?: SpatialApproachOptions;
-  /** 可选窗口移动上下文：缺省时不生成 window-bounds 意图（approach 子活动降级并给出 warning）。 */
-  movementId?: string;
-  windowGeneration?: number;
-  movementSource?: 'drag' | 'throw' | 'sit' | 'roam' | 'task';
-  /** 多义候选（与主目标同窗口/代际由调用方按 v7.9 候选契约校验；此处只决定是否进入选择）。 */
-  candidates?: readonly SpatialTarget[];
-  /** 关闭/过期/滚动消失/遮挡/取消等失效原因；非空即清理全部子活动且不生成新意图。 */
-  invalidation?: string | null;
-}
-
-export type ReadonlyCompositionStatus = 'active' | 'needs-confirmation' | 'cleared' | 'blocked';
-
-export interface ReadonlyTargetComposition {
-  status: ReadonlyCompositionStatus;
-  reason?: string;
-  activityId: string | null;
-  targetId: string | null;
-  observationGeneration: number | null;
-  selectionRequired: boolean;
-  subActivities: ReadonlySubActivity[];
-  intents: PerformanceIntent[];
-  intentIds: string[];
-  warnings: string[];
-}
-
-const INVALIDATION_REASONS: ReadonlySet<string> = new Set([
-  'window-closed', 'target-closed', 'expired', 'scroll-gone', 'occluded', 'user-cancelled',
-  'reselect', 'cleared', 'model-change', 'geometry-changed', 'target-stale',
-]);
-
-function emptyComposition(
-  status: 'cleared' | 'blocked',
-  reason: string,
-  warnings: string[] = [],
-): ReadonlyTargetComposition {
-  return {
-    status,
-    reason,
-    activityId: null,
-    targetId: null,
-    observationGeneration: null,
-    selectionRequired: false,
-    subActivities: [],
-    intents: [],
-    intentIds: [],
-    warnings,
-  };
-}
-
-function baseIntentFields(
-  context: SpatialIntentContext,
-  activityId: string,
-  target: SpatialTarget,
-): Pick<PerformanceIntent, 'source' | 'actorId' | 'sceneId' | 'runId' | 'requestId' | 'activityId'
-  | 'generation' | 'createdAt' | 'targetId' | 'observationGeneration'> {
-  return {
-    source: context.source ?? 'desktop',
-    actorId: context.actorId ?? 'actor:default',
-    ...(context.sceneId ? { sceneId: context.sceneId } : {}),
-    ...(context.runId ? { runId: context.runId } : {}),
-    ...(context.requestId ? { requestId: context.requestId } : {}),
-    activityId,
-    generation: context.generation,
-    createdAt: context.createdAt,
-    targetId: target.targetId,
-    observationGeneration: target.observationGeneration,
-  };
-}
+import { READ_ONLY_PRIORITY, validSpatialContext } from './spatial-types';
+import {
+  INVALIDATION_REASONS,
+  baseIntentFields,
+  emptyComposition,
+  type ReadonlySubActivity,
+  type ReadonlySubActivityKind,
+  type ReadonlyTargetComposition,
+  type ReadonlyTargetCompositionInput,
+} from './readonly/spatial-readonly-model';
+export type {
+  ReadonlyCompositionStatus,
+  ReadonlyIndicatorSurface,
+  ReadonlyObservationAuthorization,
+  ReadonlySubActivity,
+  ReadonlySubActivityKind,
+  ReadonlyTargetComposition,
+  ReadonlyTargetCompositionInput,
+} from './readonly/spatial-readonly-model';
 
 /**
  * 组合同一目标代际下的只读子活动。任何未授权/不安全/失效/非法状态 fail-closed：
