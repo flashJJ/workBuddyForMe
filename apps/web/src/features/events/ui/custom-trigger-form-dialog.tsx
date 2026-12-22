@@ -1,14 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import {
-  EVENT_TRIGGER_PHRASES_MAX,
-  type EventTriggerCreateInput,
-  type EventTriggerView,
-} from '@wbfm/shared/schemas';
+import { EVENT_TRIGGER_PHRASES_MAX, type EventTriggerCreateInput } from '@wbfm/shared/schemas';
 import { BUILT_IN_EVENTS } from '@wbfm/shared/events';
 import { Button } from '@/components/ui/button';
 import { eventTitle } from '../triggers/event-title';
+import { COOLDOWN_OPTIONS, toForm, type FormState, type Props } from './dialog/custom-trigger-form-model';
 import {
   Dialog,
   DialogContent,
@@ -24,54 +21,6 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { useAssistants } from '@/lib/hooks/assistant';
 import { useEventTriggerMutations } from '../hooks/use-event-triggers-data';
 
-interface Props {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  trigger: EventTriggerView | null;
-  defaultAssistantId?: string;
-}
-
-interface FormState {
-  assistantId: string;
-  eventId: string;
-  /** 短语用换行编辑 */
-  phrasesText: string;
-  cooldownMinutes: number;
-  startHour: number;
-  endHour: number;
-  maxPerDay: number;
-  minIntimacy: number;
-  enabled: boolean;
-}
-
-const COOLDOWN_OPTIONS = [5, 10, 30, 60, 180, 360, 720];
-
-function toForm(trigger: EventTriggerView | null, defaultAssistantId: string): FormState {
-  if (trigger) {
-    return {
-      assistantId: trigger.assistantId,
-      eventId: trigger.eventId,
-      phrasesText: trigger.phrases.join('\n'),
-      cooldownMinutes: Math.round(trigger.cooldownMs / 60_000),
-      startHour: trigger.startHour,
-      endHour: trigger.endHour,
-      maxPerDay: trigger.maxPerDay,
-      minIntimacy: trigger.minIntimacy,
-      enabled: trigger.enabled,
-    };
-  }
-  return {
-    assistantId: defaultAssistantId,
-    eventId: BUILT_IN_EVENTS[0]?.id ?? '',
-    phrasesText: '',
-    cooldownMinutes: 30,
-    startHour: 0,
-    endHour: 23,
-    maxPerDay: 3,
-    minIntimacy: 0,
-    enabled: true,
-  };
-}
 
 export function CustomTriggerFormDialog({ open, onOpenChange, trigger, defaultAssistantId = '' }: Props) {
   const { t } = useI18n();

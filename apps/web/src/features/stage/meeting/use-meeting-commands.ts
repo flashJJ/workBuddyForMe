@@ -2,19 +2,14 @@
 
 import * as React from 'react';
 import { API } from '@/lib/api/endpoints';
-import { ApiClientError, apiGet, apiPost, apiSend } from '@/lib/api/client';
+import { apiGet, apiPost, apiSend } from '@/lib/api/client';
 import type { MeetingDetailView } from '@wbfm/shared/types';
 import type { MeetingMode } from '@wbfm/shared/schemas';
 import {
-  clearQueuedTurns,
-  enqueueTurn,
-  markTurnSent,
-  removeQueuedTurn,
-  returnTurnToQueue,
-  takeNextTurn,
-  type MeetingOutboxState,
+  clearQueuedTurns, enqueueTurn, removeQueuedTurn, type MeetingOutboxState,
 } from './meeting-outbox';
 import { createMeetingRequestId } from '@/lib/api/meeting-view';
+import { sendNextMeetingTurn } from './commands/meeting-send';
 
 interface Options {
   meetingId: string | null;
@@ -87,82 +82,13 @@ export function useMeetingCommands({ meetingId, active, serverBusy, idleRevision
   }, [meetingId]);
 
   const sendNext = React.useCallback(async () => {
-    const meeting = meetingId;
-    if (!meeting || !active || endingRef.current || !calibrationReady || waitReasonRef.current === 'backoff' || waitReasonRef.current === 'exhausted') return;
-    const generation = meetingGenerationRef.current;
-    const barrier = idleBarrierRef.current;
-    if (barrier !== null) {
-      if (idleRevision <= barrier) return;
-      idleBarrierRef.current = null;
-      setIdleBarrier(null);
-    }
-    const taken = takeNextTurn(outboxRef.current, busyRef.current);
-    if (!taken.turn || sendingRef.current) return;
-    sendingRef.current = true;
-    outboxRef.current = taken.state;
-    setOutbox(taken.state);
-    const item = taken.turn;
-    const revisionAtSend = idleRevision;
-    let settle!: (sent: boolean) => void;
-    sendSettledRef.current = new Promise<boolean>((resolve) => { settle = resolve; });
-    let sent = false;
-    const stale = () => meetingIdRef.current !== meeting || meetingGenerationRef.current !== generation;
-    try {
-      const result = await apiPost<{ triggered: boolean; replayed?: boolean }>(API.meetingTurns(meeting), {
-        content: item.content,
-        clientRequestId: item.requestId,
-      });
-      if (stale()) return;
-      failuresRef.current = 0;
-      waitReasonRef.current = null;
-      setWaitReason(null);
-      // idle 可能先于 POST 响应到达；revision 每个 turn 单调递增，观察到变化即无需再等下一个 idle。
-      const latestRevision = idleRevisionRef.current;
-      const turnStateObserved = latestRevision > revisionAtSend;
-      if (result.triggered && !result.replayed && !turnStateObserved) {
-        idleBarrierRef.current = latestRevision;
-        setIdleBarrier(latestRevision);
-      }
-      if (!mountedRef.current) return;
-      const next = markTurnSent(outboxRef.current, item.key);
-      outboxRef.current = next;
-      setOutbox(next);
-      sent = true;
-    } catch (error) {
-      if (!mountedRef.current || stale()) return;
-      const status = error instanceof ApiClientError ? error.status : 0;
-      const next = returnTurnToQueue(outboxRef.current, item.key);
-      outboxRef.current = next;
-      setOutbox(next);
-      if (status === 409) {
-        waitReasonRef.current = 'busy';
-        setWaitReason('busy');
-      } else {
-        failuresRef.current += 1;
-        if (failuresRef.current <= 3) {
-          waitReasonRef.current = 'backoff';
-          setWaitReason('backoff');
-          const delay = Math.min(8000, 500 * 2 ** (failuresRef.current - 1));
-          retryTimerRef.current = setTimeout(() => {
-            retryTimerRef.current = null;
-            if (!mountedRef.current || stale()) return;
-            waitReasonRef.current = null;
-            setWaitReason(null);
-          }, delay);
-        } else {
-          waitReasonRef.current = 'exhausted';
-          setWaitReason('exhausted');
-          onErrorRef.current?.(error instanceof Error ? error.message : '发送失败，已停止自动重试');
-        }
-      }
-    } finally {
-      if (!stale()) {
-        sendingRef.current = false;
-        sendSettledRef.current = null;
-      }
-      settle(sent);
-    }
+    await sendNextMeetingTurn({
+      meetingId, active, calibrationReady, idleRevision, endingRef, waitReasonRef, meetingGenerationRef,
+      idleBarrierRef, outboxRef, sendingRef, sendSettledRef, busyRef, mountedRef, meetingIdRef, failuresRef,
+      retryTimerRef, idleRevisionRef, setOutbox, setWaitReason, setIdleBarrier, onErrorRef,
+    });
   }, [active, meetingId, idleRevision, calibrationReady]);
+
 
   React.useEffect(() => {
     if (waitReason !== 'busy' || !meetingId || !active) return;

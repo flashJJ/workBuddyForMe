@@ -7,11 +7,9 @@ import {
   createDatabase,
   createMessageRepository,
   createModelRepository,
-  createProviderRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import { createSettingsService } from '@wbfm/core/services';
 import { createWebCipher } from '@wbfm/core/secrets';
 import { ProviderError } from '@wbfm/ai';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
@@ -25,49 +23,9 @@ import { PATCH as patchConversation, DELETE as deleteConversation } from './conv
 import { GET as getMessages } from './conversations/[id]/messages/route';
 import { POST as streamChat } from './chat/stream/route';
 import { POST as tts } from './voice/tts/route';
-
-const jsonRequest = (body: unknown, method = 'POST') =>
-  new Request('http://127.0.0.1/x', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-
-const paramCtx = (id: string) => ({ params: Promise.resolve({ id }) });
-
-const SSE_BODY =
-  'data: {"choices":[{"delta":{"content":"回答"}}]}\n\n' +
-  'data: {"choices":[{"delta":{}}],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}\n\n' +
-  'data: [DONE]\n\n';
-
-async function readAll(response: Response): Promise<string> {
-  const reader = response.body!.getReader();
-  const decoder = new TextDecoder();
-  let raw = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    raw += decoder.decode(value, { stream: true });
-  }
-  return raw + decoder.decode();
-}
-
-function seedChatModel(db: DatabaseInstance): string {
-  const provider = createProviderRepository(db).create({
-    name: 'p',
-    protocol: 'openai-compatible',
-    baseUrl: 'https://api.example.com/v1',
-    apiKeyCipher: '',
-    enabled: true,
-    sortOrder: 0,
-  });
-  const model = createModelRepository(db).create({
-    providerId: provider.id,
-    modelId: 'gpt-test',
-    capabilities: ['chat'],
-    contextWindow: null,
-  });
-  createSettingsService({ db, cipher: createWebCipher() }).update({
-    defaultChatModelId: model.id,
-  });
-  return provider.id;
-}
+import {
+  SSE_BODY, jsonRequest, paramCtx, readAll, seedChatModel,
+} from './integration-fixtures';
 
 describe('API 集成测试全集（TR-33.1）', () => {
   let db: DatabaseInstance;

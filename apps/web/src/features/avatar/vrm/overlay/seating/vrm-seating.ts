@@ -14,32 +14,14 @@ import {
   canSitOnWindowEdge,
   type ChairSeatRig,
   type SeatAnchor,
-  type SeatMode,
   type SeatPlacement,
   type SeatRig,
   type SeatTarget,
   type SeatVec3,
   type WindowEdgeSeatPose,
 } from '../../../animation/seating';
+import { BLEND_S, LEGS, POSE_BY_MODE, buildSeatingDebug, restoreSeatingLegs } from './vrm-seating-support';
 
-const POSE_BY_MODE: Readonly<Record<SeatMode, string>> = {
-  sill: 'pose.sit-sill',
-  desk: 'pose.sit-desk',
-};
-const BLEND_S = 0.35;
-const LEGS = [
-  { upper: 'leftUpperLeg', lower: 'leftLowerLeg', end: 'leftFoot', key: 'left' },
-  { upper: 'rightUpperLeg', lower: 'rightLowerLeg', end: 'rightFoot', key: 'right' },
-] as const;
-/** v6.3：坐姿写过的腿骨；淡出到 0 后要交还绑定姿态（舞台待机不写腿） */
-const LEG_BONE_NAMES = [
-  'leftUpperLeg',
-  'leftLowerLeg',
-  'leftFoot',
-  'rightUpperLeg',
-  'rightLowerLeg',
-  'rightFoot',
-] as const;
 
 /**
  * 坐窗沿 / 坐桌沿：高度锚点 + 腿部端点 IK。
@@ -130,19 +112,7 @@ export class VrmSeating {
     return null;
   }
 
-  get debug(): Record<string, unknown> {
-    // 外部探针在 render 后读取：这里必须重新量最终骨架，不能返回 IK 前快照。
-    const bones = this.chairTarget || this.lastChairTarget ? this.metrics.read() : this.lastMetrics;
-    return {
-      mode: this.chairTarget?.mode ?? this.anchor?.mode ?? (this.lastChairTarget ? 'chair-fade' : null),
-      weight: +this.weight.toFixed(3), dropM: +this.dropM.toFixed(4),
-      target: this.chairTarget ?? this.lastChairTarget,
-      reasons: this.chairReasons,
-      placement: this.lastChairPlacement,
-      rig: this.chairRig,
-      bones, lean: this.edgeLean.debug, windowSeat: this.windowSeatActive,
-    };
-  }
+  get debug(): Record<string, unknown> { return buildSeatingDebug({ chairTarget: this.chairTarget, lastChairTarget: this.lastChairTarget, anchor: this.anchor, readCurrentMetrics: () => this.metrics.read(), lastMetrics: this.lastMetrics, weight: this.weight, dropM: this.dropM, chairReasons: this.chairReasons, lastChairPlacement: this.lastChairPlacement, chairRig: this.chairRig, edgeLeanDebug: this.edgeLean.debug, windowSeatActive: this.windowSeatActive }); }
 
   get active(): boolean {
     // 淡出期间仍需让待机重心/垂臂让位，直到权重归零
@@ -281,10 +251,7 @@ export class VrmSeating {
   private restoreLegs(): void {
     if (!this.legsDirty) return;
     this.legsDirty = false;
-    for (const name of LEG_BONE_NAMES) {
-      const ref = this.bones.get(name);
-      if (ref) ref.node.quaternion.copy(ref.baseQuat);
-    }
+    restoreSeatingLegs(this.bones);
   }
 
 }

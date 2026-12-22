@@ -16,8 +16,9 @@ import {
 } from './panels/stage-extra-sections';
 import type { StageScenePayload } from '@wbfm/shared/schemas';
 import type { StageMode } from './use-stage-controller';
+import type { StagePowerMode } from './controller/stage-controller-types';
 
-export type StagePowerMode = 'live' | 'portrait';
+export type { StagePowerMode } from './controller/stage-controller-types';
 
 interface Props {
   /** run 模式隐藏全部 mock 演示控件（舞台零执行面，控制只发生在任务中心） */

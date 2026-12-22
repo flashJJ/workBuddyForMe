@@ -1,4 +1,15 @@
 import { z } from 'zod';
+import {
+  CAPABILITY_KINDS,
+  CAPABILITY_PERMISSIONS,
+  type CapabilityKind,
+  type CapabilityPermission,
+  type CapabilitySignatureViewStatus,
+  type CapabilityStatus,
+} from './capability-constants';
+
+export * from './capability-constants';
+
 import { eventDefinitionSchema } from '../work/event';
 import { flowGraphSchema } from '../flow/flow';
 import { MOTION_MOODS, MOTION_SEGMENTS } from '../media/motion-asset';
@@ -14,39 +25,6 @@ import { RUN_EVIDENCE_CHAINS } from '../work/report';
  * v4.4 增加 wallpaper-pack。
  */
 
-export const CAPABILITY_KINDS = [
-  'skill',
-  'mcp',
-  'workflow',
-  'pet-action',
-  'event-script',
-  'report-widget',
-  'motion-pack',
-  'scene-pack',
-  'prop-pack',
-  'wallpaper-pack',
-  'content-pack',
-] as const;
-export type CapabilityKind = (typeof CAPABILITY_KINDS)[number];
-
-export const CAPABILITY_PERMISSIONS = [
-  'skill:install',
-  'mcp:connect',
-  'workflow:install',
-  'pet:action',
-  'events:write',
-  'report:widget',
-  'motion:pack',
-  'scene:pack',
-  'prop:pack',
-  'wallpaper:pack',
-  'content:pack',
-] as const;
-export type CapabilityPermission = (typeof CAPABILITY_PERMISSIONS)[number];
-
-export const CAPABILITY_STATUSES = ['enabled', 'disabled'] as const;
-export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
-
 const idSchema = z
   .string()
   .trim()
@@ -55,23 +33,6 @@ const idSchema = z
   .regex(/^[a-z0-9][a-z0-9._-]*$/, 'id 仅允许小写字母/数字/点/下划线/中划线');
 
 const versionSchema = z.string().trim().regex(/\d+(\.\d+){0,2}/, '版本格式应为 1 / 1.0 / 1.0.0');
-
-/** v2.12：签名策略（默认 warn；off 显式跳过验签） */
-export const CAPABILITY_SIGNATURE_POLICIES = ['off', 'warn', 'require'] as const;
-export type CapabilitySignaturePolicy = (typeof CAPABILITY_SIGNATURE_POLICIES)[number];
-
-/** v2.12：验签结果五态（unchecked 仅用于 UI 展示，不在验签结果中出现） */
-export const CAPABILITY_SIGNATURE_STATUSES = [
-  'none',
-  'valid',
-  'untrusted',
-  'invalid',
-  'malformed',
-] as const;
-export type CapabilitySignatureStatus = (typeof CAPABILITY_SIGNATURE_STATUSES)[number];
-export type CapabilitySignatureViewStatus = CapabilitySignatureStatus | 'unchecked';
-
-export const CAPABILITY_TRUSTED_KEYS_MAX = 20;
 
 const trustedKeyIdSchema = z
   .string()
