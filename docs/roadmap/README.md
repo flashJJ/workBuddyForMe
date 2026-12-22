@@ -190,7 +190,8 @@
 
 ## 已发布记录
 
-- v0–v6 已发布记录全文（按版本倒序）见 [archive/released-history.md](./archive/released-history.md)（v7.21 拆分，原文保留；旧锚点内容以该文件为准）。最近一条：v6.12.0「请得来客串」（[发行说明](./archive/v6/v6.12.0-release-notes.md)）；早期详情结合 [版本索引](#版本索引) 与 [docs/plan/README.md](../plan/README.md) 追溯。
+- v0–v6 已发布记录全文（按版本倒序）见 [archive/released-history.md](./archive/released-history.md)（v7.21 拆分，原文保留）。最近一条：v6.12.0「请得来客串」（[发行说明](./archive/v6/v6.12.0-release-notes.md)）；早期详情结合 [版本索引](#版本索引) 与 [docs/plan/README.md](../plan/README.md) 追溯。
+- 年度复盘见 [2026 年度总结](./archive/2026-annual-summary.md)（基线 v7.21.0）。
 
 ## 候选与排期
 
