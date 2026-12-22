@@ -1,89 +1,23 @@
 import type { DatabaseInstance } from '../../client';
 import { newId, nowIso } from '../ops/mappers';
 import { deleteDocumentRelations, replaceDocumentRelations } from './relation-repo';
-
-/**
- * 知识编译产物写入仓储（v1.3 M2/T2.3）。
- *
- * 世代契约：单文档重编译在**一个事务**内完成「删该文档旧 mention →
- * upsert 摘要（世代+1）→ 实体归并/插 mention → 重算 mention_count →
- * 清扫零 mention 实体 → 更新 documents 编译态」，读侧永远只见完整世代，
- * 事务中途抛错整体回滚，chunk/向量等既有数据不受影响。
- */
-
-export type CompileExtractor = 'rule' | 'llm';
-export type CompileStatus = 'skipped' | 'queued' | 'running' | 'ready' | 'failed';
-
-export interface CompileMentionInput {
-  /** 出现处原句（可回指，禁止生成文本） */
-  context: string;
-  chunkId: number | null;
-  pageNo: number | null;
-  paragraphNo: number | null;
-}
-
-export interface CompileEntityInput {
-  name: string;
-  normalizedName: string;
-  kind: string;
-  aliases: string[];
-  /** 最具代表性原句（可为空串，仓储只在旧值为空时补写） */
-  description?: string;
-  mentions: CompileMentionInput[];
-}
-
-export interface CompileSummaryInput {
-  tldr: string;
-  bullets: string[];
-  keyTerms: string[];
-  extractor: CompileExtractor;
-  modelId?: string | null;
-}
-
-/** v2.19 M5：关系边（实体按归一化名引用，写入时解析为实体 id） */
-export interface CompileRelationInput {
-  fromNormalized: string;
-  toNormalized: string;
-  relation: string;
-  description: string;
-  chunkId: number | null;
-  pageNo: number | null;
-  paragraphNo: number | null;
-  confidence: number;
-}
-
-export interface CompilationInput {
-  knowledgeBaseId: string;
-  documentId: string;
-  summary: CompileSummaryInput;
-  entities: CompileEntityInput[];
-  /** 可选：关系边；缺省为空，旧调用方无需改动 */
-  relations?: CompileRelationInput[];
-}
-
-export interface CompilationResult {
-  generation: number;
-  entityCount: number;
-  mentionCount: number;
-  relationCount: number;
-}
-
-interface EntityRow {
-  id: string;
-  name: string;
-  kind: string;
-  description: string;
-  aliases: string;
-}
-
-function parseStringArray(raw: string): string[] {
-  try {
-    const value = JSON.parse(raw);
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+import {
+  parseStringArray,
+  type CompileStatus,
+  type CompilationInput,
+  type CompilationResult,
+  type EntityRow,
+} from './compile/compile-write-types';
+export type {
+  CompileEntityInput,
+  CompileExtractor,
+  CompileMentionInput,
+  CompileRelationInput,
+  CompileStatus,
+  CompileSummaryInput,
+  CompilationInput,
+  CompilationResult,
+} from './compile/compile-write-types';
 
 export function createCompileWriteRepository(db: DatabaseInstance) {
   const findEntity = db.prepare(

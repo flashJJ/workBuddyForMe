@@ -12,7 +12,6 @@ import {
   RELATIONSHIP_DECAY_GRACE_DAYS,
   RELATIONSHIP_FLOOR_MIN,
   RELATIONSHIP_INTIMACY_WEIGHT,
-  RELATIONSHIP_LEVEL_MAX,
   RELATIONSHIP_SCORE_ACQUAINTED,
   RELATIONSHIP_SCORE_CONFIDANT,
   RELATIONSHIP_SCORE_PARTNER,
@@ -28,6 +27,7 @@ import {
 } from '@wbfm/shared/schemas';
 
 export { createDefaultRelationshipBlock };
+export { normalizeRelationshipBlock } from './relationship/relationship-normalize';
 
 /** @deprecated 改名收口到 shared：createDefaultRelationshipBlock */
 export const defaultRelationshipBlock = createDefaultRelationshipBlock;
@@ -242,38 +242,4 @@ export function evaluateFloorAtCheckpoint(
     return { block, event: { type: 'level_down', from, to } };
   }
   return { block, event: null };
-}
-
-/** M1 接 shared zod：把任意输入宽容归一化为合法块（坏数据回落默认值，不抛错） */
-export function normalizeRelationshipBlock(value: unknown): RelationshipBlock {
-  const fallback = defaultRelationshipBlock();
-  if (typeof value !== 'object' || value === null) return fallback;
-  const src = value as Record<string, unknown>;
-  const level = (v: unknown): RelationshipLevelValue =>
-    typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= RELATIONSHIP_LEVEL_MAX
-      ? (v as RelationshipLevelValue)
-      : fallback.levelFloor;
-  const day = (v: unknown): string | null =>
-    typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
-  const gainSrc =
-    typeof src.dailyGain === 'object' && src.dailyGain !== null
-      ? (src.dailyGain as Record<string, unknown>)
-      : {};
-  return {
-    levelFloor: level(src.levelFloor),
-    highestLevelEver: level(src.highestLevelEver),
-    lastPositiveDay: day(src.lastPositiveDay),
-    lastFloorDownAt: day(src.lastFloorDownAt),
-    dailyGain: {
-      dayKey: typeof gainSrc.dayKey === 'string' ? gainSrc.dayKey : '',
-      intimacy:
-        typeof gainSrc.intimacy === 'number' && gainSrc.intimacy >= 0
-          ? gainSrc.intimacy
-          : 0,
-      trust:
-        typeof gainSrc.trust === 'number' && gainSrc.trust >= 0
-          ? gainSrc.trust
-          : 0,
-    },
-  };
 }

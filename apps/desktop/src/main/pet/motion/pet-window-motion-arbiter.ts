@@ -1,30 +1,20 @@
-/**
- * v7.8 Task 4：主进程窗口移动仲裁者（契约/类型见 pet-motion-contracts）。
- * 同一时刻只允许一个活动移动源；按 windowGeneration+movementId 拒绝过期写入；
- * 写频率 ≤30Hz 合并、固定尺寸并夹进工作区；窗口/时钟/定时器均可注入。
- */
-import { PET_EDGE_MARGIN, type Rect } from '../pet-state';
+import type { Rect } from '../pet-state';
 import {
-  PET_MOTION_MIN_INTERVAL_MS, PET_MOTION_PRIORITY, validMotionRequest,
-  type MotionRequestOptions, type MotionRequestResult, type MotionStopReason,
-  type PetMotionArbiterSnapshot, type PetMotionSource, type PetMotionWindow,
-  type PetWindowMotionArbiterDeps, type WindowMotionRequest,
+  PET_MOTION_MIN_INTERVAL_MS,
+  PET_MOTION_PRIORITY,
+  validMotionRequest,
+  type MotionRequestOptions,
+  type MotionRequestResult,
+  type MotionStopReason,
+  type PetMotionArbiterSnapshot,
+  type PetMotionSource,
+  type PetMotionWindow,
+  type PetWindowMotionArbiterDeps,
+  type WindowMotionRequest,
 } from './pet-motion-contracts';
+import { normalizeMotionBounds, type ActiveMotion, type PendingWrite } from './bounds/window-motion-bounds';
 
 export * from './pet-motion-contracts';
-
-interface ActiveMotion {
-  request: WindowMotionRequest;
-  priority: number;
-  options: MotionRequestOptions;
-}
-interface PendingWrite {
-  win: PetMotionWindow;
-  movementId: string;
-  windowGeneration: number;
-  bounds: Rect;
-}
-const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 export class PetWindowMotionArbiter {
   private win: PetMotionWindow | null = null;
@@ -152,7 +142,7 @@ export class PetWindowMotionArbiter {
         return false;
       }
     }
-    const normalized = this.normalizeBounds(win, requested);
+    const normalized = normalizeMotionBounds(win, requested, this.active?.request.crossDisplay === true, this.deps);
     if (!normalized) {
       this.writeErrors += 1;
       this.stopAll('error');
@@ -193,27 +183,6 @@ export class PetWindowMotionArbiter {
 
   private isCurrentWindow(win: PetMotionWindow, windowGeneration: number): boolean {
     return Boolean(win && win === this.win && windowGeneration === this.generation && !win.isDestroyed());
-  }
-
-  private normalizeBounds(win: PetMotionWindow, requested: Rect): Rect | null {
-    if (!requested || ![requested.x, requested.y].every(finite)) return null;
-    const fixed = this.deps.getFixedSize();
-    const width = fixed && finite(fixed.width) && fixed.width > 0 ? Math.round(fixed.width) : Math.round(requested.width);
-    const height = fixed && finite(fixed.height) && fixed.height > 0 ? Math.round(fixed.height) : Math.round(requested.height);
-    if (!(width > 0 && height > 0) || !finite(width) || !finite(height)) return null;
-    let x = Math.round(requested.x);
-    let y = Math.round(requested.y);
-    const area = this.active?.request.crossDisplay === true
-      ? null : this.deps.getWorkArea?.(win.getBounds()) ?? null;
-    if (area && finite(area.x) && finite(area.y) && area.width > 0 && area.height > 0) {
-      const minX = area.x + PET_EDGE_MARGIN;
-      const maxX = area.x + area.width - width - PET_EDGE_MARGIN;
-      const minY = area.y + PET_EDGE_MARGIN;
-      const maxY = area.y + area.height - height - PET_EDGE_MARGIN;
-      x = minX > maxX ? minX : Math.min(Math.max(x, minX), maxX);
-      y = minY > maxY ? minY : Math.min(Math.max(y, minY), maxY);
-    }
-    return { x, y, width, height };
   }
 
   private applyWrite(win: PetMotionWindow, bounds: Rect, active: ActiveMotion): boolean {
