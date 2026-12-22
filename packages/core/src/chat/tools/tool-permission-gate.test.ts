@@ -1,73 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase } from '@wbfm/database';
 import {
   DEFAULT_AGENT_POLICY,
   type AgentPolicy,
 } from '@wbfm/shared/schemas';
-import { createWebCipher } from '../../secrets/index';
-import { createApprovalRegistry } from '../../work-signal/approval-registry';
-import { createPendingConfirmations } from '../../services/task/pending-confirmations';
-import { createPermissionService } from '../../services/permission/permission-service';
-import type { ServiceDeps } from '../../services/base/deps';
 import type { Tool } from '../../tools/types';
-import { createAuditService, type AuditService } from '../../governance/audit';
+import type { AuditService } from '../../governance/audit';
 import { gateToolPermission } from './tool-permission-gate';
-
-const tool: Tool = {
-  name: 'keyboard_type',
-  description: '',
-  parameters: { type: 'object' },
-  permission: 'danger',
-  run: async () => ({ ok: true, output: '', summary: '' }),
-};
-
-function makeDeps(policy: AgentPolicy, db = createDatabase(':memory:')): ServiceDeps {
-  const approvals = createApprovalRegistry();
-  return {
-    db,
-    cipher: createWebCipher(),
-    permissions: createPermissionService({ db, cipher: createWebCipher() }),
-    confirmations: createPendingConfirmations(),
-    approvals,
-    audit: createAuditService(db),
-    agentPolicy: () => policy,
-  };
-}
-
-function auditKinds(deps: ServiceDeps): string[] {
-  return deps.audit!.list({ limit: 50 }).events.map((event) => event.kind);
-}
-
-async function collect(
-  deps: ServiceDeps,
-  overrides: {
-    toolName?: string;
-    permission?: 'read' | 'write' | 'danger';
-    mode?: AgentPolicy['defaultMode'];
-    args?: unknown;
-    argsSummary?: string;
-  } = {},
-) {
-  const generator = gateToolPermission({
-    deps,
-    tool,
-    toolName: overrides.toolName ?? 'keyboard_type',
-    callId: 'c1',
-    argsSummary: overrides.argsSummary ?? 'text=x',
-    args: overrides.args ?? { text: 'x' },
-    assistantId: 'a1',
-    source: 'builtin',
-    permission: overrides.permission ?? 'danger',
-    ...(overrides.mode ? { mode: overrides.mode } : {}),
-  });
-  const events: unknown[] = [];
-  let next = await generator.next();
-  while (!next.done) {
-    events.push(next.value);
-    next = await generator.next();
-  }
-  return { result: next.value, events };
-}
+import { auditKinds, collect, makeDeps, tool } from './__tests__/tool-permission-gate-helpers';
 
 describe('工具门控策略与绑定（v2.13 M2）', () => {
   it('策略 deny 优先：full_access 也拒绝且不发起审批', async () => {

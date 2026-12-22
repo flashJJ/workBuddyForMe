@@ -7,6 +7,13 @@ import {
 } from '../../constants/index';
 import { DEFAULT_EDGE_VOICE } from './voice/edge';
 import {
+  vadSensitivitySchema,
+  voiceAsrEngineSchema,
+  voiceInputModeSchema,
+  voiceTtsEngineSchema,
+  voiceTtsModelSchema,
+} from './voice/engines';
+import {
   PET_VOICE_SETTINGS_DEFAULTS,
   PET_VOICE_SETTINGS_REQUIRED,
   petVoiceSettingsShape,
@@ -17,34 +24,8 @@ import {
  * 与 packages/voice 的状态机同源概念：这里只放「过线」载荷（API/设置/SSE）。
  */
 
-// ---------- 引擎与输入模式 ----------
-
-/** ASR 引擎：目前仅 sherpa-onnx 本地推理；none=关闭识别 */
-export const VOICE_ASR_ENGINES = ['sherpa_onnx', 'none'] as const;
-/** TTS 引擎：sherpa-onnx 本地推理 / tencent 腾讯云在线 / edge 微软 Edge 在线（免密钥）/ none=关闭朗读 */
-export const VOICE_TTS_ENGINES = ['sherpa_onnx', 'tencent', 'edge', 'none'] as const;
-/** 朗读模型：melo=单声低延迟（VITS 中英）；kokoro=多角色声线；matcha=快速单声 */
-export const VOICE_TTS_MODELS = ['melo', 'kokoro', 'matcha'] as const;
-/** 语音输入模式：ptt=按住说话；vad=免手持续聆听（半双工） */
-export const VOICE_INPUT_MODES = ['ptt', 'vad'] as const;
-/** M4 免手聆听灵敏度：影响 VAD 起始阈值相对底噪的倍率（2.6/3.2/3.8） */
-export const VAD_SENSITIVITIES = ['high', 'balanced', 'low'] as const;
-
-export const voiceAsrEngineSchema = z.enum(VOICE_ASR_ENGINES);
-export const voiceTtsEngineSchema = z.enum(VOICE_TTS_ENGINES);
-export const voiceTtsModelSchema = z.enum(VOICE_TTS_MODELS);
-export const voiceInputModeSchema = z.enum(VOICE_INPUT_MODES);
-export const vadSensitivitySchema = z.enum(VAD_SENSITIVITIES);
-export type VoiceAsrEngine = z.infer<typeof voiceAsrEngineSchema>;
-export type VoiceTtsEngine = z.infer<typeof voiceTtsEngineSchema>;
-export type VoiceTtsModel = z.infer<typeof voiceTtsModelSchema>;
-export type VoiceInputMode = z.infer<typeof voiceInputModeSchema>;
-export type VadSensitivity = z.infer<typeof vadSensitivitySchema>;
-
-/** 语音会话状态（SSE voice_state 载荷）；与 @wbfm/voice 状态机取值一致 */
-export const VOICE_STATES = ['idle', 'listening', 'thinking', 'speaking'] as const;
-export const voiceStateSchema = z.enum(VOICE_STATES);
-export type VoiceState = z.infer<typeof voiceStateSchema>;
+// 引擎/输入模式/会话状态已拆到 voice/engines.ts（v7.22），此处保持原导出路径不变。
+export * from './voice/engines';
 
 // ---------- 语音设置（PATCH 语义，全部可选） ----------
 
@@ -217,74 +198,8 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
   motionRotationSeconds: MOTION_ROTATION_SECONDS_DEFAULT,
 };
 
-/** POST /api/voice/asr 请求体（multipart 字段的 JSON 侧描述，供文档/校验复用） */
-export const voiceAsrRequestSchema = z.object({
-  /** WAV 字节（路由层从 multipart 取，此 schema 描述契约） */
-  sampleRate: z.number().int().min(8000).max(48000),
-});
-export type VoiceAsrRequest = z.infer<typeof voiceAsrRequestSchema>;
-
-export const voiceAsrResponseSchema = z.object({
-  text: z.string(),
-  lang: z.string().nullable(),
-});
-export type VoiceAsrResponse = z.infer<typeof voiceAsrResponseSchema>;
-
-/** POST /api/voice/tts（单句合成；v7.13 支持按角色取声） */
-export const voiceTtsRequestSchema = z.object({
-  text: z.string().min(1).max(2000),
-  speakerId: z.number().int().min(0).max(102).optional(),
-  speed: z.number().min(0.5).max(2).optional(),
-  avatarModelId: z.string().trim().min(1).max(128).optional(),
-});
-export type VoiceTtsRequest = z.infer<typeof voiceTtsRequestSchema>;
-
-/** 单个模型的下载/持久状态（GET models/status 的 downloads[kind]） */
-export const voiceModelDownloadSchema = z.object({
-  /** 是否存在活动下载任务 */
-  active: z.boolean(),
-  /** 与 voice_models 表 CHECK 约束一致 */
-  status: z.enum(['missing', 'downloading', 'ready', 'error']),
-  bytesTotal: z.number().int(),
-  bytesDone: z.number().int(),
-  error: z.string().nullable(),
-});
-export type VoiceModelDownload = z.infer<typeof voiceModelDownloadSchema>;
-
-/** 模型文件齐备性（磁盘 stat 结果）。tts 状态以当前选中模型为准，另附两套引擎明细 */
-export const voiceModelFileStatusSchema = z.object({
-  asrReady: z.boolean(),
-  ttsReady: z.boolean(),
-  asrMissing: z.array(z.string()),
-  ttsMissing: z.array(z.string()),
-  asrTotalBytes: z.number().int(),
-  ttsTotalBytes: z.number().int(),
-  /** 当前选中的 TTS 模型 */
-  activeTtsModel: z.enum(VOICE_TTS_MODELS),
-  /** 两套 TTS 各自的文件就绪情况（供设置页下载引导） */
-  ttsModels: z.array(
-    z.object({
-      model: z.enum(VOICE_TTS_MODELS),
-      label: z.string(),
-      totalBytes: z.number().int(),
-      ready: z.boolean(),
-      missing: z.array(z.string()),
-    }),
-  ),
-});
-export type VoiceModelFileStatus = z.infer<typeof voiceModelFileStatusSchema>;
-
-/** 模型状态查询结果（文件齐备性 + 下载任务状态）。tts 按模型分别上报。 */
-export const voiceModelStatusSchema = voiceModelFileStatusSchema.extend({
-  downloads: z.object({
-    asr: voiceModelDownloadSchema,
-    /** 当前选中 TTS 模型的下载任务（旧消费端兼容入口） */
-    tts: voiceModelDownloadSchema,
-    /** 两套 TTS 引擎各自的下载任务，key 为 VOICE_TTS_MODELS */
-    ttsByModel: z.record(voiceModelDownloadSchema),
-  }),
-});
-export type VoiceModelStatus = z.infer<typeof voiceModelStatusSchema>;
+// 请求/响应与模型状态契约已拆到 voice/requests.ts（v7.22），此处保持原导出路径不变。
+export * from './voice/requests';
 
 // ---------- 在线 TTS 凭据（write-only；读接口只返回脱敏状态） ----------
 
