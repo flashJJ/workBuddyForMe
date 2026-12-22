@@ -14,7 +14,7 @@ import {
   type MeetingRepository,
 } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
-import type { MeetingCreateInput, MeetingMode } from '@wbfm/shared/schemas';
+import type { MeetingMode } from '@wbfm/shared/schemas';
 import type { MeetingDetailView, MeetingRecord } from '@wbfm/shared/types';
 import { createRunEventBus, type RunEventBus } from '../agents/runtime/run-event-bus';
 import { submitMeetingTurn } from './turn/submit-meeting-turn';
@@ -24,6 +24,7 @@ import { createMeetingConclusionService } from './meeting-conclusion-service';
 import { createMeetingMemoryServiceExtension } from './memory/meeting-memory-service-extension';
 import { createMeetingKnowledgeService } from './knowledge/grant-service';
 import type { MeetingEvent, MeetingService, MeetingServiceDeps, SubmitTurnResult } from './meeting-types';
+import { assertMeetingMembers } from './service/meeting-member-guard';
 
 /** 会议事件总线缓冲：长连跨多轮，历史由落库回放，缓冲只兜订阅瞬间积压 */
 const MEETING_BUS_MAX_BUFFER = 200;
@@ -94,22 +95,6 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
     getMemberName: deps.getMemberName,
   });
 
-  function assertMembers(input: MeetingCreateInput): void {
-    const seen = new Set<string>();
-    for (const memberId of input.memberIds) {
-      if (seen.has(memberId)) throw new ApiError('VALIDATION_ERROR', '成员不能重复');
-      seen.add(memberId);
-      const name = deps.getMemberName(memberId);
-      if (!name) throw new ApiError('VALIDATION_ERROR', `成员不存在或已删除：${memberId}`);
-    }
-    if (input.knowledgeEnabled === true
-      && (!input.knowledgeBaseId || !knowledgeBases.findById(input.knowledgeBaseId))) {
-      throw ApiError.validation('所选知识库不存在');
-    }
-    // 会议共用模型必须可解析（成员未配模型时跟随系统默认，此处统一预检快速失败）
-    deps.resolveTarget(input.modelId ?? null);
-  }
-
   function publish(meetingId: string, event: MeetingEvent): void {
     const bus = buses.get(meetingId);
     if (bus) bus.publish(event);
@@ -118,7 +103,7 @@ export function createMeetingService(deps: MeetingServiceDeps): MeetingService {
 
   return {
     create(input) {
-      assertMembers(input);
+      assertMeetingMembers(input, deps, knowledgeBases);
       return repo.create({
         topic: input.topic,
         memberIds: input.memberIds,

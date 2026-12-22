@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ConversationSnapshot } from '@wbfm/core/share';
 import { serializeMarkdown } from './markdown-serializer';
-
-function baseSnapshot(overrides: Partial<ConversationSnapshot> = {}): ConversationSnapshot {
-  return {
-    conversationId: 'c1',
-    title: '技术方案讨论',
-    assistantName: '通用助手',
-    exportedAt: '2025-06-01T08:30:00.000Z',
-    appVersion: '0.4.0',
-    messages: [],
-    ...overrides,
-  };
-}
+import { baseSnapshot } from './__tests__/markdown-serializer-fixtures';
 
 describe('serializeMarkdown（M2）', () => {
   it('locale=en-US：框架文案英文、lang 化且不裸中文（助手名缺省走英文默认）', () => {

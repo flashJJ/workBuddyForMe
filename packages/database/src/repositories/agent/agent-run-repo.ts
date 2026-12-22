@@ -2,9 +2,7 @@ import {
   AGENT_BUDGET_DEFAULTS,
   agentHandoffPayloadSchema,
   type AgentBudget,
-  type AgentHandoffPayload,
   type AgentHandoffView,
-  type AgentRole,
   type AgentRunStatus,
   type AgentRunView,
   type ExecutorOutcome,
@@ -17,6 +15,18 @@ import {
   type AgentHandoffRow,
   type AgentRunRow,
 } from './agent-run-mappers';
+import {
+  TERMINAL_STATUSES,
+  type AgentHandoffAddFields,
+  type AgentRunCreateFields,
+  type AgentRunTokenPatch,
+} from './agent-run-repo-types';
+
+export type {
+  AgentHandoffAddFields,
+  AgentRunCreateFields,
+  AgentRunTokenPatch,
+} from './agent-run-repo-types';
 
 /**
  * 协作运行/交接仓储（v1.4 M1）。
@@ -24,39 +34,6 @@ import {
  * - agent_handoffs：角色交接流水，seq 由仓储在轮内自增，payload 经 zod 校验。
  * 状态机非法转移（终态后再写）由仓储拒绝，runner 是唯一写方。
  */
-
-export interface AgentRunCreateFields {
-  id?: string;
-  conversationId?: string | null;
-  flowRunId?: string | null;
-  nodeExecutionId?: string | null;
-  assistantId: string;
-  goal: string;
-  budget?: Partial<AgentBudget>;
-  /** v4.7 P1：续跑来源运行（新 run 指回中断 run） */
-  resumedFromRunId?: string | null;
-}
-
-export interface AgentHandoffAddFields {
-  id?: string;
-  runId: string;
-  roundNo: number;
-  fromRole: AgentRole;
-  toRole: AgentRole | 'user';
-  payload: AgentHandoffPayload;
-}
-
-export interface AgentRunTokenPatch {
-  promptTokens?: number;
-  completionTokens?: number;
-}
-
-const TERMINAL_STATUSES: ReadonlySet<AgentRunStatus> = new Set([
-  'done',
-  'failed',
-  'cancelled',
-  'budget_exceeded',
-]);
 
 export function createAgentRunRepository(db: DatabaseInstance) {
   const requireRunning = (id: string): AgentRunRow => {
