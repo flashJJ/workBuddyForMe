@@ -1,25 +1,16 @@
-import { createSubagentRunRepository, type DatabaseInstance } from '@wbfm/database';
+import { createSubagentRunRepository } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
-import type { AppSettings } from '@wbfm/shared/types';
-import type { WorkSignal } from '@wbfm/shared';
 import type {
   SubagentProviderInfo,
   SubagentRunInput,
-  SubagentRunStatus,
   SubagentRunView,
 } from '@wbfm/shared/schemas';
 import { SUBAGENT_CLI_PROVIDER_ID } from '@wbfm/shared/schemas';
-import type { ApprovalRegistry } from '../../work-signal/approval-registry';
 import { requestSubagentPermission } from './subagent-approval';
 import { isTerminalSubagentRun, subagentWorkSignal } from './subagent-signal';
-import type {
-  SubagentProvider,
-  SubagentProviderRegistry,
-  SubagentProviderResult,
-} from './subagent-provider';
-import { createCliSubagentProvider, type CliSubagentProviderOptions } from '../cli/cli-subagent-provider';
+import type { SubagentProvider, SubagentProviderResult } from './subagent-provider';
+import { createCliSubagentProvider } from '../cli/cli-subagent-provider';
 import { validateSubagentCwd } from '../cli/cli-command';
-import type { AuditService } from '../../governance/audit';
 import { authorizeSubagentRun } from './subagent-run-approval';
 import { recordSubagentPermission, recordSubagentPermissionRequested } from './subagent-audit';
 import { finalizeInternalFailure } from './subagent-internal-failure';
@@ -27,10 +18,11 @@ import {
   attachSubagentRunScope,
   cancelAllSubagentPending,
   cancelSubagentPending,
-  finishSubagentRunScope,
   type SubagentPendingRun,
 } from './subagent-run-scope';
-import type { DesktopRunControlRegistry } from '../../services/action-tickets/run-control';
+import type { SubagentRunServiceDeps } from './service/subagent-run-service-deps';
+import { createSubagentProviderRefresher } from './service/subagent-provider-refresh';
+import { createSubagentRunFinalizer } from './service/subagent-run-finalizer';
 
 /**
  * v2.11 外部代理运行服务：
@@ -42,34 +34,7 @@ const APPROVAL_TIMEOUT_MS = 5 * 60_000;
 
 type PendingRun = SubagentPendingRun;
 
-export interface SubagentRunServiceDeps {
-  db: DatabaseInstance;
-  providers: SubagentProviderRegistry;
-  approvals: ApprovalRegistry;
-  workSignals: { ingestSubagent(signal: WorkSignal): void };
-  sessionLog: {
-    record(input: {
-      scope: 'agent';
-      scopeId: string;
-      type: string;
-      payload: unknown;
-    }): unknown;
-  };
-  completions: { completeSubagent(run: SubagentRunView): void };
-  settings: { get(): AppSettings };
-  /** v2.13 M3：执行审计账本 */
-  audit?: AuditService;
-  /** 应用数据根目录（禁止作为 cwd） */
-  dataRoot: string;
-  /** v7.10 Task 5：统一 runControl（与 task/chat/flow 同一停止代际） */
-  desktopRunControl?: DesktopRunControlRegistry;
-  /** v7.10 Task 5：终态按代际清理未用票据 */
-  cancelRunTickets?: (runId: string, runGeneration?: number) => void;
-  /** 测试注入：替换真实 CLI 提供方 */
-  providerFactory?: (options: CliSubagentProviderOptions) => SubagentProvider;
-  /** 测试注入：审批等待上限 */
-  approvalTimeoutMs?: number;
-}
+export type { SubagentRunServiceDeps } from './service/subagent-run-service-deps';
 
 export function createSubagentRunService(deps: SubagentRunServiceDeps) {
   const repo = createSubagentRunRepository(deps.db);
@@ -77,90 +42,21 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
   const waiters = new Map<string, Array<(run: SubagentRunView) => void>>();
   const factory = deps.providerFactory ?? createCliSubagentProvider;
   const approvalTimeoutMs = deps.approvalTimeoutMs ?? APPROVAL_TIMEOUT_MS;
-  let unregister: (() => void) | null = null;
-  let registeredSignature: string | null = null;
-
-  function refresh(): void {
-    const settings = deps.settings.get();
-    const command = (settings.subagentCliCommand ?? '').trim();
-    const args = settings.subagentCliArgs ?? [];
-    const enabled = settings.subagentCliEnabled === true && command !== '';
-    if (!enabled) {
-      unregister?.();
-      unregister = null;
-      registeredSignature = null;
-      // 关闭即取消在途运行（审批等待与运行中一并收敛为 cancelled；推进统一 runControl 代际）
-      for (const [id, entry] of pending) cancelSubagentPending(deps, id, entry);
-      return;
-    }
-    const signature = JSON.stringify([
-      command,
-      args,
-      settings.subagentCliTimeoutMs,
-      settings.subagentCliMaxOutputBytes,
-      settings.sandboxSettings ?? null,
-    ]);
-    if (signature === registeredSignature) return;
-    unregister?.();
-    unregister = deps.providers.register(
-      factory({
-        id: SUBAGENT_CLI_PROVIDER_ID,
-        label: '本地 CLI 外部代理',
-        command,
-        args,
-        timeoutMs: settings.subagentCliTimeoutMs ?? 600_000,
-        maxOutputBytes: settings.subagentCliMaxOutputBytes ?? 2_097_152,
-      }),
-    );
-    registeredSignature = signature;
-  }
-
-  function notifySettled(run: SubagentRunView): void {
-    for (const resolve of waiters.get(run.id) ?? []) resolve(run);
-    waiters.delete(run.id);
-  }
-
-  function finalize(
-    run: SubagentRunView,
-    result: SubagentProviderResult,
-  ): void {
-    const status: SubagentRunStatus =
-      result.errorCode === 'budget_exceeded' ? 'budget_exceeded' : result.status;
-    const updated = repo.finish(run.id, {
-      status,
-      summary: result.summary || null,
-      errorCode: result.status === 'done' ? null : (result.errorCode ?? null),
-      errorMessage: result.status === 'done' ? null : (result.error ?? null),
-      outputBytes: result.outputBytes ?? 0,
-    });
-    const pendingEntry = pending.get(run.id);
-    pending.delete(run.id);
-    finishSubagentRunScope(pendingEntry);
-    if (updated) {
-      deps.sessionLog.record({
-        scope: 'agent',
-        scopeId: run.id,
-        type: 'subagent_finished',
-        payload: {
-          status,
-          errorCode: updated.errorCode,
-          outputBytes: updated.outputBytes,
-          summary: updated.summary?.slice(0, 500) ?? null,
-        },
-      });
-      const outcome = status === 'done' ? 'succeeded' : status === 'cancelled' ? 'cancelled' : 'failed';
-      deps.workSignals.ingestSubagent(
-        subagentWorkSignal(updated, outcome, null, updated.errorMessage, updated.endedAt),
-      );
-      deps.completions.completeSubagent(updated);
-      notifySettled(updated);
-    }
-  }
-
-  function finishCancelled(run: SubagentRunView, error: string, errorCode: string): void {
-    finalize(run, { status: 'cancelled', summary: '', error, errorCode, outputBytes: 0 });
-  }
-
+  const refresh = createSubagentProviderRefresher({
+    settings: deps.settings,
+    providers: deps.providers,
+    pending,
+    providerFactory: factory,
+    cancelPending: (id, entry) => cancelSubagentPending(deps, id, entry),
+  });
+  const { notifySettled, finalize, finishCancelled } = createSubagentRunFinalizer({
+    repo,
+    pending,
+    waiters,
+    sessionLog: deps.sessionLog,
+    workSignals: deps.workSignals,
+    completions: deps.completions,
+  });
   async function execute(
     run: SubagentRunView,
     provider: SubagentProvider,

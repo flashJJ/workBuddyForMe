@@ -1,65 +1,9 @@
 // @vitest-environment jsdom
-import * as React from 'react';
 import { describe, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { MessageKey } from '@wbfm/shared/i18n';
 import type { InteractionEvent, Scene } from '@wbfm/shared/schemas';
-import { useScriptDirector, type ScriptControllerHandle, type ScriptCueContext } from './use-script-director';
-
-function cueCtx(): ScriptCueContext {
-  return {
-    hour: 12,
-    relationshipLevel: 'partner',
-    mood: 'normal',
-    emotionEnabled: true,
-    linesEnabled: true,
-    doNotDisturb: { enabled: true, startHour: 23, endHour: 6 },
-    busy: false,
-    sleeping: false,
-    faceAway: false,
-  };
-}
-
-function setup(enabled = true, strict = false, withBehavior = false, triggersEnabled?: boolean) {
-  const calls: string[] = [];
-  const subtitles: MessageKey[] = [];
-  const controller: ScriptControllerHandle = {
-    playSquash: () => calls.push('squash'),
-    tap: () => calls.push('tap'),
-    flashExpression: (tag) => calls.push(`expression:${tag}`),
-    ...(withBehavior
-      ? {
-          playBehavior: (behavior: string) => {
-            calls.push(`behavior:${behavior}`);
-            return true;
-          },
-          playBehaviorNow: (behavior: string) => {
-            calls.push(`behaviorNow:${behavior}`);
-            return true;
-          },
-          stopBehavior: (behavior?: string, clearQueue?: boolean) => {
-            calls.push(`stop:${behavior ?? '-'}:${String(clearQueue)}`);
-            return true;
-          },
-        }
-      : {}),
-    setSeat: (mode) => calls.push(`seat:${String(mode)}`),
-  };
-  const wrapper = strict
-    ? ({ children }: { children: React.ReactNode }) => <React.StrictMode>{children}</React.StrictMode>
-    : undefined;
-  const hook = renderHook(
-    () =>
-      useScriptDirector({
-        enabled,
-        triggersEnabled,
-        getController: () => controller,
-        showSubtitle: (key) => subtitles.push(key),
-      }),
-    { wrapper },
-  );
-  return { ...hook, calls, subtitles };
-}
+import { useScriptDirector, type ScriptControllerHandle } from './use-script-director';
+import { cueCtx, setup } from './__tests__/use-script-director-fixtures';
 
 describe('useScriptDirector（T0.7 开关接线）', () => {
   it('有场景的触摸事件走 Director，输出视觉 cue 与台词', () => {

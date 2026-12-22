@@ -1,22 +1,16 @@
+import { createAssistantRepository } from '@wbfm/database';
 import {
-  buildTrigramQuery,
-  createAssistantRepository,
-  type DatabaseInstance,
-} from '@wbfm/database';
-import {
-  OPERATOR_SEARCH_FTS_LIMIT,
-  OPERATOR_SEARCH_FTS_MAX_TERMS,
   OPERATOR_SEARCH_ITEM_MAX_CHARS,
   OPERATOR_SEARCH_MAX_CHARS,
   OPERATOR_SEARCH_MAX_ITEMS,
   OPERATOR_SEARCH_MIN_OVERLAP,
-  OPERATOR_SEARCH_SCAN_LIMIT,
   OPERATOR_SEARCH_WINDOW_DAYS,
 } from '@wbfm/shared/constants';
 import type { AppSettings } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { createSettingsService } from '../../services/settings/settings-service';
 import { clip, firstSentence, relativeLabel } from './operator-shared';
+import { searchByScan, searchFtsRounds, type RawMessageRow } from './operator-search-sources';
 
 /**
  * v5.12 按需细看：按当前用户消息，在最近 90 天的跨会话用户消息里找相似片段。
@@ -43,15 +37,6 @@ export interface OperatorSnippet {
   title: string;
   at: string;
   content: string;
-}
-
-interface RawMessageRow {
-  id: string;
-  conversation_id: string;
-  assistant_id: string;
-  title: string;
-  content: string;
-  created_at: string;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -100,103 +85,6 @@ function assistantNamesOf(deps: ServiceDeps): Map<string, string> {
   );
 }
 
-/** FTS 召回：查询 ≥3 字时用 trigram 候选；表缺失或查询构造失败时返回空 */
-function searchByFts(
-  deps: ServiceDeps,
-  options: OperatorSearchOptions,
-  sinceIso: string,
-  excludedConversations: string[] = [],
-): RawMessageRow[] {
-  const match = buildTrigramQuery(options.query, OPERATOR_SEARCH_FTS_MAX_TERMS);
-  if (!match) return [];
-  // 上一轮已覆盖的会话不再参与，避免单个长会话占满 top-N 后把其他会话挤出候选
-  const exclusion = excludedConversations.length
-    ? `AND m.conversation_id NOT IN (${excludedConversations
-        .map((_, index) => `@c${index}`)
-        .join(',')})`
-    : '';
-  const params: Record<string, unknown> = {
-    match,
-    since: sinceIso,
-    exclude: options.conversationId ?? '',
-    limit: OPERATOR_SEARCH_FTS_LIMIT,
-  };
-  excludedConversations.forEach((id, index) => {
-    params[`c${index}`] = id;
-  });
-  try {
-    return deps.db
-      .prepare(
-        `SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
-           FROM messages_fts
-           JOIN messages m ON m.rowid = messages_fts.rowid
-           JOIN conversations c ON c.id = m.conversation_id
-          WHERE messages_fts MATCH @match
-            AND m.role = 'user'
-            AND m.created_at >= @since
-            AND m.conversation_id <> @exclude
-            ${exclusion}
-            AND length(m.content) BETWEEN 4 AND 2000
-          ORDER BY bm25(messages_fts)
-          LIMIT @limit`,
-      )
-      .all(params) as RawMessageRow[];
-  } catch (error) {
-    console.warn(
-      `[wbfm] 消息 FTS 检索失败，回退 2-gram 扫描：${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-    return [];
-  }
-}
-
-/**
- * 分轮召回：bm25 偏爱短文档，单个长会话可能占满 80 条候选。
- * 每轮把已出现的会话排除后再取下一批，直到凑够目标条数、结果不足一页或达到轮数上限。
- */
-function searchFtsRounds(
-  deps: ServiceDeps,
-  options: OperatorSearchOptions,
-  sinceIso: string,
-): RawMessageRow[] {
-  const rows: RawMessageRow[] = [];
-  const conversations = new Set<string>();
-  for (let round = 0; round < 3; round += 1) {
-    const batch = searchByFts(deps, options, sinceIso, [...conversations]);
-    if (batch.length === 0) break;
-    rows.push(...batch);
-    for (const row of batch) conversations.add(row.conversation_id);
-    if (batch.length < OPERATOR_SEARCH_FTS_LIMIT) break;
-    if (conversations.size >= OPERATOR_SEARCH_MAX_ITEMS) break;
-  }
-  return rows;
-}
-
-/** 2-gram 保底：最近 90 天最多 600 条用户消息 */
-function searchByScan(
-  deps: ServiceDeps,
-  options: OperatorSearchOptions,
-  sinceIso: string,
-): RawMessageRow[] {
-  return deps.db
-    .prepare(
-      `SELECT m.id, m.conversation_id, c.assistant_id, c.title, m.content, m.created_at
-         FROM messages m
-         JOIN conversations c ON c.id = m.conversation_id
-        WHERE m.role = 'user'
-          AND m.created_at >= ?
-          AND m.conversation_id <> ?
-          AND length(m.content) BETWEEN 4 AND 2000
-        ORDER BY m.created_at DESC
-        LIMIT ?`,
-    )
-    .all(
-      sinceIso,
-      options.conversationId ?? '',
-      OPERATOR_SEARCH_SCAN_LIMIT,
-    ) as RawMessageRow[];
-}
 
 function scoreRows(
   rows: RawMessageRow[],
