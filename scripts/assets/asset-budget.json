@@ -13,6 +13,6 @@
     "preferredFormat": "image/webp"
   },
   "installer": {
-    "maxMb": 300
+    "maxMb": 700
   }
 }
