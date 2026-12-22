@@ -1,68 +1,20 @@
 import * as THREE from 'three';
-import type { VRM } from '@pixiv/three-vrm';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MOTION_CONTENT, type MotionContent } from '@wbfm/motion';
 import type { AttentionTarget } from '@wbfm/shared/schemas';
-import { createVrmSkeleton } from '../../animation/adapters/vrm';
 import { ROOT_MOTIONS, type RootMotionSampler } from '../../animation/adapters/vrm-root';
 import type { BehaviorDefinition } from '../../animation/contracts';
 import { armFrameAudit } from '../../animation/arms/solver';
 import type { NormalizedBoneRef } from '../../pose/bones';
-import { VrmPoseLayer } from '../vrm-pose-layer';
 import { VrmPoseTrace } from '../vrm-pose-trace';
 import { sampleControllerTrace } from '../pose-trace-wiring';
+import { makeRig, tick } from './pose-layer/vrm-pose-layer-prop-fixtures';
 
 /**
  * 持物姿态与行为的抢占关系：
  * - 无行为时，prop-hold 会把右臂摆到持物方向；
  * - 行为已摆到右臂时（如托腮/伏案），整臂让给行为，只补手指握型。
  */
-function makeRig(content?: MotionContent): {
-  layer: VrmPoseLayer;
-  scene: THREE.Object3D;
-  rightUpperArm: THREE.Object3D;
-  indexProximal: THREE.Object3D;
-} {
-  const scene = new THREE.Object3D();
-  scene.rotation.y = Math.PI;
-  const bones = new Map<string, NormalizedBoneRef>();
-  const nodes = new Map<string, THREE.Object3D>();
-  const add = (name: string, parent: string | null, pos: [number, number, number]) => {
-    const node = new THREE.Object3D();
-    node.position.set(...pos);
-    (parent ? nodes.get(parent)! : scene).add(node);
-    nodes.set(name, node);
-    bones.set(name, { name, node, baseQuat: node.quaternion.clone() });
-  };
-  add('spine', null, [0, 0.95, 0]);
-  add('neck', 'spine', [0, 0.3, 0]);
-  add('head', 'neck', [0, 0.1, 0]);
-  add('rightShoulder', 'spine', [-0.05, 0.2, 0]);
-  add('rightUpperArm', 'rightShoulder', [-0.12, 0, 0]);
-  add('rightLowerArm', 'rightUpperArm', [-0.26, 0, 0]);
-  add('rightHand', 'rightLowerArm', [-0.25, 0, 0]);
-  add('rightIndexProximal', 'rightHand', [-0.02, 0, 0]);
-  add('rightIndexIntermediate', 'rightIndexProximal', [-0.02, 0, 0]);
-
-  const skeleton = createVrmSkeleton(bones);
-  skeleton.capture();
-  const layer = new VrmPoseLayer({ scene, lookAt: null } as unknown as VRM, bones, content);
-  layer.captureBase();
-  return {
-    layer,
-    scene,
-    rightUpperArm: nodes.get('rightUpperArm')!,
-    indexProximal: nodes.get('rightIndexProximal')!,
-  };
-}
-
-function tick(layer: VrmPoseLayer, frames: number): void {
-  for (let i = 0; i < frames; i += 1) {
-    layer.resetOverlayBones();
-    layer.captureMixerPose();
-    layer.applyHeadOverlay(i / 30, true, 1 / 30, 1);
-  }
-}
 
 describe('VrmPoseLayer 同帧 OrientationFrame（v7.7 TR-1.6）', () => {
   it('本帧 root.yaw 同时进入 frameYaw 与 scene.rotation.y，不落后一帧', () => {

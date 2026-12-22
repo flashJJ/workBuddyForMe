@@ -11,7 +11,7 @@ import { boundsLag } from './identity';
 import {
   buildAnchorSnapshot,
   createAnchorRecord,
-  diagnoseTickFailure, evaluateLag, isNearAnchorTarget, prepareAnchorAttach,
+  diagnoseTickFailure, evaluateLag, isNearAnchorTarget,
   recheckAnchorObservation,
   resolveTickTarget, safeWindowBounds as safeBounds, sameAnchorTarget, validateResumeObservation,
 } from './tracker-helpers';
@@ -24,8 +24,8 @@ import type {
   WindowAnchorTrackWindow,
   WindowAnchorTrackerDeps,
 } from './contracts';
-const DEFAULT_IDENTITY_RECHECK_MS = 500;
-const HEARTBEAT_MS = 500;
+import { DEFAULT_IDENTITY_RECHECK_MS, HEARTBEAT_MS, emitAnchorState, prepareAttachForTracker,
+  resolveTrackerNow, resolveTrackerPid, shouldPauseTracker, writeAnchorBounds } from './tracker-runtime';
 export class WindowAnchorTracker {
   private readonly budget: AnchorBudgetProposal;
   private readonly followIntervalMs: number;
@@ -52,23 +52,7 @@ export class WindowAnchorTracker {
   attach(input: WindowAnchorAttachInput): boolean {
     if (!input?.win || input.win.isDestroyed()) return this.failAttach('window-closed');
     if (this.anchor) this.detach('replaced');
-    const size = this.deps.getFixedSize();
-    const prepared = prepareAnchorAttach(
-      {
-        hwnd: input.hwnd,
-        ...(input.edge ? { edge: input.edge } : {}),
-        ...(input.preferredOffsetDip ? { preferredOffsetDip: input.preferredOffsetDip } : {}),
-      },
-      {
-        ownPid: this.ownPid(),
-        size: { width: size.width, height: size.height },
-        budget: this.budget,
-        monitorVersion: this.monitorVersion,
-        probeWindow: this.deps.probeWindow,
-        resolveMonitor: this.deps.resolveMonitor,
-        ...(this.deps.exclusionZonesDip ? { exclusionZonesDip: this.deps.exclusionZonesDip } : {}),
-      },
-    );
+    const { size, prepared } = prepareAttachForTracker(this.deps, this.budget, this.monitorVersion, input, resolveTrackerPid(this.deps));
     if (!prepared.ok) return this.failAttach(prepared.reason);
     let motionId: string | null = null;
     if (this.deps.beginMotion) {
@@ -86,7 +70,7 @@ export class WindowAnchorTracker {
       identity: prepared.identity,
       candidate: prepared.candidate,
       size: { width: size.width, height: size.height },
-      attachedAt: this.now(),
+      attachedAt: resolveTrackerNow(this.deps),
     });
     this.candidate = prepared.candidate;
     this.win = input.win;
@@ -97,20 +81,20 @@ export class WindowAnchorTracker {
     this.lagSince = null;
     this.identityVerified = true;
     this.currentMonitorKey = prepared.monitorKey;
-    this.nextIdentityCheckAt = this.now() + this.identityRecheckMs;
+    this.nextIdentityCheckAt = resolveTrackerNow(this.deps) + this.identityRecheckMs;
     this.lastBounds = safeBounds(input.win);
     this.lastTarget = { ...prepared.candidate.petRectDip }; this.lastWrittenTarget = null;
     this.lastPetGeneration = petWindowGeneration;
-    if (this.shouldPause()) { // 暂停矩阵命中：保留锚点但不写窗，条件解除后再恢复。
+    if (shouldPauseTracker(this.deps)) { // 暂停矩阵命中：保留锚点但不写窗，条件解除后再恢复。
       this.status = 'paused'; this.reason = 'paused';
       this.deps.log?.(`anchor attach paused edge=${prepared.candidate.edge} gen=${generation}`);
-      this.emitState(); return true;
+      emitAnchorState(this.deps, this.getSnapshot()); return true;
     }
     this.status = 'attached';
     this.reason = null;
     this.deps.log?.(`anchor attach edge=${prepared.candidate.edge} gen=${generation}`);
-    this.emitState();
-    this.nextHeartbeatAt = this.now() + HEARTBEAT_MS;
+    emitAnchorState(this.deps, this.getSnapshot());
+    this.nextHeartbeatAt = resolveTrackerNow(this.deps) + HEARTBEAT_MS;
     this.startTimer(generation);
     // 复用旧坐边控制器语义：吸附后立即对齐一次，之后按 50ms 跟随。
     this.tick(generation);
@@ -121,23 +105,23 @@ export class WindowAnchorTracker {
     this.clearTimer();
     this.status = 'paused';
     this.reason = reason;
-    this.emitState();
+    emitAnchorState(this.deps, this.getSnapshot());
     return true;
   }
   resume(): boolean {
     if (this.status !== 'paused' || !this.anchor) return false;
-    if (this.shouldPause()) return false;
+    if (shouldPauseTracker(this.deps)) return false;
     const anchor = this.anchor;
     const check = validateResumeObservation(
-      this.deps.probeWindow(anchor.hwnd), anchor.identity, this.ownPid(), this.deps.resolveMonitor,
+      this.deps.probeWindow(anchor.hwnd), anchor.identity, resolveTrackerPid(this.deps), this.deps.resolveMonitor,
     );
     if (!check.ok) return this.detachAndFalse(check.reason);
     this.currentMonitorKey = check.monitorKey;
-    this.nextIdentityCheckAt = this.now() + this.identityRecheckMs;
+    this.nextIdentityCheckAt = resolveTrackerNow(this.deps) + this.identityRecheckMs;
     this.retries = 0; this.unsettledSince = null; this.lagSince = null; this.lastWrittenTarget = null;
     this.status = 'attached'; this.reason = null;
-    this.emitState();
-    this.nextHeartbeatAt = this.now() + HEARTBEAT_MS;
+    emitAnchorState(this.deps, this.getSnapshot());
+    this.nextHeartbeatAt = resolveTrackerNow(this.deps) + HEARTBEAT_MS;
     this.startTimer(anchor.anchorGeneration);
     return true;
   }
@@ -163,13 +147,13 @@ export class WindowAnchorTracker {
     if (petGen !== undefined && petGen !== anchor.petWindowGeneration) {
       return this.detach('window-generation-change');
     }
-    const now = this.now();
+    const now = resolveTrackerNow(this.deps);
     if (now >= this.nextIdentityCheckAt) {
       this.nextIdentityCheckAt = now + this.identityRecheckMs;
-      if (this.shouldPause()) { this.pause('paused'); return; }
+      if (shouldPauseTracker(this.deps)) { this.pause('paused'); return; }
       const obs = this.deps.probeWindow(anchor.hwnd);
       if (!obs) return this.failRead(generation, 'window-invalid');
-      const check = recheckAnchorObservation(obs, anchor.identity, this.ownPid());
+      const check = recheckAnchorObservation(obs, anchor.identity, resolveTrackerPid(this.deps));
       if (!check.ok) return this.detach(check.reason);
       this.identityVerified = true;
     }
@@ -193,21 +177,21 @@ export class WindowAnchorTracker {
       budget: this.budget,
       ...(this.deps.exclusionZonesDip ? { exclusionZonesDip: this.deps.exclusionZonesDip } : {}),
     });
-    if (!next.ok) return this.detach(diagnoseTickFailure(this.deps.probeWindow(anchor.hwnd), anchor.identity, this.ownPid(), next.reason));
+    if (!next.ok) return this.detach(diagnoseTickFailure(this.deps.probeWindow(anchor.hwnd), anchor.identity, resolveTrackerPid(this.deps), next.reason));
     this.monitorVersion = next.nextMonitorVersion;
     this.currentMonitorKey = next.nextMonitorKey;
     anchor.coordinateVersion = { ...next.coordinateVersion }; anchor.petSize = { width: fixed.width, height: fixed.height };
     const sameTarget = sameAnchorTarget(this.lastWrittenTarget, next.target);
     let actual = safeBounds(this.win);
     if (!sameTarget || !isNearAnchorTarget(actual, next.target)) { // 目标未变且实际已在位时跳过冗余写入
-      if (!this.writeBounds(next.target)) return this.detach('write-failed');
+      if (!writeAnchorBounds(this.deps, this.win, this.motionId, next.target)) return this.detach('write-failed');
       this.lastWrittenTarget = { ...next.target }; actual = safeBounds(this.win);
     }
     this.lastBounds = actual; this.lastTarget = { ...next.target };
     if (!actual) return this.detach('window-closed');
     this.trackLag(actual, next.target, now);
     if (this.status === 'attached' && now >= this.nextHeartbeatAt) {
-      this.nextHeartbeatAt = now + HEARTBEAT_MS; this.emitState(); // 供渲染层 1.5s stale 守卫续期
+      this.nextHeartbeatAt = now + HEARTBEAT_MS; emitAnchorState(this.deps, this.getSnapshot()); // 供渲染层 1.5s stale 守卫续期
     }
   }
   private trackLag(actual: DipRect, target: DipRect, now: number): void {
@@ -221,7 +205,7 @@ export class WindowAnchorTracker {
     this.lagSince = next.state.lagSince;
     if (next.detach) return this.detach(next.detach);
     if (next.settled && !this.settledEmitted) {
-      this.settledEmitted = true; this.deps.onSettle?.(this.win!); this.emitState();
+      this.settledEmitted = true; this.deps.onSettle?.(this.win!); emitAnchorState(this.deps, this.getSnapshot());
     }
   }
   private failRead(generation: number, reason: WindowAnchorDetachReason): void {
@@ -231,22 +215,7 @@ export class WindowAnchorTracker {
       this.detach(reason);
       return;
     }
-    this.emitState();
-  }
-  private writeBounds(bounds: DipRect): boolean {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return false;
-    try {
-      if (this.deps.applyBounds && this.motionId) {
-        return this.deps.applyBounds(win, this.motionId, bounds);
-      }
-      if (win.setBounds) win.setBounds(bounds);
-      else if (win.setPosition) win.setPosition(bounds.x, bounds.y);
-      else return false;
-      return true;
-    } catch {
-      return false;
-    }
+    emitAnchorState(this.deps, this.getSnapshot());
   }
   private startTimer(generation: number): void {
     this.clearTimer();
@@ -278,19 +247,12 @@ export class WindowAnchorTracker {
     this.status = 'detached';
     this.reason = reason;
     this.deps.log?.(`anchor detach reason=${reason}`);
-    this.emitState();
+    emitAnchorState(this.deps, this.getSnapshot());
   }
   private detachAndFalse(reason: WindowAnchorDetachReason): false { this.detach(reason); return false; }
   private failAttach(reason: WindowAnchorDetachReason): false {
     this.status = 'detached'; this.reason = reason; this.identityVerified = false;
-    this.emitState();
+    emitAnchorState(this.deps, this.getSnapshot());
     return false;
   }
-  private emitState(): void {
-    try { this.deps.onStateChange?.(this.getSnapshot()); } catch { /* 诊断回调失败不影响锚点状态机 */ }
-  }
-  /** 暂停判定失败按保守策略暂停，避免在未知环境下继续移动。 */
-  private shouldPause(): boolean { try { return this.deps.shouldPause?.() === true; } catch { return true; } }
-  private ownPid(): number { return this.deps.getOwnPid?.() ?? process.pid; }
-  private now(): number { return this.deps.now?.() ?? Date.now(); }
 }
