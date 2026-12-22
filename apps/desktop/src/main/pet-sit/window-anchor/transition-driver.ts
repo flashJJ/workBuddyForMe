@@ -4,53 +4,23 @@
  * - 水平安全点移动后以 reposition 重定位（不伪装垂直行走）；跨屏/不可达由 planner 取消；
  * - 所有定时回调绑定 runGeneration + petWindowGeneration；用户接管/停止/旧代际后不得再写窗。
  */
-import type { AnchorEdge, DipRect } from '../window-anchor-types';
+import type { DipRect } from '../window-anchor-types';
 import type { PetWindowAnchorReason } from '@wbfm/shared/pet';
 import type { EdgeTransitionPlan } from './transition';
 import type { WindowEdgeTransitionEvent } from './transition-events';
+import {
+  safeBounds,
+  type TransitionDriveWindow,
+  type TransitionStartMeta,
+  type WindowEdgeTransitionDriverDeps,
+} from './transition/transition-driver-contracts';
 
-export interface TransitionDriveWindow {
-  isDestroyed(): boolean;
-  getBounds(): DipRect;
-  setBounds?(bounds: DipRect): void;
-  setPosition?(x: number, y: number): void;
-}
-
-export interface WindowEdgeTransitionDriverDeps {
-  beginMotion?: (win: TransitionDriveWindow) => string | null;
-  endMotion?: (movementId: string) => void;
-  applyBounds?: (win: TransitionDriveWindow, movementId: string, bounds: DipRect) => boolean;
-  fadeOut?: (win: TransitionDriveWindow) => void;
-  fadeIn?: (win: TransitionDriveWindow) => void;
-  getPetWindowGeneration?: () => number;
-  now?: () => number;
-  setInterval?: typeof setInterval;
-  clearInterval?: typeof clearInterval;
-  intervalMs?: number;
-  maxSpeedDipPerSec?: number;
-  onStateChange?: (event: WindowEdgeTransitionEvent) => void;
-}
-
-export interface TransitionStartMeta {
-  edge: AnchorEdge;
-  anchorGeneration: number;
-  petWindowGeneration: number;
-}
-
-/** 仲裁停止原因 → 共享锚点事件原因（写失败/代际/关闭等保留准确语义，预抢占视为用户接管）。 */
-export function mapMotionStopToAnchorReason(
-  reason: 'preempted' | 'window-changed' | 'close' | 'stopped' | 'display-changed' | 'error' | 'quit',
-): PetWindowAnchorReason {
-  switch (reason) {
-    case 'error': return 'write-failed';
-    case 'window-changed': return 'window-generation-change';
-    case 'display-changed': return 'display-changed';
-    case 'close': return 'window-closed';
-    case 'quit': return 'stopped';
-    case 'preempted': return 'user-takeover';
-    default: return 'stopped';
-  }
-}
+export { mapMotionStopToAnchorReason } from './transition/transition-driver-contracts';
+export type {
+  TransitionDriveWindow,
+  TransitionStartMeta,
+  WindowEdgeTransitionDriverDeps,
+} from './transition/transition-driver-contracts';
 
 export class WindowEdgeTransitionDriver {
   private readonly intervalMs: number;
@@ -255,15 +225,5 @@ export class WindowEdgeTransitionDriver {
       timestamp: this.deps.now?.() ?? Date.now(),
     };
     try { this.deps.onStateChange?.(event); } catch { /* 状态回调失败不影响移动 */ }
-  }
-}
-
-function safeBounds(win: TransitionDriveWindow): DipRect | null {
-  try {
-    const b = win.getBounds();
-    return [b.x, b.y, b.width, b.height].every((n) => typeof n === 'number' && Number.isFinite(n))
-      ? { ...b } : null;
-  } catch {
-    return null;
   }
 }

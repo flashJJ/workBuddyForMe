@@ -18,6 +18,7 @@ import { BACKUP_TRACK_KEYS as TRACK_KEYS, BACKUP_TRACK_ORDER as TRACK_ORDER } fr
 import { BackupHistoryCard } from './backup-history-card';
 import { BackupRestoreSection } from './backup-restore-section';
 import { RunRetentionPanel } from '../retention/run-retention-panel';
+import { BackupModeOptions } from './backup-mode-options';
 
 function parseReportHeader(raw: string | null): BackupExportReport | null {
   if (!raw) return null;
@@ -140,56 +141,13 @@ export function BackupPanel() {
 
       {/* 导出区域 */}
       <div className="space-y-3 rounded-md border bg-ui-row p-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-4 text-sm">
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="radio"
-                name="backup-mode"
-                className="h-4 w-4"
-                checked={mode === 'full'}
-                onChange={() => setMode('full')}
-                disabled={exporting}
-              />
-              {t('settingsBackup.modeFull')}
-            </label>
-            <label
-              className={
-                incrementalAvailable
-                  ? 'flex cursor-pointer items-center gap-2'
-                  : 'flex cursor-not-allowed items-center gap-2 opacity-50'
-              }
-            >
-              <input
-                type="radio"
-                name="backup-mode"
-                className="h-4 w-4"
-                checked={mode === 'incremental'}
-                onChange={() => setMode('incremental')}
-                disabled={exporting || !incrementalAvailable}
-              />
-              {t('settingsBackup.modeIncremental')}
-            </label>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {mode === 'incremental'
-              ? t('settingsBackup.incrementalHint')
-              : t('settingsBackup.fullHint')}
-          </p>
-          {tail && (
-            <p className="text-xs text-muted-foreground">
-              {t('settingsBackup.chainTail', {
-                kind: t(
-                  tail.kind === 'full'
-                    ? 'settingsBackup.chain.full'
-                    : 'settingsBackup.chain.incremental',
-                ),
-                sequence: tail.sequence,
-                time: new Date(tail.at).toLocaleString(),
-              })}
-            </p>
-          )}
-        </div>
+        <BackupModeOptions
+          mode={mode}
+          exporting={exporting}
+          incrementalAvailable={incrementalAvailable}
+          tail={tail}
+          onModeChange={setMode}
+        />
         <Label>{t('settingsBackup.selectTracks')}</Label>
         <div className="grid gap-2 sm:grid-cols-2">
           {TRACK_ORDER.map((track) => (
