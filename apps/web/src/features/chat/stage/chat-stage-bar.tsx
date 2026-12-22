@@ -14,17 +14,13 @@ import { cn } from '@/lib/utils';
 import { StagePlanEditorDialog } from './stage-plan-editor-dialog';
 import { StageBarCompact } from './stage-bar-compact';
 import { useStagePlan } from './use-stage-plan';
+import {
+  resolveEffectiveStageModelLabel,
+  useNarrowViewport,
+  type ChatStageBarProps,
+} from './chat-stage-bar-support';
 
-export interface ChatStageBarProps {
-  conversationId: string;
-  streaming: boolean;
-  draft: string;
-  conversationModelId: string | null;
-  assistantModelId: string | null;
-  defaultModelId: string | null;
-  /** 载入任务文本：只写入输入框，不自动发送 */
-  onTaskPrepared: (text: string) => void;
-}
+export type { ChatStageBarProps } from './chat-stage-bar-support';
 
 /** v2.20 M5：对话顶部阶段条（切换/编辑/载入任务/本会话模型）。 */
 export function ChatStageBar({
@@ -43,22 +39,8 @@ export function ChatStageBar({
   const { data: allSkills } = useSkills();
   const [editing, setEditing] = React.useState(false);
   const [editorError, setEditorError] = React.useState<string | null>(null);
-  // v2.23：<1280px 默认折叠成单行，把横向空间让给正文；展开后本次会话内保持
-  const [narrow, setNarrow] = React.useState(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(max-width: 1279px)').matches,
-  );
+  const narrow = useNarrowViewport();
   const [barExpanded, setBarExpanded] = React.useState(false);
-
-  React.useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia('(max-width: 1279px)');
-    const sync = () => setNarrow(query.matches);
-    query.addEventListener('change', sync);
-    return () => query.removeEventListener('change', sync);
-  }, []);
 
   if (!plan) return null;
 
@@ -66,13 +48,13 @@ export function ChatStageBar({
   const skills = (allSkills ?? []).filter((skill) => skill.enabled && skill.manifest !== null);
   const activeStep = plan.activeStep === null ? null : plan.steps[plan.activeStep] ?? null;
   const busy = save.isPending || prepare.isPending;
-  const effectiveModelId = conversationModelId ?? assistantModelId ?? defaultModelId;
-  const effectiveModel = models.find((model) => model.id === effectiveModelId);
-  const effectiveLabel = conversationModelId
-    ? effectiveModel
-      ? `${effectiveModel.displayName}（${effectiveModel.modelId}）`
-      : conversationModelId
-    : `${t('chat.stagePlan.followAssistant')}${effectiveModel ? ` · ${effectiveModel.displayName}` : ''}`;
+  const effectiveLabel = resolveEffectiveStageModelLabel({
+    followLabel: t('chat.stagePlan.followAssistant'),
+    models,
+    conversationModelId,
+    assistantModelId,
+    defaultModelId,
+  });
 
   const persist = async (next: StagePlan, successText?: string): Promise<boolean> => {
     try {

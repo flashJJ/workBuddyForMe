@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { MCP_CANCEL_GRACE_MS, MCP_EXIT_GRACE_MS } from '@wbfm/shared/constants';
+import { MCP_CANCEL_GRACE_MS } from '@wbfm/shared/constants';
 import {
   decodeMessage,
   encodeMessage,
@@ -10,33 +10,18 @@ import {
 } from './jsonrpc';
 import { McpRequestError } from './call/result';
 import { buildSpawnCommand, buildStdioEnv } from './call/stdio-spawn';
-import type { McpTransport } from './transport';
 import { LineDecoder } from './line-decoder';
+import {
+  nextRequestId,
+  stopStdioChild,
+  type PendingRequest,
+  type StdioTransport,
+  type StdioTransportOptions,
+} from './stdio/stdio-support';
 
 export { LineDecoder };
 export { buildSpawnCommand } from './call/stdio-spawn';
-
-interface PendingRequest {
-  requestId: JsonRpcId;
-  resolve: (response: JsonRpcResponse) => void;
-  reject: (error: Error) => void;
-  /** 清理定时器与 abort 监听（不 settle） */
-  dispose: () => void;
-}
-
-export interface StdioTransportOptions {
-  command: string;
-  args?: string[];
-  env?: Record<string, string>;
-  /** 进程退出或流关闭 */
-  onClose?: (detail: { code: number | null; signal: NodeJS.Signals | null }) => void;
-  /** 进程 stderr（诊断日志用） */
-  onStderr?: (line: string) => void;
-  /** v7.10 Task 5：取消通知后等待服务端确认的宽限（缺省 MCP_CANCEL_GRACE_MS） */
-  cancelGraceMs?: number;
-}
-
-export type StdioTransport = McpTransport;
+export type { StdioTransportOptions, StdioTransport } from './stdio/stdio-support';
 
 export function spawnStdioTransport(options: StdioTransportOptions): StdioTransport {
   const { file, args, windowsVerbatimArguments } = buildSpawnCommand(
@@ -233,40 +218,7 @@ export function spawnStdioTransport(options: StdioTransportOptions): StdioTransp
     async stop() {
       if (closed) return;
       stopped = true;
-      const childRef = child;
-      await new Promise<void>((resolve) => {
-        const killTimer = setTimeout(() => {
-          if (process.platform === 'win32' && childRef.pid) {
-            // Windows 的 kill() 只终止直接子进程，npx/cmd 包装层下的真实服务会变孤儿
-            spawn('taskkill', ['/pid', String(childRef.pid), '/T', '/F'], {
-              stdio: 'ignore',
-              windowsHide: true,
-            }).on('error', () => childRef.kill('SIGKILL'));
-          } else {
-            childRef.kill('SIGKILL');
-          }
-          resolve();
-        }, MCP_EXIT_GRACE_MS);
-        childRef.once('close', () => {
-          clearTimeout(killTimer);
-          resolve();
-        });
-        if (process.platform === 'win32' && childRef.pid) {
-          // 进程树整杀（含 npx 拉起的孙进程），避免禁用/重载 MCP 后残留
-          spawn('taskkill', ['/pid', String(childRef.pid), '/T', '/F'], {
-            stdio: 'ignore',
-            windowsHide: true,
-          }).on('error', () => childRef.kill());
-        } else {
-          childRef.kill();
-        }
-      });
+      await stopStdioChild(child);
     },
   };
-}
-
-let requestSeq = 0;
-function nextRequestId(): number {
-  requestSeq += 1;
-  return requestSeq;
 }

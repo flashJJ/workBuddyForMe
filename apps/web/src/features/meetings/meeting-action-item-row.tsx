@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Bell, Check, Pencil, Play, RotateCcw, Square, X } from 'lucide-react';
+import { Check, Square } from 'lucide-react';
 import type { MeetingActionItemUpdateInput } from '@wbfm/shared/schemas';
 import type { MeetingActionItemRecord } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
@@ -11,32 +11,19 @@ import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useIntl } from '@/lib/i18n/use-intl';
 import { errorText } from '@/lib/i18n/resolve-error';
-
-interface Member {
-  id: string;
-  name: string;
-  missing?: boolean;
-}
+import {
+  MeetingActionItemActions,
+  ownerValue,
+  toLocalInput,
+  type MeetingActionItemMember,
+} from './action-item/meeting-action-item-parts';
 
 interface Props {
   item: MeetingActionItemRecord;
-  members: Member[];
+  members: MeetingActionItemMember[];
   onUpdate: (itemId: string, input: MeetingActionItemUpdateInput) => Promise<void>;
   onToReminder: (itemId: string, assistantId: string) => Promise<void>;
   onRequestRunFlow: (itemId: string) => void;
-}
-
-function toLocalInput(iso: string | null): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function ownerValue(item: MeetingActionItemRecord, youLabel: string): string {
-  if (item.ownerMemberId) return item.ownerMemberId;
-  return item.ownerLabel === youLabel ? '__user__' : '';
 }
 
 export function MeetingActionItemRow({
@@ -210,61 +197,15 @@ export function MeetingActionItemRow({
           )}
         </div>
         {!editing && (
-          <div className="flex flex-wrap justify-end gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              title={t('meeting.conclusion.editItem')}
-              aria-label={t('meeting.conclusion.editItem')}
-              onClick={() => setEditing(true)}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || !item.dueAt || Boolean(item.linkedReminderId)}
-              title={item.dueAt ? t('meeting.conclusion.toReminder') : t('meeting.conclusion.noDue')}
-              aria-label={t('meeting.conclusion.toReminder')}
-              onClick={() => void toReminder()}
-            >
-              <Bell className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={busy || Boolean(item.linkedFlowRunId)}
-              title={t('meeting.conclusion.runFlow')}
-              aria-label={t('meeting.conclusion.runFlow')}
-              onClick={() => onRequestRunFlow(item.id)}
-            >
-              <Play className="h-3.5 w-3.5" />
-            </Button>
-            {cancelled ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                title={t('meeting.conclusion.restoreItem')}
-                aria-label={t('meeting.conclusion.restoreItem')}
-                onClick={() => void setStatus('open')}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                title={t('meeting.conclusion.cancelItem')}
-                aria-label={t('meeting.conclusion.cancelItem')}
-                onClick={() => void setStatus('cancelled')}
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            )}
-          </div>
+          <MeetingActionItemActions
+            item={item}
+            busy={busy}
+            cancelled={cancelled}
+            onEdit={() => setEditing(true)}
+            onToReminder={() => void toReminder()}
+            onRequestRunFlow={onRequestRunFlow}
+            onSetStatus={(status) => void setStatus(status)}
+          />
         )}
       </div>
     </div>

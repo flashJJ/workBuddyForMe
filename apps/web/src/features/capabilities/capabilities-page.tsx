@@ -4,7 +4,6 @@ import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CapabilityCleanupResult, CapabilityHealthReport, CapabilityKind, CapabilityView, } from '@wbfm/shared/schemas';
-import { CAPABILITY_SUPPORTED_KINDS } from '@wbfm/shared/schemas';
 import { Button } from '@/components/ui/button';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
@@ -16,6 +15,7 @@ import { SubagentPanel } from '@/features/settings/subagent';
 import { CapabilityRow } from './capability-row';
 import { CapabilityHealthBanner } from './capability-health-banner';
 import { CapabilityUpgradeDialog } from './capability-upgrade-dialog';
+import { CapabilityKindFilter, CapabilitySampleActions } from './capability-page-parts';
 
 /** v2.12 能力包管理页：安装/启停/升级/卸载 + 签名/健康徽章 + 健康自检与清理 */
 export function CapabilitiesPage() {
@@ -136,56 +136,19 @@ export function CapabilitiesPage() {
           title={t('capabilities.title')}
           description={t('capabilities.description')}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                className="h-9 rounded-md border bg-ui-control px-2 text-sm"
-                data-testid="capability-sample-kind"
-                aria-label={t('capabilities.sample')}
-                value={sampleKind}
-                onChange={(event) => setSampleKind(event.target.value as CapabilityKind)}
-              >
-                {CAPABILITY_SUPPORTED_KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {t(`capabilities.kind.${kind}`)}
-                  </option>
-                ))}
-              </select>
-              <a
-                href={`${API.capabilitySample}?kind=${sampleKind}`}
-                data-testid="capability-sample-link"
-                aria-disabled={downloadingSample}
-                onClick={(event) => void downloadSample(event)}
-                className={`inline-flex h-9 items-center rounded-md border px-3 text-sm hover:bg-muted ${
-                  downloadingSample ? 'pointer-events-none opacity-60' : ''
-                }`}
-              >
-                {t('capabilities.sample')}
-              </a>
-            </div>
+            <CapabilitySampleActions
+              sampleKind={sampleKind}
+              downloadingSample={downloadingSample}
+              onSampleKindChange={setSampleKind}
+              onDownload={downloadSample}
+            />
           }
         />
       }
     >
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      <div className="flex flex-wrap gap-1.5" data-testid="capability-kind-filter">
-        {(['all', ...CAPABILITY_SUPPORTED_KINDS] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            data-testid={`capability-kind-filter-${kind}`}
-            aria-pressed={kindFilter === kind}
-            onClick={() => setKindFilter(kind)}
-            className={`rounded-md border px-2.5 py-1 text-xs ${
-              kindFilter === kind
-                ? 'border-primary bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:bg-muted'
-            }`}
-          >
-            {kind === 'all' ? t('capabilities.filterAll') : t(`capabilities.kind.${kind}`)}
-          </button>
-        ))}
-      </div>
+      <CapabilityKindFilter kindFilter={kindFilter} onChange={setKindFilter} />
 
       <section className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed bg-ui-card p-4">
         <input

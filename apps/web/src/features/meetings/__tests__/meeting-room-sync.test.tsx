@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MeetingDetailView } from '@wbfm/shared/types';
 import { useMeetingRoom } from '../use-meeting-room';
+import { detail, sseEvent } from './meeting-room-fixtures';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), send: vi.fn() }));
 vi.mock('@/lib/api/client', async (importOriginal) => {
@@ -18,39 +18,6 @@ vi.mock('@/lib/api/client', async (importOriginal) => {
 vi.mock('@/components/common/toast', () => ({
   useToast: () => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }),
 }));
-
-function detail(overrides: Partial<MeetingDetailView> = {}): MeetingDetailView {
-  return {
-    meeting: {
-      id: 'm1',
-      topic: '同步测试',
-      status: 'active',
-      mode: 'manual',
-      autoRounds: 0,
-      memberIds: ['a'],
-      modelId: null,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    },
-    members: [{ id: 'a', name: '甲' }],
-    messages: [],
-    turnActive: false,
-    turn: {
-      id: 'turn',
-      meetingId: 'm1',
-      state: 'idle',
-      revision: 4,
-      requestId: null,
-      startedAt: null,
-      endedAt: null,
-    },
-    ...overrides,
-  } as MeetingDetailView;
-}
-
-function sseEvent(event: string, data: unknown): Uint8Array {
-  return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-}
 
 afterEach(() => {
   cleanup();
