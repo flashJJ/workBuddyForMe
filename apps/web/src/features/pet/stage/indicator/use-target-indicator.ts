@@ -14,7 +14,6 @@ import {
   type IndicatorInvalidationReason,
   type TargetIndicatorActionPayload,
   type TargetIndicatorController,
-  type TargetIndicatorView,
   type UseTargetIndicatorOptions,
 } from './indicator-contract';
 import {
@@ -23,6 +22,7 @@ import {
   resolveIndicatorPromptPlacement,
 } from './indicator-geometry';
 import { useIndicatorSpatialContext } from './use-indicator-spatial-context';
+import { buildIndicatorPayload, runIndicatorAction } from './target-indicator-action';
 
 /**
  * v7.9 Task 6：指示会话 hook。
@@ -120,47 +120,7 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
     onResolved: () => void,
     requireActiveView: boolean,
   ) => {
-    const epoch = actionEpochRef.current;
-    const settle = () => {
-      if (!mountedRef.current || epoch !== actionEpochRef.current) return;
-      const current = stateRef.current;
-      if (current.sessionKey !== payload.sessionKey || current.generation !== payload.generation) return;
-      if (requireActiveView && current.view === null) return;
-      onResolved();
-    };
-    if (!action) {
-      settle();
-      return;
-    }
-    let result: void | PromiseLike<unknown>;
-    try {
-      result = action(payload);
-    } catch {
-      return;
-    }
-    if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') {
-      settle();
-      return;
-    }
-    void Promise.resolve(result).then(settle, () => undefined);
-  }, []);
-
-  const buildPayload = React.useCallback((
-    currentView: TargetIndicatorView,
-    candidateId: string | null,
-  ): TargetIndicatorActionPayload => {
-    const selected = candidateId
-      ? currentView.candidates.find((candidate) => candidate.candidateId === candidateId) ?? null
-      : null;
-    return {
-      sessionKey: currentView.sessionKey,
-      generation: currentView.generation,
-      targetId: selected ? selected.target.targetId : currentView.targetId,
-      observationGeneration: selected
-        ? selected.target.observationGeneration
-        : currentView.observationGeneration,
-      candidateId: selected ? selected.candidateId : null,
-    };
+    runIndicatorAction({ mountedRef, actionEpochRef, stateRef }, action, payload, onResolved, requireActiveView);
   }, []);
 
   const selectCandidate = React.useCallback((candidateId: string): boolean => {
@@ -177,25 +137,25 @@ export function useTargetIndicator(options: UseTargetIndicatorOptions): TargetIn
     if (!currentView || currentView.confirmed || currentView.confirmDisabled) return false;
     // 多义候选必须由用户显式选择，绝不自动选第一个；候选不可用时禁止确认。
     if (currentView.requiresSelection && !current.selectedCandidateId) return false;
-    const payload = buildPayload(currentView, current.selectedCandidateId);
+    const payload = buildIndicatorPayload(currentView, current.selectedCandidateId);
     actionEpochRef.current += 1;
     runAction(optionsRef.current.actions?.onConfirm, payload, () => {
       if (stateRef.current.sessionKey !== payload.sessionKey) return;
       setConfirmedKey(payload.sessionKey);
     }, true);
     return true;
-  }, [buildPayload, runAction]);
+  }, [runAction]);
 
   const reselect = React.useCallback((): boolean => {
     const current = stateRef.current;
     if (!current.view) return false;
-    const payload = buildPayload(current.view, null);
+    const payload = buildIndicatorPayload(current.view, null);
     actionEpochRef.current += 1;
     setSelection(null);
     setConfirmedKey(null);
     runAction(optionsRef.current.actions?.onReselect, payload, () => undefined, false);
     return true;
-  }, [buildPayload, runAction]);
+  }, [runAction]);
 
   const cancelWith = React.useCallback((reason: string) => {
     const current = stateRef.current;

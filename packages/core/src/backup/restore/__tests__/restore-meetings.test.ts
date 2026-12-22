@@ -3,13 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createAssistantRepository,
   createDatabase,
   createMeetingRepository,
   createStageSceneRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
-import type { StageScenePayload } from '@wbfm/shared/schemas';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createMeetingMemorySettingsRepo } from '@wbfm/database';
 import { exportBackup } from '../../export/export';
@@ -20,35 +18,7 @@ import {
 } from '../tracks/restore-meetings';
 import { createWebCipher } from '../../../secrets/cipher';
 import { ensureSeedData } from '../../../services/base/seed';
-
-const SCENE_PAYLOAD: StageScenePayload = {
-  background: { type: 'solid', color: '#101826', brightness: 1, blur: 0 },
-  slots: {},
-  cast: {},
-  sceneZoom: 1,
-  showDialog: true,
-  showNameplates: true,
-  warmFilter: { color: '#e8b06b', opacity: 0 },
-};
-
-function customAssistant(db: DatabaseInstance, id: string, name: string): void {
-  createAssistantRepository(db).create({
-    id,
-    name,
-    emoji: null,
-    color: null,
-    systemPrompt: '测试助手',
-    temperature: 1,
-    topP: 1,
-    maxTokens: null,
-    modelId: null,
-    knowledgeBaseIds: [],
-    enabledTools: [],
-    retrieveAlways: false,
-    isBuiltin: false,
-    sortOrder: 0,
-  });
-}
+import { SCENE_PAYLOAD, customAssistant } from './meetings/restore-meetings-fixtures';
 
 describe('v1.9 备份恢复（events 轨：舞台场景 + 会议）', () => {
   let srcDb: DatabaseInstance;

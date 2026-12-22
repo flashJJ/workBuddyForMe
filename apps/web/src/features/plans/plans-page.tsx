@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import type { WorkPlanStatus } from '@wbfm/shared/schemas';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,16 +12,8 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { useConversations } from '@/lib/hooks/chat';
 import { useWorkPlanMutations, useWorkPlans } from '@/lib/hooks/tasks';
 import { PlanCard } from './plan-card';
+import { PlanTodos } from './plan-todos';
 
-const STATUS_VARIANT: Record<WorkPlanStatus, 'outline' | 'info' | 'success' | 'warning' | 'danger'> = {
-  draft: 'outline',
-  pending_review: 'warning',
-  approved: 'info',
-  running: 'info',
-  done: 'success',
-  rejected: 'danger',
-  abandoned: 'outline',
-};
 
 /** v2.8：目标 / 计划 / 待办管理页 */
 export function PlansPage() {
@@ -246,36 +237,7 @@ export function PlansPage() {
             </div>
           </section>
 
-          {/* 待办 */}
-          <section className="space-y-2" data-testid="plans-todos">
-            <h2 className="text-sm font-medium">{t('plans.todos')}</h2>
-            {todos.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t('plans.todoEmpty')}</p>
-            ) : (
-              todos.map((todo) => (
-                <div key={todo.id} className="rounded-lg border bg-ui-card p-3">
-                  <div className="flex items-center gap-2">
-                    <Badge variant={STATUS_VARIANT[todo.status]}>
-                      {t(`plans.status.${todo.status}`)}
-                    </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {todo.completedSteps}/{todo.totalSteps}
-                    </span>
-                  </div>
-                  <ul className="mt-2 space-y-1">
-                    {todo.steps.map((step) => (
-                      <li key={step.id} className="flex items-center gap-2 text-sm">
-                        <Badge variant={step.status === 'done' ? 'success' : 'outline'}>
-                          {t(`plans.stepStatus.${step.status}`)}
-                        </Badge>
-                        <span>{step.title}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))
-            )}
-          </section>
+          <PlanTodos todos={todos} />
         </>
       )}
     </PageShell>
