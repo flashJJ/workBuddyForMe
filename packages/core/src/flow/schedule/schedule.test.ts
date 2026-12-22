@@ -1,33 +1,6 @@
-import { createDatabase, createWorkflowRepository, createWorkflowRunRepository, createWorkflowScheduleRepository } from '@wbfm/database';
 import { describe, expect, it, vi } from 'vitest';
-import type { CreateRunParams } from '../run/run-service-types';
 import { createFlowScheduleService } from './schedule-service';
-import { createFlowScheduleScheduler } from './scheduler';
-
-function setup() {
-  const db = createDatabase(':memory:');
-  const workflows = createWorkflowRepository(db);
-  const runs = createWorkflowRunRepository(db);
-  const schedules = createWorkflowScheduleRepository(db);
-  const wf = workflows.createWorkflow({ name: '定时流程' });
-  workflows.addVersion(wf.id, {
-    nodes: [
-      { id: 'start', type: 'start', position: { x: 0, y: 0 }, config: {} },
-      { id: 'end', type: 'end', position: { x: 100, y: 0 }, config: { output: 'DONE' } },
-    ],
-    edges: [{ id: 'e1', source: 'start', target: 'end' }],
-  });
-  workflows.publishVersion(wf.id);
-  return { db, workflows, runs, schedules, wf };
-}
-
-const AT = new Date('2026-11-23T02:30:00.000Z'); // 上海 10:30
-const baseSchedule = {
-  name: '',
-  timezone: 'Asia/Shanghai',
-  enabled: true,
-  nextRunAt: '2026-11-23T01:00:00.000Z',
-};
+import { AT, buildScheduler, setup } from './__tests__/schedule-fixtures';
 
 describe('FlowScheduleService（v4.26 多定时）', () => {
   it('创建时校验 cron，按指定时区计算下次时间', () => {
@@ -176,42 +149,8 @@ describe('FlowScheduleService（v4.26 多定时）', () => {
 });
 
 describe('FlowScheduleScheduler（v4.26 多定时/时区）', () => {
-  function build(options: { schedulers?: Array<{ cron: string; enabled?: boolean; timezone?: string }> } = {}) {
-    const ctx = setup();
-    const createRun = vi.fn((params: CreateRunParams) => {
-      const run = ctx.runs.createRun({
-        workflowId: params.workflowId,
-        version: 1,
-        trigger: params.trigger ?? 'schedule',
-        input: params.input,
-      });
-      return run.id;
-    });
-    const scheduler = createFlowScheduleScheduler({
-      schedules: ctx.schedules,
-      workflows: ctx.workflows,
-      runs: ctx.runs,
-      flowRunner: { createRun },
-      now: () => AT,
-      catchUpOnStart: false,
-    });
-    const items = options.schedulers ?? [{ cron: '*/5 * * * *' }];
-    for (const item of items) {
-      ctx.schedules.create({
-        workflowId: ctx.wf.id,
-        name: '',
-        cron: item.cron,
-        timezone: item.timezone ?? 'Asia/Shanghai',
-        enabled: item.enabled ?? true,
-        input: { topic: '资讯' },
-        nextRunAt: '2026-11-23T02:29:00.000Z',
-      });
-    }
-    return { ...ctx, scheduler, createRun };
-  }
-
   it('按条目时区推进下次时间', async () => {
-    const { scheduler, schedules, wf } = build({ schedulers: [{ cron: '0 9 * * *', timezone: 'America/New_York' }] });
+    const { scheduler, schedules, wf } = buildScheduler({ schedulers: [{ cron: '0 9 * * *', timezone: 'America/New_York' }] });
     const result = await scheduler.tick(AT);
     expect(result).toMatchObject({ due: 1, created: 1 });
     // 纽约当前为 11 月 22 日 21:30 EST，下一次 9:00 为 11 月 23 日 14:00Z
@@ -219,7 +158,7 @@ describe('FlowScheduleScheduler（v4.26 多定时/时区）', () => {
   });
 
   it('同流程多条同时到期只创建一个运行，其余记录 skipped_busy', async () => {
-    const { scheduler, schedules, wf } = build({
+    const { scheduler, schedules, wf } = buildScheduler({
       schedulers: [{ cron: '*/5 * * * *' }, { cron: '*/5 * * * *' }],
     });
     const result = await scheduler.tick(AT);
@@ -229,13 +168,13 @@ describe('FlowScheduleScheduler（v4.26 多定时/时区）', () => {
   });
 
   it('禁用后不触发', async () => {
-    const { scheduler, createRun } = build({ schedulers: [{ cron: '*/5 * * * *', enabled: false }] });
+    const { scheduler, createRun } = buildScheduler({ schedulers: [{ cron: '*/5 * * * *', enabled: false }] });
     expect(await scheduler.tick(AT)).toMatchObject({ due: 0 });
     expect(createRun).not.toHaveBeenCalled();
   });
 
   it('重启补偿只跑一次：过期时间被推进到未来', async () => {
-    const { scheduler, createRun, schedules, wf } = build({ schedulers: [{ cron: '0 * * * *' }] });
+    const { scheduler, createRun, schedules, wf } = buildScheduler({ schedulers: [{ cron: '0 * * * *' }] });
     expect(await scheduler.tick(AT)).toMatchObject({ due: 1, created: 1 });
     expect(createRun).toHaveBeenCalledTimes(1);
     expect(schedules.listByWorkflow(wf.id)[0]?.nextRunAt).toBe('2026-11-23T03:00:00.000Z');
@@ -243,7 +182,7 @@ describe('FlowScheduleScheduler（v4.26 多定时/时区）', () => {
   });
 
   it('未发布流程记录 error 且不创建运行', async () => {
-    const { scheduler, workflows, wf, createRun } = build();
+    const { scheduler, workflows, wf, createRun } = buildScheduler();
     const original = workflows.getWorkflow.bind(workflows);
     (workflows as unknown as { getWorkflow: (id: string) => unknown }).getWorkflow = (id: string) => {
       const view = original(id);
@@ -254,7 +193,7 @@ describe('FlowScheduleScheduler（v4.26 多定时/时区）', () => {
   });
 
   it('无效 cron 记录 error 并自动停用，避免每 tick 重复失败', async () => {
-    const { scheduler, schedules, wf } = build({ schedulers: [{ cron: 'not-a-cron' }] });
+    const { scheduler, schedules, wf } = buildScheduler({ schedulers: [{ cron: 'not-a-cron' }] });
     expect(await scheduler.tick(AT)).toMatchObject({ due: 1, errored: 1, created: 0 });
     expect(schedules.listByWorkflow(wf.id)[0]).toMatchObject({
       enabled: false,
@@ -264,7 +203,7 @@ describe('FlowScheduleScheduler（v4.26 多定时/时区）', () => {
   });
 
   it('同一调度不会被两个 tick 同时认领', async () => {
-    const { scheduler, schedules, wf } = build();
+    const { scheduler, schedules, wf } = buildScheduler();
     const view = schedules.listByWorkflow(wf.id)[0]!;
     expect(schedules.claimDue(view.id, view.nextRunAt, '2026-11-23T03:00:00.000Z')).toBe(true);
     expect(schedules.claimDue(view.id, view.nextRunAt, '2026-11-23T03:05:00.000Z')).toBe(false);

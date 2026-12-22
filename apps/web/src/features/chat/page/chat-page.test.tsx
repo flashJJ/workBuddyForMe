@@ -3,10 +3,14 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Conversation, Message } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
 import { ASSISTANT, MODEL, PROVIDER } from './test-fixtures';
 import { ChatPage } from './chat-page';
+import {
+  COMPACTED_CONVERSATION,
+  SOURCE_MESSAGE,
+  encoder,
+} from './__tests__/chat-page-fixtures';
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
@@ -15,39 +19,6 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-
-const SOURCE_MESSAGE: Message = {
-  id: 'm9',
-  conversationId: 'c1',
-  role: 'assistant',
-  content: '这条回答来自记忆溯源深链',
-  status: 'completed',
-  promptTokens: null,
-  completionTokens: null,
-  totalTokens: null,
-  citations: [],
-  toolTrace: [],
-  contentParts: [],
-  feedback: null,
-  feedbackAt: null,
-  errorCode: null,
-  errorMessage: null,
-  createdAt: '2025-01-02T00:00:00.000Z',
-};
-
-const encoder = new TextEncoder();
-
-const COMPACTED_CONVERSATION: Conversation = {
-  id: 'c1',
-  assistantId: 'a1',
-  title: '长对话',
-  summary: '用户偏好中文回复；正在筹备周末露营。',
-  summaryTurns: 6,
-  modelId: null,
-  lastMessageAt: '2025-01-02T00:00:00.000Z',
-  createdAt: '2025-01-01T00:00:00.000Z',
-  updatedAt: '2025-01-02T00:00:00.000Z',
-};
 
 describe('对话页（TR-27.1）', () => {
   beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
