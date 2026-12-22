@@ -11,44 +11,10 @@ import type { SecretCipher } from '../../../secrets/cipher';
 import { createPermissionService } from '../../../services/permission/permission-service';
 import { createTaskGrantRegistry } from '../../../services/task/task-grants';
 import type { ServiceDeps } from '../../../services/base/deps';
-import { createToolRuntime, type ToolRuntime } from '../../../tools/tool-runtime';
+import type { ToolRuntime } from '../../../tools/tool-runtime';
 import type { Tool } from '../../../tools/types';
 import { createFlowRunService, type FlowRunService } from '../run-service';
-
-function graphDangerTool(toolName: string): FlowGraph {
-  return {
-    nodes: [
-      { id: 'start', type: 'start', position: { x: 0, y: 0 }, config: {} },
-      { id: 't1', type: 'tool', position: { x: 200, y: 0 }, config: { toolName, args: {} } },
-      {
-        id: 'end',
-        type: 'end',
-        position: { x: 400, y: 0 },
-        config: { output: '{{$nodes.t1.outputs.summary}}' },
-      },
-    ],
-    edges: [
-      { id: 'e1', source: 'start', target: 't1' },
-      { id: 'e2', source: 't1', target: 'end' },
-    ],
-  };
-}
-
-function graphStartEnd(output: string): FlowGraph {
-  return {
-    nodes: [
-      { id: 'start', type: 'start', position: { x: 0, y: 0 }, config: {} },
-      { id: 'end', type: 'end', position: { x: 100, y: 0 }, config: { output } },
-    ],
-    edges: [{ id: 'e1', source: 'start', target: 'end' }],
-  };
-}
-
-async function drain(gen: AsyncGenerator): Promise<unknown[]> {
-  const out: unknown[] = [];
-  for await (const ev of gen) out.push(ev);
-  return out;
-}
+import { drain, graphDangerTool, graphStartEnd } from './run-service-m4-fixtures';
 
 describe('v0.9 M4 无人值守策略门控（api/mcp 触发）', () => {
   let db: DatabaseInstance;

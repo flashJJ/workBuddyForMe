@@ -33,26 +33,7 @@ import type { FlowRunReplayService } from '../run-replay-service';
  * 五个跨层场景，全部用真实文件库，由 scripts/selftest.mjs 逐个汇总 PASS/FAIL。
  * 标题必须保持 `[场景名]` 前缀，脚本按前缀匹配。
  */
-
-const T0 = new Date('2026-11-24T00:00:00.000Z');
-
-function withTempDatabase(fn: (db: DatabaseInstance) => void): void {
-  const dir = mkdtempSync(join(tmpdir(), 'wbfm-selftest-'));
-  const db = createDatabase(join(dir, 'selftest.db'));
-  try {
-    fn(db);
-  } finally {
-    db.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-function stubReplay(): FlowRunReplayService {
-  return {
-    replayOne: () => ({ runId: '', parentRunId: null }),
-    replayBatch: vi.fn(),
-  } as unknown as FlowRunReplayService;
-}
+import { T0, stubReplay, withTempDatabase } from './selftest-fixtures';
 
 describe('selftest 核心场景', () => {
   it('[补偿重启恢复] 文件库重启后 retrying 收敛并沿用原触发方式续跑', () => {
