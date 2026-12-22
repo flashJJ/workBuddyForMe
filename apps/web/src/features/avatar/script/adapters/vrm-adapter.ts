@@ -5,57 +5,23 @@
  * pose → squash/tap 预设，expression → flashExpression，look → setGaze，line/speak → 字幕/TTS。
  * 控制器尚未提供的程序化手势 / 指定动作走可选方法，缺失时 warn 跳过，不中断整场。
  */
-
-import {
-  pickPetLine,
-  type ExpressionTag,
-  type PetLinePoolId,
-  type ScriptGesture,
-  type ScriptLookTarget,
-} from '@wbfm/shared/schemas';
-import type { MessageKey } from '@wbfm/shared/i18n';
-import { LOOK_DIRECTIONS } from '../../animation';
-import type { PropRegistry } from '../../vrm/props/prop-manifest';
+import type { IntentEnvelope, ScriptGesture } from '@wbfm/shared/schemas';
 import type { CueLogEntry, CueSink, SceneEndReason } from '../director';
-import type { IntentEnvelope } from '@wbfm/shared/schemas';
-import {
-  BUILTIN_POSE_PRESETS,
-  type PosePresetActions,
-  type VrmCueTarget,
-} from './contracts';
+import { BUILTIN_POSE_PRESETS } from './contracts';
 import { PropCueDriver } from './prop-cues';
 import { SceneCueDriver } from './scene-cues';
 import { StageCueDriver } from './stage-cues';
 import { CueDeliveryLog } from '../intent/cue-delivery';
-import type { ScriptCueSession } from '../intent/cue-session';
 import { errorName, recordCueDelivery } from './runtime/cue-execution';
 import { ClaimLeaseTimers } from './runtime/claim-leases';
 import { ScaleCueDriver } from './runtime/scale-cues';
 import { MotionCueDriver } from './runtime/motion-cues';
+import { expressionCue, lineCue, lookCue, speakCue } from './runtime/cue-emitters';
+import type { VrmCueAdapterOptions } from './runtime/vrm-adapter-options';
 
 export { BUILTIN_POSE_PRESETS };
-export type { PosePresetActions, VrmCueTarget };
-
-export const DEFAULT_EXPRESSION_HOLD_MS = 2000;
-export const DEFAULT_LINE_MS = 3200;
-
-
-
-export interface VrmCueAdapterOptions {
-  controller: VrmCueTarget;
-  /** 字幕气泡（i18n key，与旧 executor 的 showSubtitle 同口径） */
-  showSubtitle?: (key: MessageKey, durationMs?: number) => void;
-  /** 指定文案发声（TTS 队列），缺省时 pool speak 回退到字幕 */
-  speakText?: (text: string, tts: boolean) => void;
-  /** look target=pointer 时的归一化坐标来源（-1..1） */
-  getPointer?: () => { x: number; y: number } | null;
-  /** 覆盖/扩展内置 pose 预设 */
-  presets?: Readonly<Record<string, PosePresetActions>>;
-  /** v4.3 M3：内置 + 包内道具注册表；缺省使用内置道具 */
-  getProps?: () => PropRegistry | undefined;
-  /** U2-1：仅 PetStage 注入；独立预览/测试不做 claim 仲裁。 */
-  cueSession?: ScriptCueSession;
-}
+export type { PosePresetActions, VrmCueTarget } from './contracts';
+export { DEFAULT_EXPRESSION_HOLD_MS, DEFAULT_LINE_MS } from './runtime/vrm-adapter-options';
 
 export class VrmCueAdapter implements CueSink {
   /** P3：场景 → 最近一次启动的行为；场景结束/被打断时据此停行为 */
@@ -173,16 +139,16 @@ export class VrmCueAdapter implements CueSink {
         this.scaleCues.apply(cue.to, cue.durationMs, cue.returnOnEnd, entry.sceneId);
         break;
       case 'expression':
-        this.expression(cue.tag, cue.holdMs);
+        expressionCue(this.options, cue.tag, cue.holdMs);
         break;
       case 'look':
-        this.look(cue.target, cue.weight);
+        lookCue(this.options, cue.target, cue.weight);
         break;
       case 'line':
-        this.line(cue.pool, cue.ms, random);
+        lineCue(this.options, cue.pool, cue.ms, random);
         break;
       case 'speak':
-        this.speak(cue.text, cue.pool, cue.tts, random);
+        speakCue(this.options, cue.text, cue.pool, cue.tts, random);
         break;
       case 'move':
         this.stageCues.move(cue, entry.sceneId, random);
@@ -215,15 +181,6 @@ export class VrmCueAdapter implements CueSink {
     if (preset.tap) target.tap?.();
   }
 
-  /** holdMs=0 对应旧 executor 的 setExpression（常驻），否则走临时表情 */
-  private expression(tag: ExpressionTag, holdMs?: number): void {
-    if (holdMs === 0) {
-      this.options.controller.setExpression?.(tag);
-      return;
-    }
-    this.options.controller.flashExpression(tag, holdMs ?? DEFAULT_EXPRESSION_HOLD_MS);
-  }
-
   private gesture(gesture: ScriptGesture, intensity?: number): void {
     if (this.options.controller.playGesture?.(gesture, intensity)) return;
     console.warn('[VrmCueAdapter] 控制器无程序化手势能力，跳过:', gesture);
@@ -238,38 +195,4 @@ export class VrmCueAdapter implements CueSink {
     this.behaviorByScene.set(sceneId, behavior);
   }
 
-  private look(target: ScriptLookTarget, weight = 1): void {
-    const controller = this.options.controller;
-    if (!controller.setGaze) return;
-    if (target === 'pointer') {
-      const pointer = this.options.getPointer?.();
-      if (pointer) {
-        controller.setGaze(pointer.x * weight, pointer.y * weight);
-        return;
-      }
-    }
-    const [x, y] = LOOK_DIRECTIONS[target];
-    controller.setGaze(x * weight, y * weight);
-  }
-
-  private line(pool: PetLinePoolId, ms: number | undefined, random: () => number): void {
-    this.options.showSubtitle?.(pickPetLine(pool, random()), ms ?? DEFAULT_LINE_MS);
-  }
-
-  private speak(
-    text: string | undefined,
-    pool: PetLinePoolId | undefined,
-    tts: boolean | undefined,
-    random: () => number,
-  ): void {
-    if (text) {
-      this.options.speakText?.(text, tts ?? true);
-      return;
-    }
-    if (pool) {
-      this.line(pool, undefined, random);
-      return;
-    }
-    console.warn('[VrmCueAdapter] speak 缺少 text/pool');
-  }
 }

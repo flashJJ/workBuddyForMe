@@ -2,7 +2,6 @@ import { ApiError } from '@wbfm/shared/errors';
 import type {
   MemoryWorkspaceActor,
   MemoryWorkspaceNode,
-  MemoryWorkspaceRevision,
 } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '../../../../client';
 import { nowIso } from '../../../ops/mappers';
@@ -10,19 +9,18 @@ import { createMemoryWorkspaceEventRepository } from './workspace-event-repo';
 import { deleteWorkspaceFts, upsertWorkspaceFts } from './workspace-fts';
 import {
   mapWorkspaceNode,
-  mapWorkspaceRevision,
   type WorkspaceNodeRow,
-  type WorkspaceRevisionRow,
 } from './workspace-mapper';
 import type {
   WorkspaceCreateInput,
-  WorkspaceRevisionInput,
   WorkspaceUpdateInput,
 } from './workspace-types';
+import { createWorkspaceRevisionOps } from './revision/workspace-revision-ops';
 
 /** v5.3 工作区节点/版本/链接仓储；搜索与事件/复核在相邻文件。 */
 export function createMemoryWorkspaceNodeRepository(db: DatabaseInstance) {
   const events = createMemoryWorkspaceEventRepository(db);
+  const revisions = createWorkspaceRevisionOps(db);
 
   function listNodes(assistantId: string, prefix?: string): MemoryWorkspaceNode[] {
     const where = [`assistant_id = @assistantId`, `status = 'active'`];
@@ -78,7 +76,7 @@ export function createMemoryWorkspaceNodeRepository(db: DatabaseInstance) {
         )
         .run({ ...input, ts });
       const id = Number(result.lastInsertRowid);
-      addRevision({
+      revisions.addRevision({
         nodeId: id,
         version: 1,
         content: input.content,
@@ -127,7 +125,7 @@ export function createMemoryWorkspaceNodeRepository(db: DatabaseInstance) {
         assistantId: input.assistantId,
         path: input.path,
       });
-      addRevision({
+      revisions.addRevision({
         nodeId: Number(current.id),
         version: nextVersion,
         content: input.content,
@@ -206,54 +204,6 @@ export function createMemoryWorkspaceNodeRepository(db: DatabaseInstance) {
     return id ? findNode(assistantId, path) : null;
   }
 
-  function addRevision(input: WorkspaceRevisionInput): void {
-    db.prepare(
-      `INSERT OR IGNORE INTO memory_workspace_revisions
-         (node_id, version, content, content_hash, actor, run_id, created_at)
-       VALUES (@nodeId, @version, @content, @contentHash, @actor, @runId, @ts)`,
-    ).run({ ...input, runId: input.runId ?? null, ts: nowIso() });
-  }
-
-  function listRevisions(nodeId: string, limit = 20): MemoryWorkspaceRevision[] {
-    const rows = db
-      .prepare(
-        `SELECT * FROM memory_workspace_revisions
-         WHERE node_id = ? ORDER BY version DESC LIMIT ?`,
-      )
-      .all(Number(nodeId), limit) as WorkspaceRevisionRow[];
-    return rows.map(mapWorkspaceRevision);
-  }
-
-  function findRevision(nodeId: string, version: number): MemoryWorkspaceRevision | null {
-    const row = db
-      .prepare(`SELECT * FROM memory_workspace_revisions WHERE node_id = ? AND version = ?`)
-      .get(Number(nodeId), version) as WorkspaceRevisionRow | undefined;
-    return row ? mapWorkspaceRevision(row) : null;
-  }
-
-  function pruneRevisions(nodeId: string, retention: number): number {
-    return db
-      .prepare(
-        `DELETE FROM memory_workspace_revisions
-         WHERE node_id = @nodeId AND version NOT IN (
-           SELECT version FROM memory_workspace_revisions
-           WHERE node_id = @nodeId ORDER BY version DESC LIMIT @retention
-         )`,
-      )
-      .run({ nodeId: Number(nodeId), retention }).changes;
-  }
-
-  function countRevisions(assistantId: string): number {
-    const row = db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM memory_workspace_revisions r
-         JOIN memory_workspace_nodes n ON n.id = r.node_id
-         WHERE n.assistant_id = ?`,
-      )
-      .get(assistantId) as { n: number };
-    return row.n;
-  }
-
   return {
     listNodes,
     findNode,
@@ -263,11 +213,7 @@ export function createMemoryWorkspaceNodeRepository(db: DatabaseInstance) {
     updateNode,
     archiveNode,
     restoreNode,
-    addRevision,
-    listRevisions,
-    findRevision,
-    pruneRevisions,
-    countRevisions,
+    ...revisions,
   };
 }
 

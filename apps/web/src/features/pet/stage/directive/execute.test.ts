@@ -1,72 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  petPerformanceCommandSchema,
-  type PetPerformanceAction,
-} from '@wbfm/shared/schemas';
-import { executePetDirective, sayDurationMs, type PetDirectiveController, type PetDirectiveEnv } from './execute';
+import { executePetDirective, sayDurationMs, type PetDirectiveController } from './execute';
 import type { PetStagePropPlacement } from './prop-plan';
-
-function action(input: unknown): PetPerformanceAction {
-  return petPerformanceCommandSchema.parse(input) as PetPerformanceAction;
-}
-
-function setup() {
-  const flashExpression = vi.fn();
-  const playScriptMotion = vi.fn(() => true);
-  const playPose = vi.fn(() => true);
-  const attachProp = vi.fn(async () => true);
-  const showProp = vi.fn(async () => true);
-  const useProp = vi.fn(() => true);
-  const syncStageProps = vi.fn();
-  const moveStageTo = vi.fn();
-  const setStageFacing = vi.fn();
-  const showLine = vi.fn();
-  const setCameraPreset = vi.fn();
-  const setLightingPreset = vi.fn();
-  let plan: readonly PetStagePropPlacement[] = [];
-  const commit = vi.fn((next: readonly PetStagePropPlacement[]) => {
-    plan = next;
-  });
-  const propPlan = { get: () => plan, commit };
-  const env: PetDirectiveEnv = {
-    controller: {
-      flashExpression,
-      playScriptMotion,
-      playPose,
-      attachProp,
-      showProp,
-      useProp,
-      syncStageProps,
-      moveStageTo,
-      setStageFacing,
-      stageMove: { x: 0, z: 0 },
-    },
-    showLine,
-    stage: { setCameraPreset, setLightingPreset },
-    propPlan,
-  };
-  return {
-    flashExpression,
-    playScriptMotion,
-    playPose,
-    attachProp,
-    showProp,
-    useProp,
-    syncStageProps,
-    moveStageTo,
-    setStageFacing,
-    showLine,
-    setCameraPreset,
-    setLightingPreset,
-    commit,
-    env,
-  };
-}
+import { action, setup } from './__tests__/execute-fixtures';
 
 describe('v6.3 M1：单步指令执行', () => {
   it('sit/stand 走座椅通道，不要求手持道具计划，也不调用 attach/show', async () => {
     const state = { phase: 'seated', weight: 1 };
-    const sitAtProp = vi.fn((id: string) => {
+    const sitAtProp = vi.fn((_id: string) => {
       state.phase = 'seated';
       return { ok: true, reasons: [] };
     });

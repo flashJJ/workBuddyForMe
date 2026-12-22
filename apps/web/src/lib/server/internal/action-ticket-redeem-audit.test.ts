@@ -1,100 +1,23 @@
-import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { INTERNAL_CONTROL_TOKEN_HEADER } from '@wbfm/shared/schemas';
-import type { AuditAppendInput } from '@wbfm/core/governance';
-import {
-  TicketStore,
-  type RedeemRecheck,
-  type RedeemRecheckResult,
-} from '@wbfm/core/services';
+import type { RedeemRecheckResult } from '@wbfm/core/services';
 import {
   createActionTicketRedeemHandler,
   setActionTicketAuditSinkForTest,
-  type ActionTicketAuditSink,
 } from './index';
-
-const INTERNAL_TOKEN = 't'.repeat(64);
-const URL = 'http://127.0.0.1:42337/api/internal/v1/action-tickets/redeem';
-const NOW = 1_700_000_000_000;
-const HASH = 'a'.repeat(64);
-/** 含明文特征，用于断言任何审计字段都不落明文 ticketId */
-const TICKET_ID = 'ticket-secret-plaintext-0001';
-
-function makeRequest(body: string, headers: Record<string, string> = {}): Request {
-  return new Request(URL, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      [INTERNAL_CONTROL_TOKEN_HEADER]: INTERNAL_TOKEN,
-      ...headers,
-    },
-    body,
-  });
-}
-
-function envelope(overrides: Record<string, unknown> = {}): string {
-  return JSON.stringify({
-    ticketId: TICKET_ID,
-    route: '/input/mouse-move',
-    bodyHash: HASH,
-    targetId: 'win-1',
-    observationGeneration: 1,
-    stopEpoch: 0,
-    runGeneration: 1,
-    ...overrides,
-  });
-}
-
-function makeStore(): TicketStore {
-  return new TicketStore({ now: () => NOW });
-}
-
-function issueTicket(store: TicketStore, overrides: Partial<Parameters<TicketStore['issue']>[0]> = {}) {
-  return store.issue({
-    ticketId: TICKET_ID,
-    grantId: 'grant-1',
-    runId: 'run-1',
-    callId: 'call-1',
-    attemptId: 'attempt-1',
-    route: '/input/mouse-move',
-    bodyHash: HASH,
-    targetId: 'win-1',
-    observationGeneration: 1,
-    stopEpoch: 0,
-    runGeneration: 1,
-    issuedAt: NOW,
-    ttlMs: 10_000,
-    ...overrides,
-  });
-}
-
-function makeAudit(): { sink: ActionTicketAuditSink; calls: AuditAppendInput[] } {
-  const calls: AuditAppendInput[] = [];
-  return {
-    sink: {
-      safeAppend: (input: AuditAppendInput) => {
-        calls.push(input);
-        return null;
-      },
-    },
-    calls,
-  };
-}
-
-function makeHandler(
-  store: TicketStore,
-  audit: ActionTicketAuditSink,
-  recheck: RedeemRecheck = () => ({ ok: true }),
-) {
-  return createActionTicketRedeemHandler({
-    store,
-    recheck,
-    audit,
-    getExpectedToken: () => INTERNAL_TOKEN,
-  });
-}
-
-const PREFIX = createHash('sha256').update(TICKET_ID).digest('hex').slice(0, 8);
+import {
+  HASH,
+  INTERNAL_TOKEN,
+  PREFIX,
+  TICKET_ID,
+  URL,
+  envelope,
+  issueTicket,
+  makeAudit,
+  makeHandler,
+  makeRequest,
+  makeStore,
+} from './__tests__/action-ticket-redeem-audit-fixtures';
 
 describe('v7.10 Task 0：内部 redeem 脱敏审计与错误映射（TR-0.10）', () => {
   afterEach(() => {

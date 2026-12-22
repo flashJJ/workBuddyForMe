@@ -4,7 +4,6 @@
  * VrmController 循环、mask、坐姿/持物或 scene 变换。Task 3 增加 pose.yaw
  * 模型朝向映射、兼容性 owned 集合与手动步进接口（manualStep）。
  */
-import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import {
   captureGaitRig, GAIT_WORKBENCH_NODE_NAMES, type CapturedGaitRig, type GaitWorkbenchNodeKey,
@@ -21,43 +20,17 @@ import {
   type GaitCommand, type GaitProfile, type GaitState,
 } from './gait-trajectory';
 
-export const GAIT_WORKBENCH_SCHEMA = '7.8-gait-workbench-v1';
+import {
+  GAIT_WORKBENCH_SCHEMA,
+  type GaitWorkbenchRenderBridge,
+  type GaitWorkbenchSnapshot,
+} from './workbench/locomotion-workbench-types';
 
-export interface GaitWorkbenchRenderBridge {
-  /** 控制器已消耗的模拟时钟；用于对齐产品 30fps 更新而无重复渲染。 */
-  elapsed(): number | null;
-  /** 把 normalized 姿态同步到 raw/springbone（vrm.update(0)）。 */
-  update(dt: number): void;
-  render(): void;
-}
-
-export interface GaitWorkbenchSnapshot {
-  schema: typeof GAIT_WORKBENCH_SCHEMA;
-  active: boolean;
-  applyMode: 'additive:false-baseline-reset';
-  frameCount: number;
-  atSeconds: number | null;
-  phase: number | null;
-  speed: number | null;
-  yaw: number | null;
-  degradedFrames: number;
-  errors: number;
-  lastDegradedReason: string | null;
-  kneeBendDeg: { left: number | null; right: number | null };
-  rest: {
-    hashBefore: string | null; hashNow: string | null; hashAfter: string | null;
-    beforeEqualsNow: boolean | null; unchanged: boolean | null;
-  };
-  baselineRestored: boolean | null;
-  touchedBones: number;
-  support: { left: boolean; right: boolean } | null;
-  renderMode: 'default' | 'single-pass';
-  compatibility: {
-    upperBodyYielded: boolean;
-    activeStubs: string[];
-    ownedBones: string[];
-  };
-}
+export { GAIT_WORKBENCH_SCHEMA } from './workbench/locomotion-workbench-types';
+export type {
+  GaitWorkbenchRenderBridge,
+  GaitWorkbenchSnapshot,
+} from './workbench/locomotion-workbench-types';
 
 const finite = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
