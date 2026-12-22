@@ -3,8 +3,6 @@
 import * as React from 'react';
 import type { Memory, MemoryKind, MemoryVerificationStatus } from '@wbfm/shared/types';
 import type { MessageKey } from '@wbfm/shared/i18n';
-import { Button } from '@/components/ui/button';
-import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
 import { useToast } from '@/components/common/toast';
 import { useConfirm } from '@/components/common/confirm-dialog';
 import { useAssistants, useMemories, useMemoryMutations, useMemoryStats } from '@/lib/hooks/assistant';
@@ -14,10 +12,9 @@ import { MemoryFilters, type MemoryStatusFilter } from './memory-filters';
 import { MemoryFormDialog } from './memory-form-dialog';
 import { MemoryMergeDialog } from './memory-merge-dialog';
 import { MemoryStatsCard } from './memory-stats-card';
-import { MemoryRow } from './memory-row';
-import { MemoryExportMenu } from './tools/memory-export-menu';
 import { MemoryRecallTrace } from './tools/memory-recall-trace';
 import { StoryLinePanel } from './story-line';
+import { MemoryPanelHeader, MemoryPanelList } from './panel/memory-panel-parts';
 
 /** 设置页：长期记忆库管理（搜索/筛选/增改删/清空） */
 export function MemoryPanel() {
@@ -160,43 +157,32 @@ export function MemoryPanel() {
       toast.error(t('memory.clearFailed'));
     }
   };
+  const pinMemory = (memory: Memory) => {
+    void govern(
+      memory,
+      { pinned: !memory.pinned },
+      'memory.pinFailed',
+      t(memory.pinned ? 'memory.unpin' : 'memory.pin'),
+    );
+  };
+  const weightMemory = (memory: Memory, direction: 'up' | 'down') => {
+    void govern(
+      memory,
+      { weight: direction },
+      'memory.weightFailed',
+      t(direction === 'up' ? 'memory.upweight' : 'memory.downweight'),
+    );
+  };
   return (
     <section className="space-y-3 rounded-lg border bg-ui-card p-4" data-testid="memory-panel">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">{t('memory.title')}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t('memory.description')}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <MemoryExportMenu memories={memories ?? []} />
-          <Button type="button" variant="outline" size="sm" onClick={openCreate}>
-            {t('memory.add')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-testid="memory-clear-archived"
-            disabled={archivedCount === 0 || mutations.clear.isPending}
-            title={archivedCount === 0 ? t('memory.clearArchivedNone') : undefined}
-            onClick={() => void clearArchived()}
-          >
-            {t('memory.clearArchived')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-testid="memory-clear"
-            disabled={!memories?.length}
-            onClick={() => void clearAll()}
-          >
-            {t('memory.clear')}
-          </Button>
-        </div>
-      </div>
+      <MemoryPanelHeader
+        memories={memories ?? []}
+        archivedCount={archivedCount}
+        clearPending={mutations.clear.isPending}
+        onCreate={openCreate}
+        onClearArchived={() => void clearArchived()}
+        onClearAll={() => void clearAll()}
+      />
 
       <MemoryStatsCard />
       <MemoryRecallTrace />
@@ -221,51 +207,22 @@ export function MemoryPanel() {
           {actionError}
         </p>
       ) : null}
-
-      {mounted && isLoading && <Spinner />}
-      {mounted && isError && (
-        <ErrorState message={t('memory.loadError')} onRetry={() => void refetch()} />
-      )}
-      {mounted && !isLoading && !isError && memories && (
-        <div className="space-y-2" data-testid="memory-list">
-          {memories.length === 0 ? (
-            <EmptyState
-              title={t('memory.empty.title')}
-              description={t('memory.empty.description')}
-            />
-          ) : (
-            memories.map((memory) => (
-              <MemoryRow
-                key={memory.id}
-                memory={memory}
-                onEdit={() => openEdit(memory)}
-                onDelete={() => void remove(memory)}
-                onPin={() =>
-                  void govern(
-                    memory,
-                    { pinned: !memory.pinned },
-                    'memory.pinFailed',
-                    t(memory.pinned ? 'memory.unpin' : 'memory.pin'),
-                  )
-                }
-                onWeight={(direction) =>
-                  void govern(
-                    memory,
-                    { weight: direction },
-                    'memory.weightFailed',
-                    t(direction === 'up' ? 'memory.upweight' : 'memory.downweight'),
-                  )
-                }
-                onMerge={() => setMergeTarget(memory)}
-                onVerify={(status) => void verifyRule(memory, status)}
-                deleting={mutations.remove.isPending}
-                busy={mutations.update.isPending || mutations.verify.isPending}
-                assistantNames={assistantNames}
-              />
-            ))
-          )}
-        </div>
-      )}
+      <MemoryPanelList
+        mounted={mounted}
+        isLoading={isLoading}
+        isError={isError}
+        memories={memories}
+        onRetry={() => void refetch()}
+        onEdit={openEdit}
+        onDelete={(memory) => void remove(memory)}
+        onPin={pinMemory}
+        onWeight={weightMemory}
+        onMerge={setMergeTarget}
+        onVerify={(memory, status) => void verifyRule(memory, status)}
+        deleting={mutations.remove.isPending}
+        busy={mutations.update.isPending || mutations.verify.isPending}
+        assistantNames={assistantNames}
+      />
 
       <StoryLinePanel />
 

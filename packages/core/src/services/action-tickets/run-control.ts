@@ -5,82 +5,32 @@
  * - 旧 finally/release 只按自身 runId+runGeneration 清理，不触碰新代际；
  * - 纯内存、同步 CAS（单线程无 await 区间），不落盘。
  */
-import { TASK_CANCEL_SOURCES, type TaskCancelSource } from '@wbfm/shared/schemas';
-
-export type RunControlTicketCheck =
-  | { ok: true }
-  | {
-      ok: false;
-      reasonCode: 'RUN_CANCELLED' | 'RUN_NOT_REGISTERED' | 'STOP_EPOCH_CHANGED' | 'GENERATION_MISMATCH';
-    };
-
-export interface DesktopRunControlState {
-  runId: string;
-  runGeneration: number;
-  stopEpoch: number;
-  stopped: boolean;
-}
-
-export interface DesktopRunControlTicketInput {
-  runId: string;
-  runGeneration: number;
-  stopEpoch: number;
-}
-
-export interface DesktopRunControlRegistryOptions {
-  /** 墓碑上限（防止长期运行内存无界增长；仅淘汰已 stopped 的最旧记录） */
-  maxStates?: number;
-}
-
-/** v7.10 Task 5：运行停止时的中止回调（chat/flow/subagent 注册；由 stopRun/stopAll 同步触发） */
-export type DesktopRunAbortHandler = (reason: string) => void;
-
-/** v7.71 U5-2：停止根路径同步通知（演出/观察/移动停止挂在此处；幂等、非阻塞、异常吞掉） */
-export type DesktopRunStopReason = 'run_stopped' | 'stop_all';
-
-export interface DesktopRunStopEvent {
-  runId: string;
-  runGeneration: number;
-  stopEpoch: number;
-  reason: DesktopRunStopReason;
-  source: TaskCancelSource;
-}
-
-export type DesktopRunStopListener = (event: DesktopRunStopEvent) => void;
-
-function requireCancelSource(
-  value: TaskCancelSource | undefined,
-  fallback: TaskCancelSource,
-): TaskCancelSource {
-  if (value === undefined) return fallback;
-  if (!(TASK_CANCEL_SOURCES as readonly string[]).includes(value)) {
-    throw new Error(`非法取消来源：${String(value)}`);
-  }
-  return value;
-}
-
-interface AbortBinding {
-  runGeneration: number;
-  handler: DesktopRunAbortHandler;
-}
-
-function requireRunId(value: unknown): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error('runId 必须是非空字符串');
-  }
-  return value;
-}
-
-function requireGeneration(value: unknown, field: string): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    throw new Error(`${field} 必须是非负安全整数`);
-  }
-  return value;
-}
-
-function snapshot(state: DesktopRunControlState): DesktopRunControlState {
-  return { ...state };
-}
+import type { TaskCancelSource } from '@wbfm/shared/schemas';
+import {
+  requireCancelSource,
+  requireGeneration,
+  requireRunId,
+  snapshot,
+  type AbortBinding,
+  type DesktopRunAbortHandler,
+  type DesktopRunControlRegistryOptions,
+  type DesktopRunControlState,
+  type DesktopRunControlTicketInput,
+  type DesktopRunStopEvent,
+  type DesktopRunStopListener,
+  type DesktopRunStopReason,
+  type RunControlTicketCheck,
+} from './run-control-helpers';
+export type {
+  DesktopRunAbortHandler,
+  DesktopRunControlRegistryOptions,
+  DesktopRunControlState,
+  DesktopRunControlTicketInput,
+  DesktopRunStopEvent,
+  DesktopRunStopListener,
+  DesktopRunStopReason,
+  RunControlTicketCheck,
+};
 
 export class DesktopRunControlRegistry {
   private readonly states = new Map<string, DesktopRunControlState>();

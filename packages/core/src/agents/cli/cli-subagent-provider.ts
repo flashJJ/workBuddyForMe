@@ -1,5 +1,4 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import type { SandboxTaskRunner } from '@wbfm/shared/schemas';
 import type {
   SubagentProvider,
   SubagentProviderInput,
@@ -16,6 +15,8 @@ import {
 } from './cli-protocol';
 import { runCliInSandbox } from './cli-sandbox-run';
 import { minimalSubagentEnv } from './cli-env';
+import { killProcessTree, type CliSubagentProviderOptions } from './cli-subagent-support';
+export type { CliSubagentProviderOptions };
 
 /**
  * v2.11 本地 CLI 外部代理：
@@ -23,44 +24,6 @@ import { minimalSubagentEnv } from './cli-env';
  * - 超时 / 输出上限 / 协议错误 / 取消 → 杀进程树并收敛终态；
  * - permission 帧经宿主审批回调，缺省一律拒绝（fail-closed）。
  */
-
-export interface CliSubagentProviderOptions {
-  id: string;
-  label: string;
-  command: string;
-  args: readonly string[];
-  timeoutMs: number;
-  maxOutputBytes: number;
-  platform?: NodeJS.Platform;
-  env?: Record<string, string | undefined>;
-  pathEnv?: string;
-  pathExt?: string;
-  /** v5.2：有可用宿主时经沙箱执行；缺省沿用直连 spawn */
-  sandbox?: SandboxTaskRunner;
-  /** v5.2：沙箱执行前的 cwd 边界校验（FileGuard） */
-  assertCwdAllowed?: (cwd: string) => void;
-}
-
-function killProcessTree(child: ChildProcess, platform: NodeJS.Platform, exited: boolean): void {
-  if (exited || !child.pid) return;
-  if (platform === 'win32') {
-    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    }).on('error', () => undefined);
-    return;
-  }
-  try {
-    process.kill(-child.pid, 'SIGKILL');
-  } catch {
-    try {
-      child.kill('SIGKILL');
-    } catch {
-      /* 进程已退出 */
-    }
-  }
-}
-
 function runCli(
   options: CliSubagentProviderOptions,
   input: SubagentProviderInput,

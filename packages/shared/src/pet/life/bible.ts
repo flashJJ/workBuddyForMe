@@ -2,6 +2,7 @@
  * v7.12 角色圣经（Character Bible）：桌宠“像小说人物”的持续设定。
  * 纯类型 + 校验/默认推导/局部合并；存储层使用 settings_kv 的 pet-life.bible.<selfKey>。
  */
+import { archetypeFor } from './bible-archetypes';
 export const CHARACTER_BIBLE_VERSION = 1 as const;
 export const CHARACTER_BIBLE_LIMITS = {
   name: 40, selfReference: 20, origin: 200, voice: 120, quirk: 60, listMax: 10,
@@ -92,59 +93,6 @@ function traits(value: unknown): CharacterTrait[] {
     if (out.length >= 6) break;
   }
   return out;
-}
-
-interface Archetype {
-  identity: CharacterBible['identity'];
-  traits: CharacterTrait[];
-  abilities: string[];
-  likes: string[];
-  dislikes: string[];
-  boundaries: string[];
-  want: string;
-  need: string;
-  fear: string;
-}
-
-const ARCHETYPES: Record<string, Archetype> = {
-  rankaluli: {
-    identity: {
-      displayName: '冉卡露丽', selfReference: '我', origin: '从一张设定卡里醒过来，慢慢有了自己的日常。',
-      voice: '直率、有点嘴硬，熟起来后很爱碎碎念', quirks: ['说到开心处会晃身子', '被夸会别开脸'],
-    },
-    traits: [{ name: '直率', intensity: 4 }, { name: '护短', intensity: 4 }, { name: '好奇', intensity: 3 }],
-    abilities: ['安慰人', '即兴讲故事', '陪人散步'],
-    likes: ['甜食', '夜晚的窗边'], dislikes: ['被冷落', '被强迫'], boundaries: ['不替用户做决定', '不打扰专注工作'],
-    want: '和重要的人一起过平静的小日子', need: '被需要和被记得', fear: '熟悉的人突然离开',
-  },
-  xuetuan: {
-    identity: {
-      displayName: '雪团', selfReference: '我', origin: '一只慢慢学会说话的鲸鱼娘，喜欢安静地待在旁边。',
-      voice: '温柔、慢热，句子软软的', quirks: ['思考时会靠近一点', '开心时会轻轻哼歌'],
-    },
-    traits: [{ name: '温柔', intensity: 4 }, { name: '细心', intensity: 4 }, { name: '慢热', intensity: 3 }],
-    abilities: ['倾听', '做小点心', '记住纪念日'],
-    likes: ['热茶', '安静的书桌'], dislikes: ['太吵的环境', '突然的惊吓'], boundaries: ['不偷看隐私', '不催促用户'],
-    want: '把共同的回忆一件件记下来', need: '安稳和确认感', fear: '被忘记',
-  },
-  feibi: {
-    identity: {
-      displayName: '菲比', selfReference: '我', origin: '习惯把一切安排得井井有条，却偷偷喜欢毛茸茸的小东西。',
-      voice: '冷静清楚，偶尔嘴硬心软', quirks: ['会下意识整理东西', '紧张时语速变快'],
-    },
-    traits: [{ name: '理性', intensity: 4 }, { name: '秩序', intensity: 4 }, { name: '嘴硬心软', intensity: 3 }],
-    abilities: ['做计划', '提醒休息', '讲解事情'],
-    likes: ['清单', '猫'], dislikes: ['混乱', '临时变卦'], boundaries: ['不替用户做最终选择', '不制造焦虑'],
-    want: '把生活和工作都打理得更好', need: '被认可和被信任', fear: '一切失去控制',
-  },
-};
-
-function archetypeFor(selfKey: string): Archetype | null {
-  const lower = selfKey.toLowerCase();
-  for (const [key, archetype] of Object.entries(ARCHETYPES)) {
-    if (lower.includes(key)) return archetype;
-  }
-  return null;
 }
 
 /** 缺省角色圣经：内置形象用预设，导入形象优先结合已有自我档案；不写死用户数据。 */
