@@ -144,7 +144,7 @@ describe('越界缺陷的静态不变量', () => {
   const read = (relative: string) => readFileSync(join(REPO_ROOT, relative), 'utf8');
 
   it('运行中心触发器筛选覆盖 FLOW_TRIGGERS 全部取值', () => {
-    const shared = read('packages/shared/src/types/flow.ts');
+    const shared = read('packages/shared/src/types/flow-model/index.ts');
     const declaration = shared.match(/export const FLOW_TRIGGERS = \[([^\]]+)\]/);
     expect(declaration).not.toBeNull();
     const triggers = [...declaration![1]!.matchAll(/'([a-z_]+)'/g)].map((hit) => hit[1]!);

@@ -127,7 +127,11 @@ export async function runTesseractPages(
       }
     }
   } finally {
-    await session.terminate().catch(() => undefined);
+    try {
+      await session.terminate();
+    } catch {
+      // 终止失败不覆盖 OCR 主流程错误
+    }
   }
   return { ocrByPage, partial };
 }
