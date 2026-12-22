@@ -6,10 +6,10 @@ import {
   EAT_HOLD,
   GUARD_HEAD,
   HANG,
-  STRETCH_FORWARD,
   YAWN_RIGHT,
 } from './intents';
 import { DESK_POSE_ARM_INTENTS } from './desk-intents';
+import { STRETCH_POSE_ARM_INTENTS } from './pose-intents-stretch';
 
 /**
  * 姿势 → 手臂意图。
@@ -235,31 +235,7 @@ export const POSE_ARM_INTENTS: Readonly<Record<string, ArmPair>> = {
     },
     right: HANG.right,
   },
-  'pose.stance-stretch-forward': STRETCH_FORWARD,
-  'pose.stance-stretch-up': {
-    left: {
-      upper: [0.35, 0.9, 0.2],
-      lower: [0.3, 0.93, 0.15],
-      palm: [0, 0.1, 1],
-    },
-    right: {
-      upper: [-0.35, 0.9, 0.2],
-      lower: [-0.3, 0.93, 0.15],
-      palm: [0, 0.1, 1],
-    },
-  },
-  'pose.side-stretch': {
-    left: {
-      upper: [0.75, 0.62, 0.15],
-      lower: [0.8, 0.55, 0.1],
-      palm: [0.3, 0.4, 0.86],
-    },
-    right: {
-      upper: [-0.3, -0.95, 0.12],
-      lower: [-0.3, -0.95, 0.12],
-      palm: [0.85, -0.2, 0.3],
-    },
-  },
+  ...STRETCH_POSE_ARM_INTENTS,
   // v6.7：桌边动作组（打字 / 看纸 / 翻页 / 托腮 / 够桌角 / 看屏幕 / 离桌 / 拿杯 / 重心）
   ...DESK_POSE_ARM_INTENTS,
 };

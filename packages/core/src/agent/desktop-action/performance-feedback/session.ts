@@ -29,10 +29,11 @@ import type {
   TaskPerformanceRecordView,
   TaskPerformanceVerificationView,
 } from './types';
-
-function cloneState(state: TaskPerformanceState): TaskPerformanceState {
-  return JSON.parse(JSON.stringify(state)) as TaskPerformanceState;
-}
+import {
+  cancelPreIntentDelivery,
+  cloneState,
+  deliverIntent,
+} from './session-delivery';
 
 export interface CreateTaskPerformanceSessionInput {
   association: TaskPerformanceAssociation;
@@ -233,28 +234,11 @@ export class TaskPerformanceSession implements TaskPerformanceHandle {
   private cancelPreIntent(): void {
     if (!this.preIntentId || this.preIntentCancelled) return;
     this.preIntentCancelled = true;
-    const cancel = this.port?.cancel;
-    if (!cancel) return;
-    try {
-      const pending = cancel.call(this.port, this.preIntentId);
-      if (pending && typeof (pending as Promise<void>).then === 'function') {
-        void (pending as Promise<void>).catch(() => { /* 取消预动作失败不影响停止结论 */ });
-      }
-    } catch {
-      // 取消预动作失败不影响停止结论
-    }
+    cancelPreIntentDelivery(this.port, this.preIntentId);
   }
 
   private emitIntent(intent: PerformanceIntent): void {
-    if (!this.port) return;
-    try {
-      const pending = this.port.emit(intent);
-      if (pending && typeof (pending as Promise<void>).then === 'function') {
-        void (pending as Promise<void>).catch(() => { /* 结果表达/预动作发送失败不改写执行事实 */ });
-      }
-    } catch {
-      // 结果表达/预动作发送失败不改写执行事实
-    }
+    deliverIntent(this.port, intent);
   }
 
   private finishSilently(): void {

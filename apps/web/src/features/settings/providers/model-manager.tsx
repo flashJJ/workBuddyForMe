@@ -4,7 +4,6 @@ import * as React from 'react';
 import type { ModelCapability } from '@wbfm/shared/constants';
 import type { Provider, ProviderModel } from '@wbfm/shared/types';
 import { inferModelCapabilities, MODEL_CAPABILITIES } from '@wbfm/shared/constants';
-import type { MessageKey } from '@wbfm/shared/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,32 +20,12 @@ import {
   type ModelCreateBody,
 } from '@/lib/hooks/provider';
 import { useI18n } from '@/lib/i18n/use-i18n';
-
-const CAPABILITY_LABEL_KEYS: Record<ModelCapability, MessageKey> = {
-  chat: 'settingsProviders.models.capabilityChat',
-  embedding: 'settingsProviders.models.capabilityEmbedding',
-  vision: 'settingsProviders.models.capabilityVision',
-};
-
-/** 上下文长度展示：1024 的整数倍显示为 K，否则按千分位原值 */
-function formatContext(tokens: number | null): string | null {
-  if (!tokens || tokens <= 0) return null;
-  return tokens % 1024 === 0 ? `${tokens / 1024}K` : tokens.toLocaleString('en-US');
-}
-
-interface AddFormState {
-  modelId: string;
-  displayName: string;
-  contextWindow: string;
-  capabilities: ModelCapability[];
-}
-
-const EMPTY_FORM: AddFormState = {
-  modelId: '',
-  displayName: '',
-  contextWindow: '',
-  capabilities: ['chat'],
-};
+import {
+  CAPABILITY_LABEL_KEYS,
+  EMPTY_FORM,
+  formatContext,
+  type AddFormState,
+} from './model-manager-helpers';
 
 export function ModelManager({ provider }: { provider: Provider }) {
   const { t } = useI18n();

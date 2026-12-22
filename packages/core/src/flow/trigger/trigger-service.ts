@@ -12,12 +12,11 @@ import {
   defaultIsDirectory,
   ensurePublished,
   FILE_LIMIT,
-  IDEMPOTENCY_MAX,
-  IDEMPOTENCY_TTL_MS,
   requireWorkflow,
   validateFileConfig,
   WEBHOOK_LIMIT,
 } from './trigger-service-helpers';
+import { createTriggerIdempotency } from './trigger-idempotency';
 
 /**
  * v4.25 事件触发执行服务：
@@ -41,8 +40,7 @@ export type { WebhookAuthResult } from './trigger-webhook-auth';
 export function createFlowTriggerService(deps: FlowTriggerServiceDeps): FlowTriggerService {
   const now = deps.now ?? (() => new Date());
   const isDirectory = deps.isDirectory ?? defaultIsDirectory;
-  /** 每触发器一份幂等桶：key → 过期时间 */
-  const idempotency = new Map<string, Map<string, number>>();
+  const idempotency = createTriggerIdempotency(now);
 
   function triggerOf(workflowId: string, triggerId: string): FlowTriggerView {
     const trigger = deps.triggers.getById(triggerId);
@@ -72,34 +70,6 @@ export function createFlowTriggerService(deps: FlowTriggerServiceDeps): FlowTrig
       lastRunId: runId ?? null,
       lastStatus: status,
     });
-  }
-
-  function idempotentHit(triggerId: string, key?: string): boolean {
-    if (!key) return false;
-    const bucket = idempotency.get(triggerId);
-    if (!bucket) return false;
-    const expires = bucket.get(key);
-    if (expires === undefined) return false;
-    if (expires <= now().getTime()) {
-      bucket.delete(key);
-      return false;
-    }
-    return true;
-  }
-
-  function rememberKey(triggerId: string, key?: string): void {
-    if (!key) return;
-    let bucket = idempotency.get(triggerId);
-    if (!bucket) {
-      bucket = new Map();
-      idempotency.set(triggerId, bucket);
-    }
-    bucket.set(key, now().getTime() + IDEMPOTENCY_TTL_MS);
-    while (bucket.size > IDEMPOTENCY_MAX) {
-      const oldest = bucket.keys().next().value;
-      if (oldest === undefined) break;
-      bucket.delete(oldest);
-    }
   }
 
   function fire(
@@ -237,11 +207,11 @@ export function createFlowTriggerService(deps: FlowTriggerServiceDeps): FlowTrig
     },
 
     fireWebhook(trigger, payload, idempotencyKey) {
-      if (idempotentHit(trigger.id, idempotencyKey)) {
+      if (idempotency.hit(trigger.id, idempotencyKey)) {
         return { ok: false, reason: 'duplicate' };
       }
       const result = fire(trigger, 'webhook', buildWebhookInput(trigger, payload, now()));
-      if (result.ok) rememberKey(trigger.id, idempotencyKey);
+      if (result.ok) idempotency.remember(trigger.id, idempotencyKey);
       return result;
     },
 

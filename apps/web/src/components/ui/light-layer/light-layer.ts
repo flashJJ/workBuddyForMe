@@ -5,40 +5,24 @@
 import { buildCurve, easeInOutCubic, type Point, rectCenter } from './geometry';
 import { createEnvironment, type Environment, type LightLayerOptions } from './environment';
 import { createLayerSvg, createTrail, removeTrail, seedTrail, updateTrail, type TrailNodes } from './svg';
+import {
+  MAX_ACTIVE,
+  clampDuration,
+  type FlightResult,
+  type LightAnchor,
+  type LightEmitInput,
+  type LightFlight,
+  type LightLayer,
+} from './contracts';
 
 export type { LightLayerOptions } from './environment';
-
-export type LightAnchor = Element | Point | (() => Element | Point | null);
-
-export interface LightEmitInput {
-  id: string;
-  source: LightAnchor;
-  target: LightAnchor;
-  /** 语义 token（primary/info/success/warning/destructive 等） */
-  color: string;
-  duration?: number;
-  seed?: number;
-  sourceKind?: 'model' | 'bubble';
-}
-
-export type FlightResult = 'arrived' | 'cancelled' | 'missing-anchor';
-
-export interface LightFlight {
-  finished: Promise<FlightResult>;
-  cancel(): void;
-}
-
-export interface LightLayer {
-  emit(input: LightEmitInput): LightFlight;
-  pause(): void;
-  resume(): void;
-  destroy(): void;
-}
-
-const DEFAULT_DURATION = 1200;
-const MAX_ACTIVE = 12;
-const MIN_DURATION = 120;
-const MAX_DURATION = 4000;
+export type {
+  FlightResult,
+  LightAnchor,
+  LightEmitInput,
+  LightFlight,
+  LightLayer,
+} from './contracts';
 
 interface FlightState {
   id: string;
@@ -55,11 +39,6 @@ const NOOP_LAYER: LightLayer = {
   resume: () => undefined,
   destroy: () => undefined,
 };
-
-function clampDuration(value: number | undefined): number {
-  if (value === undefined || !Number.isFinite(value)) return DEFAULT_DURATION;
-  return Math.min(MAX_DURATION, Math.max(MIN_DURATION, value));
-}
 
 export function createLightLayer(
   root: HTMLElement = typeof document !== 'undefined' ? document.body : (undefined as unknown as HTMLElement),

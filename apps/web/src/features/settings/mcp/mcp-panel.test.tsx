@@ -2,34 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { McpServerInfo } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
 import { McpPanel } from './mcp-panel';
-
-function makeServer(partial: Partial<McpServerInfo> & { id: string; name: string }): McpServerInfo {
-  return {
-    transport: 'stdio',
-    command: 'npx',
-    args: [],
-    env: {},
-    url: '',
-    headers: {},
-    enabled: true,
-    status: 'connected',
-    statusDetail: null,
-    toolCount: 0,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    ...partial,
-  };
-}
-
-function ok(data: unknown, status = 200) {
-  return new Response(JSON.stringify({ success: true, data }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
+import { makeServer, ok } from './__tests__/mcp-panel-fixtures';
 
 describe('MCP 服务器面板（v0.6 M1）', { timeout: 15_000 }, () => {
   let fetchMock: ReturnType<typeof vi.fn>;

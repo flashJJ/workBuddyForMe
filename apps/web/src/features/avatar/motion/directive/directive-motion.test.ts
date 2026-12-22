@@ -1,52 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
-import { projectUnifiedMotionCatalog, type UnifiedMotionCatalog } from '../catalog';
+import type { UnifiedMotionCatalog } from '../catalog';
 import { resolvePlayableEntry, createDirectiveMotionLoader } from './directive-motion';
+import { catalog, loaderMock } from './__tests__/directive-motion-fixtures';
 
 vi.mock('@pixiv/three-vrm-animation', () => ({
   createVRMAnimationClip: () => new THREE.AnimationClip('vrma-clip', 1, []),
   VRMAnimationLoaderPlugin: class VRMAnimationLoaderPlugin {},
 }));
-
-const checksum = 'a'.repeat(64);
-
-function catalog(
-  patch: Record<string, unknown> = {},
-  rowPatch: Record<string, unknown> = {},
-): UnifiedMotionCatalog {
-  return projectUnifiedMotionCatalog({
-    motions: [],
-    motionAssets: [{
-      id: 'row-wave',
-      canonicalId: 'vrma:wave',
-      fileRef: 'wave.vrma',
-      checksum,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      ...rowPatch,
-      performance: {
-        sourceKind: 'vrma',
-        usage: 'story',
-        distribution: 'local-trial',
-        license: { id: 'CC0', commercial: 'yes', modification: 'yes', redistribution: 'yes' },
-        durationMs: 1000,
-        rigCompatibility: { vrm0: 'unknown', vrm1: 'dynamic-passed', live2d: 'unknown' },
-        loopQuality: 'not-applicable',
-        access: ['preview', 'story'],
-        reviewStatus: 'dynamic-passed',
-        ...patch,
-      },
-    }],
-    rig: 'vrm1',
-  });
-}
-
-function loaderMock() {
-  const loadAsync = vi.fn(async () => ({
-    userData: { vrmAnimations: [{}] },
-  }));
-  return { loader: { loadAsync } as never, loadAsync };
-}
 
 describe('vrma directive 引用与准入', () => {
   it('接受 vrma: 与旧 motion:<fileRef>，普通 motion ID 不走按需加载', () => {
