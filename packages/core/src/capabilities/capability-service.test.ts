@@ -1,20 +1,9 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CapabilityTrustedKey } from '@wbfm/shared/schemas';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  createDatabase,
-  createInstalledEventScriptRepository,
-  createReportWidgetRepository,
-  createWorkflowRepository,
-  type DatabaseInstance,
-} from '@wbfm/database';
-import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
-import type { McpRegistry } from '../mcp/registry';
-import { createMotionService } from '../services/media/motion-service';
-import { createSkillService } from '../skills/skill-service';
-import { createCapabilityService } from './capability-service';
+  createCapabilityServiceHarness,
+  disposeCapabilityServiceHarness,
+  type CapabilityServiceHarness,
+} from './__tests__/capability-service-fixtures';
 import {
   buildFakeVrma,
   buildTestMcpPack,
@@ -24,54 +13,20 @@ import {
 import { buildSamplePack, buildSampleSkillPack } from './samples';
 
 describe('v2.10 能力包服务', () => {
-  let db: DatabaseInstance;
-  let root: string;
-  let skillsDir: string;
-  let skills: ReturnType<typeof createSkillService>;
-  let mcp: McpRegistry;
-  let workflows: ReturnType<typeof createWorkflowRepository>;
-  let motions: ReturnType<typeof createMotionService>;
-  let eventScripts: ReturnType<typeof createInstalledEventScriptRepository>;
-  let reportWidgets: ReturnType<typeof createReportWidgetRepository>;
-  let service: ReturnType<typeof createCapabilityService>;
-  let signatureSettings: {
-    capabilitySignaturePolicy: 'off' | 'warn' | 'require';
-    capabilityTrustedKeys: CapabilityTrustedKey[];
-  };
+  let db: CapabilityServiceHarness['db'];
+  let skills: CapabilityServiceHarness['skills'];
+  let mcp: CapabilityServiceHarness['mcp'];
+  let workflows: CapabilityServiceHarness['workflows'];
+  let motions: CapabilityServiceHarness['motions'];
+  let eventScripts: CapabilityServiceHarness['eventScripts'];
+  let reportWidgets: CapabilityServiceHarness['reportWidgets'];
+  let service: CapabilityServiceHarness['service'];
 
   beforeEach(() => {
-    signatureSettings = { capabilitySignaturePolicy: 'warn', capabilityTrustedKeys: [] };
-    root = mkdtempSync(join(tmpdir(), 'wbfm-cap-'));
-    setDataRootForTest(root);
-    db = createDatabase();
-    skillsDir = join(root, 'skills');
-    skills = createSkillService({ db }, { skillsDir, seedBuiltins: false });
-    const createServer = vi.fn(() => ({ id: 'server-1' })) as unknown as McpRegistry['createServer'];
-    const removeServer = vi.fn() as unknown as McpRegistry['removeServer'];
-    mcp = { createServer, removeServer } as unknown as McpRegistry;
-    workflows = createWorkflowRepository(db);
-    motions = createMotionService(db);
-    eventScripts = createInstalledEventScriptRepository(db);
-    reportWidgets = createReportWidgetRepository(db);
-    service = createCapabilityService({
-      db,
-      skills,
-      mcp,
-      workflows,
-      motions,
-      eventScripts,
-      reportWidgets,
-      settings: { get: () => signatureSettings },
-      rootDir: join(root, 'capabilities'),
-      skillsDir,
-      sampleMotionAsset: () => buildFakeVrma(),
-    });
+    ({ db, skills, mcp, workflows, motions, eventScripts, reportWidgets, service } = createCapabilityServiceHarness());
   });
 
-  afterEach(() => {
-    db.close();
-    resetDataRootForTest();
-  });
+  afterEach(() => disposeCapabilityServiceHarness(db));
 
   it('示例技能包：安装即启用，技能出现；停用/卸载后效果消失', () => {
     const installed = service.install(buildSampleSkillPack());

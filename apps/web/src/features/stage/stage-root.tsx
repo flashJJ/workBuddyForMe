@@ -3,24 +3,22 @@
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useToast } from '@/components/common/toast';
-import { translateSystemText } from '@/lib/i18n/system-text-runtime';
-import { cameraRigFor, isVrmAvatarId } from '@wbfm/shared/schemas';
+import { cameraRigFor } from '@wbfm/shared/schemas';
 import { StageBackgroundLayer } from './stage-background';
 import { StageActor } from './stage-actor';
 import { StageOverlays } from './overlays/stage-overlays';
 import { useMeetingMouth } from './meeting/mouth/use-meeting-mouth';
 import { StageToolbar } from './stage-toolbar';
 import { StageMotionMenu } from './motion/stage-motion-menu';
-import { StageLive2dLayer, type StageLive2dActor } from './live2d';
+import { StageLive2dLayer } from './live2d';
 import { StageBackground } from '@/features/background';
-import { computeActorLayout, meetingPosition, stageFacingYaw } from './stage-layout';
+import { stageFacingYaw } from './stage-layout';
 import { useStageController, type StageMode } from './use-stage-controller';
 import { StageStatusBadges } from './panels/stage-status-badges';
 import { useExitStage } from './panels/use-exit-stage';
 import { useNarrowStage } from './panels/use-narrow-stage';
 import { useStageKeyboard } from './panels/use-stage-keyboard';
-import { resolveActiveLine } from './panels/stage-dialog-state';
-import { scriptLayoutPlacement, useStageScript, useStageScriptSource } from './script';
+import { useStageScript, useStageScriptSource } from './script';
 import { useStageRun } from './use-stage-run';
 import { useMeetingStage } from './use-meeting-stage';
 import { useDebugMeetingCast } from './meeting/debug/use-debug-meeting-cast'; import { useStageSpeech } from './voice/use-stage-speech';
@@ -29,8 +27,9 @@ import { TheaterBackdrop } from './theater/theater-backdrop';
 import { useStageTheater } from './theater/use-stage-theater';
 import { resolveStageMode, useStageTarget, useTheaterEpisode } from './theater/stage-target';
 import { useScriptStageView } from './props/use-script-stage-view';
-import { outfitForMember } from './props/stage-outfit';
 import { useSettings } from '@/lib/hooks/provider';
+import { buildStageActors, createRootWheelHandler, resolveStageDialog } from './root/stage-root-helpers';
+import { StageHideHint, StageWarmFilter } from './root/stage-root-chrome';
 
 /**
  * 舞台根：
@@ -84,18 +83,8 @@ export function StageRoot() {
     return () => window.removeEventListener('pointermove', c.poke);
   }, [c.poke]);
 
-  const onRootWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (event.ctrlKey || event.metaKey) {
-      event.preventDefault();
-      c.zoomSceneBy(event.deltaY > 0 ? -0.05 : 0.05);
-    }
-  };
-  // mock：散焦即收台词；其余模式最近一句挂住（跨等待期不空白）
-  const activeLine = resolveActiveLine(mode, c.focus, c.speech, c.lastLine);
-  const dialogSpeaker = activeLine
-    ? c.cast.find((m) => m.slot === activeLine.slot)?.displayName ?? ''
-    : '';
-  const dialogText = activeLine ? translateSystemText(activeLine.text) || activeLine.text : '';
+  const onRootWheel = createRootWheelHandler(c.zoomSceneBy);
+  const { activeLine, dialogSpeaker, dialogText } = resolveStageDialog(c, mode);
   const showChrome = !c.uiHidden && c.controlsVisible;
 
   // v6.2 M1–M3：镜头/灯光 rig 与共享道具（渲染席位 + 本地化落点）
@@ -106,33 +95,11 @@ export function StageRoot() {
     speech: c.speech, levelReader: c.levelReader, voice,
   });
 
-  // 每个槽位的布局只算一次：共享 Live2D 层与 DOM 命中盒必须使用同一组坐标
-  const actorViews = c.cast.map((member, castIndex) => {
-    const slot = member.slot;
-    const positionOverride =
-      mode === 'meeting'
-        ? meetingPosition(castIndex, Math.max(c.cast.length, 2), narrow)
-        : mode === 'script'
-          ? scriptLayoutPlacement(script.positions[slot], c.payload.slots[slot]?.scale)
-          : null;
-    return {
-      member,
-      slot,
-      live: c.powerMode === 'live' || slot === c.focus,
-      layout: computeActorLayout(slot, c.payload, c.focus, positionOverride, mode === 'script' ? (script.scales[slot] ?? null) : null),
-      // v6.2 M4：衣橱试点只作用于对应角色
-      outfit: mode === 'script' ? outfitForMember(member, settings?.stagePreferences?.outfit) : null,
-    };
+  const { actorViews, live2dActors } = buildStageActors({
+    mode, cast: c.cast, payload: c.payload, focus: c.focus, powerMode: c.powerMode,
+    expressions: c.expressions, narrow, script, mouthBySlot,
+    outfitPreference: settings?.stagePreferences?.outfit,
   });
-  const live2dActors: StageLive2dActor[] = actorViews
-    .filter((view) => !isVrmAvatarId(view.member.avatarModelId))
-    .map((view) => ({
-      slot: view.slot,
-      modelId: view.member.avatarModelId,
-      layout: view.layout,
-      expression: c.expressions[view.slot]!,
-      ...(mouthBySlot.get(view.slot) ?? { speaking: false, getLevel: () => 0 }),
-    }));
   return (
     <div
       ref={rootRef}
@@ -144,16 +111,7 @@ export function StageRoot() {
     >
       <StageBackground fallback={<><StageBackgroundLayer background={c.payload.background} />{mode === 'theater' && <TheaterBackdrop variant={theaterBackdropAt(episode, theater.index)} focus={c.focus} slots={c.payload.slots} />}</>} />
       {/* 2D 暖光层（不做三维光照） */}
-      <div
-        className="pointer-events-none absolute inset-0 z-[5]"
-        aria-hidden="true"
-        data-testid="stage-warm-filter"
-        style={{
-          backgroundColor: c.payload.warmFilter.color,
-          opacity: c.payload.warmFilter.opacity,
-          mixBlendMode: 'soft-light',
-        }}
-      />
+      <StageWarmFilter color={c.payload.warmFilter.color} opacity={c.payload.warmFilter.opacity} />
 
       <StageStatusBadges
         mode={mode}
@@ -285,12 +243,7 @@ export function StageRoot() {
       </div>
 
       {/* 快捷键提示（与控制栏同隐显；截图不含） */}
-      <div
-        className={`pointer-events-none absolute left-1/2 top-2 z-40 -translate-x-1/2 rounded bg-black/40 px-2 py-0.5 text-[11px] text-white/70 transition-opacity duration-300 ${narrow ? 'hidden' : ''}`}
-        style={{ opacity: showChrome ? 1 : 0 }}
-      >
-        {t('stage.ui.hideHint')}
-      </div>
+      <StageHideHint narrow={narrow} showChrome={showChrome} text={t('stage.ui.hideHint')} />
     </div>
   );
 }

@@ -1,65 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   PET_MCP_TOOL_NAMES,
-  buildPetCapabilityManifest,
-  type PetCommandRequest,
-  type PetCommandResponse,
   type PetPerformanceReceipt,
-  type PetStatusResponse,
 } from '@wbfm/shared/schemas';
 import { ChannelUnavailableError } from '../../computer/channel-client';
 import { McpInvalidParamsError } from './mcp-server-core';
 import { PET_MCP_TOOLS } from './pet-tools';
 import { createPetMcpContext } from './pet-context';
-import type { PetChannelClient } from '../../pet/channel-client';
-
-const STATUS: PetStatusResponse = {
-  open: true,
-  modelId: 'haru',
-  presenceEnabled: false,
-  presencePaused: false,
-};
-
-const RECEIPT: PetPerformanceReceipt = {
-  requestId: 'mcp-1',
-  status: 'completed',
-  ok: true,
-  startedAt: 1_000,
-  finishedAt: 1_500,
-};
-
-const MANIFEST = buildPetCapabilityManifest({
-  motions: [{ id: 'motion.wave', durationMs: 2_000 }],
-  poses: ['pose.bow'],
-  props: [],
-  scenes: [],
-  stage: {
-    camera: ['wide'],
-    lighting: ['warm'],
-    slots: ['center'],
-    defaultMoveDurationMs: 1_200,
-  },
-});
-
-function fakeClient(overrides: Partial<PetChannelClient> = {}): PetChannelClient {
-  const command = vi.fn(async (request: PetCommandRequest): Promise<PetCommandResponse> => {
-    if (request.action === 'perform') {
-      return { ok: true, open: true, modelId: 'haru', receipt: RECEIPT };
-    }
-    return { ok: true, open: request.action !== 'close', modelId: 'haru' };
-  });
-  return {
-    getInfo: () => ({ version: 1, url: 'http://127.0.0.1:1', token: 't', pid: 1, startedAt: '' }),
-    getToken: () => 'token',
-    status: async () => STATUS,
-    command,
-    ...overrides,
-  };
-}
-
-function textOf(result: { content: Array<{ text: string }> }): unknown {
-  return JSON.parse(result.content[0]!.text);
-}
+import {
+  MANIFEST, RECEIPT, fakeClient, textOf,
+} from './__tests__/pet-tools-fixtures';
 
 describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention + v7.9 approach）', () => {
   it('tools/list 固定 14 个且旧工具顺序不变', async () => {

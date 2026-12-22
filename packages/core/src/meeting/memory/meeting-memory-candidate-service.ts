@@ -26,9 +26,10 @@ import {
   type DraftMeetingMemoryCandidate,
 } from './meeting-memory-candidate-protocol';
 
-const EVENT_TYPES: MeetingMemoryEventType[] = [
-  'summary', 'decision', 'commitment', 'relationship', 'preference',
-];
+import {
+  EVENT_TYPES, assertCandidateRecipients, replayConfirmedCandidate,
+  summarizeCandidateCounts, validateCandidateEvidence,
+} from './candidate/candidate-support';
 
 export interface MeetingMemoryCandidateServiceDeps {
   db: DatabaseInstance;
@@ -57,55 +58,19 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
     return {
       batch: candidates.latestBatch(meetingId),
       candidates: items,
-      counts: {
-        ready: items.filter((item) => item.status === 'ready').length,
-        confirmed: items.filter((item) => item.status === 'confirmed').length,
-        discarded: items.filter((item) => item.status === 'discarded').length,
-        selected: items.filter((item) => item.status === 'ready' && item.selected).length,
-      },
+      counts: summarizeCandidateCounts(items),
     };
   }
 
-  function assertRecipients(
-    meetingId: string,
-    recipientIds: string[],
-    existingRecipientIds: string[] = [],
-  ): string[] {
-    const meeting = deps.requireMeeting(meetingId);
-    const existing = new Set(existingRecipientIds);
-    const unique = [...new Set(recipientIds)];
-    if (unique.length === 0) throw ApiError.validation('至少选择一位记忆接收者');
-    for (const id of unique) {
-      if (!meeting.memberIds.includes(id) || !deps.getMemberName(id)) {
-        throw ApiError.validation('接收者不是当前会议的有效成员');
-      }
-      // 编辑时允许保留/移除原有关闭成员，但不能把已关闭成员新增到候选。
-      if (!deps.isMemoryEnabled(id) && !existing.has(id)) {
-        throw ApiError.validation('该助手已关闭长期记忆');
-      }
-    }
-    return unique.sort();
-  }
+  function assertRecipients(meetingId: string, recipientIds: string[], existingRecipientIds: string[] = []): string[] { return assertCandidateRecipients(deps, meetingId, recipientIds, existingRecipientIds); }
 
   function validateEvidence(meetingId: string, draft: DraftMeetingMemoryCandidate): MemoryEvidence[] {
     const messages = new Map(repo.listMessages(meetingId).map((message) => [message.id, message]));
     const conclusion = conclusions.getConclusion(meetingId);
     const actionIds = new Set(conclusions.listActionItems(meetingId).map((item) => item.id));
-    const evidence = Array.isArray(draft.evidence) ? draft.evidence : [];
-    const valid = evidence.filter((item) => {
-      if (item.meetingId && item.meetingId !== meetingId) return false;
-      if (item.type === 'meeting_message') {
-        const message = messages.get(item.refId);
-        return Boolean(message && (!item.seq || message.seq === item.seq));
-      }
-      if (item.type === 'meeting_conclusion') {
-        return Boolean(conclusion && item.refId === meetingId);
-      }
-      if (item.type === 'meeting_action_item') return actionIds.has(item.refId);
-      return false;
+    return validateCandidateEvidence({
+      meetingId, draft, messages, hasConclusion: Boolean(conclusion), actionIds,
     });
-    if (valid.length === 0) throw new Error('候选缺少本会议有效证据');
-    return valid.map((item) => ({ ...item, meetingId }));
   }
 
   async function generate(meetingId: string, options: { force?: boolean } = {}) {
@@ -213,13 +178,6 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
     return candidates.discardCandidate(candidateId, editVersion, new Date().toISOString());
   }
 
-  function replayConfirmed(candidate: MeetingMemoryCandidate, result: MeetingMemoryConfirmationResult): boolean {
-    if (candidate.status !== 'confirmed' || !candidate.confirmedMemoryId) return false;
-    result.skipped += 1;
-    result.items.push({ candidateId: candidate.id, editVersion: candidate.editVersion,
-      memoryId: candidate.confirmedMemoryId, action: candidate.confirmationAction ?? 'replay' });
-    return true;
-  }
   async function confirm(meetingId: string, input: {
     requestId: string;
     candidates: Array<{ candidateId: string; editVersion: number }>;
@@ -234,7 +192,7 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
         result.failures.push({ candidateId: selection.candidateId, message: '候选不存在' });
         continue;
       }
-      if (replayConfirmed(candidate, result)) continue;
+      if (replayConfirmedCandidate(candidate, result)) continue;
       if (candidate.status !== 'ready' || candidate.editVersion !== selection.editVersion) {
         result.failures.push({ candidateId: candidate.id, message: '候选状态或编辑版本已变化' });
         continue;
@@ -282,7 +240,7 @@ export function createMeetingMemoryCandidateService(deps: MeetingMemoryCandidate
       } catch (error) {
         // 跨连接并发时，败者事务已回滚；重读胜者状态并回放同一记忆，避免把幂等竞争报成失败。
         const confirmed = candidates.getCandidate(candidate.id);
-        if (confirmed && replayConfirmed(confirmed, result)) continue;
+        if (confirmed && replayConfirmedCandidate(confirmed, result)) continue;
         result.failures.push({
           candidateId: candidate.id,
           message: error instanceof Error ? error.message : '确认失败',
