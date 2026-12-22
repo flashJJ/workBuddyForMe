@@ -4,11 +4,31 @@
  */
 import type { ApproachPhase, ApproachStateSnapshot, SpatialTarget } from '@wbfm/shared/schemas';
 import { spatialTargetSchema } from '@wbfm/shared/schemas';
-import { PET_ATTENTION_MAX_TTL_MS, type PetApproachOrigin, type PetSpatialContext } from '@wbfm/shared/pet';
-import { zhCN, type MessageKey, type MessageVars } from '@wbfm/shared/i18n';
+import { PET_ATTENTION_MAX_TTL_MS, type PetSpatialContext } from '@wbfm/shared/pet';
 import type { IndicatorGeometry, IndicatorLabelPlacement, IndicatorPromptPlacement } from './indicator-geometry';
+import {
+  evaluateIndicatorGate,
+  INDICATOR_ACTIVE_PHASES,
+  INDICATOR_LOW_CONFIDENCE,
+  INDICATOR_MAX_CANDIDATES,
+  type IndicatorGateDecision,
+  type IndicatorGateInput,
+  type IndicatorOrigin,
+} from './indicator-gate';
+import { INDICATOR_COPY, type IndicatorCopy } from './indicator-copy';
 
-export type IndicatorOrigin = PetApproachOrigin;
+export {
+  evaluateIndicatorGate,
+  INDICATOR_LOW_CONFIDENCE,
+  INDICATOR_MAX_CANDIDATES,
+} from './indicator-gate';
+export type { IndicatorGateDecision, IndicatorGateInput, IndicatorOrigin } from './indicator-gate';
+export {
+  INDICATOR_COPY,
+  INDICATOR_COPY_KEYS,
+  resolveIndicatorCopy,
+} from './indicator-copy';
+export type { IndicatorCopy, IndicatorCopyLookup } from './indicator-copy';
 
 export type IndicatorInvalidationReason =
   | 'occluded'
@@ -25,52 +45,6 @@ export type IndicatorInvalidationReason =
   | 'gate-blocked'
   | 'stale-generation'
   | 'unmounted';
-
-export const INDICATOR_LOW_CONFIDENCE = 0.6;
-export const INDICATOR_MAX_CANDIDATES = 8;
-
-const ACTIVE_PHASES: ReadonlySet<ApproachPhase> = new Set([
-  'looking',
-  'approaching',
-  'arrived',
-  'indicating',
-]);
-
-export interface IndicatorGateInput {
-  origin: IndicatorOrigin;
-  sleeping?: boolean;
-  quiet?: boolean;
-  voiceActive?: boolean;
-  speaking?: boolean;
-  meeting?: boolean;
-  game?: boolean;
-  busy?: boolean;
-  dnd?: boolean;
-}
-
-export interface IndicatorGateDecision {
-  allow: boolean;
-  reason: string;
-  origin: IndicatorOrigin;
-}
-
-/**
- * 后台观察建议在说话/会议/游戏/忙碌/勿扰时不主动弹出；
- * 用户明确请求可直接展示，但睡眠/安静始终不显示。
- */
-export function evaluateIndicatorGate(input: IndicatorGateInput | null | undefined): IndicatorGateDecision {
-  const origin: IndicatorOrigin = input?.origin === 'user-request' ? 'user-request' : 'background';
-  if (!input || typeof input !== 'object') return { allow: false, reason: 'invalid-gate', origin };
-  if (input.sleeping === true) return { allow: false, reason: 'sleeping', origin };
-  if (input.quiet === true) return { allow: false, reason: 'quiet', origin };
-  if (origin === 'user-request') return { allow: true, reason: 'user-request', origin };
-  if (input.meeting === true) return { allow: false, reason: 'meeting', origin };
-  if (input.game === true) return { allow: false, reason: 'game', origin };
-  if (input.speaking === true || input.voiceActive === true) return { allow: false, reason: 'speaking', origin };
-  if (input.busy === true) return { allow: false, reason: 'busy', origin };
-  if (input.dnd === true) return { allow: false, reason: 'dnd', origin };
-  return { allow: true, reason: 'background-idle', origin };
-}
 
 export interface IndicatorCandidate {
   candidateId: string;
@@ -101,44 +75,6 @@ export function normalizeIndicatorCandidates(raw: unknown): IndicatorCandidate[]
     result.push({ candidateId, labelSummary, confidence, target: parsed.data });
   }
   return result;
-}
-
-export interface IndicatorCopy {
-  promptTitle: string; uncertainPromptTitle: string; ambiguousPromptTitle: string;
-  candidatesUnavailableTitle: string;
-  confirmLabel: string; reselectLabel: string; cancelLabel: string;
-  uncertainHint: string; candidatesUnavailableHint: string;
-  overlayLabel: string; uncertainOverlayLabel: string; confirmedOverlayHint: string;
-  promptAriaLabel: string;
-}
-
-export type IndicatorCopyLookup = (key: MessageKey, vars?: MessageVars) => string;
-
-/** 纯契约默认使用 zh 词典（与 i18n 单一真源一致）；组件/Hook 经 useI18n 切换 en/zh。 */
-export const INDICATOR_COPY: IndicatorCopy = { ...zhCN.pet.indicator };
-
-export const INDICATOR_COPY_KEYS: Readonly<Record<keyof IndicatorCopy, MessageKey>> = {
-  promptTitle: 'pet.indicator.promptTitle',
-  uncertainPromptTitle: 'pet.indicator.uncertainPromptTitle',
-  ambiguousPromptTitle: 'pet.indicator.ambiguousPromptTitle',
-  candidatesUnavailableTitle: 'pet.indicator.candidatesUnavailableTitle',
-  confirmLabel: 'pet.indicator.confirmLabel',
-  reselectLabel: 'pet.indicator.reselectLabel',
-  cancelLabel: 'pet.indicator.cancelLabel',
-  uncertainHint: 'pet.indicator.uncertainHint',
-  candidatesUnavailableHint: 'pet.indicator.candidatesUnavailableHint',
-  overlayLabel: 'pet.indicator.overlayLabel',
-  uncertainOverlayLabel: 'pet.indicator.uncertainOverlayLabel',
-  confirmedOverlayHint: 'pet.indicator.confirmedOverlayHint',
-  promptAriaLabel: 'pet.indicator.promptAriaLabel',
-};
-
-/** 通过任意 t()/翻译器解析当前语言文案；缺键由调用方 translator 兜底。 */
-export function resolveIndicatorCopy(t: IndicatorCopyLookup): IndicatorCopy {
-  const entries = Object.entries(INDICATOR_COPY_KEYS) as Array<[keyof IndicatorCopy, MessageKey]>;
-  const copy = {} as IndicatorCopy;
-  for (const [field, key] of entries) copy[field] = t(key);
-  return copy;
 }
 
 export interface TargetIndicatorView {
@@ -190,7 +126,7 @@ export function deriveIndicatorSessionKey(
 ): string | null {
   if (!snapshot || typeof snapshot !== 'object') return null;
   if (typeof snapshot.sessionId !== 'string' || !snapshot.sessionId.trim()) return null;
-  if (!ACTIVE_PHASES.has(snapshot.phase)) return null;
+  if (!INDICATOR_ACTIVE_PHASES.has(snapshot.phase)) return null;
   if (!Number.isSafeInteger(snapshot.epoch) || snapshot.epoch < 0) return null;
   if (!Number.isSafeInteger(generation) || generation < 0) return null;
   return `${snapshot.sessionId}:${snapshot.epoch}`;

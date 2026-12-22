@@ -1,16 +1,13 @@
 ﻿import { createAgentRunRepository, createTaskRunCheckpointRepository } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
-import { AGENT_BUDGET_DEFAULTS, type AgentRunView } from '@wbfm/shared/schemas';
-import { createAgentRunner } from './agent-runner';
+import { AGENT_BUDGET_DEFAULTS } from '@wbfm/shared/schemas';
 import { createPlanGateRegistry, createRunContextExtras } from './agent-run-context';
 import { createRunControls } from './agent-run-controls';
-import { createRunEventBus, tapRunEvents, type RunEventBus } from '../runtime/run-event-bus';
-import { createSignalTapBus } from '../runtime/signal-tap';
+import type { RunEventBus } from '../runtime/run-event-bus';
 import { PendingObserverRegistry } from '../runtime/observer-registry';
-import type { AgentClients } from './runner-types';
 import type { AgentRunEvent } from './agent-runner';
+import { createRunLauncher, type ActiveRunEntry } from './service/agent-run-launch';
 import type {
-  AgentClientOverrides,
   AgentRunService,
   AgentRunServiceDeps,
   AgentRunStartParams,
@@ -27,11 +24,6 @@ import type {
  * 不拥有生命周期、断线不 abort（队列所有方在主会话）。
  */
 
-interface ActiveEntry {
-  abort: AbortController;
-  bus: RunEventBus<AgentRunEvent>;
-}
-
 export type {
   AgentClientOverrides,
   AgentClientsProvider,
@@ -44,27 +36,10 @@ export type {
   FlowNodeStartParams,
 } from './agent-run-service-types';
 
-/** 包装生成器：消费结束（正常/abort/throw）即注销活跃注册 */
-function withCleanup<T, R>(
-  runId: string,
-  active: Map<string, ActiveEntry>,
-  gen: AsyncGenerator<T, R>,
-  onCleanup?: () => void,
-): AsyncGenerator<T, R> {
-  return (async function* () {
-    try {
-      return yield* gen;
-    } finally {
-      active.delete(runId);
-      onCleanup?.();
-    }
-  })();
-}
-
 export function createAgentRunService(deps: AgentRunServiceDeps): AgentRunService {
   const repo = createAgentRunRepository(deps.db);
   const checkpoints = createTaskRunCheckpointRepository(deps.db);
-  const active = new Map<string, ActiveEntry>();
+  const active = new Map<string, ActiveRunEntry>();
   const planGates = createPlanGateRegistry();
   const extras = createRunContextExtras(deps, checkpoints);
   const controls = createRunControls({
@@ -74,77 +49,14 @@ export function createAgentRunService(deps: AgentRunServiceDeps): AgentRunServic
   });
   /** 先开窗等 owner 的舞台观察者队列（原子挂接，不丢第一帧） */
   const pendingObservers = new PendingObserverRegistry<RunEventBus<AgentRunEvent>>();
-
-  /** 解析客户端 + 信号合并的共用前置（失败回滚注册） */
-  async function prepare(params: {
-    run: AgentRunView;
-    overrides?: AgentClientOverrides;
-    clientSignal?: AbortSignal;
-  }): Promise<{ signal: AbortSignal; clients: AgentClients; bus: RunEventBus<AgentRunEvent> }> {
-    if (!deps.clientsProvider) {
-      throw ApiError.notImplemented('多智能体协作通道未接通');
-    }
-    const abort = new AbortController();
-    const bus = createRunEventBus<AgentRunEvent>();
-    active.set(params.run.id, { abort, bus });
-    // 总线一登记即唤醒等待中的舞台观察者（在客户端解析 await 之前，绝不漏帧）
-    pendingObservers.publish(params.run.id, bus);
-    let clients: AgentClients;
-    try {
-      clients = await deps.clientsProvider({ run: params.run, overrides: params.overrides });
-    } catch (error) {
-      const entry = active.get(params.run.id);
-      entry?.bus.close();
-      active.delete(params.run.id);
-      pendingObservers.fail(params.run.id);
-      throw error;
-    }
-    const signal = params.clientSignal ? AbortSignal.any([params.clientSignal, abort.signal]) : abort.signal;
-    return { signal, clients, bus };
-  }
-
-  /** 事件先广播给观察者再交 owner；终态关总线并注销活跃注册 */
-  function own(
-    run: AgentRunView,
-    bus: RunEventBus<AgentRunEvent>,
-    gen: AsyncGenerator<AgentRunEvent>,
-  ) {
-    const onEvent = deps.onEvent ? (event: AgentRunEvent) => deps.onEvent?.(run, event) : undefined;
-    const inner = withCleanup(run.id, active, tapRunEvents(createSignalTapBus(bus, onEvent), gen), () =>
-      planGates.release(run.id),
-    );
-    return inner;
-  }
-
-  /** 组装 runner 并接上观察总线 + 注销清理 */
-  function launch(
-    run: AgentRunView,
-    prepared: { signal: AbortSignal; clients: AgentClients; bus: RunEventBus<AgentRunEvent> },
-    extra: {
-      availableToolScopes?: string[];
-      knowledgeBaseHints?: { id: string; name: string }[];
-      contextBlock?: string;
-      /** Flow/无人值守入口显式关闭计划确认（无交互面） */
-      planReview?: boolean;
-    },
-  ) {
-    const gen = createAgentRunner({ repo, clients: prepared.clients, checkpoints }).run({
-      runId: run.id,
-      assistantId: run.assistantId,
-      goal: run.goal,
-      conversationId: run.conversationId,
-      flowRunId: run.flowRunId,
-      nodeExecutionId: run.nodeExecutionId,
-      budget: run.budget,
-      signal: prepared.signal,
-      ...(extra.availableToolScopes ? { availableToolScopes: extra.availableToolScopes } : {}),
-      ...(extra.knowledgeBaseHints ? { knowledgeBaseHints: extra.knowledgeBaseHints } : {}),
-      ...(extra.contextBlock ? { contextBlock: extra.contextBlock } : {}),
-      planReview: extra.planReview ?? (deps.planReviewEnabled ? deps.planReviewEnabled(run) : true),
-      awaitPlanApproval: () => planGates.await(run.id),
-    });
-    return own(run, prepared.bus, gen);
-  }
+  const { prepare, launch } = createRunLauncher({
+    deps,
+    repo,
+    checkpoints,
+    active,
+    planGates,
+    pendingObservers,
+  });
 
   return {
     async start(params: AgentRunStartParams): Promise<AsyncGenerator<AgentRunEvent>> {

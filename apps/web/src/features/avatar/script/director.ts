@@ -6,19 +6,10 @@
  * 不新开定时器：update(dt) 由现有 rAF 驱动；dt<=0（hidden 档）不推进。
  */
 
-import {
-  cueTrack,
-  evaluateCondition,
-  isDoNotDisturbHour,
-  isM0IgnoredCue,
-  type Scene,
-} from '@wbfm/shared/schemas';
-import { sceneRandom } from './random';
+import type { Scene } from '@wbfm/shared/schemas';
 import {
   exclusiveTracks,
   flattenTimeline,
-  intersects,
-  toConditionContext,
   type ResolvedCue,
   type ScriptContext,
 } from './timeline';
@@ -31,13 +22,21 @@ import type {
 } from './sink/contracts';
 import { cancelThreshold } from './sink/contracts';
 import {
-  createScenePlayIntentScope,
   CueIntentTraceLog,
   intentForCue,
   traceCueIntent,
   type CueIntentTrace,
 } from './intent/cue-intents';
 import type { ActivePlay, ScriptDirectorOptions } from './runtime/play-state';
+import {
+  buildCueLogEntry,
+  createActivePlay,
+  isDirectorInCooldown,
+  isDirectorRepeatBlocked,
+  passesDirectorGate,
+  resolvePlayConflict,
+  selectConflictingPlays,
+} from './director/director-rules';
 
 export type { ScriptContext } from './timeline';
 export type {
@@ -84,25 +83,19 @@ export class ScriptDirector {
       console.warn('[ScriptDirector] 未知场景:', sceneId);
       return false;
     }
-    if (!this.passesGate(scene, ctx)) return false;
-    if (this.inCooldown(scene)) return false;
-    if (this.isRepeatBlocked(scene)) return false;
+    if (!passesDirectorGate(scene, ctx)) return false;
+    if (isDirectorInCooldown(scene, this.lastPlayedAt, this.time)) return false;
+    if (isDirectorRepeatBlocked(scene, this.lastSceneId, this.consecutive)) return false;
 
     const timeline = flattenTimeline(scene.beats, ctx, scene.director);
-    const ownTracks = exclusiveTracks(timeline);
-    const conflicts = this.active.filter((play) =>
-      intersects(exclusiveTracks(play.timeline), ownTracks),
-    );
-    if (conflicts.length > 0) {
-      if (conflicts.some((play) => play.scene.interrupt === 'never')) return false;
-      // 数值越小优先级越高；更低优先级不能抢占
-      if (conflicts.some((play) => play.scene.priority < scene.priority)) return false;
-      if (conflicts.some((play) => play.scene.priority === scene.priority)) {
-        this.pending.push({ sceneId, ctx });
-        return true;
-      }
-      for (const play of conflicts) this.finish(play, 'preempt');
+    const conflicts = selectConflictingPlays(this.active, exclusiveTracks(timeline));
+    const resolution = resolvePlayConflict(scene, conflicts);
+    if (resolution === 'reject') return false;
+    if (resolution === 'queue') {
+      this.pending.push({ sceneId, ctx });
+      return true;
     }
+    for (const conflict of conflicts) this.finish(conflict, 'preempt');
     this.start(scene, timeline, ctx);
     this.drainPending();
     return true;
@@ -179,17 +172,15 @@ export class ScriptDirector {
       this.consecutive = 1;
     }
 
-    const play: ActivePlay = {
+    const play = createActivePlay({
       scene,
       ctx,
-      startedAt: this.time,
       timeline,
-      cursor: 0,
-      random: sceneRandom(this.seed, scene.id, playIndex),
-      intentScope: createScenePlayIntentScope(scene.id, ++this.playSerial),
-      acts: scene.acts ?? [],
-      nextAct: 0,
-    };
+      seed: this.seed,
+      playIndex,
+      playSerial: ++this.playSerial,
+      startedAt: this.time,
+    });
     this.active.push(play);
     // 首幕（at=0）先换景清场，再执行同刻 cue
     this.enterDueActs(play, 0);
@@ -220,24 +211,8 @@ export class ScriptDirector {
   }
 
   private emit(play: ActivePlay, item: ResolvedCue): void {
-    const { cue } = item;
-    if (isM0IgnoredCue(cue) && !(this.allowSound && cue.kind === 'sound')) {
-      console.warn('[ScriptDirector] M0 忽略 cue:', play.scene.id, cue.kind);
-      return;
-    }
-    const track = cueTrack(cue);
-    if (!track) return;
-    // 勿扰/关闭台词只影响 voice 轨道，不阻断整场
-    if (track === 'voice' && (!play.ctx.linesEnabled || isDoNotDisturbHour(play.ctx.hour, play.ctx.doNotDisturb))) {
-      return;
-    }
-    const entry: CueLogEntry = {
-      sceneId: play.scene.id,
-      at: this.time,
-      beatAt: item.at,
-      track,
-      cue,
-    };
+    const entry = buildCueLogEntry(play, item, { allowSound: this.allowSound, time: this.time });
+    if (!entry) return;
     const envelope = intentForCue(entry, play.cursor - 1, play.intentScope, Date.now());
     const trace = traceCueIntent(entry, play.intentScope, envelope);
     if (trace) this.cueIntents.push(trace);
@@ -262,37 +237,18 @@ export class ScriptDirector {
       const scene = this.scenes.get(next.sceneId);
       if (
         !scene ||
-        !this.passesGate(scene, next.ctx) ||
-        this.inCooldown(scene) ||
-        this.isRepeatBlocked(scene)
+        !passesDirectorGate(scene, next.ctx) ||
+        isDirectorInCooldown(scene, this.lastPlayedAt, this.time) ||
+        isDirectorRepeatBlocked(scene, this.lastSceneId, this.consecutive)
       ) {
         this.pending.shift();
         continue;
       }
       const timeline = flattenTimeline(scene.beats, next.ctx, scene.director);
       const ownTracks = exclusiveTracks(timeline);
-      const blocked = this.active.some((play) =>
-        intersects(exclusiveTracks(play.timeline), ownTracks),
-      );
-      if (blocked) return;
+      if (selectConflictingPlays(this.active, ownTracks).length > 0) return;
       this.pending.shift();
       this.start(scene, timeline, next.ctx);
     }
-  }
-
-  private passesGate(scene: Scene, ctx: ScriptContext): boolean {
-    if (scene.gating && !evaluateCondition(scene.gating, toConditionContext(ctx))) return false;
-    // 对话/睡眠/背对只挡环境级，触摸与 P0 仍可响应
-    if (scene.priority >= 2 && (ctx.busy || ctx.sleeping || ctx.faceAway)) return false;
-    return true;
-  }
-
-  private inCooldown(scene: Scene): boolean {
-    const last = this.lastPlayedAt.get(scene.id);
-    return last !== undefined && this.time - last < scene.cooldownMs;
-  }
-
-  private isRepeatBlocked(scene: Scene): boolean {
-    return this.lastSceneId === scene.id && this.consecutive >= 2;
   }
 }

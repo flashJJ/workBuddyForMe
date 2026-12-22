@@ -1,5 +1,3 @@
-import { randomBytes } from 'node:crypto';
-import { BrowserWindow, session } from 'electron';
 import type {
   BrowserActionResponse,
   BrowserCloseResponse,
@@ -12,11 +10,18 @@ import type {
   BrowserSnapshotResponse,
   BrowserTypeRequest,
 } from '@wbfm/shared/schemas';
-import { evaluateBrowserUrl, type BrowserDomainRules } from './browser-guard';
+import { evaluateBrowserUrl } from './browser-guard';
 import {
-  observeBrowserWindow, trackBrowserPageGeneration,
+  observeBrowserWindow,
   type BrowserSessionManagerOptions,
 } from './browser-observe-run';
+import {
+  createBrowserSessionEntry,
+  destroyBrowserSessionEntry,
+  loadBrowserSessionUrl,
+  rulesOf,
+  type BrowserSessionEntry,
+} from './browser-session-entry';
 import { urlInfo } from './browser-url';
 
 /**
@@ -27,22 +32,7 @@ import { urlInfo } from './browser-url';
  */
 
 const READ_DEFAULT = 8000;
-const LOAD_TIMEOUT_MS = 20_000;
 const SNAPSHOT_MAX_EDGE = 1568;
-
-interface Entry {
-  runId: string;
-  partition: string;
-  window: BrowserWindow;
-  blocked: { domain?: string; reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED' } | null;
-  /** v7.9 Task 4：导航/大 DOM 变更递增；elementRef 前缀绑定该代际。 */
-  pageGeneration: number;
-  lastSignature: string | null;
-}
-
-function rulesOf(request: BrowserOpenRequest): BrowserDomainRules {
-  return { allow: request.allowDomains, deny: request.denyDomains };
-}
 
 export interface BrowserSessionManager {
   open(request: BrowserOpenRequest): Promise<BrowserOpenResponse>;
@@ -58,102 +48,12 @@ export interface BrowserSessionManager {
 export function createBrowserSessionManager(
   options: BrowserSessionManagerOptions = {},
 ): BrowserSessionManager {
-  const entries = new Map<string, Entry>();
-
-  const destroy = async (entry: Entry): Promise<void> => {
-    entries.delete(entry.runId);
-    try {
-      const ses = entry.window.webContents.session;
-      if (!entry.window.isDestroyed()) entry.window.destroy();
-      await ses.clearStorageData();
-      await ses.clearCache();
-    } catch {
-      // 窗口/会话已销毁：终止路径无需报错
-    }
-  };
-
-  const buildWindow = (request: BrowserOpenRequest, rules: BrowserDomainRules): Entry | null => {
-    const partition = `wbfm-browser-${randomBytes(8).toString('hex')}`;
-    const ses = session.fromPartition(partition);
-    ses.on('will-download', (event) => event.preventDefault());
-    ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-
-    const window = new BrowserWindow({
-      show: true,
-      width: 1000,
-      height: 720,
-      title: 'WorkBuddyForMe 隔离网页',
-      webPreferences: {
-        session: ses,
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: true,
-      },
-    });
-    const entry: Entry = {
-      runId: request.runId, partition, window, blocked: null, pageGeneration: 1, lastSignature: null,
-    };
-    const guard = (target: string): boolean => {
-      const check = evaluateBrowserUrl(target, rules);
-      if (check.allowed) return true;
-      entry.blocked = { reason: check.reason, ...(check.domain ? { domain: check.domain } : {}) };
-      return false;
-    };
-    trackBrowserPageGeneration(window.webContents, entry);
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    window.webContents.on('will-navigate', (event, target) => {
-      if (!guard(target)) event.preventDefault();
-    });
-    window.webContents.on('will-redirect', (event, target) => {
-      if (!guard(target)) event.preventDefault();
-    });
-    return entry;
-  };
-
-  const load = async (entry: Entry, url: string): Promise<BrowserOpenResponse> => {
-    entry.blocked = null;
-    let timer: NodeJS.Timeout | undefined;
-    try {
-      const loaded = await Promise.race([
-        entry.window.loadURL(url),
-        new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => reject(new Error('load_timeout')), LOAD_TIMEOUT_MS);
-        }),
-      ]);
-      void loaded;
-    } catch {
-      await destroy(entry);
-      const info = urlInfo(url);
-      const blocked = entry.blocked as { reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED'; domain?: string } | null;
-      if (blocked) {
-        return { ok: false, error: blocked.reason, ...(blocked.domain ? { blockedDomain: blocked.domain } : {}), ...info };
-      }
-      return { ok: false, error: 'LOAD_FAILED', ...info };
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-    const blocked = entry.blocked as { reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED'; domain?: string } | null;
-    if (blocked) {
-      await destroy(entry);
-      const info = urlInfo(url);
-      return { ok: false, error: blocked.reason, ...(blocked.domain ? { blockedDomain: blocked.domain } : {}), ...info };
-    }
-    const finalUrl = entry.window.webContents.getURL() || url;
-    const info = urlInfo(finalUrl);
-    return {
-      ok: true,
-      sessionId: entry.partition,
-      domain: info.domain,
-      urlHash: info.urlHash,
-      title: entry.window.getTitle().slice(0, 200),
-      status: 200,
-    };
-  };
+  const entries = new Map<string, BrowserSessionEntry>();
 
   const withEntry = <T>(
     runId: string,
     fallback: (error: 'NO_SESSION') => T,
-    action: (entry: Entry) => Promise<T>,
+    action: (entry: BrowserSessionEntry) => Promise<T>,
   ): Promise<T> => {
     const entry = entries.get(runId);
     if (!entry) return Promise.resolve(fallback('NO_SESSION'));
@@ -172,11 +72,13 @@ export function createBrowserSessionManager(
         };
       }
       const existing = entries.get(request.runId);
-      if (existing && !existing.window.isDestroyed()) return load(existing, check.url.toString());
-      const entry = buildWindow(request, rules);
+      if (existing && !existing.window.isDestroyed()) {
+        return loadBrowserSessionUrl(entries, existing, check.url.toString());
+      }
+      const entry = createBrowserSessionEntry(request, rules);
       if (!entry) return { ok: false, error: 'LOAD_FAILED' };
       entries.set(request.runId, entry);
-      return load(entry, check.url.toString());
+      return loadBrowserSessionUrl(entries, entry, check.url.toString());
     },
 
     read(request) {
@@ -280,7 +182,7 @@ export function createBrowserSessionManager(
     async close(runId) {
       const entry = entries.get(runId);
       if (!entry) return { ok: false, error: 'NO_SESSION' };
-      await destroy(entry);
+      await destroyBrowserSessionEntry(entries, entry);
       return { ok: true };
     },
 

@@ -23,9 +23,8 @@ import {
   type PetChatWorkArea,
 } from './pet-chat-window-state';
 import { registerPetChatNavigation } from './navigation/pet-chat-navigation';
-import { PetChatWindowGeometry } from './pet-chat-window-geometry';
 import { PetChatWindowResidency } from './pet-chat-window-residency';
-import { PetChatWindowSnapper } from './pet-chat-window-snap';
+import { PetChatWindowFrame } from './manager/pet-chat-window-frame';
 import {
   buildPetChatUrl,
   buildPetChatWindowOptions,
@@ -56,31 +55,25 @@ export class PetChatWindowManager {
   private quitting = false;
   private loaded = false;
   private pendingPromptKey: PetChatPromptKey | null = null;
-  private saveTimer: ReturnType<typeof setTimeout> | null = null;
-  /** 几何落盘跟踪：只记用户增量，系统外扩不进文件 */
-  private readonly geometry = new PetChatWindowGeometry();
   /** 主窗关闭级联监听只挂一次（manager 可能早于主窗创建） */
   private mainCloseHooked = false;
-  /** 窗口关闭时状态快照的坐标回退（最近一次创建/落盘值） */
-  private lastBounds: PetChatWindowBounds | null = null;
   /** v6.5 M2 驻留状态与 v2 落盘 */
   private readonly residency: PetChatWindowResidency;
-  /** v6.5 M2 拖动结束吸附调度 */
-  private readonly snapper: PetChatWindowSnapper;
+  /** v6.5 M2 几何落盘跟踪与拖动结束吸附调度 */
+  private readonly frame: PetChatWindowFrame;
 
   constructor(private readonly deps: PetChatWindowManagerDeps) {
+    this.frame = new PetChatWindowFrame({
+      window: () => this.win,
+      workAreas: () => this.workAreas(),
+      persist: () => this.residency.persist(false),
+      isQuitting: () => this.quitting,
+    });
     this.residency = new PetChatWindowResidency(deps.userDataDir, {
       window: () => this.win,
-      bounds: () => this.currentBounds(),
-      applyBounds: (bounds) => this.applyBounds(bounds),
+      bounds: () => this.frame.currentBounds(),
+      applyBounds: (bounds) => this.frame.applyBounds(bounds),
       workAreas: () => this.workAreas(),
-    });
-    this.snapper = new PetChatWindowSnapper({
-      window: () => this.win,
-      bounds: () => this.currentBounds(),
-      workAreas: () => this.workAreas(),
-      apply: (bounds) => this.applyBounds(bounds),
-      persist: () => this.residency.persist(false),
     });
   }
 
@@ -107,7 +100,6 @@ export class PetChatWindowManager {
       this.win = win;
       this.loaded = false;
       this.pendingPromptKey = promptKey ?? null;
-      this.lastBounds = bounds;
       this.attach(win);
       return true;
     } catch (error) {
@@ -140,7 +132,7 @@ export class PetChatWindowManager {
   prepareQuit(): void {
     this.quitting = true;
     this.residency.persist(this.isOpen());
-    this.clearTimers();
+    this.frame.clearTimers();
     const win = this.win;
     this.win = null;
     if (win && !win.isDestroyed()) win.destroy();
@@ -190,7 +182,7 @@ export class PetChatWindowManager {
     const url = buildPetChatUrl(this.deps.boot);
     const factory = this.deps.createWindow ?? defaultCreateWindow(this.deps.isDev);
     const win = factory(buildPetChatWindowOptions(this.deps, bounds, this.residency.isPinned), url);
-    this.geometry.start(bounds, win);
+    this.frame.track(bounds, win);
     return win;
   }
 
@@ -198,19 +190,18 @@ export class PetChatWindowManager {
     win.once('ready-to-show', () => {
       if (this.quitting || this.win !== win || win.isDestroyed()) return;
       win.show();
-      this.geometry.markSettled(win, () => this.win === win && !this.quitting);
+      this.frame.markSettled(win);
     });
     win.on('closed', () => {
       if (this.win !== win) return;
       this.win = null;
       this.loaded = false;
       this.pendingPromptKey = null;
-      this.geometry.reset();
-      this.clearTimers();
+      this.frame.reset();
       this.deps.onClosed?.();
     });
-    win.on('moved', () => this.handleMove(win));
-    win.on('resized', () => void this.handleGeometryChange(win));
+    win.on('moved', () => this.frame.handleMove(win));
+    win.on('resized', () => void this.frame.handleGeometryChange(win));
     win.webContents.on('did-finish-load', () => {
       if (this.win !== win) return;
       this.loaded = true;
@@ -246,52 +237,5 @@ export class PetChatWindowManager {
     if (!main?.once) return;
     this.mainCloseHooked = true;
     main.once('closed', () => this.close());
-  }
-
-  /** 用户拖动：增量落盘 + 拖动结束后尝试贴边 */
-  private handleMove(win: PetChatWindowLike): void {
-    if (!this.handleGeometryChange(win)) return;
-    this.snapper.schedule();
-  }
-
-  /** 用户缩放：只增量落盘，不做贴边（贴边只判定拖动结束） */
-  private handleGeometryChange(win: PetChatWindowLike): boolean {
-    if (this.win !== win || this.quitting || !this.geometry.handleChange(win)) return false;
-    this.scheduleSave();
-    return true;
-  }
-
-  private scheduleSave(): void {
-    if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      this.residency.persist(false);
-    }, 400);
-  }
-
-  /** 程序化改矩形：重置几何基准，避免系统外扩被当成用户增量写回 */
-  private applyBounds(bounds: PetChatWindowBounds): void {
-    this.lastBounds = bounds;
-    const win = this.win;
-    if (!win || win.isDestroyed()) return;
-    this.snapper.markProgrammatic();
-    win.setBounds(bounds);
-    this.geometry.start(bounds, win);
-  }
-
-  private currentBounds(): PetChatWindowBounds | null {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return this.lastBounds;
-    const bounds = this.geometry.current(win);
-    const finite = [bounds.x, bounds.y, bounds.width, bounds.height].every((value) =>
-      Number.isFinite(value),
-    );
-    return finite ? bounds : this.lastBounds;
-  }
-
-  private clearTimers(): void {
-    if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.saveTimer = null;
-    this.snapper.cancel();
   }
 }
