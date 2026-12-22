@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 19 | [桌面空间陪伴、目标接近与授权交互](./19-desktop-spatial-presence-agent.md) | 已拆分 v7.7–v7.11；v7.11 于 2026-12-21 发布收口（v7.11.0 私库 tag），候选其余未排期 | 360° 注意力、程序化步态判伪、底部漫游、只读目标观察、授权桌面任务与窗口边缘栖居；含 Windows-MCP/Tools3000 准入和 v7.7–v7.11 拆分。v7.11 仅交付显式拖拽的置顶窗口视觉附着（默认关闭、无自主寻窗；见 [Task 5 验收与决策](../../plan/archive/v7/v7.11/task5-acceptance-20261221.md) 与 [发行说明](../scheduled/v7.11.0-window-edge-perching.md)）。 |
 
-> 候选 20「验收补证、工程债首批与桌宠尺寸/窗口修复」已于 2026-12-22 排期 v7.22（[来源方案](../scheduled/v7.22-20-acceptance-debt-and-pet-sizing.md) · [正式方案](../../plan/v7.22/README.md)），不再列于未排期表。
+> 候选 20「验收补证、工程债首批与桌宠尺寸/窗口修复」已于 2026-12-22 排期 v7.22，并随 `v7.22.0` 发布（2026-12-23；[来源方案](../scheduled/v7.22-20-acceptance-debt-and-pet-sizing.md) · [正式方案](../../plan/archive/v7/v7.22/README.md)），不再列于未排期表。
 
 ## 已排期版本
 
