@@ -1,25 +1,15 @@
 import type { DatabaseInstance } from '../../client';
 import type { Citation, ContentPart, Message, ToolTraceEntry } from '@wbfm/shared/types';
-import type { MessageFeedback, MessageRole, MessageStatus } from '@wbfm/shared/constants';
+import type { MessageFeedback } from '@wbfm/shared/constants';
 import { newId, nowIso, mapMessage, type MessageRow } from '../ops/mappers';
 import { registerMessageAttachmentRefs } from './attachment-ref-repo';
+import {
+  parseStoredContentParts,
+  type MessageAddFields,
+  type MessageUsage,
+} from './message-repo-types';
 
-export interface MessageAddFields {
-  conversationId: string;
-  role: MessageRole;
-  content: string;
-  status: MessageStatus;
-  citations?: Citation[];
-  toolTrace?: ToolTraceEntry[];
-  /** v0.3：多模态片段（仅 user 消息可能携带图片） */
-  contentParts?: ContentPart[];
-}
-
-export interface MessageUsage {
-  promptTokens: number | null;
-  completionTokens: number | null;
-  totalTokens: number | null;
-}
+export type { MessageAddFields, MessageUsage } from './message-repo-types';
 
 export function createMessageRepository(db: DatabaseInstance) {
   return {
@@ -75,16 +65,11 @@ export function createMessageRepository(db: DatabaseInstance) {
            WHERE content_parts IS NOT NULL AND content_parts != '[]'`,
         )
         .all() as Array<{ id: string; content_parts: string; created_at: string }>;
-      return rows.map((row) => {
-        let contentParts: ContentPart[] = [];
-        try {
-          const parsed = JSON.parse(row.content_parts) as unknown;
-          if (Array.isArray(parsed)) contentParts = parsed as ContentPart[];
-        } catch {
-          contentParts = [];
-        }
-        return { id: row.id, contentParts, createdAt: row.created_at };
-      });
+      return rows.map((row) => ({
+        id: row.id,
+        contentParts: parseStoredContentParts(row.content_parts),
+        createdAt: row.created_at,
+      }));
     },
 
     /** v2.34：备份导出用，全量读取单会话消息（不受分页上限影响） */

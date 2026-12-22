@@ -1,58 +1,17 @@
-import { createHash } from 'node:crypto';
-import http from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   startComputerChannel,
   type ComputerChannel,
   type ComputerChannelHandlers,
 } from '../../control-channel';
-
-const INTERNAL_TOKEN = 'i'.repeat(64);
-const TICKET = 'T'.repeat(22);
-
-interface FakeCore {
-  url: string;
-  requests: Array<{
-    headers: http.IncomingHttpHeaders;
-    body: Record<string, unknown>;
-  }>;
-  close(): Promise<void>;
-  respond(status: number, body: string): void;
-}
-
-async function startFakeCore(
-  initial: { status: number; body: string } = { status: 403, body: '{}' },
-): Promise<FakeCore> {
-  let reply = initial;
-  const requests: FakeCore['requests'] = [];
-  const server = http.createServer((req, res) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => chunks.push(c));
-    req.on('end', () => {
-      try {
-        requests.push({
-          headers: req.headers,
-          body: JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>,
-        });
-      } catch {
-        requests.push({ headers: req.headers, body: {} });
-      }
-      res.writeHead(reply.status, { 'content-type': 'application/json' });
-      res.end(reply.body);
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
-  const addr = server.address();
-  if (!addr || typeof addr === 'string') throw new Error('fake core listen failed');
-  return {
-    url: `http://127.0.0.1:${addr.port}`,
-    requests,
-    respond: (status, body) => {
-      reply = { status, body };
-    },
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
-}
+import {
+  CANONICAL,
+  CANONICAL_HASH,
+  INTERNAL_TOKEN,
+  TICKET,
+  startFakeCore,
+  type FakeCore,
+} from './write-guard-redeem-harness';
 
 let channel: ComputerChannel | null = null;
 let core: FakeCore | null = null;
@@ -95,9 +54,6 @@ async function postWrite(
   });
   return { status: res.status, json: (await res.json()) as Record<string, unknown> };
 }
-
-const CANONICAL = '{"button":"left","double":false,"x":1,"y":2}';
-const CANONICAL_HASH = createHash('sha256').update(Buffer.from(CANONICAL, 'utf8')).digest('hex');
 
 describe('v7.10 Task 0：desktop writeGuard 在线 redeem 预检（Dispatch 仍关闭）', () => {
   it('缺票头/非法票头/非 canonical/重复键/受信任字段注入均在本地拒绝且不触达 core', async () => {

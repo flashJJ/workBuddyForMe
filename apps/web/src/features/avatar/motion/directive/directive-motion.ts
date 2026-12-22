@@ -29,17 +29,11 @@ export type DirectiveMotionResult =
   | { ok: true; entry: UnifiedMotionCatalogEntry; clip: THREE.AnimationClip }
   | { ok: false; reason: DirectiveMotionFailure; detail: string };
 
-interface CatalogResponse {
-  catalog: UnifiedMotionCatalog;
-}
-
-interface CacheEntry {
-  entry: UnifiedMotionCatalogEntry;
-  clip: THREE.AnimationClip;
-  vrm: VRM;
-  rig: 'vrm0' | 'vrm1' | 'live2d';
-  lastUsed: number;
-}
+import {
+  loadGltfWithSignal,
+  type CacheEntry,
+  type CatalogResponse,
+} from './directive-motion-support';
 
 /** 按需 VRMA 必须显式注册扩展；普通 GLTFLoader 不会填充 userData.vrmAnimations。 */
 export function createVrmaGltfLoader(): GLTFLoader {
@@ -96,26 +90,6 @@ export function resolvePlayableEntry(
     return { ok: false, reason, detail: `动作未通过 ${purpose} 准入：${gate.reason}` };
   }
   return { ok: true, entry };
-}
-
-type GltfLike = { userData: { vrmAnimations?: import('@pixiv/three-vrm-animation').VRMAnimation[] } };
-
-async function loadGltfWithSignal(
-  loader: GLTFLoader,
-  url: string,
-  signal: AbortSignal,
-  override?: (url: string, signal: AbortSignal) => Promise<unknown>,
-): Promise<GltfLike> {
-  if (override) return await override(url, signal) as GltfLike;
-  const parseAsync = (loader as Partial<Pick<GLTFLoader, 'parseAsync'>>).parseAsync;
-  if (typeof fetch === 'function' && typeof parseAsync === 'function') {
-    const response = await fetch(url, { signal, credentials: 'same-origin' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const buffer = await response.arrayBuffer();
-    if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    return await parseAsync.call(loader, buffer, '') as GltfLike;
-  }
-  return await loader.loadAsync(url) as GltfLike;
 }
 
 export function createDirectiveMotionLoader(options: {
