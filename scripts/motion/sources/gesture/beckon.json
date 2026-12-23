@@ -4,7 +4,7 @@
   "origin": "self-authored",
   "license": "CC0-1.0",
   "author": "WorkBuddyForMe",
-  "description": "原创招手：右手抬到肩上方、掌心朝前、手指朝上，向内招手两次后放下；带 happy 表情与语义约束（palm forward + 2 次招手）。",
+  "description": "原创招手：右手保持抬到肩上方、掌心朝前，前臂与手腕上下摆动（手指从朝上到前倾再回正）招手两次后放下；带 happy 表情与语义约束（palm forward + 上下招手）。",
   "fps": 30,
   "durationMs": 1600,
   "loop": false,
@@ -12,7 +12,7 @@
     "intent": "beckon-come-here",
     "palmRelation": "forward",
     "emotion": { "preset": "happy", "minWeight": 0.4 },
-    "visibleOutcome": "右手抬到肩上方，掌心朝前、手指朝上，向内招手两次，表情友善"
+    "visibleOutcome": "右手抬到肩上方，掌心朝前、手指朝上，手掌上下摆动招手两次，表情友善"
   },
   "expectations": [
     { "metric": "palm-normal-z", "side": "right", "op": ">=", "value": 0.7 },
@@ -37,23 +37,23 @@
     "rightLowerArm": [
       { "at": 0, "rotation": [0, 0, 8] },
       { "at": 300, "rotation": [0, 0, -40], "easing": "easeOut" },
-      { "at": 500, "rotation": [0, 0, -52], "easing": "easeInOut" },
-      { "at": 650, "rotation": [0, 0, -40], "easing": "easeInOut" },
-      { "at": 850, "rotation": [0, 0, -52], "easing": "easeInOut" },
-      { "at": 1000, "rotation": [0, 0, -40], "easing": "easeInOut" },
-      { "at": 1150, "rotation": [0, 0, -52], "easing": "easeInOut" },
-      { "at": 1300, "rotation": [0, 0, -40], "easing": "easeInOut" },
+      { "at": 480, "rotation": [0, 0, -55], "easing": "easeInOut" },
+      { "at": 660, "rotation": [0, 0, -25], "easing": "easeInOut" },
+      { "at": 840, "rotation": [0, 0, -55], "easing": "easeInOut" },
+      { "at": 1020, "rotation": [0, 0, -25], "easing": "easeInOut" },
+      { "at": 1200, "rotation": [0, 0, -40], "easing": "easeInOut" },
+      { "at": 1300, "rotation": [0, 0, -40] },
       { "at": 1600, "rotation": [0, 0, 8], "easing": "easeInOut" }
     ],
     "rightHand": [
       { "at": 0, "rotation": [0, 0, 0] },
-      { "at": 300, "rotation": [-90, 22, 0], "easing": "easeOut" },
-      { "at": 500, "rotation": [-90, -16, 0], "easing": "easeInOut" },
-      { "at": 650, "rotation": [-90, 22, 0], "easing": "easeInOut" },
-      { "at": 850, "rotation": [-90, -16, 0], "easing": "easeInOut" },
-      { "at": 1000, "rotation": [-90, 22, 0], "easing": "easeInOut" },
-      { "at": 1150, "rotation": [-90, -16, 0], "easing": "easeInOut" },
-      { "at": 1300, "rotation": [-90, 22, 0], "easing": "easeInOut" },
+      { "at": 300, "rotation": [-90, 10, 0], "easing": "easeOut" },
+      { "at": 480, "rotation": [-90, 25, 0], "easing": "easeInOut" },
+      { "at": 660, "rotation": [-90, -25, 0], "easing": "easeInOut" },
+      { "at": 840, "rotation": [-90, 25, 0], "easing": "easeInOut" },
+      { "at": 1020, "rotation": [-90, -25, 0], "easing": "easeInOut" },
+      { "at": 1200, "rotation": [-90, 10, 0], "easing": "easeInOut" },
+      { "at": 1300, "rotation": [-90, 10, 0] },
       { "at": 1600, "rotation": [0, 0, 0], "easing": "easeInOut" }
     ],
     "leftUpperArm": [
