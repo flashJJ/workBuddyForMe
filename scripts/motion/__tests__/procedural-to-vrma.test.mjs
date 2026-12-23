@@ -11,7 +11,7 @@ import {
   validateMotion,
 } from '../procedural-to-vrma.mjs';
 import { readGlbJson, toGlb } from '../bvh-to-vrma.mjs';
-import { inspectVrmaBuffer } from '../inspect-vrma.mjs';
+import { inspectVrmaBuffer, parseGlb } from '../inspect-vrma.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PILOTS = path.resolve(HERE, '../pilots');
@@ -110,6 +110,75 @@ test('expectations 透传到 asset.extras，缺省不新增字段', () => {
   assert.throws(() => validateMotion({ ...BASE, expectations: [{ op: '>=', value: 1 }] }), /缺少 metric/);
   assert.throws(() => validateMotion({ ...BASE, expectations: [{ metric: 'x', op: '==', value: 1 }] }), /op 必须是/);
   assert.throws(() => validateMotion({ ...BASE, expectations: [{ metric: 'x', op: '>=', value: '1' }] }), /value 必须是有限数字/);
+});
+
+test('expressions 烘焙为 VRMA 表情轨道与 translation.x 权重', () => {
+  const { json, bin } = buildVrmaFromMotion({
+    ...BASE,
+    expressions: {
+      happy: [
+        { at: 0, value: 0 },
+        { at: 500, value: 0.7 },
+        { at: 1000, value: 0 },
+      ],
+    },
+  });
+  const ext = json.extensions.VRMC_vrm_animation;
+  assert.ok(ext.expressions?.preset?.happy, '缺少 expressions.preset.happy');
+  const nodeIndex = ext.expressions.preset.happy.node;
+  assert.equal(json.nodes[nodeIndex].name, 'E_happy');
+  const channel = json.animations[0].channels.find((item) => item.target.node === nodeIndex);
+  assert.ok(channel, '缺少表情节点轨道');
+  assert.equal(channel.target.path, 'translation');
+  const sampler = json.animations[0].samplers[channel.sampler];
+  const accessor = json.accessors[sampler.output];
+  const view = json.bufferViews[accessor.bufferView];
+  const base = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  const weights = Array.from({ length: accessor.count }, (_, i) => bin.readFloatLE(base + i * 12));
+  assert.ok(Math.abs(Math.max(...weights) - 0.7) < 1e-6);
+  assert.equal(weights[0], 0);
+  assert.equal(weights[weights.length - 1], 0);
+
+  const glb = toGlb(json, bin);
+  const report = inspectVrmaBuffer(glb, { file: 'expr.vrma' });
+  assert.equal(report.ok, true, report.errors.join('; '));
+  assert.equal(report.tracks.rotations, 1);
+
+  assert.throws(() => validateMotion({ ...BASE, expressions: { unknown: [{ at: 0, value: 0.5 }] } }), /未知表情 preset/);
+  assert.throws(() => validateMotion({ ...BASE, expressions: { happy: [{ at: 0, value: 1.5 }] } }), /value 必须在 0..1/);
+  assert.throws(
+    () => validateMotion({ ...BASE, expressions: { happy: [{ at: 0, value: 0 }, { at: 500, value: 0.5 }] } }),
+    /结束于/,
+  );
+});
+
+test('semantic 透传到 asset.extras，非法语义字段被拒绝', () => {
+  const semantic = {
+    intent: 'clap-approval',
+    contact: { parts: ['leftHand', 'rightHand'], axis: 'palm-to-palm', height: 'chest', maxDistanceM: 0.03 },
+    palmRelation: 'opposed',
+    emotion: { preset: 'happy', minWeight: 0.6 },
+    rhythm: { cycles: 2, periodMs: 500 },
+    visibleOutcome: '双手在胸前掌心相向合拢两次，表情开心',
+  };
+  const { json } = buildVrmaFromMotion({ ...BASE, semantic });
+  assert.deepEqual(json.asset.extras.semantic, semantic);
+  assert.equal('semantic' in buildVrmaFromMotion(BASE).json.asset.extras, false);
+
+  assert.throws(() => validateMotion({ ...BASE, semantic: { ...semantic, intent: '' } }), /intent/);
+  assert.throws(() => validateMotion({ ...BASE, semantic: { ...semantic, palmRelation: 'sideways' } }), /palmRelation/);
+  assert.throws(
+    () => validateMotion({ ...BASE, semantic: { ...semantic, contact: { ...semantic.contact, parts: ['tail'] } } }),
+    /未知 humanoid 骨/,
+  );
+  assert.throws(
+    () => validateMotion({ ...BASE, semantic: { ...semantic, emotion: { preset: 'ecstatic' } } }),
+    /emotion.preset/,
+  );
+  assert.throws(
+    () => validateMotion({ ...BASE, semantic: { ...semantic, rhythm: { cycles: 0 } } }),
+    /cycles 必须是正整数/,
+  );
 });
 
 test('拒绝非法动作定义', () => {

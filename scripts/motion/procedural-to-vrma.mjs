@@ -43,6 +43,13 @@ export const HUMANOID_REST = Object.freeze({
 
 export const EASING_NAMES = ['linear', 'easeIn', 'easeOut', 'easeInOut'];
 export const EXPECTATION_OPS = ['>=', '>', '<=', '<'];
+export const EXPRESSION_PRESETS = [
+  'happy', 'angry', 'sad', 'relaxed', 'surprised',
+  'aa', 'ih', 'ou', 'ee', 'oh',
+  'blink', 'blinkLeft', 'blinkRight',
+  'lookUp', 'lookDown', 'lookLeft', 'lookRight', 'neutral',
+];
+export const PALM_RELATIONS = ['opposed', 'forward', 'up', 'down', 'inward', 'outward', 'any'];
 
 const EASINGS = {
   linear: (t) => t,
@@ -164,6 +171,99 @@ function validateExpectations(raw) {
   });
 }
 
+/** 校验表情权重轨道（标准 VRM preset，权重 0..1）；缺省返回空对象。 */
+function validateExpressions(raw, durationMs) {
+  if (raw === undefined) return {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('expressions 必须是对象');
+  const out = {};
+  for (const [preset, rawKeys] of Object.entries(raw)) {
+    if (!EXPRESSION_PRESETS.includes(preset)) fail(`expressions: 未知表情 preset ${preset}`);
+    if (!Array.isArray(rawKeys) || rawKeys.length === 0) fail(`expressions.${preset}: 至少需要 1 个关键帧`);
+    const keys = rawKeys.map((rawKey, index) => {
+      if (!rawKey || typeof rawKey !== 'object') fail(`expressions.${preset}[${index}]: 关键帧必须是对象`);
+      if (!Number.isFinite(rawKey.at) || rawKey.at < 0 || rawKey.at > durationMs) {
+        fail(`expressions.${preset}[${index}]: at 必须在 0..${durationMs}ms 内`);
+      }
+      if (!Number.isFinite(rawKey.value) || rawKey.value < 0 || rawKey.value > 1) {
+        fail(`expressions.${preset}[${index}]: value 必须在 0..1 内`);
+      }
+      const easing = rawKey.easing ?? 'easeInOut';
+      if (!EASING_NAMES.includes(easing)) fail(`expressions.${preset}[${index}]: 未知 easing ${easing}`);
+      return { at: rawKey.at, value: rawKey.value, easing };
+    }).sort((a, b) => a.at - b.at);
+    for (let i = 1; i < keys.length; i += 1) {
+      if (keys[i].at <= keys[i - 1].at) fail(`expressions.${preset}: 关键帧 at 不能重复`);
+    }
+    if (keys.length > 1) {
+      if (keys[0].at !== 0) fail(`expressions.${preset}: 多关键帧轨道必须从 0ms 开始`);
+      if (keys[keys.length - 1].at !== durationMs) fail(`expressions.${preset}: 多关键帧轨道必须结束于 ${durationMs}ms`);
+    }
+    out[preset] = keys;
+  }
+  return out;
+}
+
+/** 校验动作语义字段（semantic）；缺省返回 null，不改变既有 VRMA。 */
+function validateSemantic(raw) {
+  if (raw === undefined) return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('semantic 必须是对象');
+  if (typeof raw.intent !== 'string' || !raw.intent.trim()) fail('semantic.intent 必须是非空字符串');
+  if (typeof raw.visibleOutcome !== 'string' || !raw.visibleOutcome.trim()) fail('semantic.visibleOutcome 必须是非空字符串');
+  if (!PALM_RELATIONS.includes(raw.palmRelation)) {
+    fail(`semantic.palmRelation 必须是 ${PALM_RELATIONS.join(' | ')}`);
+  }
+  const semantic = {
+    intent: raw.intent.trim(),
+    palmRelation: raw.palmRelation,
+    visibleOutcome: raw.visibleOutcome.trim(),
+  };
+  if (raw.contact !== undefined) {
+    const contact = raw.contact;
+    if (!contact || typeof contact !== 'object' || Array.isArray(contact)) fail('semantic.contact 必须是对象');
+    if (!Array.isArray(contact.parts) || contact.parts.length === 0) fail('semantic.contact.parts 至少需要 1 个骨名');
+    for (const part of contact.parts) {
+      if (typeof part !== 'string' || !HUMANOID_REST[part]) fail(`semantic.contact.parts 含未知 humanoid 骨：${part}`);
+    }
+    if (typeof contact.axis !== 'string' || !contact.axis.trim()) fail('semantic.contact.axis 必须是非空字符串');
+    if (typeof contact.height !== 'string' || !contact.height.trim()) fail('semantic.contact.height 必须是非空字符串');
+    semantic.contact = {
+      parts: [...contact.parts],
+      axis: contact.axis.trim(),
+      height: contact.height.trim(),
+      ...(contact.maxDistanceM !== undefined ? { maxDistanceM: contact.maxDistanceM } : {}),
+    };
+    if (contact.maxDistanceM !== undefined && !(Number.isFinite(contact.maxDistanceM) && contact.maxDistanceM > 0)) {
+      fail('semantic.contact.maxDistanceM 必须是正数');
+    }
+  }
+  if (raw.emotion !== undefined) {
+    const emotion = raw.emotion;
+    if (!emotion || typeof emotion !== 'object' || Array.isArray(emotion)) fail('semantic.emotion 必须是对象');
+    if (!EXPRESSION_PRESETS.includes(emotion.preset)) fail(`semantic.emotion.preset 未知：${emotion.preset}`);
+    semantic.emotion = { preset: emotion.preset };
+    if (emotion.minWeight !== undefined) {
+      if (!(Number.isFinite(emotion.minWeight) && emotion.minWeight >= 0 && emotion.minWeight <= 1)) {
+        fail('semantic.emotion.minWeight 必须在 0..1 内');
+      }
+      semantic.emotion.minWeight = emotion.minWeight;
+    }
+  }
+  if (raw.rhythm !== undefined) {
+    const rhythm = raw.rhythm;
+    if (!rhythm || typeof rhythm !== 'object' || Array.isArray(rhythm)) fail('semantic.rhythm 必须是对象');
+    semantic.rhythm = {};
+    if (rhythm.cycles !== undefined) {
+      if (!Number.isInteger(rhythm.cycles) || rhythm.cycles < 1) fail('semantic.rhythm.cycles 必须是正整数');
+      semantic.rhythm.cycles = rhythm.cycles;
+    }
+    if (rhythm.periodMs !== undefined) {
+      if (!(Number.isFinite(rhythm.periodMs) && rhythm.periodMs > 0)) fail('semantic.rhythm.periodMs 必须是正数');
+      semantic.rhythm.periodMs = rhythm.periodMs;
+    }
+  }
+  return semantic;
+}
+
 /** 校验并归一化动作定义；返回可直接烘焙的模型。 */
 export function validateMotion(raw) {
   if (!raw || typeof raw !== 'object') fail('动作定义必须是对象');
@@ -178,6 +278,8 @@ export function validateMotion(raw) {
   if (bones.length === 0) fail('tracks 至少需要一条骨骼轨道');
   const loop = raw.loop === true;
   const expectations = validateExpectations(raw.expectations);
+  const expressions = validateExpressions(raw.expressions, raw.durationMs);
+  const semantic = validateSemantic(raw.semantic);
   const tracks = bones.map((bone) => ({
     bone,
     keys: validateTrack(bone, raw.tracks[bone], raw.durationMs, loop),
@@ -193,8 +295,26 @@ export function validateMotion(raw) {
     durationMs: raw.durationMs,
     fps,
     expectations,
+    expressions,
+    semantic,
     tracks,
   };
+}
+
+/** 采样标量表情权重轨道（0..1）。 */
+export function sampleScalarTrack(keys, timeMs) {
+  if (keys.length === 1) return keys[0].value;
+  if (timeMs <= keys[0].at) return keys[0].value;
+  const last = keys[keys.length - 1];
+  if (timeMs >= last.at) return last.value;
+  let index = 0;
+  while (index < keys.length - 1 && timeMs >= keys[index + 1].at) index += 1;
+  const from = keys[index];
+  const to = keys[index + 1];
+  const span = to.at - from.at;
+  const raw = span > 0 ? (timeMs - from.at) / span : 0;
+  const eased = EASINGS[to.easing](Math.min(1, Math.max(0, raw)));
+  return from.value + (to.value - from.value) * eased;
 }
 
 /** 在给定时间采样一条轨道的四元数。 */
@@ -272,6 +392,22 @@ export function buildVrmaFromMotion(raw) {
   const humanBones = {};
   for (const name of boneNames) humanBones[name] = { node: indexOf.get(name) };
   const rootIndex = indexOf.get('hips');
+
+  const expressionPresets = {};
+  for (const [preset, keys] of Object.entries(motion.expressions)) {
+    const nodeIndex = nodes.length;
+    nodes.push({ name: `E_${preset}`, translation: [0, 0, 0] });
+    expressionPresets[preset] = { node: nodeIndex };
+    const values = [];
+    for (const time of times) {
+      const weight = Math.min(1, Math.max(0, sampleScalarTrack(keys, time * 1000)));
+      values.push(weight, 0, 0);
+    }
+    const outputAccessor = pushAccessor(values, 'VEC3', 3);
+    samplers.push({ input: inputAccessor, output: outputAccessor, interpolation: 'LINEAR' });
+    channels.push({ sampler: samplers.length - 1, target: { node: nodeIndex, path: 'translation' } });
+  }
+
   const json = {
     asset: {
       version: '2.0',
@@ -287,6 +423,7 @@ export function buildVrmaFromMotion(raw) {
         sourceDurationMs: motion.durationMs,
         sourceFps: motion.fps,
         ...(motion.expectations.length > 0 ? { expectations: motion.expectations } : {}),
+        ...(motion.semantic ? { semantic: motion.semantic } : {}),
       },
     },
     extensionsUsed: ['VRMC_vrm_animation'],
@@ -294,6 +431,7 @@ export function buildVrmaFromMotion(raw) {
       VRMC_vrm_animation: {
         specVersion: '1.0',
         humanoid: { humanBones },
+        ...(Object.keys(expressionPresets).length > 0 ? { expressions: { preset: expressionPresets } } : {}),
       },
     },
     scene: 0,
