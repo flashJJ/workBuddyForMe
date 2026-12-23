@@ -73,6 +73,42 @@ test('please 负例：掌心反向/手指朝下时探针判伪', { skip: !fs.exi
   assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'finger-direction'), 'expectation finger-direction-up 应 unmet');
 });
 
+test('dejected：静态检查与双 rig 语义/expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
+  const motion = loadSource('dejected');
+  const { file, buffer } = bakeToTemp(t, motion, 'wbfm-dejected-');
+  const inspect = inspectVrmaBuffer(buffer, { file: 'dejected.vrma' });
+  assert.equal(inspect.ok, true, inspect.errors.join('; '));
+  assert.equal(inspect.animations[0].duration, 2.4);
+  assert.equal(inspect.humanoidBones, 55);
+
+  for (const modelFile of [VRM0, VRM1]) {
+    const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-23T00:00:00.000Z' });
+    assert.equal(report.summary.errors, 0);
+    assert.equal(report.summary.warnings, 0, `${report.vrm.rig} 不应有 warning`);
+    assert.equal(report.findings.some((f) => f.ruleId === 'semantic-unmet'), false);
+    assert.equal(report.findings.some((f) => f.ruleId === 'expectation-unmet'), false);
+    assert.ok(report.findings.some((f) => f.ruleId === 'semantic-met' && f.metricId === 'expression-weight'));
+    const pitch = report.metrics.find((m) => m.metricId === 'head-chest-pitch-deg');
+    assert.ok(pitch && pitch.max >= 15, `${report.vrm.rig} 头低垂不足`);
+    const handHeight = report.metrics.find((m) => m.metricId === 'hand-height-relative-head-m' && m.side === 'right');
+    assert.ok(handHeight && handHeight.max <= -0.25, `${report.vrm.rig} 手未自然垂落`);
+    const sad = report.metrics.find((m) => m.metricId === 'expression-weight' && m.side === 'sad');
+    assert.ok(sad && sad.max >= 0.5, `${report.vrm.rig} sad 表情权重不足`);
+  }
+});
+
+test('dejected 负例：无 sad 表情且头不低垂时探针判伪', { skip: !fs.existsSync(VRM0) }, async (t) => {
+  const motion = structuredClone(loadSource('dejected'));
+  delete motion.expressions;
+  for (const bone of ['neck', 'head']) {
+    for (const key of motion.tracks[bone]) key.rotation = [0, 0, 0];
+  }
+  const { file } = bakeToTemp(t, motion, 'wbfm-dejected-neg-');
+  const report = await analyzeVrmaJoints({ vrmFile: VRM0, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-23T00:00:00.000Z' });
+  assert.ok(report.findings.some((f) => f.ruleId === 'semantic-unmet' && f.metricId === 'expression-weight'), '缺少 sad 表情应判 semantic-unmet');
+  assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'head-chest-pitch-deg'), '头不低垂应判 expectation-unmet');
+});
+
 test('stop-no：静态检查与双 rig 语义/expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
   const motion = loadSource('stop-no');
   const { file, buffer } = bakeToTemp(t, motion, 'wbfm-stop-no-');

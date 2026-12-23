@@ -1,0 +1,150 @@
+{
+  "schemaVersion": "wbfm-motion-recipe/v0.1.0",
+  "id": "dejected-posture",
+  "title": "垂头低落姿态原型",
+  "summary": "头颈低垂、肩臂下沉并轻微慢摆的低落/垂头丧气原型；dejected 是首个已验证实例。",
+  "status": "active",
+  "tags": ["emotion", "posture", "dejected"],
+  "relatedActions": ["self.emotion.dejected"],
+  "semantic": {
+    "intent": "dejected-low-mood",
+    "palmRelation": "any",
+    "emotion": { "preset": "sad", "minWeight": 0.5 },
+    "visibleOutcome": "头颈明显低垂、肩臂下沉并轻微慢摆，双手自然垂落，表情低落"
+  },
+  "parameters": [
+    {
+      "name": "durationMs",
+      "type": "number",
+      "min": 1200,
+      "max": 4000,
+      "default": 2400,
+      "description": "动作总时长；起落各不少于 500ms，避免变成快速点头"
+    },
+    {
+      "name": "headPitch",
+      "type": "number",
+      "min": 10,
+      "max": 40,
+      "default": 28,
+      "description": "颈+头累计前倾角度（度）；过低像看手机，过高像鞠躬"
+    },
+    {
+      "name": "sway",
+      "type": "number",
+      "min": 0,
+      "max": 6,
+      "default": 2,
+      "description": "保持段手臂/躯干慢摆幅度（度）"
+    },
+    {
+      "name": "emotionPreset",
+      "type": "enum",
+      "values": ["sad", "relaxed"],
+      "default": "sad",
+      "description": "配套表情 preset"
+    },
+    {
+      "name": "minWeight",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "default": 0.5,
+      "description": "表情最低权重"
+    }
+  ],
+  "targets": [
+    { "metric": "expression-weight", "side": "sad", "op": ">=", "value": 0.5, "note": "低落表情需可读" },
+    { "metric": "head-chest-pitch-deg", "op": ">=", "value": 15, "note": "头相对胸腔明显低垂，避免只沉肩不低头" },
+    { "metric": "hand-height-relative-head", "side": "right", "op": "<=", "value": -0.25, "note": "双手自然垂落，不要抬到胸口/头前" }
+  ],
+  "phases": [
+    {
+      "id": "rest",
+      "role": "anticipation",
+      "startRatio": 0,
+      "endRatio": 0.2083,
+      "description": "中立站姿，表情未起"
+    },
+    {
+      "id": "droop",
+      "role": "action",
+      "startRatio": 0.2083,
+      "endRatio": 0.5,
+      "description": "脊柱微塌、头颈低垂、肩臂下沉"
+    },
+    {
+      "id": "hold",
+      "role": "hold",
+      "startRatio": 0.5,
+      "endRatio": 0.7917,
+      "description": "保持低落姿态并轻微慢摆"
+    },
+    {
+      "id": "recover",
+      "role": "recovery",
+      "startRatio": 0.7917,
+      "endRatio": 1,
+      "description": "回正到中立站姿"
+    }
+  ],
+  "solvedByRig": {
+    "vrm0": {
+      "reference": "scripts/motion/sources/gesture/dejected.json",
+      "anchorBones": {
+        "spine": [6, 0, 0],
+        "chest": [4, 0, 0],
+        "upperChest": [2, 0, 0],
+        "neck": [18, 0, 0],
+        "head": [11, 0, 0],
+        "rightUpperArm": [0, 0, 86],
+        "rightLowerArm": [0, 0, 12],
+        "leftUpperArm": [0, 0, -86],
+        "leftLowerArm": [0, 0, -12]
+      },
+      "notes": "来自 dejected 源 JSON 保持段；仅作初值，不是跨动作可直接复制的绝对角度"
+    },
+    "vrm1": {
+      "reference": "scripts/motion/sources/gesture/dejected.json",
+      "anchorBones": {
+        "spine": [6, 0, 0],
+        "chest": [4, 0, 0],
+        "upperChest": [2, 0, 0],
+        "neck": [18, 0, 0],
+        "head": [11, 0, 0],
+        "rightUpperArm": [0, 0, 86],
+        "rightLowerArm": [0, 0, 12],
+        "leftUpperArm": [0, 0, -86],
+        "leftLowerArm": [0, 0, -12]
+      },
+      "notes": "VRM0/VRM1 参考解一致；新动作仍需双 rig 探针复验"
+    }
+  },
+  "antiPatterns": [
+    {
+      "id": "neck-only-drop",
+      "description": "只低头不塌肩，会像点头/看手机而不是低落",
+      "guard": "脊柱链累计前倾 12°（spine 6 + chest 4 + upperChest 2）配合颈 16–18°/头 10–11°"
+    },
+    {
+      "id": "arms-raised",
+      "description": "手臂抬到胸口或头前，会像招手/拜托而非垂头丧气",
+      "guard": "hand-height-relative-head(right) <= -0.25m"
+    },
+    {
+      "id": "stiff-face",
+      "description": "没有表情或 sad 权重过低，姿态像疲惫/发呆",
+      "guard": "expression-weight(sad) >= 0.5"
+    },
+    {
+      "id": "over-bow",
+      "description": "躯干整体大幅前倾会变成鞠躬",
+      "guard": "脊柱链累计 <= 15°，头颈相对胸腔 15–30°；head-chest-pitch-deg >= 15 但不过 35°"
+    },
+    {
+      "id": "fast-nod",
+      "description": "快速低头抬起像点头，不是持续低落",
+      "guard": "起落各 >= 500ms，保持段 >= 700ms"
+    }
+  ]
+}

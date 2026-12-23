@@ -1,0 +1,91 @@
+{
+  "id": "self.emotion.dejected",
+  "title": "Dejected（低落/垂头丧气）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创低落/垂头丧气（new-gap: 程序化无低落动作；BOOTH 29 无；与 bow 区分：鞠躬为脊柱前倾、手臂不动，低落为头颈低垂、肩臂下沉并轻微慢摆）：垂臂 → 头颈低垂、肩臂下沉、轻微慢摆 → 回收；带 sad 表情与语义约束。",
+  "fps": 30,
+  "durationMs": 2400,
+  "loop": false,
+  "semantic": {
+    "intent": "dejected-low-mood",
+    "palmRelation": "any",
+    "emotion": { "preset": "sad", "minWeight": 0.5 },
+    "visibleOutcome": "头颈明显低垂、肩臂下沉并轻微慢摆，双手自然垂落，表情低落"
+  },
+  "expectations": [
+    { "metric": "expression-weight", "side": "sad", "op": ">=", "value": 0.5 },
+    { "metric": "head-chest-pitch-deg", "op": ">=", "value": 15 },
+    { "metric": "hand-height-relative-head", "side": "right", "op": "<=", "value": -0.25 }
+  ],
+  "expressions": {
+    "sad": [
+      { "at": 0, "value": 0 },
+      { "at": 500, "value": 0.6, "easing": "easeOut" },
+      { "at": 1900, "value": 0.6 },
+      { "at": 2400, "value": 0, "easing": "easeInOut" }
+    ]
+  },
+  "tracks": {
+    "spine": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 500, "rotation": [6, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [7, 0, 0], "easing": "easeInOut" },
+      { "at": 1900, "rotation": [6, 0, 0], "easing": "easeInOut" },
+      { "at": 2400, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "chest": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 500, "rotation": [4, 0, 0], "easing": "easeOut" },
+      { "at": 1900, "rotation": [4, 0, 0] },
+      { "at": 2400, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "upperChest": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 500, "rotation": [2, 0, 0], "easing": "easeOut" },
+      { "at": 1900, "rotation": [2, 0, 0] },
+      { "at": 2400, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "neck": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 500, "rotation": [16, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [18, 0, 0], "easing": "easeInOut" },
+      { "at": 1900, "rotation": [16, 0, 0], "easing": "easeInOut" },
+      { "at": 2400, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "head": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 500, "rotation": [10, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [11, 0, 0], "easing": "easeInOut" },
+      { "at": 1900, "rotation": [10, 0, 0], "easing": "easeInOut" },
+      { "at": 2400, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 500, "rotation": [0, 0, 84], "easing": "easeOut" },
+      { "at": 1200, "rotation": [0, 0, 86], "easing": "easeInOut" },
+      { "at": 1900, "rotation": [0, 0, 84], "easing": "easeInOut" },
+      { "at": 2400, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 500, "rotation": [0, 0, 12], "easing": "easeOut" },
+      { "at": 1900, "rotation": [0, 0, 12] },
+      { "at": 2400, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 500, "rotation": [0, 0, -84], "easing": "easeOut" },
+      { "at": 1200, "rotation": [0, 0, -86], "easing": "easeInOut" },
+      { "at": 1900, "rotation": [0, 0, -84], "easing": "easeInOut" },
+      { "at": 2400, "rotation": [0, 0, -78], "easing": "easeInOut" }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 500, "rotation": [0, 0, -12], "easing": "easeOut" },
+      { "at": 1900, "rotation": [0, 0, -12] },
+      { "at": 2400, "rotation": [0, 0, -8], "easing": "easeInOut" }
+    ]
+  }
+}
