@@ -11,7 +11,7 @@ import type { APIRequestContext } from '@playwright/test';
  */
 export async function resetE2eData(
   request: APIRequestContext,
-  options: { onboarded?: boolean } = {},
+  options: { onboarded?: boolean; settingsMode?: 'simple' | 'advanced' } = {},
 ): Promise<{ schemaVersion: number }> {
   const query = options.onboarded === false ? '?onboarded=0' : '';
   const response = await request.post(`/api/testing/reset${query}`);
@@ -19,5 +19,11 @@ export async function resetE2eData(
     throw new Error(`E2E 数据重置失败：${response.status()} ${await response.text()}`);
   }
   const body = (await response.json()) as { data: { schemaVersion: number } };
+  // 绝大多数历史 E2E 断言针对高级设置面板；需要普通模式的用例显式传 settingsMode: 'simple'。
+  const settingsMode = options.settingsMode ?? 'advanced';
+  const settingsRes = await request.put('/api/settings', { data: { settingsMode } });
+  if (!settingsRes.ok()) {
+    throw new Error(`E2E 设置模式初始化失败：${settingsRes.status()} ${await settingsRes.text()}`);
+  }
   return body.data;
 }

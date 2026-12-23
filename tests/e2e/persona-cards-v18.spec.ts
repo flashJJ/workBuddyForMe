@@ -86,6 +86,7 @@ test.describe.serial('v1.8 角色卡库', () => {
 
   test('新建卡：合法 Markdown 保存进入自建区；坏卡显示行号诊断且不关闭', async ({ page }) => {
     await gotoPage(page, '/settings');
+    await revealSettingsSection(page, 'data');
 
     // 坏卡：诊断内联
     await page.getByTestId('character-card-create').click();

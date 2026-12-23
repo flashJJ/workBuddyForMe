@@ -3,6 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { expect, test, type Page } from '@playwright/test';
 
 import { resetE2eData } from './reset';
+import { revealSettingsSection } from './utils';
 
 // 文件级隔离：任何 spec 单独/乱序运行都从「刚安装」状态开始（见 reset.ts）
 test.beforeAll(async ({ request }) => {
@@ -88,6 +89,7 @@ test.describe('v2.12 能力包收口', () => {
 
     await page.goto('/settings');
     await skipOnboardingIfShown(page);
+    await revealSettingsSection(page, 'tools');
     await page.getByTestId('capability-trust-section').scrollIntoViewIfNeeded();
     await page.getByTestId('capability-trust-policy-require').click();
     await page.getByTestId('capability-trust-key-id').fill('e2e-local');

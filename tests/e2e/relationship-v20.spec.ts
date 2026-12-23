@@ -1,5 +1,5 @@
 import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
-import { chooseOption, waitForHydrated } from './utils';
+import { chooseOption, revealSettingsSection, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -72,6 +72,7 @@ async function gotoSettings(page: Page): Promise<void> {
   await page.goto('/settings');
   await waitForHydrated(page);
   await skipOnboardingIfShown(page);
+  await revealSettingsSection(page, 'emotion');
   await expect(page.getByTestId('relationship-panel')).toBeVisible();
   // v2.3：Radix 下拉无原生 value 可选，按助手名选择（API 建的助手无 emoji，选项文案即助手名）
   await chooseOption(page, page.locator('#relationship-assistant-select'), ASSISTANT_NAME);
@@ -97,6 +98,7 @@ test.describe.serial('v2.0 关系等级与共同里程碑', () => {
     await page.goto('/settings');
     await waitForHydrated(page);
     await skipOnboardingIfShown(page);
+    await revealSettingsSection(page, 'emotion');
     await page.getByTestId('relationship-enabled-toggle').check({ force: true }).catch(() => {});
     await page.close();
     if (assistantId) await request.delete(`/api/assistants/${assistantId}`);
@@ -119,8 +121,16 @@ test.describe.serial('v2.0 关系等级与共同里程碑', () => {
     await gotoSettings(page);
     await page.getByTestId('relationship-enabled-toggle').uncheck();
     await expect(page.getByTestId('relationship-level-view')).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const res = await page.request.get('/api/settings');
+        const body = (await res.json()) as { data?: { relationshipEnabled?: boolean } };
+        return body.data?.relationshipEnabled;
+      })
+      .toBe(false);
     await page.reload();
     await waitForHydrated(page);
+    await revealSettingsSection(page, 'emotion');
     await expect(page.getByTestId('relationship-enabled-toggle')).not.toBeChecked();
     await page.getByTestId('relationship-enabled-toggle').check();
     await expect(page.getByTestId('relationship-level-view')).toBeVisible();
@@ -133,7 +143,8 @@ test.describe.serial('v2.0 关系等级与共同里程碑', () => {
     await waitForHydrated(page);
     await chooseOption(page, page.getByLabel('切换助手'), ASSISTANT_NAME);
     await page.getByLabel('消息输入框').fill('今天辛苦啦，谢谢你帮我');
-    await page.getByRole('button', { name: '发送消息' }).click();
+    // 右下角就绪提示/toast 可能覆盖发送按钮，用回车发送避免遮挡误判。
+    await page.getByLabel('消息输入框').press('Enter');
     // 冷编译下首轮对话可能超过 30s；CI 预构建后立即返回
     await expect(page.getByText(/mock 模型/).first()).toBeVisible({ timeout: 60_000 });
 

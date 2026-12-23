@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { chooseOption, waitForHydrated } from './utils';
+import { chooseOption, revealSettingsSection, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -35,6 +35,7 @@ async function gotoSettings(page: Page): Promise<void> {
   await page.goto('/settings');
   await waitForHydrated(page);
   await skipOnboardingIfShown(page);
+  await revealSettingsSection(page, 'events');
   await expect(page.getByTestId('event-panel')).toBeVisible();
 }
 
@@ -131,6 +132,8 @@ test.describe.serial('v2.0 M3 主动感知：系统事件授权与上下文剧�
 
     await page.reload();
     await waitForHydrated(page);
+    await skipOnboardingIfShown(page);
+    await revealSettingsSection(page, 'events');
     await expect(page.getByTestId('awareness-enabled-toggle')).toBeChecked();
   });
 

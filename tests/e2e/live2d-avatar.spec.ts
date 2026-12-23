@@ -86,6 +86,7 @@ test.describe.serial('M3 Live2D 形象', () => {
 
   test('③ 关于面板展示 Live2D 许可声明', async ({ page }) => {
     await page.goto('/settings');
+    await revealSettingsSection(page, 'about');
     await expect(page.getByTestId('live2d-license')).toBeVisible();
     await expect(page.getByTestId('live2d-license')).toContainText('Live2D Cubism Core');
   });

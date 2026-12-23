@@ -165,7 +165,7 @@ test.describe('M5 首启体验', () => {
     page,
     request,
   }) => {
-    await resetE2eData(request);
+    await resetE2eData(request, { settingsMode: 'simple' });
     await page.goto('/chat');
     await expect(page.getByTestId('onboarding-dialog')).toBeHidden();
 
@@ -186,7 +186,7 @@ test.describe('M5 首启体验', () => {
   });
 
   test('普通设置直达关于：重放向导、Ctrl+/ 快捷键与帮助中心可达', async ({ page, request }) => {
-    await resetE2eData(request);
+    await resetE2eData(request, { settingsMode: 'simple' });
     await page.goto('/settings');
     await waitForHydrated(page);
     await page.getByTestId('simple-data-about').click();

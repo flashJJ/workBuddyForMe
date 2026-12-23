@@ -50,6 +50,7 @@ test.describe('v2.10 能力包', () => {
     await page.goto('/capabilities');
     await skipOnboardingIfShown(page);
     await expect(page.getByTestId('capabilities-page')).toBeVisible();
+    await page.getByRole('button', { name: '展开工作台入口' }).click();
     await expect(page.getByRole('link', { name: '能力包' })).toBeVisible();
     await expect(page.getByTestId(`capability-${capability.id}`)).toBeVisible();
     await expect(page.getByTestId('capability-sample-link')).toBeVisible();

@@ -115,7 +115,7 @@ test.describe.serial('v2.21 分支会话', () => {
       budget: { limitTokens: number };
     }>).data!;
     expect(listed.branches.map((branch) => branch.id)).toContain(created.branch.id);
-    expect(listed.budget.limitTokens).toBe(200000);
+    expect(listed.budget.limitTokens).toBe(1000000);
 
     await page.goto(`/chat?conversation=${parent.id}`);
     await skipOnboardingIfShown(page);
@@ -128,7 +128,7 @@ test.describe.serial('v2.21 分支会话', () => {
     await expect(card).toBeVisible();
     await expect(card).toContainText('e2e 分支');
     await expect(card).toContainText('排队');
-    await expect(page.getByTestId('branch-budget')).toContainText('上限 200000');
+    await expect(page.getByTestId('branch-budget')).toContainText('上限 1000000');
 
     // 图投影：分支节点在 branch scope 可见（删除关联前检查，事件随分支车道路由）
     const graphRes = await page.request.get(

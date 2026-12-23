@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { waitForHydrated } from './utils';
+import { revealSettingsSection, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -216,6 +216,7 @@ test.describe.serial('v2.14 可维护运维链路', () => {
     await page.goto('/settings');
     await skipOnboardingIfShown(page);
     await waitForHydrated(page);
+    await revealSettingsSection(page, 'agents');
     const skills = page.getByTestId('skills-panel');
     await skills.scrollIntoViewIfNeeded();
     const row = page.getByTestId('skill-item').filter({ hasText: skillName });
@@ -521,6 +522,7 @@ test.describe.serial('v2.14 可维护运维链路', () => {
     await page.goto('/settings');
     await skipOnboardingIfShown(page);
     await waitForHydrated(page);
+    await revealSettingsSection(page, 'about');
     const block = page.getByTestId('diagnostics-export-block');
     await block.scrollIntoViewIfNeeded();
     await expect(page.getByTestId('diagnostics-export')).toBeVisible();

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { resetE2eData } from './reset';
+import { revealSettingsSection } from './utils';
 
 // 文件级隔离：任何 spec 单独/乱序运行都从「刚安装」状态开始（见 reset.ts）
 test.beforeAll(async ({ request }) => {
@@ -35,12 +36,15 @@ test.describe('v2.7 工作信号与审批中心', () => {
     await skipOnboardingIfShown(page);
     await expect(page.getByTestId('approvals-page')).toBeVisible();
     await expect(page.getByText('没有待处理的审批。')).toBeVisible();
+    // 审批中心入口收在工作台展开菜单里，先展开再断言可达。
+    await page.getByRole('button', { name: '展开工作台入口' }).click();
     await expect(page.getByRole('link', { name: '审批中心' })).toBeVisible();
   });
 
   test('设置页工作汇报面板可切换并落库', async ({ page }) => {
     await page.goto('/settings');
     await skipOnboardingIfShown(page);
+    await revealSettingsSection(page, 'voice');
     const panel = page.getByTestId('work-signal-panel');
     await panel.scrollIntoViewIfNeeded();
     await expect(panel).toBeVisible();

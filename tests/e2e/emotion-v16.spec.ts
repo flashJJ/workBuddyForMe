@@ -54,6 +54,14 @@ test.describe.serial('v1.6 情绪与互动设置', () => {
   test('互动短句开关：取消后持久化，重载仍为关闭', async ({ page }) => {
     await page.getByTestId('emotion-lines-toggle').uncheck();
     await expect(page.getByTestId('emotion-lines-toggle')).not.toBeChecked();
+    // 等待落库完成再重载，避免乐观更新尚未 PUT 就被整页刷新覆盖。
+    await expect
+      .poll(async () => {
+        const res = await page.request.get('/api/settings');
+        const body = (await res.json()) as { data?: { interactionLinesEnabled?: boolean } };
+        return body.data?.interactionLinesEnabled;
+      })
+      .toBe(false);
 
     await page.reload();
     await skipOnboardingIfShown(page);

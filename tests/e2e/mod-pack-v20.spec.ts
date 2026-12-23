@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { chooseOption, waitForHydrated } from './utils';
+import { chooseOption, revealSettingsSection, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -50,6 +50,7 @@ async function gotoSettings(page: Page): Promise<void> {
   await page.goto('/settings');
   await waitForHydrated(page);
   await skipOnboardingIfShown(page);
+  await revealSettingsSection(page, 'data');
   await expect(page.getByTestId('mod-pack-panel')).toBeVisible();
 }
 
@@ -204,6 +205,7 @@ test.describe.serial('v2.0 M5 .wbfm-pack 与关系报告', () => {
 
   test('关系报告：中文 HTML 下载、节可选、零外链', async ({ page }) => {
     await gotoSettings(page);
+    await revealSettingsSection(page, 'emotion');
     await page.getByRole('button', { name: '生成关系报告' }).click();
     await expect(page.getByTestId('relationship-report-sections')).toBeVisible();
     // 关掉「打扰与抑制」一节
@@ -225,6 +227,7 @@ test.describe.serial('v2.0 M5 .wbfm-pack 与关系报告', () => {
 
   test('双语：英文下面板与报告均为英文，切回中文恢复', async ({ page }) => {
     await gotoSettings(page);
+    await revealSettingsSection(page, 'emotion');
     // v2.3 Radix SimpleSelect：点触发器 → 按可访问名选选项（zhCN/enUS 文案两语言一致）
     await chooseOption(page, page.locator('#language-preference'), 'English');
     await expect(page.getByText('Personalization packs')).toBeVisible();

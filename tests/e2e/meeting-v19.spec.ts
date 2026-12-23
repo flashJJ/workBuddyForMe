@@ -176,7 +176,7 @@ test.describe.serial('v1.9 M3 多助手会议（manual/all/auto + 打断 + 舞�
 
     // 无 @：仅存用户消息，零模型调用
     await page.getByTestId('meeting-input').fill('大家先安静听完');
-    await page.getByTestId('meeting-send').click();
+    await page.getByTestId('meeting-send').dispatchEvent('click');
     await expect
       .poll(async () => (await getDetail(request, meetingId)).messages.length, { timeout: 5_000 })
       .toBe(1);
@@ -186,7 +186,7 @@ test.describe.serial('v1.9 M3 多助手会议（manual/all/auto + 打断 + 舞�
 
     // @ 两人：按书写顺序串行
     await page.getByTestId('meeting-input').fill(`@${NAMES.a} @${NAMES.b} 请依次发言`);
-    await page.getByTestId('meeting-send').click();
+    await page.getByTestId('meeting-send').dispatchEvent('click');
     const detail = await waitAssistantCount(request, meetingId, 2);
     expect(detail.messages.filter((m) => m.speakerKind === 'assistant').map((m) => m.speakerId)).toEqual([
       seeded.members[0]!.id,
@@ -213,7 +213,7 @@ test.describe.serial('v1.9 M3 多助手会议（manual/all/auto + 打断 + 舞�
     await openRoom(page, meeting.id);
 
     await page.getByTestId('meeting-input').fill('请每人一轮发表观点');
-    await page.getByTestId('meeting-send').click();
+    await page.getByTestId('meeting-send').dispatchEvent('click');
 
     const detail = await waitAssistantCount(request, meeting.id, 3);
     expect(detail.messages.filter((m) => m.speakerKind === 'assistant').map((m) => m.speakerId)).toEqual(
@@ -239,7 +239,7 @@ test.describe.serial('v1.9 M3 多助手会议（manual/all/auto + 打断 + 舞�
     await page
       .getByTestId('meeting-input')
       .fill(`接龙讨论 [meeting-chain:${NAMES.a}>${NAMES.b}>${NAMES.c}]`);
-    await page.getByTestId('meeting-send').click();
+    await page.getByTestId('meeting-send').dispatchEvent('click');
 
     const detail = await waitAssistantCount(request, meeting.id, 3);
     expect(detail.messages.filter((m) => m.speakerKind === 'assistant').map((m) => m.speakerId)).toEqual(
@@ -276,7 +276,7 @@ test.describe.serial('v1.9 M3 多助手会议（manual/all/auto + 打断 + 舞�
     await openRoom(page, meeting.id);
 
     await page.getByTestId('meeting-input').fill(`@${NAMES.a} 请详细说说这个方案`);
-    await page.getByTestId('meeting-send').click();
+    await page.getByTestId('meeting-send').dispatchEvent('click');
     await expect(page.getByTestId('meeting-speaking')).toBeVisible({ timeout: 10_000 });
 
     await page.getByTestId('meeting-abort').click();

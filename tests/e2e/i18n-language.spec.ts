@@ -27,6 +27,8 @@ test.describe('i18n 语言切换（v1.2 M4）', () => {
     // 即时生效，无需刷新（FAQ 锚点 chip 文案可能含 Chat 等词，导航断言用 exact）
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Chat', exact: true })).toBeVisible();
+    // 知识库入口收在工作台展开菜单里
+    await page.getByRole('button', { name: 'Expand workbench entries' }).click();
     await expect(page.getByRole('link', { name: 'Knowledge', exact: true })).toBeVisible();
     await expect(page.locator('header').getByRole('button', { name: 'Add provider' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');

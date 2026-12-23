@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseOption, waitForHydrated } from './utils';
+import { chooseOption, revealSettingsSection, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -91,6 +91,7 @@ test.describe.serial('v1.3 知识链路', () => {
     await page.goto('/settings');
     await skipOnboardingIfShown(page);
     await waitForHydrated(page);
+    await revealSettingsSection(page, 'base');
     await page.getByRole('button', { name: '新增供应商' }).click();
     await page.getByLabel('名称').fill('v13 Mock 供应商');
     await page.getByLabel('Base URL').fill('http://mock.local/v1');

@@ -83,6 +83,7 @@ test.describe('v2.8 目标 / 计划 / 待办', () => {
     await page.goto(`/plans?conversation=${conversation.id}`);
     await skipOnboardingIfShown(page);
     await expect(page.getByTestId('plans-page')).toBeVisible();
+    await page.getByRole('button', { name: '展开工作台入口' }).click();
     await expect(page.getByRole('link', { name: '计划' })).toBeVisible();
     await expect(page.getByText('完成本周复盘')).toBeVisible();
     await expect(page.getByText('整理复盘材料')).toBeVisible();
