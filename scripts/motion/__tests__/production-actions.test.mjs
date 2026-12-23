@@ -50,6 +50,6 @@ test('beckon：静态检查与双 rig 语义/expectations 全通过', { skip: !f
     assert.ok(report.findings.some((f) => f.ruleId === 'semantic-met' && f.metricId === 'palm-normal'));
     assert.ok(report.findings.some((f) => f.ruleId === 'semantic-met' && f.metricId === 'expression-weight'));
     const handHeight = report.metrics.find((m) => m.metricId === 'hand-height-relative-head-m' && m.side === 'right');
-    assert.ok(handHeight && handHeight.max >= 0, `${report.vrm.rig} 右手应抬到头部附近`);
+    assert.ok(handHeight && handHeight.max >= -0.12, `${report.vrm.rig} 右手应抬到肩前/头部附近`);
   }
 });

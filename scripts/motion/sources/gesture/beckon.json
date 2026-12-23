@@ -4,31 +4,31 @@
   "origin": "self-authored",
   "license": "CC0-1.0",
   "author": "WorkBuddyForMe",
-  "description": "原创招手（招财猫式叫人过来）：右手抬到肩上方、掌心朝前，四指并拢朝前↔回扣内弯两次（拇指不动），手掌动时上臂/前臂有微弱连带微动；带 happy 表情与语义约束（palm forward + 四指内扣）。",
+  "description": "原创招手（招财猫式叫人过来）：大臂放低、小臂向身体靠拢，四指并拢水平朝前，向掌心内扣两次（拇指不动），手掌动时手臂微弱联动；带 happy 表情与语义约束（palm down + 四指内扣）。",
   "fps": 30,
   "durationMs": 1600,
   "loop": false,
   "semantic": {
     "intent": "beckon-come-here",
-    "palmRelation": "forward",
+    "palmRelation": "down",
     "emotion": {
       "preset": "happy",
       "minWeight": 0.4
     },
-    "visibleOutcome": "右手抬到肩上方，掌心朝前，四指并拢朝前↔回扣内弯（招财猫式叫人过来）两次，拇指不动，手臂随手掌轻微联动，表情友善"
+    "visibleOutcome": "右手抬至肩前、掌心朝下、四指并拢水平朝前，向掌心内扣招手两次，拇指不动，手臂随手掌轻微联动，表情友善"
   },
   "expectations": [
     {
-      "metric": "palm-normal-z",
+      "metric": "palm-normal-y",
       "side": "right",
-      "op": ">=",
-      "value": 0.7
+      "op": "<=",
+      "value": -0.7
     },
     {
       "metric": "hand-height-relative-head",
       "side": "right",
       "op": ">=",
-      "value": 0
+      "value": -0.12
     },
     {
       "metric": "expression-weight",
@@ -73,8 +73,8 @@
         "at": 300,
         "rotation": [
           0,
-          20,
-          -10
+          30,
+          20
         ],
         "easing": "easeOut"
       },
@@ -82,8 +82,8 @@
         "at": 480,
         "rotation": [
           0,
-          20,
-          -12
+          30,
+          22
         ],
         "easing": "easeInOut"
       },
@@ -91,8 +91,8 @@
         "at": 660,
         "rotation": [
           0,
-          20,
-          -9
+          30,
+          18
         ],
         "easing": "easeInOut"
       },
@@ -100,8 +100,8 @@
         "at": 840,
         "rotation": [
           0,
-          20,
-          -12
+          30,
+          22
         ],
         "easing": "easeInOut"
       },
@@ -109,8 +109,8 @@
         "at": 1020,
         "rotation": [
           0,
-          20,
-          -9
+          30,
+          18
         ],
         "easing": "easeInOut"
       },
@@ -118,8 +118,8 @@
         "at": 1200,
         "rotation": [
           0,
-          20,
-          -10
+          30,
+          20
         ],
         "easing": "easeInOut"
       },
@@ -127,8 +127,8 @@
         "at": 1300,
         "rotation": [
           0,
-          20,
-          -10
+          30,
+          20
         ]
       },
       {
@@ -154,8 +154,8 @@
         "at": 300,
         "rotation": [
           0,
-          0,
-          -45
+          60,
+          -40
         ],
         "easing": "easeOut"
       },
@@ -163,8 +163,8 @@
         "at": 480,
         "rotation": [
           0,
-          0,
-          -47
+          60,
+          -42
         ],
         "easing": "easeInOut"
       },
@@ -172,8 +172,8 @@
         "at": 660,
         "rotation": [
           0,
-          0,
-          -43
+          60,
+          -38
         ],
         "easing": "easeInOut"
       },
@@ -181,8 +181,8 @@
         "at": 840,
         "rotation": [
           0,
-          0,
-          -47
+          60,
+          -42
         ],
         "easing": "easeInOut"
       },
@@ -190,8 +190,8 @@
         "at": 1020,
         "rotation": [
           0,
-          0,
-          -43
+          60,
+          -38
         ],
         "easing": "easeInOut"
       },
@@ -199,8 +199,8 @@
         "at": 1200,
         "rotation": [
           0,
-          0,
-          -45
+          60,
+          -40
         ],
         "easing": "easeInOut"
       },
@@ -208,8 +208,8 @@
         "at": 1300,
         "rotation": [
           0,
-          0,
-          -45
+          60,
+          -40
         ]
       },
       {
@@ -234,63 +234,63 @@
       {
         "at": 300,
         "rotation": [
-          -90,
           0,
-          -15
+          0,
+          30
         ],
         "easing": "easeOut"
       },
       {
         "at": 480,
         "rotation": [
-          -90,
           0,
-          15
+          0,
+          32
         ],
         "easing": "easeInOut"
       },
       {
         "at": 660,
         "rotation": [
-          -90,
           0,
-          -15
+          0,
+          28
         ],
         "easing": "easeInOut"
       },
       {
         "at": 840,
         "rotation": [
-          -90,
           0,
-          15
+          0,
+          32
         ],
         "easing": "easeInOut"
       },
       {
         "at": 1020,
         "rotation": [
-          -90,
           0,
-          -15
+          0,
+          28
         ],
         "easing": "easeInOut"
       },
       {
         "at": 1200,
         "rotation": [
-          -90,
           0,
-          0
+          0,
+          30
         ],
         "easing": "easeInOut"
       },
       {
         "at": 1300,
         "rotation": [
-          -90,
           0,
-          0
+          0,
+          30
         ]
       },
       {
@@ -317,7 +317,7 @@
         "rotation": [
           0,
           -18,
-          8
+          5
         ]
       },
       {
@@ -334,7 +334,7 @@
         "rotation": [
           0,
           -18,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -352,7 +352,7 @@
         "rotation": [
           0,
           -18,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -361,7 +361,7 @@
         "rotation": [
           0,
           -18,
-          8
+          5
         ]
       },
       {
@@ -387,7 +387,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -404,7 +404,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -422,7 +422,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -431,7 +431,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -457,7 +457,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -474,7 +474,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -492,7 +492,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -501,7 +501,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -527,7 +527,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -544,7 +544,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -562,7 +562,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -571,7 +571,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -597,7 +597,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -614,7 +614,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -632,7 +632,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -641,7 +641,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -667,7 +667,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -684,7 +684,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -702,7 +702,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -711,7 +711,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -737,7 +737,7 @@
         "rotation": [
           0,
           8,
-          8
+          5
         ]
       },
       {
@@ -754,7 +754,7 @@
         "rotation": [
           0,
           8,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -772,7 +772,7 @@
         "rotation": [
           0,
           8,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -781,7 +781,7 @@
         "rotation": [
           0,
           8,
-          8
+          5
         ]
       },
       {
@@ -807,7 +807,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -824,7 +824,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -842,7 +842,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -851,7 +851,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -877,7 +877,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -894,7 +894,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -912,7 +912,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -921,7 +921,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -947,7 +947,7 @@
         "rotation": [
           0,
           18,
-          8
+          5
         ]
       },
       {
@@ -964,7 +964,7 @@
         "rotation": [
           0,
           18,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -982,7 +982,7 @@
         "rotation": [
           0,
           18,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -991,7 +991,7 @@
         "rotation": [
           0,
           18,
-          8
+          5
         ]
       },
       {
@@ -1017,7 +1017,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -1034,7 +1034,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -1052,7 +1052,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ],
         "easing": "easeInOut"
       },
@@ -1061,7 +1061,7 @@
         "rotation": [
           0,
           0,
-          12
+          8
         ]
       },
       {
@@ -1087,7 +1087,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {
@@ -1104,7 +1104,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -1122,7 +1122,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ],
         "easing": "easeInOut"
       },
@@ -1131,7 +1131,7 @@
         "rotation": [
           0,
           0,
-          8
+          5
         ]
       },
       {

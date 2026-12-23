@@ -11,6 +11,13 @@ export const SUPPORTED_EXPECTATIONS = Object.freeze({
     sideMode: 'left-right',
     read: (metrics, side) => metrics?.palmNormal?.[side]?.[2],
   },
+  'palm-normal-y': {
+    metricId: 'palm-normal',
+    jointId: 'wrist-hand',
+    aggregate: 'min',
+    sideMode: 'left-right',
+    read: (metrics, side) => metrics?.palmNormal?.[side]?.[1],
+  },
   'hand-height-relative-head': {
     metricId: 'hand-height-relative-head-m',
     jointId: 'wrist-hand',

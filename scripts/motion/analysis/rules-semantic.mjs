@@ -45,33 +45,39 @@ function closestHandFrame(samples) {
   return closest;
 }
 
-function checkForwardPalm(samples, semantic) {
+function checkPalmDirection(samples, semantic, mode) {
   const parts = Array.isArray(semantic.contact?.parts) ? semantic.contact.parts : [];
   let side = parts.includes('rightHand') ? 'right' : (parts.includes('leftHand') ? 'left' : 'right');
+  const axis = mode === 'forward' ? 2 : 1;
+  const pick = (normal, best) => {
+    if (mode === 'down') return !best || normal[axis] < best.value;
+    return !best || normal[axis] > best.value;
+  };
   let best = null;
-  samples.forEach((sample, index) => {
-    const normal = sample.metrics?.palmNormal?.[side];
-    if (!Array.isArray(normal) || normal.length !== 3) return;
-    if (!best || normal[2] > best.z) best = { z: normal[2], normal, timeSec: sample.timeSec, frame: index };
-  });
+  const scan = (targetSide) => {
+    samples.forEach((sample, index) => {
+      const normal = sample.metrics?.palmNormal?.[targetSide];
+      if (!Array.isArray(normal) || normal.length !== 3) return;
+      if (pick(normal, best)) best = { value: normal[axis], normal, timeSec: sample.timeSec, frame: index };
+    });
+  };
+  scan(side);
   if (!best && side === 'right') {
     side = 'left';
-    samples.forEach((sample, index) => {
-      const normal = sample.metrics?.palmNormal?.left;
-      if (!Array.isArray(normal) || normal.length !== 3) return;
-      if (!best || normal[2] > best.z) best = { z: normal[2], normal, timeSec: sample.timeSec, frame: index };
-    });
+    scan(side);
   }
   if (!best) return null;
-  const met = best.z >= FORWARD_Z_MIN;
+  const met = mode === 'down' ? best.value <= -FORWARD_Z_MIN : best.value >= FORWARD_Z_MIN;
+  const label = mode === 'forward' ? '朝前' : (mode === 'down' ? '朝下' : '朝上');
+  const op = mode === 'down' ? '≤' : '≥';
   return semanticFinding({
     met,
     metricId: 'palm-normal',
     side,
     timeSec: best.timeSec,
     frame: best.frame,
-    message: `${side} 掌心朝前峰值 z=${best.z} ${met ? '满足' : '不满足'} 阈值 ≥ ${FORWARD_Z_MIN}`,
-    evidence: { value: best.normal, z: best.z, threshold: FORWARD_Z_MIN },
+    message: `${side} 掌心${label}极值 ${best.value} ${met ? '满足' : '不满足'} 阈值 ${op} ${mode === 'down' ? -FORWARD_Z_MIN : FORWARD_Z_MIN}`,
+    evidence: { value: best.normal, axis: axis === 2 ? 'z' : 'y', extremum: best.value, threshold: FORWARD_Z_MIN, mode },
   });
 }
 
@@ -203,7 +209,7 @@ export function buildSemanticFindings({ samples = [], semantic } = {}) {
     ? semantic.contact.maxDistanceM
     : DEFAULT_MAX_DISTANCE_M;
 
-  if (semantic.palmRelation && !['opposed', 'forward', 'any'].includes(semantic.palmRelation)) {
+  if (semantic.palmRelation && !['opposed', 'forward', 'down', 'up', 'any'].includes(semantic.palmRelation)) {
     findings.push(
       makeFinding({
         ruleId: 'semantic-probe',
@@ -379,9 +385,9 @@ export function buildSemanticFindings({ samples = [], semantic } = {}) {
     }
   }
 
-  if (semantic.palmRelation === 'forward') {
-    const forward = checkForwardPalm(samples, semantic);
-    if (forward) findings.push(forward);
+  if (['forward', 'down', 'up'].includes(semantic.palmRelation)) {
+    const palm = checkPalmDirection(samples, semantic, semantic.palmRelation);
+    if (palm) findings.push(palm);
   }
 
   findings.push(...checkEmotion(samples, semantic));
