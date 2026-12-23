@@ -7,6 +7,7 @@
  * 文件位于 apps/web/public/motions/booth/，静态 URL 由 directiveMotionUrl 直出。
  */
 import { BUILTIN_BOOTH_ROUND2_RECORDS } from './builtin-booth-round2';
+import { BUILTIN_ORIGINAL_RECORDS } from './builtin-original';
 
 export const BOOTH_BUILTIN_PREFIX = 'booth/';
 export const BOOTH_BUILTIN_SOURCE_URL = 'https://booth.pm/ja/items/5527394';
@@ -181,8 +182,14 @@ export const BUILTIN_BOOTH_RECORDS = [
   ...BUILTIN_BOOTH_ROUND2_RECORDS,
 ] as const;
 
+/** v7.27：BOOTH 与自创 original 目录均随安装包静态分发。 */
+export const BUILTIN_MOTION_RECORDS = [
+  ...BUILTIN_BOOTH_RECORDS,
+  ...BUILTIN_ORIGINAL_RECORDS,
+] as const;
+
 export function isBundledMotionFileRef(fileRef: string): boolean {
-  return /^booth\/[A-Za-z0-9._-]+\.vrma$/.test(fileRef);
+  return /^(booth|original)\/[A-Za-z0-9._-]+\.vrma$/.test(fileRef);
 }
 
 export function bundledMotionPublicUrl(fileRef: string): string {

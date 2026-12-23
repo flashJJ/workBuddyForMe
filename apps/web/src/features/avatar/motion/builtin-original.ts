@@ -1,0 +1,89 @@
+/**
+ * v7.27：随安装包分发的自创动作内置 VRMA 清单。
+ *
+ * 来源：WorkBuddyForMe 自创（origin self-authored，许可 CC0-1.0），源 JSON 在
+ * `scripts/motion/sources/gesture/`；已通过双 rig 无头探针与仓库内工作台预览。
+ * 仅登记 preview/story 可用的单次动作，不进入默认待机池（access 不含 idlePool）。
+ * 文件位于 apps/web/public/motions/original/，静态 URL 由 directiveMotionUrl 直出。
+ */
+export const ORIGINAL_BUILTIN_LICENSE = {
+  id: 'CC0-1.0',
+  commercial: 'yes',
+  modification: 'yes',
+  redistribution: 'yes',
+  evidenceRef: 'apps/web/public/motions/original/README.md',
+} as const;
+
+type OriginalUsage = 'gesture' | 'reaction';
+
+function originalRecord(
+  slug: string,
+  name: string,
+  file: string,
+  checksum: string,
+  byteLength: number,
+  durationMs: number,
+  usage: OriginalUsage,
+) {
+  return {
+    id: `builtin-original-${slug}`,
+    canonicalId: `vrma:self.${slug}`,
+    name,
+    fileRef: `original/${file}`,
+    checksum,
+    byteLength,
+    durationMs,
+    sourceKind: 'vrma' as const,
+    usage,
+    distribution: 'builtin' as const,
+    author: 'WorkBuddyForMe',
+    license: ORIGINAL_BUILTIN_LICENSE,
+    rigCompatibility: {
+      vrm0: 'dynamic-passed' as const,
+      vrm1: 'dynamic-passed' as const,
+      live2d: 'unknown' as const,
+    },
+    loopQuality: 'not-applicable' as const,
+    access: ['preview', 'story'] as const,
+    reviewStatus: 'approved' as const,
+  };
+}
+
+export const BUILTIN_ORIGINAL_RECORDS = [
+  originalRecord(
+    'gesture.beckon',
+    '自创 · 招手/过来',
+    'self.gesture.beckon.vrma',
+    'c831dab545d14422ed2f6e5f2bcb5ee339ee081994ae8a40f6dd83b5e1aa3e02',
+    24792,
+    1600,
+    'gesture',
+  ),
+  originalRecord(
+    'gesture.please',
+    '自创 · 拜托/合掌',
+    'self.gesture.please.vrma',
+    'cb1417c739e6bf894fca4501ceeaad264c12386fda1eaad28d1bd8bbe42dec32',
+    23808,
+    2400,
+    'gesture',
+  ),
+  originalRecord(
+    'gesture.stop-no',
+    '自创 · 伸手制止',
+    'self.gesture.stop-no.vrma',
+    'eca4e123c13c86c25c9c8df1e40f7d43f215d4d6b92d6b6ada0ac6dff7635e11',
+    13384,
+    1800,
+    'gesture',
+  ),
+  originalRecord(
+    'emotion.dejected',
+    '自创 · 低落垂头',
+    'self.emotion.dejected.vrma',
+    '7fec8a8cb9ec27559493cfece14cd13dd2eb8afce5c3cb50158adc6ab2d3b6e6',
+    20576,
+    2400,
+    'reaction',
+  ),
+] as const;
