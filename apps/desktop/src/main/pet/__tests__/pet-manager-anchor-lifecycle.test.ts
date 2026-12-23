@@ -9,6 +9,7 @@ import { PetManager } from '../pet-manager';
 import type { PetManagerDeps } from '../pet-types';
 import type { WindowAnchorObservation } from '../../pet-sit/window-anchor/contracts';
 import { createFakeIpc, createFakeMain, createFakePetWindow } from '../pet-test-fixtures';
+import { makeSignals } from './pet-manager-anchor-pause-fixtures';
 
 describe('v7.11 Task 2：PetManager 关窗/换窗/崩溃/退出锚点清理与旧定时器代际', () => {
   let dir: string;
@@ -65,6 +66,8 @@ describe('v7.11 Task 2：PetManager 关窗/换窗/崩溃/退出锚点清理与�
       getWindowDisplayId: () => 'display-1',
       listWindows, probeWindowAnchor: probe, readWindowAnchorRect: readRect,
       resolveAnchorMonitor: () => monitor,
+      // 非 Windows CI 上全屏/远程会话探测返回 null，保守策略会暂停跟随；测试注入未暂停信号源。
+      roamingSignals: makeSignals().source,
       now: () => now,
       setInterval: ((fn: () => void) => {
         const id = ++timerSeq;

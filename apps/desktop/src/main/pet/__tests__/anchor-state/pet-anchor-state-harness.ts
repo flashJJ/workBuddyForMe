@@ -8,6 +8,7 @@ import type { PetManagerDeps, PetWebContentsLike } from '../../pet-types';
 import type { WindowAnchorObservation } from '../../../pet-sit/window-anchor/contracts';
 import type { PetContextMenuActions } from '../../pet-menu';
 import { createFakeIpc, createFakeMain, createFakePetWindow } from '../../pet-test-fixtures';
+import { makeSignals } from '../pet-manager-anchor-pause-fixtures';
 
 export function sentCalls(wc: PetWebContentsLike): unknown[][] {
   return (wc.send as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
@@ -77,6 +78,8 @@ export function setup(dir: string) {
       getWindowDisplayId: () => 'display-1',
       listWindows, probeWindowAnchor: probe, readWindowAnchorRect: readRect,
       resolveAnchorMonitor: () => monitor,
+      // 非 Windows CI 上全屏/远程会话探测返回 null，保守策略会暂停跟随；测试注入未暂停信号源。
+      roamingSignals: makeSignals().source,
       now: () => now,
       setInterval: ((fn: () => void) => {
         const id = ++timerSeq;

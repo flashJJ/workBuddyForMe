@@ -7,7 +7,6 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'knowledge-index.mjs');
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const BASE_FILES = {
   'plan/v7.14/README.md': '# v7.14 测试版本\n\n> 状态：已实施并验证（2026-12-21，Task 全部完成）。\n\n## 内容\n\n正文段落说明。\n',
@@ -15,12 +14,34 @@ const BASE_FILES = {
   'misc.md': '# 普通说明文档\n\n这里是一段普通说明文档的正文内容。\n',
 };
 
+// 公开副本不包含 docs/knowledge（词表只在私有仓库）；测试内嵌最小词表，避免依赖源文件存在。
+const TEST_CATEGORIES = [
+  '基础能力', '陪伴体验', '记忆与知识', '剧场与舞台', '桌宠与交互', '引擎与资产',
+  '体验与配置', '可靠性与性能', '生态与治理', '开发治理', '文档规范',
+];
+const TEST_TAGS = ['计划', '规格', '任务', '证据', '路线图', '排障', '指南', '文档', '内容', '版本'];
+const TEST_TAXONOMY = {
+  schemaVersion: '1.0',
+  version: '0.1.0-test',
+  updatedAt: '2026-12-22',
+  categories: TEST_CATEGORIES.map((id) => ({
+    id, displayName: id, definition: `${id}类文档。`, boundary: `不含其他类别。`, status: 'active', applicableTo: 'category',
+  })),
+  tags: TEST_TAGS.map((id) => ({
+    id, displayName: id, definition: `${id}标签。`, boundary: `不含其他标签。`, status: 'active',
+  })),
+  domainTags: [
+    { id: '工具链', displayName: '工具链', definition: '脚本与工具链。', boundary: '不含业务功能。', status: 'active' },
+  ],
+};
+
 function fixture(files = BASE_FILES) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-knowledge-'));
   fs.mkdirSync(path.join(dir, 'docs', 'knowledge'), { recursive: true });
-  fs.copyFileSync(
-    path.join(REPO_ROOT, 'docs', 'knowledge', 'taxonomy.json'),
+  fs.writeFileSync(
     path.join(dir, 'docs', 'knowledge', 'taxonomy.json'),
+    `${JSON.stringify(TEST_TAXONOMY, null, 2)}\n`,
+    'utf8',
   );
   for (const [rel, content] of Object.entries(files)) {
     const full = path.join(dir, 'docs', rel);
