@@ -7,7 +7,7 @@
  * 文件位于 apps/web/public/motions/booth/，静态 URL 由 directiveMotionUrl 直出。
  */
 import { BUILTIN_BOOTH_ROUND2_RECORDS } from './builtin-booth-round2';
-import { BUILTIN_ORIGINAL_RECORDS } from './builtin-original';
+import { BUILTIN_ORIGINAL_RECORDS } from './builtin/original';
 
 export const BOOTH_BUILTIN_PREFIX = 'booth/';
 export const BOOTH_BUILTIN_SOURCE_URL = 'https://booth.pm/ja/items/5527394';

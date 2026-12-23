@@ -2,15 +2,15 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { projectUnifiedMotionCatalog } from './catalog';
-import { resolvePlayableEntry } from './directive/directive-motion';
-import { directiveMotionUrl } from './directive/directive-motion';
+import { projectUnifiedMotionCatalog } from '../catalog';
+import { resolvePlayableEntry } from '../directive/directive-motion';
+import { directiveMotionUrl } from '../directive/directive-motion';
 import {
   BUILTIN_MOTION_RECORDS,
   bundledMotionPublicUrl,
   isBundledMotionFileRef,
-} from './builtin-booth';
-import { BUILTIN_ORIGINAL_RECORDS } from './builtin-original';
+} from '../builtin-booth';
+import { BUILTIN_ORIGINAL_RECORDS } from './original';
 
 describe('v7.27：自创动作内置 VRMA 清单', () => {
   it('4 条自创动作均为 builtin/CC0/approved，可 preview/story，不进 idlePool', () => {
