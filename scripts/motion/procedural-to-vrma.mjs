@@ -157,6 +157,43 @@ function validateRotation(value, where) {
   return value;
 }
 
+function validateTranslation(value, where) {
+  if (!Array.isArray(value) || value.length !== 3 || value.some((v) => !Number.isFinite(v))) {
+    fail(`${where}: translation 必须是 3 个有限数字（米）`);
+  }
+  return value;
+}
+
+/** 校验 hips 位移轨道（相对静息位置的米偏移）；VRMA 仅允许 hips 拥有 translation 轨道。 */
+function validateTranslationTrack(bone, rawKeys, durationMs, loop) {
+  if (bone !== 'hips') fail(`translations: 仅 hips 支持 translation 轨道（当前 ${bone}）`);
+  if (!Array.isArray(rawKeys) || rawKeys.length === 0) fail(`translations.${bone}: 至少需要 1 个关键帧`);
+  const keys = rawKeys.map((raw, index) => {
+    if (!raw || typeof raw !== 'object') fail(`translations.${bone}[${index}]: 关键帧必须是对象`);
+    if (!Number.isFinite(raw.at) || raw.at < 0 || raw.at > durationMs) {
+      fail(`translations.${bone}[${index}]: at 必须在 0..${durationMs}ms 内`);
+    }
+    const easing = raw.easing ?? 'easeInOut';
+    if (!EASING_NAMES.includes(easing)) fail(`translations.${bone}[${index}]: 未知 easing ${easing}`);
+    return { at: raw.at, translation: [...validateTranslation(raw.translation, `translations.${bone}[${index}]`)], easing };
+  }).sort((a, b) => a.at - b.at);
+  for (let i = 1; i < keys.length; i += 1) {
+    if (keys[i].at <= keys[i - 1].at) fail(`translations.${bone}: 关键帧 at 不能重复`);
+  }
+  if (keys.length > 1) {
+    if (keys[0].at !== 0) fail(`translations.${bone}: 多关键帧轨道必须从 0ms 开始`);
+    if (keys[keys.length - 1].at !== durationMs) fail(`translations.${bone}: 多关键帧轨道必须结束于 ${durationMs}ms`);
+  }
+  if (loop && keys.length > 1) {
+    const a = keys[0].translation;
+    const b = keys[keys.length - 1].translation;
+    if (a.some((value, index) => Math.abs(value - b[index]) > 1e-6)) {
+      fail(`translations.${bone}: loop 动作首尾位移必须一致`);
+    }
+  }
+  return keys;
+}
+
 function validateTrack(bone, rawKeys, durationMs, loop) {
   if (!HUMANOID_REST[bone]) fail(`未知 humanoid 骨骼：${bone}`);
   if (!Array.isArray(rawKeys) || rawKeys.length === 0) fail(`${bone}: 至少需要 1 个关键帧`);
@@ -321,6 +358,18 @@ export function validateMotion(raw) {
     bone,
     keys: validateTrack(bone, raw.tracks[bone], raw.durationMs, loop),
   }));
+  const translations = [];
+  if (raw.translations !== undefined) {
+    if (!raw.translations || typeof raw.translations !== 'object' || Array.isArray(raw.translations)) {
+      fail('translations 必须是对象');
+    }
+    for (const bone of Object.keys(raw.translations)) {
+      translations.push({
+        bone,
+        keys: validateTranslationTrack(bone, raw.translations[bone], raw.durationMs, loop),
+      });
+    }
+  }
   return {
     id: raw.id.trim(),
     title: typeof raw.title === 'string' ? raw.title : raw.id.trim(),
@@ -335,6 +384,7 @@ export function validateMotion(raw) {
     expressions,
     semantic,
     tracks,
+    translations,
   };
 }
 
@@ -368,6 +418,22 @@ export function sampleTrack(keys, timeMs) {
   const raw = span > 0 ? (timeMs - from.at) / span : 0;
   const eased = EASINGS[to.easing](Math.min(1, Math.max(0, raw)));
   return slerpQuat(from.quat, to.quat, eased);
+}
+
+/** 在给定时间采样一条 hips 位移轨道（米偏移）。 */
+export function sampleVectorTrack(keys, timeMs) {
+  if (keys.length === 1) return keys[0].translation;
+  if (timeMs <= keys[0].at) return keys[0].translation;
+  const last = keys[keys.length - 1];
+  if (timeMs >= last.at) return last.translation;
+  let index = 0;
+  while (index < keys.length - 1 && timeMs >= keys[index + 1].at) index += 1;
+  const from = keys[index];
+  const to = keys[index + 1];
+  const span = to.at - from.at;
+  const raw = span > 0 ? (timeMs - from.at) / span : 0;
+  const eased = EASINGS[to.easing](Math.min(1, Math.max(0, raw)));
+  return from.translation.map((value, i) => value + (to.translation[i] - value) * eased);
 }
 
 /** 生成 VRMA 的 glTF JSON + BIN。 */
@@ -429,6 +495,17 @@ export function buildVrmaFromMotion(raw) {
   const humanBones = {};
   for (const name of boneNames) humanBones[name] = { node: indexOf.get(name) };
   const rootIndex = indexOf.get('hips');
+  for (const { bone, keys } of motion.translations ?? []) {
+    const rest = HUMANOID_REST[bone][1];
+    const values = [];
+    for (const time of times) {
+      const offset = sampleVectorTrack(keys, time * 1000);
+      values.push(rest[0] + offset[0], rest[1] + offset[1], rest[2] + offset[2]);
+    }
+    const outputAccessor = pushAccessor(values, 'VEC3', 3);
+    samplers.push({ input: inputAccessor, output: outputAccessor, interpolation: 'LINEAR' });
+    channels.push({ sampler: samplers.length - 1, target: { node: indexOf.get(bone), path: 'translation' } });
+  }
 
   const expressionPresets = {};
   for (const [preset, keys] of Object.entries(motion.expressions)) {
@@ -486,6 +563,7 @@ export function buildVrmaFromMotion(raw) {
       id: motion.id,
       bones: boneNames.length,
       tracks: motion.tracks.length,
+      translationTracks: motion.translations?.length ?? 0,
       frames: frameCount,
       duration,
       fps: motion.fps,

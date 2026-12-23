@@ -16,6 +16,7 @@ const SCALAR_SERIES = [
 ];
 
 const AXIAL_SERIES = [
+  { key: 'hipsHeightM', metricId: 'hips-height-m', jointId: 'hips-pelvis', side: 'axial' },
   { key: 'headChestPitchDeg', metricId: 'head-chest-pitch-deg', jointId: 'cervical-spine-head', side: 'axial' },
   { key: 'headTiltFromVerticalDeg', metricId: 'head-vertical-tilt-deg', jointId: 'cervical-spine-head', side: 'axial' },
   { key: 'trunkFoldDeg', metricId: 'trunk-fold-deg', jointId: 'thoracic-lumbar-pelvis', side: 'axial' },

@@ -39,6 +39,27 @@ export const SUPPORTED_EXPECTATIONS = Object.freeze({
     sideMode: 'none',
     read: (metrics) => metrics?.headChestPitchDeg,
   },
+  'hips-height': {
+    metricId: 'hips-height-m',
+    jointId: 'hips-pelvis',
+    aggregate: 'min',
+    sideMode: 'none',
+    read: (metrics) => metrics?.hipsHeightM,
+  },
+  'hips-height-max': {
+    metricId: 'hips-height-m',
+    jointId: 'hips-pelvis',
+    aggregate: 'max',
+    sideMode: 'none',
+    read: (metrics) => metrics?.hipsHeightM,
+  },
+  'knee-flexion': {
+    metricId: 'knee-flexion-deg',
+    jointId: 'knee',
+    aggregate: 'max',
+    sideMode: 'left-right',
+    read: (metrics, side) => metrics?.kneeFlexionDeg?.[side],
+  },
   'palm-opposition': {
     metricId: 'palm-opposition',
     jointId: 'semantic-action',

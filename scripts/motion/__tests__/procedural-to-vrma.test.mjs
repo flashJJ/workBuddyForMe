@@ -203,6 +203,41 @@ test('拒绝非法动作定义', () => {
   }), /结束于/);
 });
 
+test('hips 位移轨道可烘焙为 VRMA translation 并拒绝非法定义', () => {
+  const motion = {
+    ...BASE,
+    translations: {
+      hips: [
+        { at: 0, translation: [0, 0, 0] },
+        { at: 1000, translation: [0, -0.37, -0.35] },
+      ],
+    },
+  };
+  const { json, bin, stats } = buildVrmaFromMotion(motion);
+  assert.equal(stats.translationTracks, 1);
+  const report = inspectVrmaBuffer(toGlb(json, bin), { file: 'hips.vrma' });
+  assert.equal(report.ok, true, report.errors.join('; '));
+  assert.equal(report.tracks.translations, 1);
+  const hipsChannel = json.animations[0].channels.find((channel) => channel.target.path === 'translation');
+  assert.equal(hipsChannel.target.node, json.extensions.VRMC_vrm_animation.humanoid.humanBones.hips.node);
+  assert.throws(() => validateMotion({
+    ...BASE,
+    translations: { head: [{ at: 0, translation: [0, 0, 0] }] },
+  }), /仅 hips/);
+  assert.throws(() => validateMotion({
+    ...BASE,
+    translations: { hips: [{ at: 100, translation: [0, 0, 0] }, { at: 1000, translation: [0, 0, 0] }] },
+  }), /从 0ms 开始/);
+  assert.throws(() => validateMotion({
+    ...BASE,
+    loop: true,
+    tracks: { head: [{ at: 0, rotation: [0, 0, 0] }] },
+    translations: {
+      hips: [{ at: 0, translation: [0, 0, 0] }, { at: 1000, translation: [0, -0.3, 0] }],
+    },
+  }), /首尾位移/);
+});
+
 test('三条原创试点动作可烘焙并通过静态检查', () => {
   const expected = { 'wbfm-wave': 1.6, 'wbfm-bow': 2, 'wbfm-clap': 1.8 };
   const files = fs.readdirSync(PILOTS).filter((name) => name.endsWith('.json')).sort();

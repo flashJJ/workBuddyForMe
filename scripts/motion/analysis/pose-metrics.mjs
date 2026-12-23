@@ -235,6 +235,7 @@ export function computeJointMetrics(vrm, context = {}) {
   const handAxisOrder = handAxis && shoulderAxis ? round(dot(handAxis, shoulderAxis)) : null;
 
   return {
+    hipsHeightM: round(points.hips.y - groundY),
     elbowFlexionDeg: { left: left.elbowFlexionDeg, right: right.elbowFlexionDeg },
     kneeFlexionDeg: { left: left.kneeFlexionDeg, right: right.kneeFlexionDeg },
     wristFlexionDeg: { left: left.wristFlexionDeg, right: right.wristFlexionDeg },
@@ -287,7 +288,11 @@ export async function sampleClipMetrics({ vrm, clip, scene = vrm?.scene, sampleF
   const fps = Number.isFinite(sampleFps) && sampleFps > 0 ? sampleFps : 30;
   const times = sampleTimes(durationSec, fps);
   const mixer = new THREE.AnimationMixer(scene);
-  mixer.clipAction(clip).play();
+  const action = mixer.clipAction(clip);
+  // 采样单次片段：末端 clamp 在最后一帧，避免循环回绕到首帧造成伪脚滑/假峰值。
+  action.setLoop(THREE.LoopOnce, 1);
+  action.clampWhenFinished = true;
+  action.play();
 
   const samples = [];
   let prev = null;
