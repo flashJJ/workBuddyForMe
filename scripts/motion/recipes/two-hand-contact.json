@@ -109,7 +109,7 @@
         "rightHand": [15, 30, -30],
         "leftHand": [15, -30, 30]
       },
-      "notes": "clap 的抬臂参考解；please/pray 需重新验证手指朝上与拇指方向"
+      "notes": "clap 的抬臂参考解；please 已用同参考解验证（palm-opposition -0.95~-0.99、finger-direction-up 0.70+、thumb-direction-up 0.90+）"
     },
     "vrm1": {
       "reference": "scripts/motion/pilots/pilot-clap.json",
