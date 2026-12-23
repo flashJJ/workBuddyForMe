@@ -1,0 +1,68 @@
+{
+  "id": "self.gesture.beckon",
+  "title": "Beckon（招手/过来）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创招手：右手抬到肩上方、掌心朝前、手指朝上，向内招手两次后放下；带 happy 表情与语义约束（palm forward + 2 次招手）。",
+  "fps": 30,
+  "durationMs": 1600,
+  "loop": false,
+  "semantic": {
+    "intent": "beckon-come-here",
+    "palmRelation": "forward",
+    "emotion": { "preset": "happy", "minWeight": 0.4 },
+    "visibleOutcome": "右手抬到肩上方，掌心朝前、手指朝上，向内招手两次，表情友善"
+  },
+  "expectations": [
+    { "metric": "palm-normal-z", "side": "right", "op": ">=", "value": 0.7 },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": 0.0 },
+    { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.4 }
+  ],
+  "expressions": {
+    "happy": [
+      { "at": 0, "value": 0 },
+      { "at": 300, "value": 0.5, "easing": "easeOut" },
+      { "at": 1300, "value": 0.5 },
+      { "at": 1600, "value": 0, "easing": "easeInOut" }
+    ]
+  },
+  "tracks": {
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 300, "rotation": [0, 20, -10], "easing": "easeOut" },
+      { "at": 1300, "rotation": [0, 20, -10] },
+      { "at": 1600, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 300, "rotation": [0, 0, -40], "easing": "easeOut" },
+      { "at": 500, "rotation": [0, 0, -52], "easing": "easeInOut" },
+      { "at": 650, "rotation": [0, 0, -40], "easing": "easeInOut" },
+      { "at": 850, "rotation": [0, 0, -52], "easing": "easeInOut" },
+      { "at": 1000, "rotation": [0, 0, -40], "easing": "easeInOut" },
+      { "at": 1150, "rotation": [0, 0, -52], "easing": "easeInOut" },
+      { "at": 1300, "rotation": [0, 0, -40], "easing": "easeInOut" },
+      { "at": 1600, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "rightHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [-90, 22, 0], "easing": "easeOut" },
+      { "at": 500, "rotation": [-90, -16, 0], "easing": "easeInOut" },
+      { "at": 650, "rotation": [-90, 22, 0], "easing": "easeInOut" },
+      { "at": 850, "rotation": [-90, -16, 0], "easing": "easeInOut" },
+      { "at": 1000, "rotation": [-90, 22, 0], "easing": "easeInOut" },
+      { "at": 1150, "rotation": [-90, -16, 0], "easing": "easeInOut" },
+      { "at": 1300, "rotation": [-90, 22, 0], "easing": "easeInOut" },
+      { "at": 1600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 1600, "rotation": [0, 0, -78] }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 1600, "rotation": [0, 0, -8] }
+    ]
+  }
+}
