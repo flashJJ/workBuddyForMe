@@ -67,6 +67,17 @@
       "description": "头/颈世界方向相对胸/脊柱参考轴的前倾夹角；用于识别断头式鞠躬和头部过度前折。"
     },
     {
+      "metricId": "head-vertical-tilt-deg",
+      "probeId": "world-direction-pitch-from-up",
+      "jointId": "cervical-spine-head",
+      "sideScope": "axial",
+      "valueType": "angle-deg",
+      "unit": "degree",
+      "confidence": "medium",
+      "sourceRefs": ["jssf-rom-2022", "physiopedia-rom"],
+      "description": "头/颈方向相对世界 +Y 的倾斜角；用于鞠躬、低头和抬头动作的辅助探针。"
+    },
+    {
       "metricId": "trunk-fold-deg",
       "probeId": "spine-segment-fold",
       "jointId": "thoracic-lumbar-pelvis",
