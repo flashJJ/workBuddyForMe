@@ -20,6 +20,7 @@ const AXIAL_SERIES = [
   { key: 'headTiltFromVerticalDeg', metricId: 'head-vertical-tilt-deg', jointId: 'cervical-spine-head', side: 'axial' },
   { key: 'trunkFoldDeg', metricId: 'trunk-fold-deg', jointId: 'thoracic-lumbar-pelvis', side: 'axial' },
   { key: 'handDistanceM', metricId: 'hand-distance-m', jointId: 'wrist-hand', side: 'both' },
+  { key: 'handContactHeightM', metricId: 'hand-contact-height-m', jointId: 'semantic-action', side: 'both' },
 ];
 
 const VECTOR_SERIES = [
@@ -110,6 +111,30 @@ export function summarizeMetrics(samples = []) {
         max,
         p50,
         count: vectors.length,
+      });
+    }
+  }
+
+  const weightedSamples = samples.filter(
+    (sample) => sample.metrics?.expressionWeights && typeof sample.metrics.expressionWeights === 'object',
+  );
+  if (weightedSamples.length > 0) {
+    const presets = new Set();
+    for (const sample of weightedSamples) {
+      for (const name of Object.keys(sample.metrics.expressionWeights)) presets.add(name);
+    }
+    for (const preset of [...presets].sort()) {
+      const values = weightedSamples.map((sample) => {
+        const value = sample.metrics.expressionWeights[preset];
+        return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+      });
+      entries.push({
+        metricId: 'expression-weight',
+        jointId: 'semantic-action',
+        side: preset,
+        valueType: 'scalar',
+        ...statsOfNumbers(values),
+        count: values.length,
       });
     }
   }

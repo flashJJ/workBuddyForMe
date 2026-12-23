@@ -17,7 +17,7 @@ import { inspectVrmaBuffer, parseGlb } from './inspect-vrma.mjs';
 import { loadVrmModel, loadVrmaClip } from './analysis/vrm-headless.mjs';
 import { sampleClipMetrics } from './analysis/pose-metrics.mjs';
 import { buildAnalysisReport, formatMarkdownSummary, sha256Buffer } from './analysis/report-model.mjs';
-import { buildGeometricFindings, buildExpectationFindings, buildCoverageFindings, buildStructureFindings, makeFinding } from './analysis/rules.mjs';
+import { buildGeometricFindings, buildExpectationFindings, buildSemanticFindings, buildCoverageFindings, buildStructureFindings, makeFinding } from './analysis/rules.mjs';
 
 export const USAGE =
   '用法: node scripts/motion/analyze-vrma-joints.mjs --vrm <file.vrm> --vrma <file.vrma> ' +
@@ -67,14 +67,17 @@ export function parseArgs(argv = []) {
   return out;
 }
 
-/** 读取 VRMA asset.extras.expectations；外部素材无该字段或 GLB 损坏时返回空数组。 */
-function readExpectations(vrmaBuffer) {
+/** 读取 VRMA asset.extras 中的 expectations/semantic；外部素材无字段或 GLB 损坏时返回空值。 */
+function readExtras(vrmaBuffer) {
   try {
     const { json } = parseGlb(vrmaBuffer);
-    const raw = json?.asset?.extras?.expectations;
-    return Array.isArray(raw) ? raw : [];
+    const extras = json?.asset?.extras ?? {};
+    return {
+      expectations: Array.isArray(extras.expectations) ? extras.expectations : [],
+      semantic: extras.semantic && typeof extras.semantic === 'object' ? extras.semantic : null,
+    };
   } catch {
-    return [];
+    return { expectations: [], semantic: null };
   }
 }
 
@@ -106,7 +109,7 @@ export async function analyzeVrmaJoints({
   const vrmSha256 = sha256Buffer(vrmBuffer);
   const vrmaSha256 = sha256Buffer(vrmaBuffer);
   const inspectReport = inspectVrmaBuffer(vrmaBuffer, { file: path.basename(vrmaFile) });
-  const expectations = readExpectations(vrmaBuffer);
+  const { expectations, semantic } = readExtras(vrmaBuffer);
   const findings = [...buildStructureFindings(inspectReport)];
 
   let samples = [];
@@ -129,6 +132,7 @@ export async function analyzeVrmaJoints({
     findings.push(...buildCoverageFindings(sampleResult, resolvedRig));
     findings.push(...buildGeometricFindings({ samples, catalog: resolvedCatalog }));
     findings.push(...buildExpectationFindings({ samples, expectations }));
+    findings.push(...buildSemanticFindings({ samples, semantic }));
   } catch (error) {
     findings.push(
       makeFinding({

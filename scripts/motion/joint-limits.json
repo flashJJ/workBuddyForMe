@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "wbfm-joint-limits/v0.2.0",
+  "schemaVersion": "wbfm-joint-limits/v0.3.0",
   "status": "reference-only-not-enforced",
   "updatedAt": "2026-12-23",
   "description": "VRM 人形动作生成的关节活动度、耦合约束与可计算指标目录。医学值来自公开测量/学会参考值；animationGuard 是本仓动画评审的保守拦截阈值，metric 是离线分析器使用的几何/世界坐标指标，不是医学诊断，也不是 VRM 格式自带约束。",
@@ -142,6 +142,50 @@
       "confidence": "medium",
       "sourceRefs": ["physiopedia-foot-ankle"],
       "description": "相邻采样间脚踝水平位移除以时间；仅在脚部接触窗内用于脚滑嫌疑，不能单独判定步态质量。"
+    },
+    {
+      "metricId": "palm-opposition",
+      "probeId": "palm-opposition-probe",
+      "jointId": "semantic-action",
+      "sideScope": "all",
+      "valueType": "unitless",
+      "unit": "dot/alignment",
+      "confidence": "medium",
+      "sourceRefs": ["vrm-humanoid", "vrm-animation"],
+      "description": "双掌法线点积与手间连线对齐度；用于判定鼓掌等动作的掌心相向，首轮 report-only 并需双 rig 校准。"
+    },
+    {
+      "metricId": "hand-contact-height-m",
+      "probeId": "hand-contact-height-probe",
+      "jointId": "semantic-action",
+      "sideScope": "all",
+      "valueType": "distance-m",
+      "unit": "meter",
+      "confidence": "low",
+      "sourceRefs": ["vrm-humanoid"],
+      "description": "接触帧双手中点相对胸口的高度；首轮仅记录并标 calibrationRequired，不硬判。"
+    },
+    {
+      "metricId": "expression-weight",
+      "probeId": "expression-weight-probe",
+      "jointId": "semantic-action",
+      "sideScope": "all",
+      "valueType": "weight",
+      "unit": "0..1",
+      "confidence": "high",
+      "sourceRefs": ["vrm-animation"],
+      "description": "逐帧读取 VRM 表情 preset 权重（expressionManager.getValue）；用于核对动作情绪与表情轨道一致。"
+    },
+    {
+      "metricId": "contact-cycle-count",
+      "probeId": "contact-cycle-count-probe",
+      "jointId": "semantic-action",
+      "sideScope": "all",
+      "valueType": "count",
+      "unit": "cycles",
+      "confidence": "low",
+      "sourceRefs": ["vrm-humanoid"],
+      "description": "手距进入接触阈值的连续窗口次数；用于核对鼓掌等重复动作的节奏周期，首轮标 calibrationRequired。"
     }
   ],
   "sources": [
@@ -525,6 +569,37 @@
       ],
       "worldProbes": ["foot-bottom-height", "toe-contact-window", "ankle-angle", "support-foot-slide", "foot-penetration"],
       "reviewNotes": "步态必须检查双脚交替、接触窗、支撑脚世界速度、滑步、浮空、穿地和蹬地；静态三帧不能判断脚滑。"
+    },
+    {
+      "id": "semantic-action",
+      "region": "behavior",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": ["leftHand", "rightHand", "chest"],
+      "jointType": ["semantic-contact", "expression"],
+      "dof": [
+        {
+          "id": "palm-opposition",
+          "semantic": "双掌掌心相向接触关系（点积与手间连线对齐）",
+          "animationGuard": { "palmOppositionDotMax": -0.7, "palmAxisAlignmentMin": 0.7 }
+        },
+        {
+          "id": "contact-height",
+          "semantic": "接触点相对胸口高度",
+          "animationGuard": { "calibrationRequired": true }
+        },
+        {
+          "id": "expression-weight",
+          "semantic": "动作情绪表情权重（标准 VRM preset）",
+          "animationGuard": { "minWeight": 0.6 }
+        },
+        {
+          "id": "contact-cycle-count",
+          "semantic": "重复接触动作的周期数",
+          "animationGuard": { "calibrationRequired": true }
+        }
+      ],
+      "worldProbes": ["palm-opposition", "hand-contact-height", "expression-weight", "contact-cycle-count"],
+      "reviewNotes": "语义约束需与 Action Card 的 semantic 字段一致；表情轨道仍受 vrm-face-layer 写入口所有权约束，未校准项只记录不硬判。"
     }
   ],
   "executionRoadmap": {

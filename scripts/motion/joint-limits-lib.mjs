@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CATALOG_PATH = path.join(HERE, 'joint-limits.json');
-const SUPPORTED_SCHEMA_VERSIONS = new Set(['wbfm-joint-limits/v0.2.0']);
+const SUPPORTED_SCHEMA_VERSIONS = new Set(['wbfm-joint-limits/v0.3.0']);
 const SIDE_SCOPES = new Set(['both', 'all', 'left', 'right', 'axial']);
 const CONFIDENCE_LEVELS = new Set(['low', 'medium', 'high']);
 const REQUIRED_JOINT_IDS = [

@@ -13,6 +13,12 @@ const CORE_BONES = [
 
 const SIDES = ['left', 'right'];
 const UP = { x: 0, y: 1, z: 0 };
+const EXPRESSION_PRESET_NAMES = [
+  'happy', 'angry', 'sad', 'relaxed', 'surprised',
+  'aa', 'ih', 'ou', 'ee', 'oh',
+  'blink', 'blinkLeft', 'blinkRight',
+  'lookUp', 'lookDown', 'lookLeft', 'lookRight', 'neutral',
+];
 
 function round(value, digits = 6) {
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
@@ -130,6 +136,54 @@ function computeSideMetrics(points, side, optionalPoint, headY, groundY) {
   };
 }
 
+/** 读取当前帧表情权重（只保留非零 preset）；无 expressionManager 返回 null。 */
+export function readExpressionWeights(vrm) {
+  const manager = vrm?.expressionManager;
+  if (!manager || typeof manager.getValue !== 'function') return null;
+  const names = new Set(EXPRESSION_PRESET_NAMES);
+  for (const expression of manager.expressions ?? []) {
+    if (expression?.expressionName) names.add(expression.expressionName);
+  }
+  const weights = {};
+  for (const name of names) {
+    const value = manager.getValue(name);
+    if (typeof value === 'number' && Number.isFinite(value) && value > 1e-6) {
+      weights[name] = round(value);
+    }
+  }
+  return weights;
+}
+
+/** 计算双掌法线相对方向与手间连线对齐度；缺掌心数据返回 null。 */
+export function computePalmOpposition(leftHand, rightHand, leftNormal, rightNormal) {
+  const nL = Array.isArray(leftNormal) && leftNormal.length === 3
+    ? { x: leftNormal[0], y: leftNormal[1], z: leftNormal[2] }
+    : null;
+  const nR = Array.isArray(rightNormal) && rightNormal.length === 3
+    ? { x: rightNormal[0], y: rightNormal[1], z: rightNormal[2] }
+    : null;
+  if (!nL || !nR || !leftHand || !rightHand) return null;
+  const axis = normalize(sub(rightHand, leftHand));
+  if (!axis) return null;
+  return {
+    dot: round(dot(nL, nR)),
+    alignment: round(Math.min(Math.abs(dot(nL, axis)), Math.abs(dot(nR, axis)))),
+  };
+}
+
+/** 统计手距进入接触阈值的连续窗口次数（接触周期）。 */
+export function countContactCycles(samples = [], maxDistanceM = 0.05) {
+  let cycles = 0;
+  let inside = false;
+  for (const sample of samples) {
+    const distance = sample?.metrics?.handDistanceM;
+    const nextInside = typeof distance === 'number' && distance <= maxDistanceM;
+    if (nextInside && !inside) cycles += 1;
+    inside = nextInside;
+  }
+  return cycles;
+}
+
 /**
  * 采样一帧的几何指标；核心骨缺失抛错，可选骨缺失返回 null。
  * 输出形状：{ elbowFlexionDeg: {left,right}, ..., palmNormal: {left,right}, ... }
@@ -161,6 +215,8 @@ export function computeJointMetrics(vrm, context = {}) {
 
   const left = computeSideMetrics(points, 'left', optionalPoint, points.head.y, groundY);
   const right = computeSideMetrics(points, 'right', optionalPoint, points.head.y, groundY);
+  const chestPoint = chest || upperChest;
+  const contactY = (points.leftHand.y + points.rightHand.y) / 2;
 
   return {
     elbowFlexionDeg: { left: left.elbowFlexionDeg, right: right.elbowFlexionDeg },
@@ -172,6 +228,9 @@ export function computeJointMetrics(vrm, context = {}) {
     handHeightRelativeHeadM: { left: left.handHeightRelativeHeadM, right: right.handHeightRelativeHeadM },
     handDistanceM: round(distanceBetweenPoints(points.leftHand, points.rightHand)),
     palmNormal: { left: left.palmNormal, right: right.palmNormal },
+    palmOpposition: computePalmOpposition(points.leftHand, points.rightHand, left.palmNormal, right.palmNormal),
+    handContactHeightM: chestPoint ? round(contactY - chestPoint.y) : null,
+    expressionWeights: readExpressionWeights(vrm),
     footHeightM: { left: left.footHeightM, right: right.footHeightM },
     footHorizontalSpeedMps: { left: null, right: null },
   };

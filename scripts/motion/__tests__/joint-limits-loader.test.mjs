@@ -12,8 +12,8 @@ import {
 
 const catalog = loadJointLimits();
 
-test('loader 读取 v0.2 目录并提供关节/来源查询', () => {
-  assert.equal(catalog.schemaVersion, 'wbfm-joint-limits/v0.2.0');
+test('loader 读取 v0.3 目录并提供关节/来源查询', () => {
+  assert.equal(catalog.schemaVersion, 'wbfm-joint-limits/v0.3.0');
   assert.equal(catalog.status, 'reference-only-not-enforced');
   assert.ok(listJoints().length >= 9);
   assert.equal(getJoint('knee').id, 'knee');
@@ -23,7 +23,7 @@ test('loader 读取 v0.2 目录并提供关节/来源查询', () => {
   assert.throws(() => resolveSource('missing-source'), /未知来源/);
 });
 
-test('v0.2 指标目录包含双 rig 分析器首批所需 metric', () => {
+test('v0.3 指标目录包含双 rig 分析器与语义探针所需 metric', () => {
   const ids = listMetrics().map((metric) => metric.metricId);
   for (const required of [
     'elbow-flexion-deg',
@@ -35,6 +35,10 @@ test('v0.2 指标目录包含双 rig 分析器首批所需 metric', () => {
     'palm-normal',
     'foot-height-m',
     'foot-horizontal-speed-mps',
+    'palm-opposition',
+    'hand-contact-height-m',
+    'expression-weight',
+    'contact-cycle-count',
   ]) {
     assert.ok(ids.includes(required), `缺少 metric：${required}`);
   }

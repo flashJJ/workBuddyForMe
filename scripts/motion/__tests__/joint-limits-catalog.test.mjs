@@ -9,7 +9,7 @@ const catalogPath = path.resolve(here, '../joint-limits.json');
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
 
 test('关节约束目录具备版本、来源和完整关节组', () => {
-  assert.equal(catalog.schemaVersion, 'wbfm-joint-limits/v0.2.0');
+  assert.equal(catalog.schemaVersion, 'wbfm-joint-limits/v0.3.0');
   assert.equal(catalog.status, 'reference-only-not-enforced');
   assert.ok(Array.isArray(catalog.sources) && catalog.sources.length >= 10);
   assert.ok(Array.isArray(catalog.joints) && catalog.joints.length >= 9);
