@@ -72,6 +72,18 @@ export const SUPPORTED_EXPECTATIONS = Object.freeze({
       return Math.min(left[1], right[1]);
     },
   },
+  'thumb-direction-up': {
+    metricId: 'thumb-direction',
+    jointId: 'semantic-action',
+    aggregate: 'max',
+    sideMode: 'none',
+    read: (metrics) => {
+      const left = metrics?.thumbDirection?.left;
+      const right = metrics?.thumbDirection?.right;
+      if (!Array.isArray(left) || !Array.isArray(right)) return null;
+      return Math.min(left[1], right[1]);
+    },
+  },
 });
 
 const LEFT_RIGHT = ['left', 'right'];

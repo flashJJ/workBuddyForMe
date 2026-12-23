@@ -8,6 +8,7 @@ import { buildVrmaFromMotion } from '../procedural-to-vrma.mjs';
 import { toGlb } from '../bvh-to-vrma.mjs';
 import { analyzeVrmaJoints } from '../analyze-vrma-joints.mjs';
 import { formatMarkdownSummary } from '../analysis/report-model.mjs';
+import { buildSemanticFindings } from '../analysis/rules-semantic.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
@@ -105,6 +106,50 @@ test('表情轨道可被无头采样并输出 semantic-met 与指标汇总', { s
   assert.ok(metric, '缺少 expression-weight 指标汇总');
   assert.ok(Math.abs(metric.max - 0.7) < 1e-6);
   assert.equal(metric.min, 0);
+});
+
+test('语义防埋雷：双手穿插、拇指朝下与未支持语义组合显式告警', () => {
+  const baseSemantic = {
+    intent: 'clap-approval',
+    contact: { parts: ['leftHand', 'rightHand'], axis: 'palm-to-palm', height: 'chest', fingers: 'up', maxDistanceM: 0.03 },
+    palmRelation: 'opposed',
+    visibleOutcome: '胸前掌心相向合拢',
+  };
+  const baseMetrics = {
+    handDistanceM: 0.01,
+    palmOpposition: { dot: -0.95, alignment: 0.95 },
+    fingerDirection: { left: [0, 0.9, 0.3], right: [0, 0.9, 0.3] },
+    thumbDirection: { left: [0.3, 0.8, -0.2], right: [0.3, 0.8, -0.2] },
+    handAxisOrder: 0.95,
+    expressionWeights: {},
+  };
+  const mk = (metrics) => [{ timeSec: 0.5, metrics: { ...baseMetrics, ...metrics } }];
+
+  const crossed = buildSemanticFindings({ samples: mk({ handAxisOrder: -0.8 }), semantic: baseSemantic });
+  assert.ok(crossed.some((f) => f.ruleId === 'semantic-unmet' && f.metricId === 'hand-order'), '双手越过中心应报 hand-order unmet');
+
+  const thumbDown = buildSemanticFindings({
+    samples: mk({ thumbDirection: { left: [0.2, -0.8, 0.4], right: [0.2, -0.8, 0.4] } }),
+    semantic: baseSemantic,
+  });
+  assert.ok(thumbDown.some((f) => f.ruleId === 'semantic-unmet' && f.metricId === 'thumb-direction'), '拇指朝下应报 thumb-direction unmet');
+
+  const unsupportedContact = buildSemanticFindings({
+    samples: mk({}),
+    semantic: {
+      ...baseSemantic,
+      contact: { parts: ['rightHand', 'chest'], axis: 'hand-to-chest', height: 'chest', fingers: 'up' },
+    },
+  });
+  const probes = unsupportedContact.filter((f) => f.ruleId === 'semantic-probe');
+  assert.ok(probes.some((f) => /接触部位/.test(f.message) && f.calibrationRequired === true));
+  assert.ok(probes.some((f) => /接触轴/.test(f.message) && f.calibrationRequired === true));
+
+  const unsupportedRelation = buildSemanticFindings({
+    samples: mk({}),
+    semantic: { ...baseSemantic, palmRelation: 'sideways' },
+  });
+  assert.ok(unsupportedRelation.some((f) => f.ruleId === 'semantic-probe' && /palmRelation/.test(f.message)));
 });
 
 test('expectations 支持语义指标与接触周期', { skip: !fs.existsSync(VRM0) }, async (t) => {

@@ -26,6 +26,7 @@
     { "metric": "palm-opposition", "op": "<=", "value": -0.7 },
     { "metric": "palm-opposition-alignment", "op": ">=", "value": 0.7 },
     { "metric": "finger-direction-up", "op": ">=", "value": 0.5 },
+    { "metric": "thumb-direction-up", "op": ">=", "value": 0.2 },
     { "metric": "hand-distance", "op": "<=", "value": 0.03 },
     { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.6 },
     { "metric": "contact-cycle-count", "op": ">=", "value": 2, "threshold": 0.03 }

@@ -136,6 +136,8 @@ test('computeJointMetrics 由世界坐标算出肘/膝/腕角度、掌心、手�
   assert.ok(Math.abs(metrics.headTiltFromVerticalDeg) < 1e-5);
   assert.ok(Math.abs(metrics.trunkFoldDeg) < 1e-5);
   assert.deepEqual(metrics.footHorizontalSpeedMps, { left: null, right: null });
+  assert.ok(metrics.handAxisOrder > 0.9, '未穿插时双手连线应与肩线同向');
+  assert.equal(metrics.thumbDirection.right, null, '缺少拇指骨时返回 null');
 
   const grounded = computeJointMetrics(vrm, { groundY: 0.05 });
   assert.ok(Math.abs(grounded.footHeightM.left - 0.4) < 1e-5);
@@ -145,6 +147,29 @@ test('computeJointMetrics 由世界坐标算出肘/膝/腕角度、掌心、手�
 test('computeJointMetrics 对缺失核心骨抛错，不伪造数据', () => {
   const vrm = makeFakeVrm({ head: null });
   assert.throws(() => computeJointMetrics(vrm), /缺少核心 humanoid 骨：head/);
+});
+
+test('T-pose 双掌法线符号一致（左右镜像不再反向）', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async () => {
+  const motion = {
+    id: 'test.tpose',
+    origin: 'self-authored',
+    license: 'CC0-1.0',
+    author: 'test',
+    durationMs: 100,
+    fps: 10,
+    tracks: { head: [{ at: 0, rotation: [0, 0, 0] }] },
+  };
+  const { json, bin } = buildVrmaFromMotion(motion);
+  const vrmaBuffer = toGlb(json, bin);
+  for (const modelFile of [VRM0, VRM1]) {
+    const { vrm, scene } = await loadVrmModel(modelFile, {});
+    const { clip } = await loadVrmaClip(vrmaBuffer, vrm);
+    const result = await sampleClipMetrics({ vrm, clip, scene, sampleFps: 10 });
+    const { left, right } = result.samples[0].metrics.palmNormal;
+    assert.ok(left[1] < -0.8 && right[1] < -0.8, 'T-pose 双掌应同向朝下');
+    const dot = left[0] * right[0] + left[1] * right[1] + left[2] * right[2];
+    assert.ok(dot > 0.8, `左右掌心法线应同向，dot=${dot}`);
+  }
 });
 
 test('无头加载 VRM0/VRM1 并对原创 wave 采样', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async () => {

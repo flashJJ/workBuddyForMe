@@ -197,6 +197,28 @@
       "confidence": "medium",
       "sourceRefs": ["vrm-humanoid"],
       "description": "接触帧手指方向（手腕→中指近端）的单位向量 y 分量；用于避免掌心相向但手指/拇指朝下的观感错误。"
+    },
+    {
+      "metricId": "thumb-direction",
+      "probeId": "thumb-direction-probe",
+      "jointId": "semantic-action",
+      "sideScope": "all",
+      "valueType": "unitless",
+      "unit": "normalized-y",
+      "confidence": "medium",
+      "sourceRefs": ["vrm-humanoid"],
+      "description": "接触帧拇指方向（手腕→拇指近端）单位向量 y 分量；用于避免掌心相向但拇指朝下的观感错误。"
+    },
+    {
+      "metricId": "hand-order",
+      "probeId": "hand-order-probe",
+      "jointId": "semantic-action",
+      "sideScope": "all",
+      "valueType": "unitless",
+      "unit": "dot",
+      "confidence": "medium",
+      "sourceRefs": ["vrm-humanoid"],
+      "description": "双手连线与双肩连线方向一致性；小于阈值表示双手越过中心或穿插。"
     }
   ],
   "sources": [

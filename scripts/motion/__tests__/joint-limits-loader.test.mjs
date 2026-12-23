@@ -40,6 +40,8 @@ test('v0.3 指标目录包含双 rig 分析器与语义探针所需 metric', () 
     'expression-weight',
     'contact-cycle-count',
     'finger-direction',
+    'thumb-direction',
+    'hand-order',
   ]) {
     assert.ok(ids.includes(required), `缺少 metric：${required}`);
   }

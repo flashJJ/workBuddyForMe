@@ -203,6 +203,63 @@ export function buildSemanticFindings({ samples = [], semantic } = {}) {
     ? semantic.contact.maxDistanceM
     : DEFAULT_MAX_DISTANCE_M;
 
+  if (semantic.palmRelation && !['opposed', 'forward', 'any'].includes(semantic.palmRelation)) {
+    findings.push(
+      makeFinding({
+        ruleId: 'semantic-probe',
+        severity: 'info',
+        confidence: 'low',
+        jointId: 'semantic-action',
+        metricId: 'palm-relation',
+        message: `未支持的 palmRelation=${semantic.palmRelation}，需人工评审`,
+        evidence: { palmRelation: semantic.palmRelation },
+        calibrationRequired: true,
+      }),
+    );
+  }
+  if (parts.length > 0 && !hasBothHands) {
+    findings.push(
+      makeFinding({
+        ruleId: 'semantic-probe',
+        severity: 'info',
+        confidence: 'low',
+        jointId: 'semantic-action',
+        metricId: 'contact',
+        message: `接触部位 ${parts.join('+')} 不在当前双手检查范围内，需人工评审`,
+        evidence: { parts, axis: semantic.contact?.axis ?? null },
+        calibrationRequired: true,
+      }),
+    );
+  }
+  if (semantic.contact?.axis && semantic.contact.axis !== 'palm-to-palm') {
+    findings.push(
+      makeFinding({
+        ruleId: 'semantic-probe',
+        severity: 'info',
+        confidence: 'low',
+        jointId: 'semantic-action',
+        metricId: 'contact',
+        message: `接触轴 ${semantic.contact.axis} 未校准（当前仅支持 palm-to-palm），需人工评审`,
+        evidence: { axis: semantic.contact.axis },
+        calibrationRequired: true,
+      }),
+    );
+  }
+  if (semantic.contact?.fingers && !['up', 'forward', 'any'].includes(semantic.contact.fingers)) {
+    findings.push(
+      makeFinding({
+        ruleId: 'semantic-probe',
+        severity: 'info',
+        confidence: 'low',
+        jointId: 'semantic-action',
+        metricId: 'finger-direction',
+        message: `未支持的 contact.fingers=${semantic.contact.fingers}，需人工评审`,
+        evidence: { fingers: semantic.contact.fingers },
+        calibrationRequired: true,
+      }),
+    );
+  }
+
   if (hasBothHands) {
     const closest = closestHandFrame(samples);
     if (closest) {
@@ -244,6 +301,30 @@ export function buildSemanticFindings({ samples = [], semantic } = {}) {
         }),
       );
     }
+    let minOrder = null;
+    let orderFrame = null;
+    for (const { sample, index } of candidates) {
+      const order = sample.metrics?.handAxisOrder;
+      if (typeof order !== 'number' || !Number.isFinite(order)) continue;
+      if (minOrder === null || order < minOrder) {
+        minOrder = order;
+        orderFrame = { timeSec: sample.timeSec, frame: index };
+      }
+    }
+    if (minOrder !== null) {
+      const met = minOrder >= 0.2;
+      findings.push(
+        semanticFinding({
+          met,
+          metricId: 'hand-order',
+          side: 'both',
+          timeSec: orderFrame.timeSec,
+          frame: orderFrame.frame,
+          message: `接触窗双手连线与肩线方向一致性最小 ${minOrder} ${met ? '满足' : '不满足'} ≥ 0.2（避免双手越过中心/穿插）`,
+          evidence: { minOrder, threshold: 0.2 },
+        }),
+      );
+    }
   }
 
   if (hasBothHands && semantic.contact?.fingers === 'up') {
@@ -271,6 +352,28 @@ export function buildSemanticFindings({ samples = [], semantic } = {}) {
           frame: best.frame,
           message: `接触帧手指方向 y 最小 ${best.minY} ${met ? '满足' : '不满足'} 朝上阈值 ≥ 0.5（避免拇指朝下/手背观感）`,
           evidence: { left: best.left, right: best.right, minY: best.minY, threshold: 0.5 },
+        }),
+      );
+    }
+    let bestThumb = null;
+    for (const { sample, index } of pool) {
+      const left = sample.metrics?.thumbDirection?.left;
+      const right = sample.metrics?.thumbDirection?.right;
+      if (!Array.isArray(left) || !Array.isArray(right)) continue;
+      const minY = Math.min(left[1], right[1]);
+      if (!bestThumb || minY > bestThumb.minY) bestThumb = { minY, left, right, timeSec: sample.timeSec, frame: index };
+    }
+    if (bestThumb) {
+      const met = bestThumb.minY >= 0.2;
+      findings.push(
+        semanticFinding({
+          met,
+          metricId: 'thumb-direction',
+          side: 'both',
+          timeSec: bestThumb.timeSec,
+          frame: bestThumb.frame,
+          message: `接触帧拇指方向 y 最小 ${bestThumb.minY} ${met ? '满足' : '不满足'} 朝上阈值 ≥ 0.2（避免拇指朝下）`,
+          evidence: { left: bestThumb.left, right: bestThumb.right, minY: bestThumb.minY, threshold: 0.2 },
         }),
       );
     }

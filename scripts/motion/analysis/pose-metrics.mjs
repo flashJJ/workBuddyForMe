@@ -121,6 +121,7 @@ function computeSideMetrics(points, side, optionalPoint, headY, groundY) {
   const middleProximal = optionalPoint(`${side}MiddleProximal`);
   const indexProximal = optionalPoint(`${side}IndexProximal`);
   const littleProximal = optionalPoint(`${side}LittleProximal`);
+  const thumbProximal = optionalPoint(`${side}ThumbProximal`);
   const handEnd = middleProximal || indexProximal;
   const wristFlexionDeg = handEnd
     ? round(angleBetweenVectors(sub(hand, lowerArm), sub(handEnd, hand)))
@@ -133,6 +134,7 @@ function computeSideMetrics(points, side, optionalPoint, headY, groundY) {
     : palmNormal;
 
   const fingerDir = normalize(sub(handEnd || lowerArm, hand));
+  const thumbDir = thumbProximal ? normalize(sub(thumbProximal, hand)) : null;
 
   return {
     elbowFlexionDeg,
@@ -140,6 +142,7 @@ function computeSideMetrics(points, side, optionalPoint, headY, groundY) {
     wristFlexionDeg,
     palmNormal: palmNormalFixed,
     fingerDirection: fingerDir ? [round(fingerDir.x), round(fingerDir.y), round(fingerDir.z)] : null,
+    thumbDirection: thumbDir ? [round(thumbDir.x), round(thumbDir.y), round(thumbDir.z)] : null,
     handHeightRelativeHeadM: round(hand.y - headY),
     footHeightM: round(foot.y - groundY),
   };
@@ -227,6 +230,9 @@ export function computeJointMetrics(vrm, context = {}) {
   const right = computeSideMetrics(points, 'right', optionalPoint, points.head.y, groundY);
   const chestPoint = chest || upperChest;
   const contactY = (points.leftHand.y + points.rightHand.y) / 2;
+  const handAxis = normalize(sub(points.rightHand, points.leftHand));
+  const shoulderAxis = normalize(sub(points.rightUpperArm, points.leftUpperArm));
+  const handAxisOrder = handAxis && shoulderAxis ? round(dot(handAxis, shoulderAxis)) : null;
 
   return {
     elbowFlexionDeg: { left: left.elbowFlexionDeg, right: right.elbowFlexionDeg },
@@ -239,7 +245,9 @@ export function computeJointMetrics(vrm, context = {}) {
     handDistanceM: round(distanceBetweenPoints(points.leftHand, points.rightHand)),
     palmNormal: { left: left.palmNormal, right: right.palmNormal },
     fingerDirection: { left: left.fingerDirection, right: right.fingerDirection },
+    thumbDirection: { left: left.thumbDirection, right: right.thumbDirection },
     palmOpposition: computePalmOpposition(points.leftHand, points.rightHand, left.palmNormal, right.palmNormal),
+    handAxisOrder,
     handContactHeightM: chestPoint ? round(contactY - chestPoint.y) : null,
     expressionWeights: readExpressionWeights(vrm),
     footHeightM: { left: left.footHeightM, right: right.footHeightM },
