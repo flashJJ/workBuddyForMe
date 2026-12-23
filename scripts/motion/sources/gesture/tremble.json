@@ -1,0 +1,125 @@
+{
+  "id": "self.emotion.tremble",
+  "title": "Tremble（害怕/发抖）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创害怕/发抖（new-gap: react-flinch 仅单次惊缩，无持续发抖 Motion；BOOTH 29 无）：双手护在胸前、头微缩、肩臂小幅高频抖动；带 sad 表情与语义约束（VRM0 无 surprised preset，双 rig 统一用 sad）。",
+  "fps": 30,
+  "durationMs": 2400,
+  "loop": false,
+  "semantic": {
+    "intent": "tremble-fear",
+    "palmRelation": "any",
+    "emotion": { "preset": "sad", "minWeight": 0.5 },
+    "visibleOutcome": "双手护在胸前、头微缩、肩臂小幅高频发抖，表情紧张害怕"
+  },
+  "expectations": [
+    { "metric": "hand-height-relative-head", "side": "left", "op": ">=", "value": -0.35 },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.35 },
+    { "metric": "expression-weight", "side": "sad", "op": ">=", "value": 0.5 }
+  ],
+  "expressions": {
+    "sad": [
+      { "at": 0, "value": 0 },
+      { "at": 300, "value": 0.6, "easing": "easeOut" },
+      { "at": 1900, "value": 0.6 },
+      { "at": 2400, "value": 0, "easing": "easeInOut" }
+    ]
+  },
+  "tracks": {
+    "spine": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [4, 0, 0] },
+      { "at": 450, "rotation": [4, 0, 1] },
+      { "at": 600, "rotation": [4, 0, -1] },
+      { "at": 750, "rotation": [4, 0, 1] },
+      { "at": 900, "rotation": [4, 0, -1] },
+      { "at": 1050, "rotation": [4, 0, 1] },
+      { "at": 1200, "rotation": [4, 0, -1] },
+      { "at": 1350, "rotation": [4, 0, 1] },
+      { "at": 1500, "rotation": [4, 0, -1] },
+      { "at": 1650, "rotation": [4, 0, 1] },
+      { "at": 1800, "rotation": [4, 0, -1] },
+      { "at": 1950, "rotation": [4, 0, 0] },
+      { "at": 2400, "rotation": [0, 0, 0] }
+    ],
+    "neck": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [8, 0, 0] },
+      { "at": 2400, "rotation": [0, 0, 0] }
+    ],
+    "head": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [8, 0, 2] },
+      { "at": 450, "rotation": [8, 0, -2] },
+      { "at": 600, "rotation": [8, 0, 2] },
+      { "at": 750, "rotation": [8, 0, -2] },
+      { "at": 900, "rotation": [8, 0, 2] },
+      { "at": 1050, "rotation": [8, 0, -2] },
+      { "at": 1200, "rotation": [8, 0, 2] },
+      { "at": 1350, "rotation": [8, 0, -2] },
+      { "at": 1500, "rotation": [8, 0, 2] },
+      { "at": 1650, "rotation": [8, 0, -2] },
+      { "at": 1800, "rotation": [8, 0, 2] },
+      { "at": 1950, "rotation": [8, 0, 0] },
+      { "at": 2400, "rotation": [0, 0, 0] }
+    ],
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 300, "rotation": [-40, 10, 85] },
+      { "at": 450, "rotation": [-40, 10, 87] },
+      { "at": 600, "rotation": [-40, 10, 83] },
+      { "at": 750, "rotation": [-40, 10, 87] },
+      { "at": 900, "rotation": [-40, 10, 83] },
+      { "at": 1050, "rotation": [-40, 10, 87] },
+      { "at": 1200, "rotation": [-40, 10, 83] },
+      { "at": 1350, "rotation": [-40, 10, 87] },
+      { "at": 1500, "rotation": [-40, 10, 83] },
+      { "at": 1650, "rotation": [-40, 10, 87] },
+      { "at": 1800, "rotation": [-40, 10, 83] },
+      { "at": 1950, "rotation": [-40, 10, 85] },
+      { "at": 2400, "rotation": [0, 0, 78] }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 300, "rotation": [0, 50, 0] },
+      { "at": 1950, "rotation": [0, 50, 0] },
+      { "at": 2400, "rotation": [0, 0, 8] }
+    ],
+    "rightHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [15, 30, -30] },
+      { "at": 1950, "rotation": [15, 30, -30] },
+      { "at": 2400, "rotation": [0, 0, 0] }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 300, "rotation": [-40, -10, -85] },
+      { "at": 450, "rotation": [-40, -10, -87] },
+      { "at": 600, "rotation": [-40, -10, -83] },
+      { "at": 750, "rotation": [-40, -10, -87] },
+      { "at": 900, "rotation": [-40, -10, -83] },
+      { "at": 1050, "rotation": [-40, -10, -87] },
+      { "at": 1200, "rotation": [-40, -10, -83] },
+      { "at": 1350, "rotation": [-40, -10, -87] },
+      { "at": 1500, "rotation": [-40, -10, -83] },
+      { "at": 1650, "rotation": [-40, -10, -87] },
+      { "at": 1800, "rotation": [-40, -10, -83] },
+      { "at": 1950, "rotation": [-40, -10, -85] },
+      { "at": 2400, "rotation": [0, 0, -78] }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 300, "rotation": [0, -50, 0] },
+      { "at": 1950, "rotation": [0, -50, 0] },
+      { "at": 2400, "rotation": [0, 0, -8] }
+    ],
+    "leftHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [15, -30, 30] },
+      { "at": 1950, "rotation": [15, -30, 30] },
+      { "at": 2400, "rotation": [0, 0, 0] }
+    ]
+  }
+}

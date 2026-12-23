@@ -51,10 +51,10 @@ test('schema.json 可解析且与校验器版本一致', () => {
   assert.deepEqual(Object.keys(schema.$defs).sort(), ['antiPattern', 'parameter', 'phase', 'rigSolution', 'target']);
 });
 
-test('默认目录：五个原型均为 active，targets 指标全部已校准', () => {
+test('默认目录：七个原型均为 active，targets 指标全部已校准', () => {
   const recipes = loadRecipes();
-  assert.equal(recipes.length, 5);
-  assert.deepEqual(recipes.map((recipe) => recipe.id), ['dejected-posture', 'nuzzle-affection', 'raised-hand-gesture', 'sit-transition', 'two-hand-contact']);
+  assert.equal(recipes.length, 7);
+  assert.deepEqual(recipes.map((recipe) => recipe.id), ['dejected-posture', 'finger-gesture', 'nuzzle-affection', 'raised-hand-gesture', 'sit-transition', 'tremble-fear', 'two-hand-contact']);
   for (const recipe of recipes) {
     assert.equal(recipe.schemaVersion, RECIPE_SCHEMA_VERSION);
     assert.equal(recipe.status, 'active');
@@ -124,6 +124,27 @@ test('sit-transition：坐下/站起过渡字段完整', () => {
   assert.deepEqual(recipe.antiPatterns.map((pattern) => pattern.id), ['foot-slide', 'stiff-knees', 'too-low-hips']);
 });
 
+test('tremble-fear：害怕发抖字段完整', () => {
+  const recipe = getRecipe('tremble-fear');
+  assert.ok(recipe.relatedActions.includes('self.emotion.tremble'));
+  assert.equal(recipe.semantic.emotion.preset, 'sad');
+  assert.deepEqual(recipe.targets.map((target) => target.metric), ['hand-height-relative-head', 'hand-height-relative-head', 'expression-weight']);
+  assert.deepEqual(recipe.phases.map((phase) => phase.id), ['rest', 'shake', 'recover']);
+  assert.equal(recipe.solvedByRig.vrm0.reference, 'scripts/motion/sources/gesture/tremble.json');
+  assert.deepEqual(recipe.antiPatterns.map((pattern) => pattern.id), ['arms-too-low', 'low-frequency-wave', 'face-flat']);
+});
+
+test('finger-gesture：OK/数数字段完整', () => {
+  const recipe = getRecipe('finger-gesture');
+  assert.deepEqual(recipe.relatedActions, ['self.gesture.ok', 'self.gesture.count-fingers']);
+  assert.equal(recipe.semantic.palmRelation, 'forward');
+  assert.deepEqual(recipe.targets.map((target) => target.metric), ['palm-normal-z', 'hand-height-relative-head', 'expression-weight']);
+  assert.deepEqual(recipe.phases.map((phase) => phase.id), ['rest', 'gesture', 'recover']);
+  assert.equal(recipe.solvedByRig.vrm0.reference, 'scripts/motion/sources/gesture/ok.json');
+  assert.deepEqual(recipe.solvedByRig.vrm0.anchorBones.rightIndexProximal, [0, 0, 45]);
+  assert.deepEqual(recipe.antiPatterns.map((pattern) => pattern.id), ['wrist-overload', 'thumb-ring-miss', 'count-sequence-skip']);
+});
+
 test('two-hand-contact：clap 经验字段完整', () => {
   const recipe = getRecipe('two-hand-contact');
   assert.ok(recipe.relatedActions.includes('wbfm-clap'));
@@ -143,17 +164,17 @@ test('two-hand-contact：clap 经验字段完整', () => {
 });
 
 test('查询：tag/relatedAction/status/text 过滤与未知 id 报错', () => {
-  assert.deepEqual(queryRecipes({ tag: 'one-hand' }).map((recipe) => recipe.id), ['raised-hand-gesture']);
+  assert.deepEqual(queryRecipes({ tag: 'one-hand' }).map((recipe) => recipe.id), ['finger-gesture', 'raised-hand-gesture']);
   assert.deepEqual(queryRecipes({ relatedAction: 'wbfm-clap' }).map((recipe) => recipe.id), ['two-hand-contact']);
   assert.deepEqual(queryRecipes({ relatedAction: 'self.gesture.beckon' }).map((recipe) => recipe.id), ['raised-hand-gesture']);
-  assert.equal(queryRecipes({ status: 'active' }).length, 5);
+  assert.equal(queryRecipes({ status: 'active' }).length, 7);
   assert.equal(queryRecipes({ status: 'draft' }).length, 0);
   assert.deepEqual(queryRecipes({ text: '掌心相向' }).map((recipe) => recipe.id), ['two-hand-contact']);
   assert.deepEqual(queryRecipes({ text: 'BECKON' }).map((recipe) => recipe.id), ['raised-hand-gesture']);
   assert.deepEqual(queryRecipes({ relatedAction: 'self.emotion.dejected' }).map((recipe) => recipe.id), ['dejected-posture']);
   assert.deepEqual(queryRecipes({ relatedAction: 'self.posture.stand-up' }).map((recipe) => recipe.id), ['sit-transition']);
   assert.equal(queryRecipes({ tag: 'one-hand', relatedAction: 'wbfm-clap' }).length, 0);
-  assert.equal(listRecipes().length, 5);
+  assert.equal(listRecipes().length, 7);
   assert.throws(() => getRecipe('not-exist'), /未知 recipe：not-exist/);
 });
 

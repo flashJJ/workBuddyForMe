@@ -1,0 +1,129 @@
+{
+  "id": "self.gesture.count-fingers",
+  "title": "Count Fingers（数数/手指计数）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创数数/手指计数（new-gap: 程序化无；BOOTH 29 无；手指轨道 v7.25 已支持 30 指骨）：右手抬到胸前、掌心朝前，依次伸出一至四指并张开五指计数后回收；带 happy 表情与语义约束。",
+  "fps": 30,
+  "durationMs": 3000,
+  "loop": false,
+  "semantic": {
+    "intent": "count-fingers",
+    "palmRelation": "forward",
+    "emotion": { "preset": "happy", "minWeight": 0.4 },
+    "visibleOutcome": "右手抬到胸前、掌心朝前，依次伸出一到四指，最后张开五指计数，表情开心"
+  },
+  "expectations": [
+    { "metric": "palm-normal-z", "side": "right", "op": ">=", "value": 0.7 },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.35 },
+    { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.4 }
+  ],
+  "expressions": {
+    "happy": [
+      { "at": 0, "value": 0 },
+      { "at": 300, "value": 0.5, "easing": "easeOut" },
+      { "at": 2550, "value": 0.5 },
+      { "at": 3000, "value": 0, "easing": "easeInOut" }
+    ]
+  },
+  "tracks": {
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 300, "rotation": [0, 0, 78] },
+      { "at": 700, "rotation": [-78, 5, 82], "easing": "easeOut" },
+      { "at": 2550, "rotation": [-78, 5, 82] },
+      { "at": 3000, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 300, "rotation": [0, 0, 8] },
+      { "at": 700, "rotation": [0, 32, 0], "easing": "easeOut" },
+      { "at": 2550, "rotation": [0, 32, 0] },
+      { "at": 3000, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "rightHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, -58], "easing": "easeOut" },
+      { "at": 2550, "rotation": [0, 0, -58] },
+      { "at": 3000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightMiddleProximal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 65], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightMiddleIntermediate": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 75], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightMiddleDistal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 50], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightRingProximal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 65], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 0, 65] },
+      { "at": 1400, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightRingIntermediate": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 75], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 0, 75] },
+      { "at": 1400, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightRingDistal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 50], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 0, 50] },
+      { "at": 1400, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightLittleProximal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 65], "easing": "easeInOut" },
+      { "at": 1400, "rotation": [0, 0, 65] },
+      { "at": 1750, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightLittleIntermediate": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 75], "easing": "easeInOut" },
+      { "at": 1400, "rotation": [0, 0, 75] },
+      { "at": 1750, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "rightLittleDistal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 50], "easing": "easeInOut" },
+      { "at": 1400, "rotation": [0, 0, 50] },
+      { "at": 1750, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 3000, "rotation": [0, 0, 0] }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 3000, "rotation": [0, 0, -78] }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 3000, "rotation": [0, 0, -8] }
+    ]
+  }
+}

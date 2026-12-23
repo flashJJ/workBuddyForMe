@@ -1,0 +1,96 @@
+{
+  "id": "self.gesture.ok",
+  "title": "OK 手势",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创 OK 手势（new-gap: 程序化无 OK 手势；BOOTH 29 无；手指轨道 v7.25 已扩到 30 指骨）：右手抬至胸前、掌心朝前，拇指与食指成环、其余三指伸展；带 happy 表情与语义约束。",
+  "fps": 30,
+  "durationMs": 2000,
+  "loop": false,
+  "semantic": {
+    "intent": "ok-confirm",
+    "palmRelation": "forward",
+    "emotion": { "preset": "happy", "minWeight": 0.4 },
+    "visibleOutcome": "右手抬到胸前、掌心朝前，拇指与食指指尖成环，中指/无名指/小指伸展，表情开心"
+  },
+  "expectations": [
+    { "metric": "palm-normal-z", "side": "right", "op": ">=", "value": 0.7 },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.35 },
+    { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.4 }
+  ],
+  "expressions": {
+    "happy": [
+      { "at": 0, "value": 0 },
+      { "at": 300, "value": 0.5, "easing": "easeOut" },
+      { "at": 1600, "value": 0.5 },
+      { "at": 2000, "value": 0, "easing": "easeInOut" }
+    ]
+  },
+  "tracks": {
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 300, "rotation": [0, 0, 78] },
+      { "at": 700, "rotation": [-78, 5, 82], "easing": "easeOut" },
+      { "at": 1600, "rotation": [-78, 5, 82] },
+      { "at": 2000, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 300, "rotation": [0, 0, 8] },
+      { "at": 700, "rotation": [0, 32, 0], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, 32, 0] },
+      { "at": 2000, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "rightHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, -58], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, 0, -58] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightIndexProximal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 45], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, 0, 45] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightIndexIntermediate": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 70], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, 0, 70] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightIndexDistal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 45], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, 0, 45] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightThumbMetacarpal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, -35, 25], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, -35, 25] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightThumbProximal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, -20, 30], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, -20, 30] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightThumbDistal": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 700, "rotation": [0, 0, 25], "easing": "easeOut" },
+      { "at": 1600, "rotation": [0, 0, 25] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 2000, "rotation": [0, 0, -78] }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 2000, "rotation": [0, 0, -8] }
+    ]
+  }
+}

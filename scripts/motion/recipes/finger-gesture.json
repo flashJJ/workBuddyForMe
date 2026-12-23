@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "wbfm-motion-recipe/v0.1.0",
+  "id": "finger-gesture",
+  "title": "手指造型手势原型（OK/数数）",
+  "summary": "单手掌心朝前抬起，用 30 指骨做拇指食指成环或依次伸指计数的通用原型；ok 与 count-fingers 已验证。",
+  "status": "active",
+  "tags": ["gesture", "one-hand", "finger"],
+  "relatedActions": ["self.gesture.ok", "self.gesture.count-fingers"],
+  "semantic": {
+    "intent": "finger-gesture",
+    "palmRelation": "forward",
+    "emotion": { "preset": "happy", "minWeight": 0.4 },
+    "visibleOutcome": "右手抬到胸前、掌心朝前，用拇指食指成环或依次伸指计数，表情友善"
+  },
+  "parameters": [
+    {
+      "name": "durationMs",
+      "type": "number",
+      "min": 1200,
+      "max": 5000,
+      "default": 2000,
+      "description": "动作总时长"
+    },
+    {
+      "name": "curlProximalDeg",
+      "type": "number",
+      "min": 30,
+      "max": 80,
+      "default": 65,
+      "description": "手指近节弯曲角度（度）"
+    },
+    {
+      "name": "curlIntermediateDeg",
+      "type": "number",
+      "min": 40,
+      "max": 90,
+      "default": 75,
+      "description": "手指中节弯曲角度（度）"
+    },
+    {
+      "name": "curlDistalDeg",
+      "type": "number",
+      "min": 20,
+      "max": 70,
+      "default": 50,
+      "description": "手指远节弯曲角度（度）"
+    }
+  ],
+  "targets": [
+    { "metric": "palm-normal-z", "side": "right", "op": ">=", "value": 0.7, "note": "掌心朝前" },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.35, "note": "手抬到胸前" },
+    { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.4, "note": "友善表情" }
+  ],
+  "phases": [
+    {
+      "id": "rest",
+      "role": "anticipation",
+      "startRatio": 0,
+      "endRatio": 0.1,
+      "description": "中立垂臂"
+    },
+    {
+      "id": "gesture",
+      "role": "hold",
+      "startRatio": 0.1,
+      "endRatio": 0.85,
+      "description": "抬手并完成手指造型/计数序列"
+    },
+    {
+      "id": "recover",
+      "role": "recovery",
+      "startRatio": 0.85,
+      "endRatio": 1,
+      "description": "回收中立"
+    }
+  ],
+  "solvedByRig": {
+    "vrm0": {
+      "reference": "scripts/motion/sources/gesture/ok.json",
+      "anchorBones": {
+        "rightUpperArm": [-78, 5, 82],
+        "rightLowerArm": [0, 32, 0],
+        "rightHand": [0, 0, -58],
+        "rightIndexProximal": [0, 0, 45],
+        "rightIndexIntermediate": [0, 0, 70],
+        "rightIndexDistal": [0, 0, 45],
+        "rightThumbMetacarpal": [0, -35, 25],
+        "rightThumbProximal": [0, -20, 30],
+        "rightThumbDistal": [0, 0, 25]
+      },
+      "notes": "OK 手势参考解；拇指/食指指尖距离实测约 0.015m 成环，其余三指保持 0° 伸展"
+    },
+    "vrm1": {
+      "reference": "scripts/motion/sources/gesture/ok.json",
+      "anchorBones": {
+        "rightUpperArm": [-78, 5, 82],
+        "rightLowerArm": [0, 32, 0],
+        "rightHand": [0, 0, -58],
+        "rightIndexProximal": [0, 0, 45],
+        "rightIndexIntermediate": [0, 0, 70],
+        "rightIndexDistal": [0, 0, 45],
+        "rightThumbMetacarpal": [0, -35, 25],
+        "rightThumbProximal": [0, -20, 30],
+        "rightThumbDistal": [0, 0, 25]
+      },
+      "notes": "VRM0/VRM1 参考解一致；新手指造型仍需双 rig 与预览复验"
+    }
+  },
+  "antiPatterns": [
+    {
+      "id": "wrist-overload",
+      "description": "手腕旋转过大触发关节护栏",
+      "guard": "右手腕屈曲峰值 ≤ 70°（掌心朝前由手臂分摊，hand z -58°）"
+    },
+    {
+      "id": "thumb-ring-miss",
+      "description": "OK 手势拇指与食指未成环，看起来只是张开手",
+      "guard": "OK 需拇指/食指指尖距离 ≤ 0.03m；其余三指保持伸展"
+    },
+    {
+      "id": "count-sequence-skip",
+      "description": "数数未按 1→5 顺序伸指或手指全同时张开",
+      "guard": "按 1→5 分步解除近/中/远节弯曲（65/75/50°），每步 ≥ 300ms"
+    }
+  ]
+}

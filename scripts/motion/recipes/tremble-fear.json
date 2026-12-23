@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "wbfm-motion-recipe/v0.1.0",
+  "id": "tremble-fear",
+  "title": "害怕/发抖原型",
+  "summary": "双手护在胸前、头微缩、肩臂小幅高频抖动的害怕/发抖原型；tremble 是首个已验证实例。",
+  "status": "active",
+  "tags": ["emotion", "fear", "tremble"],
+  "relatedActions": ["self.emotion.tremble"],
+  "semantic": {
+    "intent": "tremble-fear",
+    "palmRelation": "any",
+    "emotion": { "preset": "sad", "minWeight": 0.5 },
+    "visibleOutcome": "双手护在胸前、头微缩、肩臂小幅高频发抖，表情紧张害怕"
+  },
+  "parameters": [
+    {
+      "name": "durationMs",
+      "type": "number",
+      "min": 1200,
+      "max": 4000,
+      "default": 2400,
+      "description": "动作总时长"
+    },
+    {
+      "name": "shakeAmp",
+      "type": "number",
+      "min": 0.5,
+      "max": 5,
+      "default": 2,
+      "description": "肩臂/头部抖动幅度（度）"
+    },
+    {
+      "name": "shakePeriodMs",
+      "type": "number",
+      "min": 80,
+      "max": 300,
+      "default": 150,
+      "description": "抖动周期（毫秒）"
+    },
+    {
+      "name": "minWeight",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "default": 0.5,
+      "description": "表情最低权重"
+    }
+  ],
+  "targets": [
+    { "metric": "hand-height-relative-head", "side": "left", "op": ">=", "value": -0.35, "note": "左手护在胸前" },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.35, "note": "右手护在胸前" },
+    { "metric": "expression-weight", "side": "sad", "op": ">=", "value": 0.5, "note": "双 rig 统一用 sad 表达紧张害怕" }
+  ],
+  "phases": [
+    {
+      "id": "rest",
+      "role": "anticipation",
+      "startRatio": 0,
+      "endRatio": 0.125,
+      "description": "中立垂臂"
+    },
+    {
+      "id": "shake",
+      "role": "hold",
+      "startRatio": 0.125,
+      "endRatio": 0.8125,
+      "description": "双手护胸、头微缩、肩臂高频小幅抖动"
+    },
+    {
+      "id": "recover",
+      "role": "recovery",
+      "startRatio": 0.8125,
+      "endRatio": 1,
+      "description": "回到中立"
+    }
+  ],
+  "solvedByRig": {
+    "vrm0": {
+      "reference": "scripts/motion/sources/gesture/tremble.json",
+      "anchorBones": {
+        "spine": [4, 0, 0],
+        "neck": [8, 0, 0],
+        "head": [8, 0, 2],
+        "rightUpperArm": [-40, 10, 85],
+        "rightLowerArm": [0, 50, 0],
+        "rightHand": [15, 30, -30],
+        "leftUpperArm": [-40, -10, -85],
+        "leftLowerArm": [0, -50, 0],
+        "leftHand": [15, -30, 30]
+      },
+      "notes": "来自 tremble 源 JSON 保持段；抖动为 ±2° 高频小摆，仅作初值"
+    },
+    "vrm1": {
+      "reference": "scripts/motion/sources/gesture/tremble.json",
+      "anchorBones": {
+        "spine": [4, 0, 0],
+        "neck": [8, 0, 0],
+        "head": [8, 0, 2],
+        "rightUpperArm": [-40, 10, 85],
+        "rightLowerArm": [0, 50, 0],
+        "rightHand": [15, 30, -30],
+        "leftUpperArm": [-40, -10, -85],
+        "leftLowerArm": [0, -50, 0],
+        "leftHand": [15, -30, 30]
+      },
+      "notes": "VRM0/VRM1 参考解一致；新动作仍需双 rig 探针复验"
+    }
+  },
+  "antiPatterns": [
+    {
+      "id": "arms-too-low",
+      "description": "手没有护在胸前会像普通站立，看不出害怕",
+      "guard": "hand-height-relative-head(left/right) >= -0.35m"
+    },
+    {
+      "id": "low-frequency-wave",
+      "description": "抖动幅度/周期过大会像挥手而不是发抖",
+      "guard": "抖动幅度 1–3°、周期 100–200ms；不用整臂大摆"
+    },
+    {
+      "id": "face-flat",
+      "description": "没有 sad/紧张表情会像机械抖动",
+      "guard": "expression-weight(sad) >= 0.5（VRM0 无 surprised preset）"
+    }
+  ]
+}
