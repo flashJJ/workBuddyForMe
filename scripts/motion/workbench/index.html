@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>动作姿态工作台（骨骼进度条）</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
+    body { background: radial-gradient(circle at 50% 20%, #2a3242 0%, #12151c 70%); color: #eef2f8; }
+    #app { position: fixed; inset: 0; }
+    canvas { display: block; }
+    .panel {
+      position: fixed; top: 16px; left: 16px; width: 300px; padding: 14px;
+      background: rgba(18, 22, 30, 0.86); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px; backdrop-filter: blur(10px); box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+    .panel h1 { font-size: 14px; margin: 0 0 4px; font-weight: 600; }
+    .panel p { font-size: 11px; color: #9aa7bb; margin: 0 0 10px; line-height: 1.5; }
+    .row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .row button {
+      flex: 1; min-width: 54px; padding: 7px 6px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06); color: #eef2f8; font-size: 12px; cursor: pointer;
+    }
+    .row button:hover { background: rgba(255,255,255,0.12); }
+    .row button.primary { background: #3b82f6; border-color: #3b82f6; color: #fff; font-weight: 600; }
+    .row button.active { outline: 2px solid #60a5fa; outline-offset: 1px; }
+    .label { font-size: 11px; color: #8b98ad; margin: 8px 0 4px; letter-spacing: 0.04em; }
+    #status { font-size: 11px; color: #cbd5e1; margin-top: 8px; min-height: 16px; line-height: 1.4; }
+    #report { font-size: 10.5px; color: #9aa7bb; line-height: 1.5; max-height: 118px; overflow: auto; white-space: pre-wrap; }
+    #report .ok { color: #86efac; }
+    #report .bad { color: #fca5a5; }
+    #bonesPanel {
+      position: fixed; top: 16px; right: 16px; width: 560px; max-width: calc(100vw - 340px); bottom: 16px;
+      background: rgba(18, 22, 30, 0.9); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px; backdrop-filter: blur(10px); display: flex; flex-direction: column; overflow: hidden;
+    }
+    #bonesHead { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    #bonesHead input[type="text"] { flex: 1; min-width: 120px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; color: #eef2f8; padding: 5px 8px; font-size: 12px; }
+    #bonesHead label { font-size: 11px; color: #9aa7bb; display: flex; align-items: center; gap: 4px; }
+    #bonesList { overflow: auto; padding: 8px 10px; }
+    .bone-row { display: grid; grid-template-columns: 118px 1fr 34px 1fr 34px 1fr 34px; gap: 5px; align-items: center; padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,0.06); }
+    .bone-row .bone-name { font-size: 11px; color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bone-row.active .bone-name { color: #93c5fd; font-weight: 600; }
+    .bone-row input[type="range"] { width: 100%; accent-color: #3b82f6; height: 14px; }
+    .bone-row .val { font-size: 10px; color: #9aa7bb; text-align: right; font-variant-numeric: tabular-nums; }
+    #hint { position: fixed; left: 16px; bottom: 12px; font-size: 11px; color: #8b98ad; }
+    .axis-label { font-size: 10px; color: #64748b; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/node_modules/three/build/three.module.js",
+      "three/addons/": "/node_modules/three/examples/jsm/",
+      "@pixiv/three-vrm": "/node_modules/@pixiv/three-vrm/lib/three-vrm.module.js",
+      "@pixiv/three-vrm-animation": "/node_modules/@pixiv/three-vrm-animation/lib/three-vrm-animation.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div class="panel">
+    <h1>动作姿态工作台</h1>
+    <p>拖时间轴看动作；拖右侧骨骼进度条摆姿态，支持导出 VRMA / 复制姿态 JSON。</p>
+    <div class="label">动作（自动发现）</div>
+    <div class="row" id="motionList"></div>
+    <div class="row">
+      <button data-view="front" class="active">正面</button>
+      <button data-view="side">侧面</button>
+      <button data-view="back">背面</button>
+    </div>
+    <div class="label">模型 / 速度</div>
+    <div class="row">
+      <button data-model="vrm0" class="active">VRM0</button>
+      <button data-model="vrm1">VRM1</button>
+      <button data-speed="0.5">0.5x</button>
+      <button data-speed="1" class="active">1x</button>
+    </div>
+    <div class="row">
+      <button id="playPause">暂停</button>
+      <button id="resetPose">回到时间轴姿态</button>
+    </div>
+    <div class="row">
+      <button id="copyPose">复制姿态 JSON</button>
+      <button id="downloadVrma">下载 VRMA</button>
+    </div>
+    <div class="label">时间轴（暂停后可拖动定格）</div>
+    <div class="row"><input id="timeline" type="range" min="0" max="1000" value="0" style="flex:1" /></div>
+    <div id="status">加载中…</div>
+    <div class="label">双 rig 报告摘要</div>
+    <div id="report">加载动作后显示</div>
+  </div>
+  <div id="bonesPanel">
+    <div id="bonesHead">
+      <strong style="font-size:12px">骨骼参数（度，XYZ 欧拉）</strong>
+      <input id="boneSearch" type="text" placeholder="搜索骨骼，如 rightHand / Index" />
+      <label><input id="showAll" type="checkbox" /> 显示全部 55 骨骼</label>
+    </div>
+    <div id="bonesList"></div>
+  </div>
+  <div id="hint">鼠标拖动旋转 · 滚轮缩放</div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+    import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
+
+    const app = document.getElementById('app');
+    const statusEl = document.getElementById('status');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    app.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.05, 50);
+    camera.position.set(0, 1.15, 2.9);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.95, 0);
+    controls.enableDamping = true;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2.2));
+    const dir = new THREE.DirectionalLight(0xffffff, 2.4);
+    dir.position.set(1.5, 2.5, 2.2);
+    scene.add(dir);
+    const grid = new THREE.GridHelper(4, 16, 0x3b4a63, 0x263244);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.5;
+    scene.add(grid);
+
+    const MODELS = { vrm0: '/models/xuetuan.vrm', vrm1: '/models/vrm1.vrm' };
+    let ACTIONS = [];
+    const actionMap = new Map();
+    const VIEWS = {
+      front: [0, 1.15, 2.9],
+      side: [2.9, 1.15, 0.15],
+      back: [0, 1.15, -2.9],
+    };
+
+    const clock = new THREE.Clock();
+    const timeline = document.getElementById('timeline');
+    const playPauseBtn = document.getElementById('playPause');
+    const boneSearch = document.getElementById('boneSearch');
+    const showAll = document.getElementById('showAll');
+    const bonesList = document.getElementById('bonesList');
+
+    let skeleton = null;
+    let boneNames = [];
+    let currentVrm = null;
+    let currentModel = null;
+    let currentModelKey = 'vrm0';
+    let mixer = null;
+    let currentAction = null;
+    let currentMotionName = 'beckon';
+    let currentSource = null;
+    let activeBones = new Set();
+    let currentEulers = {};
+    let sliderRows = new Map();
+    let speed = 1;
+    let paused = false;
+    let manualMode = false;
+    let clipDuration = 0;
+    let manualSeq = 0;
+
+    const animLoader = new GLTFLoader();
+    animLoader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+
+    function setStatus(text) { statusEl.textContent = text; }
+
+    // ---------- Euler/quaternion helpers (same convention as procedural-to-vrma) ----------
+    const DEG = Math.PI / 180;
+    const EASINGS = {
+      linear: (t) => t,
+      easeIn: (t) => t * t * t,
+      easeOut: (t) => 1 - (1 - t) ** 3,
+      easeInOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2),
+    };
+    function quatFromEulerDeg([xDeg = 0, yDeg = 0, zDeg = 0]) {
+      const x = xDeg * DEG, y = yDeg * DEG, z = zDeg * DEG;
+      const c1 = Math.cos(x / 2), c2 = Math.cos(y / 2), c3 = Math.cos(z / 2);
+      const s1 = Math.sin(x / 2), s2 = Math.sin(y / 2), s3 = Math.sin(z / 2);
+      return [
+        s1 * c2 * c3 + c1 * s2 * s3,
+        c1 * s2 * c3 - s1 * c2 * s3,
+        c1 * c2 * s3 + s1 * s2 * c3,
+        c1 * c2 * c3 - s1 * s2 * s3,
+      ];
+    }
+    function normalizeQuat(q) {
+      const len = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+      return q.map((v) => v / len);
+    }
+    function slerpQuat(a, b, t) {
+      let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+      let target = b;
+      if (dot < 0) { dot = -dot; target = [-b[0], -b[1], -b[2], -b[3]]; }
+      if (dot > 0.9995) return normalizeQuat(a.map((v, i) => v + (target[i] - v) * t));
+      const theta = Math.acos(Math.min(1, Math.max(-1, dot)));
+      const sinTheta = Math.sin(theta);
+      const wa = Math.sin((1 - t) * theta) / sinTheta;
+      const wb = Math.sin(t * theta) / sinTheta;
+      return normalizeQuat(a.map((v, i) => v * wa + target[i] * wb));
+    }
+    function prepareTracks(source) {
+      const tracks = {};
+      for (const [bone, rawKeys] of Object.entries(source.tracks ?? {})) {
+        const keys = rawKeys.map((k) => ({
+          at: k.at,
+          easing: k.easing ?? 'easeInOut',
+          quat: normalizeQuat(quatFromEulerDeg(k.rotation)),
+        })).sort((a, b) => a.at - b.at);
+        tracks[bone] = keys;
+      }
+      return tracks;
+    }
+    function sampleQuat(keys, timeMs) {
+      if (!keys || keys.length === 0) return [0, 0, 0, 1];
+      if (keys.length === 1) return keys[0].quat;
+      if (timeMs <= keys[0].at) return keys[0].quat;
+      const last = keys[keys.length - 1];
+      if (timeMs >= last.at) return last.quat;
+      let index = 0;
+      while (index < keys.length - 1 && timeMs >= keys[index + 1].at) index += 1;
+      const from = keys[index], to = keys[index + 1];
+      const span = to.at - from.at;
+      const raw = span > 0 ? (timeMs - from.at) / span : 0;
+      const eased = EASINGS[to.easing](Math.min(1, Math.max(0, raw)));
+      return slerpQuat(from.quat, to.quat, eased);
+    }
+    function quatToEulerDeg(q) {
+      const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion(q[0], q[1], q[2], q[3]), 'XYZ');
+      const round = (v) => Math.round(v * 10) / 10;
+      return [round(e.x / DEG), round(e.y / DEG), round(e.z / DEG)];
+    }
+
+    // ---------- Minimal VRMA builder for manual pose ----------
+    function buildPoseGlb(eulers) {
+      const names = Object.keys(skeleton);
+      const indexOf = new Map(names.map((n, i) => [n, i]));
+      const nodes = names.map((name) => ({ name, translation: [...skeleton[name][1]], children: [] }));
+      for (const name of names) {
+        const parent = skeleton[name][0];
+        if (parent) nodes[indexOf.get(parent)].children.push(indexOf.get(name));
+      }
+      for (const node of nodes) if (node.children.length === 0) delete node.children;
+
+      const channels = [], samplers = [], accessors = [], bufferViews = [], chunks = [];
+      let binOffset = 0;
+      function pushAccessor(values, type, components, minMax = false) {
+        const byteLength = values.length * 4;
+        bufferViews.push({ buffer: 0, byteOffset: binOffset, byteLength });
+        chunks.push(new Float32Array(values));
+        binOffset += byteLength;
+        const accessor = { bufferView: bufferViews.length - 1, componentType: 5126, count: values.length / components, type };
+        if (minMax) { accessor.min = [Math.min(...values)]; accessor.max = [Math.max(...values)]; }
+        accessors.push(accessor);
+        return accessors.length - 1;
+      }
+      const times = [0, 1 / 30];
+      const input = pushAccessor(times, 'SCALAR', 1, true);
+      for (const name of names) {
+        const q = quatFromEulerDeg(eulers[name] ?? [0, 0, 0]);
+        const values = [...q, ...q];
+        const output = pushAccessor(values, 'VEC4', 4);
+        samplers.push({ input, output, interpolation: 'LINEAR' });
+        channels.push({ sampler: samplers.length - 1, target: { node: indexOf.get(name), path: 'rotation' } });
+      }
+      const humanBones = {};
+      for (const name of names) humanBones[name] = { node: indexOf.get(name) };
+      const rootIndex = indexOf.get('hips');
+      const json = {
+        asset: { version: '2.0', generator: 'wbfm-pose-editor', extras: { id: 'editor-pose', origin: 'self-authored', license: 'CC0-1.0', author: 'WorkBuddyForMe Pose Editor' } },
+        extensionsUsed: ['VRMC_vrm_animation'],
+        extensions: { VRMC_vrm_animation: { specVersion: '1.0', humanoid: { humanBones } } },
+        scene: 0, scenes: [{ nodes: [rootIndex] }], nodes,
+        animations: [{ name: 'pose', channels, samplers }], accessors, bufferViews, buffers: [{ byteLength: binOffset }],
+      };
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+      const jsonPad = (4 - (jsonBytes.length % 4)) % 4;
+      const binBytes = new Uint8Array(binOffset);
+      let off = 0;
+      for (const chunk of chunks) { binBytes.set(new Uint8Array(chunk.buffer), off); off += chunk.byteLength; }
+      const binPad = (4 - (binBytes.length % 4)) % 4;
+      const total = 12 + 8 + jsonBytes.length + jsonPad + 8 + binBytes.length + binPad;
+      const out = new ArrayBuffer(total);
+      const dv = new DataView(out);
+      const u8 = new Uint8Array(out);
+      dv.setUint32(0, 0x46546c67, true);
+      dv.setUint32(4, 2, true);
+      dv.setUint32(8, total, true);
+      dv.setUint32(12, jsonBytes.length + jsonPad, true);
+      dv.setUint32(16, 0x4e4f534a, true);
+      u8.set(jsonBytes, 20);
+      u8.fill(0x20, 20 + jsonBytes.length, 20 + jsonBytes.length + jsonPad);
+      const binHeader = 20 + jsonBytes.length + jsonPad;
+      dv.setUint32(binHeader, binBytes.length + binPad, true);
+      dv.setUint32(binHeader + 4, 0x004e4942, true);
+      u8.set(binBytes, binHeader + 8);
+      return out;
+    }
+
+    async function applyManualPose() {
+      if (!currentVrm || !mixer) return;
+      const seq = ++manualSeq;
+      try {
+        const glb = buildPoseGlb(currentEulers);
+        const gltf = await animLoader.parseAsync(glb, '');
+        if (seq !== manualSeq || !currentVrm) return;
+        const anim = gltf.userData.vrmAnimations?.[0];
+        if (!anim) throw new Error('未解析到 vrmAnimations');
+        const clip = createVRMAnimationClip(anim, currentVrm);
+        if (currentAction) currentAction.stop();
+        currentAction = mixer.clipAction(clip);
+        currentAction.reset();
+        currentAction.setLoop(THREE.LoopOnce, 1);
+        currentAction.clampWhenFinished = true;
+        currentAction.play();
+        mixer.setTime(0);
+        currentAction.paused = true;
+        currentVrm.update(0);
+        manualMode = true;
+        paused = true;
+        playPauseBtn.textContent = '继续';
+        setStatus('手动姿态模式：拖动右侧骨骼进度条调整');
+      } catch (error) {
+        setStatus(`姿态应用失败：${error.message}`);
+      }
+    }
+
+    // ---------- Bone slider UI ----------
+    function initSkeleton(skel) {
+      skeleton = skel;
+      boneNames = Object.keys(skeleton);
+      currentEulers = {};
+      for (const name of boneNames) currentEulers[name] = [0, 0, 0];
+      renderBoneSliders();
+    }
+    function isActive(bone) { return activeBones.has(bone); }
+    function renderBoneSliders() {
+      bonesList.innerHTML = '';
+      sliderRows = new Map();
+      const query = (boneSearch.value || '').trim().toLowerCase();
+      const list = boneNames.filter((bone) => {
+        if (!showAll.checked && !isActive(bone)) return false;
+        if (query && !bone.toLowerCase().includes(query)) return false;
+        return true;
+      }).sort((a, b) => (Number(isActive(b)) - Number(isActive(a))) || a.localeCompare(b));
+      for (const bone of list) {
+        const row = document.createElement('div');
+        row.className = `bone-row${isActive(bone) ? ' active' : ''}`;
+        const nameEl = document.createElement('span');
+        nameEl.className = 'bone-name';
+        nameEl.textContent = bone;
+        nameEl.title = bone;
+        row.appendChild(nameEl);
+        const inputs = [];
+        const vals = [];
+        for (let axis = 0; axis < 3; axis += 1) {
+          const input = document.createElement('input');
+          input.type = 'range'; input.min = '-180'; input.max = '180'; input.step = '1';
+          input.value = String(currentEulers[bone]?.[axis] ?? 0);
+          const val = document.createElement('span');
+          val.className = 'val';
+          val.textContent = (currentEulers[bone]?.[axis] ?? 0).toFixed(1);
+          input.addEventListener('input', () => {
+            const v = Number(input.value);
+            if (!currentEulers[bone]) currentEulers[bone] = [0, 0, 0];
+            currentEulers[bone][axis] = v;
+            val.textContent = v.toFixed(1);
+            manualMode = true;
+            paused = true;
+            playPauseBtn.textContent = '继续';
+            applyManualPose();
+          });
+          inputs.push(input); vals.push(val);
+          row.appendChild(input); row.appendChild(val);
+        }
+        bonesList.appendChild(row);
+        sliderRows.set(bone, { inputs, vals });
+      }
+      if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'font-size:12px;color:#8b98ad;padding:8px';
+        empty.textContent = '没有匹配的骨骼';
+        bonesList.appendChild(empty);
+      }
+    }
+    function updateSlidersFromEulers() {
+      for (const [bone, { inputs, vals }] of sliderRows) {
+        const e = currentEulers[bone] ?? [0, 0, 0];
+        for (let axis = 0; axis < 3; axis += 1) {
+          if (document.activeElement !== inputs[axis]) inputs[axis].value = String(e[axis]);
+          vals[axis].textContent = Number(e[axis]).toFixed(1);
+        }
+      }
+    }
+    function syncEulersFromSource(timeSec) {
+      if (!currentSource) return;
+      const tracks = prepareTracks(currentSource);
+      for (const name of boneNames) {
+        if (tracks[name]) {
+          const q = sampleQuat(tracks[name], timeSec * 1000);
+          currentEulers[name] = quatToEulerDeg(q);
+        } else {
+          currentEulers[name] = [0, 0, 0];
+        }
+      }
+      updateSlidersFromEulers();
+    }
+
+    // ---------- Model / motion loading ----------
+    async function loadModel(key) {
+      currentModelKey = key;
+      setStatus(`加载模型 ${key.toUpperCase()}…`);
+      if (currentModel) {
+        scene.remove(currentModel);
+        VRMUtils.deepDispose(currentModel);
+        currentModel = null; mixer = null; currentAction = null;
+      }
+      const loader = new GLTFLoader();
+      loader.register((parser) => new VRMLoaderPlugin(parser));
+      const gltf = await loader.loadAsync(MODELS[key]);
+      const vrm = gltf.userData.vrm;
+      if (vrm.meta?.metaVersion === '0') VRMUtils.rotateVRM0(vrm);
+      scene.add(vrm.scene);
+      currentModel = vrm.scene;
+      currentVrm = vrm;
+      mixer = new THREE.AnimationMixer(vrm.scene);
+      mixer.addEventListener('finished', () => {
+        if (!manualMode) setStatus('播放完成（可拖动时间轴或骨骼进度条继续调整）');
+      });
+      if (manualMode) {
+        await applyManualPose();
+      } else if (currentMotionName) {
+        await loadMotion(currentMotionName, { keepTime: true });
+      }
+    }
+
+    function renderMotionButtons() {
+      const list = document.getElementById('motionList');
+      list.innerHTML = '';
+      for (const action of ACTIONS) {
+        const btn = document.createElement('button');
+        btn.dataset.motion = action.id;
+        btn.textContent = action.title.replace(/（.*?）/g, '') || action.id;
+        btn.title = `${action.id} · ${action.source}`;
+        btn.addEventListener('click', () => {
+          loadMotion(action.id).catch((e) => setStatus(`动作加载失败：${e.message}`));
+        });
+        list.appendChild(btn);
+      }
+    }
+
+    async function renderReports(name) {
+      const reportEl = document.getElementById('report');
+      reportEl.textContent = '分析中…';
+      const lines = [];
+      for (const rig of ['vrm0', 'vrm1']) {
+        try {
+          const res = await fetch(`/api/report/${encodeURIComponent(name)}?rig=${rig}`);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          const status = data.errors === 0 && data.warnings === 0 && data.expectations.unmet === 0 && data.semantic.unmet.length === 0 ? 'PASS' : 'FAIL';
+          lines.push(`${rig.toUpperCase()} ${status}：errors ${data.errors} / warnings ${data.warnings} / 语义 ${data.semantic.met.length} met${data.semantic.unmet.length ? ` ${data.semantic.unmet.length} unmet` : ''} / expectations ${data.expectations.met} met${data.expectations.unmet ? ` ${data.expectations.unmet} unmet` : ''}`);
+        } catch (error) {
+          lines.push(`${rig.toUpperCase()} 报告失败：${error.message}`);
+        }
+      }
+      reportEl.textContent = lines.join('\n');
+    }
+
+    async function loadMotion(name, options = {}) {
+      const motion = actionMap.get(name);
+      if (!motion) return;
+      currentMotionName = name;
+      manualMode = false;
+      setStatus(`加载动作 ${motion.title}…`);
+      const sourceRes = await fetch(`/sources/${encodeURIComponent(name)}.json`);
+      currentSource = await sourceRes.json();
+      activeBones = new Set(Object.keys(currentSource.tracks ?? {}));
+      clipDuration = (currentSource.durationMs ?? 1000) / 1000;
+      for (const b of boneNames) currentEulers[b] = [0, 0, 0];
+      renderBoneSliders();
+
+      if (!currentVrm || !mixer) return;
+      const loader = new GLTFLoader();
+      loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
+      const gltf = await loader.loadAsync(`/motions/${encodeURIComponent(name)}.vrma`);
+      const vrmAnimation = gltf.userData.vrmAnimations?.[0];
+      if (!vrmAnimation) throw new Error('未解析到 vrmAnimations');
+      const clip = createVRMAnimationClip(vrmAnimation, currentVrm);
+      if (currentAction) currentAction.stop();
+      currentAction = mixer.clipAction(clip);
+      currentAction.reset();
+      currentAction.setLoop(THREE.LoopOnce, 1);
+      currentAction.clampWhenFinished = true;
+      currentAction.play();
+      clipDuration = clip.duration;
+      paused = false;
+      currentAction.paused = false;
+      playPauseBtn.textContent = '暂停';
+      timeline.value = '0';
+      syncEulersFromSource(0);
+      document.querySelectorAll('[data-motion]').forEach((btn) => btn.classList.toggle('active', btn.dataset.motion === name));
+      setStatus(`正在播放：${motion.title}（${clip.duration.toFixed(2)}s）`);
+      renderReports(name);
+    }
+
+    function seekTo(ratio) {
+      if (!currentAction || !clipDuration) return;
+      paused = true;
+      manualMode = false;
+      currentAction.paused = true;
+      playPauseBtn.textContent = '继续';
+      const time = Math.min(clipDuration, Math.max(0, ratio * clipDuration));
+      currentAction.time = time;
+      mixer.setTime(time);
+      if (currentVrm) currentVrm.update(0);
+      timeline.value = String(Math.round(ratio * 1000));
+      syncEulersFromSource(time);
+      setStatus(`定格 ${time.toFixed(2)}s / ${clipDuration.toFixed(2)}s（可拖动右侧骨骼进度条）`);
+    }
+
+    function resetToTimelinePose() {
+      manualMode = false;
+      seekTo(Number(timeline.value) / 1000);
+    }
+
+    // ---------- UI bindings ----------
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [x, y, z] = VIEWS[btn.dataset.view];
+        camera.position.set(x, y, z);
+        controls.target.set(0, 0.95, 0);
+        controls.update();
+        document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    document.querySelectorAll('[data-model]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-model]').forEach((b) => b.classList.toggle('active', b === btn));
+        loadModel(btn.dataset.model).catch((e) => setStatus(`模型加载失败：${e.message}`));
+      });
+    });
+    document.querySelectorAll('[data-speed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        speed = Number(btn.dataset.speed);
+        document.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    playPauseBtn.addEventListener('click', () => {
+      if (!currentAction) return;
+      if (manualMode) { resetToTimelinePose(); return; }
+      paused = !paused;
+      currentAction.paused = paused;
+      playPauseBtn.textContent = paused ? '继续' : '暂停';
+      setStatus(paused ? '已暂停（可拖动时间轴或骨骼进度条）' : '继续播放');
+    });
+    document.getElementById('resetPose').addEventListener('click', resetToTimelinePose);
+    timeline.addEventListener('input', () => seekTo(Number(timeline.value) / 1000));
+    boneSearch.addEventListener('input', renderBoneSliders);
+    showAll.addEventListener('change', renderBoneSliders);
+    document.getElementById('copyPose').addEventListener('click', async () => {
+      const pose = {};
+      for (const name of boneNames) {
+        const e = currentEulers[name] ?? [0, 0, 0];
+        if (e.some((v) => Math.abs(v) > 0.05) || activeBones.has(name)) pose[name] = e;
+      }
+      const text = JSON.stringify(pose, null, 2);
+      try { await navigator.clipboard.writeText(text); setStatus('已复制当前姿态 JSON 到剪贴板'); }
+      catch { setStatus('剪贴板不可用，姿态 JSON：' + text.slice(0, 120) + '…'); }
+    });
+    document.getElementById('downloadVrma').addEventListener('click', () => {
+      try {
+        const glb = buildPoseGlb(currentEulers);
+        const blob = new Blob([glb], { type: 'model/gltf-binary' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `pose-${currentMotionName}-${Date.now()}.vrma`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setStatus(`已导出当前姿态 VRMA（${glb.byteLength} bytes）`);
+      } catch (e) { setStatus(`导出失败：${e.message}`); }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastSliderSync = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      if (mixer && currentAction && !manualMode) mixer.update(delta * speed);
+      if (currentVrm) currentVrm.update(delta * speed);
+      if (!manualMode && !paused && currentAction && clipDuration) {
+        timeline.value = String(Math.min(1000, Math.round((currentAction.time / clipDuration) * 1000)));
+        const now = performance.now();
+        if (now - lastSliderSync > 120) {
+          lastSliderSync = now;
+          syncEulersFromSource(Math.min(clipDuration, currentAction.time));
+        }
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // ---------- Bootstrap ----------
+    const params = new URLSearchParams(location.search);
+    (async () => {
+      const actionsRes = await fetch('/api/actions');
+      const actionsData = await actionsRes.json();
+      ACTIONS = actionsData.actions ?? [];
+      for (const action of ACTIONS) actionMap.set(action.id, action);
+      renderMotionButtons();
+      const res = await fetch('/skeleton.json');
+      initSkeleton(await res.json());
+      await loadModel(params.get('model') || 'vrm0');
+      const requested = params.get('motion');
+      const initialMotion = requested && actionMap.has(requested)
+        ? requested
+        : (actionMap.has('self.gesture.beckon') ? 'self.gesture.beckon' : ACTIONS[0]?.id);
+      if (initialMotion) await loadMotion(initialMotion);
+      const seek = params.get('seek');
+      if (seek !== null && Number.isFinite(Number(seek))) {
+        const t = Number(seek) * clipDuration;
+        if (currentAction && clipDuration) {
+          currentAction.time = t;
+          mixer.setTime(t);
+          if (currentVrm) currentVrm.update(0);
+          paused = true;
+          currentAction.paused = true;
+          playPauseBtn.textContent = '继续';
+          timeline.value = String(Math.round(Number(seek) * 1000));
+          syncEulersFromSource(t);
+          setStatus(`定格 ${t.toFixed(2)}s / ${clipDuration.toFixed(2)}s（可拖动右侧骨骼进度条）`);
+        }
+      }
+    })().catch((e) => setStatus(`初始化失败：${e.message}`));
+    animate();
+  </script>
+</body>
+</html>
