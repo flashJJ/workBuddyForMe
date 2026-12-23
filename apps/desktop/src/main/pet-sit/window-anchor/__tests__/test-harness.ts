@@ -14,6 +14,8 @@ import type {
 import { WindowAnchorTracker } from '../tracker';
 
 export const PET_SIZE = { width: 200, height: 300 };
+/** CI 容器 PID 可能恰为 2000；测试目标窗口 PID 必须避开当前进程，避免被 own-process 资格过滤拒绝。 */
+export const TEST_WINDOW_PID = process.pid === 2000 ? 2001 : 2000;
 
 export function makeObservation(
   overrides: Partial<WindowAnchorObservation> = {},
@@ -21,7 +23,7 @@ export function makeObservation(
 ): WindowAnchorObservation {
   return {
     identity: {
-      hwnd: 7, pid: 2000, threadId: 88, className: 'TestWindowClass', userData: 'abc123',
+      hwnd: 7, pid: TEST_WINDOW_PID, threadId: 88, className: 'TestWindowClass', userData: 'abc123',
       ...identity,
     },
     rectDip: { x: 400, y: 600, width: 500, height: 400 },

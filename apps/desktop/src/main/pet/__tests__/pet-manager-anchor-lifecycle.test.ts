@@ -41,7 +41,7 @@ describe('v7.11 Task 2：PetManager 关窗/换窗/崩溃/退出锚点清理与�
     let timerSeq = 0;
     const listWindows = vi.fn(() => [{ handle: 7, rect: { ...targetRect } }]);
     const probe = vi.fn((hwnd: number): WindowAnchorObservation => ({
-      identity: { hwnd, pid: 2000, threadId: 88, className: 'TargetClass', userData: 'u1' },
+      identity: { hwnd, pid: process.pid + 1, threadId: 88, className: 'TargetClass', userData: 'u1' },
       rectDip: { ...targetRect },
       visible: true, minimized: false, cloaked: false, toolWindow: false,
       noActivate: false, layered: false,

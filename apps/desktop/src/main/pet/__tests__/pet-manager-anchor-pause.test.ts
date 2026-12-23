@@ -34,7 +34,7 @@ describe('v7.11 Task 5：窗口锚点跟随接入既有暂停矩阵', () => {
     const timers = new Map<number, () => void>();
     let timerSeq = 0;
     const probe = vi.fn((hwnd: number): WindowAnchorObservation => ({
-      identity: { hwnd, pid: 2000, threadId: 88, className: 'TargetClass', userData: 'u1' },
+      identity: { hwnd, pid: process.pid + 1, threadId: 88, className: 'TargetClass', userData: 'u1' },
       rectDip: { ...targetRect },
       visible: true, minimized: false, cloaked: false, toolWindow: false,
       noActivate: false, layered: false,

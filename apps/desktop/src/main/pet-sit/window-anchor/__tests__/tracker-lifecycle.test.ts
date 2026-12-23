@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachEdge, attachTop, createTrackerHarness, makeMonitor, makeObservation, PET_SIZE, reasonOf } from './test-harness';
+import { attachEdge, attachTop, createTrackerHarness, makeMonitor, makeObservation, PET_SIZE, reasonOf, TEST_WINDOW_PID } from './test-harness';
 
 describe('v7.11 Task 2：锚点生命周期跟随、缓存按需读取与跨 DPI（TR-2.1/TR-2.3）', () => {
   it('顶框附着：只按需读矩形，低频身份复核（500ms），不枚举窗口且快照无隐私内容', () => {
@@ -148,7 +148,7 @@ describe('v7.11 Task 2：锚点生命周期跟随、缓存按需读取与跨 DPI
       const targetW = 420 + (i % 4) * 20;
       h.setObs(makeObservation({
         rectDip: { x: targetX, y: targetY, width: targetW, height: 380 },
-        identity: { hwnd: 7, pid: 2000, threadId: 88, className: 'TestWindowClass', userData: 'abc123' },
+        identity: { hwnd: 7, pid: TEST_WINDOW_PID, threadId: 88, className: 'TestWindowClass', userData: 'abc123' },
       }));
       h.advance(50);
       h.tick();

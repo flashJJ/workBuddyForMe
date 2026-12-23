@@ -7,7 +7,7 @@ const SIZE = { width: 200, height: 300 };
 
 function observation(rectDip: DipRect, hwnd = 7): WindowAnchorObservation {
   return {
-    identity: { hwnd, pid: 2000, threadId: 88, className: 'TargetClass', userData: 'u1' },
+    identity: { hwnd, pid: process.pid + 1, threadId: 88, className: 'TargetClass', userData: 'u1' },
     rectDip: { ...rectDip },
     visible: true, minimized: false, cloaked: false, toolWindow: false,
     noActivate: false, layered: false,

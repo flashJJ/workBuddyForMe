@@ -7,13 +7,13 @@ import {
   sameAnchorIdentity,
   sameMonitorGeometry,
 } from '../identity';
-import { makeMonitor, makeObservation } from './test-harness';
+import { TEST_WINDOW_PID, makeMonitor, makeObservation } from './test-harness';
 
 describe('v7.11 Task 2：窗口锚点身份与资格过滤（TR-2.1）', () => {
   it('身份快照只保留不透明哈希（不含原始类名/userData）；同 HWND 任一身份变化即判复用', () => {
     const base = makeObservation();
     const identity = identityFromObservation(base);
-    expect(identity).toMatchObject({ pid: 2000, threadId: 88 });
+    expect(identity).toMatchObject({ pid: TEST_WINDOW_PID, threadId: 88 });
     expect(identity.classHash).toMatch(/^[0-9a-f]{12}$/);
     expect(identity.userDataHash).toMatch(/^[0-9a-f]{12}$/);
     expect(identity.tokenHash).toMatch(/^[0-9a-f]{12}$/);
@@ -24,7 +24,7 @@ describe('v7.11 Task 2：窗口锚点身份与资格过滤（TR-2.1）', () => {
     for (const changed of [
       makeObservation({}, { hwnd: 7, className: 'ReusedClass' }),
       makeObservation({}, { hwnd: 7, userData: 'def456' }),
-      makeObservation({}, { hwnd: 7, pid: 2001 }),
+      makeObservation({}, { hwnd: 7, pid: TEST_WINDOW_PID + 1 }),
       makeObservation({}, { hwnd: 7, threadId: 99 }),
     ]) {
       expect(changed.identity.hwnd).toBe(7);
