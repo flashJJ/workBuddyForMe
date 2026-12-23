@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createVrmTapReactionHost } from './vrm-tap-host';
 
-function createHarness() {
+function createHarness(options: { playBuiltinVrma?: (id: string) => boolean } = {}) {
   const calls: string[] = [];
   const pose = {
     motionDuration: (id: string) => (id === 'motion.nod' ? 900 : 0),
@@ -36,6 +36,7 @@ function createHarness() {
   const host = createVrmTapReactionHost({
     pose,
     mixer,
+    ...(options.playBuiltinVrma ? { playBuiltinVrma: options.playBuiltinVrma } : {}),
     blink: () => {
       calls.push('blink');
     },
@@ -71,5 +72,15 @@ describe('v7.14 点击动作通道协调（防动作串在一起）', () => {
     host.nudgeHead();
     host.blink();
     expect(calls).toEqual(['pose.nudgeHead', 'blink']);
+  });
+
+  it('v7.34：内置 VRMA 点击播放前先收掉叠加反应，并透传播放结果', () => {
+    const { host, calls } = createHarness({
+      playBuiltinVrma: (id) => { calls.push(`vrma:${id}`); return true; },
+    });
+    expect(host.playBuiltinVrma?.('vrma:self.gesture.beckon')).toBe(true);
+    expect(calls).toEqual(['pose.stopReaction', 'vrma:vrma:self.gesture.beckon']);
+    const legacy = createHarness();
+    expect(legacy.host.playBuiltinVrma).toBeUndefined();
   });
 });

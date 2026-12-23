@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MotionEntry } from '../../motion/motion-segments';
-import { TapActionRouter, collectTapCandidates, type TapReactionHost } from './vrm-tap-action-pool';
+import { TAP_VRMA_POOL, TapActionRouter, collectTapCandidates, type TapReactionHost } from './vrm-tap-action-pool';
 import { playVrmTapReaction } from './vrm-tap-reaction';
 
 function fakeEntry(key: string, clipName = key): MotionEntry {
@@ -45,6 +45,38 @@ describe('v7.13 点击动作池 v1', () => {
     expect(ids).toContain('gesture:tilt');
     expect(ids).not.toContain('motion.hands-front');
     expect(ids.filter((id) => id.startsWith('motion.'))).toHaveLength(3);
+    // 未提供内置 VRMA 播放能力时，候选池保持旧行为
+    expect(ids.some((id) => id.startsWith('vrma:'))).toBe(false);
+  });
+
+  it('v7.34：提供内置 VRMA 播放能力时，短时手势/反应进入点击候选池', () => {
+    const { host } = createHost({
+      motionDuration: () => 0,
+      playBuiltinVrma: () => true,
+    });
+    const candidates = collectTapCandidates(host);
+    const ids = candidates.map((candidate) => candidate.id);
+    expect(TAP_VRMA_POOL.length).toBeGreaterThan(20);
+    expect(ids).toContain('vrma:self.gesture.beckon');
+    expect(ids).toContain('vrma:self.emotion.nuzzle');
+    expect(ids).toContain('vrma:booth-r2-926-wave');
+    expect(ids).not.toContain('vrma:booth-002_dogeza');
+    expect(ids).not.toContain('vrma:booth-003_humidai');
+    expect(ids).not.toContain('vrma:booth-r2-926-sit-nod');
+    expect(ids).not.toContain('vrma:booth-r2-926-run');
+    expect(ids).not.toContain('vrma:booth-r3-926-spin');
+    expect(ids).not.toContain('vrma:booth-001_motion_pose');
+  });
+
+  it('v7.34：内置 VRMA 候选可被加权抽中并走 playBuiltinVrma', () => {
+    const played: string[] = [];
+    const host = createHost({
+      motionDuration: () => 0,
+      playBuiltinVrma: (id) => { played.push(id); return true; },
+    });
+    const picked = new TapActionRouter(() => 0).play(host.host);
+    expect(picked).toBe(TAP_VRMA_POOL[0]?.id);
+    expect(played).toEqual([TAP_VRMA_POOL[0]?.id]);
   });
 
   it('加权随机 + 近期去重：不再固定先播 react-flinch，连续点击不重复', () => {

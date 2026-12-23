@@ -20,12 +20,33 @@ export interface VrmMotionActionHost {
 }
 
 export function createVrmMotionActions(host: VrmMotionActionHost) {
+  let tapVrmaRequestKey: string | null = null;
   return {
-    /** 点击触发：动作池路由（内置动作 / 导入 VRMA / 程序化兜底；通道互斥防串动作） */
+    /** 点击触发：动作池路由（内置动作 / 内置 VRMA / 导入 VRMA / 程序化兜底；通道互斥防串动作） */
     tap(): void {
       if (host.isDisposed()) return;
+      if (tapVrmaRequestKey) {
+        host.directivePlayer().stop(tapVrmaRequestKey);
+        tapVrmaRequestKey = null;
+      }
       playVrmTapReaction(createVrmTapReactionHost({
-        pose: host.pose(), mixer: host.mixer(), blink: () => host.face().triggerBlink(),
+        pose: host.pose(),
+        mixer: host.mixer(),
+        playBuiltinVrma: (id) => {
+          if (host.isDisposed()) return false;
+          const requestKey = `tap-vrma:${id}:${Date.now()}`;
+          tapVrmaRequestKey = requestKey;
+          void host.directivePlayer().play(id, requestKey, { fadeMs: 150 }).then(
+            (result) => {
+              if (!result.ok) console.warn(`[VrmTap] 内置 VRMA ${id} 播放失败：${result.detail}`);
+            },
+            (error: unknown) => {
+              console.warn(`[VrmTap] 内置 VRMA ${id} 播放异常`, error);
+            },
+          );
+          return true;
+        },
+        blink: () => host.face().triggerBlink(),
       }), host.controller());
     },
     /** P8 桥接点 3：剧本动作专用槽（全身体，独立于触摸反应）；返回 false = 未注册 */

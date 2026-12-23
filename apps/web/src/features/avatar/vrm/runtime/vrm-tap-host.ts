@@ -16,6 +16,8 @@ export interface VrmTapHostDeps {
     cancelHold(fadeSeconds?: number): void;
     playGestureClip(clip: MotionEntry['loopClip']): boolean;
   };
+  /** v7.34：内置 VRMA 点击播放（VRM 指令播放器）；缺省时不进入候选池。 */
+  playBuiltinVrma?: (id: string) => boolean;
   blink(): void;
 }
 
@@ -38,6 +40,12 @@ export function createVrmTapReactionHost(deps: VrmTapHostDeps): TapReactionHost 
       deps.mixer.cancelHold();
       return deps.mixer.playGestureClip(clip);
     },
+    ...(deps.playBuiltinVrma ? {
+      playBuiltinVrma: (id: string) => {
+        deps.pose.stopReaction();
+        return deps.playBuiltinVrma!(id);
+      },
+    } : {}),
     playGesture: (kind) => {
       deps.mixer.cancelGesture();
       deps.mixer.cancelHold();

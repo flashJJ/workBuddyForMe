@@ -1,14 +1,32 @@
 import type { MotionEntry } from '../../motion/motion-segments';
 import type { ProceduralGestureKind } from '../../performance/gesture';
+import { BUILTIN_MOTION_RECORDS } from '../../motion/builtin-booth';
 
 /** v7.13 点击动作池 v1：精选内置上半身动作 + 已导入 VRMA 条目 + 程序化兜底。 */
 const RECENT_LIMIT = 4;
 const IMPORTED_WEIGHT = 2;
+/** v7.34：内置 VRMA 点击池只取短时手势/反应，避免点击随机播长演出/移动/坐地/踏台动作。 */
+const BUILTIN_TAP_MAX_MS = 12_000;
+const BUILTIN_TAP_EXCLUDED_IDS = new Set([
+  'vrma:booth-002_dogeza',
+  'vrma:booth-003_humidai',
+  'vrma:booth-r2-926-sit-nod',
+  'vrma:booth-r2-926-sit-smile',
+]);
 
 export interface TapMotionOption {
   id: string;
   weight: number;
 }
+
+/** v7.34：内置 VRMA 点击池（BOOTH + 自创；按 usage/duration 过滤，后续新增内置记录自动纳入）。 */
+export const TAP_VRMA_POOL: readonly TapMotionOption[] = BUILTIN_MOTION_RECORDS
+  .filter((record) =>
+    (record.usage === 'gesture' || record.usage === 'reaction') &&
+    record.durationMs > 0 &&
+    record.durationMs <= BUILTIN_TAP_MAX_MS &&
+    !BUILTIN_TAP_EXCLUDED_IDS.has(record.canonicalId))
+  .map((record) => ({ id: record.canonicalId, weight: 1 }));
 
 /** 只放已评审安全的上半身/轻量动作；hands-front/pocket/crossed 与工作循环姿态不入点击池。 */
 export const TAP_MOTION_POOL: readonly TapMotionOption[] = [
@@ -46,6 +64,8 @@ export interface TapReactionHost {
   playReactionTimed(id: string, durationMs: number): boolean;
   importedGestureEntries(): readonly MotionEntry[];
   playImportedClip(clip: MotionEntry['loopClip']): boolean;
+  /** v7.34：内置 VRMA（vrma:*）点击播放；缺省时不进入候选池（旧控制器/Live2D 保持原行为）。 */
+  playBuiltinVrma?(id: string): boolean;
   playGesture(kind: ProceduralGestureKind): void;
   nudgeHead(): void;
   blink(): void;
@@ -54,6 +74,7 @@ export interface TapReactionHost {
 type TapCandidate =
   | { id: string; kind: 'motion'; weight: number; duration: number }
   | { id: string; kind: 'imported'; weight: number; entry: MotionEntry; entryIndex: number }
+  | { id: string; kind: 'vrma'; weight: number }
   | { id: string; kind: 'gesture'; weight: number; gesture: ProceduralGestureKind };
 
 function importedEntryId(entry: MotionEntry, index: number): string {
@@ -66,6 +87,11 @@ export function collectTapCandidates(host: TapReactionHost): TapCandidate[] {
   for (const option of TAP_MOTION_POOL) {
     const duration = host.motionDuration(option.id);
     if (duration > 0) out.push({ id: option.id, kind: 'motion', weight: option.weight, duration });
+  }
+  if (host.playBuiltinVrma) {
+    for (const option of TAP_VRMA_POOL) {
+      out.push({ id: option.id, kind: 'vrma', weight: option.weight });
+    }
   }
   host.importedGestureEntries().forEach((entry, entryIndex) => {
     out.push({
@@ -126,6 +152,7 @@ export class TapActionRouter {
       let played = false;
       if (chosen.kind === 'motion') played = host.playReactionTimed(chosen.id, chosen.duration);
       else if (chosen.kind === 'imported') played = host.playImportedClip(chosen.entry.loopClip);
+      else if (chosen.kind === 'vrma') played = host.playBuiltinVrma?.(chosen.id) ?? false;
       else {
         host.playGesture(chosen.gesture);
         played = true;
