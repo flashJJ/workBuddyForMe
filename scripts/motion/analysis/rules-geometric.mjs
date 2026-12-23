@@ -131,6 +131,26 @@ export function buildGeometricFindings({ samples = [], catalog } = {}) {
     calibrationRequired: true,
   });
 
+  // 低置信度指标显式标记需要校准，避免被误当硬门禁。
+  const trunkStat = scanScalar(samples, (metrics) => metrics?.trunkFoldDeg);
+  if (trunkStat.max !== null) {
+    findings.push(
+      makeFinding({
+        ruleId: 'trunk-fold-deg-calibration-required',
+        severity: 'info',
+        confidence: 'low',
+        jointId: 'thoracic-lumbar-pelvis',
+        metricId: 'trunk-fold-deg',
+        side: 'axial',
+        timeSec: trunkStat.maxTime,
+        frame: trunkStat.maxFrame,
+        message: `trunk-fold-deg 为低置信度近似指标（当前样本范围 ${trunkStat.min}–${trunkStat.max}°），需按 VRM0/VRM1 基线校准后再考虑门禁`,
+        evidence: { min: trunkStat.min, max: trunkStat.max },
+        calibrationRequired: true,
+      }),
+    );
+  }
+
   // 脚滑嫌疑：只在接地高度附近检查水平速度；未校准，低置信度。
   for (const side of ['left', 'right']) {
     let worst = null;

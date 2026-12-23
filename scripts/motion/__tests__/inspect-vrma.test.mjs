@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildVrmaFromMotion } from '../procedural-to-vrma.mjs';
 import { inspectVrmaBuffer, parseGlb } from '../inspect-vrma.mjs';
 import { toGlb } from '../bvh-to-vrma.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const BOOTH_WAVE = path.resolve(HERE, '../../../apps/web/public/motions/booth/r2_926_wave.vrma');
 
 const MOTION = {
   id: 'test.inspect',
@@ -72,6 +78,12 @@ test('拒绝未归一化四元数与非法 translation 轨道', () => {
   const r2 = inspectVrmaBuffer(toGlb(badPath, bin));
   assert.equal(r2.ok, false);
   assert.ok(r2.errors.some((e) => e.includes('仅 hips 允许 translation')));
+});
+
+test('BOOTH 标准 VRMA 的 J_hips 与表达式节点 translation 不误报', { skip: !fs.existsSync(BOOTH_WAVE) }, () => {
+  const report = inspectVrmaBuffer(fs.readFileSync(BOOTH_WAVE), { file: 'r2_926_wave.vrma' });
+  assert.equal(report.ok, true);
+  assert.equal(report.errors.some((error) => error.includes('translation')), false);
 });
 
 test('外部素材缺少 extras 只告警；髋高过低告警', () => {

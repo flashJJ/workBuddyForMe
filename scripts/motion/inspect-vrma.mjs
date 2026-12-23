@@ -89,7 +89,7 @@ function restHipsY(json, bones) {
   return y;
 }
 
-function inspectAnimation(json, bin, animation, index, errors) {
+function inspectAnimation(json, bin, animation, index, errors, extension) {
   const where = `animations[${index}]`;
   const channels = Array.isArray(animation.channels) ? animation.channels : [];
   const samplers = Array.isArray(animation.samplers) ? animation.samplers : [];
@@ -100,6 +100,12 @@ function inspectAnimation(json, bin, animation, index, errors) {
   let duration = 0;
   let fps = 0;
   const sampleDeltas = [];
+  const hipsNode = extension?.humanoid?.humanBones?.hips?.node;
+  const expressionNodes = new Set(
+    Object.values(extension?.expressions?.preset ?? {})
+      .map((expression) => expression?.node)
+      .filter((node) => Number.isInteger(node)),
+  );
   channels.forEach((channel, channelIndex) => {
     const cw = `${where}.channels[${channelIndex}]`;
     const nodeIndex = channel.target?.node;
@@ -112,8 +118,8 @@ function inspectAnimation(json, bin, animation, index, errors) {
       errors.push(`${cw}: 不支持的 target.path ${targetPath}`);
       return;
     }
-    if (targetPath === 'translation' && json.nodes[nodeIndex].name !== 'Hips' && json.nodes[nodeIndex].name !== 'hips') {
-      errors.push(`${cw}: 仅 hips 允许 translation 轨道（当前 ${json.nodes[nodeIndex].name}）`);
+    if (targetPath === 'translation' && nodeIndex !== hipsNode && !expressionNodes.has(nodeIndex)) {
+      errors.push(`${cw}: 仅 hips 允许 translation 轨道（表达式节点除外；当前 ${json.nodes[nodeIndex].name}）`);
       return;
     }
     const key = `${nodeIndex}:${targetPath}`;
@@ -231,7 +237,7 @@ export function inspectVrmaBuffer(buffer, options = {}) {
     errors.push('缺少 animations');
   } else {
     json.animations.forEach((animation, index) => {
-      const info = inspectAnimation(json, bin, animation, index, errors);
+      const info = inspectAnimation(json, bin, animation, index, errors, extension);
       report.animations.push(info);
       report.tracks.channels += info.channels;
     });
