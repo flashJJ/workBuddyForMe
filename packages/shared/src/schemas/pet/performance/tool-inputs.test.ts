@@ -12,6 +12,7 @@ import {
   toPerformDirective,
   toPropDirective,
   toSayDirective,
+  toSceneDirective,
   toStageDirective,
 } from './tool-inputs';
 import { PET_PERFORM_TOOL_INPUT_SCHEMAS } from './tool-schemas';
@@ -129,6 +130,28 @@ describe('v6.3 M3：工具入参 → 表演指令', () => {
       }).success,
     ).toBe(false);
     expect(petPerformInputSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('perform 支持 sceneId 播放场戏，且与 programId/items 互斥', () => {
+    const input = petPerformInputSchema.parse({ sceneId: 'moment.bow' });
+    expect(input).toEqual({ sceneId: 'moment.bow' });
+    expect(toSceneDirective(input as { sceneId: string })).toEqual({
+      kind: 'scene',
+      sceneId: 'moment.bow',
+    });
+    expect(
+      petPerformInputSchema.safeParse({
+        sceneId: 'moment.bow',
+        items: [{ atMs: 0, directive: { kind: 'say', text: 'hi' } }],
+      }).success,
+    ).toBe(false);
+    expect(
+      petPerformInputSchema.safeParse({ sceneId: 'moment.bow', programId: 'prog-1' }).success,
+    ).toBe(false);
+    const schema = PET_PERFORM_TOOL_INPUT_SCHEMAS.pet_perform as {
+      properties: { sceneId?: { maxLength: number } };
+    };
+    expect(schema.properties.sceneId?.maxLength).toBe(80);
   });
 });
 

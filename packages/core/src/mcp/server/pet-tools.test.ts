@@ -242,6 +242,17 @@ describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention + v7.9 appro
     expect(body.suggestions[0]?.candidates).toContain('端茶');
   });
 
+  it('pet_perform 支持 sceneId 播放内置场戏', async () => {
+    const client = fakeClient();
+    const ctx = createPetMcpContext({ client });
+    const result = await ctx.callTool('pet_perform', { sceneId: 'moment.bow' });
+    expect(result?.isError).toBeUndefined();
+    expect(client.command).toHaveBeenLastCalledWith({
+      action: 'perform',
+      command: { kind: 'scene', sceneId: 'moment.bow' },
+    });
+  });
+
   it('v6.3 M3b：未知能力回执补候选', async () => {
     const rejected: PetPerformanceReceipt = {
       ...RECEIPT,

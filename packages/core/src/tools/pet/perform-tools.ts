@@ -25,6 +25,7 @@ import {
   toProgramDirective,
   toPropDirective,
   toSayDirective,
+  toSceneDirective,
   toStageDirective,
   type PetPerformanceCommand,
 } from '@wbfm/shared/schemas';
@@ -186,6 +187,7 @@ export const petPerformTool = tool(
         program: { id: program.id, name: program.name },
       });
     }
+    if ('sceneId' in input) return runCommand(ctx, toSceneDirective(input));
     return runCommand(ctx, toPerformDirective(input));
   },
   // 一段 sequence 最长 120s，给控制通道留 5s 余量

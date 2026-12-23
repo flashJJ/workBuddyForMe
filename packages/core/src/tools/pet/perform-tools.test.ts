@@ -91,6 +91,13 @@ describe('v6.3 M3：桌宠内部工具', () => {
     expect(perform.mock.calls.at(-1)?.[0]).toEqual({ kind: 'motion', id: 'motion.wave' });
   });
 
+  it('pet_perform 支持 sceneId 播放内置场戏', async () => {
+    const { ctx, perform } = context();
+    const result = await petPerformTool.run({ sceneId: 'moment.bow' }, ctx);
+    expect(result.ok).toBe(true);
+    expect(perform.mock.calls.at(-1)?.[0]).toEqual({ kind: 'scene', sceneId: 'moment.bow' });
+  });
+
   it('回执被拒绝时工具 ok=false 并透出原因', async () => {
     const rejected: PetPerformanceReceipt = {
       ...RECEIPT,

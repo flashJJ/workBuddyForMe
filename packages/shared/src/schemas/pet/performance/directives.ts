@@ -133,6 +133,7 @@ export const petSceneDirectiveSchema = z.union([
   z.object({ kind: z.literal('scene'), sceneId: idSchema }).strict(),
   z.object({ kind: z.literal('scene'), beats: beatsSchema }).strict(),
 ]);
+export type PetSceneDirective = z.infer<typeof petSceneDirectiveSchema>;
 
 /** 单步动作：sequence 内只允许这 8 类 */
 const ACTION_DIRECTIVES = [

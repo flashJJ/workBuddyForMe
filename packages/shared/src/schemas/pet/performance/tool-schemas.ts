@@ -125,7 +125,13 @@ export const PET_PERFORM_TOOL_INPUT_SCHEMAS: Record<
         type: 'string',
         minLength: 1,
         maxLength: 64,
-        description: '复用「她的小节目」；与 items 二选一',
+        description: '复用「她的小节目」；与 items/sceneId 三选一',
+      },
+      sceneId: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+        description: '播放内置场戏（先用 pet_capabilities kind=scenes 查 id）；与 items/programId 三选一',
       },
       items: {
         type: 'array',
@@ -150,12 +156,13 @@ export const PET_PERFORM_TOOL_INPUT_SCHEMAS: Record<
 
 export const PET_PERFORM_TOOL_DESCRIPTIONS: Record<PetPerformToolName, string> = {
   pet_capabilities:
-    '查询桌宠当前会什么：动作/姿势/表情/道具/场戏/机位灯光/台词/已有小节目与预算上限。编排前先查清单，避免猜 id。',
+    '查询桌宠当前会什么：动作/姿势/表情/道具/场戏/机位灯光/台词/已有小节目与预算上限。编排前先查清单，避免猜 id；场戏可用 pet_perform({sceneId}) 播放。',
   pet_say: '让桌宠显示一句气泡台词，可附表情；不触发 TTS。',
-  pet_act: '播放单步动作：motion（动作 id）/ pose（姿势 id）/ expression（表情标签）。',
+  pet_act:
+    '播放单步动作：motion（动作 id；内置 VRMA 用 vrma: 前缀）/ pose（姿势 id）/ expression（表情标签）。',
   pet_prop:
     '操作道具：attach 拿起、place 放到桌面/槽位、use 使用、detach/put-away 收回、show/hide 场景件；带 seat 能力的椅子可先 show 再 sit（自动走近转身入座）或 stand 起身。',
   pet_stage: '舞台单步：move 走位、camera 切机位、lighting 切灯光。',
   pet_perform:
-    '按时间轴编排一段表演（≤8 步、≤30s）：items[{atMs, directive}]，directive 字段同 pet_act/pet_prop/pet_stage/pet_say；也可用 programId 复用「她的小节目」（与 items 二选一）。',
+    '按时间轴编排一段表演（≤40 步、≤120s）：items[{atMs, directive}]，directive 字段同 pet_act/pet_prop/pet_stage/pet_say；也可用 programId 复用「她的小节目」，或用 sceneId 播放内置场戏（三者互斥）。',
 };

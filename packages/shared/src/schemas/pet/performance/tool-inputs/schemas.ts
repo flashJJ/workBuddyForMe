@@ -142,5 +142,13 @@ export type PetPerformItemsInput = z.infer<typeof petPerformItemsSchema>;
 export const petPerformProgramSchema = z.object({ programId: idSchema }).strict();
 export type PetPerformProgramInput = z.infer<typeof petPerformProgramSchema>;
 
-export const petPerformInputSchema = z.union([petPerformProgramSchema, petPerformItemsSchema]);
+/** 播放内置场戏（与 programId/items 三选一） */
+export const petPerformSceneSchema = z.object({ sceneId: idSchema }).strict();
+export type PetPerformSceneInput = z.infer<typeof petPerformSceneSchema>;
+
+export const petPerformInputSchema = z.union([
+  petPerformProgramSchema,
+  petPerformSceneSchema,
+  petPerformItemsSchema,
+]);
 export type PetPerformInput = z.infer<typeof petPerformInputSchema>;

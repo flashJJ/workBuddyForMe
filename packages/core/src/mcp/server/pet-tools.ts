@@ -22,6 +22,7 @@ import {
   toPerformDirective,
   toProgramDirective,
   toPropDirective,
+  toSceneDirective,
   toStageDirective,
   type PetCapabilityManifest,
   type PetCommandRequest,
@@ -220,6 +221,7 @@ export function createPetToolHandlers(
             name: program.name,
           });
         }
+        if ('sceneId' in input) return perform(toSceneDirective(input));
         return perform(toPerformDirective(input));
       },
     ],

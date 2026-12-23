@@ -6,12 +6,13 @@
  * v7.22：zod 入参契约拆到 tool-inputs/schemas.ts，此处保留转换函数与过滤逻辑并继续 `export *`。
  */
 import type { PetCapabilityManifest } from '../capabilities/schema';
-import type { PetPerformanceAction, PetSequenceDirective } from './directives';
+import type { PetPerformanceAction, PetSceneDirective, PetSequenceDirective } from './directives';
 import type { PetPerformanceProgram } from './program';
 import type {
   PetActInput,
   PetCapabilitiesInput,
   PetPerformItemsInput,
+  PetPerformSceneInput,
   PetPropInput,
   PetSayInput,
   PetStageInput,
@@ -90,6 +91,11 @@ export function toPerformDirective(input: PetPerformItemsInput): PetSequenceDire
     ...(input.totalMs !== undefined ? { totalMs: input.totalMs } : {}),
     ...(input.interrupt ? { interrupt: input.interrupt } : {}),
   };
+}
+
+/** 场戏入参 → 单条 scene 指令（与 sequence/program 同走桌宠执行器） */
+export function toSceneDirective(input: PetPerformSceneInput): PetSceneDirective {
+  return { kind: 'scene', sceneId: input.sceneId };
 }
 
 /** 节目 → 与手写 items 同形的 sequence 指令 */
