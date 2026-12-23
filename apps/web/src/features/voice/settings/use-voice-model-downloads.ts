@@ -72,9 +72,9 @@ export function useVoiceModelDownloads() {
       }
       const model = ttsModel ?? modelStatus?.activeTtsModel ?? 'melo';
       const dl =
-        modelStatus?.downloads.ttsByModel?.[model] ??
+        modelStatus?.downloads?.ttsByModel?.[model] ??
         // 旧服务端无 ttsByModel 时回落当前选中模型的兼容字段
-        (model === modelStatus?.activeTtsModel ? modelStatus?.downloads.tts : undefined);
+        (model === modelStatus?.activeTtsModel ? modelStatus?.downloads?.tts : undefined);
       const fileInfo = modelStatus?.ttsModels?.find((m) => m.model === model);
       const bytesTotal = dl?.bytesTotal ?? fileInfo?.totalBytes ?? 0;
       const bytesDone = dl?.bytesDone ?? 0;
