@@ -1,0 +1,416 @@
+{
+  "schemaVersion": "wbfm-joint-limits/v0.1.0",
+  "status": "reference-only-not-enforced",
+  "updatedAt": "2026-12-23",
+  "description": "VRM 人形动作生成的关节活动度与耦合约束参考目录。医学值来自公开测量/学会参考值；animationGuard 是本仓动画评审的保守拦截阈值，不是医学诊断，也不是 VRM 格式自带约束。",
+  "coordinateConvention": {
+    "normalizedSpace": "VRM normalized humanoid：+Y 向上，+Z 朝角色前方，+X 朝角色左侧；右手侧骨骼静息位置位于 -X。",
+    "angleNote": "本表优先使用语义角度（屈/伸、外展/内收、旋前/旋后）。源关键帧中的 Euler XYZ 局部轴符号必须通过 VRM0/VRM1 世界坐标探针校准，不能把本表数值直接当作任意骨骼的 local euler x/y/z。",
+    "leftRightNote": "左右侧解剖语义对称，但局部欧拉角符号不能照抄；左手变体必须采样掌心、拇指、肘尖和手指方向。",
+    "restPose": "VRM T-pose：双臂沿 X 轴展开，掌心通常朝 -Y；VRM1 允许 rest rotation，运行时 normalized 骨由 three-vrm/UniVRM 构建。"
+  },
+  "rangeProfiles": {
+    "medicalReference": {
+      "jssf2022": "日本整形外科学会・日本リハビリテーション医学会・日本足の外科学会《関節可動域表示ならびに測定法（2022年4月改訂）》参考可動域；被动、中立 0°、5° 刻、含测量姿势。",
+      "cdc2011Age20to44": "Soucie 等 674 人 ROM 研究 CDC 公开表中 20–44 岁女/男均值与 95% CI；只覆盖肘、肩、髋、膝、踝 5 关节 11 个动作。",
+      "aaosViaPhysiopedia": "AAOS/AMA 经典参考值经 Physiopedia/Norkin & White 转引，测量姿势和人群与 CDC/JSSF 不同，禁止混为单一硬限。"
+    },
+    "animationGuard": {
+      "purpose": "动作生成/评审首轮保守区间，优先避免反关节、穿模、抖动和不自然；卡通夸张需要峰值截图、双 rig 探针和评审记录后才能放宽。",
+      "functionalRom": "日常功能动作通常小于医学极限：肘屈约 30–130° 且前臂旋转约 ±50°；平地步态髋屈约 30°/伸约 10°、膝摆动屈约 60°、踝背屈约 10°/跖屈约 20°。",
+      "futureEnforcement": "未来由烘焙器/离线 VRMA 分析器在 normalized 骨架上逐帧分解 twist/swing 并生成越界报告；v0.1 尚不被 inspect-vrma.mjs 自动执行。"
+    }
+  },
+  "sources": [
+    {
+      "id": "cdc-rom-2011",
+      "title": "CDC Archive — Learn about the Normal Joint Range of Motion Study",
+      "publisher": "U.S. CDC / Soucie JM et al., Haemophilia 2010",
+      "url": "https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom/index.html",
+      "usedFor": "肘、肩、髋、膝、踝分年龄/性别实测 ROM 与 95% CI"
+    },
+    {
+      "id": "physiopedia-rom",
+      "title": "Range of Motion Normative Values",
+      "publisher": "Physiopedia",
+      "url": "https://www.physio-pedia.com/Range_of_Motion_Normative_Values",
+      "usedFor": "AAOS/AMA 转引值、脊柱多口径值、上下肢参考表"
+    },
+    {
+      "id": "jssf-rom-2022",
+      "title": "関節可動域表示ならびに測定法（2022年4月改訂）",
+      "publisher": "日本整形外科学会 / 日本リハビリテーション医学会 / 日本足の外科学会",
+      "url": "https://www.jsmr.org/documents/range_of_motion.pdf",
+      "usedFor": "颈、躯干、肩、肘、前臂、腕、手指、髋、膝、踝、足趾参考可动域与测量体位"
+    },
+    {
+      "id": "physiopedia-scapulohumeral",
+      "title": "Scapulohumeral Rhythm",
+      "publisher": "Physiopedia",
+      "url": "https://www.physio-pedia.com/Scapulohumeral_Rhythm",
+      "usedFor": "肩上举时盂肱关节与肩胛/锁骨约 2:1 协同"
+    },
+    {
+      "id": "ouhsc-knee-screw-home",
+      "title": "Biomechanics of the Knee — Screw-Home Mechanism",
+      "publisher": "University of Oklahoma Health Sciences Center",
+      "url": "https://www.ouhsc.edu/bserdac/dthompso/web/namics/kneeak.htm",
+      "usedFor": "膝完全伸直/初屈阶段终末旋转与解锁机制"
+    },
+    {
+      "id": "physiopedia-foot-ankle",
+      "title": "Biomechanics of Foot and Ankle",
+      "publisher": "Physiopedia",
+      "url": "https://www.physio-pedia.com/Biomechanics_of_Foot_and_Ankle",
+      "usedFor": "踝/距下/跗横/MTP 耦合、旋前旋后、蹬地绞盘机制"
+    },
+    {
+      "id": "vrm-humanoid",
+      "title": "VRM 1.0 Humanoid Bones",
+      "publisher": "VRM Consortium",
+      "url": "https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md",
+      "usedFor": "VRM humanoid 骨名、层级、T-pose 与格式边界；VRM 不提供生理角度限位"
+    },
+    {
+      "id": "vrm-animation",
+      "title": "VRMC_vrm_animation-1.0",
+      "publisher": "VRM Consortium",
+      "url": "https://github.com/vrm-c/vrm-specification/tree/master/specification/VRMC_vrm_animation-1.0",
+      "usedFor": "VRMA glTF 动画轨道、humanoid 映射与扩展结构"
+    },
+    {
+      "id": "unity-human-trait",
+      "title": "Unity HumanTrait / Muscle definitions",
+      "publisher": "Unity Technologies",
+      "url": "https://docs.unity3d.com/ScriptReference/HumanTrait.GetMuscleDefaultMin.html",
+      "usedFor": "肌肉归一化 [-1,1] 到每轴 min/max 度数的同类骨架约束模型"
+    },
+    {
+      "id": "opensim-rajagopal-2016",
+      "title": "Rajagopal2016.osim",
+      "publisher": "OpenSim Models / Stanford",
+      "url": "https://github.com/opensim-org/opensim-models/blob/master/Models/Rajagopal/Rajagopal2016.osim",
+      "usedFor": "解剖学人体模型 Coordinate range、clamped 状态与耦合坐标参考"
+    },
+    {
+      "id": "mujoco-humanoid-xml",
+      "title": "MuJoCo humanoid.xml",
+      "publisher": "Google DeepMind / MuJoCo",
+      "url": "https://github.com/google-deepmind/mujoco/blob/main/model/humanoid/humanoid.xml",
+      "usedFor": "游戏/物理向 hinge 轴 range 与 tendon 耦合参考"
+    },
+    {
+      "id": "hanim-joint",
+      "title": "ISO/IEC 19774 H-Anim / X3D HAnimJoint",
+      "publisher": "Web3D Consortium / ISO",
+      "url": "https://www.web3d.org/documents/specifications/19775-1/V4.0/Part01/components/hanim.html",
+      "usedFor": "llimit/ulimit/limitOrientation 机器可读关节限位字段语义"
+    }
+  ],
+  "joints": [
+    {
+      "id": "cervical-spine-head",
+      "region": "axial",
+      "vrmBones": ["neck", "head"],
+      "jointType": ["multi-segment-spine", "condyloid-ish"],
+      "dof": [
+        {
+          "id": "neck-flexion-extension",
+          "semantic": "低头屈颈 / 仰头伸颈",
+          "medicalReference": { "jssf2022": { "flexionDeg": 60, "extensionDeg": 50 } },
+          "animationGuard": { "flexionDegMax": 45, "extensionDegMax": 35, "extremeCombinedWithRotationDegMax": 25 },
+          "forbidden": ["head-180-turn", "extreme-extension-plus-rapid-rotation"]
+        },
+        {
+          "id": "neck-rotation",
+          "semantic": "左右转头",
+          "medicalReference": { "jssf2022": { "eachSideDeg": 60 } },
+          "animationGuard": { "eachSideDegMax": 70 },
+          "coupling": "约一半轴向旋转来自 C1–C2；VRM 无颈椎分段，因此更应限制 neck/head 单骨大角度。"
+        },
+        {
+          "id": "neck-lateral-flexion",
+          "semantic": "左右侧屈",
+          "medicalReference": { "jssf2022": { "eachSideDeg": 50 } },
+          "animationGuard": { "eachSideDegMax": 35 }
+        }
+      ],
+      "worldProbes": ["head-chest-pitch", "head-yaw", "ear-shoulder-distance", "neck-break-angle"],
+      "reviewNotes": "头部动作应有眼睛/视线先启动与躯干跟随；点头/摇头不要让整个胸腔甩动。"
+    },
+    {
+      "id": "thoracic-lumbar-pelvis",
+      "region": "axial",
+      "vrmBones": ["hips", "spine", "chest", "upperChest"],
+      "jointType": ["pelvis", "multi-segment-spine"],
+      "dof": [
+        {
+          "id": "trunk-flexion-extension",
+          "semantic": "躯干前屈 / 后仰",
+          "medicalReference": {
+            "jssf2022SegmentMethod": { "flexionDeg": 45, "extensionDeg": 30 },
+            "physiopediaCompensatedTrunk": { "flexionDeg": 90, "extensionDeg": 30, "note": "含骨盆/髋代偿的整段口径，不可与 JSSF 节段值直接比较" }
+          },
+          "animationGuard": { "singleVrmBoneDegMax": 35, "distributedBowTotalDegMax": 80 },
+          "forbidden": ["single-bone-sharp-fold", "bow-only-head", "uncompensated-deep-backbend"]
+        },
+        {
+          "id": "trunk-rotation",
+          "semantic": "躯干左右回旋",
+          "medicalReference": { "jssf2022SegmentMethod": { "eachSideDeg": 40 }, "physiopediaCompensatedTrunk": { "eachSideDeg": 30 } },
+          "animationGuard": { "eachSideTotalDegMax": 45 },
+          "coupling": "胸段受肋笼限制，腰/骨盆与肩会代偿；转身动作应联动脚、髋和视线。"
+        },
+        {
+          "id": "trunk-lateral-flexion",
+          "semantic": "躯干左右侧屈",
+          "medicalReference": { "jssf2022SegmentMethod": { "eachSideDeg": 50 }, "physiopediaCompensatedTrunk": { "eachSideDeg": 30 } },
+          "animationGuard": { "eachSideTotalDegMax": 35 }
+        }
+      ],
+      "worldProbes": ["pelvis-tilt", "spine-curve-segment-distribution", "shoulder-hip-yaw-difference", "center-of-mass-proxy"],
+      "reviewNotes": "鞠躬应从髋折叠加脊柱分段前屈，不应只折 head/chest；后仰高抬腿需要骨盆与腰椎代偿，不能让髋单关节超过生理范围。"
+    },
+    {
+      "id": "shoulder-girdle",
+      "region": "upper-limb",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": ["{side}Shoulder", "{side}UpperArm"],
+      "jointType": ["scapulothoracic-gliding", "ball-and-socket"],
+      "dof": [
+        {
+          "id": "shoulder-flexion-extension",
+          "semantic": "上臂前举 / 后伸",
+          "medicalReference": {
+            "jssf2022": { "flexionDeg": 180, "extensionDeg": 50 },
+            "cdc2011Age20to44": { "femaleFlexionDeg": 172.0, "maleFlexionDeg": 168.8 }
+          },
+          "animationGuard": { "dailyGestureFlexionDegMax": 120, "peakWaveFlexionDegMax": 170, "extensionDegMax": 35 }
+        },
+        {
+          "id": "shoulder-abduction-adduction",
+          "semantic": "外展 / 内收",
+          "medicalReference": { "jssf2022": { "abductionDeg": 180, "adductionDeg": 0 }, "aaosViaPhysiopedia": { "abductionDeg": [160, 180], "adductionDeg": 30 } },
+          "animationGuard": { "dailyAbductionDegMax": 120, "peakAbductionDegMax": 170 }
+        },
+        {
+          "id": "shoulder-rotation",
+          "semantic": "内旋 / 外旋",
+          "medicalReference": { "jssf2022": { "internalRotationDeg": 80, "externalRotationDeg": 60 }, "aaosViaPhysiopedia": { "internalRotationDeg": 70, "externalRotationDeg": 90 } },
+          "animationGuard": { "internalRotationDegMax": 70, "externalRotationDegMax": 60 },
+          "forbidden": ["abduction-external-rotation-extension-apprehension-extreme"]
+        }
+      ],
+      "couplings": [
+        { "name": "scapulohumeral-rhythm", "ratio": "上举总体约 2:1：盂肱关节贡献约 100–120°，肩胛上旋约 50–60°；起始约 30° 为设置期，比率非线性。", "source": "physiopedia-scapulohumeral" }
+      ],
+      "worldProbes": ["upper-arm-elevation", "elbow-position", "shoulder-height-shrug", "hand-face-distance"],
+      "reviewNotes": "VRM 通常没有独立肩胛骨驱动；大挥手/举高时应允许锁骨/肩轻微抬起并由脊柱/躯干跟随，避免肩膀脱臼式拉高和手臂穿脸。"
+    },
+    {
+      "id": "elbow-forearm",
+      "region": "upper-limb",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": ["{side}LowerArm", "{side}Hand"],
+      "jointType": ["hinge", "radioulnar-pivot"],
+      "dof": [
+        {
+          "id": "elbow-flexion-extension",
+          "semantic": "屈肘 / 伸肘",
+          "medicalReference": {
+            "jssf2022": { "flexionDeg": 145, "extensionDeg": [0, 5] },
+            "cdc2011Age20to44": { "femaleFlexionDeg": 150.0, "maleFlexionDeg": 144.6, "femaleExtensionDeg": 4.7, "maleExtensionDeg": 0.8 }
+          },
+          "animationGuard": { "functionalFlexionDeg": [30, 130], "peakFlexionDegMax": 145, "hyperextensionDegMax": 5 },
+          "forbidden": ["elbow-reverse-hinge", "elbow-lateral-bend"]
+        },
+        {
+          "id": "forearm-pronation-supination",
+          "semantic": "前臂旋前（掌心朝下）/ 旋后（掌心朝上）",
+          "medicalReference": {
+            "jssf2022": { "pronationDeg": 90, "supinationDeg": 90 },
+            "cdc2011Age20to44": { "femalePronationDeg": 82.0, "malePronationDeg": 76.9, "femaleSupinationDeg": 90.6, "maleSupinationDeg": 85.0 }
+          },
+          "animationGuard": { "pronationDegMax": 80, "supinationDegMax": 80 },
+          "coupling": "旋前/旋后由近端与远端桡尺关节共同完成；VRM 无桡骨/尺骨双骨，只能通过 lowerArm/hand 扭转近似，掌心翻转必须与腕/前臂扭转一致。"
+        }
+      ],
+      "worldProbes": ["elbow-hinge-axis", "forearm-roll", "palm-normal", "elbow-point-direction"],
+      "reviewNotes": "挥手掌心朝前不能只转手腕；试点修正使用抬臂阶段 rightHand x=-90° 使掌心法线朝 +Z，但该角度是当前 normalized 曲线结果，必须用掌心探针复核。"
+    },
+    {
+      "id": "wrist-hand",
+      "region": "upper-limb",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": ["{side}Hand"],
+      "jointType": ["two-axis-ellipsoid"],
+      "dof": [
+        {
+          "id": "wrist-palmar-dorsiflexion",
+          "semantic": "掌屈 / 背屈",
+          "medicalReference": { "jssf2022": { "palmarFlexionDeg": 90, "dorsiflexionDeg": 70 }, "aaosViaPhysiopedia": { "flexionDeg": [60, 80], "extensionDeg": [60, 70] } },
+          "animationGuard": { "palmarFlexionDegMax": 70, "dorsiflexionDegMax": 55 },
+          "forbidden": ["wrist-360-spin", "palm-roll-without-forearm"]
+        },
+        {
+          "id": "wrist-radial-ulnar-deviation",
+          "semantic": "桡偏（拇指侧）/ 尺偏（小指侧）",
+          "medicalReference": { "jssf2022": { "radialDeviationDeg": 25, "ulnarDeviationDeg": 55 }, "aaosViaPhysiopedia": { "radialDeviationDeg": 20, "ulnarDeviationDeg": 30 } },
+          "animationGuard": { "radialDeviationDegMax": 20, "ulnarDeviationDegMax": 35 }
+        }
+      ],
+      "couplings": ["腕伸时屈肌腱被动拉紧，手指会自然屈曲（tenodesis）；抓握是多指协同而非单指独立运动。"],
+      "worldProbes": ["palm-normal", "wrist-break-angle", "hand-forearm-alignment", "thumb-direction"],
+      "reviewNotes": "腕不是球窝关节；连续手腕自转、掌心反向穿模、腕部折成锐角均应拦截。"
+    },
+    {
+      "id": "fingers-thumb",
+      "region": "upper-limb",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": [
+        "{side}ThumbMetacarpal", "{side}ThumbProximal", "{side}ThumbDistal",
+        "{side}IndexProximal", "{side}IndexIntermediate", "{side}IndexDistal",
+        "{side}MiddleProximal", "{side}MiddleIntermediate", "{side}MiddleDistal",
+        "{side}RingProximal", "{side}RingIntermediate", "{side}RingDistal",
+        "{side}LittleProximal", "{side}LittleIntermediate", "{side}LittleDistal"
+      ],
+      "jointType": ["MCP", "PIP", "DIP", "thumb-opposition"],
+      "dof": [
+        {
+          "id": "finger-mcp",
+          "semantic": "掌指关节屈/伸",
+          "medicalReference": { "jssf2022": { "flexionDeg": 90, "hyperextensionDeg": 45 } },
+          "animationGuard": { "flexionDegMax": 90, "hyperextensionDegMax": 15 }
+        },
+        {
+          "id": "finger-pip",
+          "semantic": "近端指间关节屈曲",
+          "medicalReference": { "jssf2022": { "flexionDeg": 100, "extensionDeg": 0 } },
+          "animationGuard": { "flexionDegMax": 100, "hyperextensionDegMax": 0 },
+          "forbidden": ["pip-backward-bend"]
+        },
+        {
+          "id": "finger-dip",
+          "semantic": "远端指间关节屈曲",
+          "medicalReference": { "jssf2022": { "flexionDeg": 80, "extensionDegApprox": 10 } },
+          "animationGuard": { "flexionDegMax": 80, "hyperextensionDegMax": 10 },
+          "forbidden": ["dip-backward-bend"]
+        },
+        {
+          "id": "thumb",
+          "semantic": "拇指外展、对掌与指间屈曲",
+          "medicalReference": { "jssf2022": { "palmarAbductionDeg": 90, "radialAbductionDeg": 60, "mcpFlexionDeg": 60, "ipFlexionDeg": 80 } },
+          "animationGuard": { "oppositionRequiredForGrip": true }
+        }
+      ],
+      "worldProbes": ["fingertip-palm-distance", "finger-curl-direction", "thumb-index-contact", "prop-penetration"],
+      "reviewNotes": "四指自然向掌心卷曲，中指/无名指协同较多；握拳/持物必须检查手指穿手掌、穿道具和拇指镜像错误。BVH 缺手指数据时不能复原精细手势。"
+    },
+    {
+      "id": "hip-pelvis",
+      "region": "lower-limb",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": ["hips", "{side}UpperLeg"],
+      "jointType": ["pelvis", "ball-and-socket"],
+      "dof": [
+        {
+          "id": "hip-flexion-extension",
+          "semantic": "髋屈曲（抬腿/前倾）/ 后伸",
+          "medicalReference": {
+            "jssf2022": { "flexionDeg": 125, "extensionDeg": 15 },
+            "cdc2011Age20to44": { "femaleFlexionDeg": 133.8, "maleFlexionDeg": 130.4, "femaleExtensionDeg": 18.1, "maleExtensionDeg": 17.4 }
+          },
+          "animationGuard": { "walkFlexionDegMax": 35, "walkExtensionDegMax": 15, "peakFlexionDegMax": 120, "peakExtensionDegMax": 25 },
+          "coupling": "伸膝位屈髋受腘绳肌限制；屈髋伴随骨盆后倾，后伸高抬腿会依赖骨盆/腰椎代偿。"
+        },
+        {
+          "id": "hip-abduction-adduction",
+          "semantic": "外展 / 内收",
+          "medicalReference": { "jssf2022": { "abductionDeg": 45, "adductionDeg": 20 }, "aaosViaPhysiopedia": { "abductionDeg": 40, "adductionDeg": 20 } },
+          "animationGuard": { "abductionDegMax": 45, "adductionDegMax": 20 }
+        },
+        {
+          "id": "hip-rotation",
+          "semantic": "内旋 / 外旋（屈髋 90° 测量位）",
+          "medicalReference": { "jssf2022": { "internalRotationDeg": 45, "externalRotationDeg": 45 } },
+          "animationGuard": { "internalRotationDegMax": 35, "externalRotationDegMax": 45 }
+        }
+      ],
+      "worldProbes": ["knee-lift-height", "pelvis-tilt", "support-foot-contact", "center-of-mass-proxy"],
+      "reviewNotes": "骨盆侧移/旋转必须联动支撑腿和脊柱；脚固定时不能让髋、膝、踝无补偿扭转。"
+    },
+    {
+      "id": "knee",
+      "region": "lower-limb",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": ["{side}LowerLeg"],
+      "jointType": ["hinge-with-terminal-rotation"],
+      "dof": [
+        {
+          "id": "knee-flexion-extension",
+          "semantic": "屈膝 / 伸膝",
+          "medicalReference": {
+            "jssf2022": { "flexionDeg": 130, "extensionDeg": 0 },
+            "cdc2011Age20to44": { "femaleFlexionDeg": 141.9, "maleFlexionDeg": 137.7, "femaleExtensionDeg": 1.6, "maleExtensionDeg": 1.0 }
+          },
+          "animationGuard": { "walkSwingFlexionDegMax": 65, "sitStairFlexionDegMax": 95, "deepSquatFlexionDegMax": 150, "hyperextensionDegMax": 5 },
+          "forbidden": ["knee-backward-bend", "knee-axis-arbitrary-rotation", "knee-points-opposite-to-toe"]
+        },
+        {
+          "id": "knee-terminal-rotation",
+          "semantic": "伸直末端 screw-home 外旋 / 屈膝位小幅旋转",
+          "medicalReference": { "biomechanics": "完全伸直到屈约 20° 区间存在终末外旋约 7–12°；大幅度轴向旋转主要存在于屈膝位。", "source": "ouhsc-knee-screw-home" },
+          "animationGuard": { "terminalRotationDeg": [7, 12], "flexedRotationDegMax": 20 }
+        }
+      ],
+      "worldProbes": ["knee-hinge-direction", "knee-ankle-alignment", "foot-ground-contact", "support-foot-world-speed"],
+      "reviewNotes": "膝盖主要向前弯曲；膝朝后而脚尖朝前、小腿反向折、步态支撑脚滑动都是高优先级失败项。"
+    },
+    {
+      "id": "ankle-foot-toes",
+      "region": "lower-limb",
+      "appliesToSides": ["left", "right"],
+      "vrmBones": ["{side}Foot", "{side}ToeBase"],
+      "jointType": ["talocrural-hinge", "subtalar-coupled", "mtp"],
+      "dof": [
+        {
+          "id": "ankle-dorsiflexion-plantarflexion",
+          "semantic": "勾脚（背屈）/ 绷脚（跖屈）",
+          "medicalReference": {
+            "jssf2022": { "dorsiflexionDeg": 20, "plantarflexionDeg": 45 },
+            "cdc2011Age20to44": { "femaleDorsiflexionDeg": 13.8, "maleDorsiflexionDeg": 12.7, "femalePlantarflexionDeg": 62.1, "malePlantarflexionDeg": 54.6 }
+          },
+          "animationGuard": { "gaitDorsiflexionDegMax": 12, "gaitPlantarflexionDegMax": 25, "peakDorsiflexionDegMax": 20, "peakPlantarflexionDegMax": 45 }
+        },
+        {
+          "id": "foot-inversion-eversion",
+          "semantic": "内翻 / 外翻",
+          "medicalReference": { "jssf2022": { "inversionDeg": 30, "eversionDeg": 20 } },
+          "animationGuard": { "inversionDegMax": 25, "eversionDegMax": 15 },
+          "forbidden": ["excessive-ankle-inversion-loop"]
+        },
+        {
+          "id": "toe-mtp",
+          "semantic": "足趾蹬地背伸 / 屈曲",
+          "medicalReference": { "note": "拇趾 MTP 背伸/过伸在蹬地期可达约 50–90°，屈曲约 30–45°；第 2–5 趾数值资料较离散。", "source": "physiopedia-foot-ankle" },
+          "animationGuard": { "pushOffToeExtensionDegMax": 60 }
+        }
+      ],
+      "couplings": [
+        "背屈 + 外展 + 外翻 = 旋前；跖屈 + 内收 + 内翻 = 旋后。",
+        "跟着地时跗横关节解锁适配地面；蹬地时中足锁定并通过 windlass 机制带动拇趾 MTP 背伸。"
+      ],
+      "worldProbes": ["foot-bottom-height", "toe-contact-window", "ankle-angle", "support-foot-slide", "foot-penetration"],
+      "reviewNotes": "步态必须检查双脚交替、接触窗、支撑脚世界速度、滑步、浮空、穿地和蹬地；静态三帧不能判断脚滑。"
+    }
+  ],
+  "executionRoadmap": {
+    "current": "v0.1 仅为参考目录和评审体系；inspect-vrma.mjs 检查 GLB/VRMA 结构、核心骨、轨道、四元数归一化与 hips translation，但不执行关节 ROM。",
+    "next": [
+      "在动作源 JSON 的 jointRisks 中引用本目录 joint id。",
+      "为首批动作补世界坐标探针，积累 VRM0/VRM1 语义角度和误报样本。",
+      "实现 scripts/motion/analyze-vrma-joints.mjs：解析 VRMA 帧并在 normalized 骨架上输出每关节 min/max、越界帧、forbidden 组合与 JSON 报告。",
+      "探针稳定后再把 high-confidence 反向铰链（肘/膝/PIP/DIP）、腕连续自转、颈极端旋转等接入 pnpm check 或动态评审证据要求。"
+    ]
+  }
+}
