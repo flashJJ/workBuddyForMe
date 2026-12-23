@@ -88,6 +88,30 @@ test('生成标准 VRMA：humanoid 映射、帧数、时间轴与 provenance', (
   assert.equal(report.extras.id, 'test.motion');
 });
 
+test('expectations 透传到 asset.extras，缺省不新增字段', () => {
+  const withoutExpectations = buildVrmaFromMotion(BASE);
+  assert.equal('expectations' in withoutExpectations.json.asset.extras, false);
+
+  const withExpectations = buildVrmaFromMotion({
+    ...BASE,
+    expectations: [
+      { metric: 'palm-normal-z', side: 'right', op: '>=', value: 0.7 },
+      { metric: 'hand-distance', op: '<=', value: 0.05, note: '忽略的附加字段' },
+    ],
+  });
+  assert.deepEqual(withExpectations.json.asset.extras.expectations, [
+    { metric: 'palm-normal-z', side: 'right', op: '>=', value: 0.7 },
+    { metric: 'hand-distance', op: '<=', value: 0.05 },
+  ]);
+  const report = inspectVrmaBuffer(toGlb(withExpectations.json, withExpectations.bin));
+  assert.equal(report.ok, true);
+
+  assert.throws(() => validateMotion({ ...BASE, expectations: 'bad' }), /expectations 必须是数组/);
+  assert.throws(() => validateMotion({ ...BASE, expectations: [{ op: '>=', value: 1 }] }), /缺少 metric/);
+  assert.throws(() => validateMotion({ ...BASE, expectations: [{ metric: 'x', op: '==', value: 1 }] }), /op 必须是/);
+  assert.throws(() => validateMotion({ ...BASE, expectations: [{ metric: 'x', op: '>=', value: '1' }] }), /value 必须是有限数字/);
+});
+
 test('拒绝非法动作定义', () => {
   assert.throws(() => validateMotion({ ...BASE, origin: '' }), /origin/);
   assert.throws(() => validateMotion({ ...BASE, tracks: { notABone: [{ at: 0, rotation: [0, 0, 0] }] } }), /未知 humanoid/);

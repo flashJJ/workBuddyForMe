@@ -13,11 +13,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadJointLimits } from './joint-limits-lib.mjs';
-import { inspectVrmaBuffer } from './inspect-vrma.mjs';
+import { inspectVrmaBuffer, parseGlb } from './inspect-vrma.mjs';
 import { loadVrmModel, loadVrmaClip } from './analysis/vrm-headless.mjs';
 import { sampleClipMetrics } from './analysis/pose-metrics.mjs';
 import { buildAnalysisReport, formatMarkdownSummary, sha256Buffer } from './analysis/report-model.mjs';
-import { buildGeometricFindings, buildCoverageFindings, buildStructureFindings, makeFinding } from './analysis/rules.mjs';
+import { buildGeometricFindings, buildExpectationFindings, buildCoverageFindings, buildStructureFindings, makeFinding } from './analysis/rules.mjs';
 
 export const USAGE =
   '用法: node scripts/motion/analyze-vrma-joints.mjs --vrm <file.vrm> --vrma <file.vrma> ' +
@@ -67,6 +67,17 @@ export function parseArgs(argv = []) {
   return out;
 }
 
+/** 读取 VRMA asset.extras.expectations；外部素材无该字段或 GLB 损坏时返回空数组。 */
+function readExpectations(vrmaBuffer) {
+  try {
+    const { json } = parseGlb(vrmaBuffer);
+    const raw = json?.asset?.extras?.expectations;
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
 function ensureFile(file, label) {
   if (!fs.existsSync(file)) throw new Error(`${label} 文件不存在：${file}`);
 }
@@ -95,6 +106,7 @@ export async function analyzeVrmaJoints({
   const vrmSha256 = sha256Buffer(vrmBuffer);
   const vrmaSha256 = sha256Buffer(vrmaBuffer);
   const inspectReport = inspectVrmaBuffer(vrmaBuffer, { file: path.basename(vrmaFile) });
+  const expectations = readExpectations(vrmaBuffer);
   const findings = [...buildStructureFindings(inspectReport)];
 
   let samples = [];
@@ -116,6 +128,7 @@ export async function analyzeVrmaJoints({
     durationSec = sampleResult.durationSec;
     findings.push(...buildCoverageFindings(sampleResult, resolvedRig));
     findings.push(...buildGeometricFindings({ samples, catalog: resolvedCatalog }));
+    findings.push(...buildExpectationFindings({ samples, expectations }));
   } catch (error) {
     findings.push(
       makeFinding({

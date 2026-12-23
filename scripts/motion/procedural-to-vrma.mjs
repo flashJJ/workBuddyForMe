@@ -42,6 +42,7 @@ export const HUMANOID_REST = Object.freeze({
 });
 
 export const EASING_NAMES = ['linear', 'easeIn', 'easeOut', 'easeInOut'];
+export const EXPECTATION_OPS = ['>=', '>', '<=', '<'];
 
 const EASINGS = {
   linear: (t) => t,
@@ -144,6 +145,25 @@ function validateTrack(bone, rawKeys, durationMs, loop) {
   return keys;
 }
 
+/** 校验可观察验收点（expectations）；未知指标不在此拒绝，由分析器标记为需校准。 */
+function validateExpectations(raw) {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) fail('expectations 必须是数组');
+  return raw.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) fail(`expectations[${index}]: 必须是对象`);
+    if (typeof item.metric !== 'string' || !item.metric.trim()) fail(`expectations[${index}]: 缺少 metric`);
+    if (!EXPECTATION_OPS.includes(item.op)) fail(`expectations[${index}]: op 必须是 ${EXPECTATION_OPS.join(' | ')}`);
+    if (!Number.isFinite(item.value)) fail(`expectations[${index}]: value 必须是有限数字`);
+    if (item.side !== undefined && typeof item.side !== 'string') fail(`expectations[${index}]: side 必须是字符串`);
+    return {
+      metric: item.metric.trim(),
+      op: item.op,
+      value: item.value,
+      ...(item.side !== undefined ? { side: item.side } : {}),
+    };
+  });
+}
+
 /** 校验并归一化动作定义；返回可直接烘焙的模型。 */
 export function validateMotion(raw) {
   if (!raw || typeof raw !== 'object') fail('动作定义必须是对象');
@@ -157,6 +177,7 @@ export function validateMotion(raw) {
   const bones = Object.keys(raw.tracks);
   if (bones.length === 0) fail('tracks 至少需要一条骨骼轨道');
   const loop = raw.loop === true;
+  const expectations = validateExpectations(raw.expectations);
   const tracks = bones.map((bone) => ({
     bone,
     keys: validateTrack(bone, raw.tracks[bone], raw.durationMs, loop),
@@ -171,6 +192,7 @@ export function validateMotion(raw) {
     loop,
     durationMs: raw.durationMs,
     fps,
+    expectations,
     tracks,
   };
 }
@@ -264,6 +286,7 @@ export function buildVrmaFromMotion(raw) {
         loop: motion.loop,
         sourceDurationMs: motion.durationMs,
         sourceFps: motion.fps,
+        ...(motion.expectations.length > 0 ? { expectations: motion.expectations } : {}),
       },
     },
     extensionsUsed: ['VRMC_vrm_animation'],

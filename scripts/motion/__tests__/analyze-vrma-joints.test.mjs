@@ -75,6 +75,53 @@ test('分析器对原创 wave 在 VRM0/VRM1 上生成报告契约', { skip: !fs.
   }
 });
 
+test('源动作 expectations 生成 met/unmet/ignored findings', { skip: !fs.existsSync(VRM0) }, async (t) => {
+  const motion = {
+    id: 'test.expectations',
+    origin: 'self-authored',
+    license: 'CC0-1.0',
+    author: 'test',
+    durationMs: 400,
+    fps: 30,
+    tracks: { head: [{ at: 0, rotation: [0, 0, 0] }] },
+    expectations: [
+      { metric: 'hand-distance', op: '>=', value: 0.1 },
+      { metric: 'hand-distance', op: '<=', value: 0.01 },
+      { metric: 'trunk-fold-deg', op: '<=', value: 80 },
+      { metric: 'palm-normal-z', op: '>=', value: 0.7 },
+    ],
+  };
+  const { dir, file } = writeTempVrma(motion, 'wbfm-joint-expectations-');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const report = await analyzeVrmaJoints({ vrmFile: VRM0, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-23T00:00:00.000Z' });
+  assert.equal(report.summary.errors, 0);
+  assert.equal(report.summary.warnings, 1);
+
+  const met = report.findings.filter((finding) => finding.ruleId === 'expectation-met');
+  assert.equal(met.length, 1);
+  assert.equal(met[0].metricId, 'hand-distance-m');
+  assert.equal(met[0].severity, 'info');
+  assert.equal(met[0].calibrationRequired, false);
+  assert.equal(met[0].evidence.aggregate, 'min');
+
+  const unmet = report.findings.filter((finding) => finding.ruleId === 'expectation-unmet');
+  assert.equal(unmet.length, 1);
+  assert.equal(unmet[0].severity, 'warning');
+  assert.equal(unmet[0].confidence, 'high');
+  assert.ok(unmet[0].evidence.actual > 0.01);
+
+  const ignored = report.findings.filter((finding) => finding.ruleId === 'expectation-ignored');
+  assert.equal(ignored.length, 2);
+  assert.ok(ignored.every((finding) => finding.severity === 'info' && finding.calibrationRequired === true));
+  assert.ok(ignored.some((finding) => finding.metricId === 'trunk-fold-deg'));
+  assert.ok(ignored.some((finding) => finding.metricId === 'palm-normal-z'));
+
+  const markdown = formatMarkdownSummary(report);
+  assert.match(markdown, /expectation-unmet/);
+  assert.match(markdown, /expectation-ignored/);
+});
+
 test('分析器对损坏 VRMA 返回错误报告而不是崩溃', { skip: !fs.existsSync(VRM0) }, async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-joint-analysis-bad-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
