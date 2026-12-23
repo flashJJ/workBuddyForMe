@@ -56,19 +56,26 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     continue
   fi
 
-  # 2) 新引入的提交逐个校验树，防止把资料埋在中间提交里
+  # 2) 新引入的提交批量校验树，防止把资料埋在中间提交里。
+  #    用一次 git log --name-only 只筛触及受控路径的提交，避免逐提交 ls-tree 在长历史上超时；
+  #    docs/roadmap/* 是唯一允许公开的 docs 路径。
   case "$remote_sha" in
     *[!0]*) range="$remote_sha..$local_sha" ;;
     *) range="$local_sha" ;;
   esac
-  for commit in $(git rev-list "$range" 2>/dev/null); do
-    hit=$(leaked_in "$commit")
-    if [ -n "$hit" ]; then
-      echo "[gh-guard] 拒绝：历史提交 $commit 包含资料路径 $hit" >&2
-      status=1
-      break
-    fi
-  done
+  hit=$(git log --format='commit %H' --name-only "$range" -- \
+    blog docs .trae .agent-memory .cursor .claude .codex \
+    AGENTS.md CLAUDE.md .windsurfrules 2>/dev/null | while IFS= read -r line; do
+    case "$line" in
+      'commit '*) commit="${line#commit }" ;;
+      docs/roadmap/*|'') ;;
+      *) echo "$commit $line"; break ;;
+    esac
+  done)
+  if [ -n "$hit" ]; then
+    echo "[gh-guard] 拒绝：历史提交 $hit 包含资料路径" >&2
+    status=1
+  fi
 done
 
 if [ "$status" -ne 0 ]; then
