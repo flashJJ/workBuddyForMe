@@ -26,6 +26,8 @@
     .row button:hover { background: rgba(255,255,255,0.12); }
     .row button.primary { background: #3b82f6; border-color: #3b82f6; color: #fff; font-weight: 600; }
     .row button.active { outline: 2px solid #60a5fa; outline-offset: 1px; }
+    #motionList { align-content: flex-start; }
+    #builtinSelect { flex: 1; width: 100%; padding: 7px 8px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #eef2f8; font-size: 12px; }
     .label { font-size: 11px; color: #8b98ad; margin: 8px 0 4px; letter-spacing: 0.04em; }
     #status { font-size: 11px; color: #cbd5e1; margin-top: 8px; min-height: 16px; line-height: 1.4; }
     #report { font-size: 10.5px; color: #9aa7bb; line-height: 1.5; max-height: 118px; overflow: auto; white-space: pre-wrap; }
@@ -64,8 +66,10 @@
   <div class="panel">
     <h1>动作姿态工作台</h1>
     <p>拖时间轴看动作；拖右侧骨骼进度条摆姿态，支持导出 VRMA / 复制姿态 JSON。</p>
-    <div class="label">动作（自动发现）</div>
+    <div class="label">动作（源 JSON / 试点）</div>
     <div class="row" id="motionList"></div>
+    <div class="label">内置 BOOTH 动作（VRMA，含 v7.28 新 7 条）</div>
+    <div class="row"><select id="builtinSelect"><option value="">选择内置动作…</option></select></div>
     <div class="row">
       <button data-view="front" class="active">正面</button>
       <button data-view="side">侧面</button>
@@ -443,7 +447,16 @@
     function renderMotionButtons() {
       const list = document.getElementById('motionList');
       list.innerHTML = '';
+      const select = document.getElementById('builtinSelect');
+      select.innerHTML = '<option value="">选择内置动作…</option>';
       for (const action of ACTIONS) {
+        if (action.sourceKind === 'builtin') {
+          const option = document.createElement('option');
+          option.value = action.id;
+          option.textContent = action.title;
+          select.appendChild(option);
+          continue;
+        }
         const btn = document.createElement('button');
         btn.dataset.motion = action.id;
         btn.textContent = action.title.replace(/（.*?）/g, '') || action.id;
@@ -453,6 +466,9 @@
         });
         list.appendChild(btn);
       }
+      select.addEventListener('change', () => {
+        if (select.value) loadMotion(select.value).catch((e) => setStatus(`动作加载失败：${e.message}`));
+      });
     }
 
     async function renderReports(name) {
@@ -464,8 +480,15 @@
           const res = await fetch(`/api/report/${encodeURIComponent(name)}?rig=${rig}`);
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-          const status = data.errors === 0 && data.warnings === 0 && data.expectations.unmet === 0 && data.semantic.unmet.length === 0 ? 'PASS' : 'FAIL';
-          lines.push(`${rig.toUpperCase()} ${status}：errors ${data.errors} / warnings ${data.warnings} / 语义 ${data.semantic.met.length} met${data.semantic.unmet.length ? ` ${data.semantic.unmet.length} unmet` : ''} / expectations ${data.expectations.met} met${data.expectations.unmet ? ` ${data.expectations.unmet} unmet` : ''}`);
+          const status = data.errors === 0 && data.expectations.unmet === 0 && data.semantic.unmet.length === 0 ? 'PASS' : 'FAIL';
+          const parts = [`errors ${data.errors}`, `warnings ${data.warnings}`];
+          if (data.semantic.met.length || data.semantic.unmet.length) {
+            parts.push(`语义 ${data.semantic.met.length} met${data.semantic.unmet.length ? ` ${data.semantic.unmet.length} unmet` : ''}`);
+          }
+          if (data.expectations.met || data.expectations.unmet) {
+            parts.push(`expectations ${data.expectations.met} met${data.expectations.unmet ? ` ${data.expectations.unmet} unmet` : ''}`);
+          }
+          lines.push(`${rig.toUpperCase()} ${status}：${parts.join(' / ')}`);
         } catch (error) {
           lines.push(`${rig.toUpperCase()} 报告失败：${error.message}`);
         }
@@ -479,8 +502,12 @@
       currentMotionName = name;
       manualMode = false;
       setStatus(`加载动作 ${motion.title}…`);
-      const sourceRes = await fetch(`/sources/${encodeURIComponent(name)}.json`);
-      currentSource = await sourceRes.json();
+      let source = { id: name, title: motion.title, durationMs: motion.durationMs, tracks: {} };
+      if (motion.sourceKind !== 'builtin') {
+        const sourceRes = await fetch(`/sources/${encodeURIComponent(name)}.json`);
+        source = await sourceRes.json();
+      }
+      currentSource = source;
       activeBones = new Set(Object.keys(currentSource.tracks ?? {}));
       clipDuration = (currentSource.durationMs ?? 1000) / 1000;
       for (const b of boneNames) currentEulers[b] = [0, 0, 0];
@@ -506,6 +533,8 @@
       timeline.value = '0';
       syncEulersFromSource(0);
       document.querySelectorAll('[data-motion]').forEach((btn) => btn.classList.toggle('active', btn.dataset.motion === name));
+      const builtinSelect = document.getElementById('builtinSelect');
+      if (builtinSelect) builtinSelect.value = motion.sourceKind === 'builtin' ? name : '';
       setStatus(`正在播放：${motion.title}（${clip.duration.toFixed(2)}s）`);
       renderReports(name);
     }

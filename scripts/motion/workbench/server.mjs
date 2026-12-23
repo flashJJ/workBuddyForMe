@@ -6,6 +6,7 @@ import { HUMANOID_REST } from '../procedural-to-vrma.mjs';
 import {
   REPO_ROOT,
   MODELS,
+  PUBLIC_MOTIONS_DIR,
   discoverActions,
   findAction,
   readActionSource,
@@ -68,10 +69,15 @@ function cachedVrma(actionId) {
 }
 
 async function cachedReport(actionId, rig) {
-  const { action, buffer, mtimeMs } = cachedVrma(actionId);
+  const action = findAction(actionId);
+  let mtimeMs;
+  if (action.sourceKind === 'builtin') {
+    mtimeMs = fs.statSync(path.join(PUBLIC_MOTIONS_DIR, action.fileRef)).mtimeMs;
+  } else {
+    mtimeMs = cachedVrma(actionId).mtimeMs;
+  }
   const key = `${actionId}:${rig}:${mtimeMs}`;
   if (reportCache.has(key)) return reportCache.get(key);
-  // analyzeAction 会重新烘焙；这里用已缓存的 mtime 保持一致性即可，成本很低。
   const summary = await analyzeAction({ id: actionId, rig });
   reportCache.set(key, summary);
   return summary;
@@ -117,6 +123,11 @@ export function createWorkbenchServer() {
       if (urlPath.startsWith('/motions/') && urlPath.endsWith('.vrma')) {
         const id = decodeURIComponent(urlPath.slice('/motions/'.length, -'.vrma'.length));
         try {
+          const action = findAction(id);
+          if (action.sourceKind === 'builtin') {
+            sendFile(res, path.join(PUBLIC_MOTIONS_DIR, action.fileRef));
+            return;
+          }
           const { buffer } = cachedVrma(id);
           res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-store' });
           res.end(buffer);
