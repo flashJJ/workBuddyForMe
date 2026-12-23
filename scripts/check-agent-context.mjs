@@ -81,19 +81,31 @@ const args = parse(process.argv.slice(2));
 const root = path.resolve(args.root || DEFAULT_ROOT);
 const errors = [];
 const reports = [];
-for (const spec of FILES) checkFile(root, spec, errors, reports);
-if (args.json) {
-  console.log(JSON.stringify({ ok: errors.length === 0, reports, errors }, null, 2));
-} else {
-  for (const row of reports) {
-    const status = row.bytes > row.maxBytes ? 'FAIL' : 'OK';
-    console.log(`${status} ${row.file}: ${row.bytes}/${row.maxBytes} B（余量 ${row.margin}）`);
-  }
-  if (errors.length) {
-    for (const error of errors) console.error(`- ${error}`);
-    console.error(`check-agent-context: FAILED（${errors.length} 项）`);
+// GitHub 公开副本不包含 Agent 控制面入口文件（AGENTS.md/CLAUDE.md/.windsurfrules）。
+if (FILES.every((spec) => !fs.existsSync(path.join(root, spec.file)))) {
+  if (args.json) {
+    console.log(JSON.stringify({
+      ok: true, skipped: true, reason: '当前检出不含 Agent 入口文件（公开副本）', reports: [], errors: [],
+    }, null, 2));
   } else {
-    console.log('check-agent-context: PASS');
+    console.log('check-agent-context: SKIP（当前检出不含 Agent 入口文件，公开副本）');
   }
+  process.exitCode = 0;
+} else {
+  for (const spec of FILES) checkFile(root, spec, errors, reports);
+  if (args.json) {
+    console.log(JSON.stringify({ ok: errors.length === 0, reports, errors }, null, 2));
+  } else {
+    for (const row of reports) {
+      const status = row.bytes > row.maxBytes ? 'FAIL' : 'OK';
+      console.log(`${status} ${row.file}: ${row.bytes}/${row.maxBytes} B（余量 ${row.margin}）`);
+    }
+    if (errors.length) {
+      for (const error of errors) console.error(`- ${error}`);
+      console.error(`check-agent-context: FAILED（${errors.length} 项）`);
+    } else {
+      console.log('check-agent-context: PASS');
+    }
+  }
+  process.exitCode = errors.length ? 1 : 0;
 }
-process.exitCode = errors.length ? 1 : 0;

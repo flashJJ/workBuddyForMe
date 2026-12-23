@@ -84,6 +84,16 @@ test('v7.16 expand 幂等且保留人工字段', () => {
   assert.match(kept.summary, /人工修订/);
 });
 
+test('公开副本缺少 docs/knowledge 时 check 跳过而不是失败', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-knowledge-public-'));
+  fs.mkdirSync(path.join(dir, 'docs', 'roadmap'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'docs', 'roadmap', 'README.md'), '# roadmap\n', 'utf8');
+  const check = run(dir, 'check');
+  assert.equal(check.code, 0);
+  assert.match(check.out, /SKIP（未包含 docs\/knowledge，公开副本）/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('v7.16 覆盖缺口（missing）', () => {
   const dir = fixture();
   run(dir, 'expand');

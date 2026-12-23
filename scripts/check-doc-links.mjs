@@ -155,6 +155,17 @@ if (args.help) {
   process.exit(0);
 }
 const root = path.resolve(args.root || DEFAULT_ROOT);
+// GitHub 公开副本只保留 docs/roadmap；指向 docs/plan、blog 的内部链接不在公开副本内。
+if (!fs.existsSync(path.join(root, 'docs', 'knowledge')) && fs.existsSync(path.join(root, 'docs', 'roadmap'))) {
+  if (args.json) {
+    console.log(JSON.stringify({
+      ok: true, skipped: true, reason: '当前检出为公开副本（仅保留 docs/roadmap）',
+    }, null, 2));
+  } else {
+    console.log('文档链接检查跳过：当前检出为公开副本（不含 docs/knowledge，仅保留 docs/roadmap）');
+  }
+  process.exit(0);
+}
 const scan = scanAll(root);
 const brokenCount = Object.values(scan.broken).reduce((sum, list) => sum + list.length, 0);
 const baseline = loadBaseline(root);

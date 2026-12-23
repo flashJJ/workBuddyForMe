@@ -88,6 +88,11 @@ function cmdBuild(root, args) {
 }
 
 function cmdCheck(root, args) {
+  // GitHub 公开副本不包含 docs/（仅保留 docs/roadmap），知识索引只存在于私有仓库。
+  if (!fs.existsSync(path.join(root, 'docs', 'knowledge'))) {
+    console.log('knowledge-index check: SKIP（未包含 docs/knowledge，公开副本）');
+    return 0;
+  }
   const tax = loadTaxonomy(root);
   const index = loadIndex(root);
   const { errors, stats } = evaluate(root, tax, index);

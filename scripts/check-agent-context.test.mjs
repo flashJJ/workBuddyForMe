@@ -43,6 +43,14 @@ test('v7.17 check-agent-context 当前形态通过', () => {
   assert.equal(result.report.ok, true);
 });
 
+test('公开副本不含 Agent 入口文件时跳过而不是失败', () => {
+  const dir = fixture({ 'AGENTS.md': null, 'CLAUDE.md': null, '.windsurfrules': null });
+  const result = run(dir);
+  assert.equal(result.code, 0);
+  assert.equal(result.report.ok, true);
+  assert.equal(result.report.skipped, true);
+});
+
 test('v7.17 超预算失败', () => {
   const tooLong = `${AGENTS_BASE}\n${'x'.repeat(6001)}\n`;
   const result = run(fixture({ 'AGENTS.md': tooLong }));

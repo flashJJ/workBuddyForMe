@@ -46,6 +46,19 @@ function readBaseline(dir) {
   return JSON.parse(fs.readFileSync(path.join(dir, 'scripts/.doc-links-baseline.json'), 'utf8'));
 }
 
+test('公开副本仅保留 docs/roadmap 时跳过内部链接检查', () => {
+  const dir = fixture({
+    files: {
+      'docs/roadmap/README.md': '# 路线图\n\n[方案](../plan/v7.34/README.md) [博客](../../blog/v7.34/)\n',
+    },
+  });
+  const result = run(dir, '--json');
+  assert.equal(result.code, 0);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.ok, true);
+  assert.equal(report.skipped, true);
+});
+
 test('v7.20 有效相对链接、外链/file/锚点与代码块忽略均通过', () => {
   const dir = fixture({
     files: {
