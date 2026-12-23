@@ -1,0 +1,149 @@
+{
+  "schemaVersion": "wbfm-motion-recipe/v0.1.0",
+  "id": "raised-hand-gesture",
+  "title": "单手抬起手势原型",
+  "summary": "单臂抬到肩/头前并用手掌或手指做节奏动作（招手、制止、示意等）的通用原型；beckon 是首个已验证实例。",
+  "status": "active",
+  "tags": ["gesture", "one-hand", "raised-arm"],
+  "relatedActions": ["self.gesture.beckon", "wbfm-wave", "wbfm-stop-no"],
+  "semantic": {
+    "intent": "single-hand-gesture",
+    "palmRelation": "down",
+    "emotion": { "preset": "happy", "minWeight": 0.4 },
+    "visibleOutcome": "单手抬至头/肩前，掌心方向稳定，四指轻度并拢做节奏动作，另一只手自然垂放"
+  },
+  "parameters": [
+    {
+      "name": "side",
+      "type": "enum",
+      "values": ["left", "right"],
+      "default": "right",
+      "description": "执行手势的手；左侧需镜像所有旋转符号"
+    },
+    {
+      "name": "palmRelation",
+      "type": "enum",
+      "values": ["down", "forward", "up"],
+      "default": "down",
+      "description": "掌心朝向；down 用 palm-normal-y <= -0.7，forward 改用 palm-normal-z >= 0.7"
+    },
+    {
+      "name": "fingerPose",
+      "type": "enum",
+      "values": ["together", "curl", "open"],
+      "default": "curl",
+      "description": "四指姿态；together 只做轻度并拢，curl 叠加近/中/远节内扣"
+    },
+    {
+      "name": "cycles",
+      "type": "number",
+      "min": 1,
+      "max": 4,
+      "default": 2,
+      "description": "节奏周期数"
+    },
+    {
+      "name": "durationMs",
+      "type": "number",
+      "min": 800,
+      "max": 3000,
+      "default": 1600,
+      "description": "动作总时长"
+    }
+  ],
+  "targets": [
+    {
+      "metric": "palm-normal-y",
+      "side": "right",
+      "op": "<=",
+      "value": -0.7,
+      "note": "beckon 掌心朝下；forward 变体改用 palm-normal-z >= 0.7"
+    },
+    {
+      "metric": "hand-height-relative-head",
+      "side": "right",
+      "op": ">=",
+      "value": -0.12,
+      "note": "手抬到肩前/头附近，避免垂在身侧"
+    },
+    {
+      "metric": "expression-weight",
+      "side": "happy",
+      "op": ">=",
+      "value": 0.4,
+      "note": "友善语境的最低表情权重"
+    }
+  ],
+  "phases": [
+    {
+      "id": "rest",
+      "role": "anticipation",
+      "startRatio": 0,
+      "endRatio": 0.1875,
+      "description": "中立垂臂"
+    },
+    {
+      "id": "raise",
+      "role": "action",
+      "startRatio": 0.1875,
+      "endRatio": 0.3,
+      "description": "抬臂到目标姿态"
+    },
+    {
+      "id": "oscillate",
+      "role": "hold",
+      "startRatio": 0.3,
+      "endRatio": 0.75,
+      "description": "手掌/手指按 cycles 做节奏动作"
+    },
+    {
+      "id": "lower",
+      "role": "recovery",
+      "startRatio": 0.75,
+      "endRatio": 1,
+      "description": "回到中立"
+    }
+  ],
+  "solvedByRig": {
+    "vrm0": {
+      "reference": "scripts/motion/sources/gesture/beckon.json",
+      "anchorBones": {
+        "rightUpperArm": [0, 63, 23],
+        "rightLowerArm": [0, 42, -94],
+        "rightHand": [4, 3, 41]
+      },
+      "notes": "来自姿态工作台人工调整；仅作初值，不是跨动作可直接复制的绝对角度"
+    },
+    "vrm1": {
+      "reference": "scripts/motion/sources/gesture/beckon.json",
+      "anchorBones": {
+        "rightUpperArm": [0, 63, 23],
+        "rightLowerArm": [0, 42, -94],
+        "rightHand": [4, 3, 41]
+      },
+      "notes": "VRM0/VRM1 参考解一致；新动作仍需双 rig 探针复验"
+    }
+  },
+  "antiPatterns": [
+    {
+      "id": "arm-too-high",
+      "description": "大臂抬得过高或整臂侧摆，会被看成挥手/再见",
+      "guard": "手相对头高度不要超过 +0.15m；大臂 y/z 不要同时大幅变化"
+    },
+    {
+      "id": "fingers-splayed",
+      "description": "四指张开或过度内收，会像挥手或僵硬握拳",
+      "guard": "四指内收 |y| <= 10°（食指/无名指/小指），只做轻度并拢"
+    },
+    {
+      "id": "thumb-curl",
+      "description": "拇指跟随四指弯曲，会变成握拳/招财猫过度",
+      "guard": "拇指保持静止，不写 rightThumb*/leftThumb* 轨道"
+    },
+    {
+      "id": "wrist-overload",
+      "description": "手腕或手指单节弯曲过大，会触发关节护栏或显得折断",
+      "guard": "手腕 <= 60°，单指近/中/远节峰值 <= 75°"
+    }
+  ]
+}

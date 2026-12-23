@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workbuddyforme.local/schemas/wbfm-motion-recipe/v0.1.0.json",
+  "title": "WorkBuddyForMe Motion Recipe",
+  "description": "动作原型/经验库条目：把人工调整得到的语义目标、阶段结构、参考解与反模式沉淀为可复用 recipe，不存具体动作 keyframe。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "title",
+    "summary",
+    "status",
+    "tags",
+    "relatedActions",
+    "semantic",
+    "parameters",
+    "targets",
+    "phases",
+    "solvedByRig",
+    "antiPatterns"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "wbfm-motion-recipe/v0.1.0" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["active", "draft", "deprecated"] },
+    "tags": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "relatedActions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "semantic": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": true,
+      "properties": {
+        "intent": { "type": "string", "minLength": 1 },
+        "palmRelation": { "enum": ["opposed", "forward", "up", "down", "inward", "outward", "any"] },
+        "contact": {
+          "type": "object",
+          "properties": {
+            "parts": { "type": "array", "items": { "type": "string" } },
+            "axis": { "type": "string" },
+            "height": { "type": "string" },
+            "fingers": { "type": "string" },
+            "maxDistanceM": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": true
+        },
+        "emotion": {
+          "type": "object",
+          "required": ["preset"],
+          "properties": {
+            "preset": {
+              "enum": [
+                "happy", "angry", "sad", "relaxed", "surprised",
+                "aa", "ih", "ou", "ee", "oh",
+                "blink", "blinkLeft", "blinkRight",
+                "lookUp", "lookDown", "lookLeft", "lookRight", "neutral"
+              ]
+            },
+            "minWeight": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "additionalProperties": true
+        },
+        "rhythm": {
+          "type": "object",
+          "properties": {
+            "cycles": { "type": "integer", "minimum": 1 },
+            "periodMs": { "type": "number", "exclusiveMinimum": 0 }
+          },
+          "additionalProperties": true
+        },
+        "visibleOutcome": { "type": "string", "minLength": 1 }
+      }
+    },
+    "parameters": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/parameter" }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/target" }
+    },
+    "phases": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/phase" }
+    },
+    "solvedByRig": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "vrm0": { "$ref": "#/$defs/rigSolution" },
+        "vrm1": { "$ref": "#/$defs/rigSolution" }
+      }
+    },
+    "antiPatterns": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/antiPattern" }
+    },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "description"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*$" },
+        "type": { "enum": ["number", "enum", "string", "boolean"] },
+        "description": { "type": "string", "minLength": 1 },
+        "default": {},
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "op", "value"],
+      "properties": {
+        "metric": { "type": "string", "minLength": 1 },
+        "side": { "type": "string", "minLength": 1 },
+        "op": { "enum": [">=", ">", "<=", "<"] },
+        "value": { "type": "number" },
+        "threshold": { "type": "number", "exclusiveMinimum": 0 },
+        "note": { "type": "string" }
+      }
+    },
+    "phase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role", "startRatio", "endRatio", "description"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "role": { "enum": ["anticipation", "action", "hold", "recovery", "settle"] },
+        "startRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "endRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "description": { "type": "string", "minLength": 1 }
+      }
+    },
+    "rigSolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference", "anchorBones", "notes"],
+      "properties": {
+        "reference": { "type": "string", "minLength": 1 },
+        "anchorBones": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": { "type": "number", "minimum": -180, "maximum": 180 }
+          }
+        },
+        "notes": { "type": "string", "minLength": 1 }
+      }
+    },
+    "antiPattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "guard"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "description": { "type": "string", "minLength": 1 },
+        "guard": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "wbfm-motion-recipe/v0.1.0",
+  "id": "two-hand-contact",
+  "title": "双手胸前接触原型",
+  "summary": "双手抬到胸前，以掌心相向合拢或拍击形成接触（鼓掌、拜托/合掌等）的通用原型；clap 是首个已验证实例。",
+  "status": "active",
+  "tags": ["gesture", "two-hand", "contact"],
+  "relatedActions": ["wbfm-clap", "self.gesture.please"],
+  "semantic": {
+    "intent": "two-hand-contact",
+    "contact": {
+      "parts": ["leftHand", "rightHand"],
+      "axis": "palm-to-palm",
+      "height": "chest",
+      "fingers": "up",
+      "maxDistanceM": 0.03
+    },
+    "palmRelation": "opposed",
+    "emotion": { "preset": "happy", "minWeight": 0.6 },
+    "rhythm": { "cycles": 2, "periodMs": 500 },
+    "visibleOutcome": "双手在胸前掌心相向接触，手指朝上、拇指朝上后方，按节奏合拢/张开或保持"
+  },
+  "parameters": [
+    {
+      "name": "contactKind",
+      "type": "enum",
+      "values": ["clap", "pray", "hold"],
+      "default": "clap",
+      "description": "clap 为多次拍击，pray 为合掌保持，hold 为轻触保持"
+    },
+    {
+      "name": "cycles",
+      "type": "number",
+      "min": 1,
+      "max": 4,
+      "default": 2,
+      "description": "拍击周期数；pray/hold 时为 1"
+    },
+    {
+      "name": "height",
+      "type": "enum",
+      "values": ["chest", "face"],
+      "default": "chest",
+      "description": "接触高度档位"
+    },
+    {
+      "name": "emotionPreset",
+      "type": "enum",
+      "values": ["happy", "relaxed"],
+      "default": "happy",
+      "description": "配套表情 preset"
+    },
+    {
+      "name": "minWeight",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "default": 0.6,
+      "description": "表情最低权重"
+    }
+  ],
+  "targets": [
+    { "metric": "palm-opposition", "op": "<=", "value": -0.7, "note": "双掌掌心相向" },
+    { "metric": "palm-opposition-alignment", "op": ">=", "value": 0.7, "note": "有向对齐：掌心指向对方而非手背相向" },
+    { "metric": "finger-direction-up", "op": ">=", "value": 0.5, "note": "手指朝上，避免拇指朝下" },
+    { "metric": "thumb-direction-up", "op": ">=", "value": 0.2, "note": "拇指朝上后方" },
+    { "metric": "hand-distance", "op": "<=", "value": 0.03, "note": "接触帧手距足够近" },
+    { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.6, "note": "拍手/认可需要开心表情" },
+    { "metric": "contact-cycle-count", "op": ">=", "value": 2, "threshold": 0.03, "note": "clap 至少两次接触周期；pray/hold 改为 >= 1" }
+  ],
+  "phases": [
+    {
+      "id": "rest",
+      "role": "anticipation",
+      "startRatio": 0,
+      "endRatio": 0.1667,
+      "description": "中立垂臂"
+    },
+    {
+      "id": "raise",
+      "role": "action",
+      "startRatio": 0.1667,
+      "endRatio": 0.3056,
+      "description": "抬双手到胸前，掌心相向、手指朝上"
+    },
+    {
+      "id": "contact",
+      "role": "hold",
+      "startRatio": 0.3056,
+      "endRatio": 0.75,
+      "description": "按 cycles 合拢/张开或保持合掌"
+    },
+    {
+      "id": "lower",
+      "role": "recovery",
+      "startRatio": 0.75,
+      "endRatio": 1,
+      "description": "回到中立"
+    }
+  ],
+  "solvedByRig": {
+    "vrm0": {
+      "reference": "scripts/motion/pilots/pilot-clap.json",
+      "anchorBones": {
+        "rightUpperArm": [-50, 5, 85],
+        "leftUpperArm": [-50, -5, -85],
+        "rightLowerArm": [0, 50, 0],
+        "leftLowerArm": [0, -50, 0],
+        "rightHand": [15, 30, -30],
+        "leftHand": [15, -30, 30]
+      },
+      "notes": "clap 的抬臂参考解；please/pray 需重新验证手指朝上与拇指方向"
+    },
+    "vrm1": {
+      "reference": "scripts/motion/pilots/pilot-clap.json",
+      "anchorBones": {
+        "rightUpperArm": [-50, 5, 85],
+        "leftUpperArm": [-50, -5, -85],
+        "rightLowerArm": [0, 50, 0],
+        "leftLowerArm": [0, -50, 0],
+        "rightHand": [15, 30, -30],
+        "leftHand": [15, -30, 30]
+      },
+      "notes": "VRM0/VRM1 参考解一致；新动作仍需双 rig 探针复验"
+    }
+  },
+  "antiPatterns": [
+    {
+      "id": "back-of-hands",
+      "description": "手背相向或手指朝前，会导致拇指朝下、看起来像手背相交",
+      "guard": "palm-opposition dot <= -0.7 且 alignment >= 0.7；finger-direction-up >= 0.5；thumb-direction-up >= 0.2"
+    },
+    {
+      "id": "crossed-hands",
+      "description": "双手越过身体中心线会导致穿插",
+      "guard": "hand-order 检查：双手连线与肩线同向（dot >= 0.2）"
+    },
+    {
+      "id": "no-contact",
+      "description": "手距过大没有真正接触",
+      "guard": "hand-distance <= maxDistanceM（默认 0.03m）"
+    },
+    {
+      "id": "frozen-face",
+      "description": "没有表情或表情权重过低，动作像机械执行",
+      "guard": "expression-weight >= 0.6（clap/happy）"
+    },
+    {
+      "id": "no-rhythm",
+      "description": "只合拢一次或停顿过长，不像鼓掌",
+      "guard": "contact-cycle-count >= 2（clap）"
+    }
+  ]
+}
