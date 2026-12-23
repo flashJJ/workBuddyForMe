@@ -1,11 +1,10 @@
 /**
- * v7.71 U3-4 / U3-4b 及后续：随安装包分发的内置 VRMA 清单。
+ * v7.71 U3-4 / U3-4b：随安装包分发的 BOOTH CC0 内置 VRMA 清单。
  *
- * BOOTH CC0：BOOTH 5527394（U3-4，8 条，へすい/rerofumi）+ BOOTH 9262554 / 6412084 / 7861818
- * （U3-4b 精选 21 条，長生万屋 / sashii）。
- * 自创原创：3 条由 scripts/motion/pilots 关键帧经 procedural-to-vrma 烘焙（CC0，origin=self-authored）。
+ * 来源：BOOTH 5527394（U3-4，8 条，へすい/rerofumi）+ BOOTH 9262554 / 6412084 / 7861818
+ * （U3-4b 精选 21 条，長生万屋 / sashii）；三包许可均明确 CC0、可修改/再分发。
  * 仅登记已通过双 rig 动态评审并确认的片段；不进入默认待机池（access 不含 idlePool）。
- * 文件位于 apps/web/public/motions/{booth,original}/，静态 URL 由 directiveMotionUrl 直出。
+ * 文件位于 apps/web/public/motions/booth/，静态 URL 由 directiveMotionUrl 直出。
  */
 import { BUILTIN_BOOTH_ROUND2_RECORDS } from './builtin-booth-round2';
 
@@ -182,66 +181,8 @@ export const BUILTIN_BOOTH_RECORDS = [
   ...BUILTIN_BOOTH_ROUND2_RECORDS,
 ] as const;
 
-export const ORIGINAL_BUILTIN_PREFIX = 'original/';
-export const ORIGINAL_BUILTIN_SOURCE_URL = 'https://github.com/flashJJ/workBuddyForMe';
-export const ORIGINAL_BUILTIN_AUTHOR = 'WorkBuddyForMe';
-export const ORIGINAL_BUILTIN_LICENSE = {
-  id: 'CC0-1.0',
-  commercial: 'yes',
-  modification: 'yes',
-  redistribution: 'yes',
-  evidenceRef: 'apps/web/public/motions/original/README.md',
-} as const;
-
-function originalRecord(
-  slug: string,
-  name: string,
-  file: string,
-  checksum: string,
-  byteLength: number,
-  durationMs: number,
-  usage: 'gesture' | 'reaction',
-) {
-  return {
-    id: `builtin-original-${slug}`,
-    canonicalId: `vrma:original-${slug}`,
-    name,
-    fileRef: `original/${file}`,
-    checksum,
-    byteLength,
-    durationMs,
-    sourceKind: 'vrma' as const,
-    usage,
-    distribution: 'builtin' as const,
-    sourceUrl: ORIGINAL_BUILTIN_SOURCE_URL,
-    author: ORIGINAL_BUILTIN_AUTHOR,
-    license: ORIGINAL_BUILTIN_LICENSE,
-    rigCompatibility: {
-      vrm0: 'dynamic-passed' as const,
-      vrm1: 'dynamic-passed' as const,
-      live2d: 'unknown' as const,
-    },
-    loopQuality: 'not-applicable' as const,
-    access: ['preview', 'story'] as const,
-    reviewStatus: 'approved' as const,
-  };
-}
-
-/** 2026-12-23 隔离 Electron 双 rig 动态评审 6/6 通过（见 original-pilots-dynamic-20261223.json）。 */
-export const BUILTIN_ORIGINAL_RECORDS = [
-  originalRecord('wave', '原创 · 挥手', 'wbfm-wave.vrma', '9601171396401f7812c071cd42c472b652f79637613602894434121800bd647d', 8892, 1600, 'gesture'),
-  originalRecord('bow', '原创 · 鞠躬', 'wbfm-bow.vrma', '8ebed60f6fbb3488b2df9f42e62f35d469aa099a860350d8c2309485e68abf1a', 13632, 2000, 'reaction'),
-  originalRecord('clap', '原创 · 鼓掌', 'wbfm-clap.vrma', '899973fb101fae6e8046c6b7eb8bbe071e07a1376eac62490445d3f40ac25cfe', 7300, 1800, 'reaction'),
-] as const;
-
-/** 全部随安装包内置的 VRMA：BOOTH CC0 29 条 + 自创原创 3 条。 */
-export const BUILTIN_MOTION_RECORDS = [
-  ...BUILTIN_BOOTH_RECORDS,
-  ...BUILTIN_ORIGINAL_RECORDS,
-] as const;
-
 export function isBundledMotionFileRef(fileRef: string): boolean {
-  return /^(?:booth|original)\/[A-Za-z0-9._-]+\.vrma$/.test(fileRef);
+  return /^booth\/[A-Za-z0-9._-]+\.vrma$/.test(fileRef);
 }
 
 export function bundledMotionPublicUrl(fileRef: string): string {

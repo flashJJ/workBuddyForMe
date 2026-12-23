@@ -29,12 +29,12 @@
     ],
     "rightHand": [
       { "at": 0, "rotation": [0, 0, 0] },
-      { "at": 350, "rotation": [0, 0, 0] },
-      { "at": 550, "rotation": [0, 0, -8], "easing": "easeInOut" },
-      { "at": 750, "rotation": [0, 0, 8], "easing": "easeInOut" },
-      { "at": 950, "rotation": [0, 0, -8], "easing": "easeInOut" },
-      { "at": 1150, "rotation": [0, 0, 8], "easing": "easeInOut" },
-      { "at": 1350, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 350, "rotation": [-90, 0, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [-90, 0, -8], "easing": "easeInOut" },
+      { "at": 750, "rotation": [-90, 0, 8], "easing": "easeInOut" },
+      { "at": 950, "rotation": [-90, 0, -8], "easing": "easeInOut" },
+      { "at": 1150, "rotation": [-90, 0, 8], "easing": "easeInOut" },
+      { "at": 1350, "rotation": [-90, 0, 0], "easing": "easeInOut" },
       { "at": 1600, "rotation": [0, 0, 0], "easing": "easeInOut" }
     ],
     "head": [

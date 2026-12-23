@@ -12,7 +12,7 @@ import {
   projectUnifiedMotionCatalog,
   type UnifiedRig,
 } from '@/features/avatar/motion/catalog';
-import { BUILTIN_MOTION_RECORDS } from '@/features/avatar/motion';
+import { BUILTIN_BOOTH_RECORDS } from '@/features/avatar/motion';
 import { getPetCapabilityManifest } from './manifest';
 import { withCatalogMotions } from './dynamic-manifest';
 
@@ -42,7 +42,7 @@ export function buildRigScopedPetManifest(
   }
   const catalog = projectUnifiedMotionCatalog({
     motions: [],
-    motionAssets: [...motions.list(), ...BUILTIN_MOTION_RECORDS],
+    motionAssets: [...motions.list(), ...BUILTIN_BOOTH_RECORDS],
     ...(rig ? { rig } : {}),
   });
   return withCatalogMotions(base, { rig, catalog });

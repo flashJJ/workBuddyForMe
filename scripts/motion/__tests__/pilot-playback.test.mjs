@@ -55,13 +55,26 @@ function metrics(vrm, scene, t) {
   const left = worldPos(vrm, 'leftHand');
   const headDir = head.clone().sub(neck).normalize();
   const tilt = Math.acos(Math.max(-1, Math.min(1, headDir.y))) * (180 / Math.PI);
-  return { handAboveHead: right.y - head.y, handDistance: right.distanceTo(left), headTilt: tilt };
+  const mid = worldPos(vrm, 'rightMiddleProximal');
+  const index = worldPos(vrm, 'rightIndexProximal');
+  const little = worldPos(vrm, 'rightLittleProximal');
+  const finger = mid.clone().sub(right).normalize();
+  const across = index.clone().sub(little).normalize();
+  // 手掌朝向：finger × across 的反方向（与实测 VRM0/VRM1 掌心法线一致）
+  const palmNormal = finger.cross(across).normalize().negate();
+  return {
+    handAboveHead: right.y - head.y,
+    handDistance: right.distanceTo(left),
+    headTilt: tilt,
+    palmNormal: palmNormal.toArray(),
+  };
 }
 
 const CHECKS = {
   'wbfm-wave': (s) => [
     ['rest hand below head', s.get(0).handAboveHead < -0.05],
     ['peak hand above head', s.get(0.75).handAboveHead > 0.15],
+    ['peak palm faces forward', s.get(0.75).palmNormal[2] > 0.7],
     ['end hand below head', s.get(1.6).handAboveHead < -0.05],
   ],
   'wbfm-bow': (s) => [
