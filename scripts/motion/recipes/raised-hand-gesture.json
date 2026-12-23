@@ -2,10 +2,10 @@
   "schemaVersion": "wbfm-motion-recipe/v0.1.0",
   "id": "raised-hand-gesture",
   "title": "单手抬起手势原型",
-  "summary": "单臂抬到肩/头前并用手掌或手指做节奏动作（招手、制止、示意等）的通用原型；beckon 是首个已验证实例。",
+  "summary": "单臂抬到肩/头前并用手掌或手指做节奏动作（招手、制止、示意等）的通用原型；beckon（down 变体）与 stop-no（forward 变体）已验证。",
   "status": "active",
   "tags": ["gesture", "one-hand", "raised-arm"],
-  "relatedActions": ["self.gesture.beckon", "wbfm-wave", "wbfm-stop-no"],
+  "relatedActions": ["self.gesture.beckon", "self.gesture.stop-no", "wbfm-wave", "wbfm-stop-no"],
   "semantic": {
     "intent": "single-hand-gesture",
     "palmRelation": "down",

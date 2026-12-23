@@ -1,0 +1,66 @@
+{
+  "id": "self.gesture.stop-no",
+  "title": "Stop No（伸手制止/拒绝）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创伸手制止/拒绝（new-gap: 程序化 shake 仅摇头，BOOTH 29 无制止手势；与 beckon 区分：掌心朝前而非朝下、无内扣节奏）：垂臂 → 右手抬至肩前、掌心朝前、手指朝上 → 短促前推定住 → 回收；带 relaxed 表情与语义约束（palm forward）。",
+  "fps": 30,
+  "durationMs": 1800,
+  "loop": false,
+  "semantic": {
+    "intent": "stop-no-refuse",
+    "palmRelation": "forward",
+    "emotion": { "preset": "relaxed", "minWeight": 0.4 },
+    "visibleOutcome": "右手抬到肩前，掌心朝前、手指朝上，短促前推定住后回收，表情平和但态度明确"
+  },
+  "expectations": [
+    { "metric": "palm-normal-z", "side": "right", "op": ">=", "value": 0.7 },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.12 },
+    { "metric": "expression-weight", "side": "relaxed", "op": ">=", "value": 0.4 }
+  ],
+  "expressions": {
+    "relaxed": [
+      { "at": 0, "value": 0 },
+      { "at": 250, "value": 0.5, "easing": "easeOut" },
+      { "at": 1250, "value": 0.5 },
+      { "at": 1800, "value": 0, "easing": "easeInOut" }
+    ]
+  },
+  "tracks": {
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 250, "rotation": [0, 0, 78] },
+      { "at": 600, "rotation": [-78, 5, 82], "easing": "easeOut" },
+      { "at": 780, "rotation": [-78, 5, 86], "easing": "easeInOut" },
+      { "at": 980, "rotation": [-78, 5, 82], "easing": "easeInOut" },
+      { "at": 1250, "rotation": [-78, 5, 82] },
+      { "at": 1800, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 250, "rotation": [0, 0, 8] },
+      { "at": 600, "rotation": [0, 32, 0], "easing": "easeOut" },
+      { "at": 780, "rotation": [0, 36, 0], "easing": "easeInOut" },
+      { "at": 980, "rotation": [0, 32, 0], "easing": "easeInOut" },
+      { "at": 1250, "rotation": [0, 32, 0] },
+      { "at": 1800, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "rightHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 600, "rotation": [0, 0, -58], "easing": "easeOut" },
+      { "at": 780, "rotation": [0, 0, -62], "easing": "easeInOut" },
+      { "at": 980, "rotation": [0, 0, -58], "easing": "easeInOut" },
+      { "at": 1250, "rotation": [0, 0, -58] },
+      { "at": 1800, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 1800, "rotation": [0, 0, -78] }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 1800, "rotation": [0, 0, -8] }
+    ]
+  }
+}

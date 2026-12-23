@@ -73,6 +73,40 @@ test('please 负例：掌心反向/手指朝下时探针判伪', { skip: !fs.exi
   assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'finger-direction'), 'expectation finger-direction-up 应 unmet');
 });
 
+test('stop-no：静态检查与双 rig 语义/expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
+  const motion = loadSource('stop-no');
+  const { file, buffer } = bakeToTemp(t, motion, 'wbfm-stop-no-');
+  const inspect = inspectVrmaBuffer(buffer, { file: 'stop-no.vrma' });
+  assert.equal(inspect.ok, true, inspect.errors.join('; '));
+  assert.equal(inspect.animations[0].duration, 1.8);
+  assert.equal(inspect.humanoidBones, 55);
+
+  for (const modelFile of [VRM0, VRM1]) {
+    const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-23T00:00:00.000Z' });
+    assert.equal(report.summary.errors, 0);
+    assert.equal(report.summary.warnings, 0, `${report.vrm.rig} 不应有 warning`);
+    assert.equal(report.findings.some((f) => f.ruleId === 'semantic-unmet'), false);
+    assert.equal(report.findings.some((f) => f.ruleId === 'expectation-unmet'), false);
+    assert.ok(report.findings.some((f) => f.ruleId === 'semantic-met' && f.metricId === 'palm-normal'));
+    assert.ok(report.findings.some((f) => f.ruleId === 'semantic-met' && f.metricId === 'expression-weight'));
+    const palm = report.findings.find((f) => f.ruleId === 'semantic-met' && f.metricId === 'palm-normal');
+    assert.ok(palm.evidence.extremum >= 0.7, `${report.vrm.rig} 掌心未朝前`);
+    const handHeight = report.metrics.find((m) => m.metricId === 'hand-height-relative-head-m' && m.side === 'right');
+    assert.ok(handHeight && handHeight.max >= -0.12, `${report.vrm.rig} 右手高度不足`);
+    const relaxed = report.metrics.find((m) => m.metricId === 'expression-weight' && m.side === 'relaxed');
+    assert.ok(relaxed && relaxed.max >= 0.4, `${report.vrm.rig} relaxed 表情权重不足`);
+  }
+});
+
+test('stop-no 负例：掌心反向时探针判伪', { skip: !fs.existsSync(VRM0) }, async (t) => {
+  const motion = structuredClone(loadSource('stop-no'));
+  for (const key of motion.tracks.rightHand) key.rotation = [0, 0, Math.abs(key.rotation[2])];
+  const { file } = bakeToTemp(t, motion, 'wbfm-stop-no-neg-');
+  const report = await analyzeVrmaJoints({ vrmFile: VRM0, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-23T00:00:00.000Z' });
+  assert.ok(report.findings.some((f) => f.ruleId === 'semantic-unmet' && f.metricId === 'palm-normal'), '掌心反向应判 semantic-unmet');
+  assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'palm-normal'), 'expectation palm-normal-z 应 unmet');
+});
+
 test('beckon：静态检查与双 rig 语义/expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
   const motion = loadSource('beckon');
   const { file, buffer } = bakeToTemp(t, motion, 'wbfm-beckon-');
