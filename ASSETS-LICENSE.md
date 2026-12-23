@@ -50,6 +50,15 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 - 评审：U3-4b 全量动态评审 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均 VRM0/VRM1 `completed/ok`；详见 `apps/web/public/motions/booth/README.md`、`docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json` 与 `docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-sample.json`
 - 排除：6412084 的 `CC0animationidle01`、`CC0animationunknown5`、`CC0animation3airplane05`、`CC0animationruru01` 4 条 >35s 片段因 35s directive 回执超时未通过，不入内置；其余 99 条动态通过但未选入本内置子集，仅保留 U3-1/U3-4 台账候选，不随包分发。
 
+### 内置动作（自创 CC0-1.0）
+
+- 文件：`apps/web/public/motions/original/*.vrma`（4 条，随安装包内置，`vrma:self.*`；`access` 仅 `preview,story`，不进入默认待机池）
+- 来源：WorkBuddyForMe 自创（关键帧手写/程序化生成，origin `self-authored`），无第三方动作数据
+- 作者：WorkBuddyForMe
+- 许可：**CC0-1.0**（可随项目与安装包分发；独立于项目代码许可）
+- 文件与源：`self.gesture.beckon.vrma`（`scripts/motion/sources/gesture/beckon.json`）、`self.gesture.please.vrma`（`please.json`）、`self.gesture.stop-no.vrma`（`stop-no.json`）、`self.emotion.dejected.vrma`（`dejected.json`）
+- 校验与评审：SHA-256/字节/时长见 `apps/web/public/motions/original/README.md`；已通过 `inspect-vrma`、双 rig `analyze-vrma-joints`（errors=0/warnings=0、语义与 expectations 全 met）与仓库内工作台预览；隔离 Electron 真机长跑与人工多视角评审待补
+
 ### CMU 动捕片段
 
 - 文件：`apps/web/public/motions/cmu/*.vrma`（idle / stand / stretch / walk 四条，各 3 秒）
