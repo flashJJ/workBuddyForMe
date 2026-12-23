@@ -58,11 +58,11 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 
 ### 内置动作（自创 CC0-1.0）
 
-- 文件：`apps/web/public/motions/original/*.vrma`（7 条，随安装包内置，`vrma:self.*`；`access` 仅 `preview,story`，不进入默认待机池）
+- 文件：`apps/web/public/motions/original/*.vrma`（10 条，随安装包内置，`vrma:self.*`；`access` 仅 `preview,story`，不进入默认待机池）
 - 来源：WorkBuddyForMe 自创（关键帧手写/程序化生成，origin `self-authored`），无第三方动作数据
 - 作者：WorkBuddyForMe
 - 许可：**CC0-1.0**（可随项目与安装包分发；独立于项目代码许可）
-- 文件与源：`self.gesture.beckon.vrma`（`scripts/motion/sources/gesture/beckon.json`）、`self.gesture.please.vrma`（`please.json`）、`self.gesture.stop-no.vrma`（`stop-no.json`）、`self.emotion.dejected.vrma`（`dejected.json`）、`self.emotion.tremble.vrma`（`tremble.json`）、`self.gesture.ok.vrma`（`ok.json`）、`self.gesture.count-fingers.vrma`（`count-fingers.json`）
+- 文件与源：`self.gesture.beckon.vrma`（`scripts/motion/sources/gesture/beckon.json`）、`self.gesture.please.vrma`（`please.json`）、`self.gesture.stop-no.vrma`（`stop-no.json`）、`self.emotion.dejected.vrma`（`dejected.json`）、`self.emotion.tremble.vrma`（`tremble.json`）、`self.gesture.ok.vrma`（`ok.json`）、`self.gesture.count-fingers.vrma`（`count-fingers.json`）、`self.emotion.nuzzle.vrma`（`nuzzle.json`）、`self.posture.sit-down.vrma`（`sit-down.json`）、`self.posture.stand-up.vrma`（`stand-up.json`）
 - 校验与评审：SHA-256/字节/时长见 `apps/web/public/motions/original/README.md`；已通过 `inspect-vrma`、双 rig `analyze-vrma-joints`（errors=0/warnings=0、语义与 expectations 全 met）与仓库内工作台预览；隔离 Electron 真机长跑与人工多视角评审待补
 
 ### CMU 动捕片段
