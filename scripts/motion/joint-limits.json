@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "wbfm-joint-limits/v0.1.0",
+  "schemaVersion": "wbfm-joint-limits/v0.2.0",
   "status": "reference-only-not-enforced",
   "updatedAt": "2026-12-23",
-  "description": "VRM 人形动作生成的关节活动度与耦合约束参考目录。医学值来自公开测量/学会参考值；animationGuard 是本仓动画评审的保守拦截阈值，不是医学诊断，也不是 VRM 格式自带约束。",
+  "description": "VRM 人形动作生成的关节活动度、耦合约束与可计算指标目录。医学值来自公开测量/学会参考值；animationGuard 是本仓动画评审的保守拦截阈值，metric 是离线分析器使用的几何/世界坐标指标，不是医学诊断，也不是 VRM 格式自带约束。",
   "coordinateConvention": {
     "normalizedSpace": "VRM normalized humanoid：+Y 向上，+Z 朝角色前方，+X 朝角色左侧；右手侧骨骼静息位置位于 -X。",
     "angleNote": "本表优先使用语义角度（屈/伸、外展/内收、旋前/旋后）。源关键帧中的 Euler XYZ 局部轴符号必须通过 VRM0/VRM1 世界坐标探针校准，不能把本表数值直接当作任意骨骼的 local euler x/y/z。",
@@ -18,9 +18,121 @@
     "animationGuard": {
       "purpose": "动作生成/评审首轮保守区间，优先避免反关节、穿模、抖动和不自然；卡通夸张需要峰值截图、双 rig 探针和评审记录后才能放宽。",
       "functionalRom": "日常功能动作通常小于医学极限：肘屈约 30–130° 且前臂旋转约 ±50°；平地步态髋屈约 30°/伸约 10°、膝摆动屈约 60°、踝背屈约 10°/跖屈约 20°。",
-      "futureEnforcement": "未来由烘焙器/离线 VRMA 分析器在 normalized 骨架上逐帧分解 twist/swing 并生成越界报告；v0.1 尚不被 inspect-vrma.mjs 自动执行。"
+      "futureEnforcement": "v0.2 已提供 loader 与可计算 metric 目录；帧级几何分析器按 v7.23 Task 2–3 建设，后续再由烘焙器/离线 VRMA 分析器在 normalized 骨架上逐帧分解 twist/swing 并生成越界报告；当前尚不被 inspect-vrma.mjs 自动执行。"
     }
   },
+  "metrics": [
+    {
+      "metricId": "elbow-flexion-deg",
+      "probeId": "three-point-joint-angle",
+      "jointId": "elbow-forearm",
+      "sideScope": "both",
+      "valueType": "angle-deg",
+      "unit": "degree",
+      "confidence": "high",
+      "sourceRefs": ["jssf-rom-2022", "cdc-rom-2011"],
+      "description": "肩→肘与肘→腕两方向夹角；直立接近 0°，屈肘增大。用于识别反向弯折和异常过伸。"
+    },
+    {
+      "metricId": "knee-flexion-deg",
+      "probeId": "three-point-joint-angle",
+      "jointId": "knee",
+      "sideScope": "both",
+      "valueType": "angle-deg",
+      "unit": "degree",
+      "confidence": "high",
+      "sourceRefs": ["jssf-rom-2022", "cdc-rom-2011", "ouhsc-knee-screw-home"],
+      "description": "髋→膝与膝→踝两方向夹角；直立接近 0°，屈膝增大。膝终末旋转另见耦合说明。"
+    },
+    {
+      "metricId": "wrist-flexion-deg",
+      "probeId": "three-point-joint-angle",
+      "jointId": "wrist-hand",
+      "sideScope": "both",
+      "valueType": "angle-deg",
+      "unit": "degree",
+      "confidence": "medium",
+      "sourceRefs": ["jssf-rom-2022", "physiopedia-rom"],
+      "description": "前臂方向与手掌方向的几何折角；不能区分掌屈/背屈/尺偏/桡偏，需结合掌心法线和局部旋转。"
+    },
+    {
+      "metricId": "head-chest-pitch-deg",
+      "probeId": "world-direction-pitch",
+      "jointId": "cervical-spine-head",
+      "sideScope": "axial",
+      "valueType": "angle-deg",
+      "unit": "degree",
+      "confidence": "medium",
+      "sourceRefs": ["jssf-rom-2022", "physiopedia-rom"],
+      "description": "头/颈世界方向相对胸/脊柱参考轴的前倾夹角；用于识别断头式鞠躬和头部过度前折。"
+    },
+    {
+      "metricId": "trunk-fold-deg",
+      "probeId": "spine-segment-fold",
+      "jointId": "thoracic-lumbar-pelvis",
+      "sideScope": "axial",
+      "valueType": "angle-deg",
+      "unit": "degree",
+      "confidence": "low",
+      "sourceRefs": ["jssf-rom-2022", "physiopedia-rom"],
+      "description": "骨盆—脊柱—胸分段折叠的近似总和；VRM 脊柱骨数量有限，不能等同于医学胸腰椎活动度。"
+    },
+    {
+      "metricId": "hand-height-relative-head-m",
+      "probeId": "relative-world-position",
+      "jointId": "wrist-hand",
+      "sideScope": "both",
+      "valueType": "distance-m",
+      "unit": "meter",
+      "confidence": "high",
+      "sourceRefs": ["vrm-humanoid"],
+      "description": "手世界坐标 Y 减头世界坐标 Y；正值表示手高于头。"
+    },
+    {
+      "metricId": "hand-distance-m",
+      "probeId": "pair-world-distance",
+      "jointId": "wrist-hand",
+      "sideScope": "both",
+      "valueType": "distance-m",
+      "unit": "meter",
+      "confidence": "high",
+      "sourceRefs": ["vrm-humanoid"],
+      "description": "左右手掌或指定两侧末端的世界坐标距离；用于拍手、合十和双手交互。"
+    },
+    {
+      "metricId": "palm-normal",
+      "probeId": "palm-normal-from-finger-across",
+      "jointId": "wrist-hand",
+      "sideScope": "both",
+      "valueType": "vector3",
+      "unit": "normalized-direction",
+      "confidence": "medium",
+      "sourceRefs": ["vrm-humanoid", "jssf-rom-2022"],
+      "description": "由手指方向与食指—小指横跨方向计算并校准符号的掌心法线；VRM0/VRM1 需用休息姿态验证。"
+    },
+    {
+      "metricId": "foot-height-m",
+      "probeId": "world-position-y",
+      "jointId": "ankle-foot-toes",
+      "sideScope": "both",
+      "valueType": "distance-m",
+      "unit": "meter",
+      "confidence": "medium",
+      "sourceRefs": ["physiopedia-foot-ankle", "jssf-rom-2022"],
+      "description": "脚踝/脚底参考点相对模型地面的高度；模型原点和脚骨差异需在双 rig 校准。"
+    },
+    {
+      "metricId": "foot-horizontal-speed-mps",
+      "probeId": "sample-delta-horizontal-speed",
+      "jointId": "ankle-foot-toes",
+      "sideScope": "both",
+      "valueType": "speed-mps",
+      "unit": "meter-per-second",
+      "confidence": "medium",
+      "sourceRefs": ["physiopedia-foot-ankle"],
+      "description": "相邻采样间脚踝水平位移除以时间；仅在脚部接触窗内用于脚滑嫌疑，不能单独判定步态质量。"
+    }
+  ],
   "sources": [
     {
       "id": "cdc-rom-2011",
