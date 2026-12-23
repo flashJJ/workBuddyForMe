@@ -1,0 +1,97 @@
+{
+  "id": "self.posture.sit-down",
+  "title": "Sit Down（坐下过渡）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创坐下过渡（new-gap: 程序化仅有 sitting Pose，无坐下过渡 Motion；BOOTH 坐地点头/微笑为坐姿循环）：站立 → 屈膝下坐（hips 下移约 0.4m、大腿前抬、膝盖约 80°、脚保持贴地）→ 保持坐姿；带 hips 位移轨道与语义约束。",
+  "fps": 30,
+  "durationMs": 2200,
+  "loop": false,
+  "semantic": {
+    "intent": "sit-down-transition",
+    "palmRelation": "any",
+    "visibleOutcome": "站立屈膝下坐到坐姿，脚保持贴地，上身微前倾后稳定"
+  },
+  "expectations": [
+    { "metric": "hips-height", "op": "<=", "value": 0.6 },
+    { "metric": "knee-flexion", "side": "left", "op": ">=", "value": 70 },
+    { "metric": "knee-flexion", "side": "right", "op": ">=", "value": 70 }
+  ],
+  "translations": {
+    "hips": [
+      { "at": 0, "translation": [0, 0, 0] },
+      { "at": 300, "translation": [0, 0, 0] },
+      { "at": 1300, "translation": [0, -0.37, -0.35], "easing": "easeInOut" },
+      { "at": 2200, "translation": [0, -0.37, -0.35] }
+    ]
+  },
+  "tracks": {
+    "leftUpperLeg": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [-75, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [-75, 0, 0] }
+    ],
+    "rightUpperLeg": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [-75, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [-75, 0, 0] }
+    ],
+    "leftLowerLeg": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [75, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [75, 0, 0] }
+    ],
+    "rightLowerLeg": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [75, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [75, 0, 0] }
+    ],
+    "spine": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [8, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [6, 0, 0] }
+    ],
+    "chest": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 300, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [4, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [3, 0, 0] }
+    ],
+    "neck": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [4, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [4, 0, 0] }
+    ],
+    "head": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 1300, "rotation": [3, 0, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [3, 0, 0] }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 1300, "rotation": [-10, 0, -80], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [-10, 0, -80] }
+    ],
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 1300, "rotation": [-10, 0, 80], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [-10, 0, 80] }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 1300, "rotation": [0, 25, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [0, 25, 0] }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 1300, "rotation": [0, 25, 0], "easing": "easeInOut" },
+      { "at": 2200, "rotation": [0, 25, 0] }
+    ]
+  }
+}

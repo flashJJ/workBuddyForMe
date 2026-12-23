@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "wbfm-motion-recipe/v0.1.0",
+  "id": "nuzzle-affection",
+  "title": "依偎/蹭蹭亲昵原型",
+  "summary": "双手抬到胸前轻抱、头微侧靠、身体轻微左右慢摆的亲昵原型；nuzzle 是首个已验证实例。",
+  "status": "active",
+  "tags": ["emotion", "affection", "nuzzle"],
+  "relatedActions": ["self.emotion.nuzzle"],
+  "semantic": {
+    "intent": "nuzzle-affection",
+    "palmRelation": "any",
+    "emotion": { "preset": "happy", "minWeight": 0.5 },
+    "visibleOutcome": "双手抬到胸前轻抱、头微侧靠、身体轻微左右慢摆，表情亲昵"
+  },
+  "parameters": [
+    {
+      "name": "durationMs",
+      "type": "number",
+      "min": 1200,
+      "max": 5000,
+      "default": 2600,
+      "description": "动作总时长"
+    },
+    {
+      "name": "headTilt",
+      "type": "number",
+      "min": 4,
+      "max": 25,
+      "default": 14,
+      "description": "头部侧靠角度（度，Z 轴）"
+    },
+    {
+      "name": "sway",
+      "type": "number",
+      "min": 0,
+      "max": 8,
+      "default": 2,
+      "description": "保持段躯干/头部慢摆幅度（度）"
+    },
+    {
+      "name": "emotionPreset",
+      "type": "enum",
+      "values": ["happy", "relaxed"],
+      "default": "happy",
+      "description": "配套表情 preset"
+    },
+    {
+      "name": "minWeight",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "default": 0.5,
+      "description": "表情最低权重"
+    }
+  ],
+  "targets": [
+    { "metric": "hand-height-relative-head", "side": "left", "op": ">=", "value": -0.35, "note": "左手抬到胸前" },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.35, "note": "右手抬到胸前" },
+    { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.5, "note": "亲昵表情需可读" }
+  ],
+  "phases": [
+    {
+      "id": "rest",
+      "role": "anticipation",
+      "startRatio": 0,
+      "endRatio": 0.1538,
+      "description": "中立垂臂"
+    },
+    {
+      "id": "nuzzle",
+      "role": "hold",
+      "startRatio": 0.1538,
+      "endRatio": 0.7692,
+      "description": "双手胸前轻抱、头侧靠并轻微慢摆"
+    },
+    {
+      "id": "recover",
+      "role": "recovery",
+      "startRatio": 0.7692,
+      "endRatio": 1,
+      "description": "回到中立"
+    }
+  ],
+  "solvedByRig": {
+    "vrm0": {
+      "reference": "scripts/motion/sources/gesture/nuzzle.json",
+      "anchorBones": {
+        "neck": [6, 0, 6],
+        "head": [6, 0, 10],
+        "rightUpperArm": [-50, 5, 85],
+        "rightLowerArm": [0, 50, 0],
+        "rightHand": [15, 30, -30],
+        "leftUpperArm": [-50, -5, -85],
+        "leftLowerArm": [0, -50, 0],
+        "leftHand": [15, -30, 30]
+      },
+      "notes": "来自 nuzzle 源 JSON 保持段；仅作初值，不是跨动作可直接复制的绝对角度"
+    },
+    "vrm1": {
+      "reference": "scripts/motion/sources/gesture/nuzzle.json",
+      "anchorBones": {
+        "neck": [6, 0, 6],
+        "head": [6, 0, 10],
+        "rightUpperArm": [-50, 5, 85],
+        "rightLowerArm": [0, 50, 0],
+        "rightHand": [15, 30, -30],
+        "leftUpperArm": [-50, -5, -85],
+        "leftLowerArm": [0, -50, 0],
+        "leftHand": [15, -30, 30]
+      },
+      "notes": "VRM0/VRM1 参考解一致；新动作仍需双 rig 探针复验"
+    }
+  },
+  "antiPatterns": [
+    {
+      "id": "arms-too-low",
+      "description": "手没有抬到胸前会像普通站立，看不出依偎",
+      "guard": "hand-height-relative-head(left/right) >= -0.35m"
+    },
+    {
+      "id": "head-stiff",
+      "description": "头不侧靠、身体不慢摆会显得僵硬",
+      "guard": "head/neck Z 轴侧倾 6–14° 配合保持段轻微慢摆"
+    },
+    {
+      "id": "face-flat",
+      "description": "没有 happy/relaxed 表情会像机械执行",
+      "guard": "expression-weight(happy) >= 0.5"
+    }
+  ]
+}

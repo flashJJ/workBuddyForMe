@@ -1,0 +1,91 @@
+{
+  "id": "self.emotion.nuzzle",
+  "title": "Nuzzle（依偎/蹭蹭）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创依偎/蹭蹭（new-gap: 程序化仅有 pose.react-nuzzle，无 Motion/Behavior；BOOTH 29 无；与 hug 区分：依偎为头侧靠、双手轻抱胸前并轻微慢摆）：垂臂 → 双手抬到胸前轻抱、头微侧靠 → 轻微慢摆 → 回收；带 happy 表情与语义约束。",
+  "fps": 30,
+  "durationMs": 2600,
+  "loop": false,
+  "semantic": {
+    "intent": "nuzzle-affection",
+    "palmRelation": "any",
+    "emotion": { "preset": "happy", "minWeight": 0.5 },
+    "visibleOutcome": "双手抬到胸前轻抱、头微侧靠、身体轻微左右慢摆，表情亲昵"
+  },
+  "expectations": [
+    { "metric": "hand-height-relative-head", "side": "left", "op": ">=", "value": -0.35 },
+    { "metric": "hand-height-relative-head", "side": "right", "op": ">=", "value": -0.35 },
+    { "metric": "expression-weight", "side": "happy", "op": ">=", "value": 0.5 }
+  ],
+  "expressions": {
+    "happy": [
+      { "at": 0, "value": 0 },
+      { "at": 400, "value": 0.6, "easing": "easeOut" },
+      { "at": 2000, "value": 0.6 },
+      { "at": 2600, "value": 0, "easing": "easeInOut" }
+    ]
+  },
+  "tracks": {
+    "spine": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 400, "rotation": [4, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [4, 0, 2], "easing": "easeInOut" },
+      { "at": 2000, "rotation": [4, 0, 0], "easing": "easeInOut" },
+      { "at": 2600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "neck": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 400, "rotation": [6, 0, 6], "easing": "easeOut" },
+      { "at": 1200, "rotation": [8, 0, 10], "easing": "easeInOut" },
+      { "at": 2000, "rotation": [6, 0, 6], "easing": "easeInOut" },
+      { "at": 2600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "head": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 400, "rotation": [6, 0, 10], "easing": "easeOut" },
+      { "at": 1200, "rotation": [8, 0, 14], "easing": "easeInOut" },
+      { "at": 2000, "rotation": [6, 0, 10], "easing": "easeInOut" },
+      { "at": 2600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 400, "rotation": [-50, 5, 85], "easing": "easeOut" },
+      { "at": 1200, "rotation": [-50, 8, 85], "easing": "easeInOut" },
+      { "at": 2000, "rotation": [-50, 5, 85], "easing": "easeInOut" },
+      { "at": 2600, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 400, "rotation": [0, 50, 0], "easing": "easeOut" },
+      { "at": 2000, "rotation": [0, 50, 0] },
+      { "at": 2600, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "rightHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 400, "rotation": [15, 30, -30], "easing": "easeOut" },
+      { "at": 2000, "rotation": [15, 30, -30] },
+      { "at": 2600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 400, "rotation": [-50, -5, -85], "easing": "easeOut" },
+      { "at": 1200, "rotation": [-50, -8, -85], "easing": "easeInOut" },
+      { "at": 2000, "rotation": [-50, -5, -85], "easing": "easeInOut" },
+      { "at": 2600, "rotation": [0, 0, -78], "easing": "easeInOut" }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 400, "rotation": [0, -50, 0], "easing": "easeOut" },
+      { "at": 2000, "rotation": [0, -50, 0] },
+      { "at": 2600, "rotation": [0, 0, -8], "easing": "easeInOut" }
+    ],
+    "leftHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 400, "rotation": [15, -30, 30], "easing": "easeOut" },
+      { "at": 2000, "rotation": [15, -30, 30] },
+      { "at": 2600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ]
+  }
+}

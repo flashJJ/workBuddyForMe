@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "wbfm-motion-recipe/v0.1.0",
+  "id": "sit-transition",
+  "title": "坐下/站起过渡原型",
+  "summary": "站立与坐姿之间转换的通用原型：hips 下移/回正 + 屈膝 + 上身微前倾，脚保持贴地；sit-down / stand-up 已验证。",
+  "status": "active",
+  "tags": ["posture", "transition", "sit"],
+  "relatedActions": ["self.posture.sit-down", "self.posture.stand-up"],
+  "semantic": {
+    "intent": "sit-transition",
+    "palmRelation": "any",
+    "visibleOutcome": "站立屈膝下坐到坐姿，或从坐姿起身回到站立，脚保持贴地，上身自然"
+  },
+  "parameters": [
+    {
+      "name": "durationMs",
+      "type": "number",
+      "min": 1200,
+      "max": 4000,
+      "default": 2200,
+      "description": "单次过渡时长；起落各不少于 500ms"
+    },
+    {
+      "name": "seatDropM",
+      "type": "number",
+      "min": 0.2,
+      "max": 0.5,
+      "default": 0.37,
+      "description": "坐姿 hips 下沉偏移（米，负 Y）；需配合后移 Z 保持脚不滑"
+    },
+    {
+      "name": "kneeDeg",
+      "type": "number",
+      "min": 50,
+      "max": 100,
+      "default": 75,
+      "description": "大腿前抬/小腿回折角度（度）"
+    },
+    {
+      "name": "leanDeg",
+      "type": "number",
+      "min": 0,
+      "max": 20,
+      "default": 6,
+      "description": "坐姿脊柱前倾角度（度）"
+    }
+  ],
+  "targets": [
+    { "metric": "hips-height", "op": "<=", "value": 0.6, "note": "sit-down：hips 需明显降低" },
+    { "metric": "hips-height-max", "op": ">=", "value": 0.8, "note": "stand-up：hips 需回到站立高度" },
+    { "metric": "knee-flexion", "side": "left", "op": ">=", "value": 70, "note": "左膝需明显弯曲" },
+    { "metric": "knee-flexion", "side": "right", "op": ">=", "value": 70, "note": "右膝需明显弯曲" }
+  ],
+  "phases": [
+    {
+      "id": "rest",
+      "role": "anticipation",
+      "startRatio": 0,
+      "endRatio": 0.1364,
+      "description": "站立/坐姿起始保持"
+    },
+    {
+      "id": "transition",
+      "role": "action",
+      "startRatio": 0.1364,
+      "endRatio": 0.5909,
+      "description": "hips 下沉/回正、屈膝、上身微前倾"
+    },
+    {
+      "id": "settle",
+      "role": "settle",
+      "startRatio": 0.5909,
+      "endRatio": 1,
+      "description": "到达目标姿态并保持"
+    }
+  ],
+  "solvedByRig": {
+    "vrm0": {
+      "reference": "scripts/motion/sources/gesture/sit-down.json",
+      "anchorBones": {
+        "leftUpperLeg": [-75, 0, 0],
+        "rightUpperLeg": [-75, 0, 0],
+        "leftLowerLeg": [75, 0, 0],
+        "rightLowerLeg": [75, 0, 0],
+        "spine": [6, 0, 0],
+        "chest": [3, 0, 0],
+        "leftUpperArm": [-10, 0, -80],
+        "rightUpperArm": [-10, 0, 80]
+      },
+      "notes": "坐姿参考解；hips translation 保持 [0,-0.37,-0.35] 米偏移（见 sit-down/stand-up 源 JSON），脚贴地且无明显脚滑"
+    },
+    "vrm1": {
+      "reference": "scripts/motion/sources/gesture/sit-down.json",
+      "anchorBones": {
+        "leftUpperLeg": [-75, 0, 0],
+        "rightUpperLeg": [-75, 0, 0],
+        "leftLowerLeg": [75, 0, 0],
+        "rightLowerLeg": [75, 0, 0],
+        "spine": [6, 0, 0],
+        "chest": [3, 0, 0],
+        "leftUpperArm": [-10, 0, -80],
+        "rightUpperArm": [-10, 0, 80]
+      },
+      "notes": "VRM0/VRM1 参考解一致；新动作仍需双 rig 探针复验"
+    }
+  },
+  "antiPatterns": [
+    {
+      "id": "foot-slide",
+      "description": "只降 hips 或只屈膝会让脚前后滑动/离地，像滑步或悬空坐",
+      "guard": "hips 同时后移（Z 约 -0.35m）配合大腿前抬，脚高保持近地面、脚速嫌疑不超阈值"
+    },
+    {
+      "id": "stiff-knees",
+      "description": "膝盖弯曲不足，看起来像半蹲或弯腰",
+      "guard": "knee-flexion(left/right) >= 70°"
+    },
+    {
+      "id": "too-low-hips",
+      "description": "hips 下沉过多会穿地或坐姿过低",
+      "guard": "hips-height <= 0.6（坐下）；stand-up 需 hips-height-max >= 0.8"
+    }
+  ]
+}

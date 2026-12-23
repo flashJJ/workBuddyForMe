@@ -73,6 +73,95 @@ test('please 负例：掌心反向/手指朝下时探针判伪', { skip: !fs.exi
   assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'finger-direction'), 'expectation finger-direction-up 应 unmet');
 });
 
+test('nuzzle：静态检查与双 rig 语义/expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
+  const motion = loadSource('nuzzle');
+  const { file, buffer } = bakeToTemp(t, motion, 'wbfm-nuzzle-');
+  const inspect = inspectVrmaBuffer(buffer, { file: 'nuzzle.vrma' });
+  assert.equal(inspect.ok, true, inspect.errors.join('; '));
+  assert.equal(inspect.animations[0].duration, 2.6);
+  assert.equal(inspect.humanoidBones, 55);
+
+  for (const modelFile of [VRM0, VRM1]) {
+    const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-24T00:00:00.000Z' });
+    assert.equal(report.summary.errors, 0);
+    assert.equal(report.summary.warnings, 0, `${report.vrm.rig} 不应有 warning`);
+    assert.equal(report.findings.some((f) => f.ruleId === 'semantic-unmet'), false);
+    assert.equal(report.findings.some((f) => f.ruleId === 'expectation-unmet'), false);
+    assert.ok(report.findings.some((f) => f.ruleId === 'semantic-met' && f.metricId === 'expression-weight'));
+    for (const side of ['left', 'right']) {
+      const height = report.metrics.find((m) => m.metricId === 'hand-height-relative-head-m' && m.side === side);
+      assert.ok(height && height.max >= -0.35, `${report.vrm.rig} ${side} 手未抬到胸前`);
+    }
+    const happy = report.metrics.find((m) => m.metricId === 'expression-weight' && m.side === 'happy');
+    assert.ok(happy && happy.max >= 0.5, `${report.vrm.rig} happy 表情权重不足`);
+  }
+});
+
+test('sit-down：hips 位移烘焙与双 rig expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
+  const motion = loadSource('sit-down');
+  const { file, buffer } = bakeToTemp(t, motion, 'wbfm-sit-down-');
+  const inspect = inspectVrmaBuffer(buffer, { file: 'sit-down.vrma' });
+  assert.equal(inspect.ok, true, inspect.errors.join('; '));
+  assert.equal(inspect.animations[0].duration, 2.2);
+  assert.equal(inspect.tracks.translations, 1);
+
+  for (const modelFile of [VRM0, VRM1]) {
+    const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-24T00:00:00.000Z' });
+    assert.equal(report.summary.errors, 0);
+    assert.equal(report.summary.warnings, 0, `${report.vrm.rig} 不应有 warning`);
+    assert.equal(report.findings.some((f) => f.ruleId === 'expectation-unmet'), false);
+    const hips = report.metrics.find((m) => m.metricId === 'hips-height-m');
+    assert.ok(hips && hips.min <= 0.6, `${report.vrm.rig} hips 未降低`);
+    for (const side of ['left', 'right']) {
+      const knee = report.metrics.find((m) => m.metricId === 'knee-flexion-deg' && m.side === side);
+      assert.ok(knee && knee.max >= 70, `${report.vrm.rig} ${side} 膝盖弯曲不足`);
+    }
+  }
+});
+
+test('stand-up：hips 回正与双 rig expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
+  const motion = loadSource('stand-up');
+  const { file, buffer } = bakeToTemp(t, motion, 'wbfm-stand-up-');
+  const inspect = inspectVrmaBuffer(buffer, { file: 'stand-up.vrma' });
+  assert.equal(inspect.ok, true, inspect.errors.join('; '));
+  assert.equal(inspect.animations[0].duration, 2);
+  assert.equal(inspect.tracks.translations, 1);
+
+  for (const modelFile of [VRM0, VRM1]) {
+    const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-24T00:00:00.000Z' });
+    assert.equal(report.summary.errors, 0);
+    assert.equal(report.summary.warnings, 0, `${report.vrm.rig} 不应有 warning`);
+    assert.equal(report.findings.some((f) => f.ruleId === 'expectation-unmet'), false);
+    const hips = report.metrics.find((m) => m.metricId === 'hips-height-m');
+    assert.ok(hips && hips.max >= 0.8, `${report.vrm.rig} hips 未回到站立高度`);
+    for (const side of ['left', 'right']) {
+      const knee = report.metrics.find((m) => m.metricId === 'knee-flexion-deg' && m.side === side);
+      assert.ok(knee && knee.max >= 70, `${report.vrm.rig} ${side} 膝盖弯曲不足`);
+    }
+  }
+});
+
+test('nuzzle 负例：缺少 happy 表情时探针判伪', { skip: !fs.existsSync(VRM0) }, async (t) => {
+  const motion = structuredClone(loadSource('nuzzle'));
+  delete motion.expressions;
+  const { file } = bakeToTemp(t, motion, 'wbfm-nuzzle-neg-');
+  const report = await analyzeVrmaJoints({ vrmFile: VRM0, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-24T00:00:00.000Z' });
+  assert.ok(report.findings.some((f) => f.ruleId === 'semantic-unmet' && f.metricId === 'expression-weight'));
+  assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'expression-weight'));
+});
+
+test('sit-down 负例：没有 hips 位移与屈膝时 expectations 判伪', { skip: !fs.existsSync(VRM0) }, async (t) => {
+  const motion = structuredClone(loadSource('sit-down'));
+  delete motion.translations;
+  for (const bone of ['leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg']) {
+    for (const key of motion.tracks[bone]) key.rotation = [0, 0, 0];
+  }
+  const { file } = bakeToTemp(t, motion, 'wbfm-sit-down-neg-');
+  const report = await analyzeVrmaJoints({ vrmFile: VRM0, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-24T00:00:00.000Z' });
+  assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'hips-height-m'));
+  assert.ok(report.findings.some((f) => f.ruleId === 'expectation-unmet' && f.metricId === 'knee-flexion-deg'));
+});
+
 test('dejected：静态检查与双 rig 语义/expectations 全通过', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
   const motion = loadSource('dejected');
   const { file, buffer } = bakeToTemp(t, motion, 'wbfm-dejected-');

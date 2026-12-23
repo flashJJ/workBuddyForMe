@@ -51,10 +51,10 @@ test('schema.json 可解析且与校验器版本一致', () => {
   assert.deepEqual(Object.keys(schema.$defs).sort(), ['antiPattern', 'parameter', 'phase', 'rigSolution', 'target']);
 });
 
-test('默认目录：三个原型均为 active，targets 指标全部已校准', () => {
+test('默认目录：五个原型均为 active，targets 指标全部已校准', () => {
   const recipes = loadRecipes();
-  assert.equal(recipes.length, 3);
-  assert.deepEqual(recipes.map((recipe) => recipe.id), ['dejected-posture', 'raised-hand-gesture', 'two-hand-contact']);
+  assert.equal(recipes.length, 5);
+  assert.deepEqual(recipes.map((recipe) => recipe.id), ['dejected-posture', 'nuzzle-affection', 'raised-hand-gesture', 'sit-transition', 'two-hand-contact']);
   for (const recipe of recipes) {
     assert.equal(recipe.schemaVersion, RECIPE_SCHEMA_VERSION);
     assert.equal(recipe.status, 'active');
@@ -102,6 +102,28 @@ test('dejected-posture：低落姿态字段完整', () => {
   assert.deepEqual(recipe.antiPatterns.map((pattern) => pattern.id), ['neck-only-drop', 'arms-raised', 'stiff-face', 'over-bow', 'fast-nod']);
 });
 
+test('nuzzle-affection：依偎亲昵字段完整', () => {
+  const recipe = getRecipe('nuzzle-affection');
+  assert.ok(recipe.relatedActions.includes('self.emotion.nuzzle'));
+  assert.equal(recipe.semantic.intent, 'nuzzle-affection');
+  assert.equal(recipe.semantic.emotion.preset, 'happy');
+  assert.deepEqual(recipe.targets.map((target) => target.metric), ['hand-height-relative-head', 'hand-height-relative-head', 'expression-weight']);
+  assert.deepEqual(recipe.phases.map((phase) => phase.id), ['rest', 'nuzzle', 'recover']);
+  assert.equal(recipe.solvedByRig.vrm0.reference, 'scripts/motion/sources/gesture/nuzzle.json');
+  assert.deepEqual(recipe.solvedByRig.vrm1.anchorBones, recipe.solvedByRig.vrm0.anchorBones);
+  assert.deepEqual(recipe.antiPatterns.map((pattern) => pattern.id), ['arms-too-low', 'head-stiff', 'face-flat']);
+});
+
+test('sit-transition：坐下/站起过渡字段完整', () => {
+  const recipe = getRecipe('sit-transition');
+  assert.deepEqual(recipe.relatedActions, ['self.posture.sit-down', 'self.posture.stand-up']);
+  assert.deepEqual(recipe.targets.map((target) => target.metric), ['hips-height', 'hips-height-max', 'knee-flexion', 'knee-flexion']);
+  assert.deepEqual(recipe.phases.map((phase) => phase.id), ['rest', 'transition', 'settle']);
+  assert.equal(recipe.solvedByRig.vrm0.reference, 'scripts/motion/sources/gesture/sit-down.json');
+  assert.deepEqual(recipe.solvedByRig.vrm0.anchorBones.leftUpperLeg, [-75, 0, 0]);
+  assert.deepEqual(recipe.antiPatterns.map((pattern) => pattern.id), ['foot-slide', 'stiff-knees', 'too-low-hips']);
+});
+
 test('two-hand-contact：clap 经验字段完整', () => {
   const recipe = getRecipe('two-hand-contact');
   assert.ok(recipe.relatedActions.includes('wbfm-clap'));
@@ -124,13 +146,14 @@ test('查询：tag/relatedAction/status/text 过滤与未知 id 报错', () => {
   assert.deepEqual(queryRecipes({ tag: 'one-hand' }).map((recipe) => recipe.id), ['raised-hand-gesture']);
   assert.deepEqual(queryRecipes({ relatedAction: 'wbfm-clap' }).map((recipe) => recipe.id), ['two-hand-contact']);
   assert.deepEqual(queryRecipes({ relatedAction: 'self.gesture.beckon' }).map((recipe) => recipe.id), ['raised-hand-gesture']);
-  assert.equal(queryRecipes({ status: 'active' }).length, 3);
+  assert.equal(queryRecipes({ status: 'active' }).length, 5);
   assert.equal(queryRecipes({ status: 'draft' }).length, 0);
   assert.deepEqual(queryRecipes({ text: '掌心相向' }).map((recipe) => recipe.id), ['two-hand-contact']);
   assert.deepEqual(queryRecipes({ text: 'BECKON' }).map((recipe) => recipe.id), ['raised-hand-gesture']);
   assert.deepEqual(queryRecipes({ relatedAction: 'self.emotion.dejected' }).map((recipe) => recipe.id), ['dejected-posture']);
+  assert.deepEqual(queryRecipes({ relatedAction: 'self.posture.stand-up' }).map((recipe) => recipe.id), ['sit-transition']);
   assert.equal(queryRecipes({ tag: 'one-hand', relatedAction: 'wbfm-clap' }).length, 0);
-  assert.equal(listRecipes().length, 3);
+  assert.equal(listRecipes().length, 5);
   assert.throws(() => getRecipe('not-exist'), /未知 recipe：not-exist/);
 });
 
