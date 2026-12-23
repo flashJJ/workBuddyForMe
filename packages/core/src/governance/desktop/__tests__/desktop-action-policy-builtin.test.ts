@@ -146,6 +146,8 @@ describe('v7.10 Task 1 TR-1.4：路由↔工具元数据单一来源与 full_acc
         dangerAllow: [...WRITE_TOOLS, '*'],
       },
     });
+    const workspace = process.platform === 'win32' ? 'C:\\ws' : '/ws';
+    const workspaceFile = process.platform === 'win32' ? 'C:\\ws\\f.txt' : '/ws/f.txt';
     for (const tool of WRITE_TOOLS) {
       for (const permission of ['read', 'write', 'danger'] as const) {
         const base = { policy: allowAll, toolName: tool, permission };
@@ -153,7 +155,7 @@ describe('v7.10 Task 1 TR-1.4：路由↔工具元数据单一来源与 full_acc
         expect(evaluateAgentPolicy({ ...base, mode: 'confirm_each' })).toMatchObject({ decision: 'ask', reasonCode: 'MODE_ASK' });
         expect(evaluateAgentPolicy({ ...base, mode: 'smart_approve' }).decision).toBe('ask');
         expect(evaluateAgentPolicy({
-          ...base, mode: 'auto_edits', workspacePath: 'C:\\ws', pathTargets: ['C:\\ws\\f.txt'],
+          ...base, mode: 'auto_edits', workspacePath: workspace, pathTargets: [workspaceFile],
         }).decision).toBe('ask');
         expect(evaluateAgentPolicy({ ...base, mode: 'full_access' }).decision).toBe('allow');
       }
