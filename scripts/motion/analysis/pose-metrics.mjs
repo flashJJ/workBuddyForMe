@@ -132,11 +132,14 @@ function computeSideMetrics(points, side, optionalPoint, headY, groundY) {
     ? [-palmNormal[0], -palmNormal[1], -palmNormal[2]]
     : palmNormal;
 
+  const fingerDir = normalize(sub(handEnd || lowerArm, hand));
+
   return {
     elbowFlexionDeg,
     kneeFlexionDeg,
     wristFlexionDeg,
     palmNormal: palmNormalFixed,
+    fingerDirection: fingerDir ? [round(fingerDir.x), round(fingerDir.y), round(fingerDir.z)] : null,
     handHeightRelativeHeadM: round(hand.y - headY),
     footHeightM: round(foot.y - groundY),
   };
@@ -235,6 +238,7 @@ export function computeJointMetrics(vrm, context = {}) {
     handHeightRelativeHeadM: { left: left.handHeightRelativeHeadM, right: right.handHeightRelativeHeadM },
     handDistanceM: round(distanceBetweenPoints(points.leftHand, points.rightHand)),
     palmNormal: { left: left.palmNormal, right: right.palmNormal },
+    fingerDirection: { left: left.fingerDirection, right: right.fingerDirection },
     palmOpposition: computePalmOpposition(points.leftHand, points.rightHand, left.palmNormal, right.palmNormal),
     handContactHeightM: chestPoint ? round(contactY - chestPoint.y) : null,
     expressionWeights: readExpressionWeights(vrm),

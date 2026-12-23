@@ -186,6 +186,17 @@
       "confidence": "low",
       "sourceRefs": ["vrm-humanoid"],
       "description": "手距进入接触阈值的连续窗口次数；用于核对鼓掌等重复动作的节奏周期，首轮标 calibrationRequired。"
+    },
+    {
+      "metricId": "finger-direction",
+      "probeId": "finger-direction-probe",
+      "jointId": "semantic-action",
+      "sideScope": "all",
+      "valueType": "unitless",
+      "unit": "normalized-y",
+      "confidence": "medium",
+      "sourceRefs": ["vrm-humanoid"],
+      "description": "接触帧手指方向（手腕→中指近端）的单位向量 y 分量；用于避免掌心相向但手指/拇指朝下的观感错误。"
     }
   ],
   "sources": [

@@ -68,6 +68,8 @@ test('新版鼓掌双 rig 语义通过且 expectations 全 met', { skip: !fs.exi
     assert.equal(report.findings.some((finding) => finding.ruleId === 'expectation-unmet'), false);
     assert.ok(report.findings.some((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'palm-opposition'));
     assert.ok(report.findings.some((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'expression-weight'));
+    const fingers = report.findings.find((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'finger-direction');
+    assert.ok(fingers && fingers.evidence.minY >= 0.5, '新版鼓掌手指应朝上');
   }
 });
 

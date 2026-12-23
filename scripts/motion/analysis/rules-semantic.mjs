@@ -246,6 +246,36 @@ export function buildSemanticFindings({ samples = [], semantic } = {}) {
     }
   }
 
+  if (hasBothHands && semantic.contact?.fingers === 'up') {
+    const frames = samples.map((sample, index) => ({ sample, index })).filter(({ sample }) => {
+      const distance = sample.metrics?.handDistanceM;
+      return typeof distance === 'number' && distance <= maxDistance;
+    });
+    const pool = frames.length > 0 ? frames : (closestHandFrame(samples) ? [{ sample: samples[closestHandFrame(samples).frame], index: closestHandFrame(samples).frame }] : []);
+    let best = null;
+    for (const { sample, index } of pool) {
+      const left = sample.metrics?.fingerDirection?.left;
+      const right = sample.metrics?.fingerDirection?.right;
+      if (!Array.isArray(left) || !Array.isArray(right)) continue;
+      const minY = Math.min(left[1], right[1]);
+      if (!best || minY > best.minY) best = { minY, left, right, timeSec: sample.timeSec, frame: index };
+    }
+    if (best) {
+      const met = best.minY >= 0.5;
+      findings.push(
+        semanticFinding({
+          met,
+          metricId: 'finger-direction',
+          side: 'both',
+          timeSec: best.timeSec,
+          frame: best.frame,
+          message: `接触帧手指方向 y 最小 ${best.minY} ${met ? '满足' : '不满足'} 朝上阈值 ≥ 0.5（避免拇指朝下/手背观感）`,
+          evidence: { left: best.left, right: best.right, minY: best.minY, threshold: 0.5 },
+        }),
+      );
+    }
+  }
+
   if (semantic.palmRelation === 'forward') {
     const forward = checkForwardPalm(samples, semantic);
     if (forward) findings.push(forward);

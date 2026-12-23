@@ -90,6 +90,10 @@ test('黄金样本：3 条原创试点双 rig 报告保持稳定契约与语义�
           report.findings.some((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'expression-weight'),
           `${report.vrm.rig} clap 应满足 happy 表情`,
         );
+        const fingers = report.findings.find(
+          (finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'finger-direction',
+        );
+        assert.ok(fingers && fingers.evidence.minY >= 0.5, `${report.vrm.rig} clap 手指应朝上（避免拇指朝下）`);
         const happy = metric(report, 'expression-weight', 'happy');
         assert.ok(happy && happy.max >= 0.6, `${report.vrm.rig} clap happy 权重应达标`);
       },

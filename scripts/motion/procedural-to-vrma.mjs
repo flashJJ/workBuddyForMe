@@ -226,10 +226,14 @@ function validateSemantic(raw) {
     }
     if (typeof contact.axis !== 'string' || !contact.axis.trim()) fail('semantic.contact.axis 必须是非空字符串');
     if (typeof contact.height !== 'string' || !contact.height.trim()) fail('semantic.contact.height 必须是非空字符串');
+    if (contact.fingers !== undefined && !['up', 'forward', 'any'].includes(contact.fingers)) {
+      fail('semantic.contact.fingers 必须是 up | forward | any');
+    }
     semantic.contact = {
       parts: [...contact.parts],
       axis: contact.axis.trim(),
       height: contact.height.trim(),
+      ...(contact.fingers !== undefined ? { fingers: contact.fingers } : {}),
       ...(contact.maxDistanceM !== undefined ? { maxDistanceM: contact.maxDistanceM } : {}),
     };
     if (contact.maxDistanceM !== undefined && !(Number.isFinite(contact.maxDistanceM) && contact.maxDistanceM > 0)) {

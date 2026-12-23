@@ -60,6 +60,18 @@ export const SUPPORTED_EXPECTATIONS = Object.freeze({
     sideMode: 'preset',
     read: (metrics, side) => (metrics?.expressionWeights ? (metrics.expressionWeights[side] ?? 0) : null),
   },
+  'finger-direction-up': {
+    metricId: 'finger-direction',
+    jointId: 'semantic-action',
+    aggregate: 'max',
+    sideMode: 'none',
+    read: (metrics) => {
+      const left = metrics?.fingerDirection?.left;
+      const right = metrics?.fingerDirection?.right;
+      if (!Array.isArray(left) || !Array.isArray(right)) return null;
+      return Math.min(left[1], right[1]);
+    },
+  },
 });
 
 const LEFT_RIGHT = ['left', 'right'];
