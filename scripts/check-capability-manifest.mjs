@@ -20,7 +20,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SHARED = join(ROOT, 'packages', 'shared', 'src');
 
 function read(relPath) {
-  return readFileSync(join(ROOT, relPath), 'utf8');
+  // Windows 检出可能为 CRLF；统一换行后再按 '\n' 解析，避免门禁在 Windows runner 上误报。
+  return readFileSync(join(ROOT, relPath), 'utf8').replace(/\r\n/g, '\n');
 }
 
 function extractArrayStrings(source, startMarker, endMarker = '] as const') {
