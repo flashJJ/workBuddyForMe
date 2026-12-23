@@ -5,6 +5,7 @@
  * `scripts/motion/sources/gesture/`；已通过双 rig 无头探针与仓库内工作台预览。
  * 仅登记 preview/story 可用的单次动作，不进入默认待机池（access 不含 idlePool）。
  * 文件位于 apps/web/public/motions/original/，静态 URL 由 directiveMotionUrl 直出。
+ * v7.31：追加 tremble（害怕发抖）、ok（OK 手势）、count-fingers（数数）三条。
  */
 export const ORIGINAL_BUILTIN_LICENSE = {
   id: 'CC0-1.0',
@@ -85,5 +86,32 @@ export const BUILTIN_ORIGINAL_RECORDS = [
     20576,
     2400,
     'reaction',
+  ),
+  originalRecord(
+    'emotion.tremble',
+    '自创 · 害怕发抖',
+    'self.emotion.tremble.vrma',
+    '67131560693cdb3172e11ac0e3c3db67d1dcedf7968a68537bb934cd36ff4147',
+    20540,
+    2400,
+    'reaction',
+  ),
+  originalRecord(
+    'gesture.ok',
+    '自创 · OK 手势',
+    'self.gesture.ok.vrma',
+    '70abe9c9d170b5c1e7081d9502f84232b1aababcf0d3c9b4c48ba80497508101',
+    20972,
+    2000,
+    'gesture',
+  ),
+  originalRecord(
+    'gesture.count-fingers',
+    '自创 · 数数',
+    'self.gesture.count-fingers.vrma',
+    '34da1f4b32464212ca1a4bd82ad8495c5232ec289849b91358cef0d4e3353249',
+    31824,
+    3000,
+    'gesture',
   ),
 ] as const;
