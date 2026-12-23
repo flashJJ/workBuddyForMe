@@ -395,6 +395,153 @@ exports[`内置场景 golden（M5） > cue 时间线快照 1`] = `
     "beats": [
       {
         "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 10950,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.booth-spin",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 10950,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.booth-jump-clap",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 10375,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.booth-airplane01",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 10950,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.booth-shy-scratch",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 10950,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.booth-wave-both",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 16950,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.booth-look-around",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 7458,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.booth-airplane02",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
         "kind": "line",
       },
     ],
@@ -1355,6 +1502,13 @@ exports[`内置场景 golden（M5） > 场景 id 顺序稳定（新增场景需�
   "moment.hug",
   "moment.tea",
   "moment.desk-work",
+  "easter.booth-spin",
+  "easter.booth-jump-clap",
+  "easter.booth-airplane01",
+  "easter.booth-shy-scratch",
+  "easter.booth-wave-both",
+  "easter.booth-look-around",
+  "easter.booth-airplane02",
   "ambient.whisper",
   "ambient.glance",
   "ambient.shift-weight",
