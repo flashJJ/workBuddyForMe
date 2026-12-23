@@ -117,7 +117,7 @@ function checkOpposedPalms(samples, candidateFrames, semantic, maxDistance) {
       timeSec: best.timeSec,
       frame: best.frame,
       message:
-        `双掌法线点积 ${best.dot}、与手间连线对齐度 ${best.alignment} ` +
+        `双掌法线点积 ${best.dot}、有向对齐度 ${best.alignment}（左掌指向右手、右掌指向左手）` +
         `${met ? '满足' : '不满足'} 相向阈值（dot ≤ ${PALM_DOT_MAX} 且对齐 ≥ ${PALM_ALIGN_MIN}）`,
       evidence: {
         dot: best.dot,

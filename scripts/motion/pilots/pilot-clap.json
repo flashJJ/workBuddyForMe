@@ -39,50 +39,50 @@
   "tracks": {
     "rightUpperArm": [
       { "at": 0, "rotation": [0, 0, 78] },
-      { "at": 300, "rotation": [0, 60, 20], "easing": "easeOut" },
-      { "at": 550, "rotation": [0, 85, 20], "easing": "easeIn" },
-      { "at": 800, "rotation": [0, 60, 20], "easing": "easeInOut" },
-      { "at": 1050, "rotation": [0, 85, 20], "easing": "easeIn" },
-      { "at": 1350, "rotation": [0, 60, 20], "easing": "easeInOut" },
+      { "at": 300, "rotation": [0, 70, 40], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, 90, 40], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, 70, 40], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 90, 40], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, 70, 40], "easing": "easeInOut" },
       { "at": 1800, "rotation": [0, 0, 78], "easing": "easeInOut" }
     ],
     "rightLowerArm": [
       { "at": 0, "rotation": [0, 0, 8] },
-      { "at": 300, "rotation": [0, 20, 0], "easing": "easeOut" },
-      { "at": 550, "rotation": [0, 40, 0], "easing": "easeIn" },
-      { "at": 800, "rotation": [0, 20, 0], "easing": "easeInOut" },
-      { "at": 1050, "rotation": [0, 40, 0], "easing": "easeIn" },
-      { "at": 1350, "rotation": [0, 20, 0], "easing": "easeInOut" },
+      { "at": 300, "rotation": [0, 20, -30], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, 40, -30], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, 20, -30], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 40, -30], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, 20, -30], "easing": "easeInOut" },
       { "at": 1800, "rotation": [0, 0, 8], "easing": "easeInOut" }
     ],
     "rightHand": [
       { "at": 0, "rotation": [0, 0, 0] },
-      { "at": 300, "rotation": [90, 0, 30], "easing": "easeOut" },
-      { "at": 1350, "rotation": [90, 0, 30] },
+      { "at": 300, "rotation": [120, 0, 30], "easing": "easeOut" },
+      { "at": 1350, "rotation": [120, 0, 30] },
       { "at": 1800, "rotation": [0, 0, 0], "easing": "easeInOut" }
     ],
     "leftUpperArm": [
       { "at": 0, "rotation": [0, 0, -78] },
-      { "at": 300, "rotation": [0, -60, -20], "easing": "easeOut" },
-      { "at": 550, "rotation": [0, -85, -20], "easing": "easeIn" },
-      { "at": 800, "rotation": [0, -60, -20], "easing": "easeInOut" },
-      { "at": 1050, "rotation": [0, -85, -20], "easing": "easeIn" },
-      { "at": 1350, "rotation": [0, -60, -20], "easing": "easeInOut" },
+      { "at": 300, "rotation": [0, -70, -40], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, -90, -40], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, -70, -40], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, -90, -40], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, -70, -40], "easing": "easeInOut" },
       { "at": 1800, "rotation": [0, 0, -78], "easing": "easeInOut" }
     ],
     "leftLowerArm": [
       { "at": 0, "rotation": [0, 0, -8] },
-      { "at": 300, "rotation": [0, -20, 0], "easing": "easeOut" },
-      { "at": 550, "rotation": [0, -40, 0], "easing": "easeIn" },
-      { "at": 800, "rotation": [0, -20, 0], "easing": "easeInOut" },
-      { "at": 1050, "rotation": [0, -40, 0], "easing": "easeIn" },
-      { "at": 1350, "rotation": [0, -20, 0], "easing": "easeInOut" },
+      { "at": 300, "rotation": [0, -20, 30], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, -40, 30], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, -20, 30], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, -40, 30], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, -20, 30], "easing": "easeInOut" },
       { "at": 1800, "rotation": [0, 0, -8], "easing": "easeInOut" }
     ],
     "leftHand": [
       { "at": 0, "rotation": [0, 0, 0] },
-      { "at": 300, "rotation": [90, 0, -30], "easing": "easeOut" },
-      { "at": 1350, "rotation": [90, 0, -30] },
+      { "at": 300, "rotation": [120, 0, -30], "easing": "easeOut" },
+      { "at": 1350, "rotation": [120, 0, -30] },
       { "at": 1800, "rotation": [0, 0, 0], "easing": "easeInOut" }
     ]
   }

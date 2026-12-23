@@ -160,7 +160,7 @@ export function readExpressionWeights(vrm) {
   return weights;
 }
 
-/** 计算双掌法线相对方向与手间连线对齐度；缺掌心数据返回 null。 */
+/** 计算双掌法线相对方向与有向对齐度；缺掌心数据返回 null。 */
 export function computePalmOpposition(leftHand, rightHand, leftNormal, rightNormal) {
   const nL = Array.isArray(leftNormal) && leftNormal.length === 3
     ? { x: leftNormal[0], y: leftNormal[1], z: leftNormal[2] }
@@ -171,9 +171,10 @@ export function computePalmOpposition(leftHand, rightHand, leftNormal, rightNorm
   if (!nL || !nR || !leftHand || !rightHand) return null;
   const axis = normalize(sub(rightHand, leftHand));
   if (!axis) return null;
+  // 有向对齐：左掌法线应指向右手（+axis），右掌法线应指向左手（-axis）；不能取绝对值，否则手背相向也会通过。
   return {
     dot: round(dot(nL, nR)),
-    alignment: round(Math.min(Math.abs(dot(nL, axis)), Math.abs(dot(nR, axis)))),
+    alignment: round(Math.min(dot(nL, axis), -dot(nR, axis))),
   };
 }
 

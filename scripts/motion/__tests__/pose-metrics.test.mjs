@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   angleBetweenVectors,
   computeJointMetrics,
+  computePalmOpposition,
   distanceBetweenPoints,
   palmNormalFromPoints,
   sampleClipMetrics,
@@ -86,6 +87,19 @@ test('distanceBetweenPoints 与 palmNormalFromPoints 纯几何正确', () => {
     }),
     null,
   );
+});
+
+test('computePalmOpposition 区分掌心相向与手背相向（有向对齐）', () => {
+  const leftHand = { x: 0.5, y: 1, z: 0.3 };
+  const rightHand = { x: -0.5, y: 1, z: 0.3 };
+  const facing = computePalmOpposition(leftHand, rightHand, [-1, 0, 0], [1, 0, 0]);
+  assert.ok(Math.abs(facing.dot + 1) < 1e-6);
+  assert.ok(Math.abs(facing.alignment - 1) < 1e-6);
+
+  const reversed = computePalmOpposition(leftHand, rightHand, [1, 0, 0], [-1, 0, 0]);
+  assert.ok(Math.abs(reversed.dot + 1) < 1e-6);
+  assert.ok(Math.abs(reversed.alignment + 1) < 1e-6, '手背相向时 dot 同样为 -1，但有向对齐必须为 -1');
+  assert.equal(computePalmOpposition(leftHand, rightHand, null, [1, 0, 0]), null);
 });
 
 test('sampleTimes 生成含末端的等间隔采样', () => {
