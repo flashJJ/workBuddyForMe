@@ -35,6 +35,10 @@ test('beckon：静态检查与双 rig 语义/expectations 全通过', { skip: !f
   const inspect = inspectVrmaBuffer(buffer, { file: 'beckon.vrma' });
   assert.equal(inspect.ok, true, inspect.errors.join('; '));
   assert.equal(inspect.animations[0].duration, 1.6);
+  assert.equal(inspect.humanoidBones, 55);
+  for (const bone of ['rightHand', 'rightIndexProximal', 'rightThumbProximal']) {
+    assert.ok(inspect.animations[0].bones.includes(bone), `缺少手指轨道：${bone}`);
+  }
 
   for (const modelFile of [VRM0, VRM1]) {
     const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-23T00:00:00.000Z' });

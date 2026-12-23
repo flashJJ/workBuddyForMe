@@ -59,12 +59,15 @@ test('生成标准 VRMA：humanoid 映射、帧数、时间轴与 provenance', (
   assert.equal(stats.frames, 30);
   assert.equal(stats.duration, 1);
   assert.equal(stats.tracks, 1);
-  assert.equal(stats.bones, 22);
+  assert.equal(stats.bones, 55);
   assert.deepEqual(json.extensionsUsed, ['VRMC_vrm_animation']);
   assert.equal(json.extensions.VRMC_vrm_animation.specVersion, '1.0');
   const bones = json.extensions.VRMC_vrm_animation.humanoid.humanBones;
   assert.equal(bones.hips.node, 0);
   assert.equal(bones.head.node, json.nodes.findIndex((node) => node.name === 'head'));
+  for (const extra of ['leftEye', 'rightEye', 'jaw', 'rightIndexProximal', 'rightThumbDistal', 'leftLittleDistal']) {
+    assert.ok(bones[extra], `humanoid 缺少扩展骨：${extra}`);
+  }
   assert.equal(json.nodes[0].translation[1], 0.94);
   assert.ok(json.nodes.every((node) => node.rotation === undefined), 'T-pose 静息旋转必须为单位元');
   assert.equal(json.asset.extras.origin, 'self-authored');

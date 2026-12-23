@@ -35,7 +35,7 @@ test('合法 VRMA 通过并输出帧率/时长/骨骼/哈希', () => {
   const report = inspectVrmaBuffer(glb, { file: 'ok.vrma' });
   assert.equal(report.ok, true);
   assert.deepEqual(report.errors, []);
-  assert.equal(report.humanoidBones, 22);
+  assert.equal(report.humanoidBones, 55);
   assert.equal(report.restHipsY, 0.94);
   assert.equal(report.specVersion, '1.0');
   assert.equal(report.animations[0].duration, 0.6);
