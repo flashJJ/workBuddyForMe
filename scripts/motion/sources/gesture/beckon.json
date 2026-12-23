@@ -316,7 +316,7 @@
         "at": 300,
         "rotation": [
           0,
-          -18,
+          -8,
           5
         ]
       },
@@ -324,7 +324,7 @@
         "at": 480,
         "rotation": [
           0,
-          -18,
+          -8,
           65
         ],
         "easing": "easeInOut"
@@ -333,7 +333,7 @@
         "at": 660,
         "rotation": [
           0,
-          -18,
+          -8,
           5
         ],
         "easing": "easeInOut"
@@ -342,7 +342,7 @@
         "at": 840,
         "rotation": [
           0,
-          -18,
+          -8,
           65
         ],
         "easing": "easeInOut"
@@ -351,7 +351,7 @@
         "at": 1020,
         "rotation": [
           0,
-          -18,
+          -8,
           5
         ],
         "easing": "easeInOut"
@@ -360,7 +360,7 @@
         "at": 1300,
         "rotation": [
           0,
-          -18,
+          -8,
           5
         ]
       },
@@ -736,7 +736,7 @@
         "at": 300,
         "rotation": [
           0,
-          8,
+          4,
           5
         ]
       },
@@ -744,7 +744,7 @@
         "at": 480,
         "rotation": [
           0,
-          8,
+          4,
           65
         ],
         "easing": "easeInOut"
@@ -753,7 +753,7 @@
         "at": 660,
         "rotation": [
           0,
-          8,
+          4,
           5
         ],
         "easing": "easeInOut"
@@ -762,7 +762,7 @@
         "at": 840,
         "rotation": [
           0,
-          8,
+          4,
           65
         ],
         "easing": "easeInOut"
@@ -771,7 +771,7 @@
         "at": 1020,
         "rotation": [
           0,
-          8,
+          4,
           5
         ],
         "easing": "easeInOut"
@@ -780,7 +780,7 @@
         "at": 1300,
         "rotation": [
           0,
-          8,
+          4,
           5
         ]
       },
@@ -946,7 +946,7 @@
         "at": 300,
         "rotation": [
           0,
-          18,
+          8,
           5
         ]
       },
@@ -954,7 +954,7 @@
         "at": 480,
         "rotation": [
           0,
-          18,
+          8,
           65
         ],
         "easing": "easeInOut"
@@ -963,7 +963,7 @@
         "at": 660,
         "rotation": [
           0,
-          18,
+          8,
           5
         ],
         "easing": "easeInOut"
@@ -972,7 +972,7 @@
         "at": 840,
         "rotation": [
           0,
-          18,
+          8,
           65
         ],
         "easing": "easeInOut"
@@ -981,7 +981,7 @@
         "at": 1020,
         "rotation": [
           0,
-          18,
+          8,
           5
         ],
         "easing": "easeInOut"
@@ -990,7 +990,7 @@
         "at": 1300,
         "rotation": [
           0,
-          18,
+          8,
           5
         ]
       },
