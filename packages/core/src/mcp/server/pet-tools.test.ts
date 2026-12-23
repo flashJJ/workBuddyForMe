@@ -192,6 +192,27 @@ describe('Pet MCP 工具（v5.7 旧 7 + v6.3 新 5 + v7.7 attention + v7.9 appro
     expect(textOf(result!)).toMatchObject({ reason: 'unknown_capability' });
   });
 
+  it('v7.71 U1-3 P2-4：回执为 aborted 时 MCP 结果 isError 并透出 status/reason', async () => {
+    const aborted: PetPerformanceReceipt = {
+      ...RECEIPT,
+      status: 'aborted',
+      ok: false,
+      reason: 'cancelled',
+    };
+    const client = fakeClient({
+      command: vi.fn(async () => ({
+        ok: true as const,
+        open: true,
+        modelId: 'haru',
+        receipt: aborted,
+      })),
+    });
+    const ctx = createPetMcpContext({ client });
+    const result = await ctx.callTool('pet_act', { kind: 'motion', id: 'motion.wave' });
+    expect(result?.isError).toBe(true);
+    expect(textOf(result!)).toMatchObject({ status: 'aborted', reason: 'cancelled' });
+  });
+
   it('v6.3 M3b：programId 复用节目；缺失时给候选', async () => {
     const program = {
       id: 'pp_tea',

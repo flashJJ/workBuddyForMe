@@ -6,7 +6,8 @@ import { SESSION_PRIORITY } from '@wbfm/shared/schemas';
 import type { PetPresenceState } from '@wbfm/shared/pet';
 import { getPetBridge } from '../../pet-bridge';
 import { registerPetSessionSnapshot } from '@/features/avatar';
-import { performanceSession, type PerformanceSessionRuntime } from '@/features/stage/session';import { usePetPresence } from './use-pet-presence';
+import type { PerformanceSessionRuntime } from '@/features/stage/session';
+import { usePetPresence } from './use-pet-presence';
 
 export interface PetStageRuntime {
   presenceState: PetPresenceState;
@@ -30,10 +31,10 @@ export function usePetStageRuntime(options: {
   quiet: boolean;
   isScriptPlaying?: () => boolean;
   controllerRef: React.RefObject<unknown>;
-  /** PetStage 共享 runtime；缺省保留旧舞台 facade 供独立测试/调用方。 */
-  session?: PerformanceSessionRuntime;
+  /** PetStage 共享 runtime；必填，避免缺省回退全局舞台 facade（U1-2 P2-4）。 */
+  session: PerformanceSessionRuntime;
 }): PetStageRuntime {
-  const session = options.session ?? performanceSession;
+  const session = options.session;
   // v6.13 M4：把会话快照接到 __petDebug.session（avatar 侧只持有 getter，不反向依赖 stage）
   React.useEffect(() => {
     registerPetSessionSnapshot(() => session.getSnapshot());
