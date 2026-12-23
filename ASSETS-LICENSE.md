@@ -50,6 +50,14 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 - 评审：U3-4b 全量动态评审 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均 VRM0/VRM1 `completed/ok`；详见 `apps/web/public/motions/booth/README.md`、`docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json` 与 `docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-sample.json`
 - 排除：6412084 的 `CC0animationidle01`、`CC0animationunknown5`、`CC0animation3airplane05`、`CC0animationruru01` 4 条 >35s 片段因 35s directive 回执超时未通过，不入内置；其余 99 条动态通过但未选入本内置子集，仅保留 U3-1/U3-4 台账候选，不随包分发。
 
+### 内置原创动作（WorkBuddyForMe 自创 CC0）
+
+- 文件：`apps/web/public/motions/original/*.vrma`（`wbfm-wave.vrma`、`wbfm-bow.vrma`、`wbfm-clap.vrma` 共 3 条，随安装包内置，`vrma:original-*`；`access` 仅 `preview,story`，不进入默认待机池）
+- 来源：项目自创关键帧 `scripts/motion/pilots/pilot-{wave,bow,clap}.json`（`origin=self-authored`），经 `scripts/motion/procedural-to-vrma.mjs` 离线烘焙；未读取、未采样任何第三方 VRMA 数据
+- 作者：WorkBuddyForMe
+- 许可：**CC0 1.0**（origin=self-authored；独立于项目代码许可）
+- 评审：静态检查与双 rig 隔离真机动态评审见 `apps/web/public/motions/original/README.md` 与 `docs/plan/archive/v7/v7.71/evidence/original-pilots-dynamic-20261223.json`
+
 ### CMU 动捕片段
 
 - 文件：`apps/web/public/motions/cmu/*.vrma`（idle / stand / stretch / walk 四条，各 3 秒）

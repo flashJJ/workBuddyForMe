@@ -108,7 +108,7 @@ test('拒绝非法动作定义', () => {
 });
 
 test('三条原创试点动作可烘焙并通过静态检查', () => {
-  const expected = { 'pilot.wave': 1.6, 'pilot.bow': 2, 'pilot.clap': 1.8 };
+  const expected = { 'wbfm-wave': 1.6, 'wbfm-bow': 2, 'wbfm-clap': 1.8 };
   const files = fs.readdirSync(PILOTS).filter((name) => name.endsWith('.json')).sort();
   assert.equal(files.length, 3);
   for (const file of files) {

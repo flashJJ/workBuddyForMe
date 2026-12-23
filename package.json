@@ -58,6 +58,7 @@
     "check:ascii": "node scripts/check-ascii-width.mjs",
     "check:env-flags": "node scripts/check-env-flags.mjs",
     "check:assets": "node scripts/assets/check-assets.mjs && node scripts/assets/check-licenses.mjs",
+    "motion:original:build": "node scripts/motion/procedural-to-vrma.mjs scripts/motion/pilots apps/web/public/motions/original",
     "check:surfaces": "node scripts/check-surfaces.mjs --check",
     "check:exports": "node scripts/check-package-exports.mjs",
     "check:e2e-isolation": "node scripts/check-e2e-isolation.mjs",

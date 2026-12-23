@@ -59,17 +59,17 @@ function metrics(vrm, scene, t) {
 }
 
 const CHECKS = {
-  'pilot.wave': (s) => [
+  'wbfm-wave': (s) => [
     ['rest hand below head', s.get(0).handAboveHead < -0.05],
     ['peak hand above head', s.get(0.75).handAboveHead > 0.15],
     ['end hand below head', s.get(1.6).handAboveHead < -0.05],
   ],
-  'pilot.bow': (s) => [
+  'wbfm-bow': (s) => [
     ['rest upright', s.get(0).headTilt < 12],
     ['peak bow tilt > 35deg', s.get(1.0).headTilt > 35],
     ['end upright', s.get(2.0).headTilt < 12],
   ],
-  'pilot.clap': (s) => [
+  'wbfm-clap': (s) => [
     ['rest hands apart', s.get(0).handDistance > 0.25],
     ['open pose apart', s.get(0.3).handDistance > 0.18],
     ['clap closed near 1', s.get(0.55).handDistance < 0.08],
@@ -78,9 +78,9 @@ const CHECKS = {
   ],
 };
 const SAMPLE_TIMES = {
-  'pilot.wave': [0, 0.35, 0.75, 1.4, 1.6],
-  'pilot.bow': [0, 0.8, 1.0, 2.0],
-  'pilot.clap': [0, 0.3, 0.55, 0.8, 1.05, 1.8],
+  'wbfm-wave': [0, 0.35, 0.75, 1.4, 1.6],
+  'wbfm-bow': [0, 0.8, 1.0, 2.0],
+  'wbfm-clap': [0, 0.3, 0.55, 0.8, 1.05, 1.8],
 };
 
 test('三条原创试点 VRMA 在 VRM0 与 VRM1 上均可重定向播放', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async () => {

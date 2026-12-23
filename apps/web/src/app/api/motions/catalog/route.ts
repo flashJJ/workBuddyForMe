@@ -5,7 +5,7 @@ import {
   resolveCatalogRig,
   type UnifiedRig,
 } from '@/features/avatar/motion/catalog';
-import { BUILTIN_BOOTH_RECORDS } from '@/features/avatar/motion';
+import { BUILTIN_MOTION_RECORDS } from '@/features/avatar/motion';
 import { createPetChannelClient } from '@wbfm/core/pet';
 
 export const runtime = 'nodejs';
@@ -39,7 +39,7 @@ export const GET = defineRoute(async ({ request, services }) => {
   const catalog = projectUnifiedMotionCatalog({
     motions: [],
     // v7.71 U3-4/U3-4b：BOOTH CC0 内置资产（BOOTH 8 + 精选 21）与用户导入行一起进入统一目录（DB 行在前）
-    motionAssets: [...services.motions.list(), ...BUILTIN_BOOTH_RECORDS],
+    motionAssets: [...services.motions.list(), ...BUILTIN_MOTION_RECORDS],
     ...(rigResolution.rig ? { rig: rigResolution.rig } : {}),
   });
   return jsonOk({ catalog, rigSource: rigResolution.rigSource });
