@@ -15,7 +15,7 @@ import { BUILTIN_ORIGINAL_RECORDS } from './original';
 describe('v7.27：自创动作内置 VRMA 清单', () => {
   it('4 条自创动作均为 builtin/CC0/approved，可 preview/story，不进 idlePool', () => {
     expect(BUILTIN_ORIGINAL_RECORDS).toHaveLength(4);
-    expect(BUILTIN_MOTION_RECORDS).toHaveLength(33);
+    expect(BUILTIN_MOTION_RECORDS).toHaveLength(40);
     const catalog = projectUnifiedMotionCatalog({
       motions: [],
       motionAssets: [...BUILTIN_ORIGINAL_RECORDS],

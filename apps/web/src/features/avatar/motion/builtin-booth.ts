@@ -7,6 +7,7 @@
  * 文件位于 apps/web/public/motions/booth/，静态 URL 由 directiveMotionUrl 直出。
  */
 import { BUILTIN_BOOTH_ROUND2_RECORDS } from './builtin-booth-round2';
+import { BUILTIN_BOOTH_ROUND3_RECORDS } from './builtin-booth-round3';
 import { BUILTIN_ORIGINAL_RECORDS } from './builtin/original';
 
 export const BOOTH_BUILTIN_PREFIX = 'booth/';
@@ -176,10 +177,11 @@ const BOOTH_ROUND1_RECORDS = [
   },
 ] as const;
 
-/** U3-4 BOOTH 8 + U3-4b 精选 21 条；均随安装包内置，仅 preview/story，不进入默认待机池。 */
+/** U3-4 BOOTH 8 + U3-4b 精选 21 条 + v7.28 候选 7 条；均随安装包内置，仅 preview/story，不进入默认待机池。 */
 export const BUILTIN_BOOTH_RECORDS = [
   ...BOOTH_ROUND1_RECORDS,
   ...BUILTIN_BOOTH_ROUND2_RECORDS,
+  ...BUILTIN_BOOTH_ROUND3_RECORDS,
 ] as const;
 
 /** v7.27：BOOTH 与自创 original 目录均随安装包静态分发。 */

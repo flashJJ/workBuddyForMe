@@ -76,7 +76,7 @@ describe('GET /api/motions/catalog', () => {
       (entry: { distribution: string }) => entry.distribution === 'builtin',
     );
     expect(userEntries).toHaveLength(1);
-    expect(builtinEntries).toHaveLength(33);
+    expect(builtinEntries).toHaveLength(40);
     expect(builtinEntries.every((entry: { id: string; fileRef: string; bundle: { ok: boolean } }) =>
       ((entry.id.startsWith('vrma:booth-') && entry.fileRef.startsWith('booth/')) ||
         (entry.id.startsWith('vrma:self.') && entry.fileRef.startsWith('original/'))) &&
@@ -156,8 +156,8 @@ describe('GET /api/motions/catalog', () => {
     expect(catalog.entries.filter(
       (entry: { distribution: string }) => entry.distribution === 'user-import',
     )).toEqual([]);
-    expect(catalog.entries).toHaveLength(33);
-    expect(catalog.stats.total).toBe(33);
+    expect(catalog.entries).toHaveLength(40);
+    expect(catalog.stats.total).toBe(40);
     expect(catalog.entries.some((entry: { legacyIds: string[] }) =>
       entry.legacyIds.includes(`motion:${motion.fileRef}`),
     )).toBe(false);

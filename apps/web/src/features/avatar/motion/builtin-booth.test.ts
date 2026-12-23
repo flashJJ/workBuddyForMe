@@ -11,17 +11,17 @@ import {
 } from './builtin-booth';
 import { BUILTIN_BOOTH_ROUND2_RECORDS } from './builtin-booth-round2';
 
-describe('v7.71 U3-4/U3-4b：BOOTH CC0 内置 VRMA 清单', () => {
-  it('29 项（BOOTH 8 + CC0 精选 21）均为 builtin/CC0/approved，可打包、可 story/preview，不进 idlePool', () => {
-    expect(BUILTIN_BOOTH_RECORDS).toHaveLength(29);
+describe('v7.71 U3-4/U3-4b + v7.28 round3：BOOTH CC0 内置 VRMA 清单', () => {
+  it('36 项（BOOTH 8 + CC0 精选 21 + 候选 7）均为 builtin/CC0/approved，可打包、可 story/preview，不进 idlePool', () => {
+    expect(BUILTIN_BOOTH_RECORDS).toHaveLength(36);
     expect(BUILTIN_BOOTH_ROUND2_RECORDS).toHaveLength(21);
     const catalog = projectUnifiedMotionCatalog({
       motions: [],
       motionAssets: [...BUILTIN_BOOTH_RECORDS],
       rig: 'vrm1',
     });
-    expect(catalog.entries).toHaveLength(29);
-    expect(catalog.stats.byDistribution.builtin).toBe(29);
+    expect(catalog.entries).toHaveLength(36);
+    expect(catalog.stats.byDistribution.builtin).toBe(36);
     for (const entry of catalog.entries) {
       expect(entry).toMatchObject({
         sourceKind: 'vrma',
@@ -57,8 +57,8 @@ describe('v7.71 U3-4/U3-4b：BOOTH CC0 内置 VRMA 清单', () => {
   });
 
   it('静态文件与清单 checksum/ byteLength 一致，且 URL 直出 public 动作', () => {
-    expect(new Set(BUILTIN_BOOTH_RECORDS.map((record) => record.canonicalId)).size).toBe(29);
-    expect(new Set(BUILTIN_BOOTH_RECORDS.map((record) => record.fileRef)).size).toBe(29);
+    expect(new Set(BUILTIN_BOOTH_RECORDS.map((record) => record.canonicalId)).size).toBe(36);
+    expect(new Set(BUILTIN_BOOTH_RECORDS.map((record) => record.fileRef)).size).toBe(36);
     for (const record of BUILTIN_BOOTH_RECORDS) {
       const file = join(process.cwd(), 'public', 'motions', record.fileRef);
       const buffer = readFileSync(file);
