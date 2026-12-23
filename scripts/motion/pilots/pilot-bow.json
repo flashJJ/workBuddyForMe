@@ -1,0 +1,47 @@
+{
+  "id": "pilot.bow",
+  "title": "Pilot Bow（原创鞠躬）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创鞠躬：垂臂 → 脊柱/胸/上胸/颈/头逐节前倾 → 停顿 → 回正；用于验证躯干链累积旋转。",
+  "fps": 30,
+  "durationMs": 2000,
+  "loop": false,
+  "tracks": {
+    "leftUpperArm": [{ "at": 0, "rotation": [0, 0, -78] }],
+    "leftLowerArm": [{ "at": 0, "rotation": [0, 0, -8] }],
+    "rightUpperArm": [{ "at": 0, "rotation": [0, 0, 78] }],
+    "rightLowerArm": [{ "at": 0, "rotation": [0, 0, 8] }],
+    "spine": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 800, "rotation": [18, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [18, 0, 0] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "chest": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 800, "rotation": [14, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [14, 0, 0] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "upperChest": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 800, "rotation": [10, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [10, 0, 0] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "neck": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 800, "rotation": [10, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [10, 0, 0] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "head": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 800, "rotation": [6, 0, 0], "easing": "easeOut" },
+      { "at": 1200, "rotation": [6, 0, 0] },
+      { "at": 2000, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ]
+  }
+}

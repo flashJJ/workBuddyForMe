@@ -1,0 +1,47 @@
+{
+  "id": "pilot.wave",
+  "title": "Pilot Wave（原创挥手）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创右手挥手：垂臂 → 抬臂 → 前臂左右摆动两次 → 放下；用于验证关键帧→VRMA 烘焙与双 rig 重定向。",
+  "fps": 30,
+  "durationMs": 1600,
+  "loop": false,
+  "tracks": {
+    "leftUpperArm": [{ "at": 0, "rotation": [0, 0, -78] }],
+    "leftLowerArm": [{ "at": 0, "rotation": [0, 0, -8] }],
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 350, "rotation": [0, 0, -70], "easing": "easeOut" },
+      { "at": 1400, "rotation": [0, 0, -70] },
+      { "at": 1600, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 350, "rotation": [0, 0, -25], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, 0, -5], "easing": "easeInOut" },
+      { "at": 750, "rotation": [0, 0, -40], "easing": "easeInOut" },
+      { "at": 950, "rotation": [0, 0, -5], "easing": "easeInOut" },
+      { "at": 1150, "rotation": [0, 0, -40], "easing": "easeInOut" },
+      { "at": 1350, "rotation": [0, 0, -25], "easing": "easeInOut" },
+      { "at": 1600, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "rightHand": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 350, "rotation": [0, 0, 0] },
+      { "at": 550, "rotation": [0, 0, -8], "easing": "easeInOut" },
+      { "at": 750, "rotation": [0, 0, 8], "easing": "easeInOut" },
+      { "at": 950, "rotation": [0, 0, -8], "easing": "easeInOut" },
+      { "at": 1150, "rotation": [0, 0, 8], "easing": "easeInOut" },
+      { "at": 1350, "rotation": [0, 0, 0], "easing": "easeInOut" },
+      { "at": 1600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ],
+    "head": [
+      { "at": 0, "rotation": [0, 0, 0] },
+      { "at": 400, "rotation": [0, -4, -3], "easing": "easeOut" },
+      { "at": 1200, "rotation": [0, -4, -3] },
+      { "at": 1600, "rotation": [0, 0, 0], "easing": "easeInOut" }
+    ]
+  }
+}

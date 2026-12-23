@@ -1,0 +1,49 @@
+{
+  "id": "pilot.clap",
+  "title": "Pilot Clap（原创鼓掌）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "原创鼓掌：垂臂 → 双臂前抬 → 双手合拢/张开两次 → 放下；用于验证左右对称手臂与手距变化。",
+  "fps": 30,
+  "durationMs": 1800,
+  "loop": false,
+  "tracks": {
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 300, "rotation": [0, 65, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, 80, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, 65, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 80, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, 65, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 300, "rotation": [0, 35, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, 55, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, 35, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 55, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, 35, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 300, "rotation": [0, -65, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, -80, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, -65, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, -80, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, -65, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, -78], "easing": "easeInOut" }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 300, "rotation": [0, -35, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, -55, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, -35, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, -55, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, -35, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, -8], "easing": "easeInOut" }
+    ]
+  }
+}
