@@ -41,6 +41,9 @@ describe('v7.29 低频 BOOTH 候选彩蛋场戏', () => {
       'easter.booth-look-around': 'vrma:booth-r3-look-around',
       'easter.booth-airplane01': 'vrma:booth-r3-airplane01',
       'easter.booth-airplane02': 'vrma:booth-r3-airplane02',
+      'easter.self-tremble': 'vrma:self.emotion.tremble',
+      'easter.self-ok': 'vrma:self.gesture.ok',
+      'easter.self-count-fingers': 'vrma:self.gesture.count-fingers',
     };
     for (const [sceneId, motion] of Object.entries(expected)) {
       const { motion: motions } = play(sceneId);

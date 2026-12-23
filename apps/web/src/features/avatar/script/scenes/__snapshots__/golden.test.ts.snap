@@ -542,6 +542,69 @@ exports[`内置场景 golden（M5） > cue 时间线快照 1`] = `
     "beats": [
       {
         "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 2400,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.self-tremble",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 2000,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.self-ok",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
+        "kind": "look",
+      },
+      {
+        "at": 0,
+        "kind": "motion",
+      },
+      {
+        "at": 0,
+        "kind": "expression",
+      },
+      {
+        "at": 3000,
+        "kind": "look",
+      },
+    ],
+    "id": "easter.self-count-fingers",
+  },
+  {
+    "beats": [
+      {
+        "at": 0,
         "kind": "line",
       },
     ],
@@ -1509,6 +1572,9 @@ exports[`内置场景 golden（M5） > 场景 id 顺序稳定（新增场景需�
   "easter.booth-wave-both",
   "easter.booth-look-around",
   "easter.booth-airplane02",
+  "easter.self-tremble",
+  "easter.self-ok",
+  "easter.self-count-fingers",
   "ambient.whisper",
   "ambient.glance",
   "ambient.shift-weight",

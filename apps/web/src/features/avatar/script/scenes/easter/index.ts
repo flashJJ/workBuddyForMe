@@ -7,7 +7,7 @@
 import type { Scene } from '@wbfm/shared/schemas';
 
 type EasterTrigger = 'touch::body::double' | 'touch::head::longpress' | 'touch::body::longpress';
-type EasterExpressionTag = 'joy' | 'smirk' | 'surprise';
+type EasterExpressionTag = 'joy' | 'smirk' | 'surprise' | 'fear';
 
 function easterScene(options: {
   id: string;
@@ -89,6 +89,27 @@ export const EASTER_EGG_SCENES: readonly Scene[] = [
     trigger: 'touch::body::longpress',
     motion: 'vrma:booth-r3-airplane02',
     durationMs: 7458,
+    expression: { tag: 'joy', holdMs: 2000 },
+  }),
+  easterScene({
+    id: 'easter.self-tremble',
+    trigger: 'touch::body::longpress',
+    motion: 'vrma:self.emotion.tremble',
+    durationMs: 2400,
+    expression: { tag: 'fear', holdMs: 2400 },
+  }),
+  easterScene({
+    id: 'easter.self-ok',
+    trigger: 'touch::body::double',
+    motion: 'vrma:self.gesture.ok',
+    durationMs: 2000,
+    expression: { tag: 'joy', holdMs: 2000 },
+  }),
+  easterScene({
+    id: 'easter.self-count-fingers',
+    trigger: 'touch::body::longpress',
+    motion: 'vrma:self.gesture.count-fingers',
+    durationMs: 3000,
     expression: { tag: 'joy', holdMs: 2000 },
   }),
 ];
