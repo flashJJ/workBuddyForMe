@@ -6,6 +6,7 @@
  * 仅登记 preview/story 可用的单次动作，不进入默认待机池（access 不含 idlePool）。
  * 文件位于 apps/web/public/motions/original/，静态 URL 由 directiveMotionUrl 直出。
  * v7.31：追加 tremble（害怕发抖）、ok（OK 手势）、count-fingers（数数）三条。
+ * v7.32：追加 nuzzle（依偎/蹭蹭）、sit-down（坐下过渡）、stand-up（站起过渡）三条。
  */
 export const ORIGINAL_BUILTIN_LICENSE = {
   id: 'CC0-1.0',
@@ -112,6 +113,33 @@ export const BUILTIN_ORIGINAL_RECORDS = [
     '34da1f4b32464212ca1a4bd82ad8495c5232ec289849b91358cef0d4e3353249',
     31824,
     3000,
+    'gesture',
+  ),
+  originalRecord(
+    'emotion.nuzzle',
+    '自创 · 依偎/蹭蹭',
+    'self.emotion.nuzzle.vrma',
+    '1c9ddbe50b267d10f92f7742699768cd7ab003dde328b67ae6777ade8a458258',
+    21556,
+    2600,
+    'reaction',
+  ),
+  originalRecord(
+    'posture.sit-down',
+    '自创 · 坐下（过渡）',
+    'self.posture.sit-down.vrma',
+    '1160b6cd2999ffd24c9040f06f01b770ea01b73af7d817575653ef0ca689240a',
+    23304,
+    2200,
+    'gesture',
+  ),
+  originalRecord(
+    'posture.stand-up',
+    '自创 · 站起（过渡）',
+    'self.posture.stand-up.vrma',
+    'f57b6c1eed8ea38266963a1c4d76e97c3e618bdde3831f61515e3c1f53e1c3fa',
+    21944,
+    2000,
     'gesture',
   ),
 ] as const;

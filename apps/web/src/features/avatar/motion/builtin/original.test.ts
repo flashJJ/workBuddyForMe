@@ -12,10 +12,10 @@ import {
 } from '../builtin-booth';
 import { BUILTIN_ORIGINAL_RECORDS } from './original';
 
-describe('v7.27 + v7.31：自创动作内置 VRMA 清单', () => {
-  it('7 条自创动作均为 builtin/CC0/approved，可 preview/story，不进 idlePool', () => {
-    expect(BUILTIN_ORIGINAL_RECORDS).toHaveLength(7);
-    expect(BUILTIN_MOTION_RECORDS).toHaveLength(43);
+describe('v7.27 + v7.31 + v7.32：自创动作内置 VRMA 清单', () => {
+  it('10 条自创动作均为 builtin/CC0/approved，可 preview/story，不进 idlePool', () => {
+    expect(BUILTIN_ORIGINAL_RECORDS).toHaveLength(10);
+    expect(BUILTIN_MOTION_RECORDS).toHaveLength(46);
     expect(BUILTIN_ORIGINAL_RECORDS.map((record) => record.canonicalId)).toEqual([
       'vrma:self.gesture.beckon',
       'vrma:self.gesture.please',
@@ -24,14 +24,17 @@ describe('v7.27 + v7.31：自创动作内置 VRMA 清单', () => {
       'vrma:self.emotion.tremble',
       'vrma:self.gesture.ok',
       'vrma:self.gesture.count-fingers',
+      'vrma:self.emotion.nuzzle',
+      'vrma:self.posture.sit-down',
+      'vrma:self.posture.stand-up',
     ]);
     const catalog = projectUnifiedMotionCatalog({
       motions: [],
       motionAssets: [...BUILTIN_ORIGINAL_RECORDS],
       rig: 'vrm1',
     });
-    expect(catalog.entries).toHaveLength(7);
-    expect(catalog.stats.byDistribution.builtin).toBe(7);
+    expect(catalog.entries).toHaveLength(10);
+    expect(catalog.stats.byDistribution.builtin).toBe(10);
     for (const entry of catalog.entries) {
       expect(entry).toMatchObject({
         sourceKind: 'vrma',
@@ -67,8 +70,8 @@ describe('v7.27 + v7.31：自创动作内置 VRMA 清单', () => {
   });
 
   it('静态文件与清单 checksum/ byteLength 一致，URL 直出 public 动作且可解析', () => {
-    expect(new Set(BUILTIN_ORIGINAL_RECORDS.map((record) => record.canonicalId)).size).toBe(7);
-    expect(new Set(BUILTIN_ORIGINAL_RECORDS.map((record) => record.fileRef)).size).toBe(7);
+    expect(new Set(BUILTIN_ORIGINAL_RECORDS.map((record) => record.canonicalId)).size).toBe(10);
+    expect(new Set(BUILTIN_ORIGINAL_RECORDS.map((record) => record.fileRef)).size).toBe(10);
     for (const record of BUILTIN_ORIGINAL_RECORDS) {
       const file = join(process.cwd(), 'public', 'motions', record.fileRef);
       const buffer = readFileSync(file);
@@ -89,7 +92,10 @@ describe('v7.27 + v7.31：自创动作内置 VRMA 清单', () => {
       if (resolved.ok) expect(resolved.entry.fileRef).toBe(record.fileRef);
     }
     expect(resolvePlayableEntry(catalog, 'vrma:self.gesture.beckon', 'live2d', 'preview').ok).toBe(false);
-    for (const canonicalId of ['vrma:self.emotion.tremble', 'vrma:self.gesture.ok', 'vrma:self.gesture.count-fingers']) {
+    for (const canonicalId of [
+      'vrma:self.emotion.tremble', 'vrma:self.gesture.ok', 'vrma:self.gesture.count-fingers',
+      'vrma:self.emotion.nuzzle', 'vrma:self.posture.sit-down', 'vrma:self.posture.stand-up',
+    ]) {
       const resolved = resolvePlayableEntry(catalog, canonicalId, 'vrm1', 'story');
       expect(resolved.ok).toBe(true);
     }
