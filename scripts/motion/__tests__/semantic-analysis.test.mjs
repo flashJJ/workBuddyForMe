@@ -14,6 +14,7 @@ const ROOT = path.resolve(HERE, '../../..');
 const VRM0 = path.join(ROOT, 'apps/web/public/vrm/models/xuetuan.vrm');
 const VRM1 = path.join(ROOT, 'apps/web/scripts/fixtures/vrm/VRM1_Constraint_Twist_Sample.vrm');
 const PILOT_CLAP = path.resolve(HERE, '../pilots/pilot-clap.json');
+const LEGACY_CLAP = path.resolve(HERE, 'fixtures/clap-legacy-wrong-palms.json');
 
 const CLAP_SEMANTIC = {
   intent: 'clap-approval',
@@ -33,7 +34,7 @@ function writeTempVrma(motion, prefix = 'wbfm-semantic-') {
 }
 
 test('旧版鼓掌被语义探针判伪：掌心不相对且无开心表情', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
-  const motion = JSON.parse(fs.readFileSync(PILOT_CLAP, 'utf8'));
+  const motion = JSON.parse(fs.readFileSync(LEGACY_CLAP, 'utf8'));
   const { dir, file } = writeTempVrma({ ...motion, semantic: CLAP_SEMANTIC });
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
@@ -52,6 +53,21 @@ test('旧版鼓掌被语义探针判伪：掌心不相对且无开心表情', { 
     const distance = report.findings.find((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'hand-distance-m');
     assert.ok(distance, '旧 clap 手距本身应满足接触阈值（证明仅靠手距会漏检）');
     assert.match(formatMarkdownSummary(report), /semantic-unmet/);
+  }
+});
+
+test('新版鼓掌双 rig 语义通过且 expectations 全 met', { skip: !fs.existsSync(VRM0) || !fs.existsSync(VRM1) }, async (t) => {
+  const motion = JSON.parse(fs.readFileSync(PILOT_CLAP, 'utf8'));
+  const { dir, file } = writeTempVrma(motion);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  for (const modelFile of [VRM0, VRM1]) {
+    const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile: file, sampleFps: 30, generatedAt: '2026-12-23T00:00:00.000Z' });
+    assert.equal(report.summary.errors, 0);
+    assert.equal(report.findings.some((finding) => finding.ruleId === 'semantic-unmet'), false);
+    assert.equal(report.findings.some((finding) => finding.ruleId === 'expectation-unmet'), false);
+    assert.ok(report.findings.some((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'palm-opposition'));
+    assert.ok(report.findings.some((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'expression-weight'));
   }
 });
 

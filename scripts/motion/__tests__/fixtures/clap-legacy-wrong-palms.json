@@ -1,0 +1,49 @@
+{
+  "id": "legacy-clap-wrong-palms",
+  "title": "Legacy Clap（旧版反例：掌心上下相对、无表情）",
+  "origin": "self-authored",
+  "license": "CC0-1.0",
+  "author": "WorkBuddyForMe",
+  "description": "v7.24 语义探针负例：手距接近 0 但两掌上下相对且没有 happy 表情，用于证明仅靠手距会漏检。",
+  "fps": 30,
+  "durationMs": 1800,
+  "loop": false,
+  "tracks": {
+    "rightUpperArm": [
+      { "at": 0, "rotation": [0, 0, 78] },
+      { "at": 300, "rotation": [0, 65, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, 80, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, 65, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 80, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, 65, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, 78], "easing": "easeInOut" }
+    ],
+    "rightLowerArm": [
+      { "at": 0, "rotation": [0, 0, 8] },
+      { "at": 300, "rotation": [0, 35, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, 55, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, 35, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, 55, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, 35, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, 8], "easing": "easeInOut" }
+    ],
+    "leftUpperArm": [
+      { "at": 0, "rotation": [0, 0, -78] },
+      { "at": 300, "rotation": [0, -65, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, -80, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, -65, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, -80, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, -65, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, -78], "easing": "easeInOut" }
+    ],
+    "leftLowerArm": [
+      { "at": 0, "rotation": [0, 0, -8] },
+      { "at": 300, "rotation": [0, -35, 0], "easing": "easeOut" },
+      { "at": 550, "rotation": [0, -55, 0], "easing": "easeIn" },
+      { "at": 800, "rotation": [0, -35, 0], "easing": "easeInOut" },
+      { "at": 1050, "rotation": [0, -55, 0], "easing": "easeIn" },
+      { "at": 1350, "rotation": [0, -35, 0], "easing": "easeInOut" },
+      { "at": 1800, "rotation": [0, 0, -8], "easing": "easeInOut" }
+    ]
+  }
+}

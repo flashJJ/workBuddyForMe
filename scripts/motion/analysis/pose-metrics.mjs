@@ -126,11 +126,17 @@ function computeSideMetrics(points, side, optionalPoint, headY, groundY) {
     ? round(angleBetweenVectors(sub(hand, lowerArm), sub(handEnd, hand)))
     : null;
 
+  const palmNormal = palmNormalFromPoints({ hand, middleProximal, indexProximal, littleProximal });
+  // 统一左右掌心法线符号：T-pose 双掌应同向朝下（-Y），左手指序镜像会翻转叉积符号。
+  const palmNormalFixed = side === 'left' && palmNormal
+    ? [-palmNormal[0], -palmNormal[1], -palmNormal[2]]
+    : palmNormal;
+
   return {
     elbowFlexionDeg,
     kneeFlexionDeg,
     wristFlexionDeg,
-    palmNormal: palmNormalFromPoints({ hand, middleProximal, indexProximal, littleProximal }),
+    palmNormal: palmNormalFixed,
     handHeightRelativeHeadM: round(hand.y - headY),
     footHeightM: round(foot.y - groundY),
   };

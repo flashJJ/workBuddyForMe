@@ -34,9 +34,9 @@ function metric(report, metricId, side) {
   return report.metrics.find((item) => item.metricId === metricId && item.side === side);
 }
 
-function assertStableContract(report, { expectProvenanceWarning }) {
+function assertStableContract(report, { expectProvenanceWarning, calibrationRequired = 1 }) {
   assert.equal(report.summary.errors, 0);
-  assert.equal(report.summary.calibrationRequired, 1);
+  assert.equal(report.summary.calibrationRequired, calibrationRequired);
   if (expectProvenanceWarning) {
     assert.equal(report.summary.warnings, 1);
     const warnings = report.findings.filter((finding) => finding.severity === 'warning');
@@ -77,9 +77,21 @@ test('黄金样本：3 条原创试点双 rig 报告保持稳定契约与语义�
     },
     {
       id: 'wbfm-clap',
+      calibrationRequired: 2,
       assert: (report) => {
         const distance = metric(report, 'hand-distance-m', 'both');
-        assert.ok(distance && distance.min < 0.05, `${report.vrm.rig} clap 双手应合拢`);
+        assert.ok(distance && distance.min < 0.03, `${report.vrm.rig} clap 双手应合拢`);
+        assert.equal(report.findings.some((finding) => finding.ruleId === 'semantic-unmet'), false);
+        assert.ok(
+          report.findings.some((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'palm-opposition'),
+          `${report.vrm.rig} clap 应满足掌心相向`,
+        );
+        assert.ok(
+          report.findings.some((finding) => finding.ruleId === 'semantic-met' && finding.metricId === 'expression-weight'),
+          `${report.vrm.rig} clap 应满足 happy 表情`,
+        );
+        const happy = metric(report, 'expression-weight', 'happy');
+        assert.ok(happy && happy.max >= 0.6, `${report.vrm.rig} clap happy 权重应达标`);
       },
     },
   ];
@@ -92,7 +104,10 @@ test('黄金样本：3 条原创试点双 rig 报告保持稳定契约与语义�
     for (const [expectedRig, modelFile] of MODELS) {
       const report = await analyzeVrmaJoints({ vrmFile: modelFile, vrmaFile, sampleFps: 30 });
       assert.equal(report.vrm.rig, expectedRig);
-      assertStableContract(report, { expectProvenanceWarning: false });
+      assertStableContract(report, {
+        expectProvenanceWarning: false,
+        calibrationRequired: testCase.calibrationRequired ?? 1,
+      });
       testCase.assert(report);
     }
   }
