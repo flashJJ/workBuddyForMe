@@ -50,6 +50,12 @@ Live2D 官方样本模型（Haru / Hiyori / Mark / Mao / Wanko）遵循各自 Sa
 - 评审：U3-4b 全量动态评审 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均 VRM0/VRM1 `completed/ok`；详见 `apps/web/public/motions/booth/README.md`、`docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json` 与 `docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-sample.json`
 - 排除：6412084 的 `CC0animationidle01`、`CC0animationunknown5`、`CC0animation3airplane05`、`CC0animationruru01` 4 条 >35s 片段因 35s directive 回执超时未通过，不入内置；其余 99 条动态通过但未选入本内置子集，仅保留 U3-1/U3-4 台账候选，不随包分发。
 
+#### U3-4c：缺口表 CC0 候选 7 条（v7.28，2026-12-23）
+
+- 文件：`r3_926_spin.vrma`、`r3_926_jump-clap.vrma`、`r3_926_shy-scratch.vrma`、`r3_926_wave-both.vrma`、`r3_926_look-around.vrma`、`r3_641_airplane01.vrma`、`r3_641_airplane02.vrma`
+- 来源 / 作者 / 许可：BOOTH 9262554（長生万屋）与 6412084（sashii），均 **CC0 1.0**（同上）；原文件内容未修改，SHA-256 见 `apps/web/public/motions/booth/README.md`
+- 用途：`access` 仅 `preview,story`，不进入默认待机池；`inspect-vrma` 通过，真机长跑与人工多视角评审待补
+
 ### 内置动作（自创 CC0-1.0）
 
 - 文件：`apps/web/public/motions/original/*.vrma`（4 条，随安装包内置，`vrma:self.*`；`access` 仅 `preview,story`，不进入默认待机池）

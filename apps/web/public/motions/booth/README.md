@@ -66,4 +66,21 @@ v7.71 U3-4 / U3-4b：共 29 个 VRMA 片段随安装包内置，仅用于角色�
 - 动态评审：U3-4b 完成剩余 114 行 / 112 唯一 SHA 双 rig 单次播放；全量 124 文件（122 唯一 SHA）双 rig 通过 120 文件（118 唯一 SHA），本 21 条均在 VRM0/VRM1 `completed/ok`（证据 `docs/plan/archive/v7/v7.71/evidence/u3-4-cc0-round2-dynamic-full.json`、`u3-4-cc0-round2-dynamic-sample.json`）。
 - 未选入：其余 99 条已通过动态评审但仅保留 U3-1/U3-4 台账候选，不随包分发，未改为内置/approved。
 - 未通过：6412084 的 `CC0animationidle01`（35.375s）、`CC0animationunknown5`（43.708s）、`CC0animation3airplane05`（43.708s）、`CC0animationruru01`（49.958s）超 35s directive 回执时限，不内置。
-- 其他：Shapeweld 30 保持 `local-trial-only`；用户上传 `f2k_motion_pack01` 不进入内置；未修改原文件内容，若替换须同步 `ASSETS-LICENSE.md`、本表与 `builtin-booth.ts` / `builtin-booth-round2.ts`。
+- 其他：Shapeweld 30 保持 `local-trial-only`；用户上传 `f2k_motion_pack01` 不进入内置；未修改原文件内容，若替换须同步 `ASSETS-LICENSE.md`、本表与 `builtin-booth.ts` / `builtin-booth-round2.ts` / `builtin-booth-round3.ts`。
+
+## 三、U3-4c：缺口表 CC0 候选 7 条（v7.28，2026-12-23）
+
+从 BOOTH 9262554 / 6412084 的 U3 候选池选取缺口表 §4 评估可内置的代表动作，原文件内容未修改（SHA-256 与 `u3-4-cc0-round2-inventory.json` 一致）；`access` 仅 `preview,story`，不进入默认待机池；来源与许可同上（9262554 長生万屋 / 6412084 sashii，均 **CC0 1.0**）。
+
+| 内置文件 | 显示名 | 来源包 | 原相对路径 | SHA-256 | 字节 | 时长(s) |
+|---|---|---|---|---|---:|---:|
+| `r3_926_spin.vrma` | BOOTH · 原地转圈 | 9262554 | `立ち/Standing with arms spread wide, spinning lightly in place wi.vrma` | `eb0ab0382eec3b35dddf4f472946c03ea592af42583335f2b98a18fb482ffea4` | 200160 | 10.95 |
+| `r3_926_jump-clap.vrma` | BOOTH · 蹦跳拍手 | 9262554 | `立ち/Standing, clap happily and make a small jump in place..vrma` | `b27384f3d8bf55ebc901a3b6c15cc6895ebf70da5619a65f187910d0f4bee94e` | 260996 | 10.95 |
+| `r3_926_shy-scratch.vrma` | BOOTH · 挠头害羞 | 9262554 | `立ち/Standing, smile shyly and scratch the back of the head with .vrma` | `ecb8c6ebbe2a20db3bb058ffaac7e331b43c57825127bfa1f75b96ded7b9c59c` | 200160 | 10.95 |
+| `r3_926_wave-both.vrma` | BOOTH · 双手挥手 | 9262554 | `立ち/Standing close, gently waving with both hands and smiling wa.vrma` | `05bb45197b82aa01b5d0bc4a8345cb04b5f7abbe316470573ffe783e2abe1b55` | 200160 | 10.95 |
+| `r3_926_look-around.vrma` | BOOTH · 张望寻找 | 9262554 | `待機/Standing, look around from side to side as if searching, the.vrma` | `d74dc586c113efc1844c8299621fa33123c8f51eb5afb9134ed6fb07e9cf7cc8` | 296508 | 16.95 |
+| `r3_641_airplane01.vrma` | BOOTH · 飞机手势 1 | 6412084 | `SachiVRMA1/capture_vrma/CC0animation3airplane01.vrma` | `5068042ca5b5f8d0bca0d2d3511d58612c3e4900bf53b577faf6c41cdee6f757` | 309480 | 10.375 |
+| `r3_641_airplane02.vrma` | BOOTH · 飞机手势 2 | 6412084 | `SachiVRMA1/capture_vrma/CC0animation3airplane02.vrma` | `6a8dd04f6a0b4f071d881df1fce68e116dc4c5c1d651f5a5585a91cfa4037ccd` | 235656 | 7.458 |
+
+- 评审：均来自 U3-4b 全量动态评审中 VRM0/VRM1 `completed/ok` 的候选；`inspect-vrma` 通过。真机长跑与人工多视角评审待补。
+- 目录记录：`apps/web/src/features/avatar/motion/builtin-booth-round3.ts`（合并进 `BUILTIN_BOOTH_RECORDS`，29 → 36 条）。
