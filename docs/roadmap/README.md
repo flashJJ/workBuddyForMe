@@ -27,7 +27,7 @@
 
 - **最新私库发布**：v7.22.0「补票与轻装：验收补证、长文件清零与桌宠尺寸/窗口修复」（2026-12-23；schema 74 / 备份 15；[发行说明](./scheduled/v7.22.0-acceptance-debt-and-pet-sizing.md)）；v7.1.0–v7.3.0、v7.10.0、v7.11.0、v7.21.0、v7.22.0 已打私库 tag，均未推 GitHub/未发 Release。
 - **最新公开发布**：v7.0.0「共同故事线」（2026-12-09，schema 70 / 备份 13，GitHub Release `run 48181411665`）；更早版本见 [已发布记录归档](./archive/released-history.md)。
-- **当前状态**：v7.22「补票与轻装：验收补证、长文件清零与桌宠尺寸/窗口修复」已随 `v7.22.0` 发布（2026-12-23，[发行说明](./scheduled/v7.22.0-acceptance-debt-and-pet-sizing.md)，[方案](../plan/archive/v7/v7.22/README.md)；[验收 blocked 总表](../acceptance-matrix.md)）；当前无在研版本，下一版本待规划，未排期候选见 [候选](./candidates/README.md)；逐版证据见 [版本索引](#版本索引) 与 [docs/plan/README.md](../plan/README.md)。
+- **当前状态**：v7.22「补票与轻装：验收补证、长文件清零与桌宠尺寸/窗口修复」已随 `v7.22.0` 发布（2026-12-23，[发行说明](./scheduled/v7.22.0-acceptance-debt-and-pet-sizing.md)，[方案](../plan/archive/v7/v7.22/README.md)；[验收 blocked 总表](../acceptance-matrix.md)）；下一版本已立项 [v7.23 动作约束体系统一与离线校验](../plan/v7.23/README.md)（计划中，尚未升版本号/打 tag），未排期候选见 [候选](./candidates/README.md)；逐版证据见 [版本索引](#版本索引) 与 [docs/plan/README.md](../plan/README.md)。
 - **已收口与边界**：v7.4（带 blocked）、v7.5（M0 收尾，M1 no-go/blocked）、v7.6（决策门未通过，由 v7.7–v7.9 承接）、v7.7（条件通过并关闭放行）、v7.8（步态判伪与漫游）、v7.9（只读观察窄切片）、v7.10（授权执行）、v7.11（窗口栖居受限 go）、v7.12–v7.21（合并随 v7.21.0 发布：她的生活/日常、零配置傻瓜包、开发提速四连与清门禁、归位与瘦身）、v7.22（补票与轻装：验收补证、长文件 310→0 清零、桌宠 xxs/xs 尺寸与 320×480 窗口；随 v7.22.0 发布）、v7.71（统一交互总纲）；多实例 DB 租约、剧场自动引用、自动写记忆、逐角色矩阵等后续另行立项。
 - **数据库与归档**：v7.22.0 为 schema 74 / 备份 15（v7.10.0 起未变）；历史会议默认关闭记忆读取/整理。v0–v7 规划/博客/发行说明与 `docs/plan/archive/v7/`（v7.0–v7.11、v7.12–v7.21、v7.22、v7.71）已归档，见 [plan 迁移记录](../plan/README.md#归档迁移记录)。
 - **发布节奏**：私有镜像只推 tencent/工蜂与 gitea/NAS；GitHub 公开副本仅由 `scripts/publish-github.ps1` 逐条重放脱敏提交（排除 `blog/` 与 `docs/`，`docs/roadmap/` 例外），禁止直接推送本地 `main` 到 `origin`。
@@ -188,6 +188,7 @@
 | v7.20 | 归位：docs/plan 归档收敛与文档链接门禁 | ✅ 随 v7.21.0 合并发布（2026-12-22） | 2026-12-22 | [方案](../plan/archive/v7/v7.20/README.md) · [规格](../plan/archive/v7/v7.20/spec.md) · [任务](../plan/archive/v7/v7.20/tasks.md) | [v7.21.0](./scheduled/v7.21.0-merged-release.md) | [blog/v7.20](../../blog/v7.20/) 4 篇 | — |
 | v7.21 | 瘦身：roadmap 入口拆分与根目录卫生 | ✅ 随 v7.21.0 合并发布（2026-12-22） | 2026-12-22 | [方案](../plan/archive/v7/v7.21/README.md) · [规格](../plan/archive/v7/v7.21/spec.md) · [任务](../plan/archive/v7/v7.21/tasks.md) | [v7.21.0](./scheduled/v7.21.0-merged-release.md) | [blog/v7.21](../../blog/v7.21/) 4 篇 | — |
 | v7.22 | 补票与轻装：验收补证、长文件清零与桌宠尺寸/窗口修复 | ✅ 已发布 `v7.22.0`（2026-12-23）：验收 blocked 总表 + 桌宠五档尺寸 + 320×480 窗口 + 长文件 310→0 清零 + 4 例既有失败收口；全量单测 17/17、`pnpm check` exit 0；未推 GitHub/未构建安装包 | 2026-12-23 | [方案](../plan/archive/v7/v7.22/README.md) · [规格](../plan/archive/v7/v7.22/spec.md) · [任务](../plan/archive/v7/v7.22/tasks.md) · [台账](../plan/archive/v7/v7.22/hotspot-governance.md) | [v7.22.0](./scheduled/v7.22.0-acceptance-debt-and-pet-sizing.md) | [blog/v7.22](../../blog/v7.22/) 5 篇 | `v7.22.0`（仅私库） |
+| v7.23 | 动作约束体系统一与离线校验 | ⏳ 已立项 / 待执行（2026-12-23）：唯一 `joint-limits.json` + loader + VRMA 双 rig 几何分析报告；默认 report-only | 2026-12-23 | [方案](../plan/v7.23/README.md) · [规格](../plan/v7.23/spec.md) · [任务](../plan/v7.23/tasks.md) | — | — | — |
 
 ## 已发布记录
 
