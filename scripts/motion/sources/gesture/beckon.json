@@ -4,7 +4,7 @@
   "origin": "self-authored",
   "license": "CC0-1.0",
   "author": "WorkBuddyForMe",
-  "description": "原创招手（招财猫式叫人过来）：大臂放低、小臂向身体靠拢，四指并拢水平朝前，向掌心内扣两次（拇指不动），手掌动时手臂微弱联动；带 happy 表情与语义约束（palm down + 四指内扣）。",
+  "description": "原创招手（招财猫式叫人过来）：右臂按参考角度（upperArm [0,63,23]、lowerArm [0,42,-94]），掌心朝下、四指并拢朝前内扣两次（拇指不动），手臂随手掌轻微联动；带 happy 表情与语义约束（palm down + 四指内扣）。",
   "fps": 30,
   "durationMs": 1600,
   "loop": false,
@@ -73,8 +73,8 @@
         "at": 300,
         "rotation": [
           0,
-          30,
-          20
+          63,
+          23
         ],
         "easing": "easeOut"
       },
@@ -82,8 +82,8 @@
         "at": 480,
         "rotation": [
           0,
-          30,
-          22
+          63,
+          24
         ],
         "easing": "easeInOut"
       },
@@ -91,8 +91,8 @@
         "at": 660,
         "rotation": [
           0,
-          30,
-          18
+          63,
+          22
         ],
         "easing": "easeInOut"
       },
@@ -100,8 +100,8 @@
         "at": 840,
         "rotation": [
           0,
-          30,
-          22
+          63,
+          24
         ],
         "easing": "easeInOut"
       },
@@ -109,8 +109,8 @@
         "at": 1020,
         "rotation": [
           0,
-          30,
-          18
+          63,
+          22
         ],
         "easing": "easeInOut"
       },
@@ -118,8 +118,8 @@
         "at": 1200,
         "rotation": [
           0,
-          30,
-          20
+          63,
+          23
         ],
         "easing": "easeInOut"
       },
@@ -127,8 +127,8 @@
         "at": 1300,
         "rotation": [
           0,
-          30,
-          20
+          63,
+          23
         ]
       },
       {
@@ -154,8 +154,8 @@
         "at": 300,
         "rotation": [
           0,
-          60,
-          -40
+          42,
+          -94
         ],
         "easing": "easeOut"
       },
@@ -163,8 +163,8 @@
         "at": 480,
         "rotation": [
           0,
-          60,
-          -42
+          42,
+          -96
         ],
         "easing": "easeInOut"
       },
@@ -172,8 +172,8 @@
         "at": 660,
         "rotation": [
           0,
-          60,
-          -38
+          42,
+          -92
         ],
         "easing": "easeInOut"
       },
@@ -181,8 +181,8 @@
         "at": 840,
         "rotation": [
           0,
-          60,
-          -42
+          42,
+          -96
         ],
         "easing": "easeInOut"
       },
@@ -190,8 +190,8 @@
         "at": 1020,
         "rotation": [
           0,
-          60,
-          -38
+          42,
+          -92
         ],
         "easing": "easeInOut"
       },
@@ -199,8 +199,8 @@
         "at": 1200,
         "rotation": [
           0,
-          60,
-          -40
+          42,
+          -94
         ],
         "easing": "easeInOut"
       },
@@ -208,8 +208,8 @@
         "at": 1300,
         "rotation": [
           0,
-          60,
-          -40
+          42,
+          -94
         ]
       },
       {
@@ -234,63 +234,63 @@
       {
         "at": 300,
         "rotation": [
-          0,
-          0,
-          30
+          4,
+          3,
+          40
         ],
         "easing": "easeOut"
       },
       {
         "at": 480,
         "rotation": [
-          0,
-          0,
-          32
+          4,
+          3,
+          42
         ],
         "easing": "easeInOut"
       },
       {
         "at": 660,
         "rotation": [
-          0,
-          0,
-          28
+          4,
+          3,
+          40
         ],
         "easing": "easeInOut"
       },
       {
         "at": 840,
         "rotation": [
-          0,
-          0,
-          32
+          4,
+          3,
+          42
         ],
         "easing": "easeInOut"
       },
       {
         "at": 1020,
         "rotation": [
-          0,
-          0,
-          28
+          4,
+          3,
+          40
         ],
         "easing": "easeInOut"
       },
       {
         "at": 1200,
         "rotation": [
-          0,
-          0,
-          30
+          4,
+          3,
+          41
         ],
         "easing": "easeInOut"
       },
       {
         "at": 1300,
         "rotation": [
-          0,
-          0,
-          30
+          4,
+          3,
+          41
         ]
       },
       {
