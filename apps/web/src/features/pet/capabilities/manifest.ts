@@ -79,11 +79,14 @@ const PLAYABLE_CAMERAS = new Set<string>(Object.keys(CAMERA_RIG_VIEWS));
 const PLAYABLE_LIGHTING = new Set<string>(Object.keys(STAGE_LIGHTING_RIGS));
 
 /** 计划里引用了清单外能力 → 这场戏不可由桌宠执行 */
-function planHasMissingCapability(plan: ReturnType<typeof planPetScene>): boolean {
+function planHasMissingCapability(
+  plan: ReturnType<typeof planPetScene>,
+  playableMotions: ReadonlySet<string>,
+): boolean {
   return plan.steps.some(({ directive }) => {
     switch (directive.kind) {
       case 'motion':
-        return !PLAYABLE_MOTIONS.has(directive.id);
+        return !playableMotions.has(directive.id);
       case 'pose':
         return !PLAYABLE_POSES.has(directive.id);
       case 'prop':
@@ -100,12 +103,33 @@ function planHasMissingCapability(plan: ReturnType<typeof planPetScene>): boolea
   });
 }
 
-/** v6.4 M4：清单只列桌宠能演出来的场戏（不超过 sequence 上限、至少一步、能力齐全） */
-export function isPetPlayableScene(scene: Scene): boolean {
+function scenePlayableWith(scene: Scene, playableMotions: ReadonlySet<string>): boolean {
   if (sceneDurationMs(scene) > PET_PERFORMANCE_MAX_SEQUENCE_MS) return false;
   const plan = planPetScene(scene, { translate: () => '台词' });
   if (plan.steps.length === 0) return false;
-  return !planHasMissingCapability(plan);
+  return !planHasMissingCapability(plan, playableMotions);
+}
+
+/** v6.4 M4：清单只列桌宠能演出来的场戏（不超过 sequence 上限、至少一步、能力齐全） */
+export function isPetPlayableScene(scene: Scene): boolean {
+  return scenePlayableWith(scene, PLAYABLE_MOTIONS);
+}
+
+/**
+ * 按当前可用动作集合生成场戏清单条目。
+ * 动态清单传入「程序化动作 + 当前 rig 目录 VRMA」，使引用 vrma:* 的场戏也能进入清单；
+ * 静态清单沿用默认程序化动作集合。
+ */
+export function getPetPlayableSceneEntries(
+  playableMotions: ReadonlySet<string> = PLAYABLE_MOTIONS,
+): Array<{ id: string; durationMs: number; props: string[] }> {
+  return BUILT_IN_SCENES
+    .filter((scene) => scenePlayableWith(scene, playableMotions))
+    .map((scene) => ({
+      id: scene.id,
+      durationMs: sceneDurationMs(scene),
+      props: scenePropIds(scene),
+    }));
 }
 
 /** 构建并缓存清单；注册表漂移（重复 id、场戏引用未知道具）会在首次调用时抛错 */
@@ -122,11 +146,7 @@ export function getPetCapabilityManifest(): PetCapabilityManifest {
     expressions: EXPRESSION_TAGS,
     props: Object.values(PROPS).map(propInput),
     // v6.4 M4：长演出模板/纯跳过场戏不进入桌宠能力清单
-    scenes: BUILT_IN_SCENES.filter(isPetPlayableScene).map((scene) => ({
-      id: scene.id,
-      durationMs: sceneDurationMs(scene),
-      props: scenePropIds(scene),
-    })),
+    scenes: getPetPlayableSceneEntries(),
     stage: {
       camera: Object.keys(CAMERA_RIG_VIEWS) as CameraPreset[],
       lighting: Object.keys(STAGE_LIGHTING_RIGS) as StageLightingPreset[],

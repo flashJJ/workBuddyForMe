@@ -108,4 +108,19 @@ describe('withCatalogMotions', () => {
     expect(manifest.motions.some((motion) => motion.id === 'vrma:')).toBe(false);
     expect(manifest.motions.some((motion) => motion.id === 'vrma:decimal-duration')).toBe(false);
   });
+
+  it('动态清单按可用动作重算场戏：vrma:* 场戏在目录到位后出现', () => {
+    const base = getPetCapabilityManifest();
+    expect(base.scenes.some((scene) => scene.id === 'easter.self-tremble')).toBe(false);
+    const manifest = manifestWith([
+      asset({
+        id: 'vrma:self.emotion.tremble',
+        usage: 'reaction',
+        distribution: 'builtin',
+        fileRef: 'self.emotion.tremble.vrma',
+      }),
+    ], 'vrm1');
+    expect(manifest.scenes.some((scene) => scene.id === 'easter.self-tremble')).toBe(true);
+    expect(manifest.scenes.some((scene) => scene.id === 'easter.self-ok')).toBe(false);
+  });
 });

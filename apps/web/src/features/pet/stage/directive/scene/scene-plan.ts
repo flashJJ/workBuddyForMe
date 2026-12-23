@@ -37,6 +37,33 @@ const SAY_MAX_MS = 15_000;
 const SAY_MIN_MS = 1_000;
 const SUPPORTED_PROP_ACTIONS = new Set(['attach', 'detach', 'show', 'hide', 'use', 'place', 'sit', 'stand']);
 
+type PetBehaviorTarget =
+  | { kind: 'motion'; id: string }
+  | { kind: 'pose'; id: string };
+
+/**
+ * 桌宠场戏的 behavior.* cue → 当前能力清单可直接执行的 motion/pose。
+ * 只映射有明确对应动作/姿势的行为；face-away/lifted/land 等状态型行为保持 skipped。
+ */
+export const PET_BEHAVIOR_CAPABILITY_MAP: Readonly<Record<string, PetBehaviorTarget>> = {
+  'behavior.bow': { kind: 'motion', id: 'motion.bow' },
+  'behavior.yawn': { kind: 'motion', id: 'motion.yawn' },
+  'behavior.hug': { kind: 'motion', id: 'motion.hug' },
+  'behavior.scold-fat': { kind: 'motion', id: 'motion.stomp' },
+  'behavior.hands-on-hips': { kind: 'pose', id: 'pose.hands-on-hips' },
+  'behavior.chin-rest': { kind: 'pose', id: 'pose.chin-rest' },
+  'behavior.head-pat': { kind: 'pose', id: 'pose.react-nuzzle' },
+  'behavior.eat-rice': { kind: 'pose', id: 'pose.eat-cycle' },
+  'behavior.work-focus': { kind: 'pose', id: 'pose.desk-type' },
+  'behavior.wake': { kind: 'pose', id: 'pose.stretch-cycle' },
+  'behavior.sleep': { kind: 'pose', id: 'pose.head-down' },
+  'behavior.idle': { kind: 'pose', id: 'pose.arms-hang' },
+};
+
+function behaviorDirective(behavior: string): PetBehaviorTarget | null {
+  return PET_BEHAVIOR_CAPABILITY_MAP[behavior] ?? null;
+}
+
 function actorOf(cue: Cue): string | null {
   const actor = (cue as { actor?: unknown }).actor;
   return typeof actor === 'string' && actor.trim() ? actor.trim() : null;
@@ -166,14 +193,23 @@ function mapCue(
         }
         if (step.pose) steps.push({ atMs: atMs + step.at, directive: { kind: 'pose', id: step.pose } });
         if (step.gesture) kinds.add('gesture');
-        if (step.behavior) kinds.add('behavior');
+        if (step.behavior) {
+          const mapped = behaviorDirective(step.behavior);
+          if (mapped) steps.push({ atMs: atMs + step.at, directive: mapped });
+          else kinds.add('behavior');
+        }
       }
       return;
+    case 'behavior': {
+      const mapped = behaviorDirective(cue.behavior);
+      if (mapped) steps.push({ atMs, directive: mapped });
+      else kinds.add('behavior');
+      return;
+    }
     case 'wait':
       return;
     case 'look':
     case 'gesture':
-    case 'behavior':
     case 'sound':
     case 'branch':
     case 'effect':

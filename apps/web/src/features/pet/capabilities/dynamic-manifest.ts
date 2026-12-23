@@ -13,6 +13,7 @@ import {
   type UnifiedMotionCatalog,
   type UnifiedRig,
 } from '@/features/avatar/motion/catalog';
+import { getPetPlayableSceneEntries } from './manifest';
 
 export interface DynamicManifestOptions {
   rig: UnifiedRig | null;
@@ -51,13 +52,18 @@ export function withCatalogMotions(
       source: 'catalog',
     });
   }
+  const availableMotions = new Set([
+    ...base.motions.map((motion) => motion.id),
+    ...additions.map((motion) => motion.id),
+  ]);
   return buildPetCapabilityManifest({
     rig,
     motions: [...base.motions, ...additions],
     poses: base.poses,
     expressions: base.expressions,
     props: base.props,
-    scenes: base.scenes,
+    // 动态清单按当前可用动作重算场戏：目录 VRMA 到位后，引用 vrma:* 的场戏才可被列出/播放。
+    scenes: getPetPlayableSceneEntries(availableMotions),
     stage: base.stage,
     say: base.say,
   });

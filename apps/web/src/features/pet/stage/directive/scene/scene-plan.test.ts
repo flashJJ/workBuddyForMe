@@ -153,4 +153,30 @@ describe('v6.4 M4：场戏 cue → 指令', () => {
     expect(plan.steps).toHaveLength(0);
     expect(plan.skipped.kinds).toEqual(['look', 'gesture', 'behavior', 'sound', 'branch']);
   });
+
+  it('behavior cue 映射到可执行的 motion/pose，未映射行为保持 skipped', () => {
+    const plan = planPetScene(
+      scene([
+        at(0, { kind: 'behavior', behavior: 'behavior.bow' }),
+        at(100, { kind: 'behavior', behavior: 'behavior.hands-on-hips' }),
+        at(200, { kind: 'behavior', behavior: 'behavior.work-focus' }),
+        at(300, { kind: 'behavior', behavior: 'behavior.idle' }),
+        at(400, { kind: 'behavior', behavior: 'behavior.face-away' }),
+        at(500, {
+          kind: 'sequence',
+          totalMs: 600,
+          steps: [{ at: 100, behavior: 'behavior.eat-rice' }],
+        }),
+      ]),
+    );
+    expect(plan.steps.map((step) => step.directive)).toEqual([
+      { kind: 'motion', id: 'motion.bow' },
+      { kind: 'pose', id: 'pose.hands-on-hips' },
+      { kind: 'pose', id: 'pose.desk-type' },
+      { kind: 'pose', id: 'pose.arms-hang' },
+      { kind: 'pose', id: 'pose.eat-cycle' },
+    ]);
+    expect(plan.steps.map((step) => step.atMs)).toEqual([0, 100, 200, 300, 600]);
+    expect(plan.skipped.kinds).toEqual(['behavior']);
+  });
 });

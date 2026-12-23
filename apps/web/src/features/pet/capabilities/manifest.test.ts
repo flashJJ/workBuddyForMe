@@ -45,6 +45,13 @@ describe('v6.3 M0：清单与运行时注册表一致', () => {
     }
   });
 
+  it('行为映射：含 behavior cue 的日常场戏进入静态清单', () => {
+    const ids = manifest.scenes.map((scene) => scene.id);
+    for (const id of ['moment.bow', 'moment.hands-on-hips', 'moment.chin-rest', 'moment.yawn', 'moment.hug']) {
+      expect(ids).toContain(id);
+    }
+  });
+
   it('座椅道具向智能体声明 seat 能力', () => {
     expect(manifest.props.find((item) => item.id === 'chair')?.seat).toBe(true);
     expect(manifest.props.find((item) => item.id === 'stool')?.seat).toBe(true);
