@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 // 避免再次出现硬编码版本号停留在旧版）
 const require = createRequire(import.meta.url);
 const appVersion = /** @type {string} */ (require('../../package.json').version);
-// Next 15 会向上探测 lockfile；E:\code\traeWork 下还有另一个 package-lock.json，
+// Next 15 会向上探测 lockfile；工作区上级目录下还有另一个 package-lock.json，
 // 不显式指定会把 tracing root 推到仓库外，standalone 目录层级随之改变。
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 // instrumentation 的 edge 编译替身：避免把 server container/原生依赖打进 Edge bundle
