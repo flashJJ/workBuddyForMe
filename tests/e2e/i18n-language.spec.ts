@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseOption } from './utils';
+import { chooseOption, revealSettingsSection, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -16,6 +16,8 @@ test.describe('i18n 语言切换（v1.2 M4）', () => {
 
   test('设置页切英文即时生效，导航/命令面板英文化，刷新后保持', async ({ page }) => {
     await page.goto('/settings');
+    await waitForHydrated(page);
+    await revealSettingsSection(page, 'base');
     await expect(page.getByRole('button', { name: '新增供应商' })).toBeVisible();
 
     // 中文默认：导航与跳过链接为中文

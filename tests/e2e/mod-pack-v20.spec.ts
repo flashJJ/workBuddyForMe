@@ -227,6 +227,7 @@ test.describe.serial('v2.0 M5 .wbfm-pack 与关系报告', () => {
 
   test('双语：英文下面板与报告均为英文，切回中文恢复', async ({ page }) => {
     await gotoSettings(page);
+    await revealSettingsSection(page, 'base');
     await revealSettingsSection(page, 'emotion');
     // v2.3 Radix SimpleSelect：点触发器 → 按可访问名选选项（zhCN/enUS 文案两语言一致）
     await chooseOption(page, page.locator('#language-preference'), 'English');

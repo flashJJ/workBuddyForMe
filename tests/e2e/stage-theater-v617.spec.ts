@@ -69,12 +69,12 @@ async function restartAndPause(page: Page): Promise<void> {
   // 先暂停再重播：重播会重新计时，暂停紧随其后，避免慢渲染下首句被自动推进
   await pauseTheater(page);
   await showChrome(page);
-  await page.getByTestId('stage-theater-restart').click();
   const toggle = page.getByTestId('stage-theater-toggle');
-  // 重播会把暂停态切回播放；必须等按钮文案先变为「暂停」再点，避免慢渲染下误判为已暂停
+  // 用 dispatchEvent 跳过可操作性等待（慢渲染下稳定等待可能超过一句时长），
+  // 并等按钮文案变为「暂停」再点，避免误判为已暂停。
+  await page.getByTestId('stage-theater-restart').dispatchEvent('click');
   await expect(toggle).toHaveText('暂停', { timeout: 10_000 });
-  await showChrome(page);
-  await toggle.click();
+  await toggle.dispatchEvent('click');
   await expect(toggle).toHaveText('继续', { timeout: 3_000 });
 }
 

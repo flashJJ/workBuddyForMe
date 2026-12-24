@@ -129,6 +129,7 @@ test.describe.serial('v2.4 一键开启语音对话', () => {
   test('① 准备对话模型（mock 供应商 + qs-chat）', async ({ page }) => {
     await page.goto('/settings');
     await waitForHydrated(page);
+    await revealSettingsSection(page, 'base');
     await page.getByRole('button', { name: '新增供应商' }).click();
     await page.getByLabel('名称').fill('QS Mock 供应商');
     await page.getByLabel('Base URL').fill('http://mock.local/v1');
