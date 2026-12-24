@@ -294,7 +294,7 @@ test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱�
       attentionYaw: Number.NaN,
       decision: { attentionId: 'x'.repeat(80), generation: 1, bodyYawTarget: Number.NaN, capability: 'full-body' },
     })],
-    pageErrors: ['load http://x/pet?token=abc&meeting=private at C:\\Users\\aa707\\secret.vrm'],
+    pageErrors: ['load http://x/pet?token=abc&meeting=private at C:\\Users\\alice\\secret.vrm'],
   });
   assert.equal(report.capability.modelHash, null);
   assert.equal(report.samples[0].spatial.delta, null);
@@ -304,7 +304,7 @@ test('非有限字段归一为 null，不产生 NaN/Infinity；页面错误脱�
   assert.equal(report.summary.maxSceneDeltaGap, null);
   assert.equal(JSON.stringify(report).includes('NaN'), false);
   assert.equal(report.pageErrors[0].includes('abc'), false);
-  assert.equal(report.pageErrors[0].includes('aa707'), false);
+  assert.equal(report.pageErrors[0].includes('alice'), false);
   assert.match(report.pageErrors[0], /\[QUERY_REDACTED\]/);
   assert.match(report.pageErrors[0], /\[LOCAL_PATH\]/);
 });

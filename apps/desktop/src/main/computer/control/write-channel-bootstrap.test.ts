@@ -76,7 +76,7 @@ describe('v7.10 Task 0：隔离 E2E 启动矩阵（TR-0.7）', () => {
     // dev 默认/非回环 URL/缺内部凭证保持 fallback
     for (const input of [
       { defaultApp: true, managedCoreUrl: 'http://127.0.0.1:45678', internalTokenAvailable: true },
-      { defaultApp: false, managedCoreUrl: 'http://192.168.1.15:45678', internalTokenAvailable: true },
+      { defaultApp: false, managedCoreUrl: 'http://192.0.2.10:45678', internalTokenAvailable: true },
       { defaultApp: false, managedCoreUrl: null, internalTokenAvailable: true },
       { defaultApp: false, managedCoreUrl: 'http://127.0.0.1:45678', internalTokenAvailable: false },
     ]) {
@@ -133,7 +133,7 @@ describe('v7.10 Task 0：隔离 E2E 启动矩阵（TR-0.7）', () => {
   });
 
   it('非回环 HOSTNAME 或非回环 core URL 拒绝启用写（internal_listen_non_loopback）', () => {
-    for (const hostname of ['192.168.1.15', 'localhost', '0.0.0.0', undefined]) {
+    for (const hostname of ['192.0.2.10', 'localhost', '0.0.0.0', undefined]) {
       const decision = evaluateWriteChannelStartup(fullEnv({ HOSTNAME: hostname }), DEPS);
       expect(decision.policy, String(hostname)).toEqual({ state: 'internal_listen_non_loopback' });
       expect(decision.reasonCode).toBe('HOSTNAME_NOT_LOOPBACK');
@@ -141,7 +141,7 @@ describe('v7.10 Task 0：隔离 E2E 启动矩阵（TR-0.7）', () => {
       expect(decision.e2eAllowed).toBe(false);
     }
     const nonLoopbackUrl = evaluateWriteChannelStartup(
-      fullEnv({ WBFM_E2E_CORE_URL: 'http://192.168.1.15:43210' }),
+      fullEnv({ WBFM_E2E_CORE_URL: 'http://192.0.2.10:43210' }),
       DEPS,
     );
     expect(nonLoopbackUrl.policy).toEqual({ state: 'internal_listen_non_loopback' });

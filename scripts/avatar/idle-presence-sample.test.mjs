@@ -62,10 +62,10 @@ test('低帧率按样本时间戳计算周期，不固定假设 10Hz', () => {
 });
 
 test('异常文本脱敏 token、query 密钥与本机路径', () => {
-  const text = sanitizeSamplerText('load http://x/vrm?token=abc&meeting=private-id failed at C:\\Users\\aa707\\secret.vrm');
+  const text = sanitizeSamplerText('load http://x/vrm?token=abc&meeting=private-id failed at C:\\Users\\alice\\secret.vrm');
   assert.equal(text.includes('abc'), false);
   assert.equal(text.includes('private-id'), false);
-  assert.equal(text.includes('aa707'), false);
+  assert.equal(text.includes('alice'), false);
   assert.match(text, /\?\[QUERY_REDACTED\]/);
   assert.match(text, /\[LOCAL_PATH\]/);
 });

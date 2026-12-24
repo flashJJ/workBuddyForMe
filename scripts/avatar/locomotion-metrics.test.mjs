@@ -268,9 +268,9 @@ test('summarizeLocomotion 使用冻结 schema、缺失能力 null，且不泄露
     label: `?token=${secret}`, role: 'pet',
     text: `对话正文 ${secret}`, query: `meeting=${secret}`,
     messages: [{ content: secret }], audio: secret, token: secret,
-    modelPath: `C:\\Users\\aa707\\${secret}.vrm`,
+    modelPath: `C:\\Users\\alice\\${secret}.vrm`,
     capability: { leftFoot: false, rightFoot: false },
-    model: { heightM: 1.7, localPath: `/home/aa707/${secret}` },
+    model: { heightM: 1.7, localPath: `/home/alice/${secret}` },
     pathSamples: [], footSamples: [],
   };
   const report = summarizeLocomotion(payload);
@@ -284,7 +284,7 @@ test('summarizeLocomotion 使用冻结 schema、缺失能力 null，且不泄露
   assert.equal(report.path.durationMs, null);
   assert.equal(report.feet.leftFoot.supportSamples, null);
   assert.equal(json.includes(secret), false);
-  assert.equal(json.includes('aa707'), false);
+  assert.equal(json.includes('alice'), false);
   assert.equal(json.includes('对话正文'), false);
   for (const key of ['text', 'query', 'messages', 'audio', 'token', 'modelPath']) {
     assert.equal(Object.hasOwn(report, key), false);

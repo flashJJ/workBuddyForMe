@@ -111,7 +111,7 @@ describe('v7.10 Task 0：desktop 内部 redeem client 严格协议（TR-0.3）',
 
   it('非回环 URL/弱凭证/非法信封直接 unavailable 且不发网络请求', async () => {
     const cases: Array<[string, string, { ticketId: string; route: string; bodyHash: string }]> = [
-      ['http://192.168.1.15:4321', TOKEN, { ticketId: TICKET, route: '/r', bodyHash: BODY_HASH }],
+      ['http://192.0.2.10:4321', TOKEN, { ticketId: TICKET, route: '/r', bodyHash: BODY_HASH }],
       ['https://127.0.0.1:4321', TOKEN, { ticketId: TICKET, route: '/r', bodyHash: BODY_HASH }],
       ['http://127.0.0.1', TOKEN, { ticketId: TICKET, route: '/r', bodyHash: BODY_HASH }],
       ['http://127.0.0.1:4321/path', TOKEN, { ticketId: TICKET, route: '/r', bodyHash: BODY_HASH }],
