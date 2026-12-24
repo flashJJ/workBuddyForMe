@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForHydrated } from './utils';
+import { revealSettingsSection, waitForHydrated } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -19,6 +19,7 @@ test.beforeAll(async ({ request }) => {
 async function gotoSettings(page: Page): Promise<void> {
   await page.goto('/settings');
   await waitForHydrated(page);
+  await revealSettingsSection(page, 'appearance');
   await expect(page.getByTestId('appearance-panel')).toBeVisible();
 }
 

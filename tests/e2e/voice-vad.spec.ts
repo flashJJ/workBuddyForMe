@@ -198,6 +198,7 @@ test.describe.serial('M4 免手持续聆听（VAD）', () => {
     await removeMockProviders(page.request);
     await page.goto('/settings');
     await waitForHydrated(page);
+    await revealSettingsSection(page, 'base');
     await page.getByRole('button', { name: '新增供应商' }).click();
     await page.getByLabel('名称').fill(PROVIDER_NAME);
     await page.getByLabel('Base URL').fill('http://mock.local/v1');

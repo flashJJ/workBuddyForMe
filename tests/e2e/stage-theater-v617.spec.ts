@@ -70,7 +70,12 @@ async function restartAndPause(page: Page): Promise<void> {
   await pauseTheater(page);
   await showChrome(page);
   await page.getByTestId('stage-theater-restart').click();
-  await pauseTheater(page);
+  const toggle = page.getByTestId('stage-theater-toggle');
+  // 重播会把暂停态切回播放；必须等按钮文案先变为「暂停」再点，避免慢渲染下误判为已暂停
+  await expect(toggle).toHaveText('暂停', { timeout: 10_000 });
+  await showChrome(page);
+  await toggle.click();
+  await expect(toggle).toHaveText('继续', { timeout: 3_000 });
 }
 
 test.describe.serial('v6.17 小剧场剧集切换', () => {
