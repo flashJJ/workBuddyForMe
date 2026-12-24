@@ -2,7 +2,7 @@
 
 > 文档性质：2026 年度复盘（内部文档，不同步 GitHub 公开副本）。
 > 统计区间：2026-09-21（首个提交 `963e381a4`）→ 2026-12-22（`v7.21.0` 合并发布收口）；基线版本 `v7.21.0`。
-> 数据来源：git 历史、[docs/roadmap/README.md](../README.md)、[docs/plan/README.md](../../plan/README.md)、`docs/knowledge/index.json`、`pnpm check` / `check:repo-health` / `check:doc-links` / `check:lines` 实测；安装包数据取自 [v7.21.0 发行说明](../scheduled/v7.21.0-merged-release.md)。
+> 数据来源：git 历史、[docs/roadmap/README.md](../README.md)、docs/plan/README.md、`docs/knowledge/index.json`、`pnpm check` / `check:repo-health` / `check:doc-links` / `check:lines` 实测；安装包数据取自 [v7.21.0 发行说明](../scheduled/v7.21.0-merged-release.md)。
 
 ## 摘要
 
@@ -203,5 +203,5 @@ pnpm check:doc-links                           # PASS，坏链 55 均在基线
 node scripts/knowledge/knowledge-index.mjs check   # PASS，895/895
 ```
 
-- 版本索引、阻塞边界与发布节奏以 [docs/roadmap/README.md](../README.md) 与 [docs/plan/README.md](../../plan/README.md) 为准；两者冲突时以 git tag 与 plan tasks 为准。
+- 版本索引、阻塞边界与发布节奏以 [docs/roadmap/README.md](../README.md) 与 docs/plan/README.md 为准；两者冲突时以 git tag 与 plan tasks 为准。
 - 本总结中的数字为 2026-12-22 收口时点快照；后续版本变化以届时实测为准。

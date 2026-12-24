@@ -16,29 +16,29 @@
 
 | 编号 | 候选 | 状态 | 说明 |
 |---|---|---|---|
-| 19 | [桌面空间陪伴、目标接近与授权交互](./19-desktop-spatial-presence-agent.md) | 已拆分 v7.7–v7.11；v7.11 于 2026-12-21 发布收口（v7.11.0 私库 tag），候选其余未排期 | 360° 注意力、程序化步态判伪、底部漫游、只读目标观察、授权桌面任务与窗口边缘栖居；含 Windows-MCP/Tools3000 准入和 v7.7–v7.11 拆分。v7.11 仅交付显式拖拽的置顶窗口视觉附着（默认关闭、无自主寻窗；见 [Task 5 验收与决策](../../plan/archive/v7/v7.11/task5-acceptance-20261221.md) 与 [发行说明](../scheduled/v7.11.0-window-edge-perching.md)）。 |
+| 19 | [桌面空间陪伴、目标接近与授权交互](./19-desktop-spatial-presence-agent.md) | 已拆分 v7.7–v7.11；v7.11 于 2026-12-21 发布收口（v7.11.0 私库 tag），候选其余未排期 | 360° 注意力、程序化步态判伪、底部漫游、只读目标观察、授权桌面任务与窗口边缘栖居；含 Windows-MCP/Tools3000 准入和 v7.7–v7.11 拆分。v7.11 仅交付显式拖拽的置顶窗口视觉附着（默认关闭、无自主寻窗；见 Task 5 验收与决策 与 [发行说明](../scheduled/v7.11.0-window-edge-perching.md)）。 |
 
-> 候选 20「验收补证、工程债首批与桌宠尺寸/窗口修复」已于 2026-12-22 排期 v7.22，并随 `v7.22.0` 发布（2026-12-23；[来源方案](../scheduled/v7.22-20-acceptance-debt-and-pet-sizing.md) · [正式方案](../../plan/archive/v7/v7.22/README.md)），不再列于未排期表。
+> 候选 20「验收补证、工程债首批与桌宠尺寸/窗口修复」已于 2026-12-22 排期 v7.22，并随 `v7.22.0` 发布（2026-12-23；[来源方案](../scheduled/v7.22-20-acceptance-debt-and-pet-sizing.md) · 正式方案），不再列于未排期表。
 
 ## 已排期版本
 
 候选 15–18 均已移入 `scheduled/`：15 对应 v7.3 会议级知识/只读工具，16 对应 v7.4 待机自然度，17 对应 v7.5 locomotion M0，18 对应 v7.6 桌面漫游决策门。逐角色完整能力矩阵和独立模型仍留在 v7.3 的 Non-Goals 与后置方向中，不因候选 15 排期而自动开工。
 
-05（S1 + S3）与 06（方案 A）已随 v3.1.0 发布；09 的校验和部分（方案 A）已排期 v4.0，移至 [v4.0-09](../scheduled/v4.0-09-release-trust-and-update.md)，正式方案见 [v4.0 方案](../../plan/archive/v4/v4.0/README.md)。
+05（S1 + S3）与 06（方案 A）已随 v3.1.0 发布；09 的校验和部分（方案 A）已排期 v4.0，移至 [v4.0-09](../scheduled/v4.0-09-release-trust-and-update.md)，正式方案见 v4.0 方案。
 
-07（陪伴质量评测 A+B）与 11（性能预算与长跑门禁 A+B）已排期 v4.1，移至 [v4.1-07](../scheduled/v4.1-07-companion-eval-harness.md) 与 [v4.1-11](../scheduled/v4.1-11-perf-budget-and-longrun-gate.md)，正式方案见 [v4.1 方案](../../plan/archive/v4/v4.1/README.md)。
+07（陪伴质量评测 A+B）与 11（性能预算与长跑门禁 A+B）已排期 v4.1，移至 [v4.1-07](../scheduled/v4.1-07-companion-eval-harness.md) 与 [v4.1-11](../scheduled/v4.1-11-perf-budget-and-longrun-gate.md)，正式方案见 v4.1 方案。
 
-10（统一音频导演 B）已排期 v4.2，移至 [v4.2-10](../scheduled/v4.2-10-audio-director.md)，正式方案见 [v4.2 方案](../../plan/archive/v4/v4.2/README.md)。
+10（统一音频导演 B）已排期 v4.2，移至 [v4.2-10](../scheduled/v4.2-10-audio-director.md)，正式方案见 v4.2 方案。
 
-08（资产体积预算 A+B）已排期 v4.3，移至 [v4.3-08](../scheduled/v4.3-08-asset-size-budget.md)，正式方案见 [v4.3 方案](../../plan/archive/v4/v4.3/README.md)。12（背景与壁纸）已排期 v4.4，移至 [v4.4-12](../scheduled/v4.4-12-background-wallpaper-video.md)，正式方案见 [v4.4 方案](../../plan/archive/v4/v4.4/README.md)。“当前无未排期候选”曾是 v4.3/v4.4 收口时的历史状态；截至 2026-12-10，候选 15 已移入 v7.3 排期，当前未排期表为“暂无”。
+08（资产体积预算 A+B）已排期 v4.3，移至 [v4.3-08](../scheduled/v4.3-08-asset-size-budget.md)，正式方案见 v4.3 方案。12（背景与壁纸）已排期 v4.4，移至 [v4.4-12](../scheduled/v4.4-12-background-wallpaper-video.md)，正式方案见 v4.4 方案。“当前无未排期候选”曾是 v4.3/v4.4 收口时的历史状态；截至 2026-12-10，候选 15 已移入 v7.3 排期，当前未排期表为“暂无”。
 
 v4.0 平台化一期范围：S5 依赖拓扑、06 B 内部 motion 包、`motion-pack`、S6 内容刷新与发布校验。
 
-候选 13「信得过：记忆可确认、可追溯」已排期 v5.5，移至 [v5.5-13](../scheduled/v5.5-13-memory-trust-and-explainability.md)，正式方案见 [v5.5 方案](../../plan/archive/v5/v5.5/README.md)。
+候选 13「信得过：记忆可确认、可追溯」已排期 v5.5，移至 [v5.5-13](../scheduled/v5.5-13-memory-trust-and-explainability.md)，正式方案见 v5.5 方案。
 
-候选 14「在身边：桌宠输入态陪伴与可集成端点」已排期 v5.6/v5.7，移至 [v5.6-14](../scheduled/v5.6-14-pet-presence.md)，正式方案见 [v5.6 方案](../../plan/archive/v5/v5.6/README.md)。
+候选 14「在身边：桌宠输入态陪伴与可集成端点」已排期 v5.6/v5.7，移至 [v5.6-14](../scheduled/v5.6-14-pet-presence.md)，正式方案见 v5.6 方案。
 
 
-候选 02「数据可带走：备份补全、恢复预检与空间清理」已排期 v2.32，移至 [v2.32-02](../scheduled/v2.32-02-data-portability-and-storage.md)，正式方案见 [v2.32 方案](../../plan/archive/v2/v2.32/README.md)。候选 01「记忆图关系边与空闲整理」已排期 v2.31，移至 [v2.31-01](../scheduled/v2.31-01-memory-graph-and-consolidation.md)，社区聚类（方案 B）永久关闭。v2.30 已合入 main 为「能力补齐：能力可见、审批可读与内容包/产物收口」，候选 03 已移至 [v2.30-03](../scheduled/v2.30-03-capability-and-content-pack-completion.md)。v2.29 已发布为「文档可信：存量重解析、质量标记与低质收口」，候选 04 已移至 [v2.29-04](../scheduled/v2.29-04-document-quality.md)。v2.28 已随 v2.29.0 交付为「记忆可管：统计前端、审计轮转与约束撤销」，候选 02 已移至 [v2.28-01](../scheduled/v2.28-01-memory-observability-and-governance.md)。v2.27 已立项为「引用角标、来源定位与回合运行摘要」，来源方案见 [v2.27-01](../scheduled/v2.27-01-citation-and-turn-summary.md)。Lancer 借鉴分析已排期并归档为 [v2.20-01](../scheduled/v2.20-01-lancer-borrowing-analysis.md)，拆分到 [v2.20 方案](../../plan/archive/v2/v2.20/README.md)（P0+P1）与 [v2.21 方案](../../plan/archive/v2/v2.21/README.md)（P2）；自由分支的来源方案见 [v2.21-01](../scheduled/v2.21-01-free-branch-sessions.md)。
+候选 02「数据可带走：备份补全、恢复预检与空间清理」已排期 v2.32，移至 [v2.32-02](../scheduled/v2.32-02-data-portability-and-storage.md)，正式方案见 v2.32 方案。候选 01「记忆图关系边与空闲整理」已排期 v2.31，移至 [v2.31-01](../scheduled/v2.31-01-memory-graph-and-consolidation.md)，社区聚类（方案 B）永久关闭。v2.30 已合入 main 为「能力补齐：能力可见、审批可读与内容包/产物收口」，候选 03 已移至 [v2.30-03](../scheduled/v2.30-03-capability-and-content-pack-completion.md)。v2.29 已发布为「文档可信：存量重解析、质量标记与低质收口」，候选 04 已移至 [v2.29-04](../scheduled/v2.29-04-document-quality.md)。v2.28 已随 v2.29.0 交付为「记忆可管：统计前端、审计轮转与约束撤销」，候选 02 已移至 [v2.28-01](../scheduled/v2.28-01-memory-observability-and-governance.md)。v2.27 已立项为「引用角标、来源定位与回合运行摘要」，来源方案见 [v2.27-01](../scheduled/v2.27-01-citation-and-turn-summary.md)。Lancer 借鉴分析已排期并归档为 [v2.20-01](../scheduled/v2.20-01-lancer-borrowing-analysis.md)，拆分到 v2.20 方案（P0+P1）与 v2.21 方案（P2）；自由分支的来源方案见 [v2.21-01](../scheduled/v2.21-01-free-branch-sessions.md)。
 
-v2.17 的两个来源方案已归档到 [scheduled/](../scheduled/)。v2.18 的五个开源借鉴项已在 [能力借鉴分析](../../plan/archive/v2/v2.18/00-能力借鉴分析.md) 中逐项定级：Diagram Design / HowToLiveBetter 已纳入方案；REA / Moli 仅借思路；ArtCraft 不移植，暂不单独建候选。
+v2.17 的两个来源方案已归档到 [scheduled/](../scheduled/)。v2.18 的五个开源借鉴项已在 能力借鉴分析 中逐项定级：Diagram Design / HowToLiveBetter 已纳入方案；REA / Moli 仅借思路；ArtCraft 不移植，暂不单独建候选。
