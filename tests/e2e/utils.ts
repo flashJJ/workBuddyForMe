@@ -13,13 +13,14 @@ export async function waitForHydrated(page: Page): Promise<void> {
   // 切换窗口内隐藏段（div[hidden][id^="S:"]）与已挂载副本会同时存在，
   // strict mode 的 getByTestId 会命中两个节点（如 run-report-page）。
   // 等所有段容器清空，确保页面只剩一份已挂载的 DOM。
+  // CI 软件渲染下 /stage 首载（VRM + 流式段）可能超过 15s，单独放宽此段等待。
   await page.waitForFunction(
     () =>
       Array.from(document.querySelectorAll('div[hidden][id^="S:"]')).every(
         (segment) => segment.childElementCount === 0,
       ),
     undefined,
-    { timeout: 15_000 },
+    { timeout: 45_000 },
   );
 }
 
