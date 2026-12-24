@@ -86,6 +86,7 @@ async function gotoSettings(page: Page): Promise<void> {
   await page.goto('/settings');
   await waitForHydrated(page);
   await skipOnboardingIfShown(page);
+  await revealSettingsSection(page, 'avatar');
 }
 
 async function cleanupVrmAvatars(request: APIRequestContext): Promise<void> {
