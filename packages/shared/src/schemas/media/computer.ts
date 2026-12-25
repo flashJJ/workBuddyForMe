@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import type { SpatialRect } from './spatial/geometry';
 
 /**
@@ -165,7 +166,7 @@ export const appLaunchArgsSchema = z.object({
   /** 可执行文件名（notepad）或完整路径；不支持参数注入（禁止 shell 拼接） */
   target: z.string().min(1).max(260),
   /** 启动参数白名单：仅简单字符串，逐个传递不经过 shell */
-  args: z.array(z.string().max(260)).max(8),
+  args: z.array(z.string().max(SCHEMA_LIMITS.COMPUTER_ARG_CHARS)).max(SCHEMA_LIMITS.COMPUTER_ARGS),
 }).strict();
 export type AppLaunchArgs = z.infer<typeof appLaunchArgsSchema>;
 

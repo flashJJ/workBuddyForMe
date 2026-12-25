@@ -43,7 +43,7 @@ export function setTheaterSfxOutputDevice(deviceId: string | null): void {
 /** v4.2：首次用户手势统一解锁；失败时下一次手势再试 */
 export function unlockTheaterSfx(): void {
   const ctx = ensureContext();
-  if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+  if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => { /* 忽略：AudioContext 解锁失败时下一次用户手势再试 */ });
 }
 
 export async function playTheaterSfx(

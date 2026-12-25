@@ -86,7 +86,8 @@ const RULES = [
     file: /\.(ts|mjs|js|json)$/,
     skip: /\.test\.ts$/,
     scan: (content) =>
-      scanMatches(content, /\bport\s*[:=]\s*(3[2-9]\d{3}|[4-6]\d{4})\b/g),
+      // v7.35 M5：精确限定临时端口区间 32768–60999（原正则误伤 32xxx 安全段）
+      scanMatches(content, /\bport\s*[:=]\s*(?:327(?:[6-9]\d)|32[89]\d{2}|3[3-9]\d{3}|[4-6]\d{4})\b/g),
   },
   {
     id: 'P7-preload-non-electron-require',
@@ -225,6 +226,18 @@ function selfTest() {
     }
     if (third.stale.find((item) => item.key === key)?.actual !== 1) {
       throw new Error(`自测失败：陈旧项实际计数应为 1，实际 ${JSON.stringify(third.stale)}`);
+    }
+
+    // P6 端口区间：32xxx 安全段不报，32768–60999 临时端口区间才报
+    writeFileSync(baseFile, JSON.stringify({}));
+    writeFileSync(
+      join(temp, 'scripts', 'port-probe.mjs'),
+      'let port = 32341;\nport = 40000;\n',
+    );
+    const portResult = evaluate(temp);
+    const p6 = portResult.findings.filter((item) => item.rule.id === 'P6-test-port-out-of-range');
+    if (p6.length !== 1 || p6[0].line !== 2) {
+      throw new Error(`自测失败：P6 应只命中 40000（第 2 行），实际 ${JSON.stringify(p6)}`);
     }
 
     console.log('check-patterns 自测通过（新增阻断 + 基线放行 + 陈旧计数检出）');

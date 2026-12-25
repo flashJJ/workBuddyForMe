@@ -39,7 +39,7 @@ export function CloudTtsSection(props: {
   React.useEffect(() => {
     void apiGet<VoiceCloudCredentialsView>(API.voiceCloudCredentials)
       .then(setView)
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：云凭据视图读取失败时保持未配置态 */ });
   }, []);
 
   React.useEffect(() => setRegion(settings.tencentRegion), [settings.tencentRegion]);

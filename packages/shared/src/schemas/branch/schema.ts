@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import {
   BRANCH_LIMIT_RANGES,
   BRANCH_STATUSES,
@@ -32,7 +33,7 @@ export const branchEvidenceSchema = z.object({
   rootConversationId: z.string().min(1),
   status: branchStatusSchema,
   summary: z.string().max(4000),
-  artifacts: z.array(branchArtifactRefSchema).max(50).default([]),
+  artifacts: z.array(branchArtifactRefSchema).max(SCHEMA_LIMITS.BRANCH_ARTIFACTS).default([]),
   usage: z
     .object({
       promptTokens: z.number().int().min(0),

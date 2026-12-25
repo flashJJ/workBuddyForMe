@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 
 /**
  * v2.26 P1 摘要器 JSON 输出契约：
@@ -17,8 +18,8 @@ const summaryFactSchema = z.object({
 
 const summaryPayloadSchema = z.object({
   summary: z.string().trim().min(1).max(8000),
-  facts: z.array(summaryFactSchema).max(20).optional(),
-  decisions: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
+  facts: z.array(summaryFactSchema).max(SCHEMA_LIMITS.CONTEXT_SUMMARY_FACTS).optional(),
+  decisions: z.array(z.string().trim().min(1).max(300)).max(SCHEMA_LIMITS.CONTEXT_SUMMARY_DECISIONS).optional(),
   open_loops: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
 });
 

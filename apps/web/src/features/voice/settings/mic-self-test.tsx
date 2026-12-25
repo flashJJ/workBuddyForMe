@@ -35,7 +35,7 @@ export function MicSelfTest() {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     processorRef.current?.disconnect();
     streamRef.current?.getTracks().forEach((t) => t.stop());
-    void ctxRef.current?.close().catch(() => undefined);
+    void ctxRef.current?.close().catch(() => { /* 忽略：清理阶段 AudioContext 可能已关闭 */ });
     processorRef.current = null;
     streamRef.current = null;
     ctxRef.current = null;

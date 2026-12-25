@@ -41,8 +41,8 @@ export function MeetingsPage() {
   const [showKnowledgeError, setShowKnowledgeError] = React.useState(false);
 
   React.useEffect(() => {
-    void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => {});
-    void apiGet<MeetingRecord[]>(API.meetings).then(setMeetings).catch(() => {});
+    void apiGet<Assistant[]>(API.assistants).then(setAssistants).catch(() => { /* 忽略：会议页初始化读取失败时保持空态，错误态由后续操作提示 */ });
+    void apiGet<MeetingRecord[]>(API.meetings).then(setMeetings).catch(() => { /* 忽略：会议页初始化读取失败时保持空态，错误态由后续操作提示 */ });
   }, []);
 
   const toggle = (id: string) => {

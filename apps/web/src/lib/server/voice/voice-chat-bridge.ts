@@ -239,7 +239,7 @@ export async function* withVoice(
     }
   } finally {
     // 上游在 abort 后可能以 rejection 收尾：挂上消费端避免 unhandled rejection
-    if (nextPromise) void nextPromise.catch(() => undefined);
+    if (nextPromise) void nextPromise.catch(() => { /* 忽略：abort 后上游 rejection 仅需消费，避免 unhandledRejection */ });
     if (speaking && !deps.signal?.aborted) yield idleEvent();
   }
 }

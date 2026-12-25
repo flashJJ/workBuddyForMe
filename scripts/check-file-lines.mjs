@@ -185,6 +185,14 @@ function printWarnings(warnings) {
   console.log('请择机抽纯函数/子组件拆分；确属技术阻塞的，在白名单登记并写明到期版本。');
 }
 
+function printViolations(violations) {
+  console.error(`\n发现 ${violations.length} 个文件超过 ${LIMIT} 行（NFR-2）：`);
+  for (const v of violations) {
+    console.error(`  ${v.lines} 行  ${v.file}`);
+  }
+  console.error('\n请拆分为子组件/纯函数模块；确属配置或生成文件的，在 scripts/.lines-whitelist.json 登记理由。');
+}
+
 function printWhitelistIssues(issues) {
   const { exceeded, overdue, stale } = issues;
   if (exceeded.length > 0) {

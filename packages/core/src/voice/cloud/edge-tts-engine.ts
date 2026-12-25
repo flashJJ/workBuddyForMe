@@ -127,8 +127,8 @@ export class EdgeTtsEngine implements TtsEngine {
         if (freed || !decoderPromise) return;
         freed = true;
         void pending
-          .catch(() => undefined)
-          .then(async () => (await decoderPromise!.catch(() => null))?.free());
+          .catch(() => { /* 忽略：释放阶段仅等待 pending 收尾，其结果不影响解码器回收 */ })
+          .then(async () => (await decoderPromise!.catch(() => { /* 忽略：解码器初始化失败时无资源可释放 */ }))?.free());
       };
 
       const finish = (error?: VoiceEngineError) => {
@@ -200,7 +200,7 @@ export class EdgeTtsEngine implements TtsEngine {
           }
           // 增量路径：等已排队的分片解完再收尾
           void pending
-            .catch(() => undefined)
+            .catch(() => { /* 忽略：收尾路径仅等待已排队分片结束，其失败不影响收尾回调 */ })
             .then(() => {
               if (settled) return;
               finish();

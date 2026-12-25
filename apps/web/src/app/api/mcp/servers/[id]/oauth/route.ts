@@ -22,6 +22,6 @@ export const POST = defineRoute(async ({ request, params, services }) => {
 export const DELETE = defineRoute(({ params, services }) => {
   const { id } = parseParams(idParamSchema, params);
   services.mcpOAuth.clear(id);
-  void services.mcp.testServer(id).catch(() => undefined);
+  void services.mcp.testServer(id).catch(() => { /* 忽略：OAuth 凭据清理后的 best-effort 探测失败不影响结果 */ });
   return jsonOk({ id });
 });

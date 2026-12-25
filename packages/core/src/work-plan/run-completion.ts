@@ -172,7 +172,7 @@ export function createRunCompletionService(deps: ServiceDeps) {
         agentText(run, lang()),
       );
       // v4.7 P2：任务级记忆沉淀（失败不阻断回投）
-      void recordAgentRunMemory(deps, run).catch(() => undefined);
+      void recordAgentRunMemory(deps, run).catch(() => { /* 忽略：任务级记忆沉淀失败不阻断结果回投 */ });
     },
 
     /** v2.11：外部代理终态回投（幂等键 run_id + kind='subagent'） */

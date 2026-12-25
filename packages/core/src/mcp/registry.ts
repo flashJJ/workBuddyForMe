@@ -141,7 +141,7 @@ export function createMcpRegistry(
       } else {
         entry.config = config;
         // 等待可能进行中的连接收敛后再重连，避免并发双连
-        if (entry.refreshing) await entry.refreshing.catch(() => undefined);
+        if (entry.refreshing) await entry.refreshing.catch(() => { /* 忽略：等待旧连接收敛，其失败不影响本次重连 */ });
         await disconnect(entry);
       }
       await connect(entry);

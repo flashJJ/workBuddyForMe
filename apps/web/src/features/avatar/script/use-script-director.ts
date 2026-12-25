@@ -45,7 +45,7 @@ export const PET_SCRIPT_ENABLED = process.env.NEXT_PUBLIC_WBFM_PET_SCRIPT === '1
 /** P8.6：生成场景开始播放时写日记；失败静默，绝不阻塞表演 */
 function reportScriptPlay(sceneId: string): void {
   if (!sceneId.startsWith('gen.')) return;
-  void apiPost('/api/pet/script/journal', { sceneId }).catch(() => {});
+  void apiPost('/api/pet/script/journal', { sceneId }).catch(() => { /* 忽略：写日记失败绝不阻塞表演 */ });
 }
 
 export type { ScriptControllerHandle } from './adapters/controller-target';
@@ -220,7 +220,7 @@ export function useScriptDirector(options: UseScriptDirectorOptions): ScriptDire
             score: item.score,
             reasons: item.reasons,
             context: decisionReportContext(context),
-          } satisfies PetScriptDecisionReport).catch(() => {});
+          } satisfies PetScriptDecisionReport).catch(() => { /* 忽略：决策遥测上报失败不阻塞剧本触发 */ });
           return true;
         }
       }

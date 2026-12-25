@@ -113,7 +113,7 @@ function StorageSection() {
     if (!visible) return;
     void apiGet<{ dataDir: string }>('/api/system/info')
       .then((info) => setDataDir(info.dataDir))
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：系统信息读取失败时不展示数据目录 */ });
   }, [visible]);
 
   if (!settings) return null;

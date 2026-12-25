@@ -66,7 +66,7 @@ export async function createTesseractSession(
     },
     async terminate(): Promise<void> {
       // worker 可能已因超时/并发被回收，重复终止不应抛出
-      await worker.terminate().catch(() => undefined);
+      await worker.terminate().catch(() => { /* 忽略：worker 可能已因超时/并发被回收，重复终止不应抛出 */ });
     },
   };
 }

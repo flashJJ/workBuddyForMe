@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import {
   SKILL_NAME_MAX,
   SKILL_NAME_PATTERN,
@@ -53,7 +54,7 @@ export const skillManifestSchema = z.object({
   /** 语义版本，仅做展示 */
   version: z.string().trim().min(1).max(SKILL_VERSION_MAX).default('1.0.0'),
   /** 权限摘要：声明技能触及的最高权限级别（UI 展示用，不做运行时拦截） */
-  permissions: z.array(skillPermissionSchema).max(3).default([]),
+  permissions: z.array(skillPermissionSchema).max(SCHEMA_LIMITS.SKILL_PERMISSIONS).default([]),
   /** 按场景注入 system prompt 的模板（① 提示词技能核心） */
   promptTemplates: z.array(promptTemplateSchema).max(SKILL_MAX_PROMPT_TEMPLATES).default([]),
   /** 预绑定工具（② 工具组合技能核心） */

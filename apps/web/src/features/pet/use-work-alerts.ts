@@ -16,7 +16,7 @@ function inQuietHours(settings: AppSettings | undefined): boolean {
 }
 
 function notify(title: string, body: string): void {
-  void window.wbfm?.notify?.show({ title, body }).catch(() => undefined);
+  void window.wbfm?.notify?.show({ title, body }).catch(() => { /* 忽略：系统通知不可用/被拒绝时静默降级 */ });
 }
 
 /**

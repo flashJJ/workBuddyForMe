@@ -49,7 +49,7 @@ export function StageLive2dLayer(props: Props) {
           focus: latest.current.focus,
         });
       })
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：Live2D 舞台状态读取失败保持上一次快照 */ });
     return () => {
       cancelled = true;
       controllerRef.current?.dispose();

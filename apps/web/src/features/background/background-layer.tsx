@@ -64,7 +64,7 @@ export function BackgroundLayer({ view, className, testId }: BackgroundLayerProp
       }
       try {
         const played = video.play();
-        if (played && typeof played.catch === 'function') played.catch(() => undefined);
+        if (played && typeof played.catch === 'function') played.catch(() => { /* 忽略：浏览器自动播放策略拒绝时由解锁事件重试 */ });
       } catch {
         // jsdom 等不支持媒体播放的环境：静默忽略
       }

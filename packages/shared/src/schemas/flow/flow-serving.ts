@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import { FLOW_UNATTENDED_POLICY_MODES } from '../../types/flow';
 import { DESKTOP_FLOW_BANNED_TOOLS } from '../agent/desktop/action-meta';
 
@@ -24,7 +25,7 @@ const toolNameSchema = z
 export const flowUnattendedPolicySchema = z
   .object({
     mode: z.enum(FLOW_UNATTENDED_POLICY_MODES),
-    allowed: z.array(toolNameSchema).max(50).optional(),
+    allowed: z.array(toolNameSchema).max(SCHEMA_LIMITS.FLOW_UNATTENDED_ALLOWED).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.mode === 'allowlist') {

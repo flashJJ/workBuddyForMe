@@ -89,7 +89,7 @@ export function createFlowServingStack(
     runtime,
     mcp,
     async dispose() {
-      await mcp.disconnectAll().catch(() => undefined);
+      await mcp.disconnectAll().catch(() => { /* 忽略：服务栈释放阶段尽力断开 MCP 连接 */ });
     },
   };
 }

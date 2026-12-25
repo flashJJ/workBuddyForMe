@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 
 /**
  * v2.0 M5 .wbfm-pack mod 包契约（04-mod包manifest规范 M0 冻结形状）。
@@ -73,14 +74,14 @@ const backgroundEntrySchema = z
 
 const contentsSchema = z
   .object({
-    characterCards: z.array(cardEntrySchema).max(100),
+    characterCards: z.array(cardEntrySchema).max(SCHEMA_LIMITS.PACK_CHARACTER_CARDS),
     /** 本版冻结不支持的四类：仅允许空数组或缺省，非空即拒绝 */
     events: z.array(z.string()).max(0),
     themes: z.array(z.string()).max(0),
     personas: z.array(z.string()).max(0),
     gestures: z.array(z.string()).max(0),
-    stageScenes: z.array(sceneEntrySchema).max(50),
-    stageBackgrounds: z.array(backgroundEntrySchema).max(20),
+    stageScenes: z.array(sceneEntrySchema).max(SCHEMA_LIMITS.PACK_STAGE_SCENES),
+    stageBackgrounds: z.array(backgroundEntrySchema).max(SCHEMA_LIMITS.PACK_STAGE_BACKGROUNDS),
   })
   .strict();
 

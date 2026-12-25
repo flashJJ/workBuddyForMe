@@ -52,16 +52,14 @@ export interface SearxngDeployDeps {
 
 const defaultRun: RunCommand = (file, args, timeoutMs) =>
   new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       file,
       args,
-      { timeout: timeoutMs, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
+      { timeout: timeoutMs, windowsHide: true, maxBuffer: 8 * 1024 * 1024, killSignal: 'SIGTERM' },
       (error, stdout, stderr) => {
         const err = error as (NodeJS.ErrnoException & { code?: number | string }) | null;
-        if (err && err.code === 'ENOENT') {
-          resolve({ code: -1, stdout: '', stderr: 'ENOENT' });
-          return;
-        }
+        // ENOENT 表示 docker 不在 PATH：交由调用方按「未安装」提示
+        if (err && err.code === 'ENOENT') { resolve({ code: -1, stdout: '', stderr: 'ENOENT' }); return; }
         resolve({
           code: typeof err?.code === 'number' ? err.code : err ? 1 : 0,
           stdout: String(stdout ?? ''),
@@ -69,6 +67,8 @@ const defaultRun: RunCommand = (file, args, timeoutMs) =>
         });
       },
     );
+    // 超时由 execFile 的 killSignal 结束子进程；spawn 级错误时再兜底 kill 一次，避免 docker CLI 悬空
+    child.once('error', () => { child.kill(); });
   });
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));

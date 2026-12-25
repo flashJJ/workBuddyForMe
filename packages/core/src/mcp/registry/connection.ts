@@ -34,7 +34,7 @@ export async function connectEntry(
     client = factory(entry.config, {
       onToolsChanged: () => {
         if (entry.client !== client) return;
-        void refreshTools(entry).catch(() => undefined);
+        void refreshTools(entry).catch(() => { /* 忽略：工具列表热刷新失败由下一次连接/触发重试 */ });
       },
       onClose: (detail) => {
         if (entry.client !== client) return;
@@ -56,7 +56,7 @@ export async function connectEntry(
   } catch (error) {
     // 已被新连接接管：只回收自己的进程，不动新连接状态
     if (client !== null && entry.client !== client) {
-      void client.close().catch(() => undefined);
+      void client.close().catch(() => { /* 忽略：回收已被接管/关闭的旧连接时关闭失败无影响 */ });
       return;
     }
     entry.status = 'error';
@@ -67,7 +67,7 @@ export async function connectEntry(
       entry.tools = [];
     }
     // 握手失败的进程直接回收，避免僵尸
-    void client?.close().catch(() => undefined);
+    void client?.close().catch(() => { /* 忽略：握手失败进程回收阶段，关闭失败不覆盖原始错误 */ });
   }
 }
 
@@ -79,5 +79,5 @@ export async function disconnectEntry(entry: RegistryEntry): Promise<void> {
   entry.status = 'disconnected';
   entry.statusDetail = null;
   entry.refreshing = null;
-  await client?.close().catch(() => undefined);
+  await client?.close().catch(() => { /* 忽略：断开阶段连接可能已断开，关闭失败不影响状态置 disconnected */ });
 }

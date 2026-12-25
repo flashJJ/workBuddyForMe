@@ -84,10 +84,10 @@ export function createPowerShellRunner(options: PowerShellRunnerOptions = {}): P
       return runInSandbox(options.sandbox, argv, timeoutMs, options.sandboxCwd ?? process.cwd());
     }
     return new Promise((resolve, reject) => {
-      exec(
+      const child = exec(
         'powershell.exe',
         argv,
-        { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8' },
+        { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', killSignal: 'SIGTERM' },
         (error, stdout, stderr) => {
           if (error) {
             const detail = typeof stderr === 'string' && stderr.trim() ? stderr.trim() : error.message;
@@ -97,6 +97,8 @@ export function createPowerShellRunner(options: PowerShellRunnerOptions = {}): P
           resolve(typeof stdout === 'string' ? stdout : String(stdout));
         },
       );
+      // 超时由 exec 的 killSignal 结束子进程；spawn 级错误时再兜底 kill 一次，避免悬空 PowerShell 进程
+      child.once('error', () => { child.kill(); });
     });
   };
 }

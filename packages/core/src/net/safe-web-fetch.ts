@@ -106,12 +106,12 @@ export async function readBoundedText(
     if (value) {
       if (total + value.byteLength > maxBytes) {
         if (onOverflow === 'throw') {
-          await reader.cancel().catch(() => undefined);
+          await reader.cancel().catch(() => { /* 忽略：响应体超限时尽力取消读取流，取消失败不覆盖超限错误 */ });
           throw new Error(`页面超过 ${formatByteLimit(maxBytes)} 上限`);
         }
         const allowed = maxBytes - total;
         if (allowed > 0) chunks.push(value.subarray(0, allowed));
-        await reader.cancel().catch(() => undefined);
+        await reader.cancel().catch(() => { /* 忽略：达到上限截断时尽力取消读取流，取消失败不影响返回体 */ });
         return {
           html: decodeBody(chunks, contentType),
           truncated: true,

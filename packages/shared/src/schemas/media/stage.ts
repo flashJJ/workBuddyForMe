@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 
 /**
  * v1.9 舞台契约（M1 冻结，见 docs/plan/v1.9/02-cast与舞台协议.md）：
@@ -40,7 +41,7 @@ export const stageCastMemberSchema = z.object({
 export type StageCastMember = z.infer<typeof stageCastMemberSchema>;
 
 export const stageDirectionSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('cast'), members: z.array(stageCastMemberSchema).max(5) }),
+  z.object({ t: z.literal('cast'), members: z.array(stageCastMemberSchema).max(SCHEMA_LIMITS.STAGE_CAST_MEMBERS) }),
   z.object({ t: z.literal('focus'), slot: z.enum(STAGE_SLOTS).nullable() }),
   z.object({
     t: z.literal('speech'),

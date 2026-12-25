@@ -51,7 +51,7 @@ export function useStageSpeech({ mode, cast, sayLine, clearSpeech }: Options): S
           await new Promise((resolve) => setTimeout(resolve, fallbackMs));
         }
       })()
-        .catch(() => undefined)
+        .catch(() => { /* 忽略：语音播放失败在 finally 中清理状态，由 UI 自行反馈 */ })
         .finally(() => clearSpeech(line.slot, line.speechId));
     },
     [cast, clearSpeech, mode, sayLine, speakVoice, t, toast],

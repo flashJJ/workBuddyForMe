@@ -91,7 +91,7 @@ export class TheaterBgm {
     this.fadeTo(0, () => {
       if (!this.running) return;
       this.loadTrack();
-      void el.play().catch(() => undefined);
+      void el.play().catch(() => { /* 忽略：剧场 BGM 自动播放被拦截时等待用户手势解锁 */ });
       this.fadeTo(this.targetVolume());
     });
   }

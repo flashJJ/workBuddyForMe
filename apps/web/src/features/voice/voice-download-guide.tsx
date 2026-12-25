@@ -29,7 +29,7 @@ export function VoiceDownloadGuide() {
   React.useEffect(() => {
     void apiGet<{ dataDir: string }>('/api/system/info')
       .then((info) => setDataDir(info.dataDir))
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：缺失模型提示不依赖数据目录，读取失败保持默认 */ });
   }, []);
   if (!settings || !modelStatus || !Array.isArray(modelStatus.ttsModels)) return null;
 

@@ -11,7 +11,7 @@ export function registerExitCleanup(registry: McpRegistry): void {
   if (holder.__WBFM_MCP_EXIT_CLEANUP__) return;
   holder.__WBFM_MCP_EXIT_CLEANUP__ = true;
   const disconnectAll = () => {
-    void registry.disconnectAll().catch(() => undefined);
+    void registry.disconnectAll().catch(() => { /* 忽略：进程退出清理阶段，断开失败无补救路径 */ });
   };
   process.once('exit', disconnectAll);
   // 注册处理器会接管默认信号行为，故 cleanup 后显式退出

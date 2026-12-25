@@ -22,7 +22,7 @@ function DataDirField() {
     let alive = true;
     void apiGet<{ dataDir: string }>('/api/system/info')
       .then((info) => alive && setDataDir(info.dataDir))
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：系统信息读取失败时不展示数据目录 */ });
     return () => {
       alive = false;
     };

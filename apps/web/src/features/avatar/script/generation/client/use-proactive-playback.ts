@@ -145,7 +145,7 @@ export function useProactivePlayback(
           score: decision.score,
           reasons: decision.reasons,
           context: decisionReportContext(decisionCtx),
-        } satisfies PetScriptDecisionReport).catch(() => {});
+        } satisfies PetScriptDecisionReport).catch(() => { /* 忽略：决策遥测上报失败不阻塞主动播放 */ });
       }
       return started;
     } catch {

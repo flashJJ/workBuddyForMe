@@ -76,7 +76,7 @@ export async function deliverDueTask(
   const name = assistants?.find((a) => a.id === task.assistantId)?.name ?? 'WorkBuddyForMe';
   const bridge = typeof window !== 'undefined' ? window.wbfm?.notify : undefined;
   if (bridge) {
-    await bridge.show({ title: name, body: task.text }).catch(() => undefined);
+    await bridge.show({ title: name, body: task.text }).catch(() => { /* 忽略：系统提醒被拒绝时仍视为已尝试通知 */ });
     return 'notified';
   }
   // 纯浏览器（非 Electron）且无演出出口：无兜底通道，只留控制台痕迹

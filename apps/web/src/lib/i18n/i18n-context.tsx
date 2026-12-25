@@ -79,7 +79,7 @@ export function I18nProvider({
         setLocaleState(settings.language);
         localStorage.setItem(LANGUAGE_STORAGE_KEY, settings.language);
       })
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：语言设置读取失败（未登录/离线）时沿用默认语言 */ });
     return () => {
       cancelled = true;
     };

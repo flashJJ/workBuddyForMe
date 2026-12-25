@@ -81,7 +81,7 @@
   "packages/core/src/ingestion/ingestion-ocr-status.test.ts": 1,
   "packages/core/src/ingestion/ingestion-pipeline.test.ts": 1,
   "packages/core/src/ingestion/parse/fetch-article.test.ts": 4,
-  "packages/core/src/knowledge/knowledge-replacement.test.ts": 1,
+  "packages/core/src/knowledge/compile/knowledge-replacement.test.ts": 1,
   "packages/core/src/retrieval/retrieval.test.ts": 1,
   "packages/core/src/services/knowledge/document-structure.test.ts": 1,
   "packages/core/src/services/ollama/ollama-pull.test.ts": 2,

@@ -20,7 +20,7 @@ export function useBackgroundFiles(): {
       .then((value) => {
         if (!cancelled && Array.isArray(value)) setFiles(value);
       })
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：背景列表读取失败保留空列表 */ });
     return () => {
       cancelled = true;
     };

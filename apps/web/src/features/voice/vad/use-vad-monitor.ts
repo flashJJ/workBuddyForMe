@@ -190,7 +190,7 @@ export function useVadMonitor(options: VadMonitorOptions): VadMonitor {
       node?.disconnect();
       source?.disconnect();
       stream?.getTracks().forEach((t) => t.stop());
-      if (ctx) void ctx.close().catch(() => undefined);
+      if (ctx) void ctx.close().catch(() => { /* 忽略：清理阶段 AudioContext 可能已关闭 */ });
       node = null;
       source = null;
       stream = null;

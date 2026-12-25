@@ -98,7 +98,7 @@ export function useChatPetRelay({
       .then((open) => {
         if (!open) void petBridge.open(voiceSettings.avatarModelId || 'haru');
       })
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：桌宠窗查询失败时不主动开窗，保持现状 */ });
   }, [petBridge, voiceSettings]);
 
   return { petOpen };

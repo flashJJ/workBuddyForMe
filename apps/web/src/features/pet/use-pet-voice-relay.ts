@@ -169,7 +169,7 @@ export function usePetOpenState(): boolean {
       .then((value) => {
         if (alive) setOpen(value);
       })
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：桌宠开合状态查询失败按未打开处理 */ });
     const off = bridge.onOpenChange((change) => {
       if (alive) setOpen(change.open);
     });

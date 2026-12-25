@@ -95,7 +95,7 @@ export function ThemeProvider({
         localStorage.setItem(THEME_ID_STORAGE_KEY, nextId);
         setResolvedTheme(applyTheme(settings.theme, nextId));
       })
-      .catch(() => undefined);
+      .catch(() => { /* 忽略：主题设置读取失败（如未登录/离线）时沿用默认主题 */ });
     return () => {
       cancelled = true;
     };

@@ -59,7 +59,7 @@ export function useVoiceRecorder(): VoiceRecorder {
     sourceRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-    void ctxRef.current?.close().catch(() => undefined);
+    void ctxRef.current?.close().catch(() => { /* 忽略：清理阶段 AudioContext 可能已关闭 */ });
     ctxRef.current = null;
     setLevel(0);
   }, []);

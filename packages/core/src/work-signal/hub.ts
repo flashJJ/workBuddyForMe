@@ -30,6 +30,8 @@ export interface WorkSignalHub {
   /** 订阅后续快照；调用方先发送 snapshot() 作为首帧 */
   subscribe(): AsyncIterable<WorkSignalSnapshot>;
   clear(): void;
+  /** v7.35 M5：停止终态清理定时器并释放审批订阅（进程/测试关闭时调用） */
+  dispose(): void;
 }
 
 export interface WorkSignalHubDeps {
@@ -68,7 +70,7 @@ export function createWorkSignalHub({ approvals }: WorkSignalHubDeps): WorkSigna
     emit();
   };
 
-  approvals.subscribe(emit);
+  const unsubscribeApprovals = approvals.subscribe(emit);
   const timer = setInterval(() => {
     const pruned = pruneWorkSignals([...signals.values()]);
     if (pruned.length === signals.size) return;
@@ -78,6 +80,10 @@ export function createWorkSignalHub({ approvals }: WorkSignalHubDeps): WorkSigna
   timer.unref?.();
 
   return {
+    dispose() {
+      clearInterval(timer);
+      if (typeof unsubscribeApprovals === 'function') unsubscribeApprovals();
+    },
     ingestTask(run, event) {
       if (event.event !== 'task') return;
       upsert(applyTaskEvent(signals.get(`task:${run.id}`), run, event.data as TaskEventPayload));

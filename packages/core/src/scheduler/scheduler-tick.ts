@@ -29,7 +29,7 @@ export interface SchedulerTickDeps {
 }
 
 /**
- * 执行一次 tick。web 会话存活期以 setInterval(10s) 驱动（与 proactive 心跳同粒度）。
+ * 执行一次 tick。web 会话存活期以 10s 定时心跳驱动（与 proactive 心跳同粒度）。
  * @returns 本次投递的到期项数
  */
 export async function runSchedulerTick(deps: SchedulerTickDeps): Promise<number> {
@@ -69,7 +69,7 @@ export async function runSchedulerTick(deps: SchedulerTickDeps): Promise<number>
   return accepted.length;
 }
 
-/** 工厂形式：返回可直接传给 setInterval 的 tick 函数（异常不外泄，心跳不被打断） */
+/** 工厂形式：返回可直接交给定时器调度的 tick 函数（异常不外泄，心跳不被打断） */
 export function createSchedulerTick(deps: SchedulerTickDeps): () => Promise<number> {
   return () =>
     runSchedulerTick(deps).catch((error) => {

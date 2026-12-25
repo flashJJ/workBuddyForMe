@@ -14,7 +14,7 @@ export function createBackgroundJobRegistry(): BackgroundJobRegistry {
     schedule(job: Promise<unknown>): void {
       // 登记时即吞掉拒绝：finally 链不会产生 unhandledRejection，
       // wait 仍是 allSettled 语义，不改变调用方可见行为。
-      const tracked = job.catch(() => undefined);
+      const tracked = job.catch(() => { /* 忽略：后台任务拒绝仅需消费避免 unhandledRejection，wait 走 allSettled 语义 */ });
       jobs.add(tracked);
       void tracked.finally(() => jobs.delete(tracked));
     },

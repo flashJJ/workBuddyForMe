@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import type { SpatialRect } from './spatial/geometry';
 
 /**
@@ -15,7 +16,7 @@ export const BROWSER_OBSERVE_NAME_MAX = 120;
 export const BROWSER_OBSERVE_TEXT_MAX = 160;
 
 const runIdSchema = z.string().min(1);
-const domainRulesSchema = z.array(z.string().max(200)).max(100);
+const domainRulesSchema = z.array(z.string().max(SCHEMA_LIMITS.BROWSER_DOMAIN_CHARS)).max(SCHEMA_LIMITS.BROWSER_DOMAIN_RULES);
 
 /* v7.10 R1-5：线缆严格 schema 不补默认值、不剥离未知字段；默认值仅在 desktop-action.ts 唯一来源。 */
 export const browserOpenRequestSchema = z.object({

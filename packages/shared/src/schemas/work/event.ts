@@ -6,6 +6,7 @@
  * 本文件不依赖 React/DOM/时间，可在服务端与测试中直接使用。
  */
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import { EXPRESSION_TAGS, type ExpressionTag } from '../emotion/expression';
 
 // ── step 约束常量（引擎/播放器共用口径） ─────────────────
@@ -87,7 +88,7 @@ export type EventCondition = z.infer<typeof eventConditionSchema>;
 const branchStepSchema = z.object({
   kind: z.literal('branch'),
   /** AND 语义，全部满足才跳转；空数组=无条件跳转（支线汇合） */
-  when: z.array(eventConditionSchema).max(4),
+  when: z.array(eventConditionSchema).max(SCHEMA_LIMITS.WORK_EVENT_CONDITIONS),
   /** 目标 step 下标，引擎校验必须大于当前下标（无循环） */
   goto: z.number().int().nonnegative(),
 });

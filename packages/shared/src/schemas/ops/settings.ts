@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import {
   LANGUAGES,
   THEMES,
@@ -99,7 +100,7 @@ export const settingsUpdateSchema = z.object({
   /** v1.8 M3：全局追加开关（内容为空时开关无效；缺省 false） */
   globalAppendPromptEnabled: z.boolean().optional(),
   // v1.8 M4：音色收藏（M3 仅冻结契约，≤20 条）
-  voiceFavorites: z.array(voiceFavoriteSchema).max(20).optional(),
+  voiceFavorites: z.array(voiceFavoriteSchema).max(SCHEMA_LIMITS.VOICE_FAVORITES).optional(),
   // v2.7：桌宠工作汇报（工作信号订阅、气泡、提示音、减少动态、待机节奏）
   workSignalEnabled: z.boolean().optional(),
   workBubbleMode: z.enum(['auto', 'always', 'hidden']).optional(),

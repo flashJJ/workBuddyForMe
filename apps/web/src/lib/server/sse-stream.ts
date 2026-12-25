@@ -23,7 +23,7 @@ export function sseResponse(events: AsyncIterable<SseStreamEvent>): Response {
   const stopIterator = () => {
     try {
       const result = iterator.return?.();
-      if (result) void result.catch(() => {});
+      if (result) void result.catch(() => { /* 忽略：SSE 迭代器收尾异常不影响连接已关闭的状态 */ });
     } catch {
       /* 同步收尾异常忽略 */
     }

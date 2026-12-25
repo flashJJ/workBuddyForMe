@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 import type { Citation } from '../../types/domain';
 
 /**
@@ -116,8 +117,8 @@ export type SubtaskSpec = z.infer<typeof subtaskSpecSchema>;
 export const executorOutcomeSchema = z.object({
   summary: z.string().trim().min(1).max(AGENT_LIMITS.OUTCOME_SUMMARY_MAX),
   evidence: z.array(z.unknown()).max(30).default([]),
-  toolCalls: z.array(z.string().max(120)).max(100).default([]),
-  unfinished: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
+  toolCalls: z.array(z.string().max(SCHEMA_LIMITS.AGENT_TOOL_CALL_CHARS)).max(SCHEMA_LIMITS.AGENT_TOOL_CALLS).default([]),
+  unfinished: z.array(z.string().trim().min(1).max(500)).max(SCHEMA_LIMITS.AGENT_UNFINISHED).default([]),
 });
 export type ExecutorOutcome = Omit<z.infer<typeof executorOutcomeSchema>, 'evidence'> & {
   evidence: Citation[];

@@ -24,7 +24,7 @@ export function schedulePostTurnJobs(params: SchedulePostTurnJobsParams): void {
   const bgTimer = setTimeout(() => bgController.abort(), POST_TURN_JOBS_TIMEOUT_MS);
   schedule(
     runPostTurnJobs({ ...jobs, signal: bgController.signal, traceParent: null })
-      .catch(() => undefined)
+      .catch(() => { /* 忽略：轮次后置任务失败不阻断对话主链 */ })
       .finally(() => clearTimeout(bgTimer)),
   );
 }

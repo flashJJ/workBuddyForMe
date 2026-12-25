@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CONTEXT_SCENES } from '../../constants/context-scenes';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits';
 
 /**
  * v4.8 对话上下文智能调控契约：
@@ -74,9 +75,9 @@ export const contextCondensedPayloadSchema = z.object({
   /** 被折叠的消息 id；降级失败时为空数组 */
   foldedMessageIds: z.array(z.string()).max(500),
   summary: z.string().max(8000),
-  facts: z.array(z.object({ key: z.string().max(80), value: z.string().max(400) })).max(20),
-  decisions: z.array(z.string().max(300)).max(10),
-  openLoops: z.array(z.string().max(300)).max(10),
+  facts: z.array(z.object({ key: z.string().max(SCHEMA_LIMITS.CONTEXT_FACT_KEY_CHARS), value: z.string().max(400) })).max(SCHEMA_LIMITS.CONTEXT_FACTS),
+  decisions: z.array(z.string().max(SCHEMA_LIMITS.CONTEXT_ITEM_CHARS)).max(SCHEMA_LIMITS.CONTEXT_DECISIONS),
+  openLoops: z.array(z.string().max(SCHEMA_LIMITS.CONTEXT_ITEM_CHARS)).max(SCHEMA_LIMITS.CONTEXT_OPEN_LOOPS),
   beforeTokens: z.number().int().nonnegative(),
   afterTokens: z.number().int().nonnegative(),
   /** 数字/日期保真缺失项（已用原文片段兜底） */

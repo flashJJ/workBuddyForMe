@@ -31,7 +31,7 @@ export function useMusicAudioSink(
           el.pause();
           return;
         }
-        if (playingRef.current) void el.play().catch(() => undefined);
+        if (playingRef.current) void el.play().catch(() => { /* 忽略：自动播放被策略拦截，等待下一次用户手势解锁 */ });
       },
       setOutputDevice(deviceId) {
         void applySinkId(audioRef.current as unknown as SinkIdTarget | null, deviceId);
@@ -39,7 +39,7 @@ export function useMusicAudioSink(
     });
     const unregisterUnlock = audioDirector.registerUnlock(() => {
       const el = audioRef.current;
-      if (el && playingRef.current && el.paused) void el.play().catch(() => undefined);
+      if (el && playingRef.current && el.paused) void el.play().catch(() => { /* 忽略：手势解锁后重试播放仍失败时保持静音，不打断 UI */ });
     });
     audioDirector.setBackground('music');
     return () => {
