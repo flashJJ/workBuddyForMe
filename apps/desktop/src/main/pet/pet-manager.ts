@@ -4,7 +4,6 @@
  */
 import { screen } from 'electron';
 import {
-  evaluatePetRoamingPause,
   normalizeAvatarModelId,
   PET_APPROACH_EVENT_CHANNEL,
   parsePetApproachControlRequest,
@@ -77,6 +76,7 @@ import {
   PET_WINDOW_ANCHOR_STATE_CHANNEL, type PetWindowAnchorReason, type PetWindowAnchorStateEvent,
 } from '@wbfm/shared/pet';
 import { WindowAnchorStateEmitter } from './anchor/window-anchor-state-emitter';
+import { PetAnchorPauseGuard } from './anchor/anchor-pause-guard';
 import {
   broadcastPetOpen,
   focusMainWindow,
@@ -110,10 +110,8 @@ export class PetManager {
   private readonly roamSupervisor: PetRoamingSupervisor;
   /** v7.9 Task 5：与漫游主管共享同一暂停信号源，不复制第二套检测 */
   private readonly roamSignals: PetRoamingSignalSource;
-  /** v7.11 Task 5：锚点暂停期间才订阅信号源（避免常驻轮询定时器），恢复/脱离即退订 */
-  private anchorPauseUnsubscribe: (() => void) | null = null;
-  private anchorPowerRelease: (() => void) | null = null;
-  private anchorPauseResuming = false;
+  /** v7.11 Task 5 / v7.35 M3：锚点暂停守卫（暂停矩阵判定 + 信号订阅/powerMonitor 生命周期） */
+  private anchorPause: PetAnchorPauseGuard | null = null;
   /** v7.9 Task 5：接近会话（真实移动走既有 roam/arbiter；仅持有状态与生命周期） */
   private approach: ApproachCoordinator | null = null;
   /** v7.9 Task 6：全屏桌面目标框旁路（只消费事件，不改 coordinator/渲染层载荷） */
@@ -193,9 +191,9 @@ export class PetManager {
       getFixedSize: () => this.runtime.windowSize(),
       onAnchorStateChange: (snapshot) => {
         this.anchorState.emitSnapshot(snapshot);
-        this.syncAnchorPauseWatch(snapshot.status);
+        this.anchorPause?.syncWatch(snapshot.status);
       },
-      shouldPauseAnchor: () => this.readAnchorPauseReason(),
+      shouldPauseAnchor: () => this.anchorPause?.readPaused() ?? true,
       onTransitionState: (event) => {
         this.anchorState.emitTransition(event);
       },
@@ -253,6 +251,7 @@ export class PetManager {
     });
     const roamSignals = deps.roamingSignals ?? createPetRoamingSignalSource();
     this.roamSignals = roamSignals;
+    this.anchorPause = new PetAnchorPauseGuard({ signals: this.roamSignals, sit: this.sit });
     this.roamSupervisor = new PetRoamingSupervisor({
       host: {
         isOpen: () => this.isOpen(),
@@ -486,77 +485,10 @@ export class PetManager {
   }
   setRoamingExternalSignal(name: PetRoamingExternalSignal, active: boolean): void {
     this.roamSupervisor.setExternalSignal(name, active);
-    this.syncAnchorPauseState();
+    this.anchorPause?.syncState();
   }
   getRoamingSnapshot(): import('./roaming/pet-roaming-supervisor').PetRoamingSupervisorSnapshot {
     return this.roamSupervisor.getSnapshot();
-  }
-
-  /** v7.11 Task 5：锚点跟随复用 v7.8 已批准暂停矩阵（保守策略：未确认全屏也暂停）。 */
-  private readAnchorPauseReason(): boolean {
-    try {
-      this.roamSignals.refresh();
-      return evaluatePetRoamingPause(this.roamSignals.read(), 'conservative').paused;
-    } catch {
-      return true; // 检测失败按保守策略暂停，避免未知环境下继续移动
-    }
-  }
-
-  /**
-   * 锚点 attached 时仅保留 powerMonitor 事件监听（锁屏/睡眠/电源，不启动轮询定时器）；
-   * 进入 paused 才额外订阅信号源（带动 1s 轮询以等待解除），detached/idle 全部释放。
-   */
-  private syncAnchorPauseWatch(status: import('../pet-sit/window-anchor').WindowAnchorStatus): void {
-    if (status === 'paused') {
-      this.retainAnchorPower();
-      if (!this.anchorPauseUnsubscribe) {
-        this.anchorPauseUnsubscribe = this.roamSignals.subscribe(() => this.tryResumePausedAnchor());
-      }
-      return;
-    }
-    this.releaseAnchorPauseWatch();
-    if (status === 'attached') this.retainAnchorPower();
-    else this.releaseAnchorPower();
-  }
-
-  private retainAnchorPower(): void {
-    if (this.anchorPowerRelease) return;
-    if (!this.roamSignals.retainPowerEvents) return;
-    try { this.anchorPowerRelease = this.roamSignals.retainPowerEvents(); } catch { this.anchorPowerRelease = null; }
-  }
-
-  private releaseAnchorPower(): void {
-    const release = this.anchorPowerRelease;
-    this.anchorPowerRelease = null;
-    try { release?.(); } catch { /* 释放失败不影响状态机 */ }
-  }
-
-  private releaseAnchorPauseWatch(): void {
-    const unsubscribe = this.anchorPauseUnsubscribe;
-    this.anchorPauseUnsubscribe = null;
-    try { unsubscribe?.(); } catch { /* 退订失败不影响状态机 */ }
-  }
-
-  private tryResumePausedAnchor(): void {
-    if (this.anchorPauseResuming) return;
-    if (this.sit.getAnchorSnapshot().status !== 'paused') return;
-    this.anchorPauseResuming = true;
-    try {
-      if (this.readAnchorPauseReason()) return;
-      this.sit.resumeAnchor();
-    } finally {
-      this.anchorPauseResuming = false;
-    }
-  }
-
-  /** 外部会议/演示信号变化时立即同步锚点暂停/恢复，不等下一次低频复核。 */
-  private syncAnchorPauseState(): void {
-    const status = this.sit.getAnchorSnapshot().status;
-    if (status === 'attached' && this.readAnchorPauseReason()) {
-      this.sit.pauseAnchor('paused');
-    } else if (status === 'paused') {
-      this.tryResumePausedAnchor();
-    }
   }
 
   /** v7.9 Task 5：MCP/产品入口 → 接近会话（set 走 controller+既有漫游；clear 取消）。 */
@@ -956,8 +888,8 @@ export class PetManager {
     this.approach?.dispose();
     this.approachOverlay.close();
     this.approachExternalSignals.dispose();
-    this.releaseAnchorPauseWatch();
-    this.releaseAnchorPower();
+    this.anchorPause?.releaseWatch();
+    this.anchorPause?.releasePower();
     this.roamSupervisor.dispose();
   }
 
@@ -1073,8 +1005,8 @@ export class PetManager {
   private resetAfterClose(reason: PetCloseReason | null = null): void {
     // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
     this.stopMotionForLifecycle('close');
-    this.releaseAnchorPauseWatch();
-    this.releaseAnchorPower();
+    this.anchorPause?.releaseWatch();
+    this.anchorPause?.releasePower();
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
     this.directiveReady = false;
     this.currentRig = null;
