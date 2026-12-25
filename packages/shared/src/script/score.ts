@@ -4,6 +4,7 @@ import {
   type PetScriptDecisionReasonCode,
 } from '../schemas/script/decision';
 import type { DecisionCandidate, DecisionContext } from './types';
+import { clamp01 } from '../utils';
 
 /**
  * M3 Utility 打分（阶段 1）；v4.1 下沉到 shared，供 web 与离线评测共用。
@@ -31,10 +32,6 @@ export const DECISION_WEIGHTS: DecisionWeights = {
 };
 
 const NEUTRAL = 0.5;
-
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
-}
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;

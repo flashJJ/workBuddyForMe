@@ -3,6 +3,7 @@
  * 只处理几何：目标超出腿长/过度折叠时收缩到有限膝弯可达范围并标记 degraded，
  * 不强行拉直膝盖、不产生 NaN；骨骼写回由适配器/工装负责。
  */
+import { clamp } from '@wbfm/shared';
 import { solveTwoBone, type Vec3 } from '../ik';
 
 export const GAIT_LEG_SOLVER_SCHEMA = '7.8-gait-leg-solver-v1';
@@ -43,8 +44,6 @@ export interface GaitLegSolution {
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const vecFinite = (v: Vec3 | null | undefined): v is Vec3 =>
   Boolean(v) && finite(v!.x) && finite(v!.y) && finite(v!.z);
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
-
 function distanceAtInteriorDegrees(l1: number, l2: number, interiorDeg: number): number {
   const cos = Math.cos((interiorDeg * Math.PI) / 180);
   return Math.sqrt(Math.max(0, l1 * l1 + l2 * l2 - 2 * l1 * l2 * cos));

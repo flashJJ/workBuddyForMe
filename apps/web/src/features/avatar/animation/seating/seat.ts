@@ -8,6 +8,8 @@
  *    desk 为站立脚踝高并收水平距离。
  */
 
+import { clamp } from '@wbfm/shared';
+
 export type SeatMode = 'sill' | 'desk';
 
 export interface SeatAnchor {
@@ -99,10 +101,6 @@ export function computeSeatProp(mode: SeatMode, rig: SeatRig): SeatPropSpec {
   };
 }
 
-function clamp01(value: number, max: number): number {
-  return Math.min(max, Math.max(0, value));
-}
-
 /** 把目标钳到腿长以内（相对髋部），超出的部分按比例缩回 */
 export function clampToReach(target: SeatVec3, hip: SeatVec3, legLengthM: number): SeatVec3 {
   const dx = target.x - hip.x;
@@ -130,7 +128,7 @@ export function computeSeatPlacement(
   ankles: SeatFootTargets,
 ): SeatPlacement {
   if (anchor.mode === 'desk') {
-    const ratio = clamp01(anchor.dropRatio ?? DEFAULT_DROP_RATIO.desk, 0.8);
+    const ratio = clamp(anchor.dropRatio ?? DEFAULT_DROP_RATIO.desk, 0, 0.8);
     const rootDropM = Math.max(0, rig.hipLocalY * ratio);
     const frame = { x: hips.x, y: hips.y - rootDropM, z: hips.z };
     const feet: SeatFootTargets = {
@@ -144,7 +142,7 @@ export function computeSeatPlacement(
   const thigh = positive(rig.thighLengthM) ? rig.thighLengthM : legTotal * 0.5;
   const shin = positive(rig.shinLengthM) ? rig.shinLengthM : Math.max(1e-6, legTotal - thigh);
   const explicitRatio = anchor.dropRatio !== undefined && Number.isFinite(anchor.dropRatio)
-    ? clamp01(anchor.dropRatio, 0.8) : null;
+    ? clamp(anchor.dropRatio, 0, 0.8) : null;
   const hipJointY = positive(rig.hipJointLocalY) ? rig.hipJointLocalY : rig.hipLocalY;
   const footClearance = rig.hipLocalY * SEAT_FOOT_CLEARANCE_RATIO;
   const rootDropM = explicitRatio !== null

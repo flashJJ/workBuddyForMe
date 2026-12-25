@@ -13,7 +13,7 @@
  * 并将输入时钟改为音频帧时长、参数收敛到构造配置唯一入口。
  */
 
-import { clamp01, resolveVadConfig } from './vad-config';
+import { clampUnitSafe, resolveVadConfig } from './vad-config';
 import type {
   ResolvedVadConfig,
   VadDetectorInput,
@@ -84,7 +84,7 @@ export class VadDetector {
 
   sample(frame: VadFrameInput): VadEvent {
     const ms = frame.ms ?? this.cfg.frameMs;
-    const rawRms = clamp01(frame.rms);
+    const rawRms = clampUnitSafe(frame.rms);
     const inCooldown = frame.gate?.inCooldown ?? false;
     const speaking = frame.gate?.speaking ?? false;
     // 冷却窗把决策 RMS 硬置零（底噪学习也走该值，300ms 内 EMA 影响可忽略）

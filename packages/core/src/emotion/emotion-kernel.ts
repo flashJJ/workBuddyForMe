@@ -23,6 +23,7 @@ import {
   RELATION_MAX,
   RELATION_MIN,
 } from '@wbfm/shared/constants';
+import { clamp } from '@wbfm/shared';
 import {
   createDefaultEmotionState,
   EMOTION_EVENT_SOURCES,
@@ -35,10 +36,6 @@ import {
   type SoulEventType,
 } from '@wbfm/shared/schemas';
 import { normalizeRelationshipBlock } from './relationship-kernel';
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 /** 增量累加后统一保留 3 位小数，避免 0.1 进制浮点尾差落库 */
 function round3(value: number): number {

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatBytes } from '@wbfm/shared';
 import type { SkillInfo } from '@wbfm/shared/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,14 +13,6 @@ import {
   useSkillVersions,
 } from '@/lib/hooks/capability';
 import { useI18n } from '@/lib/i18n/use-i18n';
-
-/** 字节数展示（KB / MB，保留一位小数） */
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
-  return `${(kb / 1024).toFixed(1)} MB`;
-}
 
 /** v2.14：技能面板内的版本快照列表与回退入口；v2.15：占用与删除 */
 export function SkillVersionsPanel({ skill }: { skill: SkillInfo }) {
@@ -65,7 +58,7 @@ export function SkillVersionsPanel({ skill }: { skill: SkillInfo }) {
         description: t('settingsMcp.skills.versions.deleteConfirm', {
           name: skill.name,
           version,
-          size: formatBytes(sizeBytes),
+          size: formatBytes(sizeBytes, { maxUnit: 'MB' }),
         }),
         confirmText: t('settingsMcp.skills.versions.deleteButton'),
         danger: true,
@@ -78,7 +71,7 @@ export function SkillVersionsPanel({ skill }: { skill: SkillInfo }) {
         toast.success(
           t('settingsMcp.skills.versions.deleted', {
             version,
-            size: formatBytes(result.deleted.freedBytes),
+            size: formatBytes(result.deleted.freedBytes, { maxUnit: 'MB' }),
           }),
         ),
       onError: (error) =>
@@ -107,7 +100,7 @@ export function SkillVersionsPanel({ skill }: { skill: SkillInfo }) {
       <p className="text-xs text-muted-foreground" data-testid="skill-versions-total">
         {t('settingsMcp.skills.versions.total', {
           count: String(data.versions.length),
-          size: formatBytes(data.totalBytes),
+          size: formatBytes(data.totalBytes, { maxUnit: 'MB' }),
         })}
       </p>
       <ul className="space-y-1">
@@ -119,7 +112,7 @@ export function SkillVersionsPanel({ skill }: { skill: SkillInfo }) {
           >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="font-medium">v{version.version}</span>
-              <span className="text-muted-foreground">{formatBytes(version.sizeBytes)}</span>
+              <span className="text-muted-foreground">{formatBytes(version.sizeBytes, { maxUnit: 'MB' })}</span>
               <span className="text-muted-foreground">
                 {new Date(version.createdAt).toLocaleString()}
               </span>

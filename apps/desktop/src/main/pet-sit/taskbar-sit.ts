@@ -2,6 +2,8 @@
  * v3.0 P1 任务栏坐立路径（v7.11 Task 2 从 PetSitController 抽出）。
  * 任务栏是工作区底边合成坐面，不做窗口枚举；保留既有轻量平滑跟随。
  */
+import { clamp } from '@wbfm/shared';
+
 export interface TaskbarRect {
   x: number;
   y: number;
@@ -144,8 +146,8 @@ export class TaskbarSit {
       : Math.round((target.left + target.right - size.width) / 2);
     const alpha = 1 - Math.exp(-TASKBAR_SIT_FOLLOW_MS / TASKBAR_SMOOTH_TIME_MS);
     const maxStep = TASKBAR_MAX_SPEED_PX_S * (TASKBAR_SIT_FOLLOW_MS / 1000);
-    const nextX = Math.round(bounds.x + clamp(targetX - bounds.x, maxStep) * alpha);
-    const nextY = Math.round(bounds.y + clamp(targetY - bounds.y, maxStep) * alpha);
+    const nextX = Math.round(bounds.x + clampSymmetric(targetX - bounds.x, maxStep) * alpha);
+    const nextY = Math.round(bounds.y + clampSymmetric(targetY - bounds.y, maxStep) * alpha);
     if (Math.abs(targetX - nextX) <= EPSILON && Math.abs(targetY - nextY) <= EPSILON) {
       if (!this.applyBounds(win, targetX, targetY, size)) { this.stop(); return; }
       this.settle(win);
@@ -170,6 +172,7 @@ export class TaskbarSit {
   }
 }
 
-function clamp(value: number, limit: number): number {
-  return Math.max(-limit, Math.min(limit, value));
+/** 对称钳制到 [-limit, limit]（单步位移上限） */
+function clampSymmetric(value: number, limit: number): number {
+  return clamp(value, -limit, limit);
 }

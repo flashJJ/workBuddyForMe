@@ -6,6 +6,7 @@ import {
   ARTIFACT_MAX_PER_TURN,
   ARTIFACT_TITLE_MAX,
 } from '@wbfm/shared/constants';
+import { formatBytes } from '@wbfm/shared';
 import type { Tool, ToolResult } from '../types';
 import { ToolArgError } from '../types';
 
@@ -15,11 +16,6 @@ const argsSchema = z.object({
   format: z.enum(ARTIFACT_FORMATS),
   content: z.string().min(1).max(ARTIFACT_MAX_BYTES),
 });
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(1)} KB`;
-}
 
 /** v2.18 M1：把模型生成的 HTML/SVG/Markdown 落盘为可交付产物 */
 export const artifactWriteTool: Tool = {
@@ -62,9 +58,9 @@ export const artifactWriteTool: Tool = {
           `已生成产物：${artifact.title}`,
           `格式：${artifact.format}`,
           `文件名：${artifact.filename}`,
-          `大小：${formatBytes(artifact.byteSize)}`,
+          `大小：${formatBytes(artifact.byteSize, { maxUnit: 'KB' })}`,
         ].join('\n'),
-        summary: `${artifact.format} · ${formatBytes(artifact.byteSize)}`,
+        summary: `${artifact.format} · ${formatBytes(artifact.byteSize, { maxUnit: 'KB' })}`,
         artifacts: [artifact],
       };
     } catch (error) {

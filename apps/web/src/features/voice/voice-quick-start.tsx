@@ -8,7 +8,7 @@ import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useVoiceSettings } from './use-voice-settings';
 import { VoiceDownloadGuide } from './voice-download-guide';
-import { formatBytes } from './settings/voice-model-card';
+import { formatModelSize } from './settings/voice-model-card';
 import { DEFAULT_VOICE_PROFILE, profilePatch } from './voice-quick-config';
 import type { HandsfreeVoice } from './use-handsfree-voice';
 
@@ -76,7 +76,7 @@ export function VoiceQuickStart() {
   if (!state) return null;
   const label = state.ready
     ? t('voice.quickStart.actionReady')
-    : t('voice.quickStart.actionDownload', { size: formatBytes(state.neededBytes) });
+    : t('voice.quickStart.actionDownload', { size: formatModelSize(state.neededBytes) });
 
   return (
     <div className="space-y-1.5 rounded-md border border-primary/30 bg-primary/5 p-3" data-testid="voice-quickstart-settings">

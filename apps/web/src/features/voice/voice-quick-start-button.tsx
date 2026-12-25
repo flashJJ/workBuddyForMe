@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { VoiceDownloadGuide } from './voice-download-guide';
-import { formatBytes } from './settings/voice-model-card';
+import { formatModelSize } from './settings/voice-model-card';
 import { useVoiceQuickStart } from './voice-quick-start';
 import type { HandsfreeVoice } from './use-handsfree-voice';
 
@@ -28,7 +28,7 @@ export function VoiceQuickStartButton({ handsfree }: { handsfree: HandsfreeVoice
   if (!state) return null;
   const label = state.ready
     ? t('voice.quickStart.actionReady')
-    : t('voice.quickStart.actionDownload', { size: formatBytes(state.neededBytes) });
+    : t('voice.quickStart.actionDownload', { size: formatModelSize(state.neededBytes) });
 
   return (
     <>

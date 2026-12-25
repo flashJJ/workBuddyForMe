@@ -3,6 +3,7 @@
  * - 手臂：按待机垂臂的手线把摆臂中心校到竖直，抵消仅前摆的屈肘偏置，前后摆幅对称；
  * - 小腿：延后摆动脚的抬升峰值并放大抬腿、延迟前送，让小腿在落地前呈扇形收拢再落地。
  */
+import { clamp } from '@wbfm/shared';
 import { normalizeGaitPhase } from '../gait-phase';
 import { createGaitState } from '../gait-trajectory';
 import type {
@@ -41,7 +42,6 @@ export interface RoamingVec3 { x: number; y: number; z: number }
 export interface RoamingArmEndpoints { shoulder: RoamingVec3; hand: RoamingVec3 }
 export interface RoamingArmBias { left: number; right: number }
 
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smoothstep = (t: number): number => t * t * (3 - 2 * t);
 

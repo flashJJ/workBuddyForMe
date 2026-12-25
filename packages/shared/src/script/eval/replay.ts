@@ -5,6 +5,7 @@ import type {
 import { baseScore, type DecisionWeights } from '../score';
 import type { DecisionCandidate, DecisionContext } from '../types';
 import type { CompanionReplayRow, CompanionReplaySummary } from './types';
+import { clamp01 } from '../../utils';
 
 /**
  * v4.1 离线回放：用当前权重重算六个基础维度，叠加记录里的去重/偏好/长场次增量。
@@ -24,10 +25,6 @@ const RECORDED_ADJUSTMENTS: ReadonlySet<PetScriptDecisionReasonCode> = new Set([
 
 function round(value: number): number {
   return Math.round(value * 1000) / 1000;
-}
-
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
 }
 
 function toDecisionContext(record: PetScriptDecisionRecord): DecisionContext {

@@ -1,6 +1,7 @@
 import type { BackupPrecheck, BackupTrack } from '@wbfm/shared/backup';
 import type { BackupRestoreResult } from '@wbfm/core/backup';
 import type { MessageKey, MessageVars } from '@wbfm/shared/i18n';
+export { formatBytes } from '@wbfm/shared';
 
 type Translate = (key: MessageKey, vars?: MessageVars) => string;
 
@@ -190,10 +191,3 @@ export function archiveChainCompatible(entries: ArchivePrecheckEntry[]): boolean
   return entries.length > 0 && entries.every((item) => item.precheck.compatible);
 }
 
-/** v2.34：备份历史与摘要共用的字节格式化 */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
-}

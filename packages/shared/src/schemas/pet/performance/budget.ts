@@ -14,6 +14,7 @@ import {
 } from './constants';
 import { CAMERA_RIG_DURATION_MS } from '../../script/performance/stage/camera-rig';
 import { DEFAULT_MOVE_DURATION_MS } from '../../script/performance/stage/stage-space';
+import { clamp } from '../../../utils';
 
 /** say 未给时长时按字数估算：中文约 120ms/字，夹在 1s–15s 之间 */
 const SAY_MS_PER_CHAR = 120;
@@ -29,10 +30,6 @@ export interface PerformanceBudgetOptions {
   motionMs?: (id: string) => number | undefined;
   /** 覆盖单段 sequence 上限（dev/测试用） */
   maxSequenceMs?: number;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 /** 单步动作的估算时长（毫秒）；只用于预算，不代表真实结束时刻 */

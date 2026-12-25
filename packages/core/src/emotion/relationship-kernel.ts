@@ -18,6 +18,7 @@ import {
   RELATIONSHIP_TRUST_WEIGHT,
   RELATIONSHIP_UPGRADE_HYSTERESIS,
 } from '@wbfm/shared/constants';
+import { clamp } from '@wbfm/shared';
 import {
   createDefaultRelationshipBlock,
   type RelationshipBlock,
@@ -44,10 +45,6 @@ export interface RelationshipEventResult {
   granted: RelationScores;
   levelChanged: boolean;
   events: RelationshipLevelEvent[];
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 function round1(value: number): number {

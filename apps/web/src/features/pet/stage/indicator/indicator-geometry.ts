@@ -3,6 +3,7 @@
  * 仅覆盖 pet 窗口可见区域；完整桌面目标框需 desktop overlay，不在本切片范围。
  * 任何几何不匹配/非法输入 fail-closed 返回 null，不伪造坐标。
  */
+import { clamp } from '@wbfm/shared';
 import type { SpatialTarget } from '@wbfm/shared/schemas';
 import type { PetSpatialContext } from '@wbfm/shared/pet';
 
@@ -37,8 +38,6 @@ export interface IndicatorLabelPlacement {
 }
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
-
 function validContext(context: PetSpatialContext | null | undefined): context is PetSpatialContext {
   return Boolean(
     context &&

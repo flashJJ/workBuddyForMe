@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { clamp } from '@wbfm/shared';
 import { Minus, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18nOptional } from '@/lib/i18n/i18n-context';
@@ -24,13 +25,6 @@ export interface NumberInputProps {
   'aria-label'?: string;
   'data-testid'?: string;
 }
-
-const clamp = (value: number, min?: number, max?: number): number => {
-  let next = value;
-  if (min !== undefined) next = Math.max(min, next);
-  if (max !== undefined) next = Math.min(max, next);
-  return next;
-};
 
 /** 只保留数字、前导负号与最多一个小数点；groupThousands 时仅对整数部分插入千分位 */
 function formatDraft(raw: string, groupThousands: boolean, allowDecimal: boolean): string {
@@ -144,7 +138,7 @@ export function NumberInput({
       setDraft(formatValue(value)); // 非法输入回退当前值，不上报 NaN
       return;
     }
-    const next = clamp(parsed, min, max);
+    const next = clamp(parsed, min ?? Number.NEGATIVE_INFINITY, max ?? Number.POSITIVE_INFINITY);
     setDraft(formatValue(next));
     if (next !== value) onValueChange(next);
   };
@@ -153,7 +147,7 @@ export function NumberInput({
     // 未设置时以最小值为起点（加号先落在下限，避免越过 min）
     const base = value ?? (min ?? 0) - step;
     const stepped = Number((base + direction * step).toFixed(stepPrecision));
-    const next = clamp(stepped, min, max);
+    const next = clamp(stepped, min ?? Number.NEGATIVE_INFINITY, max ?? Number.POSITIVE_INFINITY);
     if (next !== value) onValueChange(next);
     setDraft(formatValue(next));
   };

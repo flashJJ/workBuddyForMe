@@ -25,6 +25,8 @@ export * from './work-signal';
 export * from './dialog';
 // v4.4 M2 桌面背景文件桥（选择/列表/删除）
 export * from './bridges/background';
+// v7.35 通用纯工具（formatBytes / clamp / clamp01 / sleep 唯一实现）
+export * from './utils/index';
 // v2.0 M3 系统事件感知桥（powerMonitor ↔ renderer）
 export * from './awareness';
 export * from './command';

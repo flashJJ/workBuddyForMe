@@ -6,6 +6,7 @@ import {
   MEMORY_RECENCY_WEIGHT,
   MEMORY_SEMANTIC_WEIGHT,
 } from '@wbfm/shared/constants';
+import { clamp01 } from '@wbfm/shared';
 import type { Memory, MemoryRecallReason } from '@wbfm/shared/types';
 import type { MemoryRecallBudget, MemoryRecallScene } from '../memory-service-types';
 
@@ -85,10 +86,6 @@ export function recallReason(input: {
   if (input.semantic > 0 && input.lexical > 0) return 'hybrid';
   if (input.semantic > 0) return 'semantic';
   return 'keyword';
-}
-
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
 }
 
 /**

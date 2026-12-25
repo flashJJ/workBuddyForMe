@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { formatBytes } from '@wbfm/shared';
 import type { ArtifactRef } from '@wbfm/shared/types';
 import { Download, Eye, FileDown, FileText, ImageDown, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,11 +16,6 @@ import {
 } from './artifact-export';
 
 type ExportKind = 'svg' | 'png';
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  return `${(bytes / 1024).toFixed(1)} KB`;
-}
 
 /** v2.18：工具产出的文件卡片；预览走带令牌 fetch + sandbox iframe，下载/导出走 blob */
 export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
@@ -109,7 +105,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactRef }) {
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{artifact.title}</p>
           <p className="text-muted-foreground">
-            {artifact.format.toUpperCase()} · {formatBytes(artifact.byteSize)}
+            {artifact.format.toUpperCase()} · {formatBytes(artifact.byteSize, { maxUnit: 'KB' })}
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={togglePreview} disabled={loading}>

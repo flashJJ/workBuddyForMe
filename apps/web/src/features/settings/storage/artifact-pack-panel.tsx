@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { formatBytes } from '@wbfm/shared';
 import { apiGet, ApiClientError, withManagedHeaders } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
 import { useToast } from '@/components/common/toast';
@@ -17,12 +18,6 @@ interface ArtifactItem {
 
 const MAX_COUNT = 100;
 const MAX_BYTES = 200 * 1024 * 1024;
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 /** v2.32 M3：跨会话产物清单 + 多选打包下载（POST /api/artifacts/export） */
 export function ArtifactPackPanel() {
@@ -128,7 +123,7 @@ export function ArtifactPackPanel() {
             <span className="text-muted-foreground">
               {t('settingsBackup.artifacts.selected', {
                 count: selected.length,
-                size: formatBytes(selectedBytes),
+                size: formatBytes(selectedBytes, { maxUnit: 'MB' }),
               })}
             </span>
             <span className="text-muted-foreground">{t('settingsBackup.artifacts.limitHint')}</span>
@@ -147,7 +142,7 @@ export function ArtifactPackPanel() {
                     onChange={() => toggle(item.id)}
                   />
                   <span className="min-w-0 flex-1 truncate">{item.filename}</span>
-                  <span className="shrink-0 text-muted-foreground">{formatBytes(item.byteSize)}</span>
+                  <span className="shrink-0 text-muted-foreground">{formatBytes(item.byteSize, { maxUnit: 'MB' })}</span>
                   <span className="shrink-0 text-muted-foreground">
                     {item.createdAt.slice(0, 10)}
                   </span>

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { formatBytes } from '@wbfm/shared';
 import type { RollbackResult } from '@wbfm/shared/schemas';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/common/toast';
@@ -9,12 +10,6 @@ import { errorText } from '@/lib/i18n/resolve-error';
 import { useRollbackRun, useRunSnapshots } from '@/lib/hooks/flows';
 
 /** v5.1：运行详情的文件快照清单与按运行回滚 */
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 const ACTION_KEYS: Record<string, string> = {
   write_overwrite: '覆盖写',
@@ -64,7 +59,7 @@ export function RunSnapshotsPanel({ runId }: { runId: string }) {
           <p className="text-muted-foreground">
             {t('flowRuns.fileSafety.usage', {
               count: rows.length,
-              size: formatBytes(usage.bytes),
+              size: formatBytes(usage.bytes, { maxUnit: 'MB' }),
             })}
           </p>
         )}
@@ -74,7 +69,7 @@ export function RunSnapshotsPanel({ runId }: { runId: string }) {
           <ul className="space-y-0.5">
             {rows.slice(0, 8).map((item) => (
               <li key={item.id} className="truncate">
-                {ACTION_KEYS[item.action] ?? item.action} · {item.path} · {formatBytes(item.byteSize)}
+                {ACTION_KEYS[item.action] ?? item.action} · {item.path} · {formatBytes(item.byteSize, { maxUnit: 'MB' })}
               </li>
             ))}
           </ul>

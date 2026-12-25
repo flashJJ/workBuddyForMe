@@ -22,7 +22,11 @@ interface Props {
   active?: boolean;
 }
 
-export function formatBytes(bytes: number): string {
+/**
+ * 语音模型体积展示（v7.35 由 formatBytes 改名区分）：与通用 formatBytes 语义不同，
+ * 固定以 MB 为基准取整（<1GB 时四舍五入到整 MB），非正值显示 0 MB。
+ */
+export function formatModelSize(bytes: number): string {
   if (bytes <= 0) return '0 MB';
   const mb = bytes / (1024 * 1024);
   if (mb < 1024) return `${Math.round(mb)} MB`;
@@ -105,7 +109,7 @@ export function VoiceModelCard({
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            {formatBytes(view.bytesDone)} / {formatBytes(view.bytesTotal || totalBytes)}
+            {formatModelSize(view.bytesDone)} / {formatModelSize(view.bytesTotal || totalBytes)}
           </p>
         </div>
       )}
@@ -117,7 +121,7 @@ export function VoiceModelCard({
       )}
 
       <div className="flex items-center justify-between">
-        <span className="text-xs text-muted-foreground">{t('voice.model.approxSize', { size: formatBytes(totalBytes) })}</span>
+        <span className="text-xs text-muted-foreground">{t('voice.model.approxSize', { size: formatModelSize(totalBytes) })}</span>
         {view.ready ? (
           !busy && (
             <Button

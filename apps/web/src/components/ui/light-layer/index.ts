@@ -1,7 +1,7 @@
 export type { Point, CubicCurve, RectLike } from './geometry';
 export {
   buildCurve,
-  clamp01,
+  clampUnitFinite,
   curvePath,
   distance,
   easeInOutCubic,

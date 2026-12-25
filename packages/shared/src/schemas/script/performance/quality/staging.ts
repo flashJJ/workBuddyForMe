@@ -8,6 +8,7 @@
 import type { Cue } from '../../cues';
 import type { Scene } from '../../scene';
 import { compilePerformanceScore } from '../compile';
+import { clamp } from '../../../../utils';
 
 export const STAGING_SCORE_LIMITS = {
   /** 低于该分整条拒绝 */
@@ -55,8 +56,9 @@ function visitCue(
   }
 }
 
-function clamp(value: number): number {
-  return Math.max(0, Math.min(100, Math.round(value)));
+/** 演出编排分：四舍五入后钳到 0–100 */
+function clampScore(value: number): number {
+  return clamp(Math.round(value), 0, 100);
 }
 
 export function scoreShowStaging(scene: Scene): StagingScore {
@@ -107,7 +109,7 @@ export function scoreShowStaging(scene: Scene): StagingScore {
   if (!degrade) issues.push(`degrade:${Math.round(degradeRate * 100)}%`);
 
   return {
-    score: clamp(score),
+    score: clampScore(score),
     durationMs,
     lines: counts.lines,
     cues: counts.total,

@@ -5,6 +5,8 @@
  * 可确定性地单测；状态机只负责按帧推进相位。
  */
 
+import { clamp01 as clampUnit } from '@wbfm/shared';
+
 export type VadSensitivity = 'low' | 'balanced' | 'high';
 
 /** 灵敏度 → 起始阈值相对底噪的倍率（越低越灵敏） */
@@ -118,8 +120,10 @@ export function resolveVadConfig(input: VadDetectorInput = {}): ResolvedVadConfi
   };
 }
 
-/** 瞬时电平收敛：NaN 视为静音，并 clamp 到 [0,1] */
-export function clamp01(v: number): number {
-  if (Number.isNaN(v)) return 0;
-  return Math.max(0, Math.min(1, v));
+/**
+ * 瞬时电平收敛：NaN 视为静音，并钳到 [0,1]。
+ * 与通用 clamp01 的差异仅在 NaN（通用版透传 NaN），故单独命名保留此语义。
+ */
+export function clampUnitSafe(v: number): number {
+  return Number.isNaN(v) ? 0 : clampUnit(v);
 }

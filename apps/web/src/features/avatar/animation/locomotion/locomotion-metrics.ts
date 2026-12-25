@@ -2,6 +2,7 @@
  * v7.8 Task 1：与 v7.5 scripts/avatar/locomotion-metrics.mjs 同口径的纯 TS 指标。
  * 输入为世界坐标脚点（已由 foot-trajectory 合成）；不接收本地脚旋转/局部坐标冒充世界滑移。
  */
+import { clamp } from '@wbfm/shared';
 import type { LocomotionSample, Vec3 } from './foot-trajectory';
 
 export const LOCOMOTION_METRICS_SCHEMA = '7.8-locomotion-metrics-v1';
@@ -61,14 +62,24 @@ function distXZ(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
 function thresholds(input: Partial<LocomotionThresholds> | undefined): LocomotionThresholds {
-  const clamp = (value: unknown, fallback: number, min: number, max: number) =>
-    Math.min(max, Math.max(min, finite(value) ? value : fallback));
+  const clampFinite = (value: unknown, fallback: number, min: number, max: number): number =>
+    clamp(finite(value) ? value : fallback, min, max);
   return {
-    maxGapMs: clamp(input?.maxGapMs, DEFAULTS.maxGapMs, 1, 250),
-    supportSpeedMps: clamp(input?.supportSpeedMps, DEFAULTS.supportSpeedMps, 0.001, 5),
-    contactHeightM: clamp(input?.contactHeightM, DEFAULTS.contactHeightM, 0.005, 0.5),
-    maxGroundPenetrationM: clamp(input?.maxGroundPenetrationM, DEFAULTS.maxGroundPenetrationM, 0, 0.3),
-    maxVerticalSpeedMps: clamp(input?.maxVerticalSpeedMps, DEFAULTS.maxVerticalSpeedMps, 0.01, 5),
+    maxGapMs: clampFinite(input?.maxGapMs, DEFAULTS.maxGapMs, 1, 250),
+    supportSpeedMps: clampFinite(input?.supportSpeedMps, DEFAULTS.supportSpeedMps, 0.001, 5),
+    contactHeightM: clampFinite(input?.contactHeightM, DEFAULTS.contactHeightM, 0.005, 0.5),
+    maxGroundPenetrationM: clampFinite(
+      input?.maxGroundPenetrationM,
+      DEFAULTS.maxGroundPenetrationM,
+      0,
+      0.3,
+    ),
+    maxVerticalSpeedMps: clampFinite(
+      input?.maxVerticalSpeedMps,
+      DEFAULTS.maxVerticalSpeedMps,
+      0.01,
+      5,
+    ),
   };
 }
 function emptyFoot(): FootMetrics {

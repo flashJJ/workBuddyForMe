@@ -2,6 +2,7 @@
  * v2.20 M3 Light UI 几何：端点、控制点、缓动与路径采样。
  * 纯函数，无 DOM/React；像素坐标由调用方决定。
  */
+import { clamp01 as clampUnit } from '@wbfm/shared';
 
 export interface Point {
   x: number;
@@ -28,14 +29,17 @@ export function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-export function clamp01(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(1, Math.max(0, value));
+/**
+ * 有限值钳到 [0,1]；NaN/±Infinity 归零（几何计算防御）。
+ * 与通用 clamp01 的差异仅在对非有限值的处理，故单独命名保留此语义。
+ */
+export function clampUnitFinite(value: number): number {
+  return Number.isFinite(value) ? clampUnit(value) : 0;
 }
 
 /** 两端慢、中段快的缓动，t∈[0,1] */
 export function easeInOutCubic(t: number): number {
-  const value = clamp01(t);
+  const value = clampUnitFinite(t);
   return value < 0.5 ? 4 * value * value * value : 1 - (-2 * value + 2) ** 3 / 2;
 }
 
@@ -63,7 +67,7 @@ export function buildCurve(from: Point, to: Point, seed = 0.5, curvature = 0.18)
   const length = Math.hypot(dx, dy) || 1;
   const nx = -dy / length;
   const ny = dx / length;
-  const safeSeed = Number.isFinite(seed) ? clamp01(seed) : 0.5;
+  const safeSeed = Number.isFinite(seed) ? clampUnitFinite(seed) : 0.5;
   const direction = safeSeed < 0.5 ? -1 : 1;
   const offset = Math.max(MIN_CURVE_OFFSET, length * curvature * (0.6 + Math.abs(safeSeed - 0.5)));
   const bend = offset * direction;
@@ -77,7 +81,7 @@ export function buildCurve(from: Point, to: Point, seed = 0.5, curvature = 0.18)
 }
 
 export function pointOnCurve(curve: CubicCurve, t: number): Point {
-  const value = clamp01(t);
+  const value = clampUnitFinite(t);
   const inverse = 1 - value;
   const a = inverse ** 3;
   const b = 3 * inverse * inverse * value;
@@ -96,8 +100,8 @@ export function curvePath(curve: CubicCurve): string {
 
 /** 曲线 t0→t1 的折线路径（光线尾迹用，避免依赖 getTotalLength） */
 export function segmentPath(curve: CubicCurve, t0: number, t1: number, steps = 8): string {
-  const start = clamp01(Math.min(t0, t1));
-  const end = clamp01(Math.max(t0, t1));
+  const start = clampUnitFinite(Math.min(t0, t1));
+  const end = clampUnitFinite(Math.max(t0, t1));
   if (end - start <= 0) {
     const point = pointOnCurve(curve, start);
     return `M ${round(point.x)} ${round(point.y)}`;

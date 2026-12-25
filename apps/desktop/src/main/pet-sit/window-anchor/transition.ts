@@ -3,6 +3,7 @@
  * 规则：优先同屏水平到达底部/安全点后“重定位”到目标锚点，垂直位移不伪装成行走；
  * 跨屏/跨显示原点使用短暂淡出后重定位（仅当调用方声明可淡出）；不可达/目标失效返回 cancelled/safe-stop。
  */
+import { clamp } from '@wbfm/shared';
 import type { AnchorEdge, DipPoint, DipRect, MonitorGeometry } from '../window-anchor-types';
 
 export type EdgeTransitionCancelReason =
@@ -56,11 +57,6 @@ function finite(value: unknown): value is number {
 function validRect(rect: DipRect | null | undefined): rect is DipRect {
   return Boolean(rect) && finite(rect!.x) && finite(rect!.y) &&
     finite(rect!.width) && finite(rect!.height) && rect!.width > 0 && rect!.height > 0;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  if (min > max) return min;
-  return Math.min(max, Math.max(min, value));
 }
 
 function cancelled(reason: EdgeTransitionCancelReason): EdgeTransitionPlan {

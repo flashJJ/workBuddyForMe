@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { clamp01 } from '@wbfm/shared';
 import {
   isPointInPetHitProxy,
   type PetHitPolygon,
@@ -29,7 +30,6 @@ export interface PetUiRect {
 function uiPolygon(rect: PetUiRect, viewport: { width: number; height: number }): PetHitPolygon | null {
   if (!(rect.width > 0) || !(rect.height > 0)) return null;
   if (!(viewport.width > 0) || !(viewport.height > 0)) return null;
-  const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
   const left = clamp01(rect.x / viewport.width);
   const top = clamp01(rect.y / viewport.height);
   const right = clamp01((rect.x + rect.width) / viewport.width);
@@ -53,7 +53,6 @@ export function buildPetHitProxy(
   uiRect?: PetUiRect | readonly PetUiRect[] | null,
 ): PetHitProxy | null {
   if (!(viewport.width > 0) || !(viewport.height > 0)) return null;
-  const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
   const polygons: PetHitPolygon[] = [];
   if (rect && rect.width > 0 && rect.height > 0) {
     const left = clamp01(rect.x / viewport.width);

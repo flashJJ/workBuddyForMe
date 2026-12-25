@@ -12,11 +12,8 @@ import {
   RESEARCH_DEPTH_MODES,
   RESEARCH_DEPTH_DEFAULT,
 } from '@wbfm/shared/constants';
+import { clamp } from '@wbfm/shared';
 import type { SearchSettings } from '@wbfm/shared/types';
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 /** 服务端钳制搜索设置：手改 settings_kv 的非法值一律回落到安全默认 */
 export function resolveSearchSettings(value: unknown): SearchSettings {

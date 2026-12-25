@@ -9,6 +9,7 @@ import {
   SELF_STRATEGY_MIN_CONFIDENCE,
   SELF_STRATEGY_STATEMENT_MAX_CHARS,
 } from '@wbfm/shared/constants';
+import { clamp } from '@wbfm/shared';
 import {
   SELF_DATE_KINDS,
   SELF_DESIRE_KINDS,
@@ -114,10 +115,9 @@ function boundedText(value: unknown, max: number): string | null {
   return trimmed;
 }
 
-function clamp(value: unknown, min: number, max: number, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(max, Math.max(min, value))
-    : fallback;
+/** 未知输入先做有限数校验再钳制；非有限数回落 fallback（与 clamp 语义不同，故单独命名） */
+function clampFinite(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? clamp(value, min, max) : fallback;
 }
 
 function list(value: unknown): string[] {
@@ -162,8 +162,8 @@ export function sanitizeMemory(raw: unknown): SelfImportMemoryInput | null {
   return {
     kind,
     content,
-    importance: clamp(raw.importance, 0, 1, 0.5),
-    confidence: clamp(raw.confidence, 0, 1, 0.6),
+    importance: clampFinite(raw.importance, 0, 1, 0.5),
+    confidence: clampFinite(raw.confidence, 0, 1, 0.6),
     status,
     source,
     subjectKey: text(raw.subjectKey, KEY_MAX_CHARS),
@@ -178,7 +178,7 @@ export function sanitizeDesire(raw: unknown): SelfImportDesireInput | null {
   if (raw.status !== undefined && raw.status !== 'open') return null;
   const content = boundedText(raw.content, SELF_DESIRE_MAX_CHARS);
   if (!content) return null;
-  return { kind, content, intensity: clamp(raw.intensity, 0, 1, 0.5) };
+  return { kind, content, intensity: clampFinite(raw.intensity, 0, 1, 0.5) };
 }
 
 export function sanitizeStrategy(raw: unknown): SelfImportStrategyInput | null {
@@ -193,7 +193,7 @@ export function sanitizeStrategy(raw: unknown): SelfImportStrategyInput | null {
     domain,
     key,
     statement,
-    confidence: clamp(
+    confidence: clampFinite(
       raw.confidence,
       SELF_STRATEGY_MIN_CONFIDENCE,
       SELF_STRATEGY_MAX_CONFIDENCE,

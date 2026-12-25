@@ -5,6 +5,7 @@ import {
   ASSISTANT_SKILL_NAMES_MAX,
   QUALIFIED_TOOL_NAME_PATTERN,
 } from '@wbfm/shared/constants';
+import { clamp } from '@wbfm/shared';
 import type { AssistantBody } from '@/lib/hooks/assistant';
 
 /** 助手表单状态（与 AssistantFormDialog 内部表单结构一致） */
@@ -35,9 +36,6 @@ export interface AssistantFormShape {
   personalityShy: number;
   personalityTolerance: number;
 }
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(max, Math.max(min, value));
 
 /** 数值输入框可能停留在 '-'、'.' 或空串；回退到安全默认值，避免 JSON 序列化成 null */
 function finiteNumber(value: string, fallback: number): number {

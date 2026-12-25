@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { formatBytes } from '@wbfm/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/common/toast';
@@ -16,12 +17,6 @@ import {
 } from '@/lib/hooks/flows';
 
 /** v5.1：授权根、快照开关与占用清理 */
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
 
 export function WorkspaceRootsPanel() {
   const { t } = useI18n();
@@ -141,8 +136,8 @@ export function WorkspaceRootsPanel() {
         {usage.data && (
           <span className="text-muted-foreground">
             {t('flowRuns.fileSafety.settings.usage', {
-              size: formatBytes(usage.data.bytes),
-              quota: formatBytes(usage.data.quotaBytes),
+              size: formatBytes(usage.data.bytes, { maxUnit: 'MB' }),
+              quota: formatBytes(usage.data.quotaBytes, { maxUnit: 'MB' }),
             })}
           </span>
         )}

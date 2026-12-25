@@ -3,6 +3,7 @@
  * 输入角色圣经 + 轻量情境信号，输出可解释排序；不调用模型，不持久化。
  */
 import type { CharacterBible } from './bible';
+import { clamp } from '../../utils';
 
 export const LIFE_ACTION_IDS = [
   'scene-play', 'scene-improvise', 'roam-walk', 'theater-open',
@@ -55,10 +56,6 @@ const ACTION_AFFINITY: Record<LifeActionId, { trait: RegExp; need: keyof NonNull
   'builtin-eat': { trait: /甜食|吃|照顾|做小点心|温柔/, need: 'comfort', lowEnergyCost: 0.2 },
   'builtin-fat': { trait: /嘴硬|俏皮|表达|直率|理性/, need: 'comfort', lowEnergyCost: 0.2 },
 };
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;

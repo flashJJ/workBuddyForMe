@@ -10,6 +10,7 @@ import {
   SELF_STRATEGY_STATEMENT_MAX_CHARS,
   SELF_STRATEGY_WEEKLY_DECAY,
 } from '@wbfm/shared/constants';
+import { clamp } from '@wbfm/shared';
 import type { ServiceDeps } from '../services/base/deps';
 import { recordSelfEvent } from './self-audit';
 import { resolveSelfKey } from './self-key';
@@ -21,19 +22,23 @@ import { resolveSelfKey } from './self-key';
  * - 低置信度且试次足够时退役；active 上限 12 条。
  */
 
-function clamp(value: number): number {
-  return Math.min(SELF_STRATEGY_MAX_CONFIDENCE, Math.max(SELF_STRATEGY_MIN_CONFIDENCE, value));
-}
-
 /** 单次结果后的置信度：成功升、失败降，步长按当前距离走 EMA */
 export function nextStrategyConfidence(confidence: number, success: boolean): number {
   const outcome = success ? 1 : 0;
-  return clamp(confidence + SELF_STRATEGY_EMA_ALPHA * (outcome - confidence));
+  return clamp(
+    confidence + SELF_STRATEGY_EMA_ALPHA * (outcome - confidence),
+    SELF_STRATEGY_MIN_CONFIDENCE,
+    SELF_STRATEGY_MAX_CONFIDENCE,
+  );
 }
 
 /** 每周衰减：向 0.5 收敛，不确定性回归中性 */
 export function decayedStrategyConfidence(confidence: number): number {
-  return clamp(0.5 + (confidence - 0.5) * SELF_STRATEGY_WEEKLY_DECAY);
+  return clamp(
+    0.5 + (confidence - 0.5) * SELF_STRATEGY_WEEKLY_DECAY,
+    SELF_STRATEGY_MIN_CONFIDENCE,
+    SELF_STRATEGY_MAX_CONFIDENCE,
+  );
 }
 
 export function shouldRetireStrategy(confidence: number, trials: number): boolean {

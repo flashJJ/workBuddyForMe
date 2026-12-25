@@ -12,6 +12,7 @@ import {
   type PetChatWindowBounds,
   type PetChatWindowState,
 } from '@wbfm/shared/pet';
+import { clamp } from '@wbfm/shared';
 
 export type { PetChatWindowBounds, PetChatWindowState };
 
@@ -84,7 +85,7 @@ export function resolvePetChatWindowBounds(
 
   if (saved && isVisible(saved, areas)) {
     const area = pickArea(areas, saved.x + saved.width / 2, saved.y + saved.height / 2);
-    return { width, height, x: clamp(saved.x, area.x, area.x + area.width - width), y: clamp(saved.y, area.y, area.y + area.height - height) };
+    return { width, height, x: clampRounded(saved.x, area.x, area.x + area.width - width), y: clampRounded(saved.y, area.y, area.y + area.height - height) };
   }
 
   if (anchor) {
@@ -92,7 +93,7 @@ export function resolvePetChatWindowBounds(
     const right = anchor.x + anchor.width + EDGE_GAP;
     const left = anchor.x - width - EDGE_GAP;
     const x = right + width <= area.x + area.width ? right : left >= area.x ? left : area.x + area.width - width;
-    return { width, height, x: clamp(x, area.x, area.x + area.width - width), y: clamp(anchor.y, area.y, area.y + area.height - height) };
+    return { width, height, x: clampRounded(x, area.x, area.x + area.width - width), y: clampRounded(anchor.y, area.y, area.y + area.height - height) };
   }
 
   return defaultPetChatWindowBounds(areas);
@@ -108,8 +109,8 @@ export function defaultPetChatWindowBounds(
   return {
     width,
     height,
-    x: clamp(primary.x + primary.width - width - 24, primary.x, primary.x + primary.width - width),
-    y: clamp(primary.y + Math.round((primary.height - height) / 2), primary.y, primary.y + primary.height - height),
+    x: clampRounded(primary.x + primary.width - width - 24, primary.x, primary.x + primary.width - width),
+    y: clampRounded(primary.y + Math.round((primary.height - height) / 2), primary.y, primary.y + primary.height - height),
   };
 }
 
@@ -159,6 +160,7 @@ function clampDimension(
   return Math.round(Math.min(Math.max(base, min), Math.max(min, max)));
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.round(Math.min(Math.max(value, min), Math.max(min, max)));
+/** 窗口坐标为整数：先按区间钳制再四舍五入 */
+function clampRounded(value: number, min: number, max: number): number {
+  return Math.round(clamp(value, min, max));
 }

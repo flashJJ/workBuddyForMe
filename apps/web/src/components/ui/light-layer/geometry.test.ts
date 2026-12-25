@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCurve,
-  clamp01,
+  clampUnitFinite,
   curvePath,
   easeInOutCubic,
   pointOnCurve,
@@ -44,8 +44,8 @@ describe('v2.20 M3 Light UI 几何', () => {
   });
 
   it('clamp 与字符串 seed 稳定落在 [0,1)', () => {
-    expect(clamp01(Number.NaN)).toBe(0);
-    expect(clamp01(3)).toBe(1);
+    expect(clampUnitFinite(Number.NaN)).toBe(0);
+    expect(clampUnitFinite(3)).toBe(1);
     const seed = seedFromString('light:node:chat:c1:message:m1');
     expect(seed).toBeGreaterThanOrEqual(0);
     expect(seed).toBeLessThan(1);

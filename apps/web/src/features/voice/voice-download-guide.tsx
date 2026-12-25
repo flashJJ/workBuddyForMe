@@ -9,7 +9,7 @@ import { apiGet } from '@/lib/api/client';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useVoiceSettings } from './use-voice-settings';
 import { useVoiceModelDownloads } from './settings/use-voice-model-downloads';
-import { formatBytes } from './settings/voice-model-card';
+import { formatModelSize } from './settings/voice-model-card';
 
 const HF_MIRROR = 'https://hf-mirror.com';
 const HF_OFFICIAL = 'https://huggingface.co';
@@ -75,7 +75,7 @@ export function VoiceDownloadGuide() {
     <div className="space-y-2.5 rounded-md border bg-ui-row p-3" data-testid="voice-download-guide">
       <p className="text-sm font-medium">{t('voice.quickStart.download.title')}</p>
       <p className="text-xs text-muted-foreground" data-testid="voice-quickstart-size">
-        {t('voice.quickStart.download.costLine', { size: formatBytes(totalBytes) })}
+        {t('voice.quickStart.download.costLine', { size: formatModelSize(totalBytes) })}
       </p>
 
       <ul className="space-y-1">
@@ -83,7 +83,7 @@ export function VoiceDownloadGuide() {
           <li key={item.key} className="flex items-center justify-between gap-2 text-xs">
             <span className="min-w-0 truncate text-muted-foreground">{item.label}</span>
             <span className="shrink-0 text-muted-foreground">
-              {t('voice.model.approxSize', { size: formatBytes(item.bytes) })} ·{' '}
+              {t('voice.model.approxSize', { size: formatModelSize(item.bytes) })} ·{' '}
               {item.ready ? t('voice.model.ready') : t('voice.model.missing')}
             </span>
           </li>
@@ -100,7 +100,7 @@ export function VoiceDownloadGuide() {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            {formatBytes(doneBytes)} / {formatBytes(totalBytes)}
+            {formatModelSize(doneBytes)} / {formatModelSize(totalBytes)}
           </p>
         </div>
       )}

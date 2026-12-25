@@ -5,11 +5,10 @@
  * 四元数运算与 three 的 XYZ 欧拉序保持一致，adapter 可直接写回骨骼。
  */
 
+import { clamp01 } from '@wbfm/shared';
 import type { BoneQuat, EasingName } from './contracts';
 
-export function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
-}
+export { clamp01 };
 
 export function lerp(from: number, to: number, t: number): number {
   return from + (to - from) * t;

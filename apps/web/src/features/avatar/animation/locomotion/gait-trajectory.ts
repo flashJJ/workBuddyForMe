@@ -3,6 +3,7 @@
  * canonical ground frame：x 向左、y 向上（0 为站立踝基线）、z 向前；
  * 世界地面 x,z 用根位移与 yaw 合成；IK 由 gait-leg-solver 负责可达/软化。
  */
+import { clamp } from '@wbfm/shared';
 import { gaitSupportEvents, normalizeGaitPhase } from './gait-phase';
 import {
   LOCOMOTION_GAIT_SCHEMA,
@@ -13,7 +14,6 @@ import {
 export * from './gait-types';
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smoothstep = (t: number): number => t * t * (3 - 2 * t);
 const wrapAngle = (value: number): number => Math.atan2(Math.sin(value), Math.cos(value));

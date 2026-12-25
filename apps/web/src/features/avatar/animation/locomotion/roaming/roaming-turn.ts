@@ -2,6 +2,7 @@
  * 桌宠漫游朝向过渡（v7.10 后续）：起走前先原地平滑转身到行走朝向，停止时在 300ms 预算内转回待机朝向。
  * 仅产品层使用，不改变冻结步态 profile/工装。
  */
+import { clamp01 } from '@wbfm/shared';
 import { stepGaitState, type GaitPose, type GaitProfile, type GaitRigGeometry, type GaitState } from '../gait-trajectory';
 import { applyGaitPose } from '../locomotion-workbench-pose';
 import type { CapturedGaitRig } from '../locomotion-workbench-capture';
@@ -13,7 +14,6 @@ import {
 /** 起走前原地转身时长（ms）：放慢到肉眼清晰的转身动作，避免从正面瞬间切到行走侧面。 */
 export const ROAMING_TURN_MS = 700;
 
-const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 const smoothstep = (value: number): number => {
   const t = clamp01(value);
   return t * t * (3 - 2 * t);

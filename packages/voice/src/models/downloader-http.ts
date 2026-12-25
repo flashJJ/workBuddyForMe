@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { sleep } from '@wbfm/shared';
 import type { VoiceModelFile } from './manifest';
 import {
   DownloadAbortedError,
@@ -55,7 +56,12 @@ export async function downloadFileWithRetry(args: DownloadFileArgs): Promise<num
       // 连接中断/读取失败后，.part 里已有部分数据：从实际大小继续，而不是从 0 重下。
       const part = await args.fs.stat(args.tmp).catch(() => null);
       start = part?.size ?? start;
-      await sleep(retryDelayMs(attempt, args.retry, error), args.signal);
+      try {
+        await sleep(retryDelayMs(attempt, args.retry, error), args.signal);
+      } catch {
+        // 共享 sleep 以 AbortError 拒绝；下载器对外统一为 DownloadAbortedError
+        throw new DownloadAbortedError();
+      }
     }
   }
 
@@ -216,20 +222,4 @@ function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DownloadAbortedError();
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DownloadAbortedError());
-      return;
-    }
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      reject(new DownloadAbortedError());
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-}
+
