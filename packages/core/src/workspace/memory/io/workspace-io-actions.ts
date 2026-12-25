@@ -45,5 +45,3 @@ export function createWorkspaceIoActions(
 
   return { diff, importMarkdown, pruneRetention };
 }
-
-export type WorkspaceIoActions = ReturnType<typeof createWorkspaceIoActions>;

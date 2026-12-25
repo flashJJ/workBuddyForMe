@@ -14,8 +14,6 @@ interface Options {
   voice: { speaking: boolean; getLevel: () => number };
 }
 
-export type StageMouthBySlot = Map<StageSlot, { speaking: boolean; getLevel: () => number }>;
-
 /** 会议语音归属状态在 root 组合；其他模式仍由 controller speaker 驱动。 */
 export function useMeetingMouth(options: Options) {
   const [mouth, setMouth] = React.useState<MeetingMouthState>({ slot: null, fallback: false });

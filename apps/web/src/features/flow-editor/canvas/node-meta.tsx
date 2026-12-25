@@ -1,4 +1,3 @@
-import * as React from 'react';
 import {
   Play,
   Square,
@@ -133,9 +132,4 @@ export function nodeTitle(t: TranslateFn, type: FlowNodeType, config: Record<str
 /** 生成引用插值 token */
 export function buildRefToken(nodeId: string, bucket: 'outputs' | 'params', field?: string): string {
   return `{{$nodes.${nodeId}.${bucket}${field ? `.${field}` : ''}}}`;
-}
-
-export function NodeIcon({ type, className }: { type: FlowNodeType; className?: string }) {
-  const Icon = NODE_META[type].icon;
-  return <Icon className={className} />;
 }

@@ -55,7 +55,3 @@ export function createMemoryWorkspaceReviewRepository(db: DatabaseInstance) {
 
   return { createReview, listPendingReviews, findReview, resolveReview };
 }
-
-export type MemoryWorkspaceReviewRepository = ReturnType<
-  typeof createMemoryWorkspaceReviewRepository
->;

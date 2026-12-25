@@ -45,5 +45,3 @@ export function createMemoryWorkspaceLinkRepository(db: DatabaseInstance) {
 
   return { replaceLinks, listLinks, listBacklinks };
 }
-
-export type MemoryWorkspaceLinkRepository = ReturnType<typeof createMemoryWorkspaceLinkRepository>;

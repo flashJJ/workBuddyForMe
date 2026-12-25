@@ -40,6 +40,5 @@ export {
   GENERATION_OUTCOME_LIMIT,
   recentGenerationOutcomes,
   recordGenerationOutcome,
-  resetGenerationOutcomesForTest,
 } from './quality/outcomes';
 export { buildGenerationQualityReport } from './quality/report';

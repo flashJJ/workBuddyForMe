@@ -3,11 +3,6 @@ import type { MeetingServiceDeps, MeetingKnowledgeContext } from '../meeting-typ
 
 interface Budget { remaining: number }
 
-/** 每个用户 turn 一份；跨串行 speaker 共享，不能在 speaker 工厂内重置。 */
-export function createKnowledgeBudget(): Budget {
-  return { remaining: 4 };
-}
-
 export function consumeKnowledgeBudget(
   deps: MeetingServiceDeps,
   budget: Budget,

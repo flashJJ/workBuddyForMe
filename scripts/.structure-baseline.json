@@ -28,7 +28,6 @@
     { "path": "packages/core/src/memory", "count": 14, "reason": "v4.10 冻结现状；记忆意图与既有生命周期文件并列", "reviewBy": "v4.11" },
     { "path": "apps/web/src/components/ui", "count": 15, "reason": "v2.16 M5 冻结现状；UI 原子组件按需增长", "reviewBy": "v7.36" },
     { "path": "apps/web/src/features/assistants", "count": 15, "reason": "v2.16 M5 冻结现状；表单字段已上移 components/ui", "reviewBy": "v7.36" },
-    { "path": "apps/web/src/features/onboarding/steps", "count": 15, "reason": "v2.16 M5 冻结现状；向导步骤按步拆分", "reviewBy": "v7.36" },
     { "path": "packages/shared/src/types", "count": 16, "reason": "v4.10 冻结现状；上下文设置类型新增文件", "reviewBy": "v4.11" },
     { "path": "apps/web/src/features/settings/tools", "count": 13, "reason": "v4.10 冻结现状；治理表单复用字段组件新增文件", "reviewBy": "v4.11" },
     { "path": "apps/desktop/src/main/computer", "count": 14, "reason": "v2.16 M5 冻结现状；桌面控制 P1 候补", "reviewBy": "v7.36" },

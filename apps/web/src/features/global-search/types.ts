@@ -15,10 +15,3 @@ export interface GlobalSearchGroup {
   domain: SearchDomain;
   hits: GlobalSearchHit[];
 }
-
-export interface GlobalSearchState {
-  query: string;
-  groups: GlobalSearchGroup[];
-  failedDomains: SearchDomain[];
-  loading: boolean;
-}

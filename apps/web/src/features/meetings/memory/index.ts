@@ -1,5 +1,5 @@
 /** @子域 barrel meetings/memory：会议记忆设置、候选与来源展示 */
-export { MeetingMemorySettingsFields, MeetingMemorySettingsBar } from './meeting-memory-settings';
+export { MeetingMemorySettingsFields } from './meeting-memory-settings';
 export { MeetingRecallStatus, MeetingStoryRefs } from './meeting-story-refs';
 export {
   EMPTY_MEETING_KNOWLEDGE_CREATE,

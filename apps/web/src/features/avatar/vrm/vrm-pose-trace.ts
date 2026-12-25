@@ -19,7 +19,6 @@ export type {
   PoseTraceFrameMeta,
   PoseTraceOptions,
   TraceCameraLike,
-  TraceEventSink,
   TraceQuat,
 } from './trace/pose-trace-model';
 

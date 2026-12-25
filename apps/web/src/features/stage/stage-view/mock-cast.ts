@@ -47,7 +47,3 @@ export const MOCK_SPEECH: Record<StageSlot, string> = {
 };
 
 export const MOCK_EXPRESSIONS = ['neutral', 'joy', 'sadness', 'anger'] as const;
-
-export function findMockMember(slot: StageSlot): StageCastMember {
-  return MOCK_CAST.find((m) => m.slot === slot) ?? MOCK_CAST[1]!;
-}

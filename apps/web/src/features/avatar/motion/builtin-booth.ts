@@ -10,7 +10,6 @@ import { BUILTIN_BOOTH_ROUND2_RECORDS } from './builtin-booth-round2';
 import { BUILTIN_BOOTH_ROUND3_RECORDS } from './builtin-booth-round3';
 import { BUILTIN_ORIGINAL_RECORDS } from './builtin/original';
 
-export const BOOTH_BUILTIN_PREFIX = 'booth/';
 export const BOOTH_BUILTIN_SOURCE_URL = 'https://booth.pm/ja/items/5527394';
 export const BOOTH_BUILTIN_AUTHOR = 'へすい/rerofumi';
 export const BOOTH_BUILTIN_LICENSE = {

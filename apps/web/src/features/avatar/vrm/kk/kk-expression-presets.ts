@@ -17,13 +17,6 @@ export interface KkExpressionCombo {
   mouth?: readonly KkMorphWeight[];
 }
 
-/** 程度档的语义名（UI/日志用） */
-export const KK_INTENSITY_LABELS: Record<KkIntensity, string> = {
-  1: 'slight',
-  2: 'moderate',
-  3: 'strong',
-};
-
 type ComboTable = Record<KkIntensity, KkExpressionCombo>;
 
 const NEUTRAL: ComboTable = { 1: {}, 2: {}, 3: {} };

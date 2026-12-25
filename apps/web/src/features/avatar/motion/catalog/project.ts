@@ -9,7 +9,6 @@ import type {
   UnifiedCatalogDiagnostic,
   UnifiedMotionCatalog,
   UnifiedMotionCatalogEntry,
-  UnifiedSourceKind,
 } from './types';
 
 /**
@@ -115,9 +114,4 @@ export function resolveCatalogReference(
   if (exact.length > 1) return undefined;
   const aliases = catalog.entries.filter((entry) => entry.legacyIds.includes(reference));
   return aliases.length === 1 ? aliases[0] : undefined;
-}
-
-export function sourceKindOf(value: unknown): UnifiedSourceKind | 'unknown' {
-  return value === 'procedural' || value === 'vrma' || value === 'behavior' ||
-    value === 'pose' || value === 'embedded' ? value : 'unknown';
 }

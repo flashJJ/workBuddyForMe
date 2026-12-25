@@ -16,8 +16,6 @@ export interface DraftMeetingMemoryCandidate {
   evidence: MemoryEvidence[];
 }
 
-export const MEETING_MEMORY_DEFAULT_CONFIDENCE = 0.7;
-
 export function buildMeetingCandidateSystemPrompt(): string {
   return [
     '你是会议记忆整理助手。只输出 JSON 数组，不要 Markdown 代码围栏或解释。',

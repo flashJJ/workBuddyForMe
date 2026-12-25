@@ -7,7 +7,6 @@ import type {
   ActionAssetUseFailure,
   ActionRig,
   CAPABILITY_VALUES,
-  LICENSE_VALUES,
   LOOP_QUALITIES,
   REVIEW_STATUSES,
 } from '@wbfm/shared/schemas';
@@ -20,7 +19,6 @@ export type UnifiedReviewStatus = (typeof REVIEW_STATUSES)[number];
 export type UnifiedRig = ActionRig;
 export type UnifiedRigStatus = (typeof CAPABILITY_VALUES)[number];
 export type UnifiedLoopQuality = (typeof LOOP_QUALITIES)[number];
-export type UnifiedLicenseValue = (typeof LICENSE_VALUES)[number];
 export type UnifiedLicense = ActionAssetDescriptor['license'];
 export type UnifiedProvenance = 'procedural' | 'legacy-record' | 'explicit' | 'action-descriptor';
 

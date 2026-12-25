@@ -11,11 +11,6 @@ export const CONCLUSION_CHUNK_CHARS = 8_000;
 /** 最多压缩块数；更多时保留首尾并显式标注省略 */
 export const CONCLUSION_CHUNK_MAX = 6;
 
-export interface ConclusionPrompt {
-  system: string;
-  user: string;
-}
-
 export function buildConclusionSystemPrompt(): string {
   return [
     '你是会议结论整理助手。只输出一个 JSON 对象，不要 Markdown 代码围栏、不要解释。',

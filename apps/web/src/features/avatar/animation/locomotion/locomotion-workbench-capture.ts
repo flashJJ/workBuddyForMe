@@ -38,7 +38,6 @@ export interface CapturedGaitRig {
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
-export const vecOf = (v: THREE.Vector3) => ({ x: v.x, y: v.y, z: v.z });
 const nodeAt = (vrm: VRM, name: string): THREE.Object3D | null =>
   vrm.humanoid?.getNormalizedBoneNode?.(name as never) ?? null;
 

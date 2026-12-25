@@ -51,13 +51,3 @@ export function bridgeEventFire(eventId: string): void {
   if (event.kind === 'touch') return;
   getPetBridge()?.relayPerformance({ kind: 'interaction', event });
 }
-
-/** 感知触发器 → InteractionEvent 映射（context-triggers.ts 用） */
-export function mapContextTrigger(trigger: string): InteractionEvent | null {
-  const map: Record<string, InteractionEvent> = {
-    lateNight: { kind: 'context', trigger: 'lateNight' },
-    longNoChat: { kind: 'context', trigger: 'longNoChat' },
-    workStreak: { kind: 'context', trigger: 'workStreak' },
-  };
-  return map[trigger] ?? null;
-}

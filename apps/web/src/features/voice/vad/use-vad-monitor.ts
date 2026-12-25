@@ -5,8 +5,6 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { VadDetector, type VadEvent, type VadGate, type VadSensitivity } from './vad-detector';
 
 const WORKLET_URL = '/worklets/vad-capture.worklet.js';
-/** worklet 每帧 16k 样本数（与 vad-capture.worklet.js 保持一致） */
-const FRAME_SAMPLES = 512;
 
 export type VadMonitorPhase = 'off' | 'starting' | 'on';
 
@@ -236,6 +234,3 @@ function mapAudioError(err: unknown, t: ReturnType<typeof useI18n>['t']): VadMon
     }),
   };
 }
-
-// 保持常量与 worklet 一致（类型层引用，防漂移）
-export const VAD_FRAME_SAMPLES = FRAME_SAMPLES;

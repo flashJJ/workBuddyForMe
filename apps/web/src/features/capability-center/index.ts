@@ -6,12 +6,10 @@ export { OfflineVoiceCard } from './offline-voice-card';
 export { useCapabilityActions, useCapabilityReadiness } from './use-capability-readiness';
 export {
   actionableEntries,
-  capabilityDescriptionKey,
   capabilityLabelKey,
   findEntry,
   fixLabelKey,
   openOnboardingWizard,
-  packDescriptionKey,
   packLabelKey,
   reasonKey,
   statusLabelKey,

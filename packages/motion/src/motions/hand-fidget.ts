@@ -38,5 +38,3 @@ function fidget(id: string, side: 'left' | 'right'): MotionDefinition {
 
 export const HAND_FIDGET_LEFT = fidget('motion.hand-fidget-left', 'left');
 export const HAND_FIDGET_RIGHT = fidget('motion.hand-fidget-right', 'right');
-
-export const HAND_FIDGETS: readonly MotionDefinition[] = [HAND_FIDGET_LEFT, HAND_FIDGET_RIGHT];

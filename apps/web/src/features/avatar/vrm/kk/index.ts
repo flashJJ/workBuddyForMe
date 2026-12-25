@@ -7,7 +7,6 @@ export {
   KK_MORPHS,
   KK_MORPH_BY_NAME,
   findKkMorphs,
-  pickKkMorph,
 } from './kk-expression-catalog';
 export type {
   KkEyeState,
@@ -18,7 +17,6 @@ export type {
 } from './kk-expression-catalog';
 export {
   KK_EXPRESSION_PRESETS,
-  KK_INTENSITY_LABELS,
   collectPresetMorphNames,
   resolveKkExpression,
   stripMouthMorphs,

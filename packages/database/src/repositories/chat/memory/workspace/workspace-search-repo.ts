@@ -59,7 +59,3 @@ function buildSnippet(content: string, query: string, maxChars = 200): string {
   if (!slice) return '';
   return `${start > 0 ? '…' : ''}${slice}${start + maxChars < content.length ? '…' : ''}`;
 }
-
-export type MemoryWorkspaceSearchRepository = ReturnType<
-  typeof createMemoryWorkspaceSearchRepository
->;

@@ -22,10 +22,6 @@ export function openOnboardingWizard(): void {
   window.dispatchEvent(new CustomEvent('onboarding:open'));
 }
 
-export function capabilityDescriptionKey(id: CapabilityId): MessageKey {
-  return `capabilityCenter.capabilities.${id}.description` as MessageKey;
-}
-
 const PACK_KEY: Record<CapabilityPackId, string> = {
   'desktop-companion': 'desktopCompanion',
   'offline-voice': 'offlineVoice',
@@ -34,10 +30,6 @@ const PACK_KEY: Record<CapabilityPackId, string> = {
 
 export function packLabelKey(id: CapabilityPackId): MessageKey {
   return `capabilityCenter.packs.${PACK_KEY[id]}.label` as MessageKey;
-}
-
-export function packDescriptionKey(id: CapabilityPackId): MessageKey {
-  return `capabilityCenter.packs.${PACK_KEY[id]}.description` as MessageKey;
 }
 
 const FIX_KEY: Record<FixActionId, string> = {

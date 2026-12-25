@@ -12,10 +12,6 @@ import { toModelText } from '../i18n/system-text';
 
 /** 历史步骤入模 token 预算（按字符粗估） */
 export const STEP_HISTORY_BUDGET_TOKENS = 1200;
-/** 小窗口模型下的历史预算下限（保证首部+最近步仍有线索） */
-export const STEP_HISTORY_MIN_TOKENS = 320;
-/** 历史预算占模型上下文窗口的比例（与任务上下文各自独立配额） */
-export const STEP_HISTORY_WINDOW_RATIO = 0.12;
 /** 最近步骤逐条保留数 */
 export const STEP_HISTORY_KEEP_RECENT = 8;
 /** 首部步骤逐条保留数（任务目标/首个观察） */

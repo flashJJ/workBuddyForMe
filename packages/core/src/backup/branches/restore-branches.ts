@@ -4,7 +4,7 @@
  * 运行中/等待中的分支按契约改写为 interrupted，预留归零；归档与终态保留。
  */
 import type { DatabaseInstance } from '@wbfm/database';
-import type { BranchStatus, ConversationBranch } from '@wbfm/shared/types';
+import type { BranchStatus } from '@wbfm/shared/types';
 import { branchEvidenceSchema, branchStatusSchema } from '@wbfm/shared/schemas';
 
 export interface BranchRestoreCounts {
@@ -122,6 +122,3 @@ export function restoreBranches(db: DatabaseInstance, buf: Buffer): BranchRestor
   }
   return { imported, skipped };
 }
-
-/** 备份条目形状（导出端直接用仓储返回的 ConversationBranch，字段已对齐） */
-export type BranchBackupEntry = ConversationBranch;

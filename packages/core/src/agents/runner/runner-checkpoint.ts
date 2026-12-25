@@ -5,8 +5,6 @@ import type {
   SubtaskSpec,
 } from '@wbfm/shared/schemas';
 
-export type CheckpointWriter = ReturnType<typeof createCheckpointWriter>;
-
 /**
  * v4.7 P1：协作运行检查点写入器（从 runner 外迁守行数门禁）。
  * save 记录「当前可恢复位置」；seal 在终态把检查点标记为不可续跑。

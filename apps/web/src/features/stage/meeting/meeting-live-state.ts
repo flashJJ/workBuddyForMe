@@ -1,5 +1,5 @@
 import type { MeetingMessageRecord, MeetingRecallPhase } from '@wbfm/shared/types';
-import type { MeetingMode, MeetingStatus, StageSlot } from '@wbfm/shared/schemas';
+import type { MeetingMode, MeetingStatus } from '@wbfm/shared/schemas';
 import {
   mergeMeetingMessages,
   mergeMeetingTurnSnapshot,
@@ -183,11 +183,4 @@ export function reduceMeetingLiveState(
     default:
       return state;
   }
-}
-
-export function slotForSpeaker(
-  slotById: ReadonlyMap<string, StageSlot>,
-  speakerId: string | null,
-): StageSlot | null {
-  return speakerId ? slotById.get(speakerId) ?? null : null;
 }

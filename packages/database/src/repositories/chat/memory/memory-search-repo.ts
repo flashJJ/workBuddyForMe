@@ -145,5 +145,3 @@ export function createMemorySearchRepository(db: DatabaseInstance) {
     },
   };
 }
-
-export type MemorySearchRepository = ReturnType<typeof createMemorySearchRepository>;

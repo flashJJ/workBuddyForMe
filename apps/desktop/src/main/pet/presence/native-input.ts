@@ -78,8 +78,3 @@ export function loadPetNativeInput(): PetNativeInput | null {
   }
   return cached;
 }
-
-/** 测试注入/重置缓存 */
-export function resetPetNativeInputCache(): void {
-  cached = undefined;
-}

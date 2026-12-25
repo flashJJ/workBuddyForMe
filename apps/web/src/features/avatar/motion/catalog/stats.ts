@@ -6,7 +6,6 @@ import {
 } from './constants';
 import type {
   CatalogCountMap,
-  UnifiedAccess,
   UnifiedCatalogDiagnostic,
   UnifiedMotionCatalogEntry,
   UnifiedMotionCatalogStats,
@@ -48,11 +47,4 @@ export function diagnostic(
   code: UnifiedCatalogDiagnostic['code'] = 'invalid-record',
 ): UnifiedCatalogDiagnostic {
   return { index, source, code };
-}
-
-export function playableIds(
-  entries: readonly UnifiedMotionCatalogEntry[],
-  access: UnifiedAccess,
-): string[] {
-  return entries.filter((entry) => entry.playability[access].ok).map((entry) => entry.id);
 }

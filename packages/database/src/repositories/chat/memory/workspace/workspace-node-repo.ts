@@ -216,5 +216,3 @@ export function createMemoryWorkspaceNodeRepository(db: DatabaseInstance) {
     ...revisions,
   };
 }
-
-export type MemoryWorkspaceNodeRepository = ReturnType<typeof createMemoryWorkspaceNodeRepository>;

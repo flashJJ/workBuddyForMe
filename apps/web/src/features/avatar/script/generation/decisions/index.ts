@@ -19,11 +19,6 @@ export interface PetScriptDecisionsState {
   items: PetScriptDecisionRecord[];
 }
 
-export interface PetScriptDecisionsStore {
-  load(): unknown;
-  save(state: PetScriptDecisionsState): void;
-}
-
 export function resolveDecisions(raw: unknown): PetScriptDecisionsState {
   const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
   const list = Array.isArray(value?.items) ? value.items : [];

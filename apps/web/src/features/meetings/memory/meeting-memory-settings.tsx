@@ -1,6 +1,6 @@
 'use client';
 
-import type { Assistant, MeetingMemorySettings } from '@wbfm/shared/types';
+import type { Assistant } from '@wbfm/shared/types';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 export function MeetingMemorySettingsFields({
@@ -73,26 +73,6 @@ export function MeetingMemorySettingsFields({
       )}
       <p className="basis-full text-[11px] text-muted-foreground">{t('meeting.memory.revokeHint')}</p>
       <p className="sr-only">{t('meeting.memory.readHint')}</p>
-    </div>
-  );
-}
-
-export function MeetingMemorySettingsBar({
-  settings,
-  onSave,
-  busy,
-}: {
-  settings: MeetingMemorySettings;
-  onSave: (patch: Partial<MeetingMemorySettings>) => void;
-  busy: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-ui-card px-3 py-2">
-      <MeetingMemorySettingsFields
-        value={settings}
-        onChange={(next) => onSave(next)}
-      />
-      {busy && <span className="text-[11px] text-muted-foreground">…</span>}
     </div>
   );
 }

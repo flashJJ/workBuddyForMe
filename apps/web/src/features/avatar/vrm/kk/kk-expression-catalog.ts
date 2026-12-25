@@ -119,15 +119,3 @@ export const KK_MORPH_BY_NAME: ReadonlyMap<string, KkMorphInfo> = new Map(
 export function findKkMorphs(group: KkExpressionGroup, part?: KkMorphPart): readonly KkMorphInfo[] {
   return KK_MORPHS.filter((morph) => morph.group === group && (!part || morph.part === part));
 }
-
-/** 按部位 + 程度取一个候选（同名多档时优先程度更高的，供后续扩展手动挑选） */
-export function pickKkMorph(
-  part: KkMorphPart,
-  group: KkExpressionGroup,
-  intensity: KkIntensity = 2,
-): KkMorphInfo | null {
-  const candidates = KK_MORPHS.filter(
-    (morph) => morph.part === part && morph.group === group && morph.intensity === intensity,
-  );
-  return candidates[0] ?? null;
-}

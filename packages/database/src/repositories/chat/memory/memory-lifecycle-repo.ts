@@ -67,5 +67,3 @@ export function createMemoryLifecycleRepository(db: DatabaseInstance) {
     },
   };
 }
-
-export type MemoryLifecycleRepository = ReturnType<typeof createMemoryLifecycleRepository>;

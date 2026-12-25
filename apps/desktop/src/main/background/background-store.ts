@@ -18,17 +18,12 @@ import {
   isBackgroundFileId,
 } from '@wbfm/shared/background';
 
-export const BACKGROUND_DIR_NAME = 'backgrounds';
 export const BACKGROUND_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 export const BACKGROUND_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 
 const EXT_KIND = BACKGROUND_FILE_KIND_BY_EXT;
 
 export const isBackgroundId = isBackgroundFileId;
-
-export function resolveBackgroundDir(dataRoot: string): string {
-  return path.join(dataRoot, BACKGROUND_DIR_NAME);
-}
 
 /** 按内容头判定类型，扩展名不可信 */
 export function sniffBackgroundKind(head: Buffer): BackgroundFileKind | null {

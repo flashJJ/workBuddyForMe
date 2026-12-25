@@ -1,5 +1,5 @@
 import { ApiError } from '@wbfm/shared/errors';
-import { TASK_MAX_STEPS, resolveClampedBudget } from '@wbfm/shared/constants';
+import { resolveClampedBudget } from '@wbfm/shared/constants';
 import { createLlmPlanner, type TaskPlanner } from '@wbfm/core/agent';
 import { buildTaskContextBlock } from '@wbfm/core/agents';
 import { buildSceneSnapshot, estimateTokens, recordSceneSnapshot } from '@wbfm/core/context';
@@ -121,9 +121,4 @@ export async function resolveTaskLaunchArtifacts(
     visionCapable,
     ...(contextBlock ? { contextBlock } : {}),
   };
-}
-
-/** 创建运行时使用的步数上限：用户未传则取默认 TASK_MAX_STEPS */
-export function resolveMaxSteps(input: { maxSteps?: number } | undefined): number {
-  return input?.maxSteps ?? TASK_MAX_STEPS;
 }

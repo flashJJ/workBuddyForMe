@@ -44,10 +44,6 @@ export interface PetTopicFetcher {
   today(): Promise<DailyTopics>;
 }
 
-export function emptyTopics(date: string, now: number): DailyTopics {
-  return { date, fetchedAt: now, items: [], provider: null, error: null };
-}
-
 export function resolveTopics(raw: unknown): DailyTopics | null {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as Record<string, unknown>;

@@ -1,4 +1,4 @@
-import type { ScreenSnapshotResponse, UiaElement } from '@wbfm/shared/schemas';
+import type { UiaElement } from '@wbfm/shared/schemas';
 
 /**
  * v0.7 M3-3 SoM（Set-of-Mark）编号标记视觉兜底。
@@ -11,17 +11,6 @@ import type { ScreenSnapshotResponse, UiaElement } from '@wbfm/shared/schemas';
 export const SOM_GRID_CELL_SIZE = 180;
 /** 标记条目上限（控视觉 token + 编号可读） */
 export const SOM_MAX_ENTRIES = 40;
-/** 标签字号（成品图像素） */
-const SOM_LABEL_FONT_SIZE = 18;
-/** 标签底色 padding（成品图像素） */
-const SOM_LABEL_PADDING = 3;
-/** 编号标签底色 */
-const SOM_LABEL_BG = 'rgba(220, 38, 38, 0.92)';
-/** 编号标签前景色 */
-const SOM_LABEL_FG = '#ffffff';
-/** 矩形描边色（UIA 命中用蓝，网格兜底用红） */
-const SOM_STROKE_UIA = 'rgba(37, 99, 235, 0.9)';
-const SOM_STROKE_GRID = 'rgba(220, 38, 38, 0.65)';
 
 export interface SomMeta {
   /** 成品图尺寸（≤ SCREENSHOT_MAX_EDGE） */
@@ -146,81 +135,4 @@ export function formatEntriesText(entries: readonly SomEntry[]): string {
     `#${e.number}${e.label ? ` [${e.label}]` : ''} 中心(${e.center.x},${e.center.y}) ${e.rect.width}x${e.rect.height}`,
   );
   return `编号→坐标表（共 ${entries.length} 项，模型输出 #编号 选定目标）：\n${lines.join('\n')}`;
-}
-
-type NapiCanvasModule = typeof import('@napi-rs/canvas');
-let canvasModulePromise: Promise<NapiCanvasModule> | null = null;
-function loadCanvas(): Promise<NapiCanvasModule> {
-  if (!canvasModulePromise) canvasModulePromise = import('@napi-rs/canvas') as Promise<NapiCanvasModule>;
-  return canvasModulePromise;
-}
-
-export interface MarkScreenshotInput {
-  /** 截图响应（成品图） */
-  snapshot: Pick<ScreenSnapshotResponse, 'imageBase64' | 'mimeType' | 'width' | 'height' | 'sourceWidth' | 'sourceHeight' | 'originX' | 'originY' | 'scaleFactor'>;
-  /** UIA 控件清单（可能为空） */
-  uiaElements?: readonly UiaElement[];
-  /** 测试注入：canvas 模块 */
-  canvasModule?: NapiCanvasModule;
-}
-
-export interface MarkScreenshotOutput {
-  /** 标记后图片 base64（同一 mimeType） */
-  imageBase64: string;
-  mimeType: 'image/png';
-  entries: SomEntry[];
-  entriesText: string;
-  fallbackToGrid: boolean;
-}
-
-/**
- * 在截图上叠加 SoM 编号标记：成品图 → 解码 → 在每个 entry 矩形处描边 + 编号标签 → PNG 编码。
- * 失败（canvas 不可用/解码失败）时回退原图（不阻塞任务流，仅日志）。
- */
-export async function markScreenshot(input: MarkScreenshotInput): Promise<MarkScreenshotOutput> {
-  const meta: SomMeta = {
-    width: input.snapshot.width,
-    height: input.snapshot.height,
-    sourceWidth: input.snapshot.sourceWidth,
-    sourceHeight: input.snapshot.sourceHeight,
-    originX: input.snapshot.originX,
-    originY: input.snapshot.originY,
-    scaleFactor: input.snapshot.scaleFactor,
-  };
-  const { entries, entriesText, fallbackToGrid } = buildSomEntries({ uiaElements: input.uiaElements, meta });
-
-  if (entries.length === 0) {
-    return { imageBase64: input.snapshot.imageBase64, mimeType: 'image/png', entries, entriesText: formatEntriesText([]), fallbackToGrid };
-  }
-
-  try {
-    const canvasLib = input.canvasModule ?? (await loadCanvas());
-    const img = new canvasLib.Image();
-    img.src = Buffer.from(input.snapshot.imageBase64, 'base64');
-    const canvas = canvasLib.createCanvas(meta.width, meta.height);
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0);
-    ctx.lineWidth = 2;
-    ctx.font = `${SOM_LABEL_FONT_SIZE}px sans-serif`;
-    ctx.textBaseline = 'top';
-    for (const entry of entries) {
-      const r = sourceToImage(entry.rect, meta);
-      const stroke = entry.source === 'uia' ? SOM_STROKE_UIA : SOM_STROKE_GRID;
-      ctx.strokeStyle = stroke;
-      ctx.strokeRect(r.x, r.y, r.width, r.height);
-      const label = `${entry.number}`;
-      const tw = ctx.measureText(label).width;
-      const bgX = r.x + SOM_LABEL_PADDING;
-      const bgY = r.y + SOM_LABEL_PADDING;
-      ctx.fillStyle = SOM_LABEL_BG;
-      ctx.fillRect(bgX, bgY, tw + SOM_LABEL_PADDING * 2, SOM_LABEL_FONT_SIZE + SOM_LABEL_PADDING * 2);
-      ctx.fillStyle = SOM_LABEL_FG;
-      ctx.fillText(label, bgX + SOM_LABEL_PADDING, bgY + SOM_LABEL_PADDING);
-    }
-    const buffer = canvas.toBuffer('image/png');
-    return { imageBase64: buffer.toString('base64'), mimeType: 'image/png', entries, entriesText, fallbackToGrid };
-  } catch (error) {
-    console.error('[som] 标记叠加失败，回退原图:', error);
-    return { imageBase64: input.snapshot.imageBase64, mimeType: 'image/png', entries, entriesText, fallbackToGrid };
-  }
 }

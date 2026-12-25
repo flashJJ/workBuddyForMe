@@ -153,5 +153,3 @@ export function createMcpOAuthStore({
     },
   };
 }
-
-export type McpOAuthStore = ReturnType<typeof createMcpOAuthStore>;

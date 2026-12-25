@@ -4,7 +4,6 @@ import {
   type AttentionTarget,
 } from '@wbfm/shared/schemas';
 import { attentionAngles } from '../gaze';
-import { shortestAngleDelta } from '../turn';
 
 /** 仅 pet 注意力；不接收会议 speaker/focus/camera。 */
 export interface AttentionDirectorInput {
@@ -170,8 +169,4 @@ export class AttentionDirector {
     if (!resolved || !Number.isFinite(resolved.yaw)) return null;
     return resolved;
   }
-}
-
-export function yawDistance(a: number, b: number): number {
-  return Math.abs(shortestAngleDelta(a, b));
 }

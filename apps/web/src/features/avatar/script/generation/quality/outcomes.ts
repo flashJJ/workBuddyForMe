@@ -19,7 +19,3 @@ export function recordGenerationOutcome(outcome: GenerationOutcomeView): void {
 export function recentGenerationOutcomes(): readonly GenerationOutcomeView[] {
   return [...outcomes];
 }
-
-export function resetGenerationOutcomesForTest(): void {
-  outcomes.length = 0;
-}

@@ -7,7 +7,6 @@ import type { OrientationFrame } from '@wbfm/shared/schemas';
  * T9.2：姿态轨迹数据模型与环形缓冲工具（从 vrm-pose-trace 拆出守行数门禁）。
  */
 export type TraceQuat = [number, number, number, number];
-export type TraceEventSink = (kind: string, detail?: Record<string, unknown>) => void;
 
 export interface TraceCameraLike {
   fov: number;

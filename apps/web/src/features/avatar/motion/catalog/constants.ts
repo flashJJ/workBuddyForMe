@@ -2,22 +2,16 @@ import {
   ACTION_ACCESS,
   ACTION_DISTRIBUTIONS,
   ACTION_SOURCE_KINDS,
-  ACTION_USAGES,
   CAPABILITY_VALUES,
-  LICENSE_VALUES,
-  LOOP_QUALITIES,
   REVIEW_STATUSES,
 } from '@wbfm/shared/schemas';
 
 export const SOURCE_KINDS = [...ACTION_SOURCE_KINDS, 'unknown'] as const;
-export const USAGES = [...ACTION_USAGES, 'unknown'] as const;
 export const DISTRIBUTIONS = [...ACTION_DISTRIBUTIONS, 'unknown'] as const;
 export const ACCESS_VALUES = ACTION_ACCESS;
 export const REVIEW_VALUES = REVIEW_STATUSES;
 export const RIGS = ['vrm0', 'vrm1', 'live2d'] as const;
 export const RIG_VALUES = CAPABILITY_VALUES;
-export const LOOP_VALUES = LOOP_QUALITIES;
-export const LICENSE_VALUES_KNOWN = LICENSE_VALUES;
 
 export const UNKNOWN_LICENSE = Object.freeze({
   id: 'unknown',

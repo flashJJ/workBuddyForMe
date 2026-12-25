@@ -79,5 +79,3 @@ export const meetingMemoryGrantSchema = z.object({
 export type MeetingMemorySettingEntry = z.infer<typeof meetingMemorySettingSchema>;
 export type MeetingMemoryBatchEntry = z.infer<typeof meetingMemoryBatchSchema>;
 export type MeetingMemoryCandidateEntry = z.infer<typeof meetingMemoryCandidateSchema>;
-export type MeetingMemorySourceEntry = z.infer<typeof meetingMemorySourceSchema>;
-export type MeetingMemoryGrantEntry = z.infer<typeof meetingMemoryGrantSchema>;

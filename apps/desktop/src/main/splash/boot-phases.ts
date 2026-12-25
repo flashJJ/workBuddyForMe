@@ -60,7 +60,6 @@ export const BOOT_PHASES: readonly BootPhaseId[] = ['prepare', 'server', 'worksp
 
 export const MIN_VISIBLE_MS = 500;
 export const FULL_INTRO_MAX_MS = 9_000;
-export const VIDEO_DURATION_MS = 8_000;
 
 /** 内部 stage → 用户阶段 */
 export function phaseForStage(stage: BootStageId): BootPhaseId {
