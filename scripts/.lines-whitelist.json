@@ -23,12 +23,6 @@
       "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v7.34 复核时已增长到 1,099 行（原登记 332 行已失真），v7.35 M3 拆分为子模块并移出白名单",
       "maxLines": 1099,
       "reviewBy": "v7.35"
-    },
-    {
-      "path": "apps/web/src/features/pet/pet-stage.tsx",
-      "reason": "桌宠舞台 hooks 顺序与交互分发强耦合；v7.34 复核时已增长到 668 行（原登记 315 行已失真），v7.35 M2 拆分到 ≤300 并移出白名单",
-      "maxLines": 668,
-      "reviewBy": "v7.35"
     }
   ]
 }
