@@ -14,7 +14,7 @@ import {
   type CueLogEntry,
   type CueSink,
 } from '@/features/avatar';
-import type { StageController } from '../../use-stage-controller';
+import type { StageController } from '../../stage-runtime/use-stage-controller';
 import { cueToIntents, type SessionSubmitResult } from '../../session';
 import { actorSlotStrict, type ScriptCast } from '../script-cast';
 import {

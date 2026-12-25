@@ -19,7 +19,7 @@ import { zipSync } from 'fflate';
 import * as XLSX from 'xlsx';
 import { createWebCipher, type SecretCipher } from '../secrets/cipher';
 import { createSettingsService } from '../services/settings/settings-service';
-import { resetCompileQueueServiceForTest } from '../knowledge/compile-queue-service';
+import { resetCompileQueueServiceForTest } from '../knowledge/compile/compile-queue-service';
 import { createIngestionPipeline, INDEX_WRITE_BATCH_SIZE } from './ingestion-pipeline';
 const encoder = new TextEncoder();
 

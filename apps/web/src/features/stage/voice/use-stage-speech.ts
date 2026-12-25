@@ -4,7 +4,7 @@ import * as React from 'react';
 import type { StageCastMember, StageSlot } from '@wbfm/shared/schemas';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import type { StageLine, StageMode } from '../use-stage-controller';
+import type { StageLine, StageMode } from '../stage-runtime/use-stage-controller';
 import { useStageVoice, type StageVoice } from './use-stage-voice';
 
 interface Options {

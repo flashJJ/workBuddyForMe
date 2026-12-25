@@ -8,7 +8,7 @@ import type {
   StageLightingRig,
   StageSlot,
 } from '@wbfm/shared/schemas';
-import type { StageMode } from '../use-stage-controller';
+import type { StageMode } from '../stage-runtime/use-stage-controller';
 import type { StageScriptPlayer } from '../script/use-stage-script';
 import {
   localizeStageProps,

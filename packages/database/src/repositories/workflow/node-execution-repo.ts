@@ -1,7 +1,7 @@
 import type { FlowNodeExecStatus, NodeExecutionView } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '../../client';
 import { newId, nowIso } from '../ops/mappers';
-import type { NodeExecutionRow } from './workflow-run-repo';
+import type { NodeExecutionRow } from './workflow-run-types';
 
 function parseJson<T>(raw: string | null, fallback: T): T {
   if (raw === null || raw === '') return fallback;

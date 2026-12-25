@@ -4,7 +4,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, setupMsw } from '@wbfm/ai/testing/msw';
 import { useMeetingRoom } from '../use-meeting-room';
-import { useMeetingStage } from '../../stage/use-meeting-stage';
+import { useMeetingStage } from '../../stage/stage-view/use-meeting-stage';
 
 /**
  * B-51：会议事件流进行中卸载页面，abort 不应产生未处理拒绝。

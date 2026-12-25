@@ -13,7 +13,7 @@ import {
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher, type SecretCipher } from '../secrets/cipher';
 import { createSettingsService } from '../services/settings/settings-service';
-import { resetCompileQueueServiceForTest } from '../knowledge/compile-queue-service';
+import { resetCompileQueueServiceForTest } from '../knowledge/compile/compile-queue-service';
 import { createIngestionPipeline } from './ingestion-pipeline';
 
 const encoder = new TextEncoder();

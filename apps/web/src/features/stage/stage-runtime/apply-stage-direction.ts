@@ -8,7 +8,7 @@ import type {
   StageSlot,
 } from '@wbfm/shared/schemas';
 import type { ExpressionTag } from '@/features/avatar';
-import { slotRecord } from './stage-defaults';
+import { slotRecord } from '../stage-view/stage-defaults';
 
 /**
  * v1.9 M2：把适配器产出的 StageDirection 落到舞台 runtime 状态。

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import type { StageSlot, StageSlotPlacement } from '@wbfm/shared/schemas';
-import type { StageController } from '../../use-stage-controller';
+import type { StageController } from '../../stage-runtime/use-stage-controller';
 import type {
   FaceIntentPayload,
   RootMoveIntentPayload,

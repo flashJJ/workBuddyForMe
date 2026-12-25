@@ -13,9 +13,9 @@ import {
   createSettingsRepository,
   type EntityRecord,
 } from '@wbfm/database';
-import type { ServiceDeps } from '../services/base/deps';
+import type { ServiceDeps } from '../../services/base/deps';
 import { normalizeEntityName } from './entity-extractor';
-import { clampRelationCaps, collectMultiHopRelations } from './relations';
+import { clampRelationCaps, collectMultiHopRelations } from '../relations';
 import {
   analyzeQuery,
   isEntityMentioned,

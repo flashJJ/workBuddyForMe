@@ -5,7 +5,7 @@ import {
   createProviderRepository,
   createSettingsRepository,
 } from '@wbfm/database';
-import type { ServiceDeps } from '../services/base/deps';
+import type { ServiceDeps } from '../services/base/service-deps';
 import { buildProvider } from '../services/provider/provider-adapter';
 
 const SETTINGS_KEY = 'app-settings';

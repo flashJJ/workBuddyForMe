@@ -16,7 +16,7 @@ import type {
 } from '@wbfm/shared/schemas';
 import type { ToolDefinition } from '@wbfm/ai';
 import type { StoryRecallInput } from '@wbfm/shared/schemas';
-import type { RetrievedChunk } from '../retrieval/retrieval-service';
+import type { RetrievedChunk } from '../retrieval/contracts/retrieval-contracts';
 import type { DesktopObservationPayload } from '../computer/browser-observation/types';
 import type {
   CapabilityCatalogInstallResult,

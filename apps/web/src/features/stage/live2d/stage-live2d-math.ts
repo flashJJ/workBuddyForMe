@@ -1,4 +1,4 @@
-import type { ActorLayout } from '../stage-layout';
+import type { ActorLayout } from '../stage-runtime/stage-layout';
 
 /** 口型增益：角色音量 0..1 放大到 Live2D 口型参数上限 */
 export const LIP_GAIN = 3.2;

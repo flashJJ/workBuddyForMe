@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, setupMsw } from '@wbfm/ai/testing/msw';
 import type { MeetingDetailView, MeetingMessageRecord } from '@wbfm/shared/types';
 import { adaptMeetingFrame, createMeetingAdapterState } from '@wbfm/core/stage-client';
-import { dispatchMeetingDirections, useMeetingStage } from '../../use-meeting-stage';
-import type { StageController } from '../../use-stage-controller';
+import { dispatchMeetingDirections, useMeetingStage } from '../../stage-view/use-meeting-stage';
+import type { StageController } from '../../stage-runtime/use-stage-controller';
 
 const nodeAbort = transferableAbortController();
 vi.stubGlobal('AbortController', nodeAbort.constructor);

@@ -7,9 +7,9 @@ import {
   createKnowledgeRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
-import type { ServiceDeps } from '../services/base/deps';
+import type { ServiceDeps } from '../../services/base/deps';
 import { compileDocument, type CompiledSeed } from './knowledge-compiler';
-import { createStaticKnowledgeService } from './static-knowledge-service';
+import { createStaticKnowledgeService } from '../extract/static-knowledge-service';
 
 function depsFor(db: DatabaseInstance): ServiceDeps {
   return { db } as unknown as ServiceDeps;

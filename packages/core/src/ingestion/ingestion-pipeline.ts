@@ -13,7 +13,7 @@ import {
   ensureVectorTable,
   insertChunkVectors,
 } from '@wbfm/database';
-import { getCompileQueueService } from '../knowledge/compile-queue-service';
+import { getCompileQueueService } from '../knowledge/compile/compile-queue-service';
 import type { ServiceDeps } from '../services/base/deps';
 import { chunkDocument } from './structure/index';
 import { resolveEmbeddingTarget } from './embedding-target';

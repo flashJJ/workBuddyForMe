@@ -5,7 +5,7 @@ import { buildTaskContextBlock } from '@wbfm/core/agents';
 import { buildSceneSnapshot, estimateTokens, recordSceneSnapshot } from '@wbfm/core/context';
 import { resolveChatTarget } from '@wbfm/core/chat';
 import type { ServiceDeps } from '@wbfm/core/services';
-import type { ServiceContainer } from './container';
+import type { ServiceContainer } from './container-types';
 import type { SceneContextSnapshotPayload, TaskRunView } from '@wbfm/shared/schemas';
 
 /**

@@ -1,7 +1,7 @@
 import type { ToolPermission, PermissionLevel, PermissionAction } from '@wbfm/shared/types';
 import { ApiError } from '@wbfm/shared/errors';
 import { createToolPermissionRepository } from '@wbfm/database';
-import type { ServiceDeps } from '../base/deps';
+import type { DbDeps } from '../base/db-deps';
 
 /**
  * 权限服务：按工具×维度管理授权记录。
@@ -22,7 +22,7 @@ export interface PermissionService {
   isAllowed(toolName: string, permission: PermissionLevel, scope: string): boolean;
 }
 
-export function createPermissionService(deps: ServiceDeps): PermissionService {
+export function createPermissionService(deps: DbDeps): PermissionService {
   const repo = createToolPermissionRepository(deps.db);
 
   return {

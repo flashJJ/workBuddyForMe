@@ -1,5 +1,5 @@
 import { createSessionEventRepository, type SessionEventView } from '@wbfm/database';
-import type { ServiceDeps } from '../services/base/deps';
+import type { DbDeps } from '../services/base/db-deps';
 import { projectTimeline, type TimelineItem } from './timeline';
 
 /**
@@ -27,7 +27,7 @@ function truncatePayload(payload: unknown): unknown {
   return { truncated: true, preview: raw.slice(0, PAYLOAD_MAX) };
 }
 
-export function createSessionLogService(deps: ServiceDeps) {
+export function createSessionLogService(deps: DbDeps) {
   const repo = createSessionEventRepository(deps.db);
 
   const record = (input: RecordEventInput): SessionEventView | null => {

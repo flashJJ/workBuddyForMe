@@ -55,7 +55,7 @@ export function createFlowServingStack(
     cipher,
     search: createSearchService({ db, cipher }),
     mcp,
-    permissions: createPermissionService({ db, cipher }),
+    permissions: createPermissionService({ db }),
     confirmations: createPendingConfirmations(),
     skills: createSkillService({ db }),
     breakers: createToolBreaker(),

@@ -27,7 +27,7 @@ describe('v4.24 定时触发集成', () => {
     const deps: ServiceDeps = {
       db,
       cipher: {} as SecretCipher,
-      permissions: createPermissionService({ db, cipher: {} as SecretCipher }),
+      permissions: createPermissionService({ db }),
       taskGrants: createTaskGrantRegistry(),
     };
     const runtime = { resolveTool: () => null } as unknown as ToolRuntime;

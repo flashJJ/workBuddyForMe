@@ -9,7 +9,7 @@ import type {
   StageSlot,
   StageSlotPlacement,
 } from '@wbfm/shared/schemas';
-import type { StageClearSpeech } from '../use-stage-speech-state';
+import type { StageClearSpeech } from '../stage-runtime/use-stage-speech-state';
 
 export type StagePowerMode = 'live' | 'portrait';
 

@@ -1,7 +1,7 @@
 import { createTaskRunRepository } from '@wbfm/database';
 import { createScheduledAgentRunner } from '@wbfm/core/scheduler';
 import type { ScheduledTaskView } from '@wbfm/shared/schemas';
-import type { ServiceContainer } from './container';
+import type { ServiceContainer } from './container-types';
 import { resolveTaskLaunchArtifacts } from './task-launcher';
 
 /**

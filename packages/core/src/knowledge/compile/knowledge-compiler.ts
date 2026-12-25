@@ -18,12 +18,12 @@ import {
   type CompileEntityInput,
   type CompileRelationInput,
 } from '@wbfm/database';
-import type { ServiceDeps } from '../services/base/deps';
-import { extractRuleEntities } from './entity-extractor';
-import { locateContexts } from './locate-mentions';
-import { extractRuleRelations } from './relations';
-import { extractRuleSummary } from './rule-extractor';
-import { stitchChunks } from './stitch-chunks';
+import type { ServiceDeps } from '../../services/base/deps';
+import { extractRuleEntities } from '../extract/entity-extractor';
+import { locateContexts } from '../extract/locate-mentions';
+import { extractRuleRelations } from '../relations';
+import { extractRuleSummary } from '../extract/rule-extractor';
+import { stitchChunks } from '../extract/stitch-chunks';
 
 /** 描述字段（代表性原句）入库上限，防止整句撑大行宽 */
 const DESCRIPTION_MAX = 200;

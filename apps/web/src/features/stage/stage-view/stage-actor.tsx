@@ -12,15 +12,15 @@ import type {
   StageSlot,
   StageSlotPlacement,
 } from '@wbfm/shared/schemas';
-import { clampActorScale, clampRatio, slotScaleFromLayout, type ActorLayout } from './stage-layout';
-import { useSharedStageProps, type StagePropPlanItem } from './props';
-import { useStagePropCue } from './props/use-stage-prop-cue';
-import { useActorSceneCue, useStopMovementOnGeneration } from './props/use-actor-scene-cue';
-import type { StageMotionCue } from './theater/stage-motion-cue';
-import type { StagePropCue, StageSceneCue } from './script/script-prop';
-import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from './motion/stage-motion-menu';
-import { useStageMotionCue } from './motion/use-stage-motion-cue';
-import { StageActorNameplate } from './overlays/stage-actor-nameplate';
+import { clampActorScale, clampRatio, slotScaleFromLayout, type ActorLayout } from '../stage-runtime/stage-layout';
+import { useSharedStageProps, type StagePropPlanItem } from '../props';
+import { useStagePropCue } from '../props/use-stage-prop-cue';
+import { useActorSceneCue, useStopMovementOnGeneration } from '../props/use-actor-scene-cue';
+import type { StageMotionCue } from '../theater/stage-motion-cue';
+import type { StagePropCue, StageSceneCue } from '../script/script-prop';
+import { STAGE_PREVIEW_EVENT, type StagePreviewDetail } from '../motion/stage-motion-menu';
+import { useStageMotionCue } from '../motion/use-stage-motion-cue';
+import { StageActorNameplate } from '../overlays/stage-actor-nameplate';
 
 interface StageActorProps {
   slot: StageSlot;

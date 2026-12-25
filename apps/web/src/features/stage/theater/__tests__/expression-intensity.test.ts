@@ -4,7 +4,7 @@ import type {
   StageExpressionIntensity,
   StageSlot,
 } from '@wbfm/shared/schemas';
-import { applyStageDirection } from '../../apply-stage-direction';
+import { applyStageDirection } from '../../stage-runtime/apply-stage-direction';
 import { findTheaterEpisode, theaterDirections } from '../theater-script';
 
 const SLOTS: StageSlot[] = ['left', 'center', 'right', 'farRight'];

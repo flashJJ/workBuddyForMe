@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { useStageScenes, useStageSceneMutations } from './use-stage-scenes';
+import { useStageScenes, useStageSceneMutations } from '../stage-runtime/use-stage-scenes';
 import { StageBackgroundEditor } from './stage-background-editor';
 import {
   StageScriptSection,
@@ -13,12 +13,11 @@ import {
   StageTonightSection,
   type StageScriptControls,
   type StageTheaterControls,
-} from './panels/stage-extra-sections';
+} from '../panels/stage-extra-sections';
 import type { StageScenePayload } from '@wbfm/shared/schemas';
-import type { StageMode } from './use-stage-controller';
-import type { StagePowerMode } from './controller/stage-controller-types';
+import type { StageMode, StagePowerMode } from '../controller/stage-controller-types';
 
-export type { StagePowerMode } from './controller/stage-controller-types';
+export type { StagePowerMode } from '../controller/stage-controller-types';
 
 interface Props {
   /** run 模式隐藏全部 mock 演示控件（舞台零执行面，控制只发生在任务中心） */

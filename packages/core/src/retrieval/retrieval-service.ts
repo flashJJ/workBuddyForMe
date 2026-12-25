@@ -6,7 +6,7 @@ import {
   recallVectorCandidates,
   searchChunks,
 } from '@wbfm/database';
-import type { ServiceDeps } from '../services/base/deps';
+import type { ServiceDeps } from '../services/base/service-deps';
 import { resolveEmbeddingTarget } from '../ingestion/embedding-target';
 import { diversify, reciprocalRankFusion, type ChannelHits } from './hybrid-fusion';
 import { ruleRerank } from './rule-rerank';

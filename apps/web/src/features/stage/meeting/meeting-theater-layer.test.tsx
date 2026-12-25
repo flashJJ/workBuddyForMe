@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StageController } from '../use-stage-controller';
+import type { StageController } from '../stage-runtime/use-stage-controller';
 import type { StageVoice } from '../voice/use-stage-voice';
 import { MeetingTheaterLayer } from './meeting-theater-layer';
 import { initialMeetingLiveState } from './meeting-live-state';

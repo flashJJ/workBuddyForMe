@@ -9,7 +9,7 @@ import {
 } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { ScriptDirector, resolveSceneGuests } from '@/features/avatar';
-import type { StageController } from '../use-stage-controller';
+import type { StageController } from '../stage-runtime/use-stage-controller';
 import type { StageMotionCue } from '../theater/stage-motion-cue';
 import { useTheaterPreload } from '../theater/use-theater-preload';
 import { useTheaterReadiness } from '../theater/use-theater-readiness';

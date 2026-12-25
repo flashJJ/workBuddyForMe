@@ -8,7 +8,7 @@ import {
   MEMORY_WORKSPACE_DREAM_LAST_AT_META_KEY,
 } from '@wbfm/shared/constants';
 import { isScheduledAgentTask } from '@wbfm/shared/schemas';
-import type { ServiceContainer } from './container';
+import type { ServiceContainer } from './container-types';
 import { startScheduledAgentTask } from './scheduled-agent';
 import { ensurePetScriptServerTick, resetPetScriptServerTickForTest } from '@/features/avatar/script/generation';
 

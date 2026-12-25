@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useStageRun } from '../use-stage-run';
-import type { StageController } from '../use-stage-controller';
+import { useStageRun } from '../stage-runtime/use-stage-run';
+import type { StageController } from '../stage-runtime/use-stage-controller';
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/lib/api/client', async (importOriginal) => {

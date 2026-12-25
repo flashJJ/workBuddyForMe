@@ -1,5 +1,5 @@
 import type { StageSlot } from '@wbfm/shared/schemas';
-import { DEFAULT_SLOT_PLACEMENTS } from '../stage-layout';
+import { DEFAULT_SLOT_PLACEMENTS } from '../stage-runtime/stage-layout';
 import type { TheaterBackdropVariant } from './theater-script';
 
 interface Props {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyStageDirection, type StageRuntimeSetters } from './apply-stage-direction';
-import { slotRecord } from './stage-defaults';
+import { slotRecord } from '../stage-view/stage-defaults';
 
 function setup() {
   let speech = slotRecord<string | null>(null);

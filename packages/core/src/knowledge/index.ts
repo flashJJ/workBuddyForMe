@@ -4,12 +4,12 @@ export {
   isTitleLike,
   hasDefinitionSignal,
   type TextSpan,
-} from './text-units';
+} from './extract/text-units';
 export {
   extractRuleSummary,
   extractKeyTerms,
   type RuleSummary,
-} from './rule-extractor';
+} from './extract/rule-extractor';
 export {
   extractRuleEntities,
   normalizeEntityName,
@@ -17,14 +17,14 @@ export {
   type EntitySpec,
   type EntityMentionSpec,
   type EntityKind,
-} from './entity-extractor';
+} from './extract/entity-extractor';
 export {
   stitchChunks,
   overlapLength,
   type StitchChunk,
   type StitchedDocument,
   type CharRun,
-} from './stitch-chunks';
+} from './extract/stitch-chunks';
 export {
   locateMention,
   locateMentions,
@@ -33,7 +33,7 @@ export {
   type MentionSpan,
   type LocatedMention,
   type LocatedContext,
-} from './locate-mentions';
+} from './extract/locate-mentions';
 export {
   analyzeQuery,
   isEntityMentioned,
@@ -47,9 +47,9 @@ export {
   type SelectorMention,
   type SelectorSummary,
   type SelectorRelation,
-} from './static-selector';
+} from './extract/static-selector';
 export * from './relations';
-export { createStaticKnowledgeService, type StaticKnowledgeService } from './static-knowledge-service';
+export { createStaticKnowledgeService, type StaticKnowledgeService } from './extract/static-knowledge-service';
 export {
   detectConflicts,
   type ConflictItem,
@@ -58,7 +58,7 @@ export {
   type ConflictEntity,
   type ConflictMention,
   type ClaimDimension,
-} from './conflict-detector';
+} from './governance/conflict-detector';
 export {
   detectDuplicatePairs,
   normalizeDocumentTitle,
@@ -66,12 +66,12 @@ export {
   type DuplicateDoc,
   type DuplicateReason,
   type ChunkNeighborHit,
-} from './duplicate-detector';
+} from './governance/duplicate-detector';
 export {
   createKnowledgeGovernanceService,
   type KnowledgeGovernanceService,
-} from './knowledge-governance-service';
-export { createLlmKnowledgeEnhancer, validateLlmSeed, type LlmEnhancerOptions } from './llm-enhancer';
+} from './governance/knowledge-governance-service';
+export { createLlmKnowledgeEnhancer, validateLlmSeed, type LlmEnhancerOptions } from './compile/llm-enhancer';
 export {
   createCompileRunnerService,
   type CompileRunnerService,
@@ -79,7 +79,7 @@ export {
   type CompileScopeOptions,
   type CompileStatusCounts,
   type CompileStatusSnapshot,
-} from './compile-runner-service';
+} from './compile/compile-runner-service';
 export {
   createCompileQueueService,
   getCompileQueueService,
@@ -90,7 +90,7 @@ export {
   type CompileKbProgress,
   type CompileEnqueueResult,
   type CompileCancelResult,
-} from './compile-queue-service';
+} from './compile/compile-queue-service';
 export {
   compileDocument,
   type CompiledSeed,
@@ -98,7 +98,7 @@ export {
   type KnowledgeEnhancer,
   type CompileDocumentOptions,
   type CompileDocumentResult,
-} from './knowledge-compiler';
+} from './compile/knowledge-compiler';
 export {
   ensureStarterKnowledgeBases,
   type KnowledgeSeeder,

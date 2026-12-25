@@ -4,7 +4,7 @@ import * as React from 'react';
 import { speechFallbackTtlMs, type StageCastMember, type StageSlot } from '@wbfm/shared/schemas';
 import type { MeetingMessageRecord } from '@wbfm/shared/types';
 import type { StageVoice } from '../voice/use-stage-voice';
-import type { StageClearSpeech } from '../use-stage-speech-state';
+import type { StageClearSpeech } from '../stage-runtime/use-stage-speech-state';
 
 interface Options {
   meetingId: string | null;

@@ -2,7 +2,7 @@
 import { act, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStageSpeech } from '../voice/use-stage-speech';
-import { StageActor } from '../stage-actor';
+import { StageActor } from '../stage-view/stage-actor';
 import { useStageTarget } from '../theater/stage-target';
 import type { StageCastMember } from '@wbfm/shared/schemas';
 

@@ -3,7 +3,7 @@ import type * as React from 'react';
 import type { RawSseEvent } from '@/lib/api/sse-reader';
 import type { StageDirection } from '@wbfm/shared/schemas';
 import { adaptMeetingFrame, type MeetingAdapterState } from '@wbfm/core/stage-client';
-import type { StageController } from '../../use-stage-controller';
+import type { StageController } from '../../stage-runtime/use-stage-controller';
 import type { MeetingLiveAction } from '../meeting-live-state';
 
 /** 会议舞台：复用会议 SSE，消费详情/转录/turn 状态；命令由 MeetingTheaterLayer 发送。 */

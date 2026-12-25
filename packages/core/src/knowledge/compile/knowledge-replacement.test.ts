@@ -9,14 +9,14 @@ import { setDataRootForTest, resetDataRootForTest } from '@wbfm/config';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createWebCipher, type SecretCipher } from '../secrets/cipher';
-import { createSettingsService } from '../services/settings/settings-service';
+import { createWebCipher, type SecretCipher } from '../../secrets/cipher';
+import { createSettingsService } from '../../services/settings/settings-service';
 import { createModelRepository } from '@wbfm/database';
 import { createProviderRepository } from '@wbfm/database';
-import { createIngestionPipeline } from '../ingestion/ingestion-pipeline';
-import type { ServiceDeps } from '../services/base/deps';
+import { createIngestionPipeline } from '../../ingestion/ingestion-pipeline';
+import type { ServiceDeps } from '../../services/base/deps';
 import { compileDocument } from './knowledge-compiler';
-import { createStaticKnowledgeService } from './static-knowledge-service';
+import { createStaticKnowledgeService } from '../extract/static-knowledge-service';
 
 const encoder = new TextEncoder();
 

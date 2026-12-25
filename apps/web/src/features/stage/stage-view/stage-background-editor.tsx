@@ -6,7 +6,7 @@ import { NumberInput } from '@/components/ui/number-input';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { BUILTIN_BACKGROUNDS, getBuiltinBackground } from './builtin-backgrounds';
-import { useStageSceneMutations } from './use-stage-scenes';
+import { useStageSceneMutations } from '../stage-runtime/use-stage-scenes';
 
 interface Props {
   payload: StageScenePayload;

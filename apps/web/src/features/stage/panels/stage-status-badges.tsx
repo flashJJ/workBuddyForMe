@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/use-i18n';
-import type { StageMode, StageRunStatus } from '../use-stage-controller';
+import type { StageMode, StageRunStatus } from '../stage-runtime/use-stage-controller';
 
 /** v1.9/v6.0：run 与 meeting 的只读状态角标（从 stage-root 拆出，守行数门禁） */
 export function StageStatusBadges(props: {

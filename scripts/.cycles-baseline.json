@@ -1,22 +1,7 @@
 {
-  "version": "v7.35-M0",
-  "note": "存量 7 个 SCC（C1/C2/C3/C5/C6/C7/C8）；v7.35 M0 修剪已消失的 C4，新增环一律阻断；v7.35 目标 ≤5（至少清 C1 再清 C5/C7/C8 之一），基线只降不升。",
+  "version": "v7.35-M4",
+  "note": "存量 3 个 SCC（C2/C3/C6，均为 shared 类型/barrel 环）；v7.35 M0 修剪 C4，M4 清掉 C1（core DI）/C5（web 容器）/C7（database workflow）/C8（stage 工具栏），新增环一律阻断，基线只降不升。",
   "cycles": [
-    {
-      "id": "C1",
-      "reason": "core 服务/工具/检索的类型与依赖注入环（P0，待 M5 后逐域拆分）",
-      "modules": [
-        "packages/core/src/ingestion/embedding-target.ts",
-        "packages/core/src/retrieval/retrieval-service.ts",
-        "packages/core/src/services/base/deps.ts",
-        "packages/core/src/services/permission/permission-service.ts",
-        "packages/core/src/session-log/session-log-service.ts",
-        "packages/core/src/skills/skill-service.ts",
-        "packages/core/src/skills/skill-version-service.ts",
-        "packages/core/src/tools/types.ts",
-        "packages/core/src/work-plan/work-plan-service.ts"
-      ]
-    },
     {
       "id": "C2",
       "reason": "shared schemas/types 领域类型环（类型导入与 barrel 转发）",
@@ -41,38 +26,12 @@
       ]
     },
     {
-      "id": "C5",
-      "reason": "web lib/server 调度器与容器装配环",
-      "modules": [
-        "apps/web/src/lib/server/container.ts",
-        "apps/web/src/lib/server/scheduled-agent.ts",
-        "apps/web/src/lib/server/server-scheduler.ts",
-        "apps/web/src/lib/server/task-launcher.ts"
-      ]
-    },
-    {
       "id": "C6",
       "reason": "shared api SSE 与 flow 类型环",
       "modules": [
         "packages/shared/src/api/index.ts",
         "packages/shared/src/api/sse.ts",
         "packages/shared/src/types/flow.ts"
-      ]
-    },
-    {
-      "id": "C7",
-      "reason": "database workflow 两个仓储互相引用",
-      "modules": [
-        "packages/database/src/repositories/workflow/node-execution-repo.ts",
-        "packages/database/src/repositories/workflow/workflow-run-repo.ts"
-      ]
-    },
-    {
-      "id": "C8",
-      "reason": "stage 工具栏与控制器回调环",
-      "modules": [
-        "apps/web/src/features/stage/stage-toolbar.tsx",
-        "apps/web/src/features/stage/use-stage-controller.ts"
       ]
     }
   ]

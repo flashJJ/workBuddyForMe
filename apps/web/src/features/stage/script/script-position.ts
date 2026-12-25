@@ -1,6 +1,6 @@
 import type { Cue, Scene, StageSlot, StageSlotPlacement } from '@wbfm/shared/schemas';
 import { metersToStageRatio } from '@wbfm/shared/schemas';
-import { DEFAULT_SLOT_PLACEMENTS } from '../stage-layout';
+import { DEFAULT_SLOT_PLACEMENTS } from '../stage-runtime/stage-layout';
 import { actorSlot, actorSlotStrict, type ScriptCast } from './script-cast';
 
 /**

@@ -14,7 +14,7 @@ import {
   stageFacingYaw,
   STAGE_FACING_MAX_YAW,
 } from './stage-layout';
-import { defaultScenePayload } from './stage-defaults';
+import { defaultScenePayload } from '../stage-view/stage-defaults';
 
 function payload(over: Partial<StageScenePayload> = {}): StageScenePayload {
   return { ...defaultScenePayload(), ...over };

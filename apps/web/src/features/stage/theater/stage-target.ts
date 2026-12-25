@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
-import type { StageMode } from '../use-stage-controller';
+import type { StageMode } from '../stage-runtime/use-stage-controller';
 import {
   THEATER_EPISODES,
   findTheaterEpisode,

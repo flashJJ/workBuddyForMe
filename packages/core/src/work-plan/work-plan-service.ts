@@ -16,7 +16,7 @@ import type {
   WorkPlanUpdateInput,
   WorkPlanView,
 } from '@wbfm/shared/schemas';
-import type { ServiceDeps } from '../services/base/deps';
+import type { DbDeps } from '../services/base/db-deps';
 import {
   assertReviewAction,
   assertStepIdsBelongToPlan,
@@ -48,7 +48,7 @@ export interface WorkPlanServiceHooks {
   onChange?: (plan: WorkPlanView) => void;
 }
 
-export function createWorkPlanService(deps: ServiceDeps, hooks: WorkPlanServiceHooks = {}) {
+export function createWorkPlanService(deps: DbDeps, hooks: WorkPlanServiceHooks = {}) {
   const repo = createWorkPlanRepository(deps.db);
   const conversations = createConversationRepository(deps.db);
   const checkpoints = createTaskCheckpointRepository(deps.db);

@@ -15,15 +15,14 @@ import type {
 import type { ExpressionTag } from '@/features/avatar';
 import { FrameWatchdog } from './frame-watchdog';
 import { clampSceneZoom } from './stage-layout';
-import { MOCK_CAST, MOCK_EXPRESSIONS, MOCK_SPEECH } from './mock-cast';
-import { defaultScenePayload, slotRecord } from './stage-defaults';
+import { MOCK_CAST, MOCK_EXPRESSIONS, MOCK_SPEECH } from '../stage-view/mock-cast';
+import { defaultScenePayload, slotRecord } from '../stage-view/stage-defaults';
 import { applyStageDirection } from './apply-stage-direction';
 import { useStageSpeechState } from './use-stage-speech-state';
 import { useStageScreenshot } from './use-stage-screenshot';
-import type { StagePowerMode } from './stage-toolbar';
-import type { StageController, StageLine, StageMode, StageRunStatus } from './controller/stage-controller-types';
+import type { StageController, StageLine, StageMode, StagePowerMode, StageRunStatus } from '../controller/stage-controller-types';
 
-export type { StageController, StageLine, StageMode, StageRunStatus } from './controller/stage-controller-types';
+export type { StageController, StageLine, StageMode, StageRunStatus } from '../controller/stage-controller-types';
 
 const FOCUS_CYCLE: StageSlot[] = ['left', 'center', 'right'];
 const CONTROLS_FADE_MS = 2600;

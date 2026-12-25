@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { toggleStageFullscreen } from '../stage-bridge';
+import { toggleStageFullscreen } from '../stage-view/stage-bridge';
 
 /** v6.0 M5：舞台键盘快捷键（H/F11/Esc），从 stage-root 拆出 */
 export function useStageKeyboard(

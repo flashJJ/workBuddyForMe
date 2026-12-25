@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { StageController } from '../use-stage-controller';
+import type { StageController } from '../stage-runtime/use-stage-controller';
 import type { StageVoice } from '../voice/use-stage-voice';
 import type { MeetingLiveState } from './meeting-live-state';
 import { useMeetingCommands } from './use-meeting-commands';

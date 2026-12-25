@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useToast } from '@/components/common/toast';
-import { getStageBridge } from './stage-bridge';
+import { getStageBridge } from '../stage-view/stage-bridge';
 
 /**
  * 无 UI 截图（v1.9 M1）：仅桌面舞台窗可用。

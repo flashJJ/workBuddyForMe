@@ -3,8 +3,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { http, setupMsw } from '@wbfm/ai/testing/msw';
 import type { MeetingDetailView } from '@wbfm/shared/types';
-import { useMeetingStage } from '../../use-meeting-stage';
-import type { StageController } from '../../use-stage-controller';
+import { useMeetingStage } from '../../stage-view/use-meeting-stage';
+import type { StageController } from '../../stage-runtime/use-stage-controller';
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/lib/api/client', async (importOriginal) => {

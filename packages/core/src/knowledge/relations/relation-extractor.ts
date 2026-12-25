@@ -6,7 +6,7 @@
  * 是原句逐字片段，编译器随后统一映射 chunk 坐标；无坐标关系不入库。
  */
 
-import { splitSentences } from '../text-units';
+import { splitSentences } from '../extract/text-units';
 
 /** 关系抽取只需实体名/归一化/别名（编译 seed 与规则实体都满足） */
 export interface RelationEntity {

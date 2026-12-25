@@ -10,18 +10,18 @@ import {
   createMeetingCast,
   type MeetingAdapterState,
 } from '@wbfm/core/stage-client';
-import type { StageController } from './use-stage-controller';
+import type { StageController } from '../stage-runtime/use-stage-controller';
 import {
   initialMeetingLiveState,
   reduceMeetingLiveState,
   type MeetingLiveAction,
   type MeetingLiveState,
-} from './meeting/meeting-live-state';
-import { nextSseRetryDelay, waitForSseRetry } from './meeting/sse/meeting-sse-retry';
-import { consumeMeetingFrame, narrowMeetingFrame } from './meeting/sse/meeting-stage-frames';
+} from '../meeting/meeting-live-state';
+import { nextSseRetryDelay, waitForSseRetry } from '../meeting/sse/meeting-sse-retry';
+import { consumeMeetingFrame, narrowMeetingFrame } from '../meeting/sse/meeting-stage-frames';
 
-export { nextSseRetryDelay, waitForSseRetry } from './meeting/sse/meeting-sse-retry';
-export { dispatchMeetingDirections } from './meeting/sse/meeting-stage-frames';
+export { nextSseRetryDelay, waitForSseRetry } from '../meeting/sse/meeting-sse-retry';
+export { dispatchMeetingDirections } from '../meeting/sse/meeting-stage-frames';
 
 /** 会议舞台：复用会议 SSE，消费详情/转录/turn 状态；命令由 MeetingTheaterLayer 发送。 */
 const CALIBRATIONS_TO_RESET = 2;

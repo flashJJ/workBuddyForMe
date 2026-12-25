@@ -9,7 +9,7 @@ import {
   createSkillVersionRepository,
   type SkillVersionRow,
 } from '@wbfm/database';
-import type { ServiceDeps } from '../services/base/deps';
+import type { DbDeps } from '../services/base/db-deps';
 import { copySnapshot, digestDirectory, directorySize, versionDirName } from './skill-version-digest';
 import {
   SKILL_VERSION_SNAPSHOT_TOO_LARGE,
@@ -30,7 +30,7 @@ function compareIsoDesc(a: string, b: string): number {
 }
 
 export function createSkillVersionService(
-  deps: Pick<ServiceDeps, 'db'>,
+  deps: DbDeps,
   options: SkillVersionServiceOptions,
 ): SkillVersionService {
   const repo = createSkillVersionRepository(deps.db);
