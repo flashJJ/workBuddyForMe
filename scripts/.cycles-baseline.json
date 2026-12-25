@@ -1,6 +1,6 @@
 {
-  "version": "v2.16-M5",
-  "note": "M0 基线为 9 个 SCC；M1-M4 结构收拢后现存量 8 个（voice manifest 环已消失）。新增环一律阻断；存量到期逐域清零。",
+  "version": "v7.35-M0",
+  "note": "存量 7 个 SCC（C1/C2/C3/C5/C6/C7/C8）；v7.35 M0 修剪已消失的 C4，新增环一律阻断；v7.35 目标 ≤5（至少清 C1 再清 C5/C7/C8 之一），基线只降不升。",
   "cycles": [
     {
       "id": "C1",
@@ -38,16 +38,6 @@
         "packages/shared/src/constants/keyboard-shortcuts.ts",
         "packages/shared/src/i18n/index.ts",
         "packages/shared/src/i18n/plural-rules.ts"
-      ]
-    },
-    {
-      "id": "C4",
-      "reason": "core agents runner barrel 与类型环",
-      "modules": [
-        "packages/core/src/agents/index.ts",
-        "packages/core/src/agents/runner/agent-run-service-types.ts",
-        "packages/core/src/agents/runner/agent-run-service.ts",
-        "packages/core/src/agents/runner/index.ts"
       ]
     },
     {

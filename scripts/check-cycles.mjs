@@ -161,12 +161,17 @@ export function runCheck(root) {
   const signatures = new Map(baseline.cycles.map((item) => [item.modules.slice().sort().join('|'), item]));
   const errors = [];
   const legacy = [];
+  const matchedSignatures = new Set();
   for (const component of sccs) {
     const signature = component.join('|');
-    if (signatures.has(signature)) legacy.push({ component, entry: signatures.get(signature) });
-    else errors.push({ component });
+    if (signatures.has(signature)) {
+      legacy.push({ component, entry: signatures.get(signature) });
+      matchedSignatures.add(signature);
+    } else errors.push({ component });
   }
-  return { modules: modules.length, edges, sccs, legacy, errors };
+  // 基线陈旧项：登记了但当前已无对应 SCC（已消失/已拆分），提示从基线修剪
+  const stale = baseline.cycles.filter((item) => !matchedSignatures.has(item.modules.slice().sort().join('|')));
+  return { modules: modules.length, edges, sccs, legacy, errors, stale };
 }
 
 function printReport(result) {
@@ -183,6 +188,15 @@ function printLegacy(legacy) {
   for (const { component, entry } of legacy) {
     console.log(`  规模 ${component.length}  ${entry.id}：${entry.reason}`);
   }
+}
+
+function printStale(stale) {
+  if (stale.length === 0) return;
+  console.log(`\n基线陈旧项：${stale.length} 条（当前已无对应 SCC，可修剪）：`);
+  for (const item of stale) {
+    console.log(`  ${item.id}  规模 ${item.modules.length}：${item.reason}`);
+  }
+  console.log('请从 scripts/.cycles-baseline.json 删除上述条目，保持基线只降不升。');
 }
 
 function printViolations(errors) {
@@ -218,7 +232,28 @@ function selfTest() {
     if (second.errors.length !== 0 || second.legacy.length !== 1) {
       throw new Error(`自测失败：基线登记后应放行，实际 ${JSON.stringify(second)}`);
     }
-    console.log('check-cycles 自测通过（检出循环 + 基线登记放行）');
+    if (second.stale.length !== 0) {
+      throw new Error(`自测失败：全部命中时不应有陈旧项，实际 ${JSON.stringify(second.stale)}`);
+    }
+    // 基线陈旧项：登记的 SCC 已不存在时提示修剪
+    const t1 = second.legacy[0].entry;
+    writeFileSync(
+      join(scripts, BASELINE_NAME),
+      JSON.stringify({
+        cycles: [
+          { id: 'T1', modules: t1.modules, reason: '自测' },
+          { id: 'T2', modules: ['apps/web/src/gone-a.ts', 'apps/web/src/gone-b.ts'], reason: '自测：已消失' },
+        ],
+      }),
+    );
+    const third = runCheck(temp);
+    if (third.errors.length !== 0 || third.legacy.length !== 1 || third.stale.length !== 1) {
+      throw new Error(`自测失败：应检出 1 条陈旧基线，实际 ${JSON.stringify(third)}`);
+    }
+    if (third.stale[0].id !== 'T2') {
+      throw new Error(`自测失败：陈旧项应为 T2，实际 ${JSON.stringify(third.stale)}`);
+    }
+    console.log('check-cycles 自测通过（检出循环 + 基线登记放行 + 陈旧基线检出）');
     return true;
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -232,6 +267,7 @@ if (process.argv.includes('--self-test')) {
 } else {
   const result = runCheck(ROOT);
   printLegacy(result.legacy);
+  printStale(result.stale);
   if (result.errors.length > 0) {
     printViolations(result.errors);
     process.exit(1);

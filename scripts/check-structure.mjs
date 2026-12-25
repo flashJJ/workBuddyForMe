@@ -9,6 +9,8 @@
  *    客户端 feature 不得引用 `lib/server`；禁止从自身 barrel 反向导入。
  *
  * 基线：scripts/.structure-baseline.json（存量超标目录与例外引用逐条登记）。
+ * legacyDirs 可选 `reviewBy`（复核到期版本，如 "v7.36"）：当前版本 ≥ reviewBy 时输出复核逾期清单；
+ * 存量已回落到预算内（≤12）的 legacyDirs 条目输出基线陈旧提示（应移出基线）。
  *
  * 用法：
  *   node scripts/check-structure.mjs             # 常规检查
@@ -93,6 +95,37 @@ function loadBaseline(root) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+/** 解析 "v7.36" / "7.34.0" 形式的版本号为 [major, minor, patch] */
+function parseVersion(text) {
+  const match = String(text ?? '').match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
+}
+
+function compareVersions(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+function readCurrentVersion(root) {
+  const pkgFile = join(root, 'package.json');
+  if (!existsSync(pkgFile)) return [0, 0, 0];
+  try {
+    return parseVersion(JSON.parse(readFileSync(pkgFile, 'utf8')).version) ?? [0, 0, 0];
+  } catch {
+    return [0, 0, 0];
+  }
+}
+
+/** reviewBy 语义：到该版本必须复核；当前版本 ≥ 到期版本即视为逾期 */
+function isOverdue(reviewBy, current) {
+  const due = parseVersion(reviewBy);
+  if (!due) return false;
+  return compareVersions(current, due) >= 0;
+}
+
 function toRel(root, file) {
   return relative(root, file).split(sep).join('/');
 }
@@ -105,21 +138,34 @@ function checkDirectoryBudget(files, baseline, root) {
     counts.set(dir, (counts.get(dir) ?? 0) + 1);
   }
   const exempt = new Map(baseline.exemptDirs.map((item) => [item.path, item.reason]));
-  const legacy = new Map(baseline.legacyDirs.map((item) => [item.path, item.count]));
+  const legacy = new Map(baseline.legacyDirs.map((item) => [item.path, item]));
   const errors = [];
   const warnings = [];
+  const currentVersion = readCurrentVersion(root);
   for (const [dir, count] of counts) {
     if (count <= baseline.budget) continue;
     if (exempt.has(dir)) continue;
     if (legacy.has(dir)) {
-      if (count > legacy.get(dir)) {
-        errors.push({ code: 'DIR_GROWTH', dir, count, base: legacy.get(dir) });
+      const entry = legacy.get(dir);
+      if (count > entry.count) {
+        errors.push({ code: 'DIR_GROWTH', dir, count, base: entry.count });
       } else {
-        warnings.push({ code: 'DIR_LEGACY', dir, count });
+        warnings.push({ code: 'DIR_LEGACY', dir, count, base: entry.count, reviewBy: entry.reviewBy });
       }
       continue;
     }
     errors.push({ code: 'DIR_NEW_BUDGET', dir, count });
+  }
+  // 复核逾期与陈旧基线（均只提示，不阻断）
+  for (const item of baseline.legacyDirs) {
+    const count = counts.get(item.path) ?? 0;
+    if (count <= baseline.budget) {
+      warnings.push({ code: 'DIR_LEGACY_STALE', dir: item.path, count, base: item.count });
+      continue;
+    }
+    if (item.reviewBy && isOverdue(item.reviewBy, currentVersion)) {
+      warnings.push({ code: 'DIR_LEGACY_OVERDUE', dir: item.path, reviewBy: item.reviewBy, count, base: item.count });
+    }
   }
   return { errors, warnings, counts };
 }
@@ -260,9 +306,22 @@ function printReport(result) {
 function printWarnings(warnings) {
   if (warnings.length === 0) return;
   console.log(`\n存量提示（不阻断）：${warnings.length}`);
+  const overdue = warnings.filter((w) => w.code === 'DIR_LEGACY_OVERDUE');
+  if (overdue.length > 0) {
+    console.log(`  复核逾期目录（${overdue.length} 条，到期版本已过，需复核回落或更新 reviewBy）：`);
+    for (const w of overdue.sort((a, b) => String(a.reviewBy).localeCompare(String(b.reviewBy)))) {
+      console.log(`    [逾期] 到期 ${w.reviewBy}，登记 ${w.base} → 现 ${w.count} 个直接文件  ${w.dir}`);
+    }
+  }
+  const stale = warnings.filter((w) => w.code === 'DIR_LEGACY_STALE');
+  if (stale.length > 0) {
+    console.log(`  基线陈旧目录（${stale.length} 条，已回落 ≤ ${BUDGET}，可从 legacyDirs 移除）：`);
+    for (const w of stale) console.log(`    [陈旧] ${w.count} 个直接文件（原登记 ${w.base}）  ${w.dir}`);
+  }
   for (const w of warnings) {
-    if (w.code === 'DIR_LEGACY') console.log(`  [目录存量] ${w.count} 个直接文件  ${w.dir}`);
-    else if (w.code === 'ENTRY_LEGACY') console.log(`  [入口存量] ${w.path}`);
+    if (w.code === 'DIR_LEGACY') {
+      console.log(`  [目录存量] ${w.count}/${w.base} 个直接文件  ${w.dir}${w.reviewBy ? `（复核 ${w.reviewBy}）` : ''}`);
+    } else if (w.code === 'ENTRY_LEGACY') console.log(`  [入口存量] ${w.path}`);
     else if (w.code === 'DEEP_EXEMPTION_STALE') console.log(`  [例外失效] ${w.file} -> ${w.spec}`);
   }
   console.log('存量按基线冻结，新代码不得继续增长；到期版本复核。');
@@ -299,6 +358,10 @@ function selfTest() {
     write(join(featureA, 'c.ts'), "import { A } from '@/features/alpha';\nexport const C = A;\n");
     write(join(featureB, 'b.ts'), "import { A } from '@/features/alpha/a';\nexport const B = A;\n");
     write(join(featureB, 'index.ts'), "export { B } from './b';\n");
+    const bigDir = join(web, 'lib', 'big');
+    mkdirSync(bigDir, { recursive: true });
+    for (let i = 0; i < 13; i += 1) write(join(bigDir, `f${i}.ts`));
+    writeFileSync(join(temp, 'package.json'), JSON.stringify({ version: '7.35.0' }));
     const scripts = join(temp, 'scripts');
     mkdirSync(scripts, { recursive: true });
     writeFileSync(
@@ -311,7 +374,34 @@ function selfTest() {
     if (!codes.includes('DEEP_IMPORT')) throw new Error(`自测失败：应检出跨域深引用，实际 ${JSON.stringify(result.errors)}`);
     if (!codes.includes('SELF_BARREL')) throw new Error(`自测失败：应检出自身 barrel 反向导入，实际 ${JSON.stringify(result.errors)}`);
 
-    console.log('check-structure 自测通过（跨域深引用 + 自身 barrel 反向导入）');
+    // reviewBy 逾期与陈旧基线提示（均不阻断）
+    writeFileSync(
+      join(scripts, BASELINE_NAME),
+      JSON.stringify({
+        budget: 12,
+        exemptDirs: [],
+        legacyDirs: [
+          { path: 'apps/web/src/lib/big', count: 13, reason: '自测：逾期', reviewBy: 'v7.30' },
+          { path: 'apps/web/src/lib/gone', count: 13, reason: '自测：已回落', reviewBy: 'v7.36' },
+        ],
+        legacyEntries: [],
+        deepImportExemptions: [],
+      }),
+    );
+    const second = runCheck(temp);
+    if (second.errors.some((e) => e.code === 'DIR_GROWTH' || e.code === 'DIR_NEW_BUDGET')) {
+      throw new Error(`自测失败：存量目录不应报阻断错误，实际 ${JSON.stringify(second.errors)}`);
+    }
+    const overdue = second.warnings.filter((w) => w.code === 'DIR_LEGACY_OVERDUE');
+    const stale = second.warnings.filter((w) => w.code === 'DIR_LEGACY_STALE');
+    if (overdue.length !== 1 || overdue[0].dir !== 'apps/web/src/lib/big' || overdue[0].reviewBy !== 'v7.30') {
+      throw new Error(`自测失败：应检出 1 条复核逾期，实际 ${JSON.stringify(overdue)}`);
+    }
+    if (stale.length !== 1 || stale[0].dir !== 'apps/web/src/lib/gone') {
+      throw new Error(`自测失败：应检出 1 条陈旧基线，实际 ${JSON.stringify(stale)}`);
+    }
+
+    console.log('check-structure 自测通过（跨域深引用 + 自身 barrel 反向导入 + reviewBy 逾期 + 陈旧基线）');
     return true;
   } finally {
     rmSync(temp, { recursive: true, force: true });

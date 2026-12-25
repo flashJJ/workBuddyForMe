@@ -2,23 +2,33 @@
   "entries": [
     {
       "path": "packages/voice/src/models/manifest-kokoro-files.ts",
-      "reason": "由 HF tree API 自动生成的 Kokoro 模型文件清单（377 项，含 espeak-ng-data 全量小文件），纯数据无逻辑；拆分会破坏生成器的单文件覆盖写入约定"
+      "reason": "由 HF tree API 自动生成的 Kokoro 模型文件清单（377 项，含 espeak-ng-data 全量小文件），纯数据无逻辑；拆分会破坏生成器的单文件覆盖写入约定",
+      "maxLines": 385,
+      "reviewBy": "v7.36"
     },
     {
       "path": "packages/database/src/migrations/runner.ts",
-      "reason": "顺序迁移注册表，每个版本一行 import + 一项元数据，纯声明式配置；拆分不影响单文件规模。v2.31 起登记，v2.32 复核是否改为目录扫描"
+      "reason": "顺序迁移注册表，每个版本一行 import + 一项元数据，纯声明式配置；拆分不影响单文件规模",
+      "maxLines": 438,
+      "reviewBy": "v7.36"
     },
     {
       "path": "packages/shared/src/i18n/messages/memory.ts",
-      "reason": "中英文记忆文案字典（纯数据，每种语言一份），随治理与解释功能键增长；拆分会破坏 messages 聚合与 en-coverage 单文件对照。v4.21 登记，v4.22 复核按 namespace 拆分"
+      "reason": "中英文记忆文案字典（纯数据，每种语言一份），随治理与解释功能键增长；拆分会破坏 messages 聚合与 en-coverage 单文件对照",
+      "maxLines": 759,
+      "reviewBy": "v7.36"
     },
     {
       "path": "apps/desktop/src/main/pet/pet-manager.ts",
-      "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v5.6 已拆出 PetRuntime，剩余 332 行以时序与竞态处理为主，继续拆分需跨文件共享私有窗口状态，回归风险高于收益。v5.6.1 复核抽 window/recreate 子模块"
+      "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v7.34 复核时已增长到 1,099 行（原登记 332 行已失真），v7.35 M3 拆分为子模块并移出白名单",
+      "maxLines": 1099,
+      "reviewBy": "v7.35"
     },
     {
       "path": "apps/web/src/features/pet/pet-stage.tsx",
-      "reason": "桌宠舞台 hooks 顺序与交互分发强耦合；v5.6 已拆出 usePetStageRuntime/usePetPresence/usePetComfort，剩余 315 行主要为既有脚本/工作信号接线。v5.6.1 复核抽 resolveAndDispatch"
+      "reason": "桌宠舞台 hooks 顺序与交互分发强耦合；v7.34 复核时已增长到 668 行（原登记 315 行已失真），v7.35 M2 拆分到 ≤300 并移出白名单",
+      "maxLines": 668,
+      "reviewBy": "v7.35"
     }
   ]
 }

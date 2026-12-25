@@ -11,16 +11,18 @@
  * 这里不重复实现。
  *
  * 用法：
- *   pnpm audit:patterns                  # 检查新增
+ *   pnpm audit:patterns                  # 检查新增（并提示基线陈旧项）
  *   pnpm audit:patterns --write-baseline # 重写基线
  *   pnpm audit:patterns --report         # 列出全部命中（不判失败）
+ *   node scripts/check-patterns.mjs --self-test # 内置自测
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const BASELINE = join(ROOT, 'scripts', '.patterns-baseline.json');
+const BASELINE_NAME = '.patterns-baseline.json';
 const SKIP_DIRS = new Set([
   'node_modules',
   'dist',
@@ -127,13 +129,13 @@ function walk(target, acc = []) {
 
 const keys = (ruleId, file) => `${ruleId}|${file}`;
 
-function collect() {
+function collect(root = ROOT) {
   const findings = [];
   for (const rule of RULES) {
-    for (const root of rule.roots) {
-      for (const full of walk(join(ROOT, root))) {
+    for (const rootDir of rule.roots) {
+      for (const full of walk(join(root, rootDir))) {
         if (!rule.file.test(full)) continue;
-        const file = relative(ROOT, full).split(sep).join('/');
+        const file = relative(root, full).split(sep).join('/');
         if (rule.skip.test(file)) continue;
         for (const line of rule.scan(readFileSync(full, 'utf8'))) {
           findings.push({ rule, file, line });
@@ -144,61 +146,125 @@ function collect() {
   return findings;
 }
 
-function loadBaseline() {
-  if (!existsSync(BASELINE)) return null;
-  return JSON.parse(readFileSync(BASELINE, 'utf8'));
+function baselinePath(root = ROOT) {
+  return join(root, 'scripts', BASELINE_NAME);
 }
 
-function writeBaseline(findings) {
+function loadBaseline(root = ROOT) {
+  const file = baselinePath(root);
+  if (!existsSync(file)) return null;
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function writeBaseline(findings, root = ROOT) {
   const counts = {};
   for (const item of findings) {
     const key = keys(item.rule.id, item.file);
     counts[key] = (counts[key] ?? 0) + 1;
   }
   const sorted = Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
-  writeFileSync(BASELINE, `${JSON.stringify(sorted, null, 2)}\n`, 'utf8');
+  writeFileSync(baselinePath(root), `${JSON.stringify(sorted, null, 2)}\n`, 'utf8');
+}
+
+/** 对比实际命中与基线：added = 超出基线的部分（阻断）；stale = 基线多登记的部分（提示修剪） */
+export function evaluate(root = ROOT) {
+  const findings = collect(root);
+  const baseline = loadBaseline(root);
+  if (!baseline) return { findings, baseline: null, added: [], stale: [] };
+  const seen = new Map();
+  const added = [];
+  for (const item of findings) {
+    const key = keys(item.rule.id, item.file);
+    const index = seen.get(key) ?? 0;
+    seen.set(key, index + 1);
+    if (index >= (baseline[key] ?? 0)) added.push(item);
+  }
+  const stale = [];
+  for (const [key, baseCount] of Object.entries(baseline)) {
+    const actual = seen.get(key) ?? 0;
+    if (actual < baseCount) stale.push({ key, base: baseCount, actual });
+  }
+  return { findings, baseline, added, stale };
+}
+
+function printStale(stale) {
+  if (stale.length === 0) return;
+  console.log(`\n模式基线陈旧项：${stale.length} 条（实际命中少于基线登记，可修剪）：`);
+  for (const item of stale) {
+    console.log(`  ${item.key}  基线 ${item.base} → 实际 ${item.actual}`);
+  }
+  console.log('请运行 pnpm audit:patterns --write-baseline 或手工下调计数，保持基线只降不升。');
+}
+
+function selfTest() {
+  const temp = mkdtempSync(join(tmpdir(), 'wbfm-patterns-'));
+  try {
+    const src = join(temp, 'apps', 'web', 'src');
+    mkdirSync(src, { recursive: true });
+    mkdirSync(join(temp, 'scripts'), { recursive: true });
+    writeFileSync(join(src, 'a.ts'), 'export function f() {\n  try {\n    g();\n  } catch {}\n}\n');
+    const baseFile = join(temp, 'scripts', BASELINE_NAME);
+    const key = 'P8-silent-catch|apps/web/src/a.ts';
+
+    writeFileSync(baseFile, JSON.stringify({}));
+    const first = evaluate(temp);
+    if (first.findings.length !== 1 || first.added.length !== 1 || first.stale.length !== 0) {
+      throw new Error(`自测失败：空基线应报 1 处新增，实际 ${JSON.stringify(first)}`);
+    }
+
+    writeFileSync(baseFile, JSON.stringify({ [key]: 1 }));
+    const second = evaluate(temp);
+    if (second.added.length !== 0 || second.stale.length !== 0) {
+      throw new Error(`自测失败：基线登记 1 处后应无新增无陈旧，实际 ${JSON.stringify(second)}`);
+    }
+
+    writeFileSync(baseFile, JSON.stringify({ [key]: 2, 'P1-schema-hardcoded-limit|packages/shared/src/schemas/gone.ts': 1 }));
+    const third = evaluate(temp);
+    if (third.added.length !== 0 || third.stale.length !== 2) {
+      throw new Error(`自测失败：应检出 2 条陈旧基线，实际 ${JSON.stringify(third)}`);
+    }
+    if (third.stale.find((item) => item.key === key)?.actual !== 1) {
+      throw new Error(`自测失败：陈旧项实际计数应为 1，实际 ${JSON.stringify(third.stale)}`);
+    }
+
+    console.log('check-patterns 自测通过（新增阻断 + 基线放行 + 陈旧计数检出）');
+    return true;
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 }
 
 const args = new Set(process.argv.slice(2));
-const findings = collect();
 
-if (args.has('--write-baseline')) {
-  writeBaseline(findings);
-  console.log(`模式基线已更新：${Object.keys(loadBaseline() ?? {}).length} 个文件命中`);
+if (args.has('--self-test')) {
+  selfTest();
+} else if (args.has('--write-baseline')) {
+  writeBaseline(collect(ROOT));
+  console.log(`模式基线已更新：${Object.keys(loadBaseline(ROOT) ?? {}).length} 个文件命中`);
   process.exit(0);
-}
-
-if (args.has('--report')) {
+} else if (args.has('--report')) {
+  const findings = collect(ROOT);
   for (const item of findings) console.log(`${item.file}:${item.line}  ${item.rule.id}`);
   console.log(`共 ${findings.length} 处命中（仅报告，不阻断）`);
   process.exit(0);
-}
-
-const baseline = loadBaseline();
-if (!baseline) {
-  console.error('缺少模式基线：请先运行 pnpm audit:patterns --write-baseline');
-  process.exit(1);
-}
-
-const seen = new Map();
-const added = [];
-for (const item of findings) {
-  const key = keys(item.rule.id, item.file);
-  const index = seen.get(key) ?? 0;
-  seen.set(key, index + 1);
-  if (index >= (baseline[key] ?? 0)) added.push(item);
-}
-
-if (added.length > 0) {
-  console.error(`模式门禁失败：新增 ${added.length} 处危险写法`);
-  for (const rule of RULES) {
-    const items = added.filter((item) => item.rule.id === rule.id);
-    if (items.length === 0) continue;
-    console.error(`\n${rule.id}（${items.length}）`);
-    console.error(`  处理：${rule.hint}`);
-    for (const item of items) console.error(`  - ${item.file}:${item.line}`);
+} else {
+  const { findings, baseline, added, stale } = evaluate(ROOT);
+  if (!baseline) {
+    console.error('缺少模式基线：请先运行 pnpm audit:patterns --write-baseline');
+    process.exit(1);
   }
-  process.exit(1);
+  printStale(stale);
+  if (added.length > 0) {
+    console.error(`模式门禁失败：新增 ${added.length} 处危险写法`);
+    for (const rule of RULES) {
+      const items = added.filter((item) => item.rule.id === rule.id);
+      if (items.length === 0) continue;
+      console.error(`\n${rule.id}（${items.length}）`);
+      console.error(`  处理：${rule.hint}`);
+      for (const item of items) console.error(`  - ${item.file}:${item.line}`);
+    }
+    process.exit(1);
+  }
+  const staleNote = stale.length > 0 ? `；基线陈旧 ${stale.length} 条待修剪` : '';
+  console.log(`模式门禁通过：${findings.length} 处历史命中均已在基线内，无新增${staleNote}`);
 }
-
-console.log(`模式门禁通过：${findings.length} 处历史命中均已在基线内，无新增`);
