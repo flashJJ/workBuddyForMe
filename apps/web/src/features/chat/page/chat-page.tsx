@@ -109,7 +109,7 @@ export function ChatPage({
   const actions = useChatWorkspaceActions({
     assistantId, assistants: assistants ?? [], conversationId, currentConversation, workspace,
     flushSession: () => { session.reset(); setTaskMode(false); setDraft(''); },
-    setConversationId, setAssistantId, deepLinkConversationId,
+    setConversationId, setAssistantId, deepLinkConversationId, enabled: !petMode,
   });
 
   // v1.7 剧情事件编排（情绪基线/舞台/触发器；桌宠打开时主窗仍承接 TTS 与中继）

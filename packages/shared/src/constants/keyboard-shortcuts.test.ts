@@ -55,6 +55,31 @@ describe('KEYBOARD_SHORTCUTS 快捷键单一真源', () => {
         {
           "items": [
             {
+              "keys": "Alt + 1",
+              "labelKey": "shortcuts.items.sidebarViewProjects",
+            },
+            {
+              "keys": "Alt + 2",
+              "labelKey": "shortcuts.items.sidebarViewRecent",
+            },
+            {
+              "keys": "Alt + ↑",
+              "labelKey": "shortcuts.items.previousConversation",
+            },
+            {
+              "keys": "Alt + ↓",
+              "labelKey": "shortcuts.items.nextConversation",
+            },
+            {
+              "keys": "Alt + Shift + N",
+              "labelKey": "shortcuts.items.newConversation",
+            },
+          ],
+          "titleKey": "shortcuts.groups.sidebar",
+        },
+        {
+          "items": [
+            {
               "keys": "↑ / ↓",
               "labelKey": "shortcuts.items.moveSelection",
             },

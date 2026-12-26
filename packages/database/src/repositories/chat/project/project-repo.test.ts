@@ -145,4 +145,46 @@ describe('project 仓储与 v7.40 会话查询', () => {
     });
     raw.close();
   });
+
+  it('批量归入历史会话：仅未分组未归档工作会话，可按助手过滤，不覆盖已归属/私聊', () => {
+    const a1 = makeAssistant(db);
+    const a2 = makeAssistant(db);
+    const projects = createProjectRepository(db);
+    const convos = createConversationRepository(db);
+    const target = projects.create({ name: '目标' });
+    const other = projects.create({ name: '其他' });
+
+    const u1 = convos.create({ assistantId: a1.id, title: '未分组 A1' });
+    const u2 = convos.create({ assistantId: a2.id, title: '未分组 A2' });
+    const archived = convos.create({
+      assistantId: a1.id,
+      title: '已归档',
+      archivedAt: '2026-12-01T00:00:00.000Z',
+    });
+    const pet = convos.create({ assistantId: a1.id, title: '私聊', kind: 'pet' });
+    const assigned = convos.create({ assistantId: a1.id, title: '已归属', projectId: other.id });
+
+    const counts = convos.countUngroupedWorkByAssistant();
+    expect(counts).toEqual(
+      expect.arrayContaining([
+        { assistantId: a1.id, count: 1 },
+        { assistantId: a2.id, count: 1 },
+      ]),
+    );
+    expect(counts.some((row) => row.assistantId === a1.id && row.count !== 1)).toBe(false);
+
+    expect(convos.assignUngroupedToProject(target.id, a1.id)).toBe(1);
+    expect(convos.findById(u1.id)?.projectId).toBe(target.id);
+    expect(convos.findById(u2.id)?.projectId).toBeNull();
+    expect(convos.findById(archived.id)?.projectId).toBeNull();
+    expect(convos.findById(pet.id)?.projectId).toBeNull();
+    expect(convos.findById(assigned.id)?.projectId).toBe(other.id);
+
+    expect(convos.assignUngroupedToProject(target.id)).toBe(1);
+    expect(convos.findById(u2.id)?.projectId).toBe(target.id);
+    expect(convos.findById(archived.id)?.projectId).toBeNull();
+    expect(convos.findById(pet.id)?.projectId).toBeNull();
+    expect(convos.findById(assigned.id)?.projectId).toBe(other.id);
+    expect(convos.countUngroupedWorkByAssistant()).toEqual([]);
+  });
 });

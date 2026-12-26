@@ -59,6 +59,19 @@ export const zhProject = {
     instructionsSet: '项目约定已设',
   },
   listSeparator: '、',
+  assignHistoryAction: '归入历史会话',
+  assignHistoryTitle: '归入历史会话',
+  assignHistoryDescription:
+    '把未分组的工作会话显式归入「{name}」。只移动未分组、未归档的工作会话，不覆盖已归属会话，也不会移动私聊会话。',
+  assignHistoryAssistantLabel: '来源助手',
+  assignHistoryAllAssistants: '全部助手（{count}）',
+  assignHistoryOption: '{name}（{count}）',
+  assignHistoryCount: '将归入 {count} 个会话',
+  assignHistoryEmpty: '没有可归入的未分组工作会话',
+  assignHistoryConfirm: '确认归入',
+  assignHistoryDone: '已归入 {count} 个会话',
+  assignHistoryFailed: '归入历史会话失败',
+  assignHistoryLoadFailed: '加载历史会话候选失败',
 };
 
 export const enProject = {
@@ -122,4 +135,17 @@ export const enProject = {
     instructionsSet: 'Project instructions set',
   },
   listSeparator: ', ',
+  assignHistoryAction: 'Add history chats',
+  assignHistoryTitle: 'Add history chats',
+  assignHistoryDescription:
+    'Explicitly move ungrouped work conversations into “{name}”. Only ungrouped, non-archived work conversations move; existing assignments and pet chats are untouched.',
+  assignHistoryAssistantLabel: 'Source assistant',
+  assignHistoryAllAssistants: 'All assistants ({count})',
+  assignHistoryOption: '{name} ({count})',
+  assignHistoryCount: '{count} conversations will be added',
+  assignHistoryEmpty: 'No ungrouped work conversations to add',
+  assignHistoryConfirm: 'Add conversations',
+  assignHistoryDone: 'Added {count} conversations',
+  assignHistoryFailed: 'Failed to add history conversations',
+  assignHistoryLoadFailed: 'Failed to load history candidates',
 };

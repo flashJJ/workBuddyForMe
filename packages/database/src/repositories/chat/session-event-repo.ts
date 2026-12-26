@@ -161,18 +161,32 @@ export function createSessionEventRepository(db: DatabaseInstance) {
       return rows.map(mapEvent);
     },
 
-    /** 中文 2 字词全文检索（复用 uni-gram 分词） */
+    /** 中文 2 字词全文检索（复用 uni-gram 分词）；v7.41 支持 scopeIds 限定作用域（如项目内会话） */
     search(
       query: string,
-      filter: { scope?: SessionEventScope; fromIso?: string; toIso?: string; limit?: number } = {},
+      filter: {
+        scope?: SessionEventScope;
+        scopeIds?: string[];
+        fromIso?: string;
+        toIso?: string;
+        limit?: number;
+      } = {},
     ): SessionEventView[] {
       const match = buildFtsQuery(query);
       if (!match) return [];
+      if (filter.scopeIds && filter.scopeIds.length === 0) return [];
       const clauses = ['f.session_events_fts MATCH @match'];
       const params: Record<string, unknown> = { match, limit: Math.min(filter.limit ?? 100, 500) };
       if (filter.scope) {
         clauses.push('e.scope = @scope');
         params.scope = filter.scope;
+      }
+      if (filter.scopeIds) {
+        const placeholders = filter.scopeIds.map((_, index) => `@scopeId${index}`);
+        clauses.push(`e.scope_id IN (${placeholders.join(', ')})`);
+        filter.scopeIds.forEach((id, index) => {
+          params[`scopeId${index}`] = id;
+        });
       }
       if (filter.fromIso) {
         clauses.push('e.created_at >= @fromIso');

@@ -9,6 +9,9 @@ export interface GlobalSearchHit {
   timestamp: string | null;
   deepLink: string;
   action: SearchAction;
+  /** v7.41：对话命中所属项目（未分组为 null；仅对话域返回） */
+  projectId?: string | null;
+  projectName?: string | null;
 }
 
 export interface GlobalSearchGroup {

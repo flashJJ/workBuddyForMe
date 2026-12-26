@@ -126,3 +126,81 @@ describe('ConversationSidebar · 会话行与列内搜索', () => {
     expect(onCreateProject).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ConversationSidebar · v7.41 状态点 / 视图 / 拖拽', () => {
+  it('会话行显示运行中 / 待审批状态点', () => {
+    const c1 = makeConv('c1', { title: '运行中会话', projectId: 'p1' });
+    const c2 = makeConv('c2', { title: '待审批会话', projectId: 'p1' });
+    renderWithProviders(
+      <ConversationSidebar
+        {...baseProps}
+        conversations={[c1, c2]}
+        projects={[makeProject('p1', { name: '论文' })]}
+        activityByConversation={{ c1: 'running', c2: 'approval' }}
+      />,
+    );
+    const running = screen.getByTestId('conversation-row-status-c1');
+    expect(running).toHaveAttribute('data-status', 'running');
+    expect(running).toHaveAttribute('aria-label', '运行中');
+    const approval = screen.getByTestId('conversation-row-status-c2');
+    expect(approval).toHaveAttribute('data-status', 'approval');
+    expect(approval).toHaveAttribute('aria-label', '待审批');
+  });
+
+  it('项目 / 最近视图切换：最近视图平铺并标注项目，不渲染项目分组', () => {
+    const onViewModeChange = vi.fn();
+    renderWithProviders(
+      <ConversationSidebar
+        {...baseProps}
+        conversations={[
+          makeConv('c1', { title: '项目会话', projectId: 'p1' }),
+          makeConv('c2', { title: '散会话' }),
+        ]}
+        projects={[makeProject('p1', { name: '论文' })]}
+        viewMode="recent"
+        onViewModeChange={onViewModeChange}
+      />,
+    );
+    const recent = screen.getByTestId('sidebar-recent');
+    expect(within(recent).getByText('项目会话')).toBeInTheDocument();
+    expect(within(recent).getByTestId('conversation-row-project-c1')).toHaveTextContent('论文');
+    expect(screen.queryByTestId('project-section-p1')).toBeNull();
+    expect(screen.getByTestId('sidebar-view-recent')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByTestId('sidebar-view-projects'));
+    expect(onViewModeChange).toHaveBeenCalledWith('projects');
+  });
+
+  it('拖拽会话到项目分组 / 未分组触发回调', () => {
+    const store: Record<string, string> = {};
+    const dataTransfer = {
+      setData: (key: string, value: string) => {
+        store[key] = value;
+      },
+      getData: (key: string) => store[key] ?? '',
+      effectAllowed: '',
+    };
+    const onDropConversation = vi.fn();
+    renderWithProviders(
+      <ConversationSidebar
+        {...baseProps}
+        conversations={[
+          makeConv('c1', { title: '项目会话', projectId: 'p1' }),
+          makeConv('c2', { title: '散会话' }),
+        ]}
+        projects={[makeProject('p1', { name: '论文' })]}
+        onDropConversation={onDropConversation}
+      />,
+    );
+
+    fireEvent.dragStart(screen.getByTestId('conversation-row-c2'), { dataTransfer });
+    fireEvent.dragOver(screen.getByTestId('project-section-p1'), { dataTransfer });
+    fireEvent.drop(screen.getByTestId('project-section-p1'), { dataTransfer });
+    expect(onDropConversation).toHaveBeenCalledWith('c2', 'p1');
+
+    onDropConversation.mockClear();
+    fireEvent.dragStart(screen.getByTestId('conversation-row-c1'), { dataTransfer });
+    fireEvent.drop(screen.getByTestId('sidebar-ungrouped'), { dataTransfer });
+    expect(onDropConversation).toHaveBeenCalledWith('c1', null);
+  });
+});

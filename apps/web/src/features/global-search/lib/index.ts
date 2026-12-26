@@ -1,9 +1,11 @@
 export {
   GLOBAL_SEARCH_SCOPES,
   assembleGroups,
+  groupChatHitsByProject,
   isGlobalSearchScope,
   mapEventsToHits,
   type GlobalSearchEventScope,
+  type ProjectChatHitGroup,
   type RawSearchEvent,
 } from './map-events';
 export { mapDocumentHit, searchKnowledge } from './knowledge-search';

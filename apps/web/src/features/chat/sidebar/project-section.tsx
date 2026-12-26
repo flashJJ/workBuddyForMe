@@ -4,6 +4,7 @@ import * as React from 'react';
 import { ChevronDown, ChevronRight, MoreHorizontal, Pin, Plus } from 'lucide-react';
 import type { Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import type { ConversationActivity } from './activity';
 import { ConversationRow, SidebarMenuItem, type ConversationRowActions } from './conversation-row';
 
 interface Props {
@@ -12,10 +13,13 @@ interface Props {
   activeId: string | null;
   rowActions: ConversationRowActions;
   assistantLabels?: Record<string, string>;
+  activityByConversation?: Record<string, ConversationActivity>;
+  onDropConversation?: (conversationId: string, projectId: string | null) => void;
   onNewInProject?: (project: ProjectSummary) => void;
   onEditProject?: (project: ProjectSummary) => void;
   onToggleProjectPin?: (project: ProjectSummary) => void;
   onToggleProjectArchive?: (project: ProjectSummary) => void;
+  onAssignHistory?: (project: ProjectSummary) => void;
 }
 
 const collapseKey = (projectId: string) => `wbfm.chat.sidebar.project.${projectId}.collapsed`;
@@ -35,14 +39,18 @@ export function ProjectSection({
   activeId,
   rowActions,
   assistantLabels,
+  activityByConversation,
+  onDropConversation,
   onNewInProject,
   onEditProject,
   onToggleProjectPin,
   onToggleProjectArchive,
+  onAssignHistory,
 }: Props) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = React.useState<boolean>(() => readCollapsed(project.id));
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [dropActive, setDropActive] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
   const activeHere = Boolean(activeId && conversations.some((item) => item.id === activeId));
   const prevActiveHere = React.useRef(activeHere);
@@ -82,9 +90,32 @@ export function ProjectSection({
     setMenuOpen(false);
     handler?.(project);
   };
+  const readDraggedId = (event: React.DragEvent): string =>
+    event.dataTransfer?.getData('application/x-wbfm-conversation') ||
+    event.dataTransfer?.getData('text/plain') ||
+    '';
+  const dragProps = onDropConversation
+    ? {
+        onDragOver: (event: React.DragEvent) => {
+          event.preventDefault();
+          setDropActive(true);
+        },
+        onDragLeave: () => setDropActive(false),
+        onDrop: (event: React.DragEvent) => {
+          event.preventDefault();
+          setDropActive(false);
+          const id = readDraggedId(event);
+          if (id) onDropConversation(id, project.id);
+        },
+      }
+    : {};
 
   return (
-    <section className="mb-1" data-testid={`project-section-${project.id}`}>
+    <section
+      className={`mb-1 rounded-md ${dropActive ? 'ring-1 ring-primary/50' : ''}`}
+      data-testid={`project-section-${project.id}`}
+      {...dragProps}
+    >
       <div className="group flex items-center gap-0.5 rounded-md px-1 py-1 text-xs font-medium text-muted-foreground">
         <button
           type="button"
@@ -163,6 +194,13 @@ export function ProjectSection({
                 testId={`project-archive-${project.id}`}
                 onClick={() => runProjectAction(onToggleProjectArchive)}
               />
+              {onAssignHistory ? (
+                <SidebarMenuItem
+                  label={t('project.assignHistoryAction')}
+                  testId={`project-assign-history-${project.id}`}
+                  onClick={() => runProjectAction(onAssignHistory)}
+                />
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -183,6 +221,8 @@ export function ProjectSection({
                   conversation={conversation}
                   active={conversation.id === activeId}
                   assistantLabel={assistantLabels?.[conversation.assistantId]}
+                  activity={activityByConversation?.[conversation.id] ?? null}
+                  draggable={Boolean(onDropConversation)}
                   actions={rowActions}
                 />
               </li>

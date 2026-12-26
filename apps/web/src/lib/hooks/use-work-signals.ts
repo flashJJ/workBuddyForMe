@@ -56,8 +56,8 @@ async function consume(
 const RECONNECT_MS = 3_000;
 
 /**
- * v2.7 桌宠工作信号订阅：独立于主窗页面的 SSE 连接。
- * 断线时返回 connected=false（桌宠据此显示 DISCONNECTED），并自动重连。
+ * v2.7 工作信号订阅（桌宠与 v7.41 侧栏运行态共用）：独立于主窗页面的 SSE 连接。
+ * 断线时返回 connected=false 并自动重连。
  */
 export function useWorkSignals(enabled: boolean): WorkSignalState {
   const [snapshot, setSnapshot] = React.useState<WorkSignalSnapshot | null>(null);

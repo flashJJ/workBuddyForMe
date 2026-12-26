@@ -11,6 +11,9 @@ export interface RawSearchEvent {
   type: string;
   payload?: unknown;
   createdAt: string;
+  /** v7.41：对话事件附带项目标注（未分组为 null） */
+  projectId?: string | null;
+  projectName?: string | null;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -54,7 +57,7 @@ function toChatHit(event: RawSearchEvent): GlobalSearchHit | null {
   const content = textField(event.payload, 'content');
   if (!messageId || !content.trim()) return null;
   const title = oneLine(content, 80);
-  return {
+  const hit: GlobalSearchHit = {
     domain: 'chat',
     id: messageId,
     title,
@@ -63,6 +66,11 @@ function toChatHit(event: RawSearchEvent): GlobalSearchHit | null {
     deepLink: `/chat?conversation=${encodeURIComponent(event.scopeId)}&message=${encodeURIComponent(messageId)}`,
     action: 'open',
   };
+  if (event.projectId !== undefined || event.projectName !== undefined) {
+    hit.projectId = event.projectId ?? null;
+    hit.projectName = event.projectName ?? null;
+  }
+  return hit;
 }
 
 function toTaskHit(event: RawSearchEvent): GlobalSearchHit | null {
@@ -160,6 +168,37 @@ export function assembleGroups(
     }
   });
   return { groups, failedDomains };
+}
+
+export interface ProjectChatHitGroup {
+  /** 项目 id；未分组为 'none' */
+  key: string;
+  projectId: string | null;
+  projectName: string | null;
+  hits: GlobalSearchHit[];
+}
+
+/** v7.41：对话命中按所属项目分组（保留首次出现顺序；未分组归 key='none'） */
+export function groupChatHitsByProject(
+  hits: readonly GlobalSearchHit[],
+): ProjectChatHitGroup[] {
+  const groups: ProjectChatHitGroup[] = [];
+  for (const hit of hits) {
+    const projectId = hit.projectId ?? null;
+    const key = projectId ?? 'none';
+    let group = groups.find((item) => item.key === key);
+    if (!group) {
+      group = {
+        key,
+        projectId,
+        projectName: projectId ? hit.projectName ?? null : null,
+        hits: [],
+      };
+      groups.push(group);
+    }
+    group.hits.push(hit);
+  }
+  return groups;
 }
 
 export type { SearchDomain };

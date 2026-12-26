@@ -98,4 +98,41 @@ describe('v2.9 事件 / 检索 / 导出 / 溢出 API', () => {
     });
     expect(bad.status).toBe(404);
   });
+
+  it('v7.41：GET /api/search 按项目筛选对话域事件并标注项目', async () => {
+    const services = __buildContainerForTest(db, createWebCipher());
+    const project = services.projects.create({ name: '检索项目' });
+    services.conversations.update(conversationId, { projectId: project.id });
+
+    const byProject = await searchEvents(
+      new Request(`http://127.0.0.1/x?q=青鸟&projectId=${project.id}`),
+    );
+    const rows = (await byProject.json()).data as Array<{
+      scopeId: string;
+      projectId?: string | null;
+      projectName?: string | null;
+    }>;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(
+      rows.every(
+        (row) =>
+          row.scopeId === conversationId &&
+          row.projectId === project.id &&
+          row.projectName === '检索项目',
+      ),
+    ).toBe(true);
+
+    const ungrouped = await searchEvents(
+      new Request('http://127.0.0.1/x?q=青鸟&projectId=none'),
+    );
+    expect((await ungrouped.json()).data).toEqual([]);
+    const missing = await searchEvents(
+      new Request('http://127.0.0.1/x?q=青鸟&projectId=missing'),
+    );
+    expect((await missing.json()).data).toEqual([]);
+    const nonChat = await searchEvents(
+      new Request(`http://127.0.0.1/x?q=青鸟&projectId=${project.id}&scope=task`),
+    );
+    expect((await nonChat.json()).data).toEqual([]);
+  });
 });

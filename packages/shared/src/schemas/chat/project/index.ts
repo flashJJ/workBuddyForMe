@@ -42,3 +42,9 @@ export const projectUpdateSchema = z
   })
   .refine((value) => Object.keys(value).length > 0, '至少提供一个更新字段');
 export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;
+
+/** v7.41：把未分组工作会话批量显式归入项目（可按助手筛选；不覆盖已归属） */
+export const projectAssignHistorySchema = z.object({
+  assistantId: z.string().trim().min(1).nullable().optional(),
+});
+export type ProjectAssignHistoryInput = z.infer<typeof projectAssignHistorySchema>;

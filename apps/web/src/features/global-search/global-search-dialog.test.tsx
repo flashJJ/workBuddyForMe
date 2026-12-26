@@ -3,11 +3,13 @@ import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n/i18n-context';
+import type { ProjectSummary } from '@wbfm/shared/types';
 import { GlobalSearchDialog } from './global-search-dialog';
 
-const { chatHit, taskHit, knowledgeHit, groups, setQuery, copyText } = vi.hoisted(() => {
+const { chatHit, taskHit, knowledgeHit, groups, setQuery, copyText, searchArgs } = vi.hoisted(() => {
   const setQuery = () => undefined;
   const copyText = vi.fn();
+  const searchArgs: { projectId: string | null } = { projectId: null };
   const chatHit = {
     domain: 'chat' as const,
     id: 'm1',
@@ -41,6 +43,7 @@ const { chatHit, taskHit, knowledgeHit, groups, setQuery, copyText } = vi.hoiste
     knowledgeHit,
     setQuery,
     copyText,
+    searchArgs,
     groups: [
       { domain: 'chat' as const, hits: [chatHit] },
       { domain: 'task' as const, hits: [taskHit] },
@@ -52,14 +55,38 @@ const { chatHit, taskHit, knowledgeHit, groups, setQuery, copyText } = vi.hoiste
 vi.mock('@/lib/utils/clipboard', () => ({ copyText }));
 
 vi.mock('./use-global-search', () => ({
-  useGlobalSearch: () => ({
-    query: '青鸟',
-    setQuery,
-    groups,
-    failedDomains: ['meeting'],
-    loading: false,
-  }),
+  useGlobalSearch: (_open: boolean, _domain: string, projectId: string | null) => {
+    searchArgs.projectId = projectId;
+    return {
+      query: '青鸟',
+      setQuery,
+      groups: projectId
+        ? [{ domain: 'chat' as const, hits: [{ ...chatHit, projectId: 'p1', projectName: '论文' }] }]
+        : groups,
+      failedDomains: projectId ? [] : ['meeting'],
+      loading: false,
+    };
+  },
 }));
+
+const PROJECTS: ProjectSummary[] = [
+  {
+    id: 'p1',
+    name: '论文',
+    emoji: '📚',
+    color: null,
+    description: '',
+    instructions: '',
+    defaultAssistantId: null,
+    knowledgeBaseIds: [],
+    pinned: false,
+    archivedAt: null,
+    conversationCount: 0,
+    lastMessageAt: null,
+    createdAt: '2025-01-01T00:00:00.000Z',
+    updatedAt: '2025-01-01T00:00:00.000Z',
+  },
+];
 
 describe('v4.18 全局检索弹层', () => {
   beforeEach(() => {
@@ -138,5 +165,20 @@ describe('v4.18 全局检索弹层', () => {
 
     expect(await screen.findByTestId('global-search-copy-status')).toHaveTextContent('复制失败');
     expect(screen.getByTestId('global-search-dialog')).toBeInTheDocument();
+  });
+
+  it('v7.41：项目筛选联动 projectId，对话结果按项目分组展示', async () => {
+    searchArgs.projectId = null;
+    render(
+      <I18nProvider skipHydration>
+        <GlobalSearchDialog open onOpenChange={vi.fn()} onOpenHit={vi.fn()} projects={PROJECTS} />
+      </I18nProvider>,
+    );
+
+    fireEvent.keyDown(screen.getByTestId('global-search-project-filter'), { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: /论文/ }));
+    await waitFor(() => expect(searchArgs.projectId).toBe('p1'));
+    expect(screen.getByTestId('global-search-project-group-p1')).toBeInTheDocument();
+    expect(screen.getByTestId('global-search-project-label-p1')).toHaveTextContent('论文');
   });
 });

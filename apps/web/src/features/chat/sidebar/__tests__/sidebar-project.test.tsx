@@ -54,6 +54,7 @@ describe('ConversationSidebar · 项目分组', () => {
     const onEditProject = vi.fn();
     const onToggleProjectPin = vi.fn();
     const onToggleProjectArchive = vi.fn();
+    const onAssignHistory = vi.fn();
     renderWithProviders(
       <ConversationSidebar
         {...baseProps}
@@ -63,6 +64,7 @@ describe('ConversationSidebar · 项目分组', () => {
         onEditProject={onEditProject}
         onToggleProjectPin={onToggleProjectPin}
         onToggleProjectArchive={onToggleProjectArchive}
+        onAssignHistory={onAssignHistory}
       />,
     );
 
@@ -81,6 +83,10 @@ describe('ConversationSidebar · 项目分组', () => {
     fireEvent.click(screen.getByTestId('project-more-p1'));
     fireEvent.click(screen.getByTestId('project-archive-p1'));
     expect(onToggleProjectArchive).toHaveBeenCalledWith(p1);
+
+    fireEvent.click(screen.getByTestId('project-more-p1'));
+    fireEvent.click(screen.getByTestId('project-assign-history-p1'));
+    expect(onAssignHistory).toHaveBeenCalledWith(p1);
   });
 
   it('项目可折叠并记忆到 localStorage；新会话进入项目时自动展开', () => {

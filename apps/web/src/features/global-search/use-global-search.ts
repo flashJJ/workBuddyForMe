@@ -28,8 +28,9 @@ async function searchOne(
   scope: GlobalSearchEventScope,
   query: string,
   signal: AbortSignal,
+  projectId?: string,
 ): Promise<GlobalSearchHit[]> {
-  const response = await fetch(API.search(query, scope), withManagedHeaders({ signal }));
+  const response = await fetch(API.search(query, scope, projectId), withManagedHeaders({ signal }));
   const rows = unwrapEnvelope((await response.json()) as ApiEnvelope<RawSearchEvent[]>);
   return mapEventsToHits(scope, rows ?? []);
 }
@@ -38,17 +39,23 @@ async function searchDomain(
   domain: SearchDomain,
   query: string,
   signal: AbortSignal,
+  projectId?: string,
 ): Promise<GlobalSearchHit[]> {
   if (domain === 'knowledge') return searchKnowledge(query, signal);
-  if (isGlobalSearchScope(domain)) return searchOne(domain, query, signal);
+  if (isGlobalSearchScope(domain)) return searchOne(domain, query, signal, projectId);
   return [];
 }
 
 /**
  * v4.18：全局检索（仅本机 /api/search + 知识库文档列表）。
+ * v7.41：projectId 非空时只检索对话域并按项目过滤（复用既有 FTS 索引）。
  * 300ms 防抖 + Abort；按域并发，单域失败不影响其他域；domain!=='all' 时只查当前域。
  */
-export function useGlobalSearch(open: boolean, domain: SearchDomain | 'all' = 'all') {
+export function useGlobalSearch(
+  open: boolean,
+  domain: SearchDomain | 'all' = 'all',
+  projectId: string | null = null,
+) {
   const [query, setQuery] = React.useState('');
   const [results, setResults] = React.useState<SearchResults>({
     groups: [],
@@ -58,7 +65,11 @@ export function useGlobalSearch(open: boolean, domain: SearchDomain | 'all' = 'a
 
   React.useEffect(() => {
     const q = query.trim();
-    const domains = domain === 'all' ? ALL_DOMAINS : [domain];
+    const domains: SearchDomain[] = projectId
+      ? ['chat']
+      : domain === 'all'
+        ? ALL_DOMAINS
+        : [domain];
     if (!open || q.length < SEARCH_MIN_QUERY_LENGTH) {
       setResults({ groups: [], failedDomains: [] });
       setLoading(false);
@@ -68,7 +79,7 @@ export function useGlobalSearch(open: boolean, domain: SearchDomain | 'all' = 'a
     setLoading(true);
     const timer = setTimeout(async () => {
       const settled = await Promise.allSettled(
-        domains.map((item) => searchDomain(item, q, controller.signal)),
+        domains.map((item) => searchDomain(item, q, controller.signal, projectId ?? undefined)),
       );
       if (controller.signal.aborted) return;
       const { groups, failedDomains } = assembleGroups(domains, settled);
@@ -79,7 +90,7 @@ export function useGlobalSearch(open: boolean, domain: SearchDomain | 'all' = 'a
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, open, domain]);
+  }, [query, open, domain, projectId]);
 
   return {
     query,

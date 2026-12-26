@@ -40,6 +40,16 @@ export const KEYBOARD_SHORTCUTS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    titleKey: 'shortcuts.groups.sidebar',
+    items: [
+      { labelKey: 'shortcuts.items.sidebarViewProjects', keys: 'Alt + 1' },
+      { labelKey: 'shortcuts.items.sidebarViewRecent', keys: 'Alt + 2' },
+      { labelKey: 'shortcuts.items.previousConversation', keys: 'Alt + ↑' },
+      { labelKey: 'shortcuts.items.nextConversation', keys: 'Alt + ↓' },
+      { labelKey: 'shortcuts.items.newConversation', keys: 'Alt + Shift + N' },
+    ],
+  },
+  {
     titleKey: 'shortcuts.groups.commandPalette',
     items: [
       { labelKey: 'shortcuts.items.moveSelection', keys: '↑ / ↓' },

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApiError } from '@wbfm/shared/errors';
 import {
+  createAssistantRepository,
   createDatabase,
   createKnowledgeRepository,
   createProjectRepository,
@@ -112,5 +113,61 @@ describe('项目服务（v7.40 项目成册）', () => {
       ungrouped.id,
     );
     expect(projects.list()[0]).toMatchObject({ id: project.id, conversationCount: 1 });
+  });
+
+  it('历史会话候选统计与批量归入：按助手过滤、校验助手、不覆盖已归属/私聊', () => {
+    const assistant = createAssistantsService({ db, cipher }).list()[0]!;
+    const second = createAssistantRepository(db).create({
+      name: '第二助手',
+      emoji: null,
+      color: null,
+      systemPrompt: '',
+      temperature: 1,
+      topP: 1,
+      maxTokens: null,
+      modelId: null,
+      knowledgeBaseIds: [],
+      enabledTools: [],
+      retrieveAlways: false,
+      isBuiltin: false,
+      sortOrder: 1,
+    });
+    const projects = createProjectService({ db, cipher });
+    const conversations = createConversationService({ db, cipher });
+    const project = projects.create({ name: '项目 A' });
+    const other = projects.create({ name: '项目 B' });
+
+    const u1 = conversations.create(assistant.id, '未分组 1', 'work');
+    const u2 = conversations.create(second.id, '未分组 2', 'work');
+    const archived = conversations.create(assistant.id, '归档', 'work');
+    conversations.update(archived.id, { archivedAt: '2026-12-01T00:00:00.000Z' });
+    const pet = conversations.create(assistant.id, '私聊', 'pet');
+    const assigned = conversations.create(assistant.id, '已归属', 'work', other.id);
+
+    const candidates = projects.historyCandidates(project.id);
+    expect(candidates.total).toBe(2);
+    expect(candidates.byAssistant).toEqual(
+      expect.arrayContaining([
+        { assistantId: assistant.id, count: 1 },
+        { assistantId: second.id, count: 1 },
+      ]),
+    );
+    expect(() => projects.assignHistory(project.id, { assistantId: 'ghost' })).toThrow(/助手不存在/);
+    expect(projects.assignHistory(project.id, { assistantId: assistant.id })).toEqual({
+      projectId: project.id,
+      moved: 1,
+    });
+    expect(conversations.get(u1.id).projectId).toBe(project.id);
+    expect(conversations.get(u2.id).projectId).toBeNull();
+
+    expect(projects.assignHistory(project.id, { assistantId: null })).toEqual({
+      projectId: project.id,
+      moved: 1,
+    });
+    expect(conversations.get(u2.id).projectId).toBe(project.id);
+    expect(conversations.get(archived.id).projectId).toBeNull();
+    expect(conversations.get(pet.id).projectId).toBeNull();
+    expect(conversations.get(assigned.id).projectId).toBe(other.id);
+    expect(projects.historyCandidates(project.id).total).toBe(0);
   });
 });

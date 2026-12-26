@@ -190,4 +190,36 @@ describe('对话页 · v7.40 项目工作区', () => {
       ]);
     });
   });
+
+  it('v7.41：拖拽会话到项目提交 PATCH；Alt+2 切最近视图、Alt+↓ 选择会话', async () => {
+    const c2: Conversation = { ...C1, id: 'c2', title: '散会话', projectId: null };
+    setup({ conversations: [C1, c2] });
+    renderWithProviders(<ChatPage />);
+    expect(await screen.findByText('散会话')).toBeInTheDocument();
+
+    const store: Record<string, string> = {};
+    const dataTransfer = {
+      setData: (key: string, value: string) => {
+        store[key] = value;
+      },
+      getData: (key: string) => store[key] ?? '',
+      effectAllowed: '',
+    };
+    fireEvent.dragStart(screen.getByTestId('conversation-row-c2'), { dataTransfer });
+    fireEvent.dragOver(screen.getByTestId('project-section-p1'), { dataTransfer });
+    fireEvent.drop(screen.getByTestId('project-section-p1'), { dataTransfer });
+    await waitFor(() =>
+      expect(mocks.state.patchCalls).toContainEqual({
+        path: '/api/conversations/c2',
+        body: { projectId: 'p1' },
+      }),
+    );
+
+    fireEvent.keyDown(window, { key: '2', altKey: true });
+    await waitFor(() => expect(screen.getByTestId('sidebar-recent')).toBeInTheDocument());
+    expect(screen.getByTestId('sidebar-view-recent')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.keyDown(window, { key: 'ArrowDown', altKey: true });
+    await waitFor(() => expect(screen.getByTestId('chat-project-open')).toHaveTextContent('📚 论文'));
+  });
 });

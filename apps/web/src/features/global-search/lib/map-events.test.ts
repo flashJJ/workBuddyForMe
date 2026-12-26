@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { assembleGroups, mapEventsToHits, type RawSearchEvent } from './map-events';
+import {
+  assembleGroups,
+  groupChatHitsByProject,
+  mapEventsToHits,
+  type RawSearchEvent,
+} from './map-events';
 
 function event(partial: Partial<RawSearchEvent> & Pick<RawSearchEvent, 'type'>): RawSearchEvent {
   return {
@@ -8,6 +13,8 @@ function event(partial: Partial<RawSearchEvent> & Pick<RawSearchEvent, 'type'>):
     type: partial.type,
     payload: partial.payload ?? {},
     createdAt: partial.createdAt ?? '2026-11-22T00:00:00.000Z',
+    ...(partial.projectId !== undefined ? { projectId: partial.projectId } : {}),
+    ...(partial.projectName !== undefined ? { projectName: partial.projectName } : {}),
   };
 }
 
@@ -98,5 +105,48 @@ describe('v4.18 跨域检索映射', () => {
     );
     expect(result.failedDomains).toEqual(['task']);
     expect(result.groups.map((group) => group.domain)).toEqual(['chat', 'meeting']);
+  });
+
+  it('v7.41：对话事件带项目标注时透传，并按项目分组（未分组归 none）', () => {
+    const hits = mapEventsToHits('chat', [
+      event({
+        id: 'e1',
+        scopeId: 'c1',
+        type: 'message_completed',
+        payload: { messageId: 'm1', content: '项目甲消息' },
+        projectId: 'p1',
+        projectName: '项目甲',
+      }),
+      event({
+        id: 'e2',
+        scopeId: 'c2',
+        type: 'message_completed',
+        payload: { messageId: 'm2', content: '项目乙消息' },
+        projectId: 'p2',
+        projectName: '项目乙',
+      }),
+      event({
+        id: 'e3',
+        scopeId: 'c3',
+        type: 'message_completed',
+        payload: { messageId: 'm3', content: '未分组消息' },
+        projectId: null,
+        projectName: null,
+      }),
+      event({
+        id: 'e4',
+        scopeId: 'c1',
+        type: 'message_completed',
+        payload: { messageId: 'm4', content: '项目甲消息二' },
+        projectId: 'p1',
+        projectName: '项目甲',
+      }),
+    ]);
+    expect(hits[0]).toMatchObject({ projectId: 'p1', projectName: '项目甲' });
+    const groups = groupChatHitsByProject(hits);
+    expect(groups.map((group) => group.key)).toEqual(['p1', 'p2', 'none']);
+    expect(groups[0]!.projectName).toBe('项目甲');
+    expect(groups[0]!.hits.map((hit) => hit.id)).toEqual(['m1', 'm4']);
+    expect(groups[2]!.projectName).toBeNull();
   });
 });

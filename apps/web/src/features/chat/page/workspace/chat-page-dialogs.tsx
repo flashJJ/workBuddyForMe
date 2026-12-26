@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import type { Assistant, Conversation } from '@wbfm/shared/types';
-import { MoveToProjectDialog, ProjectDialog } from '@/features/projects';
+import { AssignHistoryDialog, MoveToProjectDialog, ProjectDialog } from '@/features/projects';
 import { PetDirectorDialog } from '@/features/pet/director';
 import { ConversationRenameDialog } from '../../sidebar/conversation-rename-dialog';
 import { ConversationShareDialog } from '../../sidebar/conversation-share-dialog';
@@ -69,6 +69,14 @@ export function ChatPageDialogs({ actions, assistants, conversationId, currentCo
           if (!open) actions.closeMove();
         }}
         onConfirm={actions.submitMove}
+      />
+      <AssignHistoryDialog
+        open={actions.assignHistoryDialog.open}
+        project={actions.assignHistoryDialog.project}
+        assistants={assistants}
+        onOpenChange={(open) => {
+          if (!open) actions.closeAssignHistory();
+        }}
       />
     </>
   );

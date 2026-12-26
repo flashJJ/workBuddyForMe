@@ -17,6 +17,9 @@ export interface SidebarPropsSources {
   openProjectDialog: (project: ProjectSummary | null) => void;
   toggleProjectPin: (project: ProjectSummary) => Promise<void>;
   toggleProjectArchive: (project: ProjectSummary) => Promise<void>;
+  /** v7.41：拖拽会话到项目 / 未分组与归入历史会话 */
+  dropConversation: (conversationId: string, projectId: string | null) => void;
+  openAssignHistory: (project: ProjectSummary) => void;
 }
 
 /** v7.40：把工作区数据与动作装配成 ConversationSidebar 属性（页面只传 activeId / disabled） */
@@ -34,6 +37,11 @@ export function buildSidebarProps(
     searchResults: workspace.searchResults,
     hasMore: workspace.hasMore,
     onLoadMore: workspace.loadMore,
+    viewMode: workspace.sidebarView,
+    onViewModeChange: workspace.setSidebarView,
+    activityByConversation: workspace.activityByConversation,
+    onDropConversation: src.dropConversation,
+    onAssignHistory: src.openAssignHistory,
     assistantLabels: src.assistantLabels,
     onSelect: src.selectConversation,
     onNew: src.newChat,

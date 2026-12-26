@@ -1,14 +1,15 @@
 'use client';
 
 import * as React from 'react';
-import { FolderPlus, PanelLeftClose, PanelLeftOpen, Plus, Search, X } from 'lucide-react';
+import { FolderPlus, PanelLeftOpen, Plus, Search } from 'lucide-react';
 import type { Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useCollapsiblePanel } from '@/lib/hooks/use-collapsible-panel';
 import { ShortcutHint } from '@/features/shortcuts';
+import type { ConversationActivity } from './activity';
 import type { ConversationRowActions } from './conversation-row';
+import { SidebarHeader } from './sections/sidebar-header';
 import { SidebarList } from './sections/sidebar-list';
 
 export interface ConversationSidebarProps {
@@ -25,6 +26,13 @@ export interface ConversationSidebarProps {
   searchResults?: Conversation[] | null;
   hasMore?: boolean;
   onLoadMore?: () => void;
+  /** v7.41：项目 / 最近视图切换与运行态状态点 */
+  viewMode?: 'projects' | 'recent';
+  onViewModeChange?: (view: 'projects' | 'recent') => void;
+  activityByConversation?: Record<string, ConversationActivity>;
+  /** v7.41：拖拽会话到项目 / 未分组（projectId=null 表示未分组） */
+  onDropConversation?: (conversationId: string, projectId: string | null) => void;
+  onAssignHistory?: (project: ProjectSummary) => void;
   assistantLabels?: Record<string, string>;
   onSelect: (id: string) => void;
   onNew: () => void;
@@ -55,6 +63,11 @@ export function ConversationSidebar({
   searchResults = null,
   hasMore = false,
   onLoadMore,
+  viewMode = 'projects',
+  onViewModeChange,
+  activityByConversation,
+  onDropConversation,
+  onAssignHistory,
   assistantLabels,
   onSelect,
   onNew,
@@ -160,60 +173,17 @@ export function ConversationSidebar({
       data-testid="conversation-sidebar"
       data-collapsed="false"
     >
-      <div className="flex items-center gap-1 p-3">
-        <Button type="button" className="flex-1" size="sm" onClick={onNew} disabled={disabled}>
-          + {t('chat.newConversationTitle')}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 shrink-0"
-          aria-label={t('chat.sidebar.searchAria')}
-          title={t('chat.sidebar.searchAria')}
-          data-testid="conversation-search"
-          onClick={toggleSearch}
-        >
-          <Search className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 shrink-0"
-          aria-label={t('chat.sidebar.collapse')}
-          title={t('chat.sidebar.collapse')}
-          data-testid="conversation-sidebar-toggle"
-          onClick={() => narrow ? setNarrowOpen(false) : toggle()}
-        >
-          <PanelLeftClose className="h-4 w-4" />
-        </Button>
-      </div>
-      {searchOpen ? (
-        <div className="flex items-center gap-1 px-2 pb-2">
-          <Input
-            className="h-8"
-            value={searchText}
-            onChange={(event) => onSearchChange?.(event.target.value)}
-            placeholder={t('chat.sidebar.searchPlaceholder')}
-            aria-label={t('chat.sidebar.searchAria')}
-            data-testid="conversation-search-input"
-            autoFocus
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0"
-            aria-label={t('chat.sidebar.searchClear')}
-            title={t('chat.sidebar.searchClear')}
-            data-testid="conversation-search-clear"
-            onClick={toggleSearch}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      ) : null}
+      <SidebarHeader
+        disabled={disabled}
+        searchOpen={searchOpen}
+        searchText={searchText}
+        viewMode={viewMode}
+        onNew={onNew}
+        onToggleSearch={toggleSearch}
+        onSearchChange={onSearchChange}
+        onViewModeChange={onViewModeChange}
+        onCollapse={() => (narrow ? setNarrowOpen(false) : toggle())}
+      />
       <label className="flex cursor-pointer items-center gap-1.5 px-3 pb-2 text-[11px] text-muted-foreground">
         <input
           type="checkbox"
@@ -231,12 +201,16 @@ export function ConversationSidebar({
           searching={Boolean(searchText.trim())}
           searchResults={searchResults}
           hasMore={hasMore}
+          viewMode={viewMode}
           assistantLabels={assistantLabels}
+          activityByConversation={activityByConversation}
           rowActions={rowActions}
+          onDropConversation={onDropConversation}
           onNewInProject={onNewInProject}
           onEditProject={onEditProject}
           onToggleProjectPin={onToggleProjectPin}
           onToggleProjectArchive={onToggleProjectArchive}
+          onAssignHistory={onAssignHistory}
           onLoadMore={onLoadMore}
         />
       </div>

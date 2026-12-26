@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { aggregateWorkSignals, type PetWorkView } from '@wbfm/shared';
 import { isWorkBubbleVisible, type WorkBubbleMode } from '../../pet-work-bubble';
-import { useWorkSignals } from '../../use-work-signals';
+import { useWorkSignals } from '@/lib/hooks/use-work-signals';
 import { useWorkAlerts } from '../../use-work-alerts';
 
 /**

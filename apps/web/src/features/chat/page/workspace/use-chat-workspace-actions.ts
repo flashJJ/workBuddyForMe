@@ -3,14 +3,16 @@
 import * as React from 'react';
 import type { Assistant, Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { useToast } from '@/components/common/toast';
-import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useKnowledgeBases } from '@/lib/hooks/knowledge';
-import { buildProjectContextSummary, useProjectMutations } from '@/features/projects';
+import { buildProjectContextSummary } from '@/features/projects';
 import { useChatDeepLink } from '../../hooks/use-chat-deep-link';
 import { useConversationActions } from '../use-conversation-actions';
 import { buildSidebarProps } from './sidebar-props';
 import type { ChatWorkspaceData } from './use-chat-workspace-data';
+import { useChatMoveDialog } from './use-chat-move-dialog';
+import { useChatProjectActions } from './use-chat-project-actions';
+import { useChatSidebarShortcuts } from './use-chat-sidebar-shortcuts';
 
 export type ChatModalKey = 'share' | 'summary' | 'budget' | 'director';
 
@@ -25,6 +27,8 @@ export interface WorkspaceActionsArgs {
   setConversationId: (id: string | null) => void;
   setAssistantId: (id: string) => void;
   deepLinkConversationId: string | null;
+  /** v7.41：工作区快捷键开关（私聊模式关闭） */
+  enabled?: boolean;
 }
 
 /**
@@ -43,10 +47,21 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     setAssistantId,
     deepLinkConversationId,
   } = args;
+  const shortcutsEnabled = args.enabled ?? true;
   const toast = useToast();
   const { t } = useI18n();
   const { data: knowledgeBases } = useKnowledgeBases();
-  const projectMutations = useProjectMutations();
+  const {
+    projectDialog,
+    openProjectDialog,
+    closeProjectDialog,
+    handleProjectDeleted,
+    toggleProjectPin,
+    toggleProjectArchive,
+    assignHistoryDialog,
+    openAssignHistory,
+    closeAssignHistory,
+  } = useChatProjectActions(workspace);
   const { submitRename, remove, move, togglePin, toggleArchive } = useConversationActions(
     conversationId,
     () => setConversationId(null),
@@ -58,8 +73,6 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     budget: false,
     director: false,
   });
-  const [projectDialog, setProjectDialog] = React.useState<{ project: ProjectSummary | null } | null>(null);
-  const [moveTarget, setMoveTarget] = React.useState<{ id: string | null; title: string; projectId: string | null } | null>(null);
   const setModal = (key: ChatModalKey, open: boolean) => setModals((prev) => ({ ...prev, [key]: open }));
 
   React.useEffect(() => {
@@ -113,57 +126,36 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     }
   };
 
-  const openMove = (conversation: Conversation | null) => {
-    if (conversation) {
-      setMoveTarget({ id: conversation.id, title: conversation.title, projectId: conversation.projectId ?? null });
-      return;
-    }
-    if (conversationId) {
-      setMoveTarget({
-        id: conversationId,
-        title: currentConversation?.title ?? '',
-        projectId: currentConversation?.projectId ?? null,
-      });
-      return;
-    }
-    setMoveTarget({ id: null, title: '', projectId: workspace.pendingProjectId });
+  // v7.41：侧栏快捷键（Alt+1/2 视图、Alt+↑/↓ 会话切换、Alt+Shift+N 新对话）
+  useChatSidebarShortcuts({
+    enabled: shortcutsEnabled,
+    view: workspace.sidebarView,
+    projects: workspace.projects,
+    conversations: workspace.conversations,
+    searchText: workspace.searchText,
+    searchResults: workspace.searchResults,
+    activeId: conversationId,
+    setView: workspace.setSidebarView,
+    onSelect: selectConversation,
+    onNew: newChat,
+  });
+
+  /** v7.41：拖拽会话到项目 / 未分组；同项目或找不到会话时忽略 */
+  const dropConversation = (conversationId: string, projectId: string | null): void => {
+    const target =
+      workspace.conversations.find((item) => item.id === conversationId) ??
+      (workspace.searchResults ?? []).find((item) => item.id === conversationId);
+    if (!target) return;
+    if ((target.projectId ?? null) === projectId) return;
+    void move({ id: target.id }, projectId);
   };
 
-  const submitMove = async (projectId: string | null): Promise<boolean> => {
-    const target = moveTarget;
-    if (!target) return true;
-    if (!target.id) {
-      workspace.setPendingProjectId(projectId);
-      setMoveTarget(null);
-      return true;
-    }
-    const ok = await move({ id: target.id }, projectId);
-    if (ok) setMoveTarget(null);
-    return ok;
-  };
-
-  const openProjectDialog = (project: ProjectSummary | null) => setProjectDialog({ project });
-
-  const toggleProjectPin = async (project: ProjectSummary) => {
-    try {
-      await projectMutations.update.mutateAsync({ id: project.id, patch: { pinned: !project.pinned } });
-    } catch (error) {
-      toast.error(errorText(error, t, { fallback: 'project.pinFailed' }));
-    }
-  };
-
-  const toggleProjectArchive = async (project: ProjectSummary) => {
-    const archiving = !project.archivedAt;
-    try {
-      await projectMutations.update.mutateAsync({
-        id: project.id,
-        patch: { archivedAt: archiving ? new Date().toISOString() : null },
-      });
-      if (archiving) workspace.setPendingProjectId((prev) => (prev === project.id ? null : prev));
-    } catch (error) {
-      toast.error(errorText(error, t, { fallback: 'project.archiveFailed' }));
-    }
-  };
+  const { moveDialog, openMove, closeMove, submitMove } = useChatMoveDialog({
+    workspace,
+    conversationId,
+    currentConversation,
+    move,
+  });
 
   const activeProjectId = currentConversation
     ? currentConversation.projectId ?? null
@@ -205,6 +197,8 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     openProjectDialog,
     toggleProjectPin,
     toggleProjectArchive,
+    dropConversation,
+    openAssignHistory,
   });
 
   return {
@@ -234,19 +228,16 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     setRenaming,
     modals,
     setModal,
-    projectDialog: { open: Boolean(projectDialog), project: projectDialog?.project ?? null },
+    projectDialog,
     openProjectDialog,
-    closeProjectDialog: () => setProjectDialog(null),
-    handleProjectDeleted: (id: string) =>
-      workspace.setPendingProjectId((prev) => (prev === id ? null : prev)),
+    closeProjectDialog,
+    handleProjectDeleted,
+    assignHistoryDialog,
+    closeAssignHistory,
     knowledgeBases: knowledgeBases ?? [],
-    moveDialog: {
-      open: Boolean(moveTarget),
-      conversationTitle: moveTarget?.title ?? '',
-      currentProjectId: moveTarget?.projectId ?? null,
-    },
+    moveDialog,
     openMove,
-    closeMove: () => setMoveTarget(null),
+    closeMove,
     submitMove,
     warnMissingMessage,
   };

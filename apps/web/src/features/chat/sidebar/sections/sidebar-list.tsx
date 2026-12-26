@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/state';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { groupConversationsByProject } from '@/features/projects';
+import type { ConversationActivity } from '../activity';
 import { ConversationRow, type ConversationRowActions } from '../conversation-row';
 import { ProjectSection } from '../project-section';
 
@@ -16,12 +17,16 @@ interface Props {
   searching: boolean;
   searchResults: Conversation[] | null;
   hasMore: boolean;
+  viewMode: 'projects' | 'recent';
   assistantLabels?: Record<string, string>;
+  activityByConversation?: Record<string, ConversationActivity>;
   rowActions: ConversationRowActions;
+  onDropConversation?: (conversationId: string, projectId: string | null) => void;
   onNewInProject?: (project: ProjectSummary) => void;
   onEditProject?: (project: ProjectSummary) => void;
   onToggleProjectPin?: (project: ProjectSummary) => void;
   onToggleProjectArchive?: (project: ProjectSummary) => void;
+  onAssignHistory?: (project: ProjectSummary) => void;
   onLoadMore?: () => void;
 }
 
@@ -33,12 +38,16 @@ export function SidebarList({
   searching,
   searchResults,
   hasMore,
+  viewMode,
   assistantLabels,
+  activityByConversation,
   rowActions,
+  onDropConversation,
   onNewInProject,
   onEditProject,
   onToggleProjectPin,
   onToggleProjectArchive,
+  onAssignHistory,
   onLoadMore,
 }: Props) {
   const { t } = useI18n();
@@ -48,6 +57,24 @@ export function SidebarList({
       projects.find((project) => project.id === projectId)?.name ?? t('chat.sidebar.archivedBadge')
     );
   };
+  const readDraggedId = (event: React.DragEvent): string =>
+    event.dataTransfer?.getData('application/x-wbfm-conversation') ||
+    event.dataTransfer?.getData('text/plain') ||
+    '';
+  const loadMoreButton = hasMore ? (
+    <div className="px-2 pt-2">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-full"
+        data-testid="conversation-load-more"
+        onClick={onLoadMore}
+      >
+        {t('chat.sidebar.loadMore')}
+      </Button>
+    </div>
+  ) : null;
 
   if (searching) {
     if (searchResults === null) {
@@ -63,6 +90,8 @@ export function SidebarList({
               active={conversation.id === activeId}
               assistantLabel={assistantLabels?.[conversation.assistantId]}
               projectLabel={projectLabel(conversation.projectId)}
+              activity={activityByConversation?.[conversation.id] ?? null}
+              draggable={Boolean(onDropConversation)}
               actions={rowActions}
             />
           </li>
@@ -77,8 +106,53 @@ export function SidebarList({
     );
   }
 
+  if (viewMode === 'recent') {
+    return (
+      <section data-testid="sidebar-recent">
+        <div className="flex items-center gap-2 px-2 py-1 text-xs font-medium text-muted-foreground">
+          <span className="truncate">{t('chat.sidebar.viewRecent')}</span>
+          <span className="ml-auto tabular-nums" data-testid="recent-count">
+            {conversations.length}
+          </span>
+        </div>
+        {conversations.length === 0 ? (
+          <p className="px-2 py-1 text-xs text-muted-foreground">{t('project.empty')}</p>
+        ) : (
+          <ul className="space-y-0.5">
+            {conversations.map((conversation) => (
+              <li key={conversation.id}>
+                <ConversationRow
+                  conversation={conversation}
+                  active={conversation.id === activeId}
+                  assistantLabel={assistantLabels?.[conversation.assistantId]}
+                  projectLabel={projectLabel(conversation.projectId)}
+                  activity={activityByConversation?.[conversation.id] ?? null}
+                  draggable={Boolean(onDropConversation)}
+                  actions={rowActions}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {loadMoreButton}
+      </section>
+    );
+  }
+
   const groups = groupConversationsByProject(projects, conversations);
   const showUngrouped = groups.ungrouped.length > 0 || groups.projectGroups.length === 0;
+  const ungroupedDropProps = onDropConversation
+    ? {
+        onDragOver: (event: React.DragEvent) => {
+          event.preventDefault();
+        },
+        onDrop: (event: React.DragEvent) => {
+          event.preventDefault();
+          const id = readDraggedId(event);
+          if (id) onDropConversation(id, null);
+        },
+      }
+    : {};
 
   return (
     <>
@@ -90,14 +164,17 @@ export function SidebarList({
           activeId={activeId}
           rowActions={rowActions}
           assistantLabels={assistantLabels}
+          activityByConversation={activityByConversation}
+          onDropConversation={onDropConversation}
           onNewInProject={onNewInProject}
           onEditProject={onEditProject}
           onToggleProjectPin={onToggleProjectPin}
           onToggleProjectArchive={onToggleProjectArchive}
+          onAssignHistory={onAssignHistory}
         />
       ))}
       {showUngrouped ? (
-        <section data-testid="sidebar-ungrouped">
+        <section data-testid="sidebar-ungrouped" {...ungroupedDropProps}>
           <div className="flex items-center gap-2 px-2 py-1 text-xs font-medium text-muted-foreground">
             <span className="truncate">{t('project.ungrouped')}</span>
             <span className="ml-auto tabular-nums" data-testid="ungrouped-count">
@@ -114,6 +191,8 @@ export function SidebarList({
                     conversation={conversation}
                     active={conversation.id === activeId}
                     assistantLabel={assistantLabels?.[conversation.assistantId]}
+                    activity={activityByConversation?.[conversation.id] ?? null}
+                    draggable={Boolean(onDropConversation)}
                     actions={rowActions}
                   />
                 </li>
@@ -122,20 +201,7 @@ export function SidebarList({
           )}
         </section>
       ) : null}
-      {hasMore ? (
-        <div className="px-2 pt-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full"
-            data-testid="conversation-load-more"
-            onClick={onLoadMore}
-          >
-            {t('chat.sidebar.loadMore')}
-          </Button>
-        </div>
-      ) : null}
+      {loadMoreButton}
     </>
   );
 }

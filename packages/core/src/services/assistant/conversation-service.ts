@@ -131,6 +131,14 @@ export function createConversationService(deps: ServiceDeps) {
         .map((conversation) => withOverrides(conversation, readBudgets(), fallbacks));
     },
 
+    /** v7.41：全量会话（含归档 / 私聊），供全局检索按项目筛选与项目标注 */
+    listAll(): Conversation[] {
+      const fallbacks = overridesStore.readFallbackOverrides();
+      return conversations
+        .listAll()
+        .map((conversation) => withOverrides(conversation, readBudgets(), fallbacks));
+    },
+
     get(id: string): Conversation {
       return withOverrides(requireConversation(id));
     },

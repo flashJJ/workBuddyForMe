@@ -4,6 +4,7 @@ import * as React from 'react';
 import { MoreHorizontal, Pin } from 'lucide-react';
 import type { Conversation } from '@wbfm/shared/types';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import type { ConversationActivity } from './activity';
 
 /** v7.40：会话行操作（缺省项不渲染，兼容只传改名/删除的旧调用） */
 export interface ConversationRowActions {
@@ -45,15 +46,21 @@ interface Props {
   assistantLabel?: string | null;
   /** 搜索结果里标注所属项目 */
   projectLabel?: string | null;
+  /** v7.41：运行中 / 待审批状态点 */
+  activity?: ConversationActivity | null;
+  /** v7.41：可拖拽到项目 / 未分组（由容器提供放置处理） */
+  draggable?: boolean;
   actions: ConversationRowActions;
 }
 
-/** v7.40：侧栏会话行（标题、助手徽标、选中态、置顶/归档标记与操作菜单） */
+/** v7.40：侧栏会话行（标题、助手徽标、选中态、置顶/归档标记与操作菜单；v7.41 状态点 + 拖拽） */
 export function ConversationRow({
   conversation,
   active,
   assistantLabel,
   projectLabel,
+  activity,
+  draggable,
   actions,
 }: Props) {
   const { t } = useI18n();
@@ -81,13 +88,37 @@ export function ConversationRow({
     handler?.(conversation);
   };
 
+  const handleDragStart = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!draggable) return;
+    event.dataTransfer?.setData('application/x-wbfm-conversation', conversation.id);
+    event.dataTransfer?.setData('text/plain', conversation.id);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+  };
+  const activityLabel = activity
+    ? t(activity === 'approval' ? 'chat.sidebar.statusApproval' : 'chat.sidebar.statusRunning')
+    : '';
+
   return (
     <div
       className={`group flex items-center rounded-md px-2 py-1.5 text-sm ${
         active ? 'bg-accent' : 'hover:bg-accent/50'
-      }`}
+      } ${draggable ? 'cursor-grab' : ''}`}
       data-testid={`conversation-row-${conversation.id}`}
+      draggable={draggable || undefined}
+      onDragStart={handleDragStart}
     >
+      {activity ? (
+        <span
+          className={`mr-1.5 h-2 w-2 shrink-0 rounded-full ${
+            activity === 'approval' ? 'bg-warning' : 'bg-primary'
+          }`}
+          role="img"
+          aria-label={activityLabel}
+          title={activityLabel}
+          data-testid={`conversation-row-status-${conversation.id}`}
+          data-status={activity}
+        />
+      ) : null}
       <button
         type="button"
         className="flex min-w-0 flex-1 items-center gap-1 truncate text-left"

@@ -1,6 +1,7 @@
 /** chat 命名空间：对话框架（不含模型生成内容）；M4 随抽离扩充 */
 import { enLocalSearchStart, zhLocalSearchStart } from './chat-local-search';
 import { enChatBudget, zhChatBudget } from './chat-budget';
+import { enChatSidebarV741, zhChatSidebarV741 } from './chat-sidebar-v741';
 import { enChatDialogs, zhChatDialogs } from './chat-dialogs';
 import { enChatStagePlan, zhChatStagePlan } from './chat-stage-plan-messages';
 
@@ -51,6 +52,7 @@ export const zhChat = {
     toggleProjectAria: '折叠或展开项目 {name}',
     pinnedBadge: '置顶',
     archivedBadge: '已归档',
+    ...zhChatSidebarV741,
   },
   composer: {
     stopGenerating: '停止生成',
@@ -176,6 +178,7 @@ export const enChat = {
     toggleProjectAria: 'Collapse or expand project {name}',
     pinnedBadge: 'Pinned',
     archivedBadge: 'Archived',
+    ...enChatSidebarV741,
   },
   composer: {
     stopGenerating: 'Stop generating',

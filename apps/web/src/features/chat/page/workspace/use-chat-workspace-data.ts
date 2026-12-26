@@ -3,11 +3,16 @@
 import * as React from 'react';
 import type { Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { useConversations } from '@/lib/hooks/chat';
+import { useWorkSignals } from '@/lib/hooks/use-work-signals';
 import { useProjects } from '@/features/projects';
+import { deriveConversationActivity, type ConversationActivity } from '../../sidebar/activity';
 
 /** 侧栏每次加载的会话条数（服务端上限 200） */
 export const CONVERSATION_PAGE_SIZE = 50;
 const CONVERSATION_LIMIT_MAX = 200;
+const SIDEBAR_VIEW_KEY = 'wbfm.chat.sidebar.view';
+
+export type ChatSidebarView = 'projects' | 'recent';
 
 export interface ChatWorkspaceData {
   projects: ProjectSummary[];
@@ -25,10 +30,23 @@ export interface ChatWorkspaceData {
   toggleArchived: () => void;
   hasMore: boolean;
   loadMore: () => void;
+  /** v7.41：项目 / 最近视图切换（记忆本地）与运行态状态点 */
+  sidebarView: ChatSidebarView;
+  setSidebarView: (view: ChatSidebarView) => void;
+  activityByConversation: Record<string, ConversationActivity>;
+}
+
+function readSidebarView(): ChatSidebarView {
+  try {
+    return window.localStorage.getItem(SIDEBAR_VIEW_KEY) === 'recent' ? 'recent' : 'projects';
+  } catch {
+    return 'projects';
+  }
 }
 
 /**
  * v7.40：对话页项目工作区数据（项目摘要 + 会话主列表 + 列内标题搜索 + 归档开关 + 分页）。
+ * v7.41：增加项目 / 最近视图切换与工作信号派生的会话运行态。
  * 会话列不再按助手过滤；查询失败 / 加载中均以空数组兜底，避免侧栏闪烁。
  */
 export function useChatWorkspaceData(args: {
@@ -40,6 +58,16 @@ export function useChatWorkspaceData(args: {
   const [includeArchived, setIncludeArchived] = React.useState(false);
   const [limit, setLimit] = React.useState(CONVERSATION_PAGE_SIZE);
   const [searchText, setSearchText] = React.useState('');
+  const [sidebarView, setSidebarViewState] = React.useState<ChatSidebarView>(readSidebarView);
+
+  const setSidebarView = React.useCallback((view: ChatSidebarView) => {
+    setSidebarViewState(view);
+    try {
+      window.localStorage.setItem(SIDEBAR_VIEW_KEY, view);
+    } catch {
+      // 隐私模式下写不进 localStorage 时仅本会话生效
+    }
+  }, []);
 
   const projectsQuery = useProjects({ includeArchived, enabled });
   const listQuery = useConversations(undefined, 'work', {
@@ -56,12 +84,17 @@ export function useChatWorkspaceData(args: {
     offset: 0,
     enabled: enabled && searching,
   });
+  const workSignals = useWorkSignals(enabled);
 
   const conversations = React.useMemo(() => listQuery.data ?? [], [listQuery.data]);
   const projects = React.useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
   const listedConversation = React.useMemo(
     () => (conversationId ? conversations.find((item) => item.id === conversationId) ?? null : null),
     [conversations, conversationId],
+  );
+  const activityByConversation = React.useMemo(
+    () => deriveConversationActivity(workSignals.snapshot),
+    [workSignals.snapshot],
   );
   const hasMore = conversations.length >= limit && limit < CONVERSATION_LIMIT_MAX;
 
@@ -79,5 +112,8 @@ export function useChatWorkspaceData(args: {
     hasMore,
     loadMore: () =>
       setLimit((value) => Math.min(value + CONVERSATION_PAGE_SIZE, CONVERSATION_LIMIT_MAX)),
+    sidebarView,
+    setSidebarView,
+    activityByConversation,
   };
 }

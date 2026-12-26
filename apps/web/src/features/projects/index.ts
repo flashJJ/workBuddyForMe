@@ -3,3 +3,4 @@ export * from './use-projects';
 export * from './grouping';
 export * from './project-dialog';
 export * from './move-to-project-dialog';
+export * from './assign-history-dialog';

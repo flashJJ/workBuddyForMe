@@ -18,6 +18,20 @@ export function useProjects(options: { includeArchived?: boolean; enabled?: bool
   });
 }
 
+export interface ProjectHistoryCandidates {
+  total: number;
+  byAssistant: Array<{ assistantId: string; count: number }>;
+}
+
+/** v7.41：项目可归入的未分组工作会话候选统计（按助手分布） */
+export function useProjectHistoryCandidates(projectId: string | null, enabled = true) {
+  return useVisibleQuery({
+    queryKey: [...QUERY_KEYS.projects, 'history-candidates', projectId ?? ''],
+    queryFn: () => apiGet<ProjectHistoryCandidates>(API.projectAssignConversations(projectId!)),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
 /** v7.40：项目变更（创建 / 更新 / 删除）；成功后失效项目与会话查询（移动/归档影响统计） */
 export function useProjectMutations() {
   const qc = useQueryClient();
@@ -38,6 +52,14 @@ export function useProjectMutations() {
     remove: useMutation({
       mutationFn: (id: string) =>
         apiDelete<{ id: string; unbound: number }>(API.project(id)),
+      onSuccess: invalidate,
+    }),
+    /** v7.41：显式批量归入历史未分组工作会话；成功后失效项目与会话查询 */
+    assignHistory: useMutation({
+      mutationFn: ({ id, assistantId }: { id: string; assistantId?: string | null }) =>
+        apiPost<{ projectId: string; moved: number }>(API.projectAssignConversations(id), {
+          ...(assistantId ? { assistantId } : {}),
+        }),
       onSuccess: invalidate,
     }),
   };

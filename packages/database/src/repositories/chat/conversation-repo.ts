@@ -218,6 +218,31 @@ export function createConversationRepository(db: DatabaseInstance) {
       return this.findById(id);
     },
 
+    /** v7.41：未分组工作会话按助手统计（批量归入项目候选） */
+    countUngroupedWorkByAssistant(): Array<{ assistantId: string; count: number }> {
+      return db
+        .prepare(
+          `SELECT assistant_id AS assistantId, COUNT(*) AS count
+             FROM conversations
+            WHERE kind = 'work' AND project_id IS NULL AND archived_at IS NULL
+            GROUP BY assistant_id
+            ORDER BY count DESC, assistant_id ASC`,
+        )
+        .all() as Array<{ assistantId: string; count: number }>;
+    },
+
+    /** v7.41：未分组、未归档工作会话批量归入项目（不覆盖已归属；可按助手过滤） */
+    assignUngroupedToProject(projectId: string, assistantId?: string | null): number {
+      const params: Array<string | number> = [projectId, nowIso()];
+      let sql = `UPDATE conversations SET project_id = ?, updated_at = ?
+                  WHERE kind = 'work' AND project_id IS NULL AND archived_at IS NULL`;
+      if (assistantId) {
+        sql += ' AND assistant_id = ?';
+        params.push(assistantId);
+      }
+      return db.prepare(sql).run(...params).changes;
+    },
+
     delete(id: string): boolean {
       return db.prepare(`DELETE FROM conversations WHERE id = ?`).run(id).changes > 0;
     },

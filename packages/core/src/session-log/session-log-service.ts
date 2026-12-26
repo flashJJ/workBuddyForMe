@@ -75,7 +75,13 @@ export function createSessionLogService(deps: DbDeps) {
 
     search(
       query: string,
-      filter: { scope?: SessionEventView['scope']; fromIso?: string; toIso?: string; limit?: number } = {},
+      filter: {
+        scope?: SessionEventView['scope'];
+        scopeIds?: string[];
+        fromIso?: string;
+        toIso?: string;
+        limit?: number;
+      } = {},
     ): SessionEventView[] {
       return repo.search(query, filter);
     },

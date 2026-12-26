@@ -89,6 +89,10 @@ export const zhChatMessages = {
     copyCitationFailed: '复制失败，请手动选择文本',
     newTask: '新建任务',
     scopeAll: '全部',
+    projectFilterLabel: '按项目筛选',
+    projectFilterAll: '全部项目',
+    projectFilterNone: '未分组',
+    projectGroupNone: '未分组',
     keyboardHint: '↑↓ 选择 · Enter 打开 · Ctrl+Enter 新面板',
     domains: {
       chat: '会话',
@@ -196,6 +200,10 @@ export const enChatMessages = {
     copyCitationFailed: 'Copy failed. Select the text manually.',
     newTask: 'New task',
     scopeAll: 'All',
+    projectFilterLabel: 'Filter by project',
+    projectFilterAll: 'All projects',
+    projectFilterNone: 'Ungrouped',
+    projectGroupNone: 'Ungrouped',
     keyboardHint: '↑↓ select · Enter open · Ctrl+Enter new panel',
     domains: {
       chat: 'Chat',

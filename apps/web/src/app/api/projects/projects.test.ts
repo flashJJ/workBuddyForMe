@@ -8,6 +8,10 @@ import { createWebCipher } from '@wbfm/core/secrets';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
 import { GET as listProjects, POST as createProject } from './route';
 import { GET as getProject, PATCH as patchProject, DELETE as deleteProject } from './[id]/route';
+import {
+  GET as historyCandidates,
+  POST as assignHistory,
+} from './[id]/assign-conversations/route';
 import { GET as listConversations, POST as createConversation } from '../conversations/route';
 import { GET as getConversation, PATCH as patchConversation } from '../conversations/[id]/route';
 import { POST as streamChat } from '../chat/stream/route';
@@ -144,5 +148,38 @@ describe('项目与会话归属路由（v7.40 M1）', () => {
       { params: Promise.resolve({ id: conversation.id }) },
     );
     expect(missingPatch.status).toBe(422);
+  });
+
+  it('历史会话候选统计与显式批量归入：按助手过滤、不覆盖已归属与私聊', async () => {
+    const project = (await (await createProject(jsonRequest({ name: '历史目标' }))).json()).data;
+    const other = (await (await createProject(jsonRequest({ name: '其他' }))).json()).data;
+    const builtin = container.assistants.list();
+    const a1 = builtin[0]!.id;
+    const a2 = builtin.find((item) => item.id !== a1)?.id ?? a1;
+
+    await createConversation(jsonRequest({ assistantId: a1 }));
+    await createConversation(jsonRequest({ assistantId: a2 }));
+    const archived = (await (await createConversation(jsonRequest({ assistantId: a1 }))).json()).data;
+    await patchConversation(
+      jsonRequest({ archivedAt: '2026-12-01T00:00:00.000Z' }, 'PATCH'),
+      { params: Promise.resolve({ id: archived.id }) },
+    );
+    await createConversation(jsonRequest({ assistantId: a1, kind: 'pet' }));
+    await createConversation(jsonRequest({ assistantId: a1, projectId: other.id }));
+
+    const params = { params: Promise.resolve({ id: project.id }) };
+    const candidates = await historyCandidates(new Request('http://x'), params);
+    expect((await candidates.json()).data.total).toBe(2);
+
+    const moved = await assignHistory(jsonRequest({ assistantId: a1 }), params);
+    const movedBody = (await moved.json()).data;
+    expect(movedBody.projectId).toBe(project.id);
+    expect(movedBody.moved).toBe(a2 === a1 ? 2 : 1);
+
+    const rest = await historyCandidates(new Request('http://x'), params);
+    expect((await rest.json()).data.total).toBe(a2 === a1 ? 0 : 1);
+
+    const bad = await assignHistory(jsonRequest({ assistantId: 'ghost' }), params);
+    expect(bad.status).toBe(422);
   });
 });

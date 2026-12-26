@@ -11,6 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/common/state';
 import { SEARCH_DOMAINS, type SearchDomain } from '@wbfm/shared/schemas';
+import type { ProjectSummary } from '@wbfm/shared/types';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { copyText } from '@/lib/utils/clipboard';
 import { useGlobalSearch } from './use-global-search';
@@ -21,20 +22,28 @@ import {
   rememberSearch,
 } from './lib';
 import type { GlobalSearchHit } from './types';
+import { GlobalSearchProjectFilter } from './global-search-project-filter';
 import { GlobalSearchResults } from './global-search-results';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenHit: (hit: GlobalSearchHit) => void;
+  /** v7.41：项目筛选下拉数据（可选；不传则不显示项目筛选） */
+  projects?: ProjectSummary[];
 }
 
-/** v4.18：全局检索弹层（五域、过滤器、最近搜索与键盘操作） */
-export function GlobalSearchDialog({ open, onOpenChange, onOpenHit }: Props) {
+/** v4.18：全局检索弹层（五域、过滤器、最近搜索与键盘操作；v7.41 按项目筛选与分组） */
+export function GlobalSearchDialog({ open, onOpenChange, onOpenHit, projects = [] }: Props) {
   const { t } = useI18n();
   const [domain, setDomain] = React.useState<SearchDomain | 'all'>('all');
+  const [projectId, setProjectId] = React.useState('');
   const [recent, setRecent] = React.useState<string[]>([]);
-  const { query, setQuery, groups, failedDomains, loading } = useGlobalSearch(open, domain);
+  const { query, setQuery, groups, failedDomains, loading } = useGlobalSearch(
+    open,
+    domain,
+    projectId || null,
+  );
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [active, setActive] = React.useState(0);
   const [copyStatus, setCopyStatus] = React.useState<'copied' | 'failed' | null>(null);
@@ -46,6 +55,7 @@ export function GlobalSearchDialog({ open, onOpenChange, onOpenHit }: Props) {
       setQuery('');
       setActive(0);
       setDomain('all');
+      setProjectId('');
       return;
     }
     setRecent(readRecentSearches(window.localStorage));
@@ -55,11 +65,11 @@ export function GlobalSearchDialog({ open, onOpenChange, onOpenHit }: Props) {
 
   React.useEffect(() => {
     setActive(0);
-  }, [query, groups, domain]);
+  }, [query, groups, domain, projectId]);
 
   React.useEffect(() => {
     setCopyStatus(null);
-  }, [query, domain, open]);
+  }, [query, domain, projectId, open]);
 
   React.useEffect(() => {
     if (!copyStatus) return;
@@ -154,6 +164,11 @@ export function GlobalSearchDialog({ open, onOpenChange, onOpenHit }: Props) {
               </button>
             ))}
           </div>
+          <GlobalSearchProjectFilter
+            value={projectId}
+            projects={projects}
+            onChange={setProjectId}
+          />
           <div className="max-h-96 min-h-16 overflow-y-auto" data-testid="global-search-results">
             {loading ? <Spinner /> : null}
             {showRecent ? (

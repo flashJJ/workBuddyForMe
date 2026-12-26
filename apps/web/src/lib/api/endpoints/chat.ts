@@ -4,6 +4,9 @@ export const chatApi = {
   /** v7.40：项目实体 API（与对话同属会话组织域） */
   projects: '/api/projects',
   project: (id: string) => `/api/projects/${encodeURIComponent(id)}`,
+  /** v7.41：项目历史未分组会话候选统计（GET）与显式批量归入（POST） */
+  projectAssignConversations: (id: string) =>
+    `/api/projects/${encodeURIComponent(id)}/assign-conversations`,
   conversation: (id: string) => `/api/conversations/${id}`,
   messages: (id: string) => `/api/conversations/${id}/messages`,
   /** v2.20：会话/会议过程图快照 */
@@ -31,10 +34,12 @@ export const chatApi = {
     `/api/events?scope=${encodeURIComponent(scope)}&scopeId=${encodeURIComponent(scopeId)}${after ? `&after=${after}` : ''}`,
   /** v4.8：会话上下文立即压缩 */
   conversationCompact: (id: string) => `/api/conversations/${encodeURIComponent(id)}/compact`,
-  search: (q: string, scope?: string) =>
-    `/api/search?q=${encodeURIComponent(q)}${scope ? `&scope=${encodeURIComponent(scope)}` : ''}`,
+  search: (q: string, scope?: string, projectId?: string) =>
+    `/api/search?q=${encodeURIComponent(q)}${scope ? `&scope=${encodeURIComponent(scope)}` : ''}${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ''}`,
   exportSession: (scope: string, scopeId: string, redact = true) =>
     `/api/export/session?scope=${encodeURIComponent(scope)}&scopeId=${encodeURIComponent(scopeId)}&redact=${redact ? '1' : '0'}`,
+  /** v2.7/v7.41：工作信号快照与 SSE 流（侧栏运行态 / 桌宠共用） */
+  workSignals: '/api/work-signals',
   chatStream: '/api/chat/stream',
   chatProactive: '/api/chat/proactive',
 } as const;

@@ -50,4 +50,15 @@ describe('SessionEventRepository（v2.9 事件日志）', () => {
     expect(repo.search('fresh')).toHaveLength(1);
     db.close();
   });
+
+  it('v7.41：scopeIds 限定作用域并处理空数组', () => {
+    const db = createDatabase(':memory:');
+    const repo = createSessionEventRepository(db);
+    repo.append({ scope: 'chat', scopeId: 'c1', type: 'message_completed', payload: { content: '青鸟计划' } });
+    repo.append({ scope: 'chat', scopeId: 'c2', type: 'message_completed', payload: { content: '青鸟计划' } });
+    expect(repo.search('青鸟', { scope: 'chat', scopeIds: ['c1'] }).map((event) => event.scopeId)).toEqual(['c1']);
+    expect(repo.search('青鸟', { scopeIds: ['c2', 'c3'] }).map((event) => event.scopeId)).toEqual(['c2']);
+    expect(repo.search('青鸟', { scopeIds: [] })).toEqual([]);
+    db.close();
+  });
 });

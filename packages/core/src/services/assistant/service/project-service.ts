@@ -3,6 +3,7 @@ import type { Project, ProjectSummary } from '@wbfm/shared/types';
 import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
 import {
   createAssistantRepository,
+  createConversationRepository,
   createKnowledgeRepository,
   createProjectRepository,
 } from '@wbfm/database';
@@ -12,6 +13,7 @@ export function createProjectService({ db }: ServiceDeps) {
   const projects = createProjectRepository(db);
   const assistants = createAssistantRepository(db);
   const knowledgeBases = createKnowledgeRepository(db);
+  const conversations = createConversationRepository(db);
 
   const requireProject = (id: string): Project => {
     const project = projects.findById(id);
@@ -73,6 +75,28 @@ export function createProjectService({ db }: ServiceDeps) {
       const result = projects.remove(id);
       if (!result.deleted) throw ApiError.notFound('项目', id);
       return { id, unbound: result.unbound };
+    },
+
+    /** v7.41：未分组工作会话候选统计（显式批量归入项目前的确认信息） */
+    historyCandidates(
+      id: string,
+    ): { total: number; byAssistant: Array<{ assistantId: string; count: number }> } {
+      requireProject(id);
+      const byAssistant = conversations.countUngroupedWorkByAssistant();
+      return { total: byAssistant.reduce((sum, row) => sum + row.count, 0), byAssistant };
+    },
+
+    /** v7.41：批量归入历史会话（仅未分组、未归档工作会话；不覆盖已归属；不触碰私聊） */
+    assignHistory(
+      id: string,
+      input: { assistantId?: string | null },
+    ): { projectId: string; moved: number } {
+      requireProject(id);
+      if (input.assistantId && !assistants.findById(input.assistantId)) {
+        throw ApiError.validation(`助手不存在：${input.assistantId}`);
+      }
+      const moved = conversations.assignUngroupedToProject(id, input.assistantId ?? null);
+      return { projectId: id, moved };
     },
   };
 }
