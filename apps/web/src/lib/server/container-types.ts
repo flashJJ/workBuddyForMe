@@ -13,6 +13,7 @@ import type {
   createMotionService,
   createPendingConfirmations,
   createPermissionService,
+  createProjectService,
   createProviderHealthService,
   createProviderService,
   createSettingsService,
@@ -74,6 +75,8 @@ export interface ServiceContainer {
   characterCards: ReturnType<typeof createCharacterCardService>;
   stageScenes: ReturnType<typeof createStageSceneService>;
   conversations: ReturnType<typeof createConversationService>;
+  /** v7.40：项目成册（Project 实体与会话归属） */
+  projects: ReturnType<typeof createProjectService>;
   /** v4.8：用户显式压缩（上下文面板） */
   contextCompaction: ReturnType<typeof createContextCompactionService>;
   orchestrator: ReturnType<typeof createChatOrchestrator>;

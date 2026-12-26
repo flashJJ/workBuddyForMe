@@ -11,6 +11,12 @@ export {
   type ModelRow,
 } from '../mapper/provider';
 export { mapAssistant, type AssistantRow } from '../mapper/assistant';
+export {
+  mapProject,
+  mapProjectSummary,
+  type ProjectRow,
+  type ProjectSummaryRow,
+} from '../mapper/project';
 export { mapScheduledTask, type ScheduledTaskRow } from '../mapper/scheduled-task';
 export {
   mapConversation,

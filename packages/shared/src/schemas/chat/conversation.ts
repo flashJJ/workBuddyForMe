@@ -6,6 +6,8 @@ export const conversationCreateSchema = z.object({
   title: z.string().trim().max(120).optional(),
   /** v6.3 M4：work=工作台；pet=桌宠私聊（同助手幂等复用） */
   kind: z.enum(['work', 'pet']).optional(),
+  /** v7.40：创建工作台会话时可直接归属项目；私聊会话不允许 */
+  projectId: z.string().trim().min(1).nullable().optional(),
 });
 export type ConversationCreateInput = z.infer<typeof conversationCreateSchema>;
 
@@ -16,12 +18,19 @@ export const conversationUpdateSchema = z
     tokenBudget: z.number().int().min(1_000).max(100_000_000).nullable().optional(),
     /** v4.19：会话级备用模型覆盖；null=清除覆盖（跟随助手） */
     fallbackModelId: z.string().trim().min(1).nullable().optional(),
+    /** v7.40：会话归属（null=移出项目；私聊会话不允许非空） */
+    projectId: z.string().trim().min(1).nullable().optional(),
+    pinned: z.boolean().optional(),
+    archivedAt: z.string().trim().nullable().optional(),
   })
   .refine(
     (value) =>
       value.title !== undefined ||
       value.tokenBudget !== undefined ||
-      value.fallbackModelId !== undefined,
+      value.fallbackModelId !== undefined ||
+      value.projectId !== undefined ||
+      value.pinned !== undefined ||
+      value.archivedAt !== undefined,
     {
       message: '至少提供一个更新字段',
     },
@@ -36,6 +45,8 @@ export const chatRequestSchema = z
   .object({
     conversationId: z.string().trim().min(1).optional(),
     assistantId: z.string().trim().min(1, '必须选择助手'),
+    /** v7.40：仅在新建会话（conversationId 缺省）时生效；已有会话忽略 */
+    projectId: z.string().trim().min(1).nullable().optional(),
     content: z.string().trim().max(100_000).default(''),
     /** v0.3：有序图片附件 ID（POST /api/attachments 先行上传） */
     attachments: z

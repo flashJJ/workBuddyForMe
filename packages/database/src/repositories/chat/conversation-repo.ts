@@ -7,6 +7,25 @@ export interface ConversationCreateFields {
   title?: string;
   /** v6.3 M4：work（默认）/ pet */
   kind?: 'work' | 'pet';
+  /** v7.40：所属项目（null/缺省=未分组；pet 恒为 null） */
+  projectId?: string | null;
+  pinned?: boolean;
+  archivedAt?: string | null;
+}
+
+export interface ConversationListOptions {
+  assistantId?: string;
+  kind?: 'work' | 'pet';
+  /** 省略=全部；null=仅未分组；字符串=指定项目 */
+  projectId?: string | null;
+  q?: string;
+  includeArchived?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 export function createConversationRepository(db: DatabaseInstance) {
@@ -15,9 +34,21 @@ export function createConversationRepository(db: DatabaseInstance) {
       const id = newId();
       const ts = nowIso();
       db.prepare(
-        `INSERT INTO conversations(id, assistant_id, title, last_message_at, kind, created_at, updated_at)
-         VALUES (?, ?, ?, NULL, ?, ?, ?)`,
-      ).run(id, fields.assistantId, fields.title ?? '新会话', fields.kind ?? 'work', ts, ts);
+        `INSERT INTO conversations
+           (id, assistant_id, title, last_message_at, kind, project_id, pinned, archived_at,
+            created_at, updated_at)
+         VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        fields.assistantId,
+        fields.title ?? '新会话',
+        fields.kind ?? 'work',
+        fields.projectId ?? null,
+        fields.pinned ? 1 : 0,
+        fields.archivedAt ?? null,
+        ts,
+        ts,
+      );
       return this.findById(id)!;
     },
 
@@ -57,6 +88,42 @@ export function createConversationRepository(db: DatabaseInstance) {
            LIMIT ?`,
         )
         .all(...params, limit) as ConversationRow[];
+      return rows.map(mapConversation);
+    },
+
+    /** v7.40：按项目 / 未分组 / 标题搜索 / 归档过滤 / 置顶优先 / 分页查询 */
+    query(options: ConversationListOptions = {}): Conversation[] {
+      const clauses: string[] = [];
+      const params: Array<string | number> = [];
+      if (options.assistantId) {
+        clauses.push('assistant_id = ?');
+        params.push(options.assistantId);
+      }
+      if (options.kind) {
+        clauses.push('kind = ?');
+        params.push(options.kind);
+      }
+      if (options.projectId === null) {
+        clauses.push('project_id IS NULL');
+      } else if (typeof options.projectId === 'string') {
+        clauses.push('project_id = ?');
+        params.push(options.projectId);
+      }
+      if (options.q?.trim()) {
+        clauses.push("LOWER(title) LIKE LOWER(?) ESCAPE '\\'");
+        params.push(`%${escapeLike(options.q.trim())}%`);
+      }
+      if (!options.includeArchived) clauses.push('archived_at IS NULL');
+      const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+      const limit = Math.min(Math.max(options.limit ?? 100, 1), 200);
+      const offset = Math.max(options.offset ?? 0, 0);
+      const rows = db
+        .prepare(
+          `SELECT * FROM conversations ${where}
+           ORDER BY pinned DESC, last_message_at IS NULL, last_message_at DESC, created_at DESC, id DESC
+           LIMIT ? OFFSET ?`,
+        )
+        .all(...params, limit, offset) as ConversationRow[];
       return rows.map(mapConversation);
     },
 
@@ -103,6 +170,34 @@ export function createConversationRepository(db: DatabaseInstance) {
       db.prepare(
         `UPDATE conversations SET last_message_at = ?, updated_at = ? WHERE id = ?`,
       ).run(when, when, id);
+    },
+
+    /** v7.40：项目归属（null=移出项目） */
+    setProject(id: string, projectId: string | null): Conversation | null {
+      db.prepare('UPDATE conversations SET project_id = ?, updated_at = ? WHERE id = ?').run(
+        projectId,
+        nowIso(),
+        id,
+      );
+      return this.findById(id);
+    },
+
+    setPinned(id: string, pinned: boolean): Conversation | null {
+      db.prepare('UPDATE conversations SET pinned = ?, updated_at = ? WHERE id = ?').run(
+        pinned ? 1 : 0,
+        nowIso(),
+        id,
+      );
+      return this.findById(id);
+    },
+
+    setArchivedAt(id: string, archivedAt: string | null): Conversation | null {
+      db.prepare('UPDATE conversations SET archived_at = ?, updated_at = ? WHERE id = ?').run(
+        archivedAt,
+        nowIso(),
+        id,
+      );
+      return this.findById(id);
     },
 
     /** v2.20：写会话级模型覆盖（null=清空，回落助手/系统默认） */

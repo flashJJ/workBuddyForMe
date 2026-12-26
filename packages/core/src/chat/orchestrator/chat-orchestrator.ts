@@ -57,7 +57,9 @@ export function createChatOrchestrator(deps: ServiceDeps) {
         if (input.forceFallback) {
           target = resolveForcedFallbackTarget(deps, assistant, target.model, existing?.id ?? null);
         }
-        conversationId = existing?.id ?? conversations.create(assistant.id).id;
+        conversationId =
+          existing?.id ??
+          conversations.create(assistant.id, undefined, 'work', input.projectId ?? null).id;
         if (!existing) target = resolveChatTarget(deps, assistant, conversations.get(conversationId).modelId);
         ({ userContent } = prepareUserTurn({
           conversationId,

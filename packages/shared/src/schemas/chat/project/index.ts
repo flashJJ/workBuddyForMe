@@ -1,0 +1,44 @@
+import { z } from 'zod';
+
+/** v7.40：项目约定长度上限（仅约定 / 背景数据，不授予权限） */
+export const PROJECT_INSTRUCTIONS_MAX = 2000;
+
+const projectName = z.string().trim().min(1, '项目名称不能为空').max(60, '项目名称最多 60 字符');
+const projectEmoji = z.string().trim().max(16).nullable().optional();
+const projectColor = z.string().trim().max(32).nullable().optional();
+const projectDescription = z.string().trim().max(500, '项目描述最多 500 字符').optional();
+const projectInstructions = z
+  .string()
+  .trim()
+  .max(PROJECT_INSTRUCTIONS_MAX, `项目指令最多 ${PROJECT_INSTRUCTIONS_MAX} 字符`)
+  .optional();
+const projectDefaultAssistant = z.string().trim().min(1).nullable().optional();
+const projectKnowledgeIds = z.array(z.string().trim().min(1)).max(20, '最多绑定 20 个知识库').optional();
+
+export const projectCreateSchema = z.object({
+  name: projectName,
+  emoji: projectEmoji,
+  color: projectColor,
+  description: projectDescription,
+  instructions: projectInstructions,
+  defaultAssistantId: projectDefaultAssistant,
+  knowledgeBaseIds: projectKnowledgeIds,
+  pinned: z.boolean().optional(),
+  archivedAt: z.string().trim().nullable().optional(),
+});
+export type ProjectCreateInput = z.infer<typeof projectCreateSchema>;
+
+export const projectUpdateSchema = z
+  .object({
+    name: projectName.optional(),
+    emoji: projectEmoji,
+    color: projectColor,
+    description: projectDescription,
+    instructions: projectInstructions,
+    defaultAssistantId: projectDefaultAssistant,
+    knowledgeBaseIds: projectKnowledgeIds,
+    pinned: z.boolean().optional(),
+    archivedAt: z.string().trim().nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, '至少提供一个更新字段');
+export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;

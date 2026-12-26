@@ -13,6 +13,8 @@ export const POST = defineRoute(async ({ request, services }) => {
   const input = parseBody(chatRequestSchema, await readJsonBody(request));
   // 在打开 SSE 前完成存在性校验，使 404/422 走统一 JSON 错误
   services.assistants.get(input.assistantId);
+  // v7.40：仅新建会话时校验项目归属；已有会话忽略请求体 projectId
+  if (!input.conversationId && input.projectId) services.projects.get(input.projectId);
 
   const retriever = createRagRetriever({ db: services.db, cipher: services.cipher });
   const events = services.orchestrator.streamChat({

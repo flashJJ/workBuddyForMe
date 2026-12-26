@@ -73,6 +73,7 @@ import { migrateV071 } from './v071-meeting-story-recall';
 import { migrateV072 } from './v072-meeting-turn-runtime';
 import { migrateV073 } from './v073-meeting-knowledge';
 import { migrateV074 } from './v074-motion-performance';
+import { migrateV075 } from './v075-projects';
 
 interface Migration {
   version: number;
@@ -405,11 +406,8 @@ const MIGRATIONS: Migration[] = [
     description: 'v7.3: 会议知识授权、来源与调用元数据（纯加法）',
     up: migrateV073,
   },
-  {
-    version: 74,
-    description: 'v7.71: 动作稳定身份、指纹与表现元数据（纯加法）',
-    up: migrateV074,
-  },
+  { version: 74, description: 'v7.71: 动作稳定身份、指纹与表现元数据（纯加法）', up: migrateV074 },
+  { version: 75, description: 'v7.40: 项目成册 projects 表 + conversations 项目/置顶/归档列（纯加法）', up: migrateV075 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0;

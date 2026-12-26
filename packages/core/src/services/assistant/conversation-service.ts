@@ -17,9 +17,11 @@ import {
   createConversationRepository,
   createMessageRepository,
   createModelRepository,
+  createProjectRepository,
   createSettingsRepository,
   createStagePlanRepository,
   createTaskCheckpointRepository,
+  type ConversationListOptions,
 } from '@wbfm/database';
 import type { ServiceDeps } from '../base/deps';
 import { createConversationOverrides } from './overrides/conversation-overrides';
@@ -44,6 +46,7 @@ export function createConversationService(deps: ServiceDeps) {
   const assistants = createAssistantRepository(db);
   const cards = createCharacterCardRepository(db);
   const conversations = createConversationRepository(db);
+  const projects = createProjectRepository(db);
   const messages = createMessageRepository(db);
   const stagePlans = createStagePlanRepository(db);
   const conversationFacts = createConversationFactRepository(db);
@@ -76,9 +79,14 @@ export function createConversationService(deps: ServiceDeps) {
       assistantId: string,
       title?: string,
       kind: 'work' | 'pet' = 'work',
+      projectId?: string | null,
     ): Conversation {
       const assistant = assistants.findById(assistantId);
       if (!assistant) throw ApiError.validation(`助手不存在：${assistantId}`);
+      if (projectId) {
+        if (kind === 'pet') throw ApiError.validation('私聊会话不能归属项目');
+        if (!projects.findById(projectId)) throw ApiError.validation(`项目不存在：${projectId}`);
+      }
       // v6.3 M4：私聊同助手幂等复用；不复制工作台阶段计划/模型覆盖
       if (kind === 'pet') {
         const existing = conversations.findPet(assistantId);
@@ -92,7 +100,12 @@ export function createConversationService(deps: ServiceDeps) {
         assistant.stagePlan ??
         (assistant.cardId ? cards.findById(assistant.cardId)?.stagePlan ?? null : null);
       return db.transaction(() => {
-        const conversation = conversations.create({ assistantId, title, kind });
+        const conversation = conversations.create({
+          assistantId,
+          title,
+          kind,
+          projectId: projectId ?? null,
+        });
         if (!plan) return conversation;
         stagePlans.upsert(conversation.id, plan);
         const active =
@@ -110,13 +123,32 @@ export function createConversationService(deps: ServiceDeps) {
         .map((conversation) => withOverrides(conversation, readBudgets(), fallbacks));
     },
 
+    /** v7.40：会话列按项目 / 未分组 / 标题搜索 / 归档 / 分页查询 */
+    listQuery(options: ConversationListOptions): Conversation[] {
+      const fallbacks = overridesStore.readFallbackOverrides();
+      return conversations
+        .query(options)
+        .map((conversation) => withOverrides(conversation, readBudgets(), fallbacks));
+    },
+
     get(id: string): Conversation {
       return withOverrides(requireConversation(id));
     },
 
-    /** v4.18：标题与 token 预算合并更新；v4.19：会话级备用模型覆盖（null=清除） */
+    /** v4.18：标题与 token 预算合并更新；v4.19：备用模型；v7.40：项目 / 置顶 / 归档 */
     update(id: string, input: ConversationUpdateInput): Conversation {
-      requireConversation(id);
+      const current = requireConversation(id);
+      if (input.projectId !== undefined) {
+        if (input.projectId !== null) {
+          if (current.kind === 'pet') throw ApiError.validation('私聊会话不能归属项目');
+          if (!projects.findById(input.projectId)) {
+            throw ApiError.validation(`项目不存在：${input.projectId}`);
+          }
+        }
+        conversations.setProject(id, input.projectId);
+      }
+      if (input.pinned !== undefined) conversations.setPinned(id, input.pinned);
+      if (input.archivedAt !== undefined) conversations.setArchivedAt(id, input.archivedAt);
       if (input.title !== undefined) conversations.rename(id, input.title);
       if (input.tokenBudget !== undefined) {
         overridesStore.setBudget(id, input.tokenBudget);

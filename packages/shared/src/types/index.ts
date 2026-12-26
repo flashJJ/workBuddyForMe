@@ -70,6 +70,7 @@ export type {
   SkillInfo,
   Timestamped,
 } from './domain';
+export type { Project, ProjectSummary } from './projects';
 export {
   RUN_OUTCOMES,
   RUN_GRAPH_ROOT_KINDS,

@@ -21,6 +21,10 @@ export interface ConversationRow {
   model_id?: string | null;
   /** v6.3 M4：会话两态（v067；老库结果集缺列时回落 work） */
   kind?: string | null;
+  /** v7.40：项目归属 / 置顶 / 归档（v075；老库结果集缺列时回落 null/false/null） */
+  project_id?: string | null;
+  pinned?: number | null;
+  archived_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -54,6 +58,9 @@ export function mapConversation(row: ConversationRow): Conversation {
     summaryTurns: row.summary_turns ?? 0,
     modelId: row.model_id ?? null,
     kind: row.kind === 'pet' ? 'pet' : 'work',
+    projectId: row.project_id ?? null,
+    pinned: row.pinned === 1,
+    archivedAt: row.archived_at ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
