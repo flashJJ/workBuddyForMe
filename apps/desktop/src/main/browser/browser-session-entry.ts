@@ -16,6 +16,8 @@ export interface BrowserSessionEntry {
   runId: string;
   partition: string;
   window: BrowserWindow;
+  /** v7.38 P0-4：打开时的域名规则；click/type 动作前按当前 URL 复核 */
+  rules: BrowserDomainRules;
   blocked: { domain?: string; reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED' } | null;
   /** v7.9 Task 4：导航/大 DOM 变更递增；elementRef 前缀绑定该代际。 */
   pageGeneration: number;
@@ -34,6 +36,8 @@ export function createBrowserSessionEntry(
   const ses = session.fromPartition(partition);
   ses.on('will-download', (event) => event.preventDefault());
   ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  // v7.38 P0-4：权限「检查」也一律拒绝（不只拦请求）
+  ses.setPermissionCheckHandler(() => false);
 
   const window = new BrowserWindow({
     show: true,
@@ -48,7 +52,7 @@ export function createBrowserSessionEntry(
     },
   });
   const entry: BrowserSessionEntry = {
-    runId: request.runId, partition, window, blocked: null, pageGeneration: 1, lastSignature: null,
+    runId: request.runId, partition, window, rules, blocked: null, pageGeneration: 1, lastSignature: null,
   };
   const guard = (target: string): boolean => {
     const check = evaluateBrowserUrl(target, rules);

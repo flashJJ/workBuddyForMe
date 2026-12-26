@@ -151,6 +151,7 @@ export function buildBrowserObservation(
       rect: element.rect,
       visible: element.visible,
       ...(element.disabled !== undefined ? { disabled: element.disabled } : {}),
+      ...(element.masked ? { masked: true } : {}),
       spatialRect,
     };
   });

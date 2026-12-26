@@ -40,6 +40,15 @@ export function createBrowserOpenTool(client: ComputerChannelClient): Tool {
       let safeUrl: URL;
       try {
         safeUrl = assertSafeUrlLiteral(args.url);
+        // v7.38 P0-4：与 desktop evaluateBrowserUrl 同口径拒绝内嵌凭据 URL
+        if (safeUrl.username || safeUrl.password) {
+          auditBlocked(ctx, 'URL_REJECTED');
+          return {
+            ok: false,
+            output: `${BROWSER_BLOCKED_OUTPUT}（拒绝含内嵌账号密码的 URL）`,
+            summary: '网页目标被拒绝',
+          };
+        }
         const host = safeUrl.hostname.replace(/^\[|\]$/g, '');
         // 域名需 DNS 校验；IP 字面量已在 assertSafeUrlLiteral 中判定
         if (ipv4ToInt(host) === null && !host.includes(':')) await resolveAndAssertHost(host);

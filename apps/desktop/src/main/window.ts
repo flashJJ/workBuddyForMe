@@ -4,6 +4,7 @@ import type { AppWindowRole } from '@wbfm/shared/pet';
 import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { resolvePreloadPath } from './config';
+import { attachAppOriginGuard } from './navigation/app-origin-guard';
 import { loadWithDevRetry } from './wait-for-server';
 import {
   ensureVisibleWindowState,
@@ -122,6 +123,9 @@ export function createMainWindow(
   win.once('ready-to-show', () => {
     if (!options.deferShow) revealMainWindow(win, userDataDir);
   });
+
+  // v7.38 P0-3：主窗只允许停留在应用同源
+  attachAppOriginGuard(win.webContents, boot?.url ?? url);
 
   win.webContents.setWindowOpenHandler(({ url: target }) => {
     if (target.startsWith('http://') || target.startsWith('https://')) {

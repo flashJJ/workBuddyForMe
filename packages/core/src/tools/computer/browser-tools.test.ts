@@ -7,6 +7,7 @@ import {
   createBrowserOpenTool,
   createBrowserReadTool,
   createBrowserSnapshotTool,
+  createBrowserTypeTool,
   createBrowserTools,
 } from './browser-tools';
 
@@ -116,6 +117,30 @@ describe('隔离网页工具（v2.13 M5）', () => {
 
     const file = await tool.run({ url: 'file:///C:/secret.txt' }, ctx());
     expect(file.ok).toBe(false);
+  });
+
+  it('v7.38 P0-4：内嵌凭据 URL 在 core 侧拒绝，敏感字段写入错误映射为可读中文', async () => {
+    const audits: string[] = [];
+    const { client, calls } = fakeClient();
+    const open = await createBrowserOpenTool(client).run(
+      { url: 'https://user:pass@8.8.8.8/login' },
+      ctx({ governanceAudit: (input) => audits.push(input.reasonCode) }),
+    );
+    expect(open.ok).toBe(false);
+    expect(open.output).toContain('内嵌账号密码');
+    expect(audits).toContain('URL_REJECTED');
+    expect(calls).toHaveLength(0);
+
+    const sensitive = fakeClient({
+      browserType: (async () => ({ ok: false, error: 'SENSITIVE_FIELD' })) as never,
+    });
+    const typed = await createBrowserTypeTool(sensitive.client).run(
+      { value: 'secret', selector: 'input[type=password]' },
+      ctx(),
+    );
+    expect(typed.ok).toBe(false);
+    expect(typed.output).toContain('敏感字段');
+    expect(typed.summary).toContain('SENSITIVE_FIELD');
   });
 
   it('browser_open 传递 runId 与域名规则并返回域名与哈希', async () => {

@@ -12,6 +12,11 @@ import type {
 } from '@wbfm/shared/schemas';
 import { evaluateBrowserUrl } from './browser-guard';
 import {
+  buildBrowserTypeScript,
+  interpretBrowserTypeResult,
+  verifyBrowserActionUrl,
+} from './browser-action-guard';
+import {
   observeBrowserWindow,
   type BrowserSessionManagerOptions,
 } from './browser-observe-run';
@@ -59,6 +64,10 @@ export function createBrowserSessionManager(
     if (!entry) return Promise.resolve(fallback('NO_SESSION'));
     return action(entry);
   };
+
+  /** v7.38 P0-4：动作执行前按当前页面 URL 复核打开时的域名/协议/私网规则 */
+  const verifyCurrentUrl = (entry: BrowserSessionEntry) =>
+    verifyBrowserActionUrl(entry.window.webContents.getURL(), entry.rules);
 
   return {
     async open(request) {
@@ -136,7 +145,8 @@ export function createBrowserSessionManager(
 
     click(request) {
       return withEntry<BrowserActionResponse>(request.runId, () => ({ ok: false, error: 'NO_SESSION' }), async (entry) => {
-        const info = urlInfo(entry.window.webContents.getURL());
+        const { blocked, info } = verifyCurrentUrl(entry);
+        if (blocked) return { ok: false, error: blocked, ...info };
         const matched = await entry.window.webContents.executeJavaScript(
           `((selector, text) => {
             const find = () => {
@@ -157,25 +167,13 @@ export function createBrowserSessionManager(
 
     type(request) {
       return withEntry<BrowserActionResponse>(request.runId, () => ({ ok: false, error: 'NO_SESSION' }), async (entry) => {
-        const info = urlInfo(entry.window.webContents.getURL());
-        const matched = await entry.window.webContents.executeJavaScript(
-          `((selector, text, value, clear) => {
-            const find = () => {
-              if (selector) return document.querySelector(selector);
-              const nodes = Array.from(document.querySelectorAll('input,textarea'));
-              return nodes.find((node) => ((node.placeholder || node.getAttribute('aria-label') || '').includes(text)));
-            };
-            const target = find();
-            if (!target) return false;
-            target.focus();
-            target.value = clear ? value : (target.value || '') + value;
-            target.dispatchEvent(new Event('input', { bubbles: true }));
-            target.dispatchEvent(new Event('change', { bubbles: true }));
-            return true;
-          })(${JSON.stringify(request.selector ?? null)}, ${JSON.stringify(request.text ?? '')}, ${JSON.stringify(request.value)}, ${request.clear ? 'true' : 'false'})`,
+        const { blocked, info } = verifyCurrentUrl(entry);
+        if (blocked) return { ok: false, error: blocked, ...info };
+        const result = await entry.window.webContents.executeJavaScript(
+          buildBrowserTypeScript(request),
           true,
         );
-        return { ok: true, matched: Boolean(matched), ...info };
+        return interpretBrowserTypeResult(result, info);
       });
     },
 

@@ -104,6 +104,7 @@ export const zhChat = {
     allowAlways: '一直允许',
     allowTaskTitle: '本对话内该工具后续调用不再询问',
     taskUnavailableTitle: '对话建立后可用',
+    gestureRequired: '为防止误触或代答，请直接用鼠标点击允许按钮确认。',
   },
   localSearchStart: zhLocalSearchStart,  proactive: {
     label: '{name} 主动搭话',
@@ -216,6 +217,7 @@ export const enChat = {
     allowAlways: 'Always allow',
     allowTaskTitle: 'Do not ask again for this tool in this conversation',
     taskUnavailableTitle: 'Available once the conversation is created',
+    gestureRequired: 'To prevent accidental or scripted approval, confirm by clicking the allow button directly with the mouse.',
   },
   localSearchStart: enLocalSearchStart,
   proactive: {

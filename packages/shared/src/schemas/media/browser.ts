@@ -82,7 +82,9 @@ export type BrowserErrorCode =
   | 'NAVIGATION_BLOCKED'
   | 'NO_SESSION'
   | 'LOAD_FAILED'
-  | 'OBSERVE_FAILED';
+  | 'OBSERVE_FAILED'
+  /** v7.38 P0-4：目标为密码/支付/验证码等敏感字段，拒绝写入 */
+  | 'SENSITIVE_FIELD';
 
 export interface BrowserOpenResponse {
   ok: boolean;
@@ -139,6 +141,8 @@ export interface BrowserObserveElement {
   rect: { x: number; y: number; width: number; height: number };
   visible: boolean;
   disabled?: boolean;
+  /** v7.38 P0-4：密码/支付/验证码等敏感字段已遮罩（名称固定为 [已遮罩]） */
+  masked?: boolean;
   spatialRect?: SpatialRect | null;
 }
 

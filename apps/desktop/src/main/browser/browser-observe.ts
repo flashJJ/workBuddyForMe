@@ -3,6 +3,7 @@ import {
   BROWSER_OBSERVE_NAME_MAX,
   BROWSER_OBSERVE_TEXT_MAX,
 } from '@wbfm/shared/schemas';
+import { SENSITIVE_FIELD_MASK, SENSITIVE_AUTOCOMPLETE_PATTERN, SENSITIVE_FIELD_NAME_PATTERN } from './browser-guard';
 
 /** v7.9 Task 4：隔离浏览器只读 DOM/ARIA 观察（原始结构归一化、大变更判定与只读注入脚本）。 */
 
@@ -13,6 +14,7 @@ interface RawObservedElement {
   rect: { x: number; y: number; width: number; height: number };
   visible: boolean;
   disabled?: boolean;
+  masked?: boolean;
   weakPath: string;
 }
 
@@ -79,6 +81,7 @@ export function normalizeRawObservation(raw: unknown): RawBrowserObservation | n
     const rect = rectOf(element.rect);
     if (!rect) return null;
     if (element.disabled !== undefined && typeof element.disabled !== 'boolean') return null;
+    if (element.masked !== undefined && typeof element.masked !== 'boolean') return null;
     if (element.textSummary !== undefined && typeof element.textSummary !== 'string') return null;
     elements.push({
       role: cleanText(element.role, ROLE_MAX).toLowerCase(),
@@ -86,6 +89,7 @@ export function normalizeRawObservation(raw: unknown): RawBrowserObservation | n
       ...(element.textSummary ? { textSummary: cleanText(element.textSummary, BROWSER_OBSERVE_TEXT_MAX) } : {}),
       rect, visible: element.visible,
       ...(element.disabled !== undefined ? { disabled: element.disabled } : {}),
+      ...(element.masked === true ? { masked: true } : {}),
       weakPath: element.weakPath.slice(0, WEAK_PATH_MAX),
     });
   }
@@ -134,6 +138,12 @@ export function buildBrowserObserveScript(maxElements: number): string {
   const skipTags = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, META: 1, LINK: 1, HEAD: 1 };
   const structural = { navigation: 1, main: 1, form: 1, table: 1, list: 1, dialog: 1, banner: 1, contentinfo: 1 };
   const clean = (value, max) => String(value == null ? '' : value).replace(/\\s+/g, ' ').trim().slice(0, max);
+  const sensitiveAuto = new RegExp(${JSON.stringify(SENSITIVE_AUTOCOMPLETE_PATTERN.source)}, 'i');
+  const sensitiveName = new RegExp(${JSON.stringify(SENSITIVE_FIELD_NAME_PATTERN.source)}, 'i');
+  const isSensitive = (el) => el.tagName === 'INPUT' && (
+    (el.getAttribute('type') || '').toLowerCase() === 'password' ||
+    sensitiveAuto.test(el.getAttribute('autocomplete') || '') ||
+    sensitiveName.test((el.getAttribute('name') || '') + ' ' + (el.id || '')));
   const roleOf = (el) => {
     const explicit = clean(el.getAttribute('role'), 40).toLowerCase().split(' ')[0];
     if (explicit) return explicit;
@@ -205,11 +215,13 @@ export function buildBrowserObserveScript(maxElements: number): string {
       const role = roleOf(el);
       if (role) {
         const rect = el.getBoundingClientRect();
-        const textSummary = textOf(el, role);
+        const sensitive = isSensitive(el);
+        const textSummary = sensitive ? '' : textOf(el, role);
         elements.push({
           role,
-          name: nameOf(el, role),
+          name: sensitive ? ${JSON.stringify(SENSITIVE_FIELD_MASK)} : nameOf(el, role),
           ...(textSummary ? { textSummary } : {}),
+          ...(sensitive ? { masked: true } : {}),
           rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
           visible: visibleOf(el, rect),
           ...(el.disabled || el.getAttribute('aria-disabled') === 'true' ? { disabled: true } : {}),

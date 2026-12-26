@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/render';
 import { ToolConfirmDialog } from './tool-confirm-dialog';
@@ -133,6 +133,29 @@ describe('ToolConfirmDialog 能力安装详情（v2.30）', () => {
       />,
     );
     expect(screen.queryByTestId('capability-install-details')).not.toBeInTheDocument();
+  });
+});
+
+describe('ToolConfirmDialog v7.38 审批手势绑定', () => {
+  const baseProps = {
+    open: true,
+    tool: 'mouse_click',
+    permission: 'danger' as const,
+    argsSummary: '{}',
+    submitting: false,
+    taskScopeAvailable: true,
+    onOpenChange: () => undefined,
+  };
+
+  it('程序化点击允许按钮不提交，且展示手势确认提示', () => {
+    const onSubmit = vi.fn(async () => true);
+    renderWithProviders(<ToolConfirmDialog {...baseProps} onSubmit={onSubmit} />);
+    expect(screen.getByTestId('tool-confirm-gesture-hint').textContent).toContain('鼠标');
+
+    fireEvent.click(screen.getByRole('button', { name: '本次允许' }));
+    fireEvent.click(screen.getByRole('button', { name: '本任务内允许' }));
+    fireEvent.click(screen.getByRole('button', { name: '一直允许' }));
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
 

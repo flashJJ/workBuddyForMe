@@ -23,9 +23,11 @@ export function noSession(): ToolResult {
 
 export function browserFailure(error: string | undefined, domain?: string): ToolResult {
   const text =
-    error === 'NAVIGATION_BLOCKED' || error === 'URL_REJECTED'
-      ? `${BROWSER_BLOCKED_OUTPUT}${domain ? `（${domain}）` : ''}`
-      : `网页操作失败：${error ?? '未知错误'}`;
+    error === 'SENSITIVE_FIELD'
+      ? '隔离网页不向密码、支付或验证码等敏感字段写入内容；请由用户本人操作该字段。'
+      : error === 'NAVIGATION_BLOCKED' || error === 'URL_REJECTED'
+        ? `${BROWSER_BLOCKED_OUTPUT}${domain ? `（${domain}）` : ''}`
+        : `网页操作失败：${error ?? '未知错误'}`;
   return { ok: false, output: text, summary: `网页操作失败（${error ?? 'unknown'}）` };
 }
 

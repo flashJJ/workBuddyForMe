@@ -6,6 +6,7 @@
 import { BrowserWindow, screen } from 'electron';
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { DEV_SERVER_URL, resolvePreloadPath } from '../config';
+import { attachAppOriginGuard } from '../navigation/app-origin-guard';
 import { ensureVisibleWindowState } from '../window-state';
 import type { WindowBootInfo } from '../window';
 import type { StageBounds } from './stage-state';
@@ -96,6 +97,8 @@ export function createStageWindow(
 ): BrowserWindow {
   const baseUrl = boot?.url ?? DEV_SERVER_URL;
   const win = new BrowserWindow(buildStageWindowOptions(boot, fullscreen, bounds));
+  // v7.38 P0-3：舞台窗只允许停留在应用同源
+  attachAppOriginGuard(win.webContents, baseUrl);
   win.once('ready-to-show', () => {
     if (!win.isDestroyed()) win.show();
   });

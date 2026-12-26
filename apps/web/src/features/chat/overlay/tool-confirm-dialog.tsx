@@ -14,6 +14,13 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import {
+  createGestureBinding,
+  readGestureSelection,
+  type GestureBinding,
+} from './tool-confirm/gesture-binding';
+
+type GestureAction = 'once' | 'task' | 'always';
 
 interface Props {
   open: boolean;
@@ -67,6 +74,50 @@ export function ToolConfirmDialog({ open, tool, permission, argsSummary, details
   const handleAllowAlways = async () => {
     await onSubmit('allow', 'assistant');
   };
+
+  // v7.38 P0-1：允许类按钮要求真实指针手势（v7.38 候选 27）；拒绝保持普通点击。
+  const bindingsRef = React.useRef<Partial<Record<GestureAction, GestureBinding>>>({});
+  const bindingOf = (key: GestureAction): GestureBinding => {
+    let binding = bindingsRef.current[key];
+    if (!binding) {
+      binding = createGestureBinding();
+      bindingsRef.current[key] = binding;
+    }
+    return binding;
+  };
+  const resetGestures = React.useCallback(() => {
+    Object.values(bindingsRef.current).forEach((binding) => binding?.cancel());
+  }, []);
+  React.useEffect(() => {
+    if (!open) resetGestures();
+  }, [open, resetGestures]);
+  React.useEffect(() => {
+    resetGestures();
+  }, [tool, argsSummary, resetGestures]);
+
+  const gestureHandlers = (key: GestureAction, run: () => Promise<void> | void) => ({
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+      const native = event.nativeEvent as PointerEvent;
+      bindingOf(key).begin({
+        isTrusted: native.isTrusted,
+        button: native.button,
+        ...(typeof native.pointerId === 'number' ? { pointerId: native.pointerId } : {}),
+        selection: readGestureSelection(),
+      });
+    },
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+      const native = event.nativeEvent as MouseEvent & { pointerId?: number };
+      const accepted = bindingOf(key).accept({
+        isTrusted: native.isTrusted,
+        button: event.button,
+        detail: event.detail,
+        ...(typeof native.pointerId === 'number' ? { pointerId: native.pointerId } : {}),
+        selection: readGestureSelection(),
+      });
+      if (!accepted) return;
+      void run();
+    },
+  });
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v && !submitting) onOpenChange(false); }}>
@@ -155,17 +206,29 @@ export function ToolConfirmDialog({ open, tool, permission, argsSummary, details
           )}
         </div>
         <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end">
+          <p
+            data-testid="tool-confirm-gesture-hint"
+            className="w-full text-xs text-muted-foreground sm:mr-auto sm:self-center"
+          >
+            {t('chat.toolConfirm.gestureRequired')}
+          </p>
           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={handleDeny} disabled={submitting}>
             {t('chat.toolConfirm.deny')}
           </Button>
-          <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={handleAllowOnce} disabled={submitting}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full sm:w-auto"
+            {...gestureHandlers('once', handleAllowOnce)}
+            disabled={submitting}
+          >
             {t('chat.toolConfirm.allowOnce')}
           </Button>
           <Button
             type="button"
             variant="secondary"
             className="w-full sm:w-auto"
-            onClick={handleAllowTask}
+            {...gestureHandlers('task', handleAllowTask)}
             disabled={submitting || !taskScopeAvailable}
             title={
               taskScopeAvailable
@@ -176,7 +239,12 @@ export function ToolConfirmDialog({ open, tool, permission, argsSummary, details
             {t('chat.toolConfirm.allowTask')}
           </Button>
           {!hideAllowAlways && (
-            <Button type="button" className="w-full sm:w-auto" onClick={handleAllowAlways} disabled={submitting}>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              {...gestureHandlers('always', handleAllowAlways)}
+              disabled={submitting}
+            >
               {t('chat.toolConfirm.allowAlways')}
             </Button>
           )}

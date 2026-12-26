@@ -6,6 +6,7 @@ import {
   normalizeRawObservation,
   type RawBrowserObservation,
 } from './browser-observe';
+import { isSensitiveFieldDescriptor } from './browser-guard';
 import { buildBrowserObservation, mapViewportRectToSpatial } from './browser-observe-map';
 
 const geometry: DisplayGeometrySnapshot = {
@@ -99,6 +100,46 @@ describe('browser observe normalization', () => {
       'location.href', 'location.assign', 'window.open(', '.innerHTML =',
     ]) expect(script).not.toContain(forbidden);
     expect(buildBrowserObserveScript(0)).toContain('const maxElements = 1;');
+  });
+
+  it('v7.38 P0-4：敏感字段判定与观察遮罩透传 masked', () => {
+    expect(isSensitiveFieldDescriptor({ tagName: 'INPUT', type: 'password' })).toBe(true);
+    expect(isSensitiveFieldDescriptor({ tagName: 'input', autocomplete: 'cc-number' })).toBe(true);
+    expect(isSensitiveFieldDescriptor({ tagName: 'INPUT', autocomplete: 'one-time-code' })).toBe(true);
+    expect(isSensitiveFieldDescriptor({ tagName: 'INPUT', name: 'user_password' })).toBe(true);
+    expect(isSensitiveFieldDescriptor({ tagName: 'INPUT', id: 'credit-card-number' })).toBe(true);
+    expect(isSensitiveFieldDescriptor({ tagName: 'INPUT', name: 'email', type: 'email' })).toBe(false);
+    expect(isSensitiveFieldDescriptor({ tagName: 'TEXTAREA', name: 'password' })).toBe(false);
+
+    const script = buildBrowserObserveScript(10);
+    expect(script).toContain('isSensitive');
+    expect(script).toContain('[已遮罩]');
+    expect(script).toContain('masked: true');
+
+    const normalized = normalizeRawObservation({
+      ...raw,
+      elements: [{
+        role: 'textbox', name: '[已遮罩]', masked: true, visible: true,
+        rect: { x: 1, y: 2, width: 3, height: 4 }, weakPath: '0/1/4',
+      }],
+    });
+    expect(normalized).not.toBeNull();
+    expect(normalized!.elements[0]).toMatchObject({ name: '[已遮罩]', masked: true });
+    expect(normalizeRawObservation({
+      ...raw,
+      elements: [{ ...raw.elements[0], masked: 'yes' }],
+    })).toBeNull();
+
+    const built = buildBrowserObservation(raw, {
+      maxElements: 5, frameId: 'main', pageGeneration: 1, runId: 'run-1', urlHash: 'url-a',
+      now: 2000, contentBoundsDip: null, windowVisible: false, zoomFactor: 1, geometry: null,
+    });
+    expect(built.elements[0]!.masked).toBeUndefined();
+    const maskedBuilt = buildBrowserObservation(normalized!, {
+      maxElements: 5, frameId: 'main', pageGeneration: 1, runId: 'run-1', urlHash: 'url-a',
+      now: 2000, contentBoundsDip: null, windowVisible: false, zoomFactor: 1, geometry: null,
+    });
+    expect(maskedBuilt.elements[0]).toMatchObject({ name: '[已遮罩]', masked: true });
   });
 });
 

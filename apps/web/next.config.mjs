@@ -29,8 +29,19 @@ const nextConfig = {
   // 工作区 TS 源码包在 Next 编译管线中转译
   transpilePackages: ['@wbfm/shared', '@wbfm/config', '@wbfm/database', '@wbfm/ai', '@wbfm/core', '@wbfm/motion', '@wbfm/sandbox'],
   // 三席 VRM 各 25MB 左右：允许浏览器缓存，二次进入剧场不再重新下载
+  // v7.38 P0-2：全局安全响应头（防嗅探/防嵌入/来源提示/权限策略；保留麦克风给本地语音）
   async headers() {
     return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), display-capture=()' },
+        ],
+      },
       {
         source: '/vrm/models/:path*',
         headers: [

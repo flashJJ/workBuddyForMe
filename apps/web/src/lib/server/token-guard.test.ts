@@ -51,4 +51,34 @@ describe('token-guard（TR-30.1）', () => {
       delete process.env.WBFM_TOKEN;
     }
   });
+
+  it('v7.38 P0-2：query 令牌仅限 GET/HEAD，写方法必须走 header；不同长度/内容拒绝', () => {
+    process.env.WBFM_SERVER_MANAGED = '1';
+    process.env.WBFM_TOKEN = 'secret';
+    try {
+      const headQuery = new Request('http://localhost:3000/api/vrm-avatars/x/file?token=secret', {
+        method: 'HEAD',
+      });
+      expect(() => assertToken(headQuery)).not.toThrow();
+
+      const postQuery = new Request('http://localhost:3000/api/tasks?token=secret', {
+        method: 'POST',
+      });
+      expect(() => assertToken(postQuery)).toThrowError(/访问令牌/);
+
+      const postHeader = new Request('http://localhost:3000/api/tasks', {
+        method: 'POST',
+        headers: { 'x-wbfm-token': 'secret' },
+      });
+      expect(() => assertToken(postHeader)).not.toThrow();
+
+      const longer = new Request('http://localhost:3000/api/x', {
+        headers: { 'x-wbfm-token': 'secret-plus' },
+      });
+      expect(() => assertToken(longer)).toThrowError(/访问令牌/);
+    } finally {
+      delete process.env.WBFM_SERVER_MANAGED;
+      delete process.env.WBFM_TOKEN;
+    }
+  });
 });

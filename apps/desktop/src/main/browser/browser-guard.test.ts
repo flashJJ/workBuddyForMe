@@ -11,6 +11,18 @@ describe('隔离网页 URL / 域名边界（v2.13 M5）', () => {
     expect(evaluateBrowserUrl('https://example.com', OPEN).allowed).toBe(true);
   });
 
+  it('v7.38 P0-4：内嵌用户名或密码的凭据 URL 拒绝（即使域名在允许列表）', () => {
+    for (const url of [
+      'https://user:pass@example.com/page',
+      'https://user@example.com/page',
+      'http://:pass@api.example.com/',
+    ]) {
+      expect(evaluateBrowserUrl(url, { allow: ['example.com', 'api.example.com'], deny: [] }))
+        .toMatchObject({ allowed: false, reason: 'URL_REJECTED' });
+    }
+    expect(evaluateBrowserUrl('https://example.com/page', OPEN).allowed).toBe(true);
+  });
+
   it('回环 / 私网 / 链路本地地址拒绝', () => {
     for (const host of [
       'localhost',

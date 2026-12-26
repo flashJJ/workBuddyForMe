@@ -16,6 +16,7 @@ import {
   type PetHitProxy,
 } from '@wbfm/shared/pet';
 import { DEV_SERVER_URL, resolvePreloadPath } from '../config';
+import { attachAppOriginGuard } from '../navigation/app-origin-guard';
 import type { WindowBootInfo } from '../window';
 import { loadWithDevRetry } from '../wait-for-server';
 import { clampIntoDisplay, type PetState } from './pet-state';
@@ -146,6 +147,8 @@ export function createPetWindow(
     screen.getPrimaryDisplay()?.workArea ?? null,
   );
   const win = new BrowserWindow(buildPetWindowOptions(position.x, position.y, boot));
+  // v7.38 P0-3：桌宠窗只允许停留在应用同源
+  attachAppOriginGuard(win.webContents, baseUrl);
   // ⚠️ 必须在 loadURL **之前**绑 renderer 控制台转发，否则 VrmCanvas 早期日志丢失
   win.webContents.on('console-message', (_e, level, msg) => {
     const prefix = ['VERBOSE', 'INFO', 'WARN', 'ERROR'][level] ?? 'LOG';
