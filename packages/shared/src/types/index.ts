@@ -81,6 +81,8 @@ export type {
   ProjectWorkingDirectoryImportFailureCode,
   ProjectWorkingDirectoryImportItem,
   ProjectWorkingDirectoryImportResult,
+  ProjectWorkingDirectoryPreviewFailureCode,
+  ProjectWorkingDirectoryPreviewResult,
   ProjectSuggestion,
   ProjectSuggestionDecision,
   ProjectSuggestionExisting,

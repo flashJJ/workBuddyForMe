@@ -58,7 +58,7 @@ export function importProjectWorkingDirectoryEntries({
 }
 
 /** v7.49：只接受顶层普通文件名（拒绝路径分隔符 / 点段 / 超长） */
-export function isValidWorkingDirectoryImportName(name: string): boolean {
+export function isValidWorkingDirectoryFileName(name: string): boolean {
   if (!name || name.length > 255) return false;
   if (name === '.' || name === '..') return false;
   return !/[\\/\0]/.test(name);
@@ -145,7 +145,7 @@ export function importWorkingDirectoryFiles({
   if (unique.length > MAX_WORKING_DIRECTORY_IMPORT_FILES) {
     throw ApiError.validation(`单次最多导入 ${MAX_WORKING_DIRECTORY_IMPORT_FILES} 个文件`);
   }
-  if (unique.some((name) => !isValidWorkingDirectoryImportName(name))) {
+  if (unique.some((name) => !isValidWorkingDirectoryFileName(name))) {
     throw ApiError.validation('只能导入工作目录顶层的普通文件名（不允许路径分隔符）', {
       code: 'WORKSPACE_IMPORT_INVALID',
     });

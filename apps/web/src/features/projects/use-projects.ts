@@ -8,6 +8,7 @@ import type {
   ProjectSummary,
   ProjectWorkingDirectoryEntries,
   ProjectWorkingDirectoryImportResult,
+  ProjectWorkingDirectoryPreviewResult,
   ProjectWorkingDirectoryStatus,
 } from '@wbfm/shared/types';
 import type {
@@ -61,6 +62,22 @@ export function useProjectWorkingDirectoryEntries(projectId: string | null, enab
     queryFn: () =>
       apiGet<ProjectWorkingDirectoryEntries>(API.projectWorkingDirectoryEntries(projectId!)),
     enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** v7.50：项目工作目录顶层文本文件只读预览（显式点击才请求；不修改文件 / 不写库） */
+export function useProjectWorkingDirectoryPreview(
+  projectId: string | null,
+  name: string | null,
+  enabled = true,
+) {
+  return useVisibleQuery({
+    queryKey: [...QUERY_KEYS.projects, 'working-directory-preview', projectId ?? '', name ?? ''],
+    queryFn: () =>
+      apiGet<ProjectWorkingDirectoryPreviewResult>(
+        API.projectWorkingDirectoryPreview(projectId!, name!),
+      ),
+    enabled: Boolean(projectId && name) && enabled,
   });
 }
 

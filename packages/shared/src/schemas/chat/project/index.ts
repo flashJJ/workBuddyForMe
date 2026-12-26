@@ -71,6 +71,14 @@ export type ProjectWorkingDirectoryImportInput = z.infer<
   typeof projectWorkingDirectoryImportSchema
 >;
 
+/** v7.50：工作目录顶层文本文件只读预览查询（仅文件名，不接受路径） */
+export const projectWorkingDirectoryPreviewQuerySchema = z.object({
+  name: z.string().min(1).max(255),
+});
+export type ProjectWorkingDirectoryPreviewQuery = z.infer<
+  typeof projectWorkingDirectoryPreviewQuerySchema
+>;
+
 /** v7.43：项目归类 AI 只读建议响应（不自动写归属；不落库） */
 export const projectSuggestionExistingSchema = z.object({
   decision: z.literal('existing'),

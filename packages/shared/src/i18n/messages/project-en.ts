@@ -110,7 +110,7 @@ export const enProject = {
   workingDirectoryEntries: {
     show: 'Show folder entries',
     hide: 'Hide folder entries',
-    note: 'Top-level preview is read-only by default (name / type / size). Only files you explicitly select and import are read to add to a bound knowledge base; no recursion, auto-scan or permission grants.',
+    note: 'Top-level preview is read-only by default (name / type / size). File contents are read only when you explicitly preview or select files to import; no recursion, auto-scan or permission grants.',
     loading: 'Loading folder entries…',
     error: 'Failed to read folder entries. Check folder permissions or retry.',
     empty: 'This folder is empty',
@@ -121,6 +121,24 @@ export const enProject = {
       file: 'File',
       symlink: 'Symlink',
       other: 'Other',
+    },
+    preview: {
+      show: 'Preview',
+      hide: 'Hide preview',
+      title: 'File preview: {name}',
+      note: 'Read-only preview of the selected top-level text file (≤128KB UTF-8). Does not modify files, write to knowledge bases or grant permissions.',
+      loading: 'Loading file preview…',
+      error: 'Failed to load the file preview. Retry later.',
+      empty: 'This file is empty',
+      failures: {
+        not_found: 'File not found or moved',
+        not_file: 'Only top-level regular files are supported',
+        symlink: 'Symlinks cannot be previewed',
+        unsupported_type: 'Only text files can be previewed',
+        too_large: 'File exceeds the 128KB preview limit',
+        not_text: 'File is not previewable UTF-8 text',
+        failed: 'Preview failed',
+      },
     },
     import: {
       title: 'Import to knowledge base',

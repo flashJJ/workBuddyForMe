@@ -2,7 +2,12 @@
 
 import * as React from 'react';
 import type { MessageKey } from '@wbfm/shared/i18n';
-import { ALLOWED_DOC_EXTENSIONS, MAX_WORKING_DIRECTORY_IMPORT_BYTES } from '@wbfm/shared/constants';
+import {
+  ALLOWED_DOC_EXTENSIONS,
+  ALLOWED_TEXT_PREVIEW_EXTENSIONS,
+  MAX_WORKING_DIRECTORY_IMPORT_BYTES,
+  MAX_WORKING_DIRECTORY_PREVIEW_BYTES,
+} from '@wbfm/shared/constants';
 import type {
   ProjectWorkingDirectoryEntry,
   ProjectWorkingDirectoryEntryType,
@@ -14,6 +19,7 @@ import {
   ProjectWorkingDirectoryImportPanel,
   type KnowledgeBaseOption,
 } from './working-directory/project-working-directory-import-panel';
+import { ProjectWorkingDirectoryPreviewPanel } from './working-directory/project-working-directory-preview-panel';
 
 const TYPE_KEYS: Record<ProjectWorkingDirectoryEntryType, MessageKey> = {
   directory: 'project.workingDirectoryEntries.types.directory',
@@ -44,6 +50,14 @@ function isSelectableEntry(entry: ProjectWorkingDirectoryEntry): boolean {
   return ALLOWED_DOC_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
+/** v7.50：仅顶层普通文本文件且 ≤128KB 可显式点击只读预览 */
+function isPreviewableEntry(entry: ProjectWorkingDirectoryEntry): boolean {
+  if (entry.type !== 'file' || entry.size === null) return false;
+  if (entry.size > MAX_WORKING_DIRECTORY_PREVIEW_BYTES) return false;
+  const lower = entry.name.toLowerCase();
+  return ALLOWED_TEXT_PREVIEW_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
 interface Props {
   projectId: string;
   enabled: boolean;
@@ -58,9 +72,11 @@ export function ProjectWorkingDirectoryEntries({ projectId, enabled, knowledgeBa
   const { t } = useI18n();
   const [expanded, setExpanded] = React.useState(false);
   const [selected, setSelected] = React.useState<string[]>([]);
+  const [previewName, setPreviewName] = React.useState<string | null>(null);
   React.useEffect(() => {
     setExpanded(false);
     setSelected([]);
+    setPreviewName(null);
   }, [projectId, enabled]);
   const entriesQuery = useProjectWorkingDirectoryEntries(projectId, enabled && expanded);
   const data = entriesQuery.data;
@@ -78,7 +94,10 @@ export function ProjectWorkingDirectoryEntries({ projectId, enabled, knowledgeBa
     );
   };
   const handleToggle = () => {
-    if (expanded) setSelected([]);
+    if (expanded) {
+      setSelected([]);
+      setPreviewName(null);
+    }
     setExpanded((value) => !value);
   };
 
@@ -128,6 +147,7 @@ export function ProjectWorkingDirectoryEntries({ projectId, enabled, knowledgeBa
               <ul className="space-y-0.5">
                 {data.entries.map((entry) => {
                   const selectable = canImport && isSelectableEntry(entry);
+                  const previewable = isPreviewableEntry(entry);
                   return (
                     <li
                       key={entry.name}
@@ -154,8 +174,28 @@ export function ProjectWorkingDirectoryEntries({ projectId, enabled, knowledgeBa
                         ) : null}
                         <span className="truncate">{entry.name}</span>
                       </span>
-                      <span className="shrink-0 text-muted-foreground">
-                        {t(TYPE_KEYS[entry.type])} · {formatSize(entry.size)}
+                      <span className="flex shrink-0 items-center gap-1">
+                        {previewable ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 px-1 text-[10px]"
+                            data-testid={`project-overview-working-dir-preview-file-${entry.name}`}
+                            onClick={() =>
+                              setPreviewName((current) =>
+                                current === entry.name ? null : entry.name,
+                              )
+                            }
+                          >
+                            {previewName === entry.name
+                              ? t('project.workingDirectoryEntries.preview.hide')
+                              : t('project.workingDirectoryEntries.preview.show')}
+                          </Button>
+                        ) : null}
+                        <span className="text-muted-foreground">
+                          {t(TYPE_KEYS[entry.type])} · {formatSize(entry.size)}
+                        </span>
                       </span>
                     </li>
                   );
@@ -168,6 +208,13 @@ export function ProjectWorkingDirectoryEntries({ projectId, enabled, knowledgeBa
                 >
                   {t('project.workingDirectoryEntries.truncated', { count: data.entries.length })}
                 </p>
+              ) : null}
+              {previewName ? (
+                <ProjectWorkingDirectoryPreviewPanel
+                  projectId={projectId}
+                  name={previewName}
+                  onClose={() => setPreviewName(null)}
+                />
               ) : null}
               <ProjectWorkingDirectoryImportPanel
                 projectId={projectId}

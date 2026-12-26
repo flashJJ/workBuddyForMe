@@ -25,6 +25,7 @@ import { isSensitivePath, resolveWorkspacePath } from '../../../governance/works
 import { createDocumentService } from '../../knowledge/document-service';
 import type { ServiceDeps } from '../../base/deps';
 import { importProjectWorkingDirectoryEntries } from './project-working-directory-import';
+import { readProjectWorkingDirectoryPreview } from './project-working-directory-preview';
 
 /** v7.46：顶层条目预览上限（先排序后截断，避免大目录阻塞请求） */
 export const MAX_WORKING_DIRECTORY_ENTRIES = 100;
@@ -185,6 +186,9 @@ export function createProjectService(deps: ServiceDeps) {
     workingDirectoryEntries,
 
     importWorkingDirectoryEntries,
+
+    previewWorkingDirectoryFile: (id: string, name: string) =>
+      readProjectWorkingDirectoryPreview({ status: workingDirectoryStatus(id), name }),
 
     create(input: ProjectCreateInput): Project {
       validateDefaultAssistant(input.defaultAssistantId);

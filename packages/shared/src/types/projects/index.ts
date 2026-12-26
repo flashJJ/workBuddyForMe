@@ -79,6 +79,26 @@ export interface ProjectWorkingDirectoryImportResult {
   failed: number;
 }
 
+/** v7.50：工作目录顶层文本文件只读预览——失败原因码 */
+export type ProjectWorkingDirectoryPreviewFailureCode =
+  | 'not_found'
+  | 'not_file'
+  | 'symlink'
+  | 'unsupported_type'
+  | 'too_large'
+  | 'not_text'
+  | 'failed';
+
+/** v7.50：工作目录顶层文本文件只读预览结果（失败时 content=null；不修改文件 / 不写库） */
+export interface ProjectWorkingDirectoryPreviewResult {
+  name: string;
+  available: boolean;
+  code: ProjectWorkingDirectoryPreviewFailureCode | null;
+  reason: string | null;
+  size: number | null;
+  content: string | null;
+}
+
 /** v7.43：项目归类 AI 只读建议（不自动写归属；候选项目 ID 须命中白名单） */
 export type ProjectSuggestionDecision = 'existing' | 'new' | 'none';
 

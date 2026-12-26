@@ -110,7 +110,7 @@ export const zhProject = {
   workingDirectoryEntries: {
     show: '查看目录条目',
     hide: '收起目录条目',
-    note: '顶层条目预览默认只读（名称 / 类型 / 大小）；仅在勾选并点击导入时读取所选文件内容并写入项目绑定知识库；不递归、不自动扫描、不授权。',
+    note: '顶层条目预览默认只读（名称 / 类型 / 大小）；仅在显式点击预览或勾选导入时读取所选文件内容；不递归、不自动扫描、不授权。',
     loading: '正在读取目录条目…',
     error: '无法读取目录条目，请检查目录权限或稍后重试。',
     empty: '目录为空',
@@ -121,6 +121,24 @@ export const zhProject = {
       file: '文件',
       symlink: '符号链接',
       other: '其他',
+    },
+    preview: {
+      show: '预览',
+      hide: '收起预览',
+      title: '文件预览：{name}',
+      note: '只读预览所选顶层文本文件（≤128KB UTF-8）；不修改文件、不写入知识库、不授权。',
+      loading: '正在读取文件预览…',
+      error: '无法读取文件预览，请稍后重试。',
+      empty: '文件为空',
+      failures: {
+        not_found: '文件不存在或已移动',
+        not_file: '仅支持预览顶层普通文件',
+        symlink: '符号链接不支持预览',
+        unsupported_type: '仅支持预览文本文件',
+        too_large: '文件超过 128KB 预览上限',
+        not_text: '文件不是可预览的 UTF-8 文本',
+        failed: '预览失败',
+      },
     },
     import: {
       title: '导入知识库',
