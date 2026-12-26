@@ -99,6 +99,7 @@ export const zhAudit = {
     action_outcome_unknown: '动作结果未知',
     approval_resolved: '审批已处理',
     capability_bound: '能力绑定',
+    task_control_intent: '任务控制意图',
   },
   actors: {
     user: '用户',
@@ -212,6 +213,7 @@ export const enAudit = {
     action_outcome_unknown: 'Action outcome unknown',
     approval_resolved: 'Approval resolved',
     capability_bound: 'Capability bound',
+    task_control_intent: 'Task control intent',
   },
   actors: {
     user: 'User',

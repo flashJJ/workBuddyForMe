@@ -22,6 +22,8 @@ import {
 import { resolveUnlockedNickname } from '../persona-prompt';
 import { buildPlanPromptBlock } from '../../../work-plan/plan-prompt';
 import { buildCheckpointPromptBlock } from '../../../work-plan/task-checkpoint';
+import { buildProgressBlockForConversation } from '../../../task-progress';
+import { isProgressQuery } from '../../../task-control/intent';
 import { displayLevelOf, type EmotionService } from '../../../emotion/index';
 import { createSettingsService } from '../../../services/settings/settings-service';
 import { buildSelfBlock } from '../../../self/self-prompt';
@@ -105,9 +107,15 @@ export function assemblePromptBlocks(
       : null;
   const checkpoint = deps.workPlans?.activeCheckpoint(conversationId) ?? null;
   const checkpointBlock = checkpoint ? buildCheckpointPromptBlock(checkpoint) : null;
+  // v7.37：混合消息命中进度问询且当前会话/助手有活跃任务时，按需注入只读进度块（D-4）
+  const progressBlock =
+    !params.petChat && params.userQuery && isProgressQuery(params.userQuery)
+      ? buildProgressBlockForConversation(deps, { conversationId, assistantId: assistant.id })
+      : null;
   const factsBlock =
     [
       checkpointBlock,
+      progressBlock,
       buildConversationFactsBlock(
         conversations.listFacts(conversationId),
         Math.floor(contextWindow * CONTEXT_QUOTA_FACTS),

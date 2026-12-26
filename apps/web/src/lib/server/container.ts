@@ -138,7 +138,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
       });
     },
     { ownerId, onComplete: (run) => completions.completeTask(run), runControl: desktopRunControl, stopPerformance },
-  );
+  ); deps.taskRunner = taskRunner; // v7.37：任务控制意图与只读进度摘要经窄端口读取/控制活跃运行
   // v1.4：协作角色生产通道（须在 flowRunner 前构造——agent 节点执行经 startFlowNode 发起协作）
   const assistants = createAssistantsService(deps);
   // v2.17 M4：能力安装成功后回写助手白名单（下一轮 buildTools 生效）

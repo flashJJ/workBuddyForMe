@@ -183,6 +183,23 @@ export function createTaskRunnerService(
       return true;
     },
 
+    /** v7.37：运行中改口（steer）；运行不存在或已停止返回 false */
+    steer(runId, text) {
+      const entry = active.get(runId);
+      if (!entry) return false;
+      return entry.control.steer(text);
+    },
+
+    /** v7.37：只读活跃运行视图（按活跃登记顺序） */
+    listActiveRuns() {
+      const runs: TaskRunView[] = [];
+      for (const runId of active.keys()) {
+        const run = repo.getRun(runId);
+        if (run) runs.push(run);
+      }
+      return runs;
+    },
+
     stopAll() {
       const count = active.size;
       stopPetMovement();

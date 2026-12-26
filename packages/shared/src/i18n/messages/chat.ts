@@ -10,6 +10,7 @@ export const zhChat = {
   defaultAssistantName: '助手',
   currentAssistant: '当前助手',
   switchAssistantAria: '切换助手',
+  switchAssistantNotice: '已切换助手。原助手「{name}」的任务仍保留在原会话与角色名下，切回即可继续或停止。',
   localPrivateStreaming: '本地私有 · 流式输出',
   recalledMemoriesHint: '本轮参考了 {count} 条长期记忆',
   deleteConversationTitle: '删除对话',
@@ -116,6 +117,8 @@ export const enChat = {
   defaultAssistantName: 'Assistant',
   currentAssistant: 'Current assistant',
   switchAssistantAria: 'Switch assistant',
+  switchAssistantNotice:
+    'Switched assistant. Tasks from “{name}” stay in their original conversations under that assistant — switch back to continue or stop them.',
   localPrivateStreaming: 'Local and private · streaming',
   recalledMemoriesHint:
     '{count, plural, one {# long-term memory recalled this turn} other {# long-term memories recalled this turn}}',

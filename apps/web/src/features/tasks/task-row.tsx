@@ -75,7 +75,9 @@ export function TaskRow({
         <span className="text-xs text-muted-foreground">
           {t('tasks.steps', { done: displayRun.stepCount, max: displayRun.maxSteps })}
         </span>
-        <span className="text-xs text-muted-foreground">{assistantName}</span>
+        <span className="text-xs text-muted-foreground" title={t('tasks.ownerAssistant')}>
+          {assistantName}
+        </span>
         <span className="text-xs text-muted-foreground">{conversationTitle}</span>
       </button>
       {expanded && (

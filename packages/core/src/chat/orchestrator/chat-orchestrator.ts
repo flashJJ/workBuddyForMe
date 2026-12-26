@@ -11,8 +11,9 @@ import { prepareUserTurn } from '../context/turn-preparation';
 import { runProviderTurnWithModelFallback, buildModelSwitchNotice, type ModelFallbackTurnResult } from '../tools/model-fallback';
 import { runToolCallLoop } from '../tools/tool-call-loop';
 import { createProactiveTurn } from '../turns/proactive-turn';
-import { tryReminderTurn } from '../turns/reminder-turn';
 import { createEmotionGate } from '../turns/emotion-gate';
+import { tryPreTurnShortcuts } from './pre-turn-shortcuts';
+import { createTaskControlRouter } from '../../task-control';
 import type { OrchestratorEvent, StreamChatInput } from '../base/types';
 import { beginChatRunScope, createFetchDegradeTracker, normalizeFailure } from './orchestrator-helpers';
 import { checkConversationBudget } from './budget';
@@ -35,6 +36,8 @@ export function createChatOrchestrator(deps: ServiceDeps) {
   const emotion = createEmotionService(deps);
   // done 之后异步执行的旁路任务（摘要/记忆）；不阻塞响应，但保留句柄供测试与优雅关闭等待
   const backgroundJobs = createBackgroundJobRegistry();
+  // v7.37：任务控制意图路由单例（保持幂等缓存与取消待确认跨轮状态；无 taskRunner 时不拦截）
+  const taskControl = deps.taskRunner ? createTaskControlRouter({ deps, taskRunner: deps.taskRunner }) : null;
 
   return {
     /** 等待全部在途的回合后台任务完成（测试/优雅关闭用；对话响应本身不等待） */
@@ -88,16 +91,13 @@ export function createChatOrchestrator(deps: ServiceDeps) {
       }
       if (budget.warning) yield { event: 'budget_warning', data: budget.warning };
 
-      // v1.7 M5：「提醒我/叫我…」本地解析短路——建提醒或追问，零模型调用
-      const reminderEvents = await tryReminderTurn({
-        deps,
-        db: deps.db,
-        assistantId: input.assistantId,
-        assistantMessageId: assistantMessage.id,
-        userText: userContent,
+      // v1.7 M5 + v7.37：零模型调用短路（提醒 → 任务控制意图：暂停/继续/取消/改要求/查进度）
+      const shortcutEvents = await tryPreTurnShortcuts({
+        deps, db: deps.db, taskControl, assistantId: input.assistantId, conversationId,
+        assistantMessageId: assistantMessage.id, userContent,
       });
-      if (reminderEvents) {
-        for (const event of reminderEvents) yield event;
+      if (shortcutEvents) {
+        for (const event of shortcutEvents) yield event;
         return;
       }
 

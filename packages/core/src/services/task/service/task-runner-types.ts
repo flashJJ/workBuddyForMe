@@ -53,6 +53,10 @@ export interface TaskRunnerService {
   pause(runId: string): boolean;
   resume(runId: string): boolean;
   stopAll(): number;
+  /** v7.37：运行中改口（补充要求送到活跃运行，下一步观察生效）；非活跃/空文本返回 false */
+  steer(runId: string, text: string): boolean;
+  /** v7.37：只读列出当前活跃运行视图（控制意图归属校验与进度摘要共用） */
+  listActiveRuns(): TaskRunView[];
   isActive(runId: string): boolean;
   activeRunIds(): string[];
 }

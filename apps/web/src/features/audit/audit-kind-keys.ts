@@ -50,4 +50,5 @@ export const AUDIT_KIND_KEYS: Record<AuditEventKind, MessageKey> = {
   action_outcome_unknown: 'audit.kinds.action_outcome_unknown',
   approval_resolved: 'audit.kinds.approval_resolved',
   capability_bound: 'audit.kinds.capability_bound',
+  task_control_intent: 'audit.kinds.task_control_intent',
 };

@@ -15,7 +15,7 @@ import type { PetToolBridge } from '../../tools/types';
 import type { ApprovalRegistry } from '../../work-signal/approval-registry';
 import type { WorkPlanService } from '../../work-plan/work-plan-service';
 import type { SessionLogService } from '../../session-log/session-log-service';
-import type { AgentPolicy } from '@wbfm/shared/schemas';
+import type { AgentPolicy, TaskCancelSource, TaskRunView } from '@wbfm/shared/schemas';
 import type { ArtifactRef, ArtifactWriteInput } from '@wbfm/shared/types';
 import type { AuditService } from '../../governance/audit';
 import type { SearchService } from '../search';
@@ -24,6 +24,21 @@ import type { CapabilityCatalog } from '../../capabilities/catalog/types';
 /** v2.18：产物写入最小接口（避免 deps 反向依赖附件服务实现） */
 export interface ArtifactWriter {
   saveArtifact(input: ArtifactWriteInput): ArtifactRef;
+}
+
+/**
+ * v7.37：任务运行器窄端口（由 web 容器注入 taskRunner）。
+ * 只依赖 shared 类型，避免 service-deps ↔ agent/control 的类型环；
+ * 未提供时聊天回合不拦截任务控制意图、不注入进度块。
+ */
+export interface TaskRunnerPort {
+  stop(runId: string, options?: { source?: TaskCancelSource }): boolean;
+  pause(runId: string): boolean;
+  resume(runId: string): boolean;
+  steer(runId: string, text: string): boolean;
+  listActiveRuns(): TaskRunView[];
+  isActive(runId: string): boolean;
+  activeRunIds(): string[];
 }
 
 /** 所有服务共享的依赖：数据库实例与密钥器 */
@@ -78,4 +93,6 @@ export interface ServiceDeps {
   flowToolLister?: () => Tool[];
   /** v6.3 M3：桌宠表演桥（web 容器注入；未提供时不注入 pet_* 工具） */
   pet?: PetToolBridge;
+  /** v7.37：任务运行器窄端口（候选 23/24：控制意图与只读进度摘要使用） */
+  taskRunner?: TaskRunnerPort;
 }

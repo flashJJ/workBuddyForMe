@@ -107,6 +107,12 @@ export const TASK_CHECKPOINT_TTL_MINUTES = 120;
 /** 工作记忆检查点注入 system 的硬限长 */
 export const TASK_CHECKPOINT_BLOCK_RESERVE_TOKENS = 384;
 
+/** v7.37：进行中任务只读进度摘要（候选 24）——条数上限 / 最近一步摘要字数 / 注入预算 / 无更新降级 TTL */
+export const TASK_PROGRESS_MAX_RUNS = 5;
+export const TASK_PROGRESS_SUMMARY_MAX_CHARS = 120;
+export const TASK_PROGRESS_BLOCK_RESERVE_TOKENS = 256;
+export const TASK_PROGRESS_STALE_MS = 300_000;
+
 /** 外部请求默认超时（ms），SSE 不设短超时 */
 export const DEFAULT_HTTP_TIMEOUT_MS = 30_000;
 export const CONNECTION_TEST_TIMEOUT_MS = 10_000;

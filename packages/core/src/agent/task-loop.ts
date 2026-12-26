@@ -81,8 +81,9 @@ export async function* runTaskLoop(
       state.run = repo.updateRunStatus(state.run.id, 'running') ?? state.run;
       yield taskEvent('run_resumed');
     }
+    /* ---- v7.37：运行中改口（steer）——下一步观察注入并推进证据边界（仅统计改口后的成功动作）；v2.13 运行时长限额 ---- */
+    const steering = control.drainSteer(); if (steering.length > 0) { state.pendingSteer = steering; state.evidenceBoundaryStepIndex = state.stepIndex; }
 
-    /* ---- 运行时长策略限额（v2.13 M4） ---- */
     if (runtimeLimits.expired()) return yield* stopForPolicyLimit({ repo, finalize });
 
     /* ---- 观察（screen=截图；tool=合成工具观察，不截图；correction=强制纠正文本） ---- */
@@ -94,6 +95,7 @@ export async function* runTaskLoop(
       goal: state.run.goal,
       steps: repo.listSteps(state.run.id),
       pendingCorrection,
+      ...(state.pendingSteer ? { pendingSteer: state.pendingSteer, consumeSteer: () => { state.pendingSteer = undefined; } } : {}),
       consumeCorrection: () => {
         pendingCorrection = undefined;
       },

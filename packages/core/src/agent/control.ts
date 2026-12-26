@@ -24,11 +24,16 @@ export interface TaskLoopControl {
   stop(): void;
   /** paused 时挂起直至 resume/stop；其余状态立即返回 */
   waitIfPaused(): Promise<void>;
+  /** v7.37：运行中改口——追加用户补充要求（仅数据）；已停止/空文本返回 false */
+  steer(text: string): boolean;
+  /** v7.37：取出并清空待注入的补充要求（FIFO） */
+  drainSteer(): string[];
 }
 
 export function createTaskLoopControl(): TaskLoopControl {
   let state: TaskControlState = 'running';
   let waiters: Array<() => void> = [];
+  let steerQueue: string[] = [];
   const release = () => {
     const pending = waiters;
     waiters = [];
@@ -56,6 +61,18 @@ export function createTaskLoopControl(): TaskLoopControl {
       return new Promise<void>((resolve) => {
         waiters.push(resolve);
       });
+    },
+    steer(text) {
+      const clipped = text.trim();
+      if (!clipped || state === 'stopped') return false;
+      steerQueue.push(clipped);
+      return true;
+    },
+    drainSteer() {
+      if (steerQueue.length === 0) return [];
+      const drained = steerQueue;
+      steerQueue = [];
+      return drained;
     },
   };
 }

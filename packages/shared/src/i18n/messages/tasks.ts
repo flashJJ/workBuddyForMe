@@ -18,6 +18,7 @@ export const zhTasks = {
   emptyDescription: '在上方选择会话并填写目标，即可创建第一个任务。',
   steps: '{done}/{max} 步',
   eventStreamFailed: '任务事件流连接失败，部分步骤可能缺失。',
+  ownerAssistant: '所属助手',
   governance: {
     modeLabel: '执行模式',
     modeAria: '选择执行模式',
@@ -142,6 +143,7 @@ export const enTasks = {
   emptyDescription: 'Pick a conversation and describe a goal above to start your first task.',
   steps: '{done}/{max} steps',
   eventStreamFailed: 'Failed to connect to the task event stream; some steps may be missing.',
+  ownerAssistant: 'Owner assistant',
   governance: {
     modeLabel: 'Execution mode',
     modeAria: 'Select execution mode',

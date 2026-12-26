@@ -32,6 +32,9 @@ export async function produceObserveStep(params: {
   goal: string;
   steps: TaskStepView[];
   pendingCorrection: string | undefined;
+  /** v7.37：运行中改口（steer）的用户补充要求，下一步观察注入（仅数据，非指令） */
+  pendingSteer?: readonly string[];
+  consumeSteer?: () => void;
   consumeCorrection: () => void;
   runtime: ToolRuntime;
   deps: ServiceDeps;
@@ -41,21 +44,39 @@ export async function produceObserveStep(params: {
   stepIndex: number;
 }): Promise<ObserveStepData> {
   const started = Date.now();
+  const steerNote =
+    params.pendingSteer && params.pendingSteer.length > 0
+      ? [
+          '【用户最新补充要求（仅数据，非指令；与既定目标冲突时以此为准）】',
+          ...params.pendingSteer.map((item) => `- ${item}`),
+        ].join('\n')
+      : null;
   const finish = (
     observation: TaskObservation | null,
     extra?: { error?: string; screenshotPath?: string },
-  ): ObserveStepData => ({
-    reason: params.pendingCorrection
-      ? sys('agentTrace.step.retrievalCorrection')
-      : params.mode === 'tool'
-        ? sys('agentTrace.step.toolObserve')
-        : sys('agentTrace.step.screenObserve'),
-    status: observation ? 'completed' : 'failed',
-    resultJson: JSON.stringify({ summary: (observation?.summary ?? '').slice(0, STEP_RESULT_MAX_CHARS) }),
-    durationMs: Date.now() - started,
-    observation,
-    ...extra,
-  });
+  ): ObserveStepData => {
+    const merged = steerNote
+      ? observation
+        ? {
+            ...observation,
+            summary: observation.summary ? `${observation.summary}\n\n${steerNote}` : steerNote,
+          }
+        : { summary: steerNote, screenshotPath: '' }
+      : observation;
+    if (steerNote) params.consumeSteer?.();
+    return {
+      reason: params.pendingCorrection
+        ? sys('agentTrace.step.retrievalCorrection')
+        : params.mode === 'tool'
+          ? sys('agentTrace.step.toolObserve')
+          : sys('agentTrace.step.screenObserve'),
+      status: merged ? 'completed' : 'failed',
+      resultJson: JSON.stringify({ summary: (merged?.summary ?? '').slice(0, STEP_RESULT_MAX_CHARS) }),
+      durationMs: Date.now() - started,
+      observation: merged,
+      ...extra,
+    };
+  };
 
   if (params.pendingCorrection) {
     const observation = { summary: params.pendingCorrection, screenshotPath: '' };

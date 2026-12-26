@@ -25,6 +25,8 @@ export interface TaskLoopState {
   taskKind?: TaskKind;
   /** v7.36：改口证据边界（只统计 stepIndex 大于该值的成功动作） */
   evidenceBoundaryStepIndex?: number;
+  /** v7.37：运行中改口（steer）待注入的补充要求（下一步观察消费后清空） */
+  pendingSteer?: string[];
   desktopRecoveryUsed?: boolean;
 }
 
