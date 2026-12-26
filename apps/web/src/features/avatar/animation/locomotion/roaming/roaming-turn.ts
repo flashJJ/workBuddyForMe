@@ -59,7 +59,7 @@ export class RoamingYawPivot {
   }
 }
 
-export interface StandingPivotPose {
+interface StandingPivotPose {
   state: GaitState;
   pose: GaitPose;
 }

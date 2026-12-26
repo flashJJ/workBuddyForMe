@@ -29,14 +29,14 @@ import {
 } from './story';
 import { sceneMetaFor, sceneMotifs } from './service-helpers';
 
-export interface CommittedSceneMeta {
+interface CommittedSceneMeta {
   scene: Scene;
   meta: PetScriptStoryMeta;
   atMs: number;
   trigger: string;
 }
 
-export interface CommitSceneDeps {
+interface CommitSceneDeps {
   storyStore: PetScriptStoryStore;
   journalStore?: PetScriptJournalStore;
   save: (state: PetScriptGenerationState) => void;
@@ -45,7 +45,7 @@ export interface CommitSceneDeps {
   onCommitted?: (input: CommittedSceneMeta) => void;
 }
 
-export interface CommitSceneInput {
+interface CommitSceneInput {
   scene: Scene;
   meta: PetScriptStoryMeta;
   state: PetScriptGenerationState;

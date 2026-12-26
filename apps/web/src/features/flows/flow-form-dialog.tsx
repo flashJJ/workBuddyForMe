@@ -16,7 +16,7 @@ import {
 import type { WorkflowCreateInput } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
-export interface FlowFormDialogProps {
+interface FlowFormDialogProps {
   open: boolean;
   /** 传入则为编辑模式 */
   initial?: Partial<WorkflowCreateInput>;

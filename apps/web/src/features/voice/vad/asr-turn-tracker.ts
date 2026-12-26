@@ -10,7 +10,7 @@
  * 计时器可注入（测试用同步/手动调度器）；生产默认 setTimeout/clearTimeout。
  */
 
-export type TimerScheduler = (cb: () => void, ms: number) => () => void;
+type TimerScheduler = (cb: () => void, ms: number) => () => void;
 
 const defaultScheduler: TimerScheduler = (cb, ms) => {
   const t = setTimeout(cb, ms);

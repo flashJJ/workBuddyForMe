@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { formatScheduleTime, scheduleLabel } from './schedule-helpers';
 
-export interface ScheduleRowProps {
+interface ScheduleRowProps {
   schedule: FlowScheduleView;
   published: boolean;
   /** 正在新建或编辑时禁用行内开关与编辑 */

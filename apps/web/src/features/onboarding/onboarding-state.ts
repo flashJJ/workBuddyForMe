@@ -4,7 +4,7 @@
  */
 export const ONBOARDING_STEPS = ['welcome', 'provider', 'voice', 'firstAsk', 'finish'] as const;
 
-export type OnboardingStepId = (typeof ONBOARDING_STEPS)[number];
+type OnboardingStepId = (typeof ONBOARDING_STEPS)[number];
 
 export function stepIndex(step: OnboardingStepId): number {
   return ONBOARDING_STEPS.indexOf(step);

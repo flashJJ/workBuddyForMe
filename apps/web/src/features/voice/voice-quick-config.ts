@@ -9,7 +9,7 @@ import type { VadSensitivity, VoiceSettings } from '@wbfm/shared/schemas';
 
 export type VoiceProfileId = 'fast' | 'tolerant';
 
-export interface VoiceProfile {
+interface VoiceProfile {
   /** 映射到的 VAD 起始灵敏度（vad-config 的 SENSITIVITY_START_MULTIPLIER 键） */
   vadSensitivity: VadSensitivity;
   /** 映射到的尾静音判定毫秒 */

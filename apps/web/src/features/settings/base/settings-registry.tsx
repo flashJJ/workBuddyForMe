@@ -106,7 +106,7 @@ const PANEL_RENDERERS: Record<SettingsPanelId, PanelRenderer> = {
   about: () => <AboutPanel />,
 };
 
-export interface SettingsPanelEntry {
+interface SettingsPanelEntry {
   meta: SettingsPanel;
   /** 惰性创建：分组未接近视口时不执行重型面板渲染器。 */
   render: () => React.ReactNode;

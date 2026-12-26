@@ -8,10 +8,10 @@
 
 import type { ArmPair, ArmVec } from '@wbfm/motion/poses';
 
-export type ArmSide = 'left' | 'right';
-export type ArmIssueKind = 'direction' | 'elbow' | 'palm';
+type ArmSide = 'left' | 'right';
+type ArmIssueKind = 'direction' | 'elbow' | 'palm';
 
-export interface ArmIntentIssue {
+interface ArmIntentIssue {
   poseId: string;
   side: ArmSide;
   kind: ArmIssueKind;
@@ -25,10 +25,10 @@ const DEG = Math.PI / 180;
  * 肘屈曲（两段方向的夹角）：0° = 完全伸直（指向/伸懒腰），150° 为人体上限。
  * 该角度无符号，无法表达「反向肘」；反向由方向向量语义与三模型审计兜底。
  */
-export const ELBOW_MIN = 0;
-export const ELBOW_MAX = 150 * DEG;
+const ELBOW_MIN = 0;
+const ELBOW_MAX = 150 * DEG;
 /** 掌心法线与前臂夹角余弦上限：接近平行时 orientPalm 投影退化，滚腕会抖 */
-export const PALM_PARALLEL_LIMIT = 0.92;
+const PALM_PARALLEL_LIMIT = 0.92;
 
 function length(v: ArmVec): number {
   return Math.hypot(v[0], v[1], v[2]);

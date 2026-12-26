@@ -13,7 +13,7 @@ import {
 export const AMBIENT_IDLE_BEFORE_MS = 3 * 60 * 1000;
 /** 两次低语的最小间隔与随机抖动：15–25 分钟 */
 export const AMBIENT_MIN_GAP_MS = 15 * 60 * 1000;
-export const AMBIENT_GAP_JITTER_MS = 10 * 60 * 1000;
+const AMBIENT_GAP_JITTER_MS = 10 * 60 * 1000;
 /** 每小时上限（「低：每小时 2–3 句」档） */
 export const AMBIENT_MAX_PER_HOUR = 3;
 /** v3.0 M1：超过 2 小时无互动视为「长时间未互动」 */

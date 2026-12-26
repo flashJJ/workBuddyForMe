@@ -7,7 +7,7 @@ import type { ScriptCastGuest } from '../script-cast';
  * 入场前隐藏（scale=from / opacity=0），入场后渐显到 to；
  * exitAt 或场景结束转隐藏，实际动画交给演员盒的 CSS 过渡。
  */
-export interface GuestPhase {
+interface GuestPhase {
   slot: StageSlot;
   active: boolean;
   scale: number;

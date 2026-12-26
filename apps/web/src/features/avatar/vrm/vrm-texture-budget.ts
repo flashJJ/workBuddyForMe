@@ -11,7 +11,7 @@ import type { VRM } from '@pixiv/three-vrm';
 /** 单张贴图最长边上限（像素）；1024 对舞台全身像足够，脸/眼贴图本身即 ≤1024 */
 export const VRM_TEXTURE_MAX_SIZE = 1024;
 
-export interface TextureBudgetResult {
+interface TextureBudgetResult {
   /** 实际缩小的贴图数 */
   capped: number;
   /** 参与统计的位图贴图数 */
@@ -22,7 +22,7 @@ export interface TextureBudgetResult {
 }
 
 /** 把贴图缩到目标尺寸；返回 false 表示当前环境无法绘制（保留原图） */
-export type DrawTexture = (texture: THREE.Texture, size: { width: number; height: number }) => boolean;
+type DrawTexture = (texture: THREE.Texture, size: { width: number; height: number }) => boolean;
 
 /** 等比缩到最长边 ≤ maxSize；未超限或参数非法返回 null */
 export function textureTargetSize(

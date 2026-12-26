@@ -8,7 +8,7 @@ import { TheaterBgm } from './theater-bgm';
 import { playTheaterSfx, setTheaterSfxOutputDevice, unlockTheaterSfx } from './theater-sfx';
 import { audioDirector, useAudioDirector } from '../../audio';
 
-export interface TheaterAudioState {
+interface TheaterAudioState {
   bgmMuted: boolean;
   /** 浏览器自动播放策略拦截了背景音，等用户手势 */
   audioBlocked: boolean;

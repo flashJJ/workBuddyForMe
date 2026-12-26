@@ -5,7 +5,7 @@ export const LIP_GAIN = 3.2;
 /** 超过该静默时长才允许待机动作 */
 export const IDLE_QUIET_MS = 2500;
 export const IDLE_INTERVAL_MIN = 7000;
-export const IDLE_INTERVAL_MAX = 14000;
+const IDLE_INTERVAL_MAX = 14000;
 
 export function lipLevel(level: number): number {
   return level > 0.01 ? Math.min(1, level * LIP_GAIN) : 0;
@@ -15,7 +15,7 @@ export function idleDelay(random: number = Math.random()): number {
   return IDLE_INTERVAL_MIN + random * (IDLE_INTERVAL_MAX - IDLE_INTERVAL_MIN);
 }
 
-export interface ModelTransform {
+interface ModelTransform {
   scale: number;
   x: number;
   y: number;

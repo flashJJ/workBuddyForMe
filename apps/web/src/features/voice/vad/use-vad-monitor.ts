@@ -6,7 +6,7 @@ import { VadDetector, type VadEvent, type VadGate, type VadSensitivity } from '.
 
 const WORKLET_URL = '/worklets/vad-capture.worklet.js';
 
-export type VadMonitorPhase = 'off' | 'starting' | 'on';
+type VadMonitorPhase = 'off' | 'starting' | 'on';
 
 export interface VadMonitorError {
   code: 'permission_denied' | 'no_device' | 'unsupported' | 'unknown';
@@ -29,7 +29,7 @@ export interface VadMonitorOptions {
   onLevel?: (rms: number) => void;
 }
 
-export interface VadMonitor {
+interface VadMonitor {
   phase: VadMonitorPhase;
   error: VadMonitorError | null;
   clearError: () => void;

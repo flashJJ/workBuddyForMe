@@ -39,7 +39,7 @@ function railPath(a: Box, b: Box): { d: string; target: Point } {
   };
 }
 
-export interface RunGraphEdgesProps {
+interface RunGraphEdgesProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
   nodes: readonly RunGraphNode[];
   lanes: readonly RunGraphLane[];

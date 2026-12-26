@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { MessageKey } from '@wbfm/shared/i18n';
 
-export type NavGroup = 'primary' | 'workbench';
+type NavGroup = 'primary' | 'workbench';
 
 export interface NavItem {
   href: string;
@@ -28,7 +28,7 @@ export interface NavItem {
 }
 
 /** 侧边栏模块导航（唯一事实源；文案走 i18n 键，组件内 t() 解析） */
-export const NAV_ITEMS: NavItem[] = [
+const NAV_ITEMS: NavItem[] = [
   {
     href: '/chat',
     labelKey: 'nav.chat.label',

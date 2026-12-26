@@ -16,7 +16,7 @@ import { useStageSessionWriters } from './use-stage-session-writers';
 import type { useScriptProps } from '../../props';
 import type { usePerformanceSession } from '../../session';
 
-export interface StageScriptWritersInput {
+interface StageScriptWritersInput {
   controllerRef: React.MutableRefObject<StageController>;
   cueEffects: ReturnType<typeof useStageCueEffects>;
   sceneCues: ReturnType<typeof useStageSceneCues>;
@@ -86,7 +86,7 @@ export function useStageScriptWriters(input: StageScriptWritersInput): ReturnTyp
   });
 }
 
-export interface GuestFailureDegradationInput {
+interface GuestFailureDegradationInput {
   failedSlotsKey: string;
   cast: ReturnType<typeof buildScriptCast>;
   session: ReturnType<typeof usePerformanceSession>;

@@ -18,7 +18,7 @@ export const DEFAULT_PERSONALITY: PersonalityWeights = {
   tolerance: 0.5,
 };
 
-export interface BuildContextArgs {
+interface BuildContextArgs {
   emotion: EmotionState | null;
   now: number;
   /** 距上次用户交互分钟数（无记录给一个大值，使相关条件不成立的反方向由剧本控制） */

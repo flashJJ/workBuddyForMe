@@ -7,13 +7,13 @@ import type {
 } from '@wbfm/shared/schemas';
 import { apiPost } from '@/lib/api/client';
 
-export type DirectorPreviewState =
+type DirectorPreviewState =
   | { status: 'idle' }
   | { status: 'running' }
   | { status: 'done'; receipt: PetPerformanceReceipt }
   | { status: 'error'; message: string };
 
-export interface DirectorPreview {
+interface DirectorPreview {
   state: DirectorPreviewState;
   run(command: PetPerformanceCommand): Promise<void>;
   stop(): Promise<void>;

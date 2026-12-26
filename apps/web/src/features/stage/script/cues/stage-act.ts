@@ -8,7 +8,7 @@ import type { ScriptCast } from '../script-cast';
  * 清掉上一幕的动作/道具/场景组/缩放，再对本幕场景组逐席 show、
  * 更新在场客串并记录幕次；客串清理只由幕声明接管。
  */
-export interface StageActSession {
+interface StageActSession {
   end: (trigger: 'act') => void;
   submit: (intent: SessionIntent) => unknown;
   enterAct: (act: string | null) => void;

@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
-export interface StagePlanEditorStageProps {
+interface StagePlanEditorStageProps {
   step: StagePlanStep;
   index: number;
   models: readonly ProviderModel[];

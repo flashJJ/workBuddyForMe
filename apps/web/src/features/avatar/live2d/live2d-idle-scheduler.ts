@@ -5,11 +5,11 @@
  * 避免多条 setTimeout 叠加导致动作越播越快。
  */
 
-export interface IdleModelLike {
+interface IdleModelLike {
   motion(group: string): Promise<unknown>;
 }
 
-export interface Live2dIdleSchedulerDeps {
+interface Live2dIdleSchedulerDeps {
   getModel: () => IdleModelLike | null;
   idleGroup: string;
   /** 说话/动作期间返回 false → 本轮不播，继续排下一轮 */
@@ -18,7 +18,7 @@ export interface Live2dIdleSchedulerDeps {
 }
 
 export const IDLE_INTERVAL_MIN = 7000;
-export const IDLE_INTERVAL_MAX = 14000;
+const IDLE_INTERVAL_MAX = 14000;
 
 export class Live2dIdleScheduler {
   private timer: ReturnType<typeof setTimeout> | null = null;

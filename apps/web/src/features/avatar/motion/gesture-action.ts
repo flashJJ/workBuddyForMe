@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export interface StartGestureActionInput {
+interface StartGestureActionInput {
   mixer: THREE.AnimationMixer;
   idleAction: THREE.AnimationAction | null;
   previousGesture: THREE.AnimationAction | null;

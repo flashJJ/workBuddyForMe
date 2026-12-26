@@ -1,7 +1,7 @@
 import type { OrientationFrame, PropYawByTopology } from '@wbfm/shared/schemas';
 
 /** Task1B 纯数学部分；不推进 runner、不读 Three，也不代表运行时已完成同帧接线。 */
-export interface OrientationFrameInput {
+interface OrientationFrameInput {
   frameId: number;
   referenceFrame?: OrientationFrame['referenceFrame'];
   baseSceneRotationY: number;

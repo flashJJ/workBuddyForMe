@@ -2,7 +2,7 @@
 
 import { SseReader } from '@/lib/api/sse-reader';
 
-export interface MeetingStreamFrame {
+interface MeetingStreamFrame {
   event: string;
   data: unknown;
 }

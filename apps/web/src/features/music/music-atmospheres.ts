@@ -1,7 +1,7 @@
 import type { MusicMood } from './music-tracks';
 
 /** 给豆包等生成工具的「氛围清单」：文件名与内置曲目槽位一一对应 */
-export interface MusicAtmosphere {
+interface MusicAtmosphere {
   id: string;
   mood: MusicMood;
   title: string;

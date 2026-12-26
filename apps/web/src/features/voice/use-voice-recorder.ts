@@ -7,14 +7,14 @@ import { apiUpload } from '@/lib/api/client';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { downsampleTo16k, encodeWav16k, rms } from './pcm-wav';
 
-export type RecorderState = 'idle' | 'requesting' | 'recording' | 'recognizing';
+type RecorderState = 'idle' | 'requesting' | 'recording' | 'recognizing';
 
-export interface RecorderError {
+interface RecorderError {
   code: 'permission_denied' | 'no_device' | 'too_short' | 'network' | 'unknown';
   message: string;
 }
 
-export interface VoiceRecorder {
+interface VoiceRecorder {
   state: RecorderState;
   /** 0~1 录音电平（节流回调驱动 UI） */
   level: number;

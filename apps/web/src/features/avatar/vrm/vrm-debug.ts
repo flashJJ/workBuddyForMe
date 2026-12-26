@@ -9,7 +9,7 @@ import type { VrmPoseTrace } from './vrm-pose-trace';
 import { setDevAttentionTarget } from '../performance/attention/dev-screen-store';
 
 /** GPU 资源计数（换模型后应回到基线） */
-export interface VrmResourceSnapshot {
+interface VrmResourceSnapshot {
   geometries: number;
   textures: number;
   programs: number;

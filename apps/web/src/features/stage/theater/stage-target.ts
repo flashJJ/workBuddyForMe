@@ -10,7 +10,7 @@ import {
   type TheaterEpisode,
 } from './theater-script';
 
-export interface StageTarget {
+interface StageTarget {
   runId: string | null;
   meetingId: string | null;
   theater: boolean;

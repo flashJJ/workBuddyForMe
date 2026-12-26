@@ -25,7 +25,7 @@ if (item.ownerMemberId) return item.ownerMemberId;
 return item.ownerLabel === youLabel ? '__user__' : '';
 }
 
-export interface MeetingActionItemActionsProps {
+interface MeetingActionItemActionsProps {
   item: MeetingActionItemRecord;
   busy: boolean;
   cancelled: boolean;

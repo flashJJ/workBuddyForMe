@@ -17,7 +17,7 @@ const EMPTY_VALUE = '__wbfm_empty__';
 const toRadixValue = (value: string) => (value === '' ? EMPTY_VALUE : value);
 const fromRadixValue = (value: string) => (value === EMPTY_VALUE ? '' : value);
 
-export interface SimpleSelectOption {
+interface SimpleSelectOption {
   value: string;
   label: React.ReactNode;
 }
@@ -57,7 +57,7 @@ function parseChildren(children: React.ReactNode): ParsedNode[] {
   return nodes;
 }
 
-export interface SimpleSelectProps {
+interface SimpleSelectProps {
   value: string;
   onValueChange: (value: string) => void;
   /** 兼容旧原生写法：`<option>` / `<optgroup>` 子节点 */

@@ -8,7 +8,7 @@ import {
 
 type WaitReason = 'busy' | 'backoff' | 'exhausted' | null;
 
-export interface MeetingSendContext {
+interface MeetingSendContext {
   meetingId: string | null;
   active: boolean;
   calibrationReady: boolean;

@@ -8,7 +8,7 @@ import type { PetStageFoundation } from './use-pet-stage-foundation';
 import type { PetStagePerformance } from './use-pet-stage-performance';
 import type { PetStageProps } from './pet-stage-props';
 
-export interface PetStageAvatarLayerProps {
+interface PetStageAvatarLayerProps {
   base: PetStageFoundation;
   perf: PetStagePerformance;
   expression: ExpressionTag;

@@ -13,7 +13,7 @@ export const LEGS = [
   { upper: 'rightUpperLeg', lower: 'rightLowerLeg', end: 'rightFoot', key: 'right' },
 ] as const;
 /** v6.3：坐姿写过的腿骨；淡出到 0 后要交还绑定姿态（舞台待机不写腿） */
-export const LEG_BONE_NAMES = [
+const LEG_BONE_NAMES = [
   'leftUpperLeg',
   'leftLowerLeg',
   'leftFoot',

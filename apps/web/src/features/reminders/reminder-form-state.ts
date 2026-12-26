@@ -8,7 +8,7 @@ import { todayDateValue, toTimeValue } from './schedule-format';
 
 /** v2.13 M4：提醒 / 定时 Agent 表单状态与初值（外迁守行数门禁） */
 
-export type ReminderFormMode = 'reminder' | 'agent_task';
+type ReminderFormMode = 'reminder' | 'agent_task';
 export type ReminderKind = ScheduledTaskCreateInput['kind'];
 
 export interface ReminderFormState {

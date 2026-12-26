@@ -2,7 +2,7 @@ import type { FlowScheduleView } from '@wbfm/shared/types';
 
 /** v4.26 定时列表展示与默认值 */
 
-export const TIMEZONE_OPTIONS = [
+const TIMEZONE_OPTIONS = [
   'Asia/Shanghai',
   'Asia/Tokyo',
   'Asia/Singapore',

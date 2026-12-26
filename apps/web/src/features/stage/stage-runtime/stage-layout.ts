@@ -24,14 +24,14 @@ export const DEFAULT_SLOT_PLACEMENTS: Record<StageSlot, StageSlotPlacement> = {
 /** 角色盒基础高（占舞台高比例）；宽度由 aspect 比推出 */
 export const ACTOR_BASE_HEIGHT_RATIO = 0.82;
 /** 角色盒宽高比（Live2D 模型近 3:4，画布内自动居中） */
-export const ACTOR_ASPECT = 0.56;
+const ACTOR_ASPECT = 0.56;
 /** 当前发言者放大系数 */
-export const FOCUS_SCALE_BOOST = 1.12;
+const FOCUS_SCALE_BOOST = 1.12;
 /** 非发言者缩小/降饱和系数 */
-export const NON_FOCUS_SCALE = 1; // 槽位 scale 已在默认站位表达，这里不再二次缩小
+const NON_FOCUS_SCALE = 1; // 槽位 scale 已在默认站位表达，这里不再二次缩小
 /** 非发言者滤镜（视觉让位；不做三维光照） */
 export const NON_FOCUS_FILTER = 'brightness(0.68) saturate(0.78)';
-export const FOCUS_FILTER = 'none';
+const FOCUS_FILTER = 'none';
 
 export const SLOT_ORDER: StageSlot[] = ['left', 'center', 'right', 'farRight'];
 

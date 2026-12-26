@@ -8,7 +8,7 @@ import { BODY_REGIONS, type BodyRegion, type RegionClaim } from './regions';
  * - additive 层（视线/呼吸等）不参与 winner，也不会被拒绝。
  */
 
-export interface RegionPlan {
+interface RegionPlan {
   region: BodyRegion;
   winner: RegionClaim | null;
   /** 按优先级降序的全部 claim */

@@ -4,7 +4,7 @@ import type { StageBackground } from '@wbfm/shared/schemas';
  * v1.9 内置舞台背景：M1 只给纯 CSS 渐变预设（不随包分发任何图片资产，
  * 规避授权与体积问题）；自定义照片走「本地图片复制进数据目录」通道。
  */
-export interface BuiltinBackground {
+interface BuiltinBackground {
   id: string;
   /** i18n 键后缀（stage.bg.builtin.<id>） */
   nameKey: string;
@@ -25,7 +25,7 @@ export function getBuiltinBackground(id: string | undefined): BuiltinBackground 
   return BUILTIN_BACKGROUNDS.find((b) => b.id === id) ?? BUILTIN_BACKGROUNDS[0]!;
 }
 
-export const SOLID_FALLBACK = '#0a0d16';
+const SOLID_FALLBACK = '#0a0d16';
 
 /** 生成背景 CSS（图片背景由组件层叠加 <img>，这里只算兜底色/渐变） */
 export function backgroundCss(bg: StageBackground): string {

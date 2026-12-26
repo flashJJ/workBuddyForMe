@@ -35,7 +35,7 @@ import { usePetPropDebug } from '../debug/use-pet-prop-debug';
 import { usePetComfort } from '../presence';
 import { useCurrentHour } from '../interaction/use-preemption';
 
-export interface PetStageFoundationProps {
+interface PetStageFoundationProps {
   modelId: string;
   voiceState: PetVoiceState;
   relationshipLevel: number;

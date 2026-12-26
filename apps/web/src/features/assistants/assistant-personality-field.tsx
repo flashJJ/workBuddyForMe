@@ -5,14 +5,14 @@ import type { MessageKey } from '@wbfm/shared/i18n';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 /** v1.7 人格四权重字段名（与 Assistant 域字段一一对应） */
-export type PersonalityKey =
+type PersonalityKey =
   | 'personalityFrankness'
   | 'personalityTsundere'
   | 'personalityShy'
   | 'personalityTolerance';
 
 /** M0 冻结预设：坦率=(.8,.2,.2,.6)，傲娇=(.3,.8,.5,.5) */
-export const PERSONALITY_PRESETS: ReadonlyArray<{
+const PERSONALITY_PRESETS: ReadonlyArray<{
   id: string;
   labelKey: MessageKey;
   values: Record<PersonalityKey, number>;

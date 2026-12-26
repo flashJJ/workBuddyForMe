@@ -79,7 +79,7 @@ export function createDirectiveActivity(args: {
 }
 
 /** body 用上半身区域，其余通道用 request 级资源键；同 owner 可更新。 */
-export function activityIntents(activity: DirectiveActivity): SessionIntent[] {
+function activityIntents(activity: DirectiveActivity): SessionIntent[] {
   return activity.channels.map((channel) => {
     const sessionChannel = CHANNEL_MAP[channel];
     const base = {

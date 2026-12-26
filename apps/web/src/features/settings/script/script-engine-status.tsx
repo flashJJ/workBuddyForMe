@@ -4,7 +4,7 @@ import type { PetScriptEngineStatus } from '@wbfm/shared/schemas';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 /** v6.1 T5.0c：把下次触发时间格式化为「今天/明天 HH:mm」 */
-export function formatEngineTime(at: number, now: Date = new Date()): string {
+function formatEngineTime(at: number, now: Date = new Date()): string {
   const date = new Date(at);
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');

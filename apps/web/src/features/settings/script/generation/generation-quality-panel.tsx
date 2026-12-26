@@ -40,7 +40,7 @@ const COVERAGE_ROWS: ReadonlyArray<{
   { field: 'motions', label: 'settings.script.generation.motions' },
 ];
 
-export interface GenerationQualityViewProps {
+interface GenerationQualityViewProps {
   report: GenerationQualityReport | null;
   unavailable: boolean;
   onRefresh: () => void;

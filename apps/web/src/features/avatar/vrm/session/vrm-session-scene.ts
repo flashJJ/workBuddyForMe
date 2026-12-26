@@ -5,7 +5,7 @@ import {
   type VrmOutfitRuntime,
 } from './vrm-outfit';
 
-export interface VrmSceneRig {
+interface VrmSceneRig {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;

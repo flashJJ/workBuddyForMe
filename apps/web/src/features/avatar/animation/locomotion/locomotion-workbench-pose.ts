@@ -11,7 +11,7 @@ import { solveGaitLeg } from './gait-leg-solver';
 import type { GaitPose } from './gait-trajectory';
 import type { LocomotionOwnership } from './compat/ownership';
 
-export interface GaitPoseApplyStats {
+interface GaitPoseApplyStats {
   errors: number;
   degraded: number;
   lastDegradedReason: string | null;

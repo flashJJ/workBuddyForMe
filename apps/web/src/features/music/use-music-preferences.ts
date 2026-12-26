@@ -11,7 +11,7 @@ import {
 } from './music-persistence';
 import { clampMusicVolume, type MusicLoopMode } from './music-tracks';
 
-export interface MusicPreferencesOptions {
+interface MusicPreferencesOptions {
   volume: number;
   loop: MusicLoopMode;
   currentId: string | null;

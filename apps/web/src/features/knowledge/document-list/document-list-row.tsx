@@ -43,7 +43,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
-export interface DocumentListRowProps {
+interface DocumentListRowProps {
   document: DocumentRecord;
   highlighted: boolean;
   onOpenStructure: (document: DocumentRecord) => void;

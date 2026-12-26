@@ -29,7 +29,7 @@ const STEP_VARIANT: Record<WorkStepStatus, 'outline' | 'info' | 'success' | 'war
   blocked: 'danger',
 };
 
-export interface PlanCardActions {
+interface PlanCardActions {
   onReview: (action: 'submit' | 'approve' | 'reject') => void;
   onSaveSteps: (steps: Array<{ id?: string; title: string }>) => void;
   onStepStatus: (stepId: string, status: WorkStepStatus) => void;

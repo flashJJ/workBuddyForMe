@@ -8,7 +8,7 @@
  * 普通 .glb/.gltf（无 VRM 扩展）一律拒绝——产品首期只收人形 VRM。
  */
 
-export type VrmSniffReason =
+type VrmSniffReason =
   | 'too_small'
   | 'not_glb'
   | 'bad_glb_header'

@@ -12,10 +12,10 @@ import {
 import type { CueLogEntry } from '../director';
 import type { VrmCueTarget } from './contracts';
 
-export type StageCueMove = Extract<Cue, { kind: 'move' }>;
-export type StageCueCamera = Extract<Cue, { kind: 'camera' }>;
+type StageCueMove = Extract<Cue, { kind: 'move' }>;
+type StageCueCamera = Extract<Cue, { kind: 'camera' }>;
 
-export interface StageCueHost {
+interface StageCueHost {
   controller: VrmCueTarget;
   getPointer?: () => { x: number; y: number } | null;
   warn: (message: string, ...args: unknown[]) => void;

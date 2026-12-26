@@ -24,7 +24,7 @@ const MODE_KEYS: Record<AgentPermissionMode, MessageKey> = {
 
 const INPUT = 'h-9 w-full rounded-md border bg-ui-control px-2 text-sm';
 
-export interface AgentTaskFieldsValue {
+interface AgentTaskFieldsValue {
   goal: string;
   conversationId: string;
   permissionMode: AgentUnattendedMode;

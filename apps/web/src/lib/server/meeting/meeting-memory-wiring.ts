@@ -4,7 +4,7 @@ import type { ServiceDeps } from '@wbfm/core/services';
 import type { AssistantsService } from '@wbfm/core/services';
 import { createMeetingDeps } from './meeting-provider';
 
-export interface MeetingServices {
+interface MeetingServices {
   memories: MemoryService;
   meetings: MeetingService;
 }

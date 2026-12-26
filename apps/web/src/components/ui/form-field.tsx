@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-export interface FormFieldProps {
+interface FormFieldProps {
   label?: React.ReactNode;
   htmlFor?: string;
   hint?: React.ReactNode;

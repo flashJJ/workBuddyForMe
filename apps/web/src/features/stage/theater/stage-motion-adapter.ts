@@ -18,7 +18,7 @@ const GROUP_MOTION: Readonly<Record<StageMotionGroup, string>> = {
   working: 'motion.nod-double',
 };
 
-export interface StageMotionSource {
+interface StageMotionSource {
   motion: StageMotionGroup;
   motionId?: string;
   behaviorId?: string;

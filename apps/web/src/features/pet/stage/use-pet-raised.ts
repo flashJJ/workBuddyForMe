@@ -7,7 +7,7 @@ import type { Live2dController } from '@/features/avatar';
 /** 向上拖拽超过该距离视为「提起」（窗口本身已在拖拽移动） */
 export const RAISED_THRESHOLD_PX = 24;
 
-export interface RaisedGesture {
+interface RaisedGesture {
   /** pointerdown 时重置 */
   reset(): void;
   /** pointermove：dy 为相对按下点的垂直位移（向上为负） */

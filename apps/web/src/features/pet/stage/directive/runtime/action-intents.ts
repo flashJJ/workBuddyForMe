@@ -14,7 +14,7 @@ import { planPetScene, type PetScenePlan, type PetScenePlanOptions } from '../sc
 import type { DirectiveActivity } from './pet-directive-registry';
 import { stepIntentId } from './directive-ids';
 
-export interface DirectiveActionIntentContext {
+interface DirectiveActionIntentContext {
   requestId: string;
   intentId: string;
   activityId: string;

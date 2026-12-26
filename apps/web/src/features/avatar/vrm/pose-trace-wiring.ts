@@ -25,7 +25,7 @@ export function capturePoseBaseWithTrace(
 }
 
 /** trace 采样所需的最小姿态视图；避免反向依赖 VrmPoseLayer 形成 barrel 环。 */
-export interface PoseTraceState {
+interface PoseTraceState {
   behavior: { id: string | null; weight?: number };
   scriptMotion: string | null;
   orientationFrame?: OrientationFrame | null;

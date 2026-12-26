@@ -16,7 +16,7 @@ import { VrmSeatControls } from '../overlay/seating/vrm-seat-controls';
 import { RoamingGaitLayer } from '../../animation/locomotion/roaming/roaming-gait-layer';
 import type { VrmPoseTrace } from '../vrm-pose-trace';
 
-export interface VrmRuntimeParts {
+interface VrmRuntimeParts {
   pose: VrmPoseLayer;
   roaming: RoamingGaitLayer;
   frames: VrmFrameLedger;

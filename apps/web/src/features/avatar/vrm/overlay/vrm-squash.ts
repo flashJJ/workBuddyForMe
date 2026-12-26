@@ -7,7 +7,7 @@ import {
 } from '@wbfm/shared/constants';
 
 /** v6.11：桌宠表演缩放上限（更大尺寸走舞台布局缩放，避免道具比例失真） */
-export const MODEL_SCALE_MIN = 0.6;
+const MODEL_SCALE_MIN = 0.6;
 export const MODEL_SCALE_MAX = 1.3;
 
 function clampModelScale(value: number): number {

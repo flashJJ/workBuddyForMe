@@ -12,9 +12,9 @@ import { planPetScene, type PetScenePlan, type PetSceneSkipped } from '../../sce
 import type { PetSequenceFailurePolicy } from '../../sequence';
 import type { DirectiveRunDeps, DirectiveRunOptions } from './contracts';
 
-export type SceneCommand = Extract<PetPerformanceRequest['command'], { kind: 'scene' }>;
+type SceneCommand = Extract<PetPerformanceRequest['command'], { kind: 'scene' }>;
 
-export type SceneCommandDecision =
+type SceneCommandDecision =
   | { kind: 'failure'; outcome: PetDirectiveOutcome }
   | {
       kind: 'sequence';

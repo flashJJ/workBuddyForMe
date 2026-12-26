@@ -7,7 +7,7 @@ import type {
 import { applyTwoBoneIk } from '../../../animation/adapters/vrm-ik';
 import type { SeatBoneMetrics, SeatLegRestSet } from './vrm-seat-metrics';
 
-export interface SeatLegIkArgs {
+interface SeatLegIkArgs {
   vrm: VRM;
   bones: Map<string, NormalizedBoneRef>;
   anchor: SeatAnchor;

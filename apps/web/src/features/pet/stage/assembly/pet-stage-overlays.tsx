@@ -7,7 +7,7 @@ import { PetSubtitleBubble } from '../pet-subtitle-bubble';
 import { resolvePetSubtitle } from '../subtitle';
 import type { PetStageWork } from './use-pet-stage-work';
 
-export interface PetStageSpeechOverlaysProps {
+interface PetStageSpeechOverlaysProps {
   quiet: boolean;
   work: PetStageWork;
   reduceMotion: boolean;

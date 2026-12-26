@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 export type PropAnimationId = 'pour' | 'flip' | 'strum' | 'write' | 'raise' | 'wipe';
 
-export interface PropAnimationFrame {
+interface PropAnimationFrame {
   /** 绕局部 X 的倾倒角（弧度） */
   rootX: number;
   /** 绕局部 Z 的倾倒角（弧度） */

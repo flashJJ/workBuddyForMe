@@ -12,7 +12,7 @@ import type { VrmCueTarget } from './contracts';
  * 「当前行为是否还需要道具」；这里只处理剧本显式写的 scene cue。
  */
 
-export interface SceneCueHost {
+interface SceneCueHost {
   controller: VrmCueTarget;
   preset?: SceneSetPreset;
   warn: (message: string, ...args: unknown[]) => void;

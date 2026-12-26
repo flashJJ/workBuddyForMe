@@ -9,7 +9,7 @@
 export type ProceduralGestureKind = 'nod' | 'tilt' | 'glanceLeft' | 'glanceRight';
 
 /** 手势时长（ms）：短促但不突兀 */
-export const GESTURE_DURATION_MS: Record<ProceduralGestureKind, number> = {
+const GESTURE_DURATION_MS: Record<ProceduralGestureKind, number> = {
   nod: 520,
   tilt: 760,
   glanceLeft: 1100,

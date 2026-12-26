@@ -24,7 +24,7 @@ export const EMPTY_DATE_DRAFT: DateDraft = {
   leadDays: '1',
 };
 
-export interface SelfDateBody {
+interface SelfDateBody {
   kind: SelfDateKind;
   title: string;
   month: number;

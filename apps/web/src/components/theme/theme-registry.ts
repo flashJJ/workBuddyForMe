@@ -24,7 +24,7 @@ export const themeInitScript = `(function(){try{var id=localStorage.getItem('${T
 
 export type ResolvedMode = 'light' | 'dark';
 
-export interface ThemePreview {
+interface ThemePreview {
   /** 页面底色 */
   background: string;
   /** 卡片底色 */
@@ -103,7 +103,7 @@ export function getThemeDefinition(id: ThemeId): ThemeDefinition {
 }
 
 /** system 偏好按操作系统解析后的实际明暗 */
-export function resolvePreference(theme: Theme): ResolvedMode {
+function resolvePreference(theme: Theme): ResolvedMode {
   if (theme === 'system') {
     return typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches

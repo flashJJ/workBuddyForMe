@@ -16,7 +16,7 @@ export const GAIT_WORKBENCH_NODE_NAMES = {
   leftLowerArm: 'leftLowerArm', rightLowerArm: 'rightLowerArm',
 } as const;
 export type GaitWorkbenchNodeKey = keyof typeof GAIT_WORKBENCH_NODE_NAMES;
-export type GaitWorkbenchSide = 'left' | 'right';
+type GaitWorkbenchSide = 'left' | 'right';
 
 export interface CapturedGaitRig {
   rig: GaitRigGeometry;

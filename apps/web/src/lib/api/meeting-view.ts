@@ -45,7 +45,7 @@ export interface MeetingTurnSnapshot {
   state: MeetingTurnState | null;
 }
 
-export interface MeetingTurnInput {
+interface MeetingTurnInput {
   turnActive?: boolean;
   turnRevision?: number;
   turnState?: MeetingTurnState | null;

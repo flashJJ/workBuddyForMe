@@ -6,7 +6,7 @@ import { Minus, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useI18nOptional } from '@/lib/i18n/i18n-context';
 
-export interface NumberInputProps {
+interface NumberInputProps {
   /** 当前值；`null` 表示未设置（配合 allowEmpty 显示为空白） */
   value: number | null;
   onValueChange: (value: number) => void;

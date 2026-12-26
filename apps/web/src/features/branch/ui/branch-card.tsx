@@ -11,7 +11,7 @@ import {
   statusLabelKey,
 } from '../model/branch-status';
 
-export interface BranchCardActions {
+interface BranchCardActions {
   onStart: (id: string) => void;
   onRename: (branch: ConversationBranch) => void;
   onRetry: (branch: ConversationBranch) => void;

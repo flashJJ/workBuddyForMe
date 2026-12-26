@@ -11,11 +11,11 @@ export interface InteractionPreemptState {
   dnd: boolean;
 }
 
-export type InteractionPreemptReason = Extract<CancelReason, 'voice' | 'sleep'>;
+type InteractionPreemptReason = Extract<CancelReason, 'voice' | 'sleep'>;
 export type PetPreemptSource = 'voice' | 'drag' | 'sleeping' | 'quiet' | 'dnd';
-export type PetDirectivePreemptReason = 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
+type PetDirectivePreemptReason = 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
 
-export interface PetPreemptPolicy {
+interface PetPreemptPolicy {
   /** quiet/dnd/sleeping 统一压 sleep 阈值；voice/drag 保留各自阈值。 */
   script: CancelReason;
   directive: PetDirectivePreemptReason;
@@ -53,7 +53,7 @@ export function petPreemptPolicy(source: PetPreemptSource): PetPreemptPolicy {
   return PREEMPT_POLICIES[source];
 }
 
-export interface PetPreemptHandlers {
+interface PetPreemptHandlers {
   script(reason: CancelReason): void;
   directive(reason: PetDirectivePreemptReason, detail?: string): void;
   interaction(): void;

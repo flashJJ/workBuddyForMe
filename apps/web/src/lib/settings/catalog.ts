@@ -20,7 +20,7 @@ export type SettingsSectionId =
   | 'data'
   | 'about';
 
-export interface SettingsSectionMeta {
+interface SettingsSectionMeta {
   id: SettingsSectionId;
   labelKey: MessageKey;
 }
@@ -40,7 +40,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
   { id: 'about', labelKey: 'settings.sections.about' },
 ];
 
-export interface SettingsPanelMeta {
+interface SettingsPanelMeta {
   id: string;
   section: SettingsSectionId;
   labelKey: MessageKey;

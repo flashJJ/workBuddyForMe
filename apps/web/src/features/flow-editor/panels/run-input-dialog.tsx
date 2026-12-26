@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-export interface RunInputDialogProps {
+interface RunInputDialogProps {
   open: boolean;
   fields: FlowInputField[];
   /** 重跑时预填上次输入 */

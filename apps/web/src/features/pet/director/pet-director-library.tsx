@@ -2,7 +2,7 @@
 
 import type { PetPerformanceProgram } from '@wbfm/shared/schemas';
 
-export interface PetDirectorLibraryProps {
+interface PetDirectorLibraryProps {
   programs: readonly PetPerformanceProgram[];
   loading: boolean;
   onLoad(program: PetPerformanceProgram): void;

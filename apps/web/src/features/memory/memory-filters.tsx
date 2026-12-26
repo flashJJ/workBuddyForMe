@@ -12,7 +12,7 @@ import {
 
 export type MemoryStatusFilter = '' | MemoryStatus;
 
-export interface MemoryFiltersProps {
+interface MemoryFiltersProps {
   search: string;
   onSearch: (value: string) => void;
   kind: '' | MemoryKind;

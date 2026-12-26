@@ -25,7 +25,7 @@ const SEAT: BoneMask = { include: ['spine', 'leftLeg', 'rightLeg'] };
 const HOLD_LEFT: BoneMask = { include: ['leftArm'] };
 const HOLD_RIGHT: BoneMask = { include: ['rightArm'] };
 
-export interface FrameRecordContext {
+interface FrameRecordContext {
   /** 无 clip 待机（程序化姿势） */
   procedural: boolean;
   /** 视线权重：交互期间淡出 */

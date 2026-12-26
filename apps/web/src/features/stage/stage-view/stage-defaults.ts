@@ -7,7 +7,7 @@ export function slotRecord<T>(value: T): Record<StageSlot, T> {
 }
 
 /** 舞台默认背景：内置「剧场」渐变 */
-export function defaultBackground(): StageBackground {
+function defaultBackground(): StageBackground {
   const preset = BUILTIN_BACKGROUNDS[0]!;
   return {
     type: 'builtin',

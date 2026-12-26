@@ -6,7 +6,7 @@ import { CAPABILITY_SUPPORTED_KINDS } from '@wbfm/shared/schemas';
 import { API } from '@/lib/api/endpoints';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
-export interface CapabilitySampleActionsProps {
+interface CapabilitySampleActionsProps {
   sampleKind: CapabilityKind;
   downloadingSample: boolean;
   onSampleKindChange: (kind: CapabilityKind) => void;

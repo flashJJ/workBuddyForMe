@@ -8,7 +8,7 @@ import type { PetStageInteraction } from './use-pet-stage-interaction';
 
 type PetHitBodyProps = React.ComponentProps<typeof PetHitBody>;
 
-export interface PetStageHitLayersProps {
+interface PetStageHitLayersProps {
   bridge: PetHitBodyProps['bridge'];
   controllerRef: PetHitBodyProps['controllerRef'];
   handleHitInteraction: PetHitBodyProps['resolveAndDispatch'];

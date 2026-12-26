@@ -20,7 +20,7 @@ export interface TemplateGalleryItem {
   disabled?: boolean;
 }
 
-export interface TemplateGalleryGroup {
+interface TemplateGalleryGroup {
   label?: string;
   items: TemplateGalleryItem[];
 }

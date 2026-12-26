@@ -2,13 +2,13 @@ import { getServices, type ServiceContainer } from './container';
 import { toErrorResponse } from './api-response';
 import { assertToken } from './token-guard';
 
-export interface RouteContext<P extends Record<string, string> = Record<string, string>> {
+interface RouteContext<P extends Record<string, string> = Record<string, string>> {
   request: Request;
   params: P;
   services: ServiceContainer;
 }
 
-export type RouteHandler<P extends Record<string, string> = Record<string, string>> = (
+type RouteHandler<P extends Record<string, string> = Record<string, string>> = (
   context: RouteContext<P>,
 ) => Promise<Response> | Response;
 

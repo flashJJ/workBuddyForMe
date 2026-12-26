@@ -18,7 +18,7 @@ export const SCRIPT_MOTION_MASK: BoneMask = {
 /** 淡入/淡出默认时长；与 M1 过渡矩阵同口径，cue.fadeMs 可覆盖 */
 const DEFAULT_FADE_MS = DEFAULT_CROSSFADE_MS;
 
-export interface ScriptMotionSettlementInfo {
+interface ScriptMotionSettlementInfo {
   requestedId: string;
   resolvedId: string;
   durationMs: number;
@@ -26,7 +26,7 @@ export interface ScriptMotionSettlementInfo {
   reason: 'completed' | 'stopped';
 }
 
-export type ScriptMotionDirectiveResult =
+type ScriptMotionDirectiveResult =
   | { ok: true; resolvedId: string; durationMs: number; completion: 'completed' | 'stopped' | 'loop-started' }
   | { ok: false; reason?: 'cancelled' | 'unsupported'; detail: string };
 

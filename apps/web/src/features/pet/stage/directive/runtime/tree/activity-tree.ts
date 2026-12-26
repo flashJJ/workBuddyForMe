@@ -7,9 +7,9 @@
  */
 import { stepIntentId as boundedStepId } from '../directive-ids';
 
-export type PetChildActivityStatus = 'started' | 'settled';
+type PetChildActivityStatus = 'started' | 'settled';
 
-export interface StartedPetChildActivity {
+interface StartedPetChildActivity {
   activityId: string;
   parentActivityId: string;
   rootActivityId: string;
@@ -37,7 +37,7 @@ interface ChildEntry {
   abortRequested: boolean;
 }
 
-export interface DirectiveActivityTreeOptions {
+interface DirectiveActivityTreeOptions {
   parentActivityId: string;
   rootActivityId?: string;
   requestId: string;

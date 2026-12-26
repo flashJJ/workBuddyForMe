@@ -7,7 +7,7 @@ import { API } from '@/lib/api/endpoints';
 import { useProviders } from '@/lib/hooks/provider';
 
 /** 跨供应商模型扁平选项（modelId 为全局唯一标识）；llm/agent 表单共用 */
-export interface ModelOption {
+interface ModelOption {
   modelId: string;
   label: string;
 }

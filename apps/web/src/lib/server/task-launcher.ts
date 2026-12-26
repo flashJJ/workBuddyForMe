@@ -18,7 +18,7 @@ import type { SceneContextSnapshotPayload, TaskRunView } from '@wbfm/shared/sche
  */
 
 /** v0.7 内置桌面能力工具白名单（不论助手配置都参与任务模式） */
-export const COMPUTER_BUILTIN_TOOLS = [
+const COMPUTER_BUILTIN_TOOLS = [
   'screen_snapshot',
   'mouse_move',
   'mouse_click',

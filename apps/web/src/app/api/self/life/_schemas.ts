@@ -34,7 +34,7 @@ export const lifeBiblePatchSchema = z.object({
 const chapterId = z.string().trim().min(1).max(60);
 const threadId = z.string().trim().min(1).max(60);
 
-export const lifeBookActionSchema = z.discriminatedUnion('type', [
+const lifeBookActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('rename-book'),
     title: z.string().trim().min(1).max(80).optional(),

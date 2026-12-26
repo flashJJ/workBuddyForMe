@@ -7,7 +7,7 @@ import {
 } from '@wbfm/shared/pet';
 
 /** 渲染层外部目标状态：绑定当前 pet 窗口会话，旧代际/错窗口/错几何一律忽略。 */
-export interface ExternalAttentionTracker {
+interface ExternalAttentionTracker {
   target: AttentionTarget | null;
   seen: Map<string, { generation: number; attentionId: string }>;
 }

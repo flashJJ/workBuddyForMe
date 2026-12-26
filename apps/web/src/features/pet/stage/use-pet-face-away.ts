@@ -8,7 +8,7 @@ export const PET_AWAY_AFTER_MS = 75_000;
 /** 计时粒度：转身是分钟级事件，5s 足够 */
 const CHECK_MS = 5_000;
 
-export interface PetFaceAwayState {
+interface PetFaceAwayState {
   /** 是否处于背对状态 */
   away: boolean;
   /** 立即转回并重置计时（外部表演指令等主动唤醒用） */

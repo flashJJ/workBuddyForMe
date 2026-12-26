@@ -19,7 +19,7 @@ export interface CueSessionRuntimeLike {
   releaseIntent(intentId: string): boolean;
 }
 
-export interface CueSessionResult {
+interface CueSessionResult {
   accepted: boolean;
   kind?: 'conflict' | 'degraded';
   reason?: string;
@@ -68,7 +68,7 @@ export function scriptSessionIntents(envelope: IntentEnvelope): SessionIntent[] 
   return result;
 }
 
-export function cueLease(envelope: IntentEnvelope): { intentId: string; ttlMs: number } | null {
+function cueLease(envelope: IntentEnvelope): { intentId: string; ttlMs: number } | null {
   const cue = envelope.intent.payload as {
     kind?: string; holdMs?: number; ms?: number; text?: string;
   };

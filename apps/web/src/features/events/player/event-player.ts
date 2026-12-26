@@ -44,7 +44,7 @@ export interface EventPlayerControllerLike {
 }
 
 /** 台词出声桥：合成→入唯一播放队列→等排空；abort 时立即停播并 resolve */
-export interface EventSpeechBridge {
+interface EventSpeechBridge {
   speak(text: string, signal: AbortSignal): Promise<void>;
 }
 
@@ -55,7 +55,7 @@ export interface EventPlayerTimers {
   clearTimeout(id: number): void;
 }
 
-export interface EventPlayerDeps {
+interface EventPlayerDeps {
   /** Live2D 控制器（形象栏卸载期间为 null，视觉指令静默跳过、桌宠中继照常） */
   getController(): EventPlayerControllerLike | null;
   /** i18n 台词解析（event.* 键；M3 随内置剧本落词典） */
@@ -71,7 +71,7 @@ export interface EventPlayerDeps {
   timers?: EventPlayerTimers;
 }
 
-export const defaultTimers: EventPlayerTimers = {
+const defaultTimers: EventPlayerTimers = {
   now: () => Date.now(),
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms) as unknown as number,
   clearTimeout: (id) => globalThis.clearTimeout(id),

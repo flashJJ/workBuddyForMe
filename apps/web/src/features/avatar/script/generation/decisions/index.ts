@@ -14,7 +14,7 @@ import {
 
 export const PET_SCRIPT_DECISIONS_KEY = 'pet-script.decisions';
 
-export interface PetScriptDecisionsState {
+interface PetScriptDecisionsState {
   /** 新→旧 */
   items: PetScriptDecisionRecord[];
 }

@@ -11,7 +11,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 const ROW = 'text-[10px] leading-4 text-white/70';
 const LABEL = 'text-[10px] font-medium text-white/50';
 
-export interface SessionReplayViewProps {
+interface SessionReplayViewProps {
   replay: SessionReplay | null;
 }
 

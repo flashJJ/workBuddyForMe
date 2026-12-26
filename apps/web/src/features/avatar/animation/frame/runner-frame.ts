@@ -4,12 +4,12 @@ import type { RootOffset, TrackDefinition } from '../contracts';
 import type { ComposeTrack } from '../composer';
 import type { BehaviorClaim } from './behavior-claims';
 
-export interface MorphFrameTrack {
+interface MorphFrameTrack {
   channels: Readonly<Record<string, number>>;
   weight?: number;
 }
 
-export interface LookFrameTrack {
+interface LookFrameTrack {
   target: ScriptLookTarget;
   weight?: number;
 }
@@ -25,7 +25,7 @@ export interface RunnerFrame {
   claims: readonly BehaviorClaim[];
 }
 
-export interface CollectRunnerFrameContext {
+interface CollectRunnerFrameContext {
   sampleRoot(motion: string, out: RootOffset, elapsedMs: number): void;
   resolve(
     track: TrackDefinition,

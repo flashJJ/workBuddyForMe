@@ -23,7 +23,7 @@ export type ObservedCue =
   | { kind: 'line'; pool: PetLinePoolId; durationMs?: number }
   | { kind: 'subtitle'; i18nKey: MessageKey; durationMs?: number };
 
-export interface RecordedCue {
+interface RecordedCue {
   /** 相对首条记录的毫秒（由注入时钟决定，reset 后重新归零） */
   at: number;
   cue: ObservedCue;
@@ -52,7 +52,7 @@ export function observeAction(action: InteractionAction): ObservedCue | null {
   }
 }
 
-export interface CueRecorderOptions {
+interface CueRecorderOptions {
   /** 时钟注入：默认 performance.now；测试传 FakeClock.now */
   now?: () => number;
 }

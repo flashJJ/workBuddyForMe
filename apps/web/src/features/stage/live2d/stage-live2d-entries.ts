@@ -41,7 +41,7 @@ interface Entry {
   pendingCue: StageMotionCue | null;
 }
 
-export interface StageLive2dEntries {
+interface StageLive2dEntries {
   update(actors: StageLive2dActor[], options: StageLive2dOptions): void;
   tick(): void;
   setPointer(nx: number, ny: number): void;

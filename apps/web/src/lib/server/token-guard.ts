@@ -1,7 +1,7 @@
 import { ApiError } from '@wbfm/shared/errors';
 
-export const TOKEN_HEADER = 'x-wbfm-token';
-export const TOKEN_QUERY = 'token';
+const TOKEN_HEADER = 'x-wbfm-token';
+const TOKEN_QUERY = 'token';
 
 /** Electron 托管模式（WBFM_SERVER_MANAGED=1）下强制校验启动令牌
  *  接受 header `x-wbfm-token` 或 URL query `?token=`（后者给 three.js GLTFLoader

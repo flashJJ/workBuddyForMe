@@ -5,13 +5,13 @@ function smoothstep(value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-export type StageHandPose = 'rest' | 'fist' | 'open';
-export type StageHandSide = 'left' | 'right';
+type StageHandPose = 'rest' | 'fist' | 'open';
+type StageHandSide = 'left' | 'right';
 export type { HandRig } from '../skeleton';
 
 /** 静息只保留轻微屈曲；spread 向中指方向收，避免手指长期叉开。 */
 export const STAGE_REST_CURL_SCALE = 0.42;
-export const STAGE_REST_SPREAD: Record<FingerName, number> = {
+const STAGE_REST_SPREAD: Record<FingerName, number> = {
   thumb: 0.48, index: 0.055, middle: 0, ring: -0.045, little: -0.075,
 };
 

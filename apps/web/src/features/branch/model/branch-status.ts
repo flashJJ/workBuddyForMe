@@ -1,9 +1,9 @@
 /** v2.21：分支状态到展示值的映射（语气色沿用 Badge 变体） */
 import type { BranchStatus, ConversationBranch } from '@wbfm/shared/types';
 
-export type BranchTone = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'outline';
+type BranchTone = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'outline';
 
-export const ACTIVE_BRANCH_STATUSES: BranchStatus[] = ['queued', 'running', 'waiting'];
+const ACTIVE_BRANCH_STATUSES: BranchStatus[] = ['queued', 'running', 'waiting'];
 
 export const BRANCH_STATUS_TONE: Record<BranchStatus, BranchTone> = {
   queued: 'outline',

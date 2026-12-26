@@ -7,7 +7,7 @@ import type {
 } from '@wbfm/shared/schemas';
 import { apiGet, apiPost, apiSend } from '@/lib/api/client';
 
-export interface DirectorProgramsState {
+interface DirectorProgramsState {
   programs: PetPerformanceProgram[];
   loading: boolean;
   saving: boolean;

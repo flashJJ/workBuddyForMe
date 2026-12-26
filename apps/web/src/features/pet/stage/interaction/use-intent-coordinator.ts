@@ -7,7 +7,7 @@ import {
   type InteractionSessionRuntimeLike,
 } from './intent-coordinator';
 
-export interface PetInteractionDebugApi {
+interface PetInteractionDebugApi {
   snapshot(): InteractionCoordinatorSnapshot;
 }
 

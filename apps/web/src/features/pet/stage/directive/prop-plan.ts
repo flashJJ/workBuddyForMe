@@ -27,13 +27,13 @@ export interface PetStagePropPlacement {
 
 export type PetPropAction = Extract<PetPerformanceAction, { kind: 'prop' }>;
 
-export interface PetPropPlanContext {
+interface PetPropPlanContext {
   registry?: PropRegistry;
   /** 角色当前站位；无承托件时作为落地锚点 */
   current?: StagePoint;
 }
 
-export type PetPropPlanOutcome =
+type PetPropPlanOutcome =
   | {
       ok: true;
       plan: readonly PetStagePropPlacement[];

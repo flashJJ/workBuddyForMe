@@ -22,7 +22,7 @@ import { createScenePlayIntentScope } from '../intent/cue-intents';
 import type { CueLogEntry } from '../sink/contracts';
 import type { ActivePlay } from '../runtime/play-state';
 
-export type PlayConflictResolution = 'start' | 'queue' | 'preempt' | 'reject';
+type PlayConflictResolution = 'start' | 'queue' | 'preempt' | 'reject';
 
 export function passesDirectorGate(scene: Scene, ctx: ScriptContext): boolean {
   if (scene.gating && !evaluateCondition(scene.gating, toConditionContext(ctx))) return false;

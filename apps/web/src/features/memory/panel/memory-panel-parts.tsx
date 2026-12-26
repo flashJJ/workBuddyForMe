@@ -7,7 +7,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { MemoryExportMenu } from '../tools/memory-export-menu';
 import { MemoryRow } from '../memory-row';
 
-export interface MemoryPanelHeaderProps {
+interface MemoryPanelHeaderProps {
   memories: Memory[];
   archivedCount: number;
   clearPending: boolean;
@@ -65,7 +65,7 @@ export function MemoryPanelHeader({
   );
 }
 
-export interface MemoryPanelListProps {
+interface MemoryPanelListProps {
   mounted: boolean;
   isLoading: boolean;
   isError: boolean;

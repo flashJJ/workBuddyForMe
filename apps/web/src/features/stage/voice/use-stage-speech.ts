@@ -14,7 +14,7 @@ interface Options {
   clearSpeech: (slot: StageSlot, speechId?: number) => void;
 }
 
-export interface StageSpeech {
+interface StageSpeech {
   /** 让指定角色说一句（mock 演示）：字幕先行，再按角色声线合成语音 */
   say: (slot?: StageSlot) => void;
   /** 打断当前语音（散焦/重说时调用） */

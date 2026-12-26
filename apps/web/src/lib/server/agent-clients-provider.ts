@@ -26,7 +26,7 @@ import type { AssistantsService, KnowledgeService } from '@wbfm/core/services';
  * - Executor 走 task-loop 适配器（screen/tool 模式由子任务单声明，视觉仅 screen 门控）；
  * - 无助手的 Flow 节点（assistantId 为空）仅用节点显式模型/知识库与系统默认。
  */
-export interface AgentClientsFactoryDeps {
+interface AgentClientsFactoryDeps {
   deps: ServiceDeps;
   runtime: ToolRuntime;
   assistants: AssistantsService;

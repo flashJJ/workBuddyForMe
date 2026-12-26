@@ -31,14 +31,14 @@ import { applyStageAct } from './stage-act';
  * 所有可映射通道只提交会话意图，accepted 后才由 writer 产生副作用；
  * 进入新幕时由 applyStageAct 统一清场、换景与更新在场客串。
  */
-export interface StageCueSinkSession {
+interface StageCueSinkSession {
   submit: (intent: SessionIntent) => SessionSubmitResult;
   end: (trigger?: 'exit' | 'interrupt' | 'act') => void;
   enterAct: (act: string | null) => void;
 }
 
 /** 无显式 ms 的台词按字数估算口型留存，避免剧本只发一次 speech 后一直播放正弦口型 */
-export function speechHoldMs(text: string, explicit?: number): number {
+function speechHoldMs(text: string, explicit?: number): number {
   if (explicit && explicit > 0) return Math.min(120_000, explicit);
   return speechFallbackTtlMs(text);
 }

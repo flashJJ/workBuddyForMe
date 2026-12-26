@@ -5,7 +5,7 @@ import { API } from '@/lib/api/endpoints';
 import { withManagedHeaders } from '@/lib/api/client';
 import { SseReader } from '@/lib/api/sse-reader';
 
-export type OllamaPullState =
+type OllamaPullState =
   | { status: 'idle' }
   | { status: 'pulling'; percent: number | null; completed: number | null; total: number | null }
   | { status: 'done' }

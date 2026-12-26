@@ -14,7 +14,7 @@ export const THEATER_STEP_MS = 5200;
 /** 语音卡住（自动播放拦截/解码异常）时最长等待，避免整场停在同一句 */
 const MAX_SPEAK_HOLD_MS = 15000;
 
-export interface StageTheaterState {
+interface StageTheaterState {
   index: number;
   total: number;
   playing: boolean;

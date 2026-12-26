@@ -5,9 +5,9 @@
 import { stepIntentId } from '../directive-ids';
 import type { MotionCompletionReceipt } from '../../contracts/pet-directive-outcome';
 
-export type DirectiveResourceKind = 'vrma' | 'procedural' | 'prop' | 'root' | 'lip';
+type DirectiveResourceKind = 'vrma' | 'procedural' | 'prop' | 'root' | 'lip';
 /** execute Promise 的阶段；execute-settled 不等于循环动画播放完成。 */
-export type VrmaResourcePhase = 'requested' | 'execute-settled';
+type VrmaResourcePhase = 'requested' | 'execute-settled';
 
 export interface DirectiveResourceLink {
   /** sequence step index；root 单步为 -1，activityId 仍为 root。 */

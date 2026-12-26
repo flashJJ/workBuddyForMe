@@ -2,7 +2,7 @@
  * v3.0 T0.7：VRM canvas 的指针视线监听（纯 DOM 适配，便于单测与复用）。
  */
 
-export interface GazeTarget {
+interface GazeTarget {
   setGaze(nx: number, ny: number): void;
 }
 

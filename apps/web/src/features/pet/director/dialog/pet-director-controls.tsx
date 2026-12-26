@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { BuiltTimeline } from '../timeline';
 
-export interface PetDirectorControlsProps {
+interface PetDirectorControlsProps {
   built: BuiltTimeline;
   stepCount: number;
   running: boolean;

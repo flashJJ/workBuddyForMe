@@ -20,7 +20,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 
 const RESERVED_PATHS = new Set(['/memory/global.md', '/memory/wiki/index.md']);
 
-export interface T2AssistantOption {
+interface T2AssistantOption {
   id: string;
   name: string;
 }

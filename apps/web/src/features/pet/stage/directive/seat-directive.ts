@@ -18,7 +18,7 @@ export interface SeatDirectiveController {
   };
 }
 
-export type SeatDirectiveOutcome =
+type SeatDirectiveOutcome =
   | { ok: true }
   | { ok: false; reason: PetPerformanceRejection; detail: string; status?: 'rejected' | 'aborted' };
 

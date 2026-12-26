@@ -4,7 +4,7 @@ import { Loader2, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
-export interface CharacterVoiceActionsProps {
+interface CharacterVoiceActionsProps {
   saving: boolean;
   playing: boolean;
   ttsReady: boolean;

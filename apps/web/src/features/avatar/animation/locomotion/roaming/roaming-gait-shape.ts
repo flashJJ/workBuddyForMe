@@ -24,8 +24,8 @@ export const ROAMING_MAX_STRIDE_RATIO = ACTIVE_PRESET.maxStrideRatio ?? 0.74;
 /** 起走站立相位：双脚均在支撑期且已过脚跟放平（pitch=0），从静止起步不出现第一帧脚尖倾斜。 */
 export const ROAMING_STANCE_START_PHASE = 0.595;
 /** 摆臂中心偏置由「肩摆 ±A + 仅前摆屈肘」极值对称推导：b = 0.7619θ0 + 0.2381A。 */
-export const ARM_CENTER_BASE_WEIGHT = 0.7619;
-export const ARM_CENTER_SWING_WEIGHT = 0.2381;
+const ARM_CENTER_BASE_WEIGHT = 0.7619;
+const ARM_CENTER_SWING_WEIGHT = 0.2381;
 
 /** 与 Task 1 相机投影标定同式：dipToMeters = 1 / (hostH / (2|z|tan(fov/2)))。 */
 export function deriveRoamingDipToMeters(
@@ -38,7 +38,7 @@ export function deriveRoamingDipToMeters(
   return pixels > 0 ? 1 / pixels : 0.00393304;
 }
 
-export interface RoamingVec3 { x: number; y: number; z: number }
+interface RoamingVec3 { x: number; y: number; z: number }
 export interface RoamingArmEndpoints { shoulder: RoamingVec3; hand: RoamingVec3 }
 export interface RoamingArmBias { left: number; right: number }
 
@@ -46,7 +46,7 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smoothstep = (t: number): number => t * t * (3 - 2 * t);
 
 /** 量待机垂臂手线相对竖直的前倾角（rad）：用于把摆臂中心对到竖直方向。 */
-export function sagittalArmAngle(
+function sagittalArmAngle(
   forward: RoamingVec3,
   arm: RoamingArmEndpoints | null,
 ): number {
@@ -72,7 +72,7 @@ export function computeRoamingArmBias(
   return { left: biasOf(arms.left), right: biasOf(arms.right) };
 }
 
-export interface RoamingPoseShapeInput {
+interface RoamingPoseShapeInput {
   pose: GaitPose;
   state: GaitState;
   rig: GaitRigGeometry;

@@ -37,7 +37,7 @@ function applyRecord(
   return next;
 }
 
-export function buildServerBody(
+function buildServerBody(
   entry: McpCatalogEntry,
   values: Record<string, string>,
 ): McpServerCreateBody {

@@ -10,7 +10,7 @@ import { useCapabilityActions } from '@/features/capability-center';
 
 export type SetupSource = 'cloud' | 'local' | 'demo';
 export type SetupStepId = 'connect' | 'defaults' | 'voice' | 'companion';
-export type SetupStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+type SetupStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 
 export interface SetupStep {
   id: SetupStepId;
@@ -29,14 +29,14 @@ export interface CloudQuickInput {
 
 export const CUSTOM_PRESET_ID = '__custom__';
 
-export const INITIAL_SETUP_STEPS: SetupStep[] = [
+const INITIAL_SETUP_STEPS: SetupStep[] = [
   { id: 'connect', status: 'pending' },
   { id: 'defaults', status: 'pending' },
   { id: 'voice', status: 'pending' },
   { id: 'companion', status: 'pending' },
 ];
 
-export interface SetupRunInput {
+interface SetupRunInput {
   source: SetupSource;
   cloud?: CloudQuickInput;
   localProviderId?: string | null;

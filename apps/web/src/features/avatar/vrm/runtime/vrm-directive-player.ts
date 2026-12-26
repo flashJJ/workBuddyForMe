@@ -6,14 +6,14 @@ import {
 } from '../../motion/directive/directive-motion';
 import type { MotionMixer } from '../vrm-motion-mixer';
 
-export interface VrmDirectivePlayOptions {
+interface VrmDirectivePlayOptions {
   loop?: boolean;
   fadeMs?: number;
   signal?: AbortSignal;
   purpose?: 'story' | 'preview';
 }
 
-export type VrmDirectivePlayResult =
+type VrmDirectivePlayResult =
   | {
       ok: true;
       completion: 'completed' | 'loop-started' | 'stopped';

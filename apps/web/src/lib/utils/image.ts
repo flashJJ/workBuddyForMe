@@ -4,7 +4,7 @@ import {
   IMAGE_COMPRESS_QUALITY,
 } from '@wbfm/shared/constants';
 
-export interface CompressedImage {
+interface CompressedImage {
   blob: Blob;
   filename: string;
 }

@@ -20,7 +20,7 @@ const EULER = new THREE.Euler(0, 0, 0, EULER_ORDER);
 const REBUILT = new THREE.Quaternion();
 const DEFAULT_RIG_FRAME: Readonly<RigFrame> = { x: 1, z: 1 };
 
-export interface HeadChainAngles {
+interface HeadChainAngles {
   /** 体轴俯仰（+ 前倾），弧度 */
   pitch: number;
   /** 体轴侧倾（+ 角色左侧），弧度 */
@@ -46,7 +46,7 @@ export function measureHeadChain(
 }
 
 /** v7.7：实际骨骼四元数只读回读（相对 REST 的体轴角 + 当前局部四元数）。 */
-export interface BoneQuatReadback {
+interface BoneQuatReadback {
   yaw: number;
   pitch: number;
   roll: number;

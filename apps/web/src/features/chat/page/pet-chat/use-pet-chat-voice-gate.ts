@@ -7,7 +7,7 @@ import { usePetChatWindowBridge } from './use-pet-chat-window-bridge';
 /** v6.5 M3：失焦降级阈值——失焦且 10 分钟无输入，只暂停主动搭话 */
 export const PET_CHAT_UNFOCUS_DEGRADE_MS = 10 * 60 * 1000;
 
-export interface PetChatVoiceGateState {
+interface PetChatVoiceGateState {
   /** 窗口级静音（随窗口状态 v2 记忆） */
   muted: boolean;
   setMuted(next: boolean): Promise<void>;

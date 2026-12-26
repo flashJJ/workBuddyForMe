@@ -9,8 +9,8 @@ import { COMFORT_PHRASES, GOODNIGHT_PHRASES } from '@wbfm/shared/events';
 import { matchAnyPhrase } from './phrase-match';
 
 /** 早安时段：[5, 11)（本地小时） */
-export const MORNING_HOUR_MIN = 5;
-export const MORNING_HOUR_MAX = 11;
+const MORNING_HOUR_MIN = 5;
+const MORNING_HOUR_MAX = 11;
 /** belittle 后安慰窗口：30min */
 export const COMFORT_AFTER_BELITTLE_MS = 30 * 60_000;
 
@@ -24,12 +24,12 @@ export function isNightHour(hour: number): boolean {
 }
 
 /** 用户消息可触发的意图（互斥/并存均由数组表达，准入层按剧本再闸门） */
-export type UserMessageIntent =
+type UserMessageIntent =
   | 'firstDailyInteraction'
   | 'goodnight'
   | 'comfortAfterBelittle';
 
-export interface UserMessageTriggerInput {
+interface UserMessageTriggerInput {
   text: string;
   hour: number;
   /** 本条消息计入之前的当日交互数（0 表示今天第一条） */

@@ -50,7 +50,7 @@ export function gazeAngles(nx: number, ny: number, weight = 1): GazeAngles {
   };
 }
 
-export interface ViewportDirectionInput {
+interface ViewportDirectionInput {
   /** 目标相对视口中心的 CSS 像素偏移；y 向下为正。 */
   offsetX: number;
   offsetY: number;
@@ -74,7 +74,7 @@ export function viewportDirectionToYawPitch(input: ViewportDirectionInput): { ya
   };
 }
 
-export interface AttentionAngleInput {
+interface AttentionAngleInput {
   /** 目标在宠物当前参考系中的方向；rad，0 = 正面。 */
   targetYaw: number;
   targetPitch?: number;
@@ -138,7 +138,7 @@ export function rigPitchSign(head: THREE.Object3D): number {
   return axis.x >= 0 ? 1 : -1;
 }
 
-export interface SaccadeConfig {
+interface SaccadeConfig {
   seed?: number; minIntervalMs?: number; maxIntervalMs?: number;
   durationMs?: number; holdMs?: number; returnMs?: number;
   maxYawRad?: number; maxPitchRad?: number;

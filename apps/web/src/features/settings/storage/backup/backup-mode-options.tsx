@@ -3,7 +3,7 @@
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { BackupArchiveKind, BackupHistoryEntry } from '@wbfm/shared/backup';
 
-export interface BackupModeOptionsProps {
+interface BackupModeOptionsProps {
   mode: BackupArchiveKind;
   exporting: boolean;
   incrementalAvailable: boolean;

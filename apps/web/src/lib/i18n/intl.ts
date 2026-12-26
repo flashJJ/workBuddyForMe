@@ -6,7 +6,7 @@ import type { Language } from '@wbfm/shared/constants';
  * 禁止再在组件里写死 'zh-CN' 或手拼日期。组件内优先用 useIntl()。
  */
 
-export type DateInput = string | number | Date;
+type DateInput = string | number | Date;
 
 function toDate(input: DateInput): Date | null {
   const d = input instanceof Date ? input : new Date(input);

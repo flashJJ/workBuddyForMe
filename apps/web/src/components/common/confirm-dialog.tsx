@@ -23,7 +23,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
  * - 任意时刻只有一个确认框；卸载 Provider 时未决 promise 一律按 false 收敛
  */
 
-export interface ConfirmOptions {
+interface ConfirmOptions {
   title: string;
   description?: React.ReactNode;
   confirmText?: string;
@@ -32,7 +32,7 @@ export interface ConfirmOptions {
   danger?: boolean;
 }
 
-export type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
+type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
 
 interface PendingState extends ConfirmOptions {
   resolve: (value: boolean) => void;

@@ -10,7 +10,7 @@ import type {
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client';
 
 /** v1.7 M5 自定义短语触发器查询键 */
-export const EVENT_TRIGGERS_QUERY_KEY = ['event-triggers'] as const;
+const EVENT_TRIGGERS_QUERY_KEY = ['event-triggers'] as const;
 
 export function useEventTriggers(assistantId?: string) {
   return useVisibleQuery({

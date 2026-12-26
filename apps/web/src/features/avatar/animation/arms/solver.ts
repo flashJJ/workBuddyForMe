@@ -28,7 +28,7 @@ interface PalmRoll {
   weight: number;
 }
 const PALM_ROLLS = new WeakMap<Map<string, NormalizedBoneRef>, Map<Side, PalmRoll>>();
-export interface ArmFrameAudit { frameId: number; yaw: number; upper: ArmVec; lower: ArmVec }
+interface ArmFrameAudit { frameId: number; yaw: number; upper: ArmVec; lower: ArmVec }
 const ARM_FRAMES = new WeakMap<Map<string, NormalizedBoneRef>, ArmFrameAudit>();
 const ARM_FRAME_IDS = new WeakMap<Map<string, NormalizedBoneRef>, number>();
 export function setArmFrameId(bones: Map<string, NormalizedBoneRef>, frameId: number): void {

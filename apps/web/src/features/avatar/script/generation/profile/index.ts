@@ -8,7 +8,7 @@ import type { Memory } from '@wbfm/shared/types';
  */
 
 export const PROFILE_MAX_MEMORIES = 8;
-export const PROFILE_MAX_CHARS = 480;
+const PROFILE_MAX_CHARS = 480;
 
 /** 画像类记忆：硬约束优先展示，事件类不进剧本背景 */
 const PROFILE_KINDS: readonly Memory['kind'][] = [

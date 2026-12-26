@@ -12,7 +12,7 @@ import {
   needsOAuth,
 } from './mcp-panel-helpers';
 
-export interface McpServerItemProps {
+interface McpServerItemProps {
   server: McpServerInfo;
   oauthStatus: McpOAuthStatus | undefined;
   testPending: boolean;

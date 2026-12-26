@@ -8,7 +8,7 @@ import type { DesktopRunControlRegistry } from '@wbfm/core/services';
  * 3) taskRunner.stopAll() 完成任务取消/票据清理/角色移动停止；
  * 4) flow/subagent 显式 cancel 兜底审批拒绝与终态收敛（与 abort 回调幂等）。
  */
-export interface StopAllRunsInput {
+interface StopAllRunsInput {
   desktopRunControl: DesktopRunControlRegistry;
   cancelRunTickets?: (runId: string, runGeneration?: number) => void;
   /** v7.71 U5-2：同步停止演出 Intent/观察定时器（在 stopAll 推进代际后立即触发，幂等、不等待异步清理） */

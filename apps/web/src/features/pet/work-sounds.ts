@@ -1,6 +1,6 @@
 'use client';
 
-export type WorkSoundKind = 'success' | 'error' | 'approval';
+type WorkSoundKind = 'success' | 'error' | 'approval';
 
 let context: AudioContext | null = null;
 

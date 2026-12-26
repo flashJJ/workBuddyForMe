@@ -18,7 +18,7 @@ import {
   isRoamingGaitBlocked, type RoamingGaitLayer,
 } from '../../animation/locomotion/roaming/roaming-gait-layer';
 
-export interface VrmFrameRuntimeState {
+interface VrmFrameRuntimeState {
   readonly dt: number;
   readonly t: number;
   readonly speaking: boolean;

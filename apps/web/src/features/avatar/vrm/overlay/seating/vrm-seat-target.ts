@@ -3,7 +3,7 @@ import type { VRM } from '@pixiv/three-vrm';
 import type { SeatTarget } from '../../../animation/seating';
 import type { PropSpec } from '../../props/prop-spec';
 
-export interface SeatPropView {
+interface SeatPropView {
   id: string;
   object: THREE.Object3D;
 }

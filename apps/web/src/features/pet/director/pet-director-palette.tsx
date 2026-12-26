@@ -12,7 +12,7 @@ import {
   type PaletteEntry,
 } from './palette-entries';
 
-export interface PetDirectorPaletteProps {
+interface PetDirectorPaletteProps {
   entries: readonly PaletteEntry[];
   query: string;
   onQueryChange(value: string): void;

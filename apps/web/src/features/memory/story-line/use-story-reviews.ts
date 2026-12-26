@@ -10,7 +10,7 @@ import {
 import type { StoryReview, StoryReviewPage } from '@wbfm/shared/types';
 import { ApiClientError, apiGet, apiPatch, apiPost } from '@/lib/api/client';
 
-export interface ReviewContext {
+interface ReviewContext {
   assistantId: string;
   weekKey: string;
 }
@@ -81,7 +81,7 @@ export function useStoryReviews(assistantId: string, weekKey: string, enabled: b
   });
 }
 
-export interface ReviewEdit {
+interface ReviewEdit {
   reviewId: string;
   title: string;
   content: string;

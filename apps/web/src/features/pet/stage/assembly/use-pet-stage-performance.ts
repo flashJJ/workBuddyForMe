@@ -19,7 +19,7 @@ import { TYPING_LINE_COOLDOWN_MS, TYPING_LINES } from './use-pet-stage-lines';
 import type { PetStageFoundation } from './use-pet-stage-foundation';
 import type { PetStageWork } from './use-pet-stage-work';
 
-export interface PetStagePerformanceInput {
+interface PetStagePerformanceInput {
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
   showLine: (text: string, durationMs: number) => void;
   showPerformanceLine: (text: string, durationMs: number) => void;

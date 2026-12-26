@@ -2,7 +2,7 @@ import type { PetPerformanceAction } from '@wbfm/shared/schemas';
 import { parseScriptMotionReference } from '@/features/avatar';
 import type { MotionCompletionReceipt, PetDirectiveOutcome } from '../contracts/pet-directive-outcome';
 
-export interface MotionDirectiveController {
+interface MotionDirectiveController {
   playScriptMotion?(id: string, options?: { loop?: boolean; fadeMs?: number }): boolean;
   playScriptMotionDirective?(
     id: string,
@@ -21,7 +21,7 @@ export interface MotionDirectiveController {
   >;
 }
 
-export interface MotionDirectiveEnv {
+interface MotionDirectiveEnv {
   controller: MotionDirectiveController | null;
   signal?: AbortSignal;
   isCancelled?: () => boolean;

@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import type { StageCastMember } from '@wbfm/shared/schemas';
 
-export const MEETING_BTN =
+const MEETING_BTN =
   'rounded border border-white/15 bg-black/45 px-2 py-1 text-[11px] text-white/85 hover:bg-white/10 disabled:opacity-40';
 
 interface ControlsProps {

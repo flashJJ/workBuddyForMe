@@ -10,7 +10,7 @@ import type {
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client';
 
 /** v1.7 角色化提醒查询键（全量列表，面板按助手分组展示） */
-export const REMINDERS_QUERY_KEY = ['schedules'] as const;
+const REMINDERS_QUERY_KEY = ['schedules'] as const;
 
 export function useReminders(assistantId?: string) {
   return useVisibleQuery({

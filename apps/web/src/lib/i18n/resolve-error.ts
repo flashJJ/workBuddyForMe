@@ -11,11 +11,11 @@ import { ApiClientError } from '@/lib/api/client';
 
 type TFn = (key: MessageKey, vars?: MessageVars) => string;
 
-export type ResolvedErrorKind = ErrorCode | 'NETWORK_ERROR' | 'UNKNOWN_ERROR';
+type ResolvedErrorKind = ErrorCode | 'NETWORK_ERROR' | 'UNKNOWN_ERROR';
 
 const KNOWN_CODES = new Set<string>(Object.keys(ERROR_CODES));
 
-export interface ResolvedError {
+interface ResolvedError {
   kind: ResolvedErrorKind;
   /** 面向用户的本地化文案 */
   message: string;
@@ -49,7 +49,7 @@ export function resolveError(error: unknown, t: TFn): ResolvedError {
   };
 }
 
-export interface ErrorTextOptions {
+interface ErrorTextOptions {
   /** 非 API 异常（未知错误）时的业务兜底文案键，如 assistants.deleteFailed */
   fallback?: MessageKey;
   /** 是否在本地化文案后附加服务端细节（用于供应商测试连接等联调场景） */

@@ -28,7 +28,7 @@ export interface PetReunionGreetingOptions {
   flashMs?: number;
 }
 
-export interface PetReunionGreetingHandle {
+interface PetReunionGreetingHandle {
   /** 指针重新进入命中区时手动触发判定 */
   poke: () => void;
   /** 接管/门控关闭时立即释放仍占用的 face/subtitle claim 与定时器 */

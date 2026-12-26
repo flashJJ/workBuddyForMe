@@ -7,7 +7,7 @@
  *
  * 不进入模型上下文，避免提示词膨胀（原语目录仍由注册表自动生成）。
  */
-export interface GuestSceneExample {
+interface GuestSceneExample {
   name: string;
   payload: { story: unknown; scene: unknown };
 }

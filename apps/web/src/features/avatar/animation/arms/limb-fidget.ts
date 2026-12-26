@@ -1,7 +1,7 @@
 /** 舞台四肢微动作的纯时序：低频、单侧、一次短促屈伸后回零。 */
 
-export type LimbFidgetKind = 'hand' | 'openClose' | 'forearm' | 'weight';
-export type LimbSide = 'left' | 'right';
+type LimbFidgetKind = 'hand' | 'openClose' | 'forearm' | 'weight';
+type LimbSide = 'left' | 'right';
 
 export interface LimbFidgetSnapshot {
   kind: LimbFidgetKind;

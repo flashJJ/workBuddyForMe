@@ -1,7 +1,7 @@
 import { MOTION_MOODS, type MotionMood } from '@wbfm/shared/schemas';
 
 /** 阶段 3：弱偏好提示的宽松清洗（非法/超量直接丢弃，不影响场次校验） */
-export interface StoryHints {
+interface StoryHints {
   moods?: MotionMood[];
   hours?: { from: number; to: number }[];
 }

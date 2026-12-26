@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import type { ChairSeatRig, SeatVec3 } from '../../../animation/seating';
 
-export interface SeatLegRest {
+interface SeatLegRest {
   /** 绑定姿态下小腿相对 scene 的朝向 */
   lowerQuat: THREE.Quaternion;
   /** 绑定姿态下膝→踝方向（scene 局部单位向量） */

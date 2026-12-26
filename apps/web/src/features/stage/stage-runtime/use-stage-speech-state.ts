@@ -4,7 +4,7 @@ import * as React from 'react';
 import type { StageDirection, StageSlot } from '@wbfm/shared/schemas';
 import { slotRecord } from '../stage-view/stage-defaults';
 
-export type StageSpeechRecord = Record<StageSlot, string | null>;
+type StageSpeechRecord = Record<StageSlot, string | null>;
 export type StageClearSpeech = (slot?: StageSlot, speechId?: number) => void;
 
 interface SpeechToken {

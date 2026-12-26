@@ -31,7 +31,7 @@ export const EMPTY_GUEST_DRAFT: GuestCardDraft = {
   scaleTo: '',
 };
 
-export interface GuestCardBuildInput {
+interface GuestCardBuildInput {
   draft: GuestCardDraft;
   /** 已登记形象 id（与加载期校验同一份目录） */
   models: readonly string[];
@@ -39,7 +39,7 @@ export interface GuestCardBuildInput {
   existingIds?: readonly string[];
 }
 
-export type GuestCardBuildResult =
+type GuestCardBuildResult =
   | { ok: true; card: GuestCard }
   | { ok: false; errors: string[] };
 

@@ -39,7 +39,7 @@ const ARMS_SWING_OWNERSHIP: LocomotionOwnership = {
   ownedBones: [...LOCOMOTION_ROOT_BONES, ...LOCOMOTION_UPPER_BONES.filter((name) => name !== 'spine')],
 };
 
-export interface RoamingBlockInput {
+interface RoamingBlockInput {
   sleeping: boolean;
   raised: boolean;
   seated: boolean;
@@ -59,7 +59,7 @@ export function isRoamingGaitBlocked(input: RoamingBlockInput): boolean {
     input.stageMoving || input.propHold;
 }
 
-export interface RoamingGaitSnapshot {
+interface RoamingGaitSnapshot {
   ready: boolean;
   moving: boolean;
   settling: boolean;

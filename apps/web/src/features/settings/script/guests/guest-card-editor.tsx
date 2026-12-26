@@ -25,7 +25,7 @@ import {
 const INPUT =
   'h-8 rounded-md border border-input bg-ui-control px-2 text-sm text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
-export interface GuestCardEditorProps {
+interface GuestCardEditorProps {
   /** 已登记形象 id（内置 VRM + 内置 Live2D） */
   modelOptions: readonly string[];
   /** 已存在的客串 id（内容包） */

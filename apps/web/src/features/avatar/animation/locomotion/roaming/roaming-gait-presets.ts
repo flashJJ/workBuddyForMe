@@ -5,9 +5,9 @@
  * - `stroll` 为 B-174 的慢速散步/漫步档，`brisk` 为后续快步走预留。
  * 窗移速度/距离属于主进程漫游节奏，见 desktop pet-roaming-path.ts。
  */
-export type RoamingGaitPresetId = 'march' | 'stroll' | 'walk' | 'brisk';
+type RoamingGaitPresetId = 'march' | 'stroll' | 'walk' | 'brisk';
 
-export interface RoamingGaitPreset {
+interface RoamingGaitPreset {
   id: RoamingGaitPresetId;
   label: string;
   usage: string;

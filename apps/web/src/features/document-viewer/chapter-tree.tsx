@@ -16,7 +16,7 @@ interface TreeNode {
 }
 
 /** 章节路径 → 可折叠树（按路径前缀合并父子节点） */
-export function buildSectionTree(sections: readonly Section[]): TreeNode[] {
+function buildSectionTree(sections: readonly Section[]): TreeNode[] {
   const roots: TreeNode[] = [];
   for (const section of sections) {
     let level = roots;

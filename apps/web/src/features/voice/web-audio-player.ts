@@ -12,7 +12,7 @@ import { applySinkId, type SinkIdTarget } from '../audio';
  * - cancelAll 中断全部正在播放的 buffer source；
  * - AudioContext 惰性创建（必须由用户手势/点击后的会话解锁自动播放策略）。
  */
-export interface WebAudioPlayerOptions {
+interface WebAudioPlayerOptions {
   /** 每音频帧回调当前 RMS（0~1）；仅活动声源期触发，隐藏窗口也不暂停 */
   onLevel?: (level: number) => void;
 }

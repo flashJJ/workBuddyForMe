@@ -8,14 +8,14 @@
 import { smoothDamp } from '../animation/math';
 
 /** 转身速度（指数平滑 lambda）：约 1.2s 完成 95% */
-export const TURN_LAMBDA = 2.6;
+const TURN_LAMBDA = 2.6;
 /** 控制器通常已限制 dt；这里再次封顶，避免隐藏恢复产生大步进。 */
-export const TURN_MAX_DT = 0.1;
+const TURN_MAX_DT = 0.1;
 /** 防止异常大 dt/目标造成瞬时整圈；正常 0→π 的初始速度低于此值。 */
-export const TURN_MAX_SPEED = 12;
+const TURN_MAX_SPEED = 12;
 const SETTLE_EPSILON = 0.001;
 
-export function normalizeTurnAngle(angle: number): number {
+function normalizeTurnAngle(angle: number): number {
   if (!Number.isFinite(angle)) return 0;
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }

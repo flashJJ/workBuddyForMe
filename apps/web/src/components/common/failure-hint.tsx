@@ -35,7 +35,7 @@ const FAILURE_KEYS: Record<FailureReason, { why: MessageKey; next: MessageKey }>
   unknown: { why: 'runs.failure.unknown.why', next: 'runs.failure.unknown.next' },
 };
 
-export interface FailureHintProps {
+interface FailureHintProps {
   outcome: RunOutcome;
   /** 原始错误文本（run.error.message / step.error / errorMessage） */
   rawError?: string | null;

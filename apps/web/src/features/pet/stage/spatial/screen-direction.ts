@@ -3,7 +3,7 @@ import type { AttentionTarget } from '@wbfm/shared/schemas';
 import type { PetSpatialContext } from '@wbfm/shared/pet';
 import type { ScreenDirection } from '@/features/avatar';
 
-export interface AttentionView {
+interface AttentionView {
   vrm: { humanoid?: { getNormalizedBoneNode(bone: 'head'): THREE.Object3D | null } | null };
   camera: THREE.PerspectiveCamera;
 }

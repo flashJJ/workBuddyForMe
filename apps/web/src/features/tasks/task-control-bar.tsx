@@ -11,7 +11,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
  * 仅在运行中（running/paused）启用；终态禁用所有按钮。
  * 急停热键 Ctrl+Alt+Esc 由 desktop 主进程全局注册，这里只展示提示文案。
  */
-export interface TaskControlBarProps {
+interface TaskControlBarProps {
   status: TaskRunStatus;
   onPause: () => void;
   onResume: () => void;

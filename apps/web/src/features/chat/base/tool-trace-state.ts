@@ -2,8 +2,8 @@ import type { ToolTraceEntry } from '@wbfm/shared/types';
 import type { MessageKey } from '@wbfm/shared/i18n';
 
 /** 工具的展示态：running/ok 之外把「被拒」「熔断」从普通失败里拆出来 */
-export type TraceState = 'running' | 'ok' | 'failed' | 'denied' | 'breaker';
-export type TraceFailureReason =
+type TraceState = 'running' | 'ok' | 'failed' | 'denied' | 'breaker';
+type TraceFailureReason =
   | 'denied'
   | 'breaker'
   | 'timeout'

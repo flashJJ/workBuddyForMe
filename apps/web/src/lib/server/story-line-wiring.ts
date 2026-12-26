@@ -35,7 +35,7 @@ function performanceAvailable(db: DatabaseInstance, sceneId: string): boolean {
   return false;
 }
 
-export interface StoryLineServices {
+interface StoryLineServices {
   query: ReturnType<typeof createStoryLineQuery>;
   threads: ReturnType<typeof createStoryThreadService>;
   governance: ReturnType<typeof createStoryGovernanceService>;

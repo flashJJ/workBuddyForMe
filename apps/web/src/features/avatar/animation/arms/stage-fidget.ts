@@ -9,7 +9,7 @@ import { blendStageHandBones, openClosePose, stageHandBones } from './stage-hand
 const { HANG } = ARM_INTENTS;
 const activeHands = new WeakMap<VrmAnimationRuntime, 'left' | 'right'>();
 
-export function settleStageRestHands(anim: VrmAnimationRuntime, side: 'left' | 'right'): void {
+function settleStageRestHands(anim: VrmAnimationRuntime, side: 'left' | 'right'): void {
   const pose: PoseDefinition = {
     id: `__stage-rest-${side}`, mask: { include: [`${side}Arm`] }, bones: stageHandBones(side, 'rest'),
   };

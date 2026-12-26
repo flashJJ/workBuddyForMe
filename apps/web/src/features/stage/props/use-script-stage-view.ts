@@ -16,7 +16,7 @@ import {
   type StagePropPlanItem,
 } from './script-prop-plan';
 
-export interface ScriptStageView {
+interface ScriptStageView {
   /** v6.2 M1：按镜头 preset 下发运镜 rig（特写/过肩只作用于目标席） */
   cameraRigForSlot: (slot: StageSlot) => CameraRigView | null;
   /** v6.2 M2：按导演台生效灯光下发场景灯 rig */

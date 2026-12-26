@@ -13,7 +13,7 @@ import type { WebChatSseEvent } from '@/lib/api/sse-events';
 /** 语音桥事件（复用 SSE wire 契约，sse-stream 直接可序列化）；v1.1 M4 起从 wire 真源派生 */
 export type VoiceBridgeEvent = WebChatSseEvent;
 
-export interface VoiceBridgeDeps {
+interface VoiceBridgeDeps {
   tts: Pick<TtsEngine, 'synthesize'> & Partial<Pick<TtsEngine, 'synthesizeStream'>>;
   signal?: AbortSignal;
 }

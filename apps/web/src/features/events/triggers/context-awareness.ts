@@ -66,7 +66,7 @@ export function shanghaiNightKey(nowMs: number): string {
   return shanghaiDateKey(hour < LATE_NIGHT_END_HOUR ? nowMs - 24 * 3600_000 : nowMs);
 }
 
-export interface ActiveSignalInput {
+interface ActiveSignalInput {
   /** 系统事件授权是否开启（开启后空闲口径以系统级为准） */
   systemAware: boolean;
   /** 主进程最近一次空闲广播的秒数；桥未给样本时为 null */
@@ -90,7 +90,7 @@ export function isActiveNow(input: ActiveSignalInput): boolean {
   );
 }
 
-export interface EvaluateArgs {
+interface EvaluateArgs {
   state: ContextAwarenessState;
   now: number;
   activeNow: boolean;

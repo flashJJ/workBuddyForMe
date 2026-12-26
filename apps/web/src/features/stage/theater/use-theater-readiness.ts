@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { isVrmAvatarId, type StageCastMember, type StageSlot } from '@wbfm/shared/schemas';
 
-export interface TheaterReadiness {
+interface TheaterReadiness {
   /** 幕布可以打开：所有 VRM 角色已就绪、失败或等待超时 */
   ready: boolean;
   readyCount: number;

@@ -18,7 +18,7 @@ export function useSelfDates() {
   });
 }
 
-export interface SelfTimelinePage {
+interface SelfTimelinePage {
   entries: SelfTimelineEntry[];
   total: number;
   nextOffset: number | null;

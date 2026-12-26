@@ -20,7 +20,7 @@ import { performanceSession } from '../performance-session';
 const ACTION =
   'rounded border border-white/20 px-1.5 py-0.5 text-[10px] text-white/70 hover:bg-white/10';
 
-export interface SessionSnapshotExport {
+interface SessionSnapshotExport {
   filename: string;
   content: string;
 }
@@ -54,7 +54,7 @@ function downloadJson(filename: string, content: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export interface SessionSnapshotControlsProps {
+interface SessionSnapshotControlsProps {
   hasReplay: boolean;
   errors: readonly string[];
   onExport: () => void;
@@ -62,7 +62,7 @@ export interface SessionSnapshotControlsProps {
   onClear: () => void;
 }
 
-export function SessionSnapshotControls(props: SessionSnapshotControlsProps) {
+function SessionSnapshotControls(props: SessionSnapshotControlsProps) {
   const { t } = useI18n();
   const inputRef = React.useRef<HTMLInputElement>(null);
 

@@ -10,7 +10,7 @@ import { LOOK_DIRECTIONS } from '../animation/look';
 import { gazeAngles, type GazeAngles } from '../performance/gaze';
 import { ambientHeadAngles } from '../performance/gesture';
 
-export const HEAD_IDLE_PITCH = 0.12;
+const HEAD_IDLE_PITCH = 0.12;
 
 export interface GazeTargetInput {
   t: number;

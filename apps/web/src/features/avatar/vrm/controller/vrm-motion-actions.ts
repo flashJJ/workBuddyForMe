@@ -9,7 +9,7 @@ import { motionUsesHand } from '../motion-hand';
 import { playVrmTapReaction } from '../runtime/vrm-tap-reaction';
 import { createVrmTapReactionHost } from '../runtime/vrm-tap-host';
 
-export interface VrmMotionActionHost {
+interface VrmMotionActionHost {
   isDisposed: () => boolean;
   pose: () => VrmPoseLayer;
   props: () => VrmPropLayer;

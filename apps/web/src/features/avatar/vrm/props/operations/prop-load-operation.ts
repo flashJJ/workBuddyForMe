@@ -1,5 +1,5 @@
 /** 同 prop 新 attempt 会替换 operation；旧 abort 不能删除新请求。 */
-export interface PropLoadOperation {
+interface PropLoadOperation {
   owns(): boolean;
   close(): void;
 }

@@ -25,7 +25,7 @@ export function healthExportFilename(format: HealthExportFormat, now = new Date(
   return `provider-health-${date}.${format}`;
 }
 
-export function healthStatusLabel(row: ProviderHealthRow, labels: HealthExportLabels): string {
+function healthStatusLabel(row: ProviderHealthRow, labels: HealthExportLabels): string {
   if (row.enabled === null) return labels.unknown;
   return row.enabled ? labels.enabled : labels.disabled;
 }

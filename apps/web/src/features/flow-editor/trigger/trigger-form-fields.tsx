@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
-export type TriggerKind = 'webhook' | 'file';
+type TriggerKind = 'webhook' | 'file';
 
 interface Props {
   kind: TriggerKind;

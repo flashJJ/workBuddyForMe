@@ -6,7 +6,7 @@ import type { ArtifactFormat } from '@wbfm/shared/constants';
  * 全部在客户端完成，不引入服务端 Chromium / resvg。
  */
 
-export interface ArtifactSvg {
+interface ArtifactSvg {
   /** 补齐命名空间与尺寸后的 SVG 文本 */
   svg: string;
   width: number;

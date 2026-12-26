@@ -4,7 +4,7 @@ import type {
   TargetIndicatorView,
 } from './indicator-contract';
 
-export interface IndicatorActionRefs {
+interface IndicatorActionRefs {
   mountedRef: { current: boolean };
   actionEpochRef: { current: number };
   stateRef: {

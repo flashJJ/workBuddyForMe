@@ -37,7 +37,7 @@ function asZodError(error: unknown): ZodErrorLike | null {
 }
 
 /** Zod 错误转 422 业务错误（details 携带字段级问题） */
-export function fromZodError(error: ZodErrorLike): ApiError {
+function fromZodError(error: ZodErrorLike): ApiError {
   return new ApiError(
     'VALIDATION_ERROR',
     '请求参数校验失败',

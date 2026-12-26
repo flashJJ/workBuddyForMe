@@ -11,7 +11,7 @@ import type { Citation } from '@wbfm/shared/types';
 
 type Translate = (key: MessageKey, vars?: MessageVars) => string;
 
-export interface CitationMeta {
+interface CitationMeta {
   /** 静态知识层标签（实体知识/文档要点）；普通分片为空串 */
   kindLabel: string;
   /** 章节路径（最多 4 层）；无章节为空串 */

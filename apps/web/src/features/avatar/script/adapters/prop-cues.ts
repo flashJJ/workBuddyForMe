@@ -4,7 +4,7 @@ import { PropInteraction, type PropCue } from '@wbfm/shared/schemas';
 import { PROPS, type PropRegistry, type PropSpec } from '../../vrm/props/prop-manifest';
 import type { VrmCueTarget } from './contracts';
 
-export interface PropCueHost {
+interface PropCueHost {
   controller: VrmCueTarget;
   getProps?: () => PropRegistry | undefined;
   warn: (message: string, ...args: unknown[]) => void;

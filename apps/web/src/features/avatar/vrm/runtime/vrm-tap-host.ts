@@ -2,7 +2,7 @@ import type { TapReactionHost } from './vrm-tap-action-pool';
 import type { ProceduralGestureKind } from '../../performance/gesture';
 import type { MotionEntry } from '../../motion/motion-segments';
 
-export interface VrmTapHostDeps {
+interface VrmTapHostDeps {
   pose: {
     motionDuration(id: string): number;
     playReaction(id: string, durationMs: number): boolean;

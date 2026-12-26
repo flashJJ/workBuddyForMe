@@ -169,7 +169,7 @@ export function cancelWebDesktopActionRun(runId: string, runGeneration?: number)
 }
 
 /** v7.71 U5-2：角色反馈停止钩子入参（runId 缺省表示全部停止） */
-export interface TaskPerformanceStopHookInput {
+interface TaskPerformanceStopHookInput {
   runId?: string;
   runGeneration?: number;
   reason: string;

@@ -21,7 +21,7 @@ export const PALETTE_GROUPS = [
   'camera',
   'lighting',
 ] as const;
-export type PaletteGroup = (typeof PALETTE_GROUPS)[number];
+type PaletteGroup = (typeof PALETTE_GROUPS)[number];
 
 export const PALETTE_GROUP_LABELS: Readonly<Record<PaletteGroup, string>> = {
   motion: '动作',

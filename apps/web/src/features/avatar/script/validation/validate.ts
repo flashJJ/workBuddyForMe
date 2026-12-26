@@ -24,7 +24,7 @@ import type { PropRegistry } from '../../vrm/props/prop-manifest';
 import { createScriptPrimitiveSets, type ScriptPrimitiveSets } from './registry';
 import { cueIssue, sequenceStepIssue } from './validate-cue-issues';
 
-export interface ValidateSceneOptions {
+interface ValidateSceneOptions {
   /** 额外允许的 pose 预设（与适配器的 presets 保持一致） */
   presets?: readonly string[];
   /** v4.0：按会话内容快照校验；缺省使用内置内容 */
@@ -33,7 +33,7 @@ export interface ValidateSceneOptions {
   props?: PropRegistry;
 }
 
-export interface SceneValidationResult {
+interface SceneValidationResult {
   scene: Scene;
   /** `${sceneId}#beatIndex[.then]` → 原因 */
   dropped: string[];

@@ -22,7 +22,7 @@ function budgetFromConfig(config: Record<string, unknown> | undefined): AgentBud
   };
 }
 
-export interface AgentNodeView {
+interface AgentNodeView {
   runId: string;
   state: AgentCardState;
 }

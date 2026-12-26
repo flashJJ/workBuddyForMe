@@ -18,7 +18,7 @@ export interface CacheEntry {
   lastUsed: number;
 }
 
-export type GltfLike = { userData: { vrmAnimations?: import('@pixiv/three-vrm-animation').VRMAnimation[] } };
+type GltfLike = { userData: { vrmAnimations?: import('@pixiv/three-vrm-animation').VRMAnimation[] } };
 
 export async function loadGltfWithSignal(
   loader: GLTFLoader,

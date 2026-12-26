@@ -10,12 +10,12 @@ import {
 import type { SeatSequenceHost, SeatSequencePose } from './seat-types';
 export type { SeatSequencePose } from './seat-types';
 
-export interface SeatSitResult {
+interface SeatSitResult {
   ok: boolean;
   reasons: string[];
 }
 
-export interface SeatSequenceDebug {
+interface SeatSequenceDebug {
   phase: SeatSequencePhase;
   propId: string | null;
   gapM: number | null;

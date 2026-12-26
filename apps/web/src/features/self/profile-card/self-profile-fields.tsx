@@ -2,7 +2,7 @@
 
 import { useI18n } from '@/lib/i18n/use-i18n';
 
-export interface SelfProfileFieldValues {
+interface SelfProfileFieldValues {
   displayName: string;
   selfReference: string;
   origin: string;

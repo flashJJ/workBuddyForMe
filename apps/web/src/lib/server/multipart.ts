@@ -1,14 +1,14 @@
 import { ApiError } from '@wbfm/shared/errors';
 import { MAX_IMAGE_BYTES } from '@wbfm/shared/constants';
 
-export interface UploadPart {
+interface UploadPart {
   filename: string;
   mimeType: string;
   buffer: Uint8Array;
 }
 
 /** multipart 解析结果：file 部件 + 其余文本字段（值原样返回，trim/校验由调用方负责） */
-export interface UploadFormResult {
+interface UploadFormResult {
   file: UploadPart;
   fields: Record<string, string>;
 }

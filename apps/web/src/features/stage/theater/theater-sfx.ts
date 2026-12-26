@@ -9,7 +9,7 @@ import { applySinkId, audioDirector, type SinkIdTarget } from '../../audio';
  * - line：换句的短促提示音。
  * 静音与并发限制统一走 AudioDirector；自动播放策略拦截时静默跳过。
  */
-export type TheaterSfxKind = 'curtain' | 'line';
+type TheaterSfxKind = 'curtain' | 'line';
 
 /** 不同类型标签的换句提示音（起频 → 落频） */
 const LINE_TONES: Record<TheaterGenre, readonly [number, number]> = {

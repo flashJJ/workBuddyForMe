@@ -4,7 +4,7 @@ import type { Memory } from '@wbfm/shared/types';
 
 export type MemoryExportFormat = 'md' | 'json';
 
-export interface MemoryExportRow {
+interface MemoryExportRow {
   kind: string;
   content: string;
   scope: string;

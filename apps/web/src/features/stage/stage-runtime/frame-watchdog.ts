@@ -4,7 +4,7 @@
  * 判定逻辑为纯函数（evaluateWatchdog），rAF 采集与告警去抖在 hook 里。
  */
 
-export const WATCHDOG_WINDOW_MS = 5_000;
+const WATCHDOG_WINDOW_MS = 5_000;
 /** 平均帧耗阈值：>25ms 视为持续卡顿 */
 export const WATCHDOG_AVG_FRAME_MS = 25;
 /** 窗口内最少帧数才判定（避免切场景瞬间 1-2 帧误报） */
@@ -13,9 +13,9 @@ export const WATCHDOG_MIN_FRAMES = 60;
  * 预热期：三个 Live2D 首次下载/解析/首帧渲染会制造一段长帧，
  * 这段不能算进卡顿均值，否则刚开场就被误判成弱机切省电档。
  */
-export const WATCHDOG_WARMUP_MS = 6_000;
+const WATCHDOG_WARMUP_MS = 6_000;
 
-export interface WatchdogReading {
+interface WatchdogReading {
   avgFrameMs: number;
   slow: boolean;
 }

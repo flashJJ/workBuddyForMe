@@ -10,7 +10,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
  * 列表来自 `/api/content-packs`：来源目录、版本、许可、校验和、问题与启停；
  * 有问题的停用包不允许直接启用，原因逐条展示。
  */
-export interface ContentPackManagerProps {
+interface ContentPackManagerProps {
   ready: boolean;
   rows: readonly ContentPackRow[];
   busyId: string | null;

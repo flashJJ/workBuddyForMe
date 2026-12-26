@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { pulseReunionSignal, type Live2dController } from '@/features/avatar';
 
-export interface UsePetPointerGazeOptions {
+interface UsePetPointerGazeOptions {
   controllerRef: React.MutableRefObject<Live2dController | null>;
   /** 情绪与短句总开关同时为真才允许发久别信号 */
   enabled: boolean;

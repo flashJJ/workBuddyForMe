@@ -11,14 +11,14 @@ import type { FlowTriggerView } from '@wbfm/shared/types';
  * 错误体沿用统一包络 {success:false,error:{code,message}}，code 用公开错误码表。
  */
 
-export interface PublicRouteContext<P extends Record<string, string> = Record<string, string>> {
+interface PublicRouteContext<P extends Record<string, string> = Record<string, string>> {
   request: Request;
   params: P;
   services: ServiceContainer;
   endpoint: WorkflowEndpointView;
 }
 
-export type PublicRouteHandler<P extends Record<string, string> = Record<string, string>> = (
+type PublicRouteHandler<P extends Record<string, string> = Record<string, string>> = (
   context: PublicRouteContext<P>,
 ) => Promise<Response> | Response;
 
@@ -156,14 +156,14 @@ export function definePublicRoute<P extends Record<string, string> = Record<stri
 
 /* ───────────── v4.25 事件触发公开面：Host → Secret → 限流 → handler ───────────── */
 
-export interface PublicTriggerRouteContext<P extends Record<string, string> = Record<string, string>> {
+interface PublicTriggerRouteContext<P extends Record<string, string> = Record<string, string>> {
   request: Request;
   params: P;
   services: ServiceContainer;
   trigger: FlowTriggerView;
 }
 
-export type PublicTriggerRouteHandler<P extends Record<string, string> = Record<string, string>> = (
+type PublicTriggerRouteHandler<P extends Record<string, string> = Record<string, string>> = (
   context: PublicTriggerRouteContext<P>,
 ) => Promise<Response> | Response;
 

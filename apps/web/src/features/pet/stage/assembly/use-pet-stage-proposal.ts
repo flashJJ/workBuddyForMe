@@ -8,7 +8,7 @@ import { usePetRoamingHold } from '../roaming/use-pet-roaming-hold';
 import type { PetStageFoundation } from './use-pet-stage-foundation';
 import type { PetStagePerformance } from './use-pet-stage-performance';
 
-export interface PetStageProposalInput {
+interface PetStageProposalInput {
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
   showLine: (text: string, durationMs: number) => void;
 }

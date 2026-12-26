@@ -9,7 +9,7 @@ import { PET_WALKABLE, type StagePoint } from '@wbfm/shared/schemas';
 
 export { PET_WALKABLE } from '@wbfm/shared/schemas';
 
-export type PetSlotKey = 'left' | 'center' | 'right' | 'farRight';
+type PetSlotKey = 'left' | 'center' | 'right' | 'farRight';
 
 /** 桌宠单窗槽位 → 米制站位（相对角色原点；数值按可视宽度压缩） */
 export const PET_SLOT_POINTS: Readonly<Record<PetSlotKey, StagePoint>> = {

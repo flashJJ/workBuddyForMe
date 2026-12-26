@@ -12,7 +12,7 @@ import {
   type ScheduleDraft,
 } from './schedule-helpers';
 
-export interface ScheduleFormProps {
+interface ScheduleFormProps {
   draft: ScheduleDraft;
   timezones: string[];
   disabled: boolean;

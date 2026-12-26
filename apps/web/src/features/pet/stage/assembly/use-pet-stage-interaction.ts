@@ -18,7 +18,7 @@ import type { PetStageFoundation } from './use-pet-stage-foundation';
 import type { PetStagePerformance } from './use-pet-stage-performance';
 import type { PetStageProposalState } from './use-pet-stage-proposal';
 
-export interface PetStageInteractionInput {
+interface PetStageInteractionInput {
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
   showLine: (text: string, durationMs: number) => void;
   clearLocalLine: () => void;

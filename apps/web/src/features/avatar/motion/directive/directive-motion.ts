@@ -13,9 +13,9 @@ import {
   type UnifiedMotionCatalogEntry,
 } from '../catalog';
 
-export const DIRECTIVE_CLIP_CACHE_LIMIT = 4;
+const DIRECTIVE_CLIP_CACHE_LIMIT = 4;
 
-export type DirectiveMotionFailure =
+type DirectiveMotionFailure =
   | 'unknown-reference'
   | 'ambiguous-reference'
   | 'metadata-invalid'
@@ -25,7 +25,7 @@ export type DirectiveMotionFailure =
   | 'cancelled'
   | 'unsupported-rig';
 
-export type DirectiveMotionResult =
+type DirectiveMotionResult =
   | { ok: true; entry: UnifiedMotionCatalogEntry; clip: THREE.AnimationClip }
   | { ok: false; reason: DirectiveMotionFailure; detail: string };
 

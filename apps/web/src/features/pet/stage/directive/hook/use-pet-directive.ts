@@ -31,7 +31,7 @@ import { boundedDirectiveId } from '../runtime/directive-ids';
 import { installPetDirectiveDebug } from '../runtime/debug';
 import type { PetStagePropPlacement } from '../prop-plan';
 
-export interface PetDirectiveOptions extends DirectiveRunOptions {
+interface PetDirectiveOptions extends DirectiveRunOptions {
   quiet: boolean; sleeping: boolean; dnd: boolean;
   bridge?: WbfmPetBridge | null;
   translate?: DirectiveRunOptions['translate'];
@@ -41,7 +41,7 @@ export interface PetDirectiveOptions extends DirectiveRunOptions {
   /** 设置/控制器就绪后才上报 directive ready；缺省 true 兼容旧调用方。 */ ready?: boolean;
 }
 
-export type DirectiveCancelReason = 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
+type DirectiveCancelReason = 'cancelled' | 'quiet' | 'sleeping' | 'dnd';
 
 function readRequestId(raw: unknown): string {
   const id = typeof raw === 'object' && raw !== null

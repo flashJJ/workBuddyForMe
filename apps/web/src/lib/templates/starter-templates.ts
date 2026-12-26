@@ -185,7 +185,7 @@ export function templatesOfKind(kind: StarterTemplateKind): StarterTemplate[] {
 }
 
 /** 助手预设的绑定（M0 §3 冻结表）：角色卡 + 关联知识库 (+ 技能 name) */
-export interface AssistantPresetBinding {
+interface AssistantPresetBinding {
   /** 绑定角色卡 id（预填到新建表单） */
   cardId: string;
   /** 绑定知识库 id（预填到新建表单，可选） */

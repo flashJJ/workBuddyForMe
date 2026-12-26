@@ -29,7 +29,7 @@ export const RUN_OUTCOME_LABEL_KEYS: Record<RunOutcome, MessageKey> = {
 };
 
 /** 失败类终态（需要展示「为什么失败 + 下一步」） */
-export const FAILURE_OUTCOMES: ReadonlyArray<RunOutcome> = [
+const FAILURE_OUTCOMES: ReadonlyArray<RunOutcome> = [
   'failed',
   'interrupted',
   'budget_exceeded',
@@ -142,7 +142,7 @@ export type FailureReason =
   | 'node'
   | 'unknown';
 
-export interface FailureSignals {
+interface FailureSignals {
   outcome: RunOutcome;
   /** task 的 stopReason（其他链路为 null） */
   stopReason?: TaskStopReason | null;

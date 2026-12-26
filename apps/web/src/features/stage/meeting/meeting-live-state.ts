@@ -28,7 +28,7 @@ export interface MeetingLiveState {
   loadError: boolean;
 }
 
-export const MEETING_STAGE_MESSAGE_LIMIT = 12;
+const MEETING_STAGE_MESSAGE_LIMIT = 12;
 
 export function initialMeetingLiveState(): MeetingLiveState {
   return {
@@ -74,7 +74,7 @@ export type MeetingLiveAction =
   | { type: 'load_error'; value: boolean };
 
 /** SSE 副作用必须在 dispatch 前同步判定；React state 在同一批帧内尚未重渲染。 */
-export function shouldApplyMeetingTurnState(
+function shouldApplyMeetingTurnState(
   state: MeetingLiveState,
   event: { state: Exclude<MeetingTurnState, null>; revision?: number },
 ): boolean {

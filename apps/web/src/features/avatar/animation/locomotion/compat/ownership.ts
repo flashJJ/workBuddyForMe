@@ -13,7 +13,7 @@ import {
 export const LOCOMOTION_STUB_CHANNELS = [
   'dialogue', 'lip', 'gaze', 'prop', 'sit', 'script', 'upperBodyGesture',
 ] as const;
-export type LocomotionStubChannel = (typeof LOCOMOTION_STUB_CHANNELS)[number];
+type LocomotionStubChannel = (typeof LOCOMOTION_STUB_CHANNELS)[number];
 export type LocomotionStubActivity = Partial<Record<LocomotionStubChannel, boolean>>;
 
 export const LOCOMOTION_ROOT_BONES = [
@@ -79,7 +79,7 @@ const STUB_CLAIMS: Record<LocomotionStubChannel, Array<{
   dialogue: [],
 };
 
-export interface LocomotionCompatibilityFrame {
+interface LocomotionCompatibilityFrame {
   ownership: LocomotionOwnership;
   claims: RegionClaim[];
   plan: PlanResult;

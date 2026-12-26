@@ -16,7 +16,7 @@ import { POSE_EXECUTORS, resolveTransitionExecutor } from './vrm-executors';
 
 const { HANG } = ARM_INTENTS;
 
-export interface ResolveContext {
+interface ResolveContext {
   poses: PoseLibrary;
   motions: MotionLibrary;
   sample: MotionSample;

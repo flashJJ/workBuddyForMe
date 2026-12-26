@@ -3,7 +3,7 @@
 import * as React from 'react';
 import type { WbfmPetBridge } from '@wbfm/shared/pet';
 
-export type PetDragEndPhase = 'end' | 'cancel';
+type PetDragEndPhase = 'end' | 'cancel';
 
 /** 只有真正越过阈值的拖拽才建立 active；所有收尾路径共享一次性 end/cancel。 */
 export function usePetDragLifecycle(options: {

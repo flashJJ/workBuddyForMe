@@ -7,7 +7,7 @@ import type { BuiltTimeline, DirectorStep } from './timeline';
 import { describeDirective } from './timeline';
 import { PET_DIRECTOR_DRAG_TYPE } from './palette-entries';
 
-export interface PetDirectorTimelineProps {
+interface PetDirectorTimelineProps {
   steps: readonly DirectorStep[];
   built: BuiltTimeline;
   onDropDirective(directive: PetPerformanceAction): void;
