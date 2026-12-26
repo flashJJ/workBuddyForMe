@@ -152,6 +152,7 @@ export async function* runToolCallLoop(
     localSearchStarted: false,
     ...(params.signal ? { signal: params.signal } : {}),
     ...(params.taskScope ? { taskScope: params.taskScope } : {}),
+    ...(params.capabilityView ? { capabilityView: params.capabilityView } : {}),
     ...(params.approvalContext ? { approvalContext: params.approvalContext } : {}),
     ...(params.desktopActions !== undefined ? { desktopActions: params.desktopActions } : {}),
     ...(params.desktopRun ? { desktopRun: params.desktopRun } : {}),

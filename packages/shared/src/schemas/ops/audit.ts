@@ -56,6 +56,8 @@ export const AUDIT_EVENT_KINDS = [
   'action_ticket_cancelled',
   'action_outcome_unknown',
   'approval_resolved',
+  // v7.36-22：能力包安装后的显式只读工具绑定审计（加法枚举，无表/列变更）
+  'capability_bound',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

@@ -87,20 +87,26 @@ export function createTaskRunnerService(
         ownerId,
         new Date(Date.now() + 90_000).toISOString(),
       );
+      // v7.36-22：启动即冻结能力视图（allowedTools 从视图取）；安全收紧仍由门控实时生效
+      const capabilityView = params.capabilityView;
+      const allowedTools = capabilityView ? capabilityView.allowedTools : params.allowedTools;
+      const capabilityOutcome = capabilityView
+        ? `;assistant:${capabilityView.assistantId ?? params.run.assistantId};session:${capabilityView.session};cap:${capabilityView.sourceFingerprint}`
+        : '';
       deps.audit?.safeAppend({
         kind: 'run_started',
         actor: 'agent',
         runId: params.run.id,
         conversationId: params.run.conversationId || null,
         policyHash: params.run.policyHash,
-        outcome: `mode:${params.run.permissionMode}`,
+        outcome: `mode:${params.run.permissionMode}${capabilityOutcome}`,
       });
       const gen = runTaskLoop({
         deps,
         runtime,
         planner: params.planner,
         run: params.run,
-        allowedTools: params.allowedTools,
+        allowedTools,
         visionCapable: params.visionCapable,
         signal: abort.signal,
         control,

@@ -10,6 +10,7 @@ import type { MemoryService } from '../../../memory/memory-service';
 import type { EmotionService } from '../../../emotion/index';
 import type { ResolvedChatTarget } from '../model-resolver';
 import type { ToolRuntime } from '../../../tools/tool-runtime';
+import type { SessionCapabilityView } from '../../../tools/capability-view';
 import type { ToolContext, ToolMap } from '../../../tools/types';
 import type { RagContext } from '../../base/types';
 
@@ -37,6 +38,8 @@ export interface PreparedTurnContext {
   conversation: Conversation;
   toolMap: ToolMap;
   toolDefs: ToolDefinition[];
+  /** v7.36-22：与 toolMap 同源的能力视图（发现与执行共用） */
+  capabilityView?: SessionCapabilityView;
   outgoing: ChatMessage[];
   toolCtx: ToolContext;
   /**

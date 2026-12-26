@@ -1,0 +1,75 @@
+import type { Tool, ToolMap } from '../types';
+import {
+  assistantCapabilityOf,
+  compileSessionCapabilityView,
+  emptySessionCapabilityView,
+  type SessionCapabilityView,
+} from './index';
+
+/** 按能力视图 allowedTools 顺序把允许工具落成运行时映射（发现与执行同源） */
+export function buildToolMapFromView(
+  view: SessionCapabilityView,
+  resolve: (name: string) => Tool | null,
+): ToolMap {
+  const map = new Map<string, Tool>();
+  for (const name of view.allowedTools) {
+    const tool = resolve(name);
+    if (tool) map.set(name, tool);
+  }
+  return map;
+}
+
+/** 聊天工具解析：运行时 resolveTool 优先，其后是未入全局表的工作区工具与已发布流程工具 */
+export function createChatToolResolver(params: {
+  runtimeResolve: (name: string) => { tool: Tool } | null;
+  memoryTools: readonly Tool[];
+  flowTools: readonly Tool[];
+}): (name: string) => Tool | null {
+  return (name) => {
+    const builtin = params.runtimeResolve(name);
+    if (builtin) return builtin.tool;
+    return (
+      params.memoryTools.find((tool) => tool.name === name) ??
+      params.flowTools.find((tool) => tool.name === name) ??
+      null
+    );
+  };
+}
+
+export interface ChatRuntimeToolInputs {
+  assistant: { id?: string | null; enabledTools?: readonly string[] | null; memoryEnabled?: boolean | null };
+  supportsTools: boolean;
+  includeFlows: boolean;
+  flowTools: readonly Tool[];
+  memoryTools: readonly Tool[];
+  memoryWorkspace: boolean;
+  pet: boolean;
+  permissionMode: string | null;
+  resolveRuntimeTool: (name: string) => { tool: Tool } | null;
+}
+
+/** v7.36-22：单聊能力视图 + 工具映射一次编译（模型不支持工具时返回空视图与空映射） */
+export function buildChatRuntimeTools(input: ChatRuntimeToolInputs): {
+  view: SessionCapabilityView;
+  map: ToolMap;
+} {
+  const view = compileSessionCapabilityView({
+    session: 'chat',
+    assistant: assistantCapabilityOf(input.assistant),
+    includeFlows: input.includeFlows,
+    runtime: {
+      flowTools: input.flowTools.map((tool) => tool.name),
+      memoryWorkspace: input.memoryWorkspace,
+      pet: input.pet,
+    },
+    permissionMode: input.permissionMode,
+    isResolvable: (name) => input.resolveRuntimeTool(name) !== null,
+  });
+  if (!input.supportsTools) return { view: emptySessionCapabilityView('chat'), map: new Map() };
+  const resolve = createChatToolResolver({
+    runtimeResolve: input.resolveRuntimeTool,
+    memoryTools: input.memoryTools,
+    flowTools: input.flowTools,
+  });
+  return { view, map: buildToolMapFromView(view, resolve) };
+}

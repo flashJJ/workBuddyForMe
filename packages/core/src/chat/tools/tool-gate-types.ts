@@ -72,6 +72,8 @@ export interface ToolGateParams {
   stopEpoch?: number;
   /** v7.10 Task 2：可注入时钟（毫秒），默认 Date.now */
   now?: () => number;
+  /** v7.36-22：会话能力视图允许工具集；提供时集合外调用在策略/审批前被拒绝（零副作用、不触发 HITL） */
+  capabilityAllowedTools?: readonly string[];
 }
 
 export interface ToolGateResult {

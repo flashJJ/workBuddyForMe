@@ -162,7 +162,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
           traceParent: turnTrace,
           target,
         });
-        const { conversation, toolMap, toolDefs, outgoing, toolCtx, toolMessageBudgetTokens, trace, researchDepth, contextWindow, fastChitchat } = prepared;
+        const { conversation, toolMap, toolDefs, outgoing, toolCtx, toolMessageBudgetTokens, trace, researchDepth, contextWindow, fastChitchat, capabilityView } = prepared;
         const fallbackTargets = input.forceFallback
           ? []
           : resolveFallbackChatTargets(deps, assistant, target.model, conversationId);
@@ -212,9 +212,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
             outgoing.push({ role: 'assistant', content: outcome.content || null, toolCalls: calls });
 
             const loopOutcome = yield* runToolCallLoop({
-              calls,
-              toolMap,
-              toolCtx,
+              calls, toolMap, ...(capabilityView ? { capabilityView } : {}), toolCtx,
               deps,
               runtime,
               assistantId: assistant.id,

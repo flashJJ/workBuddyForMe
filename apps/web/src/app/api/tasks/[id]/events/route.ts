@@ -54,8 +54,8 @@ export const GET = defineRoute(async ({ request, params, services }) => {
     return replayTerminalRun(latest, repo.listSteps(id));
   }
 
-  // queued：解析 launch 依赖（assistant/model/vision/会话上下文），失败抛 422
-  const { planner, allowedTools, visionCapable, contextBlock } =
+  // queued：解析 launch 依赖（assistant/model/vision/会话上下文/能力视图），失败抛 422
+  const { planner, allowedTools, visionCapable, contextBlock, capabilityView } =
     await resolveTaskLaunchArtifacts(services, run);
   const events = services.taskRunner.start({
     run,
@@ -63,6 +63,7 @@ export const GET = defineRoute(async ({ request, params, services }) => {
     allowedTools,
     visionCapable,
     ...(contextBlock ? { contextBlock } : {}),
+    capabilityView,
   });
   return sseResponse(events);
 });

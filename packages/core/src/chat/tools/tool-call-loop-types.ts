@@ -4,6 +4,7 @@ import type { ResearchDepth } from '@wbfm/shared/constants';
 import type { ServiceDeps } from '../../services/base/deps';
 import type { ToolContext, ToolMap } from '../../tools/types';
 import type { ToolRuntime } from '../../tools/tool-runtime';
+import type { SessionCapabilityView } from '../../tools/capability-view';
 import type { ActionProviderIdentity } from '../../tools/guard/action-context';
 import type { DesktopActionRuntime } from '../../agent/desktop-action/types';
 import type { ApprovalContext } from './tool-permission-gate';
@@ -30,6 +31,8 @@ export interface ToolCallLoopParams {
   /** v2.7：审批中心深链与运行归属 */
   approvalContext?: ApprovalContext;
   turnTrace: TraceHandle | null;
+  /** v7.36-22：本轮能力视图（发现与执行同源；缺省回退 toolMap 判空） */
+  capabilityView?: SessionCapabilityView;
   /** 工具调用追踪（本函数会 push 条目） */
   trace: ToolTraceEntry[];
   /** 出站消息（本函数会 push tool 结果消息） */

@@ -2,6 +2,7 @@ import type { TaskCancelSource, TaskRunView } from '@wbfm/shared/schemas';
 import type { TaskLoopControl, TaskLoopEvent, TaskLoopParams } from '../../../agent/control';
 import type { TaskPlanner } from '../../../agent/types';
 import type { RunEventBus } from '../../../agents/runtime/run-event-bus';
+import type { SessionCapabilityView } from '../../../tools/capability-view';
 import type { DesktopRunControlRegistry } from '../../action-tickets/index';
 
 /** 任务运行器类型契约（从 task-runner-service.ts 外提，守 260 行预警） */
@@ -23,6 +24,8 @@ export interface TaskStartParams {
   planner: TaskPlanner;
   allowedTools: string[];
   visionCapable: boolean;
+  /** v7.36-22：启动冻结的任务能力视图；提供时以视图 allowedTools 为准并写来源指纹审计 */
+  capabilityView?: SessionCapabilityView;
   /** v7.36：任务类型（缺省按工具白名单推导） */
   taskKind?: 'execution' | 'qa';
   /** v7.36：改口证据边界（只统计 stepIndex 大于该值的成功动作；默认 0） */

@@ -20,10 +20,19 @@ import { resolveWorkspacePath } from '../governance/workspace';
  * - 成功 / 失败 / 跳过均写审计；终态事件由 task-runner-service 写 scheduled_run_finished。
  */
 
+/** v7.36-22：任务能力快照（结构最小契约；仅运行审计/内部快照） */
+export interface TaskCapabilitySnapshot {
+  assistantId: string | null;
+  session: string;
+  allowedTools: readonly string[];
+  sourceFingerprint: string;
+}
+
 export interface TaskLaunchArtifacts {
   planner: TaskPlanner;
   allowedTools: string[];
   visionCapable: boolean;
+  capabilityView?: TaskCapabilitySnapshot;
 }
 
 export interface TaskStarterLike {
@@ -32,6 +41,7 @@ export interface TaskStarterLike {
     planner: TaskPlanner;
     allowedTools: string[];
     visionCapable: boolean;
+    capabilityView?: TaskCapabilitySnapshot;
   }): unknown;
 }
 

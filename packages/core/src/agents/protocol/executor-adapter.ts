@@ -7,6 +7,11 @@ import { runTaskLoop } from '../../agent/task-loop';
 import type { TaskRunView } from '@wbfm/shared/schemas';
 import { createRetrievalService } from '../../retrieval/retrieval-service';
 import { sys } from '../../i18n/system-text';
+import {
+  COLLAB_DESKTOP_SCOPE_TOOLS,
+  compileSessionCapabilityView,
+  type SessionCapabilityView,
+} from '../../tools/capability-view';
 import { buildExecutorOutcome } from './executor-outcome';
 import type { ExecutorClient } from '../runner/runner-types';
 import type { AgentToolGate } from '../runner/runner-types';
@@ -20,19 +25,8 @@ import type { AgentToolGate } from '../runner/runner-types';
 
 export type ObserveMode = 'screen' | 'tool';
 
-/** 桌面内置能力白名单（与 web task-launcher 同清单；本文件为唯一真源） */
-export const DESKTOP_BUILTIN_TOOLS = [
-  'screen_snapshot',
-  'mouse_move',
-  'mouse_click',
-  'mouse_scroll',
-  'keyboard_type',
-  'keyboard_press',
-  'window_list',
-  'window_focus',
-  'app_launch',
-  'uia_list',
-] as const;
+/** 桌面内置能力白名单（与能力视图 COLLAB_DESKTOP_SCOPE_TOOLS 同序同项） */
+export const DESKTOP_BUILTIN_TOOLS = COLLAB_DESKTOP_SCOPE_TOOLS;
 
 export interface ExecutorPlannerResolution {
   planner: TaskPlanner;
@@ -54,6 +48,8 @@ export interface CreateExecutorAdapterParams {
   resolvePlanner: (mode: ObserveMode) => ExecutorPlannerResolution;
   /** v5.0：Flow 无人值守下对每次工具执行做流程级裁决 */
   toolGate?: AgentToolGate;
+  /** v7.36-22：父运行能力快照；提供时子任务工具强制 child ⊆ parent，越权工具拒绝且零副作用 */
+  parentCapability?: Pick<SessionCapabilityView, 'allowedTools'> | null;
 }
 
 /**
@@ -149,7 +145,25 @@ export function createExecutorAdapter(params: CreateExecutorAdapterParams): Exec
       const knowledgeBaseNames = knowledgeBaseIds
         .map((id) => knowledgeRepo.findById(id)?.name ?? '')
         .filter(Boolean);
-      const allowedNames = resolveAllowedTools(subtask.toolScopes, deps);
+      // v7.36-22：子能力经能力视图编译；有父快照时强制 child ⊆ parent（越权工具被拒并留审计）
+      const scopedNames = resolveAllowedTools(subtask.toolScopes, deps);
+      const childView = compileSessionCapabilityView({
+        session: 'collab',
+        sessionTools: scopedNames.map((name) => ({ name, reason: 'collab:scope' })),
+        ...(params.parentCapability ? { parentAllowedTools: params.parentCapability.allowedTools } : {}),
+      });
+      if (childView.deniedTools.length > 0) {
+        deps.audit?.safeAppend({
+          kind: 'policy_denied',
+          actor: 'agent',
+          runId: params.run.id,
+          tool: childView.deniedTools.join(','),
+          decision: 'deny',
+          reasonCode: 'CAPABILITY_NOT_ALLOWED',
+          outcome: 'collab_child_outside_parent',
+        });
+      }
+      const allowedNames = childView.allowedTools;
       const allowedTools = params.toolGate
         ? filterTools(allowedNames, params.toolGate, runtime)
         : allowedNames;

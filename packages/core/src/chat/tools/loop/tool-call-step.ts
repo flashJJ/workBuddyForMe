@@ -76,6 +76,10 @@ export async function* prepareToolCall(
       permission,
       runId: ctx.toolCtx.runId ?? null,
       ...(details ? { details } : {}),
+      // v7.36-22：已知但不在本轮能力视图内的工具，交由门控以稳定原因拒绝
+      ...(ctx.capabilityView && resolved
+        ? { capabilityAllowedTools: ctx.capabilityView.allowedTools }
+        : {}),
       ...(ctx.approvalContext ? { approvalContext: ctx.approvalContext } : {}),
       ...(ctx.desktopRun?.runGeneration !== undefined ? { runGeneration: ctx.desktopRun.runGeneration } : {}),
       ...(ctx.desktopRun?.stopEpoch !== undefined ? { stopEpoch: ctx.desktopRun.stopEpoch } : {}),

@@ -26,6 +26,25 @@ describe('工具门控策略与绑定（v2.13 M2）', () => {
     expect(result.denied).toBe(true);
   });
 
+  it('v7.36-22：能力视图外工具在策略/审批前拒绝（full_access 也不放行、不触发 HITL）', async () => {
+    const deps = makeDeps(DEFAULT_AGENT_POLICY);
+    const generator = gateToolPermission({
+      deps, tool, toolName: 'keyboard_type', callId: 'cap-outside', argsSummary: 'text=x',
+      args: { text: 'x' }, assistantId: 'a1', source: 'builtin', permission: 'danger',
+      mode: 'full_access', capabilityAllowedTools: ['current_time'],
+    });
+    const events: unknown[] = [];
+    let next = await generator.next();
+    while (!next.done) { events.push(next.value); next = await generator.next(); }
+    expect(next.value.denied).toBe(true);
+    expect(next.value.traceEntry?.error).toContain('CAPABILITY_NOT_ALLOWED');
+    expect(deps.approvals!.list()).toHaveLength(0);
+    expect(events.some((e) => (e as { event: string }).event === 'tool_confirmation_required')).toBe(false);
+    expect(deps.audit!.list({ limit: 5 }).events[0]).toMatchObject({
+      kind: 'policy_denied', reasonCode: 'CAPABILITY_NOT_ALLOWED',
+    });
+  });
+
   it('confirm_each 对 danger 发起审批，拒绝后回灌结构化结果', async () => {
     const deps = makeDeps(DEFAULT_AGENT_POLICY);
     const generator = gateToolPermission({

@@ -13,7 +13,7 @@ import type { AgentRunView, SubtaskSpec } from '@wbfm/shared/schemas';
 import { createWebCipher } from '../../secrets/cipher';
 import type { ServiceDeps } from '../../services/base/deps';
 import type { TaskPlanner, TaskPlannerInput } from '../../agent/types';
-import { makeRuntime, mockTool } from '../../agent/task-loop.helpers';
+import { makeRuntime, mockTool, okObserve } from '../../agent/task-loop.helpers';
 import { createExecutorAdapter, resolveAllowedTools } from './executor-adapter';
 
 function makeSubtask(overrides: Partial<SubtaskSpec> = {}): SubtaskSpec {
@@ -102,5 +102,45 @@ describe('executor-adapter 工具上下文与白名单', () => {
     ]);
     // mcp 服务器未连接 → 展开为空（不暴露不存在的工具）
     expect(resolveAllowedTools(['mcp:offline'], depsNoMcp)).toEqual([]);
+  });
+
+  it('v7.36-22：父能力快照强制 child ⊆ parent，越权工具被拒且零调用', async () => {
+    let runs = 0;
+    const runtime = makeRuntime({
+      screen_snapshot: mockTool('screen_snapshot', 'read', okObserve),
+      mouse_click: mockTool('mouse_click', 'danger', async () => {
+        runs += 1;
+        return { ok: true, output: 'clicked', summary: 'click' };
+      }),
+    });
+    const seen: string[][] = [];
+    const planner: TaskPlanner = {
+      async decide(input) {
+        seen.push([...input.allowedTools]);
+        if (input.steps.some((step) => step.kind === 'action')) {
+          return { action: 'done', reason: '已收敛', message: '完成' };
+        }
+        return { action: 'tool', tool: 'mouse_click', args: {}, reason: '越权尝试' };
+      },
+    };
+    const adapter = createExecutorAdapter({
+      deps,
+      runtime,
+      run: agentRun,
+      assistantKnowledgeBaseIds: [],
+      parentCapability: { allowedTools: ['screen_snapshot'] },
+      resolvePlanner: () => ({
+        planner,
+        usage: { promptTokens: 1, completionTokens: 1 },
+        visionCapable: true,
+      }),
+    });
+    const result = await adapter.run(
+      { goal: 'G', round: 0, subtask: makeSubtask({ title: '桌面操作', toolScopes: ['desktop'] }) },
+      undefined,
+    );
+    expect(seen[0]).toEqual(['screen_snapshot']);
+    expect(runs).toBe(0);
+    expect(result.outcome.summary).toBe('完成');
   });
 });

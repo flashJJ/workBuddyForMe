@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SceneContextSnapshotPayload } from '@wbfm/shared/schemas';
-import { createTaskSnapshotWriter } from './task-launcher';
+import { compileTaskCapabilityView, createTaskSnapshotWriter } from './task-launcher';
+
+const BASELINE_BUILTINS = [
+  'screen_snapshot', 'mouse_move', 'mouse_click', 'mouse_scroll', 'keyboard_type', 'keyboard_press',
+  'window_list', 'window_focus', 'app_launch', 'uia_list', 'browser_open', 'browser_read',
+  'browser_snapshot', 'browser_observe', 'browser_click', 'browser_type', 'browser_close',
+  'desktop_observe',
+];
 
 function stats(truncated: boolean, promptTokens = 100): SceneContextSnapshotPayload {
   return {
@@ -45,5 +52,54 @@ describe('createTaskSnapshotWriter（v4.9 任务快照节流）', () => {
     write(stats(false));
     write(stats(true));
     expect(record).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('v7.36-22 任务能力视图编译', () => {
+  it('任务白名单输出与旧基线一致（助手 enabledTools ∪ 内置桌面能力，去重保序）', () => {
+    const source = {
+      id: 'asst-1',
+      enabledTools: ['knowledge_search', 'screen_snapshot'],
+      memoryEnabled: true,
+      systemPrompt: 'SECRET-PROMPT',
+    };
+    const view = compileTaskCapabilityView(source, 'confirm_each');
+    expect(view.allowedTools).toEqual(['knowledge_search', ...BASELINE_BUILTINS]);
+    expect(view.sourceFingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(view.sourceFingerprint).not.toContain('SECRET');
+  });
+
+  it('展示切换不改任务能力与指纹；编译后改助手配置不影响已冻结视图', () => {
+    const source = {
+      id: 'asst-1',
+      enabledTools: ['current_time'],
+      memoryEnabled: false,
+      emoji: '🙂',
+      systemPrompt: 'SECRET-A',
+      cardId: 'c1',
+    };
+    const frozen = compileTaskCapabilityView(source, 'confirm_each');
+    const frozenSnapshot = {
+      tools: [...frozen.allowedTools],
+      fingerprint: frozen.sourceFingerprint,
+    };
+    const displayedSource = {
+      ...source,
+      emoji: '🎭',
+      systemPrompt: 'SECRET-B',
+      cardId: 'c2',
+      temperature: 1.5,
+    };
+    const displayed = compileTaskCapabilityView(displayedSource, 'confirm_each');
+    expect(displayed.allowedTools).toEqual(frozenSnapshot.tools);
+    expect(displayed.sourceFingerprint).toBe(frozenSnapshot.fingerprint);
+
+    // 运行中助手配置被修改：冻结视图不变；重新编译才会按新配置变化
+    source.enabledTools.push('web_search');
+    expect(frozen.allowedTools).toEqual(frozenSnapshot.tools);
+    expect(frozen.sourceFingerprint).toBe(frozenSnapshot.fingerprint);
+    const recompiled = compileTaskCapabilityView(source, 'confirm_each');
+    expect(recompiled.allowedTools).toContain('web_search');
+    expect(recompiled.sourceFingerprint).not.toBe(frozenSnapshot.fingerprint);
   });
 });

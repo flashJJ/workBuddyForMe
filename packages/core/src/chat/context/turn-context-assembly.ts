@@ -199,6 +199,7 @@ export async function* prepareTurnContext(
     conversation: activeConversation,
     toolMap: assembled.toolMap,
     toolDefs: assembled.toolDefs,
+    ...(assembled.capabilityView ? { capabilityView: assembled.capabilityView } : {}),
     outgoing,
     toolCtx,
     emotionEnabled,

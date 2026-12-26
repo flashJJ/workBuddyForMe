@@ -98,6 +98,7 @@ export const zhAudit = {
     action_ticket_cancelled: '动作票据取消',
     action_outcome_unknown: '动作结果未知',
     approval_resolved: '审批已处理',
+    capability_bound: '能力绑定',
   },
   actors: {
     user: '用户',
@@ -210,6 +211,7 @@ export const enAudit = {
     action_ticket_cancelled: 'Action ticket cancelled',
     action_outcome_unknown: 'Action outcome unknown',
     approval_resolved: 'Approval resolved',
+    capability_bound: 'Capability bound',
   },
   actors: {
     user: 'User',

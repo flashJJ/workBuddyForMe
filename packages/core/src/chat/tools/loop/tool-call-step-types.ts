@@ -6,6 +6,7 @@ import type { DesktopActionGateMeta, DesktopActionRuntime } from '../../../agent
 import type { ChatDesktopRunScope } from '../tool-call-loop-types';
 import type { Tool, ToolContext, ToolMap, ToolResult } from '../../../tools/types';
 import type { ToolRuntime } from '../../../tools/tool-runtime';
+import type { SessionCapabilityView } from '../../../tools/capability-view';
 import type { ToolTurnBudget } from '../../../tools/budget/turn-budget';
 import type { ApprovalContext } from '../tool-permission-gate';
 
@@ -16,6 +17,8 @@ export interface ToolStepContext {
   deps: ServiceDeps;
   runtime: ToolRuntime;
   assistantId: string;
+  /** v7.36-22：本轮能力视图（发现与执行同源；缺省回退 toolMap 判空） */
+  capabilityView?: SessionCapabilityView;
   taskScope?: string;
   approvalContext?: ApprovalContext;
   turnTrace: TraceHandle | null;

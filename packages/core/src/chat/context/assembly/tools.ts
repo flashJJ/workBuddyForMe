@@ -5,6 +5,7 @@ import type { ChatMessage, ToolDefinition } from '@wbfm/ai';
 import type { RagContext } from '../../base/types';
 import type { ResolvedImage } from '../../../services/assistant/attachment-service';
 import type { ToolRuntime } from '../../../tools/tool-runtime';
+import type { SessionCapabilityView } from '../../../tools/capability-view';
 import { toToolDefinitions, type ToolMap } from '../../../tools/types';
 import { needsSkillTrim, type HistoryBudgetStats } from '../context-budget';
 import { buildTurnMessages } from '../turn-context';
@@ -54,6 +55,8 @@ export interface AssembledTurnMessages {
   /** 最终生效的工具集（技能被裁剪时为助手核心工具集） */
   toolMap: ToolMap;
   toolDefs: ToolDefinition[];
+  /** v7.36-22：与 toolMap 同源的能力视图（发现与执行共用） */
+  capabilityView?: SessionCapabilityView;
 }
 
 /**
@@ -91,23 +94,32 @@ export function assembleTurnMessages(
     });
 
   const includeFlows = !params.lean && !params.petChat;
-  const toolMap = params.runtime.buildTools(params.effectiveAssistant, params.supportsTools, {
-    includeFlows,
-  });
-  let built = build(toolMap, toToolDefinitions([...toolMap.values()]), params.skillBlock);
-  let activeToolMap = toolMap;
+  const buildToolsFor = (assistant: Assistant) => {
+    if (typeof params.runtime.buildToolsView === 'function') {
+      const builtTools = params.runtime.buildToolsView(assistant, params.supportsTools, { includeFlows });
+      return { toolMap: builtTools.map, capabilityView: builtTools.view };
+    }
+    return {
+      toolMap: params.runtime.buildTools(assistant, params.supportsTools, { includeFlows }),
+      capabilityView: undefined,
+    };
+  };
+  const first = buildToolsFor(params.effectiveAssistant);
+  let activeToolMap = first.toolMap;
+  let capabilityView = first.capabilityView;
+  let built = build(activeToolMap, toToolDefinitions([...activeToolMap.values()]), params.skillBlock);
   // v4.8.1：小窗口下原文预算被技能块/技能工具挤到下限以下时，先裁技能再装一次
   if (needsSkillTrim(built.stats)) {
-    const coreMap = params.runtime.buildTools(params.assistant, params.supportsTools, {
-      includeFlows,
-    });
-    activeToolMap = coreMap;
-    built = build(coreMap, toToolDefinitions([...coreMap.values()]), params.planBlock || null);
+    const core = buildToolsFor(params.assistant);
+    activeToolMap = core.toolMap;
+    capabilityView = core.capabilityView;
+    built = build(activeToolMap, toToolDefinitions([...activeToolMap.values()]), params.planBlock || null);
   }
   return {
     outgoing: built.messages,
     budgetStats: built.stats,
     toolMap: activeToolMap,
     toolDefs: toToolDefinitions([...activeToolMap.values()]),
+    ...(capabilityView ? { capabilityView } : {}),
   };
 }

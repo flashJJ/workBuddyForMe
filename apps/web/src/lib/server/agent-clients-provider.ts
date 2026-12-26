@@ -16,7 +16,11 @@ import {
   type AgentTaskContextResolver,
 } from '@wbfm/core/agents';
 import type { ServiceDeps } from '@wbfm/core/services';
-import type { ToolRuntime } from '@wbfm/core/tools';
+import {
+  assistantCapabilityOf,
+  compileSessionCapabilityView,
+  type ToolRuntime,
+} from '@wbfm/core/tools';
 import type { AssistantsService, KnowledgeService } from '@wbfm/core/services';
 
 /**
@@ -124,6 +128,13 @@ export function createAgentClientsProvider(factory: AgentClientsFactoryDeps): Ag
         ? overrides.knowledgeBaseIds
         : assistant?.knowledgeBaseIds ?? [];
     const executorTarget = resolveTarget('executor');
+    // v7.36-22：父运行能力快照（助手 task 能力视图）；协作子任务工具不得超出父快照
+    const parentCapability = assistant
+      ? compileSessionCapabilityView({
+          session: 'task',
+          assistant: assistantCapabilityOf(assistant),
+        })
+      : null;
 
     const executor = createExecutorAdapter({
       deps: factory.deps,
@@ -131,6 +142,7 @@ export function createAgentClientsProvider(factory: AgentClientsFactoryDeps): Ag
       run,
       assistantKnowledgeBaseIds: knowledgeBaseIds,
       ...(overrides?.toolGate ? { toolGate: overrides.toolGate } : {}),
+      ...(parentCapability ? { parentCapability } : {}),
       resolvePlanner: () => {
         // 用量对象由 planner onUsage 就地累计，适配器在本轮结束时读账
         const usage = { promptTokens: 0, completionTokens: 0 };

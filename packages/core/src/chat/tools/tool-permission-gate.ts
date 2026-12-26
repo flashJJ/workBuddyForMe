@@ -65,6 +65,20 @@ export async function* gateToolPermission(
     policyHash,
   };
 
+  // v7.36-22：能力视图之外的调用先于策略/审批拒绝（不触发 HITL、不执行工具）
+  if (params.capabilityAllowedTools && !params.capabilityAllowedTools.includes(toolName)) {
+    auditCritical(deps.audit, {
+      ...auditBase,
+      kind: 'policy_denied',
+      decision: 'deny',
+      reasonCode: 'CAPABILITY_NOT_ALLOWED',
+    });
+    return yield* deniedWithEvent(
+      params,
+      `工具 ${toolName} 不在当前会话能力视图内（CAPABILITY_NOT_ALLOWED），已拒绝执行。`,
+    );
+  }
+
   if (hasExplicitToolDeny(deps, toolName, assistantId)) {
     auditCritical(deps.audit, {
       ...auditBase,

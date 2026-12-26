@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatChunk, ChatParams, ToolCall } from '@wbfm/ai';
 import { createMeetingSpeaker } from '../meeting-speaker';
+import { meetingTools } from '../turn/speaker-tools';
 import type { MeetingKnowledgeContext, SpeakParams } from '../meeting-types';
 
 function makeTarget(replies: Array<{ content?: string; calls?: ToolCall[] }>) {
@@ -150,5 +151,19 @@ describe('meeting knowledge speaker', () => {
     }))).rejects.toThrow(/stale/);
     expect(t.requests).toHaveLength(1);
     expect(t.requests[0]?.messages).toHaveLength(2);
+  });
+
+  it('v7.36-22 会议工具 golden：仅 story_recall / knowledge_search（无桌面写与助手白名单）', () => {
+    const names = (p: SpeakParams) => meetingTools(p).map((tool) => tool.function.name);
+    const story = { isCurrent: () => true, canRecall: () => true,
+      recall: () => ({ output: '', refs: [], count: 0, truncated: false }) };
+    expect(names(params(knowledge()))).toEqual(['knowledge_search']);
+    expect(names(params(knowledge({ remainingCalls: () => 0 })))).toEqual([]);
+    expect(names(params(knowledge({ isAllowed: () => false })))).toEqual([]);
+    expect(names(params(knowledge({ isAllowed: () => false }), { storyRecall: story }))).toEqual(['story_recall']);
+    const both = names(params(knowledge(), { storyRecall: story }));
+    expect(both).toEqual(['story_recall', 'knowledge_search']);
+    expect(both).not.toContain('mouse_click');
+    expect(both).not.toContain('current_time');
   });
 });

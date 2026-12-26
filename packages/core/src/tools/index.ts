@@ -6,7 +6,26 @@ export {
   computerBrowserObservationProvider,
   type ToolRuntime,
   type ResolvedTool,
+  type BuiltTools,
 } from './tool-runtime';
+export {
+  CAPABILITY_SESSION_TYPES,
+  CHAT_MEMORY_TOOLS,
+  CHAT_PET_TOOLS,
+  COLLAB_DESKTOP_SCOPE_TOOLS,
+  TASK_COMPUTER_BUILTIN_TOOLS,
+  assistantCapabilityOf,
+  compileSessionCapabilityView,
+  emptySessionCapabilityView,
+  type AssistantCapabilityConfig,
+  type CapabilityRuntimeInputs,
+  type CapabilitySession,
+  type CapabilitySessionTool,
+  type CapabilityToolEntry,
+  type CapabilityToolOrigin,
+  type CompileCapabilityViewInput,
+  type SessionCapabilityView,
+} from './capability-view';
 export { describeMcpTool, describeTool } from './descriptor';
 export {
   executeToolCall,

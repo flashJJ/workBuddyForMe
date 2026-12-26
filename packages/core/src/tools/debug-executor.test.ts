@@ -18,6 +18,10 @@ function makeRuntime(resolved: ResolvedTool | null, tool?: Tool): ToolRuntime {
   return {
     resolveTool: () => resolved,
     buildTools: () => new Map(tool ? [[tool.name, tool]] : []),
+    buildToolsView: () => ({
+      view: { session: 'chat', assistantId: null, allowedTools: [], entries: [], deniedTools: [], sourceFingerprint: '' },
+      map: new Map(tool ? [[tool.name, tool]] : []),
+    }),
     createContext: () => ({ signal: undefined, knowledgeBaseIds: [], retrieve: async () => [] }),
     createDebugToolContext: (signal) => ({ signal, knowledgeBaseIds: [], retrieve: async () => [] }),
     listDebugTools: () => [],
@@ -120,6 +124,10 @@ describe('debug-executor（v0.6 M4）', () => {
     const runtime: ToolRuntime = {
       resolveTool: resolveSpy,
       buildTools: () => new Map(),
+      buildToolsView: () => ({
+        view: { session: 'chat', assistantId: null, allowedTools: [], entries: [], deniedTools: [], sourceFingerprint: '' },
+        map: new Map(),
+      }),
       createContext: () => ({ signal: undefined, knowledgeBaseIds: [], retrieve: async () => [] }),
       createDebugToolContext: ctxSpy,
       listDebugTools: () => [],

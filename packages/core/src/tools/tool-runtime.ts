@@ -32,11 +32,10 @@ import { memoryTools, createMemoryWorkspaceBridge } from './memory';
 import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../workspace/memory';
 import { PET_PERFORM_TOOLS, injectPetTools } from './pet/perform-tools';
 import { storyRecallTool } from './story-line/story-recall-tool';
-import {
-  buildEmptyToolMap,
-  createStoryRecallContext,
-  injectStoryRecall,
-} from './story-line/story-recall-runtime';
+import { createStoryRecallContext } from './story-line/story-recall-runtime';
+import type { SessionCapabilityView } from './capability-view';
+import { buildChatRuntimeTools } from './capability-view/tool-map';
+import { createReadOnlyToolBinder } from './capability-view/readonly-binding';
 
 /** 全部内置工具（默认全部关闭，由助手白名单开启） */
 const ALL_TOOLS: Record<string, Tool> = {
@@ -84,6 +83,12 @@ export interface ResolvedTool {
   source: string;
 }
 
+/** v7.36-22：能力视图与按视图落成的工具映射（发现与执行共用同一结果） */
+export interface BuiltTools {
+  view: SessionCapabilityView;
+  map: ToolMap;
+}
+
 /** v0.6 M4：调试台展示的工具元数据（v4.3 M5 统一为 ToolDescriptor） */
 export interface ToolRuntime {
   /** 按助手白名单构造可用工具映射；模型不支持工具时返回空映射 */
@@ -92,6 +97,12 @@ export interface ToolRuntime {
     supportsTools: boolean,
     options?: { includeFlows?: boolean },
   ): ToolMap;
+  /** v7.36-22：同时返回能力视图与工具映射（同源校验用） */
+  buildToolsView(
+    assistant: Assistant,
+    supportsTools: boolean,
+    options?: { includeFlows?: boolean },
+  ): BuiltTools;
   /** 构造工具执行上下文（绑定库与检索回调） */
   createContext(
     assistant: Assistant,
@@ -137,8 +148,28 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
     return { tool: createMcpTool(info, registry), source: `mcp:${info.serverName}` };
   }
 
+  /** v7.36-22：单聊能力视图编译（下一轮实时重新编译；展示层字段不进入计算） */
+  function buildToolsView(
+    assistant: Assistant,
+    supportsTools: boolean,
+    options?: { includeFlows?: boolean },
+  ): BuiltTools {
+    return buildChatRuntimeTools({
+      assistant,
+      supportsTools,
+      includeFlows: options?.includeFlows !== false,
+      flowTools: deps.flowToolLister?.() ?? [],
+      memoryTools,
+      memoryWorkspace: isMemoryWorkspaceEnabled(deps),
+      pet: Boolean(deps.pet),
+      permissionMode: deps.agentPolicy?.().defaultMode ?? null,
+      resolveRuntimeTool: resolveTool,
+    });
+  }
+
   return {
     resolveTool,
+    buildToolsView,
 
     listDebugTools() {
       const list: ToolDescriptor[] = [];
@@ -171,64 +202,32 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
     },
 
     buildTools(assistant, supportsTools, options) {
-      if (!supportsTools) return new Map();
-      if (assistant.enabledTools.length === 0) return buildEmptyToolMap(assistant);
-      const map = new Map<string, Tool>();
-      for (const name of assistant.enabledTools) {
-        const resolved = resolveTool(name);
-        if (resolved) map.set(name, resolved.tool);
-      }
-      // v4.11：已发布流程自动作为工具注入对话（白名单不感知 flow:<id>，不覆盖显式项）
-      // 轻量回合（寒暄/澄清）可按需关闭，减少工具声明对首字延迟的影响
-      if (options?.includeFlows !== false) {
-        for (const tool of deps.flowToolLister?.() ?? []) {
-          if (!map.has(tool.name)) map.set(tool.name, tool);
-        }
-      }
-      // v4.11：分层抓取的续读工具随 fetch_webpage 自动注入，无需用户在助手设置里勾选
-      if (map.has('fetch_webpage') && !map.has('read_fetched')) {
-        map.set('read_fetched', readFetchedTool);
-      }
-      // v5.3：工作区工具随助手记忆开关自动注入，不要求用户逐项勾选
-      if (assistant.memoryEnabled) {
-        injectStoryRecall(map, assistant);
-        if (isMemoryWorkspaceEnabled(deps)) {
-          for (const tool of memoryTools) {
-            if (!map.has(tool.name)) map.set(tool.name, tool);
-          }
-        }
-      }
-      // v6.3 M3：桌宠工具自动注入；pet_approach 依赖 desktop_observe 的 targetRef
-      if (deps.pet) { injectPetTools(map); if (!map.has('desktop_observe')) map.set('desktop_observe', ALL_TOOLS.desktop_observe!); }
-      return map;
+      return buildToolsView(assistant, supportsTools, options).map;
     },
 
     createContext(assistant, signal, opts) {
       const conversationId = opts?.conversationId;
       const catalog = deps.capabilityCatalog;
-      // v2.17 M4：安装后只把只读工具追加进白名单；write/danger 与未知工具跳过。
-      // 白名单落库后，下一轮 buildTools 重新构造工具声明即生效。
-      // 同一轮内多次安装共享同一份可变白名单快照，避免后一次覆盖前一次的新增工具
+      // v2.17 M4：安装后只把只读工具追加进白名单；v7.36-22 起走能力契约并写审计。
+      // 白名单落库后，下一轮 buildTools 重新编译即生效；同一轮多次安装共享可变快照。
       const enabledTools = new Set(assistant.enabledTools);
       const artifactWriter = createTurnArtifactWriter(deps);
       const bindReadOnlyTools = deps.bindAssistantTools
-        ? (toolNames: string[]) => {
-            const added: string[] = [];
-            const skipped: string[] = [];
-            for (const name of toolNames) {
-              const resolved = resolveTool(name);
-              if (!resolved || (resolved.tool.permission ?? 'read') !== 'read') {
-                skipped.push(name);
-                continue;
-              }
-              if (!enabledTools.has(name)) {
-                enabledTools.add(name);
-                added.push(name);
-              }
-            }
-            if (added.length > 0) deps.bindAssistantTools!(assistant.id, [...enabledTools]);
-            return { added, skipped };
-          }
+        ? createReadOnlyToolBinder({
+            assistant,
+            enabledTools,
+            resolveTool,
+            bind: deps.bindAssistantTools,
+            auditBound: ({ assistantId, added }) => {
+              deps.audit?.safeAppend({
+                kind: 'capability_bound',
+                actor: 'agent',
+                tool: added.join(','),
+                decision: 'allow',
+                outcome: `assistant:${assistantId};source:capability_install;added:${added.join(',')}`,
+              });
+            },
+          })
         : undefined;
       const memoryWorkspace =
         assistant.memoryEnabled && isMemoryWorkspaceEnabled(deps)
