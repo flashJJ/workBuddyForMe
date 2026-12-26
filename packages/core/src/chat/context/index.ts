@@ -5,6 +5,7 @@ export * from './model-resolver';
 export * from './multimodal';
 export * from './persona-prompt';
 export * from './prompt';
+export * from './project';
 export * from './turn-context';
 export * from './turn-context-assembly';
 export * from './turn-preparation';

@@ -24,6 +24,7 @@ import { createMemoryService } from '../../memory/memory-service';
 import { createEmotionService } from '../../emotion/index';
 import { stripEmotionSignalBlock } from '@wbfm/shared/schemas';
 import { prepareTurnContext, type PreparedTurnContext } from '../context/turn-context-assembly';
+import { applyProjectKnowledgeBases, resolveConversationProjectContext, type ResolvedProjectContext } from '../context/project';
 import { runIntentStage } from './intent-stage';
 import { createBackgroundJobRegistry } from './background-jobs';
 
@@ -50,6 +51,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
       let target: ResolvedChatTarget;
       let conversationId: string;
       let userContent: string;
+      let projectContext: ResolvedProjectContext | null = null, effectiveAssistant = assistant;
       try {
         const existing = input.conversationId ? conversations.get(input.conversationId) : null;
         // 新建会话先按助手/系统默认校验，避免无模型时留下空会话
@@ -68,6 +70,9 @@ export function createChatOrchestrator(deps: ServiceDeps) {
           conversations,
           attachments,
         }));
+        // v7.40：项目工作会话的有效知识库 = 项目 ∪ 助手（去重/过滤悬空），派生助手副本
+        projectContext = resolveConversationProjectContext(deps, conversations.get(conversationId), assistant);
+        effectiveAssistant = applyProjectKnowledgeBases(assistant, projectContext);
       } catch (error) {
         yield { event: 'error', data: normalizeFailure(error) };
         return;
@@ -106,7 +111,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
       // v4.8：意图识别与显式记忆意图（记住/忘掉）在检索与装配前完成
       const { intent, notices: intentNotices } = await runIntentStage({
         deps,
-        assistant,
+        assistant: effectiveAssistant,
         memory,
         conversationId,
         sourceMessageId: assistantMessage.id,
@@ -135,7 +140,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
 
       try {
         const retrieval = yield* runAlwaysRetrieval({
-          assistant,
+          assistant: effectiveAssistant,
           userContent,
           retrieve: input.retrieve,
           signal: runScope.signal,
@@ -150,19 +155,11 @@ export function createChatOrchestrator(deps: ServiceDeps) {
         const prepared: PreparedTurnContext = yield* prepareTurnContext({
           deps,
           runtime,
-          assistant,
-          conversations,
-          attachments,
-          memory,
-          emotion,
-          conversationId,
-          assistantMessageId: assistantMessage.id,
-          userContent,
-          retrieved,
-          intent,
-          signal: runScope.signal,
-          traceParent: turnTrace,
-          target,
+          assistant: effectiveAssistant,
+          projectContext,
+          conversations, attachments, memory, emotion,
+          conversationId, assistantMessageId: assistantMessage.id, userContent, retrieved, intent,
+          signal: runScope.signal, traceParent: turnTrace, target,
         });
         const { conversation, toolMap, toolDefs, outgoing, toolCtx, toolMessageBudgetTokens, trace, researchDepth, contextWindow, fastChitchat, capabilityView } = prepared;
         const fallbackTargets = input.forceFallback

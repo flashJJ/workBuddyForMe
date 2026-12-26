@@ -8,6 +8,8 @@ export interface BuildPromptOptions {
   card?: ParsedCharacterCard | null;
   /** 固定位于身份卡之后、情绪段之前 */
   globalAppendPrompt?: string | null;
+  /** v7.40：项目约定块（仅背景数据，不授予权限） */
+  projectBlock?: string | null;
   /** v5.8：她的自我块（位于全局追加之后、意图倾向之前） */
   selfBlock?: string | null;
   /** v5.12：操作者近况块（位于她的自我之后、意图倾向之前） */
@@ -47,6 +49,8 @@ export interface ChatBudgetOptions {
   emotionBlock?: string | null;
   card?: ParsedCharacterCard | null;
   globalAppendPrompt?: string | null;
+  /** v7.40：项目约定块 */
+  projectBlock?: string | null;
   selfBlock?: string | null;
   /** v5.12：操作者近况块（跨助手最近会话概况） */
   operatorBlock?: string | null;

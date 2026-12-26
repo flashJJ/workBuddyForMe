@@ -43,6 +43,8 @@ export interface TurnMessageParams {
   card: ParsedCharacterCard | null;
   /** v1.8 M3：全局追加提示词（开关开且非空才传；固定在身份卡之后、情绪段之前） */
   globalAppendPrompt?: string | null;
+  /** v7.40：项目约定块（仅项目工作会话、非空才传） */
+  projectBlock?: string | null;
   /** v5.8：她的自我块（全局追加之后、意图倾向之前） */
   selfBlock?: string | null;
   /** v5.12：操作者近况块（她的自我之后、意图倾向之前） */
@@ -102,6 +104,7 @@ export function buildTurnMessages(params: TurnMessageParams): {
     emotionBlock,
     card,
     globalAppendPrompt: globalAppendPrompt ?? null,
+    projectBlock: params.projectBlock ?? null,
     selfBlock: params.selfBlock ?? null,
     operatorBlock: params.operatorBlock ?? null,
     operatorSearchBlock: params.operatorSearchBlock ?? null,

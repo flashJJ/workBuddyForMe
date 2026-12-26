@@ -12,6 +12,7 @@ import { buildEmotionStateBlock, EMOTION_DIRECTIVE_BLOCK } from '../../emotion/i
 import { loadTurnHistory } from './assembly/history';
 import { assemblePromptBlocks } from './assembly/prompt';
 import { assembleTurnMessages } from './assembly/tools';
+import { buildProjectPromptBlock } from './project';
 import { recallWorkspaceSnippets } from './assembly/workspace-recall';
 import { recordBudgetSpan } from './turn-context';
 import { toPetChatAssistant } from './pet';
@@ -86,6 +87,8 @@ export async function* prepareTurnContext(
   // v6.3 M4：私聊回合用投影助手（只留 pet 工具、关闭工作记忆/知识库/技能）
   const petChat = activeConversation.kind === 'pet';
   const chatAssistant = petChat ? toPetChatAssistant(assistant) : assistant;
+  // v7.40：项目约定块只注入工作会话；私聊 / 未分组不注入
+  const projectBlock = petChat ? null : buildProjectPromptBlock(params.projectContext ?? null);
   // v4.19：高置信寒暄 + 短文本 + 无附件走快路径，跳过工具声明与记忆召回
   const fastChitchat = isChitchatFastPath(userContent, intent, loaded.imageMap.size > 0);
 
@@ -153,6 +156,7 @@ export async function* prepareTurnContext(
     workspaceSnippetsBlock,
     factsBlock: blocks.factsBlock,
     skillBlock: blocks.combinedBlock,
+    projectBlock,
     emotionBlock,
     card: blocks.card,
     // v6.3 M4：私聊追加独立提示词（与全局追加共存）

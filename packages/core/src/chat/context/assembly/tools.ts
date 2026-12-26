@@ -39,6 +39,8 @@ export interface AssembleTurnMessagesParams {
   emotionBlock: string | null;
   card: ParsedCharacterCard | null;
   globalAppendPrompt: string | null;
+  /** v7.40：项目约定块（仅项目工作会话） */
+  projectBlock?: string | null;
   selfBlock: string | null;
   /** v5.12：操作者近况块 */
   operatorBlock: string | null;
@@ -86,6 +88,7 @@ export function assembleTurnMessages(
       emotionBlock: params.emotionBlock,
       card: params.card,
       globalAppendPrompt: params.globalAppendPrompt,
+      projectBlock: params.projectBlock ?? null,
       selfBlock: params.selfBlock,
       operatorBlock: params.operatorBlock,
       operatorSearchBlock: params.operatorSearchBlock,

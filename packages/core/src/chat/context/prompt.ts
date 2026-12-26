@@ -60,6 +60,8 @@ export function buildSystemPrompt(
   if (options.globalAppendPrompt?.trim()) {
     parts.push(`【全局追加】\n${options.globalAppendPrompt.trim()}`);
   }
+  // v7.40：项目约定紧随全局追加，仅作背景数据 / 约定，不授予权限
+  if (options.projectBlock?.trim()) parts.push(options.projectBlock.trim());
   // v5.8：她的自我（第一人称记忆/心愿/做法）紧跟全局追加，不挤占后续硬约束
   if (options.selfBlock?.trim()) parts.push(options.selfBlock.trim());
   // v5.12：操作者近况（跨助手最近会话）紧跟她的自我，让她先有全局视野
@@ -160,6 +162,7 @@ export function buildChatMessages(
   const promptOptions: BuildPromptOptions = {
     card: budget.card ?? null,
     globalAppendPrompt: budget.globalAppendPrompt ?? null,
+    projectBlock: budget.projectBlock ?? null,
     selfBlock: budget.selfBlock ?? null,
     operatorBlock: budget.operatorBlock ?? null,
     operatorSearchBlock: budget.operatorSearchBlock ?? null,

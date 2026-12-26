@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDatabase,
+  createKnowledgeRepository,
   createModelRepository,
+  createProjectRepository,
   createProviderRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
@@ -220,6 +222,44 @@ describe('对话编排（TR-15.1）', () => {
     const messages = createConversationService({ db, cipher }).listMessages(meta.conversationId);
     expect(messages[1]!.status).toBe('stopped');
     expect(messages[1]!.content).toBe('你好');
+  });
+
+  it('v7.40：新会话归属项目并注入项目约定；已有会话忽略请求体 projectId', async () => {
+    seedProvider();
+    const assistant = createAssistantsService({ db, cipher }).list()[0]!;
+    const kb = createKnowledgeRepository(db).create({ name: '项目库', chunkSize: 500, chunkOverlap: 80 });
+    const projects = createProjectRepository(db);
+    const project = projects.create({
+      name: '项目 A',
+      instructions: '回答必须引用项目资料',
+      knowledgeBaseIds: [kb.id],
+    });
+    const other = projects.create({ name: '项目 B' });
+    fetchMock.mockResolvedValue(
+      new Response(SSE_BODY, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    );
+
+    const events = await drain(
+      makeOrchestrator().streamChat({ assistantId: assistant.id, projectId: project.id, content: '你好' }),
+    );
+    const meta = events[0]!.data as { conversationId: string };
+    const conversations = createConversationService({ db, cipher });
+    expect(conversations.get(meta.conversationId).projectId).toBe(project.id);
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0]![1] as RequestInit).body as string,
+    ) as { messages: Array<{ content: string }> };
+    expect(body.messages[0]!.content).toContain('【项目约定】');
+    expect(body.messages[0]!.content).toContain('回答必须引用项目资料');
+
+    await drain(
+      makeOrchestrator().streamChat({
+        assistantId: assistant.id,
+        conversationId: meta.conversationId,
+        projectId: other.id,
+        content: '继续',
+      }),
+    );
+    expect(conversations.get(meta.conversationId).projectId).toBe(project.id);
   });
 });
 

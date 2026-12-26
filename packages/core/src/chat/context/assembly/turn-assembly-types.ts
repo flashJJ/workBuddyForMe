@@ -13,6 +13,7 @@ import type { ToolRuntime } from '../../../tools/tool-runtime';
 import type { SessionCapabilityView } from '../../../tools/capability-view';
 import type { ToolContext, ToolMap } from '../../../tools/types';
 import type { RagContext } from '../../base/types';
+import type { ResolvedProjectContext } from '../project';
 
 export interface PrepareTurnContextParams {
   deps: ServiceDeps;
@@ -32,6 +33,8 @@ export interface PrepareTurnContextParams {
   signal?: AbortSignal;
   traceParent: TraceHandle | null;
   target: ResolvedChatTarget;
+  /** v7.40：项目上下文（仅工作会话且归属项目时非空） */
+  projectContext?: ResolvedProjectContext | null;
 }
 
 export interface PreparedTurnContext {
