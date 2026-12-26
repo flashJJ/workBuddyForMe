@@ -31,6 +31,8 @@
 > 候选 33「项目化对话布局（方案 A：Project 实体、会话归属与项目分组侧栏）」已于 2026-12-26 排期至 v7.40 并完成 M0–M4（待发布）：[v7.40-33](../scheduled/v7.40-33-project-workspace-layout.md) · [v7.40 方案](../../plan/v7.40/README.md)。
 >
 > 候选 34「项目成册·深化（侧栏运行态与交互、历史会话批量归入、全局搜索按项目）」已于 2026-12-26 排期至 v7.41 并完成 M0–M3（待发布）：[v7.41-34](../scheduled/v7.41-34-project-workspace-deepening.md) · [v7.41 方案](../../plan/v7.41/README.md)。
+>
+> 候选 35「项目工作目录绑定（显式绑定、上下文可见与零授权边界）」已于 2026-12-26 排期至 v7.42 并完成 M0–M2（待发布）：[v7.42-35](../scheduled/v7.42-35-project-working-directory.md) · [v7.42 方案](../../plan/v7.42/README.md)。
 
 ## 已排期版本
 
