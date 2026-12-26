@@ -61,6 +61,8 @@ export function taskOutcome(
       case 'breaker':
       case 'error':
         return 'failed';
+      case 'answered':
+        return 'succeeded';
       default:
         return status === 'stopped' ? 'cancelled' : 'failed';
     }

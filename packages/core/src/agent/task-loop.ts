@@ -16,7 +16,8 @@ import {
 import type { TaskPlanDecision } from './types';
 import { TaskLoopWriteFence, createObserveStep, createTaskLoopRuntime, createTaskLoopToolContext, recordTaskLoopActionResult, stopForPolicyLimit } from './task-loop-runtime';
 import { createTaskLoopControl, type TaskLoopEvent, type TaskLoopParams } from './control';
-import { STEP_RESULT_MAX_CHARS, createTaskLoopInternals, produceObserveStep, mandatoryRetrievalCorrection, type TaskLoopState } from './task-loop-helpers';
+import { STEP_RESULT_MAX_CHARS, createTaskLoopInternals, createTaskLoopState, produceObserveStep, mandatoryRetrievalCorrection } from './task-loop-helpers';
+import { resolveTaskKind } from './loop/task-evidence';
 import {
   buildObserveFinishPayload,
   buildTaskDecisionInput,
@@ -41,13 +42,13 @@ export async function* runTaskLoop(
   const observeToolName = params.observeToolName ?? 'screen_snapshot';
   const toolCtx: ToolContext = createTaskLoopToolContext(deps, params);
 
-  const state: TaskLoopState = {
-    run: repo.updateRunStatus(params.run.id, 'running') ?? params.run,
-    stepIndex: 0,
-    consecutiveFailures: 0,
-    correctionViolations: 0,
-    desktopRecoveryUsed: false,
-  };
+  const taskKind = resolveTaskKind({
+    explicit: params.taskKind,
+    observeMode,
+    allowedTools,
+    isReadOnlyTool: (name) => runtime.resolveTool(name)?.tool.permission === 'read',
+  });
+  const state = createTaskLoopState(repo.updateRunStatus(params.run.id, 'running') ?? params.run, taskKind, params.evidenceBoundaryStepIndex);
   const desktopRuntime = params.desktopActions ?? getDesktopActionRuntime();
   const observationBinder = new DesktopObservationBinder(); const writeFence = new TaskLoopWriteFence();
   const runGeneration = params.runGeneration ?? 1; const stopEpoch = params.stopEpoch ?? 1;

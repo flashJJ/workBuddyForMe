@@ -4,6 +4,7 @@ import type { TaskLoopEvent } from '../control';
 import type { ObserveStepData, TaskLoopState } from '../task-loop-helpers';
 import { addFinalStep } from '../task-loop-helpers';
 import type { TaskPlanDecision, TaskPlannerInput } from '../types';
+import { collectTaskEvidence, resolveTaskOutcomeKind } from './task-evidence';
 
 type FinalizeFn = (
   status: TaskRunStatus,
@@ -65,14 +66,29 @@ export function* finishByDecision(input: {
   stepFinished: (stepId: string) => TaskLoopEvent | null;
   finalize: FinalizeFn;
 }): Generator<TaskLoopEvent, TaskRunView> {
-  const finalStep = addFinalStep(input.repo, input.state, input.decision);
+  const done = input.decision.action === 'done';
+  const evidence = done
+    ? collectTaskEvidence(input.repo.listSteps(input.state.run.id), {
+        boundaryStepIndex: input.state.evidenceBoundaryStepIndex ?? 0,
+      })
+    : null;
+  const outcomeKind = done
+    ? resolveTaskOutcomeKind(input.state.taskKind ?? 'unknown', evidence!)
+    : null;
+  const finalStep = addFinalStep(
+    input.repo,
+    input.state,
+    input.decision,
+    done ? { outcomeKind, evidenceSummary: evidence! } : undefined,
+  );
   yield input.stepStarted(finalStep);
   const finalFinished = input.stepFinished(finalStep.id);
   if (finalFinished) yield finalFinished;
-  const fin =
-    input.decision.action === 'done'
-      ? input.finalize('completed', 'completed')
-      : input.finalize('failed', 'error');
+  const fin = done
+    ? outcomeKind === 'answered'
+      ? input.finalize('stopped', 'answered')
+      : input.finalize('completed', 'completed')
+    : input.finalize('failed', 'error');
   yield fin.event;
   return fin.run;
 }

@@ -75,7 +75,8 @@ describe('v7.10 Task 5：TaskLoop MCP 取消/停止/禁止自动重放（TR-5.1/
       deps, runtime, planner, run,
       allowedTools: ['mcp:demo:write_file'], visionCapable: false,
     }));
-    expect(final.status).toBe('completed');
+    expect(final.status).toBe('stopped');
+    expect(final.stopReason).toBe('answered');
     expect(write.run).toHaveBeenCalledTimes(1);
     const actionSteps = createTaskRunRepository(db).listSteps(run.id).filter((s) => s.kind === 'action');
     expect(actionSteps).toHaveLength(2);

@@ -42,12 +42,13 @@ export function RunStatusBadge({
 }) {
   const { t } = useI18n();
   const outcome = toOutcome(kind, status, stopReason);
-  const labelKey = RUN_OUTCOME_LABEL_KEYS[outcome];
+  const answered = kind === 'task' && status === 'stopped' && stopReason === 'answered';
+  const labelKey = answered ? 'runs.answered' : RUN_OUTCOME_LABEL_KEYS[outcome];
   return (
     <Badge
-      variant={OUTCOME_VARIANT[outcome]}
+      variant={answered ? 'info' : OUTCOME_VARIANT[outcome]}
       className={cn('gap-1', className)}
-      data-run-outcome={outcome}
+      data-run-outcome={answered ? 'answered' : outcome}
       title={t(labelKey)}
     >
       {outcome === 'running' && <Loader2 className="h-3 w-3 animate-spin" />}

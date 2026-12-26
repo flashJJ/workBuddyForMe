@@ -3,11 +3,11 @@ import { type TaskCancelSource, type TaskRunView } from '@wbfm/shared/schemas';
 import type { ServiceDeps } from '../base/deps';
 import type { ToolRuntime } from '../../tools/tool-runtime';
 import { runTaskLoop } from '../../agent/task-loop';
-import { createTaskLoopControl, type TaskLoopControl, type TaskLoopEvent, type TaskLoopParams } from '../../agent/control';
-import type { TaskPlanner } from '../../agent/types';
-import { createRunEventBus, type RunEventBus } from '../../agents/runtime/run-event-bus';
-import type { DesktopRunControlRegistry } from '../action-tickets/index';
+import { createTaskLoopControl, type TaskLoopEvent } from '../../agent/control';
+import { createRunEventBus } from '../../agents/runtime/run-event-bus';
 import { finishTaskRun } from './service/task-runner-finish';
+import type { ActiveRun, TaskRunnerDeps, TaskRunnerService, TaskStartParams } from './service/task-runner-types';
+export type { ActiveRun, TaskRunnerDeps, TaskRunnerService, TaskStartParams } from './service/task-runner-types';
 
 /**
  * v2.8：任务运行改为服务端持有（server-owned job）。
@@ -18,60 +18,6 @@ import { finishTaskRun } from './service/task-runner-finish';
  * - 每帧先广播到总线再继续消费；观察者可用 since 续传（seq 1-based）；
  * - 运行终态后释放租约并回调 onComplete（完成回投幂等由调用方保证）。
  */
-
-interface ActiveRun {
-  control: TaskLoopControl;
-  abort: AbortController;
-  bus: RunEventBus<TaskLoopEvent>;
-  done: Promise<void>;
-  /** 当前已广播帧数（= seq 上界） */
-  seq: number;
-  /** v7.10 Task 5：本 run 控制代际（stopEpoch/runGeneration 由 runControl 统一推进） */
-  runGeneration: number;
-}
-
-export interface TaskStartParams {
-  /** 已在仓储创建（queued 状态）的运行记录 */
-  run: TaskRunView;
-  planner: TaskPlanner;
-  allowedTools: string[];
-  visionCapable: boolean;
-  observeToolName?: string;
-  /** v1.4 M2：知识注入与观察模式（协作 Executor 使用；桌面任务缺省即原行为） */
-  knowledgeBaseIds?: string[];
-  retrieve?: TaskLoopParams['retrieve'];
-  observeMode?: 'screen' | 'tool';
-  /** v4.9：启动时装配的会话上下文块（桌面任务注入决策提示词） */
-  contextBlock?: string;
-}
-
-export interface TaskRunnerService {
-  /**
-   * 启动后台作业并返回观察迭代器（含本场回放）。
-   * 同一 runId 已活跃时直接返回观察迭代器（不重复启动、不抛 409）。
-   */
-  start(params: TaskStartParams): AsyncIterableIterator<TaskLoopEvent>;
-  /** 只读观察（活跃返回总线迭代器；非活跃 null） */
-  observe(runId: string, sinceSeq?: number): AsyncIterableIterator<TaskLoopEvent> | null;
-  /** 等待运行结束（测试 / 完成回投用；非活跃立即 resolve） */
-  awaitCompletion(runId: string): Promise<void>;
-  stop(runId: string, options?: { source?: TaskCancelSource }): boolean;
-  pause(runId: string): boolean;
-  resume(runId: string): boolean;
-  stopAll(): number;
-  isActive(runId: string): boolean;
-  activeRunIds(): string[];
-}
-
-export interface TaskRunnerDeps {
-  ownerId?: string;
-  /** v2.8：终端回调（完成回投；只调用一次） */
-  onComplete?: (run: TaskRunView) => void;
-  /** v7.10 Task 5：运行控制代际（stop/stopAll/急停推进 stopEpoch，redeem 复核同一来源） */
-  runControl?: DesktopRunControlRegistry;
-  /** v7.71 U5-2：停止根路径同步触发的演出/观察停止（幂等、非阻塞；失败吞错） */
-  stopPerformance?: (input: { runId?: string; runGeneration?: number; reason: string; source?: TaskCancelSource }) => void;
-}
 
 const TERMINAL = new Set(['completed', 'failed', 'stopped']);
 
@@ -160,6 +106,10 @@ export function createTaskRunnerService(
         control,
         runGeneration: runState.runGeneration,
         stopEpoch: runState.stopEpoch,
+        ...(params.taskKind ? { taskKind: params.taskKind } : {}),
+        ...(params.evidenceBoundaryStepIndex !== undefined
+          ? { evidenceBoundaryStepIndex: params.evidenceBoundaryStepIndex }
+          : {}),
         ...(params.observeToolName ? { observeToolName: params.observeToolName } : {}),
         ...(params.knowledgeBaseIds !== undefined
           ? { knowledgeBaseIds: params.knowledgeBaseIds }

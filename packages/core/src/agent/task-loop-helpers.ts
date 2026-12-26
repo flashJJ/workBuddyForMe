@@ -11,6 +11,7 @@ import { createTaskRunRepository } from '@wbfm/database';
 import type { ServiceDeps } from '../services/base/deps';
 import type { TaskLoopEvent } from './control';
 import type { TaskPlanDecision } from './types';
+import type { TaskEvidenceSummary, TaskKind, TaskOutcomeKind } from './loop/task-evidence';
 
 export * from './loop/task-loop-observe';
 /** 主循环可变状态（事件/收尾/护栏闭包共享）；desktopRecoveryUsed=v7.10 有界只读恢复是否已用 */
@@ -20,7 +21,27 @@ export interface TaskLoopState {
   consecutiveFailures: number;
   /** 零检索即收尾的强制纠正已用次数（≤ MANDATORY_RETRIEVAL_GRACE） */
   correctionViolations: number;
+  /** v7.36：任务类型（缺省由循环入口按工具白名单解析） */
+  taskKind?: TaskKind;
+  /** v7.36：改口证据边界（只统计 stepIndex 大于该值的成功动作） */
+  evidenceBoundaryStepIndex?: number;
   desktopRecoveryUsed?: boolean;
+}
+
+export function createTaskLoopState(
+  run: TaskRunView,
+  taskKind: TaskKind,
+  evidenceBoundaryStepIndex?: number,
+): TaskLoopState {
+  return {
+    run,
+    stepIndex: 0,
+    consecutiveFailures: 0,
+    correctionViolations: 0,
+    taskKind,
+    evidenceBoundaryStepIndex: evidenceBoundaryStepIndex ?? 0,
+    desktopRecoveryUsed: false,
+  };
 }
 
 type TaskRunRepository = ReturnType<typeof createTaskRunRepository>;
@@ -57,6 +78,7 @@ export function addFinalStep(
   repo: TaskRunRepository,
   state: TaskLoopState,
   decision: TaskPlanDecision,
+  outcome?: { outcomeKind: TaskOutcomeKind | null; evidenceSummary: TaskEvidenceSummary },
 ): TaskStepView {
   state.stepIndex += 1;
   const ok = decision.action === 'done';
@@ -71,6 +93,13 @@ export function addFinalStep(
     resultJson: JSON.stringify({
       message: decision.message ?? '',
       ...(decision.unfinished ? { unfinished: decision.unfinished } : {}),
+      ...(outcome
+        ? {
+            taskKind: state.taskKind ?? 'unknown',
+            ...(outcome.outcomeKind ? { outcomeKind: outcome.outcomeKind } : {}),
+            evidenceSummary: outcome.evidenceSummary,
+          }
+        : {}),
     }),
     ...(ok ? {} : { error: decision.message || decision.reason }),
   });

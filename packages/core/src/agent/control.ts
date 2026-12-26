@@ -68,6 +68,10 @@ export interface TaskLoopParams {
   run: TaskRunView;
   /** 本任务可用工具白名单（决策提示与执行双重校验） */
   allowedTools: string[];
+  /** v7.36：任务类型（缺省按工具白名单推导；unknown 仅记录证据摘要，不降级） */
+  taskKind?: 'execution' | 'qa';
+  /** v7.36：改口证据边界（只统计 stepIndex 大于该值的成功动作；默认 0） */
+  evidenceBoundaryStepIndex?: number;
   /** 模型是否具备视觉能力（观察步截图是否注入决策） */
   visionCapable: boolean;
   /** 急停信号（全局热键/客户端断开） */

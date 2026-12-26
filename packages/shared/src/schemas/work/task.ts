@@ -35,6 +35,8 @@ export const TASK_STOP_REASONS = [
   'interrupted',
   /** v2.13：策略步数 / 时长 / 写入 / 外部调用超限 */
   'policy_limit',
+  /** v7.36：执行类任务无成功动作证据，仅给出文本回复（终态 status=stopped） */
+  'answered',
 ] as const;
 export type TaskStopReason = (typeof TASK_STOP_REASONS)[number];
 

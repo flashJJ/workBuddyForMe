@@ -29,6 +29,7 @@ describe('toOutcome：三套运行状态归一（v2.4 P1-1）', () => {
     expect(taskOutcome('stopped', 'completed')).toBe('succeeded');
     expect(taskOutcome('failed', null)).toBe('failed');
     expect(taskOutcome('stopped', null)).toBe('cancelled');
+    expect(taskOutcome('stopped', 'answered')).toBe('succeeded');
   });
 
   it('agent：connecting 视作排队，done/budget_exceeded 各有终态语义', () => {

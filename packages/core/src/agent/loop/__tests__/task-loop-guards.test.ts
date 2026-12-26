@@ -53,7 +53,8 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     const denied = stepsOf().find((s) => s.kind === 'action');
     expect(denied?.status).toBe('failed');
     expect(toModelText(denied?.error ?? '')).toBe('用户拒绝授权');
-    expect(final.status).toBe('completed'); // 第二个决策为默认 done
+    expect(final.status).toBe('stopped'); // v7.36：无成功动作证据，done 降级 answered
+    expect(final.stopReason).toBe('answered');
   });
 
   it('v7.10 Task 2：旧任务级批量授权对桌面写不生效，仍进入 HITL 并拒绝且零副作用', async () => {
@@ -79,7 +80,8 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     const denied = stepsOf().find((s) => s.kind === 'action');
     expect(denied?.status).toBe('failed');
     expect(toModelText(denied?.error ?? '')).toContain('用户拒绝授权');
-    expect(final.status).toBe('completed');
+    expect(final.status).toBe('stopped');
+    expect(final.stopReason).toBe('answered');
     expect(taskGrants.isGranted('app_launch', run.id)).toBe(false); // 终态清空任务授权
   });
 
@@ -97,7 +99,8 @@ describe('任务 Agent 循环（v0.7 M3）', () => {
     expect(rejected?.status).toBe('failed');
     expect(toModelText(rejected?.error ?? '')).toContain('白名单');
     expect(runtime.resolveTool('keyboard_type')?.tool.run).not.toHaveBeenCalled();
-    expect(final.status).toBe('completed');
+    expect(final.status).toBe('stopped');
+    expect(final.stopReason).toBe('answered');
   });
 
   it('决策解析失败：记失败步并计入连续失败上限', async () => {

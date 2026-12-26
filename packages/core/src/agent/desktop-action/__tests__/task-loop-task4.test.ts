@@ -228,7 +228,8 @@ describe('v7.10 Task 4：TaskLoop 桌面动作接入（TR-4.1/4.2 确定性场�
       }),
     );
 
-    expect(final.status).toBe('completed');
+    expect(final.status).toBe('stopped');
+    expect(final.stopReason).toBe('answered');
     expect(fixture.dispatch).toHaveBeenCalledTimes(1);
     expect(observe).toHaveBeenCalledTimes(2);
     expect(clickTool.run).not.toHaveBeenCalled();
