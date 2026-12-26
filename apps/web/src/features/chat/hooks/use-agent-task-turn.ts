@@ -27,6 +27,8 @@ import type { PendingToolConfirmation } from '../types/chat-session.types';
 export interface AgentTaskTurnParams {
   assistantId: string;
   conversationId: string | null;
+  /** v7.40：新会话归属项目（仅建会话时写入） */
+  projectId?: string | null;
   onConversationCreated: (id: string) => void;
   /**
    * 推入用户消息+占位助手消息，返回助手消息 id。
@@ -88,6 +90,7 @@ export function useAgentTaskTurn(params: AgentTaskTurnParams) {
         if (!convId) {
           const conv = await conversationMutations.create.mutateAsync({
             assistantId: params.assistantId,
+            ...(params.projectId ? { projectId: params.projectId } : {}),
           });
           if (!isCurrent()) return;
           convId = conv.id;

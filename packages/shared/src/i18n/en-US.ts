@@ -71,6 +71,7 @@ import { enBoot } from './messages/boot-en';
 import { enSelf } from './messages/self-en';
 import { enCapabilityCenter } from './messages/capability-center';
 import { enSettingsSimple } from './messages/settings-simple';
+import { enProject } from './messages/project';
 
 /**
  * English dictionary (DeepPartial of zh-CN structure).
@@ -150,4 +151,5 @@ export const enUS: DeepPartialMessages<ZhDictionary> = {
   self: enSelf,
   capabilityCenter: enCapabilityCenter,
   settingsSimple: enSettingsSimple,
+  project: enProject,
 };

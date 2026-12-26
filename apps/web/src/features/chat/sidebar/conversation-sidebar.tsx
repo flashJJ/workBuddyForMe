@@ -1,23 +1,43 @@
 'use client';
 
 import * as React from 'react';
-import { PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
-import type { Conversation } from '@wbfm/shared/types';
+import { FolderPlus, PanelLeftClose, PanelLeftOpen, Plus, Search, X } from 'lucide-react';
+import type { Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/common/state';
+import { Input } from '@/components/ui/input';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useCollapsiblePanel } from '@/lib/hooks/use-collapsible-panel';
-import { openGlobalSearch } from '@/features/global-search';
 import { ShortcutHint } from '@/features/shortcuts';
+import type { ConversationRowActions } from './conversation-row';
+import { SidebarList } from './sections/sidebar-list';
 
-interface Props {
+export interface ConversationSidebarProps {
   conversations: Conversation[];
+  projects?: ProjectSummary[];
   activeId: string | null;
   disabled?: boolean;
+  /** v7.40：侧栏默认隐藏已归档，可由开关切换 */
+  includeArchived?: boolean;
+  onToggleArchived?: () => void;
+  searchText?: string;
+  onSearchChange?: (value: string) => void;
+  /** 搜索激活时的跨项目标题匹配结果；null=加载中 */
+  searchResults?: Conversation[] | null;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  assistantLabels?: Record<string, string>;
   onSelect: (id: string) => void;
   onNew: () => void;
   onRename: (conversation: Conversation) => void;
   onDelete: (conversation: Conversation) => void;
+  onNewInProject?: (project: ProjectSummary) => void;
+  onEditProject?: (project: ProjectSummary) => void;
+  onCreateProject?: () => void;
+  onToggleProjectPin?: (project: ProjectSummary) => void;
+  onToggleProjectArchive?: (project: ProjectSummary) => void;
+  onMove?: (conversation: Conversation) => void;
+  onTogglePin?: (conversation: Conversation) => void;
+  onToggleArchive?: (conversation: Conversation) => void;
 }
 
 /** 会话列收起状态（localStorage 记忆，与形象栏共用 useCollapsiblePanel） */
@@ -25,18 +45,36 @@ const COLLAPSED_KEY = 'wbfm.chat.conversationSidebar.collapsed';
 
 export function ConversationSidebar({
   conversations,
+  projects = [],
   activeId,
   disabled,
+  includeArchived = false,
+  onToggleArchived,
+  searchText = '',
+  onSearchChange,
+  searchResults = null,
+  hasMore = false,
+  onLoadMore,
+  assistantLabels,
   onSelect,
   onNew,
   onRename,
   onDelete,
-}: Props) {
+  onNewInProject,
+  onEditProject,
+  onCreateProject,
+  onToggleProjectPin,
+  onToggleProjectArchive,
+  onMove,
+  onTogglePin,
+  onToggleArchive,
+}: ConversationSidebarProps) {
   const { t } = useI18n();
   // v2.23：窄窗口可把 240px 会话列收成 48px 图标条，宽度让给正文
   const { collapsed, toggle } = useCollapsiblePanel(COLLAPSED_KEY);
   const [narrow, setNarrow] = React.useState(false);
   const [narrowOpen, setNarrowOpen] = React.useState(false);
+  const [searchOpen, setSearchOpen] = React.useState(false);
   React.useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const query = window.matchMedia('(max-width: 767px)');
@@ -45,6 +83,28 @@ export function ConversationSidebar({
     return () => query.removeEventListener?.('change', update);
   }, []);
   const iconOnly = collapsed || (narrow && !narrowOpen);
+  const handleSelect = (id: string) => {
+    onSelect(id);
+    if (narrow) setNarrowOpen(false);
+  };
+  const openSearchFromCollapsed = () => {
+    if (narrow) setNarrowOpen(true);
+    if (collapsed) toggle();
+    setSearchOpen(true);
+  };
+  const toggleSearch = () => {
+    const next = !searchOpen;
+    setSearchOpen(next);
+    if (!next) onSearchChange?.('');
+  };
+  const rowActions: ConversationRowActions = {
+    onSelect: handleSelect,
+    onRename,
+    onMove,
+    onTogglePin,
+    onToggleArchive,
+    onDelete,
+  };
 
   if (iconOnly) {
     return (
@@ -83,10 +143,10 @@ export function ConversationSidebar({
           variant="ghost"
           size="icon"
           className="h-8 w-8"
-          aria-label={t('chatMessages.search.title')}
-          title={t('chatMessages.search.title')}
+          aria-label={t('chat.sidebar.searchAria')}
+          title={t('chat.sidebar.searchAria')}
           data-testid="conversation-search-collapsed"
-          onClick={openGlobalSearch}
+          onClick={openSearchFromCollapsed}
         >
           <Search className="h-4 w-4" />
         </Button>
@@ -109,10 +169,10 @@ export function ConversationSidebar({
           variant="ghost"
           size="icon"
           className="h-8 w-8 shrink-0"
-          aria-label={t('chatMessages.search.title')}
-          title={t('chatMessages.search.title')}
+          aria-label={t('chat.sidebar.searchAria')}
+          title={t('chat.sidebar.searchAria')}
           data-testid="conversation-search"
-          onClick={openGlobalSearch}
+          onClick={toggleSearch}
         >
           <Search className="h-4 w-4" />
         </Button>
@@ -129,50 +189,69 @@ export function ConversationSidebar({
           <PanelLeftClose className="h-4 w-4" />
         </Button>
       </div>
+      {searchOpen ? (
+        <div className="flex items-center gap-1 px-2 pb-2">
+          <Input
+            className="h-8"
+            value={searchText}
+            onChange={(event) => onSearchChange?.(event.target.value)}
+            placeholder={t('chat.sidebar.searchPlaceholder')}
+            aria-label={t('chat.sidebar.searchAria')}
+            data-testid="conversation-search-input"
+            autoFocus
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0"
+            aria-label={t('chat.sidebar.searchClear')}
+            title={t('chat.sidebar.searchClear')}
+            data-testid="conversation-search-clear"
+            onClick={toggleSearch}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : null}
+      <label className="flex cursor-pointer items-center gap-1.5 px-3 pb-2 text-[11px] text-muted-foreground">
+        <input
+          type="checkbox"
+          checked={includeArchived}
+          onChange={() => onToggleArchived?.()}
+          data-testid="conversation-show-archived"
+        />
+        {t('chat.sidebar.showArchived')}
+      </label>
       <div className="flex-1 overflow-y-auto px-2 pb-3">
-        {conversations.length === 0 ? (
-          <EmptyState title={t('chat.sidebar.emptyTitle')} description={t('chat.sidebar.emptyDescription')} />
-        ) : (
-          <ul className="space-y-0.5">
-            {conversations.map((conversation) => (
-              <li key={conversation.id}>
-                <div
-                  className={`group flex items-center rounded-md px-2 py-1.5 text-sm ${
-                    conversation.id === activeId ? 'bg-accent' : 'hover:bg-accent/50'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    className="min-w-0 flex-1 truncate text-left"
-                    onClick={() => { onSelect(conversation.id); if (narrow) setNarrowOpen(false); }}
-                    aria-current={conversation.id === activeId ? 'true' : undefined}
-                    title={conversation.title}
-                  >
-                    {conversation.title}
-                  </button>
-                  <span className="ml-1 hidden shrink-0 gap-1 group-hover:flex">
-                    <button
-                      type="button"
-                      className="text-xs text-muted-foreground hover:text-foreground"
-                      aria-label={t('chat.sidebar.renameAria', { title: conversation.title })}
-                      onClick={() => onRename(conversation)}
-                    >
-                      {t('chat.sidebar.renameShort')}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-xs text-muted-foreground hover:text-destructive"
-                      aria-label={t('chat.sidebar.deleteAria', { title: conversation.title })}
-                      onClick={() => onDelete(conversation)}
-                    >
-                      {t('chat.sidebar.deleteShort')}
-                    </button>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <SidebarList
+          projects={projects}
+          conversations={conversations}
+          activeId={activeId}
+          searching={Boolean(searchText.trim())}
+          searchResults={searchResults}
+          hasMore={hasMore}
+          assistantLabels={assistantLabels}
+          rowActions={rowActions}
+          onNewInProject={onNewInProject}
+          onEditProject={onEditProject}
+          onToggleProjectPin={onToggleProjectPin}
+          onToggleProjectArchive={onToggleProjectArchive}
+          onLoadMore={onLoadMore}
+        />
+      </div>
+      <div className="border-t px-2 py-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start gap-2"
+          data-testid="project-create"
+          onClick={onCreateProject}
+        >
+          <FolderPlus className="h-4 w-4" />
+          {t('chat.sidebar.newProject')}
+        </Button>
       </div>
       <ShortcutHint />
     </aside>

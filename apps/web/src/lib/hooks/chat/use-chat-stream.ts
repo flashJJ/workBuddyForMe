@@ -33,6 +33,8 @@ export interface ChatStreamHandlers {
 export interface ChatStreamInput {
   assistantId: string;
   conversationId?: string;
+  /** v7.40：仅新建会话（无 conversationId）时携带的项目归属 */
+  projectId?: string | null;
   content: string;
   /** v0.3：本轮图片附件 ID（最多 4 张，需模型具备 vision 能力） */
   attachments?: string[];

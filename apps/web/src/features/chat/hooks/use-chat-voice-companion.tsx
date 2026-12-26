@@ -17,6 +17,8 @@ interface CompanionArgs {
   conversationId: string | null;
   onConversationCreated: (id: string) => void;
   hasChatModel: boolean;
+  /** v7.40：新会话归属项目（仅 conversationId 缺省时生效） */
+  projectId?: string | null;
   /** v6.4 M2：窗口角色；host=pet-window 传 pet-chat，其余 main */
   voiceRole?: VoiceWindowRole;
 }
@@ -50,6 +52,7 @@ export function useChatVoiceCompanion({
   conversationId,
   onConversationCreated,
   hasChatModel,
+  projectId,
   voiceRole = 'main',
 }: CompanionArgs): VoiceCompanion {
   const { settings: voiceSettings, modelStatus: voiceModelStatus, update: updateVoiceSettings } =
@@ -122,7 +125,7 @@ export function useChatVoiceCompanion({
     [playback.enqueue, playback.cancel],
   );
 
-  const session = useChatSession(assistantId, conversationId, onConversationCreated, voiceBridge);
+  const session = useChatSession(assistantId, conversationId, onConversationCreated, voiceBridge, projectId);
 
   // 发送前抢占出口：ownerRef 未就绪时先 claim 再请求，保证本轮 TTS 由当前窗口发起
   const claimVoice = React.useCallback(async (): Promise<boolean> => {

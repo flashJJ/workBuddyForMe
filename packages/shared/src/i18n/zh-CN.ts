@@ -70,6 +70,7 @@ import { zhBoot } from './messages/boot';
 import { zhSelf } from './messages/self';
 import { zhCapabilityCenter } from './messages/capability-center';
 import { zhSettingsSimple } from './messages/settings-simple';
+import { zhProject } from './messages/project';
 
 /**
  * 简体中文完整字典（i18n 结构唯一真源）。按 namespace 拆分到 messages/*，
@@ -150,6 +151,7 @@ export const zhCN = {
   self: zhSelf,
   capabilityCenter: zhCapabilityCenter,
   settingsSimple: zhSettingsSimple,
+  project: zhProject,
 } satisfies MessageNode;
 
 export type ZhDictionary = typeof zhCN;

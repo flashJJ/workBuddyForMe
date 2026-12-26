@@ -2,11 +2,13 @@
 
 import * as React from 'react';
 import { Clapperboard } from 'lucide-react';
-import type { Assistant, Conversation } from '@wbfm/shared/types';
+import type { Assistant, Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
+import type { ProjectContextSummary } from '@/features/projects';
 import { AssistantSwitcher } from '../sidebar/assistant-switcher';
 import { BranchOriginBanner } from '@/features/branch';
 import { CapabilitySummary, HeaderActions } from './header/header-parts';
+import { ProjectContextBar } from './header/project-context-bar';
 
 interface Props {
   assistants: Assistant[];
@@ -23,9 +25,15 @@ interface Props {
   /** v6.3 M4：私聊模式（隐藏助手/分享，显示「和她说」） */
   petMode?: boolean;
   onExitPetChat: () => void;
+  /** v7.40：当前项目 / 草稿归属项目（未分组为 null） */
+  project?: ProjectSummary | null;
+  /** v7.40：项目上下文条摘要（知识库 / 默认助手 / 项目约定） */
+  projectContext?: ProjectContextSummary;
+  onEditProject?: () => void;
+  onMoveProject?: () => void;
 }
 
-/** 对话页顶栏：助手切换 + 能力摘要 + 摘要/分享/更多入口 */
+/** 对话页顶栏：助手切换 + 能力摘要 + 项目上下文条 + 摘要/分享/更多入口 */
 export function ChatHeader({
   assistants,
   assistantId,
@@ -38,6 +46,10 @@ export function ChatHeader({
   onOpenDirector,
   petMode = false,
   onExitPetChat,
+  project = null,
+  projectContext,
+  onEditProject,
+  onMoveProject,
 }: Props) {
   if (petMode) {
     return (
@@ -75,25 +87,42 @@ export function ChatHeader({
       </header>
     );
   }
+  const left = (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <AssistantSwitcher assistants={assistants} value={assistantId} onChange={onAssistantChange} />
+      {currentAssistant && <CapabilitySummary assistant={currentAssistant} />}
+    </div>
+  );
+  const right = (
+    <HeaderActions
+      conversation={currentConversation}
+      onShowSummary={onShowSummary}
+      onShare={onShare}
+      onShowBudget={onShowBudget}
+      onOpenDirector={onOpenDirector}
+    />
+  );
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b bg-ui-card px-4 py-2.5">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <AssistantSwitcher
-            assistants={assistants}
-            value={assistantId}
-            onChange={onAssistantChange}
+      {projectContext ? (
+        <header className="border-b bg-ui-card" data-testid="chat-header">
+          <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+            {left}
+            {right}
+          </div>
+          <ProjectContextBar
+            project={project}
+            context={projectContext}
+            onEditProject={() => onEditProject?.()}
+            onMove={() => onMoveProject?.()}
           />
-          {currentAssistant && <CapabilitySummary assistant={currentAssistant} />}
-        </div>
-        <HeaderActions
-          conversation={currentConversation}
-          onShowSummary={onShowSummary}
-          onShare={onShare}
-          onShowBudget={onShowBudget}
-          onOpenDirector={onOpenDirector}
-        />
-      </header>
+        </header>
+      ) : (
+        <header className="flex items-center justify-between gap-4 border-b bg-ui-card px-4 py-2.5">
+          {left}
+          {right}
+        </header>
+      )}
       <BranchOriginBanner conversationId={currentConversation?.id ?? null} />
     </>
   );

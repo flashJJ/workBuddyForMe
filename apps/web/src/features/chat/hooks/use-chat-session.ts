@@ -39,6 +39,8 @@ export function useChatSession(
   conversationId: string | null,
   onConversationCreated: (id: string) => void,
   voice?: ChatSessionVoice,
+  /** v7.40：新会话归属项目（仅 conversationId 缺省时写入） */
+  projectId?: string | null,
 ): ChatSession {
   const historyQuery = useMessages(conversationId);
   const queryClient = useQueryClient();
@@ -78,6 +80,7 @@ export function useChatSession(
   const taskTurn = useAgentTaskTurn({
     assistantId,
     conversationId,
+    projectId,
     onConversationCreated,
     pushTurn: (content, regenerate = false) => {
       setRecalledMemories([]);
@@ -128,6 +131,7 @@ export function useChatSession(
   const { send, retry, retryWithFallback, stop } = useChatTurn({
     assistantId,
     conversationId,
+    projectId,
     historyMessages: historyQuery.data ?? [],
     live,
     setLive,

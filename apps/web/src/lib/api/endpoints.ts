@@ -24,6 +24,8 @@ export const QUERY_KEYS = {
   characterCards: ['character-cards'] as const,
   stageScenes: ['stage-scenes'] as const,
   conversations: ['conversations'] as const,
+  /** v7.40：项目列表与摘要（置顶 + 最近活动排序） */
+  projects: ['projects'] as const,
   messages: (conversationId: string) => ['messages', conversationId] as const,
   knowledgeBases: ['knowledge-bases'] as const,
   contentPacks: ['content-packs'] as const,

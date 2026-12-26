@@ -193,16 +193,28 @@ export function useToolConfirmation(params: {
 export function buildStreamInput(options: {
   assistantId: string;
   conversationId: string | null;
+  projectId?: string | null;
   content: string;
   attachments: string[];
   regenerate: boolean;
   ttsEnabled: boolean;
   forceFallback?: boolean;
 }): ChatStreamInput {
-  const { assistantId, conversationId, content, attachments, regenerate, ttsEnabled, forceFallback } = options;
+  const {
+    assistantId,
+    conversationId,
+    projectId,
+    content,
+    attachments,
+    regenerate,
+    ttsEnabled,
+    forceFallback,
+  } = options;
   return {
     assistantId,
     ...(conversationId ? { conversationId } : {}),
+    // v7.40：新会话携带项目归属；已有会话不改归属（移动走 PATCH）
+    ...(!conversationId && projectId ? { projectId } : {}),
     content,
     ...(attachments.length > 0 ? { attachments } : {}),
     ...(regenerate ? { regenerate: true } : {}),

@@ -1,6 +1,9 @@
 /** 对话/消息/分支/事件检索相关路径（v4.13 从 endpoints.ts 拆出） */
 export const chatApi = {
   conversations: '/api/conversations',
+  /** v7.40：项目实体 API（与对话同属会话组织域） */
+  projects: '/api/projects',
+  project: (id: string) => `/api/projects/${encodeURIComponent(id)}`,
   conversation: (id: string) => `/api/conversations/${id}`,
   messages: (id: string) => `/api/conversations/${id}/messages`,
   /** v2.20：会话/会议过程图快照 */

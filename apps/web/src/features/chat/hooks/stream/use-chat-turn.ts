@@ -29,6 +29,8 @@ export interface TurnTiming {
 export interface UseChatTurnParams {
   assistantId: string;
   conversationId: string | null;
+  /** v7.40：新会话归属项目（仅在 conversationId 缺省时生效） */
+  projectId?: string | null;
   /** historyQuery.data ?? [] */
   historyMessages: Message[];
   live: Message[] | null;
@@ -57,6 +59,7 @@ export function useChatTurn(params: UseChatTurnParams) {
   const {
     assistantId,
     conversationId,
+    projectId,
     historyMessages,
     live,
     setLive,
@@ -131,6 +134,7 @@ export function useChatTurn(params: UseChatTurnParams) {
         buildStreamInput({
           assistantId,
           conversationId,
+          projectId,
           content,
           attachments,
           regenerate,
@@ -144,6 +148,7 @@ export function useChatTurn(params: UseChatTurnParams) {
     [
       assistantId,
       conversationId,
+      projectId,
       historyMessages,
       onConversationCreated,
       queryClient,
