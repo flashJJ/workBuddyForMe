@@ -17,6 +17,7 @@ export function useChatProjectActions(workspace: ChatWorkspaceData) {
   const projectMutations = useProjectMutations();
   const [projectDialog, setProjectDialog] = React.useState<{ project: ProjectSummary | null } | null>(null);
   const [assignHistoryTarget, setAssignHistoryTarget] = React.useState<ProjectSummary | null>(null);
+  const [overviewProject, setOverviewProject] = React.useState<ProjectSummary | null>(null);
 
   const openProjectDialog = (project: ProjectSummary | null) => setProjectDialog({ project });
 
@@ -52,5 +53,8 @@ export function useChatProjectActions(workspace: ChatWorkspaceData) {
     assignHistoryDialog: { open: Boolean(assignHistoryTarget), project: assignHistoryTarget },
     openAssignHistory: (project: ProjectSummary) => setAssignHistoryTarget(project),
     closeAssignHistory: () => setAssignHistoryTarget(null),
+    projectOverviewDialog: { open: Boolean(overviewProject), project: overviewProject },
+    openProjectOverview: (project: ProjectSummary) => setOverviewProject(project),
+    closeProjectOverview: () => setOverviewProject(null),
   };
 }

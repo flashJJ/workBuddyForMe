@@ -21,6 +21,7 @@ export interface SidebarPropsSources {
   /** v7.41：拖拽会话到项目 / 未分组与归入历史会话 */
   dropConversation: (conversationId: string, projectId: string | null) => void;
   openAssignHistory: (project: ProjectSummary) => void;
+  openProjectOverview: (project: ProjectSummary) => void;
 }
 
 /** v7.40：把工作区数据与动作装配成 ConversationSidebar 属性（页面只传 activeId / disabled） */
@@ -43,6 +44,7 @@ export function buildSidebarProps(
     activityByConversation: workspace.activityByConversation,
     onDropConversation: src.dropConversation,
     onAssignHistory: src.openAssignHistory,
+    onViewProject: src.openProjectOverview,
     assistantLabels: src.assistantLabels,
     onSelect: src.selectConversation,
     onNew: src.newChat,

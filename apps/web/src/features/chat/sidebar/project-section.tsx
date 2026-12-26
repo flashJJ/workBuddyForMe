@@ -20,6 +20,7 @@ interface Props {
   onToggleProjectPin?: (project: ProjectSummary) => void;
   onToggleProjectArchive?: (project: ProjectSummary) => void;
   onAssignHistory?: (project: ProjectSummary) => void;
+  onViewProject?: (project: ProjectSummary) => void;
 }
 
 const collapseKey = (projectId: string) => `wbfm.chat.sidebar.project.${projectId}.collapsed`;
@@ -46,6 +47,7 @@ export function ProjectSection({
   onToggleProjectPin,
   onToggleProjectArchive,
   onAssignHistory,
+  onViewProject,
 }: Props) {
   const { t } = useI18n();
   const [collapsed, setCollapsed] = React.useState<boolean>(() => readCollapsed(project.id));
@@ -179,6 +181,13 @@ export function ProjectSection({
               aria-label={t('chat.sidebar.projectMoreAria', { name: project.name })}
               className="absolute right-0 top-full z-40 mt-1 w-40 rounded-md border bg-ui-overlay p-1 text-popover-foreground shadow-md"
             >
+              {onViewProject ? (
+                <SidebarMenuItem
+                  label={t('project.overview.menuAction')}
+                  testId={`project-overview-${project.id}`}
+                  onClick={() => runProjectAction(onViewProject)}
+                />
+              ) : null}
               <SidebarMenuItem
                 label={t('project.editTitle')}
                 testId={`project-edit-${project.id}`}

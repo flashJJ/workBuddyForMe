@@ -33,6 +33,8 @@ export interface ConversationSidebarProps {
   /** v7.41：拖拽会话到项目 / 未分组（projectId=null 表示未分组） */
   onDropConversation?: (conversationId: string, projectId: string | null) => void;
   onAssignHistory?: (project: ProjectSummary) => void;
+  /** v7.45：只读项目概览入口 */
+  onViewProject?: (project: ProjectSummary) => void;
   assistantLabels?: Record<string, string>;
   onSelect: (id: string) => void;
   onNew: () => void;
@@ -70,6 +72,7 @@ export function ConversationSidebar({
   activityByConversation,
   onDropConversation,
   onAssignHistory,
+  onViewProject,
   assistantLabels,
   onSelect,
   onNew,
@@ -215,6 +218,7 @@ export function ConversationSidebar({
           onToggleProjectPin={onToggleProjectPin}
           onToggleProjectArchive={onToggleProjectArchive}
           onAssignHistory={onAssignHistory}
+          onViewProject={onViewProject}
           onLoadMore={onLoadMore}
         />
       </div>

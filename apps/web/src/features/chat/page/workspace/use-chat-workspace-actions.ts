@@ -59,9 +59,8 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     handleProjectDeleted,
     toggleProjectPin,
     toggleProjectArchive,
-    assignHistoryDialog,
-    openAssignHistory,
-    closeAssignHistory,
+    assignHistoryDialog, openAssignHistory, closeAssignHistory,
+    projectOverviewDialog, openProjectOverview, closeProjectOverview,
   } = useChatProjectActions(workspace);
   const { submitRename, remove, move, togglePin, toggleArchive } = useConversationActions(
     conversationId,
@@ -201,8 +200,7 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     openProjectDialog,
     toggleProjectPin,
     toggleProjectArchive,
-    dropConversation,
-    openAssignHistory,
+    dropConversation, openAssignHistory, openProjectOverview,
   });
 
   return {
@@ -236,8 +234,7 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     openProjectDialog,
     closeProjectDialog,
     handleProjectDeleted,
-    assignHistoryDialog,
-    closeAssignHistory,
+    assignHistoryDialog, closeAssignHistory, projectOverviewDialog, closeProjectOverview,
     knowledgeBases: knowledgeBases ?? [],
     moveDialog,
     openMove,

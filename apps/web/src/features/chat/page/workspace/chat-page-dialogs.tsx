@@ -6,6 +6,7 @@ import {
   AssignHistoryDialog,
   MoveToProjectDialog,
   ProjectDialog,
+  ProjectOverviewDialog,
   SuggestProjectDialog,
 } from '@/features/projects';
 import { PetDirectorDialog } from '@/features/pet/director';
@@ -92,6 +93,21 @@ export function ChatPageDialogs({ actions, assistants, conversationId, currentCo
         }}
         onAdoptExisting={actions.adoptExisting}
         onCreateAndAdopt={actions.createAndAdopt}
+      />
+      <ProjectOverviewDialog
+        open={actions.projectOverviewDialog.open}
+        project={actions.projectOverviewDialog.project}
+        conversations={actions.sidebarProps.conversations}
+        assistants={assistants}
+        knowledgeBases={actions.knowledgeBases}
+        onOpenChange={(open) => {
+          if (!open) actions.closeProjectOverview();
+        }}
+        onEditProject={actions.openProjectDialog}
+        onSelectConversation={(id) => {
+          actions.closeProjectOverview();
+          actions.selectConversation(id);
+        }}
       />
     </>
   );

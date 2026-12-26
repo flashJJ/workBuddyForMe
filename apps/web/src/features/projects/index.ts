@@ -5,3 +5,4 @@ export * from './project-dialog';
 export * from './move-to-project-dialog';
 export * from './assign-history-dialog';
 export * from './suggest-project-dialog';
+export * from './project-overview-dialog';

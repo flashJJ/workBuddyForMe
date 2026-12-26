@@ -27,6 +27,7 @@ interface Props {
   onToggleProjectPin?: (project: ProjectSummary) => void;
   onToggleProjectArchive?: (project: ProjectSummary) => void;
   onAssignHistory?: (project: ProjectSummary) => void;
+  onViewProject?: (project: ProjectSummary) => void;
   onLoadMore?: () => void;
 }
 
@@ -48,6 +49,7 @@ export function SidebarList({
   onToggleProjectPin,
   onToggleProjectArchive,
   onAssignHistory,
+  onViewProject,
   onLoadMore,
 }: Props) {
   const { t } = useI18n();
@@ -171,6 +173,7 @@ export function SidebarList({
           onToggleProjectPin={onToggleProjectPin}
           onToggleProjectArchive={onToggleProjectArchive}
           onAssignHistory={onAssignHistory}
+          onViewProject={onViewProject}
         />
       ))}
       {showUngrouped ? (
