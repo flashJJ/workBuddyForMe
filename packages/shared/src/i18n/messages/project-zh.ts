@@ -107,6 +107,22 @@ export const zhProject = {
     noLastMessage: '暂无消息',
     editAction: '编辑项目',
   },
+  workingDirectoryEntries: {
+    show: '查看目录条目',
+    hide: '收起目录条目',
+    note: '仅顶层只读预览（名称 / 类型 / 大小）；不读取文件内容、不递归、不索引、不授权。',
+    loading: '正在读取目录条目…',
+    error: '无法读取目录条目，请检查目录权限或稍后重试。',
+    empty: '目录为空',
+    truncated: '仅显示前 {count} 项，其余未展示。',
+    unavailable: '目录当前不可用。',
+    types: {
+      directory: '文件夹',
+      file: '文件',
+      symlink: '符号链接',
+      other: '其他',
+    },
+  },
   templates: {
     label: '从模板开始（可选）',
     none: '不使用模板',

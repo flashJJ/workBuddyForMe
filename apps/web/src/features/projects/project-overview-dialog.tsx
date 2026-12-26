@@ -21,6 +21,7 @@ import {
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { maskWorkspacePath } from '@/lib/utils/path-mask';
 import { useProjectWorkingDirectoryStatus } from './use-projects';
+import { ProjectWorkingDirectoryEntries } from './project-working-directory-entries';
 
 interface Props {
   open: boolean;
@@ -160,6 +161,9 @@ export function ProjectOverviewDialog({
                   </p>
                 ) : dirStatus.data?.available ? (
                   <p className="text-muted-foreground">{t('project.overview.workingDirAvailable')}</p>
+                ) : null}
+                {dirStatus.data?.available ? (
+                  <ProjectWorkingDirectoryEntries projectId={project.id} enabled={open} />
                 ) : null}
               </>
             ) : (

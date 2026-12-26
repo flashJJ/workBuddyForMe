@@ -107,6 +107,22 @@ export const enProject = {
     noLastMessage: 'No messages yet',
     editAction: 'Edit project',
   },
+  workingDirectoryEntries: {
+    show: 'Show folder entries',
+    hide: 'Hide folder entries',
+    note: 'Read-only top-level preview (name / type / size). Does not read file contents, recurse, index or grant permissions.',
+    loading: 'Loading folder entries…',
+    error: 'Failed to read folder entries. Check folder permissions or retry.',
+    empty: 'This folder is empty',
+    truncated: 'Showing the first {count} entries only.',
+    unavailable: 'The folder is currently unavailable.',
+    types: {
+      directory: 'Folder',
+      file: 'File',
+      symlink: 'Symlink',
+      other: 'Other',
+    },
+  },
   templates: {
     label: 'Start from a template (optional)',
     none: 'No template',

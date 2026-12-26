@@ -5,6 +5,7 @@ import type {
   Project,
   ProjectSuggestion,
   ProjectSummary,
+  ProjectWorkingDirectoryEntries,
   ProjectWorkingDirectoryStatus,
 } from '@wbfm/shared/types';
 import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
@@ -43,6 +44,16 @@ export function useProjectWorkingDirectoryStatus(projectId: string | null, enabl
     queryKey: [...QUERY_KEYS.projects, 'working-directory', projectId ?? ''],
     queryFn: () =>
       apiGet<ProjectWorkingDirectoryStatus>(API.projectWorkingDirectory(projectId!)),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** v7.46：项目工作目录顶层条目只读预览（仅直接子项；不递归 / 不读内容 / 不授权） */
+export function useProjectWorkingDirectoryEntries(projectId: string | null, enabled = true) {
+  return useVisibleQuery({
+    queryKey: [...QUERY_KEYS.projects, 'working-directory-entries', projectId ?? ''],
+    queryFn: () =>
+      apiGet<ProjectWorkingDirectoryEntries>(API.projectWorkingDirectoryEntries(projectId!)),
     enabled: Boolean(projectId) && enabled,
   });
 }

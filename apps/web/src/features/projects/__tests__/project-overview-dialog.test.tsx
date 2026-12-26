@@ -7,6 +7,7 @@ import type {
   Conversation,
   KnowledgeBase,
   ProjectSummary,
+  ProjectWorkingDirectoryEntries,
   ProjectWorkingDirectoryStatus,
 } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
@@ -138,5 +139,60 @@ describe('v7.45 ProjectOverviewDialog', () => {
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith('/api/projects/p1/working-directory'),
     );
+    expect(screen.queryByTestId('project-overview-working-dir-preview')).toBeNull();
+  });
+
+  it('目录可用时点击「查看目录条目」后才请求并只读展示顶层条目', async () => {
+    const status: ProjectWorkingDirectoryStatus = {
+      workingDirectory: 'D:\\work\\demo',
+      available: true,
+      reason: null,
+    };
+    const entries: ProjectWorkingDirectoryEntries = {
+      workingDirectory: 'D:\\work\\demo',
+      available: true,
+      reason: null,
+      truncated: true,
+      entries: [
+        { name: 'docs', type: 'directory', size: null },
+        { name: 'readme.md', type: 'file', size: 2048 },
+        { name: 'shortcut', type: 'symlink', size: null },
+      ],
+    };
+    apiGet.mockImplementation((url: string) =>
+      url.endsWith('/entries') ? Promise.resolve(entries) : Promise.resolve(status),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ProjectOverviewDialog
+        open
+        project={{ ...PROJECT, workingDirectory: 'D:\\work\\demo' }}
+        conversations={CONVERSATIONS}
+        assistants={ASSISTANTS}
+        knowledgeBases={KNOWLEDGE_BASES}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    const preview = await screen.findByTestId('project-overview-working-dir-preview');
+    expect(apiGet).not.toHaveBeenCalledWith('/api/projects/p1/working-directory/entries');
+
+    await user.click(preview);
+    expect(await screen.findByTestId('project-overview-working-dir-entry-readme.md')).toHaveTextContent(
+      '文件 · 2.0 KB',
+    );
+    expect(screen.getByTestId('project-overview-working-dir-entry-docs')).toHaveTextContent(
+      '文件夹 · —',
+    );
+    expect(screen.getByTestId('project-overview-working-dir-entry-shortcut')).toHaveTextContent(
+      '符号链接 · —',
+    );
+    expect(screen.getByTestId('project-overview-working-dir-entries-truncated')).toHaveTextContent(
+      '仅显示前 3 项',
+    );
+    expect(apiGet).toHaveBeenCalledWith('/api/projects/p1/working-directory/entries');
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(apiPatch).not.toHaveBeenCalled();
+    expect(apiDelete).not.toHaveBeenCalled();
   });
 });

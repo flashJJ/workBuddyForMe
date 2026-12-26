@@ -1,6 +1,14 @@
-import { statSync } from 'node:fs';
+import { lstatSync, readdirSync, statSync, type Dirent } from 'node:fs';
+import { join } from 'node:path';
 import { ApiError } from '@wbfm/shared/errors';
-import type { Project, ProjectSummary, ProjectWorkingDirectoryStatus } from '@wbfm/shared/types';
+import type {
+  Project,
+  ProjectSummary,
+  ProjectWorkingDirectoryEntries,
+  ProjectWorkingDirectoryEntry,
+  ProjectWorkingDirectoryEntryType,
+  ProjectWorkingDirectoryStatus,
+} from '@wbfm/shared/types';
 import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
 import {
   createAssistantRepository,
@@ -10,6 +18,33 @@ import {
 } from '@wbfm/database';
 import { isSensitivePath, resolveWorkspacePath } from '../../../governance/workspace';
 import type { ServiceDeps } from '../../base/deps';
+
+/** v7.46：顶层条目预览上限（先排序后截断，避免大目录阻塞请求） */
+export const MAX_WORKING_DIRECTORY_ENTRIES = 100;
+
+const ENTRY_TYPE_ORDER: Record<ProjectWorkingDirectoryEntryType, number> = {
+  directory: 0,
+  file: 1,
+  symlink: 2,
+  other: 3,
+};
+
+function toEntry(dirent: Dirent, dir: string): ProjectWorkingDirectoryEntry {
+  const type: ProjectWorkingDirectoryEntryType = dirent.isSymbolicLink()
+    ? 'symlink'
+    : dirent.isDirectory()
+      ? 'directory'
+      : dirent.isFile()
+        ? 'file'
+        : 'other';
+  if (type !== 'file') return { name: dirent.name, type, size: null };
+  try {
+    // lstat 不跟随符号链接；仅普通文件取字节大小
+    return { name: dirent.name, type, size: lstatSync(join(dir, dirent.name)).size };
+  } catch {
+    return { name: dirent.name, type, size: null };
+  }
+}
 
 export function createProjectService({ db }: ServiceDeps) {
   const projects = createProjectRepository(db);
@@ -51,6 +86,65 @@ export function createProjectService({ db }: ServiceDeps) {
     return resolved;
   };
 
+  /**
+   * v7.42 M3：工作目录可用性检查（仅 stat 路径本身；不扫描 / 不读取内容，不授予权限）。
+   * 目录移动 / 删除后不阻塞项目读写，只返回不可用原因供 UI 提示。
+   */
+  const workingDirectoryStatus = (id: string): ProjectWorkingDirectoryStatus => {
+    const project = requireProject(id);
+    const workingDirectory = project.workingDirectory?.trim() || null;
+    if (!workingDirectory) {
+      return { workingDirectory: null, available: false, reason: 'unbound' };
+    }
+    try {
+      if (!statSync(workingDirectory).isDirectory()) {
+        return { workingDirectory, available: false, reason: 'not_directory' };
+      }
+      return { workingDirectory, available: true, reason: null };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return {
+        workingDirectory,
+        available: false,
+        reason: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'unreadable',
+      };
+    }
+  };
+
+  /**
+   * v7.46：工作目录顶层条目只读预览（仅已绑定目录的直接子项；不递归、不读内容、不跟随符号链接）。
+   * 不接收任何路径参数；错误降级为状态字段而非 500。
+   */
+  const workingDirectoryEntries = (id: string): ProjectWorkingDirectoryEntries => {
+    const status = workingDirectoryStatus(id);
+    if (!status.workingDirectory || !status.available) {
+      return { ...status, entries: [], truncated: false };
+    }
+    const dir = status.workingDirectory;
+    try {
+      const entries = readdirSync(dir, { withFileTypes: true })
+        .map((dirent) => toEntry(dirent, dir))
+        .sort(
+          (a, b) =>
+            ENTRY_TYPE_ORDER[a.type] - ENTRY_TYPE_ORDER[b.type] || a.name.localeCompare(b.name),
+        );
+      const truncated = entries.length > MAX_WORKING_DIRECTORY_ENTRIES;
+      return {
+        ...status,
+        entries: truncated ? entries.slice(0, MAX_WORKING_DIRECTORY_ENTRIES) : entries,
+        truncated,
+      };
+    } catch {
+      return {
+        workingDirectory: dir,
+        available: false,
+        reason: 'unreadable',
+        entries: [],
+        truncated: false,
+      };
+    }
+  };
+
   return {
     list(options: { includeArchived?: boolean } = {}): ProjectSummary[] {
       return projects.listWithStats(options);
@@ -60,30 +154,9 @@ export function createProjectService({ db }: ServiceDeps) {
       return requireProject(id);
     },
 
-    /**
-     * v7.42 M3：工作目录可用性检查（仅 stat 路径本身；不扫描 / 不读取内容，不授予权限）。
-     * 目录移动 / 删除后不阻塞项目读写，只返回不可用原因供 UI 提示。
-     */
-    workingDirectoryStatus(id: string): ProjectWorkingDirectoryStatus {
-      const project = requireProject(id);
-      const workingDirectory = project.workingDirectory?.trim() || null;
-      if (!workingDirectory) {
-        return { workingDirectory: null, available: false, reason: 'unbound' };
-      }
-      try {
-        if (!statSync(workingDirectory).isDirectory()) {
-          return { workingDirectory, available: false, reason: 'not_directory' };
-        }
-        return { workingDirectory, available: true, reason: null };
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-        return {
-          workingDirectory,
-          available: false,
-          reason: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'unreadable',
-        };
-      }
-    },
+    workingDirectoryStatus,
+
+    workingDirectoryEntries,
 
     create(input: ProjectCreateInput): Project {
       validateDefaultAssistant(input.defaultAssistantId);
