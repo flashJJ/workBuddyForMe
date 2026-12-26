@@ -18,18 +18,7 @@ import { createSettingsService } from '../../../services/settings/settings-servi
 import { createChatOrchestrator } from '../chat-orchestrator';
 import type { OrchestratorEvent } from '../../base/types';
 
-const encoder = new TextEncoder();
-
-const SSE_BODY =
-  'data: {"choices":[{"delta":{"content":"你好"}}]}\n\n' +
-  'data: {"choices":[{"delta":{}}],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}\n\n' +
-  'data: [DONE]\n\n';
-
-async function drain(generator: AsyncGenerator<OrchestratorEvent>) {
-  const events: OrchestratorEvent[] = [];
-  for await (const event of generator) events.push(event);
-  return events;
-}
+import { SSE_BODY, drain, encoder } from './fixtures/chat-orchestrator-fixtures';
 
 describe('对话编排（TR-15.1）', () => {
   let db: DatabaseInstance;

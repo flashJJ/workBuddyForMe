@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { FolderOpen, Send, X } from 'lucide-react';
+import { Send } from 'lucide-react';
 import type { AgentPermissionMode } from '@wbfm/shared/schemas';
 import { TASK_MAX_STEPS } from '@wbfm/shared/constants';
 import type { Conversation } from '@wbfm/shared/types';
@@ -15,7 +15,7 @@ import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useTaskMutations } from '@/lib/hooks/tasks';
 import { useSettings } from '@/lib/hooks/provider';
-import { maskWorkspacePath } from '@/lib/utils/path-mask';
+import { TaskStartWorkspaceField } from './task-start-workspace-field';
 
 const MODES: AgentPermissionMode[] = [
   'confirm_each',
@@ -88,12 +88,6 @@ export function TaskStartForm({
       modeInitialized.current = true;
     }
   }, [settings]);
-
-  const pickDirectory = () => {
-    void window.wbfm?.dialog?.pickDirectory?.().then((picked) => {
-      if (picked) setWorkspacePath(picked);
-    });
-  };
 
   const submit = async () => {
     if (!conversationId) {
@@ -192,56 +186,11 @@ export function TaskStartForm({
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-muted-foreground">
-            {t('tasks.governance.workspaceLabel')}
-          </label>
-          <div className="flex gap-2">
-            <input
-              value={workspacePath}
-              onChange={(e) => setWorkspacePath(e.target.value)}
-              placeholder={t('tasks.governance.workspacePlaceholder')}
-              className="h-9 min-w-0 flex-1 rounded-md border bg-ui-control px-3 text-xs"
-              aria-label={t('tasks.governance.workspaceAria')}
-            />
-            {typeof window !== 'undefined' && window.wbfm?.dialog?.pickDirectory ? (
-              <Button type="button" variant="outline" size="sm" onClick={pickDirectory}>
-                <FolderOpen className="h-4 w-4" />
-                {t('tasks.governance.pickWorkspace')}
-              </Button>
-            ) : null}
-            {workspacePath ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setWorkspacePath('')}
-                aria-label={t('tasks.governance.clearWorkspace')}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            ) : null}
-          </div>
-          <p className="text-[11px] text-muted-foreground">{t('tasks.governance.workspaceHint')}</p>
-          {projectWorkingDirectory ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="task-use-project-workspace"
-                title={projectWorkingDirectory}
-                onClick={() => setWorkspacePath(projectWorkingDirectory)}
-              >
-                {t('tasks.governance.useProjectWorkspace')}
-              </Button>
-              <span data-testid="task-project-workspace-path" title={projectWorkingDirectory}>
-                {maskWorkspacePath(projectWorkingDirectory)}
-              </span>
-              <span>{t('tasks.governance.useProjectWorkspaceHint')}</span>
-            </div>
-          ) : null}
-        </div>
+        <TaskStartWorkspaceField
+          workspacePath={workspacePath}
+          onWorkspacePathChange={setWorkspacePath}
+          projectWorkingDirectory={projectWorkingDirectory}
+        />
 
         {mode === 'full_access' ? (
           <label className="flex items-start gap-2 text-xs text-warning">
