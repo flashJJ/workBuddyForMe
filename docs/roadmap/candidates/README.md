@@ -45,6 +45,8 @@
 > 候选 40「批量项目建议（未分组会话只读建议清单）」已于 2026-12-27 排期至 v7.47 并完成 M0–M1（待发布）：[v7.47-40](../scheduled/v7.47-40-batch-project-suggestions.md) · [v7.47 方案](../../plan/v7.47/README.md)。
 >
 > 候选 41「热点文件清零（5 个 260+ 预警文件行为保持拆分）」已于 2026-12-27 排期至 v7.48 并完成 M0–M1（待发布）：[v7.48-41](../scheduled/v7.48-41-hotspot-file-splitting.md) · [v7.48 方案](../../plan/v7.48/README.md)。
+>
+> 候选 42「工作目录 V3（显式勾选导入知识库）」已于 2026-12-27 排期至 v7.49 并完成 M0–M1（待发布）：[v7.49-42](../scheduled/v7.49-42-working-directory-knowledge-import.md) · [v7.49 方案](../../plan/v7.49/README.md)。
 
 ## 已排期版本
 
