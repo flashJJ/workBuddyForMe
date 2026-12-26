@@ -40,7 +40,7 @@ export interface TargetHighlightVisibleView {
   clipped: TargetHighlightEdgeFlags;
 }
 
-export type TargetHighlightResolution =
+type TargetHighlightResolution =
   | { status: 'invalid' }
   | { status: 'hidden'; displayBoundsDip: TargetHighlightRectDip }
   | { status: 'visible'; displayBoundsDip: TargetHighlightRectDip; view: TargetHighlightVisibleView };

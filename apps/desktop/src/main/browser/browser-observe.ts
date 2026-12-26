@@ -6,7 +6,7 @@ import {
 
 /** v7.9 Task 4：隔离浏览器只读 DOM/ARIA 观察（原始结构归一化、大变更判定与只读注入脚本）。 */
 
-export interface RawObservedElement {
+interface RawObservedElement {
   role: string;
   name: string;
   textSummary?: string;

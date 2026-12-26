@@ -12,17 +12,17 @@ import { renderCipherBootstrap } from './cipher-bootstrap';
 import { getFreePort, waitForServer } from './wait-for-server';
 
 /** 测试可注入的 fork 函数签名 */
-export type ForkFn = (modulePath: string, args: string[], options: ForkOptions) => ChildProcess;
+type ForkFn = (modulePath: string, args: string[], options: ForkOptions) => ChildProcess;
 
-export interface CipherRef {
+interface CipherRef {
   url: string;
   token: string;
 }
 
 /** 托管 fork 监听契约（v7.10 R1-2）：强制绑定回环，非回环写能力 fail-closed */
-export const MANAGED_LOOPBACK_HOST = '127.0.0.1';
+const MANAGED_LOOPBACK_HOST = '127.0.0.1';
 
-export interface StartServerOptions {
+interface StartServerOptions {
   userDataDir: string;
   serverPath: string;
   cipher: CipherRef;
@@ -132,8 +132,8 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
 }
 
 /** stopChild 选项（timeout 默认 STOP_TIMEOUT_MS；platform/spawnImpl 供测试注入） */
-export type SpawnLike = (command: string, args: string[], options: { stdio: 'ignore' }) => ChildProcess;
-export interface StopChildOptions {
+type SpawnLike = (command: string, args: string[], options: { stdio: 'ignore' }) => ChildProcess;
+interface StopChildOptions {
   timeoutMs?: number;
   platform?: NodeJS.Platform;
   spawnImpl?: SpawnLike;

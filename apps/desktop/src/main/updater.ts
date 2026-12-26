@@ -22,7 +22,7 @@ export interface AutoUpdaterLike {
   removeListener?(event: string, listener: (...args: unknown[]) => void): unknown;
 }
 
-export interface CreateUpdaterOptions {
+interface CreateUpdaterOptions {
   autoUpdater: AutoUpdaterLike;
   getVersion: () => string;
   getMainWindow: () => BrowserWindow | null;

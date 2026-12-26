@@ -22,7 +22,7 @@ export interface TargetHighlightWindowLike {
   isDestroyed(): boolean;
 }
 
-export interface TargetHighlightOverlayOptions {
+interface TargetHighlightOverlayOptions {
   /** 测试注入：窗口工厂（默认真实 BrowserWindow） */
   createWindow?: (options: BrowserWindowConstructorOptions) => TargetHighlightWindowLike;
   log?: (message: string, error: unknown) => void;
@@ -41,7 +41,7 @@ export interface TargetHighlightOverlay {
 const WINDOW_TITLE = 'Target Highlight';
 
 /** 窗口安全参数纯构造函数（供单测断言）。 */
-export function buildTargetHighlightWindowOptions(
+function buildTargetHighlightWindowOptions(
   bounds: TargetHighlightRectDip,
 ): BrowserWindowConstructorOptions {
   return {

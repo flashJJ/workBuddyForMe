@@ -22,7 +22,7 @@ import {
 } from '@wbfm/shared/pet';
 import type { IpcMainLike } from '../pet-ipc';
 
-export interface PetChatWindowIpcActions {
+interface PetChatWindowIpcActions {
   open(promptKey?: PetChatPromptKey): Promise<boolean> | boolean;
   close(): Promise<void> | void;
   minimize(): void;
@@ -37,7 +37,7 @@ export interface PetChatWindowIpcActions {
   resetPosition(): PetChatWindowState;
 }
 
-export interface PetChatWindowIpcGuards {
+interface PetChatWindowIpcGuards {
   fromMain(sender: unknown): boolean;
   fromPet(sender: unknown): boolean;
   fromChatWindow(sender: unknown): boolean;

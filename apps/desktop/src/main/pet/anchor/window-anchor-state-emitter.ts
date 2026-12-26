@@ -17,7 +17,7 @@ import type { WindowAnchorSnapshot, WindowEdgeTransitionEvent } from '../../pet-
 
 type Bounds = { x: number; y: number; width: number; height: number };
 
-export interface WindowAnchorStateEmitterDeps {
+interface WindowAnchorStateEmitterDeps {
   send: (event: PetWindowAnchorStateEvent) => void;
   now?: () => number;
   contactToleranceDip?: number;

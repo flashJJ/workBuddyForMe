@@ -20,15 +20,15 @@ export interface IpcMainLike {
   ): void;
 }
 
-export interface NotificationLike {
+interface NotificationLike {
   show(): void;
   /** Electron Notification 支持事件；测试替身可省略 */
   on?(event: 'click', listener: () => void): void;
 }
 
-export type NotificationCtor = (init: { title: string; body: string }) => NotificationLike;
+type NotificationCtor = (init: { title: string; body: string }) => NotificationLike;
 
-export interface NotifyIpcOptions {
+interface NotifyIpcOptions {
   /** v5.9：点击通知时聚焦主窗（由主进程注入，渲染端不感知） */
   onClick?: () => void;
 }

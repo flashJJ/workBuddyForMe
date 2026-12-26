@@ -30,7 +30,7 @@ import {
   type RoamStartOptions, type RoamStepEvent, type RoamTurnEvent,
 } from './pet-roaming';
 
-export interface PetMotionOptions {
+interface PetMotionOptions {
   deps: PetManagerDeps;
   getCursor(): CursorPoint;
   /** 拖拽/滑行/坐立稳定后回写位置（与具体控制器窗口类型无关，只依赖 getBounds） */
@@ -50,7 +50,7 @@ export interface PetMotionOptions {
   fadeWindow?: (win: PetDragWindow, opacity: number) => void;
 }
 
-export interface PetMotionControllers {
+interface PetMotionControllers {
   drag: PetDragController;
   thrower: PetThrowController;
   sit: PetSitController;

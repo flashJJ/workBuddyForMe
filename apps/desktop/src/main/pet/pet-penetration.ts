@@ -13,14 +13,14 @@
  * 纯逻辑 + 注入定时器，不直接依赖 Electron，便于单测；Electron 侧只消费动作。
  */
 
-export interface PenetrationState {
+interface PenetrationState {
   /** 当前是否穿透（true=点击落到下层窗口） */
   penetrating: boolean;
   /** 待执行的「进入穿透」计时 id；null 表示无计时 */
   leaveTimer: ReturnType<typeof setTimeout> | null;
 }
 
-export interface PenetrationControllers {
+interface PenetrationControllers {
   setPenetrating: (value: boolean) => void;
   setTimer?: (cb: () => void, ms: number) => ReturnType<typeof setTimeout>;
   clearTimer?: (id: ReturnType<typeof setTimeout>) => void;

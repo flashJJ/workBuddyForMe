@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-export interface SeedBundledVoiceModelsInput {
+interface SeedBundledVoiceModelsInput {
   /** 打包态 process.resourcesPath（extraResources 挂载根） */
   resourcesPath?: string;
   /** 托管数据根（voice 模型落 <dataRoot>/models/voice） */
@@ -10,7 +10,7 @@ export interface SeedBundledVoiceModelsInput {
   warn?: (message: string) => void;
 }
 
-export interface SeedBundledVoiceModelsResult {
+interface SeedBundledVoiceModelsResult {
   /** 本次释放到用户数据目录的模型目录名 */
   seeded: string[];
 }

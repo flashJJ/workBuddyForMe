@@ -15,7 +15,7 @@ import { registerStageIpc } from './stage-ipc';
 import type { IpcMainLike } from '../pet/pet-ipc';
 import { loadStageState, saveStageState, type StageBounds } from './stage-state';
 
-export const STAGE_OPEN_CHANGED_CHANNEL = 'stage:open-changed';
+const STAGE_OPEN_CHANGED_CHANNEL = 'stage:open-changed';
 
 export interface StageManagerDeps {
   boot: WindowBootInfo | null;

@@ -9,7 +9,7 @@ import type { SandboxTaskRunner } from '@wbfm/shared/schemas';
  */
 export type PowerShellRunner = (script: string, args?: string[]) => Promise<string>;
 
-export interface PowerShellRunnerOptions {
+interface PowerShellRunnerOptions {
   timeoutMs?: number;
   /** 测试注入：替换 execFile（断言脚本内容 / 返回夹具） */
   execFileImpl?: typeof execFile;

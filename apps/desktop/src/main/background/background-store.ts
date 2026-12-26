@@ -18,8 +18,8 @@ import {
   isBackgroundFileId,
 } from '@wbfm/shared/background';
 
-export const BACKGROUND_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
-export const BACKGROUND_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+const BACKGROUND_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+const BACKGROUND_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 
 const EXT_KIND = BACKGROUND_FILE_KIND_BY_EXT;
 
@@ -38,7 +38,7 @@ export function sniffBackgroundKind(head: Buffer): BackgroundFileKind | null {
   return null;
 }
 
-export interface BackgroundLimits {
+interface BackgroundLimits {
   imageBytes?: number;
   videoBytes?: number;
 }

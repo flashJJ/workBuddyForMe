@@ -126,7 +126,7 @@ if (-not $ok) { throw 'SetForegroundWindow 失败' }
 '{"ok":true}'
 `.trim();
 
-export interface WindowBridgeOptions {
+interface WindowBridgeOptions {
   runner?: PowerShellRunner;
   spawnImpl?: typeof spawn;
 }

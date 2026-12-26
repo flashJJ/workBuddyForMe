@@ -8,7 +8,7 @@ import type { PetChatWindowLike } from '../pet-chat-window-factory';
 import type { PetChatWindowBounds, PetChatWorkArea } from '../pet-chat-window-state';
 
 /** 几何跟踪宿主：窗口访问、工作区、驻留落盘与退出标记 */
-export interface PetChatWindowFrameHost {
+interface PetChatWindowFrameHost {
   window: () => PetChatWindowLike | null;
   workAreas: () => PetChatWorkArea[];
   persist: () => void;

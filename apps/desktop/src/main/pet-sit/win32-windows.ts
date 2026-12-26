@@ -14,7 +14,7 @@ export interface WindowEdge {
   rect: { x: number; y: number; width: number; height: number };
 }
 
-export interface ListWindowEdgesOptions {
+interface ListWindowEdgesOptions {
   /** 默认 process.pid：跳过自身进程的窗口 */
   ownPid?: number;
   /** Win32 物理像素 → Electron DIP；测试可注入 identity */

@@ -13,7 +13,7 @@ import { app, Menu, Tray, type MenuItemConstructorOptions } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { resolveWindowIcon } from '../window';
 
-export interface TrayState {
+interface TrayState {
   mainVisible: boolean;
   petOpen: boolean;
   hasStage: boolean;
@@ -100,7 +100,7 @@ export function buildTrayMenuTemplate(
 }
 
 /** 托盘实例的最小接口（测试注入假实例） */
-export interface TrayLike {
+interface TrayLike {
   setToolTip(text: string): void;
   popUpContextMenu(menu?: Menu): void;
   displayBalloon?(options: { title: string; content: string; icon?: string }): void;

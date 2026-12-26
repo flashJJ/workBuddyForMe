@@ -16,7 +16,7 @@ export interface BrowserObserveEntry {
   lastSignature: string | null;
 }
 
-export interface BrowserObserveRunOptions {
+interface BrowserObserveRunOptions {
   info: { domain: string; urlHash: string };
   getGeometry?: () => DisplayGeometrySnapshot;
   now?: () => number;
@@ -24,7 +24,7 @@ export interface BrowserObserveRunOptions {
 
 export type BrowserSessionManagerOptions = Pick<BrowserObserveRunOptions, 'getGeometry' | 'now'>;
 
-export interface BrowserPageGenerationSource {
+interface BrowserPageGenerationSource {
   on(event: 'did-navigate' | 'did-navigate-in-page', listener: () => void): unknown;
 }
 

@@ -16,7 +16,7 @@ import type {
   ApproachTargetObservation,
 } from './approach-reobserve';
 
-export interface DesktopApproachObservationSource {
+interface DesktopApproachObservationSource {
   windowList(): Promise<WindowListResponse>;
   uiaList(args: UiaListArgs): Promise<UiaListResponse>;
 }

@@ -16,7 +16,7 @@ export interface RoamingWin32Api {
   GetSystemMetrics: NativeFn;
 }
 
-export interface PixelRect {
+interface PixelRect {
   left: number;
   top: number;
   right: number;

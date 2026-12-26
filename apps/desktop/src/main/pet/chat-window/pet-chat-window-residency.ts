@@ -17,7 +17,7 @@ import {
 } from './pet-chat-window-state';
 import type { PetChatWindowLike } from './pet-chat-window-factory';
 
-export interface PetChatResidencyHost {
+interface PetChatResidencyHost {
   /** 当前私聊窗；未打开返回 null */
   window(): PetChatWindowLike | null;
   /** 当前落盘基准矩形（创建参数口径） */

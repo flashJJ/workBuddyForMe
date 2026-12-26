@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** 启动阶段耗时记录：只写本地，不上报 */
-export interface BootTimingSnapshot {
+interface BootTimingSnapshot {
   version: string;
   mode: string;
   stages: Record<string, number>;
   totalMs: number;
 }
 
-export interface BootTimer {
+interface BootTimer {
   mark(stage: string): void;
   elapsed(stage?: string): number;
   snapshot(meta: { version: string; mode: string }): BootTimingSnapshot;

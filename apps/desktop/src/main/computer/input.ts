@@ -6,7 +6,7 @@ import type { KeyName, MouseButton } from '@wbfm/shared/schemas';
  * 坐标一律为真实屏幕物理像素——与 screen_snapshot 换算回的坐标系一致；
  * nut-js/libnut 在 DPI-aware 进程下使用物理像素，无需再做 DIP 换算。
  */
-export interface InputBackend {
+interface InputBackend {
   moveMouse(x: number, y: number, signal?: AbortSignal): Promise<void>;
   getMousePosition(): Promise<{ x: number; y: number }>;
   /** 可中止的发送前等待（不产生任何物理副作用；点击编排在移动光标前先等待） */
@@ -93,7 +93,7 @@ const KEY_MAP: Record<KeyName, Key> = {
 /** 设置剪贴板文本（Electron 44 起 clipboard.writeText 为异步）；测试可注入 */
 export type ClipboardSetter = (text: string) => Promise<void>;
 
-export interface NutInputOptions {
+interface NutInputOptions {
   /** 非 ASCII 文本输入走「剪贴板 + Ctrl+V」粘贴（libnut 逐键敲中文不可靠） */
   setClipboard?: ClipboardSetter;
   /** 每次动作前的等待（ms），给用户看到指示圈的反应时间；默认 300 */

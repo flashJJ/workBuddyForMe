@@ -23,7 +23,7 @@ export interface ClickOverlay {
   close(): void;
 }
 
-export interface ClickOverlayOptions {
+interface ClickOverlayOptions {
   /** 测试注入：窗口工厂（默认真实 BrowserWindow） */
   createWindow?: () => OverlayWindowLike;
   showMs?: number;

@@ -5,11 +5,11 @@ import { dialog } from 'electron';
  * - 单通道 `dialog:pick-directory`；取消返回 null；
  * - picker 可注入（测试不弹真实系统对话框）。
  */
-export interface DialogIpcMainLike {
+interface DialogIpcMainLike {
   handle(channel: string, listener: (event: unknown) => unknown): void;
 }
 
-export type DirectoryPicker = () => Promise<string | null>;
+type DirectoryPicker = () => Promise<string | null>;
 
 const defaultPicker: DirectoryPicker = async () => {
   const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });

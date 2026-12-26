@@ -18,7 +18,7 @@ export interface PetState {
   modelId?: string;
 }
 
-export const DEFAULT_PET_STATE: PetState = { clickThrough: true };
+const DEFAULT_PET_STATE: PetState = { clickThrough: true };
 
 /** 贴边留白：默认定位与 clamp 时距离工作区边缘的最小 DIP */
 export const PET_EDGE_MARGIN = 8;

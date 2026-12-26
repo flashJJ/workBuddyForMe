@@ -1,7 +1,7 @@
 import type { DisplayGeometrySnapshot } from '@wbfm/shared/schemas';
 import { petSpatialContextSchema, type PetSpatialContext } from '@wbfm/shared/pet';
 
-export interface PetSpatialWindow {
+interface PetSpatialWindow {
   isDestroyed?(): boolean;
   getBounds(): { x: number; y: number; width: number; height: number };
 }

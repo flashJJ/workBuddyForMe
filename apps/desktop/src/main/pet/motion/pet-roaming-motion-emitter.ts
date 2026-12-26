@@ -10,7 +10,7 @@ import {
 import type { Rect } from '../pet-state';
 import type { RoamSnapshot } from './pet-roaming-path';
 
-export interface PetRoamingMotionEmitterDeps {
+interface PetRoamingMotionEmitterDeps {
   send: (event: PetRoamingMotionEvent) => void;
   now?: () => number;
 }

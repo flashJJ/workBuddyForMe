@@ -17,13 +17,13 @@ const KEYS = new Set([
 ]);
 const MAX_SPEED = 6000;
 
-export interface PreloadWindowAnchorContact {
+interface PreloadWindowAnchorContact {
   offsetX: number;
   offsetY: number;
   contactToleranceDip: number;
 }
 
-export interface PreloadWindowAnchorStateEvent {
+interface PreloadWindowAnchorStateEvent {
   status: (typeof STATUSES)[number];
   reason: (typeof REASONS)[number] | null;
   edge: (typeof EDGES)[number] | null;

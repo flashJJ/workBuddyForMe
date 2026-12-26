@@ -2,7 +2,7 @@ import type { UiaElement, UiaListArgs, UiaListResponse } from '@wbfm/shared/sche
 import { createPowerShellRunner, type PowerShellRunner } from './ps';
 import { UIA_LIST_SCRIPT } from './uia/uia-list-script';
 
-export type UiaBridgeErrorCode =
+type UiaBridgeErrorCode =
   | 'uia_permission_denied'
   | 'uia_window_not_available'
   | 'uia_unavailable';
@@ -26,7 +26,7 @@ function mapUiaErrorCode(raw: unknown): UiaBridgeErrorCode {
   return 'uia_unavailable';
 }
 
-export interface UiaBridgeOptions {
+interface UiaBridgeOptions {
   runner?: PowerShellRunner;
 }
 

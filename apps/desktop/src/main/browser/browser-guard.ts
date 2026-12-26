@@ -7,7 +7,7 @@ export interface BrowserDomainRules {
   deny: string[];
 }
 
-export type BrowserUrlCheck =
+type BrowserUrlCheck =
   | { allowed: true; url: URL; domain: string }
   | { allowed: false; reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED'; domain?: string };
 

@@ -10,7 +10,7 @@ import type {
   VoiceWindowRole,
 } from '@wbfm/shared/pet';
 
-export interface VoiceOutletBrokerDeps {
+interface VoiceOutletBrokerDeps {
   /** 向指定角色窗口广播 owner 事件；窗口不存在时静默忽略 */
   send(role: VoiceWindowRole, event: VoiceOwnerEvent): void;
   /** 当前角色窗口的 webContents（sender 判定用）；未打开返回 null */

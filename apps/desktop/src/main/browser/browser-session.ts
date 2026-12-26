@@ -34,7 +34,7 @@ import { urlInfo } from './browser-url';
 const READ_DEFAULT = 8000;
 const SNAPSHOT_MAX_EDGE = 1568;
 
-export interface BrowserSessionManager {
+interface BrowserSessionManager {
   open(request: BrowserOpenRequest): Promise<BrowserOpenResponse>;
   read(request: { runId: string; maxChars: number }): Promise<BrowserReadResponse>;
   snapshot(request: BrowserSnapshotRequest): Promise<BrowserSnapshotResponse>;

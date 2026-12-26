@@ -9,7 +9,7 @@ import {
   type PetAttentionEnvelope,
 } from '@wbfm/shared/pet';
 
-export interface ExternalAttentionBinding {
+interface ExternalAttentionBinding {
   now: number;
   windowGeneration: number;
   geometry: DisplayGeometrySnapshot | null;

@@ -11,20 +11,20 @@ import {
   parseStrictJsonObject,
 } from '@wbfm/shared/schemas';
 
-export interface RedeemActionTicketEnvelope {
+interface RedeemActionTicketEnvelope {
   ticketId: string;
   route: string;
   bodyHash: string;
 }
 
-export type RedeemClientResult =
+type RedeemClientResult =
   | { kind: 'allow'; leaseUntil: number }
   | { kind: 'deny'; reasonCode: string }
   | { kind: 'in_use'; reasonCode: string }
   | { kind: 'not_found' }
   | { kind: 'unavailable'; reasonCode: 'REDEEM_UNAVAILABLE' };
 
-export interface RedeemActionTicketOptions {
+interface RedeemActionTicketOptions {
   coreUrl: string;
   internalToken: string;
   envelope: RedeemActionTicketEnvelope;

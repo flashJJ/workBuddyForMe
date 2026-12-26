@@ -11,7 +11,7 @@
 
 import type { PetVelocity } from './pet-throw-physics';
 
-export interface PetPoint {
+interface PetPoint {
   x: number;
   y: number;
 }
@@ -28,7 +28,7 @@ export interface PetDragWindow {
   setBounds?(bounds: { x: number; y: number; width: number; height: number }): void;
 }
 
-export interface PetDragHooks {
+interface PetDragHooks {
   getCursor: () => PetPoint;
   /**
    * 窗口规范尺寸（DIP）：桌宠窗不可缩放，拖拽/滑行时一律用它钉住尺寸，
@@ -59,9 +59,9 @@ export interface PetDragHooks {
 /** 点击/抖动与真拖动的判定阈值（DIP）——两端统一值，避免 CSS/DIP 缩放下判定错位 */
 export const DRAG_THRESHOLD_PX = 6;
 /** 速度采样窗口（ms）：只用释放前这段时间的位移算释放速度 */
-export const VELOCITY_WINDOW_MS = 100;
+const VELOCITY_WINDOW_MS = 100;
 /** 采样陈旧阈值（ms）：最后一个采样早于此值视为「松手前已停住」→ 速度 0 */
-export const VELOCITY_STALE_MS = 80;
+const VELOCITY_STALE_MS = 80;
 /** 采样点数上限 */
 const VELOCITY_MAX_SAMPLES = 32;
 

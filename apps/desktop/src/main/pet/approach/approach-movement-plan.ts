@@ -10,7 +10,7 @@ import {
   approachAnchorTopLeft, positionMatchesAnchor, windowPosition, type ApproachPoint,
 } from './approach-context';
 
-export interface ApproachPlannedAnchor {
+interface ApproachPlannedAnchor {
   x: number;
   y: number;
   displayId: string;

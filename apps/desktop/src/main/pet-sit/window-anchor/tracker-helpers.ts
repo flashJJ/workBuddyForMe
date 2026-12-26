@@ -34,7 +34,7 @@ export {
   type LagState,
 } from './tracker-state';
 
-export interface AttachPrepareContext {
+interface AttachPrepareContext {
   ownPid: number;
   size: { width: number; height: number };
   budget: AnchorBudgetProposal;
@@ -109,7 +109,7 @@ export function recheckAnchorObservation(
   return eligibility.eligible ? { ok: true } : { ok: false, reason: eligibility.reason };
 }
 
-export interface TickTargetInput {
+interface TickTargetInput {
   candidate: AnchorCandidate;
   rect: DipRect;
   monitor: MonitorGeometry;
@@ -120,7 +120,7 @@ export interface TickTargetInput {
   exclusionZonesDip?: readonly DipRect[];
 }
 
-export type TickTargetResult =
+type TickTargetResult =
   | {
       ok: true;
       target: DipRect;

@@ -24,9 +24,9 @@ export interface PetChatWorkArea {
   height: number;
 }
 
-export const PET_CHAT_WINDOW_FILE = 'pet-chat-window.json';
-export const PET_CHAT_WINDOW_DEFAULT_WIDTH = 420;
-export const PET_CHAT_WINDOW_DEFAULT_HEIGHT = 640;
+const PET_CHAT_WINDOW_FILE = 'pet-chat-window.json';
+const PET_CHAT_WINDOW_DEFAULT_WIDTH = 420;
+const PET_CHAT_WINDOW_DEFAULT_HEIGHT = 640;
 export const PET_CHAT_WINDOW_MIN_WIDTH = 360;
 export const PET_CHAT_WINDOW_MIN_HEIGHT = 480;
 

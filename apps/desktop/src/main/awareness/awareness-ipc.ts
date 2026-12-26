@@ -38,7 +38,7 @@ export interface AwarenessTimerLike {
   clearInterval(id: unknown): void;
 }
 
-export interface RegisterAwarenessDeps {
+interface RegisterAwarenessDeps {
   ipc: AwarenessIpcMainLike;
   powerMonitor: AwarenessPowerMonitorLike;
   /** 广播给所有渲染窗口（主窗/桌宠窗；发送由接线层遍历 BrowserWindow） */

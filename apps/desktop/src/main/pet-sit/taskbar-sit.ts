@@ -4,7 +4,7 @@
  */
 import { clamp } from '@wbfm/shared';
 
-export interface TaskbarRect {
+interface TaskbarRect {
   x: number;
   y: number;
   width: number;
@@ -12,13 +12,13 @@ export interface TaskbarRect {
 }
 
 export const TASKBAR_SIT_FOLLOW_MS = 125;
-export const TASKBAR_SMOOTH_TIME_MS = 120;
-export const TASKBAR_MAX_SPEED_PX_S = 6000;
-export const TASKBAR_PROBE_PX = 24;
+const TASKBAR_SMOOTH_TIME_MS = 120;
+const TASKBAR_MAX_SPEED_PX_S = 6000;
+const TASKBAR_PROBE_PX = 24;
 const SIDE_MARGIN = 8;
 const EPSILON = 2;
 
-export interface TaskbarSitWindow {
+interface TaskbarSitWindow {
   isDestroyed(): boolean;
   getBounds(): TaskbarRect;
   setBounds?(bounds: TaskbarRect): void;
@@ -35,7 +35,7 @@ export interface TaskbarTarget {
   distance: number;
 }
 
-export interface TaskbarSitDeps {
+interface TaskbarSitDeps {
   getFixedSize: () => { width: number; height: number };
   getWorkArea: (bounds: TaskbarRect) => TaskbarRect | null;
   getDisplayBounds?: (bounds: TaskbarRect) => TaskbarRect | null;

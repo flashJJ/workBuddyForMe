@@ -24,7 +24,7 @@ import {
   readRawRequestId,
   type PendingDirective,
 } from './pet-directive-helpers';
-export interface PetDirectiveRelayDeps {
+interface PetDirectiveRelayDeps {
   send(request: PetPerformanceRequest): boolean;
   sendCancel?: (requestId?: string) => void;
   timeoutMs?: number;

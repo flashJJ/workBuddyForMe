@@ -36,7 +36,7 @@ export interface PetSitWindow {
   setPosition(x: number, y: number): void;
 }
 
-export interface PetSitDeps {
+interface PetSitDeps {
   /** 桌宠窗固定尺寸（DIP），移动时必须回写，避免透明窗跨 DPI 棘轮变大 */
   getFixedSize: () => { width: number; height: number };
   getWorkArea: (bounds: SitRect) => SitRect | null;
@@ -71,11 +71,11 @@ export interface PetSitDeps {
 }
 
 /** 脚底与边缘的最大探测距离（DIP） */
-export const SIT_PROBE_PX = 24;
+const SIT_PROBE_PX = 24;
 /** 拖拽至少持续多久才允许坐下（防止路过窗口顶边就吸附） */
 export const SIT_MIN_DRAG_MS = 1000;
 /** 解除吸附后的冷却（ms） */
-export const SIT_RELEASE_COOLDOWN_MS = 300;
+const SIT_RELEASE_COOLDOWN_MS = 300;
 /** 任务栏跟随刷新间隔（ms）；窗口锚点跟随使用冻结预算 50ms */
 export const SIT_FOLLOW_MS = TASKBAR_SIT_FOLLOW_MS;
 const SIDE_MARGIN = 8;

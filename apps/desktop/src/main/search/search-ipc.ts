@@ -5,7 +5,7 @@ import { deploySearxng, type SearxngDeployDeps } from './searxng-deploy';
  *
  * 部署细节在 searxng-deploy；这里只做通道注册与端口参数校验。
  */
-export interface SearchIpcMainLike {
+interface SearchIpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void;
 }
 

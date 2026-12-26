@@ -13,7 +13,7 @@ const INDICATING_PHASES: ReadonlySet<string> = new Set(['looking', 'arrived', 'i
 /** 与 web 指示契约 INDICATOR_LOW_CONFIDENCE 同口径（不跨 app 引用）。 */
 export const APPROACH_OVERLAY_LOW_CONFIDENCE = 0.6;
 
-export interface ApproachOverlayBridgeDeps {
+interface ApproachOverlayBridgeDeps {
   /** 测试注入；缺省首次显示时创建真实透明窗口控制器 */
   overlay?: TargetHighlightOverlay | null;
   createOverlay?: () => TargetHighlightOverlay;

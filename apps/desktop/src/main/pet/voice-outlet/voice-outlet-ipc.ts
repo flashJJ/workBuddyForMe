@@ -14,7 +14,7 @@ import {
 import type { IpcMainLike } from '../pet-ipc';
 import type { VoiceOutletBroker } from './voice-outlet-broker';
 
-export interface VoiceOutletIpcDeps {
+interface VoiceOutletIpcDeps {
   broker: VoiceOutletBroker;
   resolveRole(sender: unknown): VoiceWindowRole | null;
 }

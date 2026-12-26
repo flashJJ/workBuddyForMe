@@ -26,7 +26,7 @@ export function isUpdateChannel(value: unknown): value is UpdateChannel {
 }
 
 /** 合法 ISO 时间字符串校验（lastCheckAt 不接受任意字符串） */
-export function isIsoTimestamp(value: unknown): boolean {
+function isIsoTimestamp(value: unknown): boolean {
   if (typeof value !== 'string') return false;
   return !Number.isNaN(Date.parse(value));
 }

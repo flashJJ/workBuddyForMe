@@ -11,7 +11,7 @@ import {
   normalizeApproachOrigin, normalizeApproachTarget, type ApproachRequestInput,
 } from './approach-context';
 
-export interface PreparedApproachRequest {
+interface PreparedApproachRequest {
   begin: ApproachBeginInput;
   candidates: PetApproachCandidate[];
   origin: PetApproachOrigin;

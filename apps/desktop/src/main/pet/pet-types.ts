@@ -19,7 +19,7 @@ export interface PetWebContentsLike {
   send(channel: string, ...args: unknown[]): void;
 }
 
-export interface SystemMenuEventLike {
+interface SystemMenuEventLike {
   preventDefault(): void;
 }
 

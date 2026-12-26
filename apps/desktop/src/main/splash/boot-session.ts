@@ -16,7 +16,7 @@ import {
   type SplashController,
 } from './splash-window';
 
-export interface CreateBootSessionOptions {
+interface CreateBootSessionOptions {
   isDev: boolean;
   userDataDir: string;
   version: string;

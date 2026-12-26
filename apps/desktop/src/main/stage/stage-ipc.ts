@@ -7,7 +7,7 @@
  */
 import type { IpcEventLike, IpcMainLike } from '../pet/pet-ipc';
 
-export interface StageIpcActions {
+interface StageIpcActions {
   isOpen(): boolean;
   /** 舞台窗导航到 /stage?run=、?meeting= 或 ?stage=play（v1.9 M2/M3；v3.1 小剧场） */
   open(target?: { runId?: string; meetingId?: string; theater?: boolean }): Promise<boolean> | boolean;
@@ -17,7 +17,7 @@ export interface StageIpcActions {
   capture(): Promise<{ saved: boolean; canceled?: boolean }>;
 }
 
-export interface StageIpcGuards {
+interface StageIpcGuards {
   fromMain(sender: unknown): boolean;
   fromStage(sender: unknown): boolean;
 }

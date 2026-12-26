@@ -92,7 +92,7 @@ export interface PetIpcActions {
   openTheater?(): void;
 }
 
-export interface PetIpcGuards {
+interface PetIpcGuards {
   /** 发送方是否为主窗 webContents */
   fromMain(sender: unknown): boolean;
   /** 发送方是否为当前桌宠窗 webContents */

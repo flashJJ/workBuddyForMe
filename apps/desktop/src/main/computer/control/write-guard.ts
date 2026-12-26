@@ -45,14 +45,14 @@ export type DesktopWriteChannelPolicy =
   | { state: 'e2e_forbidden_packaged' }
   | { state: 'internal_listen_non_loopback' };
 
-export interface AuthorizedWriteInput {
+interface AuthorizedWriteInput {
   route: string;
   args: Record<string, unknown>;
   leaseUntil: number;
   res: http.ServerResponse;
 }
 
-export interface WriteGuardRuntime {
+interface WriteGuardRuntime {
   /** 内部核销凭证（仅 main 内存）；缺失则在线 redeem 不可用（503 fail-closed） */
   internalToken?: string;
   /** 测试注入；缺省使用 redeemActionTicket（node:http 回环） */
@@ -67,7 +67,7 @@ export interface WriteGuardRuntime {
   onAuthorizedWrite?: (input: AuthorizedWriteInput) => Promise<void> | void;
 }
 
-export type WriteGuardHandler = (
+type WriteGuardHandler = (
   req: http.IncomingMessage,
   res: http.ServerResponse,
   policy?: DesktopWriteChannelPolicy,

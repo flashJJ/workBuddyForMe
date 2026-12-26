@@ -30,7 +30,7 @@ export interface PetRoamingPowerMonitorLike {
   getSystemIdleState?(threshold: number): string;
 }
 
-export interface PetRoamingSignalSourceDeps {
+interface PetRoamingSignalSourceDeps {
   powerMonitor?: PetRoamingPowerMonitorLike | null;
   readFullscreen?: () => boolean | null;
   readRemoteSession?: () => boolean | null;
@@ -40,10 +40,10 @@ export interface PetRoamingSignalSourceDeps {
   log?: (message: string) => void;
 }
 
-export const PET_ROAMING_SIGNAL_POLL_MS = 1000;
+const PET_ROAMING_SIGNAL_POLL_MS = 1000;
 
 /** 测试/主进程注入的真实 powerMonitor 转发（electron 模块缺失时回退 null） */
-export function readElectronPowerMonitor(): PetRoamingPowerMonitorLike | null {
+function readElectronPowerMonitor(): PetRoamingPowerMonitorLike | null {
   try {
     return typeof powerMonitor !== 'undefined' && powerMonitor
       ? (powerMonitor as unknown as PetRoamingPowerMonitorLike)

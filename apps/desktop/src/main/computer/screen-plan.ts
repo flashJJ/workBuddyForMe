@@ -1,7 +1,7 @@
 import { SCREENSHOT_MAX_EDGE, type ScreenSnapshotRegion } from '@wbfm/shared/schemas';
 
 /** 截图计划：先裁剪（物理像素）后等比缩放到 maxEdge 内 */
-export interface SnapshotPlan {
+interface SnapshotPlan {
   /** 源显示器物理像素下的裁剪矩形（undefined = 整屏） */
   crop?: ScreenSnapshotRegion;
   /** 裁剪后再缩放的目标尺寸（undefined = 无需缩放） */

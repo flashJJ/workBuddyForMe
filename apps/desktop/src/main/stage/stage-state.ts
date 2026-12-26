@@ -13,7 +13,7 @@ export interface StageBounds {
   height: number;
 }
 
-export interface StageState {
+interface StageState {
   /** 上次是否以全屏态运行（默认 true：舞台默认全屏） */
   fullscreen: boolean;
   /** 窗口化 bounds（全屏态为 null） */

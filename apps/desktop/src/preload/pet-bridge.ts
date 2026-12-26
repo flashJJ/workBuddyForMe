@@ -94,7 +94,7 @@ function parseApproachExternalSignalPayload(raw: unknown): PetApproachExternalSi
 }
 
 /** 兼容旧主进程的 boolean 广播；新格式带上关闭原因供前端区分用户隐藏与崩溃 */
-export function toPetOpenChange(payload: unknown): PetOpenChange | null {
+function toPetOpenChange(payload: unknown): PetOpenChange | null {
   if (typeof payload === 'boolean') return { open: payload, reason: payload ? null : 'unknown' };
   if (payload && typeof payload === 'object' && 'open' in payload) {
     const value = payload as { open?: unknown; reason?: unknown };

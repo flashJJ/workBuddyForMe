@@ -1,7 +1,7 @@
 import net from 'node:net';
 
 /** 端口探测与挑选（从 search-ipc 拆出，控制单文件行数） */
-export const CANDIDATE_PORTS = [8080, 8090, 8088, 8888];
+const CANDIDATE_PORTS = [8080, 8090, 8088, 8888];
 
 /** 端口是否真的可用：能 bind 且没人 accept（Windows 上 0.0.0.0 被占时 bind 127.0.0.1 仍可能成功） */
 export async function portAvailable(port: number): Promise<boolean> {

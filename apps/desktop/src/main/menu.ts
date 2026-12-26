@@ -1,7 +1,7 @@
 import { app, Menu, shell } from 'electron';
 
 /** 基础应用菜单；开发态额外提供 DevTools/强制刷新 */
-export function buildAppMenu(
+function buildAppMenu(
   isDev: boolean,
   onOpenStage?: (target?: { theater?: boolean; free?: boolean }) => void,
 ): Menu {

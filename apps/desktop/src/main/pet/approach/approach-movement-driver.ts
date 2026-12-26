@@ -9,12 +9,12 @@ import type { ApproachMoveStart } from './approach-contracts';
 import { positionMatchesAnchor } from './approach-context';
 import { planApproachMovement, type ApproachMovePlan } from './approach-movement-plan';
 
-export interface ApproachMovementDriverDeps {
+interface ApproachMovementDriverDeps {
   startMove: (move: ApproachMoveStart) => boolean;
   stopMove: (reason: string) => void;
 }
 
-export interface ApproachMoveStartResult {
+interface ApproachMoveStartResult {
   ok: boolean;
   arriveNow: boolean;
 }

@@ -14,7 +14,7 @@ import {
   type WindowState,
 } from './window-state';
 
-export interface WindowIdentityGuards {
+interface WindowIdentityGuards {
   isMain(sender: unknown): boolean;
   isPet(sender: unknown): boolean;
   isPetChat(sender: unknown): boolean;
@@ -98,7 +98,7 @@ export function resolveWindowIcon(isPackaged: boolean): string | undefined {
   return candidates.find((candidate) => fs.existsSync(candidate));
 }
 
-export interface CreateMainWindowOptions {
+interface CreateMainWindowOptions {
   /** v4.5：启动画面存在时由主进程协调 show，避免抢在 splash 前面 */
   deferShow?: boolean;
 }

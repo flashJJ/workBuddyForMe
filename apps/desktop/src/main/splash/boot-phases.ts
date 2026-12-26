@@ -56,7 +56,7 @@ export interface BootFailure {
   logPath?: string;
 }
 
-export const BOOT_PHASES: readonly BootPhaseId[] = ['prepare', 'server', 'workspace'];
+const BOOT_PHASES: readonly BootPhaseId[] = ['prepare', 'server', 'workspace'];
 
 export const MIN_VISIBLE_MS = 500;
 export const FULL_INTRO_MAX_MS = 9_000;
@@ -88,7 +88,7 @@ export function introModeFor(lastVersion: string | null, currentVersion: string)
   return lastVersion === currentVersion ? 'compact' : 'full';
 }
 
-export interface ExitDecision {
+interface ExitDecision {
   mainReady: boolean;
   mode: BootIntro;
   elapsedMs: number;

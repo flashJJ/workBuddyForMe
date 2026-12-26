@@ -6,7 +6,7 @@ import type { ApproachPauseReason } from '@wbfm/shared/schemas';
 import type { RoamSnapshot } from '../motion/pet-roaming';
 import { mapRoamPauseReason } from './approach-context';
 
-export type ApproachRoamAction =
+type ApproachRoamAction =
   | { kind: 'arrived' }
   | { kind: 'takeover'; reason: 'drag' | 'preempted' }
   | { kind: 'abort'; reason: string; pauseReason: ApproachPauseReason | null }
@@ -29,7 +29,7 @@ export function classifyApproachRoamSnapshot(snapshot: RoamSnapshot): ApproachRo
   return { kind: 'none' };
 }
 
-export interface ApproachTransportDeps {
+interface ApproachTransportDeps {
   now: () => number;
   setTimeout?: typeof setTimeout;
   clearTimeout?: typeof clearTimeout;

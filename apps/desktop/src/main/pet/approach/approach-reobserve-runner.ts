@@ -9,7 +9,7 @@ import {
   type ApproachReobserveRequest, type ApproachTargetObservation,
 } from './approach-reobserve';
 
-export interface ApproachReobserveSnapshot {
+interface ApproachReobserveSnapshot {
   sessionId: string | null;
   epoch: number;
   phase: string;
@@ -18,7 +18,7 @@ export interface ApproachReobserveSnapshot {
   target: SpatialTarget | null;
 }
 
-export interface ApproachReobserveHost {
+interface ApproachReobserveHost {
   getSpatialContext(): PetSpatialContext | null;
   getDisplayGeometry(): DisplayGeometrySnapshot | null;
   getWindowGeneration(): number;

@@ -11,8 +11,8 @@ import type { WindowBootInfo } from '../window';
 import type { StageBounds } from './stage-state';
 
 /** 窗口化最小/默认尺寸（DIP） */
-export const STAGE_DEFAULT_WIDTH = 1280;
-export const STAGE_DEFAULT_HEIGHT = 800;
+const STAGE_DEFAULT_WIDTH = 1280;
+const STAGE_DEFAULT_HEIGHT = 800;
 
 /** 纯函数：组装舞台窗选项 */
 export function buildStageWindowOptions(

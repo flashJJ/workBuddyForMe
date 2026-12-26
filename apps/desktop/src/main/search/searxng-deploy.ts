@@ -93,7 +93,7 @@ async function defaultProbe(endpoint: string): Promise<boolean> {
   }
 }
 
-export function manualDeployCommand(dataDir: string, port = CONTAINER_PORT): string {
+function manualDeployCommand(dataDir: string, port = CONTAINER_PORT): string {
   return [
     'docker run -d --name wbfm-searxng --restart unless-stopped',
     `-p 127.0.0.1:${port}:${CONTAINER_PORT}`,

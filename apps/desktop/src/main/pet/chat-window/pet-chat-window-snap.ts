@@ -21,7 +21,7 @@ const SNAP_DEBOUNCE_MS = 250;
 /** 程序化改矩形后的静默期：期间不再次吸附，防止自我触发 */
 const SNAP_GUARD_MS = 400;
 
-export interface PetChatSnapHost {
+interface PetChatSnapHost {
   window(): PetChatWindowLike | null;
   bounds(): PetChatWindowBounds | null;
   workAreas(): PetChatWorkArea[];

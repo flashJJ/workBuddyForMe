@@ -21,7 +21,7 @@ export function resolvePetEndpointsFile(userDataDir: string, isPackaged: boolean
   );
 }
 
-export interface PetEndpointAuth extends PetChannelAuth {
+interface PetEndpointAuth extends PetChannelAuth {
   /** 测试/诊断用：当前读取到的状态 */
   read(): PetEndpointsState;
 }

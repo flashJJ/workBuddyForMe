@@ -18,7 +18,7 @@ const SPLASH_BG = '#0F1115';
 const SPLASH_TITLE = 'WorkBuddyForMe · 启动中';
 const EXIT_FALLBACK_MS = 1_500;
 
-export interface SplashPaths {
+interface SplashPaths {
   html: string;
   preload: string;
   icon?: string;
@@ -87,7 +87,7 @@ export interface SplashController {
   onShown(cb: () => void): void;
 }
 
-export interface CreateSplashOptions {
+interface CreateSplashOptions {
   enabled: boolean;
   paths: SplashPaths;
   /** 测试注入 */

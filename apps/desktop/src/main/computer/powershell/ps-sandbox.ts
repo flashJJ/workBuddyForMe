@@ -9,7 +9,7 @@ import { resolveNodeRuntimePath, resolveServerPath } from '../../config';
  * v5.2 M4：桌面控制 PowerShell 走沙箱。
  * 脚本只做 UIA/user32 查询与窗口操作，不需要出网；工作目录固定在已授权的宿主临时目录。
  */
-export interface SandboxPowerShellOptions {
+interface SandboxPowerShellOptions {
   isPackaged: boolean;
   timeoutMs?: number;
 }

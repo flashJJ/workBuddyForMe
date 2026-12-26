@@ -10,7 +10,7 @@ import type { RawBrowserObservation } from './browser-observe';
 
 /** v7.9 Task 4：浏览器视口 CSS 矩形 → 屏幕 DIP 矩形映射与观察结果组装。 */
 
-export interface BrowserObservationBuildInput {
+interface BrowserObservationBuildInput {
   maxElements: number;
   frameId: string;
   pageGeneration: number;
@@ -24,7 +24,7 @@ export interface BrowserObservationBuildInput {
   geometry?: DisplayGeometrySnapshot | null;
 }
 
-export interface BuiltBrowserObservation {
+interface BuiltBrowserObservation {
   elements: BrowserObserveElement[];
   truncated: boolean;
   scroll: { x: number; y: number };
@@ -34,7 +34,7 @@ export interface BuiltBrowserObservation {
   signature: string;
 }
 
-export interface ViewportMapInput {
+interface ViewportMapInput {
   contentBoundsDip?: { x: number; y: number; width: number; height: number } | null;
   windowVisible: boolean;
   zoomFactor: number;

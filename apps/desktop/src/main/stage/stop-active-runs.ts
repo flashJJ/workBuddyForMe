@@ -5,7 +5,7 @@
 import type { ManagedServer } from '../server-manager';
 import { requestServerStopAll } from '../global-shortcuts';
 
-export interface EmergencyStopTargets {
+interface EmergencyStopTargets {
   pet?: () => { emergencyStopRoaming(): void; cancelDirective(): unknown } | null;
   computer?: () => { emergencyStopInputs(): unknown } | null;
 }

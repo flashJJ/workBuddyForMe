@@ -10,7 +10,7 @@ import type { PetManager } from '../pet-manager';
 import { PetChatWindowManager } from './pet-chat-window-manager';
 import { registerPetChatWindowIpc } from './pet-chat-window-ipc';
 
-export interface AppPetChatWindowDeps {
+interface AppPetChatWindowDeps {
   boot: WindowBootInfo | null;
   isDev: boolean;
   getMainWindow: () => BrowserWindow | null;

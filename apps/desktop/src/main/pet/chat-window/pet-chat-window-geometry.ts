@@ -7,7 +7,7 @@
 import { applyPetChatWindowDelta, type PetChatWindowBounds } from './pet-chat-window-state';
 
 /** 只需要矩形读取能力，便于单测替身 */
-export interface PetChatWindowBoundsSource {
+interface PetChatWindowBoundsSource {
   isDestroyed(): boolean;
   getBounds(): PetChatWindowBounds;
 }

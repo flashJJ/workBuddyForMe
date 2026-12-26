@@ -15,7 +15,7 @@ interface SenderLike {
   send(channel: string, payload: unknown): void;
 }
 
-export interface AppVoiceOutletDeps {
+interface AppVoiceOutletDeps {
   getMainWindow: () => BrowserWindow | null;
   getChatWindow: () => PetChatWindowManager | null;
   /** v7.71 U6-1：舞台窗 webContents（与 main / pet-chat 共用唯一语音出口租约） */

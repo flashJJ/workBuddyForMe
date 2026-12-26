@@ -24,7 +24,7 @@ export interface WriteChannelStartupDeps {
   productDataRoots?: readonly string[];
 }
 
-export interface WriteChannelStartupDecision {
+interface WriteChannelStartupDecision {
   policy: DesktopWriteChannelPolicy;
   /** 仅隔离 E2E 全部硬条件满足时构造；缺任一条件恒为 null */
   boot: WindowBootInfo | null;
@@ -34,7 +34,7 @@ export interface WriteChannelStartupDecision {
   logLines: string[];
 }
 
-export interface WriteChannelBootstrap extends WriteChannelStartupDecision {
+interface WriteChannelBootstrap extends WriteChannelStartupDecision {
   clearedEnvKeys: string[];
 }
 

@@ -18,7 +18,7 @@ export interface PetHoverWindow {
   getBounds(): { x: number; y: number; width: number; height: number };
 }
 
-export interface PetHoverPollerDeps {
+interface PetHoverPollerDeps {
   /** 当前全局光标（DIP）；manager 注入 screen.getCursorScreenPoint 的可测试版本 */
   getCursor: () => CursorPoint;
   setInterval?: typeof setInterval;
@@ -30,7 +30,7 @@ export interface PetHoverPollerDeps {
 }
 
 /** 约 60fps，命中计算极轻 */
-export const HOVER_POLL_MS = 16;
+const HOVER_POLL_MS = 16;
 /** 系统拖拽 move 事件后暂停悬停翻转的宽限（ms），覆盖连续拖动 */
 export const NATIVE_DRAG_GRACE_MS = 200;
 /**
@@ -39,7 +39,7 @@ export const NATIVE_DRAG_GRACE_MS = 200;
  * 持续触发 'move' 事件（间隔可达 ~16ms），导致宽限永不超时、poller 完全瘫痪。
  * 真实用户系统拖拽的 move 间隔不会低于 ~50ms，因此以此为界过滤系统抖动。
  */
-export const MOVE_EVENT_DEBOUNCE_MS = 50;
+const MOVE_EVENT_DEBOUNCE_MS = 50;
 
 export class PetHoverPoller {
   private timer: ReturnType<typeof setInterval> | null = null;

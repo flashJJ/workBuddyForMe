@@ -10,7 +10,7 @@ import {
   type RoamStartOptions,
 } from './pet-roaming-path';
 
-export interface RoamStartPlan {
+interface RoamStartPlan {
   area: Rect;
   path: RoamPoint[];
   crossDisplay: boolean;
@@ -68,7 +68,7 @@ export function planRoamStart(
   };
 }
 
-export type RoamTickGuard =
+type RoamTickGuard =
   | { ok: false; reason: 'window-destroyed' | 'invalid-bounds' | 'work-area-unavailable' | 'display-changed' | 'invalid-size' }
   | { ok: true; win: PetRoamWindow; area: Rect; size: { width: number; height: number } };
 
@@ -97,7 +97,7 @@ export function guardRoamTick(
   return { ok: true, win, area, size };
 }
 
-export interface RoamStepPlan {
+interface RoamStepPlan {
   position: RoamPoint;
   moved: number;
   reached: boolean;
@@ -133,7 +133,7 @@ export function planRoamStep(
   return { position: clamped, moved, reached, rect };
 }
 
-export interface DwellTickPlan {
+interface DwellTickPlan {
   remainingMs: number;
   kind: 'wait' | 'return' | 'turn';
   direction: 1 | -1;

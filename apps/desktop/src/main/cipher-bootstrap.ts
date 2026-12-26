@@ -23,7 +23,7 @@
  *   [4..7]  Int32 载荷字节长度（负值=错误消息长度，错误文本从偏移 1 起写）
  *   [8..]   UTF-8 载荷
  */
-export const PAYLOAD_CAPACITY = 16_384;
+const PAYLOAD_CAPACITY = 16_384;
 
 /** 单次 fetch 超时（毫秒） */
 export const CIPHER_FETCH_TIMEOUT_MS = 8_000;
@@ -32,7 +32,7 @@ export const CIPHER_MAX_ATTEMPTS = 3;
 /** 调用方总等待预算（毫秒）；须 ≥ MAX_ATTEMPTS × FETCH_TIMEOUT */
 export const CIPHER_TOTAL_DEADLINE_MS = 30_000;
 
-export interface CipherBootstrapParams {
+interface CipherBootstrapParams {
   url: string;
   token: string;
 }

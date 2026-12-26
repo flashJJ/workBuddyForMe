@@ -5,7 +5,7 @@
 import { screen } from 'electron';
 import type { Rect } from '../pet/pet-state';
 
-export interface DisplayInfoDeps {
+interface DisplayInfoDeps {
   getWorkArea?: (bounds: Rect) => Rect | null;
   getDisplayBounds?: (bounds: Rect) => Rect | null;
 }

@@ -4,14 +4,14 @@ import type { BrowserWindow } from 'electron';
 /** Chromium ERR_ABORTED：主动导航/重载导致的中断，不当作失败重试 */
 const ERR_ABORTED = -3;
 
-export interface LoadRetryOptions {
+interface LoadRetryOptions {
   /** 最多重试次数（成功加载后重置额度） */
   attempts?: number;
   /** 重试间隔 */
   delayMs?: number;
 }
 
-export interface WaitOptions {
+interface WaitOptions {
   timeoutMs?: number;
   intervalMs?: number;
   /** 注入 fetch，便于单测 */
@@ -20,7 +20,7 @@ export interface WaitOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-export const DEFAULT_WAIT_OPTIONS: Required<Pick<WaitOptions, 'timeoutMs' | 'intervalMs'>> = {
+const DEFAULT_WAIT_OPTIONS: Required<Pick<WaitOptions, 'timeoutMs' | 'intervalMs'>> = {
   timeoutMs: 30_000,
   intervalMs: 250,
 };

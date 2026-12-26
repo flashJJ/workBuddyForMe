@@ -50,7 +50,7 @@ export interface PetContextMenuActions {
 }
 
 /** 仅用于 popup({ window })；真实场景传 Electron BrowserWindow（测试传假窗） */
-export type PetMenuWindow = unknown;
+type PetMenuWindow = unknown;
 
 /** 测试可注入菜单弹出（默认 Electron Menu） */
 export type ShowPetContextMenu = (

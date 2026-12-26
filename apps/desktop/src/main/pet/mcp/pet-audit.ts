@@ -5,8 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const PET_AUDIT_FILE = 'pet-mcp.jsonl';
-export const PET_AUDIT_MAX_BYTES = 512 * 1024;
+const PET_AUDIT_FILE = 'pet-mcp.jsonl';
+const PET_AUDIT_MAX_BYTES = 512 * 1024;
 
 export interface PetAuditEntry {
   at: string;

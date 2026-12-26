@@ -15,7 +15,7 @@ export interface BackgroundIpcMainLike {
   ): void;
 }
 
-export interface BackgroundIpcDeps {
+interface BackgroundIpcDeps {
   /** 受控目录（<dataRoot>/backgrounds） */
   dir: string;
   /** 发送方白名单：只允许主窗 */
