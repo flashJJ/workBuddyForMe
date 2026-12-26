@@ -13,7 +13,6 @@ export {
 } from './scheduler-tick';
 export {
   createScheduledAgentRunner,
-  type ScheduledAgentRunner,
   type ScheduledAgentRunnerDeps,
   type ScheduledAgentStartResult,
   type ScheduledSkipReason,

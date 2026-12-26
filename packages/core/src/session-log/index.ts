@@ -16,6 +16,5 @@ export {
 export {
   createSessionExportService,
   redactValue,
-  type SessionExportService,
   type ExportSessionResult,
 } from './export-session';

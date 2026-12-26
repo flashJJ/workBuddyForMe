@@ -161,7 +161,6 @@ export type {
 export * from './pet/anchor'; // v7.11 Task 3：窗口锚点/转场状态只读事件与幂等归约
 
 export type { PetCloseReason, PetOpenChange } from './pet/close-reason';
-export { isPetCloseReason } from './pet/close-reason';
 /**
  * preload 通过 contextBridge 暴露的桌宠桥（window.wbfm.pet）。
  * 主窗调用 open/close/isOpen/relayPerformance/onOpenChange；

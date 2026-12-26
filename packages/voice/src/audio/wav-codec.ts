@@ -107,5 +107,4 @@ export function resampleLinear(input: Float32Array, fromRate: number, toRate: nu
   return out;
 }
 
-export const WAV_MIME = 'audio/wav';
 export const ASR_SAMPLE_RATE = 16000;

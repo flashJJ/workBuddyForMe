@@ -55,8 +55,3 @@ export function closeDatabase(): void {
   singleton?.close();
   singleton = null;
 }
-
-/** 仅供测试：替换单例（测试框架在临时库上驱动服务层） */
-export function __setDatabaseForTest(db: DatabaseInstance | null): void {
-  singleton = db;
-}

@@ -26,7 +26,6 @@ export {
 } from './cloud';
 export type {
   CloudTtsCredentials,
-  VoiceCloudCredentialStore,
   VoiceCloudCredentialStoreOptions,
   TencentTtsEngineOptions,
   EdgeTtsEngineOptions,

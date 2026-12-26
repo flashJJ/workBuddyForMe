@@ -185,5 +185,3 @@ export function createMemoryPersister(db: DatabaseInstance, repo: MemoryReposito
 
   return { persist };
 }
-
-export type MemoryPersister = ReturnType<typeof createMemoryPersister>;

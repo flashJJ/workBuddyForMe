@@ -82,16 +82,6 @@ export interface ConversationBranch {
   updatedAt: string;
 }
 
-/** 派生准入所需的会话树快照（由仓储查询后交给纯函数） */
-export interface BranchAdmissionInput {
-  depth: number;
-  ancestorIds: readonly string[];
-  activeCount: number;
-  childCount: number;
-  usedTokens: number;
-  reservedTokens: number;
-}
-
 export type BranchAdmissionRejection =
   | 'BRANCH_CYCLE'
   | 'BRANCH_DEPTH_EXCEEDED'

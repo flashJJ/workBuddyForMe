@@ -97,7 +97,6 @@ export type {
   BranchArtifactRef,
   BranchEvidence,
   ConversationBranch,
-  BranchAdmissionInput,
   BranchAdmissionRejection,
   BranchLimits,
   BranchLimitSettings,

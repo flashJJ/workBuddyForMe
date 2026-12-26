@@ -9,22 +9,6 @@ import type { FlowTrigger } from './flow-model';
 export * from './flow-reliability';
 export * from './flow-model';
 
-// ── SSE 运行事件（GET /api/flows/runs/[id]/events） ──
-
-export const FLOW_EVENT_TYPES = [
-  'run_started',
-  'node_started',
-  'node_succeeded',
-  'node_skipped',
-  'node_waiting_human',
-  'node_agent_event',
-  'node_failed',
-  'run_succeeded',
-  'run_failed',
-  'run_cancelled',
-] as const;
-export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
-
 /**
  * v1.4：agent 节点内部协作事件（Planner/Executor/Reviewer 帧原样桥接）。
  * 复用 agent SSE 帧联合，包在 flow 的 node_agent_event 载荷内下发，

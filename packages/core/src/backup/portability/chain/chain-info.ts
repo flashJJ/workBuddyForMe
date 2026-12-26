@@ -20,8 +20,3 @@ export function chainInfoFromManifest(manifest: BackupManifest): BackupChainInfo
     startedAt: manifest.startedAt ?? manifest.createdAt,
   };
 }
-
-/** 是否为增量归档（缺省字段按全量） */
-export function isIncrementalManifest(manifest: BackupManifest): boolean {
-  return (manifest.kind ?? 'full') === 'incremental';
-}

@@ -156,6 +156,3 @@ export const motionPackPayloadSchema = z
   );
 
 export type MotionPackPayload = z.infer<typeof motionPackPayloadSchema>;
-export type MotionPackPose = z.infer<typeof poseSchema>;
-export type MotionPackMotion = z.infer<typeof motionSchema>;
-export type MotionPackBehavior = z.infer<typeof behaviorSchema>;

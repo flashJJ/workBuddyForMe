@@ -9,7 +9,3 @@ export interface PetOpenChange {
   /** open=true 时为 null */
   reason: PetCloseReason | null;
 }
-
-export function isPetCloseReason(value: unknown): value is PetCloseReason {
-  return value === 'user' || value === 'crash' || value === 'quit' || value === 'unknown';
-}

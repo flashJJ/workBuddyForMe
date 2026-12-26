@@ -3,7 +3,6 @@ export {
   createCapabilityCenterService,
   type ApplyPackInput,
   type CapabilityCenterOptions,
-  type CapabilityCenterService,
   type ReadinessQuery,
   type RepairCapabilityInput,
 } from './service';

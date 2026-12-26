@@ -26,10 +26,3 @@ export interface MeetingMemoryProjection {
 export interface MeetingMemoryReader {
   read(params: MeetingMemoryReaderParams): Promise<MeetingMemoryProjection>;
 }
-
-export const EMPTY_MEETING_MEMORY_PROJECTION: MeetingMemoryProjection = {
-  block: null,
-  memories: [],
-  layers: [],
-  degraded: false,
-};

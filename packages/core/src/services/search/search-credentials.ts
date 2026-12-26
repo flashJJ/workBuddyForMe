@@ -67,5 +67,3 @@ export function createSearchCredentialStore({
     },
   };
 }
-
-export type SearchCredentialStore = ReturnType<typeof createSearchCredentialStore>;

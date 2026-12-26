@@ -18,10 +18,3 @@ export interface DesktopPolicyEval {
   requiresExecutionChain: boolean;
   skipsHitl: boolean;
 }
-
-export type DesktopPathFailureLike = {
-  decision: 'deny';
-  reasonCode: string;
-  layer: 'path';
-  matchedRule?: string;
-};

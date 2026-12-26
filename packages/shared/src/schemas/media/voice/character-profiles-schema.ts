@@ -75,7 +75,6 @@ export const voiceProfileUpdateSchema = z
     profile: characterVoiceProfileInputSchema.nullable(),
   })
   .strict();
-export type VoiceProfileUpdate = z.infer<typeof voiceProfileUpdateSchema>;
 
 export interface BuiltinCharacterVoicePreset {
   avatarModelId: string;

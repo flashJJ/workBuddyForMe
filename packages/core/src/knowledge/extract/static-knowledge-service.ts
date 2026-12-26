@@ -136,5 +136,3 @@ export function createStaticKnowledgeService(deps: ServiceDeps) {
     },
   };
 }
-
-export type StaticKnowledgeService = ReturnType<typeof createStaticKnowledgeService>;

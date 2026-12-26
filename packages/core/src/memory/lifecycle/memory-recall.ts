@@ -220,5 +220,3 @@ export function createMemoryRecall(
 
   return { collect };
 }
-
-export type MemoryRecall = ReturnType<typeof createMemoryRecall>;

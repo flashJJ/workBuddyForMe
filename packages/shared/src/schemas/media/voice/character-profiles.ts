@@ -23,7 +23,6 @@ export type {
   BuiltinCharacterVoicePreset,
   CharacterVoiceProfile,
   CharacterVoiceProfileInput,
-  VoiceProfileUpdate,
   VoiceProfilesState,
 } from './character-profiles-schema';
 

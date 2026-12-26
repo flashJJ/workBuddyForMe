@@ -190,8 +190,6 @@ export function modelFileUrls(
   return [modelFileUrl(spec, file, mirrorBase)];
 }
 
-export type VoiceModelFileIssueKind = 'missing' | 'sizeMismatch' | 'hashMismatch';
-
 export interface VoiceModelFileIssues {
   missing: string[];
   sizeMismatch: string[];

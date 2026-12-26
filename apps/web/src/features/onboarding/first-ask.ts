@@ -8,11 +8,6 @@ let pending: string | null = null;
 /** 事件名：示例问题已就绪（对话页监听后即时发送） */
 export const FIRST_ASK_EVENT = 'onboarding:first-ask';
 
-export function setPendingFirstAsk(text: string): void {
-  pending = text;
-  window.dispatchEvent(new CustomEvent(FIRST_ASK_EVENT));
-}
-
 /** 取出并清空（只消费一次） */
 export function takePendingFirstAsk(): string | null {
   const value = pending;

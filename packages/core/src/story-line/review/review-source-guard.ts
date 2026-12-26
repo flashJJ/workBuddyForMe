@@ -101,21 +101,6 @@ export function immediateReviewWrite<T>(db: DatabaseInstance, action: () => T): 
   }
 }
 
-/** 读取/确认前调用；失效清除不依赖旧 version，也不误用旧来源结论覆盖新生成。 */
-export function invalidateReview(
-  db: DatabaseInstance,
-  review: StoryReview,
-  reason: string,
-  updatedAt: string,
-): StoryReview {
-  const repo = createStoryReviewRepo(db);
-  const next = repo.invalidateActive(review.id, {
-    reason, updatedAt, expectedDigest: review.generation.sourceDigest ?? null,
-  });
-  if (next && next.status === 'invalidated') return next;
-  throw new ReviewSourceRaceError('故事回顾来源集合已变化，请刷新后重试');
-}
-
 export function refreshReviewSources(
   db: DatabaseInstance,
   review: StoryReview,

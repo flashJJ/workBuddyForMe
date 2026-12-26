@@ -3,7 +3,6 @@ export * from './client';
 export {
   createEventUsageService,
   EVENT_USAGE_RETENTION_MS,
-  type EventUsageService,
   type EventUsageSnapshotEntry,
 } from './event-usage-service';
 export {

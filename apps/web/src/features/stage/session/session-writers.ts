@@ -69,10 +69,6 @@ export function bindSessionWriters(writers: SessionWriters): () => void {
   return defaultSessionWriterRegistry.bind(writers);
 }
 
-export function activeSessionWriters(): SessionWriters | null {
-  return defaultSessionWriterRegistry.active();
-}
-
 export function dispatchSessionIntent(intent: SessionIntent): void {
   defaultSessionWriterRegistry.dispatch(intent);
 }

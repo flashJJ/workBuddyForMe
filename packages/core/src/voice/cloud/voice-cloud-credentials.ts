@@ -82,5 +82,3 @@ export function createVoiceCloudCredentialStore({
     },
   };
 }
-
-export type VoiceCloudCredentialStore = ReturnType<typeof createVoiceCloudCredentialStore>;

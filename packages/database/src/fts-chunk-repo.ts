@@ -111,5 +111,3 @@ export function createFtsChunkRepository(db: DatabaseInstance) {
     },
   };
 }
-
-export type FtsChunkRepository = ReturnType<typeof createFtsChunkRepository>;

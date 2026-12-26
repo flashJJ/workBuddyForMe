@@ -190,6 +190,4 @@ export function createMockProvider(options: { scenario?: MockScenarioFile } = {}
   };
 }
 
-export const MOCK_CHAT_MODEL = 'mock-chat';
-export const MOCK_EMBED_MODEL = 'mock-embed';
 export type { ChatMessage };

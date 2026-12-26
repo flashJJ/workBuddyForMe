@@ -30,5 +30,4 @@ export {
   type StoryRecallResult,
   inspectReviewSources,
   refreshReviewSources,
-  invalidateReview,
 } from './review';

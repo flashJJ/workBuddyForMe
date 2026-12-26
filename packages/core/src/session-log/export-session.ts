@@ -166,5 +166,3 @@ export function createSessionExportService(deps: ServiceDeps, logs: SessionLogSe
     },
   };
 }
-
-export type SessionExportService = ReturnType<typeof createSessionExportService>;

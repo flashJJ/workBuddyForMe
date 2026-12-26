@@ -100,7 +100,3 @@ export function parseLegacyStoryState(raw: unknown): LegacyStoryParseResult {
   };
   return { state, scanned: rawThreads.length + rawRecent.length + (cliff ? 1 : 0), skipped };
 }
-
-export function resolveLegacyStoryState(raw: unknown): LegacyStoryState {
-  return parseLegacyStoryState(raw).state;
-}

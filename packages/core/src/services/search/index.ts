@@ -2,7 +2,6 @@ export { createSearchService, type SearchService } from './search-service';
 export {
   createSearchCredentialStore,
   type SearchCredentialProvider,
-  type SearchCredentialStore,
 } from './search-credentials';
 export {
   resolveSearchSettings,

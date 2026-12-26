@@ -27,7 +27,7 @@ export {
   registerProviderFactory,
   type ProviderFactory,
 } from './registry';
-export { createMockProvider, MOCK_CHAT_MODEL, MOCK_EMBED_MODEL } from './mock-provider';
+export { createMockProvider } from './mock-provider';
 export {
   createScenarioRuntime,
   toolStateProbe,

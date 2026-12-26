@@ -173,5 +173,3 @@ export function createScheduledAgentRunner(deps: ScheduledAgentRunnerDeps) {
     },
   };
 }
-
-export type ScheduledAgentRunner = ReturnType<typeof createScheduledAgentRunner>;

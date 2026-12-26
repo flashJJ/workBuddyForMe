@@ -10,7 +10,7 @@ export type {
   PluralRule,
 } from './types';
 export { zhCN, type ZhDictionary } from './zh-CN';
-export { enUS, type EnDictionary } from './en-US';
+export { enUS } from './en-US';
 export { PLURAL_RULES } from './plural-rules';
 export {
   createTranslator,

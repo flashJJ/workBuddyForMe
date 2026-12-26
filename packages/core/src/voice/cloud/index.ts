@@ -2,7 +2,6 @@
 export { createVoiceCloudCredentialStore } from './voice-cloud-credentials';
 export type {
   CloudTtsCredentials,
-  VoiceCloudCredentialStore,
   VoiceCloudCredentialStoreOptions,
 } from './voice-cloud-credentials';
 export { VoiceCloudTts } from './voice-cloud-tts';

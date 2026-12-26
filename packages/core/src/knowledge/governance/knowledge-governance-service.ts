@@ -106,5 +106,3 @@ export function createKnowledgeGovernanceService(deps: ServiceDeps) {
     },
   };
 }
-
-export type KnowledgeGovernanceService = ReturnType<typeof createKnowledgeGovernanceService>;

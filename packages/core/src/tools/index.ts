@@ -113,7 +113,6 @@ export {
   TOOL_ENTRY_IDS,
   TOOL_ENTRY_MATRIX,
   getToolEntryDescriptor,
-  isToolEntryId,
   type ToolEntryId,
   type ToolEntryDescriptor,
   type DesktopWriteEntryMode,

@@ -213,6 +213,4 @@ export function createCapabilityCenterService(deps: ServiceDeps, options: Capabi
   return { getReadiness, applyPack, repair };
 }
 
-export type CapabilityCenterService = ReturnType<typeof createCapabilityCenterService>;
-
 export type { CapabilityPackId };

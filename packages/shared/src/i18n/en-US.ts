@@ -151,5 +151,3 @@ export const enUS: DeepPartialMessages<ZhDictionary> = {
   capabilityCenter: enCapabilityCenter,
   settingsSimple: enSettingsSimple,
 };
-
-export type EnDictionary = typeof enUS;

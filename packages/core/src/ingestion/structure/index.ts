@@ -15,10 +15,8 @@ export type {
 export {
   assembleDocument,
   fallbackParsedDocument,
-  mapChunkStructure,
   renderMarkdownTable,
   toStructuredText,
-  type ChunkStructure,
 } from './assembler';
 export { buildDocxDocument } from './office-parser';
 export { buildPdfDocument, buildPdfLines } from './pdf-parser';

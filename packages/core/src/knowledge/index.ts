@@ -49,7 +49,7 @@ export {
   type SelectorRelation,
 } from './extract/static-selector';
 export * from './relations';
-export { createStaticKnowledgeService, type StaticKnowledgeService } from './extract/static-knowledge-service';
+export { createStaticKnowledgeService } from './extract/static-knowledge-service';
 export {
   detectConflicts,
   type ConflictItem,
@@ -69,12 +69,10 @@ export {
 } from './governance/duplicate-detector';
 export {
   createKnowledgeGovernanceService,
-  type KnowledgeGovernanceService,
 } from './governance/knowledge-governance-service';
 export { createLlmKnowledgeEnhancer, validateLlmSeed, type LlmEnhancerOptions } from './compile/llm-enhancer';
 export {
   createCompileRunnerService,
-  type CompileRunnerService,
   type CompileScope,
   type CompileScopeOptions,
   type CompileStatusCounts,

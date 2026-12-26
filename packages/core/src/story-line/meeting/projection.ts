@@ -68,5 +68,3 @@ export function createMeetingStoryProjection(db: DatabaseInstance) {
 
   return { ingest, ingestMemorySources, backfill, sourceKey, PROJECTION_VERSION };
 }
-
-export type MeetingStoryProjection = ReturnType<typeof createMeetingStoryProjection>;

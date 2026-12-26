@@ -109,7 +109,6 @@ export function createCompileRunnerService(deps: ServiceDeps) {
   };
 }
 
-export type CompileRunnerService = ReturnType<typeof createCompileRunnerService>;
 export {
   createCompileQueueService,
   resetCompileQueueServiceForTest,

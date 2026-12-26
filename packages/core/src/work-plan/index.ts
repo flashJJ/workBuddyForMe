@@ -16,7 +16,6 @@ export {
 } from './task-checkpoint';
 export {
   createRunCompletionService,
-  type RunCompletionService,
 } from './run-completion';
 export {
   createStagePlanService,

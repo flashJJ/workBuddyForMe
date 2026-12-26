@@ -77,11 +77,6 @@ export function assertBindingMatches(
   });
 }
 
-/** 供 409 错误 details 使用（调用方可在 catch 中读取） */
-export function bindingDriftDetails(): { code: 'APPROVAL_BINDING_DRIFT' } {
-  return { code: 'APPROVAL_BINDING_DRIFT' };
-}
-
 /** 审批中心展示摘要：目标窗口 / 目录 / 策略来源，不含完整参数 */
 export function summarizeBinding(binding: OperationBinding, argsSummary: string): string {
   const parts = [binding.tool, argsSummary];

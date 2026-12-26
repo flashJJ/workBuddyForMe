@@ -104,10 +104,6 @@ export interface TtsEngine {
   dispose(): Promise<void>;
 }
 
-/** 引擎工厂：按配置惰性构造，失败时抛出带引擎名的错误。 */
-export type AsrEngineFactory = (config: AsrEngineConfig) => Promise<AsrEngine>;
-export type TtsEngineFactory = (config: TtsEngineConfig) => Promise<TtsEngine>;
-
 /** 引擎未就绪/模型缺失等可预期错误的统一类型，便于上层引导用户。 */
 export class VoiceEngineError extends Error {
   constructor(

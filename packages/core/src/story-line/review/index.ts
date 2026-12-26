@@ -7,7 +7,6 @@ export { createReviewService, type ReviewService } from './review-service';
 export {
   inspectReviewSources,
   refreshReviewSources,
-  invalidateReview,
   type ReviewSourceVerdict,
 } from './review-source-guard';
 export { recallStory, renderStoryRecall, type StoryRecallResult } from './review-recall';

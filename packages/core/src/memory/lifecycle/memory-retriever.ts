@@ -95,8 +95,6 @@ export function recallReason(input: {
  * - intent-forget 只用于定位目标，允许 5 条，最终仍由调用方截断；
  * - token 用字符近似（1 token ≈ 2 字符），不引入 tokenizer。
  */
-export const MEMORY_RECALL_SCENES = ['chat', 'task', 'intent-forget', 'meeting'] as const;
-
 export const MEMORY_RECALL_SCENE_PRESETS: Record<MemoryRecallScene, MemoryRecallBudget> = {
   chat: { maxItems: 3, maxTokens: 600 },
   task: { maxItems: 3, maxTokens: 600 },

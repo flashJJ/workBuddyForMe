@@ -4,7 +4,6 @@ export {
   getDatabase,
   closeDatabase,
   ensureMessagesFts,
-  __setDatabaseForTest,
   type DatabaseInstance,
 } from './client';
 export { applyMigrations, getSchemaVersion, LATEST_SCHEMA_VERSION } from './migrations/runner';

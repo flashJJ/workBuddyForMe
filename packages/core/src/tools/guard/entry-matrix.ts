@@ -130,11 +130,6 @@ export const TOOL_ENTRY_MATRIX: Readonly<Record<ToolEntryId, ToolEntryDescriptor
   },
 });
 
-/** 是否为已登记入口 id */
-export function isToolEntryId(value: unknown): value is ToolEntryId {
-  return typeof value === 'string' && (TOOL_ENTRY_IDS as readonly string[]).includes(value);
-}
-
 /** 读取入口描述；未登记入口按编程错误 fail-closed（返回 null 由调用方拒绝） */
 export function getToolEntryDescriptor(entry: ToolEntryId): ToolEntryDescriptor {
   const descriptor = TOOL_ENTRY_MATRIX[entry];

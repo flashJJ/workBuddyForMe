@@ -39,5 +39,3 @@ export function createEventUsageService(deps: ServiceDeps) {
     repo,
   };
 }
-
-export type EventUsageService = ReturnType<typeof createEventUsageService>;

@@ -13,8 +13,6 @@ export type {
   TtsEngine,
   AsrEngineConfig,
   TtsEngineConfig,
-  AsrEngineFactory,
-  TtsEngineFactory,
   AsrResult,
   TtsResult,
   TtsChunkSink,
@@ -27,7 +25,6 @@ export {
   decodePcm16Wav,
   resampleLinear,
   ASR_SAMPLE_RATE,
-  WAV_MIME,
   type DecodedWav,
 } from './audio/wav-codec';
 

@@ -18,7 +18,6 @@ export {
 } from './policy';
 export {
   assertBindingMatches,
-  bindingDriftDetails,
   computeOperationBinding,
   summarizeBinding,
   type ComputeBindingInput,

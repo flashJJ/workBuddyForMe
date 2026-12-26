@@ -207,5 +207,3 @@ export function createRunCompletionService(deps: ServiceDeps) {
     },
   };
 }
-
-export type RunCompletionService = ReturnType<typeof createRunCompletionService>;

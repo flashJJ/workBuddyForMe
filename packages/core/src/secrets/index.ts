@@ -7,7 +7,7 @@ export {
   type SafeStorageBridge,
 } from './cipher';
 export { sealWithKey, openWithKey } from './crypto-box';
-export { loadOrCreateMasterKey, MASTER_KEY_FILENAME } from './master-key';
+export { MASTER_KEY_FILENAME } from './master-key';
 export {
   MASTER_KEYRING_FILENAME,
   finalizeKeyring,
