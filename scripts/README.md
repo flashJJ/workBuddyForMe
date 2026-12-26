@@ -1,0 +1,138 @@
+# scripts/ 脚本总索引
+
+> v7.36 P1-2：说明 `scripts/` 下脚本的职责、门禁接线与维护边界。
+> 新增、改名或下线脚本时，请同步更新本索引与 `package.json`；门禁/基线类改动后运行对应 `--self-test`（如支持）并执行完整验证。
+
+## 1. 门禁脚本（`pnpm check` 链）
+
+`pnpm check` 依次执行 `typecheck`、`lint` 与以下脚本：
+
+| `pnpm` 命令 | 脚本 | 职责 | 维护注意 |
+|---|---|---|---|
+| `check:lines` | `scripts/check-file-lines.mjs` | 文件行数门禁：手写 `.ts/.tsx` ≤300 行，≥260 行预警 | 白名单在 `scripts/.lines-whitelist.json`，须写到期版本；只减不增 |
+| `check:capability-manifest` | `scripts/check-capability-manifest.mjs` | 能力清单单一真源与设置/schema 对齐校验 | 修改 `packages/shared/src/capabilities` 后必须通过 |
+| `check:avatar-control` | `scripts/check-avatar-control.mjs` | 角色表现控制面门禁（分层/依赖边界） | 涉及 FOCUS/SPEAKER/SPEECH 与舞台控制时先读控制面契约 |
+| `check:structure` | `scripts/check-structure.mjs` | 结构门禁：目录预算 ≤12、feature 入口、禁止跨域深引用 | 存量目录登记在 `scripts/.structure-baseline.json`，到期须复核 |
+| `check:cycles` | `scripts/check-cycles.mjs` | 循环依赖门禁（SCC 检查） | 陈旧环基线登记在 `scripts/.cycles-baseline.json`，须随拆环下调 |
+| `check:msw` | `scripts/check-msw.mjs` | 测试网络 mock 门禁（MSW 收敛） | 路径登记在 `scripts/.msw-baseline.json`，迁移测试后同步更新 |
+| `check:ascii` | `scripts/check-ascii-width.mjs` | Markdown 框图宽度与渲染对齐检查 | 文档图表优先 Mermaid，避免新增中文 ASCII 框图 |
+| `check:knowledge` | `scripts/knowledge/knowledge-index.mjs check` | 文档知识索引覆盖与一致性检查（`docs/knowledge/index.json`、`map.md`） | 新增/修改 `docs/**/*.md` 后走 `expand` → 补元数据 → `refresh` → `build` → `check` |
+| `check:doc-links` | `scripts/check-doc-links.mjs` | 文档本地链接坏链检查（支持基线） | 坏链基线在 `scripts/.doc-links-baseline.json`；不要顺手放宽基线 |
+| `check:repo-health` | `scripts/repo-health-check.mjs check` | 仓库健康检查：跟踪文件/体积/大文件预算与本地缓存统计 | 策略在 `scripts/.repo-health-policy.json`；默认只读，不删除文件 |
+| `check:agent-context` | `scripts/check-agent-context.mjs` | 入口上下文文档预算检查（AGENTS/规则入口） | 改入口文档时同步复核预算与引用 |
+| `check:env-flags` | `scripts/check-env-flags.mjs` | 构建期开关门禁：禁止用 `NEXT_PUBLIC_*` 控制产品功能 | 需要开关时走后端设置/能力清单 |
+| `check:assets` | `scripts/assets/check-assets.mjs` + `scripts/assets/check-licenses.mjs` | 资产文件与许可证清单校验 | 新增模型/音频/图片时同步资产登记与许可证据 |
+| `check:surfaces` | `scripts/check-surfaces.mjs --check` | 表面层级门禁（Surface System / S1） | 基线在 `scripts/.surfaces-baseline.json`，只减不增 |
+| `check:e2e-isolation` | `scripts/check-e2e-isolation.mjs` | E2E 隔离门禁：每个 spec 必须在 `beforeAll` 调 `resetE2eData` | 新写 E2E 用例先接入隔离辅助 |
+| `check:bug-regression` | `scripts/check-bug-regression.mjs` | Bug 记录表的回归用例引用校验 | 修复 Bug 时补齐回归用例与记录引用 |
+| `audit:patterns` | `scripts/check-patterns.mjs` | 缺陷预防手册（P1–P8）可静态识别危险模式扫描 | 陈旧计数/基线在 `scripts/.patterns-baseline.json` |
+
+## 2. 其他校验与报告脚本（不在 `pnpm check` 主链）
+
+| `pnpm` 命令 / 入口 | 脚本 | 职责 | 接线/注意 |
+|---|---|---|---|
+| `check:exports` | `scripts/check-package-exports.mjs` | 构建后包导出冒烟（按 `package.json#exports` 解析 dist） | 需先构建 `core/shared`；CI 在 `build:web` 后执行 |
+| `check:perf` | `scripts/perf/perf-budget.mjs` | 性能预算检查 | `perf:baseline` 写基线；改动性能敏感路径后跑 |
+| `check:family` | `scripts/avatar/validate-family.mjs` | 角色家族资产/契约校验 | 动 VRM/道具族谱后执行 |
+| `check:arms` / `check:scenes` | `apps/web` vitest（`scripts` 无入口） | 手臂审计 / 场景用例子集 | 归 `package.json`，不直接调用脚本 |
+| `report:dead-exports` | `scripts/report-dead-exports.mjs` | 只读疑似死代码导出报告（`zero-ref` / `self-only` / `test-only`） | **不自动删代码**；默认跳过 `docs/plan/<版本>/dead-exports-*.md`、`--out` 目标与 `--exclude` 路径，避免报告自引用 |
+| `verify:fast` | `scripts/verify-fast.mjs` | L1 快速验证映射器 | 不替代全量验证，不改 CI 必跑集合 |
+| `selftest` / `selftest:list` | `scripts/selftest.mjs`（`scripts/selftest/*`） | 注册表驱动的跨层场景自测子系统 | 场景注册在 `scripts/selftest/registry.mjs` |
+| `test:impact` | `scripts/test-impact.mjs` | 变更影响面分析（质量工程专项 E） | 只读分析，输出建议测试范围 |
+| — | `scripts/cdp-window-identity.mjs` | CDP 验收选窗硬门禁：仅接受主进程 `app:get-window-role` 回答 | 不按 URL/标题/尺寸猜窗口；不提供导航/关闭能力 |
+| — | `scripts/mutation-summary.mjs` | Stryker JSON 报告汇总为 Job Summary | 配合 `mutate:reliability` 使用 |
+| — | `scripts/theme-contrast.mjs` | 主题色板 WCAG 对比度校验（无依赖） | 改主题色板时执行 |
+| — | `scripts/playwright-guard.mjs` | Playwright 浏览器中止时强制关闭的加载守卫 | 直接启动 Playwright 的脚本顶部引入 |
+
+## 3. 测试接线
+
+- **`pnpm test:scripts`**：用 `node --test` 跑 `scripts/` 下的单测，当前清单（与 `package.json` 逐条同步）：
+  - avatar：`scripts/avatar/locomotion-metrics.test.mjs`、`locomotion/support-phase.test.mjs`、`locomotion/gait-phase.test.mjs`、`locomotion/v78-sample.test.mjs`、`locomotion/v78-task3.test.mjs`、`locomotion/v78-task7.test.mjs`、`idle-presence-sample.test.mjs`、`spatial-attention-sample.test.mjs`、`vrma-ledger.test.mjs`；
+  - motion：`scripts/motion/__tests__/` 下 `bvh-to-vrma`、`procedural-to-vrma`、`inspect-vrma`、`pilot-playback`、`joint-limits-catalog`、`joint-limits-loader`、`pose-metrics`、`analyze-vrma-joints`、`joint-analysis-golden`、`semantic-analysis`、`production-actions`、`motion-recipes`、`workbench` 共 13 个测试文件；
+  - 治理/脚本：`scripts/cdp-window-identity.test.mjs`、`scripts/knowledge/knowledge-index.test.mjs`、`scripts/repo-health-check.test.mjs`、`scripts/check-agent-context.test.mjs`、`scripts/verify-fast.test.mjs`、`scripts/check-doc-links.test.mjs`、`scripts/check-gates.test.mjs`、`scripts/report-dead-exports.test.mjs`。
+- **`pnpm test:eval`**：`scripts/eval/lib/replay-report.test.mjs`、`replay-history.test.mjs`、`memory-task-report.test.mjs`、`report-files.test.mjs`。
+- **`pnpm test:perf`**：`scripts/perf/lib/chat-perf-report.test.mjs`。
+- 新增/重命名测试文件时，同步修改 `package.json` 对应 `test:scripts` / `test:eval` / `test:perf` 清单。
+
+## 4. 验收与评测脚本
+
+| `pnpm` 命令 | 脚本 | 职责 |
+|---|---|---|
+| `eval:acceptance` / `eval:acceptance:report` | `scripts/acceptance/run.mjs`（`cases.mjs`、`trace-to-scenario.mjs`） | 自动验收：Fake Web + 真实 Next + 场景剧本 + 报告 |
+| `eval:memory` | `scripts/eval/eval-memory.mjs` | 记忆评测 |
+| `eval:self` | `scripts/eval/eval-self.mjs` | Self 自我模块评测 |
+| `eval:search` | `scripts/eval/eval-operator-search.mjs` | 操作搜索评测（需先构建 database/core） |
+| `eval:memory:task` | `scripts/eval/eval-memory-task.mjs` | 任务记忆评测 |
+| `memory:eval` | `scripts/eval/memory-report.mjs` | 记忆报告（需先构建 core） |
+| `eval:companion` | `scripts/eval/companion-report.mjs` | 陪伴评测报告（需先构建 shared） |
+| `eval:agent` | `scripts/eval/eval-agent.mjs` | Agent 评测 |
+| `eval:agent:server` | `scripts/eval/with-server.mjs --script=scripts/eval/eval-agent.mjs` | 带本地服务的 Agent 评测 |
+| `eval:context` | `scripts/eval/eval-context.mjs` | 上下文评测 |
+| `eval:replay` | `scripts/eval/with-server.mjs --script=scripts/eval/eval-replay.mjs` | 回放评测 |
+| `eval:tools` | `scripts/eval/tool-eval.mjs` | 工具调用评测 |
+| — | `scripts/eval/agent-smoke.mjs`、`eval-knowledge.mjs`、`eval-proactive.mjs`、`eval-tool-compact.mjs` | 增补评测入口（独立运行） |
+
+`scripts/eval/fixtures/`、`*-golden.json` 为评测夹具与 golden 数据；`scripts/eval/lib/` 为评测公共库（HTTP/SSE/断言/报告/夹具），修改后跑 `pnpm test:eval`。
+
+## 5. 构建、发布与同步工具
+
+| `pnpm` 命令 / 入口 | 脚本 | 职责 | 维护注意 |
+|---|---|---|---|
+| `dev:web` / `dev:desktop` 辅助 | `scripts/dev-web.ps1`、`scripts/dev-desktop.ps1` | 本地一键开发（环境检查 + 启动） | 仅 Windows PowerShell 脚本 |
+| `props:build` | `scripts/avatar/generate-props.mjs` | 生成道具资产定义 | 修改道具表后重新生成并跑资产门禁 |
+| `archive:win` / `release:win` | `scripts/archive-installer.ps1` | 归档 Windows 安装三件套（exe/blockmap/latest.yml） | 与 `dist:win` 产物结构保持一致 |
+| `release:manifest` / `release:verify` | `scripts/release-manifest.mjs` | 发布产物清单校验（SHA256SUMS.txt + build-info.json） | 发版前执行 `--check` |
+| `voice:manifest:check` / `voice:manifest:sync` | `scripts/voice/sync-kokoro-manifest.mjs` | Kokoro 语音模型清单校验/同步 | 模型包变更后同步清单与许可证 |
+| `sync-version` / `sync-version:check` | `scripts/sync-version.mjs` | 版本号单一事实源同步 | 发版前先 `--check` |
+| `perf:chat-report` / `perf:chat-samples` | `scripts/perf/chat-report.mjs`、`scripts/perf/chat-samples.mjs` | 聊天性能报告与采样 | 与 `scripts/perf/lib/chat-perf-report.mjs` 配套；改动后跑 `pnpm test:perf` |
+| `perf:pet-longrun` | `scripts/perf/pet-longrun.mjs` | 桌宠长跑性能压测 | 结合 `check:perf` 预算使用 |
+| `motion:workbench` | `scripts/motion/workbench/server.mjs` | 动效工装本地服务（`index.html` + `lib.mjs`） | 改工装后跑 `scripts/motion/__tests__/workbench.test.mjs` |
+| — | `scripts/sign-capability.mjs` | 能力包清单签名（作者侧，不参与运行时） | 私钥/签名材料不入库 |
+| — | `scripts/publish-github.ps1` | 将 `main` 逐提交重放到无资料 GitHub 公开副本 | 只此通道更新 `github`，禁止直接推 `main` |
+| — | `scripts/wbfm-db.mjs` | 本地数据库查看工具（零额外依赖） | 只读排障用 |
+
+## 6. 目录索引
+
+| 目录 | 内容与入口 | 说明 |
+|---|---|---|
+| `scripts/acceptance/` | `run.mjs`、`cases.mjs`、`trace-to-scenario.mjs` | v4.11 自动验收链路 |
+| `scripts/assets/` | `check-assets.mjs`、`check-licenses.mjs`、`build-gallery.mjs`、`lib/*`、`asset-budget.json`、`morph-snapshots.json` | 资产/许可门禁与画廊构建 |
+| `scripts/avatar/` | `validate-family.mjs`、`generate-props.mjs`、`vrma-ledger.mjs`、`locomotion-metrics.mjs`、`idle-presence-sample.mjs`、`spatial-attention-sample.mjs`、`compress-vrm.mjs`、`normalize-vrm-meta.mjs`、`v78-gait-workbench.mjs`、`v78-task3-*`、`v78-task7-*`、`v79-*`、`v710-*` 等 | VRM 资产、步态/注意力采样、v78/v79/v710 验收矩阵与工装；`locomotion/` 与 `lib/` 为支撑库 |
+| `scripts/eval/` | 见 §4；`lib/`、`fixtures/`、`*-golden.json` | 评测入口与夹具 |
+| `scripts/knowledge/` | `knowledge-index.mjs`、`lib/index-store.mjs`、`infer.mjs`、`lifecycle.mjs`、`map.mjs`、`taxonomy.mjs`、`validate.mjs` | 知识索引 CLI 与校验库；`check:knowledge` 接线 |
+| `scripts/motion/` | `bvh-to-vrma.mjs`、`procedural-to-vrma.mjs`、`inspect-vrma.mjs`、`analyze-vrma-joints.mjs`、`joint-limits-lib.mjs`、`recipes-lib.mjs`、`analysis/*`、`workbench/server.mjs`、`__tests__/*` | 动效转换/检查/分析/工装；数据在 `pilots/`、`recipes/`、`sources/`、`joint-limits.json` |
+| `scripts/perf/` | `perf-budget.mjs`、`chat-report.mjs`、`chat-samples.mjs`、`pet-longrun.mjs`、`pet-directive-soak.mjs`、`web-navigation*.mjs`、`compare-web-navigation.mjs`、`seed-web-navigation.mjs`、`lib/chat-perf-report.mjs` | 性能预算、聊天/桌宠长跑与 Web 导航对比 |
+| `scripts/selftest/` | `cli.mjs`、`registry.mjs`、`runner.mjs`、`report.mjs` | `selftest.mjs` 内部实现 |
+| `scripts/verify/` | `v5.7-acceptance.mjs` | v5.7 历史验收脚本 |
+| `scripts/e2e/` | `summarize-failures.mjs` | E2E 失败摘要辅助 |
+| `scripts/fixtures/web/` | `server.mjs` | 自动验收用 Fake Web |
+| `scripts/voice/` | `sync-kokoro-manifest.mjs` | Kokoro 清单同步（见 §5） |
+
+## 7. 基线与策略文件
+
+| 文件 | 消费者 | 用途 |
+|---|---|---|
+| `scripts/.cycles-baseline.json` | `check-cycles.mjs` | 已登记循环依赖基线 |
+| `scripts/.doc-links-baseline.json` | `check-doc-links.mjs` | 存量坏链基线（只减不增） |
+| `scripts/.lines-whitelist.json` | `check-file-lines.mjs` | 行数白名单（带到期版本） |
+| `scripts/.msw-baseline.json` | `check-msw.mjs` | MSW 收敛路径基线 |
+| `scripts/.patterns-baseline.json` | `check-patterns.mjs` | 危险模式存量计数基线 |
+| `scripts/.repo-health-policy.json` | `repo-health-check.mjs` | 仓库健康预算策略 |
+| `scripts/.structure-baseline.json` | `check-structure.mjs` | 目录存量与例外登记 |
+| `scripts/.surfaces-baseline.json` | `check-surfaces.mjs` | 表面层级存量基线 |
+
+> 基线只能按治理流程下调；禁止为了通过门禁在功能改动中顺手放宽。需要刷新时单独提交并说明原因。
+
+## 8. 维护清单（新增/改名脚本时）
+
+1. 脚本放入对应分类目录，文件头写清用途、用法与退出码；门禁脚本尽量提供 `--self-test`。
+2. 同步 `package.json`：新增 `pnpm` 命令；若属于 `pnpm check` 链，按依赖顺序加入 `check`；测试文件加入 `test:scripts` / `test:eval` / `test:perf`。
+3. 同步本文件：更新对应分类表、接线列与目录索引；删除脚本时一并移除条目。
+4. 如新增/修改基线文件，更新 §7 并在变更说明中写清原因与到期版本。
+5. 验证：
+   ```powershell
+   node scripts/check-doc-links.mjs
+   node --test scripts/check-gates.test.mjs scripts/report-dead-exports.test.mjs
+   pnpm test:scripts
+   ```
+   涉及知识点/门禁接线变化时再跑 `pnpm check`。

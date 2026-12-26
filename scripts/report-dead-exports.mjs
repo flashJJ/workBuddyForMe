@@ -11,6 +11,7 @@
  *   `export * from`、`export { x } from`、`export type { x } from` 视为转发，不作为新定义；
  * - 引用面：全仓文本（源码/测试/脚本/文档/配置）按标识符 token 计数；
  *   纯转发语句（export { ... } [from '...']）在计数前剔除，避免只有 barrel 转发就误判「被使用」；
+ *   生成的报告类文档（docs/plan/<版本>/dead-exports-*.md、--out 目标、--exclude 指定文件）不计入引用面，避免自引用；
  * - 分类：
  *   zero-ref  外部零引用（定义文件之外无任何 token 命中；starReexported 仅标记被 `export *` 转发）
  *   self-only 只在定义文件内部出现（疑似应收起 export 关键字，而不是删除实现）
@@ -22,6 +23,7 @@
  *   pnpm report:dead-exports
  *   node scripts/report-dead-exports.mjs --out test-results/dead-exports-report.md
  *   node scripts/report-dead-exports.mjs --json
+ *   node scripts/report-dead-exports.mjs --exclude docs/notes/mentions.md
  *   node scripts/report-dead-exports.mjs --root <dir> --top 20
  * 退出码：正常 0（报告型脚本，不阻断）。
  */
@@ -43,6 +45,8 @@ const TEXT_EXTS = new Set([
 const SKIP_CORPUS_FILES = new Set([
   'pnpm-lock.yaml', 'package-lock.json', 'docs/knowledge/index.json', 'docs/knowledge/map.md',
 ]);
+/** 报告类文档会列出符号名，计入引用面会形成自引用；默认跳过 docs/plan/<版本>/dead-exports-*.md */
+const GENERATED_REPORT_DOC_RE = /^docs\/plan\/[^/]+\/dead-exports-[^/]+\.md$/;
 
 const DEFINITION_PATTERNS = [
   {
@@ -156,11 +160,12 @@ function categorize(rel) {
 }
 
 function parseArgs(argv) {
-  const options = { root: DEFAULT_ROOT, out: null, json: false, top: 30 };
+  const options = { root: DEFAULT_ROOT, out: null, json: false, top: 30, exclude: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--root') options.root = resolve(process.cwd(), argv[++i]);
     else if (arg === '--out') options.out = resolve(process.cwd(), argv[++i]);
+    else if (arg === '--exclude') options.exclude.push(argv[++i] ?? '');
     else if (arg === '--json') options.json = true;
     else if (arg === '--top') options.top = Math.max(0, Number.parseInt(argv[++i] ?? '', 10) || 0);
     else if (arg === '--help' || arg === '-h') options.help = true;
@@ -169,13 +174,15 @@ function parseArgs(argv) {
   return options;
 }
 
-function buildReport(root, { top = 30 } = {}) {
+function buildReport(root, { top = 30, exclude = [] } = {}) {
+  const excluded = new Set(exclude.map(toPosix));
   const prodFiles = walkFiles(root, root, [], (rel) => {
     return isProdSource(rel) && SOURCE_EXTS.has(rel.slice(rel.lastIndexOf('.')))
       && !isTestPath(rel) && !isGeneratedDeclaration(rel);
   });
   const allFiles = walkFiles(root, root, [], (rel) => {
     if (SKIP_CORPUS_FILES.has(rel)) return false;
+    if (GENERATED_REPORT_DOC_RE.test(rel) || excluded.has(rel)) return false;
     const ext = rel.includes('.') ? rel.slice(rel.lastIndexOf('.')) : '';
     return TEXT_EXTS.has(ext);
   });
@@ -354,15 +361,27 @@ function main() {
   }
   if (options.help) {
     console.log(`用法：
-  node scripts/report-dead-exports.mjs [--root <dir>] [--out <md文件>] [--json] [--top <N>]
+  node scripts/report-dead-exports.mjs [--root <dir>] [--out <md文件>] [--json] [--top <N>] [--exclude <文件>]
 
-  --root  仓库根（默认脚本上级目录，用于测试夹具）
-  --out   写出 Markdown 报告到指定路径（同时仍打印摘要）
-  --json  向 stdout 输出 JSON（适合二次处理）
-  --top   每节展示条数（默认 30；0=全部）`);
+  --root     仓库根（默认脚本上级目录，用于测试夹具）
+  --out      写出 Markdown 报告到指定路径（同时仍打印摘要）
+  --json     向 stdout 输出 JSON（适合二次处理）
+  --top      每节展示条数（默认 30；0=全部）
+  --exclude  额外排除出引用面的仓库相对路径（可重复）
+
+默认跳过 docs/plan/*/dead-exports-*.md 与 --out 目标，避免报告文档自引用。`);
     return;
   }
-  const report = buildReport(options.root, { top: options.top });
+  const exclude = new Set();
+  for (const item of options.exclude) {
+    const rel = toPosix(relative(options.root, resolve(options.root, item)));
+    if (rel && !rel.startsWith('..')) exclude.add(rel);
+  }
+  if (options.out) {
+    const rel = toPosix(relative(options.root, options.out));
+    if (rel && !rel.startsWith('..')) exclude.add(rel);
+  }
+  const report = buildReport(options.root, { top: options.top, exclude: [...exclude] });
   if (options.out) {
     const markdown = renderMarkdown(report);
     mkdirSync(dirname(options.out), { recursive: true });

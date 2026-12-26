@@ -44,6 +44,9 @@ function fixture() {
       'export const testValue = testedFn();',
       '',
     ].join('\n'),
+    // 报告与清理方案文档会列出符号名，默认不应计入引用面
+    'docs/plan/v7.36/dead-exports-report.md': '# 死代码只读报告\n\n| `deadFn` | `DeadType` | `forwardedFn` |\n',
+    'docs/plan/v7.36/dead-exports-cleanup-plan.md': '清理 `DeadType`、`deadFn`、`forwardedFn`。\n',
   });
   return dir;
 }
@@ -95,5 +98,36 @@ test('死代码报告：--out 写出 Markdown 且只读不修改源码', () => {
     assert.equal(fs.readFileSync(path.join(dir, 'packages/shared/src/alpha.ts'), 'utf8'), before);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('死代码报告：--out 目标与 --exclude 文档不计入引用面', () => {
+  const outDir = fixture();
+  try {
+    const out = path.join(outDir, 'docs/reports/custom-dead.md');
+    writeFixture(outDir, { 'docs/reports/custom-dead.md': '`deadFn` `DeadType`\n' });
+    const self = run(outDir, '--out', out, '--json');
+    assert.equal(self.code, 0, self.stderr);
+    const selfNames = JSON.parse(self.stdout).suspects.zeroRef.map((item) => item.name);
+    assert.ok(selfNames.includes('deadFn'));
+    assert.ok(selfNames.includes('DeadType'));
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+
+  const excludeDir = fixture();
+  try {
+    writeFixture(excludeDir, { 'docs/notes/mentions.md': '`forwardedFn`\n' });
+    const excluded = run(excludeDir, '--json', '--exclude', 'docs/notes/mentions.md');
+    assert.equal(excluded.code, 0, excluded.stderr);
+    const excludedNames = JSON.parse(excluded.stdout).suspects.zeroRef.map((item) => item.name);
+    assert.ok(excludedNames.includes('forwardedFn'));
+
+    const plain = run(excludeDir, '--json');
+    assert.equal(plain.code, 0, plain.stderr);
+    const plainNames = JSON.parse(plain.stdout).suspects.zeroRef.map((item) => item.name);
+    assert.equal(plainNames.includes('forwardedFn'), false);
+  } finally {
+    fs.rmSync(excludeDir, { recursive: true, force: true });
   }
 });
