@@ -1,7 +1,12 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Project, ProjectSummary, ProjectWorkingDirectoryStatus } from '@wbfm/shared/types';
+import type {
+  Project,
+  ProjectSuggestion,
+  ProjectSummary,
+  ProjectWorkingDirectoryStatus,
+} from '@wbfm/shared/types';
 import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client';
@@ -39,6 +44,17 @@ export function useProjectWorkingDirectoryStatus(projectId: string | null, enabl
     queryFn: () =>
       apiGet<ProjectWorkingDirectoryStatus>(API.projectWorkingDirectory(projectId!)),
     enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** v7.43：未分组工作会话的项目归类只读建议（POST，不写归属、不落库） */
+export function useProjectSuggestion() {
+  return useMutation({
+    mutationFn: (conversationId: string) =>
+      apiPost<{ suggestion: ProjectSuggestion }>(
+        API.conversationSuggestProject(conversationId),
+        {},
+      ),
   });
 }
 

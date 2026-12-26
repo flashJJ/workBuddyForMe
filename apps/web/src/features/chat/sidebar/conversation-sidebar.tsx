@@ -44,6 +44,8 @@ export interface ConversationSidebarProps {
   onToggleProjectPin?: (project: ProjectSummary) => void;
   onToggleProjectArchive?: (project: ProjectSummary) => void;
   onMove?: (conversation: Conversation) => void;
+  /** v7.43：AI 建议归类（仅未归档、未分组工作会话显示入口） */
+  onSuggestProject?: (conversation: Conversation) => void;
   onTogglePin?: (conversation: Conversation) => void;
   onToggleArchive?: (conversation: Conversation) => void;
 }
@@ -79,6 +81,7 @@ export function ConversationSidebar({
   onToggleProjectPin,
   onToggleProjectArchive,
   onMove,
+  onSuggestProject,
   onTogglePin,
   onToggleArchive,
 }: ConversationSidebarProps) {
@@ -114,6 +117,7 @@ export function ConversationSidebar({
     onSelect: handleSelect,
     onRename,
     onMove,
+    onSuggestProject,
     onTogglePin,
     onToggleArchive,
     onDelete,

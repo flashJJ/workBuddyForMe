@@ -11,6 +11,8 @@ export interface ConversationRowActions {
   onSelect: (id: string) => void;
   onRename?: (conversation: Conversation) => void;
   onMove?: (conversation: Conversation) => void;
+  /** v7.43：AI 建议归类（仅未归档、未分组工作会话渲染） */
+  onSuggestProject?: (conversation: Conversation) => void;
   onTogglePin?: (conversation: Conversation) => void;
   onToggleArchive?: (conversation: Conversation) => void;
   onDelete?: (conversation: Conversation) => void;
@@ -97,6 +99,11 @@ export function ConversationRow({
   const activityLabel = activity
     ? t(activity === 'approval' ? 'chat.sidebar.statusApproval' : 'chat.sidebar.statusRunning')
     : '';
+  const canSuggestProject =
+    Boolean(actions.onSuggestProject) &&
+    !conversation.projectId &&
+    !conversation.archivedAt &&
+    (conversation.kind ?? 'work') === 'work';
 
   return (
     <div
@@ -187,6 +194,13 @@ export function ConversationRow({
                 label={t('project.moveAction')}
                 testId={`conversation-row-move-${conversation.id}`}
                 onClick={() => run(actions.onMove)}
+              />
+            ) : null}
+            {canSuggestProject ? (
+              <SidebarMenuItem
+                label={t('project.suggest.menuAction')}
+                testId={`conversation-row-suggest-project-${conversation.id}`}
+                onClick={() => run(actions.onSuggestProject)}
               />
             ) : null}
             {actions.onTogglePin ? (

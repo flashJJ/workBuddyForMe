@@ -23,7 +23,11 @@ import type {
   createTaskRunnerService,
   createVrmAvatarService,
 } from '@wbfm/core/services';
-import type { createChatOrchestrator, createContextCompactionService } from '@wbfm/core/chat';
+import type {
+  createChatOrchestrator,
+  createContextCompactionService,
+  createProjectSuggestionService,
+} from '@wbfm/core/chat';
 import type { createBranchService } from '@wbfm/core/branch';
 import type { createMilestoneService } from '@wbfm/core/emotion';
 import type { createAgentRunService } from '@wbfm/core/agents';
@@ -77,6 +81,8 @@ export interface ServiceContainer {
   conversations: ReturnType<typeof createConversationService>;
   /** v7.40：项目成册（Project 实体与会话归属） */
   projects: ReturnType<typeof createProjectService>;
+  /** v7.43：项目智能归类只读建议（不自动写归属） */
+  projectSuggestions: ReturnType<typeof createProjectSuggestionService>;
   /** v4.8：用户显式压缩（上下文面板） */
   contextCompaction: ReturnType<typeof createContextCompactionService>;
   orchestrator: ReturnType<typeof createChatOrchestrator>;

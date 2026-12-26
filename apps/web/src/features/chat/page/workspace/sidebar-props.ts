@@ -12,6 +12,7 @@ export interface SidebarPropsSources {
   setRenaming: React.Dispatch<React.SetStateAction<Conversation | null>>;
   remove: (conversation: { id: string; title: string }) => Promise<void>;
   openMove: (conversation: Conversation | null) => void;
+  openSuggest: (conversation: Conversation) => void;
   togglePin: (conversation: Conversation) => Promise<void>;
   toggleArchive: (conversation: Conversation) => Promise<void>;
   openProjectDialog: (project: ProjectSummary | null) => void;
@@ -53,6 +54,7 @@ export function buildSidebarProps(
     onToggleProjectPin: (project) => void src.toggleProjectPin(project),
     onToggleProjectArchive: (project) => void src.toggleProjectArchive(project),
     onMove: src.openMove,
+    onSuggestProject: src.openSuggest,
     onTogglePin: (conversation) => void src.togglePin(conversation),
     onToggleArchive: (conversation) => void src.toggleArchive(conversation),
   };

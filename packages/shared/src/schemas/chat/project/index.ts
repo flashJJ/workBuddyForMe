@@ -57,3 +57,40 @@ export const projectAssignHistorySchema = z.object({
   assistantId: z.string().trim().min(1).nullable().optional(),
 });
 export type ProjectAssignHistoryInput = z.infer<typeof projectAssignHistorySchema>;
+
+/** v7.43：项目归类 AI 只读建议响应（不自动写归属；不落库） */
+export const projectSuggestionExistingSchema = z.object({
+  decision: z.literal('existing'),
+  projectId: z.string().trim().min(1),
+  projectName: z.string().trim().min(1),
+  confidence: z.number().min(0).max(1),
+  reason: z.string(),
+});
+
+export const projectSuggestionNewSchema = z.object({
+  decision: z.literal('new'),
+  draft: z.object({
+    name: z.string().trim().min(1).max(60),
+    emoji: z.string().trim().max(16).nullable(),
+    description: z.string().trim().max(200),
+  }),
+  confidence: z.number().min(0).max(1),
+  reason: z.string(),
+});
+
+export const projectSuggestionNoneSchema = z.object({
+  decision: z.literal('none'),
+  confidence: z.number().min(0).max(1),
+  reason: z.string(),
+});
+
+export const projectSuggestionSchema = z.discriminatedUnion('decision', [
+  projectSuggestionExistingSchema,
+  projectSuggestionNewSchema,
+  projectSuggestionNoneSchema,
+]);
+
+export const projectSuggestionResponseSchema = z.object({
+  suggestion: projectSuggestionSchema,
+});
+export type ProjectSuggestionResponse = z.infer<typeof projectSuggestionResponseSchema>;

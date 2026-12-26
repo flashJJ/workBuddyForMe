@@ -33,3 +33,32 @@ export interface ProjectWorkingDirectoryStatus {
   available: boolean;
   reason: ProjectWorkingDirectoryReason | null;
 }
+
+/** v7.43：项目归类 AI 只读建议（不自动写归属；候选项目 ID 须命中白名单） */
+export type ProjectSuggestionDecision = 'existing' | 'new' | 'none';
+
+export interface ProjectSuggestionExisting {
+  decision: 'existing';
+  projectId: string;
+  projectName: string;
+  confidence: number;
+  reason: string;
+}
+
+export interface ProjectSuggestionNew {
+  decision: 'new';
+  draft: { name: string; emoji: string | null; description: string };
+  confidence: number;
+  reason: string;
+}
+
+export interface ProjectSuggestionNone {
+  decision: 'none';
+  confidence: number;
+  reason: string;
+}
+
+export type ProjectSuggestion =
+  | ProjectSuggestionExisting
+  | ProjectSuggestionNew
+  | ProjectSuggestionNone;

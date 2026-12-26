@@ -12,6 +12,7 @@ import { buildSidebarProps } from './sidebar-props';
 import type { ChatWorkspaceData } from './use-chat-workspace-data';
 import { useChatMoveDialog } from './use-chat-move-dialog';
 import { useChatProjectActions } from './use-chat-project-actions';
+import { useChatSuggestionDialog } from './use-chat-suggestion-dialog';
 import { useChatSidebarShortcuts } from './use-chat-sidebar-shortcuts';
 
 export type ChatModalKey = 'share' | 'summary' | 'budget' | 'director';
@@ -156,6 +157,8 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     currentConversation,
     move,
   });
+  const { suggestionDialog, openSuggest, closeSuggest, adoptExisting, createAndAdopt } =
+    useChatSuggestionDialog({ move });
 
   const activeProjectId = currentConversation
     ? currentConversation.projectId ?? null
@@ -192,6 +195,7 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     setRenaming,
     remove,
     openMove,
+    openSuggest,
     togglePin,
     toggleArchive,
     openProjectDialog,
@@ -239,6 +243,10 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     openMove,
     closeMove,
     submitMove,
+    suggestionDialog,
+    closeSuggest,
+    adoptExisting,
+    createAndAdopt,
     warnMissingMessage,
   };
 }

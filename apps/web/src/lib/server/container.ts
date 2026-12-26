@@ -26,7 +26,7 @@ import {
   DesktopRunControlRegistry, recoverInterruptedRunJobs,
   type ServiceDeps,
 } from '@wbfm/core/services';
-import { createChatOrchestrator, createContextCompactionService } from '@wbfm/core/chat';
+import { createChatOrchestrator, createContextCompactionService, createProjectSuggestionService } from '@wbfm/core/chat';
 import { createCapabilityServiceForApp } from './capability-wiring';
 import { createSubagentRunsForApp } from './subagent-wiring';
 import { createStopAllRuns } from './desktop-action/stop-all-runs';
@@ -254,7 +254,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
     assistants,
     characterCards: createCharacterCardService(deps),
     stageScenes,
-    conversations: createConversationService(deps), projects: createProjectService(deps),
+    conversations: createConversationService(deps), projects: createProjectService(deps), projectSuggestions: createProjectSuggestionService(deps),
     contextCompaction: createContextCompactionService(deps), orchestrator: createChatOrchestrator(deps),
     ingestion: createIngestionPipeline(deps),
     knowledgeBases,

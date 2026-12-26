@@ -75,6 +75,11 @@ export type {
   ProjectSummary,
   ProjectWorkingDirectoryReason,
   ProjectWorkingDirectoryStatus,
+  ProjectSuggestion,
+  ProjectSuggestionDecision,
+  ProjectSuggestionExisting,
+  ProjectSuggestionNew,
+  ProjectSuggestionNone,
 } from './projects';
 export {
   RUN_OUTCOMES,

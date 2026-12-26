@@ -70,6 +70,34 @@ describe('ConversationSidebar · 会话行与列内搜索', () => {
     expect(onDelete).toHaveBeenCalledWith(c1);
   });
 
+  it('v7.43：仅未归档、未分组工作会话显示 AI 建议归类入口', () => {
+    const onSuggestProject = vi.fn();
+    const eligible = makeConv('c1', { title: '散会话', kind: 'work' });
+    const grouped = makeConv('c2', { title: '已归属', kind: 'work', projectId: 'p1' });
+    const archived = makeConv('c3', { title: '归档会话', kind: 'work', archivedAt: '2025-01-02T00:00:00.000Z' });
+    const pet = makeConv('c4', { title: '私聊', kind: 'pet' });
+    renderWithProviders(
+      <ConversationSidebar
+        {...baseProps}
+        conversations={[eligible, grouped, archived, pet]}
+        projects={[makeProject('p1', { name: '论文' })]}
+        includeArchived
+        onToggleArchived={vi.fn()}
+        onSuggestProject={onSuggestProject}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('conversation-row-more-c1'));
+    fireEvent.click(screen.getByTestId('conversation-row-suggest-project-c1'));
+    expect(onSuggestProject).toHaveBeenCalledWith(eligible);
+
+    for (const id of ['c2', 'c3', 'c4']) {
+      fireEvent.click(screen.getByTestId(`conversation-row-more-${id}`));
+      expect(screen.queryByTestId(`conversation-row-suggest-project-${id}`)).toBeNull();
+      fireEvent.click(screen.getByTestId(`conversation-row-more-${id}`));
+    }
+  });
+
   it('列内搜索：输入触发查询、清除关闭并清空，结果标注所属项目', () => {
     const onSearchChange = vi.fn();
     renderWithProviders(

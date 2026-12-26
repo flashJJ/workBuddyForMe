@@ -10,6 +10,9 @@ export const chatApi = {
   /** v7.42 M3：项目工作目录可用性检查（GET，只读 stat） */
   projectWorkingDirectory: (id: string) =>
     `/api/projects/${encodeURIComponent(id)}/working-directory`,
+  /** v7.43：未分组工作会话的项目归类 AI 只读建议（POST，不写归属） */
+  conversationSuggestProject: (id: string) =>
+    `/api/conversations/${encodeURIComponent(id)}/suggest-project`,
   conversation: (id: string) => `/api/conversations/${id}`,
   messages: (id: string) => `/api/conversations/${id}/messages`,
   /** v2.20：会话/会议过程图快照 */
