@@ -41,6 +41,8 @@
 > 候选 38「项目概览（只读工作台与上下文聚合）」已于 2026-12-27 排期至 v7.45 并完成 M0–M1（待发布）：[v7.45-38](../scheduled/v7.45-38-project-overview.md) · [v7.45 方案](../../plan/v7.45/README.md)。
 >
 > 候选 39「工作目录 V2（只读顶层条目预览）」已于 2026-12-27 排期至 v7.46 并完成 M0–M1（待发布）：[v7.46-39](../scheduled/v7.46-39-working-directory-preview.md) · [v7.46 方案](../../plan/v7.46/README.md)。
+>
+> 候选 40「批量项目建议（未分组会话只读建议清单）」已于 2026-12-27 排期至 v7.47 并完成 M0–M1（待发布）：[v7.47-40](../scheduled/v7.47-40-batch-project-suggestions.md) · [v7.47 方案](../../plan/v7.47/README.md)。
 
 ## 已排期版本
 
