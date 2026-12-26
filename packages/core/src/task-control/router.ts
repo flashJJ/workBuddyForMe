@@ -2,6 +2,11 @@ import { createHash } from 'node:crypto';
 import type { ServiceDeps, TaskRunnerPort } from '../services/base/service-deps';
 import { createSettingsService } from '../services/settings/settings-service';
 import {
+  createDesktopModeController,
+  replyControlRequested,
+  replyModeSwitched,
+} from '../desktop-mode';
+import {
   countOtherAssistantActive,
   isActiveTaskStatus,
   selectOwnedRuns,
@@ -66,6 +71,8 @@ export function createTaskControlRouter(input: {
   const dedupe = new Map<string, DedupeEntry>();
   const pendingCancels = new Map<string, PendingCancel>();
   const dispatcher = createTaskControlDispatcher({ deps, taskRunner, pendingCancels });
+  // v7.39：三模式控制器（单 router 实例内保持模式状态；只操作对应 runId 的暂停/恢复）
+  const desktopMode = createDesktopModeController({ taskRunner });
 
   const resolveLang = (): OwnershipLanguage => {
     try {
@@ -113,6 +120,28 @@ export function createTaskControlRouter(input: {
       if (entry.conversationId === conversationId) dedupe.delete(existingKey);
     }
     dedupe.set(key, { conversationId, expiresAt: now + TASK_CONTROL_DEDUPE_TTL_MS, outcome });
+  };
+
+  /** v7.39：mode 意图（三模式切换/请求接管），不要求 owned 活跃任务、不受多候选澄清影响 */
+  const handleMode = (
+    intent: ParsedTaskControlIntent,
+    lang: OwnershipLanguage,
+    ownedRunId: string | null,
+  ): TaskControlOutcome => {
+    const mode = intent.mode ?? 'control';
+    if (intent.requestOnly) {
+      const result = desktopMode.requestControl(ownedRunId);
+      return {
+        handled: true, action: 'mode', mode: result.mode, targetRunId: ownedRunId,
+        result: result.accepted ? 'executed' : 'failed',
+        reply: replyControlRequested(result, lang),
+      };
+    }
+    const change = desktopMode.setMode(mode);
+    return {
+      handled: true, action: 'mode', mode: change.mode, result: 'executed',
+      reply: replyModeSwitched(change, lang), targetRunId: change.resumed ?? null,
+    };
   };
 
   return {
@@ -169,6 +198,19 @@ export function createTaskControlRouter(input: {
       // 2) 窄规则解析
       const intent = parseTaskControlIntent(text);
       if (!intent) return { handled: false };
+      if (intent.action === 'mode') {
+        const { owned: modeOwned } = readState(ctx);
+        const outcome = handleMode(intent, lang, modeOwned[0]?.id ?? null);
+        writeAudit({
+          conversationId: request.conversationId,
+          action: 'mode',
+          channel,
+          result: outcome.result ?? 'failed',
+          explicitness: intent.explicitness,
+          runId: outcome.targetRunId ?? null,
+        });
+        return outcome;
+      }
       const { owned, otherAssistantActiveCount } = readState(ctx);
       if (intent.explicitness === 'contextual' && owned.length === 0) return { handled: false };
 

@@ -41,6 +41,8 @@ describe('v7.10 Task 5：stop-all 统一停止 task/chat/flow/subagent', () => {
     expect(taskStopAll).toHaveBeenCalledTimes(1);
     expect(flowCancel).toHaveBeenCalledWith('flow-1');
     expect(subagentCancelAll).toHaveBeenCalledTimes(1);
+    // v7.39：外部代理按 runControl 已登记的 stoppedIds 过滤取消（只清自己登记的）
+    expect(subagentCancelAll).toHaveBeenCalledWith(['chat-1', 'flow-1', 'subagent-1']);
     for (const id of ['chat-1', 'flow-1', 'subagent-1']) {
       expect(desktopRunControl.checkTicket({
         runId: id, runGeneration: 1, stopEpoch: 1,

@@ -1,12 +1,15 @@
+import type { DesktopMode } from '../desktop-mode';
+
 /**
  * v7.37 统一任务控制意图解析（候选 23）：
  * - 纯规则、零模型调用；动作集固定 pause / resume / cancel / revise / status；
  * - explicitness=explicit 表示明确提到「任务」或完整命令（无活跃任务时返回解释）；
  * - explicitness=contextual 表示依赖当前活跃任务的短句（如「暂停」「继续」「别做了」），
  *   无 owned 活跃任务时由调用方回落正常对话，避免劫持寒暄/续写。
+ * v7.39（候选 30）：新增 mode 动作——三模式切换与请求接管，均需显式模式词/动词，避免误伤。
  */
 
-export type TaskControlAction = 'pause' | 'resume' | 'cancel' | 'revise' | 'status';
+export type TaskControlAction = 'pause' | 'resume' | 'cancel' | 'revise' | 'status' | 'mode';
 export type TaskControlExplicitness = 'explicit' | 'contextual';
 
 export interface ParsedTaskControlIntent {
@@ -14,6 +17,10 @@ export interface ParsedTaskControlIntent {
   explicitness: TaskControlExplicitness;
   /** revise 的补充要求正文 */
   requirement?: string;
+  /** v7.39：mode 动作的目标模式 */
+  mode?: DesktopMode;
+  /** v7.39：mode 动作只记录接管请求（不切换模式） */
+  requestOnly?: boolean;
   /** 命中规则名（观测/调试） */
   rule: string;
 }
@@ -57,6 +64,22 @@ const STATUS_EN_RE = /^(?:what(?:'s| is) the (?:task )?(?:progress|status)\??|(?
 const CONFIRM_RE =
   /^(?:确认终止|确认停止|确认取消|确认|是的?[，,]?\s*确认(?:终止|停止|取消)?|confirm(?:\s+(?:cancel|stop|abort))?)$/i;
 
+/** v7.39：三模式切换/请求接管（窄规则：需显式模式词或明确动词） */
+const MODE_SWITCH_ZH_RE = /^(?:请|帮我)?(?:切换?到?|进入|切回|设为|改成)\s*(陪伴|托管|接管)(?:模式)?$/;
+const MODE_NAMED_ZH_RE = /^(?:请)?(陪伴|托管|接管)模式$/;
+const MODE_SWITCH_EN_RE =
+  /^(?:please\s+)?(?:switch\s+to|enter|use|go\s+to)\s+(companion|background|control)(?:\s+mode)?$/i;
+const MODE_REQUEST_ZH_RE = /^(?:请)?(?:请求|申请)接管(?:桌面)?$/;
+const MODE_REQUEST_EN_RE = /^(?:please\s+)?request\s+(?:desktop\s+)?control$/i;
+const MODE_NAME_MAP: Record<string, DesktopMode> = {
+  陪伴: 'companion',
+  托管: 'background',
+  接管: 'control',
+  companion: 'companion',
+  background: 'background',
+  control: 'control',
+};
+
 function stripTrailingPunctuation(text: string): string {
   return text.replace(/[。！!？?~～\s]+$/u, '').trim();
 }
@@ -83,6 +106,15 @@ export function parseTaskControlIntent(text: string): ParsedTaskControlIntent | 
   const command = stripTrailingPunctuation(raw);
   if (!command || command.length > MAX_COMMAND_CHARS) return null;
   if (EXCLUDED_COMMAND_RE.test(command) || MULTI_CLAUSE_RE.test(command)) return null;
+
+  if (MODE_REQUEST_ZH_RE.test(command) || MODE_REQUEST_EN_RE.test(command)) {
+    return { action: 'mode', mode: 'control', requestOnly: true, explicitness: 'explicit', rule: 'mode-request-control' };
+  }
+  const modeMatch = MODE_SWITCH_ZH_RE.exec(command) ?? MODE_NAMED_ZH_RE.exec(command) ?? MODE_SWITCH_EN_RE.exec(command);
+  if (modeMatch?.[1]) {
+    const mode = MODE_NAME_MAP[modeMatch[1].toLowerCase()];
+    if (mode) return { action: 'mode', mode, explicitness: 'explicit', rule: 'mode-switch-explicit' };
+  }
 
   if (STATUS_EXPLICIT_RE.test(command) || STATUS_EN_RE.test(command)) {
     return { action: 'status', explicitness: 'explicit', rule: 'status-explicit' };

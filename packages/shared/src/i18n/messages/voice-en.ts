@@ -44,6 +44,7 @@ export const enVoice = {
     asrFailed: 'Recognition failed: {message}',
     asrUnknown: 'Recognition failed',
     capturePhase: 'Capture: {phase}',
+    standby: 'Standing by (no audio uploaded) — click to wake',
   },
   section: {
     title: 'Voice',

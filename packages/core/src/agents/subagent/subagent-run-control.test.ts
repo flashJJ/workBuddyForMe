@@ -98,4 +98,17 @@ describe('v7.10 Task 5：外部代理运行登记统一 runControl 代际', () =
     expect(b.status).toBe('cancelled');
     expect(approvals.list()).toHaveLength(0);
   });
+
+  it('v7.39 cancelAll(onlyIds)：只取消命中的已登记运行，其余外部代理继续', async () => {
+    const first = service.start({ goal: 'A', cwd });
+    const second = service.start({ goal: 'B', cwd });
+    expect(service.cancelAll([first.id])).toBe(1);
+    expect(runControl.get(first.id)).toMatchObject({ stopped: true, stopEpoch: 2 });
+    expect(runControl.get(second.id)).toMatchObject({ stopped: false, stopEpoch: 1 });
+    expect((await service.whenSettled(first.id)).status).toBe('cancelled');
+    // 其余仍在等待审批：再由无参全清兜底收尾
+    expect(service.cancelAll()).toBe(1);
+    expect((await service.whenSettled(second.id)).status).toBe('cancelled');
+    expect(approvals.list()).toHaveLength(0);
+  });
 });

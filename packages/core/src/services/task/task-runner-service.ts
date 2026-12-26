@@ -171,14 +171,16 @@ export function createTaskRunnerService(
 
     pause(runId) {
       const entry = active.get(runId);
-      if (!entry) return false;
+      // v7.39：仅 running 可暂停；已停止/已暂停不再假成功
+      if (!entry || entry.control.state !== 'running') return false;
       entry.control.pause();
       return true;
     },
 
     resume(runId) {
       const entry = active.get(runId);
-      if (!entry) return false;
+      // v7.39：仅 paused 可恢复；已停止/运行中返回 false
+      if (!entry || entry.control.state !== 'paused') return false;
       entry.control.resume();
       return true;
     },

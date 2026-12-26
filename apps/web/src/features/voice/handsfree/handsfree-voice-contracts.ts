@@ -2,6 +2,7 @@ import type { VoiceState } from '@wbfm/shared/schemas';
 import type { VadMonitorError } from '../vad/use-vad-monitor';
 import type { VadSensitivity } from '../vad/vad-detector';
 import type { VoicePlayback } from '../use-voice-playback';
+import type { VoiceStandbyMode, VoiceStandbyPhase } from '../standby/standby-gate';
 
 export interface HandsfreeVoiceOptions {
   /** ASR 模型已就绪（未就绪时禁止武装） */
@@ -19,6 +20,10 @@ export interface HandsfreeVoiceOptions {
   beforeArm?: () => Promise<boolean>;
   /** v6.5：关闭武装后的清理（释放出口租约等） */
   onDisarm?: () => void;
+  /** v7.39：待机隐私门策略（默认 off 保持现状；standby 空闲后待机不上传） */
+  standbyMode?: VoiceStandbyMode;
+  /** v7.39：进入待机的空闲阈值 ms（默认 30000） */
+  standbyIdleMs?: number;
 }
 
 export interface HandsfreeVoice {
@@ -37,4 +42,8 @@ export interface HandsfreeVoice {
   monitorPhase: 'off' | 'starting' | 'on';
   monitorError: VadMonitorError | null;
   asrError: string | null;
+  /** v7.39：待机门相位（active/standby；默认 off 时恒为 active） */
+  standbyPhase?: VoiceStandbyPhase;
+  /** v7.39：手动唤醒（清空待机缓冲并恢复上传） */
+  wakeFromStandby?: () => void;
 }

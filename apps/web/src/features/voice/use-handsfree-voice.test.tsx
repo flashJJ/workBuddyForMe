@@ -205,4 +205,39 @@ describe('useHandsfreeVoice', () => {
     act(() => utils.rerender({ canArm: false }));
     expect(onDisarm).toHaveBeenCalledTimes(2);
   });
+
+  it('v7.39 standby：空闲进入待机不上传、不做 barge-in，点按唤醒后恢复上传', async () => {
+    vi.useFakeTimers();
+    try {
+      apiUpload.mockResolvedValue({ text: '唤醒后的句子' });
+      const h = renderHand({ standbyMode: 'standby', standbyIdleMs: 1000 });
+      act(() => h.result.current.arm());
+      expect(h.result.current.armed).toBe(true);
+      expect(h.result.current.standbyPhase).toBe('active');
+
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(h.result.current.standbyPhase).toBe('standby');
+
+      await act(async () => {
+        monitorRef.current?.onSegment(silencePcm);
+      });
+      expect(apiUpload).not.toHaveBeenCalled();
+
+      act(() => {
+        monitorRef.current?.onVadEvent?.('speech-start');
+      });
+      expect(h.result.current.standbyPhase).toBe('standby');
+
+      act(() => h.result.current.wakeFromStandby?.());
+      expect(h.result.current.standbyPhase).toBe('active');
+      await act(async () => {
+        monitorRef.current?.onSegment(silencePcm);
+      });
+      expect(apiUpload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

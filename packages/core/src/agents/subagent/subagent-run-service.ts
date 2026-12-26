@@ -173,9 +173,9 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
       return repo.get(id) ?? run;
     },
 
-    /** v7.10 Task 5：急停全部在途外部代理运行（与 runControl.stopAll 同代际） */
-    cancelAll(): number {
-      return cancelAllSubagentPending(deps, pending);
+    /** v7.10 Task 5：急停全部在途外部代理运行（与 runControl.stopAll 同代际）；v7.39 可按已登记 id 过滤 */
+    cancelAll(onlyIds?: readonly string[]): number {
+      return cancelAllSubagentPending(deps, pending, onlyIds);
     },
 
     /** 测试/内部等待终态（不含超时；调用方自行控制） */

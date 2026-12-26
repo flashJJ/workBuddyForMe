@@ -15,7 +15,8 @@ interface StopAllRunsInput {
   stopPerformance?: (source: TaskCancelSource, reason: string) => void;
   taskRunner: { stopAll(): number };
   flowRunner: { activeRunIds(): string[]; cancel(runId: string): boolean };
-  subagentRuns: { cancelAll(): number };
+  /** v7.39：按 runControl 已登记 stoppedIds 过滤，只清自己登记的外部代理 */
+  subagentRuns: { cancelAll(onlyIds?: readonly string[]): number };
 }
 
 export function createStopAllRuns(input: StopAllRunsInput): (source?: TaskCancelSource) => number {
@@ -53,7 +54,7 @@ export function createStopAllRuns(input: StopAllRunsInput): (source?: TaskCancel
     }
     let subagents = 0;
     try {
-      subagents = input.subagentRuns.cancelAll();
+      subagents = input.subagentRuns.cancelAll(stoppedIds);
     } catch {
       // 单个外部代理取消失败不阻断急停
     }

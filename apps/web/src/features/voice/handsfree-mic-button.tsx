@@ -19,7 +19,8 @@ interface HandsfreeMicButtonProps {
 export function HandsfreeMicButton({ handsfree, disabled }: HandsfreeMicButtonProps) {
   const { t } = useI18n();
   const toast = useToast();
-  const { armed, voiceState, monitorError, asrError } = handsfree;
+  const { armed, voiceState, monitorError, asrError, standbyPhase, wakeFromStandby } = handsfree;
+  const inStandby = armed && standbyPhase === 'standby';
 
   React.useEffect(() => {
     if (monitorError) toast.error(monitorError.message);
@@ -31,7 +32,9 @@ export function HandsfreeMicButton({ handsfree, disabled }: HandsfreeMicButtonPr
 
   const label = !armed
     ? t('voice.handsfree.enable')
-    : voiceState === 'listening'
+    : inStandby
+      ? t('voice.handsfree.standby')
+      : voiceState === 'listening'
       ? t('voice.handsfree.listening')
       : voiceState === 'thinking'
         ? t('voice.handsfree.thinking')
@@ -51,7 +54,11 @@ export function HandsfreeMicButton({ handsfree, disabled }: HandsfreeMicButtonPr
         aria-pressed={armed}
         data-testid="handsfree-button"
         data-state={armed ? voiceState : 'off'}
-        onClick={() => handsfree.toggle()}
+        data-standby={armed ? (standbyPhase ?? 'active') : 'off'}
+        onClick={() => {
+          if (inStandby) wakeFromStandby?.();
+          else handsfree.toggle();
+        }}
       >
         {!armed ? (
           <Mic className="h-4 w-4" />

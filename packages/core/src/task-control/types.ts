@@ -1,4 +1,5 @@
 import type { TaskRunView } from '@wbfm/shared/schemas';
+import type { DesktopMode } from '../desktop-mode';
 import type { OwnershipLanguage, TaskOwnerContext } from '../task-ownership';
 import type { TaskControlAction } from './intent';
 
@@ -29,6 +30,8 @@ export interface TaskControlOutcome {
   result?: TaskControlResultCode;
   reply?: string;
   targetRunId?: string | null;
+  /** v7.39：mode 动作的目标/当前模式 */
+  mode?: DesktopMode;
 }
 
 export interface TaskControlRouter {

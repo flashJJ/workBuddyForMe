@@ -46,9 +46,12 @@ export function cancelSubagentPending(
 export function cancelAllSubagentPending(
   deps: SubagentRunControlDeps,
   pending: Map<string, SubagentPendingRun>,
+  onlyIds?: readonly string[],
 ): number {
+  const filter = onlyIds ? new Set(onlyIds) : null;
   let count = 0;
   for (const [id, entry] of [...pending]) {
+    if (filter && !filter.has(id)) continue;
     cancelSubagentPending(deps, id, entry);
     count += 1;
   }

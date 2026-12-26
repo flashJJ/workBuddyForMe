@@ -44,6 +44,7 @@ export const zhVoice = {
     asrFailed: '识别失败：{message}',
     asrUnknown: '识别失败',
     capturePhase: '采集：{phase}',
+    standby: '已待机（不上传声音）：点击唤醒',
   },
   section: {
     title: '语音',

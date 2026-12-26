@@ -9,6 +9,7 @@ import { useVadMonitor } from './vad/use-vad-monitor';
 import { AsrTurnTracker } from './vad/asr-turn-tracker';
 import type { VadEvent } from './vad/vad-detector';
 import { encodeWav16k } from './pcm-wav';
+import { useVoiceStandby } from './standby/use-voice-standby';
 import type {
   HandsfreeVoice,
   HandsfreeVoiceOptions,
@@ -71,6 +72,13 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
   };
 
   const monitorEnabled = armed && canArm && asrReady;
+
+  const standby = useVoiceStandby({
+    active: monitorEnabled,
+    mode: options.standbyMode ?? 'off',
+    ...(options.standbyIdleMs !== undefined ? { idleMs: options.standbyIdleMs } : {}),
+  });
+  const standbyRef = React.useRef(standby); standbyRef.current = standby;
 
   /** 关闭武装的清理：作废轮次与在途识别（关闭即彻底停采集） */
   const teardown = React.useCallback(() => {
@@ -175,9 +183,13 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
     }
   }, [t]);
 
+  const wakeFromStandby = React.useCallback(() => { standbyRef.current.wake(); setLocal('listening'); }, []);
+
   const handleVadEvent = React.useCallback(
     (event: VadEvent) => {
       if (event === 'speech-start') {
+        standbyRef.current.noteActivity();
+        if (standbyRef.current.isStandby()) return;
         // 助手正在播报/收尾：确认用户开口的同一帧执行 barge-in
         if (cbRef.current.playback.getGate().speaking) {
           cbRef.current.playback.cancel();
@@ -194,7 +206,10 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
     sensitivity,
     silenceMs,
     getGate: () => cbRef.current.playback.getGate(),
-    onSegment: (samples) => void recognize(samples),
+    onSegment: (samples) => {
+      const deliver = standbyRef.current.acceptSegment(samples);
+      if (deliver) void recognize(deliver);
+    },
     onVadEvent: handleVadEvent,
     // 约 100ms 刷新一次电平，避免 32ms 每帧重渲染
     onLevel: (rms) => {
@@ -236,5 +251,7 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
     monitorPhase: monitor.phase,
     monitorError: monitor.error,
     asrError,
+    standbyPhase: standby.phase,
+    wakeFromStandby,
   };
 }

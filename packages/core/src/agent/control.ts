@@ -54,6 +54,8 @@ export function createTaskLoopControl(): TaskLoopControl {
     },
     stop() {
       state = 'stopped';
+      // v7.39：停止只清本 run 自己的改口队列（不残留到终态之后）
+      steerQueue = [];
       release();
     },
     waitIfPaused() {
