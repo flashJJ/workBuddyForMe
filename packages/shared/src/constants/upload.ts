@@ -8,6 +8,9 @@ export const LOW_CONFIDENCE_TABLE_THRESHOLD = 0.75;
 
 /** 上传限制 */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** v7.49：工作目录显式导入知识库的批量与单文件上限（单文件与文档上传 20MB 上限一致） */
+export const MAX_WORKING_DIRECTORY_IMPORT_FILES = 10;
+export const MAX_WORKING_DIRECTORY_IMPORT_BYTES = 20 * 1024 * 1024;
 export const ALLOWED_DOC_EXTENSIONS = [
   '.txt',
   '.md',

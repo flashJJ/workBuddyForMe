@@ -80,9 +80,11 @@ export function ProjectOverviewDialog({
   const defaultAssistant = project.defaultAssistantId
     ? assistants.find((assistant) => assistant.id === project.defaultAssistantId) ?? null
     : null;
-  const knowledgeNames = project.knowledgeBaseIds
-    .map((id) => knowledgeBases.find((kb) => kb.id === id)?.name)
-    .filter((name): name is string => Boolean(name));
+  const boundKnowledgeBases = project.knowledgeBaseIds
+    .map((id) => knowledgeBases.find((kb) => kb.id === id))
+    .filter((kb): kb is KnowledgeBase => Boolean(kb))
+    .map((kb) => ({ id: kb.id, name: kb.name }));
+  const knowledgeNames = boundKnowledgeBases.map((kb) => kb.name);
   const instructions = project.instructions?.trim() ?? '';
   const description = project.description?.trim() ?? '';
   const conversationCount = Math.max(project.conversationCount, projectConversations.length);
@@ -163,7 +165,11 @@ export function ProjectOverviewDialog({
                   <p className="text-muted-foreground">{t('project.overview.workingDirAvailable')}</p>
                 ) : null}
                 {dirStatus.data?.available ? (
-                  <ProjectWorkingDirectoryEntries projectId={project.id} enabled={open} />
+                  <ProjectWorkingDirectoryEntries
+                    projectId={project.id}
+                    enabled={open}
+                    knowledgeBases={boundKnowledgeBases}
+                  />
                 ) : null}
               </>
             ) : (

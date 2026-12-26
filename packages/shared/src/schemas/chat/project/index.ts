@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_WORKING_DIRECTORY_IMPORT_FILES } from '../../../constants/upload';
 
 /** v7.40：项目约定长度上限（仅约定 / 背景数据，不授予权限） */
 export const PROJECT_INSTRUCTIONS_MAX = 2000;
@@ -57,6 +58,18 @@ export const projectAssignHistorySchema = z.object({
   assistantId: z.string().trim().min(1).nullable().optional(),
 });
 export type ProjectAssignHistoryInput = z.infer<typeof projectAssignHistorySchema>;
+
+/** v7.49：工作目录显式勾选导入知识库（仅显式文件名；拒绝路径分隔符由服务端再校验） */
+export const projectWorkingDirectoryImportSchema = z.object({
+  knowledgeBaseId: z.string().trim().min(1),
+  names: z
+    .array(z.string().min(1).max(255))
+    .min(1)
+    .max(MAX_WORKING_DIRECTORY_IMPORT_FILES),
+});
+export type ProjectWorkingDirectoryImportInput = z.infer<
+  typeof projectWorkingDirectoryImportSchema
+>;
 
 /** v7.43：项目归类 AI 只读建议响应（不自动写归属；不落库） */
 export const projectSuggestionExistingSchema = z.object({

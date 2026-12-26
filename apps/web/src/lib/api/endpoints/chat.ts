@@ -13,6 +13,9 @@ export const chatApi = {
   /** v7.46：项目工作目录顶层条目预览（GET，只读直接子项；不递归 / 不读内容） */
   projectWorkingDirectoryEntries: (id: string) =>
     `/api/projects/${encodeURIComponent(id)}/working-directory/entries`,
+  /** v7.49：项目工作目录显式勾选导入知识库（POST，仅显式文件名） */
+  projectWorkingDirectoryImport: (id: string) =>
+    `/api/projects/${encodeURIComponent(id)}/working-directory/import`,
   /** v7.43：未分组工作会话的项目归类 AI 只读建议（POST，不写归属） */
   conversationSuggestProject: (id: string) =>
     `/api/conversations/${encodeURIComponent(id)}/suggest-project`,

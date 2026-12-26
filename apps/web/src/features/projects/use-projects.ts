@@ -7,9 +7,14 @@ import type {
   ProjectSuggestion,
   ProjectSummary,
   ProjectWorkingDirectoryEntries,
+  ProjectWorkingDirectoryImportResult,
   ProjectWorkingDirectoryStatus,
 } from '@wbfm/shared/types';
-import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
+import type {
+  ProjectCreateInput,
+  ProjectUpdateInput,
+  ProjectWorkingDirectoryImportInput,
+} from '@wbfm/shared/schemas';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client';
 import { API, QUERY_KEYS } from '@/lib/api/endpoints';
@@ -56,6 +61,22 @@ export function useProjectWorkingDirectoryEntries(projectId: string | null, enab
     queryFn: () =>
       apiGet<ProjectWorkingDirectoryEntries>(API.projectWorkingDirectoryEntries(projectId!)),
     enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** v7.49：项目工作目录显式勾选导入知识库（仅显式顶层普通文件；成功后失效文档与知识库查询） */
+export function useProjectWorkingDirectoryImport(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ProjectWorkingDirectoryImportInput) =>
+      apiPost<ProjectWorkingDirectoryImportResult>(
+        API.projectWorkingDirectoryImport(projectId),
+        input,
+      ),
+    onSuccess: (_data, input) => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.documents(input.knowledgeBaseId) });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.knowledgeBases });
+    },
   });
 }
 

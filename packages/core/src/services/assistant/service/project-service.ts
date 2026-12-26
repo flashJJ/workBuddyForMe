@@ -7,9 +7,14 @@ import type {
   ProjectWorkingDirectoryEntries,
   ProjectWorkingDirectoryEntry,
   ProjectWorkingDirectoryEntryType,
+  ProjectWorkingDirectoryImportResult,
   ProjectWorkingDirectoryStatus,
 } from '@wbfm/shared/types';
-import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
+import type {
+  ProjectCreateInput,
+  ProjectUpdateInput,
+  ProjectWorkingDirectoryImportInput,
+} from '@wbfm/shared/schemas';
 import {
   createAssistantRepository,
   createConversationRepository,
@@ -17,7 +22,9 @@ import {
   createProjectRepository,
 } from '@wbfm/database';
 import { isSensitivePath, resolveWorkspacePath } from '../../../governance/workspace';
+import { createDocumentService } from '../../knowledge/document-service';
 import type { ServiceDeps } from '../../base/deps';
+import { importProjectWorkingDirectoryEntries } from './project-working-directory-import';
 
 /** v7.46：顶层条目预览上限（先排序后截断，避免大目录阻塞请求） */
 export const MAX_WORKING_DIRECTORY_ENTRIES = 100;
@@ -46,7 +53,9 @@ function toEntry(dirent: Dirent, dir: string): ProjectWorkingDirectoryEntry {
   }
 }
 
-export function createProjectService({ db }: ServiceDeps) {
+export function createProjectService(deps: ServiceDeps) {
+  const { db } = deps;
+  const documents = createDocumentService(deps);
   const projects = createProjectRepository(db);
   const assistants = createAssistantRepository(db);
   const knowledgeBases = createKnowledgeRepository(db);
@@ -145,6 +154,23 @@ export function createProjectService({ db }: ServiceDeps) {
     }
   };
 
+  /**
+   * v7.49：工作目录顶层普通文件显式导入项目已绑定知识库。
+   * 仅接受显式文件名、项目已绑定且存在的知识库；复用文档登记与后台摄入。
+   */
+  const importWorkingDirectoryEntries = (
+    id: string,
+    input: ProjectWorkingDirectoryImportInput,
+  ): ProjectWorkingDirectoryImportResult =>
+    importProjectWorkingDirectoryEntries({
+      project: requireProject(id),
+      status: workingDirectoryStatus(id),
+      knowledgeBaseId: input.knowledgeBaseId,
+      names: input.names,
+      knowledgeBaseExists: Boolean(knowledgeBases.findById(input.knowledgeBaseId)),
+      documents,
+    });
+
   return {
     list(options: { includeArchived?: boolean } = {}): ProjectSummary[] {
       return projects.listWithStats(options);
@@ -157,6 +183,8 @@ export function createProjectService({ db }: ServiceDeps) {
     workingDirectoryStatus,
 
     workingDirectoryEntries,
+
+    importWorkingDirectoryEntries,
 
     create(input: ProjectCreateInput): Project {
       validateDefaultAssistant(input.defaultAssistantId);

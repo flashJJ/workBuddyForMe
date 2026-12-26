@@ -51,6 +51,34 @@ export interface ProjectWorkingDirectoryEntries extends ProjectWorkingDirectoryS
   truncated: boolean;
 }
 
+/** v7.49：工作目录显式导入知识库——逐文件失败原因码 */
+export type ProjectWorkingDirectoryImportFailureCode =
+  | 'not_found'
+  | 'not_file'
+  | 'symlink'
+  | 'unsupported_type'
+  | 'empty'
+  | 'too_large'
+  | 'duplicate'
+  | 'failed';
+
+/** v7.49：显式勾选导入知识库的逐文件结果（queued=已登记并启动后台摄入） */
+export interface ProjectWorkingDirectoryImportItem {
+  name: string;
+  status: 'queued' | 'failed';
+  documentId: string | null;
+  code: ProjectWorkingDirectoryImportFailureCode | null;
+  reason: string | null;
+}
+
+/** v7.49：工作目录显式导入知识库结果（仅处理请求中显式列出的顶层普通文件） */
+export interface ProjectWorkingDirectoryImportResult {
+  knowledgeBaseId: string;
+  items: ProjectWorkingDirectoryImportItem[];
+  imported: number;
+  failed: number;
+}
+
 /** v7.43：项目归类 AI 只读建议（不自动写归属；候选项目 ID 须命中白名单） */
 export type ProjectSuggestionDecision = 'existing' | 'new' | 'none';
 
