@@ -23,3 +23,13 @@ export interface ProjectSummary extends Project {
   conversationCount: number;
   lastMessageAt: string | null;
 }
+
+/** v7.42 M3：工作目录不可用原因（unbound=未绑定；仅 stat 检查，不读取内容） */
+export type ProjectWorkingDirectoryReason = 'unbound' | 'missing' | 'not_directory' | 'unreadable';
+
+/** v7.42 M3：项目工作目录可用性检查结果（只读提示；不授予任何权限） */
+export interface ProjectWorkingDirectoryStatus {
+  workingDirectory: string | null;
+  available: boolean;
+  reason: ProjectWorkingDirectoryReason | null;
+}

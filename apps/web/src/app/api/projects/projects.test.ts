@@ -12,6 +12,7 @@ import {
   GET as historyCandidates,
   POST as assignHistory,
 } from './[id]/assign-conversations/route';
+import { GET as getWorkingDirectoryStatus } from './[id]/working-directory/route';
 import { GET as listConversations, POST as createConversation } from '../conversations/route';
 import { GET as getConversation, PATCH as patchConversation } from '../conversations/[id]/route';
 import { POST as streamChat } from '../chat/stream/route';
@@ -179,6 +180,46 @@ describe('项目与会话归属路由（v7.40 M1）', () => {
       });
       expect(cleared.status).toBe(200);
       expect((await cleared.json()).data.workingDirectory).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('v7.42 M3 工作目录可用性：未绑定 / 可用 / 目录删除后缺失', async () => {
+    const unbound = (await (await createProject(jsonRequest({ name: '未绑定' }))).json()).data;
+    const unboundRes = await getWorkingDirectoryStatus(new Request('http://x'), {
+      params: Promise.resolve({ id: unbound.id }),
+    });
+    expect((await unboundRes.json()).data).toEqual({
+      workingDirectory: null,
+      available: false,
+      reason: 'unbound',
+    });
+
+    const root = mkdtempSync(join(tmpdir(), 'wbfm-web-v742-status-'));
+    try {
+      const dir = join(root, 'work');
+      mkdirSync(dir);
+      const real = realpathSync(dir);
+      const created = await createProject(
+        jsonRequest({ name: '带目录', workingDirectory: dir }),
+      );
+      const project = (await created.json()).data;
+      const params = { params: Promise.resolve({ id: project.id }) };
+      const ok = await getWorkingDirectoryStatus(new Request('http://x'), params);
+      expect((await ok.json()).data).toEqual({
+        workingDirectory: real,
+        available: true,
+        reason: null,
+      });
+
+      rmSync(dir, { recursive: true });
+      const missing = await getWorkingDirectoryStatus(new Request('http://x'), params);
+      expect((await missing.json()).data).toEqual({
+        workingDirectory: real,
+        available: false,
+        reason: 'missing',
+      });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

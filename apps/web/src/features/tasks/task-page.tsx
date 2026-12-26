@@ -7,6 +7,7 @@ import { useConversations } from '@/lib/hooks/chat';
 import { useAssistants } from '@/lib/hooks/assistant';
 import { useTaskMutations, useTasks } from '@/lib/hooks/tasks';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { useProjects } from '@/features/projects';
 import { TaskRow } from './task-row';
 import { TaskStartForm } from './task-start-form';
 import { AgentTasksSection } from './agent-tasks-section';
@@ -22,6 +23,7 @@ export function TaskPage() {
   const tasksQuery = useTasks();
   const conversationsQuery = useConversations();
   const assistantsQuery = useAssistants();
+  const projectsQuery = useProjects({ includeArchived: true });
   const mutations = useTaskMutations();
 
   const [conversationId, setConversationId] = React.useState<string>('');
@@ -32,6 +34,11 @@ export function TaskPage() {
       setConversationId(conversationsQuery.data[0]!.id);
     }
   }, [conversationsQuery.data, conversationId]);
+
+  // v7.42 M3：按所选会话归属项目取工作目录，仅在表单中提供显式「使用项目工作目录」按钮
+  const selectedConversation = conversationsQuery.data?.find((c) => c.id === conversationId);
+  const selectedProject = projectsQuery.data?.find((p) => p.id === selectedConversation?.projectId);
+  const projectWorkingDirectory = selectedProject?.workingDirectory ?? null;
 
   const assistantName = React.useCallback(
     (id: string) => assistantsQuery.data?.find((a) => a.id === id)?.name ?? '—',
@@ -55,6 +62,7 @@ export function TaskPage() {
         onConversationChange={setConversationId}
         onCreated={setExpandedId}
         initialGoal={initialGoal}
+        projectWorkingDirectory={projectWorkingDirectory}
       />
 
       <PageBody>

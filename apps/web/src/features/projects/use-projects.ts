@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Project, ProjectSummary } from '@wbfm/shared/types';
+import type { Project, ProjectSummary, ProjectWorkingDirectoryStatus } from '@wbfm/shared/types';
 import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
 import { useVisibleQuery } from '@/lib/ui/panel-visibility';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api/client';
@@ -28,6 +28,16 @@ export function useProjectHistoryCandidates(projectId: string | null, enabled = 
   return useVisibleQuery({
     queryKey: [...QUERY_KEYS.projects, 'history-candidates', projectId ?? ''],
     queryFn: () => apiGet<ProjectHistoryCandidates>(API.projectAssignConversations(projectId!)),
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+/** v7.42 M3：项目工作目录可用性（只读 stat；未绑定 / 目录不存在 / 非目录 / 无法访问） */
+export function useProjectWorkingDirectoryStatus(projectId: string | null, enabled = true) {
+  return useVisibleQuery({
+    queryKey: [...QUERY_KEYS.projects, 'working-directory', projectId ?? ''],
+    queryFn: () =>
+      apiGet<ProjectWorkingDirectoryStatus>(API.projectWorkingDirectory(projectId!)),
     enabled: Boolean(projectId) && enabled,
   });
 }

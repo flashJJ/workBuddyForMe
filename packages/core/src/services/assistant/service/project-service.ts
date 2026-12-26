@@ -1,5 +1,6 @@
+import { statSync } from 'node:fs';
 import { ApiError } from '@wbfm/shared/errors';
-import type { Project, ProjectSummary } from '@wbfm/shared/types';
+import type { Project, ProjectSummary, ProjectWorkingDirectoryStatus } from '@wbfm/shared/types';
 import type { ProjectCreateInput, ProjectUpdateInput } from '@wbfm/shared/schemas';
 import {
   createAssistantRepository,
@@ -57,6 +58,31 @@ export function createProjectService({ db }: ServiceDeps) {
 
     get(id: string): Project {
       return requireProject(id);
+    },
+
+    /**
+     * v7.42 M3：工作目录可用性检查（仅 stat 路径本身；不扫描 / 不读取内容，不授予权限）。
+     * 目录移动 / 删除后不阻塞项目读写，只返回不可用原因供 UI 提示。
+     */
+    workingDirectoryStatus(id: string): ProjectWorkingDirectoryStatus {
+      const project = requireProject(id);
+      const workingDirectory = project.workingDirectory?.trim() || null;
+      if (!workingDirectory) {
+        return { workingDirectory: null, available: false, reason: 'unbound' };
+      }
+      try {
+        if (!statSync(workingDirectory).isDirectory()) {
+          return { workingDirectory, available: false, reason: 'not_directory' };
+        }
+        return { workingDirectory, available: true, reason: null };
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        return {
+          workingDirectory,
+          available: false,
+          reason: code === 'ENOENT' || code === 'ENOTDIR' ? 'missing' : 'unreadable',
+        };
+      }
     },
 
     create(input: ProjectCreateInput): Project {

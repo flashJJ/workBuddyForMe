@@ -7,6 +7,9 @@ export const chatApi = {
   /** v7.41：项目历史未分组会话候选统计（GET）与显式批量归入（POST） */
   projectAssignConversations: (id: string) =>
     `/api/projects/${encodeURIComponent(id)}/assign-conversations`,
+  /** v7.42 M3：项目工作目录可用性检查（GET，只读 stat） */
+  projectWorkingDirectory: (id: string) =>
+    `/api/projects/${encodeURIComponent(id)}/working-directory`,
   conversation: (id: string) => `/api/conversations/${id}`,
   messages: (id: string) => `/api/conversations/${id}/messages`,
   /** v2.20：会话/会议过程图快照 */

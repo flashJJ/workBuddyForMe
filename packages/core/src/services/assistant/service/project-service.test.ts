@@ -116,6 +116,51 @@ describe('项目服务（v7.40 项目成册）', () => {
     }
   });
 
+  it('工作目录可用性：可用 / 缺失 / 非目录 / 未绑定 / 项目不存在', () => {
+    const projects = createProjectService({ db, cipher });
+    const root = mkdtempSync(join(tmpdir(), 'wbfm-v742-status-'));
+    try {
+      const dir = join(root, 'work');
+      mkdirSync(dir);
+      const real = realpathSync(dir);
+      const project = projects.create({ name: '状态', workingDirectory: dir });
+      expect(projects.workingDirectoryStatus(project.id)).toEqual({
+        workingDirectory: real,
+        available: true,
+        reason: null,
+      });
+
+      rmSync(dir, { recursive: true });
+      expect(projects.workingDirectoryStatus(project.id)).toEqual({
+        workingDirectory: real,
+        available: false,
+        reason: 'missing',
+      });
+
+      const file = join(root, 'note.txt');
+      writeFileSync(file, 'x');
+      const fileProject = createProjectRepository(db).create({
+        name: '文件路径',
+        workingDirectory: file,
+      });
+      expect(projects.workingDirectoryStatus(fileProject.id)).toEqual({
+        workingDirectory: file,
+        available: false,
+        reason: 'not_directory',
+      });
+
+      const unbound = projects.create({ name: '未绑定' });
+      expect(projects.workingDirectoryStatus(unbound.id)).toEqual({
+        workingDirectory: null,
+        available: false,
+        reason: 'unbound',
+      });
+      expect(() => projects.workingDirectoryStatus('ghost')).toThrow(ApiError);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('会话归属校验：私聊拒绝项目、列表按项目/未分组/归档过滤', () => {
     const assistant = createAssistantsService({ db, cipher }).list()[0]!;
     const project = createProjectRepository(db).create({ name: 'P' });

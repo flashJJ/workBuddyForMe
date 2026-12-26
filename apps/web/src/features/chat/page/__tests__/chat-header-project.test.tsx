@@ -1,11 +1,25 @@
 // @vitest-environment jsdom
 import type * as React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import type { ProjectSummary } from '@wbfm/shared/types';
 import { renderWithProviders } from '@/test/render';
 import { ASSISTANT } from '../test-fixtures';
 import { ChatHeader } from '../chat-header';
+
+const workingDirResponse = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/client')>();
+  return {
+    ...actual,
+    apiGet: (path: string, ...args: unknown[]) =>
+      path.endsWith('/working-directory')
+        ? workingDirResponse(path)
+        : (actual.apiGet as (...input: unknown[]) => unknown)(path, ...args),
+  };
+});
+
+afterEach(() => workingDirResponse.mockReset());
 
 const PROJECT: ProjectSummary = {
   id: 'p1',
@@ -94,6 +108,31 @@ describe('ChatHeader · 项目上下文条', () => {
     expect(screen.queryByTestId('project-context-instructions')).toBeNull();
     expect(screen.queryByTestId('project-context-working-dir')).toBeNull();
     expect(screen.getByTestId('chat-project-move')).toHaveTextContent('归入项目');
+  });
+
+  it('v7.42 M3：已绑定工作目录不可用时显示原因提示', async () => {
+    workingDirResponse.mockResolvedValueOnce({
+      workingDirectory: '/missing/dir',
+      available: false,
+      reason: 'missing',
+    });
+    renderHeader({
+      project: { ...PROJECT, workingDirectory: '/missing/dir' },
+      projectContext: {
+        knowledgeBaseNames: [],
+        defaultAssistantName: null,
+        hasInstructions: false,
+        workingDirectory: '/missing/dir',
+      },
+      onEditProject: vi.fn(),
+      onMoveProject: vi.fn(),
+    });
+
+    const warning = await screen.findByTestId('project-context-working-dir-warning');
+    expect(warning).toHaveTextContent('工作目录不可用：目录不存在或已移动');
+    expect(
+      workingDirResponse.mock.calls.some(([path]) => path === '/api/projects/p1/working-directory'),
+    ).toBe(true);
   });
 
   it('私聊模式不渲染项目上下文条', () => {

@@ -15,6 +15,7 @@ import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useTaskMutations } from '@/lib/hooks/tasks';
 import { useSettings } from '@/lib/hooks/provider';
+import { maskWorkspacePath } from '@/lib/utils/path-mask';
 
 const MODES: AgentPermissionMode[] = [
   'confirm_each',
@@ -47,6 +48,8 @@ interface Props {
   onCreated: (runId: string) => void;
   /** v4.20：知识「新建任务」预填目标（只预填，不提交） */
   initialGoal?: string;
+  /** v7.42 M3：当前会话所属项目的工作目录（仅提供显式填入按钮，不自动授权） */
+  projectWorkingDirectory?: string | null;
 }
 
 /** v2.13 M1：任务启动表单（模式 / 工作目录 / 目标 / 步数） */
@@ -56,6 +59,7 @@ export function TaskStartForm({
   onConversationChange,
   onCreated,
   initialGoal = '',
+  projectWorkingDirectory = null,
 }: Props) {
   const { t } = useI18n();
   const toast = useToast();
@@ -219,6 +223,24 @@ export function TaskStartForm({
             ) : null}
           </div>
           <p className="text-[11px] text-muted-foreground">{t('tasks.governance.workspaceHint')}</p>
+          {projectWorkingDirectory ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="task-use-project-workspace"
+                title={projectWorkingDirectory}
+                onClick={() => setWorkspacePath(projectWorkingDirectory)}
+              >
+                {t('tasks.governance.useProjectWorkspace')}
+              </Button>
+              <span data-testid="task-project-workspace-path" title={projectWorkingDirectory}>
+                {maskWorkspacePath(projectWorkingDirectory)}
+              </span>
+              <span>{t('tasks.governance.useProjectWorkspaceHint')}</span>
+            </div>
+          ) : null}
         </div>
 
         {mode === 'full_access' ? (

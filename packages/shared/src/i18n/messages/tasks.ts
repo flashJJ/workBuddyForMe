@@ -28,6 +28,9 @@ export const zhTasks = {
     pickWorkspace: '选择目录',
     clearWorkspace: '清除工作目录',
     workspaceHint: '文件与命令类操作限定在该目录内；桌面键鼠操作不受目录约束。',
+    useProjectWorkspace: '使用项目工作目录',
+    useProjectWorkspaceHint:
+      '仅填入本次任务的工作目录；实际访问仍受上方执行模式与策略审批约束，不会自动放行。',
     fullAccessConfirm: '我理解「完全放行」只对本次运行生效，并仍需遵守策略拒绝项。',
     fullAccessRequired: '请先确认完全放行的风险',
     runMode: '模式',
@@ -153,6 +156,9 @@ export const enTasks = {
     pickWorkspace: 'Pick folder',
     clearWorkspace: 'Clear workspace',
     workspaceHint: 'File and command operations stay inside this folder; desktop input is not path-bound.',
+    useProjectWorkspace: 'Use project working dir',
+    useProjectWorkspaceHint:
+      'Only fills the workspace for this task; access still follows the selected execution mode and policy approvals.',
     fullAccessConfirm:
       'I understand full access applies only to this run and still honors policy denials.',
     fullAccessRequired: 'Please acknowledge the risk of full access',
