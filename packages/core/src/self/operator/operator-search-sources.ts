@@ -12,7 +12,7 @@ import type { ServiceDeps } from '../../services/base/deps';
  * 从 operator-search 拆出守行数门禁；选项只读取 query / conversationId。
  */
 
-export interface OperatorSearchSourceOptions {
+interface OperatorSearchSourceOptions {
   query: string;
   conversationId?: string;
 }

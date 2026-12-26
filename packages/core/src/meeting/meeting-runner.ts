@@ -43,7 +43,7 @@ export interface RunTurnOptions {
 }
 
 /** 执行结果：auto 接龙是否耗尽/被拒（service 据此收回 manual） */
-export interface RunTurnResult {
+interface RunTurnResult {
   endedChain: boolean;
 }
 

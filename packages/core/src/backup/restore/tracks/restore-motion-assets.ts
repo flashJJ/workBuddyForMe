@@ -8,7 +8,7 @@ import { ApiError } from '@wbfm/shared/errors';
 import { z } from 'zod';
 import { MOTION_ENTRY_KEY_MAX } from '@wbfm/shared/schemas';
 
-export interface MotionAssetRestoreCounts {
+interface MotionAssetRestoreCounts {
   imported: number;
   skipped: number;
 }

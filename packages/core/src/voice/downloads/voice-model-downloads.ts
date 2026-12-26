@@ -19,7 +19,7 @@ import { getModelDir, getVoiceModelsRoot } from '../model-paths';
 import { readModelStatus } from '../voice-model-status';
 import type { DownloadJob } from '../voice-runtime-types';
 
-export const TTS_MODEL_SPECS: VoiceModelSpec[] = VOICE_MODELS.tts;
+const TTS_MODEL_SPECS: VoiceModelSpec[] = VOICE_MODELS.tts;
 
 /**
  * 本地语音模型的下载任务与磁盘状态（从 VoiceRuntime 拆出，保持单文件行数上限）。

@@ -11,7 +11,7 @@ const evidenceSchema = {
   confidence: z.number().min(0).max(1),
 };
 
-export const dreamActionSchema = z.discriminatedUnion('action', [
+const dreamActionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('update_dashboard'),
     content: z.string().max(262_144),
@@ -63,9 +63,9 @@ export const dreamActionSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
-export const dreamResponseSchema = z.array(dreamActionSchema).max(MEMORY_WORKSPACE_DREAM_MAX_ACTIONS);
+const dreamResponseSchema = z.array(dreamActionSchema).max(MEMORY_WORKSPACE_DREAM_MAX_ACTIONS);
 
-export type DreamAction = z.infer<typeof dreamActionSchema>;
+type DreamAction = z.infer<typeof dreamActionSchema>;
 
 export function parseDreamActions(raw: string): DreamAction[] {
   const text = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();

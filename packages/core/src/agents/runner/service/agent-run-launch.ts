@@ -19,13 +19,13 @@ export interface ActiveRunEntry {
   bus: RunEventBus<AgentRunEvent>;
 }
 
-export interface PreparedRun {
+interface PreparedRun {
   signal: AbortSignal;
   clients: AgentClients;
   bus: RunEventBus<AgentRunEvent>;
 }
 
-export interface LaunchExtra {
+interface LaunchExtra {
   availableToolScopes?: string[];
   knowledgeBaseHints?: { id: string; name: string }[];
   contextBlock?: string;

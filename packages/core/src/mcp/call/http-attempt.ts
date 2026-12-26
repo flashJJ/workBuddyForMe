@@ -7,7 +7,7 @@ import { McpRequestError } from './result';
  *   宽限内真实响应优先返回，否则 abort 并抛 mcp_cancelled（sent=true）；
  * - 超时 → mcp_timeout（sent=true）。
  */
-export interface HttpCancelAttemptInput {
+interface HttpCancelAttemptInput {
   method: string;
   timeoutMs: number;
   cancelGraceMs: number;

@@ -45,7 +45,7 @@ export function makeDef(over: Partial<EventDefinition> & { id: string }): EventD
 }
 
 /** 只实现 director 使用面（eventId/interrupt/done）的假 runner */
-export class TestRunner {
+class TestRunner {
   readonly eventId: string;
   readonly interrupts: EventEndReason[] = [];
   private resolveDone!: (r: { eventId: string; outcome: EventRunOutcome; reason?: string }) => void;
@@ -76,7 +76,7 @@ export class TestRunner {
   }
 }
 
-export interface DirectorHarness {
+interface DirectorHarness {
   director: EventDirector;
   usage: InMemoryEventUsageStore;
   gates: { conv: boolean; tts: boolean; outlet: boolean };

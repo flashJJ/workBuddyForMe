@@ -7,7 +7,7 @@ export const WEB_FETCH_TIMEOUT_MS = 8_000;
 export const WEB_FETCH_MAX_BYTES = WEB_FETCH_MAX_BYTES_DEFAULT;
 export const WEB_FETCH_MAX_REDIRECTS = 3;
 
-export interface WebFetchOptions {
+interface WebFetchOptions {
   /** 单页读取字节上限，缺省 2MB */
   maxBytes?: number;
   /** 超限策略：throw=直接失败（剪藏，避免入库半篇）；truncate=截取前 N 字节继续解析（对话工具） */
@@ -19,7 +19,7 @@ export interface WebFetchOptions {
 }
 
 /** 网页抓取默认 Accept：只要 HTML/纯文本 */
-export const WEB_FETCH_ACCEPT_TEXT = 'text/html, text/plain';
+const WEB_FETCH_ACCEPT_TEXT = 'text/html, text/plain';
 /**
  * 对话工具用 Accept：额外声明 JSON。
  * 部分 API（如 api.github.com）对仅含 text/html 的 Accept 直接回 415，
@@ -33,13 +33,13 @@ export function isJsonContentType(contentType: string): boolean {
   return /[/+]json\b/i.test(contentType);
 }
 
-export interface BoundedReadResult {
+interface BoundedReadResult {
   html: string;
   truncated: boolean;
 }
 
 /** 上限的人类可读文案（KB/MB），用于错误与证据说明 */
-export function formatByteLimit(bytes: number): string {
+function formatByteLimit(bytes: number): string {
   if (bytes >= 1024 * 1024) {
     const mb = bytes / (1024 * 1024);
     return `${Number.isInteger(mb) ? mb : mb.toFixed(1)}MB`;

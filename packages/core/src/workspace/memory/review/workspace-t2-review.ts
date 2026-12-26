@@ -20,7 +20,7 @@ export interface WorkspaceT2Coordinator {
   apply(review: MemoryWorkspaceReview): void | Promise<void>;
 }
 
-export interface WorkspaceT2Port {
+interface WorkspaceT2Port {
   read(assistantId: string, path: string): MemoryWorkspaceNode | null;
   write(input: MemoryWorkspaceWriteInput): MemoryWorkspaceNode;
   deletePage(assistantId: string, path: string): boolean;

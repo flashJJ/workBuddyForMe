@@ -176,7 +176,7 @@ export function findArtifacts(value: unknown, depth = 0): ArtifactRef[] {
   return dedupeArtifacts(found);
 }
 
-export function dedupeArtifacts(items: readonly ArtifactRef[]): ArtifactRef[] {
+function dedupeArtifacts(items: readonly ArtifactRef[]): ArtifactRef[] {
   const seen = new Set<string>();
   const out: ArtifactRef[] = [];
   for (const item of items) {

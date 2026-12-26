@@ -13,7 +13,7 @@ import {
  * canonical 序列化来自 @wbfm/shared/schemas，禁止在此实现第二套。
  */
 
-export interface CapabilitySignatureResult {
+interface CapabilitySignatureResult {
   status: CapabilitySignatureStatus;
   /** 命中的信任公钥 id（valid / invalid 时存在） */
   keyId?: string;

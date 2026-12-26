@@ -6,9 +6,9 @@ import type { Tool } from '../tools/types';
  * 只在内存累计本次运行；步数上限仍由 task_runs.max_steps 负责。
  */
 
-export type RuntimeLimitReason = 'max_runtime' | 'max_writes' | 'max_external_calls';
+type RuntimeLimitReason = 'max_runtime' | 'max_writes' | 'max_external_calls';
 
-export interface RuntimeLimitCheck {
+interface RuntimeLimitCheck {
   allowed: boolean;
   reason?: RuntimeLimitReason;
 }
@@ -20,7 +20,7 @@ export interface RuntimeLimits {
   checkTool(tool: Tool, source: string): RuntimeLimitCheck;
 }
 
-export function isExternalTool(tool: Tool, source: string): boolean {
+function isExternalTool(tool: Tool, source: string): boolean {
   return source === 'mcp' || tool.name === 'fetch_webpage';
 }
 

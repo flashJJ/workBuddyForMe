@@ -61,7 +61,7 @@ export function restoreBatch(
   return updated.changes > 0;
 }
 
-export type CandidateWriteResult = 'inserted' | 'updated' | 'skipped';
+type CandidateWriteResult = 'inserted' | 'updated' | 'skipped';
 
 /** 候选以 editVersion 为单调版本；相同/更旧版本不覆盖目标库的本地编辑。 */
 export function restoreCandidate(

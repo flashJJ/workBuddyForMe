@@ -3,7 +3,7 @@ import type { MeetingServiceDeps, MeetingKnowledgeContext } from '../meeting-typ
 
 interface Budget { remaining: number }
 
-export function consumeKnowledgeBudget(
+function consumeKnowledgeBudget(
   deps: MeetingServiceDeps,
   budget: Budget,
   identity: { meetingId: string; speakerId: string; turnId?: string; revision?: number },

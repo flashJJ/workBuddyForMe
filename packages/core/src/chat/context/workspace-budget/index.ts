@@ -4,7 +4,7 @@ import { estimateTokens, truncateToTokens } from '../context-budget';
  * v5.3 记忆配额分配：约束 > 已验证规则 > 结构化记忆 > dashboard/目录 > 工作区片段。
  * 只做 token 裁剪，不改变注入顺序。
  */
-export interface WorkspaceBudgetInput {
+interface WorkspaceBudgetInput {
   memoryCap: number;
   constraintBlock?: string | null;
   rulesBlock?: string | null;
@@ -13,7 +13,7 @@ export interface WorkspaceBudgetInput {
   workspaceSnippetsBlock?: string | null;
 }
 
-export interface WorkspaceBudgetResult {
+interface WorkspaceBudgetResult {
   constraintBlock: string | null;
   rulesBlock: string | null;
   memoryBlock: string | null;

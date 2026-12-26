@@ -13,7 +13,7 @@ import { applyMemoryIntent } from '../../memory/intent-memory';
  * 放在检索与装配之前，保证「忘掉」先于召回、「记住」本轮即可被引用。
  */
 
-export interface IntentStageParams {
+interface IntentStageParams {
   deps: ServiceDeps;
   assistant: Assistant;
   memory: MemoryService;
@@ -26,7 +26,7 @@ export interface IntentStageParams {
   signal?: AbortSignal;
 }
 
-export interface IntentStageResult {
+interface IntentStageResult {
   intent: TurnIntent;
   notices: MemoryNotice[];
 }

@@ -55,7 +55,7 @@ export function extractNumericTokens(text: string): string[] {
   return [...found];
 }
 
-export interface FidelityResult {
+interface FidelityResult {
   passed: boolean;
   /** 原文出现但摘要结果中缺失的数字/日期 */
   missing: string[];

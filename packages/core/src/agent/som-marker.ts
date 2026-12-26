@@ -25,7 +25,7 @@ export interface SomMeta {
   scaleFactor: number;
 }
 
-export interface SomEntry {
+interface SomEntry {
   /** 编号（1-based，模型选择输出此编号） */
   number: number;
   /** 标签：UIA 控件名+类型；网格兜底为空字符串 */
@@ -38,14 +38,14 @@ export interface SomEntry {
   source: 'uia' | 'grid';
 }
 
-export interface SomInput {
+interface SomInput {
   /** UIA 控件清单（缺省/空数组均触发网格兜底） */
   uiaElements?: readonly UiaElement[];
   /** 截图元数据（成品图尺寸 + 源区域 + 缩放比） */
   meta: SomMeta;
 }
 
-export interface SomOutput {
+interface SomOutput {
   entries: SomEntry[];
   /** 注入决策上下文的坐标表文本（已截断） */
   entriesText: string;

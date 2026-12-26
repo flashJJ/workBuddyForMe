@@ -11,7 +11,7 @@ import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createMeetingService } from './meeting-service';
 import type { MeetingEvent, MeetingService, MeetingServiceDeps, MeetingSpeaker } from './meeting-types';
 
-export interface TestMember {
+interface TestMember {
   id: string;
   name: string;
 }
@@ -32,7 +32,7 @@ export async function waitTurnDone(service: MeetingService, meetingId: string): 
   if (service.isActive(meetingId)) throw new Error('会议轮次未在 5s 内结束');
 }
 
-export interface LastRequest {
+interface LastRequest {
   memberId: string;
   system: string;
   userContent: string;

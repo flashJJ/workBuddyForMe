@@ -7,7 +7,7 @@ import { parseDocxDocument, parseOfficeText } from './office-parser';
 import { parsePagedTextDocument, parseTextDocument } from './text-parser';
 import type { ParsedDocument } from './types';
 
-export interface DocumentFixture {
+interface DocumentFixture {
   id: string;
   /** 覆盖 8 份验收 fixture：多栏 PDF / 合同 / 财报表格 / 扫描页 / MD / DOCX / PPTX / 无结构文本 */
   description: string;
@@ -28,7 +28,7 @@ interface PdfItemSpec {
 }
 
 /** 构造 pdfjs TextItem 形状；width 按字号与字符数估算，供列间距判断 */
-export function pdfItems(specs: readonly PdfItemSpec[]): unknown[] {
+function pdfItems(specs: readonly PdfItemSpec[]): unknown[] {
   return specs.map((spec) => {
     const size = spec.size ?? 11;
     return {

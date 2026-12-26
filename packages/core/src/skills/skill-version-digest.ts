@@ -15,7 +15,7 @@ interface DigestState {
   tooLarge: boolean;
 }
 
-export interface DirectoryDigest {
+interface DirectoryDigest {
   checksum: string;
   sizeBytes: number;
 }

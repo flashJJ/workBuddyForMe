@@ -9,7 +9,7 @@ import type { ToolResult } from './types';
  * 不读全局状态、不改写 summary/output 原字段。
  */
 
-export type CompactSource = 'builtin' | 'mcp' | 'flow' | 'computer';
+type CompactSource = 'builtin' | 'mcp' | 'flow' | 'computer';
 
 export interface CompactOptions {
   /** 本条工具消息允许占用的 token 预算（context-budget 装配时下发） */
@@ -20,7 +20,7 @@ export interface CompactOptions {
   toolName: string;
 }
 
-export type CompactStrategy =
+type CompactStrategy =
   | 'passthrough'
   | 'knowledge'
   | 'json-sampled'

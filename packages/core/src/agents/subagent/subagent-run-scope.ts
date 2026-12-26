@@ -9,7 +9,7 @@ export interface SubagentPendingRun {
   runScope?: RunControlScope;
 }
 
-export interface SubagentRunControlDeps {
+interface SubagentRunControlDeps {
   desktopRunControl?: DesktopRunControlRegistry;
   cancelRunTickets?: (runId: string, runGeneration?: number) => void;
   approvals: ApprovalRegistry;

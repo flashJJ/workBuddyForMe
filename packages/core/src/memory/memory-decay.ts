@@ -38,18 +38,18 @@ const DECAY_META_KEY = 'memory_decay_last_run_at';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 使用频次分：从未召回仍有基础保留值，召回越多越抗衰 */
-export function memoryUsageScore(recallCount: number): number {
+function memoryUsageScore(recallCount: number): number {
   return Math.min(1, MEMORY_DECAY_USAGE_BASE + MEMORY_DECAY_USAGE_STEP * Math.max(0, recallCount));
 }
 
-export function memoryAgeDays(memory: Memory, now: Date): number {
+function memoryAgeDays(memory: Memory, now: Date): number {
   const created = Date.parse(memory.createdAt);
   if (Number.isNaN(created)) return 0;
   return Math.max(0, (now.getTime() - created) / DAY_MS);
 }
 
 /** 年龄分档阈值：年龄不足 30 天返回 null（永不因衰减归档） */
-export function decayThreshold(ageDays: number): number | null {
+function decayThreshold(ageDays: number): number | null {
   if (ageDays < MEMORY_DECAY_MIN_AGE_DAYS) return null;
   const tier =
     MEMORY_DECAY_TIERS.find((item) => ageDays < item.maxAgeDays) ??
@@ -57,13 +57,13 @@ export function decayThreshold(ageDays: number): number | null {
   return tier.threshold;
 }
 
-export function decayScore(memory: Memory, now: Date): number {
+function decayScore(memory: Memory, now: Date): number {
   const score = memory.importance * recencyScore(memory, now) * memoryUsageScore(memory.recallCount);
   return Math.round(score * 10000) / 10000;
 }
 
 /** 是否应因衰减归档：按年龄段阈值比较 decay_score */
-export function shouldArchiveByDecay(memory: Memory, now: Date): boolean {
+function shouldArchiveByDecay(memory: Memory, now: Date): boolean {
   const threshold = decayThreshold(memoryAgeDays(memory, now));
   if (threshold === null) return false;
   return decayScore(memory, now) < threshold;

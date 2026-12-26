@@ -6,7 +6,7 @@ import { normalizeToolAction } from './normalize-action';
 
 /** v0.7 M2 窗口 / UIA / 应用启动工具组（window_list、uia_list 为 read 级，window_focus、app_launch 为 danger） */
 
-export function createWindowListTool(client: ComputerChannelClient): Tool {
+function createWindowListTool(client: ComputerChannelClient): Tool {
   return {
     name: 'window_list',
     description: '列出当前所有可见顶层窗口（标题、进程名、物理像素矩形、是否前台）。用于定位目标应用窗口。',
@@ -32,7 +32,7 @@ export function createWindowListTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createUiaListTool(client: ComputerChannelClient): Tool {
+function createUiaListTool(client: ComputerChannelClient): Tool {
   return {
     name: 'uia_list',
     description:
@@ -73,7 +73,7 @@ export function createUiaListTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createWindowFocusTool(client: ComputerChannelClient): Tool {
+function createWindowFocusTool(client: ComputerChannelClient): Tool {
   return {
     name: 'window_focus',
     description: '把指定窗口激活到前台（最小化则还原）。按标题子串或句柄指定，句柄可先用 window_list 获取。',
@@ -102,7 +102,7 @@ export function createWindowFocusTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createAppLaunchTool(client: ComputerChannelClient): Tool {
+function createAppLaunchTool(client: ComputerChannelClient): Tool {
   return {
     name: 'app_launch',
     description: '启动本机应用程序（如 notepad）。target 为可执行文件名或完整路径；args 为启动参数（逐个传递，不经过 shell）。',

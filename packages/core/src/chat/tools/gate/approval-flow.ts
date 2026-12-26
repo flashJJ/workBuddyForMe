@@ -15,7 +15,7 @@ import {
 } from './gate-desktop-binding';
 import type { ToolConfirmationDetails, ToolGateParams, ToolGateResult } from '../tool-gate-types';
 
-export interface GateAuditBase {
+interface GateAuditBase {
   actor: 'agent';
   tool: string;
   runId: string | null;
@@ -108,7 +108,7 @@ export function openApprovalChannel(input: {
   return decisionPromise;
 }
 
-export type ApprovedExecution =
+type ApprovedExecution =
   | { kind: 'allow'; result: ToolGateResult }
   | { kind: 'binding-drift'; message: string };
 

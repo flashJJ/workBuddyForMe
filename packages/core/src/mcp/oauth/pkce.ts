@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 /** v2.24：OAuth PKCE / state 生成与授权 URL 构造（无第三方依赖） */
-export interface PkcePair {
+interface PkcePair {
   verifier: string;
   challenge: string;
 }
@@ -25,7 +25,7 @@ export function createPkcePair(): PkcePair {
   return { verifier, challenge };
 }
 
-export interface AuthorizationUrlInput {
+interface AuthorizationUrlInput {
   authorizationEndpoint: string;
   clientId: string;
   redirectUri: string;

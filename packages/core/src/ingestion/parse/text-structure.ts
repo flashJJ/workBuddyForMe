@@ -92,7 +92,7 @@ export function assemblePlainText(raw: string): StructuredText {
 }
 
 /** 单个分片的坐标结果；无法映射时页/段均为 null（不阻断落库） */
-export interface ChunkCoordinate {
+interface ChunkCoordinate {
   pageNo: number | null;
   paragraphNo: number | null;
 }

@@ -1,7 +1,7 @@
 import { ApiError } from '@wbfm/shared/errors';
 
 /** OOXML 解压后总体积上限：上传压缩包 ≤10MB，正常文档远低于此值 */
-export const OFFICE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
+const OFFICE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 
 const EOCD_SIG = 0x06054b50;
 const CENTRAL_SIG = 0x02014b50;

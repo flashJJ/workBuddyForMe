@@ -6,7 +6,7 @@ import { isTerminalSubagentRun, subagentWorkSignal } from './subagent-signal';
 /** 仓储类型（database 包未导出该别名，这里从工厂推导） */
 type SubagentRunRepo = ReturnType<typeof createSubagentRunRepository>;
 
-export interface InternalFailureDeps {
+interface InternalFailureDeps {
   repo: SubagentRunRepo;
   pending: Map<string, unknown>;
   notifySettled(run: SubagentRunView): void;

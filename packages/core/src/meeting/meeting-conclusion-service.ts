@@ -23,7 +23,7 @@ import {
   splitTranscript,
 } from './meeting-conclusion-protocol';
 
-export interface MeetingConclusionService {
+interface MeetingConclusionService {
   getConclusion(meetingId: string): MeetingConclusionView;
   generateConclusion(meetingId: string): Promise<MeetingConclusionView>;
   updateConclusion(meetingId: string, input: MeetingConclusionUpdateInput): MeetingConclusionView;
@@ -36,7 +36,7 @@ export interface MeetingConclusionService {
   ): MeetingActionItemRecord;
 }
 
-export interface MeetingConclusionServiceDeps {
+interface MeetingConclusionServiceDeps {
   repo: MeetingRepositoryForConclusion;
   requireMeeting: (meetingId: string) => MeetingRecord;
   listMessages: (meetingId: string) => MeetingMessageRecord[];

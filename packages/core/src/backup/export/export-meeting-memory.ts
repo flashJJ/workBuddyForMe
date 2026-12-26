@@ -6,7 +6,7 @@ import {
 } from '@wbfm/database';
 
 /** v6.20：会议记忆五份加法负载；候选接收者内嵌，不单独导出 candidate_grants。 */
-export interface MeetingMemoryExportCounts {
+interface MeetingMemoryExportCounts {
   settings: number;
   batches: number;
   candidates: number;

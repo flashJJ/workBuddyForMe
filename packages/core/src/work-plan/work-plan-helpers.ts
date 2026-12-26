@@ -8,8 +8,8 @@ import type {
   WorkPlanView,
 } from '@wbfm/shared/schemas';
 
-export const EDITABLE: WorkPlanStatus[] = ['draft', 'pending_review', 'rejected'];
-export const STEP_TERMINAL = new Set(['done', 'skipped', 'blocked']);
+const EDITABLE: WorkPlanStatus[] = ['draft', 'pending_review', 'rejected'];
+const STEP_TERMINAL = new Set(['done', 'skipped', 'blocked']);
 
 const STEP_RANK = { pending: 0, running: 1, done: 2, skipped: 2, blocked: 2 } as const;
 
@@ -76,7 +76,7 @@ export function assertReviewAction(
   }
 }
 
-export interface ActivePlanRepo {
+interface ActivePlanRepo {
   listGoals(conversationId: string): ConversationGoalView[];
   listPlans(conversationId?: string): WorkPlanView[];
   findActiveTodo(conversationId: string): WorkPlanView | null;

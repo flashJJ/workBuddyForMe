@@ -49,7 +49,7 @@ const NORMALIZE_ERROR_CODES: Record<DesktopActionErrorCode, string> = {
   trusted_context_unconsumed: 'TRUSTED_CONTEXT_UNCONSUMED',
 };
 
-export interface DesktopGateInput {
+interface DesktopGateInput {
   server: string;
   toolName: string;
   callId: string;
@@ -68,7 +68,7 @@ export interface DesktopGateInput {
   now: number;
 }
 
-export interface DesktopGateDenied {
+interface DesktopGateDenied {
   applicable: true;
   denied: {
     reasonCode: string;
@@ -96,7 +96,7 @@ export type DesktopGateResult =
   | DesktopGateDenied
   | DesktopGateEvaluated;
 
-export function isDesktopGateApplicable(server: string, toolName: string): boolean {
+function isDesktopGateApplicable(server: string, toolName: string): boolean {
   if (server === 'windows-mcp' || server === 'mcp:windows-mcp') return true;
   return server === 'builtin' && isDesktopWriteTool(toolName);
 }

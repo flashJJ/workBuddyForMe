@@ -10,7 +10,7 @@ import {
 } from '@wbfm/shared/schemas';
 
 /** v4.7 P1：续跑预算——沿用原上限，token 取剩余，轮次扣已用 */
-export function resumeBudget(source: AgentRunView): AgentBudget {
+function resumeBudget(source: AgentRunView): AgentBudget {
   return {
     maxRounds: Math.max(1, source.budget.maxRounds - source.roundNo),
     maxSteps: source.budget.maxSteps,

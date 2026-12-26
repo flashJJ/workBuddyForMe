@@ -11,11 +11,11 @@ import { toModelText } from '../i18n/system-text';
  */
 
 /** 历史步骤入模 token 预算（按字符粗估） */
-export const STEP_HISTORY_BUDGET_TOKENS = 1200;
+const STEP_HISTORY_BUDGET_TOKENS = 1200;
 /** 最近步骤逐条保留数 */
 export const STEP_HISTORY_KEEP_RECENT = 8;
 /** 首部步骤逐条保留数（任务目标/首个观察） */
-export const STEP_HISTORY_KEEP_FIRST = 2;
+const STEP_HISTORY_KEEP_FIRST = 2;
 
 /**
  * 按模型窗口解析历史步骤预算：
@@ -26,7 +26,7 @@ export function resolveStepHistoryBudget(contextWindow: number | null | undefine
   return resolveClampedBudget(contextWindow, 'stepHistory');
 }
 
-export interface CondenseStepHistoryOptions {
+interface CondenseStepHistoryOptions {
   budgetTokens?: number;
   keepRecent?: number;
   keepFirst?: number;

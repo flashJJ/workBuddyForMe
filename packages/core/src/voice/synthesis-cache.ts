@@ -1,11 +1,11 @@
 import type { SynthResult } from './voice-runtime-types';
 
 /** 短句合成缓存默认值：64 条 / 单条 80 字 / 约 8MB PCM */
-export const SYNTH_CACHE_MAX_ENTRIES = 64;
-export const SYNTH_CACHE_MAX_TEXT = 80;
-export const SYNTH_CACHE_MAX_SAMPLES = 2_000_000;
+const SYNTH_CACHE_MAX_ENTRIES = 64;
+const SYNTH_CACHE_MAX_TEXT = 80;
+const SYNTH_CACHE_MAX_SAMPLES = 2_000_000;
 
-export interface SynthesisCacheOptions {
+interface SynthesisCacheOptions {
   maxEntries?: number;
   maxTextLength?: number;
   maxSamples?: number;

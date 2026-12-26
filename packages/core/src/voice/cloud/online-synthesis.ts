@@ -3,7 +3,7 @@ import type { ResolvedCharacterVoice, VoiceSettings } from '@wbfm/shared/schemas
 import { requireAudio, type SynthResult } from '../voice-runtime-types';
 import type { VoiceCloudTts } from './voice-cloud-tts';
 
-export interface OnlineSynthesisInput {
+interface OnlineSynthesisInput {
   cloud: VoiceCloudTts;
   settings: VoiceSettings;
   selected: ResolvedCharacterVoice;

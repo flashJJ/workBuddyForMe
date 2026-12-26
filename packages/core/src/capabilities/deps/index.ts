@@ -15,7 +15,7 @@ import { compareCapabilityVersions } from '../upgrade-types';
  * 这里负责环检测、依赖优先顺序与健康报告。
  */
 
-export interface DependencyNode {
+interface DependencyNode {
   id: string;
   dependencies: ReadonlyArray<{ id: string; version?: string }>;
 }

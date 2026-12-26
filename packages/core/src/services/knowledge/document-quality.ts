@@ -6,7 +6,7 @@ import {
 
 /** v2.29 P0：文档质量事实（只陈述可核实状态，不做评分） */
 
-export type DocumentQualityFlag =
+type DocumentQualityFlag =
   | 'legacy-parse'
   | 'empty-structure'
   | 'missing-source'
@@ -14,12 +14,12 @@ export type DocumentQualityFlag =
   | 'low-confidence-table'
   | 'no-heading';
 
-export interface DocumentQualityTable {
+interface DocumentQualityTable {
   tableNo: number;
   confidence?: number;
 }
 
-export interface DocumentQualityInput {
+interface DocumentQualityInput {
   parseVersion: number;
   /** 原始文件是否仍保留（重解析的前提） */
   sourceRetained: boolean;

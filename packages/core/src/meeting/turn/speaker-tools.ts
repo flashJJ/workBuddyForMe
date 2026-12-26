@@ -2,7 +2,7 @@ import { meetingKnowledgeSearchInputSchema, meetingStoryRecallInputSchema } from
 import type { ToolCall } from '@wbfm/ai';
 import type { MeetingKnowledgeContext, MeetingStoryRecallContext, SpeakParams } from '../meeting-types';
 
-export const STORY_TOOL = {
+const STORY_TOOL = {
   type: 'function' as const,
   function: {
     name: 'story_recall',
@@ -45,11 +45,11 @@ export function meetingTools(params: SpeakParams) {
   ];
 }
 
-export function isZodError(error: unknown): boolean {
+function isZodError(error: unknown): boolean {
   return error instanceof Error && error.name === 'ZodError';
 }
 
-export interface ToolExecution {
+interface ToolExecution {
   output: string;
   refs?: import('@wbfm/shared/types').MeetingStoryRef[];
   knowledgeRefs?: import('@wbfm/shared/types').MeetingKnowledgeRef[];

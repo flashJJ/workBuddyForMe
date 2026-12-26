@@ -19,7 +19,7 @@ import type {
  * - 多个成功 end 记录候选，运行收敛后取拓扑序靠前者作为输出。
  */
 
-export interface ParallelRunInput {
+interface ParallelRunInput {
   compiled: CompiledFlow;
   ctx: FlowExecutionContext;
   handlers: FlowHandlerRegistry;

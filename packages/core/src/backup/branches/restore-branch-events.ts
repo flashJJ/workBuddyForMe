@@ -6,7 +6,7 @@
 import type { DatabaseInstance } from '@wbfm/database';
 import { createSessionEventRepository } from '@wbfm/database';
 
-export interface BranchEventRestoreCounts {
+interface BranchEventRestoreCounts {
   imported: number;
   skipped: number;
 }

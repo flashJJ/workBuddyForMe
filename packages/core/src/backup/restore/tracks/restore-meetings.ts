@@ -58,13 +58,13 @@ const messageRecordSchema = z.object({
   createdAt: isoSchema,
 });
 
-export interface V19TrackPayloads {
+interface V19TrackPayloads {
   stageScenes: unknown[];
   meetings: unknown[];
   meetingMessages: unknown[];
 }
 
-export interface V19RestoreCounts {
+interface V19RestoreCounts {
   stageScenes: { imported: number; skipped: number };
   meetings: { imported: number; skipped: number };
   meetingMessages: { imported: number; skipped: number };

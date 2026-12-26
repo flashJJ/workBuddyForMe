@@ -33,7 +33,7 @@ const SNAPSHOT_FILES = [
   'meetingMemoryGrants.json',
 ] as const;
 
-export type MeetingMemoryKind = 'settings' | 'batches' | 'candidates' | 'sources' | 'grants';
+type MeetingMemoryKind = 'settings' | 'batches' | 'candidates' | 'sources' | 'grants';
 export type MeetingMemoryCounts = Record<
   MeetingMemoryKind,
   { imported: number; skipped: number }

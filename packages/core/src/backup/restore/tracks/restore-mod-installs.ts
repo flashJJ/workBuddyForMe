@@ -10,7 +10,7 @@ import { modInstallRecordSchema, vrmAvatarSchema } from '@wbfm/shared/schemas';
 import { ApiError } from '@wbfm/shared/errors';
 import type { DatabaseInstance } from '@wbfm/database';
 
-export interface RefRestoreCounts {
+interface RefRestoreCounts {
   imported: number;
   skipped: number;
   /** 实际新写入的 VRM fileRef（供调用方拼悬空引用 warning） */

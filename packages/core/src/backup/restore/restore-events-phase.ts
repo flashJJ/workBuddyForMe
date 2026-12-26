@@ -18,12 +18,12 @@ import { restoreSelfTrack, selfTrackImported, selfTrackTotal } from './tracks/se
  * 处理旧档可选负载（角色卡/舞台会议/来源记忆/里程碑/mod/VRM/自我）的恢复、计数汇总与进度。
  */
 
-export type RestoreCountsResult = Omit<
+type RestoreCountsResult = Omit<
   BackupRestoreResult,
   'manifest' | 'warnings' | 'verification' | 'chain'
 >;
 
-export interface RestoreEventsPhaseParams {
+interface RestoreEventsPhaseParams {
   deps: ServiceDeps;
   files: Map<string, Buffer>;
   manifest: BackupManifest;

@@ -9,7 +9,7 @@ import type { SubagentRunServiceDeps } from './subagent-run-service-deps';
 
 type SubagentRunRepo = ReturnType<typeof createSubagentRunRepository>;
 
-export interface SubagentRunFinalizerParams {
+interface SubagentRunFinalizerParams {
   repo: SubagentRunRepo;
   pending: Map<string, SubagentPendingRun>;
   waiters: Map<string, Array<(run: SubagentRunView) => void>>;

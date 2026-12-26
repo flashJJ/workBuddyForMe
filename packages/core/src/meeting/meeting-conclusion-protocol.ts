@@ -7,7 +7,7 @@ import {
 /** 单次结论调用可携带的转录上限；超出先分块压缩 */
 export const CONCLUSION_TRANSCRIPT_MAX_CHARS = 24_000;
 /** 单块压缩预算 */
-export const CONCLUSION_CHUNK_CHARS = 8_000;
+const CONCLUSION_CHUNK_CHARS = 8_000;
 /** 最多压缩块数；更多时保留首尾并显式标注省略 */
 export const CONCLUSION_CHUNK_MAX = 6;
 
@@ -93,7 +93,7 @@ export function buildChunkUserPrompt(meeting: MeetingRecord, chunk: string): str
   return [`会议议题：${meeting.topic}`, `转录片段：`, chunk, '请压缩为要点。'].join('\n\n');
 }
 
-export type ParsedConclusion =
+type ParsedConclusion =
   | { ok: true; draft: MeetingConclusionDraft }
   | { ok: false; reason: 'no_json' | 'invalid_shape'; issues: string[] };
 

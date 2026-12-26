@@ -16,7 +16,7 @@ import { pruneWorkspaceRetention } from './workspace-retention';
 
 /** v5.4 工作区读写边界动作：diff、Markdown 导入、启动保留裁剪。 */
 
-export interface WorkspaceIoPort {
+interface WorkspaceIoPort {
   write(input: MemoryWorkspaceWriteInput): MemoryWorkspaceNode;
 }
 

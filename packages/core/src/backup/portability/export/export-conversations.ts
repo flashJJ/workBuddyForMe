@@ -9,7 +9,7 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 
-export interface ConversationsTrackPayload {
+interface ConversationsTrackPayload {
   json: string;
   entryCount: number;
   messageCount: number;

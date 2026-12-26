@@ -15,7 +15,7 @@ import { resolveRunRuntimeOverrides, type RunRuntimeOverrides } from './run-opti
  * v4.23/v5.0 启动恢复：queued 重新入队；在途运行按安全矩阵续跑或收敛 interrupted。
  * 拆出 run-service 以控行数；版本缺失/编译失败一律保持 interrupted，等人工重放。
  */
-export interface FlowRecoveryWiring {
+interface FlowRecoveryWiring {
   workflows: WorkflowRepository;
   runs: WorkflowRunRepository;
   endpoints?: WorkflowEndpointRepository;

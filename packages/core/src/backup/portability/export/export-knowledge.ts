@@ -9,7 +9,7 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 
-export interface KnowledgeTrackPayload {
+interface KnowledgeTrackPayload {
   json: string;
   knowledgeBaseCount: number;
   documentCount: number;

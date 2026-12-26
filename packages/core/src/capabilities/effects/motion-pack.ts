@@ -9,7 +9,7 @@ import {
 } from '@wbfm/motion';
 
 /** v4.0 M3：动效内容包 payload 文件名固定 */
-export const MOTION_PACK_ENTRY = 'payload/motion-pack.json';
+const MOTION_PACK_ENTRY = 'payload/motion-pack.json';
 
 export function readMotionPackPayload(packDir: string): MotionPackPayload {
   let raw: unknown;

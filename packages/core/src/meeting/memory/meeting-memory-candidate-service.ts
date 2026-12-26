@@ -31,7 +31,7 @@ import {
   summarizeCandidateCounts, validateCandidateEvidence,
 } from './candidate/candidate-support';
 
-export interface MeetingMemoryCandidateServiceDeps {
+interface MeetingMemoryCandidateServiceDeps {
   db: DatabaseInstance;
   requireMeeting: (meetingId: string) => MeetingRecord;
   getMemberName: (id: string) => string | null;

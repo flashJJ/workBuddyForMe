@@ -18,7 +18,7 @@ import { runProviderTurnWithToolFallback, type ProviderTurn } from '../tool-runn
  * - 单轮最多 MAX_MODEL_SWITCH_ATTEMPTS 次，且不会切换到当前模型自身；
  * - 切换本身通过 onSwitch 交给编排器写事件，正文不进入事件。
  */
-export interface ModelFallbackTurnParams {
+interface ModelFallbackTurnParams {
   target: ResolvedChatTarget;
   /** v4.19：按顺序尝试的备用模型候选（最多 5 个；已尝试的不重复） */
   fallbacks?: ResolvedChatTarget[];

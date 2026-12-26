@@ -104,7 +104,7 @@ export function unknownToolResult(name: string): ToolResult {
   };
 }
 
-export interface FetchDegradeTracker {
+interface FetchDegradeTracker {
   /** 本轮 fetch_webpage 各 URL 连续失败计数（跨工具轮共享） */
   failures: Map<string, number>;
   /** 记录降级 URL，并对本轮新降级项向 outgoing 追加一次收尾提示 */

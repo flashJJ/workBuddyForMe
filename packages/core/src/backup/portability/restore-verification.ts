@@ -23,7 +23,7 @@ import {
 } from '@wbfm/shared/backup';
 import type { BackupCounts } from '../export-types';
 
-export function zeroTrackCounts(): Record<BackupTrack, number> {
+function zeroTrackCounts(): Record<BackupTrack, number> {
   return {
     conversations: 0,
     knowledge: 0,
@@ -37,7 +37,7 @@ export function zeroTrackCounts(): Record<BackupTrack, number> {
 }
 
 /** manifest 声明条目（与 written/skipped 同口径） */
-export function declaredTrackCounts(manifest: BackupManifest): Record<BackupTrack, number> {
+function declaredTrackCounts(manifest: BackupManifest): Record<BackupTrack, number> {
   const t = manifest.tracks;
   return {
     conversations:
@@ -69,7 +69,7 @@ export function declaredTrackCounts(manifest: BackupManifest): Record<BackupTrac
 }
 
 /** 恢复计数 → 每轨条目数（与 declaredTrackCounts 同口径；v8 不计消息） */
-export function trackCountsFromResult(
+function trackCountsFromResult(
   counts: BackupCounts,
   includeMessages: boolean,
 ): Record<BackupTrack, number> {
@@ -91,7 +91,7 @@ export function trackCountsFromResult(
 }
 
 /** manifest 登记的附件 storagePath 中，归档内没有二进制的项 */
-export function missingAttachmentFiles(
+function missingAttachmentFiles(
   files: Map<string, Buffer>,
   binaries: Array<{ name: string }>,
 ): string[] {
@@ -115,7 +115,7 @@ export function missingAttachmentFiles(
 }
 
 /** 恢复后仍无引用的非产物附件数（产物行有 artifact 引用，此处兜底排除产物 MIME） */
-export function countUnreferencedAttachments(db: DatabaseInstance): number {
+function countUnreferencedAttachments(db: DatabaseInstance): number {
   const artifactMimes = Object.values(ARTIFACT_MIME_BY_FORMAT);
   const placeholders = artifactMimes.map(() => '?').join(', ');
   try {
@@ -156,7 +156,7 @@ export function buildPrecheckVerification(
   });
 }
 
-export interface RestoreVerificationInput {
+interface RestoreVerificationInput {
   manifest: BackupManifest;
   files: Map<string, Buffer>;
   binaries: Array<{ name: string }>;

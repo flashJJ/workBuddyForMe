@@ -7,7 +7,7 @@ import {
 
 /** v2.14：版本方向判定与降级 / 修复确认协议（纯函数，不触文件系统） */
 
-export interface UpgradeDirectionOptions {
+interface UpgradeDirectionOptions {
   currentVersion: string;
   confirmDowngrade?: boolean;
   expectedVersion?: string;

@@ -22,7 +22,7 @@ import {
   type BackupExportResult,
 } from '../../export-types';
 
-export interface FinalizeBackupExportInput {
+interface FinalizeBackupExportInput {
   deps: ServiceDeps;
   options: BackupExportOptions;
   files: Record<string, string>;

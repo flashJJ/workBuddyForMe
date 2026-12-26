@@ -12,7 +12,7 @@ import { DEFAULT_MOTION_CONTENT } from '@wbfm/motion';
 import type { MotionService } from '../../services/media/motion-service';
 
 /** v7.71 U6-2：统一内容包 payload 文件名固定 */
-export const CONTENT_PACK_ENTRY = 'payload/content-pack.json';
+const CONTENT_PACK_ENTRY = 'payload/content-pack.json';
 
 export function readContentPackPayload(packDir: string): ContentPackPayload {
   let raw: unknown;
@@ -33,7 +33,7 @@ export function readContentPackPayload(packDir: string): ContentPackPayload {
 }
 
 /** 当前宿主已登记的统一动作 ID：内置程序化 + 动作库 VRMA（含旧 motion: 别名）。 */
-export function collectRegisteredContentActions(
+function collectRegisteredContentActions(
   motions: Pick<MotionService, 'list'>,
 ): Set<string> {
   const actions = new Set<string>();

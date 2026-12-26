@@ -9,7 +9,7 @@ const SENSITIVE_KEY =
 const JSON_PAIR_RE = new RegExp(`("${SENSITIVE_KEY}"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, 'gi');
 const KV_PAIR_RE = new RegExp(`(\\b${SENSITIVE_KEY}\\b\\s*[:=]\\s*)([^\\s,;&}]+)`, 'gi');
 
-export function redactSensitiveText(text: string): string {
+function redactSensitiveText(text: string): string {
   if (!text) return text;
   return text
     .replace(JSON_PAIR_RE, '$1"***"')

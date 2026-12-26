@@ -13,7 +13,7 @@ import { TASK_CONTEXT_RECENT_MESSAGES } from './task-context-budget';
 /** 单条消息在上下文块内的最大字符数 */
 const MESSAGE_CLIP_CHARS = 400;
 
-export interface TaskContextSourcesParams {
+interface TaskContextSourcesParams {
   conversation: Conversation;
   goal: string;
   assistantId: string | null;

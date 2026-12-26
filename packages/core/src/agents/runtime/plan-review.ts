@@ -10,7 +10,7 @@ import type { SubtaskSpec } from '@wbfm/shared/schemas';
  * 简单问答/单步检索默认直接执行。
  */
 export const PLAN_REVIEW_BRIEF_THRESHOLD = 400;
-export const PLAN_REVIEW_ACCEPTANCE_THRESHOLD = 3;
+const PLAN_REVIEW_ACCEPTANCE_THRESHOLD = 3;
 
 export function needsPlanReview(subtask: SubtaskSpec): boolean {
   if (subtask.toolScopes?.includes('desktop')) return true;

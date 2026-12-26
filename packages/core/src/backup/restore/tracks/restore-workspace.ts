@@ -100,7 +100,7 @@ export interface WorkspaceBackupPayload {
   events: unknown[];
 }
 
-export interface WorkspaceRestoreCount {
+interface WorkspaceRestoreCount {
   imported: number;
   skipped: number;
 }

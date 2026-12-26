@@ -2,7 +2,7 @@ import { VOICE_MODELS, type VoiceModelKind, type VoiceModelSpec } from '@wbfm/vo
 import type { VoiceModelFileStatus, VoiceSettings } from '@wbfm/shared/schemas';
 import { listMissingModelFiles } from './voice-model-files';
 
-export interface ModelStatusDeps {
+interface ModelStatusDeps {
   settings: VoiceSettings;
   ttsSpecs: readonly VoiceModelSpec[];
   activeSpec: VoiceModelSpec;

@@ -9,7 +9,7 @@ import { createMemoryService } from '../../../memory/memory-service';
 
 /** v5.4：dreaming 对规则提出反驳复核（永不自动通过，确认后才标记 refuted）。 */
 
-export interface RuleRefuteInput {
+interface RuleRefuteInput {
   assistantId: string;
   memoryId: string;
   evidenceMessageIds: string[];

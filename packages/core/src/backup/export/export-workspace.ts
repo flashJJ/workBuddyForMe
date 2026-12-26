@@ -1,7 +1,7 @@
 import { createMemoryWorkspaceRepository, type DatabaseInstance } from '@wbfm/database';
 
 /** v5.3：events 轨的工作区负载（nodes/revisions/links/reviews/events）。 */
-export interface WorkspaceTrackPayload {
+interface WorkspaceTrackPayload {
   json: string;
   fileCount: number;
   revisionCount: number;

@@ -20,7 +20,7 @@ import { buildFakeVrma } from './capability-test-helpers';
 import { CAPABILITY_MANIFEST_FILE } from './manifest';
 
 /** v2.12：升级测试上下文（真实 DB + 真实技能/动作/工作流服务；MCP 用可控 mock） */
-export interface UpgradeTestContext {
+interface UpgradeTestContext {
   root: string;
   db: DatabaseInstance;
   skills: ReturnType<typeof createSkillService>;

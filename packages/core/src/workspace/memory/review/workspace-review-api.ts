@@ -5,7 +5,7 @@ import type { createWorkspaceReviewActions } from '../workspace-review-actions';
 import type { WorkspaceT2Reviews } from './workspace-t2-review';
 import type { MemoryT2Reviews } from './workspace-t2-memory';
 
-export type WorkspaceReviewActions = ReturnType<typeof createWorkspaceReviewActions>;
+type WorkspaceReviewActions = ReturnType<typeof createWorkspaceReviewActions>;
 
 type WorkspaceT2Requests = Pick<WorkspaceT2Reviews, 'requestBulkMerge' | 'requestCrossImport'> &
   Pick<MemoryT2Reviews, 'requestConstraintChange' | 'requestPinnedChange'>;

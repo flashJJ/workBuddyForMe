@@ -7,7 +7,7 @@ import type { ToolCall } from '@wbfm/ai';
 const PARALLEL_TOOL_NAMES = new Set(['web_search', 'fetch_webpage']);
 
 /** 与单轮抓取预算一致，避免并发瞬时把目标站点打满 */
-export const PARALLEL_TOOL_LIMIT = 3;
+const PARALLEL_TOOL_LIMIT = 3;
 
 function urlOf(call: ToolCall): string | null {
   if (call.function.name !== 'fetch_webpage') return null;

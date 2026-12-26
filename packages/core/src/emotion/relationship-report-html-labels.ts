@@ -2,7 +2,7 @@
  * 关系报告 HTML 的中英标签（M5 / G4）。
  * 从渲染器抽离以满足单文件行数门禁；key 由渲染器固定引用。
  */
-export type ReportHtmlLabels = Record<string, string>;
+type ReportHtmlLabels = Record<string, string>;
 
 export const ZH_REPORT_LABELS: ReportHtmlLabels = {
   title: '关系报告',

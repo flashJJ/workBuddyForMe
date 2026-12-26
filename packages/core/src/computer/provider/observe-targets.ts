@@ -22,7 +22,7 @@ import {
  * 仅负责通道读取、身份/前台复核与目标构建；授权门、代际登记与脱敏审计仍在 provider。
  */
 
-export interface ObserveTargetContext {
+interface ObserveTargetContext {
   channel: ObservationChannel;
   maxCandidates: number;
   ttlMs: number;

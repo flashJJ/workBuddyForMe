@@ -7,7 +7,7 @@ import { characterCardRecordSchema, type CharacterCardRecord } from '@wbfm/share
 import { ApiError } from '@wbfm/shared/errors';
 import { createCharacterCardRepository, type DatabaseInstance } from '@wbfm/database';
 
-export interface CardsRestoreCounts {
+interface CardsRestoreCounts {
   imported: number;
   skipped: number;
 }

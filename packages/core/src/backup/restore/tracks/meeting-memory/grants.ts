@@ -16,7 +16,7 @@ interface RestoreGrantsInput {
   counts: { imported: number; skipped: number };
 }
 
-export interface ParsedGrants {
+interface ParsedGrants {
   results: Array<{ raw: unknown; parsed: ReturnType<typeof meetingMemoryGrantSchema.safeParse> }>;
   complete: boolean;
   malformedMemoryIds: Set<string>;

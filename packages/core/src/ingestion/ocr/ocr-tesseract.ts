@@ -9,13 +9,13 @@ import { OcrEngineUnavailableError } from './ocr-errors';
  * - 未配置本地路径时按 tesseract.js 默认策略（首次使用从 CDN 下载到缓存目录）。
  */
 
-export interface TesseractRuntimeOptions {
+interface TesseractRuntimeOptions {
   corePath?: string;
   langPath?: string;
   cachePath?: string;
 }
 
-export interface TesseractSession {
+interface TesseractSession {
   /** 识别单页位图；返回纯文本 */
   recognize(png: Buffer): Promise<string>;
   /** 回收 WASM worker（超时/单页失败后必须终止，识别调用不可中断复用） */

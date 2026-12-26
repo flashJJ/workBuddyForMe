@@ -38,7 +38,7 @@ export function seedKnowledgeBase(db: DatabaseInstance, name: string) {
   return createKnowledgeRepository(db).create({ name, chunkSize: 300, chunkOverlap: 50 });
 }
 
-export interface SeedKnowledgeChunks {
+interface SeedKnowledgeChunks {
   ordinal: number;
   content: string;
   charStart: number;
@@ -47,7 +47,7 @@ export interface SeedKnowledgeChunks {
   paragraphNo?: number | null;
 }
 
-export interface SeedKnowledgeOptions {
+interface SeedKnowledgeOptions {
   name?: string;
   filename?: string;
   fileType?: string;

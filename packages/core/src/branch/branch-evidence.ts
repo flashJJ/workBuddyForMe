@@ -11,7 +11,7 @@ import type {
 } from '@wbfm/shared/types';
 import type { BranchRunResult } from './branch-runner';
 
-export type MessageTraceReader = {
+type MessageTraceReader = {
   listByConversation(conversationId: string, limit?: number): Message[];
 };
 

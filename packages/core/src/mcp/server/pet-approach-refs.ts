@@ -20,7 +20,7 @@ export interface PetApproachTargetRefResolver {
   redeem(ref: string): ApproachTargetRefRedeemResult;
 }
 
-export type ResolvedPetApproach =
+type ResolvedPetApproach =
   | { ok: true; target: PetApproachInput }
   | { ok: false; reason: string };
 

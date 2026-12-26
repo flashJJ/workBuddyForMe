@@ -100,7 +100,7 @@ type StoppedFinalize = (
   reason: 'policy_limit',
 ) => { run: TaskRunView; event: TaskLoopEvent };
 
-export function createRunRuntimeLimits(
+function createRunRuntimeLimits(
   deps: Pick<ServiceDeps, 'agentPolicy'>,
   run: TaskRunView,
 ): RuntimeLimits {
@@ -110,7 +110,7 @@ export function createRunRuntimeLimits(
   });
 }
 
-export function buildToolCatalog(
+function buildToolCatalog(
   runtime: Pick<ToolRuntime, 'resolveTool'>,
   allowedTools: string[],
 ): string[] {
@@ -122,7 +122,7 @@ export function buildToolCatalog(
     .filter((entry): entry is string => Boolean(entry));
 }
 
-export function createToolGovernanceContext(
+function createToolGovernanceContext(
   deps: Pick<ServiceDeps, 'agentPolicy' | 'audit'>,
   runId: string,
 ) {

@@ -12,7 +12,7 @@ interface RawRow {
   [key: string]: unknown;
 }
 
-export interface SelfTrackCounts {
+interface SelfTrackCounts {
   profiles: number;
   memories: number;
   desires: number;
@@ -21,7 +21,7 @@ export interface SelfTrackCounts {
   dates: number;
 }
 
-export interface SelfTrackPayload {
+interface SelfTrackPayload {
   json: string;
   counts: SelfTrackCounts;
 }

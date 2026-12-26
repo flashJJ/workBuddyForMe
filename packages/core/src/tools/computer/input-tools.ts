@@ -33,7 +33,7 @@ function degraded(summary: string): ToolResult {
   return { ok: true, output: DESKTOP_UNAVAILABLE_OUTPUT, summary };
 }
 
-export function createMouseMoveTool(client: ComputerChannelClient): Tool {
+function createMouseMoveTool(client: ComputerChannelClient): Tool {
   return {
     name: 'mouse_move',
     description: '把鼠标移动到屏幕指定坐标（物理像素）。通常作为点击前的定位步骤。',
@@ -56,7 +56,7 @@ export function createMouseMoveTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createMouseClickTool(client: ComputerChannelClient): Tool {
+function createMouseClickTool(client: ComputerChannelClient): Tool {
   return {
     name: 'mouse_click',
     description:
@@ -87,7 +87,7 @@ export function createMouseClickTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createMouseScrollTool(client: ComputerChannelClient): Tool {
+function createMouseScrollTool(client: ComputerChannelClient): Tool {
   return {
     name: 'mouse_scroll',
     description: '在当前鼠标位置滚动滚轮。dy 正数向上、负数向下（行数）；dx 正数向右、负数向左。',
@@ -109,7 +109,7 @@ export function createMouseScrollTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createKeyboardTypeTool(client: ComputerChannelClient): Tool {
+function createKeyboardTypeTool(client: ComputerChannelClient): Tool {
   return {
     name: 'keyboard_type',
     description:
@@ -133,7 +133,7 @@ export function createKeyboardTypeTool(client: ComputerChannelClient): Tool {
   };
 }
 
-export function createKeyboardPressTool(client: ComputerChannelClient): Tool {
+function createKeyboardPressTool(client: ComputerChannelClient): Tool {
   return {
     name: 'keyboard_press',
     description: `按下组合键（如 Ctrl+S 保存）。keys 为键名数组，可用键：${KEY_NAMES.slice(0, 16).join('/')}、f1-f12、a-z、0-9。`,

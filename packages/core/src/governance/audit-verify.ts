@@ -4,12 +4,12 @@ import { AUDIT_GENESIS_HASH } from '@wbfm/shared/schemas';
 
 /** v2.14：审计链重算（无副作用；调用方决定是否写回 audit_verified） */
 
-export interface AuditVerifySource {
+interface AuditVerifySource {
   count(): number;
   listAscending(afterSeq?: number, limit?: number): AuditEventRow[];
 }
 
-export interface AuditVerifyOptions {
+interface AuditVerifyOptions {
   /** 只校验最近 N 条（链头从首条 prev_hash 续起） */
   maxEvents?: number;
 }

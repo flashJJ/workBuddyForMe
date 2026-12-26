@@ -16,7 +16,7 @@ import type { createPendingConfirmations } from '../../services/task/pending-con
 import type { OrchestratorEvent } from '../base/types';
 
 /** 触发 artifact_write（write）工具调用；测试环境未装配产物服务，执行为零副作用失败结果 */
-export function dangerToolCallSse(): string {
+function dangerToolCallSse(): string {
   const head = {
     choices: [
       {

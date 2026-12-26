@@ -156,7 +156,7 @@ function agentOutcome(status: string, code: string | null): { outcome: Outcome; 
   return { outcome: 'running', failure: null };
 }
 
-export interface NormalizedWindow {
+interface NormalizedWindow {
   from: string;
   to: string;
   fromIso: string;

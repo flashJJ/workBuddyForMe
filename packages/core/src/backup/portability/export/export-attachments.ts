@@ -6,7 +6,7 @@ import {
   type DatabaseInstance,
 } from '@wbfm/database';
 
-export interface AttachmentsTrackPayload {
+interface AttachmentsTrackPayload {
   files: Record<string, string>;
   binaries: Array<{ name: string; data: Buffer }>;
   /** 归档内实际存在的附件文件数 */

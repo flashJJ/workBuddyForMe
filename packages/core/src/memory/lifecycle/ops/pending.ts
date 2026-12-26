@@ -10,7 +10,7 @@ export function createPendingRuleReader(
 }
 
 /** v5.5：对话内待确认规则（只读；仅本会话未验证且仍生效的规则） */
-export function listPendingRuleSuggestions(
+function listPendingRuleSuggestions(
   repo: Pick<MemoryRepository, 'listUnverifiedRulesByConversation'>,
   conversationId: string,
   limit = 3,

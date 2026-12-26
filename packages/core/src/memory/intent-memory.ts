@@ -8,7 +8,7 @@ import { extractMemoryCommand } from '../chat/context/intent';
  * - 忘掉：只归档不硬删（可恢复），逐条写审计事件；低相关/歧义时不动作。
  */
 
-export interface MemoryIntentParams {
+interface MemoryIntentParams {
   memory: MemoryService;
   assistantId: string;
   conversationId: string;

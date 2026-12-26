@@ -5,7 +5,7 @@ import { diffWorkspaceContent } from './workspace-diff';
 
 /** v5.4 工作区写入门槛：限额来自设置，超限返回当前值/上限/建议。 */
 
-export interface WorkspaceLimits {
+interface WorkspaceLimits {
   maxFileBytes: number;
   maxTotalBytes: number;
   maxFiles: number;

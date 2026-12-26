@@ -12,13 +12,13 @@ import type {
 } from '../meeting-types';
 import { runnerContextsCurrent } from '../turn/runner-turn-current';
 
-export type SpeakTurnOutcome =
+type SpeakTurnOutcome =
   | { kind: 'ok'; raw: string; storyRefs?: MeetingStoryRef[]; knowledgeRefs?: MeetingKnowledgeRef[] }
   | { kind: 'stale' }
   | { kind: 'aborted'; error: unknown }
   | { kind: 'speaker-error'; message: string };
 
-export interface SpeakTurnInput {
+interface SpeakTurnInput {
   deps: MeetingServiceDeps;
   meeting: MeetingRecord;
   speakerId: string;

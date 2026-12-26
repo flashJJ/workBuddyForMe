@@ -22,7 +22,7 @@ const INTENT_QUOTAS: Record<TurnIntentKind, ContextQuotas> = {
 /** 默认裁剪顺序：先压中段摘要/事实，再压记忆与证据；最近逐字恒最后 */
 const CLIP_ORDER = ['middle', 'memory', 'evidence', 'tail'] as const;
 
-export interface BuildContextPlanInput {
+interface BuildContextPlanInput {
   intent: TurnIntent;
   /** 模型上下文窗口；未知时由调用方传兜底预算 */
   contextWindow: number;
@@ -53,7 +53,7 @@ export function hasEvidenceCap(plan: ContextPlan | null | undefined): boolean {
 }
 
 /** 轻量回合阈值：高置信度的寒暄/澄清不需要技能提示词与已发布工作流声明 */
-export const LEAN_INTENT_MIN_CONFIDENCE = 0.7;
+const LEAN_INTENT_MIN_CONFIDENCE = 0.7;
 
 /**
  * 轻量回合判定：只裁剪「注入型内容」（技能提示词 + 已发布流程工具声明），

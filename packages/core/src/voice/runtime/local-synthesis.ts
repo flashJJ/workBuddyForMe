@@ -8,7 +8,7 @@ import type { ResolvedCharacterVoice, VoiceSettings } from '@wbfm/shared/schemas
 import type { VoiceCloudTts } from '../cloud/voice-cloud-tts';
 import { requireAudio, type SynthResult } from '../voice-runtime-types';
 
-export interface LocalSynthesisInput {
+interface LocalSynthesisInput {
   ensureLocal: () => Promise<TtsEngine>;
   cloud: VoiceCloudTts;
   settings: VoiceSettings;

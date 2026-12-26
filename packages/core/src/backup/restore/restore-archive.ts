@@ -8,7 +8,7 @@ import { backupManifestSchema, type BackupManifest } from '@wbfm/shared/backup';
 import { ApiError } from '@wbfm/shared/errors';
 import { openArchive } from '../portability/archive-cipher';
 
-export interface ExtractedArchive {
+interface ExtractedArchive {
   manifest: BackupManifest;
   files: Map<string, Buffer>;
   binaries: Array<{ name: string; data: Buffer }>;

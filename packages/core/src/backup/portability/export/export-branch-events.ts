@@ -11,7 +11,7 @@ import {
 
 const MAX_BRANCH_EVENTS_PER_BRANCH = 200;
 
-export interface BranchEventsPayload {
+interface BranchEventsPayload {
   json: string;
   count: number;
   truncated: boolean;

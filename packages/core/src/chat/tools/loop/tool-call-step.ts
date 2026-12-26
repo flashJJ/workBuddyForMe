@@ -128,7 +128,7 @@ export async function* prepareToolCall(
   };
 }
 
-export interface FinalizeToolCallParams extends ToolStepContext {
+interface FinalizeToolCallParams extends ToolStepContext {
   prepared: ReadyToolCall;
   result: ToolResult;
   substeps: ToolSubstep[];

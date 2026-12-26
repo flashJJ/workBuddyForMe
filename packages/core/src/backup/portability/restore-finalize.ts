@@ -15,7 +15,7 @@ import {
 } from './restore-post-write';
 import type { BackupCounts } from '../export-types';
 
-export interface RestoreFinalizeInput {
+interface RestoreFinalizeInput {
   db: ServiceDeps['db'];
   manifest: BackupManifest;
   files: Map<string, Buffer>;

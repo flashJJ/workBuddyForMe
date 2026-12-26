@@ -24,7 +24,7 @@ export interface RerankCandidate {
   blockKind?: string | null;
 }
 
-export interface RuleRerankWeights {
+interface RuleRerankWeights {
   /** 双通道同时命中 */
   bothChannels: number;
   /** 查询词覆盖率（命中词数 / 查询词数），按比例计入 */
@@ -37,7 +37,7 @@ export interface RuleRerankWeights {
   tableIntent: number;
 }
 
-export const DEFAULT_RERANK_WEIGHTS: RuleRerankWeights = {
+const DEFAULT_RERANK_WEIGHTS: RuleRerankWeights = {
   bothChannels: 0.15,
   coverage: 0.4,
   consecutivePhrase: 0.2,
@@ -45,12 +45,12 @@ export const DEFAULT_RERANK_WEIGHTS: RuleRerankWeights = {
   tableIntent: 0.2,
 };
 
-export interface RuleRerankOptions {
+interface RuleRerankOptions {
   /** 查询被判定为表格意图（detectTableIntent） */
   tableIntent?: boolean;
 }
 
-export interface ScoredCandidate {
+interface ScoredCandidate {
   chunkId: number;
   score: number;
   /** 命中的查询词（可观测/调试用） */

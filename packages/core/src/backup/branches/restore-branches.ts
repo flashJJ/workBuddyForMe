@@ -7,7 +7,7 @@ import type { DatabaseInstance } from '@wbfm/database';
 import type { BranchStatus } from '@wbfm/shared/types';
 import { branchEvidenceSchema, branchStatusSchema } from '@wbfm/shared/schemas';
 
-export interface BranchRestoreCounts {
+interface BranchRestoreCounts {
   imported: number;
   skipped: number;
 }

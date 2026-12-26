@@ -19,7 +19,7 @@ import { requireAudio, type SynthResult } from '../voice-runtime-types';
 import { synthesizeLocalWithEdgeFallback } from './local-synthesis';
 import { markVoiceHeard } from './voice-milestone';
 
-export interface RuntimeSynthesisHost {
+interface RuntimeSynthesisHost {
   db: DatabaseInstance;
   settingsRepo: SettingsRepository;
   getSettings: () => VoiceSettings;

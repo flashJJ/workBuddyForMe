@@ -14,7 +14,7 @@ export const EVENT_TYPES: MeetingMemoryEventType[] = [
   'summary', 'decision', 'commitment', 'relationship', 'preference',
 ];
 
-export interface CandidateRecipientScope {
+interface CandidateRecipientScope {
   requireMeeting: (meetingId: string) => MeetingRecord;
   getMemberName: (id: string) => string | null;
   isMemoryEnabled: (id: string) => boolean;

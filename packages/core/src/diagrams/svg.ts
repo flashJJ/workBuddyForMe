@@ -14,7 +14,7 @@ export const DIAGRAM_COLORS = {
   series: ['#bf4520', '#1f6f78', '#6b4c9a', '#b07d1a'],
 } as const;
 
-export const DIAGRAM_FONT =
+const DIAGRAM_FONT =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif';
 
 export const VIEW_BOX: Record<DiagramSize, { width: number; height: number }> = {
@@ -112,7 +112,7 @@ export function polylineEl(points: Array<[number, number]>, color: string, width
   return `<polyline points="${path}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`;
 }
 
-export function arrowDefs(): string {
+function arrowDefs(): string {
   return `<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="${DIAGRAM_COLORS.line}"/></marker></defs>`;
 }
 

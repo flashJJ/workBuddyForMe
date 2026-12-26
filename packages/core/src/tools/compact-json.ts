@@ -18,7 +18,7 @@ export const OMITTED_MARKER_KEY = '__omitted';
 const IDENTITY_KEY_RE =
   /(id|uid|uuid|code|no|num|index|status|state)$|编号|序号|索引|状态/i;
 
-export interface JsonSamplingStats {
+interface JsonSamplingStats {
   /** 数组省略的元素总数（跨所有层级） */
   omittedItems: number;
   /** 被裁剪的长字符串数 */
@@ -27,7 +27,7 @@ export interface JsonSamplingStats {
   sampledArrays: number;
 }
 
-export interface JsonCompactResult {
+interface JsonCompactResult {
   text: string;
   stats: JsonSamplingStats;
   /** 是否发生任何结构性删减/裁剪（用于 compacted 判定） */

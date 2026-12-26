@@ -2,17 +2,17 @@ import type { McpServerConfig } from '@wbfm/shared/types';
 import type { McpClient } from '../client';
 import { statusAfterProcessExit, type RegistryEntry } from '../registry-entry';
 
-export interface RegistryClientHooks {
+interface RegistryClientHooks {
   onToolsChanged: () => void;
   onClose: (detail: { code: number | null; signal: NodeJS.Signals | null }) => void;
 }
 
-export type RegistryClientFactory = (
+type RegistryClientFactory = (
   config: McpServerConfig,
   hooks: RegistryClientHooks,
 ) => McpClient;
 
-export async function refreshTools(entry: RegistryEntry): Promise<void> {
+async function refreshTools(entry: RegistryEntry): Promise<void> {
   if (!entry.client) return;
   const tools = await entry.client.listTools(entry.config.name);
   entry.tools = tools;

@@ -7,7 +7,7 @@
  * 免标定、对各路分数量纲不敏感，权重仅用于调节「路与路」的相对重要性。
  */
 
-export type RecallChannel = 'vec' | 'fts';
+type RecallChannel = 'vec' | 'fts';
 
 export interface ChannelHits {
   channel: RecallChannel;
@@ -59,7 +59,7 @@ export function reciprocalRankFusion(
   return [...acc.values()].sort(compareFused);
 }
 
-export interface DiversifyOptions {
+interface DiversifyOptions {
   /** 每个文档最多保留的片段数（默认 3），超出按融合分保留前面的 */
   maxPerDoc: number;
 }

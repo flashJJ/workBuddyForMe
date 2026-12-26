@@ -10,7 +10,7 @@ import {
 } from '@wbfm/shared/schemas';
 
 /** v4.4 M3：壁纸包 payload 文件名固定 */
-export const WALLPAPER_PACK_ENTRY = 'payload/wallpaper-pack.json';
+const WALLPAPER_PACK_ENTRY = 'payload/wallpaper-pack.json';
 
 const CONTENT_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -68,7 +68,7 @@ export function readWallpaperAsset(packDir: string, file: string): Buffer {
 }
 
 /** 启用前校验：资源存在、在包目录内、单文件与合计不超预算 */
-export function assertWallpaperAssets(packDir: string, payload: WallpaperPackPayload): void {
+function assertWallpaperAssets(packDir: string, payload: WallpaperPackPayload): void {
   let total = 0;
   for (const item of payload.backgrounds) {
     const target = resolveAssetPath(packDir, item.file);

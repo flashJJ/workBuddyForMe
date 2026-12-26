@@ -7,7 +7,7 @@ import type {
 
 /** v2.6 M5：运行报告的 Markdown / CSV 渲染（纯函数，便于单测与复用） */
 
-export type RunEvidenceExportFormat = 'markdown' | 'csv';
+type RunEvidenceExportFormat = 'markdown' | 'csv';
 
 function formatDuration(ms: number | null): string {
   if (ms === null) return '—';

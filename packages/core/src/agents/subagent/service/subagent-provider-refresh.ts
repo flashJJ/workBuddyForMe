@@ -8,7 +8,7 @@ import type { SubagentPendingRun } from '../subagent-run-scope';
  * v2.11：按设置重建本地 CLI 外部代理提供方（从 subagent-run-service 拆出守行数门禁）。
  * 关闭即取消在途运行；配置签名不变时不重建。
  */
-export interface SubagentProviderRefreshParams {
+interface SubagentProviderRefreshParams {
   settings: { get(): AppSettings };
   providers: SubagentProviderRegistry;
   pending: Map<string, SubagentPendingRun>;

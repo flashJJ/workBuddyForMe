@@ -16,7 +16,7 @@ import type { SkillsTrackPayload } from '../restore-post-write';
 import type { BackupCounts } from '../../export-types';
 import { recordRestoreSegment } from './backup-registry';
 
-export interface RestoreFinishInput {
+interface RestoreFinishInput {
   db: DatabaseInstance;
   manifest: BackupManifest;
   files: Map<string, Buffer>;

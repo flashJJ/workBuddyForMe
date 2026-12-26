@@ -13,7 +13,7 @@ import { createIngestionPipeline } from '../ingestion/ingestion-pipeline';
 
 const encoder = new TextEncoder();
 
-export interface RetrievalSeederInput {
+interface RetrievalSeederInput {
   db: DatabaseInstance;
   cipher: SecretCipher;
   fetchMock: ReturnType<typeof vi.fn>;

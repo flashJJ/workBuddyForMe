@@ -18,19 +18,19 @@ import {
 } from '../branch-limits';
 import type { BranchRunResult } from '../branch-runner';
 
-export type BranchFinalStatus = BranchRunResult['status'] | 'budget_exceeded';
+type BranchFinalStatus = BranchRunResult['status'] | 'budget_exceeded';
 
-export interface BranchPatchRepo {
+interface BranchPatchRepo {
   get(id: string): ConversationBranch | null;
   patch(id: string, patch: PatchBranchInput): ConversationBranch | null;
 }
 
-export interface BranchEvidenceFor {
+interface BranchEvidenceFor {
   (branch: ConversationBranch, result: BranchRunResult, status?: BranchFinalStatus): BranchEvidence;
 }
 
 /** 结算时熔断：成功结果若使会话树越过 Token 上限，改判预算超限（v2.22）。 */
-export function resolveFinalOutcome(
+function resolveFinalOutcome(
   result: BranchRunResult,
   limits: BranchLimits,
   usage: { usedTokens: number; reservedTokens: number },

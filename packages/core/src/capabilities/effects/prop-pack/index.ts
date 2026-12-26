@@ -14,10 +14,10 @@ import {
 } from '@wbfm/shared/schemas';
 
 /** v4.3 M3：道具包 payload 文件名固定 */
-export const PROP_PACK_ENTRY = 'payload/prop-pack.json';
+const PROP_PACK_ENTRY = 'payload/prop-pack.json';
 /** v6.13 M1：道具包可附带场景组与客串角色卡（同目录、可选） */
-export const SCENE_SET_PACK_ENTRY = 'payload/scene-sets.json';
-export const GUEST_PACK_ENTRY = 'payload/guests.json';
+const SCENE_SET_PACK_ENTRY = 'payload/scene-sets.json';
+const GUEST_PACK_ENTRY = 'payload/guests.json';
 
 export function readPropPackPayload(packDir: string): PropPackPayload {
   let raw: unknown;

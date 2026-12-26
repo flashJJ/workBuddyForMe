@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 /** Edge Read Aloud 只接受 MP3 / WebM / Ogg；这里用 MP3 再由 mpg123 WASM 解码成 PCM */
-export const EDGE_OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
+const EDGE_OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 
 export function buildConfigMessage(): string {
   const payload = JSON.stringify({
