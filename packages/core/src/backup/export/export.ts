@@ -11,6 +11,7 @@ import {
 } from '@wbfm/database';
 import { filterBranchEvents, serializeBranchEvents } from '../portability/export/export-branch-events';
 import { serializeConversationsTrack } from '../portability/export/export-conversations';
+import { serializeProjectsTrack } from '../portability/export/export-projects';
 import { serializeKnowledgeTrack } from '../portability/export/export-knowledge';
 import { filterEmotionFile, filterEventsFiles, eventsTotal, filterTasksFiles } from '../portability/export/incremental-filter';
 import { serializeTasksTrack } from './export-tasks-track';
@@ -82,6 +83,10 @@ export async function exportBackup(
       since,
     );
     files['conversations.json'] = payload.json;
+    // v7.40：项目随 conversations 轨（可选文件；旧归档缺文件按空数组）
+    const projects = serializeProjectsTrack(deps.db, since);
+    files['projects.json'] = projects.json;
+    manifestPartial.conversations.projectCount = projects.count;
     // v2.21：分支关联随 conversations 轨（可选文件；旧归档缺文件按空数组）
     const branchRows = createConversationBranchRepository(deps.db)
       .listAll()
@@ -98,8 +103,8 @@ export async function exportBackup(
     manifestPartial.conversations.messageCount = payload.messageCount;
     reporter.record(
       'conversations',
-      payload.entryCount + payload.messageCount + branchRows.length + branchEvents.count,
-      payloadBytes(files, ['conversations.json', 'branches.json', 'branch-events.json']),
+      payload.entryCount + payload.messageCount + projects.count + branchRows.length + branchEvents.count,
+      payloadBytes(files, ['conversations.json', 'projects.json', 'branches.json', 'branch-events.json']),
     );
     onProgress?.({ track: 'conversations', processed: payload.entryCount, total: payload.entryCount });
   }

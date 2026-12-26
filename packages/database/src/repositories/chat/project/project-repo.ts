@@ -79,6 +79,14 @@ export function createProjectRepository(db: DatabaseInstance) {
       return row ? mapProject(row) : null;
     },
 
+    /** v7.40：备份导出用，全量读取（含归档项目） */
+    listAll(): Project[] {
+      const rows = db
+        .prepare(`SELECT * FROM projects ORDER BY created_at ASC, id ASC`)
+        .all() as ProjectRow[];
+      return rows.map(mapProject);
+    },
+
     listWithStats(options: { includeArchived?: boolean } = {}): ProjectSummary[] {
       const rows = db
         .prepare(`${SUMMARY_SELECT} WHERE (? = 1 OR p.archived_at IS NULL)`)

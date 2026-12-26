@@ -1,11 +1,14 @@
+import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createAssistantRepository,
   createConversationRepository,
   createDatabase,
+  createMessageRepository,
   createProjectRepository,
   type DatabaseInstance,
 } from '../../../index';
+import { applyMigrations } from '../../../migrations/runner';
 
 function makeAssistant(db: DatabaseInstance) {
   return createAssistantRepository(db).create({
@@ -101,5 +104,45 @@ describe('project 仓储与 v7.40 会话查询', () => {
     expect(convos.setArchivedAt(c1.id, '2026-12-05T00:00:00.000Z')!.archivedAt).toBe(
       '2026-12-05T00:00:00.000Z',
     );
+  });
+
+  it('删除项目解绑会话但保留消息；直接删项目行由外键置空', () => {
+    const assistant = makeAssistant(db);
+    const projects = createProjectRepository(db);
+    const convos = createConversationRepository(db);
+    const msgs = createMessageRepository(db);
+    const p1 = projects.create({ name: 'P1' });
+    const p2 = projects.create({ name: 'P2' });
+    const c1 = convos.create({ assistantId: assistant.id, projectId: p1.id });
+    const c2 = convos.create({ assistantId: assistant.id, projectId: p2.id });
+    msgs.add({ conversationId: c1.id, role: 'user', content: '保留消息', status: 'completed' });
+
+    expect(projects.remove(p1.id)).toEqual({ deleted: true, unbound: 1 });
+    expect(msgs.listByConversation(c1.id)).toHaveLength(1);
+    expect(convos.findById(c1.id)?.projectId).toBeNull();
+
+    db.prepare('DELETE FROM projects WHERE id = ?').run(p2.id);
+    expect(convos.findById(c2.id)?.projectId).toBeNull();
+  });
+
+  it('旧库 74→75 升级后旧会话经仓储读取为未分组 / 未置顶 / 未归档', () => {
+    const raw = new Database(':memory:');
+    applyMigrations(raw, 74);
+    raw.pragma('foreign_keys = OFF');
+    raw
+      .prepare(
+        `INSERT INTO conversations (id, assistant_id, title, kind, created_at, updated_at)
+         VALUES ('old-c', 'a-1', '旧会话', 'work', '2026-01-01 00:00:00', '2026-01-01 00:00:00')`,
+      )
+      .run();
+    raw.pragma('foreign_keys = ON');
+    expect(applyMigrations(raw, 75).applied).toEqual([75]);
+    expect(createConversationRepository(raw).findById('old-c')).toMatchObject({
+      title: '旧会话',
+      projectId: null,
+      pinned: false,
+      archivedAt: null,
+    });
+    raw.close();
   });
 });

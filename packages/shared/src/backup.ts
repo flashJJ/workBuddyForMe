@@ -21,7 +21,9 @@ export type {
  * 归档根目录包含 manifest.json（下述 schema） + 四轨道 JSON 文件 + 可选附件二进制。
  *
  * 版本演进：backup_schema_version 单调递增；恢复端按版本探测走迁移适配器链。
- * 当前版本：14（v7.1 会议设置增加故事回忆开关、消息增加来源引用；v13 及更早缺省关闭/空引用）。
+ * 当前版本：16（v7.40 项目成册：projects 随 conversations 轨 projects.json，会话带
+ * projectId/pinned/archivedAt；schema 15 及更早缺省 projects=[]、未分组/未置顶/未归档）。
+ * v14（v7.1 会议设置增加故事回忆开关、消息增加来源引用；v13 及更早缺省关闭/空引用）。
  * v13（v7.0 新增故事回顾/来源；v12 及更早缺文件按空数组恢复）。
  * v12（v6.21 新增故事事件/线索/迁移标记；v11 及更早缺文件按空数组恢复）。
  * v11（v6.20 新增会议记忆设置/批次/候选及候选接收者/来源/正式授权；
@@ -188,6 +190,8 @@ export const backupPrecheckSchema = z.object({
     memories: z.number().int().min(0),
     meetingConclusions: z.number().int().min(0),
     meetingActionItems: z.number().int().min(0),
+    /** v7.40：项目条数（随 conversations 轨 projects.json；schema 15 及更早为 0） */
+    projects: z.number().int().min(0).optional(),
     /** v2.21：分支关联条数（随 conversations 轨；v2.20 及更早为 0） */
     branches: z.number().int().min(0),
     /** v2.22：分支事件条数（随 conversations 轨；v2.21 及更早为 0） */

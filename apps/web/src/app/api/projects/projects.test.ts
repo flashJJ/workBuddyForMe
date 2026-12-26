@@ -2,14 +2,14 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type DatabaseInstance } from '@wbfm/database';
+import { createDatabase, createMessageRepository, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher } from '@wbfm/core/secrets';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
 import { GET as listProjects, POST as createProject } from './route';
 import { GET as getProject, PATCH as patchProject, DELETE as deleteProject } from './[id]/route';
 import { GET as listConversations, POST as createConversation } from '../conversations/route';
-import { PATCH as patchConversation } from '../conversations/[id]/route';
+import { GET as getConversation, PATCH as patchConversation } from '../conversations/[id]/route';
 import { POST as streamChat } from '../chat/stream/route';
 
 const jsonRequest = (body: unknown, method = 'POST', url = 'http://127.0.0.1/x') =>
@@ -53,6 +53,12 @@ describe('项目与会话归属路由（v7.40 M1）', () => {
     expect(convRes.status).toBe(201);
     const conversation = (await convRes.json()).data;
     expect(conversation.projectId).toBe(project.id);
+    createMessageRepository(db).add({
+      conversationId: conversation.id,
+      role: 'user',
+      content: '项目消息',
+      status: 'completed',
+    });
 
     const fetched = await getProject(new Request('http://x'), {
       params: Promise.resolve({ id: project.id }),
@@ -74,6 +80,11 @@ describe('项目与会话归属路由（v7.40 M1）', () => {
     expect((await removed.json()).data).toEqual({ id: project.id, unbound: 1 });
     const after = await listConversations(new Request('http://x/api/conversations?kind=work&projectId=none'));
     expect((await after.json()).data.map((c: { id: string }) => c.id)).toContain(conversation.id);
+    const detail = await getConversation(new Request('http://x'), {
+      params: Promise.resolve({ id: conversation.id }),
+    });
+    expect((await detail.json()).data.projectId).toBeNull();
+    expect(createMessageRepository(db).listByConversation(conversation.id)).toHaveLength(1);
   });
 
   it('会话 PATCH 移动项目 / 置顶 / 归档；空名称与不存在项目 422', async () => {
@@ -127,5 +138,11 @@ describe('项目与会话归属路由（v7.40 M1）', () => {
       jsonRequest({ assistantId, content: 'hi', projectId: 'missing-project' }),
     );
     expect(missingStream.status).toBe(404);
+
+    const missingPatch = await patchConversation(
+      jsonRequest({ projectId: 'missing-project' }, 'PATCH'),
+      { params: Promise.resolve({ id: conversation.id }) },
+    );
+    expect(missingPatch.status).toBe(422);
   });
 });

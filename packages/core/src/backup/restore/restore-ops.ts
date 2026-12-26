@@ -83,6 +83,10 @@ interface ConvEntry {
     stagePlan?: unknown;
     /** v6.3：会话类型；旧归档缺省 work */
     kind?: 'work' | 'pet';
+    /** v7.40：项目归属 / 置顶 / 归档（旧归档缺省未分组 / 未置顶 / 未归档） */
+    projectId?: string | null;
+    pinned?: boolean;
+    archivedAt?: string | null;
     createdAt: string;
     updatedAt: string;
   };
@@ -117,8 +121,9 @@ export function restoreConversations(
   const assistantExists = db.prepare(`SELECT 1 FROM assistants WHERE id = ?`);
   const convExists = db.prepare(`SELECT 1 FROM conversations WHERE id = ?`);
   const modelExists = db.prepare(`SELECT 1 FROM models WHERE id = ?`);
+  const projectExists = db.prepare(`SELECT 1 FROM projects WHERE id = ?`);
   const insertConv = db.prepare(
-    `INSERT INTO conversations(id, assistant_id, title, last_message_at, model_id, kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO conversations(id, assistant_id, title, last_message_at, model_id, kind, project_id, pinned, archived_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const insertStagePlan = db.prepare(
     `INSERT OR IGNORE INTO conversation_stage_plans(conversation_id, plan_json, created_at, updated_at) VALUES (?, ?, ?, ?)`,
@@ -145,6 +150,11 @@ export function restoreConversations(
         c.lastMessageAt ?? null,
         modelId,
         c.kind === 'pet' ? 'pet' : 'work',
+        c.kind !== 'pet' && typeof c.projectId === 'string' && projectExists.get(c.projectId)
+          ? c.projectId
+          : null,
+        c.pinned === true ? 1 : 0,
+        typeof c.archivedAt === 'string' ? c.archivedAt : null,
         c.createdAt,
         c.updatedAt,
       );

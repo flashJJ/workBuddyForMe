@@ -6,6 +6,7 @@ import {
 import type { ServiceDeps } from '../../services/base/deps';
 import { ApiError } from '@wbfm/shared/errors';
 import { restoreSettings, restoreKnowledge, restoreConversationsTrack, restoreAttachmentsMeta, restoreSkillsState } from './restore-ops';
+import { restoreProjects } from './restore-projects';
 import { restoreTasks, type TaskTrackEntry } from '../portability/restore-tasks-track';
 import type { SkillsTrackPayload } from '../portability/restore-post-write';
 import { finishRestore } from '../portability/chain/restore-finish';
@@ -114,6 +115,8 @@ export async function restoreBackup(
     }
 
     if (tracksToRestore.includes('conversations') && files.has('conversations.json')) {
+      // v7.40：项目先于会话恢复（conversations.project_id 外键依赖 projects）；旧档缺文件按空
+      if (files.has('projects.json')) restoreProjects(deps.db, files.get('projects.json')!);
       const { convs, msgs, branches, branchEvents } = restoreConversationsTrack(
         deps.db,
         files.get('conversations.json')!,

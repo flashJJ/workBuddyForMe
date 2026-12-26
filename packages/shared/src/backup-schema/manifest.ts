@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { eventsTrackManifestSchema } from './events';
 
 /** 备份清单版本、轨道枚举与 manifest schema（批次 16 从 backup.ts 外提，守 260 行预警） */
-export const CURRENT_BACKUP_SCHEMA_VERSION = 15 as const;
+export const CURRENT_BACKUP_SCHEMA_VERSION = 16 as const;
 
 export const backupTrackSchema = z.enum([
   'conversations',
@@ -54,6 +54,8 @@ export const backupManifestSchema = z.object({
       entryCount: z.number().int().min(0),
       /** v2.34：实际导出的消息条数（v8 及更早缺省，核对时回退会话数） */
       messageCount: z.number().int().min(0).optional(),
+      /** v7.40：项目条数（projects.json；schema 15 及更早缺省 0） */
+      projectCount: z.number().int().min(0).optional(),
       /** v2.21：分支关联条数（branches.json；v2.20 及更早缺省 0） */
       branchCount: z.number().int().min(0).optional(),
       /** v2.22：分支事件条数（branch-events.json；v2.21 及更早缺省 0） */

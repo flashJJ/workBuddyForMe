@@ -140,6 +140,7 @@ export async function precheckBackup(
       storyMigrations: m.tracks.events?.storyMigrationCount ?? 0,
       storyReviews: m.tracks.events?.storyReviewCount ?? 0,
       storyReviewSources: m.tracks.events?.storyReviewSourceCount ?? 0,
+      projects: m.tracks.conversations.projectCount ?? 0,
       branches: m.tracks.conversations.branchCount ?? 0,
       branchEvents: m.tracks.conversations.branchEventCount ?? 0,
       agentRuns: m.tracks.tasks?.agentRunCount ?? 0,
