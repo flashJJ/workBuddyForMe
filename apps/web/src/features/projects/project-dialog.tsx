@@ -73,6 +73,7 @@ export function ProjectDialog({
       instructions: values.instructions.trim(),
       defaultAssistantId: values.defaultAssistantId || null,
       knowledgeBaseIds: values.knowledgeBaseIds,
+      workingDirectory: values.workingDirectory.trim() || null,
       pinned: values.pinned,
     };
     try {

@@ -14,6 +14,7 @@ const project = (id: string, over: Partial<ProjectSummary> = {}): ProjectSummary
   instructions: '',
   defaultAssistantId: null,
   knowledgeBaseIds: [],
+  workingDirectory: null,
   pinned: false,
   archivedAt: null,
   conversationCount: 0,

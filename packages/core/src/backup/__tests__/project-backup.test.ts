@@ -148,6 +148,32 @@ describe('v7.40 备份：projects 与会话新字段', () => {
     expect(createMessageRepository(dst).listByConversation(conv.id)).toHaveLength(1);
   });
 
+  it('v7.42 工作目录不进备份：导出路径置空，恢复后项目未绑定且 schema 仍为 16', async () => {
+    ensureSeedData(src);
+    const localOnly = join(tmpdir(), 'wbfm-local-only-workspace');
+    const project = createProjectRepository(src).create({
+      name: '本地项目',
+      workingDirectory: localOnly,
+    });
+    const cipher = createWebCipher();
+    const { archive, manifest } = await exportBackup({ db: src, cipher }, { tracks: ['conversations'] });
+    expect(manifest.backupSchemaVersion).toBe(CURRENT_BACKUP_SCHEMA_VERSION);
+    expect(CURRENT_BACKUP_SCHEMA_VERSION).toBe(16);
+
+    const files = await collectTarEntries(archive);
+    const rawProjects = files['projects.json']!;
+    expect(rawProjects).not.toContain('wbfm-local-only-workspace');
+    expect(JSON.parse(rawProjects)[0].workingDirectory).toBeNull();
+
+    dst = createDatabase(':memory:');
+    ensureSeedData(dst);
+    await restoreBackup({ db: dst, cipher }, archive, { tracks: ['conversations'] });
+    expect(createProjectRepository(dst).findById(project.id)).toMatchObject({
+      name: '本地项目',
+      workingDirectory: null,
+    });
+  });
+
   it('旧备份（schema 15，无 projects.json 与会话新字段）按未分组 / 未置顶 / 未归档恢复', async () => {
     const legacy = await packGzipArchive([
       {

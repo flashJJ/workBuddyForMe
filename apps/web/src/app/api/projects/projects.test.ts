@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -148,6 +148,40 @@ describe('项目与会话归属路由（v7.40 M1）', () => {
       { params: Promise.resolve({ id: conversation.id }) },
     );
     expect(missingPatch.status).toBe(422);
+  });
+
+  it('v7.42 工作目录绑定：创建 / 更新归一化 realpath，非法目录 422，null 解绑', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'wbfm-web-v742-'));
+    try {
+      const dir = join(root, 'workspace');
+      mkdirSync(dir);
+      const real = realpathSync(dir);
+
+      const created = await createProject(
+        jsonRequest({ name: '带目录', workingDirectory: dir }),
+      );
+      expect(created.status).toBe(201);
+      const project = (await created.json()).data;
+      expect(project.workingDirectory).toBe(real);
+
+      const bad = await patchProject(jsonRequest({ workingDirectory: 'relative/dir' }, 'PATCH'), {
+        params: Promise.resolve({ id: project.id }),
+      });
+      expect(bad.status).toBe(422);
+
+      const missing = await createProject(
+        jsonRequest({ name: '缺目录', workingDirectory: join(root, 'missing') }),
+      );
+      expect(missing.status).toBe(422);
+
+      const cleared = await patchProject(jsonRequest({ workingDirectory: null }, 'PATCH'), {
+        params: Promise.resolve({ id: project.id }),
+      });
+      expect(cleared.status).toBe(200);
+      expect((await cleared.json()).data.workingDirectory).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('历史会话候选统计与显式批量归入：按助手过滤、不覆盖已归属与私聊', async () => {

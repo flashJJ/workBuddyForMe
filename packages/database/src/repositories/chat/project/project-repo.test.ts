@@ -63,6 +63,20 @@ describe('project 仓储与 v7.40 会话查询', () => {
     })!;
     expect(updated).toMatchObject({ name: '改名', pinned: true, knowledgeBaseIds: [] });
 
+    // v7.42：工作目录创建 / 更新 / 持久化 / 解绑与摘要透出
+    const withDir = projects.update(p1.id, { workingDirectory: '/work/demo' })!;
+    expect(withDir.workingDirectory).toBe('/work/demo');
+    expect(projects.findById(p1.id)?.workingDirectory).toBe('/work/demo');
+    expect(projects
+      .listWithStats({ includeArchived: true })
+      .find((p) => p.id === p1.id)?.workingDirectory).toBe('/work/demo');
+    expect(projects.update(p1.id, { name: '再改名' })?.workingDirectory).toBe('/work/demo');
+    expect(projects.update(p1.id, { workingDirectory: null })?.workingDirectory).toBeNull();
+    expect(projects.create({ name: '带目录', workingDirectory: '/work/new' }).workingDirectory).toBe(
+      '/work/new',
+    );
+    expect(projects.create({ name: '无目录' }).workingDirectory).toBeNull();
+
     const result = projects.remove(p1.id);
     expect(result).toEqual({ deleted: true, unbound: 2 });
     expect(projects.findById(p1.id)).toBeNull();

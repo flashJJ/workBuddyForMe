@@ -12,6 +12,8 @@ export interface Project extends Timestamped {
   defaultAssistantId: string | null;
   /** 绑定已有知识库（v7.40 首版不新增文件存储） */
   knowledgeBaseIds: string[];
+  /** v7.42：本地工作目录（归一化真实路径；仅作背景上下文，不授予权限、不扫描/索引/备份） */
+  workingDirectory: string | null;
   pinned: boolean;
   archivedAt: string | null;
 }

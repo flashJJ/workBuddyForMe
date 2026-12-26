@@ -18,6 +18,7 @@ export interface ProjectCreateFields {
   instructions?: string;
   defaultAssistantId?: string | null;
   knowledgeBaseIds?: string[];
+  workingDirectory?: string | null;
   pinned?: boolean;
   archivedAt?: string | null;
 }
@@ -53,8 +54,8 @@ export function createProjectRepository(db: DatabaseInstance) {
       db.prepare(
         `INSERT INTO projects
            (id, name, emoji, color, description, instructions, default_assistant_id,
-            knowledge_base_ids, pinned, archived_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            knowledge_base_ids, working_directory, pinned, archived_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         id,
         fields.name,
@@ -64,6 +65,7 @@ export function createProjectRepository(db: DatabaseInstance) {
         fields.instructions ?? '',
         fields.defaultAssistantId ?? null,
         JSON.stringify(fields.knowledgeBaseIds ?? []),
+        fields.workingDirectory ?? null,
         fields.pinned ? 1 : 0,
         fields.archivedAt ?? null,
         ts,
@@ -111,6 +113,9 @@ export function createProjectRepository(db: DatabaseInstance) {
       }
       if (fields.knowledgeBaseIds !== undefined) {
         set('knowledge_base_ids', JSON.stringify(fields.knowledgeBaseIds));
+      }
+      if (fields.workingDirectory !== undefined) {
+        set('working_directory', fields.workingDirectory);
       }
       if (fields.pinned !== undefined) set('pinned', fields.pinned ? 1 : 0);
       if (fields.archivedAt !== undefined) set('archived_at', fields.archivedAt);

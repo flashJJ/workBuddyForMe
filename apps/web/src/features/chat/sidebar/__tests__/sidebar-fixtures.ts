@@ -29,6 +29,7 @@ export const makeProject = (id: string, over: Partial<ProjectSummary> = {}): Pro
   instructions: '',
   defaultAssistantId: null,
   knowledgeBaseIds: [],
+  workingDirectory: null,
   pinned: false,
   archivedAt: null,
   conversationCount: 0,

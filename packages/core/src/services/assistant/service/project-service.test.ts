@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -77,6 +77,43 @@ describe('项目服务（v7.40 项目成册）', () => {
     expect(conversations.get(conversation.id).projectId).toBeNull();
     expect(() => projects.get(project.id)).toThrow(ApiError);
     expect(createProjectRepository(db).findById(project.id)).toBeNull();
+  });
+
+  it('工作目录绑定：合法目录归一化 realpath、空白/null 解绑、非法与敏感目录 422', () => {
+    const projects = createProjectService({ db, cipher });
+    const root = mkdtempSync(join(tmpdir(), 'wbfm-v742-dir-'));
+    try {
+      const dir = join(root, '项目目录');
+      mkdirSync(dir);
+      const real = realpathSync(dir);
+      const file = join(root, 'note.txt');
+      writeFileSync(file, 'x');
+
+      const project = projects.create({ name: '带目录', workingDirectory: `  ${dir}${'/'}  ` });
+      expect(project.workingDirectory).toBe(real);
+      expect(projects.list()[0]).toMatchObject({ id: project.id, workingDirectory: real });
+
+      // 更新不传 workingDirectory 保持原值；传空白或 null 解绑
+      expect(projects.update(project.id, { name: '改名' }).workingDirectory).toBe(real);
+      expect(projects.update(project.id, { workingDirectory: '   ' }).workingDirectory).toBeNull();
+      expect(projects.update(project.id, { workingDirectory: real }).workingDirectory).toBe(real);
+      expect(projects.update(project.id, { workingDirectory: null }).workingDirectory).toBeNull();
+
+      expect(() => projects.create({ name: 'x', workingDirectory: 'relative/path' })).toThrow(
+        /工作目录/,
+      );
+      expect(() => projects.create({ name: 'x', workingDirectory: join(root, 'missing') })).toThrow(
+        /工作目录/,
+      );
+      expect(() => projects.create({ name: 'x', workingDirectory: file })).toThrow(/工作目录/);
+
+      const sensitive = join(root, '.ssh');
+      mkdirSync(sensitive);
+      expect(() => projects.create({ name: 'x', workingDirectory: sensitive })).toThrow(/敏感目录/);
+      expect(projects.create({ name: '未绑定', workingDirectory: null }).workingDirectory).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('会话归属校验：私聊拒绝项目、列表按项目/未分组/归档过滤', () => {

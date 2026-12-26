@@ -79,6 +79,7 @@ const PROJECTS: ProjectSummary[] = [
     instructions: '',
     defaultAssistantId: null,
     knowledgeBaseIds: [],
+    workingDirectory: null,
     pinned: false,
     archivedAt: null,
     conversationCount: 0,

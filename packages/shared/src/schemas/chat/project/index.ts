@@ -14,6 +14,13 @@ const projectInstructions = z
   .optional();
 const projectDefaultAssistant = z.string().trim().min(1).nullable().optional();
 const projectKnowledgeIds = z.array(z.string().trim().min(1)).max(20, '最多绑定 20 个知识库').optional();
+/** v7.42：本地工作目录（仅路径绑定；服务端校验绝对路径 / 目录存在 / 敏感目录，空白或 null 解绑） */
+const projectWorkingDirectory = z
+  .string()
+  .trim()
+  .max(500, '工作目录最多 500 字符')
+  .nullable()
+  .optional();
 
 export const projectCreateSchema = z.object({
   name: projectName,
@@ -23,6 +30,7 @@ export const projectCreateSchema = z.object({
   instructions: projectInstructions,
   defaultAssistantId: projectDefaultAssistant,
   knowledgeBaseIds: projectKnowledgeIds,
+  workingDirectory: projectWorkingDirectory,
   pinned: z.boolean().optional(),
   archivedAt: z.string().trim().nullable().optional(),
 });
@@ -37,6 +45,7 @@ export const projectUpdateSchema = z
     instructions: projectInstructions,
     defaultAssistantId: projectDefaultAssistant,
     knowledgeBaseIds: projectKnowledgeIds,
+    workingDirectory: projectWorkingDirectory,
     pinned: z.boolean().optional(),
     archivedAt: z.string().trim().nullable().optional(),
   })

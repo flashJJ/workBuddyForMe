@@ -25,12 +25,14 @@ describe('v7.40 项目上下文纯函数', () => {
         name: ' 项目 A ',
         instructions: '  使用中文回答  ',
         knowledgeBaseIds: ['kb-p', 'kb-shared', 'kb-p'],
+        workingDirectory: '  /work/demo  ',
       },
       existingKnowledgeBaseIds: new Set(['kb-p', 'kb-a', 'kb-shared']),
     });
     expect(context).toEqual({
       knowledgeBaseIds: ['kb-p', 'kb-shared', 'kb-a'],
       instructions: '使用中文回答',
+      workingDirectory: '/work/demo',
       projectName: '项目 A',
     });
   });
@@ -38,7 +40,12 @@ describe('v7.40 项目上下文纯函数', () => {
   it('指令超长按 2000 截断；无项目返回助手知识库与空指令', () => {
     const long = resolveProjectContext({
       assistant: { knowledgeBaseIds: ['kb-a', 'kb-a'], retrieveAlways: false },
-      project: { name: 'P', instructions: 'x'.repeat(PROJECT_INSTRUCTIONS_MAX + 50), knowledgeBaseIds: [] },
+      project: {
+        name: 'P',
+        instructions: 'x'.repeat(PROJECT_INSTRUCTIONS_MAX + 50),
+        knowledgeBaseIds: [],
+        workingDirectory: null,
+      },
     });
     expect(long.instructions).toHaveLength(PROJECT_INSTRUCTIONS_MAX);
     expect(long.knowledgeBaseIds).toEqual(['kb-a']);
@@ -46,17 +53,53 @@ describe('v7.40 项目上下文纯函数', () => {
     const none = resolveProjectContext({
       assistant: { knowledgeBaseIds: ['kb-a'], retrieveAlways: false },
     });
-    expect(none).toEqual({ knowledgeBaseIds: ['kb-a'], instructions: '', projectName: null });
+    expect(none).toEqual({
+      knowledgeBaseIds: ['kb-a'],
+      instructions: '',
+      workingDirectory: null,
+      projectName: null,
+    });
   });
 
-  it('项目约定块：空指令返回 null，注入文案含不授权边界', () => {
+  it('项目约定块：空指令/空目录返回 null，注入文案含不授权边界', () => {
     expect(buildProjectPromptBlock(null)).toBeNull();
-    expect(buildProjectPromptBlock({ projectName: 'P', instructions: '  ' })).toBeNull();
-    const block = buildProjectPromptBlock({ projectName: 'P', instructions: '先看 docs' })!;
+    expect(
+      buildProjectPromptBlock({ projectName: 'P', instructions: '  ', workingDirectory: null }),
+    ).toBeNull();
+    expect(
+      buildProjectPromptBlock({ projectName: 'P', instructions: '  ', workingDirectory: '  ' }),
+    ).toBeNull();
+    const block = buildProjectPromptBlock({
+      projectName: 'P',
+      instructions: '先看 docs',
+      workingDirectory: null,
+    })!;
     expect(block).toContain('【项目约定】');
     expect(block).toContain('项目：P');
     expect(block).toContain('不授予任何权限');
     expect(block).toContain('先看 docs');
+  });
+
+  it('v7.42 项目工作目录：仅绑定目录无约定也注入，并声明不授予文件访问权限', () => {
+    const dirOnly = buildProjectPromptBlock({
+      projectName: 'P',
+      instructions: '',
+      workingDirectory: 'D:\\work\\demo',
+    })!;
+    expect(dirOnly).toContain('项目工作目录');
+    expect(dirOnly).toContain('D:\\work\\demo');
+    expect(dirOnly).toContain('不授予文件访问权限');
+    expect(dirOnly).toContain('仍需按工具权限与审批确认');
+    expect(dirOnly).not.toContain('先看 docs');
+
+    const both = buildProjectPromptBlock({
+      projectName: 'P',
+      instructions: '先看 docs',
+      workingDirectory: '/work/demo',
+    })!;
+    expect(both).toContain('/work/demo');
+    expect(both).toContain('先看 docs');
+    expect(both).toContain('不授予任何权限');
   });
 
   it('派生有效助手不改原对象；默认助手失效时回退', () => {
@@ -65,6 +108,7 @@ describe('v7.40 项目上下文纯函数', () => {
     const derived = applyProjectKnowledgeBases(assistant, {
       knowledgeBaseIds: ['kb-p', 'kb-a'],
       instructions: '',
+      workingDirectory: null,
       projectName: 'P',
     });
     expect(derived).not.toBe(assistant);
@@ -111,6 +155,7 @@ describe('v7.40 项目上下文纯函数', () => {
       name: '项目',
       instructions: '按项目规范回答',
       knowledgeBaseIds: [kbP.id, kb.id],
+      workingDirectory: '/work/demo',
     });
     const conversations = createConversationRepository(db);
     const work = conversations.create({ assistantId: assistant.id, projectId: project.id });
@@ -122,6 +167,7 @@ describe('v7.40 项目上下文纯函数', () => {
     expect(context).toEqual({
       knowledgeBaseIds: [kbP.id, kb.id, kbA.id],
       instructions: '按项目规范回答',
+      workingDirectory: '/work/demo',
       projectName: '项目',
     });
     expect(resolveConversationProjectContext({ db }, ungrouped, scopedAssistant)).toBeNull();
@@ -134,7 +180,11 @@ describe('v7.40 项目上下文纯函数', () => {
       systemPrompt: '你是助手',
       expressionEnabled: false,
     } as unknown as Assistant;
-    const block = buildProjectPromptBlock({ projectName: 'P', instructions: '先看 docs' })!;
+    const block = buildProjectPromptBlock({
+      projectName: 'P',
+      instructions: '先看 docs',
+      workingDirectory: null,
+    })!;
     const prompt = buildSystemPrompt(assistant, null, null, null, null, null, {
       globalAppendPrompt: '全局规则',
       projectBlock: block,

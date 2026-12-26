@@ -19,6 +19,7 @@ const P1: ProjectSummary = {
   instructions: '只用项目资料',
   defaultAssistantId: 'a2',
   knowledgeBaseIds: ['kb1'],
+  workingDirectory: null,
   pinned: false,
   archivedAt: null,
   conversationCount: 1,

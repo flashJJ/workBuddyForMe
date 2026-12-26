@@ -7,6 +7,7 @@ import {
   createKnowledgeRepository,
   createProjectRepository,
 } from '@wbfm/database';
+import { isSensitivePath, resolveWorkspacePath } from '../../../governance/workspace';
 import type { ServiceDeps } from '../../base/deps';
 
 export function createProjectService({ db }: ServiceDeps) {
@@ -31,6 +32,24 @@ export function createProjectService({ db }: ServiceDeps) {
   const filterKnowledgeIds = (ids: readonly string[]): string[] =>
     [...new Set(ids)].filter((id) => Boolean(knowledgeBases.findById(id)));
 
+  /**
+   * v7.42：项目工作目录写入校验（仅保存路径，不扫描 / 不授权）。
+   * undefined 表示不改；null / 空白表示解绑；其余复用任务工作目录校验并拒绝敏感目录。
+   */
+  const normalizeWorkingDirectory = (
+    value: string | null | undefined,
+  ): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    const raw = value.trim();
+    if (!raw) return null;
+    const resolved = resolveWorkspacePath(raw);
+    if (isSensitivePath(resolved)) {
+      throw ApiError.validation('工作目录不能是敏感目录', { code: 'WORKSPACE_INVALID' });
+    }
+    return resolved;
+  };
+
   return {
     list(options: { includeArchived?: boolean } = {}): ProjectSummary[] {
       return projects.listWithStats(options);
@@ -42,6 +61,7 @@ export function createProjectService({ db }: ServiceDeps) {
 
     create(input: ProjectCreateInput): Project {
       validateDefaultAssistant(input.defaultAssistantId);
+      const workingDirectory = normalizeWorkingDirectory(input.workingDirectory) ?? null;
       return projects.create({
         name: input.name.trim(),
         emoji: input.emoji ?? null,
@@ -50,6 +70,7 @@ export function createProjectService({ db }: ServiceDeps) {
         instructions: input.instructions ?? '',
         defaultAssistantId: input.defaultAssistantId ?? null,
         knowledgeBaseIds: filterKnowledgeIds(input.knowledgeBaseIds ?? []),
+        workingDirectory,
         pinned: input.pinned ?? false,
         archivedAt: input.archivedAt ?? null,
       });
@@ -58,12 +79,14 @@ export function createProjectService({ db }: ServiceDeps) {
     update(id: string, input: ProjectUpdateInput): Project {
       requireProject(id);
       if (input.defaultAssistantId !== undefined) validateDefaultAssistant(input.defaultAssistantId);
+      const workingDirectory = normalizeWorkingDirectory(input.workingDirectory);
       const updated = projects.update(id, {
         ...input,
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
         ...(input.knowledgeBaseIds !== undefined
           ? { knowledgeBaseIds: filterKnowledgeIds(input.knowledgeBaseIds) }
           : {}),
+        ...(workingDirectory !== undefined ? { workingDirectory } : {}),
       });
       if (!updated) throw ApiError.notFound('项目', id);
       return updated;

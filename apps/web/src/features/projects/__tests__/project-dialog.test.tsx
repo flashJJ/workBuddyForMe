@@ -38,6 +38,7 @@ const PROJECT: ProjectSummary = {
   instructions: '先查资料再回答',
   defaultAssistantId: 'a1',
   knowledgeBaseIds: ['kb1'],
+  workingDirectory: null,
   pinned: false,
   archivedAt: null,
   conversationCount: 1,
@@ -46,7 +47,10 @@ const PROJECT: ProjectSummary = {
   updatedAt: '2025-01-01T00:00:00.000Z',
 };
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  delete (window as unknown as { wbfm?: unknown }).wbfm;
+});
 
 describe('ProjectDialog', () => {
   it('新建项目：填写名称/约定并勾选知识库后提交创建', async () => {
@@ -80,10 +84,60 @@ describe('ProjectDialog', () => {
         instructions: '仅作约定',
         defaultAssistantId: null,
         knowledgeBaseIds: ['kb1'],
+        workingDirectory: null,
         pinned: false,
       },
     ]);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('v7.42 工作目录：可手动输入或选择文件夹并提交更新', async () => {
+    const user = userEvent.setup();
+    const pickDirectory = vi.fn(async () => 'D:\\work\\picked');
+    (window as unknown as { wbfm?: { dialog?: { pickDirectory?: typeof pickDirectory } } }).wbfm = {
+      dialog: { pickDirectory },
+    };
+    renderWithProviders(
+      <ProjectDialog
+        open
+        project={PROJECT}
+        assistants={ASSISTANTS}
+        knowledgeBases={KNOWLEDGE_BASES}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('工作目录（可选）')).toHaveValue('');
+    expect(screen.getByTestId('project-working-directory-pick')).toHaveTextContent('选择文件夹');
+    await user.click(screen.getByTestId('project-working-directory-pick'));
+    await waitFor(() => expect(pickDirectory).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('工作目录（可选）')).toHaveValue('D:\\work\\picked');
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(apiPatch).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(apiPatch).mock.calls[0]![1]).toMatchObject({
+      workingDirectory: 'D:\\work\\picked',
+    });
+  });
+
+  it('v7.42 编辑项目：清空工作目录提交 null（解绑）', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ProjectDialog
+        open
+        project={{ ...PROJECT, workingDirectory: '/work/demo' }}
+        assistants={ASSISTANTS}
+        knowledgeBases={KNOWLEDGE_BASES}
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByLabelText('工作目录（可选）');
+    expect(input).toHaveValue('/work/demo');
+    await user.clear(input);
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(apiPatch).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(apiPatch).mock.calls[0]![1]).toMatchObject({ workingDirectory: null });
   });
 
   it('编辑项目：删除需二次确认并说明会话移入未分组', async () => {

@@ -1,7 +1,9 @@
 'use client';
 
+import { FolderOpen } from 'lucide-react';
 import type { Assistant, KnowledgeBase, ProjectSummary } from '@wbfm/shared/types';
 import { PROJECT_INSTRUCTIONS_MAX } from '@wbfm/shared/schemas';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SimpleSelect } from '@/components/ui/simple-select';
@@ -14,6 +16,7 @@ export interface ProjectFormValues {
   color: string;
   description: string;
   instructions: string;
+  workingDirectory: string;
   defaultAssistantId: string;
   knowledgeBaseIds: string[];
   pinned: boolean;
@@ -25,6 +28,7 @@ export const EMPTY_PROJECT_FORM: ProjectFormValues = {
   color: '',
   description: '',
   instructions: '',
+  workingDirectory: '',
   defaultAssistantId: '',
   knowledgeBaseIds: [],
   pinned: false,
@@ -38,6 +42,7 @@ export function projectFormValuesFrom(project: ProjectSummary | null): ProjectFo
     color: project.color ?? '',
     description: project.description ?? '',
     instructions: project.instructions ?? '',
+    workingDirectory: project.workingDirectory ?? '',
     defaultAssistantId: project.defaultAssistantId ?? '',
     knowledgeBaseIds: project.knowledgeBaseIds ?? [],
     pinned: project.pinned,
@@ -126,6 +131,37 @@ export function ProjectDialogFields({ values, onChange, assistants, knowledgeBas
           placeholder={t('project.instructionsPlaceholder')}
           maxLength={PROJECT_INSTRUCTIONS_MAX}
         />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="project-working-directory">{t('project.workingDirectoryLabel')}</Label>
+        <div className="flex gap-2">
+          <Input
+            id="project-working-directory"
+            value={values.workingDirectory}
+            onChange={(event) => onChange('workingDirectory', event.target.value)}
+            placeholder={t('project.workingDirectoryPlaceholder')}
+            maxLength={500}
+            data-testid="project-working-directory-input"
+          />
+          {typeof window !== 'undefined' && window.wbfm?.dialog?.pickDirectory ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              data-testid="project-working-directory-pick"
+              onClick={() => {
+                void window.wbfm?.dialog?.pickDirectory?.().then((picked) => {
+                  if (picked) onChange('workingDirectory', picked);
+                });
+              }}
+            >
+              <FolderOpen className="h-4 w-4" />
+              {t('project.workingDirectoryPick')}
+            </Button>
+          ) : null}
+        </div>
+        <p className="text-[11px] text-muted-foreground">{t('project.workingDirectoryHint')}</p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="project-default-assistant">{t('project.defaultAssistantLabel')}</Label>

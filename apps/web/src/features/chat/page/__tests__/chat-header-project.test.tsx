@@ -16,6 +16,7 @@ const PROJECT: ProjectSummary = {
   instructions: '只用项目资料',
   defaultAssistantId: 'a1',
   knowledgeBaseIds: ['kb1'],
+  workingDirectory: null,
   pinned: false,
   archivedAt: null,
   conversationCount: 1,
@@ -42,7 +43,7 @@ function renderHeader(overrides: Partial<React.ComponentProps<typeof ChatHeader>
 }
 
 describe('ChatHeader · 项目上下文条', () => {
-  it('展示当前项目、有效知识库、默认助手、项目约定标记，并可编辑/移动', () => {
+  it('展示当前项目、有效知识库、默认助手、项目约定标记与工作目录，并可编辑/移动', () => {
     const onEditProject = vi.fn();
     const onMoveProject = vi.fn();
     renderHeader({
@@ -51,6 +52,7 @@ describe('ChatHeader · 项目上下文条', () => {
         knowledgeBaseNames: ['产品库', '助手库'],
         defaultAssistantName: '写作助手',
         hasInstructions: true,
+        workingDirectory: '/home/alice/proj',
       },
       onEditProject,
       onMoveProject,
@@ -60,6 +62,9 @@ describe('ChatHeader · 项目上下文条', () => {
     expect(screen.getByTestId('project-context-kb')).toHaveTextContent('知识库：产品库、助手库');
     expect(screen.getByTestId('project-context-assistant')).toHaveTextContent('默认助手：写作助手');
     expect(screen.getByTestId('project-context-instructions')).toHaveTextContent('项目约定已设');
+    const workDir = screen.getByTestId('project-context-working-dir');
+    expect(workDir).toHaveTextContent('工作目录：/home/…/proj');
+    expect(workDir).toHaveAttribute('title', '/home/alice/proj');
     const move = screen.getByTestId('chat-project-move');
     expect(move).toHaveTextContent('移动到项目');
 
@@ -69,10 +74,15 @@ describe('ChatHeader · 项目上下文条', () => {
     expect(onMoveProject).toHaveBeenCalledTimes(1);
   });
 
-  it('未分组：显示未分组文案、未绑定知识库与归入项目入口', () => {
+  it('未分组：显示未分组文案、未绑定知识库与归入项目入口，不显示工作目录', () => {
     renderHeader({
       project: null,
-      projectContext: { knowledgeBaseNames: [], defaultAssistantName: null, hasInstructions: false },
+      projectContext: {
+        knowledgeBaseNames: [],
+        defaultAssistantName: null,
+        hasInstructions: false,
+        workingDirectory: null,
+      },
       onEditProject: vi.fn(),
       onMoveProject: vi.fn(),
     });
@@ -82,6 +92,7 @@ describe('ChatHeader · 项目上下文条', () => {
     expect(screen.getByTestId('project-context-kb')).toHaveTextContent('未绑定知识库');
     expect(screen.queryByTestId('project-context-assistant')).toBeNull();
     expect(screen.queryByTestId('project-context-instructions')).toBeNull();
+    expect(screen.queryByTestId('project-context-working-dir')).toBeNull();
     expect(screen.getByTestId('chat-project-move')).toHaveTextContent('归入项目');
   });
 
@@ -89,7 +100,12 @@ describe('ChatHeader · 项目上下文条', () => {
     renderHeader({
       petMode: true,
       project: PROJECT,
-      projectContext: { knowledgeBaseNames: ['产品库'], defaultAssistantName: null, hasInstructions: true },
+      projectContext: {
+        knowledgeBaseNames: ['产品库'],
+        defaultAssistantName: null,
+        hasInstructions: true,
+        workingDirectory: null,
+      },
       onEditProject: vi.fn(),
       onMoveProject: vi.fn(),
     });

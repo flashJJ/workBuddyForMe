@@ -45,6 +45,8 @@ export interface ProjectContextSummary {
   knowledgeBaseNames: string[];
   defaultAssistantName: string | null;
   hasInstructions: boolean;
+  /** v7.42：项目工作目录（仅路径参考；未绑定为 null） */
+  workingDirectory: string | null;
 }
 
 export function buildProjectContextSummary(input: {
@@ -67,5 +69,6 @@ export function buildProjectContextSummary(input: {
     knowledgeBaseNames: names,
     defaultAssistantName: defaultAssistant?.name ?? null,
     hasInstructions: Boolean(project?.instructions.trim()),
+    workingDirectory: project?.workingDirectory?.trim() || null,
   };
 }

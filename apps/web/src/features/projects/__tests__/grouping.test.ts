@@ -11,6 +11,7 @@ const project = (id: string, over: Partial<ProjectSummary> = {}): ProjectSummary
   instructions: '',
   defaultAssistantId: null,
   knowledgeBaseIds: [],
+  workingDirectory: null,
   pinned: false,
   archivedAt: null,
   conversationCount: 0,
@@ -59,6 +60,7 @@ describe('buildProjectContextSummary', () => {
         knowledgeBaseIds: ['kb1', 'kb-gone', 'kb2'],
         defaultAssistantId: 'a2',
         instructions: '  只用项目内资料  ',
+        workingDirectory: '  /work/demo  ',
       },
       assistant: { knowledgeBaseIds: ['kb2', 'kb3'] },
       assistants: [{ id: 'a1', name: '通用助手' }, { id: 'a2', name: '写作助手' }],
@@ -68,10 +70,11 @@ describe('buildProjectContextSummary', () => {
       knowledgeBaseNames: ['产品库', '合同库', '助手库'],
       defaultAssistantName: '写作助手',
       hasInstructions: true,
+      workingDirectory: '/work/demo',
     });
   });
 
-  it('未分组（无项目）只展示助手知识库且无默认助手/指令标记', () => {
+  it('未分组（无项目）只展示助手知识库且无默认助手/指令/工作目录标记', () => {
     const summary = buildProjectContextSummary({
       project: null,
       assistant: { knowledgeBaseIds: ['kb3'] },
@@ -82,17 +85,24 @@ describe('buildProjectContextSummary', () => {
       knowledgeBaseNames: ['助手库'],
       defaultAssistantName: null,
       hasInstructions: false,
+      workingDirectory: null,
     });
   });
 
-  it('默认助手已删除时回退为空且空指令不算已设', () => {
+  it('默认助手已删除时回退为空且空指令/空目录不算已设', () => {
     const summary = buildProjectContextSummary({
-      project: { ...project('p1'), defaultAssistantId: 'ghost', instructions: '   ' },
+      project: {
+        ...project('p1'),
+        defaultAssistantId: 'ghost',
+        instructions: '   ',
+        workingDirectory: '   ',
+      },
       assistant: null,
       assistants: [{ id: 'a1', name: '通用助手' }],
       knowledgeBases: [],
     });
     expect(summary.defaultAssistantName).toBeNull();
     expect(summary.hasInstructions).toBe(false);
+    expect(summary.workingDirectory).toBeNull();
   });
 });

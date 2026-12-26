@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { ProjectSummary } from '@wbfm/shared/types';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { maskWorkspacePath } from '@/lib/utils/path-mask';
 import type { ProjectContextSummary } from '@/features/projects';
 
 interface Props {
@@ -43,6 +44,17 @@ export function ProjectContextBar({ project, context, onEditProject, onMove }: P
         </span>
       )}
       {project?.archivedAt ? <span>{t('project.archivedBadge')}</span> : null}
+      {context.workingDirectory ? (
+        <span
+          className="max-w-[14rem] truncate"
+          title={context.workingDirectory}
+          data-testid="project-context-working-dir"
+        >
+          {t('project.context.workingDirectory', {
+            path: maskWorkspacePath(context.workingDirectory),
+          })}
+        </span>
+      ) : null}
       <span data-testid="project-context-kb">
         {context.knowledgeBaseNames.length > 0
           ? t('project.context.knowledgeBases', {

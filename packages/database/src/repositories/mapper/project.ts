@@ -10,6 +10,7 @@ export interface ProjectRow {
   instructions: string;
   default_assistant_id: string | null;
   knowledge_base_ids: string;
+  working_directory: string | null;
   pinned: number;
   archived_at: string | null;
   created_at: string;
@@ -31,6 +32,7 @@ export function mapProject(row: ProjectRow): Project {
     instructions: row.instructions,
     defaultAssistantId: row.default_assistant_id,
     knowledgeBaseIds: parseJsonArray<string>(row.knowledge_base_ids ?? '[]'),
+    workingDirectory: row.working_directory ?? null,
     pinned: row.pinned === 1,
     archivedAt: row.archived_at ?? null,
     createdAt: row.created_at,

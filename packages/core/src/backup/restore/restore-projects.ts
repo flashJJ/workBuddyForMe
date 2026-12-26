@@ -2,6 +2,7 @@
  * v7.40：projects.json 恢复（conversations 轨可选负载）。
  * 先于会话写入：会话 project_id 外键依赖 projects 行；旧档缺文件按空数组。
  * 非法条目跳过不阻断整档恢复；已存在项目按本机版本保留（INSERT OR IGNORE）。
+ * v7.42：不恢复 workingDirectory（即使旧/未来备份带该字段也忽略，恢复项目默认未绑定）。
  */
 import type { DatabaseInstance } from '@wbfm/database';
 
