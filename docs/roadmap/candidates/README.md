@@ -28,7 +28,7 @@
 >
 > 候选 30–32（550W-MOSS-Live 代码调研最后三项 P1 借鉴项 K5/K6/K12）已于 2026-12-26 直接排期至 v7.39 并实现（待发布）：[30](../scheduled/v7.39-30-desktop-mode-and-ownership.md)（三模式状态机与桌面让出）· [31](../scheduled/v7.39-31-standby-privacy-gate.md)（待机隐私门与静默待机可见化）· [32](../scheduled/v7.39-32-owned-stop-cleanup.md)（按所有权停止清理与重载恢复边界）。
 >
-> 候选 33「项目化对话布局（方案 A：Project 实体、会话归属与项目分组侧栏）」已于 2026-12-26 直接排期至 v7.40（规划中，M0 方案待评审，尚未实现）：[v7.40-33](../scheduled/v7.40-33-project-workspace-layout.md) · [v7.40 方案](../../plan/v7.40/README.md)。
+> 候选 33「项目化对话布局（方案 A：Project 实体、会话归属与项目分组侧栏）」已于 2026-12-26 排期至 v7.40 并完成 M0–M4（待发布）：[v7.40-33](../scheduled/v7.40-33-project-workspace-layout.md) · [v7.40 方案](../../plan/v7.40/README.md)。
 
 ## 已排期版本
 
