@@ -28,6 +28,8 @@ interface Props {
   onToggleProjectArchive?: (project: ProjectSummary) => void;
   onAssignHistory?: (project: ProjectSummary) => void;
   onViewProject?: (project: ProjectSummary) => void;
+  /** v7.47：未分组会话批量 AI 建议入口 */
+  onSuggestUngrouped?: () => void;
   onLoadMore?: () => void;
 }
 
@@ -50,6 +52,7 @@ export function SidebarList({
   onToggleProjectArchive,
   onAssignHistory,
   onViewProject,
+  onSuggestUngrouped,
   onLoadMore,
 }: Props) {
   const { t } = useI18n();
@@ -183,6 +186,16 @@ export function SidebarList({
             <span className="ml-auto tabular-nums" data-testid="ungrouped-count">
               {groups.ungrouped.length}
             </span>
+            {onSuggestUngrouped && groups.ungrouped.length > 0 ? (
+              <button
+                type="button"
+                className="shrink-0 rounded px-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                data-testid="ungrouped-suggest-batch"
+                onClick={onSuggestUngrouped}
+              >
+                {t('project.batchSuggest.action')}
+              </button>
+            ) : null}
           </div>
           {groups.ungrouped.length === 0 ? (
             <p className="px-2 py-1 text-xs text-muted-foreground">{t('project.empty')}</p>

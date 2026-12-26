@@ -16,6 +16,8 @@ export const chatApi = {
   /** v7.43：未分组工作会话的项目归类 AI 只读建议（POST，不写归属） */
   conversationSuggestProject: (id: string) =>
     `/api/conversations/${encodeURIComponent(id)}/suggest-project`,
+  /** v7.47：未分组工作会话批量只读建议清单（POST，不写归属、无批量写入） */
+  conversationsSuggestProjectBatch: '/api/conversations/suggest-project-batch',
   conversation: (id: string) => `/api/conversations/${id}`,
   messages: (id: string) => `/api/conversations/${id}/messages`,
   /** v2.20：会话/会议过程图快照 */

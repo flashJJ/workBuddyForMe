@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   Project,
+  ProjectBatchSuggestionResult,
   ProjectSuggestion,
   ProjectSummary,
   ProjectWorkingDirectoryEntries,
@@ -66,6 +67,14 @@ export function useProjectSuggestion() {
         API.conversationSuggestProject(conversationId),
         {},
       ),
+  });
+}
+
+/** v7.47：未分组工作会话批量只读建议清单（POST，不写归属、不落库） */
+export function useProjectBatchSuggestion() {
+  return useMutation({
+    mutationFn: () =>
+      apiPost<ProjectBatchSuggestionResult>(API.conversationsSuggestProjectBatch, {}),
   });
 }
 

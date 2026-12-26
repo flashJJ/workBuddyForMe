@@ -13,6 +13,7 @@ export interface SidebarPropsSources {
   remove: (conversation: { id: string; title: string }) => Promise<void>;
   openMove: (conversation: Conversation | null) => void;
   openSuggest: (conversation: Conversation) => void;
+  openSuggestBatch: () => void;
   togglePin: (conversation: Conversation) => Promise<void>;
   toggleArchive: (conversation: Conversation) => Promise<void>;
   openProjectDialog: (project: ProjectSummary | null) => void;
@@ -57,6 +58,7 @@ export function buildSidebarProps(
     onToggleProjectArchive: (project) => void src.toggleProjectArchive(project),
     onMove: src.openMove,
     onSuggestProject: src.openSuggest,
+    onSuggestUngrouped: src.openSuggestBatch,
     onTogglePin: (conversation) => void src.togglePin(conversation),
     onToggleArchive: (conversation) => void src.toggleArchive(conversation),
   };

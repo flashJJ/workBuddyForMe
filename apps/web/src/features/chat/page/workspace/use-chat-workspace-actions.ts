@@ -156,8 +156,10 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     currentConversation,
     move,
   });
-  const { suggestionDialog, openSuggest, closeSuggest, adoptExisting, createAndAdopt } =
-    useChatSuggestionDialog({ move });
+  const {
+    suggestionDialog, openSuggest, closeSuggest, adoptExisting, createAndAdopt,
+    batchSuggestionDialog, openSuggestBatch, closeSuggestBatch,
+  } = useChatSuggestionDialog({ move });
 
   const activeProjectId = currentConversation
     ? currentConversation.projectId ?? null
@@ -195,6 +197,7 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     remove,
     openMove,
     openSuggest,
+    openSuggestBatch,
     togglePin,
     toggleArchive,
     openProjectDialog,
@@ -242,6 +245,8 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     submitMove,
     suggestionDialog,
     closeSuggest,
+    batchSuggestionDialog,
+    closeSuggestBatch,
     adoptExisting,
     createAndAdopt,
     warnMissingMessage,

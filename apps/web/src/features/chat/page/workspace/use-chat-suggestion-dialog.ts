@@ -19,6 +19,7 @@ export function useChatSuggestionDialog(args: {
   const { t } = useI18n();
   const projectMutations = useProjectMutations();
   const [target, setTarget] = React.useState<{ id: string; title: string } | null>(null);
+  const [batchOpen, setBatchOpen] = React.useState(false);
 
   const openSuggest = (conversation: Conversation) => {
     if (
@@ -71,6 +72,9 @@ export function useChatSuggestionDialog(args: {
     },
     openSuggest,
     closeSuggest,
+    batchSuggestionDialog: { open: batchOpen },
+    openSuggestBatch: () => setBatchOpen(true),
+    closeSuggestBatch: () => setBatchOpen(false),
     adoptExisting,
     createAndAdopt,
   };

@@ -83,6 +83,8 @@ export type {
   ProjectSuggestionExisting,
   ProjectSuggestionNew,
   ProjectSuggestionNone,
+  ProjectBatchSuggestionItem,
+  ProjectBatchSuggestionResult,
 } from './projects';
 export {
   RUN_OUTCOMES,

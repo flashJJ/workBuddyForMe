@@ -79,3 +79,15 @@ export type ProjectSuggestion =
   | ProjectSuggestionExisting
   | ProjectSuggestionNew
   | ProjectSuggestionNone;
+
+/** v7.47：未分组会话批量只读建议条目（不落库；仅显式采纳才写入） */
+export interface ProjectBatchSuggestionItem {
+  conversationId: string;
+  title: string;
+  suggestion: ProjectSuggestion;
+}
+
+/** v7.47：未分组会话批量只读建议结果（最多 8 条，按会话查询顺序返回） */
+export interface ProjectBatchSuggestionResult {
+  items: ProjectBatchSuggestionItem[];
+}

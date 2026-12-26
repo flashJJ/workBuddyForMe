@@ -48,6 +48,8 @@ export interface ConversationSidebarProps {
   onMove?: (conversation: Conversation) => void;
   /** v7.43：AI 建议归类（仅未归档、未分组工作会话显示入口） */
   onSuggestProject?: (conversation: Conversation) => void;
+  /** v7.47：未分组会话批量只读建议入口 */
+  onSuggestUngrouped?: () => void;
   onTogglePin?: (conversation: Conversation) => void;
   onToggleArchive?: (conversation: Conversation) => void;
 }
@@ -85,6 +87,7 @@ export function ConversationSidebar({
   onToggleProjectArchive,
   onMove,
   onSuggestProject,
+  onSuggestUngrouped,
   onTogglePin,
   onToggleArchive,
 }: ConversationSidebarProps) {
@@ -219,6 +222,7 @@ export function ConversationSidebar({
           onToggleProjectArchive={onToggleProjectArchive}
           onAssignHistory={onAssignHistory}
           onViewProject={onViewProject}
+          onSuggestUngrouped={onSuggestUngrouped}
           onLoadMore={onLoadMore}
         />
       </div>

@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { Assistant, Conversation } from '@wbfm/shared/types';
 import {
   AssignHistoryDialog,
+  BatchSuggestProjectDialog,
   MoveToProjectDialog,
   ProjectDialog,
   ProjectOverviewDialog,
@@ -90,6 +91,14 @@ export function ChatPageDialogs({ actions, assistants, conversationId, currentCo
         conversationTitle={actions.suggestionDialog.conversationTitle}
         onOpenChange={(open) => {
           if (!open) actions.closeSuggest();
+        }}
+        onAdoptExisting={actions.adoptExisting}
+        onCreateAndAdopt={actions.createAndAdopt}
+      />
+      <BatchSuggestProjectDialog
+        open={actions.batchSuggestionDialog.open}
+        onOpenChange={(open) => {
+          if (!open) actions.closeSuggestBatch();
         }}
         onAdoptExisting={actions.adoptExisting}
         onCreateAndAdopt={actions.createAndAdopt}
