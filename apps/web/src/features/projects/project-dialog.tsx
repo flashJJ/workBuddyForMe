@@ -12,10 +12,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { SimpleSelect } from '@/components/ui/simple-select';
 import { useConfirm } from '@/components/common/confirm-dialog';
 import { useToast } from '@/components/common/toast';
 import { errorText } from '@/lib/i18n/resolve-error';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import {
+  PROJECT_TEMPLATES,
+  buildTemplateFormPatch,
+  findProjectTemplate,
+} from './project-templates';
 import { useProjectMutations } from './use-projects';
 import {
   EMPTY_PROJECT_FORM,
@@ -50,15 +57,24 @@ export function ProjectDialog({
   const [values, setValues] = React.useState<ProjectFormValues>(EMPTY_PROJECT_FORM);
   const [archived, setArchived] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
+  const [templateId, setTemplateId] = React.useState('');
 
   React.useEffect(() => {
     if (!open) return;
     setValues(projectFormValuesFrom(project));
     setArchived(Boolean(project?.archivedAt));
+    setTemplateId('');
   }, [open, project]);
 
   const setField = <K extends keyof ProjectFormValues>(key: K, value: ProjectFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: value }));
+
+  const handleTemplateChange = (id: string) => {
+    setTemplateId(id);
+    const template = findProjectTemplate(id);
+    if (!template) return;
+    setValues((prev) => ({ ...prev, ...buildTemplateFormPatch(template, t) }));
+  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -141,6 +157,26 @@ export function ProjectDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
+          {!project ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="project-template">{t('project.templates.label')}</Label>
+              <SimpleSelect
+                id="project-template"
+                data-testid="project-template-select"
+                className="h-9 w-full"
+                value={templateId}
+                onValueChange={handleTemplateChange}
+              >
+                <option value="">{t('project.templates.none')}</option>
+                {PROJECT_TEMPLATES.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.emoji} {t(template.nameKey)}
+                  </option>
+                ))}
+              </SimpleSelect>
+              <p className="text-xs text-muted-foreground">{t('project.templates.hint')}</p>
+            </div>
+          ) : null}
           <ProjectDialogFields
             values={values}
             onChange={setField}

@@ -84,6 +84,33 @@ export const zhProject = {
   assignHistoryDone: '已归入 {count} 个会话',
   assignHistoryFailed: '归入历史会话失败',
   assignHistoryLoadFailed: '加载历史会话候选失败',
+  templates: {
+    label: '从模板开始（可选）',
+    none: '不使用模板',
+    hint: '仅预填项目名称 / 图标 / 描述 / 项目约定，仍可自由修改；不会自动创建会话或授予权限。',
+    options: {
+      paper: {
+        name: '论文写作',
+        description: '文献整理、提纲与论文写作',
+        instructions: '围绕论文题目与目标期刊整理文献、提纲和论证；引用需标注来源，不编造参考文献。',
+      },
+      client: {
+        name: '客户交付',
+        description: '需求梳理、方案与交付跟踪',
+        instructions: '先确认交付范围、里程碑与验收标准；输出面向客户的清晰文档，未确认前不做范围外承诺。',
+      },
+      content: {
+        name: '内容创作',
+        description: '选题策划、脚本与发布素材',
+        instructions: '围绕目标读者与平台策划选题和脚本；保持观点清晰、事实可核，不虚构数据或案例。',
+      },
+      study: {
+        name: '学习计划',
+        description: '主题学习、练习与复盘',
+        instructions: '把学习目标拆成阶段计划与可执行练习；解释概念时给出例子并定期复盘薄弱点。',
+      },
+    },
+  },
   suggest: {
     menuAction: 'AI 建议归类',
     title: 'AI 建议归类',
@@ -193,6 +220,33 @@ export const enProject = {
   assignHistoryDone: 'Added {count} conversations',
   assignHistoryFailed: 'Failed to add history conversations',
   assignHistoryLoadFailed: 'Failed to load history candidates',
+  templates: {
+    label: 'Start from a template (optional)',
+    none: 'No template',
+    hint: 'Only pre-fills name / icon / description / project instructions and remains fully editable. Creates no conversations and grants no permissions.',
+    options: {
+      paper: {
+        name: 'Paper writing',
+        description: 'Literature notes, outline and paper writing',
+        instructions: 'Organize literature, outlines and arguments around the paper topic and target venue; cite sources and never fabricate references.',
+      },
+      client: {
+        name: 'Client delivery',
+        description: 'Requirements, proposals and delivery tracking',
+        instructions: 'Confirm scope, milestones and acceptance criteria first; write clear client-facing documents and avoid out-of-scope commitments.',
+      },
+      content: {
+        name: 'Content creation',
+        description: 'Topics, scripts and publishing assets',
+        instructions: 'Plan topics and scripts for the target audience and platform; keep claims clear and verifiable, never invent data or cases.',
+      },
+      study: {
+        name: 'Study plan',
+        description: 'Topic learning, practice and review',
+        instructions: 'Break learning goals into staged plans and practical exercises; explain concepts with examples and review weak points regularly.',
+      },
+    },
+  },
   suggest: {
     menuAction: 'AI suggest project',
     title: 'AI suggest project',
