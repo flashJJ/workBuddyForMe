@@ -23,14 +23,24 @@ describe('v7.56 WBFM Ops 命令注册表（单一事实源）', () => {
       expect(OPS_CATEGORIES).toContain(command.category);
       expect(command.title.length).toBeGreaterThan(0);
       expect(command.summary.length).toBeGreaterThan(0);
-      expect(command.risk).toBe('read');
-      expect(command.requiredAbility).toBe('ops.read');
-      expect(command.confirm).toBe('none');
-      expect(command.card).toMatch(/^(list|describe|explain)$/);
       expect(command.auditEvent).toBe('ops_command');
       expect(command.paramsSchema.type).toBe('object');
       expect(command.paramsSchema.additionalProperties).toBe(false);
+      if (command.risk === 'read') {
+        expect(command.requiredAbility).toBe('ops.read');
+        expect(command.confirm).toBe('none');
+        expect(command.card).toMatch(/^(list|describe|explain)$/);
+      } else {
+        expect(command.risk).toBe('write');
+        expect(command.requiredAbility).toBe('ops.write');
+        expect(command.confirm).toBe('token');
+        expect(command.card).toBe('result');
+      }
     }
+    expect(OPS_COMMANDS.filter((command) => command.risk === 'read')).toHaveLength(11);
+    expect(OPS_COMMANDS.filter((command) => command.risk === 'write').map((c) => c.id)).toEqual(
+      expect.arrayContaining(['project.create', 'project.update', 'assistant.update', 'knowledge.create', 'task.cancel']),
+    );
   });
 
   it('首批只读命令覆盖项目/助手/知识库/能力/任务/工作流/日程/工作目录', () => {
@@ -61,11 +71,9 @@ describe('v7.56 WBFM Ops 命令注册表（单一事实源）', () => {
     expect(findOpsCommand('explain')?.id).toBe('capability.explain');
     expect(describeOpsCommand({ commandId: 'projects' })?.id).toBe('project.list');
     expect(describeOpsCommand({ commandId: 'nope' })).toBeNull();
-    expect(listOpsCommands({ category: 'work' }).map((c) => c.id)).toEqual([
-      'task.list',
-      'workflow.list',
-      'schedule.list',
-    ]);
+    expect(listOpsCommands({ category: 'work' }).map((c) => c.id)).toEqual(
+      expect.arrayContaining(['task.list', 'workflow.list', 'schedule.list', 'task.cancel']),
+    );
     expect(listOpsCommands({ query: '知识库' }).map((c) => c.id)).toContain('knowledge.list');
     expect(summarizeOpsCommand(OPS_COMMANDS[0]!)).toMatchObject({
       id: 'project.list',
@@ -77,7 +85,7 @@ describe('v7.56 WBFM Ops 命令注册表（单一事实源）', () => {
     expect(manual).toContain('# WBFM Ops 命令目录');
     for (const command of OPS_COMMANDS) expect(manual).toContain(command.id);
     const prompt = buildOpsModePrompt();
-    expect(prompt).toContain('【WBFM 指挥模式（只读诊断）】');
+    expect(prompt).toContain('【WBFM 指挥模式】');
     expect(prompt).toContain(manual);
   });
 

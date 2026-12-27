@@ -7,14 +7,18 @@ import {
   summarizeOpsCommand,
   validateOpsArgs,
   type WbfmOpsDescribeInput,
+  type WbfmOpsExecuteInput,
   type WbfmOpsExplainInput,
   type WbfmOpsHelpInput,
+  type WbfmOpsPreviewInput,
   type WbfmOpsResult,
   type WbfmOpsToolBridge,
 } from '@wbfm/shared/ops';
 import type { ServiceDeps } from '../services/base/deps';
+import type { OpsConfirmOptions } from './confirm';
 import { explainEffectiveConfig } from './explain';
 import { runReadCommand } from './handlers';
+import { executeOpsWrite, previewOpsWrite } from './write-protocol';
 
 const READ_ONLY_NOTE = 'v7.56 仅开放只读诊断命令；写入/变更需由用户显式确认（v7.57+ 开放）';
 
@@ -26,6 +30,8 @@ export interface OpsExecuteContext {
 
 export interface OpsRuntime {
   execute(commandId: string, rawArgs: unknown, context?: OpsExecuteContext): Promise<WbfmOpsResult>;
+  preview(input: WbfmOpsPreviewInput, context?: OpsExecuteContext): Promise<WbfmOpsResult>;
+  executeWrite(input: WbfmOpsExecuteInput, context?: OpsExecuteContext): Promise<WbfmOpsResult>;
   help(input: WbfmOpsHelpInput, context?: OpsExecuteContext): Promise<WbfmOpsResult>;
   describe(input: WbfmOpsDescribeInput, context?: OpsExecuteContext): Promise<WbfmOpsResult>;
   explain(input: WbfmOpsExplainInput, context?: OpsExecuteContext): Promise<WbfmOpsResult>;
@@ -59,7 +65,7 @@ function recordOpsAudit(
   });
 }
 
-export function createOpsRuntime(deps: ServiceDeps): OpsRuntime {
+export function createOpsRuntime(deps: ServiceDeps, confirmOptions: OpsConfirmOptions = {}): OpsRuntime {
   const finish = (
     commandId: string,
     result: WbfmOpsResult,
@@ -76,36 +82,14 @@ export function createOpsRuntime(deps: ServiceDeps): OpsRuntime {
   ): Promise<WbfmOpsResult> => {
     const command = findOpsCommand(commandId);
     if (!command) {
-      return finish(
-        commandId,
-        {
-          ok: false,
-          commandId,
-          reason: 'command_not_found',
-          nextActions: ['调用 wbfm_help 查看可用命令，或 wbfm_describe 查看参数 schema'],
-        },
-        context,
-      );
+      return finish(commandId, { ok: false, commandId, reason: 'command_not_found', nextActions: ['调用 wbfm_help 查看可用命令，或 wbfm_describe 查看参数 schema'] }, context);
     }
     if (command.risk !== 'read') {
-      return finish(
-        command.id,
-        { ok: false, commandId: command.id, reason: 'command_not_readonly', nextActions: [READ_ONLY_NOTE] },
-        context,
-      );
+      return finish(command.id, { ok: false, commandId: command.id, reason: 'command_not_readonly', nextActions: ['写命令请先调用 wbfm_preview，再经用户确认后调用 wbfm_execute'] }, context);
     }
     const validationError = validateOpsArgs(command.paramsSchema, rawArgs ?? {});
     if (validationError) {
-      return finish(
-        command.id,
-        {
-          ok: false,
-          commandId: command.id,
-          reason: `invalid_args: ${validationError}`,
-          nextActions: [`调用 wbfm_describe 查看 ${command.id} 的参数 schema`],
-        },
-        context,
-      );
+      return finish(command.id, { ok: false, commandId: command.id, reason: `invalid_args: ${validationError}`, nextActions: [`调用 wbfm_describe 查看 ${command.id} 的参数 schema`] }, context);
     }
     const args = asRecord(rawArgs);
     const result =
@@ -116,18 +100,16 @@ export function createOpsRuntime(deps: ServiceDeps): OpsRuntime {
             ...(stringField(args, 'assistantId') ? { assistantId: stringField(args, 'assistantId')! } : {}),
           })
         : await runReadCommand(deps, command.id, args);
-    const normalized: WbfmOpsResult = {
-      ...result,
-      commandId: command.id,
-      ...(result.card ? {} : { card: command.card }),
-    };
-    return finish(command.id, normalized, context);
+    return finish(command.id, { ...result, commandId: command.id, ...(result.card ? {} : { card: command.card }) }, context);
   };
 
-  const help = async (
-    input: WbfmOpsHelpInput,
-    context?: OpsExecuteContext,
-  ): Promise<WbfmOpsResult> => {
+  const preview = (input: WbfmOpsPreviewInput, context?: OpsExecuteContext) =>
+    previewOpsWrite({ deps, options: confirmOptions, finish }, input, context);
+
+  const executeWrite = (input: WbfmOpsExecuteInput, context?: OpsExecuteContext) =>
+    executeOpsWrite({ deps, options: confirmOptions, finish }, input, context);
+
+  const help = async (input: WbfmOpsHelpInput, context?: OpsExecuteContext): Promise<WbfmOpsResult> => {
     const commands = listOpsCommands(input);
     const result: WbfmOpsResult = {
       ok: true,
@@ -139,29 +121,15 @@ export function createOpsRuntime(deps: ServiceDeps): OpsRuntime {
         categories: [...new Set(OPS_COMMANDS.map((command) => command.category))],
         ...(input.query || input.category ? {} : { manual: buildOpsManual() }),
       },
-      ...(commands.length === 0
-        ? { nextActions: ['放宽关键词，或调用 wbfm_help（不带参数）查看全部只读命令'] }
-        : {}),
+      ...(commands.length === 0 ? { nextActions: ['放宽关键词，或调用 wbfm_help（不带参数）查看全部只读命令'] } : {}),
     };
     return finish('wbfm_help', result, context);
   };
 
-  const describe = async (
-    input: WbfmOpsDescribeInput,
-    context?: OpsExecuteContext,
-  ): Promise<WbfmOpsResult> => {
+  const describe = async (input: WbfmOpsDescribeInput, context?: OpsExecuteContext): Promise<WbfmOpsResult> => {
     const command = describeOpsCommand(input);
     if (!command) {
-      return finish(
-        'wbfm_describe',
-        {
-          ok: false,
-          commandId: 'wbfm_describe',
-          reason: 'command_not_found',
-          nextActions: ['调用 wbfm_help 查看可用命令'],
-        },
-        context,
-      );
+      return finish('wbfm_describe', { ok: false, commandId: 'wbfm_describe', reason: 'command_not_found', nextActions: ['调用 wbfm_help 查看可用命令'] }, context);
     }
     const result: WbfmOpsResult = {
       ok: true,
@@ -173,17 +141,19 @@ export function createOpsRuntime(deps: ServiceDeps): OpsRuntime {
         invoke:
           command.risk === 'read'
             ? { tool: 'wbfm_explain', arguments: { commandId: command.id, args: {} } }
-            : null,
-        ...(command.risk === 'read' ? {} : { note: READ_ONLY_NOTE }),
+            : {
+                steps: [
+                  { tool: 'wbfm_preview', arguments: { commandId: command.id, args: {} } },
+                  { tool: 'wbfm_execute', note: '使用预览返回的一次性 confirmToken，经用户确认后调用' },
+                ],
+              },
+        ...(command.risk === 'read' ? {} : { note: '写命令必须预览 → 用户确认 → 执行，参数变化需重新确认' }),
       },
     };
     return finish('wbfm_describe', result, context);
   };
 
-  const explain = async (
-    input: WbfmOpsExplainInput,
-    context?: OpsExecuteContext,
-  ): Promise<WbfmOpsResult> => {
+  const explain = async (input: WbfmOpsExplainInput, context?: OpsExecuteContext): Promise<WbfmOpsResult> => {
     const commandId = input.commandId?.trim() || 'capability.explain';
     const command = findOpsCommand(commandId);
     if (!command) return execute(commandId, input.args ?? {}, context);
@@ -198,6 +168,8 @@ export function createOpsRuntime(deps: ServiceDeps): OpsRuntime {
 
   return {
     execute,
+    preview,
+    executeWrite,
     help,
     describe,
     explain,
@@ -207,6 +179,8 @@ export function createOpsRuntime(deps: ServiceDeps): OpsRuntime {
         help: (input) => help(input, context),
         describe: (input) => describe(input, context),
         explain: (input) => explain(input, context),
+        preview: (input) => preview(input, context),
+        execute: (input) => executeWrite(input, context),
       };
     },
   };

@@ -82,10 +82,27 @@ export interface WbfmOpsExplainInput {
   conversationId?: string;
 }
 
+export interface WbfmOpsPreviewInput {
+  commandId: string;
+  args?: Record<string, unknown>;
+  idempotencyKey?: string;
+}
+
+export interface WbfmOpsExecuteInput {
+  commandId: string;
+  args?: Record<string, unknown>;
+  confirmToken?: string;
+  idempotencyKey?: string;
+}
+
 export interface WbfmOpsToolBridge {
   help(input: WbfmOpsHelpInput): Promise<WbfmOpsResult> | WbfmOpsResult;
   describe(input: WbfmOpsDescribeInput): Promise<WbfmOpsResult> | WbfmOpsResult;
   explain(input: WbfmOpsExplainInput): Promise<WbfmOpsResult> | WbfmOpsResult;
+  /** v7.57：写命令预览（dry-run/diff + 一次性确认令牌） */
+  preview?(input: WbfmOpsPreviewInput): Promise<WbfmOpsResult> | WbfmOpsResult;
+  /** v7.57：写命令执行（校验确认令牌/参数哈希/会话绑定/幂等键） */
+  execute?(input: WbfmOpsExecuteInput): Promise<WbfmOpsResult> | WbfmOpsResult;
 }
 
 export interface WbfmOpsCommandSummary {

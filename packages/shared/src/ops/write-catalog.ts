@@ -1,0 +1,136 @@
+import type { OpsCommandMeta } from './types';
+
+const optionalString = (description: string) => ({ type: 'string' as const, description });
+const optionalStringArray = (description: string) => ({
+  type: 'array' as const,
+  items: { type: 'string' as const },
+  description,
+});
+
+/** v7.57：首批写命令元数据（风险/确认/卡片；执行协议见 core ops write-protocol） */
+const OPS_WRITE_LIST: OpsCommandMeta[] = [
+  {
+    id: 'project.create',
+    aliases: ['create-project'],
+    category: 'project',
+    title: '创建项目',
+    summary: '创建一个新项目（可选绑定知识库/默认助手/项目约定/工作目录参考）。写入需先预览并确认。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '项目名称' },
+        instructions: optionalString('项目约定（仅背景数据）'),
+        knowledgeBaseIds: optionalStringArray('绑定知识库 id 列表'),
+        defaultAssistantId: optionalString('默认助手 id'),
+        workingDirectory: optionalString('工作目录路径参考（不授予权限）'),
+        idempotencyKey: optionalString('幂等键（重复执行返回同一结果）'),
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'project.update',
+    aliases: ['update-project'],
+    category: 'project',
+    title: '更新项目',
+    summary: '更新项目名称/约定/绑定知识库/默认助手/置顶（未知知识库硬校验）。写入需先预览并确认。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: '项目 id' },
+        name: optionalString('新名称'),
+        instructions: optionalString('新项目约定'),
+        knowledgeBaseIds: optionalStringArray('绑定知识库 id 列表'),
+        defaultAssistantId: optionalString('默认助手 id'),
+        pinned: { type: 'boolean', description: '是否置顶' },
+        idempotencyKey: optionalString('幂等键'),
+      },
+      required: ['projectId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'assistant.update',
+    aliases: ['bind-assistant'],
+    category: 'assistant',
+    title: '更新助手绑定',
+    summary: '更新助手知识库/工具/技能/记忆/模型绑定（复用能力作用域与硬校验）。写入需先预览并确认。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        assistantId: { type: 'string', description: '助手 id' },
+        knowledgeBaseIds: optionalStringArray('绑定知识库 id 列表'),
+        enabledTools: optionalStringArray('启用工具名列表'),
+        skillNames: optionalStringArray('技能名列表'),
+        memoryEnabled: { type: 'boolean', description: '是否开启长期记忆' },
+        modelId: optionalString('对话模型 id'),
+        idempotencyKey: optionalString('幂等键'),
+      },
+      required: ['assistantId'],
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'knowledge.create',
+    aliases: ['create-knowledge-base'],
+    category: 'knowledge',
+    title: '创建知识库',
+    summary: '创建一个空知识库（可指定分块参数）。写入需先预览并确认。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '知识库名称' },
+        description: optionalString('描述'),
+        chunkSize: { type: 'number', description: '分块大小' },
+        chunkOverlap: { type: 'number', description: '分块重叠' },
+        idempotencyKey: optionalString('幂等键'),
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'task.cancel',
+    aliases: ['cancel-task'],
+    category: 'work',
+    title: '取消任务运行',
+    summary: '请求取消一个正在运行/排队的桌面任务（需任务运行器已启用）。写入需先预览并确认。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        runId: { type: 'string', description: '任务运行 id' },
+        idempotencyKey: optionalString('幂等键'),
+      },
+      required: ['runId'],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const OPS_WRITE_COMMANDS: readonly OpsCommandMeta[] = Object.freeze(OPS_WRITE_LIST);

@@ -115,10 +115,75 @@ export const wbfmExplainTool: Tool = {
   },
 };
 
+export const wbfmPreviewTool: Tool = {
+  name: 'wbfm_preview',
+  description:
+    '预览一个 WBFM Ops 写命令（dry-run/diff 与影响范围、风险等级），返回一次性确认令牌 confirmToken；不修改任何配置。',
+  parameters: {
+    type: 'object',
+    properties: {
+      commandId: { type: 'string', description: '写命令 id（先用 wbfm_help 查询）' },
+      args: { type: 'object', description: '命令参数对象' },
+      idempotencyKey: { type: 'string', description: '（可选）幂等键' },
+    },
+    required: ['commandId'],
+    additionalProperties: false,
+  },
+  permission: 'read',
+  async run(rawArgs, ctx) {
+    if (!ctx.ops?.preview) return missingBridge();
+    const args = readArgs(rawArgs);
+    return toToolResult(
+      await ctx.ops.preview({
+        commandId: typeof args.commandId === 'string' ? args.commandId : '',
+        ...(args.args && typeof args.args === 'object' && !Array.isArray(args.args)
+          ? { args: args.args as Record<string, unknown> }
+          : {}),
+        ...(typeof args.idempotencyKey === 'string' ? { idempotencyKey: args.idempotencyKey } : {}),
+      }),
+    );
+  },
+};
+
+export const wbfmExecuteTool: Tool = {
+  name: 'wbfm_execute',
+  description:
+    '执行一个已预览并由用户确认的 WBFM Ops 写命令（必须携带 wbfm_preview 返回的一次性 confirmToken；无令牌/参数变化/跨会话重放一律拒绝）。',
+  parameters: {
+    type: 'object',
+    properties: {
+      commandId: { type: 'string', description: '写命令 id' },
+      args: { type: 'object', description: '与预览完全一致的参数对象' },
+      confirmToken: { type: 'string', description: '用户确认后回传的一次性令牌' },
+      idempotencyKey: { type: 'string', description: '（可选）幂等键' },
+    },
+    required: ['commandId'],
+    additionalProperties: false,
+  },
+  permission: 'write',
+  alwaysConfirm: true,
+  async run(rawArgs, ctx) {
+    if (!ctx.ops?.execute) return missingBridge();
+    const args = readArgs(rawArgs);
+    return toToolResult(
+      await ctx.ops.execute({
+        commandId: typeof args.commandId === 'string' ? args.commandId : '',
+        ...(args.args && typeof args.args === 'object' && !Array.isArray(args.args)
+          ? { args: args.args as Record<string, unknown> }
+          : {}),
+        ...(typeof args.confirmToken === 'string' ? { confirmToken: args.confirmToken } : {}),
+        ...(typeof args.idempotencyKey === 'string' ? { idempotencyKey: args.idempotencyKey } : {}),
+      }),
+    );
+  },
+};
+
 export const WBFM_OPS_TOOLS: Record<string, Tool> = {
   wbfm_help: wbfmHelpTool,
   wbfm_describe: wbfmDescribeTool,
   wbfm_explain: wbfmExplainTool,
+  wbfm_preview: wbfmPreviewTool,
+  wbfm_execute: wbfmExecuteTool,
 };
 
 export const WBFM_OPS_TOOL_LIST: readonly Tool[] = WBFM_OPS_TOOL_NAMES.map(

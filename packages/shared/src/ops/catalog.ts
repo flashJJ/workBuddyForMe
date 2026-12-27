@@ -1,10 +1,5 @@
-import type {
-  OpsCommandMeta,
-  OpsJsonSchema,
-  WbfmOpsCommandSummary,
-  WbfmOpsDescribeInput,
-  WbfmOpsHelpInput,
-} from './types';
+﻿import { OPS_WRITE_COMMANDS } from './write-catalog';
+import type { OpsCommandMeta, OpsJsonSchema, WbfmOpsCommandSummary, WbfmOpsDescribeInput, WbfmOpsHelpInput } from './types';
 
 const optionalString = (description: string): OpsJsonSchema => ({ type: 'string', description });
 
@@ -177,6 +172,7 @@ const OPS_COMMAND_LIST: OpsCommandMeta[] = [
       additionalProperties: false,
     },
   },
+  ...OPS_WRITE_COMMANDS,
 ];
 
 export const OPS_COMMANDS: readonly OpsCommandMeta[] = Object.freeze(OPS_COMMAND_LIST);
@@ -246,13 +242,12 @@ export function buildOpsManual(): string {
   return lines.join('\n').trimEnd();
 }
 
-/** 桌宠指挥模式系统指引（由注册表生成；只读边界显式声明） */
+/** 桌宠指挥模式系统指引（由注册表生成；只读/写入确认边界显式声明） */
 export function buildOpsModePrompt(): string {
   return [
-    '【WBFM 指挥模式（只读诊断）】',
-    '你处于桌宠指挥模式：只可调用已授权的 wbfm_help / wbfm_describe / wbfm_explain（只读），不得声称已修改配置或执行写入。',
-    '流程：先用 wbfm_help 按类别/关键词查命令，再用 wbfm_describe 查看参数 schema；执行只读命令调用 wbfm_explain 并传 commandId 与 args；解释“为什么没生效”直接调用 wbfm_explain（可带 assistantId/projectId/conversationId）。',
-    '回答用中文，先给结论，再列依据（来源/被拦原因），最后给出可执行的下一步；不读取或输出密钥与完整敏感正文。',
+    '【WBFM 指挥模式】',
+    '只用 wbfm_help/wbfm_describe 查命令与参数，wbfm_explain 读配置/解释原因或执行只读命令；写操作必须 wbfm_preview → 用户确认 → wbfm_execute（无令牌禁止写入）。',
+    '回答用中文，先结论后依据（来源/被拦原因）再给下一步；不输出密钥与敏感正文。',
     '',
     buildOpsManual(),
   ].join('\n');
