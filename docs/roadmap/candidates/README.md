@@ -50,7 +50,9 @@
 >
 > 候选 43「工作目录 V4（顶层文本文件只读预览）」已于 2026-12-27 排期至 v7.50 并完成 M0–M1（待发布）：[v7.50-43](../scheduled/v7.50-43-working-directory-file-preview.md) · [v7.50 方案](../../plan/v7.50/README.md)。
 >
-> 候选 44–46 已于 2026-12-27 排期为收敛治理三连版本 v7.52–v7.54（待开工）：[收敛审计](../convergence-audit-v7.52-v7.54.md) · [v7.52-44](../scheduled/v7.52-44-effective-context-convergence.md) · [v7.53-45](../scheduled/v7.53-45-capability-context-contract.md) · [v7.54-46](../scheduled/v7.54-46-binding-lifecycle-convergence.md)。
+> 候选 44–47 已于 2026-12-27 排期为收敛治理四连版本 v7.52–v7.55（待开工；含全局默认层/三态继承/有效能力视图建议）：[收敛审计](../convergence-audit-v7.52-v7.55.md) · [v7.52-44](../scheduled/v7.52-44-effective-context-convergence.md) · [v7.53-45](../scheduled/v7.53-45-capability-scope-effective-view.md) · [v7.54-46](../scheduled/v7.54-46-multi-context-contract.md) · [v7.55-47](../scheduled/v7.55-47-binding-lifecycle-convergence.md)。
+>
+> 交互层竞品调研：[Grok Bot / OpenAI Dots 交互层结构调研与借鉴](../competitor-interaction-layer-2026-12.md)。
 
 ## 已排期版本
 
