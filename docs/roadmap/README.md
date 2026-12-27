@@ -33,7 +33,7 @@
 - **v7.51 发布收口（文档）**：v7.35–v7.50 共 16 个连续迭代的合并发布文档已整理：[v7.51.0 发行说明](./v7.51.0-release-notes.md) · [版本矩阵](./v7.51.0-version-matrix.md)；最终数据基线 schema 76 / 备份 16；当前版本号仍 7.34.0、最新私库 tag 仍 `v7.34.0`，版本号同步 7.51.0 / 私库 tag / GitHub 重放 / Windows 安装包 / NAS 部署待发布执行。
 - **收敛治理进度（v7.52–v7.55 全部实现待发布）**：v7.52 有效语境与全局默认层（候选 44，[方案](../plan/v7.52/README.md)）· v7.53 能力作用域与有效能力视图（候选 45，[方案](../plan/v7.53/README.md)）· v7.54 多语境契约与任务/工作流接线（候选 46，[方案](../plan/v7.54/README.md)）· v7.55 绑定生命周期与引用完整性（候选 47，[方案](../plan/v7.55/README.md)）；来源审计 [v7.52–v7.55 收敛审计](./convergence-audit-v7.52-v7.55.md)；无 schema 迁移。
 - **竞品调研（交互层）**：[Grok Bot / OpenAI Dots 交互层结构调研与借鉴](./competitor-interaction-layer-2026-12.md)（2026-12-27，调研完成；供交互层优化与能力作用域设计参考）。
-- **WBFM Ops 控制面进度**：v7.56 命令注册表与只读诊断（候选 48，[方案](../plan/v7.56/README.md)，已实现待发布）· v7.57 安全写入与确认卡（候选 49，[方案](../plan/v7.57/README.md)，待开工）· v7.58 配置/复合场景与 MCP 外显（候选 50，[方案](../plan/v7.58/README.md)，待开工）。
+- **WBFM Ops 控制面进度**：v7.56 命令注册表与只读诊断（候选 48，[方案](../plan/v7.56/README.md)，已实现待发布）· v7.57 安全写入与确认卡（候选 49，[方案](../plan/v7.57/README.md)，已实现待发布）· v7.58 配置/复合场景与 MCP 外显（候选 50，[方案](../plan/v7.58/README.md)，待开工）。
 - **发布节奏**：私有镜像只推 tencent/工蜂与 gitea/NAS；GitHub 公开副本仅由 `scripts/publish-github.ps1` 逐条重放脱敏提交（排除 `blog/` 与 `docs/`，`docs/roadmap/` 例外），禁止直接推送本地 `main` 到 `origin`。
 
 ## 版本索引
@@ -193,7 +193,7 @@
 | v7.21 | 瘦身：roadmap 入口拆分与根目录卫生 | ✅ 随 v7.21.0 合并发布（2026-12-22） | 2026-12-22 | 方案 · 规格 · 任务 | [v7.21.0](./scheduled/v7.21.0-merged-release.md) | blog/v7.21 4 篇 | — |
 | v7.22 | 补票与轻装：验收补证、长文件清零与桌宠尺寸/窗口修复 | ✅ 已发布 `v7.22.0`（2026-12-23）：验收 blocked 总表 + 桌宠五档尺寸 + 320×480 窗口 + 长文件 310→0 清零 + 4 例既有失败收口；全量单测 17/17、`pnpm check` exit 0；未推 GitHub/未构建安装包 | 2026-12-23 | 方案 · 规格 · 任务 · 台账 | [v7.22.0](./scheduled/v7.22.0-acceptance-debt-and-pet-sizing.md) | blog/v7.22 5 篇 | `v7.22.0`（仅私库） |
 | v7.58 | WBFM Ops 配置、复合场景与 MCP 外显：一处对话办完整件事 | 🗓️ 已排期（2026-12-27 规划完成，收敛后开工）：依赖 v7.56/v7.57 | 2026-12-27 | [v7.58 方案](../plan/v7.58/README.md) · [来源候选](./scheduled/v7.58-50-wbfm-ops-config-composite.md) | — | — | — |
-| v7.57 | WBFM Ops 安全写入与确认卡：高频操作、预览确认与可撤销 | 🗓️ 已排期（2026-12-27 规划完成，收敛后开工）：依赖 v7.56 | 2026-12-27 | [v7.57 方案](../plan/v7.57/README.md) · [来源候选](./scheduled/v7.57-49-wbfm-ops-safe-write.md) | — | — | — |
+| v7.57 | WBFM Ops 安全写入与确认卡：高频操作、预览确认与可撤销 | ✅ 已实现待发布（2026-12-27）：M0–M1 完成；wbfm_preview/execute 预览→确认→执行协议（一次性令牌绑定参数哈希/会话/TTL）+ 首批写命令 project.create/update、assistant.update、knowledge.create、task.cancel + 幂等/提示注入防护与审计 | 2026-12-27 | [v7.57 方案](../plan/v7.57/README.md) · [来源候选](./scheduled/v7.57-49-wbfm-ops-safe-write.md) | — | — | — |
 | v7.56 | WBFM Ops 控制面地基与桌宠指挥模式：命令注册表与只读诊断 | ✅ 已实现待发布（2026-12-27）：M0–M1 完成；shared `@wbfm/shared/ops` 11 条只读命令注册表 + core ops 只读引擎/审计 + 3 个稳定工具 `wbfm_help/describe/explain` + 会话类型 `ops` 指挥模式（窄语境/不继承工作能力） | 2026-12-27 | [v7.56 方案](../plan/v7.56/README.md) · [来源候选](./scheduled/v7.56-48-wbfm-ops-control-plane.md) | — | — | — |
 | v7.55 | 绑定生命周期与引用完整性：全局默认清理、删除清理、悬空策略与备份恢复归一 | ✅ 已实现待发布（2026-12-27）：M0–M1 完成；core `lifecycle` 统一清理入口（知识库/助手/技能/MCP 删除同事务清理 + 幂等 repair）+ 项目/工作流写入硬校验 + 备份恢复归一（项目/设置/会议 grant）；无 schema 迁移；全量测试与 `pnpm check` 通过 | 2026-12-27 | [v7.55 方案](../plan/v7.55/README.md) · [来源候选](./scheduled/v7.55-47-binding-lifecycle-convergence.md) | — | — | — |
 | v7.54 | 多语境契约与任务/工作流接线：会话类型矩阵、任务能力与模型口径 | ✅ 已实现待发布（2026-12-27）：M0–M1 完成；shared `context-matrix` 冻结五类会话契约 + 任务继承有效知识库/检索/会话模型覆盖/项目约定（`workspacePath` 仍显式）+ 协作规划/父快照同源 + 会议/桌宠隔离测试；无 schema 迁移；全量测试与 `pnpm check` 通过 | 2026-12-27 | [v7.54 方案](../plan/v7.54/README.md) · [来源候选](./scheduled/v7.54-46-multi-context-contract.md) | — | — | — |
