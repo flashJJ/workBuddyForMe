@@ -93,4 +93,6 @@ export const systemApi = {
   voiceModelDownload: '/api/voice/models/download',
   /** 在线 TTS 凭据（GET 脱敏状态 / PUT 密文保存） */
   voiceCloudCredentials: '/api/voice/cloud-credentials',
+  /** v7.67：桌面观察运行态状态（本地优先视觉模型/权限/脱敏审计摘要） */
+  petObservationStatus: '/api/pet/observation/status',
 } as const;

@@ -7,6 +7,11 @@ import { PetPresenceSettings } from './presence-settings';
 vi.mock('@/lib/i18n/use-i18n', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: 'zh-CN' }),
 }));
+vi.mock('./observation/use-observation-status', () => ({
+  useObservationStatus: () => ({
+    model: { provider: 'none' }, permission: 'unknown', paused: false, active: false, audits: [],
+  }),
+}));
 
 function renderSettings(overrides: Partial<VoiceSettings> = {}) {
   const onPatch = vi.fn(() => Promise.resolve());

@@ -2,3 +2,4 @@
 export * from './observation/contracts';
 export * from './observation/provider';
 export * from './observation/scene-policy';
+export * from './observation/status';

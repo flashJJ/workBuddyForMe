@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_OBSERVATION_RUNTIME_STATUS,
   OBSERVATION_AUDIT_RING_MAX,
   OBSERVATION_INTERVAL_DEFAULT_SEC,
   OBSERVATION_INTERVAL_MAX_SEC,
@@ -16,6 +17,7 @@ import {
   isLocalVisionProvider,
   isObservationAuditToken,
   normalizeObservationIntervalSec,
+  observationRuntimeStatusSchema,
   observationSceneSummarySchema,
   sanitizeObservationSceneSummary,
 } from '../observation-scene';
@@ -89,6 +91,26 @@ describe('v7.67 observation scene contract', () => {
       expect(observationSceneSummarySchema.safeParse({ ...scene(), [forbidden]: 'secret' }).success)
         .toBe(false);
     }
+  });
+
+  it('运行态状态契约默认未配置/未知权限且 strict 拒绝未知字段与非法 token', () => {
+    expect(observationRuntimeStatusSchema.safeParse(DEFAULT_OBSERVATION_RUNTIME_STATUS).success)
+      .toBe(true);
+    expect(DEFAULT_OBSERVATION_RUNTIME_STATUS).toMatchObject({
+      model: { provider: 'none' }, permission: 'unknown', paused: false, active: false, audits: [],
+    });
+    expect(observationRuntimeStatusSchema.safeParse({
+      ...DEFAULT_OBSERVATION_RUNTIME_STATUS, active: true,
+      model: { provider: 'local', modelName: 'qwen2.5vl' },
+      audits: [{ at: 1000, kind: 'uia_tree', allowed: true, reason: 'user-once', result: 'success' }],
+    }).success).toBe(true);
+    expect(observationRuntimeStatusSchema.safeParse({
+      ...DEFAULT_OBSERVATION_RUNTIME_STATUS, extra: true,
+    }).success).toBe(false);
+    expect(observationRuntimeStatusSchema.safeParse({
+      ...DEFAULT_OBSERVATION_RUNTIME_STATUS,
+      audits: [{ at: 1, kind: 'window title', allowed: true, reason: 'bad token', result: 'success' }],
+    }).success).toBe(false);
   });
 
   it('sanitize 裁剪超长文本、过滤非法目标、丢弃未知字段并重算非法指纹', () => {
