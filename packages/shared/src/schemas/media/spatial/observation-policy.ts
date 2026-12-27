@@ -1,4 +1,8 @@
 /** v7.9 Task 1：只读观察授权纯函数；不启动定时器、不调用 provider、不保存正文。 */
+import {
+  OBSERVATION_INTERVAL_MAX_SEC,
+  OBSERVATION_INTERVAL_MIN_SEC,
+} from './observation-scene';
 
 export const OBSERVATION_KINDS = ['foreground_metadata', 'uia_tree', 'screenshot', 'cloud_vision'] as const;
 export type ObservationKind = (typeof OBSERVATION_KINDS)[number];
@@ -53,7 +57,9 @@ export function evaluateObservationRequest(input: {
     }
     const interval = settings.petObservationIntervalSec;
     // 与 schema 的 int 边界一致：非整数/NaN/Infinity 与越界同样拒绝。
-    if (interval !== undefined && (!Number.isInteger(interval) || interval < 60 || interval > 86_400)) {
+    if (interval !== undefined &&
+        (!Number.isInteger(interval) || interval < OBSERVATION_INTERVAL_MIN_SEC ||
+          interval > OBSERVATION_INTERVAL_MAX_SEC)) {
       return { allowed: false, reason: 'interval-invalid' };
     }
   }
@@ -61,8 +67,12 @@ export function evaluateObservationRequest(input: {
   if (input.kind === 'screenshot' && settings.petObservationScreenshot !== true) {
     return { allowed: false, reason: 'screenshot-disabled' };
   }
+  // v7.67 双锁：云端视觉必须先具备截图授权，再具备云端视觉授权。
   if (input.kind === 'cloud_vision' && settings.petCloudVision !== true) {
     return { allowed: false, reason: 'cloud-disabled' };
+  }
+  if (input.kind === 'cloud_vision' && settings.petObservationScreenshot !== true) {
+    return { allowed: false, reason: 'screenshot-disabled' };
   }
   return { allowed: true, reason: input.mode === 'scheduled' ? 'scheduled' : 'user-once' };
 }

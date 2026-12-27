@@ -12,12 +12,12 @@ function repo(raw: unknown) {
 }
 
 describe('voice observation settings read compatibility', () => {
-  it('旧备份缺少 v7.9 字段时回落默认关闭和 60 秒', () => {
+  it('旧备份缺少 v7.9 字段时回落默认关闭和 300 秒', () => {
     const settings = readVoiceSettings(repo({ ttsEnabled: true }));
     expect(settings.petObservationEnabled).toBe(false);
     expect(settings.petObservationScreenshot).toBe(false);
     expect(settings.petCloudVision).toBe(false);
-    expect(settings.petObservationIntervalSec).toBe(60);
+    expect(settings.petObservationIntervalSec).toBe(300);
   });
 
   it('损坏类型/越界间隔 fail closed，合法显式开启值保留', () => {
@@ -27,7 +27,7 @@ describe('voice observation settings read compatibility', () => {
     }));
     expect(settings).toMatchObject({
       petObservationEnabled: false, petObservationScreenshot: false,
-      petCloudVision: false, petObservationIntervalSec: 60,
+      petCloudVision: false, petObservationIntervalSec: 300,
     });
     const valid = readVoiceSettings(repo({
       petObservationEnabled: true, petObservationScreenshot: true,

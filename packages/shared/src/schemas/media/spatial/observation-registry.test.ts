@@ -96,13 +96,17 @@ describe('v7.9 observation policy', () => {
     }
   });
 
-  it('截图/云端视觉各自授权，不随后台开关自动放行，也不能绕过定时总开关或暂停', () => {
+  it('截图/云端视觉双锁授权，不随后台开关自动放行，也不能绕过定时总开关或暂停', () => {
     expect(evaluateObservationRequest({
       kind: 'screenshot', mode: 'user_once', settings: { petObservationScreenshot: true },
     })).toEqual({ allowed: true, reason: 'user-once' });
     expect(evaluateObservationRequest({
-      kind: 'cloud_vision', mode: 'user_once', settings: { petCloudVision: true },
+      kind: 'cloud_vision', mode: 'user_once',
+      settings: { petObservationScreenshot: true, petCloudVision: true },
     })).toEqual({ allowed: true, reason: 'user-once' });
+    expect(evaluateObservationRequest({
+      kind: 'cloud_vision', mode: 'user_once', settings: { petCloudVision: true },
+    })).toEqual({ allowed: false, reason: 'screenshot-disabled' });
     expect(evaluateObservationRequest({
       kind: 'screenshot', mode: 'user_once', settings: { petCloudVision: true },
     })).toEqual({ allowed: false, reason: 'screenshot-disabled' });
@@ -149,7 +153,7 @@ describe('v7.9 observation policy', () => {
     expect(parsed.petObservationEnabled).toBe(false);
     expect(parsed.petObservationScreenshot).toBe(false);
     expect(parsed.petCloudVision).toBe(false);
-    expect(parsed.petObservationIntervalSec).toBe(60);
+    expect(parsed.petObservationIntervalSec).toBe(300);
     expect(voiceSettingsUpdateSchema.safeParse({ petObservationIntervalSec: 10 }).success).toBe(false);
     expect(voiceSettingsUpdateSchema.safeParse({ petObservationIntervalSec: 60.5 }).success).toBe(false);
     expect(voiceSettingsUpdateSchema.safeParse({ petObservationIntervalSec: 86_401 }).success).toBe(false);

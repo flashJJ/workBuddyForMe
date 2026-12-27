@@ -4,6 +4,11 @@ import {
   PET_ROAMING_PAUSE_POLICIES,
   PET_ROAMING_SCOPES,
 } from '../../../pet/roaming/roaming-policy';
+import {
+  OBSERVATION_INTERVAL_DEFAULT_SEC,
+  OBSERVATION_INTERVAL_MAX_SEC,
+  OBSERVATION_INTERVAL_MIN_SEC,
+} from '../spatial/observation-scene';
 
 /**
  * v5.6 桌宠陪伴/隐私/舒适设置（从 voice.ts 抽出，避免主 schema 继续膨胀）。
@@ -27,7 +32,8 @@ export const petVoiceSettingsShape = {
   petQuietMode: z.boolean().optional(),
   /** v7.9：后台低频只读观察默认关闭；单次 user_once 不依赖此开关。 */
   petObservationEnabled: z.boolean().optional(),
-  petObservationIntervalSec: z.number().int().min(60).max(86_400).optional(),
+  petObservationIntervalSec: z.number().int()
+    .min(OBSERVATION_INTERVAL_MIN_SEC).max(OBSERVATION_INTERVAL_MAX_SEC).optional(),
   /** 截图与云端视觉分别授权，不随后台 UIA 开关自动开启。 */
   petObservationScreenshot: z.boolean().optional(),
   petCloudVision: z.boolean().optional(),
@@ -67,7 +73,7 @@ export const PET_VOICE_SETTINGS_DEFAULTS = {
   petOpacity: 1,
   petQuietMode: false,
   petObservationEnabled: false,
-  petObservationIntervalSec: 60,
+  petObservationIntervalSec: OBSERVATION_INTERVAL_DEFAULT_SEC,
   petObservationScreenshot: false,
   petCloudVision: false,
   petRoamingEnabled: false,

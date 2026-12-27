@@ -4,5 +4,6 @@ export * from './coordinate-math';
 export * from './attention';
 export * from './target';
 export * from './observation-policy';
+export * from './observation-scene';
 export * from './target-registry';
 export * from './approach-anchor';
