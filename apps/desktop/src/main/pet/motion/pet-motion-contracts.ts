@@ -2,6 +2,7 @@
  * v7.8 Task 4：主进程窗口移动契约（请求/优先级/窗口接口/快照），供仲裁者与漫步控制器复用。
  */
 import type { Rect } from '../pet-state';
+import type { PetContentInsets } from './bounds/pet-content-insets';
 
 export type PetMotionSource = 'drag' | 'throw' | 'sit' | 'transition' | 'task' | 'roam';
 export const PET_MOTION_PRIORITY: Record<PetMotionSource, number> = {
@@ -20,6 +21,8 @@ export interface WindowMotionRequest {
   speedDip?: number;
   crossDisplay?: boolean;
   allowedDisplayId?: string | null;
+  /** 可见内容框内缩（DIP）：工作区夹紧按内容框而非透明整窗（仅漫游路径设置） */
+  contentInsets?: PetContentInsets;
 }
 
 export interface PetMotionWindow {
@@ -83,5 +86,11 @@ export function validMotionRequest(request: WindowMotionRequest): string | null 
       request.pathDip.some((p) => !p || !finite(p.x) || !finite(p.y)))) return 'invalid-path';
   if (request.allowedDisplayId !== undefined && request.allowedDisplayId !== null &&
       typeof request.allowedDisplayId !== 'string') return 'invalid-display-id';
+  if (request.contentInsets !== undefined) {
+    const insets = request.contentInsets;
+    if (!insets || typeof insets !== 'object' ||
+        ![insets.left, insets.top, insets.right, insets.bottom]
+          .every((v) => finite(v) && v >= 0)) return 'invalid-content-insets';
+  }
   return null;
 }

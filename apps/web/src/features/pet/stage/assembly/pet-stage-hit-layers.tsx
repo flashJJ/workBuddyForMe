@@ -5,6 +5,7 @@ import { PetFrameOverlay } from '@/features/background';
 import { PetHitBody, PetHitHead } from '../../pet-hit-regions';
 import { openPetChatWindow } from '../../pet-bridge';
 import type { PetStageInteraction } from './use-pet-stage-interaction';
+import type { PetStageRect } from '../content-box';
 
 type PetHitBodyProps = React.ComponentProps<typeof PetHitBody>;
 
@@ -13,15 +14,16 @@ interface PetStageHitLayersProps {
   controllerRef: PetHitBodyProps['controllerRef'];
   handleHitInteraction: PetHitBodyProps['resolveAndDispatch'];
   interaction: PetStageInteraction;
+  pseudoRect: PetStageRect;
 }
 
 /** v7.35 M2：从 PetStage 纯搬运外迁的描边与命中盒层（身体/头部盒 + 双击开私聊窗） */
 export function PetStageHitLayers({
-  bridge, controllerRef, handleHitInteraction, interaction,
+  bridge, controllerRef, handleHitInteraction, interaction, pseudoRect,
 }: PetStageHitLayersProps) {
   return (
     <>
-      <PetFrameOverlay />
+      <PetFrameOverlay rect={pseudoRect} />
       <PetHitBody
         bridge={bridge}
         controllerRef={controllerRef}

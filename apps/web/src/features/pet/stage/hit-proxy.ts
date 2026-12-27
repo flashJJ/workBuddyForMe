@@ -102,11 +102,12 @@ export function buildPetHitProxy(
 export function petBackgroundHitRect(
   viewport: { width: number; height: number },
   padding = 7,
+  origin?: { x: number; y: number },
 ): PetUiRect | null {
   const width = viewport.width - padding * 2;
   const height = viewport.height - padding * 2;
   if (!(width > 0) || !(height > 0)) return null;
-  return { x: padding, y: padding, width, height };
+  return { x: (origin?.x ?? 0) + padding, y: (origin?.y ?? 0) + padding, width, height };
 }
 
 /** 渲染层指针命中：有轮廓用轮廓，未上报回落固定矩形 */

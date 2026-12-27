@@ -157,6 +157,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
       onDoubleClick={() => onActivate?.()}
       onContextMenu={(event) => {
         event.preventDefault();
+        event.stopPropagation();
         bridge?.showMenu();
       }}
     />

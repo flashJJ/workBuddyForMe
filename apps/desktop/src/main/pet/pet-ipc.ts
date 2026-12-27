@@ -41,6 +41,8 @@ export interface PetIpcActions {
   reportHover(hovering: boolean): void;
   /** v3.0 P0：渲染层上报的命中轮廓（未净化，由 manager 走 shared 净化） */
   reportHitProxy(raw: unknown): void;
+  /** 真机修复：渲染层上报可见 VRM 内容框（归一化；未净化，由 manager 校验） */
+  reportContentRect(raw: unknown): void;
   focusMain(path?: string): void;
   beginDrag(): void;
   dragTo(): void;
@@ -124,6 +126,9 @@ export function registerPetIpc(
   });
   ipc.on('pet:hit-proxy', (event, raw) => {
     if (guards.fromPet(event.sender)) actions.reportHitProxy(raw);
+  });
+  ipc.on('pet:content-rect', (event, raw) => {
+    if (guards.fromPet(event.sender)) actions.reportContentRect(raw);
   });
   ipc.on('pet:focus-main', (event, path) => {
     if (guards.fromPet(event.sender)) {

@@ -25,6 +25,7 @@ function actions(): PetIpcActions {
     close: vi.fn(),
     reportHover: vi.fn(),
     reportHitProxy: vi.fn(),
+    reportContentRect: vi.fn(),
     focusMain: vi.fn(),
     beginDrag: vi.fn(),
     dragTo: vi.fn(),

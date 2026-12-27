@@ -14,7 +14,7 @@ function setup(Component: typeof PetHitBody | typeof PetHitHead) {
   const onDragBegin = vi.fn();
   const onDragEnd = vi.fn();
   const resolveAndDispatch = vi.fn();
-  const bridge = { dragBegin: vi.fn(), dragTo: vi.fn(), dragEnd: vi.fn() };
+  const bridge = { dragBegin: vi.fn(), dragTo: vi.fn(), dragEnd: vi.fn(), showMenu: vi.fn() };
   const result = render(
     <Component
       bridge={bridge as never}
@@ -195,10 +195,21 @@ describe('pet hit region drag preemption', () => {
     unmount();
   });
 
+  it.each([
+    [PetHitBody, 'body'],
+    [PetHitHead, 'head'],
+  ] as const)('真机修复：%s 右键弹出桌宠菜单（阻止默认菜单）', (Component, _region) => {
+    const { box, bridge } = setup(Component);
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    fireEvent(box, event);
+    expect(bridge.showMenu).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('跨命中盒单主指门控：双指同按 head+body 只由首指触发一次长按，释放后可正常点按', () => {
     vi.useFakeTimers();
     const resolve = vi.fn();
-    const bridge = { dragBegin: vi.fn(), dragTo: vi.fn(), dragEnd: vi.fn() };
+    const bridge = { dragBegin: vi.fn(), dragTo: vi.fn(), dragEnd: vi.fn(), showMenu: vi.fn() };
     const view = render(
       <>
         <PetHitBody bridge={bridge as never} controllerRef={controller} resolveAndDispatch={resolve} />

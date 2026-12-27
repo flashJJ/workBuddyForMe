@@ -167,7 +167,7 @@ export type { PetCloseReason, PetOpenChange } from './pet/close-reason';
  * 桌宠窗调用 reportHover/focusMain/onPerformance。
  * 不开放任何文件系统/壳能力。
  */
-export type { WbfmPetBridge } from './pet/bridge';
+export type { PetContentRect, WbfmPetBridge } from './pet/bridge';
 
 /** v7.35 M2：事件/命中轮廓净化纯函数拆到 pet/sanitize/，此处再导出保持公开面不变 */
 export {

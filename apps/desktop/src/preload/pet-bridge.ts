@@ -116,6 +116,7 @@ export const petBridge: WbfmPetBridge = {
   isOpen: () => ipcRenderer.invoke('pet:is-open') as Promise<boolean>,
   reportHover: (hovering) => ipcRenderer.send('pet:hover', hovering),
   reportHitProxy: (proxy) => ipcRenderer.send('pet:hit-proxy', proxy),
+  reportContentRect: (rect) => ipcRenderer.send('pet:content-rect', rect),
   focusMain: (path) => ipcRenderer.send('pet:focus-main', path),
   dragBegin: () => ipcRenderer.send('pet:drag-begin'),
   dragTo: () => ipcRenderer.send('pet:drag-to'),

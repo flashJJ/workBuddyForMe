@@ -35,13 +35,15 @@ interface Props {
   enabled: boolean;
   connected: boolean;
   reduceMotion: boolean;
+  /** 真机修复：按伪窗口顶部锚定 */
+  topPx?: number;
 }
 
 /**
  * v2.7 桌宠工作气泡：只读展示，不接收指针（保持点击穿透）。
  * 双击头部可用当前主运行深链回主窗。
  */
-export function PetWorkBubble({ view, mode, enabled, connected, reduceMotion }: Props) {
+export function PetWorkBubble({ view, mode, enabled, connected, reduceMotion, topPx }: Props) {
   const { t } = useI18n();
   if (!isWorkBubbleVisible(view, mode, enabled, connected)) return null;
 
@@ -75,7 +77,10 @@ export function PetWorkBubble({ view, mode, enabled, connected, reduceMotion }: 
   const pulse = view.pulse !== null && !reduceMotion;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[2%] flex justify-center px-3">
+    <div
+      className="pointer-events-none absolute inset-x-0 top-[2%] flex justify-center px-3"
+      style={topPx !== undefined ? { top: topPx } : undefined}
+    >
       <div
         className={`max-w-[92%] rounded-xl border border-border/60 bg-background/88 px-3 py-1.5 text-center shadow-sm backdrop-blur-sm ${
           pulse ? 'animate-pulse' : ''

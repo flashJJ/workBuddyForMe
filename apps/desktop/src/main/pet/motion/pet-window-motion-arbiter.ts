@@ -142,7 +142,9 @@ export class PetWindowMotionArbiter {
         return false;
       }
     }
-    const normalized = normalizeMotionBounds(win, requested, this.active?.request.crossDisplay === true, this.deps);
+    const normalized = normalizeMotionBounds(
+      win, requested, active.request.crossDisplay === true, this.deps, active.request.contentInsets,
+    );
     if (!normalized) {
       this.writeErrors += 1;
       this.stopAll('error');

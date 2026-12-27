@@ -29,6 +29,7 @@ import {
   PetRoamingController, type RoamMotionRequestInput, type RoamSnapshot,
   type RoamStartOptions, type RoamStepEvent, type RoamTurnEvent,
 } from './pet-roaming';
+import type { PetContentInsets } from './bounds/pet-content-insets';
 
 interface PetMotionOptions {
   deps: PetManagerDeps;
@@ -38,6 +39,8 @@ interface PetMotionOptions {
   forceInteractive(): void;
   /** 当前规范窗口尺寸（含舒适缩放）；缺省用基础尺寸 */
   getFixedSize?: () => { width: number; height: number };
+  /** 可见 VRM 内容框内缩（DIP）；漫游边缘回弹/夹紧按内容框而不是透明大窗 */
+  getContentInsets?: () => PetContentInsets | null;
   onRoamTurn?: (event: RoamTurnEvent) => void;
   onRoamStep?: (event: RoamStepEvent) => void;
   onRoamStateChange?: (snapshot: RoamSnapshot) => void;
@@ -92,6 +95,7 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     extra: {
       movementId?: string; pathDip?: RoamMotionRequestInput['pathDip'];
       speedDip?: number; crossDisplay?: boolean; allowedDisplayId?: string | null;
+      contentInsets?: PetContentInsets;
     } = {},
   ): string | null => {
     const { movementId, ...requestExtra } = extra;
@@ -208,11 +212,13 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
   });
   ctl.roam = new PetRoamingController({
     getFixedSize: fixedSize,
+    ...(opts.getContentInsets ? { getContentInsets: opts.getContentInsets } : {}),
     getWorkArea: (bounds) => readWorkArea(deps, bounds),
     getDisplayId: deps.getWindowDisplayId ? (bounds) => deps.getWindowDisplayId!(bounds) : undefined,
     beginMotion: (_win, request) => acquire('roam', {
       movementId: request.movementId, pathDip: request.pathDip, speedDip: request.speedDip,
       crossDisplay: request.crossDisplay, allowedDisplayId: request.allowedDisplayId,
+      ...(request.contentInsets ? { contentInsets: request.contentInsets } : {}),
     }),
     endMotion: (id) => { arbiter.release(id); },
     writeBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),

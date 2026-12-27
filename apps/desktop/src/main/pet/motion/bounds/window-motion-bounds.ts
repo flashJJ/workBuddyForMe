@@ -1,5 +1,6 @@
 /** 窗口移动边界归一化辅助（批次 23 从 pet-window-motion-arbiter.ts 外提，守 260 行预警） */
 import { PET_EDGE_MARGIN, type Rect } from '../../pet-state';
+import { sanitizeContentInsets, type PetContentInsets } from './pet-content-insets';
 import type {
   MotionRequestOptions,
   PetMotionWindow,
@@ -25,6 +26,7 @@ export function normalizeMotionBounds(
   requested: Rect,
   crossDisplay: boolean,
   deps: Pick<PetWindowMotionArbiterDeps, 'getFixedSize' | 'getWorkArea'>,
+  contentInsets?: PetContentInsets | null,
 ): Rect | null {
     if (!requested || ![requested.x, requested.y].every(finite)) return null;
     const fixed = deps.getFixedSize();
@@ -36,10 +38,12 @@ export function normalizeMotionBounds(
     const area = crossDisplay
       ? null : deps.getWorkArea?.(win.getBounds()) ?? null;
     if (area && finite(area.x) && finite(area.y) && area.width > 0 && area.height > 0) {
-      const minX = area.x + PET_EDGE_MARGIN;
-      const maxX = area.x + area.width - width - PET_EDGE_MARGIN;
-      const minY = area.y + PET_EDGE_MARGIN;
-      const maxY = area.y + area.height - height - PET_EDGE_MARGIN;
+      // 有可见内容框内缩时：允许透明窗溢出屏幕，只要求可见内容框留在工作区内
+      const insets = sanitizeContentInsets(contentInsets, { width, height });
+      const minX = area.x + PET_EDGE_MARGIN - insets.left;
+      const maxX = area.x + area.width - width - PET_EDGE_MARGIN + insets.right;
+      const minY = area.y + PET_EDGE_MARGIN - insets.top;
+      const maxY = area.y + area.height - height - PET_EDGE_MARGIN + insets.bottom;
       x = minX > maxX ? minX : Math.min(Math.max(x, minX), maxX);
       y = minY > maxY ? minY : Math.min(Math.max(y, minY), maxY);
     }

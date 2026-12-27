@@ -122,6 +122,23 @@ describe('v7.8 Task 4 窗口移动仲裁者（TR-4.1/4.3）', () => {
     expect(h.arbiter.writeBounds(h.win, 'roam-2', { x: 700, y: 600, ...SIZE })).toBe(false);
   });
 
+  it('真机修复：带可见内容框内缩的漫游允许透明窗溢出屏幕，只按内容框夹紧工作区', () => {
+    const h = createHarness();
+    const insets = { left: 100, top: 60, right: 100, bottom: 10 };
+    expect(h.arbiter.begin({ movementId: 'roam-insets', windowGeneration: 3, source: 'roam', contentInsets: insets }).ok).toBe(true);
+    // 透明窗左侧越界 92dip，但可见内容框左缘 = -92 + 100 = 8（正好贴边）
+    expect(h.arbiter.writeBounds(h.win, 'roam-insets', { x: -92, y: 562, ...SIZE })).toBe(true);
+    expect(h.writes[0]).toEqual({ x: -92, y: 562, ...SIZE });
+    h.advance(40);
+    // 右侧：透明窗允许延伸到 1741（内容框右缘 = 1912），再往右被夹回 1741
+    expect(h.arbiter.writeBounds(h.win, 'roam-insets', { x: 1800, y: 700, ...SIZE })).toBe(true);
+    expect(h.writes[1]).toEqual({ x: 1741, y: 562, ...SIZE });
+    // 非法内缩被请求校验拒绝
+    expect(h.arbiter.begin({
+      movementId: 'roam-bad', windowGeneration: 3, source: 'roam', contentInsets: { left: -1, top: 0, right: 0, bottom: 0 },
+    }).reason).toBe('invalid-content-insets');
+  });
+
   it('高频写入被合并到 ≤30Hz；写入异常安全停止不抛错；窗口更换停止旧请求', () => {
     const h = createHarness();
     expect(h.arbiter.begin({ movementId: 'task-1', windowGeneration: 3, source: 'task' }).ok).toBe(true);

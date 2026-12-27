@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PetCloseReason } from '@wbfm/shared/pet';
+import type { PetCloseReason, PetWindowAnchorReason } from '@wbfm/shared/pet';
+import type { MotionStopReason } from '../motion/pet-motion-contracts';
 import { OPEN_CHANGED_CHANNEL } from '../pet-constants';
 import { savePetState, type PetState } from '../pet-state';
 import type { MainWindowLike, PetWindowLike } from '../pet-types';
@@ -53,6 +54,15 @@ export function broadcastPetOpen(
   } catch {
     /* 主窗正在销毁等竞态：忽略 */
   }
+}
+
+/** 移动停止原因 → 窗口锚点停止原因（关窗/换窗/显示变化/退出/用户接管） */
+export function anchorReasonForMotionStop(reason: MotionStopReason): PetWindowAnchorReason {
+  if (reason === 'close') return 'window-closed';
+  if (reason === 'window-changed') return 'window-generation-change';
+  if (reason === 'display-changed') return 'display-changed';
+  if (reason === 'quit') return 'stopped';
+  return 'user-takeover';
 }
 
 /** 双击角色/关宠：唤回并聚焦主窗（最小化先还原）；可携带站内深链 */

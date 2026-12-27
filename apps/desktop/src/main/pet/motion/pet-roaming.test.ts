@@ -79,6 +79,21 @@ describe('v7.8 Task 4 底部安全通道漫步（TR-4.2）', () => {
     expect(h.controller.snapshot()).toMatchObject({ state: 'moving', movementId: 'roam-1', turns: 0 });
   });
 
+  it('真机修复：底部漫步边界按可见 VRM 内容框（内缩）定位，透明窗可溢出屏幕边缘', () => {
+    const insets = { left: 100, top: 60, right: 100, bottom: 10 };
+    const h = createHarness({ getContentInsets: () => insets });
+    h.setBounds({ x: -70, y: 500, ...SIZE });
+    expect(h.controller.start(h.win, { spanDip: 360, speedDip: 1000 })).toBe(true);
+    const snap = h.controller.snapshot();
+    // 内容框 71x410：左端内容左缘=8 → 窗口 x=8-100=-92（透明窗越界、可见身体贴边）；右端壁纸补足 360dip
+    expect(snap.path).toEqual([{ x: -92, y: 562 }, { x: 268, y: 562 }]);
+    // home 仍在原窗口位置；底距：窗口 y=562 → 内容底=562+60+410=1032=1040-8
+    expect(snap.home).toEqual({ x: -70, y: 500 });
+    h.tick();
+    expect(h.writes[0]!.width).toBe(SIZE.width);
+    expect(h.writes[0]!.height).toBe(SIZE.height);
+  });
+
   it('跨屏路径覆盖三台显示器的合并工作区，且 controller/arbiter 不被单屏边界夹紧', () => {
     expect(displayWorkAreasDip([{
       scaleFactor: 2, boundsPhysical: { x: 0, y: 0, width: 3840, height: 2160 },

@@ -192,7 +192,10 @@ export class PetRoamingController {
     const returning = this.state === 'returning';
     const target = returning ? this.home : this.path[this.targetIndex];
     if (!target) { this.finish('path-missing'); return; }
-    const step = planRoamStep(this.position, target, this.speedDip, this.tickMs, this.crossDisplay, size, area);
+    const step = planRoamStep(
+      this.position, target, this.speedDip, this.tickMs, this.crossDisplay, size, area,
+      this.deps.getContentInsets?.() ?? null,
+    );
     if (!this.write(win, step.rect)) { this.finish('write-rejected'); return; }
     this.position = step.position;
     this.distanceMovedDip += step.moved;

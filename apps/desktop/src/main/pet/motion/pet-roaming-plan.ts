@@ -4,6 +4,10 @@
  */
 import type { Rect } from '../pet-state';
 import {
+  contentBoundsOf, contentPointOf, contentSizeOf, hasContentInsets, sanitizeContentInsets,
+  windowPointOf, type PetContentInsets,
+} from './bounds/pet-content-insets';
+import {
   clampRoamPoint, clampValue, finiteNumber, initialCrossDisplayTarget, resolveRoamPath,
   sameRoamRect, ROAM_DEFAULT_SPEED_DIP_PER_S,
   type PetRoamingDeps, type PetRoamWindow, type RoamMotionRequestInput, type RoamPoint,
@@ -29,7 +33,7 @@ export function planRoamStart(
   readSize: () => { width: number; height: number } | null | undefined,
   readArea: (bounds: Rect) => Rect | null,
   options: RoamStartOptions,
-  deps: Pick<PetRoamingDeps, 'speedDip' | 'spanDip' | 'getDisplayId'>,
+  deps: Pick<PetRoamingDeps, 'speedDip' | 'spanDip' | 'getDisplayId' | 'getContentInsets'>,
 ): RoamStartPlan | null {
   if (![bounds.x, bounds.y, bounds.width, bounds.height].every(finiteNumber)) return null;
   const size = readSize();
@@ -45,17 +49,31 @@ export function planRoamStart(
   }
   const speed = options.speedDip ?? deps.speedDip ?? ROAM_DEFAULT_SPEED_DIP_PER_S;
   if (!finiteNumber(speed) || speed <= 0) return null;
-  const resolved = resolveRoamPath(bounds, size, area, {
-    ...options, spanDip: options.spanDip ?? deps.spanDip,
+  // 真机修复：路径/底边/夹紧都以可见 VRM 内容框为准（窗口坐标 = 内容坐标 - 内缩）
+  const insets = sanitizeContentInsets(deps.getContentInsets?.() ?? null, size);
+  const contentSize = contentSizeOf(size, insets);
+  const contentBounds = contentBoundsOf(bounds, insets);
+  const contentPathDip = options.pathDip?.map((p) => contentPointOf(p, insets));
+  const resolved = resolveRoamPath(contentBounds, contentSize, area, {
+    ...options,
+    ...(contentPathDip ? { pathDip: contentPathDip } : {}),
+    spanDip: options.spanDip ?? deps.spanDip,
   });
   if (!resolved) return null;
-  const { path, crossDisplay } = resolved;
-  const home = crossDisplay
-    ? { x: Math.round(bounds.x), y: Math.round(bounds.y) }
-    : clampRoamPoint({ x: bounds.x, y: bounds.y }, size, area);
+  const { crossDisplay } = resolved;
+  const path = resolved.path.map((p) => {
+    const w = windowPointOf(p, insets);
+    return { x: Math.round(w.x), y: Math.round(w.y) };
+  });
+  const homeContent = crossDisplay
+    ? { x: Math.round(contentBounds.x), y: Math.round(contentBounds.y) }
+    : clampRoamPoint({ x: contentBounds.x, y: contentBounds.y }, contentSize, area);
+  const homeWindow = windowPointOf(homeContent, insets);
+  const home = { x: Math.round(homeWindow.x), y: Math.round(homeWindow.y) };
   const request: RoamMotionRequestInput = {
     movementId: options.movementId, pathDip: path, speedDip: speed,
     crossDisplay: crossDisplay || undefined, allowedDisplayId: crossDisplay ? null : requestedDisplay,
+    ...(hasContentInsets(insets) ? { contentInsets: insets } : {}),
   };
   const initial = crossDisplay
     ? initialCrossDisplayTarget(path, home)
@@ -113,22 +131,31 @@ export function planRoamStep(
   crossDisplay: boolean,
   size: { width: number; height: number },
   area: Rect,
+  contentInsets: PetContentInsets | null = null,
 ): RoamStepPlan {
-  const dx = target.x - position.x;
-  const dy = target.y - position.y;
+  // 有可见内容框内缩时：位置仍以窗口左上角对外，但推进/夹紧在内容框坐标内完成
+  const insets = sanitizeContentInsets(contentInsets, size);
+  const contentPos = contentPointOf(position, insets);
+  const contentTarget = contentPointOf(target, insets);
+  const dx = contentTarget.x - contentPos.x;
+  const dy = contentTarget.y - contentPos.y;
   const distance = Math.hypot(dx, dy);
   const step = speedDip * (tickMs / 1000);
-  let next = target;
+  let next = contentTarget;
   let reached = true;
   if (distance > step && distance > 0.001) {
     next = {
-      x: Math.round(position.x + (dx / distance) * step),
-      y: Math.round(position.y + (dy / distance) * step),
+      x: Math.round(contentPos.x + (dx / distance) * step),
+      y: Math.round(contentPos.y + (dy / distance) * step),
     };
     reached = false;
   }
-  const clamped = crossDisplay ? next : clampRoamPoint(next, size, area);
-  const moved = Math.hypot(clamped.x - position.x, clamped.y - position.y);
+  const clampedContent = crossDisplay
+    ? next
+    : clampRoamPoint(next, contentSizeOf(size, insets), area);
+  const moved = Math.hypot(clampedContent.x - contentPos.x, clampedContent.y - contentPos.y);
+  const windowPos = windowPointOf(clampedContent, insets);
+  const clamped = { x: Math.round(windowPos.x), y: Math.round(windowPos.y) };
   const rect: Rect = { x: clamped.x, y: clamped.y, width: size.width, height: size.height };
   return { position: clamped, moved, reached, rect };
 }

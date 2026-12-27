@@ -48,6 +48,7 @@ import { PetModelSwitcher } from './switch/pet-model-switch';
 import { PetDirectiveRelay } from './directive/pet-directive';
 import { createPetMotionControllers } from './motion/pet-motion';
 import type { RoamSnapshot, RoamStartOptions, PetRoamingController } from './motion/pet-roaming';
+import { PetContentRectTracker } from './lifecycle/pet-content-rect';
 import {
   ROAMING_PRODUCT_DWELL_MS, ROAMING_PRODUCT_MAX_TURNS,
   ROAMING_PRODUCT_SPAN_DIP, ROAMING_PRODUCT_SPEED_DIP_PER_S,
@@ -73,16 +74,13 @@ import {
 import type { ApproachReobserveFn } from './approach/approach-reobserve';
 import {
   PET_ROAMING_MOTION_CHANNEL, type PetRoamingMotionEvent,
-  PET_WINDOW_ANCHOR_STATE_CHANNEL, type PetWindowAnchorReason, type PetWindowAnchorStateEvent,
+  PET_WINDOW_ANCHOR_STATE_CHANNEL, type PetWindowAnchorStateEvent,
 } from '@wbfm/shared/pet';
 import { WindowAnchorStateEmitter } from './anchor/window-anchor-state-emitter';
 import { PetAnchorPauseGuard } from './anchor/anchor-pause-guard';
 import {
-  broadcastPetOpen,
-  focusMainWindow,
-  logPetRendererGone,
-  persistPetBounds,
-  rememberPetModel,
+  anchorReasonForMotionStop, broadcastPetOpen, focusMainWindow,
+  logPetRendererGone, persistPetBounds, rememberPetModel,
 } from './lifecycle/pet-lifecycle-helpers';
 
 export class PetManager {
@@ -97,6 +95,8 @@ export class PetManager {
   private currentModelId = DEFAULT_MODEL;
   /** v5.7：外部 MCP 关闭时不抢主窗焦点（一次性标记） */
   private suppressFocusOnce = false;
+  /** 真机修复：可见 VRM 内容框（归一化，相对窗口视口）；漫游边缘按可见身体判定 */
+  private readonly contentRect = new PetContentRectTracker();
   private readonly hoverPoller: PetHoverPoller;
   private readonly drag: PetDragController;
   private readonly thrower: PetThrowController;
@@ -189,6 +189,7 @@ export class PetManager {
       persist: (win) => void (this.state = persistPetBounds(this.deps.userDataDir, this.state, win)),
       forceInteractive: () => this.controller?.force(false),
       getFixedSize: () => this.runtime.windowSize(),
+      getContentInsets: () => this.contentRect.insets(this.runtime.windowSize()),
       onAnchorStateChange: (snapshot) => {
         this.anchorState.emitSnapshot(snapshot);
         this.anchorPause?.syncWatch(snapshot.status);
@@ -694,6 +695,7 @@ export class PetManager {
   /** 绑定穿透滞回、右键菜单、悬停轮询（新建/换模型共用） */
   private attachWindow(win: PetWindowLike): void {
     this.win = win;
+    this.contentRect.reset();
     this.windowGeneration += 1;
     this.roamMotion.reset();
     this.approach?.reset();
@@ -903,6 +905,7 @@ export class PetManager {
         close: () => this.close(),
         reportHover: (h) => this.reportHover(h),
         reportHitProxy: (raw) => this.hoverPoller.reportHitProxy(raw),
+        reportContentRect: (raw) => this.contentRect.update(raw),
         focusMain: (path) => this.focusMain(path),
         beginDrag: () => this.drag.begin(this.win),
         dragTo: () => this.drag.dragTo(this.win),
@@ -987,14 +990,7 @@ export class PetManager {
 
   private stopMotionForLifecycle(reason: MotionStopReason): void {
     this.deps.onLocalStop?.(`pet_motion_${reason}`);
-    const anchorReason: PetWindowAnchorReason = reason === 'close'
-      ? 'window-closed'
-      : reason === 'window-changed'
-        ? 'window-generation-change'
-        : reason === 'display-changed'
-          ? 'display-changed'
-          : reason === 'quit' ? 'stopped' : 'user-takeover';
-    this.transition.stop(anchorReason);
+    this.transition.stop(anchorReasonForMotionStop(reason));
     this.arbiter.stopAll(reason);
     this.drag.end(null);
     this.thrower.stop();
@@ -1004,6 +1000,7 @@ export class PetManager {
 
   private resetAfterClose(reason: PetCloseReason | null = null): void {
     // 渲染层崩溃/直接关窗可能来不及 dragEnd：清掉主进程单例锚点与速度采样。
+    this.contentRect.reset();
     this.stopMotionForLifecycle('close');
     this.anchorPause?.releaseWatch();
     this.anchorPause?.releasePower();

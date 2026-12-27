@@ -38,6 +38,8 @@ export interface ScriptDebugPanelProps {
   /** P8.5：每日自动生成开关与今日次数 */
   schedule?: PetScriptScheduleSummary | null;
   onToggleSchedule?: (enabled: boolean) => void;
+  /** 真机修复：桌宠伪窗口矩形；提供时按钮/面板锚在伪窗口右上角而非真实 Electron 窗远角 */
+  bounds?: { x: number; y: number; width: number; height: number } | null;
 }
 
 export function ScriptDebugPanel({
@@ -51,6 +53,7 @@ export function ScriptDebugPanel({
   story,
   schedule,
   onToggleSchedule,
+  bounds,
 }: ScriptDebugPanelProps) {
   const [api, setApi] = React.useState<PetScriptDebugApi | null>(null);
   const [, setVersion] = React.useState(0);
@@ -114,23 +117,46 @@ export function ScriptDebugPanel({
   const active = api.active;
   const logs = api.log.slice(-LOG_LIMIT).reverse();
 
+  const hasBounds = Boolean(bounds && bounds.width > 0 && bounds.height > 0);
+  const anchorStyle = hasBounds && bounds
+    ? {
+        position: 'absolute' as const,
+        left: bounds.x,
+        top: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
+        pointerEvents: 'none' as const,
+        zIndex: 50,
+      }
+    : undefined;
+  const positionClass = hasBounds ? 'absolute right-1 top-1' : 'fixed right-2 top-2';
+  const wrap = (child: React.ReactNode) =>
+    hasBounds ? (
+      <div style={anchorStyle} data-testid="pet-script-anchor">
+        {child}
+      </div>
+    ) : (
+      child
+    );
+
   if (!open) {
-    return (
+    return wrap(
       <button
         ref={setRoot}
         type="button"
         onClick={() => setOpen(true)}
-        className="pointer-events-auto fixed right-2 top-2 z-50 rounded-md border border-white/15 bg-neutral-900/95 px-2 py-1 font-mono text-[10px] text-neutral-200 shadow-lg hover:bg-neutral-800"
+        className={`pointer-events-auto ${positionClass} z-50 rounded-md border border-white/15 bg-neutral-900/95 px-2 py-1 font-mono text-[10px] text-neutral-200 shadow-lg hover:bg-neutral-800`}
       >
         剧本 {active.length > 0 ? `· ${active.length} 活跃` : ''}
-      </button>
+      </button>,
     );
   }
 
-  return (
+  return wrap(
     <div
       ref={setRoot}
-      className="pointer-events-auto fixed right-2 top-2 z-50 max-h-[55vh] w-64 overflow-auto rounded-md border border-white/15 bg-neutral-900/95 p-2 font-mono text-[10px] text-neutral-200 shadow-lg"
+      className={`pointer-events-auto ${positionClass} z-50 max-h-[55vh] w-64 overflow-auto rounded-md border border-white/15 bg-neutral-900/95 p-2 font-mono text-[10px] text-neutral-200 shadow-lg`}
+      style={hasBounds && bounds ? { maxHeight: Math.max(120, bounds.height - 8) } : undefined}
     >
       <div className="mb-1 flex items-center justify-between gap-2">
         <span className="font-semibold text-white">剧本</span>
@@ -248,6 +274,6 @@ export function ScriptDebugPanel({
         ))}
         {logs.length === 0 && <li className="text-neutral-500">暂无 cue</li>}
       </ul>
-    </div>
+    </div>,
   );
 }

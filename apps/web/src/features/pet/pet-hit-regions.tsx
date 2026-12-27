@@ -126,6 +126,13 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
           resolveAndDispatch({ kind: 'touch', region: 'body', gesture: 'double' });
         }
       }}
+      onContextMenu={(event) => {
+        // 真机修复：身体盒改为 no-drag 手动拖拽后系统 system-context-menu 不再触发，
+        // 必须由渲染层显式弹菜单（与头部一致），否则右键桌宠无反应
+        event.preventDefault();
+        event.stopPropagation();
+        bridge?.showMenu();
+      }}
       onPointerUp={(e) => {
         if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
         pointerIdRef.current = null; gate.release();

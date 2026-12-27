@@ -57,8 +57,9 @@ export function PetStage({
   const base = usePetStageFoundation({ modelId, voiceState, relationshipLevel, mood });
   const {
     settings, quiet, bridge, controllerRef, sleeping, externalAttentionTarget, devAttentionTarget,
-    getAttentionView, generated, onScriptPanelRect, onMotionMenuRect, onProposalRect, inDnd,
+    getAttentionView, generated, onScriptPanelRect, onMotionMenuRect, onProposalRect, inDnd, pseudoRect,
   } = base;
+  const anchorTopPx = pseudoRect.width > 0 && pseudoRect.height > 0 ? pseudoRect.y : undefined;
 
   // v7.9 Task 5：approach 派生 attention 接线；modelId/sleeping/quiet 触发清理，优先级见 selector。
   const approachAttention = usePetApproachAttention({
@@ -139,20 +140,32 @@ export function PetStage({
   }, [approachIndicator.view?.promptVisible, approachIndicator.promptPlacement, bridge]);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-transparent" data-presence={presenceState} data-typing={typing ? '1' : '0'}>
+    <div
+      className="relative h-screen w-screen overflow-hidden bg-transparent"
+      data-presence={presenceState}
+      data-typing={typing ? '1' : '0'}
+      onContextMenu={(event) => {
+        // 真机修复：命中盒之外的可见区域（背景画框/伪窗口边缘）右键也弹出桌宠菜单
+        event.preventDefault();
+        bridge?.showMenu();
+      }}
+    >
       <PetStageAvatarLayer
         base={base} perf={perf} expression={expression} getLevel={getLevel}
         attentionTarget={effectiveAttentionTarget}
         resolveAttentionScreen={resolvedAttentionScreen}
+        pseudoRect={pseudoRect}
       />
       <PetStageHitLayers
         bridge={bridge} controllerRef={controllerRef}
         handleHitInteraction={interaction.handleHitInteraction} interaction={interaction}
+        pseudoRect={pseudoRect}
       />
       <PetStageSpeechOverlays
         quiet={quiet} work={work} reduceMotion={settings?.workReduceMotion === true}
         voiceState={voiceState} subtitle={subtitle}
         performanceLine={performanceLine} line={line} workVisible={workVisible}
+        anchorTopPx={anchorTopPx}
       />
       {/* v7.9 Task 6：非拦截目标高亮与最小确认（仅 approach 会话活跃时渲染） */}
       {approachIndicator.view && (
@@ -174,7 +187,7 @@ export function PetStage({
         />
       )}
       {/* v5.7：连续输入指示（Live2D/VRM 都可见；安静模式隐藏） */}
-      <PetStageTypingIndicator typing={typing} quiet={quiet} />
+      <PetStageTypingIndicator typing={typing} quiet={quiet} topPx={anchorTopPx !== undefined ? anchorTopPx + 48 : undefined} />
       {proposal.proposal && (
         <PetProposalCard
           proposal={proposal.proposal}
@@ -185,8 +198,8 @@ export function PetStage({
           onRectChange={onProposalRect}
         />
       )}
-      <PetMotionMenu controllerRef={controllerRef} onRectChange={onMotionMenuRect} />{process.env.NEXT_PUBLIC_WBFM_MOTION_PREVIEW === '1' && <MotionPreviewOverlay controllerRef={controllerRef} />}
-      {PET_SCRIPT_ENABLED && <ScriptDebugPanel onRectChange={onScriptPanelRect} onGenerate={generated.generate} generating={generated.loading} generationMessage={generated.message} usage={generated.usage} story={generated.story} schedule={generated.schedule} onToggleSchedule={generated.toggleSchedule} />}
+      <PetMotionMenu controllerRef={controllerRef} onRectChange={onMotionMenuRect} bounds={pseudoRect} />{process.env.NEXT_PUBLIC_WBFM_MOTION_PREVIEW === '1' && <MotionPreviewOverlay controllerRef={controllerRef} />}
+      {PET_SCRIPT_ENABLED && <ScriptDebugPanel bounds={pseudoRect} onRectChange={onScriptPanelRect} onGenerate={generated.generate} generating={generated.loading} generationMessage={generated.message} usage={generated.usage} story={generated.story} schedule={generated.schedule} onToggleSchedule={generated.toggleSchedule} />}
     </div>
   );
 }

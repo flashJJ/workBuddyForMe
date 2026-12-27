@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 import type { BackgroundView } from './hooks/use-background';
 
@@ -8,6 +9,7 @@ interface BackgroundLayerProps {
   view: BackgroundView;
   className?: string;
   testId?: string;
+  style?: CSSProperties;
 }
 
 /**
@@ -15,7 +17,7 @@ interface BackgroundLayerProps {
  * - 视频静音循环；页面不可见或减少动态效果时暂停并停在当前帧；
  * - dim 为黑色遮罩，blur 只作用于背景层，不影响角色画布与 UI。
  */
-export function BackgroundLayer({ view, className, testId }: BackgroundLayerProps) {
+export function BackgroundLayer({ view, className, testId, style }: BackgroundLayerProps) {
   const { resolved, fit, dim, blur } = view;
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const retryRef = React.useRef(0);
@@ -86,7 +88,7 @@ export function BackgroundLayer({ view, className, testId }: BackgroundLayerProp
       data-testid={testId ?? 'background-layer'}
       data-background-kind={kind}
       aria-hidden="true"
-      style={blur > 0 ? { filter: `blur(${blur}px)` } : undefined}
+      style={{ ...style, ...(blur > 0 ? { filter: `blur(${blur}px)` } : {}) }}
     >
       {kind === 'gradient' && (
         <div className="h-full w-full" style={{ background: resolved.gradient }} />

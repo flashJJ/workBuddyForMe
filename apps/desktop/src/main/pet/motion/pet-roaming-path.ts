@@ -2,6 +2,7 @@
  * v7.8 Task 4：底部安全通道路径与漫步契约（纯函数/类型，供控制器与测试复用）。
  */
 import { PET_EDGE_MARGIN, type Rect } from '../pet-state';
+import type { PetContentInsets } from './bounds/pet-content-insets';
 
 export const ROAM_TICK_MS = 34;
 export const ROAM_DEFAULT_DWELL_MS = 1200;
@@ -56,6 +57,8 @@ export interface RoamMotionRequestInput {
   speedDip: number;
   crossDisplay?: boolean;
   allowedDisplayId?: string | null;
+  /** 可见内容框内缩（DIP）；移动仲裁层据此按可见身体夹紧工作区 */
+  contentInsets?: PetContentInsets;
 }
 export interface PetRoamWindow {
   isDestroyed(): boolean;
@@ -65,6 +68,8 @@ export interface PetRoamWindow {
 }
 export interface PetRoamingDeps {
   getFixedSize: () => { width: number; height: number };
+  /** 可见 VRM 内容框相对窗口的内缩（DIP）；缺省按整窗（旧行为） */
+  getContentInsets?: () => PetContentInsets | null;
   getWorkArea: (bounds: Rect) => Rect | null;
   getDisplayId?: (bounds: Rect) => string | null;
   beginMotion?: (win: PetRoamWindow, request: RoamMotionRequestInput) => string | null;

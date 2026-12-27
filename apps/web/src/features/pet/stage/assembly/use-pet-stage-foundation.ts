@@ -30,6 +30,7 @@ import { usePetRoamingConfig } from '../roaming/use-pet-roaming-config';
 import { useExternalAttentionTarget } from '../spatial/use-external-attention-target';
 import { useDevAttentionTarget } from '../spatial/use-dev-attention-target';
 import { reportPetUiRect, usePetHitProxy } from '../hit-proxy';
+import { usePetContentBox } from '../content-box';
 import { usePetStageRigs } from '../directive/use-pet-stage-rigs';
 import { usePetPropDebug } from '../debug/use-pet-prop-debug';
 import { usePetComfort } from '../presence';
@@ -63,7 +64,7 @@ export function usePetStageFoundation({
   useSettingsSync();
   const comfort = usePetComfort();
   const quiet = comfort.quiet;
-  const bridge = getPetBridge(); usePetBackgroundHit(bridge);
+  const bridge = getPetBridge();
   const controllerRef = React.useRef<Live2dController | null>(null); usePetPropDebug(controllerRef);
   const getAttentionView = React.useCallback(() =>
     (controllerRef.current as Live2dController & { attentionView?: unknown } | null)?.attentionView ?? null, []);
@@ -86,7 +87,11 @@ export function usePetStageFoundation({
   usePetRoamingMotion(controllerRef, modelId, directiveReady);
   usePetWindowAnchor(controllerRef, modelId, directiveReady);
   usePetRoamingConfig();
-  const onModelRect = usePetHitProxy(bridge); const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
+  const hitProxyOnModelRect = usePetHitProxy(bridge);
+  const contentBox = usePetContentBox(bridge, hitProxyOnModelRect);
+  const { pseudoRect, onModelRect } = contentBox;
+  usePetBackgroundHit(bridge, pseudoRect);
+  const scriptReady = isVrmAvatarId(modelId); const generated = useGeneratedScripts(scriptReady); const scenePacks = useSceneContent(scriptReady); const propContent = usePropContent();
   const runGeneration = generated.generate;
   const onScriptPanelRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('script-panel', rect, bridge), [bridge]); const onMotionMenuRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('motion-menu', rect, bridge), [bridge]);
   const onProposalRect = React.useCallback((rect: { x: number; y: number; width: number; height: number } | null) => reportPetUiRect('interaction-proposal', rect, bridge), [bridge]);
@@ -109,7 +114,7 @@ export function usePetStageFoundation({
     settingsQuery, settings, voiceSettings, petSize, chibi, stageRigs, quiet,
     bridge, controllerRef, getAttentionView, petSession, typingActiveRef, frameMode, sleep, sleeping,
     externalAttentionTarget, devAttentionTarget, setRigReady, directiveReady,
-    onModelRect, scriptReady, generated, runGeneration, scenePacks, propContent,
+    pseudoRect, onModelRect, scriptReady, generated, runGeneration, scenePacks, propContent,
     onScriptPanelRect, onMotionMenuRect, onProposalRect,
     linesEnabled, emotionEnabled, dndEnabled, dndStartHour, dndEndHour, inDnd,
   };

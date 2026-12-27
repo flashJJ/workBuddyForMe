@@ -1,33 +1,51 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { useBackground } from './hooks/use-background';
 
 /** 画框宽度（与背景内缩保持一致） */
 export const PET_FRAME_PADDING = 7;
 
+export interface PetFrameRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /**
  * v4.4 M6：桌宠窗木相框特效。
  * 仅在配置了背景时出现；纯 CSS 渐变木纹，不引入图片资源。
  * z-[15]：盖住角色画布与命中盒，但低于字幕（z-20）与菜单（z-50）。
+ * 真机修复：传 rect 时木框画在真实窗口内的伪窗口区域，而不是铺满整窗。
  */
-export function PetFrameOverlay() {
+export function PetFrameOverlay({ rect }: { rect?: PetFrameRect | null } = {}) {
   const view = useBackground('pet');
   if (view.resolved.kind === 'none') return null;
 
+  const size = rect && rect.width > 0 && rect.height > 0 ? rect : null;
+  const frameStyle: CSSProperties | undefined = size
+    ? { left: size.x, top: size.y, width: size.width, height: size.height }
+    : undefined;
+  const outerRadius = size ? Math.max(12, Math.min(22, Math.round(size.width * 0.085))) : 22;
+  const innerRadius = Math.max(5, outerRadius - 7);
+
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-[15]"
+      className={`pointer-events-none absolute z-[15] ${size ? '' : 'inset-0'}`}
+      style={frameStyle}
       data-testid="pet-frame"
       aria-hidden="true"
     >
       <div
-        className="absolute inset-0 rounded-[22px]"
-        style={{ boxShadow: '0 10px 28px rgba(0, 0, 0, 0.35)' }}
+        className="absolute inset-0"
+        style={{ boxShadow: '0 10px 28px rgba(0, 0, 0, 0.35)', borderRadius: outerRadius }}
       />
       <div
-        className="absolute inset-0 rounded-[22px]"
+        className="absolute inset-0"
         style={{
           padding: PET_FRAME_PADDING,
+          borderRadius: outerRadius,
           background:
             'linear-gradient(135deg, #a97649 0%, #6b4527 28%, #8f5f38 52%, #4e3018 78%, #9c6a3f 100%)',
           WebkitMask:
@@ -36,8 +54,11 @@ export function PetFrameOverlay() {
           maskComposite: 'exclude',
         }}
       />
-      <div className="absolute inset-0 rounded-[22px] ring-1 ring-white/10" />
-      <div className="absolute inset-[7px] rounded-[15px] ring-1 ring-black/40" />
+      <div className="absolute inset-0 ring-1 ring-white/10" style={{ borderRadius: outerRadius }} />
+      <div
+        className="absolute rounded-[15px] ring-1 ring-black/40"
+        style={{ inset: 7, borderRadius: innerRadius }}
+      />
     </div>
   );
 }

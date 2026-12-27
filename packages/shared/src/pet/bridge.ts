@@ -22,6 +22,14 @@ import type { PetRoamingMotionEvent } from './roaming/roaming-motion';
 import type { PetRoamingConfig } from './roaming/roaming-policy';
 import type { PetWindowAnchorStateEvent } from './anchor/window-anchor-state';
 
+/** 可见内容框（归一化 0..1，相对窗口视口左上）：漫游边缘回弹按 VRM 可见部分而不是透明大窗判定 */
+export interface PetContentRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface WbfmPetBridge {
   /** 主窗：打开桌宠（幂等）；modelId 非法/缺省回落 haru；返回当前是否打开 */
   open(modelId?: string): Promise<boolean>;
@@ -32,6 +40,8 @@ export interface WbfmPetBridge {
   reportHover(hovering: boolean): void;
   /** 桌宠窗：上报模型命中轮廓（模型加载/尺寸变化时；null 回落固定矩形） */
   reportHitProxy(proxy: PetHitProxy | null): void;
+  /** 桌宠窗：上报可见 VRM 内容框（归一化；主进程漫游边缘回弹/夹紧用；旧主进程可缺省） */
+  reportContentRect?(rect: PetContentRect | null): void;
   /** 桌宠窗：双击回主窗（主窗显示并聚焦）；可选站内路径用于工作/审批深链 */
   focusMain(path?: string): void;
   /**

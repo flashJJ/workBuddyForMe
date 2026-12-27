@@ -7,6 +7,7 @@ import { PetBackground } from '@/features/background';
 import type { PetStageFoundation } from './use-pet-stage-foundation';
 import type { PetStagePerformance } from './use-pet-stage-performance';
 import type { PetStageProps } from './pet-stage-props';
+import type { PetStageRect } from '../content-box';
 
 interface PetStageAvatarLayerProps {
   base: PetStageFoundation;
@@ -15,11 +16,12 @@ interface PetStageAvatarLayerProps {
   getLevel: () => number;
   attentionTarget: AttentionTarget | null;
   resolveAttentionScreen: NonNullable<PetStageProps['resolveAttentionScreen']>;
+  pseudoRect: PetStageRect;
 }
 
 /** v7.35 M2：从 PetStage 纯搬运外迁的舞台画布层（背景 + AvatarCanvasRouter 接线） */
 export function PetStageAvatarLayer({
-  base, perf, expression, getLevel, attentionTarget, resolveAttentionScreen,
+  base, perf, expression, getLevel, attentionTarget, resolveAttentionScreen, pseudoRect,
 }: PetStageAvatarLayerProps) {
   const {
     modelId, voiceState, controllerRef, setRigReady, mood, relationshipLevel, frameMode,
@@ -27,7 +29,7 @@ export function PetStageAvatarLayer({
   } = base;
   const { faceAway, script } = perf;
   return (
-    <div className="absolute inset-0"><PetBackground />
+    <div className="absolute inset-0"><PetBackground rect={pseudoRect} />
       <AvatarCanvasRouter
         modelId={modelId}
         expression={expression}

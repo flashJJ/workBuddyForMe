@@ -8,10 +8,12 @@ interface Props {
   controllerRef: React.MutableRefObject<unknown>;
   /** 菜单矩形上报：桌宠窗穿透态下把这块区域并入命中轮廓 */
   onRectChange?: (rect: { x: number; y: number; width: number; height: number } | null) => void;
+  /** 真机修复：桌宠伪窗口矩形；提供时贴伪窗口左下角而不是真实大窗角落 */
+  bounds?: { x: number; y: number; width: number; height: number } | null;
 }
 
 /** v4.0：桌宠的内容包动效选择入口 */
-export function PetMotionMenu({ controllerRef, onRectChange }: Props) {
+export function PetMotionMenu({ controllerRef, onRectChange, bounds }: Props) {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const rectCbRef = React.useRef(onRectChange);
   rectCbRef.current = onRectChange;
@@ -56,8 +58,17 @@ export function PetMotionMenu({ controllerRef, onRectChange }: Props) {
     [controllerRef],
   );
 
+  const hasBounds = Boolean(bounds && bounds.width > 0 && bounds.height > 0);
   return (
-    <div ref={rootRef} className="pointer-events-auto fixed bottom-2 left-2 z-50 w-56">
+    <div
+      ref={rootRef}
+      className={`pointer-events-auto ${hasBounds ? 'absolute' : 'fixed bottom-2 left-2'} z-50 w-56`}
+      style={
+        hasBounds && bounds
+          ? { left: bounds.x + 4, top: bounds.y + bounds.height - 4, transform: 'translateY(-100%)' }
+          : undefined
+      }
+    >
       <MotionContentMenu onApply={apply} />
     </div>
   );
