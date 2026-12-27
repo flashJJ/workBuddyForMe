@@ -10,6 +10,13 @@ export const TYPING_LINES = [
   'pet.typing.line1',
   'pet.typing.line2',
 ] as const satisfies readonly MessageKey[];
+/** v7.66：用户从闲置/离开回到活跃时的轻问候（低频，避免刷屏） */
+export const PRESENCE_RETURN_COOLDOWN_MS = 3 * 60 * 1000;
+export const PRESENCE_RETURN_LINES = [
+  'pet.presence.return0',
+  'pet.presence.return1',
+  'pet.presence.return2',
+] as const satisfies readonly MessageKey[];
 
 /**
  * v7.35 M2：从 PetStage 纯搬运外迁的气泡状态机。

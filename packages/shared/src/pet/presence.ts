@@ -40,6 +40,8 @@ export interface PetPresenceEvent {
   intensity: number;
   /** v5.7：事件产生时是否处于连续输入（缺省 false） */
   typing?: boolean;
+  /** v7.66：同态活跃期鼠标活动脉冲（不携带坐标/键值），用于渲染层给轻量互动反馈 */
+  activity?: 'mouse';
 }
 
 export interface PetPresenceSettings {
@@ -97,6 +99,7 @@ export function sanitizePetPresenceEvent(input: unknown): PetPresenceEvent | nul
     since: Math.round(since),
     intensity: Math.min(1, Math.max(0, intensity)),
     typing: record.typing === true,
+    ...(record.activity === 'mouse' ? { activity: 'mouse' as const } : {}),
   };
 }
 

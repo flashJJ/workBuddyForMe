@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import type { PetVoiceState } from '@wbfm/shared/pet';
+import { useI18n } from '@/lib/i18n/use-i18n';
 import { PetWorkBubble } from '../../pet-work-bubble';
 import { PetSubtitleBubble } from '../pet-subtitle-bubble';
 import { resolvePetOverlayScale, type PetStageRect } from '../content-box';
@@ -68,26 +69,35 @@ export function PetStageTypingIndicator({
   typing,
   quiet,
   topPx,
+  scale,
 }: {
   typing: boolean;
   quiet: boolean;
   topPx?: number;
+  /** v7.66：随伪窗口浮层缩放同步字号 */
+  scale?: number;
 }) {
+  const { t } = useI18n();
   if (!typing || quiet) return null;
+  const fontSize = Math.max(8.5, Math.round(11 * (scale && scale > 0 ? scale : 1) * 10) / 10);
   return (
     <div
-      className="pointer-events-none absolute left-1/2 top-24 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-background/85 px-2.5 py-1 shadow-sm"
-      style={topPx !== undefined ? { top: topPx } : undefined}
+      className="pointer-events-none absolute left-1/2 top-24 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-primary/30 bg-background/92 px-2.5 py-1 shadow-md backdrop-blur-sm"
+      style={topPx !== undefined ? { top: topPx, fontSize } : { fontSize }}
       data-testid="pet-typing-indicator"
       aria-hidden="true"
     >
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="h-1 w-1 animate-bounce rounded-full bg-foreground/70 motion-reduce:animate-none"
-          style={{ animationDelay: `${i * 120}ms` }}
-        />
-      ))}
+      <span className="flex items-end gap-[2px]">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="w-[3px] animate-bounce rounded-full bg-primary/80 motion-reduce:animate-none"
+            style={{ height: 5 + i * 2, animationDelay: `${i * 110}ms` }}
+          />
+        ))}
+      </span>
+      <span className="font-medium leading-none text-foreground/85">{t('pet.typing.indicator')}</span>
+      <span className="animate-pulse leading-none text-primary/70 motion-reduce:animate-none">✦</span>
     </div>
   );
 }

@@ -88,4 +88,30 @@ describe('PetPresenceEngine（v5.6 滞回）', () => {
     const stop = engine.update({ ...active, at: 7_000, typing: false }, 'balanced');
     expect(stop).toMatchObject({ state: 'active', typing: false });
   });
+
+  it('v7.66：活跃期鼠标移动按 9s 节流发轻互动脉冲，打字期间不打扰', () => {
+    const engine = new PetPresenceEngine(() => 0);
+    engine.update(sample({ at: 0, mousePxPerSec: 300 }), 'balanced');
+    const activeAt = engine.update(sample({ at: 5_000, mousePxPerSec: 300 }), 'balanced');
+    expect(activeAt).toMatchObject({ state: 'active' });
+    expect(activeAt?.activity).toBeUndefined();
+    // 切换活跃后 9s 内不再发脉冲（避免刚回来就连续弹）
+    expect(engine.update(sample({ at: 13_999, mousePxPerSec: 300 }), 'balanced')).toBeNull();
+    const pulse = engine.update(sample({ at: 14_000, mousePxPerSec: 300 }), 'balanced');
+    expect(pulse).toMatchObject({ state: 'active', typing: false, activity: 'mouse' });
+    expect(pulse!.intensity).toBeGreaterThan(0);
+    expect(engine.update(sample({ at: 14_250, mousePxPerSec: 300 }), 'balanced')).toBeNull();
+    // 鼠标近乎静止不发脉冲
+    expect(engine.update(sample({ at: 23_000, mousePxPerSec: 10 }), 'balanced')).toBeNull();
+    // 打字开始/结束的同态事件会重置节拍；打字中不叠加鼠标脉冲
+    const typingStart = engine.update(sample({ at: 24_000, typing: true, mousePxPerSec: 300 }), 'balanced');
+    expect(typingStart).toMatchObject({ state: 'active', typing: true });
+    expect(typingStart?.activity).toBeUndefined();
+    expect(engine.update(sample({ at: 34_000, typing: true, mousePxPerSec: 300 }), 'balanced')).toBeNull();
+    const typingStop = engine.update(sample({ at: 35_000, mousePxPerSec: 300 }), 'balanced');
+    expect(typingStop).toMatchObject({ state: 'active', typing: false });
+    expect(typingStop?.activity).toBeUndefined();
+    const nextPulse = engine.update(sample({ at: 44_000, mousePxPerSec: 300 }), 'balanced');
+    expect(nextPulse).toMatchObject({ activity: 'mouse', typing: false });
+  });
 });

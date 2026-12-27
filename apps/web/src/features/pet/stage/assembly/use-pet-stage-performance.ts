@@ -15,7 +15,12 @@ import { usePetStageRuntime, usePetTypingReaction, usePetSelfExpression } from '
 import { usePetAmbientTalk } from '../use-pet-ambient-talk';
 import { usePetFaceAway } from '../use-pet-face-away';
 import { usePetDirective } from '../directive/hook/use-pet-directive';
-import { TYPING_LINE_COOLDOWN_MS, TYPING_LINES } from './use-pet-stage-lines';
+import {
+  PRESENCE_RETURN_COOLDOWN_MS,
+  PRESENCE_RETURN_LINES,
+  TYPING_LINE_COOLDOWN_MS,
+  TYPING_LINES,
+} from './use-pet-stage-lines';
 import type { PetStageFoundation } from './use-pet-stage-foundation';
 import type { PetStageWork } from './use-pet-stage-work';
 
@@ -86,7 +91,7 @@ export function usePetStagePerformance(
   usePetCompanion({ linesEnabled, script, showLine, t, generateScript: scriptReady ? generateScript : undefined });
 
   // v5.6：在场/舒适/首次互动运行时；working 由工作信号 + 主进程活动派生
-  const { presenceState, typing, reportFirstTouch } = usePetStageRuntime({
+  const { presenceState, typing, mousePulse, reportFirstTouch } = usePetStageRuntime({
     workState: work.workView.base,
     // 勿扰只压主动搭话与演出：打字/工作态是非语言反馈，用户在场时应保留
     canPlay: directiveReady && voiceState === 'idle' && !sleeping,
@@ -100,10 +105,15 @@ export function usePetStagePerformance(
     if (typing) sleep.wake();
   }, [typing, sleep.wake]);
   // v5.7：打字反应——表情/Live2D 待机动作；连续输入满 60s 后低频说一句
+  // v7.66：补充打字弹跳/轮换轻表情、鼠标活动脉冲与回到活跃轻问候
   const typingLineAtRef = React.useRef(0);
   const typingLineIndexRef = React.useRef(0);
+  const returnLineAtRef = React.useRef(0);
+  const returnLineIndexRef = React.useRef(0);
   usePetTypingReaction({
     typing,
+    presenceState,
+    mousePulse,
     enabled: emotionEnabled && voiceState === 'idle' && !quiet,
     controllerRef,
     isScriptPlaying: () => script.isPlaying(),
@@ -115,6 +125,15 @@ export function usePetStagePerformance(
       const key = TYPING_LINES[typingLineIndexRef.current % TYPING_LINES.length]!;
       typingLineIndexRef.current += 1;
       showLine(t(key), 3200);
+    },
+    onReturn: () => {
+      if (!linesEnabled || inDnd || sleeping || voiceState !== 'idle') return;
+      const now = Date.now();
+      if (now - returnLineAtRef.current < PRESENCE_RETURN_COOLDOWN_MS) return;
+      returnLineAtRef.current = now;
+      const key = PRESENCE_RETURN_LINES[returnLineIndexRef.current % PRESENCE_RETURN_LINES.length]!;
+      returnLineIndexRef.current += 1;
+      showLine(t(key), 3400);
     },
   });
   // v3.5：久无交互背对 / 点击或说话转回；v5.7 打字期间保持面向用户

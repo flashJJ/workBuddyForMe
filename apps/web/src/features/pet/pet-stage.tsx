@@ -193,7 +193,7 @@ export function PetStage({
         />
       )}
       {/* v5.7：连续输入指示（Live2D/VRM 都可见；安静模式隐藏） */}
-      <PetStageTypingIndicator typing={typing} quiet={quiet} topPx={typingTopPx} />
+      <PetStageTypingIndicator typing={typing} quiet={quiet} topPx={typingTopPx} scale={overlayScale} />
       {proposal.proposal && (
         <PetProposalCard
           proposal={proposal.proposal}

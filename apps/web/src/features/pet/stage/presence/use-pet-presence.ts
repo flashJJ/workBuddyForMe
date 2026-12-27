@@ -41,6 +41,8 @@ export interface PetPresenceResult {
   state: PetPresenceState;
   /** v5.7：连续输入中（用于行为切换与 E2E 观测） */
   typing: boolean;
+  /** v7.66：活跃期鼠标活动脉冲计数（递增触发轻互动反馈） */
+  mousePulse: number;
 }
 
 /**
@@ -60,6 +62,7 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
   const privacyOff = privacyMode === 'off';
   const [state, setState] = React.useState<PetPresenceState>('away');
   const [typing, setTyping] = React.useState(false);
+  const [mousePulse, setMousePulse] = React.useState(0);
   const lastBehaviorRef = React.useRef<string | null>(null);
   const scriptPlayingRef = React.useRef(options.isScriptPlaying);
   scriptPlayingRef.current = options.isScriptPlaying;
@@ -70,6 +73,7 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
     return bridge.onPresence((event) => {
       if (event?.state) setState(event.state);
       setTyping(event?.typing === true);
+      if (event?.activity === 'mouse') setMousePulse((value) => value + 1);
     });
   }, [bridge]);
 
@@ -104,5 +108,5 @@ export function usePetPresence(options: PetPresenceOptions): PetPresenceResult {
     lastBehaviorRef.current = nextBehavior;
   }, [effective, enabled, canPlay, playBehavior, privacyOff, workState, typing]);
 
-  return { state: effective, typing };
+  return { state: effective, typing, mousePulse };
 }

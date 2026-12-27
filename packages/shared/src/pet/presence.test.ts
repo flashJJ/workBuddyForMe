@@ -15,6 +15,12 @@ describe('pet presence sanitize（v5.6 IPC 边界）', () => {
     expect(
       sanitizePetPresenceEvent({ state: 'active', since: 1, intensity: 0.5, typing: true }),
     ).toEqual({ state: 'active', since: 1, intensity: 0.5, typing: true });
+    expect(
+      sanitizePetPresenceEvent({ state: 'active', since: 1, intensity: 0.5, activity: 'mouse' }),
+    ).toEqual({ state: 'active', since: 1, intensity: 0.5, typing: false, activity: 'mouse' });
+    expect(
+      sanitizePetPresenceEvent({ state: 'active', since: 1, intensity: 0.5, activity: 'keys' }),
+    ).toEqual({ state: 'active', since: 1, intensity: 0.5, typing: false });
     expect(sanitizePetPresenceEvent({ state: 'busy', since: 1, intensity: 0.5 })).toBeNull();
     expect(sanitizePetPresenceEvent({ state: 'active', since: -1, intensity: 0.5 })).toBeNull();
     expect(sanitizePetPresenceEvent(null)).toBeNull();

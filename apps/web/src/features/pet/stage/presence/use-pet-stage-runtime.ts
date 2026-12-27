@@ -13,6 +13,8 @@ export interface PetStageRuntime {
   presenceState: PetPresenceState;
   /** v5.7：连续输入中（驱动行为切换与 data-typing） */
   typing: boolean;
+  /** v7.66：活跃期鼠标活动脉冲计数 */
+  mousePulse: number;
   quiet: boolean;
   /** 首次摸头只上报一次；主进程落 pet-first-run.json */
   reportFirstTouch: () => void;
@@ -83,6 +85,7 @@ export function usePetStageRuntime(options: {
   return {
     presenceState: presence.state,
     typing: presence.typing,
+    mousePulse: presence.mousePulse,
     quiet: options.quiet,
     reportFirstTouch,
   };

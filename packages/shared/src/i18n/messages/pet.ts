@@ -71,6 +71,13 @@ export const zhPet = {
     line0: '敲得真认真，我在旁边陪着你。',
     line1: '写了这么多，记得歇一下手腕。',
     line2: '你忙你的，我安静看着。',
+    indicator: '正在陪你敲键盘',
+  },
+  /** v7.66：用户从闲置/离开回到活跃时的轻问候（长冷却） */
+  presence: {
+    return0: '你回来啦，我刚刚有好好看着家。',
+    return1: '回来啦？喝口水再继续吧。',
+    return2: '看到你我就放心了。',
   },
   /** v7.9 Task 6：目标指示/歧义确认文案（低置信/多义不使用确定宣称） */
   indicator: {
@@ -188,6 +195,12 @@ export const enPet = {
     line0: "You're typing so earnestly. I'm right here with you.",
     line1: 'That is a lot of writing. Remember to rest your wrists.',
     line2: "You do your thing. I'll watch quietly.",
+    indicator: 'Typing along with you',
+  },
+  presence: {
+    return0: 'Welcome back — I kept an eye on things for you.',
+    return1: 'You are back! Have some water before continuing.',
+    return2: 'Seeing you back puts me at ease.',
   },
   indicator: {
     promptTitle: 'Is it this one?',

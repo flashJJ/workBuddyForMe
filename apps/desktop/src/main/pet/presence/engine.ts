@@ -19,6 +19,9 @@ export const PRESENCE_IDLE_AFTER_MS = 60_000;
 export const PRESENCE_AWAY_AFTER_MS = 120_000;
 export const PRESENCE_ENTER_DEBOUNCE_MS = 5_000;
 export const PRESENCE_EXIT_DEBOUNCE_MS = 15_000;
+/** v7.66：活跃态持续鼠标移动时的轻互动脉冲节流（只在同态内发，不含坐标） */
+export const PRESENCE_MOUSE_PULSE_INTERVAL_MS = 9_000;
+export const PRESENCE_MOUSE_PULSE_MIN_RATE = 180;
 
 export interface PresenceThresholds {
   activeWindowMs: number;
@@ -58,6 +61,8 @@ export class PetPresenceEngine {
   private pending: { state: PetPresenceState; at: number } | null = null;
   /** v5.7：上一次已发送的连续输入状态（用于打字开始/结束的同态事件） */
   private lastTyping = false;
+  /** v7.66：最近一次鼠标活动脉冲/同态事件时间 */
+  private lastMousePulseAt = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly now: () => number = Date.now) {
     this.since = now();
@@ -78,11 +83,28 @@ export class PetPresenceEngine {
       // 状态不变但打字开始/结束：发同态事件，渲染层据此切换行为
       if (sample.typing !== this.lastTyping) {
         this.lastTyping = sample.typing;
+        this.lastMousePulseAt = sample.at;
         return {
           state: this.state,
           since: this.since,
           intensity: intensityOf(sample, this.state),
           typing: sample.typing,
+        };
+      }
+      // v7.66：活跃态下持续移动鼠标给渲染层轻互动脉冲；打字期间让位给打字反馈
+      if (
+        raw === 'active' &&
+        !sample.typing &&
+        sample.mousePxPerSec >= PRESENCE_MOUSE_PULSE_MIN_RATE &&
+        sample.at - this.lastMousePulseAt >= PRESENCE_MOUSE_PULSE_INTERVAL_MS
+      ) {
+        this.lastMousePulseAt = sample.at;
+        return {
+          state: raw,
+          since: this.since,
+          intensity: intensityOf(sample, raw),
+          typing: false,
+          activity: 'mouse',
         };
       }
       return null;
@@ -97,6 +119,7 @@ export class PetPresenceEngine {
     this.since = sample.at;
     this.pending = null;
     this.lastTyping = sample.typing;
+    this.lastMousePulseAt = sample.at;
     return { state: raw, since: sample.at, intensity: intensityOf(sample, raw), typing: sample.typing };
   }
 
@@ -105,5 +128,6 @@ export class PetPresenceEngine {
     this.since = at;
     this.pending = null;
     this.lastTyping = false;
+    this.lastMousePulseAt = Number.NEGATIVE_INFINITY;
   }
 }
