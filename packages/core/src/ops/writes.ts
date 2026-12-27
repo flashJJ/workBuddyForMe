@@ -1,10 +1,8 @@
 import {
-  createAssistantRepository,
   createKnowledgeRepository,
   createProjectRepository,
 } from '@wbfm/database';
 import type { WbfmOpsResult } from '@wbfm/shared/ops';
-import { createAssistantsService } from '../services/assistant/assistant-service';
 import { createProjectService } from '../services/assistant/service/project-service';
 import { createKnowledgeService } from '../services/knowledge/knowledge-service';
 import type { ServiceDeps } from '../services/base/deps';
@@ -27,6 +25,12 @@ import {
   strList,
   type Args,
 } from './commands';
+import {
+  previewAssistantUpdateCommand,
+  previewAutomationCommand,
+  runAssistantUpdateCommand,
+  runAutomationCommand,
+} from './commands/automation';
 
 /** v7.57：写命令 handler（全部复用应用服务，不绕过硬校验/生命周期清理） */
 
@@ -85,36 +89,8 @@ export function previewWriteCommand(
         },
       };
     }
-    case 'assistant.update': {
-      const assistantId = str(args, 'assistantId') ?? '';
-      const existing = createAssistantRepository(db).findById(assistantId);
-      if (!existing) {
-        return fail(commandId, 'assistant_not_found', ['先调用 wbfm_explain 并传 commandId="assistant.list" 获取可用助手 id']);
-      }
-      const changes: Array<{ field: string; before: unknown; after: unknown }> = [];
-      const nextKbs = strList(args, 'knowledgeBaseIds');
-      if (nextKbs !== undefined && JSON.stringify(nextKbs) !== JSON.stringify(existing.knowledgeBaseIds)) changes.push({ field: 'knowledgeBaseIds', before: existing.knowledgeBaseIds, after: nextKbs });
-      const nextTools = strList(args, 'enabledTools');
-      if (nextTools !== undefined && JSON.stringify(nextTools) !== JSON.stringify(existing.enabledTools)) changes.push({ field: 'enabledTools', before: existing.enabledTools, after: nextTools });
-      const nextSkills = strList(args, 'skillNames');
-      if (nextSkills !== undefined && JSON.stringify(nextSkills) !== JSON.stringify(existing.skillNames)) changes.push({ field: 'skillNames', before: existing.skillNames, after: nextSkills });
-      if (typeof args.memoryEnabled === 'boolean' && args.memoryEnabled !== existing.memoryEnabled) changes.push({ field: 'memoryEnabled', before: existing.memoryEnabled, after: args.memoryEnabled });
-      const nextModel = str(args, 'modelId');
-      if (nextModel !== undefined && nextModel !== (existing.modelId ?? '')) changes.push({ field: 'modelId', before: existing.modelId, after: nextModel });
-      return {
-        ok: true,
-        commandId,
-        card: 'preview',
-        data: {
-          action: 'update',
-          entity: 'assistant',
-          targetId: assistantId,
-          summary: changes.length > 0 ? `将更新助手「${existing.name}」的 ${changes.map((item) => item.field).join('、')}` : '未检测到变更',
-          changes,
-          risk: 'write',
-        },
-      };
-    }
+    case 'assistant.update':
+      return previewAssistantUpdateCommand(deps, commandId, args);
     case 'knowledge.create': {
       const kb = createKnowledgeRepository(db);
       const name = str(args, 'name') ?? '';
@@ -153,7 +129,7 @@ export function previewWriteCommand(
     case 'mcp.set-server-enabled': return previewMcpServerEnabledCommand(deps, commandId, args);
     case 'skill.set-enabled': return previewSkillEnabledCommand(deps, commandId, args);
     default:
-      return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
+      return previewAutomationCommand(deps, commandId, args) ?? fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
   }
 }
 
@@ -196,22 +172,8 @@ export async function runWriteCommand(
           data: { project, actions: [{ kind: 'open-ui', label: '打开项目查看', target: `/projects/${projectId}` }, { kind: 'view-audit', label: '查看审计' }] },
         };
       }
-      case 'assistant.update': {
-        const assistantId = str(args, 'assistantId') ?? '';
-        const patch: Record<string, unknown> = {};
-        if (strList(args, 'knowledgeBaseIds') !== undefined) patch.knowledgeBaseIds = strList(args, 'knowledgeBaseIds');
-        if (strList(args, 'enabledTools') !== undefined) patch.enabledTools = strList(args, 'enabledTools');
-        if (strList(args, 'skillNames') !== undefined) patch.skillNames = strList(args, 'skillNames');
-        if (typeof args.memoryEnabled === 'boolean') patch.memoryEnabled = args.memoryEnabled;
-        if (str(args, 'modelId') !== undefined) patch.modelId = str(args, 'modelId');
-        const assistant = createAssistantsService(deps).update(assistantId, patch as never);
-        return {
-          ok: true,
-          commandId,
-          card: 'result',
-          data: { assistant, actions: [{ kind: 'open-ui', label: '打开助手设置', target: `/settings` }, { kind: 'view-audit', label: '查看审计' }] },
-        };
-      }
+      case 'assistant.update':
+        return runAssistantUpdateCommand(deps, commandId, args);
       case 'knowledge.create': {
         const kb = createKnowledgeService(deps).create({
           name: str(args, 'name') ?? '',
@@ -246,7 +208,7 @@ export async function runWriteCommand(
       case 'mcp.set-server-enabled': return runMcpServerEnabledCommand(deps, commandId, args);
       case 'skill.set-enabled': return runSkillEnabledCommand(deps, commandId, args);
       default:
-        return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
+        return runAutomationCommand(deps, commandId, args) ?? fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
     }
   } catch (error) {
     return fromError(commandId, error);

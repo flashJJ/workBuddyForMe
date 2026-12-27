@@ -13,6 +13,10 @@ export const OPS_CATEGORIES = [
   'work',
   'workspace',
   'diagnostics',
+  'schedule',
+  'document',
+  'conversation',
+  'flow',
 ] as const;
 export type OpsCategory = (typeof OPS_CATEGORIES)[number];
 

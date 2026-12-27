@@ -10,6 +10,7 @@ import {
 import type { WbfmOpsResult } from '@wbfm/shared/ops';
 import type { ServiceDeps } from '../services/base/deps';
 import { describeUserConfig } from './commands';
+import { runAutomationReadCommand } from './commands/automation';
 
 /**
  * v7.56：首批只读命令 handler（项目/助手/知识库/任务/工作流/日程/工作目录）。
@@ -222,7 +223,9 @@ export function runReadCommand(
     }
     case 'config.describe':
       return describeUserConfig(deps, commandId);
-    default:
-      return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看已开放的只读命令'], 'describe');
+    default: {
+      const automation = runAutomationReadCommand(deps, commandId, args);
+      return automation ?? fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看已开放的只读命令'], 'describe');
+    }
   }
 }

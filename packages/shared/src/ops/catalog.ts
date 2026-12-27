@@ -1,5 +1,8 @@
 ﻿import { OPS_WRITE_COMMANDS } from './write-catalog';
 import { OPS_CONFIG_COMMANDS } from './config-catalog';
+import { OPS_AUTOMATION_READ_COMMANDS } from './automation-read-catalog';
+import { OPS_AUTOMATION_TASK_COMMANDS } from './automation-task-catalog';
+import { OPS_AUTOMATION_CONFIG_COMMANDS } from './automation-config-catalog';
 import type { OpsCommandMeta, OpsJsonSchema, WbfmOpsCommandSummary, WbfmOpsDescribeInput, WbfmOpsHelpInput } from './types';
 
 const optionalString = (description: string): OpsJsonSchema => ({ type: 'string', description });
@@ -175,6 +178,9 @@ const OPS_COMMAND_LIST: OpsCommandMeta[] = [
   },
   ...OPS_WRITE_COMMANDS,
   ...OPS_CONFIG_COMMANDS,
+  ...OPS_AUTOMATION_READ_COMMANDS,
+  ...OPS_AUTOMATION_TASK_COMMANDS,
+  ...OPS_AUTOMATION_CONFIG_COMMANDS,
 ];
 
 export const OPS_COMMANDS: readonly OpsCommandMeta[] = Object.freeze(OPS_COMMAND_LIST);

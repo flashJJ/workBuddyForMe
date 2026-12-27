@@ -37,7 +37,7 @@ describe('v7.56 WBFM Ops 命令注册表（单一事实源）', () => {
         expect(command.card).toBe('result');
       }
     }
-    expect(OPS_COMMANDS.filter((command) => command.risk === 'read')).toHaveLength(13);
+    expect(OPS_COMMANDS.filter((command) => command.risk === 'read')).toHaveLength(19);
     expect(OPS_COMMANDS.filter((command) => command.risk === 'write').map((c) => c.id)).toEqual(
       expect.arrayContaining([
         'project.create',
@@ -51,6 +51,22 @@ describe('v7.56 WBFM Ops 命令注册表（单一事实源）', () => {
         'config.set-app',
         'mcp.set-server-enabled',
         'skill.set-enabled',
+        'schedule.create',
+        'schedule.update',
+        'schedule.set-enabled',
+        'schedule.remove',
+        'assistant.create',
+        'assistant.reorder',
+        'knowledge.update',
+        'document.reparse',
+        'document.delete',
+        'conversation.rename',
+        'conversation.assign-project',
+        'conversation.archive',
+        'task.stop-all',
+        'config.set-pet',
+        'config.set-sound',
+        'config.set-memory',
       ]),
     );
   });
