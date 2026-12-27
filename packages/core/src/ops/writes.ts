@@ -11,10 +11,18 @@ import type { ServiceDeps } from '../services/base/deps';
 import {
   fail,
   fromError,
+  previewAppSettingsCommand,
   previewGlobalDefaultsCommand,
+  previewMcpServerEnabledCommand,
   previewProjectSetupCommand,
+  previewSkillEnabledCommand,
+  previewVoiceSettingsCommand,
+  runAppSettingsCommand,
   runGlobalDefaultsCommand,
+  runMcpServerEnabledCommand,
   runProjectSetupCommand,
+  runSkillEnabledCommand,
+  runVoiceSettingsCommand,
   str,
   strList,
   type Args,
@@ -140,6 +148,10 @@ export function previewWriteCommand(
       return previewGlobalDefaultsCommand(deps, commandId, args);
     case 'recipe.project-setup':
       return previewProjectSetupCommand(deps, commandId, args);
+    case 'config.set-voice': return previewVoiceSettingsCommand(deps, commandId, args);
+    case 'config.set-app': return previewAppSettingsCommand(deps, commandId, args);
+    case 'mcp.set-server-enabled': return previewMcpServerEnabledCommand(deps, commandId, args);
+    case 'skill.set-enabled': return previewSkillEnabledCommand(deps, commandId, args);
     default:
       return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
   }
@@ -229,6 +241,10 @@ export async function runWriteCommand(
         return runGlobalDefaultsCommand(deps, commandId, args);
       case 'recipe.project-setup':
         return runProjectSetupCommand(deps, commandId, args);
+      case 'config.set-voice': return runVoiceSettingsCommand(deps, commandId, args);
+      case 'config.set-app': return runAppSettingsCommand(deps, commandId, args);
+      case 'mcp.set-server-enabled': return runMcpServerEnabledCommand(deps, commandId, args);
+      case 'skill.set-enabled': return runSkillEnabledCommand(deps, commandId, args);
       default:
         return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
     }

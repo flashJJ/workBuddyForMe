@@ -80,6 +80,28 @@ describe('ToolConfirmDialog 协作来源标识', () => {
   });
 });
 
+describe('ToolConfirmDialog v7.60 排版', () => {
+  it('手势提示与按钮分行展示，长参数区域限高滚动', () => {
+    renderWithProviders(
+      <ToolConfirmDialog
+        open
+        tool="wbfm_execute"
+        permission="write"
+        argsSummary={`{"commandId":"assistant.update","args":{"knowledgeBaseIds":["${'x'.repeat(200)}"]}}`}
+        submitting={false}
+        taskScopeAvailable
+        onOpenChange={() => undefined}
+        onSubmit={async () => true}
+      />,
+    );
+    const hint = screen.getByTestId('tool-confirm-gesture-hint');
+    const footer = screen.getByTestId('tool-confirm-footer');
+    expect(footer).not.toContainElement(hint);
+    expect(footer).toContainElement(screen.getByRole('button', { name: '拒绝' }));
+    expect(screen.getByTestId('tool-confirm-args')).toHaveClass('overflow-y-auto', 'max-h-40');
+  });
+});
+
 describe('ToolConfirmDialog 能力安装详情（v2.30）', () => {
   const details = {
     catalogId: 'com.example.sample.skill',

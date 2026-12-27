@@ -2,8 +2,15 @@ import type { OpsCommandMeta } from './types';
 
 const strArr = (description: string) => ({ type: 'array' as const, items: { type: 'string' as const }, description });
 const str = (description: string) => ({ type: 'string' as const, description });
+const bool = (description: string) => ({ type: 'boolean' as const, description });
+const num = (description: string) => ({ type: 'number' as const, description });
+const enumStr = (values: readonly string[], description: string) => ({
+  type: 'string' as const,
+  enum: values,
+  description,
+});
 
-/** v7.58：配置类命令 + 复合场景 + 审计查询（同一注册表；写入走 token 确认协议） */
+/** v7.58/v7.60：配置类命令 + 复合场景 + 审计查询（同一注册表；写入走 token 确认协议） */
 const OPS_CONFIG_LIST: OpsCommandMeta[] = [
   {
     id: 'config.set-global-defaults',
@@ -66,6 +73,121 @@ const OPS_CONFIG_LIST: OpsCommandMeta[] = [
     paramsSchema: {
       type: 'object',
       properties: { limit: { type: 'number', description: '返回条数（1-50）' } },
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'config.describe',
+    aliases: ['show-config', 'settings'],
+    category: 'diagnostics',
+    title: '查看当前应用配置',
+    summary: '只读汇总应用常规设置、语音/TTS 与桌宠设置、技能与 MCP 服务器启停状态（不含密钥与提示词全文）。',
+    risk: 'read',
+    requiredAbility: 'ops.read',
+    confirm: 'none',
+    card: 'describe',
+    auditEvent: 'ops_command',
+    paramsSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    id: 'config.set-voice',
+    aliases: ['voice-settings'],
+    category: 'capability',
+    title: '修改语音与桌宠设置',
+    summary: '修改朗读开关/语速、形象与桌宠气泡/安静模式/缩放透明度、主动说话等设置，预览与结果返回前后差异。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        ttsEnabled: bool('是否开启回复自动朗读'),
+        ttsSpeed: num('朗读语速 0.5–2'),
+        ttsSpeakerId: num('兜底发音人 sid 0–102'),
+        avatarEnabled: bool('是否显示形象'),
+        petEnabled: bool('桌宠模式开关'),
+        petSize: enumStr(['xxs', 'xs', 'sm', 'md', 'lg'], '桌宠尺寸'),
+        petScale: num('桌宠缩放 0.6–1.5'),
+        petOpacity: num('桌宠不透明度 0.2–1'),
+        petQuietMode: bool('安静模式（隐藏气泡/字幕/主动说话）'),
+        proactiveEnabled: bool('AI 主动说话开关'),
+        proactiveIdleSeconds: num('主动说话空闲间隔 30–3600 秒'),
+        idempotencyKey: str('幂等键'),
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'config.set-app',
+    aliases: ['app-settings'],
+    category: 'capability',
+    title: '修改应用常规设置',
+    summary: '修改主题/主题包/语言、默认对话与嵌入模型、桌宠工作气泡与汇报模式，预览与结果返回前后差异。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        theme: enumStr(['light', 'dark', 'system'], '明暗模式'),
+        themeId: enumStr(['stellar', 'nocturne-gold', 'moonwhite', 'sakura'], '命名主题'),
+        language: enumStr(['zh-CN', 'en-US'], '界面语言'),
+        defaultChatModelId: str('默认对话模型 id；传空字符串清除默认'),
+        defaultEmbeddingModelId: str('默认嵌入模型 id；传空字符串清除默认'),
+        workBubbleMode: enumStr(['auto', 'always', 'hidden'], '桌宠工作气泡显示模式'),
+        workSignalEnabled: bool('桌宠工作汇报开关'),
+        workReduceMotion: bool('工作汇报减少动态'),
+        workIdlePacing: enumStr(['quiet', 'standard', 'lively'], '桌宠待机节奏'),
+        idempotencyKey: str('幂等键'),
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'mcp.set-server-enabled',
+    aliases: ['toggle-mcp'],
+    category: 'capability',
+    title: '启用或停用 MCP 服务器',
+    summary: '按 id 或名称启用/停用已配置的 MCP 服务器（复用 MCP 注册表，自动触发连接收敛）。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        server: str('MCP 服务器 id 或名称'),
+        enabled: bool('true=启用，false=停用'),
+        idempotencyKey: str('幂等键'),
+      },
+      required: ['server', 'enabled'],
+      additionalProperties: false,
+    },
+  },
+  {
+    id: 'skill.set-enabled',
+    aliases: ['toggle-skill'],
+    category: 'capability',
+    title: '启用或停用技能',
+    summary: '按 id 或名称启用/停用已登记技能（复用技能服务状态表，影响能力视图与预绑定工具）。',
+    risk: 'write',
+    requiredAbility: 'ops.write',
+    confirm: 'token',
+    card: 'result',
+    auditEvent: 'ops_command',
+    paramsSchema: {
+      type: 'object',
+      properties: {
+        skill: str('技能 id 或名称'),
+        enabled: bool('true=启用，false=停用'),
+        idempotencyKey: str('幂等键'),
+      },
+      required: ['skill', 'enabled'],
       additionalProperties: false,
     },
   },

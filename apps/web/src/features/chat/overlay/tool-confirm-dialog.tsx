@@ -179,7 +179,12 @@ export function ToolConfirmDialog({ open, tool, permission, argsSummary, details
           {argsSummary && (
             <div className="text-sm text-muted-foreground space-y-1">
               <div className="text-xs font-medium text-foreground">{t('chat.toolConfirm.argsSummaryLabel')}</div>
-              <div className="rounded-md bg-muted/60 p-2 break-all">{argsSummary}</div>
+              <div
+                className="max-h-40 overflow-y-auto rounded-md bg-muted/60 p-2 break-all"
+                data-testid="tool-confirm-args"
+              >
+                {argsSummary}
+              </div>
             </div>
           )}
           {(actionSummary || targetSummary || scopeSummary || expiresAt || irreversibleHint) && (
@@ -204,14 +209,12 @@ export function ToolConfirmDialog({ open, tool, permission, argsSummary, details
               )}
             </div>
           )}
-        </div>
-        <DialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end">
-          <p
-            data-testid="tool-confirm-gesture-hint"
-            className="w-full text-xs text-muted-foreground sm:mr-auto sm:self-center"
-          >
+          {/* v7.60：提示独占一行，避免与按钮挤在同一 flex 行被压成竖排/裁切 */}
+          <p data-testid="tool-confirm-gesture-hint" className="text-xs text-muted-foreground">
             {t('chat.toolConfirm.gestureRequired')}
           </p>
+        </div>
+        <DialogFooter className="gap-2 sm:flex-wrap" data-testid="tool-confirm-footer">
           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={handleDeny} disabled={submitting}>
             {t('chat.toolConfirm.deny')}
           </Button>
