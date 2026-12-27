@@ -50,6 +50,15 @@ describe('fitVrmToCamera 桌宠取景', () => {
     expect(halfW).toBeLessThanOrEqual(visibleW / 2);
   });
 
+  it('真机修复：舞台窗（非桌宠）仍应用机位 rig 特写', () => {
+    const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 100);
+    fitVrmToCamera(vrmStub(), camera, host(1280, 720), BOUNDS, 1, {
+      rig: CAMERA_RIG_VIEWS.close,
+    });
+    expect(camera.fov).toBe(CAMERA_RIG_VIEWS.close.fov);
+    expect(camera.position.z).toBeCloseTo(3 * CAMERA_RIG_VIEWS.close.distance, 6);
+  });
+
   it('主窗未传桌宠选项时保持竖直居中', () => {
     const camera = new THREE.PerspectiveCamera(30, 260 / 400, 0.1, 100);
     const result = fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1);
@@ -86,15 +95,16 @@ describe('createCanvasFit 桌宠大小与机位 refit（v7.7 TR-4.2/6）', () =>
     expect(fitCount).toBe(1);
     expect(camera.fov).toBe(35);
     expect(camera.position.z).toBeCloseTo(3, 6);
+    // 真机修复：桌宠小窗忽略机位特写 rig，避免 camera close 把模型放大裁成半身
     rig = CAMERA_RIG_VIEWS.close;
     fit.refit();
-    expect(camera.fov).toBe(CAMERA_RIG_VIEWS.close.fov);
-    expect(camera.position.z).toBeCloseTo(3 * CAMERA_RIG_VIEWS.close.distance, 6);
+    expect(camera.fov).toBe(35);
+    expect(camera.position.z).toBeCloseTo(3, 6);
     expect(scene.scale.x).toBeCloseTo(mdScale, 6);
     rig = CAMERA_RIG_VIEWS['over-shoulder'];
     fit.refit();
-    expect(camera.fov).toBe(CAMERA_RIG_VIEWS['over-shoulder'].fov);
-    expect(camera.position.x).toBeGreaterThan(0);
+    expect(camera.fov).toBe(35);
+    expect(camera.position.x).toBeCloseTo(0, 6);
     expect(scene.scale.x).toBeCloseTo(mdScale, 6);
     rig = null;
     size = 'sm';

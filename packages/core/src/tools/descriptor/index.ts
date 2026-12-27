@@ -19,11 +19,18 @@ export function describeTool(tool: Tool, source = 'builtin'): ToolDescriptor {
   });
 }
 
+const MAX_DESCRIPTION_LENGTH = 1000;
+
+/** 真机修复：外部 MCP 描述可能超过描述符上限（如 sequential-thinking 1009 字），截断而不是让整个列表 422 */
+function clipDescription(text: string): string {
+  return text.length > MAX_DESCRIPTION_LENGTH ? `${text.slice(0, MAX_DESCRIPTION_LENGTH - 1)}…` : text;
+}
+
 export function describeMcpTool(info: McpToolInfo): ToolDescriptor {
   const permission = info.permission ?? 'write';
   return toolDescriptorSchema.parse({
     name: info.qualifiedName,
-    description: info.description || 'MCP 工具',
+    description: clipDescription(info.description || 'MCP 工具'),
     inputSchema: info.inputSchema,
     source: `mcp:${info.serverName}`,
     permissions: [permission],

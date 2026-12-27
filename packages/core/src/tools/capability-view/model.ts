@@ -171,6 +171,8 @@ export const CHAT_PET_TOOLS = [
   'pet_prop',
   'pet_stage',
   'pet_perform',
+  'pet_comfort',
+  'pet_config',
   'pet_approach',
 ] as const;
 

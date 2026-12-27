@@ -78,6 +78,32 @@ export interface MemoryWorkspaceToolBridge {
 
 export type { PetProgramStore };
 
+/** 桌宠自身配置快照（语音/桌宠设置域白名单；pet_comfort / pet_config 读写用） */
+export interface PetToolConfigSnapshot {
+  petSize: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+  petScale: number;
+  petOpacity: number;
+  petQuietMode: boolean;
+  petClickThrough: boolean;
+  petPresenceEnabled: boolean;
+  petPresenceSensitivity: 'low' | 'balanced' | 'high';
+  petTypingEnabled: boolean;
+  petScenePropsEnabled: boolean;
+  petPrivacyMode: 'off' | 'manual' | 'auto';
+  petRoamingEnabled: boolean;
+  petRoamingPausePolicy: 'conservative' | 'standard';
+  proactiveEnabled: boolean;
+  proactiveIdleSeconds: number;
+}
+
+/** 桌宠自身配置桥（web 容器注入；未提供时 pet_comfort / pet_config 明确不可用） */
+export interface PetToolConfigBridge {
+  read(): PetToolConfigSnapshot;
+  update(
+    patch: Partial<PetToolConfigSnapshot>,
+  ): Promise<PetToolConfigSnapshot> | PetToolConfigSnapshot;
+}
+
 /** v6.3 M3：桌宠表演桥（由 web 容器注入；未提供时宠物工具明确不可用） */
 export interface PetToolBridge {
   /** 允许 Web 侧查询当前 rig/目录；通道失败时由注入方回落静态清单。 */
@@ -95,6 +121,8 @@ export interface PetToolBridge {
   programs?: PetProgramStore;
   /** v6.3 M3b：停止当前表演（导演台停止入口） */
   stop?: () => Promise<void>;
+  /** 真机修复：她的自身大小/行为配置读写（pet_comfort / pet_config） */
+  config?: PetToolConfigBridge;
 }
 
 /** 每轮表演配额：3 次调用、最多 1 段 sequence */

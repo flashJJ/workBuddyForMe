@@ -57,6 +57,8 @@ export {
   type ToolContext,
   type ToolMap,
   type PetToolBridge,
+  type PetToolConfigBridge,
+  type PetToolConfigSnapshot,
   type PetToolBudget,
   type PetToolSession,
 } from './types';

@@ -24,7 +24,7 @@ export default function PetPage() {
   const [mounted, setMounted] = React.useState(false);
   const [modelId, setModelId] = React.useState<string | null>(null);
   /** 设置真源兜底：主进程热替换未回执/广播延迟时，桌宠也能跟随角色切换 */
-  const { settings: voiceSettings } = useVoiceSettings();
+  const { settings: voiceSettings } = useVoiceSettings({ refetchInterval: 4000 });
   const settingsModelId = voiceSettings?.avatarModelId;
 
   React.useEffect(() => {

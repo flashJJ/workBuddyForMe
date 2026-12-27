@@ -8,5 +8,6 @@ export function createPetServerBridge(db: DatabaseInstance, motions: MotionManif
   return createPetPerformanceBridge({
     programs: createPetProgramService({ db }),
     motions,
+    db,
   });
 }

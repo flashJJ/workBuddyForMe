@@ -61,7 +61,9 @@ export function fitVrmToCamera(
   const aspect = hostW / hostH;
   // 统一用基准 FOV 算缩放（与末尾写回的 fov 一致）；不能复用上一次 rig 留下的 camera.fov，
   // 否则 rig → null 的首次 refit 会按旧 FOV 算缩放，模型大小与后续 refit 不一致。
-  const rig = options?.rig;
+  // 真机修复：桌宠小窗（bottomAlign）不做机位特写——close/over-shoulder 的拉近与抬升会把模型裁成半身；
+  // 机位 rig 只应用于舞台窗。想调整桌宠大小必须走 pet_comfort 的 size/scale。
+  const rig = options?.bottomAlign ? undefined : options?.rig;
   const baseFov = VRM_BASE_FIT_FOV;
   const fovRad = (baseFov * Math.PI) / 180;
   const DIST = 3.0;
@@ -137,7 +139,7 @@ export interface CanvasFitDeps {
   getPetSize: () => PetSize;
   /** 桌宠路由：脚底贴底 + 头顶余量；主窗保持居中 */
   isPet?: () => boolean;
-  /** v6.2 M1：当前运镜 rig（舞台脚本模式提供；桌宠不传） */
+  /** v6.2 M1：当前运镜 rig（舞台脚本模式提供；桌宠窗即使收到也忽略，保持全身完整取景） */
   getCameraRig?: () => CameraRigView | null;
   /** v6.3 M2：角色当前走位偏移（米），切换机位时镜头对准角色 */
   getStageOffsetX?: () => number;
@@ -178,7 +180,7 @@ export function createCanvasFit(deps: CanvasFitDeps) {
       options.bottomAlign = true;
       options.topHeadroom = 0.1;
     }
-    if (rig) options.rig = rig;
+    if (rig && !pet) options.rig = rig;
     const offsetX = deps.getStageOffsetX?.() ?? 0;
     if (offsetX) options.offsetX = offsetX;
     const result = fitVrmToCamera(

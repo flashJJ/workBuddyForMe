@@ -8,13 +8,17 @@ import { API, QUERY_KEYS } from '@/lib/api/endpoints';
 import { apiGet, apiPut } from '@/lib/api/client';
 
 /** 语音设置 + 模型就绪/下载状态；下载进行中每秒轮询，结束自动停止 */
-export function useVoiceSettings() {
+export function useVoiceSettings(options?: {
+  /** 真机修复：桌宠窗传短轮询间隔，让外部写入（对话工具/Ops/接口）的大小与偏好及时生效 */
+  refetchInterval?: number | false;
+}) {
   const queryClient = useQueryClient();
 
   const settingsQuery = useVisibleQuery({
     queryKey: QUERY_KEYS.voiceSettings,
     queryFn: () => apiGet<VoiceSettings>(API.voiceSettings),
     staleTime: 30_000,
+    ...(options?.refetchInterval !== undefined ? { refetchInterval: options.refetchInterval } : {}),
   });
 
   const modelStatusQuery = useVisibleQuery({

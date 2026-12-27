@@ -31,6 +31,8 @@ export const PET_PERFORM_TOOL_NAMES = [
   'pet_prop',
   'pet_stage',
   'pet_perform',
+  'pet_comfort',
+  'pet_config',
 ] as const;
 export type PetPerformToolName = (typeof PET_PERFORM_TOOL_NAMES)[number];
 
@@ -152,3 +154,31 @@ export const petPerformInputSchema = z.union([
   petPerformItemsSchema,
 ]);
 export type PetPerformInput = z.infer<typeof petPerformInputSchema>;
+
+/** 真机修复：桌宠自身大小/舒适度（全部可选；省略即读取当前值） */
+export const petComfortInputSchema = z
+  .object({
+    size: z.enum(['xxs', 'xs', 'sm', 'md', 'lg']).optional(),
+    scale: z.number().min(0.6).max(1.5).optional(),
+    opacity: z.number().min(0.2).max(1).optional(),
+    quiet: z.boolean().optional(),
+  })
+  .strict();
+export type PetComfortInput = z.infer<typeof petComfortInputSchema>;
+
+/** 真机修复：桌宠剩余行为配置（全部可选；省略即读取当前值） */
+export const petConfigInputSchema = z
+  .object({
+    clickThrough: z.boolean().optional(),
+    presenceEnabled: z.boolean().optional(),
+    presenceSensitivity: z.enum(['low', 'balanced', 'high']).optional(),
+    typingEnabled: z.boolean().optional(),
+    scenePropsEnabled: z.boolean().optional(),
+    privacyMode: z.enum(['off', 'manual', 'auto']).optional(),
+    roamingEnabled: z.boolean().optional(),
+    roamingPausePolicy: z.enum(['conservative', 'standard']).optional(),
+    proactiveEnabled: z.boolean().optional(),
+    proactiveIdleSeconds: z.number().int().min(30).max(3600).optional(),
+  })
+  .strict();
+export type PetConfigInput = z.infer<typeof petConfigInputSchema>;

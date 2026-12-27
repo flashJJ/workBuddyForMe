@@ -66,6 +66,8 @@ describe('工具调试路由（v0.6 M2 debug）', () => {
       'pet_act',
       'pet_approach',
       'pet_capabilities',
+      'pet_comfort',
+      'pet_config',
       'pet_perform',
       'pet_prop',
       'pet_say',

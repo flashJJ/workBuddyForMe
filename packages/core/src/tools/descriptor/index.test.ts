@@ -53,4 +53,16 @@ describe('工具描述符适配（v4.3 M5）', () => {
       readOnly: true,
     });
   });
+
+  it('真机修复：超长 MCP 描述（>1000 字）截断为 1000 字以内，不再让调试工具列表整体 422', () => {
+    const descriptor = describeMcpTool({
+      serverName: 'sequential-thinking',
+      name: 'sequentialthinking',
+      qualifiedName: 'mcp:sequential-thinking:sequentialthinking',
+      description: 'x'.repeat(1009),
+      inputSchema: { type: 'object', properties: {} },
+    });
+    expect(descriptor.description.length).toBe(1000);
+    expect(descriptor.description.endsWith('…')).toBe(true);
+  });
 });
