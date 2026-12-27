@@ -137,3 +137,30 @@ describe('PetRuntime 舒适缩放窗口尺寸（v6.18 拖拽缩放丢失）', ()
     expect(runtime.windowSize()).toEqual({ width: 384, height: 512 });
   });
 });
+
+describe('v7.64 真机修复：桌宠窗口尺寸随大小档位变化', () => {
+  it('size 档位参与窗口缩放：lg/xxs 与 md 按同一档位系数计算', () => {
+    const { runtime } = createRuntime();
+    runtime.reportComfort({ scale: 1, opacity: 1, quiet: false, size: 'lg' });
+    expect(runtime.windowSize()).toEqual({ width: 461, height: 614 });
+    runtime.reportComfort({ scale: 1, opacity: 1, quiet: false, size: 'xxs' });
+    expect(runtime.windowSize()).toEqual({ width: 173, height: 230 });
+  });
+
+  it('旧调用不带 size 时保留上次档位，不把窗口尺寸抹回 md', () => {
+    const { runtime } = createRuntime();
+    runtime.reportComfort({ scale: 1, opacity: 1, quiet: false, size: 'sm' });
+    runtime.reportComfort({ scale: 1, opacity: 1, quiet: false });
+    expect(runtime.windowSize()).toEqual({ width: 307, height: 410 });
+  });
+
+  it('档位变化按底边中点锚定窗口：脚底与角色水平中心不跳', () => {
+    const { runtime, win } = createRuntime();
+    const setBounds = vi.fn();
+    win.setBounds = setBounds;
+    win.getBounds = vi.fn(() => ({ x: 321, y: 432, width: 260, height: 340 }));
+    runtime.reportComfort({ scale: 1.3, opacity: 1, quiet: false, size: 'sm' });
+    expect(runtime.windowSize()).toEqual({ width: 399, height: 532 });
+    expect(setBounds).toHaveBeenCalledWith({ x: 252, y: 240, width: 399, height: 532 });
+  });
+});

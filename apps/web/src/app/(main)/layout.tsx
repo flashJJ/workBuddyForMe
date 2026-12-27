@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { AppSidebar } from '@/components/layout/app-sidebar';
+import { AppTitleBar } from '@/components/layout/app-titlebar';
 import { SkipLink } from '@/components/layout/skip-link';
 import { CommandPaletteHost } from '@/features/command-palette';
 import { GlobalSearchHost } from '@/features/global-search';
@@ -40,15 +41,19 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   return (
     <MainBackgroundModeProvider>
       <MusicProvider>
-        <div className="relative isolate flex h-screen overflow-hidden">
+        <div className="relative isolate flex h-screen flex-col overflow-hidden">
           <MainBackground />
           <MainWorkspaceGlass />
+          {/* 真机修复：桌面主窗自绘标题条（拖动+窗口按钮 overlay 融入主题）；Web 不渲染 */}
+          <AppTitleBar />
           {/* 键盘用户首站：视觉隐藏，聚焦时显现 */}
           <SkipLink />
-          <AppSidebar />
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto outline-none">
-            {children}
-          </main>
+          <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
+            <AppSidebar />
+            <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto outline-none">
+              {children}
+            </main>
+          </div>
           <CommandPaletteHost />
           <GlobalSearchHost />
           <ShortcutsHost />

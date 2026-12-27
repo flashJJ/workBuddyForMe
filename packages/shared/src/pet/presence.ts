@@ -54,11 +54,19 @@ export interface PetFirstInteraction {
   kind: PetFirstInteractionKind;
 }
 
-/** v5.6：舒适控制（连续缩放 / 不透明度 / 安静模式） */
+/** 桌宠大小五档（v7.22）+ 窗口尺寸系数：窗口随档位整体缩放，模型在窗口内保持同比例取景 */
+export type PetComfortSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+export const PET_COMFORT_SIZE_SCALE: Record<PetComfortSize, number> = {
+  xxs: 0.45, xs: 0.6, sm: 0.8, md: 1, lg: 1.2,
+};
+
+/** v5.6：舒适控制（连续缩放 / 不透明度 / 安静模式）；v7.64 增加桌宠大小档位 */
 export interface PetComfortSettings {
   scale: number;
   opacity: number;
   quiet: boolean;
+  /** 桌宠大小档位；缺省保持主进程上一次档位（旧调用只改缩放/透明度） */
+  size?: PetComfortSize;
 }
 
 export const PET_SCALE_MIN = 0.6;
@@ -130,9 +138,13 @@ export function sanitizePetComfortSettings(input: unknown): PetComfortSettings |
   const scale = finite(record.scale);
   const opacity = finite(record.opacity);
   if (scale === null || opacity === null) return null;
+  const size = typeof record.size === 'string' && record.size in PET_COMFORT_SIZE_SCALE
+    ? (record.size as PetComfortSize)
+    : undefined;
   return {
     scale: Math.min(PET_SCALE_MAX, Math.max(PET_SCALE_MIN, scale)),
     opacity: Math.min(PET_OPACITY_MAX, Math.max(PET_OPACITY_MIN, opacity)),
     quiet: record.quiet === true,
+    ...(size ? { size } : {}),
   };
 }

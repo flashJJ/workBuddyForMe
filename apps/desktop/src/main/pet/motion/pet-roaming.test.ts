@@ -94,6 +94,40 @@ describe('v7.8 Task 4 底部安全通道漫步（TR-4.2）', () => {
     expect(h.writes[0]!.height).toBe(SIZE.height);
   });
 
+  it('真机修复：起步/折返转身动画完成前不移动窗口（turnDelayMs）', () => {
+    const h = createHarness({ turnDelayMs: 700 });
+    expect(h.controller.start(h.win, { spanDip: 360, speedDip: 1000 })).toBe(true);
+    for (let i = 0; i < 14; i += 1) h.tick();
+    expect(h.writes).toHaveLength(0);
+    let guard = 0;
+    while (h.onTurn.mock.calls.length === 0 && guard < 40) { h.tick(); guard += 1; }
+    expect(h.onTurn).toHaveBeenCalledTimes(1);
+    const afterTurn = h.writes.length;
+    for (let i = 0; i < 14; i += 1) h.tick();
+    expect(h.writes).toHaveLength(afterTurn);
+    h.tick();
+    expect(h.writes.length).toBe(afterTurn + 1);
+  });
+
+  it('真机修复：返航（到达折返上限）面向 home 且同样先转身再移动窗口', () => {
+    const h = createHarness({ turnDelayMs: 700 });
+    h.setBounds({ x: 150, y: 500, ...SIZE });
+    expect(h.controller.start(h.win, {
+      pathDip: [{ x: 100, y: 500 }, { x: 200, y: 500 }], maxTurns: 1,
+    })).toBe(true);
+    for (let i = 0; i < 15; i += 1) h.tick();
+    expect(h.writes.length).toBeGreaterThan(0);
+    let guard = 0;
+    while (h.controller.snapshot().state !== 'returning' && guard < 300) { h.tick(); guard += 1; }
+    expect(h.controller.snapshot()).toMatchObject({ state: 'returning', direction: 1 });
+    const atReturn = h.writes.length;
+    for (let i = 0; i < 14; i += 1) h.tick();
+    expect(h.writes.length).toBe(atReturn);
+    h.tick();
+    expect(h.writes.length).toBe(atReturn + 1);
+    expect(h.writes.at(-1)!.x).toBeGreaterThan(h.writes[atReturn - 1]!.x);
+  });
+
   it('跨屏路径覆盖三台显示器的合并工作区，且 controller/arbiter 不被单屏边界夹紧', () => {
     expect(displayWorkAreasDip([{
       scaleFactor: 2, boundsPhysical: { x: 0, y: 0, width: 3840, height: 2160 },

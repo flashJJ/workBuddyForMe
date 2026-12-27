@@ -5,6 +5,11 @@
 export const PET_ROAMING_MOTION_CHANNEL = 'pet:roaming-motion';
 export const PET_ROAMING_MOTION_MAX_SPEED_DIP = 400;
 export const PET_ROAMING_MOTION_STALE_MS = 180;
+/**
+ * 真机修复：起走/折返转身等待期（主进程 700ms 不写窗、无实测速度）内保持 turning，
+ * 避免渲染层提前归 idle 中断转身。Windows 定时器粒度使 22×34ms 实际约 1.0s，留足余量。
+ */
+export const PET_ROAMING_MOTION_TURN_HOLD_MS = 1500;
 
 export type PetRoamingMotionKind = 'idle' | 'start' | 'walk' | 'turn' | 'stop';
 export interface PetRoamingMotionBounds { x: number; y: number; width: number; height: number }
@@ -23,6 +28,8 @@ export interface PetRoamingMotionState {
   kind: PetRoamingMotionKind;
   active: boolean;
   moving: boolean;
+  /** 预转身阶段：start/turn 已到达但窗口尚未位移（actualSpeed=0），渲染层需立即播放原地转身 */
+  turning?: boolean;
   paused: boolean;
   movementId: string | null;
   windowGeneration: number;
@@ -125,9 +132,13 @@ export class PetRoamingMotionTracker {
     const kind = event.kind === 'start' && sameMovement && !newGeneration ? 'walk' : event.kind;
     const moving = !paused && event.direction !== 0 &&
       event.actualSpeedDip >= 1 && event.targetSpeedDip >= 1;
-    const direction = moving ? event.direction : (event.kind === 'turn' ? event.direction : current.direction);
+    // 真机修复：start/turn 预转身（窗口未动、actualSpeed=0）也要让渲染层立即开始转身，
+    // 同一 movement 的后续无速度事件沿用 turning，直到实测速度到达或 stop/pause。
+    const turning = !paused && !moving && event.direction !== 0 && event.targetSpeedDip >= 1 &&
+      (event.kind === 'start' || event.kind === 'turn' || (current.turning === true && sameMovement));
+    const direction = moving || turning ? event.direction : current.direction;
     this.state = {
-      kind, active: !paused, moving, paused,
+      kind, active: !paused, moving, ...(turning ? { turning: true } : {}), paused,
       movementId: event.movementId ?? (newGeneration ? null : current.movementId),
       windowGeneration: event.windowGeneration,
       direction,
@@ -140,9 +151,10 @@ export class PetRoamingMotionTracker {
     return true;
   }
 
-  /** 每帧读取：超时未更新（主进程停止/窗口停止）或暂停时立即安全归 idle。 */
+  /** 每帧读取：超时未更新（主进程停止/窗口停止）或暂停时立即安全归 idle；预转身按专门保持窗口计算。 */
   read(now: number): PetRoamingMotionState {
-    if (this.state.active && now - this.state.receivedAt > this.staleMs) {
+    const staleMs = this.state.turning === true ? PET_ROAMING_MOTION_TURN_HOLD_MS : this.staleMs;
+    if (this.state.active && now - this.state.receivedAt > staleMs) {
       this.state = {
         ...createIdleRoamingMotionState(this.state.windowGeneration),
         movementId: this.state.movementId,

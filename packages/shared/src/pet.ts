@@ -43,6 +43,7 @@ export {
   type PetSubtitleInput,
 } from './pet/subtitle';
 export {
+  PET_COMFORT_SIZE_SCALE,
   PET_FIRST_INTERACTION_KINDS,
   PET_OPACITY_MAX,
   PET_OPACITY_MIN,
@@ -60,6 +61,7 @@ export {
 export type {
   PetActivitySample,
   PetComfortSettings,
+  PetComfortSize,
   PetFirstInteraction,
   PetFirstInteractionKind,
   PetPresenceEvent,
@@ -126,6 +128,7 @@ export {
   PET_ROAMING_MOTION_CHANNEL,
   PET_ROAMING_MOTION_MAX_SPEED_DIP,
   PET_ROAMING_MOTION_STALE_MS,
+  PET_ROAMING_MOTION_TURN_HOLD_MS,
   PetRoamingMotionTracker,
   createIdleRoamingMotionState,
   parsePetRoamingMotionEvent,

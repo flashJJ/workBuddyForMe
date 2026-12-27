@@ -22,6 +22,7 @@ import { usePropContent } from './props/use-prop-content';
 import type { PropRegistry } from './props/prop-manifest';
 import type { ScreenDirection } from '../performance/attention/director';
 import { useVrmAttention } from './session/use-vrm-attention'; import { syncAttentionController } from './session/attention-controller-sync'; import { useClearDevAttentionOnModelChange as useClearDevAttention } from '../performance/attention';
+import { handleVrmCanvasClick, VrmCanvasStatusOverlay } from '../ui/vrm-canvas-interaction';
 
 export type { VrmControllerLike };
 export type { VRM } from '@pixiv/three-vrm';
@@ -39,8 +40,9 @@ export interface VrmCanvasProps {
   controllerRef?: React.MutableRefObject<VrmControllerLike | null>;
   /** 舞台相对位置朝向：左右角色向内微转（弧度；Live2D 忽略） */
   stageFacing?: number;
-  /** 是否需要接收鼠标事件（默认 false → 穿透不挡点击；桌宠交互场景显式传 true） */
+  /** 是否需要接收鼠标事件（默认 false → 穿透不挡点击）；传 onHeadTouch 同样启用主窗 VRM 点击交互 */
   interactive?: boolean;
+  onHeadTouch?: () => void;
   /** v2.2：情绪档位 / 关系等级（待机动作按档位挑选；缺省 normal / 0） */
   mood?: MotionMood;
   relationshipLevel?: number;
@@ -94,6 +96,7 @@ export function VrmCanvas({
   stageFacing = 0,
   controllerRef,
   interactive = false,
+  onHeadTouch,
   mood = DEFAULT_MOTION_MOOD,
   relationshipLevel = 0,
   frameMode = 'idle',
@@ -147,6 +150,7 @@ export function VrmCanvas({
   const faceAwayRef = React.useRef(faceAway);
   const attentionRef = useVrmAttention(controllerRefInternal, { target: attentionEnabled ? attentionTarget : null, resolver: resolveAttentionScreen });
   const onModelRectRef = React.useRef(onModelRect);
+  const modelRectRef = React.useRef<AvatarScreenRect | null>(null); const onHeadTouchRef = React.useRef(onHeadTouch);
   const onFrameRef = React.useRef(onFrame);
   const onReadyRef = React.useRef(onReady);
   const onErrorRef = React.useRef(onError);
@@ -169,7 +173,7 @@ export function VrmCanvas({
   React.useEffect(() => { moodRef.current = mood; }, [mood]);
   React.useEffect(() => { relationshipLevelRef.current = relationshipLevel; }, [relationshipLevel]); React.useEffect(() => { frameModeRef.current = frameMode; }, [frameMode]);
   React.useEffect(() => { sleepingRef.current = sleeping; }, [sleeping]);
-  React.useEffect(() => { onModelRectRef.current = onModelRect; }, [onModelRect]);
+  React.useEffect(() => { onModelRectRef.current = onModelRect; onHeadTouchRef.current = onHeadTouch; }, [onModelRect, onHeadTouch]);
   React.useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
   React.useEffect(() => { onErrorRef.current = onError; }, [onError]);
   // v6.9.2：场景道具开关（每帧由会话读取，切换后下一帧生效）
@@ -256,7 +260,7 @@ export function VrmCanvas({
         setError(message);
         if (message) onErrorRef.current?.(message);
       },
-      onModelRect: (rect) => onModelRectRef.current?.(rect),
+      onModelRect: (rect) => { modelRectRef.current = rect; onModelRectRef.current?.(rect); },
       onFrame: (dtMs) => onFrameRef.current?.(dtMs),
     });
     sessionRef.current = session;
@@ -280,21 +284,16 @@ export function VrmCanvas({
     void sessionRef.current?.loadModel(fileRef);
   }, [fileRef, contentReady]);
 
-  const pointerClass = interactive ? '' : 'pointer-events-none';
+  const pointerEnabled = interactive || Boolean(onHeadTouch);
   return (
-    <div className={`relative h-full w-full ${pointerClass}`}>
+    <div className={`relative h-full w-full ${pointerEnabled ? 'cursor-pointer' : 'pointer-events-none'}`} onClick={pointerEnabled ? (event) => handleVrmCanvasClick(event, { modelRect: modelRectRef.current, controller: controllerRefInternal.current, onHeadTouch: onHeadTouchRef.current }) : undefined}>
       <div
         ref={hostRef}
         className={className ? `h-full w-full ${className}` : 'h-full w-full'}
         style={style}
         data-testid={testId}
       />
-      {!ready && !error && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/5 text-xs text-muted-foreground">
-          {t('avatar.stage.loading')}
-        </div>
-      )}
-      {error && <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/5 text-xs text-destructive">{error}</div>}
+      <VrmCanvasStatusOverlay ready={ready} error={error} loadingText={t('avatar.stage.loading')} />
     </div>
   );
 }

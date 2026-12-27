@@ -151,7 +151,7 @@ export class RoamingGaitLayer {
   /** 当前帧是否将写腿/脚/髋根（供帧台账 claim；被占时让位不 claim）。 */
   willClaim(motion: PetRoamingMotionState | null, blocked: boolean): boolean {
     if (!this.ready || blocked) return false;
-    return Boolean(motion?.moving) || this.moving || this.settling;
+    return Boolean(motion?.moving || motion?.turning) || this.moving || this.settling;
   }
 
   /** 在 VrmPoseLayer 写完身体后调用；armsAllowed=false 时只写腿，手势/互动继续拥有双臂。 */
@@ -173,11 +173,10 @@ export class RoamingGaitLayer {
       return false;
     }
     const stepDt = Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
-    if (motion?.moving) {
+    if (motion && (motion.moving || (motion.turning === true && motion.direction !== 0))) {
       const direction: 1 | -1 = motion.direction === 0 ? this.lastDirection : motion.direction;
       this.lastDirection = direction;
-      // VRM0 已由 VRMUtils.rotateVRM0 旋转归一化，captured.forwardAxis 与
-      // VRM1 同为局部 +Z；窗口向右（世界 +X）对应 +π/2，向左 -π/2。
+      // VRM0 归一化后 forwardAxis 与 VRM1 同为局部 +Z：窗口向右 +π/2、向左 -π/2。
       const targetYaw = direction > 0 ? Math.PI / 2 : -Math.PI / 2;
       const startingFromIdle = !this.moving && !this.settling && !this.yawPivot.active &&
         (this.state?.speed ?? 0) <= 1e-6;
@@ -194,6 +193,7 @@ export class RoamingGaitLayer {
         }
       }
       this.baselineMovementId = motion.movementId;
+      if (!this.yawPivot.active && Math.abs(this.lastYaw - targetYaw) > 1e-4) this.yawPivot.start(this.lastYaw, targetYaw);
       if (this.yawPivot.active) {
         if (Math.abs(this.yawPivot.target - targetYaw) > 1e-4) this.yawPivot.start(this.lastYaw, targetYaw);
         const pivot = this.yawPivot.advance(stepDt * 1000);

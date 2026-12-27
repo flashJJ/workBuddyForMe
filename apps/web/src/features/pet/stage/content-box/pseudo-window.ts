@@ -67,10 +67,11 @@ export function resolvePetPseudoWindow(
   const mh = Math.max(0, bottom - top);
   const padX = Math.max(18, mw * 0.18);
   const padTop = Math.max(16, mh * 0.05);
-  const padBottom = 10;
+  const padBottom = 16;
   const width = clamp(Math.round(mw + padX * 2), minW, maxW);
   const height = clamp(Math.round(mh + padTop + padBottom), minH, maxH);
-  const centerX = (left + right) / 2;
+  // 真机修复：VRM 取景恒以视口中心对齐；伪窗口也以视口中心对齐，避免相框相对角色偏一边
+  const centerX = vw / 2;
   const x = clamp(Math.round(centerX - width / 2), edge, Math.max(edge, vw - width - edge));
   const bottomEdge = clamp(Math.round(bottom + padBottom), edge, Math.max(edge, vh - edge));
   const y = clamp(bottomEdge - height, edge, Math.max(edge, vh - height - edge));

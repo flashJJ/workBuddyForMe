@@ -4,12 +4,14 @@ const m = vi.hoisted(() => ({
   loadURL: vi.fn(),
   isDestroyed: vi.fn(() => false),
   show: vi.fn(),
+  close: vi.fn(),
   ctor: vi.fn(),
   once: vi.fn((_event: string, cb: () => void) => {
     cb();
   }),
   getPrimaryDisplay: vi.fn(),
   getAllDisplays: vi.fn(),
+  saveStageState: vi.fn(),
 }));
 
 vi.mock('electron', () => ({
@@ -19,15 +21,24 @@ vi.mock('electron', () => ({
       loadURL: m.loadURL,
       isDestroyed: m.isDestroyed,
       show: m.show,
+      close: m.close,
       once: m.once,
       webContents: { on: vi.fn() },
       on: vi.fn(),
+      getBounds: () => ({ x: 0, y: 0, width: 1280, height: 800 }),
+      getNormalBounds: () => ({ x: 40, y: 50, width: 1200, height: 760 }),
     };
   }),
   screen: { getPrimaryDisplay: m.getPrimaryDisplay, getAllDisplays: m.getAllDisplays },
+  dialog: { showSaveDialog: vi.fn() },
+}));
+vi.mock('./stage-state', () => ({
+  loadStageState: vi.fn(() => ({ fullscreen: false, bounds: null })),
+  saveStageState: m.saveStageState,
 }));
 
 import { buildStageUrl, buildStageWindowOptions, createStageWindow } from './stage-window';
+import { StageManager } from './stage-manager';
 
 const primary = { workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
 
@@ -45,6 +56,9 @@ describe('v1.9 舞台窗选项', () => {
   it('默认全屏黑底、有最小尺寸、安全三件套与主/桌宠一致', () => {
     const opts = buildStageWindowOptions(null, true, null);
     expect(opts.fullscreen).toBe(true);
+    expect(opts.frame).toBe(true);
+    expect(opts.resizable).toBe(true);
+    expect(opts.maximizable).toBe(true);
     expect(opts.backgroundColor).toBe('#000000');
     expect(opts.minWidth).toBeGreaterThan(0);
     expect(opts.webPreferences).toMatchObject({
@@ -55,10 +69,13 @@ describe('v1.9 舞台窗选项', () => {
     });
   });
 
-  it('窗口化时使用持久化 bounds，不强制全屏', () => {
+  it('窗口化时使用持久化 bounds，不强制全屏且保留可缩放带边框', () => {
     const bounds = { x: 100, y: 80, width: 1400, height: 900 };
     const opts = buildStageWindowOptions(null, false, bounds);
     expect(opts.fullscreen).toBe(false);
+    expect(opts.frame).toBe(true);
+    expect(opts.resizable).toBe(true);
+    expect(opts.maximizable).toBe(true);
     expect(opts).toMatchObject(bounds);
   });
 
@@ -113,5 +130,35 @@ describe('v1.9 舞台窗选项', () => {
     );
     createStageWindow({ url: 'http://127.0.0.1:3100' }, true, null, { runId: 'run-9' });
     expect(m.loadURL).toHaveBeenCalledWith('http://127.0.0.1:3100/stage?run=run-9');
+  });
+
+  it('v7.64 真机修复：StageManager 默认窗口化带边框打开，关闭时持久化普通 bounds 且 fullscreen=false', async () => {
+    const pet = {
+      isOpen: () => false,
+      close: vi.fn(async () => undefined),
+      open: vi.fn(async () => true),
+      modelId: null,
+      setStageGuard: vi.fn(),
+    };
+    const main = { webContents: { send: vi.fn() }, isDestroyed: () => false };
+    const manager = new StageManager({
+      boot: null,
+      userDataDir: '/tmp/stage-window-test',
+      getMainWindow: () => main as never,
+      petManager: pet as never,
+    });
+    await manager.open();
+    const opts = m.ctor.mock.calls.at(-1)?.[0] as {
+      fullscreen?: boolean; frame?: boolean; resizable?: boolean; maximizable?: boolean;
+    };
+    expect(opts.fullscreen).toBe(false);
+    expect(opts.frame).toBe(true);
+    expect(opts.resizable).toBe(true);
+    expect(opts.maximizable).toBe(true);
+    await manager.close();
+    expect(m.saveStageState).toHaveBeenLastCalledWith('/tmp/stage-window-test', {
+      fullscreen: false,
+      bounds: { x: 40, y: 50, width: 1200, height: 760 },
+    });
   });
 });

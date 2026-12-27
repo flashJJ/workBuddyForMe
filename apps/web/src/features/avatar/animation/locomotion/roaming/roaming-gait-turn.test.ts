@@ -94,4 +94,24 @@ describe('v7.10 漫游转身过渡与多轮起停不漂移', () => {
     expect(layer.captureDebug!.hipsBaseWorld.y).toBeCloseTo(baselineY, 6);
     layer.dispose();
   });
+
+  it('真机修复：预转身 turning 状态（窗口尚未移动、actualSpeed=0）先播完转身再进入步行', () => {
+    const { layer } = newLayer(); layer.recapture();
+    const turning = moving({
+      kind: 'start', movementId: 'roam-preturn', moving: false, turning: true,
+      actualSpeedDip: 0, targetSpeedDip: 140,
+    });
+    expect(layer.willClaim(turning, false)).toBe(true);
+    expect(layer.applyFrame(1 / 30, turning, false)).toBe(true);
+    expect(layer.snapshot().yaw).toBeLessThan(0.2);
+    for (let i = 0; i < 21; i += 1) layer.applyFrame(1 / 30, turning, false);
+    expect(layer.snapshot().yaw).toBeCloseTo(Math.PI / 2, 6);
+    // 转身完成后窗口才起步：实测速度到达仍保持行走朝向
+    const walking = moving({
+      kind: 'walk', movementId: 'roam-preturn', actualSpeedDip: 140, targetSpeedDip: 140,
+    });
+    expect(layer.applyFrame(1 / 30, walking, false)).toBe(true);
+    expect(layer.snapshot().yaw).toBeCloseTo(Math.PI / 2, 6);
+    layer.dispose();
+  });
 });

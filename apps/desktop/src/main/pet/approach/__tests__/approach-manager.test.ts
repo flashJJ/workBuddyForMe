@@ -136,7 +136,8 @@ describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有�
     await manager.open('haru');
     manager.setApproachTarget({ action: 'set', target, roamingAllowed: true });
     const pet = windows[0]!;
-    clock.advance(200);
+    // 真机修复：接近移动同样先转身 700ms 再写窗
+    clock.advance(800);
     expect(pet.setBounds).toHaveBeenCalled();
     manager.setRoamingExternalSignal('meeting', true);
     expect(eventsOf(pet.wc).at(-1)!.snapshot).toMatchObject({ phase: 'stopped', stopReason: 'meeting' });
@@ -162,7 +163,8 @@ describe('v7.9 Task 5 PetManager approach 生产链路（MCP 入口 → 既有�
     const { manager, clock, windows } = createManager();
     await manager.open('haru');
     expect(manager.setApproachTarget({ action: 'set', target, roamingAllowed: true })).toBe(true);
-    clock.advance(100);
+    // 真机修复：接近移动同样先转身 700ms 再写窗
+    clock.advance(800);
     expect(windows[0]!.setBounds).toHaveBeenCalled();
     expect(manager.controlApproach({ action: 'cancel', reason: 'user-cancelled', target })).toBe(false);
     expect(manager.controlApproach({ action: 'confirm' })).toBe(false);

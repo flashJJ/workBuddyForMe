@@ -49,6 +49,10 @@ export function buildStageWindowOptions(
     height,
     minWidth: 960,
     minHeight: 640,
+    // 真机修复：剧场/舞台以可缩放的带边框窗口打开（可用 F11 临时全屏）
+    frame: true,
+    resizable: true,
+    maximizable: true,
     show: false,
     fullscreen,
     backgroundColor: '#000000',

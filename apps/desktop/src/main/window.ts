@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AppWindowRole } from '@wbfm/shared/pet';
-import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, screen, shell } from 'electron';
 import type { BrowserWindowConstructorOptions } from 'electron';
 import { resolvePreloadPath } from './config';
 import { attachAppOriginGuard } from './navigation/app-origin-guard';
@@ -39,6 +39,38 @@ export function registerWindowRoleIpc(guards: WindowIdentityGuards): void {
   ipcMain.on('app:get-window-role-sync', (event) => {
     event.returnValue = resolveAppWindowRole(event.sender, guards);
   });
+  registerWindowChromeIpc();
+}
+
+/** 主题色合法 hex（含可选 alpha）；非法值拒绝，避免 setTitleBarOverlay 抛错 */
+const HEX_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+
+/** 主窗标题栏融入主题：渲染层按明暗主题更新 Windows Controls Overlay 配色与原生主题 */
+export function registerWindowChromeIpc(): void {
+  ipcMain.on('app:set-titlebar-overlay', (event, raw) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed() || typeof win.setTitleBarOverlay !== 'function') return;
+    const opt = raw as { color?: unknown; symbolColor?: unknown; height?: unknown } | null;
+    const color = typeof opt?.color === 'string' && HEX_COLOR.test(opt.color) ? opt.color : null;
+    const symbolColor = typeof opt?.symbolColor === 'string' && HEX_COLOR.test(opt.symbolColor)
+      ? opt.symbolColor : null;
+    if (!color || !symbolColor) return;
+    const height = typeof opt?.height === 'number' && Number.isFinite(opt.height)
+      ? Math.min(48, Math.max(24, Math.round(opt.height))) : 32;
+    try {
+      win.setTitleBarOverlay({ color, symbolColor, height });
+    } catch {
+      /* 非 Windows 平台可能不支持 overlay：忽略 */
+    }
+  });
+  ipcMain.on('app:set-native-theme', (_event, raw) => {
+    if (raw !== 'light' && raw !== 'dark' && raw !== 'system') return;
+    try {
+      nativeTheme.themeSource = raw;
+    } catch {
+      /* 测试/无原生主题环境：忽略 */
+    }
+  });
 }
 
 export interface WindowBootInfo {
@@ -68,6 +100,13 @@ export function buildWindowOptions(
     show: false,
     backgroundColor: '#0f1115',
     autoHideMenuBar: true,
+    // 真机修复：主窗使用自绘标题条 + Windows Controls Overlay，避免系统深色标题栏与浅色内容割裂
+    ...(process.platform === 'win32'
+      ? {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: { color: '#f4f6fb', symbolColor: '#3f4756', height: 32 },
+        }
+      : {}),
     webPreferences: {
       preload: resolvePreloadPath(),
       contextIsolation: true,

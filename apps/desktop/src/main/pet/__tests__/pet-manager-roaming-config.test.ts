@@ -150,7 +150,8 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     const roamPath = manager.getRoamSnapshot().path;
     expect(roamPath[1]!.x - roamPath[0]!.x).toBe(ROAMING_PRODUCT_SPAN_DIP);
     expect(manager.isRoamingAvailable()).toBe(true);
-    clock.advance(34);
+    // 真机修复：起步先等待 700ms 转身（22 × 34ms = 748ms）后才移动窗口
+    for (let i = 0; i < 22; i += 1) clock.advance(34);
     expect(windows[0]!.setBounds).toHaveBeenCalled();
     // 广播同一配置（来自设置同步）幂等
     ipc.emit('pet:roaming-config', petSender, enabled);
@@ -216,7 +217,8 @@ describe('v7.8 Task 6 PetManager 漫游设置/暂停/托盘/急停联动（TR-6.
     expect(await ipc.invoke('pet:roaming-return-home', petSender)).toBe(false);
     expect(await ipc.invoke('pet:roaming-return-home', mainSender)).toBe(true);
     expect(manager.getRoamSnapshot().state).toBe('returning');
-    clock.advance(5000);
+    // 真机修复：返航先等待 700ms 转身（22 × 34ms = 748ms）后才写窗归位
+    for (let i = 0; i < 22; i += 1) clock.advance(34);
     expect(manager.getRoamSnapshot().state).toBe('idle');
     expect(manager.isRoamingPaused()).toBe(true);
 

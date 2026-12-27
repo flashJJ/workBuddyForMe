@@ -6,6 +6,7 @@
  */
 import { powerMonitor, screen } from 'electron';
 import {
+  PET_COMFORT_SIZE_SCALE,
   sanitizePetComfortSettings,
   sanitizePetFirstInteraction,
   sanitizePetPresenceSettings,
@@ -73,7 +74,7 @@ export class PetRuntime {
     typingEnabled: false,
   };
   private privacyMode: PetPrivacyMode = 'off';
-  private comfort: PetComfortSettings = { scale: 1, opacity: 1, quiet: false };
+  private comfort: PetComfortSettings = { scale: 1, opacity: 1, quiet: false, size: 'md' };
   /** 右键菜单「暂停陪伴信号」：会话级暂停，不改变用户设置 */
   private paused = false;
 
@@ -169,15 +170,18 @@ export class PetRuntime {
   reportComfort(raw: unknown): void {
     const next = sanitizePetComfortSettings(raw);
     if (!next) return;
-    this.comfort = next;
+    // 旧调用（只改 scale/opacity/quiet）保留上一次大小档位，避免窗口尺寸被抹回 md
+    this.comfort = { ...next, size: next.size ?? this.comfort.size ?? 'md' };
     this.applyComfort();
   }
 
-  /** 当前舒适缩放下的规范窗口尺寸（拖拽/滑行/坐立共用，避免回写基础尺寸把缩放抹掉） */
+  /** 当前舒适缩放 + 桌宠大小档位下的规范窗口尺寸（拖拽/滑行/坐立共用） */
   windowSize(): { width: number; height: number } {
+    const sizeScale = PET_COMFORT_SIZE_SCALE[this.comfort.size ?? 'md'] ?? 1;
+    const factor = this.comfort.scale * sizeScale;
     return {
-      width: Math.round(PET_WINDOW_WIDTH * this.comfort.scale),
-      height: Math.round(PET_WINDOW_HEIGHT * this.comfort.scale),
+      width: Math.round(PET_WINDOW_WIDTH * factor),
+      height: Math.round(PET_WINDOW_HEIGHT * factor),
     };
   }
 
@@ -221,8 +225,9 @@ export class PetRuntime {
     const { width, height } = this.windowSize();
     const bounds = win.getBounds();
     if (bounds.width === width && bounds.height === height) return;
+    // 尺寸变化保持底边中点不动：脚底位置与角色水平中心不跳
     const next = {
-      x: bounds.x + bounds.width - width,
+      x: bounds.x + Math.round((bounds.width - width) / 2),
       y: bounds.y + bounds.height - height,
       width,
       height,

@@ -191,6 +191,11 @@ const background: WbfmBackgroundBridge = {
 
 const appWindow = {
   getRole: () => ipcRenderer.invoke('app:get-window-role') as Promise<AppWindowRole>, getRoleSync: () => ipcRenderer.sendSync('app:get-window-role-sync') as AppWindowRole,
+  /** 主窗自绘标题条：按主题更新 Windows Controls Overlay 配色与原生主题 */
+  setTitleBarOverlay: (options: { color: string; symbolColor: string; height?: number }) =>
+    ipcRenderer.send('app:set-titlebar-overlay', options),
+  setNativeTheme: (mode: 'light' | 'dark' | 'system') =>
+    ipcRenderer.send('app:set-native-theme', mode),
 };
 
 contextBridge.exposeInMainWorld('wbfm', {

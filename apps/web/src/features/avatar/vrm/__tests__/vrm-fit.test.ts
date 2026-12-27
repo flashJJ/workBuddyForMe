@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CAMERA_RIG_VIEWS } from '@wbfm/shared/schemas';
-import { createCanvasFit, fitVrmToCamera, PET_SIZE_SCALE } from '../vrm-fit';
+import {
+  createCanvasFit, fitVrmToCamera, PET_BOTTOM_GAP_MIN_PX, PET_BOTTOM_GAP_RATIO, PET_SIZE_SCALE,
+} from '../vrm-fit';
 
 const BOUNDS = {
   min: new THREE.Vector3(-0.3, 0, 0),
@@ -19,7 +21,7 @@ function vrmStub(): Parameters<typeof fitVrmToCamera>[0] {
 const VISIBLE_H = 2 * Math.tan(((35 * Math.PI) / 180) / 2) * 3;
 
 describe('fitVrmToCamera 桌宠取景', () => {
-  it('大档放大后仍保留头顶 10% 余量，脚底贴底', () => {
+  it('大档放大后仍保留头顶 10% 余量，脚底与底边留不可见间距', () => {
     const camera = new THREE.PerspectiveCamera(30, 260 / 400, 0.1, 100);
     const result = fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1.2, {
       bottomAlign: true,
@@ -27,10 +29,14 @@ describe('fitVrmToCamera 桌宠取景', () => {
     });
     expect(result?.fitsY).toBe(true);
     expect(result?.fitsX).toBe(true);
+    const gapRatio = Math.max(PET_BOTTOM_GAP_RATIO, PET_BOTTOM_GAP_MIN_PX / 400);
+    const gap = VISIBLE_H * gapRatio;
     const modelTop = BOUNDS.max.y * (result?.scale ?? 0);
-    expect(VISIBLE_H - modelTop).toBeGreaterThanOrEqual(VISIBLE_H * 0.1 - 1e-6);
-    // bottomAlign：视锥底 = 0
-    expect(camera.position.y - VISIBLE_H / 2).toBeCloseTo(0, 6);
+    // 脚底抬起 gap 后，头顶余量仍不少于 10%
+    expect(VISIBLE_H - (modelTop + gap)).toBeGreaterThanOrEqual(VISIBLE_H * 0.1 - 1e-6);
+    // bottomAlign：视锥底 = -gap（模型底 y=0 位于视锥底上方 gap）
+    expect(camera.position.y - VISIBLE_H / 2).toBeCloseTo(-gap, 6);
+    expect(gap).toBeGreaterThan(0);
   });
 
   it('真机回归修复：桌宠有长尾（Z 深度大于 X 宽度）时大档放大后仍不横向越界', () => {
@@ -135,6 +141,30 @@ describe('createCanvasFit 桌宠大小与机位 refit（v7.7 TR-4.2/6）', () =>
     expect(PET_SIZE_SCALE.xs).toBeLessThan(PET_SIZE_SCALE.sm);
     expect(PET_SIZE_SCALE.sm).toBeLessThan(PET_SIZE_SCALE.md);
     expect(PET_SIZE_SCALE.md).toBeLessThan(PET_SIZE_SCALE.lg);
+  });
+
+  it('v7.64 真机修复：Electron 桌宠窗已按档位缩放真实窗口时，取景不再二次乘档位系数', () => {
+    const scene = new THREE.Group();
+    const camera = new THREE.PerspectiveCamera(35, 270 / 480, 0.1, 100);
+    let size: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' = 'md';
+    const fit = createCanvasFit({
+      host: host(270, 480),
+      camera,
+      renderer: { setSize: () => {}, domElement: { style: {} } } as never,
+      getVrm: () => ({ scene } as unknown as Parameters<typeof fitVrmToCamera>[0]),
+      getController: () => ({ primeForFit: () => BOUNDS, captureBaseScale: () => {} }),
+      getPetSize: () => size,
+      isPet: () => true,
+      isDesktopSized: () => true,
+      getCameraRig: () => null,
+      onFit: () => {},
+    });
+    fit.refit();
+    const mdScale = scene.scale.x;
+    size = 'xxs';
+    fit.refit();
+    expect(scene.scale.x).toBeCloseTo(mdScale, 6);
+    fit.dispose();
   });
 
   it('v7.11 Task 5：宿主尺寸 ±1 DIP 抖动不重建 Canvas，超过 1 DIP 才 resize', () => {

@@ -47,7 +47,7 @@ import { requestPetChat } from './chat';
 import { PetModelSwitcher } from './switch/pet-model-switch';
 import { PetDirectiveRelay } from './directive/pet-directive';
 import { createPetMotionControllers } from './motion/pet-motion';
-import type { RoamSnapshot, RoamStartOptions, PetRoamingController } from './motion/pet-roaming';
+import { ROAM_TURN_DELAY_MS, type RoamSnapshot, type RoamStartOptions, type PetRoamingController } from './motion/pet-roaming';
 import { PetContentRectTracker } from './lifecycle/pet-content-rect';
 import {
   ROAMING_PRODUCT_DWELL_MS, ROAMING_PRODUCT_MAX_TURNS,
@@ -190,6 +190,7 @@ export class PetManager {
       forceInteractive: () => this.controller?.force(false),
       getFixedSize: () => this.runtime.windowSize(),
       getContentInsets: () => this.contentRect.insets(this.runtime.windowSize()),
+      roamTurnDelayMs: ROAM_TURN_DELAY_MS,
       onAnchorStateChange: (snapshot) => {
         this.anchorState.emitSnapshot(snapshot);
         this.anchorPause?.syncWatch(snapshot.status);
@@ -206,8 +207,8 @@ export class PetManager {
       onRoamStateChange: (snapshot) => {
         this.approach?.handleRoamState(snapshot);
         if (snapshot.state === 'paused') this.emitRoamMotion('stop', snapshot, true);
-        else if (snapshot.state === 'moving' || snapshot.state === 'dwelling') {
-          this.emitRoamMotion(snapshot.state === 'moving' ? 'start' : 'walk', snapshot);
+        else if (snapshot.state === 'moving' || snapshot.state === 'dwelling' || snapshot.state === 'returning') {
+          this.emitRoamMotion(snapshot.state === 'moving' ? 'start' : snapshot.state === 'returning' ? 'turn' : 'walk', snapshot);
         } else if (snapshot.state === 'stopped' || snapshot.state === 'idle') {
           this.emitRoamMotion(snapshot.state === 'idle' ? 'idle' : 'stop', snapshot);
         }

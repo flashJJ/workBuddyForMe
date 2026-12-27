@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import type { CameraRigView } from '@wbfm/shared/schemas';
+import { PET_COMFORT_SIZE_SCALE, type PetComfortSize } from '@wbfm/shared/pet';
 import { computeAnimatedBounds } from '../ui/animated-bounds';
 
 /** v6.2 M1：带 rig 时的取景基准 FOV（与 session 默认一致，保证各 preset 共用同一模型缩放） */
 export const VRM_BASE_FIT_FOV = 35;
+
+/** 真机修复：桌宠脚底与窗口/相框底边保留不可见间距（比例与最小值，随窗口高度取大） */
+export const PET_BOTTOM_GAP_RATIO = 0.05;
+export const PET_BOTTOM_GAP_MIN_PX = 22;
 
 /** 取景自检结果（仅 dev 调试钩子使用） */
 export interface VrmFitResult {
@@ -72,14 +77,19 @@ export function fitVrmToCamera(
 
   // 8% padding：动画采样到的边界本身是极值，留少量余量吸收 springbone 抖动
   const PAD = 0.08;
+  // 真机修复：桌宠脚底不紧贴窗口底/相框底，留不可见底部间距（≥22px，随高度 5% 放大）
+  const bottomGapPx = options?.bottomAlign
+    ? Math.max(PET_BOTTOM_GAP_MIN_PX, hostH * PET_BOTTOM_GAP_RATIO)
+    : 0;
+  const bottomGapRatio = Math.min(0.22, bottomGapPx / hostH);
   const base = Math.min(
-    (visibleH * (1 - PAD * 2)) / modelHeight,
+    (visibleH * (1 - PAD * 2 - bottomGapRatio)) / modelHeight,
     (visibleW * (1 - PAD * 2)) / horizontalExtent,
   );
   // 桌宠大档会放大到轻微超出视口；用顶部余量上限兜住，保证拎起时头不裁切。
   // 真机回归修复：桌宠大档同时受水平跨度上限约束，避免放大后尾巴/头发在走路转向时被窗口裁剪。
   const headroom = Math.max(0, Math.min(0.3, options?.topHeadroom ?? 0));
-  const heightCap = (visibleH * (1 - headroom)) / modelHeight;
+  const heightCap = (visibleH * (1 - headroom - bottomGapRatio)) / modelHeight;
   const widthCap = (visibleW * (1 - PAD * 2)) / horizontalExtent;
   const cap = options?.bottomAlign ? Math.min(heightCap, widthCap) : heightCap;
   const scale = Math.min(base * (scaleFactor > 0 ? scaleFactor : 1), cap);
@@ -91,8 +101,9 @@ export function fitVrmToCamera(
   const topY = box.max.y * scale;
   vrm.scene.position.set(-centerX, -bottomY, 0);
 
-  // 相机对准模型：桌宠脚底贴底、余量全留头顶；主窗保持竖直居中
-  const lookY = options?.bottomAlign ? visibleH / 2 : (topY - bottomY) / 2;
+  // 相机对准模型：桌宠脚底抬起 bottomGap、余量留头顶；主窗保持竖直居中
+  const bottomGap = options?.bottomAlign ? visibleH * bottomGapRatio : 0;
+  const lookY = options?.bottomAlign ? visibleH / 2 - bottomGap : (topY - bottomY) / 2;
   // v6.2 M1：距离倍率、注视点抬升与横向偏移叠加在基准取景上
   const distance = DIST * (rig?.distance ?? 1);
   const lift = (rig?.lookLift ?? 0) * (topY - bottomY);
@@ -110,19 +121,20 @@ export function fitVrmToCamera(
   const frustumBottom = lookY - visibleH / 2;
   const frustumTop = lookY + visibleH / 2;
   const modelTop = topY - bottomY; // 贴地后模型顶端高度
+  const liftedTop = modelTop + bottomGap;
   const modelHalfW = (horizontalExtent * scale) / 2;
   return {
     scale,
-    fitsY: frustumBottom <= 0 && modelTop <= frustumTop,
+    fitsY: frustumBottom <= 0 && liftedTop <= frustumTop,
     fitsX: modelHalfW <= visibleW / 2,
   };
 }
 
 /** 桌宠大小（v7.22 增补更小的 xxs/xs 两档） */
-export type PetSize = 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+export type PetSize = PetComfortSize;
 
-/** 桌宠大小 → 取景比例（md 为原尺寸；v7.22 新增迷你 xxs / 超小 xs） */
-export const PET_SIZE_SCALE: Record<PetSize, number> = { xxs: 0.45, xs: 0.6, sm: 0.8, md: 1, lg: 1.2 };
+/** 桌宠大小 → 取景/窗口比例（md 为原尺寸；与主进程 windowSize 同源） */
+export const PET_SIZE_SCALE: Record<PetSize, number> = PET_COMFORT_SIZE_SCALE;
 
 /** 取景所需的最小控制器表面（避免与 VrmController 直接耦合） */
 export interface CanvasFitTarget {
@@ -139,6 +151,8 @@ export interface CanvasFitDeps {
   getPetSize: () => PetSize;
   /** 桌宠路由：脚底贴底 + 头顶余量；主窗保持居中 */
   isPet?: () => boolean;
+  /** 真机修复：Electron 桌宠窗已按 petSize 缩放真实窗口时，取景不再重复乘档位系数 */
+  isDesktopSized?: () => boolean;
   /** v6.2 M1：当前运镜 rig（舞台脚本模式提供；桌宠窗即使收到也忽略，保持全身完整取景） */
   getCameraRig?: () => CameraRigView | null;
   /** v6.3 M2：角色当前走位偏移（米），切换机位时镜头对准角色 */
@@ -160,7 +174,18 @@ export function createCanvasFit(deps: CanvasFitDeps) {
   let fitW = 0;
   let fitH = 0;
   let fitFactor = 0;
+  let fitKey = '';
   let bounds: { min: THREE.Vector3; max: THREE.Vector3 } | null = null;
+
+  const isDesktopPetHost = () =>
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { wbfm?: { pet?: unknown } }).wbfm?.pet);
+
+  const currentFitKey = () => {
+    const pet = deps.isPet?.() ?? false;
+    const desktopSized = pet && (deps.isDesktopSized?.() ?? isDesktopPetHost());
+    return `${deps.getPetSize()}:${desktopSized ? 'desktop' : 'model'}`;
+  };
 
   const apply = (w: number, h: number) => {
     const vrm = deps.getVrm();
@@ -170,10 +195,13 @@ export function createCanvasFit(deps: CanvasFitDeps) {
       bounds = controller.primeForFit();
       fitted = true;
     }
-    fitFactor = PET_SIZE_SCALE[deps.getPetSize()];
+    const pet = deps.isPet?.() ?? false;
+    const desktopSized = pet && (deps.isDesktopSized?.() ?? isDesktopPetHost());
+    // 桌面壳已把真实窗口按 petSize 缩放 → 模型保持满窗同比例；浏览器/主窗仍按档位缩模型
+    fitFactor = desktopSized ? 1 : PET_SIZE_SCALE[deps.getPetSize()];
+    fitKey = currentFitKey();
     fitW = w;
     fitH = h;
-    const pet = deps.isPet?.() ?? false;
     const rig = deps.getCameraRig?.() ?? null;
     const options: VrmFitOptions = {};
     if (pet) {
@@ -214,7 +242,7 @@ export function createCanvasFit(deps: CanvasFitDeps) {
       deps.camera.aspect = w / h;
       deps.camera.updateProjectionMatrix();
       const sizeChanged = Math.abs(w - fitW) > 2 || Math.abs(h - fitH) > 2;
-      if (!fitted || sizeChanged || fitFactor !== PET_SIZE_SCALE[deps.getPetSize()]) {
+      if (!fitted || sizeChanged || fitKey !== currentFitKey()) {
         apply(w, h);
       }
     });

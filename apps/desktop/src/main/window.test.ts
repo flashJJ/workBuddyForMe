@@ -6,24 +6,33 @@ import type { BrowserWindowConstructorOptions } from 'electron';
 const loadURlMock = vi.fn();
 const onMock = vi.fn();
 const ctorMock = vi.fn();
-const mocks = vi.hoisted(() => ({ ipcHandle: vi.fn(), ipcOn: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  ipcHandle: vi.fn(),
+  ipcOn: vi.fn(),
+  fromWebContents: vi.fn(),
+  nativeTheme: { themeSource: 'system' },
+}));
 
 vi.mock('electron', () => ({
   app: { isPackaged: false },
   ipcMain: { handle: mocks.ipcHandle, on: mocks.ipcOn },
-  BrowserWindow: vi.fn().mockImplementation((options: BrowserWindowConstructorOptions) => {
-    ctorMock(options);
-    return {
-      loadURL: loadURlMock,
-      on: onMock,
-      once: onMock,
-      webContents: { on: vi.fn(), setWindowOpenHandler: vi.fn() },
-      isMaximized: vi.fn(() => false),
-      maximize: vi.fn(),
-      show: vi.fn(),
-      getBounds: vi.fn(() => ({ x: 0, y: 0, width: 1080, height: 720 })),
-    };
-  }),
+  nativeTheme: mocks.nativeTheme,
+  BrowserWindow: Object.assign(
+    vi.fn().mockImplementation((options: BrowserWindowConstructorOptions) => {
+      ctorMock(options);
+      return {
+        loadURL: loadURlMock,
+        on: onMock,
+        once: onMock,
+        webContents: { on: vi.fn(), setWindowOpenHandler: vi.fn() },
+        isMaximized: vi.fn(() => false),
+        maximize: vi.fn(),
+        show: vi.fn(),
+        getBounds: vi.fn(() => ({ x: 0, y: 0, width: 1080, height: 720 })),
+      };
+    }),
+    { fromWebContents: mocks.fromWebContents },
+  ),
   shell: { openExternal: vi.fn() },
   screen: { getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }] },
 }));
@@ -125,6 +134,72 @@ describe('resolveWindowIcon', () => {
     } finally {
       Object.defineProperty(process, 'resourcesPath', { value: original, configurable: true });
     }
+  });
+});
+
+describe('v7.64 真机修复：主窗标题栏融入主题', () => {
+  it('Windows 主窗隐藏原生标题栏并启用 Controls Overlay（浅色默认与内容一致）', () => {
+    const original = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    try {
+      const options = buildWindowOptions('/tmp/userdata', null);
+      expect(options.titleBarStyle).toBe('hidden');
+      expect(options.titleBarOverlay).toEqual({
+        color: '#f4f6fb',
+        symbolColor: '#3f4756',
+        height: 32,
+      });
+    } finally {
+      Object.defineProperty(process, 'platform', { value: original, configurable: true });
+    }
+  });
+
+  it('非 Windows 不启用 overlay，保持系统默认标题栏', () => {
+    const original = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+    try {
+      const options = buildWindowOptions('/tmp/userdata', null);
+      expect(options.titleBarStyle).toBeUndefined();
+      expect(options.titleBarOverlay).toBeUndefined();
+    } finally {
+      Object.defineProperty(process, 'platform', { value: original, configurable: true });
+    }
+  });
+
+  it('渲染层同步 overlay：校验 hex/高度钳制；nativeTheme 仅接受 light/dark/system', () => {
+    const guards = {
+      isMain: () => false,
+      isPet: () => false,
+      isPetChat: () => false,
+      isStage: () => false,
+    };
+    const setTitleBarOverlay = vi.fn();
+    mocks.fromWebContents.mockReturnValue({ isDestroyed: () => false, setTitleBarOverlay });
+    registerWindowRoleIpc(guards);
+    const listener = (channel: string) => {
+      const call = mocks.ipcOn.mock.calls.find(([name]) => name === channel);
+      return call?.[1] as ((event: { sender: unknown }, raw: unknown) => void) | undefined;
+    };
+    const overlay = listener('app:set-titlebar-overlay');
+    const theme = listener('app:set-native-theme');
+    expect(overlay).toBeTypeOf('function');
+    expect(theme).toBeTypeOf('function');
+
+    overlay!({ sender: 'main' }, { color: '#14161c', symbolColor: '#e5e7eb', height: 100 });
+    expect(setTitleBarOverlay).toHaveBeenLastCalledWith({
+      color: '#14161c',
+      symbolColor: '#e5e7eb',
+      height: 48,
+    });
+    overlay!({ sender: 'main' }, { color: 'black', symbolColor: '#e5e7eb', height: 32 });
+    overlay!({ sender: 'main' }, null);
+    expect(setTitleBarOverlay).toHaveBeenCalledTimes(1);
+
+    mocks.nativeTheme.themeSource = 'system';
+    theme!({ sender: 'main' }, 'dark');
+    expect(mocks.nativeTheme.themeSource).toBe('dark');
+    theme!({ sender: 'main' }, 'neon');
+    expect(mocks.nativeTheme.themeSource).toBe('dark');
   });
 });
 

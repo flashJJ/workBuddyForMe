@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PetRoamingMotionTracker, parsePetRoamingMotionEvent, PET_ROAMING_MOTION_STALE_MS,
+  PET_ROAMING_MOTION_TURN_HOLD_MS,
   type PetRoamingMotionEvent,
 } from './roaming-motion';
 
@@ -62,5 +63,33 @@ describe('v7.8 Task 5 漫游移动契约（TR-5.1/5.2）', () => {
     expect(tracker.read(1200 + PET_ROAMING_MOTION_STALE_MS).moving).toBe(true);
     expect(tracker.read(1200 + PET_ROAMING_MOTION_STALE_MS + 1)).toMatchObject({ active: false, moving: false });
     expect(PET_ROAMING_MOTION_STALE_MS).toBeLessThan(300);
+  });
+
+  it('真机修复：start/turn 预转身在窗口未动时保持 turning，转身窗口内不提前归 idle', () => {
+    const tracker = new PetRoamingMotionTracker({ generation: 1 });
+    const start = base({ kind: 'start', movementId: 'roam-turn-1', actualSpeedDip: 0, targetSpeedDip: 140 });
+    expect(tracker.apply(start, 100)).toBe(true);
+    expect(tracker.current).toMatchObject({ active: true, moving: false, turning: true, direction: 1 });
+    // 转身等待 700ms 内没有 walk 事件：仍保持 turning 供渲染层播完转身
+    expect(tracker.read(800)).toMatchObject({ active: true, turning: true });
+    // 实测位移到达后切换为 moving，turning 结束
+    expect(tracker.apply(base({
+      kind: 'walk', movementId: 'roam-turn-1', actualSpeedDip: 140, targetSpeedDip: 140,
+    }), 820)).toBe(true);
+    expect(tracker.current).toMatchObject({ moving: true, kind: 'walk' });
+    expect(tracker.current.turning).not.toBe(true);
+    // 折返 turn 事件同样先 turning 并立即切方向；无位移延续不丢 turning
+    expect(tracker.apply(base({
+      kind: 'turn', movementId: 'roam-turn-1', direction: -1, actualSpeedDip: 0, targetSpeedDip: 140,
+    }), 900)).toBe(true);
+    expect(tracker.current).toMatchObject({ turning: true, direction: -1, moving: false });
+    expect(tracker.apply(base({
+      kind: 'walk', movementId: 'roam-turn-1', direction: -1, actualSpeedDip: 0, targetSpeedDip: 140,
+    }), 950)).toBe(true);
+    expect(tracker.current.turning).toBe(true);
+    // 超过转身保持窗口仍无实测位移：安全归 idle
+    expect(tracker.read(950 + PET_ROAMING_MOTION_TURN_HOLD_MS + 1)).toMatchObject({
+      active: false, moving: false,
+    });
   });
 });

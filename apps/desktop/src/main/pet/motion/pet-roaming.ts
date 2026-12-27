@@ -29,6 +29,8 @@ export class PetRoamingController {
   private distanceMovedDip = 0;
   private writeCount = 0;
   private dwellRemainingMs = 0;
+  private turnDelayRemainingMs = 0;
+  private readonly turnDelayMs: number;
   private dwellOverride: number | undefined;
   private speedDip = ROAM_DEFAULT_SPEED_DIP_PER_S;
   private readonly tickMs: number;
@@ -42,6 +44,7 @@ export class PetRoamingController {
   constructor(private readonly deps: PetRoamingDeps) {
     this.tickMs = Math.max(1, deps.tickMs ?? ROAM_TICK_MS);
     this.dwellMs = Math.max(0, deps.dwellMs ?? ROAM_DEFAULT_DWELL_MS);
+    this.turnDelayMs = Math.max(0, deps.turnDelayMs ?? 0);
   }
 
   isActive(): boolean {
@@ -78,6 +81,7 @@ export class PetRoamingController {
     this.distanceMovedDip = 0;
     this.writeCount = 0;
     this.dwellRemainingMs = 0;
+    this.turnDelayRemainingMs = this.turnDelayMs;
     this.dwellOverride = options.dwellMs;
     this.oneWay = options.oneWay === true;
     this.maxTurns = plan.maxTurns;
@@ -115,6 +119,9 @@ export class PetRoamingController {
   /** 安全归位：返回本次启动前 home（仍受工作区/显示/窗口代际校验）。 */
   returnHome(): boolean {
     if (!this.isActive()) return false;
+    // 真机修复：返航前先面向 home 并等待转身动画完成
+    this.faceHomeDirection();
+    this.turnDelayRemainingMs = this.turnDelayMs;
     if (this.state === 'paused') {
       this.state = 'returning';
       this.pausedFrom = null;
@@ -179,14 +186,27 @@ export class PetRoamingController {
       );
       this.dwellRemainingMs = dwell.remainingMs;
       if (dwell.kind === 'wait') return;
-      if (dwell.kind === 'return') { this.state = 'returning'; this.emitState(); return; }
+      if (dwell.kind === 'return') {
+        this.state = 'returning';
+        this.faceHomeDirection();
+        this.turnDelayRemainingMs = this.turnDelayMs;
+        this.emitState();
+        return;
+      }
       this.direction = dwell.direction; this.targetIndex = dwell.targetIndex;
       this.state = 'moving'; this.turns = dwell.turns;
+      // 真机修复：先播放转身，等转身动画完成后再开始移动窗口
+      this.turnDelayRemainingMs = this.turnDelayMs;
       this.deps.onTurn?.({
         type: 'turn', movementId: this.movementId ?? '', direction: this.direction,
         endpoint: dwell.endpoint, at: { ...this.position }, atMs: this.now(),
       });
       this.emitState();
+      return;
+    }
+    // 起步/折返：转身动画未结束前原地等待，不写窗口位置
+    if (this.turnDelayRemainingMs > 0) {
+      this.turnDelayRemainingMs = Math.max(0, this.turnDelayRemainingMs - this.tickMs);
       return;
     }
     const returning = this.state === 'returning';
@@ -238,6 +258,13 @@ export class PetRoamingController {
     this.deps.log?.(`finish reason=${reason} returned=${returned}`);
     this.emitState();
     if (returned) this.deps.onReturned?.();
+  }
+
+  /** 真机修复：返航方向面向 home（模型只支持左右朝向） */
+  private faceHomeDirection(): void {
+    const dx = this.home.x - this.position.x;
+    if (dx > 0.5) this.direction = 1;
+    else if (dx < -0.5) this.direction = -1;
   }
 
   private emitState(): void {

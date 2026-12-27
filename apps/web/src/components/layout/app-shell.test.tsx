@@ -4,6 +4,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n/i18n-context';
 import { AppSidebar } from './app-sidebar';
+import { AppTitleBar } from './app-titlebar';
 import { ErrorBoundary } from '@/components/common/error-boundary';
 import { renderWithProviders } from '@/test/render';
 import MainLayout from '@/app/(main)/layout';
@@ -121,6 +122,37 @@ describe('应用外壳（TR-23.1）', () => {
     expect(document.documentElement).toHaveClass('dark');
     fireEvent.click(screen.getByRole('button', { name: /切换到浅色模式/ }));
     expect(document.documentElement).not.toHaveClass('dark');
+  });
+
+  it('桌面主窗标题条：按明暗主题同步 overlay 与 nativeTheme，纯 Web 无桥不渲染', async () => {
+    const webView = renderWithProviders(<AppTitleBar />);
+    expect(screen.queryByTestId('app-titlebar')).toBeNull();
+    webView.unmount();
+
+    const setTitleBarOverlay = vi.fn();
+    const setNativeTheme = vi.fn();
+    (window as unknown as { wbfm?: unknown }).wbfm = {
+      appWindow: { setTitleBarOverlay, setNativeTheme },
+    };
+    const view = renderWithProviders(<AppTitleBar />);
+    expect(screen.getByTestId('app-titlebar')).toHaveTextContent('WorkBuddyForMe');
+    expect(setTitleBarOverlay).toHaveBeenLastCalledWith({
+      color: '#f4f6fb',
+      symbolColor: '#3f4756',
+      height: 32,
+    });
+    expect(setNativeTheme).toHaveBeenLastCalledWith('light');
+
+    document.documentElement.classList.add('dark');
+    await waitFor(() =>
+      expect(setTitleBarOverlay).toHaveBeenLastCalledWith({
+        color: '#14161c',
+        symbolColor: '#e5e7eb',
+        height: 32,
+      }),
+    );
+    expect(setNativeTheme).toHaveBeenLastCalledWith('dark');
+    view.unmount();
   });
 
   it('错误边界：子组件抛错时渲染兜底，点击重试后恢复', () => {

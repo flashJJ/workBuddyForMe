@@ -54,5 +54,17 @@ describe('pet presence sanitize（v5.6 IPC 边界）', () => {
       opacity: 1,
       quiet: false,
     });
+    // v7.64：桌宠大小档位白名单，非法档位丢弃且不污染旧字段
+    expect(sanitizePetComfortSettings({ scale: 1, opacity: 1, quiet: false, size: 'lg' })).toEqual({
+      scale: 1,
+      opacity: 1,
+      quiet: false,
+      size: 'lg',
+    });
+    expect(sanitizePetComfortSettings({ scale: 1, opacity: 1, size: 'giant' })).toEqual({
+      scale: 1,
+      opacity: 1,
+      quiet: false,
+    });
   });
 });

@@ -106,7 +106,8 @@ describe('v7.8 Task 4 PetManager 生命周期与旧定时器隔离（TR-4.3）',
     const roamIds = [...clock.timers.keys()].filter((id) => !before.has(id));
     expect(roamIds).toHaveLength(1);
     const roamCb = clock.timers.get(roamIds[0]!)!.fn;
-    clock.advance(34);
+    // 真机修复：起步先等待 700ms 转身（22 × 34ms = 748ms）后才移动窗口
+    for (let i = 0; i < 22; i += 1) clock.advance(34);
     expect(windows[0]!.setBounds).toHaveBeenCalled();
     const written = windows[0]!.setBounds.mock.calls.at(-1)![0] as typeof windows[0]['state'];
     expect(written.width).toBeGreaterThan(0);

@@ -66,10 +66,15 @@ export interface PetRoamWindow {
   setBounds?(bounds: Rect): void;
   setPosition?(x: number, y: number): void;
 }
+/** 真机修复：转身动画时长（与渲染层 ROAMING_TURN_MS 一致）；转完身前不移动窗口 */
+export const ROAM_TURN_DELAY_MS = 700;
+
 export interface PetRoamingDeps {
   getFixedSize: () => { width: number; height: number };
   /** 可见 VRM 内容框相对窗口的内缩（DIP）；缺省按整窗（旧行为） */
   getContentInsets?: () => PetContentInsets | null;
+  /** 起步/折返转身等待时长（ms）；缺省 0（单测旧行为）；生产传 ROAM_TURN_DELAY_MS */
+  turnDelayMs?: number;
   getWorkArea: (bounds: Rect) => Rect | null;
   getDisplayId?: (bounds: Rect) => string | null;
   beginMotion?: (win: PetRoamWindow, request: RoamMotionRequestInput) => string | null;

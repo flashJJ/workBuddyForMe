@@ -142,7 +142,8 @@ export class StageManager {
     }
 
     const state = loadStageState(this.deps.userDataDir);
-    this.win = createStageWindow(this.deps.boot, state.fullscreen, state.bounds, target);
+    // 真机修复：剧场/舞台改为可缩放的带边框窗口模式；保留上次普通窗口 bounds，不再默认全屏
+    this.win = createStageWindow(this.deps.boot, false, state.bounds, target);
     this.attach(this.win);
     this.broadcast(true);
     return true;
@@ -248,13 +249,12 @@ export class StageManager {
 
   private persist(win: BrowserWindow): void {
     if (win.isDestroyed()) return;
-    const isFull = win.isFullScreen();
-    let bounds: StageBounds | null = null;
-    if (!isFull) {
-      const b = win.getBounds();
-      bounds = { x: b.x, y: b.y, width: b.width, height: b.height };
-    }
-    saveStageState(this.deps.userDataDir, { fullscreen: isFull, bounds });
+    // 全屏时也保留还原后的普通窗口 bounds，下次以带边框窗口恢复
+    const normal = typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : win.getBounds();
+    const bounds: StageBounds | null = normal && normal.width > 0 && normal.height > 0
+      ? { x: normal.x, y: normal.y, width: normal.width, height: normal.height }
+      : null;
+    saveStageState(this.deps.userDataDir, { fullscreen: false, bounds });
   }
 
   private handleClosed(): void {
