@@ -7,6 +7,7 @@ import type { DbDeps } from '../services/base/db-deps';
 import { loadSkillsFromDisk } from './loader';
 import { ensureBuiltinSkills } from './builtin-skills';
 import { createSkillVersionService } from './skill-version-service';
+import { purgeSkillReferences } from '../services/knowledge/lifecycle';
 
 export interface SkillServiceOptions {
   /** 测试注入：替换技能目录（默认 <dataDir>/skills） */
@@ -131,7 +132,10 @@ export function createSkillService(
     },
 
     remove(id) {
+      const existing = repo.get(id);
       if (!repo.remove(id)) throw ApiError.notFound('技能', id);
+      // v7.55：清理助手勾选、全局默认技能与项目允许技能引用
+      if (existing) purgeSkillReferences(deps.db, existing.name);
     },
 
     getEnabledSkills() {

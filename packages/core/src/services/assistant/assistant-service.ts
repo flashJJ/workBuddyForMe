@@ -12,6 +12,7 @@ import type { ServiceDeps } from '../base/deps';
 import { ensureSeedData } from '../base/seed';
 import { validateStagePlanBindings } from '../../work-plan/stage-plan-service';
 import { resolveGlobalDefaultKnowledgeBaseIds } from '../settings/settings-resolvers';
+import { purgeAssistantReferences } from '../knowledge/lifecycle';
 import { buildIdentityCardMarkdown, parseWrappedPrompt } from './persona-card';
 import { createAssistantFallbackStore } from './overrides/assistant-fallback-store';
 
@@ -211,6 +212,8 @@ export function createAssistantsService(deps: ServiceDeps) {
       assistants.delete(id);
       fallbackStore.writeFallback(id, null);
       fallbackStore.writeChain(id, null);
+      // v7.55：项目默认助手解绑 + 助手能力作用域记录清理
+      purgeAssistantReferences(db, id);
     },
 
     /** 全量排序：orderedIds 必须与现有助手集合完全一致 */

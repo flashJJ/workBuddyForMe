@@ -74,9 +74,14 @@ export function createProjectService(deps: ServiceDeps) {
     }
   };
 
-  /** v7.40：绑定已有知识库——去重并过滤已删除库，不因知识库被删阻塞项目读写 */
-  const filterKnowledgeIds = (ids: readonly string[]): string[] =>
-    [...new Set(ids)].filter((id) => Boolean(knowledgeBases.findById(id)));
+  /** v7.55：绑定知识库写入硬校验（未知 422，与助手一致；去重保序） */
+  const validateKnowledgeIds = (ids: readonly string[]): string[] => {
+    const unique = [...new Set(ids)];
+    for (const id of unique) {
+      if (!knowledgeBases.findById(id)) throw ApiError.validation(`绑定的知识库不存在：${id}`);
+    }
+    return unique;
+  };
 
   /**
    * v7.42：项目工作目录写入校验（仅保存路径，不扫描 / 不授权）。
@@ -200,7 +205,7 @@ export function createProjectService(deps: ServiceDeps) {
         description: input.description ?? '',
         instructions: input.instructions ?? '',
         defaultAssistantId: input.defaultAssistantId ?? null,
-        knowledgeBaseIds: filterKnowledgeIds(input.knowledgeBaseIds ?? []),
+        knowledgeBaseIds: validateKnowledgeIds(input.knowledgeBaseIds ?? []),
         workingDirectory,
         pinned: input.pinned ?? false,
         archivedAt: input.archivedAt ?? null,
@@ -214,9 +219,7 @@ export function createProjectService(deps: ServiceDeps) {
       const updated = projects.update(id, {
         ...input,
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-        ...(input.knowledgeBaseIds !== undefined
-          ? { knowledgeBaseIds: filterKnowledgeIds(input.knowledgeBaseIds) }
-          : {}),
+        ...(input.knowledgeBaseIds !== undefined ? { knowledgeBaseIds: validateKnowledgeIds(input.knowledgeBaseIds) } : {}),
         ...(workingDirectory !== undefined ? { workingDirectory } : {}),
       });
       if (!updated) throw ApiError.notFound('项目', id);
@@ -232,9 +235,7 @@ export function createProjectService(deps: ServiceDeps) {
     },
 
     /** v7.41：未分组工作会话候选统计（显式批量归入项目前的确认信息） */
-    historyCandidates(
-      id: string,
-    ): { total: number; byAssistant: Array<{ assistantId: string; count: number }> } {
+    historyCandidates(id: string): { total: number; byAssistant: Array<{ assistantId: string; count: number }> } {
       requireProject(id);
       const byAssistant = conversations.countUngroupedWorkByAssistant();
       return { total: byAssistant.reduce((sum, row) => sum + row.count, 0), byAssistant };

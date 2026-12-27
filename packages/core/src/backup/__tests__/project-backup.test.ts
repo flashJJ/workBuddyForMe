@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createConversationRepository,
   createDatabase,
+  createKnowledgeRepository,
   createMessageRepository,
   createProjectRepository,
   type DatabaseInstance,
@@ -87,6 +88,7 @@ describe('v7.40 备份：projects 与会话新字段', () => {
 
     dst = createDatabase(':memory:');
     ensureSeedData(dst);
+    createKnowledgeRepository(dst).create({ id: 'kb-a', name: '知识库A', chunkSize: 500, chunkOverlap: 80 });
     const result = await restoreBackup({ db: dst, cipher }, archive);
     expect(result.imported.conversations).toBe(2);
     expect(createProjectRepository(dst).findById(project.id)).toMatchObject({
@@ -114,6 +116,25 @@ describe('v7.40 备份：projects 与会话新字段', () => {
 
     await restoreBackup({ db: dst, cipher }, archive);
     expect(createProjectRepository(dst).listAll()).toHaveLength(1);
+  });
+
+  it('v7.55 恢复归一：项目缺库/缺默认助手被过滤，工作目录仍不恢复', () => {
+    const target = createDatabase(':memory:');
+    try {
+      ensureSeedData(target);
+      createKnowledgeRepository(target).create({ id: 'kb-ok', name: '现存库', chunkSize: 500, chunkOverlap: 80 });
+      const buf = Buffer.from(JSON.stringify([
+        { id: 'p-ghost', name: '归一项目', knowledgeBaseIds: ['kb-missing', 'kb-ok', 'kb-ok'], defaultAssistantId: 'ghost-assistant', workingDirectory: '/tmp/should-not-restore' },
+      ]));
+      expect(restoreProjects(target, buf)).toEqual({ imported: 1, skipped: 0 });
+      expect(createProjectRepository(target).findById('p-ghost')).toMatchObject({
+        knowledgeBaseIds: ['kb-ok'],
+        defaultAssistantId: null,
+        workingDirectory: null,
+      });
+    } finally {
+      target.close();
+    }
   });
 
   it('项目缺失按未分组恢复：不因外键失败，私聊会话不归属项目', async () => {

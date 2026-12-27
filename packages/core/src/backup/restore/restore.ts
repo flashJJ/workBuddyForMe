@@ -6,6 +6,7 @@ import {
 import type { ServiceDeps } from '../../services/base/deps';
 import { ApiError } from '@wbfm/shared/errors';
 import { restoreSettings, restoreKnowledge, restoreConversationsTrack, restoreAttachmentsMeta, restoreSkillsState } from './restore-ops';
+import { repairDanglingBindings } from '../../services/knowledge/lifecycle';
 import { restoreProjects } from './restore-projects';
 import { restoreTasks, type TaskTrackEntry } from '../portability/restore-tasks-track';
 import type { SkillsTrackPayload } from '../portability/restore-post-write';
@@ -194,6 +195,8 @@ export async function restoreBackup(
       }).restoredVrmRefs;
     }
 
+    // v7.55：恢复事务末尾统一归一（settings 全局默认/作用域、项目/助手/工作流/检查点/会议 grant 悬空引用）
+    repairDanglingBindings(deps.db);
     return result;
   }).immediate();
 

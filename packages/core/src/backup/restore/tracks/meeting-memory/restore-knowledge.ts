@@ -17,6 +17,7 @@ export function restoreMeetingKnowledgeGrants(
 ): { imported: number; skipped: number } {
   const repo = createMeetingKnowledgeGrantRepo(db);
   const meetingExists = db.prepare(`SELECT 1 FROM meetings WHERE id=?`);
+  const kbExists = db.prepare(`SELECT 1 FROM knowledge_bases WHERE id=?`);
   let imported = 0;
   let skipped = 0;
   for (const raw of rawRows) {
@@ -26,15 +27,18 @@ export function restoreMeetingKnowledgeGrants(
       continue;
     }
     const d = parsed.data;
-    if (d.enabled && !d.knowledgeBaseId) {
+    // v7.55：恢复归一——只保留目标库现存知识库；启用但引用未知库的记录跳过
+    const knowledgeBaseId =
+      d.knowledgeBaseId && kbExists.get(d.knowledgeBaseId) ? d.knowledgeBaseId : null;
+    if (d.enabled && !knowledgeBaseId) {
       skipped += 1;
       continue;
     }
     try {
       repo.upsertRestored({
         meetingId: d.meetingId,
-        enabled: d.enabled,
-        knowledgeBaseId: d.knowledgeBaseId ?? null,
+        enabled: d.enabled && Boolean(knowledgeBaseId),
+        knowledgeBaseId,
         grantVersion: d.grantVersion,
         updatedAt: d.updatedAt,
       });

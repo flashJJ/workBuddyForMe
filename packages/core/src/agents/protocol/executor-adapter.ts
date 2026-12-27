@@ -135,12 +135,16 @@ export function createExecutorAdapter(params: CreateExecutorAdapterParams): Exec
       if (mode === 'screen' && !resolution.visionCapable) {
         throw new Error(sys('agentTrace.terminal.visionRequired'));
       }
-      // 子任务显式指定单库时收敛到该库；否则继承助手/节点绑定的全部库
-      const knowledgeBaseIds = subtask.knowledgeBaseId
-        ? [subtask.knowledgeBaseId]
-        : params.assistantKnowledgeBaseIds;
       // 库名注入决策提示词：模型需要知道授权库里装的是简历/项目等什么资料才会主动检索
       const knowledgeRepo = createKnowledgeRepository(deps.db);
+      // 子任务显式指定单库时收敛到该库；v7.55：单库已删除/不存在时视为未指定，回落全部绑定库
+      const subtaskKbId =
+        subtask.knowledgeBaseId && knowledgeRepo.findById(subtask.knowledgeBaseId)
+          ? subtask.knowledgeBaseId
+          : null;
+      const knowledgeBaseIds = subtaskKbId
+        ? [subtaskKbId]
+        : params.assistantKnowledgeBaseIds;
       const knowledgeBaseNames = knowledgeBaseIds
         .map((id) => knowledgeRepo.findById(id)?.name ?? '')
         .filter(Boolean);

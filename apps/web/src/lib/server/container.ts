@@ -23,7 +23,7 @@ import {
   createSearchService,
   createTaskGrantRegistry,
   createTaskRunnerService,
-  DesktopRunControlRegistry, recoverInterruptedRunJobs,
+  DesktopRunControlRegistry, recoverInterruptedRunJobs, repairDanglingBindings,
   type ServiceDeps,
 } from '@wbfm/core/services';
 import { createChatOrchestrator, createContextCompactionService, createProjectSuggestionService } from '@wbfm/core/chat';
@@ -102,8 +102,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const permissions = createPermissionService({ db, cipher });
   const confirmations = createPendingConfirmations();
   const approvals = createApprovalRegistry();
-  const skills = createSkillService({ db });
-  const breakers = createToolBreaker();
+  const skills = createSkillService({ db }); const breakers = createToolBreaker();
   const taskGrants = createTaskGrantRegistry();
   const search = createSearchService({ db, cipher });
   const deps: ServiceDeps = { db, cipher, search, mcp, permissions, confirmations, approvals, skills, breakers, taskGrants };
@@ -286,6 +285,7 @@ export function getServices(): ServiceContainer {
   created.mcp.reconcile();
   // 技能包启动对齐：播种内置示例 + 扫盘登记（本地文件扫描，同步快速完成）
   created.skills.reconcile();
+  repairDanglingBindings(created.db); // v7.55：技能对齐后幂等归一历史悬空绑定引用
   return created;
 }
 /** 仅供测试：替换/清空容器 */

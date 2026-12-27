@@ -40,8 +40,13 @@ describe('项目与会话归属路由（v7.40 M1）', () => {
   });
 
   it('项目 CRUD、摘要列表与删除解绑', async () => {
+    // v7.55：未知知识库写入 422（不再静默过滤）
+    const invalid = await createProject(
+      jsonRequest({ name: '坏项目', instructions: '约定', knowledgeBaseIds: ['missing'] }),
+    );
+    expect(invalid.status).toBe(422);
     const created = await createProject(
-      jsonRequest({ name: '项目 A', instructions: '约定', knowledgeBaseIds: ['missing'] }),
+      jsonRequest({ name: '项目 A', instructions: '约定' }),
     );
     expect(created.status).toBe(201);
     const project = (await created.json()).data;

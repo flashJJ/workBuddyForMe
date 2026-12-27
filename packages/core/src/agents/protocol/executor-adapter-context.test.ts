@@ -92,6 +92,32 @@ describe('executor-adapter 工具上下文与白名单', () => {
     expect(first.toolCatalog?.some((t) => t.startsWith('knowledge_search：'))).toBe(true);
   });
 
+  it('v7.55：子任务单库已删除时回落全部绑定库（不向检索传悬空 ID）', async () => {
+    const kb = createKnowledgeRepository(db).create({ name: '现存库', chunkSize: 500, chunkOverlap: 80 });
+    const runtime = makeRuntime({
+      knowledge_search: mockTool('knowledge_search', 'read', async () => ({ ok: true, output: 'x', summary: '1' })),
+    });
+    const seen: TaskPlannerInput[] = [];
+    const planner: TaskPlanner = {
+      async decide(input) {
+        seen.push(input);
+        return { action: 'done', reason: '完成', message: 'ok' };
+      },
+    };
+    const adapter = createExecutorAdapter({
+      deps,
+      runtime,
+      run: agentRun,
+      assistantKnowledgeBaseIds: [kb.id],
+      resolvePlanner: () => ({ planner, usage: { promptTokens: 0, completionTokens: 0 }, visionCapable: false }),
+    });
+    await adapter.run(
+      { goal: 'G', round: 0, subtask: makeSubtask({ toolScopes: ['knowledge'], knowledgeBaseId: 'kb-gone' }) },
+      undefined,
+    );
+    expect(seen[0]?.knowledgeBaseNames).toEqual(['现存库']);
+  });
+
   it('resolveAllowedTools：knowledge/desktop/mcp 域展开，未知限定名原样透传', () => {
     const depsNoMcp = deps;
     expect(resolveAllowedTools(['knowledge'], depsNoMcp)).toEqual(['knowledge_search']);

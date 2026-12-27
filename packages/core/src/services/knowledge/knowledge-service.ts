@@ -11,6 +11,7 @@ import {
   deleteVectorsByDocument,
 } from '@wbfm/database';
 import type { ServiceDeps } from '../base/deps';
+import { purgeKnowledgeBaseReferences } from './lifecycle';
 
 export function createKnowledgeService({ db }: ServiceDeps) {
   const knowledgeBases = createKnowledgeRepository(db);
@@ -53,6 +54,8 @@ export function createKnowledgeService({ db }: ServiceDeps) {
         // chunks_fts 是普通 FTS 表：chunks 级联删除不会带走索引行
         fts.deleteByKnowledgeBase(id);
         knowledgeBases.delete(id);
+        // v7.55：同事务清理助手/项目/工作流节点/检查点/会议 grant/全局默认集合引用
+        purgeKnowledgeBaseReferences(db, id);
       });
       cleanup();
     },

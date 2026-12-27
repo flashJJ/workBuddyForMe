@@ -31,7 +31,7 @@ describe('项目服务（v7.40 项目成册）', () => {
     resetDataRootForTest();
   });
 
-  it('创建 / 更新 / 知识库去重过滤 / 默认助手校验 / 删除解绑', () => {
+  it('创建 / 更新 / 知识库硬校验与去重 / 默认助手校验 / 删除解绑', () => {
     const assistant = createAssistantsService({ db, cipher }).list()[0]!;
     const kb = createKnowledgeRepository(db).create({ name: '产品库', chunkSize: 500, chunkOverlap: 80 });
     const projects = createProjectService({ db, cipher });
@@ -39,7 +39,7 @@ describe('项目服务（v7.40 项目成册）', () => {
 
     const project = projects.create({
       name: '  项目 A  ',
-      knowledgeBaseIds: [kb.id, 'missing-kb', kb.id],
+      knowledgeBaseIds: [kb.id, kb.id],
     });
     expect(project.name).toBe('项目 A');
     expect(project.knowledgeBaseIds).toEqual([kb.id]);
@@ -50,9 +50,9 @@ describe('项目服务（v7.40 项目成册）', () => {
       pinned: false,
       archivedAt: null,
     });
-    expect(() => projects.create({ name: 'x', defaultAssistantId: 'nope' })).toThrow(
-      /默认助手不存在/,
-    );
+    expect(() => projects.create({ name: 'x', defaultAssistantId: 'nope' })).toThrow(/默认助手不存在/);
+    // v7.55：写入硬校验未知知识库 422（与助手一致，不再静默过滤）
+    expect(() => projects.create({ name: '坏项目', knowledgeBaseIds: ['missing-kb'] })).toThrow(/绑定的知识库不存在：missing-kb/);
 
     const conversation = conversations.create(assistant.id, '项目会话', 'work', project.id);
     expect(projects.list()[0]).toMatchObject({ id: project.id, conversationCount: 1 });
@@ -61,16 +61,17 @@ describe('项目服务（v7.40 项目成册）', () => {
       name: '项目 B',
       instructions: '使用中文回答',
       defaultAssistantId: assistant.id,
-      knowledgeBaseIds: ['gone-kb'],
+      knowledgeBaseIds: [kb.id],
       pinned: true,
     });
     expect(updated).toMatchObject({
       name: '项目 B',
       instructions: '使用中文回答',
       defaultAssistantId: assistant.id,
-      knowledgeBaseIds: [],
+      knowledgeBaseIds: [kb.id],
       pinned: true,
     });
+    expect(() => projects.update(project.id, { knowledgeBaseIds: ['gone-kb'] })).toThrow(/绑定的知识库不存在：gone-kb/);
 
     const removed = projects.remove(project.id);
     expect(removed).toEqual({ id: project.id, unbound: 1 });

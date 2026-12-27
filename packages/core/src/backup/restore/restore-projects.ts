@@ -36,6 +36,13 @@ export function restoreProjects(
         knowledge_base_ids, pinned, archived_at, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  // v7.55：恢复归一——只保留目标库现存知识库/助手，避免恢复出悬空引用（工作目录仍不恢复）
+  const existingKbIds = new Set(
+    (db.prepare('SELECT id FROM knowledge_bases').all() as Array<{ id: string }>).map((r) => r.id),
+  );
+  const existingAssistantIds = new Set(
+    (db.prepare('SELECT id FROM assistants').all() as Array<{ id: string }>).map((r) => r.id),
+  );
   let imported = 0;
   let skipped = 0;
   for (const raw of parsed) {
@@ -50,9 +57,13 @@ export function restoreProjects(
       continue;
     }
     const ts = new Date().toISOString();
-    const kbIds = Array.isArray(raw.knowledgeBaseIds)
+    const rawKbIds = Array.isArray(raw.knowledgeBaseIds)
       ? raw.knowledgeBaseIds.filter((item): item is string => typeof item === 'string')
       : [];
+    const kbIds = [...new Set(rawKbIds)].filter((kbId) => existingKbIds.has(kbId));
+    const requestedDefault = nullableText(raw.defaultAssistantId);
+    const defaultAssistantId =
+      requestedDefault && existingAssistantIds.has(requestedDefault) ? requestedDefault : null;
     const result = insert.run(
       id,
       name,
@@ -60,7 +71,7 @@ export function restoreProjects(
       nullableText(raw.color),
       text(raw.description),
       text(raw.instructions),
-      nullableText(raw.defaultAssistantId),
+      defaultAssistantId,
       JSON.stringify(kbIds),
       raw.pinned === true ? 1 : 0,
       nullableText(raw.archivedAt),

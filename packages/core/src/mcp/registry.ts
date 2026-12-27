@@ -23,6 +23,7 @@ import {
 import { connectEntry, disconnectEntry } from './registry/connection';
 import { defaultClientFactory, type McpOAuthProvider } from './registry/default-client';
 import { reconcileRegistryEntries } from './registry/reconcile';
+import { purgeMcpServerReferences } from '../services/knowledge/lifecycle';
 
 export type { McpOAuthProvider } from './registry/default-client';
 
@@ -123,8 +124,11 @@ export function createMcpRegistry(
     },
 
     removeServer(id) {
+      const current = repo.get(id);
       if (!repo.remove(id)) throw ApiError.notFound('MCP 服务器', id);
       options.oauth?.clear(id);
+      // v7.55：清理助手工具、全局默认 MCP/工具名与项目允许工具引用
+      if (current) purgeMcpServerReferences(db, current.name);
       reconcileAll();
     },
 

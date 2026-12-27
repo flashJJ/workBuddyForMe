@@ -6,3 +6,4 @@ export * from './knowledge-service';
 export * from './content-pack-service';
 export * from './content-pack-types';
 export * from './how-to-live-better';
+export * from './lifecycle';
