@@ -37,7 +37,7 @@ describe('v7.56 WBFM Ops 命令注册表（单一事实源）', () => {
         expect(command.card).toBe('result');
       }
     }
-    expect(OPS_COMMANDS.filter((command) => command.risk === 'read')).toHaveLength(28);
+    expect(OPS_COMMANDS.filter((command) => command.risk === 'read')).toHaveLength(32);
     expect(OPS_COMMANDS.filter((command) => command.risk === 'write').map((c) => c.id)).toEqual(
       expect.arrayContaining([
         'project.create',
@@ -76,6 +76,10 @@ describe('v7.56 WBFM Ops 命令注册表（单一事实源）', () => {
         'vrm.activate',
         'memory.consolidate',
         'self.update-profile',
+        'trigger.set-enabled',
+        'script.set-enabled',
+        'recipe.assistant-setup',
+        'recipe.reminder',
       ]),
     );
   });

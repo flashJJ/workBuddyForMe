@@ -5,6 +5,8 @@ import { OPS_AUTOMATION_TASK_COMMANDS } from './automation-task-catalog';
 import { OPS_AUTOMATION_CONFIG_COMMANDS } from './automation-config-catalog';
 import { OPS_PET_READ_COMMANDS } from './pet/pet-read-catalog';
 import { OPS_PET_WRITE_COMMANDS } from './pet/pet-write-catalog';
+import { OPS_CONTROL_READ_COMMANDS } from './control/control-read-catalog';
+import { OPS_CONTROL_WRITE_COMMANDS } from './control/control-write-catalog';
 import type { OpsCommandMeta, OpsJsonSchema, WbfmOpsCommandSummary, WbfmOpsDescribeInput, WbfmOpsHelpInput } from './types';
 
 const optionalString = (description: string): OpsJsonSchema => ({ type: 'string', description });
@@ -185,6 +187,8 @@ const OPS_COMMAND_LIST: OpsCommandMeta[] = [
   ...OPS_AUTOMATION_CONFIG_COMMANDS,
   ...OPS_PET_READ_COMMANDS,
   ...OPS_PET_WRITE_COMMANDS,
+  ...OPS_CONTROL_READ_COMMANDS,
+  ...OPS_CONTROL_WRITE_COMMANDS,
 ];
 
 export const OPS_COMMANDS: readonly OpsCommandMeta[] = Object.freeze(OPS_COMMAND_LIST);

@@ -21,6 +21,7 @@ export const OPS_CATEGORIES = [
   'stage',
   'memory',
   'self',
+  'automation',
 ] as const;
 export type OpsCategory = (typeof OPS_CATEGORIES)[number];
 

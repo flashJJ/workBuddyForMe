@@ -36,6 +36,11 @@ import {
 import { runAutomationRead } from './read';
 import { previewAutomationPetCommand, runAutomationPetCommand, runAutomationPetRead } from '../pet';
 import {
+  previewAutomationControlCommand,
+  runAutomationControlCommand,
+  runAutomationControlRead,
+} from '../control';
+import {
   previewScheduleCreate,
   previewScheduleRemove,
   previewScheduleSetEnabled,
@@ -57,7 +62,7 @@ export function runAutomationReadCommand(
 ): WbfmOpsResult | Promise<WbfmOpsResult> | null {
   const automation = runAutomationRead(deps, commandId, args);
   if (automation) return automation;
-  return runAutomationPetRead(deps, commandId, args);
+  return runAutomationPetRead(deps, commandId, args) ?? runAutomationControlRead(deps, commandId, args);
 }
 
 export function previewAutomationCommand(
@@ -99,7 +104,7 @@ export function previewAutomationCommand(
     case 'config.set-memory':
       return previewMemorySettingsCommand(deps, commandId, args);
     default:
-      return previewAutomationPetCommand(deps, commandId, args);
+      return previewAutomationPetCommand(deps, commandId, args) ?? previewAutomationControlCommand(deps, commandId, args);
   }
 }
 
@@ -142,7 +147,7 @@ export function runAutomationCommand(
     case 'config.set-memory':
       return runMemorySettingsCommand(deps, commandId, args);
     default:
-      return runAutomationPetCommand(deps, commandId, args);
+      return runAutomationPetCommand(deps, commandId, args) ?? runAutomationControlCommand(deps, commandId, args);
   }
 }
 

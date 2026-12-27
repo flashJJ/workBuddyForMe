@@ -18,6 +18,13 @@ export {
   isOpsMcpClientAllowed,
   opsMcpToolName,
   readAllowedOpsMcpClients,
+  readOpsMcpEndpointConfig,
+  type OpsMcpEndpointConfig,
   type OpsMcpInvokeInput,
   type OpsMcpToolDescriptor,
 } from './mcp/adapter';
+export {
+  handleOpsMcpJsonRpc,
+  type OpsMcpJsonRpcRequest,
+  type OpsMcpJsonRpcResponse,
+} from './mcp/http-server';

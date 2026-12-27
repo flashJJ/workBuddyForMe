@@ -214,7 +214,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   });
   flowRuntime = runtimeWiring;
   return {
-    endpoints, rateLimiter, db,
+    deps, endpoints, rateLimiter, db,
     cipher,
     mcp,
     mcpOAuth,

@@ -1,5 +1,6 @@
 import type { DatabaseInstance, createWorkflowRepository } from '@wbfm/database';
 import type { SecretCipher } from '@wbfm/core/secrets';
+import type { ServiceDeps } from '@wbfm/core/services';
 import type {
   createAssistantsService,
   createAttachmentService,
@@ -67,6 +68,8 @@ import type { createStoryLineServices } from './story-line-wiring';
  * 字段全部由工厂 ReturnType 推导，避免两处手写类型漂移。
  */
 export interface ServiceContainer {
+  /** v7.63：完整服务依赖（Ops MCP 端点复用同一运行时/确认令牌/审计） */
+  deps: ServiceDeps;
   db: DatabaseInstance;
   cipher: SecretCipher;
   providers: ReturnType<typeof createProviderService>;
