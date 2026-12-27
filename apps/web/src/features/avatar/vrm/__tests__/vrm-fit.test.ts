@@ -33,6 +33,23 @@ describe('fitVrmToCamera 桌宠取景', () => {
     expect(camera.position.y - VISIBLE_H / 2).toBeCloseTo(0, 6);
   });
 
+  it('真机回归修复：桌宠有长尾（Z 深度大于 X 宽度）时大档放大后仍不横向越界', () => {
+    const deepBounds = {
+      min: new THREE.Vector3(-0.25, 0, -0.9),
+      max: new THREE.Vector3(0.25, 1.6, 0.25),
+    };
+    const camera = new THREE.PerspectiveCamera(30, 384 / 512, 0.1, 100);
+    const result = fitVrmToCamera(vrmStub(), camera, host(384, 512), deepBounds, 1.2, {
+      bottomAlign: true,
+      topHeadroom: 0.1,
+    });
+    expect(result?.fitsX).toBe(true);
+    expect(result?.fitsY).toBe(true);
+    const visibleW = VISIBLE_H * (384 / 512);
+    const halfW = (1.15 * (result?.scale ?? 0)) / 2;
+    expect(halfW).toBeLessThanOrEqual(visibleW / 2);
+  });
+
   it('主窗未传桌宠选项时保持竖直居中', () => {
     const camera = new THREE.PerspectiveCamera(30, 260 / 400, 0.1, 100);
     const result = fitVrmToCamera(vrmStub(), camera, host(260, 400), BOUNDS, 1);

@@ -89,10 +89,10 @@ describe('buildPetWindowOptions 透明窗安全配置', () => {
     expect(options.webPreferences?.preload).toMatch(/preload/);
   });
 
-  it('v7.22 加宽：桌宠窗为 320×480（2:3），给尾巴与漫步摆幅留横向余量', () => {
-    expect(PET_WINDOW_WIDTH).toBe(320);
-    expect(PET_WINDOW_HEIGHT).toBe(480);
-    expect(PET_WINDOW_WIDTH / PET_WINDOW_HEIGHT).toBeGreaterThanOrEqual(2 / 3);
+  it('真机回归修复：桌宠窗加宽到 384×512（3:4），给尾巴转向与漫步摆幅留横向余量', () => {
+    expect(PET_WINDOW_WIDTH).toBe(384);
+    expect(PET_WINDOW_HEIGHT).toBe(512);
+    expect(PET_WINDOW_WIDTH / PET_WINDOW_HEIGHT).toBeGreaterThanOrEqual(3 / 4);
   });
 
   it('生产态透传 token/baseUrl 注入参数', () => {

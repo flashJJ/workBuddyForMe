@@ -22,11 +22,12 @@ import { loadWithDevRetry } from '../wait-for-server';
 import { clampIntoDisplay, type PetState } from './pet-state';
 
 /**
- * 桌宠窗固定尺寸（DIP）：v7.22 起 320×480（2:3）。在 9:16 基础上适当加宽，
- * 给尾巴与漫步摆幅留横向余量（菲比走路时尾巴会被窗口裁剪）；高度仍留出拎起空间。
+ * 桌宠窗固定尺寸（DIP）：v7.22 起曾为 320×480（2:3）；真机反馈菲比走路转向时
+ * 尾巴仍贴近窗口边缘被裁，继续加宽到 384×512（3:4），给尾巴/漫步摆幅与大档放大留横向余量，
+ * 高度同步 +32 保持取景余量并留出拎起空间。
  */
-export const PET_WINDOW_WIDTH = 320;
-export const PET_WINDOW_HEIGHT = 480;
+export const PET_WINDOW_WIDTH = 384;
+export const PET_WINDOW_HEIGHT = 512;
 
 /**
  * 命中盒（DIP 坐标，与 Web 端 pet-bridge.ts PET_HIT 同一套比例）。

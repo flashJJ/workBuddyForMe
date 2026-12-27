@@ -184,5 +184,39 @@ describe('ChatHeader · 项目上下文条', () => {
     });
     expect(screen.getByTestId('chat-ops-mode-summary')).toHaveTextContent('指挥模式 · 配置代办（写入先预览确认');
     expect(screen.queryByTestId('chat-capability-summary')).toBeNull();
+    expect(screen.queryByTestId('chat-project-bar')).toBeNull();
+    expect(screen.queryByTestId('chat-project-move')).toBeNull();
+  });
+
+  it('真机回归修复：指挥模式即使传了项目上下文也不渲染项目上下文条与归入项目入口', () => {
+    renderHeader({
+      currentConversation: {
+        id: 'c-ops',
+        assistantId: 'a1',
+        title: '指挥模式',
+        lastMessageAt: null,
+        summary: null,
+        summaryTurns: 0,
+        modelId: null,
+        kind: 'ops',
+        projectId: null,
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-01-01T00:00:00.000Z',
+      },
+      project: PROJECT,
+      projectContext: {
+        knowledgeBaseNames: ['产品库'],
+        knowledgeBases: [{ id: 'kb1', name: '产品库', source: 'project' }],
+        projectKnowledgeBaseIds: ['kb1'],
+        defaultAssistantName: null,
+        hasInstructions: true,
+        workingDirectory: null,
+      },
+      onEditProject: vi.fn(),
+      onMoveProject: vi.fn(),
+    });
+    expect(screen.getByTestId('chat-ops-mode-summary')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-project-bar')).toBeNull();
+    expect(screen.queryByTestId('chat-project-move')).toBeNull();
   });
 });

@@ -118,9 +118,12 @@ export function ChatHeader({
       onOpenDirector={onOpenDirector}
     />
   );
+  // 真机回归修复：指挥模式不继承工作项目/知识库，顶栏不再渲染项目上下文条（也避免出现无效的「归入项目」入口）
+  const visibleProjectContext =
+    currentConversation?.kind === 'ops' ? undefined : projectContext;
   return (
     <>
-      {projectContext ? (
+      {visibleProjectContext ? (
         <header className="border-b bg-ui-card" data-testid="chat-header">
           <div className="flex items-center justify-between gap-4 px-4 py-2.5">
             {left}
@@ -128,7 +131,7 @@ export function ChatHeader({
           </div>
           <ProjectContextBar
             project={project}
-            context={projectContext}
+            context={visibleProjectContext}
             onEditProject={() => onEditProject?.()}
             onMove={() => onMoveProject?.()}
           />

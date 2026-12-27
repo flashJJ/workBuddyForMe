@@ -37,7 +37,8 @@ describe('v7.11 Task 3：PetManager 锚点状态广播、用户接管与生命�
     expect(events.some((e) => e.status === 'attached')).toBe(true);
     expect(events.find((e) => e.status === 'attached')).toMatchObject({
       reason: null, edge: 'top', petWindowGeneration: 1, anchorGeneration: 1,
-      contact: { offsetX: 10, offsetY: -480, contactToleranceDip: 8 },
+      // 真机回归修复：桌宠窗加宽到 384×512 后，同一测试夹具（旧 270×480 窗）的锚点接触偏移随之变化
+      contact: { offsetX: -54, offsetY: -512, contactToleranceDip: 8 },
     });
     expect(events.find((e) => e.status === 'attached')?.movementId).toMatch(/^sit-1-/);
 

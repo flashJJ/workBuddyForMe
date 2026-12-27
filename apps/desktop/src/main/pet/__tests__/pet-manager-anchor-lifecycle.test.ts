@@ -111,7 +111,7 @@ describe('v7.11 Task 2：PetManager 关窗/换窗/崩溃/退出锚点清理与�
     h.setTargetRect({ x: 350, y: 1020, width: 500, height: 400 });
     h.advance(50);
     first.timer();
-    expect(first.pet.currentBounds().y).toBe(1020 - 480);
+    expect(first.pet.currentBounds().y).toBe(1020 - 512);
     expect(h.listWindows).toHaveBeenCalledTimes(1);
     expect(h.probe).toHaveBeenCalled();
     expect(h.readRect).toHaveBeenCalled();

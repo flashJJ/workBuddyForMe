@@ -51,6 +51,10 @@ export function fitVrmToCamera(
   const modelWidth = box.max.x - box.min.x;
   const modelHeight = box.max.y - box.min.y;
   if (!(modelWidth > 0) || !(modelHeight > 0)) return null;
+  // 桌宠漫游会原地转向（90° 左右），此时模型前后方向的尾巴/头发会转到屏幕水平方向；
+  // 只用静止姿态的 X 宽度取景会在走路时把尾巴裁出窗口。桌宠取景按 X/Z 较大水平跨度计算。
+  const modelDepth = Math.max(0, box.max.z - box.min.z);
+  const horizontalExtent = options?.bottomAlign ? Math.max(modelWidth, modelDepth) : modelWidth;
 
   const hostH = host.offsetHeight || host.clientHeight || 400;
   const hostW = host.offsetWidth || host.clientWidth || 300;
@@ -68,11 +72,14 @@ export function fitVrmToCamera(
   const PAD = 0.08;
   const base = Math.min(
     (visibleH * (1 - PAD * 2)) / modelHeight,
-    (visibleW * (1 - PAD * 2)) / modelWidth,
+    (visibleW * (1 - PAD * 2)) / horizontalExtent,
   );
-  // 桌宠大档会放大到轻微超出视口；用顶部余量上限兜住，保证拎起时头不裁切
+  // 桌宠大档会放大到轻微超出视口；用顶部余量上限兜住，保证拎起时头不裁切。
+  // 真机回归修复：桌宠大档同时受水平跨度上限约束，避免放大后尾巴/头发在走路转向时被窗口裁剪。
   const headroom = Math.max(0, Math.min(0.3, options?.topHeadroom ?? 0));
-  const cap = (visibleH * (1 - headroom)) / modelHeight;
+  const heightCap = (visibleH * (1 - headroom)) / modelHeight;
+  const widthCap = (visibleW * (1 - PAD * 2)) / horizontalExtent;
+  const cap = options?.bottomAlign ? Math.min(heightCap, widthCap) : heightCap;
   const scale = Math.min(base * (scaleFactor > 0 ? scaleFactor : 1), cap);
   vrm.scene.scale.set(scale, scale, scale);
 
@@ -101,7 +108,7 @@ export function fitVrmToCamera(
   const frustumBottom = lookY - visibleH / 2;
   const frustumTop = lookY + visibleH / 2;
   const modelTop = topY - bottomY; // 贴地后模型顶端高度
-  const modelHalfW = (modelWidth * scale) / 2;
+  const modelHalfW = (horizontalExtent * scale) / 2;
   return {
     scale,
     fitsY: frustumBottom <= 0 && modelTop <= frustumTop,
