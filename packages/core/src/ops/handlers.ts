@@ -202,6 +202,23 @@ export function runReadCommand(
         'explain',
       );
     }
+    case 'audit.list': {
+      const rawLimit = typeof args.limit === 'number' ? Math.floor(args.limit) : 20;
+      const limit = Math.min(Math.max(rawLimit, 1), 50);
+      const page = deps.audit?.list({ kind: 'ops_command', limit });
+      if (!page) return fail(commandId, 'audit_unavailable', ['当前环境未启用审计账本'], 'list');
+      const items = page.events.map((event) => ({
+        seq: event.seq,
+        createdAt: event.createdAt,
+        kind: event.kind,
+        actor: event.actor,
+        tool: event.tool,
+        decision: event.decision,
+        reasonCode: event.reasonCode,
+        outcome: event.outcome,
+      }));
+      return ok(commandId, { items, total: items.length, nextCursor: page.nextCursor }, 'list');
+    }
     default:
       return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看已开放的只读命令'], 'describe');
   }

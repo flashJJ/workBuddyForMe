@@ -3,41 +3,24 @@ import {
   createKnowledgeRepository,
   createProjectRepository,
 } from '@wbfm/database';
-import { ApiError } from '@wbfm/shared/errors';
 import type { WbfmOpsResult } from '@wbfm/shared/ops';
 import { createAssistantsService } from '../services/assistant/assistant-service';
 import { createProjectService } from '../services/assistant/service/project-service';
 import { createKnowledgeService } from '../services/knowledge/knowledge-service';
 import type { ServiceDeps } from '../services/base/deps';
+import {
+  fail,
+  fromError,
+  previewGlobalDefaultsCommand,
+  previewProjectSetupCommand,
+  runGlobalDefaultsCommand,
+  runProjectSetupCommand,
+  str,
+  strList,
+  type Args,
+} from './commands';
 
 /** v7.57：写命令 handler（全部复用应用服务，不绕过硬校验/生命周期清理） */
-
-type Args = Record<string, unknown>;
-
-function str(args: Args, key: string): string | undefined {
-  const value = args[key];
-  return typeof value === 'string' ? value : undefined;
-}
-
-function strList(args: Args, key: string): string[] | undefined {
-  const value = args[key];
-  if (!Array.isArray(value)) return undefined;
-  return value.filter((item): item is string => typeof item === 'string');
-}
-
-function fail(commandId: string, reason: string, nextActions: string[]): WbfmOpsResult {
-  return { ok: false, commandId, reason, nextActions, card: 'result' };
-}
-
-function fromError(commandId: string, error: unknown): WbfmOpsResult {
-  const message = error instanceof Error ? error.message : '执行失败';
-  const invalid = error instanceof ApiError;
-  return fail(
-    commandId,
-    `${invalid ? 'validation_error' : 'execution_error'}: ${message}`,
-    invalid ? ['修正参数后重新调用 wbfm_preview 并请用户确认'] : ['稍后重试；若持续失败请查看审计或界面状态'],
-  );
-}
 
 /** 预览：dry-run/diff 与影响摘要（不写入，不产生副作用） */
 export function previewWriteCommand(
@@ -153,6 +136,10 @@ export function previewWriteCommand(
         data: { action: 'cancel', entity: 'task_run', targetId: runId, summary: `将请求取消任务运行 ${runId}`, risk: 'write' },
       };
     }
+    case 'config.set-global-defaults':
+      return previewGlobalDefaultsCommand(deps, commandId, args);
+    case 'recipe.project-setup':
+      return previewProjectSetupCommand(deps, commandId, args);
     default:
       return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
   }
@@ -238,6 +225,10 @@ export async function runWriteCommand(
           data: { runId, stopped, actions: [{ kind: 'view-audit', label: '查看审计' }] },
         };
       }
+      case 'config.set-global-defaults':
+        return runGlobalDefaultsCommand(deps, commandId, args);
+      case 'recipe.project-setup':
+        return runProjectSetupCommand(deps, commandId, args);
       default:
         return fail(commandId, 'command_not_implemented', ['调用 wbfm_help 查看可用命令']);
     }

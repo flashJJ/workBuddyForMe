@@ -12,3 +12,12 @@ export {
 export { createOpsRuntime, createOpsToolBridge, type OpsExecuteContext, type OpsRuntime } from './execute';
 export { explainEffectiveConfig } from './explain';
 export { runReadCommand } from './handlers';
+export {
+  buildOpsMcpManifest,
+  invokeOpsMcpTool,
+  isOpsMcpClientAllowed,
+  opsMcpToolName,
+  readAllowedOpsMcpClients,
+  type OpsMcpInvokeInput,
+  type OpsMcpToolDescriptor,
+} from './mcp/adapter';

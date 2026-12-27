@@ -1,4 +1,5 @@
 ﻿import { OPS_WRITE_COMMANDS } from './write-catalog';
+import { OPS_CONFIG_COMMANDS } from './config-catalog';
 import type { OpsCommandMeta, OpsJsonSchema, WbfmOpsCommandSummary, WbfmOpsDescribeInput, WbfmOpsHelpInput } from './types';
 
 const optionalString = (description: string): OpsJsonSchema => ({ type: 'string', description });
@@ -173,6 +174,7 @@ const OPS_COMMAND_LIST: OpsCommandMeta[] = [
     },
   },
   ...OPS_WRITE_COMMANDS,
+  ...OPS_CONFIG_COMMANDS,
 ];
 
 export const OPS_COMMANDS: readonly OpsCommandMeta[] = Object.freeze(OPS_COMMAND_LIST);
