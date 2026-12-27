@@ -21,6 +21,8 @@ interface TaskContextSourcesParams {
   memoryEnabled?: boolean;
   /** 已解析的任务上下文预算（供事实块按 25% 二次限长） */
   budgetTokens: number;
+  /** v7.54：项目约定块（会话解析产出的背景数据；缺省不注入） */
+  projectBlock?: string | null;
   signal?: AbortSignal;
 }
 
@@ -41,8 +43,8 @@ function formatRecent(messages: Array<{ role: string; content: string }>): strin
 }
 
 /**
- * 五个内置任务上下文来源，注册顺序与优先级表一致：
- * 摘要(10) > 事实(20) > 计划(30) > 近期对话(40) > 长期记忆(50)。
+ * 内置任务上下文来源，注册顺序与优先级表一致：
+ * 摘要(10) > 项目约定(15) > 事实(20) > 计划(30) > 近期对话(40) > 长期记忆(50)。
  * 来源只负责采集与渲染标题块，排序/去重/预算由 Collector + Packer 统一处理。
  */
 export function createTaskContextSources(
@@ -60,6 +62,16 @@ export function createTaskContextSources(
         const summary = params.conversation.summary?.trim();
         if (!summary) return [];
         return [fragment('conversation-summary', 'summary', `【会话摘要】\n${toModelText(summary)}`)];
+      },
+    },
+    {
+      id: 'project-context',
+      priority: 15,
+      enabled: () => Boolean(params.projectBlock?.trim()),
+      collect: () => {
+        const block = params.projectBlock?.trim();
+        if (!block) return [];
+        return [fragment('project-context', 'project', block)];
       },
     },
     {

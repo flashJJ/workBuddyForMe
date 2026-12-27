@@ -121,6 +121,7 @@ export function createTaskRunnerService(
           ? { knowledgeBaseIds: params.knowledgeBaseIds }
           : {}),
         ...(params.retrieve ? { retrieve: params.retrieve } : {}),
+        ...(params.knowledgeBaseNames ? { knowledgeBaseNames: params.knowledgeBaseNames } : {}),
         ...(params.observeMode ? { observeMode: params.observeMode } : {}),
         ...(params.contextBlock ? { contextBlock: params.contextBlock } : {}),
       });

@@ -27,6 +27,8 @@ export interface BuildTaskContextParams {
   /** 执行模型上下文窗口（null=未知，用默认预算；小模型按比例收敛） */
   contextWindow?: number | null;
   budgetTokens?: number;
+  /** v7.54：项目约定/工作目录背景块（仅作背景数据与路径参考，不授予权限） */
+  projectBlock?: string | null;
   signal?: AbortSignal;
 }
 
@@ -55,6 +57,7 @@ export async function buildTaskContextBlock(
         assistantId: params.assistantId,
         memoryEnabled: params.memoryEnabled,
         budgetTokens: budget,
+        ...(params.projectBlock ? { projectBlock: params.projectBlock } : {}),
         signal: params.signal,
       }),
       {

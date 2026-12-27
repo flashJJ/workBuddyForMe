@@ -6,7 +6,7 @@ export {
   type RetrievedChunk,
   type RetrieveInput,
 } from './retrieval-service';
-export { createRagRetriever } from './rag-retriever';
+export { createRagRetriever, createScopedKnowledgeRetriever } from './rag-retriever';
 export {
   formatContextBlock,
   toCitations,

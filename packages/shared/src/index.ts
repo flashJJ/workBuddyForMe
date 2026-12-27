@@ -39,3 +39,5 @@ export * from './character-card/index';
 export * from './chat-context/index';
 // v7.53 能力作用域与有效能力视图唯一纯解析入口
 export * from './capability-scope/index';
+// v7.54 会话类型 × 语境/能力契约矩阵唯一权威定义
+export * from './context-matrix/index';

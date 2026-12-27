@@ -9,6 +9,7 @@ import {
   createRetrievalService,
   DEFAULT_MAX_CHUNKS,
   DEFAULT_MIN_VEC_SIMILARITY,
+  DEFAULT_RETRIEVAL_TOP_K,
   type RetrievalOptions,
   type RetrievedChunk,
 } from './retrieval-service';
@@ -140,4 +141,26 @@ export function createRagRetriever(deps: ServiceDeps): RagRetriever {
       chunks: entries,
     };
   };
+}
+
+/**
+ * v7.54：固定知识库集合的检索回调（任务/协作 knowledge_search 同源）。
+ * 空集合零成本返回空；非空复用混合检索 retrieveMany（topK 缺省走默认 4）。
+ */
+export function createScopedKnowledgeRetriever(
+  deps: Pick<ServiceDeps, 'db' | 'cipher'>,
+  knowledgeBaseIds: readonly string[],
+): (query: string, topK: number, signal?: AbortSignal) => Promise<RetrievedChunk[]> {
+  const ids = knowledgeBaseIds.filter(
+    (id): id is string => typeof id === 'string' && id.trim().length > 0,
+  );
+  if (ids.length === 0) return async () => [];
+  const retrieval = createRetrievalService(deps);
+  return (query, topK, signal) =>
+    retrieval.retrieveMany({
+      knowledgeBaseIds: ids,
+      query,
+      topK: topK || DEFAULT_RETRIEVAL_TOP_K,
+      signal,
+    });
 }

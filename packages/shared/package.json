@@ -157,6 +157,12 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./context-matrix": {
+      "types": "./src/context-matrix/index.ts",
+      "development": "./src/context-matrix/index.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": ["dist", "src"],

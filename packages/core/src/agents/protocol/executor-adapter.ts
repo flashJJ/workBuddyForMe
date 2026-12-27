@@ -5,7 +5,7 @@ import type { ToolRuntime } from '../../tools/tool-runtime';
 import type { TaskPlanner } from '../../agent/types';
 import { runTaskLoop } from '../../agent/task-loop';
 import type { TaskRunView } from '@wbfm/shared/schemas';
-import { createRetrievalService } from '../../retrieval/retrieval-service';
+import { createScopedKnowledgeRetriever } from '../../retrieval';
 import { sys } from '../../i18n/system-text';
 import {
   COLLAB_DESKTOP_SCOPE_TOOLS,
@@ -126,7 +126,6 @@ function filterTools(
 
 export function createExecutorAdapter(params: CreateExecutorAdapterParams): ExecutorClient {
   const { deps, runtime } = params;
-  const retrieval = createRetrievalService(deps);
 
   return {
     async run(input, signal) {
@@ -192,15 +191,8 @@ export function createExecutorAdapter(params: CreateExecutorAdapterParams): Exec
         subtaskAcceptance: subtask.acceptance,
         knowledgeBaseNames,
         ...(input.contextBlock ? { contextBlock: input.contextBlock } : {}),
-        retrieve: async (query, topK, retrieveSignal) =>
-          knowledgeBaseIds.length > 0
-            ? retrieval.retrieveMany({
-                knowledgeBaseIds,
-                query,
-                ...(topK ? { topK } : {}),
-                signal: retrieveSignal,
-              })
-            : [],
+        // v7.54：与任务启动共用固定库检索回调（空集合零成本返回空）
+        retrieve: createScopedKnowledgeRetriever(deps, knowledgeBaseIds),
       });
 
       // 子步事件不逐条上抬（泳道以 handoff/outcome 为粒度）；

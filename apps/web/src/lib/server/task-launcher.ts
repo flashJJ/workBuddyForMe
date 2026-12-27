@@ -1,14 +1,22 @@
 import { ApiError } from '@wbfm/shared/errors';
 import { resolveClampedBudget } from '@wbfm/shared/constants';
+import { createKnowledgeRepository } from '@wbfm/database';
 import { createLlmPlanner, type TaskPlanner } from '@wbfm/core/agent';
 import { buildTaskContextBlock } from '@wbfm/core/agents';
 import { buildSceneSnapshot, estimateTokens, recordSceneSnapshot } from '@wbfm/core/context';
-import { resolveChatTarget } from '@wbfm/core/chat';
+import {
+  applyProjectKnowledgeBases,
+  buildProjectPromptBlock,
+  resolveChatTarget,
+  resolveConversationChatContext,
+} from '@wbfm/core/chat';
+import { createScopedKnowledgeRetriever } from '@wbfm/core/retrieval';
 import {
   assistantCapabilityOf,
   buildRuntimeEffectiveCapability,
   compileSessionCapabilityView,
   type SessionCapabilityView,
+  type ToolContext,
 } from '@wbfm/core/tools';
 import type { EffectiveCapabilityView } from '@wbfm/shared/capability-scope';
 import type { ServiceDeps } from '@wbfm/core/services';
@@ -32,6 +40,12 @@ export interface TaskLaunchArtifacts {
   contextBlock?: string;
   /** v7.36-22：启动时冻结的任务能力视图（允许工具集 + 来源指纹；仅运行审计/内部快照） */
   capabilityView: SessionCapabilityView;
+  /** v7.54：有效知识库（工作并集：项目优先 → 助手 → 全局默认，已过滤缺失） */
+  knowledgeBaseIds: string[];
+  /** v7.54：有效知识库名称（决策提示展示已授权库） */
+  knowledgeBaseNames?: string[];
+  /** v7.54：固定绑定有效知识库的检索回调（任务侧 knowledge_search 不再空转） */
+  retrieve: ToolContext['retrieve'];
 }
 
 /** v7.36-22：任务能力视图编译（助手白名单 ∪ 内置桌面能力，去重保序；指纹不含提示词/参数） */
@@ -68,9 +82,18 @@ export async function resolveTaskLaunchArtifacts(
 ): Promise<TaskLaunchArtifacts> {
   const conversation = services.conversations.get(run.conversationId);
   const assistant = services.assistants.get(conversation.assistantId);
+  // v7.54：任务按工作语境解析有效语境（全局默认 ∪ 助手 ∪ 项目，过滤缺失；不因会话 kind=pet 缩窄）
+  const context = resolveConversationChatContext(
+    services,
+    { projectId: conversation.projectId ?? null, kind: 'work' },
+    assistant,
+  );
+  const effectiveAssistant = applyProjectKnowledgeBases(assistant, context);
+  // v7.54：模型与聊天同链（会话覆盖 → 助手 → 系统默认 → 首个可用 chat 模型）
   const target = resolveChatTarget(
     { db: services.db, cipher: services.cipher },
     assistant,
+    conversation.modelId ?? null,
   );
   const visionCapable = target.model.capabilities.includes('vision');
   if (!visionCapable) {
@@ -80,13 +103,20 @@ export async function resolveTaskLaunchArtifacts(
   }
   // v7.36-22：助手已启用工具 + 内置桌面能力由能力视图统一编译（去重保序，输出同基线）
   // v7.53：能力来源经运行时有效能力视图解析（全局默认/助手三态/项目收紧/MCP 可用性同源）
+  // v7.54：传入任务有效知识库（含来源），knowledge_search 派生与任务实际检索库集合同源
   const effectiveCapability = buildRuntimeEffectiveCapability(
     { db: services.db, skills: services.skills, mcp: services.mcp },
-    assistant,
-    { session: 'task', projectId: conversation.projectId ?? null },
+    effectiveAssistant,
+    {
+      session: 'task',
+      projectId: conversation.projectId ?? null,
+      effectiveKnowledgeBaseIds: context.knowledgeBaseIds,
+      knowledgeBaseSources: context.knowledgeBaseSources,
+    },
   );
+  // 能力快照以会话覆盖后的生效模型编译（与顶栏/聊天解析同源，指纹反映真实运行模型）
   const capabilityView = compileTaskCapabilityView(
-    assistant,
+    { ...effectiveAssistant, modelId: conversation.modelId ?? effectiveAssistant.modelId ?? null },
     run.permissionMode,
     effectiveCapability,
   );
@@ -105,12 +135,15 @@ export async function resolveTaskLaunchArtifacts(
     scene: 'task_step',
     onContextStats,
   });
+  // v7.54：项目约定/工作目录（仅路径参考，不授予权限）作为背景注入任务上下文
+  const projectBlock = buildProjectPromptBlock(context);
   const contextBlock = await buildTaskContextBlock(taskDeps, {
     conversationId: run.conversationId,
     goal: run.goal,
     assistantId: conversation.assistantId,
-    memoryEnabled: assistant.memoryEnabled,
+    memoryEnabled: effectiveAssistant.memoryEnabled,
     contextWindow: target.model.contextWindow,
+    ...(projectBlock ? { projectBlock } : {}),
   }).catch(() => null);
   if (contextBlock) {
     recordSceneSnapshot(taskDeps, {
@@ -124,11 +157,22 @@ export async function resolveTaskLaunchArtifacts(
       }),
     });
   }
+  const knowledgeBases = createKnowledgeRepository(services.db);
+  const knowledgeBaseNames = context.knowledgeBaseIds
+    .map((id) => knowledgeBases.findById(id)?.name ?? '')
+    .filter((name): name is string => Boolean(name));
+  const retrieve = createScopedKnowledgeRetriever(
+    { db: services.db, cipher: services.cipher },
+    context.knowledgeBaseIds,
+  );
   return {
     planner,
     allowedTools: capabilityView.allowedTools,
     visionCapable,
     ...(contextBlock ? { contextBlock } : {}),
     capabilityView,
+    knowledgeBaseIds: context.knowledgeBaseIds,
+    ...(knowledgeBaseNames.length > 0 ? { knowledgeBaseNames } : {}),
+    retrieve,
   };
 }

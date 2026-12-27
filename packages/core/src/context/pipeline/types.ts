@@ -7,6 +7,7 @@
 /** 内置上下文来源标识 */
 export type ContextSourceId =
   | 'conversation-summary'
+  | 'project-context'
   | 'conversation-facts'
   | 'active-plan'
   | 'recent-messages'

@@ -31,9 +31,11 @@ export interface TaskStartParams {
   /** v7.36：改口证据边界（只统计 stepIndex 大于该值的成功动作；默认 0） */
   evidenceBoundaryStepIndex?: number;
   observeToolName?: string;
-  /** v1.4 M2：知识注入与观察模式（协作 Executor 使用；桌面任务缺省即原行为） */
+  /** v1.4 M2：知识注入与观察模式（协作 Executor 使用；v7.54 起桌面任务同样注入有效知识库） */
   knowledgeBaseIds?: string[];
   retrieve?: TaskLoopParams['retrieve'];
+  /** v7.54：已授权知识库名称（与 knowledgeBaseIds 对应，提示词展示用） */
+  knowledgeBaseNames?: string[];
   observeMode?: 'screen' | 'tool';
   /** v4.9：启动时装配的会话上下文块（桌面任务注入决策提示词） */
   contextBlock?: string;

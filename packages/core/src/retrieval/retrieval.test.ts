@@ -13,7 +13,7 @@ import { createWebCipher, type SecretCipher } from '../secrets/cipher';
 import { createAssistantsService } from '../services/assistant/assistant-service';
 import { createIngestionPipeline } from '../ingestion/ingestion-pipeline';
 import { createRetrievalService } from './retrieval-service';
-import { createRagRetriever } from './rag-retriever';
+import { createRagRetriever, createScopedKnowledgeRetriever } from './rag-retriever';
 import { formatContextBlock, toCitableChunks, toCitations } from './context-formatter';
 import { createRetrievalSeeder } from './retrieval-test-fixtures';
 
@@ -202,5 +202,25 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
     ];
     expect(toCitations(chunks)[0]!.snippet).toHaveLength(161);
     expect(formatContextBlock(chunks)).toContain('[1] 来源：《长文.md》片段 4');
+  });
+
+  it('v7.54 固定库检索回调：空集合零成本返回 []，非空绑定库集合并支持默认 topK', async () => {
+    const kb1 = await seeder.seedIndex();
+    const kb2 = await seeder.seedSecondKb();
+    const deps = { db, cipher };
+
+    const empty = createScopedKnowledgeRetriever(deps, []);
+    expect(await empty('年假', 4)).toEqual([]);
+
+    const scoped = createScopedKnowledgeRetriever(deps, [kb2]);
+    const hits = await scoped('年假', 0);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((hit) => hit.documentName === 'vacation.txt')).toBe(true);
+
+    const both = createScopedKnowledgeRetriever(deps, [kb1, kb2]);
+    const merged = await both('年假 苹果', 4);
+    expect(new Set(merged.map((hit) => hit.documentName))).toEqual(
+      new Set(['fruits.txt', 'vacation.txt']),
+    );
   });
 });
