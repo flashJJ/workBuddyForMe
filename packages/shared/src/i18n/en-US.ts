@@ -11,6 +11,7 @@ import { enSettingsBackup } from './messages/settings-backup';
 import { enAbout } from './messages/about';
 import { enChat } from './messages/chat';
 import { enChatMessages } from './messages/chat-messages';
+import { enOpsMode } from './messages/ops-mode';
 import { enToast } from './messages/toast';
 import { enErrors } from './messages/errors';
 import { enAssistants } from './messages/assistants';
@@ -152,4 +153,5 @@ export const enUS: DeepPartialMessages<ZhDictionary> = {
   capabilityCenter: enCapabilityCenter,
   settingsSimple: enSettingsSimple,
   project: enProject,
+  opsMode: enOpsMode,
 };

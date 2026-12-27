@@ -18,7 +18,7 @@ export interface ConversationListQuery {
 
 export function buildConversationsQuery(
   assistantId?: string,
-  kind?: 'work' | 'pet',
+  kind?: 'work' | 'pet' | 'ops',
   options?: ConversationListQuery,
 ): string {
   const params = new URLSearchParams();
@@ -36,7 +36,7 @@ export function buildConversationsQuery(
 
 export function useConversations(
   assistantId?: string,
-  kind?: 'work' | 'pet',
+  kind?: 'work' | 'pet' | 'ops',
   options?: ConversationListQuery,
 ) {
   const query = buildConversationsQuery(assistantId, kind, options);

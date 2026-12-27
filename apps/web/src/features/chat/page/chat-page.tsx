@@ -32,6 +32,7 @@ import { LazyChatAvatarRail } from './chat-avatar-rail-lazy';
 import { ChatPageDialogs } from './workspace/chat-page-dialogs';
 import { useChatWorkspaceActions } from './workspace/use-chat-workspace-actions';
 import { useChatWorkspaceData } from './workspace/use-chat-workspace-data';
+import { useOpsChatEntry } from './workspace/use-ops-chat-entry';
 
 export function ChatPage({
   deepLinkConversationId = null,
@@ -111,6 +112,9 @@ export function ChatPage({
     flushSession: () => { session.reset(); setTaskMode(false); setDraft(''); },
     setConversationId, setAssistantId, deepLinkConversationId, enabled: !petMode, globalDefaultKnowledgeBaseIds: settings?.globalDefaultKnowledgeBaseIds });
 
+  // v7.59：页面版桌宠指挥模式入口（创建/复用 kind=ops 会话）
+  const opsEntry = useOpsChatEntry({ assistantId, assistants: assistants ?? [], setAssistantId, setConversationId, setPendingProjectId: workspace.setPendingProjectId, flushSession: () => { session.reset(); setTaskMode(false); setDraft(''); } });
+
   // v1.7 剧情事件编排（情绪基线/舞台/触发器；桌宠打开时主窗仍承接 TTS 与中继）
   const { expression: avatarExpression, stage: eventStage } = useChatEvents({
     assistantId,
@@ -135,11 +139,7 @@ export function ChatPage({
   return (
     <div className="flex h-full" data-testid="chat-page">
       {!petMode && (
-        <ConversationSidebar
-          {...actions.sidebarProps}
-          activeId={conversationId}
-          disabled={!assistantId}
-        />
+        <ConversationSidebar {...actions.sidebarProps} activeId={conversationId} disabled={!assistantId} onOpenOps={opsEntry.openOpsChat} opsOpening={opsEntry.opsOpening} />
       )}
       <ChatPageDialogs
         actions={actions}
@@ -183,7 +183,7 @@ export function ChatPage({
               />
             )}
             <MessageList
-              messages={session.messages} petMode={petMode}
+              messages={session.messages} petMode={petMode} opsMode={currentConversation?.kind === 'ops'}
               conversationId={conversationId}
               assistantName={currentAssistant?.name ?? t('chat.defaultAssistantName')}
               streaming={session.streaming}
@@ -230,7 +230,7 @@ export function ChatPage({
               visionEnabled={!petMode && visionEnabled && !taskMode}
               taskMode={!petMode && taskMode}
               onTaskModeChange={petMode ? undefined : setTaskMode}
-              placeholder={petMode ? '和她说点悄悄话…' : undefined}
+              placeholder={petMode ? '和她说点悄悄话…' : currentConversation?.kind === 'ops' ? t('opsMode.placeholder') : undefined}
               draft={draft}
               onDraftChange={setDraft}
               focusToken={composerFocus}

@@ -10,6 +10,7 @@ import { zhSettingsBackup } from './messages/settings-backup';
 import { zhAbout } from './messages/about';
 import { zhChat } from './messages/chat';
 import { zhChatMessages } from './messages/chat-messages';
+import { zhOpsMode } from './messages/ops-mode';
 import { zhToast } from './messages/toast';
 import { zhErrors } from './messages/errors';
 import { zhAssistants } from './messages/assistants';
@@ -152,6 +153,7 @@ export const zhCN = {
   capabilityCenter: zhCapabilityCenter,
   settingsSimple: zhSettingsSimple,
   project: zhProject,
+  opsMode: zhOpsMode,
 } satisfies MessageNode;
 
 export type ZhDictionary = typeof zhCN;

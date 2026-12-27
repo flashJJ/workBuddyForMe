@@ -95,7 +95,7 @@ export function ChatHeader({
           className="text-[11px] text-muted-foreground"
           data-testid="chat-ops-mode-summary"
         >
-          指挥模式 · 只读诊断（不继承工作知识库/记忆/技能/项目）
+          指挥模式 · 配置代办（写入先预览确认；不继承工作知识库/记忆/技能/项目）
         </p>
       ) : (
         currentAssistant && (

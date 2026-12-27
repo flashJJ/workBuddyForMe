@@ -166,7 +166,7 @@ describe('ChatHeader · 项目上下文条', () => {
     expect(screen.queryByTestId('chat-project-bar')).toBeNull();
   });
 
-  it('v7.56 指挥模式（kind=ops）：显示模式标识与只读权限，不显示工作能力摘要', () => {
+  it('v7.56/v7.59 指挥模式（kind=ops）：显示配置代办与写入确认标识，不显示工作能力摘要', () => {
     renderHeader({
       currentConversation: {
         id: 'c-ops',
@@ -182,7 +182,7 @@ describe('ChatHeader · 项目上下文条', () => {
         updatedAt: '2025-01-01T00:00:00.000Z',
       },
     });
-    expect(screen.getByTestId('chat-ops-mode-summary')).toHaveTextContent('指挥模式 · 只读诊断');
+    expect(screen.getByTestId('chat-ops-mode-summary')).toHaveTextContent('指挥模式 · 配置代办（写入先预览确认');
     expect(screen.queryByTestId('chat-capability-summary')).toBeNull();
   });
 });

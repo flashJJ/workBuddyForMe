@@ -50,6 +50,8 @@ interface Props {
   virtualizationEnabled?: boolean;
   /** v6.5 M4：私聊独立窗专属空态（不谈工作、不提供模板跳转） */
   petMode?: boolean;
+  /** v7.59：桌宠指挥模式专属空态与引导 */
+  opsMode?: boolean;
 }
 
 export function MessageList({ messages,
@@ -68,6 +70,7 @@ export function MessageList({ messages,
   onUsePrompt,
   virtualizationEnabled = true,
   petMode = false,
+  opsMode = false,
 }: Props) {
   const { t } = useI18n();
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -128,7 +131,7 @@ export function MessageList({ messages,
 
   if (messages.length === 0) {
     return (
-      <MessageEmptyState streaming={streaming} petMode={petMode} onUsePrompt={onUsePrompt} />
+      <MessageEmptyState streaming={streaming} petMode={petMode} opsMode={opsMode} onUsePrompt={onUsePrompt} />
     );
   }
 

@@ -11,6 +11,7 @@ import type { ConversationActivity } from './activity';
 import type { ConversationRowActions } from './conversation-row';
 import { SidebarHeader } from './sections/sidebar-header';
 import { SidebarList } from './sections/sidebar-list';
+import { OpsModeEntry } from './sections/ops-mode-entry';
 
 export interface ConversationSidebarProps {
   conversations: Conversation[];
@@ -38,6 +39,9 @@ export interface ConversationSidebarProps {
   assistantLabels?: Record<string, string>;
   onSelect: (id: string) => void;
   onNew: () => void;
+  /** v7.59：页面版桌宠指挥模式入口（打开/复用 kind=ops 会话） */
+  onOpenOps?: () => void;
+  opsOpening?: boolean;
   onRename: (conversation: Conversation) => void;
   onDelete: (conversation: Conversation) => void;
   onNewInProject?: (project: ProjectSummary) => void;
@@ -78,6 +82,8 @@ export function ConversationSidebar({
   assistantLabels,
   onSelect,
   onNew,
+  onOpenOps,
+  opsOpening,
   onRename,
   onDelete,
   onNewInProject,
@@ -161,6 +167,9 @@ export function ConversationSidebar({
         >
           <Plus className="h-4 w-4" />
         </Button>
+        {onOpenOps ? (
+          <OpsModeEntry variant="collapsed" disabled={disabled} opening={opsOpening} onClick={onOpenOps} />
+        ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -226,7 +235,10 @@ export function ConversationSidebar({
           onLoadMore={onLoadMore}
         />
       </div>
-      <div className="border-t px-2 py-2">
+      <div className="space-y-1 border-t px-2 py-2">
+        {onOpenOps ? (
+          <OpsModeEntry variant="expanded" disabled={disabled} opening={opsOpening} onClick={onOpenOps} />
+        ) : null}
         <Button
           type="button"
           variant="ghost"
