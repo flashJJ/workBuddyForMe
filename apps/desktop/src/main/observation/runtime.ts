@@ -55,6 +55,8 @@ export interface ObservationRuntime {
   stopObserving(): ObservationDesktopStatus;
   /** v7.67 M3：手动单次入口（可携带设置快照，不受定时开关与退避影响；单飞互斥） */
   runOnce(settings?: ObservationRuntimeSettings): Promise<ObservationSceneSummary | null>;
+  /** v7.67 M5：桌宠关闭即拆除（停定时器/丢在途/清场景/审计/服务端 store） */
+  onPetClosed(): ObservationDesktopStatus;
   getScene(): ObservationSceneSummary | null;
   getStatus(): ObservationDesktopStatus;
   dispose(): void;
@@ -99,6 +101,14 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
   const invalidateServerScene = (): void => {
     try { deps.onInvalidate?.(); } catch { /* 清理请求失败由短 TTL 自然过期兜底 */ }
   };
+  const emitSceneCleared = (): void => {
+    try { deps.onScene?.({ scene: null, trigger: 'cleared' }); } catch { /* 场景广播失败不影响清理 */ }
+  };
+  const invalidateScene = (): void => {
+    clearScene();
+    invalidateServerScene();
+    emitSceneCleared();
+  };
   const recordAudit = (
     at: number,
     decision: { allowed: boolean; reason: string },
@@ -135,13 +145,20 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
       try { deps.onScene?.({ scene, trigger }); } catch { /* 场景广播失败不影响调度/审计 */ }
     },
     onAudit: recordAudit,
-    clearScene,
+    invalidateScene,
     emitStatus,
   });
 
   const clearData = (): void => {
     clearScene();
     audit.clear();
+    emitSceneCleared();
+  };
+
+  const runScheduled = async (): Promise<ObservationTickOutcome> => {
+    // 定时与手动单次互斥：手动在途时定时轮次直接跳过并重新排下一完整间隔
+    if (runOnceBusy || observing) return 'skipped';
+    return tick('scheduled');
   };
 
   return {
@@ -175,9 +192,10 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
       epoch += 1;
       observing = false;
       clearScene();
-      if (!scheduler.isArmed()) scheduler.arm(observationIntervalMs(settings), () => tick('scheduled'));
+      if (!scheduler.isArmed()) scheduler.arm(observationIntervalMs(settings), runScheduled);
       else scheduler.rearm(observationIntervalMs(settings));
       invalidateServerScene();
+      emitSceneCleared();
       emitStatus();
       return getStatus();
     },
@@ -215,19 +233,37 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
       observing = false;
       clearScene();
       invalidateServerScene();
+      emitSceneCleared();
       emitStatus();
       return getStatus();
     },
     async runOnce(raw) {
       if (runOnceBusy || scheduler.isRunning() || observing) return null;
       runOnceBusy = true;
+      const previousScene = lastScene;
       try {
         const override = raw === undefined ? undefined : normalizeObservationSettings(raw);
         const outcome = await tick('user_once', override);
-        return outcome === 'failure' ? null : getScene();
+        if (outcome === 'failure') return null;
+        // 仅返回本次新产生的场景；跳过/拒绝/敏感/清理时不得回传旧摘要
+        return lastScene && lastScene !== previousScene ? lastScene.scene : null;
       } finally {
         runOnceBusy = false;
       }
+    },
+    onPetClosed() {
+      const hadState = scheduler.isArmed() || audit.size() > 0 || lastScene !== null ||
+        observing || userPaused || settings.enabled;
+      scheduler.cancel();
+      power.detach();
+      epoch += 1;
+      observing = false;
+      userPaused = false;
+      settings = { ...settings, enabled: false };
+      clearData();
+      invalidateServerScene();
+      if (hadState) emitStatus();
+      return getStatus();
     },
     getScene,
     getStatus,

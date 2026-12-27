@@ -70,8 +70,10 @@ export function usePetStageProposal(
     execute: executeProposal,
     onDeclined: () => showLine(t('pet.proposal.declinedAck'), 2400),
     onDecision: (event) => {
+      // v7.67 M5：观察提案不属于 Life Director 动作目录，不上报 life/decisions（避免 400 无效请求）
+      if (event.candidate.id === 'observation-followup') return Promise.resolve();
       setLifeRevision((value) => value + 1);
-      return reportProposalDecision(modelId, event);
+      return reportProposalDecision(modelId, event as Parameters<typeof reportProposalDecision>[1]);
     },
   });
   const holdRoaming = usePetRoamingHold(Boolean(proposal.proposal));

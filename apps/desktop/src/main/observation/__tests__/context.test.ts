@@ -51,6 +51,7 @@ describe('observation/context（v7.67 M2）', () => {
     expect(normalizeProcessName('C:\\Program Files\\KeePassXC.exe')).toBe('keepassxc');
     expect(normalizeProcessName('  Code.EXE ')).toBe('code');
     expect(isSensitiveProcess('KeePassXC.exe')).toBe(true);
+    expect(isSensitiveProcess('CredentialUIBroker.exe')).toBe(true);
     expect(isSensitiveProcess('1Password.exe')).toBe(true);
     expect(isSensitiveProcess('Code.exe')).toBe(false);
     expect(isSensitiveProcess('custom-vault.exe', ['custom-vault'])).toBe(true);
@@ -79,6 +80,30 @@ describe('observation/context（v7.67 M2）', () => {
     });
     expect(fullscreen.fullscreenKnown).toBe(true);
     expect(fullscreen.context.fullscreen).toBe(true);
+
+    // v7.67 M5：最大化窗口只覆盖工作区（不含任务栏），提供显示器完整边界时不得误判为全屏
+    const displayBounds = { x: 0, y: 0, width: 1920, height: 1080 };
+    const maximized = buildObservationContext({
+      ...base,
+      foreground: {
+        processName: 'Code.exe',
+        rect: { x: 0, y: 0, width: 1920, height: 1040 },
+        workAreaPhysical: workArea,
+        boundsPhysical: displayBounds,
+      },
+    });
+    expect(maximized.fullscreenKnown).toBe(true);
+    expect(maximized.context.fullscreen).toBeUndefined();
+    const realFullscreen = buildObservationContext({
+      ...base,
+      foreground: {
+        processName: 'game.exe',
+        rect: displayBounds,
+        workAreaPhysical: workArea,
+        boundsPhysical: displayBounds,
+      },
+    });
+    expect(realFullscreen.context.fullscreen).toBe(true);
 
     const blocked = buildObservationContext({
       power: { locked: true, sleeping: false },

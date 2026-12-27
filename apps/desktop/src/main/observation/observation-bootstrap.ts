@@ -7,6 +7,7 @@ import { DEV_SERVER_URL } from '../config';
 import type { ComputerControl } from '../computer/control-bootstrap';
 import { getDesktopInternalControlToken } from '../computer/internal';
 import { getAppPetChatWindow } from '../pet/pet-bootstrap';
+import { onPetOpenChanged } from '../pet/lifecycle/pet-lifecycle-helpers';
 import type { PetManager } from '../pet/pet-manager';
 import { OBSERVATION_IPC_CHANNELS, registerObservationIpc } from './bridge';
 import type { ObservationRect } from './contracts';
@@ -71,9 +72,14 @@ export function startObservationBootstrap(
     onInvalidate: () => { void sendObservationClear(transportOptions); },
   });
   const unregister = registerObservationIpc({ ipc: ipcMain, runtime });
+  // v7.67 M5：桌宠窗口销毁（不触发 React unmount）时主进程侧立即拆除观察
+  const unsubscribePet = onPetOpenChanged((open) => {
+    if (!open) runtime.onPetClosed();
+  });
   return {
     runtime,
     dispose() {
+      unsubscribePet();
       unregister();
       runtime.dispose();
     },

@@ -88,7 +88,7 @@
 | v7.56-48 | v7.56 | WBFM Ops 控制面地基与桌宠指挥模式（只读诊断） | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.56 方案](../../plan/v7.56/README.md) · [来源候选](./v7.56-48-wbfm-ops-control-plane.md) |
 | v7.57-49 | v7.57 | WBFM Ops 安全写入与确认卡：高频操作、预览确认与可撤销 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.57 方案](../../plan/v7.57/README.md) · [来源候选](./v7.57-49-wbfm-ops-safe-write.md) |
 | v7.63-55 | v7.63 | WBFM Ops 自动化治理与真实 Ops MCP 端点 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.63 方案](../../plan/v7.63/README.md) · [来源候选](./v7.63-55-ops-automation-mcp.md) |
-| v7.67-56 | v7.67 | 桌宠桌面深度交互：主动观察、场景理解与受控回应 | M0–M4 已完成（2026-12-28，M5 真机验收待实现） | [v7.67 方案](../../plan/v7.67/README.md) · [来源候选](./v7.67-56-desktop-deep-interaction.md) |
+| v7.67-56 | v7.67 | 桌宠桌面深度交互：主动观察、场景理解与受控回应 | M0–M5 已完成（2026-12-28；M5 真机项 UNCOVERED 如实登记） | [v7.67 方案](../../plan/v7.67/README.md) · [来源候选](./v7.67-56-desktop-deep-interaction.md) |
 | v7.62-54 | v7.62 | WBFM Ops 桌宠自操控与记忆 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.62 方案](../../plan/v7.62/README.md) · [来源候选](./v7.62-54-ops-pet-self-control.md) |
 | v7.61-53 | v7.61 | WBFM Ops 日常代办：日程、助手、文档、会话与桌宠偏好 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.61 方案](../../plan/v7.61/README.md) · [来源候选](./v7.61-53-ops-daily-automation.md) |
 | v7.60-52 | v7.60 | WBFM Ops 配置能力扩展与确认弹框排版修复 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.60 方案](../../plan/v7.60/README.md) · [来源候选](./v7.60-52-ops-config-expansion-confirm-layout.md) |

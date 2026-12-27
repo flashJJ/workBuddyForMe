@@ -36,6 +36,20 @@ export function PetPresenceSettings({ settings, onPatch }: Props) {
         .catch(() => { /* 忽略：主进程未就绪或纯 Web 环境 */ });
     }
     : undefined;
+  // v7.67 M5：主窗设置关闭观察总开关时立即通知主进程拆除（开启/重排由桌宠页按设置武装）
+  React.useEffect(() => {
+    if (settings.petObservationEnabled === true) return;
+    const bridge = typeof window === 'undefined' ? undefined : window.wbfm?.observation;
+    if (!bridge) return;
+    void bridge.configure(buildObservationArmSettings(settings))
+      .catch(() => { /* 忽略：主进程未就绪或纯 Web 环境 */ });
+  }, [
+    settings.petObservationEnabled,
+    settings.petObservationScreenshot,
+    settings.petObservationIntervalSec,
+    settings.petCloudVision,
+    settings.petPrivacyMode,
+  ]);
   const [scale, setScale] = React.useState(settings.petScale ?? 1);
   const [opacity, setOpacity] = React.useState(settings.petOpacity ?? 1);
   React.useEffect(() => setScale(settings.petScale ?? 1), [settings.petScale]);

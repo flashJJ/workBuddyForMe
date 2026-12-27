@@ -42,12 +42,24 @@ export function persistPetBounds(
   return next;
 }
 
+type PetOpenListener = (open: boolean, reason: PetCloseReason | null) => void;
+const petOpenListeners = new Set<PetOpenListener>();
+
+/** v7.67 M5：主进程内部订阅桌宠开/关（观察运行时随桌宠关闭即拆除） */
+export function onPetOpenChanged(listener: PetOpenListener): () => void {
+  petOpenListeners.add(listener);
+  return () => { petOpenListeners.delete(listener); };
+}
+
 /** 广播开关状态与关闭原因（崩溃关闭不得被前端当成用户偏好落库） */
 export function broadcastPetOpen(
   main: MainWindowLike | null,
   open: boolean,
   reason: PetCloseReason | null,
 ): void {
+  for (const listener of petOpenListeners) {
+    try { listener(open, reason); } catch { /* 忽略：监听方异常不影响广播 */ }
+  }
   if (!main || main.isDestroyed?.()) return;
   try {
     main.webContents.send(OPEN_CHANGED_CHANNEL, { open, reason });

@@ -168,16 +168,27 @@ export function createObservationAnalyzer(
       }
     }
 
-    // 4. 调用视觉模型（有界超时）；输出按 strict schema 解析，失败降级为 invalid-output
+    // 4. 调用视觉模型（有界超时；即使 provider 忽略 AbortSignal 也由本地 watchdog 兜底）
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let timedOut = false;
+    const abortPromise = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+        reject(Object.assign(new Error('observation analysis timeout'), { name: 'AbortError' }));
+      }, timeoutMs);
+    });
     try {
-      const raw = await invokeVision(target, {
-        system: OBSERVATION_VISION_SYSTEM_PROMPT,
-        user: OBSERVATION_VISION_USER_PROMPT,
-        dataUrl: `data:${frame.mimeType};base64,${frame.imageBase64}`,
-        signal: controller.signal,
-      });
+      const raw = await Promise.race([
+        invokeVision(target, {
+          system: OBSERVATION_VISION_SYSTEM_PROMPT,
+          user: OBSERVATION_VISION_USER_PROMPT,
+          dataUrl: `data:${frame.mimeType};base64,${frame.imageBase64}`,
+          signal: controller.signal,
+        }),
+        abortPromise,
+      ]);
       const parsed = parseObservationVisionOutput(raw);
       if (!parsed.ok) {
         return degrade({
@@ -217,14 +228,14 @@ export function createObservationAnalyzer(
         }),
       };
     } catch (error) {
-      const timedOut = controller.signal.aborted || isAbortLike(error);
+      const isTimeout = timedOut || controller.signal.aborted || isAbortLike(error);
       return degrade({
         kind: 'screenshot',
-        decision: { allowed: true, reason: timedOut ? 'analysis-timeout' : 'analysis-failed' },
+        decision: { allowed: true, reason: isTimeout ? 'analysis-timeout' : 'analysis-failed' },
         result: 'unavailable',
       });
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
     }
   };
 }

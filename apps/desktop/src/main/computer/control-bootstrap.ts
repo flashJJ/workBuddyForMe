@@ -112,7 +112,12 @@ export async function startComputerControl(deps: {
         const result = await listWindows({ runner: psRunner });
         const fg = result.windows.find((item) => item.isForeground);
         if (!fg) return null;
-        return { processName: fg.processName, rect: fg.rect, workAreaPhysical: display.workAreaPhysical };
+        return {
+          processName: fg.processName,
+          rect: fg.rect,
+          workAreaPhysical: display.workAreaPhysical,
+          boundsPhysical: display.boundsPhysical,
+        };
       } catch {
         return null;
       }

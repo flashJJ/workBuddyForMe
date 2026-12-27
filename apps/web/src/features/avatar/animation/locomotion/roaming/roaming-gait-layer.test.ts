@@ -121,9 +121,11 @@ describe('v7.8 Task 5 产品漫游步态层（TR-5.2/5.3）', () => {
     expect(layer.ready).toBe(true);
     const motion = moving();
     expect(layer.willClaim(motion, false)).toBe(true);
+    expect(layer.willCaptureIdleBaseline).toBe(true);
     nodes.leftUpperArm!.quaternion.setFromEuler(new THREE.Euler(0, 0, 1.1));
     const idleArmQ = nodes.leftUpperArm!.quaternion.clone();
     layer.applyFrame(1 / 30, { ...motion, movementId: 'roam-idle-baseline' }, false);
+    expect(layer.willCaptureIdleBaseline).toBe(false);
     expect(layer.baselineMovement).toBe('roam-idle-baseline');
     const capturedArmBase = layer.captureDebug?.baselineLocal.get(nodes.leftUpperArm!)?.quaternion;
     expect(capturedArmBase).toBeDefined();

@@ -18,6 +18,7 @@ vi.mock('@/features/pet', () => ({
   PetStage: ({ modelId }: { modelId: string }) => (
     <div data-testid="pet-stage" data-model={modelId} />
   ),
+  useObservationRuntime: () => undefined,
 }));
 vi.mock('@/features/pet/bridge', () => ({
   getPetBridge: () => ({

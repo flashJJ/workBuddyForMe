@@ -121,6 +121,11 @@ export function updateVrmFrame(state: VrmFrameRuntimeState): void {
     pose.stageMove.moving || propHold !== null;
   pose.setRoamingActive(roamingClaim);
   pose.applyBodyIdle(state.t, state.dt, interaction.isLooping, procedural, state.speaking);
+  // 真机回归：漫游首帧跳过 relaxArms 且会从静止重捕 idle 基线；帧首手臂刚被还原为 REST，
+  // 先写入待机垂臂供重捕（随后立即被漫游摆臂覆写），避免把水平 T/A-pose 锁成手臂基线。
+  if (roamingArms && relaxable && relaxWeight > 0 && state.roaming?.willCaptureIdleBaseline) {
+    pose.relaxArms(relaxWeight, state.t);
+  }
   state.roaming?.applyFrame(state.dt, roamingMotion, roamingBlocked, roamingArms);
   props.syncRoot(pose.propAnchor, pose.propScale);
   state.seats.updateSequence(state.dt * 1000);

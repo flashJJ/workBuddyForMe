@@ -42,6 +42,8 @@ export interface ObservationForegroundProbe {
   processName: string;
   rect: ObservationRect;
   workAreaPhysical: ObservationRect;
+  /** v7.67 M5：显示器完整物理边界（区分最大化窗口与真全屏；缺省按覆盖工作区兼容旧桩） */
+  boundsPhysical?: ObservationRect;
 }
 
 export type ObservationTickOutcome = 'success' | 'skipped' | 'failure';

@@ -82,7 +82,7 @@ export function isSensitiveProcess(
   if (!name) return false;
   const extras = (extra ?? []).map(normalizeProcessName).filter((item) => item.length > 0);
   return [...SENSITIVE_PROCESS_NAMES, ...extras].some(
-    (item) => name === item || name.startsWith(`${item}-`),
+    (item) => name === item || name.startsWith(item),
   );
 }
 
@@ -126,7 +126,10 @@ export function buildObservationContext(input: {
 }): ObservationContextSnapshot {
   const fg = input.foreground;
   const fullscreenKnown = Boolean(fg && fg.workAreaPhysical);
-  const fullscreen = fullscreenKnown && fg ? isRectCovering(fg.rect, fg.workAreaPhysical) : undefined;
+  // 最大化窗口通常只覆盖工作区（不含任务栏区）；真全屏需同时覆盖显示器完整边界
+  const coversWorkArea = fullscreenKnown && fg ? isRectCovering(fg.rect, fg.workAreaPhysical) : false;
+  const coversDisplay = fg?.boundsPhysical ? isRectCovering(fg.rect, fg.boundsPhysical) : true;
+  const fullscreen = fullscreenKnown && fg ? coversWorkArea && coversDisplay : undefined;
   const sensitiveApp = Boolean(fg && isSensitiveProcess(fg.processName, input.sensitiveProcessNames));
   const context: ObservationContext = {
     ...(input.power.locked ? { locked: true } : {}),

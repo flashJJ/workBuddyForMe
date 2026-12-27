@@ -151,7 +151,13 @@ export class RoamingGaitLayer {
   /** 当前帧是否将写腿/脚/髋根（供帧台账 claim；被占时让位不 claim）。 */
   willClaim(motion: PetRoamingMotionState | null, blocked: boolean): boolean {
     if (!this.ready || blocked) return false;
-    return Boolean(motion?.moving || motion?.turning) || this.moving || this.settling;
+    return Boolean(motion?.moving || (motion?.turning === true && motion.direction !== 0)) || this.moving || this.settling;
+  }
+
+  /** 只读：下一帧 applyFrame 是否从静止起步并重捕 idle 基线（供运行时在重捕前写入待机垂臂，避免抓到 REST/T-pose）。 */
+  get willCaptureIdleBaseline(): boolean {
+    return this.ready && !this.idleBaselineCaptured && !this.moving && !this.settling &&
+      !this.yawPivot.active && (this.state?.speed ?? 0) <= 1e-6;
   }
 
   /** 在 VrmPoseLayer 写完身体后调用；armsAllowed=false 时只写腿，手势/互动继续拥有双臂。 */
@@ -247,17 +253,13 @@ export class RoamingGaitLayer {
   }
 
   snapshot(): RoamingGaitSnapshot {
-    return {
-      ready: this.ready, moving: this.moving, settling: this.settling,
-      direction: this.lastDirection, yaw: this.lastYaw, speed: this.state?.speed ?? 0,
-      phase: this.state?.phase ?? null, appliedFrames: this.appliedFrames,
-      dipToMeters: this.currentDipToMeters(), blocked: this.blocked,
-    };
+    return { ready: this.ready, moving: this.moving, settling: this.settling, direction: this.lastDirection,
+      yaw: this.lastYaw, speed: this.state?.speed ?? 0, phase: this.state?.phase ?? null,
+      appliedFrames: this.appliedFrames, dipToMeters: this.currentDipToMeters(), blocked: this.blocked };
   }
 
   dispose(): void {
-    this.moving = false;
-    this.settling = false;
+    this.moving = false; this.settling = false;
     if (this.captured) {
       resetOwnedBaseline(this.captured, ARMS_SWING_OWNERSHIP);
       this.vrm.scene.updateMatrixWorld(true);
@@ -266,9 +268,7 @@ export class RoamingGaitLayer {
 
   private lastSupportBoth = false;
 
-  private lastPoseSupportBoth(): boolean {
-    return this.lastSupportBoth;
-  }
+  private lastPoseSupportBoth(): boolean { return this.lastSupportBoth; }
   private applyStandingPivot(yaw: number, armsAllowed: boolean): boolean {
     if (!this.captured || !this.profile) return false;
     const ownership = armsAllowed ? ARMS_SWING_OWNERSHIP : LEGS_ONLY_OWNERSHIP;

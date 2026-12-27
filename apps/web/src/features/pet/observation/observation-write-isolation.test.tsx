@@ -60,6 +60,12 @@ describe('observation write isolation（v7.67 M4 写隔离）', () => {
         expect(source).not.toContain(pattern);
       }
     }
+    // v7.67 M5：观察提案确认/拒绝不得上报 life/decisions（非 Life 动作目录，会 400）
+    const proposalHook = fs.readFileSync(
+      path.join(WEB_ROOT, 'src/features/pet/stage/assembly/use-pet-stage-proposal.ts'),
+      'utf8',
+    );
+    expect(proposalHook).toContain("event.candidate.id === 'observation-followup'");
   });
 
   it('观察建议复用 pet-proposal-card 候选：仅只读参数；确认执行只回应不触发写操作', async () => {

@@ -33,7 +33,7 @@ import {
   type ObservationHighlight,
   type ObservationPresentationProposal,
 } from './observation/observation-presentation';
-import type { ObservationSceneSummary } from '@wbfm/shared/schemas';
+import { OBSERVATION_SCENE_TTL_MS, type ObservationSceneSummary } from '@wbfm/shared/schemas';
 import type { PetStageProps } from './stage/assembly/pet-stage-props';
 
 /**
@@ -172,8 +172,13 @@ export function PetStage({
       : null, bridge);
     return () => { reportPetUiRect('target-confirm-prompt', null, bridge); };
   }, [approachIndicator.view?.promptVisible, approachIndicator.promptPlacement, bridge]);
+  const onObservationCleared = React.useCallback(() => {
+    setObservationSuggestion(null);
+    setObservationHighlight(null);
+  }, []);
   useObservationSceneResponder({
     onSurfaced: onObservationSurfaced,
+    onCleared: onObservationCleared,
     gates: {
       quiet: quiet || inDnd || sleeping,
       typing,
@@ -188,6 +193,17 @@ export function PetStage({
     if (!observationSuggestion) return;
     offerProposal();
   }, [observationSuggestion, offerProposal]);
+  React.useEffect(() => {
+    // v7.67 M5：观察建议随 120 秒短 TTL / 暂停 / 静默失效，不引用过期摘要
+    if (!observationSuggestion) return;
+    if (observationPaused || quiet || sleeping) {
+      setObservationSuggestion(null);
+      setObservationHighlight(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setObservationSuggestion(null), OBSERVATION_SCENE_TTL_MS);
+    return () => window.clearTimeout(timer);
+  }, [observationSuggestion, observationPaused, quiet, sleeping]);
   React.useEffect(() => {
     if (!observationHighlight) return;
     if (quiet || sleeping) { setObservationHighlight(null); return; }

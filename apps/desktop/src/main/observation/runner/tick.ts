@@ -50,7 +50,8 @@ export interface ObservationTickContext {
     result: ObservationAuditResult,
     extra?: { provider?: string; kind?: ObservationAuditKind },
   ) => void;
-  clearScene: () => void;
+  /** 暂停门/敏感/不可用结果：清本地场景 + 服务端短 TTL store + 通知渲染层失效 */
+  invalidateScene: () => void;
   emitStatus: () => void;
 }
 
@@ -100,7 +101,7 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
         context: snapshot.context,
       });
       if (!decision.allowed) {
-        if ((OBSERVATION_PAUSE_REASONS as readonly string[]).includes(decision.reason)) ctx.clearScene();
+        if ((OBSERVATION_PAUSE_REASONS as readonly string[]).includes(decision.reason)) ctx.invalidateScene();
         audit(runAt, decision, 'unavailable');
         return 'skipped';
       }
@@ -150,6 +151,7 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
         { provider: response.audit.provider, kind: response.audit.kind },
       );
       if (response.scene && !response.scene.sensitive) ctx.onScene(response.scene, runAt, mode);
+      else ctx.invalidateScene();
       return ANALYSIS_FAILURE_REASONS.has(response.audit.reason) || response.audit.result === 'invalid'
         ? 'failure'
         : 'success';

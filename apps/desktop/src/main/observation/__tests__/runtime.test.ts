@@ -196,7 +196,9 @@ describe('observation/runtime（v7.67 M2 调度与分析回路）', () => {
     resolveFirst(FRAME);
     expect(await pending).toBeNull();
     expect(analyze).not.toHaveBeenCalled();
-    expect(onScene).not.toHaveBeenCalled();
+    // 停止/清理会广播 null 场景事件让渲染层 store/提案失效，但不会广播任何摘要场景
+    expect(onScene).toHaveBeenCalled();
+    expect(onScene.mock.calls.every(([event]) => event.scene === null)).toBe(true);
 
     const scene = await runtime.runOnce();
     expect(scene).toEqual(makeScene());

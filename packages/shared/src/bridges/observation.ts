@@ -32,10 +32,10 @@ export type ObservationDesktopStatus = Pick<
   observing: boolean;
 };
 
-/** v7.67 M3：场景摘要事件（仅内存广播；sensitive 场景不产生） */
+/** v7.67 M3/M5：场景摘要事件（仅内存广播；null 表示清除/暂停/敏感兜底失效） */
 export interface ObservationSceneEvent {
-  scene: ObservationSceneSummary;
-  trigger: 'scheduled' | 'user_once';
+  scene: ObservationSceneSummary | null;
+  trigger: 'scheduled' | 'user_once' | 'cleared';
 }
 
 /** v7.67 M3：从语音设置快照构建武装/单次观察载荷（纯函数，中英文键对齐语义） */

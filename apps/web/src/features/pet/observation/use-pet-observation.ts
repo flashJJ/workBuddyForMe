@@ -36,6 +36,8 @@ export function useObservationBridgeStatus(): {
  */
 export function useObservationSceneResponder(input: {
   onSurfaced: (scene: ObservationSceneSummary, trigger: 'scheduled' | 'user_once') => void;
+  /** v7.67 M5：场景失效（清除/暂停/敏感/不可用）回调，供舞台清理提案/高亮 */
+  onCleared?: () => void;
   gates: ObservationResponderGates;
   paused: boolean;
 }): void {
@@ -46,11 +48,14 @@ export function useObservationSceneResponder(input: {
   pausedRef.current = input.paused;
   const onSurfacedRef = React.useRef(input.onSurfaced);
   onSurfacedRef.current = input.onSurfaced;
+  const onClearedRef = React.useRef(input.onCleared);
+  onClearedRef.current = input.onCleared;
 
   React.useEffect(() => {
     if (!input.paused) return;
     observationSceneStore.clear();
     responderRef.current.clear();
+    onClearedRef.current?.();
   }, [input.paused]);
 
   React.useEffect(() => {
@@ -60,6 +65,8 @@ export function useObservationSceneResponder(input: {
       const scene = event?.scene ?? null;
       if (!scene || scene.sensitive) {
         observationSceneStore.clear();
+        responderRef.current.clear();
+        onClearedRef.current?.();
         return;
       }
       observationSceneStore.set(scene);
