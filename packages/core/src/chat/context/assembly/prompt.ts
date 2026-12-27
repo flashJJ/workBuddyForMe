@@ -17,8 +17,9 @@ import { isLeanTurn } from '../context-plan';
 import {
   buildSkillPromptBlock,
   mergeSkillAllowedTools,
-  pickAssistantSkills,
 } from '../../../skills/skill-assembly';
+import { resolveEffectiveSkillScope } from '@wbfm/shared/capability-scope';
+import { readCapabilityScopeFromDb } from '../../../tools/capability-view/runtime-scope';
 import { resolveUnlockedNickname } from '../persona-prompt';
 import { buildPlanPromptBlock } from '../../../work-plan/plan-prompt';
 import { buildCheckpointPromptBlock } from '../../../work-plan/task-checkpoint';
@@ -48,6 +49,8 @@ export interface AssemblePromptBlocksParams {
   userQuery?: string;
   /** v6.3 M4：私聊回合——不注入技能/计划/工作近况 */
   petChat?: boolean;
+  /** v7.53：项目能力收紧（项目 ID；仅工作会话传入） */
+  projectId?: string | null;
 }
 
 export interface AssembledPromptBlocks {
@@ -126,12 +129,32 @@ export function assemblePromptBlocks(
 
   // v0.6 M3：启用技能——提示词模板注入 system；预绑定工具与助手白名单取并集
   // v2.4 M4：助手级勾选优先（空数组=跟随全局全部启用技能）
+  // v7.53：技能选择委托 shared 有效技能解析（全局默认/三态/项目收紧同源）
   // 轻量回合（高置信寒暄/澄清）：不注入技能提示词与流程工具声明，降低首字前缀
   const lean = isLeanTurn(intent);
-  const enabledSkills =
-    lean || params.petChat
-      ? []
-      : pickAssistantSkills(deps.skills?.getEnabledSkills() ?? [], assistant.skillNames);
+  const enabledSkills = (() => {
+    if (lean || params.petChat) return [];
+    const allSkills = deps.skills?.getEnabledSkills() ?? [];
+    if (allSkills.length === 0) return [];
+    const scopeSettings = readCapabilityScopeFromDb(deps.db);
+    const scope = resolveEffectiveSkillScope({
+      assistant: {
+        enabledTools: assistant.enabledTools,
+        skillNames: assistant.skillNames,
+        knowledgeBaseIds: assistant.knowledgeBaseIds,
+      },
+      assistantScopes: assistant.id
+        ? scopeSettings.assistantScopes[assistant.id] ?? null
+        : null,
+      globalDefaults: scopeSettings.globalDefaults,
+      enabledSkillNames: allSkills.map((skill) => skill.name),
+      projectScope: params.projectId
+        ? scopeSettings.projectScopes[params.projectId] ?? null
+        : null,
+    });
+    const active = new Set(scope.available);
+    return allSkills.filter((skill) => active.has(skill.name));
+  })();
   const skillBlock = lean ? null : buildSkillPromptBlock(enabledSkills);
   // v2.8：当前目标 / 计划 / 待办折叠进 system（未批准计划标注待评审）
   // v6.3 M4：私聊不注入工作计划

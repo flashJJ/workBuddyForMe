@@ -6,9 +6,11 @@ import { buildSceneSnapshot, estimateTokens, recordSceneSnapshot } from '@wbfm/c
 import { resolveChatTarget } from '@wbfm/core/chat';
 import {
   assistantCapabilityOf,
+  buildRuntimeEffectiveCapability,
   compileSessionCapabilityView,
   type SessionCapabilityView,
 } from '@wbfm/core/tools';
+import type { EffectiveCapabilityView } from '@wbfm/shared/capability-scope';
 import type { ServiceDeps } from '@wbfm/core/services';
 import type { ServiceContainer } from './container-types';
 import type { SceneContextSnapshotPayload, TaskRunView } from '@wbfm/shared/schemas';
@@ -36,11 +38,13 @@ export interface TaskLaunchArtifacts {
 export function compileTaskCapabilityView(
   assistant: Parameters<typeof assistantCapabilityOf>[0],
   permissionMode?: string | null,
+  effectiveCapability?: EffectiveCapabilityView | null,
 ): SessionCapabilityView {
   return compileSessionCapabilityView({
     session: 'task',
     assistant: assistantCapabilityOf(assistant),
     permissionMode: permissionMode ?? null,
+    ...(effectiveCapability ? { effectiveCapability } : {}),
   });
 }
 
@@ -75,7 +79,17 @@ export async function resolveTaskLaunchArtifacts(
     );
   }
   // v7.36-22：助手已启用工具 + 内置桌面能力由能力视图统一编译（去重保序，输出同基线）
-  const capabilityView = compileTaskCapabilityView(assistant, run.permissionMode);
+  // v7.53：能力来源经运行时有效能力视图解析（全局默认/助手三态/项目收紧/MCP 可用性同源）
+  const effectiveCapability = buildRuntimeEffectiveCapability(
+    { db: services.db, skills: services.skills, mcp: services.mcp },
+    assistant,
+    { session: 'task', projectId: conversation.projectId ?? null },
+  );
+  const capabilityView = compileTaskCapabilityView(
+    assistant,
+    run.permissionMode,
+    effectiveCapability,
+  );
   // v4.9：快照/上下文装配只需要最小依赖子集，避免把整个容器当 ServiceDeps 传递
   const taskDeps: ServiceDeps = {
     db: services.db,

@@ -69,6 +69,7 @@ describe('会话能力视图 M1 golden', () => {
     expect(view.allowedTools).toEqual([
       'current_time',
       'fetch_webpage',
+      'knowledge_search',
       'flow:wf-pub',
       'read_fetched',
       'story_recall',
@@ -108,7 +109,7 @@ describe('会话能力视图 M1 golden', () => {
       includeFlows: false,
       runtime: { flowTools: [FLOW_TOOL.name] },
     });
-    expect(view.allowedTools).toEqual(['current_time']);
+    expect(view.allowedTools).toEqual(['current_time', 'knowledge_search']);
   });
 
   it('chat：不可解析的显式工具被过滤（与 resolveTool 同源）', () => {
@@ -144,12 +145,12 @@ describe('会话能力视图 M1 golden', () => {
       assistant({ enabledTools: ['current_time', 'fetch_webpage'], memoryEnabled: false }) as unknown as Assistant,
       true,
     );
-    expect(before.view.allowedTools).toEqual(['current_time', 'fetch_webpage', 'read_fetched']);
+    expect(before.view.allowedTools).toEqual(['current_time', 'fetch_webpage', 'knowledge_search', 'read_fetched']);
     const after = runtime.buildToolsView(
       assistant({ enabledTools: ['current_time'], memoryEnabled: false }) as unknown as Assistant,
       true,
     );
-    expect(after.view.allowedTools).toEqual(['current_time']);
+    expect(after.view.allowedTools).toEqual(['current_time', 'knowledge_search']);
     expect(after.map.has('fetch_webpage')).toBe(false);
     expect(after.map.has('read_fetched')).toBe(false);
     expect(after.view.sourceFingerprint).not.toBe(before.view.sourceFingerprint);

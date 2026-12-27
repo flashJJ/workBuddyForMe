@@ -1,4 +1,5 @@
 import type { Tool, ToolMap } from '../types';
+import type { EffectiveCapabilityView } from '@wbfm/shared/capability-scope';
 import {
   assistantCapabilityOf,
   compileSessionCapabilityView,
@@ -37,7 +38,16 @@ export function createChatToolResolver(params: {
 }
 
 export interface ChatRuntimeToolInputs {
-  assistant: { id?: string | null; enabledTools?: readonly string[] | null; memoryEnabled?: boolean | null };
+  assistant: {
+    id?: string | null;
+    enabledTools?: readonly string[] | null;
+    memoryEnabled?: boolean | null;
+    knowledgeBaseIds?: readonly string[] | null;
+    skillNames?: readonly string[] | null;
+    modelId?: string | null;
+    fallbackModelId?: string | null;
+    fallbackModelIds?: readonly string[] | null;
+  };
   supportsTools: boolean;
   includeFlows: boolean;
   flowTools: readonly Tool[];
@@ -46,6 +56,8 @@ export interface ChatRuntimeToolInputs {
   pet: boolean;
   permissionMode: string | null;
   resolveRuntimeTool: (name: string) => { tool: Tool } | null;
+  /** v7.53：运行时有效能力视图（全局默认/技能/MCP/项目收紧/知识派生同源） */
+  effectiveCapability?: EffectiveCapabilityView | null;
 }
 
 /** v7.36-22：单聊能力视图 + 工具映射一次编译（模型不支持工具时返回空视图与空映射） */
@@ -63,9 +75,11 @@ export function buildChatRuntimeTools(input: ChatRuntimeToolInputs): {
       pet: input.pet,
     },
     permissionMode: input.permissionMode,
+    supportsTools: input.supportsTools,
     isResolvable: (name) => input.resolveRuntimeTool(name) !== null,
+    ...(input.effectiveCapability ? { effectiveCapability: input.effectiveCapability } : {}),
   });
-  if (!input.supportsTools) return { view: emptySessionCapabilityView('chat'), map: new Map() };
+  if (!input.supportsTools) return { view, map: new Map() };
   const resolve = createChatToolResolver({
     runtimeResolve: input.resolveRuntimeTool,
     memoryTools: input.memoryTools,

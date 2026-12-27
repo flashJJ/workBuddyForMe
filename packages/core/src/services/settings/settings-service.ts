@@ -38,6 +38,7 @@ import {
   resolveGlobalDefaultKnowledgeBaseIds,
   resolveMemoryEventRetentionDays,
 } from './settings-resolvers';
+import { clampCapabilityScopePatch, resolveCapabilityScopeSettings } from './settings-resolvers';
 
 const SETTINGS_KEY = 'app-settings';
 
@@ -183,9 +184,8 @@ export function createSettingsService({ db, audit }: ServiceDeps) {
       merged.memoryEventRetentionDays = resolveMemoryEventRetentionDays(
         merged.memoryEventRetentionDays,
       );
-      merged.globalDefaultKnowledgeBaseIds = resolveGlobalDefaultKnowledgeBaseIds(
-        merged.globalDefaultKnowledgeBaseIds,
-      );
+      merged.globalDefaultKnowledgeBaseIds = resolveGlobalDefaultKnowledgeBaseIds(merged.globalDefaultKnowledgeBaseIds);
+      resolveCapabilityScopeSettings(merged);
       return merged;
     },
 
@@ -226,6 +226,7 @@ export function createSettingsService({ db, audit }: ServiceDeps) {
       ensureModelExists(effective.compileModelId ?? null, '编译增强模型');
       if (effective.globalDefaultKnowledgeBaseIds !== undefined)
         effective.globalDefaultKnowledgeBaseIds = resolveGlobalDefaultKnowledgeBaseIds(effective.globalDefaultKnowledgeBaseIds);
+      clampCapabilityScopePatch(effective);
       if (patch.capabilityTrustedKeys !== undefined) {
         assertTrustedKeysImportable(patch.capabilityTrustedKeys);
       }

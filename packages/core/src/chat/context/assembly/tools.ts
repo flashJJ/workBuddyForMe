@@ -99,7 +99,11 @@ export function assembleTurnMessages(
   const includeFlows = !params.lean && !params.petChat;
   const buildToolsFor = (assistant: Assistant) => {
     if (typeof params.runtime.buildToolsView === 'function') {
-      const builtTools = params.runtime.buildToolsView(assistant, params.supportsTools, { includeFlows });
+      const builtTools = params.runtime.buildToolsView(assistant, params.supportsTools, {
+        includeFlows,
+        projectId: params.conversation.projectId ?? null,
+        conversationKind: params.conversation.kind === 'pet' ? 'pet' : 'work',
+      });
       return { toolMap: builtTools.map, capabilityView: builtTools.view };
     }
     return {

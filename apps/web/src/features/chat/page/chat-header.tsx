@@ -94,6 +94,8 @@ export function ChatHeader({
         <CapabilitySummary
           assistant={currentAssistant}
           knowledgeBases={projectContext?.knowledgeBases}
+          projectId={project?.id ?? null}
+          effectiveModelId={currentConversation?.modelId ?? null}
         />
       )}
     </div>

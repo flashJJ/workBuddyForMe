@@ -7,6 +7,7 @@ export {
   type ToolRuntime,
   type ResolvedTool,
   type BuiltTools,
+  type BuildToolsViewOptions,
 } from './tool-runtime';
 export {
   CAPABILITY_SESSION_TYPES,
@@ -18,6 +19,7 @@ export {
   compileSessionCapabilityView,
   emptySessionCapabilityView,
   type AssistantCapabilityConfig,
+  type BlockedCapabilityTool,
   type CapabilityRuntimeInputs,
   type CapabilitySession,
   type CapabilitySessionTool,
@@ -26,6 +28,14 @@ export {
   type CompileCapabilityViewInput,
   type SessionCapabilityView,
 } from './capability-view';
+export {
+  buildEffectiveCapabilityInput,
+  buildRuntimeEffectiveCapability,
+  readCapabilityScopeFromDb,
+  type BuildEffectiveCapabilityOptions,
+  type CapabilityRuntimeSnapshot,
+  type CapabilityScopeSettings,
+} from './capability-view/runtime-scope';
 export { describeMcpTool, describeTool } from './descriptor';
 export {
   executeToolCall,

@@ -11,6 +11,7 @@ import {
 import type { ServiceDeps } from '../base/deps';
 import { ensureSeedData } from '../base/seed';
 import { validateStagePlanBindings } from '../../work-plan/stage-plan-service';
+import { resolveGlobalDefaultKnowledgeBaseIds } from '../settings/settings-resolvers';
 import { buildIdentityCardMarkdown, parseWrappedPrompt } from './persona-card';
 import { createAssistantFallbackStore } from './overrides/assistant-fallback-store';
 
@@ -36,11 +37,12 @@ export function createAssistantsService(deps: ServiceDeps) {
     }
   };
 
-  /** knowledge_search 工具必须与知识库绑定同时存在 */
+  /** knowledge_search 工具必须与知识库绑定同时存在；v7.53 全局默认知识库非空时允许继承 */
   const validateTools = (enabledTools: string[], knowledgeBaseIds: string[]) => {
-    if (enabledTools.includes('knowledge_search') && knowledgeBaseIds.length === 0) {
-      throw ApiError.validation('启用知识库检索工具前，请先关联知识库');
-    }
+    if (!enabledTools.includes('knowledge_search') || knowledgeBaseIds.length > 0) return;
+    const raw = settings.getJson<{ globalDefaultKnowledgeBaseIds?: unknown }>('app-settings', {});
+    if (resolveGlobalDefaultKnowledgeBaseIds(raw?.globalDefaultKnowledgeBaseIds).length > 0) return;
+    throw ApiError.validation('启用知识库检索工具前，请先关联知识库');
   };
 
   const requireExisting = (id: string): Assistant => {

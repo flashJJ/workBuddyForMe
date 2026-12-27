@@ -60,6 +60,7 @@ describe('v7.36-22 任务能力视图编译', () => {
     const source = {
       id: 'asst-1',
       enabledTools: ['knowledge_search', 'screen_snapshot'],
+      knowledgeBaseIds: ['kb-1'],
       memoryEnabled: true,
       systemPrompt: 'SECRET-PROMPT',
     };

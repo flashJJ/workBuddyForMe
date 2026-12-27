@@ -18,6 +18,7 @@ import {
 import type { ServiceDeps } from '@wbfm/core/services';
 import {
   assistantCapabilityOf,
+  buildRuntimeEffectiveCapability,
   compileSessionCapabilityView,
   type ToolRuntime,
 } from '@wbfm/core/tools';
@@ -129,10 +130,14 @@ export function createAgentClientsProvider(factory: AgentClientsFactoryDeps): Ag
         : assistant?.knowledgeBaseIds ?? [];
     const executorTarget = resolveTarget('executor');
     // v7.36-22：父运行能力快照（助手 task 能力视图）；协作子任务工具不得超出父快照
+    // v7.53：父快照同样经运行时有效能力视图解析（全局默认/三态/MCP 可用性同源）
     const parentCapability = assistant
       ? compileSessionCapabilityView({
           session: 'task',
           assistant: assistantCapabilityOf(assistant),
+          effectiveCapability: buildRuntimeEffectiveCapability(factory.deps, assistant, {
+            session: 'task',
+          }),
         })
       : null;
 

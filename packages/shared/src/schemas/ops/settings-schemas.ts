@@ -17,6 +17,30 @@ import { ACTION_CHAIN_IDS } from '../interaction/interaction-chains';
 import { isValidTriggerKey } from '../interaction/interaction-graph';
 import { motionMoodSchema } from '../media/motion-asset';
 import { RELATIONSHIP_LEVEL_NAMES } from '../chat/relationship-level';
+import { CAPABILITY_SCOPE_MODES } from '../../capability-scope/index';
+import { SCHEMA_LIMITS } from '../../constants/schema-limits/index';
+
+/** v7.53：能力作用域三态（继承全局默认 / 显式选择 / 关闭） */
+export const capabilityScopeModeSchema = z.enum(CAPABILITY_SCOPE_MODES);
+
+/** v7.53：助手能力作用域显式覆盖（settings KV assistantCapabilityScopes[assistantId]） */
+export const assistantCapabilityScopeOverrideSchema = z.object({
+  knowledge: capabilityScopeModeSchema.optional(),
+  skills: capabilityScopeModeSchema.optional(),
+  tools: capabilityScopeModeSchema.optional(),
+});
+
+/** v7.53：项目能力收紧规则（只缩小不扩权；缺省/空数组=不收紧） */
+export const projectCapabilityScopeRuleSchema = z.object({
+  allowedTools: z
+    .array(z.string().trim().min(1))
+    .max(SCHEMA_LIMITS.GLOBAL_DEFAULT_TOOLS)
+    .optional(),
+  allowedSkills: z
+    .array(z.string().trim().min(1))
+    .max(SCHEMA_LIMITS.GLOBAL_DEFAULT_SKILLS)
+    .optional(),
+});
 
 /** v1.8 M4 音色收藏形状（M3 冻结数据契约；M4 才出 UI） */
 export const voiceFavoriteSchema = z.object({

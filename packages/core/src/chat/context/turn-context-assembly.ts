@@ -123,6 +123,7 @@ export async function* prepareTurnContext(
     intent,
     relationshipEnabled,
     petChat,
+    projectId: activeConversation.projectId ?? null,
     ...(userQuery ? { userQuery } : {}),
   });
 

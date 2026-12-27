@@ -34,7 +34,6 @@ describe('settings / assistants 服务（TR-13.1）', () => {
     db.close();
     resetDataRootForTest();
   });
-
   const seedModel = () => {
     const provider = createProviderRepository(db).create({
       name: 'p',
@@ -73,6 +72,7 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       intentClassifierModelId: null,
       // v7.52：全局默认知识库缺省为空
       globalDefaultKnowledgeBaseIds: [],
+      globalDefaultSkillNames: [], globalDefaultToolNames: [], globalDefaultMcpServerNames: [], assistantCapabilityScopes: {}, projectCapabilityScopes: {},
       globalAppendPrompt: '',
       globalAppendPromptEnabled: false,
       // v2.4 M1：演示模式缺省关

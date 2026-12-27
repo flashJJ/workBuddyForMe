@@ -12,8 +12,16 @@ import { createMemoryWorkspaceService, isMemoryWorkspaceEnabled } from '../works
 import { createStoryRecallContext } from './story-line/story-recall-runtime';
 import type { SessionCapabilityView } from './capability-view';
 import { buildChatRuntimeTools } from './capability-view/tool-map';
+import { buildRuntimeEffectiveCapability } from './capability-view/runtime-scope';
 import { createReadOnlyToolBinder } from './capability-view/readonly-binding';
 import { ALL_TOOLS } from './catalog';
+
+/** v7.53：能力视图编译选项（项目收紧与会话类型语境） */
+export interface BuildToolsViewOptions {
+  includeFlows?: boolean;
+  projectId?: string | null;
+  conversationKind?: 'work' | 'pet' | null;
+}
 export {
   computerChannel,
   computerObservationProvider,
@@ -43,7 +51,7 @@ export interface ToolRuntime {
   buildToolsView(
     assistant: Assistant,
     supportsTools: boolean,
-    options?: { includeFlows?: boolean },
+    options?: BuildToolsViewOptions,
   ): BuiltTools;
   /** 构造工具执行上下文（绑定库与检索回调） */
   createContext(
@@ -94,8 +102,17 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
   function buildToolsView(
     assistant: Assistant,
     supportsTools: boolean,
-    options?: { includeFlows?: boolean },
+    options?: BuildToolsViewOptions,
   ): BuiltTools {
+    const policy = deps.agentPolicy?.();
+    const effectiveCapability = buildRuntimeEffectiveCapability(deps, assistant, {
+      projectId: options?.projectId ?? null,
+      conversationKind: options?.conversationKind ?? 'work',
+      session: options?.conversationKind === 'pet' ? 'pet' : 'chat',
+      supportsTools,
+      policyLimitedTools: policy?.tools.deny ?? [],
+      canResolveTool: (name) => resolveTool(name) !== null,
+    });
     return buildChatRuntimeTools({
       assistant,
       supportsTools,
@@ -104,8 +121,9 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
       memoryTools,
       memoryWorkspace: isMemoryWorkspaceEnabled(deps),
       pet: Boolean(deps.pet),
-      permissionMode: deps.agentPolicy?.().defaultMode ?? null,
+      permissionMode: policy?.defaultMode ?? null,
       resolveRuntimeTool: resolveTool,
+      effectiveCapability,
     });
   }
 

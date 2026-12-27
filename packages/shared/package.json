@@ -151,6 +151,12 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./capability-scope": {
+      "types": "./src/capability-scope/index.ts",
+      "development": "./src/capability-scope/index.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": ["dist", "src"],

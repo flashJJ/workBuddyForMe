@@ -37,3 +37,5 @@ export * from './events/index';
 export * from './character-card/index';
 // v7.52 有效语境与能力作用域唯一纯解析入口
 export * from './chat-context/index';
+// v7.53 能力作用域与有效能力视图唯一纯解析入口
+export * from './capability-scope/index';

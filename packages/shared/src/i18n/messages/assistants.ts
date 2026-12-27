@@ -41,6 +41,7 @@ export const zhAssistants = {
   /** v2.4 M4：对话页头部能力摘要 */
   capability: {
     modelBound: '模型：已绑定',
+    modelBoundId: '模型：{model}',
     modelDefault: '模型：跟随默认',
     kb: '知识库 {count}',
     kbSources: '知识库 {count}（全局 {global} · 助手 {assistant} · 项目 {project}）',
@@ -48,6 +49,7 @@ export const zhAssistants = {
     skillsGlobal: '技能 {count}（全局）',
     tools: '工具 {count}',
     toolsMcp: '工具 {count}（MCP {mcp}）',
+    blocked: '拦截 {count}（{reasons}）',
   },
   form: {
     createTitle: '新建助手',
@@ -141,6 +143,7 @@ export const enAssistants = {
   /** v2.4 M4: capability summary in the chat header */
   capability: {
     modelBound: 'Model: bound',
+    modelBoundId: 'Model: {model}',
     modelDefault: 'Model: default',
     kb: 'KB {count}',
     kbSources: 'KB {count} (global {global} · assistant {assistant} · project {project})',
@@ -148,6 +151,7 @@ export const enAssistants = {
     skillsGlobal: 'Skills {count} (global)',
     tools: 'Tools {count}',
     toolsMcp: 'Tools {count} (MCP {mcp})',
+    blocked: 'Blocked {count} ({reasons})',
   },
   form: {
     createTitle: 'New assistant',

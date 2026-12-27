@@ -29,6 +29,7 @@ import { BRANCH_LIMIT_RANGES } from '../../types/branch';
 import {
   INTERACTION_GRAPH_OVERRIDES_MAX, interactionGraphEntrySchema,
   searchSettingsSchema, voiceFavoriteSchema,
+  assistantCapabilityScopeOverrideSchema, projectCapabilityScopeRuleSchema,
 } from './settings-schemas';
 
 export * from './settings-schemas';
@@ -47,6 +48,33 @@ export const settingsUpdateSchema = z.object({
   globalDefaultKnowledgeBaseIds: z
     .array(z.string().trim().min(1))
     .max(SCHEMA_LIMITS.GLOBAL_DEFAULT_KNOWLEDGE_BASES)
+    .optional(),
+  // v7.53 全局默认能力集合与助手/项目作用域（settings KV；读时由 core 钳制）
+  globalDefaultSkillNames: z
+    .array(z.string().trim().min(1))
+    .max(SCHEMA_LIMITS.GLOBAL_DEFAULT_SKILLS)
+    .optional(),
+  globalDefaultToolNames: z
+    .array(z.string().trim().min(1))
+    .max(SCHEMA_LIMITS.GLOBAL_DEFAULT_TOOLS)
+    .optional(),
+  globalDefaultMcpServerNames: z
+    .array(z.string().trim().min(1))
+    .max(SCHEMA_LIMITS.GLOBAL_DEFAULT_MCP_SERVERS)
+    .optional(),
+  assistantCapabilityScopes: z
+    .record(z.string().min(1).max(200), assistantCapabilityScopeOverrideSchema)
+    .refine(
+      (map) => Object.keys(map).length <= SCHEMA_LIMITS.CAPABILITY_SCOPE_RECORDS,
+      '助手能力作用域覆盖条数超限',
+    )
+    .optional(),
+  projectCapabilityScopes: z
+    .record(z.string().min(1).max(200), projectCapabilityScopeRuleSchema)
+    .refine(
+      (map) => Object.keys(map).length <= SCHEMA_LIMITS.CAPABILITY_SCOPE_RECORDS,
+      '项目能力作用域条数超限',
+    )
     .optional(),
   // v1.3 知识检索（缺省由 core 检索层给默认值：混合开/阈值 0.55/上限 8）
   hybridRetrievalEnabled: z.boolean().optional(),
