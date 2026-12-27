@@ -28,6 +28,8 @@ interface Props {
   status?: ObservationRuntimeStatus;
   onPause?: () => void;
   onClear?: () => void;
+  /** v7.67 M3：单次“看一眼屏幕”入口（无桌面桥时隐藏） */
+  onObserveOnce?: () => void;
 }
 
 const PRESET_KEYS: Record<(typeof OBSERVATION_INTERVAL_PRESETS_SEC)[number], MessageKey> = {
@@ -49,6 +51,7 @@ export function PetObservationSettings({
   status = DEFAULT_OBSERVATION_RUNTIME_STATUS,
   onPause,
   onClear,
+  onObserveOnce,
 }: Props) {
   const { t } = useI18n();
   const currentInterval = normalizeObservationIntervalSec(settings.petObservationIntervalSec);
@@ -207,6 +210,20 @@ export function PetObservationSettings({
         onPause={onPause}
         onClear={onClear}
       />
+
+      {onObserveOnce && (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="pet-observation-once"
+            onClick={onObserveOnce}
+          >
+            {t('voiceObservation.observeOnceButton')}
+          </Button>
+        </div>
+      )}
 
       <p className="text-xs text-muted-foreground">{t('voiceObservation.privacyNote')}</p>
 

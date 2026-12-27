@@ -70,6 +70,8 @@ export const showDefaultPetContextMenu: ShowPetContextMenu = (win, actions) => {
         { label: '陪我玩', click: () => actions.requestChat('play') },
       ],
     },
+    // v7.67 M3：只读单次观察（授权/采集/分析/气泡由观察运行时与 core 处理，不自动操作）
+    { label: '看看我屏幕', click: () => actions.quickAction('observe-screen') },
     {
       label: '设置：AI 日常剧情',
       click: () => actions.focusMain('/settings#panel-script-schedule'),

@@ -3,21 +3,7 @@
 import * as React from 'react';
 import type { VoiceSettings } from '@wbfm/shared/schemas';
 import type { ObservationArmSettings } from '@wbfm/shared/observation';
-
-/** 设置快照 → 主进程武装载荷（仅白名单字段；隐私模式任一无 off 视为开启）。 */
-export function buildObservationArmSettings(
-  settings: VoiceSettings | null | undefined,
-): ObservationArmSettings {
-  return {
-    enabled: settings?.petObservationEnabled === true,
-    ...(settings?.petObservationIntervalSec !== undefined
-      ? { intervalSec: settings.petObservationIntervalSec }
-      : {}),
-    screenshot: settings?.petObservationScreenshot === true,
-    cloudVision: settings?.petCloudVision === true,
-    privacy: (settings?.petPrivacyMode ?? 'off') !== 'off',
-  };
-}
+export { buildObservationArmSettings } from '@wbfm/shared/observation';
 
 /**
  * v7.67 M2：渲染层武装桌面观察运行时。
@@ -34,6 +20,14 @@ export function useObservationRuntime(settings: VoiceSettings | null | undefined
 
   const getBridge = () =>
     (typeof window === 'undefined' ? undefined : window.wbfm?.observation);
+  const cleanupSnapshotRef = React.useRef<ObservationArmSettings>({ enabled: false });
+  cleanupSnapshotRef.current = {
+    enabled: false,
+    ...(intervalSec !== undefined ? { intervalSec } : {}),
+    screenshot,
+    cloudVision,
+    privacy,
+  };
 
   React.useEffect(() => {
     const bridge = getBridge();
@@ -52,7 +46,17 @@ export function useObservationRuntime(settings: VoiceSettings | null | undefined
     const bridge = getBridge();
     if (!bridge) return;
     return () => {
-      void bridge.configure({ enabled: false }).catch(() => { /* 忽略：窗口关闭途中主进程已回收 */ });
+      // 拆除定时观察但保留截图/云端授权快照，供主窗“单次看看屏幕”使用
+      void bridge.configure(cleanupSnapshotRef.current)
+        .catch(() => { /* 忽略：窗口关闭途中主进程已回收 */ });
     };
   }, []);
+}
+
+/** v7.67 M3：对话“看看我屏幕/看一下屏幕”等自然语言单次观察触发词。 */
+export function isObserveScreenPhrase(text: string): boolean {
+  if (typeof text !== 'string') return false;
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 40) return false;
+  return /(看看|看一下|瞅瞅|瞧一瞧|看下).{0,6}(屏幕|我屏幕|桌面)/.test(trimmed);
 }

@@ -32,6 +32,8 @@ export interface BuildPromptOptions {
   workspaceSnippetsBlock?: string | null;
   /** v2.26 P1：结构化事实块，位于摘要之前 */
   factsBlock?: string | null;
+  /** v7.67 M3：短 TTL 观察摘要块（位于事实之后、摘要之前；不可信屏幕数据） */
+  observationBlock?: string | null;
 }
 
 export interface ChatBudgetOptions {
@@ -56,6 +58,8 @@ export interface ChatBudgetOptions {
   operatorBlock?: string | null;
   /** v5.12：跨会话相关片段（按当前用户消息检索） */
   operatorSearchBlock?: string | null;
+  /** v7.67 M3：短 TTL 观察摘要块 */
+  observationBlock?: string | null;
   intentHintBlock?: string | null;
   cardNickname?: string | null;
   plan?: ContextPlan | null;

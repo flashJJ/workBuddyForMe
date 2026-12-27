@@ -167,8 +167,11 @@ const observation: WbfmObservationBridge = {
   pause: () => ipcRenderer.invoke('observation:pause'),
   resume: () => ipcRenderer.invoke('observation:resume'),
   clear: () => ipcRenderer.invoke('observation:clear'),
+  stop: () => ipcRenderer.invoke('observation:stop'),
+  observeOnce: (settings) => ipcRenderer.invoke('observation:observe-once', settings),
   getStatus: () => ipcRenderer.invoke('observation:get-status'),
   onStatus: (cb) => subscribe('observation:status', (payload) => cb(payload as Parameters<typeof cb>[0])),
+  onScene: (cb) => subscribe('observation:scene', (payload) => cb(payload as Parameters<typeof cb>[0])),
 };
 
 /**

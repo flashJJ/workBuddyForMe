@@ -51,6 +51,8 @@ export interface AssembleTurnMessagesParams {
   petChat?: boolean;
   /** v7.56：桌宠指挥模式（只读诊断窄语境工具面） */
   opsChat?: boolean;
+  /** v7.67 M3：短 TTL 观察摘要块（过期/敏感为空） */
+  observationBlock?: string | null;
 }
 
 export interface AssembledTurnMessages {
@@ -96,6 +98,7 @@ export function assembleTurnMessages(
       operatorSearchBlock: params.operatorSearchBlock,
       cardNickname: params.cardNickname,
       plan: params.plan,
+      observationBlock: params.observationBlock ?? null,
     });
 
   const includeFlows = !params.lean && !params.petChat && !params.opsChat;

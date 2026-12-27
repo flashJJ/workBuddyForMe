@@ -8,6 +8,10 @@ import {
 } from '@wbfm/shared/schemas';
 import { getInternalControlToken } from '@wbfm/core/computer';
 import type { ObservationAnalyzer } from '@wbfm/core/observation';
+import {
+  clearRecentObservationScene,
+  setRecentObservationScene,
+} from '../observation/scene-store';
 import { guardInternalRequest, internalJson } from './internal-route';
 
 export interface ObservationAnalyzeDeps {
@@ -45,9 +49,29 @@ export function createObservationAnalyzeHandler(
     }
     try {
       const result = await analyzer(parsed.data);
+      // v7.67 M3：成功（或降级兜底）非敏感场景写入短 TTL store；敏感/不可用清空旧场景
+      if ((result.status === 'ok' || result.status === 'degraded') &&
+          result.scene && !result.scene.sensitive) {
+        setRecentObservationScene(result.scene);
+      } else if (result.status === 'sensitive' || result.status === 'unavailable') {
+        clearRecentObservationScene();
+      }
       return internalJson(200, result);
     } catch {
       return internalJson(500, { errorCode: 'internal_error' });
     }
+  };
+}
+
+/** v7.67 M3：内部清理短 TTL 场景 store（暂停/清除/关闭/停止时由 desktop main 调用）。 */
+export function createObservationClearHandler(
+  deps: Pick<ObservationAnalyzeDeps, 'getExpectedToken'> = {},
+): (request: Request) => Promise<Response> {
+  const getExpectedToken = deps.getExpectedToken ?? getInternalControlToken;
+  return async (request: Request): Promise<Response> => {
+    const guarded = await guardInternalRequest(request, getExpectedToken());
+    if (!guarded.ok) return guarded.response;
+    clearRecentObservationScene();
+    return internalJson(200, { cleared: true });
   };
 }

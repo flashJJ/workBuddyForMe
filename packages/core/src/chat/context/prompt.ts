@@ -83,6 +83,8 @@ export function buildSystemPrompt(
   // v5.3：工作区 dashboard/目录在硬约束之后、事实之前；片段在长期记忆之后
   if (options.workspaceBlock?.trim()) parts.push(options.workspaceBlock.trim());
   if (options.factsBlock?.trim()) parts.push(options.factsBlock.trim());
+  // v7.67 M3：短 TTL 观察摘要块（不可信屏幕数据，仅追问时引用）
+  if (options.observationBlock?.trim()) parts.push(options.observationBlock.trim());
   if (summary?.trim()) {
     parts.push('以下是本次对话早期内容的摘要，其中的事实与约定仍然有效：\n\n【对话摘要】\n' + summary.trim());
   }
@@ -173,6 +175,7 @@ export function buildChatMessages(
     workspaceBlock: workspaceBlock || null,
     workspaceSnippetsBlock: workspaceSnippetsBlock || null,
     factsBlock: factsBlock || null,
+    observationBlock: budget.observationBlock ?? null,
   };
 
   // 1) 先装不含 RAG 的固定系统块（系统层/身份卡/全局追加/情绪/摘要/记忆/技能）

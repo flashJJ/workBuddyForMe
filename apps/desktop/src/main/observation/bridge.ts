@@ -8,8 +8,11 @@ export const OBSERVATION_IPC_CHANNELS = {
   pause: 'observation:pause',
   resume: 'observation:resume',
   clear: 'observation:clear',
+  stop: 'observation:stop',
+  observeOnce: 'observation:observe-once',
   getStatus: 'observation:get-status',
   statusEvent: 'observation:status',
+  sceneEvent: 'observation:scene',
 } as const;
 
 export interface ObservationIpcMainLike {
@@ -30,12 +33,17 @@ export function registerObservationIpc(deps: RegisterObservationIpcDeps): () => 
   ipc.handle(OBSERVATION_IPC_CHANNELS.pause, () => runtime.pause());
   ipc.handle(OBSERVATION_IPC_CHANNELS.resume, () => runtime.resume());
   ipc.handle(OBSERVATION_IPC_CHANNELS.clear, () => runtime.clear());
+  ipc.handle(OBSERVATION_IPC_CHANNELS.stop, () => runtime.stopObserving());
+  ipc.handle(OBSERVATION_IPC_CHANNELS.observeOnce, (_event, raw) =>
+    runtime.runOnce(raw === undefined ? undefined : normalizeObservationSettings(raw)));
   ipc.handle(OBSERVATION_IPC_CHANNELS.getStatus, () => runtime.getStatus());
   return () => {
     ipc.removeHandler(OBSERVATION_IPC_CHANNELS.configure);
     ipc.removeHandler(OBSERVATION_IPC_CHANNELS.pause);
     ipc.removeHandler(OBSERVATION_IPC_CHANNELS.resume);
     ipc.removeHandler(OBSERVATION_IPC_CHANNELS.clear);
+    ipc.removeHandler(OBSERVATION_IPC_CHANNELS.stop);
+    ipc.removeHandler(OBSERVATION_IPC_CHANNELS.observeOnce);
     ipc.removeHandler(OBSERVATION_IPC_CHANNELS.getStatus);
   };
 }

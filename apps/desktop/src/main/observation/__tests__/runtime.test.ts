@@ -164,6 +164,47 @@ describe('observation/runtime（v7.67 M2 调度与分析回路）', () => {
     expect(runtime.getScene()).toBeNull();
   });
 
+  it('定时成功广播场景事件（含 trigger）；暂停/清除/关闭/停止调用服务端短 TTL 清理', async () => {
+    const { runtime, timers, onScene, onInvalidate } = setup();
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(onScene).toHaveBeenCalledWith({ scene: makeScene(), trigger: 'scheduled' });
+    const before = onInvalidate.mock.calls.length;
+    runtime.stopObserving();
+    expect(onInvalidate.mock.calls.length).toBe(before + 1);
+    runtime.pause();
+    expect(onInvalidate.mock.calls.length).toBe(before + 2);
+    runtime.resume();
+    runtime.clear();
+    expect(onInvalidate.mock.calls.length).toBe(before + 3);
+    runtime.configure({ ...ENABLED, enabled: false });
+    expect(onInvalidate.mock.calls.length).toBe(before + 4);
+  });
+
+  it('单次入口（未武装但保留截图授权）：执行中 observing=true 可停止丢弃结果；完成后广播场景', async () => {
+    const { runtime, timers, capture, analyze, onScene } = setup();
+    runtime.configure({ enabled: false, petObservationIntervalSec: 300, petObservationScreenshot: true, petCloudVision: false, privacy: false });
+    expect(timers.count()).toBe(0);
+    let resolveFirst!: (frame: ObservationFramePayload) => void;
+    capture.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    const pending = runtime.runOnce();
+    await flush();
+    expect(runtime.getStatus().observing).toBe(true);
+    const stopped = runtime.stopObserving();
+    expect(stopped.observing).toBe(false);
+    resolveFirst(FRAME);
+    expect(await pending).toBeNull();
+    expect(analyze).not.toHaveBeenCalled();
+    expect(onScene).not.toHaveBeenCalled();
+
+    const scene = await runtime.runOnce();
+    expect(scene).toEqual(makeScene());
+    expect(analyze).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'user_once' }));
+    expect(onScene).toHaveBeenLastCalledWith({ scene: makeScene(), trigger: 'user_once' });
+    expect(runtime.getStatus().observing).toBe(false);
+  });
+
   it('单飞互斥：定时轮次在途时 runOnce 直接跳过；单次请求不受定时开关与退避影响', async () => {
     const { runtime, timers, capture, analyze } = setup();
     let resolveCapture!: (frame: ObservationFramePayload) => void;

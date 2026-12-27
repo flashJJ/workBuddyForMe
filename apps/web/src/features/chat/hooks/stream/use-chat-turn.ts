@@ -163,8 +163,22 @@ export function useChatTurn(params: UseChatTurnParams) {
   );
 
   const send = React.useCallback(
-    (content: string, attachmentIds?: string[]) =>
-      runTurn({ content, regenerate: false, attachments: attachmentIds }),
+    async (content: string, attachmentIds?: string[]) => {
+      // v7.67 M3：对话“看看我屏幕/看一下桌面”先触发一次只读观察，摘要进短 TTL store 供本轮回答引用
+      const trimmed = typeof content === 'string' ? content.trim() : '';
+      if (trimmed && trimmed.length <= 40 &&
+          /(看看|看一下|瞅瞅|瞧一瞧|看下).{0,6}(屏幕|我屏幕|桌面)/.test(trimmed)) {
+        const bridge = typeof window === 'undefined' ? undefined : window.wbfm?.observation;
+        if (bridge?.observeOnce) {
+          try {
+            await bridge.observeOnce();
+          } catch {
+            // 观察失败不阻断正常对话；未授权/无模型由服务端降级并在回复中体现
+          }
+        }
+      }
+      return runTurn({ content, regenerate: false, attachments: attachmentIds });
+    },
     [runTurn],
   );
 

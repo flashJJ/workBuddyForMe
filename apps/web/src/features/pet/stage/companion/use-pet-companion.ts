@@ -93,6 +93,21 @@ export function usePetCompanion(args: PetCompanionArgs): void {
       await a.generateScript();
       return;
     }
+    if (action === 'observe-screen') {
+      const observation = typeof window === 'undefined' ? undefined : window.wbfm?.observation;
+      if (!observation?.observeOnce) {
+        a.showLine(a.t('voiceObservation.observeOnceUnavailable'), 3200);
+        return;
+      }
+      try {
+        const scene = await observation.observeOnce();
+        // 场景成功时由 observation:scene 广播触发短气泡；失败/未授权给明确提示，不伪造
+        if (!scene) a.showLine(a.t('voiceObservation.observeOnceUnavailable'), 3200);
+      } catch {
+        a.showLine(a.t('voiceObservation.observeOnceUnavailable'), 3200);
+      }
+      return;
+    }
     const v = voiceRef.current;
     try {
       if (action === 'toggle-mute') {

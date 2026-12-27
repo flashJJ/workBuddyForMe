@@ -7,6 +7,7 @@ import {
   INTERNAL_CONTROL_TOKEN_HEADER,
   INTERNAL_CONTROL_TOKEN_MIN_LENGTH,
   INTERNAL_OBSERVATION_ANALYZE_PATH,
+  INTERNAL_OBSERVATION_CLEAR_PATH,
   observationAnalyzeResponseSchema,
   type ObservationAnalyzeRequest,
   type ObservationAnalyzeResponse,
@@ -145,4 +146,34 @@ export async function sendObservationAnalyze(
   const parsed = observationAnalyzeResponseSchema.safeParse(json);
   if (!parsed.success) return { ok: false, reason: 'invalid-output' };
   return { ok: true, response: parsed.data };
+}
+
+/** v7.67 M3：通知 core 清空短 TTL 场景 store（暂停/清除/关闭/停止；失败静默由 TTL 兜底） */
+export async function sendObservationClear(
+  options: ObservationAnalyzeTransportOptions,
+): Promise<boolean> {
+  const base = parseLoopbackCoreUrl(options.coreUrl);
+  if (!base || typeof options.internalToken !== 'string' ||
+      options.internalToken.length < INTERNAL_CONTROL_TOKEN_MIN_LENGTH) {
+    return false;
+  }
+  const url = new URL(INTERNAL_OBSERVATION_CLEAR_PATH, base);
+  const body = '{}';
+  const post = options.postJson ?? postJsonViaLoopbackHttp;
+  try {
+    const result = await post({
+      url,
+      headers: {
+        'content-type': 'application/json',
+        'content-length': String(Buffer.byteLength(body)),
+        [INTERNAL_CONTROL_TOKEN_HEADER]: options.internalToken,
+      },
+      body,
+      timeoutMs: options.timeoutMs ?? 5_000,
+    });
+    return 'status' in result && result.status === 200;
+  } catch {
+    // 清理失败不影响本地清理：服务端 store 超过 120 秒自动失效
+    return false;
+  }
 }

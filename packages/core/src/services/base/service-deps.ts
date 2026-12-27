@@ -95,4 +95,6 @@ export interface ServiceDeps {
   pet?: PetToolBridge;
   /** v7.37：任务运行器窄端口（候选 23/24：控制意图与只读进度摘要使用） */
   taskRunner?: TaskRunnerPort;
+  /** v7.67 M3：短 TTL 最近观察摘要读取（内存 store；过期/清除返回 null，不写长期记忆） */
+  observationScene?: () => import('@wbfm/shared/schemas').ObservationSceneSummary | null;
 }

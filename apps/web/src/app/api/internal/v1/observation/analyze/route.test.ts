@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { INTERNAL_CONTROL_TOKEN_HEADER, type ObservationAnalyzeResponse } from '@wbfm/shared/schemas';
-import { createObservationAnalyzeHandler } from '@/lib/server/internal/observation-analyze';
+import {
+  INTERNAL_CONTROL_TOKEN_HEADER,
+  type ObservationAnalyzeResponse,
+  type ObservationSceneSummary,
+} from '@wbfm/shared/schemas';
+import { createObservationAnalyzeHandler, createObservationClearHandler } from '@/lib/server/internal/observation-analyze';
+import { clearRecentObservationScene, getRecentObservationScene } from '@/lib/server/observation/scene-store';
 
 const TOKEN = 'o'.repeat(64);
 
@@ -37,7 +42,18 @@ const response: ObservationAnalyzeResponse = {
   },
 };
 
-describe('内部观察分析路由（v7.67 M2）', () => {
+const scene: ObservationSceneSummary = {
+  at: 1_700_000_000_000,
+  source: 'screenshot',
+  provider: 'local',
+  fingerprint: 'obs:abc12345',
+  summary: '用户在编辑器写文档',
+  salience: 'normal',
+  sensitive: false,
+  targets: [],
+};
+
+describe('内部观察分析路由（v7.67 M2/M3）', () => {
   it('持有内部凭证且请求合法时调用分析器并返回严格响应', async () => {
     const analyzer = vi.fn(async () => response);
     const handler = createObservationAnalyzeHandler({
@@ -73,6 +89,55 @@ describe('内部观察分析路由（v7.67 M2）', () => {
     }));
     expect(browser.status).toBe(403);
     expect(analyzer).not.toHaveBeenCalled();
+  });
+
+  it('成功场景写入短 TTL store；敏感/不可用清空；内部 clear 端点清空', async () => {
+    const okResponse: ObservationAnalyzeResponse = {
+      status: 'ok',
+      scene,
+      audit: {
+        at: 1_700_000_000_000,
+        provider: 'observation',
+        kind: 'screenshot',
+        allowed: true,
+        reason: 'user-once',
+        result: 'success',
+      },
+    };
+    const handler = createObservationAnalyzeHandler({
+      getExpectedToken: () => TOKEN,
+      getAnalyzer: () => vi.fn(async () => okResponse),
+    });
+    const res = await handler(makeRequest({
+      mode: 'user_once',
+      frame,
+      settings: { petObservationScreenshot: true },
+    }, { [INTERNAL_CONTROL_TOKEN_HEADER]: TOKEN }));
+    expect(res.status).toBe(200);
+    expect(getRecentObservationScene()).toEqual(scene);
+
+    const clear = createObservationClearHandler({ getExpectedToken: () => TOKEN });
+    const clearRes = await clear(makeRequest({}, { [INTERNAL_CONTROL_TOKEN_HEADER]: TOKEN }));
+    expect(clearRes.status).toBe(200);
+    expect(await clearRes.json()).toEqual({ cleared: true });
+    expect(getRecentObservationScene()).toBeNull();
+    expect((await clear(makeRequest({}, { [INTERNAL_CONTROL_TOKEN_HEADER]: 'wrong' }))).status).toBe(401);
+
+    clearRecentObservationScene();
+    const sensitiveHandler = createObservationAnalyzeHandler({
+      getExpectedToken: () => TOKEN,
+      getAnalyzer: () => vi.fn(async () => ({
+        ...okResponse,
+        status: 'sensitive' as const,
+        scene: null,
+        audit: { ...okResponse.audit, reason: 'sensitive-scene', result: 'empty' as const },
+      })),
+    });
+    expect(getRecentObservationScene()).toBeNull();
+    await sensitiveHandler(makeRequest({
+      mode: 'scheduled', frame, settings: { petObservationScreenshot: true },
+    }, { [INTERNAL_CONTROL_TOKEN_HEADER]: TOKEN }));
+    expect(getRecentObservationScene()).toBeNull();
   });
 
   it('非法请求体/未知字段返回 422 invalid_args；非 POST 返回 405', async () => {

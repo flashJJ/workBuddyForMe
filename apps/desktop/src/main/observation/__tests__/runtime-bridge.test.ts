@@ -24,6 +24,11 @@ describe('observation/bridge（v7.67 M2 IPC 白名单五通道）', () => {
     expect(await handlers.get('observation:pause')!(null)).toMatchObject({ paused: true, active: false });
     expect(await handlers.get('observation:resume')!(null)).toMatchObject({ paused: false, active: true });
     expect(await handlers.get('observation:clear')!(null)).toMatchObject({ audits: [] });
+    // v7.67 M3：单次观察通道与停止通道
+    expect(await handlers.get('observation:observe-once')!(null, {
+      enabled: false, screenshot: true, intervalSec: 300,
+    })).toMatchObject({ summary: '用户在编辑器写文档' });
+    expect(await handlers.get('observation:stop')!(null)).toMatchObject({ observing: false });
     unregister();
     expect(handlers.size).toBe(0);
     expect(ipc.removeHandler).toHaveBeenCalledWith('observation:configure');

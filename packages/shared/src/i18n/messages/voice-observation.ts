@@ -43,6 +43,9 @@ export const zhVoiceObservation = {
   consentCancel: '取消',
   observingIndicator: '正在看一眼屏幕…',
   stopLabel: '停下',
+  observeOnceButton: '看一眼屏幕',
+  observeOnceRunning: '正在看…',
+  observeOnceUnavailable: '现在还不能看屏幕，请先在设置里允许截图观察。',
 };
 
 export const enVoiceObservation = {
@@ -89,4 +92,7 @@ export const enVoiceObservation = {
   consentCancel: 'Cancel',
   observingIndicator: 'Taking a look…',
   stopLabel: 'Stop',
+  observeOnceButton: 'Take a look',
+  observeOnceRunning: 'Looking…',
+  observeOnceUnavailable: 'Cannot look right now; allow screenshot observation in settings first.',
 };

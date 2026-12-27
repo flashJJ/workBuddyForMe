@@ -8,6 +8,7 @@ export {
 export {
   OBSERVATION_VISION_SYSTEM_PROMPT,
   OBSERVATION_VISION_USER_PROMPT,
+  buildObservationSceneBlock,
   parseObservationVisionOutput,
   type ObservationVisionParseResult,
 } from './prompt';

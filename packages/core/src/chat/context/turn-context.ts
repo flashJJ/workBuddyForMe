@@ -57,6 +57,8 @@ export interface TurnMessageParams {
   cardNickname?: string | null;
   /** v4.8：意图上下文配额 */
   plan?: ContextPlan | null;
+  /** v7.67 M3：短 TTL 观察摘要块 */
+  observationBlock?: string | null;
 }
 
 /**
@@ -111,6 +113,7 @@ export function buildTurnMessages(params: TurnMessageParams): {
     intentHintBlock,
     cardNickname: cardNickname ?? null,
     plan,
+    observationBlock: params.observationBlock ?? null,
   });
 }
 

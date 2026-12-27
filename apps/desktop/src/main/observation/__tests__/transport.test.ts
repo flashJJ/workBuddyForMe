@@ -8,6 +8,7 @@ import {
 } from '@wbfm/shared/schemas';
 import {
   sendObservationAnalyze,
+  sendObservationClear,
   type ObservationHttpPostInput,
 } from '../transport';
 
@@ -100,6 +101,31 @@ describe('observation/transport（v7.67 M2 desktop ↔ core 内部通道）', ()
     expect(await sendObservationAnalyze({
       ...base, postJson: async () => { throw new Error('boom'); },
     }, payload)).toEqual({ ok: false, reason: 'channel-unavailable' });
+  });
+
+  it('清理短 TTL store：只走内部清理端点，失败静默返回 false', async () => {
+    const postJson = vi.fn(async (_input: ObservationHttpPostInput) => ({
+      status: 200,
+      body: JSON.stringify({ cleared: true }),
+    }));
+    expect(await sendObservationClear({
+      coreUrl: 'http://127.0.0.1:42337',
+      internalToken: TOKEN,
+      postJson,
+    })).toBe(true);
+    const input = postJson.mock.calls[0]![0];
+    expect(input.url.pathname).toBe('/api/internal/v1/observation/clear');
+    expect(input.headers[INTERNAL_CONTROL_TOKEN_HEADER]).toBe(TOKEN);
+    expect(await sendObservationClear({
+      coreUrl: 'http://127.0.0.1:42337',
+      internalToken: TOKEN,
+      postJson: async () => ({ failed: true as const }),
+    })).toBe(false);
+    expect(await sendObservationClear({
+      coreUrl: 'https://example.com',
+      internalToken: TOKEN,
+      postJson,
+    })).toBe(false);
   });
 
   it('默认 node:http 传输仅走 127.0.0.1 环回且不带浏览器头', async () => {

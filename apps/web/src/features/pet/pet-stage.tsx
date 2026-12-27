@@ -25,6 +25,8 @@ import { usePetStageInteraction } from './stage/assembly/use-pet-stage-interacti
 import { PetStageAvatarLayer } from './stage/assembly/pet-stage-avatar-layer';
 import { PetStageHitLayers } from './stage/assembly/pet-stage-hit-layers';
 import { PetStageSpeechOverlays, PetStageTypingIndicator } from './stage/assembly/pet-stage-overlays';
+import { PetObservationIndicator } from './stage/observation/observation-indicator';
+import { useObservationBridgeStatus, useObservationSceneResponder } from './observation/use-pet-observation';
 import type { PetStageProps } from './stage/assembly/pet-stage-props';
 
 /**
@@ -98,6 +100,22 @@ export function PetStage({
     t, showLine, clearLocalLine, clearPerformanceLine, voiceResetRevision, onApproachUserTakeover,
   });
   const { proposal } = proposalState;
+  // v7.67 M3：观察轻指示（可停止）与场景摘要→短气泡（门控/同指纹去重，不自动操作）
+  const observationBridge = useObservationBridgeStatus();
+  const observationPaused = observationBridge.status?.paused === true;
+  const onObservationBubble = React.useCallback((summary: string) => {
+    showLine(summary, 6000);
+  }, [showLine]);
+  useObservationSceneResponder({
+    onBubble: onObservationBubble,
+    gates: {
+      quiet: quiet || inDnd || sleeping,
+      typing,
+      userPaused: observationPaused,
+      occupied: voiceState !== 'idle',
+    },
+    paused: observationPaused,
+  });
 
   // v7.9 Task 6：外部只读信号（meeting/game 门控与 session 失效）适配；无真实源时保持 false。
   const indicatorSessionKey = deriveIndicatorSessionKey(approachAttention.snapshot, approachAttention.generation);
@@ -192,6 +210,11 @@ export function PetStage({
           onCancel={() => approachIndicator.cancel('user-cancelled')}
         />
       )}
+      {/* v7.67 M3：观察中轻指示（不抢焦点、不拦截鼠标；执行中可停止） */}
+      <PetObservationIndicator
+        active={observationBridge.status?.observing === true}
+        onStop={observationBridge.stop}
+      />
       {/* v5.7：连续输入指示（Live2D/VRM 都可见；安静模式隐藏） */}
       <PetStageTypingIndicator typing={typing} quiet={quiet} topPx={typingTopPx} scale={overlayScale} />
       {proposal.proposal && (

@@ -22,6 +22,8 @@ export const OBSERVATION_ANALYZE_MAX_BODY_BYTES = OBSERVATION_FRAME_BASE64_MAX_L
 export const OBSERVATION_ANALYZE_TIMEOUT_MS = 30_000;
 /** 内部观察分析端点路径（desktop main 调用；不走公开 token 断言） */
 export const INTERNAL_OBSERVATION_ANALYZE_PATH = '/api/internal/v1/observation/analyze';
+/** v7.67 M3：内部清理短 TTL 场景 store 端点（暂停/清除/关闭/停止时调用） */
+export const INTERNAL_OBSERVATION_CLEAR_PATH = '/api/internal/v1/observation/clear';
 
 const OBSERVATION_FRAME_EDGE_MAX = 16_384;
 const OBSERVATION_FRAME_SOURCE_EDGE_MAX = 32_768;

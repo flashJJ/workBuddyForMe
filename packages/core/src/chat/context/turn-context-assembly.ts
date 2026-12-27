@@ -10,6 +10,7 @@ import { safeRecallEvent } from '../../memory/turn-memory';
 import type { OrchestratorEvent } from '../base/types';
 import { createSettingsService, resolveGlobalAppendPrompt } from '../../services/settings/settings-service';
 import { buildEmotionStateBlock, EMOTION_DIRECTIVE_BLOCK } from '../../emotion/index';
+import { buildObservationSceneBlock } from '../../observation/prompt';
 import { loadTurnHistory } from './assembly/history';
 import { assemblePromptBlocks } from './assembly/prompt';
 import { assembleTurnMessages } from './assembly/tools';
@@ -139,6 +140,8 @@ export async function* prepareTurnContext(
   });
   const lastCompletionTokens =
     conversations.lastAssistantUsage(conversationId)?.completionTokens ?? null;
+  // v7.67 M3：短 TTL 观察摘要仅用于用户追问引用；ops 指挥模式不注入
+  const observationBlock = opsChat ? null : buildObservationSceneBlock(deps.observationScene?.() ?? null);
   const assembled = assembleTurnMessages({
     runtime,
     assistant: chatAssistant,
@@ -175,6 +178,7 @@ export async function* prepareTurnContext(
     operatorBlock: blocks.operatorBlock,
     operatorSearchBlock: blocks.operatorSearchBlock,
     cardNickname: blocks.cardNickname,
+    observationBlock,
   });  const { outgoing, budgetStats } = assembled;
   if (budgetStats) {
     await recordBudgetSpan(budgetStats, traceParent);

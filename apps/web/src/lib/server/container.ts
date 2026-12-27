@@ -66,8 +66,7 @@ import { createRunGraphService, createSessionExportService, createSessionLogServ
 import { createRecoveredBranchService } from '@wbfm/core/branch';
 import { createCapabilityCatalog } from '@wbfm/core/capabilities';
 import { createAuditService } from '@wbfm/core/governance';
-import type { ServiceContainer } from './container-types';
-export type { ServiceContainer };
+import type { ServiceContainer } from './container-types'; import { getRecentObservationScene } from './observation/scene-store'; export type { ServiceContainer };
 /**
  * dev 模式下 Next 按需编译/HMR 会重新求值本模块，模块级 container 会重置为 null，
  * 导致 SSE 长连接持有旧 flowRunner（含人工等待器）而 POST 路由拿到新实例。
@@ -105,7 +104,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   const skills = createSkillService({ db }); const breakers = createToolBreaker();
   const taskGrants = createTaskGrantRegistry();
   const search = createSearchService({ db, cipher });
-  const deps: ServiceDeps = { db, cipher, search, mcp, permissions, confirmations, approvals, skills, breakers, taskGrants };
+  const deps: ServiceDeps = { db, cipher, search, mcp, permissions, confirmations, approvals, skills, breakers, taskGrants, observationScene: () => getRecentObservationScene() };
   const motionsService = createMotionService(db);
   deps.pet = createPetServerBridge(db, motionsService);
   const attachments = createAttachmentService(deps); deps.artifacts = attachments; deps.audit = audit;

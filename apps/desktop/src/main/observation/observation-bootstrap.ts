@@ -12,7 +12,11 @@ import { OBSERVATION_IPC_CHANNELS, registerObservationIpc } from './bridge';
 import type { ObservationRect } from './contracts';
 import { createElectronObservationCapture } from './electron-capture';
 import { createObservationRuntime, type ObservationRuntime } from './runtime';
-import { sendObservationAnalyze, type ObservationAnalyzeTransportOptions } from './transport';
+import {
+  sendObservationAnalyze,
+  sendObservationClear,
+  type ObservationAnalyzeTransportOptions,
+} from './transport';
 
 export interface ObservationBootstrapDeps {
   getPetManager: () => PetManager | null;
@@ -59,6 +63,12 @@ export function startObservationBootstrap(
         if (!win.isDestroyed()) win.webContents.send(OBSERVATION_IPC_CHANNELS.statusEvent, status);
       }
     },
+    onScene: (event) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) win.webContents.send(OBSERVATION_IPC_CHANNELS.sceneEvent, event);
+      }
+    },
+    onInvalidate: () => { void sendObservationClear(transportOptions); },
   });
   const unregister = registerObservationIpc({ ipc: ipcMain, runtime });
   return {

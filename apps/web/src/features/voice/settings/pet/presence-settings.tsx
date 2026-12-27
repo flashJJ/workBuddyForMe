@@ -9,6 +9,7 @@ import { PetRoamingSettings } from './roaming-settings';
 import { PetWindowEdgeSettings } from './window-edge-settings';
 import { PetObservationSettings } from './observation-settings';
 import { useObservationStatus } from './observation/use-observation-status';
+import { buildObservationArmSettings } from '@wbfm/shared/observation';
 
 interface Props {
   settings: VoiceSettings;
@@ -19,6 +20,22 @@ interface Props {
 export function PetPresenceSettings({ settings, onPatch }: Props) {
   const { t } = useI18n();
   const observationStatus = useObservationStatus();
+  const observationBridge = typeof window === 'undefined' ? undefined : window.wbfm?.observation;
+  const onObservationPause = observationBridge
+    ? () => {
+      const action = observationStatus.paused ? observationBridge.resume() : observationBridge.pause();
+      void action.catch(() => { /* 忽略：主进程未就绪或纯 Web 环境 */ });
+    }
+    : undefined;
+  const onObservationClear = observationBridge
+    ? () => { void observationBridge.clear().catch(() => { /* 忽略：主进程未就绪或纯 Web 环境 */ }); }
+    : undefined;
+  const onObservationOnce = observationBridge
+    ? () => {
+      void observationBridge.observeOnce(buildObservationArmSettings(settings))
+        .catch(() => { /* 忽略：主进程未就绪或纯 Web 环境 */ });
+    }
+    : undefined;
   const [scale, setScale] = React.useState(settings.petScale ?? 1);
   const [opacity, setOpacity] = React.useState(settings.petOpacity ?? 1);
   React.useEffect(() => setScale(settings.petScale ?? 1), [settings.petScale]);
@@ -178,7 +195,14 @@ export function PetPresenceSettings({ settings, onPatch }: Props) {
       </div>
       <PetRoamingSettings settings={settings} onPatch={onPatch} />
       <PetWindowEdgeSettings />
-      <PetObservationSettings settings={settings} onPatch={onPatch} status={observationStatus} />
+      <PetObservationSettings
+        settings={settings}
+        onPatch={onPatch}
+        status={observationStatus}
+        onPause={onObservationPause}
+        onClear={onObservationClear}
+        onObserveOnce={onObservationOnce}
+      />
     </>
   );
 }

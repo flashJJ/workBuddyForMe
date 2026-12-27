@@ -26,6 +26,7 @@ export {
 // v7.67 M2：内部观察分析端点装配器（desktop main 持内部凭证上传内存帧；路由层注入服务容器分析器）
 export {
   createObservationAnalyzeHandler,
+  createObservationClearHandler,
   type ObservationAnalyzeDeps,
   type ObservationAnalyzeHandler,
 } from './observation-analyze';
