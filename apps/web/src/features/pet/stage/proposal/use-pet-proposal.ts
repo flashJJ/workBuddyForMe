@@ -27,6 +27,8 @@ export interface UsePetProposalOptions {
   blocked: boolean;
   availability: ProposalAvailability;
   playableScene?: ProposalSceneInfo | null;
+  /** v7.67 M4：观察建议（仅只读征询卡） */
+  observation?: { summary: string; suggestionText: string } | null;
   /** v7.12 Task 4：角色圣经 + 人生之书情境；提供时按 Life Director 本地评分排序 */
   life?: ProposalLifeContext | null;
   /** 用户点“好呀”后执行；错误由执行器自行提示 */
@@ -108,6 +110,7 @@ export function usePetProposal(options: UsePetProposalOptions): PetProposalHandl
     const all = buildProposalCandidates({
       availability: current.availability,
       playableScene: current.playableScene ?? null,
+      observation: current.observation ?? null,
     });
     return filterAvailableProposalCandidates(all, availableAtRef.current, readNow());
   }, [readNow]);

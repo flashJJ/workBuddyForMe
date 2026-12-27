@@ -15,7 +15,8 @@ export type ProposalActionId =
   | 'desire-share'
   | 'chat-invite'
   | 'builtin-eat'
-  | 'builtin-fat';
+  | 'builtin-fat'
+  | 'observation-followup';
 
 export interface ProposalActionMeta {
   id: ProposalActionId;
@@ -36,6 +37,7 @@ export const PROPOSAL_ACTION_IDS: readonly ProposalActionId[] = [
   'chat-invite',
   'builtin-eat',
   'builtin-fat',
+  'observation-followup',
 ];
 
 export const PROPOSAL_ACTION_META: Record<ProposalActionId, ProposalActionMeta> = {
@@ -75,6 +77,11 @@ export const PROPOSAL_ACTION_META: Record<ProposalActionId, ProposalActionMeta> 
     id: 'builtin-fat', weight: 8, cooldownMs: 120_000, declineCooldownMs: 300_000,
     messageKey: 'pet.proposal.askFat',
   },
+  // v7.67 M4：观察建议的只读征询（复用征询卡，不自动操作/不触碰写通道）
+  'observation-followup': {
+    id: 'observation-followup', weight: 10, cooldownMs: 60_000, declineCooldownMs: 120_000,
+    messageKey: 'pet.proposal.askObservation',
+  },
 };
 
 export interface ProposalSceneInfo {
@@ -106,11 +113,25 @@ export interface ProposalLifeContext {
 export function buildProposalCandidates(input: {
   availability: ProposalAvailability;
   playableScene?: ProposalSceneInfo | null;
+  /** v7.67 M4：观察摘要建议（仅只读征询卡参数，不含原文标题/路径） */
+  observation?: { summary: string; suggestionText: string } | null;
 }): ProposalCandidate[] {
   const out: ProposalCandidate[] = [];
   for (const id of PROPOSAL_ACTION_IDS) {
     if (input.availability[id] !== true) continue;
     const meta = PROPOSAL_ACTION_META[id];
+    if (id === 'observation-followup') {
+      const observation = input.observation;
+      if (!observation) continue;
+      out.push({
+        ...meta,
+        params: {
+          summary: observation.summary.slice(0, 80),
+          suggestion: observation.suggestionText.slice(0, 80),
+        },
+      });
+      continue;
+    }
     if (id === 'scene-play') {
       const scene = input.playableScene;
       if (!scene) continue;
@@ -135,8 +156,13 @@ export function orderProposalCandidates(
   life?: ProposalLifeContext | null,
 ): ProposalCandidate[] {
   if (life) {
+    // v7.67 M4：观察建议不属于人生动作目录，不参与 Life Director 排序，追加在排序结果之后
+    const lifeCandidates = candidates.filter((candidate) => candidate.id !== 'observation-followup');
     const ranked = rankLifeActions(
-      candidates.map((candidate) => ({ id: candidate.id, baseWeight: candidate.weight })),
+      lifeCandidates.map((candidate) => ({
+        id: candidate.id as Parameters<typeof rankLifeActions>[0][number]['id'],
+        baseWeight: candidate.weight,
+      })),
       life.bible,
       life.signals,
     );
@@ -151,6 +177,7 @@ export function orderProposalCandidates(
         lifeReasons: item.reasons.map((reason) => reason.code),
       });
     }
+    out.push(...candidates.filter((candidate) => candidate.id === 'observation-followup'));
     return out;
   }
   const pool = candidates.slice();

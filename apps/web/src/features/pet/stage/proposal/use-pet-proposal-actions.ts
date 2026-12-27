@@ -109,6 +109,11 @@ export function usePetProposalActions(
           current.showLine(current.t('pet.proposal.sceneFallback'), 2800);
         }
         return;
+      case 'observation-followup':
+        // v7.67 M4：观察建议仅只读回应，不自动操作、不进入写通道/桌面执行器
+        current.showLine(current.t('pet.proposal.observationFollowupAck'), 2800);
+        current.flashExpression?.('joy', 900);
+        return;
     }
   }, []);
 }

@@ -25,25 +25,26 @@ describe('usePetObservation（v7.67 M3 场景事件→气泡）', () => {
     if (window.wbfm) delete window.wbfm.observation;
   });
 
-  it('单次→摘要→气泡：事件到达触发一次气泡，同指纹重复不刷屏；低重要度静默', () => {
+  it('单次→摘要→气泡：事件到达触发一次表现，同指纹重复不刷屏；低重要度静默', () => {
     let sceneListener: ((event: ObservationSceneEvent) => void) | null = null;
     const bridge: Partial<WbfmObservationBridge> = {
       onScene: (cb) => { sceneListener = cb; return () => { sceneListener = null; }; },
     };
     window.wbfm = { ...window.wbfm, observation: bridge as WbfmObservationBridge };
-    const onBubble = vi.fn();
+    const onSurfaced = vi.fn();
     const { unmount } = renderHook(() => useObservationSceneResponder({
-      onBubble,
+      onSurfaced,
       gates: {},
       paused: false,
     }));
     act(() => { sceneListener?.({ scene: scene(), trigger: 'user_once' }); });
-    expect(onBubble).toHaveBeenCalledTimes(1);
-    expect(onBubble).toHaveBeenCalledWith('用户在表格里维护数据');
+    expect(onSurfaced).toHaveBeenCalledTimes(1);
+    expect(onSurfaced.mock.calls[0]![0].summary).toBe('用户在表格里维护数据');
+    expect(onSurfaced.mock.calls[0]![1]).toBe('user_once');
     act(() => { sceneListener?.({ scene: scene({ at: Date.now() }), trigger: 'scheduled' }); });
-    expect(onBubble).toHaveBeenCalledTimes(1);
+    expect(onSurfaced).toHaveBeenCalledTimes(1);
     act(() => { sceneListener?.({ scene: scene({ at: Date.now(), salience: 'low', fingerprint: 'obs:low' }), trigger: 'scheduled' }); });
-    expect(onBubble).toHaveBeenCalledTimes(1);
+    expect(onSurfaced).toHaveBeenCalledTimes(1);
     unmount();
     expect(sceneListener).toBeNull();
   });

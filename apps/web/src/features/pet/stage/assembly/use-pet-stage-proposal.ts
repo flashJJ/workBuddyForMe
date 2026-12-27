@@ -11,6 +11,8 @@ import type { PetStagePerformance } from './use-pet-stage-performance';
 interface PetStageProposalInput {
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
   showLine: (text: string, durationMs: number) => void;
+  /** v7.67 M4：观察建议（只读征询卡；无建议/无场景时为空） */
+  observationSuggestion?: { summary: string; suggestionText: string } | null;
 }
 
 /**
@@ -20,7 +22,7 @@ interface PetStageProposalInput {
 export function usePetStageProposal(
   base: PetStageFoundation,
   perf: PetStagePerformance,
-  { t, showLine }: PetStageProposalInput,
+  { t, showLine, observationSuggestion }: PetStageProposalInput,
 ) {
   const {
     modelId, voiceState, relationshipLevel, mood, settings, quiet, sleeping, inDnd,
@@ -59,10 +61,12 @@ export function usePetStageProposal(
       'chat-invite': true,
       'builtin-eat': scriptReady,
       'builtin-fat': scriptReady,
+      'observation-followup': Boolean(observationSuggestion),
     },
     playableScene: playableScene
       ? { id: playableScene.id, title: generated.sceneMeta?.[playableScene.id]?.theme ?? null }
       : null,
+    observation: observationSuggestion ?? null,
     execute: executeProposal,
     onDeclined: () => showLine(t('pet.proposal.declinedAck'), 2400),
     onDecision: (event) => {

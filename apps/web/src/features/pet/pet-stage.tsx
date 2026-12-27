@@ -27,6 +27,13 @@ import { PetStageHitLayers } from './stage/assembly/pet-stage-hit-layers';
 import { PetStageSpeechOverlays, PetStageTypingIndicator } from './stage/assembly/pet-stage-overlays';
 import { PetObservationIndicator } from './stage/observation/observation-indicator';
 import { useObservationBridgeStatus, useObservationSceneResponder } from './observation/use-pet-observation';
+import {
+  buildObservationHighlight,
+  buildObservationPresentation,
+  type ObservationHighlight,
+  type ObservationPresentationProposal,
+} from './observation/observation-presentation';
+import type { ObservationSceneSummary } from '@wbfm/shared/schemas';
 import type { PetStageProps } from './stage/assembly/pet-stage-props';
 
 /**
@@ -61,6 +68,7 @@ export function PetStage({
   const {
     settings, quiet, bridge, controllerRef, sleeping, externalAttentionTarget, devAttentionTarget,
     getAttentionView, generated, onScriptPanelRect, onMotionMenuRect, onProposalRect, inDnd, pseudoRect,
+    voiceSettings,
   } = base;
   const overlayScale = resolvePetOverlayScale(pseudoRect);
   const overlayTopInset = PET_SCRIPT_ENABLED ? 28 : 0;
@@ -95,27 +103,30 @@ export function PetStage({
   const { workVisible } = work;
   const perf = usePetStagePerformance(base, work, { t, showLine, showPerformanceLine, clearPerformanceLine });
   const { presenceState, typing } = perf;
-  const proposalState = usePetStageProposal(base, perf, { t, showLine });
+  const [observationSuggestion, setObservationSuggestion] = React.useState<ObservationPresentationProposal | null>(null);
+  const [observationHighlight, setObservationHighlight] = React.useState<ObservationHighlight | null>(null);
+  const proposalState = usePetStageProposal(base, perf, { t, showLine, observationSuggestion });
   const interaction = usePetStageInteraction(base, perf, proposalState, {
     t, showLine, clearLocalLine, clearPerformanceLine, voiceResetRevision, onApproachUserTakeover,
   });
-  const { proposal } = proposalState;
-  // v7.67 M3：观察轻指示（可停止）与场景摘要→短气泡（门控/同指纹去重，不自动操作）
+  const { proposal, offerProposal } = proposalState;
+  // v7.67 M3/M4：观察轻指示（可停止）+ 深度回应计划（轻注意→指向/高亮→接近/注视→短气泡/提案卡）
   const observationBridge = useObservationBridgeStatus();
   const observationPaused = observationBridge.status?.paused === true;
-  const onObservationBubble = React.useCallback((summary: string) => {
-    showLine(summary, 6000);
-  }, [showLine]);
-  useObservationSceneResponder({
-    onBubble: onObservationBubble,
-    gates: {
-      quiet: quiet || inDnd || sleeping,
-      typing,
-      userPaused: observationPaused,
-      occupied: voiceState !== 'idle',
-    },
-    paused: observationPaused,
-  });
+  const roamingAllowed = voiceSettings?.petRoamingEnabled === true && typeof bridge?.requestRoamingNow === 'function';
+  const onObservationSurfaced = React.useCallback((scene: ObservationSceneSummary) => {
+    const plan = buildObservationPresentation(scene, { roamingAllowed });
+    if (!plan) return;
+    const controller = controllerRef.current as { flashExpression?: (tag: 'joy', durationMs: number) => void } | null;
+    controller?.flashExpression?.('joy', 900);
+    setObservationHighlight(plan.highlight ? buildObservationHighlight(scene, t('voiceObservation.highlightLabel')) : null);
+    if (plan.approach === 'approach') {
+      const requestRoam = bridge?.requestRoamingNow;
+      if (requestRoam) void requestRoam().catch(() => { /* 忽略：接近失败不阻断短气泡 */ });
+    }
+    showLine(plan.bubble, 6000);
+    setObservationSuggestion(plan.proposal);
+  }, [roamingAllowed, bridge, controllerRef, showLine, t]);
 
   // v7.9 Task 6：外部只读信号（meeting/game 门控与 session 失效）适配；无真实源时保持 false。
   const indicatorSessionKey = deriveIndicatorSessionKey(approachAttention.snapshot, approachAttention.generation);
@@ -161,6 +172,28 @@ export function PetStage({
       : null, bridge);
     return () => { reportPetUiRect('target-confirm-prompt', null, bridge); };
   }, [approachIndicator.view?.promptVisible, approachIndicator.promptPlacement, bridge]);
+  useObservationSceneResponder({
+    onSurfaced: onObservationSurfaced,
+    gates: {
+      quiet: quiet || inDnd || sleeping,
+      typing,
+      privacy: (voiceSettings?.petPrivacyMode ?? 'off') !== 'off',
+      meeting: meetingWorkActive || externalIndicator.gateSignals.meeting,
+      userPaused: observationPaused,
+      occupied: voiceState !== 'idle' || typing || Boolean(proposal.proposal) || Boolean(approachIndicator.view),
+    },
+    paused: observationPaused,
+  });
+  React.useEffect(() => {
+    if (!observationSuggestion) return;
+    offerProposal();
+  }, [observationSuggestion, offerProposal]);
+  React.useEffect(() => {
+    if (!observationHighlight) return;
+    if (quiet || sleeping) { setObservationHighlight(null); return; }
+    const timer = window.setTimeout(() => setObservationHighlight(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [observationHighlight, quiet, sleeping]);
 
   return (
     <div
@@ -209,6 +242,10 @@ export function PetStage({
           onReselect={approachIndicator.reselect}
           onCancel={() => approachIndicator.cancel('user-cancelled')}
         />
+      )}
+      {/* v7.67 M4：观察目标复用 v7.9 只读高亮层标签（无可靠投影时仅标签，不伪造坐标/框） */}
+      {observationHighlight && !approachIndicator.view && (
+        <TargetHighlightLayer view={observationHighlight.view} geometry={observationHighlight.geometry} />
       )}
       {/* v7.67 M3：观察中轻指示（不抢焦点、不拦截鼠标；执行中可停止） */}
       <PetObservationIndicator

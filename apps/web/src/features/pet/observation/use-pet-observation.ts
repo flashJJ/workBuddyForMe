@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import type { ObservationDesktopStatus, ObservationSceneEvent } from '@wbfm/shared/observation';
+import type { ObservationSceneSummary } from '@wbfm/shared/schemas';
 import { observationSceneStore } from './observation-scene-store';
 import { createObservationResponder, type ObservationResponderGates } from './observation-responder';
 
@@ -30,11 +31,11 @@ export function useObservationBridgeStatus(): {
 }
 
 /**
- * v7.67 M3：接收主进程场景事件 → 写入短 TTL store → 门控后展示短气泡。
- * 同一指纹冷却期不重复刷屏；暂停/卸载清理 store 与冷却状态。
+ * v7.67 M3/M4：接收主进程场景事件 → 写入短 TTL store → 门控后触发深度回应表现。
+ * 同一指纹冷却期不重复刷屏；显式单次请求绕过冷却但仍受让位门控；暂停/卸载清理 store 与冷却状态。
  */
 export function useObservationSceneResponder(input: {
-  onBubble: (summary: string) => void;
+  onSurfaced: (scene: ObservationSceneSummary, trigger: 'scheduled' | 'user_once') => void;
   gates: ObservationResponderGates;
   paused: boolean;
 }): void {
@@ -43,8 +44,8 @@ export function useObservationSceneResponder(input: {
   gatesRef.current = input.gates;
   const pausedRef = React.useRef(input.paused);
   pausedRef.current = input.paused;
-  const onBubbleRef = React.useRef(input.onBubble);
-  onBubbleRef.current = input.onBubble;
+  const onSurfacedRef = React.useRef(input.onSurfaced);
+  onSurfacedRef.current = input.onSurfaced;
 
   React.useEffect(() => {
     if (!input.paused) return;
@@ -63,8 +64,9 @@ export function useObservationSceneResponder(input: {
       }
       observationSceneStore.set(scene);
       if (pausedRef.current) return;
-      const surfaced = responderRef.current.consider(scene, Date.now(), gatesRef.current);
-      if (surfaced) onBubbleRef.current(surfaced.summary);
+      const trigger = event.trigger === 'user_once' ? 'user_once' : 'scheduled';
+      const surfaced = responderRef.current.consider(scene, Date.now(), gatesRef.current, trigger);
+      if (surfaced) onSurfacedRef.current(surfaced, trigger);
     });
     return () => {
       off();
