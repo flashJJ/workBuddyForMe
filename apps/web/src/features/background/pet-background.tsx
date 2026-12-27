@@ -3,9 +3,10 @@
 import type { CSSProperties } from 'react';
 import { BackgroundLayer } from './background-layer';
 import { useBackground } from './hooks/use-background';
+import { PET_FRAME_PADDING, resolvePetFrameRadii } from './resolve';
 
-/** 与 PetFrameOverlay 的木相框宽度一致：背景在伪窗口内再内缩出画框 */
-const FRAME_INSET = 7;
+/** 与 PetFrameOverlay 的木相框宽度/内圆角一致：背景在伪窗口内再内缩出画框 */
+const FRAME_INSET = PET_FRAME_PADDING;
 
 export interface PetBackgroundRect {
   x: number;
@@ -26,6 +27,7 @@ export function PetBackground({ rect }: { rect?: PetBackgroundRect | null } = {}
   if (!framed) {
     return <BackgroundLayer view={view} testId="pet-background" className="absolute inset-0" />;
   }
+  const { inner: innerRadius } = resolvePetFrameRadii(rect?.width ?? null);
   if (rect && rect.width > 0 && rect.height > 0) {
     const style: CSSProperties = {
       position: 'absolute',
@@ -33,12 +35,13 @@ export function PetBackground({ rect }: { rect?: PetBackgroundRect | null } = {}
       top: rect.y + FRAME_INSET,
       width: Math.max(0, rect.width - FRAME_INSET * 2),
       height: Math.max(0, rect.height - FRAME_INSET * 2),
+      borderRadius: innerRadius,
     };
     return (
       <BackgroundLayer
         view={view}
         testId="pet-background"
-        className="overflow-hidden rounded-[15px]"
+        className="overflow-hidden"
         style={style}
       />
     );
@@ -47,7 +50,8 @@ export function PetBackground({ rect }: { rect?: PetBackgroundRect | null } = {}
     <BackgroundLayer
       view={view}
       testId="pet-background"
-      className="absolute inset-[7px] rounded-[15px]"
+      className="absolute inset-[7px] overflow-hidden"
+      style={{ borderRadius: innerRadius }}
     />
   );
 }

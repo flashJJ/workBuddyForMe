@@ -4,6 +4,7 @@ import * as React from 'react';
 import type { PetVoiceState } from '@wbfm/shared/pet';
 import { PetWorkBubble } from '../../pet-work-bubble';
 import { PetSubtitleBubble } from '../pet-subtitle-bubble';
+import { resolvePetOverlayScale, type PetStageRect } from '../content-box';
 import { resolvePetSubtitle } from '../subtitle';
 import type { PetStageWork } from './use-pet-stage-work';
 
@@ -16,16 +17,21 @@ interface PetStageSpeechOverlaysProps {
   performanceLine: string;
   line: string;
   workVisible: boolean;
-  /** 伪窗口顶部 Y（真实窗口坐标）；提供时工作/字幕气泡锚在伪窗口内 */
-  anchorTopPx?: number;
+  /** 真机修复：伪窗口矩形；气泡锚定+宽度/字号同步随假窗口缩放 */
+  pseudoRect: PetStageRect;
+  /** 真机修复：顶部预留（开发态剧本按钮占位），避免气泡与小档位剧本按钮重叠 */
+  topInset?: number;
 }
 
 /** v7.35 M2：从 PetStage 纯搬运外迁的工作气泡与字幕气泡（渲染条件与优先级不变） */
 export function PetStageSpeechOverlays({
-  quiet, work, reduceMotion, voiceState, subtitle, performanceLine, line, workVisible, anchorTopPx,
+  quiet, work, reduceMotion, voiceState, subtitle, performanceLine, line, workVisible, pseudoRect, topInset = 0,
 }: PetStageSpeechOverlaysProps) {
-  const workTop = anchorTopPx !== undefined ? anchorTopPx + 2 : undefined;
-  const subtitleTop = anchorTopPx !== undefined ? anchorTopPx + (workVisible ? 40 : 4) : undefined;
+  const hasBox = pseudoRect.width > 0 && pseudoRect.height > 0;
+  const scale = resolvePetOverlayScale(pseudoRect);
+  const inset = Math.max(0, Math.round(topInset));
+  const workTop = hasBox ? pseudoRect.y + inset + 2 : undefined;
+  const subtitleTop = hasBox ? pseudoRect.y + inset + Math.round((workVisible ? 40 : 4) * scale) : undefined;
   return (
     <>
       {!quiet && (
@@ -36,6 +42,7 @@ export function PetStageSpeechOverlays({
           connected={work.workConnected}
           reduceMotion={reduceMotion}
           topPx={workTop}
+          bounds={pseudoRect}
         />
       )}
       {/* 字幕气泡：朗读中优先显示朗读字幕（避免摸头/低语短句与语音内容错位），空闲时本地短句优先；安静模式隐藏 */}
@@ -50,6 +57,7 @@ export function PetStageSpeechOverlays({
         voiceState={voiceState}
         shifted={workVisible}
         topPx={subtitleTop}
+        bounds={pseudoRect}
       />
     </>
   );

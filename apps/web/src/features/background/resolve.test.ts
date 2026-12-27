@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BACKGROUND_SETTINGS, type BackgroundConfig } from '@wbfm/shared/schemas';
-import { mergeBackgroundConfig, resolveBackground } from './resolve';
+import { mergeBackgroundConfig, resolveBackground, resolvePetFrameRadii } from './resolve';
 
 const config = (source: BackgroundConfig['source']): BackgroundConfig => ({
   source,
@@ -86,5 +86,14 @@ describe('v4.4 M4 背景解析', () => {
     expect(resolveBackground(DEFAULT_BACKGROUND_SETTINGS.stage, { files, wallpapers })).toEqual({
       kind: 'none',
     });
+  });
+
+  it('v7.65 真机修复：相框内圆角随伪窗口宽度变化，背景与木框同源不再留圆角间隙', () => {
+    // lg 伪窗口约 419px：外 22 / 内 15（与旧固定值一致）
+    expect(resolvePetFrameRadii(419)).toEqual({ outer: 22, inner: 15 });
+    // 小档伪窗口约 158px：内圆角 6，背景必须跟随而不是固定 15
+    expect(resolvePetFrameRadii(158)).toEqual({ outer: 13, inner: 6 });
+    expect(resolvePetFrameRadii(200)).toEqual({ outer: 17, inner: 10 });
+    expect(resolvePetFrameRadii(null)).toEqual({ outer: 22, inner: 15 });
   });
 });

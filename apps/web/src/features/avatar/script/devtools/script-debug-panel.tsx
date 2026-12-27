@@ -40,6 +40,8 @@ export interface ScriptDebugPanelProps {
   onToggleSchedule?: (enabled: boolean) => void;
   /** 真机修复：桌宠伪窗口矩形；提供时按钮/面板锚在伪窗口右上角而非真实 Electron 窗远角 */
   bounds?: { x: number; y: number; width: number; height: number } | null;
+  /** 真机修复：浮层统一缩放（随伪窗口大小）；面板宽度/字号同步收敛，不再越出真实窗被截取 */
+  uiScale?: number;
 }
 
 export function ScriptDebugPanel({
@@ -54,6 +56,7 @@ export function ScriptDebugPanel({
   schedule,
   onToggleSchedule,
   bounds,
+  uiScale,
 }: ScriptDebugPanelProps) {
   const [api, setApi] = React.useState<PetScriptDebugApi | null>(null);
   const [, setVersion] = React.useState(0);
@@ -118,6 +121,11 @@ export function ScriptDebugPanel({
   const logs = api.log.slice(-LOG_LIMIT).reverse();
 
   const hasBounds = Boolean(bounds && bounds.width > 0 && bounds.height > 0);
+  const scale = typeof uiScale === 'number' && uiScale > 0 ? uiScale : 1;
+  const fontPx = Math.max(8.5, Math.round(10 * scale * 10) / 10);
+  const panelStyle = hasBounds && bounds
+    ? { width: Math.max(96, Math.min(256, bounds.width - 8)), maxHeight: Math.max(120, bounds.height - 8), fontSize: fontPx }
+    : undefined;
   const anchorStyle = hasBounds && bounds
     ? {
         position: 'absolute' as const,
@@ -146,6 +154,7 @@ export function ScriptDebugPanel({
         type="button"
         onClick={() => setOpen(true)}
         className={`pointer-events-auto ${positionClass} z-50 rounded-md border border-white/15 bg-neutral-900/95 px-2 py-1 font-mono text-[10px] text-neutral-200 shadow-lg hover:bg-neutral-800`}
+        style={{ fontSize: fontPx }}
       >
         剧本 {active.length > 0 ? `· ${active.length} 活跃` : ''}
       </button>,
@@ -156,9 +165,9 @@ export function ScriptDebugPanel({
     <div
       ref={setRoot}
       className={`pointer-events-auto ${positionClass} z-50 max-h-[55vh] w-64 overflow-auto rounded-md border border-white/15 bg-neutral-900/95 p-2 font-mono text-[10px] text-neutral-200 shadow-lg`}
-      style={hasBounds && bounds ? { maxHeight: Math.max(120, bounds.height - 8) } : undefined}
+      style={panelStyle ?? { fontSize: fontPx }}
     >
-      <div className="mb-1 flex items-center justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-white">剧本</span>
         <span className="flex items-center gap-2 text-neutral-400">
           活跃 {active.length} / {api.scenes.length}
@@ -179,8 +188,8 @@ export function ScriptDebugPanel({
       </div>
 
       {onGenerate && (
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={onGenerate}

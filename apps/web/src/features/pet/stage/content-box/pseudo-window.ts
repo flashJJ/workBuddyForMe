@@ -78,7 +78,7 @@ export function resolvePetPseudoWindow(
   return { x, y, width, height };
 }
 
-/** 归一化可见内容框（0..1）供主进程漫游边缘判定；非法返回 null */
+/** 归一化矩形（0..1）；非法返回 null */
 export function normalizePetContentRect(
   modelRect: AvatarScreenRect | null | undefined,
   viewport: { width: number; height: number },
@@ -95,4 +95,40 @@ export function normalizePetContentRect(
   const height = bottom - top;
   if (!(width > 1) || !(height > 1)) return null;
   return { x: left / vw, y: top / vh, width: width / vw, height: height / vh };
+}
+
+/**
+ * 真机修复：漫游边缘回弹以「伪窗口（可见画框）」为边，而不是可见 VRM 包围盒。
+ * 否则回弹停住后画框/假窗口与屏幕边之间还会剩下一圈空隙。
+ */
+export function normalizePetPseudoWindow(
+  viewport: { width: number; height: number },
+  modelRect: AvatarScreenRect | null | undefined,
+): { x: number; y: number; width: number; height: number } | null {
+  const pseudo = resolvePetPseudoWindow(viewport, modelRect);
+  if (!(pseudo.width > 0) || !(pseudo.height > 0)) return null;
+  return normalizePetContentRect(pseudo, viewport);
+}
+
+/** 浮层（气泡/征询卡/剧本面板/动效菜单）统一缩放基准：lg 伪窗口宽约 420px */
+export const PET_OVERLAY_BASE_WIDTH = 420;
+export const PET_OVERLAY_MIN_SCALE = 0.62;
+export const PET_OVERLAY_MAX_SCALE = 1.1;
+
+/** 由伪窗口尺寸求浮层缩放（小档位锁定 0.62 保底可读；无尺寸回落 1） */
+export function resolvePetOverlayScale(
+  rect: Pick<PetStageRect, 'width' | 'height'> | null | undefined,
+): number {
+  const width = rect?.width ?? 0;
+  if (!(width > 0)) return 1;
+  return clamp(width / PET_OVERLAY_BASE_WIDTH, PET_OVERLAY_MIN_SCALE, PET_OVERLAY_MAX_SCALE);
+}
+
+/** 浮层文字/间距像素随伪窗口缩放并保底，避免小档位固定 px 撑破假窗口 */
+export function petOverlayPx(
+  basePx: number,
+  rect: Pick<PetStageRect, 'width' | 'height'> | null | undefined,
+  minPx = 1,
+): number {
+  return Math.max(minPx, Math.round(basePx * resolvePetOverlayScale(rect) * 10) / 10);
 }

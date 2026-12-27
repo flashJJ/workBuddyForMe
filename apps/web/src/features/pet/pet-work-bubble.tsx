@@ -3,6 +3,7 @@
 import * as React from 'react';
 import type { PetWorkBase, PetWorkView } from '@wbfm/shared';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { petOverlayPx, resolvePetOverlayScale } from './stage/content-box';
 
 export type WorkBubbleMode = 'auto' | 'always' | 'hidden';
 
@@ -37,15 +38,28 @@ interface Props {
   reduceMotion: boolean;
   /** 真机修复：按伪窗口顶部锚定 */
   topPx?: number;
+  /** 真机修复：伪窗口矩形；文字/气泡宽度随假窗口同步缩放，不越出假窗口被裁切 */
+  bounds?: { x: number; y: number; width: number; height: number } | null;
 }
 
 /**
  * v2.7 桌宠工作气泡：只读展示，不接收指针（保持点击穿透）。
  * 双击头部可用当前主运行深链回主窗。
  */
-export function PetWorkBubble({ view, mode, enabled, connected, reduceMotion, topPx }: Props) {
+export function PetWorkBubble({ view, mode, enabled, connected, reduceMotion, topPx, bounds }: Props) {
   const { t } = useI18n();
   if (!isWorkBubbleVisible(view, mode, enabled, connected)) return null;
+  const hasBounds = Boolean(bounds && bounds.width > 0 && bounds.height > 0);
+  const scale = resolvePetOverlayScale(bounds);
+  const fontSize = hasBounds ? petOverlayPx(12, bounds, 9) : undefined;
+  const smallFont = hasBounds ? petOverlayPx(10, bounds, 8) : undefined;
+  const bubbleStyle = hasBounds && bounds
+    ? {
+        maxWidth: Math.max(72, Math.round(bounds.width - 8)),
+        fontSize,
+        padding: `${Math.max(4, Math.round(6 * scale))}px ${Math.max(6, Math.round(12 * scale))}px`,
+      }
+    : undefined;
 
   const primary = view.primary;
   const sourceLabel = primary
@@ -78,28 +92,41 @@ export function PetWorkBubble({ view, mode, enabled, connected, reduceMotion, to
 
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 top-[2%] flex justify-center px-3"
-      style={topPx !== undefined ? { top: topPx } : undefined}
+      className={`pointer-events-none absolute flex justify-center ${
+        hasBounds ? 'px-1' : 'inset-x-0 top-[2%] px-3'
+      }`}
+      style={
+        hasBounds && bounds
+          ? { left: bounds.x, top: topPx ?? bounds.y + 2, width: bounds.width }
+          : topPx !== undefined ? { top: topPx } : undefined
+      }
     >
       <div
         className={`max-w-[92%] rounded-xl border border-border/60 bg-background/88 px-3 py-1.5 text-center shadow-sm backdrop-blur-sm ${
           pulse ? 'animate-pulse' : ''
         }`}
+        style={bubbleStyle}
         data-testid="pet-work-bubble"
         data-work-state={view.base}
         data-work-approvals={view.approvalCount}
       >
-        <div className="flex items-center justify-center gap-1.5 text-xs font-medium text-foreground">
+        <div className="flex items-center justify-center gap-1.5 font-medium text-foreground">
           <span className={`h-1.5 w-1.5 rounded-full ${DOT[view.base]}`} aria-hidden />
           {sourceLabel && (
-            <span className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
+            <span
+              className="rounded bg-muted px-1 py-0.5 text-muted-foreground"
+              style={smallFont ? { fontSize: smallFont } : undefined}
+            >
               {sourceLabel}
             </span>
           )}
           <span className="line-clamp-2">{headline}</span>
         </div>
         {(view.runningCount > 0 || view.approvalCount > 0) && (
-          <div className="mt-0.5 flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
+          <div
+            className="mt-0.5 flex items-center justify-center gap-2 text-muted-foreground"
+            style={smallFont ? { fontSize: smallFont } : undefined}
+          >
             {view.runningCount > 0 && (
               <span>{t('pet.work.running', { count: view.runningCount })}</span>
             )}

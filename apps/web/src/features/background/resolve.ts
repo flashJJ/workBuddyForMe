@@ -58,3 +58,17 @@ export function resolveBackground(
 
   return context.fallback === false ? NONE_BACKGROUND : BUILTIN_FALLBACK;
 }
+
+/** 木相框宽度（与背景内缩保持一致） */
+export const PET_FRAME_PADDING = 7;
+
+/**
+ * 真机修复：木相框外/内圆角由伪窗口宽度统一推导，背景层复用同一内圆角，
+ * 避免小档位相框内圆角小于背景固定 15px 在四角留下透明间隙。
+ */
+export function resolvePetFrameRadii(width?: number | null): { outer: number; inner: number } {
+  const outer = width && width > 0
+    ? Math.max(12, Math.min(22, Math.round(width * 0.085)))
+    : 22;
+  return { outer, inner: Math.max(5, outer - PET_FRAME_PADDING) };
+}

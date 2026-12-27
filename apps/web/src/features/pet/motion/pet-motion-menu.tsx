@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { MotionContentMenu, type MotionContentSelection } from '@/features/avatar';
+import { petOverlayPx, resolvePetOverlayScale } from '../stage/content-box';
 
 interface Props {
   /** 桌宠 controllerRef；VRM 支持 playBehaviorNow / playScriptMotion / playPose */
@@ -59,17 +60,24 @@ export function PetMotionMenu({ controllerRef, onRectChange, bounds }: Props) {
   );
 
   const hasBounds = Boolean(bounds && bounds.width > 0 && bounds.height > 0);
+  const scale = resolvePetOverlayScale(bounds);
+  const menuStyle = hasBounds && bounds
+    ? {
+        left: bounds.x + Math.max(2, Math.round(4 * scale)),
+        top: bounds.y + bounds.height - Math.max(2, Math.round(4 * scale)),
+        width: Math.max(96, Math.min(224, bounds.width - 8)),
+        maxHeight: Math.max(96, bounds.height - 8),
+        overflowY: 'auto' as const,
+        transform: 'translateY(-100%)',
+      }
+    : undefined;
   return (
     <div
       ref={rootRef}
       className={`pointer-events-auto ${hasBounds ? 'absolute' : 'fixed bottom-2 left-2'} z-50 w-56`}
-      style={
-        hasBounds && bounds
-          ? { left: bounds.x + 4, top: bounds.y + bounds.height - 4, transform: 'translateY(-100%)' }
-          : undefined
-      }
+      style={menuStyle}
     >
-      <MotionContentMenu onApply={apply} />
+      <MotionContentMenu onApply={apply} fontPx={hasBounds ? petOverlayPx(11, bounds, 8.5) : undefined} />
     </div>
   );
 }

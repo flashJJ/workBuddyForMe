@@ -2,9 +2,10 @@
 
 import type { CSSProperties } from 'react';
 import { useBackground } from './hooks/use-background';
+import { PET_FRAME_PADDING, resolvePetFrameRadii } from './resolve';
 
 /** 画框宽度（与背景内缩保持一致） */
-export const PET_FRAME_PADDING = 7;
+export { PET_FRAME_PADDING };
 
 export interface PetFrameRect {
   x: number;
@@ -27,8 +28,7 @@ export function PetFrameOverlay({ rect }: { rect?: PetFrameRect | null } = {}) {
   const frameStyle: CSSProperties | undefined = size
     ? { left: size.x, top: size.y, width: size.width, height: size.height }
     : undefined;
-  const outerRadius = size ? Math.max(12, Math.min(22, Math.round(size.width * 0.085))) : 22;
-  const innerRadius = Math.max(5, outerRadius - 7);
+  const { outer: outerRadius, inner: innerRadius } = resolvePetFrameRadii(size?.width ?? null);
 
   return (
     <div

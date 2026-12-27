@@ -68,4 +68,13 @@ describe('PetWorkBubble', () => {
     renderBubble({ connected: false });
     expect(screen.getByText('工作信号连接中断')).toBeInTheDocument();
   });
+
+  it('v7.65 真机修复：小档位伪窗口内工作气泡宽度/字号随假窗口收敛', () => {
+    renderBubble({ bounds: { x: 34, y: 98, width: 158, height: 194 }, topPx: 100 });
+    const bubble = screen.getByTestId('pet-work-bubble');
+    expect(bubble.style.maxWidth).toBe('150px');
+    expect(bubble.style.fontSize).toBe('9px');
+    expect(bubble.parentElement?.style.width).toBe('158px');
+    expect(bubble.parentElement?.style.left).toBe('34px');
+  });
 });

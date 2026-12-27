@@ -13,6 +13,7 @@ import {
   type IndicatorInvalidationReason,
 } from './stage/indicator';
 import { PetProposalCard } from './stage/proposal';
+import { resolvePetOverlayScale } from './stage/content-box';
 import { usePetScreenAttention } from './stage/spatial/use-pet-screen-attention';
 import { reportPetUiRect } from './stage/hit-proxy';
 import { usePetStageFoundation } from './stage/assembly/use-pet-stage-foundation';
@@ -59,7 +60,11 @@ export function PetStage({
     settings, quiet, bridge, controllerRef, sleeping, externalAttentionTarget, devAttentionTarget,
     getAttentionView, generated, onScriptPanelRect, onMotionMenuRect, onProposalRect, inDnd, pseudoRect,
   } = base;
-  const anchorTopPx = pseudoRect.width > 0 && pseudoRect.height > 0 ? pseudoRect.y : undefined;
+  const overlayScale = resolvePetOverlayScale(pseudoRect);
+  const overlayTopInset = PET_SCRIPT_ENABLED ? 28 : 0;
+  const typingTopPx = pseudoRect.width > 0 && pseudoRect.height > 0
+    ? pseudoRect.y + overlayTopInset + Math.round(48 * overlayScale)
+    : undefined;
 
   // v7.9 Task 5：approach 派生 attention 接线；modelId/sleeping/quiet 触发清理，优先级见 selector。
   const approachAttention = usePetApproachAttention({
@@ -165,7 +170,8 @@ export function PetStage({
         quiet={quiet} work={work} reduceMotion={settings?.workReduceMotion === true}
         voiceState={voiceState} subtitle={subtitle}
         performanceLine={performanceLine} line={line} workVisible={workVisible}
-        anchorTopPx={anchorTopPx}
+        pseudoRect={pseudoRect}
+        topInset={overlayTopInset}
       />
       {/* v7.9 Task 6：非拦截目标高亮与最小确认（仅 approach 会话活跃时渲染） */}
       {approachIndicator.view && (
@@ -187,7 +193,7 @@ export function PetStage({
         />
       )}
       {/* v5.7：连续输入指示（Live2D/VRM 都可见；安静模式隐藏） */}
-      <PetStageTypingIndicator typing={typing} quiet={quiet} topPx={anchorTopPx !== undefined ? anchorTopPx + 48 : undefined} />
+      <PetStageTypingIndicator typing={typing} quiet={quiet} topPx={typingTopPx} />
       {proposal.proposal && (
         <PetProposalCard
           proposal={proposal.proposal}
@@ -196,10 +202,11 @@ export function PetStage({
           onNext={proposal.next}
           onDismiss={proposal.dismiss}
           onRectChange={onProposalRect}
+          bounds={pseudoRect}
         />
       )}
       <PetMotionMenu controllerRef={controllerRef} onRectChange={onMotionMenuRect} bounds={pseudoRect} />{process.env.NEXT_PUBLIC_WBFM_MOTION_PREVIEW === '1' && <MotionPreviewOverlay controllerRef={controllerRef} />}
-      {PET_SCRIPT_ENABLED && <ScriptDebugPanel bounds={pseudoRect} onRectChange={onScriptPanelRect} onGenerate={generated.generate} generating={generated.loading} generationMessage={generated.message} usage={generated.usage} story={generated.story} schedule={generated.schedule} onToggleSchedule={generated.toggleSchedule} />}
+      {PET_SCRIPT_ENABLED && <ScriptDebugPanel bounds={pseudoRect} uiScale={overlayScale} onRectChange={onScriptPanelRect} onGenerate={generated.generate} generating={generated.loading} generationMessage={generated.message} usage={generated.usage} story={generated.story} schedule={generated.schedule} onToggleSchedule={generated.toggleSchedule} />}
     </div>
   );
 }
