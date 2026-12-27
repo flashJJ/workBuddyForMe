@@ -34,6 +34,7 @@ import {
   runConversationRename,
 } from './conversation';
 import { runAutomationRead } from './read';
+import { previewAutomationPetCommand, runAutomationPetCommand, runAutomationPetRead } from '../pet';
 import {
   previewScheduleCreate,
   previewScheduleRemove,
@@ -53,8 +54,10 @@ export function runAutomationReadCommand(
   deps: ServiceDeps,
   commandId: string,
   args: Args,
-): WbfmOpsResult | null {
-  return runAutomationRead(deps, commandId, args);
+): WbfmOpsResult | Promise<WbfmOpsResult> | null {
+  const automation = runAutomationRead(deps, commandId, args);
+  if (automation) return automation;
+  return runAutomationPetRead(deps, commandId, args);
 }
 
 export function previewAutomationCommand(
@@ -96,7 +99,7 @@ export function previewAutomationCommand(
     case 'config.set-memory':
       return previewMemorySettingsCommand(deps, commandId, args);
     default:
-      return null;
+      return previewAutomationPetCommand(deps, commandId, args);
   }
 }
 
@@ -104,7 +107,7 @@ export function runAutomationCommand(
   deps: ServiceDeps,
   commandId: string,
   args: Args,
-): WbfmOpsResult | null {
+): WbfmOpsResult | Promise<WbfmOpsResult> | null {
   switch (commandId) {
     case 'schedule.create':
       return runScheduleCreate(deps, commandId, args);
@@ -139,7 +142,7 @@ export function runAutomationCommand(
     case 'config.set-memory':
       return runMemorySettingsCommand(deps, commandId, args);
     default:
-      return null;
+      return runAutomationPetCommand(deps, commandId, args);
   }
 }
 
