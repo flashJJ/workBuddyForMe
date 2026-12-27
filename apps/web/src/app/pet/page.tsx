@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { PetStage } from '@/features/pet';
+import { PetStage, useObservationRuntime } from '@/features/pet';
 import { getPetBridge, readPetModelId, usePetBridge } from '@/features/pet/bridge';
 import { useVoiceSettings } from '@/features/voice';
 import { normalizeAvatarModelId } from '@wbfm/shared/pet';
@@ -26,6 +26,8 @@ export default function PetPage() {
   /** 设置真源兜底：主进程热替换未回执/广播延迟时，桌宠也能跟随角色切换 */
   const { settings: voiceSettings } = useVoiceSettings({ refetchInterval: 4000 });
   const settingsModelId = voiceSettings?.avatarModelId;
+  // v7.67 M2：桌宠存活期间按设置武装观察运行时；关闭/设置关闭/退出即拆除
+  useObservationRuntime(voiceSettings);
 
   React.useEffect(() => {
     // 水合后再打一次标，防止首帧/React 调和期间丢失 data-pet 而露出主题底色

@@ -29,6 +29,8 @@ export * from './bridges/background';
 export * from './utils/index';
 // v2.0 M3 系统事件感知桥（powerMonitor ↔ renderer）
 export * from './awareness';
+// v7.67 M2 桌面观察运行时桥（主进程调度 ↔ renderer 武装）
+export * from './bridges/observation';
 export * from './command';
 export * from './version';
 export * from './i18n/index';

@@ -20,6 +20,7 @@ export * from './story-line/index';
 export * from './emotion/index';
 export * from './tools/index';
 export * from './computer/index';
+export * from './observation/index';
 export * from './mcp/index';
 export * from './serving/index';
 export * from './skills/index';

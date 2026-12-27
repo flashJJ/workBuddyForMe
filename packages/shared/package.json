@@ -103,6 +103,12 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./observation": {
+      "types": "./src/bridges/observation.ts",
+      "development": "./src/bridges/observation.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
     "./dialog": {
       "types": "./src/dialog.ts",
       "development": "./src/dialog.ts",

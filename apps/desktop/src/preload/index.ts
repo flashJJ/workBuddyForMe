@@ -10,6 +10,7 @@ import type { WbfmStageBridge } from '@wbfm/shared/stage';
 import type { WbfmUpdaterBridge } from '@wbfm/shared/updater';
 import type { WbfmNotifyBridge } from '@wbfm/shared/notify';
 import type { WbfmAwarenessBridge } from '@wbfm/shared/awareness';
+import type { WbfmObservationBridge } from '@wbfm/shared/observation';
 import type { WbfmDialogBridge } from '@wbfm/shared/dialog';
 import type {
   WbfmBackgroundBridge,
@@ -158,6 +159,19 @@ const awareness: WbfmAwarenessBridge = {
 };
 
 /**
+ * v7.67 M2 桌面观察运行时桥：默认关闭，渲染端按设置武装；
+ * 主进程调度/采集/暂停/清除，状态经 observation:status 单向广播。
+ */
+const observation: WbfmObservationBridge = {
+  configure: (settings) => ipcRenderer.invoke('observation:configure', settings),
+  pause: () => ipcRenderer.invoke('observation:pause'),
+  resume: () => ipcRenderer.invoke('observation:resume'),
+  clear: () => ipcRenderer.invoke('observation:clear'),
+  getStatus: () => ipcRenderer.invoke('observation:get-status'),
+  onStatus: (cb) => subscribe('observation:status', (payload) => cb(payload as Parameters<typeof cb>[0])),
+};
+
+/**
  * v2.7 站内深链桥：主进程中继桌宠/通知的站内路径，主窗 App Router 接收后跳转。
  */
 const appLinks = {
@@ -212,6 +226,7 @@ contextBridge.exposeInMainWorld('wbfm', {
   stage,
   notify,
   awareness,
+  observation,
   appLinks,
   dialog,
   background,

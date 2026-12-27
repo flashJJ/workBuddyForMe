@@ -3,6 +3,7 @@ import type { WbfmStageBridge } from '@wbfm/shared/stage';
 import type { WbfmUpdaterBridge } from '@wbfm/shared/updater';
 import type { WbfmNotifyBridge } from '@wbfm/shared/notify';
 import type { WbfmAwarenessBridge } from '@wbfm/shared/awareness';
+import type { WbfmObservationBridge } from '@wbfm/shared/observation';
 import type { WbfmDialogBridge } from '@wbfm/shared/dialog';
 import type { WbfmBackgroundBridge } from '@wbfm/shared/background';
 import type { WbfmSearchBridge } from '@wbfm/shared/search';
@@ -40,6 +41,8 @@ declare global {
       notify?: WbfmNotifyBridge;
       /** v2.0 M3 系统事件感知桥（解锁/锁屏/空闲；默认未武装，仅桌面端存在） */
       awareness?: WbfmAwarenessBridge;
+      /** v7.67 M2 桌面观察运行时桥（默认关闭，渲染端按设置武装；仅桌面端存在） */
+      observation?: WbfmObservationBridge;
       /** v2.7 站内深链桥（桌宠/通知 → 主窗 App Router） */
       appLinks?: { onOpen: (cb: (path: string) => void) => () => void };
       /** v2.11 桌面目录选择桥（外部代理 cwd） */

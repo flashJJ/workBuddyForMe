@@ -1,6 +1,11 @@
 /** @域入口 pet：v2.16 公开入口（桌宠页面渲染）；跨域能力走 `pet/bridge` */
 export { PetStage } from './pet-stage';
 export { PetObsStage } from './obs/pet-obs-stage';
+/** v7.67 M2：桌宠观察运行时渲染层武装 hook */
+export {
+  buildObservationArmSettings,
+  useObservationRuntime,
+} from './observation/use-observation-runtime';
 /** v7.9 Task 5：approach 注意力接线生产 API（纯适配 + React hook + 选择器） */
 export {
   adaptApproachSnapshotToAttentionTarget,

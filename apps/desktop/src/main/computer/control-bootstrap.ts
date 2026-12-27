@@ -3,7 +3,7 @@
  * dev/prod 均启动（web server 侧经发现文件定位）。启动失败仅降级（computer 工具
  * 不可用），不阻断应用启动；返回的句柄负责退出期回收（指示圈/发现文件/通道服务）。
  */
-import { clipboard, type BrowserWindow } from 'electron';
+import { clipboard, screen, type BrowserWindow } from 'electron';
 import path from 'node:path';
 import { resolveComputerChannelFile } from '../config';
 import {
@@ -30,6 +30,7 @@ import { createDesktopApproachReobserver } from '../pet/approach/approach-deskto
 import type { ApproachReobserveFn } from '../pet/approach/approach-reobserve';
 import type { UiaListArgs, UiaListResponse, WindowListResponse } from '@wbfm/shared/schemas';
 import type { DesktopWriteChannelPolicy } from './control/write-guard';
+import type { ObservationForegroundProbe, ObservationRect } from '../observation/contracts';
 
 export interface ComputerControl {
   /** 通道服务；启动失败降级时为 null（决定退出期是否需要异步回收） */
@@ -40,6 +41,12 @@ export interface ComputerControl {
   close(): Promise<void>;
   /** v7.8 Task 6：全局急停停止待执行输入队列（已发出的输入不可撤回） */
   emergencyStopInputs(): number;
+  /** v7.67 M2：观察用只读前台探针（仅进程名+物理矩形，不返回窗口标题/路径） */
+  probeForeground(): Promise<ObservationForegroundProbe | null>;
+  /** v7.67 M2：点击指示圈当前可见 bounds（DIP，观察采集遮罩用） */
+  getOverlayMaskRects(): ObservationRect[];
+  /** v7.67 M2：共享显示几何快照（观察采集换算目标显示器） */
+  readDisplayGeometry(): import('@wbfm/shared/schemas').DisplayGeometrySnapshot;
 }
 
 export async function startComputerControl(deps: {
@@ -67,6 +74,7 @@ export async function startComputerControl(deps: {
   let overlay: ClickOverlay | null = null;
   let channel: ComputerChannel | null = null;
   let discoveryFile: string | null = null;
+  let probeForeground: () => Promise<ObservationForegroundProbe | null> = async () => null;
   const displayGeometry = new DisplayGeometryRegistry();
   const browserSessions = createBrowserSessionManager({
     getGeometry: () => displayGeometry.getSnapshot(),
@@ -95,6 +103,20 @@ export async function startComputerControl(deps: {
     // v5.2 M4：桌面控制 PowerShell 优先走沙箱；宿主不可用时回落直连（M5 策略收紧）
     const psRunner =
       createSandboxPowerShellRunner({ isPackaged: deps.isPackaged }) ?? createPowerShellRunner();
+    probeForeground = async () => {
+      try {
+        const geometry = displayGeometry.getSnapshot();
+        const cursor = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        const display = geometry.displays.find((item) => item.displayId === String(cursor.id));
+        if (!display) return null;
+        const result = await listWindows({ runner: psRunner });
+        const fg = result.windows.find((item) => item.isForeground);
+        if (!fg) return null;
+        return { processName: fg.processName, rect: fg.rect, workAreaPhysical: display.workAreaPhysical };
+      } catch {
+        return null;
+      }
+    };
     // v5.7 Pet MCP：独立 Bearer + 审计目录（与端点文件同根）
     const petEndpointsFile = resolvePetEndpointsFile(deps.userDataDir, deps.isPackaged);
     const petAuth = createPetEndpointAuth({ filePath: petEndpointsFile });
@@ -227,5 +249,11 @@ export async function startComputerControl(deps: {
     emergencyStopInputs() {
       return inputQueue.emergencyStop();
     },
+    probeForeground: () => probeForeground(),
+    getOverlayMaskRects() {
+      const bounds = overlay?.getBounds();
+      return bounds ? [bounds] : [];
+    },
+    readDisplayGeometry: () => displayGeometry.getSnapshot(),
   };
 }

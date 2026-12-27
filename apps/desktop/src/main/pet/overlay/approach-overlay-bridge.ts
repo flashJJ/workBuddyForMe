@@ -29,6 +29,8 @@ export interface ApproachOverlayBridge {
   /** 关闭并释放目标框（应用退出/销毁）。 */
   close(): void;
   isVisible(): boolean;
+  /** v7.67 M2：当前可见目标框矩形（全局 DIP；观察采集遮罩用，不暴露整屏 overlay 窗口） */
+  getMaskRect(): TargetHighlightRectDip | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -118,6 +120,7 @@ export function createApproachOverlayBridge(deps: ApproachOverlayBridgeDeps): Ap
   let overlay: TargetHighlightOverlay | null = deps.overlay ?? null;
   let lastWindowGeneration: number | null = null;
   let lastGeneration: number | null = null;
+  let maskRect: TargetHighlightRectDip | null = null;
 
   const report = (error: unknown): void => {
     try {
@@ -139,6 +142,7 @@ export function createApproachOverlayBridge(deps: ApproachOverlayBridgeDeps): Ap
   };
 
   const applyNull = (): boolean => {
+    maskRect = null;
     if (!overlay) return true;
     try {
       return overlay.update(null) !== false;
@@ -152,14 +156,18 @@ export function createApproachOverlayBridge(deps: ApproachOverlayBridgeDeps): Ap
     try {
       const target = ensureOverlay();
       if (!target) return false;
-      return target.update(state) === true;
+      const ok = target.update(state) === true;
+      maskRect = ok ? state.targetRectDip : null;
+      return ok;
     } catch (error) {
+      maskRect = null;
       report(error);
       return false;
     }
   };
 
   const clear = (): void => {
+    maskRect = null;
     const current = overlay;
     if (!current) return;
     try {
@@ -172,6 +180,7 @@ export function createApproachOverlayBridge(deps: ApproachOverlayBridgeDeps): Ap
   const close = (): void => {
     lastWindowGeneration = null;
     lastGeneration = null;
+    maskRect = null;
     const current = overlay;
     if (!current) return;
     try {
@@ -240,6 +249,15 @@ export function createApproachOverlayBridge(deps: ApproachOverlayBridgeDeps): Ap
       } catch (error) {
         report(error);
         return false;
+      }
+    },
+    getMaskRect(): TargetHighlightRectDip | null {
+      if (!overlay || !maskRect) return null;
+      try {
+        return overlay.isVisible() ? { ...maskRect } : null;
+      } catch (error) {
+        report(error);
+        return null;
       }
     },
   };

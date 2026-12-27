@@ -859,6 +859,8 @@ export class PetManager {
     return win && !win.isDestroyed() ? win.getBounds() : null;
   }
 
+  getObservationMaskRects() { const b = this.getBounds(); const m = this.approachOverlay.getMaskRect(); return b ? (m ? [b, m] : [b]) : m ? [m] : []; }
+
   /** 主窗中继的语音表现事件：净化后单窗转发；桌宠未开直接丢弃 */
   relayPerformance(raw: unknown): void {
     const win = this.win;

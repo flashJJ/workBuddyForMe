@@ -1,6 +1,7 @@
 // 开发态启动器：拉起 Next dev → 轮询端口就绪 → 启动 Electron
 // 端口约定：42337（Web dev）/ 42338（CDP），避开 3000 与 Windows 动态端口段。
 import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
@@ -13,6 +14,9 @@ const devPort = process.env.WBFM_DEV_PORT ?? '42337';
 const debugPort = process.env.WBFM_DEBUG_PORT ?? '42338';
 const devUrl = `http://127.0.0.1:${devPort}`;
 const READY_TIMEOUT_MS = 90_000;
+// v7.67 M2：dev 下 Next 与 Electron 共享同一进程级内部凭证（与打包态 fork 注入同语义；
+// 两侧启动各自读入闭包后立即从 env 删除）。仅内存/env，不落盘、不进日志。
+const devInternalToken = process.env.WBFM_INTERNAL_CONTROL_TOKEN || randomBytes(32).toString('hex');
 
 const children = [];
 let nextChild = null;
@@ -58,6 +62,7 @@ async function main() {
       WBFM_DEBUG_PORT: debugPort,
       // v5.2 M4：桌面控制 PowerShell 的沙箱宿主脚本
       WBFM_SANDBOX_HOST: path.join(repoRoot, 'packages', 'sandbox', 'src', 'host-entry.mjs'),
+      WBFM_INTERNAL_CONTROL_TOKEN: devInternalToken,
     },
   });
 
@@ -76,6 +81,7 @@ function startNextServer() {
     NODE_OPTIONS: process.env.NODE_OPTIONS ?? `--max-old-space-size=${heapMb}`,
     // v5.2 M3：dev 态沙箱宿主脚本（打包态由 prepare-server 归集到 resources/sandbox）
     WBFM_SANDBOX_HOST: path.join(repoRoot, 'packages', 'sandbox', 'src', 'host-entry.mjs'),
+    WBFM_INTERNAL_CONTROL_TOKEN: devInternalToken,
   };
   // dev 默认走 Turbopack：webpack dev 在本项目（路由与共享包多）下切页要重编译，
   // 实测单页 10s+；Turbopack 增量缓存命中后 <1s。生产构建仍走 webpack。

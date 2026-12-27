@@ -21,6 +21,8 @@ export interface ClickOverlay {
   /** 在物理像素坐标处展示一次点击指示圈（异步不阻塞键鼠动作） */
   showClick(x: number, y: number): void;
   close(): void;
+  /** v7.67 M2：当前可见指示圈窗口的 DIP bounds（观察采集遮罩用） */
+  getBounds(): { x: number; y: number; width: number; height: number } | null;
 }
 
 interface ClickOverlayOptions {
@@ -48,6 +50,7 @@ export function createClickOverlay(options: ClickOverlayOptions = {}): ClickOver
 
   let win: OverlayWindowLike | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let visibleBounds: { x: number; y: number; width: number; height: number } | null = null;
 
   function ensureWindow(): OverlayWindowLike {
     if (win && !win.isDestroyed()) return win;
@@ -79,19 +82,23 @@ export function createClickOverlay(options: ClickOverlayOptions = {}): ClickOver
       try {
         const w = ensureWindow();
         const dip = toDip({ x, y });
-        w.setBounds({
+        const bounds = {
           x: Math.round(dip.x - SIZE_DIP / 2),
           y: Math.round(dip.y - SIZE_DIP / 2),
           width: SIZE_DIP,
           height: SIZE_DIP,
-        });
+        };
+        w.setBounds(bounds);
+        visibleBounds = bounds;
         w.reload(); // 重放 CSS 动画
         w.show();
         if (timer) clearTimeout(timer);
         timer = schedule(() => {
+          visibleBounds = null;
           if (win && !win.isDestroyed()) win.hide();
         }, showMs);
       } catch (error) {
+        visibleBounds = null;
         // 指示圈失败不阻断键鼠动作
         console.error('[wbfm] 点击指示圈展示失败:', error);
       }
@@ -100,6 +107,8 @@ export function createClickOverlay(options: ClickOverlayOptions = {}): ClickOver
       if (timer) clearTimeout(timer);
       if (win && !win.isDestroyed()) win.close();
       win = null;
+      visibleBounds = null;
     },
+    getBounds: () => (visibleBounds ? { ...visibleBounds } : null),
   };
 }

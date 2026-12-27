@@ -18,7 +18,8 @@ export const OBSERVATION_SUGGESTION_TEXT_MAX_LEN = 120;
 export const OBSERVATION_RUNTIME_REASON_TOKENS = [
   'scheduled-disabled', 'interval-invalid', 'screenshot-disabled', 'cloud-disabled',
   'cloud-unauthorized', 'permission-denied', 'capture-timeout', 'capture-unavailable',
-  'no-vision-model', 'analysis-timeout', 'invalid-output', 'sensitive-scene',
+  'no-vision-model', 'analysis-timeout', 'analysis-failed', 'invalid-output', 'sensitive-scene',
+  'foreground-unavailable',
 ] as const;
 
 export const OBSERVATION_SCENE_SOURCES = ['metadata', 'uia', 'screenshot'] as const;

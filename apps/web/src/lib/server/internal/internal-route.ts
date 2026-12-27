@@ -54,7 +54,9 @@ function safeTokenEqual(provided: string | null, expected: string | null): boole
 export async function guardInternalRequest(
   request: Request,
   expectedToken: string | null,
+  options?: { maxBodyBytes?: number },
 ): Promise<InternalGuardResult> {
+  const maxBodyBytes = options?.maxBodyBytes ?? INTERNAL_CONTROL_MAX_BODY_BYTES;
   if (request.method !== 'POST') {
     return { ok: false, response: internalJson(405, { errorCode: 'method_not_allowed' }) };
   }
@@ -64,7 +66,7 @@ export async function guardInternalRequest(
   const contentLength = request.headers.get('content-length');
   if (contentLength !== null) {
     const declared = Number(contentLength);
-    if (Number.isFinite(declared) && declared > INTERNAL_CONTROL_MAX_BODY_BYTES) {
+    if (Number.isFinite(declared) && declared > maxBodyBytes) {
       return { ok: false, response: internalJson(413, { errorCode: 'body_too_large' }) };
     }
   }
@@ -74,7 +76,7 @@ export async function guardInternalRequest(
   } catch {
     return { ok: false, response: internalJson(422, { errorCode: 'invalid_json' }) };
   }
-  if (new TextEncoder().encode(rawBody).byteLength > INTERNAL_CONTROL_MAX_BODY_BYTES) {
+  if (new TextEncoder().encode(rawBody).byteLength > maxBodyBytes) {
     return { ok: false, response: internalJson(413, { errorCode: 'body_too_large' }) };
   }
   if (hasForbiddenContext(request)) {

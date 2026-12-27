@@ -154,6 +154,12 @@ export class PetChatWindowManager {
     return this.residency.getState();
   }
 
+  /** v7.67 M2：当前私聊窗 DIP bounds（观察采集遮罩用）；未开返回 null */
+  getBounds(): { x: number; y: number; width: number; height: number } | null {
+    const win = this.win;
+    return win && !win.isDestroyed() ? win.getBounds() : null;
+  }
+
   /** v6.5 M2：置顶开关（floating 层级，不与桌宠 screen-saver 抢） */
   setPinned(pinned: boolean): PetChatWindowState {
     return this.residency.setPinned(pinned);

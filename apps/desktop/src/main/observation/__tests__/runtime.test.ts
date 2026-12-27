@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import type { ObservationFramePayload } from '../contracts';
+import { normalizeObservationSettings } from '../runtime';
+import { ENABLED, FG_RECT, FRAME, WORK_AREA, flush, makeScene, setup } from './runtime-fixtures';
+
+describe('observation/runtime（v7.67 M2 调度与分析回路）', () => {
+  it('默认不武装；configure 归一间隔、挂电源监听并按完整间隔调度；同载荷幂等', () => {
+    const { runtime, monitor, timers } = setup();
+    expect(runtime.getStatus()).toMatchObject({ active: false, paused: false, permission: 'unknown', audits: [] });
+    expect(timers.count()).toBe(0);
+    const armed = runtime.configure(ENABLED);
+    expect(armed.active).toBe(true);
+    expect(monitor.listeners.size).toBe(4);
+    expect(timers.delays()).toEqual([300_000]);
+    runtime.configure(ENABLED);
+    expect(timers.delays()).toEqual([300_000]);
+    runtime.configure({ ...ENABLED, petObservationIntervalSec: 120 });
+    expect(timers.delays()).toEqual([120_000]);
+    expect(normalizeObservationSettings({ enabled: true, intervalSec: 5, screenshot: 1 })).toEqual({
+      enabled: true,
+      petObservationIntervalSec: 300,
+      petObservationScreenshot: false,
+      petCloudVision: false,
+      privacy: false,
+    });
+  });
+
+  it('定时轮次：探针→授权→采集→分析→场景摘要与审计；成功后保持间隔', async () => {
+    const { runtime, timers, probeForeground, capture, analyze } = setup();
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(probeForeground).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(analyze).toHaveBeenCalledTimes(1);
+    const payload = analyze.mock.calls[0]![0];
+    expect(payload.mode).toBe('scheduled');
+    expect(payload.frame).toEqual(FRAME);
+    expect(payload.settings).toEqual({
+      petObservationEnabled: true,
+      petObservationIntervalSec: 300,
+      petObservationScreenshot: true,
+      petCloudVision: false,
+    });
+    expect(payload.fallback).toEqual({ source: 'metadata', appLabel: 'code' });
+    expect(runtime.getScene()).toEqual(makeScene());
+    expect(runtime.getStatus()).toMatchObject({ permission: 'granted', active: true });
+    expect(runtime.getStatus().audits).toEqual([{
+      at: 1000, kind: 'screenshot', allowed: true, reason: 'scheduled', result: 'success',
+    }]);
+    expect(timers.delays()).toEqual([300_000]);
+  });
+
+  it('敏感应用与锁屏拒绝采集（不进入 capture/analyze）并记审计，不触发失败退避', async () => {
+    const { runtime, monitor, timers, probeForeground, capture, analyze } = setup();
+    probeForeground.mockResolvedValueOnce({ processName: 'KeePassXC.exe', rect: FG_RECT, workAreaPhysical: WORK_AREA });
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(capture).not.toHaveBeenCalled();
+    expect(analyze).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits.at(-1)).toMatchObject({
+      allowed: false, reason: 'sensitive-app', result: 'unavailable',
+    });
+    expect(timers.delays()).toEqual([300_000]);
+
+    monitor.emit('lock-screen');
+    timers.fire();
+    await flush();
+    expect(capture).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits.at(-1)).toMatchObject({ allowed: false, reason: 'locked' });
+    expect(timers.delays()).toEqual([300_000]);
+
+    monitor.emit('unlock-screen');
+    timers.fire();
+    await flush();
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('前台探针缺失：定时轮次保守跳过并记 foreground-unavailable；空闲 ≥5 分钟静默跳过', async () => {
+    const { runtime, monitor, timers, probeForeground, capture, analyze } = setup();
+    probeForeground.mockResolvedValueOnce(null);
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(capture).not.toHaveBeenCalled();
+    expect(analyze).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits.at(-1)).toMatchObject({
+      allowed: true, reason: 'foreground-unavailable', result: 'unavailable',
+    });
+    expect(timers.delays()).toEqual([300_000]);
+
+    monitor.idle = 300;
+    timers.fire();
+    await flush();
+    expect(probeForeground).toHaveBeenCalledTimes(1);
+    expect(capture).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits).toHaveLength(1);
+    expect(timers.delays()).toEqual([300_000]);
+  });
+
+  it('暂停：清定时器/场景/审计并丢在途结果；恢复从完整间隔开始不立即补跑', async () => {
+    const { runtime, monitor, timers, capture, analyze } = setup();
+    let resolveCapture!: (frame: ObservationFramePayload) => void;
+    capture.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveCapture = resolve;
+    }));
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(capture).toHaveBeenCalledTimes(1);
+    const paused = runtime.pause();
+    expect(paused).toMatchObject({ paused: true, active: false, audits: [] });
+    expect(timers.count()).toBe(0);
+    expect(monitor.listeners.size).toBe(0);
+    expect(runtime.getScene()).toBeNull();
+    resolveCapture(FRAME);
+    await flush();
+    expect(analyze).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits).toEqual([]);
+
+    const resumed = runtime.resume();
+    expect(resumed).toMatchObject({ paused: false, active: true });
+    expect(timers.delays()).toEqual([300_000]);
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(monitor.listeners.size).toBe(4);
+  });
+
+  it('采集权限拒绝：记录 permission-denied 并进入 2× 退避；成功后清零回正常间隔', async () => {
+    const { runtime, timers, capture } = setup();
+    capture.mockRejectedValueOnce(new Error('Screen capture permission denied'));
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(runtime.getStatus().permission).toBe('denied');
+    expect(runtime.getStatus().audits.at(-1)).toMatchObject({
+      allowed: true, reason: 'permission-denied', result: 'unavailable',
+    });
+    expect(timers.delays()).toEqual([600_000]);
+    timers.fire();
+    await flush();
+    expect(runtime.getStatus().permission).toBe('granted');
+    expect(timers.delays()).toEqual([300_000]);
+    expect(runtime.getScene()).toEqual(makeScene());
+  });
+
+  it('关闭开关/清除：停定时器、清场景与审计、拆电源监听', async () => {
+    const { runtime, monitor, timers } = setup();
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(runtime.getScene()).not.toBeNull();
+    const cleared = runtime.clear();
+    expect(cleared.audits).toEqual([]);
+    expect(runtime.getScene()).toBeNull();
+    expect(timers.delays()).toEqual([300_000]);
+
+    timers.fire();
+    await flush();
+    const disabled = runtime.configure({ ...ENABLED, enabled: false });
+    expect(disabled).toMatchObject({ active: false, paused: false, audits: [] });
+    expect(timers.count()).toBe(0);
+    expect(monitor.listeners.size).toBe(0);
+    expect(runtime.getScene()).toBeNull();
+  });
+
+  it('单飞互斥：定时轮次在途时 runOnce 直接跳过；单次请求不受定时开关与退避影响', async () => {
+    const { runtime, timers, capture, analyze } = setup();
+    let resolveCapture!: (frame: ObservationFramePayload) => void;
+    capture.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveCapture = resolve;
+    }));
+    runtime.configure(ENABLED);
+    timers.fire();
+    await flush();
+    expect(await runtime.runOnce()).toBeNull();
+    expect(capture).toHaveBeenCalledTimes(1);
+    resolveCapture(FRAME);
+    await flush();
+    expect(analyze).toHaveBeenCalledTimes(1);
+
+    capture.mockImplementationOnce(async () => FRAME);
+    const scene = await runtime.runOnce();
+    expect(scene).toEqual(makeScene());
+    expect(analyze).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'user_once' }));
+    expect(capture).toHaveBeenCalledTimes(2);
+  });
+});
