@@ -62,7 +62,7 @@ export interface Assistant extends Timestamped {
   /** v4.19：备用模型链（顺序即切换顺序；缺省时回落到 fallbackModelId） */ fallbackModelIds?: string[];
   /** v1.4：协作三角色模型覆盖（null=逐级回落：角色覆盖→助手 modelId→系统默认） */
   plannerModelId: string | null; executorModelId: string | null; reviewerModelId: string | null;
-  /** v1.5：绑定 knowledge_bases.id（支持多库联合检索）；空数组=纯对话 */
+  /** v1.5：绑定 knowledge_bases.id（支持多库联合检索）；v7.52：空数组=不额外绑定（默认继承全局默认知识库，全局默认空时即纯对话） */
   knowledgeBaseIds: string[];
   /** v0.2/v0.6：工具白名单（空=纯对话）；元素为内置工具名或 mcp:<server>:<tool> */
   enabledTools: string[];

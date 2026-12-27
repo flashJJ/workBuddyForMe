@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { resolveProjectDefaultAssistantId } from '@wbfm/shared/chat-context';
 import type { Assistant, Conversation, ProjectSummary } from '@wbfm/shared/types';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
@@ -28,6 +29,8 @@ export interface WorkspaceActionsArgs {
   setConversationId: (id: string | null) => void;
   setAssistantId: (id: string) => void;
   deepLinkConversationId: string | null;
+  /** v7.52：全局默认知识库（settings KV；缺省空集合） */
+  globalDefaultKnowledgeBaseIds?: readonly string[];
   /** v7.41：工作区快捷键开关（私聊模式关闭） */
   enabled?: boolean;
 }
@@ -52,13 +55,10 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
   const toast = useToast();
   const { t } = useI18n();
   const { data: knowledgeBases } = useKnowledgeBases();
+  const globalDefaultKnowledgeBaseIds = args.globalDefaultKnowledgeBaseIds ?? [];
   const {
-    projectDialog,
-    openProjectDialog,
-    closeProjectDialog,
-    handleProjectDeleted,
-    toggleProjectPin,
-    toggleProjectArchive,
+    projectDialog, openProjectDialog, closeProjectDialog, handleProjectDeleted,
+    toggleProjectPin, toggleProjectArchive,
     assignHistoryDialog, openAssignHistory, closeAssignHistory,
     projectOverviewDialog, openProjectOverview, closeProjectOverview,
   } = useChatProjectActions(workspace);
@@ -121,9 +121,9 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
     flushSession();
     setConversationId(null);
     workspace.setPendingProjectId(project.id);
-    if (project.defaultAssistantId && assistants.some((item) => item.id === project.defaultAssistantId)) {
-      setAssistantId(project.defaultAssistantId);
-    }
+    const assistantExists = (id: string) => assistants.some((item) => item.id === id);
+    const next = resolveProjectDefaultAssistantId({ project, assistantExists, fallbackAssistantId: assistantId });
+    if (next !== assistantId) setAssistantId(next);
   };
 
   // v7.41：侧栏快捷键（Alt+1/2 视图、Alt+↑/↓ 会话切换、Alt+Shift+N 新对话）
@@ -175,8 +175,9 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
         assistant: currentAssistant,
         assistants,
         knowledgeBases: knowledgeBases ?? [],
+        globalDefaultKnowledgeBaseIds,
       }),
-    [activeProject, currentAssistant, assistants, knowledgeBases],
+    [activeProject, currentAssistant, assistants, knowledgeBases, globalDefaultKnowledgeBaseIds],
   );
   const assistantLabels = React.useMemo(
     () => Object.fromEntries(assistants.map((item) => [item.id, item.emoji || item.name])),
@@ -209,6 +210,7 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
   return {
     activeProject,
     contextSummary,
+    globalDefaultKnowledgeBaseIds,
     projectHeader: {
       project: activeProject,
       projectContext: contextSummary,

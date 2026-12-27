@@ -43,6 +43,11 @@ export const settingsUpdateSchema = z.object({
   hasOnboarded: z.boolean().optional(),
   // v7.14 设置页模式：simple=普通 6 卡（缺省）/ advanced=全部旧面板
   settingsMode: z.enum(['simple', 'advanced']).optional(),
+  // v7.52 全局默认知识库（上下文并集基座；助手空数组默认继承；读时由 core 钳制去重）
+  globalDefaultKnowledgeBaseIds: z
+    .array(z.string().trim().min(1))
+    .max(SCHEMA_LIMITS.GLOBAL_DEFAULT_KNOWLEDGE_BASES)
+    .optional(),
   // v1.3 知识检索（缺省由 core 检索层给默认值：混合开/阈值 0.55/上限 8）
   hybridRetrievalEnabled: z.boolean().optional(),
   retrievalMinSimilarity: z.number().min(0).max(1).optional(),

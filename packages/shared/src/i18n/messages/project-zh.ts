@@ -98,6 +98,13 @@ export const zhProject = {
     noDefaultAssistant: '跟随当前助手',
     knowledgeLabel: '绑定知识库',
     noKnowledgeBases: '未绑定知识库',
+    effectiveKnowledgeLabel: '有效知识库',
+    noEffectiveKnowledgeBases: '无有效知识库',
+    kbSources: {
+      global: '全局默认',
+      assistant: '助手',
+      project: '项目',
+    },
     workingDirLabel: '工作目录',
     noWorkingDirectory: '未绑定工作目录',
     workingDirChecking: '检查工作目录可用性…',

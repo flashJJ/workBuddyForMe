@@ -12,9 +12,10 @@ import {
 import { prepareUserTurn } from '../context/turn-preparation';
 import {
   applyProjectKnowledgeBases,
-  resolveConversationProjectContext,
+  resolveConversationChatContext,
   type ResolvedProjectContext,
 } from '../context/project';
+import { toPetChatAssistant } from '../context/pet';
 import { normalizeFailure } from '../orchestrator/orchestrator-helpers';
 import { checkConversationBudget } from '../orchestrator/budget';
 import { tryPreTurnShortcuts } from '../orchestrator/pre-turn-shortcuts';
@@ -65,9 +66,13 @@ export async function* prepareChatTurn(
       conversations.create(assistant.id, undefined, 'work', input.projectId ?? null).id;
     if (!existing) target = resolveChatTarget(deps, assistant, conversations.get(conversationId).modelId);
     ({ userContent } = prepareUserTurn({ conversationId, input, target, conversations, attachments }));
-    // v7.40：项目工作会话的有效知识库 = 项目 ∪ 助手（去重/过滤悬空），派生助手副本
-    projectContext = resolveConversationProjectContext(deps, conversations.get(conversationId), assistant);
-    effectiveAssistant = applyProjectKnowledgeBases(assistant, projectContext);
+    // v7.52：会话解析后立即解析有效语境并在意图/检索前投影（私聊窄语境；工作会话纳入全局默认与项目并集）
+    const conversation = conversations.get(conversationId);
+    projectContext = resolveConversationChatContext(deps, conversation, assistant);
+    effectiveAssistant =
+      conversation.kind === 'pet'
+        ? toPetChatAssistant(assistant)
+        : applyProjectKnowledgeBases(assistant, projectContext);
   } catch (error) {
     yield { event: 'error', data: normalizeFailure(error) };
     return null;

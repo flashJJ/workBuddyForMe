@@ -71,6 +71,8 @@ describe('settings / assistants 服务（TR-13.1）', () => {
       // v4.8：小模型意图识别默认关、跟随默认模型
       intentClassifierEnabled: false,
       intentClassifierModelId: null,
+      // v7.52：全局默认知识库缺省为空
+      globalDefaultKnowledgeBaseIds: [],
       globalAppendPrompt: '',
       globalAppendPromptEnabled: false,
       // v2.4 M1：演示模式缺省关

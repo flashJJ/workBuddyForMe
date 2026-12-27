@@ -11,13 +11,21 @@ import { RunGraphLauncher } from '@/features/run-graph';
 import { ContextInsightsLauncher } from '../../context-insights';
 import { BranchLauncher } from '@/features/branch';
 import { openGlobalSearch } from '@/features/global-search';
+import type { ProjectContextKnowledgeBase } from '@/features/projects';
 
 /**
  * v2.4 M4（P1-2）：当前助手能力摘要——模型 / 知识库 / 技能 / 工具一屏可见，
  * 避免「对话中不知道这个助手到底挂了什么」。只读展示，不提供写操作。
  * v2.23：四个 chip 合并为一行小字并整体截断，顶栏不再占两行高度。
+ * v7.52：知识库计数改为消费有效集合（全局默认 + 助手 + 项目，已过滤缺失），title 显示来源拆分。
  */
-export function CapabilitySummary({ assistant }: { assistant: Assistant }) {
+export function CapabilitySummary({
+  assistant,
+  knowledgeBases,
+}: {
+  assistant: Assistant;
+  knowledgeBases?: ProjectContextKnowledgeBase[];
+}) {
   const { t } = useI18n();
   const { data: skills } = useSkills();
   const enabledSkillCount = (skills ?? []).filter((skill) => skill.enabled).length;
@@ -28,7 +36,13 @@ export function CapabilitySummary({ assistant }: { assistant: Assistant }) {
       : assistant.skillNames.filter((name) =>
           (skills ?? []).some((skill) => skill.name === name && skill.enabled),
         ).length;
-  const kbCount = assistant.knowledgeBaseIds.length;
+  const kbCount = knowledgeBases ? knowledgeBases.length : assistant.knowledgeBaseIds.length;
+  const kbSources = knowledgeBases
+    ? knowledgeBases.reduce(
+        (acc, kb) => ({ ...acc, [kb.source]: acc[kb.source] + 1 }),
+        { global: 0, assistant: 0, project: 0 },
+      )
+    : null;
   const toolCount = assistant.enabledTools.length;
   const mcpCount = assistant.enabledTools.filter((tool) => tool.startsWith('mcp:')).length;
   const globalSkills = assistant.skillNames.length === 0;
@@ -37,7 +51,14 @@ export function CapabilitySummary({ assistant }: { assistant: Assistant }) {
     assistant.modelId
       ? t('assistants.capability.modelBound')
       : t('assistants.capability.modelDefault'),
-    t('assistants.capability.kb', { count: kbCount }),
+    kbSources
+      ? t('assistants.capability.kbSources', {
+          count: kbCount,
+          global: kbSources.global,
+          assistant: kbSources.assistant,
+          project: kbSources.project,
+        })
+      : t('assistants.capability.kb', { count: kbCount }),
     globalSkills
       ? t('assistants.capability.skillsGlobal', { count: skillCount })
       : t('assistants.capability.skills', { count: skillCount }),

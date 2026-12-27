@@ -64,6 +64,11 @@ describe('ChatHeader · 项目上下文条', () => {
       project: PROJECT,
       projectContext: {
         knowledgeBaseNames: ['产品库', '助手库'],
+        knowledgeBases: [
+          { id: 'kb1', name: '产品库', source: 'project' },
+          { id: 'kb2', name: '助手库', source: 'assistant' },
+        ],
+        projectKnowledgeBaseIds: ['kb1'],
         defaultAssistantName: '写作助手',
         hasInstructions: true,
         workingDirectory: '/home/alice/proj',
@@ -74,6 +79,9 @@ describe('ChatHeader · 项目上下文条', () => {
 
     expect(screen.getByTestId('chat-project-open')).toHaveTextContent('📚 论文');
     expect(screen.getByTestId('project-context-kb')).toHaveTextContent('知识库：产品库、助手库');
+    expect(screen.getByTestId('chat-capability-summary')).toHaveTextContent(
+      '知识库 2（全局 0 · 助手 1 · 项目 1）',
+    );
     expect(screen.getByTestId('project-context-assistant')).toHaveTextContent('默认助手：写作助手');
     expect(screen.getByTestId('project-context-instructions')).toHaveTextContent('项目约定已设');
     const workDir = screen.getByTestId('project-context-working-dir');
@@ -93,6 +101,8 @@ describe('ChatHeader · 项目上下文条', () => {
       project: null,
       projectContext: {
         knowledgeBaseNames: [],
+        knowledgeBases: [],
+        projectKnowledgeBaseIds: [],
         defaultAssistantName: null,
         hasInstructions: false,
         workingDirectory: null,
@@ -120,6 +130,8 @@ describe('ChatHeader · 项目上下文条', () => {
       project: { ...PROJECT, workingDirectory: '/missing/dir' },
       projectContext: {
         knowledgeBaseNames: [],
+        knowledgeBases: [],
+        projectKnowledgeBaseIds: [],
         defaultAssistantName: null,
         hasInstructions: false,
         workingDirectory: '/missing/dir',
@@ -141,6 +153,8 @@ describe('ChatHeader · 项目上下文条', () => {
       project: PROJECT,
       projectContext: {
         knowledgeBaseNames: ['产品库'],
+        knowledgeBases: [{ id: 'kb1', name: '产品库', source: 'project' }],
+        projectKnowledgeBaseIds: ['kb1'],
         defaultAssistantName: null,
         hasInstructions: true,
         workingDirectory: null,

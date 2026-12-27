@@ -35,6 +35,8 @@ export const SCHEMA_LIMITS = {
   STAGE_CAST_MEMBERS: 5,
   /** 设置：音色收藏条数 */
   VOICE_FAVORITES: 20,
+  /** v7.52：设置全局默认知识库条数 */
+  GLOBAL_DEFAULT_KNOWLEDGE_BASES: 20,
   /** .wbfm-pack 内容上限 */
   PACK_CHARACTER_CARDS: 100,
   PACK_STAGE_SCENES: 50,

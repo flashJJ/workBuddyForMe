@@ -35,3 +35,5 @@ export * from './i18n/index';
 export * from './events/index';
 // v1.8 角色卡（Markdown 文本 mod：schema + 零依赖解析器）
 export * from './character-card/index';
+// v7.52 有效语境与能力作用域唯一纯解析入口
+export * from './chat-context/index';

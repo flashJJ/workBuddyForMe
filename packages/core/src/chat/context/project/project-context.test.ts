@@ -17,8 +17,8 @@ import {
   resolveProjectDefaultAssistantId,
 } from './project-context';
 
-describe('v7.40 项目上下文纯函数', () => {
-  it('有效知识库：项目在前、助手在后，去重并过滤不存在的库', () => {
+describe('v7.40 / v7.52 项目上下文纯函数', () => {
+  it('有效知识库：项目在前、助手在后，去重并过滤不存在的库，输出来源与作用域模式', () => {
     const context = resolveProjectContext({
       assistant: { knowledgeBaseIds: ['kb-a', 'kb-shared', 'kb-gone'], retrieveAlways: true },
       project: {
@@ -31,13 +31,20 @@ describe('v7.40 项目上下文纯函数', () => {
     });
     expect(context).toEqual({
       knowledgeBaseIds: ['kb-p', 'kb-shared', 'kb-a'],
+      knowledgeBaseSources: { 'kb-p': 'project', 'kb-shared': 'project', 'kb-a': 'assistant' },
       instructions: '使用中文回答',
       workingDirectory: '/work/demo',
       projectName: '项目 A',
+      knowledgeEnabled: true,
+      memoryEnabled: true,
+      projectContextEnabled: true,
+      petToolsOnly: false,
+      assistantKnowledgeScope: 'selected',
+      projectKnowledgeScope: 'selected',
     });
   });
 
-  it('指令超长按 2000 截断；无项目返回助手知识库与空指令', () => {
+  it('指令超长按 2000 截断；无项目返回助手知识库与空项目字段', () => {
     const long = resolveProjectContext({
       assistant: { knowledgeBaseIds: ['kb-a', 'kb-a'], retrieveAlways: false },
       project: {
@@ -55,9 +62,16 @@ describe('v7.40 项目上下文纯函数', () => {
     });
     expect(none).toEqual({
       knowledgeBaseIds: ['kb-a'],
+      knowledgeBaseSources: { 'kb-a': 'assistant' },
       instructions: '',
       workingDirectory: null,
       projectName: null,
+      knowledgeEnabled: true,
+      memoryEnabled: true,
+      projectContextEnabled: false,
+      petToolsOnly: false,
+      assistantKnowledgeScope: 'selected',
+      projectKnowledgeScope: 'none',
     });
   });
 
@@ -105,12 +119,12 @@ describe('v7.40 项目上下文纯函数', () => {
   it('派生有效助手不改原对象；默认助手失效时回退', () => {
     const assistant = { knowledgeBaseIds: ['kb-a'] };
     expect(applyProjectKnowledgeBases(assistant, null)).toBe(assistant);
-    const derived = applyProjectKnowledgeBases(assistant, {
-      knowledgeBaseIds: ['kb-p', 'kb-a'],
-      instructions: '',
-      workingDirectory: null,
-      projectName: 'P',
+    const context = resolveProjectContext({
+      assistant: { knowledgeBaseIds: ['kb-p', 'kb-a'] },
+      project: { name: 'P', instructions: '', knowledgeBaseIds: ['kb-p'], workingDirectory: null },
+      existingKnowledgeBaseIds: new Set(['kb-p', 'kb-a']),
     });
+    const derived = applyProjectKnowledgeBases(assistant, context);
     expect(derived).not.toBe(assistant);
     expect(derived.knowledgeBaseIds).toEqual(['kb-p', 'kb-a']);
     expect(assistant.knowledgeBaseIds).toEqual(['kb-a']);
@@ -166,9 +180,16 @@ describe('v7.40 项目上下文纯函数', () => {
     const context = resolveConversationProjectContext({ db }, work, scopedAssistant);
     expect(context).toEqual({
       knowledgeBaseIds: [kbP.id, kb.id, kbA.id],
+      knowledgeBaseSources: { [kbP.id]: 'project', [kb.id]: 'project', [kbA.id]: 'assistant' },
       instructions: '按项目规范回答',
       workingDirectory: '/work/demo',
       projectName: '项目',
+      knowledgeEnabled: true,
+      memoryEnabled: true,
+      projectContextEnabled: true,
+      petToolsOnly: false,
+      assistantKnowledgeScope: 'selected',
+      projectKnowledgeScope: 'selected',
     });
     expect(resolveConversationProjectContext({ db }, ungrouped, scopedAssistant)).toBeNull();
     expect(resolveConversationProjectContext({ db }, pet, scopedAssistant)).toBeNull();

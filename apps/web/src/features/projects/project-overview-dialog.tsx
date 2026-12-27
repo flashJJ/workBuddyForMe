@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import type { MessageKey } from '@wbfm/shared/i18n';
+import type { KnowledgeBaseSource } from '@wbfm/shared/chat-context';
 import type {
   Assistant,
   Conversation,
@@ -22,6 +23,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { maskWorkspacePath } from '@/lib/utils/path-mask';
 import { useProjectWorkingDirectoryStatus } from './use-projects';
 import { ProjectWorkingDirectoryEntries } from './project-working-directory-entries';
+import { buildProjectContextSummary } from './grouping';
 
 interface Props {
   open: boolean;
@@ -29,6 +31,10 @@ interface Props {
   conversations: Conversation[];
   assistants: Assistant[];
   knowledgeBases: KnowledgeBase[];
+  /** v7.52：当前助手（用于派生有效知识库；缺省按空数组处理） */
+  assistant?: Pick<Assistant, 'knowledgeBaseIds'> | null;
+  /** v7.52：全局默认知识库（settings KV） */
+  globalDefaultKnowledgeBaseIds?: readonly string[];
   onOpenChange: (open: boolean) => void;
   onEditProject?: (project: ProjectSummary) => void;
   onSelectConversation?: (id: string) => void;
@@ -40,6 +46,12 @@ const DIR_REASON_KEYS: Record<Exclude<ProjectWorkingDirectoryReason, 'unbound'>,
   unreadable: 'project.context.workingDirectoryReasons.unreadable',
 };
 
+const KB_SOURCE_KEYS: Record<KnowledgeBaseSource, MessageKey> = {
+  global: 'project.overview.kbSources.global',
+  assistant: 'project.overview.kbSources.assistant',
+  project: 'project.overview.kbSources.project',
+};
+
 /**
  * v7.45：项目概览（只读查看项目上下文 / 知识库 / 工作目录 / 最近会话；不写库、不授权）。
  */
@@ -49,6 +61,8 @@ export function ProjectOverviewDialog({
   conversations,
   assistants,
   knowledgeBases,
+  assistant = null,
+  globalDefaultKnowledgeBaseIds = [],
   onOpenChange,
   onEditProject,
   onSelectConversation,
@@ -85,6 +99,14 @@ export function ProjectOverviewDialog({
     .filter((kb): kb is KnowledgeBase => Boolean(kb))
     .map((kb) => ({ id: kb.id, name: kb.name }));
   const knowledgeNames = boundKnowledgeBases.map((kb) => kb.name);
+  // v7.52：有效知识库与 core/上下文条同源（全局默认 + 助手 + 项目，含来源标记）
+  const effectiveContext = buildProjectContextSummary({
+    project,
+    assistant,
+    assistants,
+    knowledgeBases,
+    globalDefaultKnowledgeBaseIds,
+  });
   const instructions = project.instructions?.trim() ?? '';
   const description = project.description?.trim() ?? '';
   const conversationCount = Math.max(project.conversationCount, projectConversations.length);
@@ -139,6 +161,20 @@ export function ProjectOverviewDialog({
                 {knowledgeNames.length > 0
                   ? knowledgeNames.join(t('project.listSeparator'))
                   : t('project.overview.noKnowledgeBases')}
+              </span>
+            </div>
+            <div className="col-span-2">
+              <span className="text-muted-foreground">{t('project.overview.effectiveKnowledgeLabel')}：</span><span data-testid="project-overview-effective-kb">
+                {effectiveContext.knowledgeBases.length > 0
+                  ? effectiveContext.knowledgeBases.map((kb, index) => (
+                      <React.Fragment key={kb.id}>
+                        {index > 0 ? t('project.listSeparator') : null}
+                        <span data-testid={`project-overview-effective-kb-${kb.id}`} data-source={kb.source}>
+                          {kb.name}（{t(KB_SOURCE_KEYS[kb.source])}）
+                        </span>
+                      </React.Fragment>
+                    ))
+                  : t('project.overview.noEffectiveKnowledgeBases')}
               </span>
             </div>
           </section>

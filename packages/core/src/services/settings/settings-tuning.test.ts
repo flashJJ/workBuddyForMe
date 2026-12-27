@@ -18,7 +18,7 @@ import {
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher, type SecretCipher } from '../../secrets/cipher';
-import { createSettingsService, resolveContextMessageCount, resolveGlobalAppendPrompt } from './settings-service';
+import { createSettingsService, resolveContextMessageCount, resolveGlobalAppendPrompt, resolveGlobalDefaultKnowledgeBaseIds } from './settings-service';
 import { createAssistantsService } from '../assistant/assistant-service';
 import { resolveChatTargetForModelId } from '../../chat/context/model-resolver';
 
@@ -44,6 +44,29 @@ describe('v1.8 M3 调优设置：上下文条数 + 全局追加', () => {
     expect(settings.contextMessageCount).toBe(DEFAULT_CONTEXT_MESSAGES);
     expect(settings.globalAppendPrompt).toBe('');
     expect(settings.globalAppendPromptEnabled).toBe(false);
+    expect(settings.globalDefaultKnowledgeBaseIds).toEqual([]);
+  });
+
+  it('v7.52 全局默认知识库：写入/读取、schema 上限与读时钳制（去重/非数组/超限）', () => {
+    const service = createSettingsService({ db, cipher });
+    expect(
+      service.update({ globalDefaultKnowledgeBaseIds: [' kb-g1 ', 'kb-g2', 'kb-g1'] })
+        .globalDefaultKnowledgeBaseIds,
+    ).toEqual(['kb-g1', 'kb-g2']);
+    expect(service.get().globalDefaultKnowledgeBaseIds).toEqual(['kb-g1', 'kb-g2']);
+
+    expect(
+      settingsUpdateSchema.safeParse({ globalDefaultKnowledgeBaseIds: ['kb-g1'] }).success,
+    ).toBe(true);
+    expect(settingsUpdateSchema.safeParse({ globalDefaultKnowledgeBaseIds: [''] }).success).toBe(false);
+    const overflow = Array.from({ length: 21 }, (_, index) => `kb-${index}`);
+    expect(settingsUpdateSchema.safeParse({ globalDefaultKnowledgeBaseIds: overflow }).success).toBe(
+      false,
+    );
+
+    expect(resolveGlobalDefaultKnowledgeBaseIds('bad')).toEqual([]);
+    expect(resolveGlobalDefaultKnowledgeBaseIds([1, ' kb ', 'kb', '', 'kb2'])).toEqual(['kb', 'kb2']);
+    expect(resolveGlobalDefaultKnowledgeBaseIds(overflow)).toHaveLength(20);
   });
 
   it('边界 2/250 可存；越界 422；超长追加 422', () => {

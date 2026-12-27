@@ -106,7 +106,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
         const { conversation, toolMap, toolDefs, outgoing, toolCtx, toolMessageBudgetTokens, trace, researchDepth, contextWindow, fastChitchat, capabilityView } = prepared;
         const fallbackTargets = input.forceFallback
           ? []
-          : resolveFallbackChatTargets(deps, assistant, target.model, conversationId);
+          : resolveFallbackChatTargets(deps, effectiveAssistant, target.model, conversationId);
         let citations = prepared.citations;
         const fetchDegrade = createFetchDegradeTracker();
         const emotionEnabled = prepared.emotionEnabled;
@@ -115,7 +115,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
             const turn = runProviderTurnWithModelFallback({
               target,
               fallbacks: fallbackTargets,
-              assistant,
+              assistant: effectiveAssistant,
               messages: outgoing,
               tools: toolDefs,
               signal: runScope.signal,
@@ -185,7 +185,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
             }
           }
           const finished = yield* finishWithSynthesis({
-            target, assistant, outgoing, full, hitRoundLimit, signal: runScope.signal, traceParent: turnTrace,
+            target, assistant: effectiveAssistant, outgoing, full, hitRoundLimit, signal: runScope.signal, traceParent: turnTrace,
           });
           full = finished.content;
           if (finished.usage) usage = finished.usage;
@@ -214,7 +214,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
         // v4.18：情绪解析、落库、done 与后台任务收口到独立 helper（保持主流程可读）
         const finalState = { full, usage };
         yield* finalizeSuccessfulTurn({
-          deps, conversations, attachments, assistant, conversation,
+          deps, conversations, attachments, assistant: effectiveAssistant, conversation,
           target, toolDefs, memory, emotion, emotionEnabled,
           assistantMessageId: assistantMessageId, userContent,
           citations, intentNotices, trace, fastChitchat, signal: runScope.signal,

@@ -53,7 +53,7 @@ describe('groupConversationsByProject', () => {
 });
 
 describe('buildProjectContextSummary', () => {
-  it('有效知识库 = 项目 ∪ 助手（去重、项目在前、过滤悬空）', () => {
+  it('有效知识库 = 项目 ∪ 助手（去重、项目在前、过滤悬空）并标记来源', () => {
     const summary = buildProjectContextSummary({
       project: {
         ...project('p1'),
@@ -68,6 +68,12 @@ describe('buildProjectContextSummary', () => {
     });
     expect(summary).toEqual({
       knowledgeBaseNames: ['产品库', '合同库', '助手库'],
+      knowledgeBases: [
+        { id: 'kb1', name: '产品库', source: 'project' },
+        { id: 'kb2', name: '合同库', source: 'project' },
+        { id: 'kb3', name: '助手库', source: 'assistant' },
+      ],
+      projectKnowledgeBaseIds: ['kb1', 'kb2'],
       defaultAssistantName: '写作助手',
       hasInstructions: true,
       workingDirectory: '/work/demo',
@@ -83,10 +89,31 @@ describe('buildProjectContextSummary', () => {
     });
     expect(summary).toEqual({
       knowledgeBaseNames: ['助手库'],
+      knowledgeBases: [{ id: 'kb3', name: '助手库', source: 'assistant' }],
+      projectKnowledgeBaseIds: [],
       defaultAssistantName: null,
       hasInstructions: false,
       workingDirectory: null,
     });
+  });
+
+  it('v7.52 全局默认：助手空数组默认继承全局默认，项目仍优先，缺失库过滤，来源区分', () => {
+    const summary = buildProjectContextSummary({
+      project: { ...project('p1'), knowledgeBaseIds: ['kb1', 'kb-gone'] },
+      assistant: { knowledgeBaseIds: [] },
+      assistants: [{ id: 'a1', name: '通用助手' }],
+      knowledgeBases: [
+        { id: 'kb1', name: '产品库' },
+        { id: 'kb-g', name: '全局库' },
+      ],
+      globalDefaultKnowledgeBaseIds: ['kb-g', 'kb-gone2'],
+    });
+    expect(summary.knowledgeBaseNames).toEqual(['产品库', '全局库']);
+    expect(summary.knowledgeBases).toEqual([
+      { id: 'kb1', name: '产品库', source: 'project' },
+      { id: 'kb-g', name: '全局库', source: 'global' },
+    ]);
+    expect(summary.projectKnowledgeBaseIds).toEqual(['kb1']);
   });
 
   it('默认助手已删除时回退为空且空指令/空目录不算已设', () => {

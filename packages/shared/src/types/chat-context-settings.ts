@@ -11,4 +11,6 @@ export interface ChatContextSettingsFields {
   intentClassifierModelId?: string | null;
   /** v4.20：长会话分块/虚拟化渲染（缺省 true；关闭后与 v4.19 一致） */
   chatVirtualizationEnabled?: boolean;
+  /** v7.52：全局默认知识库（settings KV；上下文并集基座，助手空数组默认继承；读时钳制去重） */
+  globalDefaultKnowledgeBaseIds?: string[];
 }

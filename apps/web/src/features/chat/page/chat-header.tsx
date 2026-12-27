@@ -90,7 +90,12 @@ export function ChatHeader({
   const left = (
     <div className="flex min-w-0 flex-col gap-1.5">
       <AssistantSwitcher assistants={assistants} value={assistantId} onChange={onAssistantChange} />
-      {currentAssistant && <CapabilitySummary assistant={currentAssistant} />}
+      {currentAssistant && (
+        <CapabilitySummary
+          assistant={currentAssistant}
+          knowledgeBases={projectContext?.knowledgeBases}
+        />
+      )}
     </div>
   );
   const right = (

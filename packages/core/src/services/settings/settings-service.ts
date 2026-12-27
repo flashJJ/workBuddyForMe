@@ -35,6 +35,7 @@ import { recordMilestone } from '../base/milestones';
 import { SANDBOX_DEFAULTS } from '@wbfm/shared/constants';
 import {
   resolveContextMessageCount,
+  resolveGlobalDefaultKnowledgeBaseIds,
   resolveMemoryEventRetentionDays,
 } from './settings-resolvers';
 
@@ -68,7 +69,11 @@ export function resolveCapabilityTrustedKeys(value: unknown): CapabilityTrustedK
 }
 
 /** 服务端钳制上下文条数：settings_kv 可被手改/旧值污染，越界一律回落默认 */
-export { resolveContextMessageCount, resolveMemoryEventRetentionDays } from './settings-resolvers';
+export {
+  resolveContextMessageCount,
+  resolveGlobalDefaultKnowledgeBaseIds,
+  resolveMemoryEventRetentionDays,
+} from './settings-resolvers';
 
 /** 全局追加仅在开关开且内容非空白时生效 */
 export function resolveGlobalAppendPrompt(settings: AppSettings): string | null {
@@ -178,6 +183,9 @@ export function createSettingsService({ db, audit }: ServiceDeps) {
       merged.memoryEventRetentionDays = resolveMemoryEventRetentionDays(
         merged.memoryEventRetentionDays,
       );
+      merged.globalDefaultKnowledgeBaseIds = resolveGlobalDefaultKnowledgeBaseIds(
+        merged.globalDefaultKnowledgeBaseIds,
+      );
       return merged;
     },
 
@@ -216,6 +224,8 @@ export function createSettingsService({ db, audit }: ServiceDeps) {
       ensureModelExists(effective.defaultChatModelId ?? null, '默认对话模型');
       ensureModelExists(effective.defaultEmbeddingModelId ?? null, '默认嵌入模型');
       ensureModelExists(effective.compileModelId ?? null, '编译增强模型');
+      if (effective.globalDefaultKnowledgeBaseIds !== undefined)
+        effective.globalDefaultKnowledgeBaseIds = resolveGlobalDefaultKnowledgeBaseIds(effective.globalDefaultKnowledgeBaseIds);
       if (patch.capabilityTrustedKeys !== undefined) {
         assertTrustedKeysImportable(patch.capabilityTrustedKeys);
       }

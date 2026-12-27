@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: 'zh-CN',
   hasOnboarded: false,
   settingsMode: 'simple',
+  globalDefaultKnowledgeBaseIds: [],
   autoCompile: true,
   compileWithLlm: false,
   compileModelId: null,

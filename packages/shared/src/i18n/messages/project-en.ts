@@ -98,6 +98,13 @@ export const enProject = {
     noDefaultAssistant: 'Follow current assistant',
     knowledgeLabel: 'Bound knowledge bases',
     noKnowledgeBases: 'No knowledge bases bound',
+    effectiveKnowledgeLabel: 'Effective knowledge bases',
+    noEffectiveKnowledgeBases: 'No effective knowledge bases',
+    kbSources: {
+      global: 'global default',
+      assistant: 'assistant',
+      project: 'project',
+    },
     workingDirLabel: 'Working directory',
     noWorkingDirectory: 'No working directory bound',
     workingDirChecking: 'Checking working directory availability…',

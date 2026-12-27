@@ -98,6 +98,8 @@ describe('v7.45 ProjectOverviewDialog', () => {
     expect(screen.getByTestId('project-overview-instructions')).toHaveTextContent('先查资料再回答');
     expect(screen.getByTestId('project-overview-assistant')).toHaveTextContent('通用助手');
     expect(screen.getByTestId('project-overview-kb')).toHaveTextContent('产品库');
+    expect(screen.getByTestId('project-overview-effective-kb-kb1')).toHaveTextContent('产品库（项目）');
+    expect(screen.getByTestId('project-overview-effective-kb-kb1')).toHaveAttribute('data-source', 'project');
     expect(screen.getByTestId('project-overview-count')).toHaveTextContent('2 个对话');
     expect(screen.getByTestId('project-overview-conversation-c1')).toHaveTextContent('论文第三章');
     expect(screen.queryByTestId('project-overview-conversation-c2')).toBeNull();
@@ -112,6 +114,34 @@ describe('v7.45 ProjectOverviewDialog', () => {
     expect(apiPost).not.toHaveBeenCalled();
     expect(apiPatch).not.toHaveBeenCalled();
     expect(apiDelete).not.toHaveBeenCalled();
+  });
+
+  it('v7.52 有效知识库：区分项目绑定与全局默认/助手/项目来源，并过滤缺失库', async () => {
+    apiGet.mockRejectedValue(new Error('unexpected'));
+    renderWithProviders(
+      <ProjectOverviewDialog
+        open
+        project={{ ...PROJECT, knowledgeBaseIds: ['kb1', 'kb-gone'] }}
+        conversations={CONVERSATIONS}
+        assistants={ASSISTANTS}
+        knowledgeBases={[
+          { id: 'kb1', name: '产品库' },
+          { id: 'kb2', name: '助手库' },
+          { id: 'kb3', name: '全局库' },
+        ] as unknown as KnowledgeBase[]}
+        assistant={{ knowledgeBaseIds: ['kb2', 'kb-gone2'] }}
+        globalDefaultKnowledgeBaseIds={['kb3', 'kb-missing']}
+        onOpenChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('project-overview-kb')).toHaveTextContent('产品库');
+    expect(screen.getByTestId('project-overview-kb')).not.toHaveTextContent('助手库');
+    expect(screen.getByTestId('project-overview-effective-kb')).toHaveTextContent(
+      '产品库（项目）、助手库（助手）、全局库（全局默认）',
+    );
+    expect(screen.getByTestId('project-overview-effective-kb-kb1')).toHaveAttribute('data-source', 'project');
+    expect(screen.getByTestId('project-overview-effective-kb-kb2')).toHaveAttribute('data-source', 'assistant');
+    expect(screen.getByTestId('project-overview-effective-kb-kb3')).toHaveAttribute('data-source', 'global');
   });
 
   it('绑定工作目录时只读查询可用性并展示不可用原因', async () => {
