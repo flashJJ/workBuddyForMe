@@ -53,6 +53,8 @@
 > 候选 44–47 已于 2026-12-27 排期为收敛治理四连版本 v7.52–v7.55（待开工；含全局默认层/三态继承/有效能力视图建议）：[收敛审计](../convergence-audit-v7.52-v7.55.md) · [v7.52-44](../scheduled/v7.52-44-effective-context-convergence.md) · [v7.53-45](../scheduled/v7.53-45-capability-scope-effective-view.md) · [v7.54-46](../scheduled/v7.54-46-multi-context-contract.md) · [v7.55-47](../scheduled/v7.55-47-binding-lifecycle-convergence.md)。
 >
 > 交互层竞品调研：[Grok Bot / OpenAI Dots 交互层结构调研与借鉴](../competitor-interaction-layer-2026-12.md)。
+>
+> 候选 48–50 已于 2026-12-27 排期为 WBFM Ops 控制面三连版本 v7.56–v7.58（排在 v7.52–v7.55 收敛之后）：[v7.56-48](../scheduled/v7.56-48-wbfm-ops-control-plane.md) · [v7.57-49](../scheduled/v7.57-49-wbfm-ops-safe-write.md) · [v7.58-50](../scheduled/v7.58-50-wbfm-ops-config-composite.md)。
 
 ## 已排期版本
 
