@@ -70,7 +70,7 @@ export async function* prepareChatTurn(
     const conversation = conversations.get(conversationId);
     projectContext = resolveConversationChatContext(deps, conversation, assistant);
     effectiveAssistant =
-      conversation.kind === 'pet'
+      conversation.kind === 'pet' || conversation.kind === 'ops'
         ? toPetChatAssistant(assistant)
         : applyProjectKnowledgeBases(assistant, projectContext);
   } catch (error) {

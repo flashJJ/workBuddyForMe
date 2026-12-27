@@ -78,14 +78,21 @@ export function createConversationService(deps: ServiceDeps) {
     create(
       assistantId: string,
       title?: string,
-      kind: 'work' | 'pet' = 'work',
+      kind: 'work' | 'pet' | 'ops' = 'work',
       projectId?: string | null,
     ): Conversation {
       const assistant = assistants.findById(assistantId);
       if (!assistant) throw ApiError.validation(`助手不存在：${assistantId}`);
       if (projectId) {
         if (kind === 'pet') throw ApiError.validation('私聊会话不能归属项目');
+        if (kind === 'ops') throw ApiError.validation('指挥模式会话不能归属项目');
         if (!projects.findById(projectId)) throw ApiError.validation(`项目不存在：${projectId}`);
+      }
+      // v7.56：桌宠指挥模式为独立窄语境会话（不复制阶段计划/模型覆盖/项目归属）
+      if (kind === 'ops') {
+        return withOverrides(
+          conversations.create({ assistantId, title: title ?? '指挥模式', kind }),
+        );
       }
       // v6.3 M4：私聊同助手幂等复用；不复制工作台阶段计划/模型覆盖
       if (kind === 'pet') {
@@ -116,7 +123,7 @@ export function createConversationService(deps: ServiceDeps) {
       })();
     },
 
-    list(assistantId?: string, limit?: number, kind?: 'work' | 'pet'): Conversation[] {
+    list(assistantId?: string, limit?: number, kind?: 'work' | 'pet' | 'ops'): Conversation[] {
       const fallbacks = overridesStore.readFallbackOverrides();
       return conversations
         .list(assistantId, limit, kind)

@@ -57,7 +57,7 @@ export function mapConversation(row: ConversationRow): Conversation {
     summary: row.summary ?? null,
     summaryTurns: row.summary_turns ?? 0,
     modelId: row.model_id ?? null,
-    kind: row.kind === 'pet' ? 'pet' : 'work',
+    kind: row.kind === 'pet' ? 'pet' : row.kind === 'ops' ? 'ops' : 'work',
     projectId: row.project_id ?? null,
     pinned: row.pinned === 1,
     archivedAt: row.archived_at ?? null,

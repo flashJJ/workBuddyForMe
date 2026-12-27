@@ -163,6 +163,12 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./ops": {
+      "types": "./src/ops/index.ts",
+      "development": "./src/ops/index.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": ["dist", "src"],

@@ -100,6 +100,7 @@ export const zhAudit = {
     approval_resolved: '审批已处理',
     capability_bound: '能力绑定',
     task_control_intent: '任务控制意图',
+    ops_command: '指挥命令',
   },
   actors: {
     user: '用户',
@@ -214,6 +215,7 @@ export const enAudit = {
     approval_resolved: 'Approval resolved',
     capability_bound: 'Capability bound',
     task_control_intent: 'Task control intent',
+    ops_command: 'Ops command',
   },
   actors: {
     user: 'User',

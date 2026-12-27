@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const listQuerySchema = z.object({
   assistantId: z.string().min(1).optional(),
-  kind: z.enum(['work', 'pet']).optional(),
+  kind: z.enum(['work', 'pet', 'ops']).optional(),
   /** UUID 或 none（仅未分组）；省略=全部 */
   projectId: z.string().trim().min(1).optional(),
   q: z.string().trim().max(120).optional(),

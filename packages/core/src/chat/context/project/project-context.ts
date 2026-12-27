@@ -65,7 +65,8 @@ export function resolveConversationChatContext(
   conversation: Pick<Conversation, 'projectId' | 'kind'>,
   assistant: Pick<Assistant, 'knowledgeBaseIds'>,
 ): ResolvedProjectContext {
-  if (conversation.kind === 'pet') {
+  // v7.56：桌宠私聊与指挥模式（ops）均为窄语境：零知识库/零项目上下文/零记忆/零技能
+  if (conversation.kind === 'pet' || conversation.kind === 'ops') {
     return resolveEffectiveChatContext({ conversationKind: 'pet', assistant });
   }
   const project = conversation.projectId
@@ -90,7 +91,7 @@ export function resolveConversationProjectContext(
   conversation: Pick<Conversation, 'projectId' | 'kind'>,
   assistant: Pick<Assistant, 'knowledgeBaseIds'>,
 ): ResolvedProjectContext | null {
-  if (conversation.kind === 'pet' || !conversation.projectId) return null;
+  if (conversation.kind === 'pet' || conversation.kind === 'ops' || !conversation.projectId) return null;
   const project = createProjectRepository(deps.db).findById(conversation.projectId);
   if (!project) return null;
   const existing = new Set(createKnowledgeRepository(deps.db).list().map((kb) => kb.id));

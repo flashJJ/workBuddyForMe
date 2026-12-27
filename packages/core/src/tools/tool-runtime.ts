@@ -15,12 +15,14 @@ import { buildChatRuntimeTools } from './capability-view/tool-map';
 import { buildRuntimeEffectiveCapability } from './capability-view/runtime-scope';
 import { createReadOnlyToolBinder } from './capability-view/readonly-binding';
 import { ALL_TOOLS } from './catalog';
+import { WBFM_OPS_TOOL_LIST } from '../ops/tools';
+import { createOpsToolBridge } from '../ops/execute';
 
-/** v7.53：能力视图编译选项（项目收紧与会话类型语境） */
+/** v7.53：能力视图编译选项（项目收紧与会话类型语境）；v7.56 增加 ops 指挥模式 */
 export interface BuildToolsViewOptions {
   includeFlows?: boolean;
   projectId?: string | null;
-  conversationKind?: 'work' | 'pet' | null;
+  conversationKind?: 'work' | 'pet' | 'ops' | null;
 }
 export {
   computerChannel,
@@ -63,6 +65,8 @@ export interface ToolRuntime {
       webFetchMaxBytes?: number;
       /** v4.11：首块正文长度（检索深度档位） */
       webFetchFirstChunkChars?: number;
+      /** v7.56：桌宠指挥模式（显式授权窄工具会话；仅此时注入 ops 工具桥） */
+      opsMode?: boolean;
     },
   ): ToolContext;
   /** v0.6 M4：解析工具名 → { tool, source }；内置查表，MCP 走注册表 */
@@ -105,10 +109,12 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
     options?: BuildToolsViewOptions,
   ): BuiltTools {
     const policy = deps.agentPolicy?.();
+    // v7.56：ops 与 pet 同为窄语境（零知识库/零项目/零记忆），有效能力视图按 pet 语境解析
+    const opsMode = options?.conversationKind === 'ops', petMode = options?.conversationKind === 'pet', narrow = opsMode || petMode;
     const effectiveCapability = buildRuntimeEffectiveCapability(deps, assistant, {
-      projectId: options?.projectId ?? null,
-      conversationKind: options?.conversationKind ?? 'work',
-      session: options?.conversationKind === 'pet' ? 'pet' : 'chat',
+      projectId: narrow ? null : (options?.projectId ?? null),
+      conversationKind: narrow ? 'pet' : 'work',
+      session: petMode ? 'pet' : 'chat',
       supportsTools,
       policyLimitedTools: policy?.tools.deny ?? [],
       canResolveTool: (name) => resolveTool(name) !== null,
@@ -116,11 +122,12 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
     return buildChatRuntimeTools({
       assistant,
       supportsTools,
-      includeFlows: options?.includeFlows !== false,
+      includeFlows: !opsMode && options?.includeFlows !== false,
       flowTools: deps.flowToolLister?.() ?? [],
       memoryTools,
       memoryWorkspace: isMemoryWorkspaceEnabled(deps),
       pet: Boolean(deps.pet),
+      ...(opsMode ? { ops: true, opsTools: WBFM_OPS_TOOL_LIST } : {}),
       permissionMode: policy?.defaultMode ?? null,
       resolveRuntimeTool: resolveTool,
       effectiveCapability,
@@ -200,9 +207,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
         // v4.11：回合级网页缓存供 read_fetched 续读
         webCache: new Map(),
         ...(opts?.webFetchMaxBytes ? { webFetchMaxBytes: opts.webFetchMaxBytes } : {}),
-        ...(opts?.webFetchFirstChunkChars
-          ? { webFetchFirstChunkChars: opts.webFetchFirstChunkChars }
-          : {}),
+        ...(opts?.webFetchFirstChunkChars ? { webFetchFirstChunkChars: opts.webFetchFirstChunkChars } : {}),
         ...(conversationId ? { conversationId } : {}),
         ...(deps.agentPolicy ? { policyDomains: deps.agentPolicy().domains } : {}),
         ...(deps.search ? { searchWeb: deps.search.search } : {}),
@@ -213,10 +218,8 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
         assistantId: assistant.id,
         ...(catalog
           ? {
-              searchCapabilities: (input: Parameters<NonNullable<ToolContext['searchCapabilities']>>[0]) =>
-                catalog.search(input),
-              installCapability: (input: Parameters<NonNullable<ToolContext['installCapability']>>[0]) =>
-                catalog.install(input.catalogId),
+              searchCapabilities: (input: Parameters<NonNullable<ToolContext['searchCapabilities']>>[0]) => catalog.search(input),
+              installCapability: (input: Parameters<NonNullable<ToolContext['installCapability']>>[0]) => catalog.install(input.catalogId),
               listCapabilities: () => catalog.listInstalled(),
               ...(bindReadOnlyTools ? { bindTools: bindReadOnlyTools } : {}),
             }
@@ -232,11 +235,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
           ? {
               writeTodos: (todos: Parameters<NonNullable<ToolContext['writeTodos']>>[0]) => {
                 const plan = deps.workPlans!.writeTodos(conversationId, todos);
-                return {
-                  planId: plan.id,
-                  done: plan.completedSteps,
-                  total: plan.totalSteps,
-                };
+                return { planId: plan.id, done: plan.completedSteps, total: plan.totalSteps };
               },
             }
           : {}),
@@ -246,6 +245,7 @@ export function createToolRuntime(deps: ServiceDeps): ToolRuntime {
         ...(deps.pet
           ? { pet: { ...deps.pet, budget: { calls: 0, sequences: 0 } } }
           : {}),
+        ...(opts?.opsMode ? { ops: createOpsToolBridge(deps, { conversationId: conversationId ?? null }) } : {}),
         retrieve: (query, topK, retrieveSignal) =>
           retrieval.retrieveMany({
             knowledgeBaseIds: assistant.knowledgeBaseIds,

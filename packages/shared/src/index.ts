@@ -41,3 +41,5 @@ export * from './chat-context/index';
 export * from './capability-scope/index';
 // v7.54 会话类型 × 语境/能力契约矩阵唯一权威定义
 export * from './context-matrix/index';
+// v7.56 WBFM Ops 命令注册表与信封契约（纯元数据/校验）
+export * from './ops/index';

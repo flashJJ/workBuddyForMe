@@ -165,4 +165,24 @@ describe('ChatHeader · 项目上下文条', () => {
     expect(screen.getByTestId('chat-pet-header')).toBeInTheDocument();
     expect(screen.queryByTestId('chat-project-bar')).toBeNull();
   });
+
+  it('v7.56 指挥模式（kind=ops）：显示模式标识与只读权限，不显示工作能力摘要', () => {
+    renderHeader({
+      currentConversation: {
+        id: 'c-ops',
+        assistantId: 'a1',
+        title: '指挥模式',
+        lastMessageAt: null,
+        summary: null,
+        summaryTurns: 0,
+        modelId: null,
+        kind: 'ops',
+        projectId: null,
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-01-01T00:00:00.000Z',
+      },
+    });
+    expect(screen.getByTestId('chat-ops-mode-summary')).toHaveTextContent('指挥模式 · 只读诊断');
+    expect(screen.queryByTestId('chat-capability-summary')).toBeNull();
+  });
 });

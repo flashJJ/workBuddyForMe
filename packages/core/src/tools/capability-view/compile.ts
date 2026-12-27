@@ -8,6 +8,7 @@ import {
   type EffectiveCapabilityItem,
   type EffectiveCapabilityView,
 } from '@wbfm/shared/capability-scope';
+import { WBFM_OPS_TOOL_NAMES } from '../../ops/names';
 import {
   CHAT_MEMORY_TOOLS,
   CHAT_PET_TOOLS,
@@ -130,6 +131,13 @@ export function compileSessionCapabilityView(input: CompileCapabilityViewInput):
 
   if (!supportsTools) {
     markBlocked();
+  } else if (input.session === 'chat' && input.runtime?.ops) {
+    // v7.56：桌宠指挥模式只读窄工具面（不继承助手工作工具/流程/知识库/记忆/技能）
+    if (input.runtime.pet) {
+      for (const name of CHAT_PET_TOOLS) add(name, 'implicit', 'pet:performance');
+      add('desktop_observe', 'implicit', 'pet:desktop_observe');
+    }
+    for (const name of WBFM_OPS_TOOL_NAMES) add(name, 'implicit', 'ops:command_mode');
   } else if (input.session === 'chat') {
     const isResolvable = input.isResolvable;
     const configured = effective.tools.available.filter((name) => {
@@ -208,6 +216,7 @@ export function compileSessionCapabilityView(input: CompileCapabilityViewInput):
     memoryWorkspace:
       chatConfigured && Boolean(assistant?.memoryEnabled) && Boolean(input.runtime?.memoryWorkspace),
     pet: chatConfigured && Boolean(input.runtime?.pet),
+    ...(input.runtime?.ops ? { ops: true } : {}),
     sessionTools: (input.sessionTools ?? []).map((tool) => tool.name),
     parentAllowedTools: input.parentAllowedTools ? [...input.parentAllowedTools] : null,
     permissionMode: input.permissionMode ?? null,

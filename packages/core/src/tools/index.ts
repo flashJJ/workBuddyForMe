@@ -64,6 +64,7 @@ export { PET_PERFORM_TOOLS } from './pet/perform-tools';
 export { currentTimeTool } from './current-time-tool';
 export { storyRecallTool } from './story-line/story-recall-tool';
 export { knowledgeSearchTool } from './knowledge-search-tool';
+export { WBFM_OPS_TOOL_NAMES, WBFM_OPS_TOOLS, WBFM_OPS_TOOL_LIST } from '../ops';
 export { webSearchTool } from './web/web-search-tool';
 export {
   capabilitySearchTool,

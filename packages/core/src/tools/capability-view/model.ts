@@ -69,6 +69,8 @@ export interface CapabilityRuntimeInputs {
   memoryWorkspace?: boolean;
   /** 桌宠表演桥可用 */
   pet?: boolean;
+  /** v7.56：桌宠指挥模式（只读窄工具面 wbfm_help/describe/explain + 可选 pet 工具） */
+  ops?: boolean;
 }
 
 /** 会话类型显式附加能力（task 内置桌面 / meeting 只读工具 / collab 子域展开） */

@@ -90,13 +90,22 @@ export function ChatHeader({
   const left = (
     <div className="flex min-w-0 flex-col gap-1.5">
       <AssistantSwitcher assistants={assistants} value={assistantId} onChange={onAssistantChange} />
-      {currentAssistant && (
-        <CapabilitySummary
-          assistant={currentAssistant}
-          knowledgeBases={projectContext?.knowledgeBases}
-          projectId={project?.id ?? null}
-          effectiveModelId={currentConversation?.modelId ?? null}
-        />
+      {currentConversation?.kind === 'ops' ? (
+        <p
+          className="text-[11px] text-muted-foreground"
+          data-testid="chat-ops-mode-summary"
+        >
+          指挥模式 · 只读诊断（不继承工作知识库/记忆/技能/项目）
+        </p>
+      ) : (
+        currentAssistant && (
+          <CapabilitySummary
+            assistant={currentAssistant}
+            knowledgeBases={projectContext?.knowledgeBases}
+            projectId={project?.id ?? null}
+            effectiveModelId={currentConversation?.modelId ?? null}
+          />
+        )
       )}
     </div>
   );

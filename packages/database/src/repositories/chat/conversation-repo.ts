@@ -5,8 +5,8 @@ import { newId, nowIso, mapConversation, type ConversationRow } from '../ops/map
 export interface ConversationCreateFields {
   assistantId: string;
   title?: string;
-  /** v6.3 M4：work（默认）/ pet */
-  kind?: 'work' | 'pet';
+  /** v6.3 M4：work（默认）/ pet；v7.56：ops=桌宠指挥模式（窄语境只读诊断） */
+  kind?: 'work' | 'pet' | 'ops';
   /** v7.40：所属项目（null/缺省=未分组；pet 恒为 null） */
   projectId?: string | null;
   pinned?: boolean;
@@ -15,7 +15,7 @@ export interface ConversationCreateFields {
 
 export interface ConversationListOptions {
   assistantId?: string;
-  kind?: 'work' | 'pet';
+  kind?: 'work' | 'pet' | 'ops';
   /** 省略=全部；null=仅未分组；字符串=指定项目 */
   projectId?: string | null;
   q?: string;
@@ -69,7 +69,7 @@ export function createConversationRepository(db: DatabaseInstance) {
     },
 
     /** v6.3 M4：可按 kind 过滤（工作台只列 work，私聊单独取） */
-    list(assistantId?: string, limit = 100, kind?: 'work' | 'pet'): Conversation[] {
+    list(assistantId?: string, limit = 100, kind?: 'work' | 'pet' | 'ops'): Conversation[] {
       const clauses: string[] = [];
       const params: Array<string | number> = [];
       if (assistantId) {

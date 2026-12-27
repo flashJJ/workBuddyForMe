@@ -16,6 +16,7 @@ import type {
 } from '@wbfm/shared/schemas';
 import type { ToolDefinition } from '@wbfm/ai';
 import type { StoryRecallInput } from '@wbfm/shared/schemas';
+import type { WbfmOpsToolBridge } from '@wbfm/shared/ops';
 import type { RetrievedChunk } from '../retrieval/contracts/retrieval-contracts';
 import type { DesktopObservationPayload } from '../computer/browser-observation/types';
 import type {
@@ -178,6 +179,8 @@ export interface ToolContext {
   recallStory?: (input: StoryRecallInput) => { output: string; count: number };
   /** v6.3 M3：桌宠表演桥与本轮配额（未提供时 pet_* 工具明确返回不可用） */
   pet?: PetToolSession;
+  /** v7.56：WBFM Ops 只读桥（仅显式授权的桌宠指挥模式会话注入；缺省时 wbfm_* 明确不可用） */
+  ops?: WbfmOpsToolBridge;
 }
 
 /** 工具结果携带的图片（如屏幕截图），由编排器落盘为附件并注入视觉消息 */

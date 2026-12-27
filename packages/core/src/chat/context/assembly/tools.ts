@@ -49,6 +49,8 @@ export interface AssembleTurnMessagesParams {
   cardNickname: string | null;
   /** v6.3 M4：私聊回合不注入已发布流程工具 */
   petChat?: boolean;
+  /** v7.56：桌宠指挥模式（只读诊断窄语境工具面） */
+  opsChat?: boolean;
 }
 
 export interface AssembledTurnMessages {
@@ -96,13 +98,19 @@ export function assembleTurnMessages(
       plan: params.plan,
     });
 
-  const includeFlows = !params.lean && !params.petChat;
+  const includeFlows = !params.lean && !params.petChat && !params.opsChat;
   const buildToolsFor = (assistant: Assistant) => {
     if (typeof params.runtime.buildToolsView === 'function') {
+      const conversationKind =
+        params.conversation.kind === 'pet'
+          ? 'pet'
+          : params.conversation.kind === 'ops'
+            ? 'ops'
+            : 'work';
       const builtTools = params.runtime.buildToolsView(assistant, params.supportsTools, {
         includeFlows,
-        projectId: params.conversation.projectId ?? null,
-        conversationKind: params.conversation.kind === 'pet' ? 'pet' : 'work',
+        projectId: params.conversation.kind === 'work' ? (params.conversation.projectId ?? null) : null,
+        conversationKind,
       });
       return { toolMap: builtTools.map, capabilityView: builtTools.view };
     }

@@ -20,11 +20,13 @@ export function buildToolMapFromView(
   return map;
 }
 
-/** 聊天工具解析：运行时 resolveTool 优先，其后是未入全局表的工作区工具与已发布流程工具 */
+/** 聊天工具解析：运行时 resolveTool 优先，其后是未入全局表的工作区/流程/Ops 工具 */
 export function createChatToolResolver(params: {
   runtimeResolve: (name: string) => { tool: Tool } | null;
   memoryTools: readonly Tool[];
   flowTools: readonly Tool[];
+  /** v7.56：桌宠指挥模式稳定工具面（仅 ops 会话传入） */
+  opsTools?: readonly Tool[];
 }): (name: string) => Tool | null {
   return (name) => {
     const builtin = params.runtimeResolve(name);
@@ -32,6 +34,7 @@ export function createChatToolResolver(params: {
     return (
       params.memoryTools.find((tool) => tool.name === name) ??
       params.flowTools.find((tool) => tool.name === name) ??
+      params.opsTools?.find((tool) => tool.name === name) ??
       null
     );
   };
@@ -54,6 +57,10 @@ export interface ChatRuntimeToolInputs {
   memoryTools: readonly Tool[];
   memoryWorkspace: boolean;
   pet: boolean;
+  /** v7.56：桌宠指挥模式（窄工具面） */
+  ops?: boolean;
+  /** v7.56：ops 会话下可解析的稳定工具集合 */
+  opsTools?: readonly Tool[];
   permissionMode: string | null;
   resolveRuntimeTool: (name: string) => { tool: Tool } | null;
   /** v7.53：运行时有效能力视图（全局默认/技能/MCP/项目收紧/知识派生同源） */
@@ -73,6 +80,7 @@ export function buildChatRuntimeTools(input: ChatRuntimeToolInputs): {
       flowTools: input.flowTools.map((tool) => tool.name),
       memoryWorkspace: input.memoryWorkspace,
       pet: input.pet,
+      ...(input.ops ? { ops: true } : {}),
     },
     permissionMode: input.permissionMode,
     supportsTools: input.supportsTools,
@@ -84,6 +92,7 @@ export function buildChatRuntimeTools(input: ChatRuntimeToolInputs): {
     runtimeResolve: input.resolveRuntimeTool,
     memoryTools: input.memoryTools,
     flowTools: input.flowTools,
+    ...(input.opsTools ? { opsTools: input.opsTools } : {}),
   });
   return { view, map: buildToolMapFromView(view, resolve) };
 }

@@ -60,6 +60,8 @@ export const AUDIT_EVENT_KINDS = [
   'capability_bound',
   // v7.37：语音/文本统一任务控制意图路由审计（加法枚举，无表/列变更，不落原文）
   'task_control_intent',
+  // v7.56：WBFM Ops 控制面命令审计（加法枚举，只记命令 id/来源/状态，不落参数敏感正文）
+  'ops_command',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

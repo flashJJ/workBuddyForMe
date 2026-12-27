@@ -1,5 +1,6 @@
 import { RESEARCH_DEPTH_DEFAULT, type ResearchDepth } from '@wbfm/shared/constants';
 import { PET_CHAT_SYSTEM_PROMPT } from '@wbfm/shared/schemas';
+import { buildOpsModePrompt } from '@wbfm/shared/ops';
 import type { ToolTraceEntry } from '@wbfm/shared/types';
 import { resolveEffectiveContextWindow } from './window/effective-window';
 import { buildContextPlan, isChitchatFastPath } from './context-plan';
@@ -86,9 +87,12 @@ export async function* prepareTurnContext(
   const activeConversation = loaded.conversation;
   // v6.3 M4：私聊回合用投影助手（只留 pet 工具、关闭工作记忆/知识库/技能）
   const petChat = activeConversation.kind === 'pet';
-  const chatAssistant = petChat ? toPetChatAssistant(assistant) : assistant;
-  // v7.40：项目约定块只注入工作会话；私聊 / 未分组不注入
-  const projectBlock = petChat ? null : buildProjectPromptBlock(params.projectContext ?? null);
+  // v7.56：桌宠指挥模式（ops）同为窄语境：投影助手关闭工作记忆/知识库/技能/项目约定
+  const opsChat = activeConversation.kind === 'ops';
+  const narrowChat = petChat || opsChat;
+  const chatAssistant = narrowChat ? toPetChatAssistant(assistant) : assistant;
+  // v7.40：项目约定块只注入工作会话；私聊 / 指挥模式 / 未分组不注入
+  const projectBlock = narrowChat ? null : buildProjectPromptBlock(params.projectContext ?? null);
   // v4.19：高置信寒暄 + 短文本 + 无附件走快路径，跳过工具声明与记忆召回
   const fastChitchat = isChitchatFastPath(userContent, intent, loaded.imageMap.size > 0);
 
@@ -122,8 +126,8 @@ export async function* prepareTurnContext(
     conversationId,
     intent,
     relationshipEnabled,
-    petChat,
-    projectId: activeConversation.projectId ?? null,
+    petChat: narrowChat,
+    projectId: activeConversation.kind === 'work' ? (activeConversation.projectId ?? null) : null,
     ...(userQuery ? { userQuery } : {}),
   });
 
@@ -139,7 +143,8 @@ export async function* prepareTurnContext(
     runtime,
     assistant: chatAssistant,
     effectiveAssistant: blocks.effectiveAssistant,
-    petChat,
+    petChat: narrowChat,
+    opsChat,
     lean: blocks.lean,
     supportsTools: target.provider.supportsTools && !fastChitchat,
     plan,
@@ -160,10 +165,12 @@ export async function* prepareTurnContext(
     projectBlock,
     emotionBlock,
     card: blocks.card,
-    // v6.3 M4：私聊追加独立提示词（与全局追加共存）
+    // v6.3 M4：私聊追加独立提示词（与全局追加共存）；v7.56：指挥模式追加注册表生成的只读指引
     globalAppendPrompt: petChat
       ? [PET_CHAT_SYSTEM_PROMPT, globalAppendPrompt].filter(Boolean).join('\n\n')
-      : globalAppendPrompt,
+      : opsChat
+        ? [buildOpsModePrompt(), globalAppendPrompt].filter(Boolean).join('\n\n')
+        : globalAppendPrompt,
     selfBlock: blocks.selfBlock,
     operatorBlock: blocks.operatorBlock,
     operatorSearchBlock: blocks.operatorSearchBlock,
@@ -191,6 +198,7 @@ export async function* prepareTurnContext(
   const toolCtx = runtime.createContext(chatAssistant, signal, {
     visionCapable: target.model.capabilities.includes('vision'),
     conversationId,
+    ...(opsChat ? { opsMode: true } : {}),
     webFetchMaxBytes: appSettings.searchSettings?.fetchMaxBytes,
     // v4.11：首块正文长度跟随检索深度（read_fetched 续读也用同一尺寸）
     webFetchFirstChunkChars: resolveToolTurnLimits(contextWindow, researchDepth).perPageChars,

@@ -95,7 +95,7 @@ export interface Conversation extends Timestamped {
   modelId: string | null;
   tokenBudget?: number | null; // v4.18：会话 token 预算（null/缺省=不限制）
   /** v4.19：会话级备用模型覆盖（null/缺省=跟随助手） */ fallbackModelId?: string | null;
-  kind?: 'work' | 'pet'; // v6.3 M4：工作台/私聊两态，旧数据缺省 work
+  kind?: 'work' | 'pet' | 'ops'; // v6.3 M4：工作台/私聊；v7.56：ops=桌宠指挥模式（只读诊断窄语境）
   projectId?: string | null; pinned?: boolean; archivedAt?: string | null; // v7.40：所属项目 / 置顶 / 归档（null=未分组）
 }
 export interface Citation {
