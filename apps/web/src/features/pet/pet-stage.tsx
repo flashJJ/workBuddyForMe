@@ -26,14 +26,9 @@ import { PetStageAvatarLayer } from './stage/assembly/pet-stage-avatar-layer';
 import { PetStageHitLayers } from './stage/assembly/pet-stage-hit-layers';
 import { PetStageSpeechOverlays, PetStageTypingIndicator } from './stage/assembly/pet-stage-overlays';
 import { PetObservationIndicator } from './stage/observation/observation-indicator';
+import { useObservationSlot } from './stage/observation/use-pet-observation-slot';
 import { useObservationBridgeStatus, useObservationSceneResponder } from './observation/use-pet-observation';
-import {
-  buildObservationHighlight,
-  buildObservationPresentation,
-  type ObservationHighlight,
-  type ObservationPresentationProposal,
-} from './observation/observation-presentation';
-import { OBSERVATION_SCENE_TTL_MS, type ObservationSceneSummary } from '@wbfm/shared/schemas';
+import type { ObservationPresentationProposal } from './observation/observation-presentation';
 import type { PetStageProps } from './stage/assembly/pet-stage-props';
 
 /**
@@ -103,30 +98,21 @@ export function PetStage({
   const { workVisible } = work;
   const perf = usePetStagePerformance(base, work, { t, showLine, showPerformanceLine, clearPerformanceLine });
   const { presenceState, typing } = perf;
+  // v7.68 M2：观察单展示槽（提案卡/指向高亮/短气泡共用，槽忙期间队列不出队）
   const [observationSuggestion, setObservationSuggestion] = React.useState<ObservationPresentationProposal | null>(null);
-  const [observationHighlight, setObservationHighlight] = React.useState<ObservationHighlight | null>(null);
   const proposalState = usePetStageProposal(base, perf, { t, showLine, observationSuggestion });
+  const { proposal, offerProposal } = proposalState;
+  const roamingAllowed = voiceSettings?.petRoamingEnabled === true && typeof bridge?.requestRoamingNow === 'function';
+  const observationSlot = useObservationSlot({
+    t, roamingAllowed, bridge, controllerRef, showLine, line, clearLine: clearLocalLine,
+    proposal, setSuggestion: setObservationSuggestion,
+  });
   const interaction = usePetStageInteraction(base, perf, proposalState, {
     t, showLine, clearLocalLine, clearPerformanceLine, voiceResetRevision, onApproachUserTakeover,
   });
-  const { proposal, offerProposal } = proposalState;
-  // v7.67 M3/M4：观察轻指示（可停止）+ 深度回应计划（轻注意→指向/高亮→接近/注视→短气泡/提案卡）
+  // v7.67 M3/M4：观察轻指示（可停止）+ 队列回应（轻注意→指向/高亮→接近/注视→短气泡/提案卡）
   const observationBridge = useObservationBridgeStatus();
   const observationPaused = observationBridge.status?.paused === true;
-  const roamingAllowed = voiceSettings?.petRoamingEnabled === true && typeof bridge?.requestRoamingNow === 'function';
-  const onObservationSurfaced = React.useCallback((scene: ObservationSceneSummary) => {
-    const plan = buildObservationPresentation(scene, { roamingAllowed });
-    if (!plan) return;
-    const controller = controllerRef.current as { flashExpression?: (tag: 'joy', durationMs: number) => void } | null;
-    controller?.flashExpression?.('joy', 900);
-    setObservationHighlight(plan.highlight ? buildObservationHighlight(scene, t('voiceObservation.highlightLabel')) : null);
-    if (plan.approach === 'approach') {
-      const requestRoam = bridge?.requestRoamingNow;
-      if (requestRoam) void requestRoam().catch(() => { /* 忽略：接近失败不阻断短气泡 */ });
-    }
-    showLine(plan.bubble, 6000);
-    setObservationSuggestion(plan.proposal);
-  }, [roamingAllowed, bridge, controllerRef, showLine, t]);
 
   // v7.9 Task 6：外部只读信号（meeting/game 门控与 session 失效）适配；无真实源时保持 false。
   const indicatorSessionKey = deriveIndicatorSessionKey(approachAttention.snapshot, approachAttention.generation);
@@ -172,44 +158,30 @@ export function PetStage({
       : null, bridge);
     return () => { reportPetUiRect('target-confirm-prompt', null, bridge); };
   }, [approachIndicator.view?.promptVisible, approachIndicator.promptPlacement, bridge]);
-  const onObservationCleared = React.useCallback(() => {
-    setObservationSuggestion(null);
-    setObservationHighlight(null);
-  }, []);
   useObservationSceneResponder({
-    onSurfaced: onObservationSurfaced,
-    onCleared: onObservationCleared,
+    onSurfaced: observationSlot.surface,
+    onCleared: observationSlot.clear,
     gates: {
-      quiet: quiet || inDnd || sleeping,
-      typing,
+      // 硬门禁：清空队列且不补播；软门禁：暂缓出队，解除后继续
+      quiet: quiet || inDnd,
+      sleeping,
       privacy: (voiceSettings?.petPrivacyMode ?? 'off') !== 'off',
       meeting: meetingWorkActive || externalIndicator.gateSignals.meeting,
       userPaused: observationPaused,
-      occupied: voiceState !== 'idle' || typing || Boolean(proposal.proposal) || Boolean(approachIndicator.view),
+      voiceActive: voiceState !== 'idle',
+      userInteracting: perf.script.isPlaying() || interaction.dragging,
+      typing,
+      occupied: Boolean(proposal.proposal && proposal.proposal.candidate.id !== 'observation-followup') ||
+        Boolean(approachIndicator.view) || workVisible,
+      slotBusy: observationSlot.slotBusy,
     },
     paused: observationPaused,
   });
   React.useEffect(() => {
     if (!observationSuggestion) return;
-    offerProposal();
+    // 观察建议不沿用普通提案 15 秒全局间隔，且置顶观察征询卡供队列槽展示
+    offerProposal({ bypassGap: true, preferredId: 'observation-followup' });
   }, [observationSuggestion, offerProposal]);
-  React.useEffect(() => {
-    // v7.67 M5：观察建议随 120 秒短 TTL / 暂停 / 静默失效，不引用过期摘要
-    if (!observationSuggestion) return;
-    if (observationPaused || quiet || sleeping) {
-      setObservationSuggestion(null);
-      setObservationHighlight(null);
-      return;
-    }
-    const timer = window.setTimeout(() => setObservationSuggestion(null), OBSERVATION_SCENE_TTL_MS);
-    return () => window.clearTimeout(timer);
-  }, [observationSuggestion, observationPaused, quiet, sleeping]);
-  React.useEffect(() => {
-    if (!observationHighlight) return;
-    if (quiet || sleeping) { setObservationHighlight(null); return; }
-    const timer = window.setTimeout(() => setObservationHighlight(null), 8000);
-    return () => window.clearTimeout(timer);
-  }, [observationHighlight, quiet, sleeping]);
 
   return (
     <div
@@ -260,8 +232,11 @@ export function PetStage({
         />
       )}
       {/* v7.67 M4：观察目标复用 v7.9 只读高亮层标签（无可靠投影时仅标签，不伪造坐标/框） */}
-      {observationHighlight && !approachIndicator.view && (
-        <TargetHighlightLayer view={observationHighlight.view} geometry={observationHighlight.geometry} />
+      {observationSlot.highlight && !approachIndicator.view && (
+        <TargetHighlightLayer
+          view={observationSlot.highlight.view}
+          geometry={observationSlot.highlight.geometry}
+        />
       )}
       {/* v7.67 M3：观察中轻指示（不抢焦点、不拦截鼠标；执行中可停止） */}
       <PetObservationIndicator

@@ -56,4 +56,27 @@ describe('PetProposalCard', () => {
     expect(card.style.fontSize).toBe('12px');
     expect(screen.getByTestId('pet-proposal-accept').style.fontSize).toBe('11px');
   });
+
+  it('伪窗口 bounds 变化时重新上报征询卡命中矩形', () => {
+    const onRectChange = vi.fn();
+    const makeTree = (bounds: { x: number; y: number; width: number; height: number }) => (
+      <I18nProvider skipHydration>
+        <PetProposalCard
+          proposal={proposal}
+          onAccept={vi.fn()}
+          onDecline={vi.fn()}
+          onNext={vi.fn()}
+          onDismiss={vi.fn()}
+          onRectChange={onRectChange}
+          bounds={bounds}
+        />
+      </I18nProvider>
+    );
+    const { rerender } = render(makeTree({ x: 10, y: 20, width: 300, height: 300 }));
+    const firstCalls = onRectChange.mock.calls.length;
+    expect(firstCalls).toBeGreaterThan(0);
+    rerender(makeTree({ x: 40, y: 50, width: 300, height: 300 }));
+    expect(onRectChange.mock.calls.some(([rect]) => rect === null)).toBe(true);
+    expect(onRectChange.mock.calls.length).toBeGreaterThan(firstCalls);
+  });
 });

@@ -70,6 +70,7 @@ export function usePetStageInteraction(
   );
 
   const interactionCoordinator = useInteractionIntentCoordinator(modelId, petSession);
+  const [dragging, setDragging] = React.useState(false);
   const lastVoiceResetRef = React.useRef(voiceResetRevision);
   if (lastVoiceResetRef.current !== voiceResetRevision) {
     lastVoiceResetRef.current = voiceResetRevision;
@@ -133,15 +134,19 @@ export function usePetStageInteraction(
     onAvailabilityEdge,
   );
   const onDragBegin = React.useCallback(() => {
+    setDragging(true);
     resolveAndDispatch({ kind: 'drag', region: 'body', phase: 'begin' });
   }, [resolveAndDispatch]);
   const onBodyDragEnd = React.useCallback((phase: 'end' | 'cancel' = 'end') => {
+    setDragging(false);
     resolveAndDispatch({ kind: 'drag', region: 'body', phase });
   }, [resolveAndDispatch]);
   const onHeadDragBegin = React.useCallback(() => {
+    setDragging(true);
     resolveAndDispatch({ kind: 'drag', region: 'head', phase: 'begin' });
   }, [resolveAndDispatch]);
   const onHeadDragEnd = React.useCallback((phase: 'end' | 'cancel' = 'end') => {
+    setDragging(false);
     resolveAndDispatch({ kind: 'drag', region: 'head', phase });
   }, [resolveAndDispatch]);
 
@@ -153,7 +158,8 @@ export function usePetStageInteraction(
   // 全域视线跟随 + 指针重新进入窗口的节流久别信号（实现见 use-pet-pointer-gaze）
   usePetPointerGaze({ controllerRef, enabled: linesEnabled && emotionEnabled, onReenter: reunion.poke });
 
-  return { onDragBegin, onBodyDragEnd, onHeadDragBegin, onHeadDragEnd, handleHitInteraction };
+  // v7.68：拖拽中视为用户主动交互硬门禁（不补播观察队列）
+  return { onDragBegin, onBodyDragEnd, onHeadDragBegin, onHeadDragEnd, handleHitInteraction, dragging };
 }
 
 export type PetStageInteraction = ReturnType<typeof usePetStageInteraction>;

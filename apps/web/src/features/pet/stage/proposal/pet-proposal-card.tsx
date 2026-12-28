@@ -63,7 +63,7 @@ export function PetProposalCard({
     };
     report();
     return () => onRectChange(null);
-  }, [onRectChange, candidate.id]);
+  }, [onRectChange, candidate.id, bounds?.x, bounds?.y, bounds?.width, bounds?.height]);
 
   return (
     <div

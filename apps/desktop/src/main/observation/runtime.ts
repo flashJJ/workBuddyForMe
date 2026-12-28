@@ -91,7 +91,7 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
   const getStatus = (): ObservationDesktopStatus => ({
     permission,
     paused: userPaused,
-    active: scheduler.isArmed() && !scheduler.isPaused(),
+    active: scheduler.isArmed() && !scheduler.isPaused() && !userPaused,
     observing,
     audits: audit.snapshot(),
   });
@@ -181,7 +181,8 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
         return getStatus();
       }
       const previous = settings;
-      const changed = !scheduler.isArmed() || previous.enabled !== true ||
+      const wasArmed = scheduler.isArmed();
+      const changed = !wasArmed || previous.enabled !== true ||
         previous.petObservationIntervalSec !== next.petObservationIntervalSec ||
         previous.petObservationScreenshot !== next.petObservationScreenshot ||
         previous.petCloudVision !== next.petCloudVision ||
@@ -189,6 +190,8 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
       settings = next;
       power.attach();
       if (!changed) return getStatus();
+      // 从关闭/未武装转为启用时清掉历史“暂停”残留；已启用时改间隔保留用户暂停态
+      if (!wasArmed || previous.enabled !== true) userPaused = false;
       epoch += 1;
       observing = false;
       clearScene();
@@ -243,9 +246,8 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
       const previousScene = lastScene;
       try {
         const override = raw === undefined ? undefined : normalizeObservationSettings(raw);
-        const outcome = await tick('user_once', override);
-        if (outcome === 'failure') return null;
-        // 仅返回本次新产生的场景；跳过/拒绝/敏感/清理时不得回传旧摘要
+        await tick('user_once', override);
+        // 仅返回本次新产生的场景；视觉失败但降级兜底已广播时也应返回同一新场景，跳过/拒绝/敏感/清理返回 null
         return lastScene && lastScene !== previousScene ? lastScene.scene : null;
       } finally {
         runOnceBusy = false;

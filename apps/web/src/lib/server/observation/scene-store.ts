@@ -19,22 +19,29 @@ export interface ObservationSceneStore {
   /** 读取未过期场景；过期自动清除并返回 null */
   get(now?: number): ObservationSceneSummary | null;
   clear(): void;
+  /** 清空代次：用于识别在途分析期间发生的 clear，防止迟到结果把已清空场景写回 */
+  version(): number;
 }
 
 export function createObservationSceneStore(
   ttlMs: number = OBSERVATION_SCENE_TTL_MS,
 ): ObservationSceneStore {
   let stored: StoredScene | null = null;
+  let clearedVersion = 0;
   const ttl = Number.isFinite(ttlMs) && ttlMs > 0 ? ttlMs : OBSERVATION_SCENE_TTL_MS;
+  const invalidate = () => {
+    stored = null;
+    clearedVersion += 1;
+  };
   return {
     set(scene, now = Date.now()) {
       if (!scene || scene.sensitive) {
-        stored = null;
+        invalidate();
         return false;
       }
       const parsed = observationSceneSummarySchema.safeParse(scene);
       if (!parsed.success || parsed.data.sensitive) {
-        stored = null;
+        invalidate();
         return false;
       }
       stored = { scene: parsed.data, expiresAt: now + ttl };
@@ -49,8 +56,9 @@ export function createObservationSceneStore(
       return stored.scene;
     },
     clear() {
-      stored = null;
+      invalidate();
     },
+    version: () => clearedVersion,
   };
 }
 
@@ -73,4 +81,8 @@ export function getRecentObservationScene(now?: number): ObservationSceneSummary
 
 export function clearRecentObservationScene(): void {
   globalStore().clear();
+}
+
+export function recentObservationSceneVersion(): number {
+  return globalStore().version();
 }

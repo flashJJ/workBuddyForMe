@@ -56,6 +56,37 @@ describe('v7.12 usePetProposal（第一人称征询状态机）', () => {
     expect(result.current.proposal?.candidate.id).toBe('desire-share');
   });
 
+  it('观察建议征询按 preferredId 置顶：不被普通提案权重与人生排序压后', () => {
+    const { options } = makeOptions({
+      availability: { 'memory-share': true, 'chat-invite': true, 'observation-followup': true },
+      observation: { summary: '用户正在填写报销单', suggestionText: '需要帮你核对字段吗？' },
+    });
+    const { result } = renderHook(() => usePetProposal(options));
+    act(() => {
+      expect(result.current.offer({ bypassGap: true, preferredId: 'observation-followup' })).toBe(true);
+    });
+    expect(result.current.proposal?.candidate.id).toBe('observation-followup');
+    expect(result.current.proposal?.candidate.params?.summary).toBe('用户正在填写报销单');
+  });
+
+  it('首选观察候选处于冷却/不可用时静默，不回落普通人生提案', () => {
+    const { options } = makeOptions({
+      availability: { 'memory-share': true, 'chat-invite': true, 'observation-followup': true },
+      observation: { summary: '用户正在填写报销单', suggestionText: '需要帮你核对字段吗？' },
+    });
+    const { result } = renderHook(() => usePetProposal(options));
+    act(() => {
+      expect(result.current.offer({ bypassGap: true, preferredId: 'observation-followup' })).toBe(true);
+    });
+    expect(result.current.proposal?.candidate.id).toBe('observation-followup');
+    act(() => { result.current.decline(); });
+    expect(result.current.proposal).toBeNull();
+    act(() => {
+      expect(result.current.offer({ bypassGap: true, preferredId: 'observation-followup' })).toBe(false);
+    });
+    expect(result.current.proposal).toBeNull();
+  });
+
   it('拒绝后给出角色回应，该动作进入拒绝冷却，可从“换个”轮换候选', () => {
     let now = 200_000;
     const { options, onDeclined } = makeOptions({ now: () => now });

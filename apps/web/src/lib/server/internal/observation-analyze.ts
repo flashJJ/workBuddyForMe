@@ -10,6 +10,7 @@ import { getInternalControlToken } from '@wbfm/core/computer';
 import type { ObservationAnalyzer } from '@wbfm/core/observation';
 import {
   clearRecentObservationScene,
+  recentObservationSceneVersion,
   setRecentObservationScene,
 } from '../observation/scene-store';
 import { guardInternalRequest, internalJson } from './internal-route';
@@ -48,13 +49,17 @@ export function createObservationAnalyzeHandler(
       return internalJson(503, { errorCode: 'analyzer_unavailable' });
     }
     try {
+      const sceneVersion = recentObservationSceneVersion();
       const result = await analyzer(parsed.data);
-      // v7.67 M3：成功（或降级兜底）非敏感场景写入短 TTL store；敏感/不可用清空旧场景
-      if ((result.status === 'ok' || result.status === 'degraded') &&
-          result.scene && !result.scene.sensitive) {
-        setRecentObservationScene(result.scene);
-      } else if (result.status === 'sensitive' || result.status === 'unavailable') {
-        clearRecentObservationScene();
+      // 分析在途期间若已 clear/暂停/关闭，迟到结果不得把旧场景写回短 TTL store
+      if (recentObservationSceneVersion() === sceneVersion) {
+        // v7.67 M3：成功（或降级兜底）非敏感场景写入短 TTL store；敏感/不可用清空旧场景
+        if ((result.status === 'ok' || result.status === 'degraded') &&
+            result.scene && !result.scene.sensitive) {
+          setRecentObservationScene(result.scene);
+        } else if (result.status === 'sensitive' || result.status === 'unavailable') {
+          clearRecentObservationScene();
+        }
       }
       return internalJson(200, result);
     } catch {

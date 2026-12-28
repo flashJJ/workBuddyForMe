@@ -140,6 +140,40 @@ describe('内部观察分析路由（v7.67 M2/M3）', () => {
     expect(getRecentObservationScene()).toBeNull();
   });
 
+  it('分析在途期间 clear 后，迟到结果不得把旧场景写回短 TTL store', async () => {
+    let resolveAnalysis!: (value: ObservationAnalyzeResponse) => void;
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    const analyzer = vi.fn(() => new Promise<ObservationAnalyzeResponse>((resolve) => {
+      resolveAnalysis = resolve;
+      markStarted();
+    }));
+    const handler = createObservationAnalyzeHandler({
+      getExpectedToken: () => TOKEN,
+      getAnalyzer: () => analyzer,
+    });
+    const clear = createObservationClearHandler({ getExpectedToken: () => TOKEN });
+    const headers = { [INTERNAL_CONTROL_TOKEN_HEADER]: TOKEN };
+    const pending = handler(makeRequest({
+      mode: 'user_once', frame, settings: { petObservationScreenshot: true },
+    }, headers));
+    await started;
+    expect(analyzer).toHaveBeenCalledTimes(1);
+    expect((await clear(makeRequest({}, headers))).status).toBe(200);
+    resolveAnalysis({
+      status: 'ok',
+      scene,
+      audit: {
+        at: 1_700_000_000_000, provider: 'observation', kind: 'screenshot',
+        allowed: true, reason: 'user-once', result: 'success',
+      },
+    });
+    const res = await pending;
+    expect(res.status).toBe(200);
+    expect(getRecentObservationScene()).toBeNull();
+    clearRecentObservationScene();
+  });
+
   it('非法请求体/未知字段返回 422 invalid_args；非 POST 返回 405', async () => {
     const analyzer = vi.fn(async () => response);
     const handler = createObservationAnalyzeHandler({

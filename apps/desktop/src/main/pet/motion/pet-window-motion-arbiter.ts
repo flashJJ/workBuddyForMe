@@ -85,10 +85,10 @@ export class PetWindowMotionArbiter {
     return { ok: true };
   }
 
-  /** 释放自己持有的租约（不回调 onStop，调用方自身停止）。 */
+  /** 释放自己持有的租约（不回调 onStop，调用方自身停止）；末次合并写入必须落盘，不能被节流吞掉。 */
   release(movementId: string): boolean {
     if (!this.active || this.active.request.movementId !== movementId) return false;
-    this.flushPendingIfAllowed();
+    this.flushPending();
     this.clearPending();
     this.active = null;
     this.pausedReason = null;
@@ -224,11 +224,10 @@ export class PetWindowMotionArbiter {
     }, delay);
   }
 
-  private flushPendingIfAllowed(): void {
+  private flushPending(): void {
     const active = this.active;
     if (!this.pending || !active) return;
-    if (this.now() - this.lastWriteAt >= this.minIntervalMs &&
-        this.isCurrentWindow(this.pending.win, this.pending.windowGeneration) &&
+    if (this.isCurrentWindow(this.pending.win, this.pending.windowGeneration) &&
         this.pending.movementId === active.request.movementId) {
       this.applyWrite(this.pending.win, this.pending.bounds, active);
     }

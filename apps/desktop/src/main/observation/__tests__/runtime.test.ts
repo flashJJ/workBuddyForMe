@@ -99,6 +99,70 @@ describe('observation/runtime（v7.67 M2 调度与分析回路）', () => {
     expect(timers.delays()).toEqual([300_000]);
   });
 
+  it('空闲跳过发生在观测态之前：不广播 observing=true，避免轻指示每轮闪烁', async () => {
+    const { runtime, monitor, timers, onStatus } = setup();
+    runtime.configure(ENABLED);
+    onStatus.mockClear();
+    monitor.idle = 300;
+    timers.fire();
+    await flush();
+    expect(runtime.getStatus().observing).toBe(false);
+    expect(onStatus).not.toHaveBeenCalled();
+  });
+
+  it('隐私等授权拒绝跳过也发生在观测态之前：不广播 observing=true', async () => {
+    const { runtime, timers, onStatus, capture } = setup();
+    runtime.configure({ ...ENABLED, privacy: true });
+    onStatus.mockClear();
+    timers.fire();
+    await flush();
+    expect(capture).not.toHaveBeenCalled();
+    expect(runtime.getStatus().observing).toBe(false);
+    expect(onStatus).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits.at(-1)).toMatchObject({ allowed: false, reason: 'privacy' });
+  });
+
+  it('关闭状态点暂停后再启用不残留 userPaused；已启用时暂停改间隔仍保持暂停', async () => {
+    const { runtime, timers, capture, analyze } = setup();
+    runtime.pause();
+    expect(runtime.getStatus()).toMatchObject({ paused: true, active: false });
+    const enabled = runtime.configure(ENABLED);
+    expect(enabled).toMatchObject({ paused: false, active: true });
+    timers.fire();
+    await flush();
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(analyze).toHaveBeenCalledTimes(1);
+
+    runtime.pause();
+    const changed = runtime.configure({ ...ENABLED, petObservationIntervalSec: 120 });
+    expect(changed).toMatchObject({ paused: true, active: false });
+    timers.fire();
+    await flush();
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('单次分析失败但有降级兜底场景时 runOnce 返回本次新场景，与广播一致', async () => {
+    const { runtime, analyze, onScene } = setup();
+    const fallback = { ...makeScene('前台应用：code'), salience: 'low' as const };
+    analyze.mockResolvedValueOnce({
+      ok: true,
+      response: {
+        status: 'degraded',
+        scene: fallback,
+        audit: {
+          at: 1000, provider: 'observation', kind: 'screenshot',
+          allowed: true, reason: 'analysis-timeout', result: 'unavailable',
+        },
+      },
+    });
+    const result = await runtime.runOnce({
+      enabled: true, petObservationIntervalSec: 300, petObservationScreenshot: true,
+      petCloudVision: false, privacy: false,
+    });
+    expect(result).toEqual(fallback);
+    expect(onScene).toHaveBeenCalledWith({ scene: fallback, trigger: 'user_once' });
+  });
+
   it('暂停：清定时器/场景/审计并丢在途结果；恢复从完整间隔开始不立即补跑', async () => {
     const { runtime, monitor, timers, capture, analyze } = setup();
     let resolveCapture!: (frame: ObservationFramePayload) => void;

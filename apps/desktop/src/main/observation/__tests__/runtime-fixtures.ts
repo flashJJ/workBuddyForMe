@@ -120,6 +120,7 @@ export function setup() {
   const analyze = vi.fn(async (_payload: ObservationAnalyzeRequest) => okAnalysis());
   const onScene = vi.fn();
   const onInvalidate = vi.fn();
+  const onStatus = vi.fn();
   const runtime = createObservationRuntime({
     monitor,
     probeForeground,
@@ -129,6 +130,7 @@ export function setup() {
     now: () => clock,
     onScene,
     onInvalidate,
+    onStatus,
   });
   return {
     runtime,
@@ -139,6 +141,7 @@ export function setup() {
     analyze,
     onScene,
     onInvalidate,
+    onStatus,
     setClock: (value: number) => { clock = value; },
   };
 }

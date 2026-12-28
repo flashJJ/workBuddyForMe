@@ -6,6 +6,7 @@ import {
   buildProposalCandidates,
   filterAvailableProposalCandidates,
   orderProposalCandidates,
+  type ProposalActionId,
   type ProposalAvailability,
   type ProposalCandidate,
   type ProposalLifeContext,
@@ -50,7 +51,9 @@ export interface PetProposalView {
 
 export interface PetProposalHandle {
   proposal: PetProposalView | null;
-  offer: () => boolean;
+  offer: (options?: { bypassGap?: boolean; preferredId?: ProposalActionId }) => boolean;
+  /** v7.68：仅关闭当前征询会话（不更新全局最小间隔），供观察队列替换观察自身旧提案 */
+  clearSession: () => void;
   accept: () => void;
   decline: () => void;
   next: () => void;
@@ -92,6 +95,7 @@ export function usePetProposal(options: UsePetProposalOptions): PetProposalHandl
 
   const close = React.useCallback(() => {
     clearTimer();
+    sessionRef.current = null;
     setSession(null);
   }, [clearTimer]);
 
@@ -115,16 +119,25 @@ export function usePetProposal(options: UsePetProposalOptions): PetProposalHandl
     return filterAvailableProposalCandidates(all, availableAtRef.current, readNow());
   }, [readNow]);
 
-  const offer = React.useCallback((): boolean => {
+  const offer = React.useCallback((options?: { bypassGap?: boolean; preferredId?: ProposalActionId }): boolean => {
     if (sessionRef.current) return false;
     const current = latest.current;
     if (current.blocked) return false;
     const now = readNow();
     const gap = current.globalGapMs ?? PROPOSAL_GLOBAL_GAP_MS;
-    if (now - lastOfferedAtRef.current < gap) return false;
+    if (!options?.bypassGap && now - lastOfferedAtRef.current < gap) return false;
     const candidates = eligibleCandidates();
     if (candidates.length === 0) return false;
     const ordered = orderProposalCandidates(candidates, current.random ?? Math.random, current.life ?? null);
+    // 显式优先候选：置顶展示；若首选候选处于冷却/不可用则静默，不回落普通人生提案
+    if (options?.preferredId) {
+      const preferredIndex = ordered.findIndex((candidate) => candidate.id === options.preferredId);
+      if (preferredIndex < 0) return false;
+      if (preferredIndex > 0) {
+        const [preferred] = ordered.splice(preferredIndex, 1);
+        if (preferred) ordered.unshift(preferred);
+      }
+    }
     const nextSession: ProposalSession = {
       current: ordered[0]!,
       rest: ordered.slice(1),
@@ -207,5 +220,5 @@ export function usePetProposal(options: UsePetProposalOptions): PetProposalHandl
     ? { candidate: session.current, hasMore: session.rest.length > 0 }
     : null;
 
-  return { proposal, offer, accept, decline, next, dismiss };
+  return { proposal, offer, clearSession: close, accept, decline, next, dismiss };
 }

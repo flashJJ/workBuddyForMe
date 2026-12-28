@@ -12,7 +12,6 @@ import { mapCaptureError } from '../capture';
 import {
   buildObservationContext,
   foregroundAppLabel,
-  OBSERVATION_IDLE_SKIP_SEC,
   type ObservationPowerMonitorLike,
 } from '../context';
 import type {
@@ -74,11 +73,11 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
   return async (mode, overrideSettings) => {
     const runEpoch = ctx.currentEpoch();
     const runAt = ctx.now();
+    // 空闲/授权拒绝等跳过路径发生在进入 observing 之前，不广播 observing=true，避免轻指示闪烁
+    if (mode === 'scheduled' && idleSeconds() >= ctx.idleSkipSec) return 'skipped';
     const current = overrideSettings ? normalizeObservationSettings(overrideSettings) : ctx.currentSettings();
-    ctx.onObservingChange(true, runEpoch);
-    ctx.emitStatus();
+    let enteredObserving = false;
     try {
-      if (mode === 'scheduled' && idleSeconds() >= ctx.idleSkipSec) return 'skipped';
       let foreground: ObservationForegroundProbe | null = null;
       try {
         foreground = await ctx.probeForeground();
@@ -110,6 +109,11 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
         audit(runAt, { allowed: true, reason: 'foreground-unavailable' }, 'unavailable');
         return 'skipped';
       }
+
+      // 真正开始采集/分析才进入观测态（observing 驱动桌宠“观察中”轻指示）
+      ctx.onObservingChange(true, runEpoch);
+      enteredObserving = true;
+      ctx.emitStatus();
 
       let frame: ObservationFramePayload;
       try {
@@ -156,8 +160,10 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
         ? 'failure'
         : 'success';
     } finally {
-      ctx.onObservingChange(false, runEpoch);
-      ctx.emitStatus();
+      if (enteredObserving) {
+        ctx.onObservingChange(false, runEpoch);
+        ctx.emitStatus();
+      }
     }
   };
 }

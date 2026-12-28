@@ -1,4 +1,4 @@
-/** v7.67 M2：观察运行时 IPC 桥（与 awareness:set-enabled 同模式；白名单五通道）。 */
+/** v7.67 M2：观察运行时 IPC 桥（与 awareness:set-enabled 同模式；白名单通道注册与注销）。 */
 import type { ObservationDesktopStatus } from '@wbfm/shared/observation';
 import type { ObservationRuntime } from './runtime';
 import { normalizeObservationSettings } from './settings';

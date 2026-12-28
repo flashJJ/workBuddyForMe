@@ -184,6 +184,19 @@ describe('v7.8 Task 4 窗口移动仲裁者（TR-4.1/4.3）', () => {
     }
   });
 
+  it('release 释放租约时落盘最后一次合并写入，不被 30Hz 节流吞掉', () => {
+    const h = createHarness();
+    expect(h.arbiter.begin({ movementId: 'drag-1', windowGeneration: 3, source: 'drag' }).ok).toBe(true);
+    expect(h.arbiter.writeBounds(h.win, 'drag-1', { x: 100, y: 600, ...SIZE })).toBe(true);
+    h.advance(10);
+    expect(h.arbiter.writeBounds(h.win, 'drag-1', { x: 300, y: 600, ...SIZE })).toBe(true);
+    expect(h.writes).toHaveLength(1);
+    expect(h.arbiter.release('drag-1')).toBe(true);
+    expect(h.writes).toHaveLength(2);
+    expect(h.writes[1]).toEqual({ x: 300, y: 552, ...SIZE });
+    expect(h.timerCount()).toBe(0);
+  });
+
   it('v7.8 no-go 未 begin 时 writeBounds 拒绝且 setBounds=0；旧 movementId 不能释放/写入新移动', () => {
     const h = createHarness();
     expect(h.arbiter.writeBounds(h.win, 'roam-no-go', { x: 100, y: 600, ...SIZE })).toBe(false);
