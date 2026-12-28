@@ -18,7 +18,7 @@ import { DisplayGeometryRegistry, adaptUiaElements, adaptWindows } from './displ
 import { clickAtPoint, createNutInputBackend } from './input';
 import { createInputOperationQueue } from './control';
 import { listUiaElements } from './uia';
-import { focusWindow, launchApp, listWindows } from './windows';
+import { focusWindow, launchApp, listWindows, resolveProcessNameWithFallback } from './windows';
 import { createSandboxPowerShellRunner } from './powershell/ps-sandbox';
 import { createPowerShellRunner } from './ps';
 import { createClickOverlay, type ClickOverlay } from './overlay';
@@ -104,19 +104,25 @@ export async function startComputerControl(deps: {
     // v5.2 M4：桌面控制 PowerShell 优先走沙箱；宿主不可用时回落直连（M5 策略收紧）
     const psRunner =
       createSandboxPowerShellRunner({ isPackaged: deps.isPackaged }) ?? createPowerShellRunner();
+    const directPsRunner = createPowerShellRunner();
     probeForeground = async () => {
       try {
         const geometry = displayGeometry.getSnapshot();
         const result = await listWindows({ runner: psRunner });
         const fg = result.windows.find((item) => item.isForeground);
         if (!fg) return null;
+        const processName = await resolveProcessNameWithFallback(
+          fg.processName,
+          fg.processId,
+          directPsRunner,
+        );
         const cursor = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
         const cursorDisplay = geometry.displays.find((item) => item.displayId === String(cursor.id)) ?? null;
         // 多显示器：前台全屏判定按窗口所在显示器边界，不能用鼠标所在显示器替代
         const display = selectDisplayForForeground(geometry.displays, fg.rect, cursorDisplay);
         if (!display) return null;
         return {
-          processName: fg.processName,
+          processName,
           rect: fg.rect,
           workAreaPhysical: display.workAreaPhysical,
           boundsPhysical: display.boundsPhysical,

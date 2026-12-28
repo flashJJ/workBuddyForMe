@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { UiaBridgeError, listUiaElements } from './uia';
-import { focusWindow, launchApp, listWindows } from './windows';
+import { focusWindow, launchApp, listWindows, resolveProcessNameWithFallback } from './windows';
 
 const UIA_FIXTURE = JSON.stringify({
   windowTitle: '记事本',
@@ -203,6 +203,21 @@ describe('窗口管理桥', () => {
   it('空输出返回空列表', async () => {
     const res = await listWindows({ runner: async () => '' });
     expect(res.windows).toEqual([]);
+  });
+
+  it('沙箱枚举 processName 为空时用直连只读查询补齐；已有名称不重复调用', async () => {
+    let calls = 0;
+    const runner = async (_s: string, args?: string[]) => {
+      calls += 1;
+      expect(args).toEqual(['4321']);
+      return 'trae\r\n';
+    };
+    expect(await resolveProcessNameWithFallback('', 4321, runner)).toBe('trae');
+    expect(calls).toBe(1);
+    expect(await resolveProcessNameWithFallback('notepad', 4321, runner)).toBe('notepad');
+    expect(calls).toBe(1);
+    expect(await resolveProcessNameWithFallback('', 0, runner)).toBe('');
+    expect(await resolveProcessNameWithFallback('', undefined, runner)).toBe('');
   });
 
   it('focusWindow 按 handle 直接激活', async () => {

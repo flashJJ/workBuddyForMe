@@ -140,6 +140,29 @@ export async function listWindows(options: WindowBridgeOptions = {}): Promise<Wi
   return { windows: Array.isArray(parsed) ? parsed : [parsed] };
 }
 
+/**
+ * v7.69 真机修复：AppContainer 内 PowerShell 看不到外层进程（Get-Process 失败 → processName 为空），
+ * 导致敏感应用黑名单与前台应用兜底标签失效；空进程名时用直连只读查询补齐，不改变沙箱枚举主路径。
+ */
+export async function resolveProcessNameWithFallback(
+  processName: string,
+  processId: number | undefined,
+  directRunner: PowerShellRunner,
+): Promise<string> {
+  const listed = processName.trim();
+  if (listed) return listed;
+  if (typeof processId !== 'number' || !Number.isInteger(processId) || processId <= 0) return '';
+  try {
+    const stdout = await directRunner(
+      'try { (Get-Process -Id ([int]$args[0]) -ErrorAction Stop).ProcessName } catch { "" }',
+      [String(processId)],
+    );
+    return stdout.trim();
+  } catch {
+    return '';
+  }
+}
+
 /** 激活窗口：按 handle 或标题子串（标题匹配先经 listWindows 解析成 handle） */
 export async function focusWindow(
   args: WindowFocusArgs,
