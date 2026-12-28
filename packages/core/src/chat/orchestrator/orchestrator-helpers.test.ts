@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Citation } from '@wbfm/shared/types';
-import { mergeCitations } from './orchestrator-helpers';
+import {
+  mergeCitations,
+  mergeCitationsWithMap,
+  renumberCitationHandles,
+} from './orchestrator-helpers';
 
 /** v2.27：引用合并契约——去重键统一、snippet 取更完整者、citeIndex 连续唯一 */
 function cite(overrides: Partial<Citation> = {}): Citation {
@@ -58,5 +62,28 @@ describe('mergeCitations（v2.27）', () => {
       [cite({ documentId: 'https://a.com', documentName: 'A', sourceUrl: 'https://a.com' })],
     );
     expect(merged).toHaveLength(1);
+  });
+
+  it('v7.70：合并映射把二次检索的本地编号对齐全局编号，重复来源映射回旧编号', () => {
+    const existing = [cite({ citeIndex: 1, documentId: 'd1', documentName: '甲.pdf' })];
+    const incoming = [
+      cite({ citeIndex: 1, documentId: 'd2', documentName: '乙.pdf' }),
+      cite({ citeIndex: 2, documentId: 'd1', documentName: '甲.pdf' }),
+    ];
+    const { citations, indexMap } = mergeCitationsWithMap(existing, incoming);
+    expect(citations.map((c) => c.citeIndex)).toEqual([1, 2]);
+    expect(indexMap.get(1)).toBe(2);
+    expect(indexMap.get(2)).toBe(1);
+
+    const output = [
+      '[1] 来源：《乙.pdf》片段 1',
+      '正文提到 [1] 只是文内标注',
+      '',
+      '[2] 来源：《甲.pdf》片段 2',
+    ].join('\n');
+    const rewritten = renumberCitationHandles(output, indexMap);
+    expect(rewritten).toContain('[2] 来源：《乙.pdf》片段 1');
+    expect(rewritten).toContain('[1] 来源：《甲.pdf》片段 2');
+    expect(rewritten).toContain('正文提到 [1] 只是文内标注');
   });
 });

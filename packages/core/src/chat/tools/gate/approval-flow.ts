@@ -2,6 +2,7 @@
  * v7.22：工具审批流适配（决策快照、结算审计、审批登记与批准后绑定校验）。
  * 从 tool-permission-gate.ts 抽出，保持门控主流程聚焦策略/桌面参数判定。
  */
+import { randomUUID } from 'node:crypto';
 import type { OperationBinding } from '@wbfm/shared/schemas';
 import { assertBindingMatches, auditCritical, computeOperationBinding } from '../../../governance/index';
 import type { ServiceDeps } from '../../../services/base/deps';
@@ -79,14 +80,25 @@ export function openApprovalChannel(input: {
   recordSettlement: (settlement: ConfirmationSettlement) => void;
 }): Promise<ConfirmationDecision> | null {
   const { params, deps } = input;
-  const confirmMeta = input.desktopEvaluated ? pendingConfirmationMeta(params, input.desktopEvaluated) : undefined;
+  // 始终写入服务端真实工具/助手/任务作用域；客户端确认只读元数据做校验，不能篡改授权目标
+  const confirmMeta = {
+    toolName: params.toolName,
+    assistantId: params.assistantId,
+    ...(params.taskScope ? { taskScope: params.taskScope } : {}),
+    ...(params.approvalContext?.conversationId
+      ? { conversationId: params.approvalContext.conversationId }
+      : {}),
+    ...(input.desktopEvaluated ? pendingConfirmationMeta(params, input.desktopEvaluated) : {}),
+  };
   const decisionPromise = deps.confirmations
     ? deps.confirmations.request(params.callId, params.signal, input.recordSettlement, confirmMeta)
     : null;
+  const conversationId = params.approvalContext?.conversationId ?? null;
   const approval = deps.confirmations && deps.approvals
     ? deps.approvals.register(
         {
-          id: `tool:${params.callId}`,
+          // v7.70：审批 id 全局唯一，避免并发会话相同 callId 在审批收件箱互相覆盖
+          id: `tool:${params.callId}:${randomUUID()}`,
           source: 'tool',
           title: `工具授权：${params.toolName}`,
           tool: params.toolName,
@@ -96,11 +108,15 @@ export function openApprovalChannel(input: {
           policyReason: input.approvalReason,
           ...(input.desktopEvaluated ? desktopApprovalExtras(input.desktopEvaluated) : {}),
           runId: params.approvalContext?.runId ?? null,
-          conversationId: params.approvalContext?.conversationId ?? null,
+          conversationId,
           deepLink: params.approvalContext?.deepLink ?? '/approvals',
         },
         (decisionInput) => {
-          deps.confirmations?.resolve(params.callId, decisionInput.action);
+          deps.confirmations?.resolve(
+            params.callId,
+            decisionInput.action,
+            conversationId ?? undefined,
+          );
         },
       )
     : null;

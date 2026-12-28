@@ -35,7 +35,10 @@ export function createWorkspaceIoActions(
     files: WorkspaceImportFile[],
     options: WorkspaceImportOptions,
   ) {
-    return importMarkdownPages(assistantId, files, options, { repo, write: port.write });
+    // 整批导入包进单事务：任一页触及配额/写入失败时回滚全部页面与事件，重试不产生重复副本
+    return deps.db.transaction(() =>
+      importMarkdownPages(assistantId, files, options, { repo, write: port.write }),
+    )();
   }
 
   function pruneRetention(assistantId: string): number {

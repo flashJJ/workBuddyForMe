@@ -58,6 +58,25 @@ describe('v2.10 能力包服务', () => {
     expect(service.list()[0]!.status).toBe('disabled');
   });
 
+  it('v7.70：能力包 MCP 服务器名含冒号等非法字符在启用前拒绝，不创建服务器', () => {
+    const server = JSON.stringify({ name: 'bad:name', transport: 'stdio', command: 'node' });
+    const pack = buildTestPack(
+      {
+        id: 'com.test.badmcp',
+        version: '1.0.0',
+        kind: 'mcp',
+        name: '非法名 MCP',
+        permissions: ['mcp:connect'],
+        entry: 'payload/server.json',
+        dependencies: [],
+        checksums: { 'payload/server.json': hashOf(server) },
+      },
+      { 'payload/server.json': server },
+    );
+    expect(() => service.install(pack)).toThrow(/MCP 配置校验失败|仅允许字母/);
+    expect(mcp.createServer).not.toHaveBeenCalled();
+  });
+
   it('校验和/权限/依赖/重复安装 fail-closed', () => {
     expect(() => service.install(buildTestPack({
       id: 'com.test.badsum',

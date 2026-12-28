@@ -119,6 +119,8 @@ export interface FlowExecutionContext {
   activeTool?: Tool;
   /** 同步/快速检查是否已有授权记忆（all / 本运行级 grant） */
   checkToolAllowed?(toolName: string, permission: PermissionLevel): boolean | Promise<boolean>;
+  /** 显式 deny 记录优先于授权与 read 默认放行 */
+  isToolExplicitlyDenied?(toolName: string): boolean;
   /**
    * v0.9 无人值守门控（trigger=api/mcp 时引擎优先使用，跳过 HITL 链）：
    * 返回 allow/deny + 原因；read 工具不会进入该回调。

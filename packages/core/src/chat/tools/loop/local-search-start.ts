@@ -36,7 +36,13 @@ export async function* maybeStartLocalSearch(input: {
       event: 'search_local_start_required',
       data: { callId: prepared.call.id, endpoint: flag.endpoint, query: queryOf(prepared.args) },
     };
-    const decision = await ctx.deps.confirmations.request(prepared.call.id, ctx.signal);
+    const decision = await ctx.deps.confirmations.request(prepared.call.id, ctx.signal, undefined, {
+      toolName: prepared.call.function.name,
+      ...(ctx.approvalContext?.conversationId
+        ? { conversationId: ctx.approvalContext.conversationId }
+        : {}),
+      ...(ctx.taskScope ? { taskScope: ctx.taskScope } : {}),
+    });
     if (decision === 'deny' || ctx.signal?.aborted) {
       return { ...result, output: CANCELED_OUTPUT, summary: '本地搜索未启动' };
     }

@@ -1,8 +1,10 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { rmSync } from 'node:fs';
 import { getDataDir } from '@wbfm/config';
+import { DEFAULT_AVATAR_MODEL_ID } from '@wbfm/shared/schemas';
+import { createDatabase, createSettingsRepository } from '@wbfm/database';
 import { createVrmAvatarService } from './vrm-avatar-service';
-import { createDatabase } from '@wbfm/database';
+import { patchVoiceSettings, readVoiceSettings } from '../../voice/voice-settings';
 
 describe('vrm-avatar-service', () => {
   let db: ReturnType<typeof createDatabase>;
@@ -100,6 +102,14 @@ describe('vrm-avatar-service', () => {
   it('fileRef 路径穿越被守卫', () => {
     expect(() => svc.readFile('../evil.vrm')).toThrow(/不存在/);
     expect(() => svc.readFile('vrm-%2e%2e%2fevil.vrm')).toThrow(/不存在/);
+  });
+
+  it('v7.70：删除正在使用的形象后 voice.avatarModelId 回落默认', () => {
+    const avatar = svc.importAvatar({ filename: 'used.vrm', buffer: buildFakeVrm() });
+    const settings = createSettingsRepository(db);
+    patchVoiceSettings(settings, { avatarModelId: `vrm:${avatar.fileRef}` });
+    svc.delete(avatar.id);
+    expect(readVoiceSettings(settings).avatarModelId).toBe(DEFAULT_AVATAR_MODEL_ID);
   });
 });
 

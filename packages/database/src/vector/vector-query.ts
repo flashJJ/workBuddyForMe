@@ -12,6 +12,28 @@ import {
   type ChunkCandidate,
 } from './vector-core';
 
+/** vec0 全表向量数：KNN 的 k 在 JOIN 过滤前生效，回退重查时按全表规模放大 k */
+function countStoredVectors(db: DatabaseInstance): number {
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM ${VECTOR_TABLE}`).get() as { n: number };
+  return row.n;
+}
+
+/**
+ * v7.70：防跨知识库候选饥饿——先按期望条数 k 查；目标库命中不足说明近邻被
+ * 其他库占满，再按全表向量数重查并在外层 LIMIT 截断，保证目标库能取满。
+ */
+function searchWithKnnFallback<T>(
+  db: DatabaseInstance,
+  requested: number,
+  query: (k: number) => T[],
+): T[] {
+  if (requested <= 0) return [];
+  const first = query(requested);
+  if (first.length >= requested) return first;
+  const total = countStoredVectors(db);
+  return total > requested ? query(total) : first;
+}
+
 /** 按知识库做 top-k 相似度检索 */
 export function searchChunks(
   db: DatabaseInstance,
@@ -23,21 +45,24 @@ export function searchChunks(
   if (normalized.length !== dimension) {
     throw new Error(`查询向量维度 ${normalized.length} 与表维度 ${dimension} 不一致`);
   }
-  const rows = db
-    .prepare(
-      `SELECT
+  const sql = `SELECT
          ${CHUNK_DETAIL_SELECT}, v.distance AS distance
        FROM ${VECTOR_TABLE} v
        JOIN document_chunks c ON c.id = v.rowid
        JOIN documents d ON d.id = c.document_id
        WHERE d.knowledge_base_id = @kbId AND v.embedding MATCH json(@vec) AND k = @k
-       ORDER BY v.distance`,
-    )
-    .all({
-      kbId: params.knowledgeBaseId,
-      vec: JSON.stringify(normalized),
-      k: params.k,
-    }) as RawChunkSearchRow[];
+       ORDER BY v.distance
+       LIMIT @limit`;
+  const rows = searchWithKnnFallback(db, params.k, (k) =>
+    db
+      .prepare(sql)
+      .all({
+        kbId: params.knowledgeBaseId,
+        vec: JSON.stringify(normalized),
+        k,
+        limit: params.k,
+      }) as RawChunkSearchRow[],
+  );
   return mapChunkRows(rows);
 }
 
@@ -56,20 +81,23 @@ export function recallVectorCandidates(
   if (normalized.length !== dimension) {
     throw new Error(`查询向量维度 ${normalized.length} 与表维度 ${dimension} 不一致`);
   }
-  const rows = db
-    .prepare(
-      `SELECT v.rowid AS chunkId, v.distance AS distance
+  const sql = `SELECT v.rowid AS chunkId, v.distance AS distance
        FROM ${VECTOR_TABLE} v
        JOIN document_chunks c ON c.id = v.rowid
        JOIN documents d ON d.id = c.document_id
-       WHERE d.knowledge_base_id = @kbId AND v.embedding MATCH json(@vec) AND k = @n
-       ORDER BY v.distance`,
-    )
-    .all({
-      kbId: params.knowledgeBaseId,
-      vec: JSON.stringify(normalized),
-      n: params.candidateN,
-    }) as Array<{ chunkId: number; distance: number }>;
+       WHERE d.knowledge_base_id = @kbId AND v.embedding MATCH json(@vec) AND k = @k
+       ORDER BY v.distance
+       LIMIT @limit`;
+  const rows = searchWithKnnFallback(db, params.candidateN, (k) =>
+    db
+      .prepare(sql)
+      .all({
+        kbId: params.knowledgeBaseId,
+        vec: JSON.stringify(normalized),
+        k,
+        limit: params.candidateN,
+      }) as Array<{ chunkId: number; distance: number }>,
+  );
 
   const minSim = params.minSimilarity ?? 0;
   return rows

@@ -42,6 +42,12 @@ export function serializeAttachmentsTrack(
   let totalBytes = 0;
 
   for (const row of rows) {
+    const safePath =
+      Boolean(row.storage_path) &&
+      row.storage_path === path.basename(row.storage_path) &&
+      /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(row.storage_path) &&
+      !row.storage_path.includes('..');
+    if (!safePath) throw new Error(`附件存储路径非法：${row.id}`);
     serialized.push({
       id: row.id,
       filename: row.filename,

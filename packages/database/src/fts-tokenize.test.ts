@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFtsQuery,
   buildTrigramQuery,
+  FTS_QUERY_MAX_TERMS,
   isCjkChar,
   normalizeForFtsIndex,
   tokenizeForFts,
@@ -65,6 +66,14 @@ describe('FTS5 中英混合分词纯函数（v1.3 M0）', () => {
     expect(buildFtsQuery('混合 AND 检索')).toBe('"混" OR "合" OR "and" OR "检" OR "索"');
     // 星号/冒号不匹配 token，直接丢弃，不污染表达式
     expect(buildFtsQuery('qwen*')).toBe('"qwen"');
+  });
+
+  it('v7.70：buildFtsQuery 去重并限制最大 token 数，超长查询不撑爆 MATCH', () => {
+    expect(buildFtsQuery('苹果苹果')).toBe('"苹" OR "果"');
+    const longQuery = Array.from({ length: 80 }, (_, i) => `w${i}`).join(' ');
+    const terms = buildFtsQuery(longQuery)!.split(' OR ');
+    expect(terms).toHaveLength(FTS_QUERY_MAX_TERMS);
+    expect(terms[0]).toBe('"w0"');
   });
 
   it('buildTrigramQuery：≥3 字生成 3-gram OR，2 字及以下返回 null', () => {

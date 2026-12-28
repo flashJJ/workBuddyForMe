@@ -240,6 +240,12 @@ export async function* withVoice(
   } finally {
     // 上游在 abort 后可能以 rejection 收尾：挂上消费端避免 unhandled rejection
     if (nextPromise) void nextPromise.catch(() => { /* 忽略：abort 后上游 rejection 仅需消费，避免 unhandledRejection */ });
+    // 主动关闭上游生成器：确保 orchestrator 的 catch/finally 执行（停止消息、runScope/trace 收尾）
+    try {
+      await iterator.return?.(undefined);
+    } catch {
+      // 上游已因 abort 抛错时忽略关闭异常
+    }
     if (speaking && !deps.signal?.aborted) yield idleEvent();
   }
 }

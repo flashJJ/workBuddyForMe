@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { createDatabase } from '@wbfm/database';
+import { createDatabase, createSettingsRepository } from '@wbfm/database';
 import { createWebCipher } from '../../../secrets/cipher';
 import { createMemoryWorkspaceService } from '../workspace-service';
 import { importMarkdownPages, slugifyWorkspaceFile } from './workspace-import';
@@ -102,6 +102,49 @@ describe('v5.4 Markdown 导入', () => {
         },
       ),
     ).toThrow(/无法解析/);
+    db.close();
+  });
+
+  it('v7.70：zip 解压后总体积超预算时拒绝导入（防压缩炸弹）', () => {
+    const { db, service } = makeService();
+    const bomb = new Uint8Array(72);
+    const view = new DataView(bomb.buffer);
+    view.setUint32(0, 0x02014b50, true); // 中央目录签名
+    view.setUint32(24, 64 * 1024 * 1024 + 1, true); // 声明解压后体积超 64MB
+    view.setUint16(28, 4, true);
+    view.setUint32(50, 0x06054b50, true); // EOCD
+    view.setUint16(50 + 10, 1, true);
+    view.setUint32(50 + 16, 0, true);
+    expect(() =>
+      service.importMarkdown('a1', [{ name: 'bomb.zip', bytes: bomb }], OPTIONS),
+    ).toThrow(/解压后体积超过上限/);
+    db.close();
+  });
+
+  it('v7.70：批量导入中途超配额整体回滚，不留下半批页面与事件', () => {
+    const { db, service } = makeService();
+    createSettingsRepository(db).setJson('app-settings', { memoryWorkspaceMaxFiles: 3 });
+    expect(() =>
+      service.importMarkdown(
+        'a1',
+        [
+          { name: 'a.md', bytes: strToU8('# A') },
+          { name: 'b.md', bytes: strToU8('# B') },
+        ],
+        OPTIONS,
+      ),
+    ).toThrow(/页面数已达上限/);
+    const paths = service
+      .tree('a1')
+      .map((item) => item.path)
+      .sort();
+    expect(paths).toEqual(['/memory/global.md', '/memory/wiki/index.md']);
+    const events = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM memory_workspace_events WHERE path = '/memory/topics/a.md'`,
+      )
+      .get() as { n: number };
+    expect(events.n).toBe(0);
     db.close();
   });
 

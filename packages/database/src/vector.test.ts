@@ -99,6 +99,43 @@ describe('向量存储与检索', () => {
     expect(count.n).toBe(0);
   });
 
+  it('v7.70：跨库近邻噪声不挤占目标库候选（KNN 候选饥饿回退全表重查）', () => {
+    // 噪声库：12 个与查询完全同向的分片；目标库 kb1 的分片与查询正交（全局排名靠后）
+    db.prepare(
+      `INSERT INTO knowledge_bases(id, name, description, chunk_size, chunk_overlap, created_at, updated_at)
+       VALUES ('kb-noise', '噪声库', '', 500, 80, '2026-01-01', '2026-01-01')`,
+    ).run();
+    db.prepare(
+      `INSERT INTO documents(id, knowledge_base_id, filename, file_type, byte_size, content_hash,
+         status, error_message, chunk_count, created_at, indexed_at)
+       VALUES ('d-noise','kb-noise','noise.md','.md',10,'hn','indexed',NULL,12,'2026-01-01',NULL)`,
+    ).run();
+    const insertNoise = db.prepare(
+      `INSERT INTO document_chunks(id, document_id, ordinal, content, char_start, char_end, created_at)
+       VALUES (?, 'd-noise', ?, ?, 0, 10, '2026-01-01')`,
+    );
+    for (let i = 0; i < 12; i += 1) insertNoise.run(100 + i, i, `噪声${i}`);
+    ensureVectorTable(db, 3);
+    insertChunkVectors(db, [
+      { id: 1, vector: [0, 1, 0] },
+      { id: 2, vector: [0, 1, 0] },
+      { id: 3, vector: [0, 1, 0] },
+      ...Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, vector: [1, 0, 0] })),
+    ]);
+
+    const hits = searchChunks(db, { knowledgeBaseId: 'kb1', vector: [1, 0, 0], k: 2 });
+    expect(hits).toHaveLength(2);
+    expect(hits.every((hit) => [1, 2, 3].includes(hit.chunkId))).toBe(true);
+
+    const candidates = recallVectorCandidates(db, {
+      knowledgeBaseId: 'kb1',
+      vector: [1, 0, 0],
+      candidateN: 2,
+    });
+    expect(candidates).toHaveLength(2);
+    expect(candidates.every((hit) => [1, 2, 3].includes(hit.chunkId))).toBe(true);
+  });
+
   it('listChunkVectorsByKb 读出的 embedding 恢复写入维度并可回喂 KNN（vec0 BLOB float32 解码）', () => {
     ensureVectorTable(db, 3);
     insertChunkVectors(db, [

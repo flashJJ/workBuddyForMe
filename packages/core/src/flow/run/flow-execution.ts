@@ -147,9 +147,16 @@ export function createFlowExecutor(executorDeps: FlowExecutorDeps): FlowExecutor
             reasonCode: input.reason,
             outcome: JSON.stringify(input),
           }),
-        checkToolAllowed: (toolName, permission) =>
-          Boolean(deps.permissions?.isAllowed(toolName, permission, 'all')) ||
-          Boolean(deps.taskGrants?.isGranted(toolName, runId)),
+        isToolExplicitlyDenied: (toolName) =>
+          deps.permissions?.getPermission?.(toolName, 'all')?.action === 'deny',
+        checkToolAllowed: (toolName, permission) => {
+          if (deps.permissions?.getPermission?.(toolName, 'all')?.action === 'deny') return false;
+          if (runtime.resolveTool(toolName)?.tool?.alwaysConfirm) return false;
+          return (
+            Boolean(deps.permissions?.isAllowed(toolName, permission, 'all')) ||
+            Boolean(deps.taskGrants?.isGranted(toolName, runId))
+          );
+        },
         requestToolConfirmation: (req) => {
           const key = toolKey(runId, req.nodeId);
           const pending = waiters.request(key, signal);

@@ -177,7 +177,13 @@ export function useToolConfirmation(params: {
             ? { remember, assistantId }
             : {};
       try {
-        await apiPost(API.toolConfirm, { callId: pending.callId, tool: pending.tool, action, ...extra });
+        await apiPost(API.toolConfirm, {
+          callId: pending.callId,
+          tool: pending.tool,
+          action,
+          ...(conversationId ? { conversationId } : {}),
+          ...extra,
+        });
         clearPending();
         clearTaskGate(pending.callId);
         return true;

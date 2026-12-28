@@ -19,6 +19,7 @@ import {
   createTaskRunRepository,
 } from '@wbfm/database';
 import { collectTarEntries } from './__tests__/export-test-helpers';
+import { serializeAttachmentsTrack } from '../portability/export/export-attachments';
 
 describe('备份导出（M1）', () => {
   let db: DatabaseInstance;
@@ -239,5 +240,13 @@ describe('备份导出（M1）', () => {
       evidence: [{ type: 'message', refId: 'm1' }],
       verifiedAt: '2026-01-01T00:00:00.000Z',
     });
+  });
+
+  it('v7.70：附件 storage_path 含路径穿越时拒绝导出', () => {
+    db.prepare(
+      `INSERT INTO attachments(id, filename, mime_type, byte_size, storage_path, content_hash, created_at)
+       VALUES ('bad-att', 'x.png', 'image/png', 1, '../escape.bin', 'h', '2026-01-01')`,
+    ).run();
+    expect(() => serializeAttachmentsTrack(db, tempRoot)).toThrow(/附件存储路径非法/);
   });
 });

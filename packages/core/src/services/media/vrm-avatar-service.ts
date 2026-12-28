@@ -4,8 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { getDataDir } from '@wbfm/config';
 import { VRM_MAX_BYTES } from '@wbfm/shared/constants';
 import { ApiError } from '@wbfm/shared/errors';
-import type { VrmAvatar, VrmMeta } from '@wbfm/shared/schemas';
+import { DEFAULT_AVATAR_MODEL_ID, type VrmAvatar, type VrmMeta } from '@wbfm/shared/schemas';
 import type { Database } from 'better-sqlite3';
+import { createSettingsRepository } from '@wbfm/database';
+import { patchVoiceSettings, readVoiceSettings } from '../../voice/voice-settings';
 import { sniffVrm, extractVrmMeta } from './vrm-sniff';
 
 /** VRM 形象记录（数据库行） */
@@ -130,12 +132,16 @@ export function createVrmAvatarService(db: Database) {
       return avatar;
     },
 
-    /** 删除记录并回收文件 */
+    /** 删除记录并回收文件；若正被语音/桌宠使用则回落到默认形象 */
     delete(id: string): void {
       const avatar = this.get(id);
       if (!avatar) throw ApiError.notFound('VRM 形象', id);
       deleteStmt.run(id);
       rmSync(join(dir, avatar.fileRef), { force: true });
+      const settings = createSettingsRepository(db);
+      if (readVoiceSettings(settings).avatarModelId === `vrm:${avatar.fileRef}`) {
+        patchVoiceSettings(settings, { avatarModelId: DEFAULT_AVATAR_MODEL_ID });
+      }
     },
 
     /** 读取文件字节（供 API 流式返回） */

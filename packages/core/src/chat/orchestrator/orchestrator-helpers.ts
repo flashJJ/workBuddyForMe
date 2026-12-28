@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ApiError } from '@wbfm/shared/errors';
 import { type Citation, type MemoryNotice } from '@wbfm/shared/types';
 import type { EmotionSignal } from '@wbfm/shared/schemas';
@@ -64,26 +65,52 @@ function citationKey(c: Citation): string {
 /**
  * v2.27：citations 合并——同键保留首条并合并 snippet（取更完整者），
  * 合并后按列表顺序重编 citeIndex（从 1 连续），与资料块编号保持一致。
+ * v7.70：同时返回本次入参 citeIndex → 合并后全局编号映射，供工具输出句柄对齐。
  */
-export function mergeCitations(existing: Citation[], incoming: Citation[] | undefined): Citation[] {
-  if (!incoming || incoming.length === 0) return existing;
+export function mergeCitationsWithMap(
+  existing: Citation[],
+  incoming: Citation[] | undefined,
+): { citations: Citation[]; indexMap: Map<number, number> } {
+  if (!incoming || incoming.length === 0) {
+    return { citations: existing, indexMap: new Map() };
+  }
   const merged = existing.map((citation) => ({ ...citation }));
   const seen = new Map<string, number>();
   merged.forEach((citation, index) => seen.set(citationKey(citation), index));
+  const indexMap = new Map<number, number>();
   for (const citation of incoming) {
     const key = citationKey(citation);
-    const hit = seen.get(key);
+    let hit = seen.get(key);
     if (hit === undefined) {
-      seen.set(key, merged.length);
+      hit = merged.length;
+      seen.set(key, hit);
       merged.push({ ...citation });
-      continue;
+    } else {
+      const prev = merged[hit]!;
+      if (citation.snippet && citation.snippet.length > (prev.snippet?.length ?? 0)) {
+        merged[hit] = { ...prev, snippet: citation.snippet };
+      }
     }
-    const prev = merged[hit]!;
-    if (citation.snippet && citation.snippet.length > (prev.snippet?.length ?? 0)) {
-      merged[hit] = { ...prev, snippet: citation.snippet };
-    }
+    if (typeof citation.citeIndex === 'number') indexMap.set(citation.citeIndex, hit + 1);
   }
-  return merged.map((citation, index) => ({ ...citation, citeIndex: index + 1 }));
+  const citations = merged.map((citation, index) => ({ ...citation, citeIndex: index + 1 }));
+  return { citations, indexMap };
+}
+
+export function mergeCitations(existing: Citation[], incoming: Citation[] | undefined): Citation[] {
+  return mergeCitationsWithMap(existing, incoming).citations;
+}
+
+/**
+ * v7.70：按合并后的全局引用编号重写工具输出中的资料条目句柄（行首 `[n] 来源：`），
+ * 避免二次 knowledge_search 仍从 [1] 编号而引用角标指向首次结果。
+ */
+export function renumberCitationHandles(output: string, indexMap: Map<number, number>): string {
+  if (indexMap.size === 0) return output;
+  return output.replace(/^\[(\d+)\] (?=来源：)/gm, (match, raw: string) => {
+    const mapped = indexMap.get(Number(raw));
+    return mapped === undefined ? match : `[${mapped}] `;
+  });
 }
 
 /** 仅用于界面摘要的宽容解析，失败返回空对象 */
@@ -115,7 +142,7 @@ interface FetchDegradeTracker {
  * v2.27：抓取降级追踪——同一 URL 连续失败达上限后不再重试，
  * 收尾轮提示模型基于已获搜索摘要作答、明确说明未取到全文。
  */
-/** v7.10 Task 5：chat 回合登记统一 runControl（runId=conversationId）；stop-all/客户端断开同步中止 */
+/** v7.10 Task 5：chat 回合登记 runControl；每回合独立控制键防并发互相取消，票据清理仍按会话 id */
 export function beginChatRunScope(
   deps: {
     desktopRunControl?: DesktopRunControlRegistry;
@@ -127,6 +154,7 @@ export function beginChatRunScope(
   return beginRunControlScope({
     runControl: deps.desktopRunControl,
     runId: conversationId,
+    runControlId: `chat:${conversationId}:${randomUUID()}`,
     ...(baseSignal ? { baseSignal } : {}),
     ...(deps.cancelRunTickets ? { cancelRunTickets: deps.cancelRunTickets } : {}),
   });

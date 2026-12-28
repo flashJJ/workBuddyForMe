@@ -6,11 +6,16 @@ import { parseSearch } from '@/lib/server/validation';
 
 export const dynamic = 'force-dynamic';
 
+const isoDateSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !Number.isNaN(Date.parse(value)), '时间格式无效');
+
 const querySchema = z.object({
   q: z.string().trim().min(1),
   scope: z.enum(SESSION_EVENT_SCOPES).optional(),
-  from: z.string().min(1).optional(),
-  to: z.string().min(1).optional(),
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
   limit: z.coerce.number().int().min(1).max(500).optional(),
   /** v7.41：按项目筛选对话域事件；none 表示未分组 */
   projectId: z.string().trim().min(1).optional(),

@@ -229,6 +229,57 @@ describe('runFlow：tool 节点门控', () => {
     expect(String((final as { output?: unknown }).output)).toContain('未获得用户授权');
   });
 
+  it('v7.70：alwaysConfirm 工具非交互/无人值守直接拒绝，不被 checkToolAllowed 旁路', async () => {
+    const confirmTool: Tool = { ...fakeTool('read'), alwaysConfirm: true };
+    const executed: string[] = [];
+    const events = await collect(
+      runFlow(compiledOf(toolGraph()), {
+        workflowId: 'w',
+        version: 1,
+        interactive: false,
+        context: ctxOverrides({
+          resolveTool: async () => confirmTool,
+          checkToolAllowed: () => true,
+          executeTool: async (tool, args) => {
+            executed.push(tool.name);
+            return tool.run(args, { knowledgeBaseIds: [], retrieve: async () => [] });
+          },
+        }),
+      }),
+    );
+    expect(executed).toEqual([]);
+    const toolDone = events.find(
+      (x) => x.type === 'node_succeeded' && 'nodeId' in x && x.nodeId === 't1',
+    );
+    expect(toolDone).toMatchObject({ outputs: { ok: false } });
+    expect(String(toolDone && 'outputs' in toolDone ? JSON.stringify(toolDone.outputs) : '')).toContain(
+      '交互式授权确认',
+    );
+  });
+
+  it('v7.70：显式 deny 的工具即使只读也在流程门控前直接拒绝', async () => {
+    const events = await collect(
+      runFlow(compiledOf(toolGraph()), {
+        workflowId: 'w',
+        version: 1,
+        context: ctxOverrides({
+          resolveTool: async () => fakeTool('read'),
+          isToolExplicitlyDenied: (name) => name === 'some_tool',
+          checkToolAllowed: () => true,
+          executeTool: async () => {
+            throw new Error('不应执行被显式拒绝的工具');
+          },
+        }),
+      }),
+    );
+    const toolDone = events.find(
+      (x) => x.type === 'node_succeeded' && 'nodeId' in x && x.nodeId === 't1',
+    );
+    expect(JSON.stringify(toolDone && 'outputs' in toolDone ? toolDone.outputs : {})).toContain(
+      '已被权限记录拒绝',
+    );
+  });
+
   it('工具不存在：node_failed + run_failed 定位到工具节点', async () => {
     const events = await collect(
       runFlow(compiledOf(toolGraph()), {

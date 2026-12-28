@@ -12,6 +12,12 @@ const querySchema = z.object({
   redact: z.enum(['0', '1']).optional(),
 });
 
+/** v7.70：下载文件名仅保留安全字符，防止 scopeId 注入破坏 Content-Disposition */
+function safeFileName(name: string): string {
+  const cleaned = name.replace(/[^A-Za-z0-9._-]/g, '_');
+  return cleaned.length > 0 ? cleaned : 'wbfm-export.zip';
+}
+
 /** v2.9：导出会话/运行 ZIP（事件 + 业务投影 + manifest） */
 export const GET = defineRoute(({ request, services }) => {
   const query = parseSearch(querySchema, new URL(request.url));
@@ -23,7 +29,7 @@ export const GET = defineRoute(({ request, services }) => {
   return new Response(result.bytes as unknown as BodyInit, {
     headers: {
       'content-type': 'application/zip',
-      'content-disposition': `attachment; filename="${result.fileName}"`,
+      'content-disposition': `attachment; filename="${safeFileName(result.fileName)}"`,
       'cache-control': 'no-store',
     },
   });

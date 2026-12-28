@@ -8,18 +8,24 @@ import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { ApiClientError, withManagedHeaders } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
+import { useVoicePreviewPlayer } from './preview/use-voice-preview-player';
 
 /** TTS 试听：拉取 WAV 后用 HTMLAudio 播放（fetch 以附带 Electron 托管 token） */
 export function TtsPreview(props: { ready: boolean; speakerId: number }) {
   const { t } = useI18n();
   const toast = useToast();
   const [text, setText] = React.useState(() => t('voice.preview.defaultText'));
-  const [playing, setPlaying] = React.useState(false);
-  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const [preparing, setPreparing] = React.useState(false);
+  const { playing, play: playAudio, stop, isAlive } = useVoicePreviewPlayer();
+  const busy = preparing || playing;
+
+  React.useEffect(() => {
+    stop();
+  }, [props.speakerId, stop]);
 
   const play = async () => {
-    if (playing) return;
-    setPlaying(true);
+    if (busy) return;
+    setPreparing(true);
     try {
       const res = await fetch(
         API.voiceTts,
@@ -32,7 +38,7 @@ export function TtsPreview(props: { ready: boolean; speakerId: number }) {
           }),
         }),
       );
-      if (res.status === 204) { setPlaying(false); return; }
+      if (res.status === 204) return;
       if (!res.ok) {
         const payload = (await res.json().catch(() => null)) as
           | { error?: { message?: string } }
@@ -40,22 +46,15 @@ export function TtsPreview(props: { ready: boolean; speakerId: number }) {
         throw new Error(payload?.error?.message ?? t('voice.preview.synthFailed', { status: res.status }));
       }
       const blob = await res.blob();
+      if (!isAlive()) return;
       const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => {
-        URL.revokeObjectURL(url);
-        setPlaying(false);
-      };
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        setPlaying(false);
-        toast.error(t('voice.preview.playbackFailed'));
-      };
-      await audio.play();
+      await playAudio(url, () => toast.error(t('voice.preview.playbackFailed')));
     } catch (err) {
-      setPlaying(false);
-      toast.error(err instanceof ApiClientError ? err.message : (err as Error).message);
+      if (isAlive()) {
+        toast.error(err instanceof ApiClientError ? err.message : (err as Error).message);
+      }
+    } finally {
+      if (isAlive()) setPreparing(false);
     }
   };
 
@@ -77,11 +76,11 @@ export function TtsPreview(props: { ready: boolean; speakerId: number }) {
           variant="outline"
           size="sm"
           className="h-9 shrink-0"
-          disabled={!props.ready || playing}
+          disabled={!props.ready || busy}
           onClick={() => void play()}
           data-testid="tts-preview-button"
         >
-          {playing ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Play className="mr-1 h-3.5 w-3.5" />}
+          {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Play className="mr-1 h-3.5 w-3.5" />}
           {t('voice.preview.play')}
         </Button>
       </div>

@@ -57,9 +57,9 @@ export function createConversationMessageActions(params: {
       recordForMessage(id, 'message_error', { code, message, ...(modelId ? { modelId } : {}) });
     },
 
-    stopMessage(id: string, content: string): void {
-      messages.markStopped(id, content);
-      recordForMessage(id, 'message_stopped', { content });
+    stopMessage(id: string, content: string, usage?: MessageUsage | null): void {
+      messages.markStopped(id, content, usage);
+      recordForMessage(id, 'message_stopped', { content, ...(usage ? { usage } : {}) });
     },
 
     /** 写回工具调用轨迹 */

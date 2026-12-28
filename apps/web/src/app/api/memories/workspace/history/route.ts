@@ -11,6 +11,7 @@ export const GET = defineRoute(({ request, services }) => {
   const url = new URL(request.url);
   const path = url.searchParams.get('path')?.trim();
   if (!path) throw ApiError.validation('缺少 path');
-  const limit = Number(url.searchParams.get('limit') ?? 20);
-  return jsonOk(services.memoryWorkspace.history(assistantId, path, Number.isFinite(limit) ? limit : 20));
+  const parsed = Number(url.searchParams.get('limit') ?? 20);
+  const limit = Number.isFinite(parsed) ? Math.trunc(parsed) : 20;
+  return jsonOk(services.memoryWorkspace.history(assistantId, path, limit));
 });

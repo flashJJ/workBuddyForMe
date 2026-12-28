@@ -6,6 +6,10 @@ import type {
 } from '@wbfm/shared/types';
 import { MEMORY_WORKSPACE_IMPORT_MAX_FILES } from '@wbfm/shared/constants';
 import { ApiError } from '@wbfm/shared/errors';
+import { assertZipUncompressedBudget } from '../../../ingestion/office/zip-budget';
+
+/** Markdown zip 导入解压后总体积上限（防压缩炸弹） */
+export const MEMORY_WORKSPACE_IMPORT_ZIP_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
  * v5.4 Markdown 导入：单文件或 zip（只取 .md），slug 化后走同一写入服务。
@@ -57,6 +61,11 @@ function collectMarkdown(files: WorkspaceImportFile[]): { items: MarkdownFile[];
   let skipped = 0;
   for (const file of files) {
     if (/\.zip$/i.test(file.name)) {
+      assertZipUncompressedBudget(
+        file.bytes,
+        MEMORY_WORKSPACE_IMPORT_ZIP_MAX_BYTES,
+        'Markdown 压缩包',
+      );
       let entries: Record<string, Uint8Array>;
       try {
         entries = unzipSync(file.bytes);

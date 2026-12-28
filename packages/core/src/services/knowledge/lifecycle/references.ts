@@ -1,4 +1,4 @@
-import type { DatabaseInstance } from '@wbfm/database';
+import { createSettingsRepository, type DatabaseInstance } from '@wbfm/database';
 import {
   isRecord,
   markAssistantScopeNone,
@@ -86,7 +86,7 @@ export function purgeKnowledgeBaseReferences(
   };
 }
 
-/** 助手删除：清理项目默认助手与助手作用域记录 */
+/** 助手删除：清理项目默认助手、助手作用域记录、会话覆盖、工作区与工具授权 */
 export function purgeAssistantReferences(
   db: DatabaseInstance,
   assistantId: string,
@@ -105,5 +105,41 @@ export function purgeAssistantReferences(
       writeAppSettings(db, settings);
     }
   }
+
+  // 会话覆盖与虚拟工作区不在 FK 级联范围：删除助手前按会话/助手 id 显式清理
+  const conversationIds = (
+    db.prepare('SELECT id FROM conversations WHERE assistant_id = ?').all(assistantId) as Array<{
+      id: string;
+    }>
+  ).map((row) => row.id);
+  if (conversationIds.length > 0) {
+    const repo = createSettingsRepository(db);
+    for (const key of ['conversation-token-budgets', 'conversation-fallback-models'] as const) {
+      const raw = repo.getJson<Record<string, unknown>>(key, {});
+      let changed = false;
+      for (const conversationId of conversationIds) {
+        if (conversationId in raw) {
+          delete raw[conversationId];
+          changed = true;
+        }
+      }
+      if (changed) repo.setJson(key, raw);
+    }
+  }
+  const nodeIds = (
+    db.prepare('SELECT id FROM memory_workspace_nodes WHERE assistant_id = ?').all(assistantId) as Array<{
+      id: number;
+    }>
+  ).map((row) => row.id);
+  if (nodeIds.length > 0) {
+    const marks = nodeIds.map(() => '?').join(',');
+    db.prepare(`DELETE FROM memory_workspace_fts WHERE node_id IN (${marks})`).run(...nodeIds);
+    db.prepare(`DELETE FROM memory_workspace_links WHERE from_node_id IN (${marks})`).run(...nodeIds);
+    db.prepare(`DELETE FROM memory_workspace_revisions WHERE node_id IN (${marks})`).run(...nodeIds);
+  }
+  db.prepare('DELETE FROM memory_workspace_events WHERE assistant_id = ?').run(assistantId);
+  db.prepare('DELETE FROM memory_workspace_reviews WHERE assistant_id = ?').run(assistantId);
+  db.prepare('DELETE FROM memory_workspace_nodes WHERE assistant_id = ?').run(assistantId);
+  db.prepare('DELETE FROM tool_permissions WHERE scope = ?').run(`assistant:${assistantId}`);
   return { projects, settings: settingsChanged };
 }

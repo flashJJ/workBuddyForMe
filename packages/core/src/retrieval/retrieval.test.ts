@@ -84,6 +84,23 @@ describe('检索与 RAG 编排（TR-17.1）', () => {
     ).toEqual([]);
   });
 
+  it('v7.70：查询向量生成失败时混合检索降级关键词返回结果，纯向量路径仍返回空', async () => {
+    const kbId = await seeder.seedIndex();
+    fetchMock.mockImplementation(async () => {
+      throw new Error('embed service down');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const retrieval = createRetrievalService({ db, cipher });
+      const hits = await retrieval.retrieve({ knowledgeBaseId: kbId, query: '苹果' });
+      expect(hits.length).toBeGreaterThan(0);
+      expect(hits[0]!.content).toContain('苹果');
+      expect(await retrieval.retrieve({ knowledgeBaseId: kbId, query: '苹果' }, { hybridEnabled: false })).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('retrieveMany：跨多库一次融合召回，空库数组零成本返回 []', async () => {
     const kb1 = await seeder.seedIndex();
     const kb2 = await seeder.seedSecondKb();

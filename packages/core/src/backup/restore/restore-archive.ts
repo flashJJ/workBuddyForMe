@@ -73,6 +73,12 @@ export async function extractArchiveFull(buf: Buffer, password?: string): Promis
         fail(error instanceof Error ? error.message : '归档条目非法');
         return;
       }
+      // 目录条目仅用于归档结构，不进入文件/附件二进制集合，避免落盘阶段按非法 basename 失败
+      if (header.type === 'directory' || header.name.endsWith('/')) {
+        stream.resume();
+        next();
+        return;
+      }
       entryCount += 1;
       if (entryCount > MAX_ENTRIES) {
         fail(`归档条目数超过上限（${MAX_ENTRIES}）`);

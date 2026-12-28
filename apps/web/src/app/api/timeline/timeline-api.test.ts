@@ -11,6 +11,7 @@ import { GET as getEvents } from '../events/route';
 import { GET as searchEvents } from '../search/route';
 import { GET as exportSession } from '../export/session/route';
 import { GET as getSpill } from '../spills/[hash]/route';
+import { GET as getMessages } from '../conversations/[id]/messages/route';
 
 describe('v2.9 事件 / 检索 / 导出 / 溢出 API', () => {
   let db: DatabaseInstance;
@@ -81,6 +82,28 @@ describe('v2.9 事件 / 检索 / 导出 / 溢出 API', () => {
     expect(res.headers.get('content-disposition')).toContain('.zip');
     const bytes = await res.arrayBuffer();
     expect(bytes.byteLength).toBeGreaterThan(0);
+  });
+
+  it('v7.70：消息 limit 非法/非整数/越界返回 422；搜索非法时间返回 422；导出名过滤响应头字符', async () => {
+    const params = { params: Promise.resolve({ id: conversationId }) };
+    for (const limit of ['abc', '0', '-1', '1.5', '1001']) {
+      const res = await getMessages(new Request(`http://127.0.0.1/x?limit=${limit}`), params);
+      expect(res.status).toBe(422);
+    }
+    const ok = await getMessages(new Request('http://127.0.0.1/x?limit=1'), params);
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()).data as unknown[]).length).toBe(1);
+
+    const badFrom = await searchEvents(new Request('http://127.0.0.1/x?q=青鸟&from=not-a-date'));
+    expect(badFrom.status).toBe(422);
+
+    const badName = await exportSession(
+      new Request('http://127.0.0.1/x?scope=chat&scopeId=bad%22%0D%0AValue'),
+    );
+    expect(badName.status).toBe(200);
+    const disposition = badName.headers.get('content-disposition') ?? '';
+    expect(disposition).not.toMatch(/[\r\n]/);
+    expect(disposition).toContain('filename="wbfm-chat-bad___Value.zip"');
   });
 
   it('GET /api/spills/:hash 读取全文；非法 hash 404', async () => {

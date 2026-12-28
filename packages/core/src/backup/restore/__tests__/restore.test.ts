@@ -2,10 +2,11 @@ import { mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type DatabaseInstance, createSettingsRepository, createAttachmentRepository, createKnowledgeRepository, createDocumentRepository, createConversationRepository, createMessageRepository, createChunkRepository } from '@wbfm/database';
+import { createDatabase, type DatabaseInstance, createSettingsRepository, createAttachmentRepository, createKnowledgeRepository, createDocumentRepository, createConversationRepository, createMessageRepository, createChunkRepository, createFtsChunkRepository } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { exportBackup } from '../../export/export';
 import { restoreBackup, precheckBackup } from '../restore';
+import { restoreAttachmentsMeta } from '../restore-ops';
 import { createWebCipher } from '../../../secrets/cipher';
 import { ensureSeedData } from '../../../services/base/seed';
 import { seedConversationWithMessages, seedConversation, seedIndexedKnowledge, seedKnowledgeBase, seedDarkThemeSetting, seedMixedSettings, seedAttachment, packManifestArchive } from '../restore.helpers';
@@ -213,5 +214,41 @@ describe('备份恢复（M1）', () => {
     // v1.3：页/段坐标随备份恢复
     const chunk = dstDb.prepare(`SELECT page_no AS pageNo, paragraph_no AS paragraphNo FROM document_chunks WHERE document_id = ?`).get(doc.id) as { pageNo: number | null; paragraphNo: number | null };
     expect(chunk).toEqual({ pageNo: 3, paragraphNo: 8 });
+
+    // v7.70：恢复后立即重建 chunks_fts，关键词通道可召回
+    expect(createFtsChunkRepository(dstDb).matchChunkIds(kb.id, 'hello', 10)).toHaveLength(1);
+  });
+
+  it('v7.70：附件元数据 storage_path 路径穿越被拒绝且不写入附件表', () => {
+    const bad = Buffer.from(
+      JSON.stringify([
+        {
+          id: 'att-bad',
+          filename: 'x.png',
+          mimeType: 'image/png',
+          byteSize: 1,
+          storagePath: '../escape.bin',
+          contentHash: 'h',
+          createdAt: new Date().toISOString(),
+        },
+      ]),
+    );
+    expect(() => restoreAttachmentsMeta(dstDb, bad)).toThrow(/存储路径非法/);
+    expect(createAttachmentRepository(dstDb).list()).toEqual([]);
+
+    const safe = Buffer.from(
+      JSON.stringify([
+        {
+          id: 'att-ok',
+          filename: 'x.png',
+          mimeType: 'image/png',
+          byteSize: 1,
+          storagePath: 'safe-name.png',
+          contentHash: 'h',
+          createdAt: new Date().toISOString(),
+        },
+      ]),
+    );
+    expect(restoreAttachmentsMeta(dstDb, safe)).toEqual({ imported: 1, skipped: 0 });
   });
 });

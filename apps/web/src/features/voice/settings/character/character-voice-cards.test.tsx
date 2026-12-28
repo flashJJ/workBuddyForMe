@@ -87,6 +87,47 @@ describe('v7.13 CharacterVoiceCards', () => {
     );
   });
 
+  it('试听播放中卸载会暂停并回收 object URL', async () => {
+    const instances: Array<{ pause: ReturnType<typeof vi.fn> }> = [];
+    class MockAudio {
+      onended: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      pause = vi.fn();
+      play = vi.fn(() => Promise.resolve());
+      constructor() {
+        instances.push(this);
+      }
+    }
+    const originalAudio = (globalThis as { Audio?: unknown }).Audio;
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    const create = vi.fn(() => 'blob:char-preview');
+    const revoke = vi.fn();
+    Object.defineProperty(globalThis, 'Audio', { configurable: true, writable: true, value: MockAudio });
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: create });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: revoke });
+    server.use(
+      http.post('*/api/voice/tts', () => new HttpResponse(new Uint8Array([1, 2, 3]), { status: 200 })),
+    );
+    try {
+      const user = userEvent.setup();
+      const view = renderWithProviders(
+        <CharacterVoiceCards settings={{ ...DEFAULT_VOICE_SETTINGS, ttsModel: 'kokoro' }} ttsReady />,
+      );
+      await screen.findByTestId('character-voice-section');
+      await user.click(screen.getByTestId('character-voice-preview'));
+      await waitFor(() => expect(instances).toHaveLength(1));
+
+      view.unmount();
+      expect(instances[0]!.pause).toHaveBeenCalled();
+      expect(revoke).toHaveBeenCalledWith('blob:char-preview');
+    } finally {
+      Object.defineProperty(globalThis, 'Audio', { configurable: true, writable: true, value: originalAudio });
+      Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: originalCreate });
+      Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: originalRevoke });
+    }
+  });
+
   it('Melo 单声模型显示说明但仍可调角色语速；响应格式异常不崩溃', async () => {
     server.use(http.all('*/api/*', () => ok({ presets: 'broken' })));
     renderWithProviders(

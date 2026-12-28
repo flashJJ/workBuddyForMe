@@ -21,6 +21,8 @@ export interface BeginRunScopeInput {
     'beginRun' | 'registerAbort' | 'releaseRun' | 'stopRun'
   > | null;
   runId: string;
+  /** 可选的独立 runControl 键：同会话并发聊天回合用唯一键避免共享代际互相取消 */
+  runControlId?: string;
   baseSignal?: AbortSignal;
   /** 入口自有 AbortController（flow/subagent 的取消入口复用同一 controller） */
   abortController?: AbortController;
@@ -32,8 +34,9 @@ export interface BeginRunScopeInput {
 
 export function beginRunControlScope(input: BeginRunScopeInput): RunControlScope {
   const runControl = input.runControl ?? null;
-  const state = runControl?.beginRun(input.runId) ?? {
-    runId: input.runId,
+  const controlId = input.runControlId ?? input.runId;
+  const state = runControl?.beginRun(controlId) ?? {
+    runId: controlId,
     runGeneration: 1,
     stopEpoch: 1,
     stopped: false,
@@ -44,7 +47,7 @@ export function beginRunControlScope(input: BeginRunScopeInput): RunControlScope
     : stopController.signal;
   let finished = false;
   const unregister =
-    runControl?.registerAbort(input.runId, state.runGeneration, (reason) => {
+    runControl?.registerAbort(controlId, state.runGeneration, (reason) => {
       if (!stopController.signal.aborted) stopController.abort();
       try {
         input.onStop?.(reason);
@@ -54,7 +57,7 @@ export function beginRunControlScope(input: BeginRunScopeInput): RunControlScope
     }) ?? (() => undefined);
   const onBaseAbort = () => {
     try {
-      runControl?.stopRun(input.runId, { runGeneration: state.runGeneration });
+      runControl?.stopRun(controlId, { runGeneration: state.runGeneration });
     } catch {
       // 已收口/非法状态不阻断
     }
@@ -74,7 +77,7 @@ export function beginRunControlScope(input: BeginRunScopeInput): RunControlScope
       input.baseSignal?.removeEventListener('abort', onBaseAbort);
       unregister();
       try {
-        runControl?.releaseRun(input.runId, state.runGeneration);
+        runControl?.releaseRun(controlId, state.runGeneration);
       } catch {
         // 清理失败不阻断终态
       }

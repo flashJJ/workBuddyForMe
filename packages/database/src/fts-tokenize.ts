@@ -46,13 +46,17 @@ function quoteTerm(term: string): string {
   return `"${term.replace(/"/g, '""')}"`;
 }
 
+/** v7.70：FTS 查询 token 去重上限，避免超长输入把 MATCH 表达式撑爆拖慢检索 */
+export const FTS_QUERY_MAX_TERMS = 32;
+
 /**
  * 查询串 → FTS5 MATCH 表达式：token 间以 OR 连接（召回从宽，
  * 精确性由上层 RRF 融合 + 规则重排的短语/覆盖率加权保证）。
- * 无可检索 token（空串/纯标点）时返回 null，调用方应跳过 FTS 通道。
+ * 去重并按出现顺序截断到上限；无可检索 token（空串/纯标点）时返回 null，
+ * 调用方应跳过 FTS 通道。
  */
 export function buildFtsQuery(query: string): string | null {
-  const tokens = tokenizeForFts(query);
+  const tokens = [...new Set(tokenizeForFts(query))].slice(0, FTS_QUERY_MAX_TERMS);
   if (tokens.length === 0) return null;
   return tokens.map(quoteTerm).join(' OR ');
 }

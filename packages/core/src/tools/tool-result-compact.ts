@@ -206,9 +206,8 @@ export function compactToolOutput(output: string, opts: CompactOptions): Compact
   return guaranteeBudget(outcome, maxTokens);
 }
 
-/** ToolResult 入口：错误结果不压（短文本且模型需据其自我纠正）；成功结果压缩 output */
+/** ToolResult 入口：短错误文本原样保留，超预算的成功/失败输出统一按预算压缩 */
 export function compactToolResultForModel(result: ToolResult, opts: CompactOptions): string {
-  if (!result.ok) return result.output;
   return compactToolOutput(result.output, opts).text;
 }
 

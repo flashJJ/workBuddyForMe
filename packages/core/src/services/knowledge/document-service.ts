@@ -213,7 +213,19 @@ export function createDocumentService(deps: ServiceDeps) {
 
     ingest(documentId: string, buffer: Uint8Array): Promise<IngestResult> {
       requireDocument(documentId);
-      saveSource(documentId, buffer);
+      try {
+        saveSource(documentId, buffer);
+      } catch (error) {
+        // v7.70：原始文件落盘失败同步抛会绕过路由 .catch 并遗留 pending；统一置 failed 返回
+        const message = error instanceof Error ? error.message : '原始文件保存失败';
+        documents.setStatus(documentId, 'failed', { errorMessage: message });
+        return Promise.resolve({
+          documentId,
+          status: 'failed',
+          chunkCount: 0,
+          errorMessage: message,
+        });
+      }
       return pipeline.ingest({ documentId, buffer });
     },
 

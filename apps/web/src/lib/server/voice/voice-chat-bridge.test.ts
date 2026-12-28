@@ -209,6 +209,23 @@ describe('withVoice 语音桥', () => {
     expect(frames[1]!.t - frames[0]!.t).toBeGreaterThan(100);
   });
 
+  it('v7.70：消费者中途退出时关闭上游生成器，触发 orchestrator 清理', async () => {
+    let cleaned = false;
+    async function* source(): AsyncGenerator<OrchestratorEvent> {
+      try {
+        yield { event: 'delta', data: { content: '你好。' } };
+        yield { event: 'delta', data: { content: '世界。' } };
+      } finally {
+        cleaned = true;
+      }
+    }
+    const stream = withVoice(source(), {
+      tts: { synthesize: async () => ({ samples: new Float32Array([0.1]), sampleRate: 16000 }) },
+    });
+    for await (const _event of stream) break;
+    expect(cleaned).toBe(true);
+  });
+
   it('超长无标点片段按块合成：多帧音频保序，仅首块携带原字幕片段', async () => {
     const long = `${'甲'.repeat(45)}。`;
     async function* source(): AsyncGenerator<OrchestratorEvent> {

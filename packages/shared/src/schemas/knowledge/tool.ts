@@ -19,6 +19,8 @@ export const toolConfirmSchema = z
     assistantId: z.string().trim().min(1).max(64).optional(),
     /** remember='task' 时必填：任务作用域标识（对话 id / 任务运行 id） */
     taskScope: z.string().trim().min(1).max(128).optional(),
+    /** v7.70：会话作用域（同 callId 跨会话并发时定位对应挂起确认） */
+    conversationId: z.string().trim().min(1).max(128).optional(),
   })
   .refine((v) => v.remember !== 'assistant' || Boolean(v.assistantId), {
     message: 'remember=assistant 时必须提供 assistantId',

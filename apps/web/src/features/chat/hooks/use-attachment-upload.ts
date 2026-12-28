@@ -25,10 +25,18 @@ export function useAttachmentUpload({ onError }: UseAttachmentUploadOptions) {
   const [uploading, setUploading] = React.useState(false);
   const itemsRef = React.useRef<PendingAttachment[]>([]);
   itemsRef.current = items;
+  const aliveRef = React.useRef(true);
+  const controllersRef = React.useRef<Set<AbortController>>(new Set());
+  const urlsRef = React.useRef<Set<string>>(new Set());
+
+  const releaseUrl = React.useCallback((url: string) => {
+    if (!urlsRef.current.delete(url)) return;
+    URL.revokeObjectURL(url);
+  }, []);
 
   const revoke = React.useCallback((item: PendingAttachment) => {
-    URL.revokeObjectURL(item.previewUrl);
-  }, []);
+    releaseUrl(item.previewUrl);
+  }, [releaseUrl]);
 
   const remove = React.useCallback(
     (attachmentId: string) => {
@@ -63,31 +71,54 @@ export function useAttachmentUpload({ onError }: UseAttachmentUploadOptions) {
       }
       if (accepted.length === 0) return;
 
+      const controller = new AbortController();
+      controllersRef.current.add(controller);
       setUploading(true);
       try {
         for (const file of accepted) {
           // 逐张压缩上传：失败一张不影响其余图片，错误即时提示
           const compressed = await compressImage(file);
+          if (!aliveRef.current) return;
           const form = new FormData();
           form.append('file', compressed.blob, compressed.filename);
-          const attachment = await apiUpload<Attachment>(API.attachments, form);
+          const attachment = await apiUpload<Attachment>(API.attachments, form, {
+            signal: controller.signal,
+          });
+          if (!aliveRef.current) return;
           const previewUrl = URL.createObjectURL(compressed.blob);
-          setItems((prev) =>
-            prev.some((item) => item.attachmentId === attachment.id)
-              ? prev
-              : [...prev, { attachmentId: attachment.id, previewUrl }],
-          );
+          urlsRef.current.add(previewUrl);
+          if (!aliveRef.current) {
+            releaseUrl(previewUrl);
+            return;
+          }
+          setItems((prev) => {
+            if (prev.some((item) => item.attachmentId === attachment.id)) {
+              releaseUrl(previewUrl);
+              return prev;
+            }
+            return [...prev, { attachmentId: attachment.id, previewUrl }];
+          });
         }
       } catch (error) {
-        onError(error instanceof Error ? error.message : '图片上传失败');
+        if (aliveRef.current) onError(error instanceof Error ? error.message : '图片上传失败');
       } finally {
-        setUploading(false);
+        controllersRef.current.delete(controller);
+        if (aliveRef.current) setUploading(false);
       }
     },
-    [onError],
+    [onError, releaseUrl],
   );
 
-  React.useEffect(() => () => itemsRef.current.forEach(revoke), [revoke]);
+  React.useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+      controllersRef.current.forEach((controller) => controller.abort());
+      controllersRef.current.clear();
+      urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      urlsRef.current.clear();
+    };
+  }, []);
 
   return { items, uploading, addFiles, remove, reset };
 }

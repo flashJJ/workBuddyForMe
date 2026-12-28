@@ -1,9 +1,9 @@
-﻿import { mkdtempSync } from 'node:fs';
+﻿import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, createFtsChunkRepository, type DatabaseInstance } from '@wbfm/database';
-import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
+import { resetDataRootForTest, resolveDataPath, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher, type SecretCipher } from '../../secrets/cipher';
 import { createKnowledgeRepository } from '@wbfm/database';
 import { createDocumentService } from './document-service';
@@ -55,6 +55,18 @@ describe('document-service 上传去重与同名替换（v1.3 T3.5）', () => {
     const b = service.upload(kbId, { filename: 'b.txt', buffer: encoder.encode('正文二') });
     expect(a.id).not.toBe(b.id);
     expect(service.listByKnowledgeBase(kbId)).toHaveLength(2);
+  });
+
+  it('v7.70：原始文件落盘失败时文档置 failed 并返回结果，不遗留 pending/不抛同步异常', async () => {
+    const service = createDocumentService({ db, cipher });
+    const doc = service.upload(kbId, { filename: 'fail.txt', buffer: encoder.encode('正文') });
+    // 用同名文件占住 documents 目录，令 mkdirSync/writeFileSync 失败
+    writeFileSync(resolveDataPath('documents'), 'blocked', { flag: 'w' });
+    const result = await service.ingest(doc.id, encoder.encode('正文'));
+    expect(result).toMatchObject({ documentId: doc.id, status: 'failed', chunkCount: 0 });
+    const stored = service.get(doc.id);
+    expect(stored.status).toBe('failed');
+    expect(stored.errorMessage).toBeTruthy();
   });
 
   it('删除文档时同步清掉 chunks_fts（FTS 不随外键级联）', () => {

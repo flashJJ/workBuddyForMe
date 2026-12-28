@@ -11,6 +11,7 @@ export const GET = defineRoute(({ request, services }) => {
   const url = new URL(request.url);
   const query = url.searchParams.get('q')?.trim();
   if (!query) throw ApiError.validation('缺少 q');
-  const limit = Number(url.searchParams.get('limit') ?? 8);
-  return jsonOk(services.memoryWorkspace.search(assistantId, query, Number.isFinite(limit) ? limit : 8));
+  const parsed = Number(url.searchParams.get('limit') ?? 8);
+  const limit = Number.isFinite(parsed) ? Math.trunc(parsed) : 8;
+  return jsonOk(services.memoryWorkspace.search(assistantId, query, limit));
 });

@@ -179,10 +179,17 @@ export function createMessageRepository(db: DatabaseInstance) {
       ).run(code, message, id);
     },
 
-    /** 用户主动中断：保留已生成片段，状态置 stopped */
-    markStopped(id: string, content: string): void {
-      db.prepare(`UPDATE messages SET status = 'stopped', content = ? WHERE id = ?`).run(
+    /** 用户主动中断：保留已生成片段与已产生 usage，状态置 stopped */
+    markStopped(id: string, content: string, usage?: MessageUsage | null): void {
+      db.prepare(
+        `UPDATE messages
+         SET status = 'stopped', content = ?, prompt_tokens = ?, completion_tokens = ?, total_tokens = ?
+         WHERE id = ?`,
+      ).run(
         content,
+        usage?.promptTokens ?? null,
+        usage?.completionTokens ?? null,
+        usage?.totalTokens ?? null,
         id,
       );
     },

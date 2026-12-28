@@ -1,6 +1,8 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { DEFAULT_VOICE_SETTINGS } from '@wbfm/shared/schemas';
+import { createDatabase, createSettingsRepository } from '@wbfm/database';
 import { createMotionService } from './motion-service';
-import { createDatabase } from '@wbfm/database';
+import { patchVoiceSettings, readVoiceSettings } from '../../voice/voice-settings';
 
 describe('motion-service', () => {
   let db: ReturnType<typeof createDatabase>;
@@ -49,12 +51,15 @@ describe('motion-service', () => {
     );
   });
 
-  it('删除后文件与记录一并移除', () => {
+  it('删除后文件与记录一并移除；正在使用时 idleMotionId 回落默认（v7.70）', () => {
     const buffer = buildFakeVrma();
     const motion = svc.importMotion({ filename: 'del.vrma', buffer });
+    const settings = createSettingsRepository(db);
+    patchVoiceSettings(settings, { idleMotionId: `motion:${motion.fileRef}` });
     svc.delete(motion.id);
     expect(svc.get(motion.id)).toBeNull();
     expect(() => svc.readFile(motion.fileRef)).toThrow();
+    expect(readVoiceSettings(settings).idleMotionId).toBe(DEFAULT_VOICE_SETTINGS.idleMotionId);
   });
 
   it('fileRef 路径穿越被守卫', () => {

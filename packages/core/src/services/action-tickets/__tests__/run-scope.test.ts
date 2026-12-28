@@ -80,6 +80,36 @@ describe('v7.10 Task 5：runControl 中止回调与 chat/flow/subagent 统一登
     expect(cancel2).toHaveBeenCalledWith('flow-run-1', 1);
   });
 
+  it('v7.70：同会话并发聊天回合使用独立 runControlId，代际互不取消且票据清理仍按会话 id', () => {
+    const registry = new DesktopRunControlRegistry();
+    const cancel = vi.fn();
+    const first = beginRunControlScope({
+      runControl: registry,
+      runId: 'conv-1',
+      runControlId: 'chat:conv-1:r1',
+      cancelRunTickets: cancel,
+    });
+    const second = beginRunControlScope({
+      runControl: registry,
+      runId: 'conv-1',
+      runControlId: 'chat:conv-1:r2',
+      cancelRunTickets: cancel,
+    });
+    expect(first.runId).toBe('conv-1');
+    expect(first.signal.aborted).toBe(false);
+    expect(second.signal.aborted).toBe(false);
+    expect(registry.get('chat:conv-1:r1')).not.toBeNull();
+    expect(registry.get('chat:conv-1:r2')).not.toBeNull();
+
+    second.finish();
+    expect(registry.get('chat:conv-1:r2')).toMatchObject({ stopped: true });
+    expect(registry.get('chat:conv-1:r1')).toMatchObject({ stopped: false });
+    expect(first.signal.aborted).toBe(false);
+    first.finish();
+    expect(cancel).toHaveBeenCalledWith('conv-1', 1);
+    expect(registry.get('chat:conv-1:r1')).toMatchObject({ stopped: true });
+  });
+
   it('外部 AbortController + onStop：subagent 停止时标记取消并拒绝审批，取消后 finish 释放代际', () => {
     const registry = new DesktopRunControlRegistry();
     const controller = new AbortController();

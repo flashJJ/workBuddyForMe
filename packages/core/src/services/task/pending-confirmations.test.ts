@@ -64,4 +64,41 @@ describe('HITL 挂起确认注册表', () => {
     confirmations.clear();
     expect(confirmations.size()).toBe(0);
   });
+
+  it('v7.70：clear 逐条以 deny 结算，等待方不永久悬挂', async () => {
+    const confirmations = createPendingConfirmations();
+    const first = confirmations.request('a');
+    const second = confirmations.request('b');
+    confirmations.clear();
+    await expect(first).resolves.toBe('deny');
+    await expect(second).resolves.toBe('deny');
+    expect(confirmations.size()).toBe(0);
+  });
+
+  it('v7.70：预中止信号立即 deny 并回报 abort 结算，不登记挂起项', async () => {
+    const confirmations = createPendingConfirmations();
+    const controller = new AbortController();
+    controller.abort();
+    const settlements: string[] = [];
+    const decision = await confirmations.request('call-abort', controller.signal, (s) =>
+      settlements.push(s),
+    );
+    expect(decision).toBe('deny');
+    expect(settlements).toEqual(['abort']);
+    expect(confirmations.size()).toBe(0);
+  });
+
+  it('v7.70：跨会话同 callId 各自挂起互不覆盖，按 conversationId 精确消费', async () => {
+    const confirmations = createPendingConfirmations();
+    const first = confirmations.request('call-1', undefined, undefined, { conversationId: 'conv-a' });
+    const second = confirmations.request('call-1', undefined, undefined, { conversationId: 'conv-b' });
+    expect(confirmations.size()).toBe(2);
+    expect(confirmations.getMeta('call-1', 'conv-b')).toMatchObject({ conversationId: 'conv-b' });
+    // 两条同时挂起且无作用域：拒绝猜测，不误消费任一会话
+    expect(confirmations.resolve('call-1', 'allow')).toBe(false);
+    expect(confirmations.resolve('call-1', 'allow', 'conv-b')).toBe(true);
+    await expect(second).resolves.toBe('allow');
+    expect(confirmations.resolve('call-1', 'deny', 'conv-a')).toBe(true);
+    await expect(first).resolves.toBe('deny');
+  });
 });

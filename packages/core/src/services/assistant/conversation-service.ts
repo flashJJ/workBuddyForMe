@@ -103,9 +103,20 @@ export function createConversationService(deps: ServiceDeps) {
         );
       }
       // v2.20：助手显式阶段优先；否则取当前角色卡默认阶段；只按空缺复制
-      const plan =
+      const rawPlan =
         assistant.stagePlan ??
         (assistant.cardId ? cards.findById(assistant.cardId)?.stagePlan ?? null : null);
+      // 防御：阶段内模型可能已被删除，创建会话前把悬空 modelId 降级为 null，避免写外键失败
+      const modelExists = (modelId: string | null | undefined): boolean =>
+        Boolean(modelId && db.prepare('SELECT 1 FROM models WHERE id = ?').get(modelId));
+      const plan = rawPlan
+        ? {
+            ...rawPlan,
+            steps: rawPlan.steps.map((step) =>
+              step.modelId && !modelExists(step.modelId) ? { ...step, modelId: null } : step,
+            ),
+          }
+        : null;
       return db.transaction(() => {
         const conversation = conversations.create({
           assistantId,

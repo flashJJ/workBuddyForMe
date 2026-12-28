@@ -2,12 +2,19 @@ import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { ApiError } from '@wbfm/shared/errors';
+import { MCP_SERVER_NAME_MAX, MCP_SERVER_NAME_PATTERN } from '@wbfm/shared/constants';
 import { skillManifestSchema, type CapabilityManifest } from '@wbfm/shared/schemas';
 import type { SkillService } from '../../skills/skill-service';
 
 const mcpEntrySchema = z
   .object({
-    name: z.string().trim().min(1).max(60),
+    // v7.70：与 API 创建共用命名空间校验，禁止冒号等字符破坏 mcp:<server>:<tool> 解析
+    name: z
+      .string()
+      .trim()
+      .min(1, '名称不能为空')
+      .max(MCP_SERVER_NAME_MAX, `名称最长 ${MCP_SERVER_NAME_MAX} 字符`)
+      .regex(MCP_SERVER_NAME_PATTERN, '仅允许字母/数字/下划线/中划线，且以字母或数字开头'),
     transport: z.enum(['stdio', 'http']),
     command: z.string().trim().min(1).optional(),
     args: z.array(z.string()).max(50).optional(),

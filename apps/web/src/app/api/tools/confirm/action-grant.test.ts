@@ -90,7 +90,7 @@ describe('v7.10 Task 2：工具确认端点 ActionBinding 任务授权', () => {
     ]);
   });
 
-  it('挂起上下文工具名与确认请求不一致时不写入任何任务授权', async () => {
+  it('挂起上下文工具名与确认请求不一致 → 422 且不消费挂起/不写入任何任务授权', async () => {
     const pending = services.confirmations.request('call-mismatch', undefined, undefined, {
       actionRequest: {
         runId: 'run-1',
@@ -114,11 +114,33 @@ describe('v7.10 Task 2：工具确认端点 ActionBinding 任务授权', () => {
         taskScope: 'conv-mismatch',
       }),
     );
-    expect(res.status).toBe(200);
-    await expect(pending).resolves.toBe('allow');
+    expect(res.status).toBe(422);
     expect(services.taskGrants.isGranted('mouse_click', 'conv-mismatch')).toBe(false);
     expect(services.taskGrants.isGranted('window_focus', 'conv-mismatch')).toBe(false);
     expect(services.taskGrants.listActionGrants('conv-mismatch')).toEqual([]);
+    // 挂起项未被消费：仍可由服务端已知工具名正常拒绝
+    expect(services.confirmations.resolve('call-mismatch', 'deny')).toBe(true);
+    await expect(pending).resolves.toBe('deny');
+  });
+
+  it('v7.70：同 callId 不同会话挂起按 conversationId 独立消费', async () => {
+    const first = services.confirmations.request('call-dup', undefined, undefined, {
+      toolName: 'fetch_webpage',
+      assistantId: 'asst-1',
+      conversationId: 'conv-a',
+    });
+    const second = services.confirmations.request('call-dup', undefined, undefined, {
+      toolName: 'fetch_webpage',
+      assistantId: 'asst-1',
+      conversationId: 'conv-b',
+    });
+    const res = await confirmTool(
+      jsonRequest({ callId: 'call-dup', tool: 'fetch_webpage', action: 'allow', conversationId: 'conv-b' }),
+    );
+    expect(res.status).toBe(200);
+    await expect(second).resolves.toBe('allow');
+    expect(services.confirmations.resolve('call-dup', 'deny', 'conv-a')).toBe(true);
+    await expect(first).resolves.toBe('deny');
   });
 
   it('v7.10 P2-3：客户端 taskScope 与服务端挂起元数据不一致 → 422 且不消费挂起/不写授权', async () => {

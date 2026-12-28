@@ -60,7 +60,10 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
   });
 
   it('confirm：resolve 挂起项成功，allow+remember=assistant 写入助手级授权', async () => {
-    const pending = services.confirmations.request('call-1');
+    const pending = services.confirmations.request('call-1', undefined, undefined, {
+      toolName: 'fetch_webpage',
+      assistantId: 'asst-1',
+    });
     const res = await confirmTool(
       jsonRequest({
         callId: 'call-1',
@@ -80,7 +83,10 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
   });
 
   it('confirm：allow+remember=all 写入全局授权；deny 不写记录', async () => {
-    const pendingAll = services.confirmations.request('call-2');
+    const pendingAll = services.confirmations.request('call-2', undefined, undefined, {
+      toolName: 'fetch_webpage',
+      assistantId: 'asst-1',
+    });
     const resAll = await confirmTool(
       jsonRequest({ callId: 'call-2', tool: 'fetch_webpage', action: 'allow', remember: 'all' }),
     );
@@ -98,7 +104,11 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
   });
 
   it('confirm：allow+remember=task 写入内存任务授权（不落库），缺 taskScope 422', async () => {
-    const pending = services.confirmations.request('call-task');
+    const pending = services.confirmations.request('call-task', undefined, undefined, {
+      toolName: 'mouse_click',
+      assistantId: 'asst-1',
+      taskScope: 'conv-1',
+    });
     const res = await confirmTool(
       jsonRequest({
         callId: 'call-task',
@@ -119,6 +129,51 @@ describe('工具确认与权限管理路由（v0.6 M2）', () => {
       jsonRequest({ callId: 'c-x', tool: 'mouse_click', action: 'allow', remember: 'task' }),
     );
     expect(badScope.status).toBe(422);
+  });
+
+  it('v7.70：客户端伪造工具/助手/作用域被拒且不消费挂起；缺服务端元数据不允许持久授权', async () => {
+    const pending = services.confirmations.request('call-spoof', undefined, undefined, {
+      toolName: 'fetch_webpage',
+      assistantId: 'asst-real',
+      taskScope: 'conv-real',
+    });
+    const wrongTool = await confirmTool(
+      jsonRequest({ callId: 'call-spoof', tool: 'knowledge_search', action: 'allow', remember: 'all' }),
+    );
+    expect(wrongTool.status).toBe(422);
+    const wrongAssistant = await confirmTool(
+      jsonRequest({
+        callId: 'call-spoof',
+        tool: 'fetch_webpage',
+        action: 'allow',
+        remember: 'assistant',
+        assistantId: 'asst-other',
+      }),
+    );
+    expect(wrongAssistant.status).toBe(422);
+    const wrongScope = await confirmTool(
+      jsonRequest({
+        callId: 'call-spoof',
+        tool: 'fetch_webpage',
+        action: 'allow',
+        remember: 'task',
+        taskScope: 'conv-other',
+      }),
+    );
+    expect(wrongScope.status).toBe(422);
+    expect(services.permissions.isAllowed('knowledge_search', 'danger', 'all')).toBe(false);
+    expect(services.permissions.isAllowed('fetch_webpage', 'danger', 'assistant:asst-other')).toBe(false);
+    expect(services.taskGrants.isGranted('fetch_webpage', 'conv-other')).toBe(false);
+    expect(services.confirmations.resolve('call-spoof', 'deny')).toBe(true);
+    await expect(pending).resolves.toBe('deny');
+
+    const legacy = services.confirmations.request('call-legacy');
+    const noMeta = await confirmTool(
+      jsonRequest({ callId: 'call-legacy', tool: 'fetch_webpage', action: 'allow', remember: 'all' }),
+    );
+    expect(noMeta.status).toBe(422);
+    expect(services.confirmations.resolve('call-legacy', 'deny')).toBe(true);
+    await expect(legacy).resolves.toBe('deny');
   });
 
   it('permissions：GET 列表 + toolName 过滤；DELETE 撤销后 404', async () => {

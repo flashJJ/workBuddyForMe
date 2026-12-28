@@ -79,7 +79,29 @@ async function* runToolNodeWithGate(
   let approval: 'hitl' | undefined;
   // v4.24/v4.25：api/mcp/定时/事件触发同属无人值守，写/危险工具默认拒绝
   const unattended = isUnattendedFlowTrigger(ctx.trigger);
-  if (isDesktopWriteTool(toolName)) {
+  if (ctx.isToolExplicitlyDenied?.(toolName)) {
+    allowed = false;
+    denyReason = `工具 ${toolName} 已被权限记录拒绝`;
+  } else if (tool.alwaysConfirm) {
+    // alwaysConfirm 工具跳过一切自动放行：交互式逐次确认，无人值守直接拒绝
+    if (unattended) {
+      allowed = false;
+      denyReason = `工具 ${toolName} 需要逐次人工确认，无人值守流程中默认拒绝`;
+    } else if (!ctx.interactive || !ctx.requestToolConfirmation) {
+      allowed = false;
+      denyReason = `工具 ${toolName} 需要交互式授权确认`;
+    } else {
+      const pending = ctx.requestToolConfirmation({
+        nodeId,
+        toolName,
+        permission,
+        argsSummary: JSON.stringify(toolConfig.args ?? {}).slice(0, 200),
+      });
+      yield { type: 'node_waiting_human', ...base, nodeId };
+      allowed = await pending;
+      if (allowed) approval = 'hitl';
+    }
+  } else if (isDesktopWriteTool(toolName)) {
     // v7.10 Task 4：桌面写不走 checkToolAllowed/旧 grant/full_access 旁路；仅交互式逐次显式确认
     if (unattended) {
       // 无人值守：即使端点策略快照 allow 也永久拒绝，保留既有策略拒绝文案供审计

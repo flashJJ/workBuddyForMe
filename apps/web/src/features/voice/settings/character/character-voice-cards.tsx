@@ -18,6 +18,7 @@ import {
   speedOptionValues,
 } from './character-voice-helpers';
 import { useCharacterVoiceProfiles } from './use-character-voices';
+import { useVoicePreviewPlayer } from '../preview/use-voice-preview-player';
 
 import { CharacterVoiceActions } from './character-voice-actions';
 
@@ -42,15 +43,18 @@ export function CharacterVoiceCards({ settings, ttsReady }: Props) {
   const [tencent, setTencent] = React.useState('');
   const [speed, setSpeed] = React.useState('');
   const [saving, setSaving] = React.useState(false);
-  const [playing, setPlaying] = React.useState(false);
+  const [preparing, setPreparing] = React.useState(false);
+  const { playing, play: playAudio, stop, isAlive } = useVoicePreviewPlayer();
+  const busy = preparing || playing;
 
   React.useEffect(() => {
+    stop();
     const profile = view?.profiles[selectedId];
     setSid(profile?.speakerSid != null ? String(profile.speakerSid) : '');
     setEdge(profile?.edgeVoice ?? '');
     setTencent(profile?.tencentVoiceType != null ? String(profile.tencentVoiceType) : '');
     setSpeed(profile?.speed != null ? String(profile.speed) : '');
-  }, [selectedId, view]);
+  }, [selectedId, view, stop]);
 
   const preset =
     view?.presets.find((item) => item.avatarModelId === selectedId) ??
@@ -81,34 +85,23 @@ export function CharacterVoiceCards({ settings, ttsReady }: Props) {
   };
 
   const playPreview = async () => {
-    if (playing || saving) return;
-    setPlaying(true);
+    if (busy || saving) return;
+    setPreparing(true);
     try {
       // 先保存当前草稿，再让服务端按该角色卡合成
       await save(selectedId, buildInput());
+      if (!isAlive()) return;
       const url = await requestCharacterVoiceAudio(
         t('voice.characterVoices.previewText'),
         selectedId,
         (status) => t('voice.preview.synthFailed', { status }),
       );
-      if (!url) {
-        setPlaying(false);
-        return;
-      }
-      const audio = new Audio(url);
-      const done = () => {
-        URL.revokeObjectURL(url);
-        setPlaying(false);
-      };
-      audio.onended = done;
-      audio.onerror = () => {
-        done();
-        toast.error(t('voice.preview.playbackFailed'));
-      };
-      await audio.play();
+      if (!url) return;
+      await playAudio(url, () => toast.error(t('voice.preview.playbackFailed')));
     } catch (err) {
-      setPlaying(false);
-      toast.error(err instanceof Error ? err.message : t('voice.characterVoices.saveFailed'));
+      if (isAlive()) toast.error(err instanceof Error ? err.message : t('voice.characterVoices.saveFailed'));
+    } finally {
+      if (isAlive()) setPreparing(false);
     }
   };
 
@@ -241,7 +234,7 @@ export function CharacterVoiceCards({ settings, ttsReady }: Props) {
 
           <CharacterVoiceActions
             saving={saving}
-            playing={playing}
+            playing={busy}
             ttsReady={ttsReady}
             onSave={() => void runSave(buildInput())}
             onReset={() => void runSave(null)}

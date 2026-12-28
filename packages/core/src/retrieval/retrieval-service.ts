@@ -193,20 +193,30 @@ export function createRetrievalService(deps: ServiceDeps) {
       const trimmed = input.query.trim();
       if (!trimmed || kbIds.length === 0) return [];
 
-      const vector = await embedQuery(trimmed, input.signal);
-      if (!vector) return [];
+      let vector: number[] | null = null;
+      let embedFailed = false;
+      try {
+        vector = await embedQuery(trimmed, input.signal);
+      } catch (error) {
+        if (input.signal?.aborted) throw error;
+        // v7.70：嵌入服务故障不应让整轮检索失败，混合模式降级关键词通道
+        embedFailed = true;
+        console.warn('[retrieval] 查询向量生成失败，降级关键词检索:', error);
+      }
+      if (!vector && !embedFailed) return [];
       const topK = input.topK ?? DEFAULT_RETRIEVAL_TOP_K;
       // 切换嵌入模型后旧索引维度不一致：会话不应因此整体失败，降级为关键词通道
       const tableDimension = getVectorDimension(deps.db);
-      const vectorUsable = tableDimension === null || tableDimension === vector.length;
+      const vectorUsable =
+        vector !== null && (tableDimension === null || tableDimension === vector.length);
 
       if (options.hybridEnabled === false) {
-        return vectorUsable ? retrieveVectorOnlyMany(kbIds, vector, topK) : [];
+        return vector && vectorUsable ? retrieveVectorOnlyMany(kbIds, vector, topK) : [];
       }
       return retrieveHybridMany(
         kbIds,
         trimmed,
-        vector,
+        vector ?? [],
         {
           candidateN: options.candidateN ?? DEFAULT_CANDIDATE_N,
           minVecSimilarity: options.minVecSimilarity ?? DEFAULT_MIN_VEC_SIMILARITY,

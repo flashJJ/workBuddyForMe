@@ -14,6 +14,7 @@ import {
   createSettingsRepository,
   createSkillStateRepository,
   createTaskRunCheckpointRepository,
+  createToolPermissionRepository,
   createWorkflowRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
@@ -22,6 +23,8 @@ import { createSkillService } from '../../../skills';
 import { createMcpRegistry } from '../../../mcp';
 import type { ServiceDeps } from '../../base/deps';
 import { createAssistantsService } from '../../assistant/assistant-service';
+import { createConversationService } from '../../assistant/conversation-service';
+import { createMemoryWorkspaceService } from '../../../workspace/memory/workspace-service';
 import { createKnowledgeService } from '../knowledge-service';
 
 const list = (value: unknown): string[] => JSON.parse(String(value)) as string[];
@@ -197,5 +200,51 @@ describe('v7.55 绑定引用生命周期（删除清理）', () => {
     expect(
       (settingsOf(db).assistantCapabilityScopes as Record<string, unknown>)[assistant.id],
     ).toBeUndefined();
+  });
+
+  it('v7.70：删除助手清会话覆盖/虚拟工作区/助手级工具授权；删除 MCP 清该服务器工具授权', () => {
+    const cipher = createWebCipher();
+    const count = (table: string): number =>
+      (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    const assistant = makeAssistant(db, { enabledTools: ['mcp:srv-a:tool1'] });
+    const conversation = createConversationService({ db, cipher }).create(assistant.id);
+    const settings = createSettingsRepository(db);
+    settings.setJson('conversation-token-budgets', { [conversation.id]: 12000, keep: 1 });
+    settings.setJson('conversation-fallback-models', { [conversation.id]: 'm-1', keep: 'm-2' });
+
+    const workspace = createMemoryWorkspaceService({ db, cipher });
+    workspace.write({ assistantId: assistant.id, path: '/memory/topics/a.md', content: '内容甲', actor: 'agent' });
+    workspace.write({ assistantId: assistant.id, path: '/memory/topics/a.md', content: '内容乙', actor: 'agent' });
+    expect(workspace.search(assistant.id, '内容').length).toBeGreaterThan(0);
+    expect(count('memory_workspace_revisions')).toBeGreaterThan(0);
+
+    const perms = createToolPermissionRepository(db);
+    perms.create({ toolName: 'fetch_webpage', scope: `assistant:${assistant.id}`, action: 'allow' });
+    perms.create({ toolName: 'fetch_webpage', scope: 'assistant:keep', action: 'allow' });
+
+    createAssistantsService({ db, cipher }).delete(assistant.id);
+    expect(settings.getJson('conversation-token-budgets', {})).toEqual({ keep: 1 });
+    expect(settings.getJson('conversation-fallback-models', {})).toEqual({ keep: 'm-2' });
+    expect(count('memory_workspace_nodes')).toBe(0);
+    expect(count('memory_workspace_events')).toBe(0);
+    expect(count('memory_workspace_revisions')).toBe(0);
+    expect(count('memory_workspace_fts')).toBe(0);
+    expect(count('memory_workspace_links')).toBe(0);
+    expect(perms.list('fetch_webpage').map((row) => row.scope)).toEqual(['assistant:keep']);
+
+    perms.create({ toolName: 'mcp:srv-a:tool1', scope: 'all', action: 'allow' });
+    perms.create({ toolName: 'mcp:srv-a:tool2', scope: `assistant:${assistant.id}`, action: 'allow' });
+    perms.create({ toolName: 'mcp:srv-b:tool1', scope: 'all', action: 'allow' });
+    const server = createMcpServerRepository(db).create({
+      name: 'srv-a',
+      transport: 'stdio',
+      command: 'echo',
+      args: [],
+      enabled: false,
+    });
+    createMcpRegistry(db).removeServer(server.id);
+    expect(perms.list('mcp:srv-a:tool1')).toEqual([]);
+    expect(perms.list('mcp:srv-a:tool2')).toEqual([]);
+    expect(perms.list('mcp:srv-b:tool1')).toHaveLength(1);
   });
 });

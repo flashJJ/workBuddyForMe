@@ -3,6 +3,9 @@
  * 与 restore.ts 分离以通过 300 行门禁；v1.6 情绪轨另见 restore-emotion.ts。
  */
 
+import { basename } from 'node:path';
+import { createFtsChunkRepository } from '@wbfm/database';
+import { ApiError } from '@wbfm/shared/errors';
 import { stagePlanSchema } from '@wbfm/shared/schemas';
 import { restoreBranches } from '../branches/restore-branches';
 import { restoreBranchEvents } from '../branches/restore-branch-events';
@@ -68,6 +71,8 @@ export function restoreKnowledge(db: any, buf: Buffer): { kb: { imported: number
       } else docSkipped++;
     }
   }
+  // 分片级联不维护 chunks_fts：恢复后立即按现存分片重建全文索引，保证关键词通道可召回
+  createFtsChunkRepository(db).rebuild();
   return { kb: { imported: kbImported, skipped: kbSkipped }, doc: { imported: docImported, skipped: docSkipped }, chunk: chunkImported };
 }
 
@@ -185,6 +190,16 @@ export function restoreConversations(
 
 interface AttMeta { id: string; filename: string; mimeType: string; byteSize: number; storagePath: string; contentHash: string; createdAt: string }
 
+/** 附件落盘名必须为单层安全文件名，拒绝归档元数据携带路径穿越 */
+function assertSafeStoragePath(storagePath: string, id: string): void {
+  const safe =
+    Boolean(storagePath) &&
+    storagePath === basename(storagePath) &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(storagePath) &&
+    !storagePath.includes('..');
+  if (!safe) throw new ApiError('VALIDATION_ERROR', `归档附件存储路径非法：${id}`);
+}
+
 /** attachments：INSERT OR IGNORE 幂等跳过；二进制落盘在 restore.ts 主流程中完成 */
 export function restoreAttachmentsMeta(db: any, buf: Buffer): { imported: number; skipped: number } {
   const atts = JSON.parse(buf.toString('utf-8')) as AttMeta[];
@@ -193,6 +208,7 @@ export function restoreAttachmentsMeta(db: any, buf: Buffer): { imported: number
     `INSERT OR IGNORE INTO attachments(id, filename, mime_type, byte_size, storage_path, content_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
   for (const a of atts) {
+    assertSafeStoragePath(a.storagePath, a.id);
     const r: DBRunResult = insertAtt.run(a.id, a.filename, a.mimeType, a.byteSize, a.storagePath, a.contentHash, a.createdAt);
     if (r.changes > 0) imported++; else skipped++;
   }

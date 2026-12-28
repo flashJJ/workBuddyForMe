@@ -49,11 +49,17 @@ describe('compactToolOutput：预算与豁免', () => {
   });
 });
 
-describe('compactToolResultForModel：错误结果不压', () => {
-  it('ok=false 的错误 output 原样回灌（模型需据其自我纠正）', () => {
+describe('compactToolResultForModel：失败结果超预算也压缩', () => {
+  it('ok=false 的超长 error output 同样按预算压缩（v7.70，短错误原样保留）', () => {
+    const shortResult: ToolResult = { ok: false, output: '参数错误', summary: '失败' };
+    expect(compactToolResultForModel(shortResult, opts({ source: 'builtin', toolName: 't' }))).toBe(
+      '参数错误',
+    );
+
     const result: ToolResult = { ok: false, output: '失'.repeat(2000), summary: '失败' };
     const text = compactToolResultForModel(result, opts({ source: 'builtin', toolName: 't' }));
-    expect(text).toBe(result.output);
+    expect(text.length).toBeLessThan(result.output.length);
+    expect(text).toContain('内容已按预算截断');
   });
 
   it('不改写 ToolResult 的 output/summary 字段', () => {

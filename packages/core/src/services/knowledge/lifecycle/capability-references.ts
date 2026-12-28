@@ -97,5 +97,11 @@ export function purgeMcpServerReferences(
     }
     if (settingsChanged) writeAppSettings(db, settings);
   }
+  // 删除 MCP 服务器时同步清掉该服务器全部工具的持久授权，避免同名重建继承旧 allow
+  const prefix = `mcp:${serverName}:`;
+  db.prepare('DELETE FROM tool_permissions WHERE substr(tool_name, 1, ?) = ?').run(
+    prefix.length,
+    prefix,
+  );
   return { assistants: assistantRows.length, settings: settingsChanged };
 }

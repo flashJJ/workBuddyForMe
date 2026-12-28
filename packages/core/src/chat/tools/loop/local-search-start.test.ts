@@ -98,7 +98,9 @@ describe('maybeStartLocalSearch', () => {
         },
       },
     ]);
-    expect(request).toHaveBeenCalledWith('call-search', undefined);
+    expect(request).toHaveBeenCalledWith('call-search', undefined, undefined, {
+      toolName: 'web_search',
+    });
     expect(run).toHaveBeenCalledTimes(1);
     expect(result).toEqual(UP);
     expect(markStarted).toHaveBeenCalledTimes(1);

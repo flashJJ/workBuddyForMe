@@ -186,4 +186,12 @@ describe('附件服务（T4）', () => {
     expect(() => service.readArtifact(image.id)).toThrowError(/不是可预览产物/);
     expect(() => service.readArtifact('missing')).toThrowError(/不存在/);
   });
+
+  it('v7.70：库内 storage_path 含路径穿越时 read/loadImages 拒绝读取', () => {
+    const service = createAttachmentService({ db, cipher: createWebCipher() });
+    const saved = service.save({ filename: 'a.png', mimeType: 'image/png', buffer: PNG_BYTES });
+    db.prepare('UPDATE attachments SET storage_path = ? WHERE id = ?').run('../escape.png', saved.id);
+    expect(() => service.read(saved.id)).toThrow(/存储路径非法/);
+    expect(() => service.loadImages([saved.id])).toThrow(/存储路径非法/);
+  });
 });

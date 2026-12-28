@@ -209,11 +209,13 @@ export function createAssistantsService(deps: ServiceDeps) {
       if (existing.isBuiltin) {
         throw new ApiError('FORBIDDEN', '内置助手不可删除');
       }
-      assistants.delete(id);
-      fallbackStore.writeFallback(id, null);
-      fallbackStore.writeChain(id, null);
-      // v7.55：项目默认助手解绑 + 助手能力作用域记录清理
-      purgeAssistantReferences(db, id);
+      db.transaction(() => {
+        // 先清依赖会话 id 的覆盖/工作区/权限（会话随助手 FK 级联删除后无法再按 assistant_id 查）
+        purgeAssistantReferences(db, id);
+        assistants.delete(id);
+        fallbackStore.writeFallback(id, null);
+        fallbackStore.writeChain(id, null);
+      })();
     },
 
     /** 全量排序：orderedIds 必须与现有助手集合完全一致 */

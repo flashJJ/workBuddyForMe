@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   ALLOWED_IMAGE_MIME,
   MAX_IMAGE_BYTES,
@@ -37,6 +37,17 @@ export interface ResolvedImage {
 
 function hashBuffer(buffer: Uint8Array): string {
   return createHash('sha256').update(buffer).digest('hex');
+}
+
+/** 读取前再次校验库内 storage_path：旧库/恶意恢复不得借路径穿越读取数据根外文件 */
+function resolveStorageFile(dir: string, storagePath: string): string {
+  const safe =
+    Boolean(storagePath) &&
+    storagePath === basename(storagePath) &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(storagePath) &&
+    !storagePath.includes('..');
+  if (!safe) throw ApiError.validation('附件存储路径非法');
+  return join(dir, storagePath);
 }
 
 const ARTIFACT_MIME_SET = new Set(Object.values(ARTIFACT_MIME_BY_FORMAT));
@@ -130,7 +141,7 @@ export function createAttachmentService(deps: ServiceDeps) {
       return this.requireRowsByIds(ids).map((row) => ({
         attachmentId: row.id,
         mimeType: row.mime_type,
-        dataBase64: Buffer.from(readFileSync(join(dir, row.storage_path))).toString('base64'),
+        dataBase64: Buffer.from(readFileSync(resolveStorageFile(dir, row.storage_path))).toString('base64'),
       }));
     },
 
@@ -188,7 +199,7 @@ export function createAttachmentService(deps: ServiceDeps) {
       return {
         filename: row.filename,
         mimeType: row.mime_type,
-        buffer: readFileSync(join(dir, row.storage_path)),
+        buffer: readFileSync(resolveStorageFile(dir, row.storage_path)),
       };
     },
 
@@ -199,7 +210,7 @@ export function createAttachmentService(deps: ServiceDeps) {
       return {
         attachment: mapAttachment(row),
         mimeType: row.mime_type,
-        buffer: readFileSync(join(dir, row.storage_path)),
+        buffer: readFileSync(resolveStorageFile(dir, row.storage_path)),
       };
     },
 

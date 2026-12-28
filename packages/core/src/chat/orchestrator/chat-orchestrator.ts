@@ -172,6 +172,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
                 conversations.stopMessage(
                   assistantMessageId,
                   emotionEnabled ? stripEmotionSignalBlock(full) : full,
+                  usage,
                 );
                 conversations.saveMessageToolTrace(assistantMessageId, trace);
               },
@@ -193,7 +194,7 @@ export function createChatOrchestrator(deps: ServiceDeps) {
           if (runScope.signal.aborted) {
             // 中止不记录情绪；但持久化前剥离可能已流出的半截尾块
             const abortedContent = emotionEnabled ? stripEmotionSignalBlock(full) : full;
-            conversations.stopMessage(assistantMessageId, abortedContent);
+            conversations.stopMessage(assistantMessageId, abortedContent, usage);
             conversations.saveMessageToolTrace(assistantMessageId, trace);
             yield { event: 'done', data: { content: abortedContent, usage } };
             return;

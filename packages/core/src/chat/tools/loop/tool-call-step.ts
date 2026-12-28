@@ -21,7 +21,12 @@ import {
   gateToolPermission,
   type ToolGateResult,
 } from '../tool-permission-gate';
-import { mergeCitations, safeParseArgs, unknownToolResult } from '../../orchestrator/orchestrator-helpers';
+import {
+  mergeCitationsWithMap,
+  renumberCitationHandles,
+  safeParseArgs,
+  unknownToolResult,
+} from '../../orchestrator/orchestrator-helpers';
 import type { OrchestratorEvent } from '../../base/types';
 import {
   buildBreakerTripOutput,
@@ -169,14 +174,21 @@ export async function* finalizeToolCall(
   // v0.6 M4 熔断：确定性失败不计入，避免误锁整个工具
   params.deps.breakers?.recordResult(name, result.ok, shouldCountBreakerFailure(name, result));
 
-  // v1.1 双视图：完整 result.output 不进模型——入模前经中央压缩层产出预算视图
-  const compaction = result.ok
-    ? compactToolOutput(result.output, {
-        maxTokens: params.toolMessageBudgetTokens,
-        source: normalizeToolSource(prepared.source),
-        toolName: name,
-      })
-    : null;
+  // v7.70：先按合并后的全局引用表重编本次引用的句柄，再进入入模压缩
+  const { citations: mergedCitations, indexMap } = mergeCitationsWithMap(
+    citations,
+    result.citations,
+  );
+  const modelOutput =
+    name === 'knowledge_search' && indexMap.size > 0
+      ? renumberCitationHandles(result.output, indexMap)
+      : result.output;
+  // v1.1 双视图：完整 result.output 不进模型——成功/失败都经中央压缩层保证入模预算
+  const compaction = compactToolOutput(modelOutput, {
+    maxTokens: params.toolMessageBudgetTokens,
+    source: normalizeToolSource(prepared.source),
+    toolName: name,
+  });
 
   params.trace.push(
     buildToolTraceEntry({
@@ -205,7 +217,7 @@ export async function* finalizeToolCall(
     }),
   };
 
-  citations = mergeCitations(citations, result.citations);
+  citations = mergedCitations;
   if (result.citations?.length) yield { event: 'citations', data: { citations } };
 
   // v0.7 M1：图片结果落盘为附件，并合成 user 消息注入视觉上下文
@@ -237,7 +249,7 @@ export async function* finalizeToolCall(
 
   params.outgoing.push({
     role: 'tool',
-    content: compaction ? compaction.text : result.output,
+    content: compaction ? compaction.text : modelOutput,
     toolCallId: prepared.call.id,
     name,
   });

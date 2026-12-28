@@ -7,6 +7,7 @@ import {
   createConversationRepository,
   createDatabase,
   createMessageRepository,
+  createStagePlanRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
@@ -69,6 +70,47 @@ describe('会话与消息服务（TR-14.1）', () => {
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant']);
     expect(service.recentMessages(conversation.id, 10)).toHaveLength(2);
     expect(service.get(conversation.id).lastMessageAt).toBeTruthy();
+  });
+
+  it('v7.70：创建会话时阶段计划内悬空模型降级为 null，不触发外键失败', () => {
+    const assistant = createAssistantsService({ db, cipher }).list()[0]!;
+    db.prepare('UPDATE assistants SET stage_plan_json = ? WHERE id = ?').run(
+      JSON.stringify({
+        steps: [
+          { title: '阶段一', modelId: 'ghost-model', skillNames: [], goal: '', deliverables: '' },
+        ],
+        activeStep: 0,
+      }),
+      assistant.id,
+    );
+    const service = createConversationService({ db, cipher });
+    const conversation = service.create(assistant.id);
+    expect(conversation.modelId).toBeNull();
+    expect(createStagePlanRepository(db).get(conversation.id)?.steps[0]?.modelId).toBeNull();
+  });
+
+  it('v7.70：stopMessage 持久化已产生 usage', () => {
+    const assistant = createAssistantsService({ db, cipher }).list()[0]!;
+    const service = createConversationService({ db, cipher });
+    const conversation = service.create(assistant.id);
+    const message = service.appendMessage({
+      conversationId: conversation.id,
+      role: 'assistant',
+      content: '',
+      status: 'streaming',
+    });
+    service.stopMessage(message.id, '已生成片段', {
+      promptTokens: 11,
+      completionTokens: 7,
+      totalTokens: 18,
+    });
+    expect(service.listMessages(conversation.id)[0]).toMatchObject({
+      status: 'stopped',
+      content: '已生成片段',
+      promptTokens: 11,
+      completionTokens: 7,
+      totalTokens: 18,
+    });
   });
 
   it('会话列表按最近消息排序；删除会话级联消息', () => {

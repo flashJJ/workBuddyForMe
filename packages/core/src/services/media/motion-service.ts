@@ -7,12 +7,15 @@ import { ApiError } from '@wbfm/shared/errors';
 import {
   DEFAULT_MOTION_MOOD,
   DEFAULT_MOTION_SEGMENT,
+  DEFAULT_VOICE_SETTINGS,
   MOTION_ENTRY_KEY_MAX,
   type MotionAsset,
   type MotionMood,
   type MotionSegment,
 } from '@wbfm/shared/schemas';
 import type { Database } from 'better-sqlite3';
+import { createSettingsRepository } from '@wbfm/database';
+import { patchVoiceSettings, readVoiceSettings } from '../../voice/voice-settings';
 import { sniffVrma } from './motion-sniff';
 import { mergeMotionPerformancePatch } from './motion-performance-patch';
 import {
@@ -173,12 +176,16 @@ export function createMotionService(db: Database) {
       return row ? rowToMotion(row) : null;
     },
 
-    /** 删除记录并回收文件 */
+    /** 删除记录并回收文件；若正被待机动作设置使用则回落默认 */
     delete(id: string): void {
       const motion = this.get(id);
       if (!motion) throw ApiError.notFound('待机动作', id);
       deleteStmt.run(id);
       rmSync(join(dir, motion.fileRef), { force: true });
+      const settings = createSettingsRepository(db);
+      if (readVoiceSettings(settings).idleMotionId === `motion:${motion.fileRef}`) {
+        patchVoiceSettings(settings, { idleMotionId: DEFAULT_VOICE_SETTINGS.idleMotionId });
+      }
     },
 
     /** 读取文件字节（供 API 流式返回） */
