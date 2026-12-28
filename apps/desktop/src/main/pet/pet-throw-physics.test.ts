@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clampContentIntoArea,
   clampVelocity,
+  edgeSnapContentPosition,
   edgeSnapPosition,
   isEdgeWithin,
   nearestEdgeWithin,
@@ -62,5 +64,22 @@ describe('pet-throw-physics 贴边判定与落点', () => {
     expect(edgeSnapPosition(rect, AREA, 'right', 8)).toEqual({ x: 1920 - 260 - 8, y: 400 });
     expect(edgeSnapPosition(rect, AREA, 'top', 8)).toEqual({ x: 1650, y: 8 });
     expect(edgeSnapPosition(rect, AREA, 'bottom', 8)).toEqual({ x: 1650, y: 1040 - 340 - 8 });
+  });
+
+  it('按可见画框内缩夹紧/贴边：透明窗允许外溢，画框边贴工作区 margin', () => {
+    const big = { width: 500, height: 667 };
+    const insets = { left: 70, right: 70, top: 60, bottom: 40 };
+    const contentWidth = big.width - insets.left - insets.right;
+    const contentHeight = big.height - insets.top - insets.bottom;
+    const clamped = clampContentIntoArea({ x: 1900, y: 100 }, big, AREA, 8, insets);
+    expect(clamped).toEqual({ x: 1482, y: 100 });
+    expect(clamped.x + insets.left + contentWidth).toBe(AREA.width - 8);
+    expect(clamped.x + big.width).toBeGreaterThan(AREA.width); // 透明窗外溢允许
+    expect(edgeSnapContentPosition({ x: 1480, y: 100, ...big }, AREA, 'right', 8, insets))
+      .toEqual({ x: 1482, y: 100 });
+    expect(edgeSnapContentPosition({ x: 20, y: 100, ...big }, AREA, 'left', 8, insets))
+      .toEqual({ x: -62, y: 100 });
+    const bottom = edgeSnapContentPosition({ x: 20, y: 500, ...big }, AREA, 'bottom', 8, insets);
+    expect(bottom.y + insets.top + contentHeight).toBe(AREA.height - 8);
   });
 });

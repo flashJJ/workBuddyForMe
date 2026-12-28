@@ -9,6 +9,10 @@
  * 坐标系只用 Electron 全局 DIP（与 pet-drag-controller 同口径）。
  */
 import type { Rect } from './pet-state';
+import {
+  contentBoundsOf, contentPointOf, contentSizeOf, windowPointOf,
+  type PetContentInsets,
+} from './motion/bounds/pet-content-insets';
 
 export interface PetVelocity {
   x: number;
@@ -121,4 +125,45 @@ export function edgeSnapPosition(
     case 'bottom':
       return { x: rect.x, y: area.y + area.height - rect.height - margin };
   }
+}
+
+/** 按可见内容框（画框/伪窗口）贴边后的窗口左上角：透明窗允许外溢，内容框距工作区边缘 margin。 */
+export function edgeSnapContentPosition(
+  rect: Rect,
+  area: Rect,
+  edge: PetEdge,
+  margin: number,
+  insets: PetContentInsets,
+): { x: number; y: number } {
+  const content = contentBoundsOf(rect, insets);
+  const snapped = edgeSnapPosition(content, area, edge, margin);
+  const win = windowPointOf(snapped, insets);
+  return { x: Math.round(win.x), y: Math.round(win.y) };
+}
+
+/** 把可见内容框约束进工作区（保留 margin），返回对应窗口左上角；透明窗允许外溢。 */
+export function clampContentIntoArea(
+  point: { x: number; y: number },
+  size: { width: number; height: number },
+  area: Rect,
+  margin: number,
+  insets: PetContentInsets,
+): { x: number; y: number } {
+  const contentSize = contentSizeOf(size, insets);
+  const content = contentPointOf(point, insets);
+  const minX = area.x + margin;
+  const maxX = area.x + area.width - contentSize.width - margin;
+  const minY = area.y + margin;
+  const maxY = area.y + area.height - contentSize.height - margin;
+  const clamped = {
+    x: clampInt(content.x, minX, maxX),
+    y: clampInt(content.y, minY, maxY),
+  };
+  const win = windowPointOf(clamped, insets);
+  return { x: Math.round(win.x), y: Math.round(win.y) };
+}
+
+function clampInt(value: number, min: number, max: number): number {
+  if (min > max) return min;
+  return Math.min(Math.max(value, min), max);
 }

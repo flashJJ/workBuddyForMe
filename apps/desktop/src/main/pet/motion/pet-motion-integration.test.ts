@@ -8,7 +8,9 @@ const SIZE = { width: 271, height: 480 };
 const AREA: Rect = { x: 0, y: 0, width: 1920, height: 1000 };
 const DISPLAY: Rect = { x: 0, y: 0, width: 1920, height: 1040 };
 
-function createHarness() {
+function createHarness(options: {
+  getContentInsets?: () => { left: number; top: number; right: number; bottom: number } | null;
+} = {}) {
   let now = 1000;
   let seq = 0;
   const intervals = new Map<number, () => void>();
@@ -57,6 +59,7 @@ function createHarness() {
     persist: vi.fn(),
     forceInteractive: vi.fn(),
     getFixedSize: () => SIZE,
+    ...(options.getContentInsets ? { getContentInsets: options.getContentInsets } : {}),
   });
   motion.arbiter.setWindow(win, 7);
   const advance = (ms: number) => {
@@ -166,6 +169,23 @@ describe('v7.8 Task 4 移动控制器仲裁集成（TR-4.1/4.2/4.3）', () => {
     expect(h.motion.thrower.isThrowing()).toBe(false);
     expect(h.intervalCount()).toBe(0);
     h.motion.drag.end(null);
+  });
+
+  it('抛掷请求携带可见画框内缩：滑行/贴边按画框而不是透明窗，透明窗允许外溢', () => {
+    const insets = { left: 60, right: 60, top: 90, bottom: 30 };
+    const h = createHarness({ getContentInsets: () => insets });
+    const deps = h.deps as unknown as Record<string, unknown>;
+    deps.getWorkArea = () => ({ x: 0, y: 0, width: 1920, height: 1040 });
+    deps.getDisplayBounds = () => ({ x: 0, y: 0, width: 1920, height: 1040 });
+    h.setBounds({ x: 1500, y: 500, ...SIZE });
+    h.motion.thrower.start(h.win, { x: 2000, y: 0 }, 100);
+    expect(h.motion.arbiter.activeRequest()).toMatchObject({ source: 'throw', contentInsets: insets });
+    for (let i = 0; i < 100 && h.motion.thrower.isThrowing(); i += 1) { h.advance(34); h.tickIntervals(); }
+    expect(h.motion.thrower.isThrowing()).toBe(false);
+    const contentWidth = SIZE.width - insets.left - insets.right;
+    const final = h.readBounds();
+    expect(final.x + insets.left + contentWidth).toBe(1920 - 8);
+    expect(final.x + SIZE.width).toBeGreaterThan(1920);
   });
 
   it('窗口换代/销毁后旧移动失效，旧回调不能写新窗口；旧代际请求被拒', () => {

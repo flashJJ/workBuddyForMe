@@ -6,7 +6,15 @@
  * - 令牌完整性级别改为 S-1-16-4096，进程不能写 Medium 及以上对象。
  * 该边界弱于 AppContainer（不隔离命名空间与网络），由上层审计标记降级。
  */
-import { getWin32, launchFailure, waitForProcess, type SandboxCommand, type SandboxLaunchResult } from './win32';
+import {
+  CREATE_NO_WINDOW,
+  getWin32,
+  launchFailure,
+  STARTF_USESHOWWINDOW,
+  waitForProcess,
+  type SandboxCommand,
+  type SandboxLaunchResult,
+} from './win32';
 
 const TOKEN_ALL_ACCESS = 0xf01ff;
 const DISABLE_MAX_PRIVILEGE = 0x1;
@@ -81,7 +89,7 @@ export function launchWithLowIntegrity(command: SandboxCommand): SandboxLaunchRe
   if (!api) return { exitCode: null, timedOut: false, error: 'Win32 API 不可用' };
   const token = ensureLowIntegrityToken();
   if (!token) return { exitCode: null, timedOut: false, error: 'Low 完整性令牌不可用' };
-  const si = { cb: api.sizes.startupInfo };
+  const si = { cb: api.sizes.startupInfo, dwFlags: STARTF_USESHOWWINDOW, wShowWindow: 0 };
   const pi = {};
   const started = api.CreateProcessAsUserW(
     token,
@@ -90,7 +98,7 @@ export function launchWithLowIntegrity(command: SandboxCommand): SandboxLaunchRe
     null,
     null,
     false,
-    0,
+    CREATE_NO_WINDOW,
     null,
     command.cwd,
     si,

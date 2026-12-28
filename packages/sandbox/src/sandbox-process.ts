@@ -7,7 +7,9 @@
  * - 父端用 koffi 异步 ReadFile/WriteFile 泵数据，避免阻塞主线程。
  */
 import {
+  CREATE_NO_WINDOW,
   getWin32,
+  STARTF_USESHOWWINDOW,
   STARTF_USESTDHANDLES,
   type SandboxProcessInfo,
 } from './win32';
@@ -17,6 +19,13 @@ import { ensureLowIntegrityToken } from './low-integrity';
 const EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
 const CREATE_UNICODE_ENVIRONMENT = 0x00000400;
 import { buildEnvBlock, close, closePipes, pump, type PipeSet } from './sandbox-process-io';
+
+/** 沙箱直执行 CreateProcess 标志：始终带 CREATE_NO_WINDOW，按模式追加扩展启动信息/Unicode 环境。 */
+export function sandboxProcessFlags(options: { profile?: boolean; env?: boolean } = {}): number {
+  return CREATE_NO_WINDOW
+    | (options.profile ? EXTENDED_STARTUPINFO_PRESENT : 0)
+    | (options.env ? CREATE_UNICODE_ENVIRONMENT : 0);
+}
 
 export interface SandboxProcessCallbacks {
   onStdout(chunk: Buffer): void;
@@ -77,7 +86,8 @@ export function startSandboxedProcess(
   api.setHandleNonInheritable(stdio.stderr.read);
 
   const startupBase = {
-    dwFlags: STARTF_USESTDHANDLES,
+    dwFlags: STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW,
+    wShowWindow: 0,
     hStdInput: stdio.stdin.read,
     hStdOutput: stdio.stdout.write,
     hStdError: stdio.stderr.write,
@@ -85,7 +95,7 @@ export function startSandboxedProcess(
   let attributeList: unknown = null;
   let profileCapabilities: Buffer | null = null;
   let startup: Record<string, unknown>;
-  let flags = 0;
+  let flags = sandboxProcessFlags();
   if (options.profile) {
     const size: [number | bigint] = [0];
     api.InitializeProcThreadAttributeList(null, 1, 0, size);
@@ -119,7 +129,7 @@ export function startSandboxedProcess(
       StartupInfo: { cb: api.sizes.startupInfoEx, ...startupBase },
       lpAttributeList: attributeList,
     };
-    flags = EXTENDED_STARTUPINFO_PRESENT;
+    flags = sandboxProcessFlags({ profile: true });
   } else {
     startup = { cb: api.sizes.startupInfo, ...startupBase };
   }
@@ -132,7 +142,7 @@ export function startSandboxedProcess(
   }
 
   const envBlock = options.env ? buildEnvBlock(options.env) : null;
-  if (envBlock) flags |= CREATE_UNICODE_ENVIRONMENT;
+  if (envBlock) flags = sandboxProcessFlags({ profile: Boolean(options.profile), env: true });
 
   const pi: SandboxProcessInfo = {};
   const started = options.profile

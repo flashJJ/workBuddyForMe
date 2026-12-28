@@ -8,8 +8,12 @@
 import { PET_EDGE_MARGIN, type Rect } from './pet-state';
 import type { PetDragWindow } from './pet-drag-controller';
 import {
+  contentBoundsOf, sanitizeContentInsets, type PetContentInsets,
+} from './motion/bounds/pet-content-insets';
+import {
+  clampContentIntoArea,
   clampVelocity,
-  edgeSnapPosition,
+  edgeSnapContentPosition,
   isEdgeWithin,
   nearestEdgeWithin,
   stepThrow,
@@ -35,10 +39,12 @@ export interface PetThrowDeps {
   onSettle: (win: PetDragWindow) => void;
   /** 窗口规范尺寸（DIP）：滑行/贴边时钉住尺寸，避免拿漂移后的 getBounds 尺寸回写（棘轮） */
   getFixedSize?: () => { width: number; height: number } | null;
+  /** 可见画框/伪窗口内容框相对窗口的内缩（DIP）；缺省按整窗（旧行为） */
+  getContentInsets?: () => PetContentInsets | null;
   /** 可选调试输出（真机排查用；测试不传则静默） */
   log?: (message: string) => void;
   /** v7.8 Task 4：移动仲裁钩子（不传保持旧 direct 行为） */
-  beginMotion?: (win: PetDragWindow) => string | null;
+  beginMotion?: (win: PetDragWindow, contentInsets: PetContentInsets) => string | null;
   endMotion?: (movementId: string) => void;
   applyBounds?: (
     win: PetDragWindow,
@@ -67,6 +73,10 @@ export class PetThrowController {
     if (id) this.deps.endMotion?.(id);
   }
 
+  private contentInsets(size: { width: number; height: number }): PetContentInsets {
+    return sanitizeContentInsets(this.deps.getContentInsets?.() ?? null, size);
+  }
+
   isThrowing(): boolean {
     return this.timer !== null;
   }
@@ -90,7 +100,9 @@ export class PetThrowController {
       return;
     }
     if (this.deps.beginMotion) {
-      const motionId = this.deps.beginMotion(win);
+      const fixed = this.deps.getFixedSize?.() ?? null;
+      const size = fixed ?? { width: b.width, height: b.height };
+      const motionId = this.deps.beginMotion(win, this.contentInsets(size));
       if (!motionId) return;
       this.motionId = motionId;
     }
@@ -139,22 +151,24 @@ export class PetThrowController {
       return;
     }
 
+    const insets = this.contentInsets(size);
     const stepped = stepThrow({ x: bounds.x, y: bounds.y }, velocity, this.frameMs());
-    const point = clampIntoArea(stepped.position, size, area);
+    const point = clampContentIntoArea(stepped.position, size, area, PET_EDGE_MARGIN, insets);
     if (!this.applyPosition(win, point, size)) { this.stop(); return; }
     this.velocity = stepped.velocity;
 
     const rect: Rect = { x: point.x, y: point.y, ...size };
-    // 进入阈值起意 → 维持阈值内保持，超出即放弃（滞回防抖）
+    const contentRect = contentBoundsOf(rect, insets);
+    // 进入阈值起意 → 维持阈值内保持，超出即放弃（滞回防抖）；以可见画框/内容框为判定对象
     this.snapEdge = this.snapEdge
-      ? isEdgeWithin(rect, area, this.snapEdge, SNAP_KEEP_PX)
+      ? isEdgeWithin(contentRect, area, this.snapEdge, SNAP_KEEP_PX)
         ? this.snapEdge
         : null
-      : nearestEdgeWithin(rect, area, SNAP_ENTER_PX);
+      : nearestEdgeWithin(contentRect, area, SNAP_ENTER_PX);
 
     if (velocitySpeed(stepped.velocity) < THROW_STOP_SPEED) {
       if (this.snapEdge) {
-        const snap = edgeSnapPosition(rect, area, this.snapEdge, PET_EDGE_MARGIN);
+        const snap = edgeSnapContentPosition(rect, area, this.snapEdge, PET_EDGE_MARGIN, insets);
         this.deps.log?.(
           `snap(${this.snapEdge}) from=${point.x},${point.y} to=${Math.round(snap.x)},${Math.round(snap.y)}`,
         );
@@ -171,10 +185,12 @@ export class PetThrowController {
     const size = this.deps.getFixedSize?.() ?? { width: bounds.width, height: bounds.height };
     const area = this.deps.getWorkArea(bounds);
     if (area) {
+      const insets = this.contentInsets(size);
       const rect: Rect = { x: bounds.x, y: bounds.y, ...size };
-      const edge = nearestEdgeWithin(rect, area, SNAP_ENTER_PX);
+      const contentRect = contentBoundsOf(rect, insets);
+      const edge = nearestEdgeWithin(contentRect, area, SNAP_ENTER_PX);
       if (edge) {
-        const snap = edgeSnapPosition(rect, area, edge, PET_EDGE_MARGIN);
+        const snap = edgeSnapContentPosition(rect, area, edge, PET_EDGE_MARGIN, insets);
         this.deps.log?.(`snap(${edge}) from=${rect.x},${rect.y} to=${snap.x},${snap.y}`);
         this.applyPosition(win, snap, size);
       } else {
@@ -200,22 +216,4 @@ export class PetThrowController {
     else win.setPosition(x, y);
     return true;
   }
-}
-
-/** 把点约束进工作区（保留 PET_EDGE_MARGIN）；越界夹紧而非跳角 */
-function clampIntoArea(
-  point: { x: number; y: number },
-  size: { width: number; height: number },
-  area: Rect,
-): { x: number; y: number } {
-  return {
-    x: clampInt(point.x, area.x + PET_EDGE_MARGIN, area.x + area.width - size.width - PET_EDGE_MARGIN),
-    y: clampInt(point.y, area.y + PET_EDGE_MARGIN, area.y + area.height - size.height - PET_EDGE_MARGIN),
-  };
-}
-
-/** min > max（屏幕比窗口小）时锚到左上边界 */
-function clampInt(value: number, min: number, max: number): number {
-  if (min > max) return min;
-  return Math.min(Math.max(value, min), max);
 }

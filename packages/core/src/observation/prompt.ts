@@ -27,6 +27,23 @@ export type ObservationVisionParseResult =
   | { ok: true; draft: ObservationVisionDraft }
   | { ok: false };
 
+const VISION_SUGGESTION_KINDS = new Set(['explain', 'guide', 'check', 'none']);
+
+/** 本地小模型常对无建议省略 text 或输出 null；无有效文本的建议按「未给出」处理，其余仍 strict 校验。 */
+function normalizeOptionalVisionFields(parsed: unknown): void {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+  const root = parsed as Record<string, unknown>;
+  if (root.targets === null) delete root.targets;
+  if (root.suggestion === null) { delete root.suggestion; return; }
+  const raw = root.suggestion;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  const suggestion = raw as Record<string, unknown>;
+  if (Object.keys(suggestion).some((key) => key !== 'kind' && key !== 'text')) return;
+  if (typeof suggestion.kind !== 'string' || !VISION_SUGGESTION_KINDS.has(suggestion.kind)) return;
+  const text = typeof suggestion.text === 'string' ? suggestion.text.trim() : '';
+  if (suggestion.kind === 'none' || !text) delete root.suggestion;
+}
+
 /** 去除模型偶发包裹的 ```json 代码围栏后，按 strict schema 解析（未知字段即失败）。 */
 export function parseObservationVisionOutput(raw: unknown): ObservationVisionParseResult {
   if (typeof raw !== 'string') return { ok: false };
@@ -40,6 +57,7 @@ export function parseObservationVisionOutput(raw: unknown): ObservationVisionPar
   } catch {
     return { ok: false };
   }
+  normalizeOptionalVisionFields(parsed);
   const result = observationVisionDraftSchema.safeParse(parsed);
   return result.success ? { ok: true, draft: result.data } : { ok: false };
 }

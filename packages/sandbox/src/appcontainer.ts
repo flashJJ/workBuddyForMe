@@ -7,7 +7,14 @@
  * 所有函数在非 Windows/FFI 不可用时安全返回 null/false，由上层降级。
  */
 import koffi from 'koffi';
-import { getWin32, launchFailure, waitForProcess, type SandboxCommand, type SandboxLaunchResult } from './win32';
+import {
+  CREATE_NO_WINDOW,
+  getWin32,
+  launchFailure,
+  waitForProcess,
+  type SandboxCommand,
+  type SandboxLaunchResult,
+} from './win32';
 
 export interface AppContainerProfile {
   name: string;
@@ -154,7 +161,7 @@ export function launchInAppContainer(
     null,
     null,
     false,
-    EXTENDED_STARTUPINFO_PRESENT,
+    EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW,
     null,
     command.cwd,
     si,

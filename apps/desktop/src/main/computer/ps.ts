@@ -87,7 +87,8 @@ export function createPowerShellRunner(options: PowerShellRunnerOptions = {}): P
       const child = exec(
         'powershell.exe',
         argv,
-        { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', killSignal: 'SIGTERM' },
+        // Electron GUI 进程直连 PowerShell 时必须隐藏控制台，否则每次窗口/前台探测都会闪黑框
+        { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', killSignal: 'SIGTERM', windowsHide: true },
         (error, stdout, stderr) => {
           if (error) {
             const detail = typeof stderr === 'string' && stderr.trim() ? stderr.trim() : error.message;

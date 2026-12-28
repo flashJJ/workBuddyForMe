@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { execFile } from 'node:child_process';
 import type { SandboxRunRequest, SandboxTaskRunner } from '@wbfm/shared/schemas';
 import { createPowerShellRunner } from '../ps';
 
@@ -63,5 +64,19 @@ describe('v5.2 沙箱 PowerShell', () => {
       sandbox: sandboxOf({ cancelled: true }),
     });
     await expect(cancelled('x')).rejects.toThrow(/已取消/);
+  });
+
+  it('直连 PowerShell 隐藏控制台窗口（windowsHide: true），避免观察探测闪黑框', async () => {
+    let options: Record<string, unknown> | null = null;
+    const execFileImpl = ((_file: string, _args: string[], opts: Record<string, unknown>, cb: (
+      err: Error | null, stdout: string, stderr: string,
+    ) => void) => {
+      options = opts;
+      cb(null, '窗口列表', '');
+      return { once: () => undefined };
+    }) as unknown as typeof execFile;
+    const runner = createPowerShellRunner({ execFileImpl });
+    await expect(runner('Write-Output ok')).resolves.toBe('窗口列表');
+    expect(options).toMatchObject({ windowsHide: true });
   });
 });

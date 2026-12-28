@@ -29,7 +29,7 @@ import {
   PetRoamingController, type RoamMotionRequestInput, type RoamSnapshot,
   type RoamStartOptions, type RoamStepEvent, type RoamTurnEvent,
 } from './pet-roaming';
-import type { PetContentInsets } from './bounds/pet-content-insets';
+import { hasContentInsets, type PetContentInsets } from './bounds/pet-content-insets';
 
 interface PetMotionOptions {
   deps: PetManagerDeps;
@@ -131,9 +131,12 @@ export function createPetMotionControllers(opts: PetMotionOptions): PetMotionCon
     setInterval: deps.setInterval, clearInterval: deps.clearInterval,
     getWorkArea: (bounds) => readWorkArea(deps, bounds),
     getFixedSize: fixedSize,
+    ...(opts.getContentInsets ? { getContentInsets: opts.getContentInsets } : {}),
     onSettle: opts.persist,
     frameMs: PET_MOTION_MIN_INTERVAL_MS,
-    beginMotion: () => acquire('throw'),
+    beginMotion: (_win, contentInsets) => acquire('throw', {
+      ...(hasContentInsets(contentInsets) ? { contentInsets } : {}),
+    }),
     endMotion: (id) => { arbiter.release(id); },
     applyBounds: (win, id, bounds) => arbiter.writeBounds(toMotionWindow(win), id, bounds),
     // 真机排查用（滑行/贴边的调用与坐标轨迹）

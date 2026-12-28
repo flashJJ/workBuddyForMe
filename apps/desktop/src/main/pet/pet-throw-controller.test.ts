@@ -22,8 +22,8 @@ function makeTimers() {
   return { deps, set, clear, tick: () => cb?.() };
 }
 
-function makeWindow(bounds: { x: number; y: number }, destroyed = false) {
-  const state = { ...bounds, ...SIZE };
+function makeWindow(bounds: { x: number; y: number }, destroyed = false, size = SIZE) {
+  const state = { ...bounds, ...size };
   const win = {
     isDestroyed: () => destroyed,
     getBounds: () => ({ ...state }),
@@ -127,5 +127,44 @@ describe('PetThrowController 惯性滑行', () => {
 
   it('帧间隔约 60fps', () => {
     expect(THROW_FRAME_MS).toBe(16);
+  });
+});
+
+describe('PetThrowController 按可见画框贴边（B-207）', () => {
+  const BIG = { width: 500, height: 667 };
+  const INSETS = { left: 70, right: 70, top: 60, bottom: 40 };
+  const CONTENT_WIDTH = BIG.width - INSETS.left - INSETS.right;
+
+  it('松手即贴边：按画框判定并吸附，透明窗允许外溢（旧实现按整窗会留 70 DIP 间隙）', () => {
+    const beginMotion = vi.fn(() => 'throw-1');
+    const { controller, onSettle } = makeController({
+      getFixedSize: () => BIG,
+      getContentInsets: () => INSETS,
+      beginMotion,
+    });
+    // 画框右缘 = 1480+70+360 = 1910，距工作区右缘 10 DIP（≤ 12 进入阈值）
+    const { win, state } = makeWindow({ x: 1480, y: 100 }, false, BIG);
+    controller.start(win, { x: 0, y: 0 });
+    expect(beginMotion).toHaveBeenCalledWith(win, INSETS);
+    expect(state.x).toBe(1482);
+    expect(state.y).toBe(100);
+    expect(state.x + INSETS.left + CONTENT_WIDTH).toBe(AREA.width - 8);
+    expect(onSettle).toHaveBeenCalledTimes(1);
+  });
+
+  it('惯性滑行按画框夹紧到工作区，窗口可外溢而画框贴边', () => {
+    const beginMotion = vi.fn(() => 'throw-2');
+    const { controller, timers } = makeController({
+      getFixedSize: () => BIG,
+      getContentInsets: () => INSETS,
+      beginMotion,
+    });
+    const { win, state } = makeWindow({ x: 1300, y: 100 }, false, BIG);
+    controller.start(win, { x: 2000, y: 0 });
+    for (let i = 0; i < 200 && controller.isThrowing(); i += 1) timers.tick();
+    expect(state.x).toBe(1482);
+    expect(state.x + INSETS.left + CONTENT_WIDTH).toBe(AREA.width - 8);
+    expect(state.x + BIG.width).toBeGreaterThan(AREA.width);
+    expect(beginMotion).toHaveBeenCalledWith(win, INSETS);
   });
 });

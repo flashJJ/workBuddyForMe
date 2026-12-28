@@ -9,6 +9,9 @@ export type { SandboxProcessInfo, StartupInfoArgs, Win32SandboxApi } from './win
 
 export const WAIT_TIMEOUT = 258;
 export const STARTF_USESTDHANDLES = 0x100;
+/** 隐藏控制台窗口（GUI 主进程直执行沙箱任务必须带，否则 PowerShell/csc 会闪可见黑框） */
+export const CREATE_NO_WINDOW = 0x08000000;
+export const STARTF_USESHOWWINDOW = 0x00000001;
 
 export interface SandboxLaunchResult {
   exitCode: number | null;
