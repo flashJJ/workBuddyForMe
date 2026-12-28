@@ -12,6 +12,18 @@ import { createTargetHighlightOverlay, type TargetHighlightOverlay } from './tar
 const INDICATING_PHASES: ReadonlySet<string> = new Set(['looking', 'arrived', 'indicating']);
 /** 与 web 指示契约 INDICATOR_LOW_CONFIDENCE 同口径（不跨 app 引用）。 */
 export const APPROACH_OVERLAY_LOW_CONFIDENCE = 0.6;
+/** 目标高亮边框/光晕/角标/边缘标记会向目标矩形外溢，观察采集遮罩需覆盖该安全边距 */
+export const TARGET_HIGHLIGHT_MASK_MARGIN_DIP = 24;
+
+export function expandTargetHighlightMaskRect(rect: TargetHighlightRectDip): TargetHighlightRectDip {
+  const margin = TARGET_HIGHLIGHT_MASK_MARGIN_DIP;
+  return {
+    x: rect.x - margin,
+    y: rect.y - margin,
+    width: rect.width + margin * 2,
+    height: rect.height + margin * 2,
+  };
+}
 
 interface ApproachOverlayBridgeDeps {
   /** 测试注入；缺省首次显示时创建真实透明窗口控制器 */
@@ -157,7 +169,7 @@ export function createApproachOverlayBridge(deps: ApproachOverlayBridgeDeps): Ap
       const target = ensureOverlay();
       if (!target) return false;
       const ok = target.update(state) === true;
-      maskRect = ok ? state.targetRectDip : null;
+      maskRect = ok ? expandTargetHighlightMaskRect(state.targetRectDip) : null;
       return ok;
     } catch (error) {
       maskRect = null;

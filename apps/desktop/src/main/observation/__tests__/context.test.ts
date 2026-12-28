@@ -6,6 +6,7 @@ import {
   isRectCovering,
   isSensitiveProcess,
   normalizeProcessName,
+  selectDisplayForForeground,
 } from '../context';
 
 function fakeMonitor() {
@@ -64,6 +65,35 @@ describe('observation/context（v7.67 M2）', () => {
     expect(isRectCovering({ x: 0, y: 0, width: 1920, height: 1039 }, workArea, 1)).toBe(true);
     expect(isRectCovering({ x: 0, y: 0, width: 1920, height: 1037 }, workArea, 1)).toBe(false);
     expect(isRectCovering({ x: 0, y: 0, width: 0, height: 0 }, workArea)).toBe(false);
+  });
+
+  it('多显示器按前台窗口中心选择显示器边界，鼠标在另一屏也能判定全屏', () => {
+    const left = {
+      displayId: 'left',
+      boundsPhysical: { x: 0, y: 0, width: 1920, height: 1080 },
+      workAreaPhysical: { x: 0, y: 0, width: 1920, height: 1040 },
+    };
+    const right = {
+      displayId: 'right',
+      boundsPhysical: { x: 1920, y: 0, width: 2560, height: 1440 },
+      workAreaPhysical: { x: 1920, y: 0, width: 2560, height: 1400 },
+    };
+    const fullscreenOnRight = { x: 1920, y: 0, width: 2560, height: 1440 };
+    expect(selectDisplayForForeground([left, right], fullscreenOnRight, left)).toBe(right);
+    expect(selectDisplayForForeground([left, right], fullscreenOnRight, null)).toBe(right);
+    expect(selectDisplayForForeground([left, right], { x: 100, y: 100, width: 400, height: 300 }, right)).toBe(left);
+    expect(selectDisplayForForeground([], fullscreenOnRight, left)).toBe(left);
+    const selected = selectDisplayForForeground([left, right], fullscreenOnRight, left)!;
+    expect(selected.workAreaPhysical).toEqual(right.workAreaPhysical);
+    const context = buildObservationContext({
+      power: { locked: false, sleeping: false }, privacy: false, userPaused: false,
+      foreground: {
+        processName: 'game.exe', rect: fullscreenOnRight,
+        workAreaPhysical: selected.workAreaPhysical, boundsPhysical: selected.boundsPhysical,
+      },
+    });
+    expect(context.fullscreenKnown).toBe(true);
+    expect(context.context.fullscreen).toBe(true);
   });
 
   it('构建上下文：探针缺失时 fullscreen 未知；会议/低电量不伪造；隐私/暂停/敏感应用如实置位', () => {

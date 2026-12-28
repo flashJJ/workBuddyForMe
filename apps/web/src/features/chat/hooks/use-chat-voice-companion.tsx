@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useHandsfreeVoice, useVoiceOutlet, useVoicePlayback, useVoiceSettings } from '@/features/voice/runtime';
 import type { VoiceAudioFrame } from '@/features/voice/runtime';
 import type { VoiceWindowRole } from '@wbfm/shared/pet';
+import { buildObservationArmSettings } from '@wbfm/shared/observation';
 import { useSettings } from '@/lib/hooks/provider';
 import { useSelfOverview } from '@/features/self';
 import type { NotifyPayload, WbfmNotifyBridge } from '@wbfm/shared/notify';
@@ -104,12 +105,18 @@ export function useChatVoiceCompanion({
   const voiceGate = petGate.gate;
   const ttsAllowedRef = React.useRef(false);
   ttsAllowedRef.current = ttsEnabled && voiceGate.ttsAllowed;
+  const voiceSettingsRef = React.useRef(voiceSettings);
+  voiceSettingsRef.current = voiceSettings;
   // 依赖只取稳定引用：owner 变化与用户开关都经 ref 读取，避免每帧重建 voiceBridge
   const voiceBridge = React.useMemo(
     () => ({
       // 发送请求时实时求值：claim 结果先写 ownerRef，随后同一轮请求即带 tts:true
       get ttsEnabled() {
         return ttsAllowedRef.current && ownerRef.current;
+      },
+      get observationSettings() {
+        const current = voiceSettingsRef.current;
+        return current ? buildObservationArmSettings(current) : undefined;
       },
       onAudio: (frame: VoiceAudioFrame) => {
         // v6.4 M2：非 owner 直接丢帧，避免双声与抢麦后残留

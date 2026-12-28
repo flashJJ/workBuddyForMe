@@ -5,6 +5,7 @@ import type { TargetHighlightOverlay } from '../target-highlight-overlay';
 import {
   APPROACH_OVERLAY_LOW_CONFIDENCE,
   createApproachOverlayBridge,
+  expandTargetHighlightMaskRect,
   resolveApproachOverlayState,
 } from '../approach-overlay-bridge';
 import {
@@ -24,6 +25,12 @@ describe('approach 目标框桥接：相位/几何纯映射', () => {
       });
     },
   );
+
+  it('采集遮罩按外溢安全边距扩展（覆盖边框/光晕/角标）', () => {
+    expect(expandTargetHighlightMaskRect({ x: 600, y: 300, width: 120, height: 80 })).toEqual({
+      x: 576, y: 276, width: 168, height: 128,
+    });
+  });
 
   it.each<ApproachPhase>(['idle', 'approaching', 'stopped'])('非指示相位 %s 隐藏', (phase) => {
     expect(resolveApproachOverlayState(makeEvent({ phase }), geometry)).toBeNull();

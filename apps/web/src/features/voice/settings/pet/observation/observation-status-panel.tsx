@@ -71,7 +71,7 @@ export function ObservationStatusPanel({
           </p>
         ) : (
           <ul className="space-y-1" data-testid="pet-observation-audit-list">
-            {status.audits.slice(0, 5).map((audit, index) => (
+            {status.audits.slice(-5).reverse().map((audit, index) => (
               <li
                 key={`${audit.at}-${index}`}
                 data-testid="pet-observation-audit-item"

@@ -1,5 +1,6 @@
 import type { Message, PermissionLevel } from '@wbfm/shared/types';
 import type { RecalledMemoryPayload, SsePayloadMap } from '@wbfm/shared/api';
+import type { ObservationArmSettings } from '@wbfm/shared/observation';
 import type { AgentCardEntry } from '@/features/agent-collab';
 
 /** v0.6 M2：待用户确认的工具调用（HITL 弹窗数据源） */
@@ -34,6 +35,8 @@ export interface PendingLocalSearchStart {
 /** v1.0：语音接线（朗读开关 + 音频帧/状态回调），由对话页注入播放队列 */
 export interface ChatSessionVoice {
   ttsEnabled: boolean;
+  /** v7.69：对话单次观察携带当前语音设置快照（冷启动未打开桌宠窗也能按授权执行） */
+  observationSettings?: ObservationArmSettings;
   onAudio?: (frame: SsePayloadMap['voice_audio']) => void;
   onVoiceState?: (state: SsePayloadMap['voice_state']) => void;
   /** 停止/重置时中断播放 */

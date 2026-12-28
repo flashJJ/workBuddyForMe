@@ -36,6 +36,7 @@
 | `check:family` | `scripts/avatar/validate-family.mjs` | 角色家族资产/契约校验 | 动 VRM/道具族谱后执行 |
 | `check:arms` / `check:scenes` | `apps/web` vitest（`scripts` 无入口） | 手臂审计 / 场景用例子集 | 归 `package.json`，不直接调用脚本 |
 | `report:dead-exports` | `scripts/report-dead-exports.mjs` | 只读疑似死代码导出报告（`zero-ref` / `self-only` / `test-only`） | **不自动删代码**；默认跳过 `docs/plan/<版本>/dead-exports-*.md`、`--out` 目标与 `--exclude` 路径，避免报告自引用 |
+| `bughunt:inventory` | `scripts/bug-hunt/inventory.mjs`（测试 `inventory.test.mjs`） | 生成 Bug Hunt 只读审计工作单：最近提交/变更文件映射 7 视角、bug-registry 统计 | 只读不改仓库；流程见 [docs/runbooks/bug-hunt.md](../docs/runbooks/bug-hunt.md)；支持 `--since <ref>` / `--json` |
 | `verify:fast` | `scripts/verify-fast.mjs` | L1 快速验证映射器 | 不替代全量验证，不改 CI 必跑集合 |
 | `selftest` / `selftest:list` | `scripts/selftest.mjs`（`scripts/selftest/*`） | 注册表驱动的跨层场景自测子系统 | 场景注册在 `scripts/selftest/registry.mjs` |
 | `test:impact` | `scripts/test-impact.mjs` | 变更影响面分析（质量工程专项 E） | 只读分析，输出建议测试范围 |
@@ -49,7 +50,7 @@
 - **`pnpm test:scripts`**：用 `node --test` 跑 `scripts/` 下的单测，当前清单（与 `package.json` 逐条同步）：
   - avatar：`scripts/avatar/locomotion-metrics.test.mjs`、`locomotion/support-phase.test.mjs`、`locomotion/gait-phase.test.mjs`、`locomotion/v78-sample.test.mjs`、`locomotion/v78-task3.test.mjs`、`locomotion/v78-task7.test.mjs`、`idle-presence-sample.test.mjs`、`spatial-attention-sample.test.mjs`、`vrma-ledger.test.mjs`；
   - motion：`scripts/motion/__tests__/` 下 `bvh-to-vrma`、`procedural-to-vrma`、`inspect-vrma`、`pilot-playback`、`joint-limits-catalog`、`joint-limits-loader`、`pose-metrics`、`analyze-vrma-joints`、`joint-analysis-golden`、`semantic-analysis`、`production-actions`、`motion-recipes`、`workbench` 共 13 个测试文件；
-  - 治理/脚本：`scripts/cdp-window-identity.test.mjs`、`scripts/knowledge/knowledge-index.test.mjs`、`scripts/repo-health-check.test.mjs`、`scripts/check-agent-context.test.mjs`、`scripts/verify-fast.test.mjs`、`scripts/check-doc-links.test.mjs`、`scripts/check-gates.test.mjs`、`scripts/report-dead-exports.test.mjs`。
+  - 治理/脚本：`scripts/cdp-window-identity.test.mjs`、`scripts/knowledge/knowledge-index.test.mjs`、`scripts/repo-health-check.test.mjs`、`scripts/check-agent-context.test.mjs`、`scripts/verify-fast.test.mjs`、`scripts/check-doc-links.test.mjs`、`scripts/check-gates.test.mjs`、`scripts/report-dead-exports.test.mjs`、`scripts/bug-hunt/inventory.test.mjs`。
 - **`pnpm test:eval`**：`scripts/eval/lib/replay-report.test.mjs`、`replay-history.test.mjs`、`memory-task-report.test.mjs`、`report-files.test.mjs`。
 - **`pnpm test:perf`**：`scripts/perf/lib/chat-perf-report.test.mjs`。
 - 新增/重命名测试文件时，同步修改 `package.json` 对应 `test:scripts` / `test:eval` / `test:perf` 清单。

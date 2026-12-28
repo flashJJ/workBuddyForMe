@@ -70,14 +70,27 @@ export async function guardInternalRequest(
       return { ok: false, response: internalJson(413, { errorCode: 'body_too_large' }) };
     }
   }
-  let rawBody: string;
-  try {
-    rawBody = await request.text();
-  } catch {
-    return { ok: false, response: internalJson(422, { errorCode: 'invalid_json' }) };
-  }
-  if (new TextEncoder().encode(rawBody).byteLength > maxBodyBytes) {
-    return { ok: false, response: internalJson(413, { errorCode: 'body_too_large' }) };
+  let rawBody = '';
+  if (request.body) {
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    let totalBytes = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBodyBytes) {
+          await reader.cancel().catch(() => { /* 忽略取消失败 */ });
+          return { ok: false, response: internalJson(413, { errorCode: 'body_too_large' }) };
+        }
+        rawBody += decoder.decode(value, { stream: true });
+      }
+      rawBody += decoder.decode();
+    } catch {
+      return { ok: false, response: internalJson(422, { errorCode: 'invalid_json' }) };
+    }
   }
   if (hasForbiddenContext(request)) {
     return { ok: false, response: internalJson(403, { errorCode: 'internal_forbidden_context' }) };

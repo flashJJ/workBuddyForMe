@@ -78,6 +78,7 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
   let epoch = 0;
   let lastScene: { scene: ObservationSceneSummary; expiresAt: number } | null = null;
   let runOnceBusy = false;
+  let inFlightTicks = 0;
 
   const clearScene = (): void => { lastScene = null; };
   const getScene = (): ObservationSceneSummary | null => {
@@ -124,7 +125,7 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
     });
   };
 
-  const tick = createObservationTick({
+  const rawTick = createObservationTick({
     now,
     idleSkipSec: deps.idleSkipSec ?? OBSERVATION_IDLE_SKIP_SEC,
     monitor: deps.monitor,
@@ -149,6 +150,16 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
     emitStatus,
   });
 
+  // 单飞在途跟踪独立于 scheduler epoch：clear/rearm/pause 会重置调度代次，但旧抓屏/分析未 settle 前不得并发新轮次
+  const tick: typeof rawTick = async (mode, override) => {
+    inFlightTicks += 1;
+    try {
+      return await rawTick(mode, override);
+    } finally {
+      inFlightTicks -= 1;
+    }
+  };
+
   const clearData = (): void => {
     clearScene();
     audit.clear();
@@ -156,8 +167,8 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
   };
 
   const runScheduled = async (): Promise<ObservationTickOutcome> => {
-    // 定时与手动单次互斥：手动在途时定时轮次直接跳过并重新排下一完整间隔
-    if (runOnceBusy || observing) return 'skipped';
+    // 定时与手动单次互斥：有轮次仍在途时直接跳过并重新排下一完整间隔
+    if (runOnceBusy || inFlightTicks > 0 || observing) return 'skipped';
     return tick('scheduled');
   };
 
@@ -241,7 +252,7 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
       return getStatus();
     },
     async runOnce(raw) {
-      if (runOnceBusy || scheduler.isRunning() || observing) return null;
+      if (runOnceBusy || inFlightTicks > 0 || scheduler.isRunning() || observing) return null;
       runOnceBusy = true;
       const previousScene = lastScene;
       try {

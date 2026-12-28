@@ -90,6 +90,7 @@
 | v7.63-55 | v7.63 | WBFM Ops 自动化治理与真实 Ops MCP 端点 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.63 方案](../../plan/v7.63/README.md) · [来源候选](./v7.63-55-ops-automation-mcp.md) |
 | v7.67-56 | v7.67 | 桌宠桌面深度交互：主动观察、场景理解与受控回应 | M0–M5 已完成（2026-12-28；M5 真机项 UNCOVERED 如实登记） | [v7.67 方案](../../plan/v7.67/README.md) · [来源候选](./v7.67-56-desktop-deep-interaction.md) |
 | v7.68-57 | v7.68 | 桌宠观察事件队列：单展示槽、优先级排队、不抢占与分层冷却 | ✅ M0–M3 已完成（2026-12-28；真机矩阵项 UNCOVERED 如实登记） | [v7.68 方案](../../plan/v7.68/README.md) · [来源候选](./v7.68-57-observation-event-queue.md) |
+| v7.69-58 | v7.69 | 稳定性与 Bug Bash：体系化排查、只读工作单与跨层修复（B-222–B-230） | ✅ M0–M2 已完成（2026-12-28；已提交推送私有远端） | [v7.69 方案](../../plan/v7.69/README.md) · [来源候选](./v7.69-58-bug-hunt-stability.md) |
 | v7.62-54 | v7.62 | WBFM Ops 桌宠自操控与记忆 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.62 方案](../../plan/v7.62/README.md) · [来源候选](./v7.62-54-ops-pet-self-control.md) |
 | v7.61-53 | v7.61 | WBFM Ops 日常代办：日程、助手、文档、会话与桌宠偏好 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.61 方案](../../plan/v7.61/README.md) · [来源候选](./v7.61-53-ops-daily-automation.md) |
 | v7.60-52 | v7.60 | WBFM Ops 配置能力扩展与确认弹框排版修复 | 已完成（2026-12-27，M0–M1 全部完成并验证，待发布） | [v7.60 方案](../../plan/v7.60/README.md) · [来源候选](./v7.60-52-ops-config-expansion-confirm-layout.md) |

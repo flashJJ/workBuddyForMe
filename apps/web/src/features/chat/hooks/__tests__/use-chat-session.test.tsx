@@ -97,6 +97,31 @@ describe('useChatSession（TR-27.1）', () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ assistantId: 'a1', content: '在吗' });
   });
 
+  it('对话“看看我屏幕”携带语音设置快照触发单次观察（v7.69 B-229）', async () => {
+    server.use(http.post('*/api/chat/stream', ({ request }) => new HttpResponse(
+      sseStream(request.signal),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )));
+    const observeOnce = vi.fn(async () => null);
+    const previousWbfm = (window as { wbfm?: unknown }).wbfm;
+    (window as { wbfm?: unknown }).wbfm = { observation: { observeOnce } };
+    try {
+      const observationSettings = {
+        enabled: true, intervalSec: 300, screenshot: true, cloudVision: false, privacy: false,
+      };
+      const { result } = renderHook(
+        () => useChatSession('a1', null, vi.fn(), { ttsEnabled: false, observationSettings }),
+        { wrapper: createWrapper() },
+      );
+      await act(async () => { result.current.send('看看我屏幕'); });
+      await waitFor(() => expect(result.current.streaming).toBe(false));
+      expect(observeOnce).toHaveBeenCalledTimes(1);
+      expect(observeOnce).toHaveBeenCalledWith(observationSettings);
+    } finally {
+      (window as { wbfm?: unknown }).wbfm = previousWbfm;
+    }
+  });
+
   it('新一轮发送取消上一轮朗读，避免旧音频队列阻塞本轮语音', async () => {
     server.use(http.post('*/api/chat/stream', ({ request }) => new HttpResponse(
       sseStream(request.signal),

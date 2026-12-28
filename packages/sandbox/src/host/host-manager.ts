@@ -11,8 +11,14 @@ import {
 } from '@wbfm/shared/constants';
 import type { SandboxEffectiveMode, SandboxStatus } from '@wbfm/shared/schemas';
 import { decodeSandboxMessage, encodeSandboxMessage, type SandboxMessage } from '../protocol';
-import { detectSandboxMode } from '../sandbox-probe';
 import { prepareHostAccess, type HostAccess } from './host-access';
+import {
+  drainHostStdout,
+  exitPatch,
+  resolveManagerMode,
+  runningModePatch,
+  waitForRunningHost,
+} from './host-manager-helpers';
 import { startHostProcess, type HostProcess } from './host-process';
 import { createHostTaskRegistry } from './host-tasks';
 import { createDirectRunner } from './direct-runner';
@@ -53,6 +59,8 @@ export function createSandboxHostManager(
   let resolvedMode: SandboxEffectiveMode | null = null;
   let access: HostAccess | null = null;
   let status: SandboxStatus = createInitialSandboxStatus();
+  let startPromise: Promise<SandboxStatus> | null = null;
+  let hostGeneration = 0;
 
   function update(patch: Partial<SandboxStatus>): void {
     status = { ...status, ...patch };
@@ -94,13 +102,9 @@ export function createSandboxHostManager(
   function handleMessage(message: SandboxMessage): void {
     if (message.type === 'ready') {
       update({
-        state: 'running',
-        mode: message.mode,
+        ...runningModePatch(message.mode, status.degradedReason),
         hostId: message.hostId,
         pid: message.pid,
-        degraded: message.mode !== 'appcontainer',
-        degradedReason:
-          message.mode === 'appcontainer' ? null : (status.degradedReason ?? message.mode),
       });
       options.onAudit?.({ kind: 'sandbox_host_started', detail: { mode: message.mode, hostId: message.hostId, pid: message.pid } });
       return;
@@ -117,21 +121,13 @@ export function createSandboxHostManager(
       update({ state: 'stopped', hostId: null, pid: null });
       return;
     }
-    const { restarts: count, exhausted } = restarts.record();
-    if (exhausted) {
-      update({
-        state: 'unavailable',
-        restarts: count,
-        lastError: `宿主在 ${restartWindowMs}ms 内退出 ${count} 次`,
-      });
-      return;
-    }
-    update({ state: 'stopped', restarts: count, hostId: null, pid: null });
+    update(exitPatch(restarts, restartWindowMs));
   }
 
-  /** AppContainer 资源授权；失败返回不可用原因 */
+  /** AppContainer 资源授权；失败返回不可用原因。复用 HostAccess 以便撤销根时真正回收旧 ACL */
   function prepareSandbox(mode: SandboxEffectiveMode): string | null {
     if (mode !== 'appcontainer') return null;
+    if (access) return access.syncRoots();
     const prepared = prepareHostAccess({
       hostPath: options.hostPath,
       nodePath,
@@ -146,16 +142,24 @@ export function createSandboxHostManager(
   }
 
   async function start(): Promise<SandboxStatus> {
-    if (status.state === 'running' && child) return status;
     if (status.state === 'unavailable') {
       throw new ApiError('SANDBOX_UNAVAILABLE', status.lastError ?? '沙箱宿主不可用');
     }
+    // app_layer 以 child 判运行；直执行模式无常驻子进程，按 resolvedMode 判运行，避免每次任务重复 prepare
+    if (status.state === 'running' &&
+        (child || (resolvedMode !== null && resolvedMode !== 'app_layer'))) {
+      return status;
+    }
+    if (startPromise) return startPromise;
+    startPromise = startInternal().finally(() => { startPromise = null; });
+    return startPromise;
+  }
+
+  async function startInternal(): Promise<SandboxStatus> {
     if (!resolvedMode) {
-      const detection = options.mode
-        ? { mode: options.mode, reason: null }
-        : detectSandboxMode();
-      resolvedMode = detection.mode;
-      update({ mode: detection.mode, degradedReason: detection.reason });
+      const resolved = resolveManagerMode(options.mode, status.degradedReason);
+      resolvedMode = resolved.mode;
+      update({ mode: resolved.mode, degradedReason: resolved.degradedReason });
     }
     intentionalClose = false;
     buffer = '';
@@ -176,18 +180,12 @@ export function createSandboxHostManager(
 
     // 沙箱模式：任务由管理器直接 CreateProcess 启动，不驻留宿主进程
     if (resolvedMode !== 'app_layer') {
-      update({
-        state: 'running',
-        mode: resolvedMode,
-        hostId: null,
-        pid: null,
-        degraded: resolvedMode !== 'appcontainer',
-        degradedReason:
-          resolvedMode === 'appcontainer' ? null : (status.degradedReason ?? resolvedMode),
-      });
+      update({ ...runningModePatch(resolvedMode, status.degradedReason), hostId: null, pid: null });
       options.onAudit?.({ kind: 'sandbox_host_started', detail: { mode: resolvedMode, direct: true } });
       return status;
     }
+    const generation = ++hostGeneration;
+    let exited = false;
     const launched = startHostProcess(
       {
         nodePath,
@@ -199,23 +197,24 @@ export function createSandboxHostManager(
       },
       {
         onStdout: (chunk) => {
-          buffer += chunk;
-          let index = buffer.indexOf('\n');
-          while (index >= 0) {
-            const line = buffer.slice(0, index);
-            buffer = buffer.slice(index + 1);
-            if (line.trim()) {
-              try {
-                handleMessage(decodeSandboxMessage(line));
-              } catch (error) {
-                update({ lastError: error instanceof Error ? error.message : String(error) });
-              }
+          if (generation !== hostGeneration) return;
+          buffer = drainHostStdout(buffer, chunk, (line) => {
+            try {
+              handleMessage(decodeSandboxMessage(line));
+            } catch (error) {
+              update({ lastError: error instanceof Error ? error.message : String(error) });
             }
-            index = buffer.indexOf('\n');
-          }
+          });
         },
-        onStderr: (chunk) => update({ lastError: chunk.trim().slice(0, 300) }),
-        onExit: (code) => onExit(code),
+        onStderr: (chunk) => {
+          if (generation !== hostGeneration) return;
+          update({ lastError: chunk.trim().slice(0, 300) });
+        },
+        onExit: (code) => {
+          if (generation !== hostGeneration || exited) return;
+          exited = true;
+          onExit(code);
+        },
       },
     );
     if (!launched.ok) {
@@ -225,9 +224,7 @@ export function createSandboxHostManager(
     child = launched.process;
     send({ type: 'hello', protocolVersion: SANDBOX_PROTOCOL_VERSION });
     const deadline = Date.now() + 5_000;
-    while (status.state === 'starting' && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    await waitForRunningHost(() => status.state, deadline);
     if (status.state !== 'running') {
       await shutdown('reset');
       throw new ApiError('SANDBOX_PROTOCOL_ERROR', '沙箱宿主启动超时');
@@ -237,6 +234,7 @@ export function createSandboxHostManager(
 
   async function shutdown(reason: 'idle' | 'quit' | 'reset' = 'quit'): Promise<void> {
     intentionalClose = true;
+    hostGeneration += 1;
     if (idleTimer) clearTimeout(idleTimer);
     idleTimer = null;
     const current = child;

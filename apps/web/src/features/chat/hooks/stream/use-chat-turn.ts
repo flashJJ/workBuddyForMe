@@ -171,7 +171,7 @@ export function useChatTurn(params: UseChatTurnParams) {
         const bridge = typeof window === 'undefined' ? undefined : window.wbfm?.observation;
         if (bridge?.observeOnce) {
           try {
-            await bridge.observeOnce();
+            await bridge.observeOnce(voice?.observationSettings);
           } catch {
             // 观察失败不阻断正常对话；未授权/无模型由服务端降级并在回复中体现
           }

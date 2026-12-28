@@ -99,6 +99,46 @@ describe.skipIf(process.platform !== 'win32')('v5.2 沙箱任务执行', () => {
     expect(existsSync(outsideFile)).toBe(false);
   });
 
+  it('授权根移除后撤销 AppContainer ACL，旧目录不再可写（B-230）', async (ctx: TestContext) => {
+    root = mkdtempSync(join(tmpdir(), 'wbfm-host-'));
+    const insideA = join(root, 'inside-a');
+    const insideB = join(root, 'inside-b');
+    mkdirSync(insideA);
+    mkdirSync(insideB);
+    let roots = [insideA, insideB];
+    const manager = createSandboxHostManager({
+      hostPath: HOST_PATH,
+      nodePath: process.execPath,
+      mode: 'appcontainer',
+      profileName: PROFILE,
+      hostCwd: join(root, 'host'),
+      authorizedRoots: () => roots,
+      idleMs: 60_000,
+      taskTimeoutMs: 10_000,
+    });
+    host = manager;
+    try {
+      await manager.ensureStarted();
+    } catch {
+      ctx.skip();
+      return;
+    }
+    const writeScript = [
+      '-e',
+      'try{require("node:fs").writeFileSync(process.argv[1],"ok");process.exit(0)}catch{process.exit(9)}',
+    ];
+    const before = await manager.runTask({
+      kind: 'cli', command: process.execPath, args: [...writeScript, join(insideA, 'a.txt')], cwd: insideA,
+    });
+    expect(before.exitCode).toBe(0);
+    roots = [insideB];
+    const after = await manager.runTask({
+      kind: 'cli', command: process.execPath, args: [...writeScript, join(insideA, 'b.txt')], cwd: insideA,
+    });
+    expect(after.exitCode).toBe(9);
+    expect(existsSync(join(insideA, 'b.txt'))).toBe(false);
+  });
+
   it('permission 帧透传给管理器并回写子进程', async (ctx: TestContext) => {
     root = mkdtempSync(join(tmpdir(), 'wbfm-host-'));
     const inside = join(root, 'inside');

@@ -66,8 +66,8 @@ describe('ObservationStatusPanel（v7.67 M1）', () => {
           permission: 'granted',
           paused: true,
           audits: [
-            { at: 2, kind: 'screenshot', allowed: true, reason: 'user-once', result: 'success' },
             { at: 1, kind: 'uia_tree', allowed: false, reason: 'locked', result: 'unavailable' },
+            { at: 2, kind: 'screenshot', allowed: true, reason: 'user-once', result: 'success' },
           ],
         })}
         cloudAuthorized={false}

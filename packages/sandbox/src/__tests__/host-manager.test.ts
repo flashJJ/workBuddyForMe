@@ -91,6 +91,32 @@ describe('v5.2 沙箱宿主管理器', () => {
     expect(host.status().hostId).toBe(firstHostId);
   });
 
+  it('并发 ensureStarted 单飞：只启动一个宿主进程', async () => {
+    let started = 0;
+    const concurrent = createSandboxHostManager({
+      hostPath: HOST_PATH,
+      nodePath: process.execPath,
+      mode: 'app_layer',
+      idleMs: 60_000,
+      taskTimeoutMs: 5_000,
+      onAudit: (event) => {
+        if (event.kind === 'sandbox_host_started') started += 1;
+      },
+    });
+    try {
+      const [first, second] = await Promise.all([
+        concurrent.ensureStarted(),
+        concurrent.ensureStarted(),
+      ]);
+      expect(first.pid).toBeTruthy();
+      expect(second.pid).toBe(first.pid);
+      expect(started).toBe(1);
+      expect(concurrent.status().state).toBe('running');
+    } finally {
+      await concurrent.shutdown('quit');
+    }
+  });
+
   it('任务超时被拒绝并终止', async () => {
     const slow = manager({ taskTimeoutMs: 200 });
     try {

@@ -86,6 +86,25 @@ export function isSensitiveProcess(
   );
 }
 
+/** 按前台窗口物理矩形中心命中其所在显示器；无法命中时回退光标所在显示器。 */
+export function selectDisplayForForeground<T extends { boundsPhysical: ObservationRect }>(
+  displays: readonly T[],
+  foregroundRect: ObservationRect,
+  fallback: T | null,
+): T | null {
+  const cx = foregroundRect.x + foregroundRect.width / 2;
+  const cy = foregroundRect.y + foregroundRect.height / 2;
+  if (Number.isFinite(cx) && Number.isFinite(cy)) {
+    const hit = displays.find((item) => {
+      const bounds = item.boundsPhysical;
+      return cx >= bounds.x && cx <= bounds.x + bounds.width &&
+        cy >= bounds.y && cy <= bounds.y + bounds.height;
+    });
+    if (hit) return hit;
+  }
+  return fallback;
+}
+
 /** 前台窗口物理矩形是否覆盖显示器工作区（容差 2px） */
 export function isRectCovering(
   inner: ObservationRect,

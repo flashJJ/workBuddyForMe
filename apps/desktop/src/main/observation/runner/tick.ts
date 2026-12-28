@@ -100,7 +100,10 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
         context: snapshot.context,
       });
       if (!decision.allowed) {
-        if ((OBSERVATION_PAUSE_REASONS as readonly string[]).includes(decision.reason)) ctx.invalidateScene();
+        if (mode === 'user_once' ||
+            (OBSERVATION_PAUSE_REASONS as readonly string[]).includes(decision.reason)) {
+          ctx.invalidateScene();
+        }
         audit(runAt, decision, 'unavailable');
         return 'skipped';
       }
@@ -122,6 +125,7 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
         if (runEpoch !== ctx.currentEpoch()) return 'skipped';
         const reason = mapCaptureError(error);
         if (reason === 'permission-denied') ctx.onPermission('denied');
+        if (mode === 'user_once') ctx.invalidateScene();
         audit(runAt, { allowed: true, reason }, 'unavailable');
         return 'failure';
       }
@@ -144,6 +148,7 @@ export function createObservationTick(ctx: ObservationTickContext): ObservationT
       }
       if (runEpoch !== ctx.currentEpoch()) return 'skipped';
       if (!analysis.ok) {
+        if (mode === 'user_once') ctx.invalidateScene();
         audit(runAt, { allowed: true, reason: analysis.reason }, 'unavailable');
         return 'failure';
       }

@@ -13,6 +13,8 @@ import {
 } from '@wbfm/shared/schemas';
 import type { ServiceDeps } from '../services/base/service-deps';
 import {
+  OBSERVATION_VISION_OUTPUT_MAX_LEN,
+  OBSERVATION_VISION_OUTPUT_WRAPPER_SLACK,
   OBSERVATION_VISION_SYSTEM_PROMPT,
   OBSERVATION_VISION_USER_PROMPT,
   parseObservationVisionOutput,
@@ -72,7 +74,15 @@ async function defaultInvokeVision(
     signal: input.signal,
   });
   let raw = '';
-  for await (const chunk of stream) raw += chunk.delta;
+  const maxChars = OBSERVATION_VISION_OUTPUT_MAX_LEN + OBSERVATION_VISION_OUTPUT_WRAPPER_SLACK;
+  for await (const chunk of stream) {
+    if (raw.length + chunk.delta.length > maxChars) {
+      // 超限即截断并跳出 for-await（触发流的 return/取消），由 parse 快速判 invalid-output
+      raw += chunk.delta.slice(0, maxChars + 1 - raw.length);
+      break;
+    }
+    raw += chunk.delta;
+  }
   return raw;
 }
 

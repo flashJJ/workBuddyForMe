@@ -31,4 +31,12 @@ describe('观察视觉输出解析兼容性', () => {
       summary: 'x', salience: 'normal', sensitive: false, tool_call: { name: 'mouse_click' },
     })).ok).toBe(false);
   });
+
+  it('超长输出在 trim/解析前直接拒绝；合法围栏 JSON 仍兼容', () => {
+    expect(parseObservationVisionOutput('```json\n' + ' '.repeat(20_000) + '\n```').ok).toBe(false);
+    expect(parseObservationVisionOutput('x'.repeat(20_000))).toEqual({ ok: false });
+    expect(parseObservationVisionOutput('```json\n' + JSON.stringify({
+      summary: 'x', salience: 'normal', sensitive: false, targets: [{ label: 'A' }],
+    }) + '\n```').ok).toBe(true);
+  });
 });

@@ -31,6 +31,7 @@ import type { ApproachReobserveFn } from '../pet/approach/approach-reobserve';
 import type { UiaListArgs, UiaListResponse, WindowListResponse } from '@wbfm/shared/schemas';
 import type { DesktopWriteChannelPolicy } from './control/write-guard';
 import type { ObservationForegroundProbe, ObservationRect } from '../observation/contracts';
+import { selectDisplayForForeground } from '../observation/context';
 
 export interface ComputerControl {
   /** 通道服务；启动失败降级时为 null（决定退出期是否需要异步回收） */
@@ -106,12 +107,14 @@ export async function startComputerControl(deps: {
     probeForeground = async () => {
       try {
         const geometry = displayGeometry.getSnapshot();
-        const cursor = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-        const display = geometry.displays.find((item) => item.displayId === String(cursor.id));
-        if (!display) return null;
         const result = await listWindows({ runner: psRunner });
         const fg = result.windows.find((item) => item.isForeground);
         if (!fg) return null;
+        const cursor = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+        const cursorDisplay = geometry.displays.find((item) => item.displayId === String(cursor.id)) ?? null;
+        // 多显示器：前台全屏判定按窗口所在显示器边界，不能用鼠标所在显示器替代
+        const display = selectDisplayForForeground(geometry.displays, fg.rect, cursorDisplay);
+        if (!display) return null;
         return {
           processName: fg.processName,
           rect: fg.rect,

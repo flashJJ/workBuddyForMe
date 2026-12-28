@@ -90,6 +90,36 @@ describe('core 内部端点统一守卫（v7.10 Task 0）', () => {
     if (!declared.ok) expect((await read(declared.response)).status).toBe(413);
   });
 
+  it('无 content-length 的超大流式请求在超限时立即 413 并取消读取', async () => {
+    let pulls = 0;
+    let cancelled = false;
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(encoder.encode('a'.repeat(8)));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const init = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' };
+    const result = await guardInternalRequest(
+      new Request(URL, init),
+      TOKEN,
+      { maxBodyBytes: 16 },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect((await read(result.response)).status).toBe(413);
+    expect(pulls).toBeLessThanOrEqual(4);
+    expect(cancelled).toBe(true);
+  });
+
   it('携带公开 token、query token 或浏览器头时即使内部凭证正确也 403', async () => {
     const cases: RequestOptions[] = [
       { headers: { [INTERNAL_CONTROL_TOKEN_HEADER]: TOKEN, 'x-wbfm-token': 'public' } },
