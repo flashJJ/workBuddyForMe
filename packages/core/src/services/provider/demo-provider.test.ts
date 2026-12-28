@@ -93,6 +93,25 @@ describe('v2.4 M1 演示模式：内置 demo 供应商与模型', () => {
     expect(closed.defaultEmbeddingModelId).toBeNull();
   });
 
+  it('开启/关闭演示模式校验失败时整体回滚，不残留半套供应商或悬空默认模型', () => {
+    const service = createSettingsService({ db, cipher });
+    expect(() =>
+      service.update({ demoModeEnabled: true, defaultEmbeddingModelId: 'ghost-embed' }),
+    ).toThrow(/不存在/);
+    expect(service.get().demoModeEnabled).toBe(false);
+    expect(createProviderRepository(db).get(DEMO_PROVIDER_ID)).toBeNull();
+    expect(createModelRepository(db).listByProvider(DEMO_PROVIDER_ID)).toHaveLength(0);
+
+    const opened = service.update({ demoModeEnabled: true });
+    expect(createModelRepository(db).listByProvider(DEMO_PROVIDER_ID)).toHaveLength(2);
+    expect(() =>
+      service.update({ demoModeEnabled: false, defaultChatModelId: 'ghost-chat' }),
+    ).toThrow(/不存在/);
+    expect(service.get().demoModeEnabled).toBe(true);
+    expect(service.get().defaultChatModelId).toBe(opened.defaultChatModelId);
+    expect(createProviderRepository(db).get(DEMO_PROVIDER_ID)).not.toBeNull();
+  });
+
   it('disableDemoMode 返回被删模型 id（供调用方判断默认模型是否需清空）', () => {
     const artifacts = enableDemoMode(db);
     const removed = disableDemoMode(db);

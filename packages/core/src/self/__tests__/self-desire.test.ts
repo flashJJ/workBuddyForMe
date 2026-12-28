@@ -106,6 +106,34 @@ describe('v5.8 心愿与自发表达', () => {
     expect(claimSelfExpression(deps, { selfKey: KEY, now: NOW })).toBeNull();
   });
 
+  it('每日额度按本地日界统计：东八区凌晨不把前一天算作今天', () => {
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'Asia/Shanghai';
+    try {
+      const yesterdayEvening = new Date(2026, 10, 28, 20, 0, 0);
+      const todayEarly = new Date(2026, 10, 29, 1, 0, 0);
+      seedDesire();
+      for (let i = 0; i < SELF_EXPRESSION_DAILY_MAX; i += 1) {
+        repo.events.record({
+          selfKey: KEY,
+          actor: 'self',
+          action: 'desire.express',
+          targetKind: 'desire',
+          summary: `昨日 ${i}`,
+        });
+      }
+      db.prepare(`UPDATE avatar_self_events SET created_at = ? WHERE action = 'desire.express'`).run(
+        yesterdayEvening.toISOString(),
+      );
+      expect(selfExpressStats(deps, { selfKey: KEY, now: todayEarly }).expressedToday).toBe(0);
+      expect(claimSelfExpression(deps, { selfKey: KEY, now: todayEarly })).not.toBeNull();
+      expect(selfExpressStats(deps, { selfKey: KEY, now: todayEarly }).expressedToday).toBe(1);
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
+  });
+
   it('过期心愿不参与表达，并自动标记 expired', () => {
     const expired = repo.desires.add({
       selfKey: KEY,

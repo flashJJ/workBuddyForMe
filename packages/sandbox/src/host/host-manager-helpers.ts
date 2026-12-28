@@ -63,3 +63,33 @@ export async function waitForRunningHost(
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
+
+/** 宿主空闲/超时重置定时器：新任务启动或关闭时统一清理，避免误杀运行中的任务 */
+export function createHostTimers() {
+  let idle: ReturnType<typeof setTimeout> | null = null;
+  let reset: ReturnType<typeof setTimeout> | null = null;
+  const clearIdle = () => {
+    if (idle) clearTimeout(idle);
+    idle = null;
+  };
+  const clearReset = () => {
+    if (reset) clearTimeout(reset);
+    reset = null;
+  };
+  return {
+    armIdle(ms: number, onFire: () => void) {
+      clearIdle();
+      idle = setTimeout(onFire, ms);
+      idle.unref?.();
+    },
+    armReset(ms: number, onFire: () => void) {
+      clearReset();
+      reset = setTimeout(onFire, ms);
+      reset.unref?.();
+    },
+    clearAll() {
+      clearIdle();
+      clearReset();
+    },
+  };
+}

@@ -177,6 +177,29 @@ describe('v5.2 沙箱宿主管理器', () => {
     }
   });
 
+  it('接续启动的慢任务不会被上一轮空闲定时器误杀', async () => {
+    const idle = manager({ idleMs: 300, taskTimeoutMs: 5_000 });
+    try {
+      await idle.runTask({
+        kind: 'cli',
+        command: process.execPath,
+        args: ['-e', 'process.exit(0)'],
+        cwd,
+      });
+      const second = await idle.runTask({
+        kind: 'cli',
+        command: process.execPath,
+        args: ['-e', 'setTimeout(() => {}, 900)'],
+        cwd,
+        timeoutMs: 4_000,
+      });
+      expect(second.exitCode).toBe(0);
+      expect(idle.status().state).toBe('running');
+    } finally {
+      await idle.shutdown('quit');
+    }
+  });
+
   it('空闲后回收宿主', async () => {
     const idle = manager({ idleMs: 100 });
     try {

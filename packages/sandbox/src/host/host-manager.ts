@@ -13,6 +13,7 @@ import type { SandboxEffectiveMode, SandboxStatus } from '@wbfm/shared/schemas';
 import { decodeSandboxMessage, encodeSandboxMessage, type SandboxMessage } from '../protocol';
 import { prepareHostAccess, type HostAccess } from './host-access';
 import {
+  createHostTimers,
   drainHostStdout,
   exitPatch,
   resolveManagerMode,
@@ -55,7 +56,7 @@ export function createSandboxHostManager(
   let buffer = '';
   let intentionalClose = false;
   const restarts = createRestartGuard(restartLimit, restartWindowMs);
-  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  const timers = createHostTimers();
   let resolvedMode: SandboxEffectiveMode | null = null;
   let access: HostAccess | null = null;
   let status: SandboxStatus = createInitialSandboxStatus();
@@ -71,11 +72,9 @@ export function createSandboxHostManager(
   }
 
   function scheduleIdle(): void {
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
+    timers.armIdle(idleMs, () => {
       void shutdown('idle');
-    }, idleMs);
-    idleTimer.unref?.();
+    });
   }
 
   const tasks = createHostTaskRegistry({
@@ -87,9 +86,9 @@ export function createSandboxHostManager(
       if (tasks.size() === 0) scheduleIdle();
     },
     onTimeout: () => {
-      setTimeout(() => {
+      timers.armReset(2_000, () => {
         void shutdown('reset');
-      }, 2_000).unref?.();
+      });
     },
   });
 
@@ -142,6 +141,7 @@ export function createSandboxHostManager(
   }
 
   async function start(): Promise<SandboxStatus> {
+    timers.clearAll();
     if (status.state === 'unavailable') {
       throw new ApiError('SANDBOX_UNAVAILABLE', status.lastError ?? '沙箱宿主不可用');
     }
@@ -235,8 +235,7 @@ export function createSandboxHostManager(
   async function shutdown(reason: 'idle' | 'quit' | 'reset' = 'quit'): Promise<void> {
     intentionalClose = true;
     hostGeneration += 1;
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = null;
+    timers.clearAll();
     const current = child;
     child = null;
     if (current) {

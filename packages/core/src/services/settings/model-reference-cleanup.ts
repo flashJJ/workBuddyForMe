@@ -8,6 +8,7 @@ const DEFAULT_MODEL_KEYS = [
   'defaultChatModelId',
   'defaultEmbeddingModelId',
   'compileModelId',
+  'intentClassifierModelId',
 ] as const;
 
 /**

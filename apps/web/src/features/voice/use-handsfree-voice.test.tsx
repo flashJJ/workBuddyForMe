@@ -130,6 +130,30 @@ describe('useHandsfreeVoice', () => {
     expect(apiUpload).toHaveBeenCalledTimes(2);
   });
 
+  it('卸载时中止在途识别，迟到结果不会自动发送', async () => {
+    let resolveUpload!: (value: { text: string }) => void;
+    const pending = new Promise<{ text: string }>((resolve) => {
+      resolveUpload = resolve;
+    });
+    apiUpload.mockReturnValueOnce(pending);
+    const h = renderHand();
+
+    act(() => {
+      monitorRef.current?.onSegment(silencePcm);
+    });
+    const options = apiUpload.mock.calls[0]?.[2] as { signal?: AbortSignal } | undefined;
+    expect(options?.signal?.aborted).toBe(false);
+
+    h.unmount();
+    expect(options?.signal?.aborted).toBe(true);
+    await act(async () => {
+      resolveUpload({ text: '迟到的识别结果' });
+      await pending;
+    });
+
+    expect(h.onRecognizedSend).not.toHaveBeenCalled();
+  });
+
   it('arm() 直接武装、disarm() 解除（供「一键开启语音对话」外部入口使用）', () => {
     const h = renderHand();
     expect(h.result.current.armed).toBe(false);

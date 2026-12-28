@@ -96,8 +96,10 @@ export function createScheduledTaskRepository(
         text: patch.text ?? existing.text,
         enabled: patch.enabled ?? existing.enabled,
       };
-      // 时间字段任一变化都重算 next_run_at
+      // 时间字段变化或从停用恢复启用都重算 next_run_at，避免沿用过期时刻立即误触发
+      const enabling = patch.enabled === true && !existing.enabled;
       const timeChanged =
+        enabling ||
         patch.hour !== undefined ||
         patch.minute !== undefined ||
         patch.weekday !== undefined ||
@@ -193,6 +195,12 @@ export function createScheduledTaskRepository(
             row.id,
           );
           touched += 1;
+        } else {
+          // 已过期的一次性提醒恢复后自动停用，防止历史时刻立即被 listDue 命中
+          db.prepare(`UPDATE scheduled_tasks SET enabled = 0, updated_at = ? WHERE id = ?`).run(
+            nowIso(),
+            row.id,
+          );
         }
       }
       return touched;

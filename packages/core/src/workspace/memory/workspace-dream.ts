@@ -15,6 +15,7 @@ import {
 } from '@wbfm/shared/constants';
 import type { MemoryDreamSummary } from '@wbfm/shared/types';
 import { ApiError } from '@wbfm/shared/errors';
+import { localDateKey } from '@wbfm/shared/schemas';
 import { resolveChatTarget } from '../../chat/context/model-resolver';
 import type { ServiceDeps } from '../../services/base/deps';
 import { createMemoryService } from '../../memory/memory-service';
@@ -199,7 +200,7 @@ function estimateTokens(text: string): number {
 }
 
 function readDailyBudget(db: DatabaseInstance, now: Date): { day: string; tokens: number } {
-  const day = now.toISOString().slice(0, 10);
+  const day = localDateKey(now.getTime());
   try {
     const parsed = JSON.parse(getMeta(db, MEMORY_WORKSPACE_DREAM_DAILY_META_KEY) ?? '{}') as {
       day?: string;
@@ -218,7 +219,7 @@ function writeDailyBudget(db: DatabaseInstance, now: Date, tokens: number): void
   setMeta(
     db,
     MEMORY_WORKSPACE_DREAM_DAILY_META_KEY,
-    JSON.stringify({ day: now.toISOString().slice(0, 10), tokens }),
+    JSON.stringify({ day: localDateKey(now.getTime()), tokens }),
   );
 }
 

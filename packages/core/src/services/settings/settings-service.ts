@@ -199,39 +199,47 @@ export function createSettingsService({ db, audit }: ServiceDeps) {
       const effective: SettingsUpdateInput = { ...patch };
       let demoJustEnabled = false;
 
-      // v2.4 M1：演示模式开关与内置 demo 供应商/模型联动
-      if (patch.demoModeEnabled === true && current.demoModeEnabled !== true) {
-        const demo = enableDemoMode(db);
-        demoJustEnabled = true;
-        if (effective.defaultChatModelId === undefined) effective.defaultChatModelId = demo.chatModelId;
-        if (effective.defaultEmbeddingModelId === undefined) {
-          effective.defaultEmbeddingModelId = demo.embedModelId;
+      // 演示模式供应商/模型副作用与校验、设置写入同事务，失败整体回滚
+      const apply = db.transaction(() => {
+        // v2.4 M1：演示模式开关与内置 demo 供应商/模型联动
+        if (patch.demoModeEnabled === true && current.demoModeEnabled !== true) {
+          const demo = enableDemoMode(db);
+          demoJustEnabled = true;
+          if (effective.defaultChatModelId === undefined) effective.defaultChatModelId = demo.chatModelId;
+          if (effective.defaultEmbeddingModelId === undefined) {
+            effective.defaultEmbeddingModelId = demo.embedModelId;
+          }
+        } else if (patch.demoModeEnabled === false && current.demoModeEnabled === true) {
+          const removed = disableDemoMode(db);
+          // 默认模型指向被删的 demo 模型时清空，避免悬空引用（关闭即无残留）
+          if (effective.defaultChatModelId === undefined && current.defaultChatModelId === removed.chatModelId) {
+            effective.defaultChatModelId = null;
+          }
+          if (
+            effective.defaultEmbeddingModelId === undefined &&
+            current.defaultEmbeddingModelId === removed.embedModelId
+          ) {
+            effective.defaultEmbeddingModelId = null;
+          }
         }
-      } else if (patch.demoModeEnabled === false && current.demoModeEnabled === true) {
-        const removed = disableDemoMode(db);
-        // 默认模型指向被删的 demo 模型时清空，避免悬空引用（关闭即无残留）
-        if (effective.defaultChatModelId === undefined && current.defaultChatModelId === removed.chatModelId) {
-          effective.defaultChatModelId = null;
-        }
-        if (
-          effective.defaultEmbeddingModelId === undefined &&
-          current.defaultEmbeddingModelId === removed.embedModelId
-        ) {
-          effective.defaultEmbeddingModelId = null;
-        }
-      }
 
-      ensureModelExists(effective.defaultChatModelId ?? null, '默认对话模型');
-      ensureModelExists(effective.defaultEmbeddingModelId ?? null, '默认嵌入模型');
-      ensureModelExists(effective.compileModelId ?? null, '编译增强模型');
-      if (effective.globalDefaultKnowledgeBaseIds !== undefined)
-        effective.globalDefaultKnowledgeBaseIds = resolveGlobalDefaultKnowledgeBaseIds(effective.globalDefaultKnowledgeBaseIds);
-      clampCapabilityScopePatch(effective);
-      if (patch.capabilityTrustedKeys !== undefined) {
-        assertTrustedKeysImportable(patch.capabilityTrustedKeys);
-      }
-      const next = { ...current, ...effective };
-      settings.setJson(SETTINGS_KEY, next);
+        ensureModelExists(effective.defaultChatModelId ?? null, '默认对话模型');
+        ensureModelExists(effective.defaultEmbeddingModelId ?? null, '默认嵌入模型');
+        ensureModelExists(effective.compileModelId ?? null, '编译增强模型');
+        ensureModelExists(effective.intentClassifierModelId ?? null, '意图识别模型');
+        if (effective.globalDefaultKnowledgeBaseIds !== undefined)
+          effective.globalDefaultKnowledgeBaseIds = resolveGlobalDefaultKnowledgeBaseIds(effective.globalDefaultKnowledgeBaseIds);
+        clampCapabilityScopePatch(effective);
+        if (patch.capabilityTrustedKeys !== undefined) {
+          assertTrustedKeysImportable(patch.capabilityTrustedKeys);
+        }
+        const next = { ...current, ...effective };
+        settings.setJson(SETTINGS_KEY, next);
+        // v2.4 M1 T7：里程碑必须在本次 setJson 之后记录，否则会被上面这行覆盖
+        if (demoJustEnabled) recordMilestone(db, 'firstModelReadyAt');
+        return next;
+      });
+      const next = apply();
       // v2.13 M3：策略变更写审计（旧 / 新哈希；失败不阻断保存，账本是旁路证据）
       if (effective.agentPolicy !== undefined) {
         const nextHash = agentPolicyHash(resolveAgentPolicy(next.agentPolicy));
@@ -246,12 +254,7 @@ export function createSettingsService({ db, audit }: ServiceDeps) {
           outcome: prevHash ? `${prevHash} -> ${nextHash}` : nextHash,
         });
       }
-      // v2.4 M1 T7：里程碑必须在本次 setJson 之后记录，否则会被上面这行覆盖
-      if (demoJustEnabled) {
-        recordMilestone(db, 'firstModelReadyAt');
-        return this.get();
-      }
-      return next;
+      return demoJustEnabled ? this.get() : next;
     },
   };
 }

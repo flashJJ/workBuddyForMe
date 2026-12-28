@@ -1,4 +1,5 @@
 import { createSelfRepository } from '@wbfm/database';
+import { localDateKey } from '@wbfm/shared/schemas';
 import type {
   SelfDesire,
   SelfDesireKind,
@@ -136,8 +137,8 @@ export function claimSelfExpression(
     const elapsedMinutes = (now.getTime() - Date.parse(latest.createdAt)) / 60_000;
     if (elapsedMinutes < SELF_EXPRESSION_MIN_GAP_MINUTES) return null;
   }
-  const day = now.toISOString().slice(0, 10);
-  const todayCount = expressEvents.filter((event) => event.createdAt.startsWith(day)).length;
+  const day = localDateKey(now.getTime());
+  const todayCount = expressEvents.filter((event) => localDateKey(Date.parse(event.createdAt)) === day).length;
   if (todayCount >= SELF_EXPRESSION_DAILY_MAX) return null;
 
   const desire = repo.desires.pickActionable(selfKey, now.toISOString());
@@ -164,9 +165,9 @@ export function selfExpressStats(
   const selfKey = options.selfKey ?? resolveSelfKey(deps);
   const now = options.now ?? new Date();
   const repo = createSelfRepository(deps.db);
-  const day = now.toISOString().slice(0, 10);
+  const day = localDateKey(now.getTime());
   const expressedToday = repo.events
     .list(selfKey, 200)
-    .filter((event) => event.action === 'desire.express' && event.createdAt.startsWith(day)).length;
+    .filter((event) => event.action === 'desire.express' && localDateKey(Date.parse(event.createdAt)) === day).length;
   return { open: Math.min(repo.desires.countOpen(selfKey), SELF_DESIRE_MAX_OPEN), expressedToday };
 }

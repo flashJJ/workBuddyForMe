@@ -1,4 +1,5 @@
 import { createSelfRepository } from '@wbfm/database';
+import { localDateKey } from '@wbfm/shared/schemas';
 import type {
   LifeActionId,
   LifeBook,
@@ -112,7 +113,7 @@ function recordCompletedMemory(
   if (createSettingsService(deps).get().selfMemoryEnabled === false) return false;
   const profile = createSelfRepository(deps.db).profile.find(selfKey);
   if (!profile || profile.status !== 'active') return false;
-  const day = now.toISOString().slice(0, 10);
+  const day = localDateKey(now.getTime());
   const result = applySelfExtraction(deps, {
     selfKey,
     extracted: {

@@ -9,6 +9,7 @@ import {
   SELF_RELATION_IMPORTANCE,
   SELF_RELATION_MIN_INTENSITY,
 } from '@wbfm/shared/constants';
+import { localDateKey } from '@wbfm/shared/schemas';
 import type { SelfMemory } from '@wbfm/shared/types';
 import type { ServiceDeps } from '../../services/base/deps';
 import { createSettingsService } from '../../services/settings/settings-service';
@@ -52,11 +53,11 @@ function relationCountToday(
   selfKey: string,
   now: Date,
 ): number {
-  const day = now.toISOString().slice(0, 10);
+  const day = localDateKey(now.getTime());
   return repo.memories
     .list(selfKey, { status: 'active', limit: 200 })
     .filter((memory) => memory.source === 'relation')
-    .filter((memory) => (memory.occurredAt ?? memory.createdAt).startsWith(day)).length;
+    .filter((memory) => localDateKey(Date.parse(memory.occurredAt ?? memory.createdAt)) === day).length;
 }
 
 export function runSelfRelationWrite(

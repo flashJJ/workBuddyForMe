@@ -1,11 +1,23 @@
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDatabase, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest, getDataDir } from '@wbfm/config';
 import { createWebCipher } from '../../secrets/cipher';
 import { createAttachmentService } from './attachment-service';
+
+const failWrite = vi.hoisted(() => ({ enabled: false }));
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    writeFileSync: vi.fn((...args: Parameters<typeof actual.writeFileSync>) => {
+      if (failWrite.enabled) throw new Error('ENOSPC: no space left on device');
+      return actual.writeFileSync(...args);
+    }),
+  };
+});
 
 const PNG_BYTES = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -14,12 +26,14 @@ describe('附件服务（T4）', () => {
   let tempRoot: string;
 
   beforeEach(() => {
+    failWrite.enabled = false;
     tempRoot = mkdtempSync(join(tmpdir(), 'wbfm-attach-'));
     setDataRootForTest(tempRoot);
     db = createDatabase(':memory:');
   });
 
   afterEach(() => {
+    failWrite.enabled = false;
     db.close();
     resetDataRootForTest();
   });
@@ -41,6 +55,32 @@ describe('附件服务（T4）', () => {
     const second = service.save({ filename: 'b.png', mimeType: 'image/png', buffer: PNG_BYTES });
 
     expect(second.id).toBe(first.id);
+  });
+
+  it('save：秒传命中但磁盘文件缺失时补写自愈，不返回坏记录', () => {
+    const service = createAttachmentService({ db, cipher: createWebCipher() });
+    const first = service.save({ filename: 'a.png', mimeType: 'image/png', buffer: PNG_BYTES });
+    const filePath = join(getDataDir('attachments'), `${first.id}.png`);
+    rmSync(filePath);
+    expect(existsSync(filePath)).toBe(false);
+
+    const second = service.save({ filename: 'b.png', mimeType: 'image/png', buffer: PNG_BYTES });
+    expect(second.id).toBe(first.id);
+    expect(existsSync(filePath)).toBe(true);
+    expect(service.read(first.id).buffer).toEqual(Buffer.from(PNG_BYTES));
+  });
+
+  it('save：写盘失败回滚刚创建的附件行，不留无文件坏记录', () => {
+    const service = createAttachmentService({ db, cipher: createWebCipher() });
+    failWrite.enabled = true;
+    expect(() =>
+      service.save({ filename: 'a.png', mimeType: 'image/png', buffer: PNG_BYTES }),
+    ).toThrow(/ENOSPC/);
+    failWrite.enabled = false;
+    const count = db.prepare('SELECT COUNT(*) AS count FROM attachments').get() as { count: number };
+    expect(count.count).toBe(0);
+    const saved = service.save({ filename: 'a.png', mimeType: 'image/png', buffer: PNG_BYTES });
+    expect(service.read(saved.id).buffer).toEqual(Buffer.from(PNG_BYTES));
   });
 
   it('save：非法 mime / 空内容 / 超 10MB 拒绝', () => {

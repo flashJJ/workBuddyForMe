@@ -198,6 +198,8 @@ export function createConversationService(deps: ServiceDeps) {
       checkpoints.deleteByConversation(id);
       // v4.19：清理会话级备用模型覆盖
       writeFallbackOverride(id, null);
+      // v7.70：同时清理会话级 token 预算覆盖，避免残留孤儿设置
+      overridesStore.setBudget(id, null);
     },
 
     listMessages(conversationId: string, limit?: number): Message[] {

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ALLOWED_IMAGE_MIME,
@@ -91,7 +91,12 @@ export function createAttachmentService(deps: ServiceDeps) {
       validate(input);
       const contentHash = hashBuffer(input.buffer);
       const existing = repo.findByHash(contentHash);
-      if (existing) return mapAttachment(existing);
+      if (existing) {
+        const storagePath = join(dir, attachmentStorageName(existing.id, existing.mime_type));
+        // 秒传自愈：行存在但文件缺失时补写，避免返回读不出的坏记录
+        if (!existsSync(storagePath)) writeFileSync(storagePath, input.buffer);
+        return mapAttachment(existing);
+      }
 
       const created = repo.create({
         filename: input.filename,
@@ -99,7 +104,14 @@ export function createAttachmentService(deps: ServiceDeps) {
         byteSize: input.buffer.byteLength,
         contentHash,
       });
-      writeFileSync(join(dir, attachmentStorageName(created.id, input.mimeType)), input.buffer);
+      const storagePath = join(dir, attachmentStorageName(created.id, input.mimeType));
+      try {
+        writeFileSync(storagePath, input.buffer);
+      } catch (error) {
+        repo.remove(created.id);
+        rmSync(storagePath, { force: true });
+        throw error;
+      }
       return mapAttachment(created);
     },
 

@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { describe, expect, it, vi } from 'vitest';
 import { applyMigrations } from '../../migrations/runner';
 import { createScheduledTaskRepository } from './scheduled-task-repo';
-import type { ScheduledTaskCreateInput } from '@wbfm/shared/schemas';
+import type { ScheduledTaskCreateInput, ScheduledTaskView } from '@wbfm/shared/schemas';
 
 const NOW = Date.UTC(2026, 9, 14, 1, 0, 0); // 2026-10-14 09:00 上海
 
@@ -13,13 +13,17 @@ const computeNextRunMs = vi.fn((spec: { hour: number }, fromMs: number) => {
 });
 
 function setup() {
+  let clock = NOW;
   const db = new Database(':memory:');
   applyMigrations(db);
   db.prepare(
     `INSERT INTO assistants(id,name,created_at,updated_at) VALUES('a1','助手','t','t')`,
   ).run();
-  const repo = createScheduledTaskRepository(db, { computeNextRunMs, now: () => NOW });
-  return { db, repo };
+  const repo = createScheduledTaskRepository(db, {
+    computeNextRunMs,
+    now: () => clock,
+  });
+  return { db, repo, setClock: (ms: number) => { clock = ms; } };
 }
 
 describe('scheduled-task-repo', () => {
@@ -114,6 +118,68 @@ describe('scheduled-task-repo', () => {
     const disabled = repo.setEnabled(task.id, false)!;
     expect(disabled.enabled).toBe(false);
     expect(repo.findById(task.id)).not.toBeNull();
+  });
+
+  it('停用后按当前时刻重新启用会重算 next_run_at，不立即命中旧时间', () => {
+    const { repo, setClock } = setup();
+    const task = repo.create({
+      assistantId: 'a1',
+      kind: 'daily',
+      hour: 9,
+      minute: 0,
+      timezone: 'Asia/Shanghai',
+      text: '旧提醒',
+    });
+    repo.setEnabled(task.id, false);
+    setClock(NOW + 2 * 3600_000);
+    const enabled = repo.setEnabled(task.id, true)!;
+    expect(enabled.enabled).toBe(true);
+    expect(enabled.nextRunAt).toBe(new Date(NOW + 3 * 3600_000).toISOString());
+    expect(repo.listDue(NOW + 2 * 3600_000)).toHaveLength(0);
+  });
+
+  it('启用已过期的一次性提醒被拒绝，保持停用', () => {
+    const { repo, setClock } = setup();
+    const task = repo.create({
+      assistantId: 'a1',
+      kind: 'once',
+      hour: 9,
+      minute: 0,
+      atDate: '2026-10-14',
+      timezone: 'Asia/Shanghai',
+      text: '一次性',
+    });
+    repo.setEnabled(task.id, false);
+    setClock(NOW + 2 * 3600_000);
+    computeNextRunMs.mockReturnValueOnce(null);
+    expect(() => repo.setEnabled(task.id, true)).toThrow('提醒时间已过期');
+    expect(repo.findById(task.id)!.enabled).toBe(false);
+  });
+
+  it('备份恢复重排时过期 once 自动停用，不会立即被 listDue 命中', () => {
+    const { repo } = setup();
+    const foreign: ScheduledTaskView = {
+      id: 's-expired',
+      assistantId: 'a1',
+      kind: 'once',
+      hour: 9,
+      minute: 0,
+      weekday: null,
+      atDate: '2000-01-01',
+      timezone: 'Asia/Shanghai',
+      text: '过期一次性',
+      enabled: true,
+      nextRunAt: '2000-01-01T01:00:00.000Z',
+      lastFiredAt: null,
+      payload: null,
+      createdAt: '2020-01-01T00:00:00.000Z',
+      updatedAt: '2020-01-01T00:00:00.000Z',
+    };
+    expect(repo.restoreOne(foreign)).toBe(true);
+    computeNextRunMs.mockReturnValueOnce(null);
+    expect(repo.recomputeEnabled(NOW)).toBe(0);
+    expect(repo.findById(foreign.id)!.enabled).toBe(false);
+    expect(repo.listDue(NOW)).toHaveLength(0);
   });
 
   it('restoreOne 幂等 + recomputeEnabled 重排启用行', () => {

@@ -131,6 +131,26 @@ describe('v7.12 自我人生服务', () => {
     expect(getDecisionLog(deps).entries).toHaveLength(2);
   });
 
+  it('完成落账去重日键按本地日界，跨本地午夜不合并为同一天', () => {
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'Asia/Shanghai';
+    try {
+      ensureSelfProfile(deps, { selfKey: KEY });
+      const beforeMidnight = new Date(2026, 10, 28, 23, 30, 0);
+      const afterMidnight = new Date(2026, 10, 29, 0, 30, 0);
+      expect(
+        recordLifeOutcome(deps, { actionId: 'builtin-eat', outcome: 'completed' }, { now: beforeMidnight }).memoryRecorded,
+      ).toBe(true);
+      expect(
+        recordLifeOutcome(deps, { actionId: 'builtin-eat', outcome: 'completed' }, { now: afterMidnight }).memoryRecorded,
+      ).toBe(true);
+      expect(listSelfMemories(deps, { selfKey: KEY }).memories).toHaveLength(2);
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
+  });
+
   it('每个动作完成后的口语化记忆都通过第一人称/长度门禁', () => {
     ensureSelfProfile(deps, { selfKey: KEY });
     const actionIds = [

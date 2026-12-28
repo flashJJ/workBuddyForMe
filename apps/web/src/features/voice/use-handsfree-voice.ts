@@ -157,6 +157,7 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
         signal: controller.signal,
       });
       if (!tracker.finish(turnId)) return; // stale：迟到响应丢弃
+      if (!aliveRef.current) return;
 
       const text = result.text.trim();
       if (text) {
@@ -176,7 +177,7 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
       if (tracker.isCurrent(turnId)) abortRef.current = null;
       busyRef.current = false;
       const queued = queuedRef.current;
-      if (queued) {
+      if (queued && aliveRef.current) {
         queuedRef.current = null;
         void recognize(queued);
       }
@@ -229,6 +230,9 @@ export function useHandsfreeVoice(options: HandsfreeVoiceOptions): HandsfreeVoic
     // 失去武装条件（设置里关掉 ASR / 切回 PTT）时同步取消武装，避免残留 armed 假态
     if (!canArm || !asrReady) setArmed(false);
   }, [monitorEnabled, canArm, asrReady, teardown, setArmed]);
+
+  // 组件卸载（如切换路由）时同样中止在途识别，迟到结果不得在已离开会话自动发送
+  React.useEffect(() => () => teardown(), [teardown]);
 
   const toggle = React.useCallback(() => {
     if (armedRef.current) setArmed(false);

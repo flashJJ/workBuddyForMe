@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDatabase, type DatabaseInstance } from '@wbfm/database';
+import { createDatabase, createSettingsRepository, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher, type SecretCipher } from '../../secrets/cipher';
 import { createAssistantsService } from './assistant-service';
@@ -38,5 +38,19 @@ describe('v4.18 会话 token 预算持久化', () => {
 
     expect(conversations.update(conversation.id, { tokenBudget: null }).tokenBudget).toBeNull();
     expect(conversations.tokenBudget(conversation.id)).toBeNull();
+  });
+
+  it('删除会话会清理 settings_kv 中的 tokenBudget 覆盖', () => {
+    const assistant = createAssistantsService({ db, cipher }).list()[0]!;
+    const conversations = createConversationService({ db, cipher });
+    const conversation = conversations.create(assistant.id, '删除预算测试');
+    conversations.update(conversation.id, { tokenBudget: 12_000 });
+    const settings = createSettingsRepository(db);
+    expect(settings.getJson<Record<string, number>>('conversation-token-budgets', {})[conversation.id]).toBe(12_000);
+
+    conversations.delete(conversation.id);
+    expect(
+      settings.getJson<Record<string, number>>('conversation-token-budgets', {})[conversation.id],
+    ).toBeUndefined();
   });
 });

@@ -47,7 +47,7 @@ describe('删除模型后的设置引用清理', () => {
       capabilities: ['chat'],
       contextWindow: 8192,
     });
-    settings.update({ defaultChatModelId: model.id });
+    settings.update({ defaultChatModelId: model.id, intentClassifierModelId: model.id });
     expect(settings.get().defaultChatModelId).toBe(model.id);
     return { providers, models, settings, provider, model };
   }
@@ -56,11 +56,18 @@ describe('删除模型后的设置引用清理', () => {
     const { models, settings, model } = seedModel();
     models.delete(model.id);
     expect(settings.get().defaultChatModelId).toBeNull();
+    expect(settings.get().intentClassifierModelId).toBeNull();
   });
 
   it('删除供应商后清空其模型的默认绑定', () => {
     const { providers, settings, provider } = seedModel();
     providers.delete(provider.id);
     expect(settings.get().defaultChatModelId).toBeNull();
+    expect(settings.get().intentClassifierModelId).toBeNull();
+  });
+
+  it('意图识别模型绑定不存在的模型时拒绝保存', () => {
+    const { settings } = seedModel();
+    expect(() => settings.update({ intentClassifierModelId: 'ghost-intent' })).toThrow(/意图识别模型不存在/);
   });
 });

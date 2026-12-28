@@ -76,6 +76,33 @@ describe('v5.9 关系/情绪写入自我记忆', () => {
     expect(runSelfRelationWrite(deps, { selfKey: KEY, now: T0 }).reason).toBe('daily-limit');
   });
 
+  it('每日上限按本地日界统计：东八区凌晨不把前一天关系记忆算入今天', () => {
+    const previousTz = process.env.TZ;
+    process.env.TZ = 'Asia/Shanghai';
+    try {
+      const yesterdayEvening = new Date(2026, 10, 28, 20, 0, 0).toISOString();
+      const todayEarly = new Date(2026, 10, 29, 1, 0, 0);
+      achieve('day_1', yesterdayEvening);
+      const repo = createSelfRepository(db);
+      for (let index = 0; index < SELF_RELATION_DAILY_MAX; index += 1) {
+        repo.memories.add({
+          selfKey: KEY,
+          kind: 'experience',
+          content: `昨日关系记忆 ${index}`,
+          importance: 0.7,
+          confidence: 0.85,
+          source: 'relation',
+          subjectKey: `relation:seed:${index}`,
+          occurredAt: yesterdayEvening,
+        });
+      }
+      expect(runSelfRelationWrite(deps, { selfKey: KEY, now: todayEarly }).reason).toBe('ok');
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
+  });
+
   it('跨天不重复同一里程碑（subjectKey 永久去重）', () => {
     achieve('day_1');
     expect(runSelfRelationWrite(deps, { selfKey: KEY, now: T0 }).reason).toBe('ok');
