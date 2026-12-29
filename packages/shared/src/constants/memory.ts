@@ -18,9 +18,6 @@ export const MEMORY_DUPLICATE_MAX_DISTANCE = 0.35;
 export const MEMORY_BLOCK_RESERVE_TOKENS = 2048;
 /** 单次回合提取候选记忆的上限，防止小模型输出失控（v7.13：5 → 25） */
 export const MEMORY_EXTRACT_MAX_ITEMS = 25;
-/** 重要性取值范围（模型打分） */
-export const MEMORY_IMPORTANCE_MIN = 0;
-export const MEMORY_IMPORTANCE_MAX = 1;
 
 /**
  * v2.26 P2 遗忘策略（软归档，可在管理页恢复）：
@@ -97,7 +94,6 @@ export const MEMORY_HALF_LIFE_DAYS: Record<string, number> = {
  * - 约束与置顶记忆不建边、不作为邻居（它们已固定注入）。
  */
 export const MEMORY_EDGE_SAME_SOURCE_WEIGHT = 0.8;
-export const MEMORY_EDGE_CO_TURN_WEIGHT = 0.65;
 export const MEMORY_NEIGHBOR_SEED_LIMIT = 10;
 export const MEMORY_NEIGHBOR_LIMIT = 10;
 

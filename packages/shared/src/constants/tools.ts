@@ -46,7 +46,6 @@ export const SEARCH_MAX_RESULTS_DEFAULT = 5;
 export const SEARCH_TIMEOUT_MIN_MS = 1_000;
 export const SEARCH_TIMEOUT_MAX_MS = 30_000;
 export const SEARCH_TIMEOUT_DEFAULT_MS = 10_000;
-export const SEARCH_QUERY_MAX_CHARS = 200;
 
 /**
  * 公共 SearXNG 实例预设（零配置试用）。
@@ -61,7 +60,6 @@ export const SEARCH_PUBLIC_INSTANCES = [
   { label: 'baresearch.org', endpoint: 'https://baresearch.org' },
   { label: 'search.inetol.net', endpoint: 'https://search.inetol.net' },
 ] as const;
-export type SearchPublicInstance = (typeof SEARCH_PUBLIC_INSTANCES)[number];
 
 /**
  * v0.6 MCP（Model Context Protocol）：

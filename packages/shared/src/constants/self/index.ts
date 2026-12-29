@@ -54,10 +54,6 @@ export const SELF_INITIATIVE_IGNORE_THRESHOLD = 3;
 /** 审计：每 selfKey 保留条数（v7.13：1000 → 10000） */
 export const SELF_EVENT_RETENTION = 10_000;
 
-/** 导出格式标识与版本 */
-export const SELF_EXPORT_FORMAT = 'wbfm-self-export';
-export const SELF_EXPORT_VERSION = 1;
-
 /** v5.9 导入上限与分页 */
 export const SELF_IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 export const SELF_IMPORT_MAX_MEMORIES = 500;

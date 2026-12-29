@@ -21,10 +21,5 @@ export const REUNION_WELCOME_LINE_COUNT = 4;
 export const REUNION_MISS_LINE_COUNT = 4;
 export const REUNION_LONG_MISS_LINE_COUNT = 3;
 
-/** 迎接时表情闪现保持时长（ms），结束后回到情绪融合基线表情 */
-export const REUNION_EXPRESSION_MS = 3200;
-/** 迎接字幕气泡展示时长（ms） */
-export const REUNION_LINE_MS = 3600;
-
 /** localStorage 键：跨主窗/pet 窗共享的迎接去重状态 */
 export const REUNION_STORAGE_KEY = 'wbfm.reunion.v1';

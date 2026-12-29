@@ -6,15 +6,6 @@
 /** VRM 文件体积上限（60MB） */
 export const VRM_MAX_BYTES = 60 * 1024 * 1024;
 
-/** 数据目录下 VRM 存储子目录名 */
-export const VRM_AVATARS_DIR = 'vrm-avatars';
-
-/** avatarModelId 前缀：vrm:<fileRef> 区分内置 Live2D id */
-export const VRM_AVATAR_PREFIX = 'vrm:';
-
-/** VRM 扩展名（仅 .vrm，不收 .glb/.gltf） */
-export const VRM_FILE_EXT = '.vrm';
-
 /**
  * 内置 VRM（静态资源随安装包分发，不写用户数据目录）：
  * fileRef 走 `builtin:` 前缀，vrm-session 直接解析到对应 assetPath，不经 /api/vrm-avatars。
