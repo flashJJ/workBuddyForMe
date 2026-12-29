@@ -6,4 +6,3 @@ export const WBFM_OPS_TOOL_NAMES = [
   'wbfm_preview',
   'wbfm_execute',
 ] as const;
-export type WbfmOpsToolName = (typeof WBFM_OPS_TOOL_NAMES)[number];

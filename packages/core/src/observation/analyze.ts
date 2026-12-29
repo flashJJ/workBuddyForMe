@@ -26,10 +26,6 @@ import {
 } from './vision-target';
 
 const AUDIT_PROVIDER = 'observation';
-/** 视觉失败原因集合：桌面端据此触发失败退避 */
-export const OBSERVATION_ANALYSIS_FAILURE_REASONS: ReadonlySet<string> = new Set([
-  'analysis-timeout', 'analysis-failed', 'invalid-output',
-]);
 
 export interface ObservationVisionInvokeInput {
   system: string;

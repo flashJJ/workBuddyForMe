@@ -207,10 +207,3 @@ export const PET_PERFORM_TOOLS: Tool[] = [
   petConfigTool,
   petApproachTool,
 ];
-
-/** 自动注入对话工具表（不覆盖显式白名单） */
-export function injectPetTools(map: Map<string, Tool>): void {
-  for (const tool of PET_PERFORM_TOOLS) {
-    if (!map.has(tool.name)) map.set(tool.name, tool);
-  }
-}

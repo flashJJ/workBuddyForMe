@@ -14,7 +14,6 @@ export {
 } from './prompt';
 export { buildFallbackScene, buildVisionScene, type ObservationSceneBase } from './scene';
 export {
-  OBSERVATION_ANALYSIS_FAILURE_REASONS,
   createObservationAnalyzer,
   type ObservationAnalyzer,
   type ObservationAnalyzerOptions,
