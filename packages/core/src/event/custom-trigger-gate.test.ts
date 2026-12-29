@@ -32,14 +32,29 @@ describe('自定义触发器纯函数', () => {
     expect(matchTrigger('  辛苦 了 ', trigger({ phrases: [' 辛苦了 '] }))).toBe(false);
   });
 
-  it('isWithinHourWindow：跨夜窗口', () => {
+  it('isWithinHourWindow：跨夜窗口（闭区间）', () => {
     expect(isWithinHourWindow(23, 22, 6)).toBe(true);
     expect(isWithinHourWindow(5, 22, 6)).toBe(true);
+    expect(isWithinHourWindow(22, 22, 6)).toBe(true);
+    expect(isWithinHourWindow(6, 22, 6)).toBe(true);
+    expect(isWithinHourWindow(21, 22, 6)).toBe(false);
+    expect(isWithinHourWindow(7, 22, 6)).toBe(false);
     expect(isWithinHourWindow(12, 22, 6)).toBe(false);
     expect(isWithinHourWindow(9, 9, 18)).toBe(true);
+    expect(isWithinHourWindow(18, 9, 18)).toBe(true);
+    expect(isWithinHourWindow(8, 9, 18)).toBe(false);
     expect(isWithinHourWindow(19, 9, 18)).toBe(false);
     // start===end 全天
     expect(isWithinHourWindow(3, 8, 8)).toBe(true);
+  });
+
+  it('v7.70 边界防护：默认 0–23 闭区间覆盖全天（含 0 点与 23 点），不吞 23 点', () => {
+    for (let hour = 0; hour <= 23; hour += 1) {
+      expect(isWithinHourWindow(hour, 0, 23)).toBe(true);
+    }
+    expect(isWithinHourWindow(24, 0, 23)).toBe(false);
+    const gate = new CustomTriggerGate({ now: () => 1_000_000 });
+    expect(gate.admit(trigger({ startHour: 0, endHour: 23 }), { text: '辛苦了', hour: 23, intimacy: 0 })).toBe(true);
   });
 
   it('meetsIntimacy：门槛比较', () => {

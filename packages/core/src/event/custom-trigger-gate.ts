@@ -26,7 +26,11 @@ export function matchTrigger(text: string, trigger: Pick<EventTriggerView, 'phra
 
 /**
  * 有效时段判定（本地小时，24h 制）。
- * start===end 视为全天；start>end 为跨夜窗口（如 22→6：hour>=22 或 hour<6）。
+ * 语义为**闭区间（含两端点）**：schema 默认 0–23 必须覆盖全天 23 点，
+ * 因此不能改成半开 [start, end)（否则默认配置会吞掉 23 点）；
+ * 23 表示覆盖到 23:59。start===end 视为全天；start>end 为跨夜闭区间
+ * （如 22→6：hour>=22 或 hour<=6，两端 22 点/6 点均含）。
+ * v7.70：此边界语义经产品确认保持不变，仅补注释与边界回归（见 custom-trigger-gate.test.ts）。
  */
 export function isWithinHourWindow(hour: number, startHour: number, endHour: number): boolean {
   if (startHour === endHour) return true;

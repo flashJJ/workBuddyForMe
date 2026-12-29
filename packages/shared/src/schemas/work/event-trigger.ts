@@ -48,7 +48,10 @@ export const eventTriggerCreateSchema = z.object({
   eventId: eventIdSchema,
   phrases: phrasesSchema,
   cooldownMs: cooldownSchema.default(30 * 60_000),
-  /** 有效时段（含跨夜：start>end 表示跨 24:00） */
+  /**
+   * 有效时段（本地小时，闭区间含两端点；默认 0–23 覆盖全天，23 表示覆盖到 23:59）。
+   * 跨夜：start>end 表示跨 24:00 闭区间（如 22→6 含 22 点与 6 点）。
+   */
   startHour: hourSchema.default(0),
   endHour: hourSchema.default(23),
   maxPerDay: maxPerDaySchema.default(3),
