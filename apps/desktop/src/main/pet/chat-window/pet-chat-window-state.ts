@@ -22,6 +22,8 @@ export interface PetChatWorkArea {
   y: number;
   width: number;
   height: number;
+  /** v7.70：主屏标记（Electron getAllDisplays 顺序不保证，不能默认 areas[0] 是主屏） */
+  isPrimary?: boolean;
 }
 
 const PET_CHAT_WINDOW_FILE = 'pet-chat-window.json';
@@ -78,18 +80,25 @@ export function resolvePetChatWindowBounds(
   anchor: PetChatWindowBounds | null,
 ): PetChatWindowBounds {
   const areas = displays.length > 0 ? displays : [FALLBACK_AREA];
-  const primary = areas[0]!;
   const saved = state?.bounds;
-  const width = clampDimension(saved?.width, PET_CHAT_WINDOW_DEFAULT_WIDTH, PET_CHAT_WINDOW_MIN_WIDTH, primary.width);
-  const height = clampDimension(saved?.height, PET_CHAT_WINDOW_DEFAULT_HEIGHT, PET_CHAT_WINDOW_MIN_HEIGHT, primary.height);
 
   if (saved && isVisible(saved, areas)) {
+    // v7.70：按窗口所在显示器的工作区夹取尺寸，避免副屏大窗被主屏尺寸截断
     const area = pickArea(areas, saved.x + saved.width / 2, saved.y + saved.height / 2);
-    return { width, height, x: clampRounded(saved.x, area.x, area.x + area.width - width), y: clampRounded(saved.y, area.y, area.y + area.height - height) };
+    const width = clampDimension(saved.width, PET_CHAT_WINDOW_DEFAULT_WIDTH, PET_CHAT_WINDOW_MIN_WIDTH, area.width);
+    const height = clampDimension(saved.height, PET_CHAT_WINDOW_DEFAULT_HEIGHT, PET_CHAT_WINDOW_MIN_HEIGHT, area.height);
+    return {
+      width,
+      height,
+      x: clampRounded(saved.x, area.x, area.x + area.width - width),
+      y: clampRounded(saved.y, area.y, area.y + area.height - height),
+    };
   }
 
   if (anchor) {
     const area = pickArea(areas, anchor.x + anchor.width / 2, anchor.y + anchor.height / 2);
+    const width = clampDimension(saved?.width, PET_CHAT_WINDOW_DEFAULT_WIDTH, PET_CHAT_WINDOW_MIN_WIDTH, area.width);
+    const height = clampDimension(saved?.height, PET_CHAT_WINDOW_DEFAULT_HEIGHT, PET_CHAT_WINDOW_MIN_HEIGHT, area.height);
     const right = anchor.x + anchor.width + EDGE_GAP;
     const left = anchor.x - width - EDGE_GAP;
     const x = right + width <= area.x + area.width ? right : left >= area.x ? left : area.x + area.width - width;
@@ -103,7 +112,8 @@ export function resolvePetChatWindowBounds(
 export function defaultPetChatWindowBounds(
   displays: readonly PetChatWorkArea[],
 ): PetChatWindowBounds {
-  const primary = displays.length > 0 ? displays[0]! : FALLBACK_AREA;
+  const areas = displays.length > 0 ? displays : [FALLBACK_AREA];
+  const primary = primaryArea(areas);
   const width = clampDimension(undefined, PET_CHAT_WINDOW_DEFAULT_WIDTH, PET_CHAT_WINDOW_MIN_WIDTH, primary.width);
   const height = clampDimension(undefined, PET_CHAT_WINDOW_DEFAULT_HEIGHT, PET_CHAT_WINDOW_MIN_HEIGHT, primary.height);
   return {
@@ -141,12 +151,16 @@ function isVisible(bounds: PetChatWindowBounds, areas: readonly PetChatWorkArea[
   });
 }
 
+function primaryArea(areas: readonly PetChatWorkArea[]): PetChatWorkArea {
+  return areas.find((area) => area.isPrimary) ?? areas[0]!;
+}
+
 /** 点所在工作区；都不包含时回落到主工作区 */
 function pickArea(areas: readonly PetChatWorkArea[], x: number, y: number): PetChatWorkArea {
   return (
     areas.find(
       (area) => x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height,
-    ) ?? areas[0]!
+    ) ?? primaryArea(areas)
   );
 }
 

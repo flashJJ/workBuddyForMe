@@ -32,22 +32,47 @@ const MIN_VISIBLE_PX = 80;
 /**
  * 显示器变更（拔掉扩展屏/改分辨率）后，持久化的 x/y 可能落在屏幕外。
  * 这种状态必须丢弃坐标交给系统居中，否则用户会看到「应用启动了但没有窗口」。
+ * v7.70：大屏保存的宽高超过当前显示器时同步夹到工作区，并把仍可见窗口的位置夹回屏内，
+ * 避免坐标可见但尺寸/底部控件越界。
  */
 export function ensureVisibleWindowState(
   state: WindowState,
   displays: readonly DisplayWorkArea[],
 ): WindowState {
-  if (state.x === undefined || state.y === undefined || displays.length === 0) return state;
-  const x = state.x;
-  const y = state.y;
-  const visible = displays.some((area) => {
-    const overlapX = Math.min(x + state.width, area.x + area.width) - Math.max(x, area.x);
-    const overlapY = Math.min(y + state.height, area.y + area.height) - Math.max(y, area.y);
-    return overlapX >= MIN_VISIBLE_PX && overlapY >= MIN_VISIBLE_PX;
-  });
-  if (visible) return state;
-  const { x: _x, y: _y, ...rest } = state;
-  return rest;
+  if (displays.length === 0) return state;
+  const largest = displays.reduce((best, area) =>
+    area.width * area.height > best.width * best.height ? area : best,
+  );
+  let area = largest;
+  const hasCoords = state.x !== undefined && state.y !== undefined;
+  let visible = false;
+  if (hasCoords) {
+    let bestOverlap = 0;
+    for (const candidate of displays) {
+      const overlapX =
+        Math.min(state.x! + state.width, candidate.x + candidate.width) - Math.max(state.x!, candidate.x);
+      const overlapY =
+        Math.min(state.y! + state.height, candidate.y + candidate.height) - Math.max(state.y!, candidate.y);
+      if (overlapX >= MIN_VISIBLE_PX && overlapY >= MIN_VISIBLE_PX) {
+        const overlap = overlapX * overlapY;
+        if (!visible || overlap > bestOverlap) {
+          visible = true;
+          bestOverlap = overlap;
+          area = candidate;
+        }
+      }
+    }
+  }
+  const width = Math.min(state.width, area.width);
+  const height = Math.min(state.height, area.height);
+  if (!hasCoords || !visible) {
+    const { x: _x, y: _y, ...rest } = state;
+    return { ...rest, width, height };
+  }
+  const x = Math.max(area.x, Math.min(state.x!, area.x + area.width - width));
+  const y = Math.max(area.y, Math.min(state.y!, area.y + area.height - height));
+  if (width === state.width && height === state.height && x === state.x && y === state.y) return state;
+  return { ...state, x, y, width, height };
 }
 
 /** 读取上次窗口位置/尺寸；损坏或缺省回退默认值，过小尺寸抬到最小值 */

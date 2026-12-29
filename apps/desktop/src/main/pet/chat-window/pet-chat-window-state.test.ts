@@ -82,6 +82,24 @@ describe('v6.4 M1：私聊窗位置夹取', () => {
       y: 200,
     });
   });
+
+  it('v7.70：副屏保存的大尺寸按副屏夹取，不被主屏尺寸截断', () => {
+    const smallPrimary: PetChatWorkArea = { x: 0, y: 0, width: 1366, height: 768, isPrimary: true };
+    const bigSecondary: PetChatWorkArea = { x: 1366, y: 0, width: 2560, height: 1440 };
+    const bounds = resolvePetChatWindowBounds(saved(1400, 200, 1500, 1000), [smallPrimary, bigSecondary], null);
+    expect(bounds).toEqual({ x: 1400, y: 200, width: 1500, height: 1000 });
+  });
+
+  it('v7.70：默认位置按带主屏标记的工作区计算，不依赖 displays 顺序', () => {
+    const smallPrimary: PetChatWorkArea = { x: 0, y: 0, width: 1366, height: 768, isPrimary: true };
+    const bigSecondary: PetChatWorkArea = { x: 1366, y: 0, width: 2560, height: 1440 };
+    expect(defaultPetChatWindowBounds([bigSecondary, smallPrimary])).toEqual({
+      width: 420,
+      height: 640,
+      x: 1366 - 420 - 24,
+      y: Math.round((768 - 640) / 2),
+    });
+  });
 });
 
 describe('v6.5 M2：窗口状态 v2 读写', () => {

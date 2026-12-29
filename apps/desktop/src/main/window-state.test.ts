@@ -54,4 +54,23 @@ describe('ensureVisibleWindowState（显示器变更后的离屏兜底）', () =
     const state = { x: 10, y: 10, width: 1280, height: 800 };
     expect(ensureVisibleWindowState(state, [])).toEqual(state);
   });
+
+  it('v7.70：大屏保存的窗口换小屏后宽高与位置夹回工作区', () => {
+    const small = { x: 0, y: 0, width: 1366, height: 768 };
+    const state = { x: 100, y: 50, width: 1800, height: 1100 };
+    expect(ensureVisibleWindowState(state, [small])).toEqual({
+      x: 0,
+      y: 0,
+      width: 1366,
+      height: 768,
+    });
+  });
+
+  it('v7.70：无坐标的历史超尺寸也夹到当前显示器尺寸', () => {
+    const small = { x: 0, y: 0, width: 1366, height: 768 };
+    expect(ensureVisibleWindowState({ width: 1800, height: 1100 }, [small])).toEqual({
+      width: 1366,
+      height: 768,
+    });
+  });
 });

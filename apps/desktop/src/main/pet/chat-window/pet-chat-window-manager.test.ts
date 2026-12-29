@@ -134,6 +134,15 @@ describe('v6.5 M2：窗口驻留', () => {
     expect(readState(dir).openOnLaunch).toBe(false);
   });
 
+  it('v7.70：退出准备后主窗级联 close 不覆盖 openOnLaunch=true', async () => {
+    const { manager, dir } = createManager();
+    await manager.open();
+    manager.prepareQuit();
+    expect(readState(dir).openOnLaunch).toBe(true);
+    manager.close();
+    expect(readState(dir).openOnLaunch).toBe(true);
+  });
+
   it('restoreOnLaunch 仅在上次开着时打开', async () => {
     const closedDir = tempDir();
     writeState(closedDir, { openOnLaunch: false });

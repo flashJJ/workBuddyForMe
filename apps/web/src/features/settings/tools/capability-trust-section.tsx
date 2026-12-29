@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { localDayLabel } from '@/lib/utils/display';
 import { useSettings, useUpdateSettings } from '@/lib/hooks/provider';
 
 const INPUT = 'h-9 w-full rounded-md border bg-ui-control px-2 text-sm';
@@ -118,7 +119,7 @@ export function CapabilityTrustSection() {
             >
               <Badge variant="outline">{key.id}</Badge>
               <span className="font-medium">{key.label}</span>
-              <span className="text-muted-foreground">{key.createdAt.slice(0, 10)}</span>
+              <span className="text-muted-foreground">{localDayLabel(key.createdAt)}</span>
               <Button
                 size="sm"
                 variant="outline"

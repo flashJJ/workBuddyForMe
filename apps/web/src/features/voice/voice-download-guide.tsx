@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { SimpleSelect } from '@/components/ui/simple-select';
 import { apiGet } from '@/lib/api/client';
+import { joinDisplayPath } from '@/lib/utils/display';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useVoiceSettings } from './use-voice-settings';
 import { useVoiceModelDownloads } from './settings/use-voice-model-downloads';
@@ -126,7 +127,7 @@ export function VoiceDownloadGuide() {
 
       <p className="text-xs text-muted-foreground" data-testid="voice-quickstart-disk">
         {t('voice.quickStart.download.diskLine', {
-          path: dataDir ? `${dataDir}\\models\\voice` : t('voice.storage.dirDefault'),
+          path: dataDir ? joinDisplayPath(dataDir, 'models', 'voice') : t('voice.storage.dirDefault'),
         })}
       </p>
       {/* T4：如实声明半双工边界，不假装全双工 */}

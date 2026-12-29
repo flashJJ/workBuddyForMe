@@ -186,8 +186,13 @@ export function revealMainWindow(win: BrowserWindow, userDataDir: string): void 
   win.show();
 }
 
-/** 采集当前窗口几何用于退出前持久化 */
+/** 采集当前窗口几何用于退出前持久化（最大化/最小化时保存还原后的普通 bounds） */
 export function captureWindowState(win: BrowserWindow): WindowState {
-  const bounds = win.getBounds();
-  return { ...bounds, maximized: win.isMaximized() };
+  const maximized = win.isMaximized();
+  const minimized = typeof win.isMinimized === 'function' ? win.isMinimized() : false;
+  const bounds =
+    (maximized || minimized) && typeof win.getNormalBounds === 'function'
+      ? win.getNormalBounds()
+      : win.getBounds();
+  return { ...bounds, maximized };
 }

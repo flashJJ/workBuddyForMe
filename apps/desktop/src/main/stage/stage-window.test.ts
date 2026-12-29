@@ -79,6 +79,19 @@ describe('v1.9 舞台窗选项', () => {
     expect(opts).toMatchObject(bounds);
   });
 
+  it('v7.70：历史 bounds 尺寸大于当前显示器时夹到工作区并夹回屏内', () => {
+    const small = { id: 1, workArea: { x: 0, y: 0, width: 1366, height: 768 } };
+    m.getPrimaryDisplay.mockReturnValue(small);
+    m.getAllDisplays.mockReturnValue([small]);
+    const opts = buildStageWindowOptions(null, false, {
+      x: 100,
+      y: 50,
+      width: 1800,
+      height: 1100,
+    });
+    expect(opts).toMatchObject({ x: 0, y: 0, width: 1366, height: 768 });
+  });
+
   it('历史 bounds 落在已移除的扩展屏上时回落主屏居中', () => {
     const opts = buildStageWindowOptions(null, false, {
       x: 3000,

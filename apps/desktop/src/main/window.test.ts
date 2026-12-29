@@ -38,7 +38,7 @@ vi.mock('electron', () => ({
 }));
 
 import {
-  buildWindowOptions, createMainWindow, registerWindowRoleIpc,
+  buildWindowOptions, captureWindowState, createMainWindow, registerWindowRoleIpc,
   resolveAppWindowRole, resolveWindowIcon,
 } from './window';
 
@@ -200,6 +200,37 @@ describe('v7.64 真机修复：主窗标题栏融入主题', () => {
     expect(mocks.nativeTheme.themeSource).toBe('dark');
     theme!({ sender: 'main' }, 'neon');
     expect(mocks.nativeTheme.themeSource).toBe('dark');
+  });
+});
+
+describe('captureWindowState', () => {
+  it('v7.70：最大化或最小化时保存普通窗口 bounds，不把最大化矩形写入常规尺寸', () => {
+    const maximizedWin = {
+      isMaximized: () => true,
+      isMinimized: () => false,
+      getBounds: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+      getNormalBounds: () => ({ x: 120, y: 80, width: 1280, height: 800 }),
+    } as unknown as Parameters<typeof captureWindowState>[0];
+    expect(captureWindowState(maximizedWin)).toEqual({
+      x: 120,
+      y: 80,
+      width: 1280,
+      height: 800,
+      maximized: true,
+    });
+
+    const normalWin = {
+      isMaximized: () => false,
+      isMinimized: () => false,
+      getBounds: () => ({ x: 10, y: 20, width: 1300, height: 820 }),
+    } as unknown as Parameters<typeof captureWindowState>[0];
+    expect(captureWindowState(normalWin)).toEqual({
+      x: 10,
+      y: 20,
+      width: 1300,
+      height: 820,
+      maximized: false,
+    });
   });
 });
 

@@ -7,6 +7,7 @@ import { API } from '@/lib/api/endpoints';
 import { useToast } from '@/components/common/toast';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { localDayLabel } from '@/lib/utils/display';
 
 interface ArtifactItem {
   id: string;
@@ -144,7 +145,7 @@ export function ArtifactPackPanel() {
                   <span className="min-w-0 flex-1 truncate">{item.filename}</span>
                   <span className="shrink-0 text-muted-foreground">{formatBytes(item.byteSize, { maxUnit: 'MB' })}</span>
                   <span className="shrink-0 text-muted-foreground">
-                    {item.createdAt.slice(0, 10)}
+                    {localDayLabel(item.createdAt)}
                   </span>
                 </label>
               </li>

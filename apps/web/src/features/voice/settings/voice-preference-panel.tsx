@@ -19,6 +19,7 @@ import { useI18n } from '@/lib/i18n/use-i18n';
 import { usePanelVisible } from '@/lib/ui/panel-visibility';
 import { ApiClientError } from '@/lib/api/client';
 import { apiGet } from '@/lib/api/client';
+import { joinDisplayPath } from '@/lib/utils/display';
 
 const HF_MIRROR = 'https://hf-mirror.com';
 const HF_OFFICIAL = 'https://huggingface.co';
@@ -158,7 +159,7 @@ function StorageSection() {
         />
         <p className="text-xs text-muted-foreground">
           {t('voice.storage.dirHint', {
-            path: dataDir ? `${dataDir}\\models\\voice` : t('voice.storage.dirDefault'),
+            path: dataDir ? joinDisplayPath(dataDir, 'models', 'voice') : t('voice.storage.dirDefault'),
           })}
         </p>
       </div>

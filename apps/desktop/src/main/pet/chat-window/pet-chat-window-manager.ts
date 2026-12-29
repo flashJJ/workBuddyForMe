@@ -109,9 +109,9 @@ export class PetChatWindowManager {
     }
   }
 
-  /** 只关闭私聊窗：不退出应用、不关闭桌宠；关闭即表示下次不再自动恢复 */
+  /** 只关闭私聊窗：不退出应用、不关闭桌宠；关闭即表示下次不再自动恢复（退出流程不覆盖 openOnLaunch） */
   close(): void {
-    this.residency.persist(false);
+    if (!this.quitting) this.residency.persist(false);
     const win = this.win;
     if (!win || win.isDestroyed()) return;
     win.close();
@@ -233,7 +233,12 @@ export class PetChatWindowManager {
 
   private workAreas(): PetChatWorkArea[] {
     if (this.deps.getWorkAreas) return this.deps.getWorkAreas();
-    return screen.getAllDisplays().map((display) => display.workArea);
+    // v7.70：标记主屏，避免 getAllDisplays 顺序不保证时把副屏当主屏夹取
+    const primaryId = screen.getPrimaryDisplay?.()?.id;
+    return screen.getAllDisplays().map((display) => ({
+      ...display.workArea,
+      ...(display.id === primaryId ? { isPrimary: true } : {}),
+    }));
   }
 
   /** 主窗关闭时级联关闭私聊窗，保证 window-all-closed 能退出 */
