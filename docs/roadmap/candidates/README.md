@@ -20,7 +20,7 @@
 
 > 候选 20「验收补证、工程债首批与桌宠尺寸/窗口修复」已于 2026-12-22 排期 v7.22，并随 `v7.22.0` 发布（2026-12-23；[来源方案](../scheduled/v7.22-20-acceptance-debt-and-pet-sizing.md) · 正式方案），不再列于未排期表。
 >
-> 候选 26「冗余代码与结构治理整改计划」已于 2026-12-26 排期 v7.35（整改先行；[来源方案](../scheduled/v7.35-26-code-redundancy-and-structure-cleanup.md) · [v7.35 计划](../../plan/v7.35/README.md)），不再列于未排期表。
+> 候选 26「冗余代码与结构治理整改计划」已于 2026-12-26 排期 v7.35（整改先行；[来源方案](../scheduled/v7.35-26-code-redundancy-and-structure-cleanup.md) · v7.35 计划），不再列于未排期表。
 >
 > 候选 21–25（来自 550W-MOSS-Live 代码调研 P0 借鉴项）已于 2026-12-26 直接排期并归档至 `scheduled/`，未在 `candidates/` 保留未排期副本；因 v7.35 整改前置，整体顺延一版：21/22 → v7.36（[21](../scheduled/v7.36-21-evidence-based-completion.md) · [22](../scheduled/v7.36-22-session-capability-binding.md)）；23/24/25 → v7.37（[23](../scheduled/v7.37-23-unified-task-control-intents.md) · [24](../scheduled/v7.37-24-active-run-progress-block.md) · [25](../scheduled/v7.37-25-persona-task-ownership.md)）。
 >
@@ -28,27 +28,27 @@
 >
 > 候选 30–32（550W-MOSS-Live 代码调研最后三项 P1 借鉴项 K5/K6/K12）已于 2026-12-26 直接排期至 v7.39 并实现（待发布）：[30](../scheduled/v7.39-30-desktop-mode-and-ownership.md)（三模式状态机与桌面让出）· [31](../scheduled/v7.39-31-standby-privacy-gate.md)（待机隐私门与静默待机可见化）· [32](../scheduled/v7.39-32-owned-stop-cleanup.md)（按所有权停止清理与重载恢复边界）。
 >
-> 候选 33「项目化对话布局（方案 A：Project 实体、会话归属与项目分组侧栏）」已于 2026-12-26 排期至 v7.40 并完成 M0–M4（待发布）：[v7.40-33](../scheduled/v7.40-33-project-workspace-layout.md) · [v7.40 方案](../../plan/v7.40/README.md)。
+> 候选 33「项目化对话布局（方案 A：Project 实体、会话归属与项目分组侧栏）」已于 2026-12-26 排期至 v7.40 并完成 M0–M4（待发布）：[v7.40-33](../scheduled/v7.40-33-project-workspace-layout.md) · v7.40 方案。
 >
-> 候选 34「项目成册·深化（侧栏运行态与交互、历史会话批量归入、全局搜索按项目）」已于 2026-12-26 排期至 v7.41 并完成 M0–M3（待发布）：[v7.41-34](../scheduled/v7.41-34-project-workspace-deepening.md) · [v7.41 方案](../../plan/v7.41/README.md)。
+> 候选 34「项目成册·深化（侧栏运行态与交互、历史会话批量归入、全局搜索按项目）」已于 2026-12-26 排期至 v7.41 并完成 M0–M3（待发布）：[v7.41-34](../scheduled/v7.41-34-project-workspace-deepening.md) · v7.41 方案。
 >
-> 候选 35「项目工作目录绑定（显式绑定、上下文可见与零授权边界）」已于 2026-12-26 排期至 v7.42 并完成 M0–M3（待发布）：[v7.42-35](../scheduled/v7.42-35-project-working-directory.md) · [v7.42 方案](../../plan/v7.42/README.md)。
+> 候选 35「项目工作目录绑定（显式绑定、上下文可见与零授权边界）」已于 2026-12-26 排期至 v7.42 并完成 M0–M3（待发布）：[v7.42-35](../scheduled/v7.42-35-project-working-directory.md) · v7.42 方案。
 >
-> 候选 36「项目智能归类（AI 只读建议、显式采纳与新建草稿）」已于 2026-12-27 排期至 v7.43 并完成 M0–M3（待发布）：[v7.43-36](../scheduled/v7.43-36-project-ai-suggestion.md) · [v7.43 方案](../../plan/v7.43/README.md)。
+> 候选 36「项目智能归类（AI 只读建议、显式采纳与新建草稿）」已于 2026-12-27 排期至 v7.43 并完成 M0–M3（待发布）：[v7.43-36](../scheduled/v7.43-36-project-ai-suggestion.md) · v7.43 方案。
 >
-> 候选 37「项目模板（内置预设与新建表单预填）」已于 2026-12-27 排期至 v7.44 并完成 M0–M1（待发布）：[v7.44-37](../scheduled/v7.44-37-project-templates.md) · [v7.44 方案](../../plan/v7.44/README.md)。
+> 候选 37「项目模板（内置预设与新建表单预填）」已于 2026-12-27 排期至 v7.44 并完成 M0–M1（待发布）：[v7.44-37](../scheduled/v7.44-37-project-templates.md) · v7.44 方案。
 >
-> 候选 38「项目概览（只读工作台与上下文聚合）」已于 2026-12-27 排期至 v7.45 并完成 M0–M1（待发布）：[v7.45-38](../scheduled/v7.45-38-project-overview.md) · [v7.45 方案](../../plan/v7.45/README.md)。
+> 候选 38「项目概览（只读工作台与上下文聚合）」已于 2026-12-27 排期至 v7.45 并完成 M0–M1（待发布）：[v7.45-38](../scheduled/v7.45-38-project-overview.md) · v7.45 方案。
 >
-> 候选 39「工作目录 V2（只读顶层条目预览）」已于 2026-12-27 排期至 v7.46 并完成 M0–M1（待发布）：[v7.46-39](../scheduled/v7.46-39-working-directory-preview.md) · [v7.46 方案](../../plan/v7.46/README.md)。
+> 候选 39「工作目录 V2（只读顶层条目预览）」已于 2026-12-27 排期至 v7.46 并完成 M0–M1（待发布）：[v7.46-39](../scheduled/v7.46-39-working-directory-preview.md) · v7.46 方案。
 >
-> 候选 40「批量项目建议（未分组会话只读建议清单）」已于 2026-12-27 排期至 v7.47 并完成 M0–M1（待发布）：[v7.47-40](../scheduled/v7.47-40-batch-project-suggestions.md) · [v7.47 方案](../../plan/v7.47/README.md)。
+> 候选 40「批量项目建议（未分组会话只读建议清单）」已于 2026-12-27 排期至 v7.47 并完成 M0–M1（待发布）：[v7.47-40](../scheduled/v7.47-40-batch-project-suggestions.md) · v7.47 方案。
 >
-> 候选 41「热点文件清零（5 个 260+ 预警文件行为保持拆分）」已于 2026-12-27 排期至 v7.48 并完成 M0–M1（待发布）：[v7.48-41](../scheduled/v7.48-41-hotspot-file-splitting.md) · [v7.48 方案](../../plan/v7.48/README.md)。
+> 候选 41「热点文件清零（5 个 260+ 预警文件行为保持拆分）」已于 2026-12-27 排期至 v7.48 并完成 M0–M1（待发布）：[v7.48-41](../scheduled/v7.48-41-hotspot-file-splitting.md) · v7.48 方案。
 >
-> 候选 42「工作目录 V3（显式勾选导入知识库）」已于 2026-12-27 排期至 v7.49 并完成 M0–M1（待发布）：[v7.49-42](../scheduled/v7.49-42-working-directory-knowledge-import.md) · [v7.49 方案](../../plan/v7.49/README.md)。
+> 候选 42「工作目录 V3（显式勾选导入知识库）」已于 2026-12-27 排期至 v7.49 并完成 M0–M1（待发布）：[v7.49-42](../scheduled/v7.49-42-working-directory-knowledge-import.md) · v7.49 方案。
 >
-> 候选 43「工作目录 V4（顶层文本文件只读预览）」已于 2026-12-27 排期至 v7.50 并完成 M0–M1（待发布）：[v7.50-43](../scheduled/v7.50-43-working-directory-file-preview.md) · [v7.50 方案](../../plan/v7.50/README.md)。
+> 候选 43「工作目录 V4（顶层文本文件只读预览）」已于 2026-12-27 排期至 v7.50 并完成 M0–M1（待发布）：[v7.50-43](../scheduled/v7.50-43-working-directory-file-preview.md) · v7.50 方案。
 >
 > 候选 44–47 已于 2026-12-27 排期为收敛治理四连版本 v7.52–v7.55（待开工；含全局默认层/三态继承/有效能力视图建议）：[收敛审计](../convergence-audit-v7.52-v7.55.md) · [v7.52-44](../scheduled/v7.52-44-effective-context-convergence.md) · [v7.53-45](../scheduled/v7.53-45-capability-scope-effective-view.md) · [v7.54-46](../scheduled/v7.54-46-multi-context-contract.md) · [v7.55-47](../scheduled/v7.55-47-binding-lifecycle-convergence.md)。
 >

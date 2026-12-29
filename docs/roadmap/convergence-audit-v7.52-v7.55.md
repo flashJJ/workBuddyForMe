@@ -49,10 +49,10 @@
 
 | 版本 | 主题 | 覆盖审计项 | 来源候选 | 依赖 |
 |---|---|---|---|---|
-| [v7.52](../plan/v7.52/README.md) | 有效语境与全局默认层：有效知识库/项目上下文单一解析 + 全局默认与显式三态 + 桌宠投影前移 + UI 同源 | A-01、A-02、B-02、D-01（上下文/知识库部分） | [候选 44](scheduled/v7.52-44-effective-context-convergence.md) | 无，先行 |
-| [v7.53](../plan/v7.53/README.md) | 能力作用域与有效能力视图：全局技能/MCP/工具默认 + 助手/项目收紧 + 三态继承 + EffectiveCapabilityView 原因 + 能力指纹 + 知识库工具派生 | B-01、D-01（执行能力部分）、D-02 | [候选 45](scheduled/v7.53-45-capability-scope-effective-view.md) | 依赖 v7.52 的统一解析结果 |
-| [v7.54](../plan/v7.54/README.md) | 多语境契约与任务/工作流接线：work/pet/task/meeting/collab 矩阵 + 任务知识库/模型/项目约定接线 + 模型生效口径 | A-03、B-03、B-04 | [候选 46](scheduled/v7.54-46-multi-context-contract.md) | 依赖 v7.52/v7.53 |
-| [v7.55](../plan/v7.55/README.md) | 绑定生命周期与引用完整性：全局默认/助手/项目/工作流/会议引用清理、悬空策略、备份恢复归一 | C-01、C-02、C-03、C-04、D-01（生命周期部分） | [候选 47](scheduled/v7.55-47-binding-lifecycle-convergence.md) | 依赖前三版读写路径收敛 |
+| v7.52 | 有效语境与全局默认层：有效知识库/项目上下文单一解析 + 全局默认与显式三态 + 桌宠投影前移 + UI 同源 | A-01、A-02、B-02、D-01（上下文/知识库部分） | [候选 44](scheduled/v7.52-44-effective-context-convergence.md) | 无，先行 |
+| v7.53 | 能力作用域与有效能力视图：全局技能/MCP/工具默认 + 助手/项目收紧 + 三态继承 + EffectiveCapabilityView 原因 + 能力指纹 + 知识库工具派生 | B-01、D-01（执行能力部分）、D-02 | [候选 45](scheduled/v7.53-45-capability-scope-effective-view.md) | 依赖 v7.52 的统一解析结果 |
+| v7.54 | 多语境契约与任务/工作流接线：work/pet/task/meeting/collab 矩阵 + 任务知识库/模型/项目约定接线 + 模型生效口径 | A-03、B-03、B-04 | [候选 46](scheduled/v7.54-46-multi-context-contract.md) | 依赖 v7.52/v7.53 |
+| v7.55 | 绑定生命周期与引用完整性：全局默认/助手/项目/工作流/会议引用清理、悬空策略、备份恢复归一 | C-01、C-02、C-03、C-04、D-01（生命周期部分） | [候选 47](scheduled/v7.55-47-binding-lifecycle-convergence.md) | 依赖前三版读写路径收敛 |
 
 ## 5. 收敛原则与验收总目标
 
@@ -68,8 +68,8 @@
 
 | 版本 | 主题 | 覆盖能力 | 来源候选 |
 |---|---|---|---|
-| [v7.56](../plan/v7.56/README.md) | WBFM Ops 控制面地基与桌宠指挥模式（只读诊断） | 命令注册表唯一事实源、`wbfm_help/describe/explain` 稳定工具面、桌宠指挥/私聊边界、审计骨架 | [候选 48](scheduled/v7.56-48-wbfm-ops-control-plane.md) |
-| [v7.57](../plan/v7.57/README.md) | WBFM Ops 安全写入与确认卡 | `wbfm_preview/execute`、确认令牌、高频项目/助手/知识库/工作目录导入/任务命令、幂等/审计/可撤销 | [候选 49](scheduled/v7.57-49-wbfm-ops-safe-write.md) |
-| [v7.58](../plan/v7.58/README.md) | WBFM Ops 配置、复合场景与 MCP 外显 | 全局默认/三态/模型/MCP/技能配置命令、复合场景、同注册表 MCP 适配、动作规则和审计面板 | [候选 50](scheduled/v7.58-50-wbfm-ops-config-composite.md) |
+| v7.56 | WBFM Ops 控制面地基与桌宠指挥模式（只读诊断） | 命令注册表唯一事实源、`wbfm_help/describe/explain` 稳定工具面、桌宠指挥/私聊边界、审计骨架 | [候选 48](scheduled/v7.56-48-wbfm-ops-control-plane.md) |
+| v7.57 | WBFM Ops 安全写入与确认卡 | `wbfm_preview/execute`、确认令牌、高频项目/助手/知识库/工作目录导入/任务命令、幂等/审计/可撤销 | [候选 49](scheduled/v7.57-49-wbfm-ops-safe-write.md) |
+| v7.58 | WBFM Ops 配置、复合场景与 MCP 外显 | 全局默认/三态/模型/MCP/技能配置命令、复合场景、同注册表 MCP 适配、动作规则和审计面板 | [候选 50](scheduled/v7.58-50-wbfm-ops-config-composite.md) |
 
 前置约束：必须等待 v7.52–v7.55 完成（有效语境/能力视图/多语境契约/生命周期清理是控制面命令的统一执行基础）；控制面不绕过应用服务、不直接改数据库/配置文件、不把私聊改成工作台，也不新增云 VM 架构。
