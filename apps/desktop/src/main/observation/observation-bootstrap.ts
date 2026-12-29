@@ -20,6 +20,8 @@ import {
 } from './transport';
 
 export interface ObservationBootstrapDeps {
+  /** v7.70：观察 IPC 多窗 sender 白名单（主窗/桌宠窗/私聊窗） */
+  getMainWindow: () => BrowserWindow | null;
   getPetManager: () => PetManager | null;
   control: Pick<ComputerControl, 'probeForeground' | 'readDisplayGeometry' | 'getOverlayMaskRects'>;
   /** 托管 core 地址；dev 缺省 DEV_SERVER_URL（http://127.0.0.1:42337） */
@@ -71,7 +73,13 @@ export function startObservationBootstrap(
     },
     onInvalidate: () => { void sendObservationClear(transportOptions); },
   });
-  const unregister = registerObservationIpc({ ipc: ipcMain, runtime });
+  const isAllowedSender = (sender: unknown): boolean => {
+    const main = deps.getMainWindow();
+    if (main && !main.isDestroyed() && sender === main.webContents) return true;
+    if (deps.getPetManager()?.isSender(sender) === true) return true;
+    return getAppPetChatWindow()?.isSender(sender) === true;
+  };
+  const unregister = registerObservationIpc({ ipc: ipcMain, runtime, isAllowedSender });
   // v7.67 M5：桌宠窗口销毁（不触发 React unmount）时主进程侧立即拆除观察
   const unsubscribePet = onPetOpenChanged((open) => {
     if (!open) runtime.onPetClosed();

@@ -65,7 +65,7 @@ describe('Updater', () => {
       stateFile,
       enabled,
     });
-    return { auto, updater, sent };
+    return { auto, updater, sent, window };
   }
 
   describe('getFullStatus', () => {
@@ -208,9 +208,9 @@ describe('Updater', () => {
 
   describe('registerIpc', () => {
     it('注册五个 handler', () => {
-      const { updater } = makeUpdater();
+      const { updater, window } = makeUpdater();
       const ipc = makeIpc();
-      updater.registerIpc(ipc);
+      updater.registerIpc(ipc, { fromMain: (sender) => sender === window.webContents });
       expect(ipc.calls).toEqual([
         'updater:get-status',
         'updater:check',
@@ -221,17 +221,36 @@ describe('Updater', () => {
     });
 
     it('set-channel 合法值落盘，非法值忽略', async () => {
-      const { updater } = makeUpdater();
+      const { updater, window } = makeUpdater();
       const ipc = makeIpc();
-      updater.registerIpc(ipc);
+      updater.registerIpc(ipc, { fromMain: (sender) => sender === window.webContents });
+      const event = { sender: window.webContents };
 
-      const beta = (await ipc.invoke('updater:set-channel', {}, 'beta')) as { channel: string };
+      const beta = (await ipc.invoke('updater:set-channel', event, 'beta')) as { channel: string };
       expect(beta.channel).toBe('beta');
 
-      const garbage = (await ipc.invoke('updater:set-channel', {}, 'garbage')) as {
+      const garbage = (await ipc.invoke('updater:set-channel', event, 'garbage')) as {
         channel: string;
       };
       expect(garbage.channel).toBe('beta');
+      expect(readUpdaterState(stateFile).channel).toBe('beta');
+    });
+
+    it('v7.70：非主窗 sender 不能触发检查/安装/切换通道，也不返回状态', async () => {
+      const { updater, window, auto } = makeUpdater();
+      updater.setChannel('beta');
+      const checkSpy = vi.spyOn(auto, 'checkForUpdates');
+      const installSpy = vi.spyOn(auto, 'quitAndInstall');
+      const ipc = makeIpc();
+      updater.registerIpc(ipc, { fromMain: (sender) => sender === window.webContents });
+      const stranger = { sender: { id: 'other' } };
+
+      await expect(ipc.invoke('updater:get-status', stranger)).resolves.toBeNull();
+      await ipc.invoke('updater:check', stranger);
+      await ipc.invoke('updater:install', stranger);
+      await expect(ipc.invoke('updater:set-channel', stranger, 'stable')).resolves.toBeNull();
+      expect(checkSpy).not.toHaveBeenCalled();
+      expect(installSpy).not.toHaveBeenCalled();
       expect(readUpdaterState(stateFile).channel).toBe('beta');
     });
   });

@@ -22,6 +22,7 @@ import { createObservationTick } from './runner/tick';
 import { createObservationScheduler, type ObservationSchedulerTimers } from './scheduler';
 import {
   DISABLED_OBSERVATION_SETTINGS,
+  mergeObservationOnceSettings,
   normalizeObservationSettings,
   observationIntervalMs,
 } from './settings';
@@ -256,7 +257,9 @@ export function createObservationRuntime(deps: ObservationRuntimeDeps): Observat
       runOnceBusy = true;
       const previousScene = lastScene;
       try {
-        const override = raw === undefined ? undefined : normalizeObservationSettings(raw);
+        const override = raw === undefined
+          ? undefined
+          : mergeObservationOnceSettings(settings, normalizeObservationSettings(raw));
         await tick('user_once', override);
         // 仅返回本次新产生的场景；视觉失败但降级兜底已广播时也应返回同一新场景，跳过/拒绝/敏感/清理返回 null
         return lastScene && lastScene !== previousScene ? lastScene.scene : null;

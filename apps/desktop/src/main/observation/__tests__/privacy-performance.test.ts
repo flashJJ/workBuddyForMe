@@ -102,6 +102,39 @@ describe('observation privacy & performance budget（v7.67 M5）', () => {
     expect(monitor.getSystemIdleTime()).toBe(0);
   });
 
+  it('v7.70：单次入口 override 只可收紧，不能放宽主进程已存隐私或授权开关', async () => {
+    const { runtime, capture, analyze } = setup();
+    runtime.configure({ ...ENABLED, enabled: false, privacy: true });
+    // override 声称 privacy=false 不能绕过已存隐私模式
+    expect(await runtime.runOnce({
+      enabled: false, petObservationIntervalSec: 300, petObservationScreenshot: true,
+      petCloudVision: false, privacy: false,
+    })).toBeNull();
+    expect(capture).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits.at(-1)).toMatchObject({ allowed: false, reason: 'privacy' });
+
+    // 主进程未授权截图时，override 不能单方面打开截图授权
+    runtime.configure({ ...ENABLED, enabled: false, petObservationScreenshot: false, privacy: false });
+    expect(await runtime.runOnce({
+      enabled: true, petObservationIntervalSec: 300, petObservationScreenshot: true,
+      petCloudVision: false, privacy: false,
+    })).toBeNull();
+    expect(capture).not.toHaveBeenCalled();
+    expect(runtime.getStatus().audits.at(-1)).toMatchObject({
+      allowed: false, reason: 'screenshot-disabled',
+    });
+
+    // 主进程未授权云端视觉时，override 的 cloudVision=true 也不能放宽
+    runtime.configure({ ...ENABLED, enabled: false, petObservationScreenshot: true, privacy: false });
+    await runtime.runOnce({
+      enabled: false, petObservationIntervalSec: 300, petObservationScreenshot: true,
+      petCloudVision: true, privacy: false,
+    });
+    expect(analyze).toHaveBeenLastCalledWith(expect.objectContaining({
+      settings: expect.objectContaining({ petCloudVision: false }),
+    }));
+  });
+
   it('观察模块（desktop/core/web）无日志输出/磁盘写入/浏览器持久化调用', () => {
     const sources = [
       readSourceTree(path.join(REPO_ROOT, 'apps/desktop/src/main/observation'), /^__tests__$/),

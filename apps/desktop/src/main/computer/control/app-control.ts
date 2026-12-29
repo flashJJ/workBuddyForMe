@@ -34,6 +34,7 @@ export async function startAppComputerControl(input: {
   });
   // v7.67 M2：观察运行时（默认关闭；由渲染层按设置武装），随 computer control 一起退出回收
   const observation = startObservationBootstrap({
+    getMainWindow: input.getMainWindow,
     getPetManager: input.getPetManager,
     control,
     coreUrl: input.managedCoreUrl ?? DEV_SERVER_URL,

@@ -22,7 +22,9 @@ export function installUpdater(getMainWindow: () => BrowserWindow | null): void 
     stateFile: path.join(app.getPath('userData'), 'updater-state.json'),
     enabled: app.isPackaged,
   });
-  updater.registerIpc(ipcMain);
+  updater.registerIpc(ipcMain, {
+    fromMain: (sender) => sender === getMainWindow()?.webContents,
+  });
   updater.attachEvents();
   if (app.isPackaged) {
     setTimeout(() => {

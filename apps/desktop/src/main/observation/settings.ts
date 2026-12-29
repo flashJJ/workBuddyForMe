@@ -31,6 +31,25 @@ export function observationIntervalMs(settings: ObservationRuntimeSettings): num
   return normalizeObservationIntervalSec(settings.petObservationIntervalSec) * 1000;
 }
 
+/**
+ * v7.70：单次观察入口设置合并（调用方快照只可收紧，不可放宽主进程已存授权/隐私）。
+ * - 隐私：任一来源为开启即按隐私处理（OR）；
+ * - 截图/云端视觉：主进程已存快照与调用方快照必须同时授权（AND）；
+ * - 定时开关与间隔沿用调用方快照（单次入口不受定时开关影响）。
+ */
+export function mergeObservationOnceSettings(
+  stored: ObservationRuntimeSettings,
+  override: ObservationRuntimeSettings,
+): ObservationRuntimeSettings {
+  return {
+    ...override,
+    privacy: stored.privacy === true || override.privacy === true,
+    petObservationScreenshot:
+      stored.petObservationScreenshot === true && override.petObservationScreenshot === true,
+    petCloudVision: stored.petCloudVision === true && override.petCloudVision === true,
+  };
+}
+
 /** 运行态设置 → evaluateObservationRequest/core 传输用四字段（严格对应 shared schema）。 */
 export function observationPolicySettings(settings: ObservationRuntimeSettings): {
   petObservationEnabled: boolean;

@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { BrowserWindow, session } from 'electron';
 import type { BrowserOpenRequest, BrowserOpenResponse } from '@wbfm/shared/schemas';
-import { evaluateBrowserUrl, type BrowserDomainRules } from './browser-guard';
+import {
+  attachBrowserDnsRequestGuard,
+  evaluateBrowserUrl,
+  type BrowserDomainRules,
+  type BrowserRequestSessionLike,
+  type HostAddressResolver,
+} from './browser-guard';
 import { trackBrowserPageGeneration } from './browser-observe-run';
 import { urlInfo } from './browser-url';
 
@@ -27,6 +34,12 @@ export interface BrowserSessionEntry {
 export function rulesOf(request: BrowserOpenRequest): BrowserDomainRules {
   return { allow: request.allowDomains, deny: request.denyDomains };
 }
+
+/** v7.70：主进程 DNS 解析（返回全部 A/AAAA 地址，供 DNS 级 SSRF 复核） */
+const resolveHostAddresses: HostAddressResolver = async (hostname) => {
+  const records = await lookup(hostname, { all: true });
+  return records.map((record) => record.address);
+};
 
 export function createBrowserSessionEntry(
   request: BrowserOpenRequest,
@@ -68,6 +81,13 @@ export function createBrowserSessionEntry(
   window.webContents.on('will-redirect', (event, target) => {
     if (!guard(target)) event.preventDefault();
   });
+  // v7.70：主框架请求 DNS 解析级复核（初始导航 + 重定向；阻断解析到回环/私网的域名）
+  attachBrowserDnsRequestGuard(
+    ses as unknown as BrowserRequestSessionLike,
+    rules,
+    (blocked) => { entry.blocked = blocked; },
+    resolveHostAddresses,
+  );
   return entry;
 }
 

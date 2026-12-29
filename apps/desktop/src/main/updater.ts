@@ -82,13 +82,21 @@ export class Updater {
     });
   }
 
-  /** 注册 IPC 处理器：渲染进程通过 invoke 调用 */
-  registerIpc(ipcMainLike: IpcMainLike): void {
-    ipcMainLike.handle('updater:get-status', async () => this.getFullStatus());
-    ipcMainLike.handle('updater:check', async () => this.checkForUpdates());
-    ipcMainLike.handle('updater:download', async () => this.downloadUpdate());
-    ipcMainLike.handle('updater:install', async () => this.quitAndInstall());
-    ipcMainLike.handle('updater:set-channel', async (_e, channel: unknown) => {
+  /** 注册 IPC 处理器：渲染进程通过 invoke 调用（v7.70：仅主窗 sender 可触发更新操作） */
+  registerIpc(ipcMainLike: IpcMainLike, guards: UpdaterIpcGuards): void {
+    const allowed = (event: unknown): boolean =>
+      guards.fromMain((event as { sender?: unknown } | null | undefined)?.sender);
+    ipcMainLike.handle('updater:get-status', async (event) =>
+      (allowed(event) ? this.getFullStatus() : null));
+    ipcMainLike.handle('updater:check', async (event) =>
+      (allowed(event) ? this.checkForUpdates() : this.status));
+    ipcMainLike.handle('updater:download', async (event) =>
+      (allowed(event) ? this.downloadUpdate() : this.status));
+    ipcMainLike.handle('updater:install', async (event) => {
+      if (allowed(event)) this.quitAndInstall();
+    });
+    ipcMainLike.handle('updater:set-channel', async (event, channel: unknown) => {
+      if (!allowed(event)) return null;
       // IPC 是系统边界：非法通道值忽略（否则会把垃圾值写进 updater-state.json）
       if (isUpdateChannel(channel)) this.setChannel(channel);
       return this.getFullStatus();
@@ -147,6 +155,11 @@ export class Updater {
 
 export interface IpcMainLike {
   handle(channel: string, handler: (...args: unknown[]) => unknown): void;
+}
+
+export interface UpdaterIpcGuards {
+  /** 发送方是否为主窗 webContents */
+  fromMain: (sender: unknown) => boolean;
 }
 
 /** 测试用：最小 autoUpdater mock（EventEmitter 实现 AutoUpdaterLike） */

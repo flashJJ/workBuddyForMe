@@ -143,6 +143,8 @@ describe('observation/runtime（v7.67 M2 调度与分析回路）', () => {
 
   it('单次分析失败但有降级兜底场景时 runOnce 返回本次新场景，与广播一致', async () => {
     const { runtime, analyze, onScene } = setup();
+    // 主进程已保存截图授权快照（v7.70：单次入口快照只能收紧，不能凭空放宽）
+    runtime.configure({ ...ENABLED, enabled: false });
     const fallback = { ...makeScene('前台应用：code'), salience: 'low' as const };
     analyze.mockResolvedValueOnce({
       ok: true,

@@ -145,6 +145,82 @@ export function evaluateBrowserUrl(raw: string, rules: BrowserDomainRules): Brow
   return { allowed: true, url, domain };
 }
 
+/** v7.70：域名 DNS 解析器（浏览器会话注入 node:dns lookup；测试注入桩） */
+export type HostAddressResolver = (hostname: string) => Promise<readonly string[]>;
+
+export type BrowserUrlBlocked = { reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED'; domain?: string };
+
+function isBlockedResolvedAddress(address: string): boolean {
+  const host = address.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (isIP(host) === 0) return true; // 非 IP 解析结果一律按不可信处理（fail-closed）
+  return isPrivateHost(host);
+}
+
+/**
+ * v7.70：字面量规则之上追加 DNS 解析级复核，拦截解析到回环/私网/映射地址的域名
+ * （防 `localtest.me` 一类域名与 DNS rebinding 首跳绕过）。解析失败/空结果/非 IP 均 fail-closed。
+ */
+export async function evaluateBrowserUrlWithDns(
+  raw: string,
+  rules: BrowserDomainRules,
+  resolve: HostAddressResolver,
+): Promise<BrowserUrlCheck> {
+  const check = evaluateBrowserUrl(raw, rules);
+  if (!check.allowed) return check;
+  const host = check.url.hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (isIP(host) !== 0) return check; // 字面量 IP 已由 evaluateBrowserUrl 拦截，无需 DNS
+  let addresses: readonly string[];
+  try {
+    addresses = await resolve(host);
+  } catch {
+    return { allowed: false, reason: 'NAVIGATION_BLOCKED', domain: check.domain };
+  }
+  if (addresses.length === 0 || addresses.some((item) => isBlockedResolvedAddress(item))) {
+    return { allowed: false, reason: 'NAVIGATION_BLOCKED', domain: check.domain };
+  }
+  return check;
+}
+
+export interface BrowserRequestSessionLike {
+  webRequest: {
+    onBeforeRequest(
+      filter: { urls: string[]; types: ['mainFrame'] },
+      listener: (
+        details: { url: string },
+        callback: (response: { cancel?: boolean }) => void,
+      ) => void,
+    ): void;
+  };
+}
+
+/**
+ * v7.70：给隔离浏览器会话挂主框架请求 DNS 守卫。
+ * Electron webRequest 会在初始导航与每次重定向上触发 onBeforeRequest，
+ * 异步解析未通过时 cancel 并记录 blocked，交由 loadBrowserSessionUrl 映射错误。
+ */
+export function attachBrowserDnsRequestGuard(
+  ses: BrowserRequestSessionLike,
+  rules: BrowserDomainRules,
+  onBlocked: (blocked: BrowserUrlBlocked) => void,
+  resolve: HostAddressResolver,
+): void {
+  ses.webRequest.onBeforeRequest(
+    { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame'] },
+    (details, callback) => {
+      void evaluateBrowserUrlWithDns(details.url, rules, resolve)
+        .then((check) => {
+          if (check.allowed) {
+            callback({});
+            return;
+          }
+          onBlocked({ reason: check.reason, ...(check.domain ? { domain: check.domain } : {}) });
+          callback({ cancel: true });
+        })
+        .catch(() => callback({ cancel: true }));
+    },
+  );
+}
+
 /** v7.38 P0-4：密码/支付/验证码等敏感字段（观察遮罩 + 拒绝写入共用同一清单）。 */
 export const SENSITIVE_AUTOCOMPLETE_PATTERN =
   /(?:^|\s)(?:current-password|new-password|one-time-code|cc-number|cc-name|cc-exp|cc-exp-month|cc-exp-year|cc-csc|cc-type)(?:\s|$)/i;

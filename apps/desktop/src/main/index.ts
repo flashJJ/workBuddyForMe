@@ -160,14 +160,14 @@ async function start(): Promise<void> {
   // v1.7：系统通知兜底；v5.9 点击通知聚焦主窗
   registerNotifyIpc(ipcMain, undefined, { onClick: () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } } });
   // v2.11：外部代理工作目录选择（单通道）
-  registerDialogIpc(ipcMain);
+  registerDialogIpc(ipcMain, { fromMain: (sender) => sender === mainWindow?.webContents });
   // v4.4 M2：背景图片/视频选择与受控副本（与托管服务共用 dataRoot）
   registerBackgroundIpc(ipcMain, {
     dir: join(resolveDataRoot(app.getPath('userData')), 'backgrounds'),
     fromMain: (sender) => sender === mainWindow?.webContents,
   });
   // 联网搜索：一键用本机 Docker 拉起 SearXNG（配置目录落 userData/searxng）
-  registerSearchIpc(ipcMain, { dataDir: join(app.getPath('userData'), 'searxng') });
+  registerSearchIpc(ipcMain, { dataDir: join(app.getPath('userData'), 'searxng'), isAllowedSender: (sender) => sender === mainWindow?.webContents || getAppPetChatWindow()?.isSender(sender) === true });
   // v2.0 M3：系统事件感知（默认关闭，渲染端按授权设置显式武装；广播给所有窗口）
   registerAwarenessIpc({
     ipc: ipcMain,

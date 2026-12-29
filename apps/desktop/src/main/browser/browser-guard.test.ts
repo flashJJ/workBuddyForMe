@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { evaluateBrowserUrl, isPrivateHost } from './browser-guard';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  attachBrowserDnsRequestGuard,
+  evaluateBrowserUrl,
+  evaluateBrowserUrlWithDns,
+  isPrivateHost,
+} from './browser-guard';
 
 const OPEN = { allow: [], deny: [] };
 
@@ -75,5 +80,87 @@ describe('隔离网页 URL / 域名边界（v2.13 M5）', () => {
     expect(
       evaluateBrowserUrl('https://api.example.com', { allow: ['*.example.com'], deny: [] }).allowed,
     ).toBe(true);
+  });
+
+  it('v7.70：DNS 解析级复核——公网解析放行，字面量 IP 不触发解析', async () => {
+    const resolve = vi.fn(async () => ['93.184.216.34']);
+    const allowed = await evaluateBrowserUrlWithDns('https://example.com/page', OPEN, resolve);
+    expect(allowed.allowed).toBe(true);
+    expect(resolve).toHaveBeenCalledWith('example.com');
+
+    const literal = vi.fn(async () => ['93.184.216.34']);
+    const blocked = await evaluateBrowserUrlWithDns('http://127.0.0.1:11434/', OPEN, literal);
+    expect(blocked).toMatchObject({ allowed: false, reason: 'NAVIGATION_BLOCKED' });
+    expect(literal).not.toHaveBeenCalled();
+  });
+
+  it('v7.70：域名解析到回环/私网/IPv4 映射 IPv6 一律拒绝', async () => {
+    for (const address of [
+      '127.0.0.1',
+      '10.0.0.5',
+      '192.168.1.10',
+      '169.254.169.254',
+      '::1',
+      '::ffff:7f00:1',
+      'fc00::1',
+    ]) {
+      const check = await evaluateBrowserUrlWithDns(
+        'https://localtest.me/',
+        OPEN,
+        async () => [address],
+      );
+      expect(check).toMatchObject({
+        allowed: false,
+        reason: 'NAVIGATION_BLOCKED',
+        domain: 'localtest.me',
+      });
+    }
+  });
+
+  it('v7.70：多地址混入私网、解析失败、空结果、非 IP 结果均 fail-closed', async () => {
+    const cases: Array<() => Promise<readonly string[]>> = [
+      async () => ['93.184.216.34', '127.0.0.1'],
+      async () => [],
+      async () => ['not-an-ip'],
+      async () => { throw new Error('ENOTFOUND'); },
+    ];
+    for (const resolve of cases) {
+      await expect(evaluateBrowserUrlWithDns('https://example.com/', OPEN, resolve))
+        .resolves.toMatchObject({ allowed: false, reason: 'NAVIGATION_BLOCKED', domain: 'example.com' });
+    }
+  });
+
+  it('v7.70：会话主框架请求守卫放行公网、取消并记录解析到私网的域名', async () => {
+    type Listener = (
+      details: { url: string },
+      callback: (response: { cancel?: boolean }) => void,
+    ) => void;
+    const registered: Array<{ filter: { urls: string[]; types: string[] }; listener: Listener }> = [];
+    const ses = {
+      webRequest: {
+        onBeforeRequest: (filter: { urls: string[]; types: string[] }, listener: Listener) => {
+          registered.push({ filter, listener });
+        },
+      },
+    };
+    const blocked: unknown[] = [];
+    attachBrowserDnsRequestGuard(
+      ses,
+      OPEN,
+      (item) => blocked.push(item),
+      async (host) => (host === 'localtest.me' ? ['127.0.0.1'] : ['93.184.216.34']),
+    );
+    expect(registered).toHaveLength(1);
+    expect(registered[0]!.filter.types).toEqual(['mainFrame']);
+    const listener = registered[0]!.listener;
+    const allowResponse = await new Promise<{ cancel?: boolean }>((resolveCb) => {
+      listener({ url: 'https://example.com/' }, resolveCb);
+    });
+    expect(allowResponse).toEqual({});
+    const cancelResponse = await new Promise<{ cancel?: boolean }>((resolveCb) => {
+      listener({ url: 'https://localtest.me/' }, resolveCb);
+    });
+    expect(cancelResponse).toEqual({ cancel: true });
+    expect(blocked).toEqual([{ reason: 'NAVIGATION_BLOCKED', domain: 'localtest.me' }]);
   });
 });
