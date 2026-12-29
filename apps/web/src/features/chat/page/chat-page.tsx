@@ -6,7 +6,7 @@ import { Spinner } from '@/components/common/state';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { useAssistants } from '@/lib/hooks/assistant';
 import { useConversationDetail } from '@/lib/hooks/chat';
-import { useAllModels, useSettings } from '@/lib/hooks/provider';
+import { useAllModels, useProviders, useSettings } from '@/lib/hooks/provider';
 import { ConversationSidebar } from '../sidebar/conversation-sidebar';
 import { MessageList } from '../message/message-list';
 import { ChatComposerArea } from './setup/chat-composer-area';
@@ -47,7 +47,8 @@ export function ChatPage({
   petWindowHost?: boolean;
 } = {}) {
   const { data: assistants, isLoading: assistantsLoading } = useAssistants();
-  const { data: settings } = useSettings();
+  const { data: settings, isLoading: settingsLoading } = useSettings();
+  const { data: providers, isLoading: providersLoading } = useProviders();
   const { data: models } = useAllModels();
   const { t } = useI18n();
 
@@ -134,7 +135,9 @@ export function ChatPage({
   // v2.4 M1 T6：向导 firstAsk 步选中的示例问题，模型就绪后自动发出一次
   useFirstAsk(session.send, hasChatModel);
 
-  if (assistantsLoading) return <Spinner />;
+  // v7.70：设置/供应商/模型列表尚未就绪时先显示加载态，避免刷新对话页闪现「无可用模型」空态
+  const modelBootLoading = settingsLoading || providersLoading || (providers !== undefined && models === undefined);
+  if (assistantsLoading || modelBootLoading) return <Spinner />;
 
   return (
     <div className="flex h-full" data-testid="chat-page">

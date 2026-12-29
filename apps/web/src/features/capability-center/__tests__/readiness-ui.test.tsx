@@ -126,6 +126,8 @@ describe('v7.14 就绪中心 UI（体检卡/胶囊/ReadyGate）', () => {
     const { unmount } = renderWithProviders(<ReadinessPill />);
     const toggle = await screen.findByTestId('readiness-pill-toggle');
     expect(toggle).toHaveTextContent('还差 1 步');
+    // v7.70：胶囊上移，避开对话页输入框/发送按钮区域
+    expect(screen.getByTestId('readiness-pill')).toHaveClass('bottom-24');
     await user.click(toggle);
     expect(screen.getByTestId('readiness-pill-item-chat')).toBeInTheDocument();
     expect(screen.getByTestId('readiness-pill-open-wizard')).toBeInTheDocument();

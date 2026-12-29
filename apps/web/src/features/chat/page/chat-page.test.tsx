@@ -42,6 +42,36 @@ describe('对话页（TR-27.1）', () => {
     expect(await screen.findByRole('button', { name: '打开配置向导' })).toBeInTheDocument();
   });
 
+  it('v7.70：设置/模型加载期间显示加载态，不闪现无可用对话模型空态', async () => {
+    let resolveSettings!: (response: Response) => void;
+    const pendingSettings = new Promise<Response>((resolve) => {
+      resolveSettings = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/settings') return pendingSettings;
+      const data = url === '/api/assistants' ? [ASSISTANT] : [];
+      return new Response(JSON.stringify({ success: true, data }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    renderWithProviders(<ChatPage />);
+
+    expect(await screen.findByTestId('spinner')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '打开配置向导' })).not.toBeInTheDocument();
+
+    resolveSettings(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: { defaultChatModelId: null, defaultEmbeddingModelId: null, theme: 'light', language: 'zh-CN' },
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    expect(await screen.findByRole('button', { name: '打开配置向导' })).toBeInTheDocument();
+  });
+
   it('v6.0：无对话模型但有历史消息时，消息区只读可回看并给出配置条', async () => {
     vi.mocked(fetch).mockImplementation(async (input) => {
       const url = String(input);
