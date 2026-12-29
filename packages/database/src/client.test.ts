@@ -43,6 +43,15 @@ describe('数据库连接与迁移', () => {
     db.close();
   });
 
+  it('v7.70 B-279：数据库版本高于当前应用时拒绝打开（防止旧应用静默改写新库）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wbfm-db-future-'));
+    const file = join(dir, 'future.sqlite');
+    const db = createDatabase(file);
+    db.pragma(`user_version = ${LATEST_SCHEMA_VERSION + 1}`);
+    db.close();
+    expect(() => createDatabase(file)).toThrow(/高于当前应用/);
+  });
+
   it('foreign_keys 开启：无效外键写入被拒绝', () => {
     const db = createDatabase(':memory:');
     expect(() =>

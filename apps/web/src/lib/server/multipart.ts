@@ -1,5 +1,6 @@
 import { ApiError } from '@wbfm/shared/errors';
 import { MAX_IMAGE_BYTES } from '@wbfm/shared/constants';
+import { readRequestBytesWithin } from './validation';
 
 interface UploadPart {
   filename: string;
@@ -14,6 +15,12 @@ interface UploadFormResult {
 }
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+/** 文本字段与 multipart 边界开销上限（防止用文本字段绕过文件上限） */
+const MAX_MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
+
+function uploadTooLargeMessage(maxBytes: number): string {
+  return maxBytes === MAX_IMAGE_BYTES ? '图片超过 10MB 上限' : '文件超过 20MB 上限';
+}
 
 /**
  * 解析 multipart/form-data 中的 file 字段；maxBytes 按场景区分（文档 20MB / 图片 10MB）
@@ -35,15 +42,30 @@ export async function readUploadForm(
   request: Request,
   maxBytes: number = MAX_UPLOAD_BYTES,
 ): Promise<UploadFormResult> {
-  const form = await request.formData();
+  const bytes = await readRequestBytesWithin(request, maxBytes + MAX_MULTIPART_OVERHEAD_BYTES);
+  if (bytes === null) {
+    throw ApiError.validation(uploadTooLargeMessage(maxBytes));
+  }
+  if (bytes.byteLength === 0) {
+    throw ApiError.validation('缺少上传文件（字段名必须为 file，且不能为空）');
+  }
+  const contentType = request.headers.get('content-type');
+  let form: FormData;
+  try {
+    const body = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(body).set(bytes);
+    form = await new Response(body, {
+      headers: contentType ? { 'content-type': contentType } : {},
+    }).formData();
+  } catch {
+    throw ApiError.validation('请求体不是合法的 multipart/form-data');
+  }
   const file = form.get('file');
   if (!(file instanceof File) || file.size === 0) {
     throw ApiError.validation('缺少上传文件（字段名必须为 file，且不能为空）');
   }
   if (file.size > maxBytes) {
-    throw ApiError.validation(
-      maxBytes === MAX_IMAGE_BYTES ? '图片超过 10MB 上限' : '文件超过 20MB 上限',
-    );
+    throw ApiError.validation(uploadTooLargeMessage(maxBytes));
   }
   const fields: Record<string, string> = {};
   for (const [key, value] of form.entries()) {

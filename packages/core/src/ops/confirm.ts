@@ -20,7 +20,21 @@ export interface OpsConfirmOptions {
 }
 
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
+/** 内存令牌表上限：违规/长期运行只保留最近的未使用令牌，防止无界增长 */
+const MAX_GRANTS = 512;
 const grants = new Map<string, OpsConfirmGrant>();
+
+/** 仅在签发时清理已用/已过期条目，保留旧条目以维持 confirm_used/confirm_expired 语义 */
+function pruneGrants(now: number): void {
+  for (const [token, grant] of grants) {
+    if (grant.used || now > grant.expiresAt) grants.delete(token);
+  }
+  while (grants.size >= MAX_GRANTS) {
+    const oldest = grants.keys().next().value;
+    if (oldest === undefined) break;
+    grants.delete(oldest);
+  }
+}
 
 export function hashOpsArgs(args: unknown): string {
   return createHash('sha256').update(canonicalJson(args ?? {})).digest('hex');
@@ -31,6 +45,7 @@ export function issueOpsConfirmToken(
   options: OpsConfirmOptions = {},
 ): { token: string; expiresAt: number } {
   const now = (options.now ?? Date.now)();
+  pruneGrants(now);
   const token = `ops_${randomUUID()}`;
   const expiresAt = now + (options.ttlMs ?? DEFAULT_TTL_MS);
   grants.set(token, {
@@ -73,4 +88,9 @@ export function consumeOpsConfirmToken(
 /** 测试辅助：清空内存令牌（不暴露给运行时） */
 export function resetOpsConfirmTokensForTest(): void {
   grants.clear();
+}
+
+/** 测试辅助：当前内存令牌条数（验证有界清理） */
+export function opsConfirmGrantCountForTest(): number {
+  return grants.size;
 }

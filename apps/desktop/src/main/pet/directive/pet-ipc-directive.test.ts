@@ -132,6 +132,26 @@ describe('v6.3 M1：pet:directive IPC', () => {
     expect(act.getAttentionTarget).toHaveBeenCalledTimes(1);
   });
 
+  it('v7.70：语音出口在舞台/私聊窗时主窗仍可发表演指令与查询 rig', async () => {
+    const ipcKit = createFakeIpc();
+    const act = actions();
+    const main = { id: 'main' };
+    const pet = { id: 'pet' };
+    const stage = { id: 'stage' };
+    const outsider = { id: 'outsider' };
+    registerPetIpc(ipcKit.ipc, act, {
+      fromMain: (sender) => sender === main,
+      fromPet: (sender) => sender === pet,
+      fromVoiceOwner: (sender) => sender === stage,
+    });
+    const request = { requestId: 'req-main', command: { kind: 'say', text: '你好' } };
+    expect(await ipcKit.invoke(PET_DIRECTIVE_CHANNEL, main, request)).toMatchObject({ status: 'completed' });
+    expect(ipcKit.invoke(PET_RIG_QUERY_CHANNEL, main)).toBe('vrm1');
+    expect(await ipcKit.invoke(PET_DIRECTIVE_CHANNEL, stage, request)).toMatchObject({ status: 'completed' });
+    expect(ipcKit.invoke(PET_RIG_QUERY_CHANNEL, outsider)).toBeNull();
+    expect(act.performDirective).toHaveBeenCalledTimes(2);
+  });
+
   it('非主窗 invoke 返回拒绝回执，且不触达 relay', async () => {
     const { ipcKit, act, pet } = setup();
     const result = await ipcKit.invoke(PET_DIRECTIVE_CHANNEL, pet, {

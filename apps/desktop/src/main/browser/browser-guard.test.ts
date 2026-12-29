@@ -42,6 +42,25 @@ describe('隔离网页 URL / 域名边界（v2.13 M5）', () => {
     expect(isPrivateHost('example.com')).toBe(false);
   });
 
+  it('v7.70：IPv6 映射回环/私网等规范化字面量同样拒绝（堵住 [::ffff:7f00:1] 绕过）', () => {
+    for (const host of [
+      '[::ffff:127.0.0.1]',
+      '[::ffff:7f00:1]',
+      '[::ffff:10.0.0.1]',
+      '[::ffff:a00:1]',
+      '[::]',
+      '[fc00::1]',
+      '[fe80::1]',
+    ]) {
+      expect(isPrivateHost(host)).toBe(true);
+    }
+    expect(evaluateBrowserUrl('http://[::ffff:127.0.0.1]:11434/', OPEN)).toMatchObject({
+      allowed: false,
+      reason: 'NAVIGATION_BLOCKED',
+    });
+    expect(isPrivateHost('[2606:4700:4700::1111]')).toBe(false);
+  });
+
   it('deny 优先；allow 非空时仅允许命中项；支持通配后缀', () => {
     const check = evaluateBrowserUrl('https://evil.example.com', {
       allow: ['*.example.com'],

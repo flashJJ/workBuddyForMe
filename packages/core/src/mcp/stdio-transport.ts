@@ -43,7 +43,7 @@ export function spawnStdioTransport(options: StdioTransportOptions): StdioTransp
   }
 
   const pending = new Map<JsonRpcId, PendingRequest>();
-  const decoder = new LineDecoder();
+  const decoder = new LineDecoder(options.maxLineChars);
   const cancelGraceMs =
     Number.isFinite(options.cancelGraceMs) && (options.cancelGraceMs as number) >= 0
       ? (options.cancelGraceMs as number)
@@ -88,10 +88,19 @@ export function spawnStdioTransport(options: StdioTransportOptions): StdioTransp
     messageHandler?.(message);
   };
 
+  let outputOverflowed = false;
   child.stdout.on('data', (chunk: Buffer) => {
-    for (const line of decoder.push(chunk)) handleLine(line);
+    if (outputOverflowed) return;
+    try {
+      for (const line of decoder.push(chunk)) handleLine(line);
+    } catch (error) {
+      outputOverflowed = true;
+      failAllPending(error instanceof Error ? error.message : 'MCP 输出超过单行上限');
+      void stopStdioChild(child);
+    }
   });
   child.stdout.on('end', () => {
+    if (outputOverflowed) return;
     for (const line of decoder.end()) handleLine(line);
   });
   // 子进程退出后写 stdin 会触发 EPIPE：没有 error 监听时属未处理事件，会拖垮宿主进程

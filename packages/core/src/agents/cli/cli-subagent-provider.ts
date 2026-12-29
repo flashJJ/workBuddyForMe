@@ -105,6 +105,7 @@ function runCli(
     const abort = new AbortController();
 
     const summaryOf = (): string => deltas.join('').trim();
+    let stdinErrorCode: 'spawn_error' | 'permission_write' = 'spawn_error';
 
     const failed = (errorCode: string, message?: string): SubagentProviderResult => ({
       status: 'failed',
@@ -123,6 +124,16 @@ function runCli(
       killProcessTree(child, platform, exited);
       resolve({ ...result, outputBytes });
     };
+
+    // 子进程关闭读端后写 stdin 会异步触发 EPIPE：没有 error 监听时属未处理事件，会拖垮宿主进程
+    child.stdin?.on('error', () => {
+      finish(
+        failed(
+          stdinErrorCode,
+          stdinErrorCode === 'permission_write' ? '无法回写审批结果' : '无法写入运行请求',
+        ),
+      );
+    });
 
     function onAbort(): void {
       finish({ status: 'cancelled', summary: summaryOf(), error: '用户取消' });
@@ -146,6 +157,7 @@ function runCli(
       }
       permissionPending = false;
       if (settled) return;
+      stdinErrorCode = 'permission_write';
       try {
         child.stdin?.write(`${buildPermissionResultLine(frame.id, allow)}\n`);
       } catch {

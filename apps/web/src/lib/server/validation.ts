@@ -1,10 +1,62 @@
 import { ApiError } from '@wbfm/shared/errors';
 import type { z } from 'zod';
 
-/** 读取 JSON body；空体返回 undefined，非法 JSON 返回 422 */
-export async function readJsonBody(request: Request): Promise<unknown> {
+/** JSON 请求体默认上限（防无界读取；超限 422） */
+const MAX_JSON_BODY_BYTES = 8 * 1024 * 1024;
+
+/**
+ * 有界读取请求体字节：超过 maxBytes 立即取消流并返回 null；
+ * 用于 JSON / multipart / 公开路由在验签或缓冲前先限制内存占用。
+ */
+export async function readRequestBytesWithin(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  const declared = Number(request.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  const body = request.body;
+  if (!body) return new Uint8Array();
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value || value.byteLength === 0) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => { /* 忽略：已确认超限 */ });
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+/** 有界读取请求体文本；超限返回 null */
+export async function readRequestTextWithin(
+  request: Request,
+  maxBytes: number,
+): Promise<string | null> {
+  const bytes = await readRequestBytesWithin(request, maxBytes);
+  if (bytes === null) return null;
+  return new TextDecoder().decode(bytes);
+}
+
+/** 读取 JSON body；空体返回 undefined，非法 JSON 返回 422；超过 maxBytes 返回 422 */
+export async function readJsonBody(
+  request: Request,
+  maxBytes: number = MAX_JSON_BODY_BYTES,
+): Promise<unknown> {
   if (request.method === 'GET' || request.method === 'DELETE') return undefined;
-  const text = await request.text();
+  const text = await readRequestTextWithin(request, maxBytes);
+  if (text === null) throw ApiError.validation('请求体超过大小上限');
   if (!text) return undefined;
   try {
     return JSON.parse(text) as unknown;

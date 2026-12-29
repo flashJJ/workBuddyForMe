@@ -42,6 +42,8 @@ describe('v4.4 M2 背景文件存储', () => {
     const listed = listBackgrounds(dir);
     expect(listed).toHaveLength(1);
     expect(listed[0]?.bytes).toBe(40);
+    // v7.70：列表展示原始文件名（此前误用 uuid 存储名）
+    expect(listed[0]?.name).toBe('scene.png');
 
     expect(removeBackground(dir, listed[0]!.id)).toBe(true);
     expect(listBackgrounds(dir)).toHaveLength(0);

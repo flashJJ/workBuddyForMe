@@ -25,7 +25,25 @@ export type OpsFinish = (
   context?: OpsWriteContext & { source?: string },
 ) => WbfmOpsResult;
 
-const IDEMPOTENT_RESULTS = new Map<string, WbfmOpsResult>();
+/** 幂等结果缓存：带 TTL 与容量上限，避免长期运行无界增长 */
+const IDEMPOTENT_RESULT_TTL_MS = 30 * 60 * 1000;
+const MAX_IDEMPOTENT_RESULTS = 512;
+interface IdempotentResultEntry {
+  result: WbfmOpsResult;
+  expiresAt: number;
+}
+const IDEMPOTENT_RESULTS = new Map<string, IdempotentResultEntry>();
+
+function pruneIdempotentResults(now: number): void {
+  for (const [key, entry] of IDEMPOTENT_RESULTS) {
+    if (now >= entry.expiresAt) IDEMPOTENT_RESULTS.delete(key);
+  }
+  while (IDEMPOTENT_RESULTS.size >= MAX_IDEMPOTENT_RESULTS) {
+    const oldest = IDEMPOTENT_RESULTS.keys().next().value;
+    if (oldest === undefined) break;
+    IDEMPOTENT_RESULTS.delete(oldest);
+  }
+}
 
 function asRecord(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -88,9 +106,13 @@ export async function executeOpsWrite(
   }
   const idemKey = stringField(args, 'idempotencyKey');
   const idemStorageKey = idemKey ? `${command.id}:${idemKey}` : null;
-  if (idemStorageKey && IDEMPOTENT_RESULTS.has(idemStorageKey)) {
-    const cached = IDEMPOTENT_RESULTS.get(idemStorageKey)!;
-    return finish(command.id, { ...cached, data: { ...asRecord(cached.data), replayed: true } }, context);
+  const now = (options.now ?? Date.now)();
+  if (idemStorageKey) {
+    const cached = IDEMPOTENT_RESULTS.get(idemStorageKey);
+    if (cached && now < cached.expiresAt) {
+      return finish(command.id, { ...cached.result, data: { ...asRecord(cached.result.data), replayed: true } }, context);
+    }
+    if (cached) IDEMPOTENT_RESULTS.delete(idemStorageKey);
   }
   const check = consumeOpsConfirmToken(
     input.confirmToken,
@@ -112,6 +134,12 @@ export async function executeOpsWrite(
     commandId: command.id,
     ...(result.card ? {} : { card: 'result' }),
   };
-  if (normalized.ok && idemStorageKey) IDEMPOTENT_RESULTS.set(idemStorageKey, normalized);
+  if (normalized.ok && idemStorageKey) {
+    pruneIdempotentResults(now);
+    IDEMPOTENT_RESULTS.set(idemStorageKey, {
+      result: normalized,
+      expiresAt: now + IDEMPOTENT_RESULT_TTL_MS,
+    });
+  }
   return finish(command.id, normalized, context);
 }

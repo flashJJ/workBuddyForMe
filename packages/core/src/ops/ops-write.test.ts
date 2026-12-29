@@ -9,6 +9,11 @@ import { createWebCipher } from '../secrets/cipher';
 import type { ServiceDeps } from '../services/base/deps';
 import { createToolRuntime } from '../tools/tool-runtime';
 import { createOpsRuntime } from './execute';
+import {
+  issueOpsConfirmToken,
+  opsConfirmGrantCountForTest,
+  resetOpsConfirmTokensForTest,
+} from './confirm';
 import { wbfmExecuteTool, wbfmHelpTool, wbfmPreviewTool } from './tools';
 
 type Ctx = { conversationId?: string | null };
@@ -105,6 +110,46 @@ describe('v7.57 Ops 写命令确认协议（预览→确认→执行）', () => 
       expect((await ctx.runtime.explain({ commandId: 'project.create', args }, context)).reason).toBe('command_not_readonly');
       expect(createProjectRepository(ctx.db).listAll()).toHaveLength(2);
       expect(ctx.audits.every((item) => item.kind === 'ops_command')).toBe(true);
+    } finally {
+      ctx.db.close();
+    }
+  });
+
+  it('v7.70：确认令牌表有界（签发时回收并封顶，不随长期运行无界增长）', () => {
+    resetOpsConfirmTokensForTest();
+    try {
+      for (let i = 0; i < 600; i += 1) {
+        issueOpsConfirmToken({ commandId: 'project.create', args: { i } }, { now: () => 1000 });
+      }
+      expect(opsConfirmGrantCountForTest()).toBeLessThanOrEqual(512);
+    } finally {
+      resetOpsConfirmTokensForTest();
+    }
+  });
+
+  it('v7.70：幂等结果缓存带 TTL（超时后同幂等键不再重放，重新执行产生新结果）', async () => {
+    const ctx = seed();
+    try {
+      const context: Ctx = { conversationId: 'conv-idem-ttl' };
+      const args = { name: '幂等过期', idempotencyKey: 'idem-ttl-1' };
+      const p1 = await ctx.runtime.preview({ commandId: 'project.create', args }, context);
+      const t1 = (p1.data as { confirm: { token: string } }).confirm.token;
+      const r1 = await ctx.runtime.executeWrite(
+        { commandId: 'project.create', args, confirmToken: t1 } as never,
+        context,
+      );
+      expect(r1.ok).toBe(true);
+
+      ctx.setNow(1_000_000 + 31 * 60 * 1000);
+      const p2 = await ctx.runtime.preview({ commandId: 'project.create', args }, context);
+      const t2 = (p2.data as { confirm: { token: string } }).confirm.token;
+      const r2 = await ctx.runtime.executeWrite(
+        { commandId: 'project.create', args, confirmToken: t2 } as never,
+        context,
+      );
+      expect(r2.ok).toBe(true);
+      expect((r2.data as { replayed?: boolean }).replayed).toBeUndefined();
+      expect(createProjectRepository(ctx.db).listAll()).toHaveLength(3);
     } finally {
       ctx.db.close();
     }

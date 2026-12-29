@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { matchesDomainRule } from '@wbfm/shared/schemas';
 
 /** v2.13 M5：隔离网页 URL / 域名 / 私网边界（纯函数，desktop 与测试共用） */
@@ -11,12 +12,109 @@ type BrowserUrlCheck =
   | { allowed: true; url: URL; domain: string }
   | { allowed: false; reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED'; domain?: string };
 
-const PRIVATE_HOST_PATTERN =
-  /^(localhost|127\.|0\.0\.0\.0|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|::1$|\[::1\]|fc00|fd00|fe80|::ffff:127\.)/i;
+/** 必拦 IPv4 段（与 core ssrf-guard 口径一致：回环/私网/链路本地/元数据/保留/多播） */
+const BLOCKED_V4_CIDRS: ReadonlyArray<readonly [string, number]> = [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+];
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  let value = 0;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const octet = Number(part);
+    if (octet > 255) return null;
+    value = value * 256 + octet;
+  }
+  return value >>> 0;
+}
+
+function isBlockedIpv4(ip: string): boolean {
+  const value = ipv4ToInt(ip);
+  if (value === null) return true;
+  for (const [base, bits] of BLOCKED_V4_CIDRS) {
+    const baseInt = ipv4ToInt(base);
+    if (baseInt === null) continue;
+    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+    if ((value & mask) === (baseInt & mask)) return true;
+  }
+  return false;
+}
+
+/** 展开 IPv6 为 16 字节；支持 :: 与尾部 IPv4（URL 规范化后的 ::ffff:7f00:1 走前一条） */
+function parseIpv6(input: string): number[] | null {
+  let value = input.toLowerCase();
+  const v4Tail = value.match(/(?:^|:)((?:\d{1,3}\.){3}\d{1,3})$/);
+  if (v4Tail) {
+    const v4 = ipv4ToInt(v4Tail[1]!);
+    if (v4 === null) return null;
+    const high = ((v4 >>> 16) & 0xffff).toString(16);
+    const low = (v4 & 0xffff).toString(16);
+    value = value.replace(v4Tail[0]!, `:${high}:${low}`);
+  }
+  const doubleColon = value.indexOf('::');
+  let groups: string[];
+  if (doubleColon !== -1) {
+    const [head = '', tail = ''] = value.split('::');
+    const headParts = head ? head.split(':') : [];
+    const tailParts = tail ? tail.split(':') : [];
+    const missing = 8 - headParts.length - tailParts.length;
+    if (missing < 0) return null;
+    groups = [...headParts, ...(Array(missing).fill('0') as string[]), ...tailParts];
+  } else {
+    groups = value.split(':');
+  }
+  if (groups.length !== 8) return null;
+  const bytes: number[] = [];
+  for (const group of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+    const n = parseInt(group, 16);
+    bytes.push((n >>> 8) & 0xff, n & 0xff);
+  }
+  return bytes;
+}
+
+function isBlockedIpv6(bytes: number[]): boolean {
+  if (bytes.every((b) => b === 0)) return true; // ::
+  if (bytes.slice(0, 15).every((b) => b === 0) && bytes[15] === 1) return true; // ::1
+  const first = bytes[0]!;
+  if ((first & 0xfe) === 0xfc) return true; // fc00::/7 唯一本地
+  if (first === 0xfe && (bytes[1]! & 0xc0) === 0x80) return true; // fe80::/10 链路本地
+  if (first === 0xff) return true; // 多播
+  // ::ffff:0:0/96 IPv4 映射：按内嵌 IPv4 判定（URL 会把 ::ffff:127.0.0.1 规范化为 [::ffff:7f00:1]）
+  if (bytes.slice(0, 10).every((b) => b === 0) && bytes[10] === 0xff && bytes[11] === 0xff) {
+    return isBlockedIpv4(`${bytes[12]}.${bytes[13]}.${bytes[14]}.${bytes[15]}`);
+  }
+  return false;
+}
 
 export function isPrivateHost(hostname: string): boolean {
   const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  return PRIVATE_HOST_PATTERN.test(host);
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  const version = isIP(host);
+  if (version === 4) return isBlockedIpv4(host);
+  if (version === 6) {
+    const bytes = parseIpv6(host);
+    return bytes ? isBlockedIpv6(bytes) : true;
+  }
+  // 含冒号但无法解析的 IPv6 形态一律按内网处理（fail-closed）
+  if (host.includes(':')) return true;
+  return false;
 }
 
 /** 协议 + 私网字面量 + 域名 allow/deny（deny 优先） */

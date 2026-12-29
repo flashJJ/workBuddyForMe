@@ -1,5 +1,6 @@
 import { PublicEndpointError, StartInputValidationError } from '@wbfm/core/serving';
 import { getServices, type ServiceContainer } from './container';
+import { readRequestBytesWithin } from './validation';
 import type { EndpointTransport } from '@wbfm/core/serving';
 import type { WorkflowEndpointView } from '@wbfm/shared/types';
 import type { FlowTriggerView } from '@wbfm/shared/types';
@@ -168,6 +169,7 @@ type PublicTriggerRouteHandler<P extends Record<string, string> = Record<string,
 ) => Promise<Response> | Response;
 
 const TRIGGER_RATE_LIMIT_PER_MIN = 30;
+const MAX_TRIGGER_BODY_BYTES = 256 * 1024;
 
 /**
  * Webhook 触发公开路由：
@@ -190,11 +192,15 @@ export function definePublicTriggerRoute<P extends Record<string, string> = Reco
       if (!triggerId) return publicJsonError('not_found', 404, '触发器不存在');
 
       const declared = Number(request.headers.get('content-length') ?? '0');
-      if (Number.isFinite(declared) && declared > 256 * 1024) {
+      if (Number.isFinite(declared) && declared > MAX_TRIGGER_BODY_BYTES) {
         return publicJsonError('payload_too_large', 413, '请求体超过 256KB');
       }
-      // v5.0：HMAC 验签需要原始 body；clone 后读取，不消耗下游 handler 的请求体
-      const rawBody = await request.clone().text();
+      // v7.70：验签/限流之前先有界读取原始 body，避免 chunked 或缺失长度时被无界预读打爆内存
+      const rawBytes = await readRequestBytesWithin(request, MAX_TRIGGER_BODY_BYTES);
+      if (rawBytes === null) {
+        return publicJsonError('payload_too_large', 413, '请求体超过 256KB');
+      }
+      const rawBody = new TextDecoder().decode(rawBytes);
       const auth = services.flowTriggers.service.authenticateWebhook(
         triggerId,
         request.headers.get('authorization'),
@@ -218,7 +224,20 @@ export function definePublicTriggerRoute<P extends Record<string, string> = Reco
           headers: { 'retry-after': String(decision.retryAfterSec) },
         });
       }
-      return await handler({ request, params, services, trigger: auth.trigger });
+      // 下游 handler 仍需读取 body：用已缓冲字节重建 Request，不依赖原始流可重放
+      const headers = new Headers(request.headers);
+      headers.delete('content-length');
+      const bodyBuffer = new ArrayBuffer(rawBytes.byteLength);
+      new Uint8Array(bodyBuffer).set(rawBytes);
+      const method = request.method.toUpperCase();
+      const replay = new Request(request.url, {
+        method: request.method,
+        headers,
+        ...(method !== 'GET' && method !== 'HEAD' && rawBytes.byteLength > 0
+          ? { body: bodyBuffer }
+          : {}),
+      });
+      return await handler({ request: replay, params, services, trigger: auth.trigger });
     } catch (error) {
       const publicError = asPublicEndpointError(error);
       if (publicError) {

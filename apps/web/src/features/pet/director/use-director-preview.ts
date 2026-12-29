@@ -46,10 +46,17 @@ export function useDirectorPreview(): DirectorPreview {
 
   const stop = React.useCallback(async () => {
     try {
-      // 桌面导演台与宠物窗同属一个 Electron 进程：直接复用取消中继，
-      // 不依赖可能未启用的 Pet MCP HTTP 控制通道。
-      if (window.wbfm?.pet?.cancelDirective) await window.wbfm.pet.cancelDirective();
-      else await apiPost('/api/pet/stop');
+      // 桌面导演台与宠物窗同属一个 Electron 进程：优先 IPC 取消；
+      // IPC 缺失、抛错或返回 false（如私聊窗非主窗被拒）时回落 HTTP 停止，避免静默无效。
+      const cancelled = window.wbfm?.pet?.cancelDirective
+        ? await window.wbfm.pet.cancelDirective()
+        : false;
+      if (cancelled) return;
+    } catch {
+      // IPC 不可用：继续尝试 HTTP 停止
+    }
+    try {
+      await apiPost('/api/pet/stop');
     } catch {
       // 没有进行中的表演或桌宠未开：保持静默，下一次试演会重新报错
     }

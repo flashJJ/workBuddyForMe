@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import type { Database as DatabaseInstance } from 'better-sqlite3';
 import * as sqliteVec from 'sqlite-vec';
 import { ensureDataDirs, getDatabasePath } from '@wbfm/config';
-import { applyMigrations } from './migrations/runner';
+import { applyMigrations, LATEST_SCHEMA_VERSION } from './migrations/runner';
 import { migrateV066 } from './migrations/v066-messages-fts-rowid';
 
 export type { DatabaseInstance };
@@ -31,6 +31,13 @@ export function createDatabase(filename = ':memory:'): DatabaseInstance {
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   sqliteVec.load(db);
+  const schemaVersion = db.pragma('user_version', { simple: true }) as number;
+  if (schemaVersion > LATEST_SCHEMA_VERSION) {
+    db.close();
+    throw new Error(
+      `数据库版本（${schemaVersion}）高于当前应用支持的版本（${LATEST_SCHEMA_VERSION}），请升级应用后再打开`,
+    );
+  }
   applyMigrations(db);
   ensureMessagesFts(db);
   return db;

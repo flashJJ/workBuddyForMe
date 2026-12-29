@@ -122,6 +122,25 @@ describe('Webhook 触发公开路由（v4.25）', () => {
     expect((await res.json()).error.code).toBe('flow_busy');
   });
 
+  it('v7.70：无 content-length 的流式超大请求体在验签前被有界读取并 413', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ text: 'x'.repeat(256 * 1024 + 64) })));
+        controller.close();
+      },
+    });
+    const req = new Request(`http://127.0.0.1:3000/api/public/flows/triggers/${triggerId}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${secret}` },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+    expect(req.headers.get('content-length')).toBeNull();
+    const res = await call(req);
+    expect(res.status).toBe(413);
+    expect((await res.json()).error.code).toBe('payload_too_large');
+  });
+
   it('请求体校验：非 JSON 415、非法 JSON 422、非对象 422、超大 413', async () => {
     const auth = { authorization: `Bearer ${secret}` };
     expect((await call(request('{}', { ...auth, 'content-type': 'text/plain' }))).status).toBe(415);

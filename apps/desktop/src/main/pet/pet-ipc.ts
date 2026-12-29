@@ -173,9 +173,11 @@ export function registerPetIpc(
       actions.confirmModel(modelId);
     }
   });
-  // v6.3 M1：表演指令（仅语音出口窗口可发；桌宠窗只回执）
+  // v6.3 M1：表演指令（主窗或当前语音出口窗口可发；桌宠窗只回执）
   ipc.handle(PET_DIRECTIVE_CHANNEL, (event, raw) =>
-    isVoiceOwner(event.sender, guards) ? actions.performDirective(raw) : deniedDirectiveReceipt(raw),
+    guards.fromMain(event.sender) || isVoiceOwner(event.sender, guards)
+      ? actions.performDirective(raw)
+      : deniedDirectiveReceipt(raw),
   );
   ipc.handle(PET_DIRECTIVE_CANCEL_CHANNEL, (event, requestId?: unknown) => {
     if (!guards.fromMain(event.sender)) return false;
@@ -184,7 +186,7 @@ export function registerPetIpc(
     return actions.cancelDirective(requestId);
   });
   ipc.handle(PET_RIG_QUERY_CHANNEL, (event) =>
-    isVoiceOwner(event.sender, guards) ? actions.getRig() : null);
+    guards.fromMain(event.sender) || isVoiceOwner(event.sender, guards) ? actions.getRig() : null);
   ipc.handle(PET_SPATIAL_CONTEXT_CHANNEL, (event) =>
     guards.fromPet(event.sender) ? actions.getSpatialContext?.() ?? null : null);
   ipc.handle(PET_ATTENTION_TARGET_QUERY_CHANNEL, (event) =>

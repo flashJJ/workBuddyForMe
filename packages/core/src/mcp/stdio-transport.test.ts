@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LineDecoder, buildSpawnCommand } from './stdio-transport';
+import { LineDecoder, buildSpawnCommand, spawnStdioTransport } from './stdio-transport';
 
 describe('LineDecoder 按行分帧', () => {
   it('处理 chunk 边界、CRLF 与结尾无换行的残留行', () => {
@@ -18,6 +18,30 @@ describe('LineDecoder 按行分帧', () => {
     const cut = 5; // 切在多字节字符中间
     const lines = [...decoder.push(bytes.subarray(0, cut)), ...decoder.push(bytes.subarray(cut))];
     expect(lines).toEqual(['{"t":"你好世界"}']);
+  });
+
+  it('v7.70：单行超过上限抛错且不再产出（无换行输出不会无限缓冲）', () => {
+    const decoder = new LineDecoder(16);
+    expect(() => decoder.push(Buffer.from('x'.repeat(20)))).toThrow(/上限/);
+    expect(decoder.push(Buffer.from('y'.repeat(20)))).toEqual([]);
+    expect(decoder.end()).toEqual([]);
+    const withNewline = new LineDecoder(8);
+    expect(() => withNewline.push(Buffer.from('x'.repeat(12) + '\n'))).toThrow(/上限/);
+  });
+});
+
+describe('v7.70 单行超限断连', () => {
+  it('子进程输出超长无换行内容：挂起请求以断连拒绝并停止进程', async () => {
+    const transport = spawnStdioTransport({
+      command: process.execPath,
+      args: ['-e', "setTimeout(() => { process.stdout.write('x'.repeat(512)); }, 20); setTimeout(() => {}, 5000);"],
+      maxLineChars: 128,
+    });
+    try {
+      await expect(transport.request('ping', {}, 3000)).rejects.toThrow(/单行超过上限/);
+    } finally {
+      await transport.stop();
+    }
   });
 });
 

@@ -22,8 +22,35 @@ const BACKGROUND_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 const BACKGROUND_VIDEO_MAX_BYTES = 50 * 1024 * 1024;
 
 const EXT_KIND = BACKGROUND_FILE_KIND_BY_EXT;
+/** 展示用原始文件名映射（受控目录内 sidecar，不参与 web 读取/背景 id 校验） */
+const NAMES_FILE = '.background-names.json';
+const MAX_DISPLAY_NAME_CHARS = 128;
 
 export const isBackgroundId = isBackgroundFileId;
+
+function readNames(dir: string): Record<string, string> {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(dir, NAMES_FILE), 'utf8')) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (isBackgroundId(key) && typeof value === 'string' && value.trim().length > 0) {
+        out[key] = value.trim().slice(0, MAX_DISPLAY_NAME_CHARS);
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeNames(dir: string, names: Record<string, string>): void {
+  try {
+    fs.writeFileSync(path.join(dir, NAMES_FILE), JSON.stringify(names));
+  } catch {
+    // 名称映射写入失败不影响背景本体读写（列表回退为 id）
+  }
+}
 
 /** 按内容头判定类型，扩展名不可信 */
 export function sniffBackgroundKind(head: Buffer): BackgroundFileKind | null {
@@ -87,15 +114,19 @@ export function copyBackground(
   if (kind !== extKind) return { canceled: false, reason: 'unsupported' };
 
   const id = `${randomUUID()}.${ext}`;
+  const originalName = path.basename(sourcePath);
   try {
     fs.mkdirSync(dir, { recursive: true });
     fs.copyFileSync(sourcePath, path.join(dir, id));
   } catch {
     return { canceled: false, reason: 'copy-failed' };
   }
+  const names = readNames(dir);
+  names[id] = originalName.slice(0, MAX_DISPLAY_NAME_CHARS);
+  writeNames(dir, names);
   return {
     canceled: false,
-    file: { id, kind: extKind, name: path.basename(sourcePath), bytes: stat.size },
+    file: { id, kind: extKind, name: originalName, bytes: stat.size },
   };
 }
 
@@ -108,6 +139,7 @@ export function listBackgrounds(dir: string): WbfmBackgroundFile[] {
     return [];
   }
   const out: WbfmBackgroundFile[] = [];
+  const displayNames = readNames(dir);
   for (const name of names.sort()) {
     if (!isBackgroundId(name)) continue;
     const ext = path.extname(name).slice(1).toLowerCase();
@@ -116,7 +148,7 @@ export function listBackgrounds(dir: string): WbfmBackgroundFile[] {
     try {
       const stat = fs.statSync(path.join(dir, name));
       if (!stat.isFile()) continue;
-      out.push({ id: name, kind, name, bytes: stat.size });
+      out.push({ id: name, kind, name: displayNames[name] ?? name, bytes: stat.size });
     } catch {
       // 单文件读取失败不影响列表
     }
@@ -129,6 +161,11 @@ export function removeBackground(dir: string, id: string): boolean {
   if (!isBackgroundId(id)) return false;
   try {
     fs.unlinkSync(path.join(dir, id));
+    const names = readNames(dir);
+    if (id in names) {
+      delete names[id];
+      writeNames(dir, names);
+    }
     return true;
   } catch {
     return false;

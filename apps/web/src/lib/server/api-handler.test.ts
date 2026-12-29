@@ -11,6 +11,7 @@ import { __buildContainerForTest, __setContainerForTest } from './container';
 import { defineRoute } from './with-api-handler';
 import { jsonOk } from './api-response';
 import { parseBody, readJsonBody } from './validation';
+import { readUploadForm } from './multipart';
 
 const schema = z.object({ name: z.string().min(1) });
 
@@ -90,6 +91,48 @@ describe('API 基础设施（TR-18.1）', () => {
     const internal = await failingRoute(new Request('http://x'));
     expect(internal.status).toBe(500);
     expect((await internal.json()).error.code).toBe('INTERNAL_ERROR');
+  });
+
+  it('v7.70：请求体有界读取——无 content-length 的流式 JSON 超限被拒绝', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ a: 'x'.repeat(80) })));
+        controller.close();
+      },
+    });
+    const request = new Request('http://x', {
+      method: 'POST',
+      body: stream,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+    expect(request.headers.get('content-length')).toBeNull();
+    await expect(readJsonBody(request, 32)).rejects.toThrow(/大小上限/);
+  });
+
+  it('v7.70：multipart 总字节超限被拒绝（文本字段不能绕过文件上限），正常上传解析 file/字段', async () => {
+    const boundary = '----wbfmtest';
+    const raw = `--${boundary}\r\nContent-Disposition: form-data; name="note"\r\n\r\n${'a'.repeat(1024 * 1024 + 128)}\r\n--${boundary}--\r\n`;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(raw));
+        controller.close();
+      },
+    });
+    const huge = new Request('http://x', {
+      method: 'POST',
+      headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+    await expect(readUploadForm(huge, 64)).rejects.toThrow(/文件超过 20MB 上限/);
+
+    const form = new FormData();
+    form.append('file', new File([new Uint8Array([1, 2, 3])], 'a.bin', { type: 'application/octet-stream' }));
+    form.append('note', 'hello');
+    const parsed = await readUploadForm(new Request('http://x', { method: 'POST', body: form }), 1024);
+    expect(parsed.file.filename).toBe('a.bin');
+    expect(parsed.fields.note).toBe('hello');
+    expect(Array.from(parsed.file.buffer)).toEqual([1, 2, 3]);
   });
 
   it('Electron 托管模式：无令牌 401，携带正确令牌放行', async () => {

@@ -103,6 +103,44 @@ describe('Pet 控制通道客户端（v5.7）', () => {
     await expect(client.status()).rejects.toThrow('未启用');
   });
 
+  it('v7.70 B-273：Pet MCP 关闭时内部凭证（computer Bearer + 内部头）可调用，显式 null 关闭回退', async () => {
+    let seenInternal: string | string[] | undefined;
+    let seenAuth: string | undefined;
+    const server = http.createServer((req, res) => {
+      seenAuth = req.headers.authorization;
+      seenInternal = req.headers['x-wbfm-internal-token'];
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ open: true, modelId: 'haru', presenceEnabled: false, presencePaused: false }));
+      });
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') throw new Error('no port');
+    const { infoPath, endpointsPath } = tempPaths();
+    fs.writeFileSync(
+      infoPath,
+      JSON.stringify({
+        version: 1,
+        url: `http://127.0.0.1:${addr.port}`,
+        token: 'computer-token',
+        pid: 1,
+        startedAt: new Date().toISOString(),
+      }),
+    );
+    writeEndpoints(endpointsPath, false);
+    const internalToken = 'i'.repeat(32);
+    const client = createPetChannelClient({ infoPath, endpointsPath, internalToken });
+    await expect(client.status()).resolves.toMatchObject({ open: true });
+    expect(seenAuth).toBe('Bearer computer-token');
+    expect(seenInternal).toBe(internalToken);
+
+    const strict = createPetChannelClient({ infoPath, endpointsPath, internalToken: null });
+    await expect(strict.status()).rejects.toThrow('未启用');
+  });
+
   it('发现文件缺失时返回 null 并拒绝调用', async () => {
     const { infoPath, endpointsPath } = tempPaths();
     writeEndpoints(endpointsPath, true);

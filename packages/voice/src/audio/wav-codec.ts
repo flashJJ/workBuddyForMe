@@ -51,6 +51,9 @@ export function decodePcm16Wav(buffer: Buffer): DecodedWav {
     throw new Error('invalid wav: missing WAVE marker');
   }
   const channels = buffer.readUInt16LE(22);
+  if (channels < 1) {
+    throw new Error(`invalid wav: channels must be >= 1 (got ${channels})`);
+  }
   const sampleRate = buffer.readUInt32LE(24);
   const bitsPerSample = buffer.readUInt16LE(34);
   if (bitsPerSample !== 16) {
@@ -66,7 +69,8 @@ export function decodePcm16Wav(buffer: Buffer): DecodedWav {
     const chunkSize = buffer.readUInt32LE(pos + 4);
     if (chunkId === 'data') {
       dataOffset = pos + 8;
-      dataSize = chunkSize;
+      // 头里的 dataSize 可能大于实际剩余字节（截断/畸形文件）：按实际可用字节截断，避免巨量分配与越界读
+      dataSize = Math.min(chunkSize, buffer.length - dataOffset);
       break;
     }
     pos += 8 + chunkSize + (chunkSize % 2); // chunk 偶数字节对齐

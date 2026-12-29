@@ -33,6 +33,21 @@ describe('encodePcm16Wav / decodePcm16Wav', () => {
   it('拒绝非 WAV 缓冲', () => {
     expect(() => decodePcm16Wav(Buffer.from('not a wav file at all!!'))).toThrow(/RIFF/);
   });
+
+  it('v7.70 B-274：拒绝 channels=0 的畸形头（避免除零/无限帧数）', () => {
+    const wav = encodePcm16Wav(new Float32Array([0.25, -0.25]), 16000);
+    wav.writeUInt16LE(0, 22);
+    expect(() => decodePcm16Wav(wav)).toThrow(/channels/);
+  });
+
+  it('v7.70 B-274：data 长度声明大于实际字节时按实际截断，不巨量分配/越界读', () => {
+    const wav = encodePcm16Wav(new Float32Array([0.5, -0.5]), 16000);
+    wav.writeUInt32LE(0xffffffff, 40); // data chunk size 声明为 4GB
+    const { samples } = decodePcm16Wav(wav);
+    expect(samples.length).toBe(2);
+    expect(samples[0]).toBeCloseTo(0.5, 3);
+    expect(samples[1]).toBeCloseTo(-0.5, 3);
+  });
 });
 
 describe('resampleLinear', () => {

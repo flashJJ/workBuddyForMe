@@ -24,4 +24,19 @@ describe('sanitizeSettings 纯函数', () => {
     const raw = { normal: { foo: 1 }, arr: [1, 2, 3] };
     expect(sanitizeSettings(raw)).toEqual(raw);
   });
+
+  it('v7.70：搜索/云端语音凭据键的密文字符串也脱敏（此前仅认 encrypted/ciphertext 结构）', () => {
+    const out = sanitizeSettings({
+      'search-credentials': { brave: 'enc:aaa', tavily: 'enc:bbb' },
+      'voice-cloud-credentials': { secretId: 'enc:id', secretKey: 'enc:key', region: 'ap-guangzhou' },
+      appearance: { foo: 1 },
+    }) as Record<string, unknown>;
+    expect(out['search-credentials']).toEqual({ brave: '[REDACTED]', tavily: '[REDACTED]' });
+    expect(out['voice-cloud-credentials']).toEqual({
+      secretId: '[REDACTED]',
+      secretKey: '[REDACTED]',
+      region: 'ap-guangzhou',
+    });
+    expect(out.appearance).toEqual({ foo: 1 });
+  });
 });

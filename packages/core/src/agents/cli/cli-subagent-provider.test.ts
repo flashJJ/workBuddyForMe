@@ -1,8 +1,22 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import type { ChildProcess } from 'node:child_process';
+import { describe, expect, it, vi } from 'vitest';
 import { createCliSubagentProvider } from './cli-subagent-provider';
+
+const spawnCapture: { children: ChildProcess[] } = { children: [] };
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>();
+  return {
+    ...actual,
+    spawn: (...args: Parameters<typeof actual.spawn>) => {
+      const child = actual.spawn(...args);
+      spawnCapture.children.push(child);
+      return child;
+    },
+  };
+});
 
 const FIXTURE = `
 const readline = require('node:readline');
@@ -23,6 +37,8 @@ rl.on('line', (line) => {
       rl.close();
     } else if (mode === 'permission') {
       send({ type: 'permission', id: 'p1', title: '写入', detail: 'README.md' });
+    } else if (mode === 'permission-hang') {
+      send({ type: 'permission', id: 'p1', title: '写入' });
     } else if (mode === 'flood') {
       for (let i = 0; i < 5000; i++) send({ type: 'delta', text: '0123456789' });
     } else if (mode === 'unknown') {
@@ -31,6 +47,7 @@ rl.on('line', (line) => {
       process.exit(3);
     }
   } else if (msg.type === 'permission_result') {
+    if (mode === 'permission-hang') return;
     send({ type: 'done', summary: msg.allow ? 'allowed' : 'denied' });
     rl.close();
   }
@@ -79,6 +96,23 @@ describe('v2.11 本地 CLI 外部代理', () => {
     });
     expect(deny.status).toBe('done');
     expect(deny.summary).toBe('denied');
+  });
+
+  it('v7.70 B-275：stdin 异步 error（EPIPE）收敛 failed(permission_write) 且不拖垮宿主', async () => {
+    spawnCapture.children.length = 0;
+    const result = await providerOf('permission-hang', 4_000).run({
+      goal: 'x',
+      cwd: tmpdir(),
+      requestPermission: async () => {
+        const child = spawnCapture.children.at(-1);
+        setTimeout(() => {
+          child?.stdin?.emit('error', Object.assign(new Error('EPIPE'), { code: 'EPIPE' }));
+        }, 30);
+        return true;
+      },
+    });
+    expect(result.status).toBe('failed');
+    expect(result.errorCode).toBe('permission_write');
   });
 
   it('error 帧收敛为 failed', async () => {

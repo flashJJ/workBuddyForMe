@@ -1,8 +1,12 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { INTERNAL_BROWSER_SESSION_CLOSE_PATH, type ComputerChannelInfo } from '@wbfm/shared/schemas';
+import {
+  INTERNAL_BROWSER_SESSION_CLOSE_PATH,
+  INTERNAL_CONTROL_TOKEN_HEADER,
+  type ComputerChannelInfo,
+} from '@wbfm/shared/schemas';
 import { ROUTES, type Route } from './control';
 import { handleInternalCloseRequest } from './internal';
 import { isWriteRoutePath } from './control/routes';
@@ -70,8 +74,12 @@ export function startComputerChannel(options: {
     const route = ROUTES.find((r) => r.path === requestUrl);
     const isPetRoute = requestUrl.startsWith('/pet/') === true;
     if (isPetRoute) {
-      if (!options.pet?.enabled()) return sendJson(res, 404, { error: 'not_found' });
-      if (!options.pet.authenticate(req)) return sendJson(res, 401, { error: 'unauthorized' });
+      // v7.70：内部调用方（web 服务端对话工具/导演台）用 computer Bearer + 内部凭证双凭证放行，
+      // 不依赖外部 Pet MCP 开关；外部客户端仍只认 mcp.enabled 的独立 Bearer。
+      if (!internalPetAuthorized(req, token, options.internalToken)) {
+        if (!options.pet?.enabled()) return sendJson(res, 404, { error: 'not_found' });
+        if (!options.pet.authenticate(req)) return sendJson(res, 401, { error: 'unauthorized' });
+      }
     } else {
       const isWrite = route?.access === 'write' || isWriteRoutePath(requestUrl);
       if (!authorized(req, token)) {
@@ -211,6 +219,25 @@ export function removeChannelDiscovery(filePath: string): void {
 function authorized(req: http.IncomingMessage, token: string): boolean {
   const header = req.headers.authorization;
   return typeof header === 'string' && header === `Bearer ${token}`;
+}
+
+function timingSafeEqualString(actual: unknown, expected: unknown): boolean {
+  if (typeof actual !== 'string' || typeof expected !== 'string' || expected.length === 0) return false;
+  const a = Buffer.from(actual, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** 内部桌宠通道（web 服务端 → desktop）：computer Bearer + 内部凭证双因子，缺一不认 */
+function internalPetAuthorized(
+  req: http.IncomingMessage,
+  computerToken: string,
+  internalToken: string | undefined,
+): boolean {
+  if (!internalToken) return false;
+  if (!authorized(req, computerToken)) return false;
+  const provided = req.headers[INTERNAL_CONTROL_TOKEN_HEADER];
+  return timingSafeEqualString(Array.isArray(provided) ? provided[0] : provided, internalToken);
 }
 
 function sendJson(res: http.ServerResponse, status: number, body: unknown): void {

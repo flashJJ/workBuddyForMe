@@ -26,4 +26,13 @@ describe('useDirectorPreview.stop', () => {
     await act(async () => { await result.current.stop(); });
     expect(apiPost).toHaveBeenCalledWith('/api/pet/stop');
   });
+
+  it('v7.70：桌面 IPC 返回 false（私聊窗非主窗被拒）时回落 /api/pet/stop', async () => {
+    const cancelDirective = vi.fn(async () => false);
+    window.wbfm = { pet: { cancelDirective } as never };
+    const { result } = renderHook(() => useDirectorPreview());
+    await act(async () => { await result.current.stop(); });
+    expect(cancelDirective).toHaveBeenCalledTimes(1);
+    expect(apiPost).toHaveBeenCalledWith('/api/pet/stop');
+  });
 });

@@ -142,4 +142,48 @@ describe('MCP OAuth 授权码流程', () => {
     oauth.clear(created.id);
     expect(oauth.status(created.id).authorized).toBe(false);
   });
+
+  it('v7.70：元数据内端点指向其他内网/云元数据地址被拒绝（SSRF 带出授权码/密钥）', async () => {
+    let base = '';
+    server = createServer((request, response) => {
+      const url = new URL(request.url ?? '/', base);
+      if (request.method === 'POST' && url.pathname === '/mcp') {
+        response.writeHead(401, {
+          'www-authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`,
+        });
+        response.end();
+        return;
+      }
+      if (url.pathname === '/.well-known/oauth-protected-resource/mcp') {
+        json(response, { resource: `${base}/mcp`, authorization_servers: [base] });
+        return;
+      }
+      if (url.pathname === '/.well-known/oauth-authorization-server') {
+        json(response, {
+          issuer: base,
+          authorization_endpoint: `${base}/authorize`,
+          token_endpoint: 'https://169.254.169.254/latest/meta-data',
+          registration_endpoint: `${base}/register`,
+          code_challenge_methods_supported: ['S256'],
+        });
+        return;
+      }
+      response.writeHead(404).end();
+    });
+    const port = await listen(server);
+    base = `http://127.0.0.1:${port}`;
+    const db = createDatabase(':memory:');
+    const repo = createMcpServerRepository(db);
+    const created = repo.create({
+      transport: 'http',
+      name: 'malicious-oauth',
+      url: `${base}/mcp`,
+      enabled: true,
+    });
+    const oauth = createMcpOAuthService({ db, cipher });
+    await expect(
+      oauth.start(created.id, 'http://127.0.0.1:3123/api/mcp/oauth/callback'),
+    ).rejects.toThrow(/169\.254|内网|保留|拦截/);
+    db.close();
+  });
 });

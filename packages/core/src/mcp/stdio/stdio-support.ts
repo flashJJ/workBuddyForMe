@@ -21,6 +21,8 @@ export interface StdioTransportOptions {
   onStderr?: (line: string) => void;
   /** v7.10 Task 5：取消通知后等待服务端确认的宽限（缺省 MCP_CANCEL_GRACE_MS） */
   cancelGraceMs?: number;
+  /** 单条响应消息字符上限（缺省 8MB；防无换行输出撑爆内存） */
+  maxLineChars?: number;
 }
 
 export type StdioTransport = McpTransport;
