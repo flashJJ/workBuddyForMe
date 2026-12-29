@@ -43,7 +43,6 @@ export const flowNodePolicySchema = z.object({
     .optional(),
 });
 
-export type FlowNodeRetryPolicy = z.infer<typeof flowNodeRetrySchema>;
 export type FlowNodePolicy = z.infer<typeof flowNodePolicySchema>;
 
 /** 解析节点 config 上的策略；非法配置按未配置处理（保存时已校验） */

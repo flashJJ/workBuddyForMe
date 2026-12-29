@@ -23,10 +23,7 @@ export const voiceTtsEngineSchema = z.enum(VOICE_TTS_ENGINES);
 export const voiceTtsModelSchema = z.enum(VOICE_TTS_MODELS);
 export const voiceInputModeSchema = z.enum(VOICE_INPUT_MODES);
 export const vadSensitivitySchema = z.enum(VAD_SENSITIVITIES);
-export type VoiceAsrEngine = z.infer<typeof voiceAsrEngineSchema>;
-export type VoiceTtsEngine = z.infer<typeof voiceTtsEngineSchema>;
 export type VoiceTtsModel = z.infer<typeof voiceTtsModelSchema>;
-export type VoiceInputMode = z.infer<typeof voiceInputModeSchema>;
 export type VadSensitivity = z.infer<typeof vadSensitivitySchema>;
 
 /** 语音会话状态（SSE voice_state 载荷）；与 @wbfm/voice 状态机取值一致 */

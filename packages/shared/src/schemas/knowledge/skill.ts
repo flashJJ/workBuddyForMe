@@ -89,7 +89,6 @@ export const skillNameParamSchema = z.object({
     .max(SKILL_NAME_MAX)
     .regex(SKILL_NAME_PATTERN, '技能名仅允许字母/数字/下划线/中划线'),
 });
-export type SkillNameParam = z.infer<typeof skillNameParamSchema>;
 
 /** 路径参数：技能名 + 版本号（版本号为 manifest 中的展示字符串） */
 export const skillVersionParamSchema = z.object({
@@ -101,7 +100,6 @@ export const skillVersionParamSchema = z.object({
     .regex(SKILL_NAME_PATTERN, '技能名仅允许字母/数字/下划线/中划线'),
   version: z.string().trim().min(1).max(SKILL_VERSION_MAX),
 });
-export type SkillVersionParam = z.infer<typeof skillVersionParamSchema>;
 
 /** 单个技能版本快照视图（GET /api/skills/:name/versions） */
 export const skillVersionViewSchema = z.object({

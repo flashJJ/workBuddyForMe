@@ -25,7 +25,6 @@ export const stagePositionSchema = z.object({
   x: z.number().min(-STAGE_LIMIT_METERS).max(STAGE_LIMIT_METERS),
   z: z.number().min(-STAGE_LIMIT_METERS).max(STAGE_LIMIT_METERS),
 });
-export type StagePosition = z.infer<typeof stagePositionSchema>;
 
 /** 场景舞台预设：站位 / 背景 / 灯光；缺省沿用当前舞台 */
 export const stagePresetSchema = z.object({

@@ -44,11 +44,7 @@ export const flowWebhookAuthSchema = z.object({
   authMode: z.enum(['bearer', 'hmac', 'both']),
 });
 
-export type FlowRunBatchReplayParsed = z.infer<typeof flowRunBatchReplaySchema>;
-export type FlowRunReplayParsed = z.infer<typeof flowRunReplaySchema>;
-export type FlowRunCleanupParsed = z.infer<typeof flowRunCleanupSchema>;
 export type FlowRunRetentionParsed = z.infer<typeof flowRunRetentionSchema>;
-export type FlowWebhookAuthParsed = z.infer<typeof flowWebhookAuthSchema>;
 
 /** 对象键升序、数组保序的 canonical JSON；用于图快照哈希稳定比较 */
 export function canonicalJsonStringify(value: unknown): string {

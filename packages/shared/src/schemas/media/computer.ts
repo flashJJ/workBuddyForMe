@@ -14,7 +14,6 @@ export const COMPUTER_CHANNEL_FILE = 'computer-channel.json';
 export const SCREENSHOT_MAX_EDGE = 1568;
 
 export const SCREEN_SNAPSHOT_SCOPES = ['fullscreen', 'region'] as const;
-export type ScreenSnapshotScope = (typeof SCREEN_SNAPSHOT_SCOPES)[number];
 
 /** 截图区域：源显示器物理像素坐标（相对显示器原点），desktop 先裁剪后缩放 */
 export const screenSnapshotRegionSchema = z.object({

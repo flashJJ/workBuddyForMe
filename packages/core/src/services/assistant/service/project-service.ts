@@ -256,4 +256,3 @@ export function createProjectService(deps: ServiceDeps) {
   };
 }
 
-export type ProjectService = ReturnType<typeof createProjectService>;

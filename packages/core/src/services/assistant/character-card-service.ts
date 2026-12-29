@@ -94,4 +94,3 @@ export function createCharacterCardService({ db }: ServiceDeps) {
   };
 }
 
-export type CharacterCardService = ReturnType<typeof createCharacterCardService>;

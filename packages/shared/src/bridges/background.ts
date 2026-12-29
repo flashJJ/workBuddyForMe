@@ -5,9 +5,6 @@
  * 返回 id 与元数据，不向渲染层暴露真实路径。
  */
 
-export const BACKGROUND_FILE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'mp4'] as const;
-export type BackgroundFileExt = (typeof BACKGROUND_FILE_EXTS)[number];
-
 export type BackgroundFileKind = 'image' | 'video';
 
 export interface WbfmBackgroundFile {

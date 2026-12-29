@@ -10,7 +10,6 @@ export const PERFORMANCE_RIGS = ['vrm0', 'vrm1', 'live2d', 'unknown'] as const;
 export type PerformanceRig = (typeof PERFORMANCE_RIGS)[number];
 
 export const PERFORMANCE_CAPABILITY_SOURCES = ['pet-manifest', 'runtime-probe', 'declared'] as const;
-export type PerformanceCapabilitySource = (typeof PERFORMANCE_CAPABILITY_SOURCES)[number];
 
 export const actorCapabilitiesSchema = z.object({
   actorId: z.string().trim().min(1).max(80),
@@ -72,9 +71,3 @@ export function missingPerformanceChannels(
   return [...new Set(required)].filter((channel) => !available.has(channel));
 }
 
-export function supportsPerformanceChannels(
-  capabilities: Pick<ActorCapabilities, 'channels'>,
-  required: readonly PerformanceChannel[],
-): boolean {
-  return missingPerformanceChannels(capabilities, required).length === 0;
-}

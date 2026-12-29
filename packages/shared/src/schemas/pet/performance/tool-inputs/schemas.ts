@@ -142,7 +142,6 @@ export type PetPerformItemsInput = z.infer<typeof petPerformItemsSchema>;
 
 /** 复用「她的小节目」 */
 export const petPerformProgramSchema = z.object({ programId: idSchema }).strict();
-export type PetPerformProgramInput = z.infer<typeof petPerformProgramSchema>;
 
 /** 播放内置场戏（与 programId/items 三选一） */
 export const petPerformSceneSchema = z.object({ sceneId: idSchema }).strict();
@@ -153,7 +152,6 @@ export const petPerformInputSchema = z.union([
   petPerformSceneSchema,
   petPerformItemsSchema,
 ]);
-export type PetPerformInput = z.infer<typeof petPerformInputSchema>;
 
 /** 真机修复：桌宠自身大小/舒适度（全部可选；省略即读取当前值） */
 export const petComfortInputSchema = z
@@ -164,7 +162,6 @@ export const petComfortInputSchema = z
     quiet: z.boolean().optional(),
   })
   .strict();
-export type PetComfortInput = z.infer<typeof petComfortInputSchema>;
 
 /** 真机修复：桌宠剩余行为配置（全部可选；省略即读取当前值） */
 export const petConfigInputSchema = z
@@ -181,4 +178,3 @@ export const petConfigInputSchema = z
     proactiveIdleSeconds: z.number().int().min(30).max(3600).optional(),
   })
   .strict();
-export type PetConfigInput = z.infer<typeof petConfigInputSchema>;

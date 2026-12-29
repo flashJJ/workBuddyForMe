@@ -6,7 +6,6 @@ export const voicePolishRequestSchema = z
     text: z.string().trim().min(1).max(2000),
   })
   .strict();
-export type VoicePolishRequest = z.infer<typeof voicePolishRequestSchema>;
 
 export const voicePolishResponseSchema = z.object({
   text: z.string(),

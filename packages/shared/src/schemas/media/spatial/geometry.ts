@@ -2,14 +2,6 @@ import { z } from 'zod';
 
 /** v7.7：空间坐标与显示几何；只描述数据，不依赖 Electron/Three。 */
 
-export const SPATIAL_COORDINATE_SPACES = [
-  'physicalGlobal',
-  'physicalInDisplay',
-  'dipGlobal',
-  'image',
-] as const;
-export type SpatialCoordinateSpace = (typeof SPATIAL_COORDINATE_SPACES)[number];
-
 const finiteNumber = z.number().finite();
 const integer = finiteNumber.int().max(Number.MAX_SAFE_INTEGER);
 const id = z.string().trim().min(1).max(160);
@@ -58,7 +50,6 @@ export const spatialPointSchema = z.discriminatedUnion('space', [
   z.object({ ...coordinateMetadata, ...pointShape, ...imageMetadata, space: z.literal('image') }).strict(),
 ]);
 export type SpatialPoint = z.infer<typeof spatialPointSchema>;
-export const screenPointSchema = spatialPointSchema;
 export type ScreenPoint = SpatialPoint;
 
 export const spatialRectSchema = z.discriminatedUnion('space', [
@@ -68,7 +59,6 @@ export const spatialRectSchema = z.discriminatedUnion('space', [
   z.object({ ...coordinateMetadata, ...rectShape, ...imageMetadata, space: z.literal('image') }).strict(),
 ]);
 export type SpatialRect = z.infer<typeof spatialRectSchema>;
-export const screenRectSchema = spatialRectSchema;
 export type ScreenRect = SpatialRect;
 
 export const displayBoundsSchema = z.object({
@@ -77,7 +67,6 @@ export const displayBoundsSchema = z.object({
   width: finiteNumber.positive(),
   height: finiteNumber.positive(),
 }).strict();
-export type DisplayBounds = z.infer<typeof displayBoundsSchema>;
 
 export const displayGeometrySchema = z.object({
   displayId: id,

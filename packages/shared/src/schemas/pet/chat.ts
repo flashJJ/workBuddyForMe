@@ -7,11 +7,8 @@
 import { PET_PERFORM_TOOL_NAMES } from './performance/tool-inputs';
 
 export const PET_CHAT_TITLE = '和她说';
-export const PET_CHAT_SUBTITLE = '私聊 · 只有你们';
 export const PET_CHAT_PLACEHOLDER = '和她说点悄悄话…';
 /** 私聊模式入口查询参数：/chat?pet=1 */
-export const PET_CHAT_QUERY = 'pet';
-export const PET_CHAT_QUERY_VALUE = '1';
 
 export const PET_CHAT_ALLOWED_TOOLS: readonly string[] = PET_PERFORM_TOOL_NAMES;
 

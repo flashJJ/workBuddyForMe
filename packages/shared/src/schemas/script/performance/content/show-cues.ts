@@ -50,4 +50,3 @@ export function disallowedCueKinds(cues: readonly Cue[], showType: ShowType): Cu
   return [...blocked];
 }
 
-export const SHOW_TYPE_IDS: readonly ShowType[] = SHOW_TYPES;

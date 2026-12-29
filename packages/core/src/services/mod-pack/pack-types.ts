@@ -12,7 +12,6 @@ export const packSceneFileSchema = z
     payload: stageScenePayloadSchema,
   })
   .strict();
-export type PackSceneFile = z.infer<typeof packSceneFileSchema>;
 
 export type PackEntryKind = 'characterCard' | 'stageScene' | 'stageBackground';
 

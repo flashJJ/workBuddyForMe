@@ -24,11 +24,7 @@ export const PACK_CARD_MAX_BYTES = 16 * 1024;
 export const PACK_SCENE_MAX_BYTES = 32 * 1024;
 export const PACK_BACKGROUND_MAX_BYTES = 2 * 1024 * 1024;
 
-export const PACK_CARD_DIR = 'cards/';
-export const PACK_SCENE_DIR = 'scenes/';
-export const PACK_BACKGROUND_DIR = 'backgrounds/';
 /** 冻结但本版不支持的内容目录（出现实体即拒） */
-export const PACK_UNSUPPORTED_DIRS = ['events/', 'themes/', 'personas/', 'gestures/'];
 
 /** 黑名单扩展名（出现即拒，04 §1，含模型/音频二进制） */
 export const PACK_BLACKLIST_EXT = [

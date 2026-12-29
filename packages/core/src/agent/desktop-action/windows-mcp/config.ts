@@ -6,7 +6,6 @@ import { DEFAULT_AGENT_POLICY } from '@wbfm/shared/schemas';
  * 不加入默认 MCP 目录、不随安装包下载；只有固定 0.8.5 + Python>=3.13 + 遥测关闭 + 显式白名单才可启用。
  */
 export const WINDOWS_MCP_BACKEND_PACKAGE_VERSION = '0.8.5';
-export const WINDOWS_MCP_BACKEND_MIN_PYTHON = '3.13';
 /**
  * 后端允许暴露的工具集合：读取/合成/文件/应用 + 交互（交互类按策略仍 ask/deny）。
  * 不含 Clipboard/PowerShell/Registry/Process 等敏感或高危工具（即使配置也不接受）。

@@ -50,7 +50,6 @@ const directorCameraStepSchema = z.object({
    */
   target: z.string().trim().min(1).max(80).optional(),
 });
-export type DirectorCameraStep = z.infer<typeof directorCameraStepSchema>;
 
 const directorScaleStepSchema = z.object({
   at: atSchema,
@@ -63,14 +62,12 @@ const directorScaleStepSchema = z.object({
     .max(DIRECTOR_SCALE_LIMITS.maxDurationMs)
     .optional(),
 });
-export type DirectorScaleStep = z.infer<typeof directorScaleStepSchema>;
 
 const directorAudioStepSchema = z.object({
   at: atSchema,
   sound: z.string().trim().min(1).max(80),
   volume: z.number().min(0).max(1).optional(),
 });
-export type DirectorAudioStep = z.infer<typeof directorAudioStepSchema>;
 
 function checkAscending<T extends { at: number }>(
   steps: readonly T[],

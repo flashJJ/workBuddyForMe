@@ -30,7 +30,6 @@ export const toolConfirmSchema = z
     message: 'remember=task 时必须提供 taskScope',
     path: ['taskScope'],
   });
-export type ToolConfirmInput = z.infer<typeof toolConfirmSchema>;
 
 /**
  * v0.6 M4：工具调试执行 API 契约。
@@ -42,4 +41,3 @@ export const toolDebugExecuteSchema = z.object({
   /** 参数 JSON 字符串：解析失败由服务端归一为参数错误，不阻断响应 */
   args: z.unknown(),
 });
-export type ToolDebugExecuteInput = z.infer<typeof toolDebugExecuteSchema>;

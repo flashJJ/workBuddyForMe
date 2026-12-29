@@ -37,4 +37,3 @@ export function createContextCompactionService(deps: ServiceDeps) {
   };
 }
 
-export type ContextCompactionService = ReturnType<typeof createContextCompactionService>;

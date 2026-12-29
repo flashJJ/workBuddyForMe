@@ -11,7 +11,6 @@ export const voiceAsrRequestSchema = z.object({
   /** WAV 字节（路由层从 multipart 取，此 schema 描述契约） */
   sampleRate: z.number().int().min(8000).max(48000),
 });
-export type VoiceAsrRequest = z.infer<typeof voiceAsrRequestSchema>;
 
 export const voiceAsrResponseSchema = z.object({
   text: z.string(),
@@ -26,7 +25,6 @@ export const voiceTtsRequestSchema = z.object({
   speed: z.number().min(0.5).max(2).optional(),
   avatarModelId: z.string().trim().min(1).max(128).optional(),
 });
-export type VoiceTtsRequest = z.infer<typeof voiceTtsRequestSchema>;
 
 /** 单个模型的下载/持久状态（GET models/status 的 downloads[kind]） */
 export const voiceModelDownloadSchema = z.object({

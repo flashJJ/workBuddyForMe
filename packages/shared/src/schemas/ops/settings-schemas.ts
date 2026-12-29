@@ -50,7 +50,6 @@ export const voiceFavoriteSchema = z.object({
   modelId: z.string().trim().min(1),
   voice: z.string().trim().min(1).max(80),
 });
-export type VoiceFavoriteInput = z.infer<typeof voiceFavoriteSchema>;
 
 /**
  * v2.3：交互动画图的用户覆盖条目（settings JSON 持久化）。
@@ -104,11 +103,9 @@ export const searchSettingsSchema = z.object({
   /** v4.11：检索深度（缺省 standard；非法值由 resolveSearchSettings 回落） */
   researchDepth: z.enum(RESEARCH_DEPTH_MODES).default(RESEARCH_DEPTH_DEFAULT),
 });
-export type SearchSettingsInput = z.infer<typeof searchSettingsSchema>;
 
 /** v2.24：需密钥的搜索服务凭证（只写；读取走脱敏状态接口） */
 export const searchCredentialSchema = z.object({
   provider: z.enum(SEARCH_KEY_PROVIDERS),
   apiKey: z.string().trim().min(8, 'API Key 至少 8 个字符').max(500),
 });
-export type SearchCredentialInput = z.infer<typeof searchCredentialSchema>;

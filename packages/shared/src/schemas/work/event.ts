@@ -30,8 +30,6 @@ export type EventSpatialAction = (typeof EVENT_SPATIAL_ACTIONS)[number];
 export const EVENT_MOTION_GROUPS = ['tap'] as const;
 export type EventMotionGroup = (typeof EVENT_MOTION_GROUPS)[number];
 
-export type EventInterruptPolicy = 'ignore' | 'replaceLowerPriority' | 'replace';
-export type EventSpeechLock = 'queue' | 'skip';
 
 // ── step 联合 ────────────────────────────────────────────
 const expressionStepSchema = z.object({
@@ -116,9 +114,6 @@ export const eventStepSchema = z.discriminatedUnion('kind', [
 export type EventStep = z.infer<typeof eventStepSchema>;
 
 // ── 剧本定义 ─────────────────────────────────────────────
-export const EVENT_PRIORITIES = [1, 2, 3] as const;
-export type EventPriority = (typeof EVENT_PRIORITIES)[number];
-
 export const eventDefinitionSchema = z
   .object({
     /** 点分 id：内置 ev.*，用户自建 usr.* */

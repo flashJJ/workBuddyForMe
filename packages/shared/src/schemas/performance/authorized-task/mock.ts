@@ -26,7 +26,6 @@ const ALLOWED_CHANNELS = {
   'result-expression': ['subtitle', 'face'],
 } as const;
 
-export type TaskPerformanceSubmissionKind = keyof typeof ALLOWED_CHANNELS;
 
 interface PreActionPayload {
   lookAt?: string;

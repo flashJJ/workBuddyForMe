@@ -95,7 +95,6 @@ export const petAttentionInputSchema = z.union([
   }).strict(),
   z.object({ action: z.literal('clear') }).strict(),
 ]);
-export type PetAttentionInput = z.infer<typeof petAttentionInputSchema>;
 
 /** v7.9 Task 5：内部 /pet/command 目标接近载荷（已由服务端可信引用解析；模型面输入见 petApproachToolInputSchema）。 */
 export const petApproachInputSchema = z.union([

@@ -55,7 +55,6 @@ export const observationRequestSettingsSchema = z.object({
   petObservationScreenshot: z.boolean().optional(),
   petCloudVision: z.boolean().optional(),
 }).strict();
-export type ObservationRequestSettings = z.infer<typeof observationRequestSettingsSchema>;
 
 export const observationRequestContextSchema = z.object({
   locked: z.boolean().optional(),
@@ -67,7 +66,6 @@ export const observationRequestContextSchema = z.object({
   lowBattery: z.boolean().optional(),
   sensitiveApp: z.boolean().optional(),
 }).strict();
-export type ObservationRequestContext = z.infer<typeof observationRequestContextSchema>;
 
 export const observationFallbackSchema = z.object({
   source: z.enum(['metadata', 'uia']),

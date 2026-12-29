@@ -55,7 +55,6 @@ export const capabilityDependencySchema = z.object({
   id: idSchema,
   version: versionSchema.optional(),
 });
-export type CapabilityDependency = z.infer<typeof capabilityDependencySchema>;
 
 export const capabilityManifestSchema = z.object({
   id: idSchema,
@@ -129,10 +128,8 @@ export const CAPABILITY_SUPPORTED_KINDS: CapabilityKind[] = [
 
 /** v2.17：能力目录来源与安装策略（目录只收录内置精选包与 MCP 预置） */
 export const CAPABILITY_CATALOG_SOURCES = ['bundled', 'mcp-preset'] as const;
-export type CapabilityCatalogSource = (typeof CAPABILITY_CATALOG_SOURCES)[number];
 
 export const CAPABILITY_INSTALL_STRATEGIES = ['bundled-pack', 'mcp-preset'] as const;
-export type CapabilityInstallStrategy = (typeof CAPABILITY_INSTALL_STRATEGIES)[number];
 
 /**
  * v2.17 M4：能力目录条目。
@@ -177,7 +174,6 @@ export const workflowCapabilityPayloadSchema = z.object({
   color: z.string().trim().max(32).optional(),
   graph: flowGraphSchema,
 });
-export type WorkflowCapabilityPayload = z.infer<typeof workflowCapabilityPayloadSchema>;
 
 /** v2.11：pet-action 能力包 payload */
 export const petActionCapabilityPayloadSchema = z.object({
@@ -191,7 +187,6 @@ export const petActionCapabilityPayloadSchema = z.object({
   mood: z.enum(MOTION_MOODS).optional(),
   minRelationshipLevel: z.number().int().min(0).max(3).optional(),
 });
-export type PetActionCapabilityPayload = z.infer<typeof petActionCapabilityPayloadSchema>;
 
 /** v2.11：event-script 能力包 payload（仅短语触发） */
 export const eventScriptCapabilityPayloadSchema = z
@@ -232,7 +227,6 @@ export const eventScriptCapabilityPayloadSchema = z
       }
     });
   });
-export type EventScriptCapabilityPayload = z.infer<typeof eventScriptCapabilityPayloadSchema>;
 
 /** v2.11：report-widget 能力包 payload（仅声明式指标） */
 export const REPORT_WIDGET_METRICS = [
@@ -241,7 +235,6 @@ export const REPORT_WIDGET_METRICS = [
   'median_duration',
   'failure_top',
 ] as const;
-export type ReportWidgetMetric = (typeof REPORT_WIDGET_METRICS)[number];
 
 export const reportWidgetCapabilityPayloadSchema = z.object({
   title: z.string().trim().min(1).max(40),
@@ -249,4 +242,3 @@ export const reportWidgetCapabilityPayloadSchema = z.object({
   metric: z.enum(REPORT_WIDGET_METRICS),
   windowDays: z.union([z.literal(7), z.literal(30), z.literal(90)]),
 });
-export type ReportWidgetCapabilityPayload = z.infer<typeof reportWidgetCapabilityPayloadSchema>;

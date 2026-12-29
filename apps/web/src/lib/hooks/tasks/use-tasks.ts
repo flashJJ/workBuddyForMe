@@ -42,13 +42,6 @@ export function useTaskAudit(runId: string, enabled = true) {
 }
 
 /** 单个任务详情：运行 + 步骤（步骤时间线数据源） */
-export function useTask(id: string | null) {
-  return useVisibleQuery({
-    queryKey: id ? QUERY_KEYS.task(id) : ['task', 'disabled'],
-    queryFn: () => apiGet<TaskDetail>(API.task(id!)),
-    enabled: !!id,
-  });
-}
 
 export function useTaskMutations() {
   const qc = useQueryClient();
@@ -157,32 +150,3 @@ function applyEvent(
 }
 
 /** 仅供测试：用 fetch 拉一次任务事件流并解析为事件数组 */
-export async function fetchTaskEventsForTest(
-  runId: string,
-  signal?: AbortSignal,
-): Promise<TaskEventPayload[]> {
-  const res = await fetch(API.taskEvents(runId), withManagedHeaders({ signal }));
-  if (!res.ok || !res.body) throw new Error(`events fetch failed: ${res.status}`);
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let raw = '';
-  const events: TaskEventPayload[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    raw += decoder.decode(value, { stream: true });
-    const blocks = raw.split('\n\n');
-    raw = blocks.pop() ?? '';
-    for (const block of blocks) {
-      const dataLine = block.split('\n').find((l) => l.startsWith('data: '));
-      if (dataLine) {
-        try {
-          events.push(JSON.parse(dataLine.slice(6)) as TaskEventPayload);
-        } catch {
-          /* skip */
-        }
-      }
-    }
-  }
-  return events;
-}

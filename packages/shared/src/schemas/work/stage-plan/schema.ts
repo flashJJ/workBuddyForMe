@@ -22,7 +22,6 @@ export const stagePlanStepSchema = z.object({
   goal: z.string().max(STAGE_PLAN_LIMITS.maxTextLength).default(''),
   deliverables: z.string().max(STAGE_PLAN_LIMITS.maxTextLength).default(''),
 });
-export type StagePlanStepInput = z.infer<typeof stagePlanStepSchema>;
 
 export const stagePlanSchema = z
   .object({
@@ -41,12 +40,10 @@ export const stagePlanSchema = z
       });
     }
   });
-export type StagePlanInput = z.infer<typeof stagePlanSchema>;
 
 export const stagePlanPrepareSchema = z.object({
   stepIndex: z.number().int().min(0),
 });
-export type StagePlanPrepareInput = z.infer<typeof stagePlanPrepareSchema>;
 
 /** 保存返回（activeStep 变化时会话模型可能同步变化） */
 export interface StagePlanSaveResult {

@@ -62,7 +62,6 @@ export {
   normalizeWindowsMcpSnapshot,
   isWindowsMcpReadOnlyTool,
   WINDOWS_MCP_BACKEND_PACKAGE_VERSION,
-  WINDOWS_MCP_BACKEND_MIN_PYTHON,
   WINDOWS_MCP_BACKEND_KNOWN_TOOLS,
   WINDOWS_MCP_BACKEND_AUDIT_LIMIT,
   type WindowsMcpBackendConfig,

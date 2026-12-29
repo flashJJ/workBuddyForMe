@@ -36,7 +36,6 @@ export const auditAnchorRangeSchema = z.object({
     truncated: z.boolean(),
   }),
 });
-export type AuditAnchorRange = z.infer<typeof auditAnchorRangeSchema>;
 
 export const auditAnchorSchema = z.object({
   formatVersion: z.literal(1),
@@ -58,7 +57,6 @@ export const AUDIT_ANCHOR_VERIFY_CODES = [
   'ANCHOR_MISMATCH',
   'ANCHOR_CHAIN_BROKEN',
 ] as const;
-export type AuditAnchorVerifyCode = (typeof AUDIT_ANCHOR_VERIFY_CODES)[number];
 export const auditAnchorVerifyCodeSchema = z.enum(AUDIT_ANCHOR_VERIFY_CODES);
 
 export const auditAnchorVerifyResultSchema = z.object({

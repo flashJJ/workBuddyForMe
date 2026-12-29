@@ -140,7 +140,6 @@ export type FlowEndpointStatus = (typeof FLOW_ENDPOINT_STATUSES)[number];
 
 /** 无人值守（API/MCP）触发下 write/danger 工具节点的授权策略 */
 export const FLOW_UNATTENDED_POLICY_MODES = ['deny_all', 'allowlist'] as const;
-export type FlowUnattendedPolicyMode = (typeof FLOW_UNATTENDED_POLICY_MODES)[number];
 
 export type FlowUnattendedPolicy =
   | { mode: 'deny_all' }
@@ -168,10 +167,6 @@ export interface WorkflowEndpointView {
 }
 
 /** 端点创建/重置密钥时一次性返回的完整信息（明文密钥仅此一次出现） */
-export interface WorkflowEndpointSecretView extends WorkflowEndpointView {
-  /** 完整明文密钥，创建/重置时返回一次 */
-  key: string;
-}
 
 /** 单个节点的执行记录（试运行时间线数据源） */
 export interface NodeExecutionView {

@@ -3,6 +3,5 @@ export * from './interaction-actions';
 export * from './interaction-chains';
 export * from './interaction-events';
 export * from './interaction-graph';
-export * from './interaction-hitbox';
 export * from './interaction-resolvers';
 export * from './pet-lines';

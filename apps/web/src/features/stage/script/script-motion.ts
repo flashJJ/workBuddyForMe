@@ -122,10 +122,6 @@ export function mergeDegradedCue(
 }
 
 /** 台词 cue 的文本来源：speak.text 优先，其次按台词池取一条 */
-export function speechText(cue: Cue): string | null {
-  if (cue.kind === 'speak') return cue.text?.trim() || null;
-  return null;
-}
 
 /** v6.13 M2：未知演员按客串/常驻分桶，面板文案不同 */
 export function degradedKindForActor(actor?: string): DegradedCueKind {

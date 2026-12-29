@@ -34,4 +34,3 @@ export const PET_PERFORMANCE_DEFAULT_MOTION_MS = 2_000;
 export const PET_SCENE_INLINE_UNSUPPORTED_DETAIL = 'inline-scene-unsupported';
 
 export const PET_PERFORMANCE_STATUSES = ['completed', 'rejected', 'aborted'] as const;
-export type PetPerformanceStatus = (typeof PET_PERFORMANCE_STATUSES)[number];

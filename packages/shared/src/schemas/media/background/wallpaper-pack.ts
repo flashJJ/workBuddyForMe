@@ -8,12 +8,9 @@
 import { z } from 'zod';
 
 export const WALLPAPER_PACK_KINDS = ['image', 'video'] as const;
-export type WallpaperPackKind = (typeof WALLPAPER_PACK_KINDS)[number];
 
 export const WALLPAPER_PACK_LICENSES = ['CC0-1.0', 'CC-BY-4.0'] as const;
-export type WallpaperPackLicense = (typeof WALLPAPER_PACK_LICENSES)[number];
 
-export const WALLPAPER_PACK_ID_PREFIX = 'wallpaper.';
 export const WALLPAPER_PACK_MAX_ITEMS = 10;
 export const WALLPAPER_PACK_MAX_FILE_BYTES = 50 * 1024 * 1024;
 export const WALLPAPER_PACK_MAX_TOTAL_BYTES = 200 * 1024 * 1024;

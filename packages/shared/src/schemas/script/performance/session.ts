@@ -18,7 +18,6 @@ export const SESSION_PRIORITY = {
   overlay: 30,
 } as const;
 
-export type SessionPriority = (typeof SESSION_PRIORITY)[keyof typeof SESSION_PRIORITY];
 
 export type SessionChannel =
   | 'body' | 'scene' | 'prop' | 'scale' | 'camera' | 'audio' | 'cast'
@@ -249,4 +248,3 @@ export function sessionSnapshot(state: PerformanceSessionState, act: string | nu
 }
 
 export type SessionSnapshot = ReturnType<typeof sessionSnapshot>;
-export const SESSION_RESOURCE_CHANNELS = RESOURCE_CHANNELS;

@@ -81,7 +81,6 @@ export type ScheduledTaskCreateInput = z.infer<typeof scheduledTaskCreateSchema>
 export const scheduledTaskListQuerySchema = z.object({
   assistantId: z.string().trim().min(1).optional(),
 });
-export type ScheduledTaskListQuery = z.infer<typeof scheduledTaskListQuerySchema>;
 
 export const scheduledTaskUpdateSchema = z
   .object({

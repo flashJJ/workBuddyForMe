@@ -29,4 +29,3 @@ export const flowVersionCompareQuerySchema = z.object({
   from: z.coerce.number().int().positive(),
   to: z.coerce.number().int().positive(),
 });
-export type FlowVersionCompareQuery = z.infer<typeof flowVersionCompareQuerySchema>;

@@ -162,7 +162,6 @@ const PUBLIC_ACTION_DIRECTIVES = [
 export const petPerformanceActionSchema = z.union(ACTION_DIRECTIVES);
 export type PetPerformanceAction = z.infer<typeof petPerformanceActionSchema>;
 export const petPublicPerformanceActionSchema = z.union(PUBLIC_ACTION_DIRECTIVES);
-export type PetPublicPerformanceAction = z.infer<typeof petPublicPerformanceActionSchema>;
 
 export const petPerformanceDirectiveSchema = z.union([
   ...ACTION_DIRECTIVES,
@@ -183,7 +182,6 @@ export type PetSequenceStep = z.infer<typeof petSequenceStepSchema>;
 export const petPublicSequenceStepSchema = z
   .object({ ...sequenceStepFields, directive: petPublicPerformanceActionSchema })
   .strict();
-export type PetPublicSequenceStep = z.infer<typeof petPublicSequenceStepSchema>;
 
 function checkSequence(
   sequence: { items: readonly { atMs: number }[]; totalMs?: number },
@@ -240,4 +238,3 @@ export const petPublicPerformanceCommandSchema = z.union([
   petSceneDirectiveSchema,
   petPublicSequenceDirectiveSchema,
 ]);
-export type PetPublicPerformanceCommand = z.infer<typeof petPublicPerformanceCommandSchema>;

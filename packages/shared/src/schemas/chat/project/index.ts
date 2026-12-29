@@ -57,7 +57,6 @@ export type ProjectUpdateInput = z.infer<typeof projectUpdateSchema>;
 export const projectAssignHistorySchema = z.object({
   assistantId: z.string().trim().min(1).nullable().optional(),
 });
-export type ProjectAssignHistoryInput = z.infer<typeof projectAssignHistorySchema>;
 
 /** v7.49：工作目录显式勾选导入知识库（仅显式文件名；拒绝路径分隔符由服务端再校验） */
 export const projectWorkingDirectoryImportSchema = z.object({
@@ -114,4 +113,3 @@ export const projectSuggestionSchema = z.discriminatedUnion('decision', [
 export const projectSuggestionResponseSchema = z.object({
   suggestion: projectSuggestionSchema,
 });
-export type ProjectSuggestionResponse = z.infer<typeof projectSuggestionResponseSchema>;

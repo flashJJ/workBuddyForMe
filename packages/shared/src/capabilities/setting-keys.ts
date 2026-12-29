@@ -15,14 +15,6 @@ export function settingFieldId(binding: SettingBinding): string {
   return `${binding.domain}:${binding.key}`;
 }
 
-export function parseSettingFieldId(fieldId: string): SettingBinding | null {
-  const separator = fieldId.indexOf(':');
-  if (separator <= 0) return null;
-  const domain = fieldId.slice(0, separator);
-  const key = fieldId.slice(separator + 1);
-  if ((domain !== 'app' && domain !== 'voice') || key.length === 0) return null;
-  return { domain, key };
-}
 
 /** 把可能已改名的绑定解析为当前绑定（支持链式别名，防环） */
 export function resolveSettingBinding(

@@ -83,14 +83,6 @@ export interface PetScriptStorySummary {
   recentProps: string[];
 }
 
-export const EMPTY_STORY_SUMMARY: PetScriptStorySummary = {
-  openThreads: 0,
-  recentThemes: [],
-  recentSceneIds: [],
-  cliffhanger: null,
-  usedTags: [],
-  recentProps: [],
-};
 
 export interface PetScriptGenerationUsage {
   /** YYYY-MM-DD（本地时区） */
@@ -244,9 +236,7 @@ export const petScriptPlaybackSettingsSchema = z
   .refine((value) => value.perDay !== undefined || value.idleMinutes !== undefined, {
     message: 'perDay 与 idleMinutes 至少提供一项',
   });
-export type PetScriptPlaybackSettings = z.infer<typeof petScriptPlaybackSettingsSchema>;
 
 export const petScriptPlaybackClaimSchema = z.object({
   sceneId: z.string().trim().min(1).max(120),
 });
-export type PetScriptPlaybackClaim = z.infer<typeof petScriptPlaybackClaimSchema>;

@@ -125,11 +125,5 @@ export const workPlanStepUpdateSchema = z
 export type WorkPlanStepUpdateInput = z.infer<typeof workPlanStepUpdateSchema>;
 
 /** 是否可进入执行提示词（只读计划也允许，但会标注待评审） */
-export function isPlanReviewable(status: WorkPlanStatus): boolean {
-  return status === 'draft' || status === 'pending_review' || status === 'rejected';
-}
 
 /** 是否允许下发高风险（write/danger）工具 */
-export function isPlanExecutable(status: WorkPlanStatus): boolean {
-  return status === 'approved' || status === 'running' || status === 'done';
-}

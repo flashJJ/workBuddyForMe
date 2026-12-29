@@ -47,7 +47,6 @@ export type SystemSignal = (typeof SYSTEM_SIGNALS)[number];
 
 /** 关系事件的方向枚举（升级 / 降级；delta 为 0 的事件不产生触发键） */
 export const RELATIONSHIP_DIRECTIONS = ['up', 'down'] as const;
-export type RelationshipDirection = (typeof RELATIONSHIP_DIRECTIONS)[number];
 
 export type TouchEvent = TouchEventBase;
 

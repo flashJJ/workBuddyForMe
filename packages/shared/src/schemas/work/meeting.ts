@@ -78,7 +78,6 @@ export const meetingKnowledgeSearchInputSchema = z.object({
   query: z.string().trim().min(1).max(500),
   topK: z.number().int().min(1).max(4).optional(),
 }).strict();
-export type MeetingKnowledgeSearchInput = z.infer<typeof meetingKnowledgeSearchInputSchema>;
 
 /**
  * POST /api/meetings/:id/turns 入参（用户发言/调度动作）。
@@ -96,7 +95,6 @@ export type MeetingTurnInput = z.infer<typeof meetingTurnSchema>;
 export const meetingModeUpdateSchema = z.object({
   mode: z.enum(MEETING_MODES),
 });
-export type MeetingModeUpdateInput = z.infer<typeof meetingModeUpdateSchema>;
 
 // ---------------------------------------------------------------------------
 // v2.6 会议结论 / 行动项

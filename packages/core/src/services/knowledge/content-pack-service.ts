@@ -297,4 +297,3 @@ export function createContentPackService(
   };
 }
 
-export type ContentPackService = ReturnType<typeof createContentPackService>;

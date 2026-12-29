@@ -96,7 +96,3 @@ export type RagRetriever = (
   signal?: AbortSignal,
 ) => Promise<RagContext | null>;
 
-export interface StreamResult {
-  usage: TokenUsage | null;
-  stopped: boolean;
-}

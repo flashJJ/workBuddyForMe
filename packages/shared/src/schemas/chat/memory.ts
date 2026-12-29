@@ -25,7 +25,6 @@ export const memoryCreateSchema = z.object({
   subjectKey: z.string().trim().min(3).max(80).optional(),
   sourceConversationId: z.string().trim().min(1).nullable().optional(),
 });
-export type MemoryCreateInput = z.infer<typeof memoryCreateSchema>;
 
 /** 管理 UI 编辑记忆（内容/类别/重要性/归档状态）与 v4.21 治理动作 */
 export const memoryUpdateSchema = z
@@ -42,7 +41,6 @@ export const memoryUpdateSchema = z
     mergeIds: z.array(z.string().trim().min(1)).max(20).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, '至少提供一个更新字段');
-export type MemoryUpdateInput = z.infer<typeof memoryUpdateSchema>;
 
 /** 管理页列表查询：类别/状态过滤 + 内容搜索 + 时间线范围（GET query 均为字符串） */
 const queryDateSchema = z
@@ -65,7 +63,6 @@ export type MemoryListQuery = z.infer<typeof memoryListQuerySchema>;
 export const memoryVerifySchema = z.object({
   status: z.enum(['confirmed', 'refuted']),
 });
-export type MemoryVerifyInput = z.infer<typeof memoryVerifySchema>;
 
 /** v5.5：变更追溯聚合查询（assistantId 由路由读取） */
 export const memoryChangesQuerySchema = z.object({
@@ -73,17 +70,14 @@ export const memoryChangesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   source: z.enum(['all', 'memory', 'workspace']).default('all'),
 });
-export type MemoryChangesQuery = z.infer<typeof memoryChangesQuerySchema>;
 
 /** v5.5：对话级待确认候选查询 */
 export const memoryPendingQuerySchema = z.object({
   conversationId: z.string().trim().min(1),
   limit: z.coerce.number().int().min(1).max(5).default(3),
 });
-export type MemoryPendingQuery = z.infer<typeof memoryPendingQuerySchema>;
 
 /** 清空记忆库请求体（预留分类/状态范围；当前仅支持全量） */
 export const memoryClearSchema = z.object({
   status: statusSchema.optional(),
 });
-export type MemoryClearInput = z.infer<typeof memoryClearSchema>;

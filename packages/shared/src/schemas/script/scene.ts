@@ -38,7 +38,6 @@ export { collectCueActors } from './scene/cast-check';
 
 export { cueRequiresV2 } from './scene/version-gate';
 
-export const EXCLUSIVE_TRACKS: ReadonlySet<ScriptTrack> = new Set(['body', 'world']);
 
 /** Cue → 所属轨道；wait / branch 不占轨道（返回 null） */
 export function cueTrack(cue: Cue): ScriptTrack | null {
@@ -80,7 +79,6 @@ export const DEFAULT_SCENE_PRIORITY: ScenePriority = 2;
 
 /** 抢占策略：all = 更高优先级可打断；never = 不可被抢占（落地 / 久别） */
 export const SCENE_INTERRUPT_POLICIES = ['all', 'never'] as const;
-export type SceneInterruptPolicy = (typeof SCENE_INTERRUPT_POLICIES)[number];
 
 /** 单场最长 10 分钟（超时视为配置错误，防止 at 写错把场景挂死） */
 export { BEAT_MAX_MS, idSchema } from './scene/limits';

@@ -20,18 +20,12 @@ export const eventUsageAppendSchema = z.object({
   reason: z.string().min(1).max(40).nullable().optional(),
   priority: z.number().int().min(1).max(3),
 });
-export type EventUsageAppendInput = z.infer<typeof eventUsageAppendSchema>;
 
 export const eventUsageSnapshotQuerySchema = z.object({
   assistantId: z.string().trim().min(1),
   dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
-export interface EventUsageSnapshotItem {
-  eventId: string;
-  lastPlayedAt: string | null;
-  playedToday: number;
-}
 
 export const eventUsageStatsQuerySchema = z.object({
   assistantId: z.string().trim().min(1),

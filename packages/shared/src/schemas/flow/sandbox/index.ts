@@ -25,7 +25,6 @@ export const sandboxSettingsSchema = z.object({
 });
 export type SandboxSettings = z.infer<typeof sandboxSettingsSchema>;
 
-export const sandboxSettingsDefaults = SANDBOX_DEFAULTS;
 
 export const sandboxStatusSchema = z.object({
   state: z.enum(['stopped', 'starting', 'running', 'unavailable']),

@@ -76,7 +76,6 @@ export const motionClipPackSchema = z
     }
   });
 
-export type MotionClip = z.infer<typeof motionClipSchema>;
 export type MotionClipPack = z.infer<typeof motionClipPackSchema>;
 
 /** 安装侧许可门禁：只接受 CC0 或自建 */

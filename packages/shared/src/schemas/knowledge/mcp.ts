@@ -50,7 +50,6 @@ export const mcpServerCreateSchema = z.discriminatedUnion('transport', [
   stdioServerSchema,
   httpServerSchema,
 ]);
-export type McpServerCreateInput = z.infer<typeof mcpServerCreateSchema>;
 
 /** 更新按 transport 分支做部分更新（transport 必带，前端编辑时已知） */
 export const mcpServerUpdateSchema = z
@@ -59,7 +58,6 @@ export const mcpServerUpdateSchema = z
     httpServerSchema.partial().extend({ transport: z.literal('http') }),
   ])
   .refine((v) => Object.keys(v).length > 1, '至少提供一个更新字段');
-export type McpServerUpdateInput = z.infer<typeof mcpServerUpdateSchema>;
 
 // ── 命名空间工具函数（core 注册/解析与 web 展示共用） ──
 

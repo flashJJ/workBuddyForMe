@@ -13,7 +13,6 @@ export type PropPackKind = (typeof PROP_PACK_KINDS)[number];
 export const PROP_PACK_LICENSES = ['CC0-1.0', 'CC-BY-4.0'] as const;
 export type PropPackLicense = (typeof PROP_PACK_LICENSES)[number];
 
-export const PROP_PACK_ID_PREFIX = 'pack.';
 export const PROP_PACK_MAX_PROPS = 20;
 /** 单个 GLB 资源上限 5MB */
 export const PROP_PACK_MAX_ASSET_BYTES = 5 * 1024 * 1024;

@@ -36,11 +36,9 @@ export const PET_CHAT_RESET_POSITION_CHANNEL = 'pet-chat:reset-position';
 
 /** v6.5：置顶载荷；未知字段拒绝 */
 export const petChatSetPinnedRequestSchema = z.object({ pinned: z.boolean() }).strict();
-export type PetChatSetPinnedRequest = z.infer<typeof petChatSetPinnedRequestSchema>;
 
 /** v6.5：静音载荷；未知字段拒绝 */
 export const petChatSetMutedRequestSchema = z.object({ muted: z.boolean() }).strict();
-export type PetChatSetMutedRequest = z.infer<typeof petChatSetMutedRequestSchema>;
 
 /** preload 暴露的 window.wbfm.petChatWindow */
 export interface WbfmPetChatWindowBridge {

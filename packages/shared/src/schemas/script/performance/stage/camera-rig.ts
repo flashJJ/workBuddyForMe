@@ -22,7 +22,6 @@ export interface CameraRigView {
 /** 预设在镜头之间切换的默认时长（与 v6.0 的 camera cue durationMs 对齐） */
 export const CAMERA_RIG_DURATION_MS = 600;
 /** 切换缓动：避免线性推拉产生机械感 */
-export const CAMERA_RIG_EASE = 'easeInOutCubic' as const;
 
 /**
  * 五档 preset 的取景参数。

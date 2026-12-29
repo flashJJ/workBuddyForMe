@@ -8,13 +8,11 @@
 import { z } from 'zod';
 
 export const BACKGROUND_SOURCE_KINDS = ['builtin', 'image', 'video'] as const;
-export type BackgroundSourceKind = (typeof BACKGROUND_SOURCE_KINDS)[number];
 
 export const BACKGROUND_SCOPES = ['main', 'stage', 'pet'] as const;
 export type BackgroundScope = (typeof BACKGROUND_SCOPES)[number];
 
 export const BACKGROUND_FITS = ['cover', 'contain'] as const;
-export type BackgroundFit = (typeof BACKGROUND_FITS)[number];
 
 export const BACKGROUND_MAIN_MODES = ['chat', 'window'] as const;
 export type BackgroundMainMode = (typeof BACKGROUND_MAIN_MODES)[number];
@@ -70,7 +68,6 @@ export type BackgroundConfigUpdate = z.infer<typeof backgroundConfigUpdateSchema
 export const mainBackgroundConfigUpdateSchema = backgroundConfigUpdateSchema.extend({
   mode: z.enum(BACKGROUND_MAIN_MODES).optional(),
 });
-export type MainBackgroundConfigUpdate = z.infer<typeof mainBackgroundConfigUpdateSchema>;
 
 export const backgroundSettingsUpdateSchema = z.object({
   main: mainBackgroundConfigUpdateSchema.optional(),

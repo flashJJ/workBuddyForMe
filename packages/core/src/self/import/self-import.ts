@@ -94,4 +94,3 @@ export function validateSelfImport(
 }
 
 /** 兼容类型导出：调用方只需知道接受的是导出快照 */
-export type SelfExportLike = SelfImportPayload;

@@ -26,7 +26,6 @@ export const petCapabilityMotionSchema = z
     source: z.enum(PET_CAPABILITY_SOURCES),
   })
   .strict();
-export type PetCapabilityMotion = z.infer<typeof petCapabilityMotionSchema>;
 
 export const petCapabilityPropSchema = z
   .object({
@@ -44,7 +43,6 @@ export const petCapabilityPropSchema = z
     seat: z.boolean().optional(),
   })
   .strict();
-export type PetCapabilityProp = z.infer<typeof petCapabilityPropSchema>;
 
 export const petCapabilitySceneSchema = z
   .object({
@@ -55,7 +53,6 @@ export const petCapabilitySceneSchema = z
     props: z.array(entryIdSchema),
   })
   .strict();
-export type PetCapabilityScene = z.infer<typeof petCapabilitySceneSchema>;
 
 export const petCapabilityStageSchema = z
   .object({

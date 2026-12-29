@@ -98,4 +98,3 @@ export const petScriptScheduleRequestSchema = z
       message: 'enabled、perDay 与 windowHour 至少提供一项',
     },
   );
-export type PetScriptScheduleRequest = z.infer<typeof petScriptScheduleRequestSchema>;

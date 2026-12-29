@@ -56,7 +56,5 @@ export const storyMigrationResultSchema = z.object({
   alreadyMigrated: z.boolean(),
 });
 
-export type StoryEventQueryInput = z.infer<typeof storyEventQuerySchema>;
 export type StoryThreadCreateInput = z.infer<typeof storyThreadCreateSchema>;
 export type StoryThreadUpdateInput = z.infer<typeof storyThreadUpdateSchema>;
-export type StoryThreadEventInput = z.infer<typeof storyThreadEventSchema>;

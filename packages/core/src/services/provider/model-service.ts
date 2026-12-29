@@ -118,4 +118,3 @@ export function createModelService({ db, cipher }: ServiceDeps) {
   };
 }
 
-export type ModelService = ReturnType<typeof createModelService>;

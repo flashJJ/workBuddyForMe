@@ -82,7 +82,6 @@ export const backupExportRequestSchema = z.object({
   /** v2.34：导出模式；incremental 需要本地存在同链全量基线 */
   mode: backupArchiveKindSchema.optional(),
 });
-export type BackupExportRequest = z.infer<typeof backupExportRequestSchema>;
 
 /** v2.33：导出核对报告的单轨条目（条目数 / 负载字节 / 该轨耗时） */
 export const backupExportReportTrackSchema = z.object({
@@ -91,7 +90,6 @@ export const backupExportReportTrackSchema = z.object({
   bytes: z.number().int().min(0),
   elapsedMs: z.number().int().min(0),
 });
-export type BackupExportReportTrack = z.infer<typeof backupExportReportTrackSchema>;
 
 /** v2.33：导出核对报告（frontend 从响应头读取，只做展示） */
 export const backupExportReportSchema = z.object({

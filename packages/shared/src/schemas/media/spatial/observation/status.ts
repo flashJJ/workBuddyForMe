@@ -3,9 +3,7 @@ import { z } from 'zod';
 import { OBSERVATION_AUDIT_RING_MAX } from './contracts';
 
 export const OBSERVATION_MODEL_PROVIDERS = ['local', 'cloud', 'none'] as const;
-export type ObservationModelProvider = (typeof OBSERVATION_MODEL_PROVIDERS)[number];
 export const OBSERVATION_PERMISSION_STATES = ['granted', 'denied', 'unknown'] as const;
-export type ObservationPermissionState = (typeof OBSERVATION_PERMISSION_STATES)[number];
 export const OBSERVATION_AUDIT_RESULTS = ['success', 'empty', 'unavailable', 'invalid'] as const;
 
 export const observationModelStatusSchema = z.object({

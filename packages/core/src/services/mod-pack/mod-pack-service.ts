@@ -191,4 +191,3 @@ export function createModPackService({ db, stageScenes }: ModPackServiceDeps) {
   };
 }
 
-export type ModPackService = ReturnType<typeof createModPackService>;

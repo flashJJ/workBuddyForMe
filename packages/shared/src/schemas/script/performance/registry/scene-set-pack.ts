@@ -7,7 +7,6 @@
 
 import { z } from 'zod';
 
-export const SCENE_SET_ID_PREFIX = 'scene.';
 export const SCENE_SET_PACK_MAX = 20;
 export const SCENE_SET_MAX_ITEMS = 20;
 

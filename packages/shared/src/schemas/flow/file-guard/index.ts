@@ -42,14 +42,12 @@ export const ROLLBACK_ENTRY_REASONS = [
   'write_failed',
   'new_file_modified',
 ] as const;
-export type RollbackEntryReason = (typeof ROLLBACK_ENTRY_REASONS)[number];
 
 export const workspaceRootsSchema = z.object({
   roots: z
     .array(z.string().trim().min(1).max(1024))
     .max(WORKSPACE_ROOTS_MAX, `授权根最多 ${WORKSPACE_ROOTS_MAX} 个`),
 });
-export type WorkspaceRootsParsed = z.infer<typeof workspaceRootsSchema>;
 
 export const fileSnapshotSettingsSchema = z.object({
   enabled: z.boolean(),
@@ -57,9 +55,7 @@ export const fileSnapshotSettingsSchema = z.object({
   quotaBytes: z.number().int().min(FILE_SNAPSHOT_MAX_BYTES).max(8 * FILE_SNAPSHOT_QUOTA_BYTES),
   retentionDays: z.number().int().min(1).max(365),
 });
-export type FileSnapshotSettingsParsed = z.infer<typeof fileSnapshotSettingsSchema>;
 
-export const fileSnapshotSettingsDefaults = FILE_SNAPSHOT_DEFAULTS;
 
 export const fileSnapshotViewSchema = z.object({
   id: z.string(),
@@ -119,7 +115,6 @@ export type RollbackResult = z.infer<typeof rollbackResultSchema>;
 export const snapshotCleanupRequestSchema = z.object({
   dryRun: z.boolean().default(true),
 });
-export type SnapshotCleanupRequestParsed = z.infer<typeof snapshotCleanupRequestSchema>;
 
 export const snapshotCleanupResultSchema = z.object({
   removed: z.number().int().nonnegative(),

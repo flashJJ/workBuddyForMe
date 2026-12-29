@@ -43,7 +43,6 @@ export const storyRecallInputSchema = z.object({
   limit: z.number().int().min(1).max(20).default(6),
 }).strict();
 
-export type StoryReviewGenerateInput = z.infer<typeof storyReviewGenerateSchema>;
 export type StoryReviewUpdateInput = z.infer<typeof storyReviewUpdateSchema>;
 export type StoryReviewQueryInput = Omit<z.infer<typeof storyReviewQuerySchema>, 'assistantId'>;
 export type StoryRecallInput = z.infer<typeof storyRecallInputSchema>;

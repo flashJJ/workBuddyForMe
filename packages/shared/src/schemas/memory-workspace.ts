@@ -75,7 +75,6 @@ export const workspaceT2ChangeSchema = z.discriminatedUnion('kind', [
   workspacePinnedReviewSchema,
 ]);
 
-export type WorkspaceT2ChangeInput = z.infer<typeof workspaceT2ChangeSchema>;
 
 /** v5.4：版本 diff 与 Markdown 导入 */
 export const workspaceDiffQuerySchema = z.object({
@@ -98,4 +97,3 @@ export const memoryDreamRunSchema = z.object({
   force: z.boolean().optional(),
 });
 
-export type WorkspacePath = z.infer<typeof workspacePathSchema>;

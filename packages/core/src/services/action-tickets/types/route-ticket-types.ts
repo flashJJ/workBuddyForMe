@@ -69,9 +69,6 @@ export const TICKET_REASON_CODES = [
   'TICKET_NOT_FOUND',
 ] as const;
 
-export type TicketReasonCode =
-  | (typeof TICKET_REASON_CODES)[number]
-  | (string & Record<never, never>);
 
 export const REDEEM_ERROR_CODES = [
   'ticket_not_found',

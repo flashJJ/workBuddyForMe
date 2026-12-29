@@ -125,4 +125,3 @@ export function createWorkspaceOpsActions(
   return { getStats, listEvents, undo, exportMarkdown };
 }
 
-export type WorkspaceOpsActions = ReturnType<typeof createWorkspaceOpsActions>;

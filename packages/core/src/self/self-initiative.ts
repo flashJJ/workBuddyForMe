@@ -190,9 +190,3 @@ export function claimSelfInitiative(
   return { ok: true, source: 'desire', desire, prompt: buildInitiativePrompt(desire) };
 }
 
-export const INITIATIVE_LIMITS = {
-  replyWindowMs: INITIATIVE_REPLY_WINDOW_MS,
-  ignoreStreak: INITIATIVE_IGNORE_STREAK,
-  cooldownHours: INITIATIVE_COOLDOWN_HOURS,
-  dayMs: DAY_MS,
-};

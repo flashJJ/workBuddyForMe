@@ -90,15 +90,6 @@ export function listSelfDateViews(deps: ServiceDeps, context: SelfDateContext = 
     .sort(compareSelfDateViews);
 }
 
-export function getSelfDateView(
-  deps: ServiceDeps,
-  id: string,
-  context: SelfDateContext = {},
-): SelfDateView | null {
-  const date = createSelfRepository(deps.db).dates.findById(id);
-  if (!date || date.selfKey !== normalizeSelfKey(deps, context)) return null;
-  return toSelfDateView(date, context.now ?? new Date());
-}
 
 export function createSelfDate(
   deps: ServiceDeps,

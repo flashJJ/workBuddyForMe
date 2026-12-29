@@ -9,7 +9,6 @@ export const conversationCreateSchema = z.object({
   /** v7.40：创建工作台会话时可直接归属项目；私聊会话不允许 */
   projectId: z.string().trim().min(1).nullable().optional(),
 });
-export type ConversationCreateInput = z.infer<typeof conversationCreateSchema>;
 
 export const conversationUpdateSchema = z
   .object({
@@ -73,7 +72,6 @@ export const chatRequestSchema = z
     message: '消息内容不能为空',
     path: ['content'],
   });
-export type ChatRequest = z.infer<typeof chatRequestSchema>;
 
 /**
  * F8 主动说话请求体：服务端据此跑 skip-history 轻量轮（不写消息）。
@@ -101,4 +99,3 @@ export const proactiveRequestSchema = z.object({
     })
     .optional(),
 });
-export type ProactiveRequest = z.infer<typeof proactiveRequestSchema>;

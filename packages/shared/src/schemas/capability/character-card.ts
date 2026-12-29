@@ -49,7 +49,6 @@ export const characterCardFrontmatterSchema = z.object({
   nickname2: z.string().trim().min(1).max(CARD_NICKNAME_MAX_CHARS).optional(),
   nickname3: z.string().trim().min(1).max(CARD_NICKNAME_MAX_CHARS).optional(),
 });
-export type CharacterCardFrontmatter = z.infer<typeof characterCardFrontmatterSchema>;
 
 /** 解析后的结构化人格（列表已规范化/去重/截断） */
 export const parsedCharacterCardSchema = z.object({
@@ -119,13 +118,11 @@ export type CharacterCardRecord = z.infer<typeof characterCardRecordSchema>;
 export const characterCardCreateSchema = z.object({
   rawMarkdown: z.string().min(1).max(CARD_FILE_MAX_BYTES),
 });
-export type CharacterCardCreateInput = z.infer<typeof characterCardCreateSchema>;
 
 /** 更新卡：仅允许改原文（重新解析）；内置卡不可改（服务端拦截） */
 export const characterCardUpdateSchema = z.object({
   rawMarkdown: z.string().min(1).max(CARD_FILE_MAX_BYTES),
 });
-export type CharacterCardUpdateInput = z.infer<typeof characterCardUpdateSchema>;
 
 /** 助手选卡：cardId 为 null 表示回到默认卡 */
 export const assistantCardAssignSchema = z.object({

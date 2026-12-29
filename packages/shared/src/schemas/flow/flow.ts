@@ -32,7 +32,6 @@ export type FlowNodeType = (typeof FLOW_NODE_TYPES)[number];
 
 /** condition 节点的两个输出句柄；其余节点不允许声明 sourceHandle */
 export const CONDITION_BRANCHES = ['true', 'false'] as const;
-export type ConditionBranch = (typeof CONDITION_BRANCHES)[number];
 
 /** start 节点入参类型（流程被调用时的参数） */
 export const FLOW_INPUT_VALUE_TYPES = ['string', 'number', 'boolean'] as const;
@@ -56,7 +55,6 @@ export type FlowInputField = z.infer<typeof flowInputFieldSchema>;
 export const flowStartConfigSchema = z.object({
   inputs: z.array(flowInputFieldSchema).max(FLOW_INPUTS_MAX).default([]),
 });
-export type FlowStartConfig = z.infer<typeof flowStartConfigSchema>;
 
 /**
  * v1.4 agent 节点配置：发起一次 Planner/Executor/Reviewer 协作。
@@ -185,13 +183,11 @@ export type WorkflowVersionCreateInput = z.infer<typeof workflowVersionCreateSch
 export const flowPublishSchema = z.object({
   version: z.number().int().positive().optional(),
 });
-export type FlowPublishInput = z.infer<typeof flowPublishSchema>;
 
 /** v2.14：仅把指定历史版本设为生产，不改变当前草稿 */
 export const flowProductionSchema = z.object({
   version: z.number().int().positive(),
 });
-export type FlowProductionInput = z.infer<typeof flowProductionSchema>;
 
 /** 创建运行（body 即 start 节点入参） */
 export const flowRunCreateSchema = z.object({

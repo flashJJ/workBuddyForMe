@@ -8,7 +8,6 @@ import { z } from 'zod';
 /** 单条短语长度（去空白后）与单助手规则条数上限（防膨胀，双层校验） */
 export const EVENT_TRIGGER_PHRASE_MAX = 24;
 export const EVENT_TRIGGER_PHRASES_MAX = 30;
-export const EVENT_TRIGGER_TEXT_MAX = 80;
 
 const phraseSchema = z
   .string()
@@ -95,4 +94,3 @@ export type EventTriggerView = z.infer<typeof eventTriggerViewSchema>;
 export const eventTriggerListQuerySchema = z.object({
   assistantId: z.string().trim().min(1).optional(),
 });
-export type EventTriggerListQuery = z.infer<typeof eventTriggerListQuerySchema>;

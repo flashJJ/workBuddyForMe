@@ -6,11 +6,8 @@ import { resolveClampedBudget } from '@wbfm/shared/constants';
  */
 
 /** 注入的任务上下文 token 预算上限（字符粗估）；保留导出供旧调用方引用 */
-export const TASK_CONTEXT_BUDGET_TOKENS = 2_000;
 /** 小窗口模型下的任务上下文下限 */
-export const TASK_CONTEXT_MIN_TOKENS = 320;
 /** 任务上下文占模型上下文窗口的比例（已收敛到 CONTEXT_BUDGET_PRESETS） */
-export const TASK_CONTEXT_WINDOW_RATIO = 0.15;
 /** 近期对话注入条数（含用户与助手消息） */
 export const TASK_CONTEXT_RECENT_MESSAGES = 6;
 

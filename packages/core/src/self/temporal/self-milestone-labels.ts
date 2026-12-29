@@ -9,6 +9,3 @@ export const SELF_MILESTONE_LABELS: Record<string, string> = {
   collab_50: '我们一起完成了五十件事',
 };
 
-export function selfMilestoneLabel(key: string): string | null {
-  return SELF_MILESTONE_LABELS[key] ?? null;
-}

@@ -25,13 +25,6 @@ export const ATTEMPT_GRANT_STATES = [
 export type AttemptGrantState = (typeof ATTEMPT_GRANT_STATES)[number];
 
 /** AttemptGrant 终态：不可回退、不可重试 */
-export const ATTEMPT_GRANT_TERMINAL_STATES: readonly AttemptGrantState[] = [
-  'cancelled',
-  'expired',
-  'failed',
-  'succeeded',
-  'outcome_unknown',
-];
 
 export const ATTEMPT_GRANT_ERROR_CODES = [
   'grant_not_found',

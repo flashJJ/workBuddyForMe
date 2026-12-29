@@ -210,4 +210,3 @@ export function createProjectSuggestionService(deps: ServiceDeps) {
   };
 }
 
-export type ProjectSuggestionService = ReturnType<typeof createProjectSuggestionService>;

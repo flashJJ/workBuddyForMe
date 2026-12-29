@@ -133,6 +133,3 @@ export function actorSlotStrict(cast: ScriptCast, actor?: string): StageSlot | n
 }
 
 /** 当前发言者：cue.actor 优先，其次主角 */
-export function cueActor(cast: ScriptCast, actor?: string): string {
-  return actor ?? cast.defaultActor ?? 'actor:xuetuan';
-}

@@ -15,7 +15,6 @@ export const ATTENTION_SOURCES = [
   'sleep',
   'debug',
 ] as const;
-export type AttentionSource = (typeof ATTENTION_SOURCES)[number];
 
 /** 数值越大优先级越高；会议 speaker/focus/camera 不在本枚举内。 */
 export const ATTENTION_PRIORITIES = {
@@ -33,7 +32,6 @@ export type AttentionPriority = keyof typeof ATTENTION_PRIORITIES;
 export const attentionPrioritySchema = z.enum(['idle', 'environment', 'pointer', 'task', 'speech', 'user', 'debug', 'sleep', 'privacy']);
 
 export const ATTENTION_CAPABILITIES = ['full-body', 'head-only', 'eye-only', 'degraded'] as const;
-export type AttentionCapability = (typeof ATTENTION_CAPABILITIES)[number];
 
 const attentionBase = {
   attentionId: id,
@@ -89,7 +87,6 @@ export const attentionDecisionSchema = z.object({
 export type AttentionDecision = z.infer<typeof attentionDecisionSchema>;
 
 export const ORIENTATION_REFERENCE_FRAMES = ['vrm-local', 'stage-world', 'screen-camera'] as const;
-export type OrientationReferenceFrame = (typeof ORIENTATION_REFERENCE_FRAMES)[number];
 
 /**
  * Task 1A 只冻结只读形状；构造函数与帧顺序由 Task 1B 实现。

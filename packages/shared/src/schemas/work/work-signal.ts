@@ -5,4 +5,3 @@ export const approvalDecisionSchema = z.object({
   action: z.enum(['allow', 'deny']),
   values: z.record(z.unknown()).optional(),
 });
-export type ApprovalDecisionInput = z.infer<typeof approvalDecisionSchema>;

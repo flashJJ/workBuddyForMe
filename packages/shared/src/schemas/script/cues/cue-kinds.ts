@@ -33,7 +33,6 @@ export type ScriptPropAction = (typeof SCRIPT_PROP_ACTIONS)[number];
 
 /** 运行时忽略的 cue：v6.0 M2 已接线 move / camera，剩余类型待后续里程碑 */
 export const M0_IGNORED_CUE_KINDS = ['sound', 'effect', 'emit'] as const;
-export type M0IgnoredCueKind = (typeof M0_IGNORED_CUE_KINDS)[number];
 
 /** v6.0：动作段落上限；v7.13 放大到 40 步（与 PET_PERFORMANCE_MAX_SEQUENCE_ITEMS 同口径） */
 export const SEQUENCE_MAX_STEPS = 40;

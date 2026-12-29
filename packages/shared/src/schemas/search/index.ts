@@ -10,10 +10,6 @@ import { z } from 'zod';
 export const SEARCH_DOMAINS = ['chat', 'task', 'flow', 'meeting', 'knowledge'] as const;
 export type SearchDomain = (typeof SEARCH_DOMAINS)[number];
 
-/** 走事件日志的四域；knowledge 不在 session_events 内 */
-export const SEARCH_EVENT_DOMAINS = ['chat', 'task', 'flow', 'meeting'] as const;
-export type SearchEventDomain = (typeof SEARCH_EVENT_DOMAINS)[number];
-
 /** open=打开详情；resume=继续任务/流程；copy=复制引用 */
 export const SEARCH_ACTIONS = ['open', 'resume', 'copy'] as const;
 export type SearchAction = (typeof SEARCH_ACTIONS)[number];
@@ -45,7 +41,6 @@ export const searchResultSchema = z.object({
   action: z.enum(SEARCH_ACTIONS),
 });
 
-export type SearchResult = z.infer<typeof searchResultSchema>;
 
 export const searchGroupSchema = z.object({
   domain: z.enum(SEARCH_DOMAINS),
@@ -54,7 +49,6 @@ export const searchGroupSchema = z.object({
   failed: z.boolean().default(false),
 });
 
-export type SearchGroup = z.infer<typeof searchGroupSchema>;
 
 export const searchResponseSchema = z.object({
   query: z.string().trim().min(1),

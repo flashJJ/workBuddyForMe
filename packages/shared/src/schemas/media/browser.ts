@@ -9,8 +9,6 @@ import type { SpatialRect } from './spatial/geometry';
 
 export const BROWSER_READ_MAX_CHARS = 20000;
 export const BROWSER_URL_MAX = 2048;
-export const BROWSER_TITLE_MAX = 200;
-export const BROWSER_TEXT_MAX = 20000;
 export const BROWSER_OBSERVE_MAX_ELEMENTS = 200;
 export const BROWSER_OBSERVE_NAME_MAX = 120;
 export const BROWSER_OBSERVE_TEXT_MAX = 160;

@@ -45,4 +45,3 @@ export const providerTestSchema = z.union([
     apiKey: apiKeySchema,
   }),
 ]);
-export type ProviderTestInput = z.infer<typeof providerTestSchema>;
