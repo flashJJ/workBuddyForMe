@@ -167,4 +167,3 @@ export function createAssistantRepository(db: DatabaseInstance) {
   };
 }
 
-export type AssistantRepository = ReturnType<typeof createAssistantRepository>;

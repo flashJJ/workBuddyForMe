@@ -76,4 +76,3 @@ export function createVoiceModelRepository(db: DatabaseInstance) {
   };
 }
 
-export type VoiceModelRepository = ReturnType<typeof createVoiceModelRepository>;

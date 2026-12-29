@@ -104,4 +104,3 @@ export function createChunkRepository(db: DatabaseInstance) {
   };
 }
 
-export type ChunkRepository = ReturnType<typeof createChunkRepository>;

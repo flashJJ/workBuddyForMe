@@ -86,4 +86,3 @@ export function createMeetingKnowledgeGrantRepo(db: DatabaseInstance) {
   };
 }
 
-export type MeetingKnowledgeGrantRepo = ReturnType<typeof createMeetingKnowledgeGrantRepo>;

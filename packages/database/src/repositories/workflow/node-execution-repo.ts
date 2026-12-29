@@ -99,4 +99,3 @@ export function createNodeExecutionStore(db: DatabaseInstance) {
   };
 }
 
-export type NodeExecutionStore = ReturnType<typeof createNodeExecutionStore>;

@@ -38,7 +38,6 @@ export const turnIntentSchema = z.object({
 export type TurnIntent = z.infer<typeof turnIntentSchema>;
 
 export const CONTEXT_BLOCK_KEYS = ['middle', 'memory', 'evidence', 'tail'] as const;
-export type ContextBlockKey = (typeof CONTEXT_BLOCK_KEYS)[number];
 
 export const contextQuotasSchema = z.object({
   /** 最近逐字消息 */

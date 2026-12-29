@@ -139,4 +139,3 @@ export function createProjectRepository(db: DatabaseInstance) {
   };
 }
 
-export type ProjectRepository = ReturnType<typeof createProjectRepository>;

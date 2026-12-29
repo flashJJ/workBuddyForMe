@@ -212,4 +212,3 @@ export function createWorkPlanRepository(db: DatabaseInstance) {
   };
 }
 
-export type WorkPlanRepository = ReturnType<typeof createWorkPlanRepository>;

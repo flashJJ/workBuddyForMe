@@ -110,4 +110,3 @@ export function createSubagentRunRepository(db: DatabaseInstance) {
   };
 }
 
-export type SubagentRunRepository = ReturnType<typeof createSubagentRunRepository>;

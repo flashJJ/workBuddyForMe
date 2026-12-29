@@ -211,4 +211,3 @@ export function createCompileWriteRepository(db: DatabaseInstance) {
   };
 }
 
-export type CompileWriteRepository = ReturnType<typeof createCompileWriteRepository>;

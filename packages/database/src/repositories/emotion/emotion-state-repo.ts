@@ -79,4 +79,3 @@ export function createEmotionStateRepository(db: DatabaseInstance) {
   };
 }
 
-export type EmotionStateRepository = ReturnType<typeof createEmotionStateRepository>;

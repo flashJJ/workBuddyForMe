@@ -10,4 +10,3 @@ const feedbackSchema = z.enum([...MESSAGE_FEEDBACKS] as [
 export const messageFeedbackSchema = z.object({
   feedback: feedbackSchema.nullable(),
 });
-export type MessageFeedbackInput = z.infer<typeof messageFeedbackSchema>;

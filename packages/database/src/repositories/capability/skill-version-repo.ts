@@ -138,4 +138,3 @@ export function createSkillVersionRepository(db: DatabaseInstance) {
   };
 }
 
-export type SkillVersionRepository = ReturnType<typeof createSkillVersionRepository>;

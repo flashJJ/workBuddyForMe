@@ -27,12 +27,3 @@ export const operationBindingSchema = z.object({
 });
 
 export type OperationBinding = z.infer<typeof operationBindingSchema>;
-
-/** 审批中心展示用摘要（不含完整参数 / 环境变量） */
-export interface ApprovalBindingSummary {
-  tool: string;
-  argsSummary: string;
-  cwd: string | null;
-  target: string | null;
-  policyReason: string | null;
-}

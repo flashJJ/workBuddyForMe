@@ -171,4 +171,3 @@ export function createTaskCheckpointRepository(db: DatabaseInstance) {
   };
 }
 
-export type TaskCheckpointRepository = ReturnType<typeof createTaskCheckpointRepository>;

@@ -183,4 +183,3 @@ export function createAuditEventRepository(db: DatabaseInstance) {
   };
 }
 
-export type AuditEventRepository = ReturnType<typeof createAuditEventRepository>;

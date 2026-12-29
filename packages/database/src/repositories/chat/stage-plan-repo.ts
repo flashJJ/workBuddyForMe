@@ -51,4 +51,3 @@ export function createStagePlanRepository(db: DatabaseInstance) {
   };
 }
 
-export type StagePlanRepository = ReturnType<typeof createStagePlanRepository>;

@@ -192,8 +192,6 @@ export const agentRunCreateSchema = z.object({
   goal: z.string().trim().min(1).max(2000),
   budget: agentBudgetSchema.optional(),
 });
-export type AgentRunCreateInput = z.infer<typeof agentRunCreateSchema>;
-
 /** v4.7 P1：计划确认决策（只读预览后批准/拒绝） */
 export const agentPlanDecisionSchema = z.object({
   decision: z.enum(['approve', 'reject']),

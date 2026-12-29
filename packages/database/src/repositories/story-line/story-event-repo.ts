@@ -192,4 +192,3 @@ export function createStoryEventRepo(db: DatabaseInstance) {
   return { insert, getById, getBySourceKey, list, setThread, forget, forgetForMemory, forgetAllMeetings };
 }
 
-export type StoryEventRepo = ReturnType<typeof createStoryEventRepo>;

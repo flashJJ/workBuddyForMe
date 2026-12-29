@@ -167,4 +167,3 @@ export function createMemoryEventRepository(db: DatabaseInstance) {
   };
 }
 
-export type MemoryEventRepository = ReturnType<typeof createMemoryEventRepository>;

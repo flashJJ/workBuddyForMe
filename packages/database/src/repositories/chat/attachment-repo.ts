@@ -111,4 +111,3 @@ export function createAttachmentRepository(db: DatabaseInstance) {
   };
 }
 
-export type AttachmentRepository = ReturnType<typeof createAttachmentRepository>;

@@ -77,6 +77,3 @@ export function createMemoryWorkspaceEventRepository(db: DatabaseInstance) {
   return { recordEvent, findEvent, listEvents, listSince, countEvents, pruneEvents };
 }
 
-export type MemoryWorkspaceEventRepository = ReturnType<
-  typeof createMemoryWorkspaceEventRepository
->;

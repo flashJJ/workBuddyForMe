@@ -60,9 +60,3 @@ export interface WorkspaceEventInput {
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
 }
-
-export interface WorkspaceReviewResolveInput {
-  id: string;
-  status: Extract<MemoryWorkspaceReviewStatus, 'approved' | 'rejected' | 'expired'>;
-  actor: string;
-}

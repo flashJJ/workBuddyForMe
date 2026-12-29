@@ -112,4 +112,3 @@ export type AssistantUpdateInput = z.infer<typeof assistantUpdateSchema>;
 export const assistantReorderSchema = z.object({
   orderedIds: z.array(z.string().trim().min(1)).min(1),
 });
-export type AssistantReorderInput = z.infer<typeof assistantReorderSchema>;

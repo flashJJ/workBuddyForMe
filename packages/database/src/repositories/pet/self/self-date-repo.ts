@@ -147,4 +147,3 @@ export function createSelfDateRepository(db: DatabaseInstance) {
   };
 }
 
-export type SelfDateRepository = ReturnType<typeof createSelfDateRepository>;

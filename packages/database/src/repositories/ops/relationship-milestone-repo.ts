@@ -125,6 +125,3 @@ export function createRelationshipMilestoneRepository(db: DatabaseInstance) {
   };
 }
 
-export type RelationshipMilestoneRepository = ReturnType<
-  typeof createRelationshipMilestoneRepository
->;

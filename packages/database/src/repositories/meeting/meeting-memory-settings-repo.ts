@@ -104,4 +104,3 @@ export function createMeetingMemorySettingsRepo(db: DatabaseInstance) {
   };
 }
 
-export type MeetingMemorySettingsRepo = ReturnType<typeof createMeetingMemorySettingsRepo>;

@@ -173,8 +173,6 @@ export const contentPackSceneSchema = sceneSchema.superRefine((scene, ctx) => {
     });
   }
 });
-export type ContentPackScene = z.infer<typeof contentPackSceneSchema>;
-
 export const contentPackPayloadSchema = z
   .object({
     name: z.string().trim().min(1).max(60),

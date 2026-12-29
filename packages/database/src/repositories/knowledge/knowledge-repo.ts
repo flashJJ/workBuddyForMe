@@ -75,4 +75,3 @@ export function createKnowledgeRepository(db: DatabaseInstance) {
   };
 }
 
-export type KnowledgeRepository = ReturnType<typeof createKnowledgeRepository>;

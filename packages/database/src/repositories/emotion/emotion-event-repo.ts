@@ -163,4 +163,3 @@ export function createEmotionEventRepository(db: DatabaseInstance) {
   };
 }
 
-export type EmotionEventRepository = ReturnType<typeof createEmotionEventRepository>;

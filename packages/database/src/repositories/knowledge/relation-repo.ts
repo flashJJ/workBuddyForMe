@@ -150,4 +150,3 @@ export function createRelationRepository(db: DatabaseInstance) {
   };
 }
 
-export type RelationRepository = ReturnType<typeof createRelationRepository>;

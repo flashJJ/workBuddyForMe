@@ -196,4 +196,3 @@ export function createConversationFactRepository(db: DatabaseInstance) {
   };
 }
 
-export type ConversationFactRepository = ReturnType<typeof createConversationFactRepository>;

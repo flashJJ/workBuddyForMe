@@ -155,7 +155,6 @@ function migrateEmotionStateV1ToV2(raw: unknown): unknown {
 export const emotionStateSchema = z.preprocess(migrateEmotionStateV1ToV2, emotionStateV2Shape);
 
 export type EmotionMood = z.infer<typeof emotionMoodSchema>;
-export type EmotionRelation = z.infer<typeof emotionRelationSchema>;
 export type EmotionEvent = z.infer<typeof emotionEventSchema>;
 export type EmotionState = z.infer<typeof emotionStateSchema>;
 

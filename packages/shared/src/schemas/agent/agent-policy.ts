@@ -97,18 +97,6 @@ export interface AgentPolicyDecision {
   matchedRule?: string;
 }
 
-export interface AgentPolicyEvaluationInput {
-  policy: AgentPolicy;
-  toolName: string;
-  permission: 'read' | 'write' | 'danger';
-  mode: AgentPermissionMode;
-  workspacePath?: string | null;
-  /** 工具参数中可识别的路径（已归一化） */
-  pathTargets?: string[];
-  /** 出站工具的目标域名 */
-  domain?: string;
-}
-
 function mergeSection<T extends object>(base: T, value: unknown): T {
   return typeof value === 'object' && value !== null
     ? { ...base, ...(value as Partial<T>) }

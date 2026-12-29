@@ -29,4 +29,3 @@ export function createSelfRepository(db: DatabaseInstance) {
   };
 }
 
-export type SelfRepository = ReturnType<typeof createSelfRepository>;

@@ -136,4 +136,3 @@ export function createDocumentBlockRepository(db: DatabaseInstance) {
   };
 }
 
-export type DocumentBlockRepository = ReturnType<typeof createDocumentBlockRepository>;

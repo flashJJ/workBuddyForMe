@@ -172,4 +172,3 @@ export function createDocumentRepository(db: DatabaseInstance) {
   };
 }
 
-export type DocumentRepository = ReturnType<typeof createDocumentRepository>;

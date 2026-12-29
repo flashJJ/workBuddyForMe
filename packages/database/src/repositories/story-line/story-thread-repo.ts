@@ -118,4 +118,3 @@ export function createStoryThreadRepo(db: DatabaseInstance) {
   return { get, insert, list, update, touchFromEvent, recalculateLastEventAt, markMigrated, migration };
 }
 
-export type StoryThreadRepo = ReturnType<typeof createStoryThreadRepo>;

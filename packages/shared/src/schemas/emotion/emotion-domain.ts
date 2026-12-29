@@ -22,7 +22,6 @@ export {
   type EmotionEventSource,
   type EmotionPersistedEventType,
   type EmotionMood,
-  type EmotionRelation,
   type EmotionEvent,
   type EmotionEventView,
   type EmotionState,

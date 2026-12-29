@@ -233,4 +233,3 @@ function mapSummary(row: SummaryRow): DocumentSummaryRecord {
   };
 }
 
-export type CompileQueryRepository = ReturnType<typeof createCompileQueryRepository>;
