@@ -5,11 +5,9 @@
  * 各职责接线模块：menu / cipher-server / server-manager / window / pet-bootstrap /
  * updater-bootstrap / global-shortcuts / computer/control-bootstrap。
  */
-import { randomBytes } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  app, BrowserWindow, dialog, globalShortcut, ipcMain, powerMonitor, safeStorage,
+  app, BrowserWindow, globalShortcut, ipcMain, powerMonitor,
 } from 'electron';
 
 // Dev 调试：暴露 CDP 端口让 electron-mcp-server / Puppeteer 能连进来
@@ -19,12 +17,13 @@ if (process.env.WBFM_DEV) {
 }
 import { DEV_SERVER_URL, resolveServerPath, resolveUserDataDir, resolveDataRoot } from './config';
 import { installAppMenu } from './menu';
-import { startCipherServer, type CipherEndpoint } from './cipher-server';
+import type { CipherEndpoint } from './cipher-server';
 import { captureDesktopInternalControlToken } from './computer/internal';
 import { captureWriteChannelBootstrap } from './computer/control/write-channel-bootstrap';
 import type { ComputerControl } from './computer/control-bootstrap';
 import { startAppComputerControl } from './computer/control/app-control';
-import { startManagedServer, type ManagedServer } from './server-manager';
+import { reportStartupFailure, startAppManagedStack } from './bootstrap/main-startup';
+import type { ManagedServer } from './server-manager';
 import { captureWindowState, createMainWindow, registerWindowRoleIpc, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
 import { PetManager } from './pet/pet-manager';
@@ -143,7 +142,14 @@ async function start(): Promise<void> {
   installAppMenu(isDev);
   seedBundledVoiceModelsForApp({ resourcesPath: process.resourcesPath, dataRoot: resolveDataRoot(app.getPath('userData')), isPackaged: !isDev });
 
-  const boot = await startManagedStack();
+  const stack = await startAppManagedStack({
+    isDev,
+    bootOverride: writeChannelBootstrap.boot,
+    bootSession,
+  });
+  managedServer = stack.managedServer;
+  cipherEndpoint = stack.cipherEndpoint;
+  const boot = stack.boot;
 
   // v5.6 M3：首启先见到桌宠，再创建主窗/onboarding；无 Key 也能摸、能看。
   petManager = createAppPetManager(boot, () => mainWindow, undefined, () => stageManager?.getWebContents() ?? null, () => { computerControl?.emergencyStopInputs(); }, (target) => void stageManager?.open(target));
@@ -210,40 +216,6 @@ async function start(): Promise<void> {
   });
 }
 
-/** 打包态启动密码桥与托管 Next 服务；开发态直连 Next dev，不托管 token */
-async function startManagedStack(): Promise<WindowBootInfo | null> {
-  if (writeChannelBootstrap.boot) return writeChannelBootstrap.boot; // v7.10 R1-3：隔离 E2E boot（token 已从 env 删除）
-  if (isDev) return null;
-  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
-    throw new Error('系统密钥链不可用，无法启动（safeStorage unavailable）');
-  }
-  try {
-    cipherEndpoint = await startCipherServer(randomBytes(24).toString('hex'));
-    bootSession?.mark('cipher-ready');
-    bootSession?.phase('cipher-ready');
-    console.error('[wbfm] cipher 桥就绪:', cipherEndpoint.url);
-    managedServer = await startManagedServer({
-      userDataDir: app.getPath('userData'),
-      serverPath: resolveServerPath(),
-      cipher: { url: cipherEndpoint.url, token: cipherEndpoint.token },
-      appVersion: app.getVersion(),
-      onForked: () => {
-        bootSession?.mark('server-forked');
-        bootSession?.phase('server-forked');
-      },
-      onHealthy: () => {
-        bootSession?.mark('server-healthy');
-        bootSession?.phase('server-healthy');
-      },
-    });
-    console.error('[wbfm] 托管服务就绪:', managedServer.url);
-    return { url: managedServer.url, token: managedServer.token };
-  } catch (error) {
-    console.error('[wbfm] 启动失败:', error);
-    throw error;
-  }
-}
-
 async function createWindow(boot: WindowBootInfo | null = null): Promise<void> {
   const url = boot?.url ?? DEV_SERVER_URL;
   mainWindow = createMainWindow(app.getPath('userData'), url, boot, {
@@ -285,16 +257,3 @@ app.on('will-quit', async (event) => {
     app.exit(0);
   }
 });
-
-/** 启动失败兜底：打包态无控制台，落盘堆栈并弹窗，避免「双击没反应」。 */
-function reportStartupFailure(error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error);
-  const detail = error instanceof Error && error.stack ? error.stack : message;
-  const logPath = join(app.getPath('userData'), 'startup-error.log');
-  try {
-    writeFileSync(logPath, `[${new Date().toISOString()}] ${detail}\n`, 'utf8');
-  } catch {
-    // 日志写不进也不阻塞弹窗
-  }
-  dialog.showErrorBox('WorkBuddyForMe 启动失败', `${message}\n\n详细堆栈见：${logPath}`);
-}

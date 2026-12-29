@@ -1,0 +1,26 @@
+# 统一换行：仓库索引与工作区按 LF（Windows 下亦保持 LF，避免 CRLF 警告与无意义 diff）
+# 与 .editorconfig 的 end_of_line = lf 对齐；二进制/大素材不走文本换行转换
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.vrm binary
+*.glb binary
+*.vrma binary
+*.bvh binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.exe binary
+*.dll binary
+*.node binary
+*.wasm binary
+*.sqlite binary
