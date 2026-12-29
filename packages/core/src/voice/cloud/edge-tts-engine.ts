@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   chunkForTts,
   VoiceEngineError,
@@ -112,6 +113,8 @@ export class EdgeTtsEngine implements TtsEngine {
     return new Promise<TtsResult>((resolve, reject) => {
       const audio: Buffer[] = [];
       const decoded: Float32Array[] = [];
+      let audioChunks = 0;
+      let mp3Bytes = 0;
       let sampleRate = FALLBACK_SAMPLE_RATE;
       let settled = false;
       let freed = false;
@@ -159,6 +162,14 @@ export class EdgeTtsEngine implements TtsEngine {
         sink?.(result);
       };
 
+      /** B-165：空音频故障诊断 trace（只记录长度/哈希与分片统计，不落原文） */
+      const traceEmpty = (stage: 'no-audio' | 'decode-empty') => {
+        const textHash = createHash('sha256').update(text).digest('hex').slice(0, 12);
+        console.warn(
+          `[voice:tts:trace] edge 空音频(${stage}) textLen=${text.length} textHash=${textHash} voice=${this.voice} speed=${speed} audioChunks=${audioChunks} mp3Bytes=${mp3Bytes} decodedChunks=${decoded.length} sampleRate=${sampleRate}`,
+        );
+      };
+
       const timer = setTimeout(
         () => fail('微软在线朗读超时', '检查网络连接后重试'),
         this.timeoutMs,
@@ -182,6 +193,7 @@ export class EdgeTtsEngine implements TtsEngine {
             const mp3 = Buffer.concat(audio);
             finish();
             if (mp3.length === 0) {
+              traceEmpty('no-audio');
               reject(
                 new VoiceEngineError('tts', '微软在线朗读未返回音频', '检查网络或稍后重试'),
               );
@@ -206,6 +218,7 @@ export class EdgeTtsEngine implements TtsEngine {
               finish();
               freeDecoder();
               if (decoded.length === 0) {
+                traceEmpty('decode-empty');
                 reject(
                   new VoiceEngineError('tts', '微软在线朗读未返回音频', '检查网络或稍后重试'),
                 );
@@ -217,6 +230,8 @@ export class EdgeTtsEngine implements TtsEngine {
         }
         const chunk = extractAudioChunk(data);
         if (!chunk) return;
+        audioChunks += 1;
+        mp3Bytes += chunk.length;
         if (!this.createStreamDecoder) {
           audio.push(chunk);
           return;

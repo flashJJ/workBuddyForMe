@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   EdgeTtsEngine,
   type EdgeSocket,
@@ -141,6 +141,42 @@ describe('EdgeTtsEngine（微软在线朗读）', () => {
       socket.emit('message', textFrame('turn.end'), false);
     });
     await expect(engine.synthesize('你好')).rejects.toThrow(/未返回音频/);
+  });
+
+  it('B-165：空音频故障输出诊断 trace（长度/哈希/分片统计，不落原文）', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const noAudio = makeEngine((socket) => {
+        socket.emit('message', textFrame('turn.end'), false);
+      });
+      await expect(noAudio.engine.synthesize('你好')).rejects.toThrow(/未返回音频/);
+      const noAudioTrace = String(warn.mock.calls.at(-1)?.[0] ?? '');
+      expect(noAudioTrace).toContain('[voice:tts:trace] edge 空音频(no-audio)');
+      expect(noAudioTrace).toContain('textLen=2');
+      expect(noAudioTrace).toContain('audioChunks=0');
+      expect(noAudioTrace).toContain('mp3Bytes=0');
+      expect(noAudioTrace).not.toContain('你好');
+
+      const decodeEmpty = makeEngine(
+        (socket) => {
+          socket.emit('message', audioFrame(Buffer.from([1, 2, 3])), true);
+          socket.emit('message', textFrame('turn.end'), false);
+        },
+        {
+          streamDecoder: () => ({
+            decode: () => ({ samples: new Float32Array(0), sampleRate: 24_000 }),
+            free: () => undefined,
+          }),
+        },
+      );
+      await expect(decodeEmpty.engine.synthesize('你好')).rejects.toThrow(/未返回音频/);
+      const decodeTrace = String(warn.mock.calls.at(-1)?.[0] ?? '');
+      expect(decodeTrace).toContain('空音频(decode-empty)');
+      expect(decodeTrace).toContain('audioChunks=1');
+      expect(decodeTrace).toContain('mp3Bytes=3');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('abort 取消进行中的合成', async () => {
