@@ -115,7 +115,8 @@ describe('v7.13 CharacterVoiceCards', () => {
         <CharacterVoiceCards settings={{ ...DEFAULT_VOICE_SETTINGS, ttsModel: 'kokoro' }} ttsReady />,
       );
       await screen.findByTestId('character-voice-section');
-      await user.click(screen.getByTestId('character-voice-preview'));
+      // 试听按钮随 profiles 查询就绪后才渲染，必须等待而不是同步查询（否则慢机会偶发找不到）
+      await user.click(await screen.findByTestId('character-voice-preview'));
       await waitFor(() => expect(instances).toHaveLength(1));
 
       view.unmount();
