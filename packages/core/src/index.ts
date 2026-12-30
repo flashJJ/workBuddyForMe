@@ -43,6 +43,8 @@ export * from './workspace/index';
 export * from './diagnostics/index';
 export * from './pet/index';
 export * from './self/index';
+// v7.70：ops 子路径在 exports 的生产条件下指向根产物 dist/index.*，必须同步聚合进根 barrel。
+export * from './ops/index';
 // v4.13：context 不聚合进根 barrel（会与 chat/context 形成运行期循环，next start 健康检查 500）；
 // 生产条件改由独立入口 dist/context.* 提供，见 package.json exports['./context']。
 
