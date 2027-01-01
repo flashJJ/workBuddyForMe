@@ -62,7 +62,7 @@ importers:
         version: 3.9.8
       promptfoo:
         specifier: ^0.125.1
-        version: 0.125.1(@aws-sdk/credential-provider-node@3.972.92)(@aws-sdk/credential-providers@3.1161.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(@types/better-sqlite3@7.6.13)(@types/json-schema@7.0.15)(@types/node@24.13.5)(better-sqlite3@12.11.1)(pg@8.23.1)(playwright@1.63.0)(socks@2.8.10)(supports-color@7.2.0)
+        version: 0.125.1(@aws-sdk/credential-provider-node@3.972.92)(@aws-sdk/credential-providers@3.1161.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(@types/better-sqlite3@7.6.13)(@types/json-schema@7.0.15)(@types/node@24.13.5)(better-sqlite3@12.11.1)(pg@8.23.1)(playwright@1.66.1)(socks@2.8.10)(supports-color@7.2.0)
       tsup:
         specifier: ^8.5.0
         version: 8.5.1(jiti@1.21.7)(postcss@8.5.28)(supports-color@7.2.0)(tsx@4.23.15)(typescript@5.9.3)
@@ -95,8 +95,8 @@ importers:
         version: 3.25.76
     devDependencies:
       '@playwright/test':
-        specifier: ^1.63.0
-        version: 1.63.0
+        specifier: ^1.66.1
+        version: 1.66.1
       '@wbfm/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -175,7 +175,7 @@ importers:
         version: 0.451.0(react@19.3.1)
       next:
         specifier: ^15.5.29
-        version: 15.5.31(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.63.0)(@types/node@24.13.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.31(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@24.13.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       pixi-live2d-display:
         specifier: 0.4.0
         version: 0.4.0(0736f5bd67d2e4de7e9fff36ad63fa2e)
@@ -212,10 +212,10 @@ importers:
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.13.0
-        version: 4.13.0(playwright-core@1.63.0)
+        version: 4.13.0(playwright-core@1.66.1)
       '@playwright/test':
-        specifier: ^1.63.0
-        version: 1.63.0
+        specifier: ^1.66.1
+        version: 1.66.1
       '@testing-library/jest-dom':
         specifier: ^6.9.1
         version: 6.9.1
@@ -2885,8 +2885,8 @@ packages:
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
     engines: {node: '>=14'}
 
-  '@playwright/test@1.63.0':
-    resolution: {integrity: sha512-oxMK4vllB9RK5NQ2l1pq1IfOf2AvnEuj/vYGDj0H2nMtmtZpKtCwt/l00GEO6xjGfpBNAvjovvYdCm50dRQkpQ==}
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7431,13 +7431,13 @@ packages:
     resolution: {integrity: sha512-LIy5RqLEzlliax2ANQNWvDLvhJ2CtlpJahiSvKtXnpMdKHhXXoLdpdnWqae/uaTyF3U5l5ARweW0kZp9B0s2VA==}
     engines: {node: '>=16.0.0'}
 
-  playwright-core@1.63.0:
-    resolution: {integrity: sha512-rYCsBF/M5HjUch52bbtVONEFjv6Xu8sm8h72dNlR5bzIE1fvC/bxgspzkjSfU+MweEMmPM8KJebG6nnyxo5mCg==}
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.63.0:
-    resolution: {integrity: sha512-+7ziBLidS4NaNCdt57SUDT+wYmmd5fmiQejUic/kb+YsYSCPyOOE9sebzMjNmQrsnNpDJqd4WHvV/8lfKfUDUg==}
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -9511,10 +9511,10 @@ snapshots:
   '@aws/lambda-invoke-store@0.3.0':
     optional: true
 
-  '@axe-core/playwright@4.13.0(playwright-core@1.63.0)':
+  '@axe-core/playwright@4.13.0(playwright-core@1.66.1)':
     dependencies:
       axe-core: 4.13.0
-      playwright-core: 1.63.0
+      playwright-core: 1.66.1
 
   '@azure-rest/core-client@2.9.0(supports-color@7.2.0)':
     dependencies:
@@ -11826,9 +11826,9 @@ snapshots:
   '@pkgjs/parseargs@0.11.0':
     optional: true
 
-  '@playwright/test@1.63.0':
+  '@playwright/test@1.66.1':
     dependencies:
-      playwright: 1.63.0
+      playwright: 1.66.1
 
   '@posthog/core@1.23.1':
     dependencies:
@@ -16439,7 +16439,7 @@ snapshots:
 
   netmask@2.1.1: {}
 
-  next@15.5.31(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.63.0)(@types/node@24.13.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@15.5.31(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@24.13.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 15.5.31
       '@swc/helpers': 0.5.15
@@ -16458,7 +16458,7 @@ snapshots:
       '@next/swc-win32-arm64-msvc': 15.5.31
       '@next/swc-win32-x64-msvc': 15.5.31
       '@opentelemetry/api': 1.10.0
-      '@playwright/test': 1.63.0
+      '@playwright/test': 1.66.1
       sharp: 0.35.5(@types/node@24.13.5)
     transitivePeerDependencies:
       - '@babel/core'
@@ -16960,11 +16960,11 @@ snapshots:
       pvutils: 1.2.0
       tslib: 2.8.1
 
-  playwright-core@1.63.0: {}
+  playwright-core@1.66.1: {}
 
-  playwright@1.63.0:
+  playwright@1.66.1:
     dependencies:
-      playwright-core: 1.63.0
+      playwright-core: 1.66.1
 
   plist@3.1.0:
     dependencies:
@@ -17094,7 +17094,7 @@ snapshots:
       err-code: 2.0.3
       retry: 0.12.0
 
-  promptfoo@0.125.1(@aws-sdk/credential-provider-node@3.972.92)(@aws-sdk/credential-providers@3.1161.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(@types/better-sqlite3@7.6.13)(@types/json-schema@7.0.15)(@types/node@24.13.5)(better-sqlite3@12.11.1)(pg@8.23.1)(playwright@1.63.0)(socks@2.8.10)(supports-color@7.2.0):
+  promptfoo@0.125.1(@aws-sdk/credential-provider-node@3.972.92)(@aws-sdk/credential-providers@3.1161.0)(@smithy/hash-node@4.5.2)(@smithy/signature-v4@5.7.5)(@types/better-sqlite3@7.6.13)(@types/json-schema@7.0.15)(@types/node@24.13.5)(better-sqlite3@12.11.1)(pg@8.23.1)(playwright@1.66.1)(socks@2.8.10)(supports-color@7.2.0):
     dependencies:
       '@anthropic-ai/sdk': 0.133.0(zod@4.6.7)
       '@apidevtools/json-schema-ref-parser': 16.0.5(@types/json-schema@7.0.15)
@@ -17195,7 +17195,7 @@ snapshots:
       node-sql-parser: 5.4.0
       pdf-parse: 2.4.5
       pem: 1.14.8
-      playwright: 1.63.0
+      playwright: 1.66.1
       read-excel-file: 9.3.14
       sharp: 0.35.5(@types/node@24.13.5)
     transitivePeerDependencies:

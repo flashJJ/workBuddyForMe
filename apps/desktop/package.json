@@ -20,7 +20,7 @@
     "perf:baseline": "node scripts/perf-baseline.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.1",
     "@wbfm/config": "workspace:*",
     "@wbfm/shared": "workspace:*",
     "electron": "45.0.0",
