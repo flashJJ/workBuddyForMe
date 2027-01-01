@@ -172,7 +172,6 @@ describe('ProjectDialog', () => {
   });
 
   it('编辑项目：可切换归档状态并提交更新', async () => {
-    const user = userEvent.setup();
     const onOpenChange = vi.fn();
     renderWithProviders(
       <ProjectDialog

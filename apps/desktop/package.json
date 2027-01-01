@@ -9,7 +9,7 @@
   "scripts": {
     "build": "tsup && node scripts/check-preload-bundle.mjs",
     "dev": "tsup && node scripts/check-preload-bundle.mjs && node scripts/dev.mjs",
-    "lint": "eslint src --ext .ts",
+    "lint": "eslint src --ext .ts --max-warnings 5",
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json",
     "test": "vitest run",
     "test:unit": "vitest run",

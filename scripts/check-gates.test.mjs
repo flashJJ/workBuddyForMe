@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
-// 十二个静态门禁脚本内置 --self-test（v7.35 P0-1 起含白名单治理 / 陈旧基线 / 复核逾期自测）
+// 十三个静态门禁脚本内置 --self-test（v7.35 P0-1 起含白名单治理 / 陈旧基线 / 复核逾期自测）
 const CASES = [
   ['check-file-lines.mjs', /maxLines\/reviewBy\/陈旧阻断/],
   ['check-cycles.mjs', /陈旧基线检出/],
@@ -21,6 +21,7 @@ const CASES = [
   ['check-runtime-dedupe.mjs', /runtime-dedupe 自测通过/],
   ['check-web-bundle-budget.mjs', /web-bundle-budget 自测通过/],
   ['check-docs-facts.mjs', /docs-facts 自测通过/],
+  ['check-eslint-budget.mjs', /eslint-budget 自测通过/],
 ];
 
 for (const [name, expected] of CASES) {

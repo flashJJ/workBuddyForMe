@@ -19,12 +19,11 @@ const jsonRequest = (body: unknown, method = 'POST', url = 'http://127.0.0.1/x')
 
 describe('项目工作目录路由（v7.42）', () => {
   let db: DatabaseInstance;
-  let container: ReturnType<typeof __buildContainerForTest>;
 
   beforeEach(() => {
     setDataRootForTest(mkdtempSync(join(tmpdir(), 'wbfm-web-v742-')));
     db = createDatabase(':memory:');
-    container = __buildContainerForTest(db, createWebCipher());
+    __buildContainerForTest(db, createWebCipher());
   });
 
   afterEach(() => {

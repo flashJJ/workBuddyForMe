@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "ENG-05：ESLint warning 预算只减不增。每个 workspace 包 package.json 的 lint 脚本必须带 --max-warnings <预算>，且取值与本文件一致；收紧 warning 后同步下调，提高预算须评审说明。pnpm check:eslint-budget 校验脚本与本文件一致并覆盖全部 workspace 包。2027-01-01 首版合计 124（web 68 / core 38 / shared 8 / desktop 5 / database 4 / ai 1 / 其余 4 包 0）；本轮清理 web 23 条 unused-vars/no-img。",
+  "packages": {
+    "@wbfm/ai": 1,
+    "@wbfm/config": 0,
+    "@wbfm/core": 38,
+    "@wbfm/database": 4,
+    "@wbfm/desktop": 5,
+    "@wbfm/motion": 0,
+    "@wbfm/sandbox": 0,
+    "@wbfm/shared": 8,
+    "@wbfm/voice": 0,
+    "@wbfm/web": 68
+  }
+}

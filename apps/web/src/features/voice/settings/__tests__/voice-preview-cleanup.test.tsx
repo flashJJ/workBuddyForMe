@@ -12,7 +12,7 @@ const nodeAbort = transferableAbortController();
 vi.stubGlobal('AbortController', nodeAbort.constructor);
 vi.stubGlobal('AbortSignal', nodeAbort.signal.constructor);
 
-const server = setupMsw([
+setupMsw([
   http.post('*/api/voice/tts', () => new HttpResponse(new Uint8Array([1, 2, 3]), { status: 200 })),
 ]);
 

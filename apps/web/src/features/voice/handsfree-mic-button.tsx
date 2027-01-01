@@ -16,7 +16,7 @@ interface HandsfreeMicButtonProps {
  * M4 免手持续聆听开关：再次点击关闭（关闭即无任何麦克风采集）。
  * 按钮不随流式回复禁用——助手说话时它必须保持可触发，开口即 barge-in。
  */
-export function HandsfreeMicButton({ handsfree, disabled }: HandsfreeMicButtonProps) {
+export function HandsfreeMicButton({ handsfree }: HandsfreeMicButtonProps) {
   const { t } = useI18n();
   const toast = useToast();
   const { armed, voiceState, monitorError, asrError, standbyPhase, wakeFromStandby } = handsfree;

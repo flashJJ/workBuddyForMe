@@ -169,7 +169,7 @@ function PlanPreview({
   );
 }
 
-function Metric({ used, max, label, danger }: { used: number; max: number; label: string; danger: boolean }) {
+function Metric({ used: _used, max: _max, label, danger }: { used: number; max: number; label: string; danger: boolean }) {
   return (
     <span
       className={cn(

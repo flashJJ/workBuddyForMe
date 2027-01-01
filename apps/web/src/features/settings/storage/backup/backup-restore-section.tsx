@@ -16,7 +16,6 @@ import {
   defaultRestoreTracks,
   hasAvatarOwnershipWarning,
   sortArchiveEntries,
-  summarizeRestore,
   validateArchiveChain,
   type ArchivePrecheckEntry,
 } from './backup-restore-summary';

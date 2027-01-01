@@ -13,7 +13,7 @@ export function relaxIdleArms(
   t: number,
   frameYaw: number,
   stageMode: boolean,
-  bones: Map<string, NormalizedBoneRef>,
+  _bones: Map<string, NormalizedBoneRef>,
 ): void {
   anim.applyPose('pose.arms-hang', weight, t, true, frameYaw);
   if (stageMode) {

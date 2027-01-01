@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sceneSchema, type Scene } from '@wbfm/shared/schemas';
 import { ScriptDirector, type CueSink, type ScriptContext } from '../director';
-import { cancelThreshold } from '../sink/contracts';
 
 function ctx(): ScriptContext {
   return {

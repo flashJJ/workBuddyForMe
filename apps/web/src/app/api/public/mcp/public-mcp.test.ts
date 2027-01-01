@@ -10,7 +10,7 @@ import {
 } from '@wbfm/database';
 import { setDataRootForTest, resetDataRootForTest } from '@wbfm/config';
 import { createWebCipher } from '@wbfm/core/secrets';
-import { __buildContainerForTest, __setContainerForTest, getServices } from '@/lib/server/container';
+import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
 import { POST as mcpPost } from './route';
 
 const graph: FlowGraph = {

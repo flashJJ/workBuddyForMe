@@ -47,11 +47,11 @@ export function usePetStageInteraction(
 ) {
   const {
     modelId, voiceState, relationshipLevel, mood, quiet, sleeping, inDnd,
-    controllerRef, petSession, scriptReady, scenePacks, linesEnabled, emotionEnabled,
+    controllerRef, petSession, scenePacks, linesEnabled, emotionEnabled,
     dndEnabled, dndStartHour, dndEndHour, settings,
   } = base;
   const { script, executorRef, faceAway, cancelDirectives, markActivity, reportFirstTouch } = perf;
-  const { proposal, holdRoaming, offerProposal } = proposalState;
+  const { holdRoaming, offerProposal } = proposalState;
 
   // v2.3：交互动画图 = 用户覆盖条目（排前）+ 内置图（剔除被停用条目）
   const graphOverrides = settings?.interactionGraphOverrides;

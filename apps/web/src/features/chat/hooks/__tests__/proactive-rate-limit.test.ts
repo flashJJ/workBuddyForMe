@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PROACTIVE_MAX_PER_HOUR,
   PROACTIVE_MIN_GAP_MS,
   canProactiveSpeak,
 } from '../use-proactive-chat';

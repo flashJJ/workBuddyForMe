@@ -10,7 +10,7 @@
     "mcp:stdio": "node .next/mcp-server/mcp-server.cjs",
     "start": "next start -H 127.0.0.1 -p 42337",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ../../tests/e2e/tsconfig.json",
-    "lint": "next lint",
+    "lint": "next lint --max-warnings 68",
     "test": "vitest run",
     "test:unit": "vitest run --coverage",
     "test:integration": "vitest run integration",

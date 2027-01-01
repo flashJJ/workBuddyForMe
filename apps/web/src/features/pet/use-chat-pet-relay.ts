@@ -41,7 +41,7 @@ interface UseChatPetRelayResult {
  * - 桌宠打开期间语音表现经 IPC 中继，主窗 rail 是否让位由 petOpen 决定。
  */
 export function useChatPetRelay({
-  assistantId,
+  assistantId: _assistantId,
   voiceSettings,
   voiceState,
   messages,

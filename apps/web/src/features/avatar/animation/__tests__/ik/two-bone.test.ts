@@ -51,7 +51,6 @@ describe('两骨解析 IK', () => {
   });
 
   it('soft IK：先验关节让弯曲平面更接近原姿态', () => {
-    const root = { x: 0, y: 0, z: 0 };
     const target = { x: 0, y: 0.8, z: 0.8 };
     const prior = { end: { x: 0, y: 0.6, z: 0.2 }, joint: { x: 1, y: 0, z: 0 }, relax: 0.5 };
     const softened = softenTarget(target, { x: -1, y: 0, z: 0 }, prior);

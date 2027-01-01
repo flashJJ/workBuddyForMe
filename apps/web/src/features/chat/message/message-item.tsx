@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { useSystemText } from '@/lib/i18n/use-system-text';
 import { AgentRunCard, type AgentCardEntry } from '@/features/agent-collab';
 import { MessageBranchDialog } from '@/features/branch';
 import { AttachmentImage } from './attachment-image';
@@ -136,7 +135,6 @@ export function MessageItem({
   highlighted,
 }: Props) {
   const { t } = useI18n();
-  const sys = useSystemText();
   const isUser = message.role === 'user';
   const [branchOpen, setBranchOpen] = React.useState(false);
   const canBranch = Boolean(conversationId && message.content.trim());

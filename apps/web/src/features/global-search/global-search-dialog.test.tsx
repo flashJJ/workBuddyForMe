@@ -6,7 +6,7 @@ import { I18nProvider } from '@/lib/i18n/i18n-context';
 import type { ProjectSummary } from '@wbfm/shared/types';
 import { GlobalSearchDialog } from './global-search-dialog';
 
-const { chatHit, taskHit, knowledgeHit, groups, setQuery, copyText, searchArgs } = vi.hoisted(() => {
+const { chatHit, taskHit, groups, setQuery, copyText, searchArgs } = vi.hoisted(() => {
   const setQuery = () => undefined;
   const copyText = vi.fn();
   const searchArgs: { projectId: string | null } = { projectId: null };

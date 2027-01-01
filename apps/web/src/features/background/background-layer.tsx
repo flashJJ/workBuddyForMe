@@ -94,6 +94,7 @@ export function BackgroundLayer({ view, className, testId, style }: BackgroundLa
         <div className="h-full w-full" style={{ background: resolved.gradient }} />
       )}
       {kind === 'image' && (
+        // eslint-disable-next-line @next/next/no-img-element -- 背景图为本地直链/动态资源（非静态优化目标），不走 next/image 管线
         <img
           src={resolved.url}
           alt=""

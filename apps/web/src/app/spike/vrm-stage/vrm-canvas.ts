@@ -1,7 +1,5 @@
 'use client';
 
-import * as React from 'react';
-
 /**
  * v2.0 M0 spike：three.js + three-vrm 单角色渲染封装（工装版，非产品代码）。
  * 动态 import 保证 three 只进 spike chunk；暴露加载首帧耗时与口型驱动句柄。
