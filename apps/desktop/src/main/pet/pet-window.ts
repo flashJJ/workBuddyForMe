@@ -9,6 +9,7 @@
  * 语音表现转发与生命周期由 pet-manager.ts 承担。
  */
 import { app, BrowserWindow, screen } from 'electron';
+import { isEnvFlagOn } from '@wbfm/config';
 import type { BrowserWindowConstructorOptions } from 'electron';
 import {
   isPointInPetHitProxy,
@@ -178,7 +179,7 @@ export function createPetWindow(
     repaint();
     setTimeout(repaint, 120);
     // dev 下默认不开 devtools（会抢焦、换模型还会堆窗）；需要时 WBFM_PET_DEVTOOLS=1 显式开启
-    if (!app.isPackaged && process.env.WBFM_PET_DEVTOOLS === '1') win.webContents.openDevTools({ mode: 'detach' });
+    if (!app.isPackaged && isEnvFlagOn('petDevtools')) win.webContents.openDevTools({ mode: 'detach' });
   });
   // dev 下 dev server 可能尚未就绪/正在重启：失败后自动重载，避免停在错误页
   const petUrl = buildPetUrl(baseUrl, modelId);

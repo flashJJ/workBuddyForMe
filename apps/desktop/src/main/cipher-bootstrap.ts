@@ -23,6 +23,8 @@
  *   [4..7]  Int32 载荷字节长度（负值=错误消息长度，错误文本从偏移 1 起写）
  *   [8..]   UTF-8 载荷
  */
+import { getEnvFlag } from '@wbfm/config';
+
 const PAYLOAD_CAPACITY = 16_384;
 
 /** 单次 fetch 超时（毫秒） */
@@ -40,6 +42,10 @@ interface CipherBootstrapParams {
 export function renderCipherBootstrap(params: CipherBootstrapParams): string {
   const url = JSON.stringify(params.url);
   const token = JSON.stringify(params.token);
+  // 生产默认值；仅单测通过 WBFM_CIPHER_TEST_* 压短时序（经 @wbfm/config 读取后内联，生成脚本不再直读 env）
+  const fetchTimeoutMs = Number(getEnvFlag('cipherTestFetchTimeoutMs')) || CIPHER_FETCH_TIMEOUT_MS;
+  const maxAttempts = Number(getEnvFlag('cipherTestMaxAttempts')) || CIPHER_MAX_ATTEMPTS;
+  const totalDeadlineMs = Number(getEnvFlag('cipherTestDeadlineMs')) || CIPHER_TOTAL_DEADLINE_MS;
   return `'use strict';
 /* 由 @wbfm/desktop 自动生成：safeStorage 回环桥（Node 侧同步语义），请勿手改 */
 (function () {
@@ -47,10 +53,9 @@ export function renderCipherBootstrap(params: CipherBootstrapParams): string {
   var worker_threads = require('node:worker_threads');
   var Worker = worker_threads.Worker;
   var CAP = ${PAYLOAD_CAPACITY};
-  // 生产默认值；仅单测通过 WBFM_CIPHER_TEST_* 压短时序
-  var FETCH_TIMEOUT_MS = Number(process.env.WBFM_CIPHER_TEST_FETCH_TIMEOUT_MS) || ${CIPHER_FETCH_TIMEOUT_MS};
-  var MAX_ATTEMPTS = Number(process.env.WBFM_CIPHER_TEST_MAX_ATTEMPTS) || ${CIPHER_MAX_ATTEMPTS};
-  var TOTAL_DEADLINE_MS = Number(process.env.WBFM_CIPHER_TEST_DEADLINE_MS) || ${CIPHER_TOTAL_DEADLINE_MS};
+  var FETCH_TIMEOUT_MS = ${fetchTimeoutMs};
+  var MAX_ATTEMPTS = ${maxAttempts};
+  var TOTAL_DEADLINE_MS = ${totalDeadlineMs};
 
   // worker 必须保持事件循环自由：message 到达后异步 fetch，绝不在此线程 Atomics.wait
   var workerSource = [
@@ -151,5 +156,3 @@ export function renderCipherBootstrap(params: CipherBootstrapParams): string {
 })();
 `;
 }
-
-

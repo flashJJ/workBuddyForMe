@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { assertManagedToken, getEnvFlag, isEnvFlagOn, readEnv } from './env';
+import {
+  assertManagedToken,
+  getEnvFlag,
+  isEnvFlagOn,
+  readDataRootEnv,
+  readEnv,
+  readMcpToken,
+} from './env';
 
 describe('readEnv', () => {
   it('缺省值：开发模式、回环地址、非托管', () => {
@@ -56,5 +63,16 @@ describe('getEnvFlag / isEnvFlagOn（v7.70 ARC-08）', () => {
     expect(isEnvFlagOn('mockAi', { WBFM_MOCK_AI: 'true' })).toBe(false);
     expect(isEnvFlagOn('mockAi', { WBFM_MOCK_AI: '' })).toBe(false);
     expect(isEnvFlagOn('mockAi', {})).toBe(false);
+  });
+});
+
+describe('readDataRootEnv / readMcpToken（v7.70 ARC-08）', () => {
+  it('未设置或空串返回 undefined，非空值原样返回（调用方决定是否 trim）', () => {
+    expect(readDataRootEnv({})).toBeUndefined();
+    expect(readDataRootEnv({ WBFM_DATA_ROOT: '' })).toBeUndefined();
+    expect(readDataRootEnv({ WBFM_DATA_ROOT: 'D:/wbfm-data' })).toBe('D:/wbfm-data');
+    expect(readMcpToken({})).toBeUndefined();
+    expect(readMcpToken({ WBFM_MCP_TOKEN: '' })).toBeUndefined();
+    expect(readMcpToken({ WBFM_MCP_TOKEN: ' tok ' })).toBe(' tok ');
   });
 });

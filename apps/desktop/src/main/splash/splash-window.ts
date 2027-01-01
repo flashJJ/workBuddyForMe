@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, ipcMain } from 'electron';
+import { getEnvFlag } from '@wbfm/config';
 import type { BrowserWindowConstructorOptions } from 'electron';
 import {
   createPhaseEvent,
@@ -26,7 +27,8 @@ interface SplashPaths {
 
 /** 打包态 extraResources/splash；开发态源码树 resources/splash（兼容 dist 与 src 两种 __dirname） */
 export function resolveSplashHtmlPath(isPackaged: boolean): string {
-  if (process.env.WBFM_SPLASH_HTML) return process.env.WBFM_SPLASH_HTML;
+  const fromEnv = getEnvFlag('splashHtml');
+  if (fromEnv) return fromEnv;
   if (isPackaged) return path.join(process.resourcesPath, 'splash', 'index.html');
   const candidates = [
     path.resolve(__dirname, '..', 'resources', 'splash', 'index.html'),

@@ -1,4 +1,5 @@
 import { app, type BrowserWindow } from 'electron';
+import { getEnvFlag } from '@wbfm/config';
 import { revealMainWindow } from '../window';
 import {
   FULL_INTRO_MAX_MS,
@@ -41,8 +42,8 @@ const TIMING: BootTiming = { minVisibleMs: MIN_VISIBLE_MS, maxIntroMs: FULL_INTR
 
 /** 开发态默认不显示启动画面；WBFM_BOOT_SPLASH=1 可预览 */
 function shouldShowSplash(isDev: boolean): boolean {
-  if (isDev) return process.env.WBFM_BOOT_SPLASH === '1';
-  return process.env.WBFM_BOOT_SPLASH !== '0';
+  if (isDev) return getEnvFlag('bootSplash') === '1';
+  return getEnvFlag('bootSplash') !== '0';
 }
 
 /** 启动画面 + 主窗交接 + 本地耗时日志；index.ts 只负责调用顺序 */

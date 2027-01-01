@@ -9,6 +9,7 @@ export const ENV_KEYS = {
   dataRoot: 'WBFM_DATA_ROOT',
   token: 'WBFM_TOKEN',
   managed: 'WBFM_SERVER_MANAGED',
+  mcpToken: 'WBFM_MCP_TOKEN',
   port: 'PORT',
   hostname: 'HOSTNAME',
 } as const;
@@ -31,6 +32,22 @@ export const ENV_FLAGS = {
   tesseractLangPath: 'WBFM_TESSERACT_LANG_PATH',
   tesseractCachePath: 'WBFM_TESSERACT_CACHE_PATH',
   spike: 'WBFM_SPIKE',
+  // 桌面主进程启动参数（ARC-08 迁移：原 apps/desktop/src/main 直读，统一经 getEnvFlag/isEnvFlagOn）
+  bootSplash: 'WBFM_BOOT_SPLASH',
+  cipherTestDeadlineMs: 'WBFM_CIPHER_TEST_DEADLINE_MS',
+  cipherTestFetchTimeoutMs: 'WBFM_CIPHER_TEST_FETCH_TIMEOUT_MS',
+  cipherTestMaxAttempts: 'WBFM_CIPHER_TEST_MAX_ATTEMPTS',
+  debugPort: 'WBFM_DEBUG_PORT',
+  dev: 'WBFM_DEV',
+  devServerUrl: 'WBFM_DEV_SERVER_URL',
+  devtools: 'WBFM_DEVTOOLS',
+  petDevtools: 'WBFM_PET_DEVTOOLS',
+  serverPath: 'WBFM_SERVER_PATH',
+  splashDelayMs: 'WBFM_SPLASH_DELAY_MS',
+  splashFull: 'WBFM_SPLASH_FULL',
+  splashHtml: 'WBFM_SPLASH_HTML',
+  t7: 'WBFM_T7',
+  userDataDir: 'WBFM_USER_DATA_DIR',
 } as const;
 
 export type EnvFlagName = keyof typeof ENV_FLAGS;
@@ -72,6 +89,18 @@ export function assertManagedToken(env: RuntimeEnv = readEnv()): string {
     throw new Error('受 Electron 托管的服务必须注入 WBFM_TOKEN');
   }
   return env.token ?? '';
+}
+
+/** 数据根覆盖值（WBFM_DATA_ROOT 契约键）；未设置或空串返回 undefined。供桌面/服务路径解析复用。 */
+export function readDataRootEnv(source: NodeJS.ProcessEnv = process.env): string | undefined {
+  const value = source[ENV_KEYS.dataRoot];
+  return value === undefined || value === '' ? undefined : value;
+}
+
+/** MCP stdio 独立进程内部令牌（仅 mcp-stdio-bin 入口读取；不进入 Next 配置包/客户端 bundle）。 */
+export function readMcpToken(source: NodeJS.ProcessEnv = process.env): string | undefined {
+  const value = source[ENV_KEYS.mcpToken];
+  return value === undefined || value === '' ? undefined : value;
 }
 
 /** 读取非密钥运行时开关/路径；未设置或空串返回 undefined */

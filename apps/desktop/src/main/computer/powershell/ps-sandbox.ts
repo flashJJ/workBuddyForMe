@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createSandboxTaskRunner } from '@wbfm/sandbox';
+import { getEnvFlag } from '@wbfm/config';
 import { createPowerShellRunner, type PowerShellRunner } from '../ps';
 import { resolveNodeRuntimePath, resolveServerPath } from '../../config';
 
@@ -17,7 +18,8 @@ interface SandboxPowerShellOptions {
 /** 定位宿主脚本：显式环境变量 → 打包 resources → 开发态仓库路径 */
 export function resolveSandboxHostPath(isPackaged: boolean): string | null {
   const candidates: string[] = [];
-  if (process.env.WBFM_SANDBOX_HOST) candidates.push(process.env.WBFM_SANDBOX_HOST);
+  const hostFromEnv = getEnvFlag('sandboxHost');
+  if (hostFromEnv) candidates.push(hostFromEnv);
   if (existsSync(join(process.resourcesPath ?? '', 'sandbox', 'host.mjs'))) {
     candidates.push(join(process.resourcesPath, 'sandbox', 'host.mjs'));
   }

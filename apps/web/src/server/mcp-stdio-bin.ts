@@ -14,11 +14,12 @@ import { initDatabase } from '@wbfm/database';
 import { createFlowServingStack, PublicEndpointError } from '@wbfm/core/serving';
 import { createMcpFlowContext, runMcpStdio } from '@wbfm/core/mcp';
 import { createWebCipher } from '@wbfm/core/secrets';
+import { readMcpToken } from '@wbfm/config';
 
 function readTokenArg(): string | null {
   const fromArg = process.argv.find((arg) => arg.startsWith('--token='));
   if (fromArg) return fromArg.slice('--token='.length).trim() || null;
-  const fromEnv = process.env.WBFM_MCP_TOKEN;
+  const fromEnv = readMcpToken();
   return fromEnv && fromEnv.trim() ? fromEnv.trim() : null;
 }
 

@@ -3,6 +3,7 @@
  * v1.1 M2 从 pet-manager 抽出，控制 index.ts 与 manager 本身体积。
  */
 import { app, ipcMain, type BrowserWindow } from 'electron';
+import { isEnvFlagOn } from '@wbfm/config';
 import type { VoiceWindowRole } from '@wbfm/shared/pet';
 import type { WindowBootInfo } from '../window';
 import type { TrayDeps, TrayStageTarget } from '../tray/app-tray';
@@ -40,7 +41,7 @@ export function createAppPetManager(
   let voiceBroker: VoiceOutletBroker | null = null;
   chatWindow = createAppPetChatWindow({
     boot,
-    isDev: !app.isPackaged || process.env.WBFM_DEV === '1',
+    isDev: !app.isPackaged || isEnvFlagOn('dev'),
     getMainWindow,
     getPetManager: () => manager,
     onClosed: () => voiceBroker?.handleWindowClosed('pet-chat'),
@@ -56,7 +57,7 @@ export function createAppPetManager(
   appVoiceBroker = voiceBroker;
   manager.setVoiceOwnerGuard((sender) => voiceBroker?.isOwnerSender(sender) ?? false);
   // v7.8 Task 7：仅显式隔离真机工装开启的主进程句柄（不参与生产路径）
-  if (process.env.WBFM_T7 === '1') {
+  if (isEnvFlagOn('t7')) {
     (globalThis as { __wbfmPetManager?: PetManager }).__wbfmPetManager = manager;
   }
   return manager;

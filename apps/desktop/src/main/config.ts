@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { DATA_DIR_NAME, DATA_ROOT_ENV } from '@wbfm/config';
+import { DATA_DIR_NAME, getEnvFlag, isEnvFlagOn, readDataRootEnv } from '@wbfm/config';
 import { COMPUTER_CHANNEL_FILE } from '@wbfm/shared/schemas';
 
 /** 桌面端固定开发地址（Next dev server）；端口冲突时可用 WBFM_DEV_SERVER_URL 覆盖 */
-export const DEV_SERVER_URL = process.env.WBFM_DEV_SERVER_URL ?? 'http://127.0.0.1:42337';
+export const DEV_SERVER_URL = getEnvFlag('devServerUrl') ?? 'http://127.0.0.1:42337';
 
 /** 托管服务健康检查配置 */
 export const HEALTH_TIMEOUT_MS = 30_000;
@@ -18,7 +18,8 @@ export const STOP_TIMEOUT_MS = 5_000;
  * - 开发态：apps/web/.next/standalone/apps/web/server.js
  */
 export function resolveServerPath(): string {
-  if (process.env.WBFM_SERVER_PATH) return process.env.WBFM_SERVER_PATH;
+  const fromEnv = getEnvFlag('serverPath');
+  if (fromEnv) return fromEnv;
   if (process.resourcesPath) {
     return path.join(process.resourcesPath, 'server', 'apps', 'web', 'server.js');
   }
@@ -44,12 +45,12 @@ export function resolvePreloadPath(): string {
 
 /** 托管数据目录（SQLite/向量库/附件均落此处） */
 export function resolveDataRoot(userDataDir: string): string {
-  return process.env.WBFM_DATA_ROOT ?? path.join(userDataDir, 'data');
+  return readDataRootEnv() ?? path.join(userDataDir, 'data');
 }
 
 /** 测试可覆盖的 userData 目录（单实例锁/窗口状态/引导脚本均落此处） */
 export function resolveUserDataDir(): string | null {
-  return process.env.WBFM_USER_DATA_DIR ?? null;
+  return getEnvFlag('userDataDir') ?? null;
 }
 
 /**
@@ -59,7 +60,7 @@ export function resolveUserDataDir(): string | null {
  */
 function isDevShell(): boolean {
   const defaultApp = (process as { defaultApp?: boolean }).defaultApp;
-  return process.env.WBFM_DEV === '1' || defaultApp === true;
+  return isEnvFlagOn('dev') || defaultApp === true;
 }
 
 /**
@@ -71,7 +72,7 @@ function isDevShell(): boolean {
 export function resolveComputerChannelFile(userDataDir: string, isPackaged: boolean): string {
   const packaged = isPackaged && !isDevShell();
   const root =
-    process.env[DATA_ROOT_ENV] ??
+    readDataRootEnv() ??
     (packaged ? path.join(userDataDir, 'data') : path.join(homedir(), DATA_DIR_NAME));
   return path.join(root, COMPUTER_CHANNEL_FILE);
 }

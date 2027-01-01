@@ -9,11 +9,12 @@ import { join } from 'node:path';
 import {
   app, BrowserWindow, globalShortcut, ipcMain, powerMonitor,
 } from 'electron';
+import { getEnvFlag, isEnvFlagOn } from '@wbfm/config';
 
 // Dev 调试：暴露 CDP 端口让 electron-mcp-server / Puppeteer 能连进来
 // 注意：appendSwitch 必须在 app.whenReady() 之前调用
-if (process.env.WBFM_DEV) {
-  app.commandLine.appendSwitch('remote-debugging-port', process.env.WBFM_DEBUG_PORT ?? '42338');
+if (getEnvFlag('dev')) {
+  app.commandLine.appendSwitch('remote-debugging-port', getEnvFlag('debugPort') ?? '42338');
 }
 import { DEV_SERVER_URL, resolveServerPath, resolveUserDataDir, resolveDataRoot } from './config';
 import { installAppMenu } from './menu';
@@ -48,7 +49,7 @@ import {
   writeIntroSeen,
 } from './splash/session-reset';
 
-const isDev = !app.isPackaged || process.env.WBFM_DEV === '1';
+const isDev = !app.isPackaged || isEnvFlagOn('dev');
 const writeChannelBootstrap = captureWriteChannelBootstrap(process.env, { defaultApp: (process as { defaultApp?: boolean }).defaultApp === true });
 captureDesktopInternalControlToken(); // v7.10 R1-2：启动早期捕获并立即从 env 删除
 
@@ -123,7 +124,7 @@ if (!gotLock) {
 
 async function start(): Promise<void> {
   // e2e 专用：让 Playwright 先完成 attach，再创建首个窗口；生产不设此变量
-  const splashDelayMs = Number(process.env.WBFM_SPLASH_DELAY_MS ?? 0);
+  const splashDelayMs = Number(getEnvFlag('splashDelayMs') ?? 0);
   if (Number.isFinite(splashDelayMs) && splashDelayMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, splashDelayMs));
   }
@@ -144,7 +145,7 @@ async function start(): Promise<void> {
     bootSession.mark('session-cleared');
   }
   const intro = isDev
-    ? (process.env.WBFM_SPLASH_FULL === '1' ? 'full' : 'compact')
+    ? (isEnvFlagOn('splashFull') ? 'full' : 'compact')
     : resolveIntroMode(app.getPath('userData'), app.getVersion());
   bootSession.setIntro(intro);
 
@@ -260,7 +261,7 @@ async function createWindow(boot: WindowBootInfo | null = null): Promise<void> {
   // 竞争键盘焦点，偶发造成页面输入框「有光标但打不出字」（需重开窗口才恢复）。
   // 需要时用菜单「视图 → 开发者工具」（Ctrl+Shift+I），或设 WBFM_DEVTOOLS=detach
   // 恢复旧的启动自动弹出行为。
-  if (isDev && process.env.WBFM_DEVTOOLS === 'detach') {
+  if (isDev && getEnvFlag('devtools') === 'detach') {
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   }
 }
