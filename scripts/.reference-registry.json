@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "v7.70 ARC-01：shared 契约中持久化绑定类引用字段登记表。新增引用字段必须登记为 cleanup 组（校验清理导出与测试路径）或显式非持久化分类（derived/runtime/event/request/artifact-manifest）。cleanup 组还须声明备份归一映射：backup（恢复流程中实际调用的归一函数引用，校验导出存在且在 backup/restore 中被调用）或 backupNote（明确不自动归一/保留的理由），并附 backupTests 测试路径。",
+  "note": "v7.70 ARC-01：shared 契约中持久化绑定类引用字段登记表。新增引用字段必须登记为 cleanup 组（校验清理导出与测试路径）或显式非持久化分类（derived/runtime/event/request/artifact-manifest）。cleanup 组还须声明备份归一映射：backup（恢复流程中实际调用的归一函数引用，校验导出存在且在 backup/restore 中被调用）或 backupNote（明确不自动归一/保留的理由），并附 backupTests 测试路径。另含 dbScan：原生 SQL 字符串字面量中的绑定类列登记（group 指向 cleanupGroups 或 nonBinding 显式豁免），由 check:db-binding-columns 校验。",
   "scan": {
     "roots": [
       "packages/shared/src/schemas",
@@ -9,6 +9,27 @@
       "packages/shared/src/chat-context",
       "packages/shared/src/api"
     ]
+  },
+  "dbScan": {
+    "roots": [
+      "packages/core/src",
+      "packages/database/src",
+      "apps/web/src"
+    ],
+    "note": "原生 SQL 绑定列：SQL 字符串字面量中出现的绑定类列必须在此登记（group 指向 cleanupGroups；非引用列用 nonBinding 说明）。未登记/陈旧登记/未知 group/空理由均失败；cleanup 组自身的清理导出/测试/备份归一并由 check:reference-coverage 校验。",
+    "columns": {
+      "assistant_id": { "group": "assistantReferences" },
+      "default_assistant_id": { "group": "assistantReferences" },
+      "executor_model_id": { "group": "modelReferences" },
+      "planner_model_id": { "group": "modelReferences" },
+      "reviewer_model_id": { "group": "modelReferences" },
+      "model_id": { "group": "modelReferences", "note": "conversations/assistants/meetings 等为绑定；models/voice_models 的 model_id 为实体标识（主数据），不属删除清理" },
+      "knowledge_base_id": { "group": "knowledgeBaseReferences" },
+      "knowledge_base_ids": { "group": "knowledgeBaseReferences" },
+      "skill_names": { "group": "skillReferences" },
+      "self_key": { "group": "avatarReferences", "note": "自我域数据默认保留+提示+审计，不自动删除" },
+      "provider_id": { "nonBinding": "models/voice 等主数据归属列；非引用清理组" }
+    }
   },
   "cleanupGroups": {
     "modelReferences": {
