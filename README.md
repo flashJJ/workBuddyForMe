@@ -120,7 +120,7 @@ docs/         架构、开发、模块与版本方案
 
 ## 环境要求
 
-- Node.js 24（推荐；`.nvmrc`），root `engines` 要求 ≥ 22.13。
+- Node.js 24（推荐；`.nvmrc`），root `engines` 要求 ≥ 22.13。**已验证环境**：CI 使用 Node 24（`.nvmrc`）于 `ubuntu-latest`（质量/单测/E2E/验收）与 `windows-latest`（桌面单测/发布）；macOS 未在 CI 验证，Node 22 仅为 `engines` 声明下限、未在 CI 矩阵实测。
 - pnpm 11.24（`packageManager`；可用 `corepack enable`）。
 - Windows 10/11 x64（桌面打包）；Web 模式可在任意桌面平台运行。
 - 可选：本地 Ollama 或 OpenAI-compatible 供应商；没有真实模型时可用 `WBFM_MOCK_AI=1` 跑通对话与 RAG。
@@ -190,7 +190,7 @@ pnpm release:win    # 出包并归档产物
 ## 测试与质量
 
 ```powershell
-pnpm check                # typecheck + lint + 300 行门禁
+pnpm check                # 全量静态门禁（typecheck/lint/行数/结构/环/域/引用/依赖/route/知识/坏链/环境/运行时与首屏预算等）
 pnpm check:lines          # 仅行数门禁（含 --self-test）
 pnpm check:scenes         # 剧本跨场景 lint + cue 时间线 golden
 pnpm check:structure      # 目录预算 / 公开入口检查
@@ -203,7 +203,7 @@ pnpm test:e2e:visual      # 视觉巡检截图（默认跳过，需显式开关�
 pnpm test:e2e:desktop     # Electron 冒烟：构建 → 归集 → pack:dir → 启动断言
 ```
 
-v6.16.0 发布验证：`pnpm check`、`pnpm test`、`pnpm sync-version:check` 全绿；新增导演 schema / 约束 / cue 映射、多幕时序与幕间清理、编排评分与降级、提示词目录快照等单测；真机矩阵（五人 + 三幕 + 导演轨道）签收后发版。详见 [v6.16.0 发行说明](docs/roadmap/archive/v6/v6.16.0-release-notes.md)。
+v7.70.0 验证证据（2027-01-01 更新）：`pnpm check` 全量静态门禁通过；`pnpm test:scripts` 通过；`pnpm build:web` 9/9 通过（standalone trace、runtime-dedupe、web-bundle-budget 三关）；`pnpm check:exports` 子路径冒烟通过。详见 [v7.70.0 发行说明](docs/roadmap/v7.70.0-release-notes.md)。
 
 ## 数据与隐私
 
@@ -217,7 +217,7 @@ v6.16.0 发布验证：`pnpm check`、`pnpm test`、`pnpm sync-version:check` �
 
 > 本仓库对外的公开镜像只包含代码与 `docs/roadmap/` 发行说明；`blog/` 与 `docs/` 的其余内容属于内部资料，不随公开仓库分发。完整的架构、接口、模块与开发文档在私有镜像中维护。
 
-- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v6.21.0](docs/roadmap/archive/v6/v6.21.0-release-notes.md) ｜ [v6.19.0](docs/roadmap/archive/v6/v6.19.0-release-notes.md) ｜ [v6.18.0](docs/roadmap/archive/v6/v6.18.0-release-notes.md)
+- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v7.70.0](docs/roadmap/v7.70.0-release-notes.md) ｜ [v6.21.0](docs/roadmap/archive/v6/v6.21.0-release-notes.md) ｜ [v6.19.0](docs/roadmap/archive/v6/v6.19.0-release-notes.md)
 - 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [v6.14 起历史计划（已过期，仅存档）](./docs/roadmap/archive/next-versions-plan-v6.14-plus.md)
 - 架构总览：见上方「架构」段落；依赖方向由 ESLint `import/no-restricted-paths` 机械强制
 - 开发与测试：命令见上方「测试与质量」，细则文档在私有镜像 `docs/development.md`

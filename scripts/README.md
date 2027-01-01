@@ -24,6 +24,7 @@
 | `check:ascii` | `scripts/check-ascii-width.mjs` | Markdown 框图宽度与渲染对齐检查 | 文档图表优先 Mermaid，避免新增中文 ASCII 框图 |
 | `check:knowledge` | `scripts/knowledge/knowledge-index.mjs check` | 文档知识索引覆盖与一致性检查（`docs/knowledge/index.json`、`map.md`） | 新增/修改 `docs/**/*.md` 后走 `expand` → 补元数据 → `refresh` → `build` → `check` |
 | `check:doc-links` | `scripts/check-doc-links.mjs` | 文档本地链接坏链检查（支持基线） | 坏链基线在 `scripts/.doc-links-baseline.json`；不要顺手放宽基线 |
+| `check:docs-facts` | `scripts/check-docs-facts.mjs` | 文档事实源漂移门禁（ENG-08）：README 版本/发行说明/证据/Node、development 远程分工与支持矩阵、workflow 文件与 job 登记、README 测试命令存在性、verify:local 脚本链 | 事实随版本升级/新增 job/远程调整同步更新 README 与 `docs/development.md`；远程事实源以 AGENTS.md / development.md 为准 |
 | `check:repo-health` | `scripts/repo-health-check.mjs check` | 仓库健康检查：跟踪文件/体积/大文件预算与本地缓存统计 | 策略在 `scripts/.repo-health-policy.json`；默认只读，不删除文件 |
 | `check:agent-context` | `scripts/check-agent-context.mjs` | 入口上下文文档预算检查（AGENTS/规则入口） | 改入口文档时同步复核预算与引用 |
 | `check:env-flags` | `scripts/check-env-flags.mjs` | 构建期开关门禁：禁止用 `NEXT_PUBLIC_*` 控制产品功能 | 需要开关时走后端设置/能力清单 |
