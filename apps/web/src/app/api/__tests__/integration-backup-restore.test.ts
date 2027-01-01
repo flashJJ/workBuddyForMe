@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDatabase,
   createMessageRepository,
@@ -36,6 +36,11 @@ import {
 /**
  * ENG-04 API 级集成：导出 → 预检 → 恢复到全新容器 → 经业务 API 读回。
  * 走完整「路由守卫 → 容器服务 → 备份链 → 内存库/数据根」链路，覆盖明文/加密与错误口令零写入。
+ *
+ * 隔离说明：本文件调用备份导出/上传路由会在 os.tmpdir() 下创建 `wbfm-backup-export-*` /
+ * `wbfm-restore-upload-*` 临时目录；既有备份路由测试会扫描全局临时目录做「无残留」快照断言，
+ * vitest 并行执行文件时会被并发目录误伤。因此本文件把 TMPDIR/TEMP/TMP 固定到测试私有目录
+ * （afterEach 恢复），既隔离并行用例，又能验证路由本身确实清理了自己的临时产物。
  */
 const TRACKS = ['conversations', 'knowledge', 'settings'] as const;
 
@@ -53,6 +58,11 @@ describe('API 级集成：备份导出 → 预检 → 恢复全链路', () => {
     dstRoot = join(root, 'dst');
     mkdirSync(srcRoot, { recursive: true });
     mkdirSync(dstRoot, { recursive: true });
+    const privateTmp = join(root, 'tmp');
+    mkdirSync(privateTmp, { recursive: true });
+    vi.stubEnv('TMPDIR', privateTmp);
+    vi.stubEnv('TEMP', privateTmp);
+    vi.stubEnv('TMP', privateTmp);
     setDataRootForTest(srcRoot);
     srcDb = createDatabase(':memory:');
     srcServices = __buildContainerForTest(srcDb, createWebCipher());
@@ -60,6 +70,7 @@ describe('API 级集成：备份导出 → 预检 → 恢复全链路', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     __setContainerForTest(null);
     srcDb.close();
     dstDb?.close();
