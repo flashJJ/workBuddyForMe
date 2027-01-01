@@ -92,7 +92,8 @@
 | `dev:web` / `dev:desktop` 辅助 | `scripts/dev-web.ps1`、`scripts/dev-desktop.ps1` | 本地一键开发（环境检查 + 启动） | 仅 Windows PowerShell 脚本 |
 | `props:build` | `scripts/avatar/generate-props.mjs` | 生成道具资产定义 | 修改道具表后重新生成并跑资产门禁 |
 | `archive:win` / `release:win` | `scripts/archive-installer.ps1` | 归档 Windows 安装三件套（exe/blockmap/latest.yml） | 与 `dist:win` 产物结构保持一致 |
-| `release:manifest` / `release:verify` | `scripts/release-manifest.mjs` | 发布产物清单校验（SHA256SUMS.txt + build-info.json） | 发版前执行 `--check` |
+| `release:manifest` / `release:verify` | `scripts/release-manifest.mjs` | 发布产物清单（SHA256SUMS.txt + build-info.json）生成与复核 | `release.yml` 打包后生成并 `--check`，随 artifact 与草稿 Release 上传；发版前/归档后执行 `--check` |
+| `release:sbom` | `scripts/release-sbom.mjs` | 发布 SBOM（CycloneDX 1.5 `sbom.cdx.json`）：从 `pnpm list --prod --json` 生产依赖树提取组件（name@version 去重排序），确定性 serialNumber，支持 `--check` | 在 `release-manifest` 之前运行（使其纳入校验清单）；`--self-test` 覆盖收集/purl/serial/差异；测试见 `scripts/release-artifacts.test.mjs` |
 | `voice:manifest:check` / `voice:manifest:sync` | `scripts/voice/sync-kokoro-manifest.mjs` | Kokoro 语音模型清单校验/同步 | 模型包变更后同步清单与许可证 |
 | `sync-version` / `sync-version:check` | `scripts/sync-version.mjs` | 版本号单一事实源同步 | 发版前先 `--check` |
 | `perf:chat-report` / `perf:chat-samples` | `scripts/perf/chat-report.mjs`、`scripts/perf/chat-samples.mjs` | 聊天性能报告与采样 | 与 `scripts/perf/lib/chat-perf-report.mjs` 配套；改动后跑 `pnpm test:perf` |
