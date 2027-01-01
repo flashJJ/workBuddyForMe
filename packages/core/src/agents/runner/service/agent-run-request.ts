@@ -63,3 +63,20 @@ export function listAgentRuns(
 ): AgentRunView[] {
   return createAgentRunRepository(db).list({ conversationId: filter.conversationId ?? null });
 }
+
+/** 协作运行详情 + handoffs（角色泳道渲染数据源） */
+export function getAgentRunDetail(db: DatabaseInstance, runId: string) {
+  const repo = createAgentRunRepository(db);
+  const run = repo.getById(runId);
+  if (!run) throw ApiError.notFound('协作运行', runId);
+  return { run, handoffs: repo.listHandoffs(runId) };
+}
+
+/** SSE 路由用：缺失返回 null，由路由决定错误形态 */
+export function getAgentRunOrNull(db: DatabaseInstance, runId: string) {
+  return createAgentRunRepository(db).getById(runId);
+}
+
+export function listAgentRunHandoffs(db: DatabaseInstance, runId: string) {
+  return createAgentRunRepository(db).listHandoffs(runId);
+}

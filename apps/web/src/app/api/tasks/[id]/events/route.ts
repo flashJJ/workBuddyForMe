@@ -1,5 +1,3 @@
-import { createTaskRunRepository } from '@wbfm/database';
-import { ApiError } from '@wbfm/shared/errors';
 import { formatSse } from '@wbfm/shared/api';
 import {
   idParamSchema,
@@ -11,7 +9,12 @@ import { defineRoute } from '@/lib/server/with-api-handler';
 import { sseResponse } from '@/lib/server/sse-stream';
 import { parseParams } from '@/lib/server/validation';
 import { resolveTaskLaunchArtifacts } from '@/lib/server/task-launcher';
-import { convergeOrphanTaskRun } from '@wbfm/core/services';
+import {
+  convergeOrphanTaskRun,
+  getTaskRunOrNull,
+  getTaskRunOrThrow,
+  listTaskRunSteps,
+} from '@wbfm/core/services';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,23 +38,21 @@ function parseSince(request: Request): number | undefined {
  */
 export const GET = defineRoute(async ({ request, params, services }) => {
   const { id } = parseParams(idParamSchema, params);
-  const repo = createTaskRunRepository(services.db);
-  const run = repo.getRun(id);
-  if (!run) throw ApiError.notFound('任务', id);
+  const run = getTaskRunOrThrow(services.db, id);
 
   const since = parseSince(request);
   const observer = services.taskRunner.observe(id, since);
   if (observer) return sseResponse(observer);
 
   if (TERMINAL_STATUSES.has(run.status)) {
-    return replayTerminalRun(run, repo.listSteps(id));
+    return replayTerminalRun(run, listTaskRunSteps(services.db, id));
   }
 
   if (run.status !== 'queued') {
     // 非活跃但仍 running/paused：服务重启或容器重载遗留，明确收敛而非继续假装运行
     convergeOrphanTaskRun(services.db, id, services.audit);
-    const latest = repo.getRun(id) ?? run;
-    return replayTerminalRun(latest, repo.listSteps(id));
+    const latest = getTaskRunOrNull(services.db, id) ?? run;
+    return replayTerminalRun(latest, listTaskRunSteps(services.db, id));
   }
 
   // queued：解析 launch 依赖（assistant/model/vision/会话上下文/能力视图/有效知识库），失败抛 422

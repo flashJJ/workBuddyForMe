@@ -2,8 +2,7 @@ import { ZipFile } from 'yazl';
 import { ApiError } from '@wbfm/shared/errors';
 import { AUDIT_ARCHIVE_LIMITS, auditArchiveQuerySchema } from '@wbfm/shared/schemas';
 import { APP_VERSION } from '@wbfm/shared/version';
-import { getSchemaVersion } from '@wbfm/database';
-import { buildAuditArchive } from '@wbfm/core/governance';
+import { buildAuditArchiveForDb } from '@wbfm/core/governance';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { parseSearch } from '@/lib/server/validation';
 
@@ -31,13 +30,8 @@ function localStamp(date: Date): string {
 /** GET /api/audit/archive?from=&to=：区间归档 ZIP（events.jsonl + anchor.json），不写账本 */
 export const GET = defineRoute(async ({ request, services }) => {
   const query = parseSearch(auditArchiveQuerySchema, new URL(request.url));
-  const bundle = buildAuditArchive(
-    {
-      db: services.db,
-      audit: services.audit,
-      appVersion: APP_VERSION,
-      schemaVersion: getSchemaVersion(services.db),
-    },
+  const bundle = buildAuditArchiveForDb(
+    { db: services.db, audit: services.audit, appVersion: APP_VERSION },
     query,
   );
 

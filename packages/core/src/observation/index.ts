@@ -19,3 +19,4 @@ export {
   type ObservationAnalyzerOptions,
   type ObservationVisionInvokeInput,
 } from './analyze';
+export { getObservationRuntimeStatus } from './observation-status';

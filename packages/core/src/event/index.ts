@@ -9,3 +9,4 @@ export {
   createEventTriggersService,
   type EventTriggersService,
 } from './event-trigger-service';
+export { listEnabledEventScripts } from './scripts/enabled-event-scripts';

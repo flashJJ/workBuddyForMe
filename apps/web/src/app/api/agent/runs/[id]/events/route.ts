@@ -1,4 +1,4 @@
-import { createAgentRunRepository } from '@wbfm/database';
+import { getAgentRunOrNull, listAgentRunHandoffs } from '@wbfm/core/agents';
 import { ApiError } from '@wbfm/shared/errors';
 import { formatSse, type TokenUsage } from '@wbfm/shared/api';
 import type { AgentHandoffView, AgentRunView } from '@wbfm/shared/schemas';
@@ -28,8 +28,7 @@ const OBSERVER_WAIT_MS = 10_000;
 export const GET = defineRoute(async ({ request, params, services }) => {
   const { id } = parseParams(idParamSchema, params);
   const observe = new URL(request.url).searchParams.get('observe') === '1';
-  const repo = createAgentRunRepository(services.db);
-  const run = repo.getById(id);
+  const run = getAgentRunOrNull(services.db, id);
   if (!run) throw ApiError.notFound('协作运行', id);
 
   const since = parseSince(request);
@@ -37,7 +36,7 @@ export const GET = defineRoute(async ({ request, params, services }) => {
     const activeObserver = services.agentRuns.observe(id, since);
     if (activeObserver) return sseResponse(activeObserver);
     if (TERMINAL_STATUSES.has(run.status)) {
-      return replayTerminalRun(run, repo.listHandoffs(id));
+      return replayTerminalRun(run, listAgentRunHandoffs(services.db, id));
     }
     // run 已建行但 owner 未接通：舞台有界等待（客户端断线则立刻结束等待）
     const aborted = new Promise<null>((resolve) => {
@@ -50,9 +49,9 @@ export const GET = defineRoute(async ({ request, params, services }) => {
     ]);
     if (!observer) {
       // 等待期间终态落库（未订阅取消/owner 启动失败收敛）→ 回放；仍 running 才 409
-      const latest = repo.getById(id);
+      const latest = getAgentRunOrNull(services.db, id);
       if (latest && TERMINAL_STATUSES.has(latest.status)) {
-        return replayTerminalRun(latest, repo.listHandoffs(id));
+        return replayTerminalRun(latest, listAgentRunHandoffs(services.db, id));
       }
       throw ApiError.conflict('协作正在启动，请稍后重试');
     }
@@ -63,7 +62,7 @@ export const GET = defineRoute(async ({ request, params, services }) => {
   const activeObserver = services.agentRuns.observe(id, since);
   if (activeObserver) return sseResponse(activeObserver);
   if (TERMINAL_STATUSES.has(run.status)) {
-    return replayTerminalRun(run, repo.listHandoffs(id));
+    return replayTerminalRun(run, listAgentRunHandoffs(services.db, id));
   }
   // 服务端持有启动：客户端断开不影响运行；已活跃时 startOwned 幂等返回观察器
   const events = await services.agentRuns.startOwned({ run });

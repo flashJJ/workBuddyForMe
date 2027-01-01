@@ -50,3 +50,10 @@ export {
   renderRelationshipReportHtml,
   type ReportHtmlOptions,
 } from './relationship-report-html';
+export {
+  listSelfRelationshipAvatars,
+  buildRelationshipReportDocument,
+  type SelfRelationshipAvatarView,
+  type RelationshipReportExportInput,
+  type RelationshipReportDocument,
+} from './relationship/relationship-views-service';

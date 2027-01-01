@@ -3,3 +3,4 @@ export * from './pending-confirmations';
 export * from './run-recovery';
 export * from './task-grants';
 export * from './task-runner-service';
+export * from './service/task-run-request';

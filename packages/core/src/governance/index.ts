@@ -34,5 +34,6 @@ export {
   type AuditArchiveBundle,
   type AuditArchiveDeps,
 } from './audit-archive';
+export { buildAuditArchiveForDb } from './audit/audit-archive-route';
 export { verifyAuditAnchor } from './audit-anchor';
 export * from './desktop';
