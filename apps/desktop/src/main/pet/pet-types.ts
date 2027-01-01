@@ -13,9 +13,10 @@ import type { WindowAnchorObservation } from '../pet-sit/window-anchor/contracts
 import type { DipRect, MonitorGeometry } from '../pet-sit/window-anchor-types';
 import type { PetRoamingSignalSource } from './roaming/pet-roaming-signals';
 import type { TargetHighlightOverlay } from './overlay/target-highlight-overlay';
-import type { RoamSnapshot } from './motion/pet-roaming';
+import type { RoamSnapshot, RoamStartOptions } from './motion/pet-roaming';
 import type { PetContentInsets } from './motion/bounds/pet-content-insets';
 import type { PetSitWindow } from '../pet-sit/pet-sit-controller';
+import type { PetRoamingSignalSnapshot } from '@wbfm/shared/pet';
 
 export interface PetWebContentsLike {
   on(channel: string, cb: (...args: unknown[]) => void): unknown;
@@ -124,4 +125,30 @@ export interface PetRoamingFacadeHost {
   cancelDirectiveForRoam(): void;
   canStartRoam(): boolean;
   isApproachMovementActive(): boolean;
+}
+
+/** ARC-07 阶段 2：PetManager 注入给 PetApproachFacade 的宿主回调（窗口/代际/尺寸/隐私/漫游门面）。 */
+export interface PetApproachFacadeHost {
+  deps: PetManagerDeps;
+  getWindow(): PetWindowLike | null;
+  getWindowGeneration(): number;
+  isOpen(): boolean;
+  getBounds(): { x: number; y: number; width: number; height: number } | null;
+  getPetSize(): { width: number; height: number };
+  isPrivacyActive(): boolean;
+  /** 结构化依赖（避免 pet-types → facade → motion → pet-types 形成类型环）。 */
+  roaming: {
+    readSignals(): PetRoamingSignalSnapshot;
+    subscribeSignals(listener: () => void): () => void;
+    refreshSignals(): void;
+    startRoam(options: RoamStartOptions): boolean;
+    stopRoam(reason?: string): void;
+  };
+}
+
+/** ARC-07 阶段 2：PetManager 注入给 PetDirectiveFacade 的宿主回调（窗口/打开状态/当前模型）。 */
+export interface PetDirectiveFacadeHost {
+  getWindow(): PetWindowLike | null;
+  isOpen(): boolean;
+  getCurrentModelId(): string;
 }

@@ -1,34 +1,29 @@
 /**
  * 桌宠窗管理器：单窗生命周期、原位换窗与关窗语义。
  * 拖拽/抛掷/坐立/漫游/锚点已外迁至 PetRoamingFacade（ARC-07 阶段 1）；
- * 悬停轮询、菜单、IPC、表演指令与 approach 仍由本类编排。
+ * approach/注意力/显示几何外迁至 PetApproachFacade、指令/rig 外迁至 PetDirectiveFacade（阶段 2）；
+ * 本类保留窗口生命周期、悬停轮询、菜单、IPC 身份与状态编排。
  */
 import { screen } from 'electron';
 import {
   normalizeAvatarModelId,
-  PET_APPROACH_EVENT_CHANNEL,
-  parsePetApproachControlRequest,
-  PET_ATTENTION_TARGET_CHANNEL,
-  PET_DIRECTIVE_CANCEL_CHANNEL,
-  PET_DIRECTIVE_REQUEST_CHANNEL,
   PET_QUICK_ACTIONS,
   sanitizePetEvent,
   type PetApproachEvent,
+  type PetAttentionEnvelope,
   type PetChatPromptKey,
   type PetCloseReason,
   type PetPerformanceEvent,
   type PetQuickAction,
+  type PetSpatialContext,
 } from '@wbfm/shared/pet';
 import {
-  petApproachInputSchema,
   type PetPerformanceReceipt,
   type PetStatusResponse,
 } from '@wbfm/shared/schemas';
 import { PetClickThroughController } from './pet-penetration';
 import { loadPetState, savePetState, type PetState } from './pet-state';
 import { createPetWindow, type CursorPoint } from './pet-window';
-import { readPetSpatialContext } from './spatial/context';
-import { ExternalAttentionRelay } from './spatial/external-target';
 import { PetHoverPoller } from './pet-hover-poller';
 import { PetCompanionSettingsStore, showDefaultPetContextMenu } from './pet-menu';
 import { registerPetIpc, type IpcMainLike } from './pet-ipc';
@@ -43,23 +38,14 @@ import { PetRuntime } from './presence';
 import { markPetFirstRunClosedByUser } from './presence';
 import { requestPetChat } from './chat';
 import { PetModelSwitcher } from './switch/pet-model-switch';
-import { PetDirectiveRelay } from './directive/pet-directive';
+import { PetDirectiveFacade } from './directive/pet-directive-facade';
 import type { RoamSnapshot, RoamStartOptions } from './motion/pet-roaming';
 import { PetContentRectTracker } from './lifecycle/pet-content-rect';
 import type { MotionStopReason, PetMotionArbiterSnapshot } from './motion/pet-window-motion-arbiter';
 import { PetRoamingFacade } from './roaming/pet-roaming-facade';
 import type { PetRoamingSupervisorSnapshot } from './roaming/pet-roaming-contracts';
 import type { PetRoamingExternalSignal } from './roaming/pet-roaming-signals';
-import { readWorkArea } from '../pet-sit/display-info';
-import { ApproachCoordinator } from './approach/approach-coordinator';
-import { windowPosition } from './approach/approach-context';
-import {
-  createApproachOverlayBridge, type ApproachOverlayBridge,
-} from './overlay/approach-overlay-bridge';
-import {
-  ApproachExternalSignalsController, createApproachExternalSignalSender,
-  createRectPointHitTest,
-} from './approach/external-signals';
+import { PetApproachFacade } from './approach/pet-approach-facade';
 import type { ApproachReobserveFn } from './approach/approach-reobserve';
 import {
   broadcastPetOpen, focusMainWindow, logPetRendererGone, persistPetBounds, rememberPetModel,
@@ -82,59 +68,35 @@ export class PetManager {
   private readonly hoverPoller: PetHoverPoller;
   /** ARC-07 阶段 1：移动/漫游/锚点门面（拖拽/抛掷/坐立/转场/漫游控制器、主管、暂停信号与锚点暂停守卫） */
   private readonly roaming: PetRoamingFacade;
-  /** v7.9 Task 5：接近会话（真实移动走门面的 roam/arbiter；仅持有状态与生命周期） */
-  private approach: ApproachCoordinator | null = null;
-  /** v7.9 Task 6：全屏桌面目标框旁路（只消费事件，不改 coordinator/渲染层载荷） */
-  private readonly approachOverlay: ApproachOverlayBridge;
-  /** v7.9 Task 6：外部只读信号监控（会话绑定；无 active 会话不装钩子/轮询） */
-  private readonly approachExternalSignals: ApproachExternalSignalsController;
+  /** ARC-07 阶段 2：approach/注意力门面（接近会话、目标框旁路、外部信号、注意力目标、显示几何） */
+  private readonly approachFacade: PetApproachFacade;
   /** v3.0 P4：同窗口换模型协调（回执等待 / 超时回退 / 连续切换作废） */
   private readonly modelSwitch: PetModelSwitcher;
   /** 右键菜单勾选态：由桌宠窗上报 */
   private readonly companion = new PetCompanionSettingsStore();
   /** v5.6：在场/隐私/舒适运行时（presence 默认关闭，由渲染层上报后启动） */
   private readonly runtime: PetRuntime;
-  /** v6.3 M1：表演指令中继（请求-响应 + 超时） */
-  private readonly directives: PetDirectiveRelay;
-  private directiveReady = false;
-  private currentRig: 'vrm0' | 'vrm1' | 'live2d' | null = null;
-  /** 热切换期间允许目标模型先上报；旧模型迟到消息仍拒绝。 */
-  private pendingModelId: string | null = null;
+  /** ARC-07 阶段 2：表演指令/rig 门面（指令中继、就绪标记、rig 与热切换 pending 模型） */
+  private readonly directivesFacade: PetDirectiveFacade;
   private modelSwapGeneration = 0;
   private windowGeneration = 0;
-  /** v7.7 Task 5：主进程外部注意力目标（绑定当前窗口/几何代际） */
-  private readonly externalAttention = new ExternalAttentionRelay();
-  private unsubscribeDisplayGeometry: (() => void) | null = null;
   /** v6.4 M1：私聊独立窗打开器（由 index.ts 注入；缺省保持 v6.3 主窗路径） */
   private chatWindowOpener: ((key: PetChatPromptKey) => Promise<boolean>) | null = null;
   /** v6.4 M2：语音出口判定（中继/表演指令只接受 owner） */
   private voiceOwnerGuard: ((sender: unknown) => boolean) | null = null;
   /** v7.71 U6-1：stage↔pet 窗口互斥；开桌宠前先关舞台且不触发自动恢复 */
   private stageGuard: { isActive(): boolean; closeForPet(): Promise<void> | void } | null = null;
-  private displayGeometryReader: (() => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) | null = null;
 
   setDisplayGeometryReader(reader: (() => import('@wbfm/shared/schemas').DisplayGeometrySnapshot) | null): void {
-    this.displayGeometryReader = reader;
+    this.approachFacade.setDisplayGeometryReader(reader);
   }
 
   /** v7.7：显示几何变化时清理已绑定的外部目标；重复注入先释放旧订阅。 */
   setDisplayGeometrySubscriber(subscribe: ((listener: () => void) => () => void) | null): void {
-    this.unsubscribeDisplayGeometry?.();
-    this.unsubscribeDisplayGeometry = subscribe
-      ? subscribe(() => this.handleDisplayGeometryChanged())
-      : null;
-  }
-
-  private readDisplayGeometry(): import('@wbfm/shared/schemas').DisplayGeometrySnapshot | null {
-    try {
-      return this.displayGeometryReader?.() ?? null;
-    } catch {
-      return null;
-    }
+    this.approachFacade.setDisplayGeometrySubscriber(subscribe);
   }
 
   constructor(private readonly deps: PetManagerDeps) {
-    this.displayGeometryReader = deps.getDisplayGeometry ?? null;
     this.state = loadPetState(deps.userDataDir);
     this.currentModelId = normalizeAvatarModelId(this.state.modelId);
     this.hoverPoller = new PetHoverPoller({
@@ -168,81 +130,28 @@ export class PetManager {
       forceInteractive: () => this.controller?.force(false),
       getFixedSize: () => this.runtime.windowSize(),
       getContentInsets: () => this.contentRect.insets(this.runtime.windowSize()),
-      onRoamStateChange: (snapshot) => this.approach?.handleRoamState(snapshot),
+      onRoamStateChange: (snapshot) => this.approachFacade.handleRoamState(snapshot),
       cancelDirectiveForRoam: () => {
         this.cancelDirective();
-        this.directives.cancel();
+        this.directivesFacade.cancelPending();
       },
-      canStartRoam: () => {
-        const phase = this.approach?.currentEvent()?.snapshot.phase;
-        return phase === undefined || phase === 'idle' || phase === 'stopped';
-      },
-      isApproachMovementActive: () => this.approach?.currentEvent()?.snapshot.phase === 'approaching',
+      canStartRoam: () => this.approachFacade.canStartRoam(),
+      isApproachMovementActive: () => this.approachFacade.isApproachMovementActive(),
     });
-    this.directives = new PetDirectiveRelay({
-      ready: () => this.directiveReady,
-      send: (request) => {
-        const win = this.win;
-        if (!win || win.isDestroyed()) return false;
-        win.webContents.send(PET_DIRECTIVE_REQUEST_CHANNEL, request);
-        return true;
-      },
-      sendCancel: (requestId) => {
-        const win = this.win;
-        if (!win || win.isDestroyed()) return;
-        win.webContents.send(PET_DIRECTIVE_CANCEL_CHANNEL, requestId);
-      },
-    });
-    this.approachOverlay = createApproachOverlayBridge({
-      ...(deps.targetHighlightOverlay ? { overlay: deps.targetHighlightOverlay } : {}),
-      getDisplayGeometry: () => this.readDisplayGeometry(),
-    });
-    this.approachExternalSignals = new ApproachExternalSignalsController({
-      send: createApproachExternalSignalSender(() => {
-        const win = this.win;
-        return win && !win.isDestroyed() ? win.webContents : null;
-      }),
-      isPointInsidePet: createRectPointHitTest(() => this.getBounds()),
-      isPointInsideTarget: (x, y) => {
-        const rect = this.approach?.currentEvent()?.snapshot.target?.targetRect;
-        if (!rect || rect.space !== 'dipGlobal') return false;
-        return x >= rect.x && x <= rect.x + rect.width &&
-          y >= rect.y && y <= rect.y + rect.height;
-      },
-      getDisplayGeometry: () => this.readDisplayGeometry(),
-      ...(deps.reobserveTarget ? { reobserve: deps.reobserveTarget } : {}),
-    });
-    this.approach = new ApproachCoordinator({
-      now: deps.now,
-      setTimeout: deps.setTimeout,
-      clearTimeout: deps.clearTimeout,
-      getWindowGeneration: () => this.windowGeneration,
-      getSpatialContext: () => this.getSpatialContext(),
-      getDisplayGeometry: () => this.readDisplayGeometry(),
-      getWorkArea: (bounds) => readWorkArea(this.deps, bounds),
-      getPetSize: () => this.runtime.windowSize(),
+    this.approachFacade = new PetApproachFacade({
+      deps,
       getWindow: () => this.win,
-      getSignals: () => this.roaming.readSignals(),
-      subscribeSignals: (listener) => this.roaming.subscribeSignals(listener),
-      refreshSignals: () => this.roaming.refreshSignals(),
+      getWindowGeneration: () => this.windowGeneration,
+      isOpen: () => this.isOpen(),
+      getBounds: () => this.getBounds(),
+      getPetSize: () => this.runtime.windowSize(),
       isPrivacyActive: () => this.runtime.isPrivacyActive(),
-      startMove: (move) => this.roaming.startRoam({
-        movementId: move.movementId, pathDip: move.pathDip,
-        allowedDisplayId: move.allowedDisplayId, oneWay: true,
-      }),
-      stopMove: (reason) => { this.roaming.stopRoam(reason); },
-      sendEvent: (event) => {
-        const win = this.win;
-        if (!win || win.isDestroyed()) {
-          this.approachOverlay.clear();
-          this.approachExternalSignals.stop();
-          return;
-        }
-        win.webContents.send(PET_APPROACH_EVENT_CHANNEL, event);
-        this.approachOverlay.sync(event);
-        this.approachExternalSignals.sync(event);
-      },
-      ...(deps.reobserveTarget ? { reobserveTarget: deps.reobserveTarget } : {}),
+      roaming: this.roaming,
+    });
+    this.directivesFacade = new PetDirectiveFacade({
+      getWindow: () => this.win,
+      isOpen: () => this.isOpen(),
+      getCurrentModelId: () => this.currentModelId,
     });
   }
 
@@ -264,10 +173,8 @@ export class PetManager {
       return this.swapModel(target);
     }
     const win = this.createWindow(target);
-    this.directiveReady = false;
-    this.currentRig = null;
-    this.pendingModelId = null;
-    this.externalAttention.reset();
+    this.directivesFacade.resetForWindow();
+    this.approachFacade.resetAttention();
     this.attachWindow(win);
     this.currentModelId = target;
     this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -283,12 +190,9 @@ export class PetManager {
     const old = this.win;
     if (!old || old.isDestroyed()) return this.open(target);
     this.clearExternalAttentionTarget();
-    this.externalAttention.reset();
-    this.approach?.reset('model-change');
-    this.approachOverlay.clear();
-    this.approachExternalSignals.stop();
-    this.currentRig = null;
-    this.pendingModelId = target;
+    this.approachFacade.resetAttention();
+    this.approachFacade.reset('model-change');
+    this.directivesFacade.beginModelSwap(target);
     const generation = ++this.modelSwapGeneration;
     const hot = await this.modelSwitch.request(
       old,
@@ -297,7 +201,7 @@ export class PetManager {
       (win, modelId) => this.recreateWindow(win, modelId),
     );
     if (generation === this.modelSwapGeneration) {
-      this.pendingModelId = null;
+      this.directivesFacade.finishModelSwap();
       if (hot) {
         this.currentModelId = target;
         this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -363,157 +267,62 @@ export class PetManager {
   }
 
   /** v7.9 Task 5：MCP/产品入口 → 接近会话（set 走 controller+既有漫游；clear 取消）。 */
-  setApproachTarget(raw: unknown): boolean {
-    const parsed = petApproachInputSchema.safeParse(raw);
-    if (!parsed.success || !this.isOpen() || !this.approach) return false;
-    if (parsed.data.action === 'clear') {
-      this.approach.clear('cleared');
-      return true;
-    }
-    const { target, roamingAllowed, candidates } = parsed.data;
-    return this.approach.requestApproach({
-      target, origin: 'user-request', ...(roamingAllowed !== undefined ? { roamingAllowed } : {}),
-      ...(candidates !== undefined ? { candidates } : {}),
-    });
-  }
+  setApproachTarget(raw: unknown): boolean { return this.approachFacade.setApproachTarget(raw); }
 
   /** v7.9 Task 5/6 P2：注入/撤销只读到达前复核（control-bootstrap 默认接线；null 关闭）。 */
   setApproachReobserveTarget(reobserve: ApproachReobserveFn | null): void {
-    this.approach?.setReobserveTarget(reobserve);
-    this.approachExternalSignals.setReobserve(reobserve);
+    this.approachFacade.setApproachReobserveTarget(reobserve);
   }
 
   /** v7.9 Task 5：当前窗口绑定的 approach 状态快照（仅当前 pet sender 经 IPC 读取）。 */
-  getApproachEvent(): PetApproachEvent | null {
-    return this.isOpen() ? this.approach?.currentEvent() ?? null : null;
-  }
+  getApproachEvent(): PetApproachEvent | null { return this.approachFacade.getApproachEvent(); }
 
   /** v7.9 Task 5：渲染层取消/暂停/确认/接管当前主进程 approach 会话（仅当前 pet sender）。 */
-  controlApproach(raw: unknown): boolean {
-    const parsed = parsePetApproachControlRequest(raw);
-    const approach = this.approach;
-    const win = this.win;
-    if (!parsed || !this.isOpen() || !approach || !win) return false;
-    const event = approach.currentEvent();
-    if (!event || event.snapshot.phase === 'stopped' || event.snapshot.phase === 'idle') return false;
-    if (parsed.action === 'pause') { approach.pause('user-paused'); return true; }
-    if (parsed.action !== 'confirm') {
-      approach.cancel(parsed.action === 'reselect' ? 'reselect'
-        : parsed.action === 'takeover' ? 'user-takeover' : (parsed.reason ?? 'cancelled'));
-      return true;
-    }
-    if (event.snapshot.phase === 'indicating') return true;
-    const ctx = this.getSpatialContext();
-    if (event.snapshot.phase !== 'arrived' || !event.snapshot.movementId || !ctx) return false;
-    approach.handleArrival(event.snapshot.movementId, windowPosition(win.getBounds(), ctx));
-    return true;
-  }
+  controlApproach(raw: unknown): boolean { return this.approachFacade.controlApproach(raw); }
 
   /** v6.3 M1：主窗/主进程 → 桌宠渲染层的表演指令（请求-响应 + 超时） */
   performDirective(raw: unknown): Promise<PetPerformanceReceipt> {
     this.roaming.stopRoam('directive');
-    return this.directives.perform(raw);
+    return this.directivesFacade.perform(raw);
   }
 
   /** v6.3 M1：桌宠渲染层回执（IPC 已校验发送方） */
-  confirmDirective(raw: unknown): void { this.directives.confirm(raw); }
+  confirmDirective(raw: unknown): void { this.directivesFacade.confirm(raw); }
 
-  markDirectiveReady(): void {
-    if (!this.isOpen()) return;
-    this.directiveReady = true;
-    this.directives.markReady();
-  }
+  markDirectiveReady(): void { this.directivesFacade.markReady(); }
 
   reportRig(rig: 'vrm0' | 'vrm1' | 'live2d' | null, modelId?: string): void {
-    if (!this.isOpen()) return;
-    // 热换模型时旧 effect 的迟到 cleanup/report 不得覆盖新模型状态。
-    if (modelId !== undefined) {
-      const expected = this.pendingModelId ?? this.currentModelId;
-      if (modelId !== expected) return;
-    }
-    this.currentRig = rig;
+    this.directivesFacade.reportRig(rig, modelId);
   }
 
-  getRig(): 'vrm0' | 'vrm1' | 'live2d' | null {
-    return this.isOpen() ? this.currentRig : null;
-  }
+  getRig(): 'vrm0' | 'vrm1' | 'live2d' | null { return this.directivesFacade.getRig(); }
 
-  getSpatialContext(): import('@wbfm/shared/pet').PetSpatialContext | null {
-    if (!this.isOpen()) return null;
-    try {
-      const bounds = this.win!.getBounds();
-      return readPetSpatialContext({
-        win: this.win,
-        windowGeneration: this.windowGeneration,
-        geometry: this.readDisplayGeometry() ?? undefined,
-        displayId: this.deps.getWindowDisplayId?.(bounds) ?? String(screen.getDisplayMatching(bounds).id),
-        now: Date.now(),
-      });
-    } catch {
-      return null;
-    }
-  }
+  getSpatialContext(): PetSpatialContext | null { return this.approachFacade.getSpatialContext(); }
 
   /**
    * v7.7 Task 5：主进程外部注意力目标（只读推送给当前桌宠窗）。
    * 校验 schema/TTL/坐标/几何绑定/旧代际；非法输入返回 false 且不改朝向。
    */
-  setExternalAttentionTarget(raw: unknown): boolean {
-    if (!this.isOpen()) return false;
-    const accepted = this.externalAttention.set(raw, {
-      now: Date.now(),
-      windowGeneration: this.windowGeneration,
-      geometry: this.readDisplayGeometry(),
-    });
-    if (!accepted) return false;
-    this.sendAttentionEnvelope(this.externalAttention.current());
-    return true;
-  }
+  setExternalAttentionTarget(raw: unknown): boolean { return this.approachFacade.setExternalAttentionTarget(raw); }
 
   /** 当前桌宠窗绑定中的外部目标（供当前 pet sender 读取/测试）。 */
-  getExternalAttentionTarget(): import('@wbfm/shared/pet').PetAttentionEnvelope | null {
-    return this.isOpen() ? this.externalAttention.current() : null;
-  }
+  getExternalAttentionTarget(): PetAttentionEnvelope | null { return this.approachFacade.getExternalAttentionTarget(); }
 
   /** 清除外部目标并通知当前窗；关窗/换模型/显示几何变化共用，不关闭窗口。 */
-  clearExternalAttentionTarget(): void {
-    const win = this.win;
-    if (!win || win.isDestroyed()) return;
-    const envelope = this.externalAttention.clear({
-      windowGeneration: this.windowGeneration,
-      geometry: this.readDisplayGeometry(),
-    });
-    win.webContents.send(PET_ATTENTION_TARGET_CHANNEL, envelope);
-  }
-
-  private sendAttentionEnvelope(envelope: import('@wbfm/shared/pet').PetAttentionEnvelope | null): void {
-    const win = this.win;
-    if (!envelope || !win || win.isDestroyed()) return;
-    win.webContents.send(PET_ATTENTION_TARGET_CHANNEL, envelope);
-  }
-
-  private handleDisplayGeometryChanged(): void {
-    this.approachOverlay.clear();
-    this.approachExternalSignals.stop();
-    if (!this.isOpen() || !this.externalAttention.current()) return;
-    this.clearExternalAttentionTarget();
-  }
+  clearExternalAttentionTarget(): void { this.approachFacade.clearExternalAttentionTarget(); }
 
   /**
    * v6.3 M3b：停止当前表演（导演台「停止」）。
    * 只有确实有未完成指令时才通知渲染层；返回是否发出中断。
    */
-  cancelDirective(requestId?: string): boolean {
-    if (!this.isOpen()) return false;
-    return this.directives.requestCancel(requestId);
-  }
+  cancelDirective(requestId?: string): boolean { return this.directivesFacade.cancel(requestId); }
 
   /** 回退路径：原位销毁重建（旧实现），窗口位置由持久化 state 沿用 */
   private recreateWindow(old: PetWindowLike, target: string): boolean {
     // 等待回执期间可能已关窗/退出：此时不能再建窗
     if (this.quitting || this.win !== old || old.isDestroyed()) return this.isOpen();
     this.clearExternalAttentionTarget();
-    this.externalAttention.reset();
+    this.approachFacade.resetAttention();
     this.modelSwapGeneration += 1; // 旧 swap 请求不得再清理重建后的 pending/current。
     this.stopMotionForLifecycle('window-changed');
     this.hoverPoller.stop();
@@ -523,9 +332,7 @@ export class PetManager {
     this.win = null; // 先摘引用：旧窗 closed 时身份不匹配，不会回收随后的新窗
     old.destroy();
     const win = this.createWindow(target);
-    this.directiveReady = false;
-    this.currentRig = null;
-    this.pendingModelId = null;
+    this.directivesFacade.resetForWindow();
     this.attachWindow(win);
     this.currentModelId = target;
     this.state = rememberPetModel(this.deps.userDataDir, this.state, target);
@@ -544,9 +351,7 @@ export class PetManager {
     this.win = win;
     this.contentRect.reset();
     this.windowGeneration += 1;
-    this.approach?.reset();
-    this.approachOverlay.clear();
-    this.approachExternalSignals.stop();
+    this.approachFacade.reset();
     this.roaming.attachWindow(win, this.windowGeneration);
 
     this.controller = new PetClickThroughController({
@@ -614,7 +419,7 @@ export class PetManager {
   reportPresenceConfig(raw: unknown): void { this.runtime.reportPresenceConfig(raw); }
   reportPrivacy(raw: unknown): void {
     this.runtime.reportPrivacy(raw);
-    this.approach?.checkPauseSignals();
+    this.approachFacade.checkPauseSignals();
   }
   reportFirstInteraction(raw: unknown): void { this.runtime.reportFirstInteraction(raw); }
   reportComfort(raw: unknown): void { this.runtime.reportComfort(raw); }
@@ -695,7 +500,7 @@ export class PetManager {
     return win && !win.isDestroyed() ? win.getBounds() : null;
   }
 
-  getObservationMaskRects() { const b = this.getBounds(); const m = this.approachOverlay.getMaskRect(); return b ? (m ? [b, m] : [b]) : m ? [m] : []; }
+  getObservationMaskRects() { const b = this.getBounds(); const m = this.approachFacade.getMaskRect(); return b ? (m ? [b, m] : [b]) : m ? [m] : []; }
 
   /** 主窗中继的语音表现事件：净化后单窗转发；桌宠未开直接丢弃 */
   relayPerformance(raw: unknown): void {
@@ -726,9 +531,7 @@ export class PetManager {
       win.destroy();
     }
     this.resetAfterClose('quit');
-    this.approach?.dispose();
-    this.approachOverlay.close();
-    this.approachExternalSignals.dispose();
+    this.approachFacade.dispose();
     this.roaming.dispose();
   }
 
@@ -836,20 +639,16 @@ export class PetManager {
     this.stopMotionForLifecycle('close');
     this.roaming.releaseAnchorPause();
     this.modelSwitch.cancel(); // 关窗后不得再走超时重建
-    this.directiveReady = false;
-    this.currentRig = null;
-    this.pendingModelId = null;
+    this.directivesFacade.resetForWindow();
     this.modelSwapGeneration += 1;
-    this.externalAttention.reset();
-    this.directives.cancel(); // v6.3 M1：未完成指令以 aborted 结束
+    this.approachFacade.resetAttention();
+    this.directivesFacade.cancelPending(); // v6.3 M1：未完成指令以 aborted 结束
     this.runtime.reset();
     this.hoverPoller.stop();
     this.controller?.dispose();
     this.controller = null;
     this.win = null;
-    this.approach?.onWindowClosed();
-    this.approachOverlay.clear();
-    this.approachExternalSignals.stop();
+    this.approachFacade.resetAfterClose();
     this.roaming.onWindowClosed();
     this.windowGeneration += 1;
     this.roaming.detachWindow(this.windowGeneration);
