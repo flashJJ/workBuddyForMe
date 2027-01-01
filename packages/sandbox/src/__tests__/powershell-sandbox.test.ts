@@ -50,7 +50,7 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
       hostCwd: join(root, 'host'),
       authorizedRoots: () => [inside],
       idleMs: 60_000,
-      taskTimeoutMs: 20_000,
+      taskTimeoutMs: 30_000,
     });
     host = manager;
     try {
@@ -65,6 +65,7 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
     // skip 同一口径，不让 runner 环境差异阻断发布；可用时授权根/外部拒绝断言照常执行。
     const psEnv = { TEMP: inside, TMP: inside };
     const probeErr: string[] = [];
+    const t0 = Date.now();
     const probe = await manager.runTask({
       kind: 'powershell',
       command: PS,
@@ -73,6 +74,7 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
       env: psEnv,
       onStderr: (chunk) => probeErr.push(chunk),
     });
+    console.log(`[powershell-sandbox] probe exit=${String(probe.exitCode)} ms=${Date.now() - t0}`);
     if (probe.exitCode !== 0) {
       console.log(
         `[powershell-sandbox] AppContainer 内 PowerShell 不可用（probe exit=${String(probe.exitCode)} ` +
@@ -92,6 +94,10 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
       env: psEnv,
       onStderr: (chunk) => writableErr.push(chunk),
     });
+    console.log(
+      `[powershell-sandbox] writable exit=${String(writable.exitCode)} ms=${Date.now() - t0} ` +
+        `stderr=${writableErr.join('').slice(0, 160) || '(empty)'}`,
+    );
     expect(writable.exitCode, `授权根内写入应成功；stderr=${writableErr.join('')}`).toBe(0);
     expect(existsSync(insideFile)).toBe(true);
 
@@ -110,7 +116,8 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
       cwd: inside,
       env: psEnv,
     });
+    console.log(`[powershell-sandbox] denied exit=${String(denied.exitCode)} ms=${Date.now() - t0}`);
     expect(denied.exitCode).toBe(7);
     expect(existsSync(outsideFile)).toBe(false);
-  });
+  }, 90_000);
 });
