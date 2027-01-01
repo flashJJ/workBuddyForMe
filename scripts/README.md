@@ -53,6 +53,7 @@
 | `test:impact` | `scripts/test-impact.mjs` | 变更影响面分析（质量工程专项 E） | 只读分析，输出建议测试范围 |
 | — | `scripts/cdp-window-identity.mjs` | CDP 验收选窗硬门禁：仅接受主进程 `app:get-window-role` 回答 | 不按 URL/标题/尺寸猜窗口；不提供导航/关闭能力 |
 | — | `scripts/mutation-summary.mjs` | Stryker JSON 报告汇总为 Job Summary | 配合 `mutate:reliability` 使用 |
+| `check:mutation-ratchet` | `scripts/check-mutation-ratchet.mjs`（测试 `check-mutation-ratchet.test.mjs`） | 变异得分 ratchet：读取 Stryker JSON 报告对照 `scripts/.mutation-baseline.json`（当前 68.7%），低于基线/报告缺失/无有效变异体失败 | nightly `mutation-nightly` 在 Stryker 后执行；基线只增不减，调整须评审；口径与 `mutation-summary.mjs` 一致 |
 | `test:e2e:report` | `scripts/e2e/report-quality.mjs`（测试 `report-quality.test.mjs`） | E2E 质量摘要（Playwright JSON）：flaky 率、失败 Top、额外重试次数；写 GitHub Job Summary 与 `apps/web/test-results/e2e-quality.json` | CI/nightly 在 E2E 后 `if: always()` 执行；`--scope smoke\|full` 区分 CI 冒烟与 nightly 全量基线（JSON 带 `scope`）；无报告/坏 JSON 时安全跳过（exit 0）；失败清单仍由 `summarize-failures.mjs` 负责 |
 | `test:e2e:smoke` | `apps/web` playwright CLI 过滤 11 个关键 spec（`critical-path`、`00-onboarding`、`a11y-core`、`appearance-v18`、`command-palette-v24`、`web-network-v411`、`voice-vad`、`i18n-language`、`responsive-v23`、`v420-cold-start`、`v420-first-token-budget`） | Web E2E 冒烟子集（43 例，CI 每次推送/PR 执行，≤15 分钟） | 全量 `pnpm test:e2e`（63 spec / 198 例）由 nightly `web-e2e-nightly` 执行；ENG-04 分层，见 `docs/development.md`「E2E 质量信号」 |
 | — | `scripts/theme-contrast.mjs` | 主题色板 WCAG 对比度校验（无依赖） | 改主题色板时执行 |

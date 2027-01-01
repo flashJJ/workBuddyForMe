@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "score": 68.7,
+  "measured": {
+    "total": 486,
+    "valid": 486,
+    "detected": 334,
+    "killed": 333,
+    "timeout": 1,
+    "survived": 110,
+    "noCoverage": 42
+  },
+  "mutatedFiles": [
+    "packages/core/src/flow/reliability/compensation-service.ts",
+    "packages/core/src/flow/reliability/failure-classifier.ts",
+    "packages/core/src/flow/reliability/retention-service.ts",
+    "packages/core/src/flow/reliability/run-replay-service.ts",
+    "packages/core/src/flow/reliability/run-snapshot.ts",
+    "packages/core/src/flow/reliability/runtime-health-service.ts"
+  ],
+  "measuredAt": "2027-01-02",
+  "source": "nightly run 53202013409 artifact mutation-report-nightly (reliability.json; public 0dc003329)",
+  "note": "ENG-04 变异得分 ratchet：只增不减（按 1 位小数比较）。得分 = (Killed + Timeout) / 有效变异体（排除 Ignored/CompileError）× 100；低于基线即失败。更新/提高基线须随代码评审并在摘要说明理由；当前覆盖 6 个可靠性域文件（486 有效 / 334 击杀 = 68.7%）。"
+}

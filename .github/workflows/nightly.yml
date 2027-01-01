@@ -2,7 +2,8 @@ name: Nightly Acceptance
 
 # v4.11 P2-3：夜间全链路巡检（非阻断）。
 # 只跑确定性验收：L2 离线全链路 + 工具链路评测；MCP/Midscene 视觉巡检仍需人工执行。
-# v5.1 质量工程：新增可靠性域变异测试（StrykerJS），阈值观察期不阻断。
+# v5.1 质量工程：新增可靠性域变异测试（StrykerJS）。
+# 2027-01-02 ENG-04：运行步骤保留 continue-on-error（break:40 保底），独立 ratchet 步骤按基线阻断回归。
 on:
   schedule:
     # 每天 18:00 UTC（Asia/Shanghai 02:00）
@@ -182,8 +183,8 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
         timeout-minutes: 10
 
-      # 观察期：stryker.config.mjs 已设 break: 40（本地/手动运行低于 40 会失败）；Nightly 步骤仍 continue-on-error，
-      # 先写 Job Summary 积累趋势，稳定后再评估转阻断（ENG-04）。
+      # stryker.config.mjs 已设 break: 40（本地/手动运行低于 40 会失败）；运行步骤保留 continue-on-error，
+      # 但下面的 ratchet 步骤会按 scripts/.mutation-baseline.json 阻断得分下降（ENG-04，2027-01-02 起）。
       - name: 可靠性域变异测试
         continue-on-error: true
         run: pnpm mutate:reliability
@@ -191,6 +192,10 @@ jobs:
       - name: 写入变异测试 Job Summary
         if: always()
         run: node scripts/mutation-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 变异得分 ratchet（不得低于 scripts/.mutation-baseline.json）
+        if: always()
+        run: pnpm check:mutation-ratchet
 
       - name: 上传变异报告
         if: always()
