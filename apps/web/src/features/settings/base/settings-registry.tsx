@@ -6,48 +6,55 @@ import {
   type SettingsPanel,
   type SettingsPanelId,
 } from '@/lib/settings/catalog';
-import { DemoModePanel } from '../providers/demo-mode-panel';
-import { DefaultsPanel } from '../providers/defaults-panel';
-import { AppearancePanel } from '../appearance/appearance-panel';
-import { BackgroundSettingsPanel } from '../appearance/background-settings-panel';
-import { StagePreferencePanel } from '../appearance/stage-preference-panel';
-import { McpPanel } from '../mcp/mcp-panel';
-import { PermissionPanel } from '../tools/permission-panel';
-import { ToolBreakerPanel } from '../tools/tool-breaker-panel';
-import { ToolDebugPanel } from '../tools/tool-debug-panel';
-import { SearchSettingsPanel } from '../tools/search-settings-panel';
-import { SkillsPanel } from '../skills/skills-panel';
-import { MemoryPanel, WorkspacePanel } from '@/features/memory';
-import { BackupPanel } from '../storage/backup';
-import { ArtifactPackPanel } from '../storage/artifact-pack-panel';
-import { StorageCleanupPanel } from '../storage/storage-cleanup-panel';
-import { WorkspaceRootsPanel } from '../storage/workspace-roots';
-import { AboutPanel } from '../storage/about-panel';
-import { HelpCenterPanel } from '@/features/help-center';
-import { VoicePreferencePanel } from '@/features/voice';
-import { MusicLibraryPanel } from '@/features/music';
-import { AudioOutputPanel } from '@/features/audio';
-import { KnowledgeRetrievalPanel } from '../storage/knowledge-retrieval-panel';
-import { EmotionPanel } from '../dialog/emotion-panel';
-import { InteractionGraphPanel } from '../dialog/interaction-graph-panel';
-import { RelationshipPanel } from '../dialog/relationship-panel';
-import { EventPanel } from '../events/event-panel';
-import { ScriptSchedulePanel } from '../script/script-schedule-panel';
-import { ReminderPanel } from '@/features/reminders';
-import { CharacterCardsPanel } from '@/features/character-cards';
-import { TuningPanel } from '@/features/tuning';
-import { VrmImportSection } from '../appearance/vrm-import-section';
-import { VrmAvatarList } from '../appearance/vrm-avatar-list';
-import { MotionImportSection } from '../appearance/motion-import-section';
-import { MotionList } from '../appearance/motion-list';
-import { ModPackPanel } from '../storage/mod-pack-panel';
-import { RelationshipReportPanel } from '../dialog/relationship-report-panel';
-import { WorkSignalPanel } from '../dialog/work-signal-panel';
-import { SubagentPanel } from '../subagent/subagent-panel';
-import { CapabilityTrustSection } from '../tools/capability-trust-section';
-import { AgentGovernanceSection } from '../tools/agent-governance-section';
-import { BranchLimitsPanel } from '../branch/limits-panel';
-import { SelfPanel } from '@/features/self';
+
+/**
+ * v7.70 ARC-06：设置面板逐面板按需加载。
+ * 40+ 个面板不再静态进入设置页首屏 chunk；面板首次渲染（进入视口/搜索命中/深链）时才加载对应模块。
+ * 供应商列表（providers）由页面注入节点，保持同步。
+ */
+const LazyDemoModePanel = React.lazy(() => import('../providers/demo-mode-panel').then((m) => ({ default: m.DemoModePanel })));
+const LazyDefaultsPanel = React.lazy(() => import('../providers/defaults-panel').then((m) => ({ default: m.DefaultsPanel })));
+const LazyAppearancePanel = React.lazy(() => import('../appearance/appearance-panel').then((m) => ({ default: m.AppearancePanel })));
+const LazyBackgroundSettingsPanel = React.lazy(() => import('../appearance/background-settings-panel').then((m) => ({ default: m.BackgroundSettingsPanel })));
+const LazyStagePreferencePanel = React.lazy(() => import('../appearance/stage-preference-panel').then((m) => ({ default: m.StagePreferencePanel })));
+const LazyMcpPanel = React.lazy(() => import('../mcp/mcp-panel').then((m) => ({ default: m.McpPanel })));
+const LazyPermissionPanel = React.lazy(() => import('../tools/permission-panel').then((m) => ({ default: m.PermissionPanel })));
+const LazyToolBreakerPanel = React.lazy(() => import('../tools/tool-breaker-panel').then((m) => ({ default: m.ToolBreakerPanel })));
+const LazyToolDebugPanel = React.lazy(() => import('../tools/tool-debug-panel').then((m) => ({ default: m.ToolDebugPanel })));
+const LazySearchSettingsPanel = React.lazy(() => import('../tools/search-settings-panel').then((m) => ({ default: m.SearchSettingsPanel })));
+const LazySkillsPanel = React.lazy(() => import('../skills/skills-panel').then((m) => ({ default: m.SkillsPanel })));
+const LazyMemoryPanel = React.lazy(() => import('@/features/memory').then((m) => ({ default: m.MemoryPanel })));
+const LazyWorkspacePanel = React.lazy(() => import('@/features/memory').then((m) => ({ default: m.WorkspacePanel })));
+const LazyBackupPanel = React.lazy(() => import('../storage/backup').then((m) => ({ default: m.BackupPanel })));
+const LazyArtifactPackPanel = React.lazy(() => import('../storage/artifact-pack-panel').then((m) => ({ default: m.ArtifactPackPanel })));
+const LazyStorageCleanupPanel = React.lazy(() => import('../storage/storage-cleanup-panel').then((m) => ({ default: m.StorageCleanupPanel })));
+const LazyWorkspaceRootsPanel = React.lazy(() => import('../storage/workspace-roots').then((m) => ({ default: m.WorkspaceRootsPanel })));
+const LazyAboutPanel = React.lazy(() => import('../storage/about-panel').then((m) => ({ default: m.AboutPanel })));
+const LazyHelpCenterPanel = React.lazy(() => import('@/features/help-center').then((m) => ({ default: m.HelpCenterPanel })));
+const LazyVoicePreferencePanel = React.lazy(() => import('@/features/voice').then((m) => ({ default: m.VoicePreferencePanel })));
+const LazyMusicLibraryPanel = React.lazy(() => import('@/features/music').then((m) => ({ default: m.MusicLibraryPanel })));
+const LazyAudioOutputPanel = React.lazy(() => import('@/features/audio').then((m) => ({ default: m.AudioOutputPanel })));
+const LazyKnowledgeRetrievalPanel = React.lazy(() => import('../storage/knowledge-retrieval-panel').then((m) => ({ default: m.KnowledgeRetrievalPanel })));
+const LazyEmotionPanel = React.lazy(() => import('../dialog/emotion-panel').then((m) => ({ default: m.EmotionPanel })));
+const LazyInteractionGraphPanel = React.lazy(() => import('../dialog/interaction-graph-panel').then((m) => ({ default: m.InteractionGraphPanel })));
+const LazyRelationshipPanel = React.lazy(() => import('../dialog/relationship-panel').then((m) => ({ default: m.RelationshipPanel })));
+const LazyEventPanel = React.lazy(() => import('../events/event-panel').then((m) => ({ default: m.EventPanel })));
+const LazyScriptSchedulePanel = React.lazy(() => import('../script/script-schedule-panel').then((m) => ({ default: m.ScriptSchedulePanel })));
+const LazyReminderPanel = React.lazy(() => import('@/features/reminders').then((m) => ({ default: m.ReminderPanel })));
+const LazyCharacterCardsPanel = React.lazy(() => import('@/features/character-cards').then((m) => ({ default: m.CharacterCardsPanel })));
+const LazyTuningPanel = React.lazy(() => import('@/features/tuning').then((m) => ({ default: m.TuningPanel })));
+const LazyVrmImportSection = React.lazy(() => import('../appearance/vrm-import-section').then((m) => ({ default: m.VrmImportSection })));
+const LazyVrmAvatarList = React.lazy(() => import('../appearance/vrm-avatar-list').then((m) => ({ default: m.VrmAvatarList })));
+const LazyMotionImportSection = React.lazy(() => import('../appearance/motion-import-section').then((m) => ({ default: m.MotionImportSection })));
+const LazyMotionList = React.lazy(() => import('../appearance/motion-list').then((m) => ({ default: m.MotionList })));
+const LazyModPackPanel = React.lazy(() => import('../storage/mod-pack-panel').then((m) => ({ default: m.ModPackPanel })));
+const LazyRelationshipReportPanel = React.lazy(() => import('../dialog/relationship-report-panel').then((m) => ({ default: m.RelationshipReportPanel })));
+const LazyWorkSignalPanel = React.lazy(() => import('../dialog/work-signal-panel').then((m) => ({ default: m.WorkSignalPanel })));
+const LazySubagentPanel = React.lazy(() => import('../subagent/subagent-panel').then((m) => ({ default: m.SubagentPanel })));
+const LazyCapabilityTrustSection = React.lazy(() => import('../tools/capability-trust-section').then((m) => ({ default: m.CapabilityTrustSection })));
+const LazyAgentGovernanceSection = React.lazy(() => import('../tools/agent-governance-section').then((m) => ({ default: m.AgentGovernanceSection })));
+const LazyBranchLimitsPanel = React.lazy(() => import('../branch/limits-panel').then((m) => ({ default: m.BranchLimitsPanel })));
+const LazySelfPanel = React.lazy(() => import('@/features/self').then((m) => ({ default: m.SelfPanel })));
 
 interface PanelRenderOptions {
   autoCreateCard: boolean;
@@ -59,51 +66,67 @@ interface PanelRenderOptions {
 
 type PanelRenderer = (options: PanelRenderOptions) => React.ReactNode;
 
+function withSuspense(node: React.ReactNode): React.ReactNode {
+  return (
+    <React.Suspense
+      fallback={
+        <div
+          className="min-h-24 animate-pulse rounded-lg border bg-muted/20"
+          data-testid="settings-panel-loading"
+          aria-hidden="true"
+        />
+      }
+    >
+      {node}
+    </React.Suspense>
+  );
+}
+
 const PANEL_RENDERERS: Record<SettingsPanelId, PanelRenderer> = {
-  'demo-mode': () => <DemoModePanel />,
+  'demo-mode': () => withSuspense(<LazyDemoModePanel />),
   providers: ({ providers }) => providers,
-  defaults: () => <DefaultsPanel />,
-  appearance: () => <AppearancePanel />,
-  background: () => <BackgroundSettingsPanel />,
-  'stage-preference': () => <StagePreferencePanel />,
-  'avatar-import': () => <VrmImportSection />,
-  'avatar-list': () => <VrmAvatarList />,
-  'motion-import': () => <MotionImportSection />,
-  'motion-list': () => <MotionList />,
-  'voice-preference': () => <VoicePreferencePanel />,
-  'audio-output': () => <AudioOutputPanel />,
-  'music-library': () => <MusicLibraryPanel />,
-  'work-signal': () => <WorkSignalPanel />,
-  emotion: () => <EmotionPanel />,
-  relationship: () => <RelationshipPanel />,
-  'relationship-report': () => <RelationshipReportPanel />,
-  'interaction-graph': () => <InteractionGraphPanel />,
-  self: () => <SelfPanel />,
-  events: () => <EventPanel />,
-  'script-schedule': () => <ScriptSchedulePanel />,
-  reminder: () => <ReminderPanel />,
-  'search-settings': () => <SearchSettingsPanel />,
-  mcp: () => <McpPanel />,
-  permissions: () => <PermissionPanel />,
-  'tool-breaker': () => <ToolBreakerPanel />,
-  'tool-debug': () => <ToolDebugPanel />,
-  'capability-trust': () => <CapabilityTrustSection />,
-  'agent-governance': () => <AgentGovernanceSection />,
-  'branch-limits': () => <BranchLimitsPanel />,
-  skills: () => <SkillsPanel />,
-  subagent: () => <SubagentPanel />,
-  tuning: () => <TuningPanel />,
-  'character-cards': ({ autoCreateCard }) => <CharacterCardsPanel autoCreate={autoCreateCard} />,
-  'knowledge-retrieval': () => <KnowledgeRetrievalPanel />,
-  'mod-pack': () => <ModPackPanel />,
-  memory: () => <MemoryPanel />,
-  'memory-workspace': () => <WorkspacePanel />,
-  'workspace-roots': () => <WorkspaceRootsPanel />,
-  backup: () => <BackupPanel />,
-  'artifact-pack': () => <ArtifactPackPanel />,
-  'storage-cleanup': () => <StorageCleanupPanel />,
-  'help-center': () => <HelpCenterPanel />,
-  about: () => <AboutPanel />,
+  defaults: () => withSuspense(<LazyDefaultsPanel />),
+  appearance: () => withSuspense(<LazyAppearancePanel />),
+  background: () => withSuspense(<LazyBackgroundSettingsPanel />),
+  'stage-preference': () => withSuspense(<LazyStagePreferencePanel />),
+  'avatar-import': () => withSuspense(<LazyVrmImportSection />),
+  'avatar-list': () => withSuspense(<LazyVrmAvatarList />),
+  'motion-import': () => withSuspense(<LazyMotionImportSection />),
+  'motion-list': () => withSuspense(<LazyMotionList />),
+  'voice-preference': () => withSuspense(<LazyVoicePreferencePanel />),
+  'audio-output': () => withSuspense(<LazyAudioOutputPanel />),
+  'music-library': () => withSuspense(<LazyMusicLibraryPanel />),
+  'work-signal': () => withSuspense(<LazyWorkSignalPanel />),
+  emotion: () => withSuspense(<LazyEmotionPanel />),
+  relationship: () => withSuspense(<LazyRelationshipPanel />),
+  'relationship-report': () => withSuspense(<LazyRelationshipReportPanel />),
+  'interaction-graph': () => withSuspense(<LazyInteractionGraphPanel />),
+  self: () => withSuspense(<LazySelfPanel />),
+  events: () => withSuspense(<LazyEventPanel />),
+  'script-schedule': () => withSuspense(<LazyScriptSchedulePanel />),
+  reminder: () => withSuspense(<LazyReminderPanel />),
+  'search-settings': () => withSuspense(<LazySearchSettingsPanel />),
+  mcp: () => withSuspense(<LazyMcpPanel />),
+  permissions: () => withSuspense(<LazyPermissionPanel />),
+  'tool-breaker': () => withSuspense(<LazyToolBreakerPanel />),
+  'tool-debug': () => withSuspense(<LazyToolDebugPanel />),
+  'capability-trust': () => withSuspense(<LazyCapabilityTrustSection />),
+  'agent-governance': () => withSuspense(<LazyAgentGovernanceSection />),
+  'branch-limits': () => withSuspense(<LazyBranchLimitsPanel />),
+  skills: () => withSuspense(<LazySkillsPanel />),
+  subagent: () => withSuspense(<LazySubagentPanel />),
+  tuning: () => withSuspense(<LazyTuningPanel />),
+  'character-cards': ({ autoCreateCard }) => withSuspense(<LazyCharacterCardsPanel autoCreate={autoCreateCard} />),
+  'knowledge-retrieval': () => withSuspense(<LazyKnowledgeRetrievalPanel />),
+  'mod-pack': () => withSuspense(<LazyModPackPanel />),
+  memory: () => withSuspense(<LazyMemoryPanel />),
+  'memory-workspace': () => withSuspense(<LazyWorkspacePanel />),
+  'workspace-roots': () => withSuspense(<LazyWorkspaceRootsPanel />),
+  backup: () => withSuspense(<LazyBackupPanel />),
+  'artifact-pack': () => withSuspense(<LazyArtifactPackPanel />),
+  'storage-cleanup': () => withSuspense(<LazyStorageCleanupPanel />),
+  'help-center': () => withSuspense(<LazyHelpCenterPanel />),
+  about: () => withSuspense(<LazyAboutPanel />),
 };
 
 interface SettingsPanelEntry {

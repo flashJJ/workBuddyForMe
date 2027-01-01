@@ -94,6 +94,14 @@ function assertRuntimeDedupe() {
   if (result.status !== 0) process.exitCode = result.status ?? 1;
 }
 
+/** v7.70 ARC-06：构建后首屏路由包体预算门禁（app-build-manifest 初始 chunk 总字节） */
+function assertWebBundleBudget() {
+  const script = path.resolve(webDir, '../../scripts/check-web-bundle-budget.mjs');
+  const result = spawnSync(process.execPath, [script], { cwd: webDir, stdio: 'inherit' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
+}
+
 try {
   const result = spawnSync(process.execPath, [nextBin, 'build'], {
     cwd: webDir,
@@ -112,6 +120,7 @@ try {
   } else {
     assertStandaloneTrace();
     assertRuntimeDedupe();
+    assertWebBundleBudget();
   }
 } finally {
   for (const { file, content } of managedTypeFiles) {

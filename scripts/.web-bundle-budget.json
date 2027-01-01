@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "note": "v7.70 ARC-06：Web 首屏路由初始 chunk 总字节预算（口径：apps/web/.next/app-build-manifest.json 各路由 chunks 去重后 JS/CSS 文件大小合计，未压缩）。由构建后门禁 check:web-bundle-budget 与 build.mjs 强制执行；调高预算须评审并写明理由。",
+  "reviewBy": "7.73",
+  "routes": {
+    "/layout": 1250,
+    "/stage/page": 1650,
+    "/(main)/layout": 1650,
+    "/(main)/knowledge/page": 1300,
+    "/(main)/settings/page": 1600,
+    "/(main)/chat/page": 2400,
+    "/pet/page": 2050
+  }
+}
