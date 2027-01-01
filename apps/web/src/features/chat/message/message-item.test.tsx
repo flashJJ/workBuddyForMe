@@ -256,3 +256,22 @@ describe('消息项 MessageItem（TR-27.1）', () => {
     );
   });
 });
+
+describe('UX-05 流式消息 aria-busy', () => {
+  it('流式时标记 aria-busy，完成后移除', () => {
+    const { rerender } = renderWithProviders(
+      <MessageItem
+        message={makeMessage({ id: 'stream-1', status: 'streaming', content: '生成中' })}
+        assistantName="通用助手"
+      />,
+    );
+    expect(screen.getByTestId('message-stream-1')).toHaveAttribute('aria-busy', 'true');
+    rerender(
+      <MessageItem
+        message={makeMessage({ id: 'stream-1', status: 'completed', content: '生成完成' })}
+        assistantName="通用助手"
+      />,
+    );
+    expect(screen.getByTestId('message-stream-1')).not.toHaveAttribute('aria-busy');
+  });
+});

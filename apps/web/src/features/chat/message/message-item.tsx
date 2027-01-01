@@ -177,7 +177,7 @@ export function MessageItem({
       data-testid={`message-${message.id || 'pending'}`}
       data-message-id={message.id || undefined}
       data-highlighted={highlighted ? 'true' : undefined}
-      data-role={message.role}
+      data-role={message.role} aria-busy={message.status === 'streaming' ? true : undefined}
       onContextMenu={(event) => {
         const target = event.target as HTMLElement;
         if (disabled || !canBranch) return;

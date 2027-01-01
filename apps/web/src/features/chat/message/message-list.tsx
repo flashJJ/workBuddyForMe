@@ -9,6 +9,7 @@ import type { StreamTiming } from '../types/chat-session.types';
 import { CHAT_CONTENT_MAX_WIDTH } from '../chat-layout';
 import { MessageRows } from './long-session/message-rows';
 import { MessageItem } from './message-item';
+import { ChatLiveStatus } from './list/chat-live-status';
 import { MessageEmptyState } from './list/message-empty-state';
 
 /** v4.18：错误态「保留输入」取最近一条用户消息（纯函数） */
@@ -131,7 +132,15 @@ export function MessageList({ messages,
 
   if (messages.length === 0) {
     return (
-      <MessageEmptyState streaming={streaming} petMode={petMode} opsMode={opsMode} onUsePrompt={onUsePrompt} />
+      <>
+        <ChatLiveStatus
+          messages={messages}
+          streaming={streaming}
+          streamTiming={streamTiming}
+          conversationId={conversationId}
+        />
+        <MessageEmptyState streaming={streaming} petMode={petMode} opsMode={opsMode} onUsePrompt={onUsePrompt} />
+      </>
     );
   }
 
@@ -146,12 +155,22 @@ export function MessageList({ messages,
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      <ChatLiveStatus
+        messages={messages}
+        streaming={streaming}
+        streamTiming={streamTiming}
+        conversationId={conversationId}
+      />
       {/* v2.23：正文列限宽居中（最大 768px），超宽窗口不再贴边拉伸；上下边缘渐隐 */}
       <div
         ref={containerRef}
         onScroll={handleScroll}
         className="scroll-fade-y flex-1 overflow-y-auto"
         data-testid="message-list"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label={t('chatMessages.live.logLabel')}
       >
         <div className={`mx-auto w-full ${CHAT_CONTENT_MAX_WIDTH} py-2`}>
           <MessageRows

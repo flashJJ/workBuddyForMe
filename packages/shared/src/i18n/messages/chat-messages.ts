@@ -119,6 +119,16 @@ export const zhChatMessages = {
     previewTitle: '图片预览',
     altLarge: '聊天图片大图',
   },
+  /** v7.70 UX-05：读屏 live region 离散状态播报（避免逐 token 刷屏） */
+  live: {
+    logLabel: '对话消息',
+    sent: '消息已发送，等待回复',
+    waiting: '助手正在准备回复',
+    firstToken: '助手开始回复',
+    completed: '回复已生成完成',
+    failed: '回复生成失败',
+    stopped: '回复已停止',
+  },
 };
 
 export const enChatMessages = {
@@ -229,5 +239,15 @@ export const enChatMessages = {
     alt: 'Chat image',
     previewTitle: 'Image preview',
     altLarge: 'Chat image (large)',
+  },
+  /** v7.70 UX-05: discrete screen-reader announcements for streaming replies */
+  live: {
+    logLabel: 'Conversation messages',
+    sent: 'Message sent. Waiting for a reply',
+    waiting: 'The assistant is preparing a reply',
+    firstToken: 'The assistant started replying',
+    completed: 'Reply completed',
+    failed: 'Reply failed',
+    stopped: 'Reply stopped',
   },
 };
