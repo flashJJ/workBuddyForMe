@@ -5,7 +5,12 @@
  * 引擎/编解码/模型下载等纯技术件仍在 @wbfm/voice，本域只做面向业务的运行时编排。
  */
 export { VoiceRuntime } from './voice-runtime';
-export { readVoiceSettings, patchVoiceSettings } from './voice-settings';
+export {
+  readVoiceSettings,
+  patchVoiceSettings,
+  readVoiceSettingsFromDb,
+  updateVoiceSettingsInDb,
+} from './voice-settings';
 export {
   VOICE_PROFILES_KEY,
   VoiceProfileLimitError,

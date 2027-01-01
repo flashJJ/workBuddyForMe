@@ -2,5 +2,6 @@
 export * from './agent-runner';
 export * from './agent-run-service';
 export * from './agent-run-service-types';
+export * from './service/agent-run-request';
 export * from './runner-fallbacks';
 export * from './runner-types';

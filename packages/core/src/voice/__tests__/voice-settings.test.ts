@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SettingsRepository } from '@wbfm/database';
+import { createDatabase, type SettingsRepository } from '@wbfm/database';
 import { DEFAULT_VOICE_SETTINGS } from '@wbfm/shared/schemas';
-import { patchVoiceSettings, readVoiceSettings } from '../voice-settings';
+import {
+  patchVoiceSettings,
+  readVoiceSettings,
+  readVoiceSettingsFromDb,
+  updateVoiceSettingsInDb,
+} from '../voice-settings';
 
 function repo(raw: unknown) {
   const values = new Map<string, unknown>([['voice', raw]]);
@@ -84,5 +89,25 @@ describe('v7.8 漫游设置读取兼容与旧备份恢复（TR-6.1）', () => {
     expect(next.petRoamingEnabled).toBe(false);
     expect(next.petRoamingPausePolicy).toBe('standard');
     expect(next.petRoamingScope).toBe('current-display');
+  });
+});
+
+describe('ARC-04 语音设置 DB 入口（自路由下沉）', () => {
+  it('读取默认设置；局部更新落库后可读回，未提交字段保留默认', () => {
+    const db = createDatabase(':memory:');
+    try {
+      const initial = readVoiceSettingsFromDb(db);
+      expect(initial.ttsEngine).toBe(DEFAULT_VOICE_SETTINGS.ttsEngine);
+      expect(initial.ttsSpeed).toBe(DEFAULT_VOICE_SETTINGS.ttsSpeed);
+
+      const next = updateVoiceSettingsInDb(db, { ttsSpeed: 1.25 });
+      expect(next.ttsSpeed).toBe(1.25);
+      const reread = readVoiceSettingsFromDb(db);
+      expect(reread.ttsSpeed).toBe(1.25);
+      expect(reread.ttsEnabled).toBe(DEFAULT_VOICE_SETTINGS.ttsEnabled);
+      expect(reread.petObservationIntervalSec).toBe(DEFAULT_VOICE_SETTINGS.petObservationIntervalSec);
+    } finally {
+      db.close();
+    }
   });
 });

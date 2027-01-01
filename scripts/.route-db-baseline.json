@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "generatedAt": "2027-01-01T11:06:43.011Z",
+  "note": "v7.70 ARC-04：应用层路由直连 database/仓储基线（只减不增）。新增直连路由由 check:route-db 拒绝；迁移到 core 服务后运行 --update 下调基线；reviewBy 到期须迁移或重新评审。",
+  "routes": [
+    {
+      "file": "apps/web/src/app/api/agent/runs/[id]/events/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/agent/runs/[id]/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/audit/archive/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/event-scripts/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/events/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/export/session/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flow-runs/[id]/rollback/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flow-runs/[id]/snapshots/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flow-runs/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/[id]/clone/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/[id]/endpoint/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/[id]/production/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/[id]/publish/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/[id]/validate/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/[id]/versions/compare/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/[id]/versions/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/runs/[id]/events/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/runs/[id]/replay/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/flows/runs/[id]/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/motions/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/pet/observation/status/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/public/flows/[key]/invoke/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/public/flows/[key]/runs/[runId]/control/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/public/flows/[key]/runs/[runId]/events/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/public/flows/[key]/runs/[runId]/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/public/mcp/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/relationship-report/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/search/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/self/relationship/avatars/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/tasks/[id]/events/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/tasks/[id]/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/tasks/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/testing/pet-journal/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/testing/reset/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    },
+    {
+      "file": "apps/web/src/app/api/voice/profiles/route.ts",
+      "reviewBy": "7.72",
+      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+    }
+  ]
+}

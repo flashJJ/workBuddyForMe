@@ -17,7 +17,7 @@ import {
   PET_ROAMING_PAUSE_POLICIES,
   PET_ROAMING_SCOPES,
 } from '@wbfm/shared/pet';
-import type { SettingsRepository } from '@wbfm/database';
+import { createSettingsRepository, type DatabaseInstance, type SettingsRepository } from '@wbfm/database';
 
 const VOICE_SETTINGS_KEY = 'voice';
 
@@ -86,4 +86,19 @@ export function patchVoiceSettings(
   const next = { ...readVoiceSettings(settings), ...patch };
   settings.setJson(VOICE_SETTINGS_KEY, next);
   return next;
+}
+
+/**
+ * v7.70 ARC-04：语音设置的 DB 入口（路由不再直接创建 SettingsRepository）。
+ * 运行时编排（TTS/ASR 失效与预热）仍由 web 路由 / voice runtime 完成。
+ */
+export function readVoiceSettingsFromDb(db: DatabaseInstance): VoiceSettings {
+  return readVoiceSettings(createSettingsRepository(db));
+}
+
+export function updateVoiceSettingsInDb(
+  db: DatabaseInstance,
+  patch: VoiceSettingsUpdateInput,
+): VoiceSettings {
+  return patchVoiceSettings(createSettingsRepository(db), patch);
 }

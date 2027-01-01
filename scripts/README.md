@@ -17,6 +17,7 @@
 | `check:core-domains` | `scripts/check-core-domains.mjs` | core 运行时域依赖门禁（域边/SCC；存量冻结、新边登记与分层允许矩阵） | 基线在 `scripts/.core-domain-deps-baseline.json`，分层在 `scripts/.core-domain-layers.json`；新边须登记 reason/reviewBy，低层→高层还须 `matrixException:true` 并评审；只减不增 |
 | `check:reference-coverage` | `scripts/check-reference-coverage.mjs` | shared 契约引用字段登记与清理覆盖门禁 | 字段登记在 `scripts/.reference-registry.json`；新增引用字段须登记 cleanup 组（真实导出+测试）或显式非持久化分类 |
 | `check:feature-deps` | `scripts/check-feature-deps.mjs` | web feature 依赖矩阵门禁（矩阵外未登记新依赖失败；存量基线只减不增） | 允许矩阵在 `scripts/.feature-deps-allow.json`，存量未登记对冻结在 `scripts/.feature-deps-baseline.json`（带 reviewBy） |
+| `check:route-db` | `scripts/check-route-db.mjs` | 应用层路由直连 database/仓储门禁（新增直连失败；存量只减不增） | 基线在 `scripts/.route-db-baseline.json`（reviewBy 7.72）；新逻辑走 core 服务（参考 `flows/[id]`、`agent/runs`、`voice/settings` 首批迁移），迁移后 `--update` 下调基线 |
 | `check:msw` | `scripts/check-msw.mjs` | 测试网络 mock 门禁（MSW 收敛） | 路径登记在 `scripts/.msw-baseline.json`，迁移测试后同步更新 |
 | `check:ascii` | `scripts/check-ascii-width.mjs` | Markdown 框图宽度与渲染对齐检查 | 文档图表优先 Mermaid，避免新增中文 ASCII 框图 |
 | `check:knowledge` | `scripts/knowledge/knowledge-index.mjs check` | 文档知识索引覆盖与一致性检查（`docs/knowledge/index.json`、`map.md`） | 新增/修改 `docs/**/*.md` 后走 `expand` → 补元数据 → `refresh` → `build` → `check` |
