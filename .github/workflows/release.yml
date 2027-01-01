@@ -200,6 +200,21 @@ jobs:
           fi
           echo "发行说明已写入：${TITLE}"
 
+      # ENG-06：发布后对账前置到草稿阶段——资产缺失/状态不符立即失败，由后续步骤清理坏草稿；
+      # 正式发布后再按 docs/development.md 发版流程第 7 步用 --expect published 复核（历史异常用 --strict）。
+      - name: 发布对账（草稿状态/资产/本地产物版本，ENG-06）
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          gh release view "${GITHUB_REF_NAME}" --json tagName,isDraft,isPrerelease,publishedAt,assets > apps/desktop/release/release-reconcile.json
+          node scripts/release-reconcile.mjs \
+            --releases apps/desktop/release/release-reconcile.json \
+            --version "$VER" --expect draft --assets full --ignore-history \
+            --dir apps/desktop/release --json-out apps/desktop/release/release-reconcile-report.json
+
       - name: 上传安装包与更新元数据（artifact）
         uses: actions/upload-artifact@v4
         with:
@@ -211,6 +226,8 @@ jobs:
             apps/desktop/release/SHA256SUMS.txt
             apps/desktop/release/build-info.json
             apps/desktop/release/sbom.cdx.json
+            apps/desktop/release/release-reconcile.json
+            apps/desktop/release/release-reconcile-report.json
           if-no-files-found: error
 
       # electron-builder 的 --publish onTag 先建草稿再自检：自检或后续步骤失败时，

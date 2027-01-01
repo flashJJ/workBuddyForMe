@@ -199,3 +199,29 @@ test('--self-test 通过', () => {
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
   assert.match(result.stdout, /release-reconcile 自测通过/);
 });
+
+test('Windows 编码兼容：UTF-8 BOM 与 UTF-16LE 的 releases.json 均可读取', () => {
+  const dir = tmpDir('wbfm-reconcile-bom-');
+  try {
+    const payload = JSON.stringify([release()]);
+    const bomPath = path.join(dir, 'releases-bom.json');
+    fs.writeFileSync(bomPath, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(payload, 'utf8')]));
+    const bomResult = run([
+      '--releases', bomPath, '--version', VERSION, '--expect', 'published',
+      '--assets', 'full', '--dir', path.join(dir, 'none'),
+    ]);
+    assert.equal(bomResult.status, 0, `${bomResult.stdout}${bomResult.stderr}`);
+    assert.match(bomResult.stdout, /release-reconcile: PASS/);
+
+    const utf16Path = path.join(dir, 'releases-utf16.json');
+    fs.writeFileSync(utf16Path, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(payload, 'utf16le')]));
+    const utf16Result = run([
+      '--releases', utf16Path, '--version', VERSION, '--expect', 'published',
+      '--assets', 'full', '--dir', path.join(dir, 'none'),
+    ]);
+    assert.equal(utf16Result.status, 0, `${utf16Result.stdout}${utf16Result.stderr}`);
+    assert.match(utf16Result.stdout, /release-reconcile: PASS/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

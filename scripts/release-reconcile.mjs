@@ -259,8 +259,24 @@ function renderReport(analysis, local, tagLabel) {
   return { text: lines.join('\n'), failed };
 }
 
+/**
+ * 读取 JSON：兼容 UTF-8（含/不含 BOM）与 UTF-16LE/BE（Windows PowerShell 5.1 `>` 重定向会写 UTF-16LE），
+ * 避免 `gh release list ... > releases.json` 在 Windows 下因 BOM/编码导致 JSON.parse 失败。
+ */
 function readJson(file) {
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  const buffer = fs.readFileSync(file);
+  let text;
+  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+    text = buffer.subarray(2).toString('utf16le');
+  } else if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+    const swapped = Buffer.from(buffer.subarray(2));
+    swapped.swap16();
+    text = swapped.toString('utf16le');
+  } else {
+    text = buffer.toString('utf8');
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  }
+  return JSON.parse(text);
 }
 
 function selfTest() {
