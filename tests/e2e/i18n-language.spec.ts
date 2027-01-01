@@ -60,6 +60,9 @@ test.describe('i18n 语言切换（v1.2 M4）', () => {
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
     await expect(page.getByRole('link', { name: 'Chat', exact: true })).toBeVisible();
+    // reload 会重置滚动位置/可见区门控：重新把 base 分组滚入并确认挂载，否则语言下拉不挂载
+    // （实测 flaky：首跑 120s 找不到 #language-preference、重试通过）
+    await revealSettingsSection(page, 'base');
 
     // 切回中文
     await chooseOption(page, page.locator('#language-preference'), '简体中文');

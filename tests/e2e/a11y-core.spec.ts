@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 import { resetE2eData } from './reset';
+import { waitForNetworkSettled } from './utils';
 
 // 文件级隔离：任何 spec 单独/乱序运行都从「刚安装」状态开始（见 reset.ts）
 test.beforeAll(async ({ request }) => {
@@ -19,7 +20,7 @@ type AxeResults = Awaited<ReturnType<AxeBuilder['analyze']>>;
 async function scan(page: Page, name: string): Promise<AxeResults> {
   // 等数据请求（react-query）与渲染稳定再扫：dev 服务器慢时异步区块（如 /flows 的
   // 种子流程卡、工具调试台 select）若未渲染会漏扫，造成 dev 绿/CI 红的时序假绿。
-  await page.waitForLoadState('networkidle');
+  await waitForNetworkSettled(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     // Next dev 的报错浮层（nextjs-portal）是开发态专用 UI，生产构建（CI 用 next start）不产出；

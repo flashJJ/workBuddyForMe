@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { chooseOption, waitForHydrated } from './utils';
+import { chooseOption, waitForHydrated, waitForNetworkSettled } from './utils';
 import { resetE2eData } from './reset';
 import { ensureMockChatModel } from './seed';
 
@@ -28,7 +28,7 @@ test('对话正文列随视口变宽，不再固定挤在中间', async ({ page,
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto('/chat');
   await waitForHydrated(page);
-  await page.waitForLoadState('networkidle');
+  await waitForNetworkSettled(page);
   // 列表中可能还有向导创建的默认助手，显式切到带 mock 模型的助手
   await chooseOption(page, page.getByLabel('切换助手'), /宽度助手/);
 

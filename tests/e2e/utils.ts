@@ -25,6 +25,20 @@ export async function waitForHydrated(page: Page): Promise<void> {
 }
 
 /**
+ * 等待页面异步数据基本稳定。
+ *
+ * 不能直接 `waitForLoadState('networkidle')`：/chat 等页面会持有长效 SSE
+ * （`/api/work-signals/stream`），连接一直不结束，networkidle 永远不满足（a11y / 响应式
+ * 用例因此整例 120s 超时）。这里最多等 `timeoutMs`：无 SSE 的页面仍按 500ms 静默提前返回，
+ * 有 SSE 的页面等待上限后放行，由后续具体断言等待内容。
+ */
+export async function waitForNetworkSettled(page: Page, timeoutMs = 3_000): Promise<void> {
+  await page.waitForLoadState('networkidle', { timeout: timeoutMs }).catch(() => {
+    // 长效 SSE/轮询保持连接：不视为失败
+  });
+}
+
+/**
  * v2.3：下拉统一为 Radix 版 `SimpleSelect`（按钮触发器 + listbox），页面上**已不存在原生
  * `<select>`**，旧写法 `locator.selectOption()` 会报「Element is not a <select> element」。
  * 统一改用本组 helper：点触发器 → 在 listbox 中操作。
@@ -57,8 +71,14 @@ export async function revealSettingsSection(
   // 先等整页水合：SSR 的锚点会在水合时被替换，直接 scroll 可能命中已脱离 DOM 的旧节点。
   await waitForHydrated(page);
   // 可见区门控会在滚动时触发一次状态更新，锚点可能短暂重挂载；重试到滚动成功。
+  // 同时确认分组面板已真正挂载（SettingsSectionGate 依赖 IntersectionObserver 回调）：
+  // 只滚锚点可能在 IO 观察建立前错过触发，i18n 用例实测首跑 120s 找不到 #language-preference、
+  // 重试才通过；挂载标记由门控组件输出（data-mounted），滚动后未挂载就再滚一次。
   await expect(async () => {
     await page.locator(`#setting-${section}`).scrollIntoViewIfNeeded({ timeout: 10_000 });
+    await expect(
+      page.locator(`[data-testid="settings-section-body-${section}"][data-mounted="true"]`),
+    ).toHaveCount(1, { timeout: 5_000 });
   }).toPass({ timeout: 30_000 });
 }
 

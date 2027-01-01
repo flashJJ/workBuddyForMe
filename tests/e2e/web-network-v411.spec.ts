@@ -102,19 +102,27 @@ test.describe.serial('v4.11 联网检索 E2E', () => {
     // 模型实际拿到 3 条工具结果（{{toolState}} 探针）
     await expect(reply).toContainText('"count":3');
 
-    // 工具时间线：3 次 fetch_webpage 全部成功
-    const trace = page.getByTestId('tool-trace').last();
-    await expect(trace).toBeVisible();
-    await expect(trace.getByTestId('tool-trace-toggle')).toContainText('工具调用 · 3 次');
-    if ((await trace.getAttribute('data-open')) !== 'true') {
-      await trace.getByTestId('tool-trace-toggle').click();
-    }
-    const rows = trace.getByTestId('tool-trace-row');
-    await expect(rows).toHaveCount(3);
-    for (let index = 0; index < 3; index += 1) {
-      await expect(rows.nth(index)).toHaveAttribute('data-tool', 'fetch_webpage');
-      await expect(rows.nth(index)).toHaveAttribute('data-status', 'ok');
-    }
+    // 工具时间线：3 次 fetch_webpage 全部成功。
+    // 流式收尾时消息列表可能重挂载（实测 CI 模式首跑 rows.nth(1) 短暂消失、重试通过）：
+    // 整段用 toPass 重试，避免只在单一 DOM 快照上断言。
+    await expect(async () => {
+      const trace = page.getByTestId('tool-trace').last();
+      await expect(trace).toBeVisible({ timeout: 5_000 });
+      await expect(trace.getByTestId('tool-trace-toggle')).toContainText('工具调用 · 3 次', {
+        timeout: 5_000,
+      });
+      if ((await trace.getAttribute('data-open')) !== 'true') {
+        await trace.getByTestId('tool-trace-toggle').click();
+      }
+      const rows = trace.getByTestId('tool-trace-row');
+      await expect(rows).toHaveCount(3, { timeout: 5_000 });
+      for (let index = 0; index < 3; index += 1) {
+        await expect(rows.nth(index)).toHaveAttribute('data-tool', 'fetch_webpage', {
+          timeout: 3_000,
+        });
+        await expect(rows.nth(index)).toHaveAttribute('data-status', 'ok', { timeout: 3_000 });
+      }
+    }).toPass({ timeout: 30_000 });
 
     // 并发取证：三个慢请求的到达跨度远小于 3×300ms 的串行下限
     const stats = (await (await request.get(`${FIXTURE_URL}/__stats`)).json()) as {

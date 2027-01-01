@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { waitForHydrated } from './utils';
+import { waitForHydrated, waitForNetworkSettled } from './utils';
 
 import { resetE2eData } from './reset';
 
@@ -55,7 +55,7 @@ test.describe('v2.3 响应式三尺寸', () => {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/chat');
       await waitForHydrated(page);
-      await page.waitForLoadState('networkidle');
+      await waitForNetworkSettled(page);
 
       expect(await horizontalOverflow(page), '不应出现横向滚动').toBeLessThanOrEqual(1);
       await expect(page.getByTestId('chat-page')).toBeVisible();
@@ -85,7 +85,7 @@ test.describe('v2.3 响应式三尺寸', () => {
     await page.setViewportSize({ width: 720, height: 520 });
     await page.goto('/tasks');
     await waitForHydrated(page);
-    await page.waitForLoadState('networkidle');
+    await waitForNetworkSettled(page);
 
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(1);
 
@@ -107,7 +107,7 @@ test.describe('v2.3 响应式三尺寸', () => {
       for (const target of LIST_AND_RUN_PAGES) {
         await page.goto(target.path);
         await waitForHydrated(page);
-        await page.waitForLoadState('networkidle');
+        await waitForNetworkSettled(page);
         expect(
           await horizontalOverflow(page),
           `${target.label}（${size.name}）不应出现横向滚动`,

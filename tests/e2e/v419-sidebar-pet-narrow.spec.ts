@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { waitForHydrated } from './utils';
+import { waitForHydrated, waitForNetworkSettled } from './utils';
 import { resetE2eData } from './reset';
 
 /**
@@ -48,7 +48,7 @@ test.describe('v4.19 侧栏桌宠入口与窄窗', () => {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/chat');
       await waitForHydrated(page);
-      await page.waitForLoadState('networkidle');
+      await waitForNetworkSettled(page);
       await expect(page.getByTestId('chat-page'), '对话页应正常渲染').toBeVisible();
 
       expect(

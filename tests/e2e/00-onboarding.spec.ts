@@ -202,7 +202,8 @@ test.describe('M5 首启体验', () => {
     const overlay = page.getByTestId('shortcuts-overlay');
     await expect(overlay).toBeVisible();
     await expect(overlay.getByText('Ctrl + K')).toBeVisible();
-    await expect(overlay.getByText('Ctrl + Alt + Esc')).toBeVisible();
+    // scopeNote 说明文案也含「Ctrl + Alt + Esc」：精确匹配 kbd 键位项，避免 strict mode 命中两处
+    await expect(overlay.getByText('Ctrl + Alt + Esc', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(overlay).toBeHidden();
 
