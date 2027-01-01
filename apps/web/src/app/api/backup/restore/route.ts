@@ -6,8 +6,7 @@ import {
 } from '@wbfm/shared/backup';
 import {
   BACKUP_MAX_ARCHIVE_BYTES,
-  precheckBackupFromFile,
-  restoreBackupFromFile,
+  precheckAndRestoreFromFile,
 } from '@wbfm/core/backup';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
@@ -41,6 +40,7 @@ function parsePassword(raw: string | undefined): string | undefined {
  * POST /api/backup/restore — 上传 tar.gz 归档，precheck + restore，返回导入统计。
  * v7.70 REL-06：上传流式写临时文件；解密/解压/附件 staging 均在磁盘上完成，
  * 完整解压通过校验后才把附件提升到 attachments，再提交 DB 元数据事务。
+ * v7.70 REL-06 收尾：一次解密/解压同时产出 precheck 与 restore 结果，避免双遍 I/O。
  */
 export const POST = defineRoute(async ({ request, services }) => {
   const upload = await readUploadFormToFile(request, BACKUP_MAX_ARCHIVE_BYTES, {
@@ -51,17 +51,9 @@ export const POST = defineRoute(async ({ request, services }) => {
     const password = parsePassword(upload.fields.password);
     const archivePath = upload.file.filePath;
 
-    // 先 precheck：版本兼容 + 统计条目 + 脱敏警告
-    const precheck = await precheckBackupFromFile(archivePath, { password });
-    if (!precheck.compatible) {
-      throw new ApiError('VALIDATION_ERROR', `备份版本不兼容：${precheck.warnings[0] ?? '请升级应用后再恢复'}`, {
-        precheck,
-      });
-    }
-
-    // 正式恢复
+    // 一次解密/解压：先基于同一份已提取数据算 precheck，再执行恢复；不兼容时内部抛 422
     const deps = { db: services.db, cipher: services.cipher };
-    const result = await restoreBackupFromFile(deps, archivePath, {
+    const { precheck, result } = await precheckAndRestoreFromFile(deps, archivePath, {
       ...(tracks ? { tracks } : {}),
       password,
     });

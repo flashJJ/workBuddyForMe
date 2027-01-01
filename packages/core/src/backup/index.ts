@@ -12,8 +12,10 @@ export {
 export {
   restoreBackup,
   restoreBackupFromFile,
+  precheckAndRestoreFromFile,
   precheckBackup,
   precheckBackupFromFile,
+  type PrecheckAndRestoreResult,
   type BackupRestoreOptions,
   type BackupRestoreResult,
 } from './restore/restore';

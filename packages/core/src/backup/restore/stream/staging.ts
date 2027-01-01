@@ -17,10 +17,33 @@ export interface StagedAttachment {
   stagedPath?: string;
 }
 
+/** 启动/新建恢复 staging 时回收超过 24 小时的异常残留（正常收尾会即时清理） */
+const STALE_STAGING_MS = 24 * 60 * 60 * 1000;
+
+function sweepStaleStagingDirs(base: string): void {
+  let entries: fs.Dirent[];
+  try {
+    entries = fs.readdirSync(base, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const cutoff = Date.now() - STALE_STAGING_MS;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith('run-')) continue;
+    const dir = path.join(base, entry.name);
+    try {
+      if (fs.statSync(dir).mtimeMs < cutoff) fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* 并发恢复/权限问题不阻断本次恢复 */
+    }
+  }
+}
+
 /** 在数据根下创建本次恢复的 staging 目录（与 attachments 同文件系统） */
 export function createRestoreStagingDir(): string {
   const base = path.join(getDataRoot(), '.restore-staging');
   fs.mkdirSync(base, { recursive: true });
+  sweepStaleStagingDirs(base);
   return fs.mkdtempSync(path.join(base, 'run-'));
 }
 

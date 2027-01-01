@@ -13,7 +13,11 @@ import {
 
 export type { BackupRestoreOptions } from './restore-extracted';
 export type { BackupRestoreResult } from '../export-types';
-export { restoreBackupFromFile } from './stream/restore-from-file';
+export {
+  restoreBackupFromFile,
+  precheckAndRestoreFromFile,
+  type PrecheckAndRestoreResult,
+} from './stream/restore-from-file';
 export { precheckBackup, precheckBackupFromFile } from './restore-precheck';
 
 /** 内存归档入口：兼容既有调用方/测试；大归档请走 restoreBackupFromFile */

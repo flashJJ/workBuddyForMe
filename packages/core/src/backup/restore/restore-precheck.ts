@@ -63,7 +63,7 @@ export async function precheckBackup(
   options: { password?: string } = {},
 ): Promise<BackupPrecheck> {
   const extracted = await extractArchiveFull(archiveBuffer, options.password);
-  return precheckExtracted({
+  return precheckExtractedArchive({
     manifest: extracted.manifest,
     files: extracted.files,
     attachments: extracted.binaries,
@@ -82,13 +82,14 @@ export async function precheckBackupFromFile(
       options.password,
       path.join(tempDir, 'plain'),
     );
-    return await precheckExtracted(await extractArchiveFile(opened.plainPath));
+    return await precheckExtractedArchive(await extractArchiveFile(opened.plainPath));
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 }
 
-async function precheckExtracted(extracted: {
+/** v7.70 REL-06：供文件流恢复在一次解压后复用同一份已提取数据计算预检 */
+export async function precheckExtractedArchive(extracted: {
   manifest: BackupManifest;
   files: Map<string, Buffer>;
   attachments: Array<{ name: string }>;

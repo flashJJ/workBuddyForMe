@@ -18,7 +18,7 @@ import {
 } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher } from '@wbfm/core/secrets';
-import { exportBackup } from '@wbfm/core/backup';
+import { exportBackup, packTarGz } from '@wbfm/core/backup';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
 import { POST as restoreRoute } from './route';
 
@@ -34,11 +34,12 @@ function uploadRequest(archive: Buffer, options: { tracks?: string[]; password?:
 }
 
 function tempArtifacts(): Set<string> {
+  // 组合入口已不再调用 precheckBackupFromFile（其 wbfm-precheck-* 临时目录由 precheck 路由测试
+  // 并行创建，不能算作本路由泄漏）；这里只核对上传临时文件前缀。
   return new Set(
     readdirSync(tmpdir()).filter(
       (name) =>
         name.startsWith('wbfm-restore-upload-') ||
-        name.startsWith('wbfm-precheck-') ||
         name.startsWith('wbfm-upload-'),
     ),
   );
@@ -98,9 +99,14 @@ describe('POST /api/backup/restore（REL-06 流式上传 + staging）', () => {
     expect(response.status).toBe(200);
     const payload = (await response.json()) as {
       success: boolean;
-      data: { result: { imported: { attachments: number }; verification: { missingAttachments: string[] } } };
+      data: {
+        precheck: { compatible: boolean; tracks: { attachments: number } };
+        result: { imported: { attachments: number }; verification: { missingAttachments: string[] } };
+      };
     };
     expect(payload.success).toBe(true);
+    expect(payload.data.precheck.compatible).toBe(true);
+    expect(payload.data.precheck.tracks.attachments).toBe(1);
     expect(payload.data.result.imported.attachments).toBe(1);
     expect(payload.data.result.verification.missingAttachments).toEqual([]);
     const rows = createAttachmentRepository(dstDb).list();
@@ -133,6 +139,35 @@ describe('POST /api/backup/restore（REL-06 流式上传 + staging）', () => {
     const rows = createAttachmentRepository(dstDb).list();
     expect(rows).toHaveLength(1);
     expect(readFileSync(join(dstRoot, 'attachments', rows[0]!.storage_path)).equals(ATTACHMENT_BYTES)).toBe(true);
+    expect(existsSync(join(dstRoot, '.restore-staging'))).toBe(false);
+    expect([...tempArtifacts()].filter((name) => !before.has(name))).toEqual([]);
+  });
+
+  it('版本不兼容：422 VALIDATION_ERROR 且携带 precheck 诊断，不写库并清理', async () => {
+    const { manifest } = await exportBackup(
+      { db: srcDb, cipher: createWebCipher() } as never,
+      { tracks: ['settings'] },
+    );
+    const archive = await packTarGz({}, [], {
+      ...manifest,
+      backupSchemaVersion: manifest.backupSchemaVersion + 1,
+    });
+    setDataRootForTest(dstRoot);
+    const before = tempArtifacts();
+
+    const response = await restoreRoute(uploadRequest(archive, { tracks: ['attachments'] }));
+    expect(response.status).toBe(422);
+    const payload = (await response.json()) as {
+      error: {
+        code: string;
+        message: string;
+        details?: { precheck?: { compatible?: boolean } };
+      };
+    };
+    expect(payload.error.code).toBe('VALIDATION_ERROR');
+    expect(payload.error.message).toContain('备份版本不兼容');
+    expect(payload.error.details?.precheck?.compatible).toBe(false);
+    expect(createAttachmentRepository(dstDb).list()).toHaveLength(0);
     expect(existsSync(join(dstRoot, '.restore-staging'))).toBe(false);
     expect([...tempArtifacts()].filter((name) => !before.has(name))).toEqual([]);
   });
