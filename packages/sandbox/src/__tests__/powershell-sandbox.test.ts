@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,7 +34,10 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
   });
 
   it('授权根可写，外部路径被拒', async (ctx: TestContext) => {
-    root = mkdtempSync(join(tmpdir(), 'wbfm-ps-'));
+    // GitHub windows-latest 的 TEMP 是 8.3 短名（C:\Users\RUNNER~1\AppData\Local\Temp\…）：
+    // AppContainer 内 PowerShell 写短名路径会被拒（Access denied；同沙箱 node.exe 可写，
+    // 本机长用户名短名不存在时也正常）。用 native realpath 解析为长路径后再建授权根。
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'wbfm-ps-')));
     const inside = join(root, 'inside');
     const outside = join(root, 'outside');
     mkdirSync(inside);
@@ -57,10 +60,9 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
       return;
     }
 
-    // GitHub windows-latest runner 上 AppContainer 内 PowerShell 用默认 TEMP/TMP（指向宿主用户目录）
-    // 会启动即退出 1 且无输出（同沙箱内 node.exe 可写，见 sandbox-host.test.ts；本机真机通过）。
-    // PowerShell 启动会初始化 Temp：显式把 TEMP/TMP 指到已授权的 inside 再探测；仍不可用则按
-    // 「不可用环境跳过」（与 ensureStarted 的 skip 同一口径），不让 runner 镜像差异阻断发布。
+    // 额外把 TEMP/TMP 指到已授权的 inside 再探测 PowerShell 可用性（PowerShell 启动会初始化 Temp；
+    // 默认 TEMP 在 AppContainer 内不可写）。仍不可用则按「不可用环境跳过」，与 ensureStarted 的
+    // skip 同一口径，不让 runner 环境差异阻断发布；可用时授权根/外部拒绝断言照常执行。
     const psEnv = { TEMP: inside, TMP: inside };
     const probeErr: string[] = [];
     const probe = await manager.runTask({
