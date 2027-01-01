@@ -123,6 +123,11 @@ const nextConfig = {
    * 解决：把 pdfjs-dist 整包设为 webpack externals，Node 运行时直接 require 原始文件。
    */
   webpack: (config, { isServer, dev, nextRuntime, webpack }) => {
+    // v7.70 ARC-05：pnpm 各包 node_modules/zod 是不同路径的硬链接（物理同源），
+    // webpack 按路径判定模块身份，曾把同一份 Zod runtime 打进 3 个客户端 chunk。
+    // 统一别名到 apps/web 的 zod 3.25.76，保证客户端/服务端单实例解析。
+    const zodDir = fileURLToPath(new URL('./node_modules/zod', import.meta.url));
+    config.resolve.alias = { ...config.resolve.alias, zod$: zodDir };
     if (nextRuntime === 'edge') {
       // instrumentation.ts 的 edge 分支运行时直接 return，但 bundler 仍会解析动态 import；
       // 替换成 no-op 单例，避免 Node 原生依赖进入 Edge 编译。

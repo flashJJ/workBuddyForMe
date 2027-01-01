@@ -7,5 +7,7 @@ export default defineConfig({
   clean: true,
   dts: false,
   outExtension: ({ format }) => ({ js: format === 'cjs' ? '.cjs' : '.mjs' }),
-  external: [/^@wbfm\//],
+  // v7.70 ARC-05：zod 是纯 JS 依赖，外置后由宿主（webpack/Node）单实例解析，
+  // 避免每个 workspace 包各内联一份 Zod runtime（客户端曾出现 3 份，约 170KB）。
+  external: [/^@wbfm\//, 'zod'],
 });

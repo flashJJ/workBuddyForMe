@@ -86,6 +86,14 @@ function assertStandaloneTrace() {
   process.exitCode = 1;
 }
 
+/** v7.70 ARC-05：构建后运行时去重/包体预算门禁（dist 内联 zod、客户端重复 Zod runtime） */
+function assertRuntimeDedupe() {
+  const script = path.resolve(webDir, '../../scripts/check-runtime-dedupe.mjs');
+  const result = spawnSync(process.execPath, [script], { cwd: webDir, stdio: 'inherit' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
+}
+
 try {
   const result = spawnSync(process.execPath, [nextBin, 'build'], {
     cwd: webDir,
@@ -103,6 +111,7 @@ try {
     process.exitCode = result.status ?? 1;
   } else {
     assertStandaloneTrace();
+    assertRuntimeDedupe();
   }
 } finally {
   for (const { file, content } of managedTypeFiles) {

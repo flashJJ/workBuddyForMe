@@ -31,5 +31,6 @@ export default defineConfig({
     /^@napi-rs\/canvas$/,
     /^tesseract\.js$/,
     'ws',
+    'zod',
   ],
 });

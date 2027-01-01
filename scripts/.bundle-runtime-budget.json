@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "note": "v7.70 ARC-05：客户端运行时去重/包体预算（构建后门禁 check:runtime-dedupe；web build 包装器内强制执行）。maxBytes 为“包含该 runtime 的 chunk 总字节数”，不是 runtime 净字节。",
+  "runtimes": {
+    "zod": {
+      "maxChunks": 1,
+      "maxBytes": 98304,
+      "reviewBy": "7.73",
+      "reason": "zod 由宿主单实例解析（tsup external）；出现第 2 个 chunk 说明某包重新内联或版本/路径分叉，需回到 external 或收敛依赖"
+    }
+  }
+}
