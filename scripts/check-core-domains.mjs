@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { confirmManualUpdate } from './manual-update-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE_SRC = path.join(ROOT, 'packages', 'core', 'src');
@@ -303,6 +304,7 @@ function main() {
     return;
   }
   if (process.argv.includes('--update')) {
+    confirmManualUpdate({ script: 'scripts/check-core-domains.mjs', targets: [BASELINE_PATH] });
     const existing = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8')) : null;
     const { ranks: updateRanks } = loadLayerRanks();
     const existingExceptions = (existing?.exceptions ?? []).filter((entry) => edges.has(entry.edge));

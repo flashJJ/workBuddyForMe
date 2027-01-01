@@ -16,6 +16,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { confirmManualUpdate } from './manual-update-guard.mjs';
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_REL = 'scripts/.doc-links-baseline.json';
@@ -33,7 +34,7 @@ function parse(argv) {
       continue;
     }
     const key = token.slice(2);
-    if (key === 'update' || key === 'report' || key === 'json' || key === 'help') {
+    if (key === 'update' || key === 'confirm' || key === 'report' || key === 'json' || key === 'help') {
       args[key] = true;
       continue;
     }
@@ -151,7 +152,7 @@ function saveBaseline(root, current) {
 
 const args = parse(process.argv.slice(2));
 if (args.help) {
-  console.log('用法: node scripts/check-doc-links.mjs [--update] [--report] [--json] [--root <dir>]');
+  console.log('用法: node scripts/check-doc-links.mjs [--update [--confirm]] [--report] [--json] [--root <dir>]');
   process.exit(0);
 }
 const root = path.resolve(args.root || DEFAULT_ROOT);
@@ -183,6 +184,7 @@ if (args.report) {
 }
 
 if (args.update) {
+  confirmManualUpdate({ script: 'scripts/check-doc-links.mjs', targets: [path.join(root, BASELINE_REL)] });
   if (baseline) {
     const { added } = diffAgainstBaseline(scan.broken, baseline);
     if (added.length) {

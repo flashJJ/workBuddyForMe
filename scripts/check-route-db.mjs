@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { confirmManualUpdate } from './manual-update-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_REL = 'scripts/.route-db-baseline.json';
@@ -145,6 +146,7 @@ function main() {
   const { total, direct, internals } = scanRouteDb(root);
   const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
   if (process.argv.includes('--update')) {
+    confirmManualUpdate({ script: 'scripts/check-route-db.mjs', targets: [baselinePath] });
     const existing = fs.existsSync(baselinePath)
       ? new Map(
           (JSON.parse(fs.readFileSync(baselinePath, 'utf8')).routes ?? []).map((entry) => [entry.file, entry]),

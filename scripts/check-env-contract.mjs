@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isPublicMirror } from './public-mirror.mjs';
+import { confirmManualUpdate } from './manual-update-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTRACT_REL = 'scripts/.env-contract.json';
@@ -224,6 +225,7 @@ function main() {
   const { actual, referenced, files } = scanEnvAccess(root);
 
   if (process.argv.includes('--update')) {
+    confirmManualUpdate({ script: 'scripts/check-env-contract.mjs', targets: [contractPath] });
     const existing = new Map(contract.legacyReaders.map((entry) => [entry.file, entry]));
     const legacyReaders = [...actual.entries()]
       .filter(([file]) => !canonical.has(file))

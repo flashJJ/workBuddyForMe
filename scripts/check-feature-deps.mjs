@@ -23,6 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isPublicMirror } from './public-mirror.mjs';
+import { confirmManualUpdate } from './manual-update-guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOW_REL = 'scripts/.feature-deps-allow.json';
@@ -583,6 +584,7 @@ function main() {
     return;
   }
   if (process.argv.includes('--update')) {
+    confirmManualUpdate({ script: 'scripts/check-feature-deps.mjs', targets: [baselinePath] });
     const allowed = expandAllow(allow);
     const existing = fs.existsSync(baselinePath)
       ? new Map((JSON.parse(fs.readFileSync(baselinePath, 'utf8')).legacyPairs ?? []).map((entry) => [entry.pair, entry]))

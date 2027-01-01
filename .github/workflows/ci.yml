@@ -151,6 +151,10 @@ jobs:
         run: pnpm check
         timeout-minutes: 15
 
+      - name: 基线 reviewBy 续期提醒（只读，写入 Job Summary）
+        if: always()
+        run: node scripts/review-reminders.mjs >> "$GITHUB_STEP_SUMMARY"
+
       - name: RAG 基线评测（Promptfoo mock provider，8 个 fixture）
         run: pnpm eval:rag
         timeout-minutes: 10

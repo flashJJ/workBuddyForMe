@@ -106,7 +106,7 @@ test('v7.20 --update 拒绝基线外新增坏链', () => {
     baseline: { 'docs/a.md': ['./missing.md'] },
   });
   const before = fs.readFileSync(path.join(dir, 'scripts/.doc-links-baseline.json'), 'utf8');
-  const result = run(dir, '--update');
+  const result = run(dir, '--update', '--confirm');
   assert.notEqual(result.code, 0);
   assert.match(result.out, /拒绝更新基线/);
   assert.equal(fs.readFileSync(path.join(dir, 'scripts/.doc-links-baseline.json'), 'utf8'), before);
@@ -117,10 +117,10 @@ test('v7.20 --update 可下调已修复基线，缺失基线可初始化', () =>
     files: { 'docs/a.md': '# A\n\n[有效](./guide/b.md)\n' },
     baseline: { 'docs/a.md': ['./old-missing.md'] },
   });
-  const updated = run(dir, '--update');
+  const updated = run(dir, '--update', '--confirm');
   assert.equal(updated.code, 0);
   assert.deepEqual(readBaseline(dir), {});
   const initDir = fixture({ files: { 'docs/a.md': '# A\n\n[坏链](./missing.md)\n' }, baseline: null });
-  assert.equal(run(initDir, '--update').code, 0);
+  assert.equal(run(initDir, '--update', '--confirm').code, 0);
   assert.deepEqual(readBaseline(initDir), { 'docs/a.md': ['./missing.md'] });
 });

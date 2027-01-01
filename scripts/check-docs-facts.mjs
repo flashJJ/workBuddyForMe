@@ -117,6 +117,7 @@ export const REQUIRED_WORKFLOW_STEPS = {
     'quality-and-tests': [
       'pnpm audit:prod',
       'pnpm check',
+      'node scripts/review-reminders.mjs',
       'pnpm eval:rag',
       'pnpm test:eval',
       'pnpm test:scripts',

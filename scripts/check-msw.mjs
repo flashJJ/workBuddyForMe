@@ -13,6 +13,7 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { confirmManualUpdate } from './manual-update-guard.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BASELINE_PATH = join(ROOT, 'scripts', '.msw-baseline.json');
@@ -64,6 +65,7 @@ for (const dir of SCAN_DIRS) {
 }
 
 if (process.argv.includes('--update')) {
+  confirmManualUpdate({ script: 'scripts/check-msw.mjs', targets: [BASELINE_PATH] });
   writeFileSync(BASELINE_PATH, `${JSON.stringify(counts, null, 2)}\n`, 'utf8');
   console.log(`已更新基线：${Object.keys(counts).length} 个文件仍使用 stubGlobal('fetch')`);
   process.exit(0);
