@@ -18,7 +18,7 @@ interface RestoreFinalizeInput {
   db: ServiceDeps['db'];
   manifest: BackupManifest;
   files: Map<string, Buffer>;
-  binaries: Array<{ name: string; data: Buffer }>;
+  binaries: Array<{ name: string }>;
   tracksToRestore: BackupTrack[];
   skillsPayload: SkillsTrackPayload | null;
   imported: BackupCounts;

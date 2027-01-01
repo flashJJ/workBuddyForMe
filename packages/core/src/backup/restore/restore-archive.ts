@@ -24,12 +24,12 @@ export async function extractArchive(buf: Buffer, password?: string): Promise<{
 
 /** v2.33：加密容器先解密（未加密归档原样返回），再按 tar.gz 解包 */
 /** 解压上限：防 gzip 炸弹（单条 32MB / 整包 1GB / 条目数 10 万） */
-const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 1024 * 1024 * 1024;
-const MAX_ENTRIES = 100_000;
+export const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 1024 * 1024 * 1024;
+export const MAX_ENTRIES = 100_000;
 
 /** 归档条目名校验：恢复端落盘路径由条目名拼接，必须拒绝穿越与非法字符 */
-function assertSafeEntryName(name: string): void {
+export function assertSafeEntryName(name: string): void {
   if (!name) throw new ApiError('VALIDATION_ERROR', '归档存在空文件名条目');
   if (name.includes('\\')) throw new ApiError('VALIDATION_ERROR', `归档条目不允许反斜杠：${name}`);
   if (name.startsWith('/') || /^[a-z]:/i.test(name) || name.includes(':')) {

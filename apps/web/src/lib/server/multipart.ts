@@ -81,3 +81,10 @@ export async function readUploadForm(
     fields,
   };
 }
+
+/**
+ * 流式上传（备份恢复/预检等大文件）：file 部件边读边写入独立临时目录，不整包缓冲；
+ * 实现位于 upload/stream-multipart.ts，保留本入口便于路由统一从 multipart 导入。
+ */
+export type { UploadFormFileResult, UploadPartOnDisk } from './upload/stream-multipart';
+export { readUploadFormToFile } from './upload/stream-multipart';

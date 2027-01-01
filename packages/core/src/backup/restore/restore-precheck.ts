@@ -2,6 +2,9 @@
  * 备份恢复预检查（从 restore.ts 抽离）：读归档清单、判兼容性、汇总各轨条数与
  * 非致命提醒。不写库。
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   CURRENT_BACKUP_SCHEMA_VERSION,
   backupPrecheckSchema,
@@ -9,6 +12,8 @@ import {
   type BackupPrecheck,
 } from '@wbfm/shared/backup';
 import { extractArchiveFull } from './restore-archive';
+import { openArchiveToFile } from '../portability/archive-cipher';
+import { extractArchiveFile } from './stream/extract-archive-file';
 import { hasRedactedPlaceholder } from './restore-track-select';
 import { buildPrecheckVerification } from '../portability/restore-verification';
 import { chainInfoFromManifest } from '../portability/chain/chain-info';
@@ -57,7 +62,38 @@ export async function precheckBackup(
   archiveBuffer: Buffer,
   options: { password?: string } = {},
 ): Promise<BackupPrecheck> {
-  const { manifest, files, binaries } = await extractArchiveFull(archiveBuffer, options.password);
+  const extracted = await extractArchiveFull(archiveBuffer, options.password);
+  return precheckExtracted({
+    manifest: extracted.manifest,
+    files: extracted.files,
+    attachments: extracted.binaries,
+  });
+}
+
+/** v7.70 REL-06：从上传临时文件流式预检；附件正文只计数校验，不落盘、不驻留内存 */
+export async function precheckBackupFromFile(
+  archivePath: string,
+  options: { password?: string } = {},
+): Promise<BackupPrecheck> {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wbfm-precheck-'));
+  try {
+    const opened = await openArchiveToFile(
+      archivePath,
+      options.password,
+      path.join(tempDir, 'plain'),
+    );
+    return await precheckExtracted(await extractArchiveFile(opened.plainPath));
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+async function precheckExtracted(extracted: {
+  manifest: BackupManifest;
+  files: Map<string, Buffer>;
+  attachments: Array<{ name: string }>;
+}): Promise<BackupPrecheck> {
+  const { manifest, files, attachments } = extracted;
   const warnings: string[] = [];
 
   if (manifest.backupSchemaVersion > CURRENT_BACKUP_SCHEMA_VERSION) {
@@ -154,7 +190,7 @@ export async function precheckBackup(
     },
     warnings,
     // v2.33：预检为只读——写入/跳过为 0，但可提前提示归档内缺失的附件
-    verification: buildPrecheckVerification(m, files, binaries),
+    verification: buildPrecheckVerification(m, files, attachments),
     // v2.34：链信息供前端多选排序与连续性校验
     chain: chainInfoFromManifest(m),
   });

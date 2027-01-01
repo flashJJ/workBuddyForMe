@@ -21,7 +21,7 @@ export interface SkillsTrackPayload {
  * 附件落盘名必须是存储层生成的单层文件名（<id>.<ext>）。
  * 解包层已校验条目名，这里再做一次防御：任何跨层路径都拒绝写盘。
  */
-function assertSafeAttachmentName(fullName: string): string {
+export function assertSafeAttachmentName(fullName: string): string {
   const name = fullName.replace(/^attachments\//, '');
   const unsafe =
     !name ||

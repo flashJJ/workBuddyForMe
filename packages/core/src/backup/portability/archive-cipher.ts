@@ -7,6 +7,8 @@
  */
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { ApiError } from '@wbfm/shared/errors';
 
 const MAGIC = Buffer.from('WBFM-ENC1', 'ascii');
@@ -154,9 +156,29 @@ export function openArchive(archive: Buffer, password?: string): Buffer {
     throw invalidArchiveError();
   }
 
+  const { header, salt, iv } = parseEncryptionHeader(archive.subarray(headerStart, payloadStart));
+
+  const payload = archive.subarray(payloadStart);
+  const ciphertext = payload.subarray(0, payload.length - TAG_LENGTH);
+  const tag = payload.subarray(payload.length - TAG_LENGTH);
+  try {
+    const key = deriveKey(password, salt, header);
+    const decipher = createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  } catch {
+    throw invalidArchiveError();
+  }
+}
+
+function parseEncryptionHeader(raw: Buffer): {
+  header: EncryptionHeader;
+  salt: Buffer;
+  iv: Buffer;
+} {
   let header: EncryptionHeader;
   try {
-    const parsed = JSON.parse(archive.subarray(headerStart, payloadStart).toString('utf-8')) as unknown;
+    const parsed = JSON.parse(raw.toString('utf-8')) as unknown;
     if (
       typeof parsed !== 'object' ||
       parsed === null ||
@@ -169,7 +191,6 @@ export function openArchive(archive: Buffer, password?: string): Buffer {
   } catch {
     throw invalidArchiveError();
   }
-
   let salt: Buffer;
   let iv: Buffer;
   try {
@@ -179,16 +200,59 @@ export function openArchive(archive: Buffer, password?: string): Buffer {
     throw invalidArchiveError();
   }
   if (salt.length !== SALT_LENGTH || iv.length !== IV_LENGTH) throw invalidArchiveError();
+  return { header, salt, iv };
+}
 
-  const payload = archive.subarray(payloadStart);
-  const ciphertext = payload.subarray(0, payload.length - TAG_LENGTH);
-  const tag = payload.subarray(payload.length - TAG_LENGTH);
+export interface OpenedArchiveFile {
+  plainPath: string;
+  cleanup: () => void;
+}
+
+/**
+ * v7.70 REL-06：从磁盘流式打开归档。未加密文件原样返回；加密容器先流式解密
+ * 到 tempDir 中的临时 tar.gz，GCM tag 校验通过后才交给解压器，避免未认证明文进入恢复链路。
+ */
+export async function openArchiveToFile(
+  archivePath: string,
+  password: string | undefined,
+  tempDir: string,
+): Promise<OpenedArchiveFile> {
+  const size = fs.statSync(archivePath).size;
+  const headerStart = MAGIC.length + HEADER_LENGTH_BYTES;
+  const head = Buffer.alloc(headerStart);
+  const fd = fs.openSync(archivePath, 'r');
   try {
-    const key = deriveKey(password, salt, header);
-    const decipher = createDecipheriv('aes-256-gcm', key, iv);
+    const headRead = fs.readSync(fd, head, 0, Math.min(headerStart, size), 0);
+    if (headRead < MAGIC.length || !head.subarray(0, MAGIC.length).equals(MAGIC)) {
+      return { plainPath: archivePath, cleanup: () => {} };
+    }
+    if (!password) throw new ApiError('BACKUP_PASSWORD_REQUIRED', '归档已加密，请输入密码');
+    if (size < headerStart) throw invalidArchiveError();
+    const headerLength = head.readUInt32BE(MAGIC.length);
+    const payloadStart = headerStart + headerLength;
+    if (headerLength === 0 || payloadStart + TAG_LENGTH > size) throw invalidArchiveError();
+    const headerRaw = Buffer.alloc(headerLength);
+    const tag = Buffer.alloc(TAG_LENGTH);
+    const headerRead = fs.readSync(fd, headerRaw, 0, headerLength, headerStart);
+    const tagRead = fs.readSync(fd, tag, 0, TAG_LENGTH, size - TAG_LENGTH);
+    if (headerRead !== headerLength || tagRead !== TAG_LENGTH) throw invalidArchiveError();
+    const { header, salt, iv } = parseEncryptionHeader(headerRaw);
+    fs.mkdirSync(tempDir, { recursive: true });
+    const plainPath = path.join(tempDir, `plain-${randomBytes(8).toString('hex')}.tar.gz`);
+    const decipher = createDecipheriv('aes-256-gcm', deriveKey(password, salt, header), iv);
     decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-  } catch {
-    throw invalidArchiveError();
+    try {
+      await pipeline(
+        fs.createReadStream(archivePath, { start: payloadStart, end: size - TAG_LENGTH - 1 }),
+        decipher,
+        fs.createWriteStream(plainPath),
+      );
+    } catch {
+      fs.rmSync(plainPath, { force: true });
+      throw invalidArchiveError();
+    }
+    return { plainPath, cleanup: () => fs.rmSync(plainPath, { force: true }) };
+  } finally {
+    fs.closeSync(fd);
   }
 }

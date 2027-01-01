@@ -2,7 +2,7 @@
  * v2.33 M1：加密归档容器 + 导出/预检链路。
  * 断言：roundtrip、明文直通、缺密码/错密码/篡改分码、加密导出可被预检解开。
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import { ApiError } from '@wbfm/shared/errors';
 import {
   isEncryptedArchive,
   openArchive,
+  openArchiveToFile,
   sealArchive,
   sealArchiveToFile,
 } from '../portability/archive-cipher';
@@ -86,6 +87,36 @@ describe('archive-cipher（v2.33 M1）', () => {
   it('明文归档原样直通', () => {
     const plain = Buffer.from('not encrypted');
     expect(openArchive(plain)).toBe(plain);
+  });
+
+  it('openArchiveToFile：加密文件流式解密且 tag 校验通过才产出明文件；失败不留临时明文', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wbfm-open-stream-'));
+    try {
+      const sealedPath = join(dir, 'sealed.enc');
+      const plain = Buffer.from('disk secret payload '.repeat(4096));
+      writeFileSync(sealedPath, sealArchive(plain, PASSWORD));
+
+      const opened = await openArchiveToFile(sealedPath, PASSWORD, join(dir, 'plain'));
+      expect(opened.plainPath).not.toBe(sealedPath);
+      expect(readFileSync(opened.plainPath).equals(plain)).toBe(true);
+      opened.cleanup();
+      expect(existsSync(opened.plainPath)).toBe(false);
+
+      await expectApiError(
+        () => openArchiveToFile(sealedPath, WRONG_PASSWORD, join(dir, 'bad')),
+        'BACKUP_PASSWORD_INVALID',
+      );
+      expect(existsSync(join(dir, 'bad')) && readdirSync(join(dir, 'bad')).length > 0).toBe(false);
+
+      const plainPath = join(dir, 'plain.tar.gz');
+      writeFileSync(plainPath, plain);
+      const passthrough = await openArchiveToFile(plainPath, undefined, join(dir, 'unused'));
+      expect(passthrough.plainPath).toBe(plainPath);
+      passthrough.cleanup();
+      expect(existsSync(plainPath)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('缺密码 / 错密码 / 篡改分别给出明确错误码', async () => {

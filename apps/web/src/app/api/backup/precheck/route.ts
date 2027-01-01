@@ -1,9 +1,9 @@
 import { backupPasswordSchema } from '@wbfm/shared/backup';
 import { ApiError } from '@wbfm/shared/errors';
-import { BACKUP_MAX_ARCHIVE_BYTES, precheckBackup } from '@wbfm/core/backup';
+import { BACKUP_MAX_ARCHIVE_BYTES, precheckBackupFromFile } from '@wbfm/core/backup';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
-import { readUploadForm } from '@/lib/server/multipart';
+import { readUploadFormToFile } from '@/lib/server/multipart';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,12 +17,18 @@ function parsePassword(raw: string | undefined): string | undefined {
 
 /**
  * POST /api/backup/precheck — v2.32：只读预检。
- * 上传 tar.gz 归档后只解析 manifest 与轨道文件，不写库、不落盘解压目录。
+ * v7.70 REL-06：上传流式写临时文件，归档边解密/解压边校验，附件正文只计数不落盘、不驻留内存。
  * v2.33：加密归档需附带 password 字段。
  */
 export const POST = defineRoute(async ({ request }) => {
-  const { file, fields } = await readUploadForm(request, BACKUP_MAX_ARCHIVE_BYTES);
-  const password = parsePassword(fields.password);
-  const precheck = await precheckBackup(Buffer.from(file.buffer), { password });
-  return jsonOk(precheck);
+  const upload = await readUploadFormToFile(request, BACKUP_MAX_ARCHIVE_BYTES, {
+    tempPrefix: 'wbfm-precheck-upload-',
+  });
+  try {
+    const password = parsePassword(upload.fields.password);
+    const precheck = await precheckBackupFromFile(upload.file.filePath, { password });
+    return jsonOk(precheck);
+  } finally {
+    upload.cleanup();
+  }
 });
