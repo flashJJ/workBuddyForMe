@@ -9,5 +9,6 @@ describe('lifecycle 迁移兼容（ARC-01/02）', () => {
     expect(legacy.purgeMcpServerReferences).toBe(canonical.purgeMcpServerReferences);
     expect(legacy.purgeSkillReferences).toBe(canonical.purgeSkillReferences);
     expect(legacy.repairDanglingBindings).toBe(canonical.repairDanglingBindings);
+    expect(legacy.summarizeSelfData).toBe(canonical.summarizeSelfData);
   });
 });

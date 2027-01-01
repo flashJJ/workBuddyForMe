@@ -104,6 +104,7 @@ export const zhAudit = {
     debug_tool_executed: '调试台执行',
     capability_installed: '能力包安装',
     capability_install_failed: '能力包安装失败',
+    vrm_avatar_deleted: 'VRM 形象删除',
   },
   actors: {
     user: '用户',
@@ -222,6 +223,7 @@ export const enAudit = {
     debug_tool_executed: 'Debug tool executed',
     capability_installed: 'Capability installed',
     capability_install_failed: 'Capability install failed',
+    vrm_avatar_deleted: 'VRM avatar deleted',
   },
   actors: {
     user: 'User',

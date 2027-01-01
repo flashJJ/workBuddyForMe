@@ -55,4 +55,5 @@ export const AUDIT_KIND_KEYS: Record<AuditEventKind, MessageKey> = {
   debug_tool_executed: 'audit.kinds.debug_tool_executed',
   capability_installed: 'audit.kinds.capability_installed',
   capability_install_failed: 'audit.kinds.capability_install_failed',
+  vrm_avatar_deleted: 'audit.kinds.vrm_avatar_deleted',
 };

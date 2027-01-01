@@ -68,6 +68,8 @@ export const AUDIT_EVENT_KINDS = [
   'capability_installed',
   // v7.70 SEC-02：能力包安装失败审计（校验/确认/落库失败；不落包正文）
   'capability_install_failed',
+  // v7.70 ARC-01：VRM 删除审计（默认保留自我域数据；记录保留条数供追溯不可达数据）
+  'vrm_avatar_deleted',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

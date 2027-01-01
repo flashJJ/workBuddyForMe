@@ -9,7 +9,14 @@ import type { Database } from 'better-sqlite3';
 import { createSettingsRepository } from '@wbfm/database';
 import { patchVoiceSettings, readVoiceSettings } from '../../voice/voice-settings';
 import { purgeCharacterVoiceProfile } from '../../voice/character/profiles-service';
+import { summarizeSelfData, type SelfDataSummary } from '../lifecycle/self-data';
 import { sniffVrm, extractVrmMeta } from './vrm-sniff';
+
+/** 删除结果：保留的自我域数据快照（当前策略为保留 + 提示 + 审计，不自动清理） */
+export interface VrmAvatarDeleteResult {
+  selfKey: string;
+  retainedSelfData: SelfDataSummary;
+}
 
 /** VRM 形象记录（数据库行） */
 interface VrmAvatarRow {
@@ -134,11 +141,12 @@ export function createVrmAvatarService(db: Database) {
     },
 
     /** 删除记录并回收文件；若正被语音/桌宠使用则回落到默认形象 */
-    delete(id: string): void {
+    delete(id: string): VrmAvatarDeleteResult {
       const avatar = this.get(id);
       if (!avatar) throw ApiError.notFound('VRM 形象', id);
       const settings = createSettingsRepository(db);
       const avatarModelId = `vrm:${avatar.fileRef}`;
+      const retainedSelfData = summarizeSelfData(db, avatarModelId);
       // v7.70 ARC-01：记录删除、声音卡清理、当前形象回落同事务，避免中途失败留下悬空引用。
       db.transaction(() => {
         deleteStmt.run(id);
@@ -149,6 +157,7 @@ export function createVrmAvatarService(db: Database) {
       }).immediate();
       // 文件删除放在提交之后：数据库回滚时不会出现“行还在、文件没了”。
       rmSync(join(dir, avatar.fileRef), { force: true });
+      return { selfKey: avatarModelId, retainedSelfData };
     },
 
     /** 读取文件字节（供 API 流式返回） */

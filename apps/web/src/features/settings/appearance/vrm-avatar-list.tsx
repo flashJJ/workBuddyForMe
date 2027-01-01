@@ -20,6 +20,11 @@ const VOICE_GROUPS = [
   { key: 'zh-male', labelKey: 'voice.vrmVoice.chineseMaleGroup' },
 ] as const;
 
+interface VrmAvatarDeleteResponse {
+  deleted: boolean;
+  retainedSelfData?: { total: number };
+}
+
 /** 已导入 VRM 列表管理：删除 + Kokoro 声线绑定/试听 */
 export function VrmAvatarList() {
   const { t } = useI18n();
@@ -33,9 +38,12 @@ export function VrmAvatarList() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiDelete(`/api/vrm-avatars/${id}`),
-    onSuccess: () => {
+    mutationFn: (id: string) => apiDelete<VrmAvatarDeleteResponse>(`/api/vrm-avatars/${id}`),
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: ['vrm-avatars'] });
+      if ((result?.retainedSelfData?.total ?? 0) > 0) {
+        toast.success(t('avatar.vrm.deleteRetained', { count: result.retainedSelfData!.total }));
+      }
     },
   });
 

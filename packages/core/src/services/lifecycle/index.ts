@@ -6,3 +6,9 @@ export {
 } from './references';
 export { purgeMcpServerReferences, purgeSkillReferences } from './capability-references';
 export { repairDanglingBindings, type RepairBindingsResult } from './repair';
+export {
+  SELF_DATA_TABLES,
+  summarizeSelfData,
+  type SelfDataSummary,
+  type SelfDataTable,
+} from './self-data';

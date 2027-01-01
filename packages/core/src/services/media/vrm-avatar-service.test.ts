@@ -126,6 +126,36 @@ describe('vrm-avatar-service', () => {
     svc.delete(avatar.id);
     expect(readCharacterVoiceProfile(settings, key)).toBeNull();
   });
+
+  it('v7.70 ARC-01：删除 VRM 默认保留自我域数据，返回保留快照供提示/审计', () => {
+    const avatar = svc.importAvatar({ filename: 'self-data.vrm', buffer: buildFakeVrm() });
+    const key = `vrm:${avatar.fileRef}`;
+    db.prepare(
+      `INSERT INTO avatar_selves(self_key, display_name, narrative, created_at, updated_at)
+       VALUES (?, '小菲', '', '2027-01-01', '2027-01-01')`,
+    ).run(key);
+    db.prepare(
+      `INSERT INTO avatar_self_memories(self_key, kind, content, source, created_at, updated_at)
+       VALUES (?, 'experience', '记得那天', 'test', '2027-01-01', '2027-01-01')`,
+    ).run(key);
+    db.prepare(
+      `INSERT INTO avatar_self_desires(self_key, kind, content, source, created_at, updated_at)
+       VALUES ('vrm:other', 'wish', '另一形象的心愿', 'test', '2027-01-01', '2027-01-01')`,
+    ).run();
+
+    const result = svc.delete(avatar.id);
+
+    expect(result.selfKey).toBe(key);
+    expect(result.retainedSelfData).toEqual({
+      total: 2,
+      counts: { avatar_selves: 1, avatar_self_memories: 1 },
+    });
+    expect(svc.get(avatar.id)).toBeNull();
+    expect((db.prepare('SELECT COUNT(*) AS n FROM avatar_selves WHERE self_key = ?').get(key) as { n: number }).n).toBe(1);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM avatar_self_memories WHERE self_key = ?').get(key) as { n: number }).n).toBe(1);
+    // 其他形象的数据不受影响；默认策略不执行任何删除
+    expect((db.prepare('SELECT COUNT(*) AS n FROM avatar_self_desires').get() as { n: number }).n).toBe(1);
+  });
 });
 
 function buildFakeVrm(): Uint8Array {

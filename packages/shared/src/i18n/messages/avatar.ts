@@ -38,7 +38,9 @@ export const zhAvatar = {
     disclaimerConfirm: '我已阅读并同意上述声明',
     importSuccess: '导入成功：{name}',
     importFailed: '导入失败：{message}',
-    deleteConfirm: '确定删除已导入的 VRM 模型「{name}」？删除后不可恢复。',
+    deleteConfirm:
+      '确定删除已导入的 VRM 模型「{name}」？与该形象关联的她的自我数据（档案、记忆、心愿、反思、情感与关系）会保留在数据库中，但删除后无法再访问；模型文件删除后不可恢复。',
+    deleteRetained: '模型已删除；{count} 条她的自我数据已保留，但后续无法再访问。',
     empty: '暂无已导入的 VRM 模型',
     unsupportedType: '仅支持 .vrm 文件',
     tooLarge: '文件超过 60MB 上限',
@@ -127,7 +129,9 @@ export const enAvatar = {
     disclaimerConfirm: 'I have read and agree to the above terms',
     importSuccess: 'Imported: {name}',
     importFailed: 'Import failed: {message}',
-    deleteConfirm: 'Delete imported VRM model "{name}"? This cannot be undone.',
+    deleteConfirm:
+      'Delete imported VRM model "{name}"? Her self data (profile, memories, desires, reflections, emotions and relationships) will remain in the database but become inaccessible afterwards. The model file cannot be recovered after deletion.',
+    deleteRetained: 'Model deleted; {count} self-data records were retained but can no longer be accessed.',
     empty: 'No imported VRM models yet',
     unsupportedType: 'Only .vrm files are supported',
     tooLarge: 'File exceeds 60MB limit',
