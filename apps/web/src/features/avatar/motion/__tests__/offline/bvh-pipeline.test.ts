@@ -2,7 +2,15 @@ import { createRequire } from 'node:module';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMAnimationLoaderPlugin } from '@pixiv/three-vrm-animation';
 import { describe, expect, it } from 'vitest';
-import { BVH, lastQuat, lastVec3, withFrames, withHipsYaw } from './bvh-fixtures';
+import {
+  BVH,
+  lastQuat,
+  lastVec3,
+  withFrames,
+  withHipsYaw,
+  type ParsedBvh,
+  type VrmaAnimationJson,
+} from './bvh-fixtures';
 
 const require = createRequire(import.meta.url);
 const {
@@ -12,13 +20,13 @@ const {
   toGlb,
 } = require('../../../../../../../../scripts/motion/bvh-to-vrma.mjs') as {
   buildVrma: (bvh: unknown, options?: Record<string, unknown>) => {
-    json: Record<string, any>;
+    json: VrmaAnimationJson;
     bin: Buffer;
     stats: { bones: number; frames: number; duration: number; unmapped: string[] };
   };
-  parseBvh: (text: string) => Record<string, any>;
-  readGlbJson: (buffer: Buffer) => Record<string, any>;
-  toGlb: (json: Record<string, unknown>, bin: Buffer) => Buffer;
+  parseBvh: (text: string) => ParsedBvh;
+  readGlbJson: (buffer: Buffer) => VrmaAnimationJson;
+  toGlb: (json: VrmaAnimationJson, bin: Buffer) => Buffer;
 };
 
 describe('离线 BVH → VRMA 管线', () => {
@@ -43,11 +51,11 @@ describe('离线 BVH → VRMA 管线', () => {
       'neck',
       'spine',
     ]);
-    expect(json.animations[0].channels.length).toBe(4);
+    expect(json.animations[0]!.channels.length).toBe(4);
 
     const glb = toGlb(json, bin);
     const roundTrip = readGlbJson(glb);
-    expect(roundTrip.animations[0].channels.length).toBe(4);
+    expect(roundTrip.animations[0]!.channels.length).toBe(4);
   });
 
   it('头骨第二帧的 Y 旋转写入正确四元数', () => {
@@ -55,13 +63,14 @@ describe('离线 BVH → VRMA 管线', () => {
     const { json, bin } = buildVrma(bvh);
     const extension = json.extensions.VRMC_vrm_animation;
     const headNode = extension.humanoid.humanBones.head.node;
-    const channel = json.animations[0].channels.find(
+    const channel = json.animations[0]!.channels.find(
       (item: { target: { node: number } }) => item.target.node === headNode,
     );
     expect(channel).toBeDefined();
-    const sampler = json.animations[0].samplers[channel.sampler];
-    const accessor = json.accessors[sampler.output];
-    const view = json.bufferViews[accessor.bufferView];
+    if (!channel) throw new Error('缺少头骨旋转通道');
+    const sampler = json.animations[0]!.samplers[channel.sampler]!;
+    const accessor = json.accessors[sampler.output]!;
+    const view = json.bufferViews[accessor.bufferView]!;
     const values = new Float32Array(
       bin.buffer,
       bin.byteOffset + view.byteOffset,
@@ -185,13 +194,21 @@ Frame Time: 0.0333333
     const buffer = glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer;
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
-    const gltf = await new Promise<Record<string, any>>((resolve, reject) => {
-      loader.parse(buffer, '', resolve, reject);
+    type LoadedGltf = {
+      userData: {
+        vrmAnimations: [
+          { humanoidTracks: { rotation: Map<string, unknown> }; duration: number },
+          ...Array<{ humanoidTracks: { rotation: Map<string, unknown> }; duration: number }>,
+        ];
+      };
+    };
+    const gltf = await new Promise<LoadedGltf>((resolve, reject) => {
+      loader.parse(buffer, '', (loaded) => resolve(loaded as unknown as LoadedGltf), reject);
     });
     const animations = gltf.userData.vrmAnimations;
     expect(animations).toHaveLength(1);
-    expect(animations[0].humanoidTracks.rotation.get('head')).toBeDefined();
-    expect(animations[0].duration).toBeCloseTo(1 / 30, 5);
+    expect(animations[0]!.humanoidTracks.rotation.get('head')).toBeDefined();
+    expect(animations[0]!.duration).toBeCloseTo(1 / 30, 5);
   });
 
   it('--fps 降采样并把时间轴归零', () => {
@@ -200,10 +217,11 @@ Frame Time: 0.0333333
     expect(stats.frames).toBe(30);
     expect(stats.duration).toBeCloseTo(1, 5);
     const headNode = json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node;
-    const channel = json.animations[0].channels.find(
+    const channel = json.animations[0]!.channels.find(
       (item: { target: { node: number } }) => item.target.node === headNode,
     );
-    const input = json.accessors[json.animations[0].samplers[channel.sampler].input];
+    if (!channel) throw new Error('缺少头骨旋转通道');
+    const input = json.accessors[json.animations[0]!.samplers[channel.sampler]!.input]!;
     expect(input.count).toBe(30);
     expect(input.min[0]).toBe(0);
     expect(input.max[0]).toBeCloseTo(29 / 30, 5);
@@ -227,12 +245,13 @@ Frame Time: 0.0333333
     expect(stats.frames).toBe(15);
     expect(stats.duration).toBeCloseTo(0.5, 5);
     const headNode = json.extensions.VRMC_vrm_animation.humanoid.humanBones.head.node;
-    const channel = json.animations[0].channels.find(
+    const channel = json.animations[0]!.channels.find(
       (item: { target: { node: number } }) => item.target.node === headNode,
     );
-    const sampler = json.animations[0].samplers[channel.sampler];
-    const accessor = json.accessors[sampler.output];
-    const view = json.bufferViews[accessor.bufferView];
+    if (!channel) throw new Error('缺少头骨旋转通道');
+    const sampler = json.animations[0]!.samplers[channel.sampler]!;
+    const accessor = json.accessors[sampler.output]!;
+    const view = json.bufferViews[accessor.bufferView]!;
     const values = new Float32Array(
       bin.buffer,
       bin.byteOffset + view.byteOffset,

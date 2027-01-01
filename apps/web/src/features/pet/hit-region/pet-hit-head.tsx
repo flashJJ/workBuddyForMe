@@ -5,7 +5,7 @@ import type { WbfmPetBridge } from '@wbfm/shared/pet';
 import type { InteractionEvent } from '@wbfm/shared/schemas';
 import type { Live2dController } from '@/features/avatar';
 import { useI18n } from '@/lib/i18n/use-i18n';
-import { useRaisedGesture } from '../stage/use-pet-raised';
+import { useRaisedGesture, type PetInteractionController } from '../stage/use-pet-raised';
 import { usePetDragLifecycle } from '../stage/interaction/use-pet-drag-lifecycle';
 import {
   DRAG_THRESHOLD_PX,
@@ -73,7 +73,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         pressMovedRef.current = false;
         bridgeActiveRef.current = false;
         longPressFiredRef.current = false; raised.reset(); // 重置长按标记
-        (controllerRef.current as any)?.startInteraction?.('head-touch');
+        (controllerRef.current as unknown as PetInteractionController | null)?.startInteraction?.('head-touch');
         if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
         longPressTimerRef.current = setTimeout(() => {
           if (!pressMovedRef.current && !bridgeActiveRef.current) {
@@ -90,7 +90,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         //（表现：鼠标一靠近桌宠就被挪走、怎么追都追不上）。
         if (e.buttons === 0) {
           if (bridgeActiveRef.current) drag.finish('cancel');
-          else (controllerRef.current as any)?.endInteraction?.();
+          else (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
           raised.release();
           pointerDownRef.current = pressMovedRef.current = false;
           pointerIdRef.current = null; gate.release();
@@ -114,7 +114,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
           if (!bridgeActiveRef.current) {
             bridge?.dragBegin();
             drag.begin();
-            (controllerRef.current as any)?.endInteraction?.();
+            (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
           }
         }
         // 拖拽已激活 → 持续调 dragTo 更新位置
@@ -136,7 +136,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
         pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
-        (controllerRef.current as any)?.endInteraction?.();
+        (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
         if (bridgeActiveRef.current) drag.finish('end');
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
@@ -147,7 +147,7 @@ export function PetHitHead({ bridge, controllerRef, resolveAndDispatch, onDragBe
         if (!pointerDownRef.current || pointerIdRef.current !== e.pointerId) return;
         pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
-        (controllerRef.current as any)?.endInteraction?.();
+        (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
         if (bridgeActiveRef.current) drag.finish('cancel');
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);

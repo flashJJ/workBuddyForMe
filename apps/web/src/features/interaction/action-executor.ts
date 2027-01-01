@@ -2,7 +2,7 @@
 
 import type { ActionChain, InteractionAction, InteractionKind } from '@wbfm/shared/schemas';
 import { pickPetLine } from '@wbfm/shared/schemas';
-import type { TouchControllerLike } from '@/features/avatar';
+import type { ExpressionTag, TouchControllerLike } from '@/features/avatar';
 
 /**
  * 动作执行器——把 ActionChain 里每种 action 类型路由到具体执行者。
@@ -16,10 +16,10 @@ import type { TouchControllerLike } from '@/features/avatar';
 export interface ControllerLike extends Partial<TouchControllerLike> {
   startInteraction?(kind: InteractionKind): void;
   endInteraction?(kind?: InteractionKind): void;
-  flashExpression(tag: any, durationMs: number): void;
+  flashExpression(tag: ExpressionTag, durationMs: number): void;
   playSquash?(): void;
   tap?(intensity?: number): void;
-  setExpression?(tag: any): void;
+  setExpression?(tag: ExpressionTag): void;
 }
 
 export type SubtitleFn = (i18nKey: string, durationMs?: number) => void;

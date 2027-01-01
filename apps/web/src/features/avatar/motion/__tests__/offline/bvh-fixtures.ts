@@ -43,17 +43,66 @@ export function withHipsYaw(count: number, frameTime: number): string {
   return `${header}MOTION\nFrames: ${count}\nFrame Time: ${frameTime}\n${rows.join('\n')}\n`;
 }
 
-type VrmaResult = { json: Record<string, any>; bin: Buffer };
+export interface ParsedBvh {
+  allJoints: string[];
+  frames: number[][];
+  channelsPerFrame: number;
+  frameTime: number;
+}
 
-/** 读取某个骨骼最后一条采样四元数 */
+export interface HumanBone {
+  node: number;
+  path?: string;
+}
+
+export interface VrmaAnimationJson {
+  extensionsUsed: string[];
+  extensions: {
+    VRMC_vrm_animation: {
+      specVersion: string;
+      humanoid: {
+        humanBones: {
+          head: HumanBone;
+          hips: HumanBone;
+          neck: HumanBone;
+          spine: HumanBone;
+          chest: HumanBone;
+          [key: string]: HumanBone;
+        };
+      };
+    };
+  };
+  animations: [
+    {
+      channels: [
+        { target: { node: number; path?: string }; sampler: number },
+        ...Array<{ target: { node: number; path?: string }; sampler: number }>,
+      ];
+      samplers: [{ input: number; output: number }, ...Array<{ input: number; output: number }>];
+    },
+    ...Array<{
+      channels: Array<{ target: { node: number; path?: string }; sampler: number }>;
+      samplers: Array<{ input: number; output: number }>;
+    }>,
+  ];
+  accessors: [
+    { bufferView: number; count: number; min: number[]; max: number[] },
+    ...Array<{ bufferView: number; count: number; min: number[]; max: number[] }>,
+  ];
+  bufferViews: [{ byteOffset: number }, ...Array<{ byteOffset: number }>];
+}
+
+export type VrmaResult = { json: VrmaAnimationJson; bin: Buffer };
+
+/** 读取某个骨骼最后一条采样四元数（VRMA 结构由构建器保证，测试内用非空断言） */
 export function lastQuat(result: VrmaResult, bone: string): number[] {
   const { json, bin } = result;
-  const node = json.extensions.VRMC_vrm_animation.humanoid.humanBones[bone].node;
-  const channel = json.animations[0].channels.find(
-    (item: { target: { node: number } }) => item.target.node === node,
-  );
-  const accessor = json.accessors[json.animations[0].samplers[channel.sampler].output];
-  const view = json.bufferViews[accessor.bufferView];
+  const node = json.extensions.VRMC_vrm_animation.humanoid.humanBones[bone]!.node;
+  const animation = json.animations[0]!;
+  const channel = animation.channels.find((item) => item.target.node === node);
+  if (!channel) throw new Error(`缺少 ${bone} 的旋转轨道`);
+  const accessor = json.accessors[animation.samplers[channel.sampler]!.output]!;
+  const view = json.bufferViews[accessor.bufferView]!;
   const values = new Float32Array(bin.buffer, bin.byteOffset + view.byteOffset, accessor.count * 4);
   return Array.from(values.slice(values.length - 4));
 }
@@ -61,14 +110,14 @@ export function lastQuat(result: VrmaResult, bone: string): number[] {
 /** 读取某个骨骼最后一条平移采样（没有平移轨道时返回 null） */
 export function lastVec3(result: VrmaResult, bone: string): number[] | null {
   const { json, bin } = result;
-  const node = json.extensions.VRMC_vrm_animation.humanoid.humanBones[bone].node;
-  const channel = json.animations[0].channels.find(
-    (item: { target: { node: number; path: string } }) =>
-      item.target.node === node && item.target.path === 'translation',
+  const node = json.extensions.VRMC_vrm_animation.humanoid.humanBones[bone]!.node;
+  const animation = json.animations[0]!;
+  const channel = animation.channels.find(
+    (item) => item.target.node === node && item.target.path === 'translation',
   );
   if (!channel) return null;
-  const accessor = json.accessors[json.animations[0].samplers[channel.sampler].output];
-  const view = json.bufferViews[accessor.bufferView];
+  const accessor = json.accessors[animation.samplers[channel.sampler]!.output]!;
+  const view = json.bufferViews[accessor.bufferView]!;
   const values = new Float32Array(bin.buffer, bin.byteOffset + view.byteOffset, accessor.count * 3);
   return Array.from(values.slice(values.length - 3));
 }

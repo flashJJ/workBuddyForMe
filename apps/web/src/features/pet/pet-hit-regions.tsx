@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useRaisedGesture } from './stage/use-pet-raised';
+import { useRaisedGesture, type PetInteractionController } from './stage/use-pet-raised';
 import { usePetDragLifecycle } from './stage/interaction/use-pet-drag-lifecycle';
 import {
   BODY_HIT_STYLE,
@@ -57,7 +57,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         pressMovedRef.current = false;
         bridgeActiveRef.current = false;
         longPressFiredRef.current = false; raised.reset();
-        (controllerRef.current as any)?.startInteraction?.('body-touch');
+        (controllerRef.current as unknown as PetInteractionController | null)?.startInteraction?.('body-touch');
         longPressTimerRef.current = setTimeout(() => {
           if (!pressMovedRef.current) {
             longPressFiredRef.current = true;
@@ -73,7 +73,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         //（表现：鼠标一靠近桌宠就被挪走、怎么追都追不上）。
         if (e.buttons === 0) {
           if (bridgeActiveRef.current) drag.finish('cancel');
-          else (controllerRef.current as any)?.endInteraction?.();
+          else (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
           raised.release();
           pointerDownRef.current = pressMovedRef.current = false;
           pointerIdRef.current = null; gate.release();
@@ -97,7 +97,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
             bridge?.dragBegin();
             drag.begin();
             // 进入拖拽模式 → 取消 body-touch 交互状态
-            (controllerRef.current as any)?.endInteraction?.();
+            (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
           }
         }
         // 拖拽已激活 → 持续调 dragTo 更新位置（无 dragTo 就不会移动）
@@ -138,7 +138,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
         if (bridgeActiveRef.current) drag.finish('end');
-        else (controllerRef.current as any)?.endInteraction?.();
+        else (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
           longPressTimerRef.current = null;
@@ -149,7 +149,7 @@ export function PetHitBody({ bridge, controllerRef, resolveAndDispatch, onDragBe
         pointerIdRef.current = null; gate.release();
         pointerDownRef.current = false; raised.release();
         if (bridgeActiveRef.current) drag.finish('cancel');
-        (controllerRef.current as any)?.endInteraction?.();
+        (controllerRef.current as unknown as PetInteractionController | null)?.endInteraction?.();
         if (longPressTimerRef.current) {
           clearTimeout(longPressTimerRef.current);
           longPressTimerRef.current = null;

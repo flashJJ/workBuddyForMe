@@ -110,7 +110,8 @@ export function usePetStageInteraction(
     voiceActive: voiceState !== 'idle',
     sleeping,
     faceAway,
-    getHasTapClip: () => Boolean((controllerRef.current as any)?.tapClip),
+    getHasTapClip: () =>
+      Boolean((controllerRef.current as unknown as { tapClip?: unknown } | null)?.tapClip),
     onVoiceStart: () => applyTakeover('voice'),
     onAvailabilityEnter: (source) => applyTakeover(
       availabilityPreemptSource(source, { sleeping, quiet, dnd: inDnd }),

@@ -27,6 +27,19 @@ const META = {
   camera: { fov: 35, position: { x: 0, y: 1, z: 3 } },
 };
 
+interface PoseSnapshot {
+  frames: Array<{ t: number; seq: number; prop: string | null }>;
+  events: Array<{
+    kind: string;
+    detail?: {
+      fromFit?: boolean;
+      before?: { maxBaseRest: number };
+      after?: { maxBaseRest: number };
+    };
+  }>;
+  rest: { rightIndexProximal: number[] };
+}
+
 describe('VrmPoseTrace ring buffer', () => {
   it('disabled by default: no frames/events and capture still runs', () => {
     const { trace, skeleton } = setup();
@@ -45,12 +58,12 @@ describe('VrmPoseTrace ring buffer', () => {
     trace.event('prop:detach', { id: 'umbrella' });
     trace.event('prop:attach-mounted', { id: 'umbrella' });
 
-    const data = trace.snapshot() as any;
+    const data = trace.snapshot() as unknown as PoseSnapshot;
     expect(data.frames).toHaveLength(3);
-    expect(data.frames.map((frame: any) => frame.t)).toEqual([2, 3, 4]);
-    expect(data.frames.map((frame: any) => frame.seq)).toEqual([3, 4, 5]);
+    expect(data.frames.map((frame) => frame.t)).toEqual([2, 3, 4]);
+    expect(data.frames.map((frame) => frame.seq)).toEqual([3, 4, 5]);
     expect(data.events).toHaveLength(2);
-    expect(data.events.map((event: any) => event.kind)).toEqual(['prop:detach', 'prop:attach-mounted']);
+    expect(data.events.map((event) => event.kind)).toEqual(['prop:detach', 'prop:attach-mounted']);
     expect(data.rest.rightIndexProximal).toHaveLength(4);
     expect(JSON.parse(JSON.stringify(data))).toBeTruthy();
   });
@@ -64,14 +77,14 @@ describe('VrmPoseTrace ring buffer', () => {
     trace.sample({ ...META, behavior: 'behavior.bow', prop: 'pose.hold-umbrella', hand: 'right' });
     trace.sample({ ...META, behavior: null, prop: null, hand: null });
 
-    const data = trace.snapshot() as any;
-    const capture = data.events.find((event: any) => event.kind === 'fit:capture-base');
-    expect(capture.detail.fromFit).toBe(true);
-    expect(capture.detail.before.maxBaseRest).toBeLessThan(1e-6);
-    expect(capture.detail.after.maxBaseRest).toBeGreaterThan(0.9);
-    expect(data.events.some((event: any) => event.kind === 'behavior:start')).toBe(true);
-    expect(data.events.some((event: any) => event.kind === 'behavior:stop')).toBe(true);
-    expect(data.events.some((event: any) => event.kind === 'prop:start')).toBe(true);
-    expect(data.frames.at(-1).prop).toBeNull();
+    const data = trace.snapshot() as unknown as PoseSnapshot;
+    const capture = data.events.find((event) => event.kind === 'fit:capture-base');
+    expect(capture?.detail?.fromFit).toBe(true);
+    expect(capture?.detail?.before?.maxBaseRest).toBeLessThan(1e-6);
+    expect(capture?.detail?.after?.maxBaseRest).toBeGreaterThan(0.9);
+    expect(data.events.some((event) => event.kind === 'behavior:start')).toBe(true);
+    expect(data.events.some((event) => event.kind === 'behavior:stop')).toBe(true);
+    expect(data.events.some((event) => event.kind === 'prop:start')).toBe(true);
+    expect(data.frames.at(-1)?.prop).toBeNull();
   });
 });

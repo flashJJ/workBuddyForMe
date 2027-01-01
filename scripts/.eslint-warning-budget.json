@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "ENG-05：ESLint warning 预算只减不增。每个 workspace 包 package.json 的 lint 脚本必须带 --max-warnings <预算>，且取值与本文件一致；收紧 warning 后同步下调，提高预算须评审说明。pnpm check:eslint-budget 校验脚本与本文件一致并覆盖全部 workspace 包。2027-01-01 首版合计 124（web 68 / core 38 / shared 8 / desktop 5 / database 4 / ai 1 / 其余 4 包 0）；本轮清理 web 23 条 unused-vars/no-img。2027-01-02 ENG-05 第二批：清零 core 38 / shared 8 / desktop 5 / database 4 / ai 1（unused-vars 47 条 + core/ai 显式 any 9 条，共 69 条告警点），合计 124→68；仅剩 web 68（no-explicit-any 44 / react-hooks/exhaustive-deps 24）。",
+  "note": "ENG-05：ESLint warning 预算只减不增。每个 workspace 包 package.json 的 lint 脚本必须带 --max-warnings <预算>，且取值与本文件一致；收紧 warning 后同步下调，提高预算须评审说明。pnpm check:eslint-budget 校验脚本与本文件一致并覆盖全部 workspace 包。2027-01-01 首版合计 124（web 68 / core 38 / shared 8 / desktop 5 / database 4 / ai 1 / 其余 4 包 0）；本轮清理 web 23 条 unused-vars/no-img。2027-01-02 ENG-05 第二批：清零 core 38 / shared 8 / desktop 5 / database 4 / ai 1（unused-vars 47 条 + core/ai 显式 any 9 条，共 69 条告警点），合计 124→68；仅剩 web 68（no-explicit-any 44 / react-hooks/exhaustive-deps 24）。2027-01-02 ENG-05 第三批：清零 web 44 条 no-explicit-any（bvh 测试夹具显式 VRMA 类型；vrm-debug 内部状态只读接口；桌宠/交互用结构化 PetInteractionController；action-executor 使用 ExpressionTag），合计 68→23；仅剩 web 23 条 react-hooks/exhaustive-deps（下一批）。",
   "packages": {
     "@wbfm/ai": 0,
     "@wbfm/config": 0,
@@ -11,6 +11,6 @@
     "@wbfm/sandbox": 0,
     "@wbfm/shared": 0,
     "@wbfm/voice": 0,
-    "@wbfm/web": 68
+    "@wbfm/web": 23
   }
 }

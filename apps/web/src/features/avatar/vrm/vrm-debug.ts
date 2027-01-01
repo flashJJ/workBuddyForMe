@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 import type { VrmController } from './vrm-controller';
 import type { VrmFitResult } from './vrm-fit';
-import { setBehaviorDebugSource } from '../animation/observability';
+import {
+  setBehaviorDebugSource,
+  type BehaviorDebugSnapshot,
+} from '../animation/observability';
 import type { VrmPoseTrace } from './vrm-pose-trace';
 import { setDevAttentionTarget } from '../performance/attention/dev-screen-store';
 
@@ -13,6 +16,25 @@ interface VrmResourceSnapshot {
   geometries: number;
   textures: number;
   programs: number;
+}
+
+/** 调试探针读取的控制器内部状态（私有字段的只读视图：显式形状替代 any 穿透） */
+interface VrmDebugInternal {
+  interaction?: { currentPhase?: unknown };
+  mixer?: {
+    idleClipName?: string | null;
+    poolSize?: number;
+    hasGesture?: boolean;
+    isHolding?: boolean;
+    currentClipName?: string | null;
+  };
+  pose?: {
+    scriptMotion?: string | null;
+    armIntentDebug?: unknown;
+    behaviorDebug?: BehaviorDebugSnapshot;
+  };
+  props?: { debug?: unknown };
+  frameDebug?: unknown;
 }
 
 /** dev 调试钩子（window.__vrmDebug）暴露的形状 */
@@ -98,27 +120,31 @@ export function installVrmDebugProbe(
       }).__petDirectiveDebug;
       return api?.snapshot() ?? null;
     },
-    state: () => ({
-      scale: vrm.scene.scale.toArray(),
-      pos: vrm.scene.position.toArray(),
-      cam: camera.position.toArray(),
-      host: [host.offsetWidth, host.offsetHeight],
-      phase: (controller as any)?.interaction?.currentPhase ?? null,
-      idle: (controller as any)?.mixer?.idleClipName ?? null,
-      poolSize: (controller as any)?.mixer?.poolSize ?? 0,
-      gesture: Boolean((controller as any)?.mixer?.hasGesture),
-      holding: Boolean((controller as any)?.mixer?.isHolding),
-      clip: (controller as any)?.mixer?.currentClipName ?? null,
-      scriptMotion: (controller as any)?.pose?.scriptMotion ?? null,
-      /** v6.1：本帧缺失手臂意图的姿势 id（null = 全部命中意图/执行器） */
-      armIntent: (controller as any)?.pose?.armIntentDebug ?? null,
-      props: (controller as any)?.props?.debug ?? null,
-      seat: controller.seatDebug,
-      frames: (controller as any)?.frameDebug ?? null,
-      faceAway: Boolean((controller as unknown as { faceAway?: boolean }).faceAway),
-      ambient: (controller as unknown as { ambient?: { debug?: unknown } }).ambient?.debug ?? null,
-      trace: controller.poseTrace.status(),
-    }),
+    state: () => {
+      const internal = controller as unknown as VrmDebugInternal;
+      return {
+        scale: vrm.scene.scale.toArray(),
+        pos: vrm.scene.position.toArray(),
+        cam: camera.position.toArray(),
+        host: [host.offsetWidth, host.offsetHeight],
+        phase: internal.interaction?.currentPhase ?? null,
+        idle: internal.mixer?.idleClipName ?? null,
+        poolSize: internal.mixer?.poolSize ?? 0,
+        gesture: Boolean(internal.mixer?.hasGesture),
+        holding: Boolean(internal.mixer?.isHolding),
+        clip: internal.mixer?.currentClipName ?? null,
+        scriptMotion: internal.pose?.scriptMotion ?? null,
+        /** v6.1：本帧缺失手臂意图的姿势 id（null = 全部命中意图/执行器） */
+        armIntent: internal.pose?.armIntentDebug ?? null,
+        props: internal.props?.debug ?? null,
+        seat: controller.seatDebug,
+        frames: internal.frameDebug ?? null,
+        faceAway: Boolean((controller as unknown as { faceAway?: boolean }).faceAway),
+        ambient:
+          (controller as unknown as { ambient?: { debug?: unknown } }).ambient?.debug ?? null,
+        trace: controller.poseTrace.status(),
+      };
+    },
   };
   (window as unknown as Record<string, unknown>).__vrmDebug = probe;
   // v6.18：多演员舞台同页并存时，__vrmDebug 只保留最后一个；All 供 CDP 逐个排查
@@ -129,7 +155,9 @@ export function installVrmDebugProbe(
     .then((mod) => mod.installLocomotionWorkbenchGlobal())
     .catch(() => { /* dev-only 步态工装入口加载失败不阻断调试探针 */ });
   // T1.8：__petDebug.behaviors 的数据源（预览面板复用同一快照）
-  setBehaviorDebugSource(() => (controller as any)?.pose?.behaviorDebug ?? null);
+  setBehaviorDebugSource(
+    () => (controller as unknown as VrmDebugInternal).pose?.behaviorDebug ?? null,
+  );
   return probe;
 }
 

@@ -45,14 +45,15 @@ describe('VrmDebugProbe trace export', () => {
     };
     expect(probe?.directives()).toMatchObject({ activities: [{ requestId: 'r1' }] });
     delete (window as unknown as { __petDirectiveDebug?: unknown }).__petDirectiveDebug;
-    expect((window as any).__vrmDebugAll).toHaveLength(1);
-    expect(((window as any).__vrmDebugAll[0] as VrmDebugProbe).trace).toBe(trace);
+    const win = window as unknown as { __vrmDebugAll?: VrmDebugProbe[] };
+    expect(win.__vrmDebugAll).toHaveLength(1);
+    expect(win.__vrmDebugAll?.[0]?.trace).toBe(trace);
 
     probe?.trace.enable();
     expect(probe?.trace.status()).toMatchObject({ enabled: true });
     expect(JSON.parse(JSON.stringify(probe?.trace.snapshot()))).toBeTruthy();
     removeVrmDebugProbe(probe);
-    expect((window as any).__vrmDebugAll).toHaveLength(0);
+    expect(win.__vrmDebugAll).toHaveLength(0);
   });
 
   it('spatialDebug 暴露头颈叠加与 lookAt 目标的只读快照', () => {

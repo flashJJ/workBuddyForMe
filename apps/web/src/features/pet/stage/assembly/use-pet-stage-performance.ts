@@ -9,7 +9,7 @@ import {
   useScriptDirector,
   type TriggerDecisionExtras,
 } from '@/features/avatar';
-import { ActionExecutor } from '@/features/interaction';
+import { ActionExecutor, type ControllerLike } from '@/features/interaction';
 import { usePetCompanion } from '../companion';
 import { usePetStageRuntime, usePetTypingReaction, usePetSelfExpression } from '../presence';
 import { usePetAmbientTalk } from '../use-pet-ambient-talk';
@@ -52,7 +52,7 @@ export function usePetStagePerformance(
   const executorRef = React.useRef<ActionExecutor | null>(null);
   React.useEffect(() => {
     executorRef.current = new ActionExecutor({
-      controllerRef: controllerRef as React.MutableRefObject<any>,
+      controllerRef: controllerRef as unknown as React.MutableRefObject<ControllerLike | null>,
       showSubtitle: (key, ms) => {
         if (!linesEnabled) return;
         showLine(t(key as MessageKey), ms ?? 3200);
