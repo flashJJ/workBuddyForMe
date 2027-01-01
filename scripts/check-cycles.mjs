@@ -6,6 +6,7 @@
  * 用 Tarjan 求强连通分量（SCC，规模 ≥2）。基线见 scripts/.cycles-baseline.json：
  * - SCC 模块集合与基线一致 → 存量，打印提示；
  * - 未登记的新 SCC → error，阻断。
+ * - docs/architecture.md §10.6 的标题数量与表格（id + 规模）须与基线一致（v7.70）。
  *
  * 用法：
  *   node scripts/check-cycles.mjs             # 常规检查
@@ -20,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SCRIPT_DIR, '..');
 const BASELINE_NAME = '.cycles-baseline.json';
+const DOC_NAME = 'architecture.md';
 const IGNORED_DIR_NAMES = new Set(['node_modules', 'dist', '.next', 'out', 'coverage', 'release', '.turbo', 'test-results', 'playwright-report']);
 
 function walk(dir, acc = []) {
@@ -153,6 +155,47 @@ function loadBaseline(root) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
+/** 解析 docs/architecture.md §10.6 的循环依赖基线（标题声明数量 + 表格 id/规模）。 */
+export function parseCyclesDoc(markdown) {
+  const section = markdown.match(/###\s*10\.6\s+循环依赖基线[^\n]*\n([\s\S]*?)(?=\n###\s|\n##\s|$)/);
+  if (!section) return null;
+  const heading = section[0].split('\n')[0];
+  const declared = heading.match(/（\s*(\d+)\s*个\s*SCC\s*）/);
+  const rows = [];
+  for (const raw of section[1].split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line.startsWith('|')) continue;
+    const cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.length < 3 || cells[0] === '#' || /^[-: ]+$/.test(cells[0])) continue;
+    const id = cells[0].replace(/`/g, '').trim();
+    const size = Number.parseInt(cells[1], 10);
+    if (!id || Number.isNaN(size)) continue;
+    rows.push({ id, size });
+  }
+  return { declared: declared ? Number.parseInt(declared[1], 10) : null, rows };
+}
+
+/** 对比 §10.6 文档表格与 .cycles-baseline.json：标题数量、id 集合、规模一致。 */
+export function diffCyclesDoc(baseline, markdown) {
+  const parsed = parseCyclesDoc(markdown);
+  if (!parsed) return ['docs/architecture.md 缺少 §10.6 循环依赖基线表格'];
+  const cycles = baseline.cycles ?? [];
+  const errors = [];
+  if (parsed.declared !== cycles.length) {
+    errors.push(`§10.6 标题声明 ${parsed.declared ?? '缺失'} 个 SCC，基线为 ${cycles.length} 个`);
+  }
+  const docById = new Map(parsed.rows.map((row) => [row.id, row.size]));
+  const baselineById = new Map(cycles.map((entry) => [entry.id, entry.modules.length]));
+  for (const [id, size] of baselineById) {
+    if (!docById.has(id)) errors.push(`§10.6 文档缺少基线 SCC：${id}`);
+    else if (docById.get(id) !== size) errors.push(`§10.6 文档 ${id} 规模 ${docById.get(id)} ≠ 基线 ${size}`);
+  }
+  for (const id of docById.keys()) {
+    if (!baselineById.has(id)) errors.push(`§10.6 文档登记了不在基线中的 SCC：${id}`);
+  }
+  return errors;
+}
+
 export function runCheck(root) {
   const { modules, graph, edges } = buildGraph(root);
   const sccs = findSccs(graph).map((component) => component.map((file) => toRel(root, file)).sort());
@@ -211,6 +254,9 @@ function printViolations(errors) {
 function selfTest() {
   const temp = mkdtempSync(join(tmpdir(), 'wbfm-cycles-'));
   try {
+    const check = (condition, message) => {
+      if (!condition) throw new Error(`自测失败：${message}`);
+    };
     const src = join(temp, 'apps', 'web', 'src');
     mkdirSync(src, { recursive: true });
     writeFileSync(join(src, 'a.ts'), "import { b } from './b';\nexport const a = b;\n");
@@ -253,7 +299,41 @@ function selfTest() {
     if (third.stale[0].id !== 'T2') {
       throw new Error(`自测失败：陈旧项应为 T2，实际 ${JSON.stringify(third.stale)}`);
     }
-    console.log('check-cycles 自测通过（检出循环 + 基线登记放行 + 陈旧基线检出）');
+    // v7.70：§10.6 文档循环基线漂移（标题数量 + id 集合 + 规模）
+    const docBaseline = {
+      cycles: [
+        { id: 'C1', modules: ['a.ts', 'b.ts'], reason: '自测' },
+        { id: 'C2', modules: ['c.ts', 'd.ts', 'e.ts'], reason: '自测' },
+      ],
+    };
+    const goodDoc = [
+      '### 10.6 循环依赖基线（2 个 SCC）',
+      '',
+      '| # | 规模 | 位置 | 说明 |',
+      '|---|---:|---|---|',
+      '| C1 | 2 | `a` | x |',
+      '| C2 | 3 | `b` | y |',
+    ].join('\n');
+    check(diffCyclesDoc(docBaseline, goodDoc).length === 0, '同步的 §10.6 表格应通过校验');
+    check(
+      diffCyclesDoc(docBaseline, goodDoc.replace('2 个 SCC', '3 个 SCC')).some((error) => error.includes('标题声明')),
+      '应检出标题数量漂移',
+    );
+    check(
+      diffCyclesDoc(docBaseline, goodDoc.replace('| C2 | 3 |', '| C2 | 4 |')).some((error) => error.includes('规模')),
+      '应检出规模漂移',
+    );
+    check(
+      diffCyclesDoc(docBaseline, goodDoc.replace('| C2 | 3 | `b` | y |', '')).some((error) =>
+        error.includes('缺少基线 SCC：C2'),
+      ),
+      '应检出文档缺少 SCC 行',
+    );
+    check(
+      diffCyclesDoc(docBaseline, `${goodDoc}\n| C9 | 2 | \`z\` | z |`).some((error) => error.includes('不在基线')),
+      '应检出文档多余 SCC 行',
+    );
+    console.log('check-cycles 自测通过（检出循环 + 基线登记放行 + 陈旧基线检出 + 文档基线漂移）');
     return true;
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -268,9 +348,20 @@ if (process.argv.includes('--self-test')) {
   const result = runCheck(ROOT);
   printLegacy(result.legacy);
   printStale(result.stale);
+  const baseline = loadBaseline(ROOT);
+  const docPath = join(ROOT, 'docs', DOC_NAME);
+  const docErrors = diffCyclesDoc(baseline, existsSync(docPath) ? readFileSync(docPath, 'utf8') : '');
+  if (docErrors.length > 0) {
+    console.error('\n循环依赖文档基线漂移（docs/architecture.md §10.6）：');
+    for (const error of docErrors) console.error(`  - ${error}`);
+    console.error('处理：按 scripts/.cycles-baseline.json 更新 §10.6 的标题数量与表格（规模=模块数）。');
+  }
   if (result.errors.length > 0) {
     printViolations(result.errors);
     process.exit(1);
   }
-  console.log(`循环依赖检查通过：SCC ${result.sccs.length} 个，均已在基线登记。`);
+  if (docErrors.length > 0) process.exit(1);
+  console.log(
+    `循环依赖检查通过：SCC ${result.sccs.length} 个，均已在基线登记；文档 §10.6 同步 ${(baseline.cycles ?? []).length} 个 SCC。`,
+  );
 }

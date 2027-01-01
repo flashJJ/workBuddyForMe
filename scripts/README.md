@@ -13,10 +13,10 @@
 | `check:capability-manifest` | `scripts/check-capability-manifest.mjs` | 能力清单单一真源与设置/schema 对齐校验 | 修改 `packages/shared/src/capabilities` 后必须通过 |
 | `check:avatar-control` | `scripts/check-avatar-control.mjs` | 角色表现控制面门禁（分层/依赖边界） | 涉及 FOCUS/SPEAKER/SPEECH 与舞台控制时先读控制面契约 |
 | `check:structure` | `scripts/check-structure.mjs` | 结构门禁：目录预算 ≤12、feature 入口、禁止跨域深引用 | 存量目录登记在 `scripts/.structure-baseline.json`，到期须复核 |
-| `check:cycles` | `scripts/check-cycles.mjs` | 循环依赖门禁（SCC 检查） | 陈旧环基线登记在 `scripts/.cycles-baseline.json`，须随拆环下调 |
+| `check:cycles` | `scripts/check-cycles.mjs` | 循环依赖门禁（SCC 检查 + `docs/architecture.md §10.6` 表格漂移） | 陈旧环基线登记在 `scripts/.cycles-baseline.json`，须随拆环下调；拆环/增环后同步 §10.6 的标题数量与表格（id + 规模） |
 | `check:core-domains` | `scripts/check-core-domains.mjs` | core 运行时域依赖门禁（域边/SCC；存量冻结、新边登记与分层允许矩阵） | 基线在 `scripts/.core-domain-deps-baseline.json`，分层在 `scripts/.core-domain-layers.json`；新边须登记 reason/reviewBy，低层→高层还须 `matrixException:true` 并评审；只减不增 |
 | `check:reference-coverage` | `scripts/check-reference-coverage.mjs` | shared 契约引用字段登记、清理覆盖与备份归一映射门禁 | 字段登记在 `scripts/.reference-registry.json`；新增引用字段须登记 cleanup 组（真实导出+测试）或显式非持久化分类；cleanup 组还须有 `backup`（恢复流程实际调用的归一函数+`backupTests`）或 `backupNote` 保留理由 |
-| `check:feature-deps` | `scripts/check-feature-deps.mjs` | web feature 依赖矩阵门禁（矩阵外未登记新依赖失败；存量基线只减不增） | 允许矩阵在 `scripts/.feature-deps-allow.json`，存量未登记对冻结在 `scripts/.feature-deps-baseline.json`（带 reviewBy） |
+| `check:feature-deps` | `scripts/check-feature-deps.mjs` | web feature 依赖矩阵门禁（矩阵外未登记新依赖失败；存量基线只减不增；`docs/architecture.md §10.2` 表格漂移失败） | 允许矩阵与理由在 `scripts/.feature-deps-allow.json`（`rows`/`reasons`），存量未登记对冻结在 `scripts/.feature-deps-baseline.json`（带 reviewBy）；改矩阵后运行 `--write-doc` 同步文档表格（覆盖全量 feature） |
 | `check:route-db` | `scripts/check-route-db.mjs` | 应用层路由直连 database/仓储门禁（新增直连失败；存量只减不增） | 基线在 `scripts/.route-db-baseline.json`（reviewBy 7.72）；新逻辑走 core 服务（参考 `flows/[id]`、`agent/runs`、`voice/settings` 首批迁移），迁移后 `--update` 下调基线 |
 | `check:msw` | `scripts/check-msw.mjs` | 测试网络 mock 门禁（MSW 收敛） | 路径登记在 `scripts/.msw-baseline.json`，迁移测试后同步更新 |
 | `check:ascii` | `scripts/check-ascii-width.mjs` | Markdown 框图宽度与渲染对齐检查 | 文档图表优先 Mermaid，避免新增中文 ASCII 框图 |

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "v7.70 ARC-03：web feature 依赖矩阵（docs/architecture.md §10.2 的机器可读版本）。新增允许对必须先在本文件登记并同步文档；矩阵外新依赖会被 check:feature-deps 拒绝，存量未登记对冻结在 .feature-deps-baseline.json。",
+  "note": "v7.70 ARC-03：web feature 依赖矩阵（docs/architecture.md §10.2 的机器可读源）。rows=允许的 feature→feature 依赖，reasons=每个源的登记理由；新增/变更允许对须先在本文件登记并评审，再运行 node scripts/check-feature-deps.mjs --write-doc 同步文档。矩阵外新依赖会被 check:feature-deps 拒绝，存量未登记对冻结在 .feature-deps-baseline.json。",
   "rows": {
     "settings": ["events", "voice", "memory", "character-cards", "tuning", "help-center", "reminders", "onboarding", "shortcuts"],
     "chat": ["events", "onboarding", "voice", "memory", "avatar", "pet", "plans", "reminders", "agent-collab"],
@@ -9,7 +9,6 @@
     "stage": ["avatar"],
     "interaction": ["avatar", "pet"],
     "events": ["avatar", "interaction", "pet", "voice"],
-    "onboarding": ["voice"],
     "voice": ["avatar", "pet"],
     "flow-editor": ["flow-execution"],
     "flow-execution": ["flow-editor", "chat", "agent-collab"],
@@ -18,5 +17,22 @@
     "help-center": ["chat"],
     "tasks": ["chat", "agent-collab"],
     "capabilities": ["settings"]
+  },
+  "reasons": {
+    "settings": "设置页聚合各域面板；关于面板触达向导与快捷键浮层",
+    "chat": "会话运行时需要触发、语音、形象、计划、提醒与协作卡",
+    "avatar": "表情与剧情事件联动",
+    "pet": "桌宠复用形象、语音与互动信号",
+    "stage": "舞台渲染形象",
+    "interaction": "互动信号驱动表情与桌宠桥",
+    "events": "剧情演出驱动表情、互动、桌宠与语音",
+    "voice": "语音设置复用形象与桌宠桥",
+    "flow-editor": "编辑器内嵌运行观察面板",
+    "flow-execution": "运行态复用画布/配置、消息展示与协作卡",
+    "agent-collab": "协作卡跳转舞台",
+    "meetings": "会议舞台回放",
+    "help-center": "帮助内容复用 Markdown 渲染",
+    "tasks": "任务时间线复用消息组件与协作卡",
+    "capabilities": "外部代理面板历史复用 settings/subagent 子域，待后续迁移"
   }
 }
