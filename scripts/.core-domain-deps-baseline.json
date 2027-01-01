@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-31T23:28:31.332Z",
-  "note": "core 运行时域依赖存量边（ARC-02）。新增边必须先在 exceptions 登记 reason/reviewBy；存量只减不增。",
+  "generatedAt": "2027-01-01T16:05:06.990Z",
+  "note": "core 运行时域依赖存量边（ARC-02）。新增边必须先在 exceptions 登记 reason/reviewBy；存量只减不增；低层→高层的存量违规边逐条登记在 legacyMatrixExceptions（reason+reviewBy，到期须清理或复审）；--update 保留现有 exceptions 与已评审债务，仅剔除已消失的边。",
   "legacyEdges": [
     "(root) -> agent",
     "(root) -> agents",
@@ -185,5 +185,99 @@
       "reason": "SEC-05：MCP OAuth 发现/注册/令牌交换/刷新统一接入 connection-level DNS pin（createPinnedFetch），需复用 net 域出站实现",
       "reviewBy": "7.72"
     }
-  ]
+  ],
+  "legacyMatrixExceptions": {
+    "backup -> story-line": {
+      "reason": "备份恢复轨道 story-line/review.ts 复用 story-line 服务做恢复后审查；已评审存量债务，待 story-line 轨道解耦/服务下沉收敛",
+      "reviewBy": "7.80"
+    },
+    "branch -> chat": {
+      "reason": "branch-service 调用 chat/orchestrator/chat-orchestrator 分支会话编排；存量债务，待 chat 编排公开面收敛后迁移",
+      "reviewBy": "7.80"
+    },
+    "capabilities -> flow": {
+      "reason": "capabilities/effects/workflow.ts 复用 flow/compiler 编译工作流效果；存量债务，待能力效果改走公开服务接口",
+      "reviewBy": "7.80"
+    },
+    "capabilities -> skills": {
+      "reason": "capability-upgrade 测试辅助复用 skills/skill-service；存量债务（含测试辅助文件），随能力升级服务化迁移",
+      "reviewBy": "7.80"
+    },
+    "capability-center -> voice": {
+      "reason": "capability-center repair/service/snapshot 读取 voice/voice-settings 语音能力快照；存量债务，待能力中心改走 settings 公共契约",
+      "reviewBy": "7.80"
+    },
+    "ingestion -> knowledge": {
+      "reason": "ingestion-pipeline 触发 knowledge/compile 编译队列；存量债务，待知识编译事件化或下沉解耦",
+      "reviewBy": "7.80"
+    },
+    "ingestion -> services": {
+      "reason": "embedding-target/vision-target 复用 services/provider/provider-adapter；存量债务，待 provider 适配下沉 infra",
+      "reviewBy": "7.80"
+    },
+    "knowledge -> chat": {
+      "reason": "knowledge/compile/llm-enhancer 复用 chat/context/model-resolver 解析模型；存量债务，待模型解析下沉共享服务",
+      "reviewBy": "7.80"
+    },
+    "memory -> chat": {
+      "reason": "intent-memory/turn-memory 复用 chat/context 的 intent 与 context-budget 纯函数；存量债务，待聊天上下文工具下沉 infra",
+      "reviewBy": "7.80"
+    },
+    "net -> tools": {
+      "reason": "net/pinned-fetch 与 safe-web-fetch 复用 tools/ssrf-guard 做 SSRF 守卫；存量债务（方向倒置），待 SSRF 守卫下沉 net/infra",
+      "reviewBy": "7.80"
+    },
+    "retrieval -> chat": {
+      "reason": "retrieval/context-formatter 复用 chat/context/context-budget 预算函数；存量债务，待预算工具下沉 infra",
+      "reviewBy": "7.80"
+    },
+    "retrieval -> knowledge": {
+      "reason": "rag-retriever 复用 knowledge/extract/static-knowledge-service；存量债务，待检索与知识抽取边界收敛",
+      "reviewBy": "7.80"
+    },
+    "retrieval -> services": {
+      "reason": "retrieval-test-fixtures 复用 services/settings/settings-service（测试夹具）；存量债务，随测试夹具迁移清理",
+      "reviewBy": "7.80"
+    },
+    "scheduler -> chat": {
+      "reason": "schedules-service 复用 chat/context/model-resolver 解析模型；存量债务，待模型解析下沉 infra",
+      "reviewBy": "7.80"
+    },
+    "self -> chat": {
+      "reason": "self-reflect/self-prompt 复用 chat/context 的 model-resolver 与 context-budget；存量债务，待上下文工具下沉 infra",
+      "reviewBy": "7.80"
+    },
+    "self -> voice": {
+      "reason": "self-initiative/self-key 读取 voice/voice-settings 做语音联动；存量债务，待自我域改用 settings 公共契约",
+      "reviewBy": "7.80"
+    },
+    "services -> agent": {
+      "reason": "task-runner-service 启动 agent/task-loop 与 agent/control；存量债务，待任务执行下沉为编排层依赖反转",
+      "reviewBy": "7.80"
+    },
+    "services -> agents": {
+      "reason": "task-runner-service 复用 agents/runtime/run-event-bus；存量债务，待事件总线下沉 infra",
+      "reviewBy": "7.80"
+    },
+    "services -> tools": {
+      "reason": "search-service 复用 tools/ssrf-guard；存量债务，待 SSRF 守卫下沉 net/infra",
+      "reviewBy": "7.80"
+    },
+    "services -> voice": {
+      "reason": "media motion-service/vrm-avatar-service 读取 voice/voice-settings 与 voice/character/profiles-service；存量债务，待形象-语音联动走公共契约",
+      "reviewBy": "7.80"
+    },
+    "services -> work-plan": {
+      "reason": "assistant-service 复用 work-plan/stage-plan-service；存量债务，待阶段计划下沉/服务边界收敛",
+      "reviewBy": "7.80"
+    },
+    "task-progress -> chat": {
+      "reason": "task-progress/index.ts 复用 chat/context/context-budget；存量债务，待预算工具下沉 infra",
+      "reviewBy": "7.80"
+    },
+    "workspace -> chat": {
+      "reason": "workspace memory dream/render 复用 chat/context 的 model-resolver 与 context-budget；存量债务，待上下文工具下沉 infra",
+      "reviewBy": "7.80"
+    }
+  }
 }

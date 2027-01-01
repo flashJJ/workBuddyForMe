@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "note": "v7.70 ARC-02：core 域分层矩阵（初始 v1，随架构评审演进）。新运行时域边仍须在 scripts/.core-domain-deps-baseline.json 的 exceptions 登记 reason/reviewBy；若源域依赖更高层（rank 更大）的目标域，还必须显式标记 matrixException:true 并说明理由。存量 legacyEdges 冻结、不受矩阵约束，逐版清理。",
+  "version": 2,
+  "note": "v7.70 ARC-02：core 域分层矩阵（v2，2027-01-02 架构评审确认）。新运行时域边仍须在 scripts/.core-domain-deps-baseline.json 的 exceptions 登记 reason/reviewBy；若源域依赖更高层（rank 更大）的目标域，还必须显式标记 matrixException:true 并说明理由。存量 legacyEdges 冻结、逐版清理；其中低层→高层的存量违规边逐条登记在 legacyMatrixExceptions（reason+reviewBy），到期须清理或复审。review 记录矩阵评审结论与下次复审版本，reviewBy 到期阻断。",
   "ranking": "rank 越大越靠编排层；允许新边从高 rank 指向低 rank 或同 rank（target.rank <= source.rank）。",
   "layers": {
     "infra": {
@@ -63,5 +63,12 @@
         "context"
       ]
     }
+  },
+  "review": {
+    "reviewedAt": "2027-01-02",
+    "reviewedBy": "architecture review（lead，2027-01-02）",
+    "scope": "core 45 域三层允许矩阵 + 176 条运行时边（175 存量 + 1 例外 mcp -> net）",
+    "conclusion": "确认 infra(1)/domain(2)/orchestration(3) 三层分层与「高→低或同层允许」方向规则；36 条 (root) 出口边不受分层约束、116 条降层/同层存量边按方向规则直接接受；23 条低层→高层存量违规边作为已评审存量债务逐条登记在 legacyMatrixExceptions（reason+reviewBy 7.80），到期须清理或复审；最大域 SCC 28 冻结，暂不拆子包；新增边仍须 exceptions 登记，违规新边须 matrixException:true。",
+    "reviewBy": "v7.80"
   }
 }

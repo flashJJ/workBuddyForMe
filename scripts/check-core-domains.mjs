@@ -5,7 +5,11 @@
  * - 生成“源域 -> 目标域”边集；存量边冻结在 scripts/.core-domain-deps-baseline.json；
  * - 新增边必须登记到 exceptions（reason + reviewBy），到期自动失败；只减不增；
  * - scripts/.core-domain-layers.json 定义域分层允许矩阵：新登记边若从低层指向高层，
- *   必须显式标记 matrixException: true 并经评审；存量边不受矩阵约束。
+ *   必须显式标记 matrixException: true 并经评审；
+ * - 允许矩阵必须带 review 评审记录（reviewedAt/reviewedBy/scope/conclusion/reviewBy），
+ *   reviewBy 到期即失败（ARC-02 评审确认）；
+ * - 存量低层→高层违规边必须逐条登记在 baseline.legacyMatrixExceptions（reason+reviewBy），
+ *   缺失/到期/陈旧均失败（存量债务显式化，到期清理或复审）。
  * 用法：
  *   node scripts/check-core-domains.mjs           # 门禁
  *   node scripts/check-core-domains.mjs --update  # 重新生成基线（仅允许在清理存量后执行）
@@ -189,6 +193,59 @@ function exceptionMatrixProblem(ranks, entry) {
   return null;
 }
 
+const REVIEW_FIELDS = ['reviewedAt', 'reviewedBy', 'scope', 'conclusion', 'reviewBy'];
+
+/** 允许矩阵评审记录校验（ARC-02）：字段齐全且未到 reviewBy；返回错误列表。 */
+export function matrixReviewErrors(review, version) {
+  if (!review || typeof review !== 'object' || Array.isArray(review)) {
+    return ['允许矩阵缺少 review 评审记录（reviewedAt/reviewedBy/scope/conclusion/reviewBy）'];
+  }
+  const errors = [];
+  for (const field of REVIEW_FIELDS) {
+    if (typeof review[field] !== 'string' || review[field].trim() === '') errors.push(`允许矩阵 review 缺少 ${field}`);
+  }
+  if (typeof review.reviewBy === 'string' && review.reviewBy.trim() !== '' && versionAtLeast(version, review.reviewBy)) {
+    errors.push(`允许矩阵评审已到期（reviewBy ${review.reviewBy}），须复审并更新 reviewBy`);
+  }
+  return errors;
+}
+
+/** 存量低层→高层违规边（domain→domain；root 出口不纳入分层矩阵）。 */
+export function legacyMatrixViolations(legacyEdges, ranks) {
+  const violations = [];
+  for (const edge of legacyEdges ?? []) {
+    const [from, to] = String(edge).split(' -> ');
+    if (!from || !to || from === '(root)' || to === '(root)') continue;
+    if (!ranks.has(from) || !ranks.has(to)) continue;
+    if (!edgeAllowedByMatrix(ranks, from, to)) violations.push(edge);
+  }
+  return violations.sort();
+}
+
+/** 存量违规债务登记校验（ARC-02）：缺失/空理由/缺 reviewBy/到期/陈旧。 */
+export function legacyDebtErrors(violations, registered, version) {
+  const errors = [];
+  const entries = registered && typeof registered === 'object' && !Array.isArray(registered) ? registered : {};
+  const violationSet = new Set(violations);
+  for (const edge of violations) {
+    const entry = entries[edge];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      errors.push(`存量矩阵违规边未登记评审：${edge}`);
+      continue;
+    }
+    if (typeof entry.reason !== 'string' || entry.reason.trim() === '') errors.push(`存量矩阵违规边缺少 reason：${edge}`);
+    if (typeof entry.reviewBy !== 'string' || entry.reviewBy.trim() === '') {
+      errors.push(`存量矩阵违规边缺少 reviewBy：${edge}`);
+    } else if (versionAtLeast(version, entry.reviewBy)) {
+      errors.push(`存量矩阵违规边已到 reviewBy：${edge}（${entry.reviewBy}），须清理或复审`);
+    }
+  }
+  for (const edge of Object.keys(entries)) {
+    if (!violationSet.has(edge)) errors.push(`legacyMatrixExceptions 登记陈旧：${edge} 已不是存量矩阵违规边`);
+  }
+  return errors;
+}
+
 function selfTest() {
   const ranks = new Map([
     ['infra', 1],
@@ -213,7 +270,28 @@ function selfTest() {
     '显式 matrixException 应能登记',
   );
   check(/reason/.test(exceptionMatrixProblem(ranks, { edge: 'orch -> infra', reason: '', reviewBy: '7.72' }) ?? ''), '缺 reason 应报错');
-  console.log('core-domains 允许矩阵自测通过（同层/降层/升层/root/异常豁免）');
+  const goodReview = { reviewedAt: '2027-01-02', reviewedBy: 'arch', scope: 's', conclusion: 'c', reviewBy: 'v7.80' };
+  check(matrixReviewErrors(goodReview, '7.70.0').length === 0, '完整且未到期评审记录应通过');
+  check(matrixReviewErrors({ ...goodReview, conclusion: '' }, '7.70.0').some((e) => e.includes('conclusion')), '缺 conclusion 应报错');
+  check(matrixReviewErrors(goodReview, '7.80.0').some((e) => e.includes('到期')), 'reviewBy 到期应报错');
+  check(matrixReviewErrors(undefined, '7.70.0').length > 0, '缺评审记录应报错');
+  const debtViolations = legacyMatrixViolations(['orch -> infra', 'infra -> orch', '(root) -> orch', 'domain -> domain'], ranks);
+  check(
+    debtViolations.length === 1 && debtViolations[0] === 'infra -> orch',
+    `应只识别低层→高层存量违规边，实际 ${debtViolations.join(',')}`,
+  );
+  const debtMap = { 'infra -> orch': { reason: 'r', reviewBy: '7.80' } };
+  check(legacyDebtErrors(debtViolations, debtMap, '7.70.0').length === 0, '已登记未到期债务应通过');
+  check(legacyDebtErrors(debtViolations, {}, '7.70.0').some((e) => e.includes('未登记评审')), '应检出未登记违规边');
+  check(
+    legacyDebtErrors(debtViolations, { 'infra -> orch': { reason: '', reviewBy: '7.80' } }, '7.70.0').some((e) =>
+      e.includes('缺少 reason'),
+    ),
+    '应检出缺 reason',
+  );
+  check(legacyDebtErrors(debtViolations, debtMap, '7.80.0').some((e) => e.includes('已到 reviewBy')), '应检出债务到期');
+  check(legacyDebtErrors([], debtMap, '7.70.0').some((e) => e.includes('陈旧')), '应检出陈旧债务登记');
+  console.log('core-domains 允许矩阵自测通过（同层/降层/升层/root/异常豁免/评审记录/违规存量债务）');
 }
 
 function main() {
@@ -225,15 +303,29 @@ function main() {
     return;
   }
   if (process.argv.includes('--update')) {
+    const existing = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8')) : null;
+    const { ranks: updateRanks } = loadLayerRanks();
+    const existingExceptions = (existing?.exceptions ?? []).filter((entry) => edges.has(entry.edge));
+    const exceptionEdges = new Set(existingExceptions.map((entry) => entry.edge));
+    const legacyEdges = [...edges.keys()].filter((key) => !exceptionEdges.has(key)).sort();
+    const existingDebt = existing?.legacyMatrixExceptions ?? {};
+    const legacyMatrixExceptions = {};
+    for (const edge of legacyMatrixViolations(legacyEdges, updateRanks)) {
+      if (existingDebt[edge]) legacyMatrixExceptions[edge] = existingDebt[edge];
+    }
     const baseline = {
       version: 1,
       generatedAt: new Date().toISOString(),
-      note: 'core 运行时域依赖存量边（ARC-02）。新增边必须先在 exceptions 登记 reason/reviewBy；存量只减不增。',
-      legacyEdges: [...edges.keys()].sort(),
-      exceptions: [],
+      note: 'core 运行时域依赖存量边（ARC-02）。新增边必须先在 exceptions 登记 reason/reviewBy；存量只减不增；低层→高层的存量违规边逐条登记在 legacyMatrixExceptions（reason+reviewBy，到期须清理或复审）；--update 保留现有 exceptions 与已评审债务，仅剔除已消失的边。',
+      legacyEdges,
+      exceptions: existingExceptions,
+      legacyMatrixExceptions,
     };
     fs.writeFileSync(BASELINE_PATH, `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
-    console.log(`已写入基线：${baseline.legacyEdges.length} 条运行时域边；最大域 SCC ${sccs[0]?.length ?? 0}`);
+    console.log(
+      `已写入基线：${baseline.legacyEdges.length} 条存量边 + ${baseline.exceptions.length} 条例外 + ` +
+        `${Object.keys(baseline.legacyMatrixExceptions).length} 条已评审违规债务；最大域 SCC ${sccs[0]?.length ?? 0}`,
+    );
     return;
   }
   if (!fs.existsSync(BASELINE_PATH)) {
@@ -242,7 +334,7 @@ function main() {
   }
   const baseline = JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8'));
   const legacy = new Set(baseline.legacyEdges ?? []);
-  const { ranks } = loadLayerRanks();
+  const { data: layersData, ranks } = loadLayerRanks();
   const graphDomains = [...new Set([...edges.keys()].flatMap((key) => key.split(' -> ')))];
   const unassigned = graphDomains.filter((domain) => domain !== '(root)' && !ranks.has(domain)).sort();
   if (unassigned.length > 0) {
@@ -251,6 +343,13 @@ function main() {
     process.exit(1);
   }
   const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+  const reviewErrors = matrixReviewErrors(layersData.review, version);
+  if (reviewErrors.length > 0) {
+    console.error('core 域允许矩阵评审校验失败（ARC-02）');
+    for (const error of reviewErrors) console.error(`  - ${error}`);
+    console.error('处理：在 scripts/.core-domain-layers.json 更新 review（reviewedAt/reviewedBy/scope/conclusion/reviewBy）。');
+    process.exit(1);
+  }
   const exceptions = new Map();
   for (const entry of baseline.exceptions ?? []) {
     if (entry.reviewBy && versionAtLeast(version, entry.reviewBy)) {
@@ -263,6 +362,14 @@ function main() {
       process.exit(1);
     }
     exceptions.set(entry.edge, entry);
+  }
+  const violations = legacyMatrixViolations(baseline.legacyEdges ?? [], ranks);
+  const debtErrors = legacyDebtErrors(violations, baseline.legacyMatrixExceptions, version);
+  if (debtErrors.length > 0) {
+    console.error('core 域存量矩阵违规边评审校验失败（ARC-02）');
+    for (const error of debtErrors) console.error(`  - ${error}`);
+    console.error('处理：在 scripts/.core-domain-deps-baseline.json 的 legacyMatrixExceptions 登记 reason+reviewBy（到期须清理或复审；陈旧登记须删除）。');
+    process.exit(1);
   }
   const added = [...edges.keys()].filter((key) => !legacy.has(key) && !exceptions.has(key)).sort();
   if (added.length > 0) {
@@ -279,9 +386,14 @@ function main() {
     process.exit(1);
   }
   const removed = [...legacy].filter((key) => !edges.has(key)).length;
+  const legacyList = baseline.legacyEdges ?? [];
+  const rootCount = legacyList.filter((key) => String(key).startsWith('(root) -> ')).length;
+  const debtCount = violations.length;
+  const compliantCount = legacyList.length - rootCount - debtCount;
   console.log(
-    `core 域依赖检查通过：运行时边 ${edges.size}（基线 ${legacy.size}，已清理 ${removed}），` +
-      `最大域 SCC ${sccs[0]?.length ?? 0}，新增未登记边 0，允许矩阵校验通过（${ranks.size} 域）`,
+    `core 域依赖检查通过：运行时边 ${edges.size}（基线 ${legacyList.length}：root 出口 ${rootCount} / 合规存量 ${compliantCount} / ` +
+      `低层→高层已评审债务 ${debtCount}，已清理 ${removed}），最大域 SCC ${sccs[0]?.length ?? 0}，新增未登记边 0，` +
+      `允许矩阵校验通过（${ranks.size} 域，评审 ${layersData.review?.reviewedAt}，下次复审 ${layersData.review?.reviewBy}）`,
   );
 }
 
