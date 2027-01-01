@@ -97,7 +97,8 @@ jobs:
   quality-and-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    # P1 CI load: queue behind Nightly/Visual heavy Playwright jobs instead of overlapping.
+    # P1 CI load: 与 visual 工作流共用 heavy-playwright-<ref> 排队；nightly 三个 job 使用各自的
+    # concurrency group（见 nightly.yml 注释：共用 group 会让第三个 job 被 cancelled）。
     concurrency:
       group: heavy-playwright-${{ github.ref }}
       cancel-in-progress: false

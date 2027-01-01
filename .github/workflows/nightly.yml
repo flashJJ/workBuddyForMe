@@ -16,9 +16,12 @@ jobs:
   acceptance-nightly:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # P1 CI load: runner capacity is 2 per runner; serialize heavy Playwright work.
+    # 2027-01-02 实测：三个重型 job 若共用同一 concurrency group，GitHub 每个 group 只保留
+    # 「1 个 running + 1 个 pending」，第三个 job 会被直接 cancelled（workflow_dispatch 时
+    # acceptance-nightly 被取消）。因此各 job 使用自己的 group（同名 job 重入仍排队），
+    # 并发上限交给 runner 容量；visual 工作流与 CI quality job 仍共用 heavy-playwright-<ref>。
     concurrency:
-      group: heavy-playwright-${{ github.ref }}
+      group: heavy-playwright-acceptance-${{ github.ref }}
       cancel-in-progress: false
     steps:
       - name: 检出代码
@@ -99,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
-      group: heavy-playwright-${{ github.ref }}
+      group: heavy-playwright-web-e2e-${{ github.ref }}
       cancel-in-progress: false
     steps:
       - name: 检出代码
@@ -160,7 +163,7 @@ jobs:
     timeout-minutes: 45
     # P1 CI load: avoid overlapping with quality-and-tests / acceptance-nightly.
     concurrency:
-      group: heavy-playwright-${{ github.ref }}
+      group: heavy-playwright-mutation-${{ github.ref }}
       cancel-in-progress: false
     steps:
       - name: 检出代码
