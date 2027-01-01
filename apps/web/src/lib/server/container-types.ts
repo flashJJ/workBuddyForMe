@@ -1,6 +1,6 @@
 import type { DatabaseInstance, createWorkflowRepository } from '@wbfm/database';
 import type { SecretCipher } from '@wbfm/core/secrets';
-import type { ServiceDeps } from '@wbfm/core/services';
+import type { ServiceDeps, ServicePortReport } from '@wbfm/core/services';
 import type {
   createAssistantsService,
   createAttachmentService,
@@ -70,6 +70,8 @@ import type { createStoryLineServices } from './story-line-wiring';
 export interface ServiceContainer {
   /** v7.63：完整服务依赖（Ops MCP 端点复用同一运行时/确认令牌/审计） */
   deps: ServiceDeps;
+  /** v7.70 ARC-04：启动端口清单（ServiceDeps 25 端口 required/optional + 装配状态） */
+  servicePorts: ServicePortReport;
   db: DatabaseInstance;
   cipher: SecretCipher;
   providers: ReturnType<typeof createProviderService>;

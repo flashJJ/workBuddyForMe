@@ -23,7 +23,7 @@ import {
   createSearchService,
   createTaskGrantRegistry,
   createTaskRunnerService,
-  DesktopRunControlRegistry, recoverInterruptedRunJobs, repairDanglingBindings,
+  DesktopRunControlRegistry, recoverInterruptedRunJobs, repairDanglingBindings, inspectServicePorts, logServicePorts,
   type ServiceDeps,
 } from '@wbfm/core/services';
 import { createChatOrchestrator, createContextCompactionService, createProjectSuggestionService } from '@wbfm/core/chat';
@@ -213,6 +213,7 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   flowRuntime = runtimeWiring;
   return {
     deps, endpoints, rateLimiter, db,
+    servicePorts: inspectServicePorts(deps),
     cipher,
     mcp,
     mcpOAuth,
@@ -283,7 +284,7 @@ export function getServices(): ServiceContainer {
   created.mcp.reconcile();
   // 技能包启动对齐：播种内置示例 + 扫盘登记（本地文件扫描，同步快速完成）
   created.skills.reconcile();
-  repairDanglingBindings(created.db); // v7.55：技能对齐后幂等归一历史悬空绑定引用
+  repairDanglingBindings(created.db); logServicePorts(created.servicePorts); // v7.55 悬空归一；v7.70 启动端口清单摘要
   return created;
 }
 /** 仅供测试：替换/清空容器 */

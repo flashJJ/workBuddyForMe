@@ -7,6 +7,9 @@
  *   scripts/.route-db-baseline.json（带 reviewBy）；新增未登记路由失败；
  * - 基线只减不增：已迁移到 core 服务的路由必须 --update 下调基线，否则报陈旧；
  * - 到期未迁移/未续评失败；--list 打印现状；--self-test 覆盖未登记/陈旧/到期。
+ * - v7.70：另检查路由不得直接访问触发器/调度运行时内部（flowTriggers.watcher、
+ *   flowSchedules.scheduler 等）；业务操作走 service 方法（如 flowTriggers.deleteWorkflow）；
+ *   /api/testing/ 测试专用路由豁免。
  *
  * 用法：
  *   node scripts/check-route-db.mjs [--list]
@@ -22,6 +25,13 @@ const BASELINE_REL = 'scripts/.route-db-baseline.json';
 const API_DIR = 'apps/web/src/app/api';
 const DB_IMPORT_RE = /(?:from\s+['"]@wbfm\/database['"]|import\(\s*['"]@wbfm\/database['"]\s*\)|require\(\s*['"]@wbfm\/database['"]\s*\))/;
 const REPO_CALL_RE = /\bcreate[A-Za-z0-9_]*Repository\s*\(/;
+const RUNTIME_INTERNAL_RE = /\b(?:flowTriggers|flowSchedules)\.(?:watcher|triggers|scheduler|schedules)\b/g;
+const TEST_ROUTE_RE = /^apps\/web\/src\/app\/api\/testing\//;
+
+/** v7.70 ARC-04：找出源码中对触发器/调度运行时内部的直接访问（用于 route 门禁与自测） */
+export function findRuntimeInternals(text) {
+  return [...text.matchAll(RUNTIME_INTERNAL_RE)].map((match) => match[0]);
+}
 
 function walkRoutes(dir, acc = []) {
   let entries;
@@ -39,10 +49,11 @@ function walkRoutes(dir, acc = []) {
   return acc;
 }
 
-/** 扫描全部 API 路由，返回 { total, direct }（direct 为相对路径数组） */
+/** 扫描全部 API 路由，返回 { total, direct, internals }（direct 为直连数据库/仓储的路由；internals 为运行时内部访问） */
 export function scanRouteDb(root) {
   const files = walkRoutes(path.join(root, API_DIR));
   const direct = [];
+  const internals = [];
   let total = 0;
   for (const file of files) {
     const rel = path.relative(root, file).split(path.sep).join('/');
@@ -50,8 +61,12 @@ export function scanRouteDb(root) {
     total += 1;
     const text = fs.readFileSync(file, 'utf8');
     if (DB_IMPORT_RE.test(text) || REPO_CALL_RE.test(text)) direct.push(rel);
+    const hits = findRuntimeInternals(text);
+    if (hits.length > 0 && !TEST_ROUTE_RE.test(rel)) {
+      internals.push({ file: rel, access: [...new Set(hits)].join(', ') });
+    }
   }
-  return { total, direct: direct.sort() };
+  return { total, direct: direct.sort(), internals: internals.sort((a, b) => a.file.localeCompare(b.file)) };
 }
 
 function versionTuple(value) {
@@ -104,14 +119,30 @@ function selfTest() {
   check(result.expired.length === 0, '未到期基线不应报错');
   const late = classifyRouteDb(['apps/web/src/app/api/a/route.ts'], baseline, '7.72.0');
   check(late.expired.length === 1 && late.expired[0].endsWith('/a/route.ts'), '到期且仍在直连的基线应报错');
-  console.log('route-db 自测通过（未登记直连/基线陈旧/到期复核）');
+  check(
+    findRuntimeInternals('services.flowTriggers.watcher.reconcile();').includes('flowTriggers.watcher'),
+    '应检出路由访问 flowTriggers.watcher 运行时内部',
+  );
+  check(
+    findRuntimeInternals('services.flowSchedules.scheduler.dispose();').includes('flowSchedules.scheduler'),
+    '应检出路由访问 flowSchedules.scheduler 运行时内部',
+  );
+  check(
+    findRuntimeInternals('services.flowTriggers.deleteWorkflow(id);').length === 0,
+    'flowTriggers.deleteWorkflow 属业务方法，不应误报',
+  );
+  check(
+    findRuntimeInternals('services.flowTriggers.service.list(id);').length === 0,
+    'flowTriggers.service.* 业务方法不应误报',
+  );
+  console.log('route-db 自测通过（未登记直连/基线陈旧/到期复核/运行时内部访问）');
 }
 
 function main() {
   const rootFlag = process.argv.indexOf('--root');
   const root = rootFlag >= 0 && process.argv[rootFlag + 1] ? path.resolve(process.argv[rootFlag + 1]) : ROOT;
   const baselinePath = path.join(root, BASELINE_REL);
-  const { total, direct } = scanRouteDb(root);
+  const { total, direct, internals } = scanRouteDb(root);
   const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
   if (process.argv.includes('--update')) {
     const existing = fs.existsSync(baselinePath)
@@ -184,10 +215,18 @@ function main() {
       '运行 node scripts/check-route-db.mjs --update 下调基线。',
     );
   }
+  if (internals.length > 0) {
+    fail(
+      'route-db 门禁失败：路由直接访问触发器/调度运行时内部（ARC-04）',
+      internals.map((item) => `${item.file}（${item.access}）`),
+      '路由只调用业务方法：触发器增删改查用 flowTriggers.service.*，删除工作流用 flowTriggers.deleteWorkflow；' +
+        '不要在路由直接触碰 watcher/scheduler 等运行时内部（/api/testing/ 测试专用路由除外）。',
+    );
+  }
   if (failed) process.exit(1);
   console.log(
     `route-db check: PASS（扫描 ${total} 个路由；直连 database/仓储 ${direct.length} 个，冻结基线 ${entries.length} 个，` +
-      `均为存量；新增未登记 0）`,
+      `均为存量；新增未登记 0；运行时内部访问 0）`,
   );
 }
 

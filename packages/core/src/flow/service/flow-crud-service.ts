@@ -9,7 +9,8 @@ import type { WorkflowView } from '@wbfm/shared/types';
 
 /**
  * v7.70 ARC-04：工作流详情 / 元信息更新 / 删除从 HTTP 路由下沉到 core。
- * 路由只保留参数解析与触发器运行时通知（watcher.reconcile 属 web 装配）。
+ * 路由只保留参数解析与响应装配；删除后的触发器监听重扫由 web 装配层
+ * `flow-trigger-wiring.deleteWorkflow` 统一负责（v7.70 起路由不再直接触碰 watcher）。
  */
 export interface WorkflowDetail {
   workflow: WorkflowView;

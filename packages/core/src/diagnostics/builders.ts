@@ -189,8 +189,19 @@ export function buildErrorsLog(sources: DiagnosticsSources): string {
     .join('\n');
 }
 
+/**
+ * v7.70 ARC-04：启动端口清单（端口名/kind/wired/职责/装配来源，不含任何配置值）。
+ * 旧调用方未传 servicePorts 时输出 available:false 说明，保持诊断包文件集合稳定。
+ */
+export function buildServicePorts(sources: DiagnosticsSources): string {
+  if (!sources.servicePorts) {
+    return JSON.stringify({ available: false, note: '调用方未提供启动端口清单' }, null, 2);
+  }
+  return JSON.stringify({ available: true, ...sources.servicePorts }, null, 2);
+}
+
 export const README = [
   'WorkBuddyForMe 诊断包（format 1）。',
-  '仅包含应用与迁移版本、审计链校验结果、能力健康、最近 7 天运行统计、配置摘要与错误事件类型。',
+  '仅包含应用与迁移版本、审计链校验结果、能力健康、最近 7 天运行统计、配置摘要、启动端口清单（仅端口名/装配状态）与错误事件类型。',
   '不含 API Key、令牌、密码、对话与记忆正文、绝对路径、域名清单或会话 / 运行 id。',
 ].join('\n');

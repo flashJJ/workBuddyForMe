@@ -38,6 +38,7 @@ export const GET = defineRoute(async ({ services }) => {
     audit: services.audit,
     capabilities: services.capabilities,
     sessions: services.sessionLog,
+    servicePorts: services.servicePorts,
   });
 
   const zip = new ZipFile();

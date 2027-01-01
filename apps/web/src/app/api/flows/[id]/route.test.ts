@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDatabase, createWorkflowRepository, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { createWebCipher } from '@wbfm/core/secrets';
@@ -30,12 +30,13 @@ describe('ARC-04 /api/flows/:id（经 core 工作流服务）', () => {
   let db: DatabaseInstance;
   let tempRoot: string;
   let workflows: ReturnType<typeof createWorkflowRepository>;
+  let container: ReturnType<typeof __buildContainerForTest>;
 
   beforeEach(() => {
     tempRoot = mkdtempSync(join(tmpdir(), 'wbfm-web-flow-crud-'));
     setDataRootForTest(tempRoot);
     db = createDatabase(':memory:');
-    __buildContainerForTest(db, createWebCipher());
+    container = __buildContainerForTest(db, createWebCipher());
     workflows = createWorkflowRepository(db);
   });
 
@@ -84,5 +85,17 @@ describe('ARC-04 /api/flows/:id（经 core 工作流服务）', () => {
     expect(missing.status).toBe(404);
     const body = (await missing.json()) as { error: { code: string } };
     expect(body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('DELETE 由装配层统一重扫触发器监听（路由不直接触碰 watcher）', async () => {
+    const wf = workflows.createWorkflow({ name: '带触发器流程' });
+    const reconcile = vi.spyOn(container.flowTriggers.watcher, 'reconcile');
+    const resp = await DELETE(
+      new Request('http://x/api/flows/id', { method: 'DELETE' }),
+      idParams(wf.id),
+    );
+    expect(resp.status).toBe(200);
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    reconcile.mockRestore();
   });
 });

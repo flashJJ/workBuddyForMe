@@ -7,6 +7,7 @@ import {
 import {
   createFlowFileWatcher,
   createFlowTriggerService,
+  removeWorkflow,
   type FlowFileWatcher,
   type FlowTriggerRunner,
 } from '@wbfm/core/flow';
@@ -42,7 +43,16 @@ export function createFlowTriggerWiring(params: {
     onError: (triggerId) => service.markError(triggerId),
   });
   if (params.start ?? process.env.NODE_ENV !== 'test') watcher.start();
-  return { service, watcher, triggers };
+  /**
+   * v7.70 ARC-04：工作流删除 + 触发器监听重扫由装配层统一负责。
+   * 路由只调用本方法，不再直接触碰 watcher 等运行时内部。
+   */
+  const deleteWorkflow = (workflowId: string): { id: string } => {
+    const result = removeWorkflow(params.db, workflowId);
+    watcher?.reconcile();
+    return result;
+  };
+  return { service, watcher, triggers, deleteWorkflow };
 }
 
 export type FlowTriggerWiring = ReturnType<typeof createFlowTriggerWiring>;

@@ -1,5 +1,5 @@
 import { idParamSchema, workflowUpdateSchema } from '@wbfm/shared/schemas';
-import { getWorkflowDetail, removeWorkflow, updateWorkflowMeta } from '@wbfm/core/flow';
+import { getWorkflowDetail, updateWorkflowMeta } from '@wbfm/core/flow';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, parseParams, readJsonBody } from '@/lib/server/validation';
@@ -22,8 +22,7 @@ export const PATCH = defineRoute(async ({ request, params, services }) => {
 /** DELETE /api/flows/:id：级联删除版本/运行/节点执行与触发器 */
 export const DELETE = defineRoute(({ params, services }) => {
   const { id } = parseParams(idParamSchema, params);
-  const result = removeWorkflow(services.db, id);
-  // v4.25：触发器随流程级联删除，立即释放文件监听句柄
-  services.flowTriggers.watcher.reconcile();
+  // v7.70 ARC-04：删除与触发器监听重扫由 flow-trigger-wiring 统一负责（路由不触碰 watcher）
+  const result = services.flowTriggers.deleteWorkflow(id);
   return jsonOk(result);
 });

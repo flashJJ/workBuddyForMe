@@ -101,11 +101,12 @@ describe('collectDiagnostics（v2.14）', () => {
       'capabilities.json',
       'runs-summary.json',
       'settings-summary.json',
+      'service-ports.json',
       'errors.log',
       'README.txt',
       'manifest.json',
     ]);
-    expect(bundle.manifest.entries).toHaveLength(7);
+    expect(bundle.manifest.entries).toHaveLength(8);
 
     const all = bundle.files.map((file) => file.content).join('\n');
     expect(all).not.toContain(SENTINEL);
@@ -136,6 +137,9 @@ describe('collectDiagnostics（v2.14）', () => {
     expect(errors).toContain('PROVIDER_ERROR');
     expect(errors.split('\n')).toHaveLength(1);
 
+    const ports = readJson(bundle.files, 'service-ports.json');
+    expect(ports).toMatchObject({ available: false });
+
     const capabilities = JSON.parse(
       bundle.files.find((file) => file.path === 'capabilities.json')!.content,
     ) as Array<{ id: string; healthIssues: string[] }>;
@@ -143,6 +147,25 @@ describe('collectDiagnostics（v2.14）', () => {
       id: 'cap.demo',
       healthIssues: ['checksum_mismatch'],
     });
+    db.close();
+  });
+
+  it('携带启动端口清单时写入 service-ports.json（仅端口元数据，不含配置值）', () => {
+    const db = createDatabase(':memory:');
+    const report = {
+      declared: 2,
+      required: 1,
+      optional: 1,
+      wired: 2,
+      missingRequired: [],
+      missingOptional: [],
+      ports: [
+        { key: 'db', kind: 'required' as const, wired: true, purpose: '数据库', wiredBy: 'test' },
+        { key: 'search', kind: 'optional' as const, wired: true, purpose: '搜索', wiredBy: 'test' },
+      ],
+    };
+    const bundle = collectDiagnostics({ db, settings: DEFAULT_SETTINGS, servicePorts: report });
+    expect(readJson(bundle.files, 'service-ports.json')).toEqual({ available: true, ...report });
     db.close();
   });
 

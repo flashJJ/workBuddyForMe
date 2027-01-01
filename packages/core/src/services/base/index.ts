@@ -2,3 +2,4 @@
 export * from './deps';
 export * from './milestones';
 export * from './seed';
+export * from './service-ports';

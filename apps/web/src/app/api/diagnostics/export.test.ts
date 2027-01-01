@@ -10,11 +10,12 @@ import { GET as exportDiagnostics } from './export/route';
 
 describe('GET /api/diagnostics/export（v2.14）', () => {
   let db: DatabaseInstance;
+  let container: ReturnType<typeof __buildContainerForTest>;
 
   beforeEach(() => {
     setDataRootForTest(mkdtempSync(join(tmpdir(), 'wbfm-web-diagnostics-')));
     db = createDatabase(':memory:');
-    __buildContainerForTest(db, createWebCipher());
+    container = __buildContainerForTest(db, createWebCipher());
   });
 
   afterEach(() => {
@@ -35,5 +36,14 @@ describe('GET /api/diagnostics/export（v2.14）', () => {
     expect(bytes.length).toBeGreaterThan(0);
     // ZIP local file header signature
     expect(Array.from(bytes.slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
+  });
+
+  it('启动容器端口清单完整：25 个 ServiceDeps 端口全部装配（2 必需 / 23 可选）', () => {
+    expect(container.servicePorts.declared).toBe(25);
+    expect(container.servicePorts.required).toBe(2);
+    expect(container.servicePorts.optional).toBe(23);
+    expect(container.servicePorts.wired).toBe(25);
+    expect(container.servicePorts.missingRequired).toEqual([]);
+    expect(container.servicePorts.missingOptional).toEqual([]);
   });
 });

@@ -14,6 +14,7 @@ import {
   buildErrorsLog,
   buildRunsSummary,
   buildSettingsSummary,
+  buildServicePorts,
   buildVersions,
   sha256,
 } from './builders';
@@ -49,6 +50,7 @@ export function collectDiagnostics(
   add('capabilities.json', buildCapabilities(sources));
   add('runs-summary.json', buildRunsSummary(sources.db));
   add('settings-summary.json', buildSettingsSummary(sources));
+  add('service-ports.json', buildServicePorts(sources));
   add('errors.log', buildErrorsLog(sources));
   add('README.txt', README);
 

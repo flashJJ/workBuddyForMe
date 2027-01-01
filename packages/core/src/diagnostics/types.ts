@@ -18,6 +18,25 @@ export interface DiagnosticBundle {
   files: DiagnosticFile[];
 }
 
+/** v7.70 ARC-04：诊断包中的启动端口清单（结构对应 services/base/service-ports 的 ServicePortReport） */
+export interface DiagnosticsServicePort {
+  key: string;
+  kind: 'required' | 'optional';
+  wired: boolean;
+  purpose: string;
+  wiredBy: string;
+}
+
+export interface DiagnosticsServicePorts {
+  declared: number;
+  required: number;
+  optional: number;
+  wired: number;
+  missingRequired: string[];
+  missingOptional: string[];
+  ports: DiagnosticsServicePort[];
+}
+
 export interface DiagnosticsSources {
   db: DatabaseInstance;
   settings: AppSettings;
@@ -36,6 +55,8 @@ export interface DiagnosticsSources {
   sessions?: {
     listAll(filter: { limit?: number }): SessionEventView[];
   };
+  /** v7.70 ARC-04：启动端口清单（仅端口名/装配状态/职责，不含配置值） */
+  servicePorts?: DiagnosticsServicePorts;
 }
 
 export interface DiagnosticsOptions {
