@@ -2,8 +2,8 @@
 
 本地优先的**私人 AI 工作台 + 桌面陪伴角色**：用 Next.js 全栈 + Electron，把多模型对话、知识库 RAG、可视化工作流、对外服务、桌面 Agent、多智能体会议与长期陪伴角色装进一台电脑。默认不需要云账号，数据、密钥与向量索引留在本机。
 
-> 当前版本：**v7.70.2**（2027-01-02，发布与质量基础设施补丁）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
-> 本版主线：**发布与质量基础设施收口** —— GitHub 发布治理与草稿对账、Electron 打包态真机 E2E 22/22、Web E2E 分层（CI 冒烟子集 + nightly 全量）、公开副本文档门禁降级、导出水印版本兜底与 Windows runner 单测加固；不改产品功能与数据基线（schema 76 / 备份 16）。详见 [v7.70.2 发行说明](docs/roadmap/v7.70.2-release-notes.md) 与 [v7.70.0 发行说明](docs/roadmap/v7.70.0-release-notes.md)。
+> 当前版本：**v7.70.3**（2027-01-02，发布与质量基础设施补丁）｜桌面端：Windows 10/11 x64｜Web 模式可跨平台
+> 本版主线：**发布与质量基础设施收口** —— 发布流水线加固（唯一草稿 + `--publish never` + 6 件资产对账）、GitHub 发布治理、Electron 打包态真机 E2E 22/22、Web E2E 分层（CI 冒烟子集 + nightly 全量）、公开副本文档门禁降级、导出水印版本兜底、Windows runner 单测加固与知识库深链修复；不改数据基线（schema 76 / 备份 16）。详见 [v7.70.3 发行说明](docs/roadmap/v7.70.3-release-notes.md) 与 [v7.70.0 发行说明](docs/roadmap/v7.70.0-release-notes.md)。
 
 ## v7 共同故事线：先确认，再回忆
 
@@ -204,7 +204,7 @@ pnpm test:e2e:visual      # 视觉巡检截图（默认跳过，需显式开关�
 pnpm test:e2e:desktop     # Electron 冒烟：构建 → 归集 → pack:dir → 启动断言
 ```
 
-v7.70.2 验证证据（2027-01-02 更新）：`pnpm check` 全量静态门禁通过（私有检出与公开副本模拟）；`pnpm test:scripts` 243/243 通过；`pnpm build:web` 9/9 通过（standalone trace、runtime-dedupe、web-bundle-budget 三关）；Electron 打包态真机 E2E 22/22；Web E2E 冒烟子集（本地 CI 模式）43 例全过（43 passed，2.4m，0 flaky）；sandbox PowerShell 用例本机真机通过（TEMP/TMP 探测加固），Windows GitHub runner 结果以 Release workflow 为准。详见 [v7.70.2 发行说明](docs/roadmap/v7.70.2-release-notes.md)。
+v7.70.3 验证证据（2027-01-02 更新）：`pnpm check` 全量静态门禁通过（私有检出与公开副本模拟）；`pnpm test:scripts` 243/243 通过；`pnpm build:web` 9/9 通过（standalone trace、runtime-dedupe、web-bundle-budget 三关）；Electron 打包态真机 E2E 22/22；Web E2E 冒烟子集（本地 CI 模式）43 例全过（43 passed，2.4m，0 flaky）；nightly 全量首跑 198 例（189 expected / 3 unexpected / 6 skipped / 0 flaky，30.0 分钟），3 个失败修复后本地 CI 模式复跑 13/13；知识库深链回归测试 3/3。详见 [v7.70.3 发行说明](docs/roadmap/v7.70.3-release-notes.md)。
 
 ## 数据与隐私
 
@@ -218,7 +218,7 @@ v7.70.2 验证证据（2027-01-02 更新）：`pnpm check` 全量静态门禁通
 
 > 本仓库对外的公开镜像只包含代码与 `docs/roadmap/` 发行说明；`blog/` 与 `docs/` 的其余内容属于内部资料，不随公开仓库分发。完整的架构、接口、模块与开发文档在私有镜像中维护。
 
-- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v7.70.2](docs/roadmap/v7.70.2-release-notes.md) ｜ [v7.70.0](docs/roadmap/v7.70.0-release-notes.md) ｜ [v6.21.0](docs/roadmap/archive/v6/v6.21.0-release-notes.md) ｜ [v6.19.0](docs/roadmap/archive/v6/v6.19.0-release-notes.md)
+- 发行说明：[全部版本索引](./docs/roadmap/README.md) ｜ [v7.70.3](docs/roadmap/v7.70.3-release-notes.md) ｜ [v7.70.0](docs/roadmap/v7.70.0-release-notes.md) ｜ [v6.21.0](docs/roadmap/archive/v6/v6.21.0-release-notes.md) ｜ [v6.19.0](docs/roadmap/archive/v6/v6.19.0-release-notes.md)
 - 版本路线：[产品路线图](./docs/roadmap/README.md) ｜ [v6.14 起历史计划（已过期，仅存档）](./docs/roadmap/archive/next-versions-plan-v6.14-plus.md)
 - 架构总览：见上方「架构」段落；依赖方向由 ESLint `import/no-restricted-paths` 机械强制
 - 开发与测试：命令见上方「测试与质量」，细则文档在私有镜像 `docs/development.md`
