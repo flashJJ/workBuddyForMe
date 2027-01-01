@@ -14,6 +14,8 @@
 | `check:avatar-control` | `scripts/check-avatar-control.mjs` | 角色表现控制面门禁（分层/依赖边界） | 涉及 FOCUS/SPEAKER/SPEECH 与舞台控制时先读控制面契约 |
 | `check:structure` | `scripts/check-structure.mjs` | 结构门禁：目录预算 ≤12、feature 入口、禁止跨域深引用 | 存量目录登记在 `scripts/.structure-baseline.json`，到期须复核 |
 | `check:cycles` | `scripts/check-cycles.mjs` | 循环依赖门禁（SCC 检查） | 陈旧环基线登记在 `scripts/.cycles-baseline.json`，须随拆环下调 |
+| `check:core-domains` | `scripts/check-core-domains.mjs` | core 运行时域依赖门禁（域边/SCC；存量冻结、新边登记） | 基线在 `scripts/.core-domain-deps-baseline.json`；新边须登记 reason/reviewBy，只减不增 |
+| `check:reference-coverage` | `scripts/check-reference-coverage.mjs` | shared 契约引用字段登记与清理覆盖门禁 | 字段登记在 `scripts/.reference-registry.json`；新增引用字段须登记 cleanup 组（真实导出+测试）或显式非持久化分类 |
 | `check:msw` | `scripts/check-msw.mjs` | 测试网络 mock 门禁（MSW 收敛） | 路径登记在 `scripts/.msw-baseline.json`，迁移测试后同步更新 |
 | `check:ascii` | `scripts/check-ascii-width.mjs` | Markdown 框图宽度与渲染对齐检查 | 文档图表优先 Mermaid，避免新增中文 ASCII 框图 |
 | `check:knowledge` | `scripts/knowledge/knowledge-index.mjs check` | 文档知识索引覆盖与一致性检查（`docs/knowledge/index.json`、`map.md`） | 新增/修改 `docs/**/*.md` 后走 `expand` → 补元数据 → `refresh` → `build` → `check` |

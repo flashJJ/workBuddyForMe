@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "note": "v7.70 ARC-01：shared 契约中持久化绑定类引用字段登记表。新增引用字段必须登记为 cleanup 组（校验清理导出与测试路径）或显式非持久化分类（derived/runtime/event/request/artifact-manifest）。",
+  "scan": {
+    "roots": [
+      "packages/shared/src/schemas",
+      "packages/shared/src/types",
+      "packages/shared/src/capability-scope",
+      "packages/shared/src/chat-context",
+      "packages/shared/src/api"
+    ]
+  },
+  "cleanupGroups": {
+    "modelReferences": {
+      "storage": "settings app-settings 的 default/fallback 键；assistants/conversations 的模型列/外键；assistants、character_cards、conversation_stage_plans 的阶段计划 JSON；workflow_versions 图节点 config.modelId",
+      "cleanup": [
+        "packages/core/src/services/settings/model-reference-cleanup.ts#clearDefaultModelReferences"
+      ],
+      "tests": [
+        "packages/core/src/services/provider/model-reference-cleanup.test.ts"
+      ]
+    },
+    "avatarReferences": {
+      "storage": "settings.avatarModelId、voice-profiles[vrm:<fileRef>]、vrm_avatars 行/文件；self_key=vrm:<fileRef> 的自我域数据（默认保留并审计）",
+      "cleanup": [
+        "packages/core/src/voice/character/profiles-service.ts#purgeCharacterVoiceProfile",
+        "packages/core/src/services/media/vrm-avatar-service.ts#createVrmAvatarService",
+        "packages/core/src/services/lifecycle/self-data.ts#summarizeSelfData"
+      ],
+      "tests": [
+        "packages/core/src/services/media/vrm-avatar-service.test.ts"
+      ]
+    },
+    "assistantReferences": {
+      "storage": "projects.default_assistant_id；助手删除的会话覆盖、工作区各表、工具授权与设置作用域",
+      "cleanup": [
+        "packages/core/src/services/lifecycle/references.ts#purgeAssistantReferences"
+      ],
+      "tests": [
+        "packages/core/src/services/lifecycle/lifecycle.test.ts"
+      ]
+    },
+    "knowledgeBaseReferences": {
+      "storage": "assistants/projects/workflow 节点/检查点/会议授权/globalDefaultKnowledgeBaseIds 等绑定；阶段计划中的 knowledgeBaseIds 为计划快照",
+      "cleanup": [
+        "packages/core/src/services/lifecycle/references.ts#purgeKnowledgeBaseReferences"
+      ],
+      "tests": [
+        "packages/core/src/services/lifecycle/lifecycle.test.ts"
+      ]
+    },
+    "skillReferences": {
+      "storage": "assistants.skill_names、项目允许技能、globalDefaultSkillNames 等绑定；阶段计划中的 skillNames 为计划快照",
+      "cleanup": [
+        "packages/core/src/services/lifecycle/capability-references.ts#purgeSkillReferences"
+      ],
+      "tests": [
+        "packages/core/src/services/lifecycle/lifecycle.test.ts"
+      ]
+    }
+  },
+  "fields": {
+    "modelId": { "group": "modelReferences" },
+    "compileModelId": { "group": "modelReferences" },
+    "defaultChatModelId": { "group": "modelReferences" },
+    "defaultEmbeddingModelId": { "group": "modelReferences" },
+    "executorModelId": { "group": "modelReferences" },
+    "fallbackModelId": { "group": "modelReferences" },
+    "fallbackModelIds": { "group": "modelReferences" },
+    "intentClassifierModelId": { "group": "modelReferences" },
+    "plannerModelId": { "group": "modelReferences" },
+    "reviewerModelId": { "group": "modelReferences" },
+    "avatarModelId": { "group": "avatarReferences" },
+    "defaultAssistantId": { "group": "assistantReferences" },
+    "knowledgeBaseIds": { "group": "knowledgeBaseReferences" },
+    "globalDefaultKnowledgeBaseIds": { "group": "knowledgeBaseReferences" },
+    "skillNames": { "group": "skillReferences" },
+    "globalDefaultSkillNames": { "group": "skillReferences" },
+    "characterCardIds": {
+      "coverage": "artifact-manifest",
+      "note": "mod-pack 导出/导入清单中的实体选择与统计，导入后实体自带 ID；不是需要删除清理的持久化绑定"
+    },
+    "effectiveKnowledgeBaseIds": {
+      "coverage": "derived",
+      "note": "有效能力视图/语境解析的派生集合，不独立落库"
+    },
+    "enabledSkillNames": {
+      "coverage": "derived",
+      "note": "有效能力视图中的派生技能集合，不独立落库"
+    },
+    "existingKnowledgeBaseIds": {
+      "coverage": "request",
+      "note": "语境解析输入/候选集合，不落库"
+    },
+    "fallbackAssistantId": {
+      "coverage": "runtime",
+      "note": "默认助手解析入参；不是持久化绑定"
+    },
+    "fromModelId": {
+      "coverage": "event",
+      "note": "SSE/模型回退事件载荷，仅运行期追踪，不落库为绑定"
+    },
+    "toModelId": {
+      "coverage": "event",
+      "note": "SSE/模型回退事件载荷，仅运行期追踪，不落库为绑定"
+    },
+    "knownSkillNames": {
+      "coverage": "derived",
+      "note": "有效能力视图中的已知技能集合，不独立落库"
+    },
+    "sourceAssistantId": {
+      "coverage": "request",
+      "note": "跨助手记忆导入请求的来源参数，不形成需要删除清理的持久化绑定"
+    }
+  }
+}

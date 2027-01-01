@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
-// 四个静态门禁脚本内置 --self-test（v7.35 P0-1 起含白名单治理 / 陈旧基线 / 复核逾期自测）
+// 五个静态门禁脚本内置 --self-test（v7.35 P0-1 起含白名单治理 / 陈旧基线 / 复核逾期自测）
 const CASES = [
   ['check-file-lines.mjs', /maxLines\/reviewBy\/陈旧告警/],
   ['check-cycles.mjs', /陈旧基线检出/],
   ['check-patterns.mjs', /陈旧计数检出/],
   ['check-structure.mjs', /reviewBy 逾期 \+ 陈旧基线/],
+  ['check-reference-coverage.mjs', /reference-coverage self-test 通过/],
 ];
 
 for (const [name, expected] of CASES) {
