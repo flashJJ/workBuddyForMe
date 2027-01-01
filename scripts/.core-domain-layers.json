@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "note": "v7.70 ARC-02：core 域分层矩阵（初始 v1，随架构评审演进）。新运行时域边仍须在 scripts/.core-domain-deps-baseline.json 的 exceptions 登记 reason/reviewBy；若源域依赖更高层（rank 更大）的目标域，还必须显式标记 matrixException:true 并说明理由。存量 legacyEdges 冻结、不受矩阵约束，逐版清理。",
+  "ranking": "rank 越大越靠编排层；允许新边从高 rank 指向低 rank 或同 rank（target.rank <= source.rank）。",
+  "layers": {
+    "infra": {
+      "rank": 1,
+      "domains": [
+        "secrets",
+        "net",
+        "governance",
+        "memory",
+        "retrieval",
+        "ingestion",
+        "i18n",
+        "diagnostics",
+        "reports",
+        "diagrams",
+        "desktop-mode"
+      ]
+    },
+    "domain": {
+      "rank": 2,
+      "domains": [
+        "services",
+        "knowledge",
+        "self",
+        "emotion",
+        "scheduler",
+        "event",
+        "share",
+        "workspace",
+        "capabilities",
+        "capability-center",
+        "branch",
+        "backup",
+        "session-log",
+        "computer",
+        "observation",
+        "task-progress",
+        "task-ownership",
+        "task-control"
+      ]
+    },
+    "orchestration": {
+      "rank": 3,
+      "domains": [
+        "chat",
+        "tools",
+        "agents",
+        "agent",
+        "flow",
+        "ops",
+        "mcp",
+        "meeting",
+        "pet",
+        "voice",
+        "serving",
+        "skills",
+        "story-line",
+        "work-plan",
+        "work-signal",
+        "context"
+      ]
+    }
+  }
+}
