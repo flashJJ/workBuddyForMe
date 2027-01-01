@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "note": "v7.70 ARC-03：web feature 依赖矩阵（docs/architecture.md §10.2 的机器可读版本）。新增允许对必须先在本文件登记并同步文档；矩阵外新依赖会被 check:feature-deps 拒绝，存量未登记对冻结在 .feature-deps-baseline.json。",
+  "rows": {
+    "settings": ["events", "voice", "memory", "character-cards", "tuning", "help-center", "reminders", "onboarding", "shortcuts"],
+    "chat": ["events", "onboarding", "voice", "memory", "avatar", "pet", "plans", "reminders", "agent-collab"],
+    "avatar": ["events"],
+    "pet": ["avatar", "voice", "interaction"],
+    "stage": ["avatar"],
+    "interaction": ["avatar", "pet"],
+    "events": ["avatar", "interaction", "pet", "voice"],
+    "onboarding": ["voice"],
+    "voice": ["avatar", "pet"],
+    "flow-editor": ["flow-execution"],
+    "flow-execution": ["flow-editor", "chat", "agent-collab"],
+    "agent-collab": ["stage"],
+    "meetings": ["stage"],
+    "help-center": ["chat"],
+    "tasks": ["chat", "agent-collab"],
+    "capabilities": ["settings"]
+  }
+}

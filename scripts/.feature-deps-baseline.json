@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "generatedAt": "2027-01-01T08:01:18.032Z",
+  "note": "v7.70 ARC-03：矩阵外既有 feature→feature 依赖基线（带 reviewBy）；只减不增，新增未登记对由 check:feature-deps 拒绝。",
+  "legacyPairs": [
+    {
+      "pair": "agent-collab -> context-snapshots",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "branch -> run-graph",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "capability-center -> pet",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "capability-center -> voice",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> branch",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> capability-center",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> document-viewer",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> global-search",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> projects",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> run-graph",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> self",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "chat -> shortcuts",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "command-palette -> global-search",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "command-palette -> pet",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "command-palette -> shortcuts",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "flow-execution -> context-snapshots",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "global-search -> projects",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "knowledge -> document-viewer",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "meetings -> run-graph",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "music -> audio",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "onboarding -> capability-center",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "onboarding -> pet",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "pet -> background",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "pet -> stage",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "self -> voice",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "settings -> audio",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "settings -> avatar",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "settings -> background",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "settings -> capability-center",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "settings -> music",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "settings -> pet",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "settings -> self",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "stage -> audio",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "stage -> background",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "stage -> events",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "stage -> meetings",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "stage -> voice",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "tasks -> context-snapshots",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "tasks -> projects",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "timeline -> run-graph",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    },
+    {
+      "pair": "voice -> audio",
+      "reviewBy": "7.72",
+      "reason": "审计前既有未登记 feature 依赖，冻结待收敛；只减不增"
+    }
+  ]
+}
