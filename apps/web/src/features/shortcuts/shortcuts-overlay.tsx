@@ -8,21 +8,51 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { KEYBOARD_SHORTCUTS } from '@wbfm/shared/constants';
+import type { MessageKey } from '@wbfm/shared/i18n';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import {
+  assignShortcutBinding,
+  bindingFromShortcutEvent,
+  formatBindingKeys,
+  isDefaultShortcutBindings,
+  resetShortcutBindings,
+  writeShortcutBindings,
+  type ShortcutActionId,
+} from '@/lib/shortcuts/shortcut-bindings';
+import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+const ACTION_LABEL_KEYS: Record<ShortcutActionId, MessageKey> = {
+  commandPalette: 'shortcuts.items.commandPalette',
+  globalSearch: 'shortcuts.items.globalSearch',
+  shortcutsOverlay: 'shortcuts.items.shortcutsOverlay',
+};
+
+const ACTION_BY_LABEL_KEY: Partial<Record<MessageKey, ShortcutActionId>> = {
+  'shortcuts.items.commandPalette': 'commandPalette',
+  'shortcuts.items.globalSearch': 'globalSearch',
+  'shortcuts.items.shortcutsOverlay': 'shortcutsOverlay',
+};
+
+const kbdClass = 'rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]';
+
 /**
- * 快捷键浮层（v1.2 M5，Ctrl+/）：
- * 数据全部来自 KEYBOARD_SHORTCUTS 共享常量（与实际注册绑定一致，快照测试防漂移）。
- * UX-06：浮层说明仅急停（Ctrl+Alt+Esc）为系统级全局热键；若其被其他应用占用则给出提示。
+ * 快捷键浮层（v1.2 M5，Ctrl+/；UX-06 可自定义）：
+ * 数据来自 KEYBOARD_SHORTCUTS 共享常量；通用组中的命令面板 / 全局检索 / 快捷键浮层
+ * 显示并编辑当前实际绑定（localStorage 持久化，冲突/非法键拒绝，可恢复默认）。
+ * 其余快捷键保持固定；急停（Ctrl+Alt+Esc）为唯一系统级全局热键。
  */
 export function ShortcutsOverlay({ open, onOpenChange }: Props) {
   const { t } = useI18n();
+  const bindings = useShortcutBindings();
   const [emergencyUnavailable, setEmergencyUnavailable] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
+  const [recording, setRecording] = React.useState<ShortcutActionId | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!open) return;
@@ -42,6 +72,56 @@ export function ShortcutsOverlay({ open, onOpenChange }: Props) {
     };
   }, [open]);
 
+  // 关闭浮层时退出编辑/录制并清理错误提示
+  React.useEffect(() => {
+    if (open) return;
+    setEditing(false);
+    setRecording(null);
+    setError(null);
+  }, [open]);
+
+  // 录制新键位：捕获阶段拦截键盘事件，避免触发命令面板/旧快捷键或关闭对话框
+  React.useEffect(() => {
+    if (!recording) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (event.key === 'Escape') {
+        setRecording(null);
+        setError(null);
+        return;
+      }
+      const candidate = bindingFromShortcutEvent(event);
+      const result = candidate
+        ? assignShortcutBinding(bindings, recording, candidate)
+        : ({ ok: false, reason: 'invalid' } as const);
+      if (!result.ok) {
+        setError(
+          result.reason === 'conflict' && result.conflictWith
+            ? t('shortcuts.customize.conflict', {
+                action: t(ACTION_LABEL_KEYS[result.conflictWith]),
+              })
+            : t('shortcuts.customize.invalid'),
+        );
+        return;
+      }
+      writeShortcutBindings(window.localStorage, result.bindings);
+      setError(null);
+      setRecording(null);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [recording, bindings, t]);
+
+  const reset = () => {
+    resetShortcutBindings(window.localStorage);
+    setRecording(null);
+    setError(null);
+  };
+
+  const customized = !isDefaultShortcutBindings(bindings);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg" data-testid="shortcuts-overlay">
@@ -55,27 +135,84 @@ export function ShortcutsOverlay({ open, onOpenChange }: Props) {
                 {t(group.titleKey)}
               </h4>
               <dl className="space-y-1">
-                {group.items.map((item) => (
-                  <div
-                    key={item.labelKey}
-                    className="flex items-center justify-between gap-2 text-sm"
-                  >
-                    <dt>{t(item.labelKey)}</dt>
-                    <dd className="flex shrink-0 items-center gap-1">
-                      <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-                        {item.keys}
-                      </kbd>
-                      {item.keysAlt && (
-                        <kbd className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-                          {item.keysAlt}
-                        </kbd>
-                      )}
-                    </dd>
-                  </div>
-                ))}
+                {group.items.map((item) => {
+                  const action = ACTION_BY_LABEL_KEY[item.labelKey];
+                  const binding = action ? bindings[action] : null;
+                  const isRecording = Boolean(action && recording === action);
+                  return (
+                    <div
+                      key={item.labelKey}
+                      className="flex items-center justify-between gap-2 text-sm"
+                    >
+                      <dt>{t(item.labelKey)}</dt>
+                      <dd className="flex shrink-0 items-center gap-1">
+                        {editing && action && (
+                          <button
+                            type="button"
+                            data-testid={`shortcuts-record-${action}`}
+                            onClick={() => {
+                              setRecording(action);
+                              setError(null);
+                            }}
+                            className="rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            {isRecording
+                              ? t('shortcuts.customize.recording')
+                              : t('shortcuts.customize.change')}
+                          </button>
+                        )}
+                        {action && binding ? (
+                          <kbd data-testid={`shortcut-keys-${action}`} className={kbdClass}>
+                            {formatBindingKeys(binding)}
+                          </kbd>
+                        ) : (
+                          <>
+                            <kbd className={kbdClass}>{item.keys}</kbd>
+                            {item.keysAlt && <kbd className={kbdClass}>{item.keysAlt}</kbd>}
+                          </>
+                        )}
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
             </section>
           ))}
+        </div>
+        {error && (
+          <p role="alert" className="text-xs text-destructive" data-testid="shortcuts-error">
+            {error}
+          </p>
+        )}
+        {editing && (
+          <p className="text-xs text-muted-foreground" data-testid="shortcuts-customize-note">
+            {t('shortcuts.customize.fixedNote')}
+          </p>
+        )}
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            data-testid="shortcuts-edit-toggle"
+            onClick={() => {
+              setEditing((prev) => !prev);
+              setRecording(null);
+              setError(null);
+            }}
+            className="rounded-md border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-muted"
+          >
+            {editing ? t('shortcuts.customize.done') : t('shortcuts.customize.edit')}
+          </button>
+          {editing && (
+            <button
+              type="button"
+              data-testid="shortcuts-reset"
+              disabled={!customized}
+              onClick={reset}
+              className="rounded-md border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {t('shortcuts.customize.reset')}
+            </button>
+          )}
         </div>
         <p className="text-xs text-muted-foreground" data-testid="shortcuts-scope-note">
           {t('shortcuts.scopeNote')}

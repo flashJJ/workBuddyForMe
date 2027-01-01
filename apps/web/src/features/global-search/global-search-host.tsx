@@ -3,6 +3,8 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useProjects } from '@/features/projects';
+import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
+import { matchesShortcutAction } from '@/lib/shortcuts/window-shortcuts';
 import { GlobalSearchDialog } from './global-search-dialog';
 import { GLOBAL_SEARCH_EVENT } from './bus';
 
@@ -11,11 +13,12 @@ export function GlobalSearchHost() {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const { data: projects } = useProjects({ includeArchived: true });
+  const bindings = useShortcutBindings();
 
   React.useEffect(() => {
     const onOpen = () => setOpen(true);
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
+      if (matchesShortcutAction(event, 'globalSearch', bindings)) {
         event.preventDefault();
         setOpen(true);
       }
@@ -26,7 +29,7 @@ export function GlobalSearchHost() {
       window.removeEventListener(GLOBAL_SEARCH_EVENT, onOpen);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  }, [bindings]);
 
   return (
     <GlobalSearchDialog

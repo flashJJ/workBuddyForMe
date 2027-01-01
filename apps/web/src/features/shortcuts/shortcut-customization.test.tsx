@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithProviders } from '@/test/render';
+import {
+  DEFAULT_SHORTCUT_BINDINGS,
+  readShortcutBindings,
+} from '@/lib/shortcuts/shortcut-bindings';
+import { ShortcutsHost } from './use-shortcuts-host';
+
+describe('快捷键自定义（UX-06）', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+    delete window.wbfm;
+  });
+
+  it('浮层内录制改键：持久化并即时生效，旧键失效、新键可开关浮层', async () => {
+    renderWithProviders(<ShortcutsHost />);
+    fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
+    expect(await screen.findByTestId('shortcuts-overlay')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
+    expect(screen.getByTestId('shortcuts-customize-note').textContent).toContain('其余快捷键固定');
+
+    // 把快捷键浮层改为 Ctrl+Shift+O
+    fireEvent.click(screen.getByTestId('shortcuts-record-shortcutsOverlay'));
+    fireEvent.keyDown(window, { key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcut-keys-shortcutsOverlay').textContent).toBe(
+        'Ctrl + Shift + O',
+      ),
+    );
+    expect(readShortcutBindings(window.localStorage).shortcutsOverlay).toEqual({
+      key: 'o',
+      shift: true,
+    });
+
+    // 把命令面板改为 Ctrl+Shift+P
+    fireEvent.click(screen.getByTestId('shortcuts-record-commandPalette'));
+    fireEvent.keyDown(window, { key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcut-keys-commandPalette').textContent).toBe('Ctrl + Shift + P'),
+    );
+    fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
+
+    // 新快捷键关闭浮层
+    fireEvent.keyDown(window, { key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true });
+    await waitFor(() =>
+      expect(screen.queryByTestId('shortcuts-overlay')).not.toBeInTheDocument(),
+    );
+    // 旧 Ctrl+/ 不再打开
+    fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByTestId('shortcuts-overlay')).not.toBeInTheDocument();
+    // 新快捷键重新打开
+    fireEvent.keyDown(window, { key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true });
+    expect(await screen.findByTestId('shortcuts-overlay')).toBeInTheDocument();
+  });
+
+  it('冲突与非法键提示且不改绑定；Esc 取消录制；恢复默认清除自定义', async () => {
+    renderWithProviders(<ShortcutsHost />);
+    fireEvent.keyDown(window, { key: '/', code: 'Slash', ctrlKey: true });
+    await screen.findByTestId('shortcuts-overlay');
+    fireEvent.click(screen.getByTestId('shortcuts-edit-toggle'));
+
+    // 与全局检索默认 Ctrl+Shift+F 冲突
+    fireEvent.click(screen.getByTestId('shortcuts-record-commandPalette'));
+    fireEvent.keyDown(window, { key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true });
+    expect((await screen.findByTestId('shortcuts-error')).textContent).toContain('打开全局检索');
+    expect(screen.getByTestId('shortcut-keys-commandPalette').textContent).toBe('Ctrl + K');
+
+    // 非法：无 Ctrl/Cmd 的单键
+    fireEvent.keyDown(window, { key: 'k', code: 'KeyK' });
+    expect(screen.getByTestId('shortcuts-error').textContent).toContain('仅支持');
+    expect(readShortcutBindings(window.localStorage)).toEqual(DEFAULT_SHORTCUT_BINDINGS);
+
+    // Esc 取消录制并清空错误
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByTestId('shortcuts-error')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('shortcuts-overlay')).toBeInTheDocument();
+
+    // 改键成功后恢复默认
+    fireEvent.click(screen.getByTestId('shortcuts-record-commandPalette'));
+    fireEvent.keyDown(window, { key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true });
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcut-keys-commandPalette').textContent).toBe('Ctrl + Shift + P'),
+    );
+    fireEvent.click(screen.getByTestId('shortcuts-reset'));
+    await waitFor(() =>
+      expect(screen.getByTestId('shortcut-keys-commandPalette').textContent).toBe('Ctrl + K'),
+    );
+    expect(readShortcutBindings(window.localStorage)).toEqual(DEFAULT_SHORTCUT_BINDINGS);
+  });
+});

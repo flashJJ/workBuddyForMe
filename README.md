@@ -81,6 +81,7 @@
 ### 设置、数据与安全
 
 - 设置中心：供应商、模型、语音、MCP / 技能与更新检查。
+- 快捷键：`Ctrl+K` 命令面板、`Ctrl+/` 快捷键浮层、`Ctrl+Shift+F` 全局检索；快捷键浮层内可自定义这三个窗口内主快捷键（冲突/非法键校验、恢复默认、本地持久化）。
 - API Key 加密落盘、脱敏显示；数据导出不包含密钥明文。
 - 仅监听 `127.0.0.1`；Electron 托管模式校验 `X-WBFM-Token`。
 - `contextIsolation` + `sandbox` + 无 `nodeIntegration`；出站请求带 SSRF 防护。

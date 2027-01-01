@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { isShortcutsOverlayShortcut } from '@/lib/shortcuts/window-shortcuts';
+import { useShortcutBindings } from '@/lib/shortcuts/use-shortcut-bindings';
+import { matchesShortcutAction } from '@/lib/shortcuts/window-shortcuts';
 import { ShortcutsOverlay } from './shortcuts-overlay';
 
 /**
@@ -14,10 +15,11 @@ export const SHORTCUTS_OPEN_EVENT = 'shortcuts:open';
 
 export function ShortcutsHost() {
   const [open, setOpen] = React.useState(false);
+  const bindings = useShortcutBindings();
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isShortcutsOverlayShortcut(e)) {
+      if (matchesShortcutAction(e, 'shortcutsOverlay', bindings)) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -29,7 +31,7 @@ export function ShortcutsHost() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(SHORTCUTS_OPEN_EVENT, onOpenEvent);
     };
-  }, []);
+  }, [bindings]);
 
   return <ShortcutsOverlay open={open} onOpenChange={setOpen} />;
 }

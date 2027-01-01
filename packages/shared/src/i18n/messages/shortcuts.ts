@@ -10,6 +10,16 @@ export const zhShortcuts = {
     view: '查看',
     dismiss: '不再提示',
   },
+  customize: {
+    edit: '自定义',
+    done: '完成',
+    reset: '恢复默认',
+    change: '修改',
+    recording: '请按下新快捷键…（Esc 取消）',
+    invalid: '仅支持 Ctrl/Cmd + 字母、数字 或 /（可加 Shift）',
+    conflict: '与「{action}」冲突，请换一个组合键',
+    fixedNote: '可自定义：打开命令面板 / 打开全局检索 / 查看快捷键；其余快捷键固定。',
+  },
   groups: {
     global: '通用',
     chat: '对话',
@@ -52,6 +62,16 @@ export const enShortcuts = {
     text: 'Ctrl+K command palette · Ctrl+/ shortcuts',
     view: 'View',
     dismiss: 'Do not show again',
+  },
+  customize: {
+    edit: 'Customize',
+    done: 'Done',
+    reset: 'Reset to defaults',
+    change: 'Change',
+    recording: 'Press a new shortcut… (Esc to cancel)',
+    invalid: 'Use Ctrl/Cmd + a letter, digit, or / (Shift optional)',
+    conflict: 'Conflicts with "{action}". Choose another combination.',
+    fixedNote: 'Customizable: Open command palette / Open global search / Show shortcuts. Other shortcuts stay fixed.',
   },
   groups: {
     global: 'General',
