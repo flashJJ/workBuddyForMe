@@ -75,7 +75,7 @@ jobs:
 
       - name: 上传视觉巡检差异
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: visual-diff-nightly
           path: |
@@ -85,7 +85,7 @@ jobs:
 
       - name: 上传夜间验收报告
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: acceptance-nightly
           path: test-results
@@ -147,7 +147,7 @@ jobs:
         # 同 CI：artifact 服务偶发不可用不应影响其余夜间任务，continue-on-error 只丢诊断产物。
         continue-on-error: true
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-e2e-nightly
           path: |
@@ -191,7 +191,7 @@ jobs:
 
       - name: 上传变异报告
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mutation-report-nightly
           path: reports/mutation

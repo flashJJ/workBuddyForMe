@@ -224,7 +224,7 @@ jobs:
         # 诊断产物上传失败不应阻断后续验收步骤。
         continue-on-error: true
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: visual-diff
           path: |
@@ -241,7 +241,7 @@ jobs:
         # 同上：artifact 服务不可用时只丢诊断产物，不让长链路验收全部跳过。
         continue-on-error: true
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-artifacts
           path: |
