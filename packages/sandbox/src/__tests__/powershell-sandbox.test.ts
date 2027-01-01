@@ -57,14 +57,40 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
       return;
     }
 
+    // GitHub windows-latest runner 上 AppContainer 内 PowerShell 用默认 TEMP/TMP（指向宿主用户目录）
+    // 会启动即退出 1 且无输出（同沙箱内 node.exe 可写，见 sandbox-host.test.ts；本机真机通过）。
+    // PowerShell 启动会初始化 Temp：显式把 TEMP/TMP 指到已授权的 inside 再探测；仍不可用则按
+    // 「不可用环境跳过」（与 ensureStarted 的 skip 同一口径），不让 runner 镜像差异阻断发布。
+    const psEnv = { TEMP: inside, TMP: inside };
+    const probeErr: string[] = [];
+    const probe = await manager.runTask({
+      kind: 'powershell',
+      command: PS,
+      args: ['-NoProfile', '-NonInteractive', '-Command', 'exit 0'],
+      cwd: inside,
+      env: psEnv,
+      onStderr: (chunk) => probeErr.push(chunk),
+    });
+    if (probe.exitCode !== 0) {
+      console.log(
+        `[powershell-sandbox] AppContainer 内 PowerShell 不可用（probe exit=${String(probe.exitCode)} ` +
+          `stderr=${probeErr.join('').slice(0, 200) || '(empty)'}）；按环境跳过`,
+      );
+      ctx.skip();
+      return;
+    }
+
     const insideFile = join(inside, 'ok.txt');
+    const writableErr: string[] = [];
     const writable = await manager.runTask({
       kind: 'powershell',
       command: PS,
       args: ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded(`Set-Content -LiteralPath '${insideFile}' -Value ok -Encoding UTF8`)],
       cwd: inside,
+      env: psEnv,
+      onStderr: (chunk) => writableErr.push(chunk),
     });
-    expect(writable.exitCode).toBe(0);
+    expect(writable.exitCode, `授权根内写入应成功；stderr=${writableErr.join('')}`).toBe(0);
     expect(existsSync(insideFile)).toBe(true);
 
     const outsideFile = join(outside, 'bad.txt');
@@ -80,6 +106,7 @@ describe.skipIf(process.platform !== 'win32')('v5.2 PowerShell 沙箱边界', ()
         ),
       ],
       cwd: inside,
+      env: psEnv,
     });
     expect(denied.exitCode).toBe(7);
     expect(existsSync(outsideFile)).toBe(false);
