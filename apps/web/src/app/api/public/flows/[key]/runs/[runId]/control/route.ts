@@ -1,4 +1,4 @@
-import { createWorkflowRunRepository } from '@wbfm/database';
+import { getFlowRunForEndpoint } from '@wbfm/core/flow';
 import { definePublicRoute, publicJsonOk } from '@/lib/server/public-route';
 
 export const dynamic = 'force-dynamic';
@@ -21,9 +21,8 @@ export const POST = definePublicRoute<{ key: string; runId: string }>(
       );
     }
     const { runId } = params;
-    const repo = createWorkflowRunRepository(services.db);
-    const run = repo.getRun(runId);
-    if (!run || run.endpointId !== endpoint.id) {
+    const run = getFlowRunForEndpoint(services.db, runId, endpoint.id);
+    if (!run) {
       return new Response('Not Found', { status: 404 });
     }
     const ok = services.flowRunner.cancel(runId);

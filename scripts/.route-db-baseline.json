@@ -1,42 +1,17 @@
 {
   "version": 1,
-  "generatedAt": "2027-01-01T12:10:10.334Z",
-  "note": "v7.70 ARC-04：应用层路由直连 database/仓储基线（只减不增）。新增直连路由由 check:route-db 拒绝；迁移到 core 服务后运行 --update 下调基线；reviewBy 到期须迁移或重新评审。",
+  "generatedAt": "2027-01-01T12:20:50.838Z",
+  "note": "v7.70 ARC-04：应用层路由直连 database/仓储基线（只减不增）。新增直连路由由 check:route-db 拒绝；迁移到 core 服务后运行 --update 下调基线；reviewBy 到期须迁移或重新评审。业务路由已全部迁离；余下两项为 E2E 测试专用接口（仅 WBFM_MOCK_AI=1 挂载），显式豁免并随版本复核。",
   "routes": [
     {
-      "file": "apps/web/src/app/api/public/flows/[key]/invoke/route.ts",
-      "reviewBy": "7.72",
-      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
-    },
-    {
-      "file": "apps/web/src/app/api/public/flows/[key]/runs/[runId]/control/route.ts",
-      "reviewBy": "7.72",
-      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
-    },
-    {
-      "file": "apps/web/src/app/api/public/flows/[key]/runs/[runId]/events/route.ts",
-      "reviewBy": "7.72",
-      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
-    },
-    {
-      "file": "apps/web/src/app/api/public/flows/[key]/runs/[runId]/route.ts",
-      "reviewBy": "7.72",
-      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
-    },
-    {
-      "file": "apps/web/src/app/api/public/mcp/route.ts",
-      "reviewBy": "7.72",
-      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
-    },
-    {
       "file": "apps/web/src/app/api/testing/pet-journal/route.ts",
-      "reviewBy": "7.72",
-      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+      "reviewBy": "7.80",
+      "reason": "E2E 专用（仅 WBFM_MOCK_AI=1 挂载）：写剧场日记需直接读写 settings_kv 原始 JSON；为避免向业务面暴露通用 raw KV API，保留测试路由直连并随版本复核"
     },
     {
       "file": "apps/web/src/app/api/testing/reset/route.ts",
-      "reviewBy": "7.72",
-      "reason": "存量路由直连 database/仓储，冻结待按 ARC-04 分批沉淀到 core 服务"
+      "reviewBy": "7.80",
+      "reason": "E2E 专用恢复出厂接口：必须调用 closeDatabase/getSchemaVersion 释放/检查 DB 生命周期，属测试基础设施控制而非业务仓储直连；显式豁免并随版本复核"
     }
   ]
 }

@@ -8,6 +8,7 @@ import { ApiError } from '@wbfm/shared/errors';
 import type { FlowGraph } from '@wbfm/shared/schemas';
 import {
   getFlowRunDetail,
+  getFlowRunForEndpoint,
   getFlowRunOrNull,
   getFlowRunOrThrow,
   getFlowRunReplayParent,
@@ -58,6 +59,7 @@ describe('ARC-04 工作流运行查询服务（自路由下沉）', () => {
       const run = runs.createRun({
         workflowId: wf.id,
         version: 1,
+        endpointId: 'ep-owner',
         graphSnapshotJson: JSON.stringify(snapshot),
         graphHash: 'hash-v1',
       });
@@ -96,6 +98,9 @@ describe('ARC-04 工作流运行查询服务（自路由下沉）', () => {
       expect(getFlowRunOrNull(db, 'ghost')).toBeNull();
       expect(getFlowRunOrThrow(db, run.id).id).toBe(run.id);
       expectApiError(() => getFlowRunOrThrow(db, 'ghost'), 'NOT_FOUND');
+      expect(getFlowRunForEndpoint(db, run.id, 'ep-owner')?.id).toBe(run.id);
+      expect(getFlowRunForEndpoint(db, run.id, 'ep-other')).toBeNull();
+      expect(getFlowRunForEndpoint(db, 'ghost', 'ep-owner')).toBeNull();
       expect(listFlowRunNodes(db, run.id)).toHaveLength(2);
     } finally {
       db.close();

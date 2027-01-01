@@ -1,4 +1,4 @@
-import { createWorkflowRepository } from '@wbfm/database';
+import { getCurrentFlowVersion } from '@wbfm/core/flow';
 import {
   PublicEndpointError,
   readFlowStartFields,
@@ -19,8 +19,7 @@ const ASYNC_HEADERS = { 'x-wbfm-async': '1' } as const;
  */
 export const POST = definePublicRoute<{ key: string }>('http', async ({ request, services, endpoint }) => {
   const mode = new URL(request.url).searchParams.get('mode') === 'async' ? 'async' : 'sync';
-  const workflows = createWorkflowRepository(services.db);
-  const version = workflows.getCurrentVersion(endpoint.workflowId);
+  const version = getCurrentFlowVersion(services.db, endpoint.workflowId);
   if (!version) {
     throw new PublicEndpointError('workflow_not_published', 409, '工作流没有已发布版本');
   }

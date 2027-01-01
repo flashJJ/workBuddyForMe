@@ -1,4 +1,3 @@
-import { createWorkflowRepository } from '@wbfm/database';
 import {
   createMcpFlowContext,
   handleMcpMessage,
@@ -41,10 +40,9 @@ export const POST = definePublicRoute('mcp', async ({ request, services, endpoin
     return rpcErrorResponse(null, JSON_RPC_ERRORS.PARSE_ERROR, '请求体不是合法的 JSON');
   }
 
-  const workflows = createWorkflowRepository(services.db);
   const context = createMcpFlowContext({
     endpoint,
-    workflows,
+    workflows: services.workflows,
     flowRunner: services.flowRunner,
   });
   services.endpoints.touch(endpoint.id);

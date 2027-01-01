@@ -12,6 +12,7 @@ import {
   compareFlowVersions,
   createFlowDraft,
   getFlowEndpointContext,
+  getCurrentFlowVersion,
   listFlowSummaries,
   listFlowVersions,
   publishFlowVersion,
@@ -102,6 +103,8 @@ describe('ARC-04 工作流管理服务（自路由下沉）', () => {
       const diff = compareFlowVersions(db, wf.id, 1, 2);
       expect(diff.summary.nodesAdded).toBe(1);
       expect(diff.summary.nodesRemoved).toBe(0);
+      expect(getCurrentFlowVersion(db, wf.id)?.version).toBe(2);
+      expect(getCurrentFlowVersion(db, 'ghost')).toBeNull();
       expectApiError(() => compareFlowVersions(db, wf.id, 1, 9), 'FLOW_VERSION_NOT_FOUND');
       expectApiError(() => compareFlowVersions(db, 'ghost', 1, 2), 'NOT_FOUND');
 

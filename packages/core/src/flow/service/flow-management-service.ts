@@ -123,6 +123,11 @@ export function listFlowVersions(db: DatabaseInstance, id: string) {
     .map((version) => ({ ...version, production: version.version === wf.publishedVersion }));
 }
 
+/** 当前版本（无版本返回 null；公开调用/端点入口用于判断是否已发布图） */
+export function getCurrentFlowVersion(db: DatabaseInstance, id: string) {
+  return createWorkflowRepository(db).getCurrentVersion(id);
+}
+
 /** 保存图为新版本：保留 v7.55 agent 节点显式知识库写入硬校验（与助手/项目一致文案） */
 export function saveFlowVersion(db: DatabaseInstance, id: string, body: WorkflowVersionCreateInput) {
   const repo = createWorkflowRepository(db);

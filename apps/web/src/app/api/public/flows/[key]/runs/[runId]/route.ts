@@ -1,4 +1,4 @@
-import { createWorkflowRunRepository } from '@wbfm/database';
+import { getFlowRunForEndpoint, listFlowRunNodes } from '@wbfm/core/flow';
 import { definePublicRoute, publicJsonOk } from '@/lib/server/public-route';
 
 export const dynamic = 'force-dynamic';
@@ -11,12 +11,11 @@ export const GET = definePublicRoute<{ key: string; runId: string }>(
   'http',
   ({ params, services, endpoint }) => {
   const { runId } = params;
-  const repo = createWorkflowRunRepository(services.db);
-  const run = repo.getRun(runId);
-  if (!run || run.endpointId !== endpoint.id) {
+  const run = getFlowRunForEndpoint(services.db, runId, endpoint.id);
+  if (!run) {
     return new Response('Not Found', { status: 404 });
   }
-  const nodes = repo.listNodeExecutions(runId).map((node) => ({
+  const nodes = listFlowRunNodes(services.db, runId).map((node) => ({
     nodeId: node.nodeId,
     status: node.status,
     durationMs: node.durationMs,

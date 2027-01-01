@@ -93,6 +93,17 @@ export function getFlowRunOrThrow(db: DatabaseInstance, runId: string) {
   return run;
 }
 
+/**
+ * 公开端点归属查询：仅返回由该端点触发的运行（endpoint_id 隔离）；
+ * 越权与不存在统一返回 null，由 public 路由决定 404 响应形态。
+ */
+export function getFlowRunForEndpoint(db: DatabaseInstance, runId: string, endpointId: string) {
+  const repo = createWorkflowRunRepository(db);
+  const run = repo.getRun(runId);
+  if (!run || run.endpointId !== endpointId) return null;
+  return run;
+}
+
 /** 重放前置校验：父运行必须存在；指定 nodeId 时必须属于该运行的节点执行记录 */
 export function getFlowRunReplayParent(db: DatabaseInstance, runId: string, nodeId?: string) {
   const repo = createWorkflowRunRepository(db);

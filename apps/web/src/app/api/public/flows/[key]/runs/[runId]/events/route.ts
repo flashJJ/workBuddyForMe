@@ -1,4 +1,4 @@
-import { createWorkflowRunRepository } from '@wbfm/database';
+import { getFlowRunForEndpoint, listFlowRunNodes } from '@wbfm/core/flow';
 import { definePublicRoute } from '@/lib/server/public-route';
 import { flowRunEventsResponse } from '@/lib/server/flow-run-sse';
 
@@ -13,9 +13,8 @@ export const GET = definePublicRoute<{ key: string; runId: string }>(
   'http',
   ({ request, params, services, endpoint }) => {
   const { runId } = params;
-  const repo = createWorkflowRunRepository(services.db);
-  const run = repo.getRun(runId);
-  if (!run || run.endpointId !== endpoint.id) {
+  const run = getFlowRunForEndpoint(services.db, runId, endpoint.id);
+  if (!run) {
     return new Response('Not Found', { status: 404 });
   }
   const rawAfter = new URL(request.url).searchParams.get('after');
@@ -23,7 +22,7 @@ export const GET = definePublicRoute<{ key: string; runId: string }>(
   return flowRunEventsResponse({
     request,
     run,
-    runs: repo,
+    runs: { listNodeExecutions: (rid: string) => listFlowRunNodes(services.db, rid) },
     flowRunner: services.flowRunner,
     afterSeq,
   });
