@@ -197,13 +197,19 @@ jobs:
 
       - name: 安装 Playwright Chromium 并执行 Web 关键路径 E2E
         # 140+ 用例串行 + serial 组整组重试；stage/VRM 软件渲染单组约 6 分钟。
-        # 35 分钟会砍掉尾部用例，留足 70 分钟覆盖「全量 + 两组重试」的最坏情况
+        # CI 重试 1 次（ENG-04，2027-01-02：2→1）；被重试吸收的用例由下一步质量摘要暴露 flaky 率。
+        # 35 分钟会砍掉尾部用例，留足 70 分钟覆盖「全量 + 重试」的最坏情况
         timeout-minutes: 70
         run: |
           pnpm --filter @wbfm/web exec playwright install --with-deps chromium
           pnpm test:e2e
 
-      - name: 视觉巡检 L1（首月非阻断）
+      - name: E2E 质量摘要（flaky 率 / 失败 Top / 重试次数，写入 Job Summary）
+        if: always()
+        timeout-minutes: 2
+        run: node scripts/e2e/report-quality.mjs
+
+      - name: 视觉巡检 L1（参考项，非阻断；月度复核）
         continue-on-error: true
         timeout-minutes: 10
         run: pnpm test:e2e:visual

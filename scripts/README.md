@@ -53,6 +53,7 @@
 | `test:impact` | `scripts/test-impact.mjs` | 变更影响面分析（质量工程专项 E） | 只读分析，输出建议测试范围 |
 | — | `scripts/cdp-window-identity.mjs` | CDP 验收选窗硬门禁：仅接受主进程 `app:get-window-role` 回答 | 不按 URL/标题/尺寸猜窗口；不提供导航/关闭能力 |
 | — | `scripts/mutation-summary.mjs` | Stryker JSON 报告汇总为 Job Summary | 配合 `mutate:reliability` 使用 |
+| `test:e2e:report` | `scripts/e2e/report-quality.mjs`（测试 `report-quality.test.mjs`） | E2E 质量摘要（Playwright JSON）：flaky 率、失败 Top、额外重试次数；写 GitHub Job Summary 与 `apps/web/test-results/e2e-quality.json` | CI 在 E2E 后 `if: always()` 执行；无报告/坏 JSON 时安全跳过（exit 0）；失败清单仍由 `summarize-failures.mjs` 负责 |
 | — | `scripts/theme-contrast.mjs` | 主题色板 WCAG 对比度校验（无依赖） | 改主题色板时执行 |
 | — | `scripts/playwright-guard.mjs` | Playwright 浏览器中止时强制关闭的加载守卫 | 直接启动 Playwright 的脚本顶部引入 |
 
@@ -117,7 +118,7 @@
 | `scripts/perf/` | `perf-budget.mjs`、`chat-report.mjs`、`chat-samples.mjs`、`pet-longrun.mjs`、`pet-directive-soak.mjs`、`web-navigation*.mjs`、`compare-web-navigation.mjs`、`seed-web-navigation.mjs`、`lib/chat-perf-report.mjs` | 性能预算、聊天/桌宠长跑与 Web 导航对比 |
 | `scripts/selftest/` | `cli.mjs`、`registry.mjs`、`runner.mjs`、`report.mjs` | `selftest.mjs` 内部实现 |
 | `scripts/verify/` | `v5.7-acceptance.mjs` | v5.7 历史验收脚本 |
-| `scripts/e2e/` | `summarize-failures.mjs` | E2E 失败摘要辅助 |
+| `scripts/e2e/` | `summarize-failures.mjs`、`report-quality.mjs` | E2E 失败摘要 / 质量摘要（flaky 率、失败 Top、重试次数）辅助 |
 | `scripts/fixtures/web/` | `server.mjs` | 自动验收用 Fake Web |
 | `scripts/voice/` | `sync-kokoro-manifest.mjs` | Kokoro 清单同步（见 §5） |
 
