@@ -12,7 +12,7 @@
     "lint": "eslint src --ext .ts --max-warnings 5",
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json",
     "test": "vitest run",
-    "test:unit": "vitest run",
+    "test:unit": "vitest run --coverage",
     "test:e2e": "node scripts/run-e2e.mjs",
     "e2e:v710:evidence": "node scripts/run-v710-evidence.mjs",
     "dist:win": "pnpm -w run build:web && pnpm build && node scripts/prepare-server.mjs && electron-builder --win --x64 --publish never",

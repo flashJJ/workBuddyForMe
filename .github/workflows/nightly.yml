@@ -115,7 +115,8 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
         timeout-minutes: 10
 
-      # 观察期：变异得分先写 Summary，不阻断 Nightly（stryker.config.mjs 中 break: null）
+      # 观察期：stryker.config.mjs 已设 break: 40（本地/手动运行低于 40 会失败）；Nightly 步骤仍 continue-on-error，
+      # 先写 Job Summary 积累趋势，稳定后再评估转阻断（ENG-04）。
       - name: 可靠性域变异测试
         continue-on-error: true
         run: pnpm mutate:reliability

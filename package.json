@@ -38,6 +38,7 @@
     "check:doc-links": "node scripts/check-doc-links.mjs",
     "check:docs-facts": "node scripts/check-docs-facts.mjs",
     "check:eslint-budget": "node scripts/check-eslint-budget.mjs",
+    "check:coverage-ratchet": "node scripts/check-coverage-ratchet.mjs",
     "check:db-binding-columns": "node scripts/check-db-binding-columns.mjs",
     "check:repo-health": "node scripts/repo-health-check.mjs check",
     "check:agent-context": "node scripts/check-agent-context.mjs",
@@ -98,7 +99,7 @@
     "eval:replay": "node scripts/eval/with-server.mjs --script=scripts/eval/eval-replay.mjs",
     "eval:rag": "promptfoo eval -c tests/eval/promptfoo/rag.yaml",
     "eval:tools": "node scripts/eval/tool-eval.mjs",
-    "check": "pnpm typecheck && pnpm lint && pnpm check:eslint-budget && pnpm check:lines && pnpm check:capability-manifest && pnpm check:avatar-control && pnpm check:structure && pnpm check:cycles && pnpm check:core-domains && pnpm check:reference-coverage && pnpm check:db-binding-columns && pnpm check:feature-deps && pnpm check:route-db && pnpm check:msw && pnpm check:ascii && pnpm check:knowledge && pnpm check:doc-links && pnpm check:docs-facts && pnpm check:repo-health && pnpm check:agent-context && pnpm check:env-flags && pnpm check:env-contract && pnpm check:runtime-dedupe && pnpm check:web-bundle-budget && pnpm check:assets && pnpm check:surfaces && pnpm check:e2e-isolation && pnpm check:bug-regression && pnpm audit:patterns",
+    "check": "pnpm typecheck && pnpm lint && pnpm check:eslint-budget && pnpm check:coverage-ratchet && pnpm check:lines && pnpm check:capability-manifest && pnpm check:avatar-control && pnpm check:structure && pnpm check:cycles && pnpm check:core-domains && pnpm check:reference-coverage && pnpm check:db-binding-columns && pnpm check:feature-deps && pnpm check:route-db && pnpm check:msw && pnpm check:ascii && pnpm check:knowledge && pnpm check:doc-links && pnpm check:docs-facts && pnpm check:repo-health && pnpm check:agent-context && pnpm check:env-flags && pnpm check:env-contract && pnpm check:runtime-dedupe && pnpm check:web-bundle-budget && pnpm check:assets && pnpm check:surfaces && pnpm check:e2e-isolation && pnpm check:bug-regression && pnpm audit:patterns",
     "verify:local": "pnpm check && pnpm test:scripts && pnpm test:eval && pnpm test:perf && pnpm test:unit && pnpm test:integration && pnpm build:web",
     "verify:fast": "node scripts/verify-fast.mjs",
     "motion:workbench": "node scripts/motion/workbench/server.mjs"

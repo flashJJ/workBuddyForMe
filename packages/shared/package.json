@@ -202,7 +202,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts --max-warnings 8",
     "test": "vitest run",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run --coverage"
   },
   "dependencies": {
     "zod": "^3.25.0"

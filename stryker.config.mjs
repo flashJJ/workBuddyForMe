@@ -1,6 +1,8 @@
 /**
  * Nightly 变异测试（质量工程专项 E）：可靠性域热点文件。
- * 只有 Nightly 跑；阈值先观察（break: null），达标后再逐步升级为阻断。
+ * 只有 Nightly 跑；break: 40 已在本机/手动 `pnpm mutate:reliability` 生效（得分低于 40 退出非零）。
+ * Nightly 步骤当前 continue-on-error 仅作观察并写 Job Summary（见 nightly.yml），
+ * 得分趋势稳定后再评估转阻断或按 ratchet 收紧。此处注释与 thresholds 保持一致（2027-01-02 ENG-04 修正）。
  */
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
