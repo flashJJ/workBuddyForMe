@@ -141,6 +141,21 @@ export async function listWindows(options: WindowBridgeOptions = {}): Promise<Wi
 }
 
 /**
+ * v7.70 真机：窗口列表默认走沙箱 PowerShell；宿主偶发失败（AppContainer/超时）会让只读窗口查询 500。
+ * 失败时回落直连只读 PowerShell（与 probeForeground 的进程名兜底同思路），不让只读接口整体不可用。
+ */
+export async function listWindowsResilient(
+  sandboxRunner: PowerShellRunner,
+  directRunner: PowerShellRunner,
+): Promise<WindowListResponse> {
+  try {
+    return await listWindows({ runner: sandboxRunner });
+  } catch {
+    return listWindows({ runner: directRunner });
+  }
+}
+
+/**
  * v7.69 真机修复：AppContainer 内 PowerShell 看不到外层进程（Get-Process 失败 → processName 为空），
  * 导致敏感应用黑名单与前台应用兜底标签失效；空进程名时用直连只读查询补齐，不改变沙箱枚举主路径。
  */
@@ -161,6 +176,44 @@ export async function resolveProcessNameWithFallback(
   } catch {
     return '';
   }
+}
+
+/**
+ * v7.70 真机修复：窗口枚举经沙箱 PowerShell 时，AppContainer 内 Get-Process 看不到外层进程 →
+ * 窗口列表 processName 为空；按进程名校验的写后复核（app_launch 的 PROCESS_MISSING）与黑名单会失效。
+ * 对空进程名的窗口用直连只读 PowerShell 批量回填（一次调用，非逐窗），失败保持原样。
+ */
+export async function fillMissingWindowProcessNames(
+  windows: WindowInfo[],
+  directRunner: PowerShellRunner,
+): Promise<WindowInfo[]> {
+  const missing = [
+    ...new Set(
+      windows
+        .filter((item) => !item.processName.trim() && typeof item.processId === 'number' && item.processId > 0)
+        .map((item) => item.processId as number),
+    ),
+  ];
+  if (missing.length === 0) return windows;
+  const script =
+    'foreach ($raw in $args) { $id = [int]$raw; try { $p = Get-Process -Id $id -ErrorAction Stop; "$id`t$($p.ProcessName)" } catch {} }';
+  let stdout: string;
+  try {
+    stdout = await directRunner(script, missing.map(String));
+  } catch {
+    return windows;
+  }
+  const names = new Map<string, string>();
+  for (const line of stdout.split(/\r?\n/)) {
+    const [id, name] = line.split('\t');
+    if (id && name) names.set(id.trim(), name.trim());
+  }
+  if (names.size === 0) return windows;
+  return windows.map((item) =>
+    item.processName.trim() || !item.processId
+      ? item
+      : { ...item, processName: names.get(String(item.processId)) ?? '' },
+  );
 }
 
 /** 激活窗口：按 handle 或标题子串（标题匹配先经 listWindows 解析成 handle） */

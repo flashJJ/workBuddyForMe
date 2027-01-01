@@ -30,6 +30,13 @@ const env = {
   ...process.env,
   ELECTRON_BUILDER_BINARIES_MIRROR: 'https://npmmirror.com/mirrors/electron-builder-binaries/',
 };
+// 从 Electron 宿主（VS Code/DSH 等）继承 ELECTRON_RUN_AS_NODE=1 时，打包的 Electron exe 会退化为纯 Node，
+// 拒绝 --inspect/--remote-debugging-port（electron.launch 报 bad option: --remote-debugging-port=0）。
+// E2E 子进程（含 Playwright 启动的被测 Electron）必须剥离该变量。
+if (env.ELECTRON_RUN_AS_NODE) {
+  console.warn('[run-e2e] 检测到 ELECTRON_RUN_AS_NODE，已从 E2E 子进程环境剥离（否则 Electron 会以 Node 模式启动）');
+  delete env.ELECTRON_RUN_AS_NODE;
+}
 if (detectSmartAppControl()) {
   env.WBFM_SAC_BLOCKED = '1';
   console.warn('[run-e2e] 检测到 Smart App Control 已开启：改用官方 electron.exe 加载 app.asar 冒烟');

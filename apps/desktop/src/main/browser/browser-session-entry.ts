@@ -8,6 +8,7 @@ import {
   type BrowserDomainRules,
   type BrowserRequestSessionLike,
   type HostAddressResolver,
+  isPrivateBrowserFetchAllowed,
 } from './browser-guard';
 import { trackBrowserPageGeneration } from './browser-observe-run';
 import { urlInfo } from './browser-url';
@@ -46,6 +47,8 @@ export function createBrowserSessionEntry(
   rules: BrowserDomainRules,
 ): BrowserSessionEntry | null {
   const partition = `wbfm-browser-${randomBytes(8).toString('hex')}`;
+  // E2E/本地夹具（WBFM_FETCH_ALLOW_PRIVATE=1）放行私网解析；生产默认 fail-closed
+  const allowPrivate = isPrivateBrowserFetchAllowed();
   const ses = session.fromPartition(partition);
   ses.on('will-download', (event) => event.preventDefault());
   ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
@@ -68,7 +71,7 @@ export function createBrowserSessionEntry(
     runId: request.runId, partition, window, rules, blocked: null, pageGeneration: 1, lastSignature: null,
   };
   const guard = (target: string): boolean => {
-    const check = evaluateBrowserUrl(target, rules);
+    const check = evaluateBrowserUrl(target, rules, { allowPrivate });
     if (check.allowed) return true;
     entry.blocked = { reason: check.reason, ...(check.domain ? { domain: check.domain } : {}) };
     return false;
@@ -87,6 +90,7 @@ export function createBrowserSessionEntry(
     rules,
     (blocked) => { entry.blocked = blocked; },
     resolveHostAddresses,
+    { allowPrivate },
   );
   return entry;
 }

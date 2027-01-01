@@ -10,7 +10,7 @@ import type {
   BrowserSnapshotResponse,
   BrowserTypeRequest,
 } from '@wbfm/shared/schemas';
-import { evaluateBrowserUrl } from './browser-guard';
+import { evaluateBrowserUrl, isPrivateBrowserFetchAllowed } from './browser-guard';
 import {
   buildBrowserTypeScript,
   interpretBrowserTypeResult,
@@ -67,12 +67,16 @@ export function createBrowserSessionManager(
 
   /** v7.38 P0-4：动作执行前按当前页面 URL 复核打开时的域名/协议/私网规则 */
   const verifyCurrentUrl = (entry: BrowserSessionEntry) =>
-    verifyBrowserActionUrl(entry.window.webContents.getURL(), entry.rules);
+    verifyBrowserActionUrl(entry.window.webContents.getURL(), entry.rules, {
+      allowPrivate: isPrivateBrowserFetchAllowed(),
+    });
 
   return {
     async open(request) {
       const rules = rulesOf(request);
-      const check = evaluateBrowserUrl(request.url, rules);
+      const check = evaluateBrowserUrl(request.url, rules, {
+        allowPrivate: isPrivateBrowserFetchAllowed(),
+      });
       if (!check.allowed) {
         return {
           ok: false,

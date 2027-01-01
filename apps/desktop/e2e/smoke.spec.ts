@@ -81,6 +81,9 @@ test('窗口标题与首页渲染（重定向到 /chat）', async () => {
 
 test('导航覆盖对话/知识库/助手/设置四模块', async () => {
   const appVersion = await electronApp.evaluate(({ app }) => app.getVersion());
+  // v7.14 起知识库/助手收进可折叠「工作台」分组（默认折叠）；先展开再断言
+  await page.getByTestId('sidebar-workbench-toggle').click();
+  await expect(page.getByTestId('sidebar-workbench-group')).toBeVisible();
   await page.getByRole('link', { name: /知识库/ }).click();
   await expect(page.getByTestId('kb-sidebar')).toBeVisible();
 
@@ -88,9 +91,14 @@ test('导航覆盖对话/知识库/助手/设置四模块', async () => {
   await expect(page.getByTestId('assistant-grid')).toBeVisible();
 
   await page.getByRole('link', { name: /设置/ }).click();
-  await expect(page.getByTestId('defaults-panel')).toBeVisible();
+  // v7.14：设置默认「普通」模式（6 卡）；切到高级后才渲染 defaults/about 等旧面板
+  await expect(page.getByTestId('settings-simple')).toBeVisible();
+  await page.getByTestId('settings-switch-advanced').click();
+  await expect(page.getByTestId('defaults-panel')).toBeVisible({ timeout: 30_000 });
+  // about 分组在页面下方：按需挂载门控（SettingsSectionGate）需要滚动接近后才渲染
+  await page.getByTestId('settings-section-about').scrollIntoViewIfNeeded();
   // M3：关于面板渲染版本号与更新通道（updater 桥经 preload 注入）
-  await expect(page.getByTestId('about-panel')).toBeVisible();
+  await expect(page.getByTestId('about-panel')).toBeVisible({ timeout: 30_000 });
   // 版本号随 package 版本走（M4 bump 到 2.5.0 时无需再改断言）
   await expect(page.getByTestId('about-version')).toHaveText(`v${appVersion}`);
 
@@ -185,4 +193,3 @@ test('托管令牌：无令牌 401 拒绝，携带令牌放行', async () => {
   expect(payload.success).toBe(true);
   expect(payload.data.status).toBe('ok');
 });
-

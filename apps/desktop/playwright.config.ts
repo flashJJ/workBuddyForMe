@@ -2,6 +2,11 @@ import path from 'node:path';
 import { defineConfig, type ReporterDescription } from '@playwright/test';
 import { FIXTURE_PORT, FIXTURE_URL, REPO_ROOT } from './e2e/network-fixture';
 
+// 从 Electron 宿主终端（VS Code/DSH 等）启动时可能继承 ELECTRON_RUN_AS_NODE=1：
+// 被 _electron.launch 启动的打包 exe 会退化为纯 Node，报 "bad option: --remote-debugging-port=0"。
+// 在配置加载阶段剥离，保证直接 `pnpm --filter @wbfm/desktop exec playwright test` 也能正常启动。
+delete process.env.ELECTRON_RUN_AS_NODE;
+
 // v7.10 Task 7（P2-6）：设置 WBFM_PLAYWRIGHT_JSON_REPORT（相对仓库根）时额外输出原始 JSON 报告
 const jsonReport = process.env.WBFM_PLAYWRIGHT_JSON_REPORT;
 const reporters: ReporterDescription[] = [['list']];

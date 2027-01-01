@@ -9,6 +9,7 @@ import {
   SENSITIVE_AUTOCOMPLETE_PATTERN,
   SENSITIVE_FIELD_NAME_PATTERN,
   type BrowserDomainRules,
+  type BrowserUrlOptions,
 } from './browser-guard';
 import { urlInfo } from './browser-url';
 
@@ -20,9 +21,10 @@ export interface BrowserActionUrlCheck {
 export function verifyBrowserActionUrl(
   currentUrl: string,
   rules: BrowserDomainRules,
+  options: BrowserUrlOptions = {},
 ): BrowserActionUrlCheck {
   const info = urlInfo(currentUrl);
-  const check = evaluateBrowserUrl(currentUrl, rules);
+  const check = evaluateBrowserUrl(currentUrl, rules, options);
   return { info, blocked: check.allowed ? null : check.reason };
 }
 

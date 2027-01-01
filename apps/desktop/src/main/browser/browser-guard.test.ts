@@ -163,4 +163,18 @@ describe('隔离网页 URL / 域名边界（v2.13 M5）', () => {
     expect(cancelResponse).toEqual({ cancel: true });
     expect(blocked).toEqual([{ reason: 'NAVIGATION_BLOCKED', domain: 'localtest.me' }]);
   });
+
+  it('E2E/本地夹具：WBFM_FETCH_ALLOW_PRIVATE 放行选项仅显式开启时允许私网字面量与私网解析', async () => {
+    // 默认（未传 allowPrivate）仍 fail-closed —— 既有断言已覆盖；这里验证显式放行路径
+    expect(evaluateBrowserUrl('http://127.0.0.1:58048/test-page', OPEN, { allowPrivate: true }).allowed).toBe(true);
+    await expect(
+      evaluateBrowserUrlWithDns('http://lvh.me:58048/test-page', OPEN, async () => ['127.0.0.1'], {
+        allowPrivate: true,
+      }),
+    ).resolves.toMatchObject({ allowed: true, domain: 'lvh.me' });
+    // 非 IP 解析结果即使放行私网也保持 fail-closed
+    await expect(
+      evaluateBrowserUrlWithDns('https://example.com/', OPEN, async () => ['not-an-ip'], { allowPrivate: true }),
+    ).resolves.toMatchObject({ allowed: false, reason: 'NAVIGATION_BLOCKED' });
+  });
 });

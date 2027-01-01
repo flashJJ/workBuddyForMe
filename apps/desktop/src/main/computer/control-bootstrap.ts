@@ -18,7 +18,14 @@ import { DisplayGeometryRegistry, adaptUiaElements, adaptWindows } from './displ
 import { clickAtPoint, createNutInputBackend } from './input';
 import { createInputOperationQueue } from './control';
 import { listUiaElements } from './uia';
-import { focusWindow, launchApp, listWindows, resolveProcessNameWithFallback } from './windows';
+import {
+  fillMissingWindowProcessNames,
+  focusWindow,
+  launchApp,
+  listWindows,
+  listWindowsResilient,
+  resolveProcessNameWithFallback,
+} from './windows';
 import { createSandboxPowerShellRunner } from './powershell/ps-sandbox';
 import { createPowerShellRunner } from './ps';
 import { createClickOverlay, type ClickOverlay } from './overlay';
@@ -141,10 +148,12 @@ export async function startComputerControl(deps: {
     });
     const readWindowList = async (): Promise<WindowListResponse> => {
       const geometry = displayGeometry.getSnapshot();
-      const result = await listWindows({ runner: psRunner });
+      const result = await listWindowsResilient(psRunner, directPsRunner);
+      // 沙箱 PowerShell 看不到外层进程名：回填空 processName，保证进程名校验（app_launch 复核）可用
+      const withProcessNames = await fillMissingWindowProcessNames(result.windows, directPsRunner);
       return {
         ...result,
-        windows: adaptWindows(result.windows, geometry.displays, geometry.geometryVersion, geometry.observedAt),
+        windows: adaptWindows(withProcessNames, geometry.displays, geometry.geometryVersion, geometry.observedAt),
       };
     };
     const readUiaList = async (a: UiaListArgs): Promise<UiaListResponse> => {

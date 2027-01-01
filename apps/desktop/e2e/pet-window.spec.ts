@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
+﻿import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, _electron, type ElectronApplication, type Page } from '@playwright/test';
@@ -54,6 +54,13 @@ declare global {
 test.beforeAll(async () => {
   const dataRootDir = mkdtempSync(path.join(tmpdir(), 'wbfm-pet-data-'));
   userData = mkdtempSync(path.join(tmpdir(), 'wbfm-pet-user-'));
+  // v5.6 M3：首次运行会自动开桌宠；本套用例验证「IPC 开窗/关窗/重开恢复」，先把首启标记置为已打开，
+  // 让应用以「无桌宠窗」状态启动（否则 open('haru') 不产生新窗口，waitForEvent('window') 必然超时）。
+  writeFileSync(
+    path.join(userData, 'pet-first-run.json'),
+    JSON.stringify({ openedAt: '2026-01-01T00:00:00.000Z' }),
+    'utf8',
+  );
   electronApp = await _electron.launch({
     executablePath: useOfficialElectron ? ensureElectronHost() : packagedExe,
     args: useOfficialElectron
@@ -174,9 +181,9 @@ test.describe.serial('M4 桌宠窗', () => {
     const stateFile = path.join(userData, 'pet-state.json');
     await expect.poll(() => existsSync(stateFile), { timeout: 5_000 }).toBe(true);
     const saved = JSON.parse(readFileSync(stateFile, 'utf8')) as { x: number; y: number };
-    // setBounds 在系统缩放（125%/150%）下 DIP↔物理像素有 ±2 取整
-    expect(Math.abs(saved.x - 211)).toBeLessThanOrEqual(2);
-    expect(Math.abs(saved.y - 222)).toBeLessThanOrEqual(2);
+    // setBounds 在系统缩放（125%/150%）下 DIP↔物理像素有取整：保存值与重开后 new BrowserWindow(x,y) 实测可差 3 DIP（211→214/222→224）
+    expect(Math.abs(saved.x - 211)).toBeLessThanOrEqual(4);
+    expect(Math.abs(saved.y - 222)).toBeLessThanOrEqual(4);
 
     // 重开：记忆坐标恢复
     const secondReady = electronApp.waitForEvent('window');
@@ -189,8 +196,9 @@ test.describe.serial('M4 桌宠窗', () => {
       )!;
       return pet.getBounds();
     });
-    expect(Math.abs(bounds.x - 211)).toBeLessThanOrEqual(2);
-    expect(Math.abs(bounds.y - 222)).toBeLessThanOrEqual(2);
+    // 同上：new BrowserWindow(x,y) 在非 100% 缩放下实测 +3/+2 DIP 取整偏移（211→214 / 222→224），允许 ±4
+    expect(Math.abs(bounds.x - 211)).toBeLessThanOrEqual(4);
+    expect(Math.abs(bounds.y - 222)).toBeLessThanOrEqual(4);
     expect(petPage.url()).toMatch(/\/pet\?model=hiyori$/);
   });
 });

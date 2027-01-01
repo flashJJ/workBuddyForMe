@@ -1,11 +1,22 @@
 import { isIP } from 'node:net';
 import { matchesDomainRule } from '@wbfm/shared/schemas';
+import { isEnvFlagOn } from '@wbfm/config';
 
 /** v2.13 M5：隔离网页 URL / 域名 / 私网边界（纯函数，desktop 与测试共用） */
 
 export interface BrowserDomainRules {
   allow: string[];
   deny: string[];
+}
+
+/** 隔离浏览器私网放行：仅当显式设置 WBFM_FETCH_ALLOW_PRIVATE=1（E2E/本地夹具）时允许；默认 fail-closed */
+export interface BrowserUrlOptions {
+  allowPrivate?: boolean;
+}
+
+/** E2E/本地夹具放行开关与 fetch 工具共用同一环境变量；生产默认关闭 */
+export function isPrivateBrowserFetchAllowed(): boolean {
+  return isEnvFlagOn('fetchAllowPrivate');
 }
 
 type BrowserUrlCheck =
@@ -117,8 +128,12 @@ export function isPrivateHost(hostname: string): boolean {
   return false;
 }
 
-/** 协议 + 私网字面量 + 域名 allow/deny（deny 优先） */
-export function evaluateBrowserUrl(raw: string, rules: BrowserDomainRules): BrowserUrlCheck {
+/** 协议 + 私网字面量 + 域名 allow/deny（deny 优先）；allowPrivate 仅用于 E2E 显式放行 */
+export function evaluateBrowserUrl(
+  raw: string,
+  rules: BrowserDomainRules,
+  options: BrowserUrlOptions = {},
+): BrowserUrlCheck {
   let url: URL;
   try {
     url = new URL(raw);
@@ -133,7 +148,7 @@ export function evaluateBrowserUrl(raw: string, rules: BrowserDomainRules): Brow
     return { allowed: false, reason: 'URL_REJECTED' };
   }
   const domain = url.hostname.toLowerCase();
-  if (!domain || isPrivateHost(domain)) {
+  if (!domain || (!options.allowPrivate && isPrivateHost(domain))) {
     return { allowed: false, reason: 'NAVIGATION_BLOCKED', domain };
   }
   if (rules.deny.some((rule) => matchesDomainRule(rule, domain))) {
@@ -150,10 +165,10 @@ export type HostAddressResolver = (hostname: string) => Promise<readonly string[
 
 export type BrowserUrlBlocked = { reason: 'URL_REJECTED' | 'NAVIGATION_BLOCKED'; domain?: string };
 
-function isBlockedResolvedAddress(address: string): boolean {
+function isBlockedResolvedAddress(address: string, allowPrivate: boolean): boolean {
   const host = address.trim().toLowerCase().replace(/^\[|\]$/g, '');
   if (isIP(host) === 0) return true; // 非 IP 解析结果一律按不可信处理（fail-closed）
-  return isPrivateHost(host);
+  return allowPrivate ? false : isPrivateHost(host);
 }
 
 /**
@@ -164,8 +179,9 @@ export async function evaluateBrowserUrlWithDns(
   raw: string,
   rules: BrowserDomainRules,
   resolve: HostAddressResolver,
+  options: BrowserUrlOptions = {},
 ): Promise<BrowserUrlCheck> {
-  const check = evaluateBrowserUrl(raw, rules);
+  const check = evaluateBrowserUrl(raw, rules, options);
   if (!check.allowed) return check;
   const host = check.url.hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
   if (isIP(host) !== 0) return check; // 字面量 IP 已由 evaluateBrowserUrl 拦截，无需 DNS
@@ -175,7 +191,8 @@ export async function evaluateBrowserUrlWithDns(
   } catch {
     return { allowed: false, reason: 'NAVIGATION_BLOCKED', domain: check.domain };
   }
-  if (addresses.length === 0 || addresses.some((item) => isBlockedResolvedAddress(item))) {
+  const allowPrivate = options.allowPrivate === true;
+  if (addresses.length === 0 || addresses.some((item) => isBlockedResolvedAddress(item, allowPrivate))) {
     return { allowed: false, reason: 'NAVIGATION_BLOCKED', domain: check.domain };
   }
   return check;
@@ -203,11 +220,12 @@ export function attachBrowserDnsRequestGuard(
   rules: BrowserDomainRules,
   onBlocked: (blocked: BrowserUrlBlocked) => void,
   resolve: HostAddressResolver,
+  options: BrowserUrlOptions = {},
 ): void {
   ses.webRequest.onBeforeRequest(
     { urls: ['http://*/*', 'https://*/*'], types: ['mainFrame'] },
     (details, callback) => {
-      void evaluateBrowserUrlWithDns(details.url, rules, resolve)
+      void evaluateBrowserUrlWithDns(details.url, rules, resolve, options)
         .then((check) => {
           if (check.allowed) {
             callback({});
