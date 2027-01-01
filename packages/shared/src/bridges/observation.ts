@@ -39,8 +39,18 @@ export interface ObservationSceneEvent {
 }
 
 /** v7.67 M3：从语音设置快照构建武装/单次观察载荷（纯函数，中英文键对齐语义） */
+/** 武装快照只读取这些观察设置：调用方可以只传相关字段，便于 React 精准依赖 */
+export type ObservationArmSettingsSource = Pick<
+  VoiceSettings,
+  | 'petObservationEnabled'
+  | 'petObservationIntervalSec'
+  | 'petObservationScreenshot'
+  | 'petCloudVision'
+  | 'petPrivacyMode'
+>;
+
 export function buildObservationArmSettings(
-  settings: VoiceSettings | null | undefined,
+  settings: ObservationArmSettingsSource | null | undefined,
 ): ObservationArmSettings {
   return {
     enabled: settings?.petObservationEnabled === true,

@@ -42,7 +42,7 @@ export function usePetScreenAttention(input: {
   }, [active, generation]);
 
   return React.useCallback((current: AttentionTarget, now: number) => {
-    const view = input.getAttentionView();
+    const view = getAttentionView();
     return resolveScreenAttentionDirection({
       target: current, now, context: contextRef.current,
       view: view as Parameters<typeof resolveScreenAttentionDirection>[0]['view'],

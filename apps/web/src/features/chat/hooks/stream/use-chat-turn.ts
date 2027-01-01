@@ -179,7 +179,7 @@ export function useChatTurn(params: UseChatTurnParams) {
       }
       return runTurn({ content, regenerate: false, attachments: attachmentIds });
     },
-    [runTurn],
+    [runTurn, voice?.observationSettings],
   );
 
   const retryTurn = React.useCallback(

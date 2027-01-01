@@ -18,6 +18,9 @@ import { useChatSidebarShortcuts } from './use-chat-sidebar-shortcuts';
 
 export type ChatModalKey = 'share' | 'summary' | 'budget' | 'director';
 
+/** 缺省全局默认知识库空集合（模块级稳定引用，避免 useMemo 依赖每次渲染变化） */
+const EMPTY_KNOWLEDGE_BASE_IDS: readonly string[] = [];
+
 export interface WorkspaceActionsArgs {
   assistantId: string;
   assistants: Assistant[];
@@ -55,7 +58,7 @@ export function useChatWorkspaceActions(args: WorkspaceActionsArgs) {
   const toast = useToast();
   const { t } = useI18n();
   const { data: knowledgeBases } = useKnowledgeBases();
-  const globalDefaultKnowledgeBaseIds = args.globalDefaultKnowledgeBaseIds ?? [];
+  const globalDefaultKnowledgeBaseIds = args.globalDefaultKnowledgeBaseIds ?? EMPTY_KNOWLEDGE_BASE_IDS;
   const {
     projectDialog, openProjectDialog, closeProjectDialog, handleProjectDeleted,
     toggleProjectPin, toggleProjectArchive,

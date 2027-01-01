@@ -93,7 +93,7 @@ export function usePetStageInteraction(
     (controllerRef.current as { clearFlash?: () => void } | null)?.clearFlash?.();
     clearPerformanceLine();
     clearLocalLine();
-  }, [onApproachUserTakeover, cancelDirectives, clearLocalLine, clearPerformanceLine, interactionCoordinator, reunion, script]);
+  }, [onApproachUserTakeover, cancelDirectives, clearLocalLine, clearPerformanceLine, interactionCoordinator, reunion, script, controllerRef]);
   const resolveAndDispatch = usePetInteractionDispatch({
     coordinator: interactionCoordinator,
     executorRef,

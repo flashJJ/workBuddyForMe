@@ -111,12 +111,15 @@ export function useAttachmentUpload({ onError }: UseAttachmentUploadOptions) {
 
   React.useEffect(() => {
     aliveRef.current = true;
+    // 清理时使用 effect 建立时的集合引用（eslint react-hooks 对 ref.current 清理告警的常规修法）
+    const controllers = controllersRef.current;
+    const urls = urlsRef.current;
     return () => {
       aliveRef.current = false;
-      controllersRef.current.forEach((controller) => controller.abort());
-      controllersRef.current.clear();
-      urlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      urlsRef.current.clear();
+      controllers.forEach((controller) => controller.abort());
+      controllers.clear();
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
     };
   }, []);
 

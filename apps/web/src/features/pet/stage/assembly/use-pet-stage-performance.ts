@@ -58,7 +58,7 @@ export function usePetStagePerformance(
         showLine(t(key as MessageKey), ms ?? 3200);
       },
     });
-  }, [showLine, t, linesEnabled]);
+  }, [showLine, t, linesEnabled, controllerRef]);
 
   // v3.0 T0.7：剧本开关（仅 VRM；关闭时完全走旧 Resolver/ActionExecutor）
   const decisionExtrasRef = React.useRef<TriggerDecisionExtras>({ work: 'unknown', recentProps: [], recentThemes: [], usedTags: [], recentSceneIds: [], sceneMeta: {} });
@@ -101,9 +101,10 @@ export function usePetStagePerformance(
     session: petSession,
   });
   typingActiveRef.current = typing;
+  const sleepWake = sleep.wake;
   React.useEffect(() => {
-    if (typing) sleep.wake();
-  }, [typing, sleep.wake]);
+    if (typing) sleepWake();
+  }, [typing, sleepWake]);
   // v5.7：打字反应——表情/Live2D 待机动作；连续输入满 60s 后低频说一句
   // v7.66：补充打字弹跳/轮换轻表情、鼠标活动脉冲与回到活跃轻问候
   const typingLineAtRef = React.useRef(0);

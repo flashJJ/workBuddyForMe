@@ -54,9 +54,10 @@ export function useRunGraph(kind: RunGraphRootKind, id: string | null, options: 
     staleTime: live ? 8000 : 1000,
   });
 
+  const refetch = query.refetch;
   React.useEffect(() => {
-    refetchRef.current = () => void query.refetch();
-  }, [query.refetch]);
+    refetchRef.current = () => void refetch();
+  }, [refetch]);
 
   const data = React.useMemo(
     () => (query.data ? applyRunGraphLiveFrames(query.data, frames) : undefined),

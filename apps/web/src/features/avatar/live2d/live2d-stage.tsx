@@ -117,7 +117,7 @@ export function Live2dStage({
 
   React.useEffect(() => {
     void controllerRef.current?.setExpression(expression);
-  }, [expression]);
+  }, [expression, controllerRef]);
 
   // v3.0 P0：档位变化即时生效（hidden 暂停 ticker，idle/interact 切 30/60）
   React.useEffect(() => {
@@ -142,7 +142,7 @@ export function Live2dStage({
     };
     host.addEventListener('pointermove', onMove);
     return () => host.removeEventListener('pointermove', onMove);
-  }, []);
+  }, [controllerRef]);
 
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     const controller = controllerRef.current;

@@ -15,20 +15,23 @@ export function useMusicSource(current: MusicTrack | null): {
 } {
   const [src, setSrc] = React.useState<string | null>(null);
   const [missing, setMissing] = React.useState(false);
+  const currentId = current?.id ?? null;
+  const currentSource = current?.source ?? null;
+  const currentSrc = current?.src ?? null;
 
   React.useEffect(() => {
     let cancelled = false;
     let objectUrl: string | null = null;
     setMissing(false);
-    if (!current) {
+    if (!currentId || !currentSource) {
       setSrc(null);
       return;
     }
-    if (current.source === 'builtin') {
-      setSrc(current.src ?? null);
+    if (currentSource === 'builtin') {
+      setSrc(currentSrc);
       return;
     }
-    void readImportedMusicBlob(current.id).then((blob) => {
+    void readImportedMusicBlob(currentId).then((blob) => {
       if (cancelled) return;
       if (!blob) {
         setSrc(null);
@@ -42,7 +45,7 @@ export function useMusicSource(current: MusicTrack | null): {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [current?.id, current?.source, current?.src]);
+  }, [currentId, currentSource, currentSrc]);
 
   return { src, missing };
 }

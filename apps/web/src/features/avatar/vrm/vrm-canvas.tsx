@@ -223,7 +223,7 @@ export function VrmCanvas({
       sessionRef.current = null;
       session.dispose();
     };
-  }, [contentReady]);
+  }, [contentReady, attentionRef]);
 
   useClearDevAttention(fileRef, contentReady);
   React.useEffect(() => {

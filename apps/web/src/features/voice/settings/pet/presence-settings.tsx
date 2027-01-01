@@ -41,7 +41,16 @@ export function PetPresenceSettings({ settings, onPatch }: Props) {
     if (settings.petObservationEnabled === true) return;
     const bridge = typeof window === 'undefined' ? undefined : window.wbfm?.observation;
     if (!bridge) return;
-    void bridge.configure(buildObservationArmSettings(settings))
+    void bridge
+      .configure(
+        buildObservationArmSettings({
+          petObservationEnabled: settings.petObservationEnabled,
+          petObservationScreenshot: settings.petObservationScreenshot,
+          petObservationIntervalSec: settings.petObservationIntervalSec,
+          petCloudVision: settings.petCloudVision,
+          petPrivacyMode: settings.petPrivacyMode,
+        }),
+      )
       .catch(() => { /* 忽略：主进程未就绪或纯 Web 环境 */ });
   }, [
     settings.petObservationEnabled,

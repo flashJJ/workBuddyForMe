@@ -78,13 +78,14 @@ export function MotionList() {
   const preview = useMotionPreview();
 
   const rotationEnabled = settings?.motionRotationEnabled ?? true;
+  const motionRotationSeconds = settings?.motionRotationSeconds;
   const [reviewing, setReviewing] = React.useState<MotionAsset | null>(null);
   const [secondsDraft, setSecondsDraft] = React.useState(
     String(settings?.motionRotationSeconds ?? MOTION_ROTATION_SECONDS_DEFAULT),
   );
   React.useEffect(() => {
-    if (settings) setSecondsDraft(String(settings.motionRotationSeconds));
-  }, [settings?.motionRotationSeconds]);
+    if (motionRotationSeconds !== undefined) setSecondsDraft(String(motionRotationSeconds));
+  }, [motionRotationSeconds]);
 
   const motions = data?.motions ?? [];
   const selectedRef = parseMotionId(data?.selectedId ?? null);

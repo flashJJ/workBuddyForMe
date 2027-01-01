@@ -11,9 +11,10 @@ export function useVrmAttention(
 ): React.MutableRefObject<AttentionInput> {
   const latest = React.useRef(input);
   latest.current = input;
+  const { target, resolver } = input;
   React.useEffect(() => {
-    syncAttentionController(controller.current, input);
-  }, [controller, input.target, input.resolver]);
+    syncAttentionController(controller.current, { target, resolver });
+  }, [controller, target, resolver]);
   React.useEffect(() => () => controller.current?.clearAttention(), [controller]);
   return latest;
 }

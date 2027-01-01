@@ -62,8 +62,9 @@ export function usePetChatSessionSwitch(input: {
   activeId: string | null;
   onSwitch(id: string): void;
 }): void {
+  const { enabled, roomId, activeId, onSwitch } = input;
   React.useEffect(() => {
-    if (!input.enabled || !input.roomId || input.roomId === input.activeId) return;
-    input.onSwitch(input.roomId);
-  }, [input.enabled, input.roomId, input.activeId, input.onSwitch]);
+    if (!enabled || !roomId || roomId === activeId) return;
+    onSwitch(roomId);
+  }, [enabled, roomId, activeId, onSwitch]);
 }

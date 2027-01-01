@@ -226,9 +226,9 @@ export function usePetDirective(
       })();
     });
     return unsubscribe;
-  }, [bridge, propPlan, registry, completedLoops]);
+  }, [bridge, propPlan, registry, completedLoops, cancel]);
 
-  const ready = options.ready !== false;
+  const { quiet, sleeping, dnd, ready = true } = options;
   React.useEffect(() => {
     // 订阅 effect 先注册 onDirective；设置与控制器就绪后才上报，避免冷启动首指令被默认门控拒绝。
     if (ready && bridge && typeof bridge.onDirective === 'function') bridge.reportDirectiveReady?.();
@@ -244,8 +244,8 @@ export function usePetDirective(
     });
   }, [bridge, cancel, registry, completedLoops]);
   React.useEffect(() => {
-    if (!options.quiet && !options.sleeping && !options.dnd) return;
-    const gate = gateOutcome(options);
+    if (!quiet && !sleeping && !dnd) return;
+    const gate = gateOutcome({ quiet, sleeping, dnd });
     if (gate && !gate.ok) {
       const reason = gate.reason === 'quiet' || gate.reason === 'sleeping' || gate.reason === 'dnd'
         ? gate.reason : 'cancelled';
@@ -253,7 +253,7 @@ export function usePetDirective(
         cancel(activity, reason, gate.detail);
       }
     }
-  }, [options.quiet, options.sleeping, options.dnd, cancel, registry, completedLoops]);
+  }, [quiet, sleeping, dnd, cancel, registry, completedLoops]);
   React.useEffect(() => () => {
     generation.current += 1;
     for (const activity of [...registry.values(), ...completedLoops.values()]) {

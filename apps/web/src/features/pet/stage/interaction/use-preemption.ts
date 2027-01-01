@@ -49,20 +49,27 @@ export function useInteractionPreemption(
     previous.current = previous.current ? { ...previous.current, voiceActive: state.voiceActive } : state;
   }
   React.useEffect(() => {
+    // 以原始字段重建状态对象参与比较，避免把每次渲染新建的 state 放进依赖
+    const next: InteractionPreemptState = {
+      voiceActive: state.voiceActive,
+      sleeping: state.sleeping,
+      quiet: state.quiet,
+      dnd: state.dnd,
+    };
     const previousState = previous.current;
     if (!previousState) {
-      previous.current = state;
+      previous.current = next;
       return;
     }
-    const reason = interactionPreemptReason(previousState, state);
-    if (previousState.voiceActive !== state.voiceActive) {
-      if (onVoiceEdge) onVoiceEdge(state.voiceActive);
+    const reason = interactionPreemptReason(previousState, next);
+    if (previousState.voiceActive !== next.voiceActive) {
+      if (onVoiceEdge) onVoiceEdge(next.voiceActive);
     }
     if (onAvailabilityEdge) {
       const transitions: Array<[AvailabilitySource, boolean, boolean]> = [
-        ['sleep', previousState.sleeping, state.sleeping],
-        ['quiet', previousState.quiet, state.quiet],
-        ['dnd', previousState.dnd, state.dnd],
+        ['sleep', previousState.sleeping, next.sleeping],
+        ['quiet', previousState.quiet, next.quiet],
+        ['dnd', previousState.dnd, next.dnd],
       ];
       for (const [source, wasActive, active] of transitions) {
         if (wasActive !== active) onAvailabilityEdge(source, active);
@@ -72,7 +79,7 @@ export function useInteractionPreemption(
     const routed = (reason === 'voice' && onVoiceEdge) ||
       (reason === 'sleep' && onAvailabilityEdge);
     if (reason !== null && !routed) cancelScript(reason);
-    previous.current = state;
+    previous.current = next;
     // directive 的 quiet/sleeping/dnd 由 usePetDirective 门控处理；
     // voice 对外部活动的按通道/优先级抢占留待统一 Intent，不能在此全停明确任务。
   }, [state.voiceActive, state.sleeping, state.quiet, state.dnd, cancelScript,
