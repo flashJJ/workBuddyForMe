@@ -1,5 +1,5 @@
 import { idParamSchema } from '@wbfm/shared/schemas';
-import { createWorkflowRunRepository } from '@wbfm/database';
+import { getFlowRunOrNull, listFlowRunNodes } from '@wbfm/core/flow';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { parseParams } from '@/lib/server/validation';
 import { flowRunEventsResponse } from '@/lib/server/flow-run-sse';
@@ -12,15 +12,14 @@ export const dynamic = 'force-dynamic';
  */
 export const GET = defineRoute(({ request, params, services }) => {
   const { id } = parseParams(idParamSchema, params);
-  const repo = createWorkflowRunRepository(services.db);
-  const run = repo.getRun(id);
+  const run = getFlowRunOrNull(services.db, id);
   if (!run) {
     return new Response('Not Found', { status: 404 });
   }
   return flowRunEventsResponse({
     request,
     run,
-    runs: repo,
+    runs: { listNodeExecutions: (runId: string) => listFlowRunNodes(services.db, runId) },
     flowRunner: services.flowRunner,
   });
 });

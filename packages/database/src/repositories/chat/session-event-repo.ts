@@ -1,10 +1,10 @@
 import type { DatabaseInstance } from '../../client';
 import { newId, nowIso } from '../ops/mappers';
 import { buildFtsQuery, normalizeForFtsIndex } from '../../fts-tokenize';
+import { SESSION_EVENT_SCOPES, type SessionEventScope } from '@wbfm/shared/constants';
 
-/** v2.21：branch 事件以 branchId 为 scopeId，供 RunGraph 分支车道投影 */
-export const SESSION_EVENT_SCOPES = ['chat', 'task', 'flow', 'agent', 'meeting', 'branch'] as const;
-export type SessionEventScope = (typeof SESSION_EVENT_SCOPES)[number];
+/** v2.21：branch 事件以 branchId 为 scopeId，供 RunGraph 分支车道投影（定义在 shared，此处兼容导出） */
+export { SESSION_EVENT_SCOPES, type SessionEventScope };
 
 export interface SessionEventRow {
   id: string;

@@ -4,7 +4,7 @@ import {
   idParamSchema,
   type FlowEndpointUpsertInput,
 } from '@wbfm/shared/schemas';
-import { createWorkflowRepository } from '@wbfm/database';
+import { getFlowEndpointContext } from '@wbfm/core/flow';
 import { scanFlowDangerNodes } from '@wbfm/core/serving';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
@@ -28,11 +28,9 @@ function mapEndpointError(error: unknown): never {
  */
 export const GET = defineRoute(({ params, services }) => {
   const { id } = parseParams(idParamSchema, params);
-  const workflows = createWorkflowRepository(services.db);
-  if (!workflows.getWorkflow(id)) throw ApiError.notFound('工作流', id);
+  const { graph } = getFlowEndpointContext(services.db, id);
   const endpoint = services.endpoints.getByWorkflow(id);
-  const version = workflows.getCurrentVersion(id);
-  const dangerNodes = version ? scanFlowDangerNodes(version.graph, services.runtime) : [];
+  const dangerNodes = graph ? scanFlowDangerNodes(graph, services.runtime) : [];
   return jsonOk({ endpoint, dangerNodes });
 });
 
@@ -46,9 +44,7 @@ export const PUT = defineRoute(async ({ request, params, services }) => {
     flowEndpointUpsertSchema,
     await readJsonBody(request),
   ) as FlowEndpointUpsertInput;
-  const workflows = createWorkflowRepository(services.db);
-  const wf = workflows.getWorkflow(id);
-  if (!wf) throw ApiError.notFound('工作流', id);
+  const { workflow: wf } = getFlowEndpointContext(services.db, id);
   if ((config.httpEnabled || config.mcpEnabled) && wf.status !== 'published') {
     throw ApiError.conflict('工作流尚未发布，请先发布后再开启对外服务');
   }

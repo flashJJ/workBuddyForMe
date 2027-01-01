@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import { ApiError } from '@wbfm/shared/errors';
 import { idParamSchema, workflowCreateSchema } from '@wbfm/shared/schemas';
-import { STARTER_FLOWS } from '@wbfm/core/flow';
-import { createWorkflowRepository } from '@wbfm/database';
+import { cloneFlow } from '@wbfm/core/flow';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, parseParams, readJsonBody } from '@/lib/server/validation';
@@ -21,18 +19,6 @@ export const POST = defineRoute(async ({ request, params, services }) => {
   const { id } = parseParams(idParamSchema, params);
   const { name } = parseBody(cloneBodySchema, await readJsonBody(request));
 
-  const repo = createWorkflowRepository(services.db);
-  const source = repo.getWorkflow(id);
-  const starter = STARTER_FLOWS.find((flow) => flow.id === id);
-  const graph = (source ? repo.getCurrentVersion(id)?.graph : null) ?? starter?.graph ?? null;
-  if (!graph) throw ApiError.notFound('工作流模板', id);
-
-  const wf = repo.createWorkflow({
-    name,
-    description: source?.description ?? starter?.description ?? '',
-    icon: source?.icon ?? starter?.icon,
-    color: source?.color ?? starter?.color,
-  });
-  repo.addVersion(wf.id, graph);
+  const wf = cloneFlow(services.db, id, name);
   return jsonOk(wf, 201);
 });

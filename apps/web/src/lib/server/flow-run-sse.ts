@@ -17,7 +17,8 @@ const SSE_HEADERS = {
 export function flowRunEventsResponse(options: {
   request: Request;
   run: WorkflowRunView;
-  runs: WorkflowRunRepository;
+  /** 事件回放只需要读取节点执行记录；路由可传 core 服务端口而非仓储实例 */
+  runs: Pick<WorkflowRunRepository, 'listNodeExecutions'>;
   flowRunner: FlowRunService;
   /** 公开只读订阅：跳过前 N 个事件（?after=N 断线补丢）；内部订阅不传 */
   afterSeq?: number;

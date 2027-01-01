@@ -1,6 +1,5 @@
-import { ApiError } from '@wbfm/shared/errors';
 import { flowPublishSchema, idParamSchema } from '@wbfm/shared/schemas';
-import { createWorkflowEndpointRepository, createWorkflowRepository } from '@wbfm/database';
+import { publishFlowVersion } from '@wbfm/core/flow';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, parseParams, readJsonBody } from '@/lib/server/validation';
@@ -15,16 +14,5 @@ export const dynamic = 'force-dynamic';
 export const POST = defineRoute(async ({ request, params, services }) => {
   const { id } = parseParams(idParamSchema, params);
   const input = parseBody(flowPublishSchema, await readJsonBody(request));
-  const repo = createWorkflowRepository(services.db);
-  if (!repo.getWorkflow(id)) throw ApiError.notFound('工作流', id);
-  try {
-    const wf = repo.publishVersion(id, input.version);
-    const endpointRepo = createWorkflowEndpointRepository(services.db);
-    const endpoint = endpointRepo.getByWorkflowId(id);
-    if (endpoint) endpointRepo.setRevalidation(endpoint.id, true);
-    return jsonOk(wf);
-  } catch (error) {
-    // 无版本可发布等业务错误归一为 422
-    throw new ApiError('VALIDATION_ERROR', error instanceof Error ? error.message : '发布失败');
-  }
+  return jsonOk(publishFlowVersion(services.db, id, input));
 });

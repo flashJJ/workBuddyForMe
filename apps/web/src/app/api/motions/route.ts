@@ -3,8 +3,7 @@ import { jsonOk } from '@/lib/server/api-response';
 import { readUploadForm } from '@/lib/server/multipart';
 import { ApiError } from '@wbfm/shared/errors';
 import { MOTION_MAX_BYTES } from '@wbfm/shared/constants';
-import { createSettingsRepository } from '@wbfm/database';
-import { readVoiceSettings } from '@/lib/server/voice/voice-settings';
+import { readVoiceSettingsFromDb } from '@wbfm/core/voice';
 import {
   MOTION_ENTRY_KEY_MAX,
   MOTION_MOODS,
@@ -19,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 /** GET /api/motions — 已导入待机动作列表 + 当前选中的 idleMotionId */
 export const GET = defineRoute(({ services }) => {
-  const selectedId = readVoiceSettings(createSettingsRepository(services.db)).idleMotionId;
+  const selectedId = readVoiceSettingsFromDb(services.db).idleMotionId;
   return jsonOk<MotionAssetListResponse>({ motions: services.motions.list(), selectedId });
 });
 

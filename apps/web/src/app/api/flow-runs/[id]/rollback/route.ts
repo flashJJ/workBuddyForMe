@@ -1,6 +1,6 @@
 import { ApiError } from '@wbfm/shared/errors';
 import { idParamSchema, rollbackRequestSchema } from '@wbfm/shared/schemas';
-import { createWorkflowRunRepository } from '@wbfm/database';
+import { getFlowRunOrThrow } from '@wbfm/core/flow';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
 import { parseBody, parseParams, readJsonBody } from '@/lib/server/validation';
@@ -13,9 +13,7 @@ export const dynamic = 'force-dynamic';
  */
 export const POST = defineRoute(async ({ request, params, services }) => {
   const { id } = parseParams(idParamSchema, params);
-  if (!createWorkflowRunRepository(services.db).getRun(id)) {
-    throw ApiError.notFound('工作流运行', id);
-  }
+  getFlowRunOrThrow(services.db, id);
   const body = parseBody(rollbackRequestSchema, await readJsonBody(request));
 
   if (!body.dryRun) {

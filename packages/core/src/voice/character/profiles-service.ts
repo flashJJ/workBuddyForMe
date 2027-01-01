@@ -2,7 +2,7 @@
  * v7.13：按角色声音参数卡服务（settings_kv 的 voice-profiles 键，无 schema 迁移）。
  * 负责读取/净化、单角色覆盖更新/恢复默认、以及 GET/PUT 视图组装。
  */
-import type { SettingsRepository } from '@wbfm/database';
+import { createSettingsRepository, type DatabaseInstance, type SettingsRepository } from '@wbfm/database';
 import {
   BUILTIN_CHARACTER_VOICE_PRESETS,
   CHARACTER_VOICE_PROFILE_LIMITS,
@@ -15,6 +15,7 @@ import {
   type VoiceProfilesView,
   type VoiceSettings,
 } from '@wbfm/shared/schemas';
+import { readVoiceSettings } from '../voice-settings';
 
 export const VOICE_PROFILES_KEY = 'voice-profiles';
 
@@ -102,4 +103,22 @@ export function purgeCharacterVoiceProfile(
   delete profiles[avatarModelId];
   repo.setJson(VOICE_PROFILES_KEY, { version: 1, profiles });
   return true;
+}
+
+/**
+ * v7.70 ARC-04：角色声音卡读写的 DB 入口（路由不再直接创建 SettingsRepository）。
+ * 视图口径与原路由一致：预设 + 已保存覆盖 + 应用级默认值。
+ */
+export function readVoiceProfilesFromDb(db: DatabaseInstance): VoiceProfilesView {
+  const repo = createSettingsRepository(db);
+  return buildVoiceProfilesView(repo, readVoiceSettings(repo));
+}
+
+export function updateVoiceProfileInDb(
+  db: DatabaseInstance,
+  input: { avatarModelId: string; profile: CharacterVoiceProfileInput | null },
+): VoiceProfilesView {
+  const repo = createSettingsRepository(db);
+  updateCharacterVoiceProfile(repo, input);
+  return buildVoiceProfilesView(repo, readVoiceSettings(repo));
 }

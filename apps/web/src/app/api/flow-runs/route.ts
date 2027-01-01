@@ -1,10 +1,7 @@
 import { z } from 'zod';
-import { FLOW_RUN_RESUMABLE_STATUSES, FLOW_RUN_STATUSES, FLOW_TRIGGERS } from '@wbfm/shared/types';
+import { FLOW_RUN_STATUSES, FLOW_TRIGGERS } from '@wbfm/shared/types';
 import { type FlowRunStatus, type FlowTrigger } from '@wbfm/shared/types';
-import {
-  createWorkflowRepository,
-  createWorkflowRunRepository,
-} from '@wbfm/database';
+import { listFlowRunSummaries } from '@wbfm/core/flow';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { jsonOk } from '@/lib/server/api-response';
 
@@ -30,42 +27,11 @@ export const GET = defineRoute(({ request, services }) => {
     limit: url.searchParams.get('limit') || undefined,
   });
 
-  const repo = createWorkflowRunRepository(services.db);
-  const workflows = createWorkflowRepository(services.db);
-  const runs = repo.listRuns({
+  const items = listFlowRunSummaries(services.db, {
     trigger: filter.trigger as FlowTrigger | undefined,
     status: filter.status as FlowRunStatus | undefined,
     workflowId: filter.workflowId,
     limit: filter.limit,
   });
-
-  const items = runs.map((run) => {
-    const wf = workflows.getWorkflow(run.workflowId);
-    // 失败/中断运行给出可重放的节点（失败节点优先；无失败记录时不暴露节点重放）
-    let replayNodeId: string | null = null;
-    if (FLOW_RUN_RESUMABLE_STATUSES.includes(run.status)) {
-      const failed = repo
-        .listNodeExecutions(run.id)
-        .filter((node) => node.status === 'failed')
-        .at(-1);
-      replayNodeId = failed?.nodeId ?? null;
-    }
-    return {
-      runId: run.id,
-      workflowId: run.workflowId,
-      workflowName: wf?.name ?? '(已删除流程)',
-      status: run.status,
-      trigger: run.trigger,
-      version: run.version,
-      parentRunId: run.parentRunId,
-      resumedFromNode: run.resumedFromNode,
-      createdAt: run.createdAt,
-      startedAt: run.startedAt,
-      finishedAt: run.finishedAt,
-      replayNodeId,
-      ...(run.error ? { error: run.error } : {}),
-    };
-  });
-
   return jsonOk({ runs: items });
 });

@@ -5,4 +5,6 @@ export {
   readCharacterVoiceProfile,
   updateCharacterVoiceProfile,
   buildVoiceProfilesView,
+  readVoiceProfilesFromDb,
+  updateVoiceProfileInDb,
 } from './profiles-service';

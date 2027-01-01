@@ -18,6 +18,8 @@ export {
   readCharacterVoiceProfile,
   updateCharacterVoiceProfile,
   buildVoiceProfilesView,
+  readVoiceProfilesFromDb,
+  updateVoiceProfileInDb,
 } from './character';
 export { getVoiceModelsRoot, getModelDir } from './model-paths';
 export {

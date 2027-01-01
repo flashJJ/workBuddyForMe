@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SESSION_EVENT_SCOPES } from '@wbfm/database';
+import { SESSION_EVENT_SCOPES } from '@wbfm/shared/constants';
 import { defineRoute } from '@/lib/server/with-api-handler';
 import { parseSearch } from '@/lib/server/validation';
 

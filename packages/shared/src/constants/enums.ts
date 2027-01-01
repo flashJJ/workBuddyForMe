@@ -62,3 +62,7 @@ export const DEFAULT_THEME_ID: ThemeId = 'stellar';
 /** v1.2 国际化语言（核心路径双语；次要面板可回退） */
 export const LANGUAGES = ['zh-CN', 'en-US'] as const;
 export type Language = (typeof LANGUAGES)[number];
+
+/** v2.21：会话/运行事件日志作用域（branch 事件以 branchId 为 scopeId，供 RunGraph 分支车道投影；v7.70 ARC-04 迁至 shared，database 兼容 re-export） */
+export const SESSION_EVENT_SCOPES = ['chat', 'task', 'flow', 'agent', 'meeting', 'branch'] as const;
+export type SessionEventScope = (typeof SESSION_EVENT_SCOPES)[number];

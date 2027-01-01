@@ -3,6 +3,8 @@ export * from './compiler';
 export * from './engine';
 export * from './run';
 export * from './service/flow-crud-service';
+export * from './service/flow-management-service';
+export * from './service/flow-run-query-service';
 export * from './reliability';
 export * from './invoke';
 export * from './substeps';
