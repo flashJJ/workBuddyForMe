@@ -10,6 +10,9 @@
  * 5) README「测试与质量」中的 pnpm 命令均存在于 package.json scripts；verify:local 说明与脚本链一致；
  * 6) 支持矩阵章节存在（Node 22 未在 CI 实测、macOS 未在 CI 验证）。
  *
+ * 公开副本（GitHub 重放只保留 docs/roadmap，无 docs/development.md）只校验 README 事实
+ * （版本/发行说明/证据/Node/测试命令）；依赖 docs/development.md 的 3)~6) 跳过并注明。
+ *
  * 用法：
  *   node scripts/check-docs-facts.mjs
  *   node scripts/check-docs-facts.mjs --self-test
@@ -17,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPublicMirror } from './public-mirror.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -43,7 +47,15 @@ export function extractReadmeTestCommands(markdown) {
   return [...block.matchAll(/^\s*pnpm\s+([A-Za-z0-9:_-]+)/gm)].map((match) => match[1]);
 }
 
-export function findDocsFactsErrors({ readme, development, pkg, nvmrc, workflows, releaseNotesExists }) {
+export function findDocsFactsErrors({
+  readme,
+  development,
+  pkg,
+  nvmrc,
+  workflows,
+  releaseNotesExists,
+  publicMirror = false,
+}) {
   const errors = [];
   const version = pkg.version;
   const nodeMajor = String(nvmrc).trim();
@@ -70,36 +82,38 @@ export function findDocsFactsErrors({ readme, development, pkg, nvmrc, workflows
   if (minNode && !readme.includes(`≥ ${minNode}`)) {
     errors.push(`README 未写明 engines 声明的 Node 下限（≥ ${minNode}）`);
   }
-  if (!development.includes('.nvmrc') || !development.includes(`Node ${nodeMajor}`)) {
+  if (!publicMirror && (!development.includes('.nvmrc') || !development.includes(`Node ${nodeMajor}`))) {
     errors.push(`docs/development.md 未同步 .nvmrc 的 Node 版本（Node ${nodeMajor}）`);
   }
 
   // 3) 远程分工事实（origin 不得再写成 GitHub）
-  const remoteFacts = [
-    '`origin` 与 `tencent` 均指向工蜂私有仓库',
-    '`gitea`（NAS）是完整私有镜像',
-    '`github` 才是 GitHub 公开仓库',
-    '禁止直接 `git push github`',
-    'scripts/publish-github.ps1',
-  ];
-  for (const fact of remoteFacts) {
-    if (!development.includes(fact)) errors.push(`docs/development.md 缺少远程分工事实：${fact}`);
-  }
-  if (/origin[^\n]{0,14}(?:GitHub|公开仓库)/.test(development)) {
-    errors.push('docs/development.md 仍把 origin 描述为 GitHub/公开仓库（应为 github 远程）');
+  if (!publicMirror) {
+    const remoteFacts = [
+      '`origin` 与 `tencent` 均指向工蜂私有仓库',
+      '`gitea`（NAS）是完整私有镜像',
+      '`github` 才是 GitHub 公开仓库',
+      '禁止直接 `git push github`',
+      'scripts/publish-github.ps1',
+    ];
+    for (const fact of remoteFacts) {
+      if (!development.includes(fact)) errors.push(`docs/development.md 缺少远程分工事实：${fact}`);
+    }
+    if (/origin[^\n]{0,14}(?:GitHub|公开仓库)/.test(development)) {
+      errors.push('docs/development.md 仍把 origin 描述为 GitHub/公开仓库（应为 github 远程）');
+    }
   }
 
   // 4) workflow 文件与 job 覆盖
   const workflowEntries = Object.entries(workflows);
   if (workflowEntries.length === 0) errors.push('未发现 .github/workflows/*.yml');
   for (const [name, yaml] of workflowEntries) {
-    if (!development.includes(`.github/workflows/${name}`)) {
+    if (!publicMirror && !development.includes(`.github/workflows/${name}`)) {
       errors.push(`docs/development.md 未说明工作流 .github/workflows/${name}`);
     }
     const jobs = parseWorkflowJobs(yaml);
     if (jobs.length === 0) errors.push(`工作流 ${name} 未解析到 jobs`);
     for (const job of jobs) {
-      if (!development.includes(`\`${job}\``)) {
+      if (!publicMirror && !development.includes(`\`${job}\``)) {
         errors.push(`docs/development.md 未登记工作流 ${name} 的 job：${job}`);
       }
     }
@@ -116,7 +130,7 @@ export function findDocsFactsErrors({ readme, development, pkg, nvmrc, workflows
     .split(/\r?\n/)
     .filter((line) => line.includes('`pnpm verify:local`'))
     .join('\n');
-  if (verifyChain) {
+  if (verifyChain && !publicMirror) {
     const chainScripts = [...verifyChain.matchAll(/pnpm\s+([A-Za-z0-9:_-]+)/g)].map((match) => match[1]);
     for (const script of chainScripts) {
       if (!verifyLine.includes(`\`pnpm ${script}\``)) {
@@ -127,14 +141,16 @@ export function findDocsFactsErrors({ readme, development, pkg, nvmrc, workflows
   }
 
   // 6) 支持矩阵事实
-  if (!development.includes('支持矩阵与已验证环境')) {
-    errors.push('docs/development.md 缺少「支持矩阵与已验证环境」章节');
-  }
-  if (!development.includes('Node 22 未在 CI 矩阵实测')) {
-    errors.push('docs/development.md 支持矩阵缺少 Node 22 未实测说明');
-  }
-  if (!development.includes('macOS') || !development.includes('未在 CI 验证')) {
-    errors.push('docs/development.md 支持矩阵缺少 macOS 未验证说明');
+  if (!publicMirror) {
+    if (!development.includes('支持矩阵与已验证环境')) {
+      errors.push('docs/development.md 缺少「支持矩阵与已验证环境」章节');
+    }
+    if (!development.includes('Node 22 未在 CI 矩阵实测')) {
+      errors.push('docs/development.md 支持矩阵缺少 Node 22 未实测说明');
+    }
+    if (!development.includes('macOS') || !development.includes('未在 CI 验证')) {
+      errors.push('docs/development.md 支持矩阵缺少 macOS 未验证说明');
+    }
   }
   return errors;
 }
@@ -229,7 +245,25 @@ function selfTest() {
     }).some((e) => e.includes('verify:local')),
     '应检出 verify:local 说明与脚本链不一致',
   );
-  console.log('docs-facts 自测通过（版本/Node/远端事实/workflow job/命令存在性/支持矩阵）');
+  // 公开副本（无 docs/development.md）只校验 README 事实；仍需检出 README 侧漂移
+  const publicBase = { ...base, development: '', publicMirror: true };
+  check(
+    findDocsFactsErrors(publicBase).length === 0,
+    `公开副本仅校验 README 事实应通过，实际：${JSON.stringify(findDocsFactsErrors(publicBase))}`,
+  );
+  check(
+    findDocsFactsErrors({ ...publicBase, readme: readme.replace('**v7.70.0**', '**v7.69.0**') }).some((e) =>
+      e.includes('当前版本'),
+    ),
+    '公开副本仍应检出 README 版本漂移',
+  );
+  check(
+    findDocsFactsErrors({ ...publicBase, readme: readme.replace('pnpm test:unit', 'pnpm test:nope') }).some((e) =>
+      e.includes('test:nope'),
+    ),
+    '公开副本仍应检出 README 命令不存在',
+  );
+  console.log('docs-facts 自测通过（版本/Node/远端事实/workflow job/命令存在性/支持矩阵/公开副本降级）');
 }
 
 function main() {
@@ -238,7 +272,10 @@ function main() {
     return;
   }
   const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-  const development = fs.readFileSync(path.join(ROOT, 'docs', 'development.md'), 'utf8');
+  const publicMirror = isPublicMirror(ROOT);
+  const developmentPath = path.join(ROOT, 'docs', 'development.md');
+  const development =
+    !publicMirror || fs.existsSync(developmentPath) ? fs.readFileSync(developmentPath, 'utf8') : '';
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const nvmrc = fs.readFileSync(path.join(ROOT, '.nvmrc'), 'utf8');
   const workflowsDir = path.join(ROOT, '.github', 'workflows');
@@ -247,7 +284,15 @@ function main() {
     workflows[name] = fs.readFileSync(path.join(workflowsDir, name), 'utf8');
   }
   const releaseNotesExists = fs.existsSync(path.join(ROOT, 'docs', 'roadmap', `v${pkg.version}-release-notes.md`));
-  const errors = findDocsFactsErrors({ readme, development, pkg, nvmrc, workflows, releaseNotesExists });
+  const errors = findDocsFactsErrors({
+    readme,
+    development,
+    pkg,
+    nvmrc,
+    workflows,
+    releaseNotesExists,
+    publicMirror,
+  });
   if (errors.length > 0) {
     console.error('docs-facts 门禁失败（ENG-08）：文档事实与仓库不一致');
     for (const error of errors) console.error(`  - ${error}`);
@@ -255,9 +300,12 @@ function main() {
     process.exit(1);
   }
   const jobCount = Object.values(workflows).reduce((sum, yaml) => sum + parseWorkflowJobs(yaml).length, 0);
+  const scope = publicMirror
+    ? `公开副本仅校验 README 事实（无 docs/development.md）`
+    : `远端分工事实 / ${Object.keys(workflows).length} 个 workflow、${jobCount} 个 job 已登记 / 支持矩阵已声明`;
   console.log(
-    `docs-facts check: PASS（README v${pkg.version} / Node ${String(nvmrc).trim()} / 远端分工事实 / ` +
-      `${Object.keys(workflows).length} 个 workflow、${jobCount} 个 job 已登记 / README 测试命令均存在 / 支持矩阵已声明）`,
+    `docs-facts check: PASS（README v${pkg.version} / Node ${String(nvmrc).trim()} / ` +
+      `README 测试命令均存在 / ${scope}）`,
   );
 }
 

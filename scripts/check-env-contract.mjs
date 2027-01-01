@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPublicMirror } from './public-mirror.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTRACT_REL = 'scripts/.env-contract.json';
@@ -259,11 +260,14 @@ function main() {
   const docsText = fs.existsSync(path.join(root, DOCS_REL))
     ? fs.readFileSync(path.join(root, DOCS_REL), 'utf8')
     : '';
+  // 公开副本不含 docs/development.md：只跳过文档表漂移校验，源码侧登记/直读/ENV_FLAGS 照常阻断。
+  const publicMirror = isPublicMirror(root);
+  if (publicMirror) console.log('env-contract: 公开副本无 docs/development.md，跳过文档环境变量表校验');
   const mentions = (text, name) => new RegExp(`(^|[^A-Z0-9_])${name}([^A-Z0-9_]|$)`).test(text);
   const staleVariables = Object.keys(contract.variables).filter((name) => !referenced.has(name));
-  const undocumentedVariables = Object.keys(contract.variables).filter(
-    (name) => !mentions(docsText, name),
-  );
+  const undocumentedVariables = publicMirror
+    ? []
+    : Object.keys(contract.variables).filter((name) => !mentions(docsText, name));
   const envSource = fs.existsSync(path.join(root, ENV_FLAGS_FILE))
     ? fs.readFileSync(path.join(root, ENV_FLAGS_FILE), 'utf8')
     : '';

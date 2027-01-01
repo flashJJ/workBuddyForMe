@@ -53,7 +53,8 @@
 | `test:impact` | `scripts/test-impact.mjs` | 变更影响面分析（质量工程专项 E） | 只读分析，输出建议测试范围 |
 | — | `scripts/cdp-window-identity.mjs` | CDP 验收选窗硬门禁：仅接受主进程 `app:get-window-role` 回答 | 不按 URL/标题/尺寸猜窗口；不提供导航/关闭能力 |
 | — | `scripts/mutation-summary.mjs` | Stryker JSON 报告汇总为 Job Summary | 配合 `mutate:reliability` 使用 |
-| `test:e2e:report` | `scripts/e2e/report-quality.mjs`（测试 `report-quality.test.mjs`） | E2E 质量摘要（Playwright JSON）：flaky 率、失败 Top、额外重试次数；写 GitHub Job Summary 与 `apps/web/test-results/e2e-quality.json` | CI 在 E2E 后 `if: always()` 执行；无报告/坏 JSON 时安全跳过（exit 0）；失败清单仍由 `summarize-failures.mjs` 负责 |
+| `test:e2e:report` | `scripts/e2e/report-quality.mjs`（测试 `report-quality.test.mjs`） | E2E 质量摘要（Playwright JSON）：flaky 率、失败 Top、额外重试次数；写 GitHub Job Summary 与 `apps/web/test-results/e2e-quality.json` | CI/nightly 在 E2E 后 `if: always()` 执行；`--scope smoke\|full` 区分 CI 冒烟与 nightly 全量基线（JSON 带 `scope`）；无报告/坏 JSON 时安全跳过（exit 0）；失败清单仍由 `summarize-failures.mjs` 负责 |
+| `test:e2e:smoke` | `apps/web` playwright CLI 过滤 11 个关键 spec（`critical-path`、`00-onboarding`、`a11y-core`、`appearance-v18`、`command-palette-v24`、`web-network-v411`、`voice-vad`、`i18n-language`、`responsive-v23`、`v420-cold-start`、`v420-first-token-budget`） | Web E2E 冒烟子集（43 例，CI 每次推送/PR 执行，≤15 分钟） | 全量 `pnpm test:e2e`（63 spec / 198 例）由 nightly `web-e2e-nightly` 执行；ENG-04 分层，见 `docs/development.md`「E2E 质量信号」 |
 | — | `scripts/theme-contrast.mjs` | 主题色板 WCAG 对比度校验（无依赖） | 改主题色板时执行 |
 | — | `scripts/playwright-guard.mjs` | Playwright 浏览器中止时强制关闭的加载守卫 | 直接启动 Playwright 的脚本顶部引入 |
 
@@ -62,7 +63,7 @@
 - **`pnpm test:scripts`**：用 `node --test` 跑 `scripts/` 下的单测，当前清单（与 `package.json` 逐条同步）：
   - avatar：`scripts/avatar/locomotion-metrics.test.mjs`、`locomotion/support-phase.test.mjs`、`locomotion/gait-phase.test.mjs`、`locomotion/v78-sample.test.mjs`、`locomotion/v78-task3.test.mjs`、`locomotion/v78-task7.test.mjs`、`idle-presence-sample.test.mjs`、`spatial-attention-sample.test.mjs`、`vrma-ledger.test.mjs`；
   - motion：`scripts/motion/__tests__/` 下 `bvh-to-vrma`、`procedural-to-vrma`、`inspect-vrma`、`pilot-playback`、`joint-limits-catalog`、`joint-limits-loader`、`pose-metrics`、`analyze-vrma-joints`、`joint-analysis-golden`、`semantic-analysis`、`production-actions`、`motion-recipes`、`workbench` 共 13 个测试文件；
-  - 治理/脚本：`scripts/cdp-window-identity.test.mjs`、`scripts/knowledge/knowledge-index.test.mjs`、`scripts/repo-health-check.test.mjs`、`scripts/check-agent-context.test.mjs`、`scripts/verify-fast.test.mjs`、`scripts/check-doc-links.test.mjs`、`scripts/check-gates.test.mjs`、`scripts/report-dead-exports.test.mjs`、`scripts/bug-hunt/inventory.test.mjs`。
+  - 治理/脚本：`scripts/cdp-window-identity.test.mjs`、`scripts/knowledge/knowledge-index.test.mjs`、`scripts/repo-health-check.test.mjs`、`scripts/check-agent-context.test.mjs`、`scripts/verify-fast.test.mjs`、`scripts/check-doc-links.test.mjs`、`scripts/check-gates.test.mjs`、`scripts/report-dead-exports.test.mjs`、`scripts/bug-hunt/inventory.test.mjs`、`scripts/public-mirror.test.mjs`（公开副本判定：`scripts/public-mirror.mjs`，供 docs 类门禁在 GitHub 公开副本上降级）。
 - **`pnpm test:eval`**：`scripts/eval/lib/replay-report.test.mjs`、`replay-history.test.mjs`、`memory-task-report.test.mjs`、`report-files.test.mjs`。
 - **`pnpm test:perf`**：`scripts/perf/lib/chat-perf-report.test.mjs`。
 - 新增/重命名测试文件时，同步修改 `package.json` 对应 `test:scripts` / `test:eval` / `test:perf` 清单。

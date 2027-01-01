@@ -6,7 +6,8 @@
  * 用 Tarjan 求强连通分量（SCC，规模 ≥2）。基线见 scripts/.cycles-baseline.json：
  * - SCC 模块集合与基线一致 → 存量，打印提示；
  * - 未登记的新 SCC → error，阻断。
- * - docs/architecture.md §10.6 的标题数量与表格（id + 规模）须与基线一致（v7.70）。
+ * - docs/architecture.md §10.6 的标题数量与表格（id + 规模）须与基线一致（v7.70）；
+ *   公开副本（docs/ 仅保留 roadmap）没有内部文档，跳过该文档校验（见 public-mirror.mjs）。
  *
  * 用法：
  *   node scripts/check-cycles.mjs             # 常规检查
@@ -17,6 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPublicMirror } from './public-mirror.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SCRIPT_DIR, '..');
@@ -350,7 +352,10 @@ if (process.argv.includes('--self-test')) {
   printStale(result.stale);
   const baseline = loadBaseline(ROOT);
   const docPath = join(ROOT, 'docs', DOC_NAME);
-  const docErrors = diffCyclesDoc(baseline, existsSync(docPath) ? readFileSync(docPath, 'utf8') : '');
+  const docSkipped = isPublicMirror(ROOT) && !existsSync(docPath);
+  const docErrors = docSkipped
+    ? []
+    : diffCyclesDoc(baseline, existsSync(docPath) ? readFileSync(docPath, 'utf8') : '');
   if (docErrors.length > 0) {
     console.error('\n循环依赖文档基线漂移（docs/architecture.md §10.6）：');
     for (const error of docErrors) console.error(`  - ${error}`);
@@ -361,7 +366,8 @@ if (process.argv.includes('--self-test')) {
     process.exit(1);
   }
   if (docErrors.length > 0) process.exit(1);
-  console.log(
-    `循环依赖检查通过：SCC ${result.sccs.length} 个，均已在基线登记；文档 §10.6 同步 ${(baseline.cycles ?? []).length} 个 SCC。`,
-  );
+  const docNote = docSkipped
+    ? '公开副本无 docs/architecture.md，跳过 §10.6 文档校验。'
+    : `文档 §10.6 同步 ${(baseline.cycles ?? []).length} 个 SCC。`;
+  console.log(`循环依赖检查通过：SCC ${result.sccs.length} 个，均已在基线登记；${docNote}`);
 }

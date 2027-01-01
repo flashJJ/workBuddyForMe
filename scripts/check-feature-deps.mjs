@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPublicMirror } from './public-mirror.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOW_REL = 'scripts/.feature-deps-allow.json';
@@ -610,11 +611,14 @@ function main() {
   const { unregistered, expired, cleaned } = classifyPairs(new Set(pairs.keys()), allow, baseline, version);
   const matrixErrors = validateAllowMatrix(allow, features);
   const docText = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8') : '';
-  const docErrors = diffDocMatrix(allow, features, parseDocMatrix(docText));
+  // 公开副本只保留 docs/roadmap：没有 §10.2 文档表可校验，仅跳过文档漂移，代码侧矩阵/基线照常阻断。
+  const docSkipped = isPublicMirror(root) && !fs.existsSync(docPath);
+  if (docSkipped) console.log('feature-deps: 公开副本无 docs/architecture.md，跳过 §10.2 文档表格校验');
+  const docErrors = docSkipped ? [] : diffDocMatrix(allow, features, parseDocMatrix(docText));
   const cycles = computeFeatureCycles(pairs.keys());
   const cycleMatrixErrors = validateAllowCycles(allow, features);
   const cycleRegistrationErrors = diffCycleRegistration(cycles, allow);
-  const cycleDocErrors = diffCycleDoc(allow, parseCycleDoc(docText));
+  const cycleDocErrors = docSkipped ? [] : diffCycleDoc(allow, parseCycleDoc(docText));
   if (process.argv.includes('--list')) {
     const allowed = expandAllow(allow);
     const legacy = new Set((baseline.legacyPairs ?? []).map((entry) => entry.pair));
