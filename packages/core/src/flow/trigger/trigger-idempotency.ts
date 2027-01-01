@@ -32,5 +32,17 @@ export function createTriggerIdempotency(now: () => Date) {
     }
   }
 
-  return { hit, remember };
+  /** v7.70 REL-07：触发器删除/禁用/轮换 Secret 后释放整个桶，避免长期增删残留。 */
+  function forget(triggerId: string): void {
+    buckets.delete(triggerId);
+  }
+
+  /** 仅测试/诊断：当前桶数与条目数 */
+  function size(): { buckets: number; entries: number } {
+    let entries = 0;
+    for (const bucket of buckets.values()) entries += bucket.size;
+    return { buckets: buckets.size, entries };
+  }
+
+  return { hit, remember, forget, size };
 }

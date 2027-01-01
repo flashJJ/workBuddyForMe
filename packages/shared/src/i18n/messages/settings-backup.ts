@@ -19,6 +19,12 @@ export const zhSettingsBackup = {
   passwordTooShort: '密码至少 8 个字符',
   passwordTooLong: '密码最多 128 个字符',
   passwordMismatch: '两次输入的密码不一致',
+  unencryptedWarning:
+    '未启用密码保护：备份包含设置、工作区资料与数据库导出内容，任何拿到归档文件的人都可能读取其中的敏感配置。建议启用密码保护（AES-256-GCM）。',
+  unencryptedConfirmTitle: '导出未加密备份？',
+  unencryptedConfirmDesc:
+    '此归档没有密码保护。若设备、网盘或传输链路可被他人访问，备份中的敏感配置与资料可能泄露。\n建议返回并启用密码保护；如确需未加密文件，请继续。',
+  unencryptedConfirmAction: '仍要导出未加密备份',
   restoreTitle: '从归档恢复',
   chooseFileAria: '选择备份归档文件（.tar.gz / .tar.gz.enc）以恢复',
   restoreHint:

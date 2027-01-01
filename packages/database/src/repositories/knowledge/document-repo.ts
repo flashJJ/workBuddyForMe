@@ -166,9 +166,36 @@ export function createDocumentRepository(db: DatabaseInstance) {
       });
     },
 
+    /**
+     * v7.70 REL-01：启动收敛——上一进程遗留的编译 running 没有内存进度，
+     * 标 failed 并写明可重新编译；queued 由重新入队自愈，不在这里改。
+     */
+    failInterruptedCompilations(): number {
+      return db
+        .prepare(
+          `UPDATE documents
+              SET compile_status = 'failed', compile_error = ?
+            WHERE compile_status = 'running'`,
+        )
+        .run('进程中断，可重新编译').changes;
+    },
+
+    /**
+     * v7.70 REL-01：启动收敛——上一进程遗留的 pending/processing 文档没有
+     * 在途流水线，标 failed 让“重解析”入口恢复可用（不自动重跑，避免启动风暴）。
+     */
+    failInterruptedIngestions(): number {
+      return db
+        .prepare(
+          `UPDATE documents
+              SET status = 'failed', error_message = ?
+            WHERE status IN ('pending', 'processing')`,
+        )
+        .run('进程中断，可重新解析').changes;
+    },
+
     delete(id: string): boolean {
       return db.prepare(`DELETE FROM documents WHERE id = ?`).run(id).changes > 0;
     },
   };
 }
-

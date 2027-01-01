@@ -20,6 +20,7 @@ export const POST = defineRoute(async ({ request, services }) => {
     runtime: services.runtime,
     name: input.name,
     args: input.args,
+    audit: services.audit,
   });
   return jsonOk(result);
 });

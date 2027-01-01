@@ -30,5 +30,6 @@ export function createCapabilityServiceForApp(input: CapabilityWiringInput) {
     reportWidgets: createReportWidgetRepository(db),
     settings: createSettingsService(input.deps),
     sampleMotionAsset: readSampleMotionAsset,
+    audit: input.deps.audit,
   });
 }

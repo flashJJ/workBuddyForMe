@@ -23,6 +23,7 @@ describe('v2.17 能力目录服务', () => {
   let db: DatabaseInstance;
   let service: ReturnType<typeof createCapabilityService>;
   let catalog: ReturnType<typeof createCapabilityCatalog>;
+  let audit: { safeAppend: ReturnType<typeof vi.fn> };
   let signatureSettings: {
     capabilitySignaturePolicy: 'off' | 'warn' | 'require';
     capabilityTrustedKeys: CapabilityTrustedKey[];
@@ -30,6 +31,7 @@ describe('v2.17 能力目录服务', () => {
 
   beforeEach(() => {
     signatureSettings = { capabilitySignaturePolicy: 'warn', capabilityTrustedKeys: [] };
+    audit = { safeAppend: vi.fn() };
     const root = mkdtempSync(join(tmpdir(), 'wbfm-catalog-'));
     setDataRootForTest(root);
     db = createDatabase();
@@ -51,6 +53,7 @@ describe('v2.17 能力目录服务', () => {
       rootDir: join(root, 'capabilities'),
       skillsDir,
       sampleMotionAsset: () => buildFakeVrma(),
+      audit: audit as never,
     });
     catalog = createCapabilityCatalog({ capabilities: service });
   });
@@ -85,6 +88,16 @@ describe('v2.17 能力目录服务', () => {
     expect(result.capability.status).toBe('enabled');
     expect(service.list().some((view) => view.id === result.entry.id)).toBe(true);
     expect(catalog.search({ query: '时间' })[0]?.installed).toBe(true);
+    expect(audit.safeAppend).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: 'capability_installed',
+        tool: result.entry.id,
+        outcome: expect.stringContaining('source:catalog'),
+      }),
+    );
+    expect(audit.safeAppend).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: expect.stringContaining('status:enabled') }),
+    );
     expect(() => catalog.install('com.wbfm.sample.capability-demo')).toThrow(/已安装/);
   });
 

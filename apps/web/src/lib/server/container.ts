@@ -92,12 +92,11 @@ function build(db: DatabaseInstance, cipher: SecretCipher): ServiceContainer {
   reconcileStoryLineOnStartup(db); const audit = createAuditService(db); setActionTicketAuditSink(audit);
   // v2.8：进程启动即收敛上次残留的非终态运行，避免幽灵 running/queued（v7.10：先建审计供 outcome_unknown 写入）
   const recovered = recoverInterruptedRunJobs(db, audit);
-  if (recovered.tasks > 0 || recovered.agents > 0) {
-    console.info(`[recovery] 已收敛中断运行：任务 ${recovered.tasks} 个，协作 ${recovered.agents} 个`);
-  }
+  const recoveredCount = recovered.tasks + recovered.agents + recovered.messages + recovered.documents + recovered.subagents;
+  if (recoveredCount > 0) console.info(`[recovery] 已收敛中断运行：任务 ${recovered.tasks}，协作 ${recovered.agents}，流式消息 ${recovered.messages}，文档 ${recovered.documents}，外部代理 ${recovered.subagents}`);
   const ownerId = `web-${process.pid}-${Date.now()}`;
   const mcpOAuth = createMcpOAuthService({ db, cipher });
-  const mcp = createMcpRegistry(db, { oauth: mcpOAuth });
+  const mcp = createMcpRegistry(db, { cipher, oauth: mcpOAuth });
   const permissions = createPermissionService({ db, cipher });
   const confirmations = createPendingConfirmations();
   const approvals = createApprovalRegistry();

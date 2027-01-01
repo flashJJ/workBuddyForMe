@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChildProcess, ForkOptions } from 'node:child_process';
+import { INTERNAL_CONTROL_TOKEN_HEADER } from '@wbfm/shared/schemas';
 import { startManagedServer, stopChild } from './server-manager';
 
 interface ForkCall {
@@ -30,6 +31,14 @@ function makeFakeChild(): { child: ChildProcess; emitter: EventEmitter; calls: F
     once: emitter.once.bind(emitter),
     emit: emitter.emit.bind(emitter),
   } as unknown as ChildProcess;
+  // 真实 ChildProcess 在 exit 后 exitCode/signalCode 会更新；fake 同步一次，便于恢复逻辑判已退出。
+  const rawEmit = emitter.emit.bind(emitter);
+  emitter.emit = ((event: string | symbol, ...args: unknown[]) => {
+    if (event === 'exit') {
+      (child as { exitCode: number | null }).exitCode = (args[0] as number | null) ?? 0;
+    }
+    return rawEmit(event, ...args);
+  }) as EventEmitter['emit'];
   return { child, emitter, calls };
 }
 
@@ -139,6 +148,74 @@ describe('server-manager 生命周期（TR-30.1）', () => {
     const { child } = makeFakeChild();
     await stopChild(child, { timeoutMs: 1000, platform: 'linux' });
     expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+  });
+
+  it('v7.70 REL-03：优雅停止先请求内部 shutdown，等子进程退出，不走强杀', async () => {
+    const userDataDir = makeDir();
+    const { child, emitter } = makeFakeChild();
+    const internalToken = 'b'.repeat(64);
+    const stopImpl = vi.fn(async () => undefined);
+    const onExit = vi.fn();
+    const shutdownFetchImpl = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      expect(String(url)).toContain('/api/internal/v1/shutdown');
+      expect((init?.headers as Record<string, string>)[INTERNAL_CONTROL_TOKEN_HEADER]).toBe(internalToken);
+      expect(init?.headers).not.toHaveProperty('x-wbfm-token');
+      queueMicrotask(() => emitter.emit('exit', 0));
+      return new Response(null, { status: 202 });
+    });
+    const server = await startManagedServer({
+      userDataDir,
+      serverPath: '/fake/server.js',
+      cipher: { url: 'http://127.0.0.1:53000', token: 'cipher-tok' },
+      internalToken,
+      forkImpl: () => child,
+      waitImpl: async () => undefined,
+      stopImpl,
+      portPicker: async () => 51999,
+      shutdownFetchImpl: shutdownFetchImpl as unknown as typeof fetch,
+      gracefulStopTimeoutMs: 500,
+      onExit,
+    });
+    await server.stop();
+    expect(shutdownFetchImpl).toHaveBeenCalledTimes(1);
+    expect(stopImpl).not.toHaveBeenCalled();
+    expect(onExit).not.toHaveBeenCalled();
+  });
+
+  it('v7.70 REL-03：优雅握手失败/超时回退到原有强杀路径', async () => {
+    const userDataDir = makeDir();
+    const { child } = makeFakeChild();
+    const stopImpl = vi.fn(async () => undefined);
+    const server = await startManagedServer({
+      userDataDir,
+      serverPath: '/fake/server.js',
+      cipher: { url: 'http://127.0.0.1:53000', token: 'cipher-tok' },
+      forkImpl: () => child,
+      waitImpl: async () => undefined,
+      stopImpl,
+      portPicker: async () => 51999,
+      shutdownFetchImpl: (async () => { throw new Error('refused'); }) as unknown as typeof fetch,
+      gracefulStopTimeoutMs: 50,
+    });
+    await server.stop();
+    expect(stopImpl).toHaveBeenCalledWith(child);
+  });
+
+  it('v7.70 REL-03：运行期非主动退出触发 onExit（监督回调）', async () => {
+    const userDataDir = makeDir();
+    const { child, emitter } = makeFakeChild();
+    const onExit = vi.fn();
+    await startManagedServer({
+      userDataDir,
+      serverPath: '/fake/server.js',
+      cipher: { url: 'http://127.0.0.1:53000', token: 'cipher-tok' },
+      forkImpl: () => child,
+      waitImpl: async () => undefined,
+      portPicker: async () => 51999,
+      onExit,
+    });
+    emitter.emit('exit', 7);
+    expect(onExit).toHaveBeenCalledWith({ code: 7, signal: null });
   });
 
   it('win32 用 taskkill /T /F 树杀整棵进程树（TerminateProcess 会遗留 MCP 子进程）', async () => {

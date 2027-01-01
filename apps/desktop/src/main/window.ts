@@ -39,14 +39,14 @@ export function registerWindowRoleIpc(guards: WindowIdentityGuards): void {
   ipcMain.on('app:get-window-role-sync', (event) => {
     event.returnValue = resolveAppWindowRole(event.sender, guards);
   });
-  registerWindowChromeIpc();
+  registerWindowChromeIpc(guards);
 }
 
 /** 主题色合法 hex（含可选 alpha）；非法值拒绝，避免 setTitleBarOverlay 抛错 */
 const HEX_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
 /** 主窗标题栏融入主题：渲染层按明暗主题更新 Windows Controls Overlay 配色与原生主题 */
-export function registerWindowChromeIpc(): void {
+export function registerWindowChromeIpc(guards?: Pick<WindowIdentityGuards, 'isMain'>): void {
   ipcMain.on('app:set-titlebar-overlay', (event, raw) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed() || typeof win.setTitleBarOverlay !== 'function') return;
@@ -63,7 +63,8 @@ export function registerWindowChromeIpc(): void {
       /* 非 Windows 平台可能不支持 overlay：忽略 */
     }
   });
-  ipcMain.on('app:set-native-theme', (_event, raw) => {
+  ipcMain.on('app:set-native-theme', (event, raw) => {
+    if (guards && !guards.isMain(event.sender)) return;
     if (raw !== 'light' && raw !== 'dark' && raw !== 'system') return;
     try {
       nativeTheme.themeSource = raw;

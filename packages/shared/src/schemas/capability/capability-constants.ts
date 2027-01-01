@@ -48,3 +48,13 @@ export type CapabilitySignatureStatus = (typeof CAPABILITY_SIGNATURE_STATUSES)[n
 export type CapabilitySignatureViewStatus = CapabilitySignatureStatus | 'unchecked';
 
 export const CAPABILITY_TRUSTED_KEYS_MAX = 20;
+
+/**
+ * v7.70 SEC-02：安装前必须预览并显式确认的高风险类型。
+ * mcp 启用时会以当前用户权限启动声明的本地命令；skill 会写入技能目录并被运行时加载。
+ */
+export const CAPABILITY_INSTALL_CONFIRM_KINDS = ['mcp', 'skill'] as const;
+
+export function isCapabilityInstallConfirmKind(kind: CapabilityKind): boolean {
+  return (CAPABILITY_INSTALL_CONFIRM_KINDS as readonly string[]).includes(kind);
+}

@@ -3,6 +3,7 @@ import type { McpOAuthStatus, McpOAuthStatuses } from '@wbfm/shared/types';
 import { createMcpServerRepository, type DatabaseInstance } from '@wbfm/database';
 import type { SecretCipher } from '../../secrets/cipher';
 import { discoverOAuth, type OAuthDiscoveryResult } from './discovery';
+import { createOAuthFetch, oauthAllowLocalHost } from './oauth-fetch';
 import { buildAuthorizationUrl, createPkcePair, randomToken } from './pkce';
 import {
   createMcpOAuthStore,
@@ -47,13 +48,14 @@ export function createMcpOAuthService({
   db: DatabaseInstance;
   cipher: SecretCipher;
 }): McpOAuthService {
-  const servers = createMcpServerRepository(db);
+  const servers = createMcpServerRepository(db, { codec: cipher });
   const store = createMcpOAuthStore({ db, cipher });
   const refreshing = new Map<string, Promise<Record<string, string> | null>>();
 
   async function registerClient(
     discovery: OAuthDiscoveryResult,
     redirectUri: string,
+    oauthFetch: typeof fetch,
   ): Promise<ClientRegistration> {
     if (!discovery.registrationEndpoint) {
       throw ApiError.validation('授权服务器不支持动态客户端注册，暂无法自动授权');
@@ -61,7 +63,7 @@ export function createMcpOAuthService({
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
     try {
-      const response = await fetch(discovery.registrationEndpoint, {
+      const response = await oauthFetch(discovery.registrationEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
@@ -102,6 +104,7 @@ export function createMcpOAuthService({
   async function exchangeCode(
     pending: McpOAuthPendingRecord,
     code: string,
+    oauthFetch: typeof fetch,
   ): Promise<McpOAuthTokenRecord> {
     const params = new URLSearchParams({
       grant_type: 'authorization_code',
@@ -117,6 +120,7 @@ export function createMcpOAuthService({
       pending.clientId,
       pending.clientSecret,
       pending.tokenEndpointAuthMethod,
+      oauthFetch,
     );
     return tokenRecord(pending.serverId, pending, json, store.getToken(pending.serverId));
   }
@@ -124,6 +128,10 @@ export function createMcpOAuthService({
   async function refreshNow(serverId: string): Promise<Record<string, string> | null> {
     const existing = store.getToken(serverId);
     if (!existing || !existing.refreshToken || !existing.tokenEndpoint) return null;
+    const server = servers.get(serverId);
+    const oauthFetch = createOAuthFetch(
+      server ? oauthAllowLocalHost(server.url) : null,
+    );
     const params = new URLSearchParams({
       grant_type: 'refresh_token',
       refresh_token: existing.refreshToken,
@@ -136,6 +144,7 @@ export function createMcpOAuthService({
       existing.clientId,
       existing.clientSecret,
       existing.tokenEndpointAuthMethod,
+      oauthFetch,
     );
     const next = tokenRecord(
       serverId,
@@ -184,8 +193,10 @@ export function createMcpOAuthService({
       if (server.transport !== 'http' || !server.url.trim()) {
         throw ApiError.validation('只有远程 HTTP MCP 服务器支持 OAuth 授权');
       }
+      const allowLocalHost = oauthAllowLocalHost(server.url.trim());
+      const oauthFetch = createOAuthFetch(allowLocalHost);
       const discovery = await discoverOAuth(server.url.trim());
-      const client = await registerClient(discovery, redirectUri);
+      const client = await registerClient(discovery, redirectUri, oauthFetch);
       const pkce = createPkcePair();
       const state = randomToken(24);
       const pending: McpOAuthPendingRecord = {
@@ -224,7 +235,11 @@ export function createMcpOAuthService({
       if (iss && pending.issuer && iss !== pending.issuer) {
         throw ApiError.validation('授权响应签发方与预期不一致，已拒绝');
       }
-      const record = await exchangeCode(pending, code);
+      const server = servers.get(pending.serverId);
+      const oauthFetch = createOAuthFetch(
+        server ? oauthAllowLocalHost(server.url) : null,
+      );
+      const record = await exchangeCode(pending, code, oauthFetch);
       store.saveToken(record);
       return { serverId: pending.serverId };
     },

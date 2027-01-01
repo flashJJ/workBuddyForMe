@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PetCloseReason, PetWindowAnchorReason } from '@wbfm/shared/pet';
+import { sanitizeAppPath, type PetCloseReason, type PetWindowAnchorReason } from '@wbfm/shared/pet';
 import type { MotionStopReason } from '../motion/pet-motion-contracts';
 import { OPEN_CHANGED_CHANNEL } from '../pet-constants';
 import { savePetState, type PetState } from '../pet-state';
@@ -83,7 +83,9 @@ export function focusMainWindow(main: MainWindowLike | null, path?: string): voi
   if (main.isMinimized()) main.restore();
   main.show();
   main.focus();
-  if (path && path.startsWith('/') && !main.isDestroyed?.()) {
-    main.webContents.send('app:deep-link', path);
+  // v7.70 SEC-08：拒绝 //host、反斜杠与外部 URL，与私聊窗净化口径一致。
+  const safePath = sanitizeAppPath(path);
+  if (safePath && !main.isDestroyed?.()) {
+    main.webContents.send('app:deep-link', safePath);
   }
 }

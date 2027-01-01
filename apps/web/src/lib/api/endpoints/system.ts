@@ -43,6 +43,8 @@ export const systemApi = {
   secretRotate: '/api/secrets/rotate',
   // v2.10 能力包
   capabilities: '/api/capabilities',
+  /** v7.70 SEC-02：安装预览（含 MCP 执行面与 ZIP 指纹） */
+  capabilityPreview: '/api/capabilities/preview',
   capabilityInstall: '/api/capabilities/install',
   capabilityEnable: (id: string) => `/api/capabilities/${encodeURIComponent(id)}/enable`,
   capabilityDisable: (id: string) => `/api/capabilities/${encodeURIComponent(id)}/disable`,

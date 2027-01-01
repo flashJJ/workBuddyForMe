@@ -3,6 +3,7 @@ import { fork, spawn, type ChildProcess, type ForkOptions } from 'node:child_pro
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  INTERNAL_CONTROL_TOKEN_HEADER,
   INTERNAL_CONTROL_TOKEN_ENV,
   INTERNAL_CONTROL_TOKEN_MIN_LENGTH,
 } from '@wbfm/shared/schemas';
@@ -39,6 +40,14 @@ interface StartServerOptions {
   /** 测试注入：健康检查失败时的子进程回收 */
   stopImpl?: typeof stopChild;
   portPicker?: () => Promise<number>;
+  /** v7.70 REL-03：复用端口/令牌（应用内重启时保持既有窗口 token 仍有效） */
+  port?: number;
+  token?: string;
+  /** v7.70 REL-03：非主动停止时的运行期退出通知（用于监督重启） */
+  onExit?: (info: { code: number | null; signal: NodeJS.Signals | null }) => void;
+  /** 测试注入：优雅关闭握手与等待 */
+  shutdownFetchImpl?: typeof fetch;
+  gracefulStopTimeoutMs?: number;
 }
 
 export interface ManagedServer {
@@ -60,9 +69,10 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
   const doWait = options.waitImpl ?? waitForServer;
   const doStop = options.stopImpl ?? stopChild;
   const pickPort = options.portPicker ?? (() => getFreePort());
+  const doShutdownFetch = options.shutdownFetchImpl ?? fetch;
 
-  const port = await pickPort();
-  const token = randomBytes(24).toString('hex');
+  const port = options.port ?? await pickPort();
+  const token = options.token ?? randomBytes(24).toString('hex');
   const internalToken = options.internalToken && options.internalToken.length >= INTERNAL_CONTROL_TOKEN_MIN_LENGTH
     ? options.internalToken
     : getDesktopInternalControlToken();
@@ -108,8 +118,11 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
   child.on('error', (error) => {
     console.error(`[server] fork error:`, error);
   });
+  let ready = false;
+  let stopping = false;
   child.once('exit', (code, signal) => {
     console.error(`[server] 子进程退出 code=${code} signal=${signal}`);
+    if (ready && !stopping) options.onExit?.({ code: code ?? null, signal: signal ?? null });
   });
 
   options.onForked?.();
@@ -118,17 +131,71 @@ export async function startManagedServer(options: StartServerOptions): Promise<M
   } catch (error) {
     // 健康检查失败（超时/端口竞态/子进程异常）必须回收已 fork 的服务进程：
     // 否则应用退出后它仍占着端口与数据目录，下次启动更容易继续失败。
+    stopping = true;
     await doStop(child);
     throw error;
   }
   options.onHealthy?.();
+  ready = true;
 
   return {
     url,
     token,
     port,
-    stop: () => stopChild(child),
+    stop: async () => {
+      if (stopping) return;
+      stopping = true;
+      if (child.killed || child.exitCode !== null || !child.pid) return;
+      // v7.70 REL-03：先走内部关闭握手，让服务停定时器 / 断 MCP / 检查点并退出；
+      // 握手失败或超时再走原有强杀兜底，避免正常退出也直接 taskkill /F。
+      const accepted = await requestGracefulShutdown(
+        doShutdownFetch,
+        url,
+        internalToken,
+        Math.min(1500, options.gracefulStopTimeoutMs ?? STOP_TIMEOUT_MS),
+      );
+      if (accepted && await waitForChildExit(child, options.gracefulStopTimeoutMs ?? STOP_TIMEOUT_MS)) return;
+      await doStop(child);
+    },
   };
+}
+
+async function requestGracefulShutdown(
+  fetchImpl: typeof fetch,
+  url: string,
+  internalToken: string,
+  timeoutMs: number,
+): Promise<boolean> {
+  try {
+    const res = await fetchImpl(`${url}/api/internal/v1/shutdown`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        [INTERNAL_CONTROL_TOKEN_HEADER]: internalToken,
+      },
+      body: '{}',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** 等待子进程自行退出；超时返回 false，由调用方决定是否强杀。 */
+function waitForChildExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (child.exitCode !== null || child.killed) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (exited: boolean): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(exited);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    child.once('exit', () => finish(true));
+  });
 }
 
 /** stopChild 选项（timeout 默认 STOP_TIMEOUT_MS；platform/spawnImpl 供测试注入） */

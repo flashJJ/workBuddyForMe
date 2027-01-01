@@ -169,6 +169,7 @@ export function createFlowTriggerService(deps: FlowTriggerServiceDeps): FlowTrig
         ...(patch.auth ? { authMode: patch.auth.authMode } : {}),
       });
       if (!updated) throw ApiError.notFound('触发器', triggerId);
+      if (patch.enabled === false) idempotency.forget(triggerId);
       deps.onChange?.();
       return updated;
     },
@@ -176,6 +177,7 @@ export function createFlowTriggerService(deps: FlowTriggerServiceDeps): FlowTrig
     remove(workflowId, triggerId) {
       triggerOf(workflowId, triggerId);
       const removed = deps.triggers.remove(triggerId);
+      if (removed) idempotency.forget(triggerId);
       if (removed) deps.onChange?.();
       return removed;
     },
@@ -193,6 +195,7 @@ export function createFlowTriggerService(deps: FlowTriggerServiceDeps): FlowTrig
           })
         : deps.triggers.rotateSecret(triggerId, hashTriggerSecret(secret));
       if (!updated) throw ApiError.notFound('触发器', triggerId);
+      idempotency.forget(triggerId);
       return { trigger: updated, secret };
     },
 

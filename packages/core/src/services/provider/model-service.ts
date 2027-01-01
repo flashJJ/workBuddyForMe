@@ -84,8 +84,11 @@ export function createModelService({ db, cipher }: ServiceDeps) {
     },
 
     delete(id: string): void {
-      if (!models.delete(id)) throw ApiError.notFound('模型', id);
-      clearDefaultModelReferences(db, [id]);
+      // v7.70 ARC-01：删除与默认模型引用清理同事务。
+      db.transaction(() => {
+        if (!models.delete(id)) throw ApiError.notFound('模型', id);
+        clearDefaultModelReferences(db, [id]);
+      }).immediate();
     },
 
     /** 从供应商远端实时拉取模型发现项（不落库，供前端选择后手工添加；v0.5 附带自动探测的上下文长度） */
@@ -117,4 +120,3 @@ export function createModelService({ db, cipher }: ServiceDeps) {
     },
   };
 }
-

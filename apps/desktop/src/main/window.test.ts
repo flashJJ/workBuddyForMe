@@ -168,7 +168,7 @@ describe('v7.64 真机修复：主窗标题栏融入主题', () => {
 
   it('渲染层同步 overlay：校验 hex/高度钳制；nativeTheme 仅接受 light/dark/system', () => {
     const guards = {
-      isMain: () => false,
+      isMain: (sender: unknown) => sender === 'main',
       isPet: () => false,
       isPetChat: () => false,
       isStage: () => false,
@@ -197,6 +197,9 @@ describe('v7.64 真机修复：主窗标题栏融入主题', () => {
 
     mocks.nativeTheme.themeSource = 'system';
     theme!({ sender: 'main' }, 'dark');
+    expect(mocks.nativeTheme.themeSource).toBe('dark');
+    // v7.70 SEC-08：非主窗不能改全局 nativeTheme
+    theme!({ sender: 'stranger' }, 'light');
     expect(mocks.nativeTheme.themeSource).toBe('dark');
     theme!({ sender: 'main' }, 'neon');
     expect(mocks.nativeTheme.themeSource).toBe('dark');

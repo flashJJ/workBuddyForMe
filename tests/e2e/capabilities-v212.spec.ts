@@ -12,6 +12,21 @@ test.beforeAll(async ({ request }) => {
 
 type Envelope<T> = { data?: T };
 
+async function postConfirmedInstall(page: Page, buffer: Buffer, name: string) {
+  const preview = await page.request.post('/api/capabilities/preview', {
+    multipart: { file: { name, mimeType: 'application/zip', buffer } },
+  });
+  expect(preview.status()).toBe(200);
+  const fingerprint = ((await preview.json()) as Envelope<{ fingerprint: string }>).data!.fingerprint;
+  return page.request.post('/api/capabilities/install', {
+    multipart: {
+      file: { name, mimeType: 'application/zip', buffer },
+      confirm: 'true',
+      fingerprint,
+    },
+  });
+}
+
 async function skipOnboardingIfShown(page: Page): Promise<void> {
   const wizard = page.getByRole('dialog', { name: '首次使用向导' });
   try {
@@ -39,11 +54,7 @@ function bumpVersion(zip: Buffer, version: string): Buffer {
 test.describe('v2.12 能力包收口', () => {
   test('健康自检：检查全部后出现正常徽章与空孤儿列表', async ({ page }) => {
     await page.request.put('/api/settings', { data: { hasOnboarded: true } });
-    const installed = await page.request.post('/api/capabilities/install', {
-      multipart: {
-        file: { name: 'skill.zip', mimeType: 'application/zip', buffer: await sampleSkill(page) },
-      },
-    });
+    const installed = await postConfirmedInstall(page, await sampleSkill(page), 'skill.zip');
     expect(installed.status()).toBe(201);
     const capability = ((await installed.json()) as Envelope<{ id: string }>).data!;
 
@@ -60,9 +71,7 @@ test.describe('v2.12 能力包收口', () => {
   test('升级对话框：选择高版本 ZIP → 成功 → 版本更新', async ({ page }) => {
     await page.request.put('/api/settings', { data: { hasOnboarded: true } });
     const v1 = await sampleSkill(page);
-    const installed = await page.request.post('/api/capabilities/install', {
-      multipart: { file: { name: 'skill.zip', mimeType: 'application/zip', buffer: v1 } },
-    });
+    const installed = await postConfirmedInstall(page, v1, 'skill.zip');
     expect(installed.status()).toBe(201);
     const capability = ((await installed.json()) as Envelope<{ id: string }>).data!;
 

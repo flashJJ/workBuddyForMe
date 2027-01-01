@@ -17,6 +17,7 @@ import {
   PET_RIG_QUERY_CHANNEL,
   PET_RIG_REPORT_CHANNEL,
   PET_SPATIAL_CONTEXT_CHANNEL,
+  sanitizeAppPath,
 } from '@wbfm/shared/pet';
 import type { PetPerformanceReceipt } from '@wbfm/shared/schemas';
 import { normalizeDirectiveRequestId } from './directive/request-id';
@@ -132,7 +133,7 @@ export function registerPetIpc(
   });
   ipc.on('pet:focus-main', (event, path) => {
     if (guards.fromPet(event.sender)) {
-      actions.focusMain(typeof path === 'string' ? path : undefined);
+      actions.focusMain(sanitizeAppPath(path));
     }
   });
   // 手动拖拽（替代被 app-region 吞事件的系统拖拽）：仅桌宠窗可驱动

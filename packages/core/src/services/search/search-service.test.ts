@@ -61,11 +61,40 @@ describe('search service', () => {
         headers: { 'content-type': 'application/json' },
       }),
     );
-    vi.stubGlobal('fetch', fetchMock);
-    const search = createSearchService({ db, cipher });
+    const fetchFactory = vi.fn((_allowPrivate: boolean) => fetchMock as unknown as typeof fetch);
+    const search = createSearchService({ db, cipher, fetchFactory });
     const result = await search.search({ query: 'hi' });
     expect(result.results[0]?.title).toBe('A');
+    // v7.70 SEC-05：策略透传，实际连接交给 pinned fetch
+    expect(fetchFactory).toHaveBeenCalledWith(true);
     expect(fetchMock.mock.calls[0]?.[0]).toContain('127.0.0.1:8080/search');
+  });
+
+  it('SEC-05：公网搜索使用 allowPrivate=false 的 pinned fetch 策略', async () => {
+    const db = createDatabase(':memory:');
+    const settings = createSettingsRepository(db);
+    settings.setJson('app-settings', {
+      searchSettings: {
+        provider: 'searxng',
+        endpoint: 'https://8.8.8.8',
+        maxResults: 2,
+        timeoutMs: 5000,
+        allowPrivateEndpoint: false,
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ results: [{ title: 'B', url: 'https://b.example', content: 'y' }] }),
+        { headers: { 'content-type': 'application/json' } },
+      ),
+    );
+    const fetchFactory = vi.fn((_allowPrivate: boolean) => fetchMock as unknown as typeof fetch);
+    const search = createSearchService({ db, cipher, fetchFactory });
+    const result = await search.search({ query: 'hi' });
+    expect(result.results[0]?.title).toBe('B');
+    expect(fetchFactory).toHaveBeenCalledWith(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('https://8.8.8.8/search');
   });
 
   it('settings 钳制非法值', () => {

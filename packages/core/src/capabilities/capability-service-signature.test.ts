@@ -19,6 +19,7 @@ import {
   buildFakeVrma,
   buildSignedSkillPack,
   ed25519Pair,
+  installConfirmed,
   trustedKey,
 } from './capability-test-helpers';
 import { buildSampleSkillPack } from './samples';
@@ -65,7 +66,7 @@ describe('v2.12 能力包签名策略', () => {
 
   it('off 跳过验签，warn 允许未签名，require 拒绝未签名', () => {
     signatureSettings.capabilitySignaturePolicy = 'off';
-    const offInstalled = service.install(buildSampleSkillPack());
+    const offInstalled = installConfirmed(service, buildSampleSkillPack());
     expect(offInstalled.signatureStatus).toBe('unchecked');
     service.uninstall(offInstalled.id);
 
@@ -73,7 +74,7 @@ describe('v2.12 能力包签名策略', () => {
     expect(() => service.install(buildSampleSkillPack())).toThrow(/有效签名/);
 
     signatureSettings.capabilitySignaturePolicy = 'warn';
-    const warnInstalled = service.install(buildSampleSkillPack());
+    const warnInstalled = installConfirmed(service, buildSampleSkillPack());
     expect(warnInstalled.signatureStatus).toBe('none');
   });
 
@@ -81,8 +82,13 @@ describe('v2.12 能力包签名策略', () => {
     const pair = ed25519Pair();
     signatureSettings.capabilitySignaturePolicy = 'require';
     signatureSettings.capabilityTrustedKeys = [trustedKey('local-dev', pair.publicKeyPem)];
-    const installed = service.install(buildSignedSkillPack(pair.privateKey));
+    const installed = installConfirmed(service, buildSignedSkillPack(pair.privateKey));
     expect(installed.signatureStatus).toBe('valid');
+    expect(installed.status).toBe('disabled');
+    expect(skills.list().some((item) => item.name === 'signed-demo')).toBe(false);
+
+    const enabled = service.enable(installed.id);
+    expect(enabled.status).toBe('enabled');
     expect(skills.list().some((item) => item.name === 'signed-demo')).toBe(true);
 
     service.disable(installed.id);
@@ -100,7 +106,7 @@ describe('v2.12 能力包签名策略', () => {
       /签名无效/,
     );
 
-    const untrusted = service.install(buildSignedSkillPack(signer.privateKey, 'other-key'));
+    const untrusted = installConfirmed(service, buildSignedSkillPack(signer.privateKey, 'other-key'));
     expect(untrusted.signatureStatus).toBe('untrusted');
   });
 });

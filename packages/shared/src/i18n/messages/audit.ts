@@ -101,6 +101,9 @@ export const zhAudit = {
     capability_bound: '能力绑定',
     task_control_intent: '任务控制意图',
     ops_command: '指挥命令',
+    debug_tool_executed: '调试台执行',
+    capability_installed: '能力包安装',
+    capability_install_failed: '能力包安装失败',
   },
   actors: {
     user: '用户',
@@ -216,6 +219,9 @@ export const enAudit = {
     capability_bound: 'Capability bound',
     task_control_intent: 'Task control intent',
     ops_command: 'Ops command',
+    debug_tool_executed: 'Debug tool executed',
+    capability_installed: 'Capability installed',
+    capability_install_failed: 'Capability install failed',
   },
   actors: {
     user: 'User',

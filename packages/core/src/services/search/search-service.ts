@@ -9,6 +9,8 @@ import type {
 import type { SearchKeyProvider } from '@wbfm/shared/constants';
 import type { SecretCipher } from '../../secrets/cipher';
 import { assertSafeUrlLiteral, resolveAndAssertHost, SsrfBlockedError } from '../../tools/ssrf-guard';
+import { assertEveryHop } from '../../net/safe-web-fetch';
+import { createPinnedFetch } from '../../net/pinned-fetch';
 import { createSearchCredentialStore } from './search-credentials';
 import { resolveSearchSettings } from './search-settings';
 
@@ -37,12 +39,25 @@ function isKeyProvider(provider: SearchSettings['provider']): provider is Search
 export function createSearchService({
   db,
   cipher,
+  fetchFactory,
 }: {
   db: DatabaseInstance;
   cipher: SecretCipher;
+  /** 测试注入：按 allowPrivate 策略返回 fetch；默认使用连接级 DNS pin 的 pinned fetch */
+  fetchFactory?: (allowPrivate: boolean) => typeof fetch;
 }): SearchService {
   const settings = createSettingsRepository(db);
   const credentials = createSearchCredentialStore({ db, cipher });
+  const pinnedFetches = new Map<boolean, typeof fetch>();
+  const outboundFetch = (allowPrivate: boolean): typeof fetch => {
+    if (fetchFactory) return fetchFactory(allowPrivate);
+    let cached = pinnedFetches.get(allowPrivate);
+    if (!cached) {
+      cached = createPinnedFetch({ allowPrivate });
+      pinnedFetches.set(allowPrivate, cached);
+    }
+    return cached;
+  };
 
   const getSettings = (): SearchSettings => {
     const stored = settings.getJson(SETTINGS_KEY, {} as { searchSettings?: unknown });
@@ -92,7 +107,29 @@ export function createSearchService({
 
   function providerFor(current: SearchSettings) {
     const apiKey = isKeyProvider(current.provider) ? credentials.get(current.provider) : null;
-    return createSearchProvider(current, apiKey);
+    const allowPrivate = current.allowPrivateEndpoint;
+    // v7.70 SEC-05：真实联网搜索连接统一走 pinned fetch；mock 不创建出站 Agent
+    const fetchImpl = current.provider === 'mock' ? undefined : outboundFetch(allowPrivate);
+    return createSearchProvider(current, apiKey, {
+      fetchImpl,
+      // v7.70 SEC-04：重定向每一跳都复检；公网模式复用统一 SSRF 守卫（含 DNS 解析），
+      // 显式允许内网时至少限制协议，避免被跳到非 HTTP(S) 目标。
+      validateUrl: async (target) => {
+        if (!allowPrivate) {
+          try {
+            await assertEveryHop(target);
+          } catch (error) {
+            if (error instanceof SsrfBlockedError) throw new SearchError('blocked', error.message);
+            throw error;
+          }
+          return;
+        }
+        const url = new URL(target);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+          throw new SearchError('blocked', '搜索服务重定向仅支持 http/https');
+        }
+      },
+    });
   }
 
   return {

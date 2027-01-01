@@ -2,14 +2,19 @@
  * v2.33 M1：加密归档容器 + 导出/预检链路。
  * 断言：roundtrip、明文直通、缺密码/错密码/篡改分码、加密导出可被预检解开。
  */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDatabase, type DatabaseInstance } from '@wbfm/database';
 import { resetDataRootForTest, setDataRootForTest } from '@wbfm/config';
 import { ApiError } from '@wbfm/shared/errors';
-import { isEncryptedArchive, openArchive, sealArchive } from '../portability/archive-cipher';
+import {
+  isEncryptedArchive,
+  openArchive,
+  sealArchive,
+  sealArchiveToFile,
+} from '../portability/archive-cipher';
 import { exportBackup } from '../export/export';
 import { precheckBackup } from '../restore/restore-precheck';
 import { createWebCipher } from '../../secrets/cipher';
@@ -58,6 +63,24 @@ describe('archive-cipher（v2.33 M1）', () => {
   it('每次导出使用新的 salt 与 iv', () => {
     const plain = Buffer.from('same payload');
     expect(sealArchive(plain, PASSWORD).equals(sealArchive(plain, PASSWORD))).toBe(false);
+  });
+
+  it('sealArchiveToFile：流式加密同格式且可逆、密文不含明文', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'wbfm-seal-stream-'));
+    try {
+      const plainPath = join(dir, 'plain.bin');
+      const outputPath = join(dir, 'sealed.enc');
+      const plain = Buffer.from('stream secret payload '.repeat(2048));
+      writeFileSync(plainPath, plain);
+      const size = await sealArchiveToFile(plainPath, outputPath, PASSWORD);
+      const sealed = readFileSync(outputPath);
+      expect(size).toBe(sealed.length);
+      expect(isEncryptedArchive(sealed)).toBe(true);
+      expect(sealed.includes(Buffer.from('stream secret payload'))).toBe(false);
+      expect(openArchive(sealed, PASSWORD).equals(plain)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('明文归档原样直通', () => {

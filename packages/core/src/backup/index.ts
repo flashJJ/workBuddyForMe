@@ -1,8 +1,11 @@
 /** @域 barrel 备份与恢复（v1.1 M2 域子路径化） */
 export {
   exportBackup,
+  exportBackupToFile,
   sanitizeSettings,
   BACKUP_MAX_ARCHIVE_BYTES,
+  type BackupExportFileOptions,
+  type BackupExportFileResult,
   type BackupExportOptions,
   type BackupExportResult,
 } from './export/export';

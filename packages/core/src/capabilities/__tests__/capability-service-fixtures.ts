@@ -32,12 +32,14 @@ export interface CapabilityServiceHarness {
     capabilitySignaturePolicy: 'off' | 'warn' | 'require';
     capabilityTrustedKeys: CapabilityTrustedKey[];
   };
+  audit: { safeAppend: ReturnType<typeof vi.fn> };
 }
 
 export function createCapabilityServiceHarness(): CapabilityServiceHarness {
   const signatureSettings: CapabilityServiceHarness['signatureSettings'] = {
     capabilitySignaturePolicy: 'warn', capabilityTrustedKeys: [],
   };
+  const audit = { safeAppend: vi.fn() };
   const root = mkdtempSync(join(tmpdir(), 'wbfm-cap-'));
   setDataRootForTest(root);
   const db = createDatabase();
@@ -45,7 +47,8 @@ export function createCapabilityServiceHarness(): CapabilityServiceHarness {
   const skills = createSkillService({ db }, { skillsDir, seedBuiltins: false });
   const createServer = vi.fn(() => ({ id: 'server-1' })) as unknown as McpRegistry['createServer'];
   const removeServer = vi.fn() as unknown as McpRegistry['removeServer'];
-  const mcp = { createServer, removeServer } as unknown as McpRegistry;
+  const getServerInfos = vi.fn(() => []);
+  const mcp = { createServer, removeServer, getServerInfos } as unknown as McpRegistry;
   const workflows = createWorkflowRepository(db);
   const motions = createMotionService(db);
   const eventScripts = createInstalledEventScriptRepository(db);
@@ -59,12 +62,13 @@ export function createCapabilityServiceHarness(): CapabilityServiceHarness {
     eventScripts,
     reportWidgets,
     settings: { get: () => signatureSettings },
+    audit: audit as never,
     rootDir: join(root, 'capabilities'),
     skillsDir,
     sampleMotionAsset: () => buildFakeVrma(),
   });
   return {
-    db, root, skillsDir, skills, mcp, workflows, motions, eventScripts, reportWidgets, service,
+    db, root, skillsDir, skills, mcp, workflows, motions, eventScripts, reportWidgets, service, audit,
     signatureSettings,
   };
 }

@@ -58,6 +58,25 @@ export async function readJsonBody(
   const text = await readRequestTextWithin(request, maxBytes);
   if (text === null) throw ApiError.validation('请求体超过大小上限');
   if (!text) return undefined;
+  // v7.70 SEC-01：阻断 text/plain 等“简单请求”把 JSON 送进写接口。
+  // 真实网络请求（带 Host/Origin/Sec-Fetch-Site）必须声明 JSON MIME；
+  // 单测里直接构造的 Request 没有这些头，仍按历史方式解析。
+  const contentType = request.headers.get('content-type');
+  const fromNetwork =
+    request.headers.has('host') ||
+    request.headers.has('origin') ||
+    request.headers.has('sec-fetch-site');
+  // Node 的 Request 对比字符串 body 会自动带上 text/plain；单测里没有网络头，
+  // 因此只在真实网络请求（Host/Origin/Sec-Fetch-Site）上强制 JSON MIME。
+  if (fromNetwork) {
+    if (contentType === null) {
+      throw ApiError.validation('JSON 请求体必须声明 application/json');
+    }
+    const mime = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+    if (mime !== 'application/json' && !mime.endsWith('+json')) {
+      throw ApiError.validation('JSON 请求体必须使用 application/json');
+    }
+  }
   try {
     return JSON.parse(text) as unknown;
   } catch {

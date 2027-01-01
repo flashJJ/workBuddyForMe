@@ -84,11 +84,24 @@ async function installPack(
   request: APIRequestContext,
   pack: Buffer,
 ): Promise<{ id: string }> {
-  const res = await request.post('/api/capabilities/install', {
+  const preview = await request.post('/api/capabilities/preview', {
     multipart: { file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack } },
   });
+  expect(preview.status()).toBe(200);
+  const fingerprint = ((await preview.json()) as Envelope<{ fingerprint: string }>).data!.fingerprint;
+  const res = await request.post('/api/capabilities/install', {
+    multipart: {
+      file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack },
+      confirm: 'true',
+      fingerprint,
+    },
+  });
   expect(res.status()).toBe(201);
-  return ((await res.json()) as Envelope<{ id: string }>).data!;
+  const installed = ((await res.json()) as Envelope<{ id: string }>).data!;
+  // SEC-02：安装默认停用；版本历史场景需要显式启用技能
+  const enabled = await request.post(`/api/capabilities/${installed.id}/enable`);
+  expect(enabled.ok()).toBeTruthy();
+  return installed;
 }
 
 async function upgradePack(
@@ -96,8 +109,20 @@ async function upgradePack(
   id: string,
   pack: Buffer,
 ): Promise<void> {
+  const preview = await request.post('/api/capabilities/preview', {
+    multipart: {
+      file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack },
+      upgradeId: id,
+    },
+  });
+  expect(preview.status()).toBe(200);
+  const fingerprint = ((await preview.json()) as Envelope<{ fingerprint: string }>).data!.fingerprint;
   const res = await request.post(`/api/capabilities/${id}/upgrade`, {
-    multipart: { file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack } },
+    multipart: {
+      file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack },
+      confirm: 'true',
+      fingerprint,
+    },
   });
   expect(res.ok()).toBeTruthy();
 }

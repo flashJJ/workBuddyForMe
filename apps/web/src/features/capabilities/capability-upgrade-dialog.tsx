@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { CapabilityView } from '@wbfm/shared/schemas';
+import type { CapabilityInstallPreview, CapabilityView } from '@wbfm/shared/schemas';
 import type { MessageKey } from '@wbfm/shared/i18n';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +16,7 @@ import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { ApiClientError, apiUpload } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
+import { CapabilityPreviewDetails } from './capability-preview-details';
 
 interface Props {
   capability: CapabilityView | null;
@@ -50,6 +51,9 @@ export function CapabilityUpgradeDialog({ capability, onOpenChange, onUpgraded }
   const [pending, setPending] = React.useState(false);
   const [probe, setProbe] = React.useState<Probe | null>(null);
   const [acknowledged, setAcknowledged] = React.useState(false);
+  const [preview, setPreview] = React.useState<CapabilityInstallPreview | null>(null);
+  const [previewing, setPreviewing] = React.useState(false);
+  const previewRequest = React.useRef(0);
 
   const resetProbe = () => {
     setProbe(null);
@@ -59,13 +63,38 @@ export function CapabilityUpgradeDialog({ capability, onOpenChange, onUpgraded }
 
   React.useEffect(() => {
     if (!capability) {
+      previewRequest.current += 1;
       setFile(null);
       setError(null);
       setPending(false);
       setProbe(null);
       setAcknowledged(false);
+      setPreview(null);
+      setPreviewing(false);
     }
   }, [capability]);
+
+  /** SEC-02：升级前预览新版本执行面；mcp/skill 必须携带匹配的 ZIP 指纹才能提交 */
+  const loadPreview = async (selected: File) => {
+    if (!capability) return;
+    const requestId = previewRequest.current + 1;
+    previewRequest.current = requestId;
+    setPreviewing(true);
+    setPreview(null);
+    const form = new FormData();
+    form.append('file', selected);
+    form.append('upgradeId', capability.id);
+    try {
+      const result = await apiUpload<CapabilityInstallPreview>(API.capabilityPreview, form);
+      if (previewRequest.current === requestId) setPreview(result);
+    } catch (e) {
+      if (previewRequest.current === requestId) {
+        setError(e instanceof ApiClientError ? e.message : t('capabilities.upgrade.failed'));
+      }
+    } finally {
+      if (previewRequest.current === requestId) setPreviewing(false);
+    }
+  };
 
   const handleError = (e: unknown) => {
     if (!(e instanceof ApiClientError)) {
@@ -106,6 +135,10 @@ export function CapabilityUpgradeDialog({ capability, onOpenChange, onUpgraded }
     if (!capability || !file) return;
     const form = new FormData();
     form.append('file', file);
+    if (preview) {
+      form.append('confirm', 'true');
+      form.append('fingerprint', preview.fingerprint);
+    }
     if (options.confirmDowngrade) form.append('confirmDowngrade', 'true');
     if (options.expectedVersion) form.append('expectedVersion', options.expectedVersion);
     if (options.repair) form.append('repair', 'true');
@@ -128,7 +161,8 @@ export function CapabilityUpgradeDialog({ capability, onOpenChange, onUpgraded }
     }
   };
 
-  const canSubmit = probe?.kind === 'downgrade' ? acknowledged : true;
+  const canSubmit =
+    (probe?.kind === 'downgrade' ? acknowledged : true) && Boolean(preview) && !previewing;
 
   return (
     <Dialog open={Boolean(capability)} onOpenChange={onOpenChange}>
@@ -147,9 +181,14 @@ export function CapabilityUpgradeDialog({ capability, onOpenChange, onUpgraded }
             accept=".zip,application/zip"
             data-testid="capability-upgrade-file"
             className="text-xs"
+            disabled={pending}
             onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null);
+              const selected = event.target.files?.[0] ?? null;
+              setFile(selected);
               resetProbe();
+              setPreview(null);
+              if (selected) void loadPreview(selected);
+              else previewRequest.current += 1;
             }}
           />
           <p className="text-xs text-muted-foreground">{t('capabilities.upgrade.hint')}</p>
@@ -182,6 +221,20 @@ export function CapabilityUpgradeDialog({ capability, onOpenChange, onUpgraded }
               <p className="text-xs text-muted-foreground">
                 {t('capabilities.upgrade.probeRepairWarning', { version: probe.target })}
               </p>
+            </div>
+          )}
+
+          {previewing && (
+            <p className="text-xs text-muted-foreground">
+              {t('capabilities.installDialog.previewing')}
+            </p>
+          )}
+          {preview && (
+            <div
+              className="max-h-[45vh] overflow-y-auto pr-1"
+              data-testid="capability-upgrade-preview"
+            >
+              <CapabilityPreviewDetails preview={preview} />
             </div>
           )}
 

@@ -1,11 +1,19 @@
 import { WEB_FETCH_MAX_BYTES_DEFAULT } from '@wbfm/shared/constants';
 import { assertSafeUrlLiteral, resolveAndAssertHost, SsrfBlockedError } from '../tools/ssrf-guard';
+import { createPinnedFetch } from './pinned-fetch';
 
 /** 公开网页抓取的统一安全常量：fetch_webpage 工具与网页剪藏共用，禁止分叉 */
 export const WEB_FETCH_TIMEOUT_MS = 8_000;
 /** 默认单页上限；调用方可通过 options.maxBytes 覆盖（设置页可调） */
 export const WEB_FETCH_MAX_BYTES = WEB_FETCH_MAX_BYTES_DEFAULT;
 export const WEB_FETCH_MAX_REDIRECTS = 3;
+
+/** 延迟到首次抓取时创建，确保 E2E/验收进程的 WBFM_FETCH_ALLOW_PRIVATE 已生效 */
+let defaultPinnedFetch: typeof fetch | null = null;
+function defaultOutboundFetch(): typeof fetch {
+  defaultPinnedFetch ??= createPinnedFetch();
+  return defaultPinnedFetch;
+}
 
 interface WebFetchOptions {
   /** 单页读取字节上限，缺省 2MB */
@@ -61,10 +69,12 @@ export async function followRedirects(
   initial: URL,
   signal: AbortSignal,
   accept: string = WEB_FETCH_ACCEPT_TEXT,
+  fetchImpl: typeof fetch = defaultOutboundFetch(),
 ): Promise<{ response: Response; finalUrl: URL }> {
   let current = initial;
   for (let hop = 0; hop <= WEB_FETCH_MAX_REDIRECTS; hop += 1) {
-    const response = await fetch(current, {
+    // v7.70 SEC-05：每跳都由 pinned fetch 重新解析、校验并固定连接 IP
+    const response = await fetchImpl(current, {
       method: 'GET',
       redirect: 'manual',
       signal,
@@ -74,6 +84,7 @@ export async function followRedirects(
       if (hop === WEB_FETCH_MAX_REDIRECTS) throw new Error('重定向超过 3 跳');
       const location = response.headers.get('location');
       if (!location) throw new Error('重定向响应缺少 Location');
+      await response.body?.cancel().catch(() => { /* 忽略：重定向响应体无需读取 */ });
       current = await assertEveryHop(new URL(location, current).href);
       continue;
     }

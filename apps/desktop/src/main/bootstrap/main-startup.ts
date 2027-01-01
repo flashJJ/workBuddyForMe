@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { app, dialog, safeStorage } from 'electron';
 import { startCipherServer, type CipherEndpoint } from '../cipher-server';
+import type { ServerExitInfo } from './server-supervisor';
 import { resolveServerPath } from '../config';
 import { startManagedServer, type ManagedServer } from '../server-manager';
 import type { BootSession } from '../splash/boot-session';
@@ -23,6 +24,8 @@ export async function startAppManagedStack(input: {
   isDev: boolean;
   bootOverride: WindowBootInfo | null;
   bootSession: BootSession | null;
+  /** v7.70 REL-03：运行期非主动退出的监督回调 */
+  onServerExit?: (info: ServerExitInfo) => void;
 }): Promise<ManagedStackResult> {
   // v7.10 R1-3：隔离 E2E boot（token 已从 env 删除）
   if (input.bootOverride) return { managedServer: null, cipherEndpoint: null, boot: input.bootOverride };
@@ -48,6 +51,7 @@ export async function startAppManagedStack(input: {
         input.bootSession?.mark('server-healthy');
         input.bootSession?.phase('server-healthy');
       },
+      onExit: input.onServerExit,
     });
     console.error('[wbfm] 托管服务就绪:', managedServer.url);
     return {
@@ -59,6 +63,26 @@ export async function startAppManagedStack(input: {
     console.error('[wbfm] 启动失败:', error);
     throw error;
   }
+}
+
+/**
+ * v7.70 REL-03：监督重启——复用原端口与令牌，使既有窗口的 preload token 继续有效；
+ * 恢复成功后由监督器 reload 窗口，无需重建所有窗口或让用户重开应用。
+ */
+export async function restartAppManagedServer(input: {
+  previous: ManagedServer;
+  cipher: CipherEndpoint;
+  onServerExit?: (info: ServerExitInfo) => void;
+}): Promise<ManagedServer> {
+  return startManagedServer({
+    userDataDir: app.getPath('userData'),
+    serverPath: resolveServerPath(),
+    cipher: { url: input.cipher.url, token: input.cipher.token },
+    appVersion: app.getVersion(),
+    port: input.previous.port,
+    token: input.previous.token,
+    onExit: input.onServerExit,
+  });
 }
 
 /** 启动失败兜底：打包态无控制台，落盘堆栈并弹窗，避免「双击没反应」。 */

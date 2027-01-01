@@ -3,6 +3,8 @@ import { strToU8, zipSync } from 'fflate';
 import {
   capabilityManifestSchema,
   capabilitySignaturePayload,
+  type CapabilityInstallPreview,
+  type CapabilityView,
   type CapabilityTrustedKey,
 } from '@wbfm/shared/schemas';
 
@@ -44,6 +46,24 @@ export function buildTestMcpPack(): Uint8Array {
 
 export function hashOf(content: string): string {
   return createHash('sha256').update(content).digest('hex');
+}
+
+interface CapabilityTestInstallService {
+  preview(buffer: Uint8Array): CapabilityInstallPreview;
+  install(
+    buffer: Uint8Array,
+    options?: { enable?: boolean; confirmedFingerprint?: string; source?: string },
+  ): CapabilityView;
+}
+
+/** v7.70 SEC-02：模拟“先预览、再显式确认”的正常安装路径（mcp/skill 必需） */
+export function installConfirmed(
+  service: CapabilityTestInstallService,
+  buffer: Uint8Array,
+  options: { enable?: boolean; source?: string } = {},
+): CapabilityView {
+  const preview = service.preview(buffer);
+  return service.install(buffer, { ...options, confirmedFingerprint: preview.fingerprint });
 }
 
 export function ed25519Pair() {

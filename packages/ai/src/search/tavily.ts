@@ -46,11 +46,15 @@ function mapItem(item: TavilyItem): WebSearchResult | null {
 }
 
 /** v2.24：Tavily 搜索适配器（API Key，官方 /search 端点） */
-export function createTavilyProvider(apiKey: string, timeoutMs: number): SearchProvider {
+export function createTavilyProvider(
+  apiKey: string,
+  timeoutMs: number,
+  fetchImpl: typeof fetch = fetch,
+): SearchProvider {
   async function request(input: WebSearchInput, signal?: AbortSignal): Promise<WebSearchResponse> {
     const linked = withTimeout(signal, timeoutMs);
     try {
-      const response = await fetch(ENDPOINT, {
+      const response = await fetchImpl(ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -142,8 +142,11 @@ describe('scene-pack 安装链路（v4.3 M2）', () => {
   it('样例场景包可安装、停用、启用与卸载', () => {
     const installed = service.install(service.sample('scene-pack'));
     expect(installed.kind).toBe('scene-pack');
-    expect(installed.status).toBe('enabled');
-    expect(installed.effectRef).toBe('com.example.sample.scene-pack');
+    expect(installed.status).toBe('disabled');
+    expect(installed.effectRef).toBeNull();
+    const enabled = service.enable(installed.id);
+    expect(enabled.status).toBe('enabled');
+    expect(enabled.effectRef).toBe('com.example.sample.scene-pack');
 
     expect(service.disable(installed.id).status).toBe('disabled');
     expect(service.enable(installed.id).status).toBe('enabled');

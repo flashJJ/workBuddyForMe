@@ -23,6 +23,8 @@ import { captureWriteChannelBootstrap } from './computer/control/write-channel-b
 import type { ComputerControl } from './computer/control-bootstrap';
 import { startAppComputerControl } from './computer/control/app-control';
 import { reportStartupFailure, startAppManagedStack } from './bootstrap/main-startup';
+import { installManagedServerSupervision, type ManagedServerSupervision } from './bootstrap/server-supervision';
+import type { ServerExitInfo } from './bootstrap/server-supervisor';
 import type { ManagedServer } from './server-manager';
 import { captureWindowState, createMainWindow, registerWindowRoleIpc, resolveWindowIcon, type WindowBootInfo } from './window';
 import { saveWindowState } from './window-state';
@@ -67,6 +69,14 @@ let stageManager: StageManager | null = null;
 let appTray: AppTray | null = null;
 /** v4.5 启动画面会话（窗口、阶段、交接与耗时日志） */
 let bootSession: BootSession | null = null;
+/** v7.70 REL-03：托管服务运行期监督 */
+let serverSupervision: ManagedServerSupervision | null = null;
+let pendingServerExit: ServerExitInfo | null = null;
+
+function handleServerExit(info: ServerExitInfo): void {
+  if (serverSupervision) serverSupervision.handleExit(info);
+  else pendingServerExit = info;
+}
 
 // 单实例锁：重复启动聚焦到已有窗口
 const gotLock = app.requestSingleInstanceLock();
@@ -146,9 +156,22 @@ async function start(): Promise<void> {
     isDev,
     bootOverride: writeChannelBootstrap.boot,
     bootSession,
+    onServerExit: handleServerExit,
   });
   managedServer = stack.managedServer;
   cipherEndpoint = stack.cipherEndpoint;
+  if (managedServer && cipherEndpoint) {
+    serverSupervision = installManagedServerSupervision({
+      getServer: () => managedServer,
+      setServer: (next) => { managedServer = next; },
+      getCipher: () => cipherEndpoint,
+    });
+    if (pendingServerExit) {
+      const exited = pendingServerExit;
+      pendingServerExit = null;
+      serverSupervision.handleExit(exited);
+    }
+  }
   const boot = stack.boot;
 
   // v5.6 M3：首启先见到桌宠，再创建主窗/onboarding；无 Key 也能摸、能看。
@@ -164,7 +187,10 @@ async function start(): Promise<void> {
     isStage: (sender) => stageManager?.isSender(sender) ?? false,
   });
   // v1.7：系统通知兜底；v5.9 点击通知聚焦主窗
-  registerNotifyIpc(ipcMain, undefined, { onClick: () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } } });
+  registerNotifyIpc(ipcMain, undefined, {
+    onClick: () => { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); } },
+    fromSender: (sender) => sender === mainWindow?.webContents || petManager?.isSender(sender) === true || getAppPetChatWindow()?.isSender(sender) === true,
+  });
   // v2.11：外部代理工作目录选择（单通道）
   registerDialogIpc(ipcMain, { fromMain: (sender) => sender === mainWindow?.webContents });
   // v4.4 M2：背景图片/视频选择与受控副本（与托管服务共用 dataRoot）
@@ -183,6 +209,7 @@ async function start(): Promise<void> {
         if (!win.isDestroyed()) win.webContents.send('awareness:event', event);
       }
     },
+    fromSender: (sender) => sender === mainWindow?.webContents,
   });
   // v1.9：舞台窗（stage:* IPC + 菜单入口；与桌宠互斥、几何持久化）
   stageManager = new StageManager({
@@ -240,6 +267,8 @@ async function createWindow(boot: WindowBootInfo | null = null): Promise<void> {
 // 退出时回收全局快捷键、控制通道（指示圈/发现文件）、托管服务与密码桥
 app.on('will-quit', async (event) => {
   globalShortcut.unregisterAll();
+  serverSupervision?.dispose();
+  serverSupervision = null;
   // 无异步收尾资源时：控制通道指示圈/发现文件同步清理后走默认退出
   if (!managedServer && !cipherEndpoint && !computerControl?.channel) {
     computerControl?.shutdownSync();

@@ -183,14 +183,19 @@ describe('v7.55 绑定引用生命周期（删除清理）', () => {
     const projectScopes = settingsOf(db).projectCapabilityScopes as Record<string, { allowedSkills?: string[] }>;
     expect(projectScopes[project.id]?.allowedSkills).toEqual(['skill-b']);
 
-    const server = createMcpServerRepository(db).create({
+    const mcpCodec = {
+      encrypt: (plaintext: string) => `test-enc:${plaintext}`,
+      decrypt: (ciphertext: string) =>
+        ciphertext.startsWith('test-enc:') ? ciphertext.slice('test-enc:'.length) : null,
+    };
+    const server = createMcpServerRepository(db, { codec: mcpCodec }).create({
       name: 'srv-a',
       transport: 'stdio',
       command: 'echo',
       args: [],
       enabled: false,
     });
-    createMcpRegistry(db).removeServer(server.id);
+    createMcpRegistry(db, { cipher: mcpCodec }).removeServer(server.id);
     expect(names('enabled_tools')).toEqual(['current_time', 'mcp:srv-b:tool2']);
     expect(settingsOf(db).globalDefaultMcpServerNames).toEqual([]);
     expect(settingsOf(db).globalDefaultToolNames).toEqual(['current_time']);
@@ -235,14 +240,19 @@ describe('v7.55 绑定引用生命周期（删除清理）', () => {
     perms.create({ toolName: 'mcp:srv-a:tool1', scope: 'all', action: 'allow' });
     perms.create({ toolName: 'mcp:srv-a:tool2', scope: `assistant:${assistant.id}`, action: 'allow' });
     perms.create({ toolName: 'mcp:srv-b:tool1', scope: 'all', action: 'allow' });
-    const server = createMcpServerRepository(db).create({
+    const mcpCodec = {
+      encrypt: (plaintext: string) => `test-enc:${plaintext}`,
+      decrypt: (ciphertext: string) =>
+        ciphertext.startsWith('test-enc:') ? ciphertext.slice('test-enc:'.length) : null,
+    };
+    const server = createMcpServerRepository(db, { codec: mcpCodec }).create({
       name: 'srv-a',
       transport: 'stdio',
       command: 'echo',
       args: [],
       enabled: false,
     });
-    createMcpRegistry(db).removeServer(server.id);
+    createMcpRegistry(db, { cipher: mcpCodec }).removeServer(server.id);
     expect(perms.list('mcp:srv-a:tool1')).toEqual([]);
     expect(perms.list('mcp:srv-a:tool2')).toEqual([]);
     expect(perms.list('mcp:srv-b:tool1')).toHaveLength(1);

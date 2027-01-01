@@ -141,4 +141,76 @@ describe('MCP 服务器管理路由（v0.6 M1）', () => {
     expect(tools.status).toBe(200);
     expect((await tools.json()).data).toEqual([]);
   });
+
+  it('SEC-07：env/headers 整列加密落库、API 返回明文；旧明文行在启动时迁移', async () => {
+    const httpCreated = await createServer(
+      jsonRequest({
+        transport: 'http',
+        name: 'secret-http',
+        url: 'https://mcp.example.test/mcp',
+        headers: { Authorization: 'Bearer top-secret', 'X-Trace': 'trace-1' },
+        enabled: false,
+      }),
+    );
+    expect(httpCreated.status).toBe(201);
+    const httpServer = (await httpCreated.json()).data;
+    expect(httpServer.headers).toEqual({
+      Authorization: 'Bearer top-secret',
+      'X-Trace': 'trace-1',
+    });
+    const httpRaw = db
+      .prepare('SELECT headers FROM mcp_servers WHERE id = ?')
+      .get(httpServer.id) as { headers: string };
+    expect(httpRaw.headers.startsWith('wbfm.mcp.v1:')).toBe(true);
+    expect(httpRaw.headers).not.toContain('top-secret');
+
+    const stdioCreated = await createServer(
+      jsonRequest({
+        transport: 'stdio',
+        name: 'secret-stdio',
+        command: 'node',
+        env: { API_KEY: 'sk-env-secret' },
+        enabled: false,
+      }),
+    );
+    expect(stdioCreated.status).toBe(201);
+    const stdioServer = (await stdioCreated.json()).data;
+    expect(stdioServer.env).toEqual({ API_KEY: 'sk-env-secret' });
+    const stdioRaw = db
+      .prepare('SELECT env FROM mcp_servers WHERE id = ?')
+      .get(stdioServer.id) as { env: string };
+    expect(stdioRaw.env.startsWith('wbfm.mcp.v1:')).toBe(true);
+    expect(stdioRaw.env).not.toContain('sk-env-secret');
+
+    const listed = (await (await listServers(new Request('http://x'))).json()).data as Array<{
+      id: string;
+      env: Record<string, string>;
+      headers: Record<string, string>;
+    }>;
+    expect(listed.find((item) => item.id === httpServer.id)).toMatchObject({
+      headers: { Authorization: 'Bearer top-secret', 'X-Trace': 'trace-1' },
+    });
+    expect(listed.find((item) => item.id === stdioServer.id)).toMatchObject({
+      env: { API_KEY: 'sk-env-secret' },
+    });
+
+    // 历史明文行：重建容器（模拟进程启动）后由 MCP registry 自动迁移为密文
+    db.prepare(
+      `INSERT INTO mcp_servers (id, transport, name, command, args, env, url, headers, enabled, created_at, updated_at)
+       VALUES ('legacy-mcp', 'stdio', 'legacy-mcp', 'node', '[]', '{"LEGACY":"old-secret"}', '', '{}', 0, 't', 't')`,
+    ).run();
+    __buildContainerForTest(db, createWebCipher());
+    const legacyRaw = db
+      .prepare(`SELECT env FROM mcp_servers WHERE id = 'legacy-mcp'`)
+      .get() as { env: string };
+    expect(legacyRaw.env.startsWith('wbfm.mcp.v1:')).toBe(true);
+    expect(legacyRaw.env).not.toContain('old-secret');
+    const legacyListed = (await (await listServers(new Request('http://x'))).json()).data as Array<{
+      id: string;
+      env: Record<string, string>;
+    }>;
+    expect(legacyListed.find((item) => item.id === 'legacy-mcp')?.env).toEqual({
+      LEGACY: 'old-secret',
+    });
+  });
 });

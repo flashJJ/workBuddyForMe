@@ -60,6 +60,8 @@ export interface FlowFileWatcher {
   reconcile(): void;
   dispose(): void;
   activeCount(): number;
+  /** 仅测试/诊断：当前 lastFired 去重表条目数（REL-07） */
+  lastFiredCount(): number;
   stats(): {
     active: boolean;
     watchingCount: number;
@@ -104,8 +106,12 @@ export function createFlowFileWatcher(deps: FlowFileWatcherDeps): FlowFileWatche
 
   function fire(trigger: FlowTriggerView, file: FileTriggerEvent): void {
     const key = `${trigger.id}:${file.path}`;
-    const last = lastFired.get(key) ?? 0;
     const at = now().getTime();
+    // v7.70 REL-07：先回收超过去重窗口的条目，避免长期运行只增不删。
+    for (const [entryKey, firedAt] of lastFired) {
+      if (at - firedAt >= SAME_PATH_WINDOW_MS) lastFired.delete(entryKey);
+    }
+    const last = lastFired.get(key) ?? 0;
     if (at - last < SAME_PATH_WINDOW_MS) return;
     lastFired.set(key, at);
     deps.fire(trigger, { ...file, changedAt: new Date(at).toISOString() });
@@ -186,11 +192,19 @@ export function createFlowFileWatcher(deps: FlowFileWatcherDeps): FlowFileWatche
       clearTimeout(item.timer);
       pending.delete(key);
     }
+    // 该触发器的去重记录一并释放，避免删除/禁用后残留。
+    for (const key of [...lastFired.keys()]) {
+      if (key.startsWith(`${triggerId}:`)) lastFired.delete(key);
+    }
   }
 
   function reconcile(): void {
     const enabled = deps.triggers.listEnabledByKind('file');
     const desired = new Map(enabled.map((trigger) => [trigger.id, trigger]));
+    for (const key of [...lastFired.keys()]) {
+      const triggerId = key.slice(0, key.indexOf(':'));
+      if (!desired.has(triggerId)) lastFired.delete(key);
+    }
     for (const id of [...entries.keys()]) {
       const next = desired.get(id);
       const currentKey = entries.get(id)?.key;
@@ -223,6 +237,9 @@ export function createFlowFileWatcher(deps: FlowFileWatcherDeps): FlowFileWatche
     },
     activeCount() {
       return entries.size;
+    },
+    lastFiredCount() {
+      return lastFired.size;
     },
     stats: () => ({
       active: started,

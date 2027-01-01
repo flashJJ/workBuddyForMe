@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildSamplePack } from './samples';
 import { createUpgradeTestContext } from './capability-upgrade-test-helpers';
+import { installConfirmed } from './capability-test-helpers';
 
 type TestContext = ReturnType<typeof createUpgradeTestContext>;
 
@@ -23,7 +24,7 @@ describe('v2.12 能力包健康清理', () => {
   });
 
   it('清理只删无行目录，保留安装包与新鲜升级残留', () => {
-    const installed = ctx.service.install(buildSamplePack('skill'));
+    const installed = installConfirmed(ctx.service, buildSamplePack('skill'));
     mkdirSync(join(ctx.root, 'capabilities', 'ghost'), { recursive: true });
     mkdirSync(join(ctx.root, 'capabilities', '.staging', 'fresh'), { recursive: true });
     mkdirSync(join(ctx.root, 'capabilities', '.backup', 'fresh'), { recursive: true });
@@ -53,7 +54,7 @@ describe('v2.12 能力包健康清理', () => {
   });
 
   it('包目录被删后报告 pack_dir_missing', () => {
-    const installed = ctx.service.install(buildSamplePack('skill'));
+    const installed = installConfirmed(ctx.service, buildSamplePack('skill'));
     rmSync(join(ctx.root, 'capabilities', installed.id), { recursive: true, force: true });
     const health = ctx.service.health().packs.find((item) => item.id === installed.id)!;
     expect(health.issues.map((item) => item.code)).toContain('pack_dir_missing');

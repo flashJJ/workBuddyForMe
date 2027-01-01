@@ -1,5 +1,8 @@
 import {
   createAgentRunRepository,
+  createDocumentRepository,
+  createMessageRepository,
+  createSubagentRunRepository,
   createTaskRunRepository,
   parseTaskStepDispatchEnvelope,
   TASK_STEP_INTERRUPTED_BEFORE_DISPATCH_ERROR,
@@ -54,6 +57,7 @@ function settleOrphanActionSteps(
  * v2.8：服务重启恢复。进程内 job 全部丢失，DB 中的非终态运行不能保留为
  * running/queued 幽灵；统一收敛为 interrupted（不伪造成功）。
  * v7.10：同步结算孤儿 action 步骤，含 dispatched 标记的按 outcome_unknown 处理。
+ * v7.70：同时收敛流式消息（REL-02）、知识编译/摄入（REL-01）与外部代理运行（REL-04）。
  * 幂等：只处理非终态行，重复调用无副作用。
  */
 export function recoverInterruptedRunJobs(
@@ -62,9 +66,15 @@ export function recoverInterruptedRunJobs(
 ): {
   tasks: number;
   agents: number;
+  messages: number;
+  documents: number;
+  subagents: number;
 } {
   const taskRepo = createTaskRunRepository(db);
   const agentRepo = createAgentRunRepository(db);
+  const messageRepo = createMessageRepository(db);
+  const documentRepo = createDocumentRepository(db);
+  const subagentRepo = createSubagentRunRepository(db);
   let tasks = 0;
   let agents = 0;
 
@@ -87,7 +97,15 @@ export function recoverInterruptedRunJobs(
     agents += 1;
   }
 
-  return { tasks, agents };
+  // REL-02：流式占位消息强杀后没有终态；收敛为 error(INTERRUPTED) 以恢复重试/复制入口。
+  const messages = messageRepo.failInterruptedStreaming();
+  // REL-01：编译 running / 文档 pending·processing 均无跨进程队列，收敛为 failed。
+  const documents =
+    documentRepo.failInterruptedCompilations() + documentRepo.failInterruptedIngestions();
+  // REL-04：外部代理运行只有本进程内存句柄；无句柄即无真实运行。
+  const subagents = subagentRepo.interruptPending();
+
+  return { tasks, agents, messages, documents, subagents };
 }
 
 /** 路由发现运行非活跃但仍 running/paused（容器重载竞态）时收敛单条 */

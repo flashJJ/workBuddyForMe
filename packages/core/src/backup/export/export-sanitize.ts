@@ -1,7 +1,7 @@
 /** 敏感值在 settings 轨中的占位 */
 const REDACTED_PLACEHOLDER = '[REDACTED]';
 /** 凭据类设置键：值为密文字符串（非 {encrypted,ciphertext} 结构），也须脱敏 */
-const CREDENTIAL_SETTINGS_KEYS = new Set(['search-credentials', 'voice-cloud-credentials']);
+const CREDENTIAL_SETTINGS_KEYS = new Set(['search-credentials', 'voice-cloud-credentials', 'ops-mcp']);
 
 function redactCredentialEntry(key: string, value: unknown): unknown {
   if (typeof value === 'string') return REDACTED_PLACEHOLDER;
@@ -9,7 +9,9 @@ function redactCredentialEntry(key: string, value: unknown): unknown {
   const out: Record<string, unknown> = {};
   for (const [field, fieldValue] of Object.entries(value as Record<string, unknown>)) {
     const sensitive =
-      key !== 'voice-cloud-credentials' || field === 'secretId' || field === 'secretKey';
+      key === 'ops-mcp'
+        ? field === 'token'
+        : key !== 'voice-cloud-credentials' || field === 'secretId' || field === 'secretKey';
     out[field] = sensitive && typeof fieldValue === 'string'
       ? REDACTED_PLACEHOLDER
       : deepSanitize(fieldValue);

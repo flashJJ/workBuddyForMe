@@ -127,11 +127,16 @@ describe('v7.10 Task 5：MCP registry / mcp-tool 取消传播', () => {
   }
 
   async function setup(permission: 'read' | 'write', callTool?: McpClient['callTool']) {
+    const codec = {
+      encrypt: (plaintext: string) => `test-enc:${plaintext}`,
+      decrypt: (ciphertext: string) =>
+        ciphertext.startsWith('test-enc:') ? ciphertext.slice('test-enc:'.length) : null,
+    };
     const db = createDatabase();
-    const repo = createMcpServerRepository(db);
+    const repo = createMcpServerRepository(db, { codec });
     repo.create(serverConfig('demo'));
     const client = makeFakeClient(permission, callTool);
-    const registry = createMcpRegistry(db, { clientFactory: () => client });
+    const registry = createMcpRegistry(db, { cipher: codec, clientFactory: () => client });
     registry.reconcile();
     await vi.waitFor(() => {
       if (registry.getServerInfos()[0]?.status !== 'connected') throw new Error('not connected');

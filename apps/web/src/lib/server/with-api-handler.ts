@@ -1,5 +1,6 @@
 import { getServices, type ServiceContainer } from './container';
 import { toErrorResponse } from './api-response';
+import { assertRequestBoundary } from './security/request-boundary';
 import { assertToken } from './token-guard';
 
 interface RouteContext<P extends Record<string, string> = Record<string, string>> {
@@ -14,9 +15,10 @@ type RouteHandler<P extends Record<string, string> = Record<string, string>> = (
 
 /**
  * Route Handler 统一包装：
- * 1. Electron 托管模式校验 X-WBFM-Token；
- * 2. 注入服务容器；
- * 3. 统一错误 → 包络响应（422/401/404/500…）。
+ * 1. 内部 API 信任边界（Host / Origin / Sec-Fetch-Site），阻断跨站与 DNS rebinding；
+ * 2. Electron 托管模式校验 X-WBFM-Token；
+ * 3. 注入服务容器；
+ * 4. 统一错误 → 包络响应（422/401/404/500…）。
  */
 /**
  * Next 15 的生成类型要求 Route Handler 第二参数为 `{ params: Promise<...> }`（必填）；
@@ -36,6 +38,7 @@ export function defineRoute<P extends Record<string, string> = Record<string, st
     context: { params?: Promise<P> } = {},
   ): Promise<Response> => {
     try {
+      assertRequestBoundary(request);
       assertToken(request);
       const resolvedParams = context.params
         ? await context.params

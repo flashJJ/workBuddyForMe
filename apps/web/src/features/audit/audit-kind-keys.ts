@@ -52,4 +52,7 @@ export const AUDIT_KIND_KEYS: Record<AuditEventKind, MessageKey> = {
   capability_bound: 'audit.kinds.capability_bound',
   task_control_intent: 'audit.kinds.task_control_intent',
   ops_command: 'audit.kinds.ops_command',
+  debug_tool_executed: 'audit.kinds.debug_tool_executed',
+  capability_installed: 'audit.kinds.capability_installed',
+  capability_install_failed: 'audit.kinds.capability_install_failed',
 };

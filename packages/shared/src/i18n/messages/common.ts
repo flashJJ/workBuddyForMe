@@ -45,6 +45,13 @@ export const zhCommon = {
     saving: '保存中…',
     uploading: '上传中…',
   },
+  /** 通用未保存修改关闭确认（表单弹窗脏值守卫 useDirtyFormGuard） */
+  unsavedGuard: {
+    title: '有未保存的修改',
+    description: '关闭后，本次修改将不会保存。',
+    keepEditing: '继续编辑',
+    discard: '放弃修改',
+  },
   /** v4.17：数量上限与能力状态统一口径 */
   limit: {
     reached: '已达上限 {max}',
@@ -142,6 +149,12 @@ export const enCommon = {
     share: 'Share',
     saving: 'Saving…',
     uploading: 'Uploading…',
+  },
+  unsavedGuard: {
+    title: 'Unsaved changes',
+    description: 'If you close now, your changes will not be saved.',
+    keepEditing: 'Keep editing',
+    discard: 'Discard changes',
   },
   limit: {
     reached: 'Limit of {max} reached',

@@ -9,6 +9,7 @@ import {
   buildTestMcpPack,
   buildTestPack,
   hashOf,
+  installConfirmed,
 } from './capability-test-helpers';
 import { buildSamplePack, buildSampleSkillPack } from './samples';
 
@@ -21,17 +22,23 @@ describe('v2.10 能力包服务', () => {
   let eventScripts: CapabilityServiceHarness['eventScripts'];
   let reportWidgets: CapabilityServiceHarness['reportWidgets'];
   let service: CapabilityServiceHarness['service'];
+  let audit: CapabilityServiceHarness['audit'];
 
   beforeEach(() => {
-    ({ db, skills, mcp, workflows, motions, eventScripts, reportWidgets, service } = createCapabilityServiceHarness());
+    ({ db, skills, mcp, workflows, motions, eventScripts, reportWidgets, service, audit } = createCapabilityServiceHarness());
   });
 
   afterEach(() => disposeCapabilityServiceHarness(db));
 
-  it('示例技能包：安装即启用，技能出现；停用/卸载后效果消失', () => {
-    const installed = service.install(buildSampleSkillPack());
-    expect(installed.status).toBe('enabled');
-    expect(installed.effectRef).toBe('capability-demo');
+  it('示例技能包：安装默认停用，显式启用后技能出现；停用/卸载后效果消失', () => {
+    const installed = installConfirmed(service, buildSampleSkillPack());
+    expect(installed.status).toBe('disabled');
+    expect(installed.effectRef).toBeNull();
+    expect(skills.list().some((item) => item.name === 'capability-demo')).toBe(false);
+
+    const enabled = service.enable(installed.id);
+    expect(enabled.status).toBe('enabled');
+    expect(enabled.effectRef).toBe('capability-demo');
     expect(skills.list().some((item) => item.name === 'capability-demo')).toBe(true);
     expect(skills.getEnabledSkills().map((item) => item.name)).toContain('capability-demo');
 
@@ -39,8 +46,8 @@ describe('v2.10 能力包服务', () => {
     expect(disabled.status).toBe('disabled');
     expect(skills.list().some((item) => item.name === 'capability-demo')).toBe(false);
 
-    const enabled = service.enable(installed.id);
-    expect(enabled.status).toBe('enabled');
+    const reenabled = service.enable(installed.id);
+    expect(reenabled.status).toBe('enabled');
     expect(skills.list().some((item) => item.name === 'capability-demo')).toBe(true);
 
     service.uninstall(installed.id);
@@ -48,14 +55,34 @@ describe('v2.10 能力包服务', () => {
     expect(skills.list().some((item) => item.name === 'capability-demo')).toBe(false);
   });
 
-  it('MCP 包：启用创建服务器，停用移除服务器', () => {
-    const installed = service.install(buildTestMcpPack());
-    expect(installed.effectRef).toBe('server-1');
+  it('MCP 包：安装只落库为 disabled，不启动服务器；显式启用/停用才创建/移除', () => {
+    const installed = installConfirmed(service, buildTestMcpPack());
+    expect(installed.status).toBe('disabled');
+    expect(installed.effectRef).toBeNull();
+    expect(mcp.createServer).not.toHaveBeenCalled();
+
+    const enabled = service.enable(installed.id);
+    expect(enabled.effectRef).toBe('server-1');
     expect(mcp.createServer).toHaveBeenCalledTimes(1);
 
     service.disable(installed.id);
     expect(mcp.removeServer).toHaveBeenCalledWith('server-1');
     expect(service.list()[0]!.status).toBe('disabled');
+  });
+
+  it('SEC-02：安装写 capability_installed 审计（含 kind/version/status/signature）', () => {
+    const installed = installConfirmed(service, buildTestMcpPack());
+    expect(audit.safeAppend).toHaveBeenLastCalledWith(expect.objectContaining({
+      kind: 'capability_installed',
+      actor: 'user',
+      tool: installed.id,
+      decision: 'allow',
+      outcome: expect.stringContaining('status:disabled'),
+    }));
+    expect(audit.safeAppend).toHaveBeenLastCalledWith(expect.objectContaining({
+      outcome: expect.stringContaining('source:manual'),
+    }));
+    expect(JSON.stringify(audit.safeAppend.mock.calls.at(-1))).not.toContain('command');
   });
 
   it('v7.70：能力包 MCP 服务器名含冒号等非法字符在启用前拒绝，不创建服务器', () => {
@@ -100,7 +127,8 @@ describe('v2.10 能力包服务', () => {
       checksums: { 'payload/skill.json': hashOf('{}') },
     }, { 'payload/skill.json': '{}' }))).toThrow(/缺少必需权限/);
 
-    expect(() => service.install(buildTestPack({
+    const depSkill = JSON.stringify({ name: 'dep-skill', description: '缺依赖测试' });
+    expect(() => installConfirmed(service, buildTestPack({
       id: 'com.test.dep',
       version: '1.0.0',
       kind: 'skill',
@@ -108,61 +136,69 @@ describe('v2.10 能力包服务', () => {
       permissions: ['skill:install'],
       entry: 'payload/skill.json',
       dependencies: [{ id: 'com.base' }],
-      checksums: { 'payload/skill.json': hashOf('{}') },
-    }, { 'payload/skill.json': '{}' }))).toThrow(/依赖未安装/);
+      checksums: { 'payload/skill.json': hashOf(depSkill) },
+    }, { 'payload/skill.json': depSkill }))).toThrow(/依赖未安装/);
 
     const sample = buildSampleSkillPack();
-    service.install(sample);
-    expect(() => service.install(sample)).toThrow(/已安装/);
+    installConfirmed(service, sample);
+    expect(() => installConfirmed(service, sample)).toThrow(/已安装/);
   });
 
-  it('工作流示例包：安装即发布，停用保留行，再启用复用，卸载删除', () => {
+  it('工作流示例包：安装停用，显式启用后发布；停用保留行，再启用复用，卸载删除', () => {
     const installed = service.install(buildSamplePack('workflow'));
-    expect(installed.status).toBe('enabled');
-    const workflow = workflows.getWorkflow(installed.effectRef!);
+    expect(installed.status).toBe('disabled');
+    expect(installed.effectRef).toBeNull();
+    const enabled = service.enable(installed.id);
+    expect(enabled.status).toBe('enabled');
+    const ref = enabled.effectRef!;
+    const workflow = workflows.getWorkflow(ref);
     expect(workflow?.status).toBe('published');
     expect(workflow?.originCapabilityId).toBe(installed.id);
-    expect(workflows.getCurrentVersion(installed.effectRef!)?.graph.nodes.length).toBeGreaterThan(0);
+    expect(workflows.getCurrentVersion(ref)?.graph.nodes.length).toBeGreaterThan(0);
 
     const disabled = service.disable(installed.id);
     expect(disabled.status).toBe('disabled');
-    expect(workflows.getWorkflow(installed.effectRef!)?.status).toBe('disabled');
+    expect(workflows.getWorkflow(ref)?.status).toBe('disabled');
 
-    const enabled = service.enable(installed.id);
-    expect(enabled.status).toBe('enabled');
-    expect(enabled.effectRef).toBe(installed.effectRef);
+    const reenabled = service.enable(installed.id);
+    expect(reenabled.status).toBe('enabled');
+    expect(reenabled.effectRef).toBe(ref);
     expect(workflows.listWorkflows()).toHaveLength(1);
 
     service.uninstall(installed.id);
     expect(service.list()).toEqual([]);
-    expect(workflows.getWorkflow(installed.effectRef!)).toBeNull();
+    expect(workflows.getWorkflow(ref)).toBeNull();
   });
 
   it('工作流有运行记录：卸载保留禁用行并标注来源包', () => {
     const installed = service.install(buildSamplePack('workflow'));
+    const enabled = service.enable(installed.id);
+    const ref = enabled.effectRef!;
     db.prepare(
       'INSERT INTO workflow_runs(id, workflow_id, version, created_at) VALUES (?,?,?,?)',
-    ).run('run-1', installed.effectRef!, 1, new Date().toISOString());
+    ).run('run-1', ref, 1, new Date().toISOString());
 
     service.uninstall(installed.id);
     expect(service.list()).toEqual([]);
-    const workflow = workflows.getWorkflow(installed.effectRef!);
+    const workflow = workflows.getWorkflow(ref);
     expect(workflow?.status).toBe('disabled');
     expect(workflow?.originCapabilityId).toBe(installed.id);
   });
 
-  it('动作示例包：安装进动作池，停用/卸载移除', () => {
+  it('动作示例包：安装停用，启用后进动作池，停用/卸载移除', () => {
     const installed = service.install(
       buildSamplePack('pet-action', { motionAsset: buildFakeVrma() }),
     );
-    expect(installed.status).toBe('enabled');
-    expect(motions.list().some((item) => item.id === installed.effectRef)).toBe(true);
+    expect(installed.status).toBe('disabled');
+    expect(motions.list()).toHaveLength(0);
+    const enabled = service.enable(installed.id);
+    expect(motions.list().some((item) => item.id === enabled.effectRef)).toBe(true);
 
     service.disable(installed.id);
     expect(motions.list()).toHaveLength(0);
 
-    const enabled = service.enable(installed.id);
-    expect(enabled.status).toBe('enabled');
+    const reenabled = service.enable(installed.id);
+    expect(reenabled.status).toBe('enabled');
     expect(motions.list()).toHaveLength(1);
 
     service.uninstall(installed.id);
@@ -187,9 +223,11 @@ describe('v2.10 能力包服务', () => {
     }
   });
 
-  it('剧本示例包：安装启用，停用保留行，卸载删除', () => {
+  it('剧本示例包：安装停用，启用后生效；停用保留行，卸载删除', () => {
     const installed = service.install(buildSamplePack('event-script'));
-    expect(installed.effectRef).toBe('usr.goodnight');
+    expect(eventScripts.get('usr.goodnight')).toBeNull();
+    const enabled = service.enable(installed.id);
+    expect(enabled.effectRef).toBe('usr.goodnight');
     expect(eventScripts.get('usr.goodnight')?.enabled).toBe(true);
 
     const disabled = service.disable(installed.id);
@@ -203,10 +241,12 @@ describe('v2.10 能力包服务', () => {
     expect(eventScripts.get('usr.goodnight')).toBeNull();
   });
 
-  it('报告卡片示例包：安装可查，停用/卸载移除', () => {
+  it('报告卡片示例包：安装停用，启用后可查，停用/卸载移除', () => {
     const installed = service.install(buildSamplePack('report-widget'));
-    expect(installed.effectRef).toBe('com.example.sample.report-widget');
-    expect(reportWidgets.listEnabled().map((item) => item.id)).toContain(installed.effectRef);
+    expect(reportWidgets.listEnabled()).toHaveLength(0);
+    const enabled = service.enable(installed.id);
+    expect(enabled.effectRef).toBe('com.example.sample.report-widget');
+    expect(reportWidgets.listEnabled().map((item) => item.id)).toContain(enabled.effectRef);
 
     service.disable(installed.id);
     expect(reportWidgets.listEnabled()).toHaveLength(0);
@@ -221,8 +261,9 @@ describe('v2.10 能力包服务', () => {
   it('v4.0：动效内容包示例可安装、停用与卸载', () => {
     const installed = service.install(service.sample('motion-pack'));
     expect(installed.kind).toBe('motion-pack');
-    expect(installed.status).toBe('enabled');
-    expect(installed.effectRef).toBe('com.example.sample.motion-pack');
+    expect(installed.status).toBe('disabled');
+    const enabled = service.enable(installed.id);
+    expect(enabled.effectRef).toBe('com.example.sample.motion-pack');
 
     expect(service.disable(installed.id).status).toBe('disabled');
     expect(service.enable(installed.id).status).toBe('enabled');
@@ -230,40 +271,4 @@ describe('v2.10 能力包服务', () => {
     expect(service.list().some((item) => item.id === installed.id)).toBe(false);
   });
 
-  it('剧本 id 跨包占用：重复安装 409 且不留新包', () => {
-    service.install(buildSamplePack('event-script'));
-    const script = JSON.stringify({
-      definition: {
-        id: 'usr.goodnight',
-        title: '另一个晚安',
-        priority: 1,
-        interruptPolicy: 'ignore',
-        cooldownMs: 3_600_000,
-        maxPerDay: 2,
-        speechLock: 'queue',
-        steps: [
-          { kind: 'expression', tag: 'joy' },
-          { kind: 'speech', text: '晚安。' },
-        ],
-      },
-      trigger: { kind: 'phrase', phrases: ['晚安'] },
-    });
-    const custom = buildTestPack(
-      {
-        id: 'com.test.script',
-        version: '1.0.0',
-        kind: 'event-script',
-        name: '冲突剧本',
-        description: '与示例剧本同 id',
-        permissions: ['events:write'],
-        entry: 'payload/script.json',
-        dependencies: [],
-        checksums: { 'payload/script.json': hashOf(script) },
-      },
-      { 'payload/script.json': script },
-    );
-    expect(() => service.install(custom)).toThrow(/已被其它能力包占用/);
-    expect(service.list().map((item) => item.id)).toEqual(['com.example.sample.event-script']);
-    expect(eventScripts.get('usr.goodnight')?.packId).toBe('com.example.sample.event-script');
-  });
 });

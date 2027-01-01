@@ -70,7 +70,10 @@ export function createCapabilityCatalog(deps: CapabilityCatalogDeps): Capability
         });
     },
 
-    /** 安装内置精选包并启用；重复安装与未知条目直接拒绝 */
+    /**
+     * 安装内置精选包并由审批代理显式启用；重复安装与未知条目直接拒绝。
+     * v7.70 SEC-02：先预览取 ZIP 指纹，再以 source=catalog 安装并启用（已获 capability_install 人工审批）。
+     */
     install(id: string): CapabilityCatalogInstallResult {
       const entry = catalog.find((item) => item.id === id);
       if (!entry) throw ApiError.notFound('能力目录条目', id);
@@ -87,7 +90,13 @@ export function createCapabilityCatalog(deps: CapabilityCatalogDeps): Capability
             : `能力包已安装（当前停用）：${entry.name}`,
         );
       }
-      const capability = deps.capabilities.install(deps.capabilities.sample(entry.kind));
+      const bytes = deps.capabilities.sample(entry.kind);
+      const preview = deps.capabilities.preview(bytes);
+      const capability = deps.capabilities.install(bytes, {
+        enable: true,
+        confirmedFingerprint: preview.fingerprint,
+        source: 'catalog',
+      });
       return { entry, capability };
     },
 

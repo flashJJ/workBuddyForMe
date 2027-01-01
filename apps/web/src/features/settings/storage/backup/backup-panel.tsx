@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { apiGet, ApiClientError, withManagedHeaders } from '@/lib/api/client';
 import { useToast } from '@/components/common/toast';
+import { useConfirm } from '@/components/common/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,6 +35,7 @@ function parseReportHeader(raw: string | null): BackupExportReport | null {
 export function BackupPanel() {
   const { t } = useI18n();
   const toast = useToast();
+  const confirm = useConfirm();
   const [selected, setSelected] = React.useState<BackupTrack[]>(TRACK_ORDER);
   const [exporting, setExporting] = React.useState(false);
   const [encrypt, setEncrypt] = React.useState(false);
@@ -84,6 +86,16 @@ export function BackupPanel() {
     if (invalid) {
       toast.error(invalid);
       return;
+    }
+    // SEC-07：未加密导出必须显式确认；默认焦点落在取消（danger），避免误触
+    if (!encrypt) {
+      const proceed = await confirm({
+        title: t('settingsBackup.unencryptedConfirmTitle'),
+        description: t('settingsBackup.unencryptedConfirmDesc'),
+        confirmText: t('settingsBackup.unencryptedConfirmAction'),
+        danger: true,
+      });
+      if (!proceed) return;
     }
     setExporting(true);
     try {
@@ -176,6 +188,7 @@ export function BackupPanel() {
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input
               type="checkbox"
+              data-testid="backup-encrypt-toggle"
               className="h-4 w-4 rounded border-muted-foreground"
               checked={encrypt}
               onChange={(event) => setEncrypt(event.target.checked)}
@@ -207,6 +220,14 @@ export function BackupPanel() {
               </div>
               <p className="text-xs text-muted-foreground">{t('settingsBackup.passwordHint')}</p>
             </>
+          )}
+          {!encrypt && (
+            <p
+              data-testid="backup-unencrypted-warning"
+              className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs text-warning"
+            >
+              {t('settingsBackup.unencryptedWarning')}
+            </p>
           )}
         </div>
         <div className="flex justify-end">

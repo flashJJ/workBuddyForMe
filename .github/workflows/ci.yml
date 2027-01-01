@@ -142,6 +142,10 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
         timeout-minutes: 10
 
+      - name: 生产依赖审计门禁（critical/high 0 或带到期日豁免）
+        run: pnpm audit:prod
+        timeout-minutes: 5
+
       - name: 质量门禁（typecheck + lint + 300 行约束）
         run: pnpm check
         timeout-minutes: 15
@@ -159,6 +163,10 @@ jobs:
       - name: 舞台测量与 BVH 转换脚本单测
         run: pnpm test:scripts
         timeout-minutes: 5
+
+      - name: 跨层自测（selftest：流程可靠性 / 沙箱 / 自我时间）
+        run: pnpm selftest
+        timeout-minutes: 10
 
       - name: API 集成测试
         run: pnpm test:integration

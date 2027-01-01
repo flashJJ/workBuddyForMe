@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse, setupMsw } from '../testing/msw';
 import { createSearchProvider } from './index';
 import { SearchError } from './types';
 
@@ -11,8 +12,11 @@ const SETTINGS = {
   fetchMaxBytes: 8 * 1024 * 1024,
   researchDepth: 'standard' as const,
 };
+const server = setupMsw();
 
 describe('search providers', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('SearXNG 映射结果并限制条数', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
@@ -53,11 +57,12 @@ describe('search providers', () => {
   it('SearXNG 200 返回反爬网页时给出可读错误', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
-        new Response('<!doctype html><title>Making sure you are not a bot!</title>', {
-          status: 200,
-          headers: { 'content-type': 'text/html; charset=utf-8' },
-        }),
+      vi.fn().mockImplementation(
+        () =>
+          new Response('<!doctype html><title>Making sure you are not a bot!</title>', {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+          }),
       ),
     );
     const provider = createSearchProvider(SETTINGS);
@@ -117,5 +122,45 @@ describe('search providers', () => {
 
   it('none 未配置时抛 not_configured', () => {
     expect(() => createSearchProvider({ ...SETTINGS, provider: 'none' })).toThrow(SearchError);
+  });
+
+  it('SEC-04：重定向逐跳校验，302 到回环地址时不发起第二跳', async () => {
+    let hits = 0;
+    server.use(
+      http.get('https://search.example/search*', () => {
+        hits += 1;
+        return new HttpResponse(null, {
+          status: 302,
+          headers: { location: 'http://127.0.0.1:11434/secret' },
+        });
+      }),
+    );
+    const seen: string[] = [];
+    const provider = createSearchProvider(SETTINGS, null, {
+      validateUrl: (url) => {
+        seen.push(url);
+        if (new URL(url).hostname === '127.0.0.1') throw new SearchError('blocked', '内网重定向被拒绝');
+      },
+    });
+    await expect(provider.search({ query: 'x' })).rejects.toMatchObject({
+      name: 'SearchError',
+      reason: 'blocked',
+    });
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toContain('127.0.0.1');
+    expect(hits).toBe(1);
+  });
+
+  it('SEC-04：超大响应体有界读取并拒绝', async () => {
+    server.use(
+      http.get('https://search.example/search*', () =>
+        HttpResponse.json({ results: [{ title: 'x', url: 'https://a.example', content: 'x'.repeat(200) }] }),
+      ),
+    );
+    const provider = createSearchProvider(SETTINGS, null, { maxResponseBytes: 32 });
+    await expect(provider.search({ query: 'x' })).rejects.toMatchObject({
+      name: 'SearchError',
+      reason: 'invalid_response',
+    });
   });
 });

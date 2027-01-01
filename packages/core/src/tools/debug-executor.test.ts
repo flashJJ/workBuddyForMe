@@ -1,4 +1,4 @@
-﻿import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { debugExecuteTool } from './debug-executor';
 import type { ToolRuntime, ResolvedTool } from './tool-runtime';
 import { ToolArgError, type Tool } from './types';
@@ -135,5 +135,57 @@ describe('debug-executor（v0.6 M4）', () => {
     await debugExecuteTool({ runtime, name: 'echo', args: {} });
     expect(resolveSpy).toHaveBeenCalledWith('echo');
     expect(ctxSpy).toHaveBeenCalled();
+  });
+
+  it('SEC-03：MCP write/danger 工具在调试台被只读门拒绝，且写 debug_tool_executed 审计', async () => {
+    const run = vi.fn(async () => ({ ok: true, output: 'wrote', summary: '已写入' }));
+    const mcpWrite: Tool = {
+      name: 'mcp:files:write_file',
+      description: '写文件',
+      parameters: { type: 'object', properties: {} },
+      permission: 'write',
+      run,
+    };
+    const audits: unknown[] = [];
+    const runtime = makeRuntime({ tool: mcpWrite, source: 'mcp:files' }, mcpWrite);
+    const result = await debugExecuteTool({
+      runtime,
+      name: 'mcp:files:write_file',
+      args: { path: 'a.txt', content: 'x' },
+      audit: { safeAppend: (input) => audits.push(input) },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.summary).toBe('debug_read_only');
+    expect(result.output).toContain('debug_executor');
+    expect(run).not.toHaveBeenCalled();
+    expect(audits).toContainEqual(expect.objectContaining({
+      kind: 'debug_tool_executed',
+      actor: 'user',
+      tool: 'mcp:files:write_file',
+      decision: 'deny',
+      reasonCode: 'debug_read_only',
+    }));
+    expect(JSON.stringify(audits)).not.toContain('a.txt');
+    expect(JSON.stringify(audits)).not.toContain('content');
+  });
+
+  it('SEC-03：只读工具执行成功写 allow 审计，不记录参数正文', async () => {
+    const tool = makeTool({ name: 'echo', permission: 'read' });
+    const audits: unknown[] = [];
+    const runtime = makeRuntime({ tool, source: 'builtin' }, tool);
+    const result = await debugExecuteTool({
+      runtime,
+      name: 'echo',
+      args: { secretArg: 'do-not-audit-this' },
+      audit: { safeAppend: (input) => audits.push(input) },
+    });
+    expect(result.ok).toBe(true);
+    expect(audits).toContainEqual(expect.objectContaining({
+      kind: 'debug_tool_executed',
+      tool: 'echo',
+      decision: 'allow',
+      reasonCode: 'debug_read_only',
+    }));
+    expect(JSON.stringify(audits)).not.toContain('do-not-audit-this');
   });
 });

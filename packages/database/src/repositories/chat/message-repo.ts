@@ -179,6 +179,20 @@ export function createMessageRepository(db: DatabaseInstance) {
       ).run(code, message, id);
     },
 
+    /**
+     * v7.70 REL-02：启动收敛——强杀/崩溃遗留的流式助手占位消息没有终态，
+     * 统一收敛为可重试的 error（不伪造完成，也不删除消息）。
+     */
+    failInterruptedStreaming(): number {
+      return db
+        .prepare(
+          `UPDATE messages
+              SET status = 'error', error_code = 'INTERRUPTED', error_message = ?
+            WHERE role = 'assistant' AND status = 'streaming'`,
+        )
+        .run('应用重启，回答生成中断').changes;
+    },
+
     /** 用户主动中断：保留已生成片段与已产生 usage，状态置 stopped */
     markStopped(id: string, content: string, usage?: MessageUsage | null): void {
       db.prepare(

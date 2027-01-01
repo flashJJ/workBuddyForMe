@@ -1,7 +1,8 @@
 /**
  * v2.33：恢复事务外收尾（从 restore.ts 迁出以满足 300 行门禁）。
- * 顺序：旧档提示词迁移 → 附件二进制落盘 → 旧归档引用回填 → 技能文件夹落盘 →
+ * 顺序：旧档提示词迁移 → 旧归档引用回填 →
  * 提醒时刻重排 → VRM 悬空提示。全部为幂等/只告警操作，失败不改变已提交的 DB 写入。
+ * v7.70 REL-05：附件/技能文件已由 restore.ts 在 DB 事务前落盘，这里不再重复写。
  */
 import type { BackupManifest, BackupProgressEvent, BackupTrack } from '@wbfm/shared/backup';
 import type { ServiceDeps } from '../../services/base/deps';
@@ -9,8 +10,6 @@ import { migrateLegacySystemPrompts } from '../../services/base/seed';
 import { backfillAttachmentRefs } from '../../services/assistant/attachment-refs-backfill';
 import {
   recomputeEnabledSchedules,
-  writeAttachmentBinaries,
-  writeSkillFolders,
   type SkillsTrackPayload,
 } from './restore-post-write';
 import type { BackupCounts } from '../export-types';
@@ -35,11 +34,6 @@ export function finalizeRestore(input: RestoreFinalizeInput): string[] {
   // v1.8：旧档（无 card_id 的助手行）恢复后补跑提示词迁移；已选卡助手天然跳过
   migrateLegacySystemPrompts(input.db, { force: true });
 
-  // --- 事务外：附件二进制落盘 ---
-  if (input.tracksToRestore.includes('attachments') && input.binaries.length > 0) {
-    writeAttachmentBinaries(input.binaries);
-  }
-
   // v2.33：旧归档缺 refs.json 时按现有消息与产物立即回填（幂等）
   if (
     input.tracksToRestore.includes('attachments') &&
@@ -54,14 +48,6 @@ export function finalizeRestore(input: RestoreFinalizeInput): string[] {
     } catch (error) {
       warnings.push(`旧归档附件引用回填失败：${error instanceof Error ? error.message : String(error)}`);
     }
-  }
-
-  // --- 事务外：技能文件夹 skill.json 落盘（同名文件夹已存在则保留本机版本） ---
-  if (input.tracksToRestore.includes('skills') && input.skillsPayload?.skills?.length) {
-    const total = input.manifest.tracks.skills?.entryCount ?? input.skillsPayload.skills.length;
-    const counts = writeSkillFolders(input.skillsPayload, total, input.onProgress);
-    input.imported.skills += counts.imported;
-    input.skipped.skills += counts.skipped;
   }
 
   // --- 事务外：events 轨恢复后统一重排启用提醒（防备份时刻过期/未来漂移） ---

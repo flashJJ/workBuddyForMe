@@ -16,19 +16,33 @@ import { serializeKnowledgeTrack } from '../portability/export/export-knowledge'
 import { filterEmotionFile, filterEventsFiles, eventsTotal, filterTasksFiles } from '../portability/export/incremental-filter';
 import { serializeTasksTrack } from './export-tasks-track';
 import { serializeAgentRunsTrack, serializeAgentHandoffsTrack } from '../portability/export-agent-runs';
-import { serializeAttachmentsTrack } from '../portability/export/export-attachments';
+import {
+  assertAttachmentExportBudget,
+  serializeAttachmentsTrack,
+} from '../portability/export/export-attachments';
 import { createExportReporter, payloadBytes } from '../portability/export/export-report';
 import { serializeEventsTrack } from './export-events-track';
 import { getDataRoot } from '@wbfm/config';
 import { requireIncrementalParent } from '../portability/chain/backup-registry';
 import { sanitizeSettings } from './export-sanitize';
-import type { BackupExportOptions, BackupExportResult } from '../export-types';
+import {
+  BACKUP_ATTACHMENT_PREFLIGHT_LIMIT_BYTES,
+  type BackupExportFileResult,
+  type BackupExportOptions,
+  type BackupExportResult,
+} from '../export-types';
 import type { BackupManifest } from '@wbfm/shared/backup';
-import { finalizeBackupExport } from './support/export-finalize';
+import { finalizeBackupExport, finalizeBackupExportToFile } from './support/export-finalize';
+import type { StreamAttachmentEntry } from './export-archive';
 
 // 既有域 barrel 导出名原位保留（实现已拆至 kebab-case 纯函数模块，exportBackup 主流程不变）
 export { sanitizeSettings };
-export { BACKUP_MAX_ARCHIVE_BYTES, type BackupExportOptions, type BackupExportResult } from '../export-types';
+export {
+  BACKUP_MAX_ARCHIVE_BYTES,
+  type BackupExportFileResult,
+  type BackupExportOptions,
+  type BackupExportResult,
+} from '../export-types';
 
 /**
  * 备份导出：全量或增量（v2.34）JSON 序列化 + tar.gz 归档。
@@ -45,6 +59,24 @@ export async function exportBackup(
   deps: ServiceDeps,
   options: BackupExportOptions,
 ): Promise<BackupExportResult> {
+  return (await exportBackupInternal(deps, options, 'memory')) as BackupExportResult;
+}
+
+export type BackupExportFileOptions = BackupExportOptions & { outputPath: string };
+
+/** v7.70 REL-06：流式导出到指定文件（附件不读入内存，归档直写，可选流式加密） */
+export async function exportBackupToFile(
+  deps: ServiceDeps,
+  options: BackupExportFileOptions,
+): Promise<BackupExportFileResult> {
+  return (await exportBackupInternal(deps, options, 'file')) as BackupExportFileResult;
+}
+
+async function exportBackupInternal(
+  deps: ServiceDeps,
+  options: BackupExportOptions,
+  attachmentMode: 'memory' | 'file',
+): Promise<BackupExportResult | BackupExportFileResult> {
   const { tracks, onProgress } = options;
   const mode = options.mode ?? 'full';
   // v2.34：since 取父段开始时间（宁可重复不可遗漏），无基线拒绝增量
@@ -54,6 +86,10 @@ export async function exportBackup(
   const dataRoot = getDataRoot();
   // v2.33：逐轨条目/字节/耗时（只读报告，失败不影响导出）
   const reporter = createExportReporter();
+  // v7.70 REL-06：在读取任何附件正文前做体量前置拒绝，避免 500MB 归档上限只在 OOM 后生效。
+  if (tracks.includes('attachments')) {
+    assertAttachmentExportBudget(deps.db, dataRoot, since, BACKUP_ATTACHMENT_PREFLIGHT_LIMIT_BYTES);
+  }
 
   // 用 repository 接口拉取数据（monorepo workspace 可直接 import database）
   const stagePlansRepo = createStagePlanRepository(deps.db);
@@ -212,11 +248,15 @@ export async function exportBackup(
 
   // 2. 附件：元数据 JSON + 二进制（可选）
   const attachmentsToPack: Array<{ name: string; data: Buffer }> = [];
+  const attachmentFiles: StreamAttachmentEntry[] = [];
   if (tracks.includes('attachments')) {
     // v2.33：元数据 + refs.json + 已存在文件（旧归档缺 refs 由恢复端回填补齐）
-    const track = serializeAttachmentsTrack(deps.db, dataRoot, since);
+    const track = serializeAttachmentsTrack(deps.db, dataRoot, since, {
+      readBinaries: attachmentMode === 'memory',
+    });
     Object.assign(files, track.files);
     attachmentsToPack.push(...track.binaries);
+    attachmentFiles.push(...track.fileEntries);
     manifestPartial.attachments.entryCount = track.entryCount;
     manifestPartial.attachments.totalBytes = track.totalBytes;
     manifestPartial.attachments.refCount = track.refCount;
@@ -229,6 +269,20 @@ export async function exportBackup(
   }
 
   // 3. 打包成 tar.gz 并完成归档/加密/落盘/历史登记
+  if (attachmentMode === 'file') {
+    return finalizeBackupExportToFile({
+      deps,
+      options: options as BackupExportFileOptions,
+      files,
+      attachments: attachmentFiles,
+      manifestPartial,
+      startedAt,
+      dataRoot,
+      mode,
+      parent,
+      reporter,
+    });
+  }
   return finalizeBackupExport({
     deps,
     options,

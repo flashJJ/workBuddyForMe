@@ -71,7 +71,9 @@ export function collectReadinessSnapshot(input: CollectSnapshotInput): Capabilit
     }
   }
 
-  const mcpServerCount = createMcpServerRepository(db).list().filter((server) => server.enabled).length;
+  const mcpServerCount = createMcpServerRepository(db, { codec: cipher })
+    .list()
+    .filter((server) => server.enabled).length;
 
   const signals: CapabilitySignals = {
     chatModelReady: Boolean(chatDefault && usableChatModels.some((model) => model.id === chatDefault)),

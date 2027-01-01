@@ -17,4 +17,10 @@ export {
   type KeyringEntry,
   type LoadedKeyring,
 } from './master-keyring';
-export { createSecretRotationService, type SecretRotationService } from './rotate';
+export {
+  createSecretRotationService,
+  type SecretRotationOutcome,
+  type SecretRotationService,
+  type SecretRotationStoreResult,
+} from './rotate';
+export type { ProtectedSecretStoreName } from './protected-stores';

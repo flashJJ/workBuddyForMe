@@ -1,8 +1,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildTestPack, hashOf } from './capability-test-helpers';
-import { createUpgradeTestContext } from './capability-upgrade-test-helpers';
+import { buildTestPack, hashOf, installConfirmed } from './capability-test-helpers';
+import {
+  createUpgradeTestContext,
+  installAndEnable,
+  upgradeWithConfirmation,
+} from './capability-upgrade-test-helpers';
 import { compareCapabilityVersions } from './upgrade';
 import {
   catchError,
@@ -30,7 +34,7 @@ describe('v2.12 能力包升级守卫与回滚', () => {
   });
 
   it('同版本、降级、非法版本、id 不符均拒绝', () => {
-    const installed = ctx.service.install(skillPack('1.0.0'));
+    const installed = installConfirmed(ctx.service, skillPack('1.0.0'));
     const sameVersion = catchError(() => ctx.service.upgrade(installed.id, skillPack('1.0.0')));
     expect(sameVersion).toMatchObject({ code: 'CAPABILITY_VERSION_NOT_NEWER', status: 422 });
     expect((sameVersion?.details as { repairAvailable?: boolean }).repairAvailable).toBe(false);
@@ -60,7 +64,7 @@ describe('v2.12 能力包升级守卫与回滚', () => {
   });
 
   it('降级需确认且目标版本一致；确认后成功并标记 direction', () => {
-    const installed = ctx.service.install(skillPack('2.0.0', 'v2 内容'));
+    const installed = installConfirmed(ctx.service, skillPack('2.0.0', 'v2 内容'));
     expect(installed.version).toBe('2.0.0');
 
     const mismatch = catchError(() =>
@@ -71,7 +75,7 @@ describe('v2.12 能力包升级守卫与回滚', () => {
     );
     expect(mismatch).toMatchObject({ code: 'CAPABILITY_DOWNGRADE_TARGET_MISMATCH', status: 422 });
 
-    const after = ctx.service.upgrade(installed.id, skillPack('1.0.0', '旧内容'), {
+    const after = upgradeWithConfirmation(ctx.service, installed.id, skillPack('1.0.0', '旧内容'), {
       confirmDowngrade: true,
       expectedVersion: '1.0.0',
     });
@@ -80,12 +84,12 @@ describe('v2.12 能力包升级守卫与回滚', () => {
   });
 
   it('同版本内容变化：repair=true 修复安装，内容一致时拒绝', () => {
-    const installed = ctx.service.install(skillPack('1.0.0', '旧内容'));
+    const installed = installAndEnable(ctx.service, skillPack('1.0.0', '旧内容'));
     const probe = catchError(() => ctx.service.upgrade(installed.id, skillPack('1.0.0', '新内容')));
     expect(probe).toMatchObject({ code: 'CAPABILITY_VERSION_NOT_NEWER', status: 422 });
     expect((probe?.details as { repairAvailable?: boolean }).repairAvailable).toBe(true);
 
-    const repaired = ctx.service.upgrade(installed.id, skillPack('1.0.0', '新内容'), {
+    const repaired = upgradeWithConfirmation(ctx.service, installed.id, skillPack('1.0.0', '新内容'), {
       repair: true,
     });
     expect(repaired.upgrade.direction).toBe('repair');
@@ -102,19 +106,21 @@ describe('v2.12 能力包升级守卫与回滚', () => {
   });
 
   it('启用中的从属包声明旧版本：升级 409 并返回依赖方 id', () => {
-    const installed = ctx.service.install(skillPack('1.0.0'));
-    const child = ctx.service.install(childPack('1.0.0'));
-    const error = catchError(() => ctx.service.upgrade(installed.id, skillPack('2.0.0')));
+    const installed = installAndEnable(ctx.service, skillPack('1.0.0'));
+    const child = installAndEnable(ctx.service, childPack('1.0.0'));
+    const error = catchError(() =>
+      upgradeWithConfirmation(ctx.service, installed.id, skillPack('2.0.0')),
+    );
     expect(error).toMatchObject({ code: 'CAPABILITY_DEPENDENTS_ACTIVE', status: 409 });
     expect((error?.details as { dependents?: string[] }).dependents).toEqual([child.id]);
     expect(ctx.service.list().find((item) => item.id === installed.id)?.version).toBe('1.0.0');
   });
 
   it('降级遇到启用中的反向依赖：409 拒绝且不自动禁用依赖方', () => {
-    const parent = ctx.service.install(skillPack('2.0.0', 'v2 内容'));
-    const child = ctx.service.install(childPack('2.0.0'));
+    const parent = installAndEnable(ctx.service, skillPack('2.0.0', 'v2 内容'));
+    const child = installAndEnable(ctx.service, childPack('2.0.0'));
     const error = catchError(() =>
-      ctx.service.upgrade(parent.id, skillPack('1.0.0', '旧内容'), {
+      upgradeWithConfirmation(ctx.service, parent.id, skillPack('1.0.0', '旧内容'), {
         confirmDowngrade: true,
         expectedVersion: '1.0.0',
       }),
@@ -125,19 +131,21 @@ describe('v2.12 能力包升级守卫与回滚', () => {
   });
 
   it('禁用从属包不阻塞升级，但响应列出受影响包', () => {
-    const installed = ctx.service.install(skillPack('1.0.0'));
-    const child = ctx.service.install(childPack('1.0.0'));
+    const installed = installAndEnable(ctx.service, skillPack('1.0.0'));
+    const child = installAndEnable(ctx.service, childPack('1.0.0'));
     ctx.service.disable(child.id);
-    const after = ctx.service.upgrade(installed.id, skillPack('2.0.0'));
+    const after = upgradeWithConfirmation(ctx.service, installed.id, skillPack('2.0.0'));
     expect(after.upgrade.affectedDisabledDependents).toEqual([child.id]);
     expect(after.capability.version).toBe('2.0.0');
   });
 
   it('新版本启用失败：恢复旧包、旧版本与可用状态', () => {
-    const installed = ctx.service.install(mcpPack('1.0.0'));
+    const installed = installAndEnable(ctx.service, mcpPack('1.0.0'));
     expect(installed.effectRef).toBe('server-1');
     ctx.failNextCreate();
-    expect(() => ctx.service.upgrade(installed.id, mcpPack('2.0.0'))).toThrow(/已回滚到旧版本/);
+    expect(() =>
+      upgradeWithConfirmation(ctx.service, installed.id, mcpPack('2.0.0')),
+    ).toThrow(/已回滚到旧版本/);
 
     const row = ctx.service.list().find((item) => item.id === installed.id)!;
     expect(row.version).toBe('1.0.0');
@@ -146,12 +154,12 @@ describe('v2.12 能力包升级守卫与回滚', () => {
     const backup = join(ctx.root, 'capabilities', '.backup');
     expect(existsSync(backup) ? readdirSync(backup).length : 0).toBe(0);
 
-    const retried = ctx.service.upgrade(installed.id, mcpPack('2.0.0'));
+    const retried = upgradeWithConfirmation(ctx.service, installed.id, mcpPack('2.0.0'));
     expect(retried.capability.version).toBe('2.0.0');
   });
 
   it('require 策略下未签名升级 422', () => {
-    const installed = ctx.service.install(skillPack('1.0.0'));
+    const installed = installConfirmed(ctx.service, skillPack('1.0.0'));
     ctx.signature.capabilitySignaturePolicy = 'require';
     expect(() => ctx.service.upgrade(installed.id, skillPack('2.0.0'))).toThrow(/有效签名/);
     expect(ctx.service.list().find((item) => item.id === installed.id)?.version).toBe('1.0.0');
@@ -159,7 +167,8 @@ describe('v2.12 能力包升级守卫与回滚', () => {
 
   it('v4.0：coreVersion 高于当前应用时拒绝安装', () => {
     const error = catchError(() =>
-      ctx.service.install(
+      installConfirmed(
+        ctx.service,
         namedSkillPack('com.test.future', '未来技能', '1.0.0', [], '99.0.0'),
       ),
     );
@@ -169,14 +178,16 @@ describe('v2.12 能力包升级守卫与回滚', () => {
   });
 
   it('v4.0：升级引入依赖环时拒绝，旧版本保持不变', () => {
-    const b = ctx.service.install(namedSkillPack('com.test.cycle.b', 'cycle-b', '1.0.0'));
-    ctx.service.install(
+    const b = installAndEnable(ctx.service, namedSkillPack('com.test.cycle.b', 'cycle-b', '1.0.0'));
+    installAndEnable(
+      ctx.service,
       namedSkillPack('com.test.cycle.a', 'cycle-a', '1.0.0', [
         { id: 'com.test.cycle.b' },
       ]),
     );
     const error = catchError(() =>
-      ctx.service.upgrade(
+      upgradeWithConfirmation(
+        ctx.service,
         b.id,
         namedSkillPack('com.test.cycle.b', 'cycle-b', '2.0.0', [
           { id: 'com.test.cycle.a' },

@@ -96,6 +96,40 @@ export interface CapabilityView {
   signatureStatus?: CapabilitySignatureViewStatus;
 }
 
+/** v7.70 SEC-02：安装预览中的环境变量/请求头条目；敏感值打码只用于展示 */
+export interface CapabilityPreviewSecretEntry {
+  name: string;
+  value: string;
+  sensitive: boolean;
+}
+
+/** v7.70 SEC-02：MCP 能力包安装前展示的执行面（不落盘、不启动进程） */
+export interface CapabilityInstallPreview {
+  id: string;
+  version: string;
+  kind: CapabilityKind;
+  name: string;
+  description: string;
+  permissions: CapabilityPermission[];
+  coreVersion?: string;
+  dependencies: CapabilityManifest['dependencies'];
+  signatureStatus: CapabilitySignatureViewStatus;
+  signatureKeyId?: string;
+  /** ZIP 字节的 sha256；安装时作为显式确认凭据回传 */
+  fingerprint: string;
+  /** 高风险类型（mcp/skill）必须携带匹配的 fingerprint 才能安装 */
+  requiresConfirmation: boolean;
+  payloadFiles: string[];
+  mcp?: {
+    transport: 'stdio' | 'http';
+    command?: string;
+    args: string[];
+    env: CapabilityPreviewSecretEntry[];
+    url?: string;
+    headers: CapabilityPreviewSecretEntry[];
+  };
+}
+
 /** 每种 kind 必需权限（安装侧校验 permissions 覆盖） */
 export const CAPABILITY_REQUIRED_PERMISSION: Record<CapabilityKind, CapabilityPermission> = {
   skill: 'skill:install',

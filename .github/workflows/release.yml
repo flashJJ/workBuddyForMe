@@ -16,8 +16,39 @@ permissions:
   contents: write
 
 jobs:
+  preflight:
+    name: 发布前置：同 SHA CI 必须成功
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: 标签发布必须存在同 SHA 的成功 CI
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA="${GITHUB_SHA}"
+          echo "检查提交 ${SHA} 的 CI 结论…"
+          # 只认 push 到 main 的 CI success：PR 的成功不替代主分支验证。
+          # 标签可能打在 CI 尚未完成的提交上；这里要求先等 main 的 CI 绿再发 tag。
+          RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&event=push&per_page=50" \
+            --jq '.workflow_runs[] | select(.head_sha == "'"${SHA}"'" and .head_branch == "main" and .status == "completed" and .conclusion == "success") | .id' 2>/dev/null || true)
+          if [ -z "${RUNS}" ]; then
+            echo "::error::同 SHA (${SHA}) 没有成功的 main CI 运行。请先在 main 上通过 CI，再打 tag；不会用红色 CI 的提交出包。"
+            gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&per_page=10" \
+              --jq '.workflow_runs[] | "  run \(.id): event=\(.event) branch=\(.head_branch) status=\(.status) conclusion=\(.conclusion)"' || true
+            exit 1
+          fi
+          echo "CI 同 SHA 通过：${RUNS}"
+      - name: 手动构建无需发布门禁
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: echo "workflow_dispatch 仅构建 artifact，不发布 Release；跳过同 SHA CI 校验。"
+
   windows:
     name: Windows NSIS 安装包
+    needs: preflight
     runs-on: windows-latest
     timeout-minutes: 60
 
@@ -37,6 +68,10 @@ jobs:
       - name: 安装依赖
         run: pnpm install --frozen-lockfile --prefer-offline
         timeout-minutes: 10
+
+      - name: 生产依赖审计门禁（critical/high 0 或带到期日豁免）
+        run: pnpm audit:prod
+        timeout-minutes: 5
 
       - name: 版本一致性校验（标签必须等于 root package.json version）
         if: startsWith(github.ref, 'refs/tags/')
@@ -63,8 +98,15 @@ jobs:
         # turbo 的任务命令，vitest 收到自己不识别的 --concurrency 会直接 CACError 退出。
         run: pnpm test:unit --concurrency=2
 
+      - name: 跨层自测（selftest）
+        run: pnpm selftest
+        timeout-minutes: 10
+
       - name: 构建 Web standalone
         run: pnpm build:web
+
+      - name: 包导出冒烟（生产条件子路径符号）
+        run: pnpm check:exports
 
       - name: 构建桌面壳主进程/preload
         run: pnpm --filter @wbfm/desktop build

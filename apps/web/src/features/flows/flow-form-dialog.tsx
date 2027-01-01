@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { WorkflowCreateInput } from '@wbfm/shared/schemas';
+import { useDirtyFormGuard } from '@/lib/hooks/use-dirty-form-guard';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 interface FlowFormDialogProps {
@@ -30,14 +31,22 @@ export function FlowFormDialog({ open, initial, title, onSubmit, onClose }: Flow
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const { captureBaseline, handleOpenChange, requestClose } = useDirtyFormGuard({
+    open,
+    value: { name, description },
+    onOpenChange: (next) => {
+      if (!next) onClose();
+    },
+  });
 
   React.useEffect(() => {
-    if (open) {
-      setName(initial?.name ?? '');
-      setDescription(initial?.description ?? '');
-      setError(null);
-    }
-  }, [open, initial]);
+    if (!open) return;
+    const next = { name: initial?.name ?? '', description: initial?.description ?? '' };
+    setName(next.name);
+    setDescription(next.description);
+    setError(null);
+    captureBaseline(next);
+  }, [open, initial, captureBaseline]);
 
   const submit = () => {
     if (!name.trim()) {
@@ -48,7 +57,7 @@ export function FlowFormDialog({ open, initial, title, onSubmit, onClose }: Flow
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -76,7 +85,7 @@ export function FlowFormDialog({ open, initial, title, onSubmit, onClose }: Flow
           </FormField>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={requestClose}>
             {t('common.actions.cancel')}
           </Button>
           <Button onClick={submit}>{t('common.actions.save')}</Button>

@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/common/toast';
 import { ApiClientError } from '@/lib/api/client';
 import { useKnowledgeMutations, type KnowledgeBaseBody } from '@/lib/hooks/knowledge';
+import { useDirtyFormGuard } from '@/lib/hooks/use-dirty-form-guard';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 interface Props {
@@ -44,14 +45,27 @@ export function KnowledgeBaseFormDialog({ open, onOpenChange, knowledgeBase }: P
   const [chunkSize, setChunkSize] = React.useState(String(DEFAULT_CHUNK_SIZE));
   const [chunkOverlap, setChunkOverlap] = React.useState(String(DEFAULT_CHUNK_OVERLAP));
   const [submitting, setSubmitting] = React.useState(false);
+  const { captureBaseline, handleOpenChange, requestClose, closeWithoutGuard } =
+    useDirtyFormGuard({
+      open,
+      value: { name, description, chunkSize, chunkOverlap },
+      onOpenChange,
+    });
 
   React.useEffect(() => {
     if (!open) return;
-    setName(knowledgeBase?.name ?? '');
-    setDescription(knowledgeBase?.description ?? '');
-    setChunkSize(String(knowledgeBase?.chunkSize ?? DEFAULT_CHUNK_SIZE));
-    setChunkOverlap(String(knowledgeBase?.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP));
-  }, [open, knowledgeBase]);
+    const next = {
+      name: knowledgeBase?.name ?? '',
+      description: knowledgeBase?.description ?? '',
+      chunkSize: String(knowledgeBase?.chunkSize ?? DEFAULT_CHUNK_SIZE),
+      chunkOverlap: String(knowledgeBase?.chunkOverlap ?? DEFAULT_CHUNK_OVERLAP),
+    };
+    setName(next.name);
+    setDescription(next.description);
+    setChunkSize(next.chunkSize);
+    setChunkOverlap(next.chunkOverlap);
+    captureBaseline(next);
+  }, [open, knowledgeBase, captureBaseline]);
 
   const buildBody = (): KnowledgeBaseBody => ({
     name: name.trim(),
@@ -81,7 +95,7 @@ export function KnowledgeBaseFormDialog({ open, onOpenChange, knowledgeBase }: P
         await mutations.create.mutateAsync(buildBody());
         toast.success(t('knowledge.form.created'));
       }
-      onOpenChange(false);
+      closeWithoutGuard();
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : t('toast.saveFailed'));
     } finally {
@@ -90,7 +104,7 @@ export function KnowledgeBaseFormDialog({ open, onOpenChange, knowledgeBase }: P
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{isEdit ? t('knowledge.form.editTitle') : t('knowledge.form.createTitle')}</DialogTitle>
@@ -156,7 +170,7 @@ export function KnowledgeBaseFormDialog({ open, onOpenChange, knowledgeBase }: P
             {t('knowledge.form.paramsHint', { min: MIN_CHUNK_SIZE, max: MAX_CHUNK_SIZE })}
           </p>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={requestClose}>
               {t('common.actions.cancel')}
             </Button>
             <Button type="submit" disabled={submitting}>

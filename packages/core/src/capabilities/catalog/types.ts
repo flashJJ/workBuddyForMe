@@ -1,5 +1,6 @@
 import type {
   CapabilityCatalogEntry,
+  CapabilityInstallPreview,
   CapabilityKind,
   CapabilityStatus,
   CapabilityView,
@@ -41,10 +42,14 @@ export interface CapabilityCatalogInstallResult {
   capability: CapabilityView;
 }
 
-/** 目录安装所需的最小能力服务接口（list / install / sample） */
+/** 目录安装所需的最小能力服务接口（list / preview / install / sample） */
 export interface CapabilityInstallTarget {
   list(): CapabilityView[];
-  install(buffer: Uint8Array): CapabilityView;
+  install(
+    buffer: Uint8Array,
+    options?: { enable?: boolean; confirmedFingerprint?: string; source?: string },
+  ): CapabilityView;
+  preview(buffer: Uint8Array): CapabilityInstallPreview;
   sample(kind?: CapabilityKind): Uint8Array;
 }
 

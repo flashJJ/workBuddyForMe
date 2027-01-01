@@ -166,8 +166,11 @@ describe('prop-pack 安装链路（v4.3 M3）', () => {
   it('样例道具包可安装、停用、启用与卸载', () => {
     const installed = service.install(service.sample('prop-pack'));
     expect(installed.kind).toBe('prop-pack');
-    expect(installed.status).toBe('enabled');
-    expect(installed.effectRef).toBe('com.example.sample.prop-pack');
+    expect(installed.status).toBe('disabled');
+    expect(installed.effectRef).toBeNull();
+    const enabled = service.enable(installed.id);
+    expect(enabled.status).toBe('enabled');
+    expect(enabled.effectRef).toBe('com.example.sample.prop-pack');
 
     expect(service.disable(installed.id).status).toBe('disabled');
     expect(service.enable(installed.id).status).toBe('enabled');

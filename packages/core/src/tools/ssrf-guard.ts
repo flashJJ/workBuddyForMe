@@ -13,6 +13,12 @@ export class SsrfBlockedError extends Error {
   }
 }
 
+/** 已通过校验、可交给连接层 lookup 的地址 */
+export interface ResolvedHost {
+  address: string;
+  family: 4 | 6;
+}
+
 /**
  * v4.11 P0：验收夹具专用放行开关。
  * 只有测试/验收进程（scripts/acceptance）会设置；生产不设置时行为完全不变。
@@ -144,7 +150,10 @@ function isBlockedIpv4(ip: string): IpCheckResult {
  * URL 静态校验：协议白名单 + 主机名为 IP 字面量时直接判定。
  * 主机名为域名时，调用方需再走 resolveAndAssertHost 做 DNS 校验。
  */
-export function assertSafeUrlLiteral(urlString: string): URL {
+export function assertSafeUrlLiteral(
+  urlString: string,
+  options: { allowPrivate?: boolean } = {},
+): URL {
   let url: URL;
   try {
     url = new URL(urlString);
@@ -154,7 +163,7 @@ export function assertSafeUrlLiteral(urlString: string): URL {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new SsrfBlockedError(`仅允许 http/https 协议：${url.protocol}`);
   }
-  if (isPrivateFetchAllowed()) return url;
+  if (options.allowPrivate ?? isPrivateFetchAllowed()) return url;
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const ipCheck = isBlockedIp(host);
   // 字面量能被解析为合法 IP 且未拦截才放行；解析失败说明是域名，交给 DNS 阶段
@@ -164,13 +173,37 @@ export function assertSafeUrlLiteral(urlString: string): URL {
   return url;
 }
 
-/** DNS 解析域名并断言所有解析结果均为公网地址（防 DNS rebinding 的解析时校验） */
-export async function resolveAndAssertHost(hostname: string): Promise<void> {
-  if (isPrivateFetchAllowed()) return;
-  const records = await dns.lookup(hostname, { all: true });
-  if (records.length === 0) throw new SsrfBlockedError(`域名解析无结果：${hostname}`);
-  for (const record of records) {
-    const check = isBlockedIp(record.address);
-    if (check.blocked) throw new SsrfBlockedError(check.reason ?? `域名解析到内网地址：${record.address}`);
+/**
+ * DNS 解析域名并断言所有解析结果均为公网地址。
+ * v7.70 SEC-05：返回已校验的地址列表，供连接层 lookup 固定使用；
+ * 仅做预检的调用方可忽略返回值，但真正连接必须走 createPinnedFetch。
+ */
+export async function resolveAndAssertHost(
+  hostname: string,
+  options: { allowPrivate?: boolean } = {},
+): Promise<ResolvedHost[]> {
+  const allowPrivate = options.allowPrivate ?? isPrivateFetchAllowed();
+  let records: Array<{ address: string; family: number }>;
+  try {
+    records = await dns.lookup(hostname, { all: true });
+  } catch {
+    if (allowPrivate) return [];
+    throw new SsrfBlockedError(`域名解析失败：${hostname}`);
   }
+  if (records.length === 0) {
+    if (allowPrivate) return [];
+    throw new SsrfBlockedError(`域名解析无结果：${hostname}`);
+  }
+  if (!allowPrivate) {
+    for (const record of records) {
+      const check = isBlockedIp(record.address);
+      if (check.blocked) {
+        throw new SsrfBlockedError(check.reason ?? `域名解析到内网地址：${record.address}`);
+      }
+    }
+  }
+  return records.map((record) => ({
+    address: record.address,
+    family: record.family === 6 ? 6 : 4,
+  }));
 }

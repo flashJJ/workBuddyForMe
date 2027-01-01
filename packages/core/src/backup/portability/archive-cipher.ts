@@ -6,6 +6,7 @@
  * 密码不落盘、不入库、不写日志。
  */
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+import fs from 'node:fs';
 import { ApiError } from '@wbfm/shared/errors';
 
 const MAGIC = Buffer.from('WBFM-ENC1', 'ascii');
@@ -51,8 +52,13 @@ function invalidArchiveError(): ApiError {
   return new ApiError('BACKUP_PASSWORD_INVALID', '密码错误或归档已损坏');
 }
 
-/** 用口令封装明文归档（返回 WBFM-ENC1 容器） */
-export function sealArchive(plain: Buffer, password: string): Buffer {
+function buildHeader(): {
+  header: EncryptionHeader;
+  headerJson: Buffer;
+  lengthPrefix: Buffer;
+  salt: Buffer;
+  iv: Buffer;
+} {
   const salt = randomBytes(SALT_LENGTH);
   const iv = randomBytes(IV_LENGTH);
   const header: EncryptionHeader = {
@@ -67,11 +73,66 @@ export function sealArchive(plain: Buffer, password: string): Buffer {
   const headerJson = Buffer.from(JSON.stringify(header), 'utf-8');
   const lengthPrefix = Buffer.alloc(HEADER_LENGTH_BYTES);
   lengthPrefix.writeUInt32BE(headerJson.length, 0);
+  return { header, headerJson, lengthPrefix, salt, iv };
+}
 
+/** 用口令封装明文归档（返回 WBFM-ENC1 容器） */
+export function sealArchive(plain: Buffer, password: string): Buffer {
+  const { header, headerJson, lengthPrefix, salt, iv } = buildHeader();
   const key = deriveKey(password, salt, header);
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   const ciphertext = Buffer.concat([cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
   return Buffer.concat([MAGIC, lengthPrefix, headerJson, ciphertext]);
+}
+
+/**
+ * v7.70 REL-06：流式加密到文件，避免把 tar.gz 明文/密文同时保留在内存。
+ * 输出与 sealArchive 完全同格式（WBFM-ENC1），openArchive 可直接读取。
+ */
+export async function sealArchiveToFile(
+  plainPath: string,
+  outputPath: string,
+  password: string,
+): Promise<number> {
+  const { header, headerJson, lengthPrefix, salt, iv } = buildHeader();
+  const key = deriveKey(password, salt, header);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  await new Promise<void>((resolve, reject) => {
+    const source = fs.createReadStream(plainPath);
+    const out = fs.createWriteStream(outputPath);
+    let settled = false;
+    const fail = (error: Error): void => {
+      if (settled) return;
+      settled = true;
+      source.destroy();
+      cipher.destroy();
+      out.destroy();
+      reject(error);
+    };
+    source.on('error', fail);
+    cipher.on('error', fail);
+    out.on('error', fail);
+    out.write(MAGIC);
+    out.write(lengthPrefix);
+    out.write(headerJson);
+    cipher.on('data', (chunk: Buffer) => {
+      if (!out.write(chunk)) {
+        cipher.pause();
+        out.once('drain', () => cipher.resume());
+      }
+    });
+    cipher.on('end', () => {
+      if (settled) return;
+      out.end(cipher.getAuthTag(), () => {
+        if (!settled) {
+          settled = true;
+          resolve();
+        }
+      });
+    });
+    source.pipe(cipher);
+  });
+  return fs.statSync(outputPath).size;
 }
 
 /**

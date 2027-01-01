@@ -11,6 +11,46 @@ interface SearxngItem {
   publishedDate?: unknown;
 }
 
+export interface SearxngRequestOptions {
+  /** 每一跳（含重定向目标）的 URL 校验；由 core 注入 SSRF 守卫 */
+  validateUrl?: (url: string) => Promise<void> | void;
+  /** v7.70 SEC-05：由 core 注入的连接级 DNS pin fetch（默认全局 fetch） */
+  fetchImpl?: typeof fetch;
+  /** 最大重定向跳数（默认 3） */
+  maxRedirects?: number;
+  /** 响应体字节上限（默认 8MB） */
+  maxResponseBytes?: number;
+}
+
+const DEFAULT_MAX_REDIRECTS = 3;
+const DEFAULT_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+
+/** 有界读取文本：搜索响应只用于取最多 8 条结果，不能无上限吞入内存。 */
+async function readTextBounded(response: Response, maxBytes: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => { /* 忽略取消失败 */ });
+      throw new SearchError(
+        'invalid_response',
+        `搜索服务响应超过 ${Math.round(maxBytes / 1024 / 1024)}MB 上限，已中止读取`,
+      );
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder('utf-8').decode(merged);
+}
+
 function buildSearchUrl(endpoint: string, input: WebSearchInput): string {
   const url = new URL(endpoint);
   if (!url.pathname.endsWith('/search')) {
@@ -97,23 +137,50 @@ function htmlPageError(status: number): SearchError {
  * v2.17：SearXNG 搜索适配器（自建实例，JSON 输出，无 API Key）。
  * endpoint 由 core 侧先做协议/私网校验；这里只负责请求与结果映射。
  */
-export function createSearxngProvider(endpoint: string, timeoutMs: number): SearchProvider {
+export function createSearxngProvider(
+  endpoint: string,
+  timeoutMs: number,
+  options: SearxngRequestOptions = {},
+): SearchProvider {
+  const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+  const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
+  const outboundFetch = options.fetchImpl ?? fetch;
   async function request(input: WebSearchInput, signal?: AbortSignal): Promise<WebSearchResponse> {
     const linked = withTimeout(signal, timeoutMs);
     try {
-      const response = await fetch(buildSearchUrl(endpoint, input), {
-        headers: { Accept: 'application/json' },
-        signal: linked.signal,
-      });
+      // v7.70 SEC-04：手动逐跳跟随重定向并复检 SSRF，不再让 undici 自动跳到内网；
+      // 响应体使用有界读取，避免超大响应耗尽内存。
+      let current = new URL(buildSearchUrl(endpoint, input));
+      let response: Response | undefined;
+      for (let hop = 0; hop <= maxRedirects; hop += 1) {
+        if (options.validateUrl) await options.validateUrl(current.toString());
+        const res = await outboundFetch(current.toString(), {
+          headers: { Accept: 'application/json' },
+          signal: linked.signal,
+          redirect: 'manual',
+        });
+        if (res.status >= 300 && res.status < 400) {
+          if (hop === maxRedirects) {
+            throw new SearchError('blocked', `搜索服务重定向超过 ${maxRedirects} 跳，已拒绝`);
+          }
+          const location = res.headers.get('location');
+          if (!location) throw new SearchError('blocked', '搜索服务重定向缺少 Location，已拒绝');
+          current = new URL(location, current);
+          continue;
+        }
+        response = res;
+        break;
+      }
+      if (!response) throw new SearchError('unreachable', '搜索服务未返回响应');
       if (!response.ok) {
-        const raw = await response.text().catch(() => '');
+        const raw = await readTextBounded(response, maxResponseBytes).catch(() => '');
         const htmlPage = looksLikeHtml(response, raw);
         // 网页错误页不把 HTML 拼进提示，只保留状态码与可执行建议
         throw statusError(response.status, htmlPage ? '' : raw.slice(0, 200), htmlPage);
       }
       // 不用 response.json()：公共实例常以 200 返回反爬挑战页，
       // 原生报错是「Unexpected token '<' ... is not valid JSON」，对用户毫无指导意义
-      const raw = await response.text().catch(() => '');
+      const raw = await readTextBounded(response, maxResponseBytes);
       let payload: { results?: unknown; unresponsive_engines?: unknown };
       try {
         payload = JSON.parse(raw) as { results?: unknown; unresponsive_engines?: unknown };

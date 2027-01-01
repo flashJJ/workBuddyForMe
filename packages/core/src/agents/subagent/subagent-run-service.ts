@@ -170,6 +170,15 @@ export function createSubagentRunService(deps: SubagentRunServiceDeps) {
       const entry = pending.get(id);
       // v7.10 Task 5：取消推进统一 runControl 代际并使在途票据/redeem 失效
       if (entry) cancelSubagentPending(deps, id, entry);
+      else {
+        // v7.70 REL-04：无内存句柄但 DB 仍非终态（通常是上一进程遗留）——
+        // 取消接口必须能收敛，而不是原样返回幽灵记录。
+        repo.finish(id, {
+          status: 'cancelled',
+          errorCode: 'INTERRUPTED',
+          errorMessage: '运行已中断（无活动句柄）',
+        });
+      }
       return repo.get(id) ?? run;
     },
 

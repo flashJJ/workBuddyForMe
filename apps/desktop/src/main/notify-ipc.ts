@@ -31,6 +31,8 @@ type NotificationCtor = (init: { title: string; body: string }) => NotificationL
 interface NotifyIpcOptions {
   /** v5.9：点击通知时聚焦主窗（由主进程注入，渲染端不感知） */
   onClick?: () => void;
+  /** v7.70 SEC-08：仅允许主窗/桌宠/私聊窗触发通知 */
+  fromSender?: (sender: unknown) => boolean;
 }
 
 const defaultCtor: NotificationCtor = (init) => new Notification(init);
@@ -55,7 +57,9 @@ export function registerNotifyIpc(
   ctor: NotificationCtor = defaultCtor,
   options: NotifyIpcOptions = {},
 ): void {
-  ipc.handle('notify:show', (_event, raw) => {
+  ipc.handle('notify:show', (event, raw) => {
+    const sender = (event as { sender?: unknown } | null | undefined)?.sender;
+    if (options.fromSender && !options.fromSender(sender)) return;
     const payload = normalizeNotifyPayload(raw);
     if (!payload) return;
     try {

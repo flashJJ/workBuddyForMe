@@ -75,6 +75,21 @@ export function createSubagentRunRepository(db: DatabaseInstance) {
       );
     },
 
+    /**
+     * v7.70 REL-04：启动收敛——上一进程遗留的 queued/running 没有内存句柄，
+     * 统一收敛为 cancelled(INTERRUPTED) 并写 ended_at，避免幽灵运行。
+     */
+    interruptPending(): number {
+      return db
+        .prepare(
+          `UPDATE subagent_runs
+              SET status = 'cancelled', error_code = 'INTERRUPTED',
+                  error_message = '应用重启，运行中断', ended_at = ?
+            WHERE status IN ('queued', 'running')`,
+        )
+        .run(nowIso()).changes;
+    },
+
     /** 终态收敛：只写一次（重复调用以最后一次为准，避免并发竞态丢字段） */
     finish(
       id: string,
@@ -109,4 +124,3 @@ export function createSubagentRunRepository(db: DatabaseInstance) {
     },
   };
 }
-

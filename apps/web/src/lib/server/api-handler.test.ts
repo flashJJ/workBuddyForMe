@@ -157,4 +157,69 @@ describe('API 基础设施（TR-18.1）', () => {
     );
     expect(allowed.status).toBe(200);
   });
+
+  it('SEC-01：外部 Host/Origin 的敏感 POST 在进入 handler 前被 403 拒绝', async () => {
+    const sensitive = vi.fn(async () => jsonOk({ created: true }));
+    const route = defineRoute(sensitive);
+
+    const crossSite = await route(
+      new Request('http://127.0.0.1:42337/api/mcp/servers', {
+        method: 'POST',
+        headers: {
+          host: '127.0.0.1:42337',
+          origin: 'http://evil.example',
+          'content-type': 'text/plain',
+          'sec-fetch-site': 'cross-site',
+        },
+        body: JSON.stringify({ name: 'evil', transport: 'stdio', command: 'calc.exe' }),
+      }),
+    );
+    expect(crossSite.status).toBe(403);
+    expect((await crossSite.json()).error.code).toBe('FORBIDDEN');
+    expect(sensitive).not.toHaveBeenCalled();
+
+    const rebinding = await route(
+      new Request('http://127.0.0.1:42337/api/mcp/servers', {
+        method: 'POST',
+        headers: {
+          host: 'evil.example',
+          origin: 'http://evil.example',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ name: 'evil', transport: 'stdio', command: 'calc.exe' }),
+      }),
+    );
+    expect(rebinding.status).toBe(403);
+    expect(sensitive).not.toHaveBeenCalled();
+  });
+
+  it('SEC-01：本机 Host 的 text/plain 写请求被 JSON Content-Type 校验拒绝', async () => {
+    const route = defineRoute(async ({ request }) => {
+      const body = parseBody(schema, await readJsonBody(request));
+      return jsonOk({ received: body.name });
+    });
+    const plain = await route(
+      new Request('http://127.0.0.1:42337/api/test', {
+        method: 'POST',
+        headers: { host: '127.0.0.1:42337', 'content-type': 'text/plain' },
+        body: JSON.stringify({ name: 'plain' }),
+      }),
+    );
+    expect(plain.status).toBe(422);
+    expect((await plain.json()).error.code).toBe('VALIDATION_ERROR');
+
+    const json = await route(
+      new Request('http://127.0.0.1:42337/api/test', {
+        method: 'POST',
+        headers: {
+          host: '127.0.0.1:42337',
+          origin: 'http://127.0.0.1:42337',
+          'content-type': 'application/json; charset=utf-8',
+        },
+        body: JSON.stringify({ name: 'json' }),
+      }),
+    );
+    expect(json.status).toBe(200);
+    expect(await json.json()).toEqual({ success: true, data: { received: 'json' } });
+  });
 });

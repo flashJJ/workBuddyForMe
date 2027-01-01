@@ -4,9 +4,10 @@ import type {
   VoiceCloudCredentialsView,
 } from '@wbfm/shared/schemas';
 import { maskSecret, type SecretCipher } from '../../secrets/cipher';
+import { VOICE_CLOUD_CREDENTIALS_SETTINGS_KEY } from '../../secrets/protected-stores';
 
-/** 在线 TTS 凭据存 settings_kv 的独立键，密文落盘；不进入 VoiceSettings */
-const STORAGE_KEY = 'voice-cloud-credentials';
+/** 在线 TTS 凭据存 settings_kv 的独立键，密文落盘；不进入 VoiceSettings（键名单源见 protected-stores） */
+const STORAGE_KEY = VOICE_CLOUD_CREDENTIALS_SETTINGS_KEY;
 
 interface StoredCloudCredentials {
   secretId?: string;

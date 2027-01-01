@@ -75,6 +75,11 @@ describe('v7.71 U6-2：统一内容包能力与降级', () => {
     expect(installed).toMatchObject({
       id: 'com.example.sample.content-pack',
       kind: 'content-pack',
+      status: 'disabled',
+      effectRef: null,
+    });
+    const enabled = service.enable(installed.id);
+    expect(enabled).toMatchObject({
       status: 'enabled',
       effectRef: 'com.example.sample.content-pack',
     });
@@ -95,13 +100,19 @@ describe('v7.71 U6-2：统一内容包能力与降级', () => {
   });
 
   it('伪造未登记动作与越权桌面能力默认拒绝，且不留下半启用包', () => {
-    expect(() => service.install(contentPackZip(contentPayload({ actions: ['vrma:forged'] }))))
-      .toThrow(/未登记的动作资产：vrma:forged/);
+    const forged = service.install(contentPackZip(contentPayload({ actions: ['vrma:forged'] })));
+    expect(() => service.enable(forged.id)).toThrow(/未登记的动作资产：vrma:forged/);
+    expect(service.list().find((item) => item.id === forged.id)).toMatchObject({
+      status: 'disabled',
+      effectRef: null,
+    });
+    service.uninstall(forged.id);
     expect(service.list()).toEqual([]);
     expect(existsSync(join(capabilitiesRoot, 'com.test.content-pack'))).toBe(false);
 
-    expect(() => service.install(contentPackZip(contentPayload({ requires: ['desktop-write'] }))))
-      .toThrow(/不允许声明桌面能力：desktop-write/);
+    const desktop = service.install(contentPackZip(contentPayload({ requires: ['desktop-write'] })));
+    expect(() => service.enable(desktop.id)).toThrow(/不允许声明桌面能力：desktop-write/);
+    service.uninstall(desktop.id);
     expect(service.list()).toEqual([]);
 
     expect(() =>
@@ -118,6 +129,7 @@ describe('v7.71 U6-2：统一内容包能力与降级', () => {
     const installed = service.install(
       contentPackZip(contentPayload({ actions: [canonical], requires: ['body', 'prop'] })),
     );
+    service.enable(installed.id);
     expect(service.health().packs[0]).toMatchObject({ id: installed.id, status: 'ok', issues: [] });
 
     const upgraded = service.upgrade(
@@ -145,6 +157,7 @@ describe('v7.71 U6-2：统一内容包能力与降级', () => {
         id: 'com.test.content-pack-missing', version: '1.0.0',
       }),
     );
+    service.enable(missing.id);
     motions.delete(asset.id);
     const report = service.health();
     const pack = report.packs.find((item) => item.id === missing.id)!;
@@ -164,7 +177,7 @@ describe('v7.71 U6-2：统一内容包能力与降级', () => {
     settings.capabilityTrustedKeys = [trustedKey('local-test', publicKeyPem)];
     expect(() => service.install(contentPackZip(contentPayload()))).toThrow(/签名策略要求有效签名/);
     const installed = service.install(signedPack(contentPayload(), privateKey, 'local-test'));
-    expect(installed.status).toBe('enabled');
+    expect(installed.status).toBe('disabled');
     expect(installed.signatureStatus).toBe('valid');
     expect(parseCapabilityZip(signedPack(contentPayload(), privateKey, 'local-test')).manifest.kind)
       .toBe('content-pack');
@@ -172,6 +185,7 @@ describe('v7.71 U6-2：统一内容包能力与降级', () => {
 
   it('升级失败回滚旧声明并保留旧版本可用', () => {
     const installed = service.install(contentPackZip(contentPayload()));
+    service.enable(installed.id);
     const before = readFileSync(
       join(capabilitiesRoot, installed.id, 'payload/content-pack.json'),
       'utf8',

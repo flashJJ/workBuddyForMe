@@ -158,4 +158,24 @@ describe('awareness-ipc（v2.0 M3 系统事件感知，默认关 + 显式武装�
     expect(timers.count()).toBe(0);
     expect(removeHandler).toHaveBeenCalledWith('awareness:set-enabled');
   });
+
+  it('SEC-08：仅主窗发送方可武装/解除系统事件感知', async () => {
+    const pm = fakePowerMonitor();
+    const timers = fakeTimers();
+    const handlers = new Map<string, (...args: unknown[]) => unknown>();
+    registerAwarenessIpc({
+      ipc: {
+        handle: (channel, listener) => handlers.set(channel, listener),
+        removeHandler: vi.fn(),
+      },
+      powerMonitor: pm,
+      broadcast: vi.fn(),
+      timers,
+      fromSender: (sender) => sender === 'main',
+    });
+    await handlers.get('awareness:set-enabled')?.({ sender: 'stranger' }, true);
+    expect(pm.registered.size).toBe(0);
+    await handlers.get('awareness:set-enabled')?.({ sender: 'main' }, true);
+    expect(pm.registered.size).toBe(4);
+  });
 });

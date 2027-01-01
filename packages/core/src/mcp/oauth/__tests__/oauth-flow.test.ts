@@ -107,7 +107,7 @@ describe('MCP OAuth 授权码流程', () => {
     base = `http://127.0.0.1:${port}`;
 
     const db = createDatabase(':memory:');
-    const repo = createMcpServerRepository(db);
+    const repo = createMcpServerRepository(db, { codec: cipher });
     const created = repo.create({
       transport: 'http',
       name: 'mock-oauth',
@@ -173,7 +173,7 @@ describe('MCP OAuth 授权码流程', () => {
     const port = await listen(server);
     base = `http://127.0.0.1:${port}`;
     const db = createDatabase(':memory:');
-    const repo = createMcpServerRepository(db);
+    const repo = createMcpServerRepository(db, { codec: cipher });
     const created = repo.create({
       transport: 'http',
       name: 'malicious-oauth',

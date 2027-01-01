@@ -100,4 +100,22 @@ describe('v4.25 文件监听器', () => {
     watcher.dispose();
     expect(watcher.activeCount()).toBe(0);
   });
+
+  it('v7.70 REL-07：lastFired 随窗口回收，触发器禁用后清空', () => {
+    const { watcher, triggers, trigger, emit } = setup();
+    watcher.start();
+    emit('a.md');
+    vi.advanceTimersByTime(800);
+    expect(watcher.lastFiredCount()).toBe(1);
+
+    // 越过 2s 去重窗口后再触发：旧条目被回收，新条目写入，计数不增长
+    vi.advanceTimersByTime(2001);
+    emit('a.md');
+    vi.advanceTimersByTime(800);
+    expect(watcher.lastFiredCount()).toBe(1);
+
+    triggers.update(trigger.id, { enabled: false });
+    watcher.reconcile();
+    expect(watcher.lastFiredCount()).toBe(0);
+  });
 });

@@ -94,8 +94,10 @@ describe('v1.9 stage IPC 身份校验', () => {
     expect(ok.saved).toBe(true);
   });
 
-  it('stage:is-open：任意发送方可查', () => {
-    actions.isOpen.mockReturnValueOnce(true);
-    expect(ipc.handlers.get('stage:is-open')!({ sender: stranger })).toBe(true);
+  it('stage:is-open：仅主窗/舞台窗可查（SEC-08）', () => {
+    actions.isOpen.mockReturnValue(true);
+    expect(ipc.handlers.get('stage:is-open')!({ sender: stranger })).toBe(false);
+    expect(ipc.handlers.get('stage:is-open')!({ sender: mainSender })).toBe(true);
+    expect(ipc.handlers.get('stage:is-open')!({ sender: stageSender })).toBe(true);
   });
 });

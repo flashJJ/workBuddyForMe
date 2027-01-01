@@ -41,7 +41,11 @@ function mapItem(item: BraveItem): WebSearchResult | null {
 }
 
 /** v2.24：Brave Web Search 适配器（X-Subscription-Token） */
-export function createBraveProvider(apiKey: string, timeoutMs: number): SearchProvider {
+export function createBraveProvider(
+  apiKey: string,
+  timeoutMs: number,
+  fetchImpl: typeof fetch = fetch,
+): SearchProvider {
   async function request(input: WebSearchInput, signal?: AbortSignal): Promise<WebSearchResponse> {
     const linked = withTimeout(signal, timeoutMs);
     try {
@@ -49,7 +53,7 @@ export function createBraveProvider(apiKey: string, timeoutMs: number): SearchPr
       url.searchParams.set('q', input.query);
       url.searchParams.set('count', String(Math.max(1, Math.min(8, input.maxResults ?? 5))));
       if (input.locale) url.searchParams.set('search_lang', input.locale);
-      const response = await fetch(url.toString(), {
+      const response = await fetchImpl(url.toString(), {
         headers: {
           Accept: 'application/json',
           'X-Subscription-Token': apiKey,

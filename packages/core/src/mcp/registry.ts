@@ -5,6 +5,7 @@ import type { DatabaseInstance } from '@wbfm/database';
 import {
   createMcpServerRepository,
   type McpServerCreateFields,
+  type McpSecretCodec,
   type McpServerRepository,
   type McpServerUpdateFields,
 } from '@wbfm/database';
@@ -66,6 +67,8 @@ export interface McpRegistry {
 }
 
 export interface McpRegistryOptions {
+  /** v7.70 SEC-07：MCP env/headers 加密编解码（必填，禁止明文落库） */
+  cipher: McpSecretCodec;
   /** 测试注入：替换真实子进程客户端 */
   clientFactory?: (config: McpServerConfig, hooks: {
     onToolsChanged: () => void;
@@ -77,9 +80,11 @@ export interface McpRegistryOptions {
 
 export function createMcpRegistry(
   db: DatabaseInstance,
-  options: McpRegistryOptions = {},
+  options: McpRegistryOptions,
 ): McpRegistry {
-  const repo: McpServerRepository = createMcpServerRepository(db);
+  const repo: McpServerRepository = createMcpServerRepository(db, { codec: options.cipher });
+  // SEC-07：历史明文行在启动时迁移为密文；加密能力不可用/坏 JSON 行保持原样
+  repo.migratePlaintextSecrets();
   const entries = new Map<string, RegistryEntry>();
   const factory =
     options.clientFactory ??
@@ -125,10 +130,13 @@ export function createMcpRegistry(
 
     removeServer(id) {
       const current = repo.get(id);
-      if (!repo.remove(id)) throw ApiError.notFound('MCP 服务器', id);
-      options.oauth?.clear(id);
-      // v7.55：清理助手工具、全局默认 MCP/工具名与项目允许工具引用
-      if (current) purgeMcpServerReferences(db, current.name);
+      // v7.70 ARC-01：删除与引用清理同事务，失败时回滚实体行。
+      db.transaction(() => {
+        if (!repo.remove(id)) throw ApiError.notFound('MCP 服务器', id);
+        options.oauth?.clear(id);
+        // v7.55：清理助手工具、全局默认 MCP/工具名与项目允许工具引用
+        if (current) purgeMcpServerReferences(db, current.name);
+      }).immediate();
       reconcileAll();
     },
 

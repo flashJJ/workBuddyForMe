@@ -25,6 +25,8 @@ export interface CapabilityUpgradeInput {
   expectedVersion?: string;
   /** v2.14：同版本内容变化时显式修复安装 */
   repair?: boolean;
+  /** v7.70 SEC-02：高风险类型升级前预览拿到的 ZIP sha256 */
+  confirmedFingerprint?: string;
 }
 
 export type CapabilityUpgradeDirection = 'upgrade' | 'downgrade' | 'repair';

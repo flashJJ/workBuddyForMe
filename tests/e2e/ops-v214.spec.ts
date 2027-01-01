@@ -86,11 +86,24 @@ async function installPack(
   request: APIRequestContext,
   pack: Buffer,
 ): Promise<{ id: string; version: string }> {
-  const res = await request.post('/api/capabilities/install', {
+  const preview = await request.post('/api/capabilities/preview', {
     multipart: { file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack } },
   });
+  expect(preview.status()).toBe(200);
+  const fingerprint = ((await preview.json()) as Envelope<{ fingerprint: string }>).data!.fingerprint;
+  const res = await request.post('/api/capabilities/install', {
+    multipart: {
+      file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack },
+      confirm: 'true',
+      fingerprint,
+    },
+  });
   expect(res.status()).toBe(201);
-  return ((await res.json()) as Envelope<{ id: string; version: string }>).data!;
+  const installed = ((await res.json()) as Envelope<{ id: string; version: string }>).data!;
+  // SEC-02：安装默认停用；E2E 的版本历史/升级场景需要显式启用技能
+  const enabled = await request.post(`/api/capabilities/${installed.id}/enable`);
+  expect(enabled.ok()).toBeTruthy();
+  return installed;
 }
 
 async function upgradePack(
@@ -99,7 +112,17 @@ async function upgradePack(
   pack: Buffer,
   options: { confirmDowngrade?: boolean; expectedVersion?: string; repair?: boolean } = {},
 ) {
+  const preview = await request.post('/api/capabilities/preview', {
+    multipart: {
+      file: { name: 'pack.zip', mimeType: 'application/zip', buffer: pack },
+      upgradeId: id,
+    },
+  });
+  expect(preview.status()).toBe(200);
+  const fingerprint = ((await preview.json()) as Envelope<{ fingerprint: string }>).data!.fingerprint;
   const fields: Record<string, string> = {};
+  fields.confirm = 'true';
+  fields.fingerprint = fingerprint;
   if (options.confirmDowngrade) fields.confirmDowngrade = 'true';
   if (options.expectedVersion) fields.expectedVersion = options.expectedVersion;
   if (options.repair) fields.repair = 'true';

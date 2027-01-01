@@ -87,3 +87,19 @@ export function buildVoiceProfilesView(
     },
   };
 }
+
+/**
+ * v7.70 ARC-01：删除 VRM 后清理以 `vrm:<fileRef>` 键控的角色声音卡，
+ * 避免孤儿条目继续占用 64 条上限。返回是否真的删除了条目。
+ */
+export function purgeCharacterVoiceProfile(
+  repo: SettingsRepository,
+  avatarModelId: string,
+): boolean {
+  const state = readVoiceProfilesState(repo);
+  if (!(avatarModelId in state.profiles)) return false;
+  const profiles = { ...state.profiles };
+  delete profiles[avatarModelId];
+  repo.setJson(VOICE_PROFILES_KEY, { version: 1, profiles });
+  return true;
+}

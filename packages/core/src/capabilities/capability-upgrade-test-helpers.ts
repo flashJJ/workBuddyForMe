@@ -111,6 +111,33 @@ export function createUpgradeTestContext(): UpgradeTestContext {
   };
 }
 
+/**
+ * v7.70 SEC-02：测试用“预览确认 → 安装 → 显式启用”组合。
+ * 安装本身默认停用；本 helper 只用于验证启用后的既有行为。
+ */
+export function installAndEnable(
+  service: UpgradeTestContext['service'],
+  buffer: Uint8Array,
+): ReturnType<UpgradeTestContext['service']['enable']> {
+  const preview = service.preview(buffer);
+  const installed = service.install(buffer, { confirmedFingerprint: preview.fingerprint });
+  return service.enable(installed.id);
+}
+
+/**
+ * v7.70 SEC-02：测试用“升级预览 → 显式确认 → 升级”组合（mcp/skill 升级必需）。
+ * 版本方向/降级确认等参数原样透传，预览不改变升级守卫语义。
+ */
+export function upgradeWithConfirmation(
+  service: UpgradeTestContext['service'],
+  id: string,
+  buffer: Uint8Array,
+  options: { confirmDowngrade?: boolean; expectedVersion?: string; repair?: boolean } = {},
+): ReturnType<UpgradeTestContext['service']['upgrade']> {
+  const preview = service.previewUpgrade(id, buffer);
+  return service.upgrade(id, buffer, { ...options, confirmedFingerprint: preview.fingerprint });
+}
+
 /** 只改清单版本号、payload 与 checksums 不变（用于「内容不变、只走版本前进」的升级） */
 export function bumpPackVersion(zip: Uint8Array, version: string): Uint8Array {
   const files = unzipSync(zip);

@@ -21,6 +21,12 @@ export const enSettingsBackup = {
   passwordTooShort: 'Password must be at least 8 characters',
   passwordTooLong: 'Password must be at most 128 characters',
   passwordMismatch: 'The two passwords do not match',
+  unencryptedWarning:
+    'Password protection is off: the backup contains settings, workspace data and database exports that anyone with the archive file may be able to read. Enabling password protection (AES-256-GCM) is recommended.',
+  unencryptedConfirmTitle: 'Export an unencrypted backup?',
+  unencryptedConfirmDesc:
+    'This archive has no password protection. If the device, cloud drive or transfer path is accessible to others, sensitive settings and data in the backup may be exposed.\nGo back and enable password protection, or continue if you really need an unencrypted file.',
+  unencryptedConfirmAction: 'Export unencrypted backup anyway',
   restoreTitle: 'Restore from archive',
   chooseFileAria: 'Select a backup archive (.tar.gz / .tar.gz.enc) to restore',
   restoreHint:

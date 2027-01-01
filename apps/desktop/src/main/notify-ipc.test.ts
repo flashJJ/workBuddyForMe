@@ -71,4 +71,16 @@ describe('notify-ipc（v1.7 通知兜底）', () => {
     expect(show).toHaveBeenCalledTimes(1);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it('SEC-08：仅允许的发送方可触发通知', async () => {
+    const handlers = new Map<string, (...args: unknown[]) => unknown>();
+    const ipc: IpcMainLike = { handle: (channel, listener) => handlers.set(channel, listener) };
+    const show = vi.fn();
+    const ctor = vi.fn(() => ({ show }));
+    registerNotifyIpc(ipc, ctor, { fromSender: (sender) => sender === 'main' });
+    await handlers.get('notify:show')?.({ sender: 'stranger' }, { title: 't', body: 'b' });
+    expect(ctor).not.toHaveBeenCalled();
+    await handlers.get('notify:show')?.({ sender: 'main' }, { title: 't', body: 'b' });
+    expect(show).toHaveBeenCalledTimes(1);
+  });
 });

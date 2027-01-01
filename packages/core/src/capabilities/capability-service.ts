@@ -8,6 +8,8 @@ import type {
   CapabilityView,
   CapabilityHealthReport,
   CapabilityCleanupResult,
+  CapabilityInstallPreview,
+  CapabilityManifest,
 } from '@wbfm/shared/schemas';
 import { buildSamplePack } from './samples';
 import { parseCapabilityZip } from './manifest';
@@ -31,10 +33,12 @@ import {
   assertManifestSignature,
   errorMessage,
   signatureContext,
+  type CapabilityInstallOptions,
   type CapabilityServiceDeps,
 } from './service/capability-support';
+import { buildInstallPreview } from './service/install-preview';
 
-export type { CapabilityServiceDeps };
+export type { CapabilityInstallOptions, CapabilityServiceDeps };
 
 /**
  * v2.10 能力包服务：安装（校验+落盘）、启停（effect 注册/撤销）、卸载（清理磁盘与记录）。
@@ -65,29 +69,90 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
         .map((view) => annotateCapabilityView(view, context, repo.getManifest(view.id)));
     },
 
-    /** 安装 ZIP：校验清单/校验和/签名/权限/依赖 → 落盘 → 建行 → 自动启用（失败回滚） */
-    install(buffer: Uint8Array): CapabilityView {
-      const parsed = parseCapabilityZip(buffer);
-      const { manifest, files } = parsed;
-      assertManifestSignature(manifest, signatureContext(deps));
-      const existing = repo.get(manifest.id);
-      if (existing) throw ApiError.conflict(`能力包已安装：${manifest.id}`);
+    /**
+     * v7.70 SEC-02：安装预览。解析/校验/依赖预检与安装一致，但不落盘、不启用、不启动进程。
+     * mcp 包展示 command/args/env/url/headers；skill 包校验清单并展示 payload 文件清单。
+     */
+    preview(buffer: Uint8Array): CapabilityInstallPreview {
+      const { manifest, files } = parseCapabilityZip(buffer);
+      const context = signatureContext(deps);
+      assertManifestSignature(manifest, context);
+      if (repo.get(manifest.id)) throw ApiError.conflict(`能力包已安装：${manifest.id}`);
       assertDependencies(repo, manifest);
+      return buildInstallPreview(manifest, files, buffer, context);
+    },
 
-      const dir = packDir(manifest.id);
-      if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
-      mkdirSync(dir, { recursive: true });
-      for (const [path, bytes] of Object.entries(files)) {
-        const target = join(dir, path);
-        mkdirSync(dirname(target), { recursive: true });
-        writeFileSync(target, bytes);
+    /** v7.70 SEC-02：升级预览（语义同安装预览；不替换目录、不启用、不启动进程） */
+    previewUpgrade(id: string, buffer: Uint8Array): CapabilityInstallPreview {
+      const capability = repo.get(id);
+      if (!capability) throw ApiError.notFound('能力包', id);
+      const { manifest, files } = parseCapabilityZip(buffer);
+      if (manifest.id !== id) throw ApiError.validation(`清单 id 与目标不一致：${manifest.id}`);
+      if (manifest.kind !== capability.kind) {
+        throw ApiError.validation(`升级不允许修改 kind：${capability.kind} → ${manifest.kind}`);
       }
-      repo.create({ manifest, status: 'disabled' });
+      const context = signatureContext(deps);
+      assertManifestSignature(manifest, context);
+      assertDependencies(repo, manifest);
+      return buildInstallPreview(manifest, files, buffer, context);
+    },
+
+    /**
+     * 安装 ZIP：校验清单/校验和/签名/权限/依赖 → 落盘 → 建行（默认 disabled）。
+     * v7.70 SEC-02：任何类型安装后都不自动启用；mcp/skill 还必须携带与预览一致的 ZIP 指纹。
+     * 安装成功与失败均写审计（不落包正文）。
+     */
+    install(buffer: Uint8Array, options: CapabilityInstallOptions = {}): CapabilityView {
+      let manifest: CapabilityManifest | undefined;
+      let touched = false;
       try {
-        return this.enable(manifest.id);
+        const parsed = parseCapabilityZip(buffer);
+        manifest = parsed.manifest;
+        const { files } = parsed;
+        const context = signatureContext(deps);
+        assertManifestSignature(manifest, context);
+        const preview = buildInstallPreview(manifest, files, buffer, context);
+        if (preview.requiresConfirmation && options.confirmedFingerprint !== preview.fingerprint) {
+          throw ApiError.validation('该能力包含可执行内容，安装前必须预览并显式确认');
+        }
+        if (repo.get(manifest.id)) throw ApiError.conflict(`能力包已安装：${manifest.id}`);
+        assertDependencies(repo, manifest);
+
+        const dir = packDir(manifest.id);
+        touched = true;
+        if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
+        mkdirSync(dir, { recursive: true });
+        for (const [path, bytes] of Object.entries(files)) {
+          const target = join(dir, path);
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, bytes);
+        }
+        const created = repo.create({ manifest, status: 'disabled' });
+        const view = options.enable
+          ? this.enable(manifest.id)
+          : annotateCapabilityView(created, context, manifest);
+        deps.audit?.safeAppend({
+          kind: 'capability_installed',
+          actor: 'user',
+          tool: manifest.id,
+          decision: 'allow',
+          reasonCode: 'installed',
+          outcome: `kind:${manifest.kind};version:${manifest.version};status:${view.status};signature:${view.signatureStatus ?? 'unknown'};source:${options.source ?? 'manual'}`,
+        });
+        return view;
       } catch (error) {
-        rmSync(dir, { recursive: true, force: true });
-        repo.remove(manifest.id);
+        if (touched && manifest) {
+          rmSync(packDir(manifest.id), { recursive: true, force: true });
+          if (repo.get(manifest.id)) repo.remove(manifest.id);
+        }
+        deps.audit?.safeAppend({
+          kind: 'capability_install_failed',
+          actor: 'user',
+          tool: manifest?.id ?? 'capability_pack',
+          decision: 'deny',
+          reasonCode: 'install_failed',
+          outcome: `kind:${manifest?.kind ?? 'unknown'};source:${options.source ?? 'manual'};error:${errorMessage(error).replace(/\s+/g, ' ').slice(0, 200)}`,
+        });
         throw error;
       }
     },
@@ -176,7 +241,12 @@ export function createCapabilityService(deps: CapabilityServiceDeps) {
     upgrade(
       id: string,
       buffer: Uint8Array,
-      options: { confirmDowngrade?: boolean; expectedVersion?: string; repair?: boolean } = {},
+      options: {
+        confirmDowngrade?: boolean;
+        expectedVersion?: string;
+        repair?: boolean;
+        confirmedFingerprint?: string;
+      } = {},
     ): CapabilityUpgradeResult {
       return upgradeCapability({
         id,

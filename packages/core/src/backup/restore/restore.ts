@@ -9,7 +9,11 @@ import { restoreSettings, restoreKnowledge, restoreConversationsTrack, restoreAt
 import { repairDanglingBindings } from '../../services/knowledge/lifecycle';
 import { restoreProjects } from './restore-projects';
 import { restoreTasks, type TaskTrackEntry } from '../portability/restore-tasks-track';
-import type { SkillsTrackPayload } from '../portability/restore-post-write';
+import {
+  writeAttachmentBinaries,
+  writeSkillFolders,
+  type SkillsTrackPayload,
+} from '../portability/restore-post-write';
 import { finishRestore } from '../portability/chain/restore-finish';
 // v2.34：核对与收尾合并到 restore-finish（差异只告警）
 import { chainInfoFromManifest } from '../portability/chain/chain-info';
@@ -89,6 +93,20 @@ export async function restoreBackup(
   // VRM 引用恢复后在事务外拼 warning（模型文件不在备份中，引用预期悬空）
   let restoredVrmRefs: string[] = [];
   const warnings: string[] = [];
+
+  // v7.70 REL-05：文件先于 DB 事务落盘。失败时事务尚未开始，目标库不会留下
+  // “附件行存在但文件缺失”的坏记录；若后续事务失败，仅留下可被孤儿扫描发现的文件。
+  if (tracksToRestore.includes('attachments') && binaries.length > 0) {
+    writeAttachmentBinaries(binaries);
+  }
+  let prewrittenSkills: { imported: number; skipped: number } | null = null;
+  if (tracksToRestore.includes('skills') && skillsPayload?.skills?.length) {
+    prewrittenSkills = writeSkillFolders(
+      skillsPayload,
+      manifest.tracks.skills?.entryCount ?? skillsPayload.skills.length,
+      onProgress,
+    );
+  }
 
   // --- 事务内：DB 写入 ---
   const txResult = deps.db.transaction(() => {
@@ -199,6 +217,11 @@ export async function restoreBackup(
     repairDanglingBindings(deps.db);
     return result;
   }).immediate();
+
+  if (prewrittenSkills) {
+    txResult.imported.skills += prewrittenSkills.imported;
+    txResult.skipped.skills += prewrittenSkills.skipped;
+  }
 
   // v5.11：备份含自我档案时提示需要选中对应形象，否则按当前形象读取不到
   const selfKeys = selfPayload ? restoredSelfKeys(selfPayload) : [];

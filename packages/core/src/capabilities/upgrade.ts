@@ -2,9 +2,14 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '@wbfm/shared/errors';
-import type { CapabilityManifest, CapabilityView } from '@wbfm/shared/schemas';
+import {
+  isCapabilityInstallConfirmKind,
+  type CapabilityManifest,
+  type CapabilityView,
+} from '@wbfm/shared/schemas';
 import type { CapabilityRepository } from '@wbfm/database';
 import { parseCapabilityZip } from './manifest';
+import { capabilityFingerprint } from './service/install-preview';
 import {
   disableCapabilityEffect,
   enableCapabilityEffect,
@@ -177,6 +182,12 @@ export function upgradeCapability(input: CapabilityUpgradeInput): CapabilityUpgr
     ...input,
   });
   hooks.assertSignature(manifest);
+  if (
+    isCapabilityInstallConfirmKind(manifest.kind) &&
+    input.confirmedFingerprint !== capabilityFingerprint(buffer)
+  ) {
+    throw ApiError.validation('该能力包升级包含可执行内容，升级前必须预览并显式确认');
+  }
   assertDependencies(repo, manifest);
 
   const enabledDependents = affectedDependents(repo, id, manifest.version, 'enabled');

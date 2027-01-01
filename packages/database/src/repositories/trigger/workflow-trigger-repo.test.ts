@@ -88,4 +88,30 @@ describe('workflow trigger 仓储', () => {
     expect(repo.remove(webhook.id)).toBe(true);
     expect(repo.getById(webhook.id)).toBeNull();
   });
+
+  it('主密钥轮换：枚举并写回 Webhook 密文，不触碰哈希', () => {
+    const { wf, repo } = setup();
+    const webhook = repo.create({
+      workflowId: wf.id,
+      kind: 'webhook',
+      name: '',
+      config: null,
+      secretHash: 'h',
+      secretCipher: 'c-old',
+    });
+    const noCipher = repo.create({
+      workflowId: wf.id,
+      kind: 'webhook',
+      name: '',
+      config: null,
+      secretHash: 'h2',
+    });
+    expect(repo.listSecretCiphers()).toEqual([{ id: webhook.id, secretCipher: 'c-old' }]);
+    expect(repo.setSecretCipher(webhook.id, 'c-new')).toBe(true);
+    expect(repo.getSecretCipher(webhook.id)).toBe('c-new');
+    expect(repo.getSecretHash(webhook.id)).toBe('h');
+    expect(repo.setSecretCipher(noCipher.id, 'c-new')).toBe(false);
+    expect(repo.getSecretCipher(noCipher.id)).toBeNull();
+    expect(repo.setSecretCipher('missing', 'c-new')).toBe(false);
+  });
 });

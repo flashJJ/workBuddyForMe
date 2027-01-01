@@ -8,8 +8,13 @@ import {
   buildSignedSkillPack,
   buildTestPack,
   hashOf,
+  installConfirmed,
 } from './capability-test-helpers';
-import { createUpgradeTestContext } from './capability-upgrade-test-helpers';
+import {
+  createUpgradeTestContext,
+  installAndEnable,
+  upgradeWithConfirmation,
+} from './capability-upgrade-test-helpers';
 
 type TestContext = ReturnType<typeof createUpgradeTestContext>;
 
@@ -64,12 +69,12 @@ describe('v2.12 能力包健康自检', () => {
 
   it('六类健康包：全部 ok，孤儿目录为空', () => {
     const installed = [
-      ctx.service.install(buildSamplePack('skill')),
-      ctx.service.install(mcpPack()),
-      ctx.service.install(buildSamplePack('workflow')),
-      ctx.service.install(buildSamplePack('pet-action', { motionAsset: buildFakeVrma() })),
-      ctx.service.install(buildSamplePack('event-script')),
-      ctx.service.install(buildSamplePack('report-widget')),
+      installAndEnable(ctx.service, buildSamplePack('skill')),
+      installAndEnable(ctx.service, mcpPack()),
+      installAndEnable(ctx.service, buildSamplePack('workflow')),
+      installAndEnable(ctx.service, buildSamplePack('pet-action', { motionAsset: buildFakeVrma() })),
+      installAndEnable(ctx.service, buildSamplePack('event-script')),
+      installAndEnable(ctx.service, buildSamplePack('report-widget')),
     ];
     const report = ctx.service.health();
     for (const pack of installed) {
@@ -79,12 +84,12 @@ describe('v2.12 能力包健康自检', () => {
   });
 
   it('六类 effect 缺失/状态不符都能定位到具体 kind', () => {
-    const skill = ctx.service.install(buildSamplePack('skill'));
-    const mcp = ctx.service.install(mcpPack());
-    const workflow = ctx.service.install(buildSamplePack('workflow'));
-    const pet = ctx.service.install(buildSamplePack('pet-action', { motionAsset: buildFakeVrma() }));
-    const script = ctx.service.install(buildSamplePack('event-script'));
-    const widget = ctx.service.install(buildSamplePack('report-widget'));
+    const skill = installAndEnable(ctx.service, buildSamplePack('skill'));
+    const mcp = installAndEnable(ctx.service, mcpPack());
+    const workflow = installAndEnable(ctx.service, buildSamplePack('workflow'));
+    const pet = installAndEnable(ctx.service, buildSamplePack('pet-action', { motionAsset: buildFakeVrma() }));
+    const script = installAndEnable(ctx.service, buildSamplePack('event-script'));
+    const widget = installAndEnable(ctx.service, buildSamplePack('report-widget'));
 
     rmSync(join(ctx.root, 'skills', skill.effectRef!), { recursive: true, force: true });
     ctx.removeMcpServer(mcp.effectRef!);
@@ -109,7 +114,7 @@ describe('v2.12 能力包健康自检', () => {
   });
 
   it('校验和篡改与多余 payload 文件分别报 error/warn', () => {
-    const installed = ctx.service.install(buildSamplePack('skill'));
+    const installed = installConfirmed(ctx.service, buildSamplePack('skill'));
     const packDir = join(ctx.root, 'capabilities', installed.id);
     writeFileSync(join(packDir, 'payload', 'skill.json'), '{"name":"tampered"}');
     writeFileSync(join(packDir, 'payload', 'extra.txt'), 'extra');
@@ -121,7 +126,7 @@ describe('v2.12 能力包健康自检', () => {
   });
 
   it('清单损坏报告 manifest_invalid', () => {
-    const skill = ctx.service.install(buildSamplePack('skill'));
+    const skill = installConfirmed(ctx.service, buildSamplePack('skill'));
     ctx.db
       .prepare('UPDATE capability_packs SET manifest_json = ? WHERE id = ?')
       .run('{}', skill.id);
@@ -131,7 +136,7 @@ describe('v2.12 能力包健康自检', () => {
   });
 
   it('签名被篡改报告 signature_invalid', () => {
-    const skill = ctx.service.install(buildSamplePack('skill'));
+    const skill = installConfirmed(ctx.service, buildSamplePack('skill'));
     const row = ctx.db
       .prepare('SELECT manifest_json FROM capability_packs WHERE id = ?')
       .get(skill.id) as { manifest_json: string };
@@ -146,7 +151,7 @@ describe('v2.12 能力包健康自检', () => {
   });
 
   it('未知密钥报告 signature_untrusted（warn）', () => {
-    const installed = ctx.service.install(buildSignedSkillPack(ed25519Key(), 'other-key'));
+    const installed = installConfirmed(ctx.service, buildSignedSkillPack(ed25519Key(), 'other-key'));
     const issue = findHealth(ctx.service.health(), installed.id).issues.find(
       (item) => item.code === 'signature_untrusted',
     );
@@ -154,8 +159,9 @@ describe('v2.12 能力包健康自检', () => {
   });
 
   it('依赖缺失、停用、版本不符分级正确', () => {
-    const dep = ctx.service.install(skillPack('com.test.health.dep', 'health-dep', '1.0.0'));
-    const child = ctx.service.install(
+    const dep = installAndEnable(ctx.service, skillPack('com.test.health.dep', 'health-dep', '1.0.0'));
+    const child = installAndEnable(
+      ctx.service,
       skillPack('com.test.health.child', 'health-child', '1.0.0', [
         { id: 'com.test.health.dep', version: '1.0.0' },
       ]),
@@ -165,7 +171,11 @@ describe('v2.12 能力包健康自检', () => {
     expect(disabledDep.find((item) => item.code === 'dependency_disabled')?.severity).toBe('warn');
 
     ctx.service.disable(child.id);
-    ctx.service.upgrade(dep.id, skillPack('com.test.health.dep', 'health-dep', '2.0.0'));
+    upgradeWithConfirmation(
+      ctx.service,
+      dep.id,
+      skillPack('com.test.health.dep', 'health-dep', '2.0.0'),
+    );
     const mismatch = findHealth(ctx.service.health(), child.id).issues;
     expect(mismatch.find((item) => item.code === 'dependency_version_mismatch')?.severity).toBe(
       'error',

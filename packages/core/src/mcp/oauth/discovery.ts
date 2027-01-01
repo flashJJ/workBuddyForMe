@@ -1,7 +1,12 @@
 import { ApiError } from '@wbfm/shared/errors';
 import { APP_VERSION } from '@wbfm/shared/version';
-import { isBlockedIp, assertSafeUrlLiteral, resolveAndAssertHost } from '../../tools/ssrf-guard';
+import { assertSafeUrlLiteral, resolveAndAssertHost } from '../../tools/ssrf-guard';
 import { MCP_PROTOCOL_VERSION } from '../jsonrpc';
+import {
+  createOAuthFetch,
+  isOAuthLocalAllowed,
+  oauthAllowLocalHost,
+} from './oauth-fetch';
 
 /** v2.24：MCP OAuth 发现（RFC 9470 受保护资源 → RFC 8414 授权服务器） */
 
@@ -33,27 +38,6 @@ export interface OAuthDiscoveryResult {
 
 const DISCOVERY_TIMEOUT_MS = 8_000;
 
-function normalizeHost(hostname: string): string {
-  return hostname.replace(/^\[|\]$/g, '').toLowerCase();
-}
-
-function isLoopbackHost(host: string): boolean {
-  if (host === 'localhost' || host.endsWith('.localhost')) return true;
-  if (host === '::1') return true;
-  if (/^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(host)) {
-    return host.split('.').slice(1).every((part) => Number(part) <= 255);
-  }
-  return false;
-}
-
-function isLocalHost(hostname: string): boolean {
-  const host = normalizeHost(hostname);
-  if (isLoopbackHost(host)) return true;
-  // IP 字面量命中内网段也视为本机/内网环境，允许 http 便于本地开发
-  const literal = /^[\d.]+$/.test(host) || host.includes(':');
-  return literal && isBlockedIp(host).blocked;
-}
-
 /** OAuth 端点必须 https（本机回环/本地服务器同 host 除外），并做 SSRF 解析校验 */
 async function assertOAuthEndpoint(raw: string, allowLocalHost: string | null): Promise<URL> {
   let url: URL;
@@ -62,10 +46,9 @@ async function assertOAuthEndpoint(raw: string, allowLocalHost: string | null): 
   } catch {
     throw ApiError.validation(`OAuth 端点不是合法 URL：${raw}`);
   }
-  const host = normalizeHost(url.hostname);
   // 仅当 MCP 服务器自身是本地/内网时，才放行回环或其同 host 端点；
   // 其余元数据端点一律按公网校验，防止恶意元数据把授权码/客户端密钥导向内网或云元数据。
-  const localAllowed = allowLocalHost !== null && (isLoopbackHost(host) || host === allowLocalHost);
+  const localAllowed = isOAuthLocalAllowed(url.toString(), allowLocalHost);
   if (url.protocol !== 'https:' && !localAllowed) {
     throw ApiError.validation('OAuth 端点必须使用 https（本机回环除外）');
   }
@@ -76,13 +59,17 @@ async function assertOAuthEndpoint(raw: string, allowLocalHost: string | null): 
   return url;
 }
 
-async function fetchJson(raw: string, allowLocalHost: string | null): Promise<Record<string, unknown>> {
+async function fetchJson(
+  raw: string,
+  allowLocalHost: string | null,
+  oauthFetch: typeof fetch,
+): Promise<Record<string, unknown>> {
   let url = await assertOAuthEndpoint(raw, allowLocalHost);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
   try {
     for (let hop = 0; hop < 3; hop += 1) {
-      const response = await fetch(url, {
+      const response = await oauthFetch(url.toString(), {
         headers: { Accept: 'application/json', 'User-Agent': `workbuddy-for-me/${APP_VERSION}` },
         // 手动处理重定向：每一跳都重新做私网校验，避免被重定向到内网
         redirect: 'manual',
@@ -142,13 +129,15 @@ export async function discoverOAuth(mcpServerUrl: string): Promise<OAuthDiscover
   } catch {
     throw ApiError.validation('MCP 服务器 URL 不合法');
   }
-  const allowLocalHost = isLocalHost(mcpUrl.hostname) ? normalizeHost(mcpUrl.hostname) : null;
+  const allowLocalHost = oauthAllowLocalHost(mcpUrl.toString());
+  // SEC-05：发现、元数据与后续注册/令牌请求共用连接级 pinned fetch 策略
+  const oauthFetch = createOAuthFetch(allowLocalHost);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
   let challenge = '';
   try {
-    const response = await fetch(mcpUrl, {
+    const response = await oauthFetch(mcpUrl.toString(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -191,7 +180,11 @@ export async function discoverOAuth(mcpServerUrl: string): Promise<OAuthDiscover
   let resourceMetadata: ProtectedResourceMetadata | null = null;
   for (const candidate of candidates) {
     try {
-      const json = (await fetchJson(candidate, allowLocalHost)) as ProtectedResourceMetadata;
+      const json = (await fetchJson(
+        candidate,
+        allowLocalHost,
+        oauthFetch,
+      )) as ProtectedResourceMetadata;
       if (Array.isArray(json.authorization_servers) && json.authorization_servers.length > 0) {
         resourceMetadata = json;
         break;
@@ -214,7 +207,11 @@ export async function discoverOAuth(mcpServerUrl: string): Promise<OAuthDiscover
   let metadata: AuthorizationServerMetadata | null = null;
   for (const candidate of authCandidates) {
     try {
-      const json = (await fetchJson(candidate, allowLocalHost)) as unknown as AuthorizationServerMetadata;
+      const json = (await fetchJson(
+        candidate,
+        allowLocalHost,
+        oauthFetch,
+      )) as unknown as AuthorizationServerMetadata;
       if (json.authorization_endpoint && json.token_endpoint) {
         metadata = json;
         break;

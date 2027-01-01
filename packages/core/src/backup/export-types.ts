@@ -10,6 +10,8 @@ import type {
 
 /** 归档最大 500MB（保护用户磁盘，超限在导出前就拒绝） */
 export const BACKUP_MAX_ARCHIVE_BYTES = 500 * 1024 * 1024;
+/** v7.70 REL-06：附件负载前置预算（小于归档上限，避免先读入内存再拒绝） */
+export const BACKUP_ATTACHMENT_PREFLIGHT_LIMIT_BYTES = 300 * 1024 * 1024;
 
 export interface BackupExportOptions {
   tracks: BackupTrack[];
@@ -34,6 +36,11 @@ export interface BackupExportResult {
   report: BackupExportReport;
   /** v2.34：归档链信息（全量 sequence=0，增量继承父链） */
   chain: BackupChainInfo;
+}
+
+/** v7.70 REL-06：流式导出（tar.gz 直写临时文件，可选流式加密）的结果；不持有归档 Buffer */
+export interface BackupExportFileResult extends Omit<BackupExportResult, 'archive'> {
+  filePath: string;
 }
 
 /** v2.22：恢复计数字段（导入/跳过按轨统计；类型放共享模块避免主流程超行数） */

@@ -39,4 +39,14 @@ describe('sanitizeSettings 纯函数', () => {
     });
     expect(out.appearance).toEqual({ foo: 1 });
   });
+
+  it('SEC-07：ops-mcp 令牌随备份脱敏，allowedClients 保留可读', () => {
+    const out = sanitizeSettings({
+      'ops-mcp': { token: 'ops-plain-secret', allowedClients: ['obs', 'ide'] },
+    }) as Record<string, unknown>;
+    expect(out['ops-mcp']).toEqual({
+      token: '[REDACTED]',
+      allowedClients: ['obs', 'ide'],
+    });
+  });
 });

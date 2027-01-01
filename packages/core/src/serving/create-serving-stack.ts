@@ -49,7 +49,7 @@ export function createFlowServingStack(
   cipher: SecretCipher,
   options: FlowServingStackOptions = {},
 ): FlowServingStack {
-  const mcp = createMcpRegistry(db, { oauth: createMcpOAuthService({ db, cipher }) });
+  const mcp = createMcpRegistry(db, { cipher, oauth: createMcpOAuthService({ db, cipher }) });
   const deps: ServiceDeps = {
     db,
     cipher,

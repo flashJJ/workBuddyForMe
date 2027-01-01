@@ -3,6 +3,7 @@ export {
   createCapabilityService,
   type CapabilityService,
   type CapabilityServiceDeps,
+  type CapabilityInstallOptions,
 } from './capability-service';
 export {
   compareCapabilityVersions,

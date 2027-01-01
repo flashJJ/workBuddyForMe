@@ -47,6 +47,8 @@ interface RegisterAwarenessDeps {
   now?: () => number;
   idlePollMs?: number;
   timers?: AwarenessTimerLike;
+  /** v7.70 SEC-08：仅主窗可武装/解除系统事件感知 */
+  fromSender?: (sender: unknown) => boolean;
 }
 
 /**
@@ -96,7 +98,9 @@ export function registerAwarenessIpc(deps: RegisterAwarenessDeps): () => void {
     }
   };
 
-  deps.ipc.handle('awareness:set-enabled', (_event, raw) => {
+  deps.ipc.handle('awareness:set-enabled', (event, raw) => {
+    const sender = (event as { sender?: unknown } | null | undefined)?.sender;
+    if (deps.fromSender && !deps.fromSender(sender)) return;
     // 仅接受布尔；非法负载保持现状，不抛错
     if (raw === true) start();
     else if (raw === false) stop();

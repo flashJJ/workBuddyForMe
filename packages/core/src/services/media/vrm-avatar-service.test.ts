@@ -5,6 +5,10 @@ import { DEFAULT_AVATAR_MODEL_ID } from '@wbfm/shared/schemas';
 import { createDatabase, createSettingsRepository } from '@wbfm/database';
 import { createVrmAvatarService } from './vrm-avatar-service';
 import { patchVoiceSettings, readVoiceSettings } from '../../voice/voice-settings';
+import {
+  readCharacterVoiceProfile,
+  updateCharacterVoiceProfile,
+} from '../../voice/character/profiles-service';
 
 describe('vrm-avatar-service', () => {
   let db: ReturnType<typeof createDatabase>;
@@ -110,6 +114,17 @@ describe('vrm-avatar-service', () => {
     patchVoiceSettings(settings, { avatarModelId: `vrm:${avatar.fileRef}` });
     svc.delete(avatar.id);
     expect(readVoiceSettings(settings).avatarModelId).toBe(DEFAULT_AVATAR_MODEL_ID);
+  });
+
+  it('v7.70 ARC-01：删除 VRM 同时清理以 vrm:<fileRef> 为键的角色声音卡', () => {
+    const avatar = svc.importAvatar({ filename: 'voice-card.vrm', buffer: buildFakeVrm() });
+    const settings = createSettingsRepository(db);
+    const key = `vrm:${avatar.fileRef}`;
+    updateCharacterVoiceProfile(settings, { avatarModelId: key, profile: { speed: 1.1 } });
+    expect(readCharacterVoiceProfile(settings, key)).not.toBeNull();
+
+    svc.delete(avatar.id);
+    expect(readCharacterVoiceProfile(settings, key)).toBeNull();
   });
 });
 

@@ -155,6 +155,30 @@ export function createWorkflowTriggerRepository(db: DatabaseInstance) {
       return getRow(id)?.secret_cipher ?? null;
     },
 
+    /** SEC-06：主密钥轮换需枚举全部 Webhook 密文；仅返回定位与密文，供服务层重封装 */
+    listSecretCiphers(): Array<{ id: string; secretCipher: string }> {
+      const rows = db
+        .prepare(
+          `SELECT id, secret_cipher FROM workflow_triggers
+           WHERE secret_cipher IS NOT NULL AND secret_cipher <> ''
+           ORDER BY created_at ASC, id ASC`,
+        )
+        .all() as Array<{ id: string; secret_cipher: string }>;
+      return rows.map((row) => ({ id: row.id, secretCipher: row.secret_cipher }));
+    },
+
+    /** SEC-06：主密钥轮换写回重封装后的 Webhook 密文；不触碰哈希与鉴权配置 */
+    setSecretCipher(id: string, secretCipher: string): boolean {
+      const result = db
+        .prepare(
+          `UPDATE workflow_triggers
+           SET secret_cipher = @secretCipher, updated_at = @ts
+           WHERE id = @id AND secret_cipher IS NOT NULL`,
+        )
+        .run({ id, secretCipher, ts: nowIso() });
+      return result.changes === 1;
+    },
+
     recordOutcome(id: string, outcome: TriggerOutcome): void {
       db.prepare(
         `UPDATE workflow_triggers

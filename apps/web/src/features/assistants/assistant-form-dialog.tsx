@@ -23,6 +23,7 @@ import { useAllModels } from '@/lib/hooks/provider';
 import { useKnowledgeBases } from '@/lib/hooks/knowledge';
 import { useAssistantMutations } from '@/lib/hooks/assistant';
 import { useMcpTools } from '@/lib/hooks/capability';
+import { useDirtyFormGuard } from '@/lib/hooks/use-dirty-form-guard';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { AssistantToolsField } from './assistant-tools-field';
 import { AssistantSkillsField } from './assistant-skills-field';
@@ -56,11 +57,15 @@ export function AssistantFormDialog({ open, onOpenChange, assistant, preset }: P
   const toast = useToast();
   const [form, setForm] = React.useState<FormState>(() => toForm(assistant));
   const [submitting, setSubmitting] = React.useState(false);
+  const { captureBaseline, handleOpenChange, requestClose, closeWithoutGuard } =
+    useDirtyFormGuard({ open, value: form, onOpenChange });
 
   React.useEffect(() => {
     if (!open) return;
-    setForm(preset && !assistant ? presetToForm(preset) : toForm(assistant));
-  }, [open, assistant, preset]);
+    const next = preset && !assistant ? presetToForm(preset) : toForm(assistant);
+    setForm(next);
+    captureBaseline(next);
+  }, [open, assistant, preset, captureBaseline]);
 
   const update = (patch: Partial<FormState>) => setForm((prev) => ({ ...prev, ...patch }));
   const chatModels = (models ?? []).filter((model) => model.capabilities.includes('chat'));
@@ -107,7 +112,7 @@ export function AssistantFormDialog({ open, onOpenChange, assistant, preset }: P
         await mutations.create.mutateAsync(buildAssistantBody(form));
         toast.success(t('assistants.form.created'));
       }
-      onOpenChange(false);
+      closeWithoutGuard();
     } catch (error) {
       toast.error(errorText(error, t, { fallback: 'toast.saveFailed', withDetail: true }));
     } finally {
@@ -116,7 +121,7 @@ export function AssistantFormDialog({ open, onOpenChange, assistant, preset }: P
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? t('assistants.form.editTitle') : t('assistants.form.createTitle')}</DialogTitle>
@@ -200,7 +205,7 @@ export function AssistantFormDialog({ open, onOpenChange, assistant, preset }: P
           />
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={requestClose}>
               {t('common.actions.cancel')}
             </Button>
             <Button type="submit" disabled={submitting}>
@@ -212,4 +217,3 @@ export function AssistantFormDialog({ open, onOpenChange, assistant, preset }: P
     </Dialog>
   );
 }
-

@@ -44,7 +44,10 @@ export function registerStageIpc(ipc: IpcMainLike, actions: StageIpcActions, gua
     if (!guards.fromStage(event.sender)) return false;
     return actions.toggleFullscreen();
   });
-  ipc.handle('stage:is-open', () => actions.isOpen());
+  ipc.handle('stage:is-open', (event) => {
+    if (!guards.fromMain(event.sender) && !guards.fromStage(event.sender)) return false;
+    return actions.isOpen();
+  });
   ipc.handle('stage:capture', (event) => {
     if (!guards.fromStage(event.sender)) return { saved: false, canceled: true };
     return actions.capture();

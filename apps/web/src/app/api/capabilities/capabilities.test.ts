@@ -14,6 +14,7 @@ import { buildSampleSkillPack } from '@wbfm/core/capabilities';
 import { __buildContainerForTest, __setContainerForTest } from '@/lib/server/container';
 import { GET as listCapabilities } from './route';
 import { POST as installCapability } from './install/route';
+import { POST as previewCapability } from './preview/route';
 import { POST as enableCapability } from './[id]/enable/route';
 import { POST as disableCapability } from './[id]/disable/route';
 import { DELETE as uninstallCapability } from './[id]/route';
@@ -21,6 +22,35 @@ import { GET as sampleCapability } from './sample/route';
 
 describe('v2.10 能力包 API', () => {
   let db: DatabaseInstance;
+
+  function zipForm(zip: Uint8Array, name = 'demo.zip', extra: Record<string, string> = {}) {
+    const form = new FormData();
+    form.append('file', new File([zip as unknown as BlobPart], name, { type: 'application/zip' }));
+    for (const [key, value] of Object.entries(extra)) form.append(key, value);
+    return form;
+  }
+
+  async function previewZip(zip: Uint8Array) {
+    const res = await previewCapability(
+      new Request('http://127.0.0.1/x', { method: 'POST', body: zipForm(zip) }),
+    );
+    expect(res.status).toBe(200);
+    return (await res.json()).data as {
+      fingerprint: string;
+      requiresConfirmation: boolean;
+      payloadFiles: string[];
+    };
+  }
+
+  async function installConfirmedZip(zip: Uint8Array, name = 'demo.zip') {
+    const preview = await previewZip(zip);
+    return installCapability(
+      new Request('http://127.0.0.1/x', {
+        method: 'POST',
+        body: zipForm(zip, name, { confirm: 'true', fingerprint: preview.fingerprint }),
+      }),
+    );
+  }
 
   beforeEach(() => {
     setDataRootForTest(mkdtempSync(join(tmpdir(), 'wbfm-web-cap-')));
@@ -34,26 +64,25 @@ describe('v2.10 能力包 API', () => {
     resetDataRootForTest();
   });
 
-  it('示例包：下载 → 安装启用 → 停用 → 卸载', async () => {
+  it('示例包：下载 → 预览确认安装（默认停用）→ 启用 → 停用 → 卸载', async () => {
     const sample = await sampleCapability(new Request('http://127.0.0.1/x'));
     expect(sample.headers.get('content-type')).toBe('application/zip');
 
-    const form = new FormData();
-    form.append(
-      'file',
-      new File([buildSampleSkillPack() as unknown as BlobPart], 'demo.zip', {
-        type: 'application/zip',
-      }),
-    );
-    const installed = await installCapability(
-      new Request('http://127.0.0.1/x', { method: 'POST', body: form }),
-    );
+    const installed = await installConfirmedZip(buildSampleSkillPack());
     expect(installed.status).toBe(201);
     const capability = (await installed.json()).data;
-    expect(capability.status).toBe('enabled');
-    expect(capability.effectRef).toBe('capability-demo');
+    expect(capability.status).toBe('disabled');
+    expect(capability.effectRef).toBeNull();
 
     const services = __buildContainerForTest(db, createWebCipher());
+    expect(services.skills.list().some((item) => item.name === 'capability-demo')).toBe(false);
+
+    const enabled = await enableCapability(new Request('http://127.0.0.1/x', { method: 'POST' }), {
+      params: Promise.resolve({ id: capability.id }),
+    });
+    const enabledCap = (await enabled.json()).data;
+    expect(enabledCap.status).toBe('enabled');
+    expect(enabledCap.effectRef).toBe('capability-demo');
     expect(services.skills.list().some((item) => item.name === 'capability-demo')).toBe(true);
 
     const disabled = await disableCapability(new Request('http://127.0.0.1/x', { method: 'POST' }), {
@@ -62,10 +91,10 @@ describe('v2.10 能力包 API', () => {
     expect((await disabled.json()).data.status).toBe('disabled');
     expect(services.skills.list().some((item) => item.name === 'capability-demo')).toBe(false);
 
-    const enabled = await enableCapability(new Request('http://127.0.0.1/x', { method: 'POST' }), {
+    const reenabled = await enableCapability(new Request('http://127.0.0.1/x', { method: 'POST' }), {
       params: Promise.resolve({ id: capability.id }),
     });
-    expect((await enabled.json()).data.status).toBe('enabled');
+    expect((await reenabled.json()).data.status).toBe('enabled');
 
     const removed = await uninstallCapability(new Request('http://127.0.0.1/x', { method: 'DELETE' }), {
       params: Promise.resolve({ id: capability.id }),
@@ -100,41 +129,34 @@ describe('v2.10 能力包 API', () => {
     const workflowSample = await sampleCapability(
       new Request('http://127.0.0.1/x?kind=workflow'),
     );
-    const workflowForm = new FormData();
-    workflowForm.append(
-      'file',
-      new File(
-        [new Uint8Array(await workflowSample.arrayBuffer()) as unknown as BlobPart],
-        'workflow.zip',
-        { type: 'application/zip' },
-      ),
-    );
-    const installedWorkflow = await installCapability(
-      new Request('http://127.0.0.1/x', { method: 'POST', body: workflowForm }),
-    );
+    const workflowZip = new Uint8Array(await workflowSample.arrayBuffer());
+    const installedWorkflow = await installConfirmedZip(workflowZip, 'workflow.zip');
     expect(installedWorkflow.status).toBe(201);
     const workflowCap = (await installedWorkflow.json()).data;
+    expect(workflowCap.status).toBe('disabled');
+    expect(workflowCap.effectRef).toBeNull();
+    const workflowEnabled = await enableCapability(
+      new Request('http://127.0.0.1/x', { method: 'POST' }),
+      { params: Promise.resolve({ id: workflowCap.id }) },
+    );
+    const enabledWorkflow = (await workflowEnabled.json()).data;
     const services = __buildContainerForTest(db, createWebCipher());
     expect(
-      services.workflows.listWorkflows().some((item) => item.id === workflowCap.effectRef),
+      services.workflows.listWorkflows().some((item) => item.id === enabledWorkflow.effectRef),
     ).toBe(true);
 
     const petSample = await sampleCapability(new Request('http://127.0.0.1/x?kind=pet-action'));
-    const petForm = new FormData();
-    petForm.append(
-      'file',
-      new File(
-        [new Uint8Array(await petSample.arrayBuffer()) as unknown as BlobPart],
-        'pet.zip',
-        { type: 'application/zip' },
-      ),
-    );
-    const installedPet = await installCapability(
-      new Request('http://127.0.0.1/x', { method: 'POST', body: petForm }),
-    );
+    const petZip = new Uint8Array(await petSample.arrayBuffer());
+    const installedPet = await installConfirmedZip(petZip, 'pet.zip');
     expect(installedPet.status).toBe(201);
     const petCap = (await installedPet.json()).data;
-    expect(services.motions.list().some((item) => item.id === petCap.effectRef)).toBe(true);
+    expect(petCap.status).toBe('disabled');
+    const petEnabled = await enableCapability(
+      new Request('http://127.0.0.1/x', { method: 'POST' }),
+      { params: Promise.resolve({ id: petCap.id }) },
+    );
+    const enabledPet = (await petEnabled.json()).data;
+    expect(services.motions.list().some((item) => item.id === enabledPet.effectRef)).toBe(true);
   });
 
   it('示例包：event-script 落库启停、report-widget 卡片生效', async () => {
@@ -157,7 +179,14 @@ describe('v2.10 能力包 API', () => {
     const scriptInstall = await installSample('event-script');
     expect(scriptInstall.status).toBe(201);
     const scriptCap = (await scriptInstall.json()).data;
-    expect(scriptCap.effectRef).toBe('usr.goodnight');
+    expect(scriptCap.status).toBe('disabled');
+    expect(scriptCap.effectRef).toBeNull();
+    const scriptEnabled = await enableCapability(
+      new Request('http://127.0.0.1/x', { method: 'POST' }),
+      { params: Promise.resolve({ id: scriptCap.id }) },
+    );
+    const enabledScript = (await scriptEnabled.json()).data;
+    expect(enabledScript.effectRef).toBe('usr.goodnight');
     const scripts = createInstalledEventScriptRepository(db);
     expect(scripts.get('usr.goodnight')?.enabled).toBe(true);
 
@@ -169,9 +198,47 @@ describe('v2.10 能力包 API', () => {
     const widgetInstall = await installSample('report-widget');
     expect(widgetInstall.status).toBe(201);
     const widgetCap = (await widgetInstall.json()).data;
-    expect(widgetCap.effectRef).toBe('com.example.sample.report-widget');
+    expect(widgetCap.status).toBe('disabled');
+    const widgetEnabled = await enableCapability(
+      new Request('http://127.0.0.1/x', { method: 'POST' }),
+      { params: Promise.resolve({ id: widgetCap.id }) },
+    );
+    const enabledWidget = (await widgetEnabled.json()).data;
+    expect(enabledWidget.effectRef).toBe('com.example.sample.report-widget');
     expect(
       createReportWidgetRepository(db).get('com.example.sample.report-widget')?.title,
     ).toBe('近 30 天任务成功率');
+  });
+
+  it('SEC-02：预览返回指纹与包内文件；缺确认或指纹不符 422；确认后默认停用', async () => {
+    const zip = buildSampleSkillPack();
+    const preview = await previewZip(zip);
+    expect(preview.requiresConfirmation).toBe(true);
+    expect(preview.payloadFiles).toEqual(['payload/skill.json']);
+    expect(preview.fingerprint).toMatch(/^[a-f0-9]{64}$/);
+
+    const missing = await installCapability(
+      new Request('http://127.0.0.1/x', { method: 'POST', body: zipForm(zip) }),
+    );
+    expect(missing.status).toBe(422);
+    const wrong = await installCapability(
+      new Request('http://127.0.0.1/x', {
+        method: 'POST',
+        body: zipForm(zip, 'demo.zip', { confirm: 'true', fingerprint: '0'.repeat(64) }),
+      }),
+    );
+    expect(wrong.status).toBe(422);
+    const services = __buildContainerForTest(db, createWebCipher());
+    expect(services.capabilities.list()).toEqual([]);
+
+    const installed = await installCapability(
+      new Request('http://127.0.0.1/x', {
+        method: 'POST',
+        body: zipForm(zip, 'demo.zip', { confirm: 'true', fingerprint: preview.fingerprint }),
+      }),
+    );
+    expect(installed.status).toBe(201);
+    expect((await installed.json()).data.status).toBe('disabled');
+    expect(services.capabilities.list()).toHaveLength(1);
   });
 });

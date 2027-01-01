@@ -48,9 +48,10 @@ function readEntry(packDir: string, entry: string): string {
   return readFileSync(join(packDir, entry), 'utf8');
 }
 
-function parseSkillManifest(packDir: string) {
+/** v7.70 SEC-02：纯值校验技能清单；安装/预览与 enable 共用同一套 schema。 */
+export function parseSkillManifestValue(raw: unknown) {
   const parsed = skillManifestSchema.safeParse(
-    JSON.parse(readEntry(packDir, 'payload/skill.json')),
+    raw,
   );
   if (!parsed.success) {
     throw ApiError.validation(
@@ -60,19 +61,31 @@ function parseSkillManifest(packDir: string) {
   return parsed.data;
 }
 
+function parseSkillManifest(packDir: string) {
+  return parseSkillManifestValue(JSON.parse(readEntry(packDir, 'payload/skill.json')));
+}
+
 /** v2.12：升级预检读取技能名（用于排除旧技能自身的目录冲突） */
 export function readSkillName(packDir: string): string {
   return parseSkillManifest(packDir).name;
 }
 
-function parseMcpEntry(packDir: string, manifest: CapabilityManifest) {
-  const parsed = mcpEntrySchema.safeParse(JSON.parse(readEntry(packDir, manifest.entry)));
+export type McpEntryConfig = z.infer<typeof mcpEntrySchema>;
+
+/** v7.70 SEC-02：纯值校验 MCP 配置（预览与安装、enable 共用）。 */
+export function parseMcpEntryValue(raw: unknown): McpEntryConfig {
+  const parsed = mcpEntrySchema.safeParse(raw);
   if (!parsed.success) {
     throw ApiError.validation(
       `MCP 配置校验失败：${parsed.error.issues.map((issue) => issue.message).join('；')}`,
     );
   }
   return parsed.data;
+}
+
+/** v7.70 SEC-02：安装前校验 MCP 配置（不创建服务器）；导出供安装/预览复用。 */
+export function parseMcpEntry(packDir: string, manifest: CapabilityManifest): McpEntryConfig {
+  return parseMcpEntryValue(JSON.parse(readEntry(packDir, manifest.entry)));
 }
 
 /** v2.12：升级预检读取 MCP 服务器名（名称唯一，冲突需在 disable 前发现） */

@@ -18,6 +18,7 @@ import { SimpleSelect } from '@/components/ui/simple-select';
 import { useToast } from '@/components/common/toast';
 import { ApiClientError } from '@/lib/api/client';
 import { useProviderMutations, type ProviderCreateBody } from '@/lib/hooks/provider';
+import { useDirtyFormGuard } from '@/lib/hooks/use-dirty-form-guard';
 import { useI18n } from '@/lib/i18n/use-i18n';
 
 interface Props {
@@ -52,21 +53,23 @@ export function ProviderFormDialog({ open, onOpenChange, provider }: Props) {
   const toast = useToast();
   const [form, setForm] = React.useState<FormState>(EMPTY);
   const [submitting, setSubmitting] = React.useState(false);
+  const { captureBaseline, handleOpenChange, requestClose, closeWithoutGuard } =
+    useDirtyFormGuard({ open, value: form, onOpenChange });
 
   React.useEffect(() => {
     if (!open) return;
-    setForm(
-      provider
-        ? {
-            name: provider.name,
-            protocol: provider.protocol,
-            baseUrl: provider.baseUrl,
-            apiKey: '',
-            enabled: provider.enabled,
-          }
-        : EMPTY,
-    );
-  }, [open, provider]);
+    const next = provider
+      ? {
+          name: provider.name,
+          protocol: provider.protocol,
+          baseUrl: provider.baseUrl,
+          apiKey: '',
+          enabled: provider.enabled,
+        }
+      : EMPTY;
+    setForm(next);
+    captureBaseline(next);
+  }, [open, provider, captureBaseline]);
 
   const update = (patch: Partial<FormState>) => setForm((prev) => ({ ...prev, ...patch }));
 
@@ -111,7 +114,7 @@ export function ProviderFormDialog({ open, onOpenChange, provider }: Props) {
         await mutations.create.mutateAsync(body);
         toast.success(t('settingsProviders.form.providerCreated'));
       }
-      onOpenChange(false);
+      closeWithoutGuard();
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : t('toast.saveFailed'));
     } finally {
@@ -120,7 +123,7 @@ export function ProviderFormDialog({ open, onOpenChange, provider }: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -211,7 +214,7 @@ export function ProviderFormDialog({ open, onOpenChange, provider }: Props) {
             {t('settingsProviders.form.enableProvider')}
           </label>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={requestClose}>
               {t('common.actions.cancel')}
             </Button>
             <Button type="submit" disabled={submitting}>

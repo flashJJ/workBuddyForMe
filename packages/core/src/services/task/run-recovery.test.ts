@@ -2,6 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createAgentRunRepository,
   createDatabase,
+  createDocumentRepository,
+  createKnowledgeRepository,
+  createMessageRepository,
+  createSubagentRunRepository,
   createTaskRunRepository,
   parseTaskStepDispatchEnvelope,
   TASK_STEP_INTERRUPTED_BEFORE_DISPATCH_ERROR,
@@ -68,7 +72,9 @@ describe('v2.8 重启恢复', () => {
     expect(agents.getById(agent.id)!.errorCode).toBe('INTERRUPTED');
 
     // 幂等：再次调用不再改动
-    expect(recoverInterruptedRunJobs(db)).toEqual({ tasks: 0, agents: 0 });
+    expect(recoverInterruptedRunJobs(db)).toEqual({
+      tasks: 0, agents: 0, messages: 0, documents: 0, subagents: 0,
+    });
   });
 
   it('convergeOrphanTaskRun 只收敛单条非终态运行', () => {
@@ -133,8 +139,80 @@ describe('v2.8 重启恢复', () => {
     expect(event.outcome).not.toContain('ticketId');
 
     // 幂等：再次恢复不改步骤、不追加审计
-    expect(recoverInterruptedRunJobs(db, audit)).toEqual({ tasks: 0, agents: 0 });
+    expect(recoverInterruptedRunJobs(db, audit)).toEqual({
+      tasks: 0, agents: 0, messages: 0, documents: 0, subagents: 0,
+    });
     expect(audit.list({ kind: 'action_outcome_unknown', limit: 50 }).events).toHaveLength(1);
+  });
+
+  it('v7.70 REL-01/02/04：收敛流式消息、知识编译/摄入与外部代理运行，且幂等', () => {
+    const messages = createMessageRepository(db);
+    const streaming = messages.add({
+      conversationId: 'c1', role: 'assistant', content: '', status: 'streaming',
+    });
+    const completed = messages.add({
+      conversationId: 'c1', role: 'assistant', content: 'done', status: 'completed',
+    });
+
+    const kb = createKnowledgeRepository(db).create({ name: 'K', chunkSize: 500, chunkOverlap: 50 });
+    const docs = createDocumentRepository(db);
+    const compiling = docs.create({
+      knowledgeBaseId: kb.id, filename: 'compiling.md', fileType: 'md', byteSize: 1, contentHash: 'h1',
+    });
+    docs.setStatus(compiling.id, 'indexed');
+    db.prepare(`UPDATE documents SET compile_status = 'running' WHERE id = ?`).run(compiling.id);
+    const processing = docs.create({
+      knowledgeBaseId: kb.id, filename: 'processing.md', fileType: 'md', byteSize: 1, contentHash: 'h2',
+    });
+    docs.setStatus(processing.id, 'processing');
+    const pending = docs.create({
+      knowledgeBaseId: kb.id, filename: 'pending.md', fileType: 'md', byteSize: 1, contentHash: 'h3',
+    });
+    const ready = docs.create({
+      knowledgeBaseId: kb.id, filename: 'ready.md', fileType: 'md', byteSize: 1, contentHash: 'h4',
+    });
+    docs.setStatus(ready.id, 'indexed');
+
+    const subagents = createSubagentRunRepository(db);
+    const queued = subagents.create({ providerId: 'local-cli', goal: 'Q', cwd: 'C:/w', conversationId: null });
+    const running = subagents.create({ providerId: 'local-cli', goal: 'R', cwd: 'C:/w', conversationId: null });
+    subagents.markStarted(running.id);
+    const done = subagents.create({ providerId: 'local-cli', goal: 'D', cwd: 'C:/w', conversationId: null });
+    subagents.finish(done.id, { status: 'done', summary: 'ok' });
+
+    const result = recoverInterruptedRunJobs(db);
+    expect(result).toEqual({ tasks: 0, agents: 0, messages: 1, documents: 3, subagents: 2 });
+
+    const recoveredMessage = messages.findById(streaming.id)!;
+    expect(recoveredMessage.status).toBe('error');
+    expect(recoveredMessage.errorCode).toBe('INTERRUPTED');
+    expect(messages.findById(completed.id)!.status).toBe('completed');
+
+    const recoveredCompiling = docs.findById(compiling.id)!;
+    expect(recoveredCompiling.compileStatus).toBe('failed');
+    expect(recoveredCompiling.compileError).toContain('进程中断');
+    const recoveredProcessing = docs.findById(processing.id)!;
+    expect(recoveredProcessing.status).toBe('failed');
+    expect(recoveredProcessing.errorMessage).toContain('进程中断');
+    const recoveredPending = docs.findById(pending.id)!;
+    expect(recoveredPending.status).toBe('failed');
+    expect(recoveredPending.errorMessage).toContain('进程中断');
+    const untouchedReady = docs.findById(ready.id)!;
+    expect(untouchedReady.status).toBe('indexed');
+    expect(untouchedReady.compileStatus ?? 'skipped').not.toBe('running');
+
+    for (const id of [queued.id, running.id]) {
+      const run = subagents.get(id)!;
+      expect(run.status).toBe('cancelled');
+      expect(run.errorCode).toBe('INTERRUPTED');
+      expect(run.endedAt).toBeTruthy();
+    }
+    expect(subagents.get(done.id)!.status).toBe('done');
+
+    // 幂等：再次恢复不改状态、不重复计数
+    expect(recoverInterruptedRunJobs(db)).toEqual({
+      tasks: 0, agents: 0, messages: 0, documents: 0, subagents: 0,
+    });
   });
 
   it('v7.10 TR-0.5：convergeOrphanTaskRun 同样不把 dispatched 步骤写成未提交取消', () => {

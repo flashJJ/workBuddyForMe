@@ -9,6 +9,7 @@ import { type ToolDescriptor } from '@wbfm/shared/schemas';
 import {
   __buildContainerForTest,
   __setContainerForTest,
+  getServices,
 } from '@/lib/server/container';
 import { GET as listDebugTools, POST as debugExecute } from './debug/route';
 
@@ -98,6 +99,27 @@ describe('工具调试路由（v0.6 M2 debug）', () => {
     expect(result.ok).toBe(true);
     expect(result.summary).toBeTruthy();
     expect(result.output).toBeTruthy();
+    const events = getServices().audit.list({ kind: 'debug_tool_executed', limit: 20 }).events;
+    expect(events).toContainEqual(expect.objectContaining({
+      tool: 'current_time',
+      decision: 'allow',
+      reasonCode: 'debug_read_only',
+    }));
+  });
+
+  it('SEC-03：debug：非只读工具被拒并写审计，不进入执行器', async () => {
+    const res = await debugExecute(jsonRequest({ name: 'artifact_write', args: {} }));
+    expect(res.status).toBe(200);
+    const result = (await res.json()).data;
+    expect(result.ok).toBe(false);
+    expect(result.summary).toBe('debug_read_only');
+    expect(result.output).toContain('debug_executor');
+    const events = getServices().audit.list({ kind: 'debug_tool_executed', limit: 20 }).events;
+    expect(events).toContainEqual(expect.objectContaining({
+      tool: 'artifact_write',
+      decision: 'deny',
+      reasonCode: 'debug_read_only',
+    }));
   });
 
   it('debug：POST 不存在的工具返回 ok=false 未启用提示', async () => {

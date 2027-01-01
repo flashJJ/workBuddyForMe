@@ -62,6 +62,12 @@ export const AUDIT_EVENT_KINDS = [
   'task_control_intent',
   // v7.56：WBFM Ops 控制面命令审计（加法枚举，只记命令 id/来源/状态，不落参数敏感正文）
   'ops_command',
+  // v7.70 SEC-03：调试台工具执行审计（只读/拒绝都记；不落参数正文）
+  'debug_tool_executed',
+  // v7.70 SEC-02：能力包安装审计（kind/version/签名状态；不落包正文）
+  'capability_installed',
+  // v7.70 SEC-02：能力包安装失败审计（校验/确认/落库失败；不落包正文）
+  'capability_install_failed',
 ] as const;
 
 export type AuditEventKind = (typeof AUDIT_EVENT_KINDS)[number];

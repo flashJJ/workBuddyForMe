@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  CapabilityCleanupResult, CapabilityHealthReport, CapabilityKind, CapabilityView, } from '@wbfm/shared/schemas';
+  CapabilityCleanupResult, CapabilityHealthReport, CapabilityInstallPreview, CapabilityKind, CapabilityView, } from '@wbfm/shared/schemas';
 import { Button } from '@/components/ui/button';
 import { PageHeader, PageShell } from '@/components/layout/page-header';
 import { EmptyState, ErrorState, Spinner } from '@/components/common/state';
@@ -16,6 +16,10 @@ import { CapabilityRow } from './capability-row';
 import { CapabilityHealthBanner } from './capability-health-banner';
 import { CapabilityUpgradeDialog } from './capability-upgrade-dialog';
 import { CapabilityKindFilter, CapabilitySampleActions } from './capability-page-parts';
+import {
+  CapabilityInstallDialog,
+  type CapabilityInstallPreviewItem,
+} from './capability-install-dialog';
 
 /** v2.12 能力包管理页：安装/启停/升级/卸载 + 签名/健康徽章 + 健康自检与清理 */
 export function CapabilitiesPage() {
@@ -28,6 +32,8 @@ export function CapabilitiesPage() {
   const [downloadingSample, setDownloadingSample] = React.useState(false);
   const [upgrading, setUpgrading] = React.useState<CapabilityView | null>(null);
   const [highlightRunId, setHighlightRunId] = React.useState<string | undefined>(undefined);
+  const [previewItems, setPreviewItems] = React.useState<CapabilityInstallPreviewItem[]>([]);
+  const [previewing, setPreviewing] = React.useState(false);
 
   React.useEffect(() => {
     const runId = new URLSearchParams(window.location.search).get('run');
@@ -52,27 +58,55 @@ export function CapabilitiesPage() {
   };
 
   const install = useMutation({
-    mutationFn: async (selected: File[]) => {
+    mutationFn: async (items: CapabilityInstallPreviewItem[]) => {
       // 多选按顺序逐个上传：服务端仍是单包安装接口，失败不阻塞后续文件
       const failed: string[] = [];
-      for (const item of selected) {
+      for (const item of items) {
         const form = new FormData();
-        form.append('file', item);
+        form.append('file', item.file);
+        // SEC-02：显式确认绑定预览时的 ZIP 指纹；MCP/技能包缺少匹配值会被服务端拒绝
+        form.append('confirm', 'true');
+        form.append('fingerprint', item.preview.fingerprint);
         try {
           await apiUpload<CapabilityView>(API.capabilityInstall, form);
         } catch {
-          failed.push(item.name);
+          failed.push(item.file.name);
         }
       }
-      return { total: selected.length, failed };
+      return { total: items.length, failed };
     },
     onSuccess: ({ failed }) => {
       setError(failed.length > 0 ? t('capabilities.installPartial', { failed: failed.join('、') }) : null);
       setFiles([]);
+      setPreviewItems([]);
       invalidate();
     },
     onError: () => setError(t('capabilities.installFailed')),
   });
+
+  /** SEC-02：安装前先生成预览（MCP 展示命令/参数/环境变量/URL/请求头）；用户确认后才提交 */
+  const openInstallPreview = async (selected: File[]) => {
+    if (selected.length === 0 || previewing) return;
+    setPreviewing(true);
+    setError(null);
+    const items: CapabilityInstallPreviewItem[] = [];
+    const failed: string[] = [];
+    for (const item of selected) {
+      const form = new FormData();
+      form.append('file', item);
+      try {
+        const preview = await apiUpload<CapabilityInstallPreview>(API.capabilityPreview, form);
+        items.push({ file: item, preview });
+      } catch {
+        failed.push(item.name);
+      }
+    }
+    setPreviewing(false);
+    if (failed.length > 0) {
+      setError(t('capabilities.installDialog.previewFailed', { failed: failed.join('、') }));
+    }
+    if (items.length > 0) setPreviewItems(items);
+  };
 
   const toggle = useMutation({
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
@@ -162,12 +196,16 @@ export function CapabilitiesPage() {
         <Button
           size="sm"
           data-testid="capability-install-button"
-          disabled={files.length === 0 || install.isPending}
+          disabled={files.length === 0 || install.isPending || previewing}
           onClick={() => {
-            if (files.length > 0) install.mutate(files);
+            if (files.length > 0) void openInstallPreview(files);
           }}
         >
-          {install.isPending ? t('capabilities.installing') : t('capabilities.install')}
+          {previewing
+            ? t('capabilities.installDialog.previewing')
+            : install.isPending
+              ? t('capabilities.installing')
+              : t('capabilities.install')}
         </Button>
         <span className="text-xs text-muted-foreground">
           {files.length > 0 ? t('capabilities.selected', { count: files.length }) : t('capabilities.uploadHint')}
@@ -228,6 +266,17 @@ export function CapabilitiesPage() {
           if (!open) setUpgrading(null);
         }}
         onUpgraded={invalidate}
+      />
+      <CapabilityInstallDialog
+        open={previewItems.length > 0}
+        items={previewItems}
+        pending={install.isPending}
+        onOpenChange={(open) => {
+          if (!open && !install.isPending) setPreviewItems([]);
+        }}
+        onConfirm={() => {
+          if (previewItems.length > 0 && !install.isPending) install.mutate(previewItems);
+        }}
       />
     </PageShell>
   );

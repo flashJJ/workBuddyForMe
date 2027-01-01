@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # v7.70 ENG-03：每周检查生产/开发依赖安全更新；pnpm-lock 由 Dependabot 维护。
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - security
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - ci

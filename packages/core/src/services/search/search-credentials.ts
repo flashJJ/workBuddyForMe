@@ -1,12 +1,13 @@
 import { createSettingsRepository, type DatabaseInstance } from '@wbfm/database';
 import type { SearchCredentialStatus, SearchCredentialsView } from '@wbfm/shared/types';
 import { maskSecret, type SecretCipher } from '../../secrets/cipher';
+import { SEARCH_CREDENTIALS_SETTINGS_KEY } from '../../secrets/protected-stores';
 
 /** 需要密钥的搜索服务（与 SEARCH_KEY_PROVIDERS 保持一致） */
 export type SearchCredentialProvider = 'brave' | 'tavily';
 
-/** 密钥存 settings_kv 的独立键，密文落盘；不进入 AppSettings / 前端设置对象 */
-const STORAGE_KEY = 'search-credentials';
+/** 密钥存 settings_kv 的独立键，密文落盘；不进入 AppSettings / 前端设置对象（键名单源见 protected-stores） */
+const STORAGE_KEY = SEARCH_CREDENTIALS_SETTINGS_KEY;
 
 type StoredCredentials = Partial<Record<SearchCredentialProvider, string>>;
 

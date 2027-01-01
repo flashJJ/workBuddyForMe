@@ -1,11 +1,15 @@
 import { createSettingsRepository, type DatabaseInstance } from '@wbfm/database';
 import type { McpOAuthStatus, McpOAuthStatuses } from '@wbfm/shared/types';
 import type { SecretCipher } from '../../secrets/cipher';
+import {
+  MCP_OAUTH_PENDING_KEY_PREFIX,
+  MCP_OAUTH_TOKEN_KEY_PREFIX,
+} from '../../secrets/protected-stores';
 
 /** v2.24：OAuth 令牌与待处理授权事务的加密存储（settings_kv，无 schema 迁移） */
 
-const TOKEN_PREFIX = 'mcp-oauth-token:';
-const PENDING_PREFIX = 'mcp-oauth-pending:';
+const TOKEN_PREFIX = MCP_OAUTH_TOKEN_KEY_PREFIX;
+const PENDING_PREFIX = MCP_OAUTH_PENDING_KEY_PREFIX;
 const PENDING_TTL_MS = 10 * 60_000;
 
 export interface McpOAuthTokenRecord {

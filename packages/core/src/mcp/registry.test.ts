@@ -42,10 +42,15 @@ function createStdioServer(name: string, enabled = true): McpServerConfig {
 }
 
 async function setupRegistry(servers: McpServerConfig[], client: McpClient) {
+  const codec = {
+    encrypt: (plaintext: string) => `test-enc:${plaintext}`,
+    decrypt: (ciphertext: string) =>
+      ciphertext.startsWith('test-enc:') ? ciphertext.slice('test-enc:'.length) : null,
+  };
   const db = createDatabase();
-  const repo = createMcpServerRepository(db);
+  const repo = createMcpServerRepository(db, { codec });
   for (const server of servers) repo.create(server);
-  const registry = createMcpRegistry(db, { clientFactory: () => client });
+  const registry = createMcpRegistry(db, { cipher: codec, clientFactory: () => client });
   registry.reconcile();
   // 连接是异步发起的：等待状态收敛
   await vi.waitFor(() => {

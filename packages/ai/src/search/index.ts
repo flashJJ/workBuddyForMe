@@ -1,5 +1,5 @@
 import type { SearchSettings } from '@wbfm/shared/types';
-import { createSearxngProvider } from './searxng';
+import { createSearxngProvider, type SearxngRequestOptions } from './searxng';
 import { createBraveProvider } from './brave';
 import { createTavilyProvider } from './tavily';
 import { createMockSearchProvider } from './mock';
@@ -13,6 +13,7 @@ import { SearchError } from './types';
 export function createSearchProvider(
   settings: SearchSettings,
   apiKey?: string | null,
+  searxngOptions?: SearxngRequestOptions,
 ): SearchProvider {
   switch (settings.provider) {
     case 'searxng': {
@@ -22,7 +23,7 @@ export function createSearchProvider(
           '尚未配置 SearXNG 地址，请到设置 → 工具与权限 → 联网搜索填写。',
         );
       }
-      return createSearxngProvider(settings.endpoint.trim(), settings.timeoutMs);
+      return createSearxngProvider(settings.endpoint.trim(), settings.timeoutMs, searxngOptions);
     }
     case 'brave': {
       if (!apiKey) {
@@ -31,7 +32,7 @@ export function createSearchProvider(
           '尚未配置 Brave API Key，请到设置 → 工具与权限 → 联网搜索填写并保存。',
         );
       }
-      return createBraveProvider(apiKey, settings.timeoutMs);
+      return createBraveProvider(apiKey, settings.timeoutMs, searxngOptions?.fetchImpl);
     }
     case 'tavily': {
       if (!apiKey) {
@@ -40,7 +41,7 @@ export function createSearchProvider(
           '尚未配置 Tavily API Key，请到设置 → 工具与权限 → 联网搜索填写并保存。',
         );
       }
-      return createTavilyProvider(apiKey, settings.timeoutMs);
+      return createTavilyProvider(apiKey, settings.timeoutMs, searxngOptions?.fetchImpl);
     }
     case 'mock':
       return createMockSearchProvider();
@@ -54,3 +55,4 @@ export function createSearchProvider(
 
 export type { SearchProvider, SearchErrorReason } from './types';
 export { SearchError } from './types';
+export type { SearxngRequestOptions } from './searxng';

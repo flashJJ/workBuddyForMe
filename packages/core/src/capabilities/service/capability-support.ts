@@ -12,6 +12,7 @@ import type {
   CapabilityView,
 } from '@wbfm/shared/schemas';
 import type { AppSettings } from '@wbfm/shared/types';
+import type { AuditService } from '../../governance/audit';
 import type { McpRegistry } from '../../mcp/registry';
 import type { SkillService } from '../../skills/skill-service';
 import type { MotionService } from '../../services/media/motion-service';
@@ -41,6 +42,18 @@ export interface CapabilityServiceDeps {
   skillsDir?: string;
   /** v2.11：示例动作素材读取器（缺失时示例包返回 422） */
   sampleMotionAsset?: () => Uint8Array | null;
+  /** v7.70 SEC-02：安装成功写 capability_installed 审计 */
+  audit?: AuditService;
+}
+
+/** v7.70 SEC-02：安装选项（普通安装默认停用；仅用户在审批后由目录代理显式启用） */
+export interface CapabilityInstallOptions {
+  /** 安装成功后立即启用；HTTP 安装路由不传，只有已获人工审批的目录代理可以传 */
+  enable?: boolean;
+  /** 高风险类型（mcp/skill）安装前预览拿到的 ZIP sha256 */
+  confirmedFingerprint?: string;
+  /** 审计来源标识：manual（上传）/ catalog（目录代理） */
+  source?: string;
 }
 
 export interface SignatureContext {

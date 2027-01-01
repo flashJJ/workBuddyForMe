@@ -31,6 +31,7 @@ export async function postToken(
   clientId: string,
   clientSecret: string | null,
   authMethod: string,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<Record<string, unknown>> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/x-www-form-urlencoded',
@@ -45,7 +46,7 @@ export async function postToken(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TOKEN_TIMEOUT_MS);
   try {
-    const response = await fetch(endpoint, {
+    const response = await fetchImpl(endpoint, {
       method: 'POST',
       headers,
       body: params.toString(),
