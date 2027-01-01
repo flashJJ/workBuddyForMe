@@ -22,7 +22,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: 检出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 安装 pnpm（读取 packageManager 字段）
         uses: pnpm/action-setup@v4
