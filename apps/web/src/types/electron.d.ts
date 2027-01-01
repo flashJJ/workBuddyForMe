@@ -25,10 +25,8 @@ declare global {
       appWindow?: { getRole: () => Promise<AppWindowRole>; getRoleSync?: () => AppWindowRole };
       /** 自动更新桥（preload 注册后可用） */
       updater?: WbfmUpdaterBridge;
-      /** 命令面板桥：主进程 Ctrl+K 全局快捷键触发 open 事件 */
-      commandPalette?: { onOpen: (cb: () => void) => () => void };
-      /** 快捷键浮层桥：主进程 Ctrl+/ 全局快捷键触发 open 事件（M5） */
-      shortcuts?: { onOpen: (cb: () => void) => () => void };
+      /** 全局快捷键状态桥（UX-06）：仅急停 Ctrl+Alt+Esc 为系统级全局热键，供浮层提示冲突 */
+      globalShortcuts?: { getStatus: () => Promise<{ emergencyStop: boolean }> };
       /** 桌宠桥（M4 伴身；仅桌面端 preload 存在，纯浏览器访问为 undefined） */
       pet?: WbfmPetBridge;
       /** v6.4 M1：私聊独立窗桥（打开/关闭/最小化/回工作台；仅桌面端） */

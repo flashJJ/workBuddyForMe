@@ -1,12 +1,12 @@
 'use client';
 
 import * as React from 'react';
+import { isShortcutsOverlayShortcut } from '@/lib/shortcuts/window-shortcuts';
 import { ShortcutsOverlay } from './shortcuts-overlay';
 
 /**
  * 快捷键浮层容器（v1.2 M5）：
- * - window keydown Ctrl+/（Web 与 Electron 窗口聚焦时）
- * - Electron preload shortcuts.onOpen（全局快捷键，窗口未聚焦也可唤起）
+ * - window keydown Ctrl+/（Web 与 Electron 窗口聚焦时；UX-06 起不再注册为系统级全局热键）
  * 供命令面板式的非 React 触发（About 面板按钮）通过 window CustomEvent 打开：
  *   window.dispatchEvent(new CustomEvent('shortcuts:open'))
  */
@@ -17,7 +17,7 @@ export function ShortcutsHost() {
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === '/' || e.code === 'Slash')) {
+      if (isShortcutsOverlayShortcut(e)) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -29,13 +29,6 @@ export function ShortcutsHost() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener(SHORTCUTS_OPEN_EVENT, onOpenEvent);
     };
-  }, []);
-
-  // Electron 全局快捷键
-  React.useEffect(() => {
-    const bridge = typeof window !== 'undefined' ? window.wbfm?.shortcuts : undefined;
-    if (!bridge) return;
-    return bridge.onOpen(() => setOpen(true));
   }, []);
 
   return <ShortcutsOverlay open={open} onOpenChange={setOpen} />;

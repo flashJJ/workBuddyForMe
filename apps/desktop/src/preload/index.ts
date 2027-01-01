@@ -66,26 +66,12 @@ const updater: WbfmUpdaterBridge = {
 };
 
 /**
- * 命令面板桥（M5）：主进程 globalShortcut(Ctrl+K) 触发 command-palette:open，
- * 渲染进程通过 onOpen 订阅并打开面板。
+ * 全局快捷键状态桥（UX-06）：系统级全局热键只保留急停（Ctrl+Alt+Esc）；
+ * 命令面板/快捷键浮层改为窗口内快捷键，不再由主进程全局注册。
+ * 浮层用它显示急停热键是否被其他应用占用。
  */
-const commandPalette = {
-  onOpen: (cb: () => void): (() => void) => {
-    const handler = () => cb();
-    ipcRenderer.on('command-palette:open', handler);
-    return () => ipcRenderer.removeListener('command-palette:open', handler);
-  },
-};
-
-/**
- * 快捷键浮层桥（v1.2 M5）：主进程 globalShortcut(Ctrl+/) 触发 shortcuts:open。
- */
-const shortcuts = {
-  onOpen: (cb: () => void): (() => void) => {
-    const handler = () => cb();
-    ipcRenderer.on('shortcuts:open', handler);
-    return () => ipcRenderer.removeListener('shortcuts:open', handler);
-  },
+const globalShortcuts = {
+  getStatus: () => ipcRenderer.invoke('global-shortcuts:status') as Promise<{ emergencyStop: boolean }>,
 };
 
 /** 订阅主进程单向广播，返回取消订阅 */
@@ -221,8 +207,7 @@ contextBridge.exposeInMainWorld('wbfm', {
   isManaged: Boolean(token),
   appWindow,
   updater,
-  commandPalette,
-  shortcuts,
+  globalShortcuts,
   pet,
   petChatWindow,
   voice,

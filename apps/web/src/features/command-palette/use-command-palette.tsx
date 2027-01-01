@@ -4,13 +4,13 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/common/toast';
 import { useI18n } from '@/lib/i18n/use-i18n';
+import { isCommandPaletteShortcut } from '@/lib/shortcuts/window-shortcuts';
 import { CommandPalette } from './command-palette';
 
 /**
  * 命令面板容器组件（M5）：
  * - 管理 open 状态
- * - 监听 window keydown Ctrl+K（窗口聚焦时切换）
- * - 监听 Electron preload 的 commandPalette.onOpen（全局快捷键触发）
+ * - 监听 window keydown Ctrl+K（窗口聚焦时切换；UX-06 起不再注册为系统级全局热键）
  * - 提供 navigate 给命令执行用
  */
 export function CommandPaletteHost() {
@@ -47,21 +47,13 @@ export function CommandPaletteHost() {
   // window 键盘监听（Web 模式 + Electron 窗口聚焦时）
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if (isCommandPaletteShortcut(e)) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  // Electron 全局快捷键（窗口未聚焦时也能唤起）
-  React.useEffect(() => {
-    const bridge = typeof window !== 'undefined' ? window.wbfm?.commandPalette : undefined;
-    if (!bridge) return;
-    const off = bridge.onOpen(() => setOpen(true));
-    return off;
   }, []);
 
   return <CommandPalette open={open} onOpenChange={setOpen} navigate={navigate} />;

@@ -230,11 +230,12 @@ async function start(): Promise<void> {
   }));
   appTray.start();
   installUpdater(() => mainWindow);
-  registerGlobalShortcuts({
-    getMainWindow: () => mainWindow,
+  const shortcutStatus = registerGlobalShortcuts({
     getManagedServer: () => managedServer,
     onEmergencyStop: () => runLocalEmergencyStop({ pet: () => petManager, computer: () => computerControl }),
   });
+  // UX-06：仅暴露急停热键注册状态（只读），供快捷键浮层提示热键冲突
+  ipcMain.handle('global-shortcuts:status', () => shortcutStatus);
   computerControl = await startAppComputerControl({
     isPackaged: app.isPackaged,
     getMainWindow: () => mainWindow,

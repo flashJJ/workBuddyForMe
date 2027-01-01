@@ -1,50 +1,32 @@
 /**
- * 全局快捷键接线（v1.1 T2.4 从 main/index.ts 抽出，逻辑零改动）。
+ * 全局快捷键接线（v1.1 T2.4 从 main/index.ts 抽出）。
  * 注销仍由 index.ts 的 will-quit 统一 globalShortcut.unregisterAll()。
+ *
+ * UX-06（v7.70）：系统级全局热键只保留 Ctrl+Alt+Esc 急停。
+ * Ctrl+K（命令面板）与 Ctrl+/（快捷键浮层）改由渲染层窗口内 keydown 处理，
+ * 不再注册为 OS 级全局热键——避免在后台抢占其他应用的焦点；窗口未聚焦时自然不生效。
  */
-import { globalShortcut, type BrowserWindow } from 'electron';
+import { globalShortcut } from 'electron';
 import { DEV_SERVER_URL } from './config';
 import type { ManagedServer } from './server-manager';
 
+export interface GlobalShortcutStatus {
+  /** 急停热键 Ctrl+Alt+Esc 是否注册成功（被其他应用占用时为 false） */
+  emergencyStop: boolean;
+}
+
 /**
- * 全局快捷键（M5）：Ctrl+K 唤起命令面板。
- * 窗口未聚焦时先聚焦再发事件；窗口已聚焦时仅切换开关。
- * 开发态也注册（便于体验），退出前注销避免残留。
- *
- * v0.7 M3-4c：另注册 Ctrl+Alt+Esc 急停热键，触发即调 web server 的
+ * 注册系统级全局快捷键（仅 Ctrl+Alt+Esc 急停）：触发即调 web server 的
  * POST /api/tasks/stop-all 中断全部活跃桌面任务。
  * - 打包态：经 managedServer.url + token 走鉴权通道
  * - 开发态：直连 DEV_SERVER_URL；dev server 未启动时静默忽略
+ * 返回注册结果，供快捷键浮层提示热键冲突（被其他应用占用）。
  */
 export function registerGlobalShortcuts(deps: {
-  getMainWindow: () => BrowserWindow | null;
   getManagedServer: () => ManagedServer | null;
   /** v7.8 Task 6：急停本地联动（停止漫游与待执行输入队列；任务经 HTTP stop-all 停止） */
   onEmergencyStop?: () => void;
-}): void {
-  const registered = globalShortcut.register('CommandOrControl+K', () => {
-    const win = deps.getMainWindow();
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    if (!win.isFocused()) win.focus();
-    win.webContents.send('command-palette:open');
-  });
-  if (!registered) {
-    console.error('[wbfm] 全局快捷键 Ctrl+K 注册失败（可能被其他应用占用）');
-  }
-
-  // v1.2 M5：Ctrl+/ 唤起快捷键浮层（窗口聚焦后由渲染层开窗）
-  const shortcutsRegistered = globalShortcut.register('CommandOrControl+/', () => {
-    const win = deps.getMainWindow();
-    if (!win) return;
-    if (win.isMinimized()) win.restore();
-    if (!win.isFocused()) win.focus();
-    win.webContents.send('shortcuts:open');
-  });
-  if (!shortcutsRegistered) {
-    console.error('[wbfm] 全局快捷键 Ctrl+/ 注册失败（可能被其他应用占用）');
-  }
-
+}): GlobalShortcutStatus {
   const emergencyRegistered = globalShortcut.register('CommandOrControl+Alt+Escape', () => {
     try {
       deps.onEmergencyStop?.();
@@ -58,6 +40,7 @@ export function registerGlobalShortcuts(deps: {
   if (!emergencyRegistered) {
     console.error('[wbfm] 急停热键 Ctrl+Alt+Esc 注册失败（可能被其他应用占用）');
   }
+  return { emergencyStop: emergencyRegistered };
 }
 
 /**

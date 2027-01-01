@@ -2,13 +2,16 @@
 export const zhShortcuts = {
   title: '键盘快捷键',
   close: '关闭',
+  scopeNote:
+    '除桌面端 Ctrl + Alt + Esc 急停热键外，其余快捷键仅在 WBFM 窗口/页面聚焦时生效，不会在后台抢占焦点。',
+  emergencyUnavailable: '急停热键 Ctrl + Alt + Esc 注册失败（可能被其他应用占用），当前无法在后台急停任务。',
   hint: {
     text: 'Ctrl+K 命令面板 · Ctrl+/ 快捷键',
     view: '查看',
     dismiss: '不再提示',
   },
   groups: {
-    global: '全局',
+    global: '通用',
     chat: '对话',
     sidebar: '侧栏',
     commandPalette: '命令面板',
@@ -41,6 +44,10 @@ export const zhShortcuts = {
 export const enShortcuts = {
   title: 'Keyboard shortcuts',
   close: 'Close',
+  scopeNote:
+    'Except for the desktop emergency-stop hotkey Ctrl + Alt + Esc, shortcuts only work while the WBFM window or page is focused and never steal focus in the background.',
+  emergencyUnavailable:
+    'The emergency-stop hotkey Ctrl + Alt + Esc could not be registered (it may be taken by another app), so tasks cannot be emergency-stopped from the background.',
   hint: {
     text: 'Ctrl+K command palette · Ctrl+/ shortcuts',
     view: 'View',

@@ -2,9 +2,10 @@ import type { MessageKey } from '../i18n/index';
 
 /**
  * 快捷键浮层（v1.2 M5，v2.4 补舞台组）唯一真源：
- * 全局/对话/命令面板/舞台四组操作的「i18n 键 + 键位串」。
+ * 通用/对话/侧栏/命令面板/舞台五组操作的「i18n 键 + 键位串」。
  * 浮层渲染与实际绑定必须以本表为准（快照测试防漂移）。
  * 键位串用人类可读写法（Ctrl / Shift / Enter…），非机器加速器格式。
+ * UX-06：仅急停（Ctrl + Alt + Esc）为系统级全局热键；其余均为窗口内快捷键。
  */
 
 export interface ShortcutItem {

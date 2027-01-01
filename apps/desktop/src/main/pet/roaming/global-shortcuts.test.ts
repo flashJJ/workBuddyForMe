@@ -48,7 +48,6 @@ describe('全局快捷键急停联动（v7.8 TR-6.3）', () => {
     }));
     const onEmergencyStop = vi.fn();
     registerGlobalShortcuts({
-      getMainWindow: () => null,
       getManagedServer: () => null,
       onEmergencyStop,
     });
@@ -66,7 +65,6 @@ describe('全局快捷键急停联动（v7.8 TR-6.3）', () => {
       return HttpResponse.json({ data: { stopped: 1 } });
     }));
     registerGlobalShortcuts({
-      getMainWindow: () => null,
       getManagedServer: () => null,
       onEmergencyStop: () => order.push('local'),
     });
@@ -83,7 +81,6 @@ describe('全局快捷键急停联动（v7.8 TR-6.3）', () => {
     }));
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     registerGlobalShortcuts({
-      getMainWindow: () => null,
       getManagedServer: () => null,
       onEmergencyStop: () => { throw new Error('boom'); },
     });
@@ -91,5 +88,21 @@ describe('全局快捷键急停联动（v7.8 TR-6.3）', () => {
     await waitForRequests(() => requests.length === 1);
     expect(errorSpy).toHaveBeenCalled();
     expect(requests).toHaveLength(1);
+  });
+
+  it('仅注册 Ctrl+Alt+Esc 为系统级全局热键；Ctrl+K / Ctrl+/ 不再在后台抢占焦点（UX-06）', () => {
+    const status = registerGlobalShortcuts({ getManagedServer: () => null, onEmergencyStop: () => {} });
+    expect(mocks.register.mock.calls.map(([accelerator]) => accelerator)).toEqual([
+      'CommandOrControl+Alt+Escape',
+    ]);
+    expect(status).toEqual({ emergencyStop: true });
+  });
+
+  it('急停热键被其他应用占用时返回失败状态并记录错误，供快捷键浮层提示冲突', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.register.mockReturnValueOnce(false);
+    const status = registerGlobalShortcuts({ getManagedServer: () => null, onEmergencyStop: () => {} });
+    expect(status).toEqual({ emergencyStop: false });
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Ctrl+Alt+Esc 注册失败'));
   });
 });
