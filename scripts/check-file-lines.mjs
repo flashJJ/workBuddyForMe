@@ -6,10 +6,10 @@
  * - warning（≥260 行）：热点预警，列出但不阻断（exit 0），让撞 300 红线前可见；
  * - error（>300 行）：硬门禁，exit 1。
  * 白名单（scripts/.lines-whitelist.json）仅允许配置/生成类文件，必须附理由，对两档同时放行；
- * 白名单条目可选配置 `maxLines`（允许增长上限）与 `reviewBy`（复核到期版本，如 "v7.36"）：
- * - 当前行数 > maxLines → 输出预警（暂不阻断，退出码策略不变）；
- * - 当前版本 ≥ reviewBy → 输出复核逾期预警；
- * - 白名单文件已回落到 260 行以下或文件不存在 → 输出陈旧条目提示。
+    * 白名单条目可选配置 `maxLines`（允许增长上限）与 `reviewBy`（复核到期版本，如 "v7.73"）：
+    * - 当前行数 > maxLines → 阻断（ENG-05）；
+    * - 当前版本 ≥ reviewBy → 阻断（须复核续期或拆出白名单）；
+    * - 白名单文件已回落到 260 行以下或文件不存在 → 阻断（陈旧条目须移除）。
  *
  * 用法：
  *   node scripts/check-file-lines.mjs             # 常规检查
@@ -132,7 +132,7 @@ function loadWhitelist(root) {
  * 执行检查，返回 { errors, warnings, whitelist }：
  * - warnings：260–299 行（含边界，仅预警）；恰好 300 行为合规红线边界，不预警；
  * - errors：超过 300 行（硬门禁）。白名单对两档同时放行；
- * - whitelist：{ exceeded, overdue, stale } 白名单治理预警（均不阻断）：
+ * - whitelist：{ exceeded, overdue, stale } 白名单治理项（ENG-05 起均阻断，由调用方按 hasBlockingWhitelistIssues 判定）：
  *   exceeded = 超过 maxLines；overdue = 到达/超过 reviewBy；stale = 已回落或文件不存在。
  */
 export function runCheck(root, dirs = SCAN_DIRS) {
@@ -176,6 +176,11 @@ export function runCheck(root, dirs = SCAN_DIRS) {
   return { errors, warnings, whitelist: whitelistIssues };
 }
 
+/** ENG-05：白名单治理项（超 maxLines / reviewBy 逾期 / 陈旧条目）任一存在即阻断 */
+export function hasBlockingWhitelistIssues(issues) {
+  return issues.exceeded.length > 0 || issues.overdue.length > 0 || issues.stale.length > 0;
+}
+
 function printWarnings(warnings) {
   if (warnings.length === 0) return;
   console.log(`\n预警：${warnings.length} 个文件达到 ${WARN_LIMIT} 行（建议拆分，不阻断）：`);
@@ -196,23 +201,23 @@ function printViolations(violations) {
 function printWhitelistIssues(issues) {
   const { exceeded, overdue, stale } = issues;
   if (exceeded.length > 0) {
-    console.log(`\n白名单超 maxLines 预警：${exceeded.length} 个文件已超过登记的允许上限（暂不阻断）：`);
+    console.error(`\n白名单超 maxLines（阻断）：${exceeded.length} 个文件已超过登记的允许上限：`);
     for (const v of exceeded) {
-      console.log(`  ${v.lines} 行（上限 ${v.maxLines}）  ${v.file}`);
+      console.error(`  ${v.lines} 行（上限 ${v.maxLines}）  ${v.file}`);
     }
-    console.log('请在拆分后同步收紧 scripts/.lines-whitelist.json 的 maxLines；不得只上调上限。');
+    console.error('请在拆分后同步收紧 scripts/.lines-whitelist.json 的 maxLines；不得只上调上限。');
   }
   if (overdue.length > 0) {
-    console.log(`\n白名单复核逾期预警：${overdue.length} 个文件已到/超过 reviewBy 版本（暂不阻断）：`);
+    console.error(`\n白名单复核逾期（阻断）：${overdue.length} 个文件已到/超过 reviewBy 版本：`);
     for (const v of overdue) {
-      console.log(`  到期 ${v.reviewBy}，现 ${v.lines} 行  ${v.file}`);
+      console.error(`  到期 ${v.reviewBy}，现 ${v.lines} 行  ${v.file}`);
     }
-    console.log('请复核是否可拆分或移出白名单，并更新 reviewBy 到下一个复核版本。');
+    console.error('请复核是否可拆分或移出白名单，并评审后更新 reviewBy 到下一个复核版本。');
   }
   if (stale.length > 0) {
-    console.log(`\n白名单陈旧条目：${stale.length} 条（可移除）：`);
+    console.error(`\n白名单陈旧条目（阻断）：${stale.length} 条，请移除：`);
     for (const v of stale) {
-      console.log(`  ${v.file}：${v.reason}`);
+      console.error(`  ${v.file}：${v.reason}`);
     }
   }
 }
@@ -264,7 +269,7 @@ function selfTest() {
       );
     }
 
-    // 白名单治理：maxLines 超限、reviewBy 逾期、回落到预警线以下 / 文件不存在 → 均只预警不阻断
+    // ENG-05：白名单治理：maxLines 超限、reviewBy 逾期、回落到预警线以下 / 文件不存在 → 均阻断
     write('small.tsx', 10);
     writeFileSync(
       join(scriptsDir, WHITELIST_NAME),
@@ -290,9 +295,15 @@ function selfTest() {
     ) {
       throw new Error(`自测失败：白名单治理告警不符合预期，实际 ${JSON.stringify(third)}`);
     }
+    if (!hasBlockingWhitelistIssues(third.whitelist)) {
+      throw new Error('自测失败：存在超限/逾期/陈旧白名单项时应判定为阻断');
+    }
+    if (hasBlockingWhitelistIssues(second.whitelist)) {
+      throw new Error('自测失败：无治理问题时不应判定为阻断');
+    }
 
     console.log(
-      'check-file-lines 自测通过（300 硬门禁 + 260 预警档 + 阈值边界 + 白名单双档放行 + maxLines/reviewBy/陈旧告警）',
+      'check-file-lines 自测通过（300 硬门禁 + 260 预警档 + 阈值边界 + 白名单双档放行 + maxLines/reviewBy/陈旧阻断）',
     );
     return true;
   } finally {
@@ -307,8 +318,13 @@ if (isSelfTest) {
   const { errors, warnings, whitelist } = runCheck(ROOT);
   printWarnings(warnings);
   printWhitelistIssues(whitelist);
+  const whitelistBlocking = hasBlockingWhitelistIssues(whitelist);
   if (errors.length > 0) {
     printViolations(errors);
+    process.exit(1);
+  }
+  if (whitelistBlocking) {
+    console.error('\n文件行数门禁失败：白名单治理项阻断（超 maxLines / reviewBy 逾期 / 陈旧条目）');
     process.exit(1);
   }
   console.log(`文件行数检查通过：所有手写 .ts/.tsx 文件均 ≤ ${LIMIT} 行（≥${WARN_LIMIT} 行已在上方预警列出）。`);

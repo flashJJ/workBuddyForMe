@@ -4,25 +4,25 @@
       "path": "packages/voice/src/models/manifest-kokoro-files.ts",
       "reason": "由 HF tree API 自动生成的 Kokoro 模型文件清单（377 项，含 espeak-ng-data 全量小文件），纯数据无逻辑；拆分会破坏生成器的单文件覆盖写入约定",
       "maxLines": 385,
-      "reviewBy": "v7.36"
+      "reviewBy": "v7.73"
     },
     {
       "path": "packages/database/src/migrations/runner.ts",
       "reason": "顺序迁移注册表，每个版本一行 import + 一项元数据，纯声明式配置；拆分不影响单文件规模",
       "maxLines": 438,
-      "reviewBy": "v7.36"
+      "reviewBy": "v7.73"
     },
     {
       "path": "packages/shared/src/i18n/messages/memory.ts",
       "reason": "中英文记忆文案字典（纯数据，每种语言一份），随治理与解释功能键增长；拆分会破坏 messages 聚合与 en-coverage 单文件对照",
       "maxLines": 759,
-      "reviewBy": "v7.36"
+      "reviewBy": "v7.73"
     },
     {
       "path": "apps/desktop/src/main/pet/pet-manager.ts",
       "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v7.35 M3 按决策门分阶段：先抽 PetAnchorPauseGuard（1099→1031），其余受跨文件私有状态（约 30 个私有字段被 70+ 方法共享）阻塞，v7.36 起按 RoamingFacade→窗口生命周期→approach/directive 分三阶段拆到 ≤300；本版冻结增长并到期复核",
       "maxLines": 1031,
-      "reviewBy": "v7.36"
+      "reviewBy": "v7.73"
     }
   ]
 }

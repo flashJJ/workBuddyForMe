@@ -9,7 +9,8 @@
  *    客户端 feature 不得引用 `lib/server`；禁止从自身 barrel 反向导入。
  *
  * 基线：scripts/.structure-baseline.json（存量超标目录与例外引用逐条登记）。
- * legacyDirs 可选 `reviewBy`（复核到期版本，如 "v7.36"）：当前版本 ≥ reviewBy 时输出复核逾期清单；
+ * legacyDirs 可选 `reviewBy`（复核到期版本，如 "v7.73"）：当前版本 ≥ reviewBy 时阻断；
+ * 已回落至预算内的陈旧条目、跨域深引用例外失效同样阻断（ENG-05）；
  * 存量已回落到预算内（≤12）的 legacyDirs 条目输出基线陈旧提示（应移出基线）。
  *
  * 用法：
@@ -156,15 +157,15 @@ function checkDirectoryBudget(files, baseline, root) {
     }
     errors.push({ code: 'DIR_NEW_BUDGET', dir, count });
   }
-  // 复核逾期与陈旧基线（均只提示，不阻断）
+  // ENG-05：复核逾期与陈旧基线均阻断（须续期评审或回落移除）
   for (const item of baseline.legacyDirs) {
     const count = counts.get(item.path) ?? 0;
     if (count <= baseline.budget) {
-      warnings.push({ code: 'DIR_LEGACY_STALE', dir: item.path, count, base: item.count });
+      errors.push({ code: 'DIR_LEGACY_STALE', dir: item.path, count, base: item.count });
       continue;
     }
     if (item.reviewBy && isOverdue(item.reviewBy, currentVersion)) {
-      warnings.push({ code: 'DIR_LEGACY_OVERDUE', dir: item.path, reviewBy: item.reviewBy, count, base: item.count });
+      errors.push({ code: 'DIR_LEGACY_OVERDUE', dir: item.path, reviewBy: item.reviewBy, count, base: item.count });
     }
   }
   return { errors, warnings, counts };
@@ -306,18 +307,6 @@ function printReport(result) {
 function printWarnings(warnings) {
   if (warnings.length === 0) return;
   console.log(`\n存量提示（不阻断）：${warnings.length}`);
-  const overdue = warnings.filter((w) => w.code === 'DIR_LEGACY_OVERDUE');
-  if (overdue.length > 0) {
-    console.log(`  复核逾期目录（${overdue.length} 条，到期版本已过，需复核回落或更新 reviewBy）：`);
-    for (const w of overdue.sort((a, b) => String(a.reviewBy).localeCompare(String(b.reviewBy)))) {
-      console.log(`    [逾期] 到期 ${w.reviewBy}，登记 ${w.base} → 现 ${w.count} 个直接文件  ${w.dir}`);
-    }
-  }
-  const stale = warnings.filter((w) => w.code === 'DIR_LEGACY_STALE');
-  if (stale.length > 0) {
-    console.log(`  基线陈旧目录（${stale.length} 条，已回落 ≤ ${BUDGET}，可从 legacyDirs 移除）：`);
-    for (const w of stale) console.log(`    [陈旧] ${w.count} 个直接文件（原登记 ${w.base}）  ${w.dir}`);
-  }
   for (const w of warnings) {
     if (w.code === 'DIR_LEGACY') {
       console.log(`  [目录存量] ${w.count}/${w.base} 个直接文件  ${w.dir}${w.reviewBy ? `（复核 ${w.reviewBy}）` : ''}`);
@@ -338,9 +327,14 @@ function printViolations(errors) {
     else if (e.code === 'HOOK_DEEP_IMPORT') console.error(`  [hooks 深引用] ${e.file} -> ${e.spec}`);
     else if (e.code === 'CLIENT_SERVER_IMPORT') console.error(`  [客户端引用服务端] ${e.file} -> ${e.spec}`);
     else if (e.code === 'DEEP_EXEMPTION_BUDGET') console.error(`  [例外超限] 允许最多 10 条，当前 ${e.count}`);
+    else if (e.code === 'DIR_LEGACY_OVERDUE') {
+      console.error(`  [复核逾期] ${e.dir} 到期 ${e.reviewBy}（登记 ${e.base} → 现 ${e.count} 个直接文件；请回落或评审续期更新 reviewBy）`);
+    } else if (e.code === 'DIR_LEGACY_STALE') {
+      console.error(`  [基线陈旧] ${e.dir} 现 ${e.count} 个直接文件（原登记 ${e.base}，已回落 ≤ ${BUDGET}；请从 legacyDirs 移除）`);
+    }
     else console.error(`  [${e.code}] ${JSON.stringify(e)}`);
   }
-  console.error('\n处理：按能力建子域 barrel；确需例外时在 scripts/.structure-baseline.json 登记 reason 与到期版本。');
+  console.error('\n处理：按能力建子域 barrel；确需例外时在 scripts/.structure-baseline.json 登记 reason 与到期版本；到期未复核/已回落未移除同样阻断。');
 }
 
 function selfTest() {
@@ -374,7 +368,7 @@ function selfTest() {
     if (!codes.includes('DEEP_IMPORT')) throw new Error(`自测失败：应检出跨域深引用，实际 ${JSON.stringify(result.errors)}`);
     if (!codes.includes('SELF_BARREL')) throw new Error(`自测失败：应检出自身 barrel 反向导入，实际 ${JSON.stringify(result.errors)}`);
 
-    // reviewBy 逾期与陈旧基线提示（均不阻断）
+    // ENG-05：reviewBy 逾期与陈旧基线均阻断
     writeFileSync(
       join(scripts, BASELINE_NAME),
       JSON.stringify({
@@ -392,8 +386,8 @@ function selfTest() {
     if (second.errors.some((e) => e.code === 'DIR_GROWTH' || e.code === 'DIR_NEW_BUDGET')) {
       throw new Error(`自测失败：存量目录不应报阻断错误，实际 ${JSON.stringify(second.errors)}`);
     }
-    const overdue = second.warnings.filter((w) => w.code === 'DIR_LEGACY_OVERDUE');
-    const stale = second.warnings.filter((w) => w.code === 'DIR_LEGACY_STALE');
+    const overdue = second.errors.filter((w) => w.code === 'DIR_LEGACY_OVERDUE');
+    const stale = second.errors.filter((w) => w.code === 'DIR_LEGACY_STALE');
     if (overdue.length !== 1 || overdue[0].dir !== 'apps/web/src/lib/big' || overdue[0].reviewBy !== 'v7.30') {
       throw new Error(`自测失败：应检出 1 条复核逾期，实际 ${JSON.stringify(overdue)}`);
     }

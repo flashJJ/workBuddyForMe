@@ -9,10 +9,10 @@
 
 | `pnpm` 命令 | 脚本 | 职责 | 维护注意 |
 |---|---|---|---|
-| `check:lines` | `scripts/check-file-lines.mjs` | 文件行数门禁：手写 `.ts/.tsx` ≤300 行，≥260 行预警 | 白名单在 `scripts/.lines-whitelist.json`，须写到期版本；只减不增 |
+| `check:lines` | `scripts/check-file-lines.mjs` | 文件行数门禁：手写 `.ts/.tsx` ≤300 行，≥260 行预警；白名单 `maxLines` 超限/reviewBy 逾期/陈旧条目阻断（ENG-05） | 白名单在 `scripts/.lines-whitelist.json`，须写到期版本；只减不增；续期须评审并更新 reviewBy |
 | `check:capability-manifest` | `scripts/check-capability-manifest.mjs` | 能力清单单一真源与设置/schema 对齐校验 | 修改 `packages/shared/src/capabilities` 后必须通过 |
 | `check:avatar-control` | `scripts/check-avatar-control.mjs` | 角色表现控制面门禁（分层/依赖边界） | 涉及 FOCUS/SPEAKER/SPEECH 与舞台控制时先读控制面契约 |
-| `check:structure` | `scripts/check-structure.mjs` | 结构门禁：目录预算 ≤12、feature 入口、禁止跨域深引用 | 存量目录登记在 `scripts/.structure-baseline.json`，到期须复核 |
+| `check:structure` | `scripts/check-structure.mjs` | 结构门禁：目录预算 ≤12、feature 入口、禁止跨域深引用；`legacyDirs` reviewBy 逾期/已回落陈旧条目阻断（ENG-05） | 存量目录登记在 `scripts/.structure-baseline.json`，到期须复核；续期须评审并更新 reviewBy |
 | `check:cycles` | `scripts/check-cycles.mjs` | 循环依赖门禁（SCC 检查 + `docs/architecture.md §10.6` 表格漂移） | 陈旧环基线登记在 `scripts/.cycles-baseline.json`，须随拆环下调；拆环/增环后同步 §10.6 的标题数量与表格（id + 规模） |
 | `check:core-domains` | `scripts/check-core-domains.mjs` | core 运行时域依赖门禁（域边/SCC；存量冻结、新边登记与分层允许矩阵） | 基线在 `scripts/.core-domain-deps-baseline.json`，分层在 `scripts/.core-domain-layers.json`；新边须登记 reason/reviewBy，低层→高层还须 `matrixException:true` 并评审；只减不增 |
 | `check:reference-coverage` | `scripts/check-reference-coverage.mjs` | shared 契约引用字段登记、清理覆盖与备份归一映射门禁 | 字段登记在 `scripts/.reference-registry.json`；新增引用字段须登记 cleanup 组（真实导出+测试）或显式非持久化分类；cleanup 组还须有 `backup`（恢复流程实际调用的归一函数+`backupTests`）或 `backupNote` 保留理由 |
@@ -20,7 +20,7 @@
 | `check:route-db` | `scripts/check-route-db.mjs` | 应用层路由直连 database/仓储 + 运行时内部访问门禁（新增直连失败；存量只减不增；路由不得访问 `flowTriggers.watcher`/`flowSchedules.scheduler` 等，`/api/testing/` 除外） | 基线在 `scripts/.route-db-baseline.json`（reviewBy 7.72）；新逻辑走 core 服务（参考 `flows/[id]`、`agent/runs`、`voice/settings` 首批迁移），迁移后 `--update` 下调基线；删除工作流用 `flowTriggers.deleteWorkflow` |
 | `check:runtime-dedupe` | `scripts/check-runtime-dedupe.mjs` | 构建后运行时去重/包体预算门禁（ARC-05）：dist 不得内联 zod；客户端含 zod runtime 的 chunk ≤1 且总字节 ≤96KB；无产物时 SKIP | 预算在 `scripts/.bundle-runtime-budget.json`；`apps/web/scripts/build.mjs` 构建成功后强制执行；tsup 的 `external` 必须含 `zod`（shared/core/motion/sandbox） |
 | `check:web-bundle-budget` | `scripts/check-web-bundle-budget.mjs` | 构建后 Web 首屏路由包体预算（ARC-06）：按 `app-build-manifest.json` 汇总受控路由初始 chunk 总字节并对比预算；无产物 SKIP | 预算在 `scripts/.web-bundle-budget.json`；`build.mjs` 与 `pnpm check` 执行；调高预算须评审并写明理由 |
-| `check:msw` | `scripts/check-msw.mjs` | 测试网络 mock 门禁（MSW 收敛） | 路径登记在 `scripts/.msw-baseline.json`，迁移测试后同步更新 |
+| `check:msw` | `scripts/check-msw.mjs` | 测试网络 mock 门禁（MSW 收敛） | 路径与次数登记在 `scripts/.msw-baseline.json`，只减不增；迁移测试后用 `--update` 下调 |
 | `check:ascii` | `scripts/check-ascii-width.mjs` | Markdown 框图宽度与渲染对齐检查 | 文档图表优先 Mermaid，避免新增中文 ASCII 框图 |
 | `check:knowledge` | `scripts/knowledge/knowledge-index.mjs check` | 文档知识索引覆盖与一致性检查（`docs/knowledge/index.json`、`map.md`） | 新增/修改 `docs/**/*.md` 后走 `expand` → 补元数据 → `refresh` → `build` → `check` |
 | `check:doc-links` | `scripts/check-doc-links.mjs` | 文档本地链接坏链检查（支持基线） | 坏链基线在 `scripts/.doc-links-baseline.json`；不要顺手放宽基线 |
