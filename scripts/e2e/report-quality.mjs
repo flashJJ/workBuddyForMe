@@ -113,11 +113,12 @@ export function analyzeResults(report) {
 
 const cell = (value) => String(value).replaceAll('|', '\\|').replace(/\s+/g, ' ');
 
-/** 纯函数：渲染 Job Summary Markdown。 */
-export function renderMarkdown(analysis, source) {
+/** 纯函数：渲染 Job Summary Markdown。scope 用于区分 smoke（CI）/ full（nightly）两份基线。 */
+export function renderMarkdown(analysis, source, scope = '') {
   const t = analysis.totals;
+  const suffix = scope ? ` · ${scope}` : '';
   const lines = [
-    '## E2E 质量摘要（Playwright，ENG-04）',
+    `## E2E 质量摘要（Playwright，ENG-04${suffix}）`,
     '',
     `数据来源：\`${source}\``,
     '',
@@ -164,14 +165,16 @@ export function renderMarkdown(analysis, source) {
 function parseArgs(argv) {
   let reportArg;
   let jsonOutArg;
+  let scopeArg;
   let noJson = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--no-json') noJson = true;
     else if (arg === '--json-out') jsonOutArg = argv[++i];
+    else if (arg === '--scope') scopeArg = argv[++i];
     else if (!reportArg && !arg.startsWith('--')) reportArg = arg;
   }
-  return { reportArg, jsonOutArg, noJson };
+  return { reportArg, jsonOutArg, scopeArg, noJson };
 }
 
 export function appendNote(summaryPath, note) {
@@ -179,9 +182,10 @@ export function appendNote(summaryPath, note) {
 }
 
 function main() {
-  const { reportArg, jsonOutArg, noJson } = parseArgs(process.argv.slice(2));
+  const { reportArg, jsonOutArg, scopeArg, noJson } = parseArgs(process.argv.slice(2));
   const reportPath = resolve(reportArg ?? DEFAULT_REPORT);
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  const scope = scopeArg ?? process.env.WBFM_E2E_SCOPE ?? '';
 
   if (!existsSync(reportPath)) {
     const message = `未找到 Playwright JSON 报告：${reportPath}（E2E 可能未运行到用例阶段）`;
@@ -199,7 +203,7 @@ function main() {
     return;
   }
   const analysis = analyzeResults(report);
-  const markdown = renderMarkdown(analysis, reportPath);
+  const markdown = renderMarkdown(analysis, reportPath, scope);
   if (summaryPath) {
     appendFileSync(summaryPath, markdown, 'utf8');
     console.log(
@@ -217,6 +221,7 @@ function main() {
         {
           generatedAt: new Date().toISOString(),
           source: reportPath,
+          scope: scope || undefined,
           totals: analysis.totals,
           failuresBySpec: analysis.failures,
           flakyTests: analysis.flakyTests,

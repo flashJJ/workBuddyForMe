@@ -195,19 +195,22 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - name: 安装 Playwright Chromium 并执行 Web 关键路径 E2E
-        # 140+ 用例串行 + serial 组整组重试；stage/VRM 软件渲染单组约 6 分钟。
-        # CI 重试 1 次（ENG-04，2027-01-02：2→1）；被重试吸收的用例由下一步质量摘要暴露 flaky 率。
-        # 35 分钟会砍掉尾部用例，留足 70 分钟覆盖「全量 + 重试」的最坏情况
-        timeout-minutes: 70
-        run: |
-          pnpm --filter @wbfm/web exec playwright install --with-deps chromium
-          pnpm test:e2e
+      - name: 安装 Playwright Chromium（含系统依赖）
+        # 安装与用例执行分开计时：此前与全量 E2E 共用 70 分钟窗口，安装耗时挤掉了尾部用例。
+        timeout-minutes: 15
+        run: pnpm --filter @wbfm/web exec playwright install --with-deps chromium
+
+      - name: 执行 Web 关键路径 E2E（冒烟子集，≤15 分钟）
+        # ENG-04 分层（2027-01-02）：CI 只跑 11 个关键 spec（43 例），全量 198 例由
+        # nightly 的 web-e2e-nightly 执行；此前全量串行 + 重试超过 70 分钟窗口导致 CI 恒失败。
+        # CI 重试 1 次（2→1）；被重试吸收的用例由下一步质量摘要暴露 flaky 率。
+        timeout-minutes: 20
+        run: pnpm test:e2e:smoke
 
       - name: E2E 质量摘要（flaky 率 / 失败 Top / 重试次数，写入 Job Summary）
         if: always()
         timeout-minutes: 2
-        run: node scripts/e2e/report-quality.mjs
+        run: node scripts/e2e/report-quality.mjs --scope smoke
 
       - name: 视觉巡检 L1（参考项，非阻断；月度复核）
         continue-on-error: true

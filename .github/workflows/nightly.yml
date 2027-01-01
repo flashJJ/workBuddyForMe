@@ -91,6 +91,70 @@ jobs:
           path: test-results
           if-no-files-found: ignore
 
+  # ENG-04 E2E 分层（2027-01-02）：全量 Web E2E（63 spec / 198 例，串行 + serial 组重试）
+  # 从每次推送的 CI 移到 nightly；CI 只跑关键冒烟子集（pnpm test:e2e:smoke，≤15 分钟）。
+  # 本 job 产出 e2e-quality.json（flaky 率/失败 Top/重试次数）作为全量 flaky 基线。
+  web-e2e-nightly:
+    name: Web E2E 全量（nightly）
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: heavy-playwright-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（读取 packageManager 字段）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node（读取 .nvmrc）
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile --prefer-offline
+        timeout-minutes: 10
+
+      - name: 构建 Web（生产模式，供 next start）
+        run: pnpm build:web
+        timeout-minutes: 15
+
+      - name: 缓存 Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: 安装 Playwright Chromium（含系统依赖）
+        timeout-minutes: 15
+        run: pnpm --filter @wbfm/web exec playwright install --with-deps chromium
+
+      - name: 全量 Web E2E（63 spec / 198 例；约 45–70 分钟）
+        # 与 CI 冒烟子集共用同一 reporter（results.json / junit.xml）与隔离数据根；
+        # 本地实测 46.1 分钟（189 passed + 2 failed），CI next start 更快；留足重试余量。
+        timeout-minutes: 100
+        run: pnpm test:e2e
+
+      - name: E2E 质量摘要（flaky 率 / 失败 Top / 重试次数，写入 Job Summary）
+        if: always()
+        timeout-minutes: 2
+        run: node scripts/e2e/report-quality.mjs --scope full
+
+      - name: 上传 E2E 产物（全量测试结果 / 报告 / 质量 JSON）
+        # 同 CI：artifact 服务偶发不可用不应影响其余夜间任务，continue-on-error 只丢诊断产物。
+        continue-on-error: true
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-nightly
+          path: |
+            apps/web/test-results
+            apps/web/playwright-report
+          if-no-files-found: ignore
+
   mutation-nightly:
     runs-on: ubuntu-latest
     timeout-minutes: 45

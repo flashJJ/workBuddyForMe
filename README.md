@@ -199,6 +199,7 @@ pnpm check:ascii          # 文档框图宽度检查
 pnpm test:unit            # 单元测试（覆盖率阈值阻断）
 pnpm test:integration     # Web API 集成测试
 pnpm test:e2e             # Web 关键路径 E2E
+pnpm test:e2e:smoke       # Web E2E 冒烟子集（CI 每次推送/PR 跑 11 个关键 spec；全量在 nightly）
 pnpm test:e2e:visual      # 视觉巡检截图（默认跳过，需显式开关）
 pnpm test:e2e:desktop     # Electron 冒烟：构建 → 归集 → pack:dir → 启动断言
 ```

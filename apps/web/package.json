@@ -15,6 +15,7 @@
     "test:unit": "vitest run --coverage",
     "test:integration": "vitest run integration",
     "test:e2e": "playwright test --workers=1",
+    "test:e2e:smoke": "playwright test --workers=1 critical-path 00-onboarding a11y-core appearance-v18 command-palette-v24 web-network-v411 voice-vad i18n-language responsive-v23 v420-cold-start v420-first-token-budget",
     "test:e2e:visual": "playwright test visual-v415 --workers=1"
   },
   "dependencies": {

@@ -128,16 +128,22 @@ test('CLI：写入 GITHUB_STEP_SUMMARY 与 e2e-quality.json', () => {
     const summaryPath = path.join(dir, 'summary.md');
     const jsonOut = path.join(dir, 'quality.json');
     fs.writeFileSync(resultsPath, JSON.stringify(sampleReport()), 'utf8');
-    const result = spawnSync(process.execPath, [SCRIPT, resultsPath, '--json-out', jsonOut], {
+    const result = spawnSync(
+      process.execPath,
+      [SCRIPT, resultsPath, '--json-out', jsonOut, '--scope', 'smoke'],
+      {
       encoding: 'utf8',
       env: { ...process.env, GITHUB_STEP_SUMMARY: summaryPath },
-    });
+      },
+    );
     assert.equal(result.status, 0, result.stderr);
     const summary = fs.readFileSync(summaryPath, 'utf8');
     assert.match(summary, /## E2E 质量摘要/);
+    assert.match(summary, /## E2E 质量摘要（Playwright，ENG-04 · smoke）/);
     assert.match(summary, /重试后通过（flaky） \| 1（25%）/);
     assert.match(summary, /\| 失败（unexpected） \| 2 \|/);
     const quality = JSON.parse(fs.readFileSync(jsonOut, 'utf8'));
+    assert.equal(quality.scope, 'smoke');
     assert.equal(quality.totals.flaky, 1);
     assert.equal(quality.totals.unexpected, 2);
     assert.equal(quality.failuresBySpec.length, 2);
