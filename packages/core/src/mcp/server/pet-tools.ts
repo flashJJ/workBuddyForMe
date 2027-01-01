@@ -48,7 +48,6 @@ export const PET_MCP_TOOLS: McpToolDescriptor[] = PET_MCP_TOOL_NAMES.map((name) 
   workflowId: 'pet',
 }));
 
-const emptySchema = z.object({}).strict();
 const modelIdSchema = z.string().min(1).max(64);
 const openSchema = z.object({ modelId: modelIdSchema.optional() }).strict();
 const saySchema = z

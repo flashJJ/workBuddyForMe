@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  SANDBOX_DEFAULTS,
   SANDBOX_EFFECTIVE_MODES,
   SANDBOX_MODES,
 } from '../../../constants/tools';

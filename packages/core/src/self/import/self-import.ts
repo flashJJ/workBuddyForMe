@@ -3,7 +3,6 @@ import {
   SELF_IMPORT_MAX_DESIRES,
   SELF_IMPORT_MAX_MEMORIES,
 } from '@wbfm/shared/constants';
-import type { SelfImportPayload } from '@wbfm/shared/types';
 import {
   isRecord,
   sanitizeDate,

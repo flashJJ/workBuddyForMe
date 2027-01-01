@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { BackupProgressEvent } from '@wbfm/shared/backup';
 import { SKILL_NAME_PATTERN } from '@wbfm/shared/constants';
 import { getDataRoot } from '@wbfm/config';
-import { createScheduledTaskRepository } from '@wbfm/database';
+import { createScheduledTaskRepository, type DatabaseInstance } from '@wbfm/database';
 import { computeNextRunMs } from '../../scheduler/next-run';
 import type { SkillStateEntry } from '../restore/restore-ops';
 
@@ -76,7 +76,7 @@ export function writeSkillFolders(
 }
 
 /** events 轨恢复后统一重排启用提醒（防备份时刻过期/未来漂移） */
-export function recomputeEnabledSchedules(db: any): void {
+export function recomputeEnabledSchedules(db: DatabaseInstance): void {
   try {
     createScheduledTaskRepository(db, { computeNextRunMs }).recomputeEnabled();
   } catch (error) {

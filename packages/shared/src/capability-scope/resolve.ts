@@ -4,7 +4,6 @@ import {
   normalizeCapabilityNames,
   resolveCapabilityScopeMode,
   resolveEffectiveSkillScope,
-  type CapabilityMcpServerStatus,
   type CapabilityReasonCode,
   type CapabilityScopeMode,
   type CapabilitySource,

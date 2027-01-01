@@ -12,13 +12,11 @@ function fakeTimers(): ObservationSchedulerTimers & {
   fire: () => void;
 } {
   let nextId = 1;
-  let now = 0;
   const pending = new Map<number, { cb: () => void; ms: number }>();
   return {
     setTimeout(cb, ms) {
       const id = nextId++;
       pending.set(id, { cb, ms });
-      now += 0;
       return id;
     },
     clearTimeout(id) {

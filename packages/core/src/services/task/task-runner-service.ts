@@ -6,7 +6,7 @@ import { runTaskLoop } from '../../agent/task-loop';
 import { createTaskLoopControl, type TaskLoopEvent } from '../../agent/control';
 import { createRunEventBus } from '../../agents/runtime/run-event-bus';
 import { finishTaskRun } from './service/task-runner-finish';
-import type { ActiveRun, TaskRunnerDeps, TaskRunnerService, TaskStartParams } from './service/task-runner-types';
+import type { ActiveRun, TaskRunnerDeps, TaskRunnerService } from './service/task-runner-types';
 export type { ActiveRun, TaskRunnerDeps, TaskRunnerService, TaskStartParams } from './service/task-runner-types';
 
 /**

@@ -3,7 +3,6 @@ import type { EffectiveCapabilityView } from '@wbfm/shared/capability-scope';
 import {
   assistantCapabilityOf,
   compileSessionCapabilityView,
-  emptySessionCapabilityView,
   type SessionCapabilityView,
 } from './index';
 

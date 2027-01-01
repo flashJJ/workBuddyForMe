@@ -20,7 +20,6 @@ import { explainEffectiveConfig } from './explain';
 import { runReadCommand } from './handlers';
 import { executeOpsWrite, previewOpsWrite } from './write-protocol';
 
-const READ_ONLY_NOTE = 'v7.56 仅开放只读诊断命令；写入/变更需由用户显式确认（v7.57+ 开放）';
 
 export interface OpsExecuteContext {
   /** 调用来源（tool / internal / 后续 mcp/http） */

@@ -131,8 +131,8 @@ describe('编译后台队列（v1.3 M4）', () => {
   });
 
   it('getCompileStatus：DB 计数为真源，进度为队列内存态', async () => {
-    const docA = seedDoc(db, kbId, 'a.txt');
-    const docB = seedDoc(db, kbId, 'b.txt');
+    seedDoc(db, kbId, 'a.txt');
+    seedDoc(db, kbId, 'b.txt');
     const runner = createCompileRunnerService(depsFor(db));
 
     const before = runner.getCompileStatus(kbId);

@@ -1,5 +1,5 @@
 import type { Assistant, Citation } from '@wbfm/shared/types';
-import type { SseEvent, TokenUsage } from '@wbfm/shared/api';
+import type { SseEvent } from '@wbfm/shared/api';
 
 /**
  * 编排器可 yield 的事件名（运行时镜像见 ORCHESTRATOR_EVENT_NAMES）。

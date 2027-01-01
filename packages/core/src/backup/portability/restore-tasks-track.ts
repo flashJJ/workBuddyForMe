@@ -2,6 +2,7 @@
  * v0.7 M4：任务轨（task_runs / task_steps）恢复。
  * v2.32 从 restore-ops 拆出以通过 300 行门禁；协作运行关联字段随条目回填。
  */
+import type { DatabaseInstance } from '@wbfm/database';
 
 /** v0.7 M4：任务轨归档负载条目（run + steps） */
 export interface TaskTrackEntry {
@@ -44,7 +45,7 @@ export interface TaskTrackEntry {
  * task_runs / task_steps：INSERT OR IGNORE 幂等跳过（避免覆盖本机已有任务）。
  * 不重建会话/助手外键——如果 conversation/assistant 不存在，本条 run 跳过。
  */
-export function restoreTasks(db: any, entries: TaskTrackEntry[]): { imported: number; skipped: number } {
+export function restoreTasks(db: DatabaseInstance, entries: TaskTrackEntry[]): { imported: number; skipped: number } {
   const convExists = db.prepare(`SELECT 1 FROM conversations WHERE id = ?`);
   const assistantExists = db.prepare(`SELECT 1 FROM assistants WHERE id = ?`);
   const runExists = db.prepare(`SELECT 1 FROM task_runs WHERE id = ?`);

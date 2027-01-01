@@ -4,7 +4,6 @@
 import { z } from 'zod';
 import {
   EVENT_RUN_OUTCOMES,
-  type EventRunOutcome,
 } from './event';
 
 export const eventUsageAppendSchema = z.object({

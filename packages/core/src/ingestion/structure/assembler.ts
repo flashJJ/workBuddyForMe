@@ -3,7 +3,6 @@ import type { StructuredText } from '../parse/text-structure';
 import type {
   BlockSegment,
   DocumentBlock,
-  DocumentBlockKind,
   DocumentTable,
   ParsedDocument,
 } from './types';

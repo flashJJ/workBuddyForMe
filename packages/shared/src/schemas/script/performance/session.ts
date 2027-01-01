@@ -81,20 +81,6 @@ export interface SessionDecision {
   state: PerformanceSessionState;
 }
 
-const RESOURCE_CHANNELS: readonly SessionResourceChannel[] = [
-  'scene',
-  'prop',
-  'scale',
-  'camera',
-  'audio',
-  'cast',
-  'face',
-  'subtitle',
-  'gaze',
-  'lighting',
-  'root-local',
-];
-
 export function createPerformanceSession(sceneId: string | null = null): PerformanceSessionState {
   return { sceneId, claims: {}, entries: [], applied: 0, rejected: 0 };
 }

@@ -1,6 +1,5 @@
 import type { OpsCommandMeta } from '../types';
 
-const str = (description: string) => ({ type: 'string' as const, description });
 const num = (description: string) => ({ type: 'number' as const, description });
 const enumStr = (values: readonly string[], description: string) => ({
   type: 'string' as const,

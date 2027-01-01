@@ -20,7 +20,6 @@ import {
 } from './self-date-math';
 import {
   compareSelfDateViews,
-  nextSelfDateOccurrence,
   toSelfDateView,
 } from './self-date-occurrence';
 

@@ -6,7 +6,7 @@
  */
 
 import type { Cue } from '../../cues';
-import { SHOW_TYPES, type ShowType } from '../../show';
+import { type ShowType } from '../../show';
 
 export type CueKind = Cue['kind'];
 

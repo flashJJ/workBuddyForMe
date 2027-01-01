@@ -206,7 +206,7 @@ describe('v5.4 T2 确认链路', () => {
       content: '用户不吃香菜',
     });
     await service.rejectReview(rejectedReview.id);
-    const expiring = service.requestConstraintChange({
+    service.requestConstraintChange({
       assistantId: 'a1',
       content: '用户以后不用 npm',
     });

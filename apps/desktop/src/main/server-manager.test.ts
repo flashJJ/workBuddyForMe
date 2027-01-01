@@ -57,7 +57,7 @@ describe('server-manager 生命周期（TR-30.1）', () => {
   it('fork 时注入端口/token/数据根/托管标记与 cipher 引导，就绪后返回实例', async () => {
     const userDataDir = makeDir();
     const { child } = makeFakeChild();
-    const forkImpl = vi.fn((serverPath: string, args: string[], options: ForkOptions) => {
+    const forkImpl = vi.fn((serverPath: string, _args: string[], _options: ForkOptions) => {
       expect(serverPath).toBe('/fake/server.js');
       return child;
     });

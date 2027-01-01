@@ -17,7 +17,7 @@ import type {
   PetPerformanceReceipt,
   PetStatusResponse,
 } from '@wbfm/shared/schemas';
-import type { PetManagerDeps, PetWindowLike } from './pet-types';
+import type { PetManagerDeps } from './pet-types';
 import type { IpcMainLike } from './pet-ipc';
 import type { RoamSnapshot, RoamStartOptions } from './motion/pet-roaming';
 import type { PetRoamingExternalSignal } from './roaming/pet-roaming-signals';

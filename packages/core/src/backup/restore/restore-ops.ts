@@ -4,7 +4,7 @@
  */
 
 import { basename } from 'node:path';
-import { createFtsChunkRepository } from '@wbfm/database';
+import { createFtsChunkRepository, type DatabaseInstance } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import { stagePlanSchema } from '@wbfm/shared/schemas';
 import { restoreBranches } from '../branches/restore-branches';
@@ -13,7 +13,7 @@ import { restoreBranchEvents } from '../branches/restore-branch-events';
 type DBRunResult = { changes: number; lastInsertRowid: number | bigint };
 
 /** settings：INSERT ON CONFLICT DO UPDATE（upsert 语义） */
-export function restoreSettings(db: any, buf: Buffer): void {
+export function restoreSettings(db: DatabaseInstance, buf: Buffer): void {
   const raw = JSON.parse(buf.toString('utf-8')) as Record<string, unknown>;
   const stmt = db.prepare(
     `INSERT INTO settings_kv(key, value, updated_at) VALUES (?, ?, ?)
@@ -35,7 +35,7 @@ interface KbEntry {
 }
 
 /** knowledge：INSERT OR IGNORE 幂等跳过；document 恢复后 status 设为 'pending'（向量需重建） */
-export function restoreKnowledge(db: any, buf: Buffer): { kb: { imported: number; skipped: number }; doc: { imported: number; skipped: number }; chunk: number } {
+export function restoreKnowledge(db: DatabaseInstance, buf: Buffer): { kb: { imported: number; skipped: number }; doc: { imported: number; skipped: number }; chunk: number } {
   const kbs = JSON.parse(buf.toString('utf-8')) as KbEntry[];
   let kbImported = 0, kbSkipped = 0, docImported = 0, docSkipped = 0, chunkImported = 0;
 
@@ -116,7 +116,7 @@ interface ConvEntry {
  * SQLite INSERT OR IGNORE 不忽略外键约束冲突，故先检查 assistant 是否存在。
  */
 export function restoreConversations(
-  db: any,
+  db: DatabaseInstance,
   buf: Buffer,
   mode: 'full' | 'incremental' = 'full',
 ): { convs: { imported: number; skipped: number }; msgs: number } {
@@ -201,7 +201,7 @@ function assertSafeStoragePath(storagePath: string, id: string): void {
 }
 
 /** attachments：INSERT OR IGNORE 幂等跳过；二进制落盘在 restore.ts 主流程中完成 */
-export function restoreAttachmentsMeta(db: any, buf: Buffer): { imported: number; skipped: number } {
+export function restoreAttachmentsMeta(db: DatabaseInstance, buf: Buffer): { imported: number; skipped: number } {
   const atts = JSON.parse(buf.toString('utf-8')) as AttMeta[];
   let imported = 0, skipped = 0;
   const insertAtt = db.prepare(
@@ -228,7 +228,7 @@ export interface SkillStateEntry {
  * skills_state：按 name 冲突时更新 enabled（保留本机行的 id/source_path），
  * 使跨机器恢复后内置技能的启停偏好也能落地（启动 reconcile 已用新 id 预登记同名行）。
  */
-export function restoreSkillsState(db: any, states: SkillStateEntry[]): number {
+export function restoreSkillsState(db: DatabaseInstance, states: SkillStateEntry[]): number {
   const stmt = db.prepare(
     `INSERT INTO skills_state(id, name, enabled, source_path, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?)
@@ -244,7 +244,7 @@ export function restoreSkillsState(db: any, states: SkillStateEntry[]): number {
 
 /** v2.21：会话轨先恢复会话，再恢复分支关联（缺 branches.json 时按 0） */
 export function restoreConversationsTrack(
-  db: any,
+  db: DatabaseInstance,
   conversationsBuf: Buffer,
   branchesBuf?: Buffer,
   branchEventsBuf?: Buffer,

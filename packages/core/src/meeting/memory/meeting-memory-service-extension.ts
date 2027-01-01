@@ -2,7 +2,6 @@ import {
   createMeetingMemoryCandidateRepo,
   createMeetingMemorySettingsRepo,
   createMeetingMemorySourceRepo,
-  createMeetingRepository,
 } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import type { MeetingService, MeetingServiceDeps } from '../meeting-types';
@@ -30,7 +29,6 @@ export function createMeetingMemoryServiceExtension(
   const settings = createMeetingMemorySettingsRepo(deps.db);
   const sources = createMeetingMemorySourceRepo(deps.db);
   const batches = createMeetingMemoryCandidateRepo(deps.db);
-  const meetings = createMeetingRepository(deps.db);
   const candidates = deps.memory
     ? createMeetingMemoryCandidateService({
         db: deps.db,

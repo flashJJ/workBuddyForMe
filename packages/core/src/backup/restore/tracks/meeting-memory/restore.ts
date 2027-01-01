@@ -3,7 +3,6 @@ import type { DatabaseInstance } from '@wbfm/database';
 import {
   meetingMemoryBatchSchema,
   meetingMemoryCandidateSchema,
-  meetingMemoryGrantSchema,
   meetingMemorySettingSchema,
   meetingMemorySourceSchema,
 } from './schemas';
@@ -124,7 +123,6 @@ export function restoreMeetingMemory(
   };
   const memoryExists = db.prepare(`SELECT 1 FROM memories WHERE id = ?`);
   const memoryScope = db.prepare(`SELECT scope FROM memories WHERE id = ?`);
-  const sourceMeetings = db.prepare(`SELECT meeting_id FROM meeting_memory_sources WHERE memory_id = ?`);
   const assistantExists = db.prepare(`SELECT 1 FROM assistants WHERE id = ?`);
   const insertSource = db.prepare(
     `INSERT OR IGNORE INTO meeting_memory_sources

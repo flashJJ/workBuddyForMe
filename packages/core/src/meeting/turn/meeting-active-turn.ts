@@ -52,7 +52,7 @@ export function startActiveTurn(args: RunActiveTurnArgs): void {
           });
         },
       });
-    } catch (error) {
+    } catch {
       if (!turn.abort.signal.aborted) {
         bus.publish({
           event: 'error',

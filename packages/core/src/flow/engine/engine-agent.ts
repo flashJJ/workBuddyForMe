@@ -7,7 +7,7 @@ import {
   readAgentRoleModelIds,
   readAgentToolScopes,
 } from '../handlers/agent';
-import { policyDenyText, type PolicyDecisionReason } from '../policy/policy-gate';
+import { policyDenyText } from '../policy/policy-gate';
 import type { FlowExecutionContext } from '../graph/types';
 
 /**

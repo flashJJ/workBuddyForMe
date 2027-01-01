@@ -61,7 +61,7 @@ describe('observation/transport（v7.67 M2 desktop ↔ core 内部通道）', ()
   });
 
   it('只附内部凭证头，不携带公开 token/浏览器上下文头；严格解析响应', async () => {
-    const postJson = vi.fn(async (input: ObservationHttpPostInput) => ({
+    const postJson = vi.fn(async (_input: ObservationHttpPostInput) => ({
       status: 200,
       body: JSON.stringify(response),
     }));

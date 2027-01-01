@@ -1,7 +1,6 @@
 import type {
   MeetingMemoryBatch,
   MeetingMemoryCandidate,
-  MeetingMemoryGrant,
 } from '@wbfm/shared/types';
 import type { DatabaseInstance } from '../../client';
 import { nowIso } from '../ops/mappers';

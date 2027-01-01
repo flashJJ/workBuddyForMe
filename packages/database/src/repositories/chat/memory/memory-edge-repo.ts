@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseInstance } from '../../../client';
 import { nowIso } from '../../ops/mappers';
-import { applyScope, type MemoryScopeFilter } from './memory-repo-types';
+import { applyScope } from './memory-repo-types';
 
 /**
  * v2.31 P0 记忆关系边仓储：

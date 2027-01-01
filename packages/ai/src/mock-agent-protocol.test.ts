@@ -21,9 +21,24 @@ const SCREEN_SYS = `你是一个桌面任务 Agent 的决策器。
 【输出协议】只输出一个 JSON 对象：
 - 任务完成：{"action":"done","reason":"r","message":"m"}`;
 
-function parse(reply: { content: string } | null): any {
+interface ParsedMockReply {
+  action?: string;
+  tool?: string;
+  args: { query?: unknown; [key: string]: unknown };
+  message?: string;
+  unfinished?: unknown;
+  toolScopes?: string[];
+  knowledgeBaseId?: string | null;
+  acceptance?: unknown[];
+  title?: unknown;
+  verdict?: string;
+  reviewNotes?: string;
+  acceptanceResults: Array<{ passed: boolean }>;
+}
+
+function parse(reply: { content: string } | null): ParsedMockReply {
   expect(reply).not.toBeNull();
-  return JSON.parse(reply!.content) as Record<string, unknown>;
+  return JSON.parse(reply!.content) as ParsedMockReply;
 }
 
 function plannerMessages(goal: string, scopesLine: string, kbLine: string): ChatMessage[] {

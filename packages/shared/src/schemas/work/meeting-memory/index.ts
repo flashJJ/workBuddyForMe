@@ -4,7 +4,6 @@ export * from './knowledge-refs';
 import { z } from 'zod';
 import {
   MEETING_MEMORY_EVENT_TYPES,
-  type MeetingMemoryEventType,
 } from '../../../types/meeting-memory';
 
 export const meetingMemorySettingsUpdateSchema = z

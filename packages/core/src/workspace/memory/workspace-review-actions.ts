@@ -1,4 +1,4 @@
-import { getMeta, type MemoryWorkspaceRepository } from '@wbfm/database';
+import type { MemoryWorkspaceRepository } from '@wbfm/database';
 import type {
   MemoryWorkspaceActor,
   MemoryWorkspaceReview,

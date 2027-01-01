@@ -2,7 +2,6 @@ import type { FlowRuntimeHealthView } from '@wbfm/shared/types';
 import type {
   WorkflowEndpointRepository,
   WorkflowRepository,
-  WorkflowRunRepository,
   WorkflowScheduleRepository,
   WorkflowTriggerRepository,
   FlowRunCompensationRepository,

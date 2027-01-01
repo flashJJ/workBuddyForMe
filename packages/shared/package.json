@@ -200,7 +200,7 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src --ext .ts --max-warnings 8",
+    "lint": "eslint src --ext .ts --max-warnings 0",
     "test": "vitest run",
     "test:unit": "vitest run --coverage"
   },

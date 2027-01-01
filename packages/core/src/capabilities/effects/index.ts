@@ -19,22 +19,17 @@ import {
 import {
   disableWorkflow,
   enableWorkflow,
-  restoreWorkflowVersion,
   uninstallWorkflow,
-  upgradeWorkflow,
-  upgradeWorkflowDisabled,
   type WorkflowEffectDeps,
 } from './workflow';
 import {
   disablePetAction,
   enablePetAction,
-  readPetActionEntryKey,
   type PetActionEffectDeps,
 } from './pet-action';
 import {
   disableEventScript,
   enableEventScript,
-  replaceEventScriptDefinition,
   uninstallEventScript,
   type EventScriptEffectDeps,
 } from './event-script';

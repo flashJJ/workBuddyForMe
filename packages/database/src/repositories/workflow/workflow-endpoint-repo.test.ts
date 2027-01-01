@@ -16,13 +16,11 @@ const graph: FlowGraph = {
 describe('workflow-endpoint-repo（v0.9）', () => {
   let db: ReturnType<typeof createDatabase>;
   let workflows: ReturnType<typeof createWorkflowRepository>;
-  let runs: ReturnType<typeof createWorkflowRunRepository>;
   let endpoints: ReturnType<typeof createWorkflowEndpointRepository>;
 
   beforeEach(() => {
     db = createDatabase(':memory:');
     workflows = createWorkflowRepository(db);
-    runs = createWorkflowRunRepository(db);
     endpoints = createWorkflowEndpointRepository(db);
   });
 

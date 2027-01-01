@@ -15,7 +15,7 @@ import {
 
 const KEY = 'self-dates';
 
-function dateAt(month: number, day: number, year = 2026) {
+function dateAt(month: number, day: number, _year = 2026) {
   return {
     id: '1',
     selfKey: KEY,

@@ -8,12 +8,7 @@ import { recordSelfEvent } from './self-audit';
 import { resolveSelfKey } from './self-key';
 import { startOfLocalDayIso } from './temporal/self-date-math';
 import { claimDateReminder, claimWeeklyReview } from './initiative/self-initiative-temporal';
-import {
-  evaluateInitiativeOutcomes,
-  INITIATIVE_COOLDOWN_HOURS,
-  INITIATIVE_IGNORE_STREAK,
-  INITIATIVE_REPLY_WINDOW_MS,
-} from './initiative/self-initiative-outcome';
+import { evaluateInitiativeOutcomes } from './initiative/self-initiative-outcome';
 import type { SelfWeeklyReview } from './temporal/self-review';
 
 export * from './initiative/self-initiative-outcome';
@@ -28,7 +23,6 @@ export * from './initiative/self-initiative-outcome';
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
 /** 同一心愿表达后的冷却，避免反复提同一件事 */
 const DESIRE_REUSE_COOLDOWN_HOURS = 6;
 
