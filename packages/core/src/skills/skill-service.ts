@@ -7,7 +7,7 @@ import type { DbDeps } from '../services/base/db-deps';
 import { loadSkillsFromDisk } from './loader';
 import { ensureBuiltinSkills } from './builtin-skills';
 import { createSkillVersionService } from './skill-version-service';
-import { purgeSkillReferences } from '../services/knowledge/lifecycle';
+import { purgeSkillReferences } from '../services/lifecycle';
 
 export interface SkillServiceOptions {
   /** 测试注入：替换技能目录（默认 <dataDir>/skills） */

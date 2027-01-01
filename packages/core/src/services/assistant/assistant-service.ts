@@ -12,7 +12,7 @@ import type { ServiceDeps } from '../base/deps';
 import { ensureSeedData } from '../base/seed';
 import { validateStagePlanBindings } from '../../work-plan/stage-plan-service';
 import { resolveGlobalDefaultKnowledgeBaseIds } from '../settings/settings-resolvers';
-import { purgeAssistantReferences } from '../knowledge/lifecycle';
+import { purgeAssistantReferences } from '../lifecycle';
 import { buildIdentityCardMarkdown, parseWrappedPrompt } from './persona-card';
 import { createAssistantFallbackStore } from './overrides/assistant-fallback-store';
 

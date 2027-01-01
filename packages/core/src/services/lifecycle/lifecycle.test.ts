@@ -18,14 +18,14 @@ import {
   createWorkflowRepository,
   type DatabaseInstance,
 } from '@wbfm/database';
-import { createWebCipher } from '../../../secrets/cipher';
-import { createSkillService } from '../../../skills';
-import { createMcpRegistry } from '../../../mcp';
-import type { ServiceDeps } from '../../base/deps';
-import { createAssistantsService } from '../../assistant/assistant-service';
-import { createConversationService } from '../../assistant/conversation-service';
-import { createMemoryWorkspaceService } from '../../../workspace/memory/workspace-service';
-import { createKnowledgeService } from '../knowledge-service';
+import { createWebCipher } from '../../secrets/cipher';
+import { createSkillService } from '../../skills';
+import { createMcpRegistry } from '../../mcp';
+import type { ServiceDeps } from '../base/deps';
+import { createAssistantsService } from '../assistant/assistant-service';
+import { createConversationService } from '../assistant/conversation-service';
+import { createMemoryWorkspaceService } from '../../workspace/memory/workspace-service';
+import { createKnowledgeService } from '../knowledge/knowledge-service';
 
 const list = (value: unknown): string[] => JSON.parse(String(value)) as string[];
 

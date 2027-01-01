@@ -1,8 +1,5 @@
-/** v7.55：绑定引用生命周期（清理 + 幂等 repair） */
-export {
-  purgeAssistantReferences,
-  purgeKnowledgeBaseReferences,
-  type KnowledgeReferenceCleanupCounts,
-} from './references';
-export { purgeMcpServerReferences, purgeSkillReferences } from './capability-references';
-export { repairDanglingBindings, type RepairBindingsResult } from './repair';
+/**
+ * @deprecated v7.70 ARC-01/02：通用绑定引用 lifecycle 已迁至 `services/lifecycle`。
+ * 此文件仅保留旧深路径导出兼容；新代码请从 `services/lifecycle`（或 `@wbfm/core/services`）导入。
+ */
+export * from '../../lifecycle';

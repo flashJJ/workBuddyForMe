@@ -12,7 +12,7 @@ import {
 import type { ServiceDeps } from '../../services/base/deps';
 import { ApiError } from '@wbfm/shared/errors';
 import { restoreSettings, restoreKnowledge, restoreConversationsTrack, restoreAttachmentsMeta, restoreSkillsState } from './restore-ops';
-import { repairDanglingBindings } from '../../services/knowledge/lifecycle';
+import { repairDanglingBindings } from '../../services/lifecycle';
 import { restoreProjects } from './restore-projects';
 import { restoreTasks, type TaskTrackEntry } from '../portability/restore-tasks-track';
 import {

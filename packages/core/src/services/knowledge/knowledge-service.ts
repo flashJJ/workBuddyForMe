@@ -11,7 +11,7 @@ import {
   deleteVectorsByDocument,
 } from '@wbfm/database';
 import type { ServiceDeps } from '../base/deps';
-import { purgeKnowledgeBaseReferences } from './lifecycle';
+import { purgeKnowledgeBaseReferences } from '../lifecycle';
 
 export function createKnowledgeService({ db }: ServiceDeps) {
   const knowledgeBases = createKnowledgeRepository(db);

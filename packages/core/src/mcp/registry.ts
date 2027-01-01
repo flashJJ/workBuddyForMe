@@ -24,7 +24,7 @@ import {
 import { connectEntry, disconnectEntry } from './registry/connection';
 import { defaultClientFactory, type McpOAuthProvider } from './registry/default-client';
 import { reconcileRegistryEntries } from './registry/reconcile';
-import { purgeMcpServerReferences } from '../services/knowledge/lifecycle';
+import { purgeMcpServerReferences } from '../services/lifecycle';
 
 export type { McpOAuthProvider } from './registry/default-client';
 
