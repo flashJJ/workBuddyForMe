@@ -165,7 +165,8 @@ test.describe.serial('v2.4 一键开启语音对话', () => {
     await start.click();
     await expect(page.getByTestId('voice-download-guide')).toBeVisible();
     await expect(page.getByTestId('voice-quickstart-size')).toContainText('视网速而定');
-    await expect(page.getByTestId('voice-quickstart-disk')).toContainText('models\\voice');
+    // 跨平台：Windows 为 models\\voice，Linux/macOS 为 models/voice
+    await expect(page.getByTestId('voice-quickstart-disk')).toContainText(/models[\\/]voice/);
 
     await page.getByTestId('voice-quickstart-download').click();
     await expect.poll(() => downloadCalls.length).toBeGreaterThan(0);

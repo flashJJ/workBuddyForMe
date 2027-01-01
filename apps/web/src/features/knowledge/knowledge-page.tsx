@@ -123,17 +123,31 @@ export function KnowledgePage({
     setDialogOpen(true);
   }, [autoCreate]);
 
+  // v4.18：全局检索深链优先选中指定知识库。每个 initialKbId 只应用一次：
+  // - 依赖 initialKbId：客户端导航复用同一实例时也要响应新深链；
+  // - 目标库不在缓存列表（如 /chat 侧栏 30s staleTime 内缓存的旧列表：目标库刚由 API 创建）
+  //   时主动 refetch 一次，刷新后再应用；仍不存在（深链失效）才回落到首库；
+  // - 应用后允许用户点选其它库，不被 effect 反复拉回目标库。
+  const appliedInitialKbRef = React.useRef<string | null>(null);
+  const requestedInitialKbRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!knowledgeBases) return;
-    // v4.18：全局检索深链优先选中指定知识库
-    if (initialKbId && knowledgeBases.some((kb) => kb.id === initialKbId)) {
-      setActiveId(initialKbId);
-      return;
+    if (initialKbId && appliedInitialKbRef.current !== initialKbId) {
+      if (knowledgeBases.some((kb) => kb.id === initialKbId)) {
+        appliedInitialKbRef.current = initialKbId;
+        setActiveId(initialKbId);
+        return;
+      }
+      if (requestedInitialKbRef.current !== initialKbId) {
+        requestedInitialKbRef.current = initialKbId;
+        void refetch();
+        return;
+      }
     }
     if (!activeId || !knowledgeBases.some((kb) => kb.id === activeId)) {
       setActiveId(knowledgeBases[0]?.id ?? null);
     }
-  }, [knowledgeBases, activeId]);
+  }, [knowledgeBases, activeId, initialKbId, refetch]);
 
   const activeKb = knowledgeBases?.find((kb) => kb.id === activeId) ?? null;
   const docs = useDocuments(activeId);
