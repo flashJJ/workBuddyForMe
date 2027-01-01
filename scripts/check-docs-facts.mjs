@@ -149,7 +149,11 @@ export const REQUIRED_WORKFLOW_STEPS = {
       'pnpm eval:replay',
       'pnpm test:e2e:visual',
     ],
-    'web-e2e-nightly': ['pnpm test:e2e', 'node scripts/e2e/report-quality.mjs --scope full'],
+    'web-e2e-nightly': [
+      'pnpm test:e2e',
+      'node scripts/e2e/report-quality.mjs --scope full',
+      'node scripts/e2e/flaky-trend.mjs',
+    ],
     'mutation-nightly': [
       'pnpm mutate:reliability',
       'node scripts/mutation-summary.mjs',

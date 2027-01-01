@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # flaky 趋势步骤只读最近 nightly 的 web-e2e-nightly artifact（gh run download）
+  actions: read
 
 jobs:
   acceptance-nightly:
@@ -146,6 +148,13 @@ jobs:
         if: always()
         timeout-minutes: 2
         run: node scripts/e2e/report-quality.mjs --scope full
+
+      - name: E2E flaky 趋势（本次 + 最近 nightly artifact，只读，写入 Job Summary）
+        if: always()
+        timeout-minutes: 5
+        run: node scripts/e2e/flaky-trend.mjs >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 上传 E2E 产物（全量测试结果 / 报告 / 质量 JSON）
         # 同 CI：artifact 服务偶发不可用不应影响其余夜间任务，continue-on-error 只丢诊断产物。
