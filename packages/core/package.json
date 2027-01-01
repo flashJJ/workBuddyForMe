@@ -276,7 +276,7 @@
         "@wbfm/motion": "workspace:*",
         "@wbfm/shared": "workspace:*",
         "@wbfm/voice": "workspace:*",
-        "fflate": "^0.8.3",
+        "fflate": "^0.8.4",
         "linkedom": "^0.18.13",
         "mammoth": "^1.12.3",
         "mpg123-decoder": "^1.0.3",
