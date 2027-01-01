@@ -204,7 +204,7 @@ pnpm test:e2e:visual      # 视觉巡检截图（默认跳过，需显式开关�
 pnpm test:e2e:desktop     # Electron 冒烟：构建 → 归集 → pack:dir → 启动断言
 ```
 
-v7.70.3 验证证据（2027-01-02 更新）：`pnpm check` 全量静态门禁通过（私有检出与公开副本模拟）；`pnpm test:scripts` 243/243 通过；`pnpm build:web` 9/9 通过（standalone trace、runtime-dedupe、web-bundle-budget 三关）；Electron 打包态真机 E2E 22/22；Web E2E 冒烟子集（本地 CI 模式）43 例全过（43 passed，2.4m，0 flaky）；nightly 全量首跑 198 例（189 expected / 3 unexpected / 6 skipped / 0 flaky，30.0 分钟），3 个失败修复后本地 CI 模式复跑 13/13；知识库深链回归测试 3/3。详见 [v7.70.3 发行说明](docs/roadmap/v7.70.3-release-notes.md)。
+v7.70.3 验证证据（2027-01-02 更新）：`pnpm check` 全量静态门禁通过（私有检出与公开副本模拟）；`pnpm test:scripts` 243/243 通过；`pnpm build:web` 9/9 通过（standalone trace、runtime-dedupe、web-bundle-budget 三关）；Electron 打包态真机 E2E 22/22；Web E2E 冒烟子集（本地 CI 模式）43 例全过（43 passed，2.4m，0 flaky）；nightly 全量首跑 198 例（189 expected / 3 unexpected / 6 skipped / 0 flaky，30.0 分钟），3 个失败修复后本地 CI 模式复跑 13/13；知识库深链回归测试 3/3；v7.70.3 已发布（Release 6 件资产、latest=v7.70.3），`release:reconcile --expect published --assets full --strict` 全量对账 PASS。详见 [v7.70.3 发行说明](docs/roadmap/v7.70.3-release-notes.md)。
 
 ## 数据与隐私
 

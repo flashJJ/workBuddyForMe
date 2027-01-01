@@ -124,10 +124,20 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release ${TAG} 已存在（rerun），复用草稿"
+          EXISTING_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq "[.[] | select(.draft and .tag_name == \"${TAG}\") | .id][0] // empty")
+          if [ -n "$EXISTING_ID" ]; then
+            echo "RELEASE_ID=${EXISTING_ID}" >> "$GITHUB_ENV"
+            echo "复用已有草稿 id=${EXISTING_ID}"
           else
-            gh release create "$TAG" --draft --title "$TAG" --notes "构建与校验进行中，完成后写入发行说明。"
+            ID=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
+              -f tag_name="$TAG" -f name="$TAG" -f body="构建与校验进行中，完成后写入发行说明。" \
+              -F draft=true --jq .id)
+            # GitHub 可能给新 draft 的 tag 暂挂 untagged-*（v7.70.3 实测）：显式 PATCH 回真实 tag，
+            # 并写入 GITHUB_ENV 的 RELEASE_ID 供上传/发行说明/对账/清理按 id 定位。
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" -f tag_name="$TAG" > /dev/null
+            echo "RELEASE_ID=${ID}" >> "$GITHUB_ENV"
+            echo "预建草稿 id=${ID} tag=${TAG}"
           fi
 
       - name: electron-builder 打包（有签名凭据则签名，无则跳过签名保留 rcedit）
@@ -214,17 +224,19 @@ jobs:
             TITLE="${GITHUB_REF_NAME} ${THEME%%——*}"
           fi
 
-          VERSION=$(node -p "require('./package.json').version")
-          SETUP_NAME="WorkBuddyForMe-Setup-${VERSION}.exe"
-          RELEASE_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=50" \
-            --jq "[.[] | select(.draft and .tag_name == \"${GITHUB_REF_NAME}\") | select(any(.assets[]; .name == \"${SETUP_NAME}\"))][0].id // empty")
+          RELEASE_ID="${RELEASE_ID:-}"
+          if [ -z "$RELEASE_ID" ]; then
+            RELEASE_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              --jq "[.[] | select(.draft and .tag_name == \"${GITHUB_REF_NAME}\") | .id][0] // empty")
+          fi
 
           if [ -z "$RELEASE_ID" ]; then
-            echo "::warning::未找到带 ${SETUP_NAME} 的草稿，回退为按 tag 更新"
+            echo "::warning::未找到草稿，回退为按 tag 更新"
             gh release edit "${GITHUB_REF_NAME}" --title "$TITLE" --notes-file "$NOTES"
           else
+            # 重申 tag 绑定（draft 的 tag 可能被 GitHub 暂挂 untagged-*）后写入标题与正文
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" \
-              -f name="$TITLE" -F body=@"$NOTES" > /dev/null
+              -f tag_name="${GITHUB_REF_NAME}" -f name="$TITLE" -F body=@"$NOTES" > /dev/null
           fi
           echo "发行说明已写入：${TITLE}"
 
@@ -237,10 +249,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER=$(node -p "require('./package.json').version")
-          # 按 draft+tag 显式取唯一草稿（不用 gh release view：多 release 同名时取哪条不确定）
-          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq "[.[] | select(.draft and .tag_name == \"${GITHUB_REF_NAME}\")][0]" \
-            > apps/desktop/release/release-reconcile.json
+          RELEASE_ID="${RELEASE_ID:-}"
+          if [ -z "$RELEASE_ID" ]; then
+            RELEASE_ID=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              --jq "[.[] | select(.draft and .tag_name == \"${GITHUB_REF_NAME}\") | .id][0] // empty")
+          fi
+          if [ -z "$RELEASE_ID" ]; then
+            echo "::error::未找到 tag ${GITHUB_REF_NAME} 的草稿 Release"
+            exit 1
+          fi
+          # 重申 tag 绑定后用单 release 接口取回（按 id 定位，不依赖列表里的 untagged 临时 tag）
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" -f tag_name="${GITHUB_REF_NAME}" > /dev/null
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" > apps/desktop/release/release-reconcile.json
           node scripts/release-reconcile.mjs \
             --releases apps/desktop/release/release-reconcile.json \
             --version "$VER" --expect draft --assets full --ignore-history \
@@ -278,4 +298,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release delete "${GITHUB_REF_NAME}" --yes || true
+        run: |
+          if [ -n "${RELEASE_ID:-}" ]; then
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" || true
+          else
+            gh release delete "${GITHUB_REF_NAME}" --yes || true
+          fi
