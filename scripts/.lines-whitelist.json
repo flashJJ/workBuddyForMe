@@ -17,12 +17,6 @@
       "reason": "中英文记忆文案字典（纯数据，每种语言一份），随治理与解释功能键增长；拆分会破坏 messages 聚合与 en-coverage 单文件对照",
       "maxLines": 759,
       "reviewBy": "v7.73"
-    },
-    {
-      "path": "apps/desktop/src/main/pet/pet-manager.ts",
-      "reason": "桌宠窗口生命周期/身份判定/关窗语义编排；v7.35 M3 先抽 PetAnchorPauseGuard（1099→1031）；ARC-07 阶段 1 抽出 PetRoamingFacade（拖拽/抛掷/坐立/转场/漫游/锚点，1031→859），阶段 2 抽出 PetApproachFacade（approach/overlay/外部信号/注意力/显示几何）与 PetDirectiveFacade（指令/rig/pending 模型，859→658），阶段 3 窗口生命周期与表现层继续拆到 ≤300；本版冻结增长并到期复核",
-      "maxLines": 658,
-      "reviewBy": "v7.73"
     }
   ]
 }

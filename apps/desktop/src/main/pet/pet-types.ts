@@ -17,6 +17,7 @@ import type { RoamSnapshot, RoamStartOptions } from './motion/pet-roaming';
 import type { PetContentInsets } from './motion/bounds/pet-content-insets';
 import type { PetSitWindow } from '../pet-sit/pet-sit-controller';
 import type { PetRoamingSignalSnapshot } from '@wbfm/shared/pet';
+import type { MotionStopReason } from './motion/pet-window-motion-arbiter';
 
 export interface PetWebContentsLike {
   on(channel: string, cb: (...args: unknown[]) => void): unknown;
@@ -151,4 +152,34 @@ export interface PetDirectiveFacadeHost {
   getWindow(): PetWindowLike | null;
   isOpen(): boolean;
   getCurrentModelId(): string;
+}
+
+/** ARC-07 阶段 3：PetManager 注入给 PetWindowLifecycle 的宿主回调（各门面/运行时/菜单的结构化依赖）。 */
+export interface PetWindowLifecycleHost {
+  deps: PetManagerDeps;
+  roaming: {
+    attachWindow(win: PetWindowLike, generation: number): void;
+    onWindowAttached(): void;
+    onWindowClosed(): void;
+    releaseAnchorPause(): void;
+    detachWindow(generation: number): void;
+    stopForLifecycle(reason: MotionStopReason): void;
+    stopAllForUserTakeover(roamReason: string): void;
+    dispose(): void;
+  };
+  approach: {
+    reset(reason?: string): void;
+    resetAttention(): void;
+    resetAfterClose(): void;
+    clearExternalAttentionTarget(): void;
+    dispose(): void;
+  };
+  directives: {
+    resetForWindow(): void;
+    beginModelSwap(target: string): void;
+    finishModelSwap(): void;
+    cancelPending(): void;
+  };
+  runtime: { onWindowAttached(win: PetWindowLike): void; reset(): void };
+  showMenu(win: PetWindowLike): void;
 }
