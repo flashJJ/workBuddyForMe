@@ -1,8 +1,26 @@
 'use client';
 
-import { MarkdownContent } from '@/features/chat/markdown';
+import * as React from 'react';
 import { useI18n } from '@/lib/i18n/use-i18n';
 import { HELP_CENTER_ANCHOR, HELP_ITEMS } from './help-items';
+
+/**
+ * v7.70 ARC-06：Markdown 渲染器（react-markdown + rehype-highlight ≈319KB）按需加载，
+ * 不再随设置页首屏静态下载；FAQ 标题/锚点仍同步渲染，正文在 chunk 到达后呈现。
+ */
+const MarkdownContent = React.lazy(() =>
+  import('@/features/chat/markdown').then((mod) => ({ default: mod.MarkdownContent })),
+);
+
+function LazyMarkdown({ content }: { content: string }) {
+  return (
+    <React.Suspense
+      fallback={<div className="min-h-6" aria-hidden="true" data-testid="help-markdown-loading" />}
+    >
+      <MarkdownContent content={content} />
+    </React.Suspense>
+  );
+}
 
 /**
  * 帮助中心（v1.2 M5）：设置页内 FAQ 子区，内置静态 Markdown 问答。
@@ -47,7 +65,7 @@ export function HelpCenterPanel() {
             className="space-y-1.5 border-t pt-3 scroll-mt-6"
           >
             <h4 className="text-sm font-medium">{t(item.questionKey)}</h4>
-            <MarkdownContent content={t(item.answerKey)} />
+            <LazyMarkdown content={t(item.answerKey)} />
           </article>
         ))}
       </div>

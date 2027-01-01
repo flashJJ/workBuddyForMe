@@ -5,7 +5,9 @@
  * - buildEmotionStateBlock：当前情绪/关系状态注入段（等级文案复用 i18n 中文真源，
  *   保证 UI 展示与模型读到的分级口径一致）。
  */
-import { createTranslator, zhCN, type MessageKey } from '@wbfm/shared/i18n';
+import type { MessageKey } from '@wbfm/shared/i18n';
+import { createTranslator } from '@wbfm/shared/i18n/runtime';
+import { zhCN } from '@wbfm/shared/i18n/zh-CN';
 import {
   moodLevelOf,
   relationLevelOf,

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/lib/i18n/i18n-context';
+import { preloadLocaleDict } from '@/lib/i18n/dicts/locale-dicts';
 import { useTargetIndicator } from '..';
 import {
   BASE_TIME,
@@ -14,6 +15,11 @@ import {
   setup,
   viewport,
 } from './support/target-indicator-hook-fixtures';
+
+// v7.70 ARC-06：英文词典按需加载；en 文案断言前预热
+beforeAll(async () => {
+  await preloadLocaleDict('en-US');
+});
 
 beforeEach(() => {
   vi.useFakeTimers();

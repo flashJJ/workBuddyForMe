@@ -3,25 +3,14 @@
 import * as React from 'react';
 import type { Language } from '@wbfm/shared/constants';
 import type { AppSettings } from '@wbfm/shared/types';
-import {
-  createTranslator,
-  enUS,
-  PLURAL_RULES,
-  zhCN,
-  type MessageKey,
-  type MessageNode,
-  type MessageVars,
-} from '@wbfm/shared/i18n';
+import type { MessageKey, MessageNode, MessageVars } from '@wbfm/shared/i18n';
+import { createTranslator, PLURAL_RULES } from '@wbfm/shared/i18n/runtime';
 import { apiGet, apiPut } from '@/lib/api/client';
 import { API } from '@/lib/api/endpoints';
 import { DEFAULT_LOCALE, LANGUAGE_STORAGE_KEY } from './current-locale';
+import { getLoadedDict, isLocaleDictLoaded, preloadLocaleDict } from './dicts/locale-dicts';
 
 export { DEFAULT_LOCALE, LANGUAGE_STORAGE_KEY, languageInitScript } from './current-locale';
-
-const DICTS: Record<Language, MessageNode> = {
-  'zh-CN': zhCN as MessageNode,
-  'en-US': enUS as MessageNode,
-};
 
 interface I18nContextValue {
   locale: Language;
@@ -53,6 +42,10 @@ export function I18nProvider({
 }: I18nProviderProps) {
   // 初始恒为默认语言，与 SSR 一致；localStorage/设置在 effect 内校正（同主题水合模式）
   const [locale, setLocaleState] = React.useState<Language>(initialLocale ?? DEFAULT_LOCALE);
+  // v7.70 ARC-06：词典按需加载；初始取已加载词典（zh 恒在；测试可预先加载 en）
+  const [dict, setDict] = React.useState<MessageNode>(() =>
+    getLoadedDict(initialLocale ?? DEFAULT_LOCALE),
+  );
   const reportedRef = React.useRef(new Set<string>());
   // 豁免列表用 ref 持有，避免重建 t
   const allowedRef = React.useRef(allowedMissingPrefixes);
@@ -90,9 +83,28 @@ export function I18nProvider({
     document.documentElement.lang = locale;
   }, [locale]);
 
+  // 词典按需加载：zh-CN 同步；en-US 首次动态 import 完成后触发重渲染（失败回退 zh 并保持可用）
+  React.useEffect(() => {
+    if (isLocaleDictLoaded(locale)) {
+      setDict(getLoadedDict(locale));
+      return;
+    }
+    let cancelled = false;
+    void preloadLocaleDict(locale)
+      .then((loaded) => {
+        if (!cancelled) setDict(loaded);
+      })
+      .catch(() => {
+        /* 忽略：词典加载失败时沿用已加载词典（zh-CN 回退），不阻断界面 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
+
   const t = React.useMemo(() => {
-    return createTranslator(DICTS[locale], {
-      fallbackDict: zhCN as MessageNode,
+    return createTranslator(dict, {
+      fallbackDict: getLoadedDict('zh-CN'),
       pluralRule: PLURAL_RULES[locale],
       onMissing: (reason, ctx) => {
         if (reason === 'missingKey') {
@@ -119,7 +131,7 @@ export function I18nProvider({
         }
       },
     });
-  }, [locale]);
+  }, [dict, locale]);
 
   const setLocale = React.useCallback((next: Language) => {
     const previous = localStorage.getItem(LANGUAGE_STORAGE_KEY) as Language | null;

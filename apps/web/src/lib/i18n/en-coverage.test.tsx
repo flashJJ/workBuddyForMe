@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 import { ToastProvider } from '@/components/common/toast';
 import { ConfirmProvider } from '@/components/common/confirm-dialog';
 import { I18nProvider } from './i18n-context';
+import { preloadLocaleDict } from './dicts/locale-dicts';
 import { P1_ALLOWED_MISSING_PREFIXES } from './p1-domains';
 import ChatPage from '@/app/(main)/chat/page';
 import TasksPage from '@/app/(main)/tasks/page';
@@ -61,6 +62,11 @@ function renderEnStrict(ui: React.ReactElement) {
 }
 
 describe('英文态 P0 覆盖（strict 缺键即失败）', () => {
+  // v7.70 ARC-06：英文词典按需加载；strict 英文覆盖用例先预热词典
+  beforeAll(async () => {
+    await preloadLocaleDict('en-US');
+  });
+
   beforeEach(() => {
     const fetchMock = vi.fn(async (url: string) => {
       const data =

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { I18nProvider, LANGUAGE_STORAGE_KEY, useI18n } from './i18n-context';
+import { preloadLocaleDict } from './dicts/locale-dicts';
 
 function ok(data: unknown) {
   return new Response(JSON.stringify({ success: true, data }), {
@@ -47,6 +48,11 @@ class ErrBoundary extends React.Component<
 
 describe('I18nProvider（v1.2 M4）', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
+
+  // v7.70 ARC-06：en-US 词典默认按需加载；使用 initialLocale 同步断言英文的用例先预热
+  beforeAll(async () => {
+    await preloadLocaleDict('en-US');
+  });
 
   beforeEach(() => {
     fetchMock = vi.fn();

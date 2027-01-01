@@ -1,11 +1,10 @@
+import type { MessageKey, MessageVars } from '@wbfm/shared/i18n';
 import {
   createTranslator,
   encodeSystemMessage,
   renderEmbeddedMessages,
-  zhCN,
-  type MessageKey,
-  type MessageVars,
-} from '@wbfm/shared/i18n';
+} from '@wbfm/shared/i18n/runtime';
+import { zhCN } from '@wbfm/shared/i18n/zh-CN';
 
 /**
  * core 侧系统轨迹文本的唯一入口：

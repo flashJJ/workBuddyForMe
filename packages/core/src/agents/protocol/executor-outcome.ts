@@ -1,7 +1,7 @@
 import { AGENT_LIMITS, type ExecutorOutcome } from '@wbfm/shared/schemas';
 import type { TaskRunView, TaskStepView } from '@wbfm/shared/schemas';
 import type { Citation } from '@wbfm/shared/types';
-import { parseSystemMessage } from '@wbfm/shared/i18n';
+import { parseSystemMessage } from '@wbfm/shared/i18n/runtime';
 import { sys } from '../../i18n/system-text';
 
 /**

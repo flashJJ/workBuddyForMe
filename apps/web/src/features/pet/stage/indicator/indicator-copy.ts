@@ -2,7 +2,8 @@
  * v7.9 Task 6：目标指示文案契约（从 indicator-contract 拆出守行数门禁）。
  * 纯契约默认使用 zh 词典（与 i18n 单一真源一致）；组件/Hook 经 useI18n 切换 en/zh。
  */
-import { zhCN, type MessageKey, type MessageVars } from '@wbfm/shared/i18n';
+import type { MessageKey, MessageVars } from '@wbfm/shared/i18n';
+import { zhCN } from '@wbfm/shared/i18n/zh-CN';
 
 export interface IndicatorCopy {
   promptTitle: string; uncertainPromptTitle: string; ambiguousPromptTitle: string;

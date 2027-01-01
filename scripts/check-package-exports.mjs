@@ -50,6 +50,22 @@ const checks = [
     names: ['CAPABILITIES', 'CAPABILITY_PACKS', 'FIX_ACTIONS', 'evaluateCapabilityReadiness', 'buildPackPatch'],
   },
   {
+    // v7.70 ARC-06：i18n 运行时/单语言词典独立入口（客户端按需加载 en-US）
+    pkgDir: 'packages/shared',
+    subpath: './i18n/runtime',
+    names: ['createTranslator', 'PLURAL_RULES', 'renderEmbeddedMessages', 'parseSystemMessage'],
+  },
+  {
+    pkgDir: 'packages/shared',
+    subpath: './i18n/zh-CN',
+    names: ['zhCN'],
+  },
+  {
+    pkgDir: 'packages/shared',
+    subpath: './i18n/en-US',
+    names: ['enUS'],
+  },
+  {
     pkgDir: 'packages/core',
     subpath: './capability-center',
     names: ['createCapabilityCenterService', 'executeRepairAction', 'readPacksState'],

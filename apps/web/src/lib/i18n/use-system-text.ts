@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { renderEmbeddedMessages, type MessageKey, type MessageVars } from '@wbfm/shared/i18n';
+import type { MessageKey, MessageVars } from '@wbfm/shared/i18n';
+import { renderEmbeddedMessages } from '@wbfm/shared/i18n/runtime';
 import { useI18n } from './use-i18n';
 
 /**

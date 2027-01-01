@@ -33,7 +33,8 @@ export * from './awareness';
 export * from './bridges/observation';
 export * from './command';
 export * from './version';
-export * from './i18n/index';
+// v7.70 ARC-06：i18n 仅经 @wbfm/shared/i18n 子路径（及 i18n/runtime、i18n/zh-CN、i18n/en-US）
+// 提供；根 barrel 不再聚合，避免客户端导入 clamp/formatBytes 等工具时把双语词典带入首屏。
 export * from './events/index';
 // v1.8 角色卡（Markdown 文本 mod：schema + 零依赖解析器）
 export * from './character-card/index';

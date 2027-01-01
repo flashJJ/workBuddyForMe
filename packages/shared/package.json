@@ -142,8 +142,26 @@
     "./i18n": {
       "types": "./src/i18n/index.ts",
       "development": "./src/i18n/index.ts",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs"
+      "import": "./dist/i18n.mjs",
+      "require": "./dist/i18n.cjs"
+    },
+    "./i18n/runtime": {
+      "types": "./src/i18n/runtime.ts",
+      "development": "./src/i18n/runtime.ts",
+      "import": "./dist/i18n-runtime.mjs",
+      "require": "./dist/i18n-runtime.cjs"
+    },
+    "./i18n/zh-CN": {
+      "types": "./src/i18n/zh-CN.ts",
+      "development": "./src/i18n/zh-CN.ts",
+      "import": "./dist/i18n-zh-CN.mjs",
+      "require": "./dist/i18n-zh-CN.cjs"
+    },
+    "./i18n/en-US": {
+      "types": "./src/i18n/en-US.ts",
+      "development": "./src/i18n/en-US.ts",
+      "import": "./dist/i18n-en-US.mjs",
+      "require": "./dist/i18n-en-US.cjs"
     },
     "./events": {
       "types": "./src/events/index.ts",
