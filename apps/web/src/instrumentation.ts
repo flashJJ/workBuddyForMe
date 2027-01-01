@@ -16,7 +16,9 @@ export async function register(): Promise<void> {
   // v6.0：每日剧场心跳由 ensureServerScheduler 在服务端常驻调度中注册（见 lib/server/server-scheduler.ts），
   // 不在这里 import container：instrumentation 会被 Edge 编译，原生依赖无法打包。
 
-  if (process.env.WBFM_DISABLE_VOICE_PREWARM === '1') return;
+  // ARC-08：运行时开关走 @wbfm/config（Edge 编译安全：Node runtime 判定后才动态加载）
+  const { isEnvFlagOn } = await import('@wbfm/config');
+  if (isEnvFlagOn('disableVoicePrewarm')) return;
 
   // 故意不 await：预热是纯优化，不能拖慢服务启动，失败也不影响任何接口
   void (async () => {

@@ -1,5 +1,6 @@
 import { ApiError } from '@wbfm/shared/errors';
 import { DEMO_PROVIDER_ID } from '@wbfm/shared/constants';
+import { isEnvFlagOn } from '@wbfm/config';
 import { createMockProvider, createProvider, ProviderError, type ChatProvider } from '@wbfm/ai';
 import type { DatabaseInstance, ProviderRecord } from '@wbfm/database';
 import type { SecretCipher } from '../../secrets/cipher';
@@ -14,7 +15,7 @@ export function buildProvider(
   cipher: SecretCipher,
   provider: ProviderRecord,
 ): ChatProvider {
-  if (process.env.WBFM_MOCK_AI === '1' || provider.id === DEMO_PROVIDER_ID) {
+  if (isEnvFlagOn('mockAi') || provider.id === DEMO_PROVIDER_ID) {
     const scenario = loadMockScenarioFromEnv();
     return createMockProvider(scenario ? { scenario } : {});
   }

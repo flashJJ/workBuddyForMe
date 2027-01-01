@@ -1,4 +1,5 @@
 import { promises as dns } from 'node:dns';
+import { isEnvFlagOn } from '@wbfm/config';
 
 /**
  * SSRF 防护（fetch_webpage 专用）：
@@ -25,7 +26,7 @@ export interface ResolvedHost {
  * 仅跳过私网/回环判定，协议白名单与逐跳重定向复检仍然生效。
  */
 export function isPrivateFetchAllowed(): boolean {
-  return process.env.WBFM_FETCH_ALLOW_PRIVATE === '1';
+  return isEnvFlagOn('fetchAllowPrivate');
 }
 
 /** 把 IPv4 点分字符串转为无符号 32 位整数；非法返回 null */

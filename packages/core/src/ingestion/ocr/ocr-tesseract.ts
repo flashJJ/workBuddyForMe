@@ -1,4 +1,4 @@
-import process from 'node:process';
+import { getEnvFlag } from '@wbfm/config';
 import { OcrEngineUnavailableError } from './ocr-errors';
 
 /**
@@ -26,9 +26,9 @@ type TesseractModule = typeof import('tesseract.js');
 
 function resolveOptions(): TesseractRuntimeOptions {
   return {
-    corePath: process.env.WBFM_TESSERACT_CORE_PATH || undefined,
-    langPath: process.env.WBFM_TESSERACT_LANG_PATH || undefined,
-    cachePath: process.env.WBFM_TESSERACT_CACHE_PATH || undefined,
+    corePath: getEnvFlag('tesseractCorePath'),
+    langPath: getEnvFlag('tesseractLangPath'),
+    cachePath: getEnvFlag('tesseractCachePath'),
   };
 }
 

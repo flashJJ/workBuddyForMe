@@ -14,4 +14,13 @@ export {
   ensureDataDirs,
   type DataSubdirKey,
 } from './dirs';
-export { ENV_KEYS, readEnv, assertManagedToken, type RuntimeEnv } from './env';
+export {
+  ENV_KEYS,
+  ENV_FLAGS,
+  readEnv,
+  assertManagedToken,
+  getEnvFlag,
+  isEnvFlagOn,
+  type RuntimeEnv,
+  type EnvFlagName,
+} from './env';

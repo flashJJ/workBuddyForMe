@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { getEnvFlag } from '@wbfm/config';
 
 /**
  * v2.11：示例动作素材（内置 default VRMA）解析。
@@ -8,7 +9,7 @@ import { join } from 'node:path';
  */
 export function readSampleMotionAsset(): Uint8Array | null {
   const candidates = [
-    process.env.WBFM_SAMPLE_MOTIONS_DIR,
+    getEnvFlag('sampleMotionsDir'),
     join(process.cwd(), 'public', 'motions'),
     join(process.cwd(), '.next', 'standalone', 'apps', 'web', 'public', 'motions'),
   ].filter((item): item is string => Boolean(item));

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { isEnvFlagOn } from '@wbfm/config';
 import { SpikeHarness } from './spike-harness';
 
 /**
@@ -9,6 +10,6 @@ import { SpikeHarness } from './spike-harness';
 export const dynamic = 'force-dynamic';
 
 export default function Live2dStageSpikePage() {
-  if (process.env.WBFM_SPIKE !== '1') notFound();
+  if (!isEnvFlagOn('spike')) notFound();
   return <SpikeHarness />;
 }

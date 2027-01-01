@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
+import { getEnvFlag } from '@wbfm/config';
 import type { MockScenarioFile } from '@wbfm/ai';
 
 /**
@@ -9,7 +10,7 @@ import type { MockScenarioFile } from '@wbfm/ai';
 let cache: { path: string; mtimeMs: number; file: MockScenarioFile } | null = null;
 
 export function loadMockScenarioFromEnv(): MockScenarioFile | undefined {
-  const path = process.env.WBFM_MOCK_SCENARIO?.trim();
+  const path = getEnvFlag('mockScenario')?.trim();
   if (!path) return undefined;
   const mtimeMs = statSync(path).mtimeMs;
   if (cache && cache.path === path && cache.mtimeMs === mtimeMs) return cache.file;

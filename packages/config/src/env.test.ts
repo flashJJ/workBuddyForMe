@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertManagedToken, readEnv } from './env';
+import { assertManagedToken, getEnvFlag, isEnvFlagOn, readEnv } from './env';
 
 describe('readEnv', () => {
   it('缺省值：开发模式、回环地址、非托管', () => {
@@ -41,5 +41,20 @@ describe('readEnv', () => {
 
   it('非托管返回空令牌串', () => {
     expect(assertManagedToken(readEnv({}))).toBe('');
+  });
+});
+
+describe('getEnvFlag / isEnvFlagOn（v7.70 ARC-08）', () => {
+  it('未设置或空串返回 undefined，非空值原样返回（路径不做 trim）', () => {
+    expect(getEnvFlag('mockAi', {})).toBeUndefined();
+    expect(getEnvFlag('mockAi', { WBFM_MOCK_AI: '' })).toBeUndefined();
+    expect(getEnvFlag('mockScenario', { WBFM_MOCK_SCENARIO: ' /tmp/s.json ' })).toBe(' /tmp/s.json ');
+  });
+
+  it('isEnvFlagOn 仅严格等于 1 为真，其余值保持关闭', () => {
+    expect(isEnvFlagOn('mockAi', { WBFM_MOCK_AI: '1' })).toBe(true);
+    expect(isEnvFlagOn('mockAi', { WBFM_MOCK_AI: 'true' })).toBe(false);
+    expect(isEnvFlagOn('mockAi', { WBFM_MOCK_AI: '' })).toBe(false);
+    expect(isEnvFlagOn('mockAi', {})).toBe(false);
   });
 });

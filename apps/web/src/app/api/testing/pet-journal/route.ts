@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isEnvFlagOn } from '@wbfm/config';
 import { createSettingsRepository } from '@wbfm/database';
 import { ApiError } from '@wbfm/shared/errors';
 import { sceneSchema } from '@wbfm/shared/schemas';
@@ -31,7 +32,7 @@ const seedSchema = z.object({
  * 走与生成器相同的 recordGenerated 写入，保证列表/重演/删除链路仍是真实 API。
  */
 export const POST = defineRoute(async ({ request, services }) => {
-  if (process.env.WBFM_MOCK_AI !== '1') throw ApiError.notFound('测试写入接口');
+  if (!isEnvFlagOn('mockAi')) throw ApiError.notFound('测试写入接口');
   const input = parseBody(seedSchema, await readJsonBody(request));
   const base = input.scene ?? SHOW_TEMPLATE_SAMPLES.find((scene) => scene.id === 'show.dialogue.sample');
   if (!base) throw ApiError.notFound('样例剧本');

@@ -24,6 +24,7 @@
 | `check:repo-health` | `scripts/repo-health-check.mjs check` | 仓库健康检查：跟踪文件/体积/大文件预算与本地缓存统计 | 策略在 `scripts/.repo-health-policy.json`；默认只读，不删除文件 |
 | `check:agent-context` | `scripts/check-agent-context.mjs` | 入口上下文文档预算检查（AGENTS/规则入口） | 改入口文档时同步复核预算与引用 |
 | `check:env-flags` | `scripts/check-env-flags.mjs` | 构建期开关门禁：禁止用 `NEXT_PUBLIC_*` 控制产品功能 | 需要开关时走后端设置/能力清单 |
+| `check:env-contract` | `scripts/check-env-contract.mjs` | 运行时 `WBFM_*` 环境变量契约门禁（登记、直读冻结、文档同步、ENV_FLAGS 一致性） | 契约在 `scripts/.env-contract.json`；新代码走 `@wbfm/config` 的 `readEnv()`/`getEnvFlag()`/`isEnvFlagOn()`；历史直读冻结在 `legacyReaders`（reviewBy 7.72，只减不增），新增变量须同时补 `docs/development.md` 环境变量表 |
 | `check:assets` | `scripts/assets/check-assets.mjs` + `scripts/assets/check-licenses.mjs` | 资产文件与许可证清单校验 | 新增模型/音频/图片时同步资产登记与许可证据 |
 | `check:surfaces` | `scripts/check-surfaces.mjs --check` | 表面层级门禁（Surface System / S1） | 基线在 `scripts/.surfaces-baseline.json`，只减不增 |
 | `check:e2e-isolation` | `scripts/check-e2e-isolation.mjs` | E2E 隔离门禁：每个 spec 必须在 `beforeAll` 调 `resetE2eData` | 新写 E2E 用例先接入隔离辅助 |

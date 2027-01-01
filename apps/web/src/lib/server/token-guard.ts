@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { assertManagedToken, readEnv } from '@wbfm/config';
 import { ApiError } from '@wbfm/shared/errors';
 
 const TOKEN_HEADER = 'x-wbfm-token';
@@ -17,11 +18,18 @@ function tokenEquals(provided: string, expected: string): boolean {
 
 /** Electron 托管模式（WBFM_SERVER_MANAGED=1）下强制校验启动令牌
  *  接受 header `x-wbfm-token` 或 URL query `?token=`（后者仅 GET/HEAD，给 three.js GLTFLoader
- *  等不走自定义 fetch 的二进制加载器用——它们没法加自定义 header） */
+ *  等不走自定义 fetch 的二进制加载器用——它们没法加自定义 header）
+ *  v7.70 ARC-08：托管判断与令牌读取走 @wbfm/config 契约，不在守卫里直读 process.env。 */
 export function assertToken(request: Request): void {
-  if (process.env.WBFM_SERVER_MANAGED !== '1') return;
-  const expected = process.env.WBFM_TOKEN;
-  if (!expected) throw new ApiError('UNAUTHORIZED', '服务未配置访问令牌');
+  const env = readEnv();
+  if (!env.isManagedServer) return;
+  let expected: string;
+  try {
+    expected = assertManagedToken(env);
+  } catch {
+    // 契约抛普通 Error；HTTP 守卫保持既有 ApiError/UNAUTHORIZED 语义
+    throw new ApiError('UNAUTHORIZED', '服务未配置访问令牌');
+  }
 
   const providedHeader = request.headers.get(TOKEN_HEADER);
   let provided = providedHeader;

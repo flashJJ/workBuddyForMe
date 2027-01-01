@@ -1,4 +1,4 @@
-import { getDataRoot } from '@wbfm/config';
+import { getDataRoot, getEnvFlag } from '@wbfm/config';
 import { createSettingsRepository, type DatabaseInstance } from '@wbfm/database';
 import { createFileGuard } from '@wbfm/core/workspace';
 import type { AuditService } from '@wbfm/core/governance';
@@ -53,7 +53,8 @@ export function createSandboxRuntime(deps: SandboxRuntimeDeps): SandboxRuntime {
     settings: createSettingsRepository(deps.db),
   });
   const settingsService = deps.settings;
-  const hostPath = process.env.WBFM_SANDBOX_HOST;
+  const hostPath = getEnvFlag('sandboxHost');
+  const nodePath = getEnvFlag('mcpNode');
   let cached: { signature: string; runner: SandboxTaskRunner | null } | null = null;
 
   function settings(): SandboxSettings {
@@ -69,7 +70,7 @@ export function createSandboxRuntime(deps: SandboxRuntimeDeps): SandboxRuntime {
       current.mode === 'sandbox' && hostPath
         ? createSandboxTaskRunner({
             hostPath,
-            ...(process.env.WBFM_MCP_NODE ? { nodePath: process.env.WBFM_MCP_NODE } : {}),
+            ...(nodePath ? { nodePath } : {}),
             network: current.network,
             idleMs: current.hostIdleMs,
             authorizedRoots: () => guard.listRoots(),

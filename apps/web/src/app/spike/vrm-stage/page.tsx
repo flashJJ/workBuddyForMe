@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { isEnvFlagOn } from '@wbfm/config';
 import { VrmSpikeHarness } from './spike-vrm-harness';
 
 /**
@@ -9,6 +10,6 @@ import { VrmSpikeHarness } from './spike-vrm-harness';
 export const dynamic = 'force-dynamic';
 
 export default function VrmStageSpikePage() {
-  if (process.env.WBFM_SPIKE !== '1') notFound();
+  if (!isEnvFlagOn('spike')) notFound();
   return <VrmSpikeHarness />;
 }

@@ -13,6 +13,28 @@ export const ENV_KEYS = {
   hostname: 'HOSTNAME',
 } as const;
 
+/**
+ * v7.70 ARC-08：非密钥运行时开关登记（密钥只留在 ENV_KEYS / 专用读取点）。
+ * 产品源码统一经 getEnvFlag()/isEnvFlagOn() 读取；契约与冻结基线见
+ * scripts/.env-contract.json 与 scripts/check-env-contract.mjs。
+ */
+export const ENV_FLAGS = {
+  mockAi: 'WBFM_MOCK_AI',
+  mockScenario: 'WBFM_MOCK_SCENARIO',
+  fetchAllowPrivate: 'WBFM_FETCH_ALLOW_PRIVATE',
+  disableVoicePrewarm: 'WBFM_DISABLE_VOICE_PREWARM',
+  sampleMotionsDir: 'WBFM_SAMPLE_MOTIONS_DIR',
+  sandboxHost: 'WBFM_SANDBOX_HOST',
+  mcpBin: 'WBFM_MCP_BIN',
+  mcpNode: 'WBFM_MCP_NODE',
+  tesseractCorePath: 'WBFM_TESSERACT_CORE_PATH',
+  tesseractLangPath: 'WBFM_TESSERACT_LANG_PATH',
+  tesseractCachePath: 'WBFM_TESSERACT_CACHE_PATH',
+  spike: 'WBFM_SPIKE',
+} as const;
+
+export type EnvFlagName = keyof typeof ENV_FLAGS;
+
 export interface RuntimeEnv {
   nodeEnv: string;
   isProduction: boolean;
@@ -50,4 +72,21 @@ export function assertManagedToken(env: RuntimeEnv = readEnv()): string {
     throw new Error('受 Electron 托管的服务必须注入 WBFM_TOKEN');
   }
   return env.token ?? '';
+}
+
+/** 读取非密钥运行时开关/路径；未设置或空串返回 undefined */
+export function getEnvFlag(
+  name: EnvFlagName,
+  source: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const value = source[ENV_FLAGS[name]];
+  return value === undefined || value === '' ? undefined : value;
+}
+
+/** 布尔开关：仅严格等于 '1' 视为开启（保持既有直读语义） */
+export function isEnvFlagOn(
+  name: EnvFlagName,
+  source: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return source[ENV_FLAGS[name]] === '1';
 }
